@@ -249,6 +249,8 @@ func (m *Magasin) Recevoir(pf string, f protocole.FluxBloque, t time.Time) {
 	if t.After(maintenant) || t.Before(maintenant.Add(-time.Hour)) {
 		t = maintenant
 	}
+	// Sans zone IPv6 : elle n'a pas de taille limite (déjà refusée à la lecture).
+	f.IP, f.Source = f.IP.WithZone(""), f.Source.WithZone("")
 	port := f.Proto
 	if f.Port > 0 {
 		port += "/" + strconv.Itoa(f.Port)

@@ -31,6 +31,22 @@ func TestLireFluxBloque(t *testing.T) {
 			t.Errorf("accepté : %q", l)
 		}
 	}
+	// Adresse avec zone IPv6 : refusée, quelle que soit sa longueur.
+	for _, zone := range []string{"%eth0", "%" + strings.Repeat("A", 60_000)} {
+		for _, l := range []string{
+			"x IN=eth0 OUT= SRC=2a00::1" + zone + " DPT=22",
+			"x IN= OUT=eth0 SRC=192.168.1.5 DST=2a00::1" + zone + " DPT=22",
+			"x IN= OUT=eth0 SRC=fe80::1" + zone + " DST=2a00::1 DPT=22",
+		} {
+			if _, ok := LireFluxBloque(l, false); ok {
+				t.Errorf("zone acceptée : %.60q", l)
+			}
+		}
+	}
+	// La plus longue adresse possible (45 caractères) reste lue.
+	if f, ok := LireFluxBloque("x IN=eth0 OUT= SRC=2a00:1111:2222:3333:4444:5555:255.255.255.255 DPT=22", false); !ok || f.IP != netip.MustParseAddr("2a00:1111:2222:3333:4444:5555:ffff:ffff") {
+		t.Errorf("adresse la plus longue : %+v %v", f, ok)
+	}
 	// Traversant venu d'Internet : entrant.
 	if f, ok := LireFluxBloque("x IN=eth0 OUT=eth1 SRC=45.143.203.10 DST=192.168.1.5 PROTO=TCP DPT=22", false); !ok || f.Sens != Entrant {
 		t.Errorf("traversant : %+v %v", f, ok)
