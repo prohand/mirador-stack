@@ -3,6 +3,8 @@
 package notif
 
 import (
+	"github.com/prometheus/prometheus/model/labels"
+
 	"context"
 	"errors"
 	"strconv"
@@ -105,7 +107,7 @@ func TestIncidentLAPI(t *testing.T) {
 	if got := envoyees(ms); len(got) != 1 || got[0] != "SondeEnEchec/"+sondeLAPI {
 		t.Fatalf("une seule alerte attendue, sur la sonde : %v", got)
 	}
-	c := ms[0].Causes[ms[0].Actives[0].Etiquettes.Hash()]
+	c := ms[0].Causes[cleAlerte(ms[0].Actives[0].Etiquettes)]
 	if c.Texte != "LAPI CrowdSec injoignable → crowdsec et cs-firewall-bouncer en boucle" {
 		t.Errorf("texte de la cause : %q", c.Texte)
 	}
@@ -177,7 +179,7 @@ func TestCrowdsecSeul(t *testing.T) {
 	if got := envoyees(ms); len(got) != 1 || got[0] != "DockerConteneurEnBoucle/"+ctCrowdsec {
 		t.Fatalf("une alerte crowdsec attendue : %v", got)
 	}
-	c := ms[0].Causes[ms[0].Actives[0].Etiquettes.Hash()]
+	c := ms[0].Causes[cleAlerte(ms[0].Actives[0].Etiquettes)]
 	if c.Texte != "crowdsec en boucle → cs-firewall-bouncer en boucle aussi" || c.Conteneur != ctCrowdsec {
 		t.Errorf("cause : %+v", c)
 	}
@@ -248,15 +250,15 @@ func TestDependanceIllisible(t *testing.T) {
 
 // regrouperVite : un tour où tous les conteneurs donnés sont en boucle.
 // Échoue s'il ne finit pas (sans fin, plus aucune alerte ne partirait).
-func regrouperVite(t *testing.T, infos []InfoConteneur, liens []LienConteneur) (*regroupement, map[cleConteneur]uint64) {
+func regrouperVite(t *testing.T, infos []InfoConteneur, liens []LienConteneur) (*regroupement, map[cleConteneur]labels.Labels) {
 	t.Helper()
 	t0 := time.Date(2026, 12, 14, 0, 15, 0, 0, time.UTC)
 	var enCours []alertes.Alerte
-	hash := map[cleConteneur]uint64{}
+	hash := map[cleConteneur]labels.Labels{}
 	for i, x := range infos {
 		a := alerte(int64(i+1), "DockerConteneurEnBoucle", alertes.Avertissement, x.Machine, t0, "name", x.Nom)
 		enCours = append(enCours, a)
-		hash[cleConteneur{x.Machine, x.Nom}] = a.Etiquettes.Hash()
+		hash[cleConteneur{x.Machine, x.Nom}] = a.Etiquettes
 	}
 	g := nouveauGraphe(DepConteneurs{Regroupement: true, Liens: liens}, infos, nil)
 	fini := make(chan *regroupement, 1)

@@ -132,9 +132,9 @@ func (g *Aiguilleur) ajouterExtraits(ctx context.Context, m *Message, r *Reglage
 			}
 		}
 		if m.Extraits == nil {
-			m.Extraits = map[uint64][]string{}
+			m.Extraits = map[string][]string{}
 		}
-		m.Extraits[a.Etiquettes.Hash()] = propres
+		m.Extraits[cleAlerte(a.Etiquettes)] = propres
 	}
 }
 
@@ -161,14 +161,14 @@ func (g *Aiguilleur) ajouterChangements(ctx context.Context, m *Message, l i18n.
 			continue
 		}
 		if m.Changements == nil {
-			m.Changements = map[uint64]string{}
+			m.Changements = map[string]string{}
 		}
 		ecart := debut.Sub(quand).Round(time.Minute)
 		avant := i18n.T(l, "juste avant")
 		if ecart >= time.Minute {
 			avant = dureeL(l, ecart) + " " + i18n.T(l, "avant")
 		}
-		m.Changements[a.Etiquettes.Hash()] = avant + deuxPoints(l) + i18n.Message(l, texte)
+		m.Changements[cleAlerte(a.Etiquettes)] = avant + deuxPoints(l) + i18n.Message(l, texte)
 	}
 }
 
@@ -186,9 +186,9 @@ func (g *Aiguilleur) ajouterRaisons(ctx context.Context, m *Message) {
 			continue
 		}
 		if m.Raisons == nil {
-			m.Raisons = map[uint64]string{}
+			m.Raisons = map[string]string{}
 		}
-		m.Raisons[a.Etiquettes.Hash()] = texte
+		m.Raisons[cleAlerte(a.Etiquettes)] = texte
 	}
 }
 
@@ -212,9 +212,9 @@ func (g *Aiguilleur) ajouterRecurrences(ctx context.Context, m *Message, t time.
 			return
 		}
 		if m.Fois == nil {
-			m.Fois = map[uint64]int{}
+			m.Fois = map[string]int{}
 		}
-		m.Fois[a.Etiquettes.Hash()] = n
+		m.Fois[cleAlerte(a.Etiquettes)] = n
 	}
 	for i := 0; i < m.Nouvelles && i < len(m.Actives) && i < extraitAlertesMax; i++ {
 		compter(&m.Actives[i])

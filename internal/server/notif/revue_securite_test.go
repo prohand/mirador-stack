@@ -23,7 +23,7 @@ func messageAvecLogs(lignes ...string) *Message {
 	t0 := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	a := alerte(7, "ServiceArrete", alertes.Critique, "nas", t0.Add(-time.Hour), "name", "ssh.service")
 	return &Message{Le: t0, Type: TypeAlerte, Gravite: alertes.Critique, Nouvelles: 1, Actives: []alertes.Alerte{a},
-		Extraits: map[uint64][]string{a.Etiquettes.Hash(): lignes}}
+		Extraits: map[string][]string{cleAlerte(a.Etiquettes): lignes}}
 }
 
 // Revue du 28/11 (M5) : ni mention ni faux lien venus des logs, sur les
@@ -108,7 +108,7 @@ func TestCouperSansBaliseOuverte(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		a := alerte(int64(8+i), "ServiceArrete", alertes.Critique, "nas", m.Le.Add(-time.Hour), "name", "x"+string(rune('a'+i))+".service")
 		m.Actives = append(m.Actives, a)
-		m.Extraits[a.Etiquettes.Hash()] = lignes
+		m.Extraits[cleAlerte(a.Etiquettes)] = lignes
 	}
 	m.Nouvelles = 3
 	h := Texte(m, Mise{HTML: true, Max: 4000})

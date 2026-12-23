@@ -65,7 +65,11 @@ type groupe struct {
 	cle          string
 	cree         time.Time
 	dernierEnvoi time.Time
-	alertes      map[uint64]*suivi
+	// alertes : rangées par leurs étiquettes, comparées en entier. Jamais par
+	// Etiquettes.Hash() : cette empreinte n'a pas de secret, un agent peut
+	// fabriquer une alerte qui a celle d'une autre et prendre sa place. Pareil
+	// pour toutes les tables par alerte de ce paquet.
+	alertes map[labels.Labels]*suivi
 }
 
 // Aiguilleur : état de l'aiguillage.
@@ -89,10 +93,10 @@ type Aiguilleur struct {
 	escaladees map[int64]bool
 	gens       map[string]int64
 	chargeLe   time.Time
-	enSourd    map[uint64]string // dernière raison de sourdine par alerte (affichage)
+	enSourd    map[labels.Labels]string // dernière raison de sourdine par alerte (affichage)
 	// deplacees : alertes passées dans le groupe de leur site (site
 	// injoignable) → clé de ce groupe, pour y ranger aussi leur fin.
-	deplacees map[uint64]string
+	deplacees map[labels.Labels]string
 	sitesBas  map[string]SiteInjoignable // sites injoignables au dernier tour
 	prep      *Actives                   // alertes actives rangées pour la sourdine (une fois par tour)
 	// Conteneurs en boucle d'une même panne (SPEC § 220) : graphe relu
@@ -101,7 +105,7 @@ type Aiguilleur struct {
 	reg    *regroupement
 	// debuts : heures des débuts de la dernière heure par alerte, pour
 	// repérer les alertes instables (instable.go, SPEC § 224.12).
-	debuts map[uint64][]time.Time
+	debuts map[labels.Labels][]time.Time
 }
 
 // Nouveau crée l'aiguillage. Les alertes déjà actives (redémarrage) sont
@@ -113,8 +117,8 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 	if opt.Maintenant == nil {
 		opt.Maintenant = time.Now
 	}
-	g := &Aiguilleur{opt: opt, groupes: map[string]*groupe{}, gens: map[string]int64{}, enSourd: map[uint64]string{},
-		deplacees: map[uint64]string{}, escaladees: map[int64]bool{}}
+	g := &Aiguilleur{opt: opt, groupes: map[string]*groupe{}, gens: map[string]int64{}, enSourd: map[labels.Labels]string{},
+		deplacees: map[labels.Labels]string{}, escaladees: map[int64]bool{}}
 	if err := g.recharger(ctx, true); err != nil {
 		return nil, err
 	}
@@ -144,12 +148,12 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 	reg := g.graphe.regrouper(opt.EnCours())
 	for _, a := range actives {
 		gr := g.groupeRepris(a, envois, t)
-		envoyee := g.sourdine.RaisonAvec(&a, prep, t) == "" && reg.raison(a.Etiquettes.Hash()) == "" &&
+		envoyee := g.sourdine.RaisonAvec(&a, prep, t) == "" && reg.raison(a.Etiquettes) == "" &&
 			(a.Gravite != alertes.Info || !g.reglages.condenseActif())
 		if envoyee && envois != nil && t.Sub(a.ActiveLe) < fenetreReprise && envois[gr.cle].Before(a.ActiveLe) {
 			envoyee = false // pas encore annoncée à l'arrêt : partira
 		}
-		gr.alertes[a.Etiquettes.Hash()] = &suivi{a: a, notifiee: envoyee}
+		gr.alertes[a.Etiquettes] = &suivi{a: a, notifiee: envoyee}
 		if envoyee {
 			gr.dernierEnvoi = t
 		}
@@ -179,10 +183,10 @@ func (g *Aiguilleur) groupeRepris(a alertes.Alerte, envois map[string]time.Time,
 	}
 	gs := g.groupes[cle]
 	if gs == nil {
-		gs = &groupe{cle: cle, cree: debutActif(&a), alertes: map[uint64]*suivi{}}
+		gs = &groupe{cle: cle, cree: debutActif(&a), alertes: map[labels.Labels]*suivi{}}
 		g.groupes[cle] = gs
 	}
-	g.deplacees[a.Etiquettes.Hash()] = cle
+	g.deplacees[a.Etiquettes] = cle
 	return gs
 }
 
@@ -256,7 +260,7 @@ func (g *Aiguilleur) reprendreFins(ctx context.Context, envois map[string]time.T
 		if d.Before(a.ActiveLe) || !d.Before(a.Fin) {
 			continue // début jamais annoncé, ou fin déjà dite
 		}
-		h := a.Etiquettes.Hash()
+		h := a.Etiquettes
 		if _, ok := gr.alertes[h]; ok {
 			continue // revenue depuis : suivie comme en cours
 		}
@@ -275,7 +279,7 @@ func (g *Aiguilleur) Recevoir(evs []alertes.Evenement) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, e := range evs {
-		h := e.Alerte.Etiquettes.Hash()
+		h := e.Alerte.Etiquettes
 		gr := g.groupes[g.deplacees[h]] // alerte rangée dans le groupe de son site
 		if gr == nil {
 			gr = g.groupeDe(e.Alerte, t)
@@ -392,7 +396,7 @@ func (g *Aiguilleur) groupeDe(a alertes.Alerte, t time.Time) *groupe {
 	cle := cleGroupe(&a, g.reglages.GrouperPar)
 	gr := g.groupes[cle]
 	if gr == nil {
-		gr = &groupe{cle: cle, cree: t, alertes: map[uint64]*suivi{}}
+		gr = &groupe{cle: cle, cree: t, alertes: map[labels.Labels]*suivi{}}
 		g.groupes[cle] = gr
 	}
 	return gr
@@ -421,9 +425,9 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 
 	g.mu.Lock()
 	// Les alertes actives rafraîchissent leur copie (valeur, résumé, numéro).
-	parEmpreinte := make(map[uint64]alertes.Alerte, len(actives))
+	parEtiquettes := make(map[labels.Labels]alertes.Alerte, len(actives))
 	for _, a := range actives {
-		parEmpreinte[a.Etiquettes.Hash()] = a
+		parEtiquettes[a.Etiquettes] = a
 	}
 	// Site injoignable (site.go) : les pannes de ses machines passent dans
 	// un seul groupe, donc un seul message.
@@ -432,7 +436,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	g.reg = reg
 	g.regrouperSites(g.sitesBas, t)
 	g.purgerDebuts(t)
-	enSourd := map[uint64]string{}
+	enSourd := map[labels.Labels]string{}
 	var messages []*Message
 	cles := make([]string, 0, len(g.groupes))
 	for c := range g.groupes {
@@ -441,7 +445,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	sort.Strings(cles)
 	for _, c := range cles {
 		gr := g.groupes[c]
-		if m := g.decider(gr, t, actives, parEmpreinte, enSourd); m != nil {
+		if m := g.decider(gr, t, actives, parEtiquettes, enSourd); m != nil {
 			messages = append(messages, m)
 		}
 		if len(gr.alertes) == 0 {
@@ -477,12 +481,12 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 }
 
 // decider (sous verrou) : message à envoyer pour un groupe, ou nil.
-func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, parEmpreinte map[uint64]alertes.Alerte,
-	enSourd map[uint64]string) *Message {
+func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, parEtiquettes map[labels.Labels]alertes.Alerte,
+	enSourd map[labels.Labels]string) *Message {
 	var nouvelles, toujours, resolues []alertes.Alerte
 	gravite := alertes.Info
 	for h, s := range gr.alertes {
-		if a, ok := parEmpreinte[h]; ok && !s.resolue {
+		if a, ok := parEtiquettes[h]; ok && !s.resolue {
 			s.a = a
 			s.a.AcquitteePar = g.acquisPar[a.ID] // état en base, pas la copie du moteur
 		}
@@ -581,23 +585,23 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 	for h, s := range gr.alertes { // instables : le dire une fois (SPEC § 224.12)
 		if s.instable > 0 && (!s.annoncee || s.resolue) && dansMessage(m, h) {
 			if m.Instables == nil {
-				m.Instables = map[uint64]int{}
+				m.Instables = map[string]int{}
 			}
-			m.Instables[h] = s.instable
+			m.Instables[cleAlerte(h)] = s.instable
 			s.annoncee = true
 		}
 	}
-	envoyees := make(map[uint64]bool, len(m.Actives))
+	envoyees := make(map[labels.Labels]bool, len(m.Actives))
 	for i := range m.Actives {
-		envoyees[m.Actives[i].Etiquettes.Hash()] = true
+		envoyees[m.Actives[i].Etiquettes] = true
 	}
 	// Fins annoncées par ce message. Une alerte instable finie dont la fin
 	// attend le calme n'y est pas : elle reste suivie, sinon sa fin ne
 	// partait jamais si une autre alerte du groupe partait avant (revue du
 	// 17/12, SPEC § 232).
-	finies := make(map[uint64]bool, len(m.Resolues))
+	finies := make(map[labels.Labels]bool, len(m.Resolues))
 	for i := range m.Resolues {
-		finies[m.Resolues[i].Etiquettes.Hash()] = true
+		finies[m.Resolues[i].Etiquettes] = true
 	}
 	for h, s := range gr.alertes {
 		if s.resolue && finies[h] {
@@ -613,11 +617,11 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 	}
 	m.Dependantes = g.dependantes(m.Actives, actives, t)
 	for _, a := range m.Actives { // cause racine de conteneurs en boucle (SPEC § 220)
-		if rr := g.reg.causeDe(a.Etiquettes.Hash()); rr != nil {
+		if rr := g.reg.causeDe(a.Etiquettes); rr != nil {
 			if m.Causes == nil {
-				m.Causes = map[uint64]Cause{}
+				m.Causes = map[string]Cause{}
 			}
-			m.Causes[a.Etiquettes.Hash()] = rr.cause(i18n.Lire(g.reglages.Langue))
+			m.Causes[cleAlerte(a.Etiquettes)] = rr.cause(i18n.Lire(g.reglages.Langue))
 		}
 	}
 	g.reglages.sansSonLaNuit(m, t) // heures calmes (revue du 29/11)
@@ -679,7 +683,7 @@ func (g *Aiguilleur) oublier(id int64) {
 func (g *Aiguilleur) RaisonSourdine(a *alertes.Alerte) string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.enSourd[a.Etiquettes.Hash()]
+	return g.enSourd[a.Etiquettes]
 }
 
 // Mode en cours (ombre ou actif).

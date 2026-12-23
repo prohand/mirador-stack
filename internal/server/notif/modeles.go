@@ -139,11 +139,12 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 		// Valeurs dans la langue des messages (SPEC § 159) : libellé, dates,
 		// durées. Le modèle lui-même (écrit par l'administrateur) n'est
 		// jamais traduit.
+		cle := cleAlerte(a.Etiquettes)
 		x := AlerteModele{Icone: pastille(a.Gravite), Titre: libelleL(o.Langue, a.Regle), Regle: a.Regle, Machine: a.Machine(),
 			Gravite: a.Gravite, Resume: a.Resume, Description: a.Description, Valeur: valeur(a.Valeur),
-			Acquittee: a.AcquitteePar, Resolue: resolue, Changement: m.Changements[a.Etiquettes.Hash()], Raison: m.Raisons[a.Etiquettes.Hash()],
-			Logs:  strings.Join(m.Extraits[a.Etiquettes.Hash()], "\n"),
-			Cause: m.Causes[a.Etiquettes.Hash()].Texte, CauseLigne: m.Causes[a.Etiquettes.Hash()].Ligne}
+			Acquittee: a.AcquitteePar, Resolue: resolue, Changement: m.Changements[cle], Raison: m.Raisons[cle],
+			Logs:  strings.Join(m.Extraits[cle], "\n"),
+			Cause: m.Causes[cle].Texte, CauseLigne: m.Causes[cle].Ligne}
 		if d := debutActif(&a); !d.IsZero() {
 			x.Depuis = dateCourte(o.Langue, d.In(loc))
 			fin := m.Le

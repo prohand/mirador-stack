@@ -338,12 +338,11 @@ func (s *Sourdine) Raison(a *alertes.Alerte, actives []alertes.Alerte, t time.Ti
 type Actives struct {
 	panne  map[string]bool                // machines avec une alerte de panne
 	source []map[string][]*alertes.Alerte // par inhibition : valeurs « égales » → sources
-	hash   map[*alertes.Alerte]uint64
 }
 
 // Preparer range les alertes actives (une fois par tour).
 func (s *Sourdine) Preparer(actives []alertes.Alerte) *Actives {
-	x := &Actives{panne: map[string]bool{}, hash: map[*alertes.Alerte]uint64{}}
+	x := &Actives{panne: map[string]bool{}}
 	if s == nil {
 		return x
 	}
@@ -363,7 +362,6 @@ func (s *Sourdine) Preparer(actives []alertes.Alerte) *Actives {
 			}
 			k := cleEgales(in.Egales, src)
 			m[k] = append(m[k], src)
-			x.hash[src] = src.Etiquettes.Hash()
 		}
 		x.source[i] = m
 	}
@@ -403,17 +401,13 @@ func (s *Sourdine) RaisonAvec(a *alertes.Alerte, actives *Actives, t time.Time) 
 	if p := s.parentEnPanne(a, actives); p != "" {
 		return "dépendance : " + p + " en panne"
 	}
-	var ha uint64
 	for i := range s.inhibitions {
 		in := &s.inhibitions[i]
 		if !correspond(in.fcible, a.Etiquettes) {
 			continue
 		}
-		if ha == 0 {
-			ha = a.Etiquettes.Hash()
-		}
 		for _, src := range actives.source[i][cleEgales(in.Egales, a)] {
-			if actives.hash[src] != ha {
+			if !labels.Equal(src.Etiquettes, a.Etiquettes) {
 				return fmt.Sprintf("inhibée par %s (%s)", src.Regle, src.Machine())
 			}
 		}

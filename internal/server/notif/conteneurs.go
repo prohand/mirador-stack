@@ -16,6 +16,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
@@ -561,9 +563,9 @@ type racineRegroupee struct {
 
 // regroupement : décisions d'un tour.
 type regroupement struct {
-	impactee map[uint64]string           // empreinte d'une alerte impactée → raison
-	attente  map[uint64]bool             // impactée, mais la cause n'a pas encore d'alerte
-	racine   map[uint64]*racineRegroupee // empreinte de l'alerte de la cause → racine
+	impactee map[labels.Labels]string           // étiquettes d'une alerte impactée → raison
+	attente  map[labels.Labels]bool             // impactée, mais la cause n'a pas encore d'alerte
+	racine   map[labels.Labels]*racineRegroupee // étiquettes de l'alerte de la cause → racine
 }
 
 // regrouper : décisions du tour (nil : rien à regrouper).
@@ -585,7 +587,7 @@ func (g *grapheConteneurs) regrouper(enCours []alertes.Alerte) *regroupement {
 		}
 		return cles[i].nom < cles[j].nom
 	})
-	r := &regroupement{impactee: map[uint64]string{}, attente: map[uint64]bool{}, racine: map[uint64]*racineRegroupee{}}
+	r := &regroupement{impactee: map[labels.Labels]string{}, attente: map[labels.Labels]bool{}, racine: map[labels.Labels]*racineRegroupee{}}
 	parNoeud := map[noeud]*racineRegroupee{}
 	k := &calculCauses{g: g, p: &p, faits: map[cleConteneur]*causesConteneur{}, reste: map[string]*int{}}
 	for _, c := range cles {
@@ -594,7 +596,7 @@ func (g *grapheConteneurs) regrouper(enCours []alertes.Alerte) *regroupement {
 		if !ok || (len(rs) == 1 && rs[0] == n) {
 			continue // dépendance inconnue, ou c'est lui la cause : sa propre alerte
 		}
-		h := p.boucle[c].Etiquettes.Hash()
+		h := p.boucle[c].Etiquettes
 		// La cause doit avoir une alerte en cours (une sonde en attente de
 		// confirmation n'en a pas encore) : sinon on attend un peu.
 		pret := true
@@ -616,9 +618,9 @@ func (g *grapheConteneurs) regrouper(enCours []alertes.Alerte) *regroupement {
 				rr = &racineRegroupee{n: x, nom: g.nomCourt(x), services: map[cleConteneur]string{}}
 				parNoeud[x] = rr
 				if x.sonde != "" {
-					r.racine[p.sonde[x.sonde].Etiquettes.Hash()] = rr
+					r.racine[p.sonde[x.sonde].Etiquettes] = rr
 				} else {
-					r.racine[p.boucle[x.c].Etiquettes.Hash()] = rr
+					r.racine[p.boucle[x.c].Etiquettes] = rr
 				}
 			}
 			rr.impactes = append(rr.impactes, c)
@@ -759,7 +761,7 @@ func heureLigne(s string, t time.Time) time.Time {
 }
 
 // raison : « impactée par … » si l'alerte est celle d'un conteneur impacté.
-func (r *regroupement) raison(h uint64) string {
+func (r *regroupement) raison(h labels.Labels) string {
 	if r == nil {
 		return ""
 	}
@@ -767,10 +769,10 @@ func (r *regroupement) raison(h uint64) string {
 }
 
 // enAttente : conteneur impacté dont la cause n'a pas encore d'alerte.
-func (r *regroupement) enAttente(h uint64) bool { return r != nil && r.attente[h] }
+func (r *regroupement) enAttente(h labels.Labels) bool { return r != nil && r.attente[h] }
 
 // causeDe : cause racine portée par l'alerte (nil sinon).
-func (r *regroupement) causeDe(h uint64) *racineRegroupee {
+func (r *regroupement) causeDe(h labels.Labels) *racineRegroupee {
 	if r == nil {
 		return nil
 	}
@@ -782,7 +784,7 @@ func (r *regroupement) causeDe(h uint64) *racineRegroupee {
 func (g *Aiguilleur) CauseRegroupee(a *alertes.Alerte, langue i18n.Langue) string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if rr := g.reg.causeDe(a.Etiquettes.Hash()); rr != nil {
+	if rr := g.reg.causeDe(a.Etiquettes); rr != nil {
 		return rr.cause(langue).Texte
 	}
 	return ""

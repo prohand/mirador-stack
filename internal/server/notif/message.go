@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
@@ -46,25 +48,33 @@ type Message struct {
 	// Site : message d'un site injoignable (toutes ses machines muettes en
 	// même temps, SPEC § 39) : mis en forme à part, une ligne par machine.
 	Site string
-	// Extraits : dernières lignes de logs par alerte (empreinte des
-	// étiquettes), remplies juste avant l'envoi (SPEC § 41).
-	Extraits map[uint64][]string
+	// Textes joints, par alerte (clé : cleAlerte). Noms JSON à part : la
+	// version d'avant rangeait par empreinte (anciensTextes), elle relit
+	// encore la file après un retour arrière, sans ces textes.
+	//
+	// Extraits : dernières lignes de logs, remplies juste avant l'envoi
+	// (SPEC § 41).
+	Extraits map[string][]string `json:"extraits_alertes,omitempty"`
 	// Changements : « 12 min avant : 14 paquets mis à jour » par alerte
 	// (SPEC § 47), rempli juste avant l'envoi.
-	Changements map[uint64]string
+	Changements map[string]string `json:"changements_alertes,omitempty"`
 	// Causes : cause racine de conteneurs en boucle portée par l'alerte
-	// (SPEC § 220), par empreinte des étiquettes.
-	Causes map[uint64]Cause
+	// (SPEC § 220).
+	Causes map[string]Cause `json:"causes_alertes,omitempty"`
 	// Raisons : raison précise par alerte (sonde : « délai dépassé »,
 	// SPEC § 224.9), remplie juste avant l'envoi.
-	Raisons map[uint64]string
+	Raisons map[string]string `json:"raisons_alertes,omitempty"`
 	// Instables : alertes ouvertes et fermées en boucle → nombre de débuts
 	// dans l'heure (SPEC § 224.12), dit une fois.
-	Instables map[uint64]int
+	Instables map[string]int `json:"instables_alertes,omitempty"`
 	// Fois : nombre d'autres passages en alerte de la même alerte (règle et
 	// machine) ces 7 derniers jours (SPEC § 224.15).
-	Fois map[uint64]int
+	Fois map[string]int `json:"fois_alertes,omitempty"`
 }
+
+// cleAlerte : clé d'une alerte dans les tables d'un message, ses étiquettes
+// en toutes lettres (deux alertes différentes n'ont jamais la même).
+func cleAlerte(etq labels.Labels) string { return etq.String() }
 
 // Nb : nombre d'alertes dans le message.
 func (m *Message) Nb() int { return len(m.Actives) + len(m.Resolues) }
@@ -259,6 +269,7 @@ func Texte(m *Message, o Mise) string {
 		return finir(b.String(), o)
 	}
 	for _, a := range m.Actives {
+		cle := cleAlerte(a.Etiquettes)
 		depuis := a.ActiveLe
 		if depuis.IsZero() {
 			depuis = a.Debut
@@ -279,27 +290,27 @@ func Texte(m *Message, o Mise) string {
 		if a.AvecProcedure && a.ID > 0 && o.Lien != "" {
 			b.WriteString(e(i18n.T(l, "📝 Procédure : voir l'alerte")) + "\n")
 		}
-		if n := m.Instables[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.12
+		if n := m.Instables[cle]; n > 0 { // SPEC § 224.12
 			b.WriteString(e("〰️ "+i18n.Tf(l, "Instable : ouverte %d fois en 1 h. Ses prochaines fermetures et réouvertures sont tues ; sa fin sera annoncée après %s de calme.",
 				n, dureeL(l, InstableCalme))) + "\n")
 		}
-		if n := m.Fois[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.15
+		if n := m.Fois[cle]; n > 0 { // SPEC § 224.15
 			b.WriteString(e("🔂 "+dejaVue(l, n)) + "\n")
 		}
-		if r := m.Raisons[a.Etiquettes.Hash()]; r != "" { // SPEC § 224.9
+		if r := m.Raisons[cle]; r != "" { // SPEC § 224.9
 			b.WriteString(e("🔎 "+i18n.Tf(l, "Raison : %s", r)) + "\n")
 		}
-		if ch := m.Changements[a.Etiquettes.Hash()]; ch != "" {
+		if ch := m.Changements[cle]; ch != "" {
 			b.WriteString(e("🔧 "+ch) + "\n")
 		}
-		if c := m.Causes[a.Etiquettes.Hash()]; c.Texte != "" { // SPEC § 220
+		if c := m.Causes[cle]; c.Texte != "" { // SPEC § 220
 			b.WriteString(e("🔗 "+c.Texte) + "\n")
 			if c.Ligne != "" {
 				b.WriteString(e(i18n.Tf(l, "📄 Dernière erreur de %s :", c.Conteneur)) + "\n")
 				b.WriteString(blocLogs([]string{c.Ligne}, o))
 			}
 		}
-		if lignes := m.Extraits[a.Etiquettes.Hash()]; len(lignes) > 0 {
+		if lignes := m.Extraits[cle]; len(lignes) > 0 {
 			b.WriteString(e(i18n.T(l, "📄 Derniers logs :")) + "\n")
 			b.WriteString(blocLogs(lignes, o))
 		}
@@ -323,6 +334,7 @@ func Texte(m *Message, o Mise) string {
 		b.WriteString("\n")
 	}
 	for _, a := range m.Resolues {
+		cle := cleAlerte(a.Etiquettes)
 		fmt.Fprintf(&b, "✅ %s%s%s\n", gras(i18n.T(l, "Résolu")), dp, e(libelleL(l, a.Regle)))
 		if a.Resume != "" {
 			// Résumé traduit s'il est au catalogue, comme dans l'interface
@@ -342,10 +354,10 @@ func Texte(m *Message, o Mise) string {
 			pic = " · " + i18n.Tf(l, "pic %s", valeur(a.ValeurMax))
 		}
 		fmt.Fprintf(&b, "%s · %s%s%s\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree, e(pic))
-		if n := m.Fois[a.Etiquettes.Hash()]; n > 0 {
+		if n := m.Fois[cle]; n > 0 {
 			b.WriteString(e("🔂 "+dejaVue(l, n)) + "\n")
 		}
-		if n := m.Instables[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.12
+		if n := m.Instables[cle]; n > 0 { // SPEC § 224.12
 			b.WriteString(e("〰️ "+i18n.Tf(l, "Était instable (%d ouvertures en 1 h), calme depuis %s.", n, dureeL(l, InstableCalme))) + "\n")
 		}
 		b.WriteString("\n")
