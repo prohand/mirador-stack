@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/taches"
 )
@@ -64,7 +63,7 @@ func ligneEnErreur(s string) bool {
 // « ping:<id> »), avec sa dernière exécution.
 func (c *Console) tacheParCle(q *req, cle string) (taches.Tache, bool) {
 	ctx := q.r.Context()
-	det := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return c.instant(ctx, expr, q.t) })
+	det, _ := c.relevesTaches(q) // illisibles : déjà dit sur la page
 	ts, _ := taches.Lister(ctx, c.db)
 	ts, _ = taches.AvecDernieres(ctx, c.db, taches.AvecReleves(ts, det))
 	for _, t := range ts {

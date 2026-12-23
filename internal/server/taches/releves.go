@@ -5,6 +5,7 @@ package taches
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"sort"
 	"strconv"
 	"time"
@@ -12,8 +13,8 @@ import (
 	"mirador-stack/internal/server/alertes"
 )
 
-// Lire : une requête instantanée (alertes.Lecteur.Instant ou cache de la
-// console).
+// Lire : une requête instantanée sur tout le parc
+// (alertes.Lecteur.InstantParc ou cache de la console).
 type Lire func(expr string) ([]alertes.Echantillon, error)
 
 // Detectee : tâche vue dans les métriques des agents (suivie ou non).
@@ -25,12 +26,19 @@ type Detectee struct {
 // Cle : clé de la tâche (même forme que Tache.Cle).
 func (d Detectee) Cle() string { return CleAgent(d.Machine, d.Source, d.Nom) }
 
-// Detectees : dernières exécutions envoyées par les agents, par clé.
-func Detectees(lire Lire) map[string]*Detectee {
+// Detectees : dernières exécutions envoyées par les agents, par clé. Une
+// seule lecture en échec : erreur et aucun résultat. Un relevé partiel serait
+// faux (code illisible = 0 = « réussie », échéance illisible = pas de retard).
+func Detectees(lire Lire) (map[string]*Detectee, error) {
 	out := map[string]*Detectee{}
+	var echec error // première lecture en échec : les suivantes ne sont pas faites
 	prendre := func(nom string, f func(d *Detectee, v float64, e alertes.Echantillon)) {
+		if echec != nil {
+			return
+		}
 		ech, err := lire(nom)
 		if err != nil {
+			echec = fmt.Errorf("%s : %w", nom, err)
 			return
 		}
 		for _, e := range ech {
@@ -116,6 +124,9 @@ func Detectees(lire Lire) map[string]*Detectee {
 		}
 		noms[d.Cle()][r] = e.Etiquettes.Get("nom")
 	})
+	if echec != nil {
+		return nil, echec
+	}
 	for k, l := range resumes {
 		sort.Slice(l, func(i, j int) bool { return l[i].rang < l[j].rang })
 		if d := out[k]; d != nil {
@@ -153,7 +164,7 @@ func Detectees(lire Lire) map[string]*Detectee {
 			return a.ID < b.ID
 		})
 	}
-	return out
+	return out, nil
 }
 
 // AvecReleves : les tâches suivies, avec leur dernière exécution (ping :
