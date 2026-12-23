@@ -3,7 +3,8 @@
 // Package journaux : moteur de stockage des logs de mirador-server
 // (SPEC.md § 16.1, option (a), et § 16.6).
 //
-//   - un fichier par heure de réception (AAAAMMJJHH.seg), fait de blocs
+//   - un fichier par heure de réception (AAAAMMJJHH.seg ; la suite dans
+//     « -2.seg », « -3.seg »… s'il atteint 1/16 du plafond), fait de blocs
 //     compressés en zstd (~256 Kio de texte chacun) ;
 //   - en-tête de chaque bloc : période, valeurs des champs indexés (machine,
 //     job, niveau, unité…), filtre de Bloom des mots ;
@@ -323,7 +324,7 @@ func (m *Moteur) relire() error {
 }
 
 // heureSegment : heure d'un nom de segment « AAAAMMJJHH.seg » ou
-// « AAAAMMJJHH-n.seg » (segment de secours, voir fichier.abandonne).
+// « AAAAMMJJHH-n.seg » (suite de l'heure, voir plein et fichier.abandonne).
 func heureSegment(nom string) (time.Time, bool) {
 	base, ok := strings.CutSuffix(nom, ".seg")
 	if !ok {
@@ -680,6 +681,20 @@ func (m *Moteur) fichierCourant() (*fichier, error) {
 	h := m.opt.Maintenant().UTC().Truncate(time.Hour)
 	n := len(m.fichiers)
 	if n > 0 && m.fichiers[n-1].heure == h.Unix() && m.fichiers[n-1].f != nil {
+		if !m.plein(m.fichiers[n-1]) {
+			return m.fichiers[n-1], nil
+		}
+		// Segment plein : la suite de l'heure va dans un nouveau segment.
+		f, err := m.nouveauSegment(h)
+		if err == nil {
+			return f, nil
+		}
+		// Création impossible (plus d'inode…) : on continue dans le segment
+		// plein, aucun lot n'est refusé pour cela. Nouvel essai au prochain bloc.
+		if t := m.opt.Maintenant(); t.Sub(m.journalLe) >= time.Minute {
+			m.journalLe = t
+			m.opt.Journal.Warn("nouveau segment de logs impossible : suite dans le segment plein", "erreur", err)
+		}
 		return m.fichiers[n-1], nil
 	}
 	m.fermerCourant()
@@ -694,26 +709,56 @@ func (m *Moteur) fichierCourant() (*fichier, error) {
 		f.f = fd
 		return f, nil
 	}
+	return m.nouveauSegment(h)
+}
+
+// plein : le segment a atteint 1/16 du plafond (1 Mio au moins). La purge ne
+// touche jamais au segment en cours : sans cette limite, le plafond ne valait
+// rien avant le changement d'heure et une seule machine pouvait remplir le
+// disque. Sans plafond (0) : un seul fichier par heure.
+func (m *Moteur) plein(f *fichier) bool {
+	return m.reglages.MaxOctets > 0 && f.taille >= max(m.reglages.MaxOctets/16, 1<<20)
+}
+
+// nouveauSegment crée le segment suivant de l'heure h, ferme le précédent et
+// purge aussitôt (m.mu tenu) : les logs ne dépassent le plafond que du
+// segment en cours (un segment plein, à un ou deux blocs près).
+func (m *Moteur) nouveauSegment(h time.Time) (*fichier, error) {
 	chemin := m.cheminLibre(h)
 	fd, err := os.OpenFile(chemin, os.O_CREATE|os.O_EXCL|os.O_WRONLY|os.O_APPEND, 0o600) // #nosec G304 -- nom fabriqué ici
 	if err != nil {
 		return nil, err
 	}
+	m.fermerCourant()
 	f := &fichier{heure: h.Unix(), chemin: chemin, f: fd}
 	m.fichiers = append(m.fichiers, f)
+	if err := m.purgerVerrou(); err != nil {
+		m.opt.Journal.Error("purge des logs", "erreur", err)
+	}
 	return f, nil
 }
 
-// cheminLibre : « AAAAMMJJHH.seg », ou « AAAAMMJJHH-2.seg », « -3 »… si ce
-// nom existe déjà (segment de l'heure abandonné après une écriture partielle).
+// cheminLibre : « AAAAMMJJHH.seg », puis « AAAAMMJJHH-2.seg », « -3 »… si
+// l'heure a déjà un segment (plein, ou abandonné après une écriture
+// partielle). Toujours après le dernier numéro de l'heure : reprendre le nom
+// d'un segment purgé mettrait les lignes les plus récentes en tête au
+// redémarrage (purgées en premier) et tromperait une sauvegarde en cours.
 func (m *Moteur) cheminLibre(h time.Time) string {
 	racine := filepath.Join(m.opt.Dossier, h.Format("2006010215"))
-	chemin := racine + ".seg"
-	for i := 2; ; i++ {
+	dernier := 0
+	for _, f := range m.fichiers {
+		if f.heure == h.Unix() {
+			dernier = max(dernier, numeroSegment(filepath.Base(f.chemin)))
+		}
+	}
+	for i := dernier + 1; ; i++ {
+		chemin := racine + ".seg"
+		if i > 1 {
+			chemin = racine + "-" + strconv.Itoa(i) + ".seg"
+		}
 		if _, err := os.Lstat(chemin); errors.Is(err, os.ErrNotExist) {
 			return chemin
 		}
-		chemin = racine + "-" + strconv.Itoa(i) + ".seg"
 	}
 }
 
@@ -886,6 +931,11 @@ func (m *Moteur) boucle() {
 func (m *Moteur) Purger() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.purgerVerrou()
+}
+
+// purgerVerrou : Purger, m.mu tenu.
+func (m *Moteur) purgerVerrou() error {
 	limite := m.opt.Maintenant().Add(-m.reglages.Retention).UnixMilli()
 	var total int64
 	for _, f := range m.fichiers {

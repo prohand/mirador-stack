@@ -1519,6 +1519,7 @@ location /api/agent/ {
 | Recherche : champs exacts, **mots entiers** (Bloom), **morceau de texte** (sans Bloom) ; plus récentes d'abord, arrêt dès que la limite est atteinte ; 2 décompressions en parallèle | brief (recherche bornée) | mot rare sur 24 h : **8 ms** (979 blocs sautés sur 980) ; erreurs d'une machine sur 1 h : 21 ms ; morceau de texte sur 24 h : 0,66 s ; 500 dernières lignes : 8 ms |
 | Limites : période ≤ 31 j, ≤ 10 000 lignes, ≤ 20 000 blocs lus, ≤ 10 s ; au-delà résultat partiel marqué « tronqué » | protection CPU / mémoire | morceau de texte sur 30 j ≈ 20 s → tronqué à 10 s : préférer les mots entiers |
 | Rétention (30 j) et plafond de taille à chaud ; jamais le fichier en cours | brief | — |
+| **[À valider]** Plafond tenu aussi dans l'heure : le segment en cours est fermé à **1/16 du plafond** (1 Mio au moins), la suite va dans `AAAAMMJJHH-2.seg`, `-3`… et la purge passe aussitôt. Sans plafond : un fichier par heure, comme avant | la purge ne touche jamais au fichier en cours : une seule machine pouvait remplir le disque avant le changement d'heure. Logs ≤ plafond + un segment (à un ou deux blocs près). Reste possible : disque plein si le plafond est à 0 ou plus grand que la place libre | nul en usage normal (segment de 256 Mio pour 4 Gio de plafond, contre 37 Mo/jour) ; au plus ~16 segments pleins de plus que les fichiers horaires |
 
 Serveur complet (ingestion + stockage), **50 agents × 600 séries / 30 s + logs**,
 3 min (machine de développement, générateur de charge dans le même processus) :
