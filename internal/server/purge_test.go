@@ -4,11 +4,15 @@ package server
 
 import (
 	"context"
+	"log/slog"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"mirador-stack/internal/server/base"
+	srvconfig "mirador-stack/internal/server/config"
 )
 
 // Relecture du 21/11 : les vieilles lignes partent, les récentes, les
@@ -101,5 +105,51 @@ func TestPurgerTrafic(t *testing.T) {
 	_ = db.QueryRow(`SELECT count(*) FROM trafic_heure`).Scan(&heures)
 	if n != 4 || minutes != 2 || heures != 2 {
 		t.Errorf("%d lignes retirées ; restent %d minutes (2 attendues), %d heures (2 attendues)", n, minutes, heures)
+	}
+}
+
+// Au démarrage, les adresses trop longues rangées par une version
+// précédente partent en tâche de fond ; les autres lignes restent.
+func TestDemarrageRetireAdressesLongues(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	cfg := srvconfig.Defaut()
+	cfg.EcouteAgents, cfg.EcouteInterface = portLibre(t), portLibre(t)
+	cfg.Donnees, cfg.FichierCle = filepath.Join(dir, "d"), filepath.Join(dir, "cle")
+	if err := os.WriteFile(cfg.FichierCle, []byte("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\n"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	db, err := base.Ouvrir(filepath.Join(cfg.Donnees, "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := base.Migrer(ctx, db, dir); err != nil {
+		t.Fatal(err)
+	}
+	h := time.Now().Truncate(time.Hour).Unix()
+	if _, err := db.Exec(`INSERT INTO machines(id, nom, statut, cree_le) VALUES (1, 'opnsense', 'approuvee', 1);
+		INSERT INTO trafic_heure(machine_id, heure, genre, cle, recu, envoye) VALUES (1, ?, 0, ?, 1, 1), (1, ?, 0, '192.168.1.2', 1, 1)`,
+		h, "fd00::1%"+strings.Repeat("z", 60_000), h); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Demarrer(ctx, cfg, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Arreter()
+	var longues, toutes int
+	for fin := time.Now().Add(20 * time.Second); time.Now().Before(fin); time.Sleep(20 * time.Millisecond) {
+		if err := s.db.QueryRow(`SELECT count(*) FILTER (WHERE octet_length(cle) > 45), count(*) FROM trafic_heure`).Scan(&longues, &toutes); err != nil {
+			t.Fatal(err)
+		}
+		if longues == 0 {
+			break
+		}
+	}
+	if longues != 0 || toutes != 1 {
+		t.Errorf("restent %d lignes trop longues (0 attendue), %d lignes en tout (1 attendue)", longues, toutes)
 	}
 }
