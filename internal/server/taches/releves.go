@@ -21,6 +21,9 @@ type Lire func(expr string) ([]alertes.Echantillon, error)
 type Detectee struct {
 	Machine, Source, Nom string
 	Releve               Releve
+	// Emetteur : qui envoie ce relevé, l'agent de la machine ou son
+	// collecteur (étiquette « collecteur », posée par le serveur).
+	Emetteur string
 }
 
 // Cle : clé de la tâche (même forme que Tache.Cle).
@@ -51,6 +54,11 @@ func Detectees(lire Lire) (map[string]*Detectee, error) {
 			if d == nil {
 				d = &Detectee{Machine: m, Source: src, Nom: t}
 				out[k] = d
+			}
+			if col := e.Etiquettes.Get("collecteur"); col == "" {
+				d.Emetteur = m
+			} else if d.Emetteur == "" {
+				d.Emetteur = col
 			}
 			f(d, e.Valeur, e)
 		}

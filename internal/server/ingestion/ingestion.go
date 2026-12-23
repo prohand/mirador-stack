@@ -421,15 +421,29 @@ func (g *Ingestion) influx(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	maintenant := g.opt.Maintenant()
-	series, ignorees, err := DecoderInflux(r.Body, compresse, r.URL.Query().Get("precision"), g.opt.Decodage, maintenant)
+	corps, err := lireInflux(r.Body, compresse, r.URL.Query().Get("precision"), g.opt.Decodage, maintenant)
 	if err != nil {
 		g.erreurDecodage(w, m, err)
 		return
 	}
-	g.Compteurs.SeriesIgnorees.Add(uint64(ignorees)) // #nosec G115 -- compteur ≥ 0
+	g.Compteurs.SeriesIgnorees.Add(uint64(corps.ignorees)) // #nosec G115 -- compteur ≥ 0
+	if !g.prendrePoints(w, m, corps.points, maintenant) {
+		return
+	}
 	// Pas d'en-tête d'heure chez Telegraf : seuls les points trop loin dans
-	// le futur sont écartés (ranger).
-	g.ranger(w, r, m, series, HeureBonne, 0, maintenant)
+	// le futur sont écartés (rangement).
+	rg := g.nouveauRangement(r.Context(), m, HeureBonne, 0, maintenant)
+	if err := corps.lots(rg.lot); err != nil {
+		rg.finir()
+		if errors.Is(err, errStockage) {
+			g.refuser(w, http.StatusServiceUnavailable, "stockage indisponible", 10)
+		} else {
+			g.erreurDecodage(w, m, err)
+		}
+		return
+	}
+	rg.finir()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // santeInflux : GET …/health (et /ping), comme InfluxDB : certains clients
@@ -772,56 +786,96 @@ func (g *Ingestion) metriques(w http.ResponseWriter, r *http.Request) {
 	g.ranger(w, r, m, series, dec, d, maintenant)
 }
 
-// ranger : fin commune des métriques (remote write et InfluxDB) : points
-// sans heure, trop loin dans le futur ou trop anciens écartés, noms réservés
-// au serveur refusés, nom (et site, type, groupe)
-// imposés, quotas, écriture, puis 204.
+// ranger : fin des métriques d'un agent (remote write), puis 204.
 func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, series []stockage.Serie, dec Decision, d time.Duration, maintenant time.Time) {
 	recus := 0
 	for i := range series {
 		recus += len(series[i].Points)
 	}
-	cle := CleMachine(m.ID)
-	if b := g.points.de(m); recus > 0 && !b.Prendre(cle, float64(recus), maintenant) {
-		// Budget de points vide (SPEC § 303) : 429, l'agent garde le lot.
-		g.avertirQuota(m, "budget de points de métriques dépassé", recus)
-		g.refuser(w, http.StatusTooManyRequests, "quota de points dépassé", min(b.Attente(cle), attenteBudgetMax))
+	if !g.prendrePoints(w, m, recus, maintenant) {
 		return
 	}
-	limiteFutur := maintenant.Add(g.opt.Horloge.Maximum).UnixMilli()
-	var eqs map[string]Equipement
-	if m.Type == "collecteur" {
-		eqs = g.equipementsDe(r.Context(), m.ID, maintenant)
+	rg := g.nouveauRangement(r.Context(), m, dec, d, maintenant)
+	err := rg.lot(series)
+	rg.finir()
+	if err != nil {
+		g.refuser(w, http.StatusServiceUnavailable, "stockage indisponible", 10)
+		return
 	}
-	// Points plus vieux que la fenêtre de retard du stockage : la base les
-	// refuserait, mais la machine passerait pour « vue » (dernière réception,
-	// règle AgentMuet) sans qu'aucun point ne soit rangé.
-	limitePasse := maintenant.Add(-g.opt.Horloge.Retard).UnixMilli()
-	points, futurs, anciens, horsParc, reserves := 0, 0, 0, 0, 0
-	vusEq := map[string]int64{} // équipements pour lesquels des points sont arrivés → point le plus récent (ms)
-	dernier := int64(0)         // point le plus récent du lot (ms)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// prendrePoints : budget de points de la machine (SPEC § 303). Vide : 429,
+// l'agent garde le lot.
+func (g *Ingestion) prendrePoints(w http.ResponseWriter, m Machine, recus int, maintenant time.Time) bool {
+	cle := CleMachine(m.ID)
+	b := g.points.de(m)
+	if recus == 0 || b.Prendre(cle, float64(recus), maintenant) {
+		return true
+	}
+	g.avertirQuota(m, "budget de points de métriques dépassé", recus)
+	g.refuser(w, http.StatusTooManyRequests, "quota de points dépassé", min(b.Attente(cle), attenteBudgetMax))
+	return false
+}
+
+// errStockage : écriture des métriques en échec (déjà notée au journal).
+var errStockage = errors.New("stockage indisponible")
+
+// rangement : fin commune des métriques (remote write et InfluxDB), pour une
+// requête, en un ou plusieurs lots : points sans heure, trop loin dans le futur
+// ou trop anciens écartés, noms réservés au serveur refusés, nom (et site,
+// type, groupe) imposés, quotas, écriture.
+type rangement struct {
+	g                                                                     *Ingestion
+	ctx                                                                   context.Context
+	m                                                                     Machine
+	eqs                                                                   map[string]Equipement
+	dec                                                                   Decision
+	d                                                                     time.Duration
+	maintenant                                                            time.Time
+	limiteFutur, limitePasse                                              int64
+	series, points, futurs, anciens, horsParc, reserves, refusees, serres int
+	vusEq                                                                 map[string]int64 // équipements pour lesquels des points sont arrivés → point le plus récent (ms)
+	dernier                                                               int64            // point le plus récent de la requête (ms)
+}
+
+func (g *Ingestion) nouveauRangement(ctx context.Context, m Machine, dec Decision, d time.Duration, maintenant time.Time) *rangement {
+	rg := &rangement{g: g, ctx: ctx, m: m, dec: dec, d: d, maintenant: maintenant, vusEq: map[string]int64{},
+		limiteFutur: maintenant.Add(g.opt.Horloge.Maximum).UnixMilli(),
+		// Points plus vieux que la fenêtre de retard du stockage : la base les
+		// refuserait, mais la machine passerait pour « vue » (dernière
+		// réception, règle AgentMuet) sans qu'aucun point ne soit rangé.
+		limitePasse: maintenant.Add(-g.opt.Horloge.Retard).UnixMilli()}
+	if m.Type == "collecteur" {
+		rg.eqs = g.equipementsDe(ctx, m.ID, maintenant)
+	}
+	return rg
+}
+
+// lot trie et écrit une partie des séries de la requête.
+func (rg *rangement) lot(series []stockage.Serie) error {
 	for i := range series {
 		s := &series[i]
 		// Nom écrit par le serveur seul (revue du 28/11, H1) : refusé.
 		if nomReserve(s.Valeur("__name__")) {
-			reserves++
+			rg.reserves++
 			s.Points = s.Points[:0]
 			continue
 		}
-		if dec == HeureCorrige {
+		if rg.dec == HeureCorrige {
 			for j := range s.Points {
-				s.Points[j].T -= d.Milliseconds()
+				s.Points[j].T -= rg.d.Milliseconds()
 			}
 		}
 		// Points sans heure, trop loin dans le futur ou trop anciens : écartés.
 		gardes := s.Points[:0]
 		for _, p := range s.Points {
-			if p.T <= 0 || p.T > limiteFutur {
-				futurs++
+			if p.T <= 0 || p.T > rg.limiteFutur {
+				rg.futurs++
 				continue
 			}
-			if p.T < limitePasse {
-				anciens++
+			if p.T < rg.limitePasse {
+				rg.anciens++
 				continue
 			}
 			gardes = append(gardes, p)
@@ -829,58 +883,69 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 		s.Points = gardes
 		// Nom imposé : la machine elle-même, ou (collecteur) un équipement
 		// qui lui est rattaché ; sinon la série est écartée et comptée.
-		eq, ok := etiqueterSerie(m, eqs, s)
+		eq, ok := etiqueterSerie(rg.m, rg.eqs, s)
 		if !ok {
-			horsParc++
+			rg.horsParc++
 			s.Points = s.Points[:0]
 			continue
 		}
 		for _, p := range s.Points {
-			dernier = max(dernier, p.T)
+			rg.dernier = max(rg.dernier, p.T)
 			if eq != "" {
-				vusEq[eq] = max(vusEq[eq], p.T)
+				rg.vusEq[eq] = max(rg.vusEq[eq], p.T)
 			}
 		}
-		points += len(s.Points)
 	}
-	for eq := range vusEq {
+	series, refusees, serres := rg.g.quotas.filtrer(rg.m.ID, rg.m.Type == "collecteur", sansSeriesVides(series), rg.maintenant)
+	rg.refusees += refusees
+	rg.serres += serres
+	if len(series) == 0 {
+		return nil
+	}
+	points := 0 // seulement ceux qui sont écrits
+	for i := range series {
+		points += len(series[i].Points)
+	}
+	if err := rg.g.opt.Metriques.Ecrire(rg.ctx, series); err != nil {
+		rg.g.opt.Journal.Error("écriture des métriques", "machine", rg.m.Nom, "erreur", err)
+		return errStockage
+	}
+	rg.series += len(series)
+	rg.points += points
+	return nil
+}
+
+// finir : compteurs, avertissements et « vue à » de la requête.
+func (rg *rangement) finir() {
+	g, m, maintenant := rg.g, rg.m, rg.maintenant
+	for eq := range rg.vusEq {
 		g.auth.NoterVuEquipement(eq, maintenant.Unix())
 	}
-	if horsParc > 0 {
-		g.Compteurs.SeriesHorsParc.Add(uint64(horsParc)) // #nosec G115 -- compteur ≥ 0
-		g.avertirQuota(m, "séries d'un équipement non rattaché à ce collecteur", horsParc)
+	if rg.horsParc > 0 {
+		g.Compteurs.SeriesHorsParc.Add(uint64(rg.horsParc)) // #nosec G115 -- compteur ≥ 0
+		g.avertirQuota(m, "séries d'un équipement non rattaché à ce collecteur", rg.horsParc)
 	}
-	if reserves > 0 {
-		g.Compteurs.SeriesReservees.Add(uint64(reserves)) // #nosec G115 -- compteur ≥ 0
-		g.avertirQuota(m, "séries au nom réservé au serveur refusées (mirador_*)", reserves)
+	if rg.reserves > 0 {
+		g.Compteurs.SeriesReservees.Add(uint64(rg.reserves)) // #nosec G115 -- compteur ≥ 0
+		g.avertirQuota(m, "séries au nom réservé au serveur refusées (mirador_*)", rg.reserves)
 	}
-	series = sansSeriesVides(series)
-	series, refusees, serres := g.quotas.filtrer(m.ID, m.Type == "collecteur", series, maintenant)
-	points -= serres
-	g.Compteurs.PointsAnciens.Add(uint64(anciens)) // #nosec G115 -- compteur ≥ 0
-	g.Compteurs.PointsFuturs.Add(uint64(futurs))   // #nosec G115 -- compteur ≥ 0
-	if futurs+anciens > 0 {
-		g.noterEcartes(m, futurs, anciens, maintenant)
+	g.Compteurs.PointsAnciens.Add(uint64(rg.anciens)) // #nosec G115 -- compteur ≥ 0
+	g.Compteurs.PointsFuturs.Add(uint64(rg.futurs))   // #nosec G115 -- compteur ≥ 0
+	if rg.futurs+rg.anciens > 0 {
+		g.noterEcartes(m, rg.futurs, rg.anciens, maintenant)
 	}
-	g.Compteurs.SeriesRefusees.Add(uint64(refusees)) // #nosec G115 -- compteur ≥ 0
-	if refusees > 0 {
-		g.avertirQuota(m, "séries refusées (quota ou cardinalité)", refusees)
+	g.Compteurs.SeriesRefusees.Add(uint64(rg.refusees)) // #nosec G115 -- compteur ≥ 0
+	if rg.refusees > 0 {
+		g.avertirQuota(m, "séries refusées (quota ou cardinalité)", rg.refusees)
 	}
-	if serres > 0 {
-		g.avertirQuota(m, "points écartés : plus d'un par seconde pour une même série", serres)
+	if rg.serres > 0 {
+		g.avertirQuota(m, "points écartés : plus d'un par seconde pour une même série", rg.serres)
 	}
-	if len(series) > 0 {
-		if err := g.opt.Metriques.Ecrire(r.Context(), series); err != nil {
-			g.opt.Journal.Error("écriture des métriques", "machine", m.Nom, "erreur", err)
-			g.refuser(w, http.StatusServiceUnavailable, "stockage indisponible", 10)
-			return
-		}
-	}
-	if len(series) > 0 {
+	if rg.series > 0 {
 		g.mu.Lock()
 		g.recues[m.ID] = maintenant.Unix()
-		g.noterRecue(m.Nom, dernier, maintenant) // la machine (ou le collecteur) elle-même
-		for eq, t := range vusEq {
+		g.noterRecue(m.Nom, rg.dernier, maintenant) // la machine (ou le collecteur) elle-même
+		for eq, t := range rg.vusEq {
 			g.noterRecue(eq, t, maintenant)
 		}
 		g.mu.Unlock()
@@ -888,9 +953,8 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 			g.opt.ApresMetriques(m.ID, maintenant)
 		}
 	}
-	g.Compteurs.Series.Add(uint64(len(series)))
-	g.Compteurs.Points.Add(uint64(points)) // #nosec G115 -- compteur ≥ 0
-	w.WriteHeader(http.StatusNoContent)
+	g.Compteurs.Series.Add(uint64(rg.series)) // #nosec G115 -- compteur ≥ 0
+	g.Compteurs.Points.Add(uint64(rg.points)) // #nosec G115 -- compteur ≥ 0
 }
 
 func sansSeriesVides(series []stockage.Serie) []stockage.Serie {

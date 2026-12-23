@@ -52,6 +52,11 @@ func (s *Serie) Remplacer(nom, valeur string) {
 	slices.SortFunc(s.Labels, func(a, b Label) int { return strings.Compare(a.Nom, b.Nom) })
 }
 
+// Retirer enlève une étiquette, si elle est là.
+func (s *Serie) Retirer(nom string) {
+	s.Labels = slices.DeleteFunc(s.Labels, func(l Label) bool { return l.Nom == nom })
+}
+
 // Ligne : une ligne de log. Champs : étiquettes (host, job, unit, level…).
 type Ligne struct {
 	T      int64 // millisecondes Unix

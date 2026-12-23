@@ -4,6 +4,11 @@ package servicesmetier
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,10 +18,45 @@ import (
 	essais "mirador-stack/internal/sondes"
 )
 
-type faux map[string][]alertes.Echantillon
+// faux : séries par métrique. Le premier filtre de chaque étiquette est
+// appliqué, comme la vraie base ; échec : lecture refusée si l'expression
+// contient ce texte.
+type faux struct {
+	series map[string][]alertes.Echantillon
+	echec  string
+	lues   *[]string
+}
 
-func (f faux) Instant(_ context.Context, expr string, _ time.Time) ([]alertes.Echantillon, error) {
-	return f[expr], nil
+var (
+	reMetrique = regexp.MustCompile(`((?:node|mirador)_[a-z_]+)\{`)
+	reFiltre   = regexp.MustCompile(`(instance|name|sonde)=(~?)("(?:[^"\\]|\\.)*")`)
+)
+
+func (f faux) InstantParc(_ context.Context, expr string, _ time.Time) ([]alertes.Echantillon, error) {
+	if _, err := alertes.AnalyserExpr(expr); err != nil {
+		return nil, err
+	}
+	if f.lues != nil {
+		*f.lues = append(*f.lues, expr)
+	}
+	if f.echec != "" && strings.Contains(expr, f.echec) {
+		return nil, errors.New("lecture en échec")
+	}
+	var out []alertes.Echantillon
+	for _, x := range f.series[reMetrique.FindStringSubmatch(expr)[1]] {
+		garder := true
+		for _, m := range reFiltre.FindAllStringSubmatch(expr, -1) {
+			v, _ := strconv.Unquote(m[3])
+			if m[2] == "" {
+				v = regexp.QuoteMeta(v)
+			}
+			garder = garder && regexp.MustCompile("^(?:"+v+")$").MatchString(x.Etiquettes.Get(m[1]))
+		}
+		if garder {
+			out = append(out, x)
+		}
+	}
+	return out, nil
 }
 
 func e(v float64, kv ...string) alertes.Echantillon {
@@ -48,13 +88,13 @@ func TestLignes(t *testing.T) {
 }
 
 func TestCalculer(t *testing.T) {
-	l := faux{
-		`max by (instance, name) (node_docker_container_running)`: {e(1, "instance", "docker01", "name", "ha"), e(1, "instance", "docker01", "name", "z2m"), e(0, "instance", "docker01", "name", "vieux")},
-		`max by (instance, name) (node_docker_container_healthy)`: {e(1, "instance", "docker01", "name", "ha"), e(0, "instance", "docker01", "name", "z2m")},
-		`max by (sonde, instance, type, cible) (mirador_sonde_succes) or max by (sonde, instance, type, cible) (last_over_time(mirador_sonde_succes[65m]))`:                 {e(1, "sonde", "HA"), e(0, "sonde", "Nextcloud")},
-		`max by (sonde, instance, type, cible) (mirador_sonde_duree_secondes) or max by (sonde, instance, type, cible) (last_over_time(mirador_sonde_duree_secondes[65m]))`: {e(0.041, "sonde", "HA")},
-		`max by (sonde, instance, type, cible) (mirador_sonde_lente) or max by (sonde, instance, type, cible) (last_over_time(mirador_sonde_lente[65m]))`:                   {e(0, "sonde", "HA")},
-	}
+	l := faux{series: map[string][]alertes.Echantillon{
+		"node_docker_container_running": {e(1, "instance", "docker01", "name", "ha"), e(1, "instance", "docker01", "name", "z2m"), e(0, "instance", "docker01", "name", "vieux")},
+		"node_docker_container_healthy": {e(1, "instance", "docker01", "name", "ha"), e(0, "instance", "docker01", "name", "z2m")},
+		"mirador_sonde_succes":          {e(1, "sonde", "HA"), e(0, "sonde", "Nextcloud")},
+		"mirador_sonde_duree_secondes":  {e(0.041, "sonde", "HA")},
+		"mirador_sonde_lente":           {e(0, "sonde", "HA")},
+	}}
 	muet := alertes.Alerte{Regle: "AgentMuet", Etat: alertes.Active, Gravite: alertes.Critique, Etiquettes: labels.FromStrings("instance", "nas")}
 	disque := alertes.Alerte{Regle: "DisquePlein", Etat: alertes.Active, Gravite: alertes.Avertissement, Etiquettes: labels.FromStrings("instance", "pve1")}
 	services := []Service{
@@ -82,11 +122,10 @@ func TestCalculer(t *testing.T) {
 // Revue du 21/12 (SPEC § 274) : sonde en pause, et essais d'avant un
 // changement de cible.
 func TestCalculerSondesActives(t *testing.T) {
-	const expr = `max by (sonde, instance, type, cible) (mirador_sonde_succes) or max by (sonde, instance, type, cible) (last_over_time(mirador_sonde_succes[65m]))`
-	l := faux{expr: {
+	l := faux{series: map[string][]alertes.Echantillon{"mirador_sonde_succes": {
 		e(0, "sonde", "Pause", "cible", "a"),
 		e(0, "sonde", "Changee", "cible", "nouvelle"), e(1, "sonde", "Changee", "cible", "ancienne"),
-	}}
+	}}}
 	sondes := []essais.Sonde{{Nom: "Pause", Cible: "a", Pause: true}, {Nom: "Changee", Cible: "nouvelle"}}
 	services := []Service{
 		{Nom: "P", Composants: []Composant{{Sorte: Sonde, Nom: "Pause", Cle: true}}},
@@ -98,5 +137,68 @@ func TestCalculerSondesActives(t *testing.T) {
 	}
 	if x[1].Etat != Panne {
 		t.Errorf("la nouvelle cible est en échec : %+v", x[1])
+	}
+}
+
+// Lecture par collecteur (SPEC § 307) : une autre machine ne peut ni répondre
+// à la place d'une sonde, ni faire échouer sa lecture.
+func TestCalculerParCollecteur(t *testing.T) {
+	s := func(v float64, inst, nom string) alertes.Echantillon {
+		return e(v, "instance", inst, "sonde", nom, "type", "http", "cible", "https://"+nom)
+	}
+	l := faux{series: map[string][]alertes.Echantillon{"mirador_sonde_succes": {
+		s(0, "col1", "A"), e(1, "instance", "pc", "sonde", "A"), s(1, "pc", "A"), // « pc » n'est pas son collecteur
+		s(1, "mirador-server", "B"),
+		s(1, "col1", "Deplacee"),                   // confiée depuis à col2
+		e(1, "instance", "pc", "sonde", "Absente"), // sans type ni cible : ignorée
+	}}}
+	sonde := func(nom, depuis string) essais.Sonde {
+		return essais.Sonde{Nom: nom, Type: "http", Cible: "https://" + nom, Depuis: depuis}
+	}
+	sondes := []essais.Sonde{sonde("A", "col1"), sonde("B", essais.ServeurLocal), sonde("Deplacee", "col2"), sonde("Absente", "col2")}
+	var services []Service
+	for _, x := range sondes {
+		services = append(services, Service{Nom: x.Nom, Composants: []Composant{{Sorte: Sonde, Nom: x.Nom, Cle: true}}})
+	}
+	etats := func(l faux) (out []int) {
+		for _, x := range Calculer(context.Background(), l, nil, nil, sondes, services, time.Now()) {
+			out = append(out, x.Etat)
+		}
+		return out
+	}
+	if got := etats(l); fmt.Sprint(got) != fmt.Sprint([]int{Panne, OK, OK, Panne}) {
+		t.Errorf("états : %v", got)
+	}
+	// Lecture de col1 en échec : seule A est incertaine, et garde son état.
+	l.echec = `instance="col1"`
+	r := Calculer(context.Background(), l, nil, nil, sondes, services, time.Now())
+	if r[0].Incertain != Panne || r[0].Etat != OK || r[0].Texte != "État inconnu" || r[0].AvecDernier(Panne) != Panne || r[0].AvecDernier(OK) != OK {
+		t.Errorf("A : %+v", r[0])
+	}
+	if r[1].Incertain != OK || r[1].AvecDernier(Panne) != OK {
+		t.Errorf("B : %+v", r[1])
+	}
+	// Élément secondaire illisible : « Dégradée » au plus.
+	services = []Service{{Nom: "X", Composants: []Composant{{Sorte: Sonde, Nom: "A"}, {Sorte: Sonde, Nom: "B", Cle: true}}}}
+	if x := Calculer(context.Background(), l, nil, nil, sondes, services, time.Now())[0]; x.AvecDernier(Panne) != Degrade {
+		t.Errorf("secondaire : %+v", x)
+	}
+}
+
+// Beaucoup de noms : plusieurs requêtes, chacune sous la taille permise.
+func TestLectureParPaquets(t *testing.T) {
+	var lues []string
+	l := faux{series: map[string][]alertes.Echantillon{}, lues: &lues}
+	var cs []Composant
+	for i := range 200 {
+		nom := fmt.Sprintf("Sonde été n° %03d (salle.1)", i)
+		l.series["mirador_sonde_succes"] = append(l.series["mirador_sonde_succes"], e(1, "sonde", nom))
+		cs = append(cs, Composant{Sorte: Sonde, Nom: nom, Cle: true})
+	}
+	if x := Calculer(context.Background(), l, nil, nil, nil, []Service{{Nom: "X", Composants: cs}}, time.Now())[0]; x.Etat != OK || x.Incertain != OK {
+		t.Errorf("état %d, incertain %d", x.Etat, x.Incertain)
+	}
+	if len(lues) < 6 {
+		t.Errorf("%d requêtes", len(lues))
 	}
 }

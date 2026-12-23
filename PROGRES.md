@@ -4550,6 +4550,23 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   noyau (ou de `ulogd`) et en a toute la forme. Sinon elle reste dans les logs.
 - Demande un nouveau serveur ; les agents ne changent pas.
 
+## Tâches et applications : chaque machine a sa place (SPEC § 307) **[À valider]**
+
+- Historique des tâches : 2 000 tâches et 20 Mio au plus par machine qui envoie.
+- Applications : une lecture en échec garde le dernier état au lieu de le changer.
+- Migration 0071 (une colonne). Demande un nouveau serveur, pas de nouvel agent.
+- RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
+
+## Alertes : nombre borné par machine (SPEC § 308) **[À valider]**
+
+- 500 alertes en même temps et 2 000 dans l'historique, par règle et par machine.
+- Migration 0072 (un index). Demande un nouveau serveur, pas de nouvel agent.
+
+## Entrée InfluxDB : mémoire bornée (SPEC § 309) **[À valider]**
+
+- Requêtes traitées par lots de 4 Mio. 1,8 ms pour 900 points (1,2 ms avant).
+- Demande un nouveau serveur. Rien à changer dans Telegraf.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

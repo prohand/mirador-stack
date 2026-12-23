@@ -22005,3 +22005,66 @@ logs. Elles étaient reconnues à leur seul texte.
 - **Menaces** : un inconnu qui choisit un texte recopié dans un log (nom
   d'utilisateur, adresse demandée) pour le faire disparaître ou fausser le compte.
 - **Tests** : `TestLignePaquet`, `TestOriginePareFeu`, `TestFauxPareFeu`.
+
+## 307. Tâches et applications : chaque machine a sa place (revue du 23/12) **[À valider]**
+
+**Historique des tâches (§ 95)**
+- Chaque machine qui envoie (agent, ou collecteur pour ses équipements) garde au
+  plus 2 000 tâches différentes et 20 Mio d'historique. Un parc réel en a 20 à 60
+  par machine.
+- Au-delà, ses tâches les plus anciennes sont effacées. Jamais une tâche suivie
+  dans la page Tâches, ni celles d'une autre machine.
+- Une fin d'exécution à plus de 24 h dans le futur n'est pas notée.
+- L'étiquette `collecteur` est posée par le serveur seul.
+- Migration 0071 : une colonne (qui a envoyé l'exécution).
+
+**État des applications (§ 122)**
+- Le serveur lit seulement les conteneurs et les sondes utilisés par les
+  applications, et les sondes collecteur par collecteur. Avant : tout le parc en
+  une lecture, qui échouait s'il y avait trop de séries.
+- Une lecture en échec n'est plus prise pour « rien reçu » : l'élément affiche
+  « Lecture impossible » et l'application garde son dernier état. Un élément
+  secondaire ne tient jamais « En panne ».
+- Sonde confiée à un autre collecteur : ses essais d'avant comptent jusqu'au
+  premier essai du nouveau (65 min au plus).
+
+- **Coût** : quelques petites lectures au lieu d'une grosse. Place des tâches
+  comptée en mémoire (une entrée par machine) ; la table n'est relue qu'une fois
+  par jour.
+- **Menaces** : une machine du parc compromise, qui remplit le disque ou cache la
+  panne d'une autre.
+- **Tests** : `TestPlaceParEmetteur`, `TestPlaceOctets`, `TestEmetteurDetectee`,
+  `TestCalculerParCollecteur`, `TestLectureParPaquets`.
+
+## 308. Alertes : nombre borné par machine (revue du 23/12) **[À valider]**
+
+- **En même temps** : 500 alertes au plus par règle et par machine qui envoie
+  (comme un webhook). Au-delà, une seule alerte de plus : « trop d'alertes en
+  même temps ». Elle se ferme quand tout est revenu sous la limite.
+- **Historique** : 2 000 alertes terminées par règle et par machine (plus de dix
+  par jour pendant 180 jours), 20 000 pour les webhooks et pour les règles qui ne
+  gardent pas le nom de la machine. Les plus anciennes partent d'abord.
+- **Une machine ne fait jamais taire une autre** : chaque compte est séparé. Une
+  règle qui ne garde pas le nom de la machine n'est pas limitée en nombre
+  d'alertes en même temps.
+- Migration 0072 : un index, pour effacer sans relire toute la table.
+- **Coût** : un compte par règle et par tour. L'historique n'est compté qu'une
+  fois toutes les 200 alertes.
+- **Menaces** : une machine compromise qui ouvre des milliers d'alertes pour
+  remplir la mémoire, le disque et les messages.
+- **Tests** : `TestPlafondOuvertes`, `TestPlafondHistorique`,
+  `TestPlafondSansMachine`.
+
+## 309. Entrée InfluxDB : mémoire bornée (revue du 23/12) **[À valider]**
+
+- Dans ce format, les étiquettes d'une ligne comptent pour chacun de ses champs.
+  Les séries sont maintenant formées et rangées par lots de 4 Mio d'étiquettes.
+- La requête est vérifiée en entier d'abord : une erreur de forme ou un budget
+  dépassé est connu avant d'écrire.
+- Une requête ordinaire (Telegraf d'OPNsense) tient en un seul lot. Rien à changer.
+- Les compteurs de points ne comptent plus que les points vraiment écrits.
+- **Coût** : la requête est lue deux fois. Mesuré : 1,8 ms pour 900 points
+  (1,2 ms avant).
+- **Menaces** : une machine compromise qui remplit la mémoire avec de petites
+  requêtes.
+- **Tests** : `TestInfluxLots`, `TestEntreeInfluxLots`.

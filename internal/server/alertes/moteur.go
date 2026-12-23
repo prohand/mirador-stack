@@ -199,7 +199,9 @@ type Moteur struct {
 	mu         sync.Mutex
 	regles     map[string]*etatRegle
 	generation int64
-	resolues   []*Alerte     // résolues depuis la dernière écriture (historique)
+	resolues   []*Alerte // résolues depuis la dernière écriture (historique)
+	// historique : alertes écrites depuis le dernier compte (plafond.go).
+	historique map[cleHistorique]int
 	derniereOK time.Time     // dernière évaluation complète sans erreur de stockage
 	cumul      time.Duration // temps passé à évaluer depuis le démarrage
 	// reveil : panne vue par un agent (SPEC § 98) : toutes les règles sont
@@ -835,6 +837,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	var evs []Evenement
 	vues := make(map[uint64]bool, len(res))
 	enGrace := ts.Before(m.debut.Add(m.opt.Grace))
+	places := r.nouveauPlafond() // SPEC § 308
 	for _, x := range res {
 		etq := etiquettesAlerte(x.etq, &r.def)
 		if exclue(etq.Get("instance"), sauf, cibles) {
@@ -852,6 +855,9 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		vues[h] = true
 		a := r.alertes[h]
 		if a == nil {
+			if !places.accepter(etq) {
+				continue
+			}
 			a = &Alerte{Regle: r.def.Nom, Etiquettes: etq, Gravite: r.def.Gravite, Etat: EnAttente,
 				Debut: ts, ValeurMax: x.valeur, aEcrire: true, serie: serieDe(etq, &r.def)}
 			r.alertes[h] = a
@@ -869,6 +875,22 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		}
 		if a.Etat == Active {
 			m.textes(r, a)
+		}
+	}
+	if places != nil {
+		for e := range places.refusees {
+			etq := etiquettesPlafond(e, &r.def)
+			h := etq.Hash()
+			vues[h] = true
+			a := r.alertes[h]
+			if a == nil {
+				a = &Alerte{Regle: r.def.Nom, Etiquettes: etq, Gravite: r.def.Gravite, Etat: Active, Debut: ts, ActiveLe: ts,
+					Valeur: maxOuvertes, ValeurDebut: maxOuvertes, ValeurMax: maxOuvertes, aEcrire: true, serie: serieDe(etq, &r.def),
+					Resume: resumePlafond(e, r.def.Nom)}
+				r.alertes[h] = a
+				evs = append(evs, Evenement{Type: "debut", Alerte: *a})
+			}
+			a.vueLe, a.AbsenteDepuis = ts, time.Time{}
 		}
 	}
 	for _, x := range resRetour {
@@ -1150,13 +1172,18 @@ func (m *Moteur) ecrire(ctx context.Context) {
 		m.opt.Journal.Error("écriture des alertes", "erreur", err)
 		return
 	}
+	inserees := make([]*Alerte, 0, len(nouveaux))
 	for _, a := range aEcrire {
 		a.aEcrire = false
 		if id, ok := nouveaux[a]; ok {
 			a.ID = id
+			inserees = append(inserees, a)
 		}
 	}
 	m.resolues = m.resolues[:0]
+	if err := m.limiterHistorique(ctx, inserees); err != nil {
+		m.opt.Journal.Warn("historique des alertes", "erreur", err)
+	}
 }
 
 func (m *Moteur) mettreAJour(ctx context.Context, tx *sql.Tx, a *Alerte) error {

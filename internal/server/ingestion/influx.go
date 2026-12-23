@@ -35,56 +35,89 @@ import (
 // VictoriaMetrics) ; la requête n'est refusée que si aucune ligne n'est
 // valable, ou si elle dépasse les limites globales.
 
-// DecoderInflux lit un corps « line protocol » (gzip si compresse).
+// Un tag est écrit une fois par ligne mais compte dans chaque série de la
+// ligne : une petite requête peut donner beaucoup plus d'étiquettes qu'elle
+// n'en contient. Les séries sont rendues par lots bornés en octets, rangés l'un
+// après l'autre (SPEC § 309).
+
+// maxOctetsLot : étiquettes d'un lot. Une requête ordinaire tient en un lot
+// (1 000 séries de 300 octets : 0,3 Mio).
+const maxOctetsLot = 4 << 20
+
+// corpsInflux : requête lue et vérifiée, pas encore découpée en séries.
+type corpsInflux struct {
+	brut     []byte
+	points   int // points que la requête va donner
+	ignorees int // lignes mal formées ou hors limites
+	modele   decodeurInflux
+}
+
+// lireInflux lit un corps « line protocol » (gzip si compresse) et le vérifie
+// en entier : toutes les erreurs de forme sont connues avant d'écrire.
 // precision : ns (défaut), us, ms ou s ; maintenant sert aux lignes sans heure.
-func DecoderInflux(corps io.Reader, compresse bool, precision string, lim LimitesDecodage, maintenant time.Time) (series []stockage.Serie, ignorees int, err error) {
+func lireInflux(corps io.Reader, compresse bool, precision string, lim LimitesDecodage, maintenant time.Time) (*corpsInflux, error) {
 	versMs, err := facteurPrecision(precision)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	src := corps
 	if compresse {
 		gz, err := gzip.NewReader(corps)
 		if err != nil {
-			return nil, 0, fmt.Errorf("%w : gzip : %v", ErrFormat, err)
+			return nil, fmt.Errorf("%w : gzip : %v", ErrFormat, err)
 		}
 		defer gz.Close()
 		src = gz
 	}
 	brut, err := io.ReadAll(&lecteurBorne{r: src, reste: int64(lim.MaxDecompresse) + 1})
 	if errors.Is(err, errTropDecompresse) || len(brut) > lim.MaxDecompresse {
-		return nil, 0, fmt.Errorf("%w : plus de %d octets décompressés", ErrTropGros, lim.MaxDecompresse)
+		return nil, fmt.Errorf("%w : plus de %d octets décompressés", ErrTropGros, lim.MaxDecompresse)
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w : %v", ErrFormat, err)
+		return nil, fmt.Errorf("%w : %v", ErrFormat, err)
 	}
-	d := decodeurInflux{lim: lim, index: map[string]int{}, maintenantMs: maintenant.UnixMilli(), versMs: versMs}
-	lignesBonnes := 0
-	for len(brut) > 0 {
-		var ligne []byte
-		if i := bytes.IndexByte(brut, '\n'); i >= 0 {
-			ligne, brut = brut[:i], brut[i+1:]
-		} else {
-			ligne, brut = brut, nil
-		}
-		ligne = bytes.TrimRight(ligne, "\r")
-		if len(bytes.TrimSpace(ligne)) == 0 || ligne[0] == '#' {
-			continue
-		}
-		ok, err := d.ligne(ligne)
-		if err != nil {
-			return nil, 0, err
-		}
-		if ok {
-			lignesBonnes++
-		} else {
-			d.ignorees++
-		}
+	c := &corpsInflux{brut: brut, modele: decodeurInflux{lim: lim, maintenantMs: maintenant.UnixMilli(), versMs: versMs}}
+	d := c.modele
+	d.compter = true
+	bonnes, err := d.lignes(brut)
+	if err != nil {
+		return nil, err
 	}
-	if lignesBonnes == 0 && d.ignorees > 0 {
-		return nil, d.ignorees, fmt.Errorf("%w : aucune ligne valable (%d ignorée(s))", ErrFormat, d.ignorees)
+	c.points, c.ignorees = d.points, d.ignorees
+	if bonnes == 0 && d.ignorees > 0 {
+		return c, fmt.Errorf("%w : aucune ligne valable (%d ignorée(s))", ErrFormat, d.ignorees)
 	}
-	return d.series, d.ignorees, nil
+	return c, nil
+}
+
+// lots donne les séries à ranger, par lots. Un lot n'est plus lu ici une fois
+// donné : sa mémoire est libre après ranger.
+func (c *corpsInflux) lots(ranger func([]stockage.Serie) error) error {
+	d := c.modele
+	d.index, d.ranger = map[string]int{}, ranger
+	if _, err := d.lignes(c.brut); err != nil {
+		return err
+	}
+	return d.vider()
+}
+
+// DecoderInflux : toute la requête d'un coup (essais).
+func DecoderInflux(corps io.Reader, compresse bool, precision string, lim LimitesDecodage, maintenant time.Time) (series []stockage.Serie, ignorees int, err error) {
+	c, err := lireInflux(corps, compresse, precision, lim, maintenant)
+	if err != nil {
+		if c != nil {
+			ignorees = c.ignorees
+		}
+		return nil, ignorees, err
+	}
+	err = c.lots(func(l []stockage.Serie) error {
+		series = append(series, l...)
+		return nil
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return series, c.ignorees, nil
 }
 
 // facteurPrecision : nombre par lequel diviser (ou multiplier, si négatif)
@@ -111,6 +144,46 @@ type decodeurInflux struct {
 	ignorees     int
 	maintenantMs int64
 	versMs       int64
+	compter      bool // premier passage : compte les points, ne garde rien
+	octets       int  // étiquettes du lot en cours
+	ranger       func([]stockage.Serie) error
+}
+
+// lignes lit chaque ligne de brut ; bonnes : lignes valables.
+func (d *decodeurInflux) lignes(brut []byte) (bonnes int, err error) {
+	for len(brut) > 0 {
+		var ligne []byte
+		if i := bytes.IndexByte(brut, '\n'); i >= 0 {
+			ligne, brut = brut[:i], brut[i+1:]
+		} else {
+			ligne, brut = brut, nil
+		}
+		ligne = bytes.TrimRight(ligne, "\r")
+		if len(bytes.TrimSpace(ligne)) == 0 || ligne[0] == '#' {
+			continue
+		}
+		ok, err := d.ligne(ligne)
+		if err != nil {
+			return bonnes, err
+		}
+		if ok {
+			bonnes++
+		} else {
+			d.ignorees++
+		}
+	}
+	return bonnes, nil
+}
+
+// vider donne le lot en cours et en commence un autre.
+func (d *decodeurInflux) vider() error {
+	if len(d.series) == 0 {
+		return nil
+	}
+	lot := d.series
+	d.series, d.octets = nil, 0
+	clear(d.index)
+	return d.ranger(lot)
 }
 
 // ligne ajoute les séries d'une ligne. Faux : ligne ignorée. Erreur :
@@ -208,6 +281,13 @@ func (d *decodeurInflux) ligne(b []byte) (bool, error) {
 		if n > d.lim.MaxValeur || d.lim.etiquettesTropGrosses(octets+len("__name__")+n) {
 			continue
 		}
+		if d.points >= d.lim.MaxPoints {
+			return false, fmt.Errorf("%w : plus de %d points", ErrTropGros, d.lim.MaxPoints)
+		}
+		if d.compter {
+			d.points++
+			continue
+		}
 		nom := nomPrometheus(prefixe+c.nom, true) // longueur n : prefixe ne commence pas par un chiffre
 		var cle strings.Builder
 		cle.WriteString(nom)
@@ -217,11 +297,16 @@ func (d *decodeurInflux) ligne(b []byte) (bool, error) {
 			cle.WriteByte(0)
 			cle.WriteString(e.Valeur)
 		}
-		if d.points >= d.lim.MaxPoints {
-			return false, fmt.Errorf("%w : plus de %d points", ErrTropGros, d.lim.MaxPoints)
-		}
 		i, existe := d.index[cle.String()]
 		if !existe {
+			// Clé (tous les noms et valeurs) et place des étiquettes.
+			octetsSerie := cle.Len() + 32*(len(etiquettes)+1)
+			if d.octets+octetsSerie > maxOctetsLot {
+				if err := d.vider(); err != nil {
+					return false, err
+				}
+			}
+			d.octets += octetsSerie
 			if len(d.series) >= d.lim.MaxSeries {
 				return false, fmt.Errorf("%w : plus de %d séries", ErrTropGros, d.lim.MaxSeries)
 			}
