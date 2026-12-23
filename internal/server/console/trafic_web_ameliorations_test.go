@@ -200,10 +200,10 @@ func TestRequetesHTTPAmeliorations(t *testing.T) {
 	if len(r.Ajouts) != 1 || r.Ajouts[0].IP != "198.51.100.7" || r.Ajouts[0].Jusqu != b.h.maintenant().Add(7*24*time.Hour).Unix() {
 		t.Fatalf("ajouts : %+v", r.Ajouts)
 	}
-	if l, _ := b.c.calculerBlocage(ctx, r, b.h.maintenant()); len(l) != 1 || l[0] != "198.51.100.7" {
+	if l := b.c.calculerBlocage(ctx, r, b.h.maintenant()).Publiees; len(l) != 1 || l[0] != "198.51.100.7" {
 		t.Fatalf("liste : %v", l)
 	}
-	if l, _ := b.c.calculerBlocage(ctx, r, b.h.maintenant().Add(8*24*time.Hour)); len(l) != 0 {
+	if l := b.c.calculerBlocage(ctx, r, b.h.maintenant().Add(8*24*time.Hour)).Publiees; len(l) != 0 {
 		t.Errorf("ajout fini encore bloqué : %v", l)
 	}
 	if _, c, _ := b.get(cl, "/web-traffic/requests?client=198.51.100.7"); !strings.Contains(c, "Déjà ajoutée (7 jours).") {

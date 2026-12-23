@@ -197,7 +197,7 @@
   "%d autres non gardées (5 000 par machine au plus sur 24 h, 200 par envoi)": "%d more not kept (5,000 per machine at most over 24 h, 200 per send)",
   "(les 500 plus récentes ; un filtre plus précis montre les autres)": "(the 500 most recent; a narrower filter shows the others)",
   "Ajouter à la liste de blocage (7 jours)": "Add to the blocklist (7 days)",
-  "Ajoutées depuis Trafic web › Requêtes HTTP, 7 jours chacune.": "Added from Web traffic › HTTP requests, 7 days each.",
+  "Confirmées ici ou ajoutées depuis Trafic web › Requêtes HTTP, 7 jours chacune.": "Confirmed here or added from Web traffic › HTTP requests, 7 days each.",
   "Aucune erreur 5xx gardée pour ce filtre sur les dernières 24 h.": "No 5xx error kept for this filter over the last 24 h.",
   "Bloquer": "Block",
   "Code du pays en deux lettres (FR, DE, US…)": "Two-letter country code (FR, DE, US…)",

@@ -48,6 +48,7 @@ func TestListeBlocage(t *testing.T) {
 		{"192.168.1.20", "fw", 5000}, // LAN
 		{"198.51.100.9", "fw", 800},  // exclue par l'utilisateur
 		{"198.51.100.23", "fw", 800}, // SSH « connue »
+		{"9.9.9.9", "fw", 800},       // résolveur DNS public
 	} {
 		if _, err := db.Exec(`INSERT INTO heures(heure, genre, a, b, n) VALUES (?, 'i', ?, ?, ?)`, h, x.ip, x.pf, x.n); err != nil {
 			t.Fatal(err)
@@ -87,9 +88,45 @@ func TestListeBlocage(t *testing.T) {
 	b.c.securite.Store(&sec)
 	anonyme := b.client()
 	code, liste, _ := b.get(anonyme, chemin)
-	if code != http.StatusOK || liste != "198.51.100.7\n203.0.113.5\n" {
-		t.Fatalf("liste : %d %q", code, liste)
+	if code != http.StatusOK || liste != "" {
+		t.Fatalf("liste sans confirmation : %d %q", code, liste)
 	}
+	// Proposées sur la carte, les adresses protégées exceptées ; confirmées
+	// une par une par un administrateur (SPEC § 303).
+	b.c.securite.Store(func() *Securite { s := SecuriteDefaut(); return &s }())
+	_, corps, _ = b.get(cl, "/blocked-flows?vue=reseau")
+	for ip, voulu := range map[string]bool{"198.51.100.7": true, "203.0.113.5": true, "9.9.9.9": false,
+		"198.51.100.8": false, "198.51.100.9": false, "198.51.100.23": false, "192.168.1.20": false} {
+		if strings.Contains(corps, `name="ip" value="`+ip+`"`) != voulu {
+			t.Errorf("%s proposée : %v attendu", ip, voulu)
+		}
+	}
+	confirmer := func(ips ...string) {
+		b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"confirmer"}, "ip": ips})
+	}
+	confirmer()                              // rien de coché
+	confirmer("198.51.100.7", "9.9.9.9")     // une adresse protégée : tout est refusé
+	confirmer("198.51.100.7", "192.168.1.2") // LAN
+	if r := b.c.lireBlocage(ctx); len(r.Ajouts) != 0 {
+		t.Fatalf("confirmation refusée mais enregistrée : %+v", r.Ajouts)
+	}
+	confirmer("198.51.100.7")
+	if code, liste, _ := b.get(anonyme, chemin); code != http.StatusOK || liste != "198.51.100.7\n" {
+		t.Fatalf("liste confirmée : %d %q", code, liste)
+	}
+	if _, corps, _ := b.get(cl, "/blocked-flows?vue=reseau"); strings.Contains(corps, `name="ip" value="198.51.100.7"> `) {
+		t.Error("adresse confirmée encore proposée")
+	}
+	// Sans confirmation : choix explicite.
+	r := b.c.lireBlocage(ctx)
+	r.Auto = true
+	if err := b.c.ecrireBlocage(ctx, r, "test", "test", "", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	if code, liste, _ := b.get(anonyme, chemin); code != http.StatusOK || liste != "198.51.100.7\n203.0.113.5\n" {
+		t.Fatalf("liste automatique : %d %q", code, liste)
+	}
+	b.c.securite.Store(&sec)
 	if code, _, _ := b.get(anonyme, "/blocklist/mauvais.txt"); code != http.StatusNotFound {
 		t.Errorf("mauvais jeton : %d", code)
 	}
@@ -147,7 +184,8 @@ func TestListeBlocageSansZone(t *testing.T) {
 
 	r := blocageDefaut()
 	r.Ajouts = []AjoutBlocage{{IP: "2a00::3%x", Jusqu: m.Add(time.Hour).Unix()}, {IP: "45.0.0.3", Jusqu: m.Add(time.Hour).Unix()}}
-	liste, _ := b.c.calculerBlocage(ctx, r, m.Add(time.Minute))
+	r.Auto = true
+	liste := b.c.calculerBlocage(ctx, r, m.Add(time.Minute)).Publiees
 	if attendu := []string{"2a00::1:2:3:4:abcd", "2a00::2", "45.0.0.1", "45.0.0.3", "64:ff9b::2d00:2"}; !slices.Equal(liste, attendu) {
 		t.Errorf("liste : %q, attendu %q", liste, attendu)
 	}
