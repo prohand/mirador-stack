@@ -132,6 +132,34 @@ func TestRequetesHTTPAmeliorations(t *testing.T) {
 		!strings.Contains(c, "mirador_manuel v6") {
 		t.Error("IPv6 : ip6tables ou ensemble v6 absent")
 	}
+	// Zone IPv6 : un nom d'interface garde la carte et ses commandes.
+	for _, zone := range []string{"eth0", "3", "br-lan", "eth0.100", "veth_a", "wg+home", "wg=home", "vm@if2", "-x", "=x"} {
+		ip := "fe80::1%" + zone
+		_, c, _ := b.get(cl, "/web-traffic/requests?client="+url.QueryEscape(ip))
+		c = html.UnescapeString(c)
+		for _, a := range []string{"Bloquer " + ip + "<", "mirador_manuel v6 '{ " + ip + " timeout 7d }'", "mirador_manuel v6 '{ " + ip + " }'",
+			"sudo ip6tables -I INPUT -s " + ip + " -j DROP", "sudo ip6tables -D DOCKER-USER -s " + ip + " -j DROP"} {
+			if !strings.Contains(c, a) {
+				t.Errorf("zone %q : %q absent", zone, a)
+			}
+		}
+	}
+	// Zone avec un caractère de shell : pas de carte ; la page s'ouvre et le
+	// filtre reste.
+	zones := []string{"$(id)", "$(id${IFS}-u|sh)", "x' }'; id #", "é"}
+	for _, r := range " \u00a0'\"$`;|&<>(){}\\#*?[]!~%,/:^" {
+		zones = append(zones, string(r)+"x", "eth0"+string(r)+"x")
+	}
+	for _, zone := range zones {
+		ip := "fe80::1%" + zone
+		code, c, _ := b.get(cl, "/web-traffic/requests?client="+url.QueryEscape(ip))
+		if code != http.StatusOK || strings.Contains(c, "rq-bloquer") || strings.Contains(c, "sudo ") {
+			t.Errorf("zone %q : code %d ou carte Bloquer présente", zone, code)
+		}
+		if c = html.UnescapeString(c); !strings.Contains(c, `name="client" value="`+ip+`"`) || !strings.Contains(c, "Filtres (1)") {
+			t.Errorf("zone %q : filtre client perdu", zone)
+		}
+	}
 	// Règle pré-remplie : rien n'est enregistré.
 	_, corps, _ = b.get(cl, "/rules/new?codes=5xx&depuis=requetes&site=a.example.org")
 	if !strings.Contains(html.UnescapeString(corps), `classe="5xx"`) || !strings.Contains(corps, `value="WebCodes5xxAExampleOrg"`) {

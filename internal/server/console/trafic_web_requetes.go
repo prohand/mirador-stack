@@ -603,7 +603,14 @@ const tableNftRQ = "inet mirador_manuel"
 // lancer par l'utilisateur sur la machine du site ; mirador ne les lance
 // jamais (SPEC § 136).
 func (c *Console) bloquerRQ(q *req, a netip.Addr, retour string) *bloquerRQ {
-	ip := a.String() // relue par netip : aucun caractère de shell possible
+	// netip vérifie l'adresse, mais garde n'importe quel texte comme zone
+	// IPv6 (« %eth0 »). Un caractère hors de cette liste (espace, « $ »,
+	// apostrophe…) agirait dans le shell : pas de carte.
+	const zoneSure = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+=@-"
+	if strings.Trim(a.Zone(), zoneSure) != "" {
+		return nil
+	}
+	ip := a.String()
 	b := &bloquerRQ{IP: ip, Retour: retour}
 	set, ipt := "v4", "iptables"
 	if a.Is6() {
