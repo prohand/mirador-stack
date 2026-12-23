@@ -344,6 +344,7 @@ const (
 	EffetRefuse    = "refusé"
 	EffetIllisible = "refusé : illisible"
 	EffetTrop      = "refusé : trop d'alertes ouvertes"
+	EffetSouvent   = "refusé : trop d'alertes en peu de temps"
 )
 
 // OuvertesMax : alertes ouvertes en même temps par webhook. Au-delà, une
@@ -351,10 +352,31 @@ const (
 // ni noyer les notifications (SPEC § 274).
 const OuvertesMax = 500
 
+// Ouvertures (nouvelle alerte, alerte rouverte, gravité changée) par webhook
+// (SPEC § 303) : 1 000 d'avance, puis 500 par heure. Chacune écrit une ligne
+// d'historique et une série : un jeton volé qui ouvre et ferme en boucle
+// remplissait la base.
+const (
+	OuverturesReserve = 1000
+	OuverturesHeure   = 500
+)
+
+// rangGravite : 0 pour la plus grave.
+func rangGravite(g string) int {
+	if i := slices.Index(Gravites, g); i >= 0 {
+		return i
+	}
+	return len(Gravites)
+}
+
 // Appliquer : messages lus → alertes ouvertes, gardées ou terminées, et
 // messages notés. Renvoie l'effet de chacun (même ordre) et vrai si une
-// alerte a changé (le moteur est alors réveillé).
-func Appliquer(ctx context.Context, db *sql.DB, w Webhook, ms []Message, t time.Time) ([]string, bool, error) {
+// alerte a changé (le moteur est alors réveillé). credit : prend une
+// ouverture du webhook, faux s'il n'en reste plus ; nil : pas de limite.
+func Appliquer(ctx context.Context, db *sql.DB, w Webhook, ms []Message, t time.Time, credit func() bool) ([]string, bool, error) {
+	if credit == nil {
+		credit = func() bool { return true }
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, false, err
@@ -392,18 +414,26 @@ func Appliquer(ctx context.Context, db *sql.DB, w Webhook, ms []Message, t time.
 				expire = t.Add(w.FinAuto).Unix()
 			}
 			var ferme int64
-			err := tx.QueryRowContext(ctx, `SELECT ferme_le FROM webhooks_entrants_alertes WHERE webhook_id = ? AND cle = ?`, w.ID, m.Cle).Scan(&ferme)
+			var avant string
+			err := tx.QueryRowContext(ctx, `SELECT ferme_le, gravite FROM webhooks_entrants_alertes WHERE webhook_id = ? AND cle = ?`, w.ID, m.Cle).Scan(&ferme, &avant)
 			switch {
 			case err == nil && ferme == 0: // déjà ouverte : mise à jour
 				// Titre et source gardés : ils identifient l'alerte pour le
 				// moteur. « CPU 91 % » puis « CPU 93 % » faisait une fausse fin
 				// et une nouvelle notification à chaque message (SPEC § 274).
+				// Gravité : une hausse passe toujours ; sans crédit, une baisse
+				// attend (la plus grave reste affichée).
+				if g != avant && !credit() && rangGravite(g) > rangGravite(avant) {
+					g = avant
+				}
 				_, err = tx.ExecContext(ctx, `UPDATE webhooks_entrants_alertes SET gravite = ?, texte = ?, vu_le = ?, expire_le = ?
 					WHERE webhook_id = ? AND cle = ?`, g, m.Texte, t.Unix(), expire, w.ID, m.Cle)
 				e = EffetGardee
 				change = true // la gravité peut avoir changé
 			case (err == nil || errors.Is(err, sql.ErrNoRows)) && ouvertes >= OuvertesMax:
 				e, err = EffetTrop, nil
+			case (err == nil || errors.Is(err, sql.ErrNoRows)) && !credit():
+				e, err = EffetSouvent, nil
 			case err == nil || errors.Is(err, sql.ErrNoRows): // nouvelle (ou rouverte)
 				_, err = tx.ExecContext(ctx, `INSERT INTO webhooks_entrants_alertes(webhook_id, cle, titre, source, gravite, texte, depuis, vu_le, expire_le, ferme_le)
 					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(webhook_id, cle) DO UPDATE SET titre = excluded.titre, source = excluded.source,

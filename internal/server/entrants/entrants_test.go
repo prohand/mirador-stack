@@ -168,7 +168,7 @@ func TestCycleWebhook(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, _, err := Appliquer(ctx, db, w, ms, t1)
+		e, _, err := Appliquer(ctx, db, w, ms, t1, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -268,7 +268,7 @@ func TestFinAutomatique(t *testing.T) {
 	}
 	w, _ := Lire(ctx, db, id)
 	ms, _ := Decoder(FormatHetrixTools, []byte(hetrixCPU))
-	if _, _, err := Appliquer(ctx, db, w, ms, t0); err != nil {
+	if _, _, err := Appliquer(ctx, db, w, ms, t0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if ferme, _ := Nettoyer(ctx, db, t0.Add(29*time.Minute)); ferme {

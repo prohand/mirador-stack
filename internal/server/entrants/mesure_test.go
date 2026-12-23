@@ -42,7 +42,7 @@ func BenchmarkAppliquer(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		ms, _ := Decoder(FormatUptimeKuma, corps)
-		if _, _, err := Appliquer(ctx, db, w, ms, t.Add(time.Duration(i)*time.Second)); err != nil {
+		if _, _, err := Appliquer(ctx, db, w, ms, t.Add(time.Duration(i)*time.Second), nil); err != nil {
 			b.Fatal(err)
 		}
 	}

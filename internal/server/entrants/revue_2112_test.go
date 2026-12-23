@@ -22,7 +22,7 @@ func TestAlerteStableEtBornee(t *testing.T) {
 	w, _ := Lire(ctx, db, id)
 	appliquer := func(m Message) string {
 		t.Helper()
-		e, _, err := Appliquer(ctx, db, w, []Message{m}, t0)
+		e, _, err := Appliquer(ctx, db, w, []Message{m}, t0, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestMachineChoisieDisparue(t *testing.T) {
 	t0 := time.Unix(1_800_000_000, 0)
 	id, _, _ := Creer(ctx, db, Webhook{Nom: "J", Format: FormatJSON, Gravite: "warning"}, "admin", t0)
 	w, _ := Lire(ctx, db, id)
-	if _, _, err := Appliquer(ctx, db, w, []Message{{Cle: "a", Titre: "x", Source: "nas"}}, t0); err != nil {
+	if _, _, err := Appliquer(ctx, db, w, []Message{{Cle: "a", Titre: "x", Source: "nas"}}, t0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := ChoisirMachine(ctx, db, id, "nas", "vieux", false); err != nil {
