@@ -46,6 +46,7 @@ type ligneSante struct {
 	Version   string
 	Root      bool
 	RootTexte string // texte de la pastille (« root » par défaut)
+	RootAide  string // info-bulle de la pastille, si le texte habituel serait faux
 	Sous      string // phrase d'explication
 	Alerte    string // ce qui ne va pas (mis en avant)
 	Chiffres  []chiffreSante
@@ -614,6 +615,8 @@ func (c *Console) carteCollecteurSante(ctx context.Context, m flotte.InfoMachine
 	}
 	lan(l)
 
+	lan(c.ligneFluxCollecteur(ctx, m, t))
+
 	l = ligneSante{Etat: "eteint", Icone: "stockage", Nom: "SNMP v3", Sous: "aucun relevé SNMP", Lien: page + "#sondes", LienTexte: "Voir"}
 	if v.SNMPActifs > 0 {
 		l.Etat, l.Sous = "ok", "relevé en lecture seule, authentifié et chiffré"
@@ -766,6 +769,11 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 			{dureeLisible(plusVieux(rs)), "relevé le plus ancien"}}
 		k.Lignes = append(k.Lignes, r)
 	}
+	// Pare-feu lus par les agents (SPEC § 336).
+	if len(avecAgent) > 0 {
+		k.Lignes = append(k.Lignes, c.ligneFluxAgents(ctx, avecAgent, t))
+	}
+	k.Lignes = append(k.Lignes, c.ligneScriptBlocage(ctx, t))
 	k.Duo = true
 	k.ParMachine = lignesParMachine(avecAgent, rs, cible, t)
 	k.parMachineL = func(l i18n.Langue) []ligneParMachine { return lignesParMachineL(avecAgent, rs, cible, t, l) }
@@ -1101,6 +1109,7 @@ func traduireSante(l i18n.Langue, d *donneesSante) {
 			}
 			x.Nom, x.Sous, x.Alerte = texteSante(l, x.Nom), texteSante(l, x.Sous), texteSante(l, x.Alerte)
 			x.RootTexte, x.LienTexte = texteSante(l, x.RootTexte), i18n.T(l, x.LienTexte)
+			x.RootAide = texteSante(l, x.RootAide)
 			for n := range x.Chiffres {
 				ch := &x.Chiffres[n]
 				ch.Valeur, ch.Legende = i18n.Valeur(l, i18n.T(l, ch.Valeur)), i18n.T(l, ch.Legende)

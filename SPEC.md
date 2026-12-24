@@ -22600,3 +22600,35 @@ toutes les autres entrées.
   pas en envoyer de fausses.
 - **Tests** : `TestSanteMemoireConteneur`, `TestSanteAutresServices`,
   `TestSanteLignesReleves`, `TestSanteNetFlowResumesRefuses`, `TestLireMemoireConteneur`.
+
+## 336. Santé de mirador : script de blocage et lecture des flux bloqués (retour du 24/12) **[Validé le 24/12]**
+
+- **Demande** : voir sur la page le programme qui met à jour la liste de blocage sur
+  chaque VPS (`mirador-blocage`). La page n'en montrait qu'un nombre de lecteurs, sur
+  la ligne « Liste de blocage » du serveur.
+- **Carte Agents** : ligne « mirador-blocage (liste de blocage) » : noms des VPS,
+  liste à jour, lecture la plus ancienne, paquets bloqués en 7 jours.
+  - À regarder : un script qui ne lit plus la liste (3 h, comme l'alerte
+    ListeBlocagePlusLue), ou trop vieux, à réinstaller.
+  - Un VPS arrêté pour de bon se retire avec « Ne plus suivre » (Liste de blocage).
+  - La ligne du serveur ne signale plus que les autres lecteurs (OPNsense…).
+- **Ajouté en plus** : la page ne montrait que le total des flux bloqués reçus par le serveur.
+  On ne voyait pas si les agents (iptables, nftables) et le collecteur (OPNsense)
+  continuaient à les lire.
+- **Carte Agents, lecture** : ligne « Flux bloqués (iptables, nftables) » : machines qui ont
+  envoyé des blocages en 24 h, nombre de blocages, machines sans règle de
+  journalisation.
+- **Carte d'un collecteur** : ligne « Flux bloqués (OPNsense) » : blocages comptés en
+  1 h et en 24 h, et ceux pas comptés s'il y en a.
+- **À regarder** : un pare-feu régulier qui n'envoie plus rien depuis 24 h. Agents :
+  des blocages sur au moins 3 des 7 derniers jours. OPNsense : des blocages chacun
+  des 3 jours d'avant. Une machine rarement visée n'est donc pas signalée.
+- Pas signalé : lecture coupée dans les réglages, machine ou collecteur muet (déjà
+  signalé par une autre ligne). Une machine sans règle est comptée, sans alerte.
+- **Coût** : aucune mesure de plus. Une recherche par heure dans la clé de `flux.db`
+  (168 en tout), sans lire les adresses ni les ports : 6 ms sur un essai de 100
+  pare-feu et 500 000 lignes.
+- **Menaces** : lecture seule, aucune commande vers les machines. Un agent volé peut
+  envoyer de faux blocages en son nom, comme avant ; il ne change que sa propre ligne.
+  Le nom et le compte d'un script sont dits par le VPS, à titre indicatif (§ 326).
+- **Tests** : `TestSanteScriptBlocage`, `TestVus`, `TestSanteFluxAgents`, `TestSanteFluxCollecteur`.
