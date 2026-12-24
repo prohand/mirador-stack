@@ -239,6 +239,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		}
 	}
 	s.flux = fluxbloques.NouveauFlux(magasins[0], magasins[1])
+	if s.flux.SSH, err = fluxbloques.NouveauxEchecsSSH(ctx, s.dbFlux[0], journal.With("composant", "flux", "base", "ssh")); err != nil {
+		return echec(fmt.Errorf("connexions SSH ratées : %w", err))
+	}
 	// Plafonds d'après la taille du parc prévue (SPEC § 141).
 	dims := config.DimensionsPour(config.TailleParcDefaut) // ajusté ensuite (parc.go)
 	series := ingestion.LimitesSeriesDefaut()
@@ -250,6 +253,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			for _, l := range ls {
 				s.motifs.Ajouter(l.Msg, l.T/1000)
 			}
+			s.flux.SSH.Lignes(ls)
 		},
 		// « Vérifier maintenant » (SPEC § 184) : le relevé demandé est
 		// arrivé, les alertes sont réévaluées tout de suite.

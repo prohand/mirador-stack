@@ -59,6 +59,14 @@ type vueBlocage struct {
 	NbTout       int               // adresses et plages publiées
 	Reseaux      etatReseaux       // base des hébergeurs (SPEC § 327)
 	Protegees    []protegeeVue
+	// SPEC § 328.
+	Groupes               []groupeBlocage // à confirmer, par hébergeur
+	Simple                bool            // liste simple demandée
+	SSH                   bool            // au moins une adresse vue en SSH : colonne montrée
+	Recherche             *rechercheBlocage
+	Jours                 []barreJour
+	JoursTotal, JoursHaut int
+	Anciens               int // scripts à remettre à jour
 }
 
 // publieeVue : une adresse publiée. Par vide : publiée sans confirmation.
@@ -112,7 +120,20 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 		a := ajouts[ip]
 		v.Publiees = append(v.Publiees, publieeVue{IP: ip, Pays: paysDeTexte(c, ip), Par: a.Par, Jusqu: a.Jusqu, Toujours: a.Jusqu >= toujoursBlocage})
 	}
+	v.Recherche = c.chercherBlocage(ctx, q, r, l, q.r.URL.Query().Get("adresse"))
 	c.nommerReseaux(v)
+	if q.admin() && len(v.Proposees) > 0 {
+		reussies := c.sshReussies(ctx)
+		for i := range v.Proposees {
+			if a, err := netip.ParseAddr(v.Proposees[i].IP); err == nil {
+				v.Proposees[i].Reussie = reussies[a]
+			}
+		}
+	}
+	v.SSH = slices.ContainsFunc(v.Proposees, func(x adresseProposee) bool { return x.SSH > 0 }) ||
+		slices.ContainsFunc(v.Plages, func(x plageProposee) bool { return x.SSH > 0 })
+	v.Simple = q.r.URL.Query().Get("liste") == "simple"
+	v.Groupes = grouperParReseau(v.Proposees)
 	if !q.admin() {
 		return // qui lit la liste et les adresses des machines : admins seulement
 	}
@@ -121,6 +142,12 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 		c.journal.Warn("liste de blocage : adresses des machines", "erreur", err)
 	}
 	v.Lecteurs = c.lecteursVus(ctx, machines, q.t)
+	v.Jours, v.JoursTotal, v.JoursHaut = c.bilanJours(ctx, q.t)
+	for _, x := range v.Lecteurs {
+		if x.Ancien {
+			v.Anciens++
+		}
+	}
 	for _, m := range machines {
 		if a := m.Prefixe.Addr(); a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() {
 			continue // LAN : jamais bloqué, inutile de le montrer

@@ -829,7 +829,11 @@ Containers: nothing to do if the access log goes to standard output.
   30 days, always, or auto (7 days, then 30 and 90 if the address comes back).
   The **hosting provider** is written next to each address. **Who reads the
   list**: last read and packets blocked by each VPS; an alert is sent when a
-  usual reader stops reading. The VPSs read the list on the **agents' address** (Settings ›
+  usual reader stops reading. **Is this
+  address blocked?**: type it, the page says whether it is, by which range and
+  until when. Addresses that **often fail to log in over SSH** (20 times, can be
+  changed) are suggested too. “Old script”: update it on that VPS. The VPSs read
+  the list on the **agents' address** (Settings ›
   Interface, ingestion address): nothing to open on the interface.
 - **Create an alert**: opens a prefilled rule (machine, site, codes,
   slowness); set the threshold, test, then save.

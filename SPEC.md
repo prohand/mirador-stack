@@ -22415,3 +22415,28 @@ toutes les autres entrées.
   aussi cette base.
 - **Coût** : aucun de plus. **Menaces** : inchangées (§ 326).
 - **Tests** : `TestEtatReseauxBlocage`, `TestNomsReseaux`.
+
+## 328. Liste de blocage : recherche, hébergeurs, SSH, scripts, courbe (demande du 24/12) **[Validé le 24/12]**
+
+- **Chercher une adresse** : bloquée ou non, par quelle plage, jusqu'à quand, par
+  qui, ou pourquoi elle est protégée. Boutons pour bloquer ou débloquer.
+- **Par hébergeur** : adresses à confirmer rangées par hébergeur, une case pour
+  tout le groupe. « Liste simple » pour l'ancienne vue.
+- **Connexions SSH ratées** : 20 ou plus sur la période (réglable, 0 pour couper),
+  lues dans les lignes de sshd déjà reçues des agents. Aucun agent à mettre à
+  jour. L'adresse qui a aussi réussi une connexion est signalée.
+- **Script trop vieux** signalé dans « Qui lit la liste ». Le script de la 0.26.0
+  suffit : pas besoin de le relancer.
+- **Courbe** : paquets bloqués par jour sur 30 jours, en tout et par VPS.
+- **Coût** : compteurs SSH dans `flux.db`, par jour, 7 jours, 5 000 lignes par jour
+  au plus ; 2 000 en mémoire entre deux écritures (5 min). Une comparaison de
+  texte par ligne de log reçue. Paquets par jour : 30 nombres par VPS.
+- **Menaces** :
+  - une ligne de journal s'imite : seule l'unité systemd `ssh*` compte (ou le
+    nom `sshd` sans systemd), ni conteneur ni équipement lu par un collecteur ;
+  - le nom d'utilisateur est choisi par l'inconnu : seule l'adresse écrite par
+    sshd à la fin de la ligne est lue ;
+  - une adresse vue seulement en SSH n'est jamais publiée sans confirmation ;
+  - la version dite par un script est une indication, sans effet sur la liste.
+- **Tests** : `TestLireSSHRate`, `TestEchecsSSH`, `TestBlocageSSHEtRecherche`,
+  `TestGrouperParReseau`, `TestVersionScriptBlocage`.

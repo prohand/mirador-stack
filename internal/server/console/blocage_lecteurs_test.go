@@ -47,10 +47,10 @@ func TestLecteursBlocage(t *testing.T) {
 	}
 	ip := netip.MustParseAddr("198.51.100.4")
 	for k := 1; k <= 8; k++ { // toutes les 15 min pendant 2 h
-		b.c.noterLecture(ctx, "vps1", ip, 10, m.Add(time.Duration(k)*15*time.Minute))
+		b.c.noterLecture(ctx, "vps1", ip, 10, 2, m.Add(time.Duration(k)*15*time.Minute))
 	}
 	for k := range 5 { // une fois par jour
-		b.c.noterLecture(ctx, "opnsense", ip, 0, m.Add(time.Duration(k-4)*unJour))
+		b.c.noterLecture(ctx, "opnsense", ip, 0, 0, m.Add(time.Duration(k-4)*unJour))
 	}
 	// Redémarrage : relus dans la base (écriture au plus toutes les 10 min).
 	b.c.lecteursBlocage = lecteursBlocage{}
@@ -89,7 +89,7 @@ func TestLecteursBlocage(t *testing.T) {
 	}
 	// Bornés : 50 au plus, un nom faux est ignoré.
 	for i := range 70 {
-		b.c.noterLecture(ctx, fmt.Sprintf("n%d", i), ip, 0, m.Add(time.Duration(i)*time.Second))
+		b.c.noterLecture(ctx, fmt.Sprintf("n%d", i), ip, 0, 3, m.Add(time.Duration(i)*time.Second))
 	}
 	if n := len(b.c.lecteursVus(ctx, nil, m)); n > maxLecteursBlocage {
 		t.Errorf("%d lecteurs", n)

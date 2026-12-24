@@ -20,8 +20,9 @@
 #   - la liste ne contient que des adresses et des petits réseaux : toute autre ligne est refusée
 #     et l'ancienne liste reste en place ; liste illisible ou injoignable :
 #     rien ne change ;
-#   - à chaque lecture, il envoie à mirador le nom de ce serveur et le nombre
-#     de paquets bloqués depuis la lecture précédente, rien d'autre.
+#   - à chaque lecture, il envoie à mirador le nom de ce serveur, la version du
+#     script et le nombre de paquets bloqués depuis la lecture précédente,
+#     rien d'autre.
 set -eu
 
 TABLE=mirador_blocage
@@ -29,6 +30,7 @@ FICHIER_URL=/etc/mirador-blocage.url
 BINAIRE=/usr/local/sbin/mirador-blocage
 UNITE=/etc/systemd/system/mirador-blocage
 MAX=5000
+VERSION=3 # dite à mirador, qui signale les scripts trop vieux
 
 erreur() { echo "mirador-blocage : $*" >&2; exit 1; }
 
@@ -69,7 +71,7 @@ appliquer() {
 	# de ce serveur et le nombre de paquets bloqués depuis la dernière lecture
 	# sont montrés dans mirador (SPEC § 326).
 	nom=$(uname -n | tr -cd 'A-Za-z0-9._-' | cut -c1-63)
-	printf 'url = "%s?plages=1&nom=%s&bloques=%s"\n' "$url" "$nom" "$(compter)" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
+	printf 'url = "%s?plages=1&v=%s&nom=%s&bloques=%s"\n' "$url" "$VERSION" "$nom" "$(compter)" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
 	# Que des adresses ou des réseaux, un par ligne : IPv4 (/24 au plus
 	# large) et IPv6 (/64 au plus large).
 	if grep -Evq '^([0-9]{1,3}(\.[0-9]{1,3}){3}(/(2[4-9]|3[0-2]))?|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}(/(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-8]))?)$' "$tmp"; then

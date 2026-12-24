@@ -253,7 +253,8 @@ document.addEventListener("change", function (ev) {
 document.addEventListener("change", function (e) {
   var c = e.target;
   if (!c.matches || !c.matches("input[data-cocher-tout]")) { return; }
-  c.closest("table").querySelectorAll("input[data-cocher]").forEach(function (x) { x.checked = c.checked && !x.closest("tr").hidden; });
+  // Par hébergeur (SPEC § 328) : la case du titre prend tout le groupe.
+  (c.closest("summary") ? c.closest("details") : c.closest("table")).querySelectorAll("input[data-cocher]").forEach(function (x) { x.checked = c.checked && !x.closest("tr").hidden; });
 });
 document.addEventListener("input", function (e) {
   if (!e.target.matches || !e.target.matches("input.filtre-tableau")) { return; }

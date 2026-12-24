@@ -84,6 +84,7 @@ func (r Reglage) prefixeOK(msg string) bool {
 // machine.
 type Flux struct {
 	Entrants, Sortants *Magasin
+	SSH                *EchecsSSH // connexions SSH ratées (SPEC § 328) ; peut être nil
 
 	mu       sync.RWMutex
 	reglages map[string]Reglage // par nom de machine ; absent : défaut
@@ -182,6 +183,10 @@ func (x *Flux) Boucle(ctx context.Context) {
 	for _, m := range []*Magasin{x.Entrants, x.Sortants} {
 		wg.Add(1)
 		go func() { defer wg.Done(); m.Boucle(ctx) }()
+	}
+	if x.SSH != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); x.SSH.Boucle(ctx) }()
 	}
 	wg.Wait()
 }
