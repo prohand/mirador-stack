@@ -11,6 +11,7 @@ package charge
 
 import (
 	"os"
+	"path/filepath"
 	"runtime/metrics"
 	"strconv"
 	"strings"
@@ -141,6 +142,44 @@ func LimiteConteneur() int64 {
 		return v
 	}
 	return 0
+}
+
+// MemoireConteneur : mémoire comptée par le noyau pour le conteneur (cgroup v2).
+type MemoireConteneur struct {
+	Utilisee   int64 // tout, fichiers gardés en mémoire compris
+	Fichiers   int64 // fichiers que le noyau peut reprendre
+	Relectures int64 // octets de fichiers relus du disque faute de place, depuis le démarrage
+}
+
+// dossierCgroup : dossier du conteneur, vu de l'intérieur.
+var dossierCgroup = "/sys/fs/cgroup"
+
+// LireMemoireConteneur : faux hors conteneur ou avec l'ancien cgroup v1.
+func LireMemoireConteneur() (m MemoireConteneur, ok bool) {
+	b, err := os.ReadFile(filepath.Join(dossierCgroup, "memory.current")) // #nosec G304 -- chemin fixe du noyau
+	if err != nil {
+		return m, false
+	}
+	if m.Utilisee, err = strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64); err != nil || m.Utilisee <= 0 {
+		return m, false
+	}
+	if b, err = os.ReadFile(filepath.Join(dossierCgroup, "memory.stat")); err != nil { // #nosec G304 -- chemin fixe du noyau
+		return m, false
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		nom, valeur, _ := strings.Cut(l, " ")
+		v, err := strconv.ParseInt(valeur, 10, 64)
+		if err != nil {
+			continue
+		}
+		switch nom {
+		case "active_file", "inactive_file":
+			m.Fichiers += v
+		case "workingset_refault_file": // en pages
+			m.Relectures = v * int64(os.Getpagesize())
+		}
+	}
+	return m, true
 }
 
 // PlafondConseille : GOMEMLIMIT le plus haut sans risque sous la limite

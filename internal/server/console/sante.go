@@ -246,6 +246,10 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 		srv(l)
 	}
 
+	if l, ok := c.ligneMemoireConteneur(ctx, t); ok {
+		srv(l)
+	}
+
 	// mirador-maj-serveur (root, sur le VPS).
 	srv(c.ligneMajServeur(ctx, t))
 
@@ -285,12 +289,18 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	if disque.Total > 0 {
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(disque.Libre), "disque libre"})
 	}
+	if c.opt.Metriques != nil {
+		ecritureEnPanne(&l, &c.opt.Metriques.Sante, t)
+	}
 	srv(l)
 	l = ligneSante{Etat: "ok", Icone: "logs", Nom: "Logs", Sous: "syslog des équipements et journaux des agents", Lien: "/logs", LienTexte: "Logs"}
 	if v, ok := c.une(ctx, `60 * sum(rate(mirador_logs_recues_total{job="mirador"}[5m]))`, t); ok {
 		l.Chiffres = append(l.Chiffres, chiffreSante{nombreCourt(v) + " /min", "lignes"})
 	}
 	l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(e.Logs), "taille"})
+	if c.opt.Logs != nil {
+		c.pertesLogs(&l, t)
+	}
 	srv(l)
 
 	// Règles et alertes.
@@ -324,6 +334,10 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 		l.Etat, l.Sous = "ok", accorderTexte("publiée · "+strconv.Itoa(len(st.Applications))+" application(s) montrée(s)")
 	}
 	srv(l)
+	// Autres services du serveur (SPEC § 335).
+	for _, l := range c.lignesAutresServices(ctx, t) {
+		srv(l)
+	}
 	return out
 }
 
@@ -394,7 +408,7 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 		l.Etat, l.Sous = "eteint", "envoi des notifications arrêté"
 		return l
 	}
-	canaux, _, _ := c.opt.Postier.Etat()
+	canaux, _, hbErreur := c.opt.Postier.Etat()
 	var parts, pannes []string
 	for _, k := range canaux {
 		if k.EnPanne {
@@ -420,7 +434,16 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 		l.Alerte = strings.Join(pannes, " · ")
 	}
 	if hb := c.battement(ctx); hb != "" {
-		parts = append(parts, "heartbeat vers "+hb)
+		// Heartbeat en échec (SPEC § 335) : plus personne ne préviendrait si
+		// le serveur s'arrêtait.
+		if hbErreur != "" {
+			if l.Etat == "ok" {
+				l.Etat = "attention"
+			}
+			l.Alerte = strings.TrimPrefix(l.Alerte+" · heartbeat vers "+hb+" en échec : "+strings.TrimPrefix(hbErreur, "heartbeat : "), " · ")
+		} else {
+			parts = append(parts, "heartbeat vers "+hb)
+		}
 	}
 	l.Sous = strings.Join(parts, " · ")
 	if c.opt.Aiguilleur != nil && c.opt.Aiguilleur.Mode() == notif.Ombre {
@@ -445,6 +468,9 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 		_ = rows.Close()
 	}
 	l.Chiffres = append(l.Chiffres, chiffreSante{strconv.Itoa(ok), "envoyées 24 h"}, chiffreSante{strconv.Itoa(echec), "échecs 24 h"})
+	if n := c.opt.Postier.TailleFile(ctx); n > 0 {
+		l.Chiffres = append(l.Chiffres, chiffreSante{strconv.Itoa(n), "en attente"})
+	}
 	return l
 }
 
@@ -638,6 +664,11 @@ func (c *Console) carteCollecteurSante(ctx context.Context, m flotte.InfoMachine
 			return strconv.FormatFloat(n, 'f', 0, 64)
 		}
 		l.Chiffres = append(l.Chiffres, chiffreSante{nb("mirador_dhcp_etendue_info"), "étendues"}, chiffreSante{nb("mirador_dhcp_bail_info"), "baux"})
+		lan(l)
+	}
+
+	// Autres relevés de l'onglet « Collecte » (SPEC § 335).
+	for _, l := range c.lignesReleves(ctx, m, v, t) {
 		lan(l)
 	}
 

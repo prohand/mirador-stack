@@ -35,6 +35,7 @@ var prefixesReserves = []string{
 	"mirador_sauvegarde_",            // sauvegardes du serveur
 	"mirador_serveur_",               // charge du serveur
 	"mirador_go_",                    // ramasse-miettes du serveur (SPEC § 237)
+	"mirador_conteneur_",             // mémoire du conteneur du serveur (SPEC § 335)
 	"mirador_service_",               // état des applications (SPEC § 50)
 	"mirador_ssh_",                   // adresses SSH nouvelles (l'agent envoie mirador_logs_ssh_*)
 	"mirador_webhook_",               // alertes des webhooks entrants (SPEC § 256)
