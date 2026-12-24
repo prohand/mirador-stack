@@ -246,3 +246,16 @@ document.addEventListener("change", function (ev) {
     window.location.replace("/settings/features" + window.location.hash);
   }
 })();
+
+// Tableau à cases (SPEC § 323) : « tout cocher » (data-cocher-tout) ne prend
+// que les lignes visibles ; une ligne cachée par « Filtrer ce tableau » est
+// décochée. Sans JavaScript, cocher une par une.
+document.addEventListener("change", function (e) {
+  var c = e.target;
+  if (!c.matches || !c.matches("input[data-cocher-tout]")) { return; }
+  c.closest("table").querySelectorAll("input[data-cocher]").forEach(function (x) { x.checked = c.checked && !x.closest("tr").hidden; });
+});
+document.addEventListener("input", function (e) {
+  if (!e.target.matches || !e.target.matches("input.filtre-tableau")) { return; }
+  document.querySelectorAll("input[data-cocher]:checked").forEach(function (x) { if (x.closest("tr").hidden) { x.checked = false; } });
+});

@@ -661,7 +661,7 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 /* Page Sauvegardes (SPEC § 236) : case « Serveur mirador » en texte, pas en chiffre. */
 .resume-alertes .tuile b.tuile-quand { font-size: 20px; white-space: nowrap; }
 .resume-alertes .tuile .tuile-note { display: block; margin-top: 4px; font-size: 12px; }
-.mots-sauvegarde textarea { font-family: var(--mono, monospace); max-width: 100%; }
+.mots-sauvegarde textarea { font-size: .88rem; max-width: 100%; }
 .guide-sauvegardes dt { font-weight: 600; margin-top: 14px; }
 .guide-sauvegardes dd { margin: 4px 0 0; }
 .guide-sauvegardes pre { white-space: pre-wrap; word-break: break-all; }
@@ -2894,6 +2894,20 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 @media (max-width: 900px) { .bloc-parefeu .pf-etat { grid-template-columns: 1fr; } .bloc-parefeu .pf-droite { margin-left: 0; } }
 .page-flux .flux-tete nav + nav { margin-left: 0; }
 .page-flux .flux-table { margin-bottom: 16px; } .page-flux .flux-locales { margin-bottom: 16px; }
+/* Carte « Liste de blocage » (SPEC § 323) : longues listes dans leur propre cadre. */
+.carte-blocage h3 { margin: 18px 0 8px; }
+.carte-blocage details { margin: 12px 0; }
+.carte-blocage details > summary { font-weight: 600; }
+.carte-blocage details[open] > summary { margin-bottom: 8px; }
+.carte-blocage .bl-liste { max-height: 420px; overflow: auto; margin-bottom: 10px; }
+.carte-blocage textarea { font-size: .88rem; }
+/* Trois onglets sur un téléphone de 390 px. */
+@media (max-width: 640px) { .page-flux .flux-onglets .segment a { padding-left: 8px; padding-right: 8px; } }
+.bl-lecteurs { list-style: none; margin: 8px 0; padding: 0; }
+.bl-lecteurs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--bord-doux); }
+.bl-lecteurs li:last-child { border-bottom: 0; }
+.bl-lecteurs code { overflow-wrap: anywhere; }
+@media print { .carte-blocage .bl-liste { max-height: none; overflow: visible; } }
 .page-flux .flux-sources-table { width: 100%; font-size: 13.5px; } .page-flux .flux-sources-table td small { display: block; color: var(--pale); font-size: 12px; }
 .page-flux .flux-sources-table td.nombre, .page-flux .flux-sources-table th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -3832,7 +3846,7 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .tw-format { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 6px 0; }
 .tw-format label { display: flex; flex-direction: column; gap: 2px; flex: 1 1 260px; }
 .tw-format label span { font-size: 12px; color: var(--doux); }
-.tw-format input[type=text] { font-family: var(--mono, monospace); font-size: 13px; }
+.tw-format input[type=text] { font-size: .88rem; font-size: 13px; }
 /* Page Sources (SPEC § 219.15) : bandeau, cartes « À corriger » ; une
    ligne de configuration longue défile dans son cadre au lieu d'élargir
    la page (bug du 14/12 : la colonne « Suivi » sortait de l'écran). */
@@ -3855,7 +3869,7 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .twd-rang { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
 .twd-rang li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--bord-doux, var(--bord)); }
 .twd-rang + .twd-rang { margin-top: 12px; }
-.twd-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-family: var(--mono, monospace); font-size: 13px; }
+.twd-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: .88rem; font-size: 13px; }
 .twd-n { font-variant-numeric: tabular-nums; color: var(--doux); }
 /* Trafic web › Requêtes (SPEC § 219.16). */
 .tw-vers-rq { margin-top: 4px; }
@@ -3875,7 +3889,7 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .rq-tab th { text-align: left; color: var(--doux); font-weight: 500; padding: 8px; border-bottom: 1px solid var(--bord); position: sticky; top: 0; background: var(--carte); z-index: 1; }
 .rq-tab td { padding: 4px 8px; border-bottom: 1px solid var(--bord); white-space: nowrap; }
 .rq-tab .n { text-align: right; }
-.rq-tab td.rq-ch { font-family: var(--mono, monospace); max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.rq-tab td.rq-ch { font-size: .88rem; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 /* Mêmes couleurs que les logs (palette « vive », SPEC § 234.4) : méthode,
    chemin, adresse du client. Les liens « filtrer » gardent leurs pointillés. */
 .rq-tab td.rq-me a.rq-f { color: var(--lg-ip); font-weight: 700; }

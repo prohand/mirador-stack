@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // Machine : identité tirée du token. Son nom est imposé aux données reçues.
@@ -241,16 +242,12 @@ func ipAutorisee(ips []netip.Prefix, ip netip.Addr) bool {
 	return false
 }
 
-// LireIPs lit une liste « adresse ou préfixe » séparée par des virgules
-// (ex. « 203.0.113.7, 198.51.100.0/24, 2001:db8:1:2::/64 »). Sert aussi à
+// LireIPs lit une liste « adresse ou préfixe » séparée par des virgules, des
+// points-virgules, des espaces ou des sauts de ligne (SPEC § 322 ; ex. « 203.0.113.7, 198.51.100.0/24, 2001:db8:1:2::/64 »). Sert aussi à
 // vérifier la saisie dans l'interface.
 func LireIPs(s string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
-	for _, champ := range strings.Split(s, ",") {
-		champ = strings.TrimSpace(champ)
-		if champ == "" {
-			continue
-		}
+	for _, champ := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ';' || unicode.IsSpace(r) }) {
 		if strings.Contains(champ, "/") {
 			p, err := netip.ParsePrefix(champ)
 			if err != nil {

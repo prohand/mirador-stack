@@ -46,10 +46,10 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 <pre id="rq-ipt">{{.Ipt}}</pre><button type="button" class="secondaire petit" data-copier="#rq-ipt">{{t "Copier"}}</button>
 <details><summary>{{t "Débloquer"}}</summary><pre>{{.IptR}}</pre></details></div>
 {{if .Liste}}<div class="rq-cmd"><b>{{t "Liste de blocage"}}</b> <small class="doux">{{t "lue par OPNsense et vos VPS"}}</small>
-{{if .Deja}}<p>{{t "Déjà ajoutée (7 jours)."}} <a href="/blocked-flows?vue=reseau#blocage">{{t "Voir la liste"}} ›</a></p>
+{{if .Deja}}<p>{{t "Déjà ajoutée (7 jours)."}} <a href="/blocked-flows?vue=blocage">{{t "Voir la liste"}} ›</a></p>
 {{else if .Protegee}}<p class="doux">{{.Protegee}}</p>
 {{else if $.Admin}}<form method="post" action="/blocked-flows/block">{{template "csrf" $.CSRF}}<input type="hidden" name="ip" value="{{.IP}}"><input type="hidden" name="retour" value="{{.Retour}}"><button name="action" value="ajouter" class="secondaire petit">{{t "Ajouter à la liste de blocage (7 jours)"}}</button></form>{{end}}</div>
-{{else}}<p class="aide"><small>{{t "Liste de blocage désactivée :"}} <a href="/blocked-flows?vue=reseau#blocage">{{t "Flux bloqués › Mon réseau"}}</a>.</small></p>{{end}}
+{{else}}<p class="aide"><small>{{t "Liste de blocage désactivée :"}} <a href="/blocked-flows?vue=blocage">{{t "Flux bloqués › Liste de blocage"}}</a>.</small></p>{{end}}
 </details>{{end}}
 </div>
 {{if $d.Vue24h}}

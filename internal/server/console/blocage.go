@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/flotte"
-	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/web"
 )
 
@@ -109,8 +108,8 @@ func (r ReglageBlocage) valider() error {
 	}
 	if len(r.Exclus) > 4096 {
 		errs = append(errs, errors.New("adresses jamais bloquées : 4 Kio au plus"))
-	} else if _, err := ingestion.LireIPs(r.Exclus); err != nil {
-		errs = append(errs, fmt.Errorf("adresses jamais bloquées : %w", err))
+	} else if _, err := lireExclus(r.Exclus); err != nil {
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
@@ -186,6 +185,7 @@ type adresseProposee struct {
 	// Machine : une machine dit que cette adresse est à elle, sans que le
 	// serveur l'ait vue s'en servir. Toujours à confirmer (SPEC § 319).
 	Machine string
+	Pays    string // code, pour l'affichage seulement
 }
 
 func (k *cacheBlocage) oublier() {
@@ -294,9 +294,11 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 	if err != nil {
 		return nil, err
 	}
-	if p, err := ingestion.LireIPs(r.Exclus); err == nil {
-		prefixes = append(prefixes, p...)
+	exclus, err := lireExclus(r.Exclus)
+	if err != nil {
+		return nil, err // illisible : pas de liste, plutôt qu'une adresse à soi bloquée
 	}
+	prefixes = append(prefixes, exclus...)
 	prefixes = append(prefixes, c.securite.Load().prefixes()...)
 	if c.lecteur != nil {
 		es, err := c.instantParc(ctx, `max by (instance, adresse) (last_over_time(mirador_adresse_info[1h]))`, t)
@@ -333,15 +335,25 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 
 // adressesVues : adresses d'où les machines approuvées parlent au serveur.
 func (c *Console) adressesVues(ctx context.Context) ([]netip.Prefix, error) {
-	rows, err := c.db.QueryContext(ctx, `SELECT derniere_ip, ip_enrolement FROM machines WHERE statut = 'approuvee'`)
+	ms, err := c.adressesMachines(ctx)
+	out := make([]netip.Prefix, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, m.Prefixe)
+	}
+	return out, err
+}
+
+func (c *Console) adressesMachines(ctx context.Context) ([]adresseConnue, error) {
+	rows, err := c.db.QueryContext(ctx, `SELECT nom, derniere_ip, ip_enrolement FROM machines WHERE statut = 'approuvee' ORDER BY nom`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []netip.Prefix
+	var out []adresseConnue
 	for rows.Next() {
+		var nom string
 		var ips [2]string
-		if err := rows.Scan(&ips[0], &ips[1]); err != nil {
+		if err := rows.Scan(&nom, &ips[0], &ips[1]); err != nil {
 			return nil, err
 		}
 		for _, ip := range ips {
@@ -355,7 +367,7 @@ func (c *Console) adressesVues(ctx context.Context) ([]netip.Prefix, error) {
 				bits = 64
 			}
 			if p, err := a.Prefix(bits); err == nil {
-				out = append(out, p)
+				out = append(out, adresseConnue{nom, p})
 			}
 		}
 	}
@@ -403,45 +415,13 @@ func (c *Console) servirBlocage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "liste indisponible pour le moment", http.StatusServiceUnavailable)
 		return
 	}
+	c.lecteursBlocage.noter(web.AdresseClient(r), t)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	var b strings.Builder
 	for _, a := range liste.Publiees {
 		b.WriteString(a + "\n")
 	}
 	_, _ = w.Write([]byte(b.String()))
-}
-
-// vueBlocage : carte « Liste de blocage » (Flux bloqués › Mon réseau).
-type vueBlocage struct {
-	R            ReglageBlocage
-	Nb, Ecartees int
-	Base         string // https://hôte de l'interface
-	Ajouts       []ajoutVu
-	Proposees    []adresseProposee // à confirmer (sans Auto)
-}
-
-// ajoutVu : une adresse ajoutée à la main, pour la carte.
-type ajoutVu struct {
-	IP, Par string
-	Jusqu   int64
-}
-
-func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
-	if d.Vue != "reseau" || d.Sortant {
-		return
-	}
-	r := c.lireBlocage(q.r.Context())
-	v := &vueBlocage{R: r, Base: "https://" + q.r.Host}
-	if r.Actif {
-		l, _ := c.listeBlocage(q.r.Context(), r, q.t) // erreur déjà au journal
-		v.Nb, v.Ecartees, v.Proposees = len(l.Publiees), l.Ecartees, l.Proposees
-	}
-	for _, a := range r.Ajouts {
-		if a.Jusqu > q.t.Unix() {
-			v.Ajouts = append(v.Ajouts, ajoutVu{IP: a.IP, Par: a.Par, Jusqu: a.Jusqu})
-		}
-	}
-	d.Blocage = v
 }
 
 // donneesJetonBlocage : page montrée une seule fois après la création du jeton.
@@ -454,7 +434,7 @@ type donneesJetonBlocage struct {
 func (c *Console) postBlocage(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
-	vers := "/blocked-flows?vue=reseau#blocage"
+	vers := "/blocked-flows?vue=blocage"
 	r := c.lireBlocage(ctx)
 	switch f.texte("action") {
 	case "reglages":
@@ -478,7 +458,7 @@ func (c *Console) postBlocage(q *req) {
 		if n.Actif {
 			ok = "liste de blocage enregistrée"
 			if n.Jeton == "" {
-				ok += " : créer l'adresse de lecture (bouton « Nouvelle adresse »)"
+				ok += " : créer l'adresse de lecture (bouton « Créer l'adresse de lecture »)"
 			}
 		}
 		c.retour(q, vers, err, ok)
@@ -496,6 +476,7 @@ func (c *Console) postBlocage(q *req) {
 			c.retour(q, vers, err, "")
 			return
 		}
+		c.lecteursBlocage.oublier()
 		base := "https://" + q.r.Host
 		c.rendre(q, "blocage-jeton", "Liste de blocage", "tableaux", donneesJetonBlocage{URL: base + "/blocklist/" + jeton + ".txt", Script: base + "/blocklist/install.sh"})
 	case "ajouter":
@@ -505,7 +486,7 @@ func (c *Console) postBlocage(q *req) {
 			vers = x
 		}
 		if !r.Actif {
-			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Mon réseau)"), "")
+			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Liste de blocage)"), "")
 			return
 		}
 		a, err := c.adresseAjoutable(q, r, q.r.PostFormValue("ip"))
@@ -517,7 +498,7 @@ func (c *Console) postBlocage(q *req) {
 	case "confirmer":
 		// Adresses proposées, cochées sur la carte (SPEC § 303).
 		if !r.Actif {
-			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Mon réseau)"), "")
+			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Liste de blocage)"), "")
 			return
 		}
 		ips := q.r.PostForm["ip"]
@@ -540,6 +521,9 @@ func (c *Console) postBlocage(q *req) {
 		}
 		err = c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
 		c.retour(q, vers, err, "adresses confirmées : bloquées pour 7 jours")
+	case "proteger":
+		err := c.protegerBlocage(ctx, q, r, q.r.PostForm["ip"])
+		c.retour(q, vers, err, "adresses ajoutées à « jamais bloquées »")
 	case "retirer":
 		ip := strings.TrimSpace(q.r.PostFormValue("ip"))
 		garde := r.Ajouts[:0:0]

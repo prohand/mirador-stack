@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -58,22 +59,22 @@ func TestListeBlocage(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
-	if _, corps, _ := b.get(cl, "/blocked-flows?vue=reseau"); !strings.Contains(corps, "<h2>Liste de blocage</h2>") || !strings.Contains(corps, "désactivée") {
+	if _, corps, _ := b.get(cl, "/blocked-flows?vue=blocage"); !strings.Contains(corps, "<h2>Liste de blocage</h2>") || !strings.Contains(corps, "désactivée") {
 		t.Fatal("carte « Liste de blocage » absente ou active par défaut")
 	}
 	reglages := func(code string) {
-		v := url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"reglages"}, "actif": {"1"},
-			"min_pare_feux": {"2"}, "min_blocages": {"500"}, "jours": {"7"}, "exclus": {"198.51.100.9"}}
+		v := url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=blocage")}, "action": {"reglages"}, "actif": {"1"},
+			"min_pare_feux": {"2"}, "min_blocages": {"500"}, "jours": {"7"}, "exclus": {"192.0.2.1\r\n198.51.100.9\r\n2001:db8::1"}} // une par ligne (SPEC § 322)
 		if code != "" {
 			v.Set("code", code)
 		}
 		b.post(cl, "/blocked-flows/block", v)
 	}
 	reglages(b.code(secret)) // activer : code 2FA (ou mode administration ouvert)
-	if r := b.c.lireBlocage(ctx); !r.Actif || r.Exclus != "198.51.100.9" {
+	if r := b.c.lireBlocage(ctx); !r.Actif || r.Exclus != "192.0.2.1\n198.51.100.9\n2001:db8::1" {
 		t.Fatalf("réglage : %+v", r)
 	}
-	_, corps, _ := b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"jeton"}})
+	_, corps, _ := b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=blocage")}, "action": {"jeton"}})
 	adresse := regexp.MustCompile(`https://[^<\s]+/blocklist/[A-Za-z0-9_-]+\.txt`).FindString(corps)
 	if adresse == "" {
 		t.Fatalf("adresse de lecture non montrée :\n%s", corps)
@@ -94,7 +95,7 @@ func TestListeBlocage(t *testing.T) {
 	// Proposées sur la carte, les adresses protégées exceptées ; confirmées
 	// une par une par un administrateur (SPEC § 303).
 	b.c.securite.Store(func() *Securite { s := SecuriteDefaut(); return &s }())
-	_, corps, _ = b.get(cl, "/blocked-flows?vue=reseau")
+	_, corps, _ = b.get(cl, "/blocked-flows?vue=blocage")
 	for ip, voulu := range map[string]bool{"198.51.100.7": true, "203.0.113.5": true, "9.9.9.9": false,
 		"198.51.100.8": false, "198.51.100.9": false, "198.51.100.23": false, "192.168.1.20": false} {
 		if strings.Contains(corps, `name="ip" value="`+ip+`"`) != voulu {
@@ -102,7 +103,7 @@ func TestListeBlocage(t *testing.T) {
 		}
 	}
 	confirmer := func(ips ...string) {
-		b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"confirmer"}, "ip": ips})
+		b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=blocage")}, "action": {"confirmer"}, "ip": ips})
 	}
 	confirmer()                              // rien de coché
 	confirmer("198.51.100.7", "9.9.9.9")     // une adresse protégée : tout est refusé
@@ -110,11 +111,32 @@ func TestListeBlocage(t *testing.T) {
 	if r := b.c.lireBlocage(ctx); len(r.Ajouts) != 0 {
 		t.Fatalf("confirmation refusée mais enregistrée : %+v", r.Ajouts)
 	}
+	// Une ligne fausse : son numéro est dit, le texte tapé est gardé (SPEC § 323).
+	b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=blocage")}, "action": {"reglages"}, "actif": {"1"},
+		"min_pare_feux": {"2"}, "min_blocages": {"500"}, "jours": {"7"}, "exclus": {"192.0.2.1 # bureau\r\n192.0.2.300"}})
+	_, corps, _ = b.get(cl, "/blocked-flows?vue=blocage")
+	if !strings.Contains(corps, "2 (192.0.2.300)") || !strings.Contains(corps, "192.0.2.1 # bureau") {
+		t.Error("ligne fausse : numéro ou texte tapé absent de la page")
+	}
+	// « C'est à moi » : protégée, plus jamais proposée ; deux fois, une seule ligne.
+	for range 2 {
+		b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=blocage")}, "action": {"proteger"}, "ip": {"203.0.113.5"}})
+	}
+	if r := b.c.lireBlocage(ctx); r.Exclus != "192.0.2.1\n198.51.100.9\n2001:db8::1\n203.0.113.5" {
+		t.Fatalf("adresse protégée : %q", r.Exclus)
+	}
+	_, corps, _ = b.get(cl, "/blocked-flows?vue=blocage")
+	if strings.Contains(corps, `name="ip" value="203.0.113.5"`) {
+		t.Error("adresse protégée encore proposée")
+	}
+	if !strings.Contains(corps, "Qui lit la liste") || strings.Contains(corps, "La faire lire par OPNsense") {
+		t.Error("lecture de la liste pas montrée")
+	}
 	confirmer("198.51.100.7")
 	if code, liste, _ := b.get(anonyme, chemin); code != http.StatusOK || liste != "198.51.100.7\n" {
 		t.Fatalf("liste confirmée : %d %q", code, liste)
 	}
-	if _, corps, _ := b.get(cl, "/blocked-flows?vue=reseau"); strings.Contains(corps, `name="ip" value="198.51.100.7"> `) {
+	if _, corps, _ := b.get(cl, "/blocked-flows?vue=blocage"); strings.Contains(corps, `name="ip" value="198.51.100.7"> `) {
 		t.Error("adresse confirmée encore proposée")
 	}
 	// Sans confirmation : choix explicite.
@@ -123,7 +145,7 @@ func TestListeBlocage(t *testing.T) {
 	if err := b.c.ecrireBlocage(ctx, r, "test", "test", "", b.h.maintenant()); err != nil {
 		t.Fatal(err)
 	}
-	if code, liste, _ := b.get(anonyme, chemin); code != http.StatusOK || liste != "198.51.100.7\n203.0.113.5\n" {
+	if code, liste, _ := b.get(anonyme, chemin); code != http.StatusOK || liste != "198.51.100.7\n" {
 		t.Fatalf("liste automatique : %d %q", code, liste)
 	}
 	b.c.securite.Store(&sec)
@@ -141,7 +163,7 @@ func TestListeBlocage(t *testing.T) {
 	}
 	// Désactivée : plus rien.
 	b.c.securite.Store(func() *Securite { s := SecuriteDefaut(); return &s }())
-	b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"reglages"},
+	b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=blocage")}, "action": {"reglages"},
 		"min_pare_feux": {"2"}, "min_blocages": {"500"}, "jours": {"7"}})
 	if code, _, _ := b.get(anonyme, chemin); code != http.StatusNotFound {
 		t.Errorf("liste désactivée encore lisible : %d", code)
@@ -217,5 +239,37 @@ func TestScriptBlocageChaines(t *testing.T) {
 		if !strings.Contains(chaine, "ip saddr @v4 drop") || !strings.Contains(chaine, "ip6 saddr @v6 drop") {
 			t.Errorf("chaîne %s : %q", crochet, chaine)
 		}
+	}
+}
+
+// « Jamais bloquées » : notes après « # », toutes les lignes fausses dites.
+func TestLireExclus(t *testing.T) {
+	p, err := lireExclus("192.0.2.1 # bureau, étage 2\r\n\n# rien\n2001:db8:1::/48\n198.51.100.1, 198.51.100.2")
+	if err != nil || len(p) != 4 {
+		t.Errorf("%v, %v", p, err)
+	}
+	if _, err := lireExclus("192.0.2.1\nx\n192.0.2.2\n192.0.2.300"); err == nil || !strings.HasSuffix(err.Error(), ": 2 (x), 4 (192.0.2.300)") {
+		t.Errorf("lignes fausses : %v", err)
+	}
+}
+
+// Qui lit la liste : 50 adresses au plus (les plus vieilles partent), en
+// retard après 3 h, nom de la machine reconnu.
+func TestLecteursBlocage(t *testing.T) {
+	var l lecteursBlocage
+	m := time.Unix(1_800_000_000, 0)
+	for i := range maxLecteursBlocage + 5 {
+		l.noter(netip.AddrFrom4([4]byte{192, 0, 2, byte(i)}), m.Add(time.Duration(i)*time.Minute))
+	}
+	vus := l.vus([]adresseConnue{{"web1", netip.MustParsePrefix("192.0.2.54/32")}}, m.Add(3*time.Hour+30*time.Minute))
+	if len(vus) != maxLecteursBlocage || vus[0].IP != "192.0.2.54" || vus[0].Nom != "web1" || vus[0].Retard {
+		t.Fatalf("%d lecteurs, premier : %+v", len(vus), vus[0])
+	}
+	if d := vus[len(vus)-1]; d.IP != "192.0.2.5" || !d.Retard {
+		t.Errorf("dernier : %+v", d)
+	}
+	l.oublier()
+	if len(l.vus(nil, m)) != 0 {
+		t.Error("lecteurs gardés après une nouvelle adresse")
 	}
 }

@@ -127,7 +127,7 @@ type ligneFil struct {
 }
 
 type donneesFlux struct {
-	Blocage                 *vueBlocage // liste de blocage (Mon réseau, 27/11)
+	Blocage                 *vueBlocage // onglet « Liste de blocage » (27/11, SPEC § 323)
 	Periode, Vue            string
 	Periodes, Vues          []lienFlux
 	Direct                  bool
@@ -226,7 +226,7 @@ func lienFluxAvec(v url.Values, cle, val string, sansFiltre bool) string {
 func (c *Console) pageFlux(q *req) {
 	v := q.r.URL.Query()
 	d := donneesFlux{Periode: v.Get("periode"), Vue: v.Get("vue"), Sens: protocole.Entrant, l: q.l}
-	if d.Vue != "reseau" {
+	if d.Vue != "reseau" && d.Vue != "blocage" {
 		d.Vue = "monde"
 	}
 	if v.Get("sens") == protocole.Sortant {
@@ -250,7 +250,13 @@ func (c *Console) pageFlux(q *req) {
 	}
 	d.LienReseau = lienFluxAvec(v, "vue", "reseau", false)
 	d.Vues = []lienFlux{{"🌍 " + q.T("Monde"), lienFluxAvec(v, "vue", "monde", false), d.Vue == "monde"},
-		{"🔀 " + q.T("Mon réseau"), lienFluxAvec(v, "vue", "reseau", false), d.Vue == "reseau"}}
+		{"🔀 " + q.T("Mon réseau"), lienFluxAvec(v, "vue", "reseau", false), d.Vue == "reseau"},
+		{"🛡️ " + q.T("Liste de blocage"), lienFluxAvec(v, "vue", "blocage", false), d.Vue == "blocage"}}
+	if d.Vue == "blocage" { // onglet à part (SPEC § 323) : ni période, ni sens, ni bilan à lire
+		c.vueBlocageFlux(q, &d)
+		c.rendre(q, "flux", "Flux bloqués", "tableaux", d)
+		return
+	}
 	var f fluxbloques.Filtre
 	switch {
 	case reFiltrePays.MatchString(v.Get("pays")):
@@ -267,7 +273,6 @@ func (c *Console) pageFlux(q *req) {
 		d.SansFiltre = lienFluxAvec(v, "", "", true)
 	}
 	if c.opt.Flux == nil {
-		c.vueBlocageFlux(q, &d)
 		c.rendre(q, "flux", "Flux bloqués", "tableaux", d)
 		return
 	}
@@ -402,7 +407,6 @@ func (c *Console) pageFlux(q *req) {
 			d.TableSans++
 		}
 	}
-	c.vueBlocageFlux(q, &d)
 	c.rendre(q, "flux", "Flux bloqués", "tableaux", d)
 }
 
@@ -586,7 +590,7 @@ func nomCourtPays(code string) string {
 
 func paysDeTexte(c *Console, ip string) string {
 	a, err := netip.ParseAddr(ip)
-	if err != nil {
+	if err != nil || c.opt.GeoIP == nil {
 		return ""
 	}
 	return c.opt.GeoIP.Pays(a)
