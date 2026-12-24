@@ -21914,7 +21914,7 @@ session (« fais au mieux »).
   `TestPointsParSerie`, `TestBudgetPointsMachine`, `TestBudgetTexteLogs`,
   `TestBudgetsLarges`, `TestSitesParHeure`, `TestCreditOuvertures`.
 
-## 304. Adresses des sondes montrées sans secret (revue du 23/12) **[À valider]**
+## 304. Adresses des sondes montrées sans secret (revue du 23/12) **[Validé le 24/12]**
 
 L'adresse d'une sonde HTTP peut contenir un identifiant
 (`https://compte:motdepasse@hôte/`) ou un jeton (`?token=…`). Depuis le § 181, un
@@ -21954,7 +21954,7 @@ maintenant partout où l'adresse est montrée ou envoyée.
   `TestAdressesGroupeRetrouve`, `TestNettoyerAdresses`,
   `TestAdressesSansSecretLecture`.
 
-## 305. Logs et essai du masquage : mémoire bornée (revue du 23/12) **[À valider]**
+## 305. Logs et essai du masquage : mémoire bornée (revue du 23/12) **[Validé le 24/12]**
 
 Une recherche de logs était bornée en nombre de lignes, pas en octets. Or un
 message peut faire 64 Kio.
@@ -21988,7 +21988,7 @@ message peut faire 64 Kio.
   `TestParametresLogs`, `TestEssaiMasquageBorne`, `TestMasquageBorne`,
   `TestMessageTresLong`.
 
-## 306. Lignes de pare-feu : origine et forme vérifiées (revue du 23/12) **[À valider]**
+## 306. Lignes de pare-feu : origine et forme vérifiées (revue du 23/12) **[Validé le 24/12]**
 
 Les lignes du pare-feu sont comptées (§ 135) puis, par défaut, retirées des
 logs. Elles étaient reconnues à leur seul texte.
@@ -22006,7 +22006,7 @@ logs. Elles étaient reconnues à leur seul texte.
   d'utilisateur, adresse demandée) pour le faire disparaître ou fausser le compte.
 - **Tests** : `TestLignePaquet`, `TestOriginePareFeu`, `TestFauxPareFeu`.
 
-## 307. Tâches et applications : chaque machine a sa place (revue du 23/12) **[À valider]**
+## 307. Tâches et applications : chaque machine a sa place (revue du 23/12) **[Validé le 24/12]**
 
 **Historique des tâches (§ 95)**
 - Chaque machine qui envoie (agent, ou collecteur pour ses équipements) garde au
@@ -22036,7 +22036,7 @@ logs. Elles étaient reconnues à leur seul texte.
 - **Tests** : `TestPlaceParEmetteur`, `TestPlaceOctets`, `TestEmetteurDetectee`,
   `TestCalculerParCollecteur`, `TestLectureParPaquets`.
 
-## 308. Alertes : nombre borné par machine (revue du 23/12) **[À valider]**
+## 308. Alertes : nombre borné par machine (revue du 23/12) **[Validé le 24/12]**
 
 - **En même temps** : 500 alertes au plus par règle et par machine qui envoie
   (comme un webhook). Au-delà, une seule alerte de plus : « trop d'alertes en
@@ -22055,7 +22055,7 @@ logs. Elles étaient reconnues à leur seul texte.
 - **Tests** : `TestPlafondOuvertes`, `TestPlafondHistorique`,
   `TestPlafondSansMachine`.
 
-## 309. Entrée InfluxDB : mémoire bornée (revue du 23/12) **[À valider]**
+## 309. Entrée InfluxDB : mémoire bornée (revue du 23/12) **[Validé le 24/12]**
 
 - Dans ce format, les étiquettes d'une ligne comptent pour chacun de ses champs.
   Les séries sont maintenant formées et rangées par lots de 4 Mio d'étiquettes.
@@ -22069,7 +22069,7 @@ logs. Elles étaient reconnues à leur seul texte.
   requêtes.
 - **Tests** : `TestInfluxLots`, `TestEntreeInfluxLots`.
 
-## 310. Compte repris en main : connexion unique retirée (revue du 23/12) **[À valider]**
+## 310. Compte repris en main : connexion unique retirée (revue du 23/12) **[Validé le 24/12]**
 
 Reprendre un compte (`utilisateur-secours`, 2FA effacée par un administrateur, ou
 mot de passe changé avec « effacer aussi les passkeys et codes ») doit fermer
@@ -22091,7 +22091,7 @@ toutes les autres entrées.
 - **Tests** : `TestRepriseCompteAdmin`, `TestRepriseLiaisonEnCours`,
   `TestRepriseCompteLecture`, `TestUtilisateurSecoursOIDC`.
 
-## 311. Textes des règles et des messages : travail borné (revue du 23/12) **[À valider]**
+## 311. Textes des règles et des messages : travail borné (revue du 23/12) **[Validé le 24/12]**
 
 - Même syntaxe et mêmes fonctions qu'avant ; un texte ordinaire donne exactement
   le même résultat (vérifié contre le moteur de Go).
@@ -22106,7 +22106,7 @@ toutes les autres entrées.
 - **Menaces** : règle ou modèle importé qui occupe la mémoire ou un cœur.
 - **Tests** : `TestMemeTexte`, `TestTravailBorne`, `TestTexteRegleBorne`.
 
-## 312. Requêtes des tableaux et des règles : étiquettes bornées (revue du 23/12) **[À valider]**
+## 312. Requêtes des tableaux et des règles : étiquettes bornées (revue du 23/12) **[Validé le 24/12]**
 
 - **Étiquettes fabriquées** (`label_replace`, `label_join`, `absent`,
   `group_left`) : 32 copies d'une étiquette reçue et 1 Kio de texte écrit au plus,

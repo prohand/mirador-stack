@@ -4526,7 +4526,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Aucune migration de la base. RAM, CPU et disque : à mesurer sur le vrai serveur.
 - Demande un nouveau serveur ; mise à jour des agents pas obligatoire.
 
-## Adresses des sondes montrées sans secret (SPEC § 304) **[À valider]**
+## Adresses des sondes montrées sans secret (SPEC § 304) **[Validé le 24/12]**
 
 - Identifiants et jetons retirés de l'adresse dans les alertes, les messages,
   l'historique des envois et le journal d'audit. L'adresse entière reste sur la
@@ -4535,7 +4535,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
 - Demande un nouveau serveur ; mise à jour des agents pas obligatoire.
 
-## Logs et essai du masquage : mémoire bornée (SPEC § 305) **[À valider]**
+## Logs et essai du masquage : mémoire bornée (SPEC § 305) **[Validé le 24/12]**
 
 - Recherche, export et mode direct bornés en octets, pas seulement en lignes.
   Les lignes les plus récentes sont gardées ; un export coupé le dit.
@@ -4544,41 +4544,41 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Demande un nouveau serveur. L'agent est un peu changé aussi (masquage), sa mise
   à jour n'est pas pressée.
 
-## Lignes de pare-feu mieux reconnues (SPEC § 306) **[À valider]**
+## Lignes de pare-feu mieux reconnues (SPEC § 306) **[Validé le 24/12]**
 
 - Une ligne n'est comptée comme pare-feu, et retirée des logs, que si elle vient du
   noyau (ou de `ulogd`) et en a toute la forme. Sinon elle reste dans les logs.
 - Demande un nouveau serveur ; les agents ne changent pas.
 
-## Tâches et applications : chaque machine a sa place (SPEC § 307) **[À valider]**
+## Tâches et applications : chaque machine a sa place (SPEC § 307) **[Validé le 24/12]**
 
 - Historique des tâches : 2 000 tâches et 20 Mio au plus par machine qui envoie.
 - Applications : une lecture en échec garde le dernier état au lieu de le changer.
 - Migration 0071 (une colonne). Demande un nouveau serveur, pas de nouvel agent.
 - RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
 
-## Alertes : nombre borné par machine (SPEC § 308) **[À valider]**
+## Alertes : nombre borné par machine (SPEC § 308) **[Validé le 24/12]**
 
 - 500 alertes en même temps et 2 000 dans l'historique, par règle et par machine.
 - Migration 0072 (un index). Demande un nouveau serveur, pas de nouvel agent.
 
-## Entrée InfluxDB : mémoire bornée (SPEC § 309) **[À valider]**
+## Entrée InfluxDB : mémoire bornée (SPEC § 309) **[Validé le 24/12]**
 
 - Requêtes traitées par lots de 4 Mio. 1,8 ms pour 900 points (1,2 ms avant).
 - Demande un nouveau serveur. Rien à changer dans Telegraf.
 
-## Compte repris en main : connexion unique retirée (SPEC § 310) **[À valider]**
+## Compte repris en main : connexion unique retirée (SPEC § 310) **[Validé le 24/12]**
 
 - `utilisateur-secours` retire aussi le lien de connexion unique. L'identité
   retirée ne revient que si la personne la lie de nouveau (« Mon compte »).
 - Migration 0073 (une table). Demande un nouveau serveur, pas de nouvel agent.
 
-## Textes des règles et des messages : travail borné (SPEC § 311) **[À valider]**
+## Textes des règles et des messages : travail borné (SPEC § 311) **[Validé le 24/12]**
 
 - Même syntaxe, même résultat ; un texte démesuré est remplacé par le texte de
   secours au lieu d'occuper le serveur.
 
-## Requêtes : étiquettes bornées (SPEC § 312) **[À valider]**
+## Requêtes : étiquettes bornées (SPEC § 312) **[Validé le 24/12]**
 
 - Limites sur `label_replace`, `label_join`, `absent`, `count_values`, les légendes
   et les résultats gardés en mémoire. Règles et tableaux livrés : inchangés.
