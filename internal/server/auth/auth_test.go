@@ -262,3 +262,23 @@ func TestNomsInconnusDebord(t *testing.T) {
 		t.Errorf("place rendue par %q", k)
 	}
 }
+
+// Connexions d'adresses inconnues : une à la fois, jamais les deux places
+// (SPEC § 317).
+func TestComparerInconnu(t *testing.T) {
+	if ok, occupe := ComparerInconnu(EmpreinteLeurre, "leurre-pour-un-compte-inconnu"); !ok || occupe {
+		t.Fatalf("%v %v", ok, occupe)
+	}
+	for range cap(enAttente) {
+		enAttente <- struct{}{}
+	}
+	if _, occupe := ComparerInconnu(EmpreinteLeurre, "x"); !occupe {
+		t.Error("file pleine : calcul accepté")
+	}
+	if ok, _ := ComparerOccupe(EmpreinteLeurre, "leurre-pour-un-compte-inconnu"); !ok {
+		t.Error("adresse connue refusée")
+	}
+	for range cap(enAttente) {
+		<-enAttente
+	}
+}

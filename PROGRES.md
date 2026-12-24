@@ -4584,6 +4584,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   et les résultats gardés en mémoire. Règles et tableaux livrés : inchangés.
 - RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
 
+## Petites corrections de la revue (SPEC § 313 à § 320) **[À valider]**
+
+- **129 points de gravité basse** repris un par un, en 8 groupes : secrets, comptes
+  et sessions, codes 2FA, comptes limités, places par compte, une machine n'arrête
+  pas le parc, une machine ne parle que pour elle, fichiers et connexions.
+- Migrations 0074 et 0075 (une table, deux colonnes). Demande un nouveau serveur ;
+  les agents ne changent pas.
+- **À savoir après la mise à jour** :
+  - le code 2FA est demandé à plus d'endroits (SPEC § 315) ;
+  - une adresse publique qu'une machine dit avoir passe « à confirmer » dans la
+    liste de blocage ; l'ajouter à « jamais bloquées » si besoin ;
+  - connexion unique, S3, SFTP et certificats ne joignent plus la machine du
+    serveur par `127.0.0.1` : mettre son adresse du réseau ;
+  - `docker-compose.yml` a une taille de journal en plus : à recopier.
+- RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

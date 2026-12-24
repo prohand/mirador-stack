@@ -333,8 +333,9 @@ func TokenManuel(ctx context.Context, db *sql.DB, nom, qui string, maintenant ti
 	var id int64
 	err = tx.QueryRowContext(ctx, `SELECT id FROM machines WHERE nom = ?`, nom).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		if NomReserve(nom) {
-			return "", errors.New("ce nom est réservé par l'interface : en choisir un autre")
+		// Ni réservé, ni ancien nom d'une autre machine (SPEC § 319).
+		if err := nomLibre(ctx, tx, nom, 0); err != nil {
+			return "", err
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO machines(id, nom, statut, cree_le) VALUES (`+idNeuf+`, ?, 'approuvee', ?)`, nom, maintenant.Unix())
 		if err != nil {
@@ -479,7 +480,7 @@ func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string)
 	}
 	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
 		change := false
-		if s.Depuis == ancien {
+		if s.Depuis == ancien && ancien != essais.ServeurLocal {
 			s.Depuis, change = nouveau, true
 		}
 		if s.Machine == ancien {
@@ -549,7 +550,9 @@ func sourdineEtSondes(ctx context.Context, tx *sql.Tx, f func(*essais.Sonde) boo
 // règles qui les lisent. Comparaison sans tenir compte de la casse.
 // Les adresses d'avant l'anglais (§ 143) restent réservées.
 var nomsReserves = map[string]bool{"add": true, "token": true, "msi": true, "bulk": true, "device": true,
-	"ajouter": true, "jeton": true, "equipement": true, "mirador-server": true}
+	"ajouter": true, "jeton": true, "equipement": true, "mirador-server": true,
+	// « Depuis » des sondes faites par le serveur lui-même (SPEC § 319).
+	essais.ServeurLocal: true}
 
 // NomReserve : nom pris par l'interface, refusé pour une machine.
 func NomReserve(nom string) bool { return nomsReserves[strings.ToLower(nom)] }
@@ -630,7 +633,7 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 			if json.Unmarshal([]byte(v), &sondes) == nil {
 				n := 0
 				for _, s := range sondes {
-					if s.Depuis == nom {
+					if s.Depuis == nom && nom != essais.ServeurLocal {
 						n++
 					}
 				}

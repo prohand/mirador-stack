@@ -117,23 +117,23 @@ func lireAdresses(ctx context.Context, db *sql.DB, debut, fin []byte, reg Reglag
 	return out, nil
 }
 
-// marquerConflits : adresses (triées) vues avec deux MAC connues à moins
-// d'une heure d'écart.
+// marquerConflits : adresses vues avec deux MAC connues à moins d'une heure
+// d'écart. Les lignes d'une même adresse se suivent, la plus récente d'abord,
+// une par MAC : la plus proche dans le temps est donc la voisine, et une seule
+// lecture suffit, même avec des milliers de MAC pour une adresse.
 func marquerConflits(as []Adresse) {
-	for i := 0; i < len(as); {
-		j := i
-		for j < len(as) && as[j].IP == as[i].IP {
-			j++
+	avant := -1 // ligne précédente avec une MAC, même adresse
+	for i := range as {
+		if avant >= 0 && as[avant].IP != as[i].IP {
+			avant = -1
 		}
-		for x := i; x < j; x++ {
-			for y := x + 1; y < j; y++ {
-				a, b := as[x], as[y]
-				if a.MAC != "" && b.MAC != "" && a.MAC != b.MAC && absDuree(a.Derniere.Sub(b.Derniere)) <= conflitDelai {
-					as[x].Conflit, as[y].Conflit = true, true
-				}
-			}
+		if as[i].MAC == "" {
+			continue
 		}
-		i = j
+		if avant >= 0 && absDuree(as[avant].Derniere.Sub(as[i].Derniere)) <= conflitDelai {
+			as[avant].Conflit, as[i].Conflit = true, true
+		}
+		avant = i
 	}
 }
 

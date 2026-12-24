@@ -44,6 +44,9 @@ services:
     mem_limit: 300m
     cpus: 1.0
     pids_limit: 200
+    # Journal du conteneur borné : 30 Mo au plus.
+    logging:
+      options: { max-size: "10m", max-file: "3" }
     environment:
       # Fuseau du serveur (dates des journaux, défaut de l'interface ;
       # SPEC § 167). À mettre dans le .env : TZ=Europe/Paris, America/New_York…

@@ -172,3 +172,38 @@ func TestChargerPerso(t *testing.T) {
 		t.Error("clé de configuration inconnue acceptée")
 	}
 }
+
+// Contrôles d'un modèle personnel à l'import (SPEC § 320).
+func TestModelePersoControles(t *testing.T) {
+	ctx := context.Background()
+	db := basePerso(t)
+	for nom, change := range map[string]func(m *Modele){
+		"règle de base remplacée": func(m *Modele) { m.Regles[0].Remplace = "AgentMuet" },
+		"clé inconnue de l'agent": func(m *Modele) { m.Config = []byte(`{"commande": "x"}`) },
+	} {
+		m, err := DecoderModele([]byte(appliJSON))
+		if err != nil {
+			t.Fatal(err)
+		}
+		change(m)
+		if err := EnregistrerPerso(ctx, db, m, "admin", t0); err == nil {
+			t.Errorf("%s : accepté", nom)
+		}
+	}
+	if !reglesFournies()["AgentMuet"] {
+		t.Fatal("règle témoin absente des règles fournies : test à revoir")
+	}
+	m, _ := DecoderModele([]byte(appliJSON))
+	m.Auto = true
+	if err := EnregistrerPerso(ctx, db, m, "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if Trouver("mon-appli").Auto {
+		t.Error("modèle personnel posé tout seul")
+	}
+	m.Auto, m.Regles[0].Remplace = true, "AgentMuet" // déjà en base
+	m.assainir(reglesFournies())
+	if m.Auto || m.Regles[0].Remplace != "" {
+		t.Errorf("pas assaini : %+v", m)
+	}
+}

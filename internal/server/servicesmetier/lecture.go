@@ -150,7 +150,7 @@ func (x lecteurMesures) sondes(m *mesures, reglees []essais.Sonde, demandees map
 		if inst == essais.ServeurLocal {
 			inst = instanceServeur
 		}
-		connues[s.Nom] = alertes.SondeConnue{Type: s.Type, Cible: s.Cible}
+		connues[s.Nom] = alertes.SondeConnue{Type: s.Type, Cible: s.Cible} // qui la fait : dans le filtre (instance)
 		parCollecteur[inst] = append(parCollecteur[inst], s.Nom)
 	}
 	for nom := range demandees {

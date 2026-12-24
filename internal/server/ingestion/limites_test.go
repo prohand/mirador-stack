@@ -140,6 +140,26 @@ func TestJugerHorloge(t *testing.T) {
 	}
 }
 
+// Places des sondes : seulement pour les sondes confiées au collecteur
+// (SPEC § 318).
+func TestQuotasSondesConfiees(t *testing.T) {
+	q := NouveauxQuotas(LimitesSeries{ParMachine: 3, ParNom: 2, Total: 50, Inactivite: time.Hour, Sondes: 8000})
+	q.sondesDe = func(m int64) map[string]bool { return map[string]bool{"box": true} }
+	sonde := func(nom string, i int) stockage.Serie {
+		return serie("mirador_sonde_succes", "job", "sondes", "sonde", nom, "n", strconv.Itoa(i))
+	}
+	var autres, siennes []stockage.Serie
+	for i := range 200 {
+		autres, siennes = append(autres, sonde("inventee", i)), append(siennes, sonde("box", i))
+	}
+	if g, _ := q.FiltrerDe(1, true, autres, reception); len(g) != 2 || q.sondes != 0 {
+		t.Errorf("sondes d'un autre : %d gardées, %d places de sondes prises", len(g), q.sondes)
+	}
+	if g, _ := q.FiltrerDe(1, true, siennes, reception); len(g) != 2*SeriesParSonde+100 {
+		t.Errorf("ses sondes : %d gardées", len(g))
+	}
+}
+
 // Séries des sondes d'un collecteur (retour du 12/12, 1 000 sondes) :
 // plafond à part, hors quota de la machine et du parc ; un agent n'y a
 // pas droit ; oubliées après une heure de silence.

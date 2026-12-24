@@ -501,3 +501,56 @@ func TestFauxPareFeu(t *testing.T) {
 		t.Errorf("équipement, autre programme : %d gardées, %d comptées", len(garde), e.Recus())
 	}
 }
+
+// Page quittée ou base en erreur : l'heure terminée n'est pas perdue
+// (SPEC § 317).
+func TestHeurePasPerdue(t *testing.T) {
+	ctx := context.Background()
+	h := &horloge{t: time.Unix(1_800_000_000, 0).Truncate(time.Hour)}
+	m := ouvrir(t, t.TempDir()+"/f.db", h)
+	m.Recevoir("fw", flux("45.0.0.2", "tcp", 23, 4), h.t)
+	h.t = h.t.Add(time.Hour)
+	bonne := m.opt.DB
+	fermee, err := base.Ouvrir(t.TempDir() + "/g.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fermee.Close()
+	m.opt.DB = fermee
+	m.Ecrire(ctx, false)
+	if len(m.finies) != 1 {
+		t.Fatalf("%d heure(s) gardée(s) après une erreur", len(m.finies))
+	}
+	m.opt.DB = bonne
+	quittee, stop := context.WithCancel(ctx)
+	stop()
+	m.Ecrire(quittee, false)
+	var n int
+	if err := bonne.QueryRow(`SELECT coalesce(sum(n), 0) FROM heures WHERE genre = 't'`).Scan(&n); err != nil || n == 0 || len(m.finies) != 0 {
+		t.Errorf("écrit : %d, reste %d, %v", n, len(m.finies), err)
+	}
+}
+
+// Ligne en retard (SPEC § 320) : elle n'efface jamais la minute en cours.
+func TestRetardNEffacePas(t *testing.T) {
+	h := &horloge{time.Date(2026, 12, 24, 10, 0, 30, 0, time.UTC)}
+	m, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
+	m.Recevoir("fw", flux("45.0.0.2", "tcp", 22, 5), h.t)
+	for _, d := range []time.Duration{60 * time.Minute, 59*time.Minute + 45*time.Second, 59 * time.Minute, 30 * time.Minute} {
+		m.Recevoir("fw", flux("45.0.0.3", "tcp", 22, 1), h.t.Add(-d))
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	total, minutes := 0, 0
+	for _, s := range m.minutes {
+		if s != nil {
+			minutes++
+			for _, n := range s.total {
+				total += n
+			}
+		}
+	}
+	if total != 9 || minutes < 3 {
+		t.Errorf("%d blocages sur %d minutes, attendu 9", total, minutes)
+	}
+}

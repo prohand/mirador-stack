@@ -187,6 +187,14 @@ func (b *Base) charger() *table {
 	return t
 }
 
+// Bornes de la base une fois décompressée.
+const (
+	maxOctets = 96 << 20
+	maxPlages = 1_000_000 // par famille (IPv4, IPv6)
+)
+
+var errTropGrosse = errors.New("base GéoIP trop grosse")
+
 // lire : CSV « début,fin,pays » compressé ; une plage manquante entre deux
 // lignes devient « inconnu ».
 func lire(chemin string) (*table, error) {
@@ -212,7 +220,10 @@ func lire(chemin string) (*table, error) {
 		t.codes = append(t.codes, c)
 		return index[c]
 	}
-	sc := bufio.NewScanner(io.LimitReader(zr, 256<<20))
+	// Vraie base : ~30 Mio et ~700 000 lignes. Au-delà, le fichier n'est pas
+	// le bon : refusé avant de remplir la mémoire (SPEC § 320).
+	lu := &io.LimitedReader{R: zr, N: maxOctets}
+	sc := bufio.NewScanner(lu)
 	var fin4 uint32
 	var fin6 uint64
 	premier4, premier6 := true, true
@@ -223,8 +234,11 @@ func lire(chemin string) (*table, error) {
 		}
 		d, e1 := netip.ParseAddr(champs[0])
 		f2, e2 := netip.ParseAddr(champs[1])
-		if e1 != nil || e2 != nil {
-			continue
+		if e1 != nil || e2 != nil || d.Is4() != f2.Is4() {
+			continue // illisible, ou début et fin de familles différentes
+		}
+		if len(t.v4) >= maxPlages || len(t.v6) >= maxPlages {
+			return nil, errTropGrosse
 		}
 		c := code(champs[2])
 		if d.Is4() {
@@ -250,6 +264,9 @@ func lire(chemin string) (*table, error) {
 	}
 	if err := sc.Err(); err != nil {
 		return nil, err
+	}
+	if lu.N <= 0 {
+		return nil, errTropGrosse
 	}
 	// Après la dernière plage : inconnu.
 	if !premier4 && fin4 < ^uint32(0) {

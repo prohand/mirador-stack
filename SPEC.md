@@ -22125,3 +22125,162 @@ toutes les autres entrées.
 - **Menaces** : tableau importé qui remplit la mémoire du serveur.
 - **Tests** : `TestEtiquettesFabriquees`, `TestEtiquettesFabriqueesReelles`,
   `TestPlageCompteValeurs`, `TestLegendeBornee`, `TestCacheRequetesOctets`.
+
+## 313. Secrets : ni dans l'audit, ni dans les textes gardés (revue du 24/12) **[À valider]**
+
+- **Audit** : plus de sujet ntfy, ni de secret de la connexion unique (même
+  chiffré), ni de secret de collecteur. Ce qui y était déjà est masqué une fois,
+  au premier démarrage.
+- **Secret d'un collecteur écrit en clair** (fichier importé, commande `config`) :
+  chiffré avant d'être gardé, comme avec les formulaires.
+- **Connexion unique** : changer de fournisseur ou de client demande de ressaisir
+  le secret.
+- **Trafic web** : « Masquer aussi l'historique » couvre les alertes finies et
+  leurs messages. Une alerte en cours garde l'adresse jusqu'à sa fin.
+- **Coût** : un passage sur l'audit au premier démarrage, rien ensuite.
+- **Menaces** : lecture de l'audit, d'un export ou d'une sauvegarde.
+- **Tests** : `TestNettoyerAudit`, `TestSecretOIDCAutreFournisseur`,
+  `TestConfigEnClair`, `TestMasquerAlertes`.
+
+## 314. Comptes, sessions et enrôlement (revue du 24/12) **[À valider]**
+
+- **Tables en mémoire pleines** (essais de connexion, codes en attente, connexion
+  unique) : le réseau qui y prend le plus de places en rend une. Avant, tout le
+  monde pouvait être refusé.
+- **Appareil de confiance** : oublier un appareil ferme sa session tout de suite,
+  même si elle est en train d'être relue. Couper « Rester connecté » s'applique
+  aussi aux sessions ouvertes.
+- **Compte repris en main** : les notifications de ses anciens appareils sont
+  retirées.
+- **Nouvelle 2FA** : 10 minutes pour scanner et confirmer, ensuite le code actuel
+  est redemandé.
+- **Enrôlement** : un jeton déjà utilisé redonne le token pendant 1 h (réponse
+  perdue), pas plus. Un token déjà remplacé ne se renouvelle plus.
+- **Audit des webhooks refusés** : 100 lignes par 10 minutes au plus.
+- **Coût** : quelques compteurs en mémoire, bornés.
+- **Menaces** : appareil perdu, ancien jeton retrouvé, avalanche de connexions.
+- **Tests** : `TestNomsInconnusDebord`, `TestSessionsConfiance314`,
+  `TestJetonDejaUtilise`, `TestRenouvellementDejaRemplace`, `TestAuditWebhookBorne`.
+
+## 315. Code 2FA demandé sur les actions oubliées (revue du 24/12) **[À valider]**
+
+- Le code (ou le mode administration) est maintenant demandé aussi pour :
+  - approuver des machines, changer leur site ou leur groupe, renommer un site ;
+  - « Sauvegarder maintenant » ;
+  - allonger le délai d'une tâche suivie ;
+  - les modèles des messages (enregistrer, essayer, revenir au texte d'origine ;
+    l'aperçu, non) ;
+  - les sources et les réglages du trafic web ;
+  - désactiver un webhook entrant ;
+  - un silence court posé pour plus tard, s'il finit dans plus de 24 h.
+- « Tout approuver » ne prend que les demandes montrées sur la page.
+- **Script de la liste de blocage** : celui de la page est mis à jour. Un script
+  déjà installé continue de marcher ; le réinstaller donne la nouvelle version.
+- **Coût** : aucun.
+- **Menaces** : session laissée ouverte sur un poste.
+- **Tests** : `TestCodesDemandes`, `TestApprouverToutMontrees`.
+
+## 316. Comptes limités à un site ou à un groupe (revue du 24/12) **[À valider]**
+
+- **Nom de machine qui ressert** : un compte limité ne voit que ce qui date d'après
+  la suppression de l'ancienne machine (métriques, logs, alertes, changements).
+  La date est gardée pour les machines supprimées à partir de cette version.
+- Le nom d'une machine hors du périmètre n'est plus montré : collecteur d'une
+  sonde, raison d'une alerte tue, cause d'une alerte, modèle personnel d'ailleurs.
+- **Pages en direct** : coupées et reprises dès que le périmètre change.
+- **Destinataires** : une cause qui cite une machine hors de leur cible est retirée
+  du message.
+- Migration 0074 (une table).
+- **Coût** : une petite table relue avec le périmètre.
+- **Menaces** : compte limité qui voit plus que son site.
+- **Tests** : `TestNomReutilise`, `TestFluxPerimetreChange`, `TestCausesParCible`.
+
+## 317. Places par compte et caches partagés (revue du 24/12) **[À valider]**
+
+- **Un compte ne prend jamais toutes les places** : lectures de métriques et
+  recherches de logs, 3 en tout et 2 par compte ; pages en direct, la moitié au
+  plus par compte.
+- **Connexion** : une adresse inconnue n'occupe jamais les deux places de
+  vérification du mot de passe.
+- **Agents** : installations et mises à jour ont des places séparées ; 4 petites
+  requêtes à la fois au plus par machine.
+- **Caches** : un calcul interrompu (page quittée, serveur occupé) n'est plus gardé
+  pour les autres.
+- **Liste de blocage** : une lecture ratée ne donne plus une liste vide. La
+  précédente reste servie, sinon une erreur (le pare-feu garde alors la sienne).
+- **Flux bloqués** : l'heure terminée est écrite même si la page est quittée.
+- **Coût** : quelques compteurs ; 2 lectures de métriques en même temps → 3.
+- **Menaces** : un compte ou une machine qui ralentit tous les autres.
+- **Tests** : `TestPlacesLecteur`, `TestPlacesFlux`, `TestCachesPageQuittee`,
+  `TestComparerInconnu`, `TestListeBlocageLectureRatee`, `TestHeurePasPerdue`,
+  `TestEnvoyerBinaire`.
+
+## 318. Une machine n'arrête pas le suivi du parc (revue du 24/12) **[À valider]**
+
+- **Failles, paquets, changements, adresses IP, conteneurs** : une machine qui
+  envoie beaucoup n'empêche plus la lecture des autres. 200 paquets au plus par
+  machine ; les failles sont cherchées machine par machine, à tour de rôle.
+- **Adresses IP** : une même origine prend au plus 80 % des adresses et la moitié
+  des sous-réseaux. Un dixième des sous-réseaux reste pour ceux créés à la main.
+- **Sondes** : un collecteur n'a de places que pour les sondes qui lui sont
+  confiées.
+- Migration 0075 (deux colonnes).
+- **Coût** : recherche des adresses en double sur 50 000 lignes, 0,8 ms. Liste des
+  sondes relue une fois par minute.
+- **Menaces** : machine compromise ou mal réglée qui remplit une limite commune.
+- **Tests** : `TestParMachine`, `TestPartager`, `TestPartOrigine`,
+  `TestQuotasSondesConfiees`.
+
+## 319. Une machine ne parle que pour elle (revue du 24/12) **[À valider]**
+
+- **Relevés de collecteur** (sondes, DHCP, ping des adresses IP, UniFi) : refusés
+  s'ils viennent d'un agent. L'accueil ne compte que la sonde faite par la bonne
+  machine.
+- **Site** : celui de la fiche de la machine, pour les maintenances, les
+  inhibitions et les adresses IP. Une machine seule ne change pas le site d'un
+  sous-réseau.
+- **Noms** : « serveur » est réservé ; un token ne se crée pas avec l'ancien nom
+  d'une autre machine.
+- **Copies des sauvegardes** : date dans le futur ignorée ; nouvel état « en retard
+  sur un serveur » quand un seul des serveurs PBS est à jour.
+- **Liste de blocage** : jamais bloquées, les adresses d'où les machines parlent au
+  serveur (et leur /64 en IPv6). Une adresse qu'une machine dit seulement avoir
+  passe « à confirmer », avec le nom de la machine.
+- **Coût** : comparaisons en mémoire.
+- **Menaces** : machine compromise qui cache une panne ou une adresse.
+- **Tests** : `TestSondeActuelle`, `TestSeriesEtTextesDesMachines`, `TestSiteAlerte`,
+  `TestCopieEnRetardSurUnServeur`, `TestBlocageAdresseAnnoncee`, `TestChoisirSite`.
+
+## 320. Fichiers, messages et connexions sortantes (revue du 24/12) **[À valider]**
+
+- **Exports CSV** : une valeur n'est jamais lue comme une formule, même après un
+  séparateur.
+- **Textes des machines** : sur une seule ligne et sans caractère de contrôle dans
+  les étiquettes, les messages, le rapport et les commandes du serveur. Discord,
+  Slack et Mattermost les montrent sans mise en forme.
+- **Valeur infinie d'une alerte** : ramenée au plus grand nombre (elle bloquait
+  l'écriture du message).
+- **Journal du serveur** : une erreur répétée fait une ligne toutes les 5 minutes
+  par machine. `docker-compose.yml` : 3 fichiers de 10 Mo au plus.
+- **Import de règles et de configuration** : 2 000 règles au plus, textes de
+  16 Kio au plus pour les règles, alias YAML refusés.
+- **Modèle personnel** : vérifié comme la configuration d'un agent, sans secret
+  chiffré, jamais appliqué tout seul. Il ne remplace pas une règle de base que les
+  modèles livrés ne remplacent pas. L'import dit ce qui est remplacé.
+- **Base GeoIP** : 96 Mio et 1 million de plages par famille au plus.
+- **SSH** : retirer ou réduire une adresse connue fait de nouveau alerter.
+- **Logs trop anciens** (plus que le retard permis, 24 h) : rangés à l'heure de
+  réception ; l'heure annoncée est dans le champ `heure_annoncee`.
+- **Flux bloqués** : une ligne en retard n'efface plus la minute en cours.
+- **Connexions sortantes** (connexion unique, S3, SFTP, certificats) : jamais vers
+  la machine du serveur ou le lien local, sans suivre de redirection. Le réseau
+  privé reste permis.
+- Nouveau paquet `internal/server/texte` ; pas de dépendance ajoutée.
+- **Coût** : un parcours des étiquettes reçues, sans mémoire en plus.
+- **Menaces** : fichier importé ou texte de machine fabriqué, adresse réglée vers
+  le serveur lui-même.
+- **Tests** : `TestCellule`, `TestLigneEtTerminal`, `TestVerifierYAML`,
+  `TestSchemaCSVSansFormule`, `TestTextesNeutres`, `TestValeurInfinieEtTextes`,
+  `TestImporterBorne`, `TestModelePersoControles`, `TestFichierFabrique`,
+  `TestSSHConnueRetireeAlerteEncore`, `TestCoupuresDejaNoteesEtNomsReserves`,
+  `TestRetardNEffacePas`, `TestClientLAN`.

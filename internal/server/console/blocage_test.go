@@ -185,7 +185,8 @@ func TestListeBlocageSansZone(t *testing.T) {
 	r := blocageDefaut()
 	r.Ajouts = []AjoutBlocage{{IP: "2a00::3%x", Jusqu: m.Add(time.Hour).Unix()}, {IP: "45.0.0.3", Jusqu: m.Add(time.Hour).Unix()}}
 	r.Auto = true
-	liste := b.c.calculerBlocage(ctx, r, m.Add(time.Minute)).Publiees
+	calculee, _ := b.c.calculerBlocage(ctx, r, m.Add(time.Minute))
+	liste := calculee.Publiees
 	if attendu := []string{"2a00::1:2:3:4:abcd", "2a00::2", "45.0.0.1", "45.0.0.3", "64:ff9b::2d00:2"}; !slices.Equal(liste, attendu) {
 		t.Errorf("liste : %q, attendu %q", liste, attendu)
 	}

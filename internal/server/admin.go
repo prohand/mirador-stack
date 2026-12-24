@@ -25,6 +25,7 @@ import (
 	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
+	"mirador-stack/internal/server/texte"
 )
 
 // Consultation des données en attendant l'interface (étape 5).
@@ -175,8 +176,8 @@ func (s *Serveur) adminLogs(w http.ResponseWriter, r *http.Request) {
 		if source == "" {
 			source = l.Champs["container"]
 		}
-		fmt.Fprintf(w, "%s %s %s [%s] %s\n", time.UnixMilli(l.T).Local().Format("02/01 15:04:05"), l.Champs["host"], source,
-			l.Champs["level"], strings.ReplaceAll(l.Msg, "\n", "⏎"))
+		fmt.Fprintf(w, "%s %s %s [%s] %s\n", time.UnixMilli(l.T).Local().Format("02/01 15:04:05"), texte.Ligne(l.Champs["host"], 0), texte.Ligne(source, 0),
+			texte.Ligne(l.Champs["level"], 0), texte.Ligne(strings.ReplaceAll(l.Msg, "\n", "⏎"), 0))
 	}
 	suite := ""
 	if res.Tronque {
@@ -204,6 +205,5 @@ func demanderAdmin(donnees, chemin string, q url.Values, sortie io.Writer) error
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return errors.New(strings.TrimSpace(string(b)))
 	}
-	_, err = io.Copy(sortie, io.LimitReader(resp.Body, 64<<20))
-	return err
+	return texte.CopierTerminal(sortie, io.LimitReader(resp.Body, 64<<20))
 }

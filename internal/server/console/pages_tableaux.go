@@ -121,11 +121,18 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	// Requête annulée (page quittée ou rechargée pendant le calcul) : jamais
 	// gardée en cache, sinon les pages suivantes, d'autres personnes
 	// comprises, affichaient « Context canceled » (retour du 20/11).
-	if err != nil && requeteAnnulee(ctx, err) {
+	// « Serveur occupé » non plus : ce n'est pas la réponse à cette lecture.
+	if err != nil && (requeteAnnulee(ctx, err) || errors.Is(err, alertes.ErrOccupe)) {
 		return ech, err
 	}
 	c.cache.garder(cle, entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc})
 	return ech, err
+}
+
+// lecturePassagere : lecture non faite (page quittée, serveur occupé). Un
+// calcul qui en dépend ne va pas dans un cache partagé (SPEC § 317).
+func lecturePassagere(ctx context.Context, err error) bool {
+	return ctx.Err() != nil || err != nil && (requeteAnnulee(ctx, err) || errors.Is(err, alertes.ErrOccupe))
 }
 
 // requeteAnnulee : erreur due à l'annulation de la requête (contexte annulé

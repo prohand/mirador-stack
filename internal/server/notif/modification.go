@@ -218,9 +218,7 @@ func groupesEtSites(ctx context.Context, db *sql.DB) (map[string]string, map[str
 		if g != "" {
 			groupes[n] = g
 		}
-		if s != "" {
-			sites[n] = s
-		}
+		sites[n] = s // vide : machine connue, sans site
 	}
 	return groupes, sites, rows.Err()
 }
@@ -228,7 +226,7 @@ func groupesEtSites(ctx context.Context, db *sql.DB) (map[string]string, map[str
 // ViserInhibition (aperçu, SPEC § 216) : parmi les alertes en cours, les
 // sources et celles que l'inhibition ferait taire (même logique que
 // Preparer et RaisonAvec ; une alerte ne se tait jamais elle-même).
-func ViserInhibition(source, cibleSel string, egales []string, actives []alertes.Alerte) (sources int, tues []alertes.Alerte, err error) {
+func ViserInhibition(source, cibleSel string, egales []string, actives []alertes.Alerte, sites map[string]string) (sources int, tues []alertes.Alerte, err error) {
 	fs, err := LireSelecteur(source)
 	if err != nil {
 		return 0, nil, err
@@ -241,7 +239,7 @@ func ViserInhibition(source, cibleSel string, egales []string, actives []alertes
 	for i := range actives {
 		if a := &actives[i]; correspond(fs, a.Etiquettes) {
 			sources++
-			k := cleEgales(egales, a)
+			k := cleEgales(egales, a, sites)
 			src[k] = append(src[k], a.Etiquettes)
 		}
 	}
@@ -250,7 +248,7 @@ func ViserInhibition(source, cibleSel string, egales []string, actives []alertes
 		if !correspond(fc, a.Etiquettes) {
 			continue
 		}
-		for _, s := range src[cleEgales(egales, a)] {
+		for _, s := range src[cleEgales(egales, a, sites)] {
 			if !labels.Equal(s, a.Etiquettes) {
 				tues = append(tues, *a)
 				break
@@ -258,4 +256,10 @@ func ViserInhibition(source, cibleSel string, egales []string, actives []alertes
 		}
 	}
 	return sources, tues, nil
+}
+
+// SitesMachines : site de chaque machine, pour ViserInhibition.
+func SitesMachines(ctx context.Context, db *sql.DB) (map[string]string, error) {
+	_, sites, err := groupesEtSites(ctx, db)
+	return sites, err
 }

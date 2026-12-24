@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
-	"mirador-stack/internal/agent/distant"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/ipam"
@@ -51,26 +50,7 @@ func ValiderPortee(p string) error {
 
 // verifierDocument : même contrôle que l'agent (champs connus seulement,
 // mêmes bornes), pour refuser une erreur dès l'enregistrement.
-func verifierDocument(doc []byte) error {
-	d, err := distant.Decoder(bytes.NewReader(doc))
-	if err != nil {
-		return err
-	}
-	base := config.Defaut()
-	base.Nom, base.Site, base.Env = "verification", "site", "env"
-	base.URLMetriques = "https://exemple.invalid/api/agent/v1/metrics"
-	a, err := distant.Appliquer(base, d)
-	if err != nil {
-		return err
-	}
-	// Revue du 19/12, SPEC § 245 : au-delà de 1 min, les courbes et les
-	// alertes se trompent (l'agent l'accepte encore pour les anciens
-	// réglages, mais envoie toutes les minutes).
-	if a.Intervalle > config.IntervalleMaxUtile {
-		return fmt.Errorf("intervalle de collecte %s : 1 min au plus (au-delà, courbes et alertes faussées)", a.Intervalle)
-	}
-	return nil
-}
+func verifierDocument(doc []byte) error { return modeles.VerifierDocument(doc) }
 
 // CorrigerIntervalles : ramène à 1 min les intervalles de collecte plus
 // longs déjà enregistrés (revue du 19/12, SPEC § 245 ; l'interface

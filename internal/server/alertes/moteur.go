@@ -24,6 +24,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/gabarit"
+	"mirador-stack/internal/server/texte"
 )
 
 // États d'une alerte.
@@ -490,7 +491,7 @@ func (m *Moteur) restaurer(ctx context.Context) error {
 		// (jamais pour une alerte d'une machine muette) : lien « Que
 		// faire » absent, valeur 0/1 affichée, flèche du seuil fausse.
 		r.indicateurs(&a)
-		r.alertes[a.Etiquettes.Hash()] = &a
+		r.alertes[empreinte(a.Etiquettes)] = &a
 	}
 	for _, r := range m.regles {
 		r.recalerAlias() // règle changée pendant l'arrêt
@@ -749,7 +750,7 @@ func (m *Moteur) requete(ctx context.Context, expr string, ts time.Time) ([]resu
 				// empêchait d'enregistrer TOUTES les alertes (SPEC § 274).
 				continue
 			}
-			out = append(out, resultat{etq: s.Metric, valeur: s.F})
+			out = append(out, resultat{etq: s.Metric, valeur: fini(s.F)})
 		}
 		return out, nil
 	case promql.Scalar:
@@ -757,10 +758,14 @@ func (m *Moteur) requete(ctx context.Context, expr string, ts time.Time) ([]resu
 		if math.IsNaN(v.V) {
 			return nil, nil
 		}
-		return []resultat{{etq: labels.EmptyLabels(), valeur: v.V}}, nil
+		return []resultat{{etq: labels.EmptyLabels(), valeur: fini(v.V)}}, nil
 	}
 	return nil, fmt.Errorf("résultat de type %s inattendu", res.Value.Type())
 }
+
+// fini : l'infini (une division par zéro) devient le plus grand nombre : il
+// passe les mêmes seuils, et s'écrit en JSON (webhook, file d'attente).
+func fini(v float64) float64 { return max(-math.MaxFloat64, min(v, math.MaxFloat64)) }
 
 // evaluer : une règle, à l'instant ts. Renvoie les changements à notifier et
 // false si le stockage a échoué.
@@ -849,7 +854,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 			// supprimée / renommée (AgentMuet lit 24 h) : ignorée.
 			continue
 		}
-		h := r.cle(etq.Hash())
+		h := r.cle(empreinte(etq))
 		if vues[h] {
 			continue // deux séries donnent les mêmes étiquettes : une seule alerte
 		}
@@ -881,7 +886,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	if places != nil {
 		for e := range places.refusees {
 			etq := etiquettesPlafond(e, &r.def)
-			h := etq.Hash()
+			h := empreinte(etq)
 			vues[h] = true
 			a := r.alertes[h]
 			if a == nil {
@@ -896,7 +901,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	}
 	for _, x := range resRetour {
 		etq := etiquettesAlerte(x.etq, &r.def)
-		h := r.cle(etq.Hash())
+		h := r.cle(empreinte(etq))
 		a := r.alertes[h]
 		if vues[h] || a == nil || a.Etat != Active || exclue(etq.Get("instance"), sauf, cibles) || m.retiree(etq) {
 			continue
@@ -955,7 +960,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 				// Traduit à l'affichage (catalogue : « %s : données
 				// absentes (règle %s) », revue du 19/12, SPEC § 245).
 				Resume: inst + " : données absentes (règle " + r.def.Nom + ")"}
-			r.alertes[etq.Hash()] = a
+			r.alertes[empreinte(etq)] = a
 			evs = append(evs, Evenement{Type: "debut", Alerte: *a})
 		}
 	}
@@ -1050,7 +1055,7 @@ func (r *etatRegle) cle(h uint64) uint64 {
 func (r *etatRegle) recalerAlias() {
 	r.alias = nil
 	for h, a := range r.alertes {
-		if nh := etiquettesAlerte(a.serie, &r.def).Hash(); nh != h {
+		if nh := empreinte(etiquettesAlerte(a.serie, &r.def)); nh != h {
 			if r.alias == nil {
 				r.alias = map[uint64]uint64{}
 			}
@@ -1076,6 +1081,9 @@ func (m *Moteur) textes(r *etatRegle, a *Alerte) {
 	// Textes montrés à tous les comptes et envoyés : adresses sans secret
 	// (SPEC § 304). Les étiquettes de l'alerte, elles, restent entières.
 	mp := EtiquettesMontrees(a.Etiquettes).Map()
+	for k, v := range mp {
+		mp[k] = texte.Ligne(v, 0) // une étiquette ne fait pas une ligne de plus (SPEC § 320)
+	}
 	a.Resume = remplir(r.resume, r.def.Resume, mp, a.Valeur)
 	a.Description = remplir(r.descr, r.def.Description, mp, a.Valeur)
 	r.indicateurs(a)

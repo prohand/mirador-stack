@@ -118,6 +118,10 @@ curl -s https://CONSOLE/sante     # {"etat":"ok"}
   (enabling it or saving it while enabled, "New address"; disabling it
   does not ask).
   Since 12 Dec, also for: excluded machines of a rule.
+  Since 24 Dec, also for: approving a machine, its site and group,
+  renaming a site, "Back up now", extending the delay of a task, message
+  templates, web traffic (sources and settings), disabling an incoming
+  webhook.
 - **Always a code entered again**, even in admin mode: accounts
   ("Users", password, 2FA, passkeys, recovery codes), security settings,
   import of the "securite" part, "Close all others" (sessions), adding a

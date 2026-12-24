@@ -124,3 +124,92 @@ func TestConnexionsSSH(t *testing.T) {
 		t.Errorf("retrait : %q %v", quoi, err)
 	}
 }
+
+// Ligne « adresse connue » retirée ou resserrée (SPEC § 320) : les adresses
+// qu'elle couvrait alertent de nouveau.
+func TestSSHConnueRetireeAlerteEncore(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := base.Ouvrir(filepath.Join(dir, "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if _, err := base.Migrer(ctx, db, dir); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	noter := func(machine, ip string) bool {
+		n, err := NoterConnexionSSH(ctx, db, 1, machine, protocole.EvenementAgent{Type: protocole.EvenementSSH, Objet: ip, Texte: "admin"}, t0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, err := AjouterSSHConnue(ctx, db, "203.0.113.0/24", "", "", "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AjouterSSHConnue(ctx, db, "203.0.113.9", "web2", "", "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if noter("web1", "203.0.113.9") || noter("web2", "203.0.113.9") || !noter("web1", "198.51.100.1") {
+		t.Fatal("départ")
+	}
+	cs, _ := ListerSSHConnues(ctx, db)
+	for _, c := range cs {
+		if c.Machine == "" {
+			if _, _, err := ModifierSSHConnue(ctx, db, c.ID, "203.0.113.128/25", "", "", "admin", t0); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !noter("web1", "203.0.113.9") {
+		t.Error("plage resserrée : adresse encore prise pour connue")
+	}
+	if noter("web2", "203.0.113.9") || noter("web1", "198.51.100.1") {
+		t.Error("adresse connue autrement, ou hors de la plage, oubliée")
+	}
+	if noter("web1", "203.0.113.200") {
+		t.Error("adresse connue signalée")
+	}
+	for _, c := range cs {
+		if c.Machine == "" {
+			if _, err := RetirerSSHConnue(ctx, db, c.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !noter("web1", "203.0.113.200") {
+		t.Error("ligne retirée : adresse encore prise pour connue")
+	}
+}
+
+// Coupures renvoyées telles quelles : pas notées comme nouvelles (§ 320).
+// Ancien nom d'une machine et nom réservé : refusés pour un token (§ 319).
+func TestCoupuresDejaNoteesEtNomsReserves(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := base.Ouvrir(filepath.Join(dir, "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if _, err := base.Migrer(ctx, db, dir); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	if _, err := TokenManuel(ctx, db, "serveur", "admin", t0); err == nil {
+		t.Error("nom réservé accepté")
+	}
+	if _, err := TokenManuel(ctx, db, "web1", "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	_ = db.QueryRow(`SELECT id FROM machines WHERE nom = 'web1'`).Scan(&id)
+	l := []protocole.Coupure{{Debut: t0.Add(-time.Hour).Unix(), Fin: t0.Unix(), Causes: []string{"dns"}, Echecs: 3}}
+	for i, veut := range []int{1, 0} {
+		if n, err := noterCoupures(ctx, db, id, l, t0); err != nil || len(n) != veut {
+			t.Errorf("envoi %d : %d nouvelles (%v), attendu %d", i+1, len(n), err, veut)
+		}
+	}
+}

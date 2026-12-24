@@ -204,7 +204,7 @@ type donneesConteneurs struct {
 // lireConteneurs : un échantillon par (machine, conteneur), clé « machine\x00nom ».
 func (c *Console) lireConteneurs(ctx context.Context, expr string, t time.Time) map[string]alertes.Echantillon {
 	out := map[string]alertes.Echantillon{}
-	ech, err := c.instant(ctx, expr, t)
+	ech, err := c.instantParc(ctx, expr, t) // une machine ne vide pas la page des autres (SPEC § 318)
 	if err != nil {
 		return out
 	}
@@ -220,7 +220,7 @@ func (c *Console) lireConteneurs(ctx context.Context, expr string, t time.Time) 
 // portsConteneurs : ports publiés par conteneur (« 8443 → 443/tcp »), triés.
 func (c *Console) portsConteneurs(ctx context.Context, t time.Time) map[string][]string {
 	out := map[string][]string{}
-	ech, err := c.instant(ctx, `node_docker_container_port`, t)
+	ech, err := c.instantParc(ctx, `node_docker_container_port`, t)
 	if err != nil {
 		return out
 	}

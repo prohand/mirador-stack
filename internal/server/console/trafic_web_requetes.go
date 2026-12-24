@@ -423,6 +423,11 @@ func (c *Console) fluxRequetesTW(q *req) {
 		x.pays = lirePaysRQ(v)
 	}
 	x.texte = x.f.Texte()
+	liberer, ok := placeFlux(q, c.placesDirect)
+	if !ok {
+		return
+	}
+	defer liberer()
 	a, ok := c.opt.Direct.AbonnerRequetes(ids, x.texte)
 	if !ok {
 		http.Error(q.w, "trop de pages en direct", http.StatusTooManyRequests)

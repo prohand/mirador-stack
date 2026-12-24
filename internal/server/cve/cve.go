@@ -223,8 +223,9 @@ func (s *Suivi) Boucle(ctx context.Context) {
 
 // Attendues : les mises à jour de sécurité attendues par le parc, d'après
 // les métriques (paquet source si l'agent l'envoie, sinon nom du paquet).
-func Attendues(ctx context.Context, l Lecteur, t time.Time) (map[Cle]bool, error) {
-	osEch, err := l.Instant(ctx, `last_over_time(node_os_info[2h])`, t)
+// Chaque mise à jour garde les machines qui l'attendent.
+func Attendues(ctx context.Context, l Lecteur, t time.Time) (map[Cle][]string, error) {
+	osEch, err := l.Instant(ctx, `max by (instance, id, version_id) (last_over_time(node_os_info[2h]))`, t)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +235,7 @@ func Attendues(ctx context.Context, l Lecteur, t time.Time) (map[Cle]bool, error
 			eco[e.Etiquettes.Get("instance")] = ec
 		}
 	}
-	out := map[Cle]bool{}
+	out := map[Cle][]string{}
 	if len(eco) == 0 {
 		return out, nil
 	}
@@ -247,15 +248,18 @@ func Attendues(ctx context.Context, l Lecteur, t time.Time) (map[Cle]bool, error
 		if err != nil {
 			return nil, err
 		}
-		ech = append(ech, x...)
+		ech = append(ech, alertes.ParMachine(x, paquets.ParMachine)...)
 	}
 	for _, e := range ech {
-		ec := eco[e.Etiquettes.Get("instance")]
+		inst := e.Etiquettes.Get("instance")
+		ec := eco[inst]
 		if ec == "" {
 			continue
 		}
 		if k := CleDe(ec, e.Etiquettes.Get("package"), e.Etiquettes.Get("source"), e.Etiquettes.Get("from"), e.Etiquettes.Get("to")); k.Paquet != "" {
-			out[k] = true
+			if !slices.Contains(out[k], inst) {
+				out[k] = append(out[k], inst)
+			}
 		}
 	}
 	return out, nil
@@ -293,8 +297,8 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	}
 	// À relire : jamais vues, ou trop anciennes.
 	rows, err := s.DB.QueryContext(ctx, `SELECT ecosysteme, paquet, avant, apres FROM cve_paquets
-		WHERE verifie_le < ? OR (erreur != '' AND verifie_le < ?) ORDER BY verifie_le LIMIT ?`,
-		t.Add(-relireApres).Unix(), t.Add(-relireErreur).Unix(), maxClesTour)
+		WHERE verifie_le < ? OR (erreur != '' AND verifie_le < ?) ORDER BY verifie_le, paquet`,
+		t.Add(-relireApres).Unix(), t.Add(-relireErreur).Unix())
 	if err != nil {
 		return err
 	}
@@ -305,12 +309,15 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 			_ = rows.Close()
 			return err
 		}
-		aLire = append(aLire, k)
+		if len(attendues[k]) > 0 { // plus attendue nulle part : rien à demander
+			aLire = append(aLire, k)
+		}
 	}
 	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	aLire = partager(aLire, attendues, maxClesTour)
 	var premiere error
 	for i := 0; i < len(aLire); i += clesParRequete {
 		lot := aLire[i:min(i+clesParRequete, len(aLire))]
@@ -337,6 +344,43 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		premiere = err
 	}
 	return premiere
+}
+
+// partager : max mises à jour au plus, chaque machine à son tour (la plus
+// ancienne de sa liste d'abord). Une machine qui en annonce beaucoup ne
+// retarde pas les autres (SPEC § 318).
+func partager(cles []Cle, attendues map[Cle][]string, max int) []Cle {
+	if len(cles) <= max {
+		return cles
+	}
+	files := map[string][]Cle{}
+	for _, k := range cles {
+		for _, m := range attendues[k] {
+			files[m] = append(files[m], k)
+		}
+	}
+	noms := slices.Sorted(maps.Keys(files))
+	prises := map[Cle]bool{}
+	out := make([]Cle, 0, max)
+	for len(out) < max {
+		avance := false
+		for _, m := range noms {
+			f := files[m]
+			for len(f) > 0 && prises[f[0]] {
+				f = f[1:]
+			}
+			if len(f) > 0 && len(out) < max {
+				prises[f[0]] = true
+				out = append(out, f[0])
+				f, avance = f[1:], true
+			}
+			files[m] = f
+		}
+		if !avance {
+			break
+		}
+	}
+	return out
 }
 
 // --- OSV : questions par lot -------------------------------------------------

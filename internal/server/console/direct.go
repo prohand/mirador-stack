@@ -55,6 +55,11 @@ func (c *Console) fluxDirect(q *req) {
 		http.Error(q.w, q.T("agent trop ancien"), http.StatusConflict)
 		return
 	}
+	liberer, ok := placeFlux(q, c.placesDirect)
+	if !ok {
+		return
+	}
+	defer liberer()
 	a, avant, ok := c.opt.Direct.Abonner(m.ID)
 	if !ok {
 		http.Error(q.w, q.T("trop de pages en direct"), http.StatusTooManyRequests)

@@ -71,7 +71,7 @@ func (e *EvenementAgent) Valider() error {
 		if err != nil {
 			return errors.New("adresse invalide")
 		}
-		e.Objet = a.Unmap().String()
+		e.Objet = a.Unmap().WithZone("").String() // zone IPv6 : texte libre, sans intérêt ici
 	default:
 		return errors.New("type inconnu")
 	}

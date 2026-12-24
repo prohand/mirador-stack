@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/prometheus/prometheus/model/labels"
@@ -25,6 +26,8 @@ type Lecteur struct {
 	compte  *promql.Engine // courbes avec count_values : bien moins de points
 	donnees storage.Queryable
 	jetons  chan struct{}
+	mu      sync.Mutex
+	comptes map[int64]chan struct{} // places de chaque compte vu
 }
 
 // Limites du lecteur.
@@ -37,7 +40,25 @@ const (
 	// presque vides, chacune avec la place de tous ses pas (SPEC § 312).
 	lecteurComptePoints = 20_000
 	lecteurComptePas    = 100
+	// Lectures en même temps : 3 en tout, 2 par compte (SPEC § 317). Un
+	// compte seul en a donc 2, comme avant, et n'empêche pas les autres.
+	lecteurPlaces       = 3
+	lecteurPlacesCompte = 2
+	lecteurAttente      = 5 * time.Second
 )
+
+type cleCompte struct{}
+
+// PourCompte : contexte d'une requête faite pour ce compte de l'interface.
+func PourCompte(ctx context.Context, compte int64) context.Context {
+	return context.WithValue(ctx, cleCompte{}, compte)
+}
+
+// CompteDe : compte de la requête (0 : tâche du serveur).
+func CompteDe(ctx context.Context) int64 {
+	id, _ := ctx.Value(cleCompte{}).(int64)
+	return id
+}
 
 // NouveauLecteur : donnees choisit la base (brute ou agrégée) selon la période.
 func NouveauLecteur(donnees storage.Queryable, journal *slog.Logger) *Lecteur {
@@ -55,7 +76,8 @@ func NouveauLecteur(donnees storage.Queryable, journal *slog.Logger) *Lecteur {
 	}
 	return &Lecteur{
 		donnees: donnees,
-		jetons:  make(chan struct{}, 2),
+		jetons:  make(chan struct{}, lecteurPlaces),
+		comptes: map[int64]chan struct{}{},
 		moteur:  moteur(LecteurPointsMax),
 		compte:  moteur(lecteurComptePoints),
 	}
@@ -77,15 +99,43 @@ type Courbe struct {
 // ErrOccupe : trop de requêtes en même temps.
 var ErrOccupe = errors.New("serveur occupé : réessayer dans un instant")
 
-func (l *Lecteur) prendre(ctx context.Context) error {
-	select {
-	case l.jetons <- struct{}{}:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(5 * time.Second):
-		return ErrOccupe
+// prendre : une place de lecture ; d'abord parmi celles du compte, puis
+// parmi celles de tous. liberer est à appeler à la fin.
+func (l *Lecteur) prendre(ctx context.Context) (liberer func(), err error) {
+	fin := time.NewTimer(lecteurAttente)
+	defer fin.Stop()
+	entrer := func(places chan struct{}) error {
+		select {
+		case places <- struct{}{}:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-fin.C:
+			return ErrOccupe
+		}
 	}
+	id := CompteDe(ctx)
+	if id == 0 {
+		if err := entrer(l.jetons); err != nil {
+			return nil, err
+		}
+		return func() { <-l.jetons }, nil
+	}
+	l.mu.Lock()
+	siennes := l.comptes[id]
+	if siennes == nil {
+		siennes = make(chan struct{}, lecteurPlacesCompte)
+		l.comptes[id] = siennes
+	}
+	l.mu.Unlock()
+	if err := entrer(siennes); err != nil {
+		return nil, err
+	}
+	if err := entrer(l.jetons); err != nil {
+		<-siennes
+		return nil, err
+	}
+	return func() { <-l.jetons; <-siennes }, nil
 }
 
 // Instant : valeur de l'expression à l'instant t.
@@ -107,10 +157,11 @@ func (l *Lecteur) instant(ctx context.Context, expr string, t time.Time, seriesM
 	if _, err := AnalyserExpr(expr); err != nil {
 		return nil, err
 	}
-	if err := l.prendre(ctx); err != nil {
+	liberer, err := l.prendre(ctx)
+	if err != nil {
 		return nil, err
 	}
-	defer func() { <-l.jetons }()
+	defer liberer()
 	q, err := l.moteur.NewInstantQuery(ctx, l.donnees, nil, expr, t)
 	if err != nil {
 		return nil, err
@@ -159,10 +210,11 @@ func (l *Lecteur) Plage(ctx context.Context, expr string, debut, fin time.Time, 
 		pas = 10 * time.Second
 	}
 	pas = pas.Truncate(time.Second)
-	if err := l.prendre(ctx); err != nil {
+	liberer, err := l.prendre(ctx)
+	if err != nil {
 		return nil, 0, err
 	}
-	defer func() { <-l.jetons }()
+	defer liberer()
 	q, err := moteur.NewRangeQuery(ctx, l.donnees, nil, expr, debut, fin, pas)
 	if err != nil {
 		return nil, 0, err
@@ -188,4 +240,28 @@ func (l *Lecteur) Plage(ctx context.Context, expr string, debut, fin time.Time, 
 		out = append(out, c)
 	}
 	return out, pas, nil
+}
+
+// Parc : lecteur des suivis de fond (failles, paquets, adresses IP,
+// changements). Leurs expressions sont écrites dans le code et couvrent tout
+// le parc : sans la limite de 2 000 séries, qu'une seule machine pouvait
+// remplir, ce qui arrêtait le suivi de toutes les autres (SPEC § 318).
+type Parc struct{ L *Lecteur }
+
+// Instant : voir InstantParc.
+func (p Parc) Instant(ctx context.Context, expr string, t time.Time) ([]Echantillon, error) {
+	return p.L.InstantParc(ctx, expr, t)
+}
+
+// ParMachine : max valeurs gardées au plus par machine (étiquette instance).
+func ParMachine(ech []Echantillon, max int) []Echantillon {
+	nb := map[string]int{}
+	out := ech[:0]
+	for _, e := range ech {
+		m := e.Etiquettes.Get("instance")
+		if nb[m]++; nb[m] <= max {
+			out = append(out, e)
+		}
+	}
+	return out
 }

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/texte"
 )
 
 // Journal d'audit lisible (SPEC § 28, maquette validée le 15/11) : actions
@@ -498,9 +499,4 @@ func (c *Console) csvAudit(q *req) {
 }
 
 // csvSur : pas de formule exécutée à l'ouverture dans un tableur.
-func csvSur(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
-}
+func csvSur(s string) string { return texte.Cellule(s) }

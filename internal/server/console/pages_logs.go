@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"mirador-stack/internal/motif"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/stockage/journaux"
 )
 
 // Page « Logs » (SPEC § 18.5). Le contenu des logs vient des machines : il
 // est TOUJOURS affiché comme du texte (html/template échappe tout, la CSP
 // interdit les scripts en ligne). Recherche bornée par le moteur (31 j,
-// 10 000 lignes, 10 s) et ici : 2 recherches en même temps au plus.
+// 10 000 lignes, 10 s) et ici : 3 recherches en même temps au plus.
 
 func (c *Console) routesLogs() {
 	c.mux.HandleFunc("GET /logs", c.limite(avecPlace(c.placesPages, c.pageLogs)))
@@ -88,7 +89,7 @@ func avecValeur(choix []string, v string) []string {
 
 var periodesLogs = []string{"15m", "1h", "6h", "24h", "7d", "30d"}
 
-// chercherLogs : 2 recherches à la fois au plus (chacune peut lire beaucoup
+// chercherLogs : 3 recherches à la fois au plus (chacune peut lire beaucoup
 // de blocs) ; une troisième attend jusqu'à 5 s puis renonce.
 func (c *Console) chercherLogs(ctx context.Context, r journaux.Requete) (journaux.Resultat, error) {
 	return c.chercherLogsOctets(ctx, r, octetsPage)
@@ -104,6 +105,13 @@ const (
 
 // chercherLogsOctets : chercherLogs avec sa propre limite de mémoire.
 func (c *Console) chercherLogsOctets(ctx context.Context, r journaux.Requete, octets int) (journaux.Resultat, error) {
+	if compte := alertes.CompteDe(ctx); compte != 0 { // 2 au plus par compte (SPEC § 317)
+		liberer, ok := c.placesRecherche.prendre(ctx, compte, attentePlace)
+		if !ok {
+			return journaux.Resultat{}, errors.New("serveur occupé par d'autres recherches : réessayer")
+		}
+		defer liberer()
+	}
 	select {
 	case c.recherches <- struct{}{}:
 	case <-time.After(5 * time.Second):

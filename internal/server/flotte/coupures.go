@@ -61,39 +61,54 @@ func (f *Flotte) recevoirCoupures(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := NoterCoupures(r.Context(), f.opt.DB, m.ID, c.Coupures, maintenant); err != nil {
+	nouvelles, err := noterCoupures(r.Context(), f.opt.DB, m.ID, c.Coupures, maintenant)
+	if err != nil {
 		f.opt.Journal.Error("coupures non notées", "machine", m.Nom, "erreur", err)
 		erreur(w, http.StatusServiceUnavailable, "base indisponible")
 		return
 	}
-	for _, e := range c.Coupures {
-		f.opt.Journal.Info("coupure d'envoi signalée par l'agent", "machine", m.Nom,
+	// Une ligne par envoi, et seulement pour ce qui est nouveau (SPEC § 320).
+	if n := len(nouvelles); n > 0 {
+		e := nouvelles[n-1]
+		f.opt.Journal.Info("coupure d'envoi signalée par l'agent", "machine", m.Nom, "nouvelles", n,
 			"debut", time.Unix(e.Debut, 0).Format(time.DateTime), "duree", (time.Duration(e.Fin-e.Debut) * time.Second).String(),
 			"causes", strings.Join(e.Causes, ","))
 	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // NoterCoupures : écrit les coupures (une coupure déjà reçue est ignorée)
 // et fait le ménage de la machine (30 jours, 100 lignes au plus).
 func NoterCoupures(ctx context.Context, db *sql.DB, machine int64, liste []protocole.Coupure, t time.Time) error {
+	_, err := noterCoupures(ctx, db, machine, liste, t)
+	return err
+}
+
+// noterCoupures : NoterCoupures, et celles qui n'étaient pas déjà notées.
+func noterCoupures(ctx context.Context, db *sql.DB, machine int64, liste []protocole.Coupure, t time.Time) ([]protocole.Coupure, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }() // sans effet après Commit
+	var nouvelles []protocole.Coupure
 	for _, e := range liste {
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO coupures_envoi(machine_id, debut, fin, causes, http, echecs)
-			VALUES (?, ?, ?, ?, ?, ?)`, machine, e.Debut, e.Fin, strings.Join(e.Causes, ","), e.HTTP, e.Echecs); err != nil {
-			return err
+		res, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO coupures_envoi(machine_id, debut, fin, causes, http, echecs)
+			VALUES (?, ?, ?, ?, ?, ?)`, machine, e.Debut, e.Fin, strings.Join(e.Causes, ","), e.HTTP, e.Echecs)
+		if err != nil {
+			return nil, err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			nouvelles = append(nouvelles, e)
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM coupures_envoi WHERE machine_id = ? AND (fin < ? OR id NOT IN (
 		SELECT id FROM coupures_envoi WHERE machine_id = ? ORDER BY fin DESC, id DESC LIMIT ?))`,
 		machine, t.Add(-gardeCoupures).Unix(), machine, coupuresParMachine); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	return nouvelles, tx.Commit()
 }
 
 // ListerCoupures : coupures d'une machine finies depuis debut, les plus

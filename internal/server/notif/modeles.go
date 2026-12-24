@@ -162,6 +162,11 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 		if o.Lien != "" && a.ID > 0 {
 			x.Lien = fmt.Sprintf("%s/alerts/%d", o.Lien, a.ID)
 		}
+		if o.BlocCode {
+			for _, p := range []*string{&x.Machine, &x.Resume, &x.Description, &x.Changement, &x.Raison, &x.Logs, &x.Cause, &x.CauseLigne} {
+				*p = neutre(*p)
+			}
+		}
 		return x
 	}
 	for _, a := range m.Actives {

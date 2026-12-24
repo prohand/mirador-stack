@@ -171,13 +171,15 @@ type Console struct {
 	comptes   map[int64]compteCache
 
 	lecteur    *alertes.Lecteur // requêtes PromQL des pages (nil sans métriques)
-	recherches chan struct{}    // recherches de logs en cours (2 au plus)
+	recherches chan struct{}    // recherches de logs en cours (3 au plus)
 	// Places par compte (SPEC § 305), gardées jusqu'à la fin de l'envoi.
-	placesPages    *placesCompte // pages de logs : 4 par compte
-	placesExport   *placesCompte // export des logs : 1 par compte
-	placesMasquage *placesCompte // essai du masquage : 1 par compte
-	exports        chan struct{} // exports de logs en cours, tous comptes (3 au plus)
-	oidc           etatOIDC      // connexion unique (SPEC § 177)
+	placesPages *placesCompte // pages de logs : 4 par compte
+	// Recherches de logs, puis flux en direct : logs, flux bloqués, machines.
+	placesRecherche, placesFluxLogs, placesFluxDirect, placesDirect *placesCompte
+	placesExport                                                    *placesCompte // export des logs : 1 par compte
+	placesMasquage                                                  *placesCompte // essai du masquage : 1 par compte
+	exports                                                         chan struct{} // exports de logs en cours, tous comptes (3 au plus)
+	oidc                                                            etatOIDC      // connexion unique (SPEC § 177)
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
@@ -230,12 +232,17 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	}
 	c := &Console{opt: opt, db: opt.DB, journal: opt.Journal, sessions: auth.NouveauMagasin(), verrous: auth.NouveauxVerrous(),
 		comptes: map[int64]compteCache{}, cache: cacheRequetes{tout: map[string]entreeRequete{}},
-		recherches:      make(chan struct{}, 2),
-		placesPages:     nouvellesPlaces(4),
-		placesExport:    nouvellesPlaces(1),
-		placesMasquage:  nouvellesPlaces(1),
-		exports:         make(chan struct{}, 3),
-		hooksOuvertures: ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
+		recherches: make(chan struct{}, 3),
+		// Un compte ne prend jamais toutes les places communes (SPEC § 317).
+		placesRecherche:  nouvellesPlaces(2),
+		placesFluxLogs:   nouvellesPlaces(maxFluxLogs / 2),
+		placesFluxDirect: nouvellesPlaces(maxFluxDirect / 2),
+		placesDirect:     nouvellesPlaces(direct.MaxAbonnes / 2),
+		placesPages:      nouvellesPlaces(4),
+		placesExport:     nouvellesPlaces(1),
+		placesMasquage:   nouvellesPlaces(1),
+		exports:          make(chan struct{}, 3),
+		hooksOuvertures:  ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
 	if opt.Postier != nil {
 		c.prevenir = opt.Postier.Prevenir
 		c.informer = opt.Postier.Informer
@@ -582,6 +589,8 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 		}
 		q.u = u
 		q.l = langueCompte(u, r)
+		r = r.WithContext(alertes.PourCompte(r.Context(), u.ID)) // places de lecture par compte (SPEC § 317)
+		q.r = r
 		// Rôle AVANT le jeton CSRF : lire le jeton d'un formulaire lit tout
 		// le corps de la requête (jusqu'à 31 Mio pour la publication d'une
 		// version). Un compte lecture est refusé sans que rien ne soit lu

@@ -71,7 +71,7 @@ func TestCollisionInhibition(t *testing.T) {
 	muet := alerte(1, "AgentMuet", alertes.Critique, "nas", t0)
 	piege := alerte(2, "BmcInjoignable", alertes.Avertissement, "pc1", t0, "job", "bmc", "x", xCommeAgentMuet)
 	memeEmpreinte(t, muet, piege)
-	_, tues, err := ViserInhibition(`{severity=~"critical|warning"}`, `{severity=~"critical|warning"}`, nil, []alertes.Alerte{muet, piege})
+	_, tues, err := ViserInhibition(`{severity=~"critical|warning"}`, `{severity=~"critical|warning"}`, nil, []alertes.Alerte{muet, piege}, nil)
 	if err != nil || len(tues) != 2 {
 		t.Fatalf("aperçu : %d alerte(s) tue(s), 2 attendues (%v)", len(tues), err)
 	}

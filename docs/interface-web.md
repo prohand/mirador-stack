@@ -117,6 +117,10 @@ curl -s https://CONSOLE/sante     # {"etat":"ok"}
   une VM), page de statut publique (l'activer ou l'enregistrer active,
   « Nouvelle adresse » ; la désactiver n'en demande pas).
   Depuis le 12/12, aussi pour : machines exclues d'une règle.
+  Depuis le 24/12, aussi pour : approuver une machine, son site et son
+  groupe, renommer un site, « Sauvegarder maintenant », allonger le délai
+  d'une tâche, modèles des messages, trafic web (sources et réglages),
+  désactiver un webhook entrant.
 - **Toujours un code ressaisi**, même en mode administration : comptes
   (« Utilisateurs », mot de passe, 2FA, passkeys, codes de secours),
   réglages de sécurité, import de la partie « securite », « Fermer toutes

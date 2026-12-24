@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/texte"
 )
 
 // Commandes des alertes (en attendant l'interface, étape 5).
@@ -170,11 +171,8 @@ func ecrireAlertes(sortie io.Writer, as []alertes.Alerte, maintenant time.Time) 
 		if !a.Fin.IsZero() {
 			fin = a.Fin
 		}
-		resume := a.Resume
-		if len(resume) > 80 {
-			resume = resume[:77] + "..."
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%.4g\t%s\n", a.Etat, a.Gravite, a.Regle, vide(a.Machine()),
+		resume := texte.Ligne(a.Resume, 80)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%.4g\t%s\n", a.Etat, a.Gravite, a.Regle, vide(texte.Ligne(a.Machine(), 0)),
 			depuis.Local().Format("02/01 15:04"), fin.Sub(depuis).Round(time.Second), a.Valeur, resume)
 	}
 	_ = tw.Flush()

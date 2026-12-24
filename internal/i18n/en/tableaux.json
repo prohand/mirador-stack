@@ -994,6 +994,7 @@
   "modèle personnel inconnu": "unknown custom template",
   "modèle « %s » enregistré : règles à jour, configuration envoyée aux agents qui le portent": "template \"%s\" saved: rules updated, configuration sent to the agents that carry it",
   "modèle « %s » importé": "template \"%s\" imported",
+  "modèle « %s » importé ; il remplace : %s": "template \"%s\" imported; it replaces: %s",
   "modèle « %s » supprimé (et ses règles)": "template \"%s\" deleted (with its rules)",
   "moins ": "minus ",
   "mon-appli": "my-app",

@@ -177,7 +177,11 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	if u.ID == 0 {
 		empreinte = auth.EmpreinteLeurre // même durée de calcul qu'un vrai compte
 	}
-	bon, occupe := auth.ComparerOccupe(empreinte, mdp)
+	comparer := auth.ComparerInconnu
+	if u.ID != 0 && c.verrous.AdresseConnue(nom, ip, t) {
+		comparer = auth.ComparerOccupe
+	}
+	bon, occupe := comparer(empreinte, mdp)
 	if occupe {
 		d.Erreur = auth.ErrOccupe.Error()
 		c.pageConnexionAvec(w, r, http.StatusServiceUnavailable, d)

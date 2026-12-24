@@ -26,6 +26,7 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -92,8 +93,7 @@ func (d *destinationSFTP) connecter(ctx context.Context) (*sftp.Client, *ssh.Cli
 		},
 		Timeout: 20 * time.Second,
 	}
-	var dial net.Dialer
-	conn, err := dial.DialContext(ctx, "tcp", d.r.Hote)
+	conn, err := adresses.NumeroteurLAN(20*time.Second).DialContext(ctx, "tcp", d.r.Hote)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -306,7 +306,7 @@ func (d *destinationS3) Envoyer(ctx context.Context, chemin string, _ int) error
 	}
 	client := d.client
 	if client == nil {
-		client = &http.Client{}
+		client = adresses.ClientLAN(0) // durée : celle du contexte
 	}
 	resp, err := client.Do(req)
 	if err != nil {

@@ -246,7 +246,9 @@ func (m *Magasin) Recevoir(pf string, f protocole.FluxBloque, t time.Time) {
 	maintenant := m.opt.Maintenant()
 	// Heure plausible seulement : une ligne en retard de plus d'une heure
 	// (tampon d'un agent) ou venue du futur compte à l'heure de réception.
-	if t.After(maintenant) || t.Before(maintenant.Add(-time.Hour)) {
+	// 59 min avant la minute en cours : une de plus tomberait sur la même
+	// case de l'anneau (SPEC § 320).
+	if t.After(maintenant) || t.Before(maintenant.Truncate(time.Minute).Add(-59*time.Minute)) {
 		t = maintenant
 	}
 	// Sans zone IPv6 : elle n'a pas de taille limite (déjà refusée à la lecture).
@@ -271,10 +273,12 @@ func (m *Magasin) Recevoir(pf string, f protocole.FluxBloque, t time.Time) {
 	m.recus += uint64(f.N) // #nosec G115 -- N ≥ 1
 	min := t.Unix() / 60 * 60
 	i := (min / 60) % 60
-	if m.minutes[i] == nil || m.minutes[i].debut != min {
+	if m.minutes[i] == nil || m.minutes[i].debut < min {
 		m.minutes[i] = nouveauSeau(min, maxIPMinute, maxAutresMinute)
 	}
-	m.minutes[i].ajouter(pf, pays, port, ip, source, f.N)
+	if m.minutes[i].debut == min { // jamais à la place d'une minute plus récente
+		m.minutes[i].ajouter(pf, pays, port, ip, source, f.N)
+	}
 	h := maintenant.Unix() / 3600 * 3600
 	if m.heure == nil || m.heure.debut != h {
 		// L'heure précédente, s'il y en a une, est écrite par la boucle
@@ -439,18 +443,41 @@ func (m *Magasin) Ecrire(ctx context.Context, force bool) {
 	var enCours *seau
 	if m.heure != nil && (force || maintenant.Sub(m.ecritLe) >= ecritureHeure) {
 		enCours = m.heure.copie()
-		m.ecritLe = maintenant
 	}
 	m.mu.Unlock()
 	if enCours != nil {
 		finies = append(finies, enCours)
 	}
+	// Demandée par une page qui se ferme : l'écriture va au bout (SPEC § 317).
+	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer fin()
+	var ratees []*seau
 	for _, s := range finies {
-		if err := m.ecrireHeure(ctx, s); err != nil {
+		err := m.ecrireHeure(ctx, s)
+		if err != nil {
 			m.opt.Journal.Warn("flux bloqués : écriture de l'heure impossible", "heure", time.Unix(s.debut, 0), "erreur", err)
 		}
+		switch {
+		case err != nil && s != enCours:
+			ratees = append(ratees, s)
+		case err == nil && s == enCours:
+			m.mu.Lock()
+			m.ecritLe = maintenant
+			m.mu.Unlock()
+		}
+	}
+	if len(ratees) > 0 { // réessayées au tour suivant ; les plus vieilles partent en premier
+		m.mu.Lock()
+		m.finies = append(ratees, m.finies...)
+		if n := len(m.finies) - heuresGardees; n > 0 {
+			m.finies = m.finies[n:]
+		}
+		m.mu.Unlock()
 	}
 }
+
+// heuresGardees : heures terminées gardées en mémoire si la base ne répond pas.
+const heuresGardees = 6
 
 // garderPlusGros : les n plus gros de m (et le reste regroupé sous « autres »
 // dans le même premier élément si regrouper).

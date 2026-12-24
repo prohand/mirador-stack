@@ -96,7 +96,10 @@ func (c *Console) resumeDe(ctx context.Context, t *Tableau, maintenant time.Time
 		return r
 	}
 	c.resumesTab.mu.Unlock()
-	r := c.calculerResume(ctx, t, maintenant)
+	r, complet := c.calculerResume(ctx, t, maintenant)
+	if !complet { // page quittée ou serveur occupé : pas gardé (SPEC § 317)
+		return r
+	}
 	r.expire = maintenant.Add(dureeResumeTableau)
 	c.resumesTab.mu.Lock()
 	if c.resumesTab.tout == nil || len(c.resumesTab.tout) > 200 {
@@ -107,11 +110,11 @@ func (c *Console) resumeDe(ctx context.Context, t *Tableau, maintenant time.Time
 	return r
 }
 
-func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant time.Time) resumeTableau {
-	var r resumeTableau
+func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant time.Time) (r resumeTableau, complet bool) {
 	if c.lecteur == nil {
-		return r
+		return r, true
 	}
+	complet = true
 	vals := valsTous(t)
 	// Ce qu'il couvre : le filtre qui a le plus de valeurs sur 1 jour
 	// (« Machine : 26 » plutôt que « Site : 1 »).
@@ -137,6 +140,9 @@ func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant tim
 			}
 			vp := vuePanneau{P: p}
 			if err := c.remplirPanneau(ctx, &vp, vals, pas, d, maintenant); err != nil {
+				if lecturePassagere(ctx, err) {
+					complet = false
+				}
 				continue
 			}
 			for _, v := range vp.Chiffres {
@@ -166,8 +172,8 @@ func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant tim
 		if grave {
 			r.ClasseEtat = "erreur"
 		}
-	case nbChiffres > 0:
+	case nbChiffres > 0 && complet && ctx.Err() == nil:
 		r.Etat, r.ClasseEtat = "tout va bien", "ok"
 	}
-	return r
+	return r, complet && ctx.Err() == nil
 }

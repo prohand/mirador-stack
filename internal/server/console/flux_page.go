@@ -709,6 +709,11 @@ func (c *Console) fluxBloquesDirect(q *req) {
 		http.Error(q.w, q.T("indisponible"), http.StatusNotFound)
 		return
 	}
+	liberer, ok := placeFlux(q, c.placesFluxDirect)
+	if !ok {
+		return
+	}
+	defer liberer()
 	if nbFluxDirect.Add(1) > maxFluxDirect {
 		nbFluxDirect.Add(-1)
 		http.Error(q.w, q.T("trop de pages en direct"), http.StatusTooManyRequests)

@@ -203,6 +203,11 @@ func (c *Console) logsFlux(q *req) {
 		http.Error(q.w, q.T("recherche invalide"), http.StatusBadRequest)
 		return
 	}
+	liberer, ok := placeFlux(q, c.placesFluxLogs)
+	if !ok {
+		return
+	}
+	defer liberer()
 	if nbFluxLogs.Add(1) > maxFluxLogs {
 		nbFluxLogs.Add(-1)
 		http.Error(q.w, q.T("trop de pages de logs en direct"), http.StatusTooManyRequests)

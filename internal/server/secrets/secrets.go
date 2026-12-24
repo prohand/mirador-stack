@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -285,4 +286,29 @@ func vide(v any) any {
 		return ""
 	}
 	return v
+}
+
+// Contient : un secret chiffré se trouve quelque part dans ce JSON.
+func Contient(brut []byte) bool {
+	var v any
+	if json.Unmarshal(brut, &v) != nil {
+		return false
+	}
+	var voir func(v any) bool
+	voir = func(v any) bool {
+		switch x := v.(type) {
+		case string:
+			return EstChiffre(x)
+		case []any:
+			return slices.ContainsFunc(x, voir)
+		case map[string]any:
+			for _, e := range x {
+				if voir(e) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return voir(v)
 }

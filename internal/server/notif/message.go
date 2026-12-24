@@ -242,6 +242,12 @@ func blocLogs(lignes []string, o Mise) string {
 	return corps + "\n"
 }
 
+// neutre : texte venu d'une machine, pour Discord, Slack et Mattermost : ni
+// faux lien [texte](adresse), ni début ou fin de bloc de code (SPEC § 320).
+func neutre(s string) string {
+	return strings.ReplaceAll(sansLiensMarkdown(s), "`", "ˋ")
+}
+
 // Texte met un message en forme.
 func Texte(m *Message, o Mise) string {
 	if o.Fuseau == nil {
@@ -250,6 +256,9 @@ func Texte(m *Message, o Mise) string {
 	e := func(s string) string {
 		if o.HTML {
 			return html.EscapeString(s)
+		}
+		if o.BlocCode {
+			return neutre(s)
 		}
 		return s
 	}
@@ -282,7 +291,7 @@ func Texte(m *Message, o Mise) string {
 		// Texte écrit par mirador : déjà dans la langue des messages, ou
 		// traduit ici s'il est au catalogue.
 		b.WriteString(e(i18n.Message(l, m.Systeme)))
-		return b.String()
+		return finir(b.String(), o) // limite du canal, comme les alertes (SPEC § 320)
 	}
 	if m.CanalEnPanne != "" {
 		fmt.Fprintf(&b, "⚠️ %s\n\n", e(i18n.Tf(l, "Envoyé par le canal de secours %s (canal %s en panne)", m.Secours, m.CanalEnPanne)))

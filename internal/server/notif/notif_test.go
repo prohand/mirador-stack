@@ -683,3 +683,32 @@ func TestRappelApresPriseEnChargeSansAcquitteePar(t *testing.T) {
 		t.Errorf("rappel après la prise en charge : « acquittée par %s »", qui)
 	}
 }
+
+// Site d'une alerte (SPEC § 319) : la fiche de la machine d'abord, même vide.
+func TestSiteAlerte(t *testing.T) {
+	sites := map[string]string{"pc": "bureau", "neuf": ""}
+	for m, veut := range map[string]string{"pc": "bureau", "neuf": "", "lan": "ailleurs"} {
+		a := alerte(1, "CpuEleve", alertes.Critique, m, time.Now(), "site", "ailleurs")
+		if s := siteAlerte(&a, sites); s != veut {
+			t.Errorf("%s : %q, attendu %q", m, s, veut)
+		}
+	}
+}
+
+// Textes venus d'une machine (SPEC § 320) : ni faux lien ni bloc de code à
+// Discord ou Slack ; un message de mirador tient dans la limite du canal.
+func TestTextesNeutres(t *testing.T) {
+	a := alerte(1, "CpuEleve", alertes.Critique, "pc", time.Now())
+	a.Resume = "voir [le site](https://faux.exemple/) ``` fin"
+	m := &Message{Actives: []alertes.Alerte{a}, Gravite: alertes.Critique, Le: time.Now()}
+	s := Texte(m, Mise{Fuseau: time.UTC, BlocCode: true})
+	if strings.Contains(s, "](") || strings.Contains(s, "```") {
+		t.Errorf("mise en forme active : %q", s)
+	}
+	if s := Texte(m, Mise{Fuseau: time.UTC}); !strings.Contains(s, "](") {
+		t.Errorf("canal en texte brut changé : %q", s)
+	}
+	if s := Texte(&Message{Systeme: strings.Repeat("a ", 5000)}, Mise{Fuseau: time.UTC, Max: 1000}); len(s) > 1000 {
+		t.Errorf("message de %d octets, 1000 au plus", len(s))
+	}
+}

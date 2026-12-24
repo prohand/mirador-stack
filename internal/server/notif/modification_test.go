@@ -198,15 +198,15 @@ func TestViserInhibition(t *testing.T) {
 		alerte(3, "CpuEleve", "info", "web1", t0),
 		alerte(4, "DisquePlein", "warning", "web2", t0), // autre machine : pas tue
 	}
-	n, tues, err := ViserInhibition(`{alertname="AgentMuet"}`, `{severity=~"warning|info"}`, []string{"instance"}, actives)
+	n, tues, err := ViserInhibition(`{alertname="AgentMuet"}`, `{severity=~"warning|info"}`, []string{"instance"}, actives, nil)
 	if err != nil || n != 1 || len(tues) != 2 || tues[0].ID != 2 || tues[1].ID != 3 {
 		t.Errorf("inhibition : %d sources, %+v, %v", n, tues, err)
 	}
 	// La source ne se tait pas elle-même ; sans étiquette égale, toutes.
-	if _, tues, _ = ViserInhibition(`{alertname="AgentMuet"}`, `{alertname=~".+", alertname!="AgentMuet"}`, nil, actives); len(tues) != 3 {
+	if _, tues, _ = ViserInhibition(`{alertname="AgentMuet"}`, `{alertname=~".+", alertname!="AgentMuet"}`, nil, actives, nil); len(tues) != 3 {
 		t.Errorf("sans étiquette égale : %d", len(tues))
 	}
-	if _, _, err := ViserInhibition(`{}`, `{severity="info"}`, nil, actives); err == nil {
+	if _, _, err := ViserInhibition(`{}`, `{severity="info"}`, nil, actives, nil); err == nil {
 		t.Error("source vide acceptée")
 	}
 }

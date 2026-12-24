@@ -21,6 +21,7 @@ import (
 
 	"golang.org/x/crypto/acme"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -75,7 +76,11 @@ func (a *ACME) Obtenir(ctx context.Context, nom string, csrDER []byte) (string, 
 	if err != nil {
 		return "", err
 	}
-	c := &acme.Client{Key: compte, DirectoryURL: r.AnnuaireEffectif(), HTTPClient: a.Client, UserAgent: "mirador-server"}
+	client := a.Client
+	if client == nil {
+		client = adresses.ClientLAN(time.Minute)
+	}
+	c := &acme.Client{Key: compte, DirectoryURL: r.AnnuaireEffectif(), HTTPClient: client, UserAgent: "mirador-server"}
 	if _, err := c.Register(ctx, &acme.Account{}, acme.AcceptTOS); err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
 		return "", fmt.Errorf("compte ACME : %w", err)
 	}

@@ -67,3 +67,14 @@ func avecPlace(p *placesCompte, f gestionnaire) gestionnaire {
 		f(q)
 	}
 }
+
+// placeFlux : une place de flux en direct pour ce compte, sans attendre ;
+// refus déjà écrit si faux. Chaque sorte de flux a un nombre de places commun,
+// dont un compte prend la moitié au plus (SPEC § 317).
+func placeFlux(q *req, p *placesCompte) (liberer func(), ok bool) {
+	liberer, ok = p.prendre(q.r.Context(), q.u.ID, 0)
+	if !ok {
+		http.Error(q.w, q.T("trop de pages en direct"), http.StatusTooManyRequests)
+	}
+	return liberer, ok
+}

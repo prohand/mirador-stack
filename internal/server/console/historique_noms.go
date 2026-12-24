@@ -8,9 +8,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/prometheus/prometheus/model/histogram"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/tsdb/chunkenc"
+	"github.com/prometheus/prometheus/tsdb/chunks"
 	"github.com/prometheus/prometheus/util/annotations"
 )
 
@@ -271,31 +273,33 @@ type serieDepuis struct {
 	debut int64
 }
 
-func (s serieDepuis) Iterator(it chunkenc.Iterator) chunkenc.Iterator {
-	if d, ok := it.(*lectureDepuis); ok {
-		it = d.Iterator // réemploi demandé par le moteur : l'itérateur du dessous
+// Iterator : points d'après la date, copiés (cas rare : nom réutilisé, vu par
+// un compte limité ; quelques milliers de points par série).
+func (s serieDepuis) Iterator(chunkenc.Iterator) chunkenc.Iterator {
+	var points chunks.SampleSlice
+	it := s.Series.Iterator(nil)
+	for v := it.Seek(s.debut); v != chunkenc.ValNone; v = it.Next() {
+		if v == chunkenc.ValFloat {
+			t, f := it.At()
+			points = append(points, valeurCoupee{t, f})
+		}
 	}
-	return &lectureDepuis{Iterator: s.Series.Iterator(it), debut: s.debut}
+	return storage.NewListSeriesIterator(points)
 }
 
-type lectureDepuis struct {
-	chunkenc.Iterator
-	debut   int64
-	avancee bool
+// valeurCoupee : une valeur (chunks.Sample) ; mirador ne garde pas d'histogrammes.
+type valeurCoupee struct {
+	t int64
+	f float64
 }
 
-func (l *lectureDepuis) Next() chunkenc.ValueType {
-	if !l.avancee {
-		l.avancee = true
-		return l.Iterator.Seek(l.debut)
-	}
-	return l.Iterator.Next()
-}
-
-func (l *lectureDepuis) Seek(t int64) chunkenc.ValueType {
-	l.avancee = true
-	return l.Iterator.Seek(max(t, l.debut))
-}
+func (p valeurCoupee) T() int64                      { return p.t }
+func (p valeurCoupee) ST() int64                     { return 0 }
+func (p valeurCoupee) F() float64                    { return p.f }
+func (p valeurCoupee) H() *histogram.Histogram       { return nil }
+func (p valeurCoupee) FH() *histogram.FloatHistogram { return nil }
+func (p valeurCoupee) Type() chunkenc.ValueType      { return chunkenc.ValFloat }
+func (p valeurCoupee) Copy() chunks.Sample           { return p }
 
 type serieRenommee struct {
 	storage.Series

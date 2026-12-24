@@ -166,3 +166,45 @@ func TestDemandeEtReessai(t *testing.T) {
 		t.Error("pas de nouvel essai 30 min après un échec")
 	}
 }
+
+// Fichier fabriqué (SPEC § 320) : une ligne aux deux familles est sautée, un
+// fichier démesuré est refusé.
+func TestFichierFabrique(t *testing.T) {
+	compresser := func(f func(w io.Writer)) []byte {
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		f(zw)
+		_ = zw.Close()
+		return b.Bytes()
+	}
+	bon := compresser(func(w io.Writer) {
+		for i := 0; i < 2000; i++ {
+			fmt.Fprintf(w, "10.%d.%d.0,10.%d.%d.255,FR\n", i/256, i%256, i/256, i%256)
+		}
+		fmt.Fprintln(w, "11.0.0.0,2001:db8::1,DE")
+		fmt.Fprintln(w, "2001:db8::,12.0.0.0,DE")
+	})
+	ecrire := func(b []byte) string {
+		f := filepath.Join(t.TempDir(), "base.gz")
+		if err := os.WriteFile(f, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	tb, err := lire(ecrire(bon))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tb.v4) != 2001 || /* la dernière : « après, inconnu » */ len(tb.v6) != 0 {
+		t.Errorf("%d plages IPv4, %d IPv6", len(tb.v4), len(tb.v6))
+	}
+	vide := bytes.Repeat([]byte(strings.Repeat("#", 1023)+"\n"), 1<<10)
+	gros := compresser(func(w io.Writer) {
+		for i := 0; i < 97; i++ {
+			_, _ = w.Write(vide)
+		}
+	})
+	if _, err := lire(ecrire(gros)); err == nil {
+		t.Error("fichier démesuré accepté")
+	}
+}

@@ -501,6 +501,11 @@ func (c *Console) fluxDirectTW(q *req) {
 	for _, s := range l {
 		ids = append(ids, s.id)
 	}
+	liberer, ok := placeFlux(q, c.placesDirect)
+	if !ok {
+		return
+	}
+	defer liberer()
 	a, ok := c.opt.Direct.AbonnerWeb(ids)
 	if !ok {
 		http.Error(q.w, "trop de pages en direct", http.StatusTooManyRequests)

@@ -38,6 +38,7 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/stockage"
+	"mirador-stack/internal/server/texte"
 	"mirador-stack/internal/server/traficweb"
 	"mirador-stack/internal/server/web"
 )
@@ -60,10 +61,13 @@ type Options struct {
 	// direct) et téléchargements de binaires ont leurs propres places, pour
 	// ne pas prendre celles du décodage des métriques et des logs.
 	MaxLegeres, MaxTelechargements int
-	RequetesMachine                float64 // requêtes par seconde et par machine (rafale ×10)
-	RequetesIP                     float64 // requêtes par seconde et par IP (rafale ×4) ; plusieurs machines derrière un même NAT
-	EchecsIP                       float64 // échecs d'authentification par seconde et par IP (rafale 10)
-	LignesMinute                   int     // lignes de logs par minute et par machine (rafale : 1 minute)
+	// SondesDe : noms des sondes confiées à un collecteur (SPEC § 318) ; nil :
+	// pas de contrôle (tests).
+	SondesDe        func(machine int64) map[string]bool
+	RequetesMachine float64 // requêtes par seconde et par machine (rafale ×10)
+	RequetesIP      float64 // requêtes par seconde et par IP (rafale ×4) ; plusieurs machines derrière un même NAT
+	EchecsIP        float64 // échecs d'authentification par seconde et par IP (rafale 10)
+	LignesMinute    int     // lignes de logs par minute et par machine (rafale : 1 minute)
 
 	Maintenant func() time.Time // remplaçable dans les tests
 
@@ -147,10 +151,10 @@ type Compteurs struct {
 
 // Ingestion : points d'entrée des machines.
 type Ingestion struct {
-	opt                     Options
-	auth                    *Auth
-	quotas                  *Quotas
-	places, legeres, telech *Places // décodage, petites requêtes, binaires (SPEC § 141)
+	opt                               Options
+	auth                              *Auth
+	quotas                            *Quotas
+	places, legeres, telech, installe *Places // décodage, petites requêtes, binaires (SPEC § 141)
 
 	parIP, echecsIP, parMachine, lignes *Limiteur
 	points, octetsLogs                  budget // SPEC § 303
@@ -196,10 +200,11 @@ func Nouvelle(opt Options) *Ingestion {
 	return &Ingestion{
 		opt:        opt,
 		auth:       NouvelleAuth(opt.DB),
-		quotas:     NouveauxQuotas(opt.Series),
+		quotas:     quotasDe(opt),
 		places:     &Places{n: max(1, opt.MaxSimultanees), maxMachine: MaxDecodageMachine, toutesMethodes: true, attenteMachine: attentePlaceMachine},
-		legeres:    &Places{n: max(1, opt.MaxLegeres), maxMachine: func(int) int { return placesLegeresMachine }},
+		legeres:    &Places{n: max(1, opt.MaxLegeres), maxMachine: func(int) int { return placesLegeresMachine }, toutesMethodes: true},
 		telech:     &Places{n: max(1, opt.MaxTelechargements), maxMachine: func(int) int { return 1 }, toutesMethodes: true},
+		installe:   &Places{n: max(1, opt.MaxTelechargements), maxMachine: func(int) int { return 1 }, toutesMethodes: true},
 		parIP:      NouveauLimiteur(opt.RequetesIP, opt.RequetesIP*4, maxCles),
 		echecsIP:   NouveauLimiteur(opt.EchecsIP, 10, maxCles),
 		revoques:   NouveauLimiteur(opt.EchecsIP, 10, maxCles),
@@ -505,6 +510,7 @@ func (g *Ingestion) Dimensionner(series, places, legeres, telechargements int, r
 	g.places.Regler(places)
 	g.legeres.Regler(legeres)
 	g.telech.Regler(telechargements)
+	g.installe.Regler(telechargements)
 	g.parIP.Regler(requetesIP, requetesIP*4)
 }
 
@@ -532,20 +538,22 @@ func CleMachine(id int64) string { return "m:" + strconv.FormatInt(id, 10) }
 // téléchargements (10 min d'écriture permises) ne prenaient aucune place ;
 // un jeton de déploiement fuité en ouvrait des centaines. Faux : la
 // réponse (503) est déjà écrite.
+// Places à part de celles des mises à jour (SPEC § 317) : des installations
+// lentes n'empêchent plus le parc de se mettre à jour.
 func (g *Ingestion) PrendreTelechargement(w http.ResponseWriter, cle string) (liberer func(), ok bool) {
 	g.Compteurs.Requetes.Add(1)
-	if !g.telech.Prendre() {
+	if !g.installe.Prendre() {
 		g.refuser(w, http.StatusServiceUnavailable, "serveur occupé", 60)
 		return nil, false
 	}
-	if !g.telech.PrendreMachine(cle) {
-		g.telech.Rendre()
+	if !g.installe.PrendreMachine(cle) {
+		g.installe.Rendre()
 		g.refuser(w, http.StatusServiceUnavailable, "téléchargement déjà en cours pour ce jeton", 60)
 		return nil, false
 	}
 	return func() {
-		g.telech.RendreMachine(cle)
-		g.telech.Rendre()
+		g.installe.RendreMachine(cle)
+		g.installe.Rendre()
 	}, true
 }
 
@@ -640,8 +648,9 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 	//     parc (MaxDecodageMachine) ; une requête de la même machine attend
 	//     au plus 2 s que la première finisse, SANS tenir de place pendant
 	//     l'attente ;
-	//   - petites requêtes : 3 POST en cours au plus (les GET, configuration
-	//     gardée ouverte jusqu'à 45 s, ne comptent pas) ;
+	//   - petites requêtes : 4 en cours au plus, GET compris (SPEC § 317) ;
+	//     la configuration gardée ouverte jusqu'à 45 s rend sa place
+	//     pendant l'attente ;
 	//   - téléchargements de binaires : 1 en cours par machine.
 	if r.Method != http.MethodPost && !places.toutesMethodes {
 		return m, liberer, true
@@ -688,7 +697,7 @@ func (g *Ingestion) Reverifier(r *http.Request) (Machine, error) {
 }
 
 // Voir accueillir (SPEC § 181 (revue du 10/12)) :
-//   - placesLegeresMachine : petites requêtes POST en cours par machine ;
+//   - placesLegeresMachine : petites requêtes en cours par machine ;
 //   - attentePlaceMachine : attente d'une place de décodage de la même
 //     machine (métriques et logs arrivés ensemble) ;
 //   - delaiLectureCorps : temps donné au corps d'un envoi pour arriver
@@ -698,7 +707,7 @@ func (g *Ingestion) Reverifier(r *http.Request) (Machine, error) {
 //
 // heurePlausible : au-delà, l'heure envoyée par la machine est refusée (horloge).
 const (
-	placesLegeresMachine = 3
+	placesLegeresMachine = 4
 	attentePlaceMachine  = 2 * time.Second
 	delaiLectureCorps    = 20 * time.Second
 	heurePlausible       = 10 * 365 * 24 * time.Hour
@@ -879,10 +888,16 @@ func (rg *rangement) lot(series []stockage.Serie) error {
 	for i := range series {
 		s := &series[i]
 		// Nom écrit par le serveur seul (revue du 28/11, H1) : refusé.
-		if nomReserve(s.Valeur("__name__")) {
+		if refuse(rg.m, s.Valeur("__name__")) {
 			rg.reserves++
 			s.Points = s.Points[:0]
 			continue
+		}
+		// Étiquettes sur une ligne, sans séquence de terminal (SPEC § 320).
+		for j := range s.Labels {
+			if l := &s.Labels[j]; texte.Controles(l.Valeur) {
+				l.Valeur = texte.Ligne(l.Valeur, 0)
+			}
 		}
 		if s.Valeur("__name__") == traficweb.SerieBalayage {
 			rg.adresseClient(s)
@@ -1047,6 +1062,7 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limiteFutur := maintenant.Add(g.opt.Horloge.Maximum).UnixMilli()
+	limitePasse := maintenant.Add(-g.opt.Horloge.Retard).UnixMilli()
 	var eqs map[string]Equipement
 	if m.Type == "collecteur" {
 		eqs = g.equipementsDe(r.Context(), m.ID, maintenant)
@@ -1058,6 +1074,11 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 		}
 		if l.T <= 0 || l.T > limiteFutur {
 			l.T = maintenant.UnixMilli() // un log reste utile : heure de réception
+		} else if g.opt.Horloge.Retard > 0 && l.T < limitePasse {
+			// Trop ancien, comme pour les métriques : rangé à l'heure de
+			// réception, l'heure annoncée est gardée (SPEC § 320).
+			l.Champs["heure_annoncee"] = time.UnixMilli(l.T).UTC().Format(time.RFC3339)
+			l.T = maintenant.UnixMilli()
 		}
 		etiqueterLigne(m, eqs, l.Champs)
 		// Docker ne donne pas de niveau : deviné d'après le message (SPEC § 247).
@@ -1136,7 +1157,10 @@ func (g *Ingestion) erreurDecodage(w http.ResponseWriter, m Machine, err error) 
 		g.refuser(w, http.StatusRequestEntityTooLarge, "requête trop grosse", 0)
 	default:
 		g.NoterRefus(m, "lot invalide (format)", "")
-		g.opt.Journal.Warn("lot invalide", "machine", m.Nom, "erreur", err)
+		// Une ligne toutes les 5 min par machine, erreur coupée (SPEC § 320).
+		if g.peutAvertir(m) {
+			g.opt.Journal.Warn("lot invalide", "machine", m.Nom, "erreur", texte.Ligne(err.Error(), 200))
+		}
 		g.refuser(w, http.StatusBadRequest, "lot invalide", 0)
 	}
 }
@@ -1144,15 +1168,9 @@ func (g *Ingestion) erreurDecodage(w http.ResponseWriter, m Machine, err error) 
 // avertirQuota écrit au plus un avertissement toutes les 5 minutes par
 // machine. msg : texte FIXE (jamais tiré de la requête) ; le nombre à part.
 func (g *Ingestion) avertirQuota(m Machine, msg string, nombre int) {
-	maintenant := g.opt.Maintenant()
-	g.mu.Lock()
-	dernier := g.avertis[m.ID]
-	if maintenant.Sub(dernier) < 5*time.Minute {
-		g.mu.Unlock()
+	if !g.peutAvertir(m) {
 		return
 	}
-	g.avertis[m.ID] = maintenant
-	g.mu.Unlock()
 	g.opt.Journal.Warn(msg, "machine", m.Nom, "nombre", nombre, "series_actives", g.quotas.Actives(m.ID))
 }
 
@@ -1261,4 +1279,16 @@ func (g *Ingestion) nettoyerRefusJournal(maintenant time.Time) {
 			delete(g.refusJournal, ip)
 		}
 	}
+}
+
+// peutAvertir : pas de ligne au journal pour cette machine depuis 5 min.
+func (g *Ingestion) peutAvertir(m Machine) bool {
+	maintenant := g.opt.Maintenant()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if maintenant.Sub(g.avertis[m.ID]) < 5*time.Minute {
+		return false
+	}
+	g.avertis[m.ID] = maintenant
+	return true
 }

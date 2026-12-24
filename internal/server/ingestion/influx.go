@@ -133,7 +133,7 @@ func facteurPrecision(p string) (int64, error) {
 	case "s":
 		return -1000, nil
 	}
-	return 0, fmt.Errorf("%w : précision %q (ns, us, ms ou s)", ErrFormat, p)
+	return 0, fmt.Errorf("%w : précision %.10q (ns, us, ms ou s)", ErrFormat, p)
 }
 
 type decodeurInflux struct {

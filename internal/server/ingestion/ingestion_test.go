@@ -764,3 +764,34 @@ func TestArriereNeRajeunitPas(t *testing.T) {
 		t.Errorf("arriéré 6 min plus tard : vue il y a %d s, 360 attendu", d)
 	}
 }
+
+// Séries que seul un collecteur envoie (SPEC § 319), étiquettes et heures des
+// logs (SPEC § 320).
+func TestSeriesEtTextesDesMachines(t *testing.T) {
+	b := nouveauBanc(t, nil)
+	serie := pbRequete(pbSerie([][2]string{{"__name__", "mirador_sonde_succes"}, {"sonde", "site"}}, pbPoint(1, reception.UnixMilli())))
+	n := len(b.mem.Series)
+	b.metriques(tokenPC, serie)
+	if len(b.mem.Series) != n {
+		t.Error("agent : résultat de sonde accepté")
+	}
+	b.metriques(tokenPC, requeteSimple(reception.UnixMilli(), [2]string{"x", "a\nb\x1b[2J"}))
+	if s := b.mem.Series[len(b.mem.Series)-1]; s.Valeur("x") != "a b [2J" {
+		t.Errorf("étiquette : %q", s.Valeur("x"))
+	}
+	// Log trop ancien : heure de réception, l'heure annoncée est gardée.
+	vieux := reception.Add(-40 * 24 * time.Hour)
+	if w := b.envoyer(protocole.CheminLogs, tokenPC, "gzip", lotLogs(1, "pc", vieux)); w.Code != http.StatusNoContent {
+		t.Fatal(w.Code)
+	}
+	l := b.mem.Lignes[len(b.mem.Lignes)-1]
+	if l.T != reception.UnixMilli() || l.Champs["heure_annoncee"] != vieux.UTC().Format(time.RFC3339) {
+		t.Errorf("log ancien : %d %v", l.T, l.Champs)
+	}
+	// Un peu en retard (coupure) : son heure est gardée.
+	recent := reception.Add(-3 * time.Hour)
+	b.envoyer(protocole.CheminLogs, tokenPC, "gzip", lotLogs(1, "pc", recent))
+	if l := b.mem.Lignes[len(b.mem.Lignes)-1]; l.T != recent.UnixMilli() || l.Champs["heure_annoncee"] != "" {
+		t.Errorf("log en retard de 3 h : %d %v", l.T, l.Champs)
+	}
+}

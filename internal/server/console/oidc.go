@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/oidc"
 	"mirador-stack/internal/server/secrets"
@@ -124,7 +125,9 @@ type attenteOIDC struct {
 	le                  time.Time
 }
 
-var clientOIDC = &http.Client{Timeout: 10 * time.Second}
+// clientOIDC : jamais vers le serveur lui-même ni suivi d'une redirection
+// (SPEC § 320).
+var clientOIDC = adresses.ClientLAN(10 * time.Second)
 
 // fournisseurOIDC : découverte, gardée une heure.
 func (c *Console) fournisseurOIDC(ctx context.Context, r ReglagesOIDC, t time.Time) (*oidc.Fournisseur, error) {

@@ -204,6 +204,11 @@ type Quotas struct {
 	total    int
 	sondes   int // séries de sondes (LimitesSeries.Sondes), tout le parc
 	machines map[int64]*seriesMachine
+
+	// sondesDe : sondes confiées au collecteur (nil : pas de contrôle).
+	// Une série d'une autre sonde compte comme une série ordinaire, et un
+	// collecteur n'a que les places de ses sondes (SPEC § 318).
+	sondesDe func(machine int64) map[string]bool
 }
 
 type seriesMachine struct {
@@ -256,6 +261,12 @@ func NouveauxQuotas(lim LimitesSeries) *Quotas {
 	return &Quotas{lim: lim, graine: maphash.MakeSeed(), machines: make(map[int64]*seriesMachine)}
 }
 
+func quotasDe(o Options) *Quotas {
+	q := NouveauxQuotas(o.Series)
+	q.sondesDe = o.SondesDe
+	return q
+}
+
 // Filtrer garde les séries autorisées (dans le même tableau) et renvoie le
 // nombre de séries refusées (machine avec agent).
 func (q *Quotas) Filtrer(machine int64, series []stockage.Serie, maintenant time.Time) ([]stockage.Serie, int) {
@@ -279,6 +290,12 @@ func (q *Quotas) FiltrerDe(machine int64, collecteur bool, series []stockage.Ser
 // trop serrées, LimitesSeries.PointsRafale).
 func (q *Quotas) filtrer(machine int64, collecteur bool, series []stockage.Serie, maintenant time.Time) ([]stockage.Serie, int, int) {
 	t := maintenant.Unix()
+	siennes, places := map[string]bool(nil), q.lim.Sondes
+	if collecteur && q.sondesDe != nil {
+		if siennes = q.sondesDe(machine); siennes != nil {
+			places = min(places, 2*SeriesParSonde*len(siennes)+100) // marge : messages d'erreur qui changent
+		}
+	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	m := q.machines[machine]
@@ -305,8 +322,8 @@ func (q *Quotas) filtrer(machine int64, collecteur bool, series []stockage.Serie
 		}
 		nom := s.Valeur("__name__")
 		octets := octetsEtiquettes(&s)
-		if collecteur && q.lim.Sondes > 0 && serieSonde(&s, nom) {
-			if q.sondes >= q.lim.Sondes {
+		if collecteur && q.lim.Sondes > 0 && serieSonde(&s, nom) && (siennes == nil || siennes[s.Valeur("sonde")]) {
+			if q.sondes >= q.lim.Sondes || m.sondes >= places {
 				refusees++
 				continue
 			}
