@@ -748,5 +748,5 @@ Si on ne peut plus y entrer :
 
 - `utilisateurs` : liste des comptes ;
 - `utilisateur-secours NOM` : mot de passe provisoire (affiché une fois), 2FA
-  effacée, compte réactivé ;
+  et lien de connexion unique effacés, compte réactivé ;
 - `console-ips-vider` : vide la liste d'adresses autorisées de l'interface.

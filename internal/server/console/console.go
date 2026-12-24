@@ -904,6 +904,13 @@ func (c *Console) verifierCodeFrais(q *req) error {
 		return errTropEssais
 	}
 	defer finir()
+	// Compte relu : la copie gardée 10 s peut dater d'avant une reprise en
+	// main par une commande (SPEC § 310).
+	if u, err := auth.LireUtilisateurID(q.r.Context(), c.db, q.u.ID); err != nil {
+		return err
+	} else if u.Desactive || u.Generation != q.s.Generation {
+		return auth.ErrCompteChange
+	}
 	secret, err := c.dechiffrerTOTP(q.u.TOTP)
 	if err != nil {
 		return err

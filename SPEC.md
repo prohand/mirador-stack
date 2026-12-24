@@ -22068,3 +22068,58 @@ logs. Elles étaient reconnues à leur seul texte.
 - **Menaces** : une machine compromise qui remplit la mémoire avec de petites
   requêtes.
 - **Tests** : `TestInfluxLots`, `TestEntreeInfluxLots`.
+
+## 310. Compte repris en main : connexion unique retirée (revue du 23/12) **[À valider]**
+
+Reprendre un compte (`utilisateur-secours`, 2FA effacée par un administrateur, ou
+mot de passe changé avec « effacer aussi les passkeys et codes ») doit fermer
+toutes les autres entrées.
+
+- **Lien de connexion unique** : la commande le retire aussi, avant d'effacer la
+  2FA. Elle le dit. L'interface le faisait déjà, mais après.
+- **L'identité retirée ne revient pas toute seule**, même si l'option « lier un
+  compte existant du même nom » est cochée. La personne se connecte par mot de
+  passe et la lie de nouveau depuis « Mon compte » : l'interdit est alors levé.
+- **Pas concernés** : un compte sans lien, une autre identité, et le bouton
+  « Retirer le lien SSO » seul.
+- **Sessions d'avant** : elles ne peuvent plus poser une 2FA, une passkey ou un
+  lien, même dans les secondes qui suivent la commande. Le compte est relu à
+  chaque code 2FA demandé.
+- Migration 0073 : table des identités retirées (vide au départ).
+- **Coût** : une petite lecture de la base par code 2FA saisi.
+- **Menaces** : quelqu'un qui avait pris un compte et garde une porte ouverte.
+- **Tests** : `TestRepriseCompteAdmin`, `TestRepriseLiaisonEnCours`,
+  `TestRepriseCompteLecture`, `TestUtilisateurSecoursOIDC`.
+
+## 311. Textes des règles et des messages : travail borné (revue du 23/12) **[À valider]**
+
+- Même syntaxe et mêmes fonctions qu'avant ; un texte ordinaire donne exactement
+  le même résultat (vérifié contre le moteur de Go).
+- Une fonction (`print`, `printf`, `html`…) rend 64 Kio au plus. Largeur de
+  `printf` : 999 au plus.
+- Chaque texte a un budget de travail (tours de boucle, modèles appelés, textes
+  formés). Budget vide : le message part avec la mise en forme de mirador, l'alerte
+  montre le texte brut. **Jamais d'alerte perdue.**
+- Le texte illisible d'une règle est maintenant montré tel quel (avant : vide).
+- Nouveau paquet `internal/server/gabarit`, partagé par les règles et les messages.
+- **Coût** : un compteur par boucle.
+- **Menaces** : règle ou modèle importé qui occupe la mémoire ou un cœur.
+- **Tests** : `TestMemeTexte`, `TestTravailBorne`, `TestTexteRegleBorne`.
+
+## 312. Requêtes des tableaux et des règles : étiquettes bornées (revue du 23/12) **[À valider]**
+
+- **Étiquettes fabriquées** (`label_replace`, `label_join`, `absent`,
+  `group_left`) : 32 copies d'une étiquette reçue et 1 Kio de texte écrit au plus,
+  pour toute la série. Joindre sept étiquettes ou refaire « $1-$2-$3 » passe.
+- La limite est calculée en lisant l'expression, **sans les données** : une machine
+  ne peut pas faire refuser une règle.
+- **`count_values`** : refusé dans une fenêtre `[..:..]` ; en courbe, 100 pas et
+  20 000 points au plus.
+- **Légendes** : 512 octets au plus, puis « … ».
+- **Résultats gardés 20 s** : 32 Mio au plus en tout, en plus des 400 entrées.
+- Règles et tableaux livrés avec mirador : aucun changement.
+- Une règle à vous qui dépasserait ces limites serait refusée, avec un message.
+- **Coût** : un parcours de plus de l'expression (quelques microsecondes).
+- **Menaces** : tableau importé qui remplit la mémoire du serveur.
+- **Tests** : `TestEtiquettesFabriquees`, `TestEtiquettesFabriqueesReelles`,
+  `TestPlageCompteValeurs`, `TestLegendeBornee`, `TestCacheRequetesOctets`.

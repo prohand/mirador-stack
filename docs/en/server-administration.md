@@ -744,5 +744,5 @@ If you can no longer log in:
 
 - `utilisateurs`: list of accounts;
 - `utilisateur-secours NOM`: temporary password (shown once), 2FA
-  erased, account re-enabled;
+  and single sign-on link erased, account re-enabled;
 - `console-ips-vider`: empties the interface's allowed address list.

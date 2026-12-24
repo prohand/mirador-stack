@@ -229,6 +229,18 @@ func DefinirTOTP(ctx context.Context, db *sql.DB, nom, secretChiffre string, pas
 		`UPDATE utilisateurs SET totp = ?, totp_dernier = ? WHERE nom = ?`, secretChiffre, pas)
 }
 
+// DefinirTOTPSession : comme DefinirTOTP, demandé depuis une session. u :
+// compte tel que la session le connaît ; refusé s'il a changé depuis (repris
+// en main par une commande, par exemple, SPEC § 310).
+func DefinirTOTPSession(ctx context.Context, db *sql.DB, u Utilisateur, secretChiffre string, pas int64, qui, adresse string, t time.Time) error {
+	err := modifier(ctx, db, u.Nom, "utilisateur_2fa", "", "nouvelle 2FA", qui, adresse, t, true,
+		`UPDATE utilisateurs SET totp = ?, totp_dernier = ? WHERE desactive = 0 AND generation = ? AND nom = ?`, secretChiffre, pas, u.Generation)
+	if errors.Is(err, ErrUtilisateurInconnu) {
+		return ErrCompteChange
+	}
+	return err
+}
+
 // ReinitialiserTOTP efface la 2FA : le compte devra la recréer à sa
 // prochaine connexion (après son mot de passe).
 func ReinitialiserTOTP(ctx context.Context, db *sql.DB, nom, qui, adresse string, t time.Time) error {

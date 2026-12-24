@@ -25,6 +25,7 @@ import (
 	"github.com/prometheus/prometheus/promql/parser"
 
 	"mirador-stack/internal/durees"
+	"mirador-stack/internal/server/gabarit"
 )
 
 // Gravités (valeurs de l'étiquette severity, comme aujourd'hui).
@@ -246,7 +247,7 @@ func (r *Regle) Valider() (parser.Expr, error) {
 
 // Comme vmalert : {{ $labels.instance }}, {{ $value }}, {{ $value | humanize }}.
 // Fonctions limitées à la mise en forme (aucune requête, aucun accès externe) ;
-// texte limité à TailleMaxTxt.
+// texte limité à TailleMaxTxt, travail borné (paquet gabarit, SPEC § 311).
 
 var fonctionsModele = template.FuncMap{
 	"humanize":           humaniser,
@@ -260,11 +261,11 @@ var fonctionsModele = template.FuncMap{
 
 const enteteModele = "{{$labels := .Labels}}{{$value := .Value}}"
 
-func compilerModele(txt string) (*template.Template, error) {
+func compilerModele(txt string) (*gabarit.Gabarit, error) {
 	if txt == "" {
 		return nil, nil
 	}
-	return template.New("").Option("missingkey=zero").Funcs(fonctionsModele).Parse(enteteModele + txt)
+	return gabarit.Lire("", enteteModele+txt, "missingkey=zero", gabarit.BudgetRegle, fonctionsModele)
 }
 
 type donneesModele struct {
@@ -287,12 +288,12 @@ func (l *limiteEcriture) Write(p []byte) (int, error) {
 
 // remplir exécute un modèle ; en cas d'erreur, le texte brut est rendu (une
 // alerte ne doit jamais être perdue à cause de son texte).
-func remplir(t *template.Template, brut string, etiquettes map[string]string, valeur float64) string {
+func remplir(t *gabarit.Gabarit, brut string, etiquettes map[string]string, valeur float64) string {
 	if t == nil {
-		return ""
+		return brut // pas de texte, ou texte illisible
 	}
 	w := &limiteEcriture{max: 2 * TailleMaxTxt}
-	if err := t.Execute(w, donneesModele{Labels: etiquettes, Value: valeur}); err != nil {
+	if err := t.Rendre(w, donneesModele{Labels: etiquettes, Value: valeur}); err != nil {
 		return brut
 	}
 	return w.b.String()

@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"text/template"
 	"time"
 
 	"github.com/prometheus/common/model"
@@ -23,6 +22,8 @@ import (
 	"github.com/prometheus/prometheus/promql"
 	"github.com/prometheus/prometheus/promql/parser"
 	"github.com/prometheus/prometheus/storage"
+
+	"mirador-stack/internal/server/gabarit"
 )
 
 // États d'une alerte.
@@ -142,8 +143,8 @@ const SilenceMin = 150 * time.Second
 type etatRegle struct {
 	def    Regle
 	expr   parser.Expr
-	resume *template.Template
-	descr  *template.Template
+	resume *gabarit.Gabarit
+	descr  *gabarit.Gabarit
 	ouiNon bool // ExprOuiNon(def.Expr), calculé à la compilation
 	dessus bool // ExprAuDessus(def.Expr)
 	// retour : expression de retour (marge de retour, SPEC § 224.11),

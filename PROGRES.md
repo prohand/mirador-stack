@@ -4567,6 +4567,23 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Requêtes traitées par lots de 4 Mio. 1,8 ms pour 900 points (1,2 ms avant).
 - Demande un nouveau serveur. Rien à changer dans Telegraf.
 
+## Compte repris en main : connexion unique retirée (SPEC § 310) **[À valider]**
+
+- `utilisateur-secours` retire aussi le lien de connexion unique. L'identité
+  retirée ne revient que si la personne la lie de nouveau (« Mon compte »).
+- Migration 0073 (une table). Demande un nouveau serveur, pas de nouvel agent.
+
+## Textes des règles et des messages : travail borné (SPEC § 311) **[À valider]**
+
+- Même syntaxe, même résultat ; un texte démesuré est remplacé par le texte de
+  secours au lieu d'occuper le serveur.
+
+## Requêtes : étiquettes bornées (SPEC § 312) **[À valider]**
+
+- Limites sur `label_replace`, `label_join`, `absent`, `count_values`, les légendes
+  et les résultats gardés en mémoire. Règles et tableaux livrés : inchangés.
+- RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

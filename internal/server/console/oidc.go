@@ -424,6 +424,11 @@ func (c *Console) compteNouvelleIdentite(ctx context.Context, reg ReglagesOIDC, 
 	if nom == "" {
 		return auth.Utilisateur{}, errors.New("nom de compte absent ou invalide dans la réponse du fournisseur")
 	}
+	if retiree, err := auth.IdentiteRetiree(ctx, c.db, sujet); err != nil {
+		return auth.Utilisateur{}, err
+	} else if retiree {
+		return auth.Utilisateur{}, auth.ErrIdentiteRetiree
+	}
 	u, err := auth.LireUtilisateur(ctx, c.db, nom)
 	switch {
 	case err == nil:
@@ -471,7 +476,8 @@ func (c *Console) finirLiaison(w http.ResponseWriter, r *http.Request, compte in
 		if autre, e := auth.UtilisateurOIDC(r.Context(), c.db, sujet); e == nil && autre.ID != compte {
 			err = errors.New("cette identité est déjà liée à un autre compte")
 		} else {
-			err = auth.LierOIDC(r.Context(), c.db, u.Nom, sujet, ip, t)
+			u.Generation = s.Generation // celle de la session (SPEC § 310)
+			err = auth.LierOIDCSession(r.Context(), c.db, u, sujet, ip, t)
 		}
 	}
 	c.oublierComptes()

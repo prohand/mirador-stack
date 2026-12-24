@@ -786,6 +786,8 @@
   "expression corrigée par mirador (SPEC § 45) : l'alerte ne se ferme plus seule après 24 h sans données": "expression fixed by mirador (SPEC § 45): the alert no longer closes by itself after 24 h without data",
   "expression corrigée par mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition": "expression fixed by mirador (feedback of 29/11): whole disks only, no more one alert per partition",
   "expression corrigée par mirador (revue du 28/11) : une série en double envoyée par une machine ne met plus la règle en erreur": "expression fixed by mirador (review of 28/11): a duplicate series sent by a machine no longer puts the rule in error",
+  "trop de texte dans les étiquettes (label_replace, label_join, absent) : %d copies d'une étiquette et %d octets écrits au plus": "too much text in the labels (label_replace, label_join, absent): %d copies of a label and %d written bytes at most",
+  "count_values n'est pas permis dans une fenêtre [..:..]": "count_values is not allowed in a [..:..] window",
   "expression trop longue (%d octets, %d au plus)": "expression too long (%d bytes, %d at most)",
   "expression vide": "empty expression",
   "fait": "done",

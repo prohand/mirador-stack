@@ -438,6 +438,10 @@ Accounts:
 - Each account is **linked to one provider identity** at its first login;
   another identity can no longer open it. Remove the link: Users › Modify ›
   "Remove SSO link".
+- **Recovered account** (`utilisateur-secours`, 2FA erased, or password
+  changed with the box that also clears passkeys and codes): the link is
+  removed and that identity does not come back by itself. The person logs in
+  with the password, then links it again from "My account".
 - **Existing account**: everyone links it from **My account › Link my
   account** (after a password login). Option: link a read-only account with
   the same name automatically. Never an admin account automatically.

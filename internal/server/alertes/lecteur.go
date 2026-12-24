@@ -22,6 +22,7 @@ import (
 // alertes.
 type Lecteur struct {
 	moteur  *promql.Engine
+	compte  *promql.Engine // courbes avec count_values : bien moins de points
 	donnees storage.Queryable
 	jetons  chan struct{}
 }
@@ -32,6 +33,10 @@ const (
 	LecteurSeriesMax = 2000
 	LecteurPasMax    = 1500
 	lecteurDelai     = 10 * time.Second
+	// Courbe avec count_values : une série par valeur, donc beaucoup de séries
+	// presque vides, chacune avec la place de tous ses pas (SPEC § 312).
+	lecteurComptePoints = 20_000
+	lecteurComptePas    = 100
 )
 
 // NouveauLecteur : donnees choisit la base (brute ou agrégée) selon la période.
@@ -39,16 +44,20 @@ func NouveauLecteur(donnees storage.Queryable, journal *slog.Logger) *Lecteur {
 	if journal == nil {
 		journal = slog.New(slog.DiscardHandler)
 	}
-	return &Lecteur{
-		donnees: donnees,
-		jetons:  make(chan struct{}, 2),
-		moteur: promql.NewEngine(promql.EngineOpts{
+	moteur := func(points int) *promql.Engine {
+		return promql.NewEngine(promql.EngineOpts{
 			Logger:        journal.With("composant", "promql-interface"),
-			MaxSamples:    LecteurPointsMax,
+			MaxSamples:    points,
 			Timeout:       lecteurDelai,
 			LookbackDelta: 5 * time.Minute,
 			Parser:        analyseur,
-		}),
+		})
+	}
+	return &Lecteur{
+		donnees: donnees,
+		jetons:  make(chan struct{}, 2),
+		moteur:  moteur(LecteurPointsMax),
+		compte:  moteur(lecteurComptePoints),
 	}
 }
 
@@ -132,13 +141,18 @@ func (l *Lecteur) instant(ctx context.Context, expr string, t time.Time, seriesM
 // Plage : courbes de l'expression sur [debut, fin], un point par pas. Le
 // pas est agrandi si la période demande plus de 1 500 points par courbe.
 func (l *Lecteur) Plage(ctx context.Context, expr string, debut, fin time.Time, pas time.Duration) ([]Courbe, time.Duration, error) {
-	if _, err := AnalyserExpr(expr); err != nil {
+	e, err := AnalyserExpr(expr)
+	if err != nil {
 		return nil, 0, err
+	}
+	moteur, pasMax := l.moteur, time.Duration(LecteurPasMax)
+	if compteValeurs(e) {
+		moteur, pasMax = l.compte, lecteurComptePas
 	}
 	if !fin.After(debut) || fin.Sub(debut) > 31*24*time.Hour {
 		return nil, 0, errors.New("période invalide (31 jours au plus)")
 	}
-	if min := fin.Sub(debut) / LecteurPasMax; pas < min {
+	if min := fin.Sub(debut) / pasMax; pas < min {
 		pas = min
 	}
 	if pas < 10*time.Second {
@@ -149,7 +163,7 @@ func (l *Lecteur) Plage(ctx context.Context, expr string, debut, fin time.Time, 
 		return nil, 0, err
 	}
 	defer func() { <-l.jetons }()
-	q, err := l.moteur.NewRangeQuery(ctx, l.donnees, nil, expr, debut, fin, pas)
+	q, err := moteur.NewRangeQuery(ctx, l.donnees, nil, expr, debut, fin, pas)
 	if err != nil {
 		return nil, 0, err
 	}

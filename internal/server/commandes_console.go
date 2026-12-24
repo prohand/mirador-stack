@@ -63,6 +63,12 @@ func commandeConsole(ctx context.Context, db *sql.DB, nom string, pos []string, 
 		if err := auth.DefinirMotDePasse(ctx, db, pos[0], mdp, qui, "", t); err != nil {
 			return true, err
 		}
+		// Connexion unique (SPEC § 310) : c'est un autre moyen d'entrer, retiré
+		// avant d'effacer la 2FA.
+		lien, err := auth.RetirerIdentite(ctx, db, pos[0], qui, "", t)
+		if err != nil {
+			return true, err
+		}
 		if err := auth.ReinitialiserTOTP(ctx, db, pos[0], qui, "", t); err != nil {
 			return true, err
 		}
@@ -80,6 +86,9 @@ func commandeConsole(ctx context.Context, db *sql.DB, nom string, pos []string, 
 		}
 		fmt.Fprintf(sortie, "Mot de passe provisoire de %s (affiché une seule fois) :\n%s\n"+
 			"Se connecter, créer la nouvelle 2FA, puis changer ce mot de passe (page « Mon compte »).\n", pos[0], mdp)
+		if lien {
+			fmt.Fprintln(sortie, "Lien avec la connexion unique retiré : à refaire depuis « Mon compte » si besoin.")
+		}
 		return true, nil
 	case "console-ips-vider":
 		s, err := console.LireSecurite(ctx, db)

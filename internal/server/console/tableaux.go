@@ -451,6 +451,10 @@ func correspondance(v float64, cs []Correspondance) (string, string, bool) {
 	return "", "", false
 }
 
+// legendeMax : octets d'une légende ; au-delà elle est coupée (« … »). Une
+// légende importée pouvait citer cent mille fois la même étiquette (§ 312).
+const legendeMax = 512
+
 // legende : remplace {{etiquette}} par sa valeur.
 var reLegende = regexp.MustCompile(`\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}`)
 
@@ -458,9 +462,21 @@ func legende(modele string, etiq func(string) string, defaut string) string {
 	if modele == "" || modele == "__auto" {
 		return defaut
 	}
-	return reLegende.ReplaceAllStringFunc(modele, func(m string) string {
-		return etiq(reLegende.FindStringSubmatch(m)[1])
-	})
+	var b strings.Builder
+	for reste := modele; b.Len() <= legendeMax; {
+		m := reLegende.FindStringSubmatchIndex(reste)
+		if m == nil {
+			b.WriteString(reste)
+			break
+		}
+		b.WriteString(reste[:m[0]])
+		b.WriteString(etiq(reste[m[2]:m[3]]))
+		reste = reste[m[1]:]
+	}
+	if b.Len() > legendeMax {
+		return couperUTF8(b.String(), legendeMax) + "…"
+	}
+	return b.String()
 }
 
 // --- Traduction des tableaux fournis (SPEC § 159) ------------------------------------

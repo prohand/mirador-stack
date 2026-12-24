@@ -251,6 +251,11 @@ func (c *Console) garderSession(q *req) error {
 	if err != nil {
 		return err
 	}
+	if u.Desactive || u.Generation > q.s.Generation+1 {
+		// Un autre changement a eu lieu en même temps (compte repris en main
+		// par une commande) : cette session ne continue pas (SPEC § 310).
+		return auth.ErrCompteChange
+	}
 	ancienne, confiance := q.s.Empreinte, q.s.Confiance
 	c.fermerSessionsCompte(ctx, u.ID, ancienne)
 	// Confiance remise plus bas (noterConfiance), sous le nouvel identifiant.
@@ -305,7 +310,7 @@ func (c *Console) post2FAConfirmer(q *req) {
 		if err != nil {
 			return err
 		}
-		if err := auth.DefinirTOTP(q.r.Context(), c.db, q.u.Nom, ch, pas, q.qui(), q.ip.String(), q.t); err != nil {
+		if err := auth.DefinirTOTPSession(q.r.Context(), c.db, q.u, ch, pas, q.qui(), q.ip.String(), q.t); err != nil {
 			return err
 		}
 		return c.garderSession(q)
@@ -393,15 +398,18 @@ func (c *Console) postUtilisateur(q *req) {
 			if err = auth.DefinirMotDePasse(ctx, c.db, nom, mdp, q.qui(), ip, q.t); err != nil {
 				break
 			}
+			// Lien de connexion unique retiré aussi (revue du 10/12, SPEC
+			// § 181) : posé par quelqu'un qui avait pris le compte, il lui
+			// rouvrirait la porte sans mot de passe. Avant la 2FA (§ 310).
+			var lien bool
+			if lien, err = auth.RetirerIdentite(ctx, c.db, nom, q.qui(), ip, q.t); err != nil {
+				break
+			}
 			if err = auth.ReinitialiserTOTP(ctx, c.db, nom, q.qui(), ip, q.t); err == nil {
 				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
 			}
 			ok = "mot de passe provisoire posé ; 2FA, codes de secours et passkeys effacés : la personne recrée sa 2FA à sa prochaine connexion"
-			// Lien de connexion unique retiré aussi (revue du 10/12, SPEC
-			// § 181) : posé par quelqu'un qui avait pris le compte, il lui
-			// rouvrirait la porte sans mot de passe.
-			if err == nil && cible.SujetOIDC != "" {
-				err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+			if lien {
 				ok = "mot de passe provisoire posé ; 2FA, codes de secours, passkeys et lien de connexion unique effacés : la personne recrée sa 2FA à sa prochaine connexion"
 			}
 		case "mot_de_passe":
@@ -411,12 +419,15 @@ func (c *Console) postUtilisateur(q *req) {
 			// secours » (cochée d'office) ; sinon une passkey ou un code de
 			// secours ouvrait encore le compte sans le nouveau mot de passe.
 			if err == nil && q.r.PostFormValue("effacer_secours") == "1" {
-				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
-				ok = "mot de passe changé, passkeys et codes de secours effacés, sessions de ce compte fermées"
 				// Le lien de connexion unique est un autre moyen d'entrer
 				// sans le nouveau mot de passe : retiré aussi (SPEC § 181).
-				if err == nil && cible.SujetOIDC != "" {
-					err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+				var lien bool
+				if lien, err = auth.RetirerIdentite(ctx, c.db, nom, q.qui(), ip, q.t); err != nil {
+					break
+				}
+				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
+				ok = "mot de passe changé, passkeys et codes de secours effacés, sessions de ce compte fermées"
+				if lien {
 					ok = "mot de passe changé, passkeys, codes de secours et lien de connexion unique effacés, sessions de ce compte fermées"
 				}
 			}

@@ -29,11 +29,37 @@ import (
 // --- Cache des requêtes ----------------------------------------------------------
 //
 // Deux personnes qui regardent le même tableau (ou une page rechargée) ne
-// refont pas les calculs : résultats gardés 20 s, 400 entrées au plus.
+// refont pas les calculs : résultats gardés 20 s, 400 entrées et 32 Mio
+// d'étiquettes au plus (SPEC § 312).
 
 type cacheRequetes struct {
-	mu   sync.Mutex
-	tout map[string]entreeRequete
+	mu     sync.Mutex
+	tout   map[string]entreeRequete
+	octets int
+}
+
+// garder range un résultat. Trop gros à lui seul : pas gardé (il est recalculé
+// à la demande).
+func (x *cacheRequetes) garder(cle string, e entreeRequete) {
+	e.octets = len(cle) + 200
+	for i := range e.ech {
+		e.octets += 32
+		e.ech[i].Etiquettes.Range(func(l labels.Label) { e.octets += len(l.Name) + len(l.Value) })
+	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if avant, ok := x.tout[cle]; ok {
+		x.octets -= avant.octets
+		delete(x.tout, cle)
+	}
+	if e.octets > cacheOctetsMax/2 {
+		return
+	}
+	if len(x.tout) >= cacheRequetesMax || x.octets+e.octets > cacheOctetsMax {
+		x.tout, x.octets = map[string]entreeRequete{}, 0
+	}
+	x.tout[cle] = e
+	x.octets += e.octets
 }
 
 type entreeRequete struct {
@@ -41,11 +67,13 @@ type entreeRequete struct {
 	err    error
 	expire time.Time
 	parc   bool // lu par instantParc (sans la limite de 2 000 séries)
+	octets int  // place prise (garder)
 }
 
 const (
 	dureeCacheRequete = 20 * time.Second
 	cacheRequetesMax  = 400
+	cacheOctetsMax    = 32 << 20
 )
 
 // instant : requête instantanée (avec cache).
@@ -96,12 +124,7 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	if err != nil && requeteAnnulee(ctx, err) {
 		return ech, err
 	}
-	c.cache.mu.Lock()
-	if len(c.cache.tout) >= cacheRequetesMax {
-		c.cache.tout = map[string]entreeRequete{}
-	}
-	c.cache.tout[cle] = entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc}
-	c.cache.mu.Unlock()
+	c.cache.garder(cle, entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc})
 	return ech, err
 }
 
