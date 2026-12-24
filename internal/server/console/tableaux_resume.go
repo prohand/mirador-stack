@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/fluxbloques"
 )
 
@@ -157,7 +158,7 @@ func (c *Console) preparerResumes(ctx context.Context, tableaux []*Tableau, t ti
 		c.resumesTab.enCours = fin
 		// Contexte à part : une page quittée n'arrête pas le calcul des autres,
 		// et il ne prend pas les places de lecture du compte.
-		go c.calculerResumes(aFaire, flux, t, fin)
+		go c.calculerResumes(alertes.PourCompte(sansPerimetre(context.WithoutCancel(ctx)), 0), aFaire, flux, t, fin)
 	}
 	c.resumesTab.mu.Unlock()
 	attente := time.NewTimer(c.attenteResumes)
@@ -169,8 +170,8 @@ func (c *Console) preparerResumes(ctx context.Context, tableaux []*Tableau, t ti
 	}
 }
 
-func (c *Console) calculerResumes(tableaux []*Tableau, flux bool, t time.Time, fin chan struct{}) {
-	ctx, stop := context.WithTimeout(context.Background(), delaiResumes)
+func (c *Console) calculerResumes(ctx context.Context, tableaux []*Tableau, flux bool, t time.Time, fin chan struct{}) {
+	ctx, stop := context.WithTimeout(ctx, delaiResumes)
 	defer stop()
 	defer func() {
 		c.resumesTab.mu.Lock()
