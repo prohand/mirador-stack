@@ -22343,7 +22343,7 @@ toutes les autres entrées.
 - **Tests** : `TestListeBlocage`, `TestLireExclus`, `TestLecteursBlocage` ; page
   vérifiée dans les sept apparences, de jour et de nuit, à 390, 768, 1024 et 1400 px.
 
-## 324. Liste de blocage lue sur l'adresse des agents (demande du 24/12) **[À valider]**
+## 324. Liste de blocage lue sur l'adresse des agents (demande du 24/12) **[Validé le 24/12]**
 
 - **Pourquoi** : derrière un proxy avec page de connexion (Pangolin), la liste
   sur l'interface répondait 401 aux VPS. Il fallait ouvrir un chemin de l'interface.
@@ -22357,7 +22357,7 @@ toutes les autres entrées.
   sur l'adresse des agents.
 - **Tests** : `TestDemarrerArreter`, `TestBlocageParAgents`.
 
-## 325. Liste de blocage : plages proposées (demande du 24/12) **[À valider]**
+## 325. Liste de blocage : plages proposées (demande du 24/12) **[Validé le 24/12]**
 
 - **Proposée** dès 3 adresses insistantes du même `/24` (IPv4) ou `/64` (IPv6) :
   20 au plus, les plus bloquées d'abord. Bloquée 7 jours, 100 plages au plus.

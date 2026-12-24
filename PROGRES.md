@@ -4619,7 +4619,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - RAM : 50 petites entrées au plus. Disque : rien de plus. CPU : à l'ouverture de
   la page seulement (pas mesuré sur le vrai serveur).
 
-## Liste de blocage : par l'adresse des agents, et plages (SPEC § 324, § 325) **[À valider]**
+## Liste de blocage : par l'adresse des agents, et plages (SPEC § 324, § 325) **[Validé le 24/12]**
 
 - La liste passe par l'adresse des agents : plus de 401 derrière une page de connexion.
 - Plages `/24` et `/64` proposées dès 3 adresses insistantes, toujours à confirmer.
