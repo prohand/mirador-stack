@@ -451,6 +451,7 @@ func (s *Serveur) routesAgents() http.Handler {
 	s.ing.Routes(m)
 	s.flotte.Routes(m)
 	s.trafic.Routes(m)
+	m.HandleFunc("/api/agent/blocklist/", s.console.ServirBlocage) // liste de blocage (SPEC § 324)
 	m.HandleFunc("/api/agent/v1/", func(w http.ResponseWriter, _ *http.Request) {
 		repondreJSON(w, http.StatusNotImplemented, map[string]string{"erreur": "pas encore disponible"})
 	})

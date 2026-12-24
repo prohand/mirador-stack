@@ -17,7 +17,7 @@
 #   - chaque lecture remplace la table nftables « inet mirador_blocage » et
 #     elle seule : vos propres règles ne sont jamais modifiées ;
 #   - les services du serveur et les ports publiés par Docker sont protégés ;
-#   - la liste ne contient que des adresses : toute autre ligne est refusée
+#   - la liste ne contient que des adresses et des petits réseaux : toute autre ligne est refusée
 #     et l'ancienne liste reste en place ; liste illisible ou injoignable :
 #     rien ne change.
 set -eu
@@ -53,14 +53,16 @@ appliquer() {
 	tmp="$dossier/liste"
 	# L'adresse est un secret : donnée à curl par l'entrée standard, elle ne
 	# se voit pas dans la liste des programmes (ps).
-	printf 'url = "%s"\n' "$url" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
-	# Que des adresses IPv4 ou IPv6, une par ligne.
-	if grep -Evq '^([0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7})$' "$tmp"; then
+	# « plages=1 » : cette version lit aussi les réseaux (SPEC § 325).
+	printf 'url = "%s?plages=1"\n' "$url" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
+	# Que des adresses ou des réseaux, un par ligne : IPv4 (/24 au plus
+	# large) et IPv6 (/64 au plus large).
+	if grep -Evq '^([0-9]{1,3}(\.[0-9]{1,3}){3}(/(2[4-9]|3[0-2]))?|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}(/(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-8]))?)$' "$tmp"; then
 		erreur "ligne inattendue dans la liste : rien ne change"
 	fi
 	n=$(wc -l <"$tmp")
 	[ "$n" -le "$MAX" ] || erreur "liste trop longue ($n) : rien ne change"
-	v4=$(grep -E '^[0-9.]+$' "$tmp" | paste -sd, - || true)
+	v4=$(grep -E '^[0-9./]+$' "$tmp" | paste -sd, - || true)
 	v6=$(grep -E ':' "$tmp" | paste -sd, - || true)
 	e4="" e6=""
 	[ -n "$v4" ] && e4=" elements = { $v4 };"
@@ -86,7 +88,7 @@ appliquer() {
 		echo "}"
 	} >"$tmp.nft"
 	nft -f "$tmp.nft" || erreur "nft a refusé la liste : rien ne change"
-	echo "mirador-blocage : $n adresse(s) bloquée(s)"
+	echo "mirador-blocage : $n adresse(s) ou plage(s) bloquée(s)"
 }
 
 # verifier_url : adresse de lecture, sans caractère qui changerait la

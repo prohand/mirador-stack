@@ -250,6 +250,9 @@ Les noms des menus peuvent changer selon la version de Pangolin.
   ressource seulement** (jamais sur la console) : l'ingestion reste protégée
   par le token de chaque machine, sa liste d'adresses (mettre le bloc du
   fournisseur), les limites de débit et de taille de mirador.
+- La **liste de blocage** passe aussi par cette ressource
+  (`/api/agent/blocklist/`) : une adresse qui la lit (VPS, OPNsense) doit
+  donc être autorisée ici, comme un agent.
 - Symptômes d'un agent bloqué par Pangolin (rien dans les logs de mirador) :
   `HTTP 401`, « réponse trop grosse » (page de connexion reçue à la place
   de la réponse), et `curl https://ingestion.exemple.fr/sante` qui répond

@@ -85,6 +85,18 @@ func TestDemarrerArreter(t *testing.T) {
 	if resp.StatusCode != http.StatusNotImplemented {
 		t.Errorf("chemin inconnu : %d, attendu 501", resp.StatusCode)
 	}
+	// Liste de blocage sur l'adresse des agents (SPEC § 324) : script public,
+	// liste refusée sans le bon jeton, rien d'autre de l'interface.
+	for chemin, voulu := range map[string]int{"/api/agent/blocklist/install.sh": 200, "/api/agent/blocklist/faux.txt": 404, "/blocked-flows": 404, "/login": 404} {
+		resp, err := client.Get("http://" + cfg.EcouteAgents + chemin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != voulu {
+			t.Errorf("%s : %d, attendu %d", chemin, resp.StatusCode, voulu)
+		}
+	}
 	// L'API des agents n'est pas servie sur l'écoute de l'interface : la
 	// console demande une session (401), sans jamais traiter les données.
 	resp, err = client.Post("http://"+cfg.EcouteInterface+"/api/agent/v1/metrics", "application/x-protobuf", nil)

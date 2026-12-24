@@ -111,12 +111,15 @@ func (l *lecteursBlocage) vus(machines []adresseConnue, t time.Time) []lecteurVu
 type vueBlocage struct {
 	R            ReglageBlocage
 	Nb, Ecartees int
-	Base         string // https://hôte de l'interface
+	Base         string // début de l'adresse de lecture
+	ParAgents    bool   // Base est l'adresse des agents (SPEC § 324)
 	Erreur       bool   // liste pas calculable en ce moment
 	Etapes       []etapeCert
 	Lecteurs     []lecteurVu
 	Publiees     []publieeVue
 	Proposees    []adresseProposee // à confirmer
+	Plages       []plageProposee   // à confirmer (SPEC § 325)
+	NbPlages     int               // publiées
 	Protegees    []protegeeVue
 }
 
@@ -134,7 +137,8 @@ const maxPublieesVues = 500
 func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	ctx := q.r.Context()
 	r := c.lireBlocage(ctx)
-	v := &vueBlocage{R: r, Base: "https://" + q.r.Host}
+	v := &vueBlocage{R: r}
+	v.Base, v.ParAgents = c.baseBlocage(q)
 	d.Blocage = v
 	if !r.Actif {
 		v.Etapes = etapesBlocage(q, r, nil)
@@ -146,6 +150,17 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	for _, x := range l.Proposees {
 		x.Pays = paysDeTexte(c, x.IP)
 		v.Proposees = append(v.Proposees, x)
+	}
+	for _, x := range l.PlagesProposees {
+		x.Pays = paysDeTexte(c, x.Exemples[0])
+		v.Plages = append(v.Plages, x)
+	}
+	v.NbPlages = len(l.Plages)
+	for _, p := range l.Plages {
+		i := slices.IndexFunc(r.Plages, func(a AjoutBlocage) bool { return a.IP == p.String() })
+		if i >= 0 {
+			v.Publiees = append(v.Publiees, publieeVue{IP: p.String(), Pays: paysDeTexte(c, p.Addr().String()), Par: r.Plages[i].Par, Jusqu: r.Plages[i].Jusqu})
+		}
 	}
 	ajouts := map[string]AjoutBlocage{}
 	for _, a := range r.Ajouts {
@@ -209,7 +224,7 @@ func etapesBlocage(q *req, r ReglageBlocage, lecteurs []lecteurVu) []etapeCert {
 // protegerBlocage : « C'est à moi » : les adresses cochées passent dans
 // « Jamais bloquées », avec le nom de la machine qui les annonce s'il y en a un.
 func (c *Console) protegerBlocage(ctx context.Context, q *req, r ReglageBlocage, ips []string) error {
-	if len(ips) == 0 || len(ips) > maxProposees {
+	if len(ips) == 0 || len(ips) > maxProposees+maxPlagesVues {
 		return errors.New("cocher les adresses à protéger (100 au plus)")
 	}
 	garde, err := c.jamaisBloquees(ctx, r, q.t)
@@ -222,17 +237,26 @@ func (c *Console) protegerBlocage(ctx context.Context, q *req, r ReglageBlocage,
 	}
 	lignes := strings.TrimSpace(r.Exclus)
 	for _, ip := range ips {
-		a, err := netip.ParseAddr(strings.TrimSpace(ip))
-		if err != nil || a.Zone() != "" {
-			return errors.New("adresse IP entière attendue")
+		// Une adresse entière, ou une plage proposée (SPEC § 325).
+		p, err := lirePlage(ip)
+		if err != nil {
+			a, err := netip.ParseAddr(strings.TrimSpace(ip))
+			if err != nil || a.Zone() != "" {
+				return errors.New("adresse IP entière attendue")
+			}
+			a = a.Unmap()
+			p = netip.PrefixFrom(a, a.BitLen())
 		}
-		a = a.Unmap()
-		if slices.ContainsFunc(deja, func(p netip.Prefix) bool { return p.Contains(a) }) {
+		if slices.ContainsFunc(deja, func(d netip.Prefix) bool { return d.Bits() <= p.Bits() && d.Contains(p.Addr()) }) {
 			continue
 		}
-		deja = append(deja, netip.PrefixFrom(a, a.BitLen()))
-		lignes += "\n" + a.String()
-		if m := garde.annoncees[a]; m != "" {
+		deja = append(deja, p)
+		if !p.IsSingleIP() {
+			lignes += "\n" + p.String()
+			continue
+		}
+		lignes += "\n" + p.Addr().String()
+		if m := garde.annoncees[p.Addr()]; m != "" {
 			lignes += " # " + m
 		}
 	}
@@ -244,4 +268,14 @@ func (c *Console) protegerBlocage(ctx context.Context, q *req, r ReglageBlocage,
 type adresseConnue struct {
 	Nom     string
 	Prefixe netip.Prefix
+}
+
+// baseBlocage : début de l'adresse de lecture. L'adresse des agents si elle
+// est réglée (Réglages › Interface) : les VPS la joignent déjà, et rien n'est
+// à ouvrir sur l'interface. Sinon, l'interface.
+func (c *Console) baseBlocage(q *req) (base string, parAgents bool) {
+	if a := strings.TrimRight(lireInterface(q.r.Context(), c.db).Ingestion, "/"); strings.HasPrefix(a, "https://") {
+		return a + "/api/agent", true
+	}
+	return "https://" + q.r.Host, false
 }

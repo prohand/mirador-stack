@@ -433,7 +433,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Liste de blocage (demande du 27/11) : lue par OPNsense et les VPS,
 	// protégée par le jeton ; le script d'installation est public.
 	if strings.HasPrefix(r.URL.Path, "/blocklist/") {
-		c.servirBlocage(w, r)
+		c.ServirBlocage(w, r)
 		return
 	}
 	// Page de statut publique (SPEC § 84) : même principe, en lecture seule.
