@@ -43,7 +43,8 @@ type lecteurBlocage struct {
 	Premiere int64            `json:"premiere"`
 	Le       int64            `json:"le"`
 	N        int              `json:"n"`
-	Paquets  map[string]int64 `json:"paquets,omitempty"` // bloqués par jour (UTC), 8 jours
+	Paquets  map[string]int64 `json:"paquets,omitempty"` // bloqués par jour (UTC), 30 jours
+	Version  int              `json:"version,omitempty"` // du script (versionScript)
 }
 
 func (l *lecteurBlocage) habituel() bool {
@@ -134,10 +135,31 @@ func (c *Console) noterLecteur(r *http.Request, t time.Time) {
 	if err != nil || bloques < 0 || bloques > 1e12 {
 		bloques = 0
 	}
-	c.noterLecture(r.Context(), nom, web.AdresseClient(r), bloques, t)
+	c.noterLecture(r.Context(), nom, web.AdresseClient(r), bloques, versionScript(r, nom), t)
 }
 
-func (c *Console) noterLecture(ctx context.Context, nom string, ip netip.Addr, bloques int64, t time.Time) {
+// versionNecessaire : plus vieux, un script ne sait pas lire les plages ou ne
+// dit pas ce qu'il bloque. À augmenter seulement si le changement du script
+// vaut la peine de le relancer sur chaque VPS.
+const versionNecessaire = 2
+
+// versionScript (SPEC § 328) : « v=… », sinon déduite. 0 : pas le script
+// (OPNsense), ou inconnue. 1 : tout premiers scripts, sans nom ni version,
+// qui lisent avec curl. 2 : script de la 0.26.0, qui dit son nom.
+func versionScript(r *http.Request, nom string) int {
+	if n, err := strconv.Atoi(r.URL.Query().Get("v")); err == nil && n > 0 && n < 1000 {
+		return n
+	}
+	switch curl := strings.HasPrefix(r.UserAgent(), "curl/"); {
+	case !curl:
+		return 0
+	case nom == "":
+		return 1
+	}
+	return 2
+}
+
+func (c *Console) noterLecture(ctx context.Context, nom string, ip netip.Addr, bloques int64, version int, t time.Time) {
 	c.lecteursBlocage.mu.Lock()
 	defer c.lecteursBlocage.mu.Unlock()
 	tout := c.chargerLecteurs(ctx, t)
@@ -161,13 +183,13 @@ func (c *Console) noterLecture(ctx context.Context, nom string, ip netip.Addr, b
 			delete(tout, adresse) // la même machine, avant que son script dise son nom
 		}
 	}
-	x.IP, x.Le, x.N = adresse, t.Unix(), x.N+1
+	x.IP, x.Le, x.N, x.Version = adresse, t.Unix(), x.N+1, version
 	if bloques > 0 {
 		if x.Paquets == nil {
 			x.Paquets = map[string]int64{}
 		}
 		x.Paquets[t.UTC().Format(time.DateOnly)] += bloques
-		limite := t.UTC().AddDate(0, 0, -8).Format(time.DateOnly)
+		limite := t.UTC().AddDate(0, 0, -joursBilan).Format(time.DateOnly)
 		for j := range x.Paquets {
 			if j < limite {
 				delete(x.Paquets, j)
@@ -200,6 +222,8 @@ type lecteurVu struct {
 	Retard, Essai bool
 	Paquets       int  // bloqués sur 7 jours
 	Compte        bool // le script envoie son compte
+	Ancien        bool // script à remettre à jour
+	Jours         []barreJour
 }
 
 func (c *Console) lecteursVus(ctx context.Context, machines []adresseConnue, t time.Time) []lecteurVu {
@@ -208,7 +232,8 @@ func (c *Console) lecteursVus(ctx context.Context, machines []adresseConnue, t t
 	var out []lecteurVu
 	for k, x := range c.chargerLecteurs(ctx, t) {
 		v := lecteurVu{Cle: k, Nom: x.Nom, IP: x.IP, Le: x.Le, Essai: !x.habituel(), Retard: x.retard(t, c.lecteursBlocage.demarre),
-			Paquets: int(x.semaine(t)), Compte: x.Nom != ""}
+			Paquets: int(x.semaine(t)), Compte: x.Nom != "",
+			Ancien: x.habituel() && x.Version > 0 && x.Version < versionNecessaire, Jours: barresJours(x.Paquets, t)}
 		if a, err := netip.ParseAddr(x.IP); err == nil && v.Nom == "" {
 			var noms []string
 			for _, m := range machines {
@@ -224,6 +249,23 @@ func (c *Console) lecteursVus(ctx context.Context, machines []adresseConnue, t t
 	}
 	slices.SortFunc(out, func(a, b lecteurVu) int { return cmp.Or(cmp.Compare(b.Le, a.Le), cmp.Compare(a.Cle, b.Cle)) })
 	return out
+}
+
+// bilanJours : paquets bloqués par jour, toutes les machines ensemble.
+func (c *Console) bilanJours(ctx context.Context, t time.Time) (jours []barreJour, total, haut int) {
+	c.lecteursBlocage.mu.Lock()
+	defer c.lecteursBlocage.mu.Unlock()
+	somme := map[string]int64{}
+	for _, x := range c.chargerLecteurs(ctx, t) {
+		for j, n := range x.Paquets {
+			somme[j] += n
+		}
+	}
+	jours = barresJours(somme, t)
+	for _, b := range jours {
+		total, haut = total+b.N, max(haut, b.N)
+	}
+	return jours, total, haut
 }
 
 // RetardsBlocage : lecteurs habituels, en retard ou non, pour la règle

@@ -31,6 +31,7 @@ const (
 type plageProposee struct {
 	Plage    string
 	Nb, N    int      // adresses insistantes, blocages en tout
+	SSH      int      // connexions SSH ratées en tout
 	Exemples []string // 4 adresses au plus
 	Machine  string   // une machine dit avoir une adresse dedans
 	// Pour l'affichage seulement : pays (code), hébergeur, blocages passés.
@@ -88,6 +89,7 @@ func (c comptePlages) noter(a netip.Addr, x adresseProposee) {
 	}
 	v.Nb++
 	v.N += x.N
+	v.SSH += x.SSH
 	if len(v.Exemples) < 4 {
 		v.Exemples = append(v.Exemples, a.String())
 	}
@@ -111,7 +113,9 @@ func (c comptePlages) proposees(garde *gardeBlocage) []plageProposee {
 		v.Machine = strings.Join(noms, ", ")
 		out = append(out, *v)
 	}
-	slices.SortFunc(out, func(a, b plageProposee) int { return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Plage, b.Plage)) })
+	slices.SortFunc(out, func(a, b plageProposee) int {
+		return cmp.Or(cmp.Compare(b.N+b.SSH, a.N+a.SSH), cmp.Compare(a.Plage, b.Plage))
+	})
 	return out[:min(len(out), maxPlagesVues)]
 }
 

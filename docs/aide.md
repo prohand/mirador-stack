@@ -876,6 +876,10 @@ récente en haut (les 1 000 dernières restent à l'écran).
   l'adresse revient). L'**hébergeur** est écrit à côté de chaque adresse.
   **Qui lit la liste** : dernière lecture et paquets bloqués par chaque VPS ;
   une alerte part quand un lecteur habituel ne lit plus.
+  **Cette adresse est-elle bloquée ?** : taper l'adresse, la page dit si elle
+  l'est, par quelle plage et jusqu'à quand. Les adresses qui **ratent souvent
+  la connexion SSH** (20 fois, réglable) sont proposées aussi. « Ancien
+  script » : à remettre à jour sur ce VPS.
   Les VPS lisent la liste sur l'**adresse des agents** (Réglages › Interface,
   adresse d'ingestion) : rien à ouvrir sur l'interface.
 - **Créer une alerte** : ouvre une règle pré-remplie (machine, site,

@@ -1015,6 +1015,14 @@ func fluxDemo(t *testing.T, s *Serveur) {
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('parefeu', ?, ?, 'demo')`,
 		`{"fw":{"lecture":"auto","entrants":true,"sortants":true},"vps-web":{"lecture":"auto","entrants":true,"sortants":true,"garder_lignes":true},`+
 			`"nas-backup":{"lecture":"non","entrants":true}}`, now.Unix())
+	// Connexions SSH ratées (SPEC § 328).
+	for ip, n := range map[string]int{"45.1.0.18": 64, "185.220.4.7": 212, "185.220.4.9": 41, "89.248.9.3": 88} {
+		for range n {
+			s.flux.SSH.Lignes([]stockage.Ligne{{Msg: "Failed password for root from " + ip + " port 4022 ssh2",
+				Champs: map[string]string{"job": "journal", "unit": "ssh.service", "host": "vps-web"}}})
+		}
+	}
+	s.flux.SSH.Ecrire(ctx)
 	s.flux.DefinirReglages(map[string]fluxbloques.Reglage{"fw": {Lecture: "auto", Entrants: true, Sortants: true},
 		"vps-web": {Lecture: "auto", Entrants: true, Sortants: true, GarderLignes: true}, "nas-backup": {Lecture: "non", Entrants: true}})
 	// Pare-feu relevé par l'assistant root : journalisation présente, sans

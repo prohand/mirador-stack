@@ -63,6 +63,7 @@ type ReglageBlocage struct {
 	Auto        bool   `json:"auto"`          // publier sans confirmation (SPEC § 303)
 	MinPareFeux int    `json:"min_pare_feux"` // vue par N pare-feu ou plus
 	MinBlocages int    `json:"min_blocages"`  // ou bloquée N fois ou plus sur la période
+	MinSSH      int    `json:"min_ssh"`       // ou N connexions SSH ratées ou plus (0 : non, SPEC § 328)
 	Jours       int    `json:"jours"`         // période (1 à 7 : adresses gardées 7 jours)
 	Exclus      string `json:"exclus"`        // adresses ou préfixes jamais bloqués (un par ligne)
 	Jeton       string `json:"jeton"`         // empreinte SHA-256 (hex) ; vide : pas encore créé
@@ -87,7 +88,7 @@ type AjoutBlocage struct {
 const maxAjoutsBlocage = 500 // adresses confirmées ou ajoutées à la main
 
 func blocageDefaut() ReglageBlocage {
-	return ReglageBlocage{MinPareFeux: 2, MinBlocages: 500, Jours: 7}
+	return ReglageBlocage{MinPareFeux: 2, MinBlocages: 500, MinSSH: 20, Jours: 7}
 }
 
 func (r ReglageBlocage) valider() error {
@@ -97,6 +98,9 @@ func (r ReglageBlocage) valider() error {
 	}
 	if r.MinBlocages < 10 || r.MinBlocages > 10_000_000 {
 		errs = append(errs, errors.New("blocages : 10 au moins"))
+	}
+	if r.MinSSH != 0 && (r.MinSSH < 5 || r.MinSSH > 1_000_000) {
+		errs = append(errs, errors.New("connexions SSH ratées : 5 au moins, ou 0 pour ne pas les compter"))
 	}
 	if r.Jours < 1 || r.Jours > 7 {
 		errs = append(errs, errors.New("période : 1 à 7 jours (adresses gardées 7 jours)"))
@@ -198,6 +202,7 @@ type adresseProposee struct {
 	IP       string
 	PareFeux int
 	N        int
+	SSH      int // connexions SSH ratées (SPEC § 328)
 	// Machine : une machine dit que cette adresse est à elle, sans que le
 	// serveur l'ait vue s'en servir. Toujours à confirmer (SPEC § 319).
 	Machine string
@@ -205,6 +210,9 @@ type adresseProposee struct {
 	Pays   string
 	Reseau geoip.Reseau
 	Deja   int
+	// Reussie : une connexion SSH a réussi depuis cette adresse, sur cette
+	// machine (administrateurs seulement).
+	Reussie string
 }
 
 func (k *cacheBlocage) oublier() {
@@ -246,13 +254,32 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 		}
 	}
 	sures := len(noms)
-	if c.opt.Flux != nil && c.opt.Flux.Entrants != nil {
-		cs, err := c.opt.Flux.Entrants.Insistantes(ctx, t.Add(-time.Duration(r.Jours)*24*time.Hour), t, r.MinPareFeux, r.MinBlocages, maxBlocage+500)
+	// Connexions SSH ratées (SPEC § 328). Vues seulement là : en premier,
+	// l'adresse d'une connexion TCP ne s'invente pas. Jamais publiées sans
+	// confirmation : la ligne vient d'un journal.
+	debut := t.Add(-time.Duration(r.Jours) * unJour)
+	ssh := map[string]int{}
+	if c.opt.Flux != nil && c.opt.Flux.SSH != nil && r.MinSSH > 0 {
+		cs, err := c.opt.Flux.SSH.Insistantes(ctx, debut, r.MinSSH, maxBlocage, "")
 		if err != nil {
 			return listeCalculee{}, err
 		}
 		for _, x := range cs {
-			noms = append(noms, adresseProposee{IP: x.Nom, PareFeux: x.PareFeux, N: int(x.N)})
+			ssh[x.IP] = x.N
+			noms = append(noms, adresseProposee{IP: x.IP, SSH: x.N})
+		}
+	}
+	if c.opt.Flux != nil && c.opt.Flux.Entrants != nil {
+		cs, err := c.opt.Flux.Entrants.Insistantes(ctx, debut, t, r.MinPareFeux, r.MinBlocages, maxBlocage+500)
+		if err != nil {
+			return listeCalculee{}, err
+		}
+		for _, x := range cs {
+			n := adresseProposee{IP: x.Nom, PareFeux: x.PareFeux, N: int(x.N), SSH: ssh[x.Nom]}
+			if n.SSH > 0 { // vue des deux côtés : une seule ligne, celle des pare-feu
+				noms = slices.DeleteFunc(noms, func(y adresseProposee) bool { return y.IP == x.Nom && y.SSH > 0 })
+			}
+			noms = append(noms, n)
 		}
 	}
 	if len(noms) == 0 && len(r.Plages) == 0 {
@@ -288,8 +315,9 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 		reseaux.noter(a, x)
 		x.IP, x.Machine = a.String(), garde.annoncees[a]
 		switch {
-		case i >= sures && (!r.Auto || x.Machine != ""):
-			if len(out.Proposees) < maxProposees {
+		case i >= sures && (!r.Auto || x.Machine != "" || x.PareFeux == 0):
+			// Vues en SSH seulement : la moitié des places au plus.
+			if place := maxProposees; len(out.Proposees) < place && (x.PareFeux > 0 || len(out.Proposees) < place/2) {
 				out.Proposees = append(out.Proposees, x)
 			}
 		case len(out.Publiees) < maxBlocage:
@@ -480,6 +508,9 @@ func (c *Console) postBlocage(q *req) {
 		var errs []error
 		n.Actif, n.Auto = f.coche("actif"), f.coche("auto")
 		n.MinPareFeux, n.MinBlocages, n.Jours = f.entier("min_pare_feux", &errs), f.entier("min_blocages", &errs), f.entier("jours", &errs)
+		if q.r.PostForm.Has("min_ssh") {
+			n.MinSSH = f.entier("min_ssh", &errs)
+		}
 		if len(errs) > 0 {
 			c.retour(q, vers, errors.Join(errs...), "")
 			return

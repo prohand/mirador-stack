@@ -35,3 +35,15 @@ func (m *Magasin) Insistantes(ctx context.Context, debut, fin time.Time, minPF, 
 	}
 	return out, rows.Err()
 }
+
+// Adresse : blocages d'une seule adresse sur la période (recherche dans la
+// liste de blocage, SPEC § 328).
+func (m *Magasin) Adresse(ctx context.Context, ip string, debut, fin time.Time) (c Compte, err error) {
+	if m.opt.DB == nil {
+		return c, nil
+	}
+	c.Nom = ip
+	err = m.opt.DB.QueryRowContext(ctx, `SELECT count(DISTINCT b), coalesce(sum(n), 0) FROM heures
+		WHERE genre = 'i' AND a = ? AND heure >= ? AND heure < ?`, ip, debut.Unix()/3600*3600, fin.Unix()).Scan(&c.PareFeux, &c.N)
+	return c, err
+}
