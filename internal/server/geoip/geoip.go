@@ -311,6 +311,11 @@ func (b *Base) Tour(ctx context.Context, t time.Time, actif bool) {
 	if b.majLe.IsZero() {
 		// Premier essai 5 min après le démarrage (pas de pic au démarrage).
 		b.majLe = t.Add(-verifierToutes + 5*time.Minute)
+		if b.Reseaux && b.Taille() == 0 {
+			// Jamais téléchargée : au prochain tour (1 min). Sa vérification
+			// ne garde rien en mémoire (SPEC § 327).
+			b.majLe = t.Add(-verifierToutes)
+		}
 	}
 	if b.table != nil && t.Sub(b.vueLe) > dureeInutile {
 		b.table = nil // rendue au ramasse-miettes

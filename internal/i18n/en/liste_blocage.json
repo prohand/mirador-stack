@@ -64,5 +64,8 @@
   "🛡️ Liste de blocage : %d publiée(s), %d à confirmer": "🛡️ Blocklist: %d published, %d to confirm",
   ", %d paquets bloqués par vos VPS": ", %d packets blocked by your VPSs",
   "Déjà ajoutée.": "Already added.",
-  "Ajouter à la liste de blocage": "Add to the blocklist"
+  "Ajouter à la liste de blocage": "Add to the blocklist",
+  "Hébergeurs non affichés : « Pays des adresses (GéoIP) » est désactivé.": "Hosting providers not shown: “Country of addresses (GeoIP)” is off.",
+  "Hébergeurs : base en cours de téléchargement, une à deux minutes. Recharger la page ensuite.": "Hosting providers: database being downloaded, one to two minutes. Then reload the page.",
+  "Hébergeurs : téléchargement impossible": "Hosting providers: download failed"
 }

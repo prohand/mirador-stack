@@ -209,7 +209,7 @@ func (c *Console) postFonctions(q *req) {
 	case "geoip":
 		// « Télécharger maintenant » : fait par le serveur dans la minute.
 		if c.opt.GeoIP != nil && r.GeoIP {
-			c.opt.GeoIP.Demander()
+			c.demanderGeoIP()
 		}
 		c.retour(q, cheminFonctions+"#geoip-detail", nil, "téléchargement de la base GéoIP demandé (dans la minute)")
 	case "cve":
@@ -265,7 +265,7 @@ func (c *Console) suivreFonctions(ctx context.Context, avant, r ReglagesInterfac
 	var errs []error
 	if c.opt.GeoIP != nil && r.GeoIP != avant.GeoIP {
 		if r.GeoIP {
-			c.opt.GeoIP.Demander()
+			c.demanderGeoIP()
 		} else {
 			c.opt.GeoIP.Supprimer()
 		}
