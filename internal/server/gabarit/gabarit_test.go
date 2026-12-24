@@ -3,10 +3,11 @@
 package gabarit
 
 import (
+	"errors"
+	"runtime"
 	"strings"
 	"testing"
 	"text/template"
-	"time"
 )
 
 type essai struct {
@@ -69,16 +70,33 @@ func TestTravailBorne(t *testing.T) {
 		"boucle dans appel": `{{define "a"}}{{range 1000000000}}{{end}}{{end}}{{template "a" .}}`,
 		"compteur appelé":   `{{range 1000000000}}{{_compter -5000}}{{end}}`,
 	} {
-		g, err := Lire("m", txt, "missingkey=error", BudgetMessage, nil)
+		// Budget des règles : le plus petit, pour un essai court. Pas de limite
+		// de temps ici : elle dépendrait de la machine. C'est la raison de
+		// l'arrêt, et la mémoire demandée, qui comptent.
+		g, err := Lire("m", txt, "missingkey=error", BudgetRegle, nil)
 		if err != nil {
 			t.Fatalf("%s : %v", nom, err)
 		}
-		debut := time.Now()
-		if err := g.Rendre(perdu{}, donnees); err == nil {
-			t.Errorf("%s : accepté", nom)
+		var avant, apres runtime.MemStats
+		runtime.ReadMemStats(&avant)
+		err = g.Rendre(perdu{}, donnees)
+		runtime.ReadMemStats(&apres)
+		if !errors.Is(err, errBudget) && !errors.Is(err, errTexte) {
+			t.Errorf("%s : %v", nom, err)
 		}
-		if d := time.Since(debut); d > 5*time.Second {
-			t.Errorf("%s : %s", nom, d)
+		if o := apres.TotalAlloc - avant.TotalAlloc; o > 32<<20 {
+			t.Errorf("%s : %d Kio demandés", nom, o>>10)
 		}
+	}
+}
+
+// Mesure du pire cas d'un message (SPEC § 311).
+func BenchmarkBudgetMessage(b *testing.B) {
+	g, err := Lire("m", `{{range 1000000000}}{{end}}`, "missingkey=error", BudgetMessage, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	for b.Loop() {
+		_ = g.Rendre(perdu{}, donnees)
 	}
 }

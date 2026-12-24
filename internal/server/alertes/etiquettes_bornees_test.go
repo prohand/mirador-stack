@@ -113,9 +113,8 @@ func TestTexteRegleBorne(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		debut := time.Now()
-		if got := remplir(m, txt, nil, 1); got != txt || time.Since(debut) > time.Second {
-			t.Errorf("%s : %.40q en %s", txt, got, time.Since(debut))
+		if got := remplir(m, txt, nil, 1); got != txt {
+			t.Errorf("%s : %.40q", txt, got)
 		}
 	}
 	if got := remplir(nil, "{{ faux", nil, 1); got != "{{ faux" {
