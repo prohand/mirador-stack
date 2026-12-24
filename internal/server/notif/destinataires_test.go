@@ -162,3 +162,14 @@ func TestDestinatairesValidation(t *testing.T) {
 		t.Error("message système envoyé à un destinataire")
 	}
 }
+
+// Cause racine : retirée si elle cite une machine d'un autre site (SPEC § 316).
+func TestCausesParCible(t *testing.T) {
+	app := map[string][]string{"web1": {"site:lyon"}, "db1": {"site:paris"}}
+	m := &Message{Actives: []alertes.Alerte{{Etiquettes: labels.FromStrings("instance", "web1")}},
+		Causes: map[string]Cause{"a": {Texte: "x en boucle", machines: []string{"web1"}}, "b": {Texte: "db en boucle", Ligne: "secret", machines: []string{"web1", "db1"}}}}
+	s := m.pourCible("site:lyon", app)
+	if s == nil || len(s.Causes) != 1 || s.Causes["a"].Texte == "" || len(m.Causes) != 2 {
+		t.Errorf("%+v", s)
+	}
+}

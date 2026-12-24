@@ -85,7 +85,7 @@ func (c *Console) frise(ctx context.Context, lg i18n.Langue, periode string, t t
 	if p := perimetreDe(ctx); p != nil { // compte limité (SPEC § 176)
 		garde := as[:0]
 		for _, a := range as {
-			if p.voit(a.Machine()) {
+			if p.voitAlerte(&a) {
 				garde = append(garde, a)
 			}
 		}
@@ -212,7 +212,7 @@ func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Al
 		d.Graduations = append(d.Graduations, g.In(loc).Format("15:04"))
 		d.Grille = append(d.Grille, float64(g.Sub(debut))*1000/float64(duree))
 	}
-	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machines: c.nomsDe(nomActuel(c.anciensNoms(), a.Machine())), Activees: true, Limite: 50})
+	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machines: c.nomsDe(nomActuel(c.anciensNoms(), a.Machine())), Coupures: perimetreDe(ctx).coupuresVues(), Activees: true, Limite: 50})
 	if err != nil {
 		return d
 	}

@@ -601,12 +601,12 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 				http.Error(w, q.T("page non disponible pour un compte limité à un site ou à un groupe"), http.StatusForbidden)
 				return
 			}
-			ms, err := flotte.ListerMachines(r.Context(), c.db)
+			pr, err := c.perimetreDuCompte(r.Context(), p)
 			if err != nil {
 				http.Error(w, q.T("erreur interne"), http.StatusInternalServerError)
 				return
 			}
-			r = r.WithContext(avecPerimetre(r.Context(), nouveauPerimetre(p, ms)))
+			r = r.WithContext(avecPerimetre(r.Context(), pr))
 			q.r = r
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

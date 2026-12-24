@@ -35,7 +35,7 @@ type blocDernieresAlertes struct {
 // dernieresAlertes : f dit quel élément (machine, sonde, application,
 // conteneur) ; toutVoir : lien vers l'historique complet filtré.
 func (c *Console) dernieresAlertes(ctx context.Context, f alertes.Filtre, toutVoir string, t time.Time) *blocDernieresAlertes {
-	f.Activees, f.Limite = true, nbDernieresAlertes
+	f.Activees, f.Limite, f.Coupures = true, nbDernieresAlertes, perimetreDe(ctx).coupuresVues()
 	v := &blocDernieresAlertes{ToutVoir: toutVoir}
 	hs, err := alertes.HistoriqueFiltre(ctx, c.db, f)
 	if err != nil {

@@ -215,6 +215,18 @@ func (m *Message) pourCible(cible string, app map[string][]string) *Message {
 			}
 		}
 	}
+	// Cause racine qui cite un conteneur d'une machine hors de la cible (ou
+	// une ligne de ses logs) : retirée (SPEC § 316).
+	c.Causes = nil
+	for cle, x := range m.Causes {
+		if slices.ContainsFunc(x.machines, func(mach string) bool { return !slices.Contains(app[mach], cible) }) {
+			continue
+		}
+		if c.Causes == nil {
+			c.Causes = map[string]Cause{}
+		}
+		c.Causes[cle] = x
+	}
 	// Machines dépendantes tues : comptées pour tout le groupe, pas pour
 	// la cible ; la ligne n'aurait pas de sens ici.
 	c.Dependantes = 0

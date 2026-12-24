@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"mirador-stack/internal/server/notif"
@@ -107,22 +108,46 @@ func (c *Console) sitesInjoignables(ctx context.Context) []notif.SiteInjoignable
 	return out
 }
 
-// sourdinePermise : raison d'une alerte tue, sans le nom d'une machine hors
-// du périmètre. Les débuts de phrase sont ceux de notif.Sourdine.
+// sourdinePermise : raison d'une alerte tue, sans rien d'une machine hors du
+// périmètre. Les débuts de phrase sont ceux de notif.Sourdine ; une raison
+// qu'on ne connaît pas n'est pas montrée (SPEC § 316).
 func (p *perimetreReq) sourdinePermise(raison string) string {
-	if p == nil {
+	if p == nil || raison == "" {
 		return raison
 	}
-	if r, ok := strings.CutPrefix(raison, "dépendance : "); ok && !p.voit(strings.TrimSuffix(r, " en panne")) {
+	if r, ok := strings.CutPrefix(raison, "dépendance : "); ok {
+		if p.voit(strings.TrimSuffix(r, " en panne")) {
+			return raison
+		}
 		return "dépendance : une autre machine en panne"
 	}
 	if strings.HasPrefix(raison, "inhibée par ") {
 		i := strings.LastIndex(raison, "(")
-		if i < 0 || !p.voit(strings.TrimSuffix(raison[i+1:], ")")) {
-			return "inhibée par une autre alerte"
+		if i >= 0 && p.voit(strings.TrimSuffix(raison[i+1:], ")")) {
+			return raison
 		}
+		return "inhibée par une autre alerte"
 	}
-	return raison
+	if reste, ok := strings.CutPrefix(raison, "maintenance "); ok { // « maintenance 3 (machine:pve1) »
+		num, cible, _ := strings.Cut(reste, " (")
+		cible = strings.TrimSuffix(cible, ")")
+		if m, ok := strings.CutPrefix(cible, "machine:"); ok && p.voit(m) {
+			return raison
+		}
+		// Site ou groupe : celui de la machine en alerte, que le compte voit.
+		// Un sélecteur, lui, peut citer d'autres machines.
+		if strings.HasPrefix(cible, "site:") || strings.HasPrefix(cible, "groupe:") {
+			return raison
+		}
+		return "maintenance " + num
+	}
+	if _, err := strconv.Atoi(strings.TrimPrefix(raison, "silence ")); err == nil {
+		return raison
+	}
+	if strings.HasPrefix(raison, "impactée par ") {
+		return "impactée par une autre panne"
+	}
+	return "tue par un réglage"
 }
 
 // causePermise : « X en boucle → a, b en boucle aussi » cite des conteneurs

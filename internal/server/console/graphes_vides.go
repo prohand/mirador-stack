@@ -42,10 +42,13 @@ func (c *Console) expliquerVide(ctx context.Context, l i18n.Langue, rs []Requete
 	if v.Cause == alertes.VideInconnu {
 		return "", false
 	}
+	// Une machine hors du périmètre du compte n'est jamais nommée.
+	if !perimetreDe(ctx).voit(v.Machine) {
+		v.Machine = ""
+	}
 	// Machine muette depuis avant la période : c'est la vraie raison, même si
 	// une vieille valeur est encore lisible (« rien à signaler » serait faux).
-	// Une machine hors du périmètre du compte n'est jamais nommée.
-	if v.Machine != "" && perimetreDe(ctx).voit(v.Machine) {
+	if v.Machine != "" {
 		if vu := c.vuLe(ctx, v.Machine); vu > 0 && time.Unix(vu, 0).Before(debut) {
 			return i18n.Tf(l, "%s ne répond plus depuis le %s.", v.Machine, dateMsFR(vu*1000)), false
 		}

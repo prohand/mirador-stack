@@ -36,5 +36,8 @@
   "Windows : trafic anormal": "Windows: abnormal traffic",
   "dépendance : une autre machine en panne": "dependency: another machine is down",
   "inhibée par une autre alerte": "inhibited by another alert",
-  "muette %s": "silent for %s"
+  "muette %s": "silent for %s",
+  "tue par un réglage": "silenced by a setting",
+  "impactée par une autre panne": "impacted by another failure",
+  "un collecteur": "a collector"
 }

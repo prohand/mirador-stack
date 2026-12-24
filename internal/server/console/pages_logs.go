@@ -145,6 +145,17 @@ func (c *Console) chercherLogsOctets(ctx context.Context, r journaux.Requete, oc
 			}
 		}
 	}
+	// Compte limité : pas le nom d'un collecteur hors de son périmètre
+	// (page, direct et export, SPEC § 316).
+	if p := perimetreDe(ctx); p != nil {
+		for i := range res.Lignes {
+			if col := res.Lignes[i].Champs["collecteur"]; col != "" && !p.voit(col) {
+				ch := maps.Clone(res.Lignes[i].Champs)
+				delete(ch, "collecteur")
+				res.Lignes[i].Champs = ch
+			}
+		}
+	}
 	return res, err
 }
 
@@ -161,6 +172,7 @@ func (c *Console) chercherLogsOctets(ctx context.Context, r journaux.Requete, oc
 // vide). Les tables de la requête sont copiées (celles de l'appelant ne
 // changent pas).
 func (c *Console) requetePerimetre(r journaux.Requete, p *perimetreReq) (journaux.Requete, bool) {
+	r.Depuis = p.coupuresVues()
 	if h := r.Champs["host"]; h != "" {
 		return r, p.voit(h)
 	}

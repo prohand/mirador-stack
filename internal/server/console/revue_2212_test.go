@@ -331,6 +331,11 @@ func TestSourdinePermise(t *testing.T) {
 		"inhibée par AgentMuet (db)":     "inhibée par une autre alerte",
 		"maintenance 2 (site:paris)":     "maintenance 2 (site:paris)",
 		"inhibée par AgentMuet (db (x))": "inhibée par une autre alerte",
+		"maintenance 2 (machine:web1)":   "maintenance 2 (machine:web1)",
+		"maintenance 2 (machine:db)":     "maintenance 2",
+		`maintenance 2 ({host=~"db|x"})`: "maintenance 2",
+		"impactée par postgres, redis":   "impactée par une autre panne",
+		"autre raison (db)":              "tue par un réglage",
 	} {
 		if v := p.sourdinePermise(raison); v != attendu {
 			t.Errorf("%q → %q, attendu %q", raison, v, attendu)

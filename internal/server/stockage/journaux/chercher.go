@@ -31,6 +31,9 @@ type Requete struct {
 	Mots     string // mots entiers, tous présents, casse ignorée (rapide : filtre de Bloom)
 	Contient string // morceau de texte, casse ignorée (lit tous les blocs de la période)
 	Limite   int    // lignes renvoyées (défaut 500)
+	// Depuis : machine → lignes écrites jusqu'à cette date (ms) laissées de
+	// côté, pour cette recherche seulement (nom réutilisé, SPEC § 316).
+	Depuis map[string]int64
 }
 
 // Resultat : lignes les plus récentes d'abord.
@@ -89,6 +92,12 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 	m.muRemplace.RLock()
 	candidats, enCours := m.candidats(r)
 	filtre.masques = m.copieMasques()
+	for h, le := range r.Depuis {
+		if filtre.masques == nil {
+			filtre.masques = make(map[string]int64, len(r.Depuis))
+		}
+		filtre.masques[h] = max(filtre.masques[h], le)
+	}
 	// Le bloc pas encore écrit est cherché aussi (logs des 30 dernières secondes).
 	for i := range enCours {
 		if filtre.garde(&enCours[i]) {

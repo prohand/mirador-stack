@@ -659,9 +659,37 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 			if err := oublierParNom(ctx, tx, n); err != nil {
 				return err
 			}
+			// Nom réutilisé plus tard : voir CoupuresNoms.
+			if _, err := tx.ExecContext(ctx, `INSERT INTO noms_supprimes(nom, le) VALUES (?, ?)
+				ON CONFLICT (nom) DO UPDATE SET le = max(le, excluded.le)`, n, maintenant.UnixMilli()); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
+}
+
+// CoupuresNoms : noms de machines supprimées et date de leur suppression
+// (ms). Ce qui a été gardé sous ces noms avant cette date (métriques, logs,
+// alertes passées) appartient à l'ancienne machine : un compte limité à un
+// site ou à un groupe ne le voit pas, même si le nom resservait dans son
+// périmètre (SPEC § 316).
+func CoupuresNoms(ctx context.Context, db *sql.DB) (map[string]int64, error) {
+	rows, err := db.QueryContext(ctx, `SELECT nom, le FROM noms_supprimes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var nom string
+		var le int64
+		if err := rows.Scan(&nom, &le); err != nil {
+			return nil, err
+		}
+		out[nom] = le
+	}
+	return out, rows.Err()
 }
 
 // nomsAnciensDe : anciens noms de la machine (renommages).

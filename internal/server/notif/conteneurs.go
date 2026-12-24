@@ -656,6 +656,9 @@ type Cause struct {
 	// (le conteneur racine) et cette ligne, remplie avant l'envoi.
 	Machine, Conteneur string
 	Ligne              string
+	// machines : toutes celles citées (conteneurs et origine de la ligne),
+	// pour les destinataires d'un seul site (voir pourCible).
+	machines []string
 }
 
 // texteCause : phrase de la cause, dans la langue des messages.
@@ -670,7 +673,15 @@ func (rr *racineRegroupee) cause(l i18n.Langue) Cause {
 		}
 	}
 	liste := listeNoms(l, noms)
-	var c Cause
+	c := Cause{}
+	if rr.n.sonde == "" {
+		c.machines = append(c.machines, rr.n.c.machine)
+	}
+	for _, x := range ordre {
+		if !slices.Contains(c.machines, x.machine) {
+			c.machines = append(c.machines, x.machine)
+		}
+	}
 	if rr.n.sonde != "" {
 		c.Texte = i18n.Tf(l, "%s injoignable → %s en boucle", rr.nom, liste)
 		if len(rr.directs) > 0 {

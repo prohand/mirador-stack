@@ -84,7 +84,9 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 	// Compte limité (SPEC § 176) : seulement les machines de son périmètre,
 	// quelle que soit l'expression.
 	var limite *labels.Matcher
+	var coupures map[string]int64
 	if p := perimetreDe(ctx); p != nil {
+		coupures = p.coupuresVues()
 		m, vide, err := p.matcherNoms(q.anciens)
 		if err != nil {
 			return storage.ErrSeriesSet(err)
@@ -103,7 +105,7 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 		if limite != nil {
 			ms = append(ms, limite)
 		}
-		return q.Querier.Select(ctx, sortSeries, hints, ms...)
+		return couperSeries(q.Querier.Select(ctx, sortSeries, hints, ms...), coupures)
 	}
 	ms := make([]*labels.Matcher, 0, len(matchers))
 	for _, m := range matchers {
@@ -126,7 +128,7 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 	if limite != nil {
 		ms = append(ms, limite)
 	}
-	ss := q.Querier.Select(ctx, false, hints, ms...)
+	ss := couperSeries(q.Querier.Select(ctx, false, hints, ms...), coupures)
 	return q.renommer(ss)
 }
 
@@ -240,6 +242,59 @@ func (q *querierNoms) filtresPerimetre(ctx context.Context, matchers []*labels.M
 		return nil, vide, err
 	}
 	return append(append([]*labels.Matcher(nil), matchers...), m), false, nil
+}
+
+// couperSeries : séries d'une machine recréée sous le nom d'une machine
+// supprimée, sans les points d'avant la suppression (SPEC § 316).
+func couperSeries(ss storage.SeriesSet, coupures map[string]int64) storage.SeriesSet {
+	if len(coupures) == 0 {
+		return ss
+	}
+	return &seriesCoupees{SeriesSet: ss, coupures: coupures}
+}
+
+type seriesCoupees struct {
+	storage.SeriesSet
+	coupures map[string]int64
+}
+
+func (s *seriesCoupees) At() storage.Series {
+	x := s.SeriesSet.At()
+	if le := s.coupures[x.Labels().Get(etiquetteNom)]; le > 0 {
+		return serieDepuis{x, le}
+	}
+	return x
+}
+
+type serieDepuis struct {
+	storage.Series
+	debut int64
+}
+
+func (s serieDepuis) Iterator(it chunkenc.Iterator) chunkenc.Iterator {
+	if d, ok := it.(*lectureDepuis); ok {
+		it = d.Iterator // réemploi demandé par le moteur : l'itérateur du dessous
+	}
+	return &lectureDepuis{Iterator: s.Series.Iterator(it), debut: s.debut}
+}
+
+type lectureDepuis struct {
+	chunkenc.Iterator
+	debut   int64
+	avancee bool
+}
+
+func (l *lectureDepuis) Next() chunkenc.ValueType {
+	if !l.avancee {
+		l.avancee = true
+		return l.Iterator.Seek(l.debut)
+	}
+	return l.Iterator.Next()
+}
+
+func (l *lectureDepuis) Seek(t int64) chunkenc.ValueType {
+	l.avancee = true
+	return l.Iterator.Seek(max(t, l.debut))
 }
 
 type serieRenommee struct {

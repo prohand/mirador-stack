@@ -1129,6 +1129,13 @@ func (c *Console) pageMachine(q *req) {
 				d.Sondes.Sondes[i].Cible = essais.CibleSansSecret(d.Sondes.Sondes[i].Cible)
 			}
 		}
+		if d.Sondes != nil && perimetreDe(ctx) != nil {
+			// Collecteurs hors du périmètre : pas nommés (SPEC § 316).
+			for i := range d.Sondes.Sondes {
+				d.Sondes.Sondes[i].Depuis = perimetreDe(ctx).texteFaiteDepuis(q.l, d.Sondes.Sondes[i].Depuis)
+			}
+			d.Sondes.Depuis, d.Sondes.DepuisDefaut = nil, ""
+		}
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Element != nil && perimetreDe(ctx) != nil {
 			// Compte limité : pas de lien vers une machine hors de son
@@ -1196,7 +1203,7 @@ func (c *Console) pageMachine(q *req) {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
 	d.Frise = c.friseMachineL(ctx, m.Nom, d.Coupures, q.t, q.l)
-	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
+	d.PareFeu = c.pareFeuDe(ctx, q.l, m, d.RelevePar, q.t)
 	d.IPv6 = c.ipv6De(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un
 	// collecteur (NAS Synology en SNMP, contrôleur UniFi), sinon les courbes

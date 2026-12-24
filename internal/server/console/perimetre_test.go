@@ -200,8 +200,8 @@ func TestPerimetreMetriques(t *testing.T) {
 	source := avecNomsAnciens(db, b.c.anciensNoms, b.c.machinesRetirees)
 	b.c.lecteur = alertes.NouveauLecteur(source, nil)
 	ms := []flotte.InfoMachine{{Nom: "web1", Site: "paris"}, {Nom: "web2", Site: "lyon"}, {Nom: "db1", Site: "paris"}}
-	limite := avecPerimetre(context.Background(), nouveauPerimetre(auth.Perimetre{Sorte: auth.PerimetreSite, Valeurs: []string{"paris"}}, ms))
-	vide := avecPerimetre(context.Background(), nouveauPerimetre(auth.Perimetre{Sorte: auth.PerimetreSite, Valeurs: []string{"nulle-part"}}, ms))
+	limite := avecPerimetre(context.Background(), nouveauPerimetre(auth.Perimetre{Sorte: auth.PerimetreSite, Valeurs: []string{"paris"}}, ms, nil))
+	vide := avecPerimetre(context.Background(), nouveauPerimetre(auth.Perimetre{Sorte: auth.PerimetreSite, Valeurs: []string{"nulle-part"}}, ms, nil))
 	noms := func(es []alertes.Echantillon) string {
 		var out []string
 		for _, e := range es {
@@ -292,7 +292,7 @@ func BenchmarkPerimetre(b *testing.B) {
 	p := auth.Perimetre{Sorte: auth.PerimetreSite, Valeurs: []string{"site-1", "site-2"}}
 	b.ReportAllocs()
 	for b.Loop() {
-		pr := nouveauPerimetre(p, ms)
+		pr := nouveauPerimetre(p, ms, nil)
 		if _, _, err := pr.matcherNoms(nil); err != nil {
 			b.Fatal(err)
 		}

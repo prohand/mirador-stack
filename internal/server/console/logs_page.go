@@ -729,7 +729,11 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 	}
 	d.Histo = calculerHistogrammeL(q.l, ls, r.Debut, r.Fin, fuseau.Load())
 	if d.Vue == "groupes" {
-		d.Groupes = regrouperL(q.l, ls, d.Tri, r.Debut, r.Fin, c.opt.Motifs, q.t)
+		reg := c.opt.Motifs
+		if perimetreDe(q.r.Context()) != nil {
+			reg = nil // « vu pour la première fois » est compté sur tout le parc (SPEC § 316)
+		}
+		d.Groupes = regrouperL(q.l, ls, d.Tri, r.Debut, r.Fin, reg, q.t)
 		d.Apprentissage = c.opt.Motifs != nil && c.opt.Motifs.Apprentissage(q.t)
 	}
 	affichees := pageDeLogs(ls, d.Limite, res.Tronque)
