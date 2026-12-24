@@ -4627,7 +4627,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   marche encore : `/24` adresse par adresse, sans les `/64`).
 - RAM, CPU et disque : rien de mesurable en plus (pas mesuré sur le vrai serveur).
 
-## Liste de blocage : alerte, durées, hébergeurs, bilan (SPEC § 326) **[À valider]**
+## Liste de blocage : alerte, durées, hébergeurs, bilan (SPEC § 326) **[Validé le 24/12]**
 
 - Alerte si un VPS ne lit plus, durée au choix, nombre à confirmer sur l'onglet et
   dans le résumé, hébergeur de chaque adresse, paquets bloqués par VPS.

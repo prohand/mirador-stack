@@ -22379,7 +22379,7 @@ toutes les autres entrées.
 - **Tests** : `TestPlagesBlocage`, `TestLignesBlocageBornees` ; script essayé avec
   un vrai nftables.
 
-## 326. Liste de blocage : alerte, durées, à confirmer, hébergeurs, bilan (demande du 24/12) **[À valider]**
+## 326. Liste de blocage : alerte, durées, à confirmer, hébergeurs, bilan (demande du 24/12) **[Validé le 24/12]**
 
 - **Alerte « Liste de blocage plus lue »** (règle ListeBlocagePlusLue) : un
   lecteur habituel (4 lectures sur 30 min au moins) ne lit plus depuis 3 h, ou 4
