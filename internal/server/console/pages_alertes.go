@@ -215,6 +215,10 @@ type donneesAlerte struct {
 	Cause     []processusCause
 	CauseQuoi string
 	CauseLe   time.Time
+	// Conteneur : nom du conteneur dont parle l'alerte (titre) ; MemConteneur :
+	// sa mémoire et sa limite, à la place des processus (SPEC § 333).
+	Conteneur    string
+	MemConteneur *memoireConteneur
 	// VuToutDeSuite : pannes vues par l'agent autour du début (SPEC § 98) ;
 	// TextesVus : leur texte, dans la langue de la page.
 	// ChangementsAvant : changements de la machine dans les 24 h avant le
@@ -318,7 +322,18 @@ func (c *Console) pageAlerte(q *req) {
 		d.Raison = c.lecteur.RaisonAlerte(q.r.Context(), &a, q.t)
 	}
 	if c.lecteur != nil { // l'expression de la règle, et son nom (règle supprimée depuis)
-		d.Cause, d.CauseQuoi, d.CauseLe = c.causeProbable(q.r.Context(), d.Machine, exprRegle+" "+a.Regle, a.Debut)
+		expr := exprRegle + " " + a.Regle
+		if ct := conteneurDeLAlerte(a.Etiquettes, expr); ct != nil {
+			d.Conteneur = ct.nom
+			if regleMemoire(expr) {
+				d.MemConteneur = c.memoireDuConteneur(q.r.Context(), d.Machine, *ct, a.Debut, d.EnCours, q.t)
+			}
+		}
+		// Mémoire d'un conteneur, rapportée à sa propre limite : les plus gros
+		// processus de toute la machine n'y sont pour rien (SPEC § 333).
+		if d.Conteneur == "" || !regleMemoire(expr) {
+			d.Cause, d.CauseQuoi, d.CauseLe = c.causeProbable(q.r.Context(), d.Machine, expr, a.Debut)
+		}
 	}
 	if d.Machine != "" && !a.Debut.IsZero() {
 		d.ChangementsAvant = c.changementsAvantAlerte(q.r.Context(), d.Machine, a.Debut, q.l)
@@ -736,9 +751,9 @@ func (c *Console) causeProbable(ctx context.Context, machine, expr string, debut
 	e := strings.ToLower(expr)
 	serie, quoi := "", ""
 	switch {
-	case strings.Contains(e, "cpu") || strings.Contains(e, "load") || strings.Contains(e, "charge"):
+	case regleProcesseur(e):
 		serie, quoi = "mirador_processus_cpu_pourcent", "CPU"
-	case strings.Contains(e, "mem") || strings.Contains(e, "mém") || strings.Contains(e, "oom") || strings.Contains(e, "swap"):
+	case regleMemoire(e):
 		serie, quoi = "mirador_processus_memoire_octets", "mémoire"
 	default:
 		return nil, "", time.Time{}

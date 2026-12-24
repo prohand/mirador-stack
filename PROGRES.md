@@ -4679,6 +4679,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Serveur **et** collecteur à mettre à jour. Coût : deux séries de plus par NAS.
 - Pas essayé sur un vrai NAS : à confirmer après la mise à jour du collecteur.
 
+## Page d'une alerte : le conteneur en cause (SPEC § 333) **[À valider]**
+
+- Nom du conteneur dans le titre. Alerte de mémoire : sa mémoire et sa limite à la
+  place des plus gros processus de la machine (Docker et LXC de Proxmox).
+- Seul le serveur est à mettre à jour. Coût : six petites lectures au plus à
+  l'ouverture de la page.
+- Relevé du 24/12 (`docker stats`), à l'origine de l'alerte : mirador-server à
+  **292,6 Mio sur 300** (97,5 %, objectif < 256 Mio **dépassé**), 41,1 Go lus sur
+  le disque. Piste : plus assez de place pour les fichiers de la base de mesures,
+  relus sans cesse. Essai conseillé : `mem_limit` à 512m, `GOMEMLIMIT` inchangé.
+  À mesurer après un jour (mémoire, disque, CPU) avant de changer les valeurs
+  conseillées.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

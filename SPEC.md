@@ -22524,3 +22524,23 @@ toutes les autres entrées.
 - **Menaces** : valeur envoyée par l'équipement ; infinie ou « pas un nombre » :
   jetée, comme les autres.
 - **Tests** : `TestReleveSynology` (charges), `TestTableauSynologyOnduleur`.
+
+## 333. Page d'une alerte : le conteneur en cause (retour du 24/12) **[À valider]**
+
+- **Constat** : alerte « conteneur mémoire saturée » : le titre ne nommait pas le
+  conteneur, et « Cause probable » listait les plus gros processus de toute la
+  machine. L'alerte compare pourtant la mémoire du conteneur à **sa propre** limite.
+- **Changement** :
+  - le nom du conteneur est dans le titre, pour toute alerte sur un conteneur ;
+  - alerte de mémoire (saturée, tué par manque de mémoire) : carte « Conteneur en
+    cause » à la place des processus : mémoire et limite au plus haut de l'heure
+    d'avant, au début de l'alerte et maintenant, avec un lien vers sa fiche ;
+  - même chose pour un conteneur LXC de Proxmox (sans lien, il n'a pas de fiche) ;
+  - les alertes de mémoire ou de CPU d'une machine gardent la liste des processus.
+- **Écarté** : lister les processus du conteneur. L'agent n'envoie que les plus gros
+  de la machine, avec un identifiant court et pas le nom du conteneur.
+- **Coût** : six petites lectures au plus à l'ouverture d'une telle alerte. Rien sur
+  l'agent, rien en base.
+- **Menaces** : noms de conteneurs échappés dans les requêtes et dans la page ; un
+  compte limité ne lit que ses machines, comme avant.
+- **Tests** : `TestAlerteMemoireConteneur`, `TestConteneurDeLAlerte`.
