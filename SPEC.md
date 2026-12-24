@@ -22126,7 +22126,7 @@ toutes les autres entrées.
 - **Tests** : `TestEtiquettesFabriquees`, `TestEtiquettesFabriqueesReelles`,
   `TestPlageCompteValeurs`, `TestLegendeBornee`, `TestCacheRequetesOctets`.
 
-## 313. Secrets : ni dans l'audit, ni dans les textes gardés (revue du 24/12) **[À valider]**
+## 313. Secrets : ni dans l'audit, ni dans les textes gardés (revue du 24/12) **[Validé le 24/12]**
 
 - **Audit** : plus de sujet ntfy, ni de secret de la connexion unique (même
   chiffré), ni de secret de collecteur. Ce qui y était déjà est masqué une fois,
@@ -22142,7 +22142,7 @@ toutes les autres entrées.
 - **Tests** : `TestNettoyerAudit`, `TestSecretOIDCAutreFournisseur`,
   `TestConfigEnClair`, `TestMasquerAlertes`.
 
-## 314. Comptes, sessions et enrôlement (revue du 24/12) **[À valider]**
+## 314. Comptes, sessions et enrôlement (revue du 24/12) **[Validé le 24/12]**
 
 - **Tables en mémoire pleines** (essais de connexion, codes en attente, connexion
   unique) : le réseau qui y prend le plus de places en rend une. Avant, tout le
@@ -22162,7 +22162,7 @@ toutes les autres entrées.
 - **Tests** : `TestNomsInconnusDebord`, `TestSessionsConfiance314`,
   `TestJetonDejaUtilise`, `TestRenouvellementDejaRemplace`, `TestAuditWebhookBorne`.
 
-## 315. Code 2FA demandé sur les actions oubliées (revue du 24/12) **[À valider]**
+## 315. Code 2FA demandé sur les actions oubliées (revue du 24/12) **[Validé le 24/12]**
 
 - Le code (ou le mode administration) est maintenant demandé aussi pour :
   - approuver des machines, changer leur site ou leur groupe, renommer un site ;
@@ -22180,7 +22180,7 @@ toutes les autres entrées.
 - **Menaces** : session laissée ouverte sur un poste.
 - **Tests** : `TestCodesDemandes`, `TestApprouverToutMontrees`.
 
-## 316. Comptes limités à un site ou à un groupe (revue du 24/12) **[À valider]**
+## 316. Comptes limités à un site ou à un groupe (revue du 24/12) **[Validé le 24/12]**
 
 - **Nom de machine qui ressert** : un compte limité ne voit que ce qui date d'après
   la suppression de l'ancienne machine (métriques, logs, alertes, changements).
@@ -22195,7 +22195,7 @@ toutes les autres entrées.
 - **Menaces** : compte limité qui voit plus que son site.
 - **Tests** : `TestNomReutilise`, `TestFluxPerimetreChange`, `TestCausesParCible`.
 
-## 317. Places par compte et caches partagés (revue du 24/12) **[À valider]**
+## 317. Places par compte et caches partagés (revue du 24/12) **[Validé le 24/12]**
 
 - **Un compte ne prend jamais toutes les places** : lectures de métriques et
   recherches de logs, 3 en tout et 2 par compte ; pages en direct, la moitié au
@@ -22215,7 +22215,7 @@ toutes les autres entrées.
   `TestComparerInconnu`, `TestListeBlocageLectureRatee`, `TestHeurePasPerdue`,
   `TestEnvoyerBinaire`.
 
-## 318. Une machine n'arrête pas le suivi du parc (revue du 24/12) **[À valider]**
+## 318. Une machine n'arrête pas le suivi du parc (revue du 24/12) **[Validé le 24/12]**
 
 - **Failles, paquets, changements, adresses IP, conteneurs** : une machine qui
   envoie beaucoup n'empêche plus la lecture des autres. 200 paquets au plus par
@@ -22231,7 +22231,7 @@ toutes les autres entrées.
 - **Tests** : `TestParMachine`, `TestPartager`, `TestPartOrigine`,
   `TestQuotasSondesConfiees`.
 
-## 319. Une machine ne parle que pour elle (revue du 24/12) **[À valider]**
+## 319. Une machine ne parle que pour elle (revue du 24/12) **[Validé le 24/12]**
 
 - **Relevés de collecteur** (sondes, DHCP, ping des adresses IP, UniFi) : refusés
   s'ils viennent d'un agent. L'accueil ne compte que la sonde faite par la bonne
@@ -22251,7 +22251,7 @@ toutes les autres entrées.
 - **Tests** : `TestSondeActuelle`, `TestSeriesEtTextesDesMachines`, `TestSiteAlerte`,
   `TestCopieEnRetardSurUnServeur`, `TestBlocageAdresseAnnoncee`, `TestChoisirSite`.
 
-## 320. Fichiers, messages et connexions sortantes (revue du 24/12) **[À valider]**
+## 320. Fichiers, messages et connexions sortantes (revue du 24/12) **[Validé le 24/12]**
 
 - **Exports CSV** : une valeur n'est jamais lue comme une formule, même après un
   séparateur.

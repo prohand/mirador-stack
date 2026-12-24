@@ -4584,7 +4584,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   et les résultats gardés en mémoire. Règles et tableaux livrés : inchangés.
 - RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
 
-## Petites corrections de la revue (SPEC § 313 à § 320) **[À valider]**
+## Petites corrections de la revue (SPEC § 313 à § 320) **[Validé le 24/12]**
 
 - **129 points de gravité basse** repris un par un, en 8 groupes : secrets, comptes
   et sessions, codes 2FA, comptes limités, places par compte, une machine n'arrête
