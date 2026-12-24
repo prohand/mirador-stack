@@ -22118,7 +22118,9 @@ toutes les autres entrées.
 - **Légendes** : 512 octets au plus, puis « … ».
 - **Résultats gardés 20 s** : 32 Mio au plus en tout, en plus des 400 entrées.
 - Règles et tableaux livrés avec mirador : aucun changement.
-- Une règle à vous qui dépasserait ces limites serait refusée, avec un message.
+- Une règle écrite à la main qui dépasse ces limites est refusée à
+  l'enregistrement, avec un message. **Déjà enregistrée, elle ne serait plus
+  évaluée** (erreur dans le journal du serveur). C'est très improbable.
 - **Coût** : un parcours de plus de l'expression (quelques microsecondes).
 - **Menaces** : tableau importé qui remplit la mémoire du serveur.
 - **Tests** : `TestEtiquettesFabriquees`, `TestEtiquettesFabriqueesReelles`,

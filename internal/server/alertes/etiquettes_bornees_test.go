@@ -29,6 +29,7 @@ func TestEtiquettesFabriquees(t *testing.T) {
 		`m * on (instance) group_left (nom, site) label_replace(infos, "nom", "$1", "name", "(.*)")`,
 		`count_values("version", m)`,
 		`absent(m{instance="nas", job="node"})`,
+		`absent(m{instance=~"` + long + `"})`, // un filtre « =~ » n'est pas recopié
 		`sum by (instance) (rate(m[5m])) or label_replace(vector(0), "instance", "aucun", "", "")`,
 		imbriquer("m", "$1", 20),
 	} {

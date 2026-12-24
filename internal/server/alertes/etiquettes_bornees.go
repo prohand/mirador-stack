@@ -8,6 +8,7 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
 )
 
@@ -203,7 +204,7 @@ func fonctionFabrique(x *parser.Call, sousRequete bool) (fabriquees, error) {
 		parser.Inspect(x, func(n parser.Node, _ []parser.Node) error {
 			if vs, ok := n.(*parser.VectorSelector); ok {
 				for _, m := range vs.LabelMatchers {
-					if m.Name != "__name__" {
+					if m.Name != "__name__" && m.Type == labels.MatchEqual {
 						f[m.Name] = tailleEtq{texte: len(m.Value)}
 					}
 				}
