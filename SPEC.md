@@ -22284,3 +22284,21 @@ toutes les autres entrées.
   `TestImporterBorne`, `TestModelePersoControles`, `TestFichierFabrique`,
   `TestSSHConnueRetireeAlerteEncore`, `TestCoupuresDejaNoteesEtNomsReserves`,
   `TestRetardNEffacePas`, `TestClientLAN`.
+
+## 321. Liste de blocage : ports publiés par Docker (demande du 24/12) **[À valider]**
+
+- Le script des VPS ne protégeait que les services du VPS lui-même (chaîne `input`).
+  Le trafic vers un port publié par Docker traverse le serveur (`forward`) : une
+  adresse de la liste passait encore.
+- La table `inet mirador_blocage` a une deuxième chaîne, `transit` (`forward`), avec
+  les mêmes adresses. Toujours sa propre table : ni les règles de l'utilisateur, ni
+  celles de Docker ne sont modifiées.
+- Même choix que les commandes nftables de Trafic web › Requêtes HTTP.
+- **À faire** : relancer le script sur chaque VPS où il est déjà installé.
+- **Coût** : une recherche dans un ensemble nftables par paquet qui traverse le VPS.
+  Rien sur le serveur mirador.
+- **Menaces** : adresse bloquée qui atteint quand même un conteneur. Une adresse
+  bloquée par erreur est maintenant coupée aussi vers les conteneurs : les adresses
+  des machines et « Jamais bloquées » restent écartées de la liste.
+- **Tests** : `TestScriptBlocageChaines` ; essai réel avec trois réseaux simulés et
+  une redirection de port comme celle de Docker.

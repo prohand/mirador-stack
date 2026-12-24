@@ -247,7 +247,7 @@
   "L'adresse ne fait qu'une chose : noter « la tâche a tourné ». Pas de connexion ni d'autre droit. Synology : Panneau de configuration › Planificateur de tâches › « Script défini par l'utilisateur », ajouter la ligne curl à la fin du script.": "The address does only one thing: record \"the task ran\". No login and no other right. Synology: Control Panel › Task Scheduler › \"User-defined script\", add the curl line at the end of the script.",
   "L'explorateur est désactivé. Un administrateur peut l'activer dans": "The explorer is disabled. An administrator can turn it on in",
   "Le direct demande JavaScript ; la période 15 min fonctionne sans.": "Live mode needs JavaScript; the 15 min period works without it.",
-  "Le script crée sa propre table nftables « inet mirador_blocage » et une minuterie (15 min) ; il ne touche à rien d'autre. Désinstaller :": "The script creates its own nftables table \"inet mirador_blocage\" and a timer (15 min); it touches nothing else. Uninstall:",
+  "Le script protège les services du VPS et les ports publiés par Docker. Il crée sa propre table nftables « inet mirador_blocage » et une minuterie (15 min) ; il ne touche à rien d'autre. Désinstaller :": "The script protects the services of the VPS and the ports published by Docker. It creates its own nftables table \"inet mirador_blocage\" and a timer (15 min); it touches nothing else. Uninstall:",
   "Le trafic des conteneurs nécessite l'agent %s (ou plus récent) sur les machines Docker.": "Container traffic needs agent %s (or newer) on the Docker machines.",
   "Les %d dans le schéma": "All %d in the diagram",
   "Les %d plus hautes seulement : filtrer la requête pour voir les autres.": "Only the %d highest: filter the query to see the others.",
