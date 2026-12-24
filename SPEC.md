@@ -22285,7 +22285,7 @@ toutes les autres entrées.
   `TestSSHConnueRetireeAlerteEncore`, `TestCoupuresDejaNoteesEtNomsReserves`,
   `TestRetardNEffacePas`, `TestClientLAN`.
 
-## 321. Liste de blocage : ports publiés par Docker (demande du 24/12) **[À valider]**
+## 321. Liste de blocage : ports publiés par Docker (demande du 24/12) **[Validé le 24/12]**
 
 - Le script des VPS ne protégeait que les services du VPS lui-même (chaîne `input`).
   Le trafic vers un port publié par Docker traverse le serveur (`forward`) : une

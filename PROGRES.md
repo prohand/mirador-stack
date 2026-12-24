@@ -4600,7 +4600,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   - `docker-compose.yml` a une taille de journal en plus : à recopier.
 - RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
 
-## Liste de blocage : ports publiés par Docker (SPEC § 321) **[À valider]**
+## Liste de blocage : ports publiés par Docker (SPEC § 321) **[Validé le 24/12]**
 
 - Le script des VPS bloque aussi les adresses vers les conteneurs Docker.
 - Demande un nouveau serveur, puis de relancer le script sur les VPS qui l'ont déjà.
