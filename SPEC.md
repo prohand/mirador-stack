@@ -22569,3 +22569,32 @@ toutes les autres entrées.
   compte limité ne compte que ses machines.
 - **Tests** : `TestCompterCommeChercher` (mêmes nombres que la recherche, 8 jeux de
   filtres), `TestCompterCoupe`, `TestHistogrammeLogsTouteLaPeriode`, périmètre.
+
+## 335. Santé de mirador : services manquants (retour du 24/12) **[À valider]**
+
+- **Constat** : la page datait surtout du 22/11. Les services ajoutés depuis n'y
+  étaient pas, et certaines pannes ne se voyaient pas : écriture impossible,
+  heartbeat en échec, conteneur trop petit (cas du 24/12 : 41 Go relus du disque).
+- **Carte Serveur, lignes ajoutées** :
+  - mémoire du conteneur : utilisée, limite, part de fichiers, relus du disque en 1 h ;
+  - flux bloqués, liste de blocage (lecteurs en retard, sondes HetrixTools),
+    webhooks entrants, adresses IP (IPAM) ;
+  - ce que le serveur va chercher dehors : bases des pays et des hébergeurs, failles
+    (OSV.dev), expiration des noms de domaine.
+- **Carte Serveur, lignes complétées** : écriture en panne (métriques et logs), lignes
+  de logs perdues, blocs abîmés, heartbeat en échec, notifications en attente.
+- **Carte d'un collecteur** : NetFlow, exporteurs Prometheus, cartes de gestion, hôtes
+  VMware, serveurs de sauvegarde. Leur état est celui de l'onglet « Collecte ».
+- **À regarder** :
+  - mémoire propre du conteneur à 85 % de la limite, ou 1 Go de fichiers relus en
+    1 h (pas jugé la première heure). Ce second seuil est un choix de départ, à revoir
+    avec des mesures réelles ;
+  - téléchargement ou relevé qui échoue de façon durable, pas au premier essai raté.
+- Un service pas activé reste dans la ligne repliée « pas utilisés ».
+- **Coût** : trois séries de plus par minute (lecture de deux petits fichiers du
+  noyau). À l'ouverture : une dizaine de lectures en base ou en mémoire ; page servie
+  en 12 à 31 ms sur la démonstration.
+- **Menaces** : page en lecture seule, comme avant. Aucune demande vers l'extérieur.
+  L'adresse du heartbeat, secrète, n'est jamais dans le message d'erreur.
+- **Tests** : `TestSanteMemoireConteneur`, `TestSanteAutresServices`,
+  `TestSanteLignesReleves`, `TestSanteNetFlowResumesRefuses`, `TestLireMemoireConteneur`.

@@ -409,6 +409,13 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	if l := charge.LimiteConteneur(); l > 0 {
 		ajout("mirador_go_limite_conteneur_octets", float64(l))
 	}
+	// Mémoire du conteneur (SPEC § 335) : part que le noyau peut reprendre,
+	// fichiers relus du disque faute de place.
+	if m, ok := charge.LireMemoireConteneur(); ok {
+		ajout("mirador_conteneur_memoire_octets", float64(m.Utilisee))
+		ajout("mirador_conteneur_memoire_fichiers_octets", float64(m.Fichiers))
+		ajout("mirador_conteneur_relectures_octets_total", float64(m.Relectures))
+	}
 	for p, nom := range charge.Noms {
 		ajout("mirador_serveur_temps_secondes_total", charge.Cumul(charge.Partie(p)).Seconds(), "partie", nom)
 	}

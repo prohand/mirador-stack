@@ -4702,6 +4702,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   0,45 s, 9,6 Mo passagers. Arrêt à 3 s.
 - Seul le serveur est à mettre à jour.
 
+## Santé de mirador : services manquants (SPEC § 335) **[À valider]**
+
+- 8 lignes ajoutées pour le serveur, 5 par collecteur. Pannes d'écriture et heartbeat en
+  échec signalés.
+- Mesure (démonstration) : page servie en 12 à 31 ms ; trois séries internes de plus.
+- Seul le serveur est à mettre à jour.
+- Pas vérifié sur un vrai conteneur : la ligne « Mémoire du conteneur » (essais avec des
+  fichiers simulés). Seuil de relecture (1 Go en 1 h) à revoir avec des mesures réelles.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
