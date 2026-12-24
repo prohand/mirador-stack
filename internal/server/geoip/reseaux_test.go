@@ -31,8 +31,15 @@ func TestNomsReseaux(t *testing.T) {
 	if r := b.NomsReseaux([]netip.Addr{a("1.0.5.9")}); len(r) != 0 {
 		t.Errorf("sans base : %v", r)
 	}
-	if err := b.MettreAJour(context.Background(), time.Now()); err != nil {
-		t.Fatal(err)
+	// Jamais téléchargée : dès le deuxième tour, une minute après le démarrage.
+	t0 := time.Now()
+	b.Tour(context.Background(), t0, true)
+	if appels != 0 {
+		t.Fatal("téléchargement au démarrage")
+	}
+	b.Tour(context.Background(), t0.Add(time.Minute), true)
+	if appels != 1 || b.Taille() == 0 {
+		t.Fatalf("après 1 min : %d appel(s), %d octets", appels, b.Taille())
 	}
 	r := b.NomsReseaux([]netip.Addr{a("2001:db8:0:1::7"), a("203.0.113.200"), a("1.0.5.9"), a("::ffff:203.0.113.4"), a("0.0.0.1"), a("2a00::1"), {}})
 	if r[a("1.0.5.9")] != (Reseau{1005, `Reseau "5", Inc.`}) || r[a("203.0.113.4")].Nom != "Moitie" || r[a("2001:db8:0:1::7")].AS != 64501 {

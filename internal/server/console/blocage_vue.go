@@ -57,7 +57,7 @@ type vueBlocage struct {
 	Plages       []plageProposee   // à confirmer (SPEC § 325)
 	NbPlages     int               // publiées
 	NbTout       int               // adresses et plages publiées
-	AvecReseaux  bool              // noms des réseaux connus (base DB-IP)
+	Reseaux      etatReseaux       // base des hébergeurs (SPEC § 327)
 	Protegees    []protegeeVue
 }
 
@@ -224,7 +224,8 @@ func (c *Console) baseBlocage(q *req) (base string, parAgents bool) {
 // nommerReseaux : hébergeur ou fournisseur d'accès de chaque adresse montrée
 // (SPEC § 326), pour savoir si bloquer toute une plage est risqué.
 func (c *Console) nommerReseaux(v *vueBlocage) {
-	if c.opt.Reseaux == nil {
+	v.Reseaux = c.etatReseaux()
+	if !v.Reseaux.Prete {
 		return
 	}
 	adresse := func(s string) netip.Addr {
@@ -257,7 +258,36 @@ func (c *Console) nommerReseaux(v *vueBlocage) {
 	for i := range v.Publiees {
 		v.Publiees[i].Reseau = noms[adresse(v.Publiees[i].IP)]
 	}
-	v.AvecReseaux = len(noms) > 0
+}
+
+// etatReseaux : pourquoi les hébergeurs sont montrés, ou pas (SPEC § 327).
+type etatReseaux struct {
+	Prete, Coupee, Attente bool
+	Erreur                 string
+}
+
+func (c *Console) etatReseaux() (e etatReseaux) {
+	switch {
+	case c.opt.Reseaux == nil || !c.lireBlocage(context.Background()).Actif:
+		return e
+	case !c.GeoIPActive():
+		e.Coupee = true
+		return e
+	}
+	_, _, e.Erreur = c.opt.Reseaux.Etat()
+	e.Prete = c.opt.Reseaux.Taille() > 0
+	e.Attente = !e.Prete && e.Erreur == ""
+	return e
+}
+
+// demanderGeoIP : les bases DB-IP utiles, téléchargées dans la minute.
+func (c *Console) demanderGeoIP() {
+	if c.opt.GeoIP != nil {
+		c.opt.GeoIP.Demander()
+	}
+	if c.opt.Reseaux != nil && c.ReseauxActifs() {
+		c.opt.Reseaux.Demander()
+	}
 }
 
 // ReseauxActifs : base des noms de réseaux utile (liste publiée, et bases

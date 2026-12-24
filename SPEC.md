@@ -22403,3 +22403,15 @@ toutes les autres entrées.
   vérifiée avant de remplacer l'ancienne.
 - **Tests** : `TestLecteursBlocage`, `TestDureeBlocage`, `TestNomsReseaux` ; compteurs
   essayés avec un vrai nftables.
+
+## 327. Hébergeurs : téléchargement plus tôt, état écrit (demande du 24/12) **[Validé le 24/12]**
+
+- **Vu chez l'utilisateur** : après la mise à jour en 0.26.0, aucun nom d'hébergeur,
+  et rien sur la page pour dire pourquoi. La base n'était demandée que 5 à 6 min
+  après le démarrage, et un échec n'était écrit que dans le journal.
+- **Maintenant** : base jamais téléchargée, demandée 1 min après le démarrage.
+- **La page dit pourquoi** les noms manquent : réglage GéoIP coupé, téléchargement
+  en cours, ou erreur. « Télécharger maintenant » (Réglages › Fonctions) demande
+  aussi cette base.
+- **Coût** : aucun de plus. **Menaces** : inchangées (§ 326).
+- **Tests** : `TestEtatReseauxBlocage`, `TestNomsReseaux`.
