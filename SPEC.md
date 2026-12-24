@@ -22342,3 +22342,39 @@ toutes les autres entrées.
   et des machines cachées aux comptes en lecture.
 - **Tests** : `TestListeBlocage`, `TestLireExclus`, `TestLecteursBlocage` ; page
   vérifiée dans les sept apparences, de jour et de nuit, à 390, 768, 1024 et 1400 px.
+
+## 324. Liste de blocage lue sur l'adresse des agents (demande du 24/12) **[À valider]**
+
+- **Pourquoi** : derrière un proxy avec page de connexion (Pangolin), la liste
+  sur l'interface répondait 401 aux VPS. Il fallait ouvrir un chemin de l'interface.
+- **Maintenant** : la liste et le script sont aussi servis sur l'adresse des
+  agents, sous `/api/agent/blocklist/`. Ce chemin passe déjà les proxys inverses.
+- La page donne cette adresse dès que l'adresse d'ingestion est réglée. Sinon,
+  l'interface, comme avant. Une ancienne adresse de lecture marche encore.
+- **Coût** : aucun.
+- **Menaces** : même contrôle qu'avant (jeton comparé par son empreinte, limite
+  d'appels par adresse, lecture seule). Rien d'autre de l'interface n'est servi
+  sur l'adresse des agents.
+- **Tests** : `TestDemarrerArreter`, `TestBlocageParAgents`.
+
+## 325. Liste de blocage : plages proposées (demande du 24/12) **[À valider]**
+
+- **Proposée** dès 3 adresses insistantes du même `/24` (IPv4) ou `/64` (IPv6) :
+  20 au plus, les plus bloquées d'abord. Bloquée 7 jours, 100 plages au plus.
+- **Toujours à confirmer**, même avec « Publier sans confirmation » : une plage
+  bloque aussi des voisins.
+- **Jamais** proposée, acceptée ni publiée si elle touche une adresse protégée,
+  un résolveur public, le réseau local ou la traduction IPv6 vers IPv4. Une
+  adresse protégée après coup retire la plage de la liste.
+- Une adresse dans une plage publiée n'est plus proposée ni publiée à part.
+- **Anciens scripts** : ils refuseraient toute la liste à la vue d'un réseau. Le
+  nouveau script demande donc les plages (`?plages=1`). Sans cela, un `/24` est
+  écrit adresse par adresse, dans la limite de 4 900 lignes, et un `/64` est
+  laissé de côté.
+- Le nouveau script refuse un réseau plus large que `/24` ou `/64`.
+- **Coût** : calcul en mémoire avec la liste (toutes les 10 min au plus), rien de
+  plus lu sur le disque.
+- **Menaces** : adresses sources inventées pour faire bloquer un réseau innocent :
+  confirmation obligatoire, taille bornée des deux côtés.
+- **Tests** : `TestPlagesBlocage`, `TestLignesBlocageBornees` ; script essayé avec
+  un vrai nftables.
