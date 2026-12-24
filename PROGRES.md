@@ -4702,7 +4702,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   0,45 s, 9,6 Mo passagers. Arrêt à 3 s.
 - Seul le serveur est à mettre à jour.
 
-## Santé de mirador : services manquants (SPEC § 335) **[À valider]**
+## Santé de mirador : services manquants (SPEC § 335) **[Validé le 24/12]**
 
 - 8 lignes ajoutées pour le serveur, 5 par collecteur. Pannes d'écriture et heartbeat en
   échec signalés.

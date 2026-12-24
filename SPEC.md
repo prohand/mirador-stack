@@ -22570,7 +22570,7 @@ toutes les autres entrées.
 - **Tests** : `TestCompterCommeChercher` (mêmes nombres que la recherche, 8 jeux de
   filtres), `TestCompterCoupe`, `TestHistogrammeLogsTouteLaPeriode`, périmètre.
 
-## 335. Santé de mirador : services manquants (retour du 24/12) **[À valider]**
+## 335. Santé de mirador : services manquants (retour du 24/12) **[Validé le 24/12]**
 
 - **Constat** : la page datait surtout du 22/11. Les services ajoutés depuis n'y
   étaient pas, et certaines pannes ne se voyaient pas : écriture impossible,
