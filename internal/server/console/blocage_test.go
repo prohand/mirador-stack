@@ -202,3 +202,20 @@ func TestListeBlocageSansZone(t *testing.T) {
 		}
 	}
 }
+
+// Script des VPS (SPEC § 321) : la table filtre ce qui arrive au serveur et
+// ce qui le traverse (ports publiés par Docker), avec les mêmes adresses.
+func TestScriptBlocageChaines(t *testing.T) {
+	s := string(statiques["/static/mirador-blocage.sh"].brut)
+	for _, crochet := range []string{"input", "forward"} {
+		_, suite, ok := strings.Cut(s, "hook "+crochet+" priority -10; policy accept;")
+		if !ok {
+			t.Errorf("chaîne %s absente", crochet)
+			continue
+		}
+		chaine, _, _ := strings.Cut(suite, `echo "  }"`)
+		if !strings.Contains(chaine, "ip saddr @v4 drop") || !strings.Contains(chaine, "ip6 saddr @v6 drop") {
+			t.Errorf("chaîne %s : %q", crochet, chaine)
+		}
+	}
+}

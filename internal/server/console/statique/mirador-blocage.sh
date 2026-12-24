@@ -16,6 +16,7 @@
 #   - une minuterie systemd relit la liste toutes les 15 min ;
 #   - chaque lecture remplace la table nftables « inet mirador_blocage » et
 #     elle seule : vos propres règles ne sont jamais modifiées ;
+#   - les services du serveur et les ports publiés par Docker sont protégés ;
 #   - la liste ne contient que des adresses : toute autre ligne est refusée
 #     et l'ancienne liste reste en place ; liste illisible ou injoignable :
 #     rien ne change.
@@ -72,6 +73,13 @@ appliquer() {
 		echo "  set v6 { type ipv6_addr; flags interval; auto-merge;$e6 }"
 		echo "  chain entree {"
 		echo "    type filter hook input priority -10; policy accept;"
+		echo "    ip saddr @v4 drop"
+		echo "    ip6 saddr @v6 drop"
+		echo "  }"
+		# Ports publiés par Docker : ce trafic traverse le serveur (forward),
+		# il ne passe pas par « input ».
+		echo "  chain transit {"
+		echo "    type filter hook forward priority -10; policy accept;"
 		echo "    ip saddr @v4 drop"
 		echo "    ip6 saddr @v6 drop"
 		echo "  }"
