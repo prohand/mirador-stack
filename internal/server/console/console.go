@@ -155,6 +155,7 @@ type Console struct {
 	integ cacheIntegrations
 	// Liste de blocage (27/11) : lectures limitées, liste gardée 10 min.
 	lecturesBlocage limitePing
+	lecteursBlocage lecteursBlocage // qui lit la liste (SPEC § 323)
 	blocage         cacheBlocage
 	// statuts : limite des lectures de la page de statut publique (SPEC § 84).
 	statuts limitePing
@@ -808,7 +809,9 @@ func (c *Console) retour(q *req, vers string, err error, ok string) {
 var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom", "emetteur_adresse", "exportateur_adresse", "dep_conteneurs",
 	"reseau_prefixe", "reseau_nom", "reseau_vlan", "reseau_site",
 	// Notes libres d'une machine (SPEC § 248.1) : jamais perdues sur un refus.
-	"notes"}
+	"notes",
+	// « Jamais bloquées » (SPEC § 323) : une ligne fausse ne fait plus tout retaper.
+	"exclus"}
 
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {

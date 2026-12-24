@@ -22302,3 +22302,43 @@ toutes les autres entrées.
   des machines et « Jamais bloquées » restent écartées de la liste.
 - **Tests** : `TestScriptBlocageChaines` ; essai réel avec trois réseaux simulés et
   une redirection de port comme celle de Docker.
+
+## 322. Listes d'adresses : une par ligne (retour du 24/12) **[À valider]**
+
+- « Jamais bloquées » annonçait une adresse par ligne, mais seules les virgules
+  étaient lues : la liste était refusée à l'enregistrement.
+- Toutes les listes d'adresses de l'interface acceptent maintenant virgules,
+  points-virgules, espaces et sauts de ligne. Une adresse fausse refuse toujours
+  toute la liste.
+- Liste de blocage : si « Jamais bloquées » était illisible, elle était ignorée.
+  Maintenant, la liste n'est pas publiée (le pare-feu garde la sienne).
+- **Coût** : aucun.
+- **Menaces** : adresse de l'utilisateur bloquée parce que sa liste n'est pas lue.
+- **Tests** : `TestLireIPs`, `TestListeBlocage`.
+
+## 323. « Liste de blocage » : son onglet, plus simple (demande du 24/12) **[À valider]**
+
+- **Onglet à part** dans Flux bloqués, à côté de « Mon réseau » (avant : en bas
+  de « Mon réseau »).
+- **Mise en place guidée** : trois étapes (publier, créer l'adresse de lecture,
+  la faire lire), montrées tant qu'il en reste une.
+- **Adresses à confirmer** : « tout cocher » (lignes visibles seulement), pays,
+  et bouton « C'est à moi : ne jamais bloquer » (la ligne passe dans « Jamais
+  bloquées », avec le nom de la machine si elle est connue).
+- **Qui lit la liste** : machine, adresse et heure de la dernière lecture ;
+  « ne lit plus » après 3 h. Administrateurs seulement.
+- **Adresses publiées** : la liste entière est visible (500 lignes au plus), avec
+  « Retirer » ou « Ne jamais bloquer ».
+- **Déjà protégées** : adresses d'où les machines parlent au serveur, pour ne pas
+  les recopier à la main.
+- **Jamais bloquées** : une note est possible après « # » ; toutes les lignes
+  fausses sont dites avec leur numéro, et le texte tapé n'est plus perdu.
+- **Comment l'utiliser** : quelle adresse mettre, mise à jour du script déjà
+  installé, interface derrière une page de connexion.
+- **Coût** : dernières lectures en mémoire (50 adresses au plus, perdues au
+  redémarrage), rien sur le disque. Le reste n'est calculé qu'à l'ouverture de la page.
+- **Menaces** : seule une lecture avec le bon jeton est notée. Protéger une
+  adresse demande un administrateur et reste dans l'audit. Adresses des lecteurs
+  et des machines cachées aux comptes en lecture.
+- **Tests** : `TestListeBlocage`, `TestLireExclus`, `TestLecteursBlocage` ; page
+  vérifiée dans les sept apparences, de jour et de nuit, à 390, 768, 1024 et 1400 px.

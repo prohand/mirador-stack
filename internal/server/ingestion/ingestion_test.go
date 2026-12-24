@@ -614,7 +614,11 @@ func TestLireIPs(t *testing.T) {
 	if err != nil || len(p) != 3 || p[1].String() != "198.51.100.0/24" || p[2].Bits() != 128 {
 		t.Fatalf("%v %v", p, err)
 	}
-	for _, faux := range []string{"300.1.1.1", "10.0.0.0/33", "machine.lan"} {
+	// Une par ligne, comme l'aide le dit (SPEC § 322).
+	if p, err := LireIPs("203.0.113.7\r\n198.51.100.0/24\n\n 2001:db8::1\n203.0.113.8;203.0.113.9 203.0.113.10\n"); err != nil || len(p) != 6 {
+		t.Errorf("une par ligne : %v %v", p, err)
+	}
+	for _, faux := range []string{"300.1.1.1", "10.0.0.0/33", "machine.lan", "203.0.113.7\nmachine.lan"} {
 		if _, err := LireIPs(faux); err == nil {
 			t.Errorf("%q devrait être refusé", faux)
 		}

@@ -209,10 +209,10 @@ func TestRequetesHTTPAmeliorations(t *testing.T) {
 	if _, c, _ := b.get(cl, "/web-traffic/requests?client=198.51.100.7"); !strings.Contains(c, "Déjà ajoutée (7 jours).") {
 		t.Error("« Déjà ajoutée » absent")
 	}
-	if _, c, _ := b.get(cl, "/blocked-flows?vue=reseau"); !strings.Contains(c, "1 adresse ajoutée à la main") || !strings.Contains(c, "198.51.100.7") {
+	if _, c, _ := b.get(cl, "/blocked-flows?vue=blocage"); !strings.Contains(c, "Adresses publiées (1)") || !strings.Contains(c, `name="ip" value="198.51.100.7"`) {
 		t.Error("carte Liste de blocage : ajout absent")
 	}
-	b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"retirer"}, "ip": {"198.51.100.7"}})
+	b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=blocage")}, "action": {"retirer"}, "ip": {"198.51.100.7"}})
 	if r := b.c.lireBlocage(ctx); len(r.Ajouts) != 0 {
 		t.Errorf("retrait : %+v", r.Ajouts)
 	}
