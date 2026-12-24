@@ -22485,3 +22485,24 @@ toutes les autres entrées.
     de mirador s'appliquent toujours, les bannissements de CrowdSec aussi.
     Exclusion limitée au domaine d'ingestion et à `/api/agent/`.
 - **Tests** : `TestFluxLog` ; `TestPageLogsSources` inchangé.
+
+## 331. Page Tableaux : ouverture sans attendre les calculs (retour du 24/12) **[À valider]**
+
+- **Constat** : la page Tableaux était longue à s'ouvrir. Elle calculait les
+  chiffres de toutes ses cartes avant de s'afficher : une soixantaine de lectures,
+  l'une après l'autre, dès que les chiffres avaient plus de 5 min.
+- **Changement** :
+  - les calculs se font en fond, un seul à la fois pour tout le serveur ;
+  - la page attend une demi-seconde au plus, puis s'affiche avec les derniers
+    chiffres connus (une heure au plus) et se recharge seule quand ils sont prêts ;
+  - première ouverture : cartes sans chiffres pendant le calcul. Un tableau proposé
+    pas encore calculé n'est pas annoncé « sans données » ;
+  - un calcul qui n'aboutit pas est refait au plus une fois par minute ;
+  - la carte « Flux bloqués » suit la même règle (gardée 1 min).
+- **Coût** : mêmes lectures, rien quand personne n'ouvre la page. Une seule place
+  de lecture prise (sur 3), plus celles du compte. Mémoire : quelques textes par
+  tableau, comme avant.
+- **Menaces** : ouvrir la page en boucle ne lance pas plus d'un calcul, arrêté au
+  bout de 2 min. Page toujours refusée aux comptes limités : les chiffres du parc
+  ne sont montrés à aucun d'eux.
+- **Tests** : `TestPageTableauxNAttendPas` (base bloquée), `TestResumeRatePause`.

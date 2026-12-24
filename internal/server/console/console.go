@@ -212,6 +212,7 @@ type Console struct {
 	annot              cacheAnnotations // alertes et événements des courbes d'une machine (SPEC § 31)
 	prevDisques        cachePrevisions  // « plein dans X j » des disques (SPEC § 31)
 	resumesTab         cacheResumes     // cartes de la liste des tableaux (maquette du 26/11)
+	attenteResumes     time.Duration    // attente de leurs chiffres à l'ouverture (SPEC § 331)
 	chaleur            cacheChaleur     // carte de chaleur du parc sur 24 h (SPEC § 31)
 	cacheBP            cacheBP          // page « Bande passante » (60 s par période)
 	cacheTW            cacheTW          // page « Trafic web » (60 s par période et filtres)
@@ -246,6 +247,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		placesExport:     nouvellesPlaces(1),
 		placesMasquage:   nouvellesPlaces(1),
 		exports:          make(chan struct{}, 3),
+		attenteResumes:   attenteResumesDefaut,
 		hooksOuvertures:  ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
 	if opt.Postier != nil {
 		c.prevenir = opt.Postier.Prevenir

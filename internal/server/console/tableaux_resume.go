@@ -9,13 +9,15 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/fluxbloques"
 )
 
 // Liste des tableaux en cartes (maquette validée le 26/11) : pour chaque
 // tableau, ses trois premiers chiffres (choix du 26/11, à la place d'une
 // petite courbe étirée qui grossissait le moindre écart), son état (chiffres
 // en attention ou en erreur) et ce qu'il couvre (le filtre qui a le plus de
-// valeurs). Calculé au plus une fois par 5 min et par tableau.
+// valeurs). Calculé au plus une fois par 5 min et par tableau, en fond : la page
+// n'attend pas (SPEC § 331).
 
 const dureeResumeTableau = 5 * time.Minute
 
@@ -76,6 +78,145 @@ const chiffresCarte = 3
 type cacheResumes struct {
 	mu   sync.Mutex
 	tout map[string]resumeTableau
+	// Calcul en fond (SPEC § 331) : enCours est fermé à la fin du calcul (nil :
+	// aucun) ; rates : heure du dernier calcul qui n'a pas abouti.
+	enCours    chan struct{}
+	rates      map[string]time.Time
+	flux       *resumeFluxCarte // carte « Flux bloqués »
+	fluxExpire time.Time
+}
+
+const (
+	// attenteResumesDefaut : la page attend les chiffres au plus ce temps, puis
+	// s'affiche avec ceux qu'elle a (SPEC § 331).
+	attenteResumesDefaut = 500 * time.Millisecond
+	// ageMaxResume : au-delà, un ancien chiffre n'est plus montré en attendant.
+	ageMaxResume = time.Hour
+	// pauseResumeRate : délai avant de refaire un calcul qui n'a pas abouti.
+	pauseResumeRate = time.Minute
+	delaiResumes    = 2 * time.Minute // tous les calculs d'un passage
+	// cleFluxCarte : la carte « Flux bloqués » dans rates (pas un nom de tableau).
+	cleFluxCarte   = "/flux"
+	dureeFluxCarte = time.Minute
+)
+
+// resumeVu : résumé déjà calculé, même un peu ancien ; aJour : rien à attendre
+// (valable, ou calcul raté il y a peu).
+func (c *Console) resumeVu(nom string, t time.Time) (r resumeTableau, connu, aJour bool) {
+	x := &c.resumesTab
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	r, connu = x.tout[nom]
+	aJour = connu && t.Before(r.expire) || x.rateRecent(nom, t)
+	if connu && !t.Before(r.expire.Add(ageMaxResume)) {
+		return resumeTableau{}, false, aJour
+	}
+	return r, connu, aJour
+}
+
+// rateRecent : ce calcul a échoué il y a moins d'une minute (sous x.mu).
+func (x *cacheResumes) rateRecent(cle string, t time.Time) bool {
+	le, ok := x.rates[cle]
+	return ok && t.Before(le.Add(pauseResumeRate))
+}
+
+// fluxVu : comme resumeVu, pour la carte « Flux bloqués ».
+func (c *Console) fluxVu(t time.Time) (f *resumeFluxCarte, aJour bool) {
+	x := &c.resumesTab
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	aJour = x.flux != nil && t.Before(x.fluxExpire) || x.rateRecent(cleFluxCarte, t)
+	if !t.Before(x.fluxExpire.Add(ageMaxResume)) {
+		return nil, aJour
+	}
+	return x.flux, aJour
+}
+
+// preparerResumes lance en fond le calcul des chiffres périmés (un seul calcul
+// à la fois pour tout le serveur) et l'attend un court instant. Avant, la page
+// faisait une soixantaine de lectures avant de s'afficher (SPEC § 331).
+func (c *Console) preparerResumes(ctx context.Context, tableaux []*Tableau, t time.Time) {
+	flux := false
+	if c.opt.Flux != nil {
+		_, aJour := c.fluxVu(t)
+		flux = !aJour
+	}
+	var aFaire []*Tableau
+	for _, x := range tableaux {
+		if _, _, aJour := c.resumeVu(x.Nom, t); !aJour {
+			aFaire = append(aFaire, x)
+		}
+	}
+	if !flux && len(aFaire) == 0 {
+		return
+	}
+	c.resumesTab.mu.Lock()
+	fin := c.resumesTab.enCours
+	if fin == nil {
+		fin = make(chan struct{})
+		c.resumesTab.enCours = fin
+		// Contexte à part : une page quittée n'arrête pas le calcul des autres,
+		// et il ne prend pas les places de lecture du compte.
+		go c.calculerResumes(aFaire, flux, t, fin)
+	}
+	c.resumesTab.mu.Unlock()
+	attente := time.NewTimer(c.attenteResumes)
+	defer attente.Stop()
+	select {
+	case <-fin:
+	case <-attente.C:
+	case <-ctx.Done():
+	}
+}
+
+func (c *Console) calculerResumes(tableaux []*Tableau, flux bool, t time.Time, fin chan struct{}) {
+	ctx, stop := context.WithTimeout(context.Background(), delaiResumes)
+	defer stop()
+	defer func() {
+		c.resumesTab.mu.Lock()
+		c.resumesTab.enCours = nil
+		c.resumesTab.mu.Unlock()
+		close(fin)
+	}()
+	if flux {
+		c.noterResume(cleFluxCarte, c.calculerFluxCarte(ctx, t), t)
+	}
+	for _, x := range tableaux {
+		_, complet := c.resumeDe(ctx, x, t)
+		c.noterResume(x.Nom, complet, t)
+	}
+}
+
+// noterResume retient un calcul qui n'a pas abouti : la page ne le redemande
+// pas en boucle.
+func (c *Console) noterResume(cle string, abouti bool, t time.Time) {
+	x := &c.resumesTab
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if abouti {
+		delete(x.rates, cle)
+		return
+	}
+	if x.rates == nil || len(x.rates) > 200 {
+		x.rates = map[string]time.Time{}
+	}
+	x.rates[cle] = t
+}
+
+// calculerFluxCarte : chiffres de la carte « Flux bloqués » sur 24 h.
+func (c *Console) calculerFluxCarte(ctx context.Context, t time.Time) bool {
+	b, err := c.opt.Flux.Entrants.Bilan(ctx, t.Add(-24*time.Hour), t, fluxbloques.Filtre{}, 24)
+	if err != nil {
+		return false
+	}
+	f := &resumeFluxCarte{Total: b.Total, Pays: b.NbPays}
+	if len(b.Ports) > 0 && b.Ports[0].Nom != fluxbloques.Autres {
+		f.Port = b.Ports[0].Nom
+	}
+	c.resumesTab.mu.Lock()
+	c.resumesTab.flux, c.resumesTab.fluxExpire = f, t.Add(dureeFluxCarte)
+	c.resumesTab.mu.Unlock()
+	return true
 }
 
 // valsTous : chaque filtre du tableau sur « tous » (vide), comme une page
@@ -88,17 +229,18 @@ func valsTous(t *Tableau) map[string]string {
 	return vals
 }
 
-// resumeDe : résumé d'un tableau, depuis le cache si possible.
-func (c *Console) resumeDe(ctx context.Context, t *Tableau, maintenant time.Time) resumeTableau {
+// resumeDe : résumé d'un tableau, depuis le cache si possible ; complet : calcul
+// allé au bout.
+func (c *Console) resumeDe(ctx context.Context, t *Tableau, maintenant time.Time) (r resumeTableau, complet bool) {
 	c.resumesTab.mu.Lock()
 	if r, ok := c.resumesTab.tout[t.Nom]; ok && maintenant.Before(r.expire) {
 		c.resumesTab.mu.Unlock()
-		return r
+		return r, true
 	}
 	c.resumesTab.mu.Unlock()
-	r, complet := c.calculerResume(ctx, t, maintenant)
+	r, complet = c.calculerResume(ctx, t, maintenant)
 	if !complet { // page quittée ou serveur occupé : pas gardé (SPEC § 317)
-		return r
+		return r, false
 	}
 	r.expire = maintenant.Add(dureeResumeTableau)
 	c.resumesTab.mu.Lock()
@@ -107,7 +249,7 @@ func (c *Console) resumeDe(ctx context.Context, t *Tableau, maintenant time.Time
 	}
 	c.resumesTab.tout[t.Nom] = r
 	c.resumesTab.mu.Unlock()
-	return r
+	return r, true
 }
 
 func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant time.Time) (r resumeTableau, complet bool) {

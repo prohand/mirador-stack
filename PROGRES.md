@@ -4663,6 +4663,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour. Coût : une comparaison par ligne affichée,
   pas de mesure à faire.
 
+## Page Tableaux : ouverture sans attendre les calculs (SPEC § 331) **[À valider]**
+
+- Chiffres des cartes calculés en fond ; la page attend 0,5 s au plus, montre les
+  derniers connus, puis se recharge seule.
+- Mesure sur une base ralentie (50 ms par lecture, 62 lectures) : ouverture en
+  **0,66 s** au lieu de **3,2 s** ; pages suivantes 6 ms, comme avant.
+- Seul le serveur est à mettre à jour. À confirmer sur le VPS : la page s'ouvre
+  en moins d'une seconde.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
