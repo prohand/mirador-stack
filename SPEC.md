@@ -22596,5 +22596,7 @@ toutes les autres entrées.
   en 12 à 31 ms sur la démonstration.
 - **Menaces** : page en lecture seule, comme avant. Aucune demande vers l'extérieur.
   L'adresse du heartbeat, secrète, n'est jamais dans le message d'erreur.
+  Les mesures `mirador_conteneur_*` sont réservées au serveur : une machine ne peut
+  pas en envoyer de fausses.
 - **Tests** : `TestSanteMemoireConteneur`, `TestSanteAutresServices`,
   `TestSanteLignesReleves`, `TestSanteNetFlowResumesRefuses`, `TestLireMemoireConteneur`.
