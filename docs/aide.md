@@ -860,11 +860,11 @@ récente en haut (les 1 000 dernières restent à l'écran).
   clic sur un drapeau.
 - **Bloquer** (filtre client = une adresse entière) : commandes
   nftables et iptables à copier et lancer vous-même (mirador ne touche
-  à aucun pare-feu), ou **Ajouter à la liste de blocage (7 jours)** si
+  à aucun pare-feu), ou **Ajouter à la liste de blocage** si
   la liste est publiée (Flux bloqués › Liste de blocage, où l'on
   peut la retirer).
 - **Liste de blocage** (Flux bloqués › Liste de blocage) : mirador propose les
-  adresses insistantes, un administrateur coche celles à bloquer (7 jours).
+  adresses insistantes, un administrateur coche celles à bloquer.
   **Publier sans confirmation** les bloque toutes seules : déconseillé, une
   adresse source peut être inventée. L'adresse d'où une machine parle au
   serveur n'est jamais bloquée ; celle qu'une machine dit seulement avoir
@@ -872,6 +872,10 @@ récente en haut (les 1 000 dernières restent à l'écran).
   **Plages** : dès 3 adresses insistantes du même réseau, le `/24` (IPv4) ou
   le `/64` (IPv6) est proposé. Une plage bloque aussi les voisins : toujours à
   confirmer, et jamais proposée si une adresse protégée est dedans.
+  **Durée** : 1, 7, 30 jours, toujours, ou auto (7 jours, puis 30 et 90 si
+  l'adresse revient). L'**hébergeur** est écrit à côté de chaque adresse.
+  **Qui lit la liste** : dernière lecture et paquets bloqués par chaque VPS ;
+  une alerte part quand un lecteur habituel ne lit plus.
   Les VPS lisent la liste sur l'**adresse des agents** (Réglages › Interface,
   adresse d'ingestion) : rien à ouvrir sur l'interface.
 - **Créer une alerte** : ouvre une règle pré-remplie (machine, site,

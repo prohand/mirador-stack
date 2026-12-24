@@ -49,6 +49,8 @@ type Base struct {
 	// Adresse : modèle d'adresse (tests) ; défaut AdresseBase.
 	Adresse string
 	Client  *http.Client
+	// Reseaux : base des réseaux (AS) au lieu de celle des pays (reseaux.go).
+	Reseaux bool
 
 	mu sync.Mutex
 	// muCharge : un seul chargement du fichier à la fois, SANS tenir mu
@@ -64,6 +66,9 @@ type Base struct {
 	majLe   time.Time // dernier essai (ou date fictive qui fixe le prochain)
 	essaiLe time.Time // dernier essai réel (affiché)
 	force   bool      // téléchargement demandé depuis l'interface
+
+	noms    map[netip.Addr]Reseau // réponses gardées (Reseaux)
+	nomsGen uint64
 }
 
 // table : début de chaque plage (triées) et pays (index dans codes).
@@ -76,7 +81,12 @@ type table struct {
 	charge time.Time
 }
 
-func (b *Base) chemin() string { return filepath.Join(b.Dossier, nomFichier) }
+func (b *Base) chemin() string {
+	if b.Reseaux {
+		return filepath.Join(b.Dossier, nomFichierReseaux)
+	}
+	return filepath.Join(b.Dossier, nomFichier)
+}
 
 // Taille : octets de la base sur disque (0 : absente). Page Interface.
 func (b *Base) Taille() int64 {
@@ -353,6 +363,9 @@ func (b *Base) mettreAJour(ctx context.Context, t time.Time, force bool) error {
 	modele := b.Adresse
 	if modele == "" {
 		modele = AdresseBase
+		if b.Reseaux {
+			modele = AdresseReseaux
+		}
 	}
 	client := b.Client
 	if client == nil {
@@ -410,7 +423,11 @@ func (b *Base) telecharger(ctx context.Context, client *http.Client, adresse str
 	}
 	if err == nil {
 		// Vérifié AVANT de remplacer l'ancienne base : un fichier abîmé ne la casse pas.
-		_, err = lire(tmp)
+		if b.Reseaux {
+			err = verifierReseaux(tmp)
+		} else {
+			_, err = lire(tmp)
+		}
 	}
 	if err != nil {
 		_ = os.Remove(tmp)

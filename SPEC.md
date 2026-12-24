@@ -22378,3 +22378,28 @@ toutes les autres entrées.
   confirmation obligatoire, taille bornée des deux côtés.
 - **Tests** : `TestPlagesBlocage`, `TestLignesBlocageBornees` ; script essayé avec
   un vrai nftables.
+
+## 326. Liste de blocage : alerte, durées, à confirmer, hébergeurs, bilan (demande du 24/12) **[À valider]**
+
+- **Alerte « Liste de blocage plus lue »** (règle ListeBlocagePlusLue) : un
+  lecteur habituel (4 lectures sur 30 min au moins) ne lit plus depuis 3 h, ou 4
+  fois son rythme. Le temps d'arrêt du serveur ne compte pas. « Ne plus suivre »
+  pour une machine arrêtée ; un lecteur sans nom est oublié après 7 jours.
+- **Durée au choix** : 1, 7, 30 jours, toujours, ou auto : 7 jours, puis 30 et 90
+  si l'adresse revient (compte remis à zéro après 90 jours sans blocage).
+- **À confirmer** : nombre sur l'onglet, et ligne dans le résumé de la semaine.
+- **Hébergeur** à côté de chaque adresse : base gratuite DB-IP ASN lite (même
+  source, licence CC BY 4.0 et réglage que les pays), téléchargée seulement si la
+  liste est publiée.
+- **Bilan** : le script envoie, avec chaque lecture, le nom du VPS et le nombre de
+  paquets bloqués depuis la précédente. Total sur 7 jours dans « Qui lit la liste ».
+- **Coût** : lecteurs, 50 au plus, une petite écriture toutes les 10 min au plus.
+  Base des réseaux : 7 Mo sur le disque, jamais gardée en mémoire ; 0,2 s de calcul
+  (mesuré) pour les nouvelles adresses à l'ouverture de l'onglet, 2 000 réponses
+  gardées. Blocages passés : 1 000 au plus.
+- **Menaces** : nom et compte sont dits par le VPS, à titre indicatif : seul celui
+  qui a l'adresse de lecture peut les envoyer, ils sont bornés et n'ont aucun effet
+  sur la liste. Base des réseaux : adresse figée dans le code, taille bornée,
+  vérifiée avant de remplacer l'ancienne.
+- **Tests** : `TestLecteursBlocage`, `TestDureeBlocage`, `TestNomsReseaux` ; compteurs
+  essayés avec un vrai nftables.

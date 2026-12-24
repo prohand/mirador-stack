@@ -161,6 +161,7 @@ func (c *Console) texteResume(ctx context.Context, fin time.Time) string {
 		c.ligneResumeMisesAJour(ctx, fin, l),
 		c.ligneResumeEcheances(ctx, fin, l),
 		c.ligneResumeFlux(ctx, debut, fin, l),
+		c.ligneResumeBlocage(ctx, fin, l),
 		c.ligneResumeIntegrations(ctx, fin, l),
 	} {
 		if ligne != "" {

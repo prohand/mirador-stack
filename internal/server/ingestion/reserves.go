@@ -22,6 +22,7 @@ import "strings"
 // prefixesReserves : familles entières écrites par le serveur seul.
 var prefixesReserves = []string{
 	"mirador_alertes_",               // moteur d'alertes
+	"mirador_blocage_",               // lecteurs de la liste de blocage (SPEC § 326)
 	"mirador_canal_",                 // canaux de notification
 	"mirador_collecteur_certificat_", // certificat du syslog (le collecteur envoie mirador_collecteur_syslog_*)
 	"mirador_disque_",                // disque des données du serveur

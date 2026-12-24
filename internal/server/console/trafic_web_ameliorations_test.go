@@ -182,7 +182,7 @@ func TestRequetesHTTPAmeliorations(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ = b.get(cl, "/web-traffic/requests?client=198.51.100.7")
-	if !strings.Contains(corps, "Ajouter à la liste de blocage (7 jours)") {
+	if !strings.Contains(corps, "Ajouter à la liste de blocage") {
 		t.Fatal("bouton « Ajouter à la liste de blocage » absent")
 	}
 	ajouter := func(ip string) http.Header {
@@ -206,7 +206,7 @@ func TestRequetesHTTPAmeliorations(t *testing.T) {
 	if l, err := b.c.calculerBlocage(ctx, r, b.h.maintenant().Add(8*24*time.Hour)); err != nil || len(l.Publiees) != 0 {
 		t.Errorf("ajout fini encore bloqué : %v", l)
 	}
-	if _, c, _ := b.get(cl, "/web-traffic/requests?client=198.51.100.7"); !strings.Contains(c, "Déjà ajoutée (7 jours).") {
+	if _, c, _ := b.get(cl, "/web-traffic/requests?client=198.51.100.7"); !strings.Contains(c, "Déjà ajoutée.") {
 		t.Error("« Déjà ajoutée » absent")
 	}
 	if _, c, _ := b.get(cl, "/blocked-flows?vue=blocage"); !strings.Contains(c, "Adresses publiées (1)") || !strings.Contains(c, `name="ip" value="198.51.100.7"`) {

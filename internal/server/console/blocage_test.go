@@ -6,7 +6,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -236,7 +235,7 @@ func TestScriptBlocageChaines(t *testing.T) {
 			continue
 		}
 		chaine, _, _ := strings.Cut(suite, `echo "  }"`)
-		if !strings.Contains(chaine, "ip saddr @v4 drop") || !strings.Contains(chaine, "ip6 saddr @v6 drop") {
+		if !strings.Contains(chaine, "ip saddr @v4 counter drop") || !strings.Contains(chaine, "ip6 saddr @v6 counter drop") {
 			t.Errorf("chaîne %s : %q", crochet, chaine)
 		}
 	}
@@ -250,26 +249,5 @@ func TestLireExclus(t *testing.T) {
 	}
 	if _, err := lireExclus("192.0.2.1\nx\n192.0.2.2\n192.0.2.300"); err == nil || !strings.HasSuffix(err.Error(), ": 2 (x), 4 (192.0.2.300)") {
 		t.Errorf("lignes fausses : %v", err)
-	}
-}
-
-// Qui lit la liste : 50 adresses au plus (les plus vieilles partent), en
-// retard après 3 h, nom de la machine reconnu.
-func TestLecteursBlocage(t *testing.T) {
-	var l lecteursBlocage
-	m := time.Unix(1_800_000_000, 0)
-	for i := range maxLecteursBlocage + 5 {
-		l.noter(netip.AddrFrom4([4]byte{192, 0, 2, byte(i)}), m.Add(time.Duration(i)*time.Minute))
-	}
-	vus := l.vus([]adresseConnue{{"web1", netip.MustParsePrefix("192.0.2.54/32")}}, m.Add(3*time.Hour+30*time.Minute))
-	if len(vus) != maxLecteursBlocage || vus[0].IP != "192.0.2.54" || vus[0].Nom != "web1" || vus[0].Retard {
-		t.Fatalf("%d lecteurs, premier : %+v", len(vus), vus[0])
-	}
-	if d := vus[len(vus)-1]; d.IP != "192.0.2.5" || !d.Retard {
-		t.Errorf("dernier : %+v", d)
-	}
-	l.oublier()
-	if len(l.vus(nil, m)) != 0 {
-		t.Error("lecteurs gardés après une nouvelle adresse")
 	}
 }

@@ -23,6 +23,7 @@ import (
 // phrase naturelle.
 var libellesRegles = map[string]string{
 	"AgentMuet":                            "Agent muet",
+	"ListeBlocagePlusLue":                  "Liste de blocage plus lue",
 	"MiseAJourAgentEchouee":                "Mise à jour de l'agent échouée",
 	"MisesAJourSecuriteEnAttente":          "Mises à jour de sécurité en attente",
 	"OomKiller":                            "Processus tué (manque de mémoire)",
