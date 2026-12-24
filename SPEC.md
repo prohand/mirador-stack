@@ -22461,3 +22461,27 @@ toutes les autres entrées.
     CrowdSec s'appliquent toujours ;
   - HTTPS, ni redirection, ni adresse interne, 64 Kio au plus. Rien n'est envoyé.
 - **Tests** : `TestLireHetrix`, `TestBlocageHetrix`.
+
+## 330. Logs : « stderr » pas affiché sur une ligne sans gravité (demande du 24/12) **[À valider]**
+
+- **Constat** : dans la page Logs, la marque orange « stderr » était sur des
+  lignes « info » de conteneurs. Des programmes (CrowdSec…) écrivent tout sur
+  stderr : on croyait à une erreur alors que tout allait bien.
+- **Changement** : la marque n'est plus affichée si le niveau est info, notice ou
+  debug. Elle reste pour un avertissement, une erreur ou un niveau inconnu. Même
+  règle en mode direct (`fluxLog`). Le détail d'une ligne garde le champ « stream ».
+- **Documentation** : depuis CrowdSec 1.8.3, l'AppSec écrit un message à chaque
+  envoi de métriques en snappy, sans rien bloquer. Exclure l'API des agents de
+  l'AppSec dans le proxy (Traefik / Pangolin, nginx), jamais la console.
+- **Écarté** : passer les métriques en gzip. Snappy est le format de Prometheus
+  *remote write*.
+- **Coût** : une comparaison de texte par ligne affichée. Rien en base, rien sur
+  l'agent, format des données inchangé.
+- **Menaces** :
+  - le niveau d'une ligne Docker est deviné d'après son texte : un programme peut
+    se dire « info » et perdre la marque. Elle n'est qu'une aide à la lecture ; ni
+    les alertes, ni les filtres, ni les données n'en dépendent ;
+  - API des agents hors de l'AppSec : le token, la liste d'adresses et les limites
+    de mirador s'appliquent toujours, les bannissements de CrowdSec aussi.
+    Exclusion limitée au domaine d'ingestion et à `/api/agent/`.
+- **Tests** : `TestFluxLog` ; `TestPageLogsSources` inchangé.

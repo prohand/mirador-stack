@@ -188,7 +188,7 @@ type ligneVue struct {
 	Host, Job, Niveau, Origine, Classe string
 	// Source : pastille « Système », « Docker », « Équipements » (§ 247).
 	Source, ClasseSource string
-	Flux                 string // « stderr » d'un conteneur (stdout : rien)
+	Flux                 string // « stderr » d'un conteneur (fluxLog)
 	Segments             []segment
 	Repetitions          int
 	Champs               []champVue
@@ -386,9 +386,7 @@ func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t
 			Origine: o, Classe: classeNiveau(l.Champs["level"]), Segments: colorer(surligner(l.Msg, mots, f.Contient)), Repetitions: 1}
 		x.Source, x.ClasseSource = sourceLog(x.Job)
 		x.Source = i18n.T(lg, x.Source)
-		if l.Champs["stream"] == "stderr" {
-			x.Flux = "stderr"
-		}
+		x.Flux = fluxLog(l.Champs)
 		if j := libelleJourL(lg, tl, t); j != jourPrec {
 			x.Jour, jourPrec = j, j
 		}

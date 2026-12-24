@@ -4654,6 +4654,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour. Sortie HTTPS vers hetrixtools.com.
 - Pas mesuré sur le vrai serveur : RAM et CPU.
 
+## Logs : « stderr » pas affiché sur une ligne sans gravité (SPEC § 330) **[À valider]**
+
+- Marque « stderr » retirée des lignes info, notice et debug, dans la page Logs et
+  en mode direct. Le détail garde le champ « stream ».
+- Documentation : exclure l'API des agents de l'AppSec de CrowdSec, dans le proxy
+  (Traefik / Pangolin, nginx).
+- Seul le serveur est à mettre à jour. Coût : une comparaison par ligne affichée,
+  pas de mesure à faire.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

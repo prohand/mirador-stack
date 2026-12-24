@@ -84,6 +84,33 @@ In those examples mirador has a fixed address (`172.30.0.20`) and
 
 Full guide (French): [pangolin.md](../pangolin.md).
 
+## CrowdSec AppSec: exclude the agents' API
+
+Since CrowdSec 1.8.3, AppSec logs “unable to decompress request body (snappy)”
+each time metrics are sent: it does not know this format. Nothing is blocked,
+but its logs fill up. CrowdSec allowlists and hooks do not help (the message
+comes before them): exclude the agents' API **in the proxy**.
+
+- **Traefik**: `crowdsec-bouncer-traefik-plugin` 1.8.2 or later; in the CrowdSec
+  middleware, at the same level as `crowdsecAppsecEnabled`:
+
+  ```yaml
+  crowdsecAppsecExcludedLocations:
+    - agents.mirador.example.org/api/agent/
+  ```
+
+- **nginx**: in the agents virtual host only:
+
+  ```nginx
+  location /api/agent/ {
+    set $crowdsec_disable_appsec 1;
+    # … the rest unchanged
+  }
+  ```
+
+- **Never exclude the interface.** Address bans stay active (except Traefik with
+  `crowdsecMode: appsec`, which never reads them).
+
 ## Check
 
 ```bash

@@ -51,6 +51,20 @@ func classeNiveau(niveau string) string {
 	return ""
 }
 
+// fluxLog : « stderr » à montrer à côté d'une ligne de conteneur, sinon rien
+// (SPEC § 330). Beaucoup de programmes (CrowdSec…) écrivent tout sur stderr :
+// si le niveau dit que tout va bien, la marque ferait croire à une erreur.
+func fluxLog(champs map[string]string) string {
+	if champs["stream"] != "stderr" {
+		return ""
+	}
+	switch strings.ToLower(champs["level"]) {
+	case "info", "notice", "debug":
+		return ""
+	}
+	return "stderr"
+}
+
 // rangNiveau : 2 erreur, 1 avertissement, 0 autre (le plus grave d'un groupe).
 func rangNiveau(niveau string) int {
 	switch classeNiveau(niveau) {
