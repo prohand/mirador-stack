@@ -22601,7 +22601,7 @@ toutes les autres entrées.
 - **Tests** : `TestSanteMemoireConteneur`, `TestSanteAutresServices`,
   `TestSanteLignesReleves`, `TestSanteNetFlowResumesRefuses`, `TestLireMemoireConteneur`.
 
-## 336. Santé de mirador : script de blocage et lecture des flux bloqués (retour du 24/12) **[À valider]**
+## 336. Santé de mirador : script de blocage et lecture des flux bloqués (retour du 24/12) **[Validé le 24/12]**
 
 - **Demande** : voir sur la page le programme qui met à jour la liste de blocage sur
   chaque VPS (`mirador-blocage`). La page n'en montrait qu'un nombre de lecteurs, sur

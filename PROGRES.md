@@ -4711,7 +4711,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Pas vérifié sur un vrai conteneur : la ligne « Mémoire du conteneur » (essais avec des
   fichiers simulés). Seuil de relecture (1 Go en 1 h) à revoir avec des mesures réelles.
 
-## Santé de mirador : script de blocage et lecture des flux bloqués (SPEC § 336) **[À valider]**
+## Santé de mirador : script de blocage et lecture des flux bloqués (SPEC § 336) **[Validé le 24/12]**
 
 - Ligne « mirador-blocage » : le script qui met à jour la liste sur chaque VPS, avec ceux
   qui ne lisent plus ou qui sont trop vieux.
