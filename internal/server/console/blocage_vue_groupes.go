@@ -171,6 +171,15 @@ func (c *Console) raisonProtegee(ctx context.Context, r ReglageBlocage, a netip.
 	} else if contient(exclus) {
 		return "liste « Jamais bloquées »", nil
 	}
+	if r.Hetrix {
+		l, err := c.hetrix(ctx)
+		if err != nil {
+			return "", err
+		}
+		if slices.Contains(l.IPs, a) {
+			return "sonde HetrixTools", nil
+		}
+	}
 	if contient(c.securite.Load().prefixes()) {
 		return "adresse autorisée dans Réglages › Sécurité", nil
 	}

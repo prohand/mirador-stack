@@ -22440,3 +22440,24 @@ toutes les autres entrées.
   - la version dite par un script est une indication, sans effet sur la liste.
 - **Tests** : `TestLireSSHRate`, `TestEchecsSSH`, `TestBlocageSSHEtRecherche`,
   `TestGrouperParReseau`, `TestVersionScriptBlocage`.
+
+## 329. Liste de blocage : sondes HetrixTools jamais bloquées (demande du 24/12) **[À valider]**
+
+- **Vu chez l'utilisateur** : des sondes de supervision, bloquées par une règle de
+  pare-feu, ont été proposées puis publiées. La liste passe avant iptables : elles
+  étaient alors bloquées partout.
+- **Une case** dans les réglages de la liste, décochée au départ. Cochée : le
+  serveur relit chaque jour la liste officielle (hetrixtools.com, adresse figée
+  dans le code). Ces adresses ne sont plus ni proposées ni publiées, même déjà
+  confirmées ; une plage publiée qui en contient une est écartée.
+- **Échec** : la dernière bonne liste est gardée dans la base, nouvel essai une
+  heure plus tard, raison écrite à côté de la case.
+- **Coût** : un téléchargement de 2 Ko par jour, une ligne en base, une
+  lecture du réglage par minute.
+- **Menaces** :
+  - liste fausse ou piratée : des adresses entières et publiques seulement,
+    jamais de réseau, 20 à 1 000 ; une seule ligne inattendue et tout est refusé ;
+  - une adresse protégée n'est pas autorisée : les règles du pare-feu et
+    CrowdSec s'appliquent toujours ;
+  - HTTPS, ni redirection, ni adresse interne, 64 Kio au plus. Rien n'est envoyé.
+- **Tests** : `TestLireHetrix`, `TestBlocageHetrix`.

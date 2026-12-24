@@ -832,7 +832,10 @@ Containers: nothing to do if the access log goes to standard output.
   usual reader stops reading. **Is this
   address blocked?**: type it, the page says whether it is, by which range and
   until when. Addresses that **often fail to log in over SSH** (20 times, can be
-  changed) are suggested too. “Old script”: update it on that VPS. The VPSs read
+  changed) are suggested too. “Old script”: update it on that VPS. Monitored
+  by **HetrixTools**: tick “Never block HetrixTools probes” in the list
+  settings; their addresses are read again every day (outbound HTTPS to
+  hetrixtools.com). The VPSs read
   the list on the **agents' address** (Settings ›
   Interface, ingestion address): nothing to open on the interface.
 - **Create an alert**: opens a prefilled rule (machine, site, codes,

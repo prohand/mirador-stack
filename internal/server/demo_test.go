@@ -1012,6 +1012,13 @@ func fluxDemo(t *testing.T, s *Serveur) {
 	}
 	// Réglage « Pare-feu » (SPEC § 136) : sortants lus sur fw et vps-web,
 	// lignes gardées sur vps-web, lecture coupée sur nas-backup.
+	// Sondes HetrixTools inventées (SPEC § 329) : la démonstration ne télécharge rien.
+	sondes := make([]string, 0, 103)
+	for i := range 103 {
+		sondes = append(sondes, fmt.Sprintf(`"167.94.%d.%d"`, 1+i/50, 1+i%50))
+	}
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('flux.blocage.hetrix', ?, ?, 'demo')`,
+		fmt.Sprintf(`{"le":%d,"ips":[%s]}`, time.Now().Unix(), strings.Join(sondes, ",")), time.Now().Unix())
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('parefeu', ?, ?, 'demo')`,
 		`{"fw":{"lecture":"auto","entrants":true,"sortants":true},"vps-web":{"lecture":"auto","entrants":true,"sortants":true,"garder_lignes":true},`+
 			`"nas-backup":{"lecture":"non","entrants":true}}`, now.Unix())

@@ -880,6 +880,9 @@ récente en haut (les 1 000 dernières restent à l'écran).
   l'est, par quelle plage et jusqu'à quand. Les adresses qui **ratent souvent
   la connexion SSH** (20 fois, réglable) sont proposées aussi. « Ancien
   script » : à remettre à jour sur ce VPS.
+  Supervision par **HetrixTools** : cocher « Ne jamais bloquer les sondes
+  HetrixTools » dans les réglages de la liste ; leurs adresses sont relues
+  chaque jour (sortie HTTPS vers hetrixtools.com).
   Les VPS lisent la liste sur l'**adresse des agents** (Réglages › Interface,
   adresse d'ingestion) : rien à ouvrir sur l'interface.
 - **Créer une alerte** : ouvre une règle pré-remplie (machine, site,
