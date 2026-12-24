@@ -22441,7 +22441,7 @@ toutes les autres entrées.
 - **Tests** : `TestLireSSHRate`, `TestEchecsSSH`, `TestBlocageSSHEtRecherche`,
   `TestGrouperParReseau`, `TestVersionScriptBlocage`.
 
-## 329. Liste de blocage : sondes HetrixTools jamais bloquées (demande du 24/12) **[À valider]**
+## 329. Liste de blocage : sondes HetrixTools jamais bloquées (demande du 24/12) **[Validé le 24/12]**
 
 - **Vu chez l'utilisateur** : des sondes de supervision, bloquées par une règle de
   pare-feu, ont été proposées puis publiées. La liste passe avant iptables : elles

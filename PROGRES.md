@@ -4647,7 +4647,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour (script de la 0.26.0 : rien à relancer).
 - Pas mesuré sur le vrai serveur : RAM et CPU.
 
-## Liste de blocage : sondes HetrixTools jamais bloquées (SPEC § 329) **[À valider]**
+## Liste de blocage : sondes HetrixTools jamais bloquées (SPEC § 329) **[Validé le 24/12]**
 
 - Case dans les réglages de la liste. Leur liste officielle est relue chaque jour ;
   la dernière bonne est gardée si le téléchargement rate.
