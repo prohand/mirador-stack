@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/adresses"
 )
 
 // Fournisseurs DNS du défi DNS-01 (SPEC § 23.17), ceux des clients ACME
@@ -88,7 +90,7 @@ var basesDefaut = map[string]string{
 // nouveauFournisseur : client du fournisseur choisi.
 func nouveauFournisseur(nom string, ids map[string]string, zone string, bases map[string]string, client *http.Client) (FournisseurDNS, error) {
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		client = adresses.ClientLAN(30 * time.Second)
 	}
 	base := func(cle string) string {
 		if b, ok := bases[cle]; ok {

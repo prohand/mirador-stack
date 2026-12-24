@@ -12,10 +12,10 @@
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="type" value="{{$d.Type}}"><input type="hidden" name="canal" value="{{$d.Canal}}">
 <label>{{t "Titre"}} <input name="titre" value="{{$d.M.Titre}}" maxlength="300" spellcheck="false"></label>
 <label>{{t "Message"}} <textarea name="corps" rows="10" maxlength="4000" spellcheck="false" class="code">{{$d.M.Corps}}</textarea></label>
-{{if .Admin}}<div class="ligne"><button name="action" value="enregistrer">{{t "Enregistrer"}}</button>
+{{if .Admin}}<div class="ligne"><button name="action" value="enregistrer" data-code>{{t "Enregistrer"}}</button>
 <button name="action" value="apercu" class="secondaire">{{t "Aperçu"}}</button>
-{{if $d.Testables}}<label class="sans-titre">{{t "Essai sur"}} <select name="canal_essai">{{range $d.Testables}}<option{{if eq . $d.Canal}} selected{{end}}>{{.}}</option>{{end}}</select></label><button name="action" value="essai" class="secondaire">{{t "Enregistrer et envoyer un essai"}}</button>{{end}}
-{{if $d.Perso}}<button name="action" value="defaut" class="secondaire" formnovalidate data-confirmer="{{t "Revenir au modèle par défaut de mirador ?"}}">{{t "Revenir au modèle par défaut"}}</button>{{end}}</div>{{end}}
+{{if $d.Testables}}<label class="sans-titre">{{t "Essai sur"}} <select name="canal_essai">{{range $d.Testables}}<option{{if eq . $d.Canal}} selected{{end}}>{{.}}</option>{{end}}</select></label><button name="action" value="essai" class="secondaire" data-code>{{t "Enregistrer et envoyer un essai"}}</button>{{end}}
+{{if $d.Perso}}<button name="action" value="defaut" class="secondaire" data-code formnovalidate data-confirmer="{{t "Revenir au modèle par défaut de mirador ?"}}">{{t "Revenir au modèle par défaut"}}</button>{{end}}</div>{{end}}
 </form>
 <details open><summary>{{t "Variables"}}</summary><div class="var-liste">
 <p><code>{{"{{"}}.Nb{{"}}"}}</code> {{t "nombre d'alertes"}} · <code>.Icone</code> {{t "🔴 🟠 🔵 selon la plus grave, ✅ si tout est résolu"}}</p>

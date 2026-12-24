@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/oidc"
 	"mirador-stack/internal/server/secrets"
@@ -28,7 +29,7 @@ const (
 	cleReglageOIDC  = "oidc"
 	usageSecretOIDC = "oidc.secret"
 	cheminRetour    = "/login/oidc/callback"
-	nomCookieOIDC   = "mirador_oidc"
+	nomCookieOIDC   = "__Host-mirador-oidc" // « __Host- » : aucun autre site du même domaine ne peut le poser (SPEC § 314)
 	dureeAttente    = 10 * time.Minute
 	maxAttentes     = 500
 	dureeDecouverte = time.Hour
@@ -124,7 +125,9 @@ type attenteOIDC struct {
 	le                  time.Time
 }
 
-var clientOIDC = &http.Client{Timeout: 10 * time.Second}
+// clientOIDC : jamais vers le serveur lui-même ni suivi d'une redirection
+// (SPEC § 320).
+var clientOIDC = adresses.ClientLAN(10 * time.Second)
 
 // fournisseurOIDC : découverte, gardée une heure.
 func (c *Console) fournisseurOIDC(ctx context.Context, r ReglagesOIDC, t time.Time) (*oidc.Fournisseur, error) {
@@ -162,8 +165,8 @@ func (c *Console) clientOIDC(r ReglagesOIDC) (oidc.Client, error) {
 // refusée à tous pendant 10 min. Maintenant :
 //   - une adresse (ou son /64) ne garde que attentesParAdresse connexions
 //     en cours : la plus ancienne des siennes est remplacée ;
-//   - table pleine (beaucoup d'adresses) : la plus ancienne de toutes est
-//     remplacée, jamais de refus (au pire, une personne lente recommence).
+//   - table pleine (beaucoup d'adresses) : la plus ancienne du réseau qui
+//     tient le plus de places est remplacée (SPEC § 314), jamais de refus.
 func (c *Console) noterAttente(a attenteOIDC) string {
 	e := &c.oidc
 	e.mu.Lock()
@@ -173,15 +176,12 @@ func (c *Console) noterAttente(a attenteOIDC) string {
 	}
 	a.adresse = auth.CleAdresse(a.adresse)
 	// Ménage des attentes expirées ; au passage, celles de cette adresse
-	// sont comptées, et la plus ancienne (de l'adresse, de toutes) repérée.
-	n, vieilleAdresse, vieille := 0, "", ""
+	// sont comptées, et la plus ancienne repérée.
+	n, vieilleAdresse := 0, ""
 	for k, x := range e.attentes {
 		if a.le.Sub(x.le) > dureeAttente {
 			delete(e.attentes, k)
 			continue
-		}
-		if vieille == "" || x.le.Before(e.attentes[vieille].le) {
-			vieille = k
 		}
 		if x.adresse == a.adresse {
 			n++
@@ -194,7 +194,7 @@ func (c *Console) noterAttente(a attenteOIDC) string {
 	case n >= attentesParAdresse:
 		delete(e.attentes, vieilleAdresse)
 	case len(e.attentes) >= maxAttentes:
-		delete(e.attentes, vieille)
+		delete(e.attentes, auth.PlusRepresente(e.attentes, func(x attenteOIDC) string { return x.adresse }, func(x attenteOIDC) time.Time { return x.le }))
 	}
 	cle := oidc.Aleatoire()
 	e.attentes[cle] = a
@@ -234,7 +234,7 @@ func (c *Console) partirOIDC(w http.ResponseWriter, r *http.Request, a attenteOI
 	cle := c.noterAttente(a)
 	// Cookie lié au navigateur : un code reçu ailleurs ne sert à rien.
 	// SameSite=Lax : envoyé au retour du fournisseur (navigation GET).
-	http.SetCookie(w, &http.Cookie{Name: nomCookieOIDC, Value: cle, Path: "/login/oidc", MaxAge: int(dureeAttente.Seconds()),
+	http.SetCookie(w, &http.Cookie{Name: nomCookieOIDC, Value: cle, Path: "/", MaxAge: int(dureeAttente.Seconds()),
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	http.Redirect(w, r, f.AdresseAutorisation(cl, a.state, a.nonce, a.verif), http.StatusSeeOther)
 	return nil
@@ -310,7 +310,7 @@ func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ck, _ := r.Cookie(nomCookieOIDC)
-	http.SetCookie(w, &http.Cookie{Name: nomCookieOIDC, Path: "/login/oidc", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: nomCookieOIDC, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 	if ck == nil {
 		echec("", "pas de connexion en cours", "connexion unique expirée ou commencée dans un autre navigateur : recommencer")
 		return
@@ -424,6 +424,11 @@ func (c *Console) compteNouvelleIdentite(ctx context.Context, reg ReglagesOIDC, 
 	if nom == "" {
 		return auth.Utilisateur{}, errors.New("nom de compte absent ou invalide dans la réponse du fournisseur")
 	}
+	if retiree, err := auth.IdentiteRetiree(ctx, c.db, sujet); err != nil {
+		return auth.Utilisateur{}, err
+	} else if retiree {
+		return auth.Utilisateur{}, auth.ErrIdentiteRetiree
+	}
 	u, err := auth.LireUtilisateur(ctx, c.db, nom)
 	switch {
 	case err == nil:
@@ -471,7 +476,8 @@ func (c *Console) finirLiaison(w http.ResponseWriter, r *http.Request, compte in
 		if autre, e := auth.UtilisateurOIDC(r.Context(), c.db, sujet); e == nil && autre.ID != compte {
 			err = errors.New("cette identité est déjà liée à un autre compte")
 		} else {
-			err = auth.LierOIDC(r.Context(), c.db, u.Nom, sujet, ip, t)
+			u.Generation = s.Generation // celle de la session (SPEC § 310)
+			err = auth.LierOIDCSession(r.Context(), c.db, u, sujet, ip, t)
 		}
 	}
 	c.oublierComptes()
@@ -533,6 +539,9 @@ func (c *Console) postOIDC(q *req) {
 	if err == nil {
 		err = n.valider()
 	}
+	if err == nil && f("secret") == "" {
+		err = n.garderSecret(avant)
+	}
 	if err == nil && f("secret") != "" {
 		n.Secret, err = secrets.Chiffrer(c.opt.Cle, usageSecretOIDC, f("secret"))
 	}
@@ -558,6 +567,20 @@ func (c *Console) postOIDC(q *req) {
 		c.oidc.mu.Unlock()
 	}
 	c.retour(q, "/settings/sso", err, "connexion unique enregistrée")
+}
+
+// garderSecret : secret non ressaisi. Gardé seulement pour le même
+// fournisseur et le même client (SPEC § 313, comme les canaux) : sinon il
+// partirait vers un autre.
+func (r *ReglagesOIDC) garderSecret(avant ReglagesOIDC) error {
+	if avant.Secret == "" || (r.Emetteur == avant.Emetteur && r.ClientID == avant.ClientID) {
+		return nil
+	}
+	r.Secret = ""
+	if r.Actif {
+		return errors.New("adresse du fournisseur ou identifiant du client changé : saisir aussi le secret du client")
+	}
+	return nil
 }
 
 func (r ReglagesOIDC) valider() error {

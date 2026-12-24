@@ -519,7 +519,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 {{with .D.Mirador}}{{template "bloc-mirador" (dict "B" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
 {{with .D.TraficWeb}}<section class="carte" id="trafic-web"><div class="entete-carte"><h2>{{t "Trafic web"}}</h2>{{if .Exclue}}<span class="pastille">{{t "exclue : rien n'est lu"}}</span>{{else if .AgentAncien}}<span class="pastille attention">{{t "agent à mettre à jour"}}</span>{{else}}<span class="pastille ok">{{tf "%d source(s) lue(s)" .Sources}}</span>{{end}}</div>
 <p class="sous">{{t "Journaux d'accès des serveurs web de cette machine (nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager)."}} <a href="/web-traffic?machine={{$m.Nom}}">{{t "Voir le trafic web"}}</a></p>
-{{if $.Admin}}<form method="post" action="/web-traffic/machine"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="retour" value="/machines/{{$m.Nom}}"><input type="hidden" name="machine" value="{{.ID}}">{{if .Exclue}}<button class="secondaire" name="exclure" value="0">{{t "Reprendre la lecture"}}</button>{{else}}<button class="secondaire" name="exclure" value="1">{{t "Ne rien lire sur cette machine"}}</button>{{end}}</form>{{end}}</section>{{end}}
+{{if $.Admin}}<form method="post" action="/web-traffic/machine"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="retour" value="/machines/{{$m.Nom}}"><input type="hidden" name="machine" value="{{.ID}}">{{if .Exclue}}<button class="secondaire" data-code name="exclure" value="0">{{t "Reprendre la lecture"}}</button>{{else}}<button class="secondaire" data-code name="exclure" value="1">{{t "Ne rien lire sur cette machine"}}</button>{{end}}</form>{{end}}</section>{{end}}
 {{if and (not .D.Notes.Texte) .Admin}}{{template "bloc-notes" .}}{{end}}
 <details class="carte"><summary><strong>{{t "Détails de la machine"}}</strong></summary>
 <table>
@@ -544,7 +544,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
   <label>{{t "Type"}} {{template "choix-liste" (choix "env" $m.Env .D.Listes.Types)}} <small><a href="/settings/sites">{{t "Gérer les listes"}}</a></small></label>
   <label>{{t "Groupe de configuration"}} {{template "choix-liste" (choix "groupe" $m.Groupe .D.Listes.Groupes)}}</label>
   <small class="aide">{{t "Réglages d'agent partagés par le groupe ; aussi l'étiquette"}} <code>groupe</code> {{t "des données."}}</small>
-  <button>{{t "Enregistrer"}}</button></form>
+  <button data-code>{{t "Enregistrer"}}</button></form>
 {{/* Renommer et supprimer passent par un aperçu (SPEC § 278). */}}<form method="get" action="/machines/{{$m.Nom}}/rename" class="pile">
   <h3>{{t "Renommer"}}</h3><label>{{t "Nouveau nom"}} <input name="nouveau" required maxlength="63"></label>
   <small>{{t "L'historique de l'ancien nom reste rattaché à la machine."}}{{if .D.NomsAnciens}} {{t "Anciens noms :"}} {{range $i, $n := .D.NomsAnciens}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}.{{end}}</small>

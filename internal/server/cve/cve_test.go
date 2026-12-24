@@ -242,6 +242,35 @@ func (l lecteurParLots) Instant(_ context.Context, expr string, _ time.Time) ([]
 	return out, nil
 }
 
+// Plus de mises à jour que de places dans un tour : chaque machine à son
+// tour (SPEC § 318).
+func TestPartager(t *testing.T) {
+	att := map[Cle][]string{}
+	var cles []Cle
+	for i := range 500 {
+		k := Cle{Paquet: fmt.Sprint("x", i)}
+		cles, att[k] = append(cles, k), []string{"bavarde"}
+	}
+	for i := range 5 {
+		k := Cle{Paquet: fmt.Sprint("a", i)}
+		cles, att[k] = append(cles, k), []string{"pc", "nas"}
+	}
+	l := partager(cles, att, 20)
+	n, vues := 0, map[Cle]bool{}
+	for _, k := range l {
+		if vues[k] {
+			t.Errorf("%s deux fois", k.Paquet)
+		}
+		vues[k] = true
+		if strings.HasPrefix(k.Paquet, "a") {
+			n++
+		}
+	}
+	if len(l) != 20 || n != 5 {
+		t.Errorf("%d choisies, %d pour les autres machines", len(l), n)
+	}
+}
+
 // Grand parc en retard : lu par lots (revue du 21/12, SPEC § 274).
 func TestAttenduesGrandParc(t *testing.T) {
 	a, err := Attendues(context.Background(), lecteurParLots{machines: 60}, time.Now())

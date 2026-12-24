@@ -23,6 +23,7 @@ import (
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
 	"mirador-stack/internal/server/secrets"
+	"mirador-stack/internal/server/texte"
 )
 
 // Export / import de toute la configuration en YAML (brief), format
@@ -238,6 +239,10 @@ func LireConfiguration(r io.Reader) (Configuration, error) {
 	if len(brut) > 4<<20 {
 		return cf, errors.New("fichier trop gros (4 Mio au plus)")
 	}
+	// L'export n'écrit jamais d'alias (SPEC § 320).
+	if err := texte.VerifierYAML(brut, 0); err != nil {
+		return cf, err
+	}
 	var gen any
 	if err := yaml.Unmarshal(brut, &gen); err != nil {
 		return cf, fmt.Errorf("YAML illisible : %w", err)
@@ -360,6 +365,9 @@ func (c *Console) postImporterConfiguration(q *req) {
 					_ = json.Unmarshal([]byte(brut), &actuel)
 				}
 				garde, err := secrets.Garder(doc, actuel)
+				if err == nil {
+					err = flotte.ChiffrerSecretsConfig(c.opt.Cle, garde)
+				}
 				if err != nil {
 					note(q.Tf("configuration %s", p), err)
 					continue

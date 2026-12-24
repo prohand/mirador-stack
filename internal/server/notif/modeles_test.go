@@ -60,6 +60,8 @@ func TestModeles(t *testing.T) {
 		{Corps: `{{define "x"}}{{template "x"}}{{end}}{{template "x"}}`},
 		{Corps: "{{.Champ}}"},
 		{Corps: strings.Repeat("a", 5000)},
+		{Corps: `{{range 1000000000}}{{end}}`}, // travail borné (SPEC § 311)
+		{Corps: `{{printf "%900000d" 1}}`},
 		{Corps: ""},
 	} {
 		if err := mauvais.Valider(); err == nil {

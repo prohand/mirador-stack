@@ -126,7 +126,8 @@ func (x *Flux) Reglage(machine string) Reglage {
 // Lignes : branchement sur l'ingestion des logs, avant écriture.
 //   - Comptages d'un collecteur (ident IdentFlux) : comptés selon le
 //     réglage de l'équipement, jamais rangés dans les logs.
-//   - Lignes du pare-feu du noyau (« IN=… OUT=… SRC=… ») : comptées selon
+//   - Lignes du pare-feu écrites par le noyau (« IN=… OUT=… SRC=… »,
+//     protocole.LignePaquet) : comptées selon
 //     le réglage de la machine, gardées dans les logs seulement si
 //     « garder les lignes » est coché ou si la lecture est désactivée.
 //   - Une ligne de comptage envoyée par un agent reste un log ordinaire
@@ -153,8 +154,11 @@ func (x *Flux) Trier(collecteur bool, lignes []stockage.Ligne) (garder []stockag
 		comptage := collecteur && l.Champs["ident"] == protocole.IdentFlux
 		hote := l.Champs["host"]
 		r := x.Reglage(hote)
-		pareFeu := comptage || (r.Lecture != LectureNon && strings.Contains(l.Msg, "SRC=") && strings.Contains(l.Msg, "IN=") &&
-			strings.Contains(l.Msg, "OUT=") && r.prefixeOK(l.Msg))
+		// Origine et forme vérifiées (SPEC § 306) : un texte qui imite une
+		// ligne de pare-feu reste dans les logs.
+		pareFeu := comptage || (r.Lecture != LectureNon &&
+			(protocole.OriginePareFeu(l.Champs["ident"], l.Champs["unit"], l.Champs["container"], collecteur) && protocole.LignePaquet(l.Msg) ||
+				collecteur && protocole.LignePaquetSeule(l.Msg)) && r.prefixeOK(l.Msg))
 		if pareFeu && r.Lecture != LectureNon {
 			if f, ok := protocole.LireFluxBloque(l.Msg, comptage); ok && r.accepte(f.Sens) {
 				lus = append(lus, lu{hote, f, time.UnixMilli(l.T)})

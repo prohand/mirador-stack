@@ -162,6 +162,14 @@ func (c *Console) postModelesMsg(q *req) {
 	cle := notif.CleModele(d.Type, d.Canal)
 	vers := "/settings/notifications/templates?type=" + url.QueryEscape(d.Type) + "&canal=" + url.QueryEscape(d.Canal)
 	saisi := notif.Modele{Titre: q.r.PostFormValue("titre"), Corps: q.r.PostFormValue("corps")}
+	// Ce qui change un modèle demande le code, comme les autres réglages des
+	// notifications (SPEC § 315) ; l'aperçu, non.
+	if a := f.texte("action"); a == "defaut" || a == "enregistrer" || a == "essai" {
+		if err := c.verifierCode(q); err != nil {
+			c.retour(q, vers, err, "")
+			return
+		}
+	}
 	switch f.texte("action") {
 	case "apercu": // sans enregistrer
 		d.M, d.Perso = saisi, true

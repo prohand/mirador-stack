@@ -254,6 +254,12 @@ func (c *Console) postSites(q *req) {
 				retour += "&renommer=" + url.QueryEscape(v) + "&nouveau=" + url.QueryEscape(nouveau)
 				return fmt.Errorf("« %s » existe déjà : cocher « Fusionner » pour réunir les deux", nouveau)
 			}
+			// Change la configuration des agents et ce que voient les comptes
+			// limités (SPEC § 315).
+			if err := c.verifierCode(q); err != nil {
+				retour += "&renommer=" + url.QueryEscape(v)
+				return err
+			}
 			n, err := c.renommerValeur(ctx, liste, v, nouveau, q)
 			if err != nil {
 				retour += "&renommer=" + url.QueryEscape(v)
@@ -264,6 +270,9 @@ func (c *Console) postSites(q *req) {
 		case "machines":
 			if !slices.Contains(*cible, v) {
 				return erreurListe(nom, " %q inconnu", v)
+			}
+			if err := c.verifierCode(q); err != nil {
+				return err
 			}
 			n, err := c.rangerMachines(ctx, liste, v, lireChoix(q, "machine", "machine_texte"), q)
 			message = fmt.Sprintf("%d machine(s) changée(s) pour « %s »", n, v) // accordé à l'affichage

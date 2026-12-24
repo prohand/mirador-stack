@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	essais "mirador-stack/internal/sondes"
 )
 
 // Attribution des modèles (SPEC § 24.2) : table modeles_attribues.
@@ -127,7 +129,7 @@ func Definir(ctx context.Context, db *sql.DB, portee, modele, etat string, param
 		apres += " " + string(brutListes)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO audit(le, qui, action, objet, avant, apres, adresse) VALUES (?, ?, ?, ?, '', ?, '')`,
-		maintenant.Unix(), qui, action, portee+" "+modele, apres); err != nil {
+		maintenant.Unix(), qui, action, portee+" "+modele, essais.JSONSansSecret(apres)); err != nil {
 		return err
 	}
 	return tx.Commit()

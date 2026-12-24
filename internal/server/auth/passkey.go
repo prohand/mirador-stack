@@ -387,6 +387,13 @@ func AjouterPasskey(ctx context.Context, db *sql.DB, u Utilisateur, p *Passkey, 
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
 	var n int
+	// Compte repris en main depuis l'ouverture de la session : refusé (§ 310).
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM utilisateurs WHERE id = ? AND generation = ? AND desactive = 0`, u.ID, u.Generation).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrCompteChange
+	}
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM passkeys WHERE utilisateur_id = ?`, u.ID).Scan(&n); err != nil {
 		return err
 	}

@@ -47,5 +47,17 @@ func (c *Console) fluxValable(q *req) bool {
 		return false
 	}
 	u, err := c.compte(q.r.Context(), s.UtilisateurID, t)
-	return err == nil && sessionPermise(s, u)
+	if err != nil || !sessionPermise(s, u) {
+		return false
+	}
+	// Périmètre changé pendant le flux (compte limité, machine déplacée ou
+	// supprimée, SPEC § 316) : couper ; le navigateur se reconnecte et
+	// reçoit le nouveau.
+	avant := perimetreDe(q.r.Context())
+	p := auth.PerimetreDe(u)
+	if !p.Limite() {
+		return avant == nil
+	}
+	pr, err := c.perimetreDuCompte(q.r.Context(), p)
+	return err == nil && avant != nil && pr.cle() == avant.cle()
 }

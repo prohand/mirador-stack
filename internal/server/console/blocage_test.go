@@ -170,7 +170,7 @@ func TestListeBlocageSansZone(t *testing.T) {
 	// Lignes reçues de deux machines, puis écrites en base.
 	for _, hote := range []string{"web1", "web2"} {
 		for _, src := range []string{"2a00::1%x", "2a00::2", "::ffff:45.0.0.1", "2A00:0:0:1:2:3:4:ABCD", "64:ff9b::45.0.0.2"} {
-			b.c.opt.Flux.Lignes(false, []stockage.Ligne{{T: m.UnixMilli(), Msg: "IN=eth0 OUT= SRC=" + src + " ", Champs: map[string]string{"host": hote}}})
+			b.c.opt.Flux.Lignes(false, []stockage.Ligne{{T: m.UnixMilli(), Msg: "IN=eth0 OUT= SRC=" + src + " ", Champs: map[string]string{"host": hote, "ident": "kernel"}}})
 		}
 	}
 	e.Ecrire(ctx, true)
@@ -185,7 +185,8 @@ func TestListeBlocageSansZone(t *testing.T) {
 	r := blocageDefaut()
 	r.Ajouts = []AjoutBlocage{{IP: "2a00::3%x", Jusqu: m.Add(time.Hour).Unix()}, {IP: "45.0.0.3", Jusqu: m.Add(time.Hour).Unix()}}
 	r.Auto = true
-	liste := b.c.calculerBlocage(ctx, r, m.Add(time.Minute)).Publiees
+	calculee, _ := b.c.calculerBlocage(ctx, r, m.Add(time.Minute))
+	liste := calculee.Publiees
 	if attendu := []string{"2a00::1:2:3:4:abcd", "2a00::2", "45.0.0.1", "45.0.0.3", "64:ff9b::2d00:2"}; !slices.Equal(liste, attendu) {
 		t.Errorf("liste : %q, attendu %q", liste, attendu)
 	}

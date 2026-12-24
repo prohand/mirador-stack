@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"html"
 	"strings"
-	"text/template"
 	"text/template/parse"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/gabarit"
 )
 
 // Modèles des messages (SPEC § 82, idée reprise de nyx-stack, idée
@@ -162,6 +162,11 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 		if o.Lien != "" && a.ID > 0 {
 			x.Lien = fmt.Sprintf("%s/alerts/%d", o.Lien, a.ID)
 		}
+		if o.BlocCode {
+			for _, p := range []*string{&x.Machine, &x.Resume, &x.Description, &x.Changement, &x.Raison, &x.Logs, &x.Cause, &x.CauseLigne} {
+				*p = neutre(*p)
+			}
+		}
 		return x
 	}
 	for _, a := range m.Actives {
@@ -175,20 +180,21 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 }
 
 // lireModele : analyse d'un texte de modèle. Interdits : define, template,
-// block (pas de modèle qui s'appelle lui-même : le temps de rendu reste
-// borné par la taille des données).
-func lireModele(nom, texte string) (*template.Template, error) {
-	t, err := template.New(nom).Option("missingkey=error").Parse(texte)
+// block (pas de modèle qui s'appelle lui-même). Le travail du rendu est borné
+// par le paquet gabarit (SPEC § 311).
+func lireModele(nom, texte string) (*gabarit.Gabarit, error) {
+	g, err := gabarit.Lire(nom, texte, "missingkey=error", gabarit.BudgetMessage, nil)
 	if err != nil {
 		return nil, errors.New(strings.TrimPrefix(err.Error(), "template: "))
 	}
+	t := g.Modele()
 	if len(t.Templates()) > 1 {
 		return nil, errors.New("define, template et block ne sont pas permis")
 	}
 	if t.Tree != nil && contientAppel(t.Tree.Root) {
 		return nil, errors.New("define, template et block ne sont pas permis")
 	}
-	return t, nil
+	return g, nil
 }
 
 func contientAppel(n parse.Node) bool {
@@ -230,7 +236,7 @@ func executer(nom, texte string, d DonneesModele) (string, error) {
 		return "", err
 	}
 	var s sortieBornee
-	if err := t.Execute(&s, d); err != nil {
+	if err := t.Rendre(&s, d); err != nil {
 		return "", errors.New(strings.TrimPrefix(err.Error(), "template: "))
 	}
 	return strings.TrimSpace(s.b.String()), nil

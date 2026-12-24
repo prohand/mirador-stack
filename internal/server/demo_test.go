@@ -1073,7 +1073,7 @@ func fluxDemo(t *testing.T, s *Serveur) {
 			f.N = 1
 			s.flux.Lignes(false, []stockage.Ligne{{T: time.Now().UnixMilli(),
 				Msg:    fmt.Sprintf("[%d.1] %s IN=%s OUT= MAC=00 SRC=%s DST=192.0.2.1 PROTO=%s SPT=4444 DPT=%d", 1000+k, f.Regle, f.Interface, f.IP, strings.ToUpper(f.Proto), f.Port),
-				Champs: map[string]string{"host": pf}}})
+				Champs: map[string]string{"host": pf, "ident": "kernel"}}})
 		}
 	}()
 }

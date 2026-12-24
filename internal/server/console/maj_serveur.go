@@ -16,6 +16,7 @@ import (
 
 	"mirador-stack/internal/majserveur"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/secrets"
 	"mirador-stack/internal/version"
 )
 
@@ -99,7 +100,7 @@ func ecrireReglageAudit(ctx context.Context, db *sql.DB, cle, val, qui, action, 
 	}
 	if action != "" {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO audit(le, qui, action, objet, avant, apres, adresse) VALUES (?, ?, ?, 'serveur', ?, ?, '')`,
-			t.Unix(), qui, action, avant, val); err != nil {
+			t.Unix(), qui, action, avant, secrets.MasquerJSON(val)); err != nil {
 			return err
 		}
 	}

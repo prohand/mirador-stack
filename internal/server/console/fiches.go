@@ -93,7 +93,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 					d.Tracable = ss[i].Depuis == essais.ServeurLocal && !ss[i].Pause && essais.HoteSonde(ss[i]) != ""
 					if !q.admin() {
 						// Sans identifiants ni requête (SPEC § 181, revue du 10/12).
-						ss[i].Cible = cibleSansSecret(ss[i].Cible)
+						ss[i].Cible = essais.CibleSansSecret(ss[i].Cible)
 					}
 				}
 			}

@@ -49,8 +49,8 @@ func TestReglagePareFeu(t *testing.T) {
 	}
 	// Appliqué tout de suite à la réception.
 	garde := b.c.opt.Flux.Lignes(false, []stockage.Ligne{
-		{T: b.h.maintenant().UnixMilli(), Msg: "DROP_OUT: IN= OUT=eth0 SRC=10.0.0.5 DST=8.8.4.4 PROTO=UDP DPT=53", Champs: map[string]string{"host": "dns2"}},
-		{T: b.h.maintenant().UnixMilli(), Msg: "AUTRE: IN=eth0 OUT= SRC=45.0.0.2 PROTO=TCP DPT=22", Champs: map[string]string{"host": "dns2"}},
+		{T: b.h.maintenant().UnixMilli(), Msg: "DROP_OUT: IN= OUT=eth0 SRC=10.0.0.5 DST=8.8.4.4 PROTO=UDP DPT=53", Champs: map[string]string{"host": "dns2", "ident": "kernel"}},
+		{T: b.h.maintenant().UnixMilli(), Msg: "AUTRE: IN=eth0 OUT= SRC=45.0.0.2 PROTO=TCP DPT=22", Champs: map[string]string{"host": "dns2", "ident": "kernel"}},
 	})
 	if so.Recus() != 1 || e.Recus() != 0 || len(garde) != 1 {
 		t.Errorf("appliqué : sortants %d, entrants %d, gardées %d", so.Recus(), e.Recus(), len(garde))

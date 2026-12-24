@@ -26,7 +26,7 @@ func TestResumeTableau(t *testing.T) {
 	b := nouveauBanc(t)
 	parcLinux(b, t)
 	tb := tableauxDepart["serveurs-linux"]
-	r := b.c.calculerResume(context.Background(), tb, b.h.maintenant())
+	r, _ := b.c.calculerResume(context.Background(), tb, b.h.maintenant())
 	if r.Couvre != "Machine : 2" || !r.AvecDonnees || len(r.Chiffres) != chiffresCarte {
 		t.Fatalf("résumé : %+v", r)
 	}

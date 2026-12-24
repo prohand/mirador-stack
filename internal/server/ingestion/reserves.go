@@ -87,3 +87,29 @@ func NomReserve(nom string) bool {
 	}
 	return false
 }
+
+// prefixesCollecteur : relevés que seuls les collecteurs (et le serveur)
+// font : sondes, étendues et VLAN du serveur DHCP, ping de l'IPAM, UniFi. Un
+// agent ou un équipement qui envoie une telle série est refusé (SPEC § 319).
+var prefixesCollecteur = []string{
+	"mirador_sonde_",
+	"mirador_dhcp_etendue_",
+	"mirador_dhcp_vlan_",
+	"mirador_ipam_ping_",
+	"mirador_unifi_",
+}
+
+// refuse : nom que cette machine n'a pas le droit d'envoyer.
+func refuse(m Machine, nom string) bool {
+	if !strings.HasPrefix(nom, "mirador_") {
+		return false
+	}
+	if m.Type != "collecteur" {
+		for _, p := range prefixesCollecteur {
+			if strings.HasPrefix(nom, p) {
+				return true
+			}
+		}
+	}
+	return nomReserve(nom)
+}

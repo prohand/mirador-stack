@@ -4,6 +4,7 @@ package auth
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -237,5 +238,47 @@ func TestJetonStableALaReprise(t *testing.T) {
 	}
 	if strings.Contains(avant, id) {
 		t.Error("le jeton laisse voir l'identifiant")
+	}
+}
+
+// Table des noms inconnus pleine : un nom inventé garde son compteur, comme
+// un vrai compte (SPEC § 314). Réseau le plus représenté.
+func TestNomsInconnusDebord(t *testing.T) {
+	v, t0 := NouveauxVerrous(), time.Unix(1_800_000_000, 0)
+	for i := 0; i < 14; i++ {
+		v.EchecCompte("sonde", false, 15, time.Minute, t0)
+	}
+	for i := 0; i < entreesMax+500; i++ {
+		v.EchecCompte("nom-"+strconv.Itoa(i), false, 15, time.Minute, t0)
+	}
+	if v.EchecCompte("sonde", false, 15, time.Minute, t0) == 0 {
+		t.Error("compteur du nom inconnu oublié : on voit qu'il n'existe pas")
+	}
+	if n := len(v.inconnus) + len(v.debord); n > entreesMax+casesDebord {
+		t.Errorf("%d compteurs", n)
+	}
+	m := map[string]string{"a": "203.0.113.1", "b": "2001:db8:1:1::/64", "c": "2001:db8:1:2::/64"}
+	if k := PlusRepresente(m, func(s string) string { return s }, func(string) time.Time { return t0 }); k != "b" && k != "c" {
+		t.Errorf("place rendue par %q", k)
+	}
+}
+
+// Connexions d'adresses inconnues : une à la fois, jamais les deux places
+// (SPEC § 317).
+func TestComparerInconnu(t *testing.T) {
+	if ok, occupe := ComparerInconnu(EmpreinteLeurre, "leurre-pour-un-compte-inconnu"); !ok || occupe {
+		t.Fatalf("%v %v", ok, occupe)
+	}
+	for range cap(enAttente) {
+		enAttente <- struct{}{}
+	}
+	if _, occupe := ComparerInconnu(EmpreinteLeurre, "x"); !occupe {
+		t.Error("file pleine : calcul accepté")
+	}
+	if ok, _ := ComparerOccupe(EmpreinteLeurre, "leurre-pour-un-compte-inconnu"); !ok {
+		t.Error("adresse connue refusée")
+	}
+	for range cap(enAttente) {
+		<-enAttente
 	}
 }

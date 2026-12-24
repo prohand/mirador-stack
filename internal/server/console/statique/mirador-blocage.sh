@@ -5,7 +5,7 @@
 # (nftables). À installer soi-même, une fois par serveur ; mirador ne
 # touche à rien : c'est ce serveur qui vient lire la liste.
 #
-#   Installer :    sudo sh mirador-blocage.sh https://mirador…/blocklist/JETON.txt
+#   Installer :    sudo sh mirador-blocage.sh   (l'adresse de lecture est demandée)
 #   Relire :       sudo systemctl start mirador-blocage.service
 #   Voir :         sudo nft list set inet mirador_blocage v4
 #   Désinstaller : sudo sh mirador-blocage.sh --retirer
@@ -45,9 +45,14 @@ retirer() {
 appliquer() {
 	[ -r "$FICHIER_URL" ] || erreur "$FICHIER_URL absent : installer d'abord"
 	url=$(head -n 1 "$FICHIER_URL")
-	tmp=$(mktemp)
-	trap 'rm -f "$tmp" "$tmp.nft"' EXIT
-	curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" "$url" || erreur "liste injoignable : rien ne change"
+	verifier_url "$url"
+	# Dossier à root seul : personne d'autre ne peut y préparer un fichier.
+	dossier=$(mktemp -d)
+	trap 'rm -rf "$dossier"' EXIT
+	tmp="$dossier/liste"
+	# L'adresse est un secret : donnée à curl par l'entrée standard, elle ne
+	# se voit pas dans la liste des programmes (ps).
+	printf 'url = "%s"\n' "$url" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
 	# Que des adresses IPv4 ou IPv6, une par ligne.
 	if grep -Evq '^([0-9]{1,3}(\.[0-9]{1,3}){3}|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7})$' "$tmp"; then
 		erreur "ligne inattendue dans la liste : rien ne change"
@@ -76,11 +81,26 @@ appliquer() {
 	echo "mirador-blocage : $n adresse(s) bloquée(s)"
 }
 
-installer() {
+# verifier_url : adresse de lecture, sans caractère qui changerait la
+# configuration donnée à curl.
+verifier_url() {
 	case "$1" in
+	*[!A-Za-z0-9._~:/-]*) erreur "adresse : caractère inattendu" ;;
 	https://*/blocklist/*.txt) ;;
 	*) erreur "adresse attendue : https://…/blocklist/JETON.txt" ;;
 	esac
+}
+
+# demander_url : adresse collée au clavier (pas sur la ligne de commande :
+# elle resterait dans l'historique et dans le journal de sudo).
+demander_url() {
+	printf 'Adresse de lecture (https://…/blocklist/JETON.txt) : ' >&2
+	IFS= read -r url || erreur "adresse attendue"
+	installer "$url"
+}
+
+installer() {
+	verifier_url "$1"
 	umask 077
 	printf '%s\n' "$1" >"$FICHIER_URL"
 	install -m 0755 "$0" "$BINAIRE"
@@ -118,6 +138,7 @@ EOF
 case "${1:-}" in
 --retirer) retirer ;;
 --appliquer) appliquer ;;
+"") demander_url ;;
 https://*) installer "$1" ;;
-*) erreur "usage : $0 https://…/blocklist/JETON.txt | --appliquer | --retirer" ;;
+*) erreur "usage : $0 (l'adresse est demandée) | --appliquer | --retirer" ;;
 esac

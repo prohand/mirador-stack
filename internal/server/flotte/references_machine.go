@@ -28,6 +28,7 @@ func renommerParNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) err
 	// OR REPLACE : reste d'une ancienne machine du nouveau nom, remplacé.
 	for _, r := range []string{
 		`UPDATE OR REPLACE taches_executions SET cle = ?2 || substr(cle, length(?1) + 1) WHERE ` + conditionCleTache,
+		`UPDATE taches_executions SET emetteur = ?2 WHERE emetteur = ?1`,
 		`UPDATE OR REPLACE taches SET cle = ?2 || substr(cle, length(?1) + 1) WHERE source != 'ping' AND ` + conditionCleTache,
 		`UPDATE taches SET machine = ?2 WHERE machine = ?1`,
 		`UPDATE OR REPLACE ssh_adresses SET machine = ?2 WHERE machine = ?1`,

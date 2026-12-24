@@ -105,7 +105,7 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 		f.Debut = max(depuis+1-margeRetard.Milliseconds(), suivi.debut+1, plancher)
 	}
 	out := reponseDirect{Lignes: []ligneDirect{}, Fin: max(depuis, f.Debut-1)}
-	res, err := c.chercherLogs(ctx, f.requete(directLignesMax))
+	res, err := c.chercherLogsOctets(ctx, f.requete(directLignesMax), octetsDirect)
 	if err != nil {
 		return out, err
 	}
@@ -203,6 +203,11 @@ func (c *Console) logsFlux(q *req) {
 		http.Error(q.w, q.T("recherche invalide"), http.StatusBadRequest)
 		return
 	}
+	liberer, ok := placeFlux(q, c.placesFluxLogs)
+	if !ok {
+		return
+	}
+	defer liberer()
 	if nbFluxLogs.Add(1) > maxFluxLogs {
 		nbFluxLogs.Add(-1)
 		http.Error(q.w, q.T("trop de pages de logs en direct"), http.StatusTooManyRequests)
@@ -292,7 +297,9 @@ func celluleCSV(s string) string {
 }
 
 // logsExport : la recherche en CSV (tableur français) ou en texte brut,
-// 10 000 lignes au plus.
+// 10 000 lignes ou 16 Mio au plus. Le résultat reste en mémoire jusqu'à la
+// fin de l'envoi (jusqu'à 60 s pour un lecteur lent) : un export à la fois
+// par compte (avecPlace), trois pour tout le serveur (SPEC § 305).
 func (c *Console) logsExport(q *req) {
 	v := q.r.URL.Query()
 	f, err := lireFiltresLogs(v, q.t)
@@ -300,7 +307,16 @@ func (c *Console) logsExport(q *req) {
 		http.Error(q.w, q.T("recherche invalide"), http.StatusBadRequest)
 		return
 	}
-	res, err := c.chercherLogs(q.r.Context(), f.requete(exportMax))
+	select {
+	case c.exports <- struct{}{}:
+		defer func() { <-c.exports }()
+	case <-time.After(attentePlace):
+		http.Error(q.w, q.T("serveur occupé par d'autres recherches : réessayer"), http.StatusServiceUnavailable)
+		return
+	case <-q.r.Context().Done():
+		return
+	}
+	res, err := c.chercherLogsOctets(q.r.Context(), f.requete(exportMax), octetsExport)
 	if err != nil {
 		http.Error(q.w, q.T(err.Error()), http.StatusServiceUnavailable)
 		return
@@ -321,6 +337,9 @@ func (c *Console) logsExport(q *req) {
 			_, _ = w.Write([]byte(time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05") + " " + l.Champs["host"] + " " +
 				l.Champs["job"] + "/" + l.Champs["level"] + " " + strings.ReplaceAll(l.Msg, "\n", " ") + "\n"))
 		}
+		if res.TropLourd {
+			_, _ = w.Write([]byte("# " + q.T(texteExportCoupe) + "\n"))
+		}
 		return
 	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -334,8 +353,14 @@ func (c *Console) logsExport(q *req) {
 		_ = cw.Write([]string{time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05"), celluleCSV(l.Champs["host"]), celluleCSV(l.Champs["job"]),
 			celluleCSV(l.Champs["level"]), celluleCSV(o), celluleCSV(l.Msg)})
 	}
+	if res.TropLourd {
+		_ = cw.Write([]string{"", "", "", "", "", q.T(texteExportCoupe)})
+	}
 	cw.Flush()
 }
+
+// texteExportCoupe : dernière ligne d'un export coupé par sa taille.
+const texteExportCoupe = "Export coupé à 16 Mio : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche."
 
 // --- Recherches enregistrées -------------------------------------------------------------
 

@@ -157,6 +157,12 @@ const maxSSHConnues = 500
 
 // ListerSSHConnues : liste complète (petite), triée par plage puis machine.
 func ListerSSHConnues(ctx context.Context, db *sql.DB) ([]SSHConnue, error) {
+	return listerSSHConnues(ctx, db)
+}
+
+func listerSSHConnues(ctx context.Context, db interface {
+	QueryContext(ctx context.Context, sql string, args ...any) (*sql.Rows, error)
+}) ([]SSHConnue, error) {
 	rows, err := db.QueryContext(ctx, `SELECT id, prefixe, machine, note, par, le FROM ssh_connues ORDER BY prefixe, machine LIMIT ?`, maxSSHConnues)
 	if err != nil {
 		return nil, err
@@ -319,8 +325,19 @@ func ModifierSSHConnue(ctx context.Context, db *sql.DB, id int64, plage, machine
 	if deja > 0 {
 		return "", "", errors.New("cette adresse est déjà connue pour cette machine")
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE ssh_connues SET prefixe = ?, machine = ?, note = ?, par = ?, le = ? WHERE id = ?`,
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", "", err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	if _, err := tx.ExecContext(ctx, `UPDATE ssh_connues SET prefixe = ?, machine = ?, note = ?, par = ?, le = ? WHERE id = ?`,
 		p.String(), machine, note, qui, t.Unix(), id); err != nil {
+		return "", "", err
+	}
+	if err := oublierSSHRetirees(ctx, tx, ancien); err != nil {
+		return "", "", err
+	}
+	if err := tx.Commit(); err != nil {
 		return "", "", err
 	}
 	enClair := func(p, m, n string) string {
@@ -337,15 +354,61 @@ func ModifierSSHConnue(ctx context.Context, db *sql.DB, id int64, plage, machine
 
 // RetirerSSHConnue : par identifiant ; renvoie la ligne retirée (audit).
 func RetirerSSHConnue(ctx context.Context, db *sql.DB, id int64) (string, error) {
-	var p, m string
-	if err := db.QueryRowContext(ctx, `SELECT prefixe, machine FROM ssh_connues WHERE id = ?`, id).Scan(&p, &m); err != nil {
-		return "", errors.New("adresse connue introuvable")
-	}
-	if _, err := db.ExecContext(ctx, `DELETE FROM ssh_connues WHERE id = ?`, id); err != nil {
+	ancien, err := LireSSHConnue(ctx, db, id)
+	if err != nil {
 		return "", err
 	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ssh_connues WHERE id = ?`, id); err != nil {
+		return "", err
+	}
+	if err := oublierSSHRetirees(ctx, tx, ancien); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	p, m := ancien.Prefixe.String(), ancien.Machine
 	if m == "" {
 		m = "toutes les machines"
 	}
 	return p + " (" + m + ")", nil
+}
+
+// oublierSSHRetirees : adresses vues que seule la ligne ancien rendait
+// connues : oubliées, pour que la prochaine connexion alerte à nouveau, comme
+// l'interface le dit (SPEC § 320).
+func oublierSSHRetirees(ctx context.Context, tx *sql.Tx, ancien SSHConnue) error {
+	cs, err := listerSSHConnues(ctx, tx)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT machine, adresse FROM ssh_adresses WHERE ?1 = '' OR machine = ?1`, ancien.Machine)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var partir [][2]string
+	for rows.Next() {
+		var m, adr string
+		if err := rows.Scan(&m, &adr); err != nil {
+			return err
+		}
+		if a, err := netip.ParseAddr(adr); err == nil && ancien.Prefixe.Contains(a.Unmap()) && !Connue(cs, m, a) {
+			partir = append(partir, [2]string{m, adr})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, x := range partir {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM ssh_adresses WHERE machine = ? AND adresse = ?`, x[0], x[1]); err != nil {
+			return err
+		}
+	}
+	return nil
 }

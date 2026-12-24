@@ -253,6 +253,9 @@ type Filtre struct {
 	// Machines : si non nil, seulement les alertes de ces machines (compte
 	// limité à un site ou à un groupe, SPEC § 176). Liste vide = aucune.
 	Machines []string
+	// Coupures : nom → date (ms) ; alertes commencées avant laissées de côté
+	// (machine supprimée dont le nom a resservi, SPEC § 316).
+	Coupures map[string]int64
 }
 
 // exprMachine : la machine d'une alerte en SQL, même règle que Alerte.Machine().
@@ -295,6 +298,16 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 		for _, m := range f.Machines {
 			args = append(args, m)
 		}
+	}
+	for _, m := range f.Machines { // seulement les noms cherchés : liste courte
+		if le := f.Coupures[m]; le > 0 {
+			q += ` AND NOT (` + exprMachine + ` = ? AND debut < ?)`
+			args = append(args, m, le)
+		}
+	}
+	if le := f.Coupures[f.Machine]; f.Machine != "" && le > 0 {
+		q += ` AND debut >= ?`
+		args = append(args, le)
 	}
 	if f.Activees {
 		q += ` AND active_le > 0`

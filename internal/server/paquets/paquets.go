@@ -101,6 +101,9 @@ func (s *Suivi) Boucle(ctx context.Context) {
 // au plus par machine : 10 × 200 = 2 000 séries, la limite du lecteur.
 const MachinesParLot = 10
 
+// ParMachine : paquets lus au plus par machine (ce qu'un agent envoie).
+const ParMachine = 200
+
 // Lots : sélecteurs PromQL {instance=~"a|b|…"} couvrant les noms donnés,
 // par paquets de n machines. Aucun nom : aucun sélecteur (rien à lire).
 func Lots(noms []string, n int) []string {
@@ -150,7 +153,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		if err != nil {
 			return fmt.Errorf("lecture des paquets : %w", err)
 		}
-		ech = append(ech, e...)
+		ech = append(ech, alertes.ParMachine(e, ParMachine)...)
 	}
 	vus := map[string]map[cle]bool{} // machine → paquet → sécurité
 	for _, e := range ech {

@@ -1154,6 +1154,10 @@ func (c *Console) ecrireReglagesTW(q *req, modifier func(*traficweb.Reglages) er
 	if apres == avant {
 		return nil
 	}
+	// Change ce que lisent les agents : code 2FA (SPEC § 315).
+	if err := c.verifierCode(q); err != nil {
+		return err
+	}
 	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
 		return errors.Join(ecrireReglage(ctx, tx, traficweb.Cle, apres, q.qui(), q.t),
 			Auditer(ctx, tx, q.qui(), "reglages_trafic_web", traficweb.Cle, avant, apres, q.ip.String(), q.t))
@@ -1237,6 +1241,9 @@ func (c *Console) postEffacerTW(q *req) {
 	case q.r.PostFormValue("confirmer") != "1":
 		err = errors.New(q.T("cocher la case de confirmation pour effacer"))
 	default:
+		if err = c.verifierCode(q); err != nil { // SPEC § 315
+			break
+		}
 		// Classements horaires d'abord (SPEC § 219, lot 3) : dans la base
 		// de l'interface, toujours là.
 		err = traficweb.EffacerHeures(q.r.Context(), c.db)

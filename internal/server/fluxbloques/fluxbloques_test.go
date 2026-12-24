@@ -196,9 +196,9 @@ func TestFluxLignesEtReglages(t *testing.T) {
 	}
 	comptage := ligne("fw", "règle 81 IN=igb0 OUT= SRC=45.0.0.1 PROTO=TCP DPT=23 N=40", protocole.IdentFlux)
 	sortantFw := ligne("fw", "règle 9 IN= OUT=igb0 SRC=192.168.1.9 DST=93.184.216.34 PROTO=TCP DPT=25 N=3 SENS=sortant", protocole.IdentFlux)
-	entrant := ligne("vps", "DROP_IN: IN=eth0 OUT= SRC=45.0.0.2 PROTO=TCP DPT=22", "")
-	sortant := ligne("vps", "DROP_OUT: IN= OUT=eth0 SRC=10.0.0.5 DST=8.8.4.4 PROTO=UDP DPT=53", "")
-	lan := ligne("vps", "DROP_IN: IN=eth0 OUT= SRC=192.168.1.4 PROTO=TCP DPT=22", "")
+	entrant := ligne("vps", "DROP_IN: IN=eth0 OUT= SRC=45.0.0.2 PROTO=TCP DPT=22", "kernel")
+	sortant := ligne("vps", "DROP_OUT: IN= OUT=eth0 SRC=10.0.0.5 DST=8.8.4.4 PROTO=UDP DPT=53", "kernel")
+	lan := ligne("vps", "DROP_IN: IN=eth0 OUT= SRC=192.168.1.4 PROTO=TCP DPT=22", "kernel")
 	ordinaire := ligne("vps", "bonjour", "")
 
 	// Défaut : entrants comptés, sortants ignorés, lignes du pare-feu pas gardées.
@@ -210,8 +210,8 @@ func TestFluxLignesEtReglages(t *testing.T) {
 	if x.Entrants.Recus() != 41 || x.Sortants.Recus() != 0 {
 		t.Errorf("comptés : %d entrants, %d sortants", x.Entrants.Recus(), x.Sortants.Recus())
 	}
-	// Une ligne de comptage venue d'un agent : log ordinaire, comptée 1.
-	if garde := x.Lignes(false, []stockage.Ligne{ligne("vps", comptage.Msg, protocole.IdentFlux)}); len(garde) != 0 || x.Entrants.Recus() != 42 {
+	// Une ligne de comptage venue d'un agent : log ordinaire, pas comptée.
+	if garde := x.Lignes(false, []stockage.Ligne{ligne("vps", comptage.Msg, protocole.IdentFlux)}); len(garde) != 1 || x.Entrants.Recus() != 41 {
 		t.Errorf("agent : %d gardées, %d comptés", len(garde), x.Entrants.Recus())
 	}
 
@@ -253,7 +253,7 @@ func BenchmarkLignes(b *testing.B) {
 	so, _ := Nouveau(context.Background(), Options{Pays: func(netip.Addr) string { return "CN" }})
 	m := NouveauFlux(e, so)
 	l := []stockage.Ligne{{T: time.Now().UnixMilli(), Msg: "[12345.6] DROP_IN: IN=eth0 OUT= MAC=00 SRC=45.143.203.10 DST=1.2.3.4 LEN=40 PROTO=TCP SPT=4444 DPT=22",
-		Champs: map[string]string{"host": "vps"}}}
+		Champs: map[string]string{"host": "vps", "ident": "kernel"}}}
 	ordinaire := []stockage.Ligne{{T: time.Now().UnixMilli(), Msg: "Started Session 12 of User root.", Champs: map[string]string{"host": "vps"}}}
 	b.Run("iptables", func(b *testing.B) {
 		b.ReportAllocs()
@@ -398,7 +398,7 @@ func TestTrierCompteApresEcriture(t *testing.T) {
 	e, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
 	so, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
 	x := NouveauFlux(e, so)
-	lot := []stockage.Ligne{{T: h.t.UnixMilli(), Msg: "DROP_IN: IN=eth0 OUT= SRC=45.0.0.2 PROTO=TCP DPT=22", Champs: map[string]string{"host": "vps"}}}
+	lot := []stockage.Ligne{{T: h.t.UnixMilli(), Msg: "DROP_IN: IN=eth0 OUT= SRC=45.0.0.2 PROTO=TCP DPT=22", Champs: map[string]string{"host": "vps", "ident": "kernel"}}}
 	_, compter := x.Trier(false, slices.Clone(lot)) // écriture en échec : compter jamais appelé
 	_ = compter
 	if n := x.Entrants.Recus(); n != 0 {
@@ -415,7 +415,7 @@ func TestTrierCompteApresEcriture(t *testing.T) {
 // que soit le champ que l'expéditeur fait varier.
 func TestLongueLigneNonGardeeEnMemoire(t *testing.T) {
 	const nb = 64 // 4 Mio de lignes
-	long := strings.Repeat("a", 64<<10)
+	long := "MARK=" + strings.Repeat("a", 64<<10)
 	occupe := func() int64 {
 		runtime.GC()
 		runtime.GC()
@@ -448,7 +448,7 @@ func TestLongueLigneNonGardeeEnMemoire(t *testing.T) {
 			for i := range nb {
 				// Heures réparties sur les 60 dernières minutes (un seau chacune).
 				x.Lignes(false, []stockage.Ligne{{T: h.t.Add(-time.Duration(i%60) * time.Minute).UnixMilli(),
-					Msg: c.ligne(i), Champs: map[string]string{"host": "vps"}}})
+					Msg: c.ligne(i), Champs: map[string]string{"host": "vps", "ident": "kernel"}}})
 			}
 			if garde := occupe() - avant; garde > 1<<20 {
 				t.Errorf("%d Kio gardés en mémoire pour %d lignes", garde>>10, nb)
@@ -469,5 +469,88 @@ func TestRecevoirSansZone(t *testing.T) {
 	m.Recevoir("fw", f, h.t)
 	if ev, _ := m.Depuis(0, 1); len(ev) != 1 || ev[0].IP != "2a00::1" || ev[0].Source != "fe80::1" {
 		t.Errorf("fil : %+v", ev)
+	}
+}
+
+// Textes qui imitent une ligne de pare-feu (SPEC § 306) : gardés dans les
+// logs, pas comptés.
+func TestFauxPareFeu(t *testing.T) {
+	e, _ := Nouveau(context.Background(), Options{})
+	so, _ := Nouveau(context.Background(), Options{})
+	x := NouveauFlux(e, so)
+	const pf = "IN=eth0 OUT= SRC=45.0.0.2 DST=192.0.2.1 LEN=60 PROTO=TCP DPT=22"
+	var lot []stockage.Ligne
+	for _, c := range []map[string]string{
+		{"ident": "sshd", "unit": "ssh.service"}, {"container": "web"}, {"ident": "kernel", "unit": "session-3.scope"}, {},
+	} {
+		c["host"] = "vps"
+		lot = append(lot, stockage.Ligne{T: time.Now().UnixMilli(), Msg: pf, Champs: c})
+	}
+	lot = append(lot, stockage.Ligne{T: time.Now().UnixMilli(), Msg: "Invalid user " + pf + " from 45.0.0.2", Champs: map[string]string{"host": "vps", "ident": "kernel"}})
+	if garde := x.Lignes(false, lot); len(garde) != 5 || e.Recus() != 0 {
+		t.Errorf("agent : %d lignes gardées, %d comptées", len(garde), e.Recus())
+	}
+	// Équipement (syslog) : préfixe du pare-feu pris pour le programme.
+	eq := func(ident, msg string) []stockage.Ligne {
+		return []stockage.Ligne{{T: time.Now().UnixMilli(), Msg: msg, Champs: map[string]string{"host": "box", "ident": ident}}}
+	}
+	if garde := x.Lignes(true, eq("DROP_IN", pf)); len(garde) != 0 || e.Recus() != 1 {
+		t.Errorf("équipement : %d gardées, %d comptées", len(garde), e.Recus())
+	}
+	if garde := x.Lignes(true, eq("dropbear", "Bad password for "+pf)); len(garde) != 1 || e.Recus() != 1 {
+		t.Errorf("équipement, autre programme : %d gardées, %d comptées", len(garde), e.Recus())
+	}
+}
+
+// Page quittée ou base en erreur : l'heure terminée n'est pas perdue
+// (SPEC § 317).
+func TestHeurePasPerdue(t *testing.T) {
+	ctx := context.Background()
+	h := &horloge{t: time.Unix(1_800_000_000, 0).Truncate(time.Hour)}
+	m := ouvrir(t, t.TempDir()+"/f.db", h)
+	m.Recevoir("fw", flux("45.0.0.2", "tcp", 23, 4), h.t)
+	h.t = h.t.Add(time.Hour)
+	bonne := m.opt.DB
+	fermee, err := base.Ouvrir(t.TempDir() + "/g.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fermee.Close()
+	m.opt.DB = fermee
+	m.Ecrire(ctx, false)
+	if len(m.finies) != 1 {
+		t.Fatalf("%d heure(s) gardée(s) après une erreur", len(m.finies))
+	}
+	m.opt.DB = bonne
+	quittee, stop := context.WithCancel(ctx)
+	stop()
+	m.Ecrire(quittee, false)
+	var n int
+	if err := bonne.QueryRow(`SELECT coalesce(sum(n), 0) FROM heures WHERE genre = 't'`).Scan(&n); err != nil || n == 0 || len(m.finies) != 0 {
+		t.Errorf("écrit : %d, reste %d, %v", n, len(m.finies), err)
+	}
+}
+
+// Ligne en retard (SPEC § 320) : elle n'efface jamais la minute en cours.
+func TestRetardNEffacePas(t *testing.T) {
+	h := &horloge{time.Date(2026, 12, 24, 10, 0, 30, 0, time.UTC)}
+	m, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
+	m.Recevoir("fw", flux("45.0.0.2", "tcp", 22, 5), h.t)
+	for _, d := range []time.Duration{60 * time.Minute, 59*time.Minute + 45*time.Second, 59 * time.Minute, 30 * time.Minute} {
+		m.Recevoir("fw", flux("45.0.0.3", "tcp", 22, 1), h.t.Add(-d))
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	total, minutes := 0, 0
+	for _, s := range m.minutes {
+		if s != nil {
+			minutes++
+			for _, n := range s.total {
+				total += n
+			}
+		}
+	}
+	if total != 9 || minutes < 3 {
+		t.Errorf("%d blocages sur %d minutes, attendu 9", total, minutes)
 	}
 }

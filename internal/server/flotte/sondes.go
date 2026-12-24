@@ -84,7 +84,9 @@ func EnregistrerSondes(ctx context.Context, db *sql.DB, liste []essais.Sonde, qu
 		cleSondes, string(brut), maintenant.Unix(), qui); err != nil {
 		return err
 	}
-	if err := audit(ctx, tx, maintenant.Unix(), qui, "sondes", "", string(brutAvant), string(brut), ""); err != nil {
+	// Audit sans secret (SPEC § 304) : le journal se lit et s'exporte avec un
+	// compte en lecture ; les adresses y sont sans identifiants ni requête.
+	if err := audit(ctx, tx, maintenant.Unix(), qui, "sondes", "", essais.JSONSansSecret(string(brutAvant)), essais.JSONSansSecret(string(brut)), ""); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -104,7 +106,7 @@ func sondesDe(ctx context.Context, db *sql.DB, collecteur string) ([]essais.Sond
 	for _, s := range toutes {
 		// En pause (SPEC § 244) : pas envoyée (le collecteur ne la fait
 		// pas, et un ancien refuserait le champ « pause »).
-		if s.Depuis == collecteur && !s.Pause {
+		if s.Depuis == collecteur && s.Depuis != essais.ServeurLocal && !s.Pause {
 			s.Machine = "" // rangement côté serveur : le collecteur n'en a pas besoin (et un ancien refuserait la clé)
 			out = append(out, s)
 		}

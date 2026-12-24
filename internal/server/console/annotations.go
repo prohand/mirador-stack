@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -167,6 +168,9 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 	if len(out.Evenements) > maxEvenements {
 		out.Evenements = out.Evenements[len(out.Evenements)-maxEvenements:]
 	}
+	if ctx.Err() != nil { // page quittée : résultat incomplet, pas gardé (SPEC § 317)
+		return out
+	}
 	c.annot.mu.Lock()
 	if c.annot.tout == nil || len(c.annot.tout) > 500 {
 		c.annot.tout = map[string]entreeAnnotations{}
@@ -234,6 +238,9 @@ func (c *Console) annotationsParc(ctx context.Context, instances []string, debut
 	sort.Slice(out.Evenements, func(a, b int) bool { return out.Evenements[a].T < out.Evenements[b].T })
 	if len(out.Evenements) == 0 {
 		out = nil // rien à montrer : pas de bloc « annotations » vide
+	}
+	if ctx.Err() != nil { // page quittée : résultat incomplet, pas gardé (SPEC § 317)
+		return out
 	}
 	c.annot.mu.Lock()
 	if c.annot.tout == nil || len(c.annot.tout) > 500 {
@@ -306,8 +313,12 @@ func (c *Console) previsionsDisques(ctx context.Context, filtre string, t time.T
 	}
 	c.prevDisques.mu.Unlock()
 	out := map[string]float64{}
-	for _, f := range paquetsDisques(c.instant(ctx, fmt.Sprintf(exprDisquesParMachine, filtre), t)) {
-		c.previsionsPaquet(ctx, filtre+f, t, out)
+	parMachine, err := c.instant(ctx, fmt.Sprintf(exprDisquesParMachine, filtre), t)
+	for _, f := range paquetsDisques(parMachine, err) {
+		err = errors.Join(err, c.previsionsPaquet(ctx, filtre+f, t, out))
+	}
+	if lecturePassagere(ctx, err) {
+		return out // incomplet : pas gardé pour les autres (SPEC § 317)
 	}
 	c.prevDisques.mu.Lock()
 	if c.prevDisques.tout == nil || len(c.prevDisques.tout) > 100 {
@@ -389,14 +400,14 @@ var (
 	prevRAID   = sourcePrevision{"raidFreeSize", "raidName", " (RAID)"}
 )
 
-func (c *Console) previsionsPaquet(ctx context.Context, filtre string, t time.Time, out map[string]float64) {
-	c.previsionsSource(ctx, prevDisque, filtre, t, out)
-	c.previsionsSource(ctx, prevInodes, filtre, t, out)
+func (c *Console) previsionsPaquet(ctx context.Context, filtre string, t time.Time, out map[string]float64) error {
+	return errors.Join(c.previsionsSource(ctx, prevDisque, filtre, t, out),
+		c.previsionsSource(ctx, prevInodes, filtre, t, out))
 }
 
 // previsionsSource : jours avant « plein » pour une source ; clé
 // « instance|objet » (+ suffixe : « /var (inodes) »).
-func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, filtre string, t time.Time, out map[string]float64) {
+func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, filtre string, t time.Time, out map[string]float64) error {
 	cle := func(e alertes.Echantillon) string {
 		return e.Etiquettes.Get("instance") + "|" + e.Etiquettes.Get(src.etiquette) + src.suffixe
 	}
@@ -405,11 +416,11 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	}
 	pentes, err := c.instant(ctx, expr(exprPenteDisque), t)
 	if err != nil {
-		return
+		return err
 	}
 	jour, err := c.instant(ctx, expr(exprPenteDisqueJour), t)
 	if err != nil {
-		return
+		return err
 	}
 	penteJour := map[string]float64{}
 	for _, e := range jour {
@@ -417,7 +428,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	}
 	anciens, err := c.instant(ctx, expr(exprHistoriqueDisque), t)
 	if err != nil {
-		return
+		return err
 	}
 	suiviDepuis3j := map[string]bool{}
 	for _, e := range anciens {
@@ -425,7 +436,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	}
 	libres, err := c.instant(ctx, expr(exprLibreDisque), t)
 	if err != nil {
-		return
+		return err
 	}
 	libre := map[string]float64{}
 	for _, e := range libres {
@@ -437,6 +448,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 			out[cle(e)] = l / min(e.Valeur, pj) / 86400
 		}
 	}
+	return nil
 }
 
 // previsionsRAID : volumes RAID des NAS relevés en SNMP (Synology), gardé
@@ -450,7 +462,9 @@ func (c *Console) previsionsRAID(ctx context.Context, t time.Time) map[string]fl
 	}
 	c.prevDisques.mu.Unlock()
 	out := map[string]float64{}
-	c.previsionsSource(ctx, prevRAID, `job="snmp"`, t, out)
+	if err := c.previsionsSource(ctx, prevRAID, `job="snmp"`, t, out); lecturePassagere(ctx, err) {
+		return out
+	}
 	c.prevDisques.mu.Lock()
 	if c.prevDisques.tout == nil || len(c.prevDisques.tout) > 100 {
 		c.prevDisques.tout = map[string]entreePrevision{}

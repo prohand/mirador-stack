@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 )
@@ -50,11 +51,11 @@ type vuePareFeu struct {
 }
 
 // pareFeuDe : le bloc d'une machine à agent ou d'un équipement de collecteur.
-func (c *Console) pareFeuDe(ctx context.Context, m flotte.InfoMachine, relevePar string, t time.Time) *vuePareFeu {
+func (c *Console) pareFeuDe(ctx context.Context, l i18n.Langue, m flotte.InfoMachine, relevePar string, t time.Time) *vuePareFeu {
 	if c.opt.Flux == nil || m.Type == "collecteur" {
 		return nil
 	}
-	v := &vuePareFeu{Nom: m.Nom, Equipement: relevePar != "", Collecteur: relevePar, R: c.reglagePareFeu(m.Nom)}
+	v := &vuePareFeu{Nom: m.Nom, Equipement: relevePar != "", Collecteur: perimetreDe(ctx).texteCollecteur(l, relevePar), R: c.reglagePareFeu(m.Nom)}
 	v.PrefixesTxt = strings.Join(v.R.Prefixes, ", ")
 	inst := `instance=` + strconv.Quote(m.Nom)
 	// Ce que l'assistant root a lu (dernières valeurs).

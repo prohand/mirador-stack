@@ -35,6 +35,14 @@ func TestMasquer(t *testing.T) {
 	if compterMachine(t, m, "nas") != 500 || compterMachine(t, m, "pc") != 500 {
 		t.Fatal("jeu d'essai inattendu")
 	}
+	// Pour une seule recherche (nom réutilisé, SPEC § 316) : rien n'est retenu.
+	if r, err := m.Chercher(ctx, Requete{Debut: t0.UnixMilli(), Fin: t0.Add(2 * time.Hour).UnixMilli(), Champs: map[string]string{"host": "nas"}, Limite: 2000,
+		Depuis: map[string]int64{"nas": t0.Add(time.Hour).UnixMilli()}}, LimitesRechercheDefaut()); err != nil || len(r.Lignes) != 0 {
+		t.Errorf("%d lignes d'avant, %v", len(r.Lignes), err)
+	}
+	if n := compterMachine(t, m, "nas"); n != 500 {
+		t.Errorf("masque d'une recherche retenu : %d lignes", n)
+	}
 	if err := m.Masquer("nas", t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}

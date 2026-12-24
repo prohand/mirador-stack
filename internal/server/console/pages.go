@@ -36,6 +36,7 @@ import (
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
 	"mirador-stack/internal/server/servicesmetier"
+	essais "mirador-stack/internal/sondes"
 )
 
 // routesPages : pages de supervision et de réglage.
@@ -46,9 +47,9 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines", c.limite(c.pageMachines))
 	m.HandleFunc("GET /containers", c.lecture(c.pageConteneurs))
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
-	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))    // Santé de mirador (SPEC § 121)
-	m.HandleFunc("GET /tasks", c.lecture(c.pageTaches))            // tâches planifiées (SPEC § 80)
-	m.HandleFunc("GET /tasks/error", c.lecture(c.pageErreurTache)) // « Voir l'erreur » (SPEC § 93)
+	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))                              // Santé de mirador (SPEC § 121)
+	m.HandleFunc("GET /tasks", c.lecture(c.pageTaches))                                      // tâches planifiées (SPEC § 80)
+	m.HandleFunc("GET /tasks/error", c.lecture(avecPlace(c.placesPages, c.pageErreurTache))) // « Voir l'erreur » (SPEC § 93)
 	m.HandleFunc("POST /tasks", c.admin(c.postTaches))
 	m.HandleFunc("GET /backups", c.lecture(c.pageVueSauvegardes)) // sauvegardes (SPEC § 236)
 	m.HandleFunc("POST /backups", c.admin(c.postVueSauvegardes))
@@ -548,12 +549,12 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		m.AdresseInconnue = adresseInconnue(m.IPEnrolement, connus)
 	}
 	d.TotalAttente = len(d.EnAttente)
-	for _, m := range d.EnAttente {
-		d.AttenteMaxID = max(d.AttenteMaxID, m.ID)
-	}
 	if !d.ToutesAttente && len(d.EnAttente) > attenteVisibles {
 		d.AttenteCachees = len(d.EnAttente) - attenteVisibles
 		d.EnAttente = d.EnAttente[:attenteVisibles]
+	}
+	for _, m := range d.EnAttente { // seulement celles qui sont montrées (SPEC § 315)
+		d.AttenteMaxID = max(d.AttenteMaxID, m.ID)
 	}
 	// Tuiles et cases (SPEC § 120) : mesures de la vue d'ensemble (lues
 	// avant les filtres : le filtre « paquets » s'en sert).
@@ -1125,8 +1126,15 @@ func (c *Console) pageMachine(q *req) {
 		if d.Sondes != nil && !q.admin() {
 			// Cibles sans identifiants ni requête (SPEC § 181, revue du 10/12).
 			for i := range d.Sondes.Sondes {
-				d.Sondes.Sondes[i].Cible = cibleSansSecret(d.Sondes.Sondes[i].Cible)
+				d.Sondes.Sondes[i].Cible = essais.CibleSansSecret(d.Sondes.Sondes[i].Cible)
 			}
+		}
+		if d.Sondes != nil && perimetreDe(ctx) != nil {
+			// Collecteurs hors du périmètre : pas nommés (SPEC § 316).
+			for i := range d.Sondes.Sondes {
+				d.Sondes.Sondes[i].Depuis = perimetreDe(ctx).texteFaiteDepuis(q.l, d.Sondes.Sondes[i].Depuis)
+			}
+			d.Sondes.Depuis, d.Sondes.DepuisDefaut = nil, ""
 		}
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Element != nil && perimetreDe(ctx) != nil {
@@ -1172,6 +1180,12 @@ func (c *Console) pageMachine(q *req) {
 		d.Syslog = c.syslogAvecAvancementL(ctx, m, q.t, q.l)
 		d.SNMP = c.snmpDe(ctx, m)
 		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t).enLangue(q.l)
+		if !q.admin() {
+			// Adresses des exporteurs sans identifiants ni requête (SPEC § 304).
+			for i := range d.Collecte.Exporteurs.Liste {
+				d.Collecte.Exporteurs.Liste[i].Adresse = essais.CibleSansSecret(d.Collecte.Exporteurs.Liste[i].Adresse)
+			}
+		}
 	} else {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
 		if perimetreDe(ctx).voit(d.RelevePar) {
@@ -1189,7 +1203,7 @@ func (c *Console) pageMachine(q *req) {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
 	d.Frise = c.friseMachineL(ctx, m.Nom, d.Coupures, q.t, q.l)
-	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
+	d.PareFeu = c.pareFeuDe(ctx, q.l, m, d.RelevePar, q.t)
 	d.IPv6 = c.ipv6De(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un
 	// collecteur (NAS Synology en SNMP, contrôleur UniFi), sinon les courbes
@@ -1376,6 +1390,10 @@ func retourVerifierSur(r string) bool {
 // page « Configuration des agents » (revue de sécurité du 11/11).
 var actionsMachine2FA = map[string]bool{"token": true, "revoquer": true, "supprimer": true, "refuser": true, "ips": true, "cible": true,
 	"surveillance": true, "empreinte": true, "ips_ajouter": true,
+	// Approuver donne un token ; le site et le groupe décident de la
+	// configuration de l'agent et des comptes qui voient la machine
+	// (SPEC § 315).
+	"approuver": true, "etiquettes": true,
 	// Pare-feu (SPEC § 136) : couper la lecture masquerait des attaques.
 	"parefeu": true,
 	// Modèles : changent la configuration de l'agent et les alertes.

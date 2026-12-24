@@ -54,6 +54,33 @@ const attenteCalcul = 10 * time.Second
 // ErrOccupe : trop de calculs Argon2id en attente.
 var ErrOccupe = errors.New("serveur occupé : réessayer dans un instant")
 
+// inconnus : une place à la fois pour les connexions venues d'une adresse
+// inconnue du compte, et enAttente au plus derrière (SPEC § 317). L'autre
+// place reste ainsi aux adresses connues et aux personnes déjà connectées.
+var (
+	inconnus  = make(chan struct{}, 1)
+	enAttente = make(chan struct{}, 40)
+)
+
+// ComparerInconnu : ComparerOccupe pour une adresse inconnue du compte.
+func ComparerInconnu(empreinte, mdp string) (ok, occupe bool) {
+	select {
+	case enAttente <- struct{}{}:
+	default:
+		return false, true
+	}
+	defer func() { <-enAttente }()
+	minuteur := time.NewTimer(attenteCalcul)
+	defer minuteur.Stop()
+	select {
+	case inconnus <- struct{}{}:
+	case <-minuteur.C:
+		return false, true
+	}
+	defer func() { <-inconnus }()
+	return ComparerOccupe(empreinte, mdp)
+}
+
 func argon(mdp string, sel []byte, t, m uint32, p uint8) ([]byte, error) {
 	minuteur := time.NewTimer(attenteCalcul)
 	defer minuteur.Stop()

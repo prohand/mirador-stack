@@ -71,7 +71,7 @@ func RevoquerJeton(ctx context.Context, db *sql.DB, id int64, qui string, mainte
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE jetons_enrolement SET expire_le = ? WHERE id = ?`, maintenant.Unix(), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE jetons_enrolement SET expire_le = min(expire_le, ?1) WHERE id = ?2 OR (parent_id = ?2 AND token_remis_le > 0)`, maintenant.Unix(), id); err != nil {
 		return err
 	}
 	detail := fmt.Sprintf("jeton n° %d", id)

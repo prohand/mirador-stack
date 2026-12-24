@@ -53,7 +53,7 @@ func (c *Console) routesReglages() {
 	m.HandleFunc("POST /settings/sites", c.admin(c.postSites))
 	m.HandleFunc("GET /settings/agents", c.lecture(c.pageAgents))
 	m.HandleFunc("POST /settings/agents", c.admin(c.postAgents))
-	m.HandleFunc("POST /settings/agents/masking", c.lecture(c.postTestMasquage))
+	m.HandleFunc("POST /settings/agents/masking", c.lecture(avecPlace(c.placesMasquage, c.postTestMasquage)))
 	m.HandleFunc("GET /settings/interface", c.lecture(c.pageInterface))
 	m.HandleFunc("POST /settings/interface", c.admin(c.postInterface))
 	m.HandleFunc("GET "+cheminFonctions, c.lecture(c.pageFonctions))
@@ -823,6 +823,11 @@ func (c *Console) postSauvegardes(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
 	err := func() (string, error) {
+		// Aussi pour « Sauvegarder maintenant » (SPEC § 315) : chaque
+		// sauvegarde pousse la plus ancienne vers la sortie.
+		if err := c.verifierCode(q); err != nil {
+			return "", err
+		}
 		if f.texte("action") == "maintenant" {
 			// SPEC § 263 : sans cases sur la page, même contenu que la
 			// sauvegarde planifiée (tuile « Contenu ») ; les cases restent
@@ -834,10 +839,10 @@ func (c *Console) postSauvegardes(q *req) {
 				}
 			}
 			_, err := sauvegarde.Demander(ctx, c.db, "interface", met, logs, q.t)
+			if err == nil {
+				err = Auditer(ctx, c.db, q.qui(), "sauvegarde_demandee", "", "", "", q.ip.String(), q.t)
+			}
 			return "sauvegarde demandée : faite par le serveur dans la minute (historique ci-dessous)", err
-		}
-		if err := c.verifierCode(q); err != nil {
-			return "", err
 		}
 		var errs []error
 		heure, lieu := f.texte("heure"), ""          // « heure » seule : UTC
@@ -1073,6 +1078,7 @@ func (c *Console) postAgents(q *req) {
 
 // postTestMasquage : « je colle une ligne, je vois le résultat » (brief), avec
 // le code de masquage de l'agent lui-même.
+// Un essai à la fois par compte (SPEC § 305).
 func (c *Console) postTestMasquage(q *req) {
 	f := champs{q}
 	d := c.donneesAgents(q, f.texte("portee"))

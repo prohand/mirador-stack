@@ -423,6 +423,11 @@ func (c *Console) fluxDirectBP(q *req) {
 		http.Error(q.w, "aucune machine en direct", http.StatusConflict)
 		return
 	}
+	liberer, ok := placeFlux(q, c.placesDirect)
+	if !ok {
+		return
+	}
+	defer liberer()
 	a, ok := c.opt.Direct.AbonnerReseau(ids)
 	if !ok {
 		http.Error(q.w, "trop de pages en direct", http.StatusTooManyRequests)

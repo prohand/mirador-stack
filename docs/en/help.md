@@ -819,7 +819,9 @@ Containers: nothing to do if the access log goes to standard output.
 - **Blocklist** (Blocked flows › My network): mirador suggests the persistent
   addresses, an administrator ticks the ones to block (7 days). **Publish
   without confirmation** blocks them on its own: not recommended, a source
-  address can be made up.
+  address can be made up. The address a machine uses to talk to the server
+  is never blocked; one that a machine only claims to have stays to be
+  confirmed, with the name of the machine.
 - **Create an alert**: opens a prefilled rule (machine, site, codes,
   slowness); set the threshold, test, then save.
 - **5xx errors (24 h)**: when “Keep 5xx errors for 24 h” is checked

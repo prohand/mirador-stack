@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -183,7 +182,7 @@ func LireLignes(texte string) ([]Composant, error) {
 
 // Lecteur : requêtes instantanées sur les métriques.
 type Lecteur interface {
-	Instant(ctx context.Context, expr string, t time.Time) ([]alertes.Echantillon, error)
+	InstantParc(ctx context.Context, expr string, t time.Time) ([]alertes.Echantillon, error)
 }
 
 // EtatComposant : état d'un élément.
@@ -191,6 +190,9 @@ type EtatComposant struct {
 	Composant
 	Texte  string // « OK · 41 ms », « Non sain », « Muette »…
 	Classe string // ok, attention, erreur, info, "" (inconnu)
+	// Illisible : lecture en échec (serveur occupé, délai), à ne pas prendre
+	// pour « rien reçu ».
+	Illisible bool
 }
 
 // EtatService : état d'un service.
@@ -200,6 +202,16 @@ type EtatService struct {
 	Texte      string // OK, Dégradé, En panne
 	Classe     string
 	Composants []EtatComposant
+	// Incertain : pire état possible à cause d'éléments illisibles (OK :
+	// tout a été lu). Voir AvecDernier.
+	Incertain int
+}
+
+// AvecDernier : état à garder quand des éléments sont illisibles. Le dernier
+// état connu reste, sans dépasser ce que ces éléments peuvent causer (un
+// élément secondaire ne tient jamais « En panne »).
+func (e EtatService) AvecDernier(dernier int) int {
+	return max(e.Etat, min(dernier, e.Incertain))
 }
 
 // Calculer : état de chaque service à l'instant t. sondes : sondes réglées.
@@ -236,66 +248,25 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 			r.avert++
 		}
 	}
-	lire := func(expr string, cle func(alertes.Echantillon) string) map[string]float64 {
-		out := map[string]float64{}
-		if l == nil {
-			return out
-		}
-		ech, err := l.Instant(ctx, expr, t)
-		if err != nil {
-			return out
-		}
-		for _, e := range ech {
-			if !math.IsNaN(e.Valeur) {
-				if k := cle(e); k != "" {
-					out[k] = max(e.Valeur, out[k]) // plusieurs séries : la plus haute (toutes ≥ 0)
-				}
-			}
-		}
-		return out
-	}
-	parCt := func(e alertes.Echantillon) string {
-		return e.Etiquettes.Get("instance") + "/" + e.Etiquettes.Get("name")
-	}
-	connues, pause := map[string]alertes.SondeConnue{}, map[string]bool{}
+	pause := map[string]bool{}
 	for _, s := range sondes {
-		connues[s.Nom] = alertes.SondeConnue{Type: s.Type, Cible: s.Cible}
 		pause[s.Nom] = s.Pause
 	}
-	parSonde := func(e alertes.Echantillon) string {
-		nom := e.Etiquettes.Get("sonde")
-		if s, ok := connues[nom]; ok && !s.Memes(e.Etiquettes) {
-			return "" // série d'avant un changement de la sonde
-		}
-		return nom
-	}
-	var marche, sain, succes, duree, lente map[string]float64
-	besoin := map[string]bool{}
-	for _, s := range services {
-		for _, c := range s.Composants {
-			besoin[c.Sorte] = true
-		}
-	}
-	if besoin[Conteneur] {
-		marche = lire(`max by (instance, name) (node_docker_container_running)`, parCt)
-		sain = lire(`max by (instance, name) (node_docker_container_healthy)`, parCt)
-	}
-	if besoin[Sonde] {
-		// Valeur des 5 dernières minutes d'abord ; sinon la dernière des
-		// 65 min (sonde réglée à plus de 5 min entre deux essais, SPEC § 244).
-		derniere := func(nom string) string {
-			const par = `max by (sonde, instance, type, cible) (`
-			return par + nom + `) or ` + par + `last_over_time(` + nom + `[65m]))`
-		}
-		succes = lire(derniere("mirador_sonde_succes"), parSonde)
-		duree = lire(derniere("mirador_sonde_duree_secondes"), parSonde)
-		lente = lire(derniere("mirador_sonde_lente"), parSonde)
-	}
+	m := lireMesures(ctx, l, sondes, services, t)
 	out := make([]EtatService, 0, len(services))
 	for _, s := range services {
 		e := EtatService{Service: s}
 		for _, c := range s.Composants {
-			ec := EtatComposant{Composant: c}
+			ec := EtatComposant{Composant: c, Illisible: m.illisible[Composant{Sorte: c.Sorte, Nom: c.Nom}]}
+			if ec.Illisible {
+				ec.Texte = "Lecture impossible"
+				e.Incertain = max(e.Incertain, Degrade)
+				if c.Cle {
+					e.Incertain = Panne
+				}
+				e.Composants = append(e.Composants, ec)
+				continue
+			}
 			switch c.Sorte {
 			case Machine:
 				r := parMachine[c.Nom]
@@ -310,20 +281,20 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 					ec.Texte, ec.Classe = "OK", "ok"
 				}
 			case Conteneur:
-				m, ok := marche[c.Nom]
+				v, ok := m.marche[c.Nom]
 				switch {
 				case !ok:
 					ec.Texte = "Inconnu"
-				case m == 0:
+				case v == 0:
 					ec.Texte, ec.Classe = "Arrêté", "erreur"
-				case sain[c.Nom] == 0 && hasKey(sain, c.Nom):
+				case m.sain[c.Nom] == 0 && hasKey(m.sain, c.Nom):
 					ec.Texte, ec.Classe = "Non sain", "erreur"
 				default:
 					ec.Texte, ec.Classe = "En marche", "ok"
 				}
 			case Sonde:
-				v, ok := succes[c.Nom]
-				ms := durees.Mesure(duree[c.Nom])
+				v, ok := m.succes[c.Nom]
+				ms := durees.Mesure(m.duree[c.Nom])
 				switch {
 				case pause[c.Nom]:
 					ec.Texte, ec.Classe = "En pause", "info"
@@ -331,7 +302,7 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 					ec.Texte = "Pas d'essai"
 				case v == 0:
 					ec.Texte, ec.Classe = "Échec", "erreur"
-				case lente[c.Nom] == 1:
+				case m.lente[c.Nom] == 1:
 					ec.Texte, ec.Classe = "Lente · "+ms, "attention"
 				default:
 					ec.Texte, ec.Classe = "OK · "+ms, "ok"
@@ -349,6 +320,9 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 			e.Composants = append(e.Composants, ec)
 		}
 		e.Texte, e.Classe = Texte(e.Etat)
+		if e.Etat == OK && e.Incertain != OK {
+			e.Texte, e.Classe = "État inconnu", ""
+		}
 		out = append(out, e)
 	}
 	return out

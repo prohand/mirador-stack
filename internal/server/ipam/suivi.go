@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -105,6 +107,51 @@ type vue struct {
 	iface, site       string
 	source            int
 	genre             int // origine du nom (genreAlias…), pour choisirNoms
+	// origines : machines qui ont vu l'adresse (voisins). Voir partOrigine.
+	origines []string
+}
+
+// quiVoit : origine rangée avec une adresse nouvelle : une machine qui l'a
+// vue et n'a pas encore pris sa part, sinon la source (« s:4 »).
+func (v *vue) quiVoit(nb map[string]int, part int) string {
+	for _, o := range v.origines {
+		if nb[o] < part {
+			return o
+		}
+	}
+	switch {
+	case len(v.origines) > 0:
+		return v.origines[0]
+	case v.machine != "":
+		return v.machine
+	}
+	return "s:" + strconv.Itoa(v.source)
+}
+
+// partOrigine : part des plafonds qu'une même origine peut prendre avec de
+// nouvelles lignes (SPEC § 318) : 80 % des adresses, la moitié des
+// sous-réseaux. Une machine ne remplit donc pas la table toute seule.
+func partOrigine(l Limites) Limites {
+	return Limites{Adresses: l.Adresses * 4 / 5, Reseaux: l.Reseaux / 2}
+}
+
+// parOrigine : nombre de lignes de chaque origine.
+func parOrigine(ctx context.Context, db *sql.DB, table string) (map[string]int, error) {
+	rows, err := db.QueryContext(ctx, `SELECT origine, COUNT(*) FROM `+table+` GROUP BY origine`) // #nosec G202 -- nom écrit dans le code
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var o string
+		var n int
+		if err := rows.Scan(&o, &n); err != nil {
+			return nil, err
+		}
+		out[o] = n
+	}
+	return out, rows.Err()
 }
 
 // Tour : lit les sources, range les adresses et les sous-réseaux, efface
@@ -116,10 +163,14 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	}
 	defer charge.Noter(charge.Fond, time.Now())
 	etat := Etat{Le: t.Unix()}
+	sites, err := sitesMachines(ctx, s.DB)
+	if err != nil {
+		return err
+	}
 	var vues []vue
 	var erreurs []string
 	if reg.Agents {
-		v, nb, avecMAC, err := s.lireAgents(ctx, t)
+		v, nb, avecMAC, err := s.lireAgents(ctx, t, sites)
 		vues, etat.Agents, etat.AvecMAC = append(vues, v...), nb, avecMAC
 		if err != nil {
 			erreurs = append(erreurs, "agents : "+err.Error())
@@ -170,6 +221,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM ipam_adresses), (SELECT COUNT(*) FROM ipam_reseaux)`).Scan(&deja, &dejaR); err != nil {
 		return err
 	}
+	part := partOrigine(lim)
+	nbA, errA := parOrigine(ctx, s.DB, "ipam_adresses")
+	nbR, errR := parOrigine(ctx, s.DB, "ipam_reseaux")
+	if err := errors.Join(errA, errR); err != nil {
+		return err
+	}
 	reseaux := avecVLANs(avecEtendues(reseauxDe(vues), etendues), vlans)
 	connus, err := prefixesConnus(ctx, s.DB, reseaux)
 	if err != nil {
@@ -204,22 +261,24 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_adresses WHERE octets = ? AND mac = ?`, o, v.mac).Scan(&existe); err != nil {
 			return err
 		}
-		if existe == 0 && deja >= lim.Adresses {
+		qui := v.quiVoit(nbA, part.Adresses)
+		if existe == 0 && (deja >= lim.Adresses || nbA[qui] >= part.Adresses) {
 			etat.Plafond = true
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_adresses(octets, mac, adresse, nom, machine, interface, site, sources, premiere, derniere)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_adresses(octets, mac, adresse, nom, machine, interface, site, sources, premiere, derniere, origine)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(octets, mac) DO UPDATE SET adresse = excluded.adresse,
 				nom = CASE WHEN excluded.nom != '' THEN excluded.nom ELSE ipam_adresses.nom END,
 				machine = CASE WHEN excluded.machine != '' THEN excluded.machine ELSE ipam_adresses.machine END,
 				interface = CASE WHEN excluded.interface != '' THEN excluded.interface ELSE ipam_adresses.interface END,
 				site = CASE WHEN excluded.site != '' THEN excluded.site ELSE ipam_adresses.site END,
 				sources = ipam_adresses.sources | excluded.sources, derniere = excluded.derniere`,
-			o, v.mac, v.ip.String(), v.nom, v.machine, v.iface, v.site, v.source, ts, ts); err != nil {
+			o, v.mac, v.ip.String(), v.nom, v.machine, v.iface, v.site, v.source, ts, ts, qui); err != nil {
 			return err
 		}
 		deja += 1 - existe
+		nbA[qui] += 1 - existe
 		// MAC connue maintenant : la ligne « MAC inconnue » de la même
 		// adresse (agent d'avant la mise à jour) n'a plus lieu d'être.
 		if v.mac != "" {
@@ -233,31 +292,40 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	}
 	for _, r := range reseaux {
 		d, f := bornes(r.p)
-		var existe int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_reseaux WHERE prefixe = ?`, r.p.String()).Scan(&existe); err != nil {
+		existe := 1
+		var ancien reseauRange
+		if err := tx.QueryRowContext(ctx, `SELECT site, manuel, origine FROM ipam_reseaux WHERE prefixe = ?`, r.p.String()).
+			Scan(&ancien.site, &ancien.manuel, &ancien.origine); errors.Is(err, sql.ErrNoRows) {
+			existe = 0
+		} else if err != nil {
 			return err
+		} else {
+			r.site = ancien.choisirSite(r, sites)
 		}
-		if existe == 0 && dejaR >= lim.Reseaux {
+		// Dernier dixième : gardé pour les sous-réseaux créés à la main.
+		if existe == 0 && (dejaR >= lim.Reseaux*9/10 || nbR[r.origine] >= part.Reseaux) {
 			etat.Plafond = true
 			continue
 		}
 		// Étendue Leazone : nom, VLAN et plage DHCP la remplacent. Sous-réseau
 		// déjà nommé par une étendue mais pas lue ce tour-ci (Leazone
 		// injoignable) : nom, VLAN et plage gardés.
-		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_reseaux(prefixe, debut, fin, nom, site, vlan, dhcp_debut, dhcp_fin, premiere, derniere)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_reseaux(prefixe, debut, fin, nom, site, vlan, dhcp_debut, dhcp_fin, premiere, derniere, origine)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(prefixe) DO UPDATE SET
 				nom = CASE WHEN ? OR ipam_reseaux.dhcp_debut = '' THEN excluded.nom ELSE ipam_reseaux.nom END,
 				vlan = CASE WHEN ? OR ? THEN excluded.vlan ELSE ipam_reseaux.vlan END,
 				dhcp_debut = CASE WHEN ? THEN excluded.dhcp_debut ELSE ipam_reseaux.dhcp_debut END,
 				dhcp_fin = CASE WHEN ? THEN excluded.dhcp_fin ELSE ipam_reseaux.dhcp_fin END,
-				site = CASE WHEN excluded.site != '' THEN excluded.site ELSE ipam_reseaux.site END,
+				site = excluded.site,
+				origine = CASE WHEN ipam_reseaux.origine = '' THEN excluded.origine ELSE ipam_reseaux.origine END,
 				derniere = excluded.derniere`,
-			r.p.String(), d, f, r.nom, r.site, r.vlan, r.dhcpDebut, r.dhcpFin, ts, ts,
+			r.p.String(), d, f, r.nom, r.site, r.vlan, r.dhcpDebut, r.dhcpFin, ts, ts, r.origine,
 			r.etendue, r.etendue, r.vlanLeazone, r.etendue, r.etendue); err != nil {
 			return err
 		}
 		dejaR += 1 - existe
+		nbR[r.origine] += 1 - existe
 	}
 	if err := oublierVirtuels(ctx, tx, ts); err != nil {
 		return err
@@ -305,7 +373,7 @@ func (s *Suivi) lire(ctx context.Context, expr string, t time.Time) ([]alertes.E
 
 // lireAgents : adresses des interfaces des machines (mirador_adresse_info).
 // nb : machines vues ; avecMAC : celles qui envoient préfixe et MAC.
-func (s *Suivi) lireAgents(ctx context.Context, t time.Time) (out []vue, nb, avecMAC int, err error) {
+func (s *Suivi) lireAgents(ctx context.Context, t time.Time, sites map[string]string) (out []vue, nb, avecMAC int, err error) {
 	// Ponts internes (Docker, LXD…) ignorés : leur réseau n'existe que dans
 	// la machine (sinon « lxdbr0 de z2m » apparaît comme un sous-réseau).
 	ech, err := s.lire(ctx, `max by (instance, site, interface, adresse, prefixe, mac) (last_over_time(mirador_adresse_info{interface!~"`+interfacesVirtuelles+`"}[`+fenetre+`]))`, t)
@@ -321,6 +389,10 @@ func (s *Suivi) lireAgents(ctx context.Context, t time.Time) (out []vue, nb, ave
 			continue
 		}
 		v := vue{ip: ip.Unmap(), machine: inst, iface: et("interface"), site: et("site"), source: SourceAgent, mac: macValide(et("mac"))}
+		// Site : celui de la fiche, pas celui qu'annonce la machine (SPEC § 319).
+		if st, ok := sites[inst]; ok {
+			v.site = st
+		}
 		if b, err := strconv.Atoi(et("prefixe")); err == nil && b > 0 && b <= ip.BitLen() {
 			v.bits = b
 			completes[inst] = true
@@ -497,6 +569,72 @@ type reseauTrouve struct {
 	// vlanLeazone : numéro de VLAN lu dans /vlans de Leazone (SPEC § 166) :
 	// il remplace celui en base, comme celui d'une étendue.
 	vlanLeazone bool
+	origine     string         // machine qui l'a fait connaître (vide : Leazone)
+	sites       map[string]int // sites des machines qui y sont, et leur nombre
+}
+
+// reseauRange : sous-réseau déjà en base.
+type reseauRange struct {
+	site, origine string
+	manuel        bool
+}
+
+// choisirSite : le site décide quels collecteurs font le ping du sous-réseau.
+// Celui d'un sous-réseau créé à la main ne change pas. Sinon, le site rangé
+// est gardé tant qu'une machine de ce site est dans le sous-réseau, ou qu'une
+// seule machine, qui ne l'a pas fait connaître, en annonce un autre (SPEC
+// § 319). Site renommé ou retiré : le nouveau est pris.
+func (a reseauRange) choisirSite(r reseauTrouve, sites map[string]string) string {
+	switch {
+	case a.manuel, r.site == "":
+		return a.site
+	case a.site == "" || a.site == r.site:
+		return r.site
+	case r.sites[a.site] > 0:
+		return a.site
+	}
+	n := 0
+	for _, x := range r.sites {
+		n += x
+	}
+	if n < 2 && a.origine != "" && r.origine != a.origine {
+		for _, s := range sites {
+			if s == a.site {
+				return a.site
+			}
+		}
+	}
+	return r.site
+}
+
+// plusFrequent : le site du plus grand nombre de machines (égalité : ordre
+// des noms).
+func plusFrequent(sites map[string]int) string {
+	out := ""
+	for _, s := range slices.Sorted(maps.Keys(sites)) {
+		if sites[s] > sites[out] {
+			out = s
+		}
+	}
+	return out
+}
+
+// sitesMachines : site de chaque machine, d'après sa fiche.
+func sitesMachines(ctx context.Context, db *sql.DB) (map[string]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT nom, site FROM machines`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var n, s string
+		if err := rows.Scan(&n, &s); err != nil {
+			return nil, err
+		}
+		out[n] = s
+	}
+	return out, rows.Err()
 }
 
 // reseauxDe : sous-réseaux des adresses des agents (avec préfixe). Privé :
@@ -535,8 +673,8 @@ func reseauxDe(vues []vue) []reseauTrouve {
 	}
 	type acc struct {
 		machines map[string]bool
-		site     string
-		locale   bool // une machine du réseau local y est (voir locale)
+		sites    map[string]int // site → machines
+		locale   bool           // une machine du réseau local y est (voir locale)
 	}
 	par := map[netip.Prefix]*acc{}
 	for _, v := range vues {
@@ -549,21 +687,22 @@ func reseauxDe(vues []vue) []reseauTrouve {
 		}
 		a := par[p]
 		if a == nil {
-			a = &acc{machines: map[string]bool{}}
+			a = &acc{machines: map[string]bool{}, sites: map[string]int{}}
 			par[p] = a
+		}
+		if !a.machines[v.machine] && v.site != "" {
+			a.sites[v.site]++
 		}
 		a.machines[v.machine] = true
 		a.locale = a.locale || locale(v)
-		if a.site == "" {
-			a.site = v.site
-		}
 	}
 	var out []reseauTrouve
 	for p, a := range par {
 		if !privee(p.Addr()) && len(a.machines) < 2 && !a.locale {
 			continue
 		}
-		out = append(out, reseauTrouve{p: p, site: a.site})
+		// Origine : la seule machine, ou la première si plusieurs y sont.
+		out = append(out, reseauTrouve{p: p, site: plusFrequent(a.sites), sites: a.sites, origine: slices.Min(slices.Collect(maps.Keys(a.machines)))})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].p.String() < out[j].p.String() })
 	return out

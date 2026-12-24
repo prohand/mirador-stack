@@ -542,9 +542,42 @@ func traduireLignesLogs(l i18n.Langue, ls []ligneVue) {
 	}
 }
 
+// parametresPageLogs : paramètres de la page, en plus des champs (champsLogs)
+// et de « sans ».
+var parametresPageLogs = []string{"q", "mots", "contient", "periode", "de", "a", "limite", "replier", "vue", "tri", "motif",
+	"avant", "autour", "n_avant", "n_apres", "modifier_recherche"}
+
+// parametresLogs : les paramètres que la page connaît, une valeur par
+// paramètre. Ils sont recopiés dans les liens de chaque ligne : un paramètre
+// inconnu et très long y faisait des centaines de Mio (SPEC § 305).
+// « sans » garde une valeur de trop : la page dit alors « trop d'exclusions ».
+func parametresLogs(v url.Values) url.Values {
+	w := url.Values{}
+	garder := func(nom string) {
+		if v.Has(nom) {
+			w.Set(nom, v.Get(nom))
+		}
+	}
+	for _, ch := range champsLogs {
+		garder(ch.Nom)
+	}
+	for _, nom := range parametresPageLogs {
+		garder(nom)
+	}
+	for _, nom := range []string{"vue", "tri", "periode", "replier"} { // mots courts
+		if len(w.Get(nom)) > 32 {
+			w.Del(nom)
+		}
+	}
+	if s := v["sans"]; len(s) > 0 {
+		w["sans"] = s[:min(len(s), exclusionsMax+1)]
+	}
+	return w
+}
+
 func (c *Console) pageLogs(q *req) {
 	ctx := q.r.Context()
-	v := q.r.URL.Query()
+	v := parametresLogs(q.r.URL.Query())
 	d := donneesLogs{Periodes: periodesLogs, Replier: v.Get("replier") != "non", Vue: v.Get("vue"), Tri: v.Get("tri"), Motif: v.Get("motif")}
 	if d.Vue != "groupes" {
 		d.Vue = "lignes"
@@ -696,7 +729,11 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 	}
 	d.Histo = calculerHistogrammeL(q.l, ls, r.Debut, r.Fin, fuseau.Load())
 	if d.Vue == "groupes" {
-		d.Groupes = regrouperL(q.l, ls, d.Tri, r.Debut, r.Fin, c.opt.Motifs, q.t)
+		reg := c.opt.Motifs
+		if perimetreDe(q.r.Context()) != nil {
+			reg = nil // « vu pour la première fois » est compté sur tout le parc (SPEC § 316)
+		}
+		d.Groupes = regrouperL(q.l, ls, d.Tri, r.Debut, r.Fin, reg, q.t)
 		d.Apprentissage = c.opt.Motifs != nil && c.opt.Motifs.Apprentissage(q.t)
 	}
 	affichees := pageDeLogs(ls, d.Limite, res.Tronque)

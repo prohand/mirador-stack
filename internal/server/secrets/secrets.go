@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -117,6 +118,59 @@ func MasquerJSON(doc string) string {
 	if err := json.Unmarshal([]byte(doc), &v); err != nil {
 		// Illisible mais avec un secret chiffré dedans : on ne garde rien.
 		return `"(document illisible, non gardé)"`
+	}
+	b, err := json.Marshal(Masquer(v))
+	if err != nil {
+		return `"(document illisible, non gardé)"`
+	}
+	return string(b)
+}
+
+// champsSecrets : champs d'une configuration d'agent ou de collecteur qui
+// portent un secret, chiffré ou non.
+var champsSecrets = map[string]bool{"mot_de_passe": true, "cle_chiffrement": true, "communaute": true, "cle_api": true, "jeton": true}
+
+// Champs applique f à chaque secret écrit en clair (champs connus, ni vide,
+// ni « *** », ni déjà chiffré) d'un document JSON décodé, sur place.
+func Champs(v any, f func(clair string) (string, error)) error {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, e := range x {
+			if s, ok := e.(string); ok {
+				if !champsSecrets[k] || s == "" || s == Masque || EstChiffre(s) {
+					continue
+				}
+				n, err := f(s)
+				if err != nil {
+					return err
+				}
+				x[k] = n
+			} else if err := Champs(e, f); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, e := range x {
+			if err := Champs(e, f); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// MasquerConfig : comme MasquerJSON, pour une configuration d'agent : un
+// secret écrit en clair (fichier importé, commande) est masqué aussi
+// (SPEC § 313).
+func MasquerConfig(doc string) string {
+	var v any
+	if doc == "" || json.Unmarshal([]byte(doc), &v) != nil {
+		return MasquerJSON(doc)
+	}
+	change := false
+	_ = Champs(v, func(string) (string, error) { change = true; return Masque, nil })
+	if !change {
+		return MasquerJSON(doc)
 	}
 	b, err := json.Marshal(Masquer(v))
 	if err != nil {
@@ -232,4 +286,29 @@ func vide(v any) any {
 		return ""
 	}
 	return v
+}
+
+// Contient : un secret chiffré se trouve quelque part dans ce JSON.
+func Contient(brut []byte) bool {
+	var v any
+	if json.Unmarshal(brut, &v) != nil {
+		return false
+	}
+	var voir func(v any) bool
+	voir = func(v any) bool {
+		switch x := v.(type) {
+		case string:
+			return EstChiffre(x)
+		case []any:
+			return slices.ContainsFunc(x, voir)
+		case map[string]any:
+			for _, e := range x {
+				if voir(e) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return voir(v)
 }

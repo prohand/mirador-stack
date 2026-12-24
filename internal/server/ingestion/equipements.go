@@ -107,6 +107,10 @@ func etiqueterSerie(m Machine, eqs map[string]Equipement, s *stockage.Serie) (eq
 			inst, site, env, groupe = v, q.Site, q.Env, q.Groupe
 			equipement = v
 		}
+	} else {
+		// « collecteur » dit qui a envoyé la série : le serveur seul la pose
+		// (SPEC § 307).
+		s.Retirer("collecteur")
 	}
 	s.Remplacer("instance", inst)
 	if site != "" {

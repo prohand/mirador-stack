@@ -171,8 +171,15 @@ type Console struct {
 	comptes   map[int64]compteCache
 
 	lecteur    *alertes.Lecteur // requêtes PromQL des pages (nil sans métriques)
-	recherches chan struct{}    // recherches de logs en cours (2 au plus)
-	oidc       etatOIDC         // connexion unique (SPEC § 177)
+	recherches chan struct{}    // recherches de logs en cours (3 au plus)
+	// Places par compte (SPEC § 305), gardées jusqu'à la fin de l'envoi.
+	placesPages *placesCompte // pages de logs : 4 par compte
+	// Recherches de logs, puis flux en direct : logs, flux bloqués, machines.
+	placesRecherche, placesFluxLogs, placesFluxDirect, placesDirect *placesCompte
+	placesExport                                                    *placesCompte // export des logs : 1 par compte
+	placesMasquage                                                  *placesCompte // essai du masquage : 1 par compte
+	exports                                                         chan struct{} // exports de logs en cours, tous comptes (3 au plus)
+	oidc                                                            etatOIDC      // connexion unique (SPEC § 177)
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
@@ -225,8 +232,17 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	}
 	c := &Console{opt: opt, db: opt.DB, journal: opt.Journal, sessions: auth.NouveauMagasin(), verrous: auth.NouveauxVerrous(),
 		comptes: map[int64]compteCache{}, cache: cacheRequetes{tout: map[string]entreeRequete{}},
-		recherches:      make(chan struct{}, 2),
-		hooksOuvertures: ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
+		recherches: make(chan struct{}, 3),
+		// Un compte ne prend jamais toutes les places communes (SPEC § 317).
+		placesRecherche:  nouvellesPlaces(2),
+		placesFluxLogs:   nouvellesPlaces(maxFluxLogs / 2),
+		placesFluxDirect: nouvellesPlaces(maxFluxDirect / 2),
+		placesDirect:     nouvellesPlaces(direct.MaxAbonnes / 2),
+		placesPages:      nouvellesPlaces(4),
+		placesExport:     nouvellesPlaces(1),
+		placesMasquage:   nouvellesPlaces(1),
+		exports:          make(chan struct{}, 3),
+		hooksOuvertures:  ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
 	if opt.Postier != nil {
 		c.prevenir = opt.Postier.Prevenir
 		c.informer = opt.Postier.Informer
@@ -244,6 +260,9 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		c.lecteurBP = alertes.NouveauLecteur(donnees, opt.Journal)
 	}
 	c.lireNomsAnciens(ctx)
+	if err := c.verrous.RelireAdresses(ctx, opt.DB, opt.Maintenant()); err != nil {
+		c.journal.Warn("console : adresses connues non relues", "erreur", err)
+	}
 	s, err := LireSecurite(ctx, opt.DB)
 	if err != nil {
 		// Réglage abîmé : on reste sur les défauts (plus stricts) et on le dit.
@@ -548,10 +567,10 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 			}
 		}
 		if q.s != nil && c.expiree(q.s, t) {
-			c.sessions.Supprimer(q.s.Empreinte)
 			if q.s.Confiance {
 				_ = auth.OublierConfiance(r.Context(), c.db, q.s.Empreinte)
 			}
+			c.sessions.Supprimer(q.s.Empreinte)
 			q.s = nil
 		}
 		if q.s == nil {
@@ -570,6 +589,8 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 		}
 		q.u = u
 		q.l = langueCompte(u, r)
+		r = r.WithContext(alertes.PourCompte(r.Context(), u.ID)) // places de lecture par compte (SPEC § 317)
+		q.r = r
 		// Rôle AVANT le jeton CSRF : lire le jeton d'un formulaire lit tout
 		// le corps de la requête (jusqu'à 31 Mio pour la publication d'une
 		// version). Un compte lecture est refusé sans que rien ne soit lu
@@ -589,12 +610,12 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 				http.Error(w, q.T("page non disponible pour un compte limité à un site ou à un groupe"), http.StatusForbidden)
 				return
 			}
-			ms, err := flotte.ListerMachines(r.Context(), c.db)
+			pr, err := c.perimetreDuCompte(r.Context(), p)
 			if err != nil {
 				http.Error(w, q.T("erreur interne"), http.StatusInternalServerError)
 				return
 			}
-			r = r.WithContext(avecPerimetre(r.Context(), nouveauPerimetre(p, ms)))
+			r = r.WithContext(avecPerimetre(r.Context(), pr))
 			q.r = r
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -836,11 +857,11 @@ func (c *Console) echecSensible(q *req, raison string) error {
 	n := 0
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.EssaisSensibles++; n = s.EssaisSensibles })
 	if n >= essaisSensiblesMax {
-		c.sessions.Supprimer(q.s.Empreinte)
 		// Appareil de confiance : oublié aussi, sinon la session revenait
 		// aussitôt depuis le disque avec un compteur à zéro (relecture du
-		// 21/11).
+		// 21/11). Le disque d'abord, voir restaurerConfiance.
 		_ = auth.OublierConfiance(q.r.Context(), c.db, q.s.Empreinte)
+		c.sessions.Supprimer(q.s.Empreinte)
 		c.journal.Warn("console : session fermée après trop d'essais", "ip", q.ip.String(), "utilisateur", q.u.Nom)
 		return errSessionFermee
 	}
@@ -895,6 +916,13 @@ func (c *Console) verifierCodeFrais(q *req) error {
 		return errTropEssais
 	}
 	defer finir()
+	// Compte relu : la copie gardée 10 s peut dater d'avant une reprise en
+	// main par une commande (SPEC § 310).
+	if u, err := auth.LireUtilisateurID(q.r.Context(), c.db, q.u.ID); err != nil {
+		return err
+	} else if u.Desactive || u.Generation != q.s.Generation {
+		return auth.ErrCompteChange
+	}
 	secret, err := c.dechiffrerTOTP(q.u.TOTP)
 	if err != nil {
 		return err

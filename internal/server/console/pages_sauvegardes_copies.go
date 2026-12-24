@@ -35,6 +35,19 @@ type copieVM struct {
 	Etat        string
 	Classe      string
 	tri         int
+	// parPBS : copie la plus récente de chaque serveur PBS. Un serveur en
+	// retard se voit, même si un autre annonce une copie récente (§ 319).
+	parPBS map[string]time.Time
+}
+
+// pbsEnRetard : un des serveurs PBS qui gardent ce groupe est en retard.
+func (c *copieVM) pbsEnRetard(t time.Time) bool {
+	for _, d := range c.parPBS {
+		if age := t.Sub(d); age > pbsRetard && age <= pbsAbandonne {
+			return true
+		}
+	}
+	return false
 }
 
 // NbCopies : nombre d'endroits où la VM a une copie.
@@ -85,8 +98,18 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 				l.Ou = append(l.Ou, ou)
 			}
 			if e.Valeur > 0 {
-				if t := time.Unix(int64(e.Valeur), 0); t.After(l.Derniere) {
+				t := time.Unix(int64(e.Valeur), 0)
+				if t.After(q.t.Add(time.Hour)) {
+					continue // date dans le futur : fausse
+				}
+				if t.After(l.Derniere) {
 					l.Derniere = t
+				}
+				if l.parPBS == nil {
+					l.parPBS = map[string]time.Time{}
+				}
+				if t.After(l.parPBS[m]) {
+					l.parPBS[m] = t
 				}
 			}
 		}
@@ -145,6 +168,8 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 			l.Classe, l.Etat, l.tri = "", "ancienne (supprimée ?)", 3
 		case age > pbsRetard:
 			l.Classe, l.Etat, l.tri = "attention", "en retard", 2
+		case l.pbsEnRetard(q.t):
+			l.Classe, l.Etat, l.tri = "attention", "en retard sur un serveur", 2
 		default:
 			l.Classe, l.Etat, l.tri = "ok", "OK", 4
 		}

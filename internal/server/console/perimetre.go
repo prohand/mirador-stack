@@ -6,12 +6,16 @@ import (
 	"context"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/flotte"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Comptes limités à un site ou à un groupe (SPEC § 176).
@@ -34,6 +38,9 @@ type perimetreReq struct {
 	p        auth.Perimetre
 	machines map[string]bool // noms actuels des machines du périmètre
 	noms     []string        // les mêmes, triés
+	// coupures : nom → date de suppression d'une ancienne machine (ms) ; ce
+	// qui a été gardé sous ce nom avant n'est pas montré (SPEC § 316).
+	coupures map[string]int64
 }
 
 // perimetreDe : périmètre de la requête, nil = tout le parc.
@@ -48,11 +55,13 @@ func avecPerimetre(ctx context.Context, p *perimetreReq) context.Context {
 }
 
 // nouveauPerimetre : machines du périmètre, d'après leur site ou leur groupe
-// actuel (une machine déplacée sort du périmètre tout de suite).
-func nouveauPerimetre(p auth.Perimetre, ms []flotte.InfoMachine) *perimetreReq {
-	pr := &perimetreReq{p: p, machines: map[string]bool{}}
+// actuel (une machine déplacée sort du périmètre tout de suite). Une demande
+// d'enrôlement en attente ou refusée n'en fait pas partie : son nom a été
+// choisi par la machine, pas par l'admin.
+func nouveauPerimetre(p auth.Perimetre, ms []flotte.InfoMachine, coupures map[string]int64) *perimetreReq {
+	pr := &perimetreReq{p: p, machines: map[string]bool{}, coupures: coupures}
 	for _, m := range ms {
-		if p.Contient(m.Site, m.Groupe) {
+		if m.Statut != "en_attente" && m.Statut != "refusee" && p.Contient(m.Site, m.Groupe) {
 			pr.machines[m.Nom] = true
 			pr.noms = append(pr.noms, m.Nom)
 		}
@@ -65,6 +74,50 @@ func nouveauPerimetre(p auth.Perimetre, ms []flotte.InfoMachine) *perimetreReq {
 // sans périmètre.
 func (p *perimetreReq) voit(machine string) bool {
 	return p == nil || p.machines[machine]
+}
+
+// perimetreDuCompte : périmètre d'un compte limité, relu en base.
+func (c *Console) perimetreDuCompte(ctx context.Context, p auth.Perimetre) (*perimetreReq, error) {
+	ms, err := flotte.ListerMachines(ctx, c.db)
+	if err != nil {
+		return nil, err
+	}
+	coupures, err := flotte.CoupuresNoms(ctx, c.db)
+	if err != nil {
+		return nil, err
+	}
+	return nouveauPerimetre(p, ms, coupures), nil
+}
+
+// voitAlerte : alerte d'une machine du périmètre, et pas celle d'une
+// ancienne machine supprimée qui portait ce nom.
+func (p *perimetreReq) voitAlerte(a *alertes.Alerte) bool {
+	return p == nil || p.machines[a.Machine()] && a.Debut.UnixMilli() >= p.coupures[a.Machine()]
+}
+
+// coupuresVues : dates de suppression des noms du périmètre (nil : aucune).
+func (p *perimetreReq) coupuresVues() map[string]int64 {
+	if p == nil || len(p.coupures) == 0 {
+		return nil
+	}
+	return p.coupures
+}
+
+// texteCollecteur : nom du collecteur s'il est dans le périmètre, sinon un
+// texte neutre.
+func (p *perimetreReq) texteCollecteur(l i18n.Langue, nom string) string {
+	if nom == "" || p.voit(nom) {
+		return nom
+	}
+	return i18n.T(l, "un collecteur")
+}
+
+// texteFaiteDepuis : « serveur », ou le collecteur qui fait la sonde.
+func (p *perimetreReq) texteFaiteDepuis(l i18n.Langue, nom string) string {
+	if nom == essais.ServeurLocal {
+		return nom
+	}
+	return p.texteCollecteur(l, nom)
 }
 
 // voitIncident : toutes les alertes de l'incident touchent une machine du
@@ -88,7 +141,13 @@ func (p *perimetreReq) cle() string {
 	if p == nil {
 		return ""
 	}
-	return "perimetre:" + strings.Join(p.noms, ",") + "\x00"
+	cle := "perimetre:" + strings.Join(p.noms, ",")
+	for _, n := range p.noms {
+		if le := p.coupures[n]; le > 0 { // machine recréée sous le même nom
+			cle += "|" + strconv.FormatInt(le, 10)
+		}
+	}
+	return cle + "\x00"
 }
 
 // matcherNoms : filtre « instance » sur des noms STOCKÉS : ceux du

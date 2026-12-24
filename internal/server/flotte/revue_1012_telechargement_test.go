@@ -78,21 +78,34 @@ func TestMajUnTelechargementParMachine(t *testing.T) {
 	if err := b.db.QueryRow(`SELECT id FROM machines WHERE nom = 'pc-maj'`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	accueil := func() int {
+	ouvrir := func() (*httptest.ResponseRecorder, func(), bool) {
 		r := httptest.NewRequest(http.MethodGet, protocole.CheminBinaire, nil)
 		r.RemoteAddr = "192.0.2.10:5000"
 		r.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
 		_, liberer, ok := b.f.opt.Ingestion.AccueillirTelechargement(w, r)
+		return w, liberer, ok
+	}
+	accueil := func() int {
+		w, liberer, ok := ouvrir()
 		if ok {
 			liberer()
 			return http.StatusOK
 		}
 		return w.Code
 	}
-	liberer, ok := b.f.opt.Ingestion.PrendreTelechargement(httptest.NewRecorder(), ingestion.CleMachine(id))
+	// Installations : places à part (SPEC § 317), une par machine aussi.
+	installe, ok := b.f.opt.Ingestion.PrendreTelechargement(httptest.NewRecorder(), ingestion.CleMachine(id))
 	if !ok {
 		t.Fatal("place refusée")
+	}
+	defer installe()
+	if _, ok := b.f.opt.Ingestion.PrendreTelechargement(httptest.NewRecorder(), ingestion.CleMachine(id)); ok {
+		t.Error("deux installations en même temps pour une machine")
+	}
+	_, liberer, ok := ouvrir()
+	if !ok {
+		t.Fatal("mise à jour refusée pendant une installation")
 	}
 	if c := accueil(); c != http.StatusServiceUnavailable {
 		t.Fatalf("2e binaire de la même machine : %d", c)

@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"text/template"
 	"time"
 
 	"github.com/prometheus/common/model"
@@ -23,6 +22,9 @@ import (
 	"github.com/prometheus/prometheus/promql"
 	"github.com/prometheus/prometheus/promql/parser"
 	"github.com/prometheus/prometheus/storage"
+
+	"mirador-stack/internal/server/gabarit"
+	"mirador-stack/internal/server/texte"
 )
 
 // États d'une alerte.
@@ -142,8 +144,8 @@ const SilenceMin = 150 * time.Second
 type etatRegle struct {
 	def    Regle
 	expr   parser.Expr
-	resume *template.Template
-	descr  *template.Template
+	resume *gabarit.Gabarit
+	descr  *gabarit.Gabarit
 	ouiNon bool // ExprOuiNon(def.Expr), calculé à la compilation
 	dessus bool // ExprAuDessus(def.Expr)
 	// retour : expression de retour (marge de retour, SPEC § 224.11),
@@ -199,7 +201,9 @@ type Moteur struct {
 	mu         sync.Mutex
 	regles     map[string]*etatRegle
 	generation int64
-	resolues   []*Alerte     // résolues depuis la dernière écriture (historique)
+	resolues   []*Alerte // résolues depuis la dernière écriture (historique)
+	// historique : alertes écrites depuis le dernier compte (plafond.go).
+	historique map[cleHistorique]int
 	derniereOK time.Time     // dernière évaluation complète sans erreur de stockage
 	cumul      time.Duration // temps passé à évaluer depuis le démarrage
 	// reveil : panne vue par un agent (SPEC § 98) : toutes les règles sont
@@ -487,7 +491,7 @@ func (m *Moteur) restaurer(ctx context.Context) error {
 		// (jamais pour une alerte d'une machine muette) : lien « Que
 		// faire » absent, valeur 0/1 affichée, flèche du seuil fausse.
 		r.indicateurs(&a)
-		r.alertes[a.Etiquettes.Hash()] = &a
+		r.alertes[empreinte(a.Etiquettes)] = &a
 	}
 	for _, r := range m.regles {
 		r.recalerAlias() // règle changée pendant l'arrêt
@@ -746,7 +750,7 @@ func (m *Moteur) requete(ctx context.Context, expr string, ts time.Time) ([]resu
 				// empêchait d'enregistrer TOUTES les alertes (SPEC § 274).
 				continue
 			}
-			out = append(out, resultat{etq: s.Metric, valeur: s.F})
+			out = append(out, resultat{etq: s.Metric, valeur: fini(s.F)})
 		}
 		return out, nil
 	case promql.Scalar:
@@ -754,10 +758,14 @@ func (m *Moteur) requete(ctx context.Context, expr string, ts time.Time) ([]resu
 		if math.IsNaN(v.V) {
 			return nil, nil
 		}
-		return []resultat{{etq: labels.EmptyLabels(), valeur: v.V}}, nil
+		return []resultat{{etq: labels.EmptyLabels(), valeur: fini(v.V)}}, nil
 	}
 	return nil, fmt.Errorf("résultat de type %s inattendu", res.Value.Type())
 }
+
+// fini : l'infini (une division par zéro) devient le plus grand nombre : il
+// passe les mêmes seuils, et s'écrit en JSON (webhook, file d'attente).
+func fini(v float64) float64 { return max(-math.MaxFloat64, min(v, math.MaxFloat64)) }
 
 // evaluer : une règle, à l'instant ts. Renvoie les changements à notifier et
 // false si le stockage a échoué.
@@ -835,6 +843,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	var evs []Evenement
 	vues := make(map[uint64]bool, len(res))
 	enGrace := ts.Before(m.debut.Add(m.opt.Grace))
+	places := r.nouveauPlafond() // SPEC § 308
 	for _, x := range res {
 		etq := etiquettesAlerte(x.etq, &r.def)
 		if exclue(etq.Get("instance"), sauf, cibles) {
@@ -845,13 +854,16 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 			// supprimée / renommée (AgentMuet lit 24 h) : ignorée.
 			continue
 		}
-		h := r.cle(etq.Hash())
+		h := r.cle(empreinte(etq))
 		if vues[h] {
 			continue // deux séries donnent les mêmes étiquettes : une seule alerte
 		}
 		vues[h] = true
 		a := r.alertes[h]
 		if a == nil {
+			if !places.accepter(etq) {
+				continue
+			}
 			a = &Alerte{Regle: r.def.Nom, Etiquettes: etq, Gravite: r.def.Gravite, Etat: EnAttente,
 				Debut: ts, ValeurMax: x.valeur, aEcrire: true, serie: serieDe(etq, &r.def)}
 			r.alertes[h] = a
@@ -871,9 +883,25 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 			m.textes(r, a)
 		}
 	}
+	if places != nil {
+		for e := range places.refusees {
+			etq := etiquettesPlafond(e, &r.def)
+			h := empreinte(etq)
+			vues[h] = true
+			a := r.alertes[h]
+			if a == nil {
+				a = &Alerte{Regle: r.def.Nom, Etiquettes: etq, Gravite: r.def.Gravite, Etat: Active, Debut: ts, ActiveLe: ts,
+					Valeur: maxOuvertes, ValeurDebut: maxOuvertes, ValeurMax: maxOuvertes, aEcrire: true, serie: serieDe(etq, &r.def),
+					Resume: resumePlafond(e, r.def.Nom)}
+				r.alertes[h] = a
+				evs = append(evs, Evenement{Type: "debut", Alerte: *a})
+			}
+			a.vueLe, a.AbsenteDepuis = ts, time.Time{}
+		}
+	}
 	for _, x := range resRetour {
 		etq := etiquettesAlerte(x.etq, &r.def)
-		h := r.cle(etq.Hash())
+		h := r.cle(empreinte(etq))
 		a := r.alertes[h]
 		if vues[h] || a == nil || a.Etat != Active || exclue(etq.Get("instance"), sauf, cibles) || m.retiree(etq) {
 			continue
@@ -932,7 +960,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 				// Traduit à l'affichage (catalogue : « %s : données
 				// absentes (règle %s) », revue du 19/12, SPEC § 245).
 				Resume: inst + " : données absentes (règle " + r.def.Nom + ")"}
-			r.alertes[etq.Hash()] = a
+			r.alertes[empreinte(etq)] = a
 			evs = append(evs, Evenement{Type: "debut", Alerte: *a})
 		}
 	}
@@ -1027,7 +1055,7 @@ func (r *etatRegle) cle(h uint64) uint64 {
 func (r *etatRegle) recalerAlias() {
 	r.alias = nil
 	for h, a := range r.alertes {
-		if nh := etiquettesAlerte(a.serie, &r.def).Hash(); nh != h {
+		if nh := empreinte(etiquettesAlerte(a.serie, &r.def)); nh != h {
 			if r.alias == nil {
 				r.alias = map[uint64]uint64{}
 			}
@@ -1050,7 +1078,12 @@ func etiquettesAlerte(serie labels.Labels, r *Regle) labels.Labels {
 }
 
 func (m *Moteur) textes(r *etatRegle, a *Alerte) {
-	mp := a.Etiquettes.Map()
+	// Textes montrés à tous les comptes et envoyés : adresses sans secret
+	// (SPEC § 304). Les étiquettes de l'alerte, elles, restent entières.
+	mp := EtiquettesMontrees(a.Etiquettes).Map()
+	for k, v := range mp {
+		mp[k] = texte.Ligne(v, 0) // une étiquette ne fait pas une ligne de plus (SPEC § 320)
+	}
 	a.Resume = remplir(r.resume, r.def.Resume, mp, a.Valeur)
 	a.Description = remplir(r.descr, r.def.Description, mp, a.Valeur)
 	r.indicateurs(a)
@@ -1148,13 +1181,18 @@ func (m *Moteur) ecrire(ctx context.Context) {
 		m.opt.Journal.Error("écriture des alertes", "erreur", err)
 		return
 	}
+	inserees := make([]*Alerte, 0, len(nouveaux))
 	for _, a := range aEcrire {
 		a.aEcrire = false
 		if id, ok := nouveaux[a]; ok {
 			a.ID = id
+			inserees = append(inserees, a)
 		}
 	}
 	m.resolues = m.resolues[:0]
+	if err := m.limiterHistorique(ctx, inserees); err != nil {
+		m.opt.Journal.Warn("historique des alertes", "erreur", err)
+	}
 }
 
 func (m *Moteur) mettreAJour(ctx context.Context, tx *sql.Tx, a *Alerte) error {

@@ -54,7 +54,7 @@ func (c *Console) pageCompte(q *req) {
 		d.OIDC = reg.bouton()
 		d.OIDCPret = liaisonPermise(q.s, q.t)
 	}
-	if q.s.SecretPropose != "" {
+	if nouvelle2FAPermise(q.s, q.t) {
 		d.QR, _ = auth.ImageQR(auth.URITOTP(q.u.Nom, q.s.SecretPropose))
 		d.Secret = grouper(q.s.SecretPropose)
 	}
@@ -251,6 +251,11 @@ func (c *Console) garderSession(q *req) error {
 	if err != nil {
 		return err
 	}
+	if u.Desactive || u.Generation > q.s.Generation+1 {
+		// Un autre changement a eu lieu en même temps (compte repris en main
+		// par une commande) : cette session ne continue pas (SPEC § 310).
+		return auth.ErrCompteChange
+	}
 	ancienne, confiance := q.s.Empreinte, q.s.Confiance
 	c.fermerSessionsCompte(ctx, u.ID, ancienne)
 	// Confiance remise plus bas (noterConfiance), sous le nouvel identifiant.
@@ -286,15 +291,24 @@ func (c *Console) post2FANouvelle(q *req) {
 	if err == nil {
 		var secret string
 		if secret, err = auth.NouveauSecretTOTP(); err == nil {
-			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.SecretPropose = secret })
+			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.SecretPropose, s.SecretProposeLe = secret, q.t })
 		}
 	}
 	c.retour(q, "/account", err, "scanner le nouveau QR code puis saisir un code de la nouvelle 2FA")
 }
 
+// dureeNouvelle2FA : temps pour scanner et confirmer. Au-delà, le code
+// actuel est redemandé (SPEC § 314) : une session laissée ouverte ne permet
+// pas de poser une autre 2FA plus tard.
+const dureeNouvelle2FA = 10 * time.Minute
+
+func nouvelle2FAPermise(s *auth.Session, t time.Time) bool {
+	return s.SecretPropose != "" && t.Sub(s.SecretProposeLe) <= dureeNouvelle2FA
+}
+
 func (c *Console) post2FAConfirmer(q *req) {
 	err := func() error {
-		if q.s.SecretPropose == "" {
+		if !nouvelle2FAPermise(q.s, q.t) {
 			return errors.New("aucune nouvelle 2FA en cours")
 		}
 		pas, ok := auth.VerifierTOTP(q.s.SecretPropose, q.r.PostFormValue("code"), q.t, 0)
@@ -305,7 +319,7 @@ func (c *Console) post2FAConfirmer(q *req) {
 		if err != nil {
 			return err
 		}
-		if err := auth.DefinirTOTP(q.r.Context(), c.db, q.u.Nom, ch, pas, q.qui(), q.ip.String(), q.t); err != nil {
+		if err := auth.DefinirTOTPSession(q.r.Context(), c.db, q.u, ch, pas, q.qui(), q.ip.String(), q.t); err != nil {
 			return err
 		}
 		return c.garderSession(q)
@@ -393,15 +407,18 @@ func (c *Console) postUtilisateur(q *req) {
 			if err = auth.DefinirMotDePasse(ctx, c.db, nom, mdp, q.qui(), ip, q.t); err != nil {
 				break
 			}
+			// Lien de connexion unique retiré aussi (revue du 10/12, SPEC
+			// § 181) : posé par quelqu'un qui avait pris le compte, il lui
+			// rouvrirait la porte sans mot de passe. Avant la 2FA (§ 310).
+			var lien bool
+			if lien, err = auth.RetirerIdentite(ctx, c.db, nom, q.qui(), ip, q.t); err != nil {
+				break
+			}
 			if err = auth.ReinitialiserTOTP(ctx, c.db, nom, q.qui(), ip, q.t); err == nil {
 				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
 			}
 			ok = "mot de passe provisoire posé ; 2FA, codes de secours et passkeys effacés : la personne recrée sa 2FA à sa prochaine connexion"
-			// Lien de connexion unique retiré aussi (revue du 10/12, SPEC
-			// § 181) : posé par quelqu'un qui avait pris le compte, il lui
-			// rouvrirait la porte sans mot de passe.
-			if err == nil && cible.SujetOIDC != "" {
-				err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+			if lien {
 				ok = "mot de passe provisoire posé ; 2FA, codes de secours, passkeys et lien de connexion unique effacés : la personne recrée sa 2FA à sa prochaine connexion"
 			}
 		case "mot_de_passe":
@@ -411,12 +428,15 @@ func (c *Console) postUtilisateur(q *req) {
 			// secours » (cochée d'office) ; sinon une passkey ou un code de
 			// secours ouvrait encore le compte sans le nouveau mot de passe.
 			if err == nil && q.r.PostFormValue("effacer_secours") == "1" {
-				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
-				ok = "mot de passe changé, passkeys et codes de secours effacés, sessions de ce compte fermées"
 				// Le lien de connexion unique est un autre moyen d'entrer
 				// sans le nouveau mot de passe : retiré aussi (SPEC § 181).
-				if err == nil && cible.SujetOIDC != "" {
-					err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+				var lien bool
+				if lien, err = auth.RetirerIdentite(ctx, c.db, nom, q.qui(), ip, q.t); err != nil {
+					break
+				}
+				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
+				ok = "mot de passe changé, passkeys et codes de secours effacés, sessions de ce compte fermées"
+				if lien {
 					ok = "mot de passe changé, passkeys, codes de secours et lien de connexion unique effacés, sessions de ce compte fermées"
 				}
 			}
@@ -705,18 +725,18 @@ func (c *Console) postFermerSession(q *req) {
 		}
 		n := 0
 		fermees := map[string]bool{}
-		for _, s := range c.sessions.Lister() {
-			if s.Empreinte != q.s.Empreinte {
-				c.sessions.Supprimer(s.Empreinte)
-				fermees[s.Empreinte] = true
-			}
-		}
 		// Appareils de confiance des autres sessions (même s'ils ne sont pas en mémoire).
 		if as, err := auth.ListerConfiance(q.r.Context(), c.db); err == nil {
 			for _, a := range as {
 				if a.Empreinte != q.s.Empreinte && auth.OublierConfiance(q.r.Context(), c.db, a.Empreinte) == nil {
 					fermees[a.Empreinte] = true
 				}
+			}
+		}
+		for _, s := range c.sessions.Lister() {
+			if s.Empreinte != q.s.Empreinte {
+				c.sessions.Supprimer(s.Empreinte)
+				fermees[s.Empreinte] = true
 			}
 		}
 		n = len(fermees)
@@ -735,16 +755,17 @@ func (c *Console) postFermerSession(q *req) {
 		}
 	}
 	trouvee := false
+	// Appareil de confiance : oublié aussi (sinon il rouvrirait la session).
+	// Le disque d'abord, voir restaurerConfiance.
+	if n, err := auth.OublierConfianceRef(q.r.Context(), c.db, e); err == nil && n > 0 {
+		trouvee = true
+		_ = Auditer(q.r.Context(), c.db, q.qui(), "appareil_oublie", "", "", e, q.ip.String(), q.t)
+	}
 	for _, s := range c.sessions.Lister() {
 		if s.Ref() == e {
 			c.sessions.Supprimer(s.Empreinte)
 			trouvee = true
 		}
-	}
-	// Appareil de confiance : oublié aussi (sinon il rouvrirait la session).
-	if n, err := auth.OublierConfianceRef(q.r.Context(), c.db, e); err == nil && n > 0 {
-		trouvee = true
-		_ = Auditer(q.r.Context(), c.db, q.qui(), "appareil_oublie", "", "", e, q.ip.String(), q.t)
 	}
 	if trouvee {
 		c.retour(q, "/security", nil, "session fermée")

@@ -628,9 +628,15 @@ func ecrireCSV(w *bytes.Buffer, q *req, g *grapheSchema) error {
 	w.WriteString("\ufeff") // BOM : accents lus par le tableur
 	cw := csv.NewWriter(w)
 	cw.Comma = ';'
-	_ = cw.Write([]string{q.T("Type"), q.T("Identifiant"), q.T("Genre"), q.T("Nom"), q.T("Détail"), q.T("État"), q.T("Site"),
+	ecrire := func(cases ...string) {
+		for i := range cases {
+			cases[i] = csvSur(cases[i])
+		}
+		_ = cw.Write(cases) // erreur rendue par cw.Error
+	}
+	ecrire(q.T("Type"), q.T("Identifiant"), q.T("Genre"), q.T("Nom"), q.T("Détail"), q.T("État"), q.T("Site"),
 		q.T("Adresse IP"), q.T("Adresse MAC"), q.T("Machine"), q.T("Parent ou source"), q.T("Cible"), q.T("Port source"),
-		q.T("Port cible"), q.T("Vitesse (Mbit/s)"), q.T("Origine"), q.T("Remarques"), q.T("Informations")})
+		q.T("Port cible"), q.T("Vitesse (Mbit/s)"), q.T("Origine"), q.T("Remarques"), q.T("Informations"))
 	etat := func(s string) string {
 		if l, ok := etatsGraphe[s]; ok {
 			return q.T(l)
@@ -638,8 +644,8 @@ func ecrireCSV(w *bytes.Buffer, q *req, g *grapheSchema) error {
 		return s
 	}
 	for _, e := range g.Elements {
-		_ = cw.Write([]string{q.T("élément"), csvSur(e.ID), q.libelleGenre(e.Genre), csvSur(e.Nom), csvSur(e.Detail), etat(e.Etat), csvSur(e.Site),
-			e.IP, csvSur(e.MAC), csvSur(e.Machine), csvSur(e.Parent), "", "", "", "", "", "", csvSur(infosTexte(e.Infos))})
+		ecrire(q.T("élément"), e.ID, q.libelleGenre(e.Genre), e.Nom, e.Detail, etat(e.Etat), e.Site,
+			e.IP, e.MAC, e.Machine, e.Parent, "", "", "", "", "", "", infosTexte(e.Infos))
 	}
 	for _, l := range g.Liens {
 		v := ""
@@ -668,8 +674,8 @@ func ecrireCSV(w *bytes.Buffer, q *req, g *grapheSchema) error {
 		if t, ok := liensGraphe[l.Genre]; ok {
 			genre = q.T(t)
 		}
-		_ = cw.Write([]string{q.T("lien"), "", genre, "", "", "", "", "", "", "", csvSur(l.Source), csvSur(l.Cible), csvSur(l.PortSource),
-			csvSur(l.PortCible), v, l.Origine, csvSur(strings.Join(rem, " · ")), ""})
+		ecrire(q.T("lien"), "", genre, "", "", "", "", "", "", "", l.Source, l.Cible, l.PortSource,
+			l.PortCible, v, l.Origine, strings.Join(rem, " · "), "")
 	}
 	cw.Flush()
 	return cw.Error()

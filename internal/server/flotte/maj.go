@@ -320,13 +320,11 @@ func (f *Flotte) binaire(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer fd.Close()
-	// Un binaire de ~8 Mo sur une liaison lente : délai d'écriture allongé.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", fmt.Sprint(m.Taille))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	h := sha256.New()
-	if _, err := io.Copy(w, io.TeeReader(io.LimitReader(fd, m.Taille), h)); err != nil {
+	if err := envoyerBinaire(w, io.TeeReader(io.LimitReader(fd, m.Taille), h)); err != nil {
 		f.opt.Journal.Warn("envoi d'un binaire interrompu", "machine", machine.Nom, "erreur", err)
 		return
 	}

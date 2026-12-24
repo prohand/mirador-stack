@@ -60,8 +60,17 @@ func (c *Console) restaurerConfiance(ctx context.Context, id, ip string, t time.
 		return nil
 	}
 	_ = auth.ToucherConfiance(ctx, c.db, a.Empreinte, t)
-	return c.sessions.Restaurer(id, &auth.Session{UtilisateurID: u.ID, Nom: u.Nom, Generation: u.Generation, Creee: a.CreeLe,
+	s := c.sessions.Restaurer(id, &auth.Session{UtilisateurID: u.ID, Nom: u.Nom, Generation: u.Generation, Creee: a.CreeLe,
 		Adresse: ip, VueDisque: t}, t)
+	// Appareil oublié pendant ce temps (SPEC § 314) : une fermeture efface le
+	// disque PUIS la mémoire ; remise en mémoire après elle, la session se
+	// verrait ici sans ligne sur le disque.
+	if _, ok := auth.LireConfiance(ctx, c.db, id); !ok {
+		c.sessions.Supprimer(a.Empreinte)
+		return nil
+	}
+	c.verrous.Connaitre(u.Nom, ip, t)
+	return s
 }
 
 // toucherConfiance : dernier usage noté sur disque, toutes les 10 min au plus.
@@ -78,16 +87,19 @@ func (c *Console) toucherConfiance(ctx context.Context, s *auth.Session, t time.
 // disque, sauf celle de garder (mot de passe changé, 2FA refaite, compte
 // modifié par un admin).
 func (c *Console) fermerSessionsCompte(ctx context.Context, utilisateur int64, garder string) {
-	c.sessions.FermerUtilisateur(utilisateur, garder)
+	// Le disque d'abord, voir restaurerConfiance.
 	if err := auth.OublierConfianceUtilisateur(ctx, c.db, utilisateur, garder); err != nil {
 		c.journal.Warn("appareils de confiance non oubliés", "erreur", err)
 	}
+	c.sessions.FermerUtilisateur(utilisateur, garder)
 }
 
 // expiree : durées des appareils de confiance pour leurs sessions.
 func (c *Console) expiree(s *auth.Session, t time.Time) bool {
 	sec := c.securite.Load()
-	if s.Confiance {
+	// Réglage « Rester connecté » coupé : durées habituelles tout de suite,
+	// aussi pour les sessions déjà ouvertes (SPEC § 314).
+	if s.Confiance && !sec.SansConfiance {
 		in, max := sec.DureesConfiance()
 		return auth.Expiree(s, t, in, max)
 	}

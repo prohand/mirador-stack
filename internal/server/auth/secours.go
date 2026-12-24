@@ -132,8 +132,8 @@ func UtiliserCodeSecours(ctx context.Context, db *sql.DB, u Utilisateur, code, a
 	return true, tx.Commit()
 }
 
-// EffacerSecoursEtPasskeys retire les codes de secours et les passkeys d'un
-// compte : fait avec la remise à zéro de sa 2FA (téléphone perdu ou volé,
+// EffacerSecoursEtPasskeys retire les codes de secours, les passkeys et les
+// appareils prévenus par l'application d'un compte : fait avec la remise à zéro de sa 2FA (téléphone perdu ou volé,
 // compte repris en main par un administrateur).
 func EffacerSecoursEtPasskeys(ctx context.Context, db *sql.DB, nom string) error {
 	var id int64
@@ -147,6 +147,11 @@ func EffacerSecoursEtPasskeys(ctx context.Context, db *sql.DB, nom string) error
 	if _, err := db.ExecContext(ctx, `DELETE FROM codes_secours WHERE utilisateur_id = ?`, id); err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `DELETE FROM passkeys WHERE utilisateur_id = ?`, id)
+	if _, err := db.ExecContext(ctx, `DELETE FROM passkeys WHERE utilisateur_id = ?`, id); err != nil {
+		return err
+	}
+	// Notifications de l'application (SPEC § 314) : l'appareil perdu, ou
+	// ajouté par quelqu'un d'autre, ne reçoit plus les alertes.
+	_, err = db.ExecContext(ctx, `DELETE FROM abonnements_push WHERE utilisateur_id = ?`, id)
 	return err
 }

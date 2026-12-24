@@ -91,10 +91,10 @@
 {{if not (and .R.Actif .R.Auto)}}{{template "code2fa"}}{{end}}
 <div class="ligne"><button name="action" value="reglages">{{t "Enregistrer"}}</button>{{if .R.Actif}}<button name="action" value="jeton" class="secondaire" data-code data-confirmer="{{t "Nouvelle adresse de lecture ? L'ancienne ne marchera plus (OPNsense et VPS à mettre à jour)."}}">{{if .R.Jeton}}{{t "Nouvelle adresse"}}{{else}}{{t "Créer l'adresse de lecture"}}{{end}}</button>{{end}}</div></form>{{end}}
 {{if .R.Actif}}<p class="aide"><small>{{if .R.Jeton}}{{t "Adresse de lecture créée (montrée une seule fois ; « Nouvelle adresse » pour en refaire une)."}}{{else}}{{t "Pas encore d'adresse de lecture : rien n'est lisible."}}{{end}} {{if .Ecartees}}{{.Ecartees}} {{t "adresse(s) écartée(s) (jamais bloquées)."}} {{end}}{{t "2 000 adresses au plus, liste recalculée toutes les 10 min."}}</small></p>{{end}}
-{{if and .R.Actif (not .R.Auto)}}<h3>{{t "Adresses à confirmer"}}</h3>
+{{if and .R.Actif (or .Proposees (not .R.Auto))}}<h3>{{t "Adresses à confirmer"}}</h3>
 {{if .Proposees}}<form method="post" action="/blocked-flows/block">{{template "csrf" $.CSRF}}
 <table class="tableau-simple"><thead><tr><th>{{t "Adresse"}}</th><th class="nombre">{{t "Pare-feu"}}</th><th class="nombre">{{t "Bloquée"}}</th></tr></thead><tbody>
-{{range .Proposees}}<tr><td>{{if $.Admin}}<label class="case"><input type="checkbox" name="ip" value="{{.IP}}"> <code>{{.IP}}</code></label>{{else}}<code>{{.IP}}</code>{{end}}</td><td class="nombre">{{.PareFeux}}</td><td class="nombre">{{nombre .N}}</td></tr>{{end}}
+{{range .Proposees}}<tr><td>{{if $.Admin}}<label class="case"><input type="checkbox" name="ip" value="{{.IP}}"> <code>{{.IP}}</code></label>{{else}}<code>{{.IP}}</code>{{end}}{{with .Machine}} <small class="texte-attention">{{tf "%s dit que cette adresse est la sienne" .}}</small>{{end}}</td><td class="nombre">{{.PareFeux}}</td><td class="nombre">{{nombre .N}}</td></tr>{{end}}
 </tbody></table>{{if $.Admin}}<div class="ligne"><button name="action" value="confirmer">{{t "Bloquer les adresses cochées (7 jours)"}}</button></div>{{end}}</form>
 <p class="aide"><small>{{t "Vérifier avant de confirmer : ce n'est peut-être pas la vraie adresse de l'expéditeur. 100 adresses au plus, les plus bloquées d'abord."}}</small></p>{{else}}<p class="vide">{{t "Aucune adresse à confirmer."}}</p>{{end}}{{end}}
 {{with .Ajouts}}<details class="bl-ajouts"><summary>{{len .}} {{accord (len .) "adresse(s) ajoutée(s) à la main"}}</summary>
@@ -105,7 +105,8 @@
 <p><b>OPNsense</b> {{t ": Pare-feu › Alias › Ajouter, type « URL Table (IPs) », adresse de lecture, mise à jour toutes les heures ; puis une règle « bloquer » qui utilise l'alias."}}</p>
 <p><b>VPS (nftables)</b>{{t ", une fois par VPS, à lancer vous-même (lire le script avant) :"}}</p>
 <pre>curl -fsS {{.Base}}/blocklist/install.sh -o mirador-blocage.sh
-sudo sh mirador-blocage.sh https://…/blocklist/JETON.txt</pre>
+sudo sh mirador-blocage.sh</pre>
+<p class="aide"><small>{{t "Le script demande l'adresse de lecture : la coller au clavier. Elle ne reste ainsi ni dans l'historique ni dans la liste des programmes."}}</small></p>
 <p class="aide"><small>{{t "Le script crée sa propre table nftables « inet mirador_blocage » et une minuterie (15 min) ; il ne touche à rien d'autre. Désinstaller :"}} <code>sudo sh mirador-blocage.sh --retirer</code>.</small></p></details></section>{{end}}
 {{else if or $d.Sources $d.TableSans}}<p class="flux-reglage"><span class="pastille attention">{{t "Réglage à faire"}}</span> {{if $d.TableSans}}{{$d.TableSans}} {{accord $d.TableSans "pare-feu"}} {{t "sans journalisation"}}{{else}}{{t "une source OPNsense ne répond pas"}}{{end}}{{t " : "}}<a href="{{$d.LienReseau}}#sources">{{t "voir Mon réseau › Sources"}}</a>.</p>
 {{end}}<p class="aide"><small>{{t "Seuls les flux avec Internet sont comptés (entrants, et sortants là où c'est coché) ; le réglage de chaque machine est dans son onglet Réglages › Pare-feu. Conservation : 30 jours (adresses : 7 jours)."}} {{if $d.GeoIP}}{{t "IP Geolocation by"}} <a href="https://db-ip.com">{{t "DB-IP"}}</a> {{t "(CC BY 4.0)."}}{{end}}</small></p>

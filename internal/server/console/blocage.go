@@ -167,6 +167,7 @@ type cacheBlocage struct {
 	mu     sync.Mutex
 	expire time.Time
 	liste  listeCalculee
+	bonne  bool // liste calculée avec les réglages actuels
 }
 
 // listeCalculee : adresses publiées (triées), écartées (jamais bloquées) et
@@ -182,26 +183,42 @@ type adresseProposee struct {
 	IP       string
 	PareFeux int
 	N        int
+	// Machine : une machine dit que cette adresse est à elle, sans que le
+	// serveur l'ait vue s'en servir. Toujours à confirmer (SPEC § 319).
+	Machine string
 }
 
 func (k *cacheBlocage) oublier() {
 	k.mu.Lock()
-	k.expire = time.Time{}
+	k.expire, k.bonne = time.Time{}, false
 	k.mu.Unlock()
 }
 
-// listeBlocage : adresses à bloquer maintenant, et celles à confirmer.
-func (c *Console) listeBlocage(ctx context.Context, r ReglageBlocage, t time.Time) listeCalculee {
+// listeBlocage : adresses à bloquer maintenant, et celles à confirmer. Le
+// calcul ne s'arrête pas avec la page qui l'a demandé, et une lecture ratée
+// n'est jamais gardée (SPEC § 317) : la liste précédente reste servie, sinon
+// une erreur est rendue (les pare-feu gardent alors leurs adresses).
+func (c *Console) listeBlocage(ctx context.Context, r ReglageBlocage, t time.Time) (listeCalculee, error) {
 	c.blocage.mu.Lock()
 	defer c.blocage.mu.Unlock()
 	if t.Before(c.blocage.expire) {
-		return c.blocage.liste
+		return c.blocage.liste, nil
 	}
-	c.blocage.liste, c.blocage.expire = c.calculerBlocage(ctx, r, t), t.Add(gardeListeBlocage)
-	return c.blocage.liste
+	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer fin()
+	l, err := c.calculerBlocage(ctx, r, t)
+	if err != nil {
+		c.journal.Warn("liste de blocage", "erreur", err)
+		if c.blocage.bonne {
+			return c.blocage.liste, nil
+		}
+		return listeCalculee{}, err
+	}
+	c.blocage.liste, c.blocage.expire, c.blocage.bonne = l, t.Add(gardeListeBlocage), true
+	return l, nil
 }
 
-func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.Time) listeCalculee {
+func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.Time) (listeCalculee, error) {
 	var noms []adresseProposee
 	// Ajouts à la main et confirmées, encore valables (SPEC § 219.17), en premier.
 	for _, a := range r.Ajouts {
@@ -213,16 +230,19 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 	if c.opt.Flux != nil && c.opt.Flux.Entrants != nil {
 		cs, err := c.opt.Flux.Entrants.Insistantes(ctx, t.Add(-time.Duration(r.Jours)*24*time.Hour), t, r.MinPareFeux, r.MinBlocages, maxBlocage+500)
 		if err != nil {
-			c.journal.Warn("liste de blocage", "erreur", err)
+			return listeCalculee{}, err
 		}
 		for _, x := range cs {
 			noms = append(noms, adresseProposee{IP: x.Nom, PareFeux: x.PareFeux, N: int(x.N)})
 		}
 	}
 	if len(noms) == 0 {
-		return listeCalculee{}
+		return listeCalculee{}, nil
 	}
-	garde := c.jamaisBloquees(ctx, r, t)
+	garde, err := c.jamaisBloquees(ctx, r, t)
+	if err != nil {
+		return listeCalculee{}, err
+	}
 	var out listeCalculee
 	vues := map[netip.Addr]bool{}
 	for i, x := range noms {
@@ -237,13 +257,13 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 			continue
 		}
 		vues[a] = true
-		if garde(a) {
+		if garde.jamais(a) {
 			out.Ecartees++
 			continue
 		}
-		x.IP = a.String()
+		x.IP, x.Machine = a.String(), garde.annoncees[a]
 		switch {
-		case i >= sures && !r.Auto:
+		case i >= sures && (!r.Auto || x.Machine != ""):
 			if len(out.Proposees) < maxProposees {
 				out.Proposees = append(out.Proposees, x)
 			}
@@ -252,34 +272,53 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 		}
 	}
 	sort.Strings(out.Publiees)
-	return out
+	return out, nil
 }
 
-// jamaisBloquees : LAN, adresses des machines (relevées par les agents),
-// adresses autorisées de l'interface, adresses SSH connues, liste de
-// l'utilisateur.
-func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.Time) func(netip.Addr) bool {
-	exactes := map[netip.Addr]bool{}
-	var prefixes []netip.Prefix
+// gardeBlocage : ce qui ne se bloque pas.
+type gardeBlocage struct {
+	jamais func(netip.Addr) bool
+	// annoncees : adresses publiques qu'une machine dit avoir, mais que le
+	// serveur n'a pas vues : ni bloquées toutes seules, ni protégées d'un
+	// blocage fait à la main.
+	annoncees map[netip.Addr]string
+}
+
+// jamaisBloquees : LAN, adresses des machines (celles d'où elles parlent au
+// serveur, et leur /64 en IPv6), adresses autorisées de l'interface, adresses SSH connues, liste de
+// l'utilisateur. Une lecture ratée est une erreur : sans ces adresses, une
+// machine du parc pourrait se retrouver bloquée.
+func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.Time) (*gardeBlocage, error) {
+	annoncees := map[netip.Addr]string{}
+	prefixes, err := c.adressesVues(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if p, err := ingestion.LireIPs(r.Exclus); err == nil {
 		prefixes = append(prefixes, p...)
 	}
 	prefixes = append(prefixes, c.securite.Load().prefixes()...)
-	if es, err := c.instant(ctx, `max by (adresse) (last_over_time(mirador_adresse_info[1h]))`, t); err == nil {
+	if c.lecteur != nil {
+		es, err := c.instantParc(ctx, `max by (instance, adresse) (last_over_time(mirador_adresse_info[1h]))`, t)
+		if err != nil {
+			return nil, err
+		}
 		for _, e := range es {
 			if a, err := netip.ParseAddr(e.Etiquettes.Get("adresse")); err == nil {
-				exactes[a.Unmap()] = true
+				annoncees[a.Unmap().WithZone("")] = e.Etiquettes.Get("instance")
 			}
 		}
 	}
 	// Adresses SSH connues (toutes, quelle que soit la machine).
-	if cs, err := flotte.ListerSSHConnues(ctx, c.db); err == nil {
-		for _, x := range cs {
-			prefixes = append(prefixes, x.Prefixe)
-		}
+	cs, err := flotte.ListerSSHConnues(ctx, c.db)
+	if err != nil {
+		return nil, err
 	}
-	return func(a netip.Addr) bool {
-		if flotte.AdresseLocale(a) || exactes[a] || resolveursPublics[a] {
+	for _, x := range cs {
+		prefixes = append(prefixes, x.Prefixe)
+	}
+	jamais := func(a netip.Addr) bool {
+		if flotte.AdresseLocale(a) || resolveursPublics[a] {
 			return true
 		}
 		for _, p := range prefixes {
@@ -289,6 +328,38 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 		}
 		return false
 	}
+	return &gardeBlocage{jamais: jamais, annoncees: annoncees}, nil
+}
+
+// adressesVues : adresses d'où les machines approuvées parlent au serveur.
+func (c *Console) adressesVues(ctx context.Context) ([]netip.Prefix, error) {
+	rows, err := c.db.QueryContext(ctx, `SELECT derniere_ip, ip_enrolement FROM machines WHERE statut = 'approuvee'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []netip.Prefix
+	for rows.Next() {
+		var ips [2]string
+		if err := rows.Scan(&ips[0], &ips[1]); err != nil {
+			return nil, err
+		}
+		for _, ip := range ips {
+			a, err := netip.ParseAddr(ip)
+			if err != nil {
+				continue
+			}
+			a = a.Unmap()
+			bits := 32
+			if a.Is6() {
+				bits = 64
+			}
+			if p, err := a.Prefix(bits); err == nil {
+				out = append(out, p)
+			}
+		}
+	}
+	return out, rows.Err()
 }
 
 // servirBlocage : /blocklist/<jeton>.txt (liste) et /blocklist/install.sh
@@ -327,10 +398,14 @@ func (c *Console) servirBlocage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	liste := c.listeBlocage(r.Context(), reg, t).Publiees
+	liste, err := c.listeBlocage(r.Context(), reg, t)
+	if err != nil {
+		http.Error(w, "liste indisponible pour le moment", http.StatusServiceUnavailable)
+		return
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	var b strings.Builder
-	for _, a := range liste {
+	for _, a := range liste.Publiees {
 		b.WriteString(a + "\n")
 	}
 	_, _ = w.Write([]byte(b.String()))
@@ -358,7 +433,7 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	r := c.lireBlocage(q.r.Context())
 	v := &vueBlocage{R: r, Base: "https://" + q.r.Host}
 	if r.Actif {
-		l := c.listeBlocage(q.r.Context(), r, q.t)
+		l, _ := c.listeBlocage(q.r.Context(), r, q.t) // erreur déjà au journal
 		v.Nb, v.Ecartees, v.Proposees = len(l.Publiees), l.Ecartees, l.Proposees
 	}
 	for _, a := range r.Ajouts {
@@ -450,7 +525,11 @@ func (c *Console) postBlocage(q *req) {
 			c.retour(q, vers, errors.New("cocher les adresses à confirmer (100 au plus)"), "")
 			return
 		}
-		garde := c.jamaisBloquees(ctx, r, q.t)
+		garde, err := c.jamaisBloquees(ctx, r, q.t)
+		if err != nil {
+			c.retour(q, vers, err, "")
+			return
+		}
 		for _, ip := range ips {
 			a, err := verifierAjout(q, garde, ip)
 			if err != nil {
@@ -459,7 +538,7 @@ func (c *Console) postBlocage(q *req) {
 			}
 			r.Ajouts = ajouterBlocage(r.Ajouts, a.String(), q.qui(), q.t)
 		}
-		err := c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
+		err = c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
 		c.retour(q, vers, err, "adresses confirmées : bloquées pour 7 jours")
 	case "retirer":
 		ip := strings.TrimSpace(q.r.PostFormValue("ip"))
@@ -480,10 +559,14 @@ func (c *Console) postBlocage(q *req) {
 // adresseAjoutable : adresse entière, publique, ni protégée ni celle de
 // l'administrateur qui clique.
 func (c *Console) adresseAjoutable(q *req, r ReglageBlocage, texte string) (netip.Addr, error) {
-	return verifierAjout(q, c.jamaisBloquees(q.r.Context(), r, q.t), texte)
+	garde, err := c.jamaisBloquees(q.r.Context(), r, q.t)
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	return verifierAjout(q, garde, texte)
 }
 
-func verifierAjout(q *req, garde func(netip.Addr) bool, texte string) (netip.Addr, error) {
+func verifierAjout(q *req, garde *gardeBlocage, texte string) (netip.Addr, error) {
 	a, err := netip.ParseAddr(strings.TrimSpace(texte))
 	if err != nil || a.Zone() != "" {
 		return netip.Addr{}, errors.New("adresse IP entière attendue")
@@ -495,7 +578,7 @@ func verifierAjout(q *req, garde func(netip.Addr) bool, texte string) (netip.Add
 	if q.ip.IsValid() && q.ip.Unmap() == a {
 		return netip.Addr{}, errors.New("c'est votre adresse : jamais bloquée")
 	}
-	if garde(a) {
+	if garde.jamais(a) {
 		return netip.Addr{}, errors.New("adresse protégée (machine, adresse autorisée, SSH connue ou « jamais bloquées ») : jamais bloquée")
 	}
 	return a, nil

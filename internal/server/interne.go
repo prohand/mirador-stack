@@ -50,6 +50,7 @@ type interne struct {
 	// Derniers relevés lus des tâches suivies, gardés pour un tour où la
 	// lecture échoue.
 	relevesSuivies map[string]*taches.Detectee
+	etatsApps      map[string]int // dernier état écrit de chaque application
 }
 
 // delaiServicesAttendus : sans donnée reçue d'une machine depuis ce temps,
@@ -229,9 +230,19 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 		r, _ := notif.LireReglages(ctx, s.db)
 		sondes, _ := flotte.LireSondes(ctx, s.db) // erreur : toutes les séries comptent
+		etats := map[string]int{}
 		for _, e := range servicesmetier.Calculer(ctx, i.lecteur, s.alertes.EnCours(), r.ReglesPanne, sondes, svcs, t) {
-			ajout("mirador_service_etat", float64(e.Etat), "service", e.Nom)
+			// Lecture en échec : le dernier état connu est gardé (SPEC § 307) ;
+			// rien d'écrit s'il n'y en a pas (serveur qui vient de démarrer).
+			dernier, connu := i.etatsApps[e.Nom]
+			if e.Incertain != servicesmetier.OK && !connu {
+				continue
+			}
+			etat := e.AvecDernier(dernier)
+			etats[e.Nom] = etat
+			ajout("mirador_service_etat", float64(etat), "service", e.Nom)
 		}
+		i.etatsApps = etats
 	}
 
 	// Tâches planifiées suivies (SPEC § 80) : échéance de chacune (règle
@@ -261,8 +272,12 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 			i.relevesSuivies = suivies
 		}
 		ts = taches.AvecReleves(ts, suivies)
+		suivie := map[string]bool{}
+		for _, x := range ts {
+			suivie[x.Cle] = true
+		}
 		for k, d := range det {
-			if err := i.executions.Noter(ctx, s.db, k, d.Releve); err != nil {
+			if err := i.executions.NoterDe(ctx, s.db, k, d.Releve, d.Emetteur, func(cle string) bool { return suivie[cle] }); err != nil {
 				s.journal.Warn("historique des tâches", "err", err)
 				break
 			}

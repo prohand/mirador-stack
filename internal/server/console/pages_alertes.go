@@ -95,7 +95,7 @@ func (c *Console) pageAlertes(q *req) {
 		f.Apres, _ = strconv.ParseInt(v.Get("apres"), 10, 64)
 	}
 	if p := perimetreDe(q.r.Context()); p != nil { // compte limité (SPEC § 176)
-		f.Machines = p.noms
+		f.Machines, f.Coupures = p.noms, p.coupuresVues()
 		if f.Machines == nil {
 			f.Machines = []string{}
 		}
@@ -251,7 +251,7 @@ type processusCause struct{ Nom, Groupe, Valeur string }
 func (c *Console) pageAlerte(q *req) {
 	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
 	a, err := alertes.LireAlerte(q.r.Context(), c.db, id)
-	if err != nil || !perimetreDe(q.r.Context()).voit(a.Machine()) {
+	if err != nil || !perimetreDe(q.r.Context()).voitAlerte(&a) {
 		c.rendreCode(q, http.StatusNotFound, "introuvable", "Alerte introuvable", "alertes", nil)
 		return
 	}
@@ -343,9 +343,12 @@ func (c *Console) pageAlerte(q *req) {
 		}
 		d.Resultat = resultatAlerteL(q.l, d.Verif, d.EnCours, a.Resume)
 	}
-	a.Etiquettes.Range(func(l labels.Label) {
+	alertes.EtiquettesMontrees(a.Etiquettes).Range(func(l labels.Label) { // sans secret (SPEC § 304)
 		if l.Name == "gravite" && a.Etiquettes.Get("severity") != "" {
 			return // webhook entrant, tâche : déjà montrée en clair (« Gravité »)
+		}
+		if l.Name == "collecteur" && !perimetreDe(q.r.Context()).voit(l.Value) {
+			return // hors du périmètre du compte (SPEC § 316)
 		}
 		d.Etiquettes = append(d.Etiquettes, etiquette{Nom: l.Name, Valeur: l.Value, Libelle: libelleEtiquette(l.Name)})
 	})
@@ -634,8 +637,8 @@ func (c *Console) postSourdine(q *req) {
 	vers := "/mute"
 	// Ce qui fait taire des alertes longtemps demande le code 2FA ou le mode
 	// administration (audit du 16/11, SPEC § 34) : maintenance, inhibition,
-	// dépendance (création ou modification), silence de plus de
-	// silenceSansCode. Un silence court, annuler ou supprimer restent sans
+	// dépendance (création ou modification), silence qui finit dans plus de
+	// silenceSansCode (SPEC § 315 : un silence court posé pour plus tard aussi). Un silence court, annuler ou supprimer restent sans
 	// code (gestes courants, sans risque).
 	switch quoi {
 	case "maintenance", "inhibition", "dependance", "dependances_conteneurs":
@@ -652,7 +655,7 @@ func (c *Console) postSourdine(q *req) {
 		var d time.Duration
 		var debut time.Time
 		var sel string
-		if debut, d, err = lireFenetre(f, q.t); err == nil && d > silenceSansCode {
+		if debut, d, err = lireFenetre(f, q.t); err == nil && debut.Add(d).Sub(q.t) > silenceSansCode {
 			err = c.verifierCode(q)
 		}
 		if err == nil {

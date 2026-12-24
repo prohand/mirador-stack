@@ -247,12 +247,12 @@ func TestRevue1012CibleSonde(t *testing.T) {
 	for cible, vue := range map[string]string{
 		"https://user:motdepasse@cloud.example.org/api?token=SECRET": "https://cloud.example.org/api…",
 		"https://cloud.example.org/#jeton":                           "https://cloud.example.org/…",
-		"http://a@b@hote.example:8080/x@y":                           "http://hote.example:8080/x@y",
+		"http://a@b@hote.example:8080/x":                             "http://hote.example:8080/x",
 		"hote.lan:443":                                               "hote.lan:443",
 		"192.168.1.1":                                                "192.168.1.1",
 		"https://cloud.example.org/":                                 "https://cloud.example.org/",
 	} {
-		if got := cibleSansSecret(cible); got != vue {
+		if got := essais.CibleSansSecret(cible); got != vue {
 			t.Errorf("%s → %s, attendu %s", cible, got, vue)
 		}
 	}

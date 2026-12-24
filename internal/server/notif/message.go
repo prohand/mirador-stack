@@ -29,6 +29,7 @@ const (
 type Message struct {
 	Le          time.Time
 	Groupe      string // clé de regroupement (alertname, instance…)
+	GroupeNote  string `json:",omitempty"` // la même, sans secret (groupeNote)
 	Gravite     string // la plus haute du groupe
 	Type        string
 	Actives     []alertes.Alerte // en cours (nouvelles d'abord)
@@ -75,6 +76,38 @@ type Message struct {
 // cleAlerte : clé d'une alerte dans les tables d'un message, ses étiquettes
 // en toutes lettres (deux alertes différentes n'ont jamais la même).
 func cleAlerte(etq labels.Labels) string { return etq.String() }
+
+// groupeNote : clé d'un groupe, telle qu'elle est notée dans l'historique et
+// envoyée au téléphone : adresses sans secret (SPEC § 304). etq : étiquettes
+// d'une alerte du groupe (toutes ont les mêmes valeurs de regroupement).
+// Regroupées par adresse, deux sondes qui ne diffèrent que par la partie
+// retirée gardent deux groupes : le nom de la sonde est ajouté.
+func groupeNote(cle string, etq labels.Labels) string {
+	montrees, note := alertes.EtiquettesMontrees(etq), cle
+	for _, n := range []string{"cible", "nom"} {
+		if v := etq.Get(n); v != "" && v != montrees.Get(n) {
+			note = strings.ReplaceAll(note, n+"="+v, n+"="+montrees.Get(n))
+		}
+	}
+	if sonde := etq.Get("sonde"); note != cle && sonde != "" {
+		note += ",sonde=" + sonde
+	}
+	return note
+}
+
+// groupeMontre : clé notée du groupe (messages sans alerte, ou mis en file
+// par une version d'avant : Groupe seul est rempli).
+func (m *Message) groupeMontre() string {
+	switch {
+	case m.GroupeNote != "":
+		return m.GroupeNote
+	case len(m.Actives) > 0:
+		return groupeNote(m.Groupe, m.Actives[0].Etiquettes)
+	case len(m.Resolues) > 0:
+		return groupeNote(m.Groupe, m.Resolues[0].Etiquettes)
+	}
+	return m.Groupe
+}
 
 // Nb : nombre d'alertes dans le message.
 func (m *Message) Nb() int { return len(m.Actives) + len(m.Resolues) }
@@ -209,6 +242,12 @@ func blocLogs(lignes []string, o Mise) string {
 	return corps + "\n"
 }
 
+// neutre : texte venu d'une machine, pour Discord, Slack et Mattermost : ni
+// faux lien [texte](adresse), ni début ou fin de bloc de code (SPEC § 320).
+func neutre(s string) string {
+	return strings.ReplaceAll(sansLiensMarkdown(s), "`", "ˋ")
+}
+
 // Texte met un message en forme.
 func Texte(m *Message, o Mise) string {
 	if o.Fuseau == nil {
@@ -217,6 +256,9 @@ func Texte(m *Message, o Mise) string {
 	e := func(s string) string {
 		if o.HTML {
 			return html.EscapeString(s)
+		}
+		if o.BlocCode {
+			return neutre(s)
 		}
 		return s
 	}
@@ -249,7 +291,7 @@ func Texte(m *Message, o Mise) string {
 		// Texte écrit par mirador : déjà dans la langue des messages, ou
 		// traduit ici s'il est au catalogue.
 		b.WriteString(e(i18n.Message(l, m.Systeme)))
-		return b.String()
+		return finir(b.String(), o) // limite du canal, comme les alertes (SPEC § 320)
 	}
 	if m.CanalEnPanne != "" {
 		fmt.Fprintf(&b, "⚠️ %s\n\n", e(i18n.Tf(l, "Envoyé par le canal de secours %s (canal %s en panne)", m.Secours, m.CanalEnPanne)))

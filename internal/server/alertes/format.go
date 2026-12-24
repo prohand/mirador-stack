@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"mirador-stack/internal/server/texte"
 )
 
 // Formats d'échange des règles (SPEC.md § 17.2) :
@@ -25,6 +27,20 @@ const VersionFormat = 1
 
 // TailleMaxFichier : taille maximale d'un fichier de règles importé.
 const TailleMaxFichier = 2 << 20
+
+// TailleMaxTexteImport, MaxReglesImport : textes et règles d'un fichier
+// importé (SPEC § 320).
+const (
+	TailleMaxTexteImport = 16 << 10
+	MaxReglesImport      = 2000
+)
+
+func tropDeRegles(n int) error {
+	if n > MaxReglesImport {
+		return fmt.Errorf("fichier de %d règles : %d au plus", n, MaxReglesImport)
+	}
+	return nil
+}
 
 // FichierMirador : format YAML mirador.
 type FichierMirador struct {
@@ -101,6 +117,10 @@ func Importer(r io.Reader, nomFichier string) (*Rapport, error) {
 	if len(brut) > TailleMaxFichier {
 		return nil, fmt.Errorf("fichier trop gros (%d Mio au plus)", TailleMaxFichier>>20)
 	}
+	// Ni alias ni texte géant : le rapport recopie les textes du fichier.
+	if err := texte.VerifierYAML(brut, TailleMaxTexteImport); err != nil {
+		return nil, err
+	}
 	var tete struct {
 		Version *int `yaml:"version"`
 		Groups  any  `yaml:"groups"`
@@ -126,6 +146,9 @@ func importerMirador(brut []byte) (*Rapport, error) {
 	}
 	if f.Version != VersionFormat {
 		return nil, fmt.Errorf("version %d du format non gérée (attendue : %d)", f.Version, VersionFormat)
+	}
+	if err := tropDeRegles(len(f.Regles)); err != nil {
+		return nil, err
 	}
 	rap := &Rapport{Format: "mirador"}
 	for _, r := range f.Regles {
@@ -176,6 +199,13 @@ func importerVmalert(brut []byte, nomFichier string) (*Rapport, error) {
 	if err := dec.Decode(&f); err != nil {
 		return nil, fmt.Errorf("YAML vmalert : %w", err)
 	}
+	n := 0
+	for _, g := range f.Groups {
+		n += len(g.Rules)
+	}
+	if err := tropDeRegles(n); err != nil {
+		return nil, err
+	}
 	rap := &Rapport{Format: "vmalert"}
 	vus := map[string]bool{}
 	for _, g := range f.Groups {
@@ -193,7 +223,7 @@ func importerVmalert(brut []byte, nomFichier string) (*Rapport, error) {
 				// Règles sur les logs (vmalert-logs, LogsQL) : langage non géré
 				// par mirador ; le rapport le dit, rien n'est importé.
 				ligne := LigneRapport{Nom: v.Alert, Groupe: groupe, Classement: Impossible,
-					Note: "règle « " + g.Type + " » (LogsQL, sur les logs) : langage non géré par mirador"}
+					Note: "règle « " + texte.Ligne(g.Type, 40) + " » (LogsQL, sur les logs) : langage non géré par mirador"}
 				if v.Record != "" {
 					ligne.Nom = v.Record
 				}

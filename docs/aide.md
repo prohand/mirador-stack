@@ -866,7 +866,9 @@ récente en haut (les 1 000 dernières restent à l'écran).
 - **Liste de blocage** (Flux bloqués › Mon réseau) : mirador propose les
   adresses insistantes, un administrateur coche celles à bloquer (7 jours).
   **Publier sans confirmation** les bloque toutes seules : déconseillé, une
-  adresse source peut être inventée.
+  adresse source peut être inventée. L'adresse d'où une machine parle au
+  serveur n'est jamais bloquée ; celle qu'une machine dit seulement avoir
+  reste à confirmer, avec le nom de la machine.
 - **Créer une alerte** : ouvre une règle pré-remplie (machine, site,
   codes, lenteur) ; régler le seuil, tester, puis enregistrer.
 - **Erreurs 5xx (24 h)** : si la case « Garder les erreurs 5xx 24 h »

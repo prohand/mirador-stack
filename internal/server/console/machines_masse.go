@@ -60,6 +60,10 @@ func (c *Console) postMachinesMasse(q *req) {
 	ok := ""
 	switch f("action") {
 	case "approuver_tout":
+		if e := c.verifierCode(q); e != nil {
+			c.retour(q, "/machines", e, "")
+			return
+		}
 		// Seulement les demandes vues à l'écran (identifiant ≤ jusqua) : une
 		// demande arrivée entre-temps attend un autre clic (revue du 09/12, M3).
 		jusqua, e := strconv.ParseInt(f("jusqua"), 10, 64)
@@ -94,6 +98,9 @@ func (c *Console) postMachinesMasse(q *req) {
 		ok = fmt.Sprintf("%d machine(s) actualisée(s) : configuration relue dans la seconde (agents en attente)", n)
 	case "etiquettes":
 		sel, e := choisies()
+		if e == nil {
+			e = c.verifierCode(q)
+		}
 		if e != nil {
 			c.retour(q, "/machines", e, "")
 			return

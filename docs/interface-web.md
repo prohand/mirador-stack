@@ -117,6 +117,10 @@ curl -s https://CONSOLE/sante     # {"etat":"ok"}
   une VM), page de statut publique (l'activer ou l'enregistrer active,
   « Nouvelle adresse » ; la désactiver n'en demande pas).
   Depuis le 12/12, aussi pour : machines exclues d'une règle.
+  Depuis le 24/12, aussi pour : approuver une machine, son site et son
+  groupe, renommer un site, « Sauvegarder maintenant », allonger le délai
+  d'une tâche, modèles des messages, trafic web (sources et réglages),
+  désactiver un webhook entrant.
 - **Toujours un code ressaisi**, même en mode administration : comptes
   (« Utilisateurs », mot de passe, 2FA, passkeys, codes de secours),
   réglages de sécurité, import de la partie « securite », « Fermer toutes
@@ -443,6 +447,10 @@ Comptes :
 - Chaque compte est **lié à une identité** du fournisseur à la première
   connexion ; une autre identité ne peut plus l'ouvrir. Retirer le lien :
   Utilisateurs › Modifier › « Retirer le lien SSO ».
+- **Compte repris en main** (`utilisateur-secours`, 2FA effacée, ou mot de
+  passe changé avec la case « effacer aussi les passkeys et codes ») : le lien
+  est retiré et cette identité ne revient pas toute seule. La personne se
+  connecte par mot de passe, puis la lie de nouveau depuis « Mon compte ».
 - **Compte existant** : chacun le lie depuis **Mon compte › Lier mon
   compte** (après une connexion par mot de passe). Option : lier tout seul
   un compte « lecture » du même nom. Jamais un compte admin tout seul.

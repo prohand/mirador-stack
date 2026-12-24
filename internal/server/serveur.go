@@ -125,6 +125,13 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		journal.Info("base migrée ; copie d'avant migration gardée", "copie", copie)
 	}
 	v, _ := base.Version(ctx, s.db)
+	// Adresses gardées entières par une version d'avant (SPEC § 304) : avant
+	// le moteur d'alertes, qui relit les textes des alertes en cours.
+	if n, err := nettoyerAdresses(ctx, s.db, time.Now()); err != nil {
+		journal.Warn("nettoyage des adresses gardées : refait au prochain démarrage", "erreur", err)
+	} else if n > 0 {
+		journal.Info("adresses gardées avec identifiants ou requête : nettoyées (SPEC § 304)", "lignes", n)
+	}
 
 	// Stockage (rétentions par défaut ; réglables dans l'interface, étape 5).
 	if s.met, err = metriques.Ouvrir(metriques.Options{Dossier: s.chemin("metriques"),
@@ -236,7 +243,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	series.Total = dims.Series
 	s.ing = ingestion.Nouvelle(ingestion.Options{DB: s.db, Metriques: s.met, Logs: s.jx, Journal: journal,
 		Series: series, MaxSimultanees: dims.Places, MaxLegeres: dims.Legeres, MaxTelechargements: dims.Telechargements,
-		RequetesIP: dims.RequetesIP,
+		RequetesIP: dims.RequetesIP, SondesDe: (&flotte.SondesCollecteurs{DB: s.db}).De,
 		ApresLignes: func(ls []stockage.Ligne) {
 			for _, l := range ls {
 				s.motifs.Ajouter(l.Msg, l.T/1000)
@@ -280,11 +287,11 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			return q, err
 		}), journal.With("composant", "habitudes")),
 		Machines: s.machinesApprouvees, Fuseau: console.Fuseau, Journal: journal.With("composant", "habitudes")}
-	detChangements := &changements.Detecteur{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements")),
+	detChangements := &changements.Detecteur{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements"))},
 		Journal: journal.With("composant", "changements")}
 	// Failles corrigées par les mises à jour de sécurité (OSV.dev, SPEC
 	// § 248.7) : rien n'est demandé dehors tant que le réglage est décoché.
-	suiviCVE := &cve.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "cve")),
+	suiviCVE := &cve.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "cve"))},
 		Journal: journal.With("composant", "cve")}
 	if s.console, err = console.Nouvelle(ctx, console.Options{CVEDemander: suiviCVE.Demander, Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
@@ -318,13 +325,13 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,
 			// Adresses IP (IPAM, SPEC § 158) : rien tant qu'il est désactivé.
 			// Étape 2 : alerte « appareil inconnu » par le canal habituel.
-			(&ipam.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "ipam")),
+			(&ipam.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "ipam"))},
 				Journal: journal.With("composant", "ipam"), Signaler: s.postier.Signaler, Langue: s.postier.Langue}).Boucle,
 			// Expiration des noms de domaine (demande du 27/11).
 			(&domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
 				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }}).Boucle,
 			// Paquets en attente : « En attente depuis » (SPEC § 233).
-			(&paquets.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets")),
+			(&paquets.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets"))},
 				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,
 			suiviCVE.Boucle,
 			// Bande passante : adresses trop longues reçues avant leur refus,

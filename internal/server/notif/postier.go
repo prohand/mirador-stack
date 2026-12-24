@@ -389,7 +389,7 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 		if err != nil {
 			statut, msgErr = "echec", err.Error()
 		}
-		if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.Groupe, Gravite: m.Gravite,
+		if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite,
 			Type: m.Type, Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Secours: !tous && nom != principal,
 			Erreur: msgErr, Texte: Texte(&copie, r.mise(loc, nom))}); errNote != nil {
 			p.opt.Journal.Error("historique des envois", "erreur", errNote)
@@ -421,7 +421,7 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 			if err != nil {
 				statut, msgErr = "echec", err.Error()
 			}
-			if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: r.Canaux.Secours, Groupe: m.Groupe, Gravite: m.Gravite,
+			if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: r.Canaux.Secours, Groupe: m.groupeMontre(), Gravite: m.Gravite,
 				Type: m.Type, Nb: m.Nb(), Statut: statut, Secours: true, Erreur: msgErr, Texte: Texte(m, r.mise(loc, r.Canaux.Secours))}); errNote != nil {
 				p.opt.Journal.Error("historique des envois", "erreur", errNote)
 			}
@@ -453,7 +453,7 @@ func (p *Postier) copierVersApplication(ctx context.Context, m *Message, r Regla
 	if err != nil {
 		statut, msgErr = "echec", err.Error()
 	}
-	if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: NomApplication, Groupe: m.Groupe, Gravite: m.Gravite,
+	if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: NomApplication, Groupe: m.groupeMontre(), Gravite: m.Gravite,
 		Type: m.Type + " (copie)", Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Erreur: msgErr, Texte: Texte(m, r.mise(loc, NomApplication))}); errNote != nil {
 		p.opt.Journal.Error("historique des envois", "erreur", errNote)
 	}
@@ -525,7 +525,7 @@ func (p *Postier) prevenir(ctx context.Context, nom, role, transition, erreur st
 	}
 	m := &Message{Le: t, Groupe: "canal=" + nom, Gravite: alertes.Critique, Type: typ, Systeme: texte, Son: transition == "panne"}
 	if mode == Ombre {
-		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.Groupe, Gravite: m.Gravite, Type: typ,
+		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: typ,
 			Statut: Ombre, Texte: texte})
 		return
 	}
@@ -551,7 +551,7 @@ func (p *Postier) Prevenir(ctx context.Context, groupe, texte string) {
 	mode := p.reglages.Mode
 	p.mu.Unlock()
 	if mode == Ombre {
-		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.Groupe, Gravite: m.Gravite, Type: m.Type,
+		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
 			Statut: Ombre, Texte: texte})
 		return
 	}
@@ -570,7 +570,7 @@ func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 	mode := p.reglages.Mode
 	p.mu.Unlock()
 	if mode == Ombre {
-		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.Groupe, Gravite: m.Gravite, Type: m.Type,
+		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
 			Statut: Ombre, Texte: texte})
 		return true
 	}
@@ -589,7 +589,7 @@ func (p *Postier) Signaler(ctx context.Context, groupe, texte string) bool {
 	mode := p.reglages.Mode
 	p.mu.Unlock()
 	if mode == Ombre {
-		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.Groupe, Gravite: m.Gravite, Type: m.Type,
+		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
 			Statut: Ombre, Texte: texte})
 		return true
 	}
@@ -649,7 +649,7 @@ func (p *Postier) envoyerA(ctx context.Context, nom string, m *Message) bool {
 	if err != nil {
 		statut, msgErr = "echec", err.Error()
 	}
-	_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.Groupe, Gravite: m.Gravite, Type: m.Type,
+	_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
 		Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Erreur: msgErr, Texte: Texte(m, r.mise(loc, nom))})
 	return err == nil
 }
@@ -681,7 +681,7 @@ func (p *Postier) mettreEnFile(ctx context.Context, m *Message) {
 		p.opt.Journal.Error("file d'attente des notifications", "erreur", err)
 		return
 	}
-	_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: "file", Groupe: m.Groupe, Gravite: m.Gravite, Type: m.Type,
+	_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: "file", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
 		Nb: m.Nb(), Statut: "en_file", Erreur: "tous les canaux sont en panne"})
 }
 
@@ -745,6 +745,7 @@ func lireEnFile(brut []byte) (*Message, error) {
 	parEmpreinte, doubles := map[uint64]labels.Labels{}, map[uint64]bool{}
 	for _, l := range [][]alertes.Alerte{m.Actives, m.Resolues} {
 		for i := range l {
+			l[i].SansSecret() // mis en file par une version d'avant (SPEC § 304)
 			etq := l[i].Etiquettes
 			h := etq.Hash()
 			if autre, ok := parEmpreinte[h]; ok && !labels.Equal(autre, etq) {

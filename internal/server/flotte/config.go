@@ -18,13 +18,13 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
-	"mirador-stack/internal/agent/distant"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/secrets"
 	"mirador-stack/internal/server/traficweb"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Portées de la configuration des agents (SPEC § 6.7) : défaut global, puis
@@ -50,26 +50,7 @@ func ValiderPortee(p string) error {
 
 // verifierDocument : même contrôle que l'agent (champs connus seulement,
 // mêmes bornes), pour refuser une erreur dès l'enregistrement.
-func verifierDocument(doc []byte) error {
-	d, err := distant.Decoder(bytes.NewReader(doc))
-	if err != nil {
-		return err
-	}
-	base := config.Defaut()
-	base.Nom, base.Site, base.Env = "verification", "site", "env"
-	base.URLMetriques = "https://exemple.invalid/api/agent/v1/metrics"
-	a, err := distant.Appliquer(base, d)
-	if err != nil {
-		return err
-	}
-	// Revue du 19/12, SPEC § 245 : au-delà de 1 min, les courbes et les
-	// alertes se trompent (l'agent l'accepte encore pour les anciens
-	// réglages, mais envoie toutes les minutes).
-	if a.Intervalle > config.IntervalleMaxUtile {
-		return fmt.Errorf("intervalle de collecte %s : 1 min au plus (au-delà, courbes et alertes faussées)", a.Intervalle)
-	}
-	return nil
-}
+func verifierDocument(doc []byte) error { return modeles.VerifierDocument(doc) }
 
 // CorrigerIntervalles : ramène à 1 min les intervalles de collecte plus
 // longs déjà enregistrés (revue du 19/12, SPEC § 245 ; l'interface
@@ -155,8 +136,10 @@ func DefinirConfig(ctx context.Context, db *sql.DB, portee string, doc []byte, q
 		return err
 	}
 	// Audit sans secret : les mots de passe chiffrés (SNMP, UniFi) sont
-	// remplacés par « *** » (audit du 16/11, SPEC § 34).
-	if err := audit(ctx, tx, maintenant.Unix(), qui, "config_agent", portee, secrets.MasquerJSON(avant), secrets.MasquerJSON(string(normalise)), ""); err != nil {
+	// remplacés par « *** » (audit du 16/11, SPEC § 34), les adresses sont
+	// sans identifiants ni requête (exporteurs, SPEC § 304).
+	if err := audit(ctx, tx, maintenant.Unix(), qui, "config_agent", portee,
+		essais.JSONSansSecret(secrets.MasquerConfig(avant)), essais.JSONSansSecret(secrets.MasquerConfig(string(normalise))), ""); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

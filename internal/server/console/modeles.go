@@ -232,6 +232,9 @@ func (c *Console) vueModelesMachineL(ctx context.Context, l i18n.Langue, m flott
 	v.Proposes = len(proposes)
 	for _, mod := range modeles.Tous() {
 		e, coche := actifs[mod.Nom]
+		if mod.Perso && !coche && perimetreDe(ctx) != nil {
+			continue // modèle personnel d'une autre machine (SPEC § 316)
+		}
 		vide := len(mod.Listes) > 0
 		for _, l := range e.Listes {
 			if len(l) > 0 {

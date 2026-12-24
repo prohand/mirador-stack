@@ -677,6 +677,8 @@
   "adresse e-mail d'un autre domaine : connexion refusée": "e-mail address from another domain: login refused",
   "adresse e-mail non vérifiée par le fournisseur": "e-mail address not verified by the provider",
   "aucun compte de ce nom dans mirador : demander à un administrateur": "no account with this name in mirador: ask an administrator",
+  "cette identité a été retirée d'un compte repris en main : se connecter par mot de passe, puis la lier depuis « Mon compte »": "this identity was removed from an account that was recovered: sign in with the password, then link it from “My account”",
+  "ce compte vient d'être modifié ailleurs : se reconnecter": "this account has just been changed elsewhere: sign in again",
   "cette identité est déjà liée à un autre compte": "this identity is already linked to another account",
   "ce compte existe déjà dans mirador : le lier depuis « Mon compte » après une connexion par mot de passe": "this account already exists in mirador: link it from “My account” after a password login",
   "compte(s) lié(s)": "linked account(s)",
@@ -721,5 +723,6 @@
   "adresse connue modifiée : %s": "known address updated: %s",
   "%d compte(s) limité(s) à ce %s suivent": "%d account(s) limited to this %s will follow",
   "%d règle(s) qui excluent ce %s suivent": "%d rule(s) excluding this %s will follow",
-  "%d destinataire(s) des notifications suivent": "%d notification recipient(s) will follow"
+  "%d destinataire(s) des notifications suivent": "%d notification recipient(s) will follow",
+  "adresse du fournisseur ou identifiant du client changé : saisir aussi le secret du client": "provider address or client ID changed: enter the client secret too"
 }

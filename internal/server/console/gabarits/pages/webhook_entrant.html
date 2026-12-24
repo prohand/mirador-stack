@@ -56,7 +56,7 @@
 <label for="wh-grav">{{t "Gravité par défaut"}}</label><select id="wh-grav" name="gravite">{{range $d.Gravites}}<option value="{{.Valeur}}"{{if eq .Valeur $w.Gravite}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>
 <label for="wh-fin">{{t "Fin automatique"}}</label><select id="wh-fin" name="fin_auto">{{range $d.FinsAuto}}<option value="{{.Valeur}}"{{if eq .Valeur $d.FinAuto}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>
 <label for="wh-actif">{{t "État"}}</label><select id="wh-actif" name="actif"><option value="oui"{{if $w.Actif}} selected{{end}}>{{t "actif"}}</option><option value="non"{{if not $w.Actif}} selected{{end}}>{{t "désactivé (messages refusés)"}}</option></select>
-</div><p><button type="submit">{{t "Enregistrer"}}</button></p></form>
+</div><p><button type="submit" data-code>{{t "Enregistrer"}}</button></p></form>
 <form method="post" action="/integrations/webhooks/{{$w.ID}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="jeton"><p><button type="submit" class="secondaire" data-code data-confirmer="{{t "Nouvelle adresse ? L'ancienne ne marchera plus."}}">{{t "Nouveau jeton"}}</button> <small class="doux">{{t "l'ancienne adresse est refusée aussitôt"}}</small></p></form>
 <form method="post" action="/integrations/webhooks/{{$w.ID}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer"><p><button type="submit" class="danger" data-code data-confirmer="{{t "Supprimer ce webhook ? Ses alertes se terminent."}}">{{t "Supprimer le webhook"}}</button></p></form>
 </details>

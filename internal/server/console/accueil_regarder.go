@@ -477,23 +477,27 @@ func (c *Console) casesSondes(ctx context.Context, t time.Time) casesSondes {
 	var s casesSondes
 	// Valeur des 5 dernières minutes d'abord (cible actuelle) ; sinon la
 	// dernière des 65 min (sonde réglée à plus de 5 min, SPEC § 244).
-	ech, err := c.instant(ctx, `max by (sonde) (mirador_sonde_succes) or max by (sonde) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`]))`, t)
+	ech, err := c.instant(ctx, `max by (instance, sonde, type, cible) (mirador_sonde_succes) or max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`]))`, t)
 	if err != nil {
 		return s
 	}
 	// Sondes supprimées : leurs séries restent lisibles 65 min ; on ne
 	// compte que les sondes qui existent (retour du 04/12) et actives.
-	existe := c.sondesExistantes(ctx)
+	// Et que le résultat de qui fait la sonde (SPEC § 319).
+	reglees := c.sondesFaites(ctx)
 	var echecs []string
+	vues := map[string]bool{}
 	for _, e := range ech {
-		if existe != nil && !existe[e.Etiquettes.Get("sonde")] {
+		nom := e.Etiquettes.Get("sonde")
+		if vues[nom] || !sondeActuelle(reglees, e.Etiquettes) {
 			continue
 		}
+		vues[nom] = true
 		s.Total++
 		if e.Valeur >= 1 {
 			s.OK++
 		} else {
-			echecs = append(echecs, e.Etiquettes.Get("sonde"))
+			echecs = append(echecs, nom)
 		}
 	}
 	sort.Strings(echecs)
@@ -506,9 +510,9 @@ func (c *Console) casesSondes(ctx context.Context, t time.Time) casesSondes {
 func (c *Console) caseCertificat(ctx context.Context, t time.Time) caseCertificat {
 	var out caseCertificat
 	min := math.Inf(1)
-	existe := c.sondesExistantes(ctx) // sonde supprimée : son certificat n'est plus suivi
+	reglees := c.sondesFaites(ctx) // sonde supprimée : son certificat n'est plus suivi
 	for _, x := range []struct{ expr, etiq string }{
-		{`min by (sonde) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[1h]))`, "sonde"},
+		{`min by (instance, sonde, type, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[1h]))`, "sonde"},
 		{`min by (instance, path) (last_over_time(ssl_cert_not_after_timestamp_seconds[1h]))`, "path"},
 	} {
 		ech, err := c.instant(ctx, x.expr, t)
@@ -516,7 +520,7 @@ func (c *Console) caseCertificat(ctx context.Context, t time.Time) caseCertifica
 			continue
 		}
 		for _, e := range ech {
-			if x.etiq == "sonde" && existe != nil && !existe[e.Etiquettes.Get("sonde")] {
+			if x.etiq == "sonde" && !sondeActuelle(reglees, e.Etiquettes) {
 				continue
 			}
 			if e.Valeur < min {

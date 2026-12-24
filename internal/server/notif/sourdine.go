@@ -103,7 +103,7 @@ func (c cible) touche(a *alertes.Alerte, groupes, sites map[string]string) bool 
 	case c.groupe != "":
 		return groupes[a.Machine()] == c.groupe
 	case c.site != "":
-		return sites[a.Machine()] == c.site || a.Etiquettes.Get("site") == c.site
+		return siteAlerte(a, sites) == c.site
 	}
 	return correspond(c.filtres, a.Etiquettes)
 }
@@ -360,7 +360,7 @@ func (s *Sourdine) Preparer(actives []alertes.Alerte) *Actives {
 			if !correspond(in.fsource, src.Etiquettes) {
 				continue
 			}
-			k := cleEgales(in.Egales, src)
+			k := cleEgales(in.Egales, src, s.siteMachine)
 			m[k] = append(m[k], src)
 		}
 		x.source[i] = m
@@ -368,11 +368,25 @@ func (s *Sourdine) Preparer(actives []alertes.Alerte) *Actives {
 	return x
 }
 
+// siteAlerte : site de la machine d'après sa fiche. L'étiquette « site » de
+// l'alerte ne compte que sans fiche (règle « by (site) », sonde du serveur) :
+// une machine sans site dans sa fiche ne choisit pas le sien (SPEC § 319).
+func siteAlerte(a *alertes.Alerte, sites map[string]string) string {
+	if s, ok := sites[a.Machine()]; ok {
+		return s
+	}
+	return a.Etiquettes.Get("site")
+}
+
 // cleEgales : valeurs des étiquettes qui doivent être égales (inhibition).
-func cleEgales(egales []string, a *alertes.Alerte) string {
+func cleEgales(egales []string, a *alertes.Alerte, sites map[string]string) string {
 	var b strings.Builder
 	for _, e := range egales {
-		b.WriteString(a.Etiquettes.Get(e))
+		if e == "site" {
+			b.WriteString(siteAlerte(a, sites))
+		} else {
+			b.WriteString(a.Etiquettes.Get(e))
+		}
 		b.WriteByte(0)
 	}
 	return b.String()
@@ -406,7 +420,7 @@ func (s *Sourdine) RaisonAvec(a *alertes.Alerte, actives *Actives, t time.Time) 
 		if !correspond(in.fcible, a.Etiquettes) {
 			continue
 		}
-		for _, src := range actives.source[i][cleEgales(in.Egales, a)] {
+		for _, src := range actives.source[i][cleEgales(in.Egales, a, s.siteMachine)] {
 			if !labels.Equal(src.Etiquettes, a.Etiquettes) {
 				return fmt.Sprintf("inhibée par %s (%s)", src.Regle, src.Machine())
 			}
@@ -484,9 +498,7 @@ func Charger(ctx context.Context, db *sql.DB, reglesPanne []string, t time.Time)
 		if err := rs.Scan(&n, &site); err != nil {
 			return nil, err
 		}
-		if site != "" {
-			s.siteMachine[n] = site
-		}
+		s.siteMachine[n] = site // vide : machine connue, sans site
 	}
 	if err := rs.Err(); err != nil {
 		return nil, err

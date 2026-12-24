@@ -56,10 +56,11 @@ type Session struct {
 	Etape         string
 	// ParOIDC : ouverte par la connexion unique, sans la 2FA de mirador
 	// (compte lecture lié, SPEC § 177).
-	ParOIDC       bool
-	CSRF          string
-	SecretPropose string // 2FA en cours de création (jamais en base avant confirmation)
-	EssaisCode    int
+	ParOIDC         bool
+	CSRF            string
+	SecretPropose   string    // 2FA en cours de création (jamais en base avant confirmation)
+	SecretProposeLe time.Time // remplacement de la 2FA : heure de la demande
+	EssaisCode      int
 	// EssaisSensibles : codes 2FA ou mots de passe faux pendant une session
 	// complète (actions sensibles, changement de mot de passe) ; 5 = fermée.
 	EssaisSensibles int

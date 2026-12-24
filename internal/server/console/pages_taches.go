@@ -783,8 +783,15 @@ func (c *Console) postTaches(q *req) {
 	case "modifier":
 		var t taches.Tache
 		if t, err = lireReglagesTache(f); err == nil {
-			t.ID, t.Source = id, f.Get("source")
 			avant := c.tacheParID(ctx, id)
+			t.ID, t.Source = id, f.Get("source")
+			if avant != nil {
+				t.Source = avant.Source // celle de la base, pas du formulaire
+			}
+			// Un délai plus long ferait taire l'alerte de retard (SPEC § 315).
+			if err = c.verifierCode(q); err != nil {
+				break
+			}
 			if err = taches.Modifier(ctx, c.db, t); err == nil {
 				msg = "tâche modifiée"
 				if apres := c.tacheParID(ctx, id); apres != nil && avant != nil && resumeTache(avant) != resumeTache(apres) {

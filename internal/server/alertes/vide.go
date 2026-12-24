@@ -53,10 +53,11 @@ func (l *Lecteur) PourquoiVide(ctx context.Context, expr string, debut, fin time
 	if err != nil {
 		return Vide{}
 	}
-	if err := l.prendre(ctx); err != nil {
+	liberer, err := l.prendre(ctx)
+	if err != nil {
 		return Vide{}
 	}
-	defer func() { <-l.jetons }()
+	defer liberer()
 	ctx, stop := context.WithTimeout(ctx, lecteurDelai)
 	defer stop()
 

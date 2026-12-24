@@ -136,3 +136,15 @@ func TestGarderChiffreEtSecours(t *testing.T) {
 		}
 	}
 }
+
+// Secret écrit en clair dans une configuration : masqué ou chiffré, une
+// seule fois (SPEC § 313).
+func TestConfigEnClair(t *testing.T) {
+	const doc = `{"collecteur":{"snmp":[{"machine":"nas","communaute":"clair"}],"leazone":{"jeton":"***"}}}`
+	if m := MasquerConfig(doc); m != `{"collecteur":{"leazone":{"jeton":"***"},"snmp":[{"communaute":"***","machine":"nas"}]}}` {
+		t.Error(m)
+	}
+	if m := MasquerConfig(`{"a": 1}`); m != `{"a": 1}` {
+		t.Errorf("document sans secret changé : %s", m)
+	}
+}

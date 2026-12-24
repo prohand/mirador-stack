@@ -184,21 +184,22 @@ func TestAttentesOIDCParAdresse(t *testing.T) {
 	if code, _, loc := b.connexionSSO(cl, i, "/login/oidc", map[string]any{"sub": "u-lea", "preferred_username": "lea"}); code != http.StatusSeeOther || loc != "/" {
 		t.Errorf("connexion après la rafale : %d %s", code, loc)
 	}
-	// Table pleine (beaucoup d'adresses) : la plus ancienne est remplacée.
+	// Table pleine (beaucoup d'adresses d'un même /48) : ce réseau rend une
+	// place, l'attente d'une autre personne reste (SPEC § 314).
 	b.c.oidc.mu.Lock()
 	b.c.oidc.attentes = nil
 	b.c.oidc.mu.Unlock()
 	t0 := b.h.maintenant()
 	premiere := b.c.noterAttente(attenteOIDC{adresse: "203.0.113.1", le: t0})
 	for n := 2; n <= maxAttentes; n++ {
-		b.c.noterAttente(attenteOIDC{adresse: "2001:db8:" + itoa(int64(n)) + "::1", le: t0.Add(time.Duration(n) * time.Millisecond)})
+		b.c.noterAttente(attenteOIDC{adresse: "2001:db8:1:" + itoa(int64(n)) + "::1", le: t0.Add(time.Duration(n) * time.Millisecond)})
 	}
 	derniere := b.c.noterAttente(attenteOIDC{adresse: "198.51.100.7", le: t0.Add(time.Second)})
 	if len(b.c.oidc.attentes) != maxAttentes {
 		t.Errorf("table : %d attentes", len(b.c.oidc.attentes))
 	}
-	if _, ok := b.c.prendreAttente(premiere, t0.Add(time.Second)); ok {
-		t.Error("la plus ancienne attente aurait dû être remplacée")
+	if _, ok := b.c.prendreAttente(premiere, t0.Add(time.Second)); !ok {
+		t.Error("attente d'un autre réseau chassée")
 	}
 	if _, ok := b.c.prendreAttente(derniere, t0.Add(time.Second)); !ok {
 		t.Error("nouvelle attente refusée, table pleine")

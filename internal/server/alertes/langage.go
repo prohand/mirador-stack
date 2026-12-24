@@ -117,6 +117,9 @@ func AnalyserExpr(expr string) (parser.Expr, error) {
 	if refus != nil {
 		return nil, refus
 	}
+	if _, err := etiquettesFabriquees(e, false); err != nil {
+		return nil, err
+	}
 	return e, nil
 }
 

@@ -279,10 +279,22 @@ func Approuver(ctx context.Context, db *sql.DB, nom string, avecIP bool, qui str
 	})
 }
 
+// fermerEnrolement : le jeton d'enrôlement déjà utilisé par une machine ne
+// redonne plus de token (SPEC § 314). Tout : même une demande approuvée dont
+// le token n'a pas encore été pris.
+func fermerEnrolement(ctx context.Context, tx *sql.Tx, machine int64, tout bool, maintenant time.Time) error {
+	_, err := tx.ExecContext(ctx, `UPDATE jetons_enrolement SET expire_le = min(expire_le, ?1), token_remis_le = max(token_remis_le, 1)
+		WHERE machine_id = ?2 AND (token_remis_le > 0 OR ?3)`, maintenant.Unix(), machine, tout)
+	return err
+}
+
 // Refuser une machine : statut « refusée » et tokens révoqués.
 func Refuser(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.Time) error {
 	return changer(ctx, db, nom, qui, "refuser", "refusee", maintenant, func(tx *sql.Tx, id int64) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE machines SET statut = 'refusee' WHERE id = ?`, id); err != nil {
+			return err
+		}
+		if err := fermerEnrolement(ctx, tx, id, false, maintenant); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE tokens SET revoque_le = ? WHERE machine_id = ? AND revoque_le = 0`, maintenant.Unix(), id)
@@ -294,6 +306,9 @@ func Refuser(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.T
 // token ou un nouvel enrôlement la remet en service).
 func Revoquer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.Time) error {
 	return changer(ctx, db, nom, qui, "revoquer", "tokens révoqués", maintenant, func(tx *sql.Tx, id int64) error {
+		if err := fermerEnrolement(ctx, tx, id, true, maintenant); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE tokens SET revoque_le = ? WHERE machine_id = ? AND revoque_le = 0`, maintenant.Unix(), id)
 		return err
 	})
@@ -318,8 +333,9 @@ func TokenManuel(ctx context.Context, db *sql.DB, nom, qui string, maintenant ti
 	var id int64
 	err = tx.QueryRowContext(ctx, `SELECT id FROM machines WHERE nom = ?`, nom).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		if NomReserve(nom) {
-			return "", errors.New("ce nom est réservé par l'interface : en choisir un autre")
+		// Ni réservé, ni ancien nom d'une autre machine (SPEC § 319).
+		if err := nomLibre(ctx, tx, nom, 0); err != nil {
+			return "", err
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO machines(id, nom, statut, cree_le) VALUES (`+idNeuf+`, ?, 'approuvee', ?)`, nom, maintenant.Unix())
 		if err != nil {
@@ -329,6 +345,9 @@ func TokenManuel(ctx context.Context, db *sql.DB, nom, qui string, maintenant ti
 			return "", err
 		}
 	} else if err != nil {
+		return "", err
+	}
+	if err := fermerEnrolement(ctx, tx, id, true, maintenant); err != nil {
 		return "", err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoque_le = ? WHERE machine_id = ? AND revoque_le = 0`, maintenant.Unix(), id); err != nil {
@@ -461,7 +480,7 @@ func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string)
 	}
 	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
 		change := false
-		if s.Depuis == ancien {
+		if s.Depuis == ancien && ancien != essais.ServeurLocal {
 			s.Depuis, change = nouveau, true
 		}
 		if s.Machine == ancien {
@@ -529,7 +548,11 @@ func sourdineEtSondes(ctx context.Context, tx *sql.Tx, f func(*essais.Sonde) boo
 // internes du serveur (server.InstanceServeur, sondes du serveur) ; une
 // machine de ce nom mêlerait ses séries aux siennes et pourrait fausser les
 // règles qui les lisent. Comparaison sans tenir compte de la casse.
-var nomsReserves = map[string]bool{"ajouter": true, "jeton": true, "equipement": true, "mirador-server": true}
+// Les adresses d'avant l'anglais (§ 143) restent réservées.
+var nomsReserves = map[string]bool{"add": true, "token": true, "msi": true, "bulk": true, "device": true,
+	"ajouter": true, "jeton": true, "equipement": true, "mirador-server": true,
+	// « Depuis » des sondes faites par le serveur lui-même (SPEC § 319).
+	essais.ServeurLocal: true}
 
 // NomReserve : nom pris par l'interface, refusé pour une machine.
 func NomReserve(nom string) bool { return nomsReserves[strings.ToLower(nom)] }
@@ -610,7 +633,7 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 			if json.Unmarshal([]byte(v), &sondes) == nil {
 				n := 0
 				for _, s := range sondes {
-					if s.Depuis == nom {
+					if s.Depuis == nom && nom != essais.ServeurLocal {
 						n++
 					}
 				}
@@ -639,9 +662,37 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 			if err := oublierParNom(ctx, tx, n); err != nil {
 				return err
 			}
+			// Nom réutilisé plus tard : voir CoupuresNoms.
+			if _, err := tx.ExecContext(ctx, `INSERT INTO noms_supprimes(nom, le) VALUES (?, ?)
+				ON CONFLICT (nom) DO UPDATE SET le = max(le, excluded.le)`, n, maintenant.UnixMilli()); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
+}
+
+// CoupuresNoms : noms de machines supprimées et date de leur suppression
+// (ms). Ce qui a été gardé sous ces noms avant cette date (métriques, logs,
+// alertes passées) appartient à l'ancienne machine : un compte limité à un
+// site ou à un groupe ne le voit pas, même si le nom resservait dans son
+// périmètre (SPEC § 316).
+func CoupuresNoms(ctx context.Context, db *sql.DB) (map[string]int64, error) {
+	rows, err := db.QueryContext(ctx, `SELECT nom, le FROM noms_supprimes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var nom string
+		var le int64
+		if err := rows.Scan(&nom, &le); err != nil {
+			return nil, err
+		}
+		out[nom] = le
+	}
+	return out, rows.Err()
 }
 
 // nomsAnciensDe : anciens noms de la machine (renommages).

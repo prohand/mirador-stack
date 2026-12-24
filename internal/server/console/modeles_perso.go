@@ -169,7 +169,12 @@ func (c *Console) postModelePerso(q *req) {
 			return
 		}
 		c.oublierAValider()
-		c.retour(q, "/templates#"+url.PathEscape(m.Nom), nil, fmt.Sprintf("modèle « %s » importé", m.Titre))
+		texte := fmt.Sprintf("modèle « %s » importé", m.Titre)
+		if l := m.Remplace(); len(l) > 0 {
+			// Dit ce que le modèle change sur les machines qui le portent.
+			texte = fmt.Sprintf("modèle « %s » importé ; il remplace : %s", m.Titre, strings.Join(l, ", "))
+		}
+		c.retour(q, "/templates#"+url.PathEscape(m.Nom), nil, texte)
 	case "enregistrer":
 		nouveau := f("nouveau") == "oui"
 		m, err := lireFormulaireModele(q.r.PostForm)

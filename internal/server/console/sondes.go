@@ -366,7 +366,7 @@ func (c *Console) pageSondes(q *req) {
 		// pour un compte non admin (SPEC § 181, revue du 10/12).
 		vue := s
 		if !q.admin() {
-			vue.Cible = cibleSansSecret(s.Cible)
+			vue.Cible = essais.CibleSansSecret(s.Cible)
 		}
 		l := ligneSonde{S: vue, Depuis: s.Depuis, Attendu: attenduSondeL(q.l, s), Dispo: "—"}
 		if s.Depuis == essais.ServeurLocal {
@@ -894,33 +894,6 @@ func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, 
 }
 
 // pucesSondeL : comme pucesSonde, textes dans la langue l.
-// cibleSansSecret : cible d'une sonde montrée à un compte non admin, sans
-// identifiants (« user:pass@ ») ni requête ou ancre (« ?token=… »), qui
-// peuvent porter un secret. « … » signale ce qui a été retiré. SPEC § 181
-// (revue du 10/12) : le rôle lecture voyait l'adresse complète.
-func cibleSansSecret(cible string) string {
-	s, coupe := cible, false
-	if i := strings.IndexAny(s, "?#"); i >= 0 {
-		s, coupe = s[:i], true
-	}
-	// Partie « hôte » : après « schéma:// », avant le premier « / ».
-	debut := 0
-	if i := strings.Index(s, "://"); i >= 0 {
-		debut = i + 3
-	}
-	fin := len(s)
-	if i := strings.IndexByte(s[debut:], '/'); i >= 0 {
-		fin = debut + i
-	}
-	if i := strings.LastIndexByte(s[debut:fin], '@'); i >= 0 {
-		s = s[:debut] + s[debut+i+1:]
-	}
-	if coupe {
-		s += "…"
-	}
-	return s
-}
-
 func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alertes.Echantillon, k string, t time.Time) (cible string, https bool, p []puceTache) {
 	cible = s.Cible
 	if r, ok := strings.CutPrefix(cible, "https://"); ok {
@@ -1004,20 +977,4 @@ func (c *Console) enregistrerSondes(ctx context.Context, q *req, liste []essais.
 func (c *Console) sondesReglees(ctx context.Context) []essais.Sonde {
 	l, _ := flotte.LireSondes(ctx, c.db)
 	return l
-}
-
-// sondesExistantes : noms des sondes actives de la page Sondes (en pause :
-// écartées, SPEC § 244). nil si la lecture échoue (rien n'est alors filtré).
-func (c *Console) sondesExistantes(ctx context.Context) map[string]bool {
-	liste, err := flotte.LireSondes(ctx, c.db)
-	if err != nil {
-		return nil
-	}
-	noms := make(map[string]bool, len(liste))
-	for _, s := range liste {
-		if !s.Pause {
-			noms[s.Nom] = true
-		}
-	}
-	return noms
 }

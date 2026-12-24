@@ -9,13 +9,13 @@ comme prévu au § 219.8. */}}
 <label class="case"><input type="checkbox" name="detail" value="1"{{if not $d.SansDetail}} checked{{end}}><span>{{t "Lire les chemins et les adresses des clients : page Requêtes en direct et classements horaires (gardés 30 jours)"}}</span></label>
 <label class="case"><input type="checkbox" name="erreurs_24h" value="1"{{if $d.Erreurs24h}} checked{{end}}><span>{{t "Garder les erreurs 5xx 24 h, une par une (chemin, adresse, logiciel) : page Requêtes HTTP, « Erreurs 5xx (24 h) ». Décoché : effacées tout de suite."}}</span></label>
 <label><span>{{t "Adresses des clients"}}</span><select name="adresses">{{range $d.ChoixAdresses}}<option value="{{index . 0}}"{{if eq (index . 0) $d.Adresses}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
-<button class="secondaire">{{t "Enregistrer"}}</button></form>
+<button class="secondaire" data-code>{{t "Enregistrer"}}</button></form>
 {{else}}<p>{{if $d.SansDetail}}{{t "Chemins, adresses et requêtes : coupés."}}{{else}}{{t "Chemins, adresses et requêtes : lus."}}{{end}} {{if $d.Erreurs24h}}{{t "Erreurs 5xx gardées 24 h."}}{{end}} {{t "Adresses des clients"}}{{t " : "}}{{range $d.ChoixAdresses}}{{if eq (index . 0) $d.Adresses}}{{index . 1}}{{end}}{{end}}.</p>{{end}}
 <p class="sous">{{t "Appliqué par les agents : une adresse masquée ou non gardée ne quitte jamais la machine."}}</p>
 {{if and $admin $d.Adresses}}<form method="post" action="/web-traffic/mask-history"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="/settings/web-traffic">
 <p class="sous">{{t "Les classements déjà gardés suivent le réglage seulement pour les heures à venir. Pour les mettre au réglage tout de suite :"}}</p>
 <label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : masquer ou effacer les adresses déjà gardées"}}</span></label>
-<button class="secondaire">{{t "Masquer aussi l'historique"}}</button></form>{{end}}</section>
+<button class="secondaire" data-code>{{t "Masquer aussi l'historique"}}</button></form>{{end}}</section>
 <section class="carte"><h2>{{t "Ce qui est gardé"}}</h2><ul>
 <li>{{t "Chaque minute, par site : requêtes par famille de codes, temps de réponse (seaux de durée), volumes reçu et envoyé."}}</li>
 <li>{{t "50 sites par machine au plus ; un nom jamais servi (réponse 4xx ou 5xx) va dans « autres »."}}</li>
@@ -28,7 +28,7 @@ comme prévu au § 219.8. */}}
 <p>{{t "Supprime tout de suite l'historique du trafic web (les autres métriques sont gardées). La lecture continue si le module reste coché."}}</p>
 <form method="post" action="/web-traffic/erase"><input type="hidden" name="csrf" value="{{$csrf}}">
 <label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : effacer les données du trafic web"}}</span></label>
-<button class="danger">{{t "Effacer les données du trafic web"}}</button></form></section>{{end}}
+<button class="danger" data-code>{{t "Effacer les données du trafic web"}}</button></form></section>{{end}}
 <section class="carte"><div class="entete-carte"><h2>{{t "Module"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p>{{if $d.Actif}}{{t "Les agents lisent les journaux d'accès. Pour tout couper (page, alertes, lecture chez les agents) :"}}{{else}}{{t "Les agents ne lisent aucun journal d'accès. Pour l'activer :"}}{{end}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p>
 {{if $d.Actif}}<p class="sous"><a href="/web-traffic">{{t "Trafic web"}}</a> · <a href="/web-traffic/sources">{{t "Sources"}}</a> · {{template "plus" "aide.md#trafic-web"}}</p>{{end}}</section>

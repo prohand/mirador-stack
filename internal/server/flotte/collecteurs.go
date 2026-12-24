@@ -333,6 +333,14 @@ func ChiffrerSecretSNMP(cle []byte, clair string) (string, error) {
 	return secrets.Chiffrer(cle, UsageSecretSNMP, clair)
 }
 
+// ChiffrerSecretsConfig chiffre les secrets d'un collecteur écrits en clair
+// dans un document importé ou donné à la commande « config » (SPEC § 313) :
+// les formulaires le font déjà. Le document décodé est modifié sur place.
+func ChiffrerSecretsConfig(cle []byte, doc any) error {
+	m, _ := doc.(map[string]any)
+	return secrets.Champs(m["collecteur"], func(clair string) (string, error) { return ChiffrerSecretSNMP(cle, clair) })
+}
+
 // dechiffrerSecretsCollecteur : document envoyé au collecteur, avec les mots
 // de passe SNMP en clair (HTTPS). Un secret illisible fait échouer l'envoi
 // (le collecteur garde sa configuration).

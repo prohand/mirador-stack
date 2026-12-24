@@ -9,19 +9,20 @@ import (
 	"time"
 
 	"mirador-stack/internal/motif"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/stockage/journaux"
 )
 
 // Page « Logs » (SPEC § 18.5). Le contenu des logs vient des machines : il
 // est TOUJOURS affiché comme du texte (html/template échappe tout, la CSP
 // interdit les scripts en ligne). Recherche bornée par le moteur (31 j,
-// 10 000 lignes, 10 s) et ici : 2 recherches en même temps au plus.
+// 10 000 lignes, 10 s) et ici : 3 recherches en même temps au plus.
 
 func (c *Console) routesLogs() {
-	c.mux.HandleFunc("GET /logs", c.limite(c.pageLogs))
-	c.mux.HandleFunc("GET /logs/live", c.limite(c.logsDirect))
+	c.mux.HandleFunc("GET /logs", c.limite(avecPlace(c.placesPages, c.pageLogs)))
+	c.mux.HandleFunc("GET /logs/live", c.limite(avecPlace(c.placesPages, c.logsDirect)))
 	c.mux.HandleFunc("GET /logs/stream", c.limite(c.logsFlux)) // logs en direct poussés (SPEC § 99)
-	c.mux.HandleFunc("GET /logs/export", c.limite(c.logsExport))
+	c.mux.HandleFunc("GET /logs/export", c.limite(avecPlace(c.placesExport, c.logsExport)))
 	c.mux.HandleFunc("POST /logs/searches", c.lecture(c.postRechercheLogs))
 }
 
@@ -88,9 +89,29 @@ func avecValeur(choix []string, v string) []string {
 
 var periodesLogs = []string{"15m", "1h", "6h", "24h", "7d", "30d"}
 
-// chercherLogs : 2 recherches à la fois au plus (chacune peut lire beaucoup
+// chercherLogs : 3 recherches à la fois au plus (chacune peut lire beaucoup
 // de blocs) ; une troisième attend jusqu'à 5 s puis renonce.
 func (c *Console) chercherLogs(ctx context.Context, r journaux.Requete) (journaux.Resultat, error) {
+	return c.chercherLogsOctets(ctx, r, octetsPage)
+}
+
+// Mémoire des lignes d'une recherche (SPEC § 305). Au-delà, les plus
+// anciennes sont laissées de côté et la page dit qu'il y en a d'autres.
+const (
+	octetsPage   = 8 << 20  // page : 2 000 lignes de 4 Kio
+	octetsExport = 16 << 20 // export : 10 000 lignes de 1,6 Kio
+	octetsDirect = 1 << 20  // mode direct : 200 lignes de 5 Kio
+)
+
+// chercherLogsOctets : chercherLogs avec sa propre limite de mémoire.
+func (c *Console) chercherLogsOctets(ctx context.Context, r journaux.Requete, octets int) (journaux.Resultat, error) {
+	if compte := alertes.CompteDe(ctx); compte != 0 { // 2 au plus par compte (SPEC § 317)
+		liberer, ok := c.placesRecherche.prendre(ctx, compte, attentePlace)
+		if !ok {
+			return journaux.Resultat{}, errors.New("serveur occupé par d'autres recherches : réessayer")
+		}
+		defer liberer()
+	}
 	select {
 	case c.recherches <- struct{}{}:
 	case <-time.After(5 * time.Second):
@@ -120,12 +141,25 @@ func (c *Console) chercherLogs(ctx context.Context, r journaux.Requete) (journau
 			}
 		}
 	}
-	res, err := c.opt.Logs.Chercher(ctx, r, journaux.LimitesRechercheDefaut())
+	lim := journaux.LimitesRechercheDefaut()
+	lim.MaxOctets = octets
+	res, err := c.opt.Logs.Chercher(ctx, r, lim)
 	if len(anciens) > 0 {
 		for i := range res.Lignes {
 			if actuel, ok := anciens[res.Lignes[i].Champs["host"]]; ok {
 				ch := maps.Clone(res.Lignes[i].Champs)
 				ch["host"] = actuel
+				res.Lignes[i].Champs = ch
+			}
+		}
+	}
+	// Compte limité : pas le nom d'un collecteur hors de son périmètre
+	// (page, direct et export, SPEC § 316).
+	if p := perimetreDe(ctx); p != nil {
+		for i := range res.Lignes {
+			if col := res.Lignes[i].Champs["collecteur"]; col != "" && !p.voit(col) {
+				ch := maps.Clone(res.Lignes[i].Champs)
+				delete(ch, "collecteur")
 				res.Lignes[i].Champs = ch
 			}
 		}
@@ -146,6 +180,7 @@ func (c *Console) chercherLogs(ctx context.Context, r journaux.Requete) (journau
 // vide). Les tables de la requête sont copiées (celles de l'appelant ne
 // changent pas).
 func (c *Console) requetePerimetre(r journaux.Requete, p *perimetreReq) (journaux.Requete, bool) {
+	r.Depuis = p.coupuresVues()
 	if h := r.Champs["host"]; h != "" {
 		return r, p.voit(h)
 	}

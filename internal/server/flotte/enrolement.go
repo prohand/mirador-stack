@@ -81,6 +81,9 @@ func (f *Flotte) enroler(w http.ResponseWriter, r *http.Request) {
 	repondreJSON(w, http.StatusOK, rep)
 }
 
+// dureeRemise : temps pendant lequel un token perdu en route est redonné.
+const dureeRemise = time.Hour
+
 // traiter : toute la décision dans une transaction (deux demandes simultanées
 // avec le même jeton ne peuvent pas créer deux machines). echec = à compter
 // comme tentative suspecte pour l'adresse.
@@ -161,8 +164,9 @@ func (f *Flotte) traiter(ctx context.Context, d protocole.DemandeEnrolement, ip 
 			return protocole.ReponseEnrolement{Statut: protocole.Refuse, Message: "nom de machine invalide"}, false, nil
 		}
 		if err := nomLibre(ctx, tx, d.NomPropose, 0); err != nil {
-			// Le jeton n'est pas consommé : nouvel essai possible avec un autre nom.
-			return protocole.ReponseEnrolement{Statut: protocole.Refuse, Message: msgNomPris}, false, nil
+			// Le jeton n'est pas consommé : nouvel essai possible avec un autre
+			// nom ; compté et noté au journal comme un échec (SPEC § 314).
+			return refus(msgNomPris)
 		}
 		// Site, type et groupe : ceux choisis à la création du jeton ; à
 		// défaut, site et type proposés par la machine (--site / --env, ou
@@ -221,6 +225,11 @@ func (f *Flotte) traiter(ctx context.Context, d protocole.DemandeEnrolement, ip 
 	default:
 		return refus(msgJetonInvalide)
 	}
+	// Token déjà remis : redonné pendant 1 h (réponse perdue en route),
+	// pas au-delà (SPEC § 314).
+	if remis > 0 && maintenant.Sub(time.Unix(remis, 0)) > dureeRemise {
+		return refus(msgJetonInvalide)
+	}
 	// Approuvée : nouveau token. S'il en avait déjà reçu un par ce jeton
 	// (réponse perdue en route), l'ancien est révoqué : un seul token valable.
 	token, err := NouveauToken()
@@ -236,7 +245,7 @@ func (f *Flotte) traiter(ctx context.Context, d protocole.DemandeEnrolement, ip 
 		machine.Int64, et[:], maintenant.Unix()); err != nil {
 		return rep, false, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE jetons_enrolement SET token_remis_le = ? WHERE id = ?`, maintenant.Unix(), idJeton); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE jetons_enrolement SET token_remis_le = ? WHERE id = ? AND token_remis_le = 0`, maintenant.Unix(), idJeton); err != nil {
 		return rep, false, err
 	}
 	if err := audit(ctx, tx, maintenant.Unix(), "agent", "token_remis", nom, "", "***", ip); err != nil {

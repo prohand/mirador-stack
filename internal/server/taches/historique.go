@@ -47,6 +47,7 @@ type Noteur struct {
 	mu       sync.Mutex
 	vues     map[string]int64
 	menageLe time.Time
+	places   map[string]placePrise // place prise par émetteur (place.go) ; nil : pas encore lue
 }
 
 // OubliApres : une tâche sans exécution depuis ce temps a disparu (timer
@@ -59,6 +60,10 @@ const OubliApres = 180 * 24 * time.Hour
 // OubliApres, en base et en mémoire.
 func (n *Noteur) Oublier(ctx context.Context, db *sql.DB, t time.Time) error {
 	limite := t.Add(-OubliApres).Unix()
+	// Fins dans le futur, notées avant le § 307 : jamais effacées sinon.
+	if _, err := db.ExecContext(ctx, `DELETE FROM taches_executions WHERE fin > ?`, t.Add(toleranceFin).Unix()); err != nil {
+		return err
+	}
 	if _, err := db.ExecContext(ctx, `DELETE FROM taches_executions WHERE cle IN (
 		SELECT cle FROM taches_executions GROUP BY cle HAVING max(fin) < ?)`, limite); err != nil {
 		return err
@@ -70,13 +75,21 @@ func (n *Noteur) Oublier(ctx context.Context, db *sql.DB, t time.Time) error {
 			delete(n.vues, cle)
 		}
 	}
+	n.places = nil // relues au prochain besoin
 	n.menageLe = t
 	return nil
 }
 
 // Noter : enregistre la dernière exécution d'une tâche si elle est nouvelle.
 func (n *Noteur) Noter(ctx context.Context, db *sql.DB, cle string, r Releve) error {
-	if r.Fin.IsZero() || cle == "" {
+	return n.NoterDe(ctx, db, cle, r, "", nil)
+}
+
+// NoterDe : comme Noter, pour une tâche envoyée par emetteur (agent ou
+// collecteur), dont la place est limitée (SPEC § 307). suivie : tâches à ne
+// jamais effacer. emetteur vide : pas de limite (tâche créée à la main).
+func (n *Noteur) NoterDe(ctx context.Context, db *sql.DB, cle string, r Releve, emetteur string, suivie func(string) bool) error {
+	if r.Fin.IsZero() || cle == "" || r.Fin.After(time.Now().Add(toleranceFin)) {
 		return nil
 	}
 	fin := r.Fin.Unix()
@@ -84,7 +97,8 @@ func (n *Noteur) Noter(ctx context.Context, db *sql.DB, cle string, r Releve) er
 	if n.vues == nil {
 		n.vues = map[string]int64{}
 	}
-	deja := n.vues[cle] == fin
+	vue, connue := n.vues[cle]
+	deja := vue == fin
 	menage := time.Since(n.menageLe) > 24*time.Hour
 	n.mu.Unlock()
 	if menage {
@@ -102,7 +116,7 @@ func (n *Noteur) Noter(ctx context.Context, db *sql.DB, cle string, r Releve) er
 	var total float64
 	vms := map[string]float64{}
 	for _, v := range r.VMs {
-		if v.OK && v.Octets > 0 && len(vms) < 300 {
+		if v.OK && v.Octets > 0 && len(vms) < 300 && len(v.ID) <= maxNomVM {
 			vms[v.ID] = v.Octets
 		}
 		total += v.Octets
@@ -115,8 +129,8 @@ func (n *Noteur) Noter(ctx context.Context, db *sql.DB, cle string, r Releve) er
 		b, _ := json.Marshal(vms)
 		brut = string(b)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT OR IGNORE INTO taches_executions(cle, fin, debut, code, octets, vms) VALUES (?, ?, ?, ?, ?, ?)`,
-		cle, fin, debut, r.Code, total, brut); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT OR IGNORE INTO taches_executions(cle, fin, debut, code, octets, vms, emetteur) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		cle, fin, debut, r.Code, total, brut, emetteur); err != nil {
 		return err
 	}
 	// Au plus GardeesParTache lignes pour cette tâche.
@@ -127,7 +141,10 @@ func (n *Noteur) Noter(ctx context.Context, db *sql.DB, cle string, r Releve) er
 	n.mu.Lock()
 	n.vues[cle] = fin
 	n.mu.Unlock()
-	return nil
+	if emetteur == "" {
+		return nil
+	}
+	return n.compterPlace(ctx, db, emetteur, !connue, len(cle)+len(brut)+octetsParLigne, suivie)
 }
 
 // Historiques : dernières exécutions des tâches demandées (les plus

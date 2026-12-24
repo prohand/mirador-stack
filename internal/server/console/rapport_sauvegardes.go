@@ -14,6 +14,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/texte"
 )
 
 // Rapport de la semaine des sauvegardes (SPEC § 236.10, retour du 17/12) :
@@ -137,7 +138,11 @@ func ligneRapport(l i18n.Langue, titre string, noms []string) string {
 	if len(noms) == 0 {
 		return ""
 	}
-	s := i18n.T(l, titre) + fmt.Sprintf(" %d (%s", len(noms), strings.Join(noms[:min(maxNomsRapport, len(noms))], ", "))
+	cites := make([]string, 0, maxNomsRapport)
+	for _, n := range noms[:min(maxNomsRapport, len(noms))] {
+		cites = append(cites, texte.Ligne(n, 80)) // nom venu d'une machine
+	}
+	s := i18n.T(l, titre) + fmt.Sprintf(" %d (%s", len(noms), strings.Join(cites, ", "))
 	if len(noms) > maxNomsRapport {
 		s += ", …"
 	}

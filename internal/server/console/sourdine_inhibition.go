@@ -190,7 +190,11 @@ func (c *Console) apercuInhibition(q *req, v url.Values) {
 		}
 		var n int
 		var tues []alertes.Alerte
-		if n, tues, err = notif.ViserInhibition(source, cible, egales, actives); err == nil {
+		var sites map[string]string
+		if sites, err = notif.SitesMachines(q.r.Context(), c.db); err == nil {
+			n, tues, err = notif.ViserInhibition(source, cible, egales, actives, sites)
+		}
+		if err == nil {
 			switch {
 			case n == 0:
 				rep.Texte = q.T("Alerte source pas en cours : rien n'est tu pour l'instant (l'inhibition vaudra quand elle se déclenchera).")

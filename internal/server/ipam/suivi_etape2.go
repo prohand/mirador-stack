@@ -7,12 +7,14 @@ import (
 	"database/sql"
 	"errors"
 	"net/netip"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 )
 
 // Étape 2 (SPEC § 163) : voisins ARP / NDP, Leazone (DHCP), scan ping,
@@ -37,10 +39,20 @@ const interfacesVirtuelles = `docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|lxdbr.
 // machine du parc est complété par la source « agents » (même adresse et
 // même MAC).
 func (s *Suivi) lireVoisins(ctx context.Context, t time.Time) ([]vue, error) {
-	ech, err := s.lire(ctx, `max by (site, adresse, mac) (last_over_time(mirador_voisin_info{interface!~"`+interfacesVirtuelles+`"}[`+fenetreVoisins+`]))`, t)
+	ech, err := s.lire(ctx, `max by (instance, site, adresse, mac) (last_over_time(mirador_voisin_info{interface!~"`+interfacesVirtuelles+`"}[`+fenetreVoisins+`]))`, t)
 	if err != nil {
 		return nil, err
 	}
+	// Un voisin est vu par plusieurs machines : une seule ligne, avec les
+	// machines qui l'ont vu, dans l'ordre des noms.
+	slices.SortFunc(ech, func(a, b alertes.Echantillon) int {
+		return strings.Compare(a.Etiquettes.Get("instance"), b.Etiquettes.Get("instance"))
+	})
+	type cle struct {
+		ip        netip.Addr
+		mac, site string
+	}
+	vus := map[cle]int{} // indice dans out
 	var out []vue
 	for _, e := range ech {
 		et := e.Etiquettes.Get
@@ -49,7 +61,13 @@ func (s *Suivi) lireVoisins(ctx context.Context, t time.Time) ([]vue, error) {
 		if err != nil || mac == "" || !adresseUtile(ip) {
 			continue
 		}
-		out = append(out, vue{ip: ip.Unmap(), mac: mac, site: et("site"), source: SourceVoisin})
+		k := cle{ip.Unmap(), mac, et("site")}
+		if i, ok := vus[k]; ok {
+			out[i].origines = append(out[i].origines, et("instance"))
+			continue
+		}
+		vus[k] = len(out)
+		out = append(out, vue{ip: k.ip, mac: mac, site: k.site, source: SourceVoisin, origines: []string{et("instance")}})
 	}
 	return out, nil
 }
@@ -138,9 +156,9 @@ func avecEtendues(reseaux, etendues []reseauTrouve) []reseauTrouve {
 	}
 	for _, e := range etendues {
 		if i, ok := par[e.p]; ok {
-			site := reseaux[i].site
+			trouve := reseaux[i]
 			reseaux[i] = e
-			reseaux[i].site = site
+			reseaux[i].site, reseaux[i].sites, reseaux[i].origine = trouve.site, trouve.sites, trouve.origine
 			continue
 		}
 		par[e.p] = len(reseaux)

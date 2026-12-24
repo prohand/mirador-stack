@@ -89,7 +89,14 @@ func (f *Flotte) jetonInstallation(ctx context.Context, r *http.Request, mainten
 		if e := r.Header.Get(protocole.EnteteEmpreinte); e != "" {
 			m, err = auth.VerifierMachine(ctx, jeton, adresse, e, ingestion.HoteAppele(r), maintenant)
 		} else {
-			m, err = auth.Verifier(ctx, jeton, adresse, maintenant)
+			// Token lié à une machine : accepté (le script n'a pas
+			// d'empreinte, le binaire est public et signé), mais noté au
+			// journal ; la machine n'est jamais « vue » par ce chemin
+			// (SPEC § 314).
+			var lie bool
+			if m, lie, err = auth.VerifierSansVue(ctx, jeton, adresse, maintenant); err == nil && lie {
+				f.opt.Journal.Warn("installation avec un token lié à une machine, empreinte non envoyée", "machine", m.Nom, "ip", adresse.String())
+			}
 		}
 		if err != nil {
 			return "", false
@@ -415,7 +422,6 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusNotFound, "binaire illisible")
 		return
 	}
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", fmt.Sprint(info.Size()))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -430,7 +436,7 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set(EnteteSigne, "oui")
 		}
 	}
-	if _, err := io.Copy(w, fd); err != nil {
+	if err := envoyerBinaire(w, fd); err != nil {
 		f.opt.Journal.Warn("installation : envoi du binaire interrompu", "erreur", err)
 	}
 }

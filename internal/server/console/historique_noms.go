@@ -8,9 +8,11 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/prometheus/prometheus/model/histogram"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/tsdb/chunkenc"
+	"github.com/prometheus/prometheus/tsdb/chunks"
 	"github.com/prometheus/prometheus/util/annotations"
 )
 
@@ -84,7 +86,9 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 	// Compte limité (SPEC § 176) : seulement les machines de son périmètre,
 	// quelle que soit l'expression.
 	var limite *labels.Matcher
+	var coupures map[string]int64
 	if p := perimetreDe(ctx); p != nil {
+		coupures = p.coupuresVues()
 		m, vide, err := p.matcherNoms(q.anciens)
 		if err != nil {
 			return storage.ErrSeriesSet(err)
@@ -103,7 +107,7 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 		if limite != nil {
 			ms = append(ms, limite)
 		}
-		return q.Querier.Select(ctx, sortSeries, hints, ms...)
+		return couperSeries(q.Querier.Select(ctx, sortSeries, hints, ms...), coupures)
 	}
 	ms := make([]*labels.Matcher, 0, len(matchers))
 	for _, m := range matchers {
@@ -126,7 +130,7 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 	if limite != nil {
 		ms = append(ms, limite)
 	}
-	ss := q.Querier.Select(ctx, false, hints, ms...)
+	ss := couperSeries(q.Querier.Select(ctx, false, hints, ms...), coupures)
 	return q.renommer(ss)
 }
 
@@ -241,6 +245,61 @@ func (q *querierNoms) filtresPerimetre(ctx context.Context, matchers []*labels.M
 	}
 	return append(append([]*labels.Matcher(nil), matchers...), m), false, nil
 }
+
+// couperSeries : séries d'une machine recréée sous le nom d'une machine
+// supprimée, sans les points d'avant la suppression (SPEC § 316).
+func couperSeries(ss storage.SeriesSet, coupures map[string]int64) storage.SeriesSet {
+	if len(coupures) == 0 {
+		return ss
+	}
+	return &seriesCoupees{SeriesSet: ss, coupures: coupures}
+}
+
+type seriesCoupees struct {
+	storage.SeriesSet
+	coupures map[string]int64
+}
+
+func (s *seriesCoupees) At() storage.Series {
+	x := s.SeriesSet.At()
+	if le := s.coupures[x.Labels().Get(etiquetteNom)]; le > 0 {
+		return serieDepuis{x, le}
+	}
+	return x
+}
+
+type serieDepuis struct {
+	storage.Series
+	debut int64
+}
+
+// Iterator : points d'après la date, copiés (cas rare : nom réutilisé, vu par
+// un compte limité ; quelques milliers de points par série).
+func (s serieDepuis) Iterator(chunkenc.Iterator) chunkenc.Iterator {
+	var points chunks.SampleSlice
+	it := s.Series.Iterator(nil)
+	for v := it.Seek(s.debut); v != chunkenc.ValNone; v = it.Next() {
+		if v == chunkenc.ValFloat {
+			t, f := it.At()
+			points = append(points, valeurCoupee{t, f})
+		}
+	}
+	return storage.NewListSeriesIterator(points)
+}
+
+// valeurCoupee : une valeur (chunks.Sample) ; mirador ne garde pas d'histogrammes.
+type valeurCoupee struct {
+	t int64
+	f float64
+}
+
+func (p valeurCoupee) T() int64                      { return p.t }
+func (p valeurCoupee) ST() int64                     { return 0 }
+func (p valeurCoupee) F() float64                    { return p.f }
+func (p valeurCoupee) H() *histogram.Histogram       { return nil }
+func (p valeurCoupee) FH() *histogram.FloatHistogram { return nil }
+func (p valeurCoupee) Type() chunkenc.ValueType      { return chunkenc.ValFloat }
+func (p valeurCoupee) Copy() chunks.Sample           { return p }
 
 type serieRenommee struct {
 	storage.Series

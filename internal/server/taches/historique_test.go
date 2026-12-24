@@ -25,7 +25,7 @@ func TestHistorique(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n Noteur
-	m := time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC)
+	m := time.Date(2026, 8, 20, 2, 0, 0, 0, time.UTC)
 	for i := 0; i < 70; i++ {
 		f := m.Add(time.Duration(i) * 24 * time.Hour)
 		r := Releve{Debut: f.Add(-10 * time.Minute), Fin: f, Code: i % 7 / 6,

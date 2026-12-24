@@ -9,6 +9,10 @@ import "mirador-stack/internal/protocole"
 // entre un changement de réglage et sa prochaine relecture (jusqu'à 1 h),
 // il envoyait encore des adresses entières, gardées telles quelles.
 
+// SerieBalayage : métrique de la règle TraficWebScan ; son étiquette
+// « adresse » est celle d'un visiteur.
+const SerieBalayage = "mirador_web_4xx_adresse_max"
+
 // ClientSelon : adresse d'un client selon le réglage (vide : rien gardé).
 func ClientSelon(mode, client string) string {
 	switch mode {

@@ -106,6 +106,7 @@ func ChargerPerso(ctx context.Context, db *sql.DB) error {
 			errs = append(errs, fmt.Errorf("modèle personnel %s abîmé : %v", nom, err))
 			continue
 		}
+		m.assainir(reglesFournies())
 		m.Perso = true
 		lus[nom] = m
 	}
@@ -127,6 +128,10 @@ func EnregistrerPerso(ctx context.Context, db *sql.DB, m *Modele, qui string, ma
 	if err := m.Valider(); err != nil {
 		return err
 	}
+	if err := m.verifierPerso(reglesFournies()); err != nil {
+		return err
+	}
+	m.Auto = false
 	if fournis[m.Nom] != nil {
 		return fmt.Errorf("« %s » est un modèle livré : choisir un autre nom (ou le dupliquer)", m.Nom)
 	}
