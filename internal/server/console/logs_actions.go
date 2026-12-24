@@ -40,7 +40,7 @@ type ligneDirect struct {
 	// Pastille de la source (§ 247) : libellé et classe (src-docker…).
 	Source       string `json:"source,omitempty"`
 	ClasseSource string `json:"classe_source,omitempty"`
-	Flux         string `json:"flux,omitempty"` // « stderr » d'un conteneur
+	Flux         string `json:"flux,omitempty"` // « stderr » d'un conteneur (fluxLog)
 	Msg          string `json:"msg"`
 	// Morceaux colorés ([texte, genre]) ; absent : message sans couleur.
 	// Le navigateur les pose avec textContent, comme le message.
@@ -122,9 +122,7 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 		x := ligneDirect{T: l.T, Heure: time.UnixMilli(l.T).In(loc).Format("15:04:05"), Host: host,
 			Job: l.Champs["job"], Niveau: l.Champs["level"], Origine: origineLog(l.Champs), Classe: classeNiveau(l.Champs["level"]), Msg: l.Msg, Segs: segmentsDirect(l.Msg)}
 		x.Source, x.ClasseSource = sourceLog(x.Job)
-		if l.Champs["stream"] == "stderr" {
-			x.Flux = "stderr"
-		}
+		x.Flux = fluxLog(l.Champs)
 		out.Lignes = append(out.Lignes, x)
 		if l.T > out.Fin {
 			out.Fin = l.T

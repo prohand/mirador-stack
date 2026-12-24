@@ -295,6 +295,35 @@ Les noms des menus peuvent changer selon la version de Pangolin.
   `deploy/crowdsec/mirador-bf.yaml` reste valable, car mirador écrit la
   vraie IP du client dans ses logs.
 
+### CrowdSec AppSec : exclure l'API des agents
+
+Depuis CrowdSec 1.8.3, l'AppSec essaie de décompresser le corps des requêtes.
+Il ne connaît pas snappy, le format des métriques (Prometheus *remote write*),
+et écrit à chaque envoi :
+
+```
+unable to decompress request body (snappy): …, inspecting it as-is
+```
+
+- **Rien n'est bloqué** : la requête est analysée telle quelle, les métriques
+  arrivent. Seuls les logs de CrowdSec se remplissent.
+- La liste blanche et les hooks de CrowdSec n'y changent rien : le message part
+  avant. Il faut exclure l'API des agents **dans le proxy**.
+- Il faut le plugin `crowdsec-bouncer-traefik-plugin` **1.8.2 ou plus**. Dans le
+  middleware CrowdSec, au même niveau que `crowdsecAppsecEnabled` :
+
+  ```yaml
+  crowdsecAppsecEnabled: true
+  crowdsecAppsecExcludedLocations:
+    - ingestion.exemple.fr/api/agent/
+  ```
+
+- Toujours écrire le domaine : `/api/agent/` seul vaudrait pour tous vos sites.
+- **Ne jamais exclure la console** (`console.exemple.fr`) : elle garde l'AppSec.
+- Les bannissements d'adresses restent actifs sur l'API des agents (sauf avec
+  `crowdsecMode: appsec`, qui ne les lit jamais), et mirador vérifie toujours le
+  token de chaque machine.
+
 ## 8. Lancement
 
 ```bash

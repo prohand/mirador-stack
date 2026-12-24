@@ -51,6 +51,20 @@ func classeNiveau(niveau string) string {
 	return ""
 }
 
+// fluxLog : « stderr » à montrer à côté d'une ligne de conteneur, sinon rien
+// (SPEC § 330). Beaucoup de programmes (CrowdSec…) écrivent tout sur stderr :
+// si le niveau dit que tout va bien, la marque ferait croire à une erreur.
+func fluxLog(champs map[string]string) string {
+	if champs["stream"] != "stderr" {
+		return ""
+	}
+	switch strings.ToLower(champs["level"]) {
+	case "info", "notice", "debug":
+		return ""
+	}
+	return "stderr"
+}
+
 // rangNiveau : 2 erreur, 1 avertissement, 0 autre (le plus grave d'un groupe).
 func rangNiveau(niveau string) int {
 	switch classeNiveau(niveau) {
@@ -282,30 +296,42 @@ func calculerHistogramme(ls []stockage.Ligne, debut, fin int64, loc *time.Locati
 
 // calculerHistogrammeL : calculerHistogramme, textes du survol dans une langue.
 func calculerHistogrammeL(lg i18n.Langue, ls []stockage.Ligne, debut, fin int64, loc *time.Location) histogramme {
-	h := histogramme{Debut: debut, Fin: fin}
 	if fin <= debut {
-		return h
+		return histogramme{Debut: debut, Fin: fin}
 	}
 	pas := float64(fin-debut) / histoBarres
-	barres := make([]barreHisto, histoBarres)
+	compte := make([][3]int, histoBarres)
 	for _, l := range ls {
 		i := int(float64(l.T-debut) / pas)
 		if i < 0 || i >= histoBarres {
 			continue
 		}
-		switch classeNiveau(l.Champs["level"]) {
-		case "err":
-			barres[i].Erreurs++
-		case "warn":
-			barres[i].Avertissements++
-		default:
-			barres[i].Autres++
-		}
-		barres[i].N++
+		compte[i][rangGravite(l.Champs["level"])]++
 	}
+	return dessinerHistogramme(lg, compte, debut, fin, loc)
+}
+
+// rangGravite : place d'un niveau dans un compte (0 : autres, 1 :
+// avertissements, 2 : erreurs).
+func rangGravite(niveau string) int {
+	switch classeNiveau(niveau) {
+	case "err":
+		return 2
+	case "warn":
+		return 1
+	}
+	return 0
+}
+
+// dessinerHistogramme : barres et graduations d'un compte par tranche.
+func dessinerHistogramme(lg i18n.Langue, compte [][3]int, debut, fin int64, loc *time.Location) histogramme {
+	h := histogramme{Debut: debut, Fin: fin}
+	pas := float64(fin-debut) / histoBarres
+	barres := make([]barreHisto, histoBarres)
 	maxN := 1
-	for _, b := range barres {
-		maxN = max(maxN, b.N)
+	for i, x := range compte {
+		barres[i] = barreHisto{Autres: x[0], Avertissements: x[1], Erreurs: x[2], N: x[0] + x[1] + x[2]}
+		maxN = max(maxN, barres[i].N)
 	}
 	l := histoLargeur / histoBarres
 	for i := range barres {

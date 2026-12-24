@@ -32,6 +32,31 @@ func TestOrigineLog(t *testing.T) {
 	}
 }
 
+// « stderr » montré seulement si le niveau est grave ou inconnu (§ 330).
+func TestFluxLog(t *testing.T) {
+	cas := []struct{ flux, niveau, veut string }{
+		{"stderr", "info", ""},
+		{"stderr", "INFO", ""},
+		{"stderr", "notice", ""},
+		{"stderr", "debug", ""},
+		{"stderr", "warning", "stderr"},
+		{"stderr", "err", "stderr"},
+		{"stderr", "", "stderr"},
+		{"stdout", "", ""},
+		{"stdout", "err", ""},
+		{"", "err", ""}, // pas un conteneur
+	}
+	for _, c := range cas {
+		champs := map[string]string{"stream": c.flux}
+		if c.niveau != "" {
+			champs["level"] = c.niveau
+		}
+		if got := fluxLog(champs); got != c.veut {
+			t.Errorf("fluxLog(%q, %q) = %q, veut %q", c.flux, c.niveau, got, c.veut)
+		}
+	}
+}
+
 // Onglets : Équipements seulement s'il y a du syslog ; changer de source
 // retire le filtre de l'autre source (unité ↔ conteneur).
 func TestOngletsSources(t *testing.T) {

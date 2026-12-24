@@ -117,6 +117,34 @@ et `MIRADOR_PROXY` est la passerelle du réseau Docker (nginx sur l'hôte).
 
 Guide complet : [pangolin.md](pangolin.md).
 
+## CrowdSec AppSec : exclure l'API des agents
+
+Depuis CrowdSec 1.8.3, l'AppSec écrit « unable to decompress request body
+(snappy) » à chaque envoi de métriques : il ne connaît pas ce format. Rien n'est
+bloqué, mais ses logs se remplissent. La liste blanche et les hooks de CrowdSec
+n'y changent rien (le message part avant) : exclure l'API des agents **dans le
+proxy**.
+
+- **Traefik** : plugin `crowdsec-bouncer-traefik-plugin` 1.8.2 ou plus ; dans le
+  middleware CrowdSec, au même niveau que `crowdsecAppsecEnabled` :
+
+  ```yaml
+  crowdsecAppsecExcludedLocations:
+    - agents.mirador.example.org/api/agent/
+  ```
+
+- **nginx** : dans le vhost des agents seulement :
+
+  ```nginx
+  location /api/agent/ {
+    set $crowdsec_disable_appsec 1;
+    # … le reste sans changement
+  }
+  ```
+
+- **Ne jamais exclure l'interface.** Les bannissements d'adresses restent actifs
+  (sauf Traefik avec `crowdsecMode: appsec`, qui ne les lit jamais).
+
 ## Vérifier
 
 ```bash

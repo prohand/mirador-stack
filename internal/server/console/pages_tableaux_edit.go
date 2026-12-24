@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"mirador-stack/internal/i18n"
-	"mirador-stack/internal/server/fluxbloques"
 )
 
 // Éditeur de tableaux (SPEC § 18.14), admins seulement : créer, dupliquer,
@@ -53,6 +53,8 @@ type donneesTableaux struct {
 	SansDonnees []ligneTableau
 	// Flux : carte « Flux bloqués » (SPEC § 135) ; nil sans magasin.
 	Flux *resumeFluxCarte
+	// EnCours : des chiffres sont encore en calcul, la page se recharge seule.
+	EnCours bool
 }
 
 // resumeFluxCarte : chiffres clés de la carte « Flux bloqués » (24 h).
@@ -63,21 +65,30 @@ type resumeFluxCarte struct {
 
 func (c *Console) pageTableaux(q *req) {
 	var d donneesTableaux
-	for _, t := range c.listeTableaux() {
+	poses, catalogue := c.listeTableaux(), c.etatTab().catalogue
+	c.preparerResumes(q.r.Context(), append(slices.Clone(poses), catalogue...), q.t)
+	for _, t := range poses {
 		n := 0
 		for _, r := range t.Rangees {
 			n += len(r.Panneaux)
 		}
 		// Textes d'un tableau fourni dans la langue de l'interface (SPEC § 159).
+		r, _, aJour := c.resumeVu(t.Nom, q.t)
+		d.EnCours = d.EnCours || !aJour
 		d.Lignes = append(d.Lignes, ligneTableau{T: c.traduireSi(q.l, t), Origine: c.origineTableau(t.Nom), Nb: n,
-			R: traduireResume(q.l, c.resumeDe(q.r.Context(), t, q.t), c.origineTableau(t.Nom) != OriginePerso)})
+			R: traduireResume(q.l, r, c.origineTableau(t.Nom) != OriginePerso)})
 	}
-	for _, t := range c.etatTab().catalogue {
+	for _, t := range catalogue {
+		r, connu, aJour := c.resumeVu(t.Nom, q.t)
+		d.EnCours = d.EnCours || !aJour
+		if !connu && !aJour {
+			continue // pas encore calculé : ne pas dire « sans données »
+		}
 		n := 0
 		for _, r := range t.Rangees {
 			n += len(r.Panneaux)
 		}
-		l := ligneTableau{T: traduireTableau(q.l, t), Origine: OrigineFourni, Nb: n, R: traduireResume(q.l, c.resumeDe(q.r.Context(), t, q.t), true)}
+		l := ligneTableau{T: traduireTableau(q.l, t), Origine: OrigineFourni, Nb: n, R: traduireResume(q.l, r, true)}
 		if l.R.AvecDonnees {
 			d.Catalogue = append(d.Catalogue, l)
 		} else {
@@ -85,13 +96,8 @@ func (c *Console) pageTableaux(q *req) {
 		}
 	}
 	if c.opt.Flux != nil {
-		// 24 h : sommes SQLite gardées 1 min par le magasin.
-		if b, err := c.opt.Flux.Entrants.Bilan(q.r.Context(), q.t.Add(-24*time.Hour), q.t, fluxbloques.Filtre{}, 24); err == nil {
-			d.Flux = &resumeFluxCarte{Total: b.Total, Pays: b.NbPays}
-			if len(b.Ports) > 0 && b.Ports[0].Nom != fluxbloques.Autres {
-				d.Flux.Port = b.Ports[0].Nom
-			}
-		}
+		f, aJour := c.fluxVu(q.t)
+		d.Flux, d.EnCours = f, d.EnCours || !aJour
 	}
 	c.rendre(q, "tableaux", "Tableaux", "tableaux", d)
 }

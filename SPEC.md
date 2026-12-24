@@ -22461,3 +22461,111 @@ toutes les autres entrées.
     CrowdSec s'appliquent toujours ;
   - HTTPS, ni redirection, ni adresse interne, 64 Kio au plus. Rien n'est envoyé.
 - **Tests** : `TestLireHetrix`, `TestBlocageHetrix`.
+
+## 330. Logs : « stderr » pas affiché sur une ligne sans gravité (demande du 24/12) **[Validé le 24/12]**
+
+- **Constat** : dans la page Logs, la marque orange « stderr » était sur des
+  lignes « info » de conteneurs. Des programmes (CrowdSec…) écrivent tout sur
+  stderr : on croyait à une erreur alors que tout allait bien.
+- **Changement** : la marque n'est plus affichée si le niveau est info, notice ou
+  debug. Elle reste pour un avertissement, une erreur ou un niveau inconnu. Même
+  règle en mode direct (`fluxLog`). Le détail d'une ligne garde le champ « stream ».
+- **Documentation** : depuis CrowdSec 1.8.3, l'AppSec écrit un message à chaque
+  envoi de métriques en snappy, sans rien bloquer. Exclure l'API des agents de
+  l'AppSec dans le proxy (Traefik / Pangolin, nginx), jamais la console.
+- **Écarté** : passer les métriques en gzip. Snappy est le format de Prometheus
+  *remote write*.
+- **Coût** : une comparaison de texte par ligne affichée. Rien en base, rien sur
+  l'agent, format des données inchangé.
+- **Menaces** :
+  - le niveau d'une ligne Docker est deviné d'après son texte : un programme peut
+    se dire « info » et perdre la marque. Elle n'est qu'une aide à la lecture ; ni
+    les alertes, ni les filtres, ni les données n'en dépendent ;
+  - API des agents hors de l'AppSec : le token, la liste d'adresses et les limites
+    de mirador s'appliquent toujours, les bannissements de CrowdSec aussi.
+    Exclusion limitée au domaine d'ingestion et à `/api/agent/`.
+- **Tests** : `TestFluxLog` ; `TestPageLogsSources` inchangé.
+
+## 331. Page Tableaux : ouverture sans attendre les calculs (retour du 24/12) **[Validé le 24/12]**
+
+- **Constat** : la page Tableaux était longue à s'ouvrir. Elle calculait les
+  chiffres de toutes ses cartes avant de s'afficher : une soixantaine de lectures,
+  l'une après l'autre, dès que les chiffres avaient plus de 5 min.
+- **Changement** :
+  - les calculs se font en fond, un seul à la fois pour tout le serveur ;
+  - la page attend une demi-seconde au plus, puis s'affiche avec les derniers
+    chiffres connus (une heure au plus) et se recharge seule quand ils sont prêts ;
+  - première ouverture : cartes sans chiffres pendant le calcul. Un tableau proposé
+    pas encore calculé n'est pas annoncé « sans données » ;
+  - un calcul qui n'aboutit pas est refait au plus une fois par minute ;
+  - la carte « Flux bloqués » suit la même règle (gardée 1 min).
+- **Coût** : mêmes lectures, rien quand personne n'ouvre la page. Une seule place
+  de lecture prise (sur 3), plus celles du compte. Mémoire : quelques textes par
+  tableau, comme avant.
+- **Menaces** : ouvrir la page en boucle ne lance pas plus d'un calcul, arrêté au
+  bout de 2 min. Page toujours refusée aux comptes limités : les chiffres du parc
+  ne sont montrés à aucun d'eux.
+- **Tests** : `TestPageTableauxNAttendPas` (base bloquée), `TestResumeRatePause`.
+
+## 332. Tableau Synology : onduleur du NAS (retour du 24/12) **[Validé le 24/12]**
+
+- **Constat** :
+  - « Autonomie » en orange à 14 min 50 s, alors que tout va bien : l'orange
+    commençait sous 15 min, trop haut pour un petit onduleur ;
+  - « État de l'onduleur » affichait « 1 » au lieu de l'état ;
+  - « Charge de la batterie » et « Charge de l'onduleur » vides : le NAS les envoie
+    en nombres à virgule (Opaque Float), que le collecteur ne lisait pas.
+- **Changement** :
+  - autonomie : orange sous 5 min, rouge sous 2 min ;
+  - état en clair : « Sur secteur » (vert), « Sur batterie » ou « Batterie faible »
+    (rouge), « Autre état » (orange) ;
+  - le collecteur lit les nombres à virgule SNMP (float et double).
+- **Coût** : deux séries de plus par NAS avec onduleur. Rien d'autre.
+- **Menaces** : valeur envoyée par l'équipement ; infinie ou « pas un nombre » :
+  jetée, comme les autres.
+- **Tests** : `TestReleveSynology` (charges), `TestTableauSynologyOnduleur`.
+
+## 333. Page d'une alerte : le conteneur en cause (retour du 24/12) **[Validé le 24/12]**
+
+- **Constat** : alerte « conteneur mémoire saturée » : le titre ne nommait pas le
+  conteneur, et « Cause probable » listait les plus gros processus de toute la
+  machine. L'alerte compare pourtant la mémoire du conteneur à **sa propre** limite.
+- **Changement** :
+  - le nom du conteneur est dans le titre, pour toute alerte sur un conteneur ;
+  - alerte de mémoire (saturée, tué par manque de mémoire) : carte « Conteneur en
+    cause » à la place des processus : mémoire et limite au plus haut de l'heure
+    d'avant, au début de l'alerte et maintenant, avec un lien vers sa fiche ;
+  - même chose pour un conteneur LXC de Proxmox (sans lien, il n'a pas de fiche) ;
+  - les alertes de mémoire ou de CPU d'une machine gardent la liste des processus.
+- **Écarté** : lister les processus du conteneur. L'agent n'envoie que les plus gros
+  de la machine, avec un identifiant court et pas le nom du conteneur.
+- **Coût** : six petites lectures au plus à l'ouverture d'une telle alerte. Rien sur
+  l'agent, rien en base.
+- **Menaces** : noms de conteneurs échappés dans les requêtes et dans la page ; un
+  compte limité ne lit que ses machines, comme avant.
+- **Tests** : `TestAlerteMemoireConteneur`, `TestConteneurDeLAlerte`.
+
+## 334. Logs : histogramme de toute la période (retour du 24/12) **[Validé le 24/12]**
+
+- **Constat** : sur 24 h, tout le graphique « Lignes trouvées dans le temps » tenait
+  dans la dernière barre. La page s'arrête aux 2 000 lignes les plus récentes, et le
+  graphique ne comptait que celles-là : quelques minutes sur un parc bavard.
+- **Changement** : la page s'affiche comme avant, puis demande au serveur le compte
+  de toute la période, avec les mêmes filtres. Le graphique, le nombre de lignes,
+  d'erreurs et d'avertissements et les boutons de niveau sont alors exacts.
+  - Rien n'est demandé quand la page a déjà tout lu.
+  - Comptage arrêté au bout de 3 s : la carte dit depuis quelle heure tout est
+    compté.
+  - En cas d'échec, le premier graphique reste, avec son explication.
+  - Les lignes affichées et les messages regroupés portent toujours sur les lignes
+    les plus récentes.
+- **Coût** : **0,45 s** d'un cœur et 9,6 Mo passagers pour 1,38 million de lignes
+  (24 h simulées, 980 blocs, 37 Mo lus). Un bloc à la fois, mêmes tampons pour tous,
+  aucune ligne gardée. Avec un « texte exact » : 0,8 s. Rien quand la page est fermée.
+- **Écarté** : compter à la réception, par minute et par niveau. Cela prendrait de la
+  mémoire en permanence et ne suivrait pas les filtres.
+- **Menaces** : adresse réservée aux comptes connectés, mêmes limites que la page
+  (places par compte, recherches en même temps), arrêtée si la page est quittée. Un
+  compte limité ne compte que ses machines.
+- **Tests** : `TestCompterCommeChercher` (mêmes nombres que la recherche, 8 jeux de
+  filtres), `TestCompterCoupe`, `TestHistogrammeLogsTouteLaPeriode`, périmètre.

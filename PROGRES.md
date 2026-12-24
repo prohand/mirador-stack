@@ -4654,6 +4654,54 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour. Sortie HTTPS vers hetrixtools.com.
 - Pas mesuré sur le vrai serveur : RAM et CPU.
 
+## Logs : « stderr » pas affiché sur une ligne sans gravité (SPEC § 330) **[Validé le 24/12]**
+
+- Marque « stderr » retirée des lignes info, notice et debug, dans la page Logs et
+  en mode direct. Le détail garde le champ « stream ».
+- Documentation : exclure l'API des agents de l'AppSec de CrowdSec, dans le proxy
+  (Traefik / Pangolin, nginx).
+- Seul le serveur est à mettre à jour. Coût : une comparaison par ligne affichée,
+  pas de mesure à faire.
+
+## Page Tableaux : ouverture sans attendre les calculs (SPEC § 331) **[Validé le 24/12]**
+
+- Chiffres des cartes calculés en fond ; la page attend 0,5 s au plus, montre les
+  derniers connus, puis se recharge seule.
+- Mesure sur une base ralentie (50 ms par lecture, 62 lectures) : ouverture en
+  **0,66 s** au lieu de **3,2 s** ; pages suivantes 6 ms, comme avant.
+- Seul le serveur est à mettre à jour. À confirmer sur le VPS : la page s'ouvre
+  en moins d'une seconde.
+
+## Tableau Synology : onduleur du NAS (SPEC § 332) **[Validé le 24/12]**
+
+- Autonomie : orange sous 5 min (avant : 15), rouge sous 2 min. État en clair
+  (« Sur secteur »…). Les deux charges sont maintenant lues.
+- Serveur **et** collecteur à mettre à jour. Coût : deux séries de plus par NAS.
+- Pas essayé sur un vrai NAS : à confirmer après la mise à jour du collecteur.
+
+## Page d'une alerte : le conteneur en cause (SPEC § 333) **[Validé le 24/12]**
+
+- Nom du conteneur dans le titre. Alerte de mémoire : sa mémoire et sa limite à la
+  place des plus gros processus de la machine (Docker et LXC de Proxmox).
+- Seul le serveur est à mettre à jour. Coût : six petites lectures au plus à
+  l'ouverture de la page.
+- Relevé du 24/12 (`docker stats`), à l'origine de l'alerte : mirador-server à
+  **292,6 Mio sur 300** (97,5 %, objectif < 256 Mio **dépassé**), 41,1 Go lus sur
+  le disque. Piste : plus assez de place pour les fichiers de la base de mesures,
+  relus sans cesse. Essai conseillé : `mem_limit` à 512m, `GOMEMLIMIT` inchangé.
+  Quelques minutes après le changement : CPU de 19 % à **~1 %**, lectures disque
+  presque arrêtées (3,01 puis 3,03 Go), mémoire 420 Mio dont une part de fichiers
+  que le noyau peut reprendre. À mesurer après un jour avant de changer les valeurs
+  conseillées.
+
+## Logs : histogramme de toute la période (SPEC § 334) **[Validé le 24/12]**
+
+- Le graphique ne comptait que les 2 000 lignes les plus récentes. Toute la période
+  est maintenant comptée, une fois la page affichée.
+- Mesure (`MESURE=1 go test -run TestMesureJournee`) : 1,38 million de lignes en
+  0,45 s, 9,6 Mo passagers. Arrêt à 3 s.
+- Seul le serveur est à mettre à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

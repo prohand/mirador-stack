@@ -136,6 +136,8 @@ func nouveauBanc(t *testing.T) *banc {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Chiffres des tableaux toujours complets, même sur une machine chargée.
+	b.c.attenteResumes = 30 * time.Second
 	// Jamais le vrai GitHub dans les tests : adresse fermée par défaut
 	// (refus immédiat), remplacée par un faux GitHub là où il sert.
 	b.c.sourceGitHub = flotte.SourceGitHub{Base: "http://127.0.0.1:1"}

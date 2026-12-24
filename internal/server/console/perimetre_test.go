@@ -162,6 +162,13 @@ func TestComptePerimetre(t *testing.T) {
 	if _, txt, _ = b.get(cl, "/logs/export?format=txt&periode=1h&host=web2"); strings.Contains(txt, "web2") {
 		t.Error("logs d'une machine hors périmètre")
 	}
+	// Compte de toute la période (SPEC § 334) : mêmes machines.
+	if code, txt, _ := b.get(cl, "/data/log-histogram?periode=1h"); code != http.StatusOK || !strings.Contains(txt, `data-niveaux="2|`) {
+		t.Errorf("histogramme d'un compte limité : %d %.300s", code, txt)
+	}
+	if _, txt, _ = b.get(cl, "/data/log-histogram?periode=1h&host=web2"); !strings.Contains(txt, `data-niveaux="0|0|0"`) {
+		t.Errorf("histogramme d'une machine hors périmètre : %.300s", txt)
+	}
 	// L'admin voit tout.
 	if _, txt, _ = b.get(c, "/logs/export?format=txt&periode=1h"); !strings.Contains(txt, "ligne de web2") {
 		t.Error("logs de l'admin incomplets")

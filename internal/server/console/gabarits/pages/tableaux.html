@@ -14,6 +14,7 @@
 <div><button name="action" value="creer">{{t "Créer"}}</button></div></form></div></details>
 </div>{{end}}</div>
 
+{{if $d.EnCours}}<p class="aide" data-recharger="5" role="status">{{t "Chiffres en cours de calcul : la page se met à jour toute seule."}}</p>{{end}}
 {{/* Nombre = cartes montrées, « Flux bloqués » comprise (SPEC § 250.1 : avant « 0 » au-dessus de cette carte). */}}<h2 class="section-tableaux">{{t "Vos tableaux"}} <small>{{if $d.Flux}}{{add (len $d.Lignes) 1}}{{else}}{{len $d.Lignes}}{{end}}</small></h2>
 {{if or $d.Lignes $d.Flux}}<div class="cartes-tableaux" data-favoris-tableaux>
 {{with $d.Flux}}<article class="carte-tableau" data-tableau="flux-bloques">
@@ -45,7 +46,7 @@
 
 {{if or $d.Catalogue $d.SansDonnees}}<h2 class="section-tableaux">{{t "Proposés par mirador"}} <small>{{t "d'après les données reçues"}}</small></h2>
 {{if $d.Catalogue}}<div class="cartes-proposees">{{range $d.Catalogue}}{{template "carte-proposee" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}</div>
-{{else}}<p class="vide">{{t "Rien de neuf : les tableaux proposés qui correspondent à vos données sont déjà installés."}}</p>{{end}}
+{{else if not $d.EnCours}}<p class="vide">{{t "Rien de neuf : les tableaux proposés qui correspondent à vos données sont déjà installés."}}</p>{{end}}
 {{with $d.SansDonnees}}<details class="sans-donnees-tableaux"><summary>{{t "Sans données chez vous"}} ({{len .}})</summary>
 <div class="cartes-proposees">{{range .}}{{template "carte-proposee" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}</div></details>{{end}}{{end}}
 </div>
