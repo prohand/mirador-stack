@@ -56,6 +56,9 @@ func nasSimule() fauxNAS {
 	f.pdu("1.3.6.1.4.1.6574.1.5.1.0", gosnmp.OctetString, []byte("DS920+"))
 	f.pdu("1.3.6.1.4.1.6574.1.5.3.0", gosnmp.OctetString, []byte("DSM 7.2.2-72806\x00"))
 	f.pdu("1.3.6.1.4.1.6574.4.2.1.0", gosnmp.OctetString, []byte("OL"))
+	f.pdu("1.3.6.1.4.1.6574.4.2.12.1.0", gosnmp.OpaqueFloat, float32(17))
+	f.pdu("1.3.6.1.4.1.6574.4.3.1.1.0", gosnmp.OpaqueDouble, float64(99.5))
+	f.pdu("1.3.6.1.4.1.6574.4.3.6.1.0", gosnmp.Integer, 890)
 	for i, nom := range []string{"Disk 1", "Disk 2"} {
 		n := string(rune('1' + i))
 		f.pdu("1.3.6.1.4.1.6574.2.1.1.2."+n, gosnmp.OctetString, []byte(nom))
@@ -99,6 +102,9 @@ func TestReleveSynology(t *testing.T) {
 		"modelName|modelName=DS920+":                 1,
 		"version|version=DSM 7.2.2-72806":            1,
 		"upsInfoStatus|upsInfoStatus=OL":             1,
+		"upsInfoLoadValue":                           17,
+		"upsBatteryChargeValue":                      99.5,
+		"upsBatteryRuntimeValue":                     890,
 		"diskTemperature|diskID=Disk 2":              36,
 		"diskModel|diskID=Disk 1|diskModel=WD40EFRX": 1,
 		"diskHealthStatus|diskID=Disk 1":             1,

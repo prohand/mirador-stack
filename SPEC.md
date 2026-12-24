@@ -22506,3 +22506,21 @@ toutes les autres entrées.
   bout de 2 min. Page toujours refusée aux comptes limités : les chiffres du parc
   ne sont montrés à aucun d'eux.
 - **Tests** : `TestPageTableauxNAttendPas` (base bloquée), `TestResumeRatePause`.
+
+## 332. Tableau Synology : onduleur du NAS (retour du 24/12) **[À valider]**
+
+- **Constat** :
+  - « Autonomie » en orange à 14 min 50 s, alors que tout va bien : l'orange
+    commençait sous 15 min, trop haut pour un petit onduleur ;
+  - « État de l'onduleur » affichait « 1 » au lieu de l'état ;
+  - « Charge de la batterie » et « Charge de l'onduleur » vides : le NAS les envoie
+    en nombres à virgule (Opaque Float), que le collecteur ne lisait pas.
+- **Changement** :
+  - autonomie : orange sous 5 min, rouge sous 2 min ;
+  - état en clair : « Sur secteur » (vert), « Sur batterie » ou « Batterie faible »
+    (rouge), « Autre état » (orange) ;
+  - le collecteur lit les nombres à virgule SNMP (float et double).
+- **Coût** : deux séries de plus par NAS avec onduleur. Rien d'autre.
+- **Menaces** : valeur envoyée par l'équipement ; infinie ou « pas un nombre » :
+  jetée, comme les autres.
+- **Tests** : `TestReleveSynology` (charges), `TestTableauSynologyOnduleur`.

@@ -889,14 +889,35 @@
         {
           "type": "chiffre",
           "titre": "État de l'onduleur",
-          "description": "OL = sur secteur, OB = sur batterie, LB = batterie faible, CHRG = en charge.",
+          "description": "Sur secteur, sur batterie (coupure de courant) ou batterie faible.",
           "unite": "none",
           "decimales": 0,
           "requetes": [
             {
               "id": "A",
-              "expr": "max by (upsInfoStatus) (upsInfoStatus{job=\"snmp\", instance=~\"$nas\"})",
-              "legende": "{{upsInfoStatus}}"
+              "expr": "max(3 * upsInfoStatus{job=\"snmp\", instance=~\"$nas\", upsInfoStatus=~\".*LB.*\"} or 2 * upsInfoStatus{job=\"snmp\", instance=~\"$nas\", upsInfoStatus=~\"OB.*\", upsInfoStatus!~\".*LB.*\"} or upsInfoStatus{job=\"snmp\", instance=~\"$nas\", upsInfoStatus=~\"OL.*\", upsInfoStatus!~\".*LB.*\"} or 0 * upsInfoStatus{job=\"snmp\", instance=~\"$nas\", upsInfoStatus!~\"OL.*|OB.*|.*LB.*\"})"
+            }
+          ],
+          "correspondances": [
+            {
+              "valeur": "0",
+              "texte": "Autre état",
+              "couleur": "attention"
+            },
+            {
+              "valeur": "1",
+              "texte": "Sur secteur",
+              "couleur": "ok"
+            },
+            {
+              "valeur": "2",
+              "texte": "Sur batterie",
+              "couleur": "erreur"
+            },
+            {
+              "valeur": "3",
+              "texte": "Batterie faible",
+              "couleur": "erreur"
             }
           ]
         },
@@ -939,11 +960,11 @@
               "couleur": "erreur"
             },
             {
-              "valeur": 300,
+              "valeur": 120,
               "couleur": "attention"
             },
             {
-              "valeur": 900,
+              "valeur": 300,
               "couleur": "ok"
             }
           ],

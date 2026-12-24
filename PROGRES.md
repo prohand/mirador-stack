@@ -4672,6 +4672,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour. À confirmer sur le VPS : la page s'ouvre
   en moins d'une seconde.
 
+## Tableau Synology : onduleur du NAS (SPEC § 332) **[À valider]**
+
+- Autonomie : orange sous 5 min (avant : 15), rouge sous 2 min. État en clair
+  (« Sur secteur »…). Les deux charges sont maintenant lues.
+- Serveur **et** collecteur à mettre à jour. Coût : deux séries de plus par NAS.
+- Pas essayé sur un vrai NAS : à confirmer après la mise à jour du collecteur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

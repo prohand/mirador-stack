@@ -157,12 +157,23 @@ func emettre(b *metrics.Batch, nom string, estTexte bool, pdu gosnmp.SnmpPDU, la
 		b.Add(nom, 1, append(labels, metrics.L(nom, t))...)
 		return true
 	}
+	var v float64
 	switch pdu.Type {
 	case gosnmp.Integer, gosnmp.Counter32, gosnmp.Gauge32, gosnmp.TimeTicks, gosnmp.Counter64, gosnmp.Uinteger32:
+		v, _ = new(big.Float).SetInt(gosnmp.ToBigInt(pdu.Value)).Float64()
+	case gosnmp.OpaqueFloat, gosnmp.OpaqueDouble:
+		// Nombres à virgule : charges de l'onduleur des NAS Synology (SPEC § 332).
+		switch x := pdu.Value.(type) {
+		case float32:
+			v = float64(x)
+		case float64:
+			v = x
+		default:
+			return false
+		}
 	default:
 		return false
 	}
-	v, _ := new(big.Float).SetInt(gosnmp.ToBigInt(pdu.Value)).Float64()
 	if math.IsInf(v, 0) || math.IsNaN(v) {
 		return false
 	}
