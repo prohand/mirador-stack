@@ -576,6 +576,7 @@ func TestDemoInterface(t *testing.T) {
 	serie(func(k int) float64 { return float64((120 - k) * 21) }, "__name__", "mirador_collecteur_syslog_lignes_total", "equipement", "fw", "instance", "collecteur-lan")
 	serie(func(k int) float64 { return float64((120 - k) * 3) }, "__name__", "mirador_collecteur_syslog_lignes_total", "equipement", "nas", "instance", "collecteur-lan")
 	serie(func(int) float64 { return 0 }, "__name__", "mirador_collecteur_syslog_refus_total", "instance", "collecteur-lan", "motif", "emetteur")
+	serie(func(k int) float64 { return float64((120 - k) * 9) }, "__name__", "mirador_collecteur_flux_bloques_total", "instance", "collecteur-lan")
 	serie(un, "__name__", "pf_entries", "instance", "fw", "job", "telegraf")
 	// Jauges des équipements et du collecteur (retour du 22/11) : node_* du
 	// collecteur, Telegraf de fw, SNMP du NAS.

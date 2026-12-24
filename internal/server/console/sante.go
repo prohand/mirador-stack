@@ -614,6 +614,8 @@ func (c *Console) carteCollecteurSante(ctx context.Context, m flotte.InfoMachine
 	}
 	lan(l)
 
+	lan(c.ligneFluxCollecteur(ctx, m, t))
+
 	l = ligneSante{Etat: "eteint", Icone: "stockage", Nom: "SNMP v3", Sous: "aucun relevé SNMP", Lien: page + "#sondes", LienTexte: "Voir"}
 	if v.SNMPActifs > 0 {
 		l.Etat, l.Sous = "ok", "relevé en lecture seule, authentifié et chiffré"
@@ -765,6 +767,10 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 		r.Chiffres = []chiffreSante{{strconv.Itoa(nbAJour) + " / " + strconv.Itoa(len(rs)), "à jour"},
 			{dureeLisible(plusVieux(rs)), "relevé le plus ancien"}}
 		k.Lignes = append(k.Lignes, r)
+	}
+	// Pare-feu lus par les agents (SPEC § 336).
+	if len(avecAgent) > 0 {
+		k.Lignes = append(k.Lignes, c.ligneFluxAgents(ctx, avecAgent, t))
 	}
 	k.Duo = true
 	k.ParMachine = lignesParMachine(avecAgent, rs, cible, t)

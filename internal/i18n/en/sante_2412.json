@@ -58,5 +58,20 @@
   "Veeam et Commvault, en lecture seule": "Veeam and Commvault, read-only",
   "serveurs": "servers",
   "relevé en échec ou incomplet : %s": "reading failed or incomplete: %s",
-  "Webhooks entrants": "Incoming webhooks"
+  "Webhooks entrants": "Incoming webhooks",
+  "Flux bloqués (iptables, nftables)": "Blocked flows (iptables, nftables)",
+  "aucune machine ne journalise ses blocages": "no machine logs its blocks",
+  "lignes du noyau, lues par l'agent dans le journal": "kernel lines, read by the agent from the journal",
+  "%d machine(s) sans règle de journalisation": "%d machine(s) without a logging rule",
+  "plus aucun blocage reçu depuis 24 h : %s": "no block received for 24 h: %s",
+  "machines 24 h": "machines 24 h",
+  "blocages 24 h": "blocks 24 h",
+  "blocages 1 h": "blocks 1 h",
+  "pas comptés 24 h": "not counted 24 h",
+  "Flux bloqués (OPNsense)": "Blocked flows (OPNsense)",
+  "aucune ligne filterlog reçue": "no filterlog line received",
+  "lignes filterlog, comptées par le collecteur": "filterlog lines, counted by the collector",
+  "lignes filterlog reçues, aucun blocage venu d'Internet en 24 h": "filterlog lines received, no block from the Internet in 24 h",
+  "plus aucune ligne filterlog reçue depuis 24 h": "no filterlog line received for 24 h",
+  "vérifier l'envoi syslog d'OPNsense vers le collecteur": "check that OPNsense sends its syslog to the collector"
 }

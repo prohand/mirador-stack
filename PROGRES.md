@@ -4711,6 +4711,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Pas vérifié sur un vrai conteneur : la ligne « Mémoire du conteneur » (essais avec des
   fichiers simulés). Seuil de relecture (1 Go en 1 h) à revoir avec des mesures réelles.
 
+## Santé de mirador : qui lit les flux bloqués (SPEC § 336) **[À valider]**
+
+- Deux lignes ajoutées : agents (iptables, nftables) et collecteur (OPNsense). Un
+  pare-feu régulier qui n'envoie plus rien depuis 24 h est signalé.
+- Mesure : 6 ms pour 100 pare-feu et 500 000 lignes ; aucune mesure de plus.
+- Seul le serveur est à mettre à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
