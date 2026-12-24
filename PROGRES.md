@@ -4635,7 +4635,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : base des réseaux 7 Mo de disque, 0,2 s par recherche, rien gardé en RAM
   à part les réponses. Pas mesuré sur le vrai serveur.
 
-## Hébergeurs : téléchargement plus tôt, état écrit (SPEC § 327) **[À valider]**
+## Hébergeurs : téléchargement plus tôt, état écrit (SPEC § 327) **[Validé le 24/12]**
 
 - Base demandée 1 min après le démarrage au lieu de 5 à 6, et la page dit pourquoi
   les noms manquent. Pas de coût de plus.

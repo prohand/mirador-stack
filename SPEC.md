@@ -22404,7 +22404,7 @@ toutes les autres entrées.
 - **Tests** : `TestLecteursBlocage`, `TestDureeBlocage`, `TestNomsReseaux` ; compteurs
   essayés avec un vrai nftables.
 
-## 327. Hébergeurs : téléchargement plus tôt, état écrit (demande du 24/12) **[À valider]**
+## 327. Hébergeurs : téléchargement plus tôt, état écrit (demande du 24/12) **[Validé le 24/12]**
 
 - **Vu chez l'utilisateur** : après la mise à jour en 0.26.0, aucun nom d'hébergeur,
   et rien sur la page pour dire pourquoi. La base n'était demandée que 5 à 6 min
