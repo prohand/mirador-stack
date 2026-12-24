@@ -182,25 +182,17 @@ func (a *Auth) VerifierSansCache(ctx context.Context, token string, ip netip.Add
 	return a.verifier(ctx, token, ip, empreinte, "", true, true, maintenant)
 }
 
+// VerifierSansVue : token et adresse, sans noter la machine « vue ». lie :
+// le token est lié à une machine (empreinte à contrôler par l'appelant).
+func (a *Auth) VerifierSansVue(ctx context.Context, token string, ip netip.Addr, maintenant time.Time) (m Machine, lie bool, err error) {
+	c, err := a.lireToken(ctx, token, ip, false, maintenant)
+	return c.m, c.liee != "", err
+}
+
 func (a *Auth) verifier(ctx context.Context, token string, ip netip.Addr, empreinte, hote string, lier, sansCache bool, maintenant time.Time) (Machine, error) {
-	e := Empreinte(token)
-	a.mu.Lock()
-	c, trouve := a.cache[e]
-	a.mu.Unlock()
-	if sansCache || !trouve || maintenant.UnixNano() >= c.expire {
-		var err error
-		if c, err = a.chercher(ctx, e, maintenant); err != nil {
-			return Machine{}, err
-		}
-	}
-	if !c.ok {
-		if c.connu {
-			return Machine{}, ErrTokenRevoque
-		}
-		return Machine{}, ErrToken
-	}
-	if !ipAutorisee(c.ips, ip) {
-		return c.m, ErrIP
+	c, err := a.lireToken(ctx, token, ip, sansCache, maintenant)
+	if err != nil {
+		return c.m, err
 	}
 	if lier && c.liee != "" && subtle.ConstantTimeCompare([]byte(c.liee), []byte(empreinte)) != 1 {
 		return c.m, ErrEmpreinte
@@ -209,6 +201,30 @@ func (a *Auth) verifier(ctx context.Context, token string, ip netip.Addr, emprei
 	a.vus[c.m.ID] = vu{t: maintenant.Unix(), ip: ip, empreinte: empreinte, hote: hote}
 	a.mu.Unlock()
 	return c.m, nil
+}
+
+// lireToken : token connu, valable, et adresse permise.
+func (a *Auth) lireToken(ctx context.Context, token string, ip netip.Addr, sansCache bool, maintenant time.Time) (entreeCache, error) {
+	e := Empreinte(token)
+	a.mu.Lock()
+	c, trouve := a.cache[e]
+	a.mu.Unlock()
+	if sansCache || !trouve || maintenant.UnixNano() >= c.expire {
+		var err error
+		if c, err = a.chercher(ctx, e, maintenant); err != nil {
+			return entreeCache{}, err
+		}
+	}
+	if !c.ok {
+		if c.connu {
+			return entreeCache{}, ErrTokenRevoque
+		}
+		return entreeCache{}, ErrToken
+	}
+	if !ipAutorisee(c.ips, ip) {
+		return c, ErrIP
+	}
+	return c, nil
 }
 
 // ipAutorisee : liste vide = toute adresse ; sinon l'adresse doit être dans

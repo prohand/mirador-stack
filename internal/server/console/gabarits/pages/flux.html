@@ -105,7 +105,8 @@
 <p><b>OPNsense</b> {{t ": Pare-feu › Alias › Ajouter, type « URL Table (IPs) », adresse de lecture, mise à jour toutes les heures ; puis une règle « bloquer » qui utilise l'alias."}}</p>
 <p><b>VPS (nftables)</b>{{t ", une fois par VPS, à lancer vous-même (lire le script avant) :"}}</p>
 <pre>curl -fsS {{.Base}}/blocklist/install.sh -o mirador-blocage.sh
-sudo sh mirador-blocage.sh https://…/blocklist/JETON.txt</pre>
+sudo sh mirador-blocage.sh</pre>
+<p class="aide"><small>{{t "Le script demande l'adresse de lecture : la coller au clavier. Elle ne reste ainsi ni dans l'historique ni dans la liste des programmes."}}</small></p>
 <p class="aide"><small>{{t "Le script crée sa propre table nftables « inet mirador_blocage » et une minuterie (15 min) ; il ne touche à rien d'autre. Désinstaller :"}} <code>sudo sh mirador-blocage.sh --retirer</code>.</small></p></details></section>{{end}}
 {{else if or $d.Sources $d.TableSans}}<p class="flux-reglage"><span class="pastille attention">{{t "Réglage à faire"}}</span> {{if $d.TableSans}}{{$d.TableSans}} {{accord $d.TableSans "pare-feu"}} {{t "sans journalisation"}}{{else}}{{t "une source OPNsense ne répond pas"}}{{end}}{{t " : "}}<a href="{{$d.LienReseau}}#sources">{{t "voir Mon réseau › Sources"}}</a>.</p>
 {{end}}<p class="aide"><small>{{t "Seuls les flux avec Internet sont comptés (entrants, et sortants là où c'est coché) ; le réglage de chaque machine est dans son onglet Réglages › Pare-feu. Conservation : 30 jours (adresses : 7 jours)."}} {{if $d.GeoIP}}{{t "IP Geolocation by"}} <a href="https://db-ip.com">{{t "DB-IP"}}</a> {{t "(CC BY 4.0)."}}{{end}}</small></p>

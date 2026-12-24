@@ -3,11 +3,14 @@
 package traficweb
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/netip"
 	"sort"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/protocole"
@@ -277,6 +280,11 @@ func lire(ctx context.Context, db *sql.DB, source, colonne string, debut, fin ti
 // aucune), dans les heures et les cumuls. Renvoie le nombre de lignes
 // horaires changées.
 func MasquerClients(ctx context.Context, db *sql.DB, mode string) (int64, error) {
+	if mode == AdressesAucune || mode == AdressesMasquees {
+		if err := masquerAlertes(ctx, db, mode); err != nil {
+			return 0, err
+		}
+	}
 	switch mode {
 	case AdressesAucune:
 		if _, err := db.ExecContext(ctx, `DELETE FROM trafic_web_jour WHERE liste = ?`, ListeClients); err != nil {
@@ -366,6 +374,70 @@ func MasquerClients(ctx context.Context, db *sql.DB, mode string) (int64, error)
 		return 0, err
 	}
 	return total, tx.Commit()
+}
+
+// masquerAlertes : adresses des visiteurs dans les alertes « Balayage d'un
+// site web » finies et dans leurs messages gardés (SPEC § 313). Une alerte en
+// cours garde la sienne (c'est son identité) : elle finit quand l'agent
+// applique le réglage.
+func masquerAlertes(ctx context.Context, db *sql.DB, mode string) error {
+	type alerte struct {
+		id                      int64
+		etq, resume, desc, brut string
+	}
+	rows, err := db.QueryContext(ctx, `SELECT id, etiquettes, resume, description FROM alertes WHERE regle = 'TraficWebScan' AND etat = 'resolue'`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var l []alerte
+	for rows.Next() {
+		var a alerte
+		if err := rows.Scan(&a.id, &a.etq, &a.resume, &a.desc); err != nil {
+			return err
+		}
+		var m map[string]string
+		if json.Unmarshal([]byte(a.etq), &m) != nil {
+			continue
+		}
+		a.brut = m["adresse"]
+		n := cmp.Or(ClientSelon(mode, a.brut), "-")
+		if a.brut == "" || n == a.brut {
+			continue
+		}
+		m["adresse"] = n
+		b, err := json.Marshal(m)
+		if err != nil {
+			return err
+		}
+		a.etq = string(b)
+		a.resume, a.desc = strings.ReplaceAll(a.resume, a.brut, n), strings.ReplaceAll(a.desc, a.brut, n)
+		l = append(l, a)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	vues := map[string]bool{}
+	for _, a := range l {
+		if _, err := tx.ExecContext(ctx, `UPDATE alertes SET etiquettes = ?, resume = ?, description = ? WHERE id = ?`, a.etq, a.resume, a.desc, a.id); err != nil {
+			return err
+		}
+		if vues[a.brut] {
+			continue
+		}
+		vues[a.brut] = true
+		n := cmp.Or(ClientSelon(mode, a.brut), "-")
+		if _, err := tx.ExecContext(ctx, `UPDATE envois SET texte = replace(texte, ?1, ?2), groupe = replace(groupe, ?1, ?2)
+			WHERE instr(texte, ?1) > 0 OR instr(groupe, ?1) > 0`, a.brut, n); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // EffacerHeures : « Effacer les données du trafic web » (5xx gardées 24 h

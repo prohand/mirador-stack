@@ -175,11 +175,14 @@ func TestEchecsRepetesBloques(t *testing.T) {
 			t.Fatalf("essai %d : %d", i, c)
 		}
 	}
-	// Même un bon token est refusé depuis cette IP pendant un moment…
-	if c := b.metriques(tokenPC, corps, "ip", "203.0.113.9"); c != http.StatusTooManyRequests {
+	// Un autre essai au hasard est refusé pendant un moment…
+	if c := b.metriques("token-faux-0123456789-x", corps, "ip", "203.0.113.9"); c != http.StatusTooManyRequests {
 		t.Fatalf("après 10 échecs : %d", c)
 	}
-	// … mais pas depuis une autre IP.
+	// … mais un bon token passe toujours (SPEC § 314), d'ici ou d'ailleurs.
+	if c := b.metriques(tokenPC, corps, "ip", "203.0.113.9"); c != http.StatusNoContent {
+		t.Fatalf("bon token depuis la même adresse : %d", c)
+	}
 	if c := b.metriques(tokenPC, corps, "ip", "203.0.113.10"); c != http.StatusNoContent {
 		t.Fatalf("autre IP : %d", c)
 	}

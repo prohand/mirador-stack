@@ -549,12 +549,12 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		m.AdresseInconnue = adresseInconnue(m.IPEnrolement, connus)
 	}
 	d.TotalAttente = len(d.EnAttente)
-	for _, m := range d.EnAttente {
-		d.AttenteMaxID = max(d.AttenteMaxID, m.ID)
-	}
 	if !d.ToutesAttente && len(d.EnAttente) > attenteVisibles {
 		d.AttenteCachees = len(d.EnAttente) - attenteVisibles
 		d.EnAttente = d.EnAttente[:attenteVisibles]
+	}
+	for _, m := range d.EnAttente { // seulement celles qui sont montrées (SPEC § 315)
+		d.AttenteMaxID = max(d.AttenteMaxID, m.ID)
 	}
 	// Tuiles et cases (SPEC § 120) : mesures de la vue d'ensemble (lues
 	// avant les filtres : le filtre « paquets » s'en sert).
@@ -1383,6 +1383,10 @@ func retourVerifierSur(r string) bool {
 // page « Configuration des agents » (revue de sécurité du 11/11).
 var actionsMachine2FA = map[string]bool{"token": true, "revoquer": true, "supprimer": true, "refuser": true, "ips": true, "cible": true,
 	"surveillance": true, "empreinte": true, "ips_ajouter": true,
+	// Approuver donne un token ; le site et le groupe décident de la
+	// configuration de l'agent et des comptes qui voient la machine
+	// (SPEC § 315).
+	"approuver": true, "etiquettes": true,
 	// Pare-feu (SPEC § 136) : couper la lecture masquerait des attaques.
 	"parefeu": true,
 	// Modèles : changent la configuration de l'agent et les alertes.

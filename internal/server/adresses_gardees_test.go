@@ -73,3 +73,35 @@ func TestNettoyerAdresses(t *testing.T) {
 		t.Errorf("refait : %d (%v)", n, err)
 	}
 }
+
+// Secrets des réglages déjà gardés dans l'audit (SPEC § 313).
+func TestNettoyerAudit(t *testing.T) {
+	ctx := context.Background()
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := base.Migrer(ctx, db, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range [][2]string{
+		{"reglages_notifications", `{"mode":"actif","destinataires":[{"cible":"site:lyon","canal":"ntfy","adresse":"SECRET"},{"cible":"site:lyon","canal":"email","adresse":"a@example.org"}]}`},
+		{"reglage_oidc", `{"client_id":"x","secret":"` + "chiffre:v1:" + `SECRET"}`},
+		{"config_agent", `{"collecteur":{"snmp":[{"machine":"nas","communaute":"SECRET"}]}}`},
+	} {
+		if _, err := db.Exec(`INSERT INTO audit(le, qui, action, avant, apres) VALUES (1, 'admin', ?, '', ?)`, l[0], l[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := nettoyerAdresses(ctx, db, time.Now()); err != nil || n != 3 {
+		t.Fatalf("%d lignes (%v)", n, err)
+	}
+	var tout string
+	if err := db.QueryRow(`SELECT group_concat(apres) FROM audit`).Scan(&tout); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(tout, "SECRET") || !strings.Contains(tout, "a@example.org") || !strings.Contains(tout, `"nas"`) {
+		t.Errorf("audit : %s", tout)
+	}
+}

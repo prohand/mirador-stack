@@ -11,6 +11,7 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/ingestion"
+	"mirador-stack/internal/server/web"
 )
 
 // Renouvellement automatique des tokens d'agent (SPEC § 196) : un token de
@@ -32,9 +33,13 @@ import (
 // AgeRenouvellement : âge à partir duquel un token est renouvelé.
 const AgeRenouvellement = 90 * 24 * time.Hour
 
+// ErrDejaRemplace : renouvellement demandé avec un token dont le
+// remplaçant sert déjà : le token a peut-être été copié.
+var ErrDejaRemplace = errors.New("token déjà remplacé par un autre, qui sert déjà")
+
 // RenouvelerToken : nouveau token pour la machine si le token présenté
 // (son empreinte) a plus de AgeRenouvellement ; "" sinon.
-func RenouvelerToken(ctx context.Context, db *sql.DB, machine int64, actuel [32]byte, maintenant time.Time) (string, error) {
+func RenouvelerToken(ctx context.Context, db *sql.DB, machine int64, actuel [32]byte, adresse string, maintenant time.Time) (string, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err
@@ -49,8 +54,13 @@ func RenouvelerToken(ctx context.Context, db *sql.DB, machine int64, actuel [32]
 	if err != nil {
 		return "", err
 	}
-	// Déjà remplacé (délai de grâce en cours), ou encore récent : rien.
-	if expireLe != 0 || maintenant.Sub(time.Unix(creeLe, 0)) < AgeRenouvellement {
+	// Déjà remplacé : l'agent qui a reçu le nouveau ne revient pas avec
+	// l'ancien. Quelqu'un d'autre a donc pu le demander (SPEC § 314).
+	if expireLe != 0 {
+		return "", ErrDejaRemplace
+	}
+	// Encore récent : rien.
+	if maintenant.Sub(time.Unix(creeLe, 0)) < AgeRenouvellement {
 		return "", nil
 	}
 	// Remis mais jamais utilisé (réponse perdue, écriture ratée) : révoqué.
@@ -68,7 +78,7 @@ func RenouvelerToken(ctx context.Context, db *sql.DB, machine int64, actuel [32]
 	}
 	var nom string
 	_ = tx.QueryRowContext(ctx, `SELECT nom FROM machines WHERE id = ?`, machine).Scan(&nom)
-	if err := audit(ctx, tx, maintenant.Unix(), "agent", "token_renouvele", nom, "", "***", ""); err != nil {
+	if err := audit(ctx, tx, maintenant.Unix(), "agent", "token_renouvele", nom, "", "***", adresse); err != nil {
 		return "", err
 	}
 	return token, tx.Commit()
@@ -81,8 +91,13 @@ func (f *Flotte) renouvelerToken(w http.ResponseWriter, r *http.Request) {
 	}
 	defer liberer()
 	actuel, _ := ingestion.TokenRequete(r) // déjà vérifié par l'accueil
-	token, err := RenouvelerToken(r.Context(), f.opt.DB, m.ID, ingestion.Empreinte(actuel), f.opt.Maintenant())
+	adresse := web.AdresseClient(r).String()
+	token, err := RenouvelerToken(r.Context(), f.opt.DB, m.ID, ingestion.Empreinte(actuel), adresse, f.opt.Maintenant())
 	switch {
+	case errors.Is(err, ErrDejaRemplace):
+		f.opt.Journal.Warn("ancien token encore utilisé alors que son remplaçant sert déjà : token peut-être copié ; en cas de doute, révoquer et remettre un token", "machine", m.Nom, "ip", adresse)
+		f.opt.Ingestion.NoterRefus(m, "ancien token utilisé alors que le nouveau sert déjà (copié ?)", adresse)
+		w.WriteHeader(http.StatusNoContent)
 	case err != nil:
 		f.opt.Journal.Error("renouvellement du token", "machine", m.Nom, "erreur", err)
 		erreur(w, http.StatusServiceUnavailable, "base indisponible")

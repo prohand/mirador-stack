@@ -11,6 +11,8 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/secrets"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -27,8 +29,27 @@ import (
 
 const (
 	cleAdressesNettoyees = "adresses_nettoyees"
+	cleAuditNettoye      = "audit_nettoye" // SPEC § 313
 	paquetAdresses       = 500
 )
+
+// tablesAudit : secrets des réglages gardés dans le journal d'audit par les
+// versions d'avant (SPEC § 313) : sujets ntfy des destinataires, secret
+// chiffré de la connexion unique, secrets de collecteur écrits en clair.
+var tablesAudit = []tableAdresses{
+	{
+		lire: `SELECT id, '', avant, apres FROM audit WHERE id > ? AND action = 'reglages_notifications'
+			AND (avant LIKE '%"destinataires"%' OR apres LIKE '%"destinataires"%') ORDER BY id LIMIT ?`,
+		ecrire: `UPDATE audit SET avant = ?, apres = ? WHERE id = ?`,
+		propre: func(_, texte string) string { return notif.AuditSansSujet(texte) },
+	},
+	{
+		lire: `SELECT id, '', avant, apres FROM audit WHERE id > ? AND action IN ('reglage_oidc', 'config_agent')
+			ORDER BY id LIMIT ?`,
+		ecrire: `UPDATE audit SET avant = ?, apres = ? WHERE id = ?`,
+		propre: func(_, texte string) string { return secrets.MasquerConfig(texte) },
+	},
+}
 
 // tableAdresses : une table à nettoyer. Les requêtes sont écrites ici, en
 // entier ; lire : id, étiquettes (ou vide) et deux textes.
@@ -68,11 +89,20 @@ var tablesAdresses = []tableAdresses{
 	},
 }
 
-// nettoyerAdresses : le nettoyage, s'il n'a pas déjà été fait. Renvoie le
+// nettoyerAdresses : les deux nettoyages, chacun une seule fois. Renvoie le
 // nombre de lignes changées.
 func nettoyerAdresses(ctx context.Context, db *sql.DB, maintenant time.Time) (int, error) {
+	n, err := nettoyerUneFois(ctx, db, cleAdressesNettoyees, tablesAdresses, maintenant)
+	if err != nil {
+		return n, err
+	}
+	m, err := nettoyerUneFois(ctx, db, cleAuditNettoye, tablesAudit, maintenant)
+	return n + m, err
+}
+
+func nettoyerUneFois(ctx context.Context, db *sql.DB, marque string, tables []tableAdresses, maintenant time.Time) (int, error) {
 	var fait string
-	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleAdressesNettoyees).Scan(&fait)
+	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, marque).Scan(&fait)
 	if err == nil {
 		return 0, nil
 	}
@@ -80,7 +110,7 @@ func nettoyerAdresses(ctx context.Context, db *sql.DB, maintenant time.Time) (in
 		return 0, err
 	}
 	total := 0
-	for _, t := range tablesAdresses {
+	for _, t := range tables {
 		dernier := int64(0)
 		for {
 			n, suivant, err := nettoyerPaquet(ctx, db, t, dernier)
@@ -95,7 +125,7 @@ func nettoyerAdresses(ctx context.Context, db *sql.DB, maintenant time.Time) (in
 		}
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '"oui"', ?, 'mirador')`,
-		cleAdressesNettoyees, maintenant.Unix())
+		marque, maintenant.Unix())
 	return total, err
 }
 

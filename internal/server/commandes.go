@@ -193,7 +193,7 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 		}
 	case "config":
 		if err = besoin(2); err == nil {
-			err = definirConfig(ctx, db, pos[0], pos[1], maintenant)
+			err = definirConfig(ctx, db, cfg.FichierCle, pos[0], pos[1], maintenant)
 		}
 	case "voir-config":
 		if err = besoin(1); err == nil {
@@ -321,8 +321,9 @@ func age(t int64, maintenant time.Time) string {
 	return maintenant.Sub(time.Unix(t, 0)).Round(time.Second).String()
 }
 
-// definirConfig : la portée « machine:NOM » est traduite en « machine:ID ».
-func definirConfig(ctx context.Context, db *sql.DB, portee, fichier string, maintenant time.Time) error {
+// definirConfig : la portée « machine:NOM » est traduite en « machine:ID » ;
+// les secrets d'un collecteur écrits en clair sont chiffrés (SPEC § 313).
+func definirConfig(ctx context.Context, db *sql.DB, fichierCle, portee, fichier string, maintenant time.Time) error {
 	if nom, ok := strings.CutPrefix(portee, "machine:"); ok {
 		id, err := flotte.IDMachine(ctx, db, nom)
 		if err != nil {
@@ -339,6 +340,19 @@ func definirConfig(ctx context.Context, db *sql.DB, portee, fichier string, main
 	}
 	if err != nil {
 		return err
+	}
+	var d map[string]any
+	if json.Unmarshal(doc, &d) == nil && d["collecteur"] != nil {
+		cle, err := config.LireCle(fichierCle)
+		if err != nil {
+			return err
+		}
+		if err := flotte.ChiffrerSecretsConfig(cle, d); err != nil {
+			return err
+		}
+		if doc, err = json.Marshal(d); err != nil {
+			return err
+		}
 	}
 	return flotte.DefinirConfig(ctx, db, portee, doc, qui, maintenant)
 }

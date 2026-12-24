@@ -37,7 +37,7 @@ import (
 const hooksParMinute = 300
 
 // auditRefus : un refus noté dans l'audit au plus toutes les 10 min par
-// adresse (un robot qui essaie des jetons ne remplit pas le journal).
+// adresse (un robot qui essaie des jetons ne remplit pas le journal d'audit).
 type auditRefus struct {
 	mu sync.Mutex
 	le map[string]time.Time
@@ -46,11 +46,23 @@ type auditRefus struct {
 func (a *auditRefus) noter(cle string, t time.Time) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.le == nil || len(a.le) > 1000 {
+	if a.le == nil {
 		a.le = map[string]time.Time{}
 	}
 	if t.Sub(a.le[cle]) < 10*time.Minute {
 		return false
+	}
+	// Beaucoup d'adresses : 100 lignes par 10 min au plus, en tout (SPEC
+	// § 314) ; chaque refus reste dans le journal du serveur.
+	if len(a.le) >= 100 {
+		for k, le := range a.le {
+			if t.Sub(le) >= 10*time.Minute {
+				delete(a.le, k)
+			}
+		}
+		if len(a.le) >= 100 {
+			return false
+		}
 	}
 	a.le[cle] = t
 	return true
@@ -336,6 +348,9 @@ func (c *Console) postWebhook(q *req) {
 	case "modifier":
 		w := lireFormWebhook(q)
 		w.ID, w.Format = id, avant.Format
+		if err = c.verifierCode(q); err != nil { // désactiver ferme ses alertes (SPEC § 315)
+			break
+		}
 		if err = entrants.Modifier(ctx, c.db, w, q.t); err == nil {
 			msg = "webhook modifié"
 			if w.Actif != avant.Actif {

@@ -279,10 +279,22 @@ func Approuver(ctx context.Context, db *sql.DB, nom string, avecIP bool, qui str
 	})
 }
 
+// fermerEnrolement : le jeton d'enrôlement déjà utilisé par une machine ne
+// redonne plus de token (SPEC § 314). Tout : même une demande approuvée dont
+// le token n'a pas encore été pris.
+func fermerEnrolement(ctx context.Context, tx *sql.Tx, machine int64, tout bool, maintenant time.Time) error {
+	_, err := tx.ExecContext(ctx, `UPDATE jetons_enrolement SET expire_le = min(expire_le, ?1), token_remis_le = max(token_remis_le, 1)
+		WHERE machine_id = ?2 AND (token_remis_le > 0 OR ?3)`, maintenant.Unix(), machine, tout)
+	return err
+}
+
 // Refuser une machine : statut « refusée » et tokens révoqués.
 func Refuser(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.Time) error {
 	return changer(ctx, db, nom, qui, "refuser", "refusee", maintenant, func(tx *sql.Tx, id int64) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE machines SET statut = 'refusee' WHERE id = ?`, id); err != nil {
+			return err
+		}
+		if err := fermerEnrolement(ctx, tx, id, false, maintenant); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE tokens SET revoque_le = ? WHERE machine_id = ? AND revoque_le = 0`, maintenant.Unix(), id)
@@ -294,6 +306,9 @@ func Refuser(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.T
 // token ou un nouvel enrôlement la remet en service).
 func Revoquer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.Time) error {
 	return changer(ctx, db, nom, qui, "revoquer", "tokens révoqués", maintenant, func(tx *sql.Tx, id int64) error {
+		if err := fermerEnrolement(ctx, tx, id, true, maintenant); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE tokens SET revoque_le = ? WHERE machine_id = ? AND revoque_le = 0`, maintenant.Unix(), id)
 		return err
 	})
@@ -329,6 +344,9 @@ func TokenManuel(ctx context.Context, db *sql.DB, nom, qui string, maintenant ti
 			return "", err
 		}
 	} else if err != nil {
+		return "", err
+	}
+	if err := fermerEnrolement(ctx, tx, id, true, maintenant); err != nil {
 		return "", err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoque_le = ? WHERE machine_id = ? AND revoque_le = 0`, maintenant.Unix(), id); err != nil {
@@ -529,7 +547,9 @@ func sourdineEtSondes(ctx context.Context, tx *sql.Tx, f func(*essais.Sonde) boo
 // internes du serveur (server.InstanceServeur, sondes du serveur) ; une
 // machine de ce nom mêlerait ses séries aux siennes et pourrait fausser les
 // règles qui les lisent. Comparaison sans tenir compte de la casse.
-var nomsReserves = map[string]bool{"ajouter": true, "jeton": true, "equipement": true, "mirador-server": true}
+// Les adresses d'avant l'anglais (§ 143) restent réservées.
+var nomsReserves = map[string]bool{"add": true, "token": true, "msi": true, "bulk": true, "device": true,
+	"ajouter": true, "jeton": true, "equipement": true, "mirador-server": true}
 
 // NomReserve : nom pris par l'interface, refusé pour une machine.
 func NomReserve(nom string) bool { return nomsReserves[strings.ToLower(nom)] }

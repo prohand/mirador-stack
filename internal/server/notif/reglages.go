@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"mirador-stack/internal/heure"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/secrets"
 )
 
 // Modes.
@@ -222,7 +224,42 @@ func pourAudit(r Reglages) Reglages {
 		}
 		m.Canaux.Ntfy = &n
 	}
+	// Sujet ntfy d'un destinataire : même secret (SPEC § 313).
+	if len(m.Destinataires) > 0 {
+		l := slices.Clone(m.Destinataires)
+		for i := range l {
+			if l[i].Canal == NomNtfy {
+				l[i].Adresse = secrets.Masque
+			}
+		}
+		m.Destinataires = l
+	}
 	return m
+}
+
+// AuditSansSujet : ligne d'audit déjà gardée, sujets ntfy des destinataires
+// masqués (nettoyage au démarrage, SPEC § 313). Rend le texte tel quel s'il
+// n'y a rien à masquer.
+func AuditSansSujet(texte string) string {
+	var m map[string]any
+	if json.Unmarshal([]byte(texte), &m) != nil {
+		return texte
+	}
+	l, _ := m["destinataires"].([]any)
+	change := false
+	for _, e := range l {
+		if d, ok := e.(map[string]any); ok && d["canal"] == NomNtfy && d["adresse"] != secrets.Masque {
+			d["adresse"], change = secrets.Masque, true
+		}
+	}
+	if !change {
+		return texte
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return texte
+	}
+	return string(b)
 }
 
 func EcrireReglages(ctx context.Context, db *sql.DB, r Reglages, cle []byte, qui string, t time.Time) error {

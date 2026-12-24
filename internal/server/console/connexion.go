@@ -425,7 +425,7 @@ func (c *Console) postPasskey(w http.ResponseWriter, r *http.Request) {
 // venues d'une seule adresse remplissaient la table et bloquaient ce mode de
 // connexion pour tout le monde pendant 5 min. Une adresse (ou son /64) ne
 // garde plus que defisParAdresse défis : le plus ancien des siens est
-// remplacé. Il faut donc 200 adresses différentes pour remplir la table.
+// remplacé. Table pleine quand même : voir auth.PlusRepresente.
 type defisConnexion struct {
 	mu   sync.Mutex
 	tout map[string]defiConnexion
@@ -470,8 +470,10 @@ func (d *defisConnexion) nouveau(adresse string, t time.Time) (string, error) {
 	if n >= defisParAdresse {
 		delete(d.tout, vieux)
 	}
+	// Table pleine : le réseau qui y tient le plus de places en rend une
+	// (SPEC § 314) ; avant, tout le monde était refusé.
 	if len(d.tout) >= defisConnexionMax {
-		return "", errors.New("trop de demandes en cours") // i18n:non
+		delete(d.tout, auth.PlusRepresente(d.tout, func(x defiConnexion) string { return x.adresse }, func(x defiConnexion) time.Time { return x.le }))
 	}
 	d.tout[defi] = defiConnexion{le: t, adresse: adresse}
 	return defi, nil
@@ -741,9 +743,10 @@ func (c *Console) postDeconnexion(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, i18n.T(langueRequete(r), "jeton de formulaire invalide"), http.StatusForbidden)
 				return
 			}
-			c.sessions.Supprimer(s.Empreinte)
 			// Déconnexion volontaire : l'appareil n'est plus de confiance.
+			// Le disque d'abord, voir restaurerConfiance.
 			_ = auth.OublierConfiance(r.Context(), c.db, s.Empreinte)
+			c.sessions.Supprimer(s.Empreinte)
 		} else if subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(auth.CSRFDe(ck.Value))) == 1 {
 			// Session plus en mémoire (inactivité, redémarrage) : l'appareil
 			// de confiance est quand même oublié (relecture du 21/11 : un

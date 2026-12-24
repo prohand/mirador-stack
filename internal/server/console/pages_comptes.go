@@ -54,7 +54,7 @@ func (c *Console) pageCompte(q *req) {
 		d.OIDC = reg.bouton()
 		d.OIDCPret = liaisonPermise(q.s, q.t)
 	}
-	if q.s.SecretPropose != "" {
+	if nouvelle2FAPermise(q.s, q.t) {
 		d.QR, _ = auth.ImageQR(auth.URITOTP(q.u.Nom, q.s.SecretPropose))
 		d.Secret = grouper(q.s.SecretPropose)
 	}
@@ -291,15 +291,24 @@ func (c *Console) post2FANouvelle(q *req) {
 	if err == nil {
 		var secret string
 		if secret, err = auth.NouveauSecretTOTP(); err == nil {
-			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.SecretPropose = secret })
+			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.SecretPropose, s.SecretProposeLe = secret, q.t })
 		}
 	}
 	c.retour(q, "/account", err, "scanner le nouveau QR code puis saisir un code de la nouvelle 2FA")
 }
 
+// dureeNouvelle2FA : temps pour scanner et confirmer. Au-delà, le code
+// actuel est redemandé (SPEC § 314) : une session laissée ouverte ne permet
+// pas de poser une autre 2FA plus tard.
+const dureeNouvelle2FA = 10 * time.Minute
+
+func nouvelle2FAPermise(s *auth.Session, t time.Time) bool {
+	return s.SecretPropose != "" && t.Sub(s.SecretProposeLe) <= dureeNouvelle2FA
+}
+
 func (c *Console) post2FAConfirmer(q *req) {
 	err := func() error {
-		if q.s.SecretPropose == "" {
+		if !nouvelle2FAPermise(q.s, q.t) {
 			return errors.New("aucune nouvelle 2FA en cours")
 		}
 		pas, ok := auth.VerifierTOTP(q.s.SecretPropose, q.r.PostFormValue("code"), q.t, 0)
@@ -716,18 +725,18 @@ func (c *Console) postFermerSession(q *req) {
 		}
 		n := 0
 		fermees := map[string]bool{}
-		for _, s := range c.sessions.Lister() {
-			if s.Empreinte != q.s.Empreinte {
-				c.sessions.Supprimer(s.Empreinte)
-				fermees[s.Empreinte] = true
-			}
-		}
 		// Appareils de confiance des autres sessions (même s'ils ne sont pas en mémoire).
 		if as, err := auth.ListerConfiance(q.r.Context(), c.db); err == nil {
 			for _, a := range as {
 				if a.Empreinte != q.s.Empreinte && auth.OublierConfiance(q.r.Context(), c.db, a.Empreinte) == nil {
 					fermees[a.Empreinte] = true
 				}
+			}
+		}
+		for _, s := range c.sessions.Lister() {
+			if s.Empreinte != q.s.Empreinte {
+				c.sessions.Supprimer(s.Empreinte)
+				fermees[s.Empreinte] = true
 			}
 		}
 		n = len(fermees)
@@ -746,16 +755,17 @@ func (c *Console) postFermerSession(q *req) {
 		}
 	}
 	trouvee := false
+	// Appareil de confiance : oublié aussi (sinon il rouvrirait la session).
+	// Le disque d'abord, voir restaurerConfiance.
+	if n, err := auth.OublierConfianceRef(q.r.Context(), c.db, e); err == nil && n > 0 {
+		trouvee = true
+		_ = Auditer(q.r.Context(), c.db, q.qui(), "appareil_oublie", "", "", e, q.ip.String(), q.t)
+	}
 	for _, s := range c.sessions.Lister() {
 		if s.Ref() == e {
 			c.sessions.Supprimer(s.Empreinte)
 			trouvee = true
 		}
-	}
-	// Appareil de confiance : oublié aussi (sinon il rouvrirait la session).
-	if n, err := auth.OublierConfianceRef(q.r.Context(), c.db, e); err == nil && n > 0 {
-		trouvee = true
-		_ = Auditer(q.r.Context(), c.db, q.qui(), "appareil_oublie", "", "", e, q.ip.String(), q.t)
 	}
 	if trouvee {
 		c.retour(q, "/security", nil, "session fermée")

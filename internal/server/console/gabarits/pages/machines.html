@@ -25,12 +25,12 @@
 <td>{{template "choix-liste-form" (dict "Nom" "env" "Actuel" .Env "Valeurs" $.D.Listes.Types "Form" $id)}}</td>
 <td>{{template "choix-liste-form" (dict "Nom" "groupe" "Actuel" .Groupe "Valeurs" $.D.Listes.Groupes "Form" $id)}}</td>
 <td><input form="{{$id}}" type="checkbox" name="avec_ip" value="1" checked aria-label="{{t "Limiter le token à cette adresse"}}"></td>
-<td><div class="boutons-attente"><form method="post" action="/machines/{{.Nom}}" id="{{$id}}">{{template "csrf" $.CSRF}}<button name="action" value="approuver" class="petit">{{t "Approuver"}}</button></form>
+<td><div class="boutons-attente"><form method="post" action="/machines/{{.Nom}}" id="{{$id}}">{{template "csrf" $.CSRF}}<button name="action" value="approuver" class="petit" data-code>{{t "Approuver"}}</button></form>
 <form method="post" action="/machines/{{.Nom}}" class="ligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}{{$refuser := (tf "Refuser %s ?" .Nom)}}<button name="action" value="refuser" class="petit secondaire" data-confirmer="{{$refuser}}">{{t "Refuser"}}</button></form></div></td>
 {{else}}<td>{{.Site}}</td><td>{{.Env}}</td><td>{{.Groupe}}</td><td></td><td></td>{{end}}
 </tr>{{end}}</tbody></table></div>
 {{if .D.AttenteCachees}}<p><a href="/machines?attente=toutes#attente">{{tf "Voir les %d autres" .D.AttenteCachees}}</a></p>{{end}}
-{{if and .Admin (gt .D.TotalAttente 1)}}<form method="post" action="/machines/bulk" class="approuver-tout">{{template "csrf" .CSRF}}<input type="hidden" name="jusqua" value="{{.D.AttenteMaxID}}">{{$tout := (tf "Approuver les %d machines en attente, avec leur site, type et groupe actuels ?" .D.TotalAttente)}}<button name="action" value="approuver_tout" data-confirmer="{{$tout}}">{{tf "Approuver les %d (site, type et groupe gardés)" .D.TotalAttente}}</button></form>{{end}}
+{{if and .Admin (gt (len .D.EnAttente) 1)}}<form method="post" action="/machines/bulk" class="approuver-tout">{{template "csrf" .CSRF}}<input type="hidden" name="jusqua" value="{{.D.AttenteMaxID}}">{{$tout := (tf "Approuver les %d machines en attente, avec leur site, type et groupe actuels ?" (len .D.EnAttente))}}<button name="action" value="approuver_tout" data-code data-confirmer="{{$tout}}">{{tf "Approuver les %d (site, type et groupe gardés)" (len .D.EnAttente)}}</button></form>{{end}}
 <p class="aide"><small class="aide">{{t "Une par une : approuver donne un token à la machine. Les pastilles orange sont des indices, rien n'est bloqué."}} {{template "plus" "aide.md#machines-en-attente"}}</small></p>
 </details>{{end}}
 
@@ -86,7 +86,7 @@
 <span class="masse-groupe"><select name="site" aria-label="{{t "Site"}}"><option value="=">{{t "Site : garder"}}</option>{{range .D.Listes.Sites}}<option>{{.}}</option>{{end}}</select>
 <select name="env" aria-label="{{t "Type"}}"><option value="=">{{t "Type : garder"}}</option>{{range .D.Listes.Types}}<option>{{.}}</option>{{end}}</select>
 <select name="groupe" aria-label="{{t "Groupe"}}"><option value="=">{{t "Groupe : garder"}}</option>{{range .D.Listes.Groupes}}<option>{{.}}</option>{{end}}</select>
-<button name="action" value="etiquettes" class="petit secondaire">{{t "Changer"}}</button></span>
+<button name="action" value="etiquettes" class="petit secondaire" data-code>{{t "Changer"}}</button></span>
 {{with .D.Versions}}<span class="masse-groupe"><select name="version" aria-label="{{t "Version"}}"><option value="">{{t "Version du parc"}}</option>{{range .}}<option>{{.}}</option>{{end}}</select>{{template "code2fa"}}<button name="action" value="version" class="petit secondaire">{{t "Assigner"}}</button></span>{{end}}
 </form>{{end}}
 </div>

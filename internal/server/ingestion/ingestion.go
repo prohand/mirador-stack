@@ -21,6 +21,7 @@
 package ingestion
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -37,6 +38,7 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/stockage"
+	"mirador-stack/internal/server/traficweb"
 	"mirador-stack/internal/server/web"
 )
 
@@ -247,8 +249,8 @@ type Refus struct {
 	Adresse string // adresse d'où venait l'envoi
 }
 
-// noterRefus garde le dernier refus d'une machine connue.
-func (g *Ingestion) noterRefus(m Machine, motif string, adresse string) {
+// NoterRefus garde le dernier refus d'une machine connue.
+func (g *Ingestion) NoterRefus(m Machine, motif string, adresse string) {
 	if m.ID == 0 {
 		return
 	}
@@ -562,16 +564,20 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 		g.refuser(w, http.StatusTooManyRequests, "trop de requêtes", g.parIP.Attente(ip))
 		return m, nil, false
 	}
-	// Trop d'échecs récents depuis cette IP : on ne regarde même pas le token.
-	if !g.echecsIP.Prendre(ip, 0, maintenant) {
-		liberer()
-		g.refuser(w, http.StatusTooManyRequests, "trop d'échecs d'authentification", g.echecsIP.Attente(ip))
-		return m, nil, false
-	}
 	token, present := extraireToken(r)
 	var err error
 	if present {
 		m, err = g.auth.VerifierMachine(r.Context(), token, adresse, r.Header.Get(protocole.EnteteEmpreinte), HoteAppele(r), maintenant)
+	}
+	// Trop d'échecs récents depuis cette adresse : refus sans dire pourquoi.
+	// Un token valable passe toujours (SPEC § 314) : avant, quelques essais
+	// d'un voisin du même réseau bloquaient tous ses agents. Le débit par
+	// adresse (parIP) protège la base.
+	inconnu := !present || errors.Is(err, ErrEmpreinte) || errors.Is(err, ErrIP) || errors.Is(err, ErrToken)
+	if inconnu && !g.echecsIP.Prendre(ip, 0, maintenant) {
+		liberer()
+		g.refuser(w, http.StatusTooManyRequests, "trop d'échecs d'authentification", g.echecsIP.Attente(ip))
+		return m, nil, false
 	}
 	switch {
 	case errors.Is(err, ErrEmpreinte):
@@ -580,7 +586,7 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 		g.echecsIP.Prendre(ip, 1, maintenant)
 		liberer()
 		g.opt.Journal.Warn("token utilisé par une autre machine que celle à laquelle il est lié", "machine", m.Nom, "ip", ip)
-		g.noterRefus(m, "token lié à une autre machine", adresse.String())
+		g.NoterRefus(m, "token lié à une autre machine", adresse.String())
 		g.refuser(w, http.StatusForbidden, "token lié à une autre machine", 0)
 		return m, nil, false
 	case errors.Is(err, ErrIP):
@@ -589,7 +595,7 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 		g.echecsIP.Prendre(ip, 1, maintenant)
 		liberer()
 		g.opt.Journal.Warn("token utilisé depuis une adresse non autorisée", "machine", m.Nom, "ip", ip)
-		g.noterRefus(m, "adresse non autorisée", adresse.String())
+		g.NoterRefus(m, "adresse non autorisée", adresse.String())
 		g.refuser(w, http.StatusForbidden, "adresse non autorisée", 0)
 		return m, nil, false
 	case errors.Is(err, ErrTokenRevoque):
@@ -837,6 +843,22 @@ type rangement struct {
 	series, points, futurs, anciens, horsParc, reserves, refusees, serres int
 	vusEq                                                                 map[string]int64 // équipements pour lesquels des points sont arrivés → point le plus récent (ms)
 	dernier                                                               int64            // point le plus récent de la requête (ms)
+	adresses                                                              *string          // réglage « Adresses des clients », lu au premier besoin
+}
+
+// adresseClient : l'adresse d'un visiteur suit le réglage du serveur, même
+// quand l'agent n'a pas encore relu le sien (SPEC § 313, comme le § 230.2).
+func (rg *rangement) adresseClient(s *stockage.Serie) {
+	if rg.adresses == nil {
+		mode := traficweb.AdressesAucune // réglage illisible : rien gardé
+		if r, err := traficweb.Lire(rg.ctx, rg.g.opt.DB); err == nil {
+			mode = r.Adresses
+		}
+		rg.adresses = &mode
+	}
+	if v := s.Valeur("adresse"); v != "" {
+		s.Remplacer("adresse", cmp.Or(traficweb.ClientSelon(*rg.adresses, v), "-"))
+	}
 }
 
 func (g *Ingestion) nouveauRangement(ctx context.Context, m Machine, dec Decision, d time.Duration, maintenant time.Time) *rangement {
@@ -861,6 +883,9 @@ func (rg *rangement) lot(series []stockage.Serie) error {
 			rg.reserves++
 			s.Points = s.Points[:0]
 			continue
+		}
+		if s.Valeur("__name__") == traficweb.SerieBalayage {
+			rg.adresseClient(s)
 		}
 		if rg.dec == HeureCorrige {
 			for j := range s.Points {
@@ -1107,10 +1132,10 @@ func (g *Ingestion) erreurDecodage(w http.ResponseWriter, m Machine, err error) 
 	var trop *http.MaxBytesError
 	switch {
 	case errors.Is(err, ErrTropGros), errors.As(err, &trop):
-		g.noterRefus(m, "envoi trop gros", "")
+		g.NoterRefus(m, "envoi trop gros", "")
 		g.refuser(w, http.StatusRequestEntityTooLarge, "requête trop grosse", 0)
 	default:
-		g.noterRefus(m, "lot invalide (format)", "")
+		g.NoterRefus(m, "lot invalide (format)", "")
 		g.opt.Journal.Warn("lot invalide", "machine", m.Nom, "erreur", err)
 		g.refuser(w, http.StatusBadRequest, "lot invalide", 0)
 	}

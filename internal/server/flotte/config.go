@@ -159,7 +159,7 @@ func DefinirConfig(ctx context.Context, db *sql.DB, portee string, doc []byte, q
 	// remplacés par « *** » (audit du 16/11, SPEC § 34), les adresses sont
 	// sans identifiants ni requête (exporteurs, SPEC § 304).
 	if err := audit(ctx, tx, maintenant.Unix(), qui, "config_agent", portee,
-		essais.JSONSansSecret(secrets.MasquerJSON(avant)), essais.JSONSansSecret(secrets.MasquerJSON(string(normalise))), ""); err != nil {
+		essais.JSONSansSecret(secrets.MasquerConfig(avant)), essais.JSONSansSecret(secrets.MasquerConfig(string(normalise))), ""); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

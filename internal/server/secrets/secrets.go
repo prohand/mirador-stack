@@ -125,6 +125,59 @@ func MasquerJSON(doc string) string {
 	return string(b)
 }
 
+// champsSecrets : champs d'une configuration d'agent ou de collecteur qui
+// portent un secret, chiffré ou non.
+var champsSecrets = map[string]bool{"mot_de_passe": true, "cle_chiffrement": true, "communaute": true, "cle_api": true, "jeton": true}
+
+// Champs applique f à chaque secret écrit en clair (champs connus, ni vide,
+// ni « *** », ni déjà chiffré) d'un document JSON décodé, sur place.
+func Champs(v any, f func(clair string) (string, error)) error {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, e := range x {
+			if s, ok := e.(string); ok {
+				if !champsSecrets[k] || s == "" || s == Masque || EstChiffre(s) {
+					continue
+				}
+				n, err := f(s)
+				if err != nil {
+					return err
+				}
+				x[k] = n
+			} else if err := Champs(e, f); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, e := range x {
+			if err := Champs(e, f); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// MasquerConfig : comme MasquerJSON, pour une configuration d'agent : un
+// secret écrit en clair (fichier importé, commande) est masqué aussi
+// (SPEC § 313).
+func MasquerConfig(doc string) string {
+	var v any
+	if doc == "" || json.Unmarshal([]byte(doc), &v) != nil {
+		return MasquerJSON(doc)
+	}
+	change := false
+	_ = Champs(v, func(string) (string, error) { change = true; return Masque, nil })
+	if !change {
+		return MasquerJSON(doc)
+	}
+	b, err := json.Marshal(Masquer(v))
+	if err != nil {
+		return `"(document illisible, non gardé)"`
+	}
+	return string(b)
+}
+
 // Garder remet, dans un document JSON décodé, la valeur actuelle à la place
 // de chaque Masque (import d'un export « sans secret »). Les listes de
 // tables sont rapprochées par leur champ « machine » s'il existe (puis par

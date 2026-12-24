@@ -3,7 +3,11 @@
 package auth
 
 import (
+	"context"
+	"database/sql"
+	"hash/maphash"
 	"net/netip"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -45,6 +49,7 @@ const (
 	oubliSerie     = 24 * time.Hour // sans verrou pendant ce temps : la série repart de zéro
 	entreesMax     = 10000
 	confianceMax   = 5000
+	casesDebord    = 4096
 	dureeConfiance = 30 * 24 * time.Hour
 )
 
@@ -64,13 +69,18 @@ type Verrous struct {
 	// inconnus : noms qui ne sont pas des comptes (fautes de frappe, noms
 	// inventés par un attaquant). Table à part : la remplir ne chasse aucun
 	// compteur d'un vrai compte.
-	inconnus  table
+	inconnus table
+	// debord : noms inconnus quand la table est pleine, regroupés par
+	// hachage dans casesDebord compteurs jamais chassés (SPEC § 314) : une
+	// avalanche de noms ne permet pas de voir lesquels existent.
+	debord    table
+	graine    maphash.Seed
 	confiance map[string]time.Time // « compte|adresse » → dernière connexion réussie
 	enCours   map[string]int       // essais en cours de vérification (« a|adresse », « c|compte »)
 }
 
 func NouveauxVerrous() *Verrous {
-	return &Verrous{adresses: table{}, comptes: table{}, inconnus: table{}, confiance: map[string]time.Time{}, enCours: map[string]int{}}
+	return &Verrous{adresses: table{}, comptes: table{}, inconnus: table{}, debord: table{}, graine: maphash.MakeSeed(), confiance: map[string]time.Time{}, enCours: map[string]int{}}
 }
 
 // debuter réserve un essai (mot de passe ou code) pour cette adresse et ce
@@ -91,7 +101,7 @@ func (v *Verrous) Debuter(nom, ip string, seuil int, t time.Time) (finir func(),
 	// Compte : seuil 3 fois plus haut, et jamais pour une adresse de
 	// confiance (mêmes règles que bloqueCompte et echecCompte).
 	le, connue := v.confiance[nom+"|"+adr]
-	if !(connue && t.Sub(le) < dureeConfiance) && v.comptes.recents(nom, t)+v.inconnus.recents(nom, t)+v.enCours[kc] >= 3*seuil {
+	if !(connue && t.Sub(le) < dureeConfiance) && v.comptes.recents(nom, t)+v.inconnus.recents(nom, t)+v.debord.recents(v.caseDebord(nom), t)+v.enCours[kc] >= 3*seuil {
 		return nil, false
 	}
 	v.enCours[ka]++
@@ -137,7 +147,7 @@ func (v *Verrous) BloqueCompte(nom, ip string, t time.Time) bool {
 	if le, ok := v.confiance[nom+"|"+CleAdresse(ip)]; ok && t.Sub(le) < dureeConfiance {
 		return false
 	}
-	return v.comptes.bloque(nom, t) || v.inconnus.bloque(nom, t)
+	return v.comptes.bloque(nom, t) || v.inconnus.bloque(nom, t) || v.debord.bloque(v.caseDebord(nom), t)
 }
 
 // echecAdresse, echecCompte : un échec. Si la clé vient d'être verrouillée,
@@ -154,9 +164,20 @@ func (v *Verrous) EchecCompte(nom string, existe bool, seuil int, duree time.Dur
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if !existe {
+		if v.inconnus[nom] == nil && len(v.inconnus) >= entreesMax {
+			v.inconnus.oublierPerimes(t)
+			if len(v.inconnus) >= entreesMax {
+				return v.debord.echec(v.caseDebord(nom), seuil, duree, t)
+			}
+		}
 		return v.inconnus.echec(nom, seuil, duree, t)
 	}
 	return v.comptes.echec(nom, seuil, duree, t)
+}
+
+// caseDebord : compteur partagé d'un nom inconnu, table pleine.
+func (v *Verrous) caseDebord(nom string) string {
+	return strconv.FormatUint(maphash.String(v.graine, nom)%casesDebord, 10)
 }
 
 // adresseConnue : ce compte s'est-il déjà connecté depuis cette adresse
@@ -190,11 +211,42 @@ func (v *Verrous) Reussite(nom, ip string, t time.Time) {
 	v.confiance[nom+"|"+CleAdresse(ip)] = t
 }
 
+// Connaitre : adresse déjà connue d'un compte (gardée en base, ou appareil
+// de confiance revenu) : sans cela, l'exception du verrou de compte se
+// perdait à chaque redémarrage du serveur (SPEC § 314).
+func (v *Verrous) Connaitre(nom, ip string, vue time.Time) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	k := nom + "|" + CleAdresse(ip)
+	if len(v.confiance) < confianceMax && v.confiance[k].Before(vue) {
+		v.confiance[k] = vue
+	}
+}
+
+// RelireAdresses : adresses connues des comptes, au démarrage.
+func (v *Verrous) RelireAdresses(ctx context.Context, db *sql.DB, t time.Time) error {
+	rows, err := db.QueryContext(ctx, `SELECT u.nom, a.adresse, a.vue_le FROM adresses_connues a JOIN utilisateurs u ON u.id = a.utilisateur_id
+		WHERE a.vue_le > ? ORDER BY a.vue_le DESC LIMIT ?`, t.Add(-dureeConfiance).Unix(), confianceMax/2)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var nom, adresse string
+		var vue int64
+		if err := rows.Scan(&nom, &adresse, &vue); err != nil {
+			return err
+		}
+		v.Connaitre(nom, adresse, time.Unix(vue, 0))
+	}
+	return rows.Err()
+}
+
 // Lever : efface tous les compteurs et verrous (commande de secours).
 func (v *Verrous) Lever() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.adresses, v.comptes, v.inconnus = table{}, table{}, table{}
+	v.adresses, v.comptes, v.inconnus, v.debord = table{}, table{}, table{}, table{}
 }
 
 func (tb table) bloque(cle string, t time.Time) bool {
@@ -245,12 +297,7 @@ func (tb table) echec(cle string, seuil int, duree time.Duration, t time.Time) t
 // non verrouillé ; en dernier recours (table pleine de verrous actifs), le
 // verrou qui finit le plus tôt.
 func (tb table) faireDeLaPlace(t time.Time) {
-	for k, c := range tb {
-		// Périmé : plus d'échec récent, plus de verrou, et série oubliée.
-		if t.Sub(c.premier) > fenetreEchecs && !t.Before(c.bloqueAvt) && (c.serie == 0 || t.Sub(c.bloqueAvt) > oubliSerie) {
-			delete(tb, k)
-		}
-	}
+	tb.oublierPerimes(t)
 	for len(tb) >= entreesMax {
 		var vieux, verrou string
 		var tVieux, tVerrou time.Time
@@ -269,4 +316,57 @@ func (tb table) faireDeLaPlace(t time.Time) {
 			delete(tb, verrou)
 		}
 	}
+}
+
+// oublierPerimes : compteurs sans échec récent, sans verrou, série oubliée.
+func (tb table) oublierPerimes(t time.Time) {
+	for k, c := range tb {
+		if t.Sub(c.premier) > fenetreEchecs && !t.Before(c.bloqueAvt) && (c.serie == 0 || t.Sub(c.bloqueAvt) > oubliSerie) {
+			delete(tb, k)
+		}
+	}
+}
+
+// CleLarge : réseau d'une adresse ou d'un préfixe rendu par CleAdresse :
+// /48 en IPv6 (ce qu'un abonné ou un hébergeur donne souvent), /24 en IPv4.
+// Sert à choisir qui laisse sa place dans une table pleine (SPEC § 314).
+func CleLarge(cle string) string {
+	a, err := netip.ParseAddr(cle)
+	if err != nil {
+		p, err := netip.ParsePrefix(cle)
+		if err != nil {
+			return cle
+		}
+		a = p.Addr()
+	}
+	bits := 48
+	if a = a.Unmap().WithZone(""); a.Is4() {
+		bits = 24
+	}
+	p, err := a.Prefix(bits)
+	if err != nil {
+		return cle
+	}
+	return p.String()
+}
+
+// PlusRepresente : dans une table pleine, la clé la plus ancienne du réseau
+// (CleLarge) qui y tient le plus de places. Qui remplit la table avec un
+// grand préfixe IPv6 ne chasse ainsi que ses propres demandes.
+func PlusRepresente[T any](m map[string]T, adresse func(T) string, le func(T) time.Time) string {
+	n := map[string]int{}
+	gros := ""
+	for _, x := range m {
+		r := CleLarge(adresse(x))
+		if n[r]++; gros == "" || n[r] > n[gros] {
+			gros = r
+		}
+	}
+	vieux := ""
+	for k, x := range m {
+		if CleLarge(adresse(x)) == gros && (vieux == "" || le(x).Before(le(m[vieux]))) {
+			vieux = k
+		}
+	}
+	return vieux
 }

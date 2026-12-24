@@ -157,6 +157,9 @@ func (c *Console) postMasquerTW(q *req) {
 	case reg.Adresses == traficweb.AdressesEntieres:
 		err = errors.New(q.T("réglage « entières » : rien à masquer"))
 	default:
+		if err = c.verifierCode(q); err != nil {
+			break
+		}
 		if n, err = traficweb.MasquerClients(ctx, c.db, reg.Adresses); err == nil {
 			err = Auditer(ctx, c.db, q.qui(), "masquer_historique_trafic_web", "trafic_web_heure",
 				"", reg.Adresses+" ("+strconv.FormatInt(n, 10)+")", q.ip.String(), q.t)

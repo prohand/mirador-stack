@@ -9,7 +9,7 @@
 <div class="notif-tuile"><small>{{t "Contenu"}}</small><b>{{t "Configuration et base"}}</b><small>{{t "métriques :"}} {{if $r.Metriques}}{{t "oui"}}{{else}}{{t "non"}}{{end}} · {{t "logs :"}} {{if $r.Logs}}{{t "oui"}}{{else}}{{t "non"}}{{end}}</small></div>
 <div class="notif-tuile"><small>{{t "Hors du VPS"}}</small>{{if $d.HorsVPS}}<b>{{if $d.SFTP}}SFTP{{end}}{{if and $d.SFTP $d.S3}} + {{end}}{{if $d.S3}}S3{{end}}</b><small>{{t "copie à chaque sauvegarde"}}</small>{{else}}<b class="attention-texte">{{t "aucune copie"}}</b><small>{{t "configurer SFTP ou S3 ci-dessous"}}</small>{{end}}</div>
 </div>
-{{if .Admin}}<form method="post" class="ligne sauv-maintenant">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="maintenant"><button class="petit">{{t "Sauvegarder maintenant"}}</button>{{with $d.Archives}}{{with index . 0}} <a class="bouton secondaire petit" href="/settings/backups/download/{{.Nom}}" download title="{{t "Archive chiffrée : il faut la clé des secrets pour la restaurer"}}">{{tf "Télécharger la dernière (%s)" (taille .Taille)}}</a>{{end}}{{end}}
+{{if .Admin}}<form method="post" class="ligne sauv-maintenant">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="maintenant"><button class="petit" data-code>{{t "Sauvegarder maintenant"}}</button>{{with $d.Archives}}{{with index . 0}} <a class="bouton secondaire petit" href="/settings/backups/download/{{.Nom}}" download title="{{t "Archive chiffrée : il faut la clé des secrets pour la restaurer"}}">{{tf "Télécharger la dernière (%s)" (taille .Taille)}}</a>{{end}}{{end}}
 <small class="doux">{{t "même contenu que la sauvegarde planifiée ; faite par le serveur dans la minute"}}</small></form>{{end}}
 </section>
 

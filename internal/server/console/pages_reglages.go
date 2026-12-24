@@ -823,6 +823,11 @@ func (c *Console) postSauvegardes(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
 	err := func() (string, error) {
+		// Aussi pour « Sauvegarder maintenant » (SPEC § 315) : chaque
+		// sauvegarde pousse la plus ancienne vers la sortie.
+		if err := c.verifierCode(q); err != nil {
+			return "", err
+		}
 		if f.texte("action") == "maintenant" {
 			// SPEC § 263 : sans cases sur la page, même contenu que la
 			// sauvegarde planifiée (tuile « Contenu ») ; les cases restent
@@ -834,10 +839,10 @@ func (c *Console) postSauvegardes(q *req) {
 				}
 			}
 			_, err := sauvegarde.Demander(ctx, c.db, "interface", met, logs, q.t)
+			if err == nil {
+				err = Auditer(ctx, c.db, q.qui(), "sauvegarde_demandee", "", "", "", q.ip.String(), q.t)
+			}
 			return "sauvegarde demandée : faite par le serveur dans la minute (historique ci-dessous)", err
-		}
-		if err := c.verifierCode(q); err != nil {
-			return "", err
 		}
 		var errs []error
 		heure, lieu := f.texte("heure"), ""          // « heure » seule : UTC

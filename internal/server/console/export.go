@@ -360,6 +360,9 @@ func (c *Console) postImporterConfiguration(q *req) {
 					_ = json.Unmarshal([]byte(brut), &actuel)
 				}
 				garde, err := secrets.Garder(doc, actuel)
+				if err == nil {
+					err = flotte.ChiffrerSecretsConfig(c.opt.Cle, garde)
+				}
 				if err != nil {
 					note(q.Tf("configuration %s", p), err)
 					continue

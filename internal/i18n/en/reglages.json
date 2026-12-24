@@ -723,5 +723,6 @@
   "adresse connue modifiée : %s": "known address updated: %s",
   "%d compte(s) limité(s) à ce %s suivent": "%d account(s) limited to this %s will follow",
   "%d règle(s) qui excluent ce %s suivent": "%d rule(s) excluding this %s will follow",
-  "%d destinataire(s) des notifications suivent": "%d notification recipient(s) will follow"
+  "%d destinataire(s) des notifications suivent": "%d notification recipient(s) will follow",
+  "adresse du fournisseur ou identifiant du client changé : saisir aussi le secret du client": "provider address or client ID changed: enter the client secret too"
 }

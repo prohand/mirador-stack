@@ -89,7 +89,14 @@ func (f *Flotte) jetonInstallation(ctx context.Context, r *http.Request, mainten
 		if e := r.Header.Get(protocole.EnteteEmpreinte); e != "" {
 			m, err = auth.VerifierMachine(ctx, jeton, adresse, e, ingestion.HoteAppele(r), maintenant)
 		} else {
-			m, err = auth.Verifier(ctx, jeton, adresse, maintenant)
+			// Token lié à une machine : accepté (le script n'a pas
+			// d'empreinte, le binaire est public et signé), mais noté au
+			// journal ; la machine n'est jamais « vue » par ce chemin
+			// (SPEC § 314).
+			var lie bool
+			if m, lie, err = auth.VerifierSansVue(ctx, jeton, adresse, maintenant); err == nil && lie {
+				f.opt.Journal.Warn("installation avec un token lié à une machine, empreinte non envoyée", "machine", m.Nom, "ip", adresse.String())
+			}
 		}
 		if err != nil {
 			return "", false

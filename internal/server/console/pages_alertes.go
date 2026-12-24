@@ -634,8 +634,8 @@ func (c *Console) postSourdine(q *req) {
 	vers := "/mute"
 	// Ce qui fait taire des alertes longtemps demande le code 2FA ou le mode
 	// administration (audit du 16/11, SPEC § 34) : maintenance, inhibition,
-	// dépendance (création ou modification), silence de plus de
-	// silenceSansCode. Un silence court, annuler ou supprimer restent sans
+	// dépendance (création ou modification), silence qui finit dans plus de
+	// silenceSansCode (SPEC § 315 : un silence court posé pour plus tard aussi). Un silence court, annuler ou supprimer restent sans
 	// code (gestes courants, sans risque).
 	switch quoi {
 	case "maintenance", "inhibition", "dependance", "dependances_conteneurs":
@@ -652,7 +652,7 @@ func (c *Console) postSourdine(q *req) {
 		var d time.Duration
 		var debut time.Time
 		var sel string
-		if debut, d, err = lireFenetre(f, q.t); err == nil && d > silenceSansCode {
+		if debut, d, err = lireFenetre(f, q.t); err == nil && debut.Add(d).Sub(q.t) > silenceSansCode {
 			err = c.verifierCode(q)
 		}
 		if err == nil {

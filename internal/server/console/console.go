@@ -253,6 +253,9 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		c.lecteurBP = alertes.NouveauLecteur(donnees, opt.Journal)
 	}
 	c.lireNomsAnciens(ctx)
+	if err := c.verrous.RelireAdresses(ctx, opt.DB, opt.Maintenant()); err != nil {
+		c.journal.Warn("console : adresses connues non relues", "erreur", err)
+	}
 	s, err := LireSecurite(ctx, opt.DB)
 	if err != nil {
 		// Réglage abîmé : on reste sur les défauts (plus stricts) et on le dit.
@@ -557,10 +560,10 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 			}
 		}
 		if q.s != nil && c.expiree(q.s, t) {
-			c.sessions.Supprimer(q.s.Empreinte)
 			if q.s.Confiance {
 				_ = auth.OublierConfiance(r.Context(), c.db, q.s.Empreinte)
 			}
+			c.sessions.Supprimer(q.s.Empreinte)
 			q.s = nil
 		}
 		if q.s == nil {
@@ -845,11 +848,11 @@ func (c *Console) echecSensible(q *req, raison string) error {
 	n := 0
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.EssaisSensibles++; n = s.EssaisSensibles })
 	if n >= essaisSensiblesMax {
-		c.sessions.Supprimer(q.s.Empreinte)
 		// Appareil de confiance : oublié aussi, sinon la session revenait
 		// aussitôt depuis le disque avec un compteur à zéro (relecture du
-		// 21/11).
+		// 21/11). Le disque d'abord, voir restaurerConfiance.
 		_ = auth.OublierConfiance(q.r.Context(), c.db, q.s.Empreinte)
+		c.sessions.Supprimer(q.s.Empreinte)
 		c.journal.Warn("console : session fermée après trop d'essais", "ip", q.ip.String(), "utilisateur", q.u.Nom)
 		return errSessionFermee
 	}
