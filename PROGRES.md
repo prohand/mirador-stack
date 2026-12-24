@@ -4679,7 +4679,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Serveur **et** collecteur à mettre à jour. Coût : deux séries de plus par NAS.
 - Pas essayé sur un vrai NAS : à confirmer après la mise à jour du collecteur.
 
-## Page d'une alerte : le conteneur en cause (SPEC § 333) **[À valider]**
+## Page d'une alerte : le conteneur en cause (SPEC § 333) **[Validé le 24/12]**
 
 - Nom du conteneur dans le titre. Alerte de mémoire : sa mémoire et sa limite à la
   place des plus gros processus de la machine (Docker et LXC de Proxmox).
@@ -4694,7 +4694,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   que le noyau peut reprendre. À mesurer après un jour avant de changer les valeurs
   conseillées.
 
-## Logs : histogramme de toute la période (SPEC § 334) **[À valider]**
+## Logs : histogramme de toute la période (SPEC § 334) **[Validé le 24/12]**
 
 - Le graphique ne comptait que les 2 000 lignes les plus récentes. Toute la période
   est maintenant comptée, une fois la page affichée.

@@ -22525,7 +22525,7 @@ toutes les autres entrées.
   jetée, comme les autres.
 - **Tests** : `TestReleveSynology` (charges), `TestTableauSynologyOnduleur`.
 
-## 333. Page d'une alerte : le conteneur en cause (retour du 24/12) **[À valider]**
+## 333. Page d'une alerte : le conteneur en cause (retour du 24/12) **[Validé le 24/12]**
 
 - **Constat** : alerte « conteneur mémoire saturée » : le titre ne nommait pas le
   conteneur, et « Cause probable » listait les plus gros processus de toute la
@@ -22545,7 +22545,7 @@ toutes les autres entrées.
   compte limité ne lit que ses machines, comme avant.
 - **Tests** : `TestAlerteMemoireConteneur`, `TestConteneurDeLAlerte`.
 
-## 334. Logs : histogramme de toute la période (retour du 24/12) **[À valider]**
+## 334. Logs : histogramme de toute la période (retour du 24/12) **[Validé le 24/12]**
 
 - **Constat** : sur 24 h, tout le graphique « Lignes trouvées dans le temps » tenait
   dans la dernière barre. La page s'arrête aux 2 000 lignes les plus récentes, et le
