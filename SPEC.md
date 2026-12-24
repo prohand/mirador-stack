@@ -22416,7 +22416,7 @@ toutes les autres entrées.
 - **Coût** : aucun de plus. **Menaces** : inchangées (§ 326).
 - **Tests** : `TestEtatReseauxBlocage`, `TestNomsReseaux`.
 
-## 328. Liste de blocage : recherche, hébergeurs, SSH, scripts, courbe (demande du 24/12) **[À valider]**
+## 328. Liste de blocage : recherche, hébergeurs, SSH, scripts, courbe (demande du 24/12) **[Validé le 24/12]**
 
 - **Chercher une adresse** : bloquée ou non, par quelle plage, jusqu'à quand, par
   qui, ou pourquoi elle est protégée. Boutons pour bloquer ou débloquer.

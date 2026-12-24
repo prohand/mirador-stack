@@ -4640,7 +4640,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Base demandée 1 min après le démarrage au lieu de 5 à 6, et la page dit pourquoi
   les noms manquent. Pas de coût de plus.
 
-## Liste de blocage : recherche, hébergeurs, SSH, scripts, courbe (SPEC § 328) **[À valider]**
+## Liste de blocage : recherche, hébergeurs, SSH, scripts, courbe (SPEC § 328) **[Validé le 24/12]**
 
 - Recherche d'une adresse, adresses rangées par hébergeur, connexions SSH ratées
   proposées, scripts trop vieux signalés, paquets bloqués par jour sur 30 jours.
