@@ -22601,12 +22601,21 @@ toutes les autres entrées.
 - **Tests** : `TestSanteMemoireConteneur`, `TestSanteAutresServices`,
   `TestSanteLignesReleves`, `TestSanteNetFlowResumesRefuses`, `TestLireMemoireConteneur`.
 
-## 336. Santé de mirador : qui lit les flux bloqués (retour du 24/12) **[À valider]**
+## 336. Santé de mirador : script de blocage et lecture des flux bloqués (retour du 24/12) **[À valider]**
 
-- **Constat** : la page ne montrait que le total des flux bloqués reçus par le serveur.
+- **Demande** : voir sur la page le programme qui met à jour la liste de blocage sur
+  chaque VPS (`mirador-blocage`). La page n'en montrait qu'un nombre de lecteurs, sur
+  la ligne « Liste de blocage » du serveur.
+- **Carte Agents** : ligne « mirador-blocage (liste de blocage) » : noms des VPS,
+  liste à jour, lecture la plus ancienne, paquets bloqués en 7 jours.
+  - À regarder : un script qui ne lit plus la liste (3 h, comme l'alerte
+    ListeBlocagePlusLue), ou trop vieux, à réinstaller.
+  - Un VPS arrêté pour de bon se retire avec « Ne plus suivre » (Liste de blocage).
+  - La ligne du serveur ne signale plus que les autres lecteurs (OPNsense…).
+- **Ajouté en plus** : la page ne montrait que le total des flux bloqués reçus par le serveur.
   On ne voyait pas si les agents (iptables, nftables) et le collecteur (OPNsense)
   continuaient à les lire.
-- **Carte Agents** : ligne « Flux bloqués (iptables, nftables) » : machines qui ont
+- **Carte Agents, lecture** : ligne « Flux bloqués (iptables, nftables) » : machines qui ont
   envoyé des blocages en 24 h, nombre de blocages, machines sans règle de
   journalisation.
 - **Carte d'un collecteur** : ligne « Flux bloqués (OPNsense) » : blocages comptés en
@@ -22621,4 +22630,5 @@ toutes les autres entrées.
   pare-feu et 500 000 lignes.
 - **Menaces** : lecture seule, aucune commande vers les machines. Un agent volé peut
   envoyer de faux blocages en son nom, comme avant ; il ne change que sa propre ligne.
-- **Tests** : `TestVus`, `TestSanteFluxAgents`, `TestSanteFluxCollecteur`.
+  Le nom et le compte d'un script sont dits par le VPS, à titre indicatif (§ 326).
+- **Tests** : `TestSanteScriptBlocage`, `TestVus`, `TestSanteFluxAgents`, `TestSanteFluxCollecteur`.

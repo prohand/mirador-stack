@@ -1020,6 +1020,15 @@ func fluxDemo(t *testing.T, s *Serveur) {
 	}
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('flux.blocage.hetrix', ?, ?, 'demo')`,
 		fmt.Sprintf(`{"le":%d,"ips":[%s]}`, time.Now().Unix(), strings.Join(sondes, ",")), time.Now().Unix())
+	// Liste de blocage publiée et scripts des VPS (SPEC § 336) : celui de vps-mail est trop vieux.
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('flux.blocage', ?, ?, 'demo')`,
+		fmt.Sprintf(`{"actif":true,"min_pare_feux":2,"min_blocages":500,"min_ssh":20,"jours":7,"hetrix":true,"jeton":"%064d"}`, 0), now.Unix())
+	lecteur := func(nom string, le time.Time, version, bloques int) string {
+		return fmt.Sprintf(`"%s":{"nom":"%s","ip":"198.51.100.7","premiere":%d,"le":%d,"n":600,"version":%d,"paquets":{"%s":%d}}`,
+			nom, nom, le.Add(-150*time.Hour).Unix(), le.Unix(), version, le.UTC().Format(time.DateOnly), bloques)
+	}
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('flux.blocage.lecteurs', ?, ?, 'demo')`,
+		"{"+lecteur("vps-web", now.Add(-4*time.Minute), 3, 1840)+","+lecteur("vps-mail", now.Add(-11*time.Minute), 1, 0)+"}", now.Unix())
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('parefeu', ?, ?, 'demo')`,
 		`{"fw":{"lecture":"auto","entrants":true,"sortants":true},"vps-web":{"lecture":"auto","entrants":true,"sortants":true,"garder_lignes":true},`+
 			`"nas-backup":{"lecture":"non","entrants":true}}`, now.Unix())

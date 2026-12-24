@@ -80,6 +80,53 @@ func (c *Console) ligneFluxAgents(ctx context.Context, agents []flotte.InfoMachi
 	return l
 }
 
+// ligneScriptBlocage : mirador-blocage, le script qui met à jour la liste de
+// blocage dans nftables sur chaque VPS. Connu par ses lectures : mirador ne
+// l'installe pas et ne lui parle jamais.
+func (c *Console) ligneScriptBlocage(ctx context.Context, t time.Time) ligneSante {
+	l := ligneSante{Etat: "eteint", Icone: "telechargement", Nom: "mirador-blocage (liste de blocage)", Sous: "script pas installé",
+		Lien: "/blocked-flows?vue=blocage", LienTexte: "Voir", Zone: "lan"}
+	if !c.lireBlocage(ctx).Actif {
+		l.Sous = "liste de blocage pas publiée"
+		return l
+	}
+	var noms, retards, anciens []string
+	paquets, vieille := 0, t.Unix()
+	for _, x := range c.lecteursVus(ctx, nil, t) {
+		if !x.Script || x.Essai && x.Nom == "" { // curl lancé une fois à la main
+			continue
+		}
+		nom := premierTexte(x.Nom, x.IP)
+		noms = append(noms, nom)
+		paquets, vieille = paquets+x.Paquets, min(vieille, x.Le)
+		switch {
+		case x.Retard:
+			retards = append(retards, nom)
+		case x.Ancien:
+			anciens = append(anciens, nom)
+		}
+	}
+	if len(noms) == 0 {
+		return l
+	}
+	sort.Strings(noms)
+	sort.Strings(retards)
+	sort.Strings(anciens)
+	l.Etat, l.Root = "ok", true
+	l.RootAide = "Tourne en root toutes les 15 min : lit la liste, puis remplace sa table nftables, rien d'autre"
+	l.Sous = "met à jour nftables toutes les 15 min · " + resumeNoms(noms)
+	switch {
+	case len(retards) > 0:
+		l.Etat, l.Alerte = "attention", "liste plus mise à jour sur : "+resumeNoms(retards)
+	case len(anciens) > 0:
+		l.Etat, l.Alerte = "attention", "script trop vieux, à réinstaller sur : "+resumeNoms(anciens)
+	}
+	l.Chiffres = []chiffreSante{{strconv.Itoa(len(noms)-len(retards)) + " / " + strconv.Itoa(len(noms)), "liste à jour"},
+		{dureeLisible(t.Sub(time.Unix(vieille, 0))), "lecture la plus ancienne"},
+		{nombreCourt(float64(paquets)), "paquets bloqués 7 j"}}
+	return l
+}
+
 // ligneFluxCollecteur : blocages d'OPNsense comptés par ce collecteur.
 func (c *Console) ligneFluxCollecteur(ctx context.Context, m flotte.InfoMachine, t time.Time) ligneSante {
 	l := ligneSante{Etat: "eteint", Icone: "mur", Nom: "Flux bloqués (OPNsense)", Sous: "aucune ligne filterlog reçue",

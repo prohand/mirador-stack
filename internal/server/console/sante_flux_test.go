@@ -13,6 +13,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/tsdb"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/base"
@@ -127,4 +128,69 @@ func TestSanteFluxCollecteur(t *testing.T) {
 	if l := b.c.ligneFluxCollecteur(ctx, m, fin); l.Etat != "eteint" {
 		t.Errorf("collecteur muet : %+v", l)
 	}
+}
+
+// Script mirador-blocage des VPS (SPEC § 336) : sa propre ligne, et pas
+// signalé une seconde fois sur la ligne « Liste de blocage » du serveur.
+func TestSanteScriptBlocage(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	m := b.h.maintenant()
+	if l := b.c.ligneScriptBlocage(ctx, m); l.Etat != "eteint" || !strings.Contains(l.Sous, "pas publiée") {
+		t.Errorf("liste pas publiée : %+v", l)
+	}
+	r := blocageDefaut()
+	r.Actif = true
+	_, r.Jeton, _ = nouveauJetonBlocage()
+	if err := b.c.ecrireBlocage(ctx, r, "test", "test", "", m); err != nil {
+		t.Fatal(err)
+	}
+	b.c.chargerLecteurs(ctx, m.Add(-24*time.Hour)) // serveur en marche depuis la veille
+	ip := func(n string) netip.Addr { return netip.MustParseAddr("198.51.100." + n) }
+	b.c.noterLecture(ctx, "", ip("9"), 0, 1, m) // curl à la main
+	for k := 8; k >= 0; k-- {                   // OPNsense et deux scripts, toutes les 15 min
+		b.c.noterLecture(ctx, "", ip("1"), 0, 0, m.Add(-time.Duration(k)*15*time.Minute-10*time.Hour))
+	}
+	if l := b.c.ligneScriptBlocage(ctx, m); l.Etat != "eteint" || !strings.Contains(l.Sous, "pas installé") {
+		t.Errorf("aucun script : %+v", l)
+	}
+	for k := 8; k >= 0; k-- {
+		b.c.noterLecture(ctx, "vps1", ip("4"), 10, versionNecessaire, m.Add(-time.Duration(k)*15*time.Minute-5*time.Minute))
+		b.c.noterLecture(ctx, "vps2", ip("5"), 0, versionNecessaire, m.Add(-time.Duration(k)*15*time.Minute))
+	}
+	l := b.c.ligneScriptBlocage(ctx, m)
+	if l.Etat != "ok" || !l.Root || !strings.HasSuffix(l.Sous, "vps1 · vps2") || l.Chiffres[0].Valeur != "2 / 2" || l.Chiffres[1].Valeur != "5 min" || l.Chiffres[2].Valeur != "90" {
+		t.Errorf("à jour : %+v", l)
+	}
+	// vps2 s'arrête : signalé ici, pas sur la ligne du serveur, qui garde OPNsense.
+	for k := 1; k <= 16; k++ {
+		b.c.noterLecture(ctx, "vps1", ip("4"), 0, versionNecessaire, m.Add(time.Duration(k)*15*time.Minute))
+	}
+	m = m.Add(4 * time.Hour)
+	if l := b.c.ligneScriptBlocage(ctx, m); l.Etat != "attention" || !strings.HasSuffix(l.Alerte, " : vps2") || l.Chiffres[0].Valeur != "1 / 2" {
+		t.Errorf("vps2 arrêté : %+v", l)
+	}
+	if l := b.c.ligneListeBlocage(ctx, m); l.Etat != "attention" || !strings.HasSuffix(l.Alerte, " : 198.51.100.1") {
+		t.Errorf("ligne du serveur : %+v", l)
+	}
+	// Script trop vieux.
+	for k := 0; k <= 8; k++ {
+		b.c.noterLecture(ctx, "vps2", ip("5"), 0, versionNecessaire-1, m)
+	}
+	if l := b.c.ligneScriptBlocage(ctx, m); l.Etat != "attention" || !strings.Contains(l.Alerte, "trop vieux") {
+		t.Errorf("vieux script : %+v", l)
+	}
+	d := b.c.calculerSante(ctx, m)
+	traduireSante(i18n.EN, &d)
+	for _, k := range d.Cartes {
+		for _, l := range k.Lignes {
+			if strings.HasPrefix(l.Nom, "mirador-blocage") {
+				if l.Nom != "mirador-blocage (blocklist)" || !strings.HasPrefix(l.Alerte, "script too old") || !strings.HasPrefix(l.RootAide, "Runs as root") {
+					t.Errorf("anglais : %+v", l)
+				}
+				return
+			}
+		}
+	}
+	t.Error("ligne absente de la page")
 }

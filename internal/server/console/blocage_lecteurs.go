@@ -223,6 +223,7 @@ type lecteurVu struct {
 	Paquets       int  // bloqués sur 7 jours
 	Compte        bool // le script envoie son compte
 	Ancien        bool // script à remettre à jour
+	Script        bool // mirador-blocage ; sinon autre lecteur (OPNsense…)
 	Jours         []barreJour
 }
 
@@ -232,7 +233,7 @@ func (c *Console) lecteursVus(ctx context.Context, machines []adresseConnue, t t
 	var out []lecteurVu
 	for k, x := range c.chargerLecteurs(ctx, t) {
 		v := lecteurVu{Cle: k, Nom: x.Nom, IP: x.IP, Le: x.Le, Essai: !x.habituel(), Retard: x.retard(t, c.lecteursBlocage.demarre),
-			Paquets: int(x.semaine(t)), Compte: x.Nom != "",
+			Paquets: int(x.semaine(t)), Compte: x.Nom != "", Script: x.Nom != "" || x.Version > 0,
 			Ancien: x.habituel() && x.Version > 0 && x.Version < versionNecessaire, Jours: barresJours(x.Paquets, t)}
 		if a, err := netip.ParseAddr(x.IP); err == nil && v.Nom == "" {
 			var noms []string

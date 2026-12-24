@@ -26,7 +26,7 @@ services, à regarder, root) sont dans les onglets ; les quatre cases, dans l'en
 {{/* Une ligne de service. Pastille d'état seulement hors « en marche » (l'icône verte le dit déjà, SPEC § 270). */}}
 {{define "ligne-sante"}}<div class="l {{.Etat}}" id="{{.Ancre}}" data-groupes="{{.Groupes}}">
 <span class="puce {{if eq .Etat "ok"}}vert{{else if eq .Etat "erreur"}}rouge{{else if eq .Etat "attention"}}orange{{else}}gris{{end}}" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span>
-<div class="e"><b>{{.Nom}}</b>{{with .Version}} <code>{{.}}</code>{{end}}{{if .Root}} <span class="pastille root" title="{{if .RootTexte}}{{t "Seul l'assistant tourne en root, sans réseau"}}{{else}}{{t "Tourne en root, sans réseau"}}{{end}}">{{if .RootTexte}}{{.RootTexte}}{{else}}{{t "root"}}{{end}}</span>{{end}}{{if and (ne .Etat "ok") (ne .Etat "eteint")}} <span class="pastille {{.Etat}}">{{t .TexteEtat}}</span>{{end}}
+<div class="e"><b>{{.Nom}}</b>{{with .Version}} <code>{{.}}</code>{{end}}{{if .Root}} <span class="pastille root" title="{{if .RootAide}}{{.RootAide}}{{else if .RootTexte}}{{t "Seul l'assistant tourne en root, sans réseau"}}{{else}}{{t "Tourne en root, sans réseau"}}{{end}}">{{if .RootTexte}}{{.RootTexte}}{{else}}{{t "root"}}{{end}}</span>{{end}}{{if and (ne .Etat "ok") (ne .Etat "eteint")}} <span class="pastille {{.Etat}}">{{t .TexteEtat}}</span>{{end}}
 <small>{{if .Alerte}}<strong>{{.Alerte}}</strong>{{if .Sous}} · {{end}}{{end}}{{.Sous}}</small></div>
 {{if .Chiffres}}<div class="chiffres-sante">{{range .Chiffres}}<span><b>{{.Valeur}}</b><small>{{.Legende}}</small></span>{{end}}</div>{{end}}
 {{if .Lien}}<a class="voir-sante" href="{{.Lien}}">{{.LienTexte}} ›</a>{{end}}</div>{{end}}

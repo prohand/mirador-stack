@@ -136,7 +136,7 @@ func (c *Console) ligneListeBlocage(ctx context.Context, t time.Time) ligneSante
 			continue
 		}
 		lecteurs++
-		if x.Retard {
+		if x.Retard && !x.Script { // les scripts ont leur ligne (ligneScriptBlocage)
 			retards = append(retards, premierTexte(x.Nom, x.IP))
 		}
 	}
