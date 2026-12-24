@@ -4606,12 +4606,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Demande un nouveau serveur, puis de relancer le script sur les VPS qui l'ont déjà.
 - RAM, CPU et disque du serveur : inchangés (script lancé sur les VPS seulement).
 
-## Listes d'adresses : une par ligne (SPEC § 322) **[À valider]**
+## Listes d'adresses : une par ligne (SPEC § 322) **[Validé le 24/12]**
 
 - « Jamais bloquées » accepte une adresse par ligne, comme l'écran le dit.
 - Demande un nouveau serveur. RAM, CPU et disque : inchangés.
 
-## « Liste de blocage » : son onglet, plus simple (SPEC § 323) **[À valider]**
+## « Liste de blocage » : son onglet, plus simple (SPEC § 323) **[Validé le 24/12]**
 
 - Onglet à part, à côté de « Mon réseau ». Mise en place guidée, « C'est à moi », qui lit la liste, adresses publiées et
   déjà protégées, erreurs ligne par ligne.

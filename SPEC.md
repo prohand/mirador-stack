@@ -22303,7 +22303,7 @@ toutes les autres entrées.
 - **Tests** : `TestScriptBlocageChaines` ; essai réel avec trois réseaux simulés et
   une redirection de port comme celle de Docker.
 
-## 322. Listes d'adresses : une par ligne (retour du 24/12) **[À valider]**
+## 322. Listes d'adresses : une par ligne (retour du 24/12) **[Validé le 24/12]**
 
 - « Jamais bloquées » annonçait une adresse par ligne, mais seules les virgules
   étaient lues : la liste était refusée à l'enregistrement.
@@ -22316,7 +22316,7 @@ toutes les autres entrées.
 - **Menaces** : adresse de l'utilisateur bloquée parce que sa liste n'est pas lue.
 - **Tests** : `TestLireIPs`, `TestListeBlocage`.
 
-## 323. « Liste de blocage » : son onglet, plus simple (demande du 24/12) **[À valider]**
+## 323. « Liste de blocage » : son onglet, plus simple (demande du 24/12) **[Validé le 24/12]**
 
 - **Onglet à part** dans Flux bloqués, à côté de « Mon réseau » (avant : en bas
   de « Mon réseau »).
