@@ -138,6 +138,7 @@
   "CSV (tableur)": "CSV (spreadsheet)",
   "CT": "CT",
   "CT %s sur %s": "CT %s on %s",
+  "Trop de lignes pour tout compter : compté depuis le %s (affiner les filtres ou la période).": "Too many lines to count them all: counted since %s (narrow the filters or the period).",
   "Calculé sur les %d lignes les plus récentes (résultat partiel : affiner les filtres ou la période).": "Computed on the %d most recent lines (partial result: narrow the filters or the period).",
   "Canaux": "Channels",
   "Carte du monde": "World map",

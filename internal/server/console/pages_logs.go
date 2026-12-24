@@ -22,6 +22,7 @@ func (c *Console) routesLogs() {
 	c.mux.HandleFunc("GET /logs", c.limite(avecPlace(c.placesPages, c.pageLogs)))
 	c.mux.HandleFunc("GET /logs/live", c.limite(avecPlace(c.placesPages, c.logsDirect)))
 	c.mux.HandleFunc("GET /logs/stream", c.limite(c.logsFlux)) // logs en direct poussés (SPEC § 99)
+	c.mux.HandleFunc("GET /data/log-histogram", c.limite(avecPlace(c.placesPages, c.histogrammeLogs)))
 	c.mux.HandleFunc("GET /logs/export", c.limite(avecPlace(c.placesExport, c.logsExport)))
 	c.mux.HandleFunc("POST /logs/searches", c.lecture(c.postRechercheLogs))
 }
@@ -103,34 +104,42 @@ const (
 	octetsDirect = 1 << 20  // mode direct : 200 lignes de 5 Kio
 )
 
-// chercherLogsOctets : chercherLogs avec sa propre limite de mémoire.
-func (c *Console) chercherLogsOctets(ctx context.Context, r journaux.Requete, octets int) (journaux.Resultat, error) {
-	if compte := alertes.CompteDe(ctx); compte != 0 { // 2 au plus par compte (SPEC § 317)
-		liberer, ok := c.placesRecherche.prendre(ctx, compte, attentePlace)
-		if !ok {
-			return journaux.Resultat{}, errors.New("serveur occupé par d'autres recherches : réessayer")
+// preparerRecherche : prend une place de recherche et adapte la requête au
+// périmètre du compte et aux machines renommées. liberer est à appeler à la fin,
+// même en cas d'erreur ; vide : rien à voir pour ce compte.
+func (c *Console) preparerRecherche(ctx context.Context, r journaux.Requete) (_ journaux.Requete, anciens map[string]string, liberer func(), vide bool, _ error) {
+	var fins []func()
+	liberer = func() {
+		for _, f := range fins {
+			f()
 		}
-		defer liberer()
+	}
+	if compte := alertes.CompteDe(ctx); compte != 0 { // 2 au plus par compte (SPEC § 317)
+		rendre, ok := c.placesRecherche.prendre(ctx, compte, attentePlace)
+		if !ok {
+			return r, nil, liberer, false, errors.New("serveur occupé par d'autres recherches : réessayer")
+		}
+		fins = append(fins, rendre)
 	}
 	select {
 	case c.recherches <- struct{}{}:
 	case <-time.After(5 * time.Second):
-		return journaux.Resultat{}, errors.New("serveur occupé par d'autres recherches : réessayer")
+		return r, nil, liberer, false, errors.New("serveur occupé par d'autres recherches : réessayer")
 	case <-ctx.Done():
-		return journaux.Resultat{}, ctx.Err()
+		return r, nil, liberer, false, ctx.Err()
 	}
-	defer func() { <-c.recherches }()
+	fins = append(fins, func() { <-c.recherches })
 	// Compte limité (SPEC § 176) : seulement les lignes des machines de son
 	// périmètre (et de leurs anciens noms), quelle que soit la recherche.
 	if p := perimetreDe(ctx); p != nil {
 		var ok bool
 		if r, ok = c.requetePerimetre(r, p); !ok {
-			return journaux.Resultat{}, nil
+			return r, nil, liberer, true, nil
 		}
 	}
 	// Machines renommées : l'historique de l'ancien nom est rattaché au
 	// nouveau (filtre élargi, nom affiché remplacé ; SPEC § 18.23).
-	anciens := c.anciensNoms()
+	anciens = c.anciensNoms()
 	if h := r.Champs["host"]; h != "" && len(anciens) > 0 {
 		for vieux, actuel := range anciens {
 			if actuel == h {
@@ -140,6 +149,32 @@ func (c *Console) chercherLogsOctets(ctx context.Context, r journaux.Requete, oc
 				r.Variantes["host"] = append(r.Variantes["host"], vieux)
 			}
 		}
+	}
+	return r, anciens, liberer, false, nil
+}
+
+// compterLogs : lignes par tranche sur toute la période, sans les garder
+// (histogramme de la page Logs, SPEC § 334).
+func (c *Console) compterLogs(ctx context.Context, r journaux.Requete) (journaux.Comptage, error) {
+	r, _, liberer, vide, err := c.preparerRecherche(ctx, r)
+	defer liberer()
+	if err != nil || vide {
+		return journaux.Comptage{Tranches: make([][3]int, histoBarres), Depuis: r.Debut, Complet: true}, err
+	}
+	lim := journaux.LimitesRechercheDefaut()
+	lim.Duree = dureeComptage
+	return c.opt.Logs.Compter(ctx, r, lim, histoBarres, rangGravite)
+}
+
+// dureeComptage : temps de calcul au plus (0,45 s mesuré pour 1,4 million de lignes).
+const dureeComptage = 3 * time.Second
+
+// chercherLogsOctets : chercherLogs avec sa propre limite de mémoire.
+func (c *Console) chercherLogsOctets(ctx context.Context, r journaux.Requete, octets int) (journaux.Resultat, error) {
+	r, anciens, liberer, vide, err := c.preparerRecherche(ctx, r)
+	defer liberer()
+	if err != nil || vide {
+		return journaux.Resultat{}, err
 	}
 	lim := journaux.LimitesRechercheDefaut()
 	lim.MaxOctets = octets

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
+	"net/http"
 	"net/url"
 	"regexp"
 	"sort"
@@ -317,7 +318,8 @@ type donneesLogs struct {
 	BlocsLus      int
 	Duree         time.Duration
 	DureeTexte    string // « 14 ms », « 1,2 s »
-	Histo         histogramme
+	Histo         carteHisto
+	Suite         template.URL // adresse du compte de toute la période ; vide : déjà complet
 	Groupes       []groupeLogs
 	Tris          []triGroupes
 	Apprentissage bool // registre des motifs de moins de 7 jours : pas encore de « nouveau »
@@ -714,18 +716,19 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 			d.Avertis++
 		}
 	}
-	// Nombres des filtres d'un clic (connus seulement pour le niveau en cours et ceux qu'il contient).
-	if len(d.FiltresNiveau) == 3 {
-		switch v.Get("level") {
-		case "":
-			d.FiltresNiveau[0].N, d.FiltresNiveau[1].N, d.FiltresNiveau[2].N = d.NbTrouvees, d.Erreurs+d.Avertis, d.Erreurs
-		case "warning+":
-			d.FiltresNiveau[1].N, d.FiltresNiveau[2].N = d.NbTrouvees, d.Erreurs
-		case "err+":
-			d.FiltresNiveau[2].N = d.NbTrouvees
+	for i, n := range nombresNiveaux(v.Get("level"), d.NbTrouvees, d.Avertis, d.Erreurs) {
+		if i < len(d.FiltresNiveau) {
+			d.FiltresNiveau[i].N = n
 		}
 	}
-	d.Histo = calculerHistogrammeL(q.l, ls, r.Debut, r.Fin, fuseau.Load())
+	d.Histo = carteHisto{Nb: d.NbTrouvees, Avertis: d.Avertis, Erreurs: d.Erreurs, Plus: res.Tronque, DureeTexte: d.DureeTexte, BlocsLus: res.BlocsLus,
+		Dessin: calculerHistogrammeL(q.l, ls, r.Debut, r.Fin, fuseau.Load())}
+	if res.Tronque {
+		d.Histo.Partiel = d.NbTrouvees
+		if d.Motif == "" { // un motif est cherché dans les lignes lues seulement
+			d.Suite = "/data/log-histogram?" + d.Requete
+		}
+	}
 	if d.Vue == "groupes" {
 		reg := c.opt.Motifs
 		if perimetreDe(q.r.Context()) != nil {
@@ -743,6 +746,70 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 		d.LienPlusAncien = lienLogsAvec(v, func(w url.Values) { w.Set("avant", strconv.FormatInt(plusAncienne, 10)) })
 	}
 	return nil
+}
+
+// carteHisto : carte « Lignes trouvées dans le temps » (gabarit « logs-histo »).
+type carteHisto struct {
+	Nb, Avertis, Erreurs int
+	Plus                 bool   // il y en a d'autres
+	DureeTexte           string // recherche de la page ; vide pour le compte complet
+	BlocsLus             int
+	Partiel              int    // compté sur ce nombre de lignes seulement (0 : non)
+	Depuis               string // compté depuis cette heure seulement (vide : tout)
+	Niveaux              string // nombres des filtres de niveau, pour la page
+	Dessin               histogramme
+}
+
+// nombresNiveaux : nombres des filtres d'un clic « Tout », « Avertissements et
+// erreurs », « Erreurs » (-1 : pas connu avec le niveau en cours).
+func nombresNiveaux(niveau string, nb, avertis, erreurs int) [3]int {
+	switch niveau {
+	case "":
+		return [3]int{nb, erreurs + avertis, erreurs}
+	case "warning+":
+		return [3]int{-1, nb, erreurs}
+	case "err+":
+		return [3]int{-1, -1, nb}
+	}
+	return [3]int{-1, -1, -1}
+}
+
+// histogrammeLogs : la même carte, comptée sur toute la période (SPEC § 334).
+// Demandée par la page une fois affichée, quand la recherche s'est arrêtée aux
+// lignes les plus récentes.
+func (c *Console) histogrammeLogs(q *req) {
+	v := parametresLogs(q.r.URL.Query())
+	f, err := lireFiltresLogs(v, q.t)
+	if err != nil || c.opt.Logs == nil || v.Get("motif") != "" {
+		q.w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	r := f.requete(0)
+	n, err := c.compterLogs(q.r.Context(), r)
+	if err != nil {
+		q.w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	d := carteHisto{Plus: !n.Complet, Dessin: dessinerHistogramme(q.l, n.Tranches, r.Debut, r.Fin, fuseau.Load())}
+	for _, x := range n.Tranches {
+		d.Nb, d.Avertis, d.Erreurs = d.Nb+x[0]+x[1]+x[2], d.Avertis+x[1], d.Erreurs+x[2]
+	}
+	if !n.Complet {
+		d.Depuis = time.UnixMilli(n.Depuis).In(fuseau.Load()).Format("02/01 15:04")
+	}
+	var ns []string
+	for _, x := range nombresNiveaux(v.Get("level"), d.Nb, d.Avertis, d.Erreurs) {
+		t := ""
+		if x >= 0 {
+			t = nombreLisible(x)
+			if d.Plus {
+				t += "+"
+			}
+		}
+		ns = append(ns, t)
+	}
+	d.Niveaux = strings.Join(ns, "|")
+	c.gab(q.l).executer(q.w, http.StatusOK, "logs-histo-fragment", Page{D: d})
 }
 
 // pageDeLogs : limite lignes au plus, sans couper au milieu d'un horodatage.

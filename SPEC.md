@@ -22544,3 +22544,28 @@ toutes les autres entrées.
 - **Menaces** : noms de conteneurs échappés dans les requêtes et dans la page ; un
   compte limité ne lit que ses machines, comme avant.
 - **Tests** : `TestAlerteMemoireConteneur`, `TestConteneurDeLAlerte`.
+
+## 334. Logs : histogramme de toute la période (retour du 24/12) **[À valider]**
+
+- **Constat** : sur 24 h, tout le graphique « Lignes trouvées dans le temps » tenait
+  dans la dernière barre. La page s'arrête aux 2 000 lignes les plus récentes, et le
+  graphique ne comptait que celles-là : quelques minutes sur un parc bavard.
+- **Changement** : la page s'affiche comme avant, puis demande au serveur le compte
+  de toute la période, avec les mêmes filtres. Le graphique, le nombre de lignes,
+  d'erreurs et d'avertissements et les boutons de niveau sont alors exacts.
+  - Rien n'est demandé quand la page a déjà tout lu.
+  - Comptage arrêté au bout de 3 s : la carte dit depuis quelle heure tout est
+    compté.
+  - En cas d'échec, le premier graphique reste, avec son explication.
+  - Les lignes affichées et les messages regroupés portent toujours sur les lignes
+    les plus récentes.
+- **Coût** : **0,45 s** d'un cœur et 9,6 Mo passagers pour 1,38 million de lignes
+  (24 h simulées, 980 blocs, 37 Mo lus). Un bloc à la fois, mêmes tampons pour tous,
+  aucune ligne gardée. Avec un « texte exact » : 0,8 s. Rien quand la page est fermée.
+- **Écarté** : compter à la réception, par minute et par niveau. Cela prendrait de la
+  mémoire en permanence et ne suivrait pas les filtres.
+- **Menaces** : adresse réservée aux comptes connectés, mêmes limites que la page
+  (places par compte, recherches en même temps), arrêtée si la page est quittée. Un
+  compte limité ne compte que ses machines.
+- **Tests** : `TestCompterCommeChercher` (mêmes nombres que la recherche, 8 jeux de
+  filtres), `TestCompterCoupe`, `TestHistogrammeLogsTouteLaPeriode`, périmètre.

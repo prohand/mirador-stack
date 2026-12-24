@@ -87,48 +87,16 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 	defer annuler()
 
 	filtre := nouveauFiltre(r)
-	// Index lu et fichiers ouverts sans remplacement possible entre les
-	// deux (effacement, revue du 17/12 : faux « blocs abîmés »).
-	m.muRemplace.RLock()
-	candidats, enCours := m.candidats(r)
-	filtre.masques = m.copieMasques()
-	for h, le := range r.Depuis {
-		if filtre.masques == nil {
-			filtre.masques = make(map[string]int64, len(r.Depuis))
-		}
-		filtre.masques[h] = max(filtre.masques[h], le)
+	candidats, enCours, fds, fermer, err := m.ouvrirBlocs(r, filtre)
+	defer fermer()
+	if err != nil {
+		return res, err
 	}
 	// Le bloc pas encore écrit est cherché aussi (logs des 30 dernières secondes).
 	for i := range enCours {
 		if filtre.garde(&enCours[i]) {
 			res.Lignes = append(res.Lignes, enCours[i])
 		}
-	}
-
-	fds := map[string]*os.File{}
-	defer func() {
-		for _, f := range fds {
-			_ = f.Close()
-		}
-	}()
-	err := func() error {
-		defer m.muRemplace.RUnlock()
-		for _, c := range candidats {
-			if _, ok := fds[c.chemin]; !ok {
-				f, err := os.Open(c.chemin) // #nosec G304 -- chemin de l'index
-				if err != nil {
-					if errors.Is(err, os.ErrNotExist) {
-						continue // purgé entre-temps
-					}
-					return err
-				}
-				fds[c.chemin] = f
-			}
-		}
-		return nil
-	}()
-	if err != nil {
-		return res, err
 	}
 
 	pas := max(1, lim.Travailleurs) * 2
@@ -234,6 +202,43 @@ func garderOctets(res *Resultat, max int) bool {
 		res.Tronque, res.TropLourd, res.plancher = true, true, res.Lignes[n-1].T
 	}
 	return res.TropLourd
+}
+
+// ouvrirBlocs : blocs de la période, lignes pas encore écrites et fichiers
+// ouverts ; règle aussi les lignes cachées du filtre. fermer est à appeler à la
+// fin, même en cas d'erreur.
+func (m *Moteur) ouvrirBlocs(r Requete, filtre *filtre) (cs []candidat, enCours []stockage.Ligne, fds map[string]*os.File, fermer func(), err error) {
+	fds = map[string]*os.File{}
+	fermer = func() {
+		for _, f := range fds {
+			_ = f.Close()
+		}
+	}
+	// Index lu et fichiers ouverts sans remplacement possible entre les
+	// deux (effacement, revue du 17/12 : faux « blocs abîmés »).
+	m.muRemplace.RLock()
+	defer m.muRemplace.RUnlock()
+	cs, enCours = m.candidats(r)
+	filtre.masques = m.copieMasques()
+	for h, le := range r.Depuis {
+		if filtre.masques == nil {
+			filtre.masques = make(map[string]int64, len(r.Depuis))
+		}
+		filtre.masques[h] = max(filtre.masques[h], le)
+	}
+	for _, c := range cs {
+		if _, ok := fds[c.chemin]; !ok {
+			f, err := os.Open(c.chemin) // #nosec G304 -- chemin de l'index
+			if err != nil {
+				if errors.Is(err, os.ErrNotExist) {
+					continue // purgé entre-temps
+				}
+				return cs, enCours, fds, fermer, err
+			}
+			fds[c.chemin] = f
+		}
+	}
+	return cs, enCours, fds, fermer, nil
 }
 
 // candidats : blocs (et lignes en attente) qui recoupent la période, du plus

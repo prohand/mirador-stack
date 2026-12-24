@@ -36,8 +36,8 @@
   });
 
   // Zoom : glisser sur l'histogramme choisit une période (de, a).
-  var svg = document.querySelector("[data-zoom-logs]");
-  if (svg) {
+  function brancherZoom(svg) {
+    if (!svg) { return; }
     var debut = parseInt(svg.getAttribute("data-debut"), 10), fin = parseInt(svg.getAttribute("data-fin"), 10);
     var sel = svg.querySelector(".h-selection"), x0 = null;
     var pos = function (e) {
@@ -67,6 +67,27 @@
       q.delete("avant");
       window.location = "/logs?" + q.toString();
     });
+  }
+  brancherZoom(document.querySelector("[data-zoom-logs]"));
+
+  // Histogramme de toute la période (SPEC § 334) : la page n'a lu que les
+  // lignes les plus récentes, le serveur compte les autres une fois la page
+  // affichée. En cas d'échec, le premier dessin reste, avec son explication.
+  var carteHisto = document.querySelector("[data-histo-suite]");
+  if (carteHisto && window.fetch) {
+    carteHisto.setAttribute("aria-busy", "true");
+    fetch(carteHisto.getAttribute("data-histo-suite"), { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { if (!r.ok || r.redirected) { throw new Error(String(r.status)); } return r.text(); })
+      .then(function (html) {
+        carteHisto.innerHTML = html; // fragment du serveur (gabarit échappé)
+        brancherZoom(carteHisto.querySelector("[data-zoom-logs]"));
+        var tete = carteHisto.querySelector("[data-niveaux]");
+        var n = tete ? tete.getAttribute("data-niveaux").split("|").filter(Boolean) : [];
+        var cases = document.querySelectorAll("[data-nb-niveau] b");
+        if (n.length === cases.length) { cases.forEach(function (c, i) { c.textContent = n[i]; }); }
+      })
+      .catch(function () { /* premier dessin gardé */ })
+      .then(function () { carteHisto.removeAttribute("aria-busy"); });
   }
 
   // Mode direct (SPEC § 99) : les nouvelles lignes arrivent en haut du

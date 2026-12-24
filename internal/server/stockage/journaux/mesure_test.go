@@ -88,6 +88,23 @@ func TestMesureJournee(t *testing.T) {
 		t.Logf("%-34s : %4d lignes, %6.0f ms, %4d blocs lus, %4d sautés, tronqué %v",
 			c.nom, len(res.Lignes), float64(time.Since(d).Microseconds())/1000, res.BlocsLus, res.BlocsSautes, res.Tronque)
 	}
+	// Histogramme de toute la période (SPEC § 334).
+	for _, c := range cas[3:] {
+		var avant, apres runtime.MemStats
+		runtime.ReadMemStats(&avant)
+		d := time.Now()
+		res, err := m.Compter(ctx, c.r, LimitesRechercheDefaut(), 60, func(string) int { return 0 })
+		if err != nil {
+			t.Fatal(err)
+		}
+		runtime.ReadMemStats(&apres)
+		n := 0
+		for _, x := range res.Tranches {
+			n += x[0]
+		}
+		t.Logf("compter, %-25s : %d lignes, %6.0f ms, %.1f Mo alloués, complet %v", c.nom, n,
+			float64(time.Since(d).Microseconds())/1000, float64(apres.TotalAlloc-avant.TotalAlloc)/1e6, res.Complet)
+	}
 	_ = m.Fermer()
 	// Redémarrage : relecture de l'index.
 	d := time.Now()

@@ -19,7 +19,7 @@ import (
 // pagesLimite : pages ouvertes à ces comptes (routes « c.limite » en GET ;
 // TestPagesLimite vérifie que la liste suit les routes). « * » : un nom.
 var pagesLimite = []string{"/machines", "/machines/*", "/machines/*/detail/*", "/machines/*/live", "/data/chart",
-	"/alerts", "/alerts/*", "/fragments/alerts", "/logs", "/logs/live", "/logs/stream", "/logs/export",
+	"/alerts", "/alerts/*", "/fragments/alerts", "/logs", "/data/log-histogram", "/logs/live", "/logs/stream", "/logs/export",
 	"/account", "/account/oidc", cheminCompteursMenu}
 
 // pagesFermees : adresses fixes que « /machines/* » laisserait passer.
