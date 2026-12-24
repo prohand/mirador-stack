@@ -60,13 +60,14 @@ var resolveursPublics = map[netip.Addr]bool{
 // ReglageBlocage : réglage de la liste.
 type ReglageBlocage struct {
 	Actif       bool   `json:"actif"`
-	Auto        bool   `json:"auto"`          // publier sans confirmation (SPEC § 303)
-	MinPareFeux int    `json:"min_pare_feux"` // vue par N pare-feu ou plus
-	MinBlocages int    `json:"min_blocages"`  // ou bloquée N fois ou plus sur la période
-	MinSSH      int    `json:"min_ssh"`       // ou N connexions SSH ratées ou plus (0 : non, SPEC § 328)
-	Jours       int    `json:"jours"`         // période (1 à 7 : adresses gardées 7 jours)
-	Exclus      string `json:"exclus"`        // adresses ou préfixes jamais bloqués (un par ligne)
-	Jeton       string `json:"jeton"`         // empreinte SHA-256 (hex) ; vide : pas encore créé
+	Auto        bool   `json:"auto"`             // publier sans confirmation (SPEC § 303)
+	MinPareFeux int    `json:"min_pare_feux"`    // vue par N pare-feu ou plus
+	MinBlocages int    `json:"min_blocages"`     // ou bloquée N fois ou plus sur la période
+	MinSSH      int    `json:"min_ssh"`          // ou N connexions SSH ratées ou plus (0 : non, SPEC § 328)
+	Jours       int    `json:"jours"`            // période (1 à 7 : adresses gardées 7 jours)
+	Exclus      string `json:"exclus"`           // adresses ou préfixes jamais bloqués (un par ligne)
+	Hetrix      bool   `json:"hetrix,omitempty"` // sondes HetrixTools jamais bloquées (SPEC § 329)
+	Jeton       string `json:"jeton"`            // empreinte SHA-256 (hex) ; vide : pas encore créé
 	// Ajouts : adresses ajoutées à la main (page Trafic web › Requêtes HTTP,
 	// SPEC § 219.17), 7 jours chacune, 500 au plus.
 	Ajouts []AjoutBlocage `json:"ajouts,omitempty"`
@@ -356,6 +357,15 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 	}
 	prefixes = append(prefixes, exclus...)
 	prefixes = append(prefixes, c.securite.Load().prefixes()...)
+	if r.Hetrix {
+		l, err := c.hetrix(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range l.IPs {
+			prefixes = append(prefixes, netip.PrefixFrom(a, a.BitLen()))
+		}
+	}
 	if c.lecteur != nil {
 		es, err := c.instantParc(ctx, `max by (instance, adresse) (last_over_time(mirador_adresse_info[1h]))`, t)
 		if err != nil {
@@ -506,7 +516,7 @@ func (c *Console) postBlocage(q *req) {
 	case "reglages":
 		n := r
 		var errs []error
-		n.Actif, n.Auto = f.coche("actif"), f.coche("auto")
+		n.Actif, n.Auto, n.Hetrix = f.coche("actif"), f.coche("auto"), f.coche("hetrix")
 		n.MinPareFeux, n.MinBlocages, n.Jours = f.entier("min_pare_feux", &errs), f.entier("min_blocages", &errs), f.entier("jours", &errs)
 		if q.r.PostForm.Has("min_ssh") {
 			n.MinSSH = f.entier("min_ssh", &errs)
@@ -523,6 +533,9 @@ func (c *Console) postBlocage(q *req) {
 			}
 		}
 		err := c.ecrireBlocage(ctx, n, q.qui(), "blocage_reglages", q.ip.String(), q.t)
+		if err == nil && n.Actif && n.Hetrix && !(r.Actif && r.Hetrix) {
+			c.demanderHetrix()
+		}
 		ok := "liste de blocage désactivée"
 		if n.Actif {
 			ok = "liste de blocage enregistrée"

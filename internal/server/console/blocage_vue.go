@@ -66,7 +66,8 @@ type vueBlocage struct {
 	Recherche             *rechercheBlocage
 	Jours                 []barreJour
 	JoursTotal, JoursHaut int
-	Anciens               int // scripts à remettre à jour
+	Anciens               int        // scripts à remettre à jour
+	Hetrix                etatHetrix // SPEC § 329
 }
 
 // publieeVue : une adresse publiée. Par vide : publiée sans confirmation.
@@ -85,7 +86,7 @@ const maxPublieesVues = 500
 func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	ctx := q.r.Context()
 	r := c.lireBlocage(ctx)
-	v := &vueBlocage{R: r}
+	v := &vueBlocage{R: r, Hetrix: c.etatHetrix(ctx)}
 	v.Base, v.ParAgents = c.baseBlocage(q)
 	d.Blocage = v
 	if !r.Actif {

@@ -158,6 +158,7 @@ type Console struct {
 	// Liste de blocage (27/11) : lectures limitées, liste gardée 10 min.
 	lecturesBlocage limitePing
 	lecteursBlocage lecteursBlocage // qui lit la liste (SPEC § 323)
+	suiviHetrix     suiviHetrix     // sondes HetrixTools (SPEC § 329)
 	blocage         cacheBlocage
 	// statuts : limite des lectures de la page de statut publique (SPEC § 84).
 	statuts limitePing

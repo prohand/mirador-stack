@@ -328,6 +328,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
 			(&sondeur{s: s}).boucle, s.motifs.Boucle,
 			detChangements.Boucle,
+			s.console.BoucleHetrix, // sondes HetrixTools jamais bloquées (SPEC § 329)
 			func(ctx context.Context) { s.reseaux.Boucle(ctx, s.console.ReseauxActifs) },
 			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,
 			// Adresses IP (IPAM, SPEC § 158) : rien tant qu'il est désactivé.
