@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/web"
 )
 
@@ -70,6 +72,9 @@ type ReglageBlocage struct {
 	// Plages : réseaux confirmés, 7 jours chacun (SPEC § 325). À part : un
 	// serveur plus ancien ne les lit pas et garde le reste du réglage.
 	Plages []AjoutBlocage `json:"plages,omitempty"`
+	// Passees : blocages déjà confirmés, pour allonger ceux qui reviennent
+	// (SPEC § 326). Pas dans l'audit.
+	Passees map[string]PasseeBlocage `json:"passees,omitempty"`
 }
 
 // AjoutBlocage : une adresse ajoutée à la main à la liste de blocage.
@@ -79,11 +84,7 @@ type AjoutBlocage struct {
 	Par   string `json:"par"`   // compte qui l'a ajoutée
 }
 
-// Ajouts à la main : durée et nombre.
-const (
-	dureeAjoutBlocage = 7 * 24 * time.Hour
-	maxAjoutsBlocage  = 500
-)
+const maxAjoutsBlocage = 500 // adresses confirmées ou ajoutées à la main
 
 func blocageDefaut() ReglageBlocage {
 	return ReglageBlocage{MinPareFeux: 2, MinBlocages: 500, Jours: 7}
@@ -149,7 +150,7 @@ func (c *Console) ecrireBlocage(ctx context.Context, r ReglageBlocage, qui, acti
 		cleBlocage, string(brut), t.Unix(), qui); err != nil {
 		return err
 	}
-	r.Jeton = "" // jamais dans l'audit
+	r.Jeton, r.Passees = "", nil // jamais dans l'audit
 	audit, _ := json.Marshal(r)
 	if err := Auditer(ctx, tx, qui, action, "", "", string(audit), ip, t); err != nil {
 		return err
@@ -200,7 +201,10 @@ type adresseProposee struct {
 	// Machine : une machine dit que cette adresse est à elle, sans que le
 	// serveur l'ait vue s'en servir. Toujours à confirmer (SPEC § 319).
 	Machine string
-	Pays    string // code, pour l'affichage seulement
+	// Pour l'affichage seulement : pays (code), hébergeur, blocages passés.
+	Pays   string
+	Reseau geoip.Reseau
+	Deja   int
 }
 
 func (k *cacheBlocage) oublier() {
@@ -453,7 +457,7 @@ func (c *Console) ServirBlocage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "liste indisponible pour le moment", http.StatusServiceUnavailable)
 		return
 	}
-	c.lecteursBlocage.noter(web.AdresseClient(r), t)
+	c.noterLecteur(r, t)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte(lignesBlocage(liste, r.URL.Query().Get("plages") == "1")))
 }
@@ -491,6 +495,9 @@ func (c *Console) postBlocage(q *req) {
 		ok := "liste de blocage désactivée"
 		if n.Actif {
 			ok = "liste de blocage enregistrée"
+			if err == nil && !r.Actif && c.opt.Reseaux != nil && c.GeoIPActive() {
+				c.opt.Reseaux.Demander() // noms des hébergeurs, dans la minute
+			}
 			if n.Jeton == "" {
 				ok += " : créer l'adresse de lecture (bouton « Créer l'adresse de lecture »)"
 			}
@@ -510,7 +517,7 @@ func (c *Console) postBlocage(q *req) {
 			c.retour(q, vers, err, "")
 			return
 		}
-		c.lecteursBlocage.oublier()
+		c.oublierLecteurs(ctx, "", q.t)
 		base, _ := c.baseBlocage(q)
 		c.rendre(q, "blocage-jeton", "Liste de blocage", "tableaux", donneesJetonBlocage{URL: base + "/blocklist/" + jeton + ".txt", Script: base + "/blocklist/install.sh"})
 	case "ajouter":
@@ -525,18 +532,20 @@ func (c *Console) postBlocage(q *req) {
 		}
 		a, err := c.adresseAjoutable(q, r, q.r.PostFormValue("ip"))
 		if err == nil {
-			r.Ajouts = ajouterBlocage(r.Ajouts, a.String(), q.qui(), q.t, maxAjoutsBlocage)
+			err = r.bloquer(&r.Ajouts, a.String(), q.qui(), "auto", q.t, maxAjoutsBlocage)
+		}
+		if err == nil {
 			err = c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
 		}
-		c.retour(q, vers, err, "adresse ajoutée à la liste de blocage pour 7 jours (lue par OPNsense et les VPS à leur prochain passage)")
+		c.retour(q, vers, err, "adresse ajoutée à la liste de blocage (lue par OPNsense et les VPS à leur prochain passage)")
 	case "confirmer":
 		// Adresses proposées, cochées sur la carte (SPEC § 303).
 		if !r.Actif {
 			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Liste de blocage)"), "")
 			return
 		}
-		err := c.confirmerBlocage(ctx, q, r, q.r.PostForm["ip"], q.r.PostForm["plage"])
-		c.retour(q, vers, err, "adresses confirmées : bloquées pour 7 jours")
+		err := c.confirmerBlocage(ctx, q, r, q.r.PostForm["ip"], q.r.PostForm["plage"], f.texte("duree"))
+		c.retour(q, vers, err, "adresses confirmées : bloquées")
 	case "proteger":
 		err := c.protegerBlocage(ctx, q, r, append(slices.Clone(q.r.PostForm["ip"]), q.r.PostForm["plage"]...))
 		c.retour(q, vers, err, "adresses ajoutées à « jamais bloquées »")
@@ -545,8 +554,13 @@ func (c *Console) postBlocage(q *req) {
 		fini := func(a AjoutBlocage) bool { return a.IP == ip || a.Jusqu <= q.t.Unix() }
 		r.Ajouts = slices.DeleteFunc(slices.Clone(r.Ajouts), fini)
 		r.Plages = slices.DeleteFunc(slices.Clone(r.Plages), fini)
+		r.Passees = maps.Clone(r.Passees)
+		delete(r.Passees, ip) // retirée à la main : ne compte pas comme un retour
 		err := c.ecrireBlocage(ctx, r, q.qui(), "blocage_retrait", q.ip.String(), q.t)
 		c.retour(q, vers, err, "adresse retirée de la liste de blocage")
+	case "oublier_lecteur":
+		c.oublierLecteurs(ctx, f.texte("lecteur"), q.t)
+		c.retour(q, vers, nil, "lecteur plus suivi (il revient s'il relit la liste)")
 	default:
 		c.retour(q, vers, errors.New("action inconnue"), "")
 	}
@@ -578,20 +592,4 @@ func verifierAjout(q *req, garde *gardeBlocage, texte string) (netip.Addr, error
 		return netip.Addr{}, errors.New("adresse protégée (machine, adresse autorisée, SSH connue ou « jamais bloquées ») : jamais bloquée")
 	}
 	return a, nil
-}
-
-// ajouterBlocage : ajoute (ou prolonge) une adresse ; les ajouts finis
-// partent, les plus anciens aussi au-delà de max.
-func ajouterBlocage(l []AjoutBlocage, ip, qui string, t time.Time, max int) []AjoutBlocage {
-	out := []AjoutBlocage{}
-	for _, a := range l {
-		if a.IP != ip && a.Jusqu > t.Unix() {
-			out = append(out, a)
-		}
-	}
-	out = append(out, AjoutBlocage{IP: ip, Jusqu: t.Add(dureeAjoutBlocage).Unix(), Par: qui})
-	if len(out) > max {
-		out = out[len(out)-max:]
-	}
-	return out
 }

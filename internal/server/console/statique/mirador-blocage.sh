@@ -19,7 +19,9 @@
 #   - les services du serveur et les ports publiés par Docker sont protégés ;
 #   - la liste ne contient que des adresses et des petits réseaux : toute autre ligne est refusée
 #     et l'ancienne liste reste en place ; liste illisible ou injoignable :
-#     rien ne change.
+#     rien ne change ;
+#   - à chaque lecture, il envoie à mirador le nom de ce serveur et le nombre
+#     de paquets bloqués depuis la lecture précédente, rien d'autre.
 set -eu
 
 TABLE=mirador_blocage
@@ -42,6 +44,16 @@ retirer() {
 	echo "mirador-blocage retiré (table $TABLE supprimée)"
 }
 
+# compter : paquets bloqués par la table en place (remise à zéro à chaque
+# lecture, puisque la table est remplacée).
+compter() {
+	total=0
+	for n in $(nft list table inet "$TABLE" 2>/dev/null | sed -n 's/.*counter packets \([0-9][0-9]*\) .* drop.*/\1/p'); do
+		total=$((total + n))
+	done
+	echo "$total"
+}
+
 # appliquer : lit la liste et remplace la table (une seule opération nft).
 appliquer() {
 	[ -r "$FICHIER_URL" ] || erreur "$FICHIER_URL absent : installer d'abord"
@@ -53,8 +65,11 @@ appliquer() {
 	tmp="$dossier/liste"
 	# L'adresse est un secret : donnée à curl par l'entrée standard, elle ne
 	# se voit pas dans la liste des programmes (ps).
-	# « plages=1 » : cette version lit aussi les réseaux (SPEC § 325).
-	printf 'url = "%s?plages=1"\n' "$url" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
+	# « plages=1 » : cette version lit aussi les réseaux (SPEC § 325). Le nom
+	# de ce serveur et le nombre de paquets bloqués depuis la dernière lecture
+	# sont montrés dans mirador (SPEC § 326).
+	nom=$(uname -n | tr -cd 'A-Za-z0-9._-' | cut -c1-63)
+	printf 'url = "%s?plages=1&nom=%s&bloques=%s"\n' "$url" "$nom" "$(compter)" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
 	# Que des adresses ou des réseaux, un par ligne : IPv4 (/24 au plus
 	# large) et IPv6 (/64 au plus large).
 	if grep -Evq '^([0-9]{1,3}(\.[0-9]{1,3}){3}(/(2[4-9]|3[0-2]))?|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}(/(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-8]))?)$' "$tmp"; then
@@ -75,15 +90,15 @@ appliquer() {
 		echo "  set v6 { type ipv6_addr; flags interval; auto-merge;$e6 }"
 		echo "  chain entree {"
 		echo "    type filter hook input priority -10; policy accept;"
-		echo "    ip saddr @v4 drop"
-		echo "    ip6 saddr @v6 drop"
+		echo "    ip saddr @v4 counter drop"
+		echo "    ip6 saddr @v6 counter drop"
 		echo "  }"
 		# Ports publiés par Docker : ce trafic traverse le serveur (forward),
 		# il ne passe pas par « input ».
 		echo "  chain transit {"
 		echo "    type filter hook forward priority -10; policy accept;"
-		echo "    ip saddr @v4 drop"
-		echo "    ip6 saddr @v6 drop"
+		echo "    ip saddr @v4 counter drop"
+		echo "    ip6 saddr @v6 counter drop"
 		echo "  }"
 		echo "}"
 	} >"$tmp.nft"

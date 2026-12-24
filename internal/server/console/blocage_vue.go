@@ -3,16 +3,17 @@
 package console
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
-	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/ingestion"
 )
 
@@ -42,71 +43,6 @@ func lireExclus(texte string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
-// lecteursBlocage : dernière lecture de la liste, par adresse, depuis le
-// démarrage du serveur. En mémoire seulement : 50 adresses au plus.
-type lecteursBlocage struct {
-	mu   sync.Mutex
-	tout map[netip.Addr]time.Time
-}
-
-const maxLecteursBlocage = 50
-
-func (l *lecteursBlocage) noter(a netip.Addr, t time.Time) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.tout == nil {
-		l.tout = map[netip.Addr]time.Time{}
-	}
-	l.tout[a.Unmap()] = t
-	if len(l.tout) > maxLecteursBlocage {
-		var vieille netip.Addr
-		for x, le := range l.tout {
-			if !vieille.IsValid() || le.Before(l.tout[vieille]) {
-				vieille = x
-			}
-		}
-		delete(l.tout, vieille)
-	}
-}
-
-// oublier : adresse de lecture changée, les anciens lecteurs ne lisent plus.
-func (l *lecteursBlocage) oublier() {
-	l.mu.Lock()
-	l.tout = nil
-	l.mu.Unlock()
-}
-
-// lecteurVu : qui lit la liste. Une lecture de plus de 3 h est en retard
-// (OPNsense : toutes les heures ; script des VPS : toutes les 15 min).
-type lecteurVu struct {
-	Nom, IP string
-	Le      int64
-	Retard  bool
-}
-
-const retardLectureBlocage = 3 * time.Hour
-
-func (l *lecteursBlocage) vus(machines []adresseConnue, t time.Time) []lecteurVu {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	var out []lecteurVu
-	for a, le := range l.tout {
-		v := lecteurVu{IP: a.String(), Le: le.Unix(), Retard: t.Sub(le) > retardLectureBlocage}
-		var noms []string
-		for _, m := range machines {
-			if m.Prefixe.Contains(a) && !slices.Contains(noms, m.Nom) {
-				noms = append(noms, m.Nom)
-			}
-		}
-		if len(noms) <= 3 { // beaucoup de machines derrière la même adresse : l'adresse seule
-			v.Nom = strings.Join(noms, ", ")
-		}
-		out = append(out, v)
-	}
-	slices.SortFunc(out, func(a, b lecteurVu) int { return cmp.Or(cmp.Compare(b.Le, a.Le), cmp.Compare(a.IP, b.IP)) })
-	return out
-}
-
 // vueBlocage : la carte.
 type vueBlocage struct {
 	R            ReglageBlocage
@@ -120,6 +56,8 @@ type vueBlocage struct {
 	Proposees    []adresseProposee // à confirmer
 	Plages       []plageProposee   // à confirmer (SPEC § 325)
 	NbPlages     int               // publiées
+	NbTout       int               // adresses et plages publiées
+	AvecReseaux  bool              // noms des réseaux connus (base DB-IP)
 	Protegees    []protegeeVue
 }
 
@@ -127,6 +65,8 @@ type vueBlocage struct {
 type publieeVue struct {
 	IP, Pays, Par string
 	Jusqu         int64
+	Toujours      bool
+	Reseau        geoip.Reseau
 }
 
 // protegeeVue : adresses d'une machine, protégées sans rien régler.
@@ -148,18 +88,18 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	v.Erreur = err != nil // détail déjà au journal
 	v.Nb, v.Ecartees = len(l.Publiees), l.Ecartees
 	for _, x := range l.Proposees {
-		x.Pays = paysDeTexte(c, x.IP)
+		x.Pays, x.Deja = paysDeTexte(c, x.IP), r.Passees[x.IP].N
 		v.Proposees = append(v.Proposees, x)
 	}
 	for _, x := range l.PlagesProposees {
-		x.Pays = paysDeTexte(c, x.Exemples[0])
+		x.Pays, x.Deja = paysDeTexte(c, x.Exemples[0]), r.Passees[x.Plage].N
 		v.Plages = append(v.Plages, x)
 	}
-	v.NbPlages = len(l.Plages)
+	v.NbPlages, v.NbTout = len(l.Plages), len(l.Plages)+v.Nb
 	for _, p := range l.Plages {
 		i := slices.IndexFunc(r.Plages, func(a AjoutBlocage) bool { return a.IP == p.String() })
 		if i >= 0 {
-			v.Publiees = append(v.Publiees, publieeVue{IP: p.String(), Pays: paysDeTexte(c, p.Addr().String()), Par: r.Plages[i].Par, Jusqu: r.Plages[i].Jusqu})
+			v.Publiees = append(v.Publiees, publieeVue{IP: p.String(), Pays: paysDeTexte(c, p.Addr().String()), Par: r.Plages[i].Par, Jusqu: r.Plages[i].Jusqu, Toujours: r.Plages[i].Jusqu >= toujoursBlocage})
 		}
 	}
 	ajouts := map[string]AjoutBlocage{}
@@ -170,8 +110,9 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	}
 	for _, ip := range l.Publiees[:min(len(l.Publiees), maxPublieesVues)] {
 		a := ajouts[ip]
-		v.Publiees = append(v.Publiees, publieeVue{IP: ip, Pays: paysDeTexte(c, ip), Par: a.Par, Jusqu: a.Jusqu})
+		v.Publiees = append(v.Publiees, publieeVue{IP: ip, Pays: paysDeTexte(c, ip), Par: a.Par, Jusqu: a.Jusqu, Toujours: a.Jusqu >= toujoursBlocage})
 	}
+	c.nommerReseaux(v)
 	if !q.admin() {
 		return // qui lit la liste et les adresses des machines : admins seulement
 	}
@@ -179,7 +120,7 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	if err != nil {
 		c.journal.Warn("liste de blocage : adresses des machines", "erreur", err)
 	}
-	v.Lecteurs = c.lecteursBlocage.vus(machines, q.t)
+	v.Lecteurs = c.lecteursVus(ctx, machines, q.t)
 	for _, m := range machines {
 		if a := m.Prefixe.Addr(); a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() {
 			continue // LAN : jamais bloqué, inutile de le montrer
@@ -278,4 +219,85 @@ func (c *Console) baseBlocage(q *req) (base string, parAgents bool) {
 		return a + "/api/agent", true
 	}
 	return "https://" + q.r.Host, false
+}
+
+// nommerReseaux : hébergeur ou fournisseur d'accès de chaque adresse montrée
+// (SPEC § 326), pour savoir si bloquer toute une plage est risqué.
+func (c *Console) nommerReseaux(v *vueBlocage) {
+	if c.opt.Reseaux == nil {
+		return
+	}
+	adresse := func(s string) netip.Addr {
+		if p, err := netip.ParsePrefix(s); err == nil {
+			return p.Addr()
+		}
+		a, _ := netip.ParseAddr(s)
+		return a.Unmap()
+	}
+	var ips []netip.Addr
+	for _, x := range v.Plages {
+		ips = append(ips, adresse(x.Exemples[0]))
+	}
+	for _, x := range v.Proposees {
+		ips = append(ips, adresse(x.IP))
+	}
+	for _, x := range v.Publiees {
+		ips = append(ips, adresse(x.IP))
+	}
+	if len(ips) == 0 {
+		return
+	}
+	noms := c.opt.Reseaux.NomsReseaux(ips)
+	for i := range v.Plages {
+		v.Plages[i].Reseau = noms[adresse(v.Plages[i].Exemples[0])]
+	}
+	for i := range v.Proposees {
+		v.Proposees[i].Reseau = noms[adresse(v.Proposees[i].IP)]
+	}
+	for i := range v.Publiees {
+		v.Publiees[i].Reseau = noms[adresse(v.Publiees[i].IP)]
+	}
+	v.AvecReseaux = len(noms) > 0
+}
+
+// ReseauxActifs : base des noms de réseaux utile (liste publiée, et bases
+// DB-IP permises par le réglage GéoIP).
+func (c *Console) ReseauxActifs() bool {
+	return c.GeoIPActive() && c.lireBlocage(context.Background()).Actif
+}
+
+// enAttente : adresses et plages à confirmer d'après la dernière liste
+// calculée, sans la recalculer. Vide : rien, ou pas encore calculée.
+func (k *cacheBlocage) enAttente() string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	n := len(k.liste.Proposees) + len(k.liste.PlagesProposees)
+	switch {
+	case !k.bonne || n == 0:
+		return ""
+	case n >= maxProposees:
+		return fmt.Sprintf("%d+", maxProposees)
+	}
+	return strconv.Itoa(n)
+}
+
+// ligneResumeBlocage : résumé de la semaine.
+func (c *Console) ligneResumeBlocage(ctx context.Context, fin time.Time, l i18n.Langue) string {
+	r := c.lireBlocage(ctx)
+	if !r.Actif {
+		return ""
+	}
+	liste, err := c.listeBlocage(ctx, r, fin)
+	if err != nil {
+		return ""
+	}
+	texte := i18n.Tf(l, "🛡️ Liste de blocage : %d publiée(s), %d à confirmer", len(liste.Publiees)+len(liste.Plages), len(liste.Proposees)+len(liste.PlagesProposees))
+	paquets := 0
+	for _, x := range c.lecteursVus(ctx, nil, fin) {
+		paquets += x.Paquets
+	}
+	if paquets > 0 {
+		texte += i18n.Tf(l, ", %d paquets bloqués par vos VPS", paquets)
+	}
+	return texte
 }

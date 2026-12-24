@@ -814,10 +814,10 @@ Containers: nothing to do if the access log goes to standard output.
   flag.
 - **Block** (client filter = one full address): nftables and iptables
   commands to copy and run yourself (mirador touches no firewall), or
-  **Add to the blocklist (7 days)** when the list is published (Blocked
+  **Add to the blocklist** when the list is published (Blocked
   flows › Blocklist, where it can be removed).
 - **Blocklist** (Blocked flows › Blocklist): mirador suggests the persistent
-  addresses, an administrator ticks the ones to block (7 days). **Publish
+  addresses, an administrator ticks the ones to block. **Publish
   without confirmation** blocks them on its own: not recommended, a source
   address can be made up. The address a machine uses to talk to the server
   is never blocked; one that a machine only claims to have stays to be
@@ -825,7 +825,11 @@ Containers: nothing to do if the access log goes to standard output.
   **Ranges**: from 3 persistent addresses in the same network, the `/24`
   (IPv4) or `/64` (IPv6) is suggested. A range also blocks the neighbours: it
   is always to be confirmed, and never suggested when it holds a protected
-  address. The VPSs read the list on the **agents' address** (Settings ›
+  address. **Duration**: 1, 7,
+  30 days, always, or auto (7 days, then 30 and 90 if the address comes back).
+  The **hosting provider** is written next to each address. **Who reads the
+  list**: last read and packets blocked by each VPS; an alert is sent when a
+  usual reader stops reading. The VPSs read the list on the **agents' address** (Settings ›
   Interface, ingestion address): nothing to open on the interface.
 - **Create an alert**: opens a prefilled rule (machine, site, codes,
   slowness); set the threshold, test, then save.

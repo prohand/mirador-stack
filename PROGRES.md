@@ -4627,6 +4627,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   marche encore : `/24` adresse par adresse, sans les `/64`).
 - RAM, CPU et disque : rien de mesurable en plus (pas mesuré sur le vrai serveur).
 
+## Liste de blocage : alerte, durées, hébergeurs, bilan (SPEC § 326) **[Validé le 24/12]**
+
+- Alerte si un VPS ne lit plus, durée au choix, nombre à confirmer sur l'onglet et
+  dans le résumé, hébergeur de chaque adresse, paquets bloqués par VPS.
+- Demande un nouveau serveur, puis de relancer le script sur les VPS (nom et bilan).
+- Mesuré : base des réseaux 7 Mo de disque, 0,2 s par recherche, rien gardé en RAM
+  à part les réponses. Pas mesuré sur le vrai serveur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -319,6 +319,17 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 	}
 
+	// Liste de blocage (SPEC § 326) : machines qui ne la lisent plus.
+	if s.console != nil {
+		for nom, retard := range s.console.RetardsBlocage(ctx, t) {
+			v := 0.0
+			if retard {
+				v = 1
+			}
+			ajout("mirador_blocage_lecture_retard", v, "lecteur", nom)
+		}
+	}
+
 	// Webhooks entrants (SPEC § 256) : fin automatique des alertes que
 	// l'outil ne termine pas, puis une série par alerte (aussi écrite à la
 	// réception, par la console : ici, elle reste à jour).

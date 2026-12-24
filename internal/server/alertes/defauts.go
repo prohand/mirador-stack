@@ -358,6 +358,14 @@ func ReglesMirador() []Regle {
 			Resume:  "La dernière sauvegarde a échoué",
 			Description: "Le détail de l'erreur est dans l'historique (commande « sauvegardes »). L'alerte se termine " +
 				"à la prochaine sauvegarde réussie."}),
+		m(Regle{Nom: "ListeBlocagePlusLue", Groupe: "mirador",
+			Expr:    `mirador_blocage_lecture_retard == 1`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.lecteur }} ne lit plus la liste de blocage",
+			Description: "Aucune lecture depuis au moins 3 h (ou 4 fois son rythme habituel). Le pare-feu garde l'ancienne liste. " +
+				"Sur un VPS : systemctl status mirador-blocage.service. Machine arrêtée pour de bon : « Ne plus suivre » dans " +
+				"Flux bloqués › Liste de blocage.",
+			Note: "SPEC § 326"}),
 		m(Regle{Nom: "ServeurDisqueSeRemplitVite", Groupe: "mirador", Intervalle: Duree(5 * time.Minute),
 			Expr:    `predict_linear(mirador_disque_libre_octets[6h], 3 * 24 * 3600) < 0`,
 			Pour:    Duree(30 * time.Minute),

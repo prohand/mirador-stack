@@ -81,6 +81,7 @@ type Serveur struct {
 	postier   *notif.Postier    // canaux, bascule, file d'attente, heartbeat
 	console   *console.Console  // interface web (étape 5)
 	geo       *geoip.Base       // pays des adresses (flux bloqués), base DB-IP mensuelle
+	reseaux   *geoip.Base       // hébergeur des adresses de la liste de blocage (SPEC § 326)
 	vus       vusParNom         // dernières données par machine (SPEC § 46)
 	motifs    *motifs.Registre  // motifs des logs (SPEC § 52)
 	habitudes *habitudes.Suivi  // « inhabituel pour cette heure-ci » (SPEC § 190)
@@ -225,6 +226,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// Flux bloqués par les pare-feu (SPEC § 135) : base à part (flux.db),
 	// hors sauvegardes (compteurs seulement, refaits au fil de l'eau).
 	s.geo = &geoip.Base{Dossier: s.chemin("geoip"), Journal: journal.With("composant", "geoip")}
+	s.reseaux = &geoip.Base{Dossier: s.chemin("geoip"), Journal: journal.With("composant", "geoip"), Reseaux: true}
 	var magasins [2]*fluxbloques.Magasin
 	for i, nom := range []string{"flux.db", "flux-sortants.db"} {
 		if s.dbFlux[i], err = base.Ouvrir(s.chemin(nom)); err != nil {
@@ -293,7 +295,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// § 248.7) : rien n'est demandé dehors tant que le réglage est décoché.
 	suiviCVE := &cve.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "cve"))},
 		Journal: journal.With("composant", "cve")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{CVEDemander: suiviCVE.Demander, Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{CVEDemander: suiviCVE.Demander, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
@@ -322,6 +324,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
 			(&sondeur{s: s}).boucle, s.motifs.Boucle,
 			detChangements.Boucle,
+			func(ctx context.Context) { s.reseaux.Boucle(ctx, s.console.ReseauxActifs) },
 			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,
 			// Adresses IP (IPAM, SPEC § 158) : rien tant qu'il est désactivé.
 			// Étape 2 : alerte « appareil inconnu » par le canal habituel.

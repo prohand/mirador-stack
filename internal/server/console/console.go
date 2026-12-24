@@ -81,6 +81,8 @@ type Options struct {
 	Motifs *motifs.Registre  // motifs des logs : « vu la 1re fois », « nouveau » (SPEC § 52)
 	Flux   *fluxbloques.Flux // flux bloqués par les pare-feu (SPEC § 135) ; nil : page vide
 	GeoIP  *geoip.Base       // pays des adresses (peut être nil)
+	// Reseaux : hébergeur ou fournisseur d'accès des adresses (peut être nil).
+	Reseaux *geoip.Base
 	// CVEDemander : tour des failles des mises à jour (OSV.dev) dans la
 	// minute (SPEC § 248.7) ; nil : rien.
 	CVEDemander func()

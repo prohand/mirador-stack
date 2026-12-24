@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/geoip"
 )
 
 // Plages de la liste de blocage (SPEC § 325) : plusieurs adresses insistantes
@@ -31,7 +33,10 @@ type plageProposee struct {
 	Nb, N    int      // adresses insistantes, blocages en tout
 	Exemples []string // 4 adresses au plus
 	Machine  string   // une machine dit avoir une adresse dedans
-	Pays     string   // code, pour l'affichage seulement
+	// Pour l'affichage seulement : pays (code), hébergeur, blocages passés.
+	Pays   string
+	Reseau geoip.Reseau
+	Deja   int
 }
 
 // plageDe : le réseau d'une adresse (/24 ou /64).
@@ -128,7 +133,7 @@ func verifierPlage(q *req, garde *gardeBlocage, texte string) (netip.Prefix, err
 
 // confirmerBlocage : adresses et plages cochées. Une seule refusée : rien
 // n'est enregistré.
-func (c *Console) confirmerBlocage(ctx context.Context, q *req, r ReglageBlocage, ips, plages []string) error {
+func (c *Console) confirmerBlocage(ctx context.Context, q *req, r ReglageBlocage, ips, plages []string, duree string) error {
 	if n := len(ips) + len(plages); n == 0 || n > maxProposees+maxPlagesVues {
 		return errors.New("cocher les adresses à confirmer (100 au plus)")
 	}
@@ -141,14 +146,18 @@ func (c *Console) confirmerBlocage(ctx context.Context, q *req, r ReglageBlocage
 		if err != nil {
 			return fmt.Errorf("%.45s : %w", ip, err)
 		}
-		r.Ajouts = ajouterBlocage(r.Ajouts, a.String(), q.qui(), q.t, maxAjoutsBlocage)
+		if err := r.bloquer(&r.Ajouts, a.String(), q.qui(), duree, q.t, maxAjoutsBlocage); err != nil {
+			return err
+		}
 	}
 	for _, x := range plages {
 		p, err := verifierPlage(q, garde, x)
 		if err != nil {
 			return fmt.Errorf("%.45s : %w", x, err)
 		}
-		r.Plages = ajouterBlocage(r.Plages, p.String(), q.qui(), q.t, maxPlages)
+		if err := r.bloquer(&r.Plages, p.String(), q.qui(), duree, q.t, maxPlages); err != nil {
+			return err
+		}
 	}
 	return c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
 }

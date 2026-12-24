@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/netip"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"mirador-stack/internal/server/web"
+)
+
+// Qui lit la liste de blocage (SPEC § 323, § 326). Gardé dans la base : une
+// machine qui ne lit plus reste connue après un redémarrage du serveur.
+//
+// Le script des VPS dit son nom et le nombre de paquets bloqués depuis sa
+// lecture précédente. Ce sont des indications : seul le jeton est vérifié.
+const (
+	cleLecteursBlocage = "flux.blocage.lecteurs"
+	maxLecteursBlocage = 50
+	// Lecteur habituel : 4 lectures sur 30 min au moins. Avant (adresse
+	// ouverte une fois dans un navigateur) : ni retard, ni alerte.
+	lecturesHabituelles = 4
+	dureeHabituelle     = 30 * time.Minute
+	// En retard : 3 h, ou 4 fois son rythme habituel (OPNsense peut ne lire
+	// qu'une fois par jour).
+	retardLectureBlocage = 3 * time.Hour
+	ecrireLecteursToutes = 10 * time.Minute
+)
+
+// lecteurBlocage : une machine qui lit la liste.
+type lecteurBlocage struct {
+	Nom      string           `json:"nom,omitempty"` // dit par le script
+	IP       string           `json:"ip"`
+	Premiere int64            `json:"premiere"`
+	Le       int64            `json:"le"`
+	N        int              `json:"n"`
+	Paquets  map[string]int64 `json:"paquets,omitempty"` // bloqués par jour (UTC), 8 jours
+}
+
+func (l *lecteurBlocage) habituel() bool {
+	return l.N >= lecturesHabituelles && l.Le-l.Premiere >= int64(dureeHabituelle/time.Second)
+}
+
+// retard : ne lit plus. Le temps où le serveur était arrêté ne compte pas.
+func (l *lecteurBlocage) retard(t, demarre time.Time) bool {
+	if !l.habituel() {
+		return false
+	}
+	seuil := max(int64(retardLectureBlocage/time.Second), 4*(l.Le-l.Premiere)/int64(l.N-1))
+	return t.Unix()-max(l.Le, demarre.Unix()) > seuil
+}
+
+// semaine : paquets bloqués sur 7 jours.
+func (l *lecteurBlocage) semaine(t time.Time) (n int64) {
+	debut := t.UTC().AddDate(0, 0, -7).Format(time.DateOnly)
+	for j, x := range l.Paquets {
+		if j > debut {
+			n += x
+		}
+	}
+	return n
+}
+
+type lecteursBlocage struct {
+	mu      sync.Mutex
+	lus     bool
+	demarre time.Time
+	ecritLe time.Time
+	tout    map[string]*lecteurBlocage // par nom, sinon par adresse
+}
+
+// charger : liste gardée dans la base, une fois. mu tenu.
+func (c *Console) chargerLecteurs(ctx context.Context, t time.Time) map[string]*lecteurBlocage {
+	l := &c.lecteursBlocage
+	if !l.lus {
+		m := map[string]*lecteurBlocage{}
+		if _, err := lireJSONReglage(ctx, c.db, cleLecteursBlocage, &m); err != nil {
+			c.journal.Warn("liste de blocage : lecteurs", "erreur", err)
+			m = nil
+		}
+		l.lus, l.demarre, l.tout = true, t, map[string]*lecteurBlocage{}
+		for k, x := range m {
+			if x != nil {
+				l.tout[k] = x
+			}
+		}
+	}
+	// Oubliés seuls : essai isolé après 1 jour ; lecteur sans nom (adresse
+	// qui a pu changer) après 7 jours. Un nom reste jusqu'à « Ne plus suivre ».
+	for k, x := range l.tout {
+		age := t.Sub(time.Unix(x.Le, 0))
+		if !x.habituel() && age > 24*time.Hour || x.Nom == "" && age > 7*24*time.Hour {
+			delete(l.tout, k)
+		}
+	}
+	return l.tout
+}
+
+// ecrireLecteurs : mu tenu.
+func (c *Console) ecrireLecteurs(ctx context.Context, t time.Time) {
+	brut, _ := json.Marshal(c.lecteursBlocage.tout)
+	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer fin()
+	if _, err := c.db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
+		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleLecteursBlocage, string(brut), t.Unix()); err != nil {
+		c.journal.Warn("liste de blocage : lecteurs", "erreur", err)
+		return
+	}
+	c.lecteursBlocage.ecritLe = t
+}
+
+var reNomLecteur = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
+
+// noterLecteur : une lecture réussie, avec le bon jeton.
+func (c *Console) noterLecteur(r *http.Request, t time.Time) {
+	if r.Method != http.MethodGet {
+		return
+	}
+	v := r.URL.Query()
+	nom := v.Get("nom")
+	if !reNomLecteur.MatchString(nom) {
+		nom = ""
+	}
+	bloques, err := strconv.ParseInt(v.Get("bloques"), 10, 64)
+	if err != nil || bloques < 0 || bloques > 1e12 {
+		bloques = 0
+	}
+	c.noterLecture(r.Context(), nom, web.AdresseClient(r), bloques, t)
+}
+
+func (c *Console) noterLecture(ctx context.Context, nom string, ip netip.Addr, bloques int64, t time.Time) {
+	c.lecteursBlocage.mu.Lock()
+	defer c.lecteursBlocage.mu.Unlock()
+	tout := c.chargerLecteurs(ctx, t)
+	adresse := ip.Unmap().String()
+	cle := cmp.Or(nom, adresse)
+	x := tout[cle]
+	nouveau := x == nil
+	if nouveau {
+		if len(tout) >= maxLecteursBlocage {
+			vieille := ""
+			for k, y := range tout {
+				if vieille == "" || y.Le < tout[vieille].Le {
+					vieille = k
+				}
+			}
+			delete(tout, vieille)
+		}
+		x = &lecteurBlocage{Nom: nom, Premiere: t.Unix()}
+		tout[cle] = x
+		if nom != "" {
+			delete(tout, adresse) // la même machine, avant que son script dise son nom
+		}
+	}
+	x.IP, x.Le, x.N = adresse, t.Unix(), x.N+1
+	if bloques > 0 {
+		if x.Paquets == nil {
+			x.Paquets = map[string]int64{}
+		}
+		x.Paquets[t.UTC().Format(time.DateOnly)] += bloques
+		limite := t.UTC().AddDate(0, 0, -8).Format(time.DateOnly)
+		for j := range x.Paquets {
+			if j < limite {
+				delete(x.Paquets, j)
+			}
+		}
+	}
+	if nouveau || t.Sub(c.lecteursBlocage.ecritLe) >= ecrireLecteursToutes {
+		c.ecrireLecteurs(ctx, t)
+	}
+}
+
+// oublierLecteurs : un seul (« Ne plus suivre »), ou tous (cle vide : adresse
+// de lecture changée, les anciens ne lisent plus).
+func (c *Console) oublierLecteurs(ctx context.Context, cle string, t time.Time) {
+	c.lecteursBlocage.mu.Lock()
+	defer c.lecteursBlocage.mu.Unlock()
+	tout := c.chargerLecteurs(ctx, t)
+	if cle == "" {
+		clear(tout)
+	} else {
+		delete(tout, cle)
+	}
+	c.ecrireLecteurs(ctx, t)
+}
+
+// lecteurVu : une ligne de « Qui lit la liste ».
+type lecteurVu struct {
+	Cle, Nom, IP  string
+	Le            int64
+	Retard, Essai bool
+	Paquets       int  // bloqués sur 7 jours
+	Compte        bool // le script envoie son compte
+}
+
+func (c *Console) lecteursVus(ctx context.Context, machines []adresseConnue, t time.Time) []lecteurVu {
+	c.lecteursBlocage.mu.Lock()
+	defer c.lecteursBlocage.mu.Unlock()
+	var out []lecteurVu
+	for k, x := range c.chargerLecteurs(ctx, t) {
+		v := lecteurVu{Cle: k, Nom: x.Nom, IP: x.IP, Le: x.Le, Essai: !x.habituel(), Retard: x.retard(t, c.lecteursBlocage.demarre),
+			Paquets: int(x.semaine(t)), Compte: x.Nom != ""}
+		if a, err := netip.ParseAddr(x.IP); err == nil && v.Nom == "" {
+			var noms []string
+			for _, m := range machines {
+				if m.Prefixe.Contains(a) && !slices.Contains(noms, m.Nom) {
+					noms = append(noms, m.Nom)
+				}
+			}
+			if len(noms) <= 3 { // beaucoup de machines derrière la même adresse : l'adresse seule
+				v.Nom = strings.Join(noms, ", ")
+			}
+		}
+		out = append(out, v)
+	}
+	slices.SortFunc(out, func(a, b lecteurVu) int { return cmp.Or(cmp.Compare(b.Le, a.Le), cmp.Compare(a.Cle, b.Cle)) })
+	return out
+}
+
+// RetardsBlocage : lecteurs habituels, en retard ou non, pour la règle
+// d'alerte ListeBlocagePlusLue (relevé du serveur, chaque minute). Rien si la
+// liste n'est pas publiée.
+func (c *Console) RetardsBlocage(ctx context.Context, t time.Time) map[string]bool {
+	if !c.lireBlocage(ctx).Actif {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, x := range c.lecteursVus(ctx, nil, t) {
+		if !x.Essai {
+			out[x.Cle] = x.Retard
+		}
+	}
+	return out
+}

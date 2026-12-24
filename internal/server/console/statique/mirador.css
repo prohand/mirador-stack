@@ -2903,6 +2903,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .carte-blocage textarea { font-size: .88rem; }
 /* Trois onglets sur un téléphone de 390 px. */
 @media (max-width: 640px) { .page-flux .flux-onglets .segment a { padding-left: 8px; padding-right: 8px; } }
+.bl-exemples { display: block; }
+.bl-lecteurs form { margin-left: auto; }
+.carte-blocage .bl-duree { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; max-width: 100%; white-space: nowrap; }
+.carte-blocage .bl-duree select { min-width: 0; }
 .bl-lecteurs { list-style: none; margin: 8px 0; padding: 0; }
 .bl-lecteurs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--bord-doux); }
 .bl-lecteurs li:last-child { border-bottom: 0; }
