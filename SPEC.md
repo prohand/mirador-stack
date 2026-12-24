@@ -22462,7 +22462,7 @@ toutes les autres entrées.
   - HTTPS, ni redirection, ni adresse interne, 64 Kio au plus. Rien n'est envoyé.
 - **Tests** : `TestLireHetrix`, `TestBlocageHetrix`.
 
-## 330. Logs : « stderr » pas affiché sur une ligne sans gravité (demande du 24/12) **[À valider]**
+## 330. Logs : « stderr » pas affiché sur une ligne sans gravité (demande du 24/12) **[Validé le 24/12]**
 
 - **Constat** : dans la page Logs, la marque orange « stderr » était sur des
   lignes « info » de conteneurs. Des programmes (CrowdSec…) écrivent tout sur
@@ -22486,7 +22486,7 @@ toutes les autres entrées.
     Exclusion limitée au domaine d'ingestion et à `/api/agent/`.
 - **Tests** : `TestFluxLog` ; `TestPageLogsSources` inchangé.
 
-## 331. Page Tableaux : ouverture sans attendre les calculs (retour du 24/12) **[À valider]**
+## 331. Page Tableaux : ouverture sans attendre les calculs (retour du 24/12) **[Validé le 24/12]**
 
 - **Constat** : la page Tableaux était longue à s'ouvrir. Elle calculait les
   chiffres de toutes ses cartes avant de s'afficher : une soixantaine de lectures,
@@ -22507,7 +22507,7 @@ toutes les autres entrées.
   ne sont montrés à aucun d'eux.
 - **Tests** : `TestPageTableauxNAttendPas` (base bloquée), `TestResumeRatePause`.
 
-## 332. Tableau Synology : onduleur du NAS (retour du 24/12) **[À valider]**
+## 332. Tableau Synology : onduleur du NAS (retour du 24/12) **[Validé le 24/12]**
 
 - **Constat** :
   - « Autonomie » en orange à 14 min 50 s, alors que tout va bien : l'orange

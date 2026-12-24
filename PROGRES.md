@@ -4654,7 +4654,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour. Sortie HTTPS vers hetrixtools.com.
 - Pas mesuré sur le vrai serveur : RAM et CPU.
 
-## Logs : « stderr » pas affiché sur une ligne sans gravité (SPEC § 330) **[À valider]**
+## Logs : « stderr » pas affiché sur une ligne sans gravité (SPEC § 330) **[Validé le 24/12]**
 
 - Marque « stderr » retirée des lignes info, notice et debug, dans la page Logs et
   en mode direct. Le détail garde le champ « stream ».
@@ -4663,7 +4663,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour. Coût : une comparaison par ligne affichée,
   pas de mesure à faire.
 
-## Page Tableaux : ouverture sans attendre les calculs (SPEC § 331) **[À valider]**
+## Page Tableaux : ouverture sans attendre les calculs (SPEC § 331) **[Validé le 24/12]**
 
 - Chiffres des cartes calculés en fond ; la page attend 0,5 s au plus, montre les
   derniers connus, puis se recharge seule.
@@ -4672,7 +4672,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Seul le serveur est à mettre à jour. À confirmer sur le VPS : la page s'ouvre
   en moins d'une seconde.
 
-## Tableau Synology : onduleur du NAS (SPEC § 332) **[À valider]**
+## Tableau Synology : onduleur du NAS (SPEC § 332) **[Validé le 24/12]**
 
 - Autonomie : orange sous 5 min (avant : 15), rouge sous 2 min. État en clair
   (« Sur secteur »…). Les deux charges sont maintenant lues.
