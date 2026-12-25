@@ -10,10 +10,12 @@ import (
 	"mirador-stack/internal/atomique"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/anciens"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -35,8 +37,12 @@ import (
 //     gardé sur disque : le collecteur redémarre à chaque configuration
 //     reçue.
 //
-// Coût : un petit fichier JSON (1 000 sondes au plus), relu au démarrage,
-// réécrit seulement quand un changement est accepté.
+// Une sonde en pause n'est plus envoyée par le serveur (SPEC § 244) : son
+// motif déjà accepté reste en mémoire 30 jours (paquet anciens), et elle
+// repart tout de suite à la reprise.
+//
+// Coût : un petit fichier JSON (1 000 sondes en service et 1 000 anciennes
+// au plus), relu au démarrage, réécrit seulement quand il change.
 
 // DelaiContenu : délai minimal entre deux changements de motif.
 const DelaiContenu = time.Hour
@@ -96,6 +102,23 @@ func remettreMotif(s *essais.Sonde, m motifSonde) {
 type etatContenu struct {
 	Le      int64                 `json:"le"` // secondes Unix
 	Valeurs map[string]motifSonde `json:"valeurs"`
+	// Anciens : motifs acceptés de sondes qui ne sont plus demandées
+	// (pause, retrait). Voir aRetenir.
+	Anciens map[string]anciens.Garde[motifSonde] `json:"anciens,omitempty"`
+}
+
+// aRetenir : motifs en service qui pourront revenir sans attendre. Un motif
+// DNS sans Question (état écrit avant la revue du 17/12) est laissé de
+// côté : memeMotif l'accepte avec n'importe quelle Question, il ne doit pas
+// pouvoir servir des jours après.
+func aRetenir(valeurs map[string]motifSonde) map[string]motifSonde {
+	out := make(map[string]motifSonde, len(valeurs))
+	for cle, m := range valeurs {
+		if m.Question != "" || !strings.HasPrefix(cle, "dns|") {
+			out[cle] = m
+		}
+	}
+	return out
 }
 
 // cleContenu : une sonde (changer de cible ou de type compte comme un
@@ -136,6 +159,7 @@ func filtrerContenu(recues []essais.Sonde, etat etatContenu, maintenant time.Tim
 	ecart := maintenant.Sub(time.Unix(etat.Le, 0))
 	permis := premier || ecart >= DelaiContenu || ecart < 0 // un changement peut passer
 	nouvel = etatContenu{Le: etat.Le, Valeurs: map[string]motifSonde{}}
+	connus := anciens.Connus(etat.Valeurs, etat.Anciens, maintenant)
 	enAttente := false
 	for i, s := range recues {
 		if !avecMotif(s) {
@@ -147,7 +171,7 @@ func filtrerContenu(recues []essais.Sonde, etat etatContenu, maintenant time.Tim
 			remettreMotif(&eff[i], m)
 			continue
 		}
-		ancien, connu := etat.Valeurs[cle]
+		ancien, connu := connus[cle]
 		switch {
 		case connu && memeMotif(ancien, motifDe(s)):
 			// rien de changé
@@ -168,6 +192,7 @@ func filtrerContenu(recues []essais.Sonde, etat etatContenu, maintenant time.Tim
 		}
 		nouvel.Valeurs[cle] = motifDe(eff[i])
 	}
+	nouvel.Anciens = anciens.Suite(etat.Anciens, aRetenir(etat.Valeurs), nouvel.Valeurs, maintenant, essais.MaxSondes)
 	if enAttente {
 		revoir = time.Unix(nouvel.Le, 0).Add(DelaiContenu)
 	}
@@ -222,7 +247,7 @@ func (g GardeContenu) appliquer(recues []essais.Sonde, maintenant time.Time) (ef
 	}
 	etat := lireEtatContenu(g.Fichier)
 	tous, actifs, nouvel, revoir := filtrerContenu(recues, etat, maintenant)
-	if nouvel.Le != etat.Le || !maps.Equal(nouvel.Valeurs, etat.Valeurs) {
+	if nouvel.Le != etat.Le || !maps.Equal(nouvel.Valeurs, etat.Valeurs) || !maps.Equal(nouvel.Anciens, etat.Anciens) {
 		if err := ecrireEtatContenu(g.Fichier, nouvel); err != nil && g.Journal != nil {
 			g.Journal.Warn("sondes : état du contenu attendu non enregistré", "erreur", err)
 		}
