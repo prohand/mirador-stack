@@ -79,7 +79,10 @@ func TestBlocageAdresseAnnoncee(t *testing.T) {
 	}
 	r := blocageDefaut()
 	r.Ajouts = []AjoutBlocage{{IP: "45.0.0.3", Jusqu: m.Add(time.Hour).Unix()}, {IP: "45.0.0.4", Jusqu: m.Add(time.Hour).Unix()}}
-	l, err := b.c.listeBlocage(ctx, r, m)
+	if err := b.c.ecrireBlocage(ctx, r, "test", "test", "", m); err != nil {
+		t.Fatal(err)
+	}
+	l, err := b.c.listeBlocage(ctx, m)
 	if err != nil {
 		t.Fatal(err)
 	}

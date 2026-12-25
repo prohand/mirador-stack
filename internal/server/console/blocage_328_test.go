@@ -56,7 +56,7 @@ func TestBlocageSSHEtRecherche(t *testing.T) {
 	if err := b.c.ecrireBlocage(ctx, r, "test", "test", "", m); err != nil {
 		t.Fatal(err)
 	}
-	l, err := b.c.listeBlocage(ctx, r, m)
+	l, err := b.c.listeBlocage(ctx, m)
 	if err != nil || len(l.Proposees) != 1 || l.Proposees[0].IP != "45.1.2.3" || l.Proposees[0].SSH != 40 || strings.Join(l.Publiees, " ") != "45.7.7.7" {
 		t.Fatalf("liste : %+v, %v", l, err)
 	}
@@ -81,7 +81,7 @@ func TestBlocageSSHEtRecherche(t *testing.T) {
 	if err := b.c.ecrireBlocage(ctx, r, "test", "test", "", m); err != nil {
 		t.Fatal(err)
 	}
-	if l, _ := b.c.listeBlocage(ctx, r, m); len(l.Proposees) != 0 {
+	if l, _ := b.c.listeBlocage(ctx, m); len(l.Proposees) != 0 {
 		t.Errorf("SSH coupé : %+v", l.Proposees)
 	}
 	if r.MinSSH = 3; r.valider() == nil {

@@ -93,7 +93,7 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 		v.Etapes = etapesBlocage(q, r, nil)
 		return
 	}
-	l, err := c.listeBlocage(ctx, r, q.t)
+	l, err := c.listeBlocage(ctx, q.t)
 	v.Erreur = err != nil // détail déjà au journal
 	v.Nb, v.Ecartees = len(l.Publiees), l.Ecartees
 	for _, x := range l.Proposees {
@@ -345,7 +345,7 @@ func (c *Console) ligneResumeBlocage(ctx context.Context, fin time.Time, l i18n.
 	if !r.Actif {
 		return ""
 	}
-	liste, err := c.listeBlocage(ctx, r, fin)
+	liste, err := c.listeBlocage(ctx, fin)
 	if err != nil {
 		return ""
 	}
