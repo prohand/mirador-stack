@@ -119,11 +119,17 @@ func (m *MemoireFreeBSD) Collecter(b *metrics.Batch) error {
 
 // VolumesFreeBSD produit node_filesystem_{size,free,avail}_bytes,
 // node_filesystem_files{,_free} et node_filesystem_readonly (étiquettes
-// device, fstype, mountpoint). MNT_NOWAIT : chiffres gardés par le noyau,
-// jamais d'attente sur un partage réseau injoignable.
+// device, fstype, mountpoint).
+//
+// getfsstat ne donne que la LISTE des montages : avec MNT_NOWAIT (jamais
+// d'attente sur un partage réseau injoignable), ses chiffres sont ceux du
+// montage, que le noyau ne rafraîchit pas ensuite (« disque plein » ne
+// sonnait pas, revue du 25/12). Chaque montage est donc lu par statfs, avec
+// un délai, comme sous Linux.
 type VolumesFreeBSD struct {
 	montages, types *filtre
 	tampon          []unix.Statfs_t
+	lectures        lectureBornee[unix.Statfs_t]
 }
 
 func NewVolumesFreeBSD(exclMontages, exclTypes string, ignorer ...string) *VolumesFreeBSD {
@@ -146,10 +152,21 @@ func (v *VolumesFreeBSD) Collecter(b *metrics.Batch) error {
 		return err
 	}
 	for i := range v.tampon[:n] {
-		st := &v.tampon[i]
-		fstype, montage := chaineC(st.Fstypename[:]), chaineC(st.Mntonname[:])
-		if v.types.exclu(fstype) || v.montages.exclu(montage) || st.Blocks == 0 {
+		m := &v.tampon[i]
+		fstype, montage := chaineC(m.Fstypename[:]), chaineC(m.Mntonname[:])
+		if v.types.exclu(fstype) || v.montages.exclu(montage) {
 			continue
+		}
+		delai := delaiLocal
+		if m.Flags&unix.MNT_LOCAL == 0 {
+			delai = delaiDistant
+		}
+		st, ok := v.lectures.lire(montage, delai, func() (st unix.Statfs_t, err error) {
+			err = unix.Statfs(montage, &st)
+			return st, err
+		})
+		if !ok || st.Blocks == 0 {
+			continue // délai dépassé, dossier fermé à l'agent ou montage disparu
 		}
 		bs := float64(st.Bsize)
 		etiq := []metrics.Label{metrics.L("device", chaineC(st.Mntfromname[:])), metrics.L("fstype", fstype), metrics.L("mountpoint", montage)}
