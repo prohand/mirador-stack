@@ -5894,6 +5894,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 .cyber-points .e { min-width: 0; overflow-wrap: anywhere; }
 .cyber-points .a { display: flex; gap: 14px; align-items: baseline; flex: none; }
 .cyber-points form { margin: 0; }
+.cyber-partout { margin: 8px 0 12px; padding: 10px 14px 4px; border: 1px solid var(--bord); border-radius: 10px; }
 .cyber-chemin { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .cyber-points li { flex-direction: column; }

@@ -31,6 +31,7 @@ type groupeCyber struct {
 	Titre   string // en français, traduits à l'affichage
 	Aide    string
 	Lignes  []ligneCyber
+	Partout []partoutCyber // même conteneur, mêmes droits, sur plusieurs machines
 }
 
 type ligneCyber struct {
@@ -42,6 +43,37 @@ type ligneCyber struct {
 	Rancon  bool   // utilisée par des rançongiciels
 	Objet   string // conteneur
 	Raisons []raisonCyber
+	// Même point sans la machine : « C'est voulu partout » (SPEC § 365).
+	// Vide si ça ne s'accepte pas ainsi.
+	ClePartout string
+}
+
+// partoutCyber : un conteneur à accepter en un clic pour toutes les machines.
+type partoutCyber struct {
+	Cle, Objet string
+	Raisons    []raisonCyber
+	N          int // machines
+}
+
+// partoutDe : les conteneurs présents avec les mêmes droits sur au moins
+// deux machines, les plus répandus d'abord.
+func partoutDe(ls []ligneCyber) (out []partoutCyber) {
+	rang := map[string]int{}
+	for _, l := range ls {
+		if l.ClePartout == "" {
+			continue
+		}
+		i, vu := rang[l.ClePartout]
+		if !vu {
+			i = len(out)
+			rang[l.ClePartout] = i
+			out = append(out, partoutCyber{Cle: l.ClePartout, Objet: l.Objet, Raisons: l.Raisons})
+		}
+		out[i].N++
+	}
+	out = slices.DeleteFunc(out, func(p partoutCyber) bool { return p.N < 2 })
+	slices.SortStableFunc(out, func(a, b partoutCyber) int { return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Objet, b.Objet)) })
+	return out
 }
 
 // raisonCyber : un droit risqué d'un conteneur ; Texte est traduit.
@@ -94,6 +126,7 @@ type PointsCyber struct {
 const (
 	cleCyberAcceptes = "cyber.acceptes"
 	maxCyberAcceptes = 500
+	prefixePartout   = "ct*|" // conteneur accepté sur toutes les machines
 )
 
 type pointAccepte struct {
@@ -102,6 +135,9 @@ type pointAccepte struct {
 	Par   string `json:"par"`
 	Le    int64  `json:"le"`
 }
+
+// Partout : accepté pour toutes les machines (SPEC § 365).
+func (p pointAccepte) Partout() bool { return strings.HasPrefix(p.Cle, prefixePartout) }
 
 func (c *Console) lireCyberAcceptes(ctx context.Context) []pointAccepte {
 	var l []pointAccepte
@@ -131,13 +167,16 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	accepte := clesAcceptees(d.Acceptes)
 	ajouter := func(gs ...groupeCyber) {
 		for _, g := range gs {
-			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool { return l.Cle != "" && accepte[l.Cle] })
+			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool {
+				return l.Cle != "" && accepte[l.Cle] || l.ClePartout != "" && accepte[l.ClePartout]
+			})
 			if len(g.Lignes) == 0 {
 				continue
 			}
 			slices.SortStableFunc(g.Lignes, func(a, b ligneCyber) int {
 				return cmp.Or(cmp.Compare(a.Machine, b.Machine), cmp.Compare(a.Objet, b.Objet))
 			})
+			g.Partout = partoutDe(g.Lignes)
 			d.Groupes = append(d.Groupes, g)
 			if g.Gravite != "info" {
 				d.NbPoints += len(g.Lignes)

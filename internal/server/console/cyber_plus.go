@@ -5,6 +5,8 @@ package console
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"math"
 	"net/netip"
 	"slices"
@@ -214,11 +216,12 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 	for k, l := range par {
 		slices.SortFunc(l.Raisons, func(a, b raisonCyber) int { return cmp.Compare(a.Texte+a.Detail, b.Texte+b.Detail) })
 		// Un droit de plus que ceux acceptés : le point revient.
-		l.Cle = "ct|" + k
+		var liste strings.Builder
 		for _, r := range l.Raisons {
-			l.Cle += "|" + r.Texte + " " + r.Detail
+			liste.WriteString("|" + r.Texte + " " + r.Detail)
 		}
-		l.Cle = coupeCle(l.Cle)
+		l.Cle = coupeCle("ct|" + k + liste.String())
+		l.ClePartout = coupeCle(prefixePartout + l.Objet + liste.String())
 		droits.Lignes = append(droits.Lignes, *l)
 	}
 	for m, l := range ports {
@@ -234,8 +237,17 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 
 // coupeCle : clé d'un point accepté, 200 octets au plus (voir postCyber).
 // Sans espace au bout (droit sans détail) : le formulaire l'enlève, et la clé
-// reçue ne serait plus celle de la ligne (SPEC § 363).
-func coupeCle(s string) string { return strings.TrimSpace(couperUTF8(s, 200)) }
+// reçue ne serait plus celle de la ligne (SPEC § 363). Trop longue : la fin
+// est remplacée par une empreinte du tout, sinon un droit de plus, coupé,
+// passerait inaperçu.
+func coupeCle(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= 200 {
+		return s
+	}
+	h := sha256.Sum256([]byte(s))
+	return couperUTF8(s, 160) + "#" + hex.EncodeToString(h[:12])
+}
 
 // --- Tableau par machine -----------------------------------------------------------
 

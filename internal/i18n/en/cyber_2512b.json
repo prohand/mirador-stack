@@ -50,5 +50,9 @@
   "connexion(s) ratée(s) à mirador": "failed login(s) to mirador",
   "Rien de mesuré pour l'instant : les agents envoient ces relevés toutes les quelques minutes.": "Nothing measured yet: agents send these readings every few minutes.",
   "hier": "yesterday",
+  "Les mêmes sur plusieurs machines": "The same ones on several machines",
+  "C'est voulu partout": "This is intended everywhere",
+  "%d machines": "%d machines",
+  "Ce conteneur, avec ces droits-là, n'est plus montré sur aucune machine, même une nouvelle": "This container, with these rights, is no longer shown on any machine, even a new one",
   "%+d %% par rapport aux jours d'avant": "%+d %% compared with the days before"
 }

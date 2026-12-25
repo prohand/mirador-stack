@@ -23139,3 +23139,19 @@ toutes les autres entrées.
   d'avant) ». En orange à partir de +50 %. Pareil pour les connexions SSH ratées.
 - Aujourd'hui n'est pas comparé (jour pas fini) ; les jours d'avant la première mesure non plus.
 - **Coût** : aucun, mêmes lectures qu'avant. **Menaces** : aucune nouvelle.
+
+## 365. Cybersécurité : « C'est voulu partout » (demande du 25/12) **[À valider]**
+
+- **Demande** : 48 lignes, dont les mêmes conteneurs sur beaucoup de machines ; « Oui ajoute le
+  bouton ».
+- **En haut du groupe « Conteneurs avec trop de droits »** : une ligne par conteneur présent avec les
+  mêmes droits sur au moins deux machines, le nombre de machines, et le bouton. Le bouton sur chaque
+  ligne reste, pour une seule machine.
+- **Règle** : même nom et **exactement les mêmes droits**, sur toutes les machines, même une nouvelle.
+  Un droit de plus, ou un autre dossier monté, et le conteneur revient dans la liste.
+- **Retour** : « points acceptés » en bas de la page, pastille « toutes les machines », « Remettre ».
+- **Clé trop longue** (plus de 200 octets, rare) : la fin est remplacée par une empreinte. Avant, un
+  droit ajouté au bout pouvait passer inaperçu. Un tel point, déjà accepté, est redemandé une fois.
+- **Coût** : aucun, calcul sur les lignes déjà lues. **Menaces** : un conteneur au même nom et avec
+  les mêmes droits, posé par un intrus, ne serait pas montré ici. Il faut déjà être root sur la
+  machine pour le créer. Administrateurs seulement, écrit dans le journal d'audit.

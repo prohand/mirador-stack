@@ -4796,8 +4796,9 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mises à jour des agents : 783 → 234 px avant les données ; Disponibilité : page de 9 235 → 5 381 px.
 - Aucun coût sur le serveur ; seul le serveur est à mettre à jour.
 
-## Cybersécurité : « C'est voulu » et barres (SPEC § 363, 364) **[À valider]**
+## Cybersécurité : « C'est voulu » et barres (SPEC § 363 à 365) **[À valider]**
 
+- « C'est voulu partout » : un clic par conteneur, pour toutes les machines.
 - « C'est voulu » marche sur les conteneurs ; les clics déjà faits comptent après la mise à jour.
 - Adresses : une phrase (total, hier, écart) à la place des barres sans jour ni chiffre.
 - Aucun coût ; seul le serveur est à mettre à jour.

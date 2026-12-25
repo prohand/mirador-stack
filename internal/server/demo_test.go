@@ -795,6 +795,9 @@ func TestDemoInterface(t *testing.T) {
 	risque("vm-docker", "scrutiny", "privilegie", "")
 	risque("vm-docker", "base-nextcloud", "port", "3307:3306/tcp")
 	risque("vps-web", "proxy", "port", "443:443/tcp, 80:80/tcp")
+	for _, x := range []string{"vm-docker", "vps-web", "pve1"} { // le même partout (SPEC § 365)
+		risque(x, "docker-proxy", "socket", "")
+	}
 	for i, c := range [][2]string{{"vm-docker", "Port ouvert : tcp/3307 · toutes les adresses"}, {"pve1", "Port ouvert : tcp/8006 (https) · toutes les adresses"}, {"pve1", "Port fermé : tcp/3128"}} {
 		_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, 'port', ?)`, c[0], now.Add(-time.Duration(i*20+3)*time.Hour).Unix(), c[1])
 	}
