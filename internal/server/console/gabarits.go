@@ -395,10 +395,14 @@ func fonctionsFR() template.FuncMap {
 		// Sauvegardes Proxmox (SPEC § 89) : taille en octets (float), durée.
 		"tailleOctets": func(v float64) string { return tailleLisible(int64(v)) },
 		"pct":          func(v float64) string { return fmt.Sprintf("%.1f %%", v) },
-		"egal":         func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
-		"sub":          func(a, b int) int { return a - b },
-		"add":          func(a, b int) int { return a + b },
-		"seuil":        formatSeuil,
+		// decimale, decimaleSigne : « 5,2 », « +1,5 » (« 5.2 » en anglais) :
+		// un nombre à lire ; printf "%.1f" reste pour les places dans un dessin.
+		"decimale":      func(v float64) string { return virgule(fmt.Sprintf("%.1f", v)) },
+		"decimaleSigne": func(v float64) string { return virgule(fmt.Sprintf("%+.1f", v)) },
+		"egal":          func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
+		"sub":           func(a, b int) int { return a - b },
+		"add":           func(a, b int) int { return a + b },
+		"seuil":         formatSeuil,
 		// barres : texte sur plusieurs lignes → une ligne (« | » entre elles).
 		"barres": func(s string) string { return strings.ReplaceAll(s, "\n", " | ") },
 		// dict : paramètres nommés pour un morceau de gabarit (« clé », valeur…).
