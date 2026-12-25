@@ -453,6 +453,9 @@ func (c *Console) postNotifications(q *req) {
 					Rappel: f.duree("rappel_"+g, &errs), Son: f.coche("son_" + g), Escalade: f.duree("escalade_"+g, &errs)}
 			}
 			cn := &r.Canaux
+			// Réglages d'avant : leur adresse est un secret, jamais renvoyé
+			// à la page. Le champ vide veut dire « inchangée », pas « rien ».
+			avantWebhook, avantHeartbeat := cn.Webhook, cn.Heartbeat
 			cn.Principal, cn.Secours = f.texte("principal"), f.texte("secours")
 			// Un seul canal à la fois (réponse du 10/11) : jamais d'envoi sur
 			// tous les canaux en même temps ; le secours ne sert qu'en panne.
@@ -479,7 +482,7 @@ func (c *Console) postNotifications(q *req) {
 			cn.Heartbeat = &notif.Heartbeat{Actif: f.coche("hb_actif"), Service: f.texte("hb_service"), URL: f.secret("hb_url"), Intervalle: f.duree("hb_intervalle", &errs)}
 			cn.Webhook = &notif.Webhook{Actif: f.coche("wh_actif"), URL: f.secret("wh_url"), Format: f.texte("wh_format"),
 				Secret: f.secret("wh_secret"), ReseauPrive: f.coche("wh_prive")}
-			if !cn.Webhook.Actif && f.texte("wh_url") == "" && (r.Canaux.Webhook == nil || r.Canaux.Webhook.URL == "***" || r.Canaux.Webhook.URL == "") {
+			if !cn.Webhook.Actif && f.texte("wh_url") == "" && (avantWebhook == nil || avantWebhook.URL == "") {
 				cn.Webhook = nil
 			}
 			// Application (push) : rien à saisir, deux cases.
@@ -498,7 +501,7 @@ func (c *Console) postNotifications(q *req) {
 			if !cn.Olvid.Actif && cn.Olvid.Adresse == "" {
 				cn.Olvid = nil
 			}
-			if !cn.Heartbeat.Actif && f.texte("hb_url") == "" && (r.Canaux.Heartbeat == nil || r.Canaux.Heartbeat.URL == "***") {
+			if !cn.Heartbeat.Actif && f.texte("hb_url") == "" && (avantHeartbeat == nil || avantHeartbeat.URL == "") {
 				cn.Heartbeat = nil
 			}
 			if !cn.Telegram.Actif && cn.Telegram.Chat == "" && f.texte("tg_jeton") == "" {
