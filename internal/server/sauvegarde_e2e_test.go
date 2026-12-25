@@ -102,7 +102,17 @@ func TestSauvegardeRestauration(t *testing.T) {
 	if len(archives) == 0 {
 		t.Fatal("aucune archive")
 	}
-	archive := archives[0].Chemin
+	// Celle de la commande : la sauvegarde quotidienne (configuration seule) du
+	// serveur qui démarre peut passer après elle sur une machine chargée.
+	archive := ""
+	for _, x := range archives {
+		if strings.Contains(sortie, x.Nom) {
+			archive = x.Chemin
+		}
+	}
+	if archive == "" {
+		t.Fatalf("archive de la commande introuvable : %s", sortie)
+	}
 	if code, sortie := commande(cfgA, "sauvegardes"); code != 0 || !strings.Contains(sortie, "ok") || strings.Contains(sortie, "aucune sauvegarde réussie") {
 		t.Fatalf("sauvegardes : %s", sortie)
 	}
