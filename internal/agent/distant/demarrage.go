@@ -38,7 +38,7 @@ func EnrolerAvecJeton(ctx context.Context, cfg config.Agent, client *http.Client
 	}
 	e := Enrolement{URL: cfg.Serveur + protocole.CheminEnrolement, Jeton: strings.TrimSpace(string(brut)),
 		NomPropose: cfg.Nom, SitePropose: cfg.Site, EnvPropose: cfg.Env, FichierToken: cfg.FichierToken,
-		FichierIdentifiant: cfg.FichierJeton + ".id", Client: client}
+		FichierIdentifiant: cfg.FichierJeton + ".id", Client: client, Journal: journal}
 	journal.Info("enrôlement : demande envoyée, en attente d'approbation dans mirador", "machine", cfg.Nom, "serveur", cfg.Serveur)
 	if err := e.Executer(ctx); err != nil {
 		return err

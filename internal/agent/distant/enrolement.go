@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mirador-stack/internal/atomique"
 	"net/http"
 	"os"
@@ -45,6 +46,7 @@ type Enrolement struct {
 	Client             *http.Client
 	AttenteMin         time.Duration // entre deux demandes (défaut 30 s)
 	AttenteMax         time.Duration // plafond du délai demandé par le serveur (défaut 5 min)
+	Journal            *slog.Logger  // nil : rien n'est écrit
 }
 
 // NouveauClient : client HTTPS des échanges avec le serveur (TLS 1.2 minimum,
@@ -79,12 +81,28 @@ func (e *Enrolement) Executer(ctx context.Context) error {
 		Jeton: e.Jeton, NomPropose: e.NomPropose, SitePropose: e.SitePropose, EnvPropose: e.EnvPropose, Version: version.Version,
 		Architecture: runtime.GOARCH, Identifiant: id,
 	}
+	// Dernière erreur écrite au journal, et quand : la même n'est redite
+	// qu'une fois par heure (bug n° 60 du 25/12 : rien n'était écrit, une
+	// machine sans accès au serveur attendait sans fin en silence).
+	derniereErreur, ecriteLe := "", time.Time{}
 	for {
 		rep, err := e.demander(ctx, demande)
 		attente := e.AttenteMin
+		if err == nil && derniereErreur != "" {
+			derniereErreur = ""
+			e.journal(slog.LevelInfo, "enrôlement : serveur joint, en attente d'approbation dans mirador")
+		}
 		switch {
-		case err != nil:
-			// serveur injoignable : on réessaie
+		case err != nil: // on réessaie
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			m := rePortLocal.ReplaceAllString(err.Error(), "")
+			if m != derniereErreur || time.Since(ecriteLe) >= time.Hour {
+				derniereErreur, ecriteLe = m, time.Now()
+				e.journal(slog.LevelWarn, "enrôlement : demande non aboutie, nouvel essai toutes les "+attente.String()+
+					" (détail : option -diagnostic)", "erreur", m)
+			}
 		case rep.Statut == protocole.Refuse:
 			return fmt.Errorf("%w : %s", ErrRefuse, rep.Message)
 		case rep.Statut == protocole.Approuve:
@@ -101,6 +119,16 @@ func (e *Enrolement) Executer(ctx context.Context) error {
 			return ctx.Err()
 		case <-time.After(attente):
 		}
+	}
+}
+
+// rePortLocal : « read tcp 10.0.0.2:41234->10.0.0.1:443 » ; le port local
+// change à chaque essai, pas la cause.
+var rePortLocal = regexp.MustCompile(`\S+->`)
+
+func (e *Enrolement) journal(niveau slog.Level, texte string, args ...any) {
+	if e.Journal != nil {
+		e.Journal.Log(context.Background(), niveau, texte, args...)
 	}
 }
 
