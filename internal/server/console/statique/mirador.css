@@ -3597,6 +3597,10 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
   .carte { box-shadow: none; }
   .carte.plein-ecran { position: static; inset: auto; }
   body.avec-plein-ecran::before { display: none; }
+  /* Tableau de bord à 11 colonnes : titres sur deux lignes, jauges courtes, sinon la dernière colonne sort du papier (§ 389). */
+  .panneau-tableau tr > th, .panneau-tableau tr > th button { white-space: normal !important; vertical-align: bottom; }
+  .panneau-tableau tr > :is(th, td) { padding-inline: 4px !important; }
+  .panneau-tableau .mini-barre { min-width: 0; gap: 4px; white-space: nowrap; } .panneau-tableau .mini-barre i { min-width: 18px; }
   /* Tableaux : en entier, titres répétés en haut de chaque page. */
   .defile { overflow: visible !important; }
   table { width: 100%; }
@@ -5317,6 +5321,8 @@ details.autres-regles table thead { display: none; }
   .bloc-alertes table.table-alertes.en-cartes .courbe-alerte { max-width: 100%; }
   .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) .valeur-carte { flex-direction: column; align-items: flex-end; }
   .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(5) { padding-top: 6px; }
+  /* « prochain contrôle dans 12 s » : à la ligne, sinon la page déborde (Terminal, § 389). */
+  .bloc-alertes table.table-alertes.en-cartes .prochain-controle { white-space: normal; text-align: right; }
 }
 /* Historique et alertes passées : un seul bloc replié (SPEC § 269). */
 details.historique-alertes > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; }
