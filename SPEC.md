@@ -22882,3 +22882,52 @@ toutes les autres entrées.
   contrôles que la liste de blocage (une adresse du parc ou la vôtre ne se bloque pas) ; retour
   sur une page interne seulement.
 - **Tests** : `TestPageAdresse`, `TestEchecsSSH`.
+
+## 350. Cybersécurité : machines, connexions, ports, compteur du menu (retour du 25/12) **[À valider]**
+
+- **Correction** : « SSH ratées » et « Bloqués » n'additionnaient que les 500 adresses les plus
+  actives. Ce sont maintenant les vrais totaux, d'hier et d'aujourd'hui (jours UTC).
+- **Ajouts sur la page** :
+  - **tableau par machine**, la plus exposée d'abord : SSH, pare-feu, mises à jour de sécurité en
+    attente, ports ouverts, conteneurs à risque (15 lignes, lien pour voir les autres) ;
+  - bouton **« Bloquer »** devant chaque adresse insistante (liste de blocage activée, adresse non
+    protégée) ;
+  - courbes de 7 jours : connexions SSH ratées et paquets bloqués ;
+  - **dernières connexions SSH réussies** depuis Internet : adresse nouvelle, ou réussie après
+    10 essais ratés ou plus, en rouge ;
+  - **ports ouverts récemment** (déjà relevés, SPEC § 60) ;
+  - **connexions ratées à mirador** par adresse, aussi sur la page d'une adresse.
+- **Menu** : pastille rouge avec le nombre de points graves (administrateurs).
+- **Résumé de la semaine** : une ligne « Cybersécurité », s'il y a quelque chose à dire.
+- **Page plus courte** : seuls les groupes les plus graves sont dépliés.
+- **Coût** : rien de plus sur les agents. Compteur du menu recalculé une fois par minute au plus.
+  Connexions ratées : une écriture par minute au plus, 1 000 adresses par jour, 7 jours. Page
+  ouverte en 4 à 8 ms sur la démonstration.
+- **Menaces** :
+  - le nom tapé n'est jamais gardé (c'est parfois un mot de passe), seulement l'adresse ;
+  - une rafale d'essais depuis des milliers d'adresses ne remplit ni la mémoire ni la base ;
+  - « Bloquer » passe par les mêmes contrôles que la liste de blocage (administrateur,
+    jeton CSRF, adresses protégées et la vôtre refusées).
+- **Tests** : `TestEchecsConsole`, `TestPageCyberSuite`, `TestEchecsSSH`,
+  `TestMagasinBilanEtRedemarrage`.
+
+## 351. Conteneurs Docker risqués (retour du 25/12) **[À valider]**
+
+- **Agent** : une série de plus par risque et par conteneur en marche,
+  `node_docker_container_risk{name, project, risk, detail}` :
+  - `privilegie` : mode privilégié ;
+  - `socket` : socket de Docker monté (« lecture seule » ne protège pas : l'API accepte quand même
+    les ordres) ;
+  - `hote` : dossier sensible de la machine monté en écriture (`/`, `/etc`, `/root`, `/boot`,
+    `/usr`, `/var/lib/docker`) ;
+  - `capacites` : une capacité du noyau qui permet de sortir du conteneur (`SYS_ADMIN`…) ;
+  - `port` : ports publiés sur toutes les adresses. Docker les ouvre sans passer par ufw ni firewalld.
+- **Page** : « Conteneurs avec trop de droits » et « Bases de données de conteneurs ouvertes » à
+  traiter ; les autres ports, pour information. « C'est voulu » cache un conteneur ; s'il gagne un
+  droit de plus, il revient. Pas d'alerte.
+- **Coût** : aucune requête Docker de plus (mêmes réponses qu'avant) ; moins de 1 µs et 0,3 Ko par
+  conteneur.
+- **Menaces** : seuls le nom du risque et un chemin ou un port sont envoyés, 200 caractères au plus ;
+  jamais les variables ni les autres montages du conteneur. Un agent volé peut mentir sur ses
+  propres conteneurs seulement.
+- **Tests** : `TestRisquesConteneur`, `TestDocker`.

@@ -177,6 +177,13 @@ this page.
 - **SSH keys not watched**: run the agent's install command again on the machine (the root
   service was not allowed to read home directories).
 - **Do not watch these files**: `MIRADOR_SECURITE=non` in `/etc/mirador-agent/agent.conf`.
+- **Badge in the menu**: number of serious items (in red on the page).
+- **Table by machine**: most exposed first; "–": nothing, or not measured.
+- **Containers with too many rights**: privileged mode, Docker socket, writable host directory.
+  Needs an up-to-date agent. A container that needs them: "This is intended".
+- **Container ports**: Docker opens them without going through ufw or firewalld. To keep a port
+  local: `127.0.0.1:5432:5432`.
+- **Failed logins to mirador**: by address, 7 days. The typed name is not kept.
 - **Page of an address**: country, hosting provider, blocks, SSH logins and failed requests over
   7 days, "Block" button.
 

@@ -4758,7 +4758,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   réglées repliés : 100 à 750 px de moins selon la page (à 390 px de large).
 - Aucun coût ; seul le serveur est à mettre à jour.
 
-## Cybersécurité (SPEC § 343 à 349) **[À valider]**
+## Cybersécurité (SPEC § 343 à 351) **[À valider]**
 
 - Alertes : SSH réussi après beaucoup d'échecs, faille déjà exploitée à corriger, compte ou
   droits modifiés, sudo refusé, fichier sensible modifié.
@@ -4767,6 +4767,10 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   15 min ; pages ouvertes en 7 à 8 ms ; une dizaine de séries de plus par machine.
 - À mettre à jour : serveur et agents. Pour suivre les clés SSH : relancer la commande
   d'installation de l'agent sur chaque machine Linux.
+- Ajouts (§ 350 et 351) : tableau par machine, bouton « Bloquer », dernières connexions SSH, ports
+  ouverts, connexions ratées à mirador, courbes de 7 jours, pastille du menu, ligne dans le résumé
+  de la semaine, conteneurs Docker risqués. Totaux SSH et flux corrigés. Page : 4 à 8 ms ; agent :
+  aucune requête Docker de plus, moins de 1 µs par conteneur.
 
 ## Prochaine étape
 

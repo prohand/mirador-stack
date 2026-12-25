@@ -179,6 +179,13 @@ section de cette page.
 - **Clés SSH pas suivies** : relancer la commande d'installation de l'agent sur la machine
   (le service root n'avait pas le droit de lire les dossiers personnels).
 - **Ne pas suivre ces fichiers** : `MIRADOR_SECURITE=non` dans `/etc/mirador-agent/agent.conf`.
+- **Pastille du menu** : nombre de points graves (en rouge sur la page).
+- **Tableau par machine** : la plus exposée d'abord ; « – » : rien, ou pas mesuré.
+- **Conteneurs avec trop de droits** : mode privilégié, socket Docker, dossier de la machine en
+  écriture. Il faut un agent à jour. Un conteneur qui en a besoin : « C'est voulu ».
+- **Ports de conteneurs** : Docker les ouvre sans passer par ufw ni firewalld. Pour garder un port
+  local : `127.0.0.1:5432:5432`.
+- **Connexions ratées à mirador** : par adresse, 7 jours. Le nom tapé n'est pas gardé.
 - **Page d'une adresse** : pays, hébergeur, blocages, connexions SSH et requêtes en erreur sur
   7 jours, bouton « Bloquer ».
 
