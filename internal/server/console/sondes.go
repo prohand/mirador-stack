@@ -130,10 +130,15 @@ type groupeSondes struct {
 	Total   int
 	Echecs  int
 	Lentes  int
+	Muettes int // collecteur sans nouvelles : état inconnu
 	// SansEssai : sondes du groupe pas encore essayées (SPEC § 249.12).
 	SansEssai int
 	Replie    bool // sans problème : seulement l'en-tête
 }
+
+// Probleme : au moins une sonde en échec, sans nouvelles ou lente (mêmes
+// cas que le filtre « en problème » de la page).
+func (g groupeSondes) Probleme() bool { return g.Echecs > 0 || g.Muettes > 0 || g.Lentes > 0 }
 
 // plusLente : tuile « La plus lente ».
 type plusLente struct{ Nom, Duree string }
@@ -550,6 +555,8 @@ func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
 			g.Echecs++
 		case "lente":
 			g.Lentes++
+		case "muette":
+			g.Muettes++
 		}
 		if l.SansDonnee {
 			g.SansEssai++
@@ -557,7 +564,7 @@ func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
 	}
 	// Un seul groupe : rien à replier (son lien ramènerait ici).
 	for i := range gs {
-		if replier && len(gs) > 1 && gs[i].Echecs == 0 && gs[i].Lentes == 0 {
+		if replier && len(gs) > 1 && !gs[i].Probleme() {
 			gs[i].Replie, gs[i].Lignes = true, nil
 		}
 	}
@@ -565,6 +572,9 @@ func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
 		a, b := gs[i], gs[j]
 		if a.Echecs != b.Echecs {
 			return a.Echecs > b.Echecs
+		}
+		if a.Muettes != b.Muettes {
+			return a.Muettes > b.Muettes
 		}
 		if a.Lentes != b.Lentes {
 			return a.Lentes > b.Lentes
