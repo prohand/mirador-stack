@@ -36,7 +36,7 @@ func TestTour(t *testing.T) {
 	}
 	const ip = "203.0.113.7"
 	var mu sync.Mutex
-	ouverts, essais, sansRoute := map[int]bool{}, map[int]int{}, false
+	ouverts, essais, sansRoute, muet := map[int]bool{}, map[int]int{}, false, false
 	s := &Suivi{DB: db, Journal: slog.New(slog.DiscardHandler), EnEcoute: func(context.Context) []int { return []int{4711, 22, 0, 70000} },
 		Connecter: func(_ context.Context, cible string) error {
 			_, p, _ := net.SplitHostPort(cible)
@@ -50,7 +50,10 @@ func TestTour(t *testing.T) {
 			if ouverts[n] {
 				return nil
 			}
-			return errors.New("refusé")
+			if muet {
+				return errors.New("délai dépassé")
+			}
+			return &net.OpError{Err: syscall.ECONNREFUSED}
 		}}
 	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	tour := func(dt time.Duration, force bool) string {
@@ -109,9 +112,31 @@ func TestTour(t *testing.T) {
 	if r := tour(103*time.Hour, false); !strings.HasPrefix(r, "22 3306 4711 répond sur presque tous") {
 		t.Errorf("tout ouvert : %q", r)
 	}
+	// Port refermé puis essai raté : il ne revient pas.
+	clear(ouverts)
+	ouverts[22] = true
+	voulu("refermés", tour(128*time.Hour, false), "22")
+	sansRoute = true
+	voulu("refermés, puis pas de route", tour(153*time.Hour, false), "22 le serveur ne peut pas joindre cette adresse (pas d'IPv6 ?)")
+	sansRoute = false
+	ouverts[3306] = true
+	voulu("rouvert plus de trois jours après", tour(178*time.Hour, false), "22 3306!")
+	// Plus aucune réponse : panne, ou tout fermé ? Un second essai tranche.
+	delete(ouverts, 3306)
+	voulu("refermé", tour(179*time.Hour, true), "22")
+	muet = true
+	clear(ouverts)
+	voulu("panne", tour(203*time.Hour, false), "22 aucune réponse : nouvel essai dans une heure")
+	voulu("panne, trop tôt", tour(203*time.Hour+30*time.Minute, true), "22 aucune réponse : nouvel essai dans une heure")
+	muet, ouverts[22] = false, true
+	voulu("revenu", tour(205*time.Hour, false), "22")
+	muet = true
+	clear(ouverts)
+	tour(230*time.Hour, false)
+	voulu("fermé, confirmé", tour(231*time.Hour, false), "")
 	regler(`["10.0.0.1"]`)
 	clear(essais)
-	voulu("adresse retirée", tour(130*time.Hour, false), "rien")
+	voulu("adresse retirée", tour(300*time.Hour, false), "rien")
 	if len(essais) != 0 {
 		t.Error("adresse privée essayée")
 	}

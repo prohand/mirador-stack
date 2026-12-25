@@ -62,8 +62,9 @@ func TestListesNoires(t *testing.T) {
 		f.noms["2.0.0.127."+l.Zone] = []string{"127.0.0.2"}
 	}
 	s := &Suivi{DNS: f}
+	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	voir := func(avant map[string]Adresse) string {
-		m, muettes := s.listesNoires(t.Context(), []string{"203.0.113.7", "2001:db8::1"}, avant)
+		m, muettes := s.listesNoires(t.Context(), []string{"203.0.113.7", "2001:db8::1"}, avant, t0)
 		var l []string
 		for _, a := range []string{"203.0.113.7", "2001:db8::1"} {
 			for _, p := range m[a].Listes {
@@ -91,7 +92,11 @@ func TestListesNoires(t *testing.T) {
 	f.noms["1.0.0.127.bl.spamcop.net"] = []string{"127.0.0.2"}
 	f.noms["2.0.0.127.zen.spamhaus.org"] = []string{"127.255.255.254"}
 	f.noms["2.0.0.127.psbl.surriel.com"] = []string{"panne"}
-	verifier("muettes", voir(map[string]Adresse{"203.0.113.7": {Listes: []Presence{{Nom: "SpamCop"}}}}), "203.0.113.7 SpamCop|PSBL,SpamCop,Spamhaus")
+	dit := func(jours int) map[string]Adresse {
+		return map[string]Adresse{"203.0.113.7": {Listes: []Presence{{Nom: "SpamCop", Vu: t0.AddDate(0, 0, -jours).Unix()}}}}
+	}
+	verifier("muettes", voir(dit(2)), "203.0.113.7 SpamCop|PSBL,SpamCop,Spamhaus")
+	verifier("muettes depuis longtemps", voir(dit(8)), "|PSBL,SpamCop,Spamhaus")
 	f.noms["2.0.0.127.dnsbl.dronebl.org"] = []string{"198.51.100.1"} // DNS menteur
 	verifier("menteur", voir(nil), "|DroneBL,PSBL,SpamCop,Spamhaus")
 }
@@ -101,9 +106,12 @@ func TestDomaine(t *testing.T) {
 	f := &fauxDNS{}
 	s := &Suivi{DNS: f}
 	dix := "v=spf1"
+	inclus := map[string][]string{}
 	for i := range 11 {
 		dix += fmt.Sprintf(" include:s%d.example.net", i)
+		inclus[fmt.Sprintf("txt:s%d.example.net", i)] = []string{"v=spf1 -all"}
 	}
+	inclus["txt:"+d] = []string{dix + " -all"}
 	for nom, x := range map[string]struct {
 		dns              map[string][]string
 		cle              Cle
@@ -119,11 +127,14 @@ func TestDomaine(t *testing.T) {
 			Cle{"dkim", "MIIBabc"}, "attention incomplet", "attention clé de mailcow absente", "ok les faux mails vont", false},
 		"redirigé": {map[string][]string{"txt:" + d: {"v=spf1 redirect=_spf.example.net"}, "txt:_spf.example.net": {"v=spf1 ip4:192.0.2.0/24 ?all"}, "txt:s1._domainkey." + d: {"k=rsa; p=abc"}},
 			Cle{}, "attention ne demande rien", "ok clé publiée", "attention absent", false},
-		"trop de recherches": {map[string][]string{"txt:" + d: {dix + " -all"}}, Cle{}, "attention plus de 10", " pas de messagerie", "attention absent", false},
-		"boucle":             {map[string][]string{"txt:" + d: {"v=spf1 include:" + d + " -all"}}, Cle{}, "attention plus de 10", " pas de messagerie", "attention absent", false},
-		"deux SPF":           {map[string][]string{"txt:" + d: {"v=spf1 -all", "v=spf1 mx -all"}}, Cle{}, "attention écrit deux fois", " pas de messagerie", "attention absent", false},
-		"panne":              {map[string][]string{"txt:" + d: {"v=spf1 include:x.example.net -all"}, "txt:x.example.net": {"panne"}, "txt:_dmarc." + d: {"panne"}, "txt:mail._domainkey." + d: {"panne"}}, Cle{}, " pas de réponse", " pas de réponse", " pas de réponse", false},
-		"sous-domaine":       {map[string][]string{"txt:_dmarc." + d: {"v=DMARC1; p=reject; sp=none"}}, Cle{}, "attention absent", " pas de messagerie", "attention surveille", true},
+		"trop de recherches":    {inclus, Cle{}, "attention plus de 10", " pas de messagerie", "attention absent", false},
+		"règle incluse absente": {map[string][]string{"txt:" + d: {"v=spf1 include:absent.example.net ~all"}}, Cle{}, "attention une règle incluse", " pas de messagerie", "attention absent", false},
+		"redirigé avec macro":   {map[string][]string{"txt:" + d: {"v=spf1 redirect=%{d}.example.net"}}, Cle{}, " dépend de", " pas de messagerie", "attention absent", false},
+		"MX muet":               {map[string][]string{"mx:" + d: {"panne"}, "txt:" + d: {"v=spf1 -all"}}, Cle{}, "ok en place", " pas de réponse", "attention absent", false},
+		"boucle":                {map[string][]string{"txt:" + d: {"v=spf1 include:" + d + " -all"}}, Cle{}, "attention plus de 10", " pas de messagerie", "attention absent", false},
+		"deux SPF":              {map[string][]string{"txt:" + d: {"v=spf1 -all", "v=spf1 mx -all"}}, Cle{}, "attention écrit deux fois", " pas de messagerie", "attention absent", false},
+		"panne":                 {map[string][]string{"txt:" + d: {"v=spf1 include:x.example.net -all"}, "txt:x.example.net": {"panne"}, "txt:_dmarc." + d: {"panne"}, "txt:mail._domainkey." + d: {"panne"}}, Cle{}, " pas de réponse", " pas de réponse", " pas de réponse", false},
+		"sous-domaine":          {map[string][]string{"txt:_dmarc." + d: {"v=DMARC1; p=reject; sp=none"}}, Cle{}, "attention absent", " pas de messagerie", "attention surveille", true},
 	} {
 		f.noms = x.dns
 		quoi := d
@@ -191,8 +202,21 @@ func TestTour(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	tour(27*time.Hour, false, true)
+	// Panne du DNS : le point grave reste, la question est reposée une heure
+	// après, et la réponse d'avant ne compte plus au bout d'une semaine.
+	f.noms["txt:example.org"] = []string{"v=spf1 +all"}
+	tour(54*time.Hour, false, true)
+	f.jamais = true
+	for _, x := range []struct {
+		h     int
+		grave bool
+	}{{79, true}, {81, true}, {54 + 7*24 + 1, false}} {
+		if r := tour(time.Duration(x.h)*time.Hour, false, true); (r.Domaines["example.org"].SPF.Etat == Erreur) != x.grave || !r.Incomplet {
+			t.Errorf("panne, heure %d : %+v", x.h, r)
+		}
+	}
 	adresses, mail = nil, nil
-	if r := tour(28*time.Hour, false, false); len(r.Domaines)+len(r.Adresses) != 0 {
+	if r := tour(300*time.Hour, false, false); len(r.Domaines)+len(r.Adresses) != 0 {
 		t.Errorf("retiré : %+v", r)
 	}
 }

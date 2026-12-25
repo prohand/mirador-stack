@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -153,6 +154,33 @@ func (c *Console) lireCyberAcceptes(ctx context.Context) []pointAccepte {
 	return l
 }
 
+// couvert : point accepté, ou qui s'est amélioré depuis : « SPF, DMARC »
+// accepté, il ne reste que « DMARC » (relecture du 25/12).
+func couvert(accepte map[string]bool, cle string) bool {
+	if cle == "" || accepte[cle] {
+		return cle != ""
+	}
+	genre, reste, _ := strings.Cut(cle, "|")
+	objet, liste, ok := strings.Cut(reste, "|")
+	if !ok || genre != "mail" && genre != "mail!" && genre != "listee" {
+		return false
+	}
+	manque := decoupeListe(liste)
+	for k := range accepte {
+		g, r, _ := strings.Cut(k, "|")
+		o, l, _ := strings.Cut(r, "|")
+		if g != genre && g != genre+"!" || o != objet {
+			continue
+		}
+		if vus := decoupeListe(l); !slices.ContainsFunc(manque, func(x string) bool { return !slices.Contains(vus, x) }) {
+			return true
+		}
+	}
+	return false
+}
+
+func decoupeListe(s string) []string { return strings.Split(strings.ReplaceAll(s, ", ", ","), ",") }
+
 func clesAcceptees(l []pointAccepte) map[string]bool {
 	out := map[string]bool{}
 	for _, x := range l {
@@ -174,7 +202,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter := func(gs ...groupeCyber) {
 		for _, g := range gs {
 			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool {
-				return l.Cle != "" && accepte[l.Cle] || l.ClePartout != "" && accepte[l.ClePartout]
+				return couvert(accepte, l.Cle) || couvert(accepte, l.ClePartout)
 			})
 			if len(g.Lignes) == 0 {
 				continue
@@ -278,19 +306,29 @@ func (c *Console) alertesCyber() []groupeCyber {
 	aide := "Alertes actives du groupe « securite » : ouvrir l'alerte pour ce qu'il faut faire."
 	graves := groupeCyber{Gravite: "erreur", Titre: "Alertes de sécurité critiques", Aide: aide}
 	autres := groupeCyber{Gravite: "attention", Titre: "Alertes de sécurité", Aide: aide}
+	infos := groupeCyber{Gravite: "info", Titre: "Alertes de sécurité, pour information", Aide: aide}
 	for _, a := range c.opt.Alertes.EnCours() {
 		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" || a.Regle == "AdresseSurListeNoire" ||
 			(groupes[a.Regle] != "securite" && !strings.HasPrefix(a.Regle, "ParefeuInput")) {
 			continue
 		}
+		if a.Regle == "PortInternetNouveau" {
+			// Service dangereux : déjà dans son propre bloc.
+			if n, _ := strconv.Atoi(a.Etiquettes.Get("port")); portsinternet.ServiceDe(n).Danger != "" {
+				continue
+			}
+		}
 		l := ligneCyber{Machine: a.Etiquettes.Get("instance"), Texte: a.Resume, Lien: fmt.Sprintf("/alerts/%d", a.ID), Voir: "Voir l'alerte"}
-		if a.Gravite == alertes.Critique {
+		switch a.Gravite {
+		case alertes.Critique:
 			graves.Lignes = append(graves.Lignes, l)
-		} else {
+		case alertes.Info:
+			infos.Lignes = append(infos.Lignes, l)
+		default:
 			autres.Lignes = append(autres.Lignes, l)
 		}
 	}
-	return []groupeCyber{graves, autres}
+	return []groupeCyber{graves, autres, infos}
 }
 
 // faillesCyber : failles déjà exploitées qu'une mise à jour en attente corrige.
@@ -475,7 +513,16 @@ func (c *Console) postCyber(q *req) {
 		return
 	}
 	cle := f.texte("cle")
-	l := slices.DeleteFunc(c.lireCyberAcceptes(ctx), func(x pointAccepte) bool { return x.Cle == cle })
+	// Lecture puis écriture : un clic à la fois, et rien n'est écrit si la
+	// lecture a échoué (toute la liste serait perdue).
+	c.verrouCyber.Lock()
+	defer c.verrouCyber.Unlock()
+	var l []pointAccepte
+	if _, err := lireJSONReglage(ctx, c.db, cleCyberAcceptes, &l); err != nil {
+		c.retour(q, vers, err, "")
+		return
+	}
+	l = slices.DeleteFunc(l, func(x pointAccepte) bool { return x.Cle == cle })
 	action, ok := "cyber_remis", "point remis dans la liste"
 	switch f.texte("action") {
 	case "accepter":

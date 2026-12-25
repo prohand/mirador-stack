@@ -4825,7 +4825,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Messages, file d'attente, quarantaine, blocages, boîtes, quatre alertes. Lecture seule, par l'API.
 - Messages en trois colonnes (demande du 25/12) : nombres à côté des filtres, bandeau d'état,
   lignes de journal, dossier d'arrivée, sens interne, alias d'origine, export CSV.
-- **Mesures** : 3,5 ms et 0,4 Mo par minute ; première lecture 0,48 s ; 131 Mo de disque au plafond
+- **Mesures** : 4 ms et 0,5 Mo par minute ; première lecture 0,6 s ; 131 Mo de disque au plafond
   (200 000 messages, 300 000 lignes) ; page en 12 ms d'ordinaire, 0,3 s au plafond.
 - Dans les objectifs : aucune solution à chercher.
 - Pas essayé sur un vrai mailcow : à vérifier par l'utilisateur après la mise à jour.
@@ -4834,6 +4834,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 ## Apparence « Encre » (SPEC § 376) **[À valider]**
 
 - Huitième apparence, dans l'allure de mailcow Logs Viewer. Aucun coût ; serveur seulement.
+
+## Relecture de tout ce qui précède (SPEC § 363 à 376) **[À valider]**
+
+- Demande du 25/12 : corriger les bugs des derniers ajouts. Une trentaine corrigée avant publication.
+- Les plus gênants : une adresse mail trop longue arrêtait toute la lecture de mailcow ; analyses du
+  filtre antispam perdues ou échangées ; panne de DNS ou de réseau prise pour « tout va bien » ;
+  dernière connexion mal lue sur Raspberry Pi ; compte bloqué toujours montré.
+- **Mesures** : lecture de mailcow 4 ms au lieu de 3,5 ; agents inchangés (0,4 ms par relevé).
 
 ## Prochaine étape
 

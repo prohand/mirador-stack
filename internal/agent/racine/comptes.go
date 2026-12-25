@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,12 +18,17 @@ import (
 
 const (
 	maxComptesAdmin = 50
-	// tailleLastlog : une fiche de /var/log/lastlog (struct lastlog de Linux :
-	// date sur 4 octets, terminal 32, machine 256), rangée par numéro de compte.
-	tailleLastlog = 292
+	// lastlogFige : fichier plus écrit depuis (resté là après le passage à
+	// Debian 13) : il ne dit plus rien.
+	lastlogFige = 60 * 24 * time.Hour
 	// SansLastlog : pas de fichier lastlog (Debian 13, Ubuntu récent).
 	SansLastlog = -1
 )
+
+// tailleLastlog : une fiche de /var/log/lastlog (struct lastlog de Linux :
+// date, terminal 32, machine 256), rangée par numéro de compte. La date tient
+// sur 4 octets, et sur 8 en ARM 64 bits (Raspberry Pi).
+var tailleLastlog = map[bool]int64{false: 292, true: 296}[runtime.GOARCH == "arm64"]
 
 // CompteAdmin : dernière connexion en secondes ; 0 : jamais ; SansLastlog :
 // le système ne le garde pas.
@@ -60,7 +66,11 @@ func comptesAdmin(racine string, sudo []SudoSansMdp) []CompteAdmin {
 	lastlog, err := os.Open(racine + "/var/log/lastlog") // #nosec G304 -- chemin fixe
 	if err == nil {
 		defer lastlog.Close()
+		if i, err := lastlog.Stat(); err != nil || time.Since(i.ModTime()) > lastlogFige {
+			lastlog = nil
+		}
 	}
+	bloques := comptesBloques(racine)
 	var out []CompteAdmin
 	for _, l := range strings.Split(string(passwd), "\n") {
 		c := strings.Split(l, ":")
@@ -70,7 +80,11 @@ func comptesAdmin(racine string, sudo []SudoSansMdp) []CompteAdmin {
 		if sh := filepath.Base(c[6]); sh == "nologin" || sh == "false" || sh == "sync" { // ne se connecte pas
 			continue
 		}
-		if c[2] != "0" && !slices.Contains(membres, c[0]) && !slices.Contains(gids, c[3]) {
+		if bloques[c[0]] {
+			continue
+		}
+		if c[2] != "0" && !slices.Contains(membres, c[0]) && !slices.Contains(membres, "#"+c[2]) &&
+			!slices.Contains(gids, c[3]) && !slices.Contains(groupes, "#"+c[3]) {
 			continue
 		}
 		x := CompteAdmin{Nom: c[0], Derniere: SansLastlog}
@@ -78,6 +92,26 @@ func comptesAdmin(racine string, sudo []SudoSansMdp) []CompteAdmin {
 			x.Derniere = lireLastlog(lastlog, int64(uid)) // #nosec G115 -- 32 bits au plus
 		}
 		out = append(out, x)
+	}
+	return out
+}
+
+// comptesBloques : comptes dont la date de fin est passée (« usermod -e 1 »),
+// que ni SSH ni sudo n'acceptent plus. Un mot de passe seulement verrouillé
+// ne suffit pas : une clé SSH marcherait encore. Rien d'autre n'est retenu
+// de ce fichier.
+func comptesBloques(racine string) map[string]bool {
+	out := map[string]bool{}
+	brut, _ := os.ReadFile(racine + "/etc/shadow") // #nosec G304 -- chemin fixe
+	jour := time.Now().Unix() / 86400
+	for _, l := range strings.Split(string(brut), "\n") {
+		c := strings.Split(l, ":")
+		if len(c) < 8 {
+			continue
+		}
+		if fin, err := strconv.ParseInt(c[7], 10, 64); err == nil && fin >= 0 && fin <= jour {
+			out[c[0]] = true
+		}
 	}
 	return out
 }

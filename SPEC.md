@@ -23168,7 +23168,9 @@ toutes les autres entrées.
 - **Serveur** : « Tâche ou service ajouté / modifié / supprimé » dans Changements et la chronologie,
   alerte `TacheSystemeModifiee` (information : un logiciel installé en pose parfois), et compte dans
   une suite suspecte (§ 353). Premier relevé après la mise à jour : rien n'est signalé.
-- **Limites** : Linux ; 300 fichiers ; les liens (service déjà installé, seulement activé), les
+- **Pas suivis** : copies d'éditeur, versions mises de côté par une mise à jour, crontab en cours
+  d'écriture. Un lien vers un fichier hors de `/usr/lib` compte (`systemctl link`).
+- **Limites** : Linux ; 300 fichiers ; les liens vers un service déjà installé (seulement activé), les
   services des comptes (`~/.config/systemd`) et ceux de `/lib` ne sont pas suivis ; dans les unités
   écrites par snapd, les chiffres ne comptent pas (numéro de version, réécrit à chaque mise à jour).
 - **Rien à relancer** : l'assistant root se met à jour avec l'agent.
@@ -23187,7 +23189,10 @@ toutes les autres entrées.
   « courant » ou « à vérifier ». « Tester maintenant » : une fois par minute au plus.
 - **À traiter** : services dangereux (bases de données, partages, bureau à distance…) en grave, pages
   d'administration en attention. « C'est voulu » marche aussi ici.
-- **Alerte `PortInternetNouveau`** : port fermé au test d'avant, ouvert maintenant.
+- **Alerte `PortInternetNouveau`** : port pas ouvert au test d'avant, ouvert maintenant ; ou refermé
+  depuis trois jours au moins, puis rouvert. S'arrête avec « C'est voulu ».
+- **Aucune réponse du tout** : panne de réseau ou tout est filtré ? Le résultat d'avant est gardé et
+  l'essai refait une heure après ; le second silence est cru.
 - **Rien sans réglage** : aucune adresse au départ. Celles des machines sont proposées, jamais
   ajoutées seules.
 - **Limites** : TCP seulement ; l'adresse du serveur mirador est refusée (vue de lui-même, elle ne
@@ -23210,11 +23215,13 @@ toutes les autres entrées.
   `NOPASSWD` qui donnent root, et `!authenticate`.
 - **À traiter** : « sudo sans mot de passe » (toutes les commandes), avec « C'est voulu » et « C'est
   voulu partout ». Quelques commandes seulement : pour information.
+- **Dernière règle qui convient** : comme sudo, une règle « tout, avec mot de passe » écrite après
+  annule la première.
 - **Limites** : Linux ; les alias de commandes et de machines ne sont pas développés ; un compte limité
   à un autre utilisateur que root n'est pas compté.
 - **Coût** : compris dans celui du § 366 ; une série par compte, 50 au plus.
 - **Menaces** : seuls le nom du compte et le nombre de commandes sortent, jamais les commandes.
-- **Tests** : `TestSudoSansMdp` (20 cas), `FuzzSudoSansMdp`.
+- **Tests** : `TestSudoSansMdp` (27 cas), `FuzzSudoSansMdp`.
 
 ## 369. Fin de support et redémarrages sur la page Cybersécurité (demande du 25/12) **[À valider]**
 
@@ -23229,6 +23236,7 @@ toutes les autres entrées.
   2021. Acceptée : le site est dans « À traiter », avec la ligne à changer pour nginx, Apache et
   HAProxy.
 - **Sondes faites par un collecteur** : après la mise à jour du collecteur.
+- **Après le résultat de la sonde**, jamais avant : un site muet aux vieilles versions ne la retarde pas.
 - **Coût** : une poignée de main par site et par jour, une série par sonde HTTPS.
 - **Menaces** : rien n'est demandé au site, aucune donnée envoyée sur cette connexion ; les adresses
   interdites aux sondes le restent. La page montre le nom du site, pas le chemin (il peut porter un
@@ -23242,10 +23250,15 @@ toutes les autres entrées.
   connexion, lue dans `/var/log/lastlog`.
 - **À traiter**, pour information : dernière connexion il y a plus de 90 jours, ou jamais, et pas vu
   par SSH dans les logs depuis 60 jours. « C'est voulu » et « C'est voulu partout ».
+- **Pas montrés** : compte vu par mirador depuis moins de 30 jours (sauf s'il a une vieille date) ;
+  compte bloqué par une date de fin passée (`usermod -e 1`), lue dans `/etc/shadow`.
+- **Raspberry Pi et autres ARM 64 bits** : fiches de `lastlog` plus longues (296 octets), prises en
+  compte. Fichier plus écrit depuis 60 jours : ignoré.
 - **Debian 13 et suivants** : plus de `lastlog`. Le compte n'est montré que si mirador suit les
   connexions SSH de la machine depuis 50 jours au moins.
 - **Coût** : compris dans celui du § 366 ; 50 comptes et 50 séries au plus par machine.
-- **Menaces** : seuls le nom du compte et une date sortent, par le canal déjà chiffré et signé.
+- **Menaces** : seuls le nom du compte et une date sortent, par le canal déjà chiffré et signé. De
+  `/etc/shadow`, seule la date de fin est regardée ; rien n'en sort.
 - **Tests** : `TestComptesAdmin`, `TestCyberExpose`.
 
 ## 372. Vos adresses sur une liste noire (demande du 25/12) **[À valider]**
@@ -23255,7 +23268,7 @@ toutes les autres entrées.
 - **Listes déjà téléchargées** (§ 356) : cherchées aussi, pour toutes les machines, sans rien demander.
 - **Fausses réponses écartées** : chaque liste est d'abord essayée avec une adresse toujours listée et
   une jamais listée. Une liste qui refuse nos questions (courant avec un DNS public) est montrée
-  comme muette, et le résultat d'avant est gardé. Adresses de box (« PBL ») : ignorées.
+  comme muette, et le résultat d'avant est gardé, une semaine au plus. Adresses de box (« PBL ») : ignorées.
 - **À traiter** en attention, lien vers la page de retrait ; alerte `AdresseSurListeNoire`.
 - **Coût** : 18 questions DNS par jour pour une adresse, moins de 1 Ko gardé.
 - **Menaces** : les listes voient passer l'adresse demandée ; seules celles écrites par un
@@ -23271,15 +23284,18 @@ toutes les autres entrées.
 - **SPF** : absent, en double, sans fin (« ~all », « -all »), « +all », plus de 10 recherches.
   **DMARC** : absent ou « p=none ». **DKIM** : clé comparée à celle de mailcow ; sinon noms courants,
   et rien n'est affirmé si aucune n'est trouvée.
-- **À traiter** : grave pour « +all » et une clé DKIM différente, attention pour le reste.
+- **À traiter** : grave pour « +all » et une clé DKIM différente, attention pour le reste. Un point
+  accepté le reste s'il s'améliore (« SPF, DMARC » devenu « DMARC »).
+- **DNS muet** : la réponse d'avant compte encore une semaine, nouvel essai une heure après.
 - **Coût** : une vingtaine de questions DNS par domaine et par jour.
-- **Menaces** : réponse piégée d'un domaine : longueur, profondeur (10) et temps (5 s) bornés, texte
+- **Menaces** : réponse piégée d'un domaine : longueur, profondeur (10) et temps (15 s) bornés, texte
   échappé.
-- **Tests** : `TestDomaine` (10 cas), `TestValider`, `TestCyberMails`.
+- **Tests** : `TestDomaine` (13 cas), `TestValider`, `TestCyberMails`.
 
 ## 374. Sites sans HSTS (demande du 25/12) **[À valider]**
 
 - **Sondes HTTPS** : l'en-tête `Strict-Transport-Security` est regardé dans la réponse déjà lue.
+  Pas jugé sur une page d'erreur, ni pour une adresse IP (HSTS n'y vaut pas).
 - **À traiter**, pour information : c'est un choix, à faire quand tout le site marche en HTTPS.
 - **Coût** : une série par sonde HTTPS, aucune connexion de plus. **Menaces** : aucune nouvelle.
 - **Tests** : `TestHSTS`, `TestCyberExpose`.
@@ -23302,6 +23318,9 @@ toutes les autres entrées.
 - **Comment** : chaque minute, les lignes de Postfix et les analyses de Rspamd depuis la dernière
   lecture sont rassemblées par message (numéro de file, puis Message-ID). Le journal de Dovecot
   donne le dossier d'arrivée : même Message-ID et même boîte.
+- **Même Message-ID deux fois** (transfert, liste de diffusion) : chaque analyse va au message venu de
+  la même adresse. Une analyse lente est attendue deux minutes.
+- **Ligne bizarre** : sautée seule, le reste est lu.
 - **Sens « interne »** : parti d'une de vos boîtes (connexion, ou réseau interne avec un de vos
   domaines) et tous les destinataires chez vous. Une adresse imitée depuis Internet reste « reçu ».
 - **Lignes de journal** : 7 jours, 300 000 au plus ; avec « sans les sujets », les lignes qui
@@ -23311,8 +23330,8 @@ toutes les autres entrées.
   `MailcowIllisible`, `MailFileAttente` (plus de 20 mails bloqués 30 min), `MailBoitePleine` (95 %).
 - **Pourquoi SQLite à part** (`mail.db`) : déjà utilisé, aucun programme de plus, hors des
   sauvegardes de réglages, effacé quand le serveur est retiré.
-- **Coût mesuré** : lecture ordinaire 3,5 ms et 0,4 Mo de mémoire passagère par minute ; première
-  lecture (8 000 lignes) 0,48 s ; 131 Mo de disque au plafond (200 000 messages et 300 000 lignes).
+- **Coût mesuré** : lecture ordinaire 4 ms et 0,5 Mo de mémoire passagère par minute ; première
+  lecture (8 000 lignes) 0,6 s ; 131 Mo de disque au plafond (200 000 messages et 300 000 lignes).
   Page en 12 ms avec quelques centaines de messages, 0,3 s avec 200 000, 0,5 s pour une recherche.
 - **Menaces** :
   - clé volée : chiffrée dans la base, jamais remontrée, jamais dans l'audit ni les logs ; lecture
@@ -23328,8 +23347,7 @@ toutes les autres entrées.
   garde environ 10 000 lignes de Postfix : après une longue coupure de mirador, un trou est possible.
   Un seul serveur mailcow. Un mailcow sur une adresse privée n'est pas lu.
 - **Tests** : `TestLirePostfix` (16 lignes), `FuzzLirePostfix`, `FuzzLireDovecot`, `TestLireDovecot`,
-  `TestSuivi`, `TestEchecs`,
-  `TestPageMail`, `BenchmarkTour`.
+  `TestSuivi`, `TestEchecs`, `TestRelecture` (8 cas), `TestPageMail`, `BenchmarkTour`.
 
 ## 376. Apparence « Encre » (demande du 25/12) **[À valider]**
 
@@ -23339,3 +23357,12 @@ toutes les autres entrées.
   télécharger.
 - **Coût** : 5 Ko de feuille de style. **Menaces** : aucune.
 - **Tests** : `TestApparences`, `TestContrastesApparences` (4,5:1 et 3:1, jour et nuit).
+
+### Relecture du 25/12 (§ 363 à 376)
+
+- Trois relectures séparées, puis corrections : une trentaine de défauts, avec un test pour presque
+  tous. Les règles changées sont écrites dans chaque section ci-dessus. Aussi :
+  - alertes « information » du groupe sécurité : dans un bloc à part, plus comptées dans « À traiter » ;
+  - deux « C'est voulu » en même temps : aucun n'est perdu ;
+  - comparaison d'hier avec les jours d'avant : le premier jour mesuré, incomplet, ne compte plus ;
+  - « Encre » : page active lisible dans le contraste élevé de Windows.

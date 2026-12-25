@@ -331,6 +331,12 @@ func empreintes(l []alertes.Echantillon, prefixe string) map[string]empreinteLue
 // Comme fichiers ; « ajouté » seulement si l'agent de cette machine les
 // suivait déjà au tour d'avant.
 func (d *Detecteur) taches(lire func(string) []alertes.Echantillon, noter func(string, string) (string, bool), t time.Time) (evs []nouveau) {
+	// Les fichiers d'abord : si cette lecture échoue, le premier inventaire
+	// n'est pas noté comme fait (tout serait « ajouté » au tour suivant).
+	vues := empreintes(lire(`max by (instance, fichier, empreinte) (timestamp(mirador_tache_systeme))`), "tac|")
+	if len(vues) == 0 {
+		return nil
+	}
 	suivies := map[string]bool{}
 	for _, e := range lire(`max by (instance) (mirador_taches_systeme_lues)`) {
 		if inst := e.Etiquettes.Get("instance"); inst != "" {
@@ -341,7 +347,7 @@ func (d *Detecteur) taches(lire func(string) []alertes.Echantillon, noter func(s
 	if len(suivies) == 0 {
 		return nil
 	}
-	for k, x := range empreintes(lire(`max by (instance, fichier, empreinte) (timestamp(mirador_tache_systeme))`), "tac|") {
+	for k, x := range vues {
 		p := strings.SplitN(k, "|", 3)
 		_, dejaVu := d.etat[k]
 		avant, _ := noter(k, x.empreinte)

@@ -42,14 +42,15 @@ func TestTLSAncien(t *testing.T) {
 			t.Errorf("%s : %s, voulu %s", x.nom, r, x.voulu)
 		}
 	}
-	// Dans la boucle : la valeur suit chaque essai.
+	// Dans la boucle : regardé après le premier essai (il ne l'attend pas), joint
+	// aux suivants.
 	ctx, fin := context.WithTimeout(t.Context(), 20*time.Second)
 	defer fin()
 	encore := make(chan struct{}, 2)
 	encore <- struct{}{}
 	n := 0
 	Tourner(ctx, Sonde{Nom: "site", Type: HTTP, Cible: site(tls.VersionTLS10, 0, nil), NonVerifie: true}, Options{Maintenant: encore}, func(s Sonde, r Resultat) {
-		if v, ok := Valeurs(s, r)["mirador_sonde_tls_ancien"]; !ok || v != 1 {
+		if v, ok := Valeurs(s, r)["mirador_sonde_tls_ancien"]; ok != (n > 0) || ok && v != 1 {
 			t.Errorf("essai %d : %v %v (%s)", n, v, ok, strings.TrimSpace(r.Erreur))
 		}
 		if n++; n == 2 {
@@ -80,7 +81,9 @@ func TestHSTS(t *testing.T) {
 	defer site.Close()
 	clair := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer clair.Close()
-	for cible, voulu := range map[string]string{site.URL: "1", final.URL: "0", clair.URL: "absent"} {
+	panne := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) }))
+	defer panne.Close()
+	for cible, voulu := range map[string]string{site.URL: "1", final.URL: "0", clair.URL: "absent", panne.URL: "absent"} {
 		s := Sonde{Nom: "x", Type: HTTP, Cible: cible, NonVerifie: true}
 		got := "absent"
 		if v, ok := Valeurs(s, Essayer(t.Context(), s, Options{}))["mirador_sonde_hsts"]; ok {

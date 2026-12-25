@@ -56,7 +56,8 @@ func etatMailDe(cle string) etatMail {
 
 // statutsMail : réponses de Postfix pour un destinataire.
 var statutsMail = map[string]etatMail{"sent": {"", "livré", "ok"}, "deferred": {"", "en attente", "attention"},
-	"bounced": {"", "pas livré", "erreur"}, "expired": {"", "abandonné", "erreur"}, "deliverable": {"", "adresse valable", "ok"}, "undeliverable": {"", "adresse refusée", "erreur"}}
+	"bounced": {"", "pas livré", "erreur"}, "expired": {"", "abandonné", "erreur"}, "deliverable": {"", "adresse valable", "ok"}, "undeliverable": {"", "adresse refusée", "erreur"},
+	"retire": {"", "retiré de la file", "erreur"}}
 
 // sensMail : d'où vient un message. La clé est aussi celle du filtre.
 var sensMail = []etatMail{{mailcow.Recu, "reçu", ""}, {mailcow.Envoye, "envoyé", "info"}, {mailcow.Interne, "interne", ""}}
@@ -102,7 +103,7 @@ func bilanMailDe(lg i18n.Langue, m *mailcow.Message) (b bilanMail) {
 	livre := func() string {
 		switch {
 		case len(m.Dest) > 1:
-			return i18n.Tf(lg, "Livré à %d destinataires", len(m.Dest))
+			return i18n.Tf(lg, "Livré à %d destinataires", max(len(m.Dest), m.NbDest))
 		case len(m.Dest) == 1 && m.Dest[0].Dossier != "":
 			return i18n.Tf(lg, "Livré dans le dossier « %s »", m.Dest[0].Dossier)
 		case m.Sens == mailcow.Envoye:
@@ -118,7 +119,7 @@ func bilanMailDe(lg i18n.Langue, m *mailcow.Message) (b bilanMail) {
 	case mailcow.Attente:
 		b.Titre, b.Raison = i18n.T(lg, "En attente, mailcow réessaie seul"), raison("deferred")
 	case mailcow.Echec:
-		b.Titre, b.Raison = i18n.T(lg, "Pas livré"), raison("bounced", "expired", "undeliverable")
+		b.Titre, b.Raison = i18n.T(lg, "Pas livré"), raison("bounced", "expired", "undeliverable", "retire")
 	case mailcow.Rejete:
 		b.Titre, b.Raison = i18n.T(lg, "Refusé"), m.Raison
 	case mailcow.Reporte:

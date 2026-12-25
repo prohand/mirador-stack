@@ -3,11 +3,13 @@
 package mailcow
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"hash/fnv"
+	"maps"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -34,7 +36,8 @@ CREATE TABLE IF NOT EXISTS messages (
 	symboles   TEXT    NOT NULL DEFAULT '',  -- JSON
 	raison     TEXT    NOT NULL DEFAULT '',
 	etat       TEXT    NOT NULL,
-	sens       TEXT    NOT NULL DEFAULT 'recu'
+	sens       TEXT    NOT NULL DEFAULT 'recu',
+	nb_dest    INTEGER NOT NULL DEFAULT 0    -- destinataires, même au-delà des cent gardés
 );
 CREATE INDEX IF NOT EXISTS messages_t ON messages(t, etat, sens, compte);
 CREATE INDEX IF NOT EXISTS messages_qid ON messages(qid) WHERE qid != '';
@@ -42,7 +45,7 @@ CREATE INDEX IF NOT EXISTS messages_msgid ON messages(msgid) WHERE msgid != '';
 CREATE TABLE IF NOT EXISTS destinataires (
 	message INTEGER NOT NULL,
 	adresse TEXT    NOT NULL,
-	statut  TEXT    NOT NULL DEFAULT '',     -- sent, deferred, bounced, expired
+	statut  TEXT    NOT NULL DEFAULT '',     -- sent, deferred, bounced, expired, retire
 	relais  TEXT    NOT NULL DEFAULT '',
 	reponse TEXT    NOT NULL DEFAULT '',
 	delai   REAL    NOT NULL DEFAULT 0,
@@ -81,6 +84,9 @@ const (
 	parMessage  = 200     // par message et par lecture
 	joursLignes = 7
 	rapproche   = 15 * 60 // s : lignes d'un même message
+	// Une analyse est datée du début de l'examen et écrite à la fin : une lente
+	// (antivirus, DNS) arrive après des plus récentes.
+	retardAnalyse = 120
 )
 
 // États d'un message.
@@ -133,6 +139,7 @@ type Message struct {
 	Score, Seuil                              float64
 	Action, Raison, Etat, Sens                string
 	Symboles                                  []Symbole
+	NbDest                                    int
 	Dest                                      []Destinataire
 
 	supprime bool
@@ -141,6 +148,7 @@ type Message struct {
 }
 
 func (m *Message) dest(adresse string, t int64) *Destinataire {
+	adresse = nettoyer(adresse, 254)
 	for i := range m.Dest {
 		if strings.EqualFold(m.Dest[i].Adresse, adresse) {
 			return &m.Dest[i]
@@ -149,7 +157,7 @@ func (m *Message) dest(adresse string, t int64) *Destinataire {
 	if len(m.Dest) >= maxDest || adresse == "" {
 		return nil
 	}
-	m.Dest = append(m.Dest, Destinataire{Adresse: nettoyer(adresse, 254), T: t})
+	m.Dest = append(m.Dest, Destinataire{Adresse: adresse, T: t})
 	return &m.Dest[len(m.Dest)-1]
 }
 
@@ -161,7 +169,7 @@ func (m *Message) etat() string {
 			envoyes++
 		case "deferred":
 			attente++
-		case "bounced", "expired", "undeliverable":
+		case "bounced", "expired", "undeliverable", "retire":
 			rates++
 		}
 	}
@@ -217,13 +225,41 @@ type analyse struct {
 	Compte   string   `json:"user"`
 	De       string   `json:"sender_smtp"`
 	DeEcrit  string   `json:"sender_mime"`
-	Vers     []string `json:"rcpt_smtp"`
+	Vers     textes   `json:"rcpt_smtp"`
 	Sujet    string   `json:"subject"`
 	MsgID    string   `json:"message-id"`
 	Taille   nombre   `json:"size"`
-	Symboles map[string]struct {
+	Symboles symboles `json:"symbols"`
+}
+
+// textes, symboles : Rspamd écrit une table vide « [] » ou « {} », et un texte
+// seul à la place d'une liste. Rien de tout cela n'arrête la lecture.
+type textes []string
+
+func (l *textes) UnmarshalJSON(b []byte) error {
+	*l = nil
+	var un string
+	if json.Unmarshal(b, (*[]string)(l)) != nil {
+		if *l = nil; json.Unmarshal(b, &un) == nil && un != "" {
+			*l = textes{un}
+		}
+	}
+	return nil
+}
+
+type symboles map[string]struct {
+	Score nombre `json:"score"`
+}
+
+func (m *symboles) UnmarshalJSON(b []byte) error {
+	var x map[string]struct {
 		Score nombre `json:"score"`
-	} `json:"symbols"`
+	}
+	if json.Unmarshal(b, &x) != nil {
+		x = nil
+	}
+	*m = x
+	return nil
 }
 
 func (a *analyse) symboles() (l []Symbole) {
@@ -250,6 +286,26 @@ func (a *analyse) symboles() (l []Symbole) {
 type curseur struct {
 	T    int64    `json:"t"`
 	Vues []uint64 `json:"vues,omitempty"`
+	// Recentes : empreinte et heure, quand les lignes n'arrivent pas dans
+	// l'ordre (Rspamd).
+	Recentes map[uint64]int64 `json:"recentes,omitempty"`
+}
+
+// prendreRetard : comme prendre, pour une ligne en retard de retardAnalyse au plus.
+func (c *curseur) prendreRetard(t int64, e uint64) bool {
+	if _, vue := c.Recentes[e]; vue || t < c.T-retardAnalyse {
+		return false
+	}
+	if c.Recentes == nil {
+		c.Recentes = map[uint64]int64{}
+	}
+	c.T, c.Recentes[e] = max(c.T, t), t
+	return true
+}
+
+// oublier : ce qui ne peut plus revenir.
+func (c *curseur) oublier() {
+	maps.DeleteFunc(c.Recentes, func(_ uint64, t int64) bool { return t < c.T-retardAnalyse })
 }
 
 func empreinte(parts ...string) uint64 {
@@ -300,7 +356,7 @@ type lot struct {
 	err       error
 }
 
-const colonnes = `id, t, qid, msgid, expediteur, sujet, taille, ip, compte, score, seuil, action, symboles, raison, etat, sens`
+const colonnes = `id, t, qid, msgid, expediteur, sujet, taille, ip, compte, score, seuil, action, symboles, raison, etat, sens, nb_dest`
 
 type lecteurSQL interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
@@ -314,7 +370,7 @@ func lireMessages(ctx context.Context, q lecteurSQL, suite string, args ...any) 
 	defer rows.Close()
 	for rows.Next() {
 		m, sym := &Message{}, ""
-		if err := rows.Scan(&m.ID, &m.T, &m.Qid, &m.MsgID, &m.Expediteur, &m.Sujet, &m.Taille, &m.IP, &m.Compte, &m.Score, &m.Seuil, &m.Action, &sym, &m.Raison, &m.Etat, &m.Sens); err != nil {
+		if err := rows.Scan(&m.ID, &m.T, &m.Qid, &m.MsgID, &m.Expediteur, &m.Sujet, &m.Taille, &m.IP, &m.Compte, &m.Score, &m.Seuil, &m.Action, &sym, &m.Raison, &m.Etat, &m.Sens, &m.NbDest); err != nil {
 			return nil, err
 		}
 		if sym != "" {
@@ -341,7 +397,8 @@ func lireDest(ctx context.Context, q lecteurSQL, m *Message) error {
 	return rows.Err()
 }
 
-func (l *lot) charger(suite string, args ...any) *Message {
+// charger : messages de la base, sauf ceux déjà en mémoire.
+func (l *lot) charger(suite string, args ...any) []*Message {
 	if l.err != nil {
 		return nil
 	}
@@ -350,22 +407,27 @@ func (l *lot) charger(suite string, args ...any) *Message {
 		l.err = err
 		return nil
 	}
+	ms = slices.DeleteFunc(ms, func(m *Message) bool { // déjà en mémoire, peut-être changé
+		return slices.ContainsFunc(l.touches, func(x *Message) bool { return x.ID == m.ID })
+	})
 	for _, m := range ms {
-		for _, x := range l.touches { // déjà en mémoire, peut-être changé
-			if x.ID == m.ID {
-				return nil
-			}
-		}
 		if l.err = lireDest(l.ctx, l.tx, m); l.err != nil {
 			return nil
 		}
-		l.touches = append(l.touches, m)
-		if x := l.parQid[m.Qid]; m.Qid != "" && (x == nil || x.ID < m.ID && x.ID != 0) {
-			l.parQid[m.Qid] = m // ses lignes suivantes, sans relire la base
-		}
+	}
+	return ms
+}
+
+// prendre : message venu de la base, réécrit à la fin.
+func (l *lot) prendre(m *Message) *Message {
+	if m.ID == 0 || slices.Contains(l.touches, m) {
 		return m
 	}
-	return nil
+	l.touches = append(l.touches, m)
+	if x := l.parQid[m.Qid]; m.Qid != "" && (x == nil || x.ID < m.ID && x.ID != 0) {
+		l.parQid[m.Qid] = m // ses lignes suivantes, sans relire la base
+	}
+	return m
 }
 
 func (l *lot) nouveau(t int64) *Message {
@@ -390,7 +452,9 @@ func (l *lot) connu(qid string, t int64) *Message {
 	if m == nil {
 		// Un numéro court resservi des jours plus tard : dix jours au plus
 		// (Postfix abandonne après cinq).
-		m = l.charger(`WHERE qid = ? AND t > ? ORDER BY id DESC LIMIT 1`, qid, t-10*86400)
+		if ms := l.charger(`WHERE qid = ? AND t > ? ORDER BY id DESC LIMIT 1`, qid, t-10*86400); len(ms) > 0 {
+			m = l.prendre(ms[0])
+		}
 	}
 	return m
 }
@@ -423,9 +487,10 @@ func (l *lot) postfix(t int64, e evenement) {
 		return
 	}
 	var m *Message
-	if e.genre == evVers || e.genre == evExpire {
-		// Livraison d'un message dont le début n'a pas été lu (trop vieux, ou
-		// surveillance de mailcow) : rien à en dire.
+	if e.genre == evVers || e.genre == evExpire || e.genre == evDe || e.genre == evRetire {
+		// Suite d'un message dont le début n'a pas été lu (trop vieux, ou
+		// surveillance de mailcow) : rien à en dire. « from= » revient à chaque
+		// nouvel essai de Postfix, pendant cinq jours.
 		if m = l.connu(e.qid, t); m == nil || m.supprime {
 			return
 		}
@@ -443,7 +508,8 @@ func (l *lot) postfix(t int64, e evenement) {
 		m.MsgID = id
 		if id != "" && m.Action == "" {
 			// Analyse de Rspamd arrivée avant : les deux n'en font qu'un.
-			if a := l.chercher(t, func(x *Message) bool { return x.Qid == "" && x.MsgID == id }, `qid = '' AND msgid = ?`, id); a != nil {
+			if a := l.chercher(t, func(x *Message) bool { return x.Qid == "" && x.MsgID == id },
+				func(x *Message) int { return ecart(m.IP, x.IP, m.T, x.T, true) }, `qid = '' AND msgid = ?`, id); a != nil {
 				m.fusionner(a)
 			}
 		}
@@ -455,14 +521,15 @@ func (l *lot) postfix(t int64, e evenement) {
 		if m.Expediteur == "" {
 			m.Expediteur = nettoyer(e.de, 254)
 		}
-		m.Taille = max(m.Taille, e.taille)
+		m.Taille, m.NbDest = max(m.Taille, e.taille), max(m.NbDest, e.nbDest)
 	case evVers:
+		e.vers, e.alias = nettoyer(e.vers, 254), nettoyer(e.alias, 254)
 		if e.alias != "" && !strings.EqualFold(e.alias, e.vers) { // l'alias laisse la place à la boîte
 			m.Dest = slices.DeleteFunc(m.Dest, func(d Destinataire) bool { return d.Statut == "" && strings.EqualFold(d.Adresse, e.alias) })
 		}
 		if d := m.dest(e.vers, t); d != nil {
 			if d.Alias == "" && !strings.EqualFold(e.alias, e.vers) {
-				d.Alias = nettoyer(e.alias, 254)
+				d.Alias = e.alias
 			}
 			d.Statut, d.Relais, d.Reponse, d.Delai, d.T = e.statut, nettoyer(e.relais, 200), nettoyer(e.reponse, 400), e.delai, t
 		}
@@ -472,28 +539,47 @@ func (l *lot) postfix(t int64, e evenement) {
 			m.Expediteur = nettoyer(e.de, 254)
 		}
 		m.dest(e.vers, t)
-	case evExpire:
+	case evExpire, evRetire: // abandonné ; ou retiré de la file à la main
 		for i := range m.Dest {
 			if m.Dest[i].Statut == "deferred" {
-				m.Dest[i].Statut, m.Dest[i].T = "expired", t
+				m.Dest[i].Statut, m.Dest[i].T = map[int]string{evExpire: "expired", evRetire: "retire"}[e.genre], t
 			}
 		}
 	}
 }
 
-// chercher : le message le plus proche dans le temps qui convient, en mémoire
-// puis dans la base.
-func (l *lot) chercher(t int64, convient func(*Message) bool, ou string, args ...any) *Message {
+// chercher : parmi les messages qui conviennent, en mémoire et dans la base,
+// celui du plus petit rang, puis le plus proche dans le temps.
+func (l *lot) chercher(t int64, convient func(*Message) bool, rang func(*Message) int, ou string, args ...any) *Message {
 	var trouve *Message
-	for _, m := range l.touches {
-		if !m.supprime && proche(m.T, t) && convient(m) && (trouve == nil || abs(m.T-t) < abs(trouve.T-t)) {
+	for _, m := range slices.Concat(l.touches, l.charger(`WHERE `+ou+` AND t BETWEEN ? AND ? ORDER BY abs(t - ?) LIMIT 10`, append(args, t-rapproche, t+rapproche, t)...)) {
+		if m.supprime || !proche(m.T, t) || !convient(m) {
+			continue
+		}
+		if trouve == nil || cmp.Or(cmp.Compare(rang(m), rang(trouve)), cmp.Compare(abs(m.T-t), abs(trouve.T-t))) < 0 {
 			trouve = m
 		}
 	}
-	if trouve != nil {
-		return trouve
+	if trouve == nil || l.err != nil {
+		return nil
 	}
-	return l.charger(`WHERE `+ou+` AND t BETWEEN ? AND ? ORDER BY abs(t - ?) LIMIT 1`, append(args, t-rapproche, t+rapproche, t)...)
+	return l.prendre(trouve)
+}
+
+// ecart entre un message et une analyse du même Message-ID. Un mail transféré
+// ou envoyé en deux fois repasse avec le même : l'adresse d'où il vient
+// d'abord, puis l'ordre (arrivée, puis analyse), puis un destinataire commun.
+func ecart(ip, ipAnalyse string, t, tAnalyse int64, commun bool) (n int) {
+	if ip != ipAnalyse {
+		n += 4
+	}
+	if t > tAnalyse {
+		n += 2
+	}
+	if !commun {
+		n++
+	}
+	return n
 }
 
 func abs(n int64) int64 { return max(n, -n) }
@@ -509,7 +595,7 @@ func (m *Message) fusionner(a *Message) {
 	if m.Compte == "" {
 		m.Compte = a.Compte
 	}
-	m.Taille, m.T = max(m.Taille, a.Taille), min(m.T, a.T)
+	m.Taille, m.T, m.NbDest = max(m.Taille, a.Taille), min(m.T, a.T), max(m.NbDest, a.NbDest)
 	for _, d := range a.Dest {
 		m.dest(d.Adresse, d.T)
 	}
@@ -545,13 +631,17 @@ func (l *lot) dovecot(x ligneLog) {
 		return
 	}
 	t, id := int64(x.T), nettoyer(r.msgid, 300)
-	pour := func(m *Message) *Destinataire {
+	boite := nettoyer(r.boite, 254)
+	pour := func(m *Message) (d *Destinataire) {
 		for i := range m.Dest {
-			if strings.EqualFold(m.Dest[i].Adresse, r.boite) {
+			switch {
+			case strings.EqualFold(m.Dest[i].Adresse, boite):
 				return &m.Dest[i]
+			case d == nil && strings.EqualFold(sansMot(m.Dest[i].Adresse), boite):
+				d = &m.Dest[i]
 			}
 		}
-		return nil
+		return d
 	}
 	var m *Message
 	for _, y := range slices.Backward(l.touches) {
@@ -561,15 +651,28 @@ func (l *lot) dovecot(x ligneLog) {
 		}
 	}
 	if m == nil {
-		if m = l.charger(`WHERE qid != '' AND msgid = ? AND t > ? AND EXISTS (SELECT 1 FROM destinataires WHERE message = id AND adresse = ? COLLATE NOCASE)
-			ORDER BY t DESC LIMIT 1`, id, t-10*86400, nettoyer(r.boite, 254)); m == nil {
+		ms := l.charger(`WHERE qid != '' AND msgid = ? AND t > ? ORDER BY t DESC LIMIT 20`, id, t-10*86400)
+		i := slices.IndexFunc(ms, func(x *Message) bool { return pour(x) != nil })
+		if i < 0 {
 			return
 		}
+		m = l.prendre(ms[i])
 	}
 	if d := pour(m); d != nil && r.dossier != "" {
 		d.Dossier = nettoyer(r.dossier, 200)
 	}
 	m.garder(x)
+}
+
+// sansMot : « alice+achats@example.org » arrive dans la boîte
+// « alice@example.org ».
+func sansMot(adresse string) string {
+	avant, apres, ok := strings.Cut(adresse, "+")
+	i := strings.LastIndexByte(apres, '@')
+	if !ok || avant == "" || i < 0 {
+		return adresse
+	}
+	return avant + apres[i:]
 }
 
 // rspamd : applique une analyse.
@@ -582,14 +685,22 @@ func (l *lot) rspamd(a analyse) {
 	if id == "undef" {
 		id = ""
 	}
-	de := nettoyer(a.De, 254)
+	if a.Sujet == "unknown" { // mail sans sujet
+		a.Sujet = ""
+	}
+	de, ip := nettoyer(a.De, 254), nettoyer(a.IP, 45)
+	rang := func(x *Message) int {
+		return ecart(x.IP, ip, x.T, t, slices.ContainsFunc(a.Vers, func(v string) bool {
+			return slices.ContainsFunc(x.Dest, func(d Destinataire) bool { return strings.EqualFold(d.Adresse, v) || strings.EqualFold(d.Alias, v) })
+		}))
+	}
 	var m *Message
 	if id != "" {
-		m = l.chercher(t, func(x *Message) bool { return x.Action == "" && x.MsgID == id }, `action = '' AND msgid = ?`, id)
+		m = l.chercher(t, func(x *Message) bool { return x.Action == "" && x.MsgID == id }, rang, `action = '' AND msgid = ?`, id)
 	} else { // sans identifiant : même expéditeur, même adresse
 		m = l.chercher(t, func(x *Message) bool {
-			return x.Action == "" && x.MsgID == "" && x.IP == a.IP && strings.EqualFold(x.Expediteur, de)
-		}, `action = '' AND msgid = '' AND ip = ? AND expediteur = ? COLLATE NOCASE`, a.IP, de)
+			return x.Action == "" && x.MsgID == "" && x.IP == ip && strings.EqualFold(x.Expediteur, de)
+		}, rang, `action = '' AND msgid = '' AND ip = ? AND expediteur = ? COLLATE NOCASE`, ip, de)
 	}
 	if m == nil {
 		m = l.nouveau(t)
@@ -606,12 +717,12 @@ func (l *lot) rspamd(a analyse) {
 		m.Expediteur = de
 	}
 	if m.IP == "" {
-		m.IP = nettoyer(a.IP, 45)
+		m.IP = ip
 	}
 	if m.Compte == "" && a.Compte != "unknown" {
 		m.Compte = nettoyer(a.Compte, 254)
 	}
-	m.Taille = max(m.Taille, int64(a.Taille))
+	m.Taille, m.NbDest = max(m.Taille, int64(a.Taille)), max(m.NbDest, len(a.Vers))
 	// Pas encore de ligne de livraison : destinataires annoncés.
 	if !slices.ContainsFunc(m.Dest, func(d Destinataire) bool { return d.Statut != "" }) {
 		for _, v := range a.Vers {
@@ -647,8 +758,8 @@ func (l *lot) finir() error {
 		if m.ID != 0 {
 			id = m.ID
 		}
-		r, err := l.tx.ExecContext(l.ctx, `INSERT OR REPLACE INTO messages(`+colonnes+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, m.T, m.Qid, m.MsgID, m.Expediteur, m.Sujet, m.Taille, m.IP, m.Compte, m.Score, m.Seuil, m.Action, sym, m.Raison, m.etat(), m.sens(l.domaines))
+		r, err := l.tx.ExecContext(l.ctx, `INSERT OR REPLACE INTO messages(`+colonnes+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, m.T, m.Qid, m.MsgID, m.Expediteur, m.Sujet, m.Taille, m.IP, m.Compte, m.Score, m.Seuil, m.Action, sym, m.Raison, m.etat(), m.sens(l.domaines), max(m.NbDest, len(m.Dest)))
 		if err != nil {
 			return err
 		}
@@ -660,7 +771,7 @@ func (l *lot) finir() error {
 			return err
 		}
 		for _, d := range m.Dest {
-			if _, err := l.tx.ExecContext(l.ctx, `INSERT INTO destinataires(message, adresse, statut, relais, reponse, delai, t, alias, dossier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			if _, err := l.tx.ExecContext(l.ctx, `INSERT OR REPLACE INTO destinataires(message, adresse, statut, relais, reponse, delai, t, alias, dossier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				m.ID, d.Adresse, d.Statut, d.Relais, d.Reponse, d.Delai, d.T, d.Alias, d.Dossier); err != nil {
 				return err
 			}
@@ -721,8 +832,12 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 		return err
 	}
 	l := &lot{ctx: ctx, tx: tx, sansSujet: sansSujet, domaines: domaines, parQid: map[string]*Message{}}
+	// Deux lignes identiques dans la même seconde (deux refus) : la deuxième
+	// n'est pas la première relue.
+	fois := map[uint64]int{}
 	for _, x := range slices.Backward(lu.postfix) {
-		if !cp.prendre(int64(x.T), empreinte(x.Programme, x.Message)) {
+		h := empreinte(strconv.FormatInt(int64(x.T), 10), x.Programme, x.Message)
+		if fois[h]++; !cp.prendre(int64(x.T), h+uint64(fois[h]-1)) { // #nosec G115 -- jamais négatif
 			continue
 		}
 		if e, ok := lirePostfix(x.Message); ok {
@@ -731,7 +846,7 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 		l.garder(x)
 	}
 	for _, a := range slices.Backward(lu.rspamd) {
-		if cr.prendre(int64(a.T), empreinte(a.MsgID, a.De, a.IP, strings.Join(a.Vers, ","), strconv.FormatFloat(float64(a.Score), 'g', -1, 64))) {
+		if cr.prendreRetard(int64(a.T), empreinte(a.MsgID, a.De, a.IP, strings.Join(a.Vers, ","), strconv.FormatFloat(float64(a.Score), 'g', -1, 64))) {
 			l.rspamd(a)
 		}
 	}
@@ -740,6 +855,7 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 			l.dovecot(x)
 		}
 	}
+	cr.oublier()
 	if err := l.finir(); err != nil {
 		return err
 	}
@@ -776,6 +892,12 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 		}
 	}
 	return nil
+}
+
+// oublierSujets : « garder aussi les sujets » décoché, ceux déjà écrits partent.
+func oublierSujets(ctx context.Context, db *sql.DB) error {
+	_, err := db.ExecContext(ctx, `UPDATE messages SET sujet = '' WHERE sujet != ''; DELETE FROM lignes WHERE texte LIKE '%header subject%'`)
+	return err
 }
 
 // vider : serveur retiré ou changé.

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -53,14 +54,35 @@ func tachesLancees(racine string) (out []FichierSensible) {
 		h := sha256.Sum256(b)
 		out = append(out, FichierSensible{chemin, hex.EncodeToString(h[:8])})
 	}
+	// Lien : sa cible compte, sans la suivre. Un service déjà installé et
+	// seulement activé (lien vers /usr/lib) n'est pas signalé.
+	lien := func(chemin string, systemd bool) {
+		cible, err := os.Readlink(racine + chemin)
+		if err != nil || len(out) >= maxLances {
+			return
+		}
+		if !filepath.IsAbs(cible) {
+			cible = filepath.Join(filepath.Dir(chemin), cible)
+		}
+		if systemd && (cible == "/dev/null" || slices.ContainsFunc([]string{"/lib/", "/usr/lib/", dossierSystemd + "/", "/run/"},
+			func(d string) bool { return strings.HasPrefix(cible, d) })) {
+			return
+		}
+		h := sha256.Sum256([]byte("lien " + cible))
+		out = append(out, FichierSensible{chemin, hex.EncodeToString(h[:8])})
+	}
 	for _, f := range fichiersTaches {
 		ajouter(f)
 	}
 	for _, d := range dossiersTaches {
 		noms, _ := os.ReadDir(racine + d) // trié
 		for _, n := range noms {
-			if n.Type().IsRegular() && !strings.HasPrefix(n.Name(), ".") { // .placeholder, .SEQ
+			switch {
+			case fichierDePassage(n.Name()):
+			case n.Type().IsRegular():
 				ajouter(d + "/" + n.Name())
+			case n.Type()&os.ModeSymlink != 0:
+				lien(d+"/"+n.Name(), false)
 			}
 		}
 	}
@@ -69,9 +91,12 @@ func tachesLancees(racine string) (out []FichierSensible) {
 	noms, _ := os.ReadDir(racine + dossierSystemd)
 	for _, n := range noms {
 		chemin := dossierSystemd + "/" + n.Name()
+		unite := slices.Contains([]string{".service", ".timer", ".path", ".socket"}, filepath.Ext(n.Name()))
 		switch {
-		case n.Type().IsRegular() && slices.Contains([]string{".service", ".timer", ".path", ".socket"}, filepath.Ext(n.Name())):
+		case n.Type().IsRegular() && unite:
 			ajouter(chemin)
+		case n.Type()&os.ModeSymlink != 0 && unite:
+			lien(chemin, true)
 		case n.IsDir() && strings.HasSuffix(n.Name(), ".d"):
 			sous, _ := os.ReadDir(racine + chemin)
 			for _, x := range sous {
@@ -82,6 +107,13 @@ func tachesLancees(racine string) (out []FichierSensible) {
 		}
 	}
 	return out
+}
+
+// fichierDePassage : jamais lancé par cron (caché, copie de l'éditeur, version
+// mise de côté par une mise à jour, crontab en cours d'écriture).
+func fichierDePassage(nom string) bool {
+	return strings.HasPrefix(nom, ".") || strings.HasPrefix(nom, "tmp.") || strings.HasPrefix(nom, "#") || strings.HasSuffix(nom, "~") ||
+		strings.Contains(nom, ".dpkg-") || strings.HasSuffix(nom, ".rpmnew") || strings.HasSuffix(nom, ".rpmsave") || strings.HasSuffix(nom, ".rpmorig")
 }
 
 // SudoSansMdp : qui, et s'il peut tout lancer. Les commandes permises ne
@@ -112,7 +144,8 @@ func sudoSansMdp(racine string) []SudoSansMdp {
 		x.Commandes += n
 	}
 	alias := map[string][]string{} // User_Alias
-	var regles []string
+	enRoot := map[string]bool{}    // Runas_Alias qui comprend root
+	var regles, sansAuth []string
 	lus := 0
 	var lire func(chemin string, profondeur int)
 	lire = func(chemin string, profondeur int) {
@@ -144,6 +177,12 @@ func sudoSansMdp(racine string) []SudoSansMdp {
 						alias[strings.TrimSpace(nom)] = listeSudo(membres)
 					}
 				}
+			case mot == "Runas_Alias":
+				for _, a := range strings.Split(reste, ":") {
+					if nom, membres, ok := strings.Cut(a, "="); ok && deRoot(listeSudo(membres), nil) {
+						enRoot[strings.TrimSpace(nom)] = true
+					}
+				}
 			case strings.HasPrefix(mot, "#") && !uidSudo(mot), strings.HasSuffix(mot, "_Alias"):
 			case strings.HasPrefix(mot, "Defaults"):
 				// Seulement pour tous ou pour un compte (« Defaults:alice »).
@@ -152,7 +191,7 @@ func sudoSansMdp(racine string) []SudoSansMdp {
 					qui = "ALL"
 				}
 				if (ok || mot == "Defaults") && slices.Contains(listeSudo(reste), "!authenticate") {
-					noter(qui, true, 0)
+					sansAuth = append(sansAuth, listeSudo(qui)...)
 				}
 			default:
 				regles = append(regles, l)
@@ -160,13 +199,18 @@ func sudoSansMdp(racine string) []SudoSansMdp {
 		}
 	}
 	lire("/etc/sudoers", 0)
+	groupes := groupesDe(racine)
 	for _, l := range regles {
 		gauche, droite, ok := strings.Cut(l, "=")
-		if !ok || !strings.Contains(droite, "NOPASSWD") {
+		if !ok {
 			continue
 		}
-		tout, n := commandesSansMdp(droite)
-		if !tout && n == 0 {
+		tout, n, demande := false, 0, false
+		for _, d := range reHoteSudo.Split(droite, -1) { // « ALL = … : autrehote = … »
+			t, k, m := commandesSansMdp(d, enRoot)
+			tout, n, demande = tout || t, n+k, demande || m
+		}
+		if !tout && n == 0 && !demande {
 			continue
 		}
 		// « alice, %admin HOTES » : les espaces après une virgule ne séparent pas.
@@ -174,15 +218,33 @@ func sudoSansMdp(racine string) []SudoSansMdp {
 		if len(champs) == 0 {
 			continue
 		}
+		demande = demande && len(champs) > 1 && champs[1] == "ALL" // pour toutes les machines
 		for _, qui := range strings.Split(champs[0], ",") {
-			if m, estAlias := alias[qui]; estAlias {
-				for _, x := range m {
+			l, estAlias := alias[qui]
+			if !estAlias {
+				l = []string{qui}
+			}
+			for _, x := range l {
+				if strings.HasPrefix(x, "!") { // « ALL, !alice » : sauf alice
+					continue
+				}
+				if demande && !tout {
+					// La dernière règle qui convient gagne : tout avec mot de
+					// passe annule ce qui précède pour ces comptes.
+					for avant := range par {
+						if x == "ALL" || x == avant || slices.Contains(groupes[avant], x) {
+							delete(par, avant)
+						}
+					}
+				}
+				if tout || n > 0 {
 					noter(x, tout, n)
 				}
-				continue
 			}
-			noter(qui, tout, n)
 		}
+	}
+	for _, x := range sansAuth {
+		noter(x, true, 0)
 	}
 	out := make([]SudoSansMdp, 0, len(par))
 	for _, x := range par {
@@ -220,22 +282,51 @@ func listeSudo(s string) (out []string) {
 	return out
 }
 
+// reHoteSudo : règle pour d'autres machines, à la suite sur la même ligne.
+var reHoteSudo = regexp.MustCompile(`\s:\s*[^\s=:]+\s*=`)
+
+// reOptionSudo : « CWD=* », « TIMEOUT=5m », devant les étiquettes.
+var reOptionSudo = regexp.MustCompile(`^[A-Z_]+=("[^"]*"|\S+)\s+`)
+
+// deRoot : root est parmi ces comptes ; alias : ceux qui le comprennent.
+func deRoot(l []string, alias map[string]bool) bool {
+	return slices.ContainsFunc(l, func(x string) bool { return x == "ALL" || x == "root" || x == "#0" || alias[x] })
+}
+
+// groupesDe : compte → « %groupe » dont il est membre.
+func groupesDe(racine string) map[string][]string {
+	out := map[string][]string{}
+	brut, _ := os.ReadFile(racine + "/etc/group") // #nosec G304 -- chemin fixe
+	for _, l := range strings.Split(string(brut), "\n") {
+		if c := strings.Split(l, ":"); len(c) == 4 {
+			for _, m := range listeSudo(c[3]) {
+				out[m] = append(out[m], "%"+c[0])
+			}
+		}
+	}
+	return out
+}
+
 // commandesSansMdp : « (ALL:ALL) NOPASSWD: ALL », « /bin/a, NOPASSWD: /bin/b ».
 // Le compte entre parenthèses et NOPASSWD valent pour les commandes suivantes.
-// Seulement celles lancées en root (sans parenthèses : root).
-func commandesSansMdp(s string) (tout bool, n int) {
+// Seulement celles lancées en root (sans parenthèses : root). demande : tout
+// est permis en root, avec le mot de passe.
+func commandesSansMdp(s string, alias map[string]bool) (tout bool, n int, demande bool) {
 	root, sans := true, false
 	for s != "" {
 		s = strings.TrimLeft(s, " ,")
 		if strings.HasPrefix(s, "(") {
 			dedans, reste, ok := strings.Cut(s[1:], ")")
 			if !ok {
-				return tout, n
+				return tout, n, demande
 			}
 			comptes, _, _ := strings.Cut(dedans, ":") // après « : » : les groupes
-			l := listeSudo(comptes)
-			root = slices.Contains(l, "ALL") || slices.Contains(l, "root") || slices.Contains(l, "#0")
+			root = deRoot(listeSudo(comptes), alias)
 			s = reste
+			continue
+		}
+		if o := reOptionSudo.FindString(s); o != "" {
+			s = s[len(o):]
 			continue
 		}
 		// Étiquettes : NOPASSWD:, PASSWD:, SETENV:, NOEXEC:…
@@ -251,7 +342,11 @@ func commandesSansMdp(s string) (tout bool, n int) {
 		}
 		cmd, reste, _ := strings.Cut(s, ",")
 		s = reste
-		if cmd = strings.TrimSpace(cmd); cmd == "" || cmd[0] == '!' || !root || !sans {
+		if cmd = strings.TrimSpace(cmd); cmd == "" || cmd[0] == '!' || !root {
+			continue
+		}
+		if !sans {
+			demande = demande || cmd == "ALL"
 			continue
 		}
 		if cmd == "ALL" {
@@ -260,5 +355,5 @@ func commandesSansMdp(s string) (tout bool, n int) {
 			n++
 		}
 	}
-	return tout, n
+	return tout, n, demande
 }

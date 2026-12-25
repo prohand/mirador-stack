@@ -457,13 +457,15 @@ func courbeDe(parJour map[string]int64, t time.Time) (k courbeCyber) {
 		}
 	}
 	// Moyenne depuis le premier jour mesuré : une installation récente ne
-	// compte pas de jours vides.
+	// compte pas de jours vides. Ce premier jour ne compte pas non plus : mesuré
+	// depuis le soir, il ferait croire à une forte hausse le lendemain.
+	premier := slices.IndexFunc(k.Barres, func(b barreJour) bool { return b.N > 0 })
 	somme, jours := 0, 0
 	for i, b := range k.Barres {
 		switch {
 		case i == joursCyber-2:
 			k.Hier = b.N
-		case i < joursCyber-2 && (somme > 0 || b.N > 0):
+		case i < joursCyber-2 && premier >= 0 && (i > premier || premier == 0):
 			somme, jours = somme+b.N, jours+1
 		}
 	}

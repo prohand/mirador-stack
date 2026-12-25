@@ -148,6 +148,7 @@ type Suivi struct {
 	client             *Client
 	cleClient          string
 	purge              time.Time
+	sujetsOublies      bool
 }
 
 // Ouvrir crée les tables au besoin.
@@ -241,6 +242,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 			return err
 		}
 	}
+	if r.SansSujet && !s.sujetsOublies {
+		if err := oublierSujets(ctx, s.DB); err != nil {
+			return err
+		}
+	}
+	s.sujetsOublies = r.SansSujet
 	if !r.Actif || r.Adresse == "" {
 		s.poser(func(e *Etat) { *e = Etat{} })
 		s.moyen, s.lent, s.client = time.Time{}, time.Time{}, nil
@@ -335,9 +342,16 @@ func (s *Suivi) lire(ctx context.Context, t time.Time, r Reglage) error {
 // remonter : lit de plus en plus loin jusqu'à rejoindre ce qui est déjà lu.
 func remonter[T any](ctx context.Context, c *Client, chemin string, tailles []string, depuis int64, date func(T) int64) (l []T, err error) {
 	for _, n := range tailles {
-		l = nil
-		if err := c.lire(ctx, chemin+"/"+n, &l); err != nil {
+		var brutes []json.RawMessage
+		if err := c.lire(ctx, chemin+"/"+n, &brutes); err != nil {
 			return nil, err
+		}
+		l = make([]T, 0, len(brutes))
+		for _, b := range brutes {
+			var x T
+			if json.Unmarshal(b, &x) == nil { // une ligne bizarre n'arrête pas tout
+				l = append(l, x)
+			}
 		}
 		if len(l) == 0 || date(l[len(l)-1]) < depuis {
 			return l, nil
@@ -373,7 +387,7 @@ func (s *Suivi) lireMessages(ctx context.Context, sansSujet bool) error {
 	if err != nil {
 		return err
 	}
-	lu.rspamd, err = remonter(ctx, s.client, "logs/rspamd-history", []string{"30", "200", "1000"}, cr.T, func(a analyse) int64 { return int64(a.T) })
+	lu.rspamd, err = remonter(ctx, s.client, "logs/rspamd-history", []string{"30", "200", "1000"}, cr.T-retardAnalyse, func(a analyse) int64 { return int64(a.T) })
 	if err != nil {
 		return err
 	}
@@ -567,7 +581,8 @@ func (s *Suivi) lireDomaines(ctx context.Context) error {
 	if err := s.client.lire(ctx, "domain/all", &l); err != nil {
 		return err
 	}
-	out := map[string]CleDKIM{}
+	out, avant := map[string]CleDKIM{}, s.Etat().Domaines
+	var errs error
 	for _, d := range l {
 		nom := strings.ToLower(d.Nom)
 		if d.Active == 0 || nom == "" || len(out) >= maxDomaines {
@@ -577,13 +592,17 @@ func (s *Suivi) lireDomaines(ctx context.Context) error {
 			Selecteur string `json:"dkim_selector"`
 			Publique  string `json:"pubkey"`
 		}
-		if err := s.client.lire(ctx, "dkim/"+url.PathEscape(nom), &k); err != nil {
-			return err
+		if err := s.client.lire(ctx, "dkim/"+url.PathEscape(nom), &k); err != nil { // le domaine compte quand même
+			out[nom], errs = avant[nom], errors.Join(errs, err)
+			if ctx.Err() != nil {
+				return err
+			}
+			continue
 		}
 		out[nom] = CleDKIM{Selecteur: nettoyer(k.Selecteur, 63), Publique: k.Publique}
 	}
 	s.poser(func(e *Etat) { e.Domaines = out })
-	return nil
+	return errs
 }
 
 // Regle : un serveur est réglé (entrée du menu), sans lire la base.

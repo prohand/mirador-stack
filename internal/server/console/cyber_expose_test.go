@@ -38,6 +38,11 @@ func TestCyberExpose(t *testing.T) {
 		}
 	}
 	const sudo = "mirador_sudo_sans_mot_de_passe"
+	const connexion = "mirador_compte_admin_connexion_timestamp_seconds"
+	// Il y a un mois : ces comptes existaient déjà (d'abord : la base écrit dans l'ordre).
+	for _, x := range [][2]string{{"web1", "jamais"}, {"web1", "parssh"}, {"web2", "sanstrace"}, {"web2", "deploy"}} {
+		serie(0, 30*24*60+5, 30*24*60+5, "__name__", connexion, "instance", x[0], "compte", x[1])
+	}
 	for _, x := range []string{"web1", "web2"} {
 		serie(1, 50, 0, "__name__", "mirador_taches_systeme_lues", "instance", x)
 		serie(1, 50, 0, "__name__", sudo, "instance", x, "compte", "debian", "tout", "true", "commandes", "0")
@@ -50,14 +55,15 @@ func TestCyberExpose(t *testing.T) {
 	serie(1, 5, 0, "__name__", "mirador_sonde_tls_ancien", "instance", "mirador-server", "sonde", "Vieux site", "cible", "https://vieux.example.org/?cle=SECRET")
 	serie(0, 5, 0, "__name__", "mirador_sonde_tls_ancien", "instance", "mirador-server", "sonde", "Bon site", "cible", "https://bon.example.org/")
 	serie(1, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Bon site", "cible", "https://bon.example.org/")
+	serie(0, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Par IP", "cible", "https://192.0.2.10:8006/")
 	serie(0, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Vieux site", "cible", "https://vieux.example.org/?cle=SECRET")
 	// Comptes oubliés : 0 jamais, -1 système sans lastlog (SPEC § 371).
 	for _, x := range []struct {
 		m, compte string
 		v         float64
 	}{{"web1", "ancien", float64(m.AddDate(0, 0, -200).Unix())}, {"web1", "recent", float64(m.AddDate(0, 0, -10).Unix())}, {"web1", "jamais", 0},
-		{"web1", "parssh", 0}, {"web2", "sanstrace", -1}, {"web2", "deploy", -1}, {"web1", "neuf", -1}} {
-		serie(x.v, 5, 0, "__name__", "mirador_compte_admin_connexion_timestamp_seconds", "instance", x.m, "compte", x.compte)
+		{"web1", "parssh", 0}, {"web2", "sanstrace", -1}, {"web2", "deploy", -1}, {"web1", "neuf", -1}, {"web1", "cree", 0}} {
+		serie(x.v, 5, 0, "__name__", connexion, "instance", x.m, "compte", x.compte)
 	}
 	for _, x := range [][3]any{{"web1", "parssh", 20261105}, {"web2", "deploy", 20260915}} {
 		if _, err := b.c.db.Exec(`INSERT INTO ssh_habitudes(machine, compte, jour, heures) VALUES (?, ?, ?, 1)`, x[0], x[1], x[2]); err != nil {
@@ -185,4 +191,19 @@ func TestCyberMails(t *testing.T) {
 	pageContient(t, x, []string{"Mails : protection d'un domaine cassée", "Domaines faciles à imiter par mail", "Vos adresses sur une liste noire", `value="listee|203.0.113.7|Spamhaus"`}, []string{"mail.example.org"})
 	poster(url.Values{"action": {"accepter"}, "cle": {"listee|203.0.113.7|Spamhaus"}, "texte": {"x"}})
 	pageContient(t, page("/cybersecurity"), nil, []string{"Vos adresses sur une liste noire</b></summary>"})
+}
+
+func TestCouvert(t *testing.T) {
+	a := map[string]bool{"mail|example.org|SPF,DMARC": true, "mail!|example.net|SPF,DKIM": true, "listee|203.0.113.7|SpamCop, Spamhaus": true, "sudo|web1|bob": true}
+	for cle, voulu := range map[string]bool{
+		"": false, "sudo|web1|bob": true, "sudo|web1|bo": false,
+		"mail|example.org|SPF,DMARC": true, "mail|example.org|DMARC": true, "mail|example.org|SPF,DKIM,DMARC": false, "mail|example.com|DMARC": false,
+		"mail!|example.org|DMARC":     false, // devenu grave : à revoir
+		"mail|example.net|DKIM":       true,
+		"listee|203.0.113.7|Spamhaus": true, "listee|203.0.113.7|PSBL, Spamhaus": false,
+	} {
+		if couvert(a, cle) != voulu {
+			t.Errorf("%q : %v", cle, !voulu)
+		}
+	}
 }

@@ -13,7 +13,10 @@ import (
 )
 
 // intervalleTLS : une connexion de plus par site et par jour.
-const intervalleTLS = 24 * time.Hour
+const (
+	intervalleTLS  = 24 * time.Hour
+	delaiTLSAncien = 4 * time.Second
+)
 
 // accepteTLSAncien : le site accepte-t-il encore TLS 1.0 ou 1.1, abandonnés
 // depuis 2021 (RFC 8996) ? Seule la poignée de main est faite, rien n'est
@@ -27,7 +30,7 @@ func accepteTLSAncien(ctx context.Context, s Sonde, o Options) *bool {
 	if port == "" {
 		port = "443"
 	}
-	ctx, fin := context.WithTimeout(ctx, Delai)
+	ctx, fin := context.WithTimeout(ctx, delaiTLSAncien)
 	defer fin()
 	c, err := dialer(o).DialContext(ctx, "tcp", net.JoinHostPort(u.Hostname(), port))
 	if err != nil {

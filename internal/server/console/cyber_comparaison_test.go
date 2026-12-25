@@ -31,9 +31,10 @@ func TestCourbeDeComparaison(t *testing.T) {
 	}{
 		{"semaine pleine", jours(100, 100, 100, 100, 100, 110, 20), 630, 110, true, 10, false},
 		{"pic", jours(100, 100, 100, 100, 100, 300, 5), 805, 300, true, 200, true},
-		{"installée il y a 3 jours", jours(100, 80, 20), 200, 80, true, -20, false},
+		{"installée il y a 4 jours, le soir", jours(5, 100, 80, 20), 205, 80, true, -20, false},
+		{"installée avant-hier", jours(5, 80, 20), 105, 80, false, 0, false},
 		{"installée hier", jours(80, 20), 100, 80, false, 0, false},
-		{"rien hier", jours(50, 0, 0), 50, 0, true, -100, false},
+		{"rien hier", jours(9, 50, 0, 0), 59, 0, true, -100, false},
 		{"rien", nil, 0, 0, false, 0, false},
 	} {
 		k := courbeDe(x.l, m)

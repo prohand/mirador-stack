@@ -27,6 +27,7 @@ const (
 	evRejet                // refusé après lecture (Rspamd)
 	evRefus                // refusé avant lecture, sans numéro
 	evExpire               // abandonné après des jours d'essais
+	evRetire               // sorti de la file
 )
 
 type evenement struct {
@@ -35,6 +36,7 @@ type evenement struct {
 	msgid, de, vers, alias           string
 	ip, compte                       string
 	taille                           int64
+	nbDest                           int
 	statut, relais, reponse, message string
 	delai                            float64
 }
@@ -87,6 +89,9 @@ func lirePostfix(m string) (e evenement, ok bool) {
 		}
 		e.genre = evDe
 		e.taille, _ = strconv.ParseInt(champ(r, "size"), 10, 64)
+		if n, err := strconv.Atoi(champ(r, "nrcpt")); err == nil && n > 0 {
+			e.nbDest = min(n, 1_000_000)
+		}
 	case strings.HasPrefix(r, "to="):
 		v := reVers.FindStringSubmatch(r)
 		if v == nil {
@@ -100,6 +105,14 @@ func lirePostfix(m string) (e evenement, ok bool) {
 			return e, false
 		}
 		e.genre, e.ip, e.reponse, e.de, e.vers = evRejet, v[1], v[2], v[3], v[4]
+	case strings.HasPrefix(r, "reject: "): // un destinataire refusé, les autres acceptés
+		v := reRejet.FindStringSubmatch(r)
+		if v == nil {
+			return e, false
+		}
+		e.genre, e.ip, e.reponse, e.de, e.vers = evRefus, v[1], v[2], v[3], v[4]
+	case r == "removed":
+		e.genre = evRetire
 	default:
 		return e, false
 	}

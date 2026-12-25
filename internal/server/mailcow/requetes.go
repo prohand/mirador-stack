@@ -183,8 +183,8 @@ type Envoi struct {
 
 // Envois : comptes qui ont envoyé depuis debut, les plus gros d'abord.
 func (s *Suivi) Envois(ctx context.Context, debut time.Time, limite int) (l []Envoi, err error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT compte, count(*), coalesce(sum((SELECT count(*) FROM destinataires WHERE message = id)), 0),
-		sum(etat = 'echec'), max(t), ip, count(DISTINCT ip) FROM messages WHERE t >= ? AND compte != '' GROUP BY compte ORDER BY 2 DESC, 1 LIMIT ?`, debut.Unix(), limite)
+	rows, err := s.DB.QueryContext(ctx, `SELECT compte, count(*), sum(max(nb_dest, 1)),
+		sum(etat = 'echec'), max(t), ip, count(DISTINCT ip) FROM messages WHERE t >= ? AND compte != '' GROUP BY compte ORDER BY 3 DESC, 1 LIMIT ?`, debut.Unix(), limite)
 	if err != nil {
 		return nil, err
 	}

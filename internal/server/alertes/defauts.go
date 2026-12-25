@@ -475,7 +475,7 @@ func ReglesMirador() []Regle {
 			Expr:    `max by (adresse, port, service) (mirador_cyber_port_internet) == 1`,
 			Gravite: Avertissement,
 			Resume:  "Nouveau port joignable depuis Internet : {{ $labels.adresse }}, tcp/{{ $labels.port }} {{ $labels.service }}",
-			Description: "Le serveur mirador a pu s'y connecter, alors que ce port était fermé avant. " +
+			Description: "Le serveur mirador a pu s'y connecter, alors que ce port n'était pas ouvert au test d'avant. " +
 				"Si ce n'est pas voulu : le fermer sur le pare-feu ou la box. Détail : page Cybersécurité, onglet Vu d'Internet.",
 			Note: "SPEC § 367"}),
 		m(Regle{Nom: "AdresseSurListeNoire", Groupe: "securite",

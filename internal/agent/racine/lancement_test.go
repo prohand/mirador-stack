@@ -25,12 +25,16 @@ func TestTachesLancees(t *testing.T) {
 	r := t.TempDir()
 	for _, f := range []string{"etc/crontab", "etc/cron.d/essai", "etc/cron.d/.placeholder", "etc/cron.daily/logrotate",
 		"var/spool/cron/crontabs/root", "etc/systemd/system/outil.service", "etc/systemd/system/outil.service.d/plus.conf",
-		"etc/systemd/system/disque.mount", "etc/ld.so.preload"} {
+		"etc/systemd/system/disque.mount", "etc/ld.so.preload",
+		"var/spool/cron/crontabs/tmp.Ab12", "etc/cron.d/essai~", "etc/cron.d/essai.dpkg-dist"} {
 		poserFichier(t, r, f, "contenu")
 	}
 	poserFichier(t, r, "usr/lib/systemd/system/ssh.service", "x")
-	if err := os.Symlink(r+"/usr/lib/systemd/system/ssh.service", r+"/etc/systemd/system/sshd.service"); err != nil {
-		t.Fatal(err)
+	for lien, cible := range map[string]string{"systemd/system/sshd.service": "/usr/lib/systemd/system/ssh.service", "systemd/system/masque.service": "/dev/null",
+		"systemd/system/porte.service": "/opt/porte.service", "cron.d/lien": "/opt/lien"} {
+		if err := os.Symlink(cible, r+"/etc/"+lien); err != nil {
+			t.Fatal(err)
+		}
 	}
 	poserFichier(t, r, "etc/systemd/system/snap.a.b.service", "ExecStart=/usr/bin/snap run a\nX=/snap/a/120")
 	lire := func() map[string]string {
@@ -41,7 +45,7 @@ func TestTachesLancees(t *testing.T) {
 		return m
 	}
 	a := lire()
-	if len(a) != 8 {
+	if len(a) != 10 || a["/etc/systemd/system/porte.service"] == "" || a["/etc/cron.d/lien"] == "" {
 		t.Errorf("%d fichiers : %v", len(a), a)
 	}
 	for _, c := range []string{"/etc/cron.d/.placeholder", "/etc/systemd/system/sshd.service", "/etc/systemd/system/disque.mount"} {
@@ -58,7 +62,7 @@ func TestTachesLancees(t *testing.T) {
 	if a["/var/spool/cron/crontabs/root"] == b["/var/spool/cron/crontabs/root"] {
 		t.Error("crontab changée pas vue")
 	}
-	if s := lireSecurite(r); !s.TachesLues || len(s.Taches) != 8 {
+	if s := lireSecurite(r); !s.TachesLues || len(s.Taches) != 10 {
 		t.Errorf("%+v", s)
 	}
 }
@@ -80,6 +84,14 @@ func TestSudoSansMdp(t *testing.T) {
 		{"numéro de compte", "#1000 ALL=(ALL) NOPASSWD: ALL", "#1000 tout"},
 		{"sans authentification", "Defaults env_reset, !authenticate", "ALL tout"},
 		{"sans authentification, un compte", "Defaults:bob !authenticate", "bob tout"},
+		{"option devant", "bob ALL=(ALL) CWD=* NOPASSWD: ALL", "bob tout"},
+		{"alias de root", "Runas_Alias ADM = root, bin\nbob ALL=(ADM) NOPASSWD: ALL", "bob tout"},
+		{"plusieurs machines", "bob srv1 = /bin/a : srv2 = NOPASSWD: ALL", "bob tout"},
+		{"sauf un compte", "ALL, !alice ALL=(ALL) NOPASSWD: ALL", "ALL tout"},
+		{"réglage de deux comptes", "Defaults:alice,bob !authenticate\nbob ALL=(ALL) ALL", "alice tout, bob tout"},
+		// La dernière règle qui convient gagne.
+		{"annulé par le groupe", "alice ALL=(ALL) NOPASSWD: ALL\ncarl ALL=(ALL) NOPASSWD: ALL\n%sudo ALL=(ALL:ALL) ALL", "carl tout"},
+		{"pas annulé avant", "%sudo ALL=(ALL:ALL) ALL\nalice ALL=(ALL) NOPASSWD: ALL", "alice tout"},
 		{"root ne compte pas", "root ALL=(ALL) NOPASSWD: ALL", ""},
 		{"inclus", "@includedir /etc/sudoers.d", "carl tout"},
 		{"inclus, ancienne écriture", "#includedir /etc/sudoers.d", "carl tout"},
@@ -88,6 +100,7 @@ func TestSudoSansMdp(t *testing.T) {
 	} {
 		r := t.TempDir()
 		poserFichier(t, r, "etc/sudoers", x.sudoers)
+		poserFichier(t, r, "etc/group", "sudo:x:27:alice,bob\n")
 		poserFichier(t, r, "etc/sudoers.d/90-carl", "carl ALL=(ALL) NOPASSWD:ALL")
 		poserFichier(t, r, "etc/sudoers.d/vieux.bak", "dave ALL=(ALL) NOPASSWD:ALL") // ignoré par sudo
 		var l []string
@@ -106,7 +119,7 @@ func TestSudoSansMdp(t *testing.T) {
 
 func FuzzSudoSansMdp(f *testing.F) {
 	f.Add("a ALL=(ALL) NOPASSWD: ALL")
-	f.Fuzz(func(_ *testing.T, s string) { commandesSansMdp(s); lignesSudoers([]byte(s)) })
+	f.Fuzz(func(_ *testing.T, s string) { commandesSansMdp(s, nil); lignesSudoers([]byte(s)) })
 }
 
 func BenchmarkSecuriteTaches(b *testing.B) {

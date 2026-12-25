@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // ListeNoire : liste publique interrogée par le DNS (RFC 5782), utilisée par
@@ -39,6 +40,7 @@ type Adresse struct {
 type Presence struct {
 	Nom  string `json:"nom"`
 	Sens string `json:"sens,omitempty"`
+	Vu   int64  `json:"vu,omitempty"` // dernière fois que la liste l'a dit
 }
 
 // Retrait : adresse web pour demander le retrait.
@@ -60,8 +62,9 @@ func (a Adresse) Noms() string {
 	return strings.Join(l, ", ")
 }
 
-// listesNoires : une liste qui ne répond pas garde le résultat d'avant.
-func (s *Suivi) listesNoires(ctx context.Context, adresses []string, avant map[string]Adresse) (map[string]Adresse, []string) {
+// listesNoires : une liste qui ne répond pas garde le résultat d'avant, une
+// semaine au plus (liste fermée : l'alerte ne finirait jamais).
+func (s *Suivi) listesNoires(ctx context.Context, adresses []string, avant map[string]Adresse, t time.Time) (map[string]Adresse, []string) {
 	out := map[string]Adresse{}
 	for _, a := range adresses {
 		out[a] = Adresse{}
@@ -72,7 +75,7 @@ func (s *Suivi) listesNoires(ctx context.Context, adresses []string, avant map[s
 	var muettes []string
 	garder := func(l ListeNoire, a string) {
 		for _, p := range avant[a].Listes {
-			if p.Nom == l.Nom {
+			if p.Nom == l.Nom && t.Sub(time.Unix(p.Vu, 0)) < gardeReponse {
 				x := out[a]
 				x.Listes = append(x.Listes, p)
 				out[a] = x
@@ -102,6 +105,7 @@ func (s *Suivi) listesNoires(ctx context.Context, adresses []string, avant map[s
 					garder(l, a)
 				} else if trouve {
 					x := out[a]
+					p.Vu = t.Unix()
 					x.Listes = append(x.Listes, p)
 					out[a] = x
 				}

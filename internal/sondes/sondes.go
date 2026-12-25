@@ -363,9 +363,10 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 	// toujours celui du site sondé (première réponse), pas du site final.
 	var premierTLS *tls.ConnectionState
 	var premier http.Header // du site sondé, pas du site final
+	var premierCode int
 	cl := &http.Client{Transport: tr, Timeout: Delai, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) == 1 && req.Response != nil && req.Response.TLS != nil {
-			premierTLS, premier = req.Response.TLS, req.Response.Header
+			premierTLS, premier, premierCode = req.Response.TLS, req.Response.Header, req.Response.StatusCode
 		}
 		if s.Code >= 300 && s.Code < 400 {
 			return http.ErrUseLastResponse
@@ -401,9 +402,10 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 		r.FinCertificat = etatTLS.PeerCertificates[0].NotAfter
 	}
 	if premier == nil {
-		premier = rep.Header
+		premier, premierCode = rep.Header, rep.StatusCode
 	}
-	if req.URL.Scheme == "https" {
+	// Page d'erreur : souvent sans l'en-tête (nginx, sans « always »).
+	if req.URL.Scheme == "https" && premierCode < 400 {
 		h := aHSTS(premier.Get("Strict-Transport-Security"))
 		r.HSTS = &h
 	}
@@ -765,12 +767,6 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 			return
 		}
 		r := Essayer(ctx, s, o)
-		if r.OK && s.Type == HTTP && (tlsLe.IsZero() || time.Since(tlsLe) >= intervalleTLS) {
-			tlsLe = time.Now()
-			if v := accepteTLSAncien(ctx, s, o); v != nil {
-				tlsAncien = v
-			}
-		}
 		r.TLSAncien = tlsAncien
 		<-places
 		if !r.OK && ctx.Err() != nil {
@@ -784,6 +780,14 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		o.Suites.noter(s, echecs, time.Now())
 		r.EchecsSuite = echecs
 		rendre(s, r)
+		// Une fois par jour, après avoir rendu le résultat : un site qui ne
+		// répond pas aux vieilles versions fait attendre. Joint à l'essai suivant.
+		if r.OK && s.Type == HTTP && (tlsLe.IsZero() || time.Since(tlsLe) >= intervalleTLS) {
+			tlsLe = time.Now()
+			if v := accepteTLSAncien(ctx, s, o); v != nil {
+				tlsAncien = v
+			}
+		}
 		// Sonde qui tombe en échec (deux de suite, comme l'alerte) : chemin
 		// réseau tracé en fond, une fois par IntervalleTraces au plus.
 		if echecs == 2 && o.Tracer != nil && time.Since(derniereTrace) >= IntervalleTraces {

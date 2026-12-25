@@ -120,6 +120,7 @@ func TestTachesSysteme(t *testing.T) {
 	}
 	tour()
 	l[eLues] = []alertes.Echantillon{ech(1, "instance", "web1")}
+	tour() // les fichiers n'ont pas pu être lus : rien de noté
 	l[eTac] = []alertes.Echantillon{tac(1, "/etc/crontab", "aa")}
 	tour()
 	l[eTac] = append(l[eTac], tac(2, "/etc/cron.d/porte", "bb"))

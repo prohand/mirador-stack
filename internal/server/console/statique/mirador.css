@@ -5898,6 +5898,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .legende-ruche span { color: CanvasText; }
   :is(.onglets, .segment, .logs-onglets, .barre nav, .themes, .bascule-aides) :is(.actif, [aria-current="page"], [aria-pressed="true"], [aria-checked="true"]):is(a, button),
   :is(.onglets, .segment, .logs-onglets, .barre nav) :is(.actif, [aria-current="page"], [aria-pressed="true"]) :is(small, .compteur, .sous) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :root[data-apparence="encre"] :is(.barre nav, .nav-bas) :is(a, button).actif { background: Highlight; color: HighlightText; }
 }
 
 /* ---- SPEC § 342 : haut des pages plus court sur téléphone ---- */

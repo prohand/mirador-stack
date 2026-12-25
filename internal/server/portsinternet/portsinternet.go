@@ -39,6 +39,12 @@ const (
 	maxPorts   = 300
 	garder     = 30 * 24 * time.Hour // port refermé : oublié après
 	nouveau    = 24 * time.Hour
+	// Refermé depuis au moins trois jours puis rouvert : signalé de nouveau.
+	// En dessous, c'est sans doute un service redémarré ou un essai raté.
+	rouvert = 3 * 24 * time.Hour
+	// Aucune réponse du tout : panne de réseau, ou tout est filtré ? Un second
+	// silence, une heure après, tranche.
+	apresSilence = time.Hour
 )
 
 // Metrique : ports ouverts depuis moins d'un jour, pour l'alerte.
@@ -59,20 +65,22 @@ type Resultat struct {
 	Essais int    `json:"essais"` // ports essayés
 	Erreur string `json:"erreur,omitempty"`
 	Ports  []Port `json:"ports,omitempty"`
-	Fait   bool   `json:"fait,omitempty"` // au moins un essai complet
+	// Complet : dernier essai complet ; 0 : jamais.
+	Complet int64 `json:"complet,omitempty"`
+	// Muet : premier essai sans aucune réponse, à confirmer.
+	Muet int64 `json:"muet,omitempty"`
+	// Essayes : ports du dernier essai complet. Un port ajouté à la liste par
+	// une nouvelle version de mirador n'est pas « nouveau » pour autant.
+	Essayes []int `json:"essayes,omitempty"`
 }
+
+// Fait : au moins un essai complet.
+func (r Resultat) Fait() bool { return r.Complet > 0 }
 
 // Ouverts : au dernier essai complet, du plus petit au plus grand.
 func (r Resultat) Ouverts() (out []Port) {
-	var dernier int64
 	for _, p := range r.Ports {
-		dernier = max(dernier, p.Derniere)
-	}
-	if r.Erreur == "" {
-		dernier = r.Le
-	}
-	for _, p := range r.Ports {
-		if p.Derniere == dernier {
+		if p.Derniere == r.Complet {
 			out = append(out, p)
 		}
 	}
@@ -158,6 +166,10 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	var ports []int
 	for _, a := range liste {
 		age := t.Sub(time.Unix(res[a].Le, 0))
+		rythme := rythme
+		if res[a].Muet > 0 {
+			rythme = apresSilence
+		}
 		if age < entreDeux && age >= 0 || !force && age < rythme && age >= 0 {
 			continue
 		}
@@ -218,6 +230,7 @@ func (s *Suivi) examiner(ctx context.Context, adresse string, ports []int, avant
 		r.Erreur = "adresse refusée : adresse publique seulement"
 		return r
 	}
+	repond := false // une réponse, même un refus
 	essayer := func(liste []int) (ouverts []int, sansRoute bool) {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
@@ -229,6 +242,7 @@ func (s *Suivi) examiner(ctx context.Context, adresse string, ports []int, avant
 				err := s.connecter(ctx, net.JoinHostPort(a.String(), strconv.Itoa(p)))
 				mu.Lock()
 				defer mu.Unlock()
+				repond = repond || err == nil || errors.Is(err, syscall.ECONNREFUSED)
 				if err == nil {
 					ouverts = append(ouverts, p)
 				} else if errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EADDRNOTAVAIL) {
@@ -261,10 +275,22 @@ func (s *Suivi) examiner(ctx context.Context, adresse string, ports []int, avant
 		encore, _ := essayer(perdus)
 		ouverts = append(ouverts, encore...)
 	}
+	if !repond && (!avant.Fait() || len(avant.Ouverts()) > 0) {
+		if avant.Muet == 0 {
+			r.Muet = t.Unix()
+		}
+		if t.Sub(time.Unix(r.Muet, 0)) < apresSilence {
+			r.Erreur = "aucune réponse : nouvel essai dans une heure"
+			return r
+		}
+	}
 	slices.Sort(ouverts)
-	r.Ports = nil
+	r.Ports, r.Muet = nil, 0
 	for _, p := range avant.Ports {
 		if i, ok := slices.BinarySearch(ouverts, p.Port); ok {
+			if t.Sub(time.Unix(p.Derniere, 0)) >= rouvert && p.Derniere < avant.Complet {
+				p.Premiere, p.Apparu = t.Unix(), true
+			}
 			p.Derniere = t.Unix()
 			ouverts = slices.Delete(ouverts, i, i+1)
 		} else if t.Sub(time.Unix(p.Derniere, 0)) > garder {
@@ -273,10 +299,11 @@ func (s *Suivi) examiner(ctx context.Context, adresse string, ports []int, avant
 		r.Ports = append(r.Ports, p)
 	}
 	for _, p := range ouverts {
-		r.Ports = append(r.Ports, Port{Port: p, Premiere: t.Unix(), Derniere: t.Unix(), Apparu: avant.Fait})
+		r.Ports = append(r.Ports, Port{Port: p, Premiere: t.Unix(), Derniere: t.Unix(),
+			Apparu: avant.Fait() && (slices.Contains(avant.Essayes, p) || !slices.Contains(portsConnus, p))})
 	}
 	slices.SortFunc(r.Ports, func(x, y Port) int { return x.Port - y.Port })
-	r.Fait = true
+	r.Complet, r.Essayes = t.Unix(), ports
 	return r
 }
 

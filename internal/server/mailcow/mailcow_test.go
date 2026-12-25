@@ -26,8 +26,8 @@ func TestLirePostfix(t *testing.T) {
 		"4BCD12EF: client=mx.example.com[192.0.2.25]":                                               "1 4BCD12EF ip=192.0.2.25",
 		"4BCD12EF: client=unknown[2001:db8::7], sasl_method=PLAIN, sasl_username=alice@example.org": "1 4BCD12EF ip=2001:db8::7 compte=alice@example.org",
 		"4BCD12EF: message-id=<a.b@example.com>":                                                    "2 4BCD12EF msgid=a.b@example.com",
-		"4BCD12EF: from=<bob@example.com>, size=1848, nrcpt=1 (queue active)":                       "3 4BCD12EF de=bob@example.com taille=1848",
-		"4BCD12EF: from=<>, size=5, nrcpt=1 (queue active)":                                         "3 4BCD12EF taille=5",
+		"4BCD12EF: from=<bob@example.com>, size=1848, nrcpt=1 (queue active)":                       "3 4BCD12EF de=bob@example.com taille=1848 nb=1",
+		"4BCD12EF: from=<>, size=5, nrcpt=1 (queue active)":                                         "3 4BCD12EF taille=5 nb=1",
 		"4BCD12EF: from=<bob@example.com>, status=expired, returned to sender":                      "7 4BCD12EF de=bob@example.com",
 		"4BCD12EF: to=<alice@example.org>, orig_to=<contact@example.org>, relay=dovecot[172.22.1.250]:24, delay=0.52, delays=0.4/0/0/0.12, dsn=2.0.0, status=sent (250 2.0.0 <alice@example.org> x Saved)":    "4 4BCD12EF vers=alice@example.org alias=contact@example.org sent dovecot[172.22.1.250]:24 0.52 (250 2.0.0 <alice@example.org> x Saved)",
 		"4BCD12EF: to=<x@example.net>, relay=none, delay=30, delays=0/0/30/0, dsn=4.4.1, status=deferred (connect to mx.example.net[192.0.2.9]:25: Connection timed out)":                                     "4 4BCD12EF vers=x@example.net deferred none 30 (connect to mx.example.net[192.0.2.9]:25: Connection timed out)",
@@ -35,11 +35,12 @@ func TestLirePostfix(t *testing.T) {
 		"NOQUEUE: reject: RCPT from unknown[192.0.2.66]: 554 5.7.1 <z@example.com>: Recipient address rejected: Access denied; from=<s@example.com> to=<z@example.com> proto=ESMTP helo=<x>":                  "6 ip=192.0.2.66 de=s@example.com vers=z@example.com (554 5.7.1 <z@example.com>: Recipient address rejected: Access denied)",
 		"NOQUEUE: reject: RCPT from [192.0.2.66]:4242: 550 5.7.1 Service unavailable; client [192.0.2.66] blocked using zen.spamhaus.org; from=<s@example.com>, to=<z@example.com>, proto=ESMTP, helo=<host>": "6 ip=192.0.2.66 de=s@example.com vers=z@example.com (550 5.7.1 Service unavailable)",
 		"4XtY5z2BcdFgHjK: message-id=<long@example.com>": "2 4XtY5z2BcdFgHjK msgid=long@example.com",
-		"4BCD12EF: removed": "",
-		"warning: hostname x does not resolve to address 192.0.2.1": "",
-		"connect from unknown[192.0.2.1]":                           "",
-		"DEFACE: message-id=<mot@example.com>":                      "",
-		"4BCD12EF: to=<x":                                           "",
+		"4BCD12EF: removed": "8 4BCD12EF",
+		"4BCD12EF: reject: RCPT from mx[192.0.2.66]: 550 5.1.1 <z@example.com>: inconnu; from=<s@example.com> to=<z@example.com> proto=ESMTP helo=<x>": "6 4BCD12EF ip=192.0.2.66 de=s@example.com vers=z@example.com (550 5.1.1 <z@example.com>: inconnu)",
+		"warning: hostname x does not resolve to address 192.0.2.1":                                                                                    "",
+		"connect from unknown[192.0.2.1]":      "",
+		"DEFACE: message-id=<mot@example.com>": "",
+		"4BCD12EF: to=<x":                      "",
 	} {
 		e, ok := lirePostfix(l)
 		var p []string
@@ -50,6 +51,9 @@ func TestLirePostfix(t *testing.T) {
 		}
 		if e.taille > 0 {
 			p = append(p, "taille="+strconv.FormatInt(e.taille, 10))
+		}
+		if e.nbDest > 0 {
+			p = append(p, "nb="+strconv.Itoa(e.nbDest))
 		}
 		if e.delai > 0 {
 			p = append(p, fmt.Sprint(e.delai))
@@ -500,4 +504,154 @@ func BenchmarkTour(b *testing.B) {
 		}
 	}
 	b.ReportMetric(premier, "ms/premier")
+}
+
+// Relecture du 25/12 : cas qui bloquaient la lecture ou trompaient la page.
+func TestRelecture(t *testing.T) {
+	const client, clef = ": client=mx.example.com[192.0.2.25]", "example.org"
+	livre := func(q, a string) string {
+		return q + ": to=<" + a + ">, relay=dovecot[172.22.1.250]:24, delay=1, delays=1/0/0/0, dsn=2.0.0, status=sent (250 Saved)"
+	}
+	attend := func(q, a string) string {
+		return q + ": to=<" + a + ">, relay=none, delay=1, delays=1/0/0/0, dsn=4.0.0, status=deferred (plus tard)"
+	}
+	preparer := func(t *testing.T) (*faux, *Suivi, func(), int64) {
+		f, s, regler := banc(t)
+		regler(Reglage{Actif: true, Adresse: "essai", Cle: cleEssai})
+		t0, n := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC), 0
+		return f, s, func() {
+			t.Helper()
+			n++
+			if err := s.Tour(t.Context(), t0.Add(time.Duration(n)*time.Minute), false); err != nil {
+				t.Fatal(err)
+			}
+		}, t0.Unix()
+	}
+	verifier := func(t *testing.T, s *Suivi, voulu string) {
+		t.Helper()
+		if got := resume(t, s, Filtre{}); got != voulu {
+			t.Errorf("reçu\n%s\n--- voulu\n%s", got, voulu)
+		}
+	}
+	t.Run("adresse trop longue ou avec un caractère retiré", func(t *testing.T) {
+		f, s, tour, T := preparer(t)
+		longue := strings.Repeat("a", 300) + "@example.net"
+		f.ligne(T, "AAAA11"+client)
+		for _, a := range []string{longue, "z\u200b@example.net"} {
+			f.ligne(T+1, attend("AAAA11", a))
+			f.ligne(T+2, attend("AAAA11", a))
+		}
+		tour()
+		if m, _ := s.Un(t.Context(), 1); m == nil || len(m.Dest) != 2 {
+			t.Errorf("%+v", m)
+		}
+	})
+	t.Run("analyse lente", func(t *testing.T) {
+		f, s, tour, T := preparer(t)
+		f.ligne(T, "AAAA11"+client)
+		f.ligne(T, "AAAA11: message-id=<lent@example.com>")
+		f.ligne(T+9, livre("AAAA11", "alice@example.org"))
+		f.analyse(T+3, "vite@example.com", "b@example.com", "alice@example.org", "no action", 1, "unknown")
+		tour()
+		f.analyse(T+1, "lent@example.com", "pub@example.com", "alice@example.org", "add header", 9, "unknown")
+		tour()
+		tour()
+		verifier(t, s, "spam pub@example.com>alice@example.org sent [AAAA11]\nencours b@example.com>alice@example.org []")
+		if c, _ := lireCurseur(t.Context(), s.DB, "rspamd"); len(c.Recentes) != 2 {
+			t.Errorf("%+v", c)
+		}
+	})
+	t.Run("transféré : même Message-ID, deux analyses", func(t *testing.T) {
+		f, s, tour, T := preparer(t)
+		f.ligne(T, "AAAA11"+client)
+		f.ligne(T+4, "AAAA11: message-id=<x@example.com>")
+		f.ligne(T+6, livre("AAAA11", "alice+achats@example.org"))
+		f.ligne(T+6, "BBBB22: client=dovecot[172.22.1.250]")
+		f.ligne(T+6, "BBBB22: message-id=<x@example.com>")
+		f.ligne(T+8, "BBBB22: to=<a@example.net>, relay=mx[192.0.2.9]:25, delay=2, delays=1/0/0/1, dsn=2.0.0, status=sent (250 ok)")
+		f.rangement(T+6, "lmtp(alice@example.org)<1><a>: sieve: msgid=<x@example.com>: fileinto action: stored mail into mailbox 'Junk'")
+		tour()
+		f.analyse(T+5, "x@example.com", "pub@example.com", "alice+achats@example.org", "add header", 9, "unknown")
+		f.mu.Lock()
+		f.rspamd = append(f.rspamd, map[string]any{"unix_time": T + 6, "score": 0, "action": "no action", "ip": "172.22.1.250", "sender_smtp": "pub@example.com",
+			"rcpt_smtp": []string{"a@example.net"}, "subject": "unknown", "message-id": "x@example.com", "symbols": []any{}})
+		f.mu.Unlock()
+		tour()
+		verifier(t, s, "spam pub@example.com>alice+achats@example.org sent [AAAA11]\nlivre pub@example.com>a@example.net sent [BBBB22]")
+		if m, _ := s.Un(t.Context(), 1); m == nil || m.Dest[0].Dossier != "Junk" {
+			t.Errorf("dossier : %+v", m)
+		}
+		if m, _ := s.Un(t.Context(), 2); m == nil || m.Sujet != "" || m.Score != 0 {
+			t.Errorf("%+v", m)
+		}
+	})
+	t.Run("lignes bizarres", func(t *testing.T) {
+		f, s, tour, T := preparer(t)
+		f.mu.Lock()
+		f.rspamd = append(f.rspamd, map[string]any{"unix_time": T, "action": "no action", "sender_smtp": "a@example.com", "rcpt_smtp": map[string]any{}, "message-id": "vide@x", "symbols": []any{}},
+			map[string]any{"unix_time": T + 1, "action": []int{1}}, map[string]any{"unix_time": T + 2, "action": "no action", "sender_smtp": "b@example.com", "rcpt_smtp": "seul@example.org", "message-id": "seul@x"})
+		f.mu.Unlock()
+		tour()
+		verifier(t, s, "encours a@example.com> []\nencours b@example.com>seul@example.org []")
+	})
+	t.Run("un mail à 500 personnes", func(t *testing.T) {
+		f, s, tour, T := preparer(t)
+		f.ligne(T, "AAAA11: client=box[198.51.100.4], sasl_method=PLAIN, sasl_username=alice@example.org")
+		f.ligne(T, "AAAA11: from=<alice@example.org>, size=900, nrcpt=500 (queue active)")
+		for i := range 150 {
+			f.ligne(T+1, attend("AAAA11", fmt.Sprintf("u%d@example.net", i)))
+		}
+		tour()
+		l, err := s.Envois(t.Context(), time.Unix(T, 0), 1)
+		if err != nil || len(l) != 1 || l[0].Dest != 500 || l[0].N != 1 {
+			t.Errorf("%+v %v", l, err)
+		}
+	})
+	t.Run("nouvel essai d'un vieux message, puis retrait de la file", func(t *testing.T) {
+		f, s, tour, T := preparer(t)
+		f.ligne(T, "AAAA11: from=<alice@example.org>, size=900, nrcpt=1 (queue active)")
+		f.ligne(T+1, attend("AAAA11", "x@example.net"))
+		f.ligne(T+2, "BBBB22"+client)
+		f.ligne(T+3, livre("BBBB22", "a@example.org"))
+		f.ligne(T+4, attend("BBBB22", "b@example.net"))
+		tour()
+		verifier(t, s, "attente >a@example.org sent,b@example.net deferred [BBBB22]")
+		f.ligne(T+5, "BBBB22: removed")
+		tour()
+		verifier(t, s, "echec >a@example.org sent,b@example.net retire [BBBB22]")
+	})
+	t.Run("deux refus identiques dans la même seconde", func(t *testing.T) {
+		f, s, tour, T := preparer(t)
+		const refus = "NOQUEUE: reject: RCPT from unknown[192.0.2.66]: 554 5.7.1 non; from=<s@example.com> to=<u@example.org> proto=ESMTP helo=<x>"
+		f.ligne(T, refus)
+		f.ligne(T, refus)
+		tour()
+		f.ligne(T, refus)
+		tour()
+		tour()
+		if _, n, _ := s.ListeRefus(t.Context(), time.Unix(T, 0), 9); n != 3 {
+			t.Errorf("%d refus", n)
+		}
+	})
+	t.Run("sujets oubliés, clé DKIM illisible", func(t *testing.T) {
+		f, s, regler := banc(t)
+		t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+		f.reponses["domain/all"] = `[{"domain_name":"casse.example.net","active":1},{"domain_name":"example.org","active":1}]`
+		f.ligne(t0.Unix(), "AAAA11"+client)
+		f.ligne(t0.Unix(), "AAAA11: warning: header Subject: secret from mx; from=<a@example.com>")
+		f.analyse(t0.Unix(), "a@b", "x@example.com", "y@example.org", "no action", 0, "unknown")
+		for i, sans := range []bool{false, true} {
+			regler(Reglage{Actif: true, Adresse: "essai", Cle: cleEssai, SansSujet: sans})
+			if err := s.Tour(t.Context(), t0.Add(time.Duration(i+1)*time.Minute), true); err != nil {
+				t.Fatal(err)
+			}
+			var n int
+			if err := s.DB.QueryRow(`SELECT (SELECT count(*) FROM messages WHERE sujet != '') + (SELECT count(*) FROM lignes WHERE texte LIKE '%secret%')`).Scan(&n); err != nil || (n > 0) == sans {
+				t.Errorf("sans sujets %v : %d %v", sans, n, err)
+			}
+		}
+		if e := s.Etat(); len(e.Domaines) != 2 || e.Domaines[clef].Publique != "MIIBabc" || !slices.Contains(e.Partiels, "domaines") {
+			t.Errorf("%+v", e)
+		}
+	})
 }

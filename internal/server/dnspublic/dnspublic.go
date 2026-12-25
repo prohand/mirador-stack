@@ -33,7 +33,14 @@ const (
 
 	rythme    = 24 * time.Hour
 	entreDeux = time.Minute
-	delaiDNS  = 5 * time.Second
+	// Une question perdue ou un premier serveur DNS en panne : le système
+	// attend 5 s puis essaie le suivant. 5 s en tout ne le permettait pas.
+	delaiDNS = 15 * time.Second
+	// Sans réponse : la dernière réponse compte encore une semaine, et la
+	// question est reposée au bout d'une heure.
+	gardeReponse        = 7 * 24 * time.Hour
+	apresSilence        = time.Hour
+	domainesEnMemeTemps = 5
 )
 
 // Metrique : adresse présente sur une liste noire, pour l'alerte.
@@ -55,6 +62,8 @@ type Resultats struct {
 	Adresses map[string]Adresse `json:"adresses,omitempty"`
 	Domaines map[string]Domaine `json:"domaines,omitempty"`
 	Muettes  []string           `json:"muettes,omitempty"` // listes qui ne nous répondent pas
+	// Incomplet : le DNS n'a pas tout dit, à refaire sans attendre demain.
+	Incomplet bool `json:"incomplet,omitempty"`
 }
 
 // Suivi : la boucle.
@@ -137,14 +146,31 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	nouveau := slices.ContainsFunc(adresses, func(a string) bool { _, vu := avant.Adresses[a]; return !vu }) ||
 		slices.ContainsFunc(domaines, func(d string) bool { _, vu := avant.Domaines[d]; return !vu })
 	retire := len(adresses) != len(avant.Adresses) || len(domaines) != len(avant.Domaines)
+	rythme := rythme
+	if avant.Incomplet {
+		rythme = apresSilence
+	}
 	if age >= 0 && (age < entreDeux && !nouveau && !retire || !force && !nouveau && !retire && age < rythme) {
 		return nil
 	}
 	r := Resultats{Le: t.Unix(), Domaines: map[string]Domaine{}}
-	r.Adresses, r.Muettes = s.listesNoires(ctx, adresses, avant.Adresses)
+	r.Adresses, r.Muettes = s.listesNoires(ctx, adresses, avant.Adresses, t)
+	r.Incomplet = len(adresses) > 0 && len(r.Muettes) == len(ListesNoires)
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	places := make(chan struct{}, domainesEnMemeTemps)
 	for _, d := range domaines {
-		r.Domaines[d] = s.domaine(ctx, d, cles[d])
+		places <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-places }()
+			x, muet := s.domaine(ctx, d, cles[d]).garder(avant.Domaines[d], t)
+			mu.Lock()
+			defer mu.Unlock()
+			r.Domaines[d] = x
+			r.Incomplet = r.Incomplet || muet
+		})
 	}
+	wg.Wait()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

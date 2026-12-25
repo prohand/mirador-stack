@@ -801,7 +801,7 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`UPDATE machines SET derniere_ip = '203.0.113.20' WHERE nom = 'vm-docker'`)
 	jour := now.Add(-3 * time.Hour).Unix()
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('ports_internet.adresses', '["203.0.113.7","203.0.113.8"]', ?1, 'admin'), ('ports_internet.resultats', ?2, ?1, 'mirador')`, jour,
-		fmt.Sprintf(`{"203.0.113.7":{"le":%[1]d,"essais":203,"fait":true,"ports":[{"port":22,"premiere":%[2]d,"derniere":%[1]d},{"port":443,"premiere":%[2]d,"derniere":%[1]d},{"port":3307,"premiere":%[2]d,"derniere":%[1]d},{"port":5432,"premiere":%[1]d,"derniere":%[1]d,"apparu":true},{"port":8006,"premiere":%[2]d,"derniere":%[1]d}]},"203.0.113.8":{"le":%[1]d,"essais":203,"fait":true}}`, jour, now.Add(-20*24*time.Hour).Unix()))
+		fmt.Sprintf(`{"203.0.113.7":{"le":%[1]d,"essais":203,"complet":%[1]d,"ports":[{"port":22,"premiere":%[2]d,"derniere":%[1]d},{"port":443,"premiere":%[2]d,"derniere":%[1]d},{"port":3307,"premiere":%[2]d,"derniere":%[1]d},{"port":5432,"premiere":%[1]d,"derniere":%[1]d,"apparu":true},{"port":8006,"premiere":%[2]d,"derniere":%[1]d}]},"203.0.113.8":{"le":%[1]d,"essais":203,"complet":%[1]d}}`, jour, now.Add(-20*24*time.Hour).Unix()))
 	risque("vm-docker", "portainer", "socket", "")
 	risque("vm-docker", "portainer", "port", "9443:9443/tcp")
 	risque("vm-docker", "scrutiny", "capacites", "SYS_ADMIN")

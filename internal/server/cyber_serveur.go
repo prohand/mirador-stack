@@ -230,9 +230,13 @@ func (s *Serveur) ajoutsPortsInternet(ctx context.Context, t time.Time, ajout fu
 	if err != nil {
 		s.journal.Warn("ports vus d'Internet", "erreur", err)
 	}
+	accepte, err := console.PortsAcceptes(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("ports vus d'Internet : points acceptés", "erreur", err)
+	}
 	for a, r := range m {
 		for _, p := range r.Ouverts() {
-			if p.Nouveau(t) {
+			if p.Nouveau(t) && !accepte(a, p.Port) {
 				ajout(portsinternet.Metrique, 1, "adresse", a, "port", strconv.Itoa(p.Port), "service", portsinternet.ServiceDe(p.Port).Nom)
 			}
 		}

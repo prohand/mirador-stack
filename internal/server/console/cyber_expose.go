@@ -5,6 +5,7 @@ package console
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net"
@@ -56,6 +57,7 @@ func (c *Console) sudoCyber(ctx context.Context, t time.Time) []groupeCyber {
 		l := ligneCyber{Machine: m, Objet: compte, Lien: lienMachine(m), Voir: "Voir la machine"}
 		if e.Etiquettes.Get("tout") != "true" {
 			l.Raisons = []raisonCyber{{"commandes permises", e.Etiquettes.Get("commandes")}}
+			l.Cle = coupeCle("sudo-peu|" + m + "|" + compte + "|" + e.Etiquettes.Get("commandes")) // une commande de plus : à revoir
 			peu.Lignes = append(peu.Lignes, l)
 			continue
 		}
@@ -141,6 +143,15 @@ type vueInternet struct {
 	Adresses   []adresseInternet
 	Proposees  []adresseInternet // adresses publiques des machines, pas encore testées
 	MaxAdresse int
+}
+
+// PortsAcceptes : dit si un port dangereux est « C'est voulu » ; l'alerte
+// s'arrête aussi.
+func PortsAcceptes(ctx context.Context, db *sql.DB) (func(ip string, port int) bool, error) {
+	var l []pointAccepte
+	_, err := lireJSONReglage(ctx, db, cleCyberAcceptes, &l)
+	m := clesAcceptees(l)
+	return func(ip string, port int) bool { return m[cleInternet(ip, port)] }, err
 }
 
 func cleInternet(ip string, port int) string { return "net|" + ip + "|" + strconv.Itoa(port) }

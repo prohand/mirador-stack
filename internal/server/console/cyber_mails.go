@@ -27,6 +27,7 @@ const (
 	// ssh_habitudes garde 60 jours : « pas vu » ne se dit qu'avec un recul
 	// presque complet.
 	reculHabitudes = 50
+	compteAncien   = "30d"
 )
 
 // comptesOubliesCyber : comptes administrateurs dont personne ne se sert.
@@ -34,6 +35,11 @@ func (c *Console) comptesOubliesCyber(ctx context.Context, t time.Time) groupeCy
 	g := groupeCyber{Gravite: "info", Titre: "Comptes administrateurs pas utilisés depuis trois mois",
 		Aide: "Un compte oublié est une porte de plus. S'il ne sert plus : « sudo usermod -L -e 1 COMPTE » le bloque (« -U -e \"\" » pour revenir en arrière). Compte d'un programme ou de secours : « C'est voulu »."}
 	vus, recul := c.habitudesSSH(ctx, t)
+	// Compte déjà là il y a un mois : un compte créé hier n'est pas oublié.
+	ancien := map[string]bool{}
+	for _, e := range c.lireCyber(ctx, "comptes oubliés", `count by (instance, compte) (last_over_time(mirador_compte_admin_connexion_timestamp_seconds[2d] offset `+compteAncien+`))`, t) {
+		ancien[e.Etiquettes.Get("instance")+"\x00"+e.Etiquettes.Get("compte")] = true
+	}
 	for _, e := range c.lireCyber(ctx, "comptes oubliés", `max by (instance, compte) (last_over_time(mirador_compte_admin_connexion_timestamp_seconds[1h]))`, t) {
 		m, compte := e.Etiquettes.Get("instance"), e.Etiquettes.Get("compte")
 		if m == "" || compte == "" || vus[m+"\x00"+compte] {
@@ -47,8 +53,10 @@ func (c *Console) comptesOubliesCyber(ctx context.Context, t time.Time) groupeCy
 				continue
 			}
 			l.Raisons = []raisonCyber{{"dernière connexion", le.In(fuseau.Load()).Format("02/01/2006")}}
-		case v == 0:
-			l.Raisons = []raisonCyber{{Texte: "jamais connecté"}}
+		case !ancien[m+"\x00"+compte]:
+			continue
+		case v == 0: // une session graphique n'y est pas toujours notée
+			l.Raisons = []raisonCyber{{Texte: "jamais connecté par SSH ni au terminal"}}
 		case recul[m] >= reculHabitudes: // système sans lastlog
 			l.Raisons = []raisonCyber{{Texte: "aucune connexion SSH vue depuis deux mois"}}
 		default:
@@ -169,6 +177,9 @@ func (c *Console) hstsCyber(ctx context.Context, t time.Time) groupeCyber {
 		nom := e.Etiquettes.Get("sonde")
 		l := ligneCyber{Cle: coupeCle("hsts|" + nom), Objet: nom, Lien: "/probes/" + url.PathEscape(nom), Voir: "Voir la sonde"}
 		if u, err := url.Parse(e.Etiquettes.Get("cible")); err == nil {
+			if _, err := netip.ParseAddr(u.Hostname()); err == nil { // HSTS ne vaut pas pour une adresse IP (RFC 6797)
+				continue
+			}
 			l.Texte = u.Host
 		}
 		g.Lignes = append(g.Lignes, l)

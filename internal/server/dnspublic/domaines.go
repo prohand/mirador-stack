@@ -4,8 +4,10 @@ package dnspublic
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/net/publicsuffix"
 )
@@ -24,6 +26,7 @@ type Point struct {
 	Etat   string `json:"etat,omitempty"`
 	Texte  string `json:"texte"`
 	Detail string `json:"detail,omitempty"`
+	Vu     int64  `json:"vu,omitempty"` // dernière réponse du DNS
 }
 
 // Domaine : protections contre les faux mails.
@@ -33,6 +36,22 @@ type Domaine struct {
 	DMARC Point `json:"dmarc"`
 	// Recoit : le domaine reçoit des mails (MX).
 	Recoit bool `json:"recoit,omitempty"`
+}
+
+// garder : sans réponse du DNS, celle d'avant compte encore une semaine. Une
+// panne d'un instant n'efface pas un point grave. muet : il en manque une.
+func (d Domaine) garder(avant Domaine, t time.Time) (_ Domaine, muet bool) {
+	for _, x := range []struct{ neuf, vieux *Point }{{&d.SPF, &avant.SPF}, {&d.DKIM, &avant.DKIM}, {&d.DMARC, &avant.DMARC}} {
+		if x.neuf.Texte != pasDeReponse {
+			x.neuf.Vu = t.Unix()
+			continue
+		}
+		muet = true
+		if t.Sub(time.Unix(x.vieux.Vu, 0)) < gardeReponse {
+			*x.neuf = *x.vieux
+		}
+	}
+	return d, muet
 }
 
 // selecteursCourants : essayés quand la clé DKIM n'est pas connue par
@@ -48,8 +67,14 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle) (r Domaine) {
 	// « MX . » (RFC 7505) : ce domaine ne reçoit rien.
 	r.Recoit = err == nil && len(mx) > 0 && mx[0].Host != "." && mx[0].Host != ""
 	r.SPF = s.spf(ctx, d)
+	mxMuet := err != nil && !absent(err)
+	if mxMuet && r.SPF.Texte == pasDeReponse { // DNS en panne : inutile d'attendre les douze autres
+		return Domaine{SPF: r.SPF, DKIM: Point{Texte: pasDeReponse}, DMARC: Point{Texte: pasDeReponse}}
+	}
 	r.DMARC = s.dmarc(ctx, d)
-	r.DKIM = s.dkim(ctx, d, cle, r.Recoit)
+	if r.DKIM = s.dkim(ctx, d, cle, r.Recoit); mxMuet && r.DKIM.Etat == Inconnu {
+		r.DKIM = Point{Texte: pasDeReponse}
+	}
 	return r
 }
 
@@ -78,12 +103,16 @@ func (s *Suivi) spf(ctx context.Context, d string) Point {
 	}
 	p := Point{Etat: OK, Texte: "en place", Detail: couper(l[0], 300)}
 	n := 0
-	fin, complet := s.suivreSPF(ctx, l[0], &n, 0)
+	fin, err := s.suivreSPF(ctx, l[0], &n, 0)
 	switch {
-	case !complet:
-		return Point{Texte: pasDeReponse, Detail: p.Detail}
 	case n > maxQuestionsSPF:
 		p.Etat, p.Texte = Attention, "plus de 10 recherches DNS : les autres serveurs l'ignorent"
+	case errors.Is(err, errSPFCasse):
+		p.Etat, p.Texte = Attention, "une règle incluse n'existe pas ou est en double : les autres serveurs ignorent tout"
+	case errors.Is(err, errSPFMacro):
+		p.Etat, p.Texte = Inconnu, "dépend de l'expéditeur : à vérifier à la main"
+	case err != nil:
+		return Point{Texte: pasDeReponse, Detail: p.Detail}
 	case fin == '+':
 		p.Etat, p.Texte = Erreur, "autorise tout Internet à envoyer en votre nom (« +all »)"
 	case fin == '?':
@@ -97,19 +126,30 @@ func (s *Suivi) spf(ctx context.Context, d string) Point {
 // maxQuestionsSPF : au-delà, la règle est en erreur (RFC 7208 § 4.6.4).
 const maxQuestionsSPF = 10
 
+var (
+	// errSPFCasse : règle incluse absente ou en double ; toute la règle est
+	// en erreur (RFC 7208 § 5.2 et 6.1).
+	errSPFCasse = errors.New("règle incluse absente")
+	errSPFMacro = errors.New("macro") // dépend de l'expéditeur
+)
+
 // suivreSPF : signe devant « all » (0 : absent), et nombre de recherches DNS
-// demandées, règles incluses comprises. complet faux : le DNS n'a pas répondu.
-func (s *Suivi) suivreSPF(ctx context.Context, regle string, n *int, profondeur int) (signe byte, complet bool) {
-	suivre := func(d string) (byte, bool) {
-		if *n > maxQuestionsSPF || profondeur > maxQuestionsSPF || strings.Contains(d, "%") { // macro : dépend de l'expéditeur
-			return 0, true
+// demandées, règles incluses comprises. Autre erreur que les deux ci-dessus :
+// le DNS n'a pas répondu.
+func (s *Suivi) suivreSPF(ctx context.Context, regle string, n *int, profondeur int) (signe byte, err error) {
+	suivre := func(d string) (byte, error) {
+		if *n > maxQuestionsSPF || profondeur > maxQuestionsSPF {
+			return 0, nil
+		}
+		if strings.Contains(d, "%") {
+			return 0, errSPFMacro
 		}
 		l, err := s.txt(ctx, strings.TrimSuffix(d, "."))
 		if err != nil {
-			return 0, false
+			return 0, err
 		}
 		if l = debute(l, "v=spf1"); len(l) != 1 {
-			return 0, true
+			return 0, errSPFCasse
 		}
 		return s.suivreSPF(ctx, l[0], n, profondeur+1)
 	}
@@ -122,11 +162,11 @@ func (s *Suivi) suivreSPF(ctx context.Context, regle string, n *int, profondeur 
 		nom, _, _ := strings.Cut(strings.Replace(m, "/", ":", 1), ":")
 		switch {
 		case m == "all": // ce qui suit ne compte pas
-			return q, true
+			return q, nil
 		case strings.HasPrefix(m, "include:"):
 			*n++
-			if _, ok := suivre(m[len("include:"):]); !ok {
-				return 0, false
+			if _, err := suivre(m[len("include:"):]); err != nil && !errors.Is(err, errSPFMacro) {
+				return 0, err
 			}
 		case nom == "a" || nom == "mx" || nom == "ptr" || nom == "exists":
 			*n++
@@ -135,7 +175,7 @@ func (s *Suivi) suivreSPF(ctx context.Context, regle string, n *int, profondeur 
 		}
 	}
 	if redirige == "" {
-		return 0, true
+		return 0, nil
 	}
 	*n++
 	return suivre(redirige)

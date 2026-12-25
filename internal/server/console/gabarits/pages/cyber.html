@@ -89,5 +89,5 @@
 {{end}}
 {{end}}
 {{/* Une mesure en une phrase (SPEC § 364) : total, hier, écart avec les jours d'avant. */}}
-{{define "cyber-compare"}}<span>{{.Titre}}{{t " : "}}<b>{{nombre .K.Total}}</b> · {{t "hier"}} <b>{{nombre .K.Hier}}</b>{{if .K.Compare}} <small class="{{if .K.Forte}}texte-attention{{else}}doux{{end}}">({{tf "%+d %% par rapport aux jours d'avant" .K.Ecart}})</small>{{end}}</span>{{end}}
+{{define "cyber-compare"}}<span>{{.Titre}}{{t " : "}}<b>{{nombre .K.Total}}</b> · <span title="{{t "jours comptés en heure UTC"}}">{{t "hier"}}</span> <b>{{nombre .K.Hier}}</b>{{if .K.Compare}} <small class="{{if .K.Forte}}texte-attention{{else}}doux{{end}}">({{tf "%+d %% par rapport aux jours d'avant" .K.Ecart}})</small>{{end}}</span>{{end}}
 {{define "raisons-cyber"}}{{range $i, $r := .}}{{if $i}}, {{end}}{{t $r.Texte}}{{with $r.Detail}} <code>{{.}}</code>{{end}}{{end}}{{end}}
