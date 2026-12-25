@@ -23071,7 +23071,7 @@ toutes les autres entrées.
 - **Menaces** : administrateurs seulement, jeton CSRF, note de 1 000 caractères au plus.
 - **Tests** : `TestSuiviIncident`.
 
-## 361. Téléphone : mode administration dans la barre du haut (retour du 25/12) **[À valider]**
+## 361. Téléphone : mode administration dans la barre du haut (retour du 25/12) **[Validé le 25/12]**
 
 - **Demande** : « Mode d'administration prend beaucoup de place » (capture de la page Mise à jour du
   serveur sur téléphone).
@@ -23084,7 +23084,7 @@ toutes les autres entrées.
 - **Coût** : aucun (feuille de style et textes). **Menaces** : aucune nouvelle ; mêmes formulaires,
   même jeton CSRF, même code 2FA pour ouvrir.
 
-## 362. Téléphone : plus de place sur toutes les pages (demande du 25/12) **[À valider]**
+## 362. Téléphone : plus de place sur toutes les pages (demande du 25/12) **[Validé le 25/12]**
 
 - **Demande** : « Tu vois d'autres améliorations pour gagner de la place sur mobile sur toutes les
   pages ? », puis accord sur les 11 points proposés.
