@@ -4733,7 +4733,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - 252 vues contrôlées (sept apparences, jour et nuit, 360 à 1400 px) : aucun débordement.
 - Aucun coût ; seul le serveur est à mettre à jour.
 
-## Page Sondes : barre des 24 h et filtres (SPEC § 339) **[À valider]**
+## Page Sondes : barre des 24 h et filtres (SPEC § 339) **[Validé le 25/12]**
 
 - Barre d'une case par heure, filtres sur une rangée, filtre par étiquette, temps de
   réponse en grand sur téléphone.

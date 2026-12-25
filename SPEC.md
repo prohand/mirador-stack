@@ -22668,7 +22668,7 @@ toutes les autres entrées.
   d'une sonde dans les sept apparences, jour et nuit, de 360 à 1400 px (252 vues, aucun
   débordement).
 
-## 339. Page Sondes : barre des 24 h et filtres (idées de Kuma Alert, 25/12) **[À valider]**
+## 339. Page Sondes : barre des 24 h et filtres (idées de Kuma Alert, 25/12) **[Validé le 25/12]**
 
 - **Demande** : reprendre les bonnes idées de l'application Kuma Alert (d'après une
   capture d'écran, aucun code repris).
