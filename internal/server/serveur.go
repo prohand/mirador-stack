@@ -478,6 +478,10 @@ func (s *Serveur) Arreter() {
 	s.web.Arreter(delaiArretWeb)
 	s.fermerAdmin()
 	s.arreterFond()
+	// Événements de sécurité de la dernière minute : plus rien n'en ajoute.
+	fin, annuler := context.WithTimeout(context.Background(), 5*time.Second)
+	s.evenements.Ecrire(fin, time.Now())
+	annuler()
 	if err := s.jx.Fermer(); err != nil {
 		s.journal.Error("fermeture du stockage des logs", "erreur", err)
 	}
