@@ -36,6 +36,9 @@ import (
 //  7. sinon : retour à l'ancienne image ET à la copie de la base (la nouvelle
 //     version a pu la migrer), relance, état « échec ».
 //
+// Coupée en route (redémarrage du VPS, service tué), la mise à jour est
+// reprise au passage suivant : voir reprise.go.
+//
 //  8. après un succès : étiquettes de version sur la nouvelle image et la
 //     précédente, ménage des autres images du serveur (rangerImages).
 //
@@ -166,6 +169,21 @@ func (g Reglages) Valider() error {
 	return errors.Join(errs...)
 }
 
+// DossierCache : dossier que le service ne voit pas (ProtectHome=yes et
+// PrivateTmp=yes de son unité systemd) ; liens suivis. Les mêmes dossiers que
+// dossier_visible, dans installer-maj-serveur.sh.
+func DossierCache(chemin string) bool {
+	if reel, err := filepath.EvalSymlinks(chemin); err == nil {
+		chemin = reel
+	}
+	for _, d := range []string{"/home", "/root", "/run/user", "/tmp", "/var/tmp"} {
+		if chemin == d || strings.HasPrefix(chemin, d+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // Docker lance une commande docker (arguments fixés par l'appelant) dans le
 // dossier du compose ; renvoie la sortie (pour le journal).
 type Docker interface {
@@ -181,7 +199,8 @@ type Hote struct {
 	Dormir      func(time.Duration)
 	Journal     io.Writer
 
-	etat Etat
+	etat  Etat
+	suivi *enCours // mise à jour en cours, notée sur le disque (reprise.go)
 }
 
 const (
@@ -216,6 +235,7 @@ func (h *Hote) ecrireEtat() {
 func (h *Hote) finir(etat, message string) error {
 	h.etat.Etat, h.etat.Message = etat, message
 	h.noter("%s", message)
+	h.oublierSuivi() // terminée : plus rien à reprendre
 	if etat == EtatOK {
 		return nil
 	}
@@ -280,13 +300,15 @@ func (h *Hote) EcrireInfo(versionService string, problemes []string) error {
 	return EcrireJSON(h.R.DossierEtat, NomService, i, 0o644) // #nosec G306 -- lu par le serveur (autre utilisateur)
 }
 
-// Appliquer traite la demande en attente (aucune : rien à faire).
+// Appliquer termine d'abord une mise à jour coupée en route (reprise.go),
+// puis traite la demande en attente (aucune : rien à faire).
 func (h *Hote) Appliquer(ctx context.Context) error {
+	errReprise := h.reprendre(ctx)
 	var d Demande
 	chemin := filepath.Join(h.R.DossierDemande, NomDemande)
 	err := LireJSON(chemin, &d)
 	if errors.Is(err, ErrAbsent) {
-		return nil
+		return errReprise
 	}
 	_ = os.Remove(chemin) // une demande = un essai (même illisible)
 	debut := h.maintenant()
@@ -306,6 +328,16 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 	if Comparer(d.Version, avant) <= 0 {
 		return h.finir(EtatRefuse, fmt.Sprintf("demande refusée : %s n'est pas plus récente que %s (installée)", d.Version, avant))
 	}
+	cheminEnv := filepath.Join(h.R.DossierCompose, fichierEnv)
+	envAvant, err := lireEnv(cheminEnv)
+	if err != nil {
+		return h.finir(EtatRefuse, "lecture du .env impossible : "+err.Error())
+	}
+	// Notée sur le disque : reprise au passage suivant si elle est coupée.
+	if err := h.suivre(enCours{Phase: phaseArret, Version: d.Version, Avant: avant, Debut: debut.Unix(),
+		ImageAvant: valeurEnv(envAvant, "MIRADOR_IMAGE"), VersionAvant: valeurEnv(envAvant, "MIRADOR_VERSION")}); err != nil {
+		return h.finir(EtatRefuse, "demande refusée : suivi de la mise à jour impossible à écrire : "+err.Error())
+	}
 	// 3. Manifeste signé de l'image.
 	empreinte, err := h.empreinteSignee(ctx, d.Version)
 	if err != nil {
@@ -319,11 +351,6 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 	}
 	h.noter("image téléchargée")
 	// 5. Arrêt, copie de la base, nouvelle image, relance.
-	cheminEnv := filepath.Join(h.R.DossierCompose, fichierEnv)
-	envAvant, err := lireEnv(cheminEnv)
-	if err != nil {
-		return h.finir(EtatRefuse, "lecture du .env impossible : "+err.Error())
-	}
 	if _, err := h.Docker.Lancer(ctx, "compose", "stop", h.R.Service); err != nil {
 		return h.finir(EtatRefuse, "arrêt du serveur impossible : "+err.Error())
 	}
@@ -343,27 +370,57 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 		return h.finir(EtatEchec, "copie de la base impossible, serveur relancé sans changement : "+err.Error())
 	}
 	h.noter("base copiée : %s", copie)
+	// Notée AVANT le .env : coupée entre les deux, le .env dit encore
+	// l'ancienne version et rien n'est défait.
+	h.suivi.Phase, h.suivi.Ref, h.suivi.Copie = phaseNouvelle, ref, filepath.Base(copie)
+	if err := h.suivre(*h.suivi); err != nil {
+		_, _ = h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service)
+		return h.finir(EtatEchec, "suivi de la mise à jour non écrit, serveur relancé sans changement : "+err.Error())
+	}
 	envApres := avecValeur(avecValeur(envAvant, "MIRADOR_IMAGE", ref), "MIRADOR_VERSION", d.Version)
 	if err := ecrireEnv(cheminEnv, envApres); err != nil {
 		_, _ = h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service)
 		return h.finir(EtatEchec, "écriture du .env impossible, serveur relancé sans changement : "+err.Error())
 	}
-	if _, err := h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service); err == nil && h.attendre(ctx, d.Version, debut) {
-		if err := EcrireFichier(h.R.DossierSauvegardes, fichierVersion, []byte(d.Version+"\n"), 0o600); err != nil {
-			// Le .env porte déjà la nouvelle version : VersionInstallee la
-			// lit aussi, aucun retour arrière n'est possible ; on le dit.
-			h.noter("version installée non notée (%v) : le .env sert de référence", err)
-		}
-		h.ranger()
-		h.rangerImages(ctx, ref, d.Version, valeurEnv(envAvant, "MIRADOR_IMAGE"), avant)
-		return h.finir(EtatOK, fmt.Sprintf("version %s en service (avant : %s)", d.Version, avant))
+	return h.demarrerNouvelle(ctx)
+}
+
+// demarrerNouvelle : étapes 6 à 8, le .env désignant déjà la nouvelle image :
+// lancer, attendre, puis ménage ou retour arrière.
+func (h *Hote) demarrerNouvelle(ctx context.Context) error {
+	version, avant, debut := h.suivi.Version, h.suivi.Avant, time.Unix(h.suivi.Debut, 0)
+	if _, err := h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service); err == nil && h.attendre(ctx, version, debut) {
+		return h.reussir(ctx)
 	}
+	h.noter("la version %s n'a pas démarré en %s : retour à %s", version, h.R.Delai, avant)
+	return h.revenir(ctx)
+}
+
+// reussir : la nouvelle version est en service.
+func (h *Hote) reussir(ctx context.Context) error {
+	version, avant := h.suivi.Version, h.suivi.Avant
+	if err := EcrireFichier(h.R.DossierSauvegardes, fichierVersion, []byte(version+"\n"), 0o600); err != nil {
+		// Le .env porte déjà la nouvelle version : VersionInstallee la
+		// lit aussi, aucun retour arrière n'est possible ; on le dit.
+		h.noter("version installée non notée (%v) : le .env sert de référence", err)
+	}
+	h.ranger()
+	h.rangerImages(ctx, h.suivi.Ref, version, h.suivi.ImageAvant, avant)
+	return h.finir(EtatOK, fmt.Sprintf("version %s en service (avant : %s)", version, avant))
+}
+
+// revenir : retour arrière (base, puis .env, puis ancienne version).
+func (h *Hote) revenir(ctx context.Context) error {
 	// 7. Retour arrière, avec son propre délai : le délai global a pu
 	// expirer pendant l'attente de la nouvelle version, et toutes les
 	// commandes du retour échouaient alors aussitôt (revue du 27/11).
 	ctx, finRetour := context.WithTimeout(context.WithoutCancel(ctx), h.R.Delai+15*time.Minute)
 	defer finRetour()
-	h.noter("la version %s n'a pas démarré en %s : retour à %s", d.Version, h.R.Delai, avant)
+	h.suivi.Phase = phaseRetour
+	if err := h.suivre(*h.suivi); err != nil {
+		h.noter("suivi de la mise à jour non écrit : %v", err)
+	}
+	copie := filepath.Join(h.R.DossierSauvegardes, h.suivi.Copie)
 	_, _ = h.Docker.Lancer(ctx, "compose", "stop", h.R.Service)
 	if err := h.effacerPresence(); err != nil {
 		h.noter("présence du serveur non effacée : %v", err)
@@ -373,13 +430,25 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 	} else {
 		h.noter("base d'avant remise")
 	}
-	if err := ecrireEnv(cheminEnv, envAvant); err != nil {
+	cheminEnv := filepath.Join(h.R.DossierCompose, fichierEnv)
+	env, err := lireEnv(cheminEnv)
+	if err == nil {
+		env = remettreValeur(remettreValeur(env, "MIRADOR_IMAGE", h.suivi.ImageAvant), "MIRADOR_VERSION", h.suivi.VersionAvant)
+		err = ecrireEnv(cheminEnv, env)
+	}
+	if err != nil {
 		return h.finir(EtatEchec, "ÉCHEC et .env d'avant non remis ("+err.Error()+") : intervention à la main nécessaire")
 	}
-	if _, err := h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service); err != nil || !h.attendre(ctx, avant, debut) {
-		return h.finir(EtatEchec, fmt.Sprintf("la version %s n'a pas démarré ; l'ancienne (%s) non plus : intervention à la main nécessaire", d.Version, avant))
+	return h.relancerAncienne(ctx)
+}
+
+// relancerAncienne : fin du retour arrière (base et .env d'avant remis).
+func (h *Hote) relancerAncienne(ctx context.Context) error {
+	version, avant := h.suivi.Version, h.suivi.Avant
+	if _, err := h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service); err != nil || !h.attendre(ctx, avant, time.Unix(h.suivi.Debut, 0)) {
+		return h.finir(EtatEchec, fmt.Sprintf("la version %s n'a pas démarré ; l'ancienne (%s) non plus : intervention à la main nécessaire", version, avant))
 	}
-	return h.finir(EtatEchec, fmt.Sprintf("la version %s n'a pas démarré : retour à %s fait (base remise)", d.Version, avant))
+	return h.finir(EtatEchec, fmt.Sprintf("la version %s n'a pas démarré : retour à %s fait (base remise)", version, avant))
 }
 
 // nettoyer : nom affiché (vient du serveur) : une ligne, 64 caractères.

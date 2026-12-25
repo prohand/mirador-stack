@@ -1,0 +1,14 @@
+{
+  "mise à jour coupée en route (machine redémarrée ?) : reprise": "update interrupted (machine restarted?): resuming",
+  "mise à jour coupée en route : serveur relancé avec la version du .env du compose, à vérifier": "update interrupted: server restarted with the version in the compose .env, to be checked",
+  "mise à jour coupée en route : serveur relancé avec la version du .env du compose, à vérifier ; mais il n'a PAS pu être relancé : %s": "update interrupted: the server could NOT be restarted: %s",
+  "mise à jour vers %s coupée en route avant tout changement : serveur relancé en %s, refaire la demande": "update to %s interrupted before any change: server restarted on %s, request it again",
+  "mise à jour vers %s coupée en route avant tout changement : serveur relancé en %s, refaire la demande ; mais il n'a PAS pu être relancé : %s": "update to %s interrupted before any change; the server (%s) could NOT be restarted: %s",
+  "mise à jour coupée %d fois : intervention à la main nécessaire (copie de la base : %s)": "update interrupted %d times: manual intervention needed (database copy: %s)",
+  "mise à jour coupée en route, .env du compose illisible (%s) : intervention à la main nécessaire": "update interrupted, compose .env unreadable (%s): manual intervention needed",
+  "mise à jour coupée en route, et .env du compose changé depuis : rien n'a été touché, vérifier que le serveur tourne": "update interrupted, and the compose .env changed since: nothing was touched, check that the server is running",
+  "suivi de la mise à jour non écrit : %v": "update tracking file not written: %v",
+  "suivi de la mise à jour non écrit, serveur relancé sans changement : %s": "update tracking file not written, server restarted unchanged: %s",
+  "demande refusée : suivi de la mise à jour impossible à écrire : %s": "request refused: the update tracking file cannot be written: %s",
+  "dossier du compose caché au service (%s) : le déplacer hors de /home, /root et /tmp, par exemple dans /opt/mirador": "compose folder hidden from the service (%s): move it out of /home, /root and /tmp, for example to /opt/mirador"
+}

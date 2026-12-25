@@ -142,6 +142,8 @@ func verifier(r majserveur.Reglages, sortie io.Writer) error {
 	fmt.Fprintln(sortie, "Réglages lus.")
 	_, err := docker{dossier: r.DossierCompose}.Lancer(context.Background(), "compose", "version")
 	ok(err == nil, "docker compose disponible", "docker compose introuvable ("+fmt.Sprint(err)+")")
+	ok(!majserveur.DossierCache(r.DossierCompose), "dossier du compose visible du service",
+		"dossier du compose caché au service ("+r.DossierCompose+") : le déplacer hors de /home, /root et /tmp, par exemple dans /opt/mirador")
 	compose, err := lireCompose(r.DossierCompose)
 	ok(err == nil && strings.Contains(compose, "${MIRADOR_IMAGE"),
 		"docker-compose.yml : image: ${MIRADOR_IMAGE…}", "docker-compose.yml : remplacer la ligne image par « image: ${MIRADOR_IMAGE} » (docs/administration-serveur.md)")

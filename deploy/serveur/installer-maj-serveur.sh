@@ -9,7 +9,8 @@
 #
 #   --version         version du serveur EN SERVICE (celle de l'image actuelle)
 #   --cle-publique    clé publique de signature (la même que pour les agents)
-#   --dossier         dossier du compose (défaut : dossier courant)
+#   --dossier         dossier du compose (défaut : dossier courant) ; pas dans
+#                     /home, /root ni /tmp, cachés au service (voir plus bas)
 #   --depot           dépôt GitHub (défaut : prohand/mirador-stack)
 #   --sans-signature  DÉCONSEILLÉ : installe même si le binaire n'est pas
 #                     signé (versions publiées avant la signature de
@@ -88,6 +89,21 @@ printf '%s' "$DEPOT" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1
 # Chemin absolu, caractères simples seulement : il est écrit dans les unités
 # systemd (un espace ou un retour à la ligne y changerait le sens).
 printf '%s' "$DOSSIER" | grep -Eq '^/[A-Za-z0-9/._-]*$' || { echo "--dossier : chemin absolu attendu (lettres, chiffres, / . _ - seulement)" >&2; exit 2; }
+# --- début dossier_visible (aussi lancée par les tests Go : internal/majserveur)
+# dossier_visible DOSSIER : refus d'un dossier caché au service (ProtectHome et
+# PrivateTmp de son unité) : il ne lirait ni la demande ni le compose, et le
+# bouton de l'interface resterait sans effet. Liens suivis.
+dossier_visible() {
+  d_reel=$(readlink -f -- "$1") || d_reel=$1
+  case "$d_reel/" in
+    /home/*|/root/*|/run/user/*|/tmp/*|/var/tmp/*)
+      echo "$d_reel : dossier caché au service (/home, /root, /run/user, /tmp et /var/tmp le sont, par sécurité)." >&2
+      echo "Déplacer d'abord le dossier du compose, par exemple dans /opt/mirador (docs/administration-serveur.md), puis relancer ce script. Rien n'est installé." >&2
+      return 1 ;;
+  esac
+}
+# --- fin dossier_visible
+dossier_visible "$DOSSIER" || exit 1
 [ -f "$DOSSIER/docker-compose.yml" ] || [ -f "$DOSSIER/compose.yml" ] || { echo "pas de docker-compose.yml dans $DOSSIER" >&2; exit 1; }
 
 case "$(uname -m)" in
@@ -151,13 +167,16 @@ chmod 0600 "$ENV"
 umask 022
 cat > /etc/systemd/system/mirador-maj-serveur.path <<UNITE
 # Mise à jour du serveur depuis l'interface (SPEC § 102) : quand le serveur
-# dépose une demande, mirador-maj-serveur la traite (puis l'efface).
+# dépose une demande, mirador-maj-serveur la traite (puis l'efface). De même
+# si une mise à jour a été coupée en route (VPS redémarré) : elle est reprise,
+# sinon le serveur resterait arrêté.
 # Écrit par installer-maj-serveur.sh.
 [Unit]
 Description=mirador : demande de mise à jour du serveur
 
 [Path]
 PathExists=$DOSSIER/maj/demande.json
+PathExists=/var/lib/mirador-maj-serveur/en-cours.json
 Unit=mirador-maj-serveur.service
 
 [Install]
@@ -195,7 +214,8 @@ LockPersonality=yes
 UNITE
 chmod 0644 /etc/systemd/system/mirador-maj-serveur.path /etc/systemd/system/mirador-maj-serveur.service
 systemctl daemon-reload
-systemctl enable --now mirador-maj-serveur.path
+systemctl enable mirador-maj-serveur.path
+systemctl restart mirador-maj-serveur.path # script relancé : unité relue
 
 # 7. Contrôle.
 echo
