@@ -2,14 +2,18 @@
 
 package veille
 
-import "testing"
+import (
+	"testing"
+
+	"mirador-stack/internal/agent/collect"
+)
 
 // BenchmarkLireOOM : relecture de /proc/vmstat toutes les 2 s.
 func BenchmarkLireOOM(b *testing.B) {
-	l := nouveauLecteurOOM("/proc")
+	l := collect.NouveauCompteurOOM("/proc", "/sys", false)
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, ok := l.lire(); !ok {
+		if _, ok := l.Lire(); !ok {
 			b.Fatal("oom_kill absent")
 		}
 	}
