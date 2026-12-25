@@ -149,7 +149,7 @@ PROXY_RESEAU=mirador-docker
 PROXY_PONT=br-mirador
 PROXY_PLAGE=172.31.254.0/29
 
-BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""; CA=""
+BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""; SECURITE=""; CA=""
 PROXY_SORTANT="" # --proxy (SPEC § 174) ; PROXY_* : relais de socket Docker
 DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
 TRAFIC_WEB=non; TRAFIC_WEB_DOSSIERS=()
@@ -470,6 +470,7 @@ secret_agent() {
 # Site et env : repris de l'installation précédente s'ils ne sont pas donnés
 # (un second passage ne fait rien perdre).
 if [ -r "$ETC/agent.conf" ]; then
+  SECURITE=$(sed -n 's/^MIRADOR_SECURITE=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
   [ -n "$MAJ_RACINE" ] || MAJ_RACINE=$(sed -n 's/^MIRADOR_MAJ_RACINE=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
   [ -n "$SITE" ] || SITE=$(sed -n 's/^MIRADOR_SITE=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
   [ -n "$ENV_" ] || ENV_=$(sed -n 's/^MIRADOR_ENV=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
@@ -637,6 +638,7 @@ $([ -n "$PROXY_SORTANT" ] && echo "MIRADOR_PROXY=$PROXY_SORTANT" || true)
 MIRADOR_DOCKER=$URL_DOCKER
 MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
+$([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
 
 # Services à ne pas surveiller (« activé mais arrêté »), séparés par des virgules.
 # Reprend /etc/obs-systemd-ignore s'il existe.
@@ -673,6 +675,7 @@ MIRADOR_LOGS_DOCKER=$LOGS
 MIRADOR_DOCKER=$URL_DOCKER
 MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
+$([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
 
 # Services à ne pas surveiller (« activé mais arrêté »), séparés par des virgules.
 MIRADOR_SYSTEMD_IGNORER=$(ignorer_systemd)
@@ -791,7 +794,9 @@ NoNewPrivileges=yes
 # est protégé par le noyau ; choix de l'utilisateur du 13/11, SPEC § 23.7).
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
 ProtectSystem=strict
-ProtectHome=yes
+# Lecture seule : empreinte des clés SSH autorisées (~/.ssh/authorized_keys,
+# SPEC § 346). Le contenu ne sort pas de l'assistant, qui n'a pas de réseau.
+ProtectHome=read-only
 PrivateTmp=yes
 ReadWritePaths=/run/mirador-agent
 # Son propre dossier : mise à jour par lui-même (SPEC § 22.5).
