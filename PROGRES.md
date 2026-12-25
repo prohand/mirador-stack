@@ -4772,7 +4772,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   de la semaine, conteneurs Docker risqués. Totaux SSH et flux corrigés. Page : 4 à 8 ms ; agent :
   aucune requête Docker de plus, moins de 1 µs par conteneur.
 
-## Cybersécurité : idées de SIEM (SPEC § 352 à 360) **[À valider]**
+## Cybersécurité : idées de SIEM (SPEC § 352 à 360) **[Validé le 25/12]**
 
 - Chronologie d'une machine ou d'une adresse, suites d'actions suspectes, alertes sur les logs,
   attaques web, listes publiques d'adresses malveillantes, sorties suspectes, heures

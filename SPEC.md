@@ -22935,7 +22935,7 @@ toutes les autres entrées.
   propres conteneurs seulement.
 - **Tests** : `TestRisquesConteneur`, `TestDocker`.
 
-## 352. Chronologie de sécurité (idées de SIEM, retour du 25/12) **[À valider]**
+## 352. Chronologie de sécurité (idées de SIEM, retour du 25/12) **[Validé le 25/12]**
 
 - **Demande** : « Tu vois d'autres choses à ajouter en se basant sur un SIEM ? », puis « Fais tout
   sauf ce que tu déconseilles » (§ 352 à 360). Écarté : lire tous les fichiers (antivirus), garder
@@ -22961,7 +22961,7 @@ toutes les autres entrées.
   - page réservée aux administrateurs.
 - **Tests** : `TestEvenementsRegroupes`, `TestChronologie`, `TestLireSudoEtWindows`.
 
-## 353. Suites d'actions suspectes (idées de SIEM) **[À valider]**
+## 353. Suites d'actions suspectes (idées de SIEM) **[Validé le 25/12]**
 
 - **Alerte `SuiteSuspecte`** (critique) : une connexion SSH ou bureau à distance **anormale**, suivie
   dans l'heure, sur la même machine, d'un changement sensible (compte, droits, fichier surveillé,
@@ -22975,7 +22975,7 @@ toutes les autres entrées.
   la machine vient de son jeton).
 - **Tests** : `TestSuiteSuspecte`, `TestSuiteCyber`.
 
-## 354. Alertes sur les logs (idées de SIEM) **[À valider]**
+## 354. Alertes sur les logs (idées de SIEM) **[Validé le 25/12]**
 
 - **Page Logs** : « Alerter » › « Alerter sur cette recherche » : un nom, un nombre de lignes, une
   durée (1 à 60 min), une gravité. Même recherche que la page Logs, exclusions comprises.
@@ -22990,7 +22990,7 @@ toutes les autres entrées.
 - **Limite** : compteurs en mémoire, remis à zéro au redémarrage du serveur.
 - **Tests** : `TestAlertesLogs`, `TestAlertesLogsPage`.
 
-## 355. Attaques web (idées de SIEM) **[À valider]**
+## 355. Attaques web (idées de SIEM) **[Validé le 25/12]**
 
 - **Agent** : dans les journaux déjà lus pour le trafic web, il compte les requêtes d'attaque :
   injection SQL, script injecté, exécution de commande, lecture de fichiers du système, fichier
@@ -23006,7 +23006,7 @@ toutes les autres entrées.
   au plus ; un balayage de milliers de chemins est regroupé ; le serveur vérifie chaque ligne reçue.
 - **Tests** : `TestGenreAttaque`, `TestAttaquesNotees`.
 
-## 356. Listes publiques d'adresses malveillantes (idées de SIEM) **[À valider]**
+## 356. Listes publiques d'adresses malveillantes (idées de SIEM) **[Validé le 25/12]**
 
 - **Réglages › Fonctions** : « Adresses malveillantes connues », **décoché par défaut**.
 - **Cinq listes**, téléchargées par le serveur une fois par jour : Spamhaus DROP, Feodo Tracker,
@@ -23023,7 +23023,7 @@ toutes les autres entrées.
   - HTTPS seulement ; décoché, les fichiers sont effacés.
 - **Tests** : `TestListes`, `TestListesMalveillantes`.
 
-## 357. Sorties suspectes (idées de SIEM) **[À valider]**
+## 357. Sorties suspectes (idées de SIEM) **[Validé le 25/12]**
 
 - **Alerte `SortieSuspecte`** (avertissement) : une machine du réseau a appelé une adresse de
   Spamhaus DROP ou de Feodo Tracker (serveurs de commande). Les trois autres listes n'y servent pas :
@@ -23032,7 +23032,7 @@ toutes les autres entrées.
 - **Coût** : une recherche de 0,4 µs par flux sortant.
 - **Tests** : `TestSuiteCyber`.
 
-## 358. Heures inhabituelles (idées de SIEM) **[À valider]**
+## 358. Heures inhabituelles (idées de SIEM) **[Validé le 25/12]**
 
 - **Alerte `SshHeureInhabituelle`** (avertissement) : un compte se connecte en SSH à une heure où il
   ne l'a jamais fait sur cette machine, à une heure près, dans les 60 derniers jours.
@@ -23041,7 +23041,7 @@ toutes les autres entrées.
 - **Coût** : une ligne par machine, compte et jour ; une lecture à chaque connexion SSH.
 - **Tests** : `TestHeuresInhabituelles`.
 
-## 359. Windows : journal de sécurité (idées de SIEM) **[À valider]**
+## 359. Windows : journal de sécurité (idées de SIEM) **[Validé le 25/12]**
 
 - **Lus** : connexion ratée, bureau à distance ouvert, compte verrouillé, créé, supprimé ou réactivé,
   mot de passe changé par un autre, ajout à un groupe d'administrateurs, journal effacé. Le filtre
@@ -23060,7 +23060,7 @@ toutes les autres entrées.
 - **Tests** : `TestMessageSecurite`, `TestLireSudoEtWindows`, `TestJournalSecurite` (vrai Windows,
   tests GitHub).
 
-## 360. Suivi des incidents (idées de SIEM) **[À valider]**
+## 360. Suivi des incidents (idées de SIEM) **[Validé le 25/12]**
 
 - **États** : ouvert, en cours de traitement, clos, résolu (alertes finies, sans suivi). Filtre par
   état dans la liste.
