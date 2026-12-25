@@ -272,7 +272,7 @@ func rapportsDemo(t *testing.T, s *Serveur, ici time.Time) {
 		l = append(l, &rapportsmail.Rapport{Genre: rapportsmail.TLS, Organisme: "Google Inc.", Numero: fmt.Sprintf("t%d", j), Domaine: "example.org", Debut: debut, Fin: debut + 86399,
 			Liaisons: []rapportsmail.Liaison{{MX: "mail.example.org", Reussies: 40, Ratees: j / 28, Echecs: []rapportsmail.EchecTLS{{Raison: "certificate-expired", N: j / 28}}}}})
 	}
-	if _, err := s.rapports.Garder(t.Context(), ici, l); err != nil {
+	if _, _, err := s.rapports.Garder(t.Context(), ici, l); err != nil {
 		t.Fatal(err)
 	}
 }

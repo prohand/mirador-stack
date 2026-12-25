@@ -14,8 +14,10 @@ import (
 )
 
 const (
-	Garde       = 90 * 24 * time.Hour
-	maxRapports = 20_000 // en tout : une boîte ouverte à tous ne remplit pas le disque
+	Garde = 90 * 24 * time.Hour
+	// En tout : une boîte ouverte à tous ne remplit pas le disque.
+	maxRapports = 20_000
+	maxDisque   = 200 << 20
 )
 
 const schema = `
@@ -35,31 +37,43 @@ CREATE INDEX IF NOT EXISTS liaisons_rapport ON liaisons(rapport);
 CREATE TABLE IF NOT EXISTS lecture(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
 `
 
-// Garder écrit les rapports de vos domaines ; déjà reçus : comptés à part.
-func (s *Suivi) Garder(ctx context.Context, t time.Time, l []*Rapport) (neufs int, err error) {
+// Garder écrit les rapports de vos domaines. autres : ceux d'un domaine
+// inconnu.
+func (s *Suivi) Garder(ctx context.Context, t time.Time, l []*Rapport) (neufs, autres int, err error) {
 	if len(l) == 0 {
-		return 0, nil
+		return 0, 0, nil
 	}
 	s.ecrit.Lock()
 	defer s.ecrit.Unlock()
-	permis := s.domaines(ctx)
+	permis, err := s.domaines(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	plein, err := s.plein(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
 	var total int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rapports`).Scan(&total); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	for _, r := range l {
-		if !r.nettoyer() || r.Fin > t.Add(48*time.Hour).Unix() || r.Fin < t.Add(-Garde).Unix() || total+neufs >= maxRapports || !aVous(permis, r.Domaine) {
+		if !r.nettoyer() || r.Fin > t.Add(48*time.Hour).Unix() || r.Fin < t.Add(-Garde).Unix() || plein || total+neufs >= maxRapports {
+			continue
+		}
+		if !aVous(permis, r.Domaine) {
+			autres++
 			continue
 		}
 		x, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO rapports(genre, organisme, numero, domaine, debut, fin, politique, recu) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.Genre, r.Organisme, r.Numero, r.Domaine, r.Debut, r.Fin, r.Politique, t.Unix())
 		if err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		if n, _ := x.RowsAffected(); n == 0 {
 			continue
@@ -67,37 +81,41 @@ func (s *Suivi) Garder(ctx context.Context, t time.Time, l []*Rapport) (neufs in
 		neufs++
 		id, err := x.LastInsertId()
 		if err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		for _, y := range r.Sources {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, y.IP, y.N, y.DKIM, y.SPF, y.Sort, y.De, y.Signe); err != nil {
-				return 0, err
+				return 0, 0, err
 			}
 		}
 		for _, y := range r.Liaisons {
 			b, err := json.Marshal(y.Echecs)
 			if err != nil {
-				return 0, err
+				return 0, 0, err
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO liaisons VALUES (?, ?, ?, ?, ?, ?)`, id, y.Genre, y.MX, y.Reussies, y.Ratees, string(b)); err != nil {
-				return 0, err
+				return 0, 0, err
 			}
 		}
 	}
-	return neufs, tx.Commit()
+	return neufs, autres, tx.Commit()
+}
+
+// plein : plus de place ; les rapports suivants ne sont pas gardés.
+func (s *Suivi) plein(ctx context.Context) (bool, error) {
+	var pages, vides, taille, n int64
+	err := s.DB.QueryRowContext(ctx, `SELECT (SELECT page_count FROM pragma_page_count), (SELECT freelist_count FROM pragma_freelist_count),
+		(SELECT page_size FROM pragma_page_size), (SELECT count(*) FROM rapports)`).Scan(&pages, &vides, &taille, &n)
+	return (pages-vides)*taille > maxDisque || n >= maxRapports, err
 }
 
 // domaines : les vôtres. N'importe qui peut écrire à cette boîte : un rapport
 // sur un autre domaine est ignoré.
-func (s *Suivi) domaines(ctx context.Context) []string {
+func (s *Suivi) domaines(ctx context.Context) ([]string, error) {
 	if s.Domaines == nil {
-		return nil
+		return nil, nil
 	}
-	l, err := s.Domaines(ctx)
-	if err != nil {
-		s.Journal.Warn("rapports DMARC : domaines", "erreur", err)
-	}
-	return l
+	return s.Domaines(ctx)
 }
 
 func aVous(l []string, d string) bool {
@@ -138,6 +156,7 @@ type Bilan struct {
 	RapportsTLS            int
 	EchecsTLS              []EchecTLS
 	PremierRapport         int64
+	VousRatez              bool // une de vos adresses a des messages recalés
 }
 
 // Taux de messages qui passent, en %.
@@ -172,8 +191,8 @@ func (p Provenance) Etat() string {
 }
 
 // Bilans depuis debut, le domaine le plus actif d'abord. sources : par domaine
-// au plus.
-func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int) (l []Bilan, err error) {
+// au plus. vous : vos adresses, regardées même au-delà.
+func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int, vous func(ip string) bool) (l []Bilan, err error) {
 	par := map[string]*Bilan{}
 	un := func(d string) *Bilan {
 		if par[d] == nil {
@@ -215,6 +234,7 @@ func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int) (l []B
 		}
 		b := un(d)
 		b.N, b.Bons, b.NbSources = b.N+p.N, b.Bons+p.Bons, b.NbSources+1
+		b.VousRatez = b.VousRatez || p.Bons < p.N && vous(p.IP)
 		if len(b.Sources) < sources {
 			b.Sources = append(b.Sources, p)
 		}

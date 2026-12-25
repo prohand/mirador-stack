@@ -50,6 +50,9 @@ func (c *Console) agirMail(q *req, f champs) {
 	vers = d.LienVue(vers)
 	texte, connue := faitsMail[action]
 	err := func() error {
+		if f.texte("serveur") != d.R.ID { // retiré entre-temps : pas sur un autre
+			return errors.New("serveur introuvable : recharger la page")
+		}
 		if !d.Pret || !connue {
 			return errors.New("action inconnue")
 		}
@@ -65,7 +68,7 @@ func (c *Console) agirMail(q *req, f champs) {
 		defer fin()
 		err := d.suivi.Agir(ctx, action, cibles)
 		// Même un échec est noté : une partie a pu être faite.
-		detail := d.R.Nom + " · " + nomsCourts(cibles)
+		detail := d.R.Nom + " · " + ciblesAudit(cibles)
 		apres := "fait"
 		if err != nil {
 			apres = err.Error()
@@ -76,6 +79,22 @@ func (c *Console) agirMail(q *req, f champs) {
 		texte = q.Tf(texte, len(cibles))
 	}
 	c.retour(q, vers, err, texte)
+}
+
+// ciblesAudit : toutes, sauf si le texte devient énorme.
+func ciblesAudit(l []string) string {
+	var b strings.Builder
+	for i, x := range l {
+		if b.Len()+len(x) > 4000 {
+			fmt.Fprintf(&b, " … (%d)", len(l))
+			break
+		}
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(x)
+	}
+	return b.String()
 }
 
 // pasVousMail : ne pas s'enfermer dehors, ni bloquer ses propres machines.

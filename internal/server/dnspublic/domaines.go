@@ -5,7 +5,9 @@ package dnspublic
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -115,7 +117,7 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t
 		return r.comparer(avant, "", true, t)
 	}
 	r.DMARC = s.dmarc(ctx, d)
-	if r.DKIM = s.dkim(ctx, d, cle, r.Recoit); mxMuet && r.DKIM.Etat == Inconnu {
+	if r.DKIM = s.dkim(ctx, d, cle, avant.DKIM, r.Recoit); mxMuet && r.DKIM.Etat == Inconnu {
 		r.DKIM = Point{Texte: pasDeReponse}
 	}
 	if r.Recoit {
@@ -134,6 +136,7 @@ func debute(l []string, mot string) (out []string) {
 			out = append(out, x)
 		}
 	}
+	slices.Sort(out) // le DNS les donne dans un ordre qui change
 	return out
 }
 
@@ -158,6 +161,8 @@ func (s *Suivi) spf(ctx context.Context, d string) Point {
 		p.Etat, p.Texte = Attention, "plus de 10 recherches DNS : les autres serveurs l'ignorent"
 	case errors.Is(err, errSPFCasse):
 		p.Etat, p.Texte = Attention, "une règle incluse n'existe pas ou est en double : les autres serveurs ignorent tout"
+	case errors.Is(err, errSPFEcrit):
+		p.Etat, p.Texte = Attention, "mal écrit, ou une règle incluse l'est : les autres serveurs ignorent tout"
 	case errors.Is(err, errSPFMacro):
 		p.Etat, p.Texte = Inconnu, "dépend de l'expéditeur : à vérifier à la main"
 	case err != nil:
@@ -179,6 +184,7 @@ var (
 	// errSPFCasse : règle incluse absente ou en double ; toute la règle est
 	// en erreur (RFC 7208 § 5.2 et 6.1).
 	errSPFCasse = errors.New("règle incluse absente")
+	errSPFEcrit = errors.New("règle mal écrite")
 	errSPFMacro = errors.New("macro") // dépend de l'expéditeur
 )
 
@@ -202,8 +208,11 @@ func (s *Suivi) suivreSPF(ctx context.Context, regle string, n *int, profondeur 
 		}
 		return s.suivreSPF(ctx, l[0], n, profondeur+1)
 	}
-	redirige := ""
-	for _, m := range strings.Fields(strings.ToLower(regle))[1:] {
+	redirige, mots := "", strings.Fields(strings.ToLower(regle))[1:]
+	if slices.ContainsFunc(mots, func(m string) bool { return !motSPF(m) }) { // même après « all »
+		return 0, errSPFEcrit
+	}
+	for _, m := range mots {
 		q := byte('+')
 		if strings.ContainsRune("+-~?", rune(m[0])) {
 			q, m = m[0], m[1:]
@@ -228,6 +237,32 @@ func (s *Suivi) suivreSPF(ctx context.Context, regle string, n *int, profondeur 
 	}
 	*n++
 	return suivre(redirige)
+}
+
+// motSPF : ce mot s'écrit-il ainsi (RFC 7208 § 4.6.1) ? Un seul de travers, et
+// toute la règle est en erreur.
+func motSPF(m string) bool {
+	if strings.ContainsRune("+-~?", rune(m[0])) {
+		m = m[1:]
+	}
+	nom, valeur, avec := strings.Cut(m, ":")
+	if i := strings.IndexByte(nom, '='); i > 0 { // redirect=, exp=, ou autre
+		return true
+	}
+	seul, _, _ := strings.Cut(nom, "/")
+	switch {
+	case nom == "all":
+		return !avec
+	case nom == "include" || nom == "exists":
+		return valeur != ""
+	case nom == "ip4" || nom == "ip6":
+		a, err := netip.ParseAddr(valeur)
+		if p, err2 := netip.ParsePrefix(valeur); err2 == nil {
+			a, err = p.Addr(), nil
+		}
+		return err == nil && a.Is4() == (nom == "ip4")
+	}
+	return seul == "a" || seul == "mx" || seul == "ptr"
 }
 
 func (s *Suivi) dmarc(ctx context.Context, d string) Point {
@@ -265,11 +300,18 @@ func (s *Suivi) dmarc(ctx context.Context, d string) Point {
 		p.Etat, p.Texte = OK, "les faux mails vont dans les indésirables"
 	default:
 		p.Etat, p.Texte = Attention, "surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"
+		return p
+	}
+	switch part, err := strconv.Atoi(v["pct"]); {
+	case v["t"] == "y" || err == nil && part <= 0:
+		p.Etat, p.Texte = Attention, "en essai (« t=y » ou « pct=0 ») : les faux mails passent encore"
+	case err == nil && part < 100:
+		p.Etat, p.Texte = Attention, "ne vaut que pour une partie des faux mails (« pct ») : passer à 100"
 	}
 	return p
 }
 
-func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, recoit bool) Point {
+func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, avant Point, recoit bool) Point {
 	type lue struct {
 		p             string
 		essai, retire bool // « t=y » : signature ignorée ; « p= » vide
@@ -319,10 +361,20 @@ func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, recoit bool) Point 
 		}
 		return p
 	}
+	// Celui trouvé la dernière fois d'abord : s'il ne répond pas, un autre
+	// ferait croire à un changement.
+	noms := slices.Clone(selecteursCourants)
+	connu, ok := strings.CutSuffix(avant.Detail, "._domainkey."+d)
+	if ok {
+		noms = append([]string{connu}, slices.DeleteFunc(noms, func(x string) bool { return x == connu })...)
+	}
 	muet := false
-	for _, sel := range slices.Clone(selecteursCourants) {
-		v, ok, err := lire(sel)
-		if ok && !v.retire {
+	for _, sel := range noms {
+		v, vue, err := lire(sel)
+		if err != nil && ok && sel == connu {
+			return Point{Texte: pasDeReponse}
+		}
+		if vue && !v.retire {
 			p := Point{Etat: OK, Texte: "clé publiée", Detail: sel + "._domainkey." + d, valeur: v.p}
 			if v.essai {
 				p.Etat, p.Texte = Attention, enEssai

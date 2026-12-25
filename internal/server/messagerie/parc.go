@@ -101,7 +101,9 @@ type Parc struct {
 	HTTP     *http.Client // tests
 	Publiee  func(ctx context.Context, depot string) (string, error)
 
-	mu     sync.RWMutex
+	synchro sync.Mutex // un changement de la liste à la fois
+
+	mu     sync.RWMutex // le temps de lire ou remplacer la liste
 	suivis []*Suivi
 	n      atomic.Int32
 	une    sync.Once
@@ -111,20 +113,27 @@ type Parc struct {
 
 // Synchroniser : ouvre les serveurs ajoutés, ferme et efface ceux retirés.
 func (p *Parc) Synchroniser(ctx context.Context) error {
+	p.synchro.Lock()
+	defer p.synchro.Unlock()
 	l, err := LireReglages(ctx, p.Reglages)
 	if err != nil {
 		return err
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	var errs error
-	var garde []*Suivi
-	for _, s := range p.suivis {
+	var garde, retires []*Suivi
+	for _, s := range p.Liste() {
 		if slices.ContainsFunc(l, func(r Reglage) bool { return r.ID == s.ID }) {
 			garde = append(garde, s)
 			continue
 		}
-		s.tour.Lock() // une lecture en cours finit d'abord
+		retires = append(retires, s)
+	}
+	if len(retires) > 0 {
+		p.poser(garde)
+	}
+	for _, s := range retires {
+		s.retire()    // sa lecture en cours s'arrête
+		s.tour.Lock() // et finit d'abord
 		errs = errors.Join(errs, s.DB.Close(), p.Effacer(s.ID))
 		s.tour.Unlock()
 	}
@@ -138,7 +147,9 @@ func (p *Parc) Synchroniser(ctx context.Context) error {
 			continue
 		}
 		s := &Suivi{ID: r.ID, DB: db, Reglages: p.Reglages, Cle: p.Cle, Journal: p.Journal.With("serveur", r.Nom), HTTP: p.HTTP, Publiee: p.Publiee}
+		s.vie, s.retire = context.WithCancel(context.Background())
 		if err := s.Ouvrir(ctx); err != nil {
+			s.retire()
 			errs = errors.Join(errs, err, db.Close())
 			continue
 		}
@@ -147,9 +158,15 @@ func (p *Parc) Synchroniser(ctx context.Context) error {
 	slices.SortFunc(garde, func(a, b *Suivi) int { // ordre d'ajout
 		return cmp.Or(cmp.Compare(len(a.ID), len(b.ID)), strings.Compare(a.ID, b.ID))
 	})
-	p.suivis = garde
-	p.n.Store(int32(len(garde))) // #nosec G115 -- cinq au plus
+	p.poser(garde)
 	return errs
+}
+
+func (p *Parc) poser(l []*Suivi) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.suivis = slices.Clone(l)
+	p.n.Store(int32(len(l))) // #nosec G115 -- cinq au plus
 }
 
 // Regle : au moins un serveur (entrée du menu), sans lire la base.
@@ -211,7 +228,7 @@ func (p *Parc) Boucle(ctx context.Context) {
 			}
 			p.encore.Go(func() {
 				defer s.enCours.Store(false)
-				if err := s.Tour(ctx, time.Now(), force); err != nil && ctx.Err() == nil {
+				if err := s.Tour(ctx, time.Now(), force); err != nil && ctx.Err() == nil && s.vie.Err() == nil {
 					s.Journal.Warn("messagerie", "erreur", err)
 				}
 			})

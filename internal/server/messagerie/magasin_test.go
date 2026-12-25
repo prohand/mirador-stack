@@ -314,15 +314,20 @@ func TestSuivi(t *testing.T) {
 	f.analyse(T+31, "undef", "pub@example.com", "alice@example.org", "add header", 9, "unknown")
 	f.ligne(T+32, "DDDD44: to=<alice@example.org>, relay=dovecot[172.22.1.250]:24, delay=1, delays=1/0/0/0, dsn=2.0.0, status=sent (250 Saved)")
 	// Surveillance de mailcow, liste grise, refus à l'entrée.
-	recu(40, "EEEE55", "w@x")
+	interne := func(dt int64, qid, id string) { // la surveillance part de mailcow lui-même
+		f.ligne(T+dt, qid+": client=watchdog[172.22.1.9]")
+		f.ligne(T+dt, qid+": message-id=<"+id+">")
+	}
+	interne(40, "EEEE55", "w@x")
 	f.ligne(T+40, "EEEE55: from=<watchdog@invalid>, size=1, nrcpt=1 (queue active)")
 	f.ligne(T+40, "EEEE55: to=<watchdog@localhost>, relay=local, delay=0, delays=0/0/0/0, dsn=2.0.0, status=sent (discarded)")
 	f.analyse(T+41, "z", "watchdog@localhost", "null@localhost", "no action", 0, "unknown")
+	f.rspamd[len(f.rspamd)-1]["ip"] = "172.22.1.9"
 	recu(50, "FFFF66", "m6@example.com")
 	f.ligne(T+50, "FFFF66: milter-reject: END-OF-MESSAGE from mx.example.com[192.0.2.25]: 4.7.1 Try again later; from=<g@example.com> to=<alice@example.org> proto=ESMTP helo=<mx>")
 	// Livraison sans début, et surveillance envoyée ailleurs : ignorées.
 	f.ligne(T+55, "ABAB99: to=<x@example.net>, relay=mx[192.0.2.9]:25, delay=2, delays=1/0/0/1, dsn=2.0.0, status=sent (250 ok)")
-	recu(56, "ACAC99", "w2@x")
+	interne(56, "ACAC99", "w2@x")
 	f.ligne(T+56, "ACAC99: from=<watchdog@invalid>, size=1, nrcpt=1 (queue active)")
 	f.ligne(T+57, "ACAC99: to=<admin@example.org>, relay=dovecot, delay=0, delays=0/0/0/0, dsn=2.0.0, status=sent (250 Saved)")
 	for i := range 3 {

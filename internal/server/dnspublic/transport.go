@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,21 +56,41 @@ func (s *Suivi) mtaSTS(ctx context.Context, d string, mx []string) (p Point) {
 		return p
 	}
 	politique, err := s.politiqueSTS(ctx, d)
+	if err != nil && !errors.Is(err, errSTS) { // panne d'un instant ? une fois encore
+		select {
+		case <-ctx.Done():
+			return Point{Texte: pasDeReponse}
+		case <-time.After(s.repos()):
+		}
+		politique, err = s.politiqueSTS(ctx, d)
+	}
 	if err != nil {
 		p.Texte = "le fichier mta-sts.txt ne se lit pas : la protection est ignorée"
 		return p
 	}
 	p.Detail = couper(p.Detail+" · "+strings.Join(strings.Fields(strings.ReplaceAll(politique, "\n", " ; ")), " "), 300)
-	mode, permis := "", []string{}
+	mode, version, duree, permis := "", "", "", []string{}
 	z := bufio.NewScanner(strings.NewReader(politique))
 	for z.Scan() {
 		k, v, _ := strings.Cut(z.Text(), ":")
 		switch v = strings.ToLower(strings.TrimSpace(v)); strings.TrimSpace(k) {
+		case "version":
+			version = v
+		case "max_age":
+			duree = v
 		case "mode":
 			mode = v
 		case "mx":
 			permis = append(permis, v)
 		}
+	}
+	if _, err := strconv.ParseUint(duree, 10, 32); err != nil || version != "stsv1" || !slices.Contains([]string{"enforce", "testing", "none"}, mode) {
+		p.Texte = "fichier mta-sts.txt mal écrit : la protection est ignorée"
+		return p
+	}
+	if mode == "none" { // sans liste de serveurs, c'est permis
+		p.Etat, p.Texte = Inconnu, "coupé (« none »)"
+		return p
 	}
 	for _, m := range mx {
 		if !slices.ContainsFunc(permis, func(x string) bool { return couvre(x, m) }) {
@@ -80,17 +101,20 @@ func (s *Suivi) mtaSTS(ctx context.Context, d string, mx []string) (p Point) {
 			return p
 		}
 	}
-	switch mode {
-	case "enforce":
-		p.Etat, p.Texte = OK, "chiffrement obligatoire"
-	case "testing":
-		p.Etat, p.Texte = OK, "en essai (« testing ») : rien n'est encore refusé"
-	case "none":
-		p.Etat, p.Texte = Inconnu, "coupé (« none »)"
-	default:
-		p.Texte = "fichier mta-sts.txt mal écrit : la protection est ignorée"
+	if p.Etat, p.Texte = OK, "chiffrement obligatoire"; mode == "testing" {
+		p.Texte = "en essai (« testing ») : rien n'est encore refusé"
 	}
 	return p
+}
+
+// errSTS : le site a répondu, mais pas le fichier.
+var errSTS = errors.New("réponse inattendue")
+
+func (s *Suivi) repos() time.Duration {
+	if s.HTTP != nil { // essais
+		return time.Millisecond
+	}
+	return 5 * time.Second
 }
 
 // couvre : « *.example.org » vaut pour un seul niveau (RFC 8461 § 4.1).
@@ -121,7 +145,7 @@ func (s *Suivi) politiqueSTS(ctx context.Context, d string) (string, error) {
 	defer r.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
 	if err == nil && r.StatusCode != http.StatusOK {
-		err = errors.New("réponse inattendue")
+		err = errSTS
 	}
 	return strings.ToValidUTF8(string(b), "?"), err
 }

@@ -160,7 +160,9 @@ func (s *Suivi) verifierCibles(action string, cibles []string) ([]string, error)
 
 // relire : ce que l'action a changé, sans attendre la minute suivante.
 func (s *Suivi) relire(ctx context.Context, r Reglage, action string) {
-	s.tour.Lock()
+	if !s.prendreTour(ctx) { // lecture lente en cours : la suivante le dira
+		return
+	}
 	defer s.tour.Unlock()
 	if s.client == nil || s.cleClient != r.Cle { // pas encore lu
 		return

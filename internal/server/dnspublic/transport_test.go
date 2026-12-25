@@ -5,6 +5,7 @@ package dnspublic
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -61,12 +62,15 @@ func TestLivraison(t *testing.T) {
 		{nom: "rien", quoi: "DANE", texte: "absent (facultatif)"},
 		{nom: "rien", quoi: "DNSSEC", texte: "absent (facultatif)"},
 		{nom: "obligatoire", quoi: "MTA-STS", code: 200, politique: "version: STSv1\r\nmode: enforce\r\nmx: mail.example.org\r\nmax_age: 604800\r\n", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: OK, texte: "chiffrement obligatoire"},
-		{nom: "étoile", quoi: "MTA-STS", code: 200, politique: "mode: testing\nmx: *.example.org\n", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: OK, texte: "en essai"},
-		{nom: "serveur oublié", quoi: "MTA-STS", code: 200, politique: "mode: enforce\nmx: vieux.example.org\n", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Erreur, texte: "des mails sont perdus"},
-		{nom: "serveur oublié, essai", quoi: "MTA-STS", code: 200, politique: "mode: testing\nmx: *.sous.example.org\n", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Attention, texte: "n'est pas dans la liste"},
+		{nom: "étoile", quoi: "MTA-STS", code: 200, politique: "version: STSv1\nmax_age: 9\nmode: testing\nmx: *.example.org\n", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: OK, texte: "en essai"},
+		{nom: "serveur oublié", quoi: "MTA-STS", code: 200, politique: "version: STSv1\nmax_age: 9\nmode: enforce\nmx: vieux.example.org\n", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Erreur, texte: "des mails sont perdus"},
+		{nom: "serveur oublié, essai", quoi: "MTA-STS", code: 200, politique: "version: STSv1\nmax_age: 9\nmode: testing\nmx: *.sous.example.org\n", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Attention, texte: "n'est pas dans la liste"},
 		{nom: "page absente", quoi: "MTA-STS", code: 404, txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Attention, texte: "ne se lit pas"},
 		{nom: "deux", quoi: "MTA-STS", code: 200, txt: map[string][]string{sts: {"v=STSv1; id=1", "v=STSv1; id=2"}}, etat: Attention, texte: "deux fois"},
 		{nom: "vide", quoi: "MTA-STS", code: 200, politique: "mx: mail.example.org", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Attention, texte: "mal écrit"},
+		{nom: "sans durée", quoi: "MTA-STS", code: 200, politique: "version: STSv1\nmode: enforce\nmx: mail.example.org", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Attention, texte: "mal écrit"},
+		{nom: "coupé", quoi: "MTA-STS", code: 200, politique: "version: STSv1\nmax_age: 9\nmode: none", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, texte: "coupé"},
+		{nom: "injoignable", quoi: "MTA-STS", txt: map[string][]string{sts: {"v=STSv1; id=1"}}, etat: Attention, texte: "ne se lit pas"},
 		{nom: "muet", quoi: "MTA-STS", txt: map[string][]string{sts: {"panne"}}, texte: pasDeReponse},
 		{nom: "rapports", quoi: "TLS-RPT", txt: map[string][]string{rpt: {"v=TLSRPTv1; rua=mailto:x@example.org"}}, etat: OK, texte: "rapports demandés"},
 		{nom: "sans adresse", quoi: "TLS-RPT", txt: map[string][]string{rpt: {"v=TLSRPTv1;"}}, etat: Attention, texte: "aucun rapport"},
@@ -155,7 +159,7 @@ func TestCleDKIM(t *testing.T) {
 		{"v=DKIM1; t=y; p=AABB", "", Attention, "mode essai"},
 	} {
 		f.noms = map[string][]string{"txt:dkim._domainkey." + d: {x.txt}}
-		if p := s.dkim(t.Context(), d, Cle{"dkim", x.publique}, true); p.Etat != x.etat || !strings.Contains(p.Texte, x.texte) {
+		if p := s.dkim(t.Context(), d, Cle{"dkim", x.publique}, Point{}, true); p.Etat != x.etat || !strings.Contains(p.Texte, x.texte) {
 			t.Errorf("%s : %+v", x.txt, p)
 		}
 	}
@@ -242,5 +246,56 @@ func TestDemander(t *testing.T) {
 	regler(dnsmessage.RCodeSuccess, false, true)
 	if _, err := demander(t.Context(), srv, "example.org", typeTLSA); err == nil {
 		t.Error("autre numéro accepté")
+	}
+}
+
+// Un nom DKIM qui ne répond pas, un ordre différent ou une clé qu'on ne connaît
+// plus ne sont pas des changements.
+func TestFauxChangements(t *testing.T) {
+	const d = "example.org"
+	f := &fauxDNS{noms: map[string][]string{"mx:" + d: {"mail.example.org."}, "txt:" + d: {"v=spf1 mx -all", "v=spf1 a -all"}, "txt:perso._domainkey." + d: {"v=DKIM1; p=AA"}, "txt:google._domainkey." + d: {"v=DKIM1; p=BB"}}}
+	s := &Suivi{DNS: f}
+	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	var r Domaine
+	tour := func(n int, c Cle) {
+		t.Helper()
+		b, err := json.Marshal(r) // écrit puis relu, comme en vrai
+		if err != nil {
+			t.Fatal(err)
+		}
+		var avant Domaine
+		if err := json.Unmarshal(b, &avant); err != nil {
+			t.Fatal(err)
+		}
+		x := t0.AddDate(0, 0, n)
+		if r, _ = s.domaine(t.Context(), d, c, avant, x).garder(avant, x); len(r.Changements) != 0 {
+			t.Fatalf("tour %d : %+v", n, r.Changements)
+		}
+	}
+	tour(0, Cle{"perso", "AA"})
+	f.noms["txt:"+d] = []string{"v=spf1 a -all", "v=spf1 mx -all"}
+	tour(1, Cle{}) // serveur de messagerie muet : sa clé n'est plus connue
+	f.noms["txt:perso._domainkey."+d] = []string{"panne"}
+	tour(2, Cle{})
+	f.noms["txt:perso._domainkey."+d] = []string{"v=DKIM1; p=AA"}
+	tour(3, Cle{})
+}
+
+func TestReglesFaibles(t *testing.T) {
+	const d = "example.org"
+	f := &fauxDNS{}
+	s := &Suivi{DNS: f}
+	for txt, voulu := range map[string]string{"p=reject": OK, "p=reject; pct=100": OK, "p=reject; pct=1": Attention, "p=quarantine; pct=0": Attention, "p=reject; t=y": Attention, "p=none": Attention, "p=reject; pct=x": OK} {
+		f.noms = map[string][]string{"txt:_dmarc." + d: {"v=DMARC1; " + txt}}
+		if p := s.dmarc(t.Context(), d); p.Etat != voulu {
+			t.Errorf("%s : %+v", txt, p)
+		}
+	}
+	for txt, bon := range map[string]bool{"ip:192.0.2.1 -all": false, "ip4:192.0.2.1 -all": true, "ip4:192.0.2.0/24 ip6:2001:db8::/32 -all": true, "ip4:2001:db8::1 -all": false, "ip4 -all": false, "a mx/24 a:x.example.org/24 ptr -all": true,
+		"include: -all": false, "-all bidule": false, "- -all": false, "exp=x.example.org -all": true, "ip4:192.0.2.1/33 -all": false, "ip4:192.0.2.1, -all": false, "?all": true} {
+		f.noms = map[string][]string{"txt:" + d: {"v=spf1 " + txt}}
+		if p := s.spf(t.Context(), d); strings.Contains(p.Texte, "mal écrit") == bon {
+			t.Errorf("%s : %+v", txt, p)
+		}
 	}
 }

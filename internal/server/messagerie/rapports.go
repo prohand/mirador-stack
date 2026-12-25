@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"mirador-stack/internal/server/rapportsmail"
+	"mirador-stack/internal/server/secrets"
 )
 
 const maxRapports = 1000
@@ -17,14 +18,15 @@ const maxRapports = 1000
 // pour mailcow, qui ne les analyse pas.
 func (p *Parc) Rapports(ctx context.Context) (l []*rapportsmail.Rapport, err error) {
 	for _, s := range p.Liste() {
-		s.tour.Lock()
 		r, e := LireReglage(ctx, p.Reglages, s.ID)
-		j := s.jmap
-		s.tour.Unlock()
-		if e != nil || r.Genre != Stalwart || j == nil {
+		if e != nil || r.Genre != Stalwart {
 			continue
 		}
-		x, e := rapportsStalwart(ctx, j)
+		cle, e := secrets.Dechiffrer(p.Cle, UsageCle(s.ID), r.Cle)
+		if e != nil {
+			continue // dit par la lecture du serveur
+		}
+		x, e := rapportsStalwart(ctx, NouveauJMAP(r.Adresse, cle, p.HTTP))
 		if l = append(l, x...); e != nil {
 			err = e
 		}

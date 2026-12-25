@@ -81,7 +81,9 @@ type Etat struct {
 	Erreur  string
 	Lus     int // messages
 	Neufs   int // rapports
-	Ignores int // messages sans rapport lisible, trop gros…
+	Ignores int // messages sans rapport lisible, trop gros, refusés par le serveur…
+	Autres  int // rapports sur un domaine que mirador ne connaît pas
+	Plein   bool
 }
 
 func (s *Suivi) Ouvrir(ctx context.Context) error {
@@ -137,7 +139,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if s.Autres != nil {
 		l, err := s.Autres(ctx)
 		if err == nil {
-			_, err = s.Garder(ctx, t, l)
+			_, _, err = s.Garder(ctx, t, l)
 		}
 		errs = errors.Join(errs, err)
 	}
@@ -151,6 +153,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		if e.Le = t; err != nil {
 			e.Erreur = err.Error()
 		}
+		e.Plein, _ = s.plein(ctx)
 	}
 	s.mu.Lock()
 	s.etat = e
@@ -182,15 +185,38 @@ func (s *Suivi) lireBoite(ctx context.Context, t time.Time, r Reglage) (e Etat, 
 	if err != nil {
 		return e, errors.New("mot de passe illisible : le saisir à nouveau")
 	}
+	avant, err := s.valeur(ctx, "boite")
+	if err != nil {
+		return e, err
+	}
+	// Un rapport lu avant que son domaine soit connu serait perdu.
+	permis, err := s.domaines(ctx)
+	switch {
+	case err != nil:
+		return e, fmt.Errorf("vos domaines : %w", err)
+	case len(permis) == 0:
+		return e, errors.New("aucun domaine connu : en écrire un, ou suivre un serveur de messagerie")
+	}
+	connus, err := s.valeur(ctx, "domaines")
+	if err != nil {
+		return e, err
+	}
+	if l := strings.Fields(connus); slices.ContainsFunc(permis, func(d string) bool { return !slices.Contains(l, d) }) {
+		avant = "" // domaine nouveau : tout est relu, les rapports déjà gardés ne le sont pas deux fois
+		if err := s.noter(ctx, "boite", ""); err != nil {
+			return e, err
+		}
+	}
+	if liste := strings.Join(permis, " "); liste != connus {
+		if err := s.noter(ctx, "domaines", liste); err != nil {
+			return e, err
+		}
+	}
 	i, validite, err := s.ouvrir(ctx, r, mdp)
 	if err != nil {
 		return e, err
 	}
 	defer i.fermer()
-	avant, err := s.valeur(ctx, "boite")
-	if err != nil {
-		return e, err
-	}
 	// Même boîte, même numérotation : on reprend après le dernier lu.
 	prefixe := r.lieu() + "|" + validite + "|"
 	var dernier uint64
@@ -207,26 +233,58 @@ func (s *Suivi) lireBoite(ctx context.Context, t time.Time, r Reglage) (e Etat, 
 	if err != nil {
 		return e, fmt.Errorf("liste des messages : %w", err)
 	}
+	// Message en cours quand mirador s'est arrêté d'un coup : pas relu.
+	fatal, err := s.valeur(ctx, "essai")
+	if err != nil {
+		return e, err
+	}
+	var refus error
+	refuses := 0
 	for _, u := range uids {
+		if err := ctx.Err(); err != nil {
+			return e, err
+		}
+		ici := prefixe + strconv.FormatUint(u, 10)
+		if ici == fatal {
+			e.Ignores++
+			if err := s.noter(ctx, "boite", ici); err != nil {
+				return e, err
+			}
+			continue
+		}
 		var l []*Rapport
 		if n, vu := tailles[u]; vu && n <= TailleMax { // absent : effacé entre-temps
 			b, err := i.message(u)
+			if errors.Is(err, errNon) { // les suivants d'abord ; relu si aucun ne passe
+				refus, refuses = err, refuses+1
+				continue
+			}
 			if err != nil {
 				return e, fmt.Errorf("lecture d'un message : %w", err)
+			}
+			if err := s.noter(ctx, "essai", ici); err != nil {
+				return e, err
 			}
 			e.Lus++
 			if l, err = Fichier(b); err != nil {
 				e.Ignores++
 			}
+		} else if vu {
+			e.Ignores++
 		}
-		n, err := s.Garder(ctx, t, l)
-		if err != nil {
+		n, autres, err := s.Garder(ctx, t, l)
+		// Le message est passé : une base occupée n'en fait pas un message fatal.
+		if err := errors.Join(err, s.noter(context.WithoutCancel(ctx), "essai", "")); err != nil {
 			return e, err
 		}
-		e.Neufs += n
-		if err := s.noter(ctx, "boite", prefixe+strconv.FormatUint(u, 10)); err != nil {
+		e.Neufs, e.Autres = e.Neufs+n, e.Autres+autres
+		if err := s.noter(ctx, "boite", ici); err != nil {
 			return e, err
 		}
+	}
+	e.Ignores += refuses
+	if refuses > 0 && refuses == len(uids) {
+		return e, fmt.Errorf("lecture d'un message : %w", refus)
 	}
 	return e, nil
 }

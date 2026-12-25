@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"mirador-stack/internal/server/messagerie"
@@ -222,6 +223,12 @@ func (c *Console) reglerMail(q *req, f champs) (id, version string, err error) {
 			}
 			n.ID = messagerie.NouvelID(l)
 		}
+		if i >= 0 { // l'essai a pris du temps : ce qui a changé ailleurs reste
+			if l[i].Adresse != avant.Adresse {
+				return nil, errors.New("serveur changé entre-temps : recharger la page")
+			}
+			n.Cle, n.CleAction, n.Secret = l[i].Cle, l[i].CleAction, l[i].Secret
+		}
 		if n.Adresse != avant.Adresse { // cette clé non plus ne part pas chez un autre
 			n.CleAction = ""
 		}
@@ -327,6 +334,43 @@ const (
 	signatureEntete = "X-Signature"
 )
 
+const (
+	envoisMail     = 4 // lus en même temps, un par adresse
+	delaiCorpsMail = 10 * time.Second
+	attenteMail    = 15 * time.Second
+)
+
+// placesMail : personne ne prend toutes les places à lui seul.
+type placesMail struct {
+	mu   sync.Mutex
+	pris map[string]bool
+}
+
+func (p *placesMail) prendre(ctx context.Context, adr string) (rendre func(), ok bool) {
+	for fin := time.Now().Add(attenteMail); time.Now().Before(fin); {
+		p.mu.Lock()
+		if !p.pris[adr] && len(p.pris) < envoisMail {
+			if p.pris == nil {
+				p.pris = map[string]bool{}
+			}
+			p.pris[adr] = true
+			p.mu.Unlock()
+			return func() {
+				p.mu.Lock()
+				defer p.mu.Unlock()
+				delete(p.pris, adr)
+			}, true
+		}
+		p.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, false
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	return nil, false
+}
+
 // servirHookMail : POST /hook/messagerie/ID. Hors session : la signature fait
 // foi, et rien n'est renvoyé.
 func (c *Console) servirHookMail(w http.ResponseWriter, r *http.Request) {
@@ -370,16 +414,14 @@ func (c *Console) servirHookMail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Peu d'envois lus à la fois : le corps est gardé en mémoire jusqu'à la
-	// signature.
-	select {
-	case c.placesMail <- struct{}{}:
-		defer func() { <-c.placesMail }()
-	case <-r.Context().Done():
-		return
-	case <-time.After(10 * time.Second):
+	// signature. Un envoi lent rend vite sa place.
+	rendre, ok := c.placesMail.prendre(r.Context(), cleLimite(adr))
+	if !ok {
 		refuser(http.StatusServiceUnavailable, "occupé, réessayer")
 		return
 	}
+	defer rendre()
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(delaiCorpsMail)) // sans effet dans les essais
 	corps, err := io.ReadAll(http.MaxBytesReader(w, r.Body, messagerie.TailleEnvoi))
 	if err != nil {
 		refuser(http.StatusRequestEntityTooLarge, "envoi trop gros ou coupé")

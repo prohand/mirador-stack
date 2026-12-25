@@ -22,6 +22,7 @@ import (
 const (
 	delaiIMAP  = 30 * time.Second
 	maxLigne   = 64 << 10
+	maxListe   = 2 << 20 // numéros des messages, tous sur une ligne
 	maxLignes  = 10_000
 	parPassage = 500 // messages
 	parDemande = 100
@@ -31,6 +32,7 @@ type imap struct {
 	c   net.Conn
 	r   *bufio.Reader
 	n   int
+	max int // longueur d'une ligne
 	ctx context.Context
 }
 
@@ -45,7 +47,7 @@ func ouvrirIMAP(ctx context.Context, d func(context.Context, string, string) (ne
 	}
 	cfg.ServerName = hote
 	t := tls.Client(c, cfg)
-	i = &imap{c: t, r: bufio.NewReader(t), ctx: ctx}
+	i = &imap{c: t, r: bufio.NewReader(t), max: maxLigne, ctx: ctx}
 	defer func() {
 		if err != nil {
 			_ = i.c.Close()
@@ -107,7 +109,7 @@ func (i *imap) ligne() (string, int, error) {
 	var b []byte
 	for {
 		x, err := i.r.ReadSlice('\n')
-		if b = append(b, x...); len(b) > maxLigne {
+		if b = append(b, x...); len(b) > i.max {
 			return "", -1, errors.New("réponse IMAP trop longue")
 		}
 		if err == nil {
@@ -195,7 +197,9 @@ func (i *imap) chercher(dernier uint64, depuis time.Time) (uids []uint64, err er
 	if dernier > 0 {
 		q = fmt.Sprintf("UID SEARCH UID %d:*", dernier+1)
 	}
+	i.max = maxListe
 	l, err := i.commande(q, nil)
+	i.max = maxLigne
 	if err != nil {
 		return nil, err
 	}

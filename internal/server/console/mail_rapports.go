@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -73,14 +74,14 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 	if !t.Etat.Le.IsZero() {
 		t.Lu = t.Etat.Le.Unix()
 	}
-	l, err := s.Bilans(ctx, q.t.Add(-time.Duration(t.Jours)*24*time.Hour), 40)
+	vous := c.adressesAVous(ctx)
+	l, err := s.Bilans(ctx, q.t.Add(-time.Duration(t.Jours)*24*time.Hour), 40, func(ip string) bool { return vous[ip] != "" })
 	if err != nil {
 		return err
 	}
 	if t.Vide, err = s.Vide(ctx); err != nil {
 		return err
 	}
-	vous := c.adressesAVous(ctx)
 	var ips []string
 	for _, b := range l {
 		for _, x := range b.Sources {
@@ -89,7 +90,7 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 	}
 	noms := c.nomsReseaux(ips)
 	for _, b := range l {
-		y := bilanRapports{Bilan: b, Conseil: conseilDMARC(b, vous, q.t)}
+		y := bilanRapports{Bilan: b, Conseil: conseilDMARC(b, q.t)}
 		for _, x := range b.Sources {
 			y.Sources = append(y.Sources, sourceRapport{x, vous[x.IP], noms[x.IP]})
 		}
@@ -131,14 +132,12 @@ func (c *Console) AdressesAVous(ctx context.Context) []string {
 }
 
 // conseilDMARC : ce qu'il y a à faire pour ce domaine.
-func conseilDMARC(b rapportsmail.Bilan, vous map[string]string, t time.Time) string {
+func conseilDMARC(b rapportsmail.Bilan, t time.Time) string {
 	if b.Rapports == 0 {
 		return ""
 	}
-	for _, s := range b.Sources {
-		if vous[s.IP] != "" && s.Bons < s.N {
-			return "Une de vos machines envoie des mails qui échouent : corriger SPF ou DKIM avant de durcir DMARC."
-		}
+	if b.VousRatez {
+		return "Une de vos machines envoie des mails qui échouent : corriger SPF ou DKIM avant de durcir DMARC."
 	}
 	recul := t.Sub(time.Unix(b.PremierRapport, 0)) >= reculDMARC
 	switch {
@@ -178,23 +177,32 @@ func DomainesRapports(suivi *dnspublic.Suivi) func(context.Context) ([]string, e
 
 const cheminRapports = "/mail?vue=rapports"
 
+// retourRapports : l'onglet, sans changer de serveur.
+func retourRapports(serveur string) string {
+	if serveur == "" {
+		return cheminRapports
+	}
+	return cheminRapports + "&" + url.Values{"serveur": {serveur}}.Encode()
+}
+
 func (c *Console) postRapports(q *req, f champs) {
 	s := c.opt.Rapports
 	if s == nil {
 		c.retour(q, cheminMail, errors.New("action inconnue"), "")
 		return
 	}
+	ici := retourRapports(f.texte("serveur"))
 	switch f.texte("action") {
 	case "lire_rapports":
 		s.Demander()
-		c.retour(q, cheminRapports, nil, "lecture demandée : résultat dans quelques secondes")
+		c.retour(q, ici, nil, "lecture demandée : résultat dans quelques secondes")
 	case "sans_rapports":
 		err := c.ecrireReglageAudite(q.r.Context(), rapportsmail.CleReglage, `{}`, "rapports_retires", "", q)
 		s.Demander()
-		c.retour(q, cheminRapports, err, "boîte des rapports retirée, mot de passe effacé ; les rapports déjà lus restent")
+		c.retour(q, ici, err, "boîte des rapports retirée, mot de passe effacé ; les rapports déjà lus restent")
 	default:
 		n, err := c.reglerRapports(q, f)
-		c.retour(q, cheminRapports, err, q.Tf("boîte des rapports enregistrée : %d message(s) à lire", n))
+		c.retour(q, ici, err, q.Tf("boîte des rapports enregistrée : %d message(s) à lire", n))
 	}
 }
 
@@ -294,7 +302,7 @@ func (c *Console) postRapportsFichiers(q *req) {
 			}
 			tous = append(tous, r...)
 		}
-		neufs, err = c.opt.Rapports.Garder(q.r.Context(), q.t, tous)
+		neufs, _, err = c.opt.Rapports.Garder(q.r.Context(), q.t, tous)
 		if err == nil && len(tous) == 0 {
 			err = errors.Join(errs...)
 		}
@@ -304,5 +312,5 @@ func (c *Console) postRapportsFichiers(q *req) {
 	if err == nil && neufs < lus {
 		ok += " " + q.T("(les autres : déjà lus, trop vieux, ou pour un domaine que mirador ne connaît pas)")
 	}
-	c.retour(q, cheminRapports, err, ok)
+	c.retour(q, retourRapports(q.r.PostFormValue("serveur")), err, ok)
 }

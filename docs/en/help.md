@@ -234,7 +234,8 @@ this page.
   "It's me" on the alert.
 - **Unusual hour**: judged after 10 days of logins of the account on the machine.
 - **Web attacks**: "Web traffic" must be enabled (Settings › Features) and the agent up to date.
-  Only the path is sent, never the parameters.
+  Only the path is sent, never the parameters. The alert page lists the requested pages and the
+  site's answer; “to look at” means that a page did answer.
 - **Known malicious addresses**: enable it in Settings › Features. The server downloads public
   lists once a day; it sends no address. Allow outgoing access to: `www.spamhaus.org`,
   `feodotracker.abuse.ch`, `lists.blocklist.de`, `cinsscore.com`, `rules.emergingthreats.net`.

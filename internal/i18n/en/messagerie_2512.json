@@ -497,5 +497,12 @@
   "TLS-RPT": "TLS-RPT",
   "DANE": "DANE",
   "DNSSEC": "DNSSEC",
-  "Stalwart": "Stalwart"
+  "Stalwart": "Stalwart",
+  "%d rapport(s) sur un domaine que mirador ne connaît pas, à la dernière lecture : l'ajouter dans Cybersécurité, « Vu d'Internet ».": "%d report(s) about a domain mirador does not know, at the last reading: add it in Cybersecurity, “Seen from the Internet”.",
+  "Place pleine : les nouveaux rapports ne sont plus gardés. Les plus vieux partent après 90 jours.": "Storage full: new reports are no longer kept. The oldest ones go away after 90 days.",
+  "vos domaines : %s": "your domains: %s",
+  "aucun domaine connu : en écrire un, ou suivre un serveur de messagerie": "no known domain: write one, or follow a mail server",
+  "mal écrit, ou une règle incluse l'est : les autres serveurs ignorent tout": "badly written, or an included rule is: other servers ignore all of it",
+  "en essai (« t=y » ou « pct=0 ») : les faux mails passent encore": "in test mode (“t=y” or “pct=0”): fake emails still get through",
+  "ne vaut que pour une partie des faux mails (« pct ») : passer à 100": "only applies to some of the fake emails (“pct”): set it to 100"
 }

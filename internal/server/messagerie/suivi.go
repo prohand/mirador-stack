@@ -5,10 +5,13 @@ package messagerie
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -130,12 +133,57 @@ type Suivi struct {
 	cleClient          string
 	purge              time.Time
 	sujetsOublies      bool
+
+	vie    context.Context // finie quand le serveur n'est plus suivi ; peut être nil
+	retire context.CancelFunc
+}
+
+// prendreTour attend la fin de la lecture en cours, cinq secondes au plus.
+func (s *Suivi) prendreTour(ctx context.Context) bool {
+	for range 100 {
+		if s.tour.TryLock() {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	return false
 }
 
 // Ouvrir crée les tables au besoin.
 func (s *Suivi) Ouvrir(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, schema+schemaConnexions)
-	return err
+	if _, err := s.DB.ExecContext(ctx, schema+schemaConnexions); err != nil {
+		return err
+	}
+	d := s.domainesRetenus(ctx)
+	s.poser(func(e *Etat) { e.Domaines = d })
+	return nil
+}
+
+// retenirDomaines : aussi sur le disque. Après un redémarrage, un serveur en
+// panne ne fait pas oublier ses domaines (DNS, rapports DMARC).
+func (s *Suivi) retenirDomaines(ctx context.Context, l map[string]CleDKIM) {
+	if !maps.Equal(l, s.Etat().Domaines) {
+		b, err := json.Marshal(l)
+		if err == nil {
+			_, err = s.DB.ExecContext(ctx, `INSERT OR REPLACE INTO lecture(cle, valeur) VALUES ('domaines', ?)`, string(b))
+		}
+		if err != nil {
+			s.Journal.Warn("messagerie : domaines", "erreur", err)
+		}
+	}
+	s.poser(func(e *Etat) { e.Domaines = l })
+}
+
+func (s *Suivi) domainesRetenus(ctx context.Context) (l map[string]CleDKIM) {
+	var brut string
+	if s.DB.QueryRowContext(ctx, `SELECT valeur FROM lecture WHERE cle = 'domaines'`).Scan(&brut) == nil {
+		_ = json.Unmarshal([]byte(brut), &l) // écrit par nous
+	}
+	return l
 }
 
 // Etat : copie de la dernière lecture.
@@ -155,6 +203,12 @@ func (s *Suivi) poser(f func(*Etat)) {
 func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	s.tour.Lock()
 	defer s.tour.Unlock()
+	if s.vie != nil {
+		var fin context.CancelFunc
+		ctx, fin = context.WithCancel(ctx)
+		defer fin()
+		defer context.AfterFunc(s.vie, fin)()
+	}
 	r, err := LireReglage(ctx, s.Reglages, s.ID)
 	if err != nil {
 		return err
@@ -179,7 +233,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		}
 		s.enService, s.moyen, s.lent, s.echec, s.cleClient = r.Adresse, time.Time{}, time.Time{}, time.Time{}, ""
 		s.version = time.Time{}
-		s.poser(func(e *Etat) { *e = Etat{} })
+		// Depuis quand : les pics d'envoi demandent deux jours d'habitude.
+		if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO lecture(cle, valeur) VALUES ('debut', ?)`, strconv.FormatInt(t.Unix(), 10)); err != nil {
+			return err
+		}
+		d := s.domainesRetenus(ctx)
+		s.poser(func(e *Etat) { *e = Etat{Domaines: d} })
 	}
 	if t.Sub(s.purge) >= time.Hour || t.Before(s.purge) {
 		s.purge = t

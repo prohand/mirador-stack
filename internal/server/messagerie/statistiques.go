@@ -110,7 +110,7 @@ func (s *Suivi) Pics(ctx context.Context, t time.Time) (l []Pic, err error) {
 	}, `WITH heures AS (SELECT compte, (?1 - t) / 3600 AS h, sum(nb_dest) AS n FROM messages WHERE t > ?1 - 7 * 86400 AND t <= ?1 AND compte != '' GROUP BY compte, h)
 		SELECT a.compte, a.n, coalesce((SELECT max(b.n) FROM heures b WHERE b.compte = a.compte AND b.h > 0), 0) AS avant FROM heures a
 		WHERE a.h = 0 AND a.n >= ?2 AND a.n >= ?3 * coalesce((SELECT max(b.n) FROM heures b WHERE b.compte = a.compte AND b.h > 0), 0)
-		AND (SELECT min(t) FROM messages) <= ?1 - ?4 ORDER BY a.n DESC LIMIT 20`, h+3600, picMin, picFois, picRecul)
+		AND min(coalesce((SELECT min(t) FROM messages), ?1), coalesce((SELECT CAST(valeur AS INTEGER) FROM lecture WHERE cle = 'debut'), ?1)) <= ?1 - ?4 ORDER BY a.n DESC LIMIT 20`, h+3600, picMin, picFois, picRecul)
 	return l, err
 }
 

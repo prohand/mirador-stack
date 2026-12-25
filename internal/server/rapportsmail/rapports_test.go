@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -39,7 +41,7 @@ func exemple(t testing.TB, nom string) []byte {
 
 func gz(b []byte) []byte {
 	var o bytes.Buffer
-	w := gzip.NewWriter(&o)
+	w, _ := gzip.NewWriterLevel(&o, gzip.BestSpeed)
 	_, _ = w.Write(b)
 	_ = w.Close()
 	return o.Bytes()
@@ -153,25 +155,25 @@ func TestGarder(t *testing.T) {
 	un, _ := Fichier(exemple(t, "dmarc.xml"))
 	deux, _ := Fichier(exemple(t, "tls.json"))
 	l := append(un, deux...)
-	if n, err := s.Garder(ctx, essaiT, l); n != 2 || err != nil {
+	if n, _, err := s.Garder(ctx, essaiT, l); n != 2 || err != nil {
 		t.Fatal(n, err)
 	}
-	if n, err := s.Garder(ctx, essaiT, l); n != 0 || err != nil {
+	if n, _, err := s.Garder(ctx, essaiT, l); n != 0 || err != nil {
 		t.Error("gardés deux fois", n, err)
 	}
 	for _, x := range []Rapport{{Genre: DMARC, Organisme: "x", Numero: "1", Domaine: "example.net", Fin: essaiT.Unix()}, // pas à vous
 		{Genre: DMARC, Organisme: "x", Numero: "2", Domaine: "xexample.org", Fin: essaiT.Unix()},
 		{Genre: DMARC, Organisme: "x", Numero: "3", Domaine: "example.org", Fin: essaiT.Add(-Garde - time.Hour).Unix()},
 		{Genre: DMARC, Organisme: "x", Numero: "4", Domaine: "example.org", Fin: essaiT.Add(72 * time.Hour).Unix()}} {
-		if n, err := s.Garder(ctx, essaiT, []*Rapport{&x}); n != 0 || err != nil {
+		if n, _, err := s.Garder(ctx, essaiT, []*Rapport{&x}); n != 0 || err != nil {
 			t.Errorf("gardé : %+v %v", x, err)
 		}
 	}
-	b, err := s.Bilans(ctx, essaiT.Add(-30*24*time.Hour), 1)
+	b, err := s.Bilans(ctx, essaiT.Add(-30*24*time.Hour), 1, func(ip string) bool { return ip == "198.51.100.66" })
 	if err != nil || len(b) != 1 {
 		t.Fatal(b, err)
 	}
-	if x := b[0]; x.N != 49 || x.Bons != 42 || x.Taux() != 85 || x.NbSources != 2 || len(x.Sources) != 1 || x.Sources[0].Etat() != "ok" || x.TLSReussies != 31 || x.TLSRatees != 2 || len(x.EchecsTLS) != 1 || x.Politique != "none" {
+	if x := b[0]; x.N != 49 || x.Bons != 42 || x.Taux() != 85 || x.NbSources != 2 || len(x.Sources) != 1 || x.Sources[0].Etat() != "ok" || x.TLSReussies != 31 || x.TLSRatees != 2 || len(x.EchecsTLS) != 1 || x.Politique != "none" || !x.VousRatez {
 		t.Errorf("%+v", x)
 	}
 	if m, err := s.RatesDeVosServeurs(ctx, essaiT, []string{"198.51.100.66", "203.0.113.10"}); err != nil || m["example.org"] != 7 {
@@ -195,6 +197,7 @@ type fauxIMAP struct {
 	messages map[int][]byte
 	demandes []string
 	mdp      string
+	refuses  map[int]bool
 }
 
 func (f *fauxIMAP) servir(c net.Conn) {
@@ -249,6 +252,10 @@ func (f *fauxIMAP) servir(c net.Conn) {
 			}
 		case strings.Contains(q, "BODY.PEEK[]"):
 			u, _ := strconv.Atoi(strings.Fields(q)[2])
+			if f.refuses[u] {
+				dire("%s NO [SERVERBUG] Internal error", marque)
+				continue
+			}
 			dire("* %d FETCH (UID %d BODY[] {%d}\r\n%s)", u, u, len(f.messages[u]), f.messages[u])
 		case q == "LOGOUT":
 			dire("* BYE\r\n%s OK", marque)
@@ -261,6 +268,7 @@ func (f *fauxIMAP) servir(c net.Conn) {
 func TestBoite(t *testing.T) {
 	const mdp = `m"dp\é`
 	x := exemple(t, "dmarc.xml")
+	domaines, errDomaines := []string{}, error(nil)
 	f := &fauxIMAP{validite: "7", mdp: mdp, messages: map[int][]byte{3: courrier(gz(x)), 4: []byte("From: a\r\n\r\nbonjour"), 9: courrier(gz(exemple(t, "tls.json")))}}
 	srv := httptest.NewTLSServer(nil) // pour son certificat
 	defer srv.Close()
@@ -280,6 +288,7 @@ func TestBoite(t *testing.T) {
 	}()
 	s, ctx := banc(t), t.Context()
 	s.TLS = tlsClient(srv)
+	s.Domaines = func(context.Context) ([]string, error) { return domaines, errDomaines }
 	s.Dial = func(ctx context.Context, r, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, r, ecoute.Addr().String())
 	}
@@ -302,6 +311,20 @@ func TestBoite(t *testing.T) {
 	if _, err := s.DB.Exec(`INSERT INTO reglages VALUES (?, ?, 0, '')`, CleReglage, string(b)); err != nil {
 		t.Fatal(err)
 	}
+	// Vos domaines pas encore connus : rien n'est lu, donc rien n'est perdu.
+	if err := s.Tour(ctx, essaiT); err == nil || s.Etat().Lus != 0 {
+		t.Error("lu sans domaine", err)
+	}
+	domaines, errDomaines = []string{"example.org"}, errors.New("base occupée")
+	if err := s.Tour(ctx, essaiT); err == nil || s.Etat().Lus != 0 {
+		t.Error("lu sans domaine", err)
+	}
+	// Domaine écrit après une première lecture : tout est relu.
+	domaines, errDomaines = []string{"example.net"}, nil
+	if err := s.Tour(ctx, essaiT); err != nil || s.Etat().Neufs != 0 || s.Etat().Autres != 2 {
+		t.Errorf("%v %+v", err, s.Etat())
+	}
+	domaines = []string{"example.net", "example.org"}
 	if err := s.Tour(ctx, essaiT); err != nil {
 		t.Fatal(err)
 	}
@@ -323,6 +346,31 @@ func TestBoite(t *testing.T) {
 	if err := s.Tour(ctx, essaiT); err != nil || s.Etat().Lus != 3 || s.Etat().Neufs != 0 {
 		t.Error(err, s.Etat())
 	}
+	// Message qui a fait tomber mirador : sauté au redémarrage. Message refusé
+	// par le serveur : il ne retient pas les suivants.
+	f.validite, f.refuses = "9", map[int]bool{4: true}
+	if err := s.noter(ctx, "essai", r.lieu()+"|9|3"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Tour(ctx, essaiT); err != nil || s.Etat().Lus != 1 || s.Etat().Ignores != 2 {
+		t.Errorf("%v %+v", err, s.Etat())
+	}
+	f.validite, f.refuses = "10", map[int]bool{3: true, 4: true, 9: true}
+	if err := s.Tour(ctx, essaiT); err == nil {
+		t.Error("tout refusé, sans le dire")
+	}
+	f.refuses = nil
+	if err := s.Tour(ctx, essaiT); err != nil || s.Etat().Lus != 3 {
+		t.Errorf("%v %+v", err, s.Etat())
+	}
+	// Des milliers de messages : les numéros tiennent sur une très longue ligne.
+	f.messages = map[int][]byte{}
+	for u := range 20_000 {
+		f.messages[u+1_000_000] = nil
+	}
+	if n, err := s.Essayer(ctx, r, mdp, essaiT); n != 20_000 || err != nil {
+		t.Error(n, err)
+	}
 	for _, q := range f.demandes {
 		if m := strings.Fields(q)[0]; m != "LOGIN" && m != "EXAMINE" && m != "UID" && m != "LOGOUT" || strings.Contains(q, "STORE") || strings.Contains(q, "BODY[") {
 			t.Error("autre chose que lire :", q)
@@ -332,5 +380,83 @@ func TestBoite(t *testing.T) {
 	s.TLS = nil
 	if err := s.Tour(ctx, essaiT); err == nil || s.Etat().Erreur == "" {
 		t.Error("certificat inconnu accepté")
+	}
+}
+
+// Quelques kilo-octets ne remplissent pas la mémoire et ne prennent pas des
+// minutes.
+func TestPieges(t *testing.T) {
+	remplir := func(debut, motif, fin string) []byte {
+		return []byte(debut + strings.Repeat(motif, (tailleClaire-1000)/len(motif)) + fin)
+	}
+	blanc := bytes.Repeat([]byte(" "), tailleClaire-1000)
+	var cinquante [][]byte
+	un := gz(blanc)
+	for range maxParts {
+		cinquante = append(cinquante, un)
+	}
+	for nom, b := range map[string][]byte{
+		"record vides":         gz(remplir("<feedback>", "<record/>", "</feedback>")),
+		"policies vides":       gz(remplir(`{"organization-name":"a","policies":[`, "{},", "{}]}")),
+		"noms mx":              gz(remplir(`{"organization-name":"a","policies":[{"policy":{"mx-host":[`, `"",`, `""]}}]}`)),
+		"latin-1":              gz(remplir("<feedback>", "\xe9", "</feedback>")),
+		"sous le plafond":      []byte("<feedback>" + strings.Repeat("<record/>", maxBalises-10) + "</feedback>"),
+		"json sous le plafond": []byte(`{"organization-name":"a","policies":[` + strings.Repeat("{},", maxValeurs/2-10) + "{}]}"),
+		"50 bombes":            zipper(cinquante...),
+		"message":              courrier(zipper(cinquante...)),
+	} {
+		var avant, apres runtime.MemStats
+		runtime.ReadMemStats(&avant)
+		debut := time.Now()
+		l, err := Fichier(b)
+		runtime.ReadMemStats(&apres)
+		mo := (apres.TotalAlloc - avant.TotalAlloc) >> 20
+		t.Logf("%s : %d octets reçus, %d Mo, %v, %v", nom, len(b), mo, time.Since(debut).Round(time.Millisecond), err)
+		if err == nil || mo > 100 || time.Since(debut) > 10*time.Second {
+			t.Errorf("%s : %d rapports, %d Mo", nom, len(l), mo)
+		}
+	}
+}
+
+// Rapports honnêtes, mais pas tout à fait dans les règles.
+func TestRapportsMalFaits(t *testing.T) {
+	x, j := exemple(t, "dmarc.xml"), exemple(t, "tls.json")
+	accent := bytes.Replace(bytes.Replace(x, []byte("UTF-8"), []byte("ISO-8859-1"), 1), []byte("<org_name>fournisseur.example"), []byte("<org_name>H\xe9bergeur"), 1)
+	texte := func(piece []byte) []byte {
+		return bytes.Replace(courrier(piece), []byte("application/gzip"), []byte("text/plain"), 1)
+	}
+	for nom, b := range map[string][]byte{"accent": accent, "gzip suivi de zéros": append(gz(x), make([]byte, 100)...), "date sans fuseau": bytes.ReplaceAll(j, []byte(`Z"`), []byte(`"`)),
+		"gzip dit texte": texte(gz(x)), "xml dit texte": texte(append([]byte("\r\n"), x...))} {
+		if l, err := Fichier(b); err != nil || len(l) != 1 || nom == "accent" && l[0].Organisme != "Hébergeur" || l[0].Fin < 1798156700 {
+			t.Errorf("%s : %+v %v", nom, l, err)
+		}
+	}
+}
+
+// Des rapports énormes ne remplissent pas le disque.
+func TestPlein(t *testing.T) {
+	s, ctx := banc(t), t.Context()
+	tx, err := s.DB.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`CREATE TABLE lourd AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 210) SELECT zeroblob(1048576) AS b FROM n`); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	l, _ := Fichier(exemple(t, "dmarc.xml"))
+	if p, err := s.plein(ctx); !p || err != nil {
+		t.Error("pas plein", err)
+	}
+	if n, _, err := s.Garder(ctx, essaiT, l); n != 0 || err != nil {
+		t.Error(n, err)
+	}
+	if _, err := s.DB.Exec(`DROP TABLE lourd`); err != nil {
+		t.Fatal(err)
+	}
+	if n, _, err := s.Garder(ctx, essaiT, l); n != 1 || err != nil {
+		t.Error("toujours plein", n, err)
 	}
 }

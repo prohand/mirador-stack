@@ -44,7 +44,10 @@ func (s *Suivi) lireMailcow(ctx context.Context, t time.Time, r Reglage) error {
 }
 
 // remonter : lit de plus en plus loin jusqu'à rejoindre ce qui est déjà lu.
+// date : 0 pour une ligne à ignorer. Une ligne venue du futur l'est aussi :
+// tout ce qui suit semblerait déjà lu.
 func remonter[T any](ctx context.Context, c *Client, chemin string, tailles []string, depuis int64, date func(T) int64) (l []T, err error) {
+	futur := time.Now().Unix() + avanceMax
 	for _, n := range tailles {
 		var brutes []json.RawMessage
 		if err := c.lire(ctx, chemin+"/"+n, &brutes); err != nil {
@@ -53,11 +56,14 @@ func remonter[T any](ctx context.Context, c *Client, chemin string, tailles []st
 		l = make([]T, 0, len(brutes))
 		for _, b := range brutes {
 			var x T
-			if json.Unmarshal(b, &x) == nil { // une ligne bizarre n'arrête pas tout
+			if json.Unmarshal(b, &x) != nil { // une ligne bizarre n'arrête pas tout
+				continue
+			}
+			if d := date(x); d > 0 && d <= futur {
 				l = append(l, x)
 			}
 		}
-		if len(l) == 0 || date(l[len(l)-1]) < depuis {
+		if len(brutes) == 0 || len(l) > 0 && date(l[len(l)-1]) < depuis {
 			return l, nil
 		}
 	}
@@ -81,7 +87,12 @@ func (s *Suivi) lireMessages(ctx context.Context, sansSujet bool) error {
 	if err != nil {
 		return err
 	}
-	date := func(l ligneLog) int64 { return int64(l.T) }
+	date := func(l ligneLog) int64 {
+		if l.Programme == "postfix/postqueue" { // écrites dans un autre fuseau, et sans intérêt
+			return 0
+		}
+		return int64(l.T)
+	}
 	var lu lecture
 	// Connexions ratées et blocages : peuvent manquer (clé, version).
 	var errCnx error
@@ -330,6 +341,6 @@ func (s *Suivi) lireDomaines(ctx context.Context) error {
 		}
 		out[nom] = CleDKIM{Selecteur: nettoyer(k.Selecteur, 63), Publique: k.Publique}
 	}
-	s.poser(func(e *Etat) { e.Domaines = out })
+	s.retenirDomaines(ctx, out)
 	return errs
 }

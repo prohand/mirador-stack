@@ -176,6 +176,8 @@ func TestPageMail(t *testing.T) {
 	pageContient(t, agir("bloquer", "203.0.113.66"), []string{"1 adresse bloquée"}, nil)
 	pageContient(t, agir("bloquer", "127.0.0.1"), nil, []string{"adresse bloquée"})
 	pageContient(t, agir("tout-casser", "1"), []string{"ction inconnue"}, nil)
+	// Page restée ouverte sur un serveur retiré depuis : rien ne part ailleurs.
+	pageContient(t, poster(url.Values{"action": {"agir"}, "serveur": {"9"}, "faire": {"f-effacer"}, "cible": {"BBBB22"}}), []string{"erveur introuvable"}, []string{"effacé de la file"})
 	if x := strings.Join(ecrits, "|"); x != `delete/mailq ["BBBB22"]|edit/fail2ban {"attr":{"action":"blacklist"},"items":["203.0.113.66/32"]}` {
 		t.Error(x)
 	}
@@ -262,6 +264,22 @@ func TestPageMailStalwart(t *testing.T) {
 	if _, n, err := p.Un("1").EchecsCnx(t.Context(), b.h.maintenant().Add(-time.Hour), 5); n != 1 || err != nil {
 		t.Error("essai raté pas noté", n, err)
 	}
+	// Un envoi qui traîne ne prend qu'une place, et pas longtemps.
+	rendre, ok := b.c.placesMail.prendre(t.Context(), "a")
+	court, fin := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer fin()
+	if _, deux := b.c.placesMail.prendre(court, "a"); !ok || deux {
+		t.Error("deux places pour la même adresse")
+	}
+	if autre, ok := b.c.placesMail.prendre(t.Context(), "b"); !ok {
+		t.Error("une autre adresse attend")
+	} else {
+		autre()
+	}
+	rendre()
+	if len(b.c.placesMail.pris) != 0 {
+		t.Error("place pas rendue")
+	}
 	pageContient(t, poster(url.Values{"action": {"agir"}, "serveur": {"1"}, "faire": {"boite-couper"}, "cible": {"alice@example.org"}}), nil, []string{"nvoi coupé pour"})
 }
 
@@ -339,4 +357,37 @@ func (b *banc) messagerie(t *testing.T, srv *httptest.Server) *messagerie.Parc {
 	}
 	b.c.opt.Messagerie, b.c.opt.Rapports = s, r
 	return s
+}
+
+// Dates à l'envers, ou très anciennes : corrigées plutôt qu'oubliées.
+func TestDatesMail(t *testing.T) {
+	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	jour := func(s string) int64 {
+		x, _ := time.ParseInLocation("2006-01-02", s, fuseau.Load())
+		return x.Unix()
+	}
+	c := &Console{}
+	for _, x := range []struct{ du, au, debut, periode string }{
+		{"2026-12-20", "2026-12-22", "2026-12-20", "dates"}, {"2026-12-22", "2026-12-20", "2026-12-20", "dates"}, {"2020-01-01", "", "2025-12-25", "dates"}, {"2026-13-01", "", "", "24h"},
+	} {
+		r, _ := http.NewRequest(http.MethodGet, "/mail?du="+x.du+"&au="+x.au, nil)
+		d := donneesMail{}
+		f, _, _ := c.filtreMail(&req{r: r, t: t0}, &d)
+		if d.F.Periode != x.periode || x.debut != "" && f.Debut != jour(x.debut) {
+			t.Errorf("%s au %s : %s, %s", x.du, x.au, d.F.Periode, time.Unix(f.Debut, 0))
+		}
+	}
+}
+
+func TestCiblesAudit(t *testing.T) {
+	l := make([]string, 100)
+	for i := range l {
+		l[i] = fmt.Sprintf("203.0.113.%d", i)
+	}
+	if x := ciblesAudit(l); !strings.HasSuffix(x, "203.0.113.99") || len(strings.Split(x, ", ")) != 100 {
+		t.Error(x)
+	}
+	if x := ciblesAudit([]string{strings.Repeat("a", 3999), "bb"}); !strings.HasSuffix(x, "… (2)") {
+		t.Error(len(x))
+	}
 }

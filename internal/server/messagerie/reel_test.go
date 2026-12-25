@@ -359,10 +359,7 @@ func TestParc(t *testing.T) {
 // Rapports que Stalwart a lui-même analysés.
 func TestRapportsStalwart(t *testing.T) {
 	_, s := bancStalwart(t)
-	p := &Parc{Reglages: s.Reglages, suivis: []*Suivi{s}}
-	if l, err := p.Rapports(t.Context()); len(l) != 0 || err != nil {
-		t.Error("avant la première lecture :", l, err)
-	}
+	p := &Parc{Reglages: s.Reglages, Cle: s.Cle, HTTP: s.HTTP, suivis: []*Suivi{s}}
 	if err := s.Tour(t.Context(), time.Unix(1798229600, 0), true); err != nil {
 		t.Fatal(err)
 	}

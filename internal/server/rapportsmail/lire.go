@@ -31,11 +31,13 @@ import (
 // Limites : ces fichiers viennent d'inconnus.
 const (
 	TailleMax    = 10 << 20 // reçu
-	tailleClaire = 40 << 20 // une fois décompressé
+	tailleClaire = 20 << 20 // une fois décompressé, en tout
 	maxSources   = 5000
 	maxEchecs    = 200
 	maxParts     = 50
 	profondeur   = 5
+	maxBalises   = 400_000 // XML : « < »
+	maxValeurs   = 200_000 // JSON : « { » et « , »
 )
 
 // Genres de rapport.
@@ -110,18 +112,25 @@ func (r *Rapport) nettoyer() bool {
 	return r.Domaine != "" && r.Organisme != "" && r.Fin > 0
 }
 
-var errPasRapport = errors.New("pas un rapport DMARC ou TLS")
+var (
+	errPasRapport = errors.New("pas un rapport DMARC ou TLS")
+	errTropGros   = errors.New("fichier trop gros une fois décompressé")
+)
 
 // Fichier : rapport brut, compressé, ou message entier.
 func Fichier(b []byte) ([]*Rapport, error) {
-	l, err := fichier(b, 0)
+	l, err := (&lecteur{reste: tailleClaire}).fichier(b, 0)
 	if err == nil && len(l) == 0 {
 		err = errPasRapport
 	}
 	return l, err
 }
 
-func fichier(b []byte, n int) ([]*Rapport, error) {
+// lecteur : octets encore permis une fois décompressés, tous niveaux et tous
+// fichiers compris. Quelques kilo-octets peuvent en contenir des milliards.
+type lecteur struct{ reste int }
+
+func (x *lecteur) fichier(b []byte, n int) ([]*Rapport, error) {
 	if n > profondeur {
 		return nil, errPasRapport
 	}
@@ -132,23 +141,24 @@ func fichier(b []byte, n int) ([]*Rapport, error) {
 		if err != nil {
 			return nil, errors.New("fichier compressé abîmé")
 		}
-		c, err := clair(z)
+		z.Multistream(false) // ce qui suit (souvent des zéros) n'est pas à lire
+		c, err := x.clair(z)
 		if err != nil {
 			return nil, err
 		}
-		return fichier(c, n+1)
+		return x.fichier(c, n+1)
 	case bytes.HasPrefix(b, []byte("PK\x03\x04")):
 		z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
 		if err != nil || len(z.File) > maxParts {
 			return nil, errors.New("fichier compressé abîmé")
 		}
-		return plusieurs(len(z.File), func(i int) ([]byte, error) {
+		return x.plusieurs(len(z.File), func(i int) ([]byte, error) {
 			f, err := z.File[i].Open()
 			if err != nil {
 				return nil, err
 			}
 			defer f.Close()
-			return clair(f)
+			return x.clair(f)
 		}, n)
 	case bytes.HasPrefix(nu, []byte("<")):
 		r, err := lireDMARC(nu)
@@ -159,35 +169,35 @@ func fichier(b []byte, n int) ([]*Rapport, error) {
 	case bytes.HasPrefix(nu, []byte("{")):
 		return lireTLS(nu)
 	}
-	return message(b, n)
+	return x.message(b, n)
 }
 
 // clair décompresse, sans se laisser remplir la mémoire.
-func clair(r io.Reader) ([]byte, error) {
-	b, err := io.ReadAll(io.LimitReader(r, tailleClaire+1))
+func (x *lecteur) clair(r io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, int64(x.reste)+1))
+	x.reste = max(0, x.reste-len(b))
 	switch {
+	case x.reste == 0:
+		return nil, errTropGros
 	case err != nil:
 		return nil, errors.New("fichier compressé abîmé")
-	case len(b) > tailleClaire:
-		return nil, errors.New("fichier trop gros une fois décompressé")
 	}
 	return b, nil
 }
 
 // plusieurs : un fichier qui n'est pas un rapport (texte du message) ne gêne
-// pas les autres. Taille en tout : la même limite que pour un seul.
-func plusieurs(nb int, un func(int) ([]byte, error), n int) (l []*Rapport, err error) {
-	total := 0
+// pas les autres.
+func (x *lecteur) plusieurs(nb int, un func(int) ([]byte, error), n int) (l []*Rapport, err error) {
 	for i := range nb {
 		b, e := un(i)
-		if total += len(b); total > tailleClaire {
-			return l, errors.New("fichier trop gros une fois décompressé")
-		}
-		var x []*Rapport
+		var r []*Rapport
 		if e == nil {
-			x, e = fichier(b, n+1)
+			r, e = x.fichier(b, n+1)
 		}
-		if l = append(l, x...); e != nil && !errors.Is(e, errPasRapport) {
+		if l = append(l, r...); errors.Is(e, errTropGros) {
+			return l, e
+		}
+		if e != nil && !errors.Is(e, errPasRapport) {
 			err = e
 		}
 	}
@@ -198,7 +208,7 @@ func plusieurs(nb int, un func(int) ([]byte, error), n int) (l []*Rapport, err e
 }
 
 // message : pièces jointes d'un mail.
-func message(b []byte, n int) ([]*Rapport, error) {
+func (x *lecteur) message(b []byte, n int) ([]*Rapport, error) {
 	m, err := mail.ReadMessage(bytes.NewReader(b))
 	if err != nil {
 		return nil, errPasRapport
@@ -207,7 +217,7 @@ func message(b []byte, n int) ([]*Rapport, error) {
 	if err != nil {
 		return nil, err
 	}
-	return plusieurs(len(parts), func(i int) ([]byte, error) { return parts[i], nil }, n)
+	return x.plusieurs(len(parts), func(i int) ([]byte, error) { return parts[i], nil }, n)
 }
 
 func pieces(h textproto.MIMEHeader, corps io.Reader, n int) (l [][]byte, err error) {
@@ -240,66 +250,114 @@ func pieces(h textproto.MIMEHeader, corps io.Reader, n int) (l [][]byte, err err
 		corps = quotedprintable.NewReader(corps)
 	}
 	b, err := io.ReadAll(io.LimitReader(corps, TailleMax))
-	if err != nil && len(b) == 0 || strings.HasPrefix(genre, "text/plain") && !bytes.HasPrefix(b, []byte("<")) {
+	if err != nil && len(b) == 0 || strings.HasPrefix(genre, "text/plain") && !peutEtre(b) {
 		return nil, nil // texte du message
 	}
 	return [][]byte{b}, nil
 }
 
+// peutEtre un rapport, même annoncé comme du texte.
+func peutEtre(b []byte) bool {
+	nu := bytes.TrimLeft(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")), " \t\r\n")
+	return bytes.HasPrefix(b, []byte("\x1f\x8b")) || bytes.HasPrefix(b, []byte("PK\x03\x04")) || bytes.HasPrefix(nu, []byte("<")) || bytes.HasPrefix(nu, []byte("{"))
+}
+
 // --- DMARC ---------------------------------------------------------------------
 
-type xmlDMARC struct {
-	Meta struct {
-		Organisme string `xml:"org_name"`
-		Mail      string `xml:"email"`
-		Numero    string `xml:"report_id"`
-		Debut     string `xml:"date_range>begin"`
-		Fin       string `xml:"date_range>end"`
-	} `xml:"report_metadata"`
-	Politique struct {
-		Domaine string `xml:"domain"`
-		P       string `xml:"p"`
-	} `xml:"policy_published"`
-	Lignes []struct {
-		IP   string `xml:"row>source_ip"`
-		N    string `xml:"row>count"`
-		Sort string `xml:"row>policy_evaluated>disposition"`
-		DKIM string `xml:"row>policy_evaluated>dkim"`
-		SPF  string `xml:"row>policy_evaluated>spf"`
-		De   string `xml:"identifiers>header_from"`
-		Env  string `xml:"identifiers>envelope_from"`
-		Sig  []struct {
-			Domaine  string `xml:"domain"`
-			Resultat string `xml:"result"`
-		} `xml:"auth_results>dkim"`
-		Chemin []struct {
-			Domaine  string `xml:"domain"`
-			Resultat string `xml:"result"`
-		} `xml:"auth_results>spf"`
-	} `xml:"record"`
+type metaDMARC struct {
+	Organisme string `xml:"org_name"`
+	Mail      string `xml:"email"`
+	Numero    string `xml:"report_id"`
+	Debut     string `xml:"date_range>begin"`
+	Fin       string `xml:"date_range>end"`
+}
+
+type ligneDMARC struct {
+	IP   string `xml:"row>source_ip"`
+	N    string `xml:"row>count"`
+	Sort string `xml:"row>policy_evaluated>disposition"`
+	DKIM string `xml:"row>policy_evaluated>dkim"`
+	SPF  string `xml:"row>policy_evaluated>spf"`
+	De   string `xml:"identifiers>header_from"`
+	Sig  []struct {
+		Domaine  string `xml:"domain"`
+		Resultat string `xml:"result"`
+	} `xml:"auth_results>dkim"`
+	Chemin []struct {
+		Domaine  string `xml:"domain"`
+		Resultat string `xml:"result"`
+	} `xml:"auth_results>spf"`
+}
+
+func (l ligneDMARC) source() Source {
+	s := Source{IP: l.IP, N: borne(entier(l.N)), DKIM: passe(l.DKIM), SPF: passe(l.SPF), Sort: l.Sort, De: l.De}
+	var signe []string
+	for _, y := range l.Sig[:min(len(l.Sig), 5)] {
+		signe = append(signe, "DKIM "+y.Domaine+" "+y.Resultat)
+	}
+	for _, y := range l.Chemin[:min(len(l.Chemin), 2)] {
+		signe = append(signe, "SPF "+y.Domaine+" "+y.Resultat)
+	}
+	s.Signe = strings.Join(signe, ", ")
+	return s
 }
 
 func lireDMARC(b []byte) (*Rapport, error) {
-	var x xmlDMARC
-	d := xml.NewDecoder(bytes.NewReader(b))
-	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil } // ASCII en pratique
-	d.Strict = false
-	if err := d.Decode(&x); err != nil {
-		return nil, errPasRapport
+	if bytes.Count(b, []byte("<")) > maxBalises { // compté avant : une fois lu, il serait trop tard
+		return nil, errTropGros
 	}
-	r := &Rapport{Genre: DMARC, Organisme: premier(x.Meta.Organisme, x.Meta.Mail), Numero: x.Meta.Numero, Domaine: x.Politique.Domaine,
-		Debut: entier(x.Meta.Debut), Fin: entier(x.Meta.Fin), Politique: x.Politique.P}
-	for _, l := range x.Lignes[:min(len(x.Lignes), maxSources)] {
-		s := Source{IP: l.IP, N: borne(entier(l.N)), DKIM: passe(l.DKIM), SPF: passe(l.SPF), Sort: l.Sort, De: l.De}
-		var signe []string
-		for _, y := range l.Sig[:min(len(l.Sig), 5)] {
-			signe = append(signe, "DKIM "+y.Domaine+" "+y.Resultat)
+	if !utf8.Valid(b) { // ISO-8859-1
+		if len(b) > tailleClaire/4 {
+			return nil, errTropGros
 		}
-		for _, y := range l.Chemin[:min(len(l.Chemin), 2)] {
-			signe = append(signe, "SPF "+y.Domaine+" "+y.Resultat)
+		l := make([]byte, 0, len(b)+len(b)/8)
+		for _, c := range b {
+			l = utf8.AppendRune(l, rune(c))
 		}
-		s.Signe = strings.Join(signe, ", ")
-		r.Sources = append(r.Sources, s)
+		b = l
+	}
+	d := xml.NewDecoder(bytes.NewReader(b))
+	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil } // déjà fait
+	d.Strict = false
+	r := &Rapport{Genre: DMARC}
+	for lus, racine := 0, false; lus < maxSources; {
+		x, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, errPasRapport
+		}
+		e, ok := x.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		if !racine { // « feedback »
+			racine = true
+			continue
+		}
+		switch e.Name.Local {
+		case "report_metadata":
+			var m metaDMARC
+			err = d.DecodeElement(&m, &e)
+			r.Organisme, r.Numero, r.Debut, r.Fin = premier(m.Organisme, m.Mail), m.Numero, entier(m.Debut), entier(m.Fin)
+		case "policy_published":
+			var p struct {
+				Domaine string `xml:"domain"`
+				P       string `xml:"p"`
+			}
+			err = d.DecodeElement(&p, &e)
+			r.Domaine, r.Politique = p.Domaine, p.P
+		case "record":
+			var l ligneDMARC
+			lus, err = lus+1, d.DecodeElement(&l, &e)
+			r.Sources = append(r.Sources, l.source())
+		default:
+			err = d.Skip()
+		}
+		if err != nil {
+			return nil, errPasRapport
+		}
 	}
 	if !r.nettoyer() {
 		return nil, errPasRapport
@@ -311,12 +369,25 @@ func passe(s string) bool { return strings.EqualFold(strings.TrimSpace(s), "pass
 
 // --- TLS -----------------------------------------------------------------------
 
+// dateTLS : certains oublient le fuseau (« Z »).
+type dateTLS struct{ time.Time }
+
+func (d *dateTLS) UnmarshalJSON(b []byte) (err error) {
+	s := strings.Trim(string(b), `"`)
+	for _, f := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05"} {
+		if d.Time, err = time.Parse(f, s); err == nil {
+			return nil
+		}
+	}
+	return err
+}
+
 func lireTLS(b []byte) ([]*Rapport, error) {
 	var x struct {
 		Organisme string `json:"organization-name"`
 		Dates     struct {
-			Debut time.Time `json:"start-datetime"`
-			Fin   time.Time `json:"end-datetime"`
+			Debut dateTLS `json:"start-datetime"`
+			Fin   dateTLS `json:"end-datetime"`
 		} `json:"date-range"`
 		Numero     string `json:"report-id"`
 		Politiques []struct {
@@ -336,6 +407,9 @@ func lireTLS(b []byte) ([]*Rapport, error) {
 				N      int64  `json:"failed-session-count"`
 			} `json:"failure-details"`
 		} `json:"policies"`
+	}
+	if bytes.Count(b, []byte("{"))+bytes.Count(b, []byte(",")) > maxValeurs {
+		return nil, errTropGros
 	}
 	if json.Unmarshal(b, &x) != nil || x.Organisme == "" || len(x.Politiques) == 0 || x.Dates.Fin.IsZero() {
 		return nil, errPasRapport

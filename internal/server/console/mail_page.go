@@ -430,8 +430,12 @@ func (c *Console) filtreMail(q *req, d *donneesMail) (f messagerie.Filtre, debut
 	fin = (q.t.Unix()/60 + 1) * 60
 	f = messagerie.Filtre{Debut: fin - 86400, Texte: d.F.Texte, Etats: d.F.Etats, Sens: d.F.Sens, Compte: d.F.Compte, Avant: d.F.Avant, Max: parPageMail}
 	maintenant := fin
-	if du, au, ok := datesMail(v.Get("du"), v.Get("au"), q.t); ok {
-		d.F.Periode, d.F.Du, d.F.Au = "dates", v.Get("du"), v.Get("au")
+	jour1, jour2 := v.Get("du"), v.Get("au")
+	if jour1 != "" && jour2 != "" && jour1 > jour2 { // à l'envers
+		jour1, jour2 = jour2, jour1
+	}
+	if du, au, ok := datesMail(jour1, jour2, q.t); ok {
+		d.F.Periode, d.F.Du, d.F.Au = "dates", jour1, jour2
 		f.Debut, fin = du, min(au, maintenant)
 		f.Fin = fin
 	}
@@ -448,6 +452,7 @@ func (c *Console) filtreMail(q *req, d *donneesMail) (f messagerie.Filtre, debut
 }
 
 // datesMail : du premier jour au dernier, compris ; un seul des deux suffit.
+// Un an au plus : rien d'aussi vieux n'est gardé.
 func datesMail(du, au string, t time.Time) (debut, fin int64, ok bool) {
 	if du == "" && au == "" {
 		return 0, 0, false
@@ -468,7 +473,8 @@ func datesMail(du, au string, t time.Time) (debut, fin int64, ok bool) {
 		return 0, 0, false
 	}
 	debut, fin = a.Unix(), time.Date(b.Year(), b.Month(), b.Day()+1, 0, 0, 0, 0, z).Unix()
-	return debut, fin, fin > debut && debut <= t.Unix() && fin-debut <= 366*86400
+	debut = max(debut, fin-366*86400)
+	return debut, fin, fin > debut && debut <= t.Unix()
 }
 
 func (c *Console) messagesMail(q *req, d *donneesMail) error {

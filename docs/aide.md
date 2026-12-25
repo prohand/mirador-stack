@@ -237,7 +237,8 @@ section de cette page.
   C'était vous : « C'est moi » sur l'alerte.
 - **Heure inhabituelle** : jugée après 10 jours de connexions du compte sur la machine.
 - **Attaques web** : il faut que le « Trafic web » soit activé (Réglages › Fonctions) et l'agent
-  à jour. Seul le chemin est envoyé, jamais les paramètres.
+  à jour. Seul le chemin est envoyé, jamais les paramètres. La page de l'alerte montre les pages
+  demandées et la réponse du site ; « à regarder » : une page a répondu.
 - **Adresses malveillantes connues** : à activer dans Réglages › Fonctions. Le serveur télécharge
   des listes publiques une fois par jour ; il n'envoie aucune adresse. À autoriser en sortie :
   `www.spamhaus.org`, `feodotracker.abuse.ch`, `lists.blocklist.de`, `cinsscore.com`,

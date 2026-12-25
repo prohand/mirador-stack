@@ -4862,6 +4862,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À faire par l'utilisateur : clé de lecture (et clé d'écriture s'il veut les actions), boîte des rapports ;
   garder l'ancien outil une à deux semaines pour comparer, puis l'arrêter.
 
+## Alerte « Attaques web » : les requêtes faites (SPEC § 382) **[À valider]**
+
+- La page de l'alerte montre les pages demandées, ce qui est cherché, la réponse du site et le nombre de fois.
+- Marche sur les alertes déjà là. Serveur seulement ; rien de plus sur les agents ni sur le disque.
+
+## Relecture de la messagerie (SPEC § 383) **[À valider]**
+
+- Deux relectures indépendantes, 26 défauts corrigés avant publication, chacun avec son essai.
+- **Mesures** : piège de 100 Ko dans la boîte des rapports : 47 Mo passagers au lieu de 3,5 Go ; base des rapports
+  bornée à 200 Mo.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

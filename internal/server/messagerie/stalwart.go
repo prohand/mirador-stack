@@ -26,7 +26,6 @@ import (
 const (
 	relaisLocal = "local"   // livré dans une boîte de ce serveur
 	maxSessions = 5000      // sessions gardées en mémoire, par génération
-	maxLots     = 64        // envois déjà reçus, pour ne pas les compter deux fois
 	reculEnvois = 3 * 86400 // plus vieux : ignoré
 	avanceMax   = 300       // s, horloges
 	// TailleEnvoi : un envoi de Stalwart (des événements groupés par seconde).
@@ -242,7 +241,7 @@ func (s *Suivi) lireDomainesStalwart(ctx context.Context) error {
 			out[d] = CleDKIM{Selecteur: nettoyer(k.Selecteur, 63), Publique: k.Publique}
 		}
 	}
-	s.poser(func(e *Etat) { e.Domaines = out })
+	s.retenirDomaines(ctx, out)
 	return err
 }
 
@@ -263,7 +262,7 @@ func (n *numero) UnmarshalJSON(b []byte) error {
 }
 
 type envoiStalwart struct {
-	Evenements []evenementStalwart `json:"events"`
+	Evenements []json.RawMessage `json:"events"`
 }
 
 type evenementStalwart struct {
@@ -303,7 +302,6 @@ type session struct {
 type memoire struct {
 	sessions, avant map[string]*session
 	raisons         map[string]string // dernière erreur d'un message en file
-	lots            []uint64
 }
 
 func (m *memoire) session(id string) *session {
@@ -339,10 +337,6 @@ func (s *Suivi) Recevoir(ctx context.Context, t time.Time, secret, signature str
 	}
 	s.recus.Lock()
 	defer s.recus.Unlock()
-	h := empreinte(string(corps))
-	if slices.Contains(s.mem.lots, h) { // renvoyé : la réponse s'était perdue
-		return nil
-	}
 	etat := s.Etat()
 	r, err := LireReglage(ctx, s.Reglages, s.ID)
 	if err != nil {
@@ -351,9 +345,12 @@ func (s *Suivi) Recevoir(ctx context.Context, t time.Time, secret, signature str
 	if err := s.ecriture(ctx, func(l *lot) error {
 		l.domaines, l.sansSujet = etat.Domaines, r.SansSujet
 		a := annuaire(etat)
-		for i := range e.Evenements {
-			x := &e.Evenements[i]
-			if d := t.Unix() - x.Le.Unix(); d <= reculEnvois && d >= -avanceMax {
+		for _, brut := range e.Evenements {
+			x := &evenementStalwart{}
+			if json.Unmarshal(brut, x) != nil { // un événement bizarre ne fait pas perdre les autres
+				continue
+			}
+			if d := t.Unix() - x.Le.Unix(); d <= reculEnvois && d >= -avanceMax && l.pasRecu(x.Le.Unix(), brut) {
 				l.stalwart(x, &s.mem, a)
 			}
 		}
@@ -361,11 +358,23 @@ func (s *Suivi) Recevoir(ctx context.Context, t time.Time, secret, signature str
 	}); err != nil {
 		return err
 	}
-	if s.mem.lots = append(s.mem.lots, h); len(s.mem.lots) > maxLots {
-		s.mem.lots = s.mem.lots[1:]
-	}
 	s.poser(func(e *Etat) { e.DernierEnvoi = t })
 	return nil
+}
+
+// pasRecu : faux si cet événement a déjà compté. Quand une réponse se perd,
+// Stalwart renvoie les mêmes, seuls ou avec d'autres.
+func (l *lot) pasRecu(t int64, brut []byte) bool {
+	if l.err != nil {
+		return false
+	}
+	r, err := l.tx.ExecContext(l.ctx, `INSERT OR IGNORE INTO evenements(empreinte, t) VALUES (?, ?)`, int64(empreinte(string(brut))), t) // #nosec G115 -- 64 bits gardés tels quels
+	if err != nil {
+		l.err = err
+		return false
+	}
+	n, _ := r.RowsAffected()
+	return n > 0
 }
 
 // adresses : boîtes par numéro, et boîte de chaque alias.

@@ -60,6 +60,11 @@ CREATE TABLE IF NOT EXISTS appareils (          -- ActiveSync
 	dernier  INTEGER NOT NULL,
 	PRIMARY KEY (compte, appareil)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS evenements (         -- déjà reçus de Stalwart
+	empreinte INTEGER PRIMARY KEY,
+	t         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evenements_t ON evenements(t);
 CREATE TABLE IF NOT EXISTS freins (             -- limite d'envoi atteinte
 	id     INTEGER PRIMARY KEY,
 	t      INTEGER NOT NULL,
@@ -88,10 +93,12 @@ type connexion struct {
 	ok                  bool
 }
 
+// Le début de la ligne compte : la suite peut citer un inconnu (numéro d'un
+// message, nom de compte essayé), qui imiterait une autre ligne.
 var (
 	reOuverture = regexp.MustCompile(`^(imap|pop3|managesieve|submission)-login: (?:Login|Logged in): user=<([^>]+)>.*?\brip=([0-9A-Fa-f.:]+)`)
-	reMauvais   = regexp.MustCompile(`\b(?:lua|sql)\(([^,)]+),([0-9A-Fa-f.:]+)(,<[^>]*>)?\): (?:Password mismatch|unknown user)`)
-	reWebmail   = regexp.MustCompile(`successful login from '(?:[0-9A-Fa-f.:]+, )*([0-9A-Fa-f.:]+)' for user '([^']+)'`)
+	reMauvais   = regexp.MustCompile(`^auth(?:-worker\(\d+\))?: (?:conn unix:[^:]*: )?(?:auth-worker<\d+>: )?(?:lua|sql)\(([^,)]+),([0-9A-Fa-f.:]+)(,<[^>]*>)?\): (?:Password mismatch|unknown user)`)
+	reWebmail   = regexp.MustCompile(`^\[\d+\]: [^']{0,80}SOGoRootPage[^']{0,10} successful login from '(?:[0-9A-Fa-f.:]+, )*([0-9A-Fa-f.:]+)' for user '([^']+)'`)
 	reRegleBan  = regexp.MustCompile(`^([0-9A-Fa-f.:]+) matched rule id \S+ \((.*)\)$`)
 	reCompteRef = regexp.MustCompile(`(?:Login failed for user|Invalid password for|for user) '?([^\s']+)'?`)
 	reServiceKO = regexp.MustCompile(`with service (\w+)`)

@@ -465,7 +465,7 @@ func proche(a, b int64) bool { return a-b <= rapproche && b-a <= rapproche }
 func (l *lot) postfix(t int64, e evenement) {
 	switch e.genre {
 	case evRefus:
-		if surveillance(e.de) {
+		if surveillance(e.de) && !publique(e.ip) {
 			return
 		}
 		_, err := l.tx.ExecContext(l.ctx, `INSERT INTO refus(jour, ip, motif, expediteur, vers, n, dernier) VALUES (?, ?, ?, ?, ?, 1, ?)
@@ -514,7 +514,7 @@ func (l *lot) postfix(t int64, e evenement) {
 			}
 		}
 	case evDe:
-		if surveillance(e.de) {
+		if surveillance(e.de) && !publique(m.IP) { // venu d'ailleurs : quelqu'un l'imite
 			m.supprime = true
 			return
 		}
@@ -677,7 +677,7 @@ func sansMot(adresse string) string {
 
 // rspamd : applique une analyse.
 func (l *lot) rspamd(a analyse) {
-	if surveillance(a.De) || surveillance(a.DeEcrit) || slices.ContainsFunc(a.Vers, surveillance) {
+	if !publique(a.IP) && (surveillance(a.De) || surveillance(a.DeEcrit) || slices.ContainsFunc(a.Vers, surveillance)) {
 		return
 	}
 	t := int64(a.T)
@@ -845,6 +845,15 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 		}
 	}
 	nouvelles("netfilter", lu.netfilter, l.netfilter)
+	// Un envoi réussi (Postfix) se juge d'après les refus notés par Dovecot.
+	var dovecot []ligneLog
+	nouvelles("dovecot", lu.dovecot, func(x ligneLog) {
+		if c, ok := refusDovecot(x); ok {
+			l.connexion(c)
+			return
+		}
+		dovecot = append(dovecot, x)
+	})
 	nouvelles("postfix", lu.postfix, func(x ligneLog) {
 		if e, ok := lirePostfix(x.Message); ok {
 			l.postfix(int64(x.T), e)
@@ -859,17 +868,13 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 			l.rspamd(a)
 		}
 	}
-	nouvelles("dovecot", lu.dovecot, func(x ligneLog) {
-		if c, ok := refusDovecot(x); ok {
-			l.connexion(c)
-			return
-		}
+	for _, x := range dovecot {
 		if c, ok := ouverture(x); ok {
 			l.connexion(c)
-			return
+			continue
 		}
 		l.dovecot(x)
-	})
+	}
 	curseurs["rspamd"].oublier()
 	if err := l.finir(); err != nil {
 		return err
@@ -906,6 +911,7 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 		{`DELETE FROM blocages WHERE id <= (SELECT coalesce(max(id), 0) FROM blocages) - ?`, maxBlocages},
 		{`DELETE FROM appareils WHERE dernier < ?`, t.AddDate(0, 0, -joursAppareil).Unix()},
 		{`DELETE FROM appareils WHERE (compte, appareil) IN (SELECT compte, appareil FROM appareils ORDER BY dernier DESC LIMIT -1 OFFSET ?)`, maxAppareils},
+		{`DELETE FROM evenements WHERE t < ?`, t.Unix() - reculEnvois - avanceMax},
 		{`DELETE FROM freins WHERE t < ?`, avant},
 		{`DELETE FROM freins WHERE id <= (SELECT coalesce(max(id), 0) FROM freins) - ?`, maxRefus},
 	} {
@@ -925,6 +931,6 @@ func oublierSujets(ctx context.Context, db *sql.DB) error {
 // vider : serveur retiré ou changé.
 func vider(ctx context.Context, db *sql.DB) error {
 	_, err := db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM destinataires; DELETE FROM lignes; DELETE FROM refus; DELETE FROM lecture;
-		DELETE FROM echecs; DELETE FROM origines; DELETE FROM suspects; DELETE FROM blocages; DELETE FROM appareils; DELETE FROM freins`)
+		DELETE FROM echecs; DELETE FROM origines; DELETE FROM suspects; DELETE FROM blocages; DELETE FROM appareils; DELETE FROM freins; DELETE FROM evenements`)
 	return err
 }

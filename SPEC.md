@@ -23422,7 +23422,9 @@ toutes les autres entrées.
 - **Coût** : un envoi de 12 Ko lu en 0,35 ms et 75 Ko de mémoire passagère.
 - **Menaces** :
   - n'importe qui joint `/hook/messagerie/` : signature HMAC-SHA256 vérifiée avant toute lecture du contenu,
-    sans dire si le serveur existe ; 8 Mo et 600 envois par minute et par adresse au plus ;
+    sans dire si le serveur existe ; 8 Mo et 600 envois par minute et par adresse au plus ; une place par adresse,
+    quatre en tout, 10 secondes pour envoyer. Reste possible : plusieurs adresses ensemble peuvent retarder les
+    envois de Stalwart, qui les refait ;
   - vieil envoi rejoué : plus de trois jours, ignoré ; déjà reçu, ignoré ;
   - clé de signature : créée par mirador, montrée une fois, gardée chiffrée ; en créer une autre annule l'ancienne.
 - **Essayé** sur un vrai Stalwart 1.3.2 installé pour l'occasion.
@@ -23463,11 +23465,59 @@ toutes les autres entrées.
 - **Gardés 90 jours**, 20 000 au plus, pour vos domaines seulement.
 - **Coût** : 210 rapports = 80 Ko de disque. IMAP écrit ici : aucune dépendance de plus.
 - **Menaces** :
-  - n'importe qui peut écrire à la boîte des rapports : fichier de 10 Mo au plus, 40 Mo une fois décompressé,
-    pièces jointes imbriquées bornées, pas d'entité XML, 5 000 lignes par rapport ;
+  - n'importe qui peut écrire à la boîte des rapports : fichier de 10 Mo au plus, 20 Mo en tout une fois
+    décompressé, pièces jointes imbriquées bornées, pas d'entité XML, 5 000 lignes par rapport ; base de 200 Mo au
+    plus, la page le dit quand c'est plein ; un message qui ferait tomber mirador n'est pas relu ;
   - faux rapport : il ne change que des nombres montrés ; aucune action n'en part ;
   - mot de passe de la boîte : chiffré, jamais remontré ; changer de serveur oblige à le ressaisir ;
     conseil : une boîte qui ne sert qu'à ça ;
   - adresses internes refusées, TLS obligatoire et vérifié.
 - **Tests** : `TestFichier`, `FuzzFichier`, `TestGarder`, `TestBoite` (faux serveur IMAP), `TestRapportsStalwart`,
   `TestPageRapports`.
+
+## 382. Alerte « Attaques web » : les requêtes faites (demande du 25/12) **[À valider]**
+
+- **Avant** : l'alerte disait seulement combien. **Maintenant**, sa page montre un tableau : page demandée, ce que
+  l'attaquant cherche (fichier sensible, injection SQL…), réponse du site en clair, nombre de fois, dernière fois.
+- **Une phrase juge** : « rien n'a répondu », ou « à regarder » si une page a répondu (code 200) ; ces pages sont en
+  tête. Réponse pas connue : la page le dit.
+- **Période** : de l'heure qui précède l'alerte jusqu'à sa fin. 50 lignes, le total est dit.
+- **Deux boutons** : voir l'adresse et la bloquer (administrateur) ; voir ses requêtes dans Trafic web.
+- **Marche sur les alertes déjà là** : ces requêtes étaient déjà gardées 7 jours, sans être montrées.
+- **Ce qui suit « ? » n'est pas gardé** : il peut contenir un mot de passe. Quand un attaquant essaie trop de pages
+  différentes, seul le nombre est gardé pour le reste, et la page le dit.
+- **Coût** : rien de plus sur les agents ni sur le disque ; une lecture à l'ouverture de la page.
+- **Menaces** : ces pages sont écrites par des attaquants : texte échappé, jamais un lien à cliquer.
+- **Test** : `TestRequetesAlerte`.
+
+## 383. Relecture de la messagerie (25/12) **[À valider]**
+
+Deux relectures indépendantes des § 378 à 381, avant publication. Tout ce qui suit est corrigé et testé.
+
+- **Pages et actions** :
+  - serveur retiré pendant qu'une page est ouverte : le clic partait sur l'autre serveur ; il est refusé ;
+  - un serveur qui ne répond plus figeait les pages et les alertes des autres pendant son retrait ;
+  - éteindre les actions pendant l'essai d'un réglage : la clé d'écriture revenait ;
+  - l'audit garde toutes les cibles, pas seulement les quatre premières ;
+  - dates à l'envers ou trop anciennes : corrigées, plus oubliées sans rien dire.
+- **Lecture de mailcow** :
+  - mot de passe volé puis utilisé pour envoyer : jamais vu, car les refus étaient lus après la réussite ;
+  - lignes de `postqueue` datées d'un autre fuseau : des messages étaient perdus ;
+  - une ligne qui en imite une autre (numéro de message, nom de compte choisi par un inconnu) ne compte plus ;
+  - un expéditeur qui se fait passer pour la surveillance de mailcow se voit.
+- **Stalwart** : un événement bizarre ne fait plus perdre l'envoi ; un événement renvoyé avec d'autres, ou après un
+  redémarrage, ne compte qu'une fois.
+- **Pic d'envoi** : marche aussi quand les messages ne sont gardés qu'un ou deux jours.
+- **Rapports** :
+  - quelques kilo-octets pouvaient prendre 3,5 Go de mémoire et arrêter mirador ; 47 Mo passagers maintenant ;
+  - rapport arrivé avant que son domaine soit connu : perdu ; la boîte est relue quand un domaine s'ajoute ;
+  - un message refusé par la boîte bloquait tous les suivants ;
+  - le conseil DMARC regarde toutes les adresses, plus seulement les 40 premières ;
+  - rapports un peu mal faits (accents, zéros à la fin, date sans fuseau) : lus.
+- **DNS** : trois faux « DNS changé » en moins ; MTA-STS coupé n'est plus dit en faute ; DMARC en essai (`t=y`,
+  `pct`) et SPF mal écrit sont signalés.
+- **Coût** : un événement de Stalwart ajoute une ligne de 20 octets, gardée trois jours.
+- **Pas vérifié en vrai** : la ligne d'ouverture du webmail SOGo (celui installé ici n'a pas de compte).
+- **Tests** : `TestVolParSMTP`, `TestLignesMalDatees`, `TestLignesImitees`, `TestFausseSurveillance`,
+  `TestEnvoisStalwart`, `TestPicGardeCourte`, `TestServeurLent`, `TestPieges`, `TestRapportsMalFaits`, `TestPlein`,
+  `TestBoite`, `TestFauxChangements`, `TestReglesFaibles`, `TestDatesMail`.

@@ -173,7 +173,7 @@ type Console struct {
 	// muMail : réglage des serveurs de messagerie ; placesMail : envois de
 	// Stalwart lus en même temps (SPEC § 379).
 	muMail     sync.Mutex
-	placesMail chan struct{}
+	placesMail placesMail
 	// hooksOuvertures : alertes ouvertes par webhook (SPEC § 303).
 	hooksOuvertures *ingestion.Limiteur
 	// integ : dernier calcul de fond des intégrations (SPEC § 256).
@@ -272,7 +272,6 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		placesExport:     nouvellesPlaces(1),
 		placesMasquage:   nouvellesPlaces(1),
 		exports:          make(chan struct{}, 3),
-		placesMail:       make(chan struct{}, 2),
 		attenteResumes:   attenteResumesDefaut,
 		hooksOuvertures:  ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
 	if opt.Postier != nil {
