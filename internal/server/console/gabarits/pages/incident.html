@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$i := .D.I}}
 <div class="fiche-tete"><span class="sorte">{{tf "Incident %d" $i.ID}}</span><h1>{{$i.Titre}}</h1><span class="pastille {{$i.EtatClasse}}">{{t $i.EtatTitre}}</span>{{if and $i.Suivi $i.EnCours}} <span class="pastille erreur">{{t "alerte encore active"}}</span>{{end}}</div>
 {{template "onglets-alertes" "incidents"}}
-<p class="sous">{{tf "Du %s" (date $i.Debut)}}{{if not $i.EnCours}} {{tf "au %s" (date $i.Fin)}}{{end}} ({{$i.DureeTexte}}) · {{len $i.Alertes}} {{accord (len $i.Alertes) "alerte(s)"}}{{if $i.Machines}} · {{joindre $i.Machines}}{{end}}{{if $i.Services}} · {{tf "application %s" (joindre $i.Services)}}{{end}}{{if $i.Prise}} · {{$i.Prise}}{{end}}</p>
+<p class="sous" data-donnees>{{tf "Du %s" (date $i.Debut)}}{{if not $i.EnCours}} {{tf "au %s" (date $i.Fin)}}{{end}} ({{$i.DureeTexte}}) · {{len $i.Alertes}} {{accord (len $i.Alertes) "alerte(s)"}}{{if $i.Machines}} · {{joindre $i.Machines}}{{end}}{{if $i.Services}} · {{tf "application %s" (joindre $i.Services)}}{{end}}{{if $i.Prise}} · {{$i.Prise}}{{end}}</p>
 <section class="carte"><h2>{{t "Frise"}}</h2>
 <div class="frise" role="img" aria-label="{{t "Frise de l'incident"}}"><div class="axe"></div><div class="bande largeur-pos" data-x="{{printf "%.1f" .D.BandeX}}" data-l="{{printf "%.1f" .D.BandeL}}"></div>
 {{range .D.Points}}<a class="ev{{if .Haut}} haut{{end}}" href="{{.Lien}}" data-x="{{printf "%.1f" .X}}" title="{{.Titre}}{{t " : "}}{{.Txt}}"><i class="{{.Classe}}"></i><span>{{.Heure}}<br><b>{{.Titre}}</b><br>{{.Txt}}</span></a>{{end}}</div>

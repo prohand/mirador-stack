@@ -5944,3 +5944,90 @@ form:has(> .alog-champs) { max-width: none; }
   .chrono-filtres .case, .chrono-filtres button { order: 1; }
   .chrono-filtres .case { grid-column: 1 / -1; }
 }
+
+/* Téléphone (SPEC § 361) : mode administration et mode ombre dans la barre du
+   haut, entre le logo et la loupe, au lieu d'une ligne de plus. Ils partent
+   avec la page au défilement : la barre montre alors le titre. */
+@media screen and (max-width: 640px) {
+  :root .appli .contenu > .barre-haut { z-index: 26; height: 44px; min-height: 0; margin: -48px 62px 4px 56px; padding: 0; gap: 8px; justify-content: flex-end;
+    background: none; border: 0; box-shadow: none; pointer-events: none; }
+  .barre-haut > * { pointer-events: auto; }
+  .barre-haut > .bandeau, .barre-haut > .bandeau.admin-ferme { gap: 6px; white-space: nowrap; }
+  .barre-haut > .bandeau form { margin: 0; }
+  .barre-haut > .bandeau button.lien { min-height: 44px; }
+  .barre-haut .etat-ombre { margin: 0; }
+}
+/* Écran très étroit : le cadenas et l'heure suffisent. */
+@media screen and (max-width: 350px) { .barre-haut > .bandeau.admin > span > .seul-tel { font-size: 0; } }
+
+/* Téléphone : place gagnée en haut des pages (SPEC § 362). Boutons posés par
+   14-phone.js et 17-small-tools.js : cachés au-dessus de 640 px. */
+.bouton-aide-page, .bouton-filtres, .choix-filtres, .choix-groupe, .voir-dispo { display: none; }
+@media screen and (max-width: 640px) {
+  /* Aide de la page derrière « ? », à côté du titre. */
+  .titre-aide { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .titre-aide > h1 { min-width: 0; }
+  main button.bouton-aide-page { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; min-height: 36px; margin: 0; padding: 0; border-radius: 50%; font-weight: 700; color: var(--doux); }
+  .aide-page:not(.ouverte) { display: none; }
+  /* Filtres repliés. */
+  main form[data-filtres-tel].filtres-replies:not(.deplies) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  main .filtres-replies:not(.deplies) > :not(.bouton-filtres):not(.choix-filtres):not([data-toujours]) { display: none; }
+  main .filtres-replies > .bouton-filtres { display: inline-flex; order: -2; flex: none; align-items: center; min-height: 40px; }
+  main .filtres-replies > .bouton-filtres::after { content: "▾"; margin-left: 6px; }
+  main .filtres-replies.deplies > .bouton-filtres::after { content: "▴"; }
+  main .filtres-replies > .choix-filtres { display: block; order: -1; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--doux); }
+  main .filtres-replies.deplies > .choix-filtres { display: none; }
+  main .filtres-replies.deplies:not(.barre-filtres) > .bouton-filtres { grid-column: 1 / -1; justify-self: start; }
+  main .filtres-replies.deplies:not(.barre-filtres):not(.chrono-filtres)::before { content: ""; order: -1; flex: 0 0 100%; height: 0; margin-top: -8px; }
+  .barre-filtres.filtres-replies:not(.deplies) .comparer-tout:not(:has(:checked)) { display: none; }
+  main .barre-filtres.filtres-replies { padding: 4px 0; }
+  main .barre-filtres.filtres-replies > .choix-filtres:empty, main .barre-filtres.filtres-replies.deplies > .choix-filtres { display: none; }
+  main .barre-filtres.filtres-replies > .choix-filtres { order: 0; flex: 0 1 100%; }
+  main .carte:has(> .filtres-replies:not(.deplies)) { padding: 0; margin-bottom: 12px; background: none; border: 0; box-shadow: none; }
+  /* Réglages : une ligne. */
+  .onglets-reglages.une-ligne { display: flex; align-items: center; gap: 8px; }
+  .onglets-reglages.une-ligne > .groupes-reglages { display: none; }
+  .onglets-reglages.une-ligne > .choix-groupe { display: block; flex: 0 1 auto; min-width: 0; max-width: 46%; min-height: 40px; font-size: 14px; text-overflow: ellipsis; }
+  .onglets-reglages.une-ligne > .pages-reglages { flex: 1 1 0; min-width: 0; margin: 0; }
+  /* Cases chiffrées en pastilles, sur une ligne qui défile. */
+  .maj-kpi, .page-flux .flux-cases, .puces-systemes, .sommaire-tableau { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0 0 12px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau)::-webkit-scrollbar { display: none; }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau) > * { flex: none; }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages).plus-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages).plus-g { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages).plus-g.plus-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  :root .maj-kpi > .t, :root .page-flux .flux-cases > .flux-case { display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; border: 1px solid var(--bord); border-radius: 999px; box-shadow: none; }
+  .maj-kpi > .t::before { content: ""; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--bord); }
+  .maj-kpi > .t.attention::before { background: var(--attention-trait); }
+  .maj-kpi > .t.erreur { order: -2; } /* le problème d'abord : la fin de la rangée est cachée */
+  .maj-kpi > .t.attention { order: -1; }
+  .maj-kpi > .t.erreur::before { background: var(--erreur); }
+  .maj-kpi > .t > b, .page-flux .flux-case > b { font-size: 15px; }
+  .maj-kpi > .t > small { order: 1; font-size: 12.5px; color: var(--doux); }
+  .maj-kpi > .t > :is(.s, .maj-barre), .page-flux .flux-spark { display: none; }
+  .sommaire-tableau a { padding: 7px 12px; }
+  /* Santé : une ligne ; la liste juste en dessous dit déjà lesquels. */
+  .bandeau-accueil:has(.problemes-sante) { align-items: center; padding: 8px 14px; }
+  .bandeau-accueil .problemes-sante { display: none; }
+  /* Fiche d'une machine : ‹ › à côté du nom, « Seuils d'alerte » en lien. */
+  .titre-page.titre-machine { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+  .titre-machine > div:first-child { display: contents; }
+  .titre-machine .bandeau-machine { grid-column: 1 / -1; grid-row: 2; }
+  .titre-page.titre-machine > .actions { grid-column: 2; grid-row: 1; width: auto; }
+  .titre-machine > .actions > a.bouton { display: none; }
+  /* Disponibilité : nom et taux, bande des jours, puis la marge si elle est entamée. */
+  table.table-dispo.en-cartes[data-cartes="serrees"] > tbody > tr { padding: 7px 12px 5px; }
+  table.table-dispo.en-cartes[data-cartes="serrees"] > tbody > tr:not(.deplie) > td:is(.dispo-objectif, .dispo-arret, .dispo-marge.pleine) { display: none; }
+  table.table-dispo.en-cartes > tbody > tr > td:has(.barres-jours) .barres-jours { flex: 1 1 0; width: auto; }
+  table.table-dispo.en-cartes > tbody > tr > td:has(.barres-jours), table.table-dispo.en-cartes > tbody > tr > td .valeur-carte:has(.barres-jours) { display: flex; flex: 1 1 100%; flex-wrap: nowrap; align-items: center; gap: 8px; }
+  table.table-dispo.en-cartes > tbody > tr > td:has(.barres-jours)::before { display: none; }
+  main table.table-dispo button.voir-dispo { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; min-height: 32px; padding: 0 0 4px; font-size: 18px; line-height: 1; }
+  /* Incident : la frise devient une liste, dans l'ordre. */
+  .carte .frise { height: auto !important; margin: 0; border: 0; overflow: visible; }
+  .frise > :is(.axe, .bande, .pt) { display: none; }
+  .carte .frise .ev, .carte .frise.rangee-js .ev { position: static; display: flex; flex-direction: row; align-items: baseline; gap: 10px; width: auto !important; padding: 9px 0; transform: none; text-align: left; font-size: 13.5px; line-height: 1.4; border-bottom: 1px solid var(--bord-doux); }
+  .carte .frise .ev > i, .carte .frise.rangee-js .ev > i { display: block; flex: none; width: 10px; height: 10px; margin: 0; border: 0; box-shadow: none; }
+  .frise .ev br { display: none; }
+  .frise .ev b { margin: 0 4px 0 8px; }
+}
+@media (min-width: 641px) and (max-width: 767px) { .table-dispo .budget { display: none; } main .table-dispo .barres-jours:not(.serrees) i { width: 2px; } } /* le tableau tient dans la page */

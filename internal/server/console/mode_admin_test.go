@@ -23,6 +23,9 @@ func TestModeAdminBandeaux(t *testing.T) {
 	// Fermé : bandeau « fermé » visible, bouton « Ouvrir » vers la même page.
 	b.quitterModeAdmin(c)
 	_, corps, _ = b.get(c, "/probes")
+	if !strings.Contains(corps, `<span class="seul-tel">Ouvrir admin</span>`) { // téléphone (SPEC § 361)
+		t.Error("bouton « Ouvrir admin » absent")
+	}
 	if strings.Contains(corps, "data-mode-admin-reste") || strings.Contains(corps, `data-bandeau-admin-ferme hidden`) ||
 		!strings.Contains(corps, `action="/admin-mode/open"`) || !strings.Contains(corps, `name="retour" value="/probes"`) {
 		t.Fatal("mode fermé : bandeau « Ouvrir » absent")

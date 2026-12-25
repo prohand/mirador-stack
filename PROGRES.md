@@ -4785,6 +4785,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À mettre à jour : serveur et agents. Windows : relancer la commande d'installation de l'agent
   (droit de lire le journal de sécurité). Listes : à activer dans Réglages › Fonctions.
 
+## Téléphone : mode administration dans la barre du haut (SPEC § 361) **[Validé le 25/12]**
+
+- À côté de la loupe au lieu d'une ligne de plus : 48 px gagnés en haut de chaque page.
+- Aucun coût ; seul le serveur est à mettre à jour.
+
+## Téléphone : plus de place sur toutes les pages (SPEC § 362) **[Validé le 25/12]**
+
+- 11 points : aide derrière « ? », filtres repliés, réglages sur une ligne, pastilles, listes courtes.
+- Mises à jour des agents : 783 → 234 px avant les données ; Disponibilité : page de 9 235 → 5 381 px.
+- Aucun coût sur le serveur ; seul le serveur est à mettre à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
