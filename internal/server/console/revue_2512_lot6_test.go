@@ -5,12 +5,16 @@ package console
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/taches"
 )
 
@@ -94,5 +98,25 @@ func TestBlocageIllisibleNonEcrase(t *testing.T) {
 	}
 	if code, _, _ := b.get(b.client(), "/blocklist/x.txt"); code != 503 {
 		t.Errorf("lecture de la liste : code %d, attendu 503", code)
+	}
+}
+
+// Revue du 25/12, n° 69 : la page dit quand la base du mois n'est pas encore là.
+func TestPageGeoIPMoisDernier(t *testing.T) {
+	b := nouveauBanc(t)
+	g := &geoip.Base{Dossier: t.TempDir(), Journal: slog.New(slog.DiscardHandler)}
+	b.c.opt.GeoIP = g
+	fichier := filepath.Join(g.Dossier, "dbip-country-lite.csv.gz")
+	if err := os.WriteFile(fichier, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := b.h.maintenant()
+	for date, veut := range map[time.Time]bool{m: false, m.AddDate(0, 0, -m.Day()): true} {
+		if err := os.Chtimes(fichier, date, date); err != nil {
+			t.Fatal(err)
+		}
+		if e := b.c.etatGeoIP(""); e.MoisDernier != veut {
+			t.Errorf("base du %s : %v, attendu %v", date, e.MoisDernier, veut)
+		}
 	}
 }

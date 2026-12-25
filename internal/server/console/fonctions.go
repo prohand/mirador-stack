@@ -206,6 +206,7 @@ func (c *Console) etatGeoIP(ip string) etatGeoIP {
 	e.Fichier, e.EnMemoire, e.Erreur = c.opt.GeoIP.Etat()
 	e.Essai, e.Demande = c.opt.GeoIP.Essais()
 	e.Taille = c.opt.GeoIP.Taille()
+	e.MoisDernier = !e.Fichier.IsZero() && e.Fichier.UTC().Format("2006-01") < c.maintenant().UTC().Format("2006-01")
 	s := strings.TrimSpace(ip)
 	if s == "" || len(s) > 45 {
 		return e
@@ -334,6 +335,7 @@ type etatGeoIP struct {
 	Fichier                      time.Time
 	EnMemoire                    bool
 	Erreur                       string
+	MoisDernier                  bool      // celle de ce mois n'est pas encore publiée
 	Essai                        time.Time // dernier essai de téléchargement
 	Demande                      bool      // téléchargement demandé, pas encore fait
 	Taille                       int64     // sur le disque
