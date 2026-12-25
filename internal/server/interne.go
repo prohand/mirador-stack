@@ -186,6 +186,10 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 	}
 
+	// Événements de sécurité, suites suspectes, alertes sur les logs (SPEC
+	// § 352 à 360).
+	s.ajoutsCyber(ctx, t, ajout)
+
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)
 	if ms, err := flotte.ListerMachines(ctx, s.db); err == nil {
@@ -538,6 +542,9 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 			s.journal.Error("purge des tables anciennes", "erreur", err)
 		} else if n > 0 {
 			s.journal.Info("tables anciennes purgées", "lignes", n)
+		}
+		if err := cyber.Purger(ctx, s.db, t); err != nil {
+			s.journal.Error("purge des événements de sécurité", "erreur", err)
 		}
 		if n, err := console.PurgerAudit(ctx, s.db, t.Add(-time.Duration(cons.Audit))); err != nil {
 			s.journal.Error("purge du journal d'audit", "erreur", err)

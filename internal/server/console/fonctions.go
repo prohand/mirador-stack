@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/cve"
+	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/traficweb"
 )
 
@@ -50,6 +51,8 @@ type donneesFonctions struct {
 	Pays    string // pays des pare-feu (carte des flux bloqués)
 	Geo     etatGeoIP
 	CVEEtat cve.Etat
+	// Malveillants : état de chaque liste (nil : réglage décoché).
+	Malveillants []malveillants.EtatSource
 }
 
 // pagesFonctions : page à ouvrir et réglages de chaque module.
@@ -134,7 +137,26 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 	if lireStatut(ctx, c.db).Actif {
 		ls.Etat = pastilleEtat{"active", "ok"}
 	}
-	dehors.Lignes = append([]ligneFonction{lc, lg}, append(dehors.Lignes, ls)...)
+	lm := ligneFonction{Cle: "malveillants", Titre: "Adresses malveillantes connues", Champ: "malveillants", Coche: ri.Malveillants,
+		Aide: "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; décoché, les listes sont effacées du disque",
+		Dehors: "télécharge une fois par jour cinq listes chez www.spamhaus.org, feodotracker.abuse.ch, lists.blocklist.de, cinsscore.com et " +
+			"rules.emergingthreats.net ; aucune adresse n'est envoyée"}
+	if ri.Malveillants {
+		lm.Regler = "#malveillants-detail"
+		lues := 0
+		for _, e := range d.Malveillants {
+			if e.N > 0 {
+				lues++
+			}
+			if e.Erreur != "" {
+				lm.Etat = pastilleEtat{"erreur", "attention"}
+			}
+		}
+		if lues == 0 && lm.Etat.Texte == "" {
+			lm.Etat = pastilleEtat{"pas encore téléchargée", "attention"}
+		}
+	}
+	dehors.Lignes = append([]ligneFonction{lc, lg, lm}, append(dehors.Lignes, ls)...)
 	if q.admin() { // page réservée aux administrateurs
 		lo := ligneFonction{Cle: "sso", Titre: "Connexion unique", Regler: "/settings/sso", Etat: pastilleEtat{"désactivée", ""},
 			Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : bouton sur la page de connexion", Dehors: "échange avec le fournisseur choisi à chaque connexion"}
@@ -155,6 +177,9 @@ func (c *Console) pageFonctions(q *req) {
 	ri := lireInterface(ctx, c.db)
 	d := donneesFonctions{GeoIP: ri.GeoIP, CVE: ri.CVE, Pays: ri.PaysCarte, Geo: c.etatGeoIP(q.r.URL.Query().Get("ip"))}
 	d.CVEEtat, _ = cve.LireEtat(ctx, c.db)
+	if c.opt.Malveillants != nil && ri.Malveillants {
+		d.Malveillants = c.opt.Malveillants.Etats()
+	}
 	d.Groupes = c.groupesFonctions(q, ri, &d)
 	c.rendre(q, "fonctions", "Fonctions", "reglages", d)
 }
@@ -217,6 +242,11 @@ func (c *Console) postFonctions(q *req) {
 			c.opt.CVEDemander()
 		}
 		c.retour(q, cheminFonctions+"#cve-detail", nil, "vérification des failles demandée (dans la minute)")
+	case "malveillants":
+		if c.opt.Malveillants != nil && r.Malveillants {
+			c.opt.Malveillants.Demander()
+		}
+		c.retour(q, cheminFonctions+"#malveillants-detail", nil, "téléchargement des listes demandé (dans la minute)")
 	default:
 		// Une case absente veut dire « décochée » : un envoi incomplet ne
 		// doit rien couper.
@@ -230,7 +260,7 @@ func (c *Console) enregistrerFonctions(q *req, f champs) error {
 	ctx := q.r.Context()
 	avant := lireInterface(ctx, c.db)
 	r := avant
-	r.GeoIP, r.CVE, r.Explorer = f.coche("geoip"), f.coche("cve"), f.coche("explorer")
+	r.GeoIP, r.CVE, r.Explorer, r.Malveillants = f.coche("geoip"), f.coche("cve"), f.coche("explorer"), f.coche("malveillants")
 	if r != avant {
 		if err := c.enregistrerInterface(ctx, avant, r, q.qui(), q.ip.String(), q.t); err != nil {
 			return err
@@ -275,6 +305,13 @@ func (c *Console) suivreFonctions(ctx context.Context, avant, r ReglagesInterfac
 			errs = append(errs, cve.Effacer(ctx, c.db))
 		} else if c.opt.CVEDemander != nil {
 			c.opt.CVEDemander()
+		}
+	}
+	if c.opt.Malveillants != nil && r.Malveillants != avant.Malveillants {
+		if r.Malveillants {
+			c.opt.Malveillants.Demander()
+		} else {
+			c.opt.Malveillants.Supprimer()
 		}
 	}
 	return errors.Join(errs...)

@@ -25,6 +25,8 @@ func (c *Console) routesLogs() {
 	c.mux.HandleFunc("GET /data/log-histogram", c.limite(avecPlace(c.placesPages, c.histogrammeLogs)))
 	c.mux.HandleFunc("GET /logs/export", c.limite(avecPlace(c.placesExport, c.logsExport)))
 	c.mux.HandleFunc("POST /logs/searches", c.lecture(c.postRechercheLogs))
+	c.mux.HandleFunc("GET /logs/alerts", c.admin(c.pageAlertesLogs)) // SPEC § 354
+	c.mux.HandleFunc("POST /logs/alerts", c.admin(c.postAlertesLogs))
 }
 
 // champsLogs : filtres exacts proposés (étiquettes des lignes).

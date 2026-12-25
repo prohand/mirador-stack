@@ -44,6 +44,7 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		{`DELETE FROM tokens WHERE revoque_le > 0 AND revoque_le < ?`, []any{avant}},
 		// Notes d'incident (l'incident, une alerte, part avec l'historique).
 		{`DELETE FROM notes_incidents WHERE le < ?`, []any{avant}},
+		{`DELETE FROM suivi_incidents WHERE le < ?`, []any{avant}},
 		// Historique des sauvegardes (la dernière réussie reste toujours).
 		{`DELETE FROM sauvegardes WHERE statut IN ('ok', 'echec') AND fin > 0 AND fin < ?
 			AND id != (SELECT coalesce(max(id), 0) FROM sauvegardes WHERE statut = 'ok')`, []any{avant}},

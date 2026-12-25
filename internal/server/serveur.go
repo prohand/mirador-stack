@@ -40,6 +40,8 @@ import (
 	"mirador-stack/internal/server/habitudes"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/ipam"
+	"mirador-stack/internal/server/logalertes"
+	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
@@ -88,7 +90,11 @@ type Serveur struct {
 	habitudes *habitudes.Suivi  // « inhabituel pour cette heure-ci » (SPEC § 190)
 	flux      *fluxbloques.Flux
 	cyber     *cyber.Suivi // comptes et droits lus dans les logs (SPEC § 345)
-	dbFlux    [2]*sql.DB   // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
+	// Idées de SIEM (SPEC § 352 à 360).
+	evenements   *cyber.Evenements
+	logAlertes   *logalertes.Suivi
+	malveillants *malveillants.Liste
+	dbFlux       [2]*sql.DB // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
 	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
 	// demande du 30/11), rangée dans la base principale.
 	trafic *trafic.Recepteur
@@ -241,9 +247,18 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		}
 	}
 	s.flux = fluxbloques.NouveauFlux(magasins[0], magasins[1])
-	s.cyber = &cyber.Suivi{}
+	s.evenements = &cyber.Evenements{DB: s.db, Journal: journal.With("composant", "cyber")}
+	s.cyber = &cyber.Suivi{Evenements: s.evenements, Apres: s.apresBureau}
+	s.logAlertes = &logalertes.Suivi{}
+	// Listes publiques d'adresses malveillantes (SPEC § 356) : rien n'est
+	// demandé dehors tant que le réglage est décoché.
+	s.malveillants = &malveillants.Liste{Dossier: cfg.Donnees, Client: cve.ClientHTTP(), Journal: journal.With("composant", "malveillants")}
+	s.flux.Sortie = s.apresSortie
 	if s.flux.SSH, err = fluxbloques.NouveauxEchecsSSH(ctx, s.dbFlux[0], journal.With("composant", "flux", "base", "ssh")); err != nil {
 		return echec(fmt.Errorf("connexions SSH ratées : %w", err))
+	}
+	s.flux.SSH.Apres = func(adresse, machine string, le time.Time) {
+		s.evenements.Noter(cyber.Evenement{Type: cyber.SSHRate, Machine: machine, Adresse: adresse, Dernier: le})
 	}
 	// Plafonds d'après la taille du parc prévue (SPEC § 141).
 	dims := config.DimensionsPour(config.TailleParcDefaut) // ajusté ensuite (parc.go)
@@ -258,6 +273,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			}
 			s.flux.SSH.Lignes(ls)
 			s.cyber.Lignes(ls, time.Now())
+			s.logAlertes.Lignes(ls, time.Now())
 		},
 		// « Vérifier maintenant » (SPEC § 184) : le relevé demandé est
 		// arrivé, les alertes sont réévaluées tout de suite.
@@ -272,7 +288,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	hubDirect := direct.Nouveau() // direct des pages des machines (SPEC § 97)
 	s.direct = hubDirect
 	s.flotte = flotte.Nouvelle(flotte.Options{DB: s.db, Ingestion: s.ing, DossierVersions: s.chemin("versions"), Journal: journal, Cle: cle,
-		Direct: hubDirect, ReveilAlertes: s.alertes.Reveiller,
+		Direct: hubDirect, ReveilAlertes: s.alertes.Reveiller, ApresSSH: s.apresSSH, ApresAttaquesWeb: s.apresAttaquesWeb,
 		// Topologie SNMP relevée seulement si le schéma réseau est actif
 		// (SPEC § 214.5) ; la console est créée plus bas.
 		Topologie: func() bool { return s.console != nil && s.console.SchemaActif() },
@@ -304,12 +320,15 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// § 248.7) : rien n'est demandé dehors tant que le réglage est décoché.
 	suiviCVE := &cve.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "cve"))},
 		Journal: journal.With("composant", "cve")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{CVEDemander: suiviCVE.Demander, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
 		TLSInterne: cfg.TLSActif(), TLS12Fichier: cfg.TLS12, OublierChangements: detChangements.Relire}); err != nil {
 		return echec(fmt.Errorf("interface web : %w", err))
+	}
+	if err := s.console.ChargerAlertesLogs(ctx, 0); err != nil {
+		return echec(fmt.Errorf("alertes sur les logs : %w", err))
 	}
 	suiviCVE.Active = s.console.CVEActive
 	// Certificats du syslog des collecteurs (SPEC § 23.14) : démarche ACME
@@ -347,6 +366,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			(&paquets.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets"))},
 				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,
 			suiviCVE.Boucle,
+			func(ctx context.Context) { s.malveillants.Boucle(ctx, s.console.MalveillantsActif) },
 			// Bande passante : adresses trop longues reçues avant leur refus,
 			// effacées une fois. En tâche de fond : le démarrage n'attend pas,
 			// quel que soit leur nombre (mirador-maj-serveur remet l'ancienne

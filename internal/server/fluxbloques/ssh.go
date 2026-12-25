@@ -68,6 +68,8 @@ type EchecsSSH struct {
 	DB         *sql.DB
 	Journal    *slog.Logger
 	Maintenant func() time.Time
+	// Apres : appelée pour chaque connexion ratée (chronologie, SPEC § 352).
+	Apres func(adresse, machine string, le time.Time)
 
 	mu      sync.Mutex
 	attente map[paire]int // adresse, machine
@@ -91,6 +93,9 @@ func (e *EchecsSSH) Lignes(ls []stockage.Ligne) {
 				e.attente[k]++
 			}
 			e.mu.Unlock()
+			if e.Apres != nil {
+				e.Apres(k.a, k.b, time.UnixMilli(l.T))
+			}
 		}
 	}
 }

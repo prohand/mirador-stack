@@ -27,6 +27,7 @@ import (
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/config"
+	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/ipam"
@@ -800,6 +801,27 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`INSERT OR IGNORE INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere, nouvelle_jusqua) VALUES
 		('pve1', '198.51.100.23', 'root · publickey', ?1, ?2, 0), ('vps-web', '203.0.113.99', 'alice · publickey', ?2, ?2, ?3)`,
 		now.Add(-700*time.Hour).Unix(), now.Add(-5*time.Hour).Unix(), now.Add(19*time.Hour).Unix())
+	// Événements de sécurité (SPEC § 352 à 360).
+	for _, e := range []cyber.Evenement{
+		{Type: cyber.SSHRate, Machine: "vps-web", Adresse: "45.1.0.18", N: 64, Dernier: now.Add(-190 * time.Minute)},
+		{Type: cyber.SSHOK, Machine: "vps-web", Adresse: "45.1.0.18", Compte: "admin", Detail: "password", Dernier: now.Add(-3 * time.Hour)},
+		{Type: cyber.Entree, Machine: "vps-web", Adresse: "45.1.0.18", Compte: "admin", Detail: cyber.RaisonNouvelle + ", " + cyber.RaisonEchecs, Dernier: now.Add(-3 * time.Hour)},
+		{Type: cyber.Sudo, Machine: "vps-web", Compte: "admin", Detail: "/usr/sbin/useradd", Dernier: now.Add(-170 * time.Minute)},
+		{Type: cyber.Sudo, Machine: "pve1", Compte: "alice", Detail: "/usr/bin/apt", N: 3, Dernier: now.Add(-30 * time.Hour)},
+		{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: "198.51.100.77", Detail: "fichier · www.exemple.org/.env · 404", N: 12, Dernier: now.Add(-50 * time.Minute)},
+		{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: "198.51.100.77", Detail: "sql · www.exemple.org/produits · 403", N: 230, Dernier: now.Add(-40 * time.Minute)},
+		{Type: cyber.WebServi, Machine: "vps-web", Adresse: "198.51.100.77", Detail: "www.exemple.org/.git/config", Dernier: now.Add(-40 * time.Minute)},
+		{Type: cyber.Sortie, Machine: "fw", Adresse: "203.0.113.66", Detail: "192.168.1.60 → tcp/443 · Feodo Tracker", N: 8, Dernier: now.Add(-7 * time.Hour)},
+		{Type: cyber.WinRate, Machine: "srv-test", Adresse: "198.51.100.23", Compte: "administrateur", N: 41, Dernier: now.Add(-5 * time.Hour)},
+		{Type: cyber.WinVerrou, Machine: "srv-test", Compte: "administrateur", Dernier: now.Add(-5 * time.Hour)},
+	} {
+		s.evenements.Noter(e)
+	}
+	s.evenements.Ecrire(ctx, now)
+	_, _ = s.db.Exec(`INSERT INTO alertes_logs(nom, requete, seuil, minutes, gravite, actif, par, modifie_le) VALUES
+		('Connexions refusées', 'level=warning&q=refused', 10, 5, 'warning', 1, 'web:admin', ?1), ('Disque en erreur', 'host=pve1&q=I%2FO+error', 1, 5, 'critical', 1, 'web:admin', ?1),
+		('Essais PAM', 'level=err&q=PAM&unit=ssh.service', 50, 60, 'info', 0, 'web:admin', ?1)`, now.Unix())
+	_ = s.console.ChargerAlertesLogs(ctx, 0)
 	_, _ = s.db.Exec(`INSERT INTO console_echecs(jour, ip, n, derniere) VALUES (?1, '198.51.100.77', 14, ?2), (?1, '192.168.1.50', 1, ?2)`,
 		now.Unix()/86400*86400, now.Add(-2*time.Hour).Unix())
 	for _, inst := range []string{"vm-docker", "portable"} {

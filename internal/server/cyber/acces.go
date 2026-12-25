@@ -42,7 +42,9 @@ var (
 	reAjoutPar = regexp.MustCompile(`^user ` + nom + ` added by ` + nom + ` to group ` + nom + `$`)
 	// L'agent masque ce qui suit « passwd: » (données sensibles).
 	reMotDePasse = regexp.MustCompile(`^pam_unix\(passwd:.{0,40} password changed for ` + nom + `$`)
-	reSudoRefus  = regexp.MustCompile(`^ *` + nom + ` : (user NOT in sudoers|command not allowed|([0-9]{1,3}) incorrect password attempts?) ;`)
+	// Programme lancé en root ; ses arguments (parfois secrets) sont laissés.
+	reSudo      = regexp.MustCompile(`^ *` + nom + ` : (?:TTY=[^ ]{1,40} ; )?PWD=.{1,400}? ; USER=` + nom + ` ; (?:GROUP=[^ ]{1,64} ; )?(?:TSID=[^ ]{1,40} ; )?(?:ENV=.{0,400}? ; )?COMMAND=([^ ]{1,200})`)
+	reSudoRefus = regexp.MustCompile(`^ *` + nom + ` : (user NOT in sudoers|command not allowed|([0-9]{1,3}) incorrect password attempts?) ;`)
 )
 
 // Acces : ce que dit une ligne. Soit un changement à noter (Type et Detail),
@@ -52,6 +54,9 @@ type Acces struct {
 	Compte       string
 	Essais       int
 	Interdit     bool // compte sans droit sudo, ou commande pas permise
+	// Evenement : type d'événement à garder pour la chronologie (SPEC § 352).
+	Evenement string
+	Adresse   string
 }
 
 // Lire : la ligne parle-t-elle des comptes ou des droits ? Conteneurs et
@@ -67,8 +72,48 @@ func Lire(l stockage.Ligne) (Acces, bool) {
 	case "sudo":
 		if m := reSudoRefus.FindStringSubmatch(l.Msg); m != nil {
 			n, _ := strconv.Atoi(m[3])
-			return Acces{Compte: m[1], Essais: max(n, 1), Interdit: m[3] == ""}, true
+			return Acces{Compte: m[1], Essais: max(n, 1), Interdit: m[3] == "", Evenement: SudoRefuse}, true
 		}
+		if m := reSudo.FindStringSubmatch(l.Msg); m != nil {
+			return Acces{Compte: m[1], Detail: m[3], Evenement: Sudo}, true
+		}
+	case IdentWindows:
+		// Sous Linux, « logger -t Security » imite l'identifiant, pas
+		// l'unité (posée par journald, ou par l'agent sous Windows).
+		if u := c["unit"]; u == "Microsoft-Windows-Security-Auditing" || u == "Microsoft-Windows-Eventlog" {
+			return lireSecurite(l.Msg)
+		}
+	}
+	return Acces{}, false
+}
+
+// IdentWindows : journal de sécurité de Windows, lu par l'agent.
+const IdentWindows = "Security"
+
+// lireSecurite : une ligne du journal de sécurité de Windows (SPEC § 359).
+func lireSecurite(msg string) (Acces, bool) {
+	v, ok := lireWindows(msg)
+	if !ok {
+		return Acces{}, false
+	}
+	compte, adresse := v["compte"], v["adresse"]
+	switch v["evenement"] {
+	case "echec":
+		return Acces{Evenement: WinRate, Compte: compte, Adresse: adresse}, true
+	case "bureau":
+		return Acces{Evenement: WinOK, Compte: compte, Adresse: adresse}, true
+	case "verrouille":
+		return Acces{Evenement: WinVerrou, Compte: compte}, true
+	case "journal_efface":
+		return Acces{Evenement: JournalVide, Compte: v["par"]}, true
+	case "compte_cree":
+		return Acces{Type: changements.Compte, Detail: "Compte créé : " + compte}, true
+	case "compte_supprime":
+		return Acces{Type: changements.Compte, Detail: "Compte supprimé : " + compte}, true
+	case "mot_de_passe":
+		return Acces{Type: changements.Compte, Detail: "Mot de passe changé : " + compte}, true
+	case "groupe":
+		return Acces{Type: changements.Droits, Detail: compte + " ajouté au groupe " + v["groupe"]}, true
 	}
 	return Acces{}, false
 }
@@ -129,6 +174,10 @@ type refus struct {
 type Suivi struct {
 	// Noter : range un changement (changements.Detecteur).
 	Noter func(changements.Changement)
+	// Evenements : chronologie ; Apres : bureau à distance ouvert (entrée
+	// suspecte ou non, voir serveur.go).
+	Evenements *Evenements
+	Apres      func(machine, adresse, compte string, le time.Time)
 
 	mu   sync.Mutex
 	sudo map[cleSudo][]refus
@@ -154,6 +203,13 @@ func (s *Suivi) Lignes(ls []stockage.Ligne, t time.Time) {
 			if s.Noter != nil {
 				s.Noter(changements.Changement{Machine: l.Champs["host"], Le: le, Type: a.Type, Detail: a.Detail})
 			}
+			continue
+		}
+		s.Evenements.Noter(Evenement{Type: a.Evenement, Machine: l.Champs["host"], Adresse: a.Adresse, Compte: a.Compte, Detail: a.Detail, N: a.Essais, Dernier: le})
+		if a.Evenement == WinOK && s.Apres != nil {
+			s.Apres(l.Champs["host"], a.Adresse, a.Compte, le)
+		}
+		if a.Evenement != SudoRefuse {
 			continue
 		}
 		s.refuser(cleSudo{l.Champs["host"], a.Compte, a.Interdit}, refus{le, a.Essais})

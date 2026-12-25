@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -52,6 +53,7 @@ type incident struct {
 	Gravite    string
 	Machines   []string
 	Services   []string
+	Suivi      string // encours, clos ; vide : pas suivi (SPEC § 360)
 	Prise      string // « pris en charge par admin à 03:24 »
 	DureeTexte string
 	// Pour écrire le titre et la prise en charge dans une autre langue
@@ -77,6 +79,59 @@ func (i *incident) traduire(l i18n.Langue) {
 }
 
 func (i *incident) EnCours() bool { return i.Fin.IsZero() }
+
+// Etats du suivi (SPEC § 360).
+const (
+	suiviEnCours = "encours"
+	suiviClos    = "clos"
+)
+
+// Etat : où en est l'incident : ouvert (alertes en cours, personne ne le
+// suit), encours, clos, ou resolu (alertes finies, jamais suivi).
+func (i *incident) Etat() string {
+	switch {
+	case i.Suivi != "":
+		return i.Suivi
+	case i.EnCours():
+		return "ouvert"
+	}
+	return "resolu"
+}
+
+// etatsIncident : libellé et couleur de la pastille.
+var etatsIncident = map[string][2]string{"ouvert": {"Ouvert", "erreur"}, suiviEnCours: {"En cours de traitement", "attention"},
+	suiviClos: {"Clos", ""}, "resolu": {"Résolu", "ok"}}
+
+func (i *incident) EtatTitre() string  { return etatsIncident[i.Etat()][0] }
+func (i *incident) EtatClasse() string { return etatsIncident[i.Etat()][1] }
+
+// lireSuivis pose l'état de suivi. Une alerte commencée après la clôture
+// rouvre l'incident.
+func (c *Console) lireSuivis(ctx context.Context, l []*incident) {
+	par := map[int64]*incident{}
+	for _, i := range l {
+		par[i.ID] = i
+	}
+	err := c.parcourirLignes(ctx, `SELECT incident, etat, le FROM suivi_incidents`, nil, func(lire func(...any) error) error {
+		var id, le int64
+		var etat string
+		if err := lire(&id, &etat, &le); err != nil {
+			return err
+		}
+		i := par[id]
+		if i == nil {
+			return nil
+		}
+		if etat == suiviClos && slices.ContainsFunc(i.Alertes, func(a alerteIncident) bool { return a.Debut.After(time.Unix(le, 0).Add(time.Second)) }) {
+			return nil
+		}
+		i.Suivi = etat
+		return nil
+	})
+	if err != nil {
+		c.journal.Warn("suivi des incidents", "erreur", err)
+	}
+}
 func (i *incident) Duree(t time.Time) string {
 	f := i.Fin
 	if f.IsZero() {
@@ -209,6 +264,7 @@ func (c *Console) incidentsDe(ctx context.Context, debut, fin time.Time) []*inci
 		c.completerIncident(inc, services)
 		inc.DureeTexte = inc.Duree(fin)
 	}
+	c.lireSuivis(ctx, tous)
 	sort.SliceStable(tous, func(i, j int) bool {
 		if tous[i].EnCours() != tous[j].EnCours() {
 			return tous[i].EnCours()
@@ -308,6 +364,14 @@ type donneesIncidents struct {
 	Incidents []*incident
 	EnCours   int
 	FiltreSur filtreSur
+	Suivis    []lienSuivi
+}
+
+// lienSuivi : filtre par état (ceux qui ont au moins un incident).
+type lienSuivi struct {
+	Titre, Lien string
+	N           int
+	Actif       bool
 }
 
 func (c *Console) pageIncidents(q *req) {
@@ -335,6 +399,36 @@ func (c *Console) pageIncidents(q *req) {
 		default:
 			d.FiltreSur = filtreSur{q.Tf("la machine « %s »", machine), "/incidents"}
 		}
+	}
+	nb, choisi := map[string]int{}, v.Get("etat")
+	for _, i := range d.Incidents {
+		nb[i.Etat()]++
+	}
+	lien := func(etat string) string {
+		w := url.Values{}
+		for _, k := range []string{"application", "sonde", "machine"} {
+			if x := v.Get(k); x != "" {
+				w.Set(k, x)
+			}
+		}
+		if etat != "" {
+			w.Set("etat", etat)
+		}
+		if len(w) == 0 {
+			return "/incidents"
+		}
+		return "/incidents?" + w.Encode()
+	}
+	if len(nb) > 1 || nb[choisi] > 0 {
+		d.Suivis = []lienSuivi{{Titre: "Tous", Lien: lien(""), N: len(d.Incidents), Actif: nb[choisi] == 0}}
+		for _, e := range []string{"ouvert", suiviEnCours, suiviClos, "resolu"} {
+			if nb[e] > 0 {
+				d.Suivis = append(d.Suivis, lienSuivi{Titre: etatsIncident[e][0], Lien: lien(e), N: nb[e], Actif: choisi == e})
+			}
+		}
+	}
+	if nb[choisi] > 0 {
+		d.Incidents = slices.DeleteFunc(d.Incidents, func(i *incident) bool { return i.Etat() != choisi })
 	}
 	for _, i := range d.Incidents {
 		if i.EnCours() {
@@ -488,19 +582,52 @@ func (c *Console) notesIncident(ctx context.Context, id int64) []noteIncident {
 	return out
 }
 
-// postNoteIncident : ajouter une note (administrateurs).
+// suivisIncident : action du formulaire → état et note écrite toute seule.
+var suivisIncident = map[string][2]string{
+	suiviEnCours: {suiviEnCours, "Incident pris en charge"}, suiviClos: {suiviClos, "Incident clos"}, "rouvrir": {suiviEnCours, "Incident rouvert"},
+}
+
+// postNoteIncident : ajouter une note, changer l'état (administrateurs).
 func (c *Console) postNoteIncident(q *req) {
+	ctx := q.r.Context()
 	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
 	lien := "/incidents/" + strconv.FormatInt(id, 10)
 	txt := strings.TrimSpace(q.r.PostFormValue("note"))
-	if txt == "" || len([]rune(txt)) > tailleMaxNote {
+	suivi, change := suivisIncident[q.r.PostFormValue("action")]
+	if txt == "" && !change || len([]rune(txt)) > tailleMaxNote {
 		c.retour(q, lien, errors.New("note vide ou trop longue (1 000 caractères au plus)"), "")
 		return
 	}
-	if c.incidentPar(q.r.Context(), id, q.t) == nil {
+	inc := c.incidentPar(ctx, id, q.t)
+	if inc == nil {
 		c.retour(q, "/incidents", errors.New("incident introuvable"), "")
 		return
 	}
-	_, err := c.db.ExecContext(q.r.Context(), `INSERT INTO notes_incidents(incident, le, qui, texte) VALUES (?, ?, ?, ?)`, id, q.t.Unix(), q.qui(), txt)
-	c.retour(q, lien, err, "note ajoutée")
+	id, ok := inc.ID, "note ajoutée"
+	err := func() error {
+		tx, err := c.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+		notes := []string{txt}
+		if change {
+			ok = "incident : état changé"
+			notes = []string{suivi[1], txt}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO suivi_incidents(incident, etat, par, le) VALUES (?, ?, ?, ?)
+				ON CONFLICT DO UPDATE SET etat = excluded.etat, par = excluded.par, le = excluded.le`, id, suivi[0], q.qui(), q.t.Unix()); err != nil {
+				return err
+			}
+		}
+		for _, n := range notes {
+			if n == "" {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO notes_incidents(incident, le, qui, texte) VALUES (?, ?, ?, ?)`, id, q.t.Unix(), q.qui(), n); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
+	}()
+	c.retour(q, lien, err, ok)
 }

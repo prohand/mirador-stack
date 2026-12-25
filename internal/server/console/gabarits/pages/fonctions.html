@@ -22,6 +22,12 @@
 <button class="secondaire petit">{{t "Vérifier maintenant"}}</button></form>{{end}}
 </section>{{end}}
 
+{{with $d.Malveillants}}<section class="carte" id="malveillants-detail"><h2>{{t "Adresses malveillantes connues"}}</h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Liste"}}</th><th class="nombre">{{t "Adresses et plages"}}</th><th>{{t "Lue"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
+{{range .}}<tr><td><b>{{.Nom}}</b></td><td class="nombre">{{nombre .N}}</td><td>{{if .LueLe.IsZero}}{{t "jamais"}}{{else}}{{date .LueLe}}{{end}}</td><td>{{if .Erreur}}<span class="pastille attention">{{t "erreur"}}</span> <small class="doux">{{.Erreur}}</small>{{else if .LueLe.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+<p class="aide"><small>{{t "Lues une fois par jour. Spamhaus DROP et Feodo Tracker servent aussi à l'alerte « Connexion vers une adresse malveillante »."}}</small></p>
+{{if $.Admin}}<form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="malveillants"><button class="secondaire petit">{{t "Télécharger maintenant"}}</button></form>{{end}}</section>{{end}}
+
 {{if $d.GeoIP}}<details class="carte" id="geoip-detail"{{if or $d.Geo.Erreur $d.Geo.Fichier.IsZero $d.Geo.TestIP}} open{{end}}><summary class="entete-carte"><h2>{{t "Pays des adresses (GéoIP)"}}</h2>{{if $d.Geo.Erreur}}<span class="pastille erreur">{{t "erreur"}}</span>{{else if $d.Geo.Fichier.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</summary>
 <div class="notif-tuiles">
 <div class="notif-tuile"><small>{{t "Version"}}</small>{{if $d.Geo.Fichier.IsZero}}<b>—</b>{{else}}<b>{{moisAnnee $d.Geo.Fichier}}</b><small>{{t "DB-IP country lite"}}</small>{{end}}</div>

@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$i := .D.I}}
-<div class="fiche-tete"><span class="sorte">{{tf "Incident %d" $i.ID}}</span><h1>{{$i.Titre}}</h1>{{if $i.EnCours}}<span class="pastille erreur">{{t "En cours"}}</span>{{else}}<span class="pastille ok">{{t "Résolu"}}</span>{{end}}</div>
+<div class="fiche-tete"><span class="sorte">{{tf "Incident %d" $i.ID}}</span><h1>{{$i.Titre}}</h1><span class="pastille {{$i.EtatClasse}}">{{t $i.EtatTitre}}</span>{{if and $i.Suivi $i.EnCours}} <span class="pastille erreur">{{t "alerte encore active"}}</span>{{end}}</div>
 {{template "onglets-alertes" "incidents"}}
 <p class="sous">{{tf "Du %s" (date $i.Debut)}}{{if not $i.EnCours}} {{tf "au %s" (date $i.Fin)}}{{end}} ({{$i.DureeTexte}}) · {{len $i.Alertes}} {{accord (len $i.Alertes) "alerte(s)"}}{{if $i.Machines}} · {{joindre $i.Machines}}{{end}}{{if $i.Services}} · {{tf "application %s" (joindre $i.Services)}}{{end}}{{if $i.Prise}} · {{$i.Prise}}{{end}}</p>
 <section class="carte"><h2>{{t "Frise"}}</h2>
@@ -10,8 +10,8 @@
 <section class="carte"><h2>{{t "Alertes de l'incident"}}</h2><ul class="composants">{{range $i.Alertes}}{{$tr := tf "Règle %s" .Regle}}<li><span>{{template "gravite" .Gravite}} <a href="/alerts/{{.ID}}" title="{{$tr}}"><b>{{t (nomAlerte .Regle)}}</b></a> {{if .Machine}}{{.Machine}}{{else if .Sonde}}{{.Sonde}}{{else}}{{.Service}}{{end}}</span><span class="pastille">{{date .Debut}}</span></li>{{end}}</ul></section>
 <section class="carte"><h2>{{t "Logs d'erreur pendant l'incident"}}</h2>{{if .D.Logs}}<pre class="logs-incident">{{range .D.Logs}}{{.Heure}} {{.Hote}}  {{.Msg}}
 {{end}}</pre>{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune ligne d'erreur sur les machines de l'incident."}}</p>{{end}}</section>
-<section class="carte"><h2>{{t "Notes"}}</h2>{{range .D.Notes}}<p><b>{{heureCourte .Le}}</b> {{.Qui}}{{t " : "}}{{.Txt}}</p>{{else}}<p class="vide">{{t "Aucune note."}}</p>{{end}}
-{{if .Admin}}<form method="post" class="pile">{{template "csrf" .CSRF}}<label>{{t "Ajouter une note"}} <textarea name="note" rows="2" maxlength="1000" placeholder="{{t "cause trouvée, ce qui a été fait…"}}"></textarea></label><div class="ligne"><button class="secondaire">{{t "Ajouter"}}</button></div></form>{{end}}
+<section class="carte"><h2>{{t "Suivi et notes"}}</h2>{{range .D.Notes}}<p><b>{{date .Le}}</b> {{.Qui}}{{t " : "}}{{t .Txt}}</p>{{else}}<p class="vide">{{t "Aucune note."}}</p>{{end}}
+{{if .Admin}}<form method="post" class="pile">{{template "csrf" .CSRF}}<label>{{t "Ajouter une note"}} <textarea name="note" rows="2" maxlength="1000" placeholder="{{t "cause trouvée, ce qui a été fait…"}}"></textarea></label><div class="ligne"><button class="secondaire">{{t "Ajouter"}}</button>{{if eq $i.Suivi "clos"}} <button name="action" value="rouvrir" class="secondaire">{{t "Rouvrir"}}</button>{{else}}{{if not $i.Suivi}} <button name="action" value="encours" class="secondaire">{{t "Je m'en occupe"}}</button>{{end}} <button name="action" value="clos" class="secondaire">{{t "Clore"}}</button>{{end}}</div></form>{{end}}
 <p class="sous">{{t "Les notes restent dans l'historique (page Événements)."}}</p></section>
 </div>
 <section class="carte"><details><summary><h2 class="enligne">{{tf "Tout ce qui s'est passé (%d)" (len .D.Journal)}}</h2></summary>

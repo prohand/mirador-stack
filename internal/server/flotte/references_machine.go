@@ -35,6 +35,8 @@ func renommerParNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) err
 		`UPDATE OR REPLACE ssh_connues SET machine = ?2 WHERE machine = ?1`,
 		// Oublié jusqu'au § 278 : la fiche renommée perdait ses changements.
 		`UPDATE changements SET machine = ?2 WHERE machine = ?1`,
+		`UPDATE OR REPLACE cyber_evenements SET machine = ?2 WHERE machine = ?1`,
+		`UPDATE OR REPLACE ssh_habitudes SET machine = ?2 WHERE machine = ?1`,
 	} {
 		if _, err := tx.ExecContext(ctx, r, ancien, nouveau); err != nil {
 			return err

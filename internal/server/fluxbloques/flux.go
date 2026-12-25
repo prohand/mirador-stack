@@ -85,6 +85,8 @@ func (r Reglage) prefixeOK(msg string) bool {
 type Flux struct {
 	Entrants, Sortants *Magasin
 	SSH                *EchecsSSH // connexions SSH ratées (SPEC § 328) ; peut être nil
+	// Sortie : appelée pour chaque flux sortant compté (SPEC § 357).
+	Sortie func(pareFeu string, f protocole.FluxBloque, t time.Time)
 
 	mu       sync.RWMutex
 	reglages map[string]Reglage // par nom de machine ; absent : défaut
@@ -173,6 +175,9 @@ func (x *Flux) Trier(collecteur bool, lignes []stockage.Ligne) (garder []stockag
 	return garder, func() {
 		for _, x2 := range lus {
 			x.Sens(x2.f.Sens).Recevoir(x2.hote, x2.f, x2.t)
+			if x.Sortie != nil && x2.f.Sens == protocole.Sortant {
+				x.Sortie(x2.hote, x2.f, x2.t)
+			}
 		}
 	}
 }

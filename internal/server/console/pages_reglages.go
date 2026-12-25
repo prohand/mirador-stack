@@ -1106,10 +1106,13 @@ type ReglagesInterface struct {
 	// CVE : failles corrigées par les mises à jour de sécurité, demandées
 	// à OSV.dev (SPEC § 248.7). Désactivé par défaut : envoie dehors le nom
 	// et la version des paquets.
-	CVE        bool   `json:"cve,omitempty"`
-	PaysCarte  string `json:"pays_carte"`  // pays des pare-feu : arrivée des traits de la carte des flux bloqués
-	Menu       string `json:"menu"`        // gauche (défaut) ou haut
-	MenuReplie bool   `json:"menu_replie"` // menu latéral replié par défaut
+	CVE bool `json:"cve,omitempty"`
+	// Malveillants : listes publiques d'adresses téléchargées chaque jour
+	// (SPEC § 356). Désactivé par défaut.
+	Malveillants bool   `json:"malveillants,omitempty"`
+	PaysCarte    string `json:"pays_carte"`  // pays des pare-feu : arrivée des traits de la carte des flux bloqués
+	Menu         string `json:"menu"`        // gauche (défaut) ou haut
+	MenuReplie   bool   `json:"menu_replie"` // menu latéral replié par défaut
 	// Densite : « » (confortable, défaut) ou « compacte » : marges et
 	// lignes de tableau resserrées, plus de lignes à l'écran (SPEC § 226.12).
 	Densite string `json:"densite,omitempty"`
@@ -1270,7 +1273,7 @@ func (c *Console) postInterface(q *req) {
 		// sont des réglages d'affichage : gardées.
 		garde := r
 		r = interfaceDefaut()
-		r.Ingestion, r.Explorer, r.CVE, r.GeoIP, r.PaysCarte = garde.Ingestion, garde.Explorer, garde.CVE, garde.GeoIP, garde.PaysCarte
+		r.Ingestion, r.Explorer, r.CVE, r.Malveillants, r.GeoIP, r.PaysCarte = garde.Ingestion, garde.Explorer, garde.CVE, garde.Malveillants, garde.GeoIP, garde.PaysCarte
 	case "general":
 		// Fuseau, adresse de l'interface (lien des messages) et adresse
 		// d'ingestion, un seul « Enregistrer » (retour du 21/11). L'adresse

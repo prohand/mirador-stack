@@ -59,6 +59,10 @@ type Options struct {
 	// Fuseau : fuseau de l'interface (jours des cumuls du trafic web) ;
 	// nil : celui de la machine.
 	Fuseau func() *time.Location
+	// ApresSSH : connexion SSH réussie enregistrée ; ApresAttaquesWeb :
+	// requêtes d'attaque vues par l'agent (SPEC § 352 et 355). nil : rien.
+	ApresSSH         func(ctx context.Context, machine string, e protocole.EvenementAgent, t time.Time)
+	ApresAttaquesWeb func(machine string, l []protocole.AttaqueWeb, t time.Time)
 }
 
 // Flotte : points d'entrée des machines (hors métriques et logs).
@@ -116,6 +120,7 @@ func (f *Flotte) Routes(m *http.ServeMux) {
 	m.HandleFunc("POST "+protocole.CheminEvenement, f.recevoirEvenement)
 	m.HandleFunc("POST "+protocole.CheminCoupures, f.recevoirCoupures)
 	m.HandleFunc("POST "+protocole.CheminTraficWebHeure, f.recevoirHeuresWeb)
+	m.HandleFunc("POST "+protocole.CheminAttaquesWeb, f.recevoirAttaquesWeb)     // requêtes d'attaque (SPEC § 355)
 	m.HandleFunc("POST "+protocole.CheminTraficWebErreurs, f.recevoirErreursWeb) // 5xx gardées 24 h (SPEC § 219.17)
 	m.HandleFunc("POST "+protocole.CheminToken, f.renouvelerToken)
 }

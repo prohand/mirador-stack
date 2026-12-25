@@ -1,0 +1,19 @@
+{{define "contenu"}}{{$d := .D}}
+<div class="titre-page titre-court"><h1>{{t "Alertes sur les logs"}}</h1></div>
+<p class="sous">{{t "Prévenir quand trop de lignes de logs répondent à une recherche. Les lignes sont comptées dès leur arrivée, machine par machine : rien n'est relu ensuite."}} <a href="/logs">{{t "Retour aux logs"}}</a></p>
+{{with $d.Modif}}<section class="carte" id="modifier"><h2>{{if .ID}}{{tf "Modifier « %s »" .Nom}}{{else}}{{t "Nouvelle alerte"}}{{end}}</h2>
+<form method="post" action="/logs/alerts" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="{{if .ID}}modifier{{else}}ajouter{{end}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="requete" value="{{.Requete}}">
+<p>{{t "Recherche :"}} {{range .Filtres}}<code>{{.}}</code> {{end}}<a href="/logs?{{.Requete}}">{{t "Voir ces lignes"}} ›</a></p>
+<div class="ligne alog-champs"><label>{{t "Nom"}} <input name="nom" required maxlength="60" value="{{.Nom}}" placeholder="{{t "Connexions refusées"}}"></label>
+<label>{{t "Lignes, au moins"}} <input name="seuil" type="number" min="1" max="1000000" required value="{{.Seuil}}"></label>
+<label>{{t "Pendant"}} <select name="minutes">{{$m := .Minutes}}{{range $d.Durees}}<option value="{{.}}"{{if eq . $m}} selected{{end}}>{{.}} min</option>{{end}}</select></label>
+<label>{{t "Gravité"}} <select name="gravite">{{$g := .Gravite}}<option value="critical"{{if eq $g "critical"}} selected{{end}}>{{t "critique"}}</option><option value="warning"{{if eq $g "warning"}} selected{{end}}>{{t "avertissement"}}</option><option value="info"{{if eq $g "info"}} selected{{end}}>{{t "info"}}</option></select></label></div>
+<div class="ligne"><button>{{t "Enregistrer"}}</button> <a href="/logs/alerts">{{t "Abandonner"}}</a></div></form></section>{{end}}
+<section class="carte"><h2>{{t "Alertes"}}</h2>
+{{if $d.Alertes}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Nom"}}</th><th>{{t "Recherche"}}</th><th>{{t "Seuil"}}</th><th data-etat>{{t "État"}}</th><th></th></tr></thead><tbody>
+{{range $a := $d.Alertes}}<tr><td>{{template "gravite" .Gravite}} <b>{{.Nom}}</b> <small class="doux">{{.Par}}, {{dateS .Le}}</small></td><td class="cyber-chemin"><a href="/logs?{{.Requete}}">{{range .Filtres}}<code>{{.}}</code> {{end}}</a></td><td>{{.Seuil}} {{accord .Seuil "ligne(s)"}} {{tf "en %d min" .Minutes}}</td>
+<td>{{if not .Actif}}<span class="pastille">{{t "en pause"}}</span>{{else if .Atteinte}}{{range .Atteinte}}<span class="pastille erreur">{{if .Machine}}{{.Machine}}{{t " : "}}{{end}}{{.N}}</span> {{end}}{{else}}<span class="pastille ok">{{t "rien à signaler"}}</span>{{end}}</td>
+<td class="alog-actions"><a class="bouton secondaire petit" href="/logs/alerts?modifier={{.ID}}#modifier">{{t "Modifier"}}</a><form method="post" action="/logs/alerts" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="basculer" class="secondaire petit">{{if .Actif}}{{t "Pause"}}{{else}}{{t "Reprendre"}}{{end}}</button> <button name="action" value="supprimer" class="secondaire petit" data-confirmer="{{tf `Supprimer « %s » ?` $a.Nom}}">{{t "Supprimer"}}</button></form></td></tr>{{end}}
+</tbody></table></div><p class="aide"><small>{{tf "%d alertes au plus. Prévenir par quel canal : Réglages › Notifications, comme les autres alertes (règle « Alerte sur les logs », groupe « logs »)." $d.Max}}</small></p>
+{{else}}<p class="vide">{{t "Aucune. Faire une recherche dans la page Logs, puis « Alerter », « Alerter sur cette recherche »."}}</p>{{end}}</section>
+{{end}}
