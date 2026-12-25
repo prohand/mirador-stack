@@ -112,7 +112,8 @@ type Etat struct {
 	Boites     []Boite
 	Domaines   map[string]CleDKIM
 	// Partiels : lectures annexes en échec (la page dit ce qui manque).
-	Partiels []string
+	Partiels     []string
+	SansDossiers bool // journal de Dovecot illisible
 }
 
 const (
@@ -284,6 +285,11 @@ func (s *Suivi) lire(ctx context.Context, t time.Time, r Reglage) error {
 		}
 		s.client, s.cleClient = NouveauClient(r.Adresse, cle, s.HTTP), r.Cle
 	}
+	if s.Etat().Domaines == nil { // pour savoir ce qui est interne
+		if err := s.lireDomaines(ctx); err != nil {
+			s.Journal.Debug("messagerie mailcow : domaines", "erreur", err)
+		}
+	}
 	if err := s.lireMessages(ctx, r.SansSujet); err != nil {
 		return err
 	}
@@ -349,16 +355,29 @@ func (s *Suivi) lireMessages(ctx context.Context, sansSujet bool) error {
 	if err != nil {
 		return err
 	}
+	cd, err := lireCurseur(ctx, s.DB, "dovecot")
+	if err != nil {
+		return err
+	}
+	date := func(l ligneLog) int64 { return int64(l.T) }
+	var lu lecture
+	// Dovecot en premier : tout message qu'il range est alors déjà dans les
+	// lignes de Postfix, lues après. En panne : il ne manque que les dossiers.
+	var errDovecot error
+	if lu.dovecot, errDovecot = remonter(ctx, s.client, "logs/dovecot", []string{"300", "2000", "9999"}, cd.T, date); errDovecot != nil {
+		s.Journal.Debug("messagerie mailcow : dossiers d'arrivée", "erreur", errDovecot)
+	}
+	s.poser(func(e *Etat) { e.SansDossiers = errDovecot != nil })
 	// mailcow garde 10 000 lignes de Postfix et 1 000 analyses.
-	lignes, err := remonter(ctx, s.client, "logs/postfix", []string{"300", "2000", "9999"}, cp.T, func(l ligneLog) int64 { return int64(l.T) })
+	lu.postfix, err = remonter(ctx, s.client, "logs/postfix", []string{"300", "2000", "9999"}, cp.T, date)
 	if err != nil {
 		return err
 	}
-	analyses, err := remonter(ctx, s.client, "logs/rspamd-history", []string{"30", "200", "1000"}, cr.T, func(a analyse) int64 { return int64(a.T) })
+	lu.rspamd, err = remonter(ctx, s.client, "logs/rspamd-history", []string{"30", "200", "1000"}, cr.T, func(a analyse) int64 { return int64(a.T) })
 	if err != nil {
 		return err
 	}
-	return ecrire(ctx, s.DB, lignes, analyses, sansSujet)
+	return ecrire(ctx, s.DB, lu, sansSujet, s.Etat().Domaines)
 }
 
 func (s *Suivi) lireFile(ctx context.Context) error {

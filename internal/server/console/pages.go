@@ -51,6 +51,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /cybersecurity", c.admin(c.postCyber))
 	m.HandleFunc("GET /mail", c.admin(c.pageMail)) // Messagerie mailcow (SPEC § 375)
 	m.HandleFunc("GET /mail/message/{id}", c.admin(c.pageMessage))
+	m.HandleFunc("GET /mail.csv", c.admin(c.csvMail))
 	m.HandleFunc("POST /mail", c.admin(c.postMail))
 	m.HandleFunc("GET /address", c.admin(c.pageAdresse))                                     // une adresse IP (SPEC § 349)
 	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))                              // Santé de mirador (SPEC § 121)

@@ -122,3 +122,27 @@ var reAdresse = regexp.MustCompile(`<[^>]*>:? ?`)
 func motifRefus(s string) string {
 	return nettoyer(reAdresse.ReplaceAllString(s, ""), 200)
 }
+
+// --- Dovecot -----------------------------------------------------------------
+
+// rangement : ce que Dovecot a fait d'un message pour une boîte.
+type rangement struct{ boite, msgid, dossier string }
+
+var (
+	reDovecot = regexp.MustCompile(`^lmtp\(([^)]+)\).*?: msgid=<?([^>\s]+)>?: (.*)$`)
+	reDossier = regexp.MustCompile(`(?:stored mail into mailbox '(.+)'|saved mail to (.+?))$`)
+)
+
+// lireDovecot : « lmtp(boîte)<…>: sieve: msgid=<…>: fileinto action: stored
+// mail into mailbox 'INBOX' ». Dossier vide : autre chose (transféré, jeté).
+func lireDovecot(m string) (r rangement, ok bool) {
+	x := reDovecot.FindStringSubmatch(m)
+	if x == nil {
+		return r, false
+	}
+	r.boite, r.msgid = x[1], strings.TrimSuffix(x[2], ":")
+	if d := reDossier.FindStringSubmatch(x[3]); d != nil {
+		r.dossier = d[1] + d[2]
+	}
+	return r, true
+}

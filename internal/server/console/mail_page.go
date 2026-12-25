@@ -3,7 +3,9 @@
 package console
 
 import (
+	"cmp"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -30,6 +32,7 @@ const (
 
 	parPageMail   = 50
 	boitesMontres = 30
+	maxCSVMail    = 10_000
 )
 
 var ongletsMail = []ongletCyber{{"", "Messages"}, {"file", "File d'attente"}, {"quarantaine", "Quarantaine"},
@@ -55,29 +58,99 @@ func etatMailDe(cle string) etatMail {
 var statutsMail = map[string]etatMail{"sent": {"", "livré", "ok"}, "deferred": {"", "en attente", "attention"},
 	"bounced": {"", "pas livré", "erreur"}, "expired": {"", "abandonné", "erreur"}, "deliverable": {"", "adresse valable", "ok"}, "undeliverable": {"", "adresse refusée", "erreur"}}
 
+// sensMail : d'où vient un message. La clé est aussi celle du filtre.
+var sensMail = []etatMail{{mailcow.Recu, "reçu", ""}, {mailcow.Envoye, "envoyé", "info"}, {mailcow.Interne, "interne", ""}}
+
 type ligneMail struct {
 	*mailcow.Message
-	E etatMail
+	E, S etatMail
 }
 
-// Vers : premier destinataire, Autres : combien d'autres.
+func ligneMailDe(m *mailcow.Message) ligneMail {
+	l := ligneMail{Message: m, E: etatMailDe(m.Etat)}
+	for _, x := range sensMail {
+		if x.Cle == m.Sens {
+			l.S = x
+		}
+	}
+	return l
+}
+
+// Vers : premier destinataire, tel que l'expéditeur l'a écrit (alias), Autres :
+// combien d'autres.
 func (l ligneMail) Vers() string {
 	if len(l.Dest) == 0 {
 		return ""
 	}
-	return l.Dest[0].Adresse
+	return cmp.Or(l.Dest[0].Alias, l.Dest[0].Adresse)
 }
 func (l ligneMail) Autres() int { return len(l.Dest) - 1 }
+
+// Bilan : bandeau du message, ce qui lui est arrivé.
+type bilanMail struct{ Classe, Titre, Raison string }
+
+func bilanMailDe(lg i18n.Langue, m *mailcow.Message) (b bilanMail) {
+	b.Classe = etatMailDe(m.Etat).Classe
+	raison := func(statuts ...string) string {
+		for _, d := range m.Dest {
+			if slices.Contains(statuts, d.Statut) {
+				return d.Reponse
+			}
+		}
+		return ""
+	}
+	livre := func() string {
+		switch {
+		case len(m.Dest) > 1:
+			return i18n.Tf(lg, "Livré à %d destinataires", len(m.Dest))
+		case len(m.Dest) == 1 && m.Dest[0].Dossier != "":
+			return i18n.Tf(lg, "Livré dans le dossier « %s »", m.Dest[0].Dossier)
+		case m.Sens == mailcow.Envoye:
+			return i18n.T(lg, "Accepté par le serveur du destinataire")
+		}
+		return i18n.T(lg, "Livré dans la boîte")
+	}
+	switch m.Etat {
+	case mailcow.Livre:
+		b.Titre = livre()
+	case mailcow.Spam:
+		b.Titre, b.Raison = livre(), i18n.T(lg, "marqué comme indésirable")
+	case mailcow.Attente:
+		b.Titre, b.Raison = i18n.T(lg, "En attente, mailcow réessaie seul"), raison("deferred")
+	case mailcow.Echec:
+		b.Titre, b.Raison = i18n.T(lg, "Pas livré"), raison("bounced", "expired", "undeliverable")
+	case mailcow.Rejete:
+		b.Titre, b.Raison = i18n.T(lg, "Refusé"), m.Raison
+	case mailcow.Reporte:
+		b.Titre, b.Raison = i18n.T(lg, "Remis à plus tard : l'expéditeur doit réessayer"), m.Raison
+	default:
+		b.Titre = i18n.T(lg, "En cours")
+	}
+	return b
+}
 
 type destMail struct {
 	mailcow.Destinataire
 	E etatMail
 }
 
-type tuileMail struct {
+// journalMail : ligne de journal, avec son programme court (« postfix »).
+type journalMail struct {
+	mailcow.Ligne
+	Famille string
+}
+
+// choixMail : un choix de la colonne de filtres, avec son nombre.
+type choixMail struct {
 	etatMail
 	N    int
 	Lien string
+	Pris bool
+}
+
+type groupeMail struct {
+	Nom   string
+	Choix []choixMail
 }
 
 type filtresMail struct {
@@ -100,10 +173,14 @@ type donneesMail struct {
 	Lu      int64 // dernière lecture réussie
 
 	F         filtresMail
-	Periodes  []string
-	Etats     []etatMail
-	Tuiles    []tuileMail
+	Groupes   []groupeMail
 	Total     int
+	CSV       string
+	Ouvert    int64 // message montré à droite
+	Panneau   bool  // fragment de la page, avec son titre
+	Bilan     bilanMail
+	Journal   []journalMail
+	Familles  []string
 	Lignes    []ligneMail
 	Dessin    histogramme
 	Suite     string // page suivante
@@ -122,7 +199,8 @@ type donneesMail struct {
 	AvecSujet bool
 }
 
-func (d donneesMail) lien(quoi, valeur string) string {
+// parametres : filtres de la page, l'un d'eux remplacé.
+func (d donneesMail) parametres(quoi, valeur string) string {
 	v := url.Values{}
 	for k, x := range map[string]string{"q": d.F.Texte, "etat": d.F.Etat, "sens": d.F.Sens, "compte": d.F.Compte, "periode": d.F.Periode} {
 		if k == quoi {
@@ -136,12 +214,18 @@ func (d donneesMail) lien(quoi, valeur string) string {
 		v.Set(quoi, valeur)
 	}
 	if len(v) == 0 {
-		return cheminMail
+		return ""
 	}
-	return cheminMail + "?" + v.Encode()
+	return "?" + v.Encode()
 }
 
-var periodesMail = map[string]time.Duration{"1h": time.Hour, "24h": 24 * time.Hour, "7j": 7 * 24 * time.Hour, "30j": 30 * 24 * time.Hour}
+func (d donneesMail) lien(quoi, valeur string) string { return cheminMail + d.parametres(quoi, valeur) }
+
+// periodesMail : de la plus courte à la plus longue.
+var periodesMail = []struct {
+	Cle, Nom string
+	Duree    int64 // s
+}{{"1h", "1 heure", 3600}, {"24h", "24 heures", 86400}, {"7j", "7 jours", 7 * 86400}, {"30j", "30 jours", 30 * 86400}}
 
 func (c *Console) baseMail(q *req) (d donneesMail, ok bool) {
 	if c.opt.Mailcow == nil {
@@ -154,6 +238,9 @@ func (c *Console) baseMail(q *req) (d donneesMail, ok bool) {
 	}
 	d.R.Cle = "" // jamais dans une page
 	d.Pret, d.E, d.JoursMax, d.AvecSujet = d.R.Adresse != "", c.opt.Mailcow.Etat(), mailcow.JoursMax, !d.R.SansSujet
+	if d.E.SansDossiers {
+		d.E.Partiels = append(slices.Clone(d.E.Partiels), "dossiers d'arrivée")
+	}
 	if !d.E.Le.IsZero() {
 		d.Lu = d.E.Le.Unix()
 	}
@@ -216,8 +303,9 @@ func (c *Console) domainesMail(ctx context.Context, e mailcow.Etat) (out []domai
 	return out
 }
 
-func (c *Console) messagesMail(q *req, d *donneesMail) error {
-	ctx, v := q.r.Context(), q.r.URL.Query()
+// filtreMail lit les filtres de l'adresse. debuts : un par période proposée.
+func (c *Console) filtreMail(q *req, d *donneesMail) (f mailcow.Filtre, debuts []int64, fin int64) {
+	v := q.r.URL.Query()
 	court := func(k string, n int) string {
 		s := strings.TrimSpace(v.Get(k))
 		if len(s) > n {
@@ -225,47 +313,74 @@ func (c *Console) messagesMail(q *req, d *donneesMail) error {
 		}
 		return s
 	}
-	d.F = filtresMail{Periode: v.Get("periode"), Texte: court("q", 200), Etat: v.Get("etat"), Sens: v.Get("sens"), Compte: court("compte", 254)}
+	connu := func(k string, l []etatMail) string {
+		if slices.ContainsFunc(l, func(e etatMail) bool { return e.Cle == v.Get(k) }) {
+			return v.Get(k)
+		}
+		return ""
+	}
+	d.F = filtresMail{Periode: "24h", Texte: court("q", 200), Etat: connu("etat", etatsMail), Sens: connu("sens", sensMail), Compte: court("compte", 254)}
 	d.F.Avant, _ = strconv.ParseInt(v.Get("avant"), 10, 64)
-	if _, ok := periodesMail[d.F.Periode]; !ok {
-		d.F.Periode = "24h"
-	}
-	if !slices.ContainsFunc(etatsMail, func(e etatMail) bool { return e.Cle == d.F.Etat }) {
-		d.F.Etat = ""
-	}
-	if d.F.Sens != "recus" && d.F.Sens != "envoyes" {
-		d.F.Sens = ""
-	}
-	d.Periodes, d.Etats = []string{"1h", "24h", "7j"}, etatsMail
-	if d.R.Jours > 7 {
-		d.Periodes = append(d.Periodes, "30j")
-	}
 	d.Filtre = d.F.Texte+d.F.Etat+d.F.Sens+d.F.Compte != ""
-	duree := int64(periodesMail[d.F.Periode] / time.Second)
-	pas := duree / histoBarres
-	fin := (q.t.Unix()/60 + 1) * 60
-	debut := fin - duree
-	f := mailcow.Filtre{Debut: debut, Texte: d.F.Texte, Etat: d.F.Etat, Sens: d.F.Sens, Compte: d.F.Compte, Avant: d.F.Avant, Max: parPageMail}
+	fin = (q.t.Unix()/60 + 1) * 60
+	f = mailcow.Filtre{Debut: fin - 86400, Texte: d.F.Texte, Etat: d.F.Etat, Sens: d.F.Sens, Compte: d.F.Compte, Avant: d.F.Avant, Max: parPageMail}
+	for _, p := range periodesMail {
+		if p.Cle == "30j" && d.R.Jours <= 7 { // rien d'aussi vieux
+			break
+		}
+		if p.Cle == v.Get("periode") {
+			d.F.Periode, f.Debut = p.Cle, fin-p.Duree
+		}
+		debuts = append(debuts, fin-p.Duree)
+	}
+	return f, debuts, fin
+}
+
+func (c *Console) messagesMail(q *req, d *donneesMail) error {
+	ctx := q.r.Context()
+	f, debuts, fin := c.filtreMail(q, d)
+	debut, pas := f.Debut, (fin-f.Debut)/histoBarres
 	l, encore, err := c.opt.Mailcow.Lister(ctx, f)
 	if err != nil {
 		return err
 	}
 	for _, m := range l {
-		d.Lignes = append(d.Lignes, ligneMail{m, etatMailDe(m.Etat)})
+		d.Lignes = append(d.Lignes, ligneMailDe(m))
 	}
 	if encore {
 		d.Suite = d.lien("avant", strconv.FormatInt(l[len(l)-1].ID, 10))
 	}
-	par, tr, err := c.opt.Mailcow.Comptes(ctx, f, fin, pas)
+	n, err := c.opt.Mailcow.Compter(ctx, f, debuts, fin, pas)
 	if err != nil {
 		return err
 	}
-	for _, n := range par {
-		d.Total += n
+	d.Total, d.CSV = n.SurLaPeriode, "/mail.csv"+d.parametres("", "")
+	etats := groupeMail{"État", []choixMail{{etatMail{Nom: "tous les messages"}, n.TousEtats, d.lien("etat", ""), d.F.Etat == ""}}}
+	for i, e := range etatsMail {
+		if i < 5 || n.Etats[e.Cle] > 0 || d.F.Etat == e.Cle {
+			etats.Choix = append(etats.Choix, choixMail{e, n.Etats[e.Cle], d.lien("etat", e.Cle), d.F.Etat == e.Cle})
+		}
 	}
-	for _, e := range etatsMail[:5] {
-		d.Tuiles = append(d.Tuiles, tuileMail{e, par[e.Cle], d.lien("etat", e.Cle)})
+	sens := groupeMail{"Sens", []choixMail{{etatMail{Nom: "tous les sens"}, n.TousSens, d.lien("sens", ""), d.F.Sens == ""}}}
+	for _, e := range sensMail {
+		sens.Choix = append(sens.Choix, choixMail{e, n.Sens[e.Cle], d.lien("sens", e.Cle), d.F.Sens == e.Cle})
 	}
+	periodes := groupeMail{Nom: "Période"}
+	for i, x := range n.Durees {
+		p := periodesMail[i]
+		periodes.Choix = append(periodes.Choix, choixMail{etatMail{Nom: p.Nom}, x, d.lien("periode", p.Cle), d.F.Periode == p.Cle})
+	}
+	d.Groupes = []groupeMail{etats, sens, periodes}
+	if id, _ := strconv.ParseInt(q.r.URL.Query().Get("message"), 10, 64); id > 0 {
+		trouve, err := c.unMessage(q, d, id)
+		if err != nil {
+			return err
+		}
+		if trouve {
+			d.Ouvert, d.Panneau = id, true
+		}
+	}
+	tr := n.Tranches
 	compte := make([][3]int, histoBarres)
 	for i, x := range tr[:min(len(tr), histoBarres)] {
 		compte[i] = [3]int{x.Livres, x.Autres, x.Refuses}
@@ -286,30 +401,29 @@ func (c *Console) messagesMail(q *req, d *donneesMail) error {
 	return nil
 }
 
-// Tous : tuile qui retire le filtre d'état.
-func (d donneesMail) Tous() string { return d.lien("etat", "") }
+// Retour : la liste, sans le message ouvert.
+func (d donneesMail) Retour() string { return d.lien("", "") }
+
+// SansCompte : la liste, pour toutes les boîtes.
+func (d donneesMail) SansCompte() string { return d.lien("compte", "") }
 
 // LienCompte : ce qu'un compte a envoyé.
 func (d donneesMail) LienCompte(compte string) string {
 	return cheminMail + "?" + url.Values{"compte": {compte}}.Encode()
 }
 
-// pageMessage : GET /mail/message/{id}.
-func (c *Console) pageMessage(q *req) {
-	d, ok := c.baseMail(q)
-	if !ok {
-		return
+// unMessage remplit ce que le détail montre.
+func (c *Console) unMessage(q *req, d *donneesMail, id int64) (bool, error) {
+	ctx := q.r.Context()
+	m, err := c.opt.Mailcow.Un(ctx, id)
+	if err != nil || m == nil {
+		return false, err
 	}
-	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
-	m, err := c.opt.Mailcow.Un(q.r.Context(), id)
+	lignes, err := c.opt.Mailcow.Lignes(ctx, id)
 	if err != nil {
-		c.journal.Error("messagerie", "erreur", err)
+		return false, err
 	}
-	if m == nil {
-		http.NotFound(q.w, q.r)
-		return
-	}
-	d.Un = ligneMail{m, etatMailDe(m.Etat)}
+	d.Un, d.Bilan = ligneMailDe(m), bilanMailDe(q.l, m)
 	for _, x := range m.Dest {
 		e, connu := statutsMail[x.Statut]
 		if !connu {
@@ -317,10 +431,76 @@ func (c *Console) pageMessage(q *req) {
 		}
 		d.Dest = append(d.Dest, destMail{x, e})
 	}
+	for _, x := range lignes {
+		famille, _, _ := strings.Cut(x.Programme, "/")
+		d.Journal = append(d.Journal, journalMail{x, famille})
+		if !slices.Contains(d.Familles, famille) {
+			d.Familles = append(d.Familles, famille)
+		}
+	}
 	if m.Qid != "" {
 		d.LienLogs = "/logs?" + url.Values{"q": {`"` + m.Qid + `"`}, "periode": {"7j"}}.Encode()
 	}
+	return true, nil
+}
+
+// pageMessage : GET /mail/message/{id}. Demandé par le script : le détail
+// seul, pour la colonne de droite.
+func (c *Console) pageMessage(q *req) {
+	d, ok := c.baseMail(q)
+	if !ok {
+		return
+	}
+	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
+	trouve, err := c.unMessage(q, &d, id)
+	if err != nil {
+		c.journal.Error("messagerie", "erreur", err)
+	}
+	if !trouve {
+		http.NotFound(q.w, q.r)
+		return
+	}
+	if q.r.Header.Get("X-Requested-With") == "mirador" {
+		d.Panneau = true
+		q.w.Header().Set("Cache-Control", "no-store")
+		c.gab(q.l).executer(q.w, http.StatusOK, "mail-message-fragment", Page{D: d})
+		return
+	}
 	c.rendre(q, "mail-message", "Message", "mail", d)
+}
+
+// csvMail : GET /mail.csv, les messages de la page avec les mêmes filtres.
+func (c *Console) csvMail(q *req) {
+	d, ok := c.baseMail(q)
+	if !ok {
+		return
+	}
+	f, _, _ := c.filtreMail(q, &d)
+	f.Avant, f.Max = 0, maxCSVMail
+	l, _, err := c.opt.Mailcow.Lister(q.r.Context(), f)
+	if err != nil {
+		c.journal.Error("messagerie", "erreur", err)
+		http.Error(q.w, q.T("Erreur interne : voir les logs du serveur."), http.StatusInternalServerError)
+		return
+	}
+	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-messages.csv"`)
+	q.w.Header().Set("Cache-Control", "no-store")
+	w := csv.NewWriter(q.w)
+	_ = w.Write([]string{"date", "sens", "de", "a", "boites", "sujet", "etat", "score", "taille", "ip", "dossiers", "numero", "message_id"})
+	for _, m := range l {
+		x := ligneMailDe(m)
+		var vers, boites, dossiers []string
+		for _, r := range m.Dest {
+			vers, boites = append(vers, cmp.Or(r.Alias, r.Adresse)), append(boites, r.Adresse)
+			if r.Dossier != "" {
+				dossiers = append(dossiers, r.Dossier)
+			}
+		}
+		_ = w.Write([]string{time.Unix(m.T, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05"), q.T(x.S.Nom), csvSur(m.Expediteur), csvSur(strings.Join(vers, " ")), csvSur(strings.Join(boites, " ")),
+			csvSur(m.Sujet), q.T(x.E.Nom), strconv.FormatFloat(m.Score, 'f', 1, 64), strconv.FormatInt(m.Taille, 10), m.IP, csvSur(strings.Join(dossiers, " | ")), m.Qid, csvSur(m.MsgID)})
+	}
+	w.Flush()
 }
 
 // PageIP : la page « Adresse IP » sait montrer cette adresse.

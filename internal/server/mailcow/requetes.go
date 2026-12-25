@@ -4,6 +4,8 @@ package mailcow
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -13,7 +15,7 @@ type Filtre struct {
 	Debut, Fin int64  // s ; Fin 0 : maintenant
 	Texte      string // adresse, sujet, numéro, IP
 	Etat       string
-	Sens       string // recus, envoyes
+	Sens       string
 	Compte     string
 	Avant      int64 // identifiant : page suivante
 	Max        int
@@ -28,11 +30,8 @@ func (f Filtre) ou() (string, []any) {
 	if f.Etat != "" {
 		plus("etat = ?", f.Etat)
 	}
-	switch f.Sens {
-	case "recus":
-		plus("compte = ''")
-	case "envoyes":
-		plus("compte != ''")
+	if f.Sens != "" {
+		plus("sens = ?", f.Sens)
 	}
 	if f.Compte != "" {
 		plus("compte = ?", f.Compte)
@@ -40,7 +39,7 @@ func (f Filtre) ou() (string, []any) {
 	for _, mot := range strings.Fields(f.Texte) { // tous les mots
 		m := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.Trim(mot, "<>")) + "%"
 		plus(`(expediteur LIKE ? ESCAPE '\' OR sujet LIKE ? ESCAPE '\' OR msgid LIKE ? ESCAPE '\' OR qid LIKE ? ESCAPE '\' OR ip LIKE ? ESCAPE '\' OR compte LIKE ? ESCAPE '\'
-			OR EXISTS (SELECT 1 FROM destinataires WHERE message = id AND adresse LIKE ? ESCAPE '\'))`, m, m, m, m, m, m, m)
+			OR EXISTS (SELECT 1 FROM destinataires WHERE message = id AND (adresse LIKE ? ESCAPE '\' OR alias LIKE ? ESCAPE '\')))`, m, m, m, m, m, m, m, m)
 	}
 	return "WHERE " + strings.Join(ou, " AND "), args
 }
@@ -83,40 +82,93 @@ type Tranche struct {
 
 func (t Tranche) Total() int { return t.Livres + t.Autres + t.Refuses }
 
-// Comptes par état, et dans le temps (pas en secondes, tranches alignées sur
-// debut).
-func (s *Suivi) Comptes(ctx context.Context, f Filtre, fin, pas int64) (parEtat map[string]int, tr []Tranche, err error) {
-	f.Etat = ""
-	ou, args := f.ou()
-	parEtat = map[string]int{}
-	tr = make([]Tranche, max(1, (fin-f.Debut+pas-1)/pas))
-	for i := range tr {
-		tr[i].T = f.Debut + int64(i)*pas
+// Comptages : ce que chaque choix donnerait, les autres filtres gardés.
+type Comptages struct {
+	Etats, Sens                       map[string]int
+	Durees                            []int // une par durée demandée
+	TousEtats, TousSens, SurLaPeriode int
+	Tranches                          []Tranche // alignées sur le début du filtre
+}
+
+// Compter : durees : débuts des périodes proposées, de la plus courte à la
+// plus longue ; celle du filtre (f.Debut) en fait partie. Une seule lecture de
+// la base pour tous les nombres de la page.
+func (s *Suivi) Compter(ctx context.Context, f Filtre, durees []int64, fin, pas int64) (c Comptages, err error) {
+	c = Comptages{Etats: map[string]int{}, Sens: map[string]int{}, Durees: make([]int, len(durees)), Tranches: make([]Tranche, max(1, (fin-f.Debut+pas-1)/pas))}
+	for i := range c.Tranches {
+		c.Tranches[i].T = f.Debut + int64(i)*pas
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT (t - ?) / ?, etat, count(*) FROM messages `+ou+` GROUP BY 1, 2`, append([]any{f.Debut, pas}, args...)...) // #nosec G202 -- conditions écrites dans ce paquet, valeurs en paramètres
+	tout := f
+	tout.Etat, tout.Sens, tout.Debut = "", "", durees[len(durees)-1]
+	ou, args := tout.ou()
+	// Rang de la période la plus courte qui contient le message, puis tranche.
+	rang, debuts := "CASE", []any{}
+	for i, d := range durees {
+		rang += " WHEN t >= ? THEN " + strconv.Itoa(i)
+		debuts = append(debuts, d)
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+rang+` END, CASE WHEN t >= ? THEN (t - ?) / ? ELSE -1 END, etat, sens, count(*) FROM messages `+ou+` GROUP BY 1, 2, 3, 4`,
+		slices.Concat(debuts, []any{f.Debut, f.Debut, pas}, args)...) // #nosec G202 -- conditions écrites dans ce paquet, valeurs en paramètres
 	if err != nil {
-		return nil, nil, err
+		return c, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var i, n int
-		var etat string
-		if err := rows.Scan(&i, &etat, &n); err != nil {
-			return nil, nil, err
+		var rang, i, n int
+		var etat, sens string
+		if err := rows.Scan(&rang, &i, &etat, &sens, &n); err != nil {
+			return c, err
 		}
-		parEtat[etat] += n
-		if i >= 0 && i < len(tr) {
+		bonEtat, bonSens := f.Etat == "" || f.Etat == etat, f.Sens == "" || f.Sens == sens
+		if bonEtat && bonSens {
+			for j := rang; j < len(durees); j++ {
+				c.Durees[j] += n
+			}
+		}
+		if i < 0 { // hors de la période choisie
+			continue
+		}
+		if bonSens {
+			c.Etats[etat] += n
+			c.TousEtats += n
+		}
+		if bonEtat {
+			c.Sens[sens] += n
+			c.TousSens += n
+		}
+		if !bonEtat || !bonSens {
+			continue
+		}
+		c.SurLaPeriode += n
+		if i < len(c.Tranches) {
 			switch etat {
 			case Livre:
-				tr[i].Livres += n
+				c.Tranches[i].Livres += n
 			case Rejete, Echec:
-				tr[i].Refuses += n
+				c.Tranches[i].Refuses += n
 			default:
-				tr[i].Autres += n
+				c.Tranches[i].Autres += n
 			}
 		}
 	}
-	return parEtat, tr, rows.Err()
+	return c, rows.Err()
+}
+
+// Lignes de journal d'un message, dans l'ordre.
+func (s *Suivi) Lignes(ctx context.Context, id int64) (l []Ligne, err error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT t, programme, texte FROM lignes WHERE message = ? ORDER BY t, id LIMIT 500`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var x Ligne
+		if err := rows.Scan(&x.T, &x.Programme, &x.Texte); err != nil {
+			return nil, err
+		}
+		l = append(l, x)
+	}
+	return l, rows.Err()
 }
 
 // Envoi : ce qu'un compte a envoyé.

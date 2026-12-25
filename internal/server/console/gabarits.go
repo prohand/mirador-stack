@@ -417,6 +417,8 @@ func fonctionsFR() template.FuncMap {
 			return m, nil
 		},
 		"liste":     func(v ...string) []string { return v },
+		"enMs":      func(s int64) int64 { return s * 1000 },
+		"dateSec":   func(s int64) string { return time.Unix(s, 0).In(fuseau.Load()).Format("02/01/2006 15:04:05") },
 		"dansListe": func(s string, l []string) bool { return slices.Contains(l, s) },
 		// choixIcone : données du morceau « choix-icone » (éditeur).
 		"choixIcone": func(icone, teinte string, icones, teintes []string) map[string]any {

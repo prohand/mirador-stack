@@ -22,10 +22,11 @@ func mailDemo(t *testing.T, s *Serveur) {
 	now := time.Now().Unix()
 	r := rand.New(rand.NewPCG(3, 75))
 	type m = map[string]any
-	var postfix, rspamd, file, quarantaine []m
+	var postfix, rspamd, file, quarantaine, dovecot []m
 	ligne := func(q int64, f string, a ...any) {
-		postfix = append(postfix, m{"time": q, "program": "postfix/smtpd", "priority": "info", "message": fmt.Sprintf(f, a...)})
+		postfix = append(postfix, m{"time": q, "program": "postfix/" + programme(f), "priority": "info", "message": fmt.Sprintf(f, a...)})
 	}
+	dossiers := []string{"INBOX", "INBOX/Travail", "INBOX/Factures", "INBOX"}
 	boites := []string{"alice@example.org", "bob@example.org", "contact@example.org", "factures@example.net"}
 	dehors := []string{"marie@example.com", "lettre@boutique.example", "support@fournisseur.example", "no-reply@banque.example"}
 	sujets := []string{"Compte rendu de la réunion de jeudi", "Votre facture de décembre", "Re: devis pour le nouveau serveur", "Confirmation de commande", "Photos des vacances"}
@@ -40,6 +41,9 @@ func mailDemo(t *testing.T, s *Serveur) {
 			de, vers, compte, ip = boites[min(r.IntN(8), 3)], dehors[r.IntN(4)], "x", "203.0.113.4"
 			compte = de
 			ligne(q, "%s: client=box[%s], sasl_method=PLAIN, sasl_username=%s", qid, ip, compte)
+			if sorte < 2 { // d'une boîte à une autre
+				vers = boites[(slices.Index(boites, de)+1)%4]
+			}
 		case sorte < 9:
 			de, sujet, action, score, ip = fmt.Sprintf("promo%d@spam.example", i), pubs[r.IntN(3)], "reject", 15+r.Float64()*12, fmt.Sprintf("203.0.113.%d", 100+r.IntN(50))
 		case sorte < 11:
@@ -58,17 +62,27 @@ func mailDemo(t *testing.T, s *Serveur) {
 		}
 		ligne(q+1, "%s: from=<%s>, size=%d, nrcpt=1 (queue active)", qid, de, 2000+r.IntN(90000))
 		switch {
-		case compte != "" && i > 405:
+		case sorte >= 2 && compte != "" && i > 405:
 			raison := "connect to mx.example.com[198.51.100.25]:25: Connection timed out"
 			ligne(q+31, "%s: to=<%s>, relay=none, delay=30, delays=0/0/30/0, dsn=4.4.1, status=deferred (%s)", qid, vers, raison)
 			file = append(file, m{"queue_name": "deferred", "queue_id": qid, "arrival_time": q, "message_size": 4200, "sender": de, "recipients": []string{vers + " (" + raison + ")"}})
-		case compte != "" && i%37 == 0:
+		case sorte >= 2 && compte != "" && i%37 == 0:
 			ligne(q+2, "%s: to=<%s>, relay=mx.example.com[198.51.100.25]:25, delay=1.4, delays=0/0/1/0.4, dsn=5.1.1, status=bounced (host said: 550 5.1.1 User unknown)", qid, vers)
-		case compte != "":
+		case sorte >= 2 && compte != "":
 			ligne(q+2, "%s: to=<%s>, relay=mx.example.com[198.51.100.25]:25, delay=1.4, delays=0/0/1/0.4, dsn=2.0.0, status=sent (250 2.0.0 Ok)", qid, vers)
 		default:
-			ligne(q+2, "%s: to=<%s>, relay=dovecot[172.22.1.250]:24, delay=0.6, delays=0.5/0/0/0.1, dsn=2.0.0, status=sent (250 2.0.0 Saved)", qid, vers)
+			boite, origine := vers, ""
+			if vers == "contact@example.org" {
+				boite, origine = "alice@example.org", "orig_to=<contact@example.org>, "
+			}
+			ligne(q+2, "%s: to=<%s>, %srelay=dovecot[fd4d:6d61::11]:24, delay=0.6, delays=0.5/0/0/0.1, dsn=2.0.0, status=sent (250 2.0.0 <%s> Saved)", qid, boite, origine, boite)
+			dossier := dossiers[r.IntN(4)]
+			if action == "add header" {
+				dossier = "Junk"
+			}
+			dovecot = append(dovecot, m{"time": q + 2, "program": "dovecot", "priority": "info", "message": fmt.Sprintf("lmtp(%s)<%d><+Fux%d>: sieve: msgid=<%s>: fileinto action: stored mail into mailbox '%s'", boite, 700+i, i, id, dossier)})
 		}
+		ligne(q+2, "%s: removed", qid)
 	}
 	for i := range 90 {
 		ligne(now-86400+int64(i)*900, "NOQUEUE: reject: RCPT from unknown[203.0.113.%d]: 554 5.7.1 <x@example.org>: Recipient address rejected: Access denied; from=<a@spam.example> to=<x@example.org> proto=ESMTP helo=<x>", 160+r.IntN(6))
@@ -76,6 +90,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 	slices.SortStableFunc(postfix, func(a, b m) int { return int(a["time"].(int64) - b["time"].(int64)) })
 	slices.Reverse(postfix) // la plus récente d'abord
 	slices.Reverse(rspamd)
+	slices.Reverse(dovecot)
 	conteneurs := m{}
 	for _, n := range []string{"postfix", "dovecot", "rspamd", "clamd", "nginx", "php-fpm", "mysql", "redis", "sogo", "unbound", "netfilter", "acme"} {
 		conteneurs[n+"-mailcow"] = m{"container": n + "-mailcow", "state": "running", "started_at": time.Now().Add(-9 * 24 * time.Hour).Format(time.RFC3339), "image": "ghcr.io/mailcow/" + n + ":2026.11"}
@@ -96,6 +111,8 @@ func mailDemo(t *testing.T, s *Serveur) {
 		switch {
 		case strings.HasPrefix(chemin, "logs/postfix/"):
 			v = postfix
+		case strings.HasPrefix(chemin, "logs/dovecot/"):
+			v = dovecot
 		case strings.HasPrefix(chemin, "logs/rspamd-history/"):
 			v = rspamd
 		default:
@@ -122,4 +139,19 @@ func mailDemo(t *testing.T, s *Serveur) {
 		"example.org":{"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que dans mailcow"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"}},
 		"example.net":{"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle de mailcow : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"}},
 		"example.com":{"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés"}}}}`, now-3600))
+}
+
+// programme de Postfix qui écrit cette ligne.
+func programme(f string) string {
+	switch {
+	case strings.Contains(f, "message-id="), strings.Contains(f, "milter-reject"):
+		return "cleanup"
+	case strings.Contains(f, "from=<%s>, size"), strings.Contains(f, "removed"):
+		return "qmgr"
+	case strings.Contains(f, "relay=dovecot"):
+		return "lmtp"
+	case strings.Contains(f, "to=<"):
+		return "smtp"
+	}
+	return "smtpd"
 }

@@ -70,6 +70,26 @@ func TestLirePostfix(t *testing.T) {
 	}
 }
 
+func TestLireDovecot(t *testing.T) {
+	for m, v := range map[string]rangement{
+		"lmtp(a@example.org)<79690><+FuxMYy>: sieve: msgid=<x/pull/6@example.com>: fileinto action: stored mail into mailbox 'INBOX/Travail'": {"a@example.org", "x/pull/6@example.com", "INBOX/Travail"},
+		"lmtp(a@example.org)<1><b>: sieve: msgid=<x@y>: stored mail into mailbox 'INBOX'":                                                     {"a@example.org", "x@y", "INBOX"},
+		"lmtp(a@example.org)<1><b>: msgid=<x@y>: saved mail to Junk":                                                                          {"a@example.org", "x@y", "Junk"},
+		"lmtp(a@example.org)<1><b>: sieve: msgid=<x@y>: redirect action: forwarded to <z@example.net>":                                        {"a@example.org", "x@y", ""},
+		"imap(a@example.org)<1><b>: Logged out in=1 out=2":                                                                                    {},
+		"lmtp(1): Connect from 172.22.1.2":                                                                                                    {},
+	} {
+		if r, ok := lireDovecot(m); r != v || ok != (v.boite != "") {
+			t.Errorf("%s : %+v %v", m, r, ok)
+		}
+	}
+}
+
+func FuzzLireDovecot(f *testing.F) {
+	f.Add("lmtp(a)<1>: msgid=<x>: saved mail to B")
+	f.Fuzz(func(_ *testing.T, s string) { lireDovecot(s) })
+}
+
 func FuzzLirePostfix(f *testing.F) {
 	f.Add("4BCD12EF: to=<a>, relay=b, delay=1, status=sent (x)")
 	f.Add("NOQUEUE: reject: RCPT from [::1]:1: 5; from=<a>, to=<b>")
@@ -81,6 +101,7 @@ type faux struct {
 	mu       sync.Mutex
 	postfix  []map[string]any // la plus vieille d'abord
 	rspamd   []map[string]any
+	dovecot  []map[string]any
 	reponses map[string]string
 	demandes []string
 	cle      string
@@ -90,6 +111,12 @@ func (f *faux) ligne(t int64, m string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.postfix = append(f.postfix, map[string]any{"time": strconv.FormatInt(t, 10), "program": "postfix/x", "priority": "info", "message": m})
+}
+
+func (f *faux) rangement(t int64, m string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dovecot = append(f.dovecot, map[string]any{"time": strconv.FormatInt(t, 10), "program": "dovecot", "priority": "info", "message": m})
 }
 
 func (f *faux) analyse(t int64, id, de, vers, action string, score float64, compte string) {
@@ -125,6 +152,8 @@ func (f *faux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		renvoyer(f.postfix)
 	case strings.HasPrefix(chemin, "logs/rspamd-history/"):
 		renvoyer(f.rspamd)
+	case strings.HasPrefix(chemin, "logs/dovecot/"):
+		renvoyer(f.dovecot)
 	default:
 		if x, ok := f.reponses[chemin]; ok {
 			fmt.Fprint(w, x)
@@ -245,6 +274,10 @@ func TestSuivi(t *testing.T) {
 	f.analyse(T+2, "m1@example.com", "bob@example.com", "contact@example.org", "no action", 1.5, "unknown")
 	f.ligne(T+2, "AAAA11: from=<bob@example.com>, size=2000, nrcpt=1 (queue active)")
 	f.ligne(T+3, "AAAA11: to=<alice@example.org>, orig_to=<contact@example.org>, relay=dovecot[172.22.1.250]:24, delay=1, delays=1/0/0/0, dsn=2.0.0, status=sent (250 2.0.0 Saved)")
+	f.ligne(T+3, "AAAA11: removed")
+	f.rangement(T+2, "imap-login: Login: user=<alice@example.org>, method=PLAIN, rip=198.51.100.4, session=<x>")
+	f.rangement(T+3, "lmtp(alice@example.org)<796><+Fux/x>: sieve: msgid=<m1@example.com>: fileinto action: stored mail into mailbox 'INBOX/L'été'")
+	f.rangement(T+3, "lmtp(autre@example.org)<796><+Fux/x>: sieve: msgid=<m1@example.com>: stored mail into mailbox 'AILLEURS'")
 	// Refusé par Rspamd.
 	recu(10, "BBBB22", "m2@example.com")
 	f.analyse(T+11, "m2@example.com", "s@example.com", "alice@example.org", "reject", 22, "unknown")
@@ -291,9 +324,43 @@ reporte g@example.com>alice@example.org [FFFF66]`
 		t.Errorf("refus : %+v %d %v", refus, total, err)
 	}
 	m, _ := s.Un(ctx, 1)
-	if m == nil || m.Sujet != "Objet de m1@example.com" || m.Score != 1.5 || len(m.Symboles) != 1 || m.Dest[0].Relais != "dovecot[172.22.1.250]:24" || m.Compte != "" || m.IP != "192.0.2.25" || m.Taille != 2000 {
+	if m == nil || m.Sens != Recu || m.Dest[0].Alias != "contact@example.org" || m.Dest[0].Dossier != "INBOX/L'été" || m.Sujet != "Objet de m1@example.com" || m.Score != 1.5 || len(m.Symboles) != 1 || m.Dest[0].Relais != "dovecot[172.22.1.250]:24" || m.Compte != "" || m.IP != "192.0.2.25" || m.Taille != 2000 {
 		t.Errorf("détail : %+v", m)
 	}
+	lignes, err := s.Lignes(ctx, 1)
+	if err != nil || len(lignes) != 6 || lignes[0].Texte != "AAAA11: client=mx.example.com[192.0.2.25]" || lignes[4].Texte != "AAAA11: removed" || lignes[5].Programme != "dovecot" {
+		t.Errorf("lignes : %+v %v", lignes, err)
+	}
+	// D'une boîte à une autre ; script du réseau interne ; adresse imitée.
+	f.ligne(T+58, "ABCD01: client=box[198.51.100.4], sasl_method=PLAIN, sasl_username=alice@example.org")
+	f.ligne(T+58, "ABCD01: from=<alice@example.org>, size=900, nrcpt=1 (queue active)")
+	f.ligne(T+58, "ABCD01: to=<bob@example.org>, relay=dovecot[fd4d::11]:24, delay=1, delays=1/0/0/0, dsn=2.0.0, status=sent (250 Saved)")
+	for q, ip := range map[string]string{"ABCD02": "172.22.1.1", "ABCD03": "192.0.2.25"} {
+		f.ligne(T+59, q+": client=x["+ip+"]")
+		f.ligne(T+59, q+": from=<cron@example.org>, size=900, nrcpt=1 (queue active)")
+		f.ligne(T+59, q+": to=<x@example.net>, relay=none, delay=1, delays=1/0/0/0, dsn=4.0.0, status=deferred (x)")
+	}
+	f.mu.Lock()
+	neuves := slices.Clone(f.postfix[len(f.postfix)-9:])
+	f.mu.Unlock()
+	l := &lot{ctx: ctx, domaines: map[string]CleDKIM{"example.org": {}}, parQid: map[string]*Message{}}
+	if l.tx, err = s.DB.Begin(); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range neuves {
+		if e, ok := lirePostfix(x["message"].(string)); ok {
+			l.postfix(T+59, e)
+		}
+	}
+	for q, sens := range map[string]string{"ABCD01": Interne, "ABCD02": Envoye, "ABCD03": Recu} {
+		if got := l.parQid[q].sens(l.domaines); got != sens {
+			t.Errorf("sens %s : %s, voulu %s", q, got, sens)
+		}
+	}
+	_ = l.tx.Rollback()
+	f.mu.Lock()
+	f.postfix = f.postfix[:len(f.postfix)-9]
+	f.mu.Unlock()
 	// Même seconde que la dernière ligne lue ; livré après l'attente ; analyse
 	// lue avant la ligne de Postfix ; numéro de file resservi.
 	f.ligne(T+60, "CCCC33: to=<y@example.net>, relay=mx[192.0.2.9]:25, delay=40, delays=1/0/0/1, dsn=2.0.0, status=sent (250 ok)")
@@ -307,16 +374,22 @@ reporte g@example.com>alice@example.org [FFFF66]`
 	f.ligne(T+4001, "AAAB77: message-id=<m7@example.com>")
 	f.ligne(T+4002, "AAAA11: to=<alice@example.org>, relay=dovecot, delay=1, delays=1/0/0/0, dsn=2.0.0, status=sent (250 Saved)")
 	tour(4 * time.Minute)
-	voulu("envoyé", resume(t, s, Filtre{Sens: "envoyes"}), "livre alice@example.org>x@example.net sent,y@example.net sent [CCCC33]")
+	voulu("envoyé", resume(t, s, Filtre{Sens: Envoye}), "livre alice@example.org>x@example.net sent,y@example.net sent [CCCC33]")
 	voulu("numéro resservi", resume(t, s, Filtre{Debut: T + 3999}), "livre >alice@example.org sent [AAAA11]\nencours > [AAAB77]") // trop loin de l'analyse (plus de 15 min)
 	voulu("recherche", resume(t, s, Filtre{Texte: "objet M3"}), "livre alice@example.org>x@example.net sent,y@example.net sent [CCCC33]")
 	voulu("destinataire", resume(t, s, Filtre{Texte: "y@example.net"}), "livre alice@example.org>x@example.net sent,y@example.net sent [CCCC33]")
 	voulu("signe %", resume(t, s, Filtre{Texte: "%"}), "")
 	voulu("état", resume(t, s, Filtre{Etat: Rejete}), "rejete s@example.com>alice@example.org [BBBB22]")
 	voulu("page", resume(t, s, Filtre{Max: 1}), "encours > [AAAB77]\n…")
-	etats, tr, err := s.Comptes(ctx, Filtre{Debut: T}, T+7200, 3600)
-	if err != nil || len(tr) != 2 || etats[Livre] != 3 || tr[0].Livres != 2 || tr[0].Refuses != 1 || tr[1].Livres != 1 {
-		t.Errorf("comptes : %v %+v %v", etats, tr, err)
+	voulu("alias", resume(t, s, Filtre{Texte: "contact@example.org"}), "livre bob@example.com>alice@example.org sent [AAAA11]")
+	c, err := s.Compter(ctx, Filtre{Debut: T}, []int64{T + 3600, T, T - 9999}, T+7200, 3600)
+	if tr := c.Tranches; err != nil || len(tr) != 2 || c.Etats[Livre] != 3 || tr[0].Livres != 2 || tr[0].Refuses != 1 || tr[1].Livres != 1 ||
+		c.TousEtats != 8 || c.TousSens != 8 || c.SurLaPeriode != 8 || c.Sens[Envoye] != 1 || !slices.Equal(c.Durees, []int{2, 8, 8}) {
+		t.Errorf("comptes : %+v %v", c, err)
+	}
+	c, err = s.Compter(ctx, Filtre{Debut: T, Etat: Livre, Sens: Envoye}, []int64{T + 3600, T}, T+7200, 3600)
+	if err != nil || c.TousEtats != 1 || c.TousSens != 3 || c.Sens[Recu] != 2 || c.SurLaPeriode != 1 || !slices.Equal(c.Durees, []int{0, 1}) {
+		t.Errorf("comptes filtrés : %+v %v", c, err)
 	}
 	envois, err := s.Envois(ctx, t0, 10)
 	if err != nil || len(envois) != 1 || envois[0].Compte != "alice@example.org" || envois[0].Dest != 2 {
@@ -341,6 +414,9 @@ reporte g@example.com>alice@example.org [FFFF66]`
 	var n int
 	if err := s.DB.QueryRow(`SELECT count(*) FROM destinataires`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("destinataires gardés : %d %v", n, err)
+	}
+	if err := s.DB.QueryRow(`SELECT count(*) FROM lignes WHERE message NOT IN (SELECT id FROM messages)`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("lignes orphelines : %d %v", n, err)
 	}
 	regler(Reglage{})
 	tour(5 * time.Minute)

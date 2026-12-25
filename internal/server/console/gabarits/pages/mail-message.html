@@ -1,20 +1,4 @@
-{{define "contenu"}}{{$d := .D}}{{$m := $d.Un}}
-<div class="titre-page titre-court"><h1>{{if $m.Sujet}}{{$m.Sujet}}{{else}}{{t "Message"}}{{end}}</h1><span class="pastille {{$m.E.Classe}}">{{t $m.E.Nom}}</span></div>
-<section class="carte"><h2>{{t "Le message"}}</h2>
-<dl class="mail-fiche"><dt>{{t "Quand"}}</dt><dd>{{dateS $m.T}}</dd>
-<dt>{{t "De"}}</dt><dd>{{if $m.Expediteur}}{{$m.Expediteur}}{{else}}<span class="doux">{{t "avis automatique"}}</span>{{end}}</dd>
-{{with $m.Compte}}<dt>{{t "Envoyé par la boîte"}}</dt><dd><a href="{{$d.LienCompte .}}">{{.}}</a></dd>{{end}}
-{{with $m.IP}}<dt>{{t "Venu de l'adresse"}}</dt><dd>{{if $d.PageIP .}}<a href="/address?ip={{.}}"><code>{{.}}</code></a>{{else}}<code>{{.}}</code>{{end}}</dd>{{end}}
-{{if $m.Taille}}<dt>{{t "Taille"}}</dt><dd>{{taille $m.Taille}}</dd>{{end}}
-{{with $m.Raison}}<dt>{{t "Réponse donnée"}}</dt><dd>{{.}}</dd>{{end}}
-{{with $m.Qid}}<dt>{{t "Numéro dans la file"}}</dt><dd><code>{{.}}</code></dd>{{end}}
-{{with $m.MsgID}}<dt>{{t "Message-ID"}}</dt><dd><code>{{.}}</code></dd>{{end}}</dl>
-{{with $d.LienLogs}}<p class="ligne"><a class="bouton secondaire" href="{{.}}">{{t "Chercher dans les logs"}}</a></p>{{end}}</section>
-<section class="carte"><h2>{{t "Destinataires"}}</h2>
-{{if $d.Dest}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Adresse"}}</th><th>{{t "Serveur"}}</th><th>{{t "Réponse"}}</th><th class="nombre">{{t "Délai"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
-{{range $d.Dest}}<tr><td class="mail-adresse">{{.Adresse}}</td><td class="cyber-chemin{{if not .Relais}} cyber-rien{{end}}"><small>{{.Relais}}</small></td><td class="cyber-chemin{{if not .Reponse}} cyber-rien{{end}}"><small>{{.Reponse}}</small></td><td class="nombre{{if not .Statut}} cyber-rien{{end}}">{{if .Statut}}{{printf "%.1f" .Delai}} s{{end}}</td><td>{{if .Statut}}<span class="pastille {{.E.Classe}}">{{t .E.Nom}}</span>{{else}}<span class="doux">–</span>{{end}}</td></tr>
-{{end}}</tbody></table></div>{{if ge (len $d.Dest) 100}}<p class="aide"><small>{{t "Cent destinataires au plus sont gardés par message."}}</small></p>{{end}}{{else}}<p class="vide">{{t "Pas encore connu."}}</p>{{end}}</section>
-{{if $m.Action}}<section class="carte"><h2>{{t "Filtre antispam"}}</h2>
-<p>{{t "Score"}} <b>{{printf "%.1f" $m.Score}}</b>{{if $m.Seuil}} <small class="doux">/ {{printf "%.0f" $m.Seuil}}</small>{{end}} · {{if eq $m.Action "no action"}}{{t "laissé passer"}}{{else if eq $m.Action "add header"}}{{t "rangé dans les indésirables"}}{{else if eq $m.Action "rewrite subject"}}{{t "sujet marqué"}}{{else if eq $m.Action "reject"}}{{t "refusé"}}{{else if eq $m.Action "greylist" "soft reject"}}{{t "remis à plus tard"}}{{else}}{{$m.Action}}{{end}}</p>
-{{with $m.Symboles}}<ul class="mail-symboles">{{range .}}<li><code>{{.Nom}}</code> <b class="{{if gt .Score 0.0}}texte-erreur{{else}}texte-ok{{end}}">{{printf "%+.1f" .Score}}</b></li>{{end}}</ul><p class="aide"><small>{{t "Les raisons qui comptent le plus : un nombre positif pousse vers le spam, un négatif rassure."}}</small></p>{{end}}</section>{{end}}
+{{define "contenu"}}{{$m := .D.Un}}
+<div class="titre-page titre-court"><h1>{{if $m.Sujet}}{{$m.Sujet}}{{else}}{{t "Message"}}{{end}}</h1></div>
+<div class="mail-detail">{{template "mail-detail" .}}</div>
 {{end}}

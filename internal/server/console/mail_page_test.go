@@ -4,6 +4,7 @@ package console
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -92,8 +93,12 @@ func TestPageMail(t *testing.T) {
 	if err := s.Tour(t.Context(), b.h.maintenant(), true); err != nil {
 		t.Fatal(err)
 	}
-	pageContient(t, page("/mail"), []string{"pub@example.com", "&lt;script&gt;gagné", "alice@example.org", "x@example.net", "18.5", "refusé", "en attente", "mail-histo"}, []string{"<script>gagné"})
-	pageContient(t, page("/mail?sens=envoyes"), []string{"x@example.net"}, []string{"pub@example.com"})
+	pageContient(t, page("/mail"), []string{"pub@example.com", "&lt;script&gt;gagné", "alice@example.org", "x@example.net", "18.5", "refusé", "en attente", "mail-histo", `data-message="1"`, "Choisir un message", `href="/mail.csv"`}, []string{"<script>gagné"})
+	pageContient(t, page("/mail?sens=envoye"), []string{"x@example.net"}, []string{"pub@example.com"})
+	_, csv, _ := b.get(c, "/mail.csv?etat=rejete")
+	pageContient(t, csv, []string{"date,sens,de,a", "pub@example.com", "<script>gagné", "18.5"}, []string{"x@example.net"})
+	pageContient(t, page("/mail?message=2&etat=rejete"), []string{`class="mail-colonnes ouverte"`, `class="mail-titre"`, `aria-current="true"><b class="mail-de">`}, []string{"Choisir un message", "<script>gagné"})
+	pageContient(t, page("/mail?message=99"), []string{"Choisir un message"}, nil)
 	pageContient(t, page("/mail?q=rien"), []string{"Aucun message avec ces filtres"}, []string{"pub@example.com"})
 	pageContient(t, page("/mail?vue=file"), []string{"délai dépassé", "x@example.net"}, nil)
 	pageContient(t, page("/mail?vue=quarantaine"), []string{"Colis", "virus", srv.URL + "/quarantine"}, nil)
@@ -108,9 +113,18 @@ func TestPageMail(t *testing.T) {
 			pageContient(t, x, []string{"&lt;script&gt;gagné", "m1@example.com", `href="/address?ip=203.0.113.25"`}, []string{"<script>gagné"})
 		} else {
 			trouve++
-			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte"}, []string{"<b>délai"})
+			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, mailcow réessaie seul", "BBBB22: client=box[203.0.113.4]"}, []string{"<b>délai"})
 		}
 	}
+	r, _ := http.NewRequest(http.MethodGet, b.srv.URL+"/mail/message/2", nil)
+	r.Header.Set("X-Requested-With", "mirador")
+	rep, err := c.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	brut, _ := io.ReadAll(rep.Body)
+	_ = rep.Body.Close()
+	pageContient(t, string(brut), []string{`class="mail-titre"`, `class="mail-bilan erreur"`, "&lt;script&gt;gagné"}, []string{"<html", "<script>"})
 	if code, _, _ := b.get(c, "/mail/message/99"); trouve != 2 || code != http.StatusNotFound {
 		t.Error("messages", trouve, code)
 	}
@@ -130,7 +144,7 @@ func TestPageMail(t *testing.T) {
 	}
 	// Réservée aux administrateurs.
 	lecteur := b.connecterLecture(t)
-	for _, u := range []string{"/mail", "/mail/message/1"} {
+	for _, u := range []string{"/mail", "/mail/message/1", "/mail.csv"} {
 		if code, _, _ := b.get(lecteur, u); code != http.StatusForbidden {
 			t.Errorf("%s ouverte à un compte lecture : %d", u, code)
 		}

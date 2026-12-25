@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"hash/fnv"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,9 +33,10 @@ CREATE TABLE IF NOT EXISTS messages (
 	action     TEXT    NOT NULL DEFAULT '',  -- vide : pas vu par Rspamd
 	symboles   TEXT    NOT NULL DEFAULT '',  -- JSON
 	raison     TEXT    NOT NULL DEFAULT '',
-	etat       TEXT    NOT NULL
+	etat       TEXT    NOT NULL,
+	sens       TEXT    NOT NULL DEFAULT 'recu'
 );
-CREATE INDEX IF NOT EXISTS messages_t ON messages(t, etat, compte);
+CREATE INDEX IF NOT EXISTS messages_t ON messages(t, etat, sens, compte);
 CREATE INDEX IF NOT EXISTS messages_qid ON messages(qid) WHERE qid != '';
 CREATE INDEX IF NOT EXISTS messages_msgid ON messages(msgid) WHERE msgid != '';
 CREATE TABLE IF NOT EXISTS destinataires (
@@ -45,8 +47,18 @@ CREATE TABLE IF NOT EXISTS destinataires (
 	reponse TEXT    NOT NULL DEFAULT '',
 	delai   REAL    NOT NULL DEFAULT 0,
 	t       INTEGER NOT NULL,
+	alias   TEXT    NOT NULL DEFAULT '',     -- adresse écrite par l'expéditeur
+	dossier TEXT    NOT NULL DEFAULT '',     -- où la boîte l'a rangé
 	PRIMARY KEY (message, adresse)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS lignes (            -- journaux d'un message
+	id        INTEGER PRIMARY KEY,
+	message   INTEGER NOT NULL,
+	t         INTEGER NOT NULL,
+	programme TEXT    NOT NULL,
+	texte     TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS lignes_message ON lignes(message);
 CREATE TABLE IF NOT EXISTS refus (             -- refusés avant lecture
 	jour       INTEGER NOT NULL,
 	ip         TEXT    NOT NULL,
@@ -65,6 +77,9 @@ const (
 	maxRefus    = 20_000
 	maxDest     = 100 // destinataires gardés par message
 	maxSymboles = 12
+	maxLignes   = 300_000 // lignes de journal, 7 jours au plus
+	parMessage  = 200     // par message et par lecture
+	joursLignes = 7
 	rapproche   = 15 * 60 // s : lignes d'un même message
 )
 
@@ -82,6 +97,13 @@ const (
 // Etats : dans l'ordre des filtres.
 var Etats = []string{Livre, Spam, Attente, Echec, Rejete, Reporte, EnCours}
 
+// Sens d'un message.
+const (
+	Recu    = "recu"
+	Envoye  = "envoye"
+	Interne = "interne" // d'une de vos boîtes à une autre
+)
+
 // Symbole : règle de Rspamd qui a compté.
 type Symbole struct {
 	Nom   string  `json:"n"`
@@ -93,6 +115,13 @@ type Destinataire struct {
 	Adresse, Statut, Relais, Reponse string
 	Delai                            float64
 	T                                int64
+	Alias, Dossier                   string
+}
+
+// Ligne de journal d'un message.
+type Ligne struct {
+	T                int64
+	Programme, Texte string
 }
 
 // Message : tout ce qu'on sait de lui, sauf son contenu.
@@ -102,11 +131,13 @@ type Message struct {
 	Qid, MsgID, Expediteur, Sujet, IP, Compte string
 	Taille                                    int64
 	Score, Seuil                              float64
-	Action, Raison, Etat                      string
+	Action, Raison, Etat, Sens                string
 	Symboles                                  []Symbole
 	Dest                                      []Destinataire
 
 	supprime bool
+	lignes   []Ligne // pas encore écrites
+	absorbe  []int64 // messages fondus dans celui-ci
 }
 
 func (m *Message) dest(adresse string, t int64) *Destinataire {
@@ -149,6 +180,31 @@ func (m *Message) etat() string {
 		return Reporte
 	}
 	return EnCours
+}
+
+func domaine(adresse string) string {
+	return strings.ToLower(adresse[strings.LastIndexByte(adresse, '@')+1:])
+}
+
+// sens : domaines : ceux de mailcow. Un expéditeur sans connexion n'est des
+// vôtres que s'il vient du réseau interne : sinon, n'importe qui peut écrire
+// votre adresse.
+func (m *Message) sens(domaines map[string]CleDKIM) string {
+	if m.Compte == "" {
+		ip, err := netip.ParseAddr(m.IP)
+		if _, nous := domaines[domaine(m.Expediteur)]; !nous || err != nil || !ip.IsPrivate() && !ip.IsLoopback() {
+			return Recu
+		}
+	}
+	for _, d := range m.Dest {
+		if _, nous := domaines[domaine(d.Adresse)]; !nous && !strings.HasPrefix(d.Relais, "dovecot") {
+			return Envoye
+		}
+	}
+	if len(m.Dest) == 0 {
+		return Envoye
+	}
+	return Interne
 }
 
 // analyse : une ligne de /get/logs/rspamd-history.
@@ -238,12 +294,13 @@ type lot struct {
 	ctx       context.Context
 	tx        *sql.Tx
 	sansSujet bool
+	domaines  map[string]CleDKIM
 	parQid    map[string]*Message
 	touches   []*Message
 	err       error
 }
 
-const colonnes = `id, t, qid, msgid, expediteur, sujet, taille, ip, compte, score, seuil, action, symboles, raison, etat`
+const colonnes = `id, t, qid, msgid, expediteur, sujet, taille, ip, compte, score, seuil, action, symboles, raison, etat, sens`
 
 type lecteurSQL interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
@@ -257,7 +314,7 @@ func lireMessages(ctx context.Context, q lecteurSQL, suite string, args ...any) 
 	defer rows.Close()
 	for rows.Next() {
 		m, sym := &Message{}, ""
-		if err := rows.Scan(&m.ID, &m.T, &m.Qid, &m.MsgID, &m.Expediteur, &m.Sujet, &m.Taille, &m.IP, &m.Compte, &m.Score, &m.Seuil, &m.Action, &sym, &m.Raison, &m.Etat); err != nil {
+		if err := rows.Scan(&m.ID, &m.T, &m.Qid, &m.MsgID, &m.Expediteur, &m.Sujet, &m.Taille, &m.IP, &m.Compte, &m.Score, &m.Seuil, &m.Action, &sym, &m.Raison, &m.Etat, &m.Sens); err != nil {
 			return nil, err
 		}
 		if sym != "" {
@@ -269,14 +326,14 @@ func lireMessages(ctx context.Context, q lecteurSQL, suite string, args ...any) 
 }
 
 func lireDest(ctx context.Context, q lecteurSQL, m *Message) error {
-	rows, err := q.QueryContext(ctx, `SELECT adresse, statut, relais, reponse, delai, t FROM destinataires WHERE message = ? ORDER BY adresse`, m.ID)
+	rows, err := q.QueryContext(ctx, `SELECT adresse, statut, relais, reponse, delai, t, alias, dossier FROM destinataires WHERE message = ? ORDER BY adresse`, m.ID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var d Destinataire
-		if err := rows.Scan(&d.Adresse, &d.Statut, &d.Relais, &d.Reponse, &d.Delai, &d.T); err != nil {
+		if err := rows.Scan(&d.Adresse, &d.Statut, &d.Relais, &d.Reponse, &d.Delai, &d.T, &d.Alias, &d.Dossier); err != nil {
 			return err
 		}
 		m.Dest = append(m.Dest, d)
@@ -404,6 +461,9 @@ func (l *lot) postfix(t int64, e evenement) {
 			m.Dest = slices.DeleteFunc(m.Dest, func(d Destinataire) bool { return d.Statut == "" && strings.EqualFold(d.Adresse, e.alias) })
 		}
 		if d := m.dest(e.vers, t); d != nil {
+			if d.Alias == "" && !strings.EqualFold(e.alias, e.vers) {
+				d.Alias = nettoyer(e.alias, 254)
+			}
 			d.Statut, d.Relais, d.Reponse, d.Delai, d.T = e.statut, nettoyer(e.relais, 200), nettoyer(e.reponse, 400), e.delai, t
 		}
 	case evRejet:
@@ -453,7 +513,63 @@ func (m *Message) fusionner(a *Message) {
 	for _, d := range a.Dest {
 		m.dest(d.Adresse, d.T)
 	}
+	m.lignes = append(m.lignes, a.lignes...)
+	if a.ID != 0 {
+		m.absorbe = append(m.absorbe, a.ID)
+	}
 	a.supprime = true
+}
+
+// garder : la ligne telle quelle, pour la page du message.
+func (l *lot) garder(x ligneLog) {
+	c := reQid.FindStringSubmatch(x.Message)
+	if c == nil || !strings.ContainsAny(c[1], "0123456789") || l.sansSujet && strings.Contains(strings.ToLower(x.Message), "header subject") {
+		return
+	}
+	if m := l.connu(c[1], int64(x.T)); m != nil {
+		m.garder(x)
+	}
+}
+
+func (m *Message) garder(x ligneLog) {
+	if !m.supprime && len(m.lignes) < parMessage {
+		m.lignes = append(m.lignes, Ligne{int64(x.T), nettoyer(x.Programme, 40), nettoyer(x.Message, 800)})
+	}
+}
+
+// dovecot : ce que la boîte a fait du message. Le même Message-ID peut servir
+// plusieurs fois (liste de diffusion) : la boîte doit être la bonne.
+func (l *lot) dovecot(x ligneLog) {
+	r, ok := lireDovecot(x.Message)
+	if !ok {
+		return
+	}
+	t, id := int64(x.T), nettoyer(r.msgid, 300)
+	pour := func(m *Message) *Destinataire {
+		for i := range m.Dest {
+			if strings.EqualFold(m.Dest[i].Adresse, r.boite) {
+				return &m.Dest[i]
+			}
+		}
+		return nil
+	}
+	var m *Message
+	for _, y := range slices.Backward(l.touches) {
+		if !y.supprime && y.Qid != "" && y.MsgID == id && pour(y) != nil {
+			m = y
+			break
+		}
+	}
+	if m == nil {
+		if m = l.charger(`WHERE qid != '' AND msgid = ? AND t > ? AND EXISTS (SELECT 1 FROM destinataires WHERE message = id AND adresse = ? COLLATE NOCASE)
+			ORDER BY t DESC LIMIT 1`, id, t-10*86400, nettoyer(r.boite, 254)); m == nil {
+			return
+		}
+	}
+	if d := pour(m); d != nil && r.dossier != "" {
+		d.Dossier = nettoyer(r.dossier, 200)
+	}
+	m.garder(x)
 }
 
 // rspamd : applique une analyse.
@@ -508,6 +624,8 @@ func (l *lot) finir() error {
 	if l.err != nil {
 		return l.err
 	}
+	// Fondus en dernier : leurs lignes passent d'abord à celui qui les garde.
+	slices.SortStableFunc(l.touches, func(a, b *Message) int { return rangSupprime(a) - rangSupprime(b) })
 	for _, m := range l.touches {
 		if m.supprime {
 			if m.ID != 0 {
@@ -529,8 +647,8 @@ func (l *lot) finir() error {
 		if m.ID != 0 {
 			id = m.ID
 		}
-		r, err := l.tx.ExecContext(l.ctx, `INSERT OR REPLACE INTO messages(`+colonnes+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, m.T, m.Qid, m.MsgID, m.Expediteur, m.Sujet, m.Taille, m.IP, m.Compte, m.Score, m.Seuil, m.Action, sym, m.Raison, m.etat())
+		r, err := l.tx.ExecContext(l.ctx, `INSERT OR REPLACE INTO messages(`+colonnes+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, m.T, m.Qid, m.MsgID, m.Expediteur, m.Sujet, m.Taille, m.IP, m.Compte, m.Score, m.Seuil, m.Action, sym, m.Raison, m.etat(), m.sens(l.domaines))
 		if err != nil {
 			return err
 		}
@@ -542,8 +660,18 @@ func (l *lot) finir() error {
 			return err
 		}
 		for _, d := range m.Dest {
-			if _, err := l.tx.ExecContext(l.ctx, `INSERT INTO destinataires(message, adresse, statut, relais, reponse, delai, t) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				m.ID, d.Adresse, d.Statut, d.Relais, d.Reponse, d.Delai, d.T); err != nil {
+			if _, err := l.tx.ExecContext(l.ctx, `INSERT INTO destinataires(message, adresse, statut, relais, reponse, delai, t, alias, dossier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				m.ID, d.Adresse, d.Statut, d.Relais, d.Reponse, d.Delai, d.T, d.Alias, d.Dossier); err != nil {
+				return err
+			}
+		}
+		for _, id := range m.absorbe {
+			if _, err := l.tx.ExecContext(l.ctx, `UPDATE lignes SET message = ? WHERE message = ?`, m.ID, id); err != nil {
+				return err
+			}
+		}
+		for _, x := range m.lignes {
+			if _, err := l.tx.ExecContext(l.ctx, `INSERT INTO lignes(message, t, programme, texte) VALUES (?, ?, ?, ?)`, m.ID, x.T, x.Programme, x.Texte); err != nil {
 				return err
 			}
 		}
@@ -551,17 +679,30 @@ func (l *lot) finir() error {
 	return nil
 }
 
-func (l *lot) effacer(id int64) error {
-	_, err := l.tx.ExecContext(l.ctx, `DELETE FROM destinataires WHERE message = ?`, id)
-	if err == nil {
-		_, err = l.tx.ExecContext(l.ctx, `DELETE FROM messages WHERE id = ?`, id)
+func rangSupprime(m *Message) int {
+	if m.supprime {
+		return 1
 	}
-	return err
+	return 0
 }
 
-// ecrire : lignes de Postfix puis analyses de Rspamd, reçues de la plus
-// récente à la plus vieille.
-func ecrire(ctx context.Context, db *sql.DB, lignes []ligneLog, analyses []analyse, sansSujet bool) error {
+func (l *lot) effacer(id int64) error {
+	for _, r := range []string{`DELETE FROM destinataires WHERE message = ?`, `DELETE FROM lignes WHERE message = ?`, `DELETE FROM messages WHERE id = ?`} {
+		if _, err := l.tx.ExecContext(l.ctx, r, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// lecture : lignes reçues, de la plus récente à la plus vieille.
+type lecture struct {
+	postfix, dovecot []ligneLog
+	rspamd           []analyse
+}
+
+// ecrire : Postfix, puis Rspamd, puis Dovecot.
+func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaines map[string]CleDKIM) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -575,24 +716,34 @@ func ecrire(ctx context.Context, db *sql.DB, lignes []ligneLog, analyses []analy
 	if err != nil {
 		return err
 	}
-	l := &lot{ctx: ctx, tx: tx, sansSujet: sansSujet, parQid: map[string]*Message{}}
-	for _, x := range slices.Backward(lignes) {
+	cd, err := lireCurseur(ctx, tx, "dovecot")
+	if err != nil {
+		return err
+	}
+	l := &lot{ctx: ctx, tx: tx, sansSujet: sansSujet, domaines: domaines, parQid: map[string]*Message{}}
+	for _, x := range slices.Backward(lu.postfix) {
 		if !cp.prendre(int64(x.T), empreinte(x.Programme, x.Message)) {
 			continue
 		}
 		if e, ok := lirePostfix(x.Message); ok {
 			l.postfix(int64(x.T), e)
 		}
+		l.garder(x)
 	}
-	for _, a := range slices.Backward(analyses) {
+	for _, a := range slices.Backward(lu.rspamd) {
 		if cr.prendre(int64(a.T), empreinte(a.MsgID, a.De, a.IP, strings.Join(a.Vers, ","), strconv.FormatFloat(float64(a.Score), 'g', -1, 64))) {
 			l.rspamd(a)
+		}
+	}
+	for _, x := range slices.Backward(lu.dovecot) {
+		if cd.prendre(int64(x.T), empreinte(x.Programme, x.Message)) {
+			l.dovecot(x)
 		}
 	}
 	if err := l.finir(); err != nil {
 		return err
 	}
-	for cle, c := range map[string]curseur{"postfix": cp, "rspamd": cr} {
+	for cle, c := range map[string]curseur{"postfix": cp, "rspamd": cr, "dovecot": cd} {
 		b, err := json.Marshal(c)
 		if err != nil {
 			return err
@@ -614,6 +765,9 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 		{`DELETE FROM messages WHERE t < ?`, avant},
 		{`DELETE FROM messages WHERE id <= (SELECT coalesce(max(id), 0) FROM messages) - ?`, maxMessages},
 		{`DELETE FROM destinataires WHERE message NOT IN (SELECT id FROM messages) AND ? != 0`, 1},
+		{`DELETE FROM lignes WHERE t < ?`, max(avant, t.AddDate(0, 0, -joursLignes).Unix())},
+		{`DELETE FROM lignes WHERE id <= (SELECT coalesce(max(id), 0) FROM lignes) - ?`, maxLignes},
+		{`DELETE FROM lignes WHERE message NOT IN (SELECT id FROM messages) AND ? != 0`, 1},
 		{`DELETE FROM refus WHERE dernier < ?`, avant},
 		{`DELETE FROM refus WHERE (jour, ip, motif) IN (SELECT jour, ip, motif FROM refus ORDER BY dernier DESC LIMIT -1 OFFSET ?)`, maxRefus},
 	} {
@@ -626,6 +780,6 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 
 // vider : serveur retiré ou changé.
 func vider(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM destinataires; DELETE FROM refus; DELETE FROM lecture`)
+	_, err := db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM destinataires; DELETE FROM lignes; DELETE FROM refus; DELETE FROM lecture`)
 	return err
 }
