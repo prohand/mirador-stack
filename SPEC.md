@@ -22747,7 +22747,7 @@ toutes les autres entrées.
   `BenchmarkFiltreExclure` ; 392 vues (sept apparences, jour et nuit, 360 à 1400 px) sans
   débordement.
 
-## 342. Téléphone : haut des pages plus court (retour du 25/12) **[À valider]**
+## 342. Téléphone : haut des pages plus court (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** (28 pages regardées à 390 px) : un grand bouton « + Ajouter » sous le
   titre, des pastilles sur deux à quatre lignes, des filtres avant les alertes.
@@ -22766,7 +22766,7 @@ toutes les autres entrées.
 - **Coût** : aucun. **Menaces** : inchangées (mêmes formulaires, mêmes contrôles).
 - **Tests** : `TestTelephone342` ; sept apparences, jour et nuit, 360 à 1400 px.
 
-## 343. Alerte : connexion SSH réussie après beaucoup d'échecs (retour du 25/12) **[À valider]**
+## 343. Alerte : connexion SSH réussie après beaucoup d'échecs (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** : les échecs SSH étaient comptés, les connexions réussies aussi, mais rien
   ne reliait les deux. Dix échecs puis une réussite, c'est peut-être un mot de passe trouvé.
@@ -22778,7 +22778,7 @@ toutes les autres entrées.
   fausse alerte. Une adresse protégée (« Adresses SSH connues ») ne sonne pas.
 - **Tests** : `TestEchecsSSH`, `TestSSHCestMoi`, tests de `flotte/ssh`.
 
-## 344. Failles déjà exploitées en premier (retour du 25/12) **[À valider]**
+## 344. Failles déjà exploitées en premier (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** : les failles corrigées par les mises à jour étaient triées par gravité, pas
   par danger réel.
@@ -22796,7 +22796,7 @@ toutes les autres entrées.
   gardés ; liste vide ou illisible : l'ancienne reste.
 - **Tests** : `cve/exploitees_test.go`.
 
-## 345. Comptes et droits : qui a été ajouté, qui a reçu sudo (retour du 25/12) **[À valider]**
+## 345. Comptes et droits : qui a été ajouté, qui a reçu sudo (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** : un compte créé en douce ou un ajout au groupe `sudo` passait inaperçu.
 - **Changement** : le serveur lit les lignes de `useradd`, `userdel`, `usermod`, `gpasswd`,
@@ -22817,7 +22817,7 @@ toutes les autres entrées.
   ignorées ; séries `mirador_cyber_*` réservées au serveur.
 - **Tests** : `TestLire`, `TestSudo`, `BenchmarkLire` (paquet `cyber`).
 
-## 346. Fichiers sensibles modifiés (retour du 25/12) **[À valider]**
+## 346. Fichiers sensibles modifiés (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** : ajouter une clé SSH dans `authorized_keys` est le moyen le plus courant de
   garder un accès ; rien ne le montrait.
@@ -22842,7 +22842,7 @@ toutes les autres entrées.
   mentir sur ses propres empreintes, pas sur celles des autres machines.
 - **Tests** : `TestSecurite` (lien, tube, NFS, contenu changé), `TestFichiersSensibles`.
 
-## 347. Réglages risqués : SSH et bases de données ouvertes (retour du 25/12) **[À valider]**
+## 347. Réglages risqués : SSH et bases de données ouvertes (retour du 25/12) **[Validé le 25/12]**
 
 - **Changement** : l'assistant root lit `sshd_config` (et les fichiers inclus) et envoie trois
   réponses : root peut-il entrer, mots de passe acceptés, mots de passe vides acceptés. Le
@@ -22856,7 +22856,7 @@ toutes les autres entrées.
 - **Menaces** : trois mots parmi une liste fixe sortent de la machine, rien d'autre.
 - **Tests** : `TestReglageSSHD`.
 
-## 348. Page « Cybersécurité » (retour du 25/12) **[À valider]**
+## 348. Page « Cybersécurité » (retour du 25/12) **[Validé le 25/12]**
 
 - **Changement** : une page dans le menu, pour les administrateurs :
   - **Points à traiter**, le plus grave d'abord : alertes de sécurité, failles exploitées,
@@ -22870,7 +22870,7 @@ toutes les autres entrées.
   500 points au plus) ; tous les textes sont échappés.
 - **Tests** : `TestPageCyber` ; sept apparences, jour et nuit, 360 à 1400 px.
 
-## 349. Page d'une adresse IP (retour du 25/12) **[À valider]**
+## 349. Page d'une adresse IP (retour du 25/12) **[Validé le 25/12]**
 
 - **Changement** : `/address?ip=…`, ouverte depuis Cybersécurité, la liste de blocage et
   l'alerte SSH : pays, hébergeur, état dans la liste de blocage et bouton « Bloquer »,
@@ -22883,7 +22883,7 @@ toutes les autres entrées.
   sur une page interne seulement.
 - **Tests** : `TestPageAdresse`, `TestEchecsSSH`.
 
-## 350. Cybersécurité : machines, connexions, ports, compteur du menu (retour du 25/12) **[À valider]**
+## 350. Cybersécurité : machines, connexions, ports, compteur du menu (retour du 25/12) **[Validé le 25/12]**
 
 - **Correction** : « SSH ratées » et « Bloqués » n'additionnaient que les 500 adresses les plus
   actives. Ce sont maintenant les vrais totaux, d'hier et d'aujourd'hui (jours UTC).
@@ -22914,7 +22914,7 @@ toutes les autres entrées.
 - **Tests** : `TestEchecsConsole`, `TestPageCyberSuite`, `TestEchecsSSH`,
   `TestMagasinBilanEtRedemarrage`.
 
-## 351. Conteneurs Docker risqués (retour du 25/12) **[À valider]**
+## 351. Conteneurs Docker risqués (retour du 25/12) **[Validé le 25/12]**
 
 - **Agent** : une série de plus par risque et par conteneur en marche,
   `node_docker_container_risk{name, project, risk, detail}` :

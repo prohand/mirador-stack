@@ -4752,13 +4752,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   exclusions ne sont plus perdues en relançant « Chercher ».
 - Mesure : 30 ns par ligne sans exclusion, 1,1 µs avec cinq. Seul le serveur est à mettre à jour.
 
-## Téléphone : haut des pages plus court (SPEC § 342) **[À valider]**
+## Téléphone : haut des pages plus court (SPEC § 342) **[Validé le 25/12]**
 
 - Bouton « + Ajouter » à droite du titre, pastilles sur une ligne, filtres et cartes déjà
   réglées repliés : 100 à 750 px de moins selon la page (à 390 px de large).
 - Aucun coût ; seul le serveur est à mettre à jour.
 
-## Cybersécurité (SPEC § 343 à 351) **[À valider]**
+## Cybersécurité (SPEC § 343 à 351) **[Validé le 25/12]**
 
 - Alertes : SSH réussi après beaucoup d'échecs, faille déjà exploitée à corriger, compte ou
   droits modifiés, sudo refusé, fichier sensible modifié.
