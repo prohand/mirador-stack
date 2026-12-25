@@ -22696,7 +22696,7 @@ toutes les autres entrées.
 - **Tests** : `TestSondesFriseEtEtiquettes`, `TestMesureFrise` (à la main) ; 168 vues
   (sept apparences, jour et nuit, 360 à 1400 px), aucun débordement.
 
-## 340. Fiche d'une sonde : la courbe dès le premier écran (retour du 25/12) **[À valider]**
+## 340. Fiche d'une sonde : la courbe dès le premier écran (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** (iPhone) : nom, état, boutons, machine, origine et chiffres prenaient une
   ligne chacun ; la courbe commençait tout en bas de l'écran. Plus bas, le formulaire
@@ -22719,7 +22719,7 @@ toutes les autres entrées.
   à 434 px, page entière de 3 366 à 1 582 px. 210 vues (deux sondes et une application,
   sept apparences, jour et nuit, 360 à 1400 px) : aucun débordement.
 
-## 341. Logs : exclure des mots, des textes, des messages (retour du 25/12) **[À valider]**
+## 341. Logs : exclure des mots, des textes, des messages (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** : on ne pouvait écarter qu'une valeur de champ (machine, conteneur…), par
   « － exclure » dans le détail d'une ligne. Aucun moyen d'écarter un mot. Et relancer

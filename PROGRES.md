@@ -4740,13 +4740,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : 15 ms de plus à l'ouverture de la page pour 52 sondes, 264 ms pour 1 000.
 - Seul le serveur est à mettre à jour.
 
-## Fiche d'une sonde : la courbe dès le premier écran (SPEC § 340) **[À valider]**
+## Fiche d'une sonde : la courbe dès le premier écran (SPEC § 340) **[Validé le 25/12]**
 
 - Haut de page resserré sur téléphone, formulaires repliés : page deux fois plus courte
   (3 366 → 1 582 px à 390 px de large).
 - Aucun coût ; seul le serveur est à mettre à jour.
 
-## Logs : exclure des mots, des textes, des messages (SPEC § 341) **[À valider]**
+## Logs : exclure des mots, des textes, des messages (SPEC § 341) **[Validé le 25/12]**
 
 - Champ « Exclure », `-mot` dans la recherche, bouton « Exclure ce message » ; les
   exclusions ne sont plus perdues en relançant « Chercher ».
