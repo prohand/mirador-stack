@@ -84,10 +84,12 @@ func (g *Gestionnaire) Passer(ctx context.Context) {
 	}
 }
 
-// aRenouveler : pas de certificat, autre nom, autre clé, ou échéance dans
-// moins de 30 jours.
+// aRenouveler : pas de certificat, autre nom, autre clé, ou échéance
+// proche : 30 jours, ou le dernier tiers de sa durée s'il est court (une
+// autorité interne donne souvent 24 h, Let's Encrypt bientôt 45 jours). Sans
+// cela, un certificat court serait redemandé sans arrêt.
 func aRenouveler(csrPEM, certPEM, nomCert, nom string, fin int64, maintenant time.Time) bool {
-	if certPEM == "" || nomCert != nom || time.Unix(fin, 0).Sub(maintenant) < RenouvelerAvant {
+	if certPEM == "" || nomCert != nom || time.Unix(fin, 0).Before(maintenant) {
 		return true
 	}
 	req, err1 := LireCSR(csrPEM)
@@ -96,7 +98,11 @@ func aRenouveler(csrPEM, certPEM, nomCert, nom string, fin int64, maintenant tim
 		return true
 	}
 	cert, err := x509.ParseCertificate(bloc.Bytes)
-	return err != nil || !reflect.DeepEqual(cert.PublicKey, req.PublicKey)
+	if err != nil {
+		return true
+	}
+	avant := min(RenouvelerAvant, cert.NotAfter.Sub(cert.NotBefore)/3)
+	return time.Unix(fin, 0).Sub(maintenant) < avant || !reflect.DeepEqual(cert.PublicKey, req.PublicKey)
 }
 
 // obtenir : démarche ACME pour un collecteur ; résultat (ou erreur) en base.

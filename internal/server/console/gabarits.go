@@ -277,6 +277,7 @@ func init() {
 	} else {
 		fuseau.Store(time.UTC)
 	}
+	taches.Fuseau = Fuseau // échéances des tâches quotidiennes
 }
 
 func fonctionsFR() template.FuncMap {

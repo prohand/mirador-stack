@@ -137,16 +137,18 @@ func (c *Console) TLS12Reglage() bool {
 
 // Console : l'interface en marche.
 type Console struct {
-	verrouCyber sync.Mutex     // « C'est voulu » : un clic à la fois
-	defis       defisConnexion // défis des connexions par passkey seule
-	opt         Options
-	db          *sql.DB
-	journal     *slog.Logger
-	sessions    *auth.Magasin
-	verrous     *auth.Verrous
-	securite    atomic.Pointer[Securite]
-	mux         *http.ServeMux
-	pages       *gabarits // français, prêts au démarrage
+	verrouCyber sync.Mutex // « C'est voulu » : un clic à la fois
+	// verrouBlocage : réglage de la liste de blocage, un clic à la fois.
+	verrouBlocage sync.Mutex
+	defis         defisConnexion // défis des connexions par passkey seule
+	opt           Options
+	db            *sql.DB
+	journal       *slog.Logger
+	sessions      *auth.Magasin
+	verrous       *auth.Verrous
+	securite      atomic.Pointer[Securite]
+	mux           *http.ServeMux
+	pages         *gabarits // français, prêts au démarrage
 	// pagesEN : gabarits anglais, préparés au premier besoin (SPEC § 159).
 	pagesEN        *gabarits
 	pagesENUneFois sync.Once

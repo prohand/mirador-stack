@@ -483,7 +483,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	slices.SortFunc(d.Adresses, func(a, b adresseCyber) int { return cmp.Or(cmp.Compare(poids(b), poids(a)), cmp.Compare(a.IP, b.IP)) })
 	d.Adresses = d.Adresses[:min(len(d.Adresses), maxAdressesCyber)]
 	r := c.lireBlocage(ctx)
-	l, err := c.listeBlocage(ctx, r, t)
+	l, err := c.listeBlocage(ctx, t)
 	c.lectureRatee(ctx, "cybersécurité : liste de blocage", err)
 	// Pas de bouton sur une adresse protégée : le serveur le refuserait.
 	var garde *gardeBlocage
@@ -641,7 +641,7 @@ func (c *Console) pageAdresse(q *req) {
 	l := listeCalculee{}
 	if r.Actif {
 		var err error
-		if l, err = c.listeBlocage(ctx, c.lireBlocage(ctx), q.t); err != nil {
+		if l, err = c.listeBlocage(ctx, q.t); err != nil {
 			c.journal.Warn("adresse : liste de blocage", "erreur", err)
 		}
 	}

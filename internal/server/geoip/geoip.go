@@ -116,9 +116,13 @@ func (b *Base) Essais() (dernier time.Time, demande bool) {
 // Supprimer : efface la base du disque et de la mémoire.
 func (b *Base) Supprimer() {
 	b.mu.Lock()
-	b.table = nil
-	b.gen++
+	b.table, b.erreur, b.force = nil, "", false
+	b.gen++ // un téléchargement en cours n'écrira rien (voir installer)
 	b.mu.Unlock()
+	b.effacer()
+}
+
+func (b *Base) effacer() {
 	err := os.Remove(b.chemin())
 	if err == nil {
 		b.Journal.Info("GéoIP : base supprimée (réglage décoché)")
@@ -186,7 +190,7 @@ func (b *Base) charger() *table {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
+		if b.gen == gen && !errors.Is(err, os.ErrNotExist) {
 			b.erreur = err.Error()
 		}
 		return nil
@@ -327,9 +331,10 @@ func (b *Base) Tour(ctx context.Context, t time.Time, actif bool) {
 		b.table, b.erreur = nil, ""
 		b.gen++
 		b.mu.Unlock()
-		b.Supprimer()
+		b.effacer() // pas Supprimer : une demande arrivée entre-temps reste
 		return
 	}
+	gen := b.gen
 	doit := force || (actif && t.Sub(b.majLe) > verifierToutes)
 	if doit {
 		b.majLe, b.essaiLe, b.force = t, t, false
@@ -343,6 +348,10 @@ func (b *Base) Tour(ctx context.Context, t time.Time, actif bool) {
 	}
 	if err := b.mettreAJour(ctx, t, force); err != nil {
 		b.mu.Lock()
+		if b.gen != gen { // réglage décoché entre-temps : plus rien à dire
+			b.mu.Unlock()
+			return
+		}
 		b.erreur = err.Error()
 		// Échec (réseau, pare-feu…) : on réessaie dans 30 min, pas dans 6 h.
 		b.majLe = t.Add(-verifierToutes + reessai)
@@ -357,11 +366,32 @@ func (b *Base) MettreAJour(ctx context.Context, t time.Time) error {
 	return b.mettreAJour(ctx, t, false)
 }
 
+var (
+	// errAbsente : pas encore publiée pour ce mois.
+	errAbsente = errors.New("téléchargement : réponse 404")
+	// errSupprimee : réglage décoché pendant le téléchargement.
+	errSupprimee = errors.New("base supprimée pendant le téléchargement")
+)
+
+// debutMois : le mois d'une base est celui de la date de son fichier.
+func debutMois(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
 // mettreAJour : force = télécharger même si la base du mois est là.
 func (b *Base) mettreAJour(ctx context.Context, t time.Time, force bool) error {
+	b.mu.Lock()
+	gen := b.gen
+	b.mu.Unlock()
+	ceMois := debutMois(t)
+	// Mois précédent par time.Date(…, 1) : AddDate(0, -1, 0) un 31 mars
+	// donnait le 3 mars (pas de 31 février), soit le même mois (revue du
+	// 16/12, SPEC § 230.3).
+	moisDernier := time.Date(ceMois.Year(), ceMois.Month()-1, 1, 0, 0, 0, 0, time.UTC)
+	var present time.Time // mois de la base du disque
 	if st, err := os.Stat(b.chemin()); err == nil && !force {
-		m := st.ModTime().UTC()
-		if m.Year() == t.UTC().Year() && m.Month() == t.UTC().Month() {
+		if present = debutMois(st.ModTime()); present.Equal(ceMois) {
 			return nil // déjà la base de ce mois
 		}
 	}
@@ -377,27 +407,34 @@ func (b *Base) mettreAJour(ctx context.Context, t time.Time, force bool) error {
 		client = &http.Client{Timeout: 3 * time.Minute,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
-	var dernier error
-	// Mois précédent par time.Date(…, 1) : AddDate(0, -1, 0) un 31 mars
-	// donnait le 3 mars (pas de 31 février), soit le même mois (revue du
-	// 16/12, SPEC § 230.3).
-	u := t.UTC()
-	for _, mois := range []time.Time{u, time.Date(u.Year(), u.Month()-1, 1, 0, 0, 0, 0, time.UTC)} {
-		if err := b.telecharger(ctx, client, fmt.Sprintf(modele, mois.Format("2006-01"))); err != nil {
-			dernier = err
-			continue
+	err := b.telecharger(ctx, client, fmt.Sprintf(modele, ceMois.Format("2006-01")), gen, t)
+	mois := ceMois
+	if err != nil && !errors.Is(err, errSupprimee) {
+		if present.Equal(moisDernier) {
+			// Celle du mois dernier est déjà là : rien à refaire. Pas encore
+			// publiée : nouvel essai dans 6 h, sans erreur.
+			if !errors.Is(err, errAbsente) {
+				return err
+			}
+			b.mu.Lock()
+			b.erreur = ""
+			b.mu.Unlock()
+			return nil
 		}
-		b.mu.Lock()
-		b.table, b.erreur = nil, "" // relue au prochain usage
-		b.gen++
-		b.mu.Unlock()
-		b.Journal.Info("GéoIP : base mise à jour", "mois", mois.Format("2006-01"))
-		return nil
+		mois = moisDernier
+		// Fichier daté du mois dernier : celle de ce mois reste à prendre. À
+		// midi le 1er : le même mois dans tous les fuseaux.
+		err = b.telecharger(ctx, client, fmt.Sprintf(modele, mois.Format("2006-01")), gen, mois.Add(12*time.Hour))
 	}
-	return dernier
+	if err != nil {
+		return err
+	}
+	b.Journal.Info("GéoIP : base mise à jour", "mois", mois.Format("2006-01"))
+	return nil
 }
 
-func (b *Base) telecharger(ctx context.Context, client *http.Client, adresse string) error {
+// telecharger : base vérifiée, puis installée avec cette date.
+func (b *Base) telecharger(ctx context.Context, client *http.Client, adresse string, gen uint64, date time.Time) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, adresse, nil)
 	if err != nil {
 		return err
@@ -408,6 +445,9 @@ func (b *Base) telecharger(ctx context.Context, client *http.Client, adresse str
 		return fmt.Errorf("téléchargement : %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return errAbsente
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("téléchargement : réponse %d", resp.StatusCode)
 	}
@@ -434,9 +474,31 @@ func (b *Base) telecharger(ctx context.Context, client *http.Client, adresse str
 			_, err = lire(tmp)
 		}
 	}
+	if err == nil {
+		err = os.Chtimes(tmp, date, date)
+	}
+	if err == nil {
+		err = b.installer(tmp, gen)
+	}
 	if err != nil {
 		_ = os.Remove(tmp)
+	}
+	return err
+}
+
+// installer : remplace la base, sauf si elle a été supprimée (réglage
+// décoché) depuis le début du téléchargement. Sous mu : Supprimer change gen
+// avant d'effacer, le fichier ne peut pas revenir après lui.
+func (b *Base) installer(tmp string, gen uint64) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.gen != gen {
+		return errSupprimee
+	}
+	if err := os.Rename(tmp, b.chemin()); err != nil {
 		return err
 	}
-	return os.Rename(tmp, b.chemin())
+	b.table, b.erreur = nil, "" // relue au prochain usage
+	b.gen++
+	return nil
 }
