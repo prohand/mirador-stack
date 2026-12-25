@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Tout ce qui s'active ou se coupe, sur une seule page (SPEC § 283). */}}
-<div class="titre-page"><div><h1>{{t "Fonctions"}}</h1><p>{{t "Tout ce qui s'active ou se coupe dans mirador. Décocher ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché."}}</p></div></div>
+<div class="titre-page"><div><h1>{{t "Fonctions"}}</h1><p>{{t "Tout ce qui s'active ou se coupe dans mirador. Éteindre ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché."}}</p></div></div>
 {{template "onglets-reglages" (onglet $ "fonctions")}}
 <form method="post" action="/settings/features" data-barre-enregistrer id="modules" class="form-fonctions">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="fonctions">
 {{range $d.Groupes}}<section class="carte"><h2>{{t .Titre}}</h2><div class="fonctions">

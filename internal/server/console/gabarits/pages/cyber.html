@@ -51,7 +51,7 @@
 {{if $v.Possible}}<section class="carte" id="adresses-internet"><h2>{{t "Adresses à tester"}}</h2>
 <form method="post" action="/cybersecurity">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="internet">
 <label for="net-adresses">{{t "Vos adresses IP publiques, une par ligne"}}</label><textarea id="net-adresses" name="adresses" rows="4" maxlength="2000" spellcheck="false" autocomplete="off">{{$v.Texte}}</textarea>
-{{if $v.Proposees}}<fieldset class="cyber-ips"><legend>{{t "Adresses publiques de vos machines"}}</legend>{{range $v.Proposees}}<label class="case"><input type="checkbox" name="proposee" value="{{.IP}}"> <code>{{.IP}}</code> <small class="doux">{{.Machines}}</small></label>{{end}}</fieldset>{{end}}
+{{if $v.Proposees}}<fieldset class="cyber-ips"><legend>{{t "Adresses publiques de vos machines"}}</legend>{{range $v.Proposees}}<label class="case cocher"><input type="checkbox" name="proposee" value="{{.IP}}"> <code>{{.IP}}</code> <small class="doux">{{.Machines}}</small></label>{{end}}</fieldset>{{end}}
 <p><button>{{t "Enregistrer"}}</button></p></form>
 <ul class="aide"><li>{{t "Seulement des adresses à vous. Celle du serveur mirador ne peut pas être testée d'ici."}}</li><li>{{t "Une fois par jour : plus de 150 ports connus, et ceux que vos machines ont en écoute. TCP seulement, rien n'est envoyé."}}</li><li>{{t "Vos pare-feu verront ces essais venir du serveur mirador : ne pas bloquer son adresse."}}</li><li>{{tf "Chaque adresse est aussi cherchée, par le DNS, dans %d listes noires du mail." $d.Mails.NbListes}}</li></ul></section>{{end}}
 {{with $m := $d.Mails}}{{if $m.Possible}}<section class="carte" id="mails"><h2>{{t "Faux mails en votre nom"}}</h2>
@@ -62,7 +62,7 @@
 <form method="post" action="/cybersecurity">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="domaines">
 <label for="net-domaines">{{t "Vos domaines, un par ligne"}}</label><textarea id="net-domaines" name="domaines" rows="4" maxlength="4000" spellcheck="false" autocomplete="off">{{$m.Texte}}</textarea>
 {{if $m.DeMailcow}}<p class="aide"><small>{{t "Ceux de votre serveur mailcow sont vérifiés d'office."}}</small></p>{{end}}
-{{if $m.Proposes}}<fieldset class="cyber-ips"><legend>{{t "Domaines de vos sondes"}}</legend>{{range $m.Proposes}}<label class="case"><input type="checkbox" name="propose" value="{{.}}"> <code>{{.}}</code></label>{{end}}</fieldset>{{end}}
+{{if $m.Proposes}}<fieldset class="cyber-ips"><legend>{{t "Domaines de vos sondes"}}</legend>{{range $m.Proposes}}<label class="case cocher"><input type="checkbox" name="propose" value="{{.}}"> <code>{{.}}</code></label>{{end}}</fieldset>{{end}}
 <p><button>{{t "Enregistrer"}}</button></p></form></section>{{end}}{{end}}
 {{else if eq $d.Vue "chronologie"}}{{$c := $d.Chrono}}
 <form method="get" action="/cybersecurity" class="ligne filtres-evenements chrono-filtres" data-filtres-tel><input type="hidden" name="vue" value="chronologie">

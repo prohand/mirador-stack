@@ -14,7 +14,7 @@
   "date hors limites (1990 à 2100)": "date out of range (1990 to 2100)",
   "date invalide (AAAA-MM-JJ)": "invalid date (YYYY-MM-DD)",
   "date saisie": "entered date",
-  "fiche de chaque machine et Inventaire : fin de support du système et fin de garantie, rappelées avant la date ; décoché, rien n'est cherché ni montré, les dates saisies sont gardées": "each machine's page and Inventory: end of system support and end of warranty, with a reminder before the date; unticked, nothing is looked up or shown, and entered dates are kept",
+  "fiche de chaque machine et Inventaire : fin de support du système et fin de garantie, rappelées avant la date ; éteint, rien n'est cherché ni montré, les dates saisies sont gardées": "each machine's page and Inventory: end of system support and end of warranty, with a reminder before the date; when off, nothing is looked up or shown, and entered dates are kept",
   "fin de garantie proche": "warranty ends soon",
   "fin de support": "end of support",
   "fin de support proche": "support ends soon",

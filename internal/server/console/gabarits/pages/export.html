@@ -8,7 +8,7 @@
 {{if .Admin}}<section class="carte"><h2>{{t "Importer"}}</h2>
 <form method="post" action="/settings/import" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
 <label>{{t "Fichier exporté"}} <input type="file" name="fichier" accept=".yaml,.yml" required></label>
-<fieldset><legend>{{t "Parties à appliquer"}}</legend><div class="ligne">{{range $x := (liste "regles" "notifications" "conservation" "securite" "sauvegarde" "agents" "machines" "sourdine" "interface")}}<label class="case"><input type="checkbox" name="parties" value="{{$x}}"> {{t (partieExport $x)}}</label>{{end}}</div></fieldset>
+<fieldset><legend>{{t "Parties à appliquer"}}</legend><div class="ligne">{{range $x := (liste "regles" "notifications" "conservation" "securite" "sauvegarde" "agents" "machines" "sourdine" "interface")}}<label class="case cocher"><input type="checkbox" name="parties" value="{{$x}}"> {{t (partieExport $x)}}</label>{{end}}</div></fieldset>
 <small>{{t "« *** » = secret actuel gardé. Inhibitions, dépendances et maintenances sont ajoutées, pas remplacées."}}</small>
 <label class="code toujours">{{t "Code 2FA"}} <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123456"></label><small class="aide">{{t "Code obligatoire si la partie « Sécurité » est cochée ; sinon le mode administration suffit."}}</small><button data-confirmer="{{t "Appliquer ces parties de la configuration ?"}}">{{t "Importer"}}</button></form></section>{{end}}
 {{end}}

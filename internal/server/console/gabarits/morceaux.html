@@ -117,7 +117,7 @@
       </select></label>
       <label>{{t "Filtre"}} <input type="search" data-filtre-parc placeholder="{{t "nom, site, type…"}}" maxlength="63" autocomplete="off"></label>
       <details class="colonnes"><summary class="bouton secondaire">{{t "Colonnes"}}</summary><div class="menu-colonnes">
-        {{range $c, $t := colonnesParc}}<label class="case"><input type="checkbox" data-colonne="{{$c}}" checked> {{t $t}}</label>{{end}}</div></details>
+        {{range $c, $t := colonnesParc}}<label class="case cocher"><input type="checkbox" data-colonne="{{$c}}" checked> {{t $t}}</label>{{end}}</div></details>
       {{if .D.LienLinux}}<a href="/dashboards/serveurs-linux">{{t "Tableau « Serveurs Linux » →"}}</a>{{end}}
       <a href="/wall" title="{{t "Vue pour un écran au mur : grands caractères, sans menu, rechargée toutes les 30 s"}}">{{t "Écran mural ↗"}}</a>
     </div></div>
@@ -395,7 +395,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 <div class="ligne"><label>{{t "Faite depuis"}} <select name="depuis" required>{{if not .DepuisDefaut}}<option value="">{{t "— choisir le site —"}}</option>{{end}}{{range .Depuis}}<option value="{{.Nom}}"{{if eq .Nom $.S.DepuisDefaut}} selected{{end}}>{{.Libelle}}</option>{{end}}</select></label></div>
 <fieldset class="adresses-ping"><legend>{{t "Ping"}}</legend>
 {{if .Adresses}}<p class="sous">{{t "Adresses données par l'agent : cocher celles à pinguer (un ping par adresse) ; décocher un ping existant le retire."}}</p>
-{{range .Adresses}}<label class="case">{{if .DejaIci}}<input type="hidden" name="present_a" value="{{.Deja}}"><input type="checkbox" name="garder_a" value="{{.Deja}}" checked title="{{tf `décocher pour retirer « %s »` .Deja}}">{{else if .Deja}}<span class="pastille ok" title="{{tf `déjà pinguée par « %s »` .Deja}}">✓</span>{{else}}<input type="checkbox" name="adresse" value="{{.IP}}"{{if .Coche}} checked{{end}}>{{end}} <code>{{.IP}}</code> <span class="doux">{{.Interface}}{{if .Principale}} · {{t "route par défaut"}}{{end}}{{if .Deja}} · {{t "déjà pinguée"}}{{end}}</span></label>
+{{range .Adresses}}<label class="case cocher">{{if .DejaIci}}<input type="hidden" name="present_a" value="{{.Deja}}"><input type="checkbox" name="garder_a" value="{{.Deja}}" checked title="{{tf `décocher pour retirer « %s »` .Deja}}">{{else if .Deja}}<span class="pastille ok" title="{{tf `déjà pinguée par « %s »` .Deja}}">✓</span>{{else}}<input type="checkbox" name="adresse" value="{{.IP}}"{{if .Coche}} checked{{end}}>{{end}} <code>{{.IP}}</code> <span class="doux">{{.Interface}}{{if .Principale}} · {{t "route par défaut"}}{{end}}{{if .Deja}} · {{t "déjà pinguée"}}{{end}}</span></label>
 {{end}}{{end}}<div class="ligne"><label>{{if .Adresses}}{{t "Autres adresses"}}{{else}}{{t "Adresses à pinguer"}}{{end}} <input name="autre" maxlength="300" size="30" placeholder="{{t "192.168.1.10, nas.lan"}}"></label><button name="action" value="ping" data-code>{{t "Enregistrer le ping"}}</button></div>
 </fieldset>
 {{if .Propositions}}<h3>{{t "Sondes proposées"}}</h3>

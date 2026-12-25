@@ -43,7 +43,7 @@
 {{/* Sans JavaScript, ce bloc reste visible ; mirador.js ne le montre que si une durée ou un plafond baisse. */}}
 <div class="message attention cons-baisse" data-cons-baisse>
 <p data-cons-baisse-texte>{{t "Si une durée ou un plafond baisse, les données au-delà seront supprimées"}} <b>5 min</b> {{t "après l'enregistrement (annulable d'ici là)."}}</p>
-<label class="case"><input type="checkbox" name="confirmer" value="1" data-cons-confirmer> {{t "Je confirme : ces données seront supprimées"}}</label>
+<label class="case cocher"><input type="checkbox" name="confirmer" value="1" data-cons-confirmer> {{t "Je confirme : ces données seront supprimées"}}</label>
 </div>
 <p class="aide"><small class="aide">{{t "Plafond atteint : les données les plus anciennes partent en premier ; 0 = sans plafond."}} {{template "plus" "aide.md#conservation-plafonds"}}</small></p>
 {{if .Admin}}<div class="cons-bas">{{template "code2fa"}}<button name="action" value="enregistrer">{{t "Enregistrer"}}</button>

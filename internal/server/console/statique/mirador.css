@@ -241,11 +241,19 @@ input[type="checkbox"]:indeterminate::before { clip-path: inset(40% 8%); }
 :is(input[type="checkbox"], input[type="radio"]):disabled { opacity: .5; cursor: not-allowed; }
 :root input[type="checkbox"] { border-radius: var(--rayon-case, 5px); }
 :root:root input[type="radio"] { border-radius: 50%; }
+/* Réglage oui / non : un interrupteur. Une case reste une case dans un tableau
+   et dans une liste où l'on coche des lignes (.cocher). */
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"] { width: 34px; height: 20px; border-radius: var(--rayon-inter, 999px); place-content: center start; padding: 0 2px; }
+:where(label.case:not(.cocher):has(> input[type="checkbox"])) { padding-block: 3px; }
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]::before { width: 13px; height: 13px; clip-path: none; border-radius: var(--rayon-inter, 50%); background: var(--bord-saisie); transform: none; transition: transform .15s ease-out, background-color .12s; }
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:checked::before { background: var(--sur-accent); transform: translateX(14px); }
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:indeterminate::before { background: var(--sur-accent); transform: translateX(7px); }
+:root[data-apparence="terminal"] { --rayon-inter: 0; } :root[data-apparence="editorial"] { --rayon-inter: 3px; } :root[data-apparence="ardoise"] { --rayon-inter: 5px; }
 :root[data-apparence="ardoise"], :root[data-apparence="sobre"] { --rayon-case: 4px; }
 :root[data-apparence="editorial"] { --rayon-case: 2px; }
 :root[data-apparence="prune"], :root[data-apparence="boreal"] { --rayon-case: 6px; }
-@media (prefers-reduced-motion: reduce) { input[type="checkbox"], input[type="radio"], input[type="checkbox"]::before, input[type="radio"]::before { transition: none; } }
-@media (forced-colors: active) { input[type="checkbox"], input[type="radio"] { appearance: auto; } input[type="checkbox"]::before, input[type="radio"]::before { content: none; } }
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"], input[type="radio"], input[type="checkbox"]::before, input[type="radio"]::before, :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]::before { transition: none; } }
+@media (forced-colors: active) { input[type="checkbox"], input[type="radio"] { appearance: auto; } input[type="checkbox"]::before, input[type="radio"]::before { content: none; } :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"] { width: 18px; height: 18px; } }
 /* Petit nombre (ex. « Machines » de l'ajout) : classe et pas style="…",
    refusé par la CSP (SPEC § 182, revue de l'interface du 10/12). */
 input.champ-court { width: 6em; }
@@ -1192,6 +1200,10 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   input, select, textarea { font-size: 16px; min-height: 44px; }
   input[type="checkbox"], input[type="radio"] { min-height: 0; width: 22px; height: 22px; }
   input[type="checkbox"]::before, input[type="radio"]::before { width: 14px; height: 14px; }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"] { width: 42px; height: 24px; }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]::before { width: 17px; height: 17px; }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:checked::before { transform: translateX(18px); }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:indeterminate::before { transform: translateX(9px); }
   button, a.bouton, details.colonnes > summary { min-height: 44px; }
   button.lien { min-height: 0; padding: 10px 0; }
   .onglets a, .logs-onglets a, .segment a { column-gap: 5px; }   /* espace avant le compteur, perdu en inline-flex */

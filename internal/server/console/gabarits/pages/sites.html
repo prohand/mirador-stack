@@ -17,7 +17,7 @@
 {{if and $.Admin $d.Renommer (egal $d.Renommer.Ancien .Valeur)}}{{with $d.Renommer}}<tr class="panneau-ligne"><td colspan="4"><div class="panneau-edition" id="renommer"><strong>{{tf "Renommer « %s »" .Ancien}}</strong>
 <form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="valeur" value="{{.Ancien}}"><input type="hidden" name="action" value="renommer">
 <label>{{t "Nouveau nom"}} <input name="nouveau" value="{{.Nouveau}}" required maxlength="63" size="18" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" autofocus></label>
-{{if .Fusion}}<label class="case"><input type="checkbox" name="fusionner" value="1" required> {{tf "Fusionner « %s » dans « %s »" .Ancien .Nouveau}}</label>{{end}}
+{{if .Fusion}}<label class="case cocher"><input type="checkbox" name="fusionner" value="1" required> {{tf "Fusionner « %s » dans « %s »" .Ancien .Nouveau}}</label>{{end}}
 <button class="petit" data-code>{{if .Fusion}}{{t "Fusionner"}}{{else}}{{t "Renommer"}}{{end}}</button> <a class="bouton secondaire petit" href="/settings/sites?liste={{$l.Cle}}">{{t "Annuler"}}</a></form>
 {{$i := .Impact}}<ul class="impact">
 <li><strong>{{tf "%d machine(s)" $i.Machines}}</strong> {{t "et leurs prochaines données passent sur le nouveau nom"}}</li>

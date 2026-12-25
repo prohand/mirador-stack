@@ -658,7 +658,7 @@ func ReglesMirador() []Regle {
 			return r
 		}(),
 		// Trafic web (SPEC § 219, lot 3) : séries envoyées par les agents
-		// seulement si le module est coché (§ 219.8) ; décoché, les règles
+		// seulement si le module est coché (§ 219.8) ; éteint, les règles
 		// ne voient rien. Mode TCP (HAProxy) et « autre » : hors du calcul
 		// des erreurs.
 		m(Regle{Nom: "TraficWebErreurs", Groupe: "web",

@@ -23367,11 +23367,14 @@ toutes les autres entrées.
   - comparaison d'hier avec les jours d'avant : le premier jour mesuré, incomplet, ne compte plus ;
   - « Encre » : page active lisible dans le contraste élevé de Windows.
 
-## 377. Cases à cocher et boutons ronds dessinés par mirador (demande du 25/12) **[À valider]**
+## 377. Interrupteurs, cases à cocher et boutons ronds dessinés par mirador (demandes du 25/12) **[À valider]**
 
 - **Avant** : dessinés par le navigateur, différents d'un appareil à l'autre, seule la couleur suivait l'apparence.
 - **Maintenant** : dessinés dans la feuille de style, sans image ni script. 18 px, 22 px au doigt.
   Coins selon l'apparence : droits en Terminal, presque droits en Éditorial, plus ronds en Boréal et Prune.
+- **Un réglage oui / non devient un interrupteur** (34 × 20 px, 42 × 24 au doigt). La case reste là où l'on coche
+  plusieurs lignes d'une liste, dans les tableaux, et pour « je confirme ». Classe `cocher` dans les gabarits.
+  La position dit l'état, pas seulement la couleur ; pour le clavier et les lecteurs d'écran, rien ne change.
 - États : vide, cochée, « en partie », bloquée, survolée, choisie au clavier.
 - **Contraste** mesuré dans les huit apparences, jour et nuit : signe 5,2:1 au moins, bord vide 3,4:1 au moins,
   case cochée 3,5:1 au moins.

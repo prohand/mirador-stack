@@ -168,7 +168,7 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 {{define "form-manuelle"}}<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="manuelle_machine"><input type="hidden" name="machine" value="{{.Nom}}">
 <label>{{t "Ce qui est sauvegardé"}} <input name="quoi" maxlength="200" value="{{.Quoi}}" placeholder="{{t "configuration exportée à la main"}}"></label>
 <label>{{t "Rappel tous les (jours)"}} <input type="number" name="jours" min="1" max="3650" value="{{.Jours}}" required></label>
-{{if .Nouvelle}}<label class="case"><input type="checkbox" name="faite" value="1"> {{t "Faite aujourd'hui"}}</label>{{end}}<button class="secondaire petit" data-code>{{t "Enregistrer"}}</button></form>{{end}}
+{{if .Nouvelle}}<label class="case cocher"><input type="checkbox" name="faite" value="1"> {{t "Faite aujourd'hui"}}</label>{{end}}<button class="secondaire petit" data-code>{{t "Enregistrer"}}</button></form>{{end}}
 
 {{define "proposees-masquees"}}{{$d := .D}}{{if $d.NbSupprimees}}<p class="sous">{{tf "Masquées, VM ou CT supprimés : %d (numéro absent de Proxmox, dernière sauvegarde de plus de 36 h)." $d.NbSupprimees}}</p>{{end}}
 {{with $d.Ignorees}}<details class="vm-exclues"><summary><small class="doux">{{len .}} {{accord (len .) "sauvegarde(s) ignorée(s)"}} · {{t "voir"}}</small></summary><ul class="puces-tache">{{range .}}<li class="puce-info">{{.Nom}} · {{.Machine}}{{if $.Admin}} <form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="reprendre_proposee"><input type="hidden" name="cle" value="{{.Cle}}"><button class="secondaire petit">{{t "Proposer à nouveau"}}</button></form>{{end}}</li>{{end}}</ul></details>{{end}}{{end}}
