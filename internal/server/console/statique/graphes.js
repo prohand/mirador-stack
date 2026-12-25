@@ -620,7 +620,8 @@ var mettre = function (t) {
             return [bas, haut];
           } } },
           axes: [
-            { stroke: texte, grid: { stroke: grille, width: 1 }, ticks: { stroke: grille }, values: axeTemps },
+            { stroke: texte, grid: { stroke: grille, width: 1 }, ticks: { stroke: grille }, values: axeTemps,
+              size: 34 }, // une seule ligne d'heures (50 par défaut : du vide dessous)
             { stroke: texte, grid: { stroke: grille, width: 1 }, ticks: { stroke: grille },
               // Largeur selon le plus long libellé (« 800,0 Mbit/s » entier).
               size: function (u, vals) {

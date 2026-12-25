@@ -854,6 +854,15 @@ func TestDemoInterface(t *testing.T) {
 		lignes = append(lignes, stockage.Ligne{T: now.Add(-time.Duration(10+k) * time.Minute).UnixMilli(), Msg: l.msg,
 			Champs: map[string]string{"host": l.host, "job": "docker", "container": l.cont}})
 	}
+	// Noms de conteneurs longs et mots sans coupure (SPEC § 337).
+	for k, l := range []struct{ cont, msg string }{
+		{"messagerie-dockerisee-webmail-principal-1", "Dec 25 10:43:42 b8f5ac2b9afe webmaild [65]: [ERROR] [we-rm] did not find locale for language: *"},
+		{"domotique-extension-volets-roulants-nord", "[2026-12-25T09:43:06.006Z] [ERROR] [account 1] Failed to refresh the devices Error 429 Too many requests, try again later (QUOTA_EXCEEDED)"},
+		{"appli", "ERROR jeton " + strings.Repeat("0123456789abcdef", 8)},
+	} {
+		lignes = append(lignes, stockage.Ligne{T: now.Add(-time.Duration(30+k) * time.Second).UnixMilli(), Msg: l.msg,
+			Champs: map[string]string{"host": "vps-web", "job": "docker", "container": l.cont, "stream": "stderr", "level": "err"}})
+	}
 	_ = s.jx.Ecrire(ctx, lignes)
 	// Logs en direct (SPEC § 99) : une ligne toutes les 3 s, comme un agent.
 	go func() {
