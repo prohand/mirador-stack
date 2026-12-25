@@ -80,7 +80,6 @@ type siteRepli struct {
 	cumul        [len(seaux) + 1]float64 // seaux cumulés, dernier = +Inf
 	somme, nb    float64
 	avecDuree    bool
-	avecRequetes bool // requêtes comptées par code (sinon : tirées de _count)
 }
 
 // clientRepli : pas de proxy (page locale), pas de redirection, connexion
@@ -246,7 +245,7 @@ func lireStubStatus(r io.Reader) ([]siteRepli, error) {
 			if err != nil {
 				break
 			}
-			s := siteRepli{site: SiteSansNom, avecRequetes: true}
+			s := siteRepli{site: SiteSansNom}
 			s.requetes[4] = float64(n)
 			return []siteRepli{s}, nil
 		}
@@ -361,7 +360,11 @@ func lireEtiquettes(t string, etiq map[string]string) (string, bool) {
 // Caddy), avant le choix du groupe.
 type accumul struct {
 	siteRepli
-	bornes map[float64]float64 // seaux du serveur web : borne → cumul
+	// Requêtes par classe, comptées de deux façons : les séries
+	// « requests_total » et « …_duration_seconds_count ». Une page a les
+	// deux ; choisirRequetes en garde une seule, à la fin de la lecture.
+	parTotal, parDuree [len(classes)]float64
+	bornes             map[float64]float64 // seaux du serveur web : borne → cumul
 }
 
 // niveauxTraefik : du plus fin au plus grossier ; le premier présent est
@@ -406,6 +409,9 @@ func lireMetriquesWeb(r io.Reader, serveur string, nommes map[string]bool) ([]si
 	}
 	if len(acc) == 0 {
 		return nil, errPageVide
+	}
+	for _, a := range acc {
+		a.choisirRequetes()
 	}
 	// Choix du groupe.
 	gardes := map[string]*accumul{}
@@ -483,8 +489,7 @@ func ajouterSerie(a *accumul, mesure string, s serieProm) {
 	}
 	switch mesure {
 	case "requests_total":
-		a.requetes[classe()] += s.valeur
-		a.avecRequetes = true
+		a.parTotal[classe()] += s.valeur
 	case "request_duration_seconds_bucket":
 		le := s.etiq["le"]
 		b, err := strconv.ParseFloat(le, 64)
@@ -499,9 +504,7 @@ func ajouterSerie(a *accumul, mesure string, s serieProm) {
 		a.somme += s.valeur
 	case "request_duration_seconds_count":
 		a.nb += s.valeur
-		if !a.avecRequetes {
-			a.requetes[classe()] += s.valeur // Caddy : pas de requests_total par code
-		}
+		a.parDuree[classe()] += s.valeur
 	case "responses_bytes_total", "response_size_bytes_sum":
 		a.envoye += s.valeur
 	case "requests_bytes_total", "request_size_bytes_sum":
@@ -509,13 +512,32 @@ func ajouterSerie(a *accumul, mesure string, s serieProm) {
 	}
 }
 
-func total(a *accumul) float64 {
+// choisirRequetes : le compte de requêtes gardé pour ce site. Bug n° 25 du
+// 25/12 : les deux séries étaient lues dans l'ordre de la page, et
+// « request_duration… » vient avant « requests_total » : requêtes comptées
+// deux fois (Traefik) ou une seconde fois en « autre » (Caddy, dont
+// « requests_total » n'a pas de code).
+func (a *accumul) choisirRequetes() {
+	// parCode : un compte dont au moins une série porte un code HTTP.
+	parCode := func(r [len(classes)]float64) bool { return somme(r) > r[classeSansCode] }
+	a.requetes = a.parTotal
+	if somme(a.parTotal) == 0 || (!parCode(a.parTotal) && parCode(a.parDuree)) {
+		a.requetes = a.parDuree
+	}
+}
+
+// classeSansCode : classe d'une requête sans code HTTP connu (« autre »).
+var classeSansCode = classeDe(&Requete{})
+
+func somme(r [len(classes)]float64) float64 {
 	var t float64
-	for _, n := range a.requetes {
+	for _, n := range r {
 		t += n
 	}
 	return t
 }
+
+func total(a *accumul) float64 { return somme(a.requetes) }
 
 // finirSites : seaux ramenés aux nôtres, 50 sites au plus (le reste dans
 // « autres »), tri par nom.
