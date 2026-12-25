@@ -146,6 +146,7 @@ MIRADOR_JETON=mirador_enrol_…
 Possible keys: `MIRADOR_SERVEUR`, `MIRADOR_JETON`, `MIRADOR_NOM`,
 `MIRADOR_SITE`, `MIRADOR_ENV`, `MIRADOR_CA` (name of a PEM file next to the
 MSI), `MIRADOR_PROXY`, `MIRADOR_JOURNAL=non`, `MIRADOR_METRIQUES=non`.
+Removing a `=non` line keeps the current choice: write `=oui` (yes) to undo it.
 
 **Update**: deploy the MSI of the new version, without properties: the
 configuration is kept. **Removal**: uninstall the "mirador-agent" product

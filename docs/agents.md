@@ -147,6 +147,8 @@ MIRADOR_JETON=mirador_enrol_…
 Clés possibles : `MIRADOR_SERVEUR`, `MIRADOR_JETON`, `MIRADOR_NOM`,
 `MIRADOR_SITE`, `MIRADOR_ENV`, `MIRADOR_CA` (nom d'un fichier PEM posé à
 côté), `MIRADOR_PROXY`, `MIRADOR_JOURNAL=non`, `MIRADOR_METRIQUES=non`.
+Enlever une ligne `=non` garde le choix en place : écrire `=oui` pour revenir
+en arrière.
 
 **Mise à jour** : déployer le MSI de la nouvelle version, sans propriété :
 la configuration est gardée. **Retrait** : désinstaller le produit

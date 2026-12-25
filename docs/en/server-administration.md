@@ -670,7 +670,9 @@ MSI notif-reglages - < notif.json
 
 **Quiet hours** (0.6.36): from 10 pm to 7 am by default, warnings and
 info messages go out **silently**; critical ones always make a sound.
-Nothing is delayed. Settings › Notifications › "When to notify", or in
+Nothing is delayed. On ntfy, Gotify and Pushover, where the priority decides
+the sound, it is lowered during these hours (the end of a critical alert
+too). Settings › Notifications › "When to notify", or in
 the JSON: `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`
 (time in the messages' time zone). To go back to an older server version:
 remove this key first (the old server refuses a field it does not know).
