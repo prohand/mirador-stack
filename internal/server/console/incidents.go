@@ -508,7 +508,7 @@ func (c *Console) pageIncident(q *req) {
 		ids["/alerts/"+strconv.FormatInt(a.ID, 10)] = true
 	}
 	notes := c.notesIncident(ctx, inc.ID)
-	for _, e := range c.journalEvenements(ctx, filtreEvenements{Debut: f0, Fin: f1, SansAuto: true, Max: 300}) {
+	for _, e := range c.journalEvenements(ctx, filtreEvenements{Debut: f0, Fin: f1, SansAuto: true, Max: 300, Admin: q.admin()}) {
 		garder := ids[e.Lien] || (e.Machine != "" && machines[e.Machine] && e.Type != evReglage) || e.Objet == "incident "+strconv.FormatInt(inc.ID, 10)
 		if garder {
 			d.Journal = append(d.Journal, e)

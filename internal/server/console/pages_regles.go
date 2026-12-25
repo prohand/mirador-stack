@@ -898,6 +898,9 @@ func (c *Console) lireAuditID(q *req, condition string, args []any, limite int) 
 		if err := rows.Scan(&l.ID, &l.Le, &l.Qui, &l.Action, &l.Objet, &l.Avant, &l.Apres, &l.Adresse); err != nil {
 			return nil, err
 		}
+		if !q.admin() {
+			masquerLigneAudit(&l)
+		}
 		out = append(out, l)
 	}
 	return out, rows.Err()

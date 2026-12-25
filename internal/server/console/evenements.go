@@ -185,6 +185,9 @@ type filtreEvenements struct {
 	// élément, « element= » de la page). Filtré aussi dans les requêtes,
 	// avant la limite (relecture du 21/11).
 	Cite string
+	// Admin : le contenu des actions réservées aux administrateurs est
+	// montré (audit_reserve.go). Faux par défaut : masqué.
+	Admin bool
 }
 
 func (f filtreEvenements) veut(e evenement) bool {
@@ -232,7 +235,11 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 		argsAlerte = append(argsAlerte, m, m, m)
 		sqlChgt += ` AND (detail LIKE ? ESCAPE '\' OR machine LIKE ? ESCAPE '\' OR type LIKE ? ESCAPE '\')`
 		argsChgt = append(argsChgt, m, m, m)
-		sqlAuditCite = ` AND (objet LIKE ? ESCAPE '\' OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\')`
+		objet := `objet LIKE ? ESCAPE '\'`
+		if !f.Admin {
+			objet = "(NOT " + condAuditReserve + " AND " + objet + ")"
+		}
+		sqlAuditCite = ` AND (` + objet + ` OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\')`
 		argsAuditCite = append(argsAuditCite, m, m, m)
 	}
 	// Alertes : début (passage en alerte) et fin.
@@ -361,6 +368,11 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if rows.Scan(&le, &qui, &action, &objet) != nil {
 				continue
 			}
+			if !f.Admin {
+				l := ligneAudit{Action: action, Objet: objet}
+				masquerLigneAudit(&l)
+				objet = l.Objet
+			}
 			machine := noms[strings.SplitN(objet, " ", 2)[0]]
 			phrase := phraseAuditEv(remplacerPortees(phraseAudit(action, objet), noms), action, remplacerPortees(objet, noms))
 			texte := nouveauTexteEv("%s", phrase)
@@ -439,7 +451,7 @@ func (c *Console) pageEvenements(q *req) {
 	default:
 		d.Periode = "7j"
 	}
-	f := filtreEvenements{Debut: q.t.Add(-duree), Fin: q.t, Machine: d.Machine, SansAuto: d.SansAuto}
+	f := filtreEvenements{Debut: q.t.Add(-duree), Fin: q.t, Machine: d.Machine, SansAuto: d.SansAuto, Admin: q.admin()}
 	if d.Type != "" {
 		f.Types = map[string]bool{d.Type: true}
 		if d.Type == evAlerte {
