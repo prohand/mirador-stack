@@ -8,6 +8,8 @@ import (
 	"sort"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
@@ -195,14 +197,18 @@ func joursFr(s string) string {
 	return s
 }
 
-// clesMemeAlerte : étiquettes qui distinguent deux alertes d'une même règle
-// sur une même machine (une sonde, un disque, un conteneur…).
-var clesMemeAlerte = []string{"sonde", "name", "mountpoint", "device", "service", "unit", "mesure", "id"}
+// etiquettesVariables : étiquettes qui peuvent changer d'une fois à l'autre
+// pour la même alerte : gravité, nom et rangement de la machine (les machines
+// sont déjà choisies par la requête), état du moment. Toutes les autres (port,
+// compte, adresse, disque…) distinguent deux alertes d'une même règle.
+var etiquettesVariables = map[string]bool{"alertname": true, "severity": true, "gravite": true,
+	"instance": true, "host": true, "src_ip": true, "site": true, "env": true, "groupe": true, "job": true,
+	"state": true, "restart_policy": true, "image": true, "project": true, "version": true}
 
 // friseAlerte : frise des 24 h avant fin pour une règle oui/non (SPEC §
 // 224.10) : quand la même alerte (même règle, même machine, même sonde…)
 // était ouverte. Remplace la courbe 0/1, qui ne disait rien de plus.
-// Coût : une requête SQL de 50 lignes au plus, à l'affichage seulement.
+// Coût : une requête SQL de 200 lignes au plus, à l'affichage seulement.
 func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Alerte, fin time.Time) donneesFrise {
 	const duree, pas = 24 * time.Hour, 3 * time.Hour
 	d := donneesFrise{Periode: "24h"}
@@ -212,7 +218,7 @@ func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Al
 		d.Graduations = append(d.Graduations, g.In(loc).Format("15:04"))
 		d.Grille = append(d.Grille, float64(g.Sub(debut))*1000/float64(duree))
 	}
-	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machines: c.nomsDe(nomActuel(c.anciensNoms(), a.Machine())), Coupures: perimetreDe(ctx).coupuresVues(), Activees: true, Limite: 50})
+	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machines: c.nomsDe(nomActuel(c.anciensNoms(), a.Machine())), Coupures: perimetreDe(ctx).coupuresVues(), Activees: true, Limite: 200})
 	if err != nil {
 		return d
 	}
@@ -250,10 +256,16 @@ func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Al
 
 // memeAlerte : même alerte au sens des étiquettes qui la distinguent.
 func memeAlerte(a, b *alertes.Alerte) bool {
-	for _, k := range clesMemeAlerte {
-		if a.Etiquettes.Get(k) != b.Etiquettes.Get(k) {
-			return false
+	// Une sonde garde son nom quand on change son type ou sa cible.
+	sonde := a.Etiquettes.Get("sonde") != ""
+	meme := true
+	comparer := func(l labels.Label) {
+		if etiquettesVariables[l.Name] || sonde && (l.Name == "type" || l.Name == "cible") {
+			return
 		}
+		meme = meme && a.Etiquettes.Get(l.Name) == b.Etiquettes.Get(l.Name)
 	}
-	return true
+	a.Etiquettes.Range(comparer)
+	b.Etiquettes.Range(comparer)
+	return meme
 }

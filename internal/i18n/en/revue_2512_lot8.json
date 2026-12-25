@@ -1,0 +1,5 @@
+{
+  "(les plus récents : choisir une machine, un type ou une période plus courte pour voir le reste)": "(the most recent ones: choose a machine, a type or a shorter period to see the rest)",
+  "Lecture incomplète : une partie des données n'a pas pu être lue, il peut manquer des points. Recharger la page ; détail dans le journal du serveur.": "Incomplete reading: part of the data could not be read, some items may be missing. Reload the page; details are in the server log.",
+  "Tout ce qui s'est passé, dans l'ordre : alertes (début et fin), sondes, pannes vues par les agents, changements des machines, maintenances, réglages, sauvegardes, notes d'incident. Lu dans les historiques existants : rien de plus n'est gardé.": "Everything that happened, in order: alerts (start and end), probes, failures seen by the agents, machine changes, maintenance, settings, backups, incident notes. Read from the existing histories: nothing more is kept."
+}
