@@ -156,13 +156,19 @@ type resumeAlerte struct {
 // Silences et maintenances (choisis à la main) restent affichés tels quels.
 func separerMasquees(rs []resumeAlerte) (visibles, masquees []resumeAlerte) {
 	for _, r := range rs {
-		if strings.HasPrefix(r.Sourdine, "inhibée par ") || strings.HasPrefix(r.Sourdine, "dépendance : ") {
+		if sourdineMasque(r.Sourdine) {
 			masquees = append(masquees, r)
 		} else {
 			visibles = append(visibles, r)
 		}
 	}
 	return visibles, masquees
+}
+
+// sourdineMasque : raison qui met l'alerte dans le bloc replié. Même règle
+// pour les pages et pour le compteur du menu.
+func sourdineMasque(raison string) bool {
+	return strings.HasPrefix(raison, "inhibée par ") || strings.HasPrefix(raison, "dépendance : ")
 }
 
 // separerPrises : alertes à traiter d'un côté, prises en charge de l'autre.

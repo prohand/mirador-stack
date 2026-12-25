@@ -47,7 +47,7 @@ func TestCompteurAlertesCouleur(t *testing.T) {
 			map[int64]infoPrise{1: {Par: "admin", Le: 1}}, 0, ""},
 	}
 	for _, c := range cas {
-		n, classe := compteurAlertes(c.as, c.voit, c.prises)
+		n, classe := compteurAlertes(c.as, c.voit, c.prises, func(*alertes.Alerte) string { return "" })
 		if n != c.n || classe != c.classe {
 			t.Errorf("%s : %d %q, attendu %d %q", c.nom, n, classe, c.n, c.classe)
 		}
