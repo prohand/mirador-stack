@@ -200,7 +200,7 @@ func (q *req) grapheLogique(cadres []cadreLogique, etats etatsAlertes) *grapheSc
 				etat = "conflit"
 			case "attention":
 				etat = "avertissement"
-			case "inconnu":
+			case "inconnu", "releve-muet":
 				etat = "inconnu"
 			}
 			ea := elementGraphe{ID: id, Genre: "adresse", Nom: q.nomAdresse(a), Detail: a.IP.String(), Etat: etat, Site: cl.site,
@@ -260,7 +260,7 @@ func (c *Console) graphePhysique(q *req, p *physique, ws []wanDebits, etats etat
 			} else if a.genre == genreInconnu && a.machine == "" {
 				e.Etat = "inconnu"
 			} else {
-				e.Etat = etatGravite(etats.machines[a.machine])
+				e.Etat = etats.etatMachine(a.machine)
 			}
 			if !g.ajouter(e, vus) {
 				return
@@ -335,7 +335,7 @@ func (c *Console) graphePhysique(q *req, p *physique, ws []wanDebits, etats etat
 		}
 		for _, m := range gr.sansLien {
 			id := "m:" + m.Nom
-			g.ajouter(elementGraphe{ID: id, Genre: "machine", Nom: m.Nom, Detail: q.T("branchement inconnu"), Etat: etatGravite(etats.machines[m.Nom]),
+			g.ajouter(elementGraphe{ID: id, Genre: "machine", Nom: m.Nom, Detail: q.T("branchement inconnu"), Etat: etats.etatMachine(m.Nom),
 				Site: m.Site, Parent: racine, Machine: m.Nom}, vus)
 			if racine != "" {
 				g.Liens = append(g.Liens, lienGraphe{Source: racine, Cible: id, Genre: "contient"})
@@ -350,7 +350,7 @@ func (c *Console) graphePhysique(q *req, p *physique, ws []wanDebits, etats etat
 			}
 			for _, m := range gr.directes {
 				id := "m:" + m.Nom
-				if !g.ajouter(elementGraphe{ID: id, Genre: "machine", Nom: m.Nom, Detail: q.T("accès Internet direct"), Etat: etatGravite(etats.machines[m.Nom]),
+				if !g.ajouter(elementGraphe{ID: id, Genre: "machine", Nom: m.Nom, Detail: q.T("accès Internet direct"), Etat: etats.etatMachine(m.Nom),
 					Site: m.Site, Parent: idi, Machine: m.Nom}, vus) {
 					continue
 				}
@@ -412,7 +412,7 @@ func (c *Console) grapheHebergement(q *req, h *hebergement, etats etatsAlertes, 
 		m := x.m
 		parent := idSite(m.Site)
 		idh := "m:" + m.Nom
-		if g.ajouter(elementGraphe{ID: idh, Genre: "hote", Nom: m.Nom, Detail: q.sousHote(x), Etat: etatGravite(etats.machines[m.Nom]),
+		if g.ajouter(elementGraphe{ID: idh, Genre: "hote", Nom: m.Nom, Detail: q.sousHote(x), Etat: etats.etatMachine(m.Nom),
 			Site: m.Site, Parent: parent, Machine: m.Nom, Infos: infos("plateformes", strings.Join(x.plateformes(), ", "))}, vus) {
 			lier(parent, idh, "contient")
 		}
@@ -427,7 +427,11 @@ func (c *Console) grapheHebergement(q *req, h *hebergement, etats etatsAlertes, 
 			if inv.enMarche {
 				en = "oui"
 			}
-			e := elementGraphe{ID: id, Genre: inv.genre, Nom: nomInv, Detail: q.sousInvite(inv), Etat: etatPoint(pt), Site: m.Site, Parent: idh,
+			etat := etatPoint(pt)
+			if pt == "gris" && inv.enMarche {
+				etat = "inconnu" // collecteur muet, pas un invité arrêté
+			}
+			e := elementGraphe{ID: id, Genre: inv.genre, Nom: nomInv, Detail: q.sousInvite(inv), Etat: etat, Site: m.Site, Parent: idh,
 				Machine: inv.machine, Infos: infos("plateforme", inv.plateforme, "id_invite", inv.id, "systeme", inv.systeme, "outils", inv.outils,
 					"en_marche", en, "vcpu", nombreGraphe(inv.coeurs), "memoire_octets", nombreGraphe(inv.memMax),
 					"instantanes", nombreGraphe(float64(inv.instantanes)))}
@@ -446,7 +450,7 @@ func (c *Console) grapheHebergement(q *req, h *hebergement, etats etatsAlertes, 
 	for _, m := range h.seules {
 		parent := idSite(m.Site)
 		id := "m:" + m.Nom
-		if g.ajouter(elementGraphe{ID: id, Genre: "machine", Nom: m.Nom, Detail: q.T("sans VM ni conteneur"), Etat: etatGravite(etats.machines[m.Nom]),
+		if g.ajouter(elementGraphe{ID: id, Genre: "machine", Nom: m.Nom, Detail: q.T("sans VM ni conteneur"), Etat: etats.etatMachine(m.Nom),
 			Site: m.Site, Parent: parent, Machine: m.Nom}, vus) {
 			lier(parent, id, "contient")
 		}

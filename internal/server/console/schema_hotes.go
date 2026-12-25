@@ -43,8 +43,13 @@ func (c *Console) lireInvitesPhys(ctx context.Context, q *req, p *physique) invi
 	iv := invitesPhys{hoteDe: map[string]string{}, hoteNom: map[string]string{}, hoteMac: map[string]string{}}
 	invs := c.lireInvites(ctx, q)
 	parMac := machinesParMac(invs, p.macParc)
+	enMarche := map[string]bool{} // machine dont l'invité choisi est en marche
 	doublons := map[string]bool{}
 	macsDoubles := map[string]bool{}
+	parMacDeja := map[string]bool{} // l'adresse MAC passe avant le nom
+	for _, nom := range parMac {
+		parMacDeja[nom] = true
+	}
 	for _, inv := range invs {
 		if _, ok := p.machines[inv.hote]; !ok {
 			continue
@@ -52,7 +57,9 @@ func (c *Console) lireInvitesPhys(ctx context.Context, q *req, p *physique) invi
 		// Par l'adresse MAC : la machine qui tourne dedans, même nommée
 		// autrement dans l'hyperviseur.
 		if nom := parMac[inv]; nom != "" {
-			iv.hoteDe[nom] = inv.hote
+			if iv.hoteDe[nom] == "" || !enMarche[nom] && inv.enMarche {
+				iv.hoteDe[nom], enMarche[nom] = inv.hote, inv.enMarche
+			}
 			continue
 		}
 		// Adresses d'un invité sans agent : l'appareil vu par le switch
@@ -67,9 +74,11 @@ func (c *Console) lireInvitesPhys(ctx context.Context, q *req, p *physique) invi
 		if k == "" {
 			continue
 		}
-		if nom, ok := p.parNom[k]; ok {
-			if nom != inv.hote && iv.hoteDe[nom] == "" {
-				iv.hoteDe[nom] = inv.hote
+		if nom := p.parNom.trouver(inv.nom); nom != "" {
+			// Deux invités de ce nom : la machine tourne dans celui qui est
+			// en marche (comme dans la vue Hébergement).
+			if nom != inv.hote && !parMacDeja[nom] && (iv.hoteDe[nom] == "" || !enMarche[nom] && inv.enMarche) {
+				iv.hoteDe[nom], enMarche[nom] = inv.hote, inv.enMarche
 			}
 			continue
 		}
@@ -223,6 +232,8 @@ func (p *physique) placerInvitesSeuls(iv invitesPhys) {
 // peut pas être donné à chacun :
 //   - un hôte (VM rangées dessous, ou seule machine du parc physique du
 //     port) prend le port ; les adresses de VM passent sous lui ;
+//   - un téléphone IP et le poste branché sur sa prise : le poste passe sous
+//     le téléphone ;
 //   - un seul équipement d'infrastructure (routeur, switch, borne) sur le
 //     port : il le prend, les autres adresses passent sous lui ;
 //   - sinon un nœud déduit porte le port : switch non géré (appareils
@@ -271,7 +282,7 @@ func (p *physique) partagerPorts(q *req) {
 		switch {
 		case len(hotes) == 1:
 			h = hotes[0]
-		case len(hotes) == 0 && len(physiques) == 1 && physiques[0].machine != "" && len(virtuels) > 0:
+		case len(hotes) == 0 && len(physiques) == 1 && physiques[0].machine != "" && physiques[0].genre != genreTelephone && len(virtuels) > 0:
 			h = physiques[0]
 			physiques = nil
 		}
@@ -288,6 +299,10 @@ func (p *physique) partagerPorts(q *req) {
 				continue // un seul appareil reste sur le port : l'hôte
 			}
 			physiques = append(physiques, h)
+			if r := relaisTelephone(physiques); r != nil {
+				p.passerSous(c.sw, r, physiques, ls[0].source)
+				continue
+			}
 		} else {
 			physiques = append(physiques, hotes...)
 			// Le port mène à un équipement d'infrastructure (routeur,
@@ -296,16 +311,12 @@ func (p *physique) partagerPorts(q *req) {
 			// autre interface). Pas de switch non géré inventé (retour du
 			// 13/12 : le switch UniFi apparaissait sous un « Switch non
 			// géré », sous fw, à cause d'une adresse de plus sur son LAG).
-			if r := relaisUnique(physiques); r != nil {
-				for _, a := range append(physiques, virtuels...) {
-					if a == r {
-						continue
-					}
-					if l := p.lienEntre(c.sw, a); l != nil {
-						p.retirer(l)
-					}
-					p.relier(r, "", a, "", 0, ls[0].source, true, false)
-				}
+			r := relaisUnique(physiques)
+			if r == nil { // téléphone IP et le poste branché sur sa prise
+				r = relaisTelephone(physiques)
+			}
+			if r != nil {
+				p.passerSous(c.sw, r, append(physiques, virtuels...), ls[0].source)
 				continue
 			}
 		}
@@ -329,6 +340,39 @@ func (p *physique) partagerPorts(q *req) {
 			p.relier(ng, "", a, "", 0, ls[0].source, true, false)
 		}
 	}
+}
+
+// passerSous : les appareils vus sur le port de sw qui mène à r passent sous
+// r (déduit).
+func (p *physique) passerSous(sw, r *appareilPhys, as []*appareilPhys, source string) {
+	for _, a := range as {
+		if a == r {
+			continue
+		}
+		if l := p.lienEntre(sw, a); l != nil {
+			p.retirer(l)
+		}
+		p.relier(r, "", a, "", 0, source, true, false)
+	}
+}
+
+// relaisTelephone : le téléphone IP d'un port où il n'y a que lui et au plus
+// un autre appareil physique (le poste branché sur sa prise) ; nil sinon.
+func relaisTelephone(as []*appareilPhys) *appareilPhys {
+	if len(as) > 2 {
+		return nil
+	}
+	var r *appareilPhys
+	for _, a := range as {
+		if a.genre != genreTelephone {
+			continue
+		}
+		if r != nil {
+			return nil
+		}
+		r = a
+	}
+	return r
 }
 
 // relaisUnique : le seul équipement d'infrastructure de la liste (routeur,

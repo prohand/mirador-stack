@@ -563,12 +563,14 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 // gravitePuce : état d'une adresse (machine en alerte, inconnue, conflit).
 func classeAdresse(a ipam.Adresse, etats etatsAlertes) (classe string, rang int) {
 	switch {
-	case a.Machine != "" && etats.machines[a.Machine] == 2:
+	case a.Machine != "" && etats.gravite(a.Machine) == 2:
 		return "panne", 4
 	case a.Conflit:
 		return "conflit", 3
-	case a.Machine != "" && etats.machines[a.Machine] == 1:
+	case a.Machine != "" && etats.gravite(a.Machine) == 1:
 		return "attention", 2
+	case a.Machine != "" && etats.grises[a.Machine]: // collecteur muet : état inconnu
+		return "releve-muet", 1
 	case a.Inconnue():
 		return "inconnu", 1
 	}
@@ -875,8 +877,7 @@ func (c *Console) voletLogique(q *req, e etatSchema, cadres []cadreLogique, ms [
 			if a.Machine == "" {
 				continue
 			}
-			g := etats.machines[a.Machine]
-			p, cls := q.pastilleGravite(g)
+			p, cls := q.pastilleMachine(etats, a.Machine)
 			liste = append(liste, elementVolet{A: finAdresse(a.IP, cl.reseau.Prefixe), B: a.Machine, Pastille: p, Classe: cls, Lien: e.lien("m:"+a.Machine, "")})
 		}
 		slices.SortStableFunc(liste, func(a, b elementVolet) int { return rangClasse(b.Classe) - rangClasse(a.Classe) })
@@ -913,8 +914,7 @@ func (c *Console) voletMachine(q *req, e etatSchema, nom string, ms []flotte.Inf
 	if m.Site != "" {
 		v.Sous += " · " + q.Tf("site %s", m.Site)
 	}
-	g := etats.machines[m.Nom]
-	p, cls := q.pastilleGravite(g)
+	p, cls := q.pastilleMachine(etats, m.Nom)
 	v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("État"), Pastille: p, Classe: cls})
 	if n := etats.nb[m.Nom]; n > 0 {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Alertes"), Valeur: strconv.Itoa(n), Lien: "/alerts?q=" + url.QueryEscape(m.Nom)})
@@ -944,7 +944,11 @@ func (c *Console) voletMachine(q *req, e etatSchema, nom string, ms []flotte.Inf
 			v.ListeTitre, v.Liste, v.Plus = c.banquesVolet(q, m.Nom)
 		}
 		if inv := h.invitDe[m.Nom]; inv != nil {
-			v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Tourne sur"), Valeur: q.Tf("%s %s sur %s", inv.typeAffiche(), inv.id, inv.hote), Lien: e.lien("g:"+inv.hote+"/"+inv.id, "")})
+			lien := e.lien("g:"+inv.hote+"/"+inv.id, "")
+			if h.hotes[inv.hote] == nil { // hôte d'un autre site, pas dessiné
+				lien = "/machines/" + url.PathEscape(inv.hote)
+			}
+			v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Tourne sur"), Valeur: q.Tf("%s %s sur %s", inv.typeAffiche(), inv.id, inv.hote), Lien: lien})
 		}
 	}
 	v.Boutons = []choixSchema{{Nom: q.T("Ouvrir la fiche"), Lien: "/machines/" + url.PathEscape(m.Nom)}}
@@ -1336,18 +1340,13 @@ func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 func (c *Console) construireHebergement(ctx context.Context, q *req, site string, ms []flotte.InfoMachine) *hebergement {
 	h := &hebergement{hotes: map[string]*hoteSchema{}, invitDe: map[string]*invite{}, cont: map[string][]ligneConteneur{}}
 	parNom := map[string]flotte.InfoMachine{}
-	parCle := map[string]string{}
-	doublons := map[string]bool{}
+	noms := nomsMachines{}
 	for _, m := range ms {
 		if m.Statut != "approuvee" {
 			continue
 		}
 		parNom[m.Nom] = m
-		k := cleNom(m.Nom)
-		if _, deja := parCle[k]; deja {
-			doublons[k] = true
-		}
-		parCle[k] = m.Nom
+		noms.ajouter(m.Nom)
 	}
 	dansSite := func(nom string) bool {
 		m, ok := parNom[nom]
@@ -1380,13 +1379,21 @@ func (c *Console) construireHebergement(ctx context.Context, q *req, site string
 		if _, ok := parNom[inv.hote]; !ok {
 			continue
 		}
-		if nom := parMac[inv]; nom != "" && h.invitDe[nom] == nil {
-			inv.machine = nom
-			h.invitDe[nom] = inv
-		} else if k := cleNom(inv.nom); k != "" && !doublons[k] {
-			if nom, ok := parCle[k]; ok && nom != inv.hote && !lieParMac[nom] {
-				inv.machine = nom
-				h.invitDe[nom] = inv
+		nom := parMac[inv]
+		if nom == "" {
+			if n := noms.trouver(inv.nom); n != inv.hote && !lieParMac[n] {
+				nom = n
+			}
+		}
+		// Deux invités pour une machine (VM restaurée ou copiée à côté de
+		// l'original) : elle tourne dans celui qui est en marche, l'autre
+		// reste un invité sans machine.
+		if nom != "" {
+			if x := h.invitDe[nom]; x == nil || !x.enMarche && inv.enMarche {
+				if x != nil {
+					x.machine = ""
+				}
+				inv.machine, h.invitDe[nom] = nom, inv
 			}
 		}
 		if dansSite(inv.hote) {
@@ -1394,8 +1401,14 @@ func (c *Console) construireHebergement(ctx context.Context, q *req, site string
 			hote.invites = append(hote.invites, inv)
 		}
 	}
+	// Une machine n'est rangée sous sa VM que si l'hôte est dessiné : dans un
+	// autre site que lui, elle est montrée seule (elle disparaissait).
+	sousHote := func(nom string) bool {
+		inv := h.invitDe[nom]
+		return inv != nil && dansSite(inv.hote)
+	}
 	for nom, ls := range h.cont {
-		if h.invitDe[nom] != nil || !dansSite(nom) {
+		if sousHote(nom) || !dansSite(nom) {
 			continue // rangés sous leur VM
 		}
 		h.hote(parNom[nom]).conteneurs = ls
@@ -1427,7 +1440,7 @@ func (c *Console) construireHebergement(ctx context.Context, q *req, site string
 		return strings.Compare(a, b)
 	})
 	for _, m := range ms {
-		if m.Statut == "approuvee" && dansSite(m.Nom) && h.hotes[m.Nom] == nil && h.invitDe[m.Nom] == nil {
+		if m.Statut == "approuvee" && dansSite(m.Nom) && h.hotes[m.Nom] == nil && !sousHote(m.Nom) {
 			h.seules = append(h.seules, m)
 		}
 	}
@@ -1609,7 +1622,7 @@ func basPlateformes(plats []string, n map[string]int) string {
 // pointInvite : état d'un invité (alertes de l'invité et de sa machine,
 // sans sauvegarde, arrêté).
 func pointInvite(inv *invite, etats etatsAlertes) (string, string) {
-	g := max(etats.invites[inv.hote+"\x00"+inv.id], etats.machines[inv.machine])
+	g := max(etats.invites[inv.hote+"\x00"+inv.id], etats.gravite(inv.machine))
 	classe := ""
 	if !inv.enMarche {
 		classe = "arret"
@@ -1622,7 +1635,7 @@ func pointInvite(inv *invite, etats etatsAlertes) (string, string) {
 		return point(g), classe
 	case inv.sansSauvegarde, inv.enMarche && (inv.outils == "absents" || inv.outils == "anciens"), inv.instantaneAncien():
 		return "att", classe
-	case !inv.enMarche:
+	case !inv.enMarche, inv.machine != "" && etats.grises[inv.machine]:
 		return "gris", classe
 	}
 	return "ok", classe
@@ -1752,7 +1765,7 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 	m := hote.m
 	sous := q.sousHote(hote)
 	classe := ""
-	if g := etats.machines[m.Nom]; g == 2 {
+	if etats.gravite(m.Nom) == 2 {
 		classe = "panne"
 	}
 	if e.sel == "m:"+m.Nom {
@@ -1910,7 +1923,7 @@ func (c *Console) zoneSeules(q *req, e etatSchema, d *dessinSchema, seules []flo
 	d.Zones = append(d.Zones, zoneDessin{X: x0, Y: y, L: l, H: hz, Titre: q.Tf("SANS VM NI CONTENEUR (%d)", len(seules))})
 	for i, m := range ms {
 		cl := ""
-		switch etats.machines[m.Nom] {
+		switch etats.gravite(m.Nom) {
 		case 2:
 			cl = "panne"
 		case 1:
@@ -1965,7 +1978,7 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 		etat, cls = q.T("arrêtée"), ""
 	}
 	v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("État"), Pastille: etat, Classe: cls})
-	if g := max(etats.invites[inv.hote+"\x00"+inv.id], etats.machines[inv.machine]); g > 0 {
+	if g := max(etats.invites[inv.hote+"\x00"+inv.id], etats.gravite(inv.machine)); g > 0 {
 		p, c := q.pastilleGravite(g)
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Alertes"), Pastille: p, Classe: c})
 	}
