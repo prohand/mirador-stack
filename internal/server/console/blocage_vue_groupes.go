@@ -230,10 +230,14 @@ const joursBilan = 30
 
 // barresJours : 30 barres, la plus récente à droite. nil : rien de bloqué.
 func barresJours(paquets map[string]int64, t time.Time) []barreJour {
-	out := make([]barreJour, joursBilan)
+	return barresN(paquets, t, joursBilan)
+}
+
+func barresN(paquets map[string]int64, t time.Time, jours int) []barreJour {
+	out := make([]barreJour, jours)
 	haut := 0
 	for i := range out {
-		j := t.UTC().AddDate(0, 0, i-joursBilan+1)
+		j := t.UTC().AddDate(0, 0, i-jours+1)
 		n := int(paquets[j.Format(time.DateOnly)])
 		out[i] = barreJour{X: i * 10, Jour: j.Format(time.DateOnly), N: n}
 		haut = max(haut, n)

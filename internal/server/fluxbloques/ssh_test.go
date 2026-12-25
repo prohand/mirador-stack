@@ -95,6 +95,10 @@ func TestEchecsSSH(t *testing.T) {
 	if d, err := e.ParMachine(ctx, "45.1.2.3", t0); err != nil || len(d) != 2 || d[0].Nom != "vps1" || d[0].N != 12 || d[1].N != 9 {
 		t.Errorf("par machine : %+v, %v", d, err)
 	}
+	// Total par jour, attente comprise (courbe de la page Cybersécurité, § 350).
+	if j, err := e.ParJour(ctx, t0.Add(-6*24*time.Hour)); err != nil || len(j) != 1 || j["2026-12-24"] != 28 {
+		t.Errorf("par jour : %v, %v", j, err)
+	}
 	// Mémoire bornée, puis oubli après 7 jours.
 	for i := range 3000 {
 		lot("45."+itoa(i/250)+"."+itoa(i%250)+".9", "vps1", 1)

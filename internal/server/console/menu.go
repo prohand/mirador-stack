@@ -252,6 +252,8 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 		l.Compteur, l.AideCompteur = p.NbSauvegardes, "Sauvegardes en échec, en retard ou inhabituelles"
 	case "alertes":
 		l.Compteur, l.ClasseCompteur = p.NbAlertes, p.ClasseAlertes
+	case "cyber":
+		l.Compteur, l.AideCompteur = p.NbCyber, "Points de sécurité graves à traiter"
 	case "sante":
 		l.Compteur, l.ClasseCompteur, l.AideCompteur = p.NbSante, "attention", "Services de mirador à regarder"
 	}
@@ -271,7 +273,7 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 const cheminCompteursMenu = "/fragments/menu"
 
 // clesCompteurs : entrées du menu qui portent un compteur (voir lienDe).
-var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "sauvegardes", "alertes", "sante"}
+var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "sauvegardes", "alertes", "cyber", "sante"}
 
 // compteurMenu : une pastille. N = 0 : pas de pastille.
 type compteurMenu struct {

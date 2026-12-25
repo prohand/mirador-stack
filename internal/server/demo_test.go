@@ -784,6 +784,24 @@ func TestDemoInterface(t *testing.T) {
 	}
 	_, _ = s.db.Exec(`INSERT OR IGNORE INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere) VALUES ('vps-web', '45.1.0.18', 'admin · password', ?, ?)`,
 		now.Add(-3*time.Hour).Unix(), now.Add(-time.Hour).Unix())
+	// Conteneurs risqués, ports ouverts, connexions (SPEC § 350 et 351).
+	risque := func(inst, nom, risk, detail string) {
+		ajout(inst, "node_docker_container_risk", "name", nom, "project", "", "risk", risk, "detail", detail)
+	}
+	risque("vm-docker", "portainer", "socket", "")
+	risque("vm-docker", "portainer", "port", "9443:9443/tcp")
+	risque("vm-docker", "scrutiny", "capacites", "SYS_ADMIN")
+	risque("vm-docker", "scrutiny", "privilegie", "")
+	risque("vm-docker", "base-nextcloud", "port", "3307:3306/tcp")
+	risque("vps-web", "proxy", "port", "443:443/tcp, 80:80/tcp")
+	for i, c := range [][2]string{{"vm-docker", "Port ouvert : tcp/3307 · toutes les adresses"}, {"pve1", "Port ouvert : tcp/8006 (https) · toutes les adresses"}, {"pve1", "Port fermé : tcp/3128"}} {
+		_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, 'port', ?)`, c[0], now.Add(-time.Duration(i*20+3)*time.Hour).Unix(), c[1])
+	}
+	_, _ = s.db.Exec(`INSERT OR IGNORE INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere, nouvelle_jusqua) VALUES
+		('pve1', '198.51.100.23', 'root · publickey', ?1, ?2, 0), ('vps-web', '203.0.113.99', 'alice · publickey', ?2, ?2, ?3)`,
+		now.Add(-700*time.Hour).Unix(), now.Add(-5*time.Hour).Unix(), now.Add(19*time.Hour).Unix())
+	_, _ = s.db.Exec(`INSERT INTO console_echecs(jour, ip, n, derniere) VALUES (?1, '198.51.100.77', 14, ?2), (?1, '192.168.1.50', 1, ?2)`,
+		now.Unix()/86400*86400, now.Add(-2*time.Hour).Unix())
 	for _, inst := range []string{"vm-docker", "portable"} {
 		ip := map[string]string{"vm-docker": "192.168.1.20", "portable": "192.168.50.7"}[inst]
 		// Préfixe et MAC : envoyés quand les adresses IP sont activées (SPEC § 158).

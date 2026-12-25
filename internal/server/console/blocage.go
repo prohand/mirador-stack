@@ -512,8 +512,9 @@ func (c *Console) postBlocage(q *req) {
 	f := champs{q}
 	vers := "/blocked-flows?vue=blocage"
 	// Retour sur la page d'où l'on vient : Trafic web › Requêtes HTTP (SPEC
-	// § 219.17) ou page d'une adresse (SPEC § 349).
-	if x := q.r.PostFormValue("retour"); (strings.HasPrefix(x, "/web-traffic/requests") || strings.HasPrefix(x, "/address?")) && !strings.ContainsAny(x, "\\\r\n") {
+	// § 219.17) page d'une adresse (SPEC § 349)
+	// ou Cybersécurité (SPEC § 350).
+	if x := q.r.PostFormValue("retour"); (strings.HasPrefix(x, "/web-traffic/requests") || strings.HasPrefix(x, "/address?") || x == "/cybersecurity#adresses") && !strings.ContainsAny(x, "\\\r\n") {
 		vers = x
 	}
 	r := c.lireBlocage(ctx)

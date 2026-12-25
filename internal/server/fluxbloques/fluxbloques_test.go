@@ -108,6 +108,10 @@ func TestMagasinBilanEtRedemarrage(t *testing.T) {
 	if b.Total != 22 || b.NbIP != 4 || b.Pays[0] != (Compte{Nom: "CN", N: 16}) {
 		t.Fatalf("après redémarrage : total %d, ip %d, %+v", b.Total, b.NbIP, b.Pays)
 	}
+	// Même total pour la courbe de la page Cybersécurité (SPEC § 350).
+	if j, err := m2.ParJour(ctx, h.t.Add(-6*24*time.Hour), h.t); err != nil || len(j) != 1 || j["2026-11-26"] != 22 {
+		t.Errorf("par jour : %v, %v", j, err)
+	}
 	if len(b.Chemins) != 5 || b.Chemins[0].N != 10 {
 		t.Errorf("chemins (base) : %+v", b.Chemins)
 	}

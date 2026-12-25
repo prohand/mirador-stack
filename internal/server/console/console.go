@@ -169,6 +169,8 @@ type Console struct {
 	dernierMajNuit time.Time
 
 	muPremier    sync.Mutex
+	echecs       echecsConsole // connexions ratées (SPEC § 350)
+	cyberMenu    compteurCyber
 	jetonPremier string // jeton de création du premier admin ('' = plus de besoin)
 
 	muComptes sync.Mutex
@@ -384,6 +386,7 @@ func (c *Console) Tour(ctx context.Context) {
 	c.tourSante(ctx, t)        // pastille « Santé de mirador » (toutes les 2 min)
 	c.tourIntegrations(ctx, t) // série mirador_integration_etat (toutes les 2 min, SPEC § 256)
 	c.majNuit(ctx, t)
+	c.tourEchecs(ctx, t)      // connexions ratées, par adresse (SPEC § 350)
 	c.tourResume(ctx, t)      // résumé de la semaine (27/11)
 	c.tourRapportSauv(ctx, t) // rapport des sauvegardes (SPEC § 236.10)
 	c.appliquerConservation(ctx, t)

@@ -76,6 +76,43 @@ func (e *EchecsSSH) ParMachine(ctx context.Context, ip string, debut time.Time) 
 	return lireDetails(rows, err)
 }
 
+// ParJour : paquets bloqués par jour (AAAA-MM-JJ, UTC), toutes adresses
+// comprises (SPEC § 350). Une recherche par heure dans la clé de la table.
+func (m *Magasin) ParJour(ctx context.Context, debut, fin time.Time) (map[string]int64, error) {
+	if m.opt.DB == nil {
+		return nil, nil
+	}
+	rows, err := m.opt.DB.QueryContext(ctx, `WITH RECURSIVE h(x) AS (VALUES(?) UNION ALL SELECT x + 3600 FROM h WHERE x + 3600 <= ?)
+		SELECT date(x, 'unixepoch'), sum(n), max(x) FROM h CROSS JOIN heures ON heure = x AND genre = '`+gTotal+`' GROUP BY 1`,
+		debut.Unix()/3600*3600, fin.Unix())
+	return parJour(lireDetails(rows, err))
+}
+
+// ParJour : connexions SSH ratées par jour, celles pas encore écrites comprises.
+func (e *EchecsSSH) ParJour(ctx context.Context, debut time.Time) (map[string]int64, error) {
+	rows, err := e.DB.QueryContext(ctx, `SELECT date(jour, 'unixepoch'), sum(n), jour FROM ssh_echecs WHERE jour >= ? GROUP BY jour`,
+		debut.Unix()/secondesDuJour*secondesDuJour)
+	out, err := parJour(lireDetails(rows, err))
+	if err != nil {
+		return nil, err
+	}
+	auj := e.Maintenant().UTC().Format(time.DateOnly)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, n := range e.attente {
+		out[auj] += int64(n)
+	}
+	return out, nil
+}
+
+func parJour(l []Detail, err error) (map[string]int64, error) {
+	out := map[string]int64{}
+	for _, d := range l {
+		out[d.Nom] = d.N
+	}
+	return out, err
+}
+
 func lireDetails(rows *sql.Rows, err error) ([]Detail, error) {
 	if err != nil {
 		return nil, err

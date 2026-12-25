@@ -40,25 +40,47 @@ type ligneCyber struct {
 	Lien    string
 	Voir    string // texte du lien
 	Rancon  bool   // utilisée par des rançongiciels
+	Objet   string // conteneur
+	Raisons []raisonCyber
 }
+
+// raisonCyber : un droit risqué d'un conteneur ; Texte est traduit.
+type raisonCyber struct{ Texte, Detail string }
 
 type adresseCyber struct {
 	IP, Pays string
 	Reseau   geoip.Reseau
 	N, SSH   int
 	Bloquee  bool
+	Blocable bool // bouton « Bloquer »
 }
 
 type donneesCyber struct {
-	Groupes     []groupeCyber
-	Acceptes    []pointAccepte
-	NbPoints    int // hors « info »
-	Graves      int
-	SSH, Flux   int // 24 h, adresses montrées comprises ou non
+	PointsCyber
+	Majs        int // mises à jour de sécurité en attente, toutes machines
+	Machines    []machineCyber
+	Reste       int // machines pas montrées
+	CourbeSSH   courbeCyber
+	CourbeFlux  courbeCyber
 	Changements []ligneChangement
 	NbChange    int
+	Ports       []ligneChangement
+	NbPorts     int
 	Adresses    []adresseCyber
-	Reseaux     bool // noms des hébergeurs lus
+	Connexions  []connexionCyber
+	Refus       []compteLieu
+	NbRefus     int
+	ListeActive bool // liste de blocage activée
+}
+
+// PointsCyber : les points à traiter (page, compteur du menu, résumé).
+type PointsCyber struct {
+	Groupes  []groupeCyber
+	Acceptes []pointAccepte
+	NbPoints int // hors « info »
+	Graves   int
+	Ouverts  string // gravité des groupes dépliés : la plus haute présente
+	accepte  map[string]bool
 }
 
 // Points acceptés (« C'est voulu ») : réglage « cyber.acceptes ».
@@ -89,51 +111,64 @@ var portsSensibles = map[string]string{
 	"5432": "PostgreSQL", "5984": "CouchDB", "6379": "Redis", "9200": "Elasticsearch", "11211": "Memcached", "27017": "MongoDB",
 }
 
-func (c *Console) pageCyber(q *req) {
-	ctx, t := q.r.Context(), q.t
-	d := donneesCyber{Acceptes: c.lireCyberAcceptes(ctx)}
-	accepte := map[string]bool{}
+func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyber) {
+	d = PointsCyber{Acceptes: c.lireCyberAcceptes(ctx), accepte: map[string]bool{}}
 	for _, x := range d.Acceptes {
-		accepte[x.Cle] = true
+		d.accepte[x.Cle] = true
 	}
-	ajouter := func(g groupeCyber) {
-		g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool { return l.Cle != "" && accepte[l.Cle] })
-		if len(g.Lignes) == 0 {
-			return
-		}
-		slices.SortStableFunc(g.Lignes, func(a, b ligneCyber) int { return cmp.Compare(a.Machine, b.Machine) })
-		d.Groupes = append(d.Groupes, g)
-		if g.Gravite != "info" {
-			d.NbPoints += len(g.Lignes)
-		}
-		if g.Gravite == "erreur" {
-			d.Graves += len(g.Lignes)
+	ajouter := func(gs ...groupeCyber) {
+		for _, g := range gs {
+			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool { return l.Cle != "" && d.accepte[l.Cle] })
+			if len(g.Lignes) == 0 {
+				continue
+			}
+			slices.SortStableFunc(g.Lignes, func(a, b ligneCyber) int {
+				return cmp.Or(cmp.Compare(a.Machine, b.Machine), cmp.Compare(a.Objet, b.Objet))
+			})
+			d.Groupes = append(d.Groupes, g)
+			if g.Gravite != "info" {
+				d.NbPoints += len(g.Lignes)
+			}
+			if g.Gravite == "erreur" {
+				d.Graves += len(g.Lignes)
+			}
 		}
 	}
-	for _, g := range c.alertesCyber() {
-		ajouter(g)
-	}
+	ajouter(c.alertesCyber()...)
 	ajouter(c.faillesCyber(ctx, t))
-	for _, g := range c.reglagesCyber(ctx, t) {
-		ajouter(g)
-	}
+	ajouter(c.reglagesCyber(ctx, t)...)
+	droits, bases, ouverts := c.conteneursCyber(ctx, t)
+	ajouter(droits, bases, ouverts)
 	ajouter(c.inactifsCyber(ctx))
 	slices.SortStableFunc(d.Groupes, func(a, b groupeCyber) int { return cmp.Compare(rangCyber(a.Gravite), rangCyber(b.Gravite)) })
-
-	var ls []ligneChangement
-	for _, typ := range changements.Cyber {
-		cs, err := changements.ListerType(ctx, c.db, typ, t.Add(-dureeChangements), 200)
-		if err != nil {
-			c.journal.Warn("cybersécurité : changements", "erreur", err)
-		}
-		for _, x := range cs {
-			ls = append(ls, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type), Detail: x.Detail, Source: x.Machine, Nombre: 1})
-		}
+	if d.NbPoints > 0 {
+		d.Ouverts = d.Groupes[0].Gravite
 	}
-	slices.SortStableFunc(ls, func(a, b ligneChangement) int { return b.Le.Compare(a.Le) })
-	d.NbChange = len(ls)
-	d.Changements = ls[:min(len(ls), 30)]
-	c.adressesCyber(ctx, t, &d)
+	return d
+}
+
+func (c *Console) pageCyber(q *req) {
+	ctx, t := q.r.Context(), q.t
+	d := donneesCyber{PointsCyber: c.lirePointsCyber(ctx, t)}
+	d.Machines = c.machinesCyber(ctx, t, d.accepte)
+	for _, m := range d.Machines {
+		d.Majs += m.Majs
+	}
+	if n := len(d.Machines); n > maxMachinesCyber && q.r.URL.Query().Get("machines") != "toutes" {
+		d.Machines, d.Reste = d.Machines[:maxMachinesCyber], n-maxMachinesCyber
+	}
+	depuis := t.Add(-dureeChangements)
+	ls := c.changementsCyber(ctx, depuis, nil, changements.Cyber...)
+	d.Changements, d.NbChange = ls[:min(len(ls), 30)], len(ls)
+	ls = c.changementsCyber(ctx, depuis, portOuvert, changements.Port)
+	d.Ports, d.NbPorts = ls[:min(len(ls), maxLignesCyber)], len(ls)
+	d.CourbeSSH, d.CourbeFlux = c.courbesCyber(ctx, t)
+	c.adressesCyber(q, &d)
+	d.Connexions = c.connexionsCyber(ctx, t)
+	var err error
+	if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
+		c.journal.Warn("cybersécurité : connexions ratées", "erreur", err)
+	}
 	c.rendre(q, "cyber", "Cybersécurité", "cyber", d)
 }
 
@@ -213,25 +248,17 @@ func (c *Console) reglagesCyber(ctx context.Context, t time.Time) []groupeCyber 
 		}
 		return l
 	}
-	vus := map[string]bool{}
-	// Réglage changé depuis moins d'une heure : deux séries, la plus récente compte.
-	for _, e := range lire(`topk by (instance) (1, max by (instance, root, mot_de_passe, mot_de_passe_vide) (max_over_time(timestamp(mirador_sshd_info)[1h:5m])))`) {
-		m := e.Etiquettes.Get("instance")
-		if m == "" || vus[m] {
-			continue
-		}
-		vus[m] = true
-		avecMdp := e.Etiquettes.Get("mot_de_passe") == "oui"
-		l := ligneCyber{Machine: m, Lien: lienMachine(m), Voir: "Voir la machine"}
-		switch {
-		case avecMdp && e.Etiquettes.Get("mot_de_passe_vide") == "oui":
-			l.Cle, l.Texte = "ssh-vide|"+m, "PermitEmptyPasswords yes"
+	for _, x := range c.sshdParMachine(ctx, t) {
+		l := ligneCyber{Cle: x.cle, Machine: x.machine, Lien: lienMachine(x.machine), Voir: "Voir la machine"}
+		switch genre, _, _ := strings.Cut(x.cle, "|"); genre {
+		case "ssh-vide":
+			l.Texte = "PermitEmptyPasswords yes"
 			vide.Lignes = append(vide.Lignes, l)
-		case avecMdp && e.Etiquettes.Get("root") == "yes":
-			l.Cle, l.Texte = "ssh-root|"+m, "PermitRootLogin yes"
+		case "ssh-root":
+			l.Texte = "PermitRootLogin yes"
 			root.Lignes = append(root.Lignes, l)
-		case avecMdp:
-			l.Cle, l.Texte = "ssh-mdp|"+m, "PasswordAuthentication yes"
+		case "ssh-mdp":
+			l.Texte = "PasswordAuthentication yes"
 			mdp.Lignes = append(mdp.Lignes, l)
 		}
 	}
@@ -264,13 +291,15 @@ func (c *Console) inactifsCyber(ctx context.Context) groupeCyber {
 	return g
 }
 
-// adressesCyber : les adresses les plus insistantes des dernières 24 h.
-func (c *Console) adressesCyber(ctx context.Context, t time.Time, d *donneesCyber) {
+// adressesCyber : les adresses les plus insistantes depuis hier (jours
+// entiers, UTC : les connexions SSH ratées sont comptées par jour).
+func (c *Console) adressesCyber(q *req, d *donneesCyber) {
+	ctx, t := q.r.Context(), q.t
 	f := c.opt.Flux
 	if f == nil {
 		return
 	}
-	debut := t.Add(-24 * time.Hour)
+	debut := time.Unix(debutJour(t.AddDate(0, 0, -1)), 0)
 	par := map[string]*adresseCyber{}
 	prendre := func(ip string) *adresseCyber {
 		if par[ip] == nil {
@@ -285,7 +314,6 @@ func (c *Console) adressesCyber(ctx context.Context, t time.Time, d *donneesCybe
 		} else {
 			for _, x := range l {
 				prendre(x.Nom).N = int(x.N)
-				d.Flux += int(x.N)
 			}
 		}
 	}
@@ -295,7 +323,6 @@ func (c *Console) adressesCyber(ctx context.Context, t time.Time, d *donneesCybe
 		} else {
 			for _, x := range l {
 				prendre(x.IP).SSH = x.N
-				d.SSH += x.N
 			}
 		}
 	}
@@ -312,23 +339,26 @@ func (c *Console) adressesCyber(ctx context.Context, t time.Time, d *donneesCybe
 	if err != nil {
 		c.journal.Warn("cybersécurité : liste de blocage", "erreur", err)
 	}
-	d.Reseaux = c.etatReseaux().Prete
-	var ips []netip.Addr
+	// Pas de bouton sur une adresse protégée : le serveur le refuserait.
+	var garde *gardeBlocage
+	if d.ListeActive = r.Actif; r.Actif && len(d.Adresses) > 0 {
+		if garde, err = c.jamaisBloquees(ctx, r, t); err != nil {
+			c.journal.Warn("cybersécurité : adresses protégées", "erreur", err)
+		}
+	}
+	var ips []string
 	for _, x := range d.Adresses {
-		if a, err := netip.ParseAddr(x.IP); err == nil {
-			ips = append(ips, a)
-		}
+		ips = append(ips, x.IP)
 	}
-	noms := map[string]geoip.Reseau{}
-	if d.Reseaux {
-		for a, n := range c.opt.Reseaux.NomsReseaux(ips) {
-			noms[a.String()] = n
-		}
-	}
+	noms := c.reseauxDe(ips)
 	for i := range d.Adresses {
 		x := &d.Adresses[i]
 		x.Reseau = noms[x.IP]
 		x.Bloquee = r.Actif && l.bloque(x.IP)
+		if garde != nil && !x.Bloquee {
+			_, err := verifierAjout(q, garde, x.IP)
+			x.Blocable = err == nil
+		}
 	}
 }
 
@@ -367,6 +397,7 @@ func (c *Console) postCyber(q *req) {
 	if err == nil {
 		err = c.ecrireReglageAudite(ctx, cleCyberAcceptes, string(brut), action, cle, q)
 	}
+	c.oublierCompteurCyber()
 	c.retour(q, vers, err, ok)
 }
 
@@ -418,7 +449,8 @@ type vueAdresse struct {
 	Web      bool // module Trafic web actif
 	Logs     string
 	Retour   string
-	Machine  string // machine du parc qui porte cette adresse
+	Machine  string       // machine du parc qui porte cette adresse
+	Refus    []compteLieu // connexions ratées à mirador (une ligne au plus)
 	Rien     bool
 }
 
@@ -487,6 +519,9 @@ func (c *Console) pageAdresse(q *req) {
 			v.Reussies = append(v.Reussies, x)
 			return err
 		}))
+	refus, _, err := c.refusConsole(ctx, q.t, ip)
+	noter("connexions ratées à mirador", err)
+	v.Refus = refus
 	if v.Web = !c.modulesCaches()["trafic_web"]; v.Web {
 		noter("requêtes HTTP", c.parcourirLignes(ctx, `SELECT m.nom, e.t, e.site, e.methode, e.chemin, e.code FROM trafic_web_erreur e
 			JOIN machines m ON m.id = e.machine_id WHERE e.client = ? ORDER BY e.t DESC LIMIT 20`,
@@ -505,7 +540,7 @@ func (c *Console) pageAdresse(q *req) {
 			v.Machine = m.Nom
 		}
 	}
-	v.Rien = len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes) == 0
+	v.Rien = len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus) == 0
 	c.rendre(q, "adresse", "Adresse IP", "cyber", d)
 }
 

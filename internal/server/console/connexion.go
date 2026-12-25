@@ -120,7 +120,7 @@ func nomJournal(nom string) string {
 // comptés à part : ils ne peuvent pas chasser le compteur d'un vrai compte).
 func (c *Console) echecConnexion(ip, nom string, existe bool, raison string, t time.Time) {
 	sec := c.securite.Load()
-	c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", nomJournal(nom), "raison", raison)
+	c.noterEchec(ip, nomJournal(nom), raison)
 	if d := c.verrous.EchecAdresse(ip, sec.Echecs, time.Duration(sec.Verrou), t); d > 0 {
 		c.journal.Warn("console : adresse verrouillée", "ip", ip, "duree", d.String())
 	}
@@ -148,13 +148,13 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	nom = couperUTF8(nom, 64) // sans couper un caractère accentué (SPEC § 181)
 	if c.verrous.BloqueAdresse(ip, t) {
 		d.Erreur = "trop d'essais depuis cette adresse : réessayer plus tard"
-		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", nomJournal(nom), "raison", "adresse verrouillée")
+		c.noterEchec(ip, nomJournal(nom), "adresse verrouillée")
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, d)
 		return
 	}
 	if c.verrous.BloqueCompte(nom, ip, t) {
 		d.Erreur = "trop d'essais sur ce compte : réessayer plus tard"
-		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", nomJournal(nom), "raison", "compte verrouillé")
+		c.noterEchec(ip, nomJournal(nom), "compte verrouillé")
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, d)
 		return
 	}
@@ -163,7 +163,7 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	finir, ok := c.verrous.Debuter(nom, ip, c.securite.Load().Echecs, t)
 	if !ok {
 		d.Erreur = messageSimultanes
-		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", nomJournal(nom), "raison", "trop d'essais en même temps")
+		c.noterEchec(ip, nomJournal(nom), "trop d'essais en même temps")
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, d)
 		return
 	}
@@ -292,7 +292,7 @@ func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request) (s *aut
 	// sur plusieurs sessions partielles : voir verrou.go).
 	finir, libre := c.verrous.Debuter(s.Nom, ip, c.securite.Load().Echecs, t)
 	if !libre {
-		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", s.Nom, "raison", "trop d'essais en même temps")
+		c.noterEchec(ip, s.Nom, "trop d'essais en même temps")
 		c.rendreEtapeCode(w, r, http.StatusTooManyRequests, s, messageSimultanes)
 		return nil, u, nil, false
 	}
@@ -532,7 +532,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.verrous.BloqueAdresse(ip, t) {
-		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", "", "raison", "adresse verrouillée")
+		c.noterEchec(ip, "", "adresse verrouillée")
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop d'essais depuis cette adresse : réessayer plus tard"})
 		return
 	}
@@ -559,7 +559,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.verrous.BloqueCompte(u.Nom, ip, t) {
-		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", u.Nom, "raison", "compte verrouillé")
+		c.noterEchec(ip, u.Nom, "compte verrouillé")
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop d'essais sur ce compte : réessayer plus tard"})
 		return
 	}
