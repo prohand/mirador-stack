@@ -10,7 +10,6 @@ package collect
 // machine. Les calculs sont dans windows_commun.go (testés sous Linux).
 
 import (
-	"errors"
 	"os"
 	"runtime"
 	"strconv"
@@ -326,25 +325,37 @@ func (s *ServicesWindows) Collecter(b *metrics.Batch) error {
 		return err
 	}
 	defer windows.CloseServiceHandle(scm)
-	var besoin, nombre, reprise uint32
-	for essai := 0; ; essai++ {
-		err = windows.EnumServicesStatusEx(scm, windows.SC_ENUM_PROCESS_INFO, windows.SERVICE_WIN32, windows.SERVICE_STATE_ALL,
-			&s.tampon[0], uint32(len(s.tampon)), &besoin, &nombre, &reprise, nil)
-		if err == nil {
-			break
-		}
-		if !errors.Is(err, windows.ERROR_MORE_DATA) || essai > 0 || besoin > 8<<20 {
-			return err
-		}
-		s.tampon = make([]byte, besoin+4096)
-		reprise = 0
-	}
-	entrees := unsafe.Slice((*windows.ENUM_SERVICE_STATUS_PROCESS)(unsafe.Pointer(&s.tampon[0])), nombre)
 	maintenant := time.Now()
-	vus := make(map[string]bool, len(entrees))
+	vus := map[string]bool{}
+	// Un morceau de 256 Kio à la fois (le plus que Windows accepte) : un seul
+	// d'habitude, plusieurs sur un serveur Bureau à distance.
+	lire := func(reprise *uint32) (nombre uint32, err error) {
+		var reste uint32
+		err = windows.EnumServicesStatusEx(scm, windows.SC_ENUM_PROCESS_INFO, windows.SERVICE_WIN32, windows.SERVICE_STATE_ALL,
+			&s.tampon[0], uint32(len(s.tampon)), &reste, &nombre, reprise, nil)
+		return nombre, err
+	}
+	err = lirePages(lire, windows.ERROR_MORE_DATA, func(nombre uint32) {
+		s.ajouter(b, scm, nombre, vus, maintenant)
+	})
+	if err != nil {
+		return err
+	}
+	// Services supprimés : on oublie leur configuration.
+	for brut := range s.configs {
+		if nom, ok := nomServiceValide(brut); !ok || !vus[nom] {
+			delete(s.configs, brut)
+		}
+	}
+	return nil
+}
+
+// ajouter : états des services rangés dans le tampon.
+func (s *ServicesWindows) ajouter(b *metrics.Batch, scm windows.Handle, nombre uint32, vus map[string]bool, maintenant time.Time) {
+	entrees := unsafe.Slice((*windows.ENUM_SERVICE_STATUS_PROCESS)(unsafe.Pointer(&s.tampon[0])), nombre)
 	for i := range entrees {
 		if len(vus) >= maxServices {
-			break
+			return
 		}
 		e := &entrees[i]
 		brut := windows.UTF16PtrToString(e.ServiceName)
@@ -361,13 +372,6 @@ func (s *ServicesWindows) Collecter(b *metrics.Batch) error {
 		b.Add("windows_service_running", bool01(e.ServiceStatusProcess.CurrentState == windows.SERVICE_RUNNING),
 			metrics.L("name", nom), metrics.L("start_mode", c.mode))
 	}
-	// Services supprimés : on oublie leur configuration.
-	for brut := range s.configs {
-		if nom, ok := nomServiceValide(brut); !ok || !vus[nom] {
-			delete(s.configs, brut)
-		}
-	}
-	return nil
 }
 
 // lireModeService : « auto », « auto_delayed », « trigger », « manual »…
