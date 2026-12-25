@@ -43,11 +43,12 @@ import (
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/logalertes"
-	"mirador-stack/internal/server/mailcow"
 	"mirador-stack/internal/server/malveillants"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/portsinternet"
+	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
 	"mirador-stack/internal/server/trafic"
@@ -99,8 +100,10 @@ type Options struct {
 	PortsInternet *portsinternet.Suivi
 	// DNSPublic : listes noires, SPF, DKIM et DMARC (SPEC § 372 et 373).
 	DNSPublic *dnspublic.Suivi
-	// Mailcow : messagerie (SPEC § 375).
-	Mailcow *mailcow.Suivi
+	// Messagerie : serveurs mailcow et Stalwart (SPEC § 375 et 379) ; Rapports
+	// DMARC et TLS (§ 381). Peuvent être nil.
+	Messagerie *messagerie.Parc
+	Rapports   *rapportsmail.Suivi
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
@@ -167,6 +170,10 @@ type Console struct {
 	// webhook (SPEC § 256) ; hooksAudit : refus notés dans l'audit.
 	hooks      limitePing
 	hooksAudit auditRefus
+	// muMail : réglage des serveurs de messagerie ; placesMail : envois de
+	// Stalwart lus en même temps (SPEC § 379).
+	muMail     sync.Mutex
+	placesMail chan struct{}
 	// hooksOuvertures : alertes ouvertes par webhook (SPEC § 303).
 	hooksOuvertures *ingestion.Limiteur
 	// integ : dernier calcul de fond des intégrations (SPEC § 256).
@@ -265,6 +272,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		placesExport:     nouvellesPlaces(1),
 		placesMasquage:   nouvellesPlaces(1),
 		exports:          make(chan struct{}, 3),
+		placesMail:       make(chan struct{}, 2),
 		attenteResumes:   attenteResumesDefaut,
 		hooksOuvertures:  ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
 	if opt.Postier != nil {
@@ -455,6 +463,10 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Webhooks entrants (SPEC § 256) : même principe que /ping/, appelés
 	// par des outils hors du réseau (Uptime Kuma, HetrixTools…).
+	if strings.HasPrefix(r.URL.Path, cheminHookMail) { // événements de Stalwart (SPEC § 379)
+		c.servirHookMail(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/hook/") {
 		c.servirHook(w, r)
 		return

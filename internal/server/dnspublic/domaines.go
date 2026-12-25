@@ -27,6 +27,8 @@ type Point struct {
 	Texte  string `json:"texte"`
 	Detail string `json:"detail,omitempty"`
 	Vu     int64  `json:"vu,omitempty"` // dernière réponse du DNS
+
+	valeur string // lue dans le DNS, pour voir un changement
 }
 
 // Domaine : protections contre les faux mails.
@@ -34,21 +36,52 @@ type Domaine struct {
 	SPF   Point `json:"spf"`
 	DKIM  Point `json:"dkim"`
 	DMARC Point `json:"dmarc"`
+	// Livraison des mails (SPEC § 378) : facultatives.
+	MTASTS Point `json:"mta_sts,omitzero"`
+	TLSRPT Point `json:"tls_rpt,omitzero"`
+	DANE   Point `json:"dane,omitzero"`
+	DNSSEC Point `json:"dnssec,omitzero"`
 	// Recoit : le domaine reçoit des mails (MX).
 	Recoit bool `json:"recoit,omitempty"`
+	// Releve : valeurs lues, pour voir un changement.
+	Releve      map[string]string `json:"releve,omitempty"`
+	Changements []Changement      `json:"changements,omitempty"`
+}
+
+// points : toutes les protections, avec leur nom.
+func (d *Domaine) points() []PointNomme {
+	return []PointNomme{{"SPF", &d.SPF}, {"DKIM", &d.DKIM}, {"DMARC", &d.DMARC}, {"MTA-STS", &d.MTASTS}, {"TLS-RPT", &d.TLSRPT}, {"DANE", &d.DANE}, {"DNSSEC", &d.DNSSEC}}
+}
+
+// PointNomme : une protection et son nom.
+type PointNomme struct {
+	Nom string
+	*Point
+}
+
+// Livraison : protections facultatives, pour la page ; toujours les quatre.
+func (d Domaine) Livraison() (l []PointNomme) {
+	for _, p := range d.points()[3:] {
+		if p.Texte == "" {
+			p.Point = &Point{Texte: "pas vérifié"}
+		}
+		l = append(l, p)
+	}
+	return l
 }
 
 // garder : sans réponse du DNS, celle d'avant compte encore une semaine. Une
 // panne d'un instant n'efface pas un point grave. muet : il en manque une.
 func (d Domaine) garder(avant Domaine, t time.Time) (_ Domaine, muet bool) {
-	for _, x := range []struct{ neuf, vieux *Point }{{&d.SPF, &avant.SPF}, {&d.DKIM, &avant.DKIM}, {&d.DMARC, &avant.DMARC}} {
-		if x.neuf.Texte != pasDeReponse {
-			x.neuf.Vu = t.Unix()
+	vieux := avant.points()
+	for i, x := range d.points() {
+		if x.Texte != pasDeReponse {
+			x.Vu = t.Unix()
 			continue
 		}
 		muet = true
-		if t.Sub(time.Unix(x.vieux.Vu, 0)) < gardeReponse {
-			*x.neuf = *x.vieux
+		if t.Sub(time.Unix(vieux[i].Vu, 0)) < gardeReponse {
+			*x.Point = *vieux[i].Point
 		}
 	}
 	return d, muet
@@ -60,7 +93,7 @@ var selecteursCourants = []string{"dkim", "default", "mail", "google", "selector
 
 const pasDeReponse = "pas de réponse du DNS"
 
-func (s *Suivi) domaine(ctx context.Context, d string, cle Cle) (r Domaine) {
+func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t time.Time) (r Domaine) {
 	c, fin := context.WithTimeout(ctx, delaiDNS)
 	mx, err := s.DNS.LookupMX(c, d+".")
 	fin()
@@ -68,14 +101,30 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle) (r Domaine) {
 	r.Recoit = err == nil && len(mx) > 0 && mx[0].Host != "." && mx[0].Host != ""
 	r.SPF = s.spf(ctx, d)
 	mxMuet := err != nil && !absent(err)
+	var serveurs []string
+	for _, x := range mx {
+		if h := strings.ToLower(strings.TrimSuffix(x.Host, ".")); h != "" && !slices.Contains(serveurs, h) {
+			serveurs = append(serveurs, h)
+		}
+	}
+	slices.Sort(serveurs)
 	if mxMuet && r.SPF.Texte == pasDeReponse { // DNS en panne : inutile d'attendre les douze autres
-		return Domaine{SPF: r.SPF, DKIM: Point{Texte: pasDeReponse}, DMARC: Point{Texte: pasDeReponse}}
+		for _, x := range r.points() {
+			*x.Point = Point{Texte: pasDeReponse}
+		}
+		return r.comparer(avant, "", true, t)
 	}
 	r.DMARC = s.dmarc(ctx, d)
 	if r.DKIM = s.dkim(ctx, d, cle, r.Recoit); mxMuet && r.DKIM.Etat == Inconnu {
 		r.DKIM = Point{Texte: pasDeReponse}
 	}
-	return r
+	if r.Recoit {
+		r.MTASTS, r.TLSRPT, r.DANE = s.mtaSTS(ctx, d, serveurs), s.tlsRPT(ctx, d), s.dane(ctx, serveurs)
+	} else if mxMuet {
+		r.MTASTS, r.TLSRPT, r.DANE = Point{Texte: pasDeReponse}, Point{Texte: pasDeReponse}, Point{Texte: pasDeReponse}
+	}
+	r.DNSSEC = s.dnssec(ctx, d)
+	return r.comparer(avant, strings.Join(serveurs, ", "), mxMuet, t)
 }
 
 func debute(l []string, mot string) (out []string) {
@@ -99,9 +148,9 @@ func (s *Suivi) spf(ctx context.Context, d string) Point {
 		return Point{Etat: Attention, Texte: "absent : n'importe quel serveur peut envoyer en votre nom"}
 	case 1:
 	default:
-		return Point{Etat: Attention, Texte: "écrit deux fois : aucun des deux ne compte", Detail: couper(strings.Join(l, " | "), 300)}
+		return Point{Etat: Attention, Texte: "écrit deux fois : aucun des deux ne compte", Detail: couper(strings.Join(l, " | "), 300), valeur: strings.Join(l, " | ")}
 	}
-	p := Point{Etat: OK, Texte: "en place", Detail: couper(l[0], 300)}
+	p := Point{Etat: OK, Texte: "en place", Detail: couper(l[0], 300), valeur: l[0]}
 	n := 0
 	fin, err := s.suivreSPF(ctx, l[0], &n, 0)
 	switch {
@@ -208,7 +257,7 @@ func (s *Suivi) dmarc(ctx context.Context, d string) Point {
 	if v[politique] == "" {
 		politique = "p"
 	}
-	p := Point{Detail: couper(l[0], 300)}
+	p := Point{Detail: couper(l[0], 300), valeur: l[0]}
 	switch v[politique] {
 	case "reject":
 		p.Etat, p.Texte = OK, "les faux mails sont refusés"
@@ -221,42 +270,64 @@ func (s *Suivi) dmarc(ctx context.Context, d string) Point {
 }
 
 func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, recoit bool) Point {
-	lire := func(sel string) (string, bool, error) {
+	type lue struct {
+		p             string
+		essai, retire bool // « t=y » : signature ignorée ; « p= » vide
+	}
+	lire := func(sel string) (c lue, vue bool, err error) {
 		l, err := s.txt(ctx, sel+"._domainkey."+d)
 		if err != nil {
-			return "", false, err
+			return c, false, err
 		}
 		for _, x := range l {
+			c, vue = lue{}, false
 			for _, m := range strings.Split(x, ";") {
-				if k, v, ok := strings.Cut(m, "="); ok && strings.TrimSpace(k) == "p" {
-					if v = strings.Join(strings.Fields(v), ""); v != "" { // vide : clé retirée
-						return v, true, nil
-					}
+				k, v, ok := strings.Cut(m, "=")
+				if !ok {
+					continue
+				}
+				switch v = strings.Join(strings.Fields(v), ""); strings.TrimSpace(k) {
+				case "p":
+					c.p, c.retire, vue = v, v == "", true
+				case "t":
+					c.essai = slices.Contains(strings.Split(strings.ToLower(v), ":"), "y")
 				}
 			}
+			if vue && !c.retire {
+				return c, true, nil
+			}
 		}
-		return "", false, nil
+		return c, vue, nil
 	}
+	const enEssai = "clé en mode essai (« t=y ») : les autres serveurs ignorent la signature"
 	if cle.Publique != "" {
 		v, ok, err := lire(cle.Selecteur)
-		p := Point{Detail: cle.Selecteur + "._domainkey." + d}
+		p := Point{Detail: cle.Selecteur + "._domainkey." + d, valeur: v.p}
 		switch {
 		case err != nil:
 			p.Texte = pasDeReponse
 		case !ok:
-			p.Etat, p.Texte = Attention, "clé de mailcow absente du DNS"
-		case v != strings.Join(strings.Fields(cle.Publique), ""):
-			p.Etat, p.Texte = Erreur, "la clé du DNS n'est pas celle de mailcow : signatures refusées"
+			p.Etat, p.Texte = Attention, "clé du serveur de messagerie absente du DNS"
+		case v.retire:
+			p.Etat, p.Texte = Erreur, "clé retirée dans le DNS (« p= » vide) : signatures refusées"
+		case v.p != strings.Join(strings.Fields(cle.Publique), ""):
+			p.Etat, p.Texte = Erreur, "la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"
+		case v.essai:
+			p.Etat, p.Texte = Attention, enEssai
 		default:
-			p.Etat, p.Texte = OK, "clé publiée, la même que dans mailcow"
+			p.Etat, p.Texte = OK, "clé publiée, la même que sur le serveur"
 		}
 		return p
 	}
 	muet := false
 	for _, sel := range slices.Clone(selecteursCourants) {
-		_, ok, err := lire(sel)
-		if ok {
-			return Point{Etat: OK, Texte: "clé publiée", Detail: sel + "._domainkey." + d}
+		v, ok, err := lire(sel)
+		if ok && !v.retire {
+			p := Point{Etat: OK, Texte: "clé publiée", Detail: sel + "._domainkey." + d, valeur: v.p}
+			if v.essai {
+				p.Etat, p.Texte = Attention, enEssai
+			}
+			return p
 		}
 		muet = muet || err != nil
 	}
@@ -271,11 +342,8 @@ func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, recoit bool) Point 
 
 // Faibles : protections à corriger, la plus grave donne la gravité.
 func (d Domaine) Faibles() (gravite string, l []string) {
-	for _, x := range []struct {
-		nom string
-		p   Point
-	}{{"SPF", d.SPF}, {"DKIM", d.DKIM}, {"DMARC", d.DMARC}} {
-		switch x.p.Etat {
+	for _, x := range d.points() {
+		switch x.Etat {
 		case Erreur:
 			gravite = Erreur
 		case Attention:
@@ -285,7 +353,7 @@ func (d Domaine) Faibles() (gravite string, l []string) {
 		default:
 			continue
 		}
-		l = append(l, x.nom)
+		l = append(l, x.Nom)
 	}
 	return gravite, l
 }

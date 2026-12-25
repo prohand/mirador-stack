@@ -166,23 +166,32 @@ this page.
   only: the update still has to be installed.
 
 <a id="mailcow"></a>
-## Mail (mailcow)
+<a id="messagerie"></a>
+## Mail (mailcow, Stalwart)
 
-- **In mailcow**: System › Configuration › Access › API, "Read-Only Access" block. Enter the public
-  IP address of the mirador server in the allowed IPs, activate, copy the key.
-- **In mirador**: Settings › Features › Mail (mailcow): `https://…` address and key. "Test and save"
-  tries it right away.
-- **"mailcow refuses the key"**: is the read-only key copied correctly? Is the mirador server's address
-  in the list (IPv4 and IPv6 if the server has both)?
-- **Duplicate messages or no subject**: they have no Message-ID. In mailcow,
+- **One or more servers** (five at most): Mail › Settings › "Add another server". Choose the server at the top of
+  the page.
+- **mailcow**: System › Configuration › Access › API, "Read-Only Access" block. Enter the public IP address of the
+  mirador server in the allowed IPs, activate, copy the key into mirador.
+- **Stalwart**: two commands to copy from the settings page, one for the key, the other to receive its events.
+  Your web server must let `/hook/` through from Stalwart. It keeps no history: messages show up from then on.
+- **Key refused**: is the key copied correctly? Is the mirador server's address allowed (IPv4 and IPv6 if the
+  server has both)?
+- **Duplicate messages or no subject (mailcow)**: they have no Message-ID. In mailcow,
   `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
-- **Read-only**: releasing an email, emptying the queue or unblocking an address is done in mailcow.
-- **Kept**: addresses, subject (optional), size, score, replies; 7 days, 30 at most. Log lines: 7 days.
+- **Kept**: addresses, subject (mailcow, optional), size, score, replies; 7 days, 30 at most. Log lines: 7 days.
   Never the content.
+- **Actions**: off by default. To release a message, retry the queue, block an address or cut off sending for a
+  mailbox: Settings › Actions, with a write key. The mailcow one gives nearly all rights: only turn it on if
+  needed. A 2FA code each time, everything is written in the audit log.
+- **Password possibly stolen**: several failed attempts, then a successful sign-in from a network never seen. Ask
+  the person; otherwise change the password and check their forwarding rules.
+- **DMARC and TLS reports**: create a mailbox used only for this, write it in the DNS (`rua=mailto:…`), then
+  Reports › "Read a mailbox". It is opened read-only. Or upload the files by hand.
 - **"Internal"**: from one of your mailboxes to another.
-- **Destination folder**: read in the Dovecot log, for messages that arrived since the setup.
 - **Export (CSV)**: the messages with the chosen filters, 10,000 at most.
-- **Alerts**: many emails sent (mailbox maybe stolen), emails waiting, mailbox full, mailcow silent.
+- **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
+  server silent.
 
 ## Cybersecurity
 

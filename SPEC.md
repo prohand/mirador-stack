@@ -23305,7 +23305,7 @@ toutes les autres entrées.
 - **Demande** : une page dans l'esprit de mailcow Logs Viewer (licence MIT). Idée seulement, aucun
   code repris : l'original est en Python avec PostgreSQL.
 - **Lecture par le serveur**, avec l'API de mailcow et une clé en lecture seule. Rien à installer sur
-  mailcow, rien n'y est changé : le programme ne sait faire que des demandes de lecture.
+  mailcow ; rien n'y est changé tant que les actions (§ 380) sont éteintes.
 - **Page « Messagerie »** (administrateurs, dans le menu une fois réglée) :
   - Messages, en trois colonnes : filtres avec leur nombre (état, sens, période), liste, message
     ouvert à côté. Le message : bandeau d'état, destinataires (alias écrit, boîte, dossier
@@ -23327,8 +23327,8 @@ toutes les autres entrées.
   montrent un sujet ne sont pas gardées.
 - **Une seule lecture de la base** pour tous les nombres de la page, au lieu d'une par filtre.
 - **Alertes** : `MailEnvoiInhabituel` (plus de 100 destinataires en une heure pour un compte),
-  `MailcowIllisible`, `MailFileAttente` (plus de 20 mails bloqués 30 min), `MailBoitePleine` (95 %).
-- **Pourquoi SQLite à part** (`mail.db`) : déjà utilisé, aucun programme de plus, hors des
+  `MailIllisible`, `MailFileAttente` (plus de 20 mails bloqués 30 min), `MailBoitePleine` (95 %).
+- **Pourquoi SQLite à part** (`mail-1.db`, un fichier par serveur) : déjà utilisé, aucun programme de plus, hors des
   sauvegardes de réglages, effacé quand le serveur est retiré.
 - **Coût mesuré** : lecture ordinaire 4 ms et 0,5 Mo de mémoire passagère par minute ; première
   lecture (8 000 lignes) 0,6 s ; 131 Mo de disque au plafond (200 000 messages et 300 000 lignes).
@@ -23343,9 +23343,9 @@ toutes les autres entrées.
     bornées, texte échappé ; réponse de 32 Mo au plus ;
   - vie privée : le contenu n'est jamais lu ; sujets facultatifs ; 1 à 30 jours ; administrateurs
     seulement.
-- **Limites** : pas essayé sur un vrai mailcow : formats d'après sa documentation officielle. mailcow
-  garde environ 10 000 lignes de Postfix : après une longue coupure de mirador, un trou est possible.
-  Un seul serveur mailcow. Un mailcow sur une adresse privée n'est pas lu.
+- **Limites** : mailcow garde environ 10 000 lignes de Postfix : après une longue coupure de mirador, un
+  trou est possible. Un serveur sur une adresse privée n'est pas lu.
+- **Essayé** sur un vrai mailcow 2026-12a installé pour l'occasion, sans données réelles.
 - **Tests** : `TestLirePostfix` (16 lignes), `FuzzLirePostfix`, `FuzzLireDovecot`, `TestLireDovecot`,
   `TestSuivi`, `TestEchecs`, `TestRelecture` (8 cas), `TestPageMail`, `BenchmarkTour`.
 
@@ -23380,3 +23380,94 @@ toutes les autres entrées.
   case cochée 3,5:1 au moins.
 - Contraste élevé de Windows : le dessin du système revient. Impression : la case cochée garde son fond.
 - **Coût** : 2 Ko de feuille de style, rien au serveur. **Menaces** : aucune donnée, aucun droit changé.
+
+## 378. Messagerie : arrêter mailcow Logs Viewer, lecture (demande du 25/12) **[À valider]**
+
+- **But** : tout avoir dans mirador, et ne plus faire tourner l'autre outil. Idées seulement, aucun code repris.
+- **Filtres** : plusieurs états à la fois, dates choisies.
+- **Boîtes et alias** : reçus, envoyés, pas livrés, dernière connexion, sur 24 h, 7 ou 30 jours. Alias qui ne
+  servent plus. Un clic sur une boîte : d'où elle est ouverte. Limites d'envoi et téléphones (ActiveSync).
+- **Mot de passe peut-être volé** : 3 essais ratés depuis une adresse (ou 10 en tout) dans l'heure, puis une
+  ouverture réussie depuis un réseau jamais vu pour cette boîte. La boîte doit être suivie depuis un jour.
+  Même /24 (/64 en IPv6) : pas un réseau nouveau, un téléphone change souvent d'adresse.
+- **Pic d'envoi** : 30 destinataires dans l'heure et trois fois la plus grosse heure des sept jours d'avant ;
+  il faut deux jours d'historique.
+- **Essais ratés et blocages** : par adresse, 7 jours ; limite d'envoi atteinte.
+- **DNS** : MTA-STS, TLS-RPT, DANE, DNSSEC ; clé DKIM retirée ou en essai ; domaines d'alias. Chaque changement
+  est gardé 30 jours, avant et après. La première lecture ne compte pas comme un changement.
+  Pas de MTA-STS, de TLS-RPT, de DANE ou de DNSSEC : dit « absent (facultatif) », pas une faute.
+- **Mise à jour disponible** : version publiée sur GitHub, une fois par jour. **Résumé de la semaine** : une ligne.
+- **Alertes** : `MailPicEnvoi`, `MailMotDePasseVole` (critique), `MailDNSChange` (information, 24 h).
+- **Coût** : une lecture complète de deux serveurs prend 25 ms et 7 Mo de mémoire passagère ; mémoire gardée
+  stable après 20 lectures ; séries d'alerte 1 ms par minute. Programme du serveur : + 0,8 Mo.
+- **Menaces** :
+  - quelqu'un remplit la liste des essais ratés : 50 000 lignes au plus, les plus vieilles partent ;
+  - fausse alerte pour cacher la vraie : une ligne par boîte et par adresse, 50 au plus ;
+  - fichier MTA-STS d'un autre domaine : HTTPS vérifié, pas de redirection, 64 Ko au plus, adresses
+    internes refusées ;
+  - ces listes montrent les habitudes des personnes : administrateurs seulement, effacées avec le reste.
+- **Tests** : `TestStatistiques`, `TestLivraison`, `TestChangements`, `TestDemander`, `TestAppareilsWebmail`,
+  `TestPageMail`, `TestSeriesMail` (chaque règle trouve sa série).
+
+## 379. Messagerie : Stalwart, seul ou avec mailcow (demande du 25/12) **[À valider]**
+
+- **Cinq serveurs au plus**, mailcow ou Stalwart, choisis en haut de la page. Un fichier par serveur.
+- **Stalwart ne garde pas d'historique** : il envoie ses événements à mirador (webhook signé), à l'adresse
+  `/hook/messagerie/N`. L'état, la file, les boîtes, les domaines et les blocages sont lus par son API (JMAP).
+- **Mise en place** : deux commandes `curl` à copier, écrites par mirador. La première crée une clé qui n'a que
+  15 droits de lecture ; la seconde branche les événements. Le mot de passe est demandé par `curl`.
+- **Ce que Stalwart n'a pas** : pas de quarantaine, pas de message retenu, sujet absent, version non dite.
+  Ces blocs ne sont pas montrés.
+- **Un événement reçu deux fois** (Stalwart renvoie en cas de doute) ne compte qu'une fois.
+- **Coût** : un envoi de 12 Ko lu en 0,35 ms et 75 Ko de mémoire passagère.
+- **Menaces** :
+  - n'importe qui joint `/hook/messagerie/` : signature HMAC-SHA256 vérifiée avant toute lecture du contenu,
+    sans dire si le serveur existe ; 8 Mo et 600 envois par minute et par adresse au plus ;
+  - vieil envoi rejoué : plus de trois jours, ignoré ; déjà reçu, ignoré ;
+  - clé de signature : créée par mirador, montrée une fois, gardée chiffrée ; en créer une autre annule l'ancienne.
+- **Essayé** sur un vrai Stalwart 1.3.2 installé pour l'occasion.
+- **Tests** : `TestVraiStalwart`, `TestParc`, `FuzzRecevoir`, `TestPageMailStalwart`.
+
+## 380. Messagerie : actions (demande du 25/12) **[À valider]**
+
+- **Éteintes au départ.** À allumer dans Messagerie › Réglages, avec une seconde clé et un code 2FA.
+- **mailcow** : quarantaine (libérer, libérer et apprendre, effacer, effacer et apprendre) ; file (relancer,
+  retenir, ne plus retenir, effacer, tout relancer) ; bloquer ou débloquer une adresse ; couper l'envoi d'une boîte.
+- **Stalwart** : file (relancer, effacer) ; bloquer ou débloquer une adresse. Il ne sait pas couper l'envoi seul.
+- **Chaque clic** : administrateur, code 2FA (ou mode administration), 100 lignes au plus, écrit dans l'audit
+  avec les adresses. Question posée avant ce qui ne se rattrape pas.
+- **Refusé** : bloquer votre propre adresse, celle d'une de vos machines, une adresse interne, ou un réseau plus
+  large que /16 (/32 en IPv6).
+- **Débloquer une adresse bloquée pour toujours dans mailcow** : il faut lui renvoyer toute la liste et ses réglages
+  de blocage. Ils sont relus juste avant ; s'il en manque un, rien n'est changé.
+- **Aucune action automatique** : une erreur bloquerait de vraies personnes. Aucun accès donné à une IA.
+- **Coût** : rien tant qu'on ne clique pas.
+- **Menaces** :
+  - **une clé d'écriture mailcow donne presque tous les droits** (créer des boîtes, changer des mots de passe) :
+    mailcow n'a rien de plus fin. Qui prend la main sur le serveur mirador l'aurait. C'est écrit au-dessus du
+    champ ; la clé est chiffrée, à part de celle de lecture, et s'efface d'un clic ;
+  - Stalwart : clé limitée à 6 droits de plus ;
+  - clic forcé par un autre site : jeton de formulaire ; numéros de message vérifiés avant envoi.
+- **Tests** : `TestAgirMailcow`, `TestAgirStalwart`, `TestReseauABloquer`, `TestPageMail` ; essayé sur les deux
+  vrais serveurs.
+
+## 381. Messagerie : rapports DMARC et TLS (demande du 25/12) **[À valider]**
+
+- **Ce que c'est** : chaque jour, Google, Microsoft et d'autres disent qui envoie des mails avec votre nom, et si
+  le chiffrement marche.
+- **Trois sources** : une boîte mail (IMAP), des fichiers envoyés à la main, ou le serveur Stalwart qui les reçoit.
+- **Onglet Rapports** : par domaine, part des mails qui passent, règle en place, qui envoie (« à vous » pour vos
+  machines), et quoi faire ensuite : attendre, corriger, passer à « quarantine » ou à « reject ».
+- **La boîte est ouverte en lecture seule**, chaque heure : rien n'est effacé ni marqué comme lu.
+- **Alerte** `MailDMARCEchec` : vos propres machines envoient des mails qui échouent, sur trois jours.
+- **Gardés 90 jours**, 20 000 au plus, pour vos domaines seulement.
+- **Coût** : 210 rapports = 80 Ko de disque. IMAP écrit ici : aucune dépendance de plus.
+- **Menaces** :
+  - n'importe qui peut écrire à la boîte des rapports : fichier de 10 Mo au plus, 40 Mo une fois décompressé,
+    pièces jointes imbriquées bornées, pas d'entité XML, 5 000 lignes par rapport ;
+  - faux rapport : il ne change que des nombres montrés ; aucune action n'en part ;
+  - mot de passe de la boîte : chiffré, jamais remontré ; changer de serveur oblige à le ressaisir ;
+    conseil : une boîte qui ne sert qu'à ça ;
+  - adresses internes refusées, TLS obligatoire et vérifié.
+- **Tests** : `TestFichier`, `FuzzFichier`, `TestGarder`, `TestBoite` (faux serveur IMAP), `TestRapportsStalwart`,
+  `TestPageRapports`.

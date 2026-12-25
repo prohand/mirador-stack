@@ -1,0 +1,3250 @@
+{
+"alias-domain_all": [
+{
+"alias_domain": "example.com",
+"parent_is_backupmx": 0,
+"target_domain": "example.org",
+"active": 1,
+"active_int": 1,
+"rl": false,
+"created": "2026-12-25 21:03:39",
+"modified": null
+}
+],
+"alias_all": [
+{
+"in_primary_domain": "",
+"id": 3,
+"domain": "example.org",
+"public_comment": null,
+"private_comment": null,
+"goto": "alice@example.org,bruno@example.org",
+"address": "contact@example.org",
+"is_catch_all": 0,
+"internal": 0,
+"active": 1,
+"active_int": 1,
+"sogo_visible": 0,
+"sogo_visible_int": 0,
+"sender_allowed": 0,
+"group_id": null,
+"group_name": null,
+"created": "2026-12-25 21:03:39",
+"modified": null
+}
+],
+"dkim_example.org": {
+"pubkey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAosfOqNnxQ/cB6mM7wMOL8cKDCpEN2iT2DI0f4id/9iwjSxJJcxZLeNUtSQndjv0wo/DfE9bBjWFNiBPjL5rCEchqwAreRvxrPObuEXut1CmKrApnMa5YNPV/xq/PX6i/Nh502oEXH3c9kBwPCulLDEafFApZMQNvY7Pum7JOtsId3I3TlQXKBIHSP2yA1/EtzQa6DNvsLHgAYLVgJZsGMIt+ft0KiBJ52tS6wXuhu9K1Uful+D90AGDep7DgzRURsj+TanO6DSa990Tbv+AP6g9tNaYIeZZsmUO0x8uWjxQzXVX86OPmjf/FCU2Z47DBZfqQlGhFxrSHpub/QjzuUwIDAQAB",
+"length": "2048",
+"dkim_txt": "v=DKIM1;k=rsa;t=s;s=email;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAosfOqNnxQ/cB6mM7wMOL8cKDCpEN2iT2DI0f4id/9iwjSxJJcxZLeNUtSQndjv0wo/DfE9bBjWFNiBPjL5rCEchqwAreRvxrPObuEXut1CmKrApnMa5YNPV/xq/PX6i/Nh502oEXH3c9kBwPCulLDEafFApZMQNvY7Pum7JOtsId3I3TlQXKBIHSP2yA1/EtzQa6DNvsLHgAYLVgJZsGMIt+ft0KiBJ52tS6wXuhu9K1Uful+D90AGDep7DgzRURsj+TanO6DSa990Tbv+AP6g9tNaYIeZZsmUO0x8uWjxQzXVX86OPmjf/FCU2Z47DBZfqQlGhFxrSHpub/QjzuUwIDAQAB",
+"dkim_selector": "dkim",
+"privkey": ""
+},
+"domain_all": [
+{
+"max_new_mailbox_quota": 209715200,
+"def_new_mailbox_quota": 104857600,
+"quota_used_in_domain": "209715200",
+"bytes_total": "6262",
+"msgs_total": "5",
+"mboxes_in_domain": 2,
+"mboxes_left": 8,
+"domain_name": "example.org",
+"domain_h_name": "example.org",
+"description": "example.org",
+"max_num_aliases_for_domain": 400,
+"max_num_mboxes_for_domain": 10,
+"def_quota_for_mbox": 104857600,
+"max_quota_for_mbox": 209715200,
+"max_quota_for_domain": 1048576000,
+"relayhost": "0",
+"backupmx": 0,
+"backupmx_int": 0,
+"gal": 1,
+"gal_int": 1,
+"rl": false,
+"active": 1,
+"active_int": 1,
+"relay_all_recipients": 0,
+"relay_all_recipients_int": 0,
+"relay_unknown_only": 0,
+"relay_unknown_only_int": 0,
+"created": "2026-12-25 21:03:39",
+"modified": null,
+"aliases_in_domain": 1,
+"aliases_left": 399,
+"domain_admins": "-"
+}
+],
+"fail2ban": {
+"ban_time": 1800,
+"ban_time_increment": false,
+"max_ban_time": 10000,
+"netban_ipv4": 32,
+"netban_ipv6": 128,
+"max_attempts": 5,
+"retry_window": 600,
+"banlist_id": "8d068cd6-a1d6-4506-a218-55c2e4050bdc",
+"manage_external": 0,
+"regex": {
+"1": "^mailcow UI: Invalid password for .+ by ([0-9a-f\\.:]+)$",
+"2": "^Rspamd UI: Invalid password by ([0-9a-f\\.:]+)$",
+"3": "^MAILCOWAUTH: Login failed for user .+ with service \\w* from IP ([0-9a-f\\.:]+)$",
+"4": "^warning: non-SMTP command from [^\\[\\]\\s]*\\[([0-9a-f\\.:]+)\\]:.+",
+"5": "^NOQUEUE: reject: RCPT from \\[([0-9a-f\\.:]+)].+Protocol error.+",
+"6": "^(?:\\[\\d+\\]: )?SOGo\\w* Login from \\'(?:[0-9a-f\\.:]+, )*([0-9a-f\\.:]+)\\' for user .+ might not have worked",
+"7": "([0-9a-f\\.:]+) \\\"GET \\/SOGo\\/.* HTTP.+\\\" 403 .+",
+"8": "^auth: passwd-file\\(.*,([0-9a-f\\.:]+),master(?:,<[^<>]*>)?\\): (?:Password mismatch|unknown user)"
+},
+"whitelist": "",
+"blacklist": "",
+"active_bans": [
+{
+"queued_for_unban": 0,
+"network": "203.0.113.77/32",
+"ip": "203.0.113.77",
+"banned_until": "00h 25m 03s"
+}
+]
+},
+"logs_dovecot_300": [
+{
+"time": "1798229549",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Inactivity (auth failed, 1 attempts in 180 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.77, lip=203.0.113.2, TLS, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229369",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<43>: lua(bruno@example.org,203.0.113.77,<nOPM5npjWoYLFiEy>): Password mismatch (SHA1 of given password: 13809b)"
+},
+{
+"time": "1798229369",
+"program": "dovecot",
+"priority": "info",
+"message": "imap(alice@example.org)<443><YhLj5XpjZuYLFiEy>: Disconnected: Logged out in=12 out=536 deleted=0 expunged=0 trashed=0 hdr_count=0 hdr_bytes=0 body_count=0 body_bytes=0"
+},
+{
+"time": "1798229369",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Login: user=<alice@example.org>, method=PLAIN, rip=203.0.113.77, lip=203.0.113.2, mpid=443, TLS, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229354",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 17 secs): user=<jean@example.org>, method=PLAIN, rip=203.0.113.77, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229352",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<40>: lua(jean@example.org,203.0.113.77,</wHf5Hpj2NILFiEy>): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229337",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 10 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.77, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229335",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<39>: lua(alice@example.org,203.0.113.77,<ubpJ5HpjCsQLFiEy>): Password mismatch (SHA1 of given password: 5779c6)"
+},
+{
+"time": "1798229327",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 6 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.77, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229325",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<38>: lua(alice@example.org,203.0.113.77,<+Mrp43pjBMQLFiEy>): Password mismatch (SHA1 of given password: 01beb1)"
+},
+{
+"time": "1798229321",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 3 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.77, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229319",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<37>: lua(alice@example.org,203.0.113.77,<lRzH43pj+MMLFiEy>): Password mismatch (SHA1 of given password: 13809b)"
+},
+{
+"time": "1798229287",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 17 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229285",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<35>: lua(bruno@example.org,203.0.113.50,<CwTj4Hpj/tDLAHEy>): Password mismatch (SHA1 of given password: 1e11af)"
+},
+{
+"time": "1798229270",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 10 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229268",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<34>: lua(bruno@example.org,203.0.113.50,<RlNG4HpjUIrLAHEy>): Password mismatch (SHA1 of given password: 5779c6)"
+},
+{
+"time": "1798229260",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 6 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229258",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<33>: lua(bruno@example.org,203.0.113.50,</C7u33pj0t/LAHEy>): Password mismatch (SHA1 of given password: 01beb1)"
+},
+{
+"time": "1798229254",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229252",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<32>: lua(bruno@example.org,203.0.113.50,<2lfL33pjzt/LAHEy>): Password mismatch (SHA1 of given password: 13809b)"
+},
+{
+"time": "1798229252",
+"program": "dovecot",
+"priority": "info",
+"message": "imap(alice@example.org)<346><NODl3npjso/LAHEy>: Disconnected: Logged out in=12 out=536 deleted=0 expunged=0 trashed=0 hdr_count=0 hdr_bytes=0 body_count=0 body_bytes=0"
+},
+{
+"time": "1798229252",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Login: user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, mpid=346, TLS, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229237",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 17 secs): user=<jean@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229235",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<30>: lua(jean@example.org,203.0.113.50,<n5Lp3XpjopvLAHEy>): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229220",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 10 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229218",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<29>: lua(alice@example.org,203.0.113.50,<UPVM3Xpj6OzLAHEy>): Password mismatch (SHA1 of given password: 5779c6)"
+},
+{
+"time": "1798229210",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 6 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229208",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<28>: lua(alice@example.org,203.0.113.50,<dun03HpjCtLLAHEy>): Password mismatch (SHA1 of given password: 01beb1)"
+},
+{
+"time": "1798229204",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229202",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<27>: lua(alice@example.org,203.0.113.50,<UnzZ3HpjBNLLAHEy>): Password mismatch (SHA1 of given password: 13809b)"
+},
+{
+"time": "1798229174",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 10 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229172",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<26>: lua(bruno@example.org,203.0.113.50,<lwmQ2npjusjLAHEy>): Password mismatch (SHA1 of given password: 5779c6)"
+},
+{
+"time": "1798229164",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 6 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229162",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<25>: lua(bruno@example.org,203.0.113.50,<KIgw2npjaq/LAHEy>): Password mismatch (SHA1 of given password: 01beb1)"
+},
+{
+"time": "1798229158",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<bruno@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229156",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<24>: lua(bruno@example.org,203.0.113.50,<B7sV2npjXK/LAHEy>): Password mismatch (SHA1 of given password: 13809b)"
+},
+{
+"time": "1798229156",
+"program": "dovecot",
+"priority": "info",
+"message": "imap(alice@example.org)<263><Alww2XpjIJjLAHEy>: Disconnected: Logged out in=12 out=536 deleted=0 expunged=0 trashed=0 hdr_count=0 hdr_bytes=0 body_count=0 body_bytes=0"
+},
+{
+"time": "1798229156",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Login: user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, mpid=263, TLS, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229141",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 17 secs): user=<jean@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229139",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<22>: lua(jean@example.org,203.0.113.50,<fWIs2Hpj1NXLAHEy>): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229124",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 10 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229122",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<21>: lua(alice@example.org,203.0.113.50,<BFmX13pjPpHLAHEy>): Password mismatch (SHA1 of given password: 5779c6)"
+},
+{
+"time": "1798229114",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 6 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229112",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<20>: lua(alice@example.org,203.0.113.50,<174313pjxuzLAHEy>): Password mismatch (SHA1 of given password: 01beb1)"
+},
+{
+"time": "1798229108",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 2 secs): user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, lip=203.0.113.2, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229106",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<19>: lua(alice@example.org,203.0.113.50,<Zuoc13pjtuzLAHEy>): Password mismatch (SHA1 of given password: 13809b)"
+},
+{
+"time": "1798229067",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<18>: lua(bruno@example.org,172.22.1.1): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229061",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<17>: lua(bruno@example.org,172.22.1.1): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(192): Disconnect from 172.22.1.253: Logged out (state=READY)"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(alice@example.org)<192><uGPXNETMLmvAAAAAOafJ4Q>: sieve: msgid=<1798229060.8088994@example.org>: stored mail into mailbox 'INBOX'"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(192): Connect from 172.22.1.253"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(192): Disconnect from 172.22.1.253: Logged out (state=READY)"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(alice@example.org)<192><eNDALUTMLmvAAAAAOafJ4Q>: sieve: msgid=<1798229060.6706936@example.org>: stored mail into mailbox 'INBOX'"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(192): Connect from 172.22.1.253"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "imap(alice@example.org)<200><MwUd1HpjbJGsFgEB>: Disconnected: Logged out in=12 out=536 deleted=0 expunged=0 trashed=0 hdr_count=0 hdr_bytes=0 body_count=0 body_bytes=0"
+},
+{
+"time": "1798229060",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Login: user=<alice@example.org>, method=PLAIN, rip=172.22.1.1, lip=172.22.1.250, mpid=200, TLS, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229056",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 6 secs): user=<alice@example.org>, method=PLAIN, rip=172.22.1.1, lip=172.22.1.250, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229054",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<10>: lua(alice@example.org,172.22.1.1,<CeTE03pjYJGsFgEB>): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229050",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 6 secs): user=<alice@example.org>, method=PLAIN, rip=172.22.1.1, lip=172.22.1.250, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229048",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<9>: lua(alice@example.org,172.22.1.1,</FBl03pjuoOsFgEB>): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229044",
+"program": "dovecot",
+"priority": "info",
+"message": "imap-login: Disconnected: Connection closed (auth failed, 1 attempts in 3 secs): user=<alice@example.org>, method=PLAIN, rip=172.22.1.1, lip=172.22.1.250, TLS: Connection closed, TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)"
+},
+{
+"time": "1798229042",
+"program": "dovecot",
+"priority": "info",
+"message": "auth-worker(154): conn unix:auth-worker (pid=153,uid=401): auth-worker<8>: lua(alice@example.org,172.22.1.1,<5uNC03pjsIOsFgEB>): Password mismatch (SHA1 of given password: 23b2dc)"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(192): Disconnect from 172.22.1.253: Logged out (state=READY)"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(189): Disconnect from 172.22.1.253: Logged out (state=READY)"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(bruno@example.org)<189><KCy+KTHMLmu9AAAAOafJ4Q>: sieve: msgid=<1798229041.5781274@example.org>: discard action: Marked message to be discarded if not explicitly delivered (discard action)"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(bruno@example.org)<192><JkCbKTHMLmvAAAAAOafJ4Q>: sieve: msgid=<1798229041.5781274@example.org>: stored mail into mailbox 'INBOX'"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "err",
+"message": "lmtp(bruno@example.org)<192><JkCbKTHMLmvAAAAAOafJ4Q>: Error: duplicate db: transaction: file_dotlock_open(/var/vmail/example.org/bruno/.dovecot.lda-dupes) failed: No such file or directory"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(189): Connect from 172.22.1.253"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(192): Connect from 172.22.1.253"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(189): Disconnect from 172.22.1.253: Logged out (state=READY)"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(alice@example.org)<189><qJq8KDHMLmu9AAAAOafJ4Q>: sieve: msgid=<1798229041.5781274@example.org>: stored mail into mailbox 'INBOX'"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(189): Connect from 172.22.1.253"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(189): Disconnect from 172.22.1.253: Logged out (state=READY)"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(alice@example.org)<189><2DneCjHMLmu9AAAAOafJ4Q>: sieve: msgid=<1798229041.0182068@example.net>: stored mail into mailbox 'INBOX'"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "err",
+"message": "lmtp(alice@example.org)<189><2DneCjHMLmu9AAAAOafJ4Q>: Error: duplicate db: transaction: file_dotlock_open(/var/vmail/example.org/alice/.dovecot.lda-dupes) failed: No such file or directory"
+},
+{
+"time": "1798229041",
+"program": "dovecot",
+"priority": "info",
+"message": "lmtp(189): Connect from 172.22.1.253"
+},
+{
+"time": "1798229004",
+"program": "dovecot",
+"priority": "info",
+"message": "master: Dovecot v2.3.21.1 (d492236fa0) starting up for imap, sieve, lmtp, pop3 (core dumps disabled)"
+},
+{
+"time": "1798228967",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+},
+{
+"time": "1798228964",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+},
+{
+"time": "1798228962",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+},
+{
+"time": "1798228961",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+},
+{
+"time": "1798228924",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+},
+{
+"time": "1798228921",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+},
+{
+"time": "1798228919",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+},
+{
+"time": "1798228918",
+"program": "dovecot",
+"priority": "crit",
+"message": "master: Fatal: Failed to start listeners"
+}
+],
+"logs_netfilter_200": [
+{
+"time": 1798229370,
+"priority": "crit",
+"message": "Banning 203.0.113.77/32 for 30 minutes"
+},
+{
+"time": 1798229370,
+"priority": "warn",
+"message": "203.0.113.77 matched rule id 3 (MAILCOWAUTH: Login failed for user bruno@example.org with service imap from IP 203.0.113.77)"
+},
+{
+"time": 1798229352,
+"priority": "warn",
+"message": "1 more attempts in the next 600 seconds until 203.0.113.77/32 is banned"
+},
+{
+"time": 1798229352,
+"priority": "warn",
+"message": "203.0.113.77 matched rule id 3 (MAILCOWAUTH: Login failed for user jean@example.org with service imap from IP 203.0.113.77)"
+},
+{
+"time": 1798229336,
+"priority": "warn",
+"message": "2 more attempts in the next 600 seconds until 203.0.113.77/32 is banned"
+},
+{
+"time": 1798229336,
+"priority": "warn",
+"message": "203.0.113.77 matched rule id 3 (MAILCOWAUTH: Login failed for user alice@example.org with service imap from IP 203.0.113.77)"
+},
+{
+"time": 1798229325,
+"priority": "warn",
+"message": "3 more attempts in the next 600 seconds until 203.0.113.77/32 is banned"
+},
+{
+"time": 1798229325,
+"priority": "warn",
+"message": "203.0.113.77 matched rule id 3 (MAILCOWAUTH: Login failed for user alice@example.org with service imap from IP 203.0.113.77)"
+},
+{
+"time": 1798229319,
+"priority": "warn",
+"message": "4 more attempts in the next 600 seconds until 203.0.113.77/32 is banned"
+},
+{
+"time": 1798229319,
+"priority": "warn",
+"message": "203.0.113.77 matched rule id 3 (MAILCOWAUTH: Login failed for user alice@example.org with service imap from IP 203.0.113.77)"
+},
+{
+"time": 1798228806,
+"priority": "info",
+"message": "Watching Redis channel F2B_CHANNEL"
+},
+{
+"time": 1798228806,
+"priority": "info",
+"message": "Setting MAILCOW isolation"
+},
+{
+"time": 1798228806,
+"priority": "info",
+"message": "Added MAILCOW jump to the ip6 FORWARD chain"
+},
+{
+"time": 1798228806,
+"priority": "info",
+"message": "MAILCOW ip6 chain created successfully."
+},
+{
+"time": 1798228806,
+"priority": "info",
+"message": "Added MAILCOW jump to the ip FORWARD chain"
+},
+{
+"time": 1798228805,
+"priority": "info",
+"message": "MAILCOW ip chain created successfully."
+},
+{
+"time": 1798228805,
+"priority": "info",
+"message": "Initializing mailcow netfilter chain"
+}
+],
+"logs_postfix_300": [
+{
+"time": "1798229635",
+"program": "postfix/smtp",
+"priority": "info",
+"message": "B2B101B65F8: to=<client@dehors.invalid>, relay=none, delay=594, delays=591/0.05/3.1/0, dsn=4.4.1, status=deferred (connect to mx.dehors.invalid[172.22.1.99]:25: No route to host)"
+},
+{
+"time": "1798229635",
+"program": "postfix/smtp",
+"priority": "info",
+"message": "connect to mx.dehors.invalid[172.22.1.99]:25: No route to host"
+},
+{
+"time": "1798229632",
+"program": "postfix/smtp",
+"priority": "warning",
+"message": "warning: reason: dnssec_probe 'ns:.' received no response: Host or domain name not found. Name service error for name=. type=NS: Host not found, try again"
+},
+{
+"time": "1798229632",
+"program": "postfix/smtp",
+"priority": "warning",
+"message": "warning: DNSSEC validation may be unavailable"
+},
+{
+"time": "1798225928",
+"program": "postfix/postqueue",
+"priority": "warning",
+"message": "warning: inet_protocols: disabling IPv6 name/address support: Address family not supported by protocol"
+},
+{
+"time": "1798229402",
+"program": "postfix/anvil",
+"priority": "info",
+"message": "statistics: max cache size 1 at Dec 25 21:05:06"
+},
+{
+"time": "1798229402",
+"program": "postfix/anvil",
+"priority": "info",
+"message": "statistics: max connection count 1 for (smtpd:203.0.113.50) at Dec 25 21:05:06"
+},
+{
+"time": "1798229402",
+"program": "postfix/anvil",
+"priority": "info",
+"message": "statistics: max connection rate 3/60s for (smtpd:203.0.113.50) at Dec 25 21:05:06"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from sweet_blackwell.dehors2[203.0.113.77] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "46A571B6396: removed (canceled)"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "46A571B6396: milter-reject: END-OF-MESSAGE from sweet_blackwell.dehors2[203.0.113.77]: 5.7.1 This message does not meet our delivery requirements; from=<client@example.net> to=<alice@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "46A571B6396: message-id=<1798229318.2794955@example.net>"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "46A571B6396: client=sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "ALLOWLISTED [203.0.113.77]:59144"
+},
+{
+"time": "1798229318",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.77]:59144 to [203.0.113.3]:25"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from sweet_blackwell.dehors2[203.0.113.77] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "388721B6396: removed (canceled)"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "388721B6396: milter-reject: END-OF-MESSAGE from sweet_blackwell.dehors2[203.0.113.77]: 5.7.1 Gtube pattern; from=<pub@example.net> to=<alice@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "388721B6396: message-id=<1798229318.2231288@example.net>"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "388721B6396: client=sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "ALLOWLISTED [203.0.113.77]:58022"
+},
+{
+"time": "1798229318",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.77]:58022 to [203.0.113.3]:25"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from sweet_blackwell.dehors2[203.0.113.77] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "2AB781B6396: removed (canceled)"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "2AB781B6396: milter-reject: END-OF-MESSAGE from sweet_blackwell.dehors2[203.0.113.77]: 5.7.1 Gtube pattern; from=<pub@example.net> to=<bruno@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229318",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "2AB781B6396: message-id=<1798229318.1535454@example.net>"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "2AB781B6396: client=sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from sweet_blackwell.dehors2[203.0.113.77]"
+},
+{
+"time": "1798229318",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "ALLOWLISTED [203.0.113.77]:58016"
+},
+{
+"time": "1798229318",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.77]:58016 to [203.0.113.3]:25"
+},
+{
+"time": "1798225688",
+"program": "postfix/postqueue",
+"priority": "warning",
+"message": "warning: inet_protocols: disabling IPv6 name/address support: Address family not supported by protocol"
+},
+{
+"time": "1798229202",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from priceless_meitner.dehors[203.0.113.50] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229202",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229202",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "EB9DB1B63BD: removed (canceled)"
+},
+{
+"time": "1798229202",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "EB9DB1B63BD: milter-reject: END-OF-MESSAGE from priceless_meitner.dehors[203.0.113.50]: 5.7.1 This message does not meet our delivery requirements; from=<client@example.net> to=<alice@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229201",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "EB9DB1B63BD: message-id=<1798229201.9442039@example.net>"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "EB9DB1B63BD: client=priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "PASS OLD [203.0.113.50]:54330"
+},
+{
+"time": "1798229201",
+"program": "whitelist_forwardinghosts",
+"priority": "info",
+"message": "Look up 203.0.113.50 on whitelist, result 200 DUNNO"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from priceless_meitner.dehors[203.0.113.50] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229201",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.50]:54330 to [203.0.113.3]:25"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "D809F1B63BD: removed (canceled)"
+},
+{
+"time": "1798229201",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "D809F1B63BD: milter-reject: END-OF-MESSAGE from priceless_meitner.dehors[203.0.113.50]: 5.7.1 Gtube pattern; from=<pub@example.net> to=<alice@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229201",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "D809F1B63BD: message-id=<1798229201.869075@example.net>"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "D809F1B63BD: client=priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "PASS OLD [203.0.113.50]:54320"
+},
+{
+"time": "1798229201",
+"program": "whitelist_forwardinghosts",
+"priority": "info",
+"message": "Look up 203.0.113.50 on whitelist, result 200 DUNNO"
+},
+{
+"time": "1798229201",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.50]:54320 to [203.0.113.3]:25"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from priceless_meitner.dehors[203.0.113.50] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "C51B51B63BD: removed (canceled)"
+},
+{
+"time": "1798229201",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "C51B51B63BD: milter-reject: END-OF-MESSAGE from priceless_meitner.dehors[203.0.113.50]: 5.7.1 Gtube pattern; from=<pub@example.net> to=<bruno@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229201",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "C51B51B63BD: message-id=<1798229201.7811587@example.net>"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "C51B51B63BD: client=priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from priceless_meitner.dehors[203.0.113.50]"
+},
+{
+"time": "1798229201",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "PASS OLD [203.0.113.50]:54314"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.b.barracudacentral.org: Host or domain name not found. Name service error for name=50.113.0.203.b.barracudacentral.org type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.hostkarma.junkemailfilter.com: Host or domain name not found. Name service error for name=50.113.0.203.hostkarma.junkemailfilter.com type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.wl.mailspike.net: Host or domain name not found. Name service error for name=50.113.0.203.wl.mailspike.net type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.spamcop.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.spamcop.net type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.ipv6.spameatingmonkey.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.ipv6.spameatingmonkey.net type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.mailspike.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.mailspike.net type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.spameatingmonkey.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.spameatingmonkey.net type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.suomispam.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.suomispam.net type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.backscatter.spameatingmonkey.net: Host or domain name not found. Name service error for name=50.113.0.203.backscatter.spameatingmonkey.net type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.list.dnswl.org: Host or domain name not found. Name service error for name=50.113.0.203.list.dnswl.org type=A: Host not found, try again"
+},
+{
+"time": "1798229201",
+"program": "whitelist_forwardinghosts",
+"priority": "info",
+"message": "Look up 203.0.113.50 on whitelist, result 200 DUNNO"
+},
+{
+"time": "1798229201",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.50]:54314 to [203.0.113.3]:25"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from nifty_mclaren.dehors[203.0.113.50] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "54AB91B63AE: removed (canceled)"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "54AB91B63AE: milter-reject: END-OF-MESSAGE from nifty_mclaren.dehors[203.0.113.50]: 5.7.1 This message does not meet our delivery requirements; from=<client@example.net> to=<alice@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "54AB91B63AE: message-id=<1798229106.3371706@example.net>"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "54AB91B63AE: client=nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "PASS OLD [203.0.113.50]:53716"
+},
+{
+"time": "1798229106",
+"program": "whitelist_forwardinghosts",
+"priority": "info",
+"message": "Look up 203.0.113.50 on whitelist, result 200 DUNNO"
+},
+{
+"time": "1798229106",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.50]:53716 to [203.0.113.3]:25"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from nifty_mclaren.dehors[203.0.113.50] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "4333F1B63AE: removed (canceled)"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "4333F1B63AE: milter-reject: END-OF-MESSAGE from nifty_mclaren.dehors[203.0.113.50]: 5.7.1 Gtube pattern; from=<pub@example.net> to=<alice@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "4333F1B63AE: message-id=<1798229106.2611046@example.net>"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "4333F1B63AE: client=nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "PASS OLD [203.0.113.50]:53702"
+},
+{
+"time": "1798229106",
+"program": "whitelist_forwardinghosts",
+"priority": "info",
+"message": "Look up 203.0.113.50 on whitelist, result 200 DUNNO"
+},
+{
+"time": "1798229106",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.50]:53702 to [203.0.113.3]:25"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from nifty_mclaren.dehors[203.0.113.50] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "326231B63AE: removed (canceled)"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "326231B63AE: milter-reject: END-OF-MESSAGE from nifty_mclaren.dehors[203.0.113.50]: 5.7.1 Gtube pattern; from=<pub@example.net> to=<bruno@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229106",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "326231B63AE: message-id=<1798229106.1886694@example.net>"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "326231B63AE: client=nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from nifty_mclaren.dehors[203.0.113.50]"
+},
+{
+"time": "1798229106",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "PASS NEW [203.0.113.50]:53686"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.hostkarma.junkemailfilter.com: Host or domain name not found. Name service error for name=50.113.0.203.hostkarma.junkemailfilter.com type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.b.barracudacentral.org: Host or domain name not found. Name service error for name=50.113.0.203.b.barracudacentral.org type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.wl.mailspike.net: Host or domain name not found. Name service error for name=50.113.0.203.wl.mailspike.net type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.mailspike.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.mailspike.net type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.ipv6.spameatingmonkey.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.ipv6.spameatingmonkey.net type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.spamcop.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.spamcop.net type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.suomispam.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.suomispam.net type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.bl.spameatingmonkey.net: Host or domain name not found. Name service error for name=50.113.0.203.bl.spameatingmonkey.net type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.list.dnswl.org: Host or domain name not found. Name service error for name=50.113.0.203.list.dnswl.org type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "postfix/dnsblog",
+"priority": "warning",
+"message": "warning: dnsblog_query: lookup error for DNS query 50.113.0.203.backscatter.spameatingmonkey.net: Host or domain name not found. Name service error for name=50.113.0.203.backscatter.spameatingmonkey.net type=A: Host not found, try again"
+},
+{
+"time": "1798229103",
+"program": "whitelist_forwardinghosts",
+"priority": "info",
+"message": "Look up 203.0.113.50 on whitelist, result 200 DUNNO"
+},
+{
+"time": "1798229103",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [203.0.113.50]:53686 to [203.0.113.3]:25"
+},
+{
+"time": "1798225474",
+"program": "postfix/postqueue",
+"priority": "warning",
+"message": "warning: inet_protocols: disabling IPv6 name/address support: Address family not supported by protocol"
+},
+{
+"time": "1798229069",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 auth=0/2 commands=1/3"
+},
+{
+"time": "1798229069",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after AUTH from unknown[172.22.1.1]"
+},
+{
+"time": "1798229069",
+"program": "postfix/smtps/smtpd",
+"priority": "warning",
+"message": "warning: unknown[172.22.1.1]: SASL LOGIN authentication failed: (reason unavailable), sasl_username=bruno@example.org"
+},
+{
+"time": "1798229063",
+"program": "postfix/smtps/smtpd",
+"priority": "warning",
+"message": "warning: unknown[172.22.1.1]: SASL PLAIN authentication failed: (reason unavailable), sasl_username=bruno@example.org"
+},
+{
+"time": "1798229061",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "Anonymous TLS connection established from unknown[172.22.1.1]: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256"
+},
+{
+"time": "1798229061",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229061",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 auth=1 mail=1 rcpt=1 data=0/1 rset=1 commands=5/6"
+},
+{
+"time": "1798229061",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from unknown[172.22.1.1]"
+},
+{
+"time": "1798229061",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "0B7731B6522: removed (canceled)"
+},
+{
+"time": "1798229061",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "0B7731B6522: milter-reject: END-OF-MESSAGE from unknown[172.22.1.1]: 4.7.1 Ratelimit \"mailcow\" exceeded; from=<bruno@example.org> to=<alice@example.org> proto=ESMTP helo=<[127.0.0.1]>"
+},
+{
+"time": "1798229061",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "0B7731B6522: message-id=<1798229061.040643@example.org>"
+},
+{
+"time": "1798229061",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "0B7731B6522: replace: header Received: from [127.0.0.1] (unknown [172.22.1.1])??(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)?? key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256)??(N from unknown[172.22.1.1]; from=<bruno@example.org> to=<alice@example.org> proto=ESMTP helo=<[127.0.0.1]>: Received: from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id 0B7731B6522??for <alice@example.org>; Fri, 25 Dec 2026 21:04:21 +0100 (CET)"
+},
+{
+"time": "1798229061",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "0B7731B6522: client=unknown[172.22.1.1], sasl_method=PLAIN, sasl_username=bruno@example.org"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "Anonymous TLS connection established from unknown[172.22.1.1]: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 auth=1 mail=1 rcpt=1 data=0/1 rset=1 commands=5/6"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from unknown[172.22.1.1]"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "E60791B638F: removed (canceled)"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "E60791B638F: milter-reject: END-OF-MESSAGE from unknown[172.22.1.1]: 4.7.1 Ratelimit \"mailcow\" exceeded; from=<bruno@example.org> to=<alice@example.org> proto=ESMTP helo=<[127.0.0.1]>"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "E60791B638F: message-id=<1798229060.9366815@example.org>"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "E60791B638F: replace: header Received: from [127.0.0.1] (unknown [172.22.1.1])??(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)?? key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256)??(N from unknown[172.22.1.1]; from=<bruno@example.org> to=<alice@example.org> proto=ESMTP helo=<[127.0.0.1]>: Received: from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id E60791B638F??for <alice@example.org>; Fri, 25 Dec 2026 21:04:20 +0100 (CET)"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "E60791B638F: client=unknown[172.22.1.1], sasl_method=PLAIN, sasl_username=bruno@example.org"
+},
+{
+"time": "1798229060",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "C81071B638F: removed"
+},
+{
+"time": "1798229060",
+"program": "postfix/lmtp",
+"priority": "info",
+"message": "C81071B638F: to=<alice@example.org>, relay=dovecot[172.22.1.250]:24, delay=0.09, delays=0.07/0/0/0.02, dsn=2.0.0, status=sent (250 2.0.0 <alice@example.org> uGPXNETMLmvAAAAAOafJ4Q Saved)"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "Anonymous TLS connection established from unknown[172.22.1.1]: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 auth=1 mail=1 rcpt=1 data=1 quit=1 commands=6"
+},
+{
+"time": "1798229060",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "C81071B638F: from=<bruno@example.org>, size=374, nrcpt=1 (queue active)"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "C81071B638F: message-id=<1798229060.8088994@example.org>"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "C81071B638F: replace: header Received: from [127.0.0.1] (unknown [172.22.1.1])??(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)?? key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256)??(N from unknown[172.22.1.1]; from=<bruno@example.org> to=<alice@example.org> proto=ESMTP helo=<[127.0.0.1]>: Received: from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id C81071B638F??for <alice@example.org>; Fri, 25 Dec 2026 21:04:20 +0100 (CET)"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "C81071B638F: client=unknown[172.22.1.1], sasl_method=PLAIN, sasl_username=bruno@example.org"
+},
+{
+"time": "1798229060",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "A8E201B638F: removed"
+},
+{
+"time": "1798229060",
+"program": "postfix/lmtp",
+"priority": "info",
+"message": "A8E201B638F: to=<alice@example.org>, relay=dovecot[172.22.1.250]:24, delay=0.11, delays=0.08/0/0/0.02, dsn=2.0.0, status=sent (250 2.0.0 <alice@example.org> eNDALUTMLmvAAAAAOafJ4Q Saved)"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "Anonymous TLS connection established from unknown[172.22.1.1]: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 auth=1 mail=1 rcpt=1 data=1 quit=1 commands=6"
+},
+{
+"time": "1798229060",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "A8E201B638F: from=<bruno@example.org>, size=374, nrcpt=1 (queue active)"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "A8E201B638F: message-id=<1798229060.6706936@example.org>"
+},
+{
+"time": "1798229060",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "A8E201B638F: replace: header Received: from [127.0.0.1] (unknown [172.22.1.1])??(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)?? key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256)??(N from unknown[172.22.1.1]; from=<bruno@example.org> to=<alice@example.org> proto=ESMTP helo=<[127.0.0.1]>: Received: from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id A8E201B638F??for <alice@example.org>; Fri, 25 Dec 2026 21:04:20 +0100 (CET)"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "A8E201B638F: client=unknown[172.22.1.1], sasl_method=PLAIN, sasl_username=bruno@example.org"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "Anonymous TLS connection established from unknown[172.22.1.1]: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256"
+},
+{
+"time": "1798229060",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229044",
+"program": "postfix/smtp",
+"priority": "info",
+"message": "B2B101B65F8: to=<client@dehors.invalid>, relay=none, delay=3.2, delays=0.07/0.02/3.1/0, dsn=4.4.1, status=deferred (connect to mx.dehors.invalid[172.22.1.99]:25: No route to host)"
+},
+{
+"time": "1798229044",
+"program": "postfix/smtp",
+"priority": "info",
+"message": "connect to mx.dehors.invalid[172.22.1.99]:25: No route to host"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtp",
+"priority": "warning",
+"message": "warning: reason: dnssec_probe 'ns:.' received no response: Host or domain name not found. Name service error for name=. type=NS: Host not found, try again"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtp",
+"priority": "warning",
+"message": "warning: DNSSEC validation may be unavailable"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 auth=1 mail=1 rcpt=1 data=1 quit=1 commands=6"
+},
+{
+"time": "1798229041",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "B2B101B65F8: from=<alice@example.org>, size=385, nrcpt=1 (queue active)"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "B2B101B65F8: message-id=<1798229041.7200053@example.org>"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "B2B101B65F8: replace: header Received: from [127.0.0.1] (unknown [172.22.1.1])??(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)?? key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256)??(N from unknown[172.22.1.1]; from=<alice@example.org> to=<client@dehors.invalid> proto=ESMTP helo=<[127.0.0.1]>: Received: from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id B2B101B65F8??for <client@dehors.invalid>; Fri, 25 Dec 2026 21:04:01 +0100 (CET)"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "B2B101B65F8: client=unknown[172.22.1.1], sasl_method=PLAIN, sasl_username=alice@example.org"
+},
+{
+"time": "1798229041",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "921431B65F8: removed"
+},
+{
+"time": "1798229041",
+"program": "postfix/lmtp",
+"priority": "info",
+"message": "921431B65F8: to=<bruno@example.org>, orig_to=<contact@example.org>, relay=dovecot[172.22.1.250]:24, delay=0.14, delays=0.09/0.02/0.01/0.02, dsn=2.0.0, status=sent (250 2.0.0 <bruno@example.org> KCy+KTHMLmu9AAAAOafJ4Q Saved)"
+},
+{
+"time": "1798229041",
+"program": "postfix/lmtp",
+"priority": "info",
+"message": "921431B65F8: to=<bruno@example.org>, relay=dovecot[172.22.1.250]:24, delay=0.14, delays=0.09/0.01/0.01/0.02, dsn=2.0.0, status=sent (250 2.0.0 <bruno@example.org> JkCbKTHMLmvAAAAAOafJ4Q Saved)"
+},
+{
+"time": "1798229041",
+"program": "postfix/lmtp",
+"priority": "info",
+"message": "921431B65F8: to=<alice@example.org>, orig_to=<contact@example.org>, relay=dovecot[172.22.1.250]:24, delay=0.12, delays=0.09/0.01/0/0.01, dsn=2.0.0, status=sent (250 2.0.0 <alice@example.org> qJq8KDHMLmu9AAAAOafJ4Q Saved)"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "Anonymous TLS connection established from unknown[172.22.1.1]: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 auth=1 mail=1 rcpt=2 data=1 quit=1 commands=7"
+},
+{
+"time": "1798229041",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "921431B65F8: from=<alice@example.org>, size=349, nrcpt=3 (queue active)"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "921431B65F8: message-id=<1798229041.5781274@example.org>"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "921431B65F8: replace: header Received: from [127.0.0.1] (unknown [172.22.1.1])??(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)?? key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256)??(N from unknown[172.22.1.1]; from=<alice@example.org> to=<contact@example.org> proto=ESMTP helo=<[127.0.0.1]>: Received: from [127.0.0.1] (localhost [127.0.0.1]) by localhost (Mailerdaemon) with ESMTPSA id 921431B65F8;??Fri, 25 Dec 2026 21:04:01 +0100 (CET)"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "921431B65F8: client=unknown[172.22.1.1], sasl_method=PLAIN, sasl_username=alice@example.org"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "Anonymous TLS connection established from unknown[172.22.1.1]: TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits) key-exchange x25519 server-signature RSA-PSS (4096 bits) server-digest SHA256"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtps/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 mail=1 rcpt=0/1 rset=1 commands=3/4"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: reject: RCPT from unknown[172.22.1.1]: 550 5.1.1 <quelquun@example.com>: Recipient address rejected: User unknown in virtual mailbox table; from=<pub@example.com> to=<quelquun@example.com> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "warning",
+"message": "warning: Unable to look up MX host for example.com: Host not found, try again"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 mail=1 rcpt=0/1 rset=1 commands=3/4"
+},
+{
+"time": "1798229041",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "ALLOWLISTED [172.22.1.1]:52996"
+},
+{
+"time": "1798229041",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [172.22.1.1]:52996 to [172.22.1.253]:25"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: reject: RCPT from unknown[172.22.1.1]: 550 5.1.1 <personne@example.org>: Recipient address rejected: User unknown in virtual mailbox table; from=<pub@example.com> to=<personne@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "ALLOWLISTED [172.22.1.1]:52990"
+},
+{
+"time": "1798229041",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [172.22.1.1]:52990 to [172.22.1.253]:25"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 mail=1 rcpt=1 data=0/1 rset=1 commands=4/5"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "NOQUEUE: lost connection after RSET from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "2A6D31B65F5: removed (canceled)"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "2A6D31B65F5: milter-reject: END-OF-MESSAGE from unknown[172.22.1.1]: 5.7.1 Gtube pattern; from=<pub@example.com> to=<bruno@example.org> proto=ESMTP helo=<mx.example.net>"
+},
+{
+"time": "1798229041",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "0AB6E1B651F: removed"
+},
+{
+"time": "1798229041",
+"program": "postfix/lmtp",
+"priority": "info",
+"message": "0AB6E1B651F: to=<alice@example.org>, relay=dovecot[172.22.1.250]:24, delay=0.18, delays=0.13/0.01/0.01/0.03, dsn=2.0.0, status=sent (250 2.0.0 <alice@example.org> 2DneCjHMLmu9AAAAOafJ4Q Saved)"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "2A6D31B65F5: message-id=<1798229041.1613693@example.com>"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "2A6D31B65F5: client=unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "ALLOWLISTED [172.22.1.1]:52986"
+},
+{
+"time": "1798229041",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [172.22.1.1]:52986 to [172.22.1.253]:25"
+},
+{
+"time": "1798229041",
+"program": "postfix/qmgr",
+"priority": "info",
+"message": "0AB6E1B651F: from=<client@example.net>, size=387, nrcpt=1 (queue active)"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "disconnect from unknown[172.22.1.1] ehlo=1 mail=1 rcpt=1 data=1 quit=1 commands=5"
+},
+{
+"time": "1798229041",
+"program": "postfix/cleanup",
+"priority": "info",
+"message": "0AB6E1B651F: message-id=<1798229041.0182068@example.net>"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "0AB6E1B651F: client=unknown[172.22.1.1]"
+},
+{
+"time": "1798229041",
+"program": "postfix/smtpd",
+"priority": "info",
+"message": "connect from unknown[172.22.1.1]"
+},
+{
+"time": "1798229040",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "ALLOWLISTED [172.22.1.1]:52974"
+},
+{
+"time": "1798229040",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "CONNECT from [172.22.1.1]:52974 to [172.22.1.253]:25"
+},
+{
+"time": "1798229040",
+"program": "postfix/postscreen",
+"priority": "info",
+"message": "cache proxy:btree:/var/lib/postfix/postscreen_cache full cleanup: retained=0 dropped=0 entries"
+},
+{
+"time": "1798229032",
+"program": "postfix/master",
+"priority": "info",
+"message": "daemon started -- version 3.10.13, configuration /opt/postfix/conf"
+},
+{
+"time": "1798229032",
+"program": "postfix/postfix-script",
+"priority": "info",
+"message": "starting the Postfix mail system"
+},
+{
+"time": "1798229030",
+"program": "postfix",
+"priority": "warning",
+"message": "warning: inet_protocols: disabling IPv6 name/address support: Address family not supported by protocol"
+},
+{
+"time": "1798229020",
+"program": "postfix/postmap",
+"priority": "warning",
+"message": "warning: inet_protocols: disabling IPv6 name/address support: Address family not supported by protocol"
+},
+{
+"time": "1798229020",
+"program": "postfix/postalias",
+"priority": "warning",
+"message": "warning: inet_protocols: disabling IPv6 name/address support: Address family not supported by protocol"
+},
+{
+"time": "1798229020",
+"program": "postfix/sendmail",
+"priority": "warning",
+"message": "warning: inet_protocols: disabling IPv6 name/address support: Address family not supported by protocol"
+}
+],
+"logs_ratelimited_100": [
+{
+"time": 1798229061,
+"rcpt": "alice@example.org",
+"from": "bruno@example.org",
+"user": "bruno@example.org",
+"rl_info": "mailcow(RL74zjq664ior6bpnfokjdbxws)",
+"rl_name": "mailcow",
+"rl_hash": "RL74zjq664ior6bpnfokjdbxws",
+"qid": "0B7731B6522",
+"ip": "172.22.1.1",
+"message_id": "1798229061.040643@example.org",
+"header_subject": "Limite 3",
+"header_from": "<bruno@example.org>"
+},
+{
+"time": 1798229060,
+"rcpt": "alice@example.org",
+"from": "bruno@example.org",
+"user": "bruno@example.org",
+"rl_info": "mailcow(RL74zjq664ior6bpnfokjdbxws)",
+"rl_name": "mailcow",
+"rl_hash": "RL74zjq664ior6bpnfokjdbxws",
+"qid": "E60791B638F",
+"ip": "172.22.1.1",
+"message_id": "1798229060.9366815@example.org",
+"header_subject": "Limite 2",
+"header_from": "<bruno@example.org>"
+}
+],
+"logs_rspamd-history_30": [
+{
+"sender_smtp": "client@example.net",
+"symbols": {
+"ONCE_RECEIVED": {
+"score": 0.1
+},
+"R_DKIM_NA": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"RBL_INTERSERVER_IP_FAIL": {
+"score": 0
+},
+"DBL_FAIL": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"HFILTER_HELO_IP_A": {
+"score": 1
+},
+"SURBL_MULTI_FAIL": {
+"score": 0
+},
+"RBL_SEM_FAIL": {
+"score": 0
+},
+"MAILSPIKE_FAIL": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"ARC_NA": {
+"score": 0
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"RCPT_MAILCOW_DOMAIN": {
+"score": 0
+},
+"BLOCKLISTDE_FAIL": {
+"score": 0
+},
+"ARC_SIGNED": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"RBL_VIRUSFREE_UNKNOWN_FAIL": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"R_SPF_FAIL": {
+"score": 8
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"RCVD_IN_DNSWL_FAIL": {
+"score": 0
+},
+"SPAMHAUS_FAIL": {
+"score": 0
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"ASN_FAIL": {
+"score": 0
+},
+"MX_LOCAL_ONLY": {
+"score": 3
+},
+"VIOLATED_DIRECT_SPF": {
+"score": 3.5
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"URIBL_MULTI_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"DMARC_NA": {
+"score": 0
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+},
+"CLAM_VIRUS_FAIL": {
+"score": 0
+}
+},
+"unix_time": 1798229318,
+"size": 167,
+"subject": "Bonjour",
+"action": "reject",
+"user": "unknown",
+"score": 16,
+"message-id": "1798229318.2794955@example.net",
+"rcpt_smtp": [
+"alice@example.org"
+],
+"ip": "203.0.113.77",
+"required_score": 15
+},
+{
+"sender_smtp": "client@example.net",
+"symbols": {
+"ONCE_RECEIVED": {
+"score": 0.1
+},
+"R_DKIM_NA": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"RBL_INTERSERVER_IP_FAIL": {
+"score": 0
+},
+"DBL_FAIL": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"HFILTER_HELO_IP_A": {
+"score": 1
+},
+"SURBL_MULTI_FAIL": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"MAILSPIKE_FAIL": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"ARC_NA": {
+"score": 0
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"RCPT_MAILCOW_DOMAIN": {
+"score": 0
+},
+"BLOCKLISTDE_FAIL": {
+"score": 0
+},
+"ARC_SIGNED": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"RBL_VIRUSFREE_UNKNOWN_FAIL": {
+"score": 0
+},
+"RBL_SEM_FAIL": {
+"score": 0
+},
+"R_SPF_FAIL": {
+"score": 8
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"RCVD_IN_DNSWL_FAIL": {
+"score": 0
+},
+"SPAMHAUS_FAIL": {
+"score": 0
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"ASN_FAIL": {
+"score": 0
+},
+"MX_LOCAL_ONLY": {
+"score": 3
+},
+"VIOLATED_DIRECT_SPF": {
+"score": 3.5
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"URIBL_MULTI_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"DMARC_NA": {
+"score": 0
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+},
+"CLAM_VIRUS_FAIL": {
+"score": 0
+}
+},
+"unix_time": 1798229202,
+"size": 167,
+"subject": "Bonjour",
+"action": "reject",
+"user": "unknown",
+"score": 16,
+"message-id": "1798229201.9442039@example.net",
+"rcpt_smtp": [
+"alice@example.org"
+],
+"ip": "203.0.113.50",
+"required_score": 15
+},
+{
+"sender_smtp": "client@example.net",
+"symbols": {
+"ONCE_RECEIVED": {
+"score": 0.1
+},
+"R_DKIM_NA": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"RBL_INTERSERVER_IP_FAIL": {
+"score": 0
+},
+"DBL_FAIL": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"HFILTER_HELO_IP_A": {
+"score": 1
+},
+"SURBL_MULTI_FAIL": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"MAILSPIKE_FAIL": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"ARC_NA": {
+"score": 0
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"RCPT_MAILCOW_DOMAIN": {
+"score": 0
+},
+"BLOCKLISTDE_FAIL": {
+"score": 0
+},
+"ARC_SIGNED": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"RBL_VIRUSFREE_UNKNOWN_FAIL": {
+"score": 0
+},
+"SPAMHAUS_FAIL": {
+"score": 0
+},
+"R_SPF_FAIL": {
+"score": 8
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"RCVD_IN_DNSWL_FAIL": {
+"score": 0
+},
+"URIBL_MULTI_FAIL": {
+"score": 0
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"ASN_FAIL": {
+"score": 0
+},
+"MX_LOCAL_ONLY": {
+"score": 3
+},
+"VIOLATED_DIRECT_SPF": {
+"score": 3.5
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"CLAM_VIRUS_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"DMARC_NA": {
+"score": 0
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+},
+"RBL_SEM_FAIL": {
+"score": 0
+}
+},
+"unix_time": 1798229106,
+"size": 167,
+"subject": "Bonjour",
+"action": "reject",
+"user": "unknown",
+"score": 16,
+"message-id": "1798229106.3371706@example.net",
+"rcpt_smtp": [
+"alice@example.org"
+],
+"ip": "203.0.113.50",
+"required_score": 15
+},
+{
+"sender_smtp": "bruno@example.org",
+"symbols": {
+"DYN_RL": {
+"score": 0
+},
+"LOCAL_OUTBOUND": {
+"score": 0
+},
+"RATELIMITED": {
+"score": 0
+},
+"DYN_RL_CHECK": {
+"score": 0
+}
+},
+"unix_time": 1798229061,
+"size": 166,
+"subject": "Limite 3",
+"action": "soft reject",
+"user": "bruno@example.org",
+"score": 0,
+"rcpt_smtp": [
+"alice@example.org"
+],
+"message-id": "1798229061.040643@example.org",
+"ip": "172.22.1.1",
+"required_score": 15
+},
+{
+"sender_smtp": "bruno@example.org",
+"symbols": {
+"RATELIMITED": {
+"score": 0
+},
+"LOCAL_OUTBOUND": {
+"score": 0
+},
+"DYN_RL": {
+"score": 0
+},
+"DYN_RL_CHECK": {
+"score": 0
+}
+},
+"unix_time": 1798229060,
+"size": 167,
+"subject": "Limite 2",
+"action": "soft reject",
+"user": "bruno@example.org",
+"score": 0,
+"rcpt_smtp": [
+"alice@example.org"
+],
+"message-id": "1798229060.9366815@example.org",
+"ip": "172.22.1.1",
+"required_score": 15
+},
+{
+"sender_smtp": "bruno@example.org",
+"symbols": {
+"CLAM_VIRUS_FAIL": {
+"score": 0
+},
+"MAILCOW_DOMAIN_HEADER_FROM": {
+"score": 0
+},
+"LOCAL_OUTBOUND": {
+"score": 0
+},
+"RCPT_MAILCOW_DOMAIN": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"DYN_RL": {
+"score": 0
+},
+"DYN_RL_CHECK": {
+"score": 0
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"MAILCOW_AUTH": {
+"score": -20
+},
+"DKIM_SIGNED": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"MOO_FOOTER": {
+"score": 0
+},
+"TO_DOM_EQ_FROM_DOM": {
+"score": 0
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"ARC_NA": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+}
+},
+"unix_time": 1798229060,
+"size": 167,
+"subject": "Limite 1",
+"action": "no action",
+"user": "bruno@example.org",
+"score": -19.6,
+"message-id": "1798229060.8088994@example.org",
+"rcpt_smtp": [
+"alice@example.org"
+],
+"ip": "172.22.1.1",
+"required_score": 15
+},
+{
+"sender_smtp": "bruno@example.org",
+"symbols": {
+"CLAM_VIRUS_FAIL": {
+"score": 0
+},
+"MAILCOW_DOMAIN_HEADER_FROM": {
+"score": 0
+},
+"LOCAL_OUTBOUND": {
+"score": 0
+},
+"RCPT_MAILCOW_DOMAIN": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"DYN_RL": {
+"score": 0
+},
+"DYN_RL_CHECK": {
+"score": 0
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"MAILCOW_AUTH": {
+"score": -20
+},
+"DKIM_SIGNED": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"MOO_FOOTER": {
+"score": 0
+},
+"TO_DOM_EQ_FROM_DOM": {
+"score": 0
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"ARC_NA": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+}
+},
+"unix_time": 1798229060,
+"size": 167,
+"subject": "Limite 0",
+"action": "no action",
+"user": "bruno@example.org",
+"score": -19.6,
+"message-id": "1798229060.6706936@example.org",
+"rcpt_smtp": [
+"alice@example.org"
+],
+"ip": "172.22.1.1",
+"required_score": 15
+},
+{
+"sender_smtp": "alice@example.org",
+"symbols": {
+"CLAM_VIRUS_FAIL": {
+"score": 0
+},
+"MAILCOW_DOMAIN_HEADER_FROM": {
+"score": 0
+},
+"LOCAL_OUTBOUND": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"DYN_RL_CHECK": {
+"score": 0
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"MAILCOW_AUTH": {
+"score": -20
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"DKIM_SIGNED": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"MOO_FOOTER": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"ARC_NA": {
+"score": 0
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+}
+},
+"unix_time": 1798229041,
+"size": 174,
+"subject": "Vers dehors",
+"action": "no action",
+"user": "alice@example.org",
+"score": -19.6,
+"message-id": "1798229041.7200053@example.org",
+"rcpt_smtp": [
+"client@dehors.invalid"
+],
+"ip": "172.22.1.1",
+"required_score": 15
+},
+{
+"sender_smtp": "alice@example.org",
+"symbols": {
+"CLAM_VIRUS_FAIL": {
+"score": 0
+},
+"MAILCOW_DOMAIN_HEADER_FROM": {
+"score": 0
+},
+"LOCAL_OUTBOUND": {
+"score": 0
+},
+"RCPT_MAILCOW_DOMAIN": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"ARC_NA": {
+"score": 0
+},
+"DYN_RL_CHECK": {
+"score": 0
+},
+"TO_DOM_EQ_FROM_DOM": {
+"score": 0
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"DKIM_SIGNED": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"MOO_FOOTER": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"MAILCOW_AUTH": {
+"score": -20
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+}
+},
+"unix_time": 1798229041,
+"size": 166,
+"subject": "Interne",
+"action": "no action",
+"user": "alice@example.org",
+"score": -19.6,
+"message-id": "1798229041.5781274@example.org",
+"rcpt_smtp": [
+"bruno@example.org",
+"contact@example.org"
+],
+"ip": "172.22.1.1",
+"required_score": 15
+},
+{
+"sender_smtp": "client@example.net",
+"symbols": {
+"CLAM_VIRUS_FAIL": {
+"score": 0
+},
+"MID_RHS_MATCH_FROM": {
+"score": 0
+},
+"LOCAL_OUTBOUND": {
+"score": 0
+},
+"RCPT_MAILCOW_DOMAIN": {
+"score": 0
+},
+"MIME_GOOD": {
+"score": -0.1
+},
+"DBL_FAIL": {
+"score": 0
+},
+"RCVD_COUNT_ZERO": {
+"score": 0
+},
+"FROM_NO_DN": {
+"score": 0
+},
+"SINGLE_SHORT_PART": {
+"score": 0
+},
+"MISSING_XM_UA": {
+"score": 0
+},
+"ARC_NA": {
+"score": 0
+},
+"SURBL_MULTI_FAIL": {
+"score": 0
+},
+"TO_DN_NONE": {
+"score": 0
+},
+"URIBL_MULTI_FAIL": {
+"score": 0
+},
+"TO_MATCH_ENVRCPT_ALL": {
+"score": 0
+},
+"FROM_EQ_ENVFROM": {
+"score": 0
+},
+"MSBL_EBL_FAIL": {
+"score": 0
+},
+"R_MISSING_CHARSET": {
+"score": 0.5
+},
+"RSPAMD_EMAILBL_FAIL": {
+"score": 0
+},
+"MIME_TRACE": {
+"score": 0
+},
+"RCPT_COUNT_ONE": {
+"score": 0
+}
+},
+"unix_time": 1798229041,
+"size": 176,
+"subject": "Devis de janvier",
+"action": "no action",
+"user": "unknown",
+"score": 0.4,
+"message-id": "1798229041.0182068@example.net",
+"rcpt_smtp": [
+"alice@example.org"
+],
+"ip": "172.22.1.1",
+"required_score": 15
+}
+],
+"logs_sogo_200": [
+{
+"time": "1798229318",
+"program": "sogod",
+"priority": "notice",
+"message": "[61]: 203.0.113.77 \"GET /SOGo/dav/alice@example.org/ HTTP/1.1\" 403 12/0 0.001 - - 0 - 11"
+},
+{
+"time": "1798229318",
+"program": "sogod",
+"priority": "notice",
+"message": "[61]: 203.0.113.77 \"POST /SOGo/Microsoft-Server-ActiveSync?Cmd=FolderSync&User=alice@example.org&DeviceId=APPL123&DeviceType=iPhone HTTP/1.1\" 403 12/0 0.002 - - 740K - 11"
+},
+{
+"time": "1798229202",
+"program": "sogod",
+"priority": "notice",
+"message": "[76]: 203.0.113.50 \"GET /SOGo/dav/alice@example.org/ HTTP/1.1\" 403 12/0 0.001 - - 168K - 11"
+},
+{
+"time": "1798229202",
+"program": "sogod",
+"priority": "notice",
+"message": "[76]: 203.0.113.50 \"POST /SOGo/Microsoft-Server-ActiveSync?Cmd=FolderSync&User=alice@example.org&DeviceId=APPL123&DeviceType=iPhone HTTP/1.1\" 403 12/0 0.003 - - 492K - 11"
+}
+],
+"mailbox_all": [
+{
+"username": "alice@example.org",
+"active": 1,
+"active_int": 1,
+"domain": "example.org",
+"name": "Alice",
+"local_part": "alice",
+"quota": 104857600,
+"messages": 4,
+"attributes": {
+"force_pw_update": "0",
+"force_tfa": "0",
+"tls_enforce_in": "0",
+"tls_enforce_out": "0",
+"sogo_access": "1",
+"imap_access": "1",
+"pop3_access": "1",
+"smtp_access": "1",
+"sieve_access": "1",
+"eas_access": "1",
+"dav_access": "1",
+"relayhost": "0",
+"shared": "0",
+"passwd_update": "2026-12-25 21:03:39",
+"mailbox_format": "maildir:",
+"quarantine_notification": "hourly",
+"quarantine_category": "reject",
+"attribute_hash": ""
+},
+"custom_attributes": [],
+"quota_used": 5091,
+"percent_in_use": 0,
+"created": "2026-12-25 21:03:39",
+"modified": "2026-12-25 21:03:39",
+"authsource": "mailcow",
+"percent_class": "success",
+"last_imap_login": 1798229369,
+"last_smtp_login": 1798229041,
+"last_pop3_login": 0,
+"last_sso_login": 0,
+"last_sogo_login": 0,
+"max_new_quota": 209715200,
+"spam_aliases": 0,
+"pushover_active": 0,
+"rl": false,
+"rl_scope": "domain",
+"is_relayed": 0,
+"sender_acl": []
+},
+{
+"username": "bruno@example.org",
+"active": 1,
+"active_int": 1,
+"domain": "example.org",
+"name": "Bruno",
+"local_part": "bruno",
+"quota": 104857600,
+"messages": 1,
+"attributes": {
+"force_pw_update": "0",
+"force_tfa": "0",
+"tls_enforce_in": "0",
+"tls_enforce_out": "0",
+"sogo_access": "1",
+"imap_access": "1",
+"pop3_access": "1",
+"smtp_access": "1",
+"sieve_access": "1",
+"eas_access": "1",
+"dav_access": "1",
+"relayhost": "0",
+"shared": "0",
+"passwd_update": "2026-12-25 21:03:39",
+"mailbox_format": "maildir:",
+"quarantine_notification": "hourly",
+"quarantine_category": "reject",
+"attribute_hash": ""
+},
+"custom_attributes": [],
+"quota_used": 1171,
+"percent_in_use": 0,
+"created": "2026-12-25 21:03:39",
+"modified": "2026-12-25 21:03:39",
+"authsource": "mailcow",
+"percent_class": "success",
+"last_imap_login": 0,
+"last_smtp_login": 1798229060,
+"last_pop3_login": 0,
+"last_sso_login": 0,
+"last_sogo_login": 0,
+"max_new_quota": 209715200,
+"spam_aliases": 0,
+"pushover_active": 0,
+"rl": {
+"value": "2",
+"frame": "h"
+},
+"rl_scope": "mailbox",
+"is_relayed": 0,
+"sender_acl": []
+}
+],
+"mailq_all": [
+{
+"queue_name": "deferred",
+"queue_id": "B2B101B65F8",
+"arrival_time": 1798229041,
+"message_size": 385,
+"forced_expire": false,
+"sender": "alice@example.org",
+"recipients": [
+"client@dehors.invalid (connect to mx.dehors.invalid[172.22.1.99]:25: No route to host)"
+]
+}
+],
+"quarantine_all": [
+{
+"id": 1,
+"qid": "54AB91B63AE",
+"subject": "Bonjour",
+"virus_flag": 0,
+"score": 16,
+"rcpt": "alice@example.org",
+"sender": "client@example.net",
+"action": "reject",
+"created": 1798229106,
+"notified": 0
+},
+{
+"id": 2,
+"qid": "EB9DB1B63BD",
+"subject": "Bonjour",
+"virus_flag": 0,
+"score": 16,
+"rcpt": "alice@example.org",
+"sender": "client@example.net",
+"action": "reject",
+"created": 1798229202,
+"notified": 0
+},
+{
+"id": 3,
+"qid": "46A571B6396",
+"subject": "Bonjour",
+"virus_flag": 0,
+"score": 16,
+"rcpt": "alice@example.org",
+"sender": "client@example.net",
+"action": "reject",
+"created": 1798229318,
+"notified": 0
+}
+],
+"rl-domain_all": {},
+"rl-mbox_all": [
+{
+"value": "2",
+"frame": "h",
+"mailbox": "bruno@example.org"
+}
+],
+"status_containers": {
+"php-fpm-mailcow": {
+"type": "info",
+"container": "php-fpm-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:06:26.957942478Z",
+"image": "ghcr.io/mailcow/phpfpm:8.5.14-1"
+},
+"dovecot-mailcow": {
+"type": "info",
+"container": "dovecot-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:02:51.221182266Z",
+"image": "ghcr.io/mailcow/dovecot:2.3.21.1-6"
+},
+"watchdog-mailcow": {
+"type": "info",
+"container": "watchdog-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:01:27.297840428Z",
+"image": "ghcr.io/mailcow/watchdog:2.14"
+},
+"acme-mailcow": {
+"type": "info",
+"container": "acme-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:01:27.148066318Z",
+"image": "ghcr.io/mailcow/acme:2.00"
+},
+"nginx-mailcow": {
+"type": "info",
+"container": "nginx-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:02:50.658430073Z",
+"image": "ghcr.io/mailcow/nginx:1.30.9-1"
+},
+"ofelia-mailcow": {
+"type": "info",
+"container": "ofelia-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:01:26.698286769Z",
+"image": "mcuadros/ofelia:latest"
+},
+"rspamd-mailcow": {
+"type": "info",
+"container": "rspamd-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:01:26.833657041Z",
+"image": "ghcr.io/mailcow/rspamd:4.3.2-1"
+},
+"postfix-mailcow": {
+"type": "info",
+"container": "postfix-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:03:38.951180803Z",
+"image": "ghcr.io/mailcow/postfix:3.10.13-2"
+},
+"redis-mailcow": {
+"type": "info",
+"container": "redis-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:00:05.290514635Z",
+"image": "redis:7.4.12-alpine"
+},
+"mysql-mailcow": {
+"type": "info",
+"container": "mysql-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:00:05.596933046Z",
+"image": "mariadb:10.11"
+},
+"postfix-tlspol-mailcow": {
+"type": "info",
+"container": "postfix-tlspol-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:01:26.223363998Z",
+"image": "ghcr.io/mailcow/postfix-tlspol:1.14.5"
+},
+"clamd-mailcow": {
+"type": "info",
+"container": "clamd-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:01:26.551807172Z",
+"image": "ghcr.io/mailcow/clamd:1.4.7-1"
+},
+"memcached-mailcow": {
+"type": "info",
+"container": "memcached-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:00:04.67391788Z",
+"image": "memcached:alpine"
+},
+"sogo-mailcow": {
+"type": "info",
+"container": "sogo-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:08:25.222987213Z",
+"image": "ghcr.io/mailcow/sogo:5.12.14-1"
+},
+"unbound-mailcow": {
+"type": "info",
+"container": "unbound-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:03:36.335226351Z",
+"image": "ghcr.io/mailcow/unbound:1.26.3-1"
+},
+"dockerapi-mailcow": {
+"type": "info",
+"container": "dockerapi-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:00:04.545801065Z",
+"image": "ghcr.io/mailcow/dockerapi:2.17"
+},
+"olefy-mailcow": {
+"type": "info",
+"container": "olefy-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:00:04.864394426Z",
+"image": "ghcr.io/mailcow/olefy:1.16"
+},
+"netfilter-mailcow": {
+"type": "info",
+"container": "netfilter-mailcow",
+"state": "running",
+"started_at": "2026-12-25T20:00:04.79388875Z",
+"image": "ghcr.io/mailcow/netfilter:1.67"
+}
+},
+"status_vmail": {
+"type": "info",
+"disk": "/dev/vda",
+"used": "44G",
+"total": "271G",
+"used_percent": "59%"
+}
+}

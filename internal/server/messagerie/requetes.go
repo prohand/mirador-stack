@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package mailcow
+package messagerie
 
 import (
 	"context"
@@ -12,9 +12,9 @@ import (
 
 // Filtre de la page Messagerie.
 type Filtre struct {
-	Debut, Fin int64  // s ; Fin 0 : maintenant
-	Texte      string // adresse, sujet, numéro, IP
-	Etat       string
+	Debut, Fin int64    // s ; Fin 0 : maintenant
+	Texte      string   // adresse, sujet, numéro, IP
+	Etats      []string // un de ceux-là ; vide : tous
 	Sens       string
 	Compte     string
 	Avant      int64 // identifiant : page suivante
@@ -27,8 +27,12 @@ func (f Filtre) ou() (string, []any) {
 	if f.Fin > 0 {
 		plus("t < ?", f.Fin)
 	}
-	if f.Etat != "" {
-		plus("etat = ?", f.Etat)
+	if len(f.Etats) > 0 {
+		m := make([]any, len(f.Etats))
+		for i, e := range f.Etats {
+			m[i] = e
+		}
+		plus("etat IN (?"+strings.Repeat(", ?", len(m)-1)+")", m...)
 	}
 	if f.Sens != "" {
 		plus("sens = ?", f.Sens)
@@ -91,15 +95,15 @@ type Comptages struct {
 }
 
 // Compter : durees : débuts des périodes proposées, de la plus courte à la
-// plus longue ; celle du filtre (f.Debut) en fait partie. Une seule lecture de
-// la base pour tous les nombres de la page.
+// plus longue. Le filtre peut avoir ses propres dates. Une seule lecture de la
+// base pour tous les nombres de la page.
 func (s *Suivi) Compter(ctx context.Context, f Filtre, durees []int64, fin, pas int64) (c Comptages, err error) {
 	c = Comptages{Etats: map[string]int{}, Sens: map[string]int{}, Durees: make([]int, len(durees)), Tranches: make([]Tranche, max(1, (fin-f.Debut+pas-1)/pas))}
 	for i := range c.Tranches {
 		c.Tranches[i].T = f.Debut + int64(i)*pas
 	}
 	tout := f
-	tout.Etat, tout.Sens, tout.Debut = "", "", durees[len(durees)-1]
+	tout.Etats, tout.Sens, tout.Debut, tout.Fin = nil, "", min(f.Debut, durees[len(durees)-1]), 0
 	ou, args := tout.ou()
 	// Rang de la période la plus courte qui contient le message, puis tranche.
 	rang, debuts := "CASE", []any{}
@@ -107,8 +111,9 @@ func (s *Suivi) Compter(ctx context.Context, f Filtre, durees []int64, fin, pas 
 		rang += " WHEN t >= ? THEN " + strconv.Itoa(i)
 		debuts = append(debuts, d)
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+rang+` END, CASE WHEN t >= ? THEN (t - ?) / ? ELSE -1 END, etat, sens, count(*) FROM messages `+ou+` GROUP BY 1, 2, 3, 4`,
-		slices.Concat(debuts, []any{f.Debut, f.Debut, pas}, args)...) // #nosec G202 -- conditions écrites dans ce paquet, valeurs en paramètres
+	rang += " ELSE " + strconv.Itoa(len(durees))
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+rang+` END, CASE WHEN t >= ? AND t < ? THEN (t - ?) / ? ELSE -1 END, etat, sens, count(*) FROM messages `+ou+` GROUP BY 1, 2, 3, 4`,
+		slices.Concat(debuts, []any{f.Debut, fin, f.Debut, pas}, args)...) // #nosec G202 -- conditions écrites dans ce paquet, valeurs en paramètres
 	if err != nil {
 		return c, err
 	}
@@ -119,7 +124,7 @@ func (s *Suivi) Compter(ctx context.Context, f Filtre, durees []int64, fin, pas 
 		if err := rows.Scan(&rang, &i, &etat, &sens, &n); err != nil {
 			return c, err
 		}
-		bonEtat, bonSens := f.Etat == "" || f.Etat == etat, f.Sens == "" || f.Sens == sens
+		bonEtat, bonSens := len(f.Etats) == 0 || slices.Contains(f.Etats, etat), f.Sens == "" || f.Sens == sens
 		if bonEtat && bonSens {
 			for j := rang; j < len(durees); j++ {
 				c.Durees[j] += n

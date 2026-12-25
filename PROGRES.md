@@ -4828,7 +4828,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : 4 ms et 0,5 Mo par minute ; première lecture 0,6 s ; 131 Mo de disque au plafond
   (200 000 messages, 300 000 lignes) ; page en 12 ms d'ordinaire, 0,3 s au plafond.
 - Dans les objectifs : aucune solution à chercher.
-- Pas essayé sur un vrai mailcow : à vérifier par l'utilisateur après la mise à jour.
+- Essayé sur un vrai mailcow 2026-12a installé pour l'occasion.
 - À faire par l'utilisateur : clé d'API en lecture seule dans mailcow, puis Messagerie › Réglages.
 
 ## Apparence « Encre » (SPEC § 376) **[À valider]**
@@ -4846,6 +4846,21 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 ### Interrupteurs et cases à cocher (25/12, SPEC § 377) **[À valider]**
 - Réglages oui / non : interrupteurs. Listes et tableaux : cases. Dessinés dans la couleur et la forme de chaque apparence.
 - Vérifié : huit apparences, jour et nuit ; 1 780 cases dans 161 pages, à 1400 et 390 px, aucune déformée.
+
+## Messagerie : de quoi arrêter mailcow Logs Viewer, et Stalwart (SPEC § 378 à 381) **[À valider]**
+
+- mailcow, Stalwart, ou les deux (cinq serveurs au plus), choisis en haut de la page.
+- Lecture : statistiques par boîte et alias, mots de passe volés, pics d'envoi, blocages, DNS complet, rapports
+  DMARC et TLS, téléphones, limites. Quatre alertes de plus (257 règles en tout).
+- Actions, éteintes au départ : quarantaine, file, blocage d'une adresse, envoi d'une boîte coupé.
+- **Mesures** : deux serveurs lus en 25 ms et 7 Mo passagers, au plus une fois par minute ; mémoire gardée
+  stable ; un envoi de Stalwart 0,35 ms ; 210 rapports 80 Ko ; pages en 5 à 8 ms ; programme + 0,8 Mo.
+  Dans les objectifs.
+- **Essayé** sur un vrai mailcow 2026-12a et un vrai Stalwart 1.3.2 installés pour l'occasion.
+  Pas essayé : téléphones ActiveSync, vraie boîte de rapports chez un hébergeur, DNS publics de l'utilisateur.
+- À mettre à jour : serveur seulement.
+- À faire par l'utilisateur : clé de lecture (et clé d'écriture s'il veut les actions), boîte des rapports ;
+  garder l'ancien outil une à deux semaines pour comparer, puis l'arrêter.
 
 ## Prochaine étape
 

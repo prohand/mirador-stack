@@ -6135,6 +6135,24 @@ form:has(> .alog-champs) { max-width: none; }
 @media (min-width: 1200px) { .tableau-mail .mail-sujet { max-width: 420px; } }
 
 /* Filtres, liste, message (trois colonnes dès 1200 px, une seule en dessous). */
+.mail-serveurs { margin: 0 0 12px; } .mail-serveurs a small { color: inherit; opacity: 1; }
+.mail-periodes { display: flex; width: fit-content; margin: 0 0 14px; }
+.mail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.mail-actions > .doux { margin-right: 4px; }
+@media (min-width: 641px) {   /* tableau jusqu'aux bords de la carte ; en fiches sur téléphone */
+  .carte > form:has(> .defile) > .defile { margin: 0 -18px; width: calc(100% + 36px); }
+  .carte > form > .defile table :is(th, td):first-child { padding-left: 18px; }
+}
+.mail-geste { text-align: right; white-space: nowrap; }
+.mail-conseil { padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 8px; background: var(--survol); }
+.mail-pics { margin: 0; padding-left: 20px; line-height: 1.7; }
+.mail-commande { margin: 8px 0 12px; } .mail-commande > button { margin-bottom: 8px; }
+#reglages form > label:not(.case), #actions form > label, #boite-rapports form > label { display: block; margin: 12px 0 4px; }
+#reglages form > :is(input[type="url"], input[type="password"], input:not([type])), #boite-rapports form > :is(input[type="password"], input:not([type])), #actions form > input { width: min(100%, 420px); box-sizing: border-box; }
+#reglages form > .case { display: flex; margin: 14px 0; }
+:is(#reglages, #actions, #boite-rapports, #bannis) > details { margin: 14px 0; } :is(#reglages, #actions, #boite-rapports, #bannis) > details > summary { font-weight: 600; }
+#bannis > form.ligne { margin: 14px 0; }
+.mail-dates > summary { padding: 6px 10px; font-size: 13.5px; } .mail-dates form { display: grid; gap: 4px; padding: 4px 10px; } .mail-dates form > :is(input, button) { width: 100%; box-sizing: border-box; } .mail-dates form > button { margin-top: 6px; }
 main:has(> .mail-colonnes) { max-width: 1800px; }
 .mail-colonnes { display: grid; grid-template-columns: 178px minmax(300px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .mail-colonnes > * { min-width: 0; margin: 0; }

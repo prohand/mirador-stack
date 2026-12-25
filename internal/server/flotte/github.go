@@ -234,6 +234,19 @@ func telechargerGitHub(ctx context.Context, client *http.Client, adresse string,
 // pas de limite de requêtes, pas de jeton). Pour la page « Mise à jour du
 // serveur » (SPEC § 102).
 func DerniereVersionGitHub(ctx context.Context, src SourceGitHub, depot string) (string, error) {
+	tag, err := DernierTagGitHub(ctx, src, depot)
+	if err != nil {
+		return "", err
+	}
+	m := formatTag.FindStringSubmatch(tag)
+	if m == nil {
+		return "", fmt.Errorf("dernière version %q : pas au format vX.Y.Z", tag)
+	}
+	return m[1], nil
+}
+
+// DernierTagGitHub : le nom de cette version, tel que publié (« 2026-12a »).
+func DernierTagGitHub(ctx context.Context, src SourceGitHub, depot string) (string, error) {
 	if !formatDepot.MatchString(depot) {
 		return "", errors.New("dépôt invalide")
 	}
@@ -264,10 +277,9 @@ func DerniereVersionGitHub(ctx context.Context, src SourceGitHub, depot string) 
 	if i < 0 {
 		return "", errors.New("réponse inattendue de GitHub")
 	}
-	tag, _ := url.PathUnescape(loc[i+len("/tag/"):])
-	m := formatTag.FindStringSubmatch(tag)
-	if m == nil {
-		return "", fmt.Errorf("dernière version %q : pas au format vX.Y.Z", tag)
+	tag, err := url.PathUnescape(loc[i+len("/tag/"):])
+	if err != nil || tag == "" || len(tag) > 50 {
+		return "", errors.New("réponse inattendue de GitHub")
 	}
-	return m[1], nil
+	return tag, nil
 }

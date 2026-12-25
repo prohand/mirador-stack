@@ -165,6 +165,17 @@ func (c *Console) domainesMailCyber(ctx context.Context) []groupeCyber {
 	return []groupeCyber{graves, faibles}
 }
 
+// volsCyber : boîtes ouvertes après des essais ratés, de la semaine (SPEC § 378).
+func (c *Console) volsCyber(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "erreur", Titre: "Mots de passe de boîtes mail peut-être volés",
+		Aide: "Plusieurs mots de passe refusés, puis une ouverture réussie, depuis une adresse jamais vue pour cette boîte. Demander à la personne ; sinon changer son mot de passe et vérifier ses règles de transfert."}
+	for _, x := range c.volsMail(ctx, t.Add(-recent)) {
+		g.Lignes = append(g.Lignes, ligneCyber{Objet: x.Compte, Texte: x.IP, Cle: coupeCle("mailvol|" + x.Compte + "|" + x.IP),
+			Lien: cheminMail + "?" + url.Values{"serveur": {x.Serveur}, "vue": {"protection"}}.Encode() + "#suspects", Voir: "Voir les connexions"})
+	}
+	return g
+}
+
 // hstsCyber : sites des sondes HTTPS qui n'imposent pas le HTTPS.
 func (c *Console) hstsCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "info", Titre: "Sites qui n'imposent pas le HTTPS (HSTS)",
@@ -197,7 +208,7 @@ type vueMails struct {
 	Le        int64
 	Muettes   []string
 	NbListes  int
-	DeMailcow bool // au moins un domaine vient de mailcow
+	DuServeur bool // au moins un domaine vient d'un serveur de messagerie
 }
 
 func (c *Console) vueMails(ctx context.Context) vueMails {
@@ -219,7 +230,7 @@ func (c *Console) vueMails(ctx context.Context) vueMails {
 	for _, d := range tous {
 		x, connu := r.Domaines[d]
 		v.Domaines = append(v.Domaines, domaineMail{d, x, connu})
-		v.DeMailcow = v.DeMailcow || !slices.Contains(ecrits, d)
+		v.DuServeur = v.DuServeur || !slices.Contains(ecrits, d)
 	}
 	sondes, err := flotte.LireSondes(ctx, c.db)
 	if err != nil {

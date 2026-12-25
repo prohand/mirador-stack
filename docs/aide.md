@@ -168,23 +168,32 @@ section de cette page.
   Indicatif : la mise à jour reste à faire.
 
 <a id="mailcow"></a>
-## Messagerie (mailcow)
+<a id="messagerie"></a>
+## Messagerie (mailcow, Stalwart)
 
-- **Dans mailcow** : Système › Configuration › Accès › API, bloc « Accès en lecture seule ».
-  Écrire l'adresse IP publique du serveur mirador dans les IP autorisées, activer, copier la clé.
-- **Dans mirador** : Réglages › Fonctions › Messagerie (mailcow) : adresse `https://…` et clé.
-  « Tester et enregistrer » essaie tout de suite.
-- **« mailcow refuse la clé »** : clé de lecture seule bien copiée ? Adresse du serveur mirador dans la
-  liste (IPv4 et IPv6 si le serveur a les deux) ?
-- **Messages en double ou sans sujet** : ils n'ont pas de Message-ID. Dans mailcow,
+- **Un ou plusieurs serveurs** (cinq au plus) : Messagerie › Réglages › « Ajouter un autre serveur ». Le choix du
+  serveur est en haut de la page.
+- **mailcow** : Système › Configuration › Accès › API, bloc « Accès en lecture seule ». Écrire l'adresse IP
+  publique du serveur mirador dans les IP autorisées, activer, copier la clé dans mirador.
+- **Stalwart** : deux commandes à copier depuis la page de réglages, l'une pour la clé, l'autre pour recevoir ses
+  événements. Votre serveur web doit laisser passer `/hook/` depuis Stalwart. Il ne garde pas d'historique : les
+  messages arrivent à partir de ce moment.
+- **Clé refusée** : clé bien copiée ? Adresse du serveur mirador autorisée (IPv4 et IPv6 si le serveur a les deux) ?
+- **Messages en double ou sans sujet (mailcow)** : ils n'ont pas de Message-ID. Dans mailcow,
   `always_add_missing_headers = yes` dans `data/conf/postfix/extra.cf`, puis redémarrer Postfix.
-- **Lecture seule** : libérer un mail, vider la file ou débloquer une adresse se fait dans mailcow.
-- **Gardé** : adresses, sujet (facultatif), taille, score, réponses ; 7 jours, 30 au plus. Lignes de
+- **Gardé** : adresses, sujet (mailcow, facultatif), taille, score, réponses ; 7 jours, 30 au plus. Lignes de
   journal : 7 jours. Jamais le contenu.
+- **Actions** : éteintes au départ. Pour libérer un message, relancer la file, bloquer une adresse ou couper
+  l'envoi d'une boîte : Réglages › Actions, avec une clé d'écriture. Celle de mailcow donne presque tous les
+  droits : ne l'allumer que si besoin. Un code 2FA à chaque fois, tout est noté dans l'audit.
+- **Mot de passe peut-être volé** : plusieurs essais ratés, puis une ouverture réussie depuis un réseau jamais vu.
+  Demander à la personne ; sinon changer le mot de passe et vérifier ses règles de transfert.
+- **Rapports DMARC et TLS** : créer une boîte qui ne sert qu'à ça, l'écrire dans le DNS (`rua=mailto:…`), puis
+  Rapports › « Lire une boîte mail ». Elle est ouverte en lecture seule. Ou envoyer les fichiers à la main.
 - **« Interne »** : d'une de vos boîtes à une autre.
-- **Dossier d'arrivée** : lu dans le journal de Dovecot, pour les messages arrivés depuis le réglage.
 - **Exporter (CSV)** : les messages avec les filtres choisis, 10 000 au plus.
-- **Alertes** : beaucoup d'envois (boîte peut-être volée), mails en attente, boîte pleine, mailcow muet.
+- **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
+  par DMARC, serveur muet.
 
 ## Cybersécurité
 

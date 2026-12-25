@@ -124,7 +124,7 @@ func TestDomaine(t *testing.T) {
 		"autre clé": {map[string][]string{"txt:" + d: {"v=spf1 +all"}, "txt:_dmarc." + d: {"v=DMARC1;p=none"}, "txt:dkim._domainkey." + d: {"v=DKIM1;p=AUTRE"}},
 			Cle{"dkim", "MIIBabc"}, "erreur autorise tout Internet", "erreur la clé du DNS", "attention surveille seulement", false},
 		"clé absente, sélecteur courant ailleurs": {map[string][]string{"txt:" + d: {"v=spf1 a mx"}, "txt:_dmarc." + d: {"v=DMARC1; p=quarantine"}},
-			Cle{"dkim", "MIIBabc"}, "attention incomplet", "attention clé de mailcow absente", "ok les faux mails vont", false},
+			Cle{"dkim", "MIIBabc"}, "attention incomplet", "attention clé du serveur de messagerie absente", "ok les faux mails vont", false},
 		"redirigé": {map[string][]string{"txt:" + d: {"v=spf1 redirect=_spf.example.net"}, "txt:_spf.example.net": {"v=spf1 ip4:192.0.2.0/24 ?all"}, "txt:s1._domainkey." + d: {"k=rsa; p=abc"}},
 			Cle{}, "attention ne demande rien", "ok clé publiée", "attention absent", false},
 		"trop de recherches":    {inclus, Cle{}, "attention plus de 10", " pas de messagerie", "attention absent", false},
@@ -141,7 +141,7 @@ func TestDomaine(t *testing.T) {
 		if x.sous {
 			quoi = "sous." + d
 		}
-		r := s.domaine(t.Context(), quoi, x.cle)
+		r := s.domaine(t.Context(), quoi, x.cle, Domaine{}, time.Now())
 		for _, y := range []struct {
 			n string
 			p Point
@@ -172,7 +172,7 @@ func TestTour(t *testing.T) {
 	var adresses []string
 	mail := map[string]Cle{}
 	s := &Suivi{DB: db, Journal: slog.New(slog.DiscardHandler), DNS: f, Adresses: func(context.Context) ([]string, error) { return adresses, nil },
-		Mailcow: func(context.Context) map[string]Cle { return mail }}
+		Messagerie: func(context.Context) map[string]Cle { return mail }}
 	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	tour := func(dt time.Duration, force, demande bool) Resultats {
 		t.Helper()

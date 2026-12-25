@@ -13,6 +13,7 @@ import (
 
 	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/malveillants"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/traficweb"
 )
 
@@ -167,12 +168,12 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			lo.Etat = pastilleEtat{"incomplète : bouton caché", "attention"}
 		}
 		dehors.Lignes = append(dehors.Lignes, lo)
-		if c.opt.Mailcow != nil {
-			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow)", Regler: cheminMailReglages, Etat: pastilleEtat{"désactivée", ""},
-				Aide: "messages reçus et envoyés, file d'attente, quarantaine et adresses bloquées d'un serveur mailcow, avec alertes", Dehors: "lit l'API de votre serveur mailcow chaque minute ; ne change rien"}
-			if c.opt.Mailcow.Regle() {
+		if c.opt.Messagerie != nil {
+			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow, Stalwart)", Regler: cheminMailReglages, Etat: pastilleEtat{"désactivée", ""},
+				Aide: "messages reçus et envoyés, file d'attente, quarantaine, rapports DMARC et adresses bloquées de vos serveurs de messagerie, avec alertes", Dehors: "lit l'API de vos serveurs de messagerie chaque minute ; n'y change rien sans clé d'écriture et code 2FA"}
+			if l := c.opt.Messagerie.Liste(); len(l) > 0 {
 				lb.Ouvrir, lb.Etat = cheminMail, pastilleEtat{"active", "ok"}
-				if c.opt.Mailcow.Etat().Erreur != "" {
+				if slices.ContainsFunc(l, func(s *messagerie.Suivi) bool { return s.Etat().Erreur != "" }) {
 					lb.Etat = pastilleEtat{"erreur", "erreur"}
 				}
 			}

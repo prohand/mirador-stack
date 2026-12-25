@@ -3,10 +3,10 @@
 // Package dnspublic lit une fois par jour, dans le DNS public :
 //   - si une de vos adresses publiques est sur une liste noire (SPEC § 372) ;
 //   - si vos domaines sont protégés contre les faux mails : SPF, DKIM et
-//     DMARC (§ 373).
+//     DMARC (§ 373), et si leur livraison l'est (§ 378).
 //
 // Seules les adresses et les domaines écrits par un administrateur (ou
-// déclarés dans son mailcow) sont demandés. Lecture seule.
+// déclarés sur son serveur de messagerie) sont demandés. Lecture seule.
 package dnspublic
 
 import (
@@ -16,6 +16,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -53,7 +54,7 @@ type Resolveur interface {
 	LookupMX(ctx context.Context, nom string) ([]*net.MX, error)
 }
 
-// Cle : clé DKIM connue par ailleurs (mailcow).
+// Cle : clé DKIM connue par ailleurs (serveur de messagerie).
 type Cle struct{ Selecteur, Publique string }
 
 // Resultats : dernier passage.
@@ -64,7 +65,11 @@ type Resultats struct {
 	Muettes  []string           `json:"muettes,omitempty"` // listes qui ne nous répondent pas
 	// Incomplet : le DNS n'a pas tout dit, à refaire sans attendre demain.
 	Incomplet bool `json:"incomplet,omitempty"`
+	// Edition des vérifications : la précédente est refaite sans attendre.
+	Edition int `json:"edition,omitempty"`
 }
+
+const edition = 2
 
 // Suivi : la boucle.
 type Suivi struct {
@@ -73,9 +78,11 @@ type Suivi struct {
 	DNS     Resolveur
 	// Adresses : adresses publiques à chercher dans les listes noires.
 	Adresses func(context.Context) ([]string, error)
-	// Mailcow : domaines du serveur de messagerie et leur clé DKIM ; peut
+	// Messagerie : domaines du serveur de messagerie et leur clé DKIM ; peut
 	// être nil.
-	Mailcow func(context.Context) map[string]Cle
+	Messagerie func(context.Context) map[string]Cle
+	Question   Question     // nil : ni DANE ni DNSSEC
+	HTTP       *http.Client // essais
 
 	mu      sync.Mutex
 	reveil  chan struct{}
@@ -143,7 +150,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		return ecrire(ctx, s.DB, Resultats{}, t)
 	}
 	age := t.Sub(time.Unix(avant.Le, 0))
-	nouveau := slices.ContainsFunc(adresses, func(a string) bool { _, vu := avant.Adresses[a]; return !vu }) ||
+	nouveau := avant.Edition != edition || slices.ContainsFunc(adresses, func(a string) bool { _, vu := avant.Adresses[a]; return !vu }) ||
 		slices.ContainsFunc(domaines, func(d string) bool { _, vu := avant.Domaines[d]; return !vu })
 	retire := len(adresses) != len(avant.Adresses) || len(domaines) != len(avant.Domaines)
 	rythme := rythme
@@ -153,7 +160,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	if age >= 0 && (age < entreDeux && !nouveau && !retire || !force && !nouveau && !retire && age < rythme) {
 		return nil
 	}
-	r := Resultats{Le: t.Unix(), Domaines: map[string]Domaine{}}
+	r := Resultats{Le: t.Unix(), Edition: edition, Domaines: map[string]Domaine{}}
 	r.Adresses, r.Muettes = s.listesNoires(ctx, adresses, avant.Adresses, t)
 	r.Incomplet = len(adresses) > 0 && len(r.Muettes) == len(ListesNoires)
 	var mu sync.Mutex
@@ -163,7 +170,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		places <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-places }()
-			x, muet := s.domaine(ctx, d, cles[d]).garder(avant.Domaines[d], t)
+			x, muet := s.domaine(ctx, d, cles[d], avant.Domaines[d], t).garder(avant.Domaines[d], t)
 			mu.Lock()
 			defer mu.Unlock()
 			r.Domaines[d] = x
@@ -177,15 +184,15 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	return ecrire(ctx, s.DB, r, t)
 }
 
-// Domaines : écrits par l'administrateur, et ceux de mailcow.
+// Domaines : écrits par l'administrateur, et ceux du serveur de messagerie.
 func (s *Suivi) Domaines(ctx context.Context) ([]string, map[string]Cle, error) {
 	l, err := LireDomaines(ctx, s.DB)
 	if err != nil {
 		return nil, nil, err
 	}
 	var cles map[string]Cle
-	if s.Mailcow != nil {
-		cles = s.Mailcow(ctx)
+	if s.Messagerie != nil {
+		cles = s.Messagerie(ctx)
 	}
 	for d := range cles {
 		if !slices.Contains(l, d) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package mailcow
+package messagerie
 
 import (
 	"cmp"
@@ -194,7 +194,7 @@ func domaine(adresse string) string {
 	return strings.ToLower(adresse[strings.LastIndexByte(adresse, '@')+1:])
 }
 
-// sens : domaines : ceux de mailcow. Un expéditeur sans connexion n'est des
+// sens : domaines : ceux du serveur. Un expéditeur sans connexion n'est des
 // vôtres que s'il vient du réseau interne : sinon, n'importe qui peut écrire
 // votre adresse.
 func (m *Message) sens(domaines map[string]CleDKIM) string {
@@ -205,7 +205,7 @@ func (m *Message) sens(domaines map[string]CleDKIM) string {
 		}
 	}
 	for _, d := range m.Dest {
-		if _, nous := domaines[domaine(d.Adresse)]; !nous && !strings.HasPrefix(d.Relais, "dovecot") {
+		if _, nous := domaines[domaine(d.Adresse)]; !nous && !strings.HasPrefix(d.Relais, "dovecot") && d.Relais != relaisLocal {
 			return Envoye
 		}
 	}
@@ -808,63 +808,74 @@ func (l *lot) effacer(id int64) error {
 
 // lecture : lignes reçues, de la plus récente à la plus vieille.
 type lecture struct {
-	postfix, dovecot []ligneLog
-	rspamd           []analyse
+	netfilter, postfix, dovecot []ligneLog
+	rspamd                      []analyse
 }
 
-// ecrire : Postfix, puis Rspamd, puis Dovecot.
+type executeur interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+// ecrire : les connexions ratées d'abord (une réussie se juge d'après elles),
+// puis Postfix, Rspamd et Dovecot.
 func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaines map[string]CleDKIM) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-	cp, err := lireCurseur(ctx, tx, "postfix")
-	if err != nil {
-		return err
-	}
-	cr, err := lireCurseur(ctx, tx, "rspamd")
-	if err != nil {
-		return err
-	}
-	cd, err := lireCurseur(ctx, tx, "dovecot")
-	if err != nil {
-		return err
+	curseurs := map[string]*curseur{}
+	for _, cle := range []string{"netfilter", "postfix", "rspamd", "dovecot"} {
+		c, err := lireCurseur(ctx, tx, cle)
+		if err != nil {
+			return err
+		}
+		curseurs[cle] = &c
 	}
 	l := &lot{ctx: ctx, tx: tx, sansSujet: sansSujet, domaines: domaines, parQid: map[string]*Message{}}
 	// Deux lignes identiques dans la même seconde (deux refus) : la deuxième
 	// n'est pas la première relue.
-	fois := map[uint64]int{}
-	for _, x := range slices.Backward(lu.postfix) {
-		h := empreinte(strconv.FormatInt(int64(x.T), 10), x.Programme, x.Message)
-		if fois[h]++; !cp.prendre(int64(x.T), h+uint64(fois[h]-1)) { // #nosec G115 -- jamais négatif
-			continue
+	nouvelles := func(cle string, lignes []ligneLog, f func(ligneLog)) {
+		fois := map[uint64]int{}
+		for _, x := range slices.Backward(lignes) {
+			h := empreinte(strconv.FormatInt(int64(x.T), 10), x.Programme, x.Message)
+			if fois[h]++; curseurs[cle].prendre(int64(x.T), h+uint64(fois[h]-1)) { // #nosec G115 -- jamais négatif
+				f(x)
+			}
 		}
+	}
+	nouvelles("netfilter", lu.netfilter, l.netfilter)
+	nouvelles("postfix", lu.postfix, func(x ligneLog) {
 		if e, ok := lirePostfix(x.Message); ok {
 			l.postfix(int64(x.T), e)
+			if e.genre == evDebut && e.compte != "" {
+				l.connexion(connexion{int64(x.T), e.compte, e.ip, "smtp", true})
+			}
 		}
 		l.garder(x)
-	}
+	})
 	for _, a := range slices.Backward(lu.rspamd) {
-		if cr.prendreRetard(int64(a.T), empreinte(a.MsgID, a.De, a.IP, strings.Join(a.Vers, ","), strconv.FormatFloat(float64(a.Score), 'g', -1, 64))) {
+		if curseurs["rspamd"].prendreRetard(int64(a.T), empreinte(a.MsgID, a.De, a.IP, strings.Join(a.Vers, ","), strconv.FormatFloat(float64(a.Score), 'g', -1, 64))) {
 			l.rspamd(a)
 		}
 	}
-	for _, x := range slices.Backward(lu.dovecot) {
-		if cd.prendre(int64(x.T), empreinte(x.Programme, x.Message)) {
-			l.dovecot(x)
+	nouvelles("dovecot", lu.dovecot, func(x ligneLog) {
+		if c, ok := refusDovecot(x); ok {
+			l.connexion(c)
+			return
 		}
-	}
-	cr.oublier()
+		if c, ok := ouverture(x); ok {
+			l.connexion(c)
+			return
+		}
+		l.dovecot(x)
+	})
+	curseurs["rspamd"].oublier()
 	if err := l.finir(); err != nil {
 		return err
 	}
-	for cle, c := range map[string]curseur{"postfix": cp, "rspamd": cr, "dovecot": cd} {
-		b, err := json.Marshal(c)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO lecture(cle, valeur) VALUES (?, ?)`, cle, string(b)); err != nil {
+	for cle, c := range curseurs {
+		if err := ecrireCurseur(ctx, tx, cle, *c); err != nil {
 			return err
 		}
 	}
@@ -886,6 +897,17 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 		{`DELETE FROM lignes WHERE message NOT IN (SELECT id FROM messages) AND ? != 0`, 1},
 		{`DELETE FROM refus WHERE dernier < ?`, avant},
 		{`DELETE FROM refus WHERE (jour, ip, motif) IN (SELECT jour, ip, motif FROM refus ORDER BY dernier DESC LIMIT -1 OFFSET ?)`, maxRefus},
+		{`DELETE FROM echecs WHERE t < ?`, avant},
+		{`DELETE FROM echecs WHERE id <= (SELECT coalesce(max(id), 0) FROM echecs) - ?`, maxEchecs},
+		{`DELETE FROM origines WHERE dernier < ?`, t.AddDate(0, 0, -JoursMax).Unix()}, // pour reconnaître une adresse
+		{`DELETE FROM origines WHERE (compte, ip, service) IN (SELECT compte, ip, service FROM origines ORDER BY dernier DESC LIMIT -1 OFFSET ?)`, maxOrigines},
+		{`DELETE FROM suspects WHERE t < ?`, t.AddDate(0, 0, -JoursMax).Unix()},
+		{`DELETE FROM blocages WHERE t < ?`, t.AddDate(0, 0, -JoursMax).Unix()},
+		{`DELETE FROM blocages WHERE id <= (SELECT coalesce(max(id), 0) FROM blocages) - ?`, maxBlocages},
+		{`DELETE FROM appareils WHERE dernier < ?`, t.AddDate(0, 0, -joursAppareil).Unix()},
+		{`DELETE FROM appareils WHERE (compte, appareil) IN (SELECT compte, appareil FROM appareils ORDER BY dernier DESC LIMIT -1 OFFSET ?)`, maxAppareils},
+		{`DELETE FROM freins WHERE t < ?`, avant},
+		{`DELETE FROM freins WHERE id <= (SELECT coalesce(max(id), 0) FROM freins) - ?`, maxRefus},
 	} {
 		if _, err := db.ExecContext(ctx, r.sql, r.arg); err != nil {
 			return err
@@ -902,6 +924,7 @@ func oublierSujets(ctx context.Context, db *sql.DB) error {
 
 // vider : serveur retiré ou changé.
 func vider(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM destinataires; DELETE FROM lignes; DELETE FROM refus; DELETE FROM lecture`)
+	_, err := db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM destinataires; DELETE FROM lignes; DELETE FROM refus; DELETE FROM lecture;
+		DELETE FROM echecs; DELETE FROM origines; DELETE FROM suspects; DELETE FROM blocages; DELETE FROM appareils; DELETE FROM freins`)
 	return err
 }

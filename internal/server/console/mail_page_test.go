@@ -3,23 +3,33 @@
 package console
 
 import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"mirador-stack/internal/server/base"
-	"mirador-stack/internal/server/mailcow"
+	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/rapportsmail"
 )
 
 // Page « Messagerie » (SPEC § 375) : réglage, lecture, recherche, retrait.
 func TestPageMail(t *testing.T) {
 	b := nouveauBanc(t)
-	const cle = "CLE-ESSAI-0001"
+	const cle, cleW = "CLE-ESSAI-0001", "CLE-ESSAI-W002"
+	var ecrits []string
 	T := b.h.maintenant().Unix()
 	ligne := func(dt int64, m string) string {
 		return fmt.Sprintf(`{"time":"%d","program":"postfix/x","priority":"info","message":%q}`, T+dt, m)
@@ -42,6 +52,17 @@ func TestPageMail(t *testing.T) {
 		"dkim/example.org":    `{"pubkey":"MIIB","dkim_selector":"dkim"}`,
 	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.Header.Get("X-API-Key") == cleW {
+			corps, _ := io.ReadAll(r.Body)
+			ecrits = append(ecrits, strings.TrimPrefix(r.URL.Path, "/api/v1/")+" "+string(corps))
+			fmt.Fprint(w, `[{"type":"success","log":[],"msg":["object_modified","x"]}]`)
+			return
+		}
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprint(w, `{"type":"error","msg":"API read/write access denied"}`)
+			return
+		}
 		if r.Header.Get("X-API-Key") != cle {
 			w.WriteHeader(http.StatusUnauthorized)
 			fmt.Fprint(w, `{"type":"error","msg":"authentication failed"}`)
@@ -58,28 +79,24 @@ func TestPageMail(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	defer srv.Close()
-	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "mail.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	s := &mailcow.Suivi{DB: db, Reglages: b.c.db, Cle: cleTest, Journal: b.c.journal, HTTP: srv.Client()}
-	if err := s.Ouvrir(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	b.c.opt.Mailcow = s
-	c, _ := b.premierAdmin("admin", mdpAdmin)
+	s := b.messagerie(t, srv)
+	efface := ""
+	s.Effacer = func(id string) error { efface = id; return nil }
+	c, secret := b.premierAdmin("admin", mdpAdmin)
 	page := func(u string) string { t.Helper(); _, x, _ := b.get(c, u); return x }
 	poster := func(v url.Values) string {
 		t.Helper()
+		if l, _ := messagerie.LireReglages(t.Context(), b.c.db); len(l) > 0 && !v.Has("serveur") {
+			v.Set("serveur", l[0].ID)
+		}
 		v.Set("csrf", b.csrf(c, cheminMailReglages))
 		b.post(c, cheminMail, v)
 		return page(cheminMailReglages)
 	}
-	pageContient(t, page("/mail"), []string{"Adresse de mailcow"}, []string{`<nav class="onglets onglets-cyber"`, "Retirer"})
+	pageContient(t, page("/mail"), []string{"Ajouter un serveur"}, []string{`<nav class="onglets onglets-cyber"`, "Retirer"})
 	pageContient(t, page("/"), nil, []string{`href="/mail"`})
 	enr := func(adresse, cle string) url.Values {
-		return url.Values{"action": {"enregistrer"}, "adresse": {adresse}, "cle_api": {cle}, "jours": {"7"}, "sujets": {"1"}}
+		return url.Values{"action": {"enregistrer"}, "genre": {"mailcow"}, "adresse": {adresse}, "cle_api": {cle}, "jours": {"7"}, "sujets": {"1"}}
 	}
 	for _, x := range []struct{ adresse, cle, voulu string }{
 		{"http://mail.example.org", cle, "https"}, {srv.URL, "", "lé de l&#39;API à saisir"}, {srv.URL, "a b", "chiffres et tirets"}, {srv.URL, "FAUSSE-CLE", "authentication failed"},
@@ -103,7 +120,13 @@ func TestPageMail(t *testing.T) {
 	pageContient(t, page("/mail?vue=file"), []string{"délai dépassé", "x@example.net"}, nil)
 	pageContient(t, page("/mail?vue=quarantaine"), []string{"Colis", "virus", srv.URL + "/quarantine"}, nil)
 	pageContient(t, page("/mail?vue=protection"), []string{`href="/address?ip=203.0.113.66"`, "Recipient address rejected: Access denied", "Liste illisible", `href="/mail?compte=alice%40example.org"`}, nil)
-	pageContient(t, page("/mail?vue=etat"), []string{"unbound-mailcow", "1 arrêté", "66%", "96 %", "vérification en attente", "adresses bloquées"}, nil)
+	pageContient(t, page("/mail?vue=etat"), []string{"unbound-mailcow", "1 arrêté", "66%", "vérification en attente", "adresses bloquées"}, nil)
+	pageContient(t, page("/mail?vue=boites"), []string{"96 %", "alice@example.org", "Allumer les actions"}, []string{"Couper l'envoi", "boites=toutes"})
+	pageContient(t, page("/mail?vue=boites&boite=alice%40example.org"), []string{"30 jours", "203.0.113.4", "SMTP"}, nil)
+	pageContient(t, page("/mail?etat=rejete&etat=attente"), []string{"pub@example.com", "x@example.net"}, nil)
+	jour := b.h.maintenant().In(fuseau.Load()).Format("2006-01-02")
+	pageContient(t, page("/mail?du="+jour+"&au="+jour), []string{"pub@example.com", `value="` + jour + `"`}, nil)
+	pageContient(t, page("/mail?du=2020-01-01&au=2020-01-02"), []string{"Aucun message"}, []string{"pub@example.com"})
 	pageContient(t, page("/integrations"), []string{"mailcow", "1 en attente"}, nil)
 	var trouve int
 	for i := 1; i <= 2; i++ {
@@ -113,7 +136,7 @@ func TestPageMail(t *testing.T) {
 			pageContient(t, x, []string{"&lt;script&gt;gagné", "m1@example.com", `href="/address?ip=203.0.113.25"`}, []string{"<script>gagné"})
 		} else {
 			trouve++
-			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, mailcow réessaie seul", "BBBB22: client=box[203.0.113.4]"}, []string{"<b>délai"})
+			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, le serveur réessaie seul", "BBBB22: client=box[203.0.113.4]"}, []string{"<b>délai"})
 		}
 	}
 	r, _ := http.NewRequest(http.MethodGet, b.srv.URL+"/mail/message/2", nil)
@@ -135,12 +158,41 @@ func TestPageMail(t *testing.T) {
 	if err := b.c.db.QueryRow(`SELECT count(*) FROM reglages WHERE valeur LIKE '%' || ? || '%'`, cle).Scan(&n); err != nil || n != 0 {
 		t.Errorf("clé en clair : %d %v", n, err)
 	}
-	pageContient(t, poster(url.Values{"action": {"retirer"}}), []string{"Adresse de mailcow"}, []string{"Ne plus suivre"})
-	if err := s.Tour(t.Context(), b.h.maintenant(), true); err != nil {
-		t.Fatal(err)
+	// Actions : éteintes, puis allumées avec une clé qui peut écrire.
+	agir := func(faire, cible string) string {
+		return poster(url.Values{"action": {"agir"}, "faire": {faire}, "cible": {cible}})
 	}
-	if err := db.QueryRow(`SELECT count(*) FROM messages`).Scan(&n); err != nil || n != 0 {
-		t.Errorf("messages gardés : %d %v", n, err)
+	liberer := url.Values{"action": {"agir"}, "faire": {"q-liberer"}, "cible": {"1"}}
+	b.post(c, "/admin-mode/exit", url.Values{"csrf": {b.csrf(c, cheminMailReglages)}})
+	pageContient(t, poster(liberer), []string{"code 2FA demandé"}, nil)
+	b.post(c, "/admin-mode/open", url.Values{"csrf": {b.csrf(c, cheminMailReglages)}, "code": {b.code(secret)}})
+	pageContient(t, agir("q-liberer", "1"), []string{"ctions éteintes"}, nil)
+	pageContient(t, poster(url.Values{"action": {"cle_action"}, "cle_ecriture": {cle}}), []string{"lecture seule"}, []string{"Éteindre et effacer"})
+	pageContient(t, poster(url.Values{"action": {"cle_action"}, "cle_ecriture": {cleW}}), []string{"ctions allumées", "Éteindre et effacer"}, []string{cleW})
+	pageContient(t, page("/mail?vue=file"), []string{`name="faire" value="f-relancer"`, `name="cible" value="BBBB22"`}, nil)
+	ecrits = nil
+	pageContient(t, agir("f-effacer", "BBBB22"), []string{"1 message effacé de la file"}, nil)
+	pageContient(t, agir("f-effacer", "ZZZZ"), nil, []string{"effacé de la file"})
+	pageContient(t, agir("bloquer", "203.0.113.66"), []string{"1 adresse bloquée"}, nil)
+	pageContient(t, agir("bloquer", "127.0.0.1"), nil, []string{"adresse bloquée"})
+	pageContient(t, agir("tout-casser", "1"), []string{"ction inconnue"}, nil)
+	if x := strings.Join(ecrits, "|"); x != `delete/mailq ["BBBB22"]|edit/fail2ban {"attr":{"action":"blacklist"},"items":["203.0.113.66/32"]}` {
+		t.Error(x)
+	}
+	if err := b.c.db.QueryRow(`SELECT count(*) FROM audit WHERE action IN ('mail_f_effacer', 'mail_bloquer', 'mail_actions_allumees')`).Scan(&n); err != nil || n < 3 {
+		t.Errorf("audit : %d %v", n, err)
+	}
+	if err := b.c.db.QueryRow(`SELECT (SELECT count(*) FROM reglages WHERE valeur LIKE '%' || ?1 || '%') + (SELECT count(*) FROM audit WHERE (avant || apres || objet) LIKE '%' || ?1 || '%')`, cleW).Scan(&n); err != nil || n != 0 {
+		t.Errorf("clé d'écriture en clair : %d %v", n, err)
+	}
+	// Même adresse deux fois ; l'adresse change : la clé d'écriture ne suit pas.
+	double := enr(srv.URL, cle)
+	double.Set("serveur", "")
+	pageContient(t, poster(double), []string{"déjà suivi"}, nil)
+	pageContient(t, poster(url.Values{"action": {"sans_actions"}}), []string{"ctions éteintes"}, []string{"Éteindre et effacer"})
+	pageContient(t, poster(url.Values{"action": {"retirer"}}), []string{"Ajouter un serveur"}, []string{"Ne plus suivre"})
+	if len(s.Liste()) != 0 || efface != "1" {
+		t.Error("base gardée", efface)
 	}
 	// Réservée aux administrateurs.
 	lecteur := b.connecterLecture(t)
@@ -149,4 +201,142 @@ func TestPageMail(t *testing.T) {
 			t.Errorf("%s ouverte à un compte lecture : %d", u, code)
 		}
 	}
+}
+
+// Stalwart (SPEC § 379) : commande montrée une seule fois, envois signés reçus
+// hors session, refusés sinon.
+func TestPageMailStalwart(t *testing.T) {
+	b := nouveauBanc(t)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/account" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"permissions": messagerie.DroitsLecture, "edition": "community"})
+			return
+		}
+		fmt.Fprint(w, `{"methodResponses":[]}`)
+	}))
+	defer srv.Close()
+	p := b.messagerie(t, srv)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	poster := func(v url.Values) string {
+		t.Helper()
+		v.Set("csrf", b.csrf(c, cheminMailReglages))
+		_, x, _ := b.post(c, cheminMail, v)
+		return x
+	}
+	poster(url.Values{"action": {"enregistrer"}, "genre": {"stalwart"}, "adresse": {srv.URL}, "cle_api": {"CLE-0001"}, "jours": {"7"}, "nom": {"Mon Stalwart"}})
+	_, x, _ := b.get(c, cheminMailReglages)
+	pageContient(t, x, []string{"erveur Stalwart community enregistré", "Mon Stalwart", "Recevoir les événements", "sysQueuedMessageGet", "à faire"}, []string{"CLE-0001", "Quarantaine</a>", "Garder aussi les sujets"})
+	corps := fmt.Sprintf(`{"events":[{"id":"1","createdAt":%q,"type":"auth.failed","data":{"remoteIp":"203.0.113.9","accountName":"alice@example.org"}}]}`, b.h.maintenant().UTC().Format(time.RFC3339))
+	envoyer := func(chemin, signature string) int {
+		t.Helper()
+		r, _ := http.NewRequest(http.MethodPost, b.srv.URL+chemin, strings.NewReader(corps))
+		r.Header.Set("X-Signature", signature)
+		rep, err := b.client().Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = rep.Body.Close()
+		return rep.StatusCode
+	}
+	if n := envoyer("/hook/messagerie/1", messagerie.Signer("", []byte(corps))); n != http.StatusUnauthorized {
+		t.Error("sans clé créée :", n)
+	}
+	x = poster(url.Values{"action": {"secret"}, "serveur": {"1"}})
+	secret := trouver(t, regexp.MustCompile(`&#34;secret&#34;:&#34;([A-Za-z0-9_-]{43})&#34;`), x)
+	pageContient(t, x, []string{"À coller une fois", "/hook/messagerie/1", "auth.failed"}, nil)
+	if _, x, _ := b.get(c, cheminMailReglages); strings.Contains(x, secret) || !strings.Contains(x, "rien reçu") {
+		t.Error("clé de signature montrée deux fois")
+	}
+	for _, y := range []struct {
+		chemin, signature string
+		voulu             int
+	}{
+		{"/hook/messagerie/1", "", 401}, {"/hook/messagerie/1", messagerie.Signer("autre", []byte(corps)), 401},
+		{"/hook/messagerie/2", messagerie.Signer(secret, []byte(corps)), 401}, {"/hook/messagerie/", "x", 401},
+		{"/hook/messagerie/1", messagerie.Signer(secret, []byte(corps)), 204},
+	} {
+		if n := envoyer(y.chemin, y.signature); n != y.voulu {
+			t.Errorf("%s %q : %d", y.chemin, y.signature, n)
+		}
+	}
+	if _, n, err := p.Un("1").EchecsCnx(t.Context(), b.h.maintenant().Add(-time.Hour), 5); n != 1 || err != nil {
+		t.Error("essai raté pas noté", n, err)
+	}
+	pageContient(t, poster(url.Values{"action": {"agir"}, "serveur": {"1"}, "faire": {"boite-couper"}, "cible": {"alice@example.org"}}), nil, []string{"nvoi coupé pour"})
+}
+
+// Rapports DMARC (SPEC § 381) : fichiers envoyés à la main, bilan et refus.
+func TestPageRapports(t *testing.T) {
+	b := nouveauBanc(t)
+	b.messagerie(t, httptest.NewTLSServer(http.NotFoundHandler()))
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, x, _ := b.get(c, cheminRapports)
+	pageContient(t, x, []string{"Où lire les rapports", "rua=mailto:rapports@example.org"}, []string{"Passent DMARC", "Changer de boîte"})
+	brut, err := os.ReadFile("../rapportsmail/testdata/dmarc.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := regexp.MustCompile(`<begin>\d+</begin>\s*<end>\d+</end>`).ReplaceAllString(string(brut), fmt.Sprintf("<begin>%d</begin><end>%d</end>", b.h.maintenant().Unix()-90000, b.h.maintenant().Unix()-3600))
+	envoyer := func(fichiers ...string) string {
+		t.Helper()
+		var corps bytes.Buffer
+		m := multipart.NewWriter(&corps)
+		_ = m.WriteField("csrf", b.csrf(c, cheminRapports))
+		for i, f := range fichiers {
+			w, _ := m.CreateFormFile("fichier", fmt.Sprintf("<b>r%d.xml", i))
+			_, _ = io.WriteString(w, f)
+		}
+		_ = m.Close()
+		r, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/mail/reports", &corps)
+		r.Header.Set("Content-Type", m.FormDataContentType())
+		r.Header.Set("Origin", b.srv.URL)
+		rep, err := c.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = rep.Body.Close()
+		_, x, _ := b.get(c, cheminRapports)
+		return x
+	}
+	pageContient(t, envoyer("pas un rapport"), []string{"&lt;b&gt;r0.xml", "message erreur"}, []string{"<b>r0"})
+	pageContient(t, envoyer(s, "rien"), []string{"1 rapport ajouté", "Passent DMARC", "example.org"}, nil)
+	pageContient(t, envoyer(s), []string{"0 rapport ajouté"}, nil)
+	for _, v := range []url.Values{
+		{"hote": {"127.0.0.1"}, "port": {"993"}, "compte": {"r@example.org"}, "mdp": {"secret-essai"}},
+		{"hote": {"mail.example.org"}, "port": {"0"}, "compte": {"r@example.org"}, "mdp": {"secret-essai"}},
+		{"hote": {"mail.example.org"}, "port": {"993"}, "compte": {"r\r\nX"}, "mdp": {"secret-essai"}},
+		{"hote": {"mail.example.org"}, "port": {"993"}, "compte": {"r@example.org"}},
+	} {
+		v.Set("action", "rapports")
+		v.Set("csrf", b.csrf(c, cheminRapports))
+		b.post(c, cheminMail, v)
+		_, x, _ := b.get(c, cheminRapports)
+		pageContient(t, x, []string{"message erreur"}, []string{"secret-essai", "Changer de boîte"})
+	}
+	lecteur := b.connecterLecture(t)
+	if code, _, _ := b.post(lecteur, "/mail/reports", url.Values{}); code != http.StatusForbidden {
+		t.Error("ouvert à un compte lecture", code)
+	}
+}
+
+// messagerie : le parc de serveurs, bases dans un dossier d'essai.
+func (b *banc) messagerie(t *testing.T, srv *httptest.Server) *messagerie.Parc {
+	t.Helper()
+	d := t.TempDir()
+	ouvrir := func(nom string) (*sql.DB, error) { return base.Ouvrir(filepath.Join(d, nom)) }
+	s := &messagerie.Parc{Reglages: b.c.db, Cle: cleTest, Journal: b.c.journal, HTTP: srv.Client(), Effacer: func(string) error { return nil },
+		Base: func(id string) (*sql.DB, error) { return ouvrir("mail-" + id + ".db") }}
+	t.Cleanup(func() { _ = s.Fermer() })
+	db, err := ouvrir("rapports.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	r := &rapportsmail.Suivi{DB: db, Reglages: b.c.db, Cle: cleTest, Journal: b.c.journal,
+		Domaines: func(context.Context) ([]string, error) { return []string{"example.org"}, nil }}
+	if err := r.Ouvrir(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	b.c.opt.Messagerie, b.c.opt.Rapports = s, r
+	return s
 }

@@ -4,21 +4,50 @@ package server
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"os"
+	"strings"
 	"time"
 
+	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/dnspublic"
+	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/messagerie"
 )
 
-// Listes noires (SPEC § 372) et messagerie mailcow (§ 375) : séries écrites
-// pour les alertes.
+// Listes noires (SPEC § 372) et messagerie (§ 375 à 381) : bases et séries
+// écrites pour les alertes.
 
 const (
 	maxComptesMail = 50
-	boiteSuivie    = 80 // % : en dessous, pas de série
+	boiteSuivie    = 80             // % : en dessous, pas de série
+	gardeFait      = 24 * time.Hour // un fait daté reste en alerte un jour
+	rythmeDMARC    = 10 * time.Minute
 )
 
-// clesMailcow : domaines de mailcow et leur clé DKIM (SPEC § 373).
-func (s *Serveur) clesMailcow(context.Context) map[string]dnspublic.Cle {
+func (s *Serveur) ouvrirMessagerie(cle []byte, journal *slog.Logger) *messagerie.Parc {
+	fichier := func(id string) string { return s.chemin("mail-" + id + ".db") }
+	return &messagerie.Parc{Reglages: s.db, Cle: cle, Journal: journal.With("composant", "messagerie"),
+		Base: func(id string) (*sql.DB, error) { return base.Ouvrir(fichier(id)) },
+		Effacer: func(id string) (errs error) {
+			for _, suite := range []string{"", "-wal", "-shm"} {
+				if err := os.Remove(fichier(id) + suite); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					errs = errors.Join(errs, err)
+				}
+			}
+			return errs
+		},
+		Publiee: func(ctx context.Context, depot string) (string, error) {
+			tag, err := flotte.DernierTagGitHub(ctx, flotte.SourceGitHub{}, depot)
+			return strings.TrimPrefix(tag, "v"), err
+		}}
+}
+
+// clesMail : domaines des serveurs de messagerie et leur clé DKIM (SPEC § 373).
+func (s *Serveur) clesMail(context.Context) map[string]dnspublic.Cle {
 	out := map[string]dnspublic.Cle{}
 	for d, k := range s.mail.ClesDKIM() {
 		out[d] = dnspublic.Cle(k)
@@ -36,33 +65,80 @@ func (s *Serveur) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom st
 			ajout(dnspublic.Metrique, float64(n), "adresse", a)
 		}
 	}
-
+	for d, x := range r.Domaines {
+		for _, c := range x.Changements {
+			if t.Sub(time.Unix(c.Le, 0)) < gardeFait {
+				ajout("mirador_mail_dns_change", 1, "domaine", d, "quoi", c.Quoi)
+			}
+		}
+	}
 	if s.mail == nil {
 		return // tests
 	}
-	e := s.mail.Etat()
+	for d, n := range s.echecsDMARC(ctx, t) {
+		ajout("mirador_mail_dmarc_echecs", float64(n), "domaine", d)
+	}
+	for _, x := range s.mail.Liste() {
+		s.ajoutsServeurMail(ctx, t, x, ajout)
+	}
+}
+
+func (s *Serveur) ajoutsServeurMail(ctx context.Context, t time.Time, m *messagerie.Suivi, ajout func(nom string, v float64, etq ...string)) {
+	e := m.Etat()
 	if e.Essai.IsZero() {
-		return // pas réglé, ou pas encore lu
+		return // pas encore lu
 	}
+	nom := e.Nom
 	if e.Erreur != "" {
-		ajout("mirador_mail_joignable", 0)
-		return
-	}
-	ajout("mirador_mail_joignable", 1)
-	ajout("mirador_mail_file_differes", float64(e.NbDiffere))
-	for _, b := range e.Boites { // les plus pleines d'abord
-		if b.Pourcent < boiteSuivie {
-			break
+		ajout("mirador_mail_joignable", 0, "serveur", nom)
+	} else {
+		ajout("mirador_mail_joignable", 1, "serveur", nom)
+		ajout("mirador_mail_file_differes", float64(e.NbDiffere), "serveur", nom)
+		for _, b := range e.Boites { // les plus pleines d'abord
+			if b.Pourcent < boiteSuivie {
+				break
+			}
+			if b.Active {
+				ajout("mirador_mail_boite_ratio", float64(b.Pourcent)/100, "boite", b.Adresse, "serveur", nom)
+			}
 		}
-		if b.Active {
-			ajout("mirador_mail_boite_ratio", float64(b.Pourcent)/100, "boite", b.Adresse)
-		}
 	}
-	envois, err := s.mail.Envois(ctx, t.Add(-time.Hour), maxComptesMail)
-	if err != nil {
-		s.journal.Warn("messagerie : envois", "erreur", err)
+	// Ce qui est déjà lu compte même si le serveur ne répond plus.
+	envois, err := m.Envois(ctx, t.Add(-time.Hour), maxComptesMail)
+	pics, err2 := m.Pics(ctx, t)
+	vols, err3 := m.Suspects(ctx, t.Add(-gardeFait))
+	if err := errors.Join(err, err2, err3); err != nil {
+		s.journal.Warn("messagerie : alertes", "erreur", err)
 	}
 	for _, x := range envois {
-		ajout("mirador_mail_envoyes_heure", float64(max(x.N, x.Dest)), "compte", x.Compte)
+		ajout("mirador_mail_envoyes_heure", float64(max(x.N, x.Dest)), "compte", x.Compte, "serveur", nom)
 	}
+	for _, x := range pics[:min(len(pics), maxComptesMail)] {
+		ajout("mirador_mail_pic", float64(x.N), "compte", x.Compte, "serveur", nom)
+	}
+	for _, x := range vols[:min(len(vols), maxComptesMail)] {
+		ajout("mirador_mail_suspect", float64(x.Essais), "compte", x.Compte, "adresse", x.IP, "serveur", nom)
+	}
+}
+
+// echecsDMARC : gardé dix minutes (les rapports arrivent une fois par jour).
+type echecsDMARC struct {
+	le time.Time
+	l  map[string]int
+}
+
+func (s *Serveur) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
+	if s.rapports == nil || s.console == nil || t.Sub(s.dmarc.le) < rythmeDMARC {
+		return s.dmarc.l
+	}
+	vide, err := s.rapports.Vide(ctx)
+	var l map[string]int
+	if err == nil && !vide {
+		l, err = s.rapports.RatesDeVosServeurs(ctx, t, s.console.AdressesAVous(ctx))
+	}
+	if err != nil {
+		s.journal.Warn("rapports DMARC", "erreur", err)
+	}
+	s.dmarc = echecsDMARC{t, l}
+	return l
 }

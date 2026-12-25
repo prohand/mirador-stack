@@ -1050,7 +1050,7 @@ type Page struct {
 	MenuBas      []lienMenu
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
-	Mail         bool // un serveur mailcow est réglé (SPEC § 375) : entrée du menu
+	Mail         bool // un serveur de messagerie est réglé (SPEC § 375) : entrée du menu
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
 	// Caches : modules masqués (Réglages › Fonctions, SPEC § 167).
@@ -1113,7 +1113,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	// Thème : celui choisi par l'utilisateur (sélecteur du menu), sinon
 	// celui du serveur (Réglages › Interface) ; « auto » suit le système.
 	p.Chemin = q.r.URL.RequestURI()
-	p.Mail = c.opt.Mailcow != nil && c.opt.Mailcow.Regle()
+	p.Mail = c.opt.Messagerie != nil && c.opt.Messagerie.Regle()
 	p.ThemeChoix = "auto"
 	if r := c.interfaceCourante.Load(); r != nil {
 		p.ThemeChoix = r.Theme

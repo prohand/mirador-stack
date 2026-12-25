@@ -20,7 +20,9 @@
     zone.classList.toggle("ouverte", !!id);
   }
   function montrer(id, apres) {
-    var n = ++demande, href = "/mail/message/" + encodeURIComponent(id);
+    var n = ++demande, lien = Array.prototype.find.call(zone.querySelectorAll("a[data-message]"), function (a) { return a.getAttribute("data-message") === id; });
+    if (!lien) { window.location.reload(); return; } // plus dans cette liste
+    var href = lien.href;
     marquer(id);
     detail.setAttribute("aria-busy", "true");
     fetch(href, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", signal: delaiFetch(20) })

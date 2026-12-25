@@ -61,7 +61,7 @@
 <ul class="aide"><li><b>{{t "SPF"}}</b>{{t " : "}}{{t "quels serveurs ont le droit d'envoyer. À terminer par « -all » ou « ~all »."}}</li><li><b>{{t "DKIM"}}</b>{{t " : "}}{{t "une signature sur chaque mail. La clé est donnée par votre serveur de mails."}}</li><li><b>{{t "DMARC"}}</b>{{t " : "}}{{t "quoi faire d'un faux. Commencer par « v=DMARC1; p=none; rua=mailto:… », lire les rapports, puis passer à « p=quarantine » et « p=reject »."}}</li><li>{{t "Domaine qui n'envoie jamais de mail : « v=spf1 -all » et « v=DMARC1; p=reject »."}}</li></ul>
 <form method="post" action="/cybersecurity">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="domaines">
 <label for="net-domaines">{{t "Vos domaines, un par ligne"}}</label><textarea id="net-domaines" name="domaines" rows="4" maxlength="4000" spellcheck="false" autocomplete="off">{{$m.Texte}}</textarea>
-{{if $m.DeMailcow}}<p class="aide"><small>{{t "Ceux de votre serveur mailcow sont vérifiés d'office."}}</small></p>{{end}}
+{{if $m.DuServeur}}<p class="aide"><small>{{t "Ceux de vos serveurs de messagerie sont vérifiés d'office."}}</small></p>{{end}}
 {{if $m.Proposes}}<fieldset class="cyber-ips"><legend>{{t "Domaines de vos sondes"}}</legend>{{range $m.Proposes}}<label class="case cocher"><input type="checkbox" name="propose" value="{{.}}"> <code>{{.}}</code></label>{{end}}</fieldset>{{end}}
 <p><button>{{t "Enregistrer"}}</button></p></form></section>{{end}}{{end}}
 {{else if eq $d.Vue "chronologie"}}{{$c := $d.Chrono}}

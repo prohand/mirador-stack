@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/server/messagerie"
+)
+
+// Actions sur le serveur de messagerie (SPEC § 380). Éteintes tant qu'aucune
+// clé d'écriture n'est saisie ; code 2FA et journal d'audit à chaque fois.
+
+// faitsMail : ce qui est dit une fois l'action faite. %d : combien.
+var faitsMail = map[string]string{
+	messagerie.QLiberer:    "%d message(s) libéré(s) : livraison en cours",
+	messagerie.QLegitime:   "%d message(s) libéré(s) ; l'antispam a appris qu'ils sont bons",
+	messagerie.QSpam:       "%d message(s) effacé(s) ; l'antispam a appris qu'ils sont indésirables",
+	messagerie.QEffacer:    "%d message(s) effacé(s) de la quarantaine",
+	messagerie.FRelancer:   "%d message(s) relancé(s) : nouvel essai en cours",
+	messagerie.FRetenir:    "%d message(s) retenu(s)",
+	messagerie.FReprendre:  "%d message(s) remis dans la file",
+	messagerie.FEffacer:    "%d message(s) effacé(s) de la file",
+	messagerie.FTout:       "toute la file est relancée",
+	messagerie.Bloquer:     "%d adresse(s) bloquée(s)",
+	messagerie.Debloquer:   "%d adresse(s) débloquée(s) dans quelques secondes",
+	messagerie.BoiteCouper: "envoi coupé pour %d boîte(s)",
+	messagerie.BoiteRendre: "envoi rendu à %d boîte(s)",
+}
+
+func (c *Console) agirMail(q *req, f champs) {
+	d, ok := c.baseMail(q)
+	if !ok {
+		return
+	}
+	action, cibles := f.texte("faire"), slices.Compact(slices.Sorted(slices.Values(q.r.PostForm["cible"])))
+	if x := f.texte("adresse_ip"); x != "" && action == messagerie.Bloquer {
+		cibles = []string{x}
+	}
+	vers := map[byte]string{'q': "quarantaine", 'f': "file", 'b': "protection", 'd': "protection"}[(action + " ")[0]]
+	if strings.HasPrefix(action, "boite-") {
+		vers = "boites"
+	}
+	vers = d.LienVue(vers)
+	texte, connue := faitsMail[action]
+	err := func() error {
+		if !d.Pret || !connue {
+			return errors.New("action inconnue")
+		}
+		if err := c.verifierCode(q); err != nil {
+			return err
+		}
+		if action == messagerie.Bloquer {
+			if err := c.pasVousMail(q, cibles); err != nil {
+				return err
+			}
+		}
+		ctx, fin := context.WithTimeout(q.r.Context(), 45*time.Second)
+		defer fin()
+		err := d.suivi.Agir(ctx, action, cibles)
+		// Même un échec est noté : une partie a pu être faite.
+		detail := d.R.Nom + " · " + nomsCourts(cibles)
+		apres := "fait"
+		if err != nil {
+			apres = err.Error()
+		}
+		return errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "mail_"+strings.ReplaceAll(action, "-", "_"), detail, "", apres, q.ip.String(), q.t))
+	}()
+	if strings.Contains(texte, "%d") {
+		texte = q.Tf(texte, len(cibles))
+	}
+	c.retour(q, vers, err, texte)
+}
+
+// pasVousMail : ne pas s'enfermer dehors, ni bloquer ses propres machines.
+func (c *Console) pasVousMail(q *req, cibles []string) error {
+	vous := c.machinesParAdresse(q.r.Context())
+	for _, x := range cibles {
+		p, err := messagerie.ReseauABloquer(x)
+		if err != nil {
+			return err
+		}
+		if p.Contains(q.ip.Unmap()) {
+			return errors.New("c'est votre adresse : pas bloquée")
+		}
+		for a, noms := range vous {
+			if b, err := netip.ParseAddr(a); err == nil && p.Contains(b) {
+				return fmt.Errorf("adresse d'une de vos machines : pas bloquée (%s)", nomsCourts(noms))
+			}
+		}
+	}
+	return nil
+}
+
+// PeutBloquer : pas proposé pour ce qui l'est déjà.
+func (d donneesMail) PeutBloquer(ip string) bool {
+	if !d.Actions || d.Bloquee(ip) {
+		return false
+	}
+	_, err := messagerie.ReseauABloquer(ip)
+	return err == nil
+}

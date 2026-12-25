@@ -3,21 +3,25 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"mirador-stack/internal/server/mailcow"
+	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/secrets"
 )
 
-// mailDemo : un faux serveur mailcow, données inventées (SPEC § 375).
+// mailDemo : un faux mailcow et un faux Stalwart, données inventées (SPEC § 375,
+// 379 à 381).
 func mailDemo(t *testing.T, s *Serveur) {
 	now := time.Now().Unix()
 	r := rand.New(rand.NewPCG(3, 75))
@@ -87,6 +91,29 @@ func mailDemo(t *testing.T, s *Serveur) {
 	for i := range 90 {
 		ligne(now-86400+int64(i)*900, "NOQUEUE: reject: RCPT from unknown[203.0.113.%d]: 554 5.7.1 <x@example.org>: Recipient address rejected: Access denied; from=<a@spam.example> to=<x@example.org> proto=ESMTP helo=<x>", 160+r.IntN(6))
 	}
+	// Connexions : habituelles, essais ratés, puis un mot de passe trouvé.
+	dov := func(q int64, f string, a ...any) {
+		dovecot = append(dovecot, m{"time": q, "program": "dovecot", "priority": "info", "message": fmt.Sprintf(f, a...)})
+	}
+	ouvre := func(q int64, u, ip string) {
+		dov(q, "imap-login: Login: user=<%s>, method=PLAIN, rip=%s, lip=172.22.1.250, mpid=%d, TLS, session=<x%d>", u, ip, q%9000, q)
+	}
+	for i := range int64(60) {
+		ouvre(now-6*86400+i*8600, boites[i%2], fmt.Sprintf("198.51.100.%d", 5+i%2))
+	}
+	for i := range int64(140) {
+		dov(now-3*86400+i*1700, "auth: lua(%s,203.0.113.%d): Password mismatch", boites[i%3], 200+i%9)
+	}
+	for i := range int64(6) {
+		dov(now-5400+i*20, "auth: lua(bob@example.org,192.0.2.77,<s%d>): Password mismatch", i)
+	}
+	ouvre(now-5200, "bob@example.org", "192.0.2.77")
+	slices.SortStableFunc(dovecot, func(a, b m) int { return int(a["time"].(int64) - b["time"].(int64)) })
+	var sogo, netfilter []m
+	for i := range int64(20) {
+		sogo = append(sogo, m{"time": now - i*3600, "message": `[61]: 198.51.100.5 "POST /SOGo/Microsoft-Server-ActiveSync?Cmd=Sync&User=alice%40example.org&DeviceId=APPL7F2&DeviceType=iPhone HTTP/1.1" 200 12/0 0.002 - - 0 - 11`})
+		netfilter = append(netfilter, m{"time": now - i*21000, "priority": "crit", "message": fmt.Sprintf("Banning 203.0.113.%d/32 for 30 minutes", 200+i%9)})
+	}
 	slices.SortStableFunc(postfix, func(a, b m) int { return int(a["time"].(int64) - b["time"].(int64)) })
 	slices.Reverse(postfix) // la plus récente d'abord
 	slices.Reverse(rspamd)
@@ -96,7 +123,10 @@ func mailDemo(t *testing.T, s *Serveur) {
 		conteneurs[n+"-mailcow"] = m{"container": n + "-mailcow", "state": "running", "started_at": time.Now().Add(-9 * 24 * time.Hour).Format(time.RFC3339), "image": "ghcr.io/mailcow/" + n + ":2026.11"}
 	}
 	reponses := map[string]any{
-		"status/version": m{"version": "2026-11"}, "mailq/all": file, "quarantine/all": quarantaine, "status/containers": conteneurs,
+		"status/version": m{"version": "2026-11"}, "logs/sogo": sogo, "logs/netfilter": netfilter,
+		"alias/all":        []m{{"address": "contact@example.org", "goto": "alice@example.org", "active": 1}, {"address": "compta@example.org", "goto": "bob@example.org,alice@example.org", "active": 1}, {"address": "ancien@example.org", "goto": "bob@example.org", "active": 0}},
+		"alias-domain/all": []m{{"alias_domain": "example.com", "target_domain": "example.org", "active": 1}}, "rl-domain/all": m{}, "rl-mbox/all": []m{{"mailbox": "contact@example.org", "value": "50", "frame": "h"}},
+		"mailq/all": file, "quarantine/all": quarantaine, "status/containers": conteneurs,
 		"status/vmail": m{"used": "65G", "total": "105G", "used_percent": "62%"},
 		"fail2ban":     m{"perm_bans": []m{{"network": "203.0.113.128/28"}}, "active_bans": []m{{"network": "203.0.113.161/32", "banned_until": "00h 27m 08s"}}},
 		"mailbox/all": []m{{"username": "alice@example.org", "active": 1, "quota": 5 << 30, "quota_used": 4900 << 20, "messages": 18240, "last_imap_login": now - 300},
@@ -107,13 +137,20 @@ func mailDemo(t *testing.T, s *Serveur) {
 	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		chemin := strings.TrimPrefix(r.URL.Path, "/api/v1/get/")
+		if r.Method == http.MethodPost { // actions : tout est accepté, rien ne change
+			_, _ = w.Write([]byte(`[{"type":"success","log":[],"msg":["object_modified","x"]}]`))
+			return
+		}
+		if strings.HasPrefix(chemin, "logs/") {
+			chemin = chemin[:strings.LastIndexByte(chemin, '/')]
+		}
 		var v any
-		switch {
-		case strings.HasPrefix(chemin, "logs/postfix/"):
+		switch chemin {
+		case "logs/postfix":
 			v = postfix
-		case strings.HasPrefix(chemin, "logs/dovecot/"):
+		case "logs/dovecot":
 			v = dovecot
-		case strings.HasPrefix(chemin, "logs/rspamd-history/"):
+		case "logs/rspamd-history":
 			v = rspamd
 		default:
 			v = reponses[chemin]
@@ -121,24 +158,123 @@ func mailDemo(t *testing.T, s *Serveur) {
 		_ = json.NewEncoder(w).Encode(v)
 	}))
 	t.Cleanup(srv.Close)
-	s.mail.HTTP = srv.Client()
-	cle, err := secrets.Chiffrer(s.mail.Cle, mailcow.UsageCle, "demo")
-	if err != nil {
+	stw := httptest.NewTLSServer(stalwartDemo(t))
+	t.Cleanup(stw.Close)
+	s.mail.HTTP = srv.Client() // même certificat d'essai pour les deux
+	s.mail.Publiee = func(context.Context, string) (string, error) { return "2026-12a", nil }
+	chiffrer := func(usage, cle string) string {
+		x, err := secrets.Chiffrer(s.mail.Cle, usage, cle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	b, _ := json.Marshal([]messagerie.Reglage{
+		{ID: "1", Genre: messagerie.Mailcow, Nom: "mail.example.org", Adresse: srv.URL, Cle: chiffrer(messagerie.UsageCle("1"), "demo"), CleAction: chiffrer(messagerie.UsageAction("1"), "demo-w"), Jours: 30},
+		{ID: "2", Genre: messagerie.Stalwart, Nom: "Stalwart", Adresse: stw.URL, Cle: chiffrer(messagerie.UsageCle("2"), "demo"), Secret: chiffrer(messagerie.UsageSecret("2"), "demo-s"), Jours: 7}})
+	if _, err := s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'demo')`, messagerie.CleReglage, string(b), now); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(mailcow.Reglage{Actif: true, Adresse: srv.URL, Cle: cle, Jours: 30})
-	if _, err := s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'demo')`, mailcow.CleReglage, string(b), now); err != nil {
+	ici := time.Now()
+	if err := s.mail.Tour(t.Context(), ici, true); err != nil {
 		t.Fatal(err)
 	}
-	s.mail.Prevenir(true)
-	if err := s.mail.Tour(t.Context(), time.Now(), true); err != nil {
+	corps := evenementsDemo(t, ici)
+	if err := s.mail.Un("2").Recevoir(t.Context(), ici, "demo-s", messagerie.Signer("demo-s", corps), corps); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.domaines', '["example.com"]', ?1, 'demo'), ('dns_public.resultats', ?2, ?1, 'mirador')`, now,
-		fmt.Sprintf(`{"le":%d,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
-		"example.org":{"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que dans mailcow"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"}},
-		"example.net":{"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle de mailcow : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"}},
+		fmt.Sprintf(`{"edition":2,"le":%[1]d,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
+		"example.org":{"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que sur le serveur"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"},"mta_sts":{"etat":"ok","texte":"en place"},"tls_rpt":{"etat":"attention","texte":"absent : facultatif"},"dane":{"texte":"absent"},"dnssec":{"etat":"ok","texte":"signé"},"changements":[{"le":%[1]d,"quoi":"SPF","avant":"v=spf1 mx ~all","apres":"v=spf1 mx -all"}]},
+		"example.net":{"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"}},
 		"example.com":{"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés"}}}}`, now-3600))
+	rapportsDemo(t, s, ici)
+}
+
+// stalwartDemo répond avec les objets d'un vrai Stalwart 1.3.2 d'essai.
+func stalwartDemo(t *testing.T) http.Handler {
+	b, err := os.ReadFile("messagerie/testdata/stalwart_objets.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var objets map[string]json.RawMessage
+	if err := json.Unmarshal(b, &objets); err != nil {
+		t.Fatal(err)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/account" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"permissions": append(slices.Clone(messagerie.DroitsLecture), messagerie.DroitsAction...), "edition": "community"})
+			return
+		}
+		var q struct {
+			Appels [][]json.RawMessage `json:"methodCalls"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&q)
+		var out [][]any
+		for _, a := range q.Appels {
+			nom := strings.Trim(string(a[0]), `"`)
+			genre, verbe, _ := strings.Cut(strings.TrimPrefix(nom, "x:"), "/")
+			var v any = map[string]any{"ids": []string{"x"}}
+			if verbe == "get" {
+				v = objets[genre]
+			}
+			out = append(out, []any{nom, v, a[2]})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"methodResponses": out})
+	})
+}
+
+// evenementsDemo : ceux du Stalwart d'essai, ramenés à il y a une heure.
+func evenementsDemo(t *testing.T, ici time.Time) []byte {
+	b, err := os.ReadFile("messagerie/testdata/stalwart_evenements.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var e struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal(b, &e); err != nil {
+		t.Fatal(err)
+	}
+	recul := time.Duration(0)
+	for i, x := range e.Events {
+		le, err := time.Parse(time.RFC3339, x["createdAt"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			recul = ici.Add(-time.Hour).Sub(le)
+		}
+		x["createdAt"] = le.Add(recul).UTC().Format(time.RFC3339)
+	}
+	b, _ = json.Marshal(e)
+	return b
+}
+
+// rapportsDemo : trente jours de rapports DMARC et TLS (SPEC § 381).
+func rapportsDemo(t *testing.T, s *Serveur, ici time.Time) {
+	var l []*rapportsmail.Rapport
+	for j := range 30 {
+		debut := ici.Add(-time.Duration(j+1) * 24 * time.Hour).Unix()
+		for i, org := range []string{"google.com", "Enterprise Outlook", "Yahoo"} {
+			for k, dom := range []string{"example.org", "example.net"} {
+				r := &rapportsmail.Rapport{Genre: rapportsmail.DMARC, Organisme: org, Numero: fmt.Sprintf("%d-%d-%d", j, i, k), Domaine: dom, Debut: debut, Fin: debut + 86399, Politique: []string{"none", "quarantine"}[k],
+					Sources: []rapportsmail.Source{{IP: "203.0.113.4", N: 12 + j%5, DKIM: true, SPF: true, Signe: dom, Sort: "none"}}}
+				if j%4 == 0 {
+					r.Sources = append(r.Sources, rapportsmail.Source{IP: fmt.Sprintf("198.51.100.%d", 60+j), N: 3, Sort: []string{"none", "quarantine"}[k]})
+				}
+				if j%3 == 0 && k == 0 {
+					r.Sources = append(r.Sources, rapportsmail.Source{IP: "192.0.2.25", N: 5, SPF: true, Sort: "none"})
+				}
+				l = append(l, r)
+			}
+		}
+		l = append(l, &rapportsmail.Rapport{Genre: rapportsmail.TLS, Organisme: "Google Inc.", Numero: fmt.Sprintf("t%d", j), Domaine: "example.org", Debut: debut, Fin: debut + 86399,
+			Liaisons: []rapportsmail.Liaison{{MX: "mail.example.org", Reussies: 40, Ratees: j / 28, Echecs: []rapportsmail.EchecTLS{{Raison: "certificate-expired", N: j / 28}}}}})
+	}
+	if _, err := s.rapports.Garder(t.Context(), ici, l); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // programme de Postfix qui écrit cette ligne.

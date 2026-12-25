@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package mailcow lit un serveur de messagerie mailcow par son API, avec une
-// clé en lecture seule (SPEC § 375) : messages passés, file d'attente,
-// quarantaine, adresses bloquées, conteneurs, boîtes.
-//
-// Seules des lectures (GET) sont faites ; le contenu des mails n'est jamais
-// demandé.
-package mailcow
+package messagerie
 
 import (
 	"bytes"
@@ -30,6 +24,9 @@ const (
 	delai     = 30 * time.Second
 )
 
+// Client de l'API de mailcow. Seules des lectures (GET) sont faites ; le
+// contenu des mails n'est jamais demandé.
+//
 // Client : une adresse et sa clé.
 type Client struct {
 	base string
@@ -37,7 +34,7 @@ type Client struct {
 	http *http.Client
 }
 
-// Adresse vérifie et range l'adresse de l'interface mailcow.
+// Adresse vérifie et range l'adresse du serveur.
 func Adresse(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	if !strings.Contains(s, "://") {
@@ -45,7 +42,7 @@ func Adresse(s string) (string, error) {
 	}
 	u, err := url.Parse(s)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || len(s) > 200 {
-		return "", errors.New("adresse de mailcow attendue : https://mail.example.org")
+		return "", errors.New("adresse attendue : https://mail.example.org")
 	}
 	return "https://" + strings.ToLower(u.Host), nil
 }
@@ -53,7 +50,7 @@ func Adresse(s string) (string, error) {
 // clientHTTP : certificat vérifié, ni redirection (la clé partirait
 // ailleurs), ni proxy, ni adresse interne.
 func clientHTTP() *http.Client {
-	d := &net.Dialer{Timeout: 10 * time.Second, Control: adresses.Controle(adresses.InterditeServeur, "interne refusée (mailcow)")}
+	d := &net.Dialer{Timeout: 10 * time.Second, Control: adresses.Controle(adresses.InterditeServeur, "interne refusée (messagerie)")}
 	return &http.Client{Timeout: delai,
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSHandshakeTimeout: 10 * time.Second,
 			MaxIdleConns: 1, IdleConnTimeout: 90 * time.Second, ForceAttemptHTTP2: true},
@@ -68,6 +65,15 @@ func NouveauClient(adresse, cle string, h *http.Client) *Client {
 	return &Client{base: adresse, cle: cle, http: h}
 }
 
+// errReseau : sans l'adresse complète.
+func errReseau(err error) error {
+	var u *url.Error
+	if errors.As(err, &u) {
+		err = u.Err
+	}
+	return fmt.Errorf("serveur injoignable : %w", err)
+}
+
 // lire : GET /api/v1/get/<chemin>. Une liste vide arrive sous la forme « {} ».
 func (c *Client) lire(ctx context.Context, chemin string, v any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/api/v1/get/"+chemin, nil)
@@ -79,11 +85,7 @@ func (c *Client) lire(ctx context.Context, chemin string, v any) error {
 	req.Header.Set("User-Agent", "mirador-server")
 	rep, err := c.http.Do(req)
 	if err != nil {
-		var u *url.Error
-		if errors.As(err, &u) {
-			err = u.Err // sans l'adresse complète
-		}
-		return fmt.Errorf("mailcow injoignable : %w", err)
+		return errReseau(err)
 	}
 	defer rep.Body.Close()
 	brut, err := io.ReadAll(io.LimitReader(rep.Body, tailleMax+1))

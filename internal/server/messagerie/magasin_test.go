@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package mailcow
+package messagerie
 
 import (
 	"context"
@@ -159,6 +159,12 @@ func (f *faux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(chemin, "logs/dovecot/"):
 		renvoyer(f.dovecot)
 	default:
+		if i := strings.LastIndexByte(chemin, '/'); strings.HasPrefix(chemin, "logs/") {
+			if x, ok := f.reponses[chemin[:i]]; ok {
+				fmt.Fprint(w, x)
+				return
+			}
+		}
 		if x, ok := f.reponses[chemin]; ok {
 			fmt.Fprint(w, x)
 			return
@@ -173,6 +179,13 @@ func banc(t testing.TB) (*faux, *Suivi, func(Reglage)) {
 	t.Helper()
 	f := &faux{cle: cleEssai, reponses: map[string]string{
 		"status/version":    `{"version":"2026-11"}`,
+		"logs/netfilter":    `{}`,
+		"logs/sogo":         `{}`,
+		"logs/ratelimited":  `{}`,
+		"alias/all":         `{}`,
+		"alias-domain/all":  `{}`,
+		"rl-mbox/all":       `{}`,
+		"rl-domain/all":     `{}`,
 		"mailq/all":         `[{"queue_name":"deferred","queue_id":"B98C6260CA1","arrival_time":1000,"message_size":1848,"sender":"a@example.org","recipients":["b@example.com (connect to mx.example.com[192.0.2.25]:25: Connection timed out)"]},{"queue_name":"active","queue_id":"B98C6260CA2","arrival_time":"2000","message_size":1,"sender":"watchdog@invalid","recipients":[]}]`,
 		"quarantine/all":    `[{"id":33,"qid":"8224615004C1","subject":"Vous avez gagné","virus_flag":0,"score":15.48,"rcpt":"alice@example.org","sender":"s@example.com","action":"reject","created":1762768034,"notified":1}]`,
 		"status/containers": `{"dovecot-mailcow":{"type":"info","container":"dovecot-mailcow","state":"running","started_at":"2026-11-10T11:00:51.541059812Z","image":"ghcr.io/mailcow/dovecot:2.3"},"unbound-mailcow":{"container":"unbound-mailcow","state":"exited"}}`,
@@ -199,19 +212,20 @@ func banc(t testing.TB) (*faux, *Suivi, func(Reglage)) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	cle := []byte(strings.Repeat("k", 32))
-	s := &Suivi{DB: db, Reglages: reglages, Cle: cle, Journal: slog.New(slog.DiscardHandler), HTTP: srv.Client()}
+	s := &Suivi{ID: "1", DB: db, Reglages: reglages, Cle: cle, Journal: slog.New(slog.DiscardHandler), HTTP: srv.Client()}
 	s.HTTP.CheckRedirect = clientHTTP().CheckRedirect
 	if err := s.Ouvrir(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	regler := func(r Reglage) {
+		r.ID = "1"
 		if r.Adresse == "essai" {
 			r.Adresse = srv.URL
 		}
-		if r.Cle, err = secrets.Chiffrer(cle, UsageCle, r.Cle); err != nil {
+		if r.Cle, err = secrets.Chiffrer(cle, UsageCle(r.ID), r.Cle); err != nil {
 			t.Fatal(err)
 		}
-		b, _ := json.Marshal(r)
+		b, _ := json.Marshal([]Reglage{r})
 		if _, err := reglages.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, 0, 'test')`, CleReglage, string(b)); err != nil {
 			t.Fatal(err)
 		}
@@ -268,7 +282,7 @@ func TestSuivi(t *testing.T) {
 	if len(f.demandes) != 0 {
 		t.Fatalf("demandé sans réglage : %v", f.demandes)
 	}
-	regler(Reglage{Actif: true, Adresse: "essai", Cle: cleEssai})
+	regler(Reglage{Adresse: "essai", Cle: cleEssai})
 	recu := func(dt int64, qid, id string) {
 		f.ligne(T+dt, qid+": client=mx.example.com[192.0.2.25]")
 		f.ligne(T+dt, qid+": message-id=<"+id+">")
@@ -383,7 +397,7 @@ reporte g@example.com>alice@example.org [FFFF66]`
 	voulu("recherche", resume(t, s, Filtre{Texte: "objet M3"}), "livre alice@example.org>x@example.net sent,y@example.net sent [CCCC33]")
 	voulu("destinataire", resume(t, s, Filtre{Texte: "y@example.net"}), "livre alice@example.org>x@example.net sent,y@example.net sent [CCCC33]")
 	voulu("signe %", resume(t, s, Filtre{Texte: "%"}), "")
-	voulu("état", resume(t, s, Filtre{Etat: Rejete}), "rejete s@example.com>alice@example.org [BBBB22]")
+	voulu("état", resume(t, s, Filtre{Etats: []string{Rejete}}), "rejete s@example.com>alice@example.org [BBBB22]")
 	voulu("page", resume(t, s, Filtre{Max: 1}), "encours > [AAAB77]\n…")
 	voulu("alias", resume(t, s, Filtre{Texte: "contact@example.org"}), "livre bob@example.com>alice@example.org sent [AAAA11]")
 	c, err := s.Compter(ctx, Filtre{Debut: T}, []int64{T + 3600, T, T - 9999}, T+7200, 3600)
@@ -391,7 +405,7 @@ reporte g@example.com>alice@example.org [FFFF66]`
 		c.TousEtats != 8 || c.TousSens != 8 || c.SurLaPeriode != 8 || c.Sens[Envoye] != 1 || !slices.Equal(c.Durees, []int{2, 8, 8}) {
 		t.Errorf("comptes : %+v %v", c, err)
 	}
-	c, err = s.Compter(ctx, Filtre{Debut: T, Etat: Livre, Sens: Envoye}, []int64{T + 3600, T}, T+7200, 3600)
+	c, err = s.Compter(ctx, Filtre{Debut: T, Etats: []string{Livre}, Sens: Envoye}, []int64{T + 3600, T}, T+7200, 3600)
 	if err != nil || c.TousEtats != 1 || c.TousSens != 3 || c.Sens[Recu] != 2 || c.SurLaPeriode != 1 || !slices.Equal(c.Durees, []int{0, 1}) {
 		t.Errorf("comptes filtrés : %+v %v", c, err)
 	}
@@ -422,18 +436,12 @@ reporte g@example.com>alice@example.org [FFFF66]`
 	if err := s.DB.QueryRow(`SELECT count(*) FROM lignes WHERE message NOT IN (SELECT id FROM messages)`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("lignes orphelines : %d %v", n, err)
 	}
-	regler(Reglage{})
-	tour(5 * time.Minute)
-	voulu("retiré", resume(t, s, Filtre{}), "")
-	if s.Etat().Version != "" {
-		t.Error("état gardé")
-	}
 }
 
 func TestEchecs(t *testing.T) {
 	f, s, regler := banc(t)
 	ctx, t0 := t.Context(), time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
-	regler(Reglage{Actif: true, Adresse: "essai", Cle: "mauvaise", SansSujet: true})
+	regler(Reglage{Adresse: "essai", Cle: "mauvaise", SansSujet: true})
 	if err := s.Tour(ctx, t0, false); err == nil || !strings.Contains(s.Etat().Erreur, "authentication failed") || strings.Contains(s.Etat().Erreur, "mauvaise") {
 		t.Fatalf("mauvaise clé : %v", err)
 	}
@@ -441,7 +449,7 @@ func TestEchecs(t *testing.T) {
 	if err := s.Tour(ctx, t0.Add(time.Minute), false); err != nil || len(f.demandes) != n {
 		t.Errorf("redemandé tout de suite après un refus : %v", err)
 	}
-	regler(Reglage{Actif: true, Adresse: "essai", Cle: cleEssai, SansSujet: true})
+	regler(Reglage{Adresse: "essai", Cle: cleEssai, SansSujet: true})
 	delete(f.reponses, "fail2ban")
 	f.analyse(t0.Unix(), "a@b", "x@example.com", "y@example.org", "no action", 0, "unknown")
 	if err := s.Tour(ctx, t0.Add(2*time.Minute), true); err != nil {
@@ -480,7 +488,7 @@ func TestEchecs(t *testing.T) {
 // Tour ordinaire (300 lignes, 30 analyses, rien de neuf) et premier tour.
 func BenchmarkTour(b *testing.B) {
 	f, s, regler := banc(b)
-	regler(Reglage{Actif: true, Adresse: "essai", Cle: cleEssai})
+	regler(Reglage{Adresse: "essai", Cle: cleEssai})
 	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	for i := range 2000 {
 		q, id := fmt.Sprintf("A%05X", i), fmt.Sprintf("m%d@example.com", i)
@@ -517,7 +525,7 @@ func TestRelecture(t *testing.T) {
 	}
 	preparer := func(t *testing.T) (*faux, *Suivi, func(), int64) {
 		f, s, regler := banc(t)
-		regler(Reglage{Actif: true, Adresse: "essai", Cle: cleEssai})
+		regler(Reglage{Adresse: "essai", Cle: cleEssai})
 		t0, n := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC), 0
 		return f, s, func() {
 			t.Helper()
@@ -641,7 +649,7 @@ func TestRelecture(t *testing.T) {
 		f.ligne(t0.Unix(), "AAAA11: warning: header Subject: secret from mx; from=<a@example.com>")
 		f.analyse(t0.Unix(), "a@b", "x@example.com", "y@example.org", "no action", 0, "unknown")
 		for i, sans := range []bool{false, true} {
-			regler(Reglage{Actif: true, Adresse: "essai", Cle: cleEssai, SansSujet: sans})
+			regler(Reglage{Adresse: "essai", Cle: cleEssai, SansSujet: sans})
 			if err := s.Tour(t.Context(), t0.Add(time.Duration(i+1)*time.Minute), true); err != nil {
 				t.Fatal(err)
 			}

@@ -485,33 +485,61 @@ func ReglesMirador() []Regle {
 			Description: "Souvent le signe d'une machine piratée qui envoie du spam ; vos mails risquent d'être refusés. " +
 				"Quelle liste, et où demander le retrait : page Cybersécurité, onglet Vu d'Internet. Trouver la cause avant de demander.",
 			Note: "SPEC § 372"}),
-		// Messagerie mailcow (SPEC § 375) : séries absentes tant que rien
-		// n'est réglé.
+		// Messagerie (SPEC § 375 à 381) : séries absentes tant que rien n'est
+		// réglé.
 		m(Regle{Nom: "MailEnvoiInhabituel", Groupe: "securite",
-			Expr:    `max by (compte) (mirador_mail_envoyes_heure) > 100`,
+			Expr:    `max by (serveur, compte) (mirador_mail_envoyes_heure) > 100`,
 			Gravite: Avertissement,
 			Resume:  "Beaucoup de mails envoyés par {{ $labels.compte }} : {{ $value }} destinataires en une heure",
 			Description: "Si ce n'est ni une lettre d'information ni un programme connu, le mot de passe de cette boîte est sans doute volé : " +
-				"le changer dans mailcow. Détail : page Messagerie. Seuil réglable dans la règle.",
+				"le changer sur le serveur de messagerie. Détail : page Messagerie. Seuil réglable dans la règle.",
 			Note: "SPEC § 375"}),
-		m(Regle{Nom: "MailcowIllisible", Groupe: "messagerie",
-			Expr: `max(mirador_mail_joignable) == 0`, Pour: Duree(15 * time.Minute),
+		m(Regle{Nom: "MailPicEnvoi", Groupe: "securite",
+			Expr:    `max by (serveur, compte) (mirador_mail_pic) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.compte }} envoie bien plus que d'habitude : {{ $value }} destinataires en une heure",
+			Description: "Au moins trois fois sa plus grosse heure de la semaine. Si la personne ne l'explique pas, son mot de passe est sans doute volé : " +
+				"le changer, et vider ses messages de la file. Détail : page Messagerie, onglet Protection.",
+			Note: "SPEC § 378"}),
+		m(Regle{Nom: "MailMotDePasseVole", Groupe: "securite",
+			Expr:    `max by (serveur, compte, adresse) (mirador_mail_suspect) > 0`,
+			Gravite: Critique,
+			Resume:  "Boîte {{ $labels.compte }} : mot de passe peut-être volé",
+			Description: "{{ $value }} mots de passe refusés, puis une ouverture réussie depuis {{ $labels.adresse }}, jamais vue pour cette boîte. " +
+				"Demander à la personne ; sinon changer son mot de passe et vérifier ses règles de transfert. Détail : page Messagerie, onglet Protection.",
+			Note: "SPEC § 378 ; reste affichée 24 h"}),
+		m(Regle{Nom: "MailDNSChange", Groupe: "securite",
+			Expr:    `max by (domaine, quoi) (mirador_mail_dns_change) > 0`,
+			Gravite: Info,
+			Resume:  "DNS du domaine {{ $labels.domaine }} changé : {{ $labels.quoi }}",
+			Description: "Ce que l'enregistrement disait avant et dit maintenant : page Messagerie, onglet État. " +
+				"Si personne ne l'a changé, l'accès au DNS du domaine est peut-être volé.",
+			Note: "SPEC § 378 ; reste affichée 24 h"}),
+		m(Regle{Nom: "MailDMARCEchec", Groupe: "messagerie",
+			Expr:    `max by (domaine) (mirador_mail_dmarc_echecs) > 0`,
+			Gravite: Avertissement,
+			Resume:  "Mails de {{ $labels.domaine }} envoyés par vos serveurs et recalés : {{ $value }}",
+			Description: "D'après les rapports DMARC des trois derniers jours, ni SPF ni DKIM ne passent : ces mails finissent en indésirables ou sont refusés. " +
+				"Quelle machine : page Messagerie, onglet Rapports.",
+			Note: "SPEC § 381"}),
+		m(Regle{Nom: "MailIllisible", Groupe: "messagerie",
+			Expr: `max by (serveur) (mirador_mail_joignable) == 0`, Pour: Duree(15 * time.Minute),
 			Gravite:     Avertissement,
-			Resume:      "mailcow ne répond plus à mirador",
-			Description: "Raison exacte : page Messagerie. Clé de l'API retirée, adresse du serveur mirador plus autorisée, ou mailcow arrêté.",
+			Resume:      "Le serveur de messagerie {{ $labels.serveur }} ne répond plus à mirador",
+			Description: "Raison exacte : page Messagerie. Clé de l'API retirée, adresse du serveur mirador plus autorisée, ou serveur arrêté.",
 			Note:        "SPEC § 375"}),
 		m(Regle{Nom: "MailFileAttente", Groupe: "messagerie",
-			Expr: `max(mirador_mail_file_differes) > 20`, Pour: Duree(30 * time.Minute),
+			Expr: `max by (serveur) (mirador_mail_file_differes) > 20`, Pour: Duree(30 * time.Minute),
 			Gravite: Avertissement,
-			Resume:  "Mails en attente : {{ $value }} ne partent pas",
+			Resume:  "Mails en attente sur {{ $labels.serveur }} : {{ $value }} ne partent pas",
 			Description: "Les serveurs d'en face les refusent pour l'instant, ou ne répondent pas. Raison de chacun : page Messagerie, onglet File d'attente. " +
 				"Causes courantes : adresse sur une liste noire, port 25 fermé par l'hébergeur, envoi de spam par une boîte piratée.",
 			Note: "SPEC § 375"}),
 		m(Regle{Nom: "MailBoitePleine", Groupe: "messagerie",
-			Expr: `max by (boite) (mirador_mail_boite_ratio) >= 0.95`, Pour: Duree(10 * time.Minute),
+			Expr: `max by (serveur, boite) (mirador_mail_boite_ratio) >= 0.95`, Pour: Duree(10 * time.Minute),
 			Gravite:     Avertissement,
 			Resume:      "Boîte mail presque pleine : {{ $labels.boite }}",
-			Description: "Plus de 95 % de sa limite : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite dans mailcow.",
+			Description: "Plus de 95 % de sa limite : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite sur le serveur de messagerie.",
 			Note:        "SPEC § 375"}),
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales

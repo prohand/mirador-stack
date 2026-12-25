@@ -163,7 +163,7 @@ func TestCyberMails(t *testing.T) {
 	}
 	b.c.opt.PortsInternet = &portsinternet.Suivi{DB: b.c.db, Journal: b.c.journal}
 	dns := &dnspublic.Suivi{DB: b.c.db, Journal: b.c.journal, Adresses: func(ctx context.Context) ([]string, error) { return portsinternet.Lire(ctx, b.c.db) },
-		Mailcow: func(context.Context) map[string]dnspublic.Cle {
+		Messagerie: func(context.Context) map[string]dnspublic.Cle {
 			return map[string]dnspublic.Cle{"mail.example.org": {Selecteur: "dkim", Publique: "MIIB"}}
 		}}
 	b.c.opt.DNSPublic = dns

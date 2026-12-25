@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/stockage"
 )
@@ -1196,25 +1198,41 @@ func seriesIntegrations(d donneesIntegrations, t time.Time) []stockage.Serie {
 
 // --- Messagerie (SPEC § 375) ----------------------------------------------------------------
 
-func (c *Console) cartesMail(q *req) []carteIntegration {
-	if c.opt.Mailcow == nil {
+func (c *Console) cartesMail(q *req) (l []carteIntegration) {
+	if c.opt.Messagerie == nil {
 		return nil
 	}
-	k := carteIntegration{Cle: "mailcow", Nom: "mailcow", Icone: "courrier", Teinte: "bleu", Lien: cheminMail, Couverte: true}
-	e := c.opt.Mailcow.Etat()
-	switch {
-	case !c.opt.Mailcow.Regle():
-		k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T("messages, file d'attente, quarantaine et blocages, en lecture seule"), q.T("pas réglé")
-	case e.Erreur != "":
-		k.Etat, k.Cause = "erreur", q.T(e.Erreur)
-	default:
-		k.Etat, k.Detail = "ok", accorderTexteL(q.l, q.Tf("%d boîte(s) · %d en attente", len(e.Boites), e.NbFile))
-		if e.Version != "" {
-			k.Chiffre = e.Version
-		}
-		if !e.Le.IsZero() {
-			k.Pied = q.Tf("dernière lecture %s", depuisLisible(q, e.Le, q.t))
-		}
+	suivis := c.opt.Messagerie.Liste()
+	if len(suivis) == 0 {
+		return []carteIntegration{{Cle: "mail", Nom: "mailcow, Stalwart", Icone: "courrier", Teinte: "gris", Lien: cheminMail, Couverte: true, Etat: "vide",
+			Detail: q.T("messages, file d'attente, quarantaine et blocages"), Pied: q.T("pas réglé")}}
 	}
-	return []carteIntegration{k}
+	reglages, err := messagerie.LireReglages(q.r.Context(), c.db)
+	if err != nil {
+		c.journal.Warn("messagerie : réglage", "erreur", err)
+	}
+	for i, s := range suivis {
+		k := carteIntegration{Cle: "mail", Nom: "mailcow", Icone: "courrier", Teinte: "bleu", Lien: cheminMail + "?serveur=" + s.ID, Couverte: true}
+		if i > 0 {
+			k.Cle += "-" + s.ID
+		}
+		if j := slices.IndexFunc(reglages, func(r messagerie.Reglage) bool { return r.ID == s.ID }); j >= 0 {
+			k.Nom = nomGenre(reglages[j].Genre)
+			if len(suivis) > 1 {
+				k.Nom += " · " + reglages[j].Nom
+			}
+		}
+		switch e := s.Etat(); {
+		case e.Erreur != "":
+			k.Etat, k.Cause = "erreur", q.T(e.Erreur)
+		default:
+			k.Etat, k.Detail = "ok", accorderTexteL(q.l, q.Tf("%d boîte(s) · %d en attente", len(e.Boites), e.NbFile))
+			k.Chiffre = e.Version
+			if !e.Le.IsZero() {
+				k.Pied = q.Tf("dernière lecture %s", depuisLisible(q, e.Le, q.t))
+			}
+		}
+		l = append(l, k)
+	}
+	return l
 }
