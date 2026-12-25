@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$f := .D.Filtres}}
-{{/* SPEC § 265 : plus de ligne « 14 machines · 2 sites · 1 en attente » sous le titre (déjà dans les cases et le bandeau). */}}<div class="titre-page"><div><h1>{{t "Machines"}}</h1></div>
-{{if .Admin}}<div class="actions"><a class="bouton" href="/machines/add">+ {{t "Ajouter une machine"}}</a></div>{{end}}</div>
+{{/* SPEC § 265 : plus de ligne « 14 machines · 2 sites · 1 en attente » sous le titre (déjà dans les cases et le bandeau). */}}<div class="titre-page titre-court"><div><h1>{{t "Machines"}}</h1></div>
+{{if .Admin}}<div class="actions"><a class="bouton" href="/machines/add"><span class="masque-tel">+ {{t "Ajouter une machine"}}</span><span class="seul-tel">+ {{t "Ajouter"}}</span></a></div>{{end}}</div>
 {{template "onglets-machines" (dict "Actif" "machines" "N" $.NbMajSecurite)}}
 {{with .D.Cases}}{{if .Approuvees}}<div class="cases-etat cases-trois">
 {{/* SPEC § 265 : trois cases ; les muettes, avec leurs noms, dans « En ligne » (avant : une case « Muettes » à part qui redisait la même chose). */}}<a class="case-etat{{if .Muettes}} erreur{{end}}" href="/machines{{if .Muettes}}?filtre=problemes{{end}}"><small>{{t "En ligne"}}</small><b>{{.EnLigne}} <i>/ {{.Approuvees}}</i></b><span class="barre-etat"><i class="ok largeur-{{.PctEnLigne}}"></i><i class="erreur largeur-{{.PctMuettes}}"></i></span><span class="s">{{if .Muettes}}{{if eq .Muettes 1}}{{t "muette :"}}{{else}}{{t "muettes :"}}{{end}} {{.NomsMuettesL langue}}{{else}}{{t "toutes répondent"}}{{end}}{{if .EnAttente}} · {{tf "%d en attente" .EnAttente}}{{end}}</span></a>

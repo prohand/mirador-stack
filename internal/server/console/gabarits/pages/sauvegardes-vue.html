@@ -2,7 +2,7 @@
 <section class="carte"><p class="message">{{t "Le module Sauvegardes est désactivé : la page n'est pas calculée et les agents Windows ne lisent pas les journaux de sauvegarde. Un administrateur peut l'activer dans"}} <a href="/settings/features#sauvegardes">{{t "Réglages › Fonctions"}}</a>.</p></section>{{else}}{{$o := $d.Onglets}}
 {{/* Page simplifiée (SPEC § 263) : 4 tuiles, puis des onglets avec un seul chiffre chacun (celui des problèmes).
 Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
-<div class="titre-page"><h1>{{t "Sauvegardes"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/backups?ajout=1#ajouter">+ {{t "Ajouter une sauvegarde"}}</a></div>{{end}}</div>
+<div class="titre-page titre-court"><h1>{{t "Sauvegardes"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/backups?ajout=1#ajouter"><span class="masque-tel">+ {{t "Ajouter une sauvegarde"}}</span><span class="seul-tel">+ {{t "Ajouter"}}</span></a></div>{{end}}</div>
 <p class="sous">{{t "Toutes les sauvegardes, quel que soit l'outil. mirador les lit ou les reçoit ; il ne lance ni ne restaure rien."}}</p>
 
 {{if and .Admin $d.Ajout}}{{template "ajout-sauvegarde" .}}{{end}}

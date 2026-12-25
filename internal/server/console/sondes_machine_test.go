@@ -186,7 +186,7 @@ func TestAjoutSondeDepuisPageSondes(t *testing.T) {
 	})
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/probes")
-	if !strings.Contains(corps, `<a class="bouton" href="/probes?ajout=1">+ Ajouter une sonde</a>`) || strings.Contains(corps, `id="ajouter"`) {
+	if !strings.Contains(corps, `<a class="bouton" href="/probes?ajout=1"><span class="masque-tel">+ Ajouter une sonde</span><span class="seul-tel">+ Ajouter</span></a>`) || strings.Contains(corps, `id="ajouter"`) {
 		t.Error("bouton « + Ajouter une sonde » (comme « Ajouter une machine »), panneau fermé")
 	}
 	_, corps, _ = b.get(cl, "/probes?ajout=1")

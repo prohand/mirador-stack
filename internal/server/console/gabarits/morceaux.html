@@ -46,7 +46,7 @@
 {{define "gravite-texte"}}{{if egal . "critical"}}{{t "critique"}}{{else if egal . "warning"}}{{t "avertissement"}}{{else if egal . "info"}}{{t "info"}}{{else}}{{.}}{{end}}{{end}}
 {{define "gravite"}}<span class="pastille {{.}}">{{if egal . "critical"}}{{t "Critique"}}{{else if egal . "warning"}}{{t "Avertissement"}}{{else if egal . "info"}}{{t "Info"}}{{else}}{{.}}{{end}}</span>{{end}}
 {{define "liste-alertes"}}{{if .}}<div data-alertes>
-<div class="ligne filtres-alertes"><label>{{t "Gravité"}} <select data-filtre-gravite><option value="">{{t "Toutes"}}</option><option value="3">{{t "Critique"}}</option><option value="2">{{t "Avertissement"}}</option><option value="1">{{t "Info"}}</option></select></label>
+<div class="ligne filtres-alertes{{if le (len .) 5}} masque-tel{{end}}"><label>{{t "Gravité"}} <select data-filtre-gravite><option value="">{{t "Toutes"}}</option><option value="3">{{t "Critique"}}</option><option value="2">{{t "Avertissement"}}</option><option value="1">{{t "Info"}}</option></select></label>
 <label>{{t "Filtre"}} <input type="search" data-filtre-alertes placeholder="{{t "alerte, machine, résumé…"}}" maxlength="63" autocomplete="off"></label></div>
 <div class="defile"><table data-cartes>
 <thead><tr><th data-tri="gravite">{{t "Gravité"}}</th><th data-tri="regle">{{t "Alerte"}}</th><th data-tri="machine">{{t "Machine"}}</th><th>{{t "Résumé"}}</th><th data-tri="depuis">{{t "Depuis"}}</th><th data-etat>{{t "État"}}</th></tr></thead>
@@ -55,11 +55,11 @@
 <td>{{if .Absente}}<span class="pastille attention" title="{{t "La machine n'envoie plus rien : l'alerte reste ouverte jusqu'au retour des données"}}">{{tf "Données absentes depuis %s" (valeur .Absente)}}</span>{{end}}{{if egal .Etat "en_attente"}}<span class="pastille">{{t "En attente"}}</span>{{end}}{{if .Acquittee}}<span class="pastille ok">{{t "Acquittée"}}</span>{{end}}{{if .Sourdine}}<span class="pastille info">{{tf "Sourdine : %s" (t .Sourdine)}}</span>{{end}}</td></tr>{{end}}</tbody>
 </table></div><p class="vide" data-alertes-vide hidden>{{t "Aucune alerte ne correspond aux filtres."}}</p></div>{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune alerte en cours."}}</p>{{end}}{{end}}
 {{define "corps-accueil"}}
-<div class="titre-page">
+<div class="titre-page titre-court">
   <div><h1>{{t "Vue d'ensemble"}}</h1>
   {{/* Sous-titre : ce que le bandeau ne dit pas (retour du 22/11 : « doublon »). */}}<p>{{with .D.R.NbSites}}{{.}} {{accord . "site(s)"}} · {{end}}{{t "mise à jour chaque minute"}}</p></div>
   {{/* Pastille « à valider » et bouton « en attente » retirés (SPEC § 226.1) : « À regarder » les liste déjà. */}}
-  <div class="actions">{{if .Admin}}<a class="bouton" href="/machines/add">{{t "+ Ajouter une machine"}}</a>{{end}}{{if ne .D.Vue "ruche"}}<button type="button" class="secondaire" data-modifier-accueil title="{{t "Déplacer ou masquer les cartes de cette page"}}">{{t "Modifier la vue"}}</button>{{end}}</div>
+  <div class="actions">{{if .Admin}}<a class="bouton" href="/machines/add"><span class="masque-tel">+ {{t "Ajouter une machine"}}</span><span class="seul-tel">+ {{t "Ajouter"}}</span></a>{{end}}{{if ne .D.Vue "ruche"}}<button type="button" class="secondaire" data-modifier-accueil title="{{t "Déplacer ou masquer les cartes de cette page"}}">{{t "Modifier la vue"}}</button>{{end}}</div>
 </div>
 <p class="onglets onglets-accueil"><a {{if ne .D.Vue "ruche"}}class="actif" aria-current="page"{{end}} href="/?vue=resume" data-vue-accueil="resume">{{t "Résumé"}}</a><a {{if eq .D.Vue "ruche"}}class="actif" aria-current="page"{{end}} href="/?vue=ruche" data-vue-accueil="ruche">{{t "Ruche"}}</a></p>
 {{if eq .D.Vue "ruche"}}{{template "ruche" .D.Ruche}}{{else}}

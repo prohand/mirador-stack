@@ -64,12 +64,14 @@ document.addEventListener("change", function (ev) {
 // amené dans l'écran (audit du 19/11 : onglets sur une seule ligne).
 // Fondu sur le bord qui cache encore des onglets (retour du 20/11).
 (function () {
+  // Rangées qui défilent au doigt sur téléphone (pastilles : SPEC § 342).
+  var DEFILE = ".onglets, .segment, .liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .cases-taches";
   function bords(nav) {
     var reste = nav.scrollWidth - nav.clientWidth;
     nav.classList.toggle("plus-g", reste > 2 && nav.scrollLeft > 2);
     nav.classList.toggle("plus-d", reste > 2 && nav.scrollLeft < reste - 2);
   }
-  document.querySelectorAll(".onglets, .segment, .liens-fiche, .rangee-defile").forEach(function (nav) {
+  document.querySelectorAll(DEFILE).forEach(function (nav) {
     var a = nav.querySelector(".actif, [aria-current]");
     if (a && nav.scrollWidth > nav.clientWidth) {
       nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2);
@@ -77,7 +79,17 @@ document.addEventListener("change", function (ev) {
     bords(nav);
     nav.addEventListener("scroll", function () { bords(nav); }, { passive: true });
   });
-  window.addEventListener("resize", function () { document.querySelectorAll(".onglets, .segment, .liens-fiche, .rangee-defile").forEach(bords); });
+  window.addEventListener("resize", function () { document.querySelectorAll(DEFILE).forEach(bords); });
+})();
+
+// Téléphone : cartes déjà réglées repliées à l'ouverture (SPEC § 342), sauf
+// si l'adresse de la page vise leur contenu. Sans JavaScript : ouvertes.
+(function () {
+  if (!window.matchMedia || !window.matchMedia("(max-width: 640px)").matches) { return; }
+  var cible = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+  document.querySelectorAll("details[data-ferme-tel]").forEach(function (d) {
+    if (!cible || !d.contains(cible)) { d.open = false; }
+  });
 })();
 
 // Téléphone : longues aides (plus de 140 caractères) repliées sur deux
@@ -175,7 +187,10 @@ document.addEventListener("change", function (ev) {
     var c = ancre ? document.getElementById(ancre) : null;
     if (!c) { return; }
     var d = c.tagName === "DETAILS" ? c : c.querySelector("details.reglage-canal");
-    if (d) { d.open = true; c.scrollIntoView(); }
+    var liste = c.closest("details.ajout-canaux");
+    if (liste) { liste.open = true; }
+    if (d) { d.open = true; }
+    if (d || liste) { c.scrollIntoView(); }
   }
   ouvrirAncre();
   window.addEventListener("hashchange", ouvrirAncre);

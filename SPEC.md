@@ -22746,3 +22746,22 @@ toutes les autres entrées.
 - **Tests** : `TestExclureTextes`, `TestLireExclusions`, `TestExclureMessage`,
   `BenchmarkFiltreExclure` ; 392 vues (sept apparences, jour et nuit, 360 à 1400 px) sans
   débordement.
+
+## 342. Téléphone : haut des pages plus court (retour du 25/12) **[À valider]**
+
+- **Constat** (28 pages regardées à 390 px) : un grand bouton « + Ajouter » sous le
+  titre, des pastilles sur deux à quatre lignes, des filtres avant les alertes.
+- **Changement**, sur téléphone seulement :
+  - bouton « + Ajouter » à droite du titre (Vue d'ensemble, Machines, Applications,
+    Sauvegardes, Tâches, Sondes) ;
+  - pastilles de chiffres sur une ligne qui défile au doigt, les problèmes d'abord ;
+  - Vue d'ensemble : filtres des alertes cachés jusqu'à cinq alertes ;
+  - fiche d'une machine : les quatre chiffres sur deux colonnes ;
+  - IPAM : site et recherche sur une ligne ; Bande passante : site à droite du titre,
+    reçu et envoyé côte à côte ;
+  - Intégrations : une carte où tout va bien ne garde que l'essentiel ;
+  - Notifications : « Quand prévenir » replié.
+- **Changement, partout** : Fonctions, carte GéoIP repliée si tout va bien ;
+  Notifications, « Ajouter un canal » replié dès qu'un canal est réglé.
+- **Coût** : aucun. **Menaces** : inchangées (mêmes formulaires, mêmes contrôles).
+- **Tests** : `TestTelephone342` ; sept apparences, jour et nuit, 360 à 1400 px.

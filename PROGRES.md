@@ -4752,6 +4752,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   exclusions ne sont plus perdues en relançant « Chercher ».
 - Mesure : 30 ns par ligne sans exclusion, 1,1 µs avec cinq. Seul le serveur est à mettre à jour.
 
+## Téléphone : haut des pages plus court (SPEC § 342) **[À valider]**
+
+- Bouton « + Ajouter » à droite du titre, pastilles sur une ligne, filtres et cartes déjà
+  réglées repliés : 100 à 750 px de moins selon la page (à 390 px de large).
+- Aucun coût ; seul le serveur est à mettre à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

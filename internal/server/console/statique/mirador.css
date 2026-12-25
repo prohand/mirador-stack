@@ -1994,9 +1994,9 @@ tr.groupe-taches > td { padding-top: 14px; font-weight: 600; background: none; b
    fondu sur le bord indique qu'il reste des onglets à gauche ou à droite
    (classes plus-g / plus-d posées par mirador.js). */
 @media (max-width: 640px) {
-  .onglets.plus-d, :is(.liens-fiche, .rangee-defile).plus-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-  .onglets.plus-g, :is(.liens-fiche, .rangee-defile).plus-g { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
-  .onglets.plus-g.plus-d, :is(.liens-fiche, .rangee-defile).plus-g.plus-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  .onglets.plus-d, :is(.liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .cases-taches).plus-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .onglets.plus-g, :is(.liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .cases-taches).plus-g { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+  .onglets.plus-g.plus-d, :is(.liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .cases-taches).plus-g.plus-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 }
 
 /* En-tête d'un groupe d'alertes : un point de la couleur de l'alerte la plus
@@ -4151,7 +4151,8 @@ nav.edition .groupe-bascule .icone { display: none; }
   .liens-fiche > * { flex: none; }
   .liens-fiche a { padding: 6px 11px; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); font-size: 13px; }
 }
-#modifier:not([open]) > summary { margin-bottom: 0; }
+#modifier:not([open]) > summary, #geoip-detail:not([open]) > summary, #routage:not([open]) > summary { margin-bottom: 0; }
+.ajout-canaux > summary { cursor: pointer; color: var(--accent-texte); font-weight: 600; margin: 12px 0; }
 .changer-etiquettes > summary { cursor: pointer; color: var(--accent-texte); font-size: 13.5px; }
 .changer-etiquettes > form { margin-top: 10px; }
 @media (max-width: 640px) {
@@ -4498,7 +4499,10 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
    comme Alertes, Sondes et Sauvegardes (§ 224.6). Le détail (kpi-bas) reste
    dans la page ; pas en mode édition de la vue d'ensemble. */
 @media (max-width: 640px) {
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis), .cases-etat { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  /* Une seule ligne, qui défile au doigt (SPEC § 342). */
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis), .cases-etat { display: flex; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; gap: 6px; margin: 0 0 12px; }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis)::-webkit-scrollbar, .cases-etat::-webkit-scrollbar { display: none; }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > *, .cases-etat > * { flex: none; }
   .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, .cases-etat > a.case-etat {
     display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; min-height: 0;
     border-radius: 999px; border: 1px solid var(--bord-doux); box-shadow: none; background: var(--carte); }
@@ -5423,8 +5427,8 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
    courbe, boutons) est dans la fiche, à un appui sur le nom ; « Vérifier »
    reste sur une sonde en échec. */
 @media (max-width: 640px) {
-  .titre-page.titre-sondes { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; }
-  .titre-page.titre-sondes .actions, .titre-page.titre-sondes .bouton { width: auto; flex: none; }
+  .titre-page.titre-court { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; }
+  .titre-page.titre-court .actions, .titre-page.titre-court .bouton { width: auto; flex: none; }
   .filtres-sondes .libelle, .vue-sondes > small, .groupe-sondes .sans-machine, .groupe-sondes .tri-cartes { display: none; }
   .filtres-sondes, .vue-sondes { margin: 0 0 8px; gap: 8px; }
   .groupe-sondes { padding: 4px 0; }
@@ -5844,4 +5848,37 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .legende-ruche span { color: CanvasText; }
   :is(.onglets, .segment, .logs-onglets, .barre nav, .themes, .bascule-aides) :is(.actif, [aria-current="page"], [aria-pressed="true"], [aria-checked="true"]):is(a, button),
   :is(.onglets, .segment, .logs-onglets, .barre nav) :is(.actif, [aria-current="page"], [aria-pressed="true"]) :is(small, .compteur, .sous) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+
+/* ---- SPEC § 342 : haut des pages plus court sur téléphone ---- */
+@media (max-width: 640px) {
+  /* Pastilles de chiffres : une ligne qui défile, au lieu de deux à quatre. */
+  .kpis.en-puces > .kpi-erreur { order: -2; } /* les problèmes d'abord : la fin de la rangée est cachée */
+  .kpis.en-puces > .kpi-attention { order: -1; }
+  main .resume-alertes.resume-sauvegardes, main .resume-alertes.cases-taches { display: flex; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin-bottom: 12px; }
+  .resume-sauvegardes::-webkit-scrollbar, .cases-taches::-webkit-scrollbar { display: none; }
+  main .resume-sauvegardes > *, main .cases-taches > * { flex: none; }
+  /* Bouton « + Ajouter » à droite du titre. */
+  .titre-page.titre-court { margin-bottom: 12px; gap: 8px; }
+  .titre-page.titre-court > div:first-child { min-width: 0; }
+  .titre-page.titre-court .actions { gap: 6px; margin-left: auto; }
+  .titre-page.titre-court .actions.deplie { flex-wrap: wrap; justify-content: flex-end; }
+  /* Fiche d'une machine : chiffres sur deux colonnes. */
+  .resume-alertes.resume-vue { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .resume-alertes.resume-vue .tuile { min-width: 0; border-radius: 12px; display: grid; grid-template-columns: auto 1fr; column-gap: 7px; row-gap: 0; padding: 7px 11px; }
+  .resume-alertes.resume-vue .tuile small { grid-column: 2; }
+  /* IPAM : site et recherche sur une ligne. Bande passante : reçu et envoyé
+     côte à côte. */
+  .ipam-filtres { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
+  .ipam-filtres label { min-width: 0; }
+  .ipam-filtres label:has(input) { flex: 1 1 0; }
+  .ipam-filtres input, .ipam-filtres select { width: 100%; min-width: 0; }
+  .bp-kpis:not(.bpd-kpis) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .bp-kpis:not(.bpd-kpis) > :nth-child(n+3) { grid-column: 1 / -1; }
+  .bp-kpis:not(.bpd-kpis) > .kpi { min-width: 0; padding: 10px 12px; }
+  .bp-kpis:not(.bpd-kpis) > .kpi:nth-child(-n+2) .kpi-bas { display: none; }
+  .page-bp .bp-tete { flex-wrap: nowrap; }
+  .page-bp .bp-tete .bp-site, .page-bp .bp-tete .bp-site select { width: auto; min-width: 0; max-width: 46vw; }
+  /* Intégrations : une carte où tout va bien tient sur deux lignes. */
+  .int-carte.etat-ok .int-alerte:not(.personne), .int-carte.etat-ok .int-pied:not(:has(form)) { display: none; }
 }

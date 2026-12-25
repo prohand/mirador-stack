@@ -21,7 +21,7 @@
 <button class="secondaire petit">{{t "Vérifier maintenant"}}</button></form>{{end}}
 </section>{{end}}
 
-{{if $d.GeoIP}}<section class="carte" id="geoip-detail"><div class="entete-carte"><h2>{{t "Pays des adresses (GéoIP)"}}</h2>{{if $d.Geo.Erreur}}<span class="pastille erreur">{{t "erreur"}}</span>{{else if $d.Geo.Fichier.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</div>
+{{if $d.GeoIP}}<details class="carte" id="geoip-detail"{{if or $d.Geo.Erreur $d.Geo.Fichier.IsZero $d.Geo.TestIP}} open{{end}}><summary class="entete-carte"><h2>{{t "Pays des adresses (GéoIP)"}}</h2>{{if $d.Geo.Erreur}}<span class="pastille erreur">{{t "erreur"}}</span>{{else if $d.Geo.Fichier.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</summary>
 <div class="notif-tuiles">
 <div class="notif-tuile"><small>{{t "Version"}}</small>{{if $d.Geo.Fichier.IsZero}}<b>—</b>{{else}}<b>{{moisAnnee $d.Geo.Fichier}}</b><small>{{t "DB-IP country lite"}}</small>{{end}}</div>
 <div class="notif-tuile"><small>{{t "Téléchargée"}}</small>{{if $d.Geo.Fichier.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.Geo.Fichier}}</b>{{end}}<small>{{if $d.Geo.Demande}}{{t "téléchargement demandé : dans la minute"}}{{else if not $d.Geo.Essai.IsZero}}{{t "dernier essai"}} {{date $d.Geo.Essai}}{{else}}{{t "vérifiée toutes les 6 h"}}{{end}}</small></div>
@@ -34,6 +34,6 @@
 {{if .Admin}}<form method="post" class="ligne geoip-auto">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="geoip_pays">
 <label>{{t "Pays de vos pare-feu"}} <input name="pays_carte" value="{{$d.Pays}}" size="3" maxlength="2" placeholder="{{"FR"}}" autocapitalize="characters" title="{{t "Code à 2 lettres : arrivée des traits sur la carte des flux bloqués"}}"></label><button class="secondaire petit">{{t "Enregistrer"}}</button>
 <button name="action" value="geoip" class="secondaire petit">{{t "Télécharger maintenant"}}</button></form>{{end}}
-<p class="aide"><small class="aide">{{t "Source : download.db-ip.com (adresse figée dans le code) · IP Geolocation by"}} <a href="https://db-ip.com" rel="noopener noreferrer">{{t "DB-IP"}}</a> {{"(CC BY 4.0)."}}</small></p></section>{{end}}
+<p class="aide"><small class="aide">{{t "Source : download.db-ip.com (adresse figée dans le code) · IP Geolocation by"}} <a href="https://db-ip.com" rel="noopener noreferrer">{{t "DB-IP"}}</a> {{"(CC BY 4.0)."}}</small></p></details>{{end}}
 {{if .Admin}}<p class="aide"><small class="aide"><a href="/setup">{{t "Revoir l'assistant de premier démarrage"}}</a></small></p>{{end}}
 {{end}}
