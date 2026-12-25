@@ -29,6 +29,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
@@ -242,7 +243,45 @@ func installerService(cheminConfig string) error {
 	if err := s.SetRecoveryActionsOnNonCrashFailures(true); err != nil {
 		return fmt.Errorf("actions de reprise : %w", err)
 	}
-	return poserDroits()
+	if err := poserDroits(); err != nil {
+		return err
+	}
+	// Journal de sécurité (SPEC § 359) : facultatif, l'agent tourne sans.
+	if err := droitJournaux("NetLocalGroupAddMembers"); err != nil {
+		fmt.Fprintln(os.Stderr, "attention : journal de sécurité non lisible par l'agent :", err)
+	}
+	return nil
+}
+
+// droitJournaux ajoute (NetLocalGroupAddMembers) ou retire
+// (NetLocalGroupDelMembers) le compte du service au groupe intégré « Lecteurs des
+// journaux d'événements » (S-1-5-32-573 ; son nom dépend de la langue) : il
+// peut lire les journaux, et rien d'autre.
+func droitJournaux(appel string) error {
+	sid, _, _, err := windows.LookupSID("", compteService)
+	if err != nil {
+		return err
+	}
+	g, err := windows.StringToSid("S-1-5-32-573")
+	if err != nil {
+		return err
+	}
+	groupe, _, _, err := g.LookupAccount("")
+	if err != nil {
+		return err
+	}
+	nom, err := windows.UTF16PtrFromString(groupe)
+	if err != nil {
+		return err
+	}
+	membre := struct{ sid *windows.SID }{sid} // LOCALGROUP_MEMBERS_INFO_0
+	r, _, _ := windows.NewLazySystemDLL("netapi32.dll").NewProc(appel).Call(
+		0, uintptr(unsafe.Pointer(nom)), 0, uintptr(unsafe.Pointer(&membre)), 1) // #nosec G103 -- appel système
+	const dejaMembre = 1378 // ERROR_MEMBER_IN_ALIAS
+	if r != 0 && r != dejaMembre {
+		return syscall.Errno(r)
+	}
+	return nil
 }
 
 // ligneCommande : chemin de l'exécutable et options, entre guillemets s'il
@@ -454,5 +493,7 @@ func desinstallerService() error {
 			}
 		}
 	}
+	// Le compte virtuel disparaît avec le service : sorti du groupe avant.
+	_ = droitJournaux("NetLocalGroupDelMembers")
 	return s.Delete()
 }

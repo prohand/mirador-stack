@@ -43,7 +43,7 @@ func TestCurseurEvenements(t *testing.T) {
 		t.Errorf("%v", lu)
 	}
 	// Morceaux inconnus ou illisibles ignorés ; curseur journald : rien.
-	lu = lireCurseurEvenements("System=abc;Security=9;Application=7;x")
+	lu = lireCurseurEvenements("System=abc;Setup=9;Application=7;x")
 	if len(lu) != 1 || lu["Application"] != 7 {
 		t.Errorf("%v", lu)
 	}

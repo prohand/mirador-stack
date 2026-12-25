@@ -8,6 +8,8 @@
 <div class="logs-menu-boite"><ul class="logs-recherches-liste">{{range $d.Raccourcis}}<li><a class="{{if .Perso}}perso{{end}}" href="{{.Lien}}">{{.Nom}}</a>{{if .Perso}}{{$modif := tf "Modifier « %s »" .Nom}}<a class="logs-suppr" href="{{.Lien}}&amp;modifier_recherche={{.ID}}" title="{{$modif}}" aria-label="{{$modif}}">✎</a>{{$suppr := tf "Supprimer « %s »" .Nom}}<button form="suppr-{{.ID}}" class="logs-suppr" title="{{$suppr}}" aria-label="{{$suppr}}">✕</button>{{end}}</li>{{end}}</ul>
 <form method="post" action="/logs/searches" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ajouter"><input type="hidden" name="requete" value="{{$d.Requete}}">
 <label>{{t "Nom"}} <input name="nom" required maxlength="60" placeholder="{{t "SSH refusé"}}"></label><button>{{t "Enregistrer la recherche"}}</button></form></div></details>{{end}}
+{{if .Admin}}<details class="logs-menu"><summary>{{t "Alerter"}} ▾</summary>
+<p class="pile"><a href="/logs/alerts?requete={{$d.Requete | urlquery}}">{{t "Alerter sur cette recherche"}}</a><a href="/logs/alerts">{{t "Alertes sur les logs"}}</a><small class="aide">{{t "Prévenir quand trop de lignes répondent à la recherche."}}</small></p></details>{{end}}
 <details class="logs-menu"><summary>{{t "Exporter"}} ▾</summary>
 <p class="pile"><a href="/logs/export?format=csv&amp;{{$d.Requete}}">{{t "CSV (tableur)"}}</a><a href="/logs/export?format=txt&amp;{{$d.Requete}}">{{t "Texte brut"}}</a><small class="aide">{{t "10 000 lignes ou 16 Mio au plus."}}</small></p></details>{{end}}
 </div></div>

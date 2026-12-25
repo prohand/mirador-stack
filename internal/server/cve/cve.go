@@ -726,6 +726,10 @@ func arrondiSup(x float64) float64 {
 
 // --- HTTP -------------------------------------------------------------------------
 
+// ClientHTTP : le même client (proxy, pas de redirection hors https) pour les
+// autres listes publiques (SPEC § 356).
+func ClientHTTP() *http.Client { return clientOSV() }
+
 // clientOSV : https seulement, sans redirection, adresses internes
 // refusées (comme RDAP, revue du 28/11).
 func clientOSV() *http.Client {

@@ -333,7 +333,8 @@ type connexionCyber struct {
 	Reseau   geoip.Reseau
 	Nouvelle bool // jamais vue sur la machine depuis 90 jours
 	Connue   bool // adresse déclarée « connue »
-	Rates    int  // essais ratés depuis hier, minRatesCyber ou plus
+	Listes   []string
+	Rates    int // essais ratés depuis hier, minRatesCyber ou plus
 }
 
 // connexionsCyber : les dernières connexions SSH réussies depuis Internet
@@ -363,7 +364,7 @@ func (c *Console) connexionsCyber(ctx context.Context, t time.Time) []connexionC
 	noms := c.reseauxDe(ips)
 	for i := range out {
 		x := &out[i]
-		x.Pays, x.Reseau = paysDeTexte(c, x.IP), noms[x.IP]
+		x.Pays, x.Reseau, x.Listes = paysDeTexte(c, x.IP), noms[x.IP], c.malveillante(x.IP)
 		if a, err := netip.ParseAddr(x.IP); err == nil && flotte.Connue(connues, x.Machine, a) {
 			x.Connue, x.Nouvelle = true, false
 		} else if f := c.opt.Flux; f != nil && f.SSH != nil {

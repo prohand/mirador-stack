@@ -22,7 +22,7 @@ func TestFormats(t *testing.T) {
 			FormatCombined, Requete{Hote: "cloud.exemple.fr", Methode: "POST", Chemin: "/login", Code: 302, Envoye: 0, Recu: -1, Duree: 0.042, IP: "198.51.100.7", Logiciel: "curl/8.5.0"}},
 		{"nginx common", "nginx",
 			`192.0.2.150 - - [13/Dec/2026:12:41:06 +0100] "GET /wp-login.php HTTP/1.1" 404 153`,
-			FormatCommon, Requete{Methode: "GET", Chemin: "/wp-login.php", Code: 404, Envoye: 153, Recu: -1, Duree: -1, IP: "192.0.2.150"}},
+			FormatCommon, Requete{Methode: "GET", Chemin: "/wp-login.php", Code: 404, Envoye: 153, Recu: -1, Duree: -1, IP: "192.0.2.150", Attaque: "connexion"}},
 		{"requête mal formée (TLS en clair)", "nginx",
 			`192.0.2.9 - - [13/Dec/2026:12:41:06 +0100] "\x16\x03\x01\x02\x00\x01\x00\x01\xFC\x03\x03" 400 157 "-" "-"`,
 			FormatCombined, Requete{Code: 400, Envoye: 157, Recu: -1, Duree: -1, IP: "192.0.2.9", Logiciel: "-"}},

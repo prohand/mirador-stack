@@ -464,6 +464,65 @@ func ReglesMirador() []Regle {
 			Description: "Clés SSH autorisées, droits sudo ou réglages du serveur SSH. Si ce n'est ni vous ni une mise à jour : " +
 				"comparer avec une sauvegarde, et retirer ce qui n'a rien à y faire.",
 			Note: "SPEC § 346"}),
+		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
+		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
+		// et les logs : une heure au plus).
+		m(Regle{Nom: "SuiteSuspecte", Groupe: "securite",
+			Expr:    `max by (instance, adresse, utilisateur, raison, detail) (mirador_cyber_suite) > 0`,
+			Gravite: Critique,
+			Resume:  "{{ $labels.instance }} : connexion suspecte de {{ $labels.utilisateur }} depuis {{ $labels.adresse }}, puis {{ $labels.detail }}",
+			Description: "Connexion inhabituelle ({{ $labels.raison }}) suivie dans l'heure d'un changement sensible (compte, droits, fichier surveillé, " +
+				"journal effacé) ou d'un appel vers une adresse malveillante. Page Cybersécurité, onglet Chronologie : tout ce qui s'est passé. " +
+				"Si c'est vous : « C'est moi » sur l'alerte. Sinon : couper la machine du réseau et changer les mots de passe.",
+			Note: "SPEC § 353"}),
+		m(Regle{Nom: "SshHeureInhabituelle", Groupe: "securite",
+			Expr:    `max by (instance, utilisateur, adresse) (mirador_cyber_horaire) == 1`,
+			Gravite: Avertissement,
+			Resume:  "SSH à une heure inhabituelle : {{ $labels.utilisateur }} sur {{ $labels.instance }} depuis {{ $labels.adresse }}",
+			Description: "Ce compte ne se connecte jamais à cette heure-ci sur cette machine (60 derniers jours, au moins 10 jours de connexions). " +
+				"Si c'est vous : rien à faire, l'heure est retenue.",
+			Note: "SPEC § 358"}),
+		m(Regle{Nom: "SortieSuspecte", Groupe: "securite",
+			Expr:    `max by (instance, adresse, detail) (mirador_cyber_sortie) == 1`,
+			Gravite: Avertissement,
+			Resume:  "Connexion vers une adresse malveillante : {{ $labels.adresse }} ({{ $labels.detail }}), vue par {{ $labels.instance }}",
+			Description: "Une machine du réseau a appelé une adresse des listes Spamhaus DROP ou Feodo Tracker (réseaux de criminels, serveurs de " +
+				"commande). Trouver la machine d'après l'adresse de départ, puis le programme (ss -tnp). Le partage de fichiers entre " +
+				"particuliers peut aussi en appeler une par hasard.",
+			Note: "SPEC § 357 : listes à activer dans Réglages › Fonctions, flux sortants à journaliser"}),
+		m(Regle{Nom: "FichierSensibleExpose", Groupe: "securite",
+			Expr:    `max by (instance, detail) (mirador_cyber_web_servi) == 1`,
+			Gravite: Avertissement,
+			Resume:  "Fichier sensible peut-être lisible depuis Internet : {{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Le serveur web a répondu « 200 » à une demande de fichier qui contient souvent des mots de passe (.env, .git, copie de " +
+				"base…). Ouvrir l'adresse dans un navigateur privé : si le contenu s'affiche, bloquer le fichier et changer les secrets qu'il contient.",
+			Note: "SPEC § 355 : sites qui répondent la même page à tout écartés"}),
+		m(Regle{Nom: "AttaquesWeb", Groupe: "securite",
+			Expr:    `max by (instance, adresse) (mirador_cyber_web_attaques) >= 50`,
+			Gravite: Info,
+			Resume:  "{{ $value | humanize }} requêtes d'attaque en une heure sur {{ $labels.instance }} depuis {{ $labels.adresse }}",
+			Description: "Recherche de failles (injection SQL, fichiers cachés, pages d'administration…), lue dans les journaux du serveur web. " +
+				"Courant sur Internet : à bloquer si l'adresse insiste (page Adresse IP).",
+			Note: "SPEC § 355"}),
+		m(Regle{Nom: "WindowsConnexionsRatees", Groupe: "securite",
+			Expr:    `max by (instance, adresse) (mirador_cyber_win_rates) >= 20`,
+			Gravite: Avertissement,
+			Resume:  "{{ $value | humanize }} connexions Windows ratées en une heure sur {{ $labels.instance }} (adresse : {{ $labels.adresse }})",
+			Description: "Lu dans le journal de sécurité de Windows (événement 4625). Mot de passe essayé en boucle, ou service avec un ancien " +
+				"mot de passe. « - » : essai fait sur la machine elle-même.",
+			Note: "SPEC § 359"}),
+		m(Regle{Nom: "JournalSecuriteEfface", Groupe: "securite",
+			Expr:    `max by (instance, utilisateur) (mirador_cyber_win_journal_vide) == 1`,
+			Gravite: Critique,
+			Resume:  "Journal de sécurité de Windows effacé sur {{ $labels.instance }} par {{ $labels.utilisateur }}",
+			Description: "Presque jamais voulu : un attaquant l'efface pour cacher ses traces. Les événements déjà envoyés sont toujours dans mirador " +
+				"(Cybersécurité, onglet Chronologie).",
+			Note: "SPEC § 359"}),
+		// Alertes sur les logs, écrites dans l'interface (SPEC § 354) : une
+		// règle par gravité ; le seuil est déjà vérifié par le serveur.
+		alerteLogs("AlerteLogsCritique", "critical", Critique),
+		alerteLogs("AlerteLogs", "warning", Avertissement),
+		alerteLogs("AlerteLogsInfo", "info", Info),
 		// Nouveau port en écoute (demande du 27/11) : désactivée par défaut
 		// (bavarde pendant une installation) ; le changement est noté dans
 		// tous les cas (page machine › Changements). Machine qui n'avait aucun
@@ -748,3 +807,13 @@ const (
 	descrTraficWebSilence090  = "Hier à la même heure : {{ $value | humanize }} requêtes en 15 min. Le site, le proxy ou le DNS " +
 		"est peut-être en panne, ou le journal d'accès n'est plus écrit (rotation, conteneur recréé)."
 )
+
+// alerteLogs : règle qui porte les alertes sur les logs d'une gravité.
+func alerteLogs(nom, gravite, sortie string) Regle {
+	return Regle{Nom: nom, Groupe: "logs", Origine: "mirador", Active: true, Intervalle: Duree(time.Minute),
+		Expr:        `max by (instance, nom, duree) (mirador_cyber_logs{gravite="` + gravite + `"}) > 0`,
+		Gravite:     sortie,
+		Resume:      "{{ $labels.nom }} : {{ $value | humanize }} ligne(s) en {{ $labels.duree }} sur {{ $labels.instance }}",
+		Description: "Alerte sur les logs écrite dans l'interface (page Logs, « Alertes sur les logs »).",
+		Note:        "SPEC § 354"}
+}

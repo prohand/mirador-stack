@@ -52,7 +52,8 @@ type adresseCyber struct {
 	Reseau   geoip.Reseau
 	N, SSH   int
 	Bloquee  bool
-	Blocable bool // bouton « Bloquer »
+	Blocable bool     // bouton « Bloquer »
+	Listes   []string // listes publiques qui la connaissent (SPEC § 356)
 }
 
 // donneesCyber : seules les données de l'onglet ouvert sont calculées.
@@ -77,6 +78,7 @@ type donneesCyber struct {
 	Refus       []compteLieu
 	NbRefus     int
 	ListeActive bool // liste de blocage activée
+	Chrono      donneesChrono
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -160,7 +162,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 
 type ongletCyber struct{ Cle, Nom string }
 
-var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"adresses", "Adresses"}, {"connexions", "Connexions"}, {"changements", "Changements"}}
+var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"adresses", "Adresses"}, {"connexions", "Connexions"}, {"changements", "Changements"}, {"chronologie", "Chronologie"}}
 
 func (c *Console) pageCyber(q *req) {
 	ctx, t := q.r.Context(), q.t
@@ -193,6 +195,8 @@ func (c *Console) pageCyber(q *req) {
 		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
 			c.journal.Warn("cybersécurité : connexions ratées", "erreur", err)
 		}
+	case "chronologie":
+		d.Chrono = c.chronoCyber(q)
 	case "changements":
 		ls := c.changementsCyber(ctx, depuis, nil, changements.Cyber...)
 		d.Changements, d.NbChange = ls[:min(len(ls), 30)], len(ls)
@@ -315,6 +319,9 @@ func (c *Console) inactifsCyber(ctx context.Context) groupeCyber {
 	if !c.CVEActive() {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|cve", Texte: "Failles corrigées par les mises à jour", Lien: cheminFonctions, Voir: "Activer"})
 	}
+	if c.opt.Malveillants != nil && !c.MalveillantsActif() {
+		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|malveillants", Texte: "Adresses malveillantes connues", Lien: cheminFonctions, Voir: "Activer"})
+	}
 	if !c.lireBlocage(ctx).Actif {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|blocage", Texte: "Liste de blocage des adresses insistantes", Lien: "/blocked-flows?vue=blocage", Voir: "Activer"})
 	}
@@ -383,7 +390,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	noms := c.reseauxDe(ips)
 	for i := range d.Adresses {
 		x := &d.Adresses[i]
-		x.Reseau = noms[x.IP]
+		x.Reseau, x.Listes = noms[x.IP], c.malveillante(x.IP)
 		x.Bloquee = r.Actif && l.bloque(x.IP)
 		if garde != nil && !x.Bloquee {
 			_, err := verifierAjout(q, garde, x.IP)
@@ -482,6 +489,8 @@ type vueAdresse struct {
 	Machine  string       // machine du parc qui porte cette adresse
 	Refus    []compteLieu // connexions ratées à mirador (une ligne au plus)
 	Rien     bool
+	Listes   []string // listes publiques qui la connaissent
+	Chrono   string
 }
 
 // compteLieu : un nombre par pare-feu ou par machine.
@@ -520,6 +529,7 @@ func (c *Console) pageAdresse(q *req) {
 	v.Logs = "/logs?" + url.Values{"q": {`"` + ip + `"`}, "periode": {"24h"}}.Encode()
 	a, _ := netip.ParseAddr(ip)
 	v.Locale = flotte.AdresseLocale(a)
+	v.Listes, v.Chrono = c.malveillante(ip), lienChrono("", ip)
 	noter := func(quoi string, err error) {
 		if err != nil {
 			c.journal.Warn("adresse : "+quoi, "erreur", err)

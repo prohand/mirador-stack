@@ -2353,7 +2353,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
 		{"Sondes", "Page", "/probes"}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
-		{"Cybersécurité", "Page", "/cybersecurity"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
+		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
 	}
 	ctx := q.r.Context()
 	// Sondes, services, conteneurs (SPEC § 58) : leurs fiches.

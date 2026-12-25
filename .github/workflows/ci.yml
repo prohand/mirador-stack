@@ -338,6 +338,9 @@ jobs:
           $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
           "Service : $($s.State), compte $($s.StartName), $($s.PathName)"
           if ($s.State -ne 'Running' -or $s.StartName -ne 'NT SERVICE\mirador-agent') { throw 'service pas en marche sous son compte virtuel' }
+          # Journal de sécurité (SPEC § 359) : droit donné par le groupe intégré.
+          $lecteurs = (Get-LocalGroupMember -SID 'S-1-5-32-573').Name
+          if ($lecteurs -notcontains 'NT SERVICE\mirador-agent') { throw "journal de sécurité : droit absent ($lecteurs)" }
           $log = Join-Path $env:ProgramData 'mirador-agent\donnees\agent.log'
           Get-Content $log -Tail 20
           if (-not (Select-String -Path $log -Pattern 'enr' -Quiet)) { throw 'journal de l''agent sans tentative d''enrôlement' }

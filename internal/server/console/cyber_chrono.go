@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"encoding/json"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/changements"
+	"mirador-stack/internal/server/cyber"
+)
+
+// Onglet « Chronologie » (SPEC § 352) : tout ce que mirador a vu d'une
+// machine ou d'une adresse, sur une seule ligne de temps.
+
+const maxChrono = 300 // lignes montrées
+
+type ligneChrono struct {
+	Le              time.Time
+	Depuis          time.Time // premier de la tranche (vide : un seul)
+	Titre, Classe   string
+	Texte           string // déjà traduit
+	Machine, IP     string
+	Lien            string
+	Malveillante    bool
+	N               int
+	MachineInconnue bool // pare-feu ou équipement : pas de page
+}
+
+type jourChrono struct {
+	Titre  string
+	Lignes []ligneChrono
+}
+
+type donneesChrono struct {
+	Machine, IP, Periode string
+	Tout                 bool // avec les essais ratés et les attaques web
+	Erreur               string
+	Machines             []string
+	Jours                []jourChrono
+	Total                int
+	Coupe                bool
+}
+
+// genresChrono : titre et couleur (comme la page Événements).
+var genresChrono = map[string][2]string{
+	cyber.SSHOK: {"Connexion SSH", "c-ok"}, cyber.SSHRate: {"SSH ratée", "c-so"}, cyber.Sudo: {"sudo", "c-lg"},
+	cyber.SudoRefuse: {"sudo refusé", "c-av"}, cyber.Entree: {"Connexion suspecte", "c-al"},
+	cyber.WebAttaque: {"Attaque web", "c-so"}, cyber.WebServi: {"Fichier exposé", "c-al"}, cyber.Sortie: {"Sortie suspecte", "c-al"},
+	cyber.WinOK: {"Bureau à distance", "c-ok"}, cyber.WinRate: {"Connexion ratée", "c-so"},
+	cyber.WinVerrou: {"Compte verrouillé", "c-av"}, cyber.JournalVide: {"Journal effacé", "c-al"},
+}
+
+// texteChrono : la phrase d'un événement.
+func texteChrono(l i18n.Langue, x cyber.Evenement) string {
+	compte := x.Compte
+	if compte == "" {
+		compte = i18n.T(l, "compte inconnu")
+	}
+	switch x.Type {
+	case cyber.SSHOK, cyber.WinOK:
+		if x.Detail != "" {
+			return compte + " · " + x.Detail
+		}
+		return compte
+	case cyber.SSHRate:
+		return i18n.Valeur(l, nombreLisible(x.N)) + " " + accorderL(l, x.N, "essai(s) raté(s)")
+	case cyber.WinRate:
+		return compte + " · " + i18n.Valeur(l, nombreLisible(x.N)) + " " + accorderL(l, x.N, "essai(s) raté(s)")
+	case cyber.Sudo:
+		return i18n.Tf(l, "%s a lancé %s en root", compte, x.Detail)
+	case cyber.Entree:
+		var r []string
+		for _, s := range strings.Split(x.Detail, ", ") {
+			r = append(r, i18n.T(l, s))
+		}
+		return compte + " · " + strings.Join(r, ", ")
+	case cyber.WebAttaque:
+		genre, reste, _ := strings.Cut(x.Detail, " · ")
+		return i18n.T(l, titresAttaque[genre]) + " · " + reste
+	case cyber.WebServi, cyber.Sortie:
+		return x.Detail
+	case cyber.SudoRefuse, cyber.WinVerrou, cyber.JournalVide:
+		return compte
+	}
+	return x.Detail
+}
+
+// titresAttaque : genres reconnus par l'agent (protocole.GenresAttaque).
+var titresAttaque = map[string]string{"sql": "injection SQL", "xss": "script injecté (XSS)", "commande": "exécution de commande",
+	"remontée": "lecture de fichiers du système", "fichier": "fichier sensible", "connexion": "page de connexion", "": "autres"}
+
+// chronoCyber : lit et mélange les sources.
+func (c *Console) chronoCyber(q *req) donneesChrono {
+	ctx, v := q.r.Context(), q.r.URL.Query()
+	d := donneesChrono{Machine: strings.TrimSpace(v.Get("machine")), IP: strings.TrimSpace(v.Get("ip")), Periode: v.Get("periode"), Tout: v.Get("tout") == "1"}
+	duree := 24 * time.Hour
+	switch d.Periode {
+	case "7j":
+		duree = 7 * unJour
+	case "30j":
+		duree = 30 * unJour
+	default:
+		d.Periode = "24h"
+	}
+	if ms, err := c.machines(ctx); err == nil {
+		for _, m := range ms {
+			if m.Statut == "approuvee" {
+				d.Machines = append(d.Machines, m.Nom)
+			}
+		}
+	}
+	if d.IP != "" {
+		a, err := netip.ParseAddr(d.IP)
+		if err != nil {
+			d.Erreur, d.IP = "adresse IP illisible", raccourcirTexte(d.IP, 60)
+			return d
+		}
+		d.IP = a.Unmap().WithZone("").String()
+	}
+	debut := q.t.Add(-duree)
+	noter := func(quoi string, err error) {
+		if err != nil {
+			c.journal.Warn("chronologie : "+quoi, "erreur", err)
+		}
+	}
+	var ls []ligneChrono
+	// Une adresse seule : ses essais sont ce qu'on cherche.
+	evs, err := cyber.Lister(ctx, c.db, cyber.Filtre{Debut: debut, Fin: q.t, Machine: d.Machine, Adresse: d.IP, SansBruit: !d.Tout && d.IP == "", Max: maxChrono + 1})
+	noter("événements", err)
+	for _, x := range evs {
+		g, ok := genresChrono[x.Type]
+		if !ok {
+			continue // heure inhabituelle : déjà dite par « Connexion suspecte »
+		}
+		l := ligneChrono{Le: x.Dernier, Titre: g[0], Classe: g[1], Texte: texteChrono(q.l, x), Machine: x.Machine, IP: x.Adresse, N: x.N}
+		if x.Dernier.Sub(x.Premier) >= time.Minute {
+			l.Depuis = x.Premier
+		}
+		ls = append(ls, l)
+	}
+	if f := c.opt.Flux; f != nil && f.Entrants != nil && d.IP != "" && d.Machine == "" {
+		hs, err := f.Entrants.ParHeure(ctx, d.IP, debut, q.t, maxChrono+1)
+		noter("flux bloqués", err)
+		for _, h := range hs {
+			le := time.Unix(h.Heure, 0)
+			ls = append(ls, ligneChrono{Le: le.Add(time.Hour - time.Second), Depuis: le, Titre: "Bloquée", Classe: "c-lg", Machine: h.Nom, IP: d.IP, N: int(h.N),
+				Texte: i18n.Valeur(q.l, nombreLisible(int(h.N))) + " " + accorderL(q.l, int(h.N), "paquet(s) bloqué(s)")})
+		}
+	}
+	al, err := c.alertesChrono(ctx, q.l, debut, d.Machine, d.IP)
+	noter("alertes", err)
+	ls = append(ls, al...)
+	if d.IP == "" {
+		for _, x := range c.changementsCyber(ctx, debut, func(x changements.Changement) bool {
+			return (d.Machine == "" || x.Machine == d.Machine) && (x.Type != changements.Port || portOuvert(x))
+		},
+			append(slices.Clone(changements.Cyber), changements.Port)...) {
+			ls = append(ls, ligneChrono{Le: x.Le, Titre: x.Titre, Classe: "c-ch", Texte: i18n.Message(q.l, x.Detail), Machine: x.Source, Lien: lienMachine(x.Source) + "#changements"})
+		}
+	}
+	slices.SortStableFunc(ls, func(a, b ligneChrono) int { return b.Le.Compare(a.Le) })
+	if d.Coupe = len(ls) > maxChrono; d.Coupe {
+		ls = ls[:maxChrono]
+	}
+	d.Total = len(ls)
+	loc := fuseau.Load()
+	for _, l := range ls {
+		l.MachineInconnue = !slices.Contains(d.Machines, l.Machine)
+		if a, err := netip.ParseAddr(l.IP); err == nil {
+			noms, _ := c.opt.Malveillants.Chercher(a)
+			l.Malveillante = len(noms) > 0
+		}
+		titre := jourLisibleL(q.l, l.Le.In(loc), q.t.In(loc))
+		if n := len(d.Jours); n == 0 || d.Jours[n-1].Titre != titre {
+			d.Jours = append(d.Jours, jourChrono{Titre: titre})
+		}
+		j := &d.Jours[len(d.Jours)-1]
+		j.Lignes = append(j.Lignes, l)
+	}
+	return d
+}
+
+// alertesChrono : débuts des alertes de sécurité.
+func (c *Console) alertesChrono(ctx context.Context, l i18n.Langue, debut time.Time, machine, ip string) ([]ligneChrono, error) {
+	regles, err := alertes.ListerRegles(ctx, c.db)
+	if err != nil {
+		return nil, err
+	}
+	garder := map[string]bool{}
+	for _, r := range regles {
+		garder[r.Nom] = r.Groupe == "securite" || strings.HasPrefix(r.Nom, "ParefeuInput") || strings.HasPrefix(r.Nom, "AlerteLogs")
+	}
+	var out []ligneChrono
+	err = c.parcourirLignes(ctx, `SELECT id, regle, etiquettes, active_le, resume FROM alertes WHERE active_le >= ?1
+		AND (?2 = '' OR json_extract(etiquettes, '$.instance') = ?2) AND (?3 = '' OR json_extract(etiquettes, '$.adresse') = ?3)
+		ORDER BY active_le DESC LIMIT 2000`, []any{debut.UnixMilli(), machine, ip}, func(lire func(...any) error) error {
+		var id, le int64
+		var regle, etq, resume string
+		if err := lire(&id, &regle, &etq, &le, &resume); err != nil || !garder[regle] || len(out) > maxChrono {
+			return err
+		}
+		var e map[string]string
+		_ = json.Unmarshal([]byte(etq), &e)
+		if resume == "" {
+			resume = libelleRegle(regle)
+		}
+		out = append(out, ligneChrono{Le: time.UnixMilli(le), Titre: "Alerte", Classe: "c-al", Texte: i18n.Message(l, resume), Machine: e["instance"],
+			IP: e["adresse"], Lien: "/alerts/" + strconv.FormatInt(id, 10)})
+		return nil
+	})
+	return out, err
+}
+
+// lienChrono : la chronologie d'une adresse ou d'une machine.
+func lienChrono(machine, ip string) string {
+	v := url.Values{"vue": {"chronologie"}, "periode": {"7j"}}
+	if machine != "" {
+		v.Set("machine", machine)
+	}
+	if ip != "" {
+		v.Set("ip", ip)
+	}
+	return "/cybersecurity?" + v.Encode()
+}
+
+// malveillante : listes publiques qui connaissent cette adresse.
+func (c *Console) malveillante(ip string) []string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return nil
+	}
+	noms, _ := c.opt.Malveillants.Chercher(a)
+	return noms
+}

@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package server
+
+import (
+	"context"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/console"
+	"mirador-stack/internal/server/cyber"
+	"mirador-stack/internal/server/flotte"
+)
+
+// Branchements des événements de sécurité (SPEC § 352 à 360) : ce que les
+// agents signalent devient une ligne de la chronologie, et une connexion est
+// jugée suspecte ou non.
+
+// echecsSuspects : comme l'alerte SshReussiApresEchecs (SPEC § 343).
+const echecsSuspects = 10
+
+// apresSSH : connexion SSH réussie signalée par un agent (« admin ·
+// publickey »), après son enregistrement.
+func (s *Serveur) apresSSH(ctx context.Context, machine string, e protocole.EvenementAgent, t time.Time) {
+	compte, methode, _ := strings.Cut(e.Texte, " · ")
+	horaire, err := cyber.NoterHeure(ctx, s.db, machine, compte, t.In(console.Fuseau()))
+	if err != nil {
+		s.journal.Warn("heures des connexions SSH", "erreur", err)
+	}
+	s.entree(ctx, cyber.SSHOK, machine, e.Objet, compte, methode, horaire, t)
+}
+
+// apresBureau : bureau à distance ouvert sur un Windows.
+func (s *Serveur) apresBureau(machine, adresse, compte string, le time.Time) {
+	ctx, annuler := context.WithTimeout(context.Background(), 10*time.Second)
+	defer annuler()
+	s.entree(ctx, "", machine, adresse, compte, "", false, le)
+}
+
+// entree : garde la connexion, et la marque suspecte s'il y a une raison.
+func (s *Serveur) entree(ctx context.Context, typ, machine, adresse, compte, detail string, horaire bool, t time.Time) {
+	a, err := netip.ParseAddr(adresse)
+	if err == nil {
+		a = a.Unmap().WithZone("")
+		adresse = a.String()
+	}
+	x := cyber.Evenement{Machine: machine, Adresse: adresse, Compte: compte, Dernier: t}
+	if typ != "" {
+		x.Type, x.Detail = typ, detail
+		s.evenements.Noter(x)
+	}
+	var raisons []string
+	if horaire {
+		x.Type, x.Detail = cyber.Horaire, ""
+		s.evenements.Noter(x)
+		raisons = append(raisons, cyber.RaisonHoraire)
+	}
+	if err == nil && !flotte.AdresseLocale(a) {
+		connues, err := flotte.ListerSSHConnues(ctx, s.db)
+		if err != nil {
+			s.journal.Warn("adresses SSH connues", "erreur", err)
+		}
+		if !flotte.Connue(connues, machine, a) {
+			raisons = append(raisons, s.raisonsAdresse(ctx, machine, a, t)...)
+		}
+	}
+	if len(raisons) > 0 {
+		x.Type, x.Detail = cyber.Entree, strings.Join(raisons, ", ")
+		s.evenements.Noter(x)
+	}
+}
+
+func (s *Serveur) raisonsAdresse(ctx context.Context, machine string, a netip.Addr, t time.Time) (out []string) {
+	var jusqua int64
+	_ = s.db.QueryRowContext(ctx, `SELECT nouvelle_jusqua FROM ssh_adresses WHERE machine = ? AND adresse = ?`, machine, a.String()).Scan(&jusqua) // absente : 0
+	if jusqua > t.Unix() {
+		out = append(out, cyber.RaisonNouvelle)
+	}
+	n := 0
+	if s.flux != nil && s.flux.SSH != nil {
+		n, _ = s.flux.SSH.Echecs(ctx, t.Add(-24*time.Hour), a.String())
+	}
+	if m, err := cyber.EchecsRecents(ctx, s.db, a.String(), t.Add(-24*time.Hour)); err == nil {
+		n += m
+	}
+	if n >= echecsSuspects {
+		out = append(out, cyber.RaisonEchecs)
+	}
+	if noms, _ := s.malveillants.Chercher(a); len(noms) > 0 {
+		out = append(out, cyber.RaisonListe)
+	}
+	return out
+}
+
+// apresSortie : une machine a joint (ou voulu joindre) cette adresse, vu par
+// un pare-feu qui journalise les sorties (SPEC § 357).
+func (s *Serveur) apresSortie(pareFeu string, f protocole.FluxBloque, t time.Time) {
+	noms, sortie := s.malveillants.Chercher(f.IP)
+	if !sortie {
+		return
+	}
+	d := f.Proto
+	if f.Port > 0 {
+		d += "/" + strconv.Itoa(f.Port)
+	}
+	if f.Source.IsValid() {
+		d = f.Source.WithZone("").String() + " → " + d
+	}
+	s.evenements.Noter(cyber.Evenement{Type: cyber.Sortie, Machine: pareFeu, Adresse: f.IP.WithZone("").String(),
+		Detail: d + " · " + strings.Join(noms, ", "), N: f.N, Dernier: t})
+}
+
+// apresAttaquesWeb : requêtes d'attaque comptées par un agent (SPEC § 355).
+func (s *Serveur) apresAttaquesWeb(machine string, l []protocole.AttaqueWeb, t time.Time) {
+	for _, a := range l {
+		x := cyber.Evenement{Type: cyber.WebAttaque, Machine: machine, N: a.N, Dernier: t,
+			Detail: a.Genre + " · " + a.Site + a.Chemin + " · " + strconv.Itoa(a.Code)}
+		if ip, err := netip.ParseAddr(a.Client); err == nil {
+			x.Adresse = ip.Unmap().String()
+		}
+		s.evenements.Noter(x)
+		if a.Servi {
+			x.Type, x.Detail = cyber.WebServi, a.Site+a.Chemin
+			s.evenements.Noter(x)
+		}
+	}
+}
+
+// ajoutsCyber : séries des règles « securite » venues des événements.
+func (s *Serveur) ajoutsCyber(ctx context.Context, t time.Time, ajout func(nom string, v float64, etq ...string)) {
+	s.evenements.Ecrire(ctx, t)
+	lister := func(typ string, f func(cyber.Evenement)) {
+		l, err := cyber.Lister(ctx, s.db, cyber.Filtre{Debut: t.Add(-24 * time.Hour), Fin: t, Types: []string{typ}, Max: maxSeriesCyber})
+		if err != nil {
+			s.journal.Warn("événements de sécurité illisibles", "erreur", err)
+		}
+		vus := map[cyber.Evenement]bool{}
+		for _, x := range l {
+			k := cyber.Evenement{Machine: x.Machine, Adresse: x.Adresse, Compte: x.Compte, Detail: x.Detail}
+			if !vus[k] { // une série par événement, pas par tranche de 10 minutes
+				vus[k] = true
+				f(x)
+			}
+		}
+	}
+	connues, err := flotte.ListerSSHConnues(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("adresses SSH connues", "erreur", err)
+	}
+	connue := func(x cyber.Evenement) bool { // « C'est moi » depuis
+		a, err := netip.ParseAddr(x.Adresse)
+		return err == nil && flotte.Connue(connues, x.Machine, a)
+	}
+	lister(cyber.Horaire, func(x cyber.Evenement) {
+		if connue(x) {
+			return
+		}
+		ajout(cyber.MetriqueHoraire, 1, "instance", x.Machine, "utilisateur", x.Compte, "adresse", x.Adresse)
+	})
+	lister(cyber.Sortie, func(x cyber.Evenement) {
+		ajout(cyber.MetriqueSortie, 1, "instance", x.Machine, "adresse", x.Adresse, "detail", x.Detail)
+	})
+	servis := map[string]bool{}
+	lister(cyber.WebServi, func(x cyber.Evenement) {
+		if k := x.Machine + "\x00" + x.Detail; !servis[k] {
+			servis[k] = true
+			ajout(cyber.MetriqueWebServi, 1, "instance", x.Machine, "detail", x.Detail)
+		}
+	})
+	lister(cyber.JournalVide, func(x cyber.Evenement) {
+		ajout(cyber.MetriqueWinVide, 1, "instance", x.Machine, "utilisateur", x.Compte)
+	})
+	for typ, nom := range map[string]string{cyber.WebAttaque: cyber.MetriqueWebRafale, cyber.WinRate: cyber.MetriqueWinRate} {
+		l, err := cyber.Somme(ctx, s.db, typ, t.Add(-time.Hour), 20, 100)
+		if err != nil {
+			s.journal.Warn("événements de sécurité illisibles", "erreur", err)
+		}
+		for _, x := range l {
+			if x.Adresse == "" {
+				x.Adresse = "-"
+			}
+			ajout(nom, float64(x.N), "instance", x.Machine, "adresse", x.Adresse)
+		}
+	}
+	suites, err := cyber.Suites(ctx, s.db, t)
+	if err != nil {
+		s.journal.Warn("suites suspectes", "erreur", err)
+	}
+	for _, x := range suites {
+		if connue(cyber.Evenement{Machine: x.Machine, Adresse: x.Adresse}) {
+			continue
+		}
+		ajout(cyber.MetriqueSuite, float64(len(x.Etapes)), "instance", x.Machine, "adresse", x.Adresse, "utilisateur", x.Compte,
+			"raison", x.Raisons, "detail", x.Etapes[0])
+	}
+	for _, d := range s.logAlertes.Depassements(t) {
+		ajout(cyber.MetriqueLogs, float64(d.N), "instance", d.Machine, "nom", d.Regle, "gravite", d.Gravite, "duree", strconv.Itoa(d.Minutes)+" min")
+	}
+}

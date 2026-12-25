@@ -16,6 +16,8 @@ type fauxWeb struct {
 	garder  bool
 	filtre  *protocole.FiltreDirect
 	directs int
+
+	attaques bool
 }
 
 func (f *fauxWeb) ReleverDirect(bool) *protocole.DirectWeb {
@@ -28,7 +30,11 @@ func (f *fauxWeb) HeuresFinies() []protocole.TraficWebHeure {
 }
 func (f *fauxWeb) HeuresRecues(h []protocole.TraficWebHeure) { f.recues += len(h) }
 func (f *fauxWeb) GarderErreurs(oui bool)                    { f.garder = oui }
-func (f *fauxWeb) Erreurs5xx() protocole.TraficWebErreurs    { return protocole.TraficWebErreurs{} }
+func (f *fauxWeb) GarderAttaques(oui bool)                   { f.attaques = oui }
+func (f *fauxWeb) Attaques() protocole.AttaquesWeb {
+	return protocole.AttaquesWeb{Lignes: []protocole.AttaqueWeb{{}}}
+}
+func (f *fauxWeb) Erreurs5xx() protocole.TraficWebErreurs { return protocole.TraficWebErreurs{} }
 
 // Revue du 16/12 (SPEC § 230.4) : les rôles du trafic web, trouvés une
 // fois à la création, mènent au bon collecteur ; sans lui, rien.
@@ -39,6 +45,10 @@ func TestRolesWeb(t *testing.T) {
 	f := &protocole.FiltreDirect{}
 	a.FiltreWeb(f)
 	a.GarderErreursWeb(true)
+	a.GarderAttaquesWeb(true)
+	if !web.attaques || len(a.AttaquesWeb().Lignes) != 1 {
+		t.Error("attaques web")
+	}
 	if a.ReleveWeb(true) == nil || web.directs != 1 || web.filtre != f || !web.garder {
 		t.Fatalf("direct %d, filtre %v, garder %v", web.directs, web.filtre, web.garder)
 	}

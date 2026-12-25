@@ -125,6 +125,9 @@ func (f *Flotte) recevoirEvenement(w http.ResponseWriter, r *http.Request) {
 		if nouvelle {
 			f.opt.Journal.Warn("connexion SSH depuis une adresse nouvelle", "machine", m.Nom, "adresse", e.Objet)
 		}
+		if f.opt.ApresSSH != nil {
+			f.opt.ApresSSH(r.Context(), m.Nom, e, t)
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

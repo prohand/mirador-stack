@@ -264,11 +264,11 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 				r.Hote = normaliserHote(v)
 			}
 		case champRequete:
-			r.Methode, r.Chemin = lireLigneRequete(v)
+			r.lireLigneRequete(v)
 		case champMethode:
 			r.Methode = methode(v)
 		case champChemin:
-			r.Chemin = cheminSansRequete(v)
+			r.poserChemin(v)
 		case champCode:
 			code, ok := lireCode(v)
 			if !ok {

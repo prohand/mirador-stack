@@ -346,7 +346,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{range .Barres}}{{if .ID}}<a href="/alerts/{{.ID}}"><rect x="{{printf "%.1f" .X}}" y="3" width="{{printf "%.1f" .L}}" height="10" rx="2" class="{{.Classe}}"><title>{{.Titre}}</title></rect></a>{{else}}<rect x="{{printf "%.1f" .X}}" y="3" width="{{printf "%.1f" .L}}" height="10" rx="2" class="{{.Classe}}"><title>{{.Titre}}</title></rect>{{end}}{{end}}</svg></div>{{end}}
 </div></section>{{end}}
 {{with .D.Dernieres}}{{template "dernieres-alertes" .}}{{end}}
-{{with .D.Changements}}<details class="carte section-surveillance" id="changements" data-memoire-ouvert="changements"{{if .Recent}} data-ouvrir{{end}}><summary><h2>{{t "Changements"}}</h2> <span class="pastille">{{tf "%d sur 7 jours" .Total}}</span></summary>
+{{with .D.Changements}}<details class="carte section-surveillance" id="changements" data-memoire-ouvert="changements"{{if .Recent}} data-ouvrir{{end}}><summary><h2>{{t "Changements"}}</h2> <span class="pastille">{{tf "%d sur 7 jours" .Total}}</span></summary>{{if $.Admin}}<p><a href="/cybersecurity?vue=chronologie&amp;periode=7j&amp;machine={{$.D.M.Nom | urlquery}}">{{t "Chronologie de sécurité de cette machine"}}</a></p>{{end}}
 <p class="sous">{{t "Paquets, redémarrages, noyau, agent, conteneurs et réglages des 7 derniers jours (aussi en pointillés sur les courbes)."}} {{template "plus" "aide.md#changements"}}</p>
 {{if .Lignes}}<div class="defile"><table data-cartes data-sans-filtre class="changements"><thead><tr><th>{{t "Quand"}}</th><th>{{t "Type"}}</th><th>{{t "Détail"}}</th></tr></thead><tbody>
 {{range .Recentes}}{{template "ligne-changement" .}}{{end}}

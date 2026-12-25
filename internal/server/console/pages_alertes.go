@@ -195,8 +195,9 @@ type donneesAlerte struct {
 	// LienSauf : « Ne plus alerter pour cette machine » (SPEC § 202), vide
 	// sans étiquette instance.
 	LienSauf  string
-	Jours     int  // ouverte depuis 7 jours ou plus (SPEC § 281), 0 sinon
-	SSHConnue bool // bouton « C'est moi » (connexion SSH, 27/11)
+	Jours     int    // ouverte depuis 7 jours ou plus (SPEC § 281), 0 sinon
+	SSHConnue bool   // bouton « C'est moi » (connexion SSH, 27/11)
+	Chrono    string // alerte de sécurité : chronologie de la machine (SPEC § 352)
 	// LiensWeb : alerte du trafic web : pages déjà filtrées (SPEC § 219.17).
 	LiensWeb   [][2]string // libellé, adresse
 	Machine    string
@@ -264,6 +265,9 @@ func (c *Console) pageAlerte(q *req) {
 		d.Jours = j
 	}
 	d.SSHConnue = regleSSH(a.Regle) && a.Etiquettes.Get("adresse") != ""
+	if q.admin() && d.Machine != "" && slices.ContainsFunc(alertes.ReglesMirador(), func(r alertes.Regle) bool { return r.Nom == a.Regle && r.Groupe == "securite" }) {
+		d.Chrono = lienChrono(d.Machine, "")
+	}
 	if c.traficWebActif() {
 		d.LiensWeb = liensAlerteWeb(q, a.Regle, a.Etiquettes)
 	}
@@ -780,5 +784,5 @@ func (c *Console) causeProbable(ctx context.Context, machine, expr string, debut
 
 // regleSSH : alertes fermées par « C'est moi » (adresse SSH connue).
 func regleSSH(regle string) bool {
-	return regle == "SshAdresseNouvelle" || regle == "SshReussiApresEchecs"
+	return regle == "SshAdresseNouvelle" || regle == "SshReussiApresEchecs" || regle == "SuiteSuspecte" || regle == "SshHeureInhabituelle"
 }

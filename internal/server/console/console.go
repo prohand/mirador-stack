@@ -41,6 +41,8 @@ import (
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/ingestion"
+	"mirador-stack/internal/server/logalertes"
+	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/stockage/journaux"
@@ -86,6 +88,10 @@ type Options struct {
 	// CVEDemander : tour des failles des mises à jour (OSV.dev) dans la
 	// minute (SPEC § 248.7) ; nil : rien.
 	CVEDemander func()
+	// Malveillants : listes publiques d'adresses (SPEC § 356) ; LogAlertes :
+	// alertes sur les logs (SPEC § 354). Peuvent être nil.
+	Malveillants *malveillants.Liste
+	LogAlertes   *logalertes.Suivi
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
@@ -336,6 +342,11 @@ func (c *Console) GeoIPActive() bool { return lireInterface(context.Background()
 
 // CVEActive : failles des mises à jour demandées à OSV.dev (réglage
 // « Interface », désactivé par défaut, SPEC § 248.7).
+func (c *Console) MalveillantsActif() bool {
+	return lireInterface(context.Background(), c.db).Malveillants
+}
+
+// CVEActive : réglage « Failles corrigées par les mises à jour ».
 func (c *Console) CVEActive() bool { return lireInterface(context.Background(), c.db).CVE }
 
 // Boucle : nettoyage des sessions, annulation des changements non confirmés,

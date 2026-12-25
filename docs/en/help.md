@@ -168,7 +168,7 @@ this page.
 <a id="unifi"></a>
 ## Cybersecurity
 
-- **Page**: menu › Cybersecurity (administrators), in five tabs. "To handle": most serious
+- **Page**: menu › Cybersecurity (administrators), in six tabs. "To handle": most serious
   first, with what to do.
 - **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
@@ -187,6 +187,34 @@ this page.
 - **Failed logins to mirador**: by address, 7 days. The typed name is not kept.
 - **Page of an address**: country, hosting provider, blocks, SSH logins and failed requests over
   7 days, "Block" button.
+- **Timeline**: everything that happened on a machine or for an address, 30 days. Also from a
+  security alert, the page of a machine and the page of an address.
+- **"Suspicious chain of actions"**: abnormal SSH login (new address, after many attempts,
+  unusual hour, malicious address), then a sensitive change within the hour. If it was you:
+  "It's me" on the alert.
+- **Unusual hour**: judged after 10 days of logins of the account on the machine.
+- **Web attacks**: "Web traffic" must be enabled (Settings › Features) and the agent up to date.
+  Only the path is sent, never the parameters.
+- **Known malicious addresses**: enable it in Settings › Features. The server downloads public
+  lists once a day; it sends no address. Allow outgoing access to: `www.spamhaus.org`,
+  `feodotracker.abuse.ch`, `lists.blocklist.de`, `cinsscore.com`, `rules.emergingthreats.net`.
+- **Connection to a malicious address**: also needs a firewall that logs outgoing traffic
+  (Blocked flows page).
+- **Windows**: failed logins, locked or created accounts, remote desktop, log cleared. Run the
+  agent's install command again once: it adds the right to read the security log.
+
+## Log alerts
+
+- Logs page: do a search, then "Alert" › "Alert on this search".
+- Choose a number of lines and a duration ("10 lines in 5 min"). Counted per machine.
+- Lines are counted as they arrive: a new alert does not look at older ones.
+- 30 alerts at most. Pause, change, delete: "Log alerts" page.
+
+## Incident follow-up
+
+- Page of an incident: "I'm on it", "Close", "Reopen", with a note if needed.
+- A new alert in a closed incident reopens it.
+- Closing an incident does not stop the alert: if it lasts, it stays on the Alerts page.
 
 ## Collector: UniFi controller
 

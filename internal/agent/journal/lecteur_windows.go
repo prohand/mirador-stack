@@ -5,14 +5,16 @@ package journal
 // Lecture des journaux d'événements Windows (SPEC § 168) par l'API
 // « Windows Event Log » (wevtapi.dll), sans programme externe.
 //
-// Toutes les 5 s, pour chaque journal (System, Application) : requête des
+// Toutes les 5 s, pour chaque journal (System, Application, Security) : requête des
 // événements dont le numéro (EventRecordID) dépasse le dernier lu. Les
 // numéros lus sont gardés en mémoire et écrits sur disque au plus toutes
 // les 5 minutes, et à l'arrêt (même règle que journald).
 //
 // Droits : le compte du service (NT SERVICE\mirador-agent) lit System et
 // Application grâce aux droits par défaut des journaux (groupe « SERVICE ») ;
-// le journal Security n'est pas lu.
+// Security (quelques événements, SPEC § 359) grâce au groupe « Lecteurs des
+// journaux d'événements », où l'installation ajoute ce compte. Sans ce droit,
+// le journal Security est laissé, les deux autres sont lus.
 
 import (
 	"context"
@@ -46,6 +48,7 @@ const (
 	evtQueryTolerateQueryErrors = 0x1000
 	evtRenderContextSystem      = 1
 	evtRenderEventValues        = 0
+	evtRenderEventXML           = 1
 	evtFormatMessageEvent       = 1
 
 	// Index des propriétés « System » rendues (EVT_SYSTEM_PROPERTY_ID).
@@ -154,7 +157,15 @@ func (l *Lecteur) Tourner(ctx context.Context, traiter func(*Entree)) {
 	defer t.Stop()
 	for {
 		for _, canal := range CanauxWindows {
-			if err := l.lireCanal(canal, traiter); err != nil {
+			err := l.lireCanal(canal, traiter)
+			if canal == CanalSecurite && errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+				if !signale[canal] {
+					l.opt.Journal.Info("journal de sécurité non lu : relancer la commande d'installation de l'agent pour lui donner le droit")
+					signale[canal] = true
+				}
+				continue
+			}
+			if err != nil {
 				l.Relances.Add(1)
 				if !signale[canal] { // une fois par journal : pas de bruit toutes les 5 s
 					l.opt.Journal.Warn("journal d'événements illisible", "journal", canal, "erreur", err)
@@ -198,7 +209,11 @@ func (l *Lecteur) lireCanal(canal string, traiter func(*Entree)) error {
 		l.fixer(canal, n)
 		return nil
 	}
-	requete, err := requeter(canal, requeteDepuis(dernier, l.opt.AgeMax.Milliseconds()), evtQueryForwardDirection)
+	filtre := requeteDepuis(dernier, l.opt.AgeMax.Milliseconds())
+	if canal == CanalSecurite {
+		filtre = requeteSecurite(dernier, l.opt.AgeMax.Milliseconds())
+	}
+	requete, err := requeter(canal, filtre, evtQueryForwardDirection)
 	if err != nil {
 		return err
 	}
@@ -222,6 +237,9 @@ func (l *Lecteur) lireCanal(canal string, traiter func(*Entree)) error {
 			if !ok {
 				l.Illisibles.Add(1)
 				continue
+			}
+			if e.Message == "" {
+				continue // journal de sécurité : rien d'utile dans cet événement
 			}
 			l.Lignes.Add(1)
 			traiter(&e)
@@ -332,9 +350,33 @@ func (l *Lecteur) rendre(h uintptr, canal string, e *Entree) (uint64, bool) {
 	e.Unite = nettoyer(fournisseur, 128)
 	e.Ident = canal
 	e.Transport = "eventlog"
+	if canal == CanalSecurite {
+		e.Message = ""
+		if m := messageSecurite(id, l.enXML(h)); m != "" {
+			e.Message = messageEvenement(id, m)
+		}
+		return numero, true
+	}
 	// Le texte est lu après les propriétés : il réutilise d'autres tampons.
 	e.Message = messageEvenement(id, l.message(fournisseur, h))
 	return numero, true
+}
+
+// enXML : l'événement complet (journal de sécurité), vide s'il est illisible.
+func (l *Lecteur) enXML(h uintptr) string {
+	for essai := 0; essai < 2; essai++ {
+		var utilise, nombre uint32 // en octets
+		r, _, err := procEvtRender.Call(0, h, evtRenderEventXML, uintptr(len(l.texte)*2),
+			uintptr(unsafe.Pointer(&l.texte[0])), uintptr(unsafe.Pointer(&utilise)), uintptr(unsafe.Pointer(&nombre)))
+		if r != 0 {
+			return windows.UTF16ToString(l.texte[:min(int(utilise/2), len(l.texte))])
+		}
+		if !errors.Is(err, erreurTamponTropPetit) || utilise > 128<<10 {
+			return ""
+		}
+		l.texte = make([]uint16, utilise/2+1)
+	}
+	return ""
 }
 
 // message : texte de l'événement dans la langue du système, vide si le

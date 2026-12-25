@@ -7,6 +7,7 @@ import (
 	"errors"
 	"hash/crc32"
 	"io"
+	"math"
 	"os"
 	"slices"
 	"sort"
@@ -365,6 +366,25 @@ func (f *filtre) blocPossible(e *entete) bool {
 }
 
 func (f *filtre) garde(l *stockage.Ligne) bool {
+	var bas string
+	return f.gardeBas(l, &bas)
+}
+
+// FiltreLigne : le filtre d'une recherche, pour des lignes qui arrivent
+// (alertes sur les logs, SPEC § 354). La période n'est pas regardée.
+type FiltreLigne struct{ f *filtre }
+
+// NouveauFiltreLigne prépare le filtre d'une recherche.
+func NouveauFiltreLigne(r Requete) *FiltreLigne {
+	r.Debut, r.Fin = math.MinInt64, math.MaxInt64
+	return &FiltreLigne{nouveauFiltre(r)}
+}
+
+// Garde : la ligne répond-elle à la recherche ? bas : message en minuscules,
+// rempli au premier besoin puis partagé entre les filtres d'une même ligne.
+func (f *FiltreLigne) Garde(l *stockage.Ligne, bas *string) bool { return f.f.gardeBas(l, bas) }
+
+func (f *filtre) gardeBas(l *stockage.Ligne, minuscules *string) bool {
 	if l.T < f.r.Debut || l.T > f.r.Fin {
 		return false
 	}
@@ -384,7 +404,10 @@ func (f *filtre) garde(l *stockage.Ligne) bool {
 	if len(f.mots) == 0 && f.contient == "" && len(f.sansMots) == 0 && len(f.sans) == 0 {
 		return true
 	}
-	bas := strings.ToLower(l.Msg)
+	if *minuscules == "" {
+		*minuscules = strings.ToLower(l.Msg)
+	}
+	bas := *minuscules
 	for _, w := range f.mots {
 		if !contientMot(bas, w) {
 			return false

@@ -144,6 +144,12 @@ type Lien struct {
 	// question au serveur (Unix, secondes).
 	sansErreursWeb, erreursWeb atomic.Bool
 	questionErreurs            atomic.Int64
+	// AttaquesWeb, GarderAttaquesWeb : requêtes d'attaque (SPEC § 355),
+	// même échange que les 5xx.
+	AttaquesWeb                  func() protocole.AttaquesWeb
+	GarderAttaquesWeb            func(oui bool)
+	sansAttaquesWeb, attaquesWeb atomic.Bool
+	questionAttaques             atomic.Int64
 	// Direct : releveur du direct (mirador-collector : processus lus chez son
 	// compagnon) ; nil : direct.Nouveau().
 	Direct *direct.Releveur
@@ -358,6 +364,7 @@ func (l *Lien) battre(ctx context.Context) error {
 	l.envoyerCoupures(ctx)
 	l.envoyerHeuresWeb(ctx)
 	l.envoyerErreursWeb(ctx)
+	l.envoyerAttaquesWeb(ctx)
 	return nil
 }
 
