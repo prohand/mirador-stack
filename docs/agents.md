@@ -52,6 +52,7 @@ Options utiles (liste complète : en-tête du script) :
 | `--sans-logs`, `--sans-metriques` | n'envoyer que les métriques, ou que les journaux |
 | `--auto-update` | mises à jour signées installées seules |
 | `--avec-logs`, `--avec-metriques`, `--sans-auto-update` | l'inverse ; sans ces options, relancer le script garde les choix déjà en place |
+| `--docker`, `--pare-feu`, `--smart` `oui\|non\|auto` | imposer ou refuser une collecte (défaut : détection) ; le choix est gardé quand le script est relancé, `auto` pour revenir à la détection |
 | `--ca FICHIER` | autorité de certification interne (PEM), si le certificat du serveur vient d'une PKI d'entreprise ; copiée dans `/etc/mirador-agent/ca.pem` |
 | `--proxy URL` | proxy HTTP(S) sortant (`http://hôte:port`, `https://`, `socks5://`, ou `direct`) : voir [Proxy sortant](#proxy) |
 | `--langue fr\|en` | langue des messages (défaut : celle du système) |
@@ -62,6 +63,11 @@ Ce que fait le script : utilisateur système `mirador-agent` sans droits root,
 binaire dans `/var/lib/mirador-agent/bin`, configuration dans
 `/etc/mirador-agent`, service systemd durci, petit assistant root (toutes
 les 15 min) pour les mesures réservées à root.
+
+Relancer le script (ou celui de Windows, de FreeBSD, du collecteur) garde les
+réglages ajoutés à la main dans `agent.conf` (`MIRADOR_CHECKS=non`,
+`MIRADOR_MASQUAGE_PLANCHER`…) et les cite à l'écran. Un réglage inconnu de la
+version installée est retiré, avec un message : il empêcherait le démarrage.
 
 ### Mises à jour en attente
 
@@ -125,7 +131,8 @@ msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.o
 ```
 
 Propriétés : `SERVEUR`, `JETON`, `NOM`, `SITE`, `ENV`, `CA` (fichier PEM),
-`PROXY` (proxy sortant), `SANSLOGS=1`, `SANSMETRIQUES=1`. Ni le jeton ni le
+`PROXY` (proxy sortant), `SANSLOGS=1`, `SANSMETRIQUES=1` (`0` : l'inverse ; sans
+elles, une réinstallation garde le choix en place). Ni le jeton ni le
 proxy ne sont écrits dans le journal de msiexec.
 
 **GPO** (installation de logiciel, qui ne passe pas de propriétés) : poser à

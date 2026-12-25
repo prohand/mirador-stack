@@ -5,9 +5,11 @@ package racine
 import (
 	"bufio"
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,7 +19,8 @@ import (
 // Détail des sauvegardes Proxmox VE (SPEC § 89, retour du 20/11 : « pas
 // possible de récupérer d'autres infos utiles ? ») : pour la dernière
 // exécution de chaque sauvegarde vzdump, l'assistant root lit
-//   - son journal (/var/log/pve/tasks/<x>/<UPID>, 256 Kio au plus) :
+//   - son journal (/var/log/pve/tasks/<x>/<UPID> ; au-delà de 512 Kio, le
+//     début et la fin seulement) :
 //     stockage, chaque VM ou conteneur (OK ou échec, durée, taille,
 //     message d'erreur) ;
 //   - les travaux planifiés (/etc/pve/jobs.cfg) : planning, stockage,
@@ -33,6 +36,8 @@ type VMSauvegarde struct {
 	Duree   int     `json:"duree,omitempty"`  // secondes
 	Octets  float64 `json:"octets,omitempty"` // taille écrite ou transférée
 	Message string  `json:"message,omitempty"`
+	// sansFin : ligne de début lue, pas encore de ligne de fin (lecture).
+	sansFin bool
 }
 
 // DetailSauvegarde : détail de la dernière exécution d'une sauvegarde vzdump.
@@ -62,7 +67,7 @@ var (
 )
 
 const (
-	journalLuMax = 256 << 10 // octets lus d'un journal de sauvegarde
+	journalLuMax = 256 << 10 // octets lus au début, puis à la fin, d'un journal
 	maxVMs       = 200
 	maxErreurs   = 20
 )
@@ -107,6 +112,43 @@ func lireDebut(chemin string, n int64) ([]byte, error) {
 	return nil, err
 }
 
+// lireDebutEtFin : un journal en une seule partie s'il tient en 2×n octets ;
+// sinon ses n premiers et ses n derniers octets, en deux parties, sans les
+// lignes coupées (les résultats sont à la fin d'un journal, et une VM dont
+// la fin n'a pas été lue n'est ni réussie ni en échec : bug n° 4 du 25/12).
+// Au plus 2×n octets en mémoire. Même règle que lireFin pour l'ouverture.
+func lireDebutEtFin(chemin string, n int64) ([][]byte, error) {
+	fd, err := ouvrirSur(chemin, false, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = fd.Close() }()
+	st, err := fd.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if st.Size() <= 2*n {
+		b, err := io.ReadAll(io.LimitReader(fd, 2*n))
+		if err != nil {
+			return nil, err
+		}
+		return [][]byte{b}, nil
+	}
+	debut, fin := make([]byte, n), make([]byte, n)
+	if _, err := io.ReadFull(fd, debut); err != nil {
+		return nil, err
+	}
+	if _, err := fd.Seek(st.Size()-n, io.SeekStart); err != nil {
+		return nil, err
+	}
+	if _, err := io.ReadFull(fd, fin); err != nil {
+		return nil, err
+	}
+	debut = debut[:bytes.LastIndexByte(debut, '\n')+1]
+	fin = fin[bytes.IndexByte(fin, '\n')+1:]
+	return [][]byte{debut, fin}, nil
+}
+
 // tailleOctets : « 4.12GB », « 32.00 GiB » → octets.
 func tailleOctets(v, unite string) float64 {
 	f, err := strconv.ParseFloat(v, 64)
@@ -118,10 +160,32 @@ func tailleOctets(v, unite string) float64 {
 	return f * mult
 }
 
-// analyserJournalSauvegarde : stockage et VM d'un journal vzdump.
-func analyserJournalSauvegarde(b []byte) DetailSauvegarde {
+// analyserJournalSauvegarde : stockage et VM d'un journal vzdump. Deux
+// parties : journal trop long, le milieu n'a pas été lu (lireDebutEtFin).
+// La VM en cours à la coupure n'est alors gardée que si sa ligne de fin est
+// lue plus loin ; celles du milieu ne sont pas citées.
+func analyserJournalSauvegarde(parties ...[]byte) DetailSauvegarde {
 	var d DetailSauvegarde
+	coupees := map[string]bool{} // VM en cours à la coupure
+	for i, b := range parties {
+		if i > 0 {
+			for _, v := range d.VMs {
+				coupees[v.ID] = v.sansFin
+			}
+		}
+		analyserPartieSauvegarde(&d, b, i > 0)
+	}
+	d.VMs = slices.DeleteFunc(d.VMs, func(v VMSauvegarde) bool { return v.sansFin && coupees[v.ID] })
+	return d
+}
+
+// analyserPartieSauvegarde complète d ; milieu : la partie commence au
+// milieu d'une VM dont le début n'a pas été lu.
+func analyserPartieSauvegarde(d *DetailSauvegarde, b []byte, milieu bool) {
 	parID := map[string]int{}
+	for i, v := range d.VMs {
+		parID[v.ID] = i
+	}
 	vm := func(id string) *VMSauvegarde {
 		if i, ok := parID[id]; ok {
 			return &d.VMs[i]
@@ -134,6 +198,27 @@ func analyserJournalSauvegarde(b []byte) DetailSauvegarde {
 		return &d.VMs[len(d.VMs)-1]
 	}
 	var courante *VMSauvegarde
+	// VM dont seule la fin est dans cette partie : son nom et sa taille sont
+	// notés ici, puis repris quand sa ligne de fin donne son numéro.
+	var sansDebut VMSauvegarde
+	if milieu {
+		courante = &sansDebut
+	}
+	finie := func(id string) *VMSauvegarde {
+		v := vm(id)
+		if v != nil {
+			v.sansFin = false
+			if courante == &sansDebut {
+				if sansDebut.Nom != "" {
+					v.Nom = sansDebut.Nom
+				}
+				if sansDebut.Octets > 0 {
+					v.Octets = sansDebut.Octets
+				}
+			}
+		}
+		return v
+	}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 0, 4096), 64<<10)
 	for sc.Scan() {
@@ -156,7 +241,7 @@ func analyserJournalSauvegarde(b []byte) DetailSauvegarde {
 		case reDebutVM.MatchString(l):
 			m := reDebutVM.FindStringSubmatch(l)
 			if courante = vm(m[1]); courante != nil {
-				courante.Type = m[2]
+				courante.Type, courante.sansFin = m[2], true
 			}
 		case reNomVM.MatchString(l):
 			if courante != nil {
@@ -164,7 +249,7 @@ func analyserJournalSauvegarde(b []byte) DetailSauvegarde {
 			}
 		case reFinVM.MatchString(l):
 			m := reFinVM.FindStringSubmatch(l)
-			if v := vm(m[1]); v != nil {
+			if v := finie(m[1]); v != nil {
 				h, _ := strconv.Atoi(m[2])
 				mi, _ := strconv.Atoi(m[3])
 				s, _ := strconv.Atoi(m[4])
@@ -173,7 +258,7 @@ func analyserJournalSauvegarde(b []byte) DetailSauvegarde {
 			courante = nil
 		case reEchecVM.MatchString(l):
 			m := reEchecVM.FindStringSubmatch(l)
-			if v := vm(m[1]); v != nil {
+			if v := finie(m[1]); v != nil {
 				v.OK, v.Message = false, raccourcirTexte(m[2], 120)
 			}
 			courante = nil
@@ -185,7 +270,6 @@ func analyserJournalSauvegarde(b []byte) DetailSauvegarde {
 			}
 		}
 	}
-	return d
 }
 
 func raccourcirTexte(s string, n int) string {
@@ -338,8 +422,8 @@ func completerSauvegardes(taches []TacheProxmox, maintenant time.Time) {
 		}
 		var d DetailSauvegarde
 		if c := cheminJournal(t.upid); c != "" {
-			if b, err := lireDebut(c, journalLuMax); err == nil {
-				d = analyserJournalSauvegarde(b)
+			if parties, err := lireDebutEtFin(c, journalLuMax); err == nil {
+				d = analyserJournalSauvegarde(parties...)
 			}
 		}
 		// Travail planifié : « vzdump » sans numéro = sauvegarde planifiée.

@@ -59,6 +59,9 @@
 #   --mirador            mode mirador-server (défaut ; utile pour quitter le mode
 #                        direct d'une installation existante)
 #   --docker MODE        auto | oui | non   (défaut auto : oui si Docker est présent)
+#                        --docker, --pare-feu, --smart : un choix imposé (option, ou
+#                        agent.conf modifié à la main) est gardé quand le script est
+#                        relancé ; « auto » pour revenir à la détection
 #   --docker-proxy URL   utiliser un proxy de socket existant (http://127.0.0.1:PORT)
 #                        au lieu d'en créer un
 #   --docker-reseau PLAGE  plage PRIVÉE du réseau du relais Docker (/24 à /29 ;
@@ -111,7 +114,8 @@
 #   --langue fr|en       langue des messages (défaut : français si la langue du
 #                        système est le français, anglais sinon)
 #
-# Rejouable : un second passage reprend le token et le nom déjà en place.
+# Rejouable : un second passage reprend le token, le nom et les réglages déjà
+# en place, y compris ceux ajoutés à la main dans agent.conf (ils sont cités).
 # Le token n'est jamais affiché (mode direct : seulement dans la ligne finale
 # à copier dans le proxy).
 
@@ -151,7 +155,7 @@ PROXY_PLAGE=172.31.254.0/29
 
 BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""; SECURITE=""; CA=""
 PROXY_SORTANT="" # --proxy (SPEC § 174) ; PROXY_* : relais de socket Docker
-DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
+DOCKER_MODE=""; DOCKER_PROXY=""; PAREFEU_MODE=""; SMART_MODE="" # vides : choix déjà en place, sinon auto
 TRAFIC_WEB=non; TRAFIC_WEB_DOSSIERS=()
 LOGS=""; METRIQUES=""; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO="" # vides : réglage déjà en place, sinon défaut
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non; FILTRE_RELAIS=oui
@@ -261,6 +265,7 @@ deja() {
   [ -r "$ETC/agent.conf" ] || return 0
   sed -n "s/^$1=\"\{0,1\}\(oui\|non\)\"\{0,1\}[[:space:]]*\$/\1/p" "$ETC/agent.conf" | head -1
 }
+LOGS_DEMANDES=$LOGS # --avec-logs ou --sans-logs donné
 if [ "$MIRADOR" = oui ]; then
   [ -n "$MAJ_AUTO" ]  || MAJ_AUTO=$(deja MIRADOR_MAJ_AUTO)
   [ -n "$METRIQUES" ] || METRIQUES=$(deja MIRADOR_METRIQUES)
@@ -269,6 +274,10 @@ elif [ -z "$LOGS" ] && [ -r "$ETC/agent.conf" ] && grep -q '^MIRADOR_URL_LOGS=$'
   LOGS=non # mode direct : adresse des logs vide
 fi
 : "${MAJ_AUTO:=non}" "${METRIQUES:=oui}" "${LOGS:=oui}"
+# Logs des conteneurs seuls coupés (ou gardés) à la main : gardé aussi.
+LOGS_DOCKER=""
+[ -n "$LOGS_DEMANDES" ] || LOGS_DOCKER=$(deja MIRADOR_LOGS_DOCKER)
+: "${LOGS_DOCKER:=$LOGS}"
 
 # Plage du relais Docker : privée (RFC 1918), de /24 à /29, alignée ;
 # passerelle = 1re adresse (l'hôte), relais = 2e.
@@ -399,19 +408,21 @@ if [ "$MODE" = desinstaller ]; then
   fi
   rm -f "$TMPFILES"
   rm -rf /run/mirador-agent
-  rm -f "$ETC/agent.conf" "$ETC/token" "$ETC/cles-publiques.txt" "$ETC/ca.pem" "$PROXY_CONFIG" "$LISTE_TRAFIC_WEB"
+  rm -f "$ETC/agent.conf" "$ETC/token" "$ETC/cles-publiques.txt" "$ETC/ca.pem" "$PROXY_CONFIG" "$LISTE_TRAFIC_WEB" "$ETC"/*.tmp
   rmdir "$ETC" 2>/dev/null || true
-  rm -f "$ROOT_DIR/mirador-agent"
+  # Copie root de l'assistant, sa version précédente et un reste de mise à
+  # jour (internal/agent/racine/maj.go).
+  rm -f "$ROOT_DIR/mirador-agent" "$ROOT_DIR/mirador-agent.precedent" "$ROOT_DIR/mirador-agent.nouveau"
   rmdir "$ROOT_DIR" 2>/dev/null || true
   # bin appartient à l'agent : supprimé d'un bloc. « rm -rf » sur le dossier
   # lui-même ne suit aucun lien (un lien bin -> /etc/systemd/system est retiré,
   # sa cible reste intacte) ; jamais « $BIN_DIR/* », qui passerait par le
   # lien (SPEC § 181 (revue du 10/12)).
   rm -rf -- "$BIN_DIR"
-  rm -f "$VARLIB/journal.cursor" "$VARLIB/token" "$VARLIB/jeton" "$VARLIB/config-distante.json"
-  # Tampon disque des envois en attente et état de dnf (dossiers de l'agent).
-  rm -rf -- "$VARLIB/tampon" "$VARLIB/paquets"
-  rmdir "$VARLIB" 2>/dev/null || true
+  # Puis tout son dossier : token, jeton, curseur, tampon, configuration reçue,
+  # et les fichiers ajoutés par les versions suivantes (n° 62 du 25/12 :
+  # « actualiser-racine » et « jeton.id » restaient). Dans /var/lib, à root.
+  rm -rf -- "$VARLIB"
   userdel "$UTILISATEUR" 2>/dev/null || true
   if command -v semanage >/dev/null 2>&1; then # règles SELinux posées à l'installation
     semanage fcontext -d "$BIN_DIR(/.*)?" 2>/dev/null || true
@@ -433,7 +444,7 @@ for outil in useradd runuser install sha256sum; do
 done
 OS_NOM=$( (. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-${ID:-?}}") || echo "?")
 for v in "$DOCKER_MODE" "$PAREFEU_MODE" "$SMART_MODE"; do
-  case "$v" in auto|oui|non) ;; *) die "mode invalide : $v (auto, oui ou non)" "invalid mode: $v (auto, oui or non)" ;; esac
+  case "$v" in ""|auto|oui|non) ;; *) die "mode invalide : $v (auto, oui ou non)" "invalid mode: $v (auto, oui or non)" ;; esac
 done
 
 # ---------------------------------------------------------------- dossiers de l'agent
@@ -552,10 +563,51 @@ if command -v systemd-detect-virt >/dev/null 2>&1 && ! systemd-detect-virt --qui
   PHYSIQUE=oui
 fi
 
+# choix_en_place NOM VALEUR DETECTE : VALEUR (oui, non) déjà dans agent.conf si
+# elle a été imposée (option, ou fichier modifié à la main) ; « auto » si le
+# script l'avait décidée lui-même (ligne « # Décidé par le script »,
+# config_decision) ou s'il n'y a rien. Fichier d'avant cette ligne : on ne
+# sait pas ; valeur gardée si elle diffère de ce qui est détecté (DETECTE).
+choix_en_place() {
+  local decide
+  case "$2" in oui|non) ;; *) echo auto; return ;; esac
+  decide=$3
+  if grep -q '^# Décidé par le script :' "$ETC/agent.conf"; then
+    decide=$(sed -n "s/^# Décidé par le script :.* $1=\(oui\|non\).*/\1/p" "$ETC/agent.conf" | head -1)
+  fi
+  if [ "$decide" = "$2" ]; then echo auto; else echo "$2"; fi
+}
+AUTO_PAREFEU=$INPUT_RESTRICTIF
+[ "$ENV_" != vps ] || AUTO_PAREFEU=oui
+CHOIX_REPRIS=""
+if [ -r "$ETC/agent.conf" ]; then
+  if [ -z "$DOCKER_MODE" ] && [ -z "$DOCKER_PROXY" ] && grep -q '^MIRADOR_DOCKER=' "$ETC/agent.conf"; then
+    v=$(sed -n 's/^MIRADOR_DOCKER=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
+    if [ -z "$v" ]; then
+      DOCKER_MODE=$(choix_en_place docker non "$A_DOCKER")
+    elif [ "$v" != "http://127.0.0.1:$PROXY_PORT" ] \
+         && printf '%s' "$v" | grep -Eq '^(http://(127\.0\.0\.1|localhost|\[::1\]):[0-9]{1,5}|unix:///[^[:space:]]+)$'; then
+      DOCKER_PROXY=$v; CHOIX_REPRIS="$CHOIX_REPRIS --docker-proxy $v" # relais de l'administrateur
+    elif [ "$A_DOCKER" = oui ]; then
+      DOCKER_MODE=$(choix_en_place docker oui "$A_DOCKER")
+    fi
+    case "$DOCKER_MODE" in oui|non) CHOIX_REPRIS="$CHOIX_REPRIS --docker $DOCKER_MODE" ;; esac
+  fi
+  if [ -z "$PAREFEU_MODE" ]; then
+    PAREFEU_MODE=$(choix_en_place pare-feu "$(deja MIRADOR_PAREFEU)" "$AUTO_PAREFEU")
+    [ "$PAREFEU_MODE" = auto ] || CHOIX_REPRIS="$CHOIX_REPRIS --pare-feu $PAREFEU_MODE"
+  fi
+  if [ -z "$SMART_MODE" ]; then
+    SMART_MODE=$(choix_en_place smart "$(deja MIRADOR_SMART)" "$PHYSIQUE")
+    [ "$SMART_MODE" = auto ] || CHOIX_REPRIS="$CHOIX_REPRIS --smart $SMART_MODE"
+  fi
+fi
+: "${DOCKER_MODE:=auto}" "${PAREFEU_MODE:=auto}" "${SMART_MODE:=auto}"
+
 decider() { [ "$1" = auto ] && echo "$2" || echo "$1"; }
 USE_DOCKER=$(decider "$DOCKER_MODE" "$A_DOCKER")
 [ -n "$DOCKER_PROXY" ] && USE_DOCKER=oui
-USE_PAREFEU=$(decider "$PAREFEU_MODE" "$([ "$ENV_" = vps ] && echo oui || echo "$INPUT_RESTRICTIF")")
+USE_PAREFEU=$(decider "$PAREFEU_MODE" "$AUTO_PAREFEU")
 USE_SMART=$(decider "$SMART_MODE" "$PHYSIQUE")
 # iptables : pour réserver le relais Docker à l'agent (unite_relais).
 IPT=$(command -v iptables 2>/dev/null || true)
@@ -573,6 +625,9 @@ afficher_detection() {
   echo "$(m "  Machine physique: $PHYSIQUE -> SMART : $USE_SMART" "  Physical machine: $PHYSIQUE -> SMART: $USE_SMART")"
   echo "$(m "  Métriques       : $METRIQUES" "  Metrics         : $METRIQUES")"
   echo "  Logs            : $LOGS"
+  if [ -n "$CHOIX_REPRIS" ]; then
+    echo "$(m "  Choix repris    :$CHOIX_REPRIS (« auto » pour revenir à la détection)" "  Choices kept    :$CHOIX_REPRIS ('auto' to go back to detection)")"
+  fi
   echo
 }
 
@@ -595,7 +650,7 @@ case "$SERVEUR" in https://*) ;; *) die "--serveur doit commencer par https://" 
 SERVEUR=${SERVEUR%/}
 [ "$MAJ_AUTO" = non ] || [ "$MIRADOR" = oui ] || die "--auto-update n'existe pas en mode direct" "--auto-update is not available in direct mode"
 [ "$METRIQUES" = oui ] || [ "$MIRADOR" = oui ] || die "--sans-metriques n'existe pas en mode direct" "--sans-metriques is not available in direct mode"
-[ "$METRIQUES" = oui ] || [ "$LOGS" = oui ] || die "--sans-metriques et --sans-logs : il ne resterait rien à envoyer" "--sans-metriques and --sans-logs: nothing would be left to send"
+[ "$METRIQUES" = oui ] || [ "$LOGS" = oui ] || [ "$LOGS_DOCKER" = oui ] || die "--sans-metriques et --sans-logs : il ne resterait rien à envoyer" "--sans-metriques and --sans-logs: nothing would be left to send"
 if [ "$MIRADOR" = oui ]; then
   [ -z "$JETON" ] || [ -z "$TOKEN" ] || die "--jeton et --token : l'un ou l'autre" "--jeton and --token: use one or the other"
   # Token déjà en place : lu sous l'identité de l'agent (SPEC § 181).
@@ -615,9 +670,19 @@ else
 fi
 
 # ---------------------------------------------------------------- contenu des fichiers
+# config_agent : la configuration de ce script, puis les réglages posés à la
+# main dans celle en place (REPRIS, calculé plus bas).
 config_agent() {
+  config_agent_script
+  if [ -n "$REPRIS" ]; then
+    printf '\n# Réglages posés à la main, repris de la configuration précédente.\n%s\n' "$REPRIS"
+  fi
+}
+
+config_agent_script() {
   if [ "$MIRADOR" = oui ]; then
     config_agent_mirador
+    config_decision
     return
   fi
   cat <<EOF
@@ -644,6 +709,19 @@ $([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURI
 # Reprend /etc/obs-systemd-ignore s'il existe.
 MIRADOR_SYSTEMD_IGNORER=$(ignorer_systemd)
 EOF
+  config_decision
+}
+
+# config_decision : note ce que le script a décidé seul (« auto »), pour ne
+# pas le confondre avec un choix de l'administrateur au passage suivant
+# (choix_en_place). Un commentaire : l'agent ne le lit pas.
+config_decision() {
+  local d=""
+  [ "$DOCKER_MODE" != auto ] || [ -n "$DOCKER_PROXY" ] || d="$d docker=$USE_DOCKER"
+  [ "$PAREFEU_MODE" != auto ] || d="$d pare-feu=$USE_PAREFEU"
+  [ "$SMART_MODE" != auto ] || d="$d smart=$USE_SMART"
+  echo
+  echo "# Décidé par le script :$d"
 }
 
 # Mode mirador-server : adresses de métriques et de logs déduites du serveur,
@@ -669,7 +747,7 @@ MIRADOR_MAJ_AUTO=$MAJ_AUTO
 MIRADOR_MAJ_RACINE=${MAJ_RACINE:-oui}
 MIRADOR_METRIQUES=$METRIQUES
 MIRADOR_JOURNAL=$LOGS
-MIRADOR_LOGS_DOCKER=$LOGS
+MIRADOR_LOGS_DOCKER=$LOGS_DOCKER
 
 # Collecteurs
 MIRADOR_DOCKER=$URL_DOCKER
@@ -692,6 +770,51 @@ ignorer_systemd() {
     sed -n 's/^MIRADOR_SYSTEMD_IGNORER=//p' "$ETC/agent.conf" | head -1 | grep -E '^[A-Za-z0-9@_.:,-]*$' || true
   fi
 }
+
+# reglages_repris ANCIEN EXCLUES < NOUVELLE : réglages « MIRADOR_… » posés à la
+# main par l'administrateur dans la configuration ANCIEN et que la NOUVELLE
+# (celle de ce script) n'écrit pas : MIRADOR_CHECKS=non, MIRADOR_SONDES=non…
+# Avant, relancer le script les effaçait (bug n° 6 du 25/12). Une ligne par
+# réglage, la première s'il y en a deux ; jamais une clé d'EXCLUES, ni un
+# token ou un jeton.
+reglages_repris() {
+  if [ ! -r "$1" ]; then cat >/dev/null; return 0; fi # tout lire : « pipefail »
+  { cat; echo "= ancien ="; cat -- "$1"; } | awk -v exclues=" $2 " '
+    $0 == "= ancien =" { ancien = 1; next }
+    { sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, "") }
+    !/^MIRADOR_[A-Z0-9_]+[ \t]*=/ { next }
+    { cle = $0; sub(/[ \t]*=.*/, "", cle); valeur = $0; sub(/^[^=]*=[ \t]*/, "", valeur) }
+    !ancien { vues[cle] = 1; next }
+    cle in vues || cle ~ /TOKEN|JETON/ || index(exclues, " " cle " ") { next }
+    { vues[cle] = 1; print cle "=" valeur }
+  '
+}
+
+# noms_reglages REGLAGES : leurs noms sur une ligne, avec la valeur pour les
+# « oui » et « non » seulement (une autre valeur n'est jamais affichée).
+noms_reglages() {
+  printf '%s\n' "$1" | sed -E 's/^([A-Z0-9_]+)=(oui|non)$/\1:\2/; s/=.*//; s/:/=/' | tr '\n' ' ' | sed 's/ *$//'
+}
+
+# cle_inconnue MESSAGE : clé que ce binaire refuse, d'après son message (« clé
+# inconnue "MIRADOR_X" »), si elle vient des réglages repris ; vide sinon.
+cle_inconnue() {
+  inconnue=$(printf '%s\n' "$1" | sed -n 's/.*inconnue "\(MIRADOR_[A-Z0-9_]*\)".*/\1/p' | head -1)
+  if [ -n "$inconnue" ] && printf '%s\n' "$REPRIS" | grep -q "^$inconnue="; then echo "$inconnue"; fi
+}
+
+# Clés gérées ici autrement (options --ca, --proxy, --site, --env ; adresses
+# données par --serveur) : jamais reprises telles quelles. En changeant de
+# mode (direct, mirador-server), celles propres à l'ancien mode non plus.
+EXCLUES="MIRADOR_SERVEUR MIRADOR_URL_METRIQUES MIRADOR_URL_LOGS MIRADOR_CA MIRADOR_PROXY MIRADOR_SITE MIRADOR_ENV MIRADOR_SECURITE"
+if [ -r "$ETC/agent.conf" ]; then
+  MODE_AVANT=non
+  if grep -q '^MIRADOR_SERVEUR=' "$ETC/agent.conf"; then MODE_AVANT=oui; fi
+  if [ "$MODE_AVANT" != "$MIRADOR" ]; then
+    EXCLUES="$EXCLUES MIRADOR_METRIQUES MIRADOR_JOURNAL MIRADOR_LOGS_DOCKER MIRADOR_MAJ_AUTO MIRADOR_MAJ_RACINE"
+  fi
+fi
+REPRIS=$(config_agent_script | reglages_repris "$ETC/agent.conf" "$EXCLUES")
 
 unite_agent() {
   cat <<'EOF'
@@ -1345,6 +1468,10 @@ ecrire_agent() { # FICHIER MODE < contenu
 }
 
 info "Binaire $VERSION" "Binary $VERSION"
+# Mise à jour automatique encore à l'essai (10 min) : oubliée. Sinon l'agent,
+# en la confirmant ou en l'annulant, reviendrait sur la version posée ici
+# (bug n° 8 du 25/12).
+runuser -u "$UTILISATEUR" -- rm -f -- "$BIN_DIR/essai.json"
 ecrire_agent "$BIN_DIR/mirador-agent-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible" "cannot copy the binary"
 runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
   sh "mirador-agent-$VERSION" "$BIN_DIR" || die "lien current impossible" "cannot create the current link"
@@ -1435,17 +1562,34 @@ if [ "$MIRADOR" = oui ]; then
 fi
 
 # ---------------------------------------------------------------- configuration
-config_agent > "$ETC/agent.conf.tmp"
-chown root:"$UTILISATEUR" "$ETC/agent.conf.tmp"; chmod 0640 "$ETC/agent.conf.tmp"
-mv -f "$ETC/agent.conf.tmp" "$ETC/agent.conf"
-umask 022
-
 info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
 # Depuis la copie root du binaire ($ESSAI, à root), jamais bin/current : un
 # agent compromis pourrait réécrire ce dernier juste avant que root démarre
 # les services (SPEC § 181 (revue du 10/12)). Même contenu.
-runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-agent" -verifier -config "$ETC/agent.conf" \
-  || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
+# La nouvelle configuration ne remplace l'ancienne qu'une fois acceptée. Un
+# réglage repris que cette version ne connaît pas est retiré (et cité) : une
+# clé inconnue empêche le démarrage.
+while :; do
+  config_agent > "$ETC/agent.conf.tmp"
+  chown root:"$UTILISATEUR" "$ETC/agent.conf.tmp"; chmod 0640 "$ETC/agent.conf.tmp"
+  if sortie=$(runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-agent" -verifier -config "$ETC/agent.conf.tmp" 2>&1); then
+    printf '%s\n' "$sortie"
+    break
+  fi
+  k=$(cle_inconnue "$sortie")
+  if [ -z "$k" ]; then
+    printf '%s\n' "$sortie" >&2
+    rm -f -- "$ETC/agent.conf.tmp"
+    die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
+  fi
+  REPRIS=$(printf '%s\n' "$REPRIS" | grep -v "^$k=" || true)
+  echo "$(m "ATTENTION : $k, inconnu de la version $VERSION, n'est pas repris." "WARNING: $k is unknown to version $VERSION and is not kept.")"
+done
+mv -f "$ETC/agent.conf.tmp" "$ETC/agent.conf"
+umask 022
+if [ -n "$REPRIS" ]; then
+  info "Réglages posés à la main, repris : $(noms_reglages "$REPRIS")" "Settings made by hand, kept: $(noms_reglages "$REPRIS")"
+fi
 
 # ---------------------------------------------------------------- proxy Docker
 # relais_joignable : le relais répond-il à /_ping, par le chemin de l'agent

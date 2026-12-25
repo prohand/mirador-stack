@@ -46,6 +46,9 @@ Options: `--nom`, `--site`, `--env`, `--sans-logs`, `--sans-metriques`,
 [agents.md](agents.md#proxy)), `--binaire FILE` (install an already
 downloaded file), `--sha256 FINGERPRINT` (refuse a binary with another
 fingerprint), `--afficher-config`, `--desinstaller`, `--langue fr|en`.
+Running the script again keeps the current choices (`--avec-logs`,
+`--avec-metriques` to undo them) and the settings added by hand in
+`agent.conf`.
 
 ## Service
 

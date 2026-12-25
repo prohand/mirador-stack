@@ -34,6 +34,9 @@
 #                       SHA256SUMS de la version) : refus si elle diffère
 #   -SansLogs           ne pas envoyer les journaux d'événements
 #   -SansMetriques      ne pas envoyer les métriques de la machine
+#   -AvecLogs, -AvecMetriques
+#                       l'inverse : sans aucune de ces options, le choix fait à
+#                       l'installation est gardé quand le script est relancé
 #   -Ca FICHIER         autorité de certification interne (PEM) du serveur, pour
 #                       l'agent (copiée dans %ProgramData%\mirador-agent\ca.pem,
 #                       MIRADOR_CA). Le téléchargement de ce script passe par
@@ -49,6 +52,9 @@
 #   -Purger             avec -Desinstaller : effacer aussi configuration et état
 #   -Langue fr|en       langue des messages (défaut : français si Windows est en
 #                       français, anglais sinon)
+#
+# Rejouable : relancer le script garde le token et les réglages en place, y
+# compris ceux ajoutés à la main dans agent.conf (ils sont cités).
 #
 # Vérification du binaire : Windows PowerShell 5.1 ne sait pas vérifier une
 # signature Ed25519. Le binaire téléchargé est comparé à l'empreinte envoyée
@@ -66,6 +72,8 @@ param(
     [string]$Sha256,
     [switch]$SansLogs,
     [switch]$SansMetriques,
+    [switch]$AvecLogs,
+    [switch]$AvecMetriques,
     [string]$Ca,
     [string]$Proxy,
     [switch]$Desinstaller,
@@ -116,6 +124,32 @@ function Valeur-Config([string]$cle) {
         if ($ligne -match "^$cle=(.*)$") { return $Matches[1].Trim() }
     }
     return ''
+}
+
+function Reglages-Repris([string[]]$nouvelles) {
+    # Réglages « MIRADOR_... » posés à la main dans la configuration en place
+    # et que ce script n'écrit pas (MIRADOR_CHECKS=non...) : relancer le
+    # script les effaçait. Jamais un token ni un jeton, ni les clés gérées
+    # ici par une option.
+    $vues = @{}
+    foreach ($c in 'MIRADOR_SITE', 'MIRADOR_ENV', 'MIRADOR_CA', 'MIRADOR_PROXY', 'MIRADOR_URL_METRIQUES', 'MIRADOR_URL_LOGS') { $vues[$c] = $true }
+    foreach ($ligne in $nouvelles) {
+        if ($ligne -cmatch '^(MIRADOR_[A-Z0-9_]+)=') { $vues[$Matches[1]] = $true }
+    }
+    if (-not (Test-Path -LiteralPath $Config)) { return }
+    foreach ($ligne in Get-Content -LiteralPath $Config -Encoding UTF8) {
+        if (-not ($ligne -cmatch '^\s*(MIRADOR_[A-Z0-9_]+)\s*=(.*)$')) { continue }
+        $c = $Matches[1]
+        $v = $Matches[2].Trim()
+        if ($vues.ContainsKey($c) -or $c -cmatch 'TOKEN|JETON') { continue }
+        $vues[$c] = $true
+        "$c=$v"
+    }
+}
+
+function Noms-Reglages([string[]]$reglages) {
+    # Leurs noms, avec la valeur pour « oui » et « non » seulement.
+    ($reglages | ForEach-Object { if ($_ -cmatch '=(oui|non)$') { $_ } else { $_.Split('=')[0] } }) -join ' '
 }
 
 # --- Droits ---------------------------------------------------------------------------------
@@ -170,6 +204,14 @@ if ($Proxy -and $Proxy -notin @('direct', 'aucun', 'none') -and
 foreach ($e in @($Site, $Environnement)) {
     if ($e -and $e -notmatch $FormatNom) { Arreter (M "étiquette invalide : $e" "invalid label: $e") }
 }
+# Logs et métriques : option donnée, sinon choix déjà en place, sinon oui
+# (bug n° 24 du 25/12 : relancer le script renvoyait les logs malgré -SansLogs).
+if ($SansLogs -and $AvecLogs) { Arreter (M '-SansLogs et -AvecLogs : l''un ou l''autre' '-SansLogs and -AvecLogs: use one or the other') }
+if ($SansMetriques -and $AvecMetriques) { Arreter (M '-SansMetriques et -AvecMetriques : l''un ou l''autre' '-SansMetriques and -AvecMetriques: use one or the other') }
+$logs = 'oui'
+if ($SansLogs -or (-not $AvecLogs -and (Valeur-Config 'MIRADOR_JOURNAL') -eq 'non')) { $logs = 'non' }
+$metriques = 'oui'
+if ($SansMetriques -or (-not $AvecMetriques -and (Valeur-Config 'MIRADOR_METRIQUES') -eq 'non')) { $metriques = 'non' }
 $tokenPresent = Test-Path -LiteralPath (Join-Path $DossierEtat 'token')
 if (-not $Jeton -and -not $tokenPresent) {
     Arreter (M 'jeton d''enrôlement requis (-Jeton ou $env:MIRADOR_JETON) : interface, Machines > Ajouter' 'enrolment token required (-Jeton or $env:MIRADOR_JETON): web interface, Machines > Add')
@@ -279,15 +321,41 @@ try {
         $lignes += "MIRADOR_CA=$CaEnPlace"
     }
     if ($Proxy) { $lignes += "MIRADOR_PROXY=$Proxy" }
-    $lignes += 'MIRADOR_METRIQUES=' + $(if ($SansMetriques) { 'non' } else { 'oui' })
-    $lignes += 'MIRADOR_JOURNAL=' + $(if ($SansLogs) { 'non' } else { 'oui' })
-    Ecrire-SansBOM $Config (($lignes -join "`n") + "`n")
+    $lignes += "MIRADOR_METRIQUES=$metriques"
+    $lignes += "MIRADOR_JOURNAL=$logs"
+    $repris = @(Reglages-Repris $lignes)
     if ($Jeton -and -not $tokenPresent) {
         Ecrire-SansBOM (Join-Path $DossierEtat 'jeton') ($Jeton + "`n")
     }
 
-    & $Exe -verifier -config $Config
-    if ($LASTEXITCODE -ne 0) { Arreter (M 'configuration refusée par l''agent (voir ci-dessus)' 'configuration refused by the agent (see above)') }
+    # Un réglage repris que cette version ne connaît pas est retiré (et cité) :
+    # une clé inconnue empêche le démarrage.
+    while ($true) {
+        $texte = $lignes
+        if ($repris.Count -gt 0) {
+            $texte = $lignes + @('', '# Réglages posés à la main, repris de la configuration précédente.') + $repris
+        }
+        Ecrire-SansBOM $Config (($texte -join "`n") + "`n")
+        # PowerShell 5.1 : la sortie d'erreur d'un programme, une fois lue,
+        # arrêterait le script (« Stop »).
+        $ErrorActionPreference = 'Continue'
+        $sortie = (& $Exe -verifier -config $Config 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        Write-Host $sortie
+        if ($code -eq 0) { break }
+        $inconnue = ''
+        if ($sortie -cmatch 'inconnue "(MIRADOR_[A-Z0-9_]+)"') { $inconnue = $Matches[1] }
+        $reste = @($repris | Where-Object { $_.Split('=')[0] -cne $inconnue })
+        if (-not $inconnue -or $reste.Count -eq $repris.Count) {
+            Arreter (M 'configuration refusée par l''agent (voir ci-dessus)' 'configuration refused by the agent (see above)')
+        }
+        $repris = $reste
+        Write-Host (M "ATTENTION : $inconnue, inconnu de cette version, n'est pas repris." "WARNING: $inconnue is unknown to this version and is not kept.")
+    }
+    if ($repris.Count -gt 0) {
+        Write-Host (M "Réglages posés à la main, repris : $(Noms-Reglages $repris)" "Settings made by hand, kept: $(Noms-Reglages $repris)")
+    }
 
     Start-Service -Name $NomService
     (Get-Service -Name $NomService).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))

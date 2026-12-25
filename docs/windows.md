@@ -42,7 +42,9 @@ Le script :
 Options : `-Nom` (nom de la machine, par défaut le nom de l'ordinateur en
 minuscules), `-Site`, `-Environnement`, `-SansLogs`, `-SansMetriques`,
 `-Binaire FICHIER` (installer un fichier déjà téléchargé), `-Sha256
-EMPREINTE` (refuser un binaire d'une autre empreinte).
+EMPREINTE` (refuser un binaire d'une autre empreinte). Relancer le script
+garde les choix en place (`-AvecLogs`, `-AvecMetriques` pour revenir en
+arrière) et les réglages ajoutés à la main dans `agent.conf`.
 
 <a id="tls12"></a>
 ### Anciens Windows et TLS 1.3
