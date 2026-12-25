@@ -51,6 +51,7 @@ Useful options (full list: header of the script):
 | `--sans-logs`, `--sans-metriques` | send only metrics, or only logs |
 | `--auto-update` | signed updates installed automatically |
 | `--avec-logs`, `--avec-metriques`, `--sans-auto-update` | the opposite; without these options, running the script again keeps the current choices |
+| `--docker`, `--pare-feu`, `--smart` `oui\|non\|auto` | force (`oui`) or refuse (`non`) a collection (default: detection); the choice is kept when the script is run again, `auto` to go back to detection |
 | `--ca FILE` | internal certificate authority (PEM), when the server certificate comes from a company PKI; copied to `/etc/mirador-agent/ca.pem` |
 | `--proxy URL` | outgoing HTTP(S) proxy (`http://host:port`, `https://`, `socks5://`, or `direct`): see [Outgoing proxy](#proxy) |
 | `--langue fr\|en` | language of the messages (default: the system's) |
@@ -61,6 +62,11 @@ What the script does: `mirador-agent` system user without root rights,
 binary in `/var/lib/mirador-agent/bin`, configuration in
 `/etc/mirador-agent`, hardened systemd service, small root helper (every
 15 min) for the measurements that need root.
+
+Running the script again (or the Windows, FreeBSD or collector one) keeps the
+settings added by hand in `agent.conf` (`MIRADOR_CHECKS=non`,
+`MIRADOR_MASQUAGE_PLANCHER`…) and lists them on screen. A setting unknown to
+the installed version is removed, with a message: it would prevent startup.
 
 ### Pending updates
 
@@ -124,7 +130,8 @@ msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.o
 
 Properties: `SERVEUR` (server), `JETON` (token), `NOM` (name), `SITE`,
 `ENV`, `CA` (PEM file), `PROXY` (outgoing proxy), `SANSLOGS=1` (no logs),
-`SANSMETRIQUES=1` (no metrics). Neither the token nor the proxy is written to
+`SANSMETRIQUES=1` (no metrics); `0` for the opposite; without them, a
+reinstallation keeps the current choice. Neither the token nor the proxy is written to
 the msiexec log.
 
 **GPO** (software installation, which passes no properties): put a

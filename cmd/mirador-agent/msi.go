@@ -25,9 +25,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,6 +43,7 @@ const FichierDeploiement = "mirador-deploiement.conf"
 var (
 	formatServeur  = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$`)
 	formatJeton    = regexp.MustCompile(`^[A-Za-z0-9_-]{20,256}$`)
+	formatCle      = regexp.MustCompile(`^MIRADOR_[A-Z0-9_]+$`)
 	formatNomLocal = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 )
 
@@ -48,7 +51,7 @@ var (
 type parametresMSI struct {
 	Serveur, Jeton, Nom, Site, Env, CA string
 	Proxy                              string // proxy sortant (SPEC § 174)
-	SansLogs, SansMetriques            string // « 1 » (ou toute valeur) : oui
+	SansLogs, SansMetriques            string // « 1 » : oui ; « 0 » ou « non » : non ; vide : choix en place
 	Source                             string // chemin du MSI (OriginalDatabase)
 }
 
@@ -72,8 +75,8 @@ func lancerMSI(args []string, sortie, erreurs io.Writer) int {
 	fs.StringVar(&p.Env, "env", "", "type proposé")
 	fs.StringVar(&p.CA, "ca", "", "fichier PEM d'une autorité interne")
 	fs.StringVar(&p.Proxy, "proxy", "", "proxy sortant (http://hôte:port, ou « direct »)")
-	fs.StringVar(&p.SansLogs, "sans-logs", "", "non vide : pas d'envoi des journaux")
-	fs.StringVar(&p.SansMetriques, "sans-metriques", "", "non vide : pas d'envoi des métriques")
+	fs.StringVar(&p.SansLogs, "sans-logs", "", "1 : pas d'envoi des journaux ; 0 : les envoyer (défaut : choix en place)")
+	fs.StringVar(&p.SansMetriques, "sans-metriques", "", "1 : pas d'envoi des métriques ; 0 : les envoyer (défaut : choix en place)")
 	fs.StringVar(&p.Source, "source", "", "chemin du MSI (pour lire "+FichierDeploiement+")")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -139,12 +142,8 @@ func preparerMSI(p parametresMSI, dossierConfig, dossierEtat, hote string) (plan
 			completer(&p.Env, d["MIRADOR_ENV"])
 			completer(&p.CA, d["MIRADOR_CA"])
 			completer(&p.Proxy, d["MIRADOR_PROXY"])
-			if d["MIRADOR_JOURNAL"] == "non" {
-				completer(&p.SansLogs, "1")
-			}
-			if d["MIRADOR_METRIQUES"] == "non" {
-				completer(&p.SansMetriques, "1")
-			}
+			completer(&p.SansLogs, sansDepuis(d["MIRADOR_JOURNAL"]))
+			completer(&p.SansMetriques, sansDepuis(d["MIRADOR_METRIQUES"]))
 		}
 	}
 	if p.Serveur == "" {
@@ -225,10 +224,54 @@ func preparerMSI(p parametresMSI, dossierConfig, dossierEtat, hote string) (plan
 	if p.Proxy != "" {
 		fmt.Fprintf(&b, "MIRADOR_PROXY=%s\n", p.Proxy)
 	}
-	fmt.Fprintf(&b, "MIRADOR_METRIQUES=%s\n", ouiNon(p.SansMetriques == ""))
-	fmt.Fprintf(&b, "MIRADOR_JOURNAL=%s\n", ouiNon(p.SansLogs == ""))
+	completer(&p.SansMetriques, sansDepuis(enPlace["MIRADOR_METRIQUES"]))
+	completer(&p.SansLogs, sansDepuis(enPlace["MIRADOR_JOURNAL"]))
+	fmt.Fprintf(&b, "MIRADOR_METRIQUES=%s\n", ouiNon(!demande(p.SansMetriques)))
+	fmt.Fprintf(&b, "MIRADOR_JOURNAL=%s\n", ouiNon(!demande(p.SansLogs)))
 	plan.conf = b.String()
+	if repris := reglagesRepris(plan.conf, enPlace); repris != "" {
+		plan.conf += "\n# Réglages posés à la main, repris de la configuration précédente.\n" + repris
+	}
 	return plan, nil
+}
+
+// sansDepuis : MIRADOR_JOURNAL ou MIRADOR_METRIQUES (oui, non) → propriété
+// SANSLOGS ou SANSMETRIQUES (0, 1 ; vide : rien de choisi).
+func sansDepuis(valeur string) string {
+	switch strings.Trim(valeur, `"'`) {
+	case "non":
+		return "1"
+	case "oui":
+		return "0"
+	}
+	return ""
+}
+
+// demande : propriété SANSLOGS ou SANSMETRIQUES posée (« 0 », « non » : non).
+func demande(v string) bool {
+	return v != "" && v != "0" && !strings.EqualFold(v, "non")
+}
+
+// reglagesRepris : réglages posés à la main dans agent.conf (MIRADOR_CHECKS=non…)
+// et que le MSI n'écrit pas : gardés quand il est relancé avec ses propriétés
+// (GPO), comme le font les scripts d'installation. Jamais un token ni un
+// jeton, ni une clé gérée ici par une propriété, ni une clé inconnue de cette
+// version (elle empêcherait le démarrage).
+func reglagesRepris(conf string, enPlace map[string]string) string {
+	var b strings.Builder
+	for _, k := range slices.Sorted(maps.Keys(enPlace)) {
+		if !formatCle.MatchString(k) || strings.Contains(k, "TOKEN") || strings.Contains(k, "JETON") ||
+			slices.Contains([]string{"MIRADOR_SITE", "MIRADOR_ENV", "MIRADOR_CA", "MIRADOR_PROXY", "MIRADOR_URL_METRIQUES", "MIRADOR_URL_LOGS"}, k) ||
+			strings.Contains(conf, "\n"+k+"=") {
+			continue
+		}
+		ligne := k + "=" + enPlace[k] + "\n"
+		if _, err := config.Lire(strings.NewReader(ligne)); err != nil && strings.Contains(err.Error(), "clé inconnue") {
+			continue
+		}
+		b.WriteString(ligne)
+	}
+	return b.String()
 }
 
 // ecrire : agent.conf, ca.pem et jeton (après la création des dossiers et de

@@ -37,13 +37,17 @@
 #                      à l'autre (MIRADOR_PROXY). Modifiable ensuite dans l'interface
 #   --sans-logs        ne pas envoyer les logs (/var/log/messages)
 #   --sans-metriques   ne pas envoyer les métriques de la machine
+#   --avec-logs, --avec-metriques
+#                      l'inverse : sans aucune de ces options, le choix fait à
+#                      l'installation est gardé quand le script est relancé
 #   --afficher-config  affiche la configuration et s'arrête
 #   --desinstaller     arrête et supprime mirador-agent
 #   --langue fr|en     langue des messages (défaut : selon LANG)
 #
 # Outils : ceux du système de base, plus curl (pkg install curl) pour
 # télécharger le binaire (fetch ne sait pas envoyer le jeton dans un en-tête).
-# Rejouable : un second passage reprend le token, le nom, le site et l'env.
+# Rejouable : un second passage reprend le token et les réglages en place, y
+# compris ceux ajoutés à la main dans agent.conf (ils sont cités).
 
 set -eu
 umask 022
@@ -56,7 +60,7 @@ BINAIRE_CIBLE=/usr/local/sbin/mirador-agent
 RCD=/usr/local/etc/rc.d/mirador_agent
 
 SERVEUR=""; JETON=""; TOKEN=""; NOM=""; SITE=""; ENV_=""; BINAIRE=""; SHA256=""
-CA=""; PROXY_SORTANT=""; LOGS=oui; METRIQUES=oui; MODE=installer; TELE=""
+CA=""; PROXY_SORTANT=""; LOGS=""; METRIQUES=""; MODE=installer; TELE=""
 
 # Langue : français si LC_ALL, LC_MESSAGES ou LANG commence par « fr ».
 LANGUE=en
@@ -88,6 +92,8 @@ while [ $# -gt 0 ]; do
     --proxy)           PROXY_SORTANT="${2:-}"; shift 2 ;;
     --sans-logs)       LOGS=non; shift ;;
     --sans-metriques)  METRIQUES=non; shift ;;
+    --avec-logs)       LOGS=oui; shift ;;
+    --avec-metriques)  METRIQUES=oui; shift ;;
     --afficher-config) MODE=afficher; shift ;;
     --desinstaller)    MODE=desinstaller; shift ;;
     --langue)          shift 2 ;;
@@ -137,7 +143,13 @@ if [ -r "$ETC/agent.conf" ]; then
   [ -n "$ENV_" ] || ENV_=$(lire MIRADOR_ENV)
   [ -n "$CA" ] || CA=$(lire MIRADOR_CA)
   [ -n "$PROXY_SORTANT" ] || PROXY_SORTANT=$(lire MIRADOR_PROXY)
+  # Choix déjà en place (bug n° 24 du 25/12 : relancer le script renvoyait
+  # les logs malgré --sans-logs).
+  [ -n "$LOGS" ] || LOGS=$(lire MIRADOR_JOURNAL)
+  [ -n "$METRIQUES" ] || METRIQUES=$(lire MIRADOR_METRIQUES)
 fi
+[ "$LOGS" = non ] || LOGS=oui
+[ "$METRIQUES" = non ] || METRIQUES=oui
 [ -n "$SERVEUR" ] || die "--serveur est obligatoire" "--serveur is required"
 printf '%s' "$SERVEUR" | grep -Eq '^https://[][A-Za-z0-9.:-]+(/[A-Za-z0-9._/-]*)?$' \
   || die "--serveur : adresse https:// attendue" "--serveur: an https:// address is expected"
@@ -276,7 +288,7 @@ elif [ -n "$JETON" ]; then
 fi
 
 # ---------------------------------------------------------------- configuration
-{
+config_agent_script() {
   echo "# $ETC/agent.conf — généré par mirador-agent-install-freebsd.sh"
   echo "# Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité)."
   echo "# Le token est dans $VARDB/token, jamais ici. Les autres réglages viennent"
@@ -292,13 +304,75 @@ fi
   echo "MIRADOR_FICHIER_JETON=$VARDB/jeton"
   echo "MIRADOR_METRIQUES=$METRIQUES"
   echo "MIRADOR_JOURNAL=$LOGS"
-} > "$ETC/agent.conf.tmp"
-chown root:"$UTILISATEUR" "$ETC/agent.conf.tmp"; chmod 0640 "$ETC/agent.conf.tmp"
-mv -f "$ETC/agent.conf.tmp" "$ETC/agent.conf"
+}
+# config_agent : la configuration de ce script, puis les réglages posés à la
+# main dans celle en place (REPRIS).
+config_agent() {
+  config_agent_script
+  if [ -n "$REPRIS" ]; then
+    printf '\n# Réglages posés à la main, repris de la configuration précédente.\n%s\n' "$REPRIS"
+  fi
+}
+
+# reglages_repris ANCIEN EXCLUES < NOUVELLE : réglages « MIRADOR_… » posés à la
+# main par l'administrateur dans la configuration ANCIEN et que la NOUVELLE
+# (celle de ce script) n'écrit pas : MIRADOR_CHECKS=non, MIRADOR_SONDES=non…
+# Avant, relancer le script les effaçait (bug n° 6 du 25/12). Une ligne par
+# réglage, la première s'il y en a deux ; jamais une clé d'EXCLUES, ni un
+# token ou un jeton.
+reglages_repris() {
+  if [ ! -r "$1" ]; then cat >/dev/null; return 0; fi # tout lire : « pipefail »
+  { cat; echo "= ancien ="; cat -- "$1"; } | awk -v exclues=" $2 " '
+    $0 == "= ancien =" { ancien = 1; next }
+    { sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, "") }
+    !/^MIRADOR_[A-Z0-9_]+[ \t]*=/ { next }
+    { cle = $0; sub(/[ \t]*=.*/, "", cle); valeur = $0; sub(/^[^=]*=[ \t]*/, "", valeur) }
+    !ancien { vues[cle] = 1; next }
+    cle in vues || cle ~ /TOKEN|JETON/ || index(exclues, " " cle " ") { next }
+    { vues[cle] = 1; print cle "=" valeur }
+  '
+}
+
+# noms_reglages REGLAGES : leurs noms sur une ligne, avec la valeur pour les
+# « oui » et « non » seulement (une autre valeur n'est jamais affichée).
+noms_reglages() {
+  printf '%s\n' "$1" | sed -E 's/^([A-Z0-9_]+)=(oui|non)$/\1:\2/; s/=.*//; s/:/=/' | tr '\n' ' ' | sed 's/ *$//'
+}
+
+# cle_inconnue MESSAGE : clé que ce binaire refuse, d'après son message (« clé
+# inconnue "MIRADOR_X" »), si elle vient des réglages repris ; vide sinon.
+cle_inconnue() {
+  inconnue=$(printf '%s\n' "$1" | sed -n 's/.*inconnue "\(MIRADOR_[A-Z0-9_]*\)".*/\1/p' | head -1)
+  if [ -n "$inconnue" ] && printf '%s\n' "$REPRIS" | grep -q "^$inconnue="; then echo "$inconnue"; fi
+}
+
+# Clés gérées ici autrement (options, ou adresses données par --serveur).
+REPRIS=$(config_agent_script | reglages_repris "$ETC/agent.conf" "MIRADOR_URL_METRIQUES MIRADOR_URL_LOGS MIRADOR_SITE MIRADOR_ENV MIRADOR_CA MIRADOR_PROXY")
 
 info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
-en_agent "$BINAIRE_CIBLE" -verifier -config "$ETC/agent.conf" \
-  || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
+# La nouvelle configuration ne remplace l'ancienne qu'une fois acceptée. Un
+# réglage repris que cette version ne connaît pas est retiré (et cité) : une
+# clé inconnue empêche le démarrage.
+while :; do
+  config_agent > "$ETC/agent.conf.tmp"
+  chown root:"$UTILISATEUR" "$ETC/agent.conf.tmp"; chmod 0640 "$ETC/agent.conf.tmp"
+  if sortie=$(en_agent "$BINAIRE_CIBLE" -verifier -config "$ETC/agent.conf.tmp" 2>&1); then
+    printf '%s\n' "$sortie"
+    break
+  fi
+  k=$(cle_inconnue "$sortie")
+  if [ -z "$k" ]; then
+    printf '%s\n' "$sortie" >&2
+    rm -f -- "$ETC/agent.conf.tmp"
+    die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
+  fi
+  REPRIS=$(printf '%s\n' "$REPRIS" | grep -v "^$k=" || true)
+  echo "$(m "ATTENTION : $k, inconnu de la version $VERSION, n'est pas repris." "WARNING: $k is unknown to version $VERSION and is not kept.")"
+done
+mv -f "$ETC/agent.conf.tmp" "$ETC/agent.conf"
+if [ -n "$REPRIS" ]; then
+  info "Réglages posés à la main, repris : $(noms_reglages "$REPRIS")" "Settings made by hand, kept: $(noms_reglages "$REPRIS")"
+fi
 
 # ---------------------------------------------------------------- service rc.d
 # daemon(8) : relance l'agent 10 s après un arrêt (-r -R 10), sous le compte

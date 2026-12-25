@@ -50,7 +50,8 @@
 #   --langue fr|en       langue des messages (défaut : français si la langue du
 #                        système est le français, anglais sinon)
 #
-# Rejouable : un second passage garde le token et le nom en place.
+# Rejouable : un second passage garde le token, le nom et les réglages en place,
+# y compris ceux ajoutés à la main dans collector.conf (ils sont cités).
 
 set -euo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -211,7 +212,16 @@ if [ -n "$JETON" ]; then
   echo "$JETON" | grep -Eq '^mirador_enrol_[A-Za-z0-9_-]{20,200}$' || die "jeton d'enrôlement illisible" "unreadable enrolment token"
 fi
 
+# config_collecteur : la configuration de ce script, puis les réglages posés à
+# la main dans celle en place (REPRIS, calculé plus bas).
 config_collecteur() {
+  config_collecteur_script
+  if [ -n "$REPRIS" ]; then
+    printf '\n# Réglages posés à la main, repris de la configuration précédente.\n%s\n' "$REPRIS"
+  fi
+}
+
+config_collecteur_script() {
   cat <<EOF
 # /etc/mirador-collector/collector.conf — généré par mirador-collector-install.sh
 # Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité).
@@ -230,6 +240,41 @@ MIRADOR_DOSSIER_BIN=$BIN_DIR
 MIRADOR_MAJ_AUTO=$MAJ_AUTO
 EOF
 }
+
+# reglages_repris ANCIEN EXCLUES < NOUVELLE : réglages « MIRADOR_… » posés à la
+# main par l'administrateur dans la configuration ANCIEN et que la NOUVELLE
+# (celle de ce script) n'écrit pas : MIRADOR_CHECKS=non, MIRADOR_SONDES=non…
+# Avant, relancer le script les effaçait (bug n° 6 du 25/12). Une ligne par
+# réglage, la première s'il y en a deux ; jamais une clé d'EXCLUES, ni un
+# token ou un jeton.
+reglages_repris() {
+  if [ ! -r "$1" ]; then cat >/dev/null; return 0; fi # tout lire : « pipefail »
+  { cat; echo "= ancien ="; cat -- "$1"; } | awk -v exclues=" $2 " '
+    $0 == "= ancien =" { ancien = 1; next }
+    { sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, "") }
+    !/^MIRADOR_[A-Z0-9_]+[ \t]*=/ { next }
+    { cle = $0; sub(/[ \t]*=.*/, "", cle); valeur = $0; sub(/^[^=]*=[ \t]*/, "", valeur) }
+    !ancien { vues[cle] = 1; next }
+    cle in vues || cle ~ /TOKEN|JETON/ || index(exclues, " " cle " ") { next }
+    { vues[cle] = 1; print cle "=" valeur }
+  '
+}
+
+# noms_reglages REGLAGES : leurs noms sur une ligne, avec la valeur pour les
+# « oui » et « non » seulement (une autre valeur n'est jamais affichée).
+noms_reglages() {
+  printf '%s\n' "$1" | sed -E 's/^([A-Z0-9_]+)=(oui|non)$/\1:\2/; s/=.*//; s/:/=/' | tr '\n' ' ' | sed 's/ *$//'
+}
+
+# cle_inconnue MESSAGE : clé que ce binaire refuse, d'après son message (« clé
+# inconnue "MIRADOR_X" »), si elle vient des réglages repris ; vide sinon.
+cle_inconnue() {
+  inconnue=$(printf '%s\n' "$1" | sed -n 's/.*inconnue "\(MIRADOR_[A-Z0-9_]*\)".*/\1/p' | head -1)
+  if [ -n "$inconnue" ] && printf '%s\n' "$REPRIS" | grep -q "^$inconnue="; then echo "$inconnue"; fi
+}
+
+# Clés gérées ici autrement (--ca, --proxy ; adresses données par --serveur).
+REPRIS=$(config_collecteur_script | reglages_repris "$ETC/collector.conf" "MIRADOR_URL_METRIQUES MIRADOR_URL_LOGS MIRADOR_CA MIRADOR_PROXY")
 
 unite_collecteur() {
   cat <<'EOF'
@@ -747,6 +792,10 @@ ecrire_collecteur() { # FICHIER MODE < contenu
 }
 
 info "Binaire $VERSION" "Binary $VERSION"
+# Mise à jour automatique encore à l'essai (10 min) : oubliée. Sinon le
+# collecteur, en la confirmant ou en l'annulant, reviendrait sur la version
+# posée ici (bug n° 8 du 25/12).
+runuser -u "$UTILISATEUR" -- rm -f -- "$BIN_DIR/essai.json"
 ecrire_collecteur "$BIN_DIR/mirador-collector-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible" "cannot copy the binary"
 runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
   sh "mirador-collector-$VERSION" "$BIN_DIR" || die "lien current impossible" "cannot create the current link"
@@ -808,16 +857,34 @@ fi
 
 # ---------------------------------------------------------------- configuration
 umask 027
-config_collecteur > "$ETC/collector.conf.tmp"
-chown root:"$UTILISATEUR" "$ETC/collector.conf.tmp"; chmod 0640 "$ETC/collector.conf.tmp"
-mv -f "$ETC/collector.conf.tmp" "$ETC/collector.conf"
-umask 022
 info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
 # Depuis la copie root du binaire ($ESSAI, à root), jamais bin/current : un
 # collecteur compromis pourrait réécrire ce dernier (SPEC § 181 (revue du
 # 10/12)). Même contenu.
-runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-collector" -verifier -config "$ETC/collector.conf" \
-  || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
+# La nouvelle configuration ne remplace l'ancienne qu'une fois acceptée. Un
+# réglage repris que cette version ne connaît pas est retiré (et cité) : une
+# clé inconnue empêche le démarrage.
+while :; do
+  config_collecteur > "$ETC/collector.conf.tmp"
+  chown root:"$UTILISATEUR" "$ETC/collector.conf.tmp"; chmod 0640 "$ETC/collector.conf.tmp"
+  if sortie=$(runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-collector" -verifier -config "$ETC/collector.conf.tmp" 2>&1); then
+    printf '%s\n' "$sortie"
+    break
+  fi
+  k=$(cle_inconnue "$sortie")
+  if [ -z "$k" ]; then
+    printf '%s\n' "$sortie" >&2
+    rm -f -- "$ETC/collector.conf.tmp"
+    die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
+  fi
+  REPRIS=$(printf '%s\n' "$REPRIS" | grep -v "^$k=" || true)
+  echo "$(m "ATTENTION : $k, inconnu de la version $VERSION, n'est pas repris." "WARNING: $k is unknown to version $VERSION and is not kept.")"
+done
+mv -f "$ETC/collector.conf.tmp" "$ETC/collector.conf"
+umask 022
+if [ -n "$REPRIS" ]; then
+  info "Réglages posés à la main, repris : $(noms_reglages "$REPRIS")" "Settings made by hand, kept: $(noms_reglages "$REPRIS")"
+fi
 
 # ---------------------------------------------------------------- unités systemd
 info "Unités systemd" "systemd units"

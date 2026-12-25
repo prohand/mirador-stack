@@ -346,6 +346,14 @@ jobs:
           if (-not (Select-String -Path $log -Pattern 'enr' -Quiet)) { throw 'journal de l''agent sans tentative d''enrôlement' }
           icacls (Join-Path $env:ProgramData 'mirador-agent')
           icacls (Join-Path $env:ProgramData 'mirador-agent\donnees')
+          # Script relancé sans options (revue du 25/12) : choix et réglages
+          # posés à la main gardés, clé inconnue retirée.
+          (Get-Content $conf) -replace '^MIRADOR_JOURNAL=.*', 'MIRADOR_JOURNAL=non' | Set-Content $conf
+          Add-Content $conf "MIRADOR_CHECKS=non`nMIRADOR_CLE_FUTURE=x"
+          ./deploy/agent/mirador-agent-install.ps1 -Serveur https://127.0.0.1:9 -Jeton mirador_enrol_ci_0123456789abcdef -Binaire ./mirador-agent.exe
+          if ($LASTEXITCODE -ne 0) { throw 'second passage en échec' }
+          $c = Get-Content $conf
+          if ($c -notcontains 'MIRADOR_CHECKS=non' -or $c -notcontains 'MIRADOR_JOURNAL=non' -or $c -notcontains 'MIRADOR_NOM=ci-windows' -or ($c -match 'CLE_FUTURE')) { throw "réglages perdus : $c" }
           ./deploy/agent/mirador-agent-install.ps1 -Desinstaller -Purger
           if ($LASTEXITCODE -ne 0) { throw 'désinstallation en échec' }
           if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }

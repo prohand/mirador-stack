@@ -46,6 +46,9 @@ Options : `--nom`, `--site`, `--env`, `--sans-logs`, `--sans-metriques`,
 [agents.md](agents.md#proxy)), `--binaire FICHIER` (installer un fichier
 déjà téléchargé), `--sha256 EMPREINTE` (refuser un binaire d'une autre
 empreinte), `--afficher-config`, `--desinstaller`, `--langue fr|en`.
+Relancer le script garde les choix en place (`--avec-logs`,
+`--avec-metriques` pour revenir en arrière) et les réglages ajoutés à la main
+dans `agent.conf`.
 
 ## Service
 
