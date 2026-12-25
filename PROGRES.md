@@ -4812,6 +4812,27 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À mettre à jour : serveur, puis agents (tâches et sudo) et collecteur (HTTPS des sondes qu'il fait).
 - À faire par l'utilisateur : écrire ses adresses publiques dans « Vu d'Internet ».
 
+## Cybersécurité : comptes oubliés, listes noires, faux mails, HSTS (SPEC § 371 à 374) **[À valider]**
+
+- Quatre contrôles de plus dans « À traiter » ; détail des listes et des domaines dans « Vu d'Internet ».
+- **Mesures** : une vingtaine de questions DNS par adresse ou domaine et par jour ; rien de mesurable
+  sur les agents (même lecture que le § 366).
+- À mettre à jour : serveur, agents (comptes) et collecteur (HSTS des sondes qu'il fait).
+- À faire par l'utilisateur : écrire ses domaines dans « Vu d'Internet ».
+
+## Messagerie : serveur mailcow (SPEC § 375) **[À valider]**
+
+- Messages, file d'attente, quarantaine, blocages, boîtes, quatre alertes. Lecture seule, par l'API.
+- **Mesures** : 3,4 ms et 0,36 Mo par minute ; première lecture 0,44 s ; 76 Mo de disque pour
+  200 000 messages (plafond) ; page en 9 ms sur un jour, 130 ms sur 30 jours pleins.
+- Dans les objectifs : aucune solution à chercher.
+- Pas essayé sur un vrai mailcow : à vérifier par l'utilisateur après la mise à jour.
+- À faire par l'utilisateur : clé d'API en lecture seule dans mailcow, puis Messagerie › Réglages.
+
+## Apparence « Encre » (SPEC § 376) **[À valider]**
+
+- Huitième apparence, dans l'allure de mailcow Logs Viewer. Aucun coût ; serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

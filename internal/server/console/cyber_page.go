@@ -113,6 +113,7 @@ type donneesCyber struct {
 	ListeActive bool // liste de blocage activée
 	Chrono      donneesChrono
 	Internet    vueInternet
+	Mails       vueMails
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -199,7 +200,9 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter(c.portsInternetCyber(ctx)...)
 	ajouter(c.sudoCyber(ctx, t)...)
 	ajouter(c.supportCyber(ctx, t)...)
-	ajouter(c.redemarrageCyber(ctx, t), c.tlsCyber(ctx, t))
+	ajouter(c.redemarrageCyber(ctx, t), c.tlsCyber(ctx, t), c.listesNoiresCyber(ctx))
+	ajouter(c.domainesMailCyber(ctx)...)
+	ajouter(c.comptesOubliesCyber(ctx, t), c.hstsCyber(ctx, t))
 	ajouter(c.inactifsCyber(ctx))
 	slices.SortStableFunc(d.Groupes, func(a, b groupeCyber) int { return cmp.Compare(rangCyber(a.Gravite), rangCyber(b.Gravite)) })
 	if d.NbPoints > 0 {
@@ -244,7 +247,7 @@ func (c *Console) pageCyber(q *req) {
 			c.journal.Warn("cybersécurité : connexions ratées", "erreur", err)
 		}
 	case "internet":
-		d.Internet = c.vueInternet(q)
+		d.Internet, d.Mails = c.vueInternet(q), c.vueMails(ctx)
 	case "chronologie":
 		d.Chrono = c.chronoCyber(q)
 	case "changements":
@@ -259,7 +262,7 @@ func (c *Console) pageCyber(q *req) {
 func rangCyber(g string) int { return slices.Index([]string{"erreur", "attention", "info"}, g) }
 
 // alertesCyber : alertes actives du groupe « securite », et pare-feu ouvert.
-// Celle des failles exploitées a son propre bloc.
+// Failles exploitées et listes noires ont leur propre bloc.
 func (c *Console) alertesCyber() []groupeCyber {
 	if c.opt.Alertes == nil {
 		return nil
@@ -276,7 +279,7 @@ func (c *Console) alertesCyber() []groupeCyber {
 	graves := groupeCyber{Gravite: "erreur", Titre: "Alertes de sécurité critiques", Aide: aide}
 	autres := groupeCyber{Gravite: "attention", Titre: "Alertes de sécurité", Aide: aide}
 	for _, a := range c.opt.Alertes.EnCours() {
-		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" ||
+		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" || a.Regle == "AdresseSurListeNoire" ||
 			(groupes[a.Regle] != "securite" && !strings.HasPrefix(a.Regle, "ParefeuInput")) {
 			continue
 		}
@@ -466,6 +469,9 @@ func (c *Console) postCyber(q *req) {
 	const vers = "/cybersecurity"
 	if a := f.texte("action"); a == "internet" || a == "tester" {
 		c.postInternet(q, a)
+		return
+	} else if a == "domaines" {
+		c.postDomaines(q)
 		return
 	}
 	cle := f.texte("cle")

@@ -62,3 +62,32 @@ func TestTLSAncien(t *testing.T) {
 		t.Errorf("%d essais", n)
 	}
 }
+
+func TestHSTS(t *testing.T) {
+	for v, voulu := range map[string]bool{"": false, "max-age=31536000; includeSubDomains": true, `includeSubDomains; Max-Age="300"`: true,
+		"max-age=0": false, "max-age=x": false, "preload": false} {
+		if aHSTS(v) != voulu {
+			t.Errorf("%q : %v", v, !voulu)
+		}
+	}
+	final := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer final.Close()
+	// L'en-tête du site sondé compte, pas celui du site où il renvoie.
+	site := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=300")
+		http.Redirect(w, r, final.URL, http.StatusFound)
+	}))
+	defer site.Close()
+	clair := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer clair.Close()
+	for cible, voulu := range map[string]string{site.URL: "1", final.URL: "0", clair.URL: "absent"} {
+		s := Sonde{Nom: "x", Type: HTTP, Cible: cible, NonVerifie: true}
+		got := "absent"
+		if v, ok := Valeurs(s, Essayer(t.Context(), s, Options{}))["mirador_sonde_hsts"]; ok {
+			got = map[float64]string{0: "0", 1: "1"}[v]
+		}
+		if got != voulu {
+			t.Errorf("%s : %s, voulu %s", cible, got, voulu)
+		}
+	}
+}

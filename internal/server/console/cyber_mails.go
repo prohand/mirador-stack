@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/net/publicsuffix"
+
+	"mirador-stack/internal/server/dnspublic"
+	"mirador-stack/internal/server/flotte"
+)
+
+// Suite de la page « Cybersécurité » : comptes administrateurs oubliés (SPEC
+// § 371), adresses sur une liste noire (§ 372), domaines protégés contre les
+// faux mails (§ 373), sites sans HSTS (§ 374).
+
+const (
+	oubliApres = 90 * 24 * time.Hour
+	// ssh_habitudes garde 60 jours : « pas vu » ne se dit qu'avec un recul
+	// presque complet.
+	reculHabitudes = 50
+)
+
+// comptesOubliesCyber : comptes administrateurs dont personne ne se sert.
+func (c *Console) comptesOubliesCyber(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Comptes administrateurs pas utilisés depuis trois mois",
+		Aide: "Un compte oublié est une porte de plus. S'il ne sert plus : « sudo usermod -L -e 1 COMPTE » le bloque (« -U -e \"\" » pour revenir en arrière). Compte d'un programme ou de secours : « C'est voulu »."}
+	vus, recul := c.habitudesSSH(ctx, t)
+	for _, e := range c.lireCyber(ctx, "comptes oubliés", `max by (instance, compte) (last_over_time(mirador_compte_admin_connexion_timestamp_seconds[1h]))`, t) {
+		m, compte := e.Etiquettes.Get("instance"), e.Etiquettes.Get("compte")
+		if m == "" || compte == "" || vus[m+"\x00"+compte] {
+			continue
+		}
+		l := ligneCyber{Machine: m, Objet: compte, Lien: lienMachine(m), Voir: "Voir la machine", Cle: coupeCle("oubli|" + m + "|" + compte), ClePartout: coupeCle("oubli*|" + compte)}
+		switch v := e.Valeur; {
+		case v > 0:
+			le := time.Unix(int64(v), 0)
+			if t.Sub(le) < oubliApres {
+				continue
+			}
+			l.Raisons = []raisonCyber{{"dernière connexion", le.In(fuseau.Load()).Format("02/01/2006")}}
+		case v == 0:
+			l.Raisons = []raisonCyber{{Texte: "jamais connecté"}}
+		case recul[m] >= reculHabitudes: // système sans lastlog
+			l.Raisons = []raisonCyber{{Texte: "aucune connexion SSH vue depuis deux mois"}}
+		default:
+			continue
+		}
+		g.Lignes = append(g.Lignes, l)
+	}
+	return g
+}
+
+// habitudesSSH : comptes vus par SSH ces 60 derniers jours, et depuis combien
+// de jours chaque machine est suivie.
+func (c *Console) habitudesSSH(ctx context.Context, t time.Time) (vus map[string]bool, recul map[string]int) {
+	vus, recul = map[string]bool{}, map[string]int{}
+	rows, err := c.db.QueryContext(ctx, `SELECT machine, compte, min(jour) FROM ssh_habitudes GROUP BY machine, compte`)
+	if err != nil {
+		c.journal.Warn("cybersécurité : habitudes SSH", "erreur", err)
+		return vus, recul
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m, compte string
+		var jour int
+		if err := rows.Scan(&m, &compte, &jour); err != nil {
+			c.journal.Warn("cybersécurité : habitudes SSH", "erreur", err)
+			break
+		}
+		vus[m+"\x00"+compte] = true
+		d := time.Date(jour/10000, time.Month(jour/100%100), jour%100, 0, 0, 0, 0, time.UTC)
+		recul[m] = max(recul[m], int(t.Sub(d)/(24*time.Hour)))
+	}
+	if err := rows.Err(); err != nil {
+		c.journal.Warn("cybersécurité : habitudes SSH", "erreur", err)
+	}
+	return vus, recul
+}
+
+func (c *Console) lireDNSPublic(ctx context.Context) dnspublic.Resultats {
+	r, err := dnspublic.Lire(ctx, c.db)
+	if err != nil {
+		c.journal.Warn("DNS public", "erreur", err)
+	}
+	return r
+}
+
+// listesNoiresCyber : vos adresses sur une liste noire du mail, ou dans les
+// listes d'adresses malveillantes déjà téléchargées (SPEC § 356).
+func (c *Console) listesNoiresCyber(ctx context.Context) groupeCyber {
+	g := groupeCyber{Gravite: "attention", Titre: "Vos adresses sur une liste noire",
+		Aide: "Souvent le signe d'une machine piratée ou d'une boîte mail volée qui envoie du spam. Trouver la cause d'abord, puis demander le retrait sur le site de la liste : onglet Vu d'Internet."}
+	r := c.lireDNSPublic(ctx)
+	noms := c.machinesParAdresse(ctx)
+	toutes := map[string]bool{}
+	for a := range r.Adresses {
+		toutes[a] = true
+	}
+	for a := range noms {
+		toutes[a] = true
+	}
+	for a := range toutes {
+		l := ligneCyber{Objet: a, Lien: cheminInternet, Voir: "Voir les listes"}
+		if n := noms[a]; len(n) > 0 {
+			l.Machine = n[0]
+		}
+		var listes []string
+		for _, p := range r.Adresses[a].Listes {
+			listes = append(listes, p.Nom)
+		}
+		if ip, err := netip.ParseAddr(a); err == nil && !flotte.AdresseLocale(ip) {
+			if connues, _ := c.opt.Malveillants.Chercher(ip); len(connues) > 0 {
+				listes = append(listes, connues...)
+				if len(r.Adresses[a].Listes) == 0 {
+					l.Lien, l.Voir = "/address?ip="+url.QueryEscape(a), "Voir l'adresse"
+				}
+			}
+		}
+		if len(listes) == 0 {
+			continue
+		}
+		l.Texte = strings.Join(listes, ", ")
+		l.Cle = coupeCle("listee|" + a + "|" + l.Texte) // une liste de plus : à revoir
+		g.Lignes = append(g.Lignes, l)
+	}
+	return g
+}
+
+// domainesMailCyber : domaines qu'un tiers peut imiter par mail.
+func (c *Console) domainesMailCyber(ctx context.Context) []groupeCyber {
+	graves := groupeCyber{Gravite: "erreur", Titre: "Mails : protection d'un domaine cassée",
+		Aide: "« +all » laisse n'importe qui écrire en votre nom ; une clé DKIM différente fait refuser vos propres mails. Détail et correction : onglet Vu d'Internet."}
+	faibles := groupeCyber{Gravite: "attention", Titre: "Domaines faciles à imiter par mail",
+		Aide: "SPF, DKIM et DMARC disent aux autres serveurs quels mails viennent vraiment de vous. Ce sont des lignes TXT à ajouter dans le DNS. Détail : onglet Vu d'Internet."}
+	for d, x := range c.lireDNSPublic(ctx).Domaines {
+		gravite, l := x.Faibles()
+		if gravite == "" {
+			continue
+		}
+		p := ligneCyber{Objet: d, Texte: strings.Join(l, ", "), Lien: cheminInternet + "#mails", Voir: "Voir le domaine", Cle: coupeCle("mail|" + d + "|" + strings.Join(l, ","))}
+		if gravite == dnspublic.Erreur {
+			p.Cle = coupeCle("mail!|" + d + "|" + strings.Join(l, ","))
+			graves.Lignes = append(graves.Lignes, p)
+		} else {
+			faibles.Lignes = append(faibles.Lignes, p)
+		}
+	}
+	return []groupeCyber{graves, faibles}
+}
+
+// hstsCyber : sites des sondes HTTPS qui n'imposent pas le HTTPS.
+func (c *Console) hstsCyber(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Sites qui n'imposent pas le HTTPS (HSTS)",
+		Aide: "Sans cet en-tête, un navigateur peut encore être dévié vers une copie en HTTP. À ajouter sur le serveur web, une fois sûr que tout le site marche en HTTPS : « Strict-Transport-Security: max-age=31536000 »."}
+	es, err := c.instant(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_hsts[`+fenetreSondes+`])) == 0`, t)
+	if err != nil {
+		c.journal.Warn("cybersécurité : HSTS", "erreur", err)
+	}
+	for _, e := range es {
+		nom := e.Etiquettes.Get("sonde")
+		l := ligneCyber{Cle: coupeCle("hsts|" + nom), Objet: nom, Lien: "/probes/" + url.PathEscape(nom), Voir: "Voir la sonde"}
+		if u, err := url.Parse(e.Etiquettes.Get("cible")); err == nil {
+			l.Texte = u.Host
+		}
+		g.Lignes = append(g.Lignes, l)
+	}
+	return g
+}
+
+// --- Onglet « Vu d'Internet » -------------------------------------------------
+
+type vueMails struct {
+	Possible  bool
+	Texte     string // domaines écrits
+	Domaines  []domaineMail
+	Proposes  []string // domaines des sondes, pas encore vérifiés
+	Le        int64
+	Muettes   []string
+	NbListes  int
+	DeMailcow bool // au moins un domaine vient de mailcow
+}
+
+func (c *Console) vueMails(ctx context.Context) vueMails {
+	v := vueMails{Possible: c.opt.DNSPublic != nil, NbListes: len(dnspublic.ListesNoires)}
+	if !v.Possible {
+		return v
+	}
+	ecrits, err := dnspublic.LireDomaines(ctx, c.db)
+	if err != nil {
+		c.journal.Warn("domaines", "erreur", err)
+	}
+	v.Texte = strings.Join(ecrits, "\n")
+	r := c.lireDNSPublic(ctx)
+	v.Le, v.Muettes = r.Le, r.Muettes
+	tous, _, err := c.opt.DNSPublic.Domaines(ctx)
+	if err != nil {
+		c.journal.Warn("domaines", "erreur", err)
+	}
+	for _, d := range tous {
+		x, connu := r.Domaines[d]
+		v.Domaines = append(v.Domaines, domaineMail{d, x, connu})
+		v.DeMailcow = v.DeMailcow || !slices.Contains(ecrits, d)
+	}
+	sondes, err := flotte.LireSondes(ctx, c.db)
+	if err != nil {
+		c.journal.Warn("domaines des sondes", "erreur", err)
+	}
+	for _, s := range sondes {
+		u, err := url.Parse(s.Cible)
+		if err != nil || u.Host == "" {
+			continue
+		}
+		if d, err := publicsuffix.EffectiveTLDPlusOne(strings.ToLower(u.Hostname())); err == nil && !slices.Contains(tous, d) && !slices.Contains(v.Proposes, d) {
+			if ok, err := dnspublic.Valider([]string{d}); err == nil && len(ok) == 1 {
+				v.Proposes = append(v.Proposes, d)
+			}
+		}
+	}
+	slices.Sort(v.Proposes)
+	v.Proposes = v.Proposes[:min(len(v.Proposes), 30)]
+	return v
+}
+
+// postDomaines : domaines à vérifier.
+func (c *Console) postDomaines(q *req) {
+	const vers = cheminInternet + "#mails"
+	if c.opt.DNSPublic == nil {
+		c.retour(q, cheminInternet, errors.New("action inconnue"), "")
+		return
+	}
+	mots := strings.FieldsFunc(champs{q}.texte("domaines"), func(r rune) bool { return strings.ContainsRune(" ,;\t\r\n", r) })
+	l, err := dnspublic.Valider(append(mots, q.r.PostForm["propose"]...))
+	if err == nil {
+		var brut []byte
+		if brut, err = json.Marshal(l); err == nil {
+			err = c.ecrireReglageAudite(q.r.Context(), dnspublic.CleReglage(), string(brut), "domaines_mail", strings.Join(l, ", "), q)
+		}
+	}
+	if err == nil {
+		c.opt.DNSPublic.Demander()
+		c.oublierCompteurCyber()
+	}
+	ok := "domaines enregistrés : première vérification dans une minute environ"
+	if len(l) == 0 {
+		ok = "plus aucun domaine écrit ici"
+	}
+	c.retour(q, vers, err, ok)
+}

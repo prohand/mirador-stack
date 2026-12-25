@@ -78,6 +78,7 @@ func TestDemoInterface(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Arreter()
+	mailDemo(t, s)
 	fluxDemo(t, s)
 	ctx, now := context.Background(), time.Now()
 	machines := []string{"srv-test", "pve1", "vps-web", "nas-backup", "vm-docker"}
@@ -710,7 +711,7 @@ func TestDemoInterface(t *testing.T) {
 		}{{"Home Assistant", 0.035 + float64(k%7)/1000}, {"DNS interne", 0.002 + float64(k%3)/1000}} {
 			vals := map[string]float64{"mirador_sonde_succes": 1, "mirador_sonde_duree_secondes": x.duree, "mirador_sonde_lente": 0, "mirador_sonde_code_http": 200}
 			if x.nom == "Home Assistant" {
-				vals["mirador_sonde_tls_ancien"] = 1
+				vals["mirador_sonde_tls_ancien"], vals["mirador_sonde_hsts"] = 1, 0
 				vals["mirador_sonde_certificat_fin_timestamp_seconds"] = float64(now.Add(62*24*time.Hour + time.Hour).Unix())
 			}
 			for nom, v := range vals {
@@ -794,6 +795,7 @@ func TestDemoInterface(t *testing.T) {
 	ajout("vps-web", "mirador_taches_systeme_lues")
 	ajout("vps-web", "mirador_sudo_sans_mot_de_passe", "compte", "debian", "tout", "true", "commandes", "0")
 	ajout("pve1", "mirador_sudo_sans_mot_de_passe", "compte", "debian", "tout", "true", "commandes", "0")
+	ajout("vps-web", "mirador_compte_admin_connexion_timestamp_seconds", "compte", "ancien-prestataire")
 	ajout("vm-docker", "mirador_sudo_sans_mot_de_passe", "compte", "sauvegarde", "tout", "false", "commandes", "2")
 	_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES ('vps-web', ?, 'tache', 'Tâche ou service ajouté : /etc/cron.d/nettoyage')`, now.Add(-5*time.Hour).Unix())
 	_, _ = s.db.Exec(`UPDATE machines SET derniere_ip = '203.0.113.20' WHERE nom = 'vm-docker'`)

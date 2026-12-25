@@ -33,6 +33,8 @@ import (
 //	mirador_sshd_info{root,mot_de_passe,mot_de_passe_vide} (SPEC § 346 et 347)
 //	mirador_tache_systeme{fichier,empreinte}, mirador_taches_systeme_lues,
 //	mirador_sudo_sans_mot_de_passe{compte,tout,commandes} (SPEC § 366 et 368)
+//	mirador_compte_admin_connexion_timestamp_seconds{compte} (SPEC § 371 ;
+//	0 : jamais connecté, -1 : le système ne le garde pas)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -155,6 +157,9 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 		for _, x := range s.SudoSansMdp {
 			b.Add("mirador_sudo_sans_mot_de_passe", 1, metrics.L("compte", x.Qui), metrics.L("tout", strconv.FormatBool(x.Tout)),
 				metrics.L("commandes", strconv.Itoa(x.Commandes)))
+		}
+		for _, x := range s.ComptesAdmin {
+			b.Add("mirador_compte_admin_connexion_timestamp_seconds", float64(x.Derniere), metrics.L("compte", x.Nom))
 		}
 		if len(s.SSHD) > 0 {
 			b.Add("mirador_sshd_info", 1, metrics.L("root", s.SSHD["root"]), metrics.L("mot_de_passe", s.SSHD["mot_de_passe"]),

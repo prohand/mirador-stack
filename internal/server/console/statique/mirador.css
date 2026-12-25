@@ -5602,10 +5602,10 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
    apparences, couleurs en variables, aucune police à télécharger.
    Les deux blocs de nuit (système, forcé) restent identiques (testé).
    ========================================================================= */
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur { background: var(--app-cpt-fe); color: var(--app-cpt-e); }
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur.attention { background: var(--app-cpt-fa); color: var(--app-cpt-a); }
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur.info { background: var(--app-cpt-fi); color: var(--app-cpt-i); }
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .barre nav a.actif { color: var(--menu-texte); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur { background: var(--app-cpt-fe); color: var(--app-cpt-e); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur.attention { background: var(--app-cpt-fa); color: var(--app-cpt-a); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur.info { background: var(--app-cpt-fi); color: var(--app-cpt-i); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .barre nav a.actif { color: var(--menu-texte); }
 
 /* --- Boréal : gris-bleu doux, bleu glacier, peu de traits --- */
 :root[data-apparence="boreal"] {
@@ -5780,6 +5780,56 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   :root[data-apparence="prune"] .nav-bas { background: #3A1D4A; border-color: #5A3570; }
   :root[data-apparence="prune"] .nav-bas a, :root[data-apparence="prune"] .nav-bas button { color: #DCCBE6; }
   :root[data-apparence="prune"] .nav-bas a.actif, :root[data-apparence="prune"] .nav-bas button.actif { background: #7A3E9D; color: #FFFFFF; }
+}
+
+/* --- Encre (SPEC § 376) : blanc et noir teinté de vert, cartes sans bord, page active en
+   noir. Allure de mailcow Logs Viewer (couleurs seulement, aucun code repris). --- */
+:root[data-apparence="encre"] {
+  --fond: #FFFFFF; --carte: #F4F6F5; --survol: #E9EDEB; --entete-table: #F4F6F5; --texte: #111814; --doux: #3F4A45; --pale: #5A645F;
+  --bord: #DCE2DF; --bord-doux: #E3E7E5; --bord-carte: transparent; --champ: #FFFFFF; --bord-champ: #BFC8C4; --bord-saisie: #75807B;
+  --accent: #111814; --accent-texte: #1F5FBF; --accent-fond: #E3E9E6; --sur-accent: #FFFFFF; --sur-erreur: #FFFFFF;
+  --ok: #0E6B34; --ok-fond: #DDEFE4; --attention: #7F5100; --attention-fond: #F7EBD3; --attention-trait: #C98200; --erreur: #B02718; --erreur-fond: #F8E1DE; --info: #1B54A9; --info-fond: #DFE9F7;
+  --ombre-texte: #7F5100; --ombre-fond: #F7EBD3; --ombre-bord: #F7EBD3;
+  --menu: #FFFFFF; --menu-bord: #E3E7E5; --menu-champ: #F4F6F5; --menu-texte: #111814; --menu-doux: #3F4A45; --menu-pale: #5A645F; --menu-actif: #E3E9E6; --menu-seg: #E3E9E6;
+  --app-cpt-fe: #F8E1DE; --app-cpt-e: #A02214; --app-cpt-fa: #F7EBD3; --app-cpt-a: #7F5100; --app-cpt-fi: #DFE9F7; --app-cpt-i: #1B54A9;
+  --rayon: 12px; --relief-menu: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="encre"]:not([data-theme="clair"]) {
+    --fond: #0E1110; --carte: #171B19; --survol: #212725; --entete-table: #171B19; --texte: #F2F5F3; --doux: #C3CBC7; --pale: #97A29C;
+    --bord: #262C29; --bord-doux: #262C29; --bord-carte: transparent; --champ: #0E1110; --bord-champ: #3F4844; --bord-saisie: #78837D;
+    --accent: #F2F5F3; --accent-texte: #7DB3FF; --accent-fond: #232A27; --sur-accent: #0E1110; --sur-erreur: #0E1110;
+    --ok: #5AD892; --ok-fond: #173425; --attention: #F0B03F; --attention-fond: #372C16; --attention-trait: #F0B03F; --erreur: #FF8A82; --erreur-fond: #40201F; --info: #8FBEFF; --info-fond: #1C2B40;
+    --ombre-texte: #F0B03F; --ombre-fond: #372C16; --ombre-bord: #372C16;
+    --menu: #0E1110; --menu-bord: #262C29; --menu-champ: #171B19; --menu-texte: #F2F5F3; --menu-doux: #C3CBC7; --menu-pale: #97A29C; --menu-actif: #2B322F; --menu-seg: #2B322F;
+    --app-cpt-fe: #40201F; --app-cpt-e: #FF9F98; --app-cpt-fa: #372C16; --app-cpt-a: #F7C873; --app-cpt-fi: #1C2B40; --app-cpt-i: #B3D3FF;
+    --c-rose: #F07FB0; --c-violet: #C4B5FD; --lg-pale: #97A29C;
+  }
+}
+:root[data-apparence="encre"][data-theme="sombre"] {
+    --fond: #0E1110; --carte: #171B19; --survol: #212725; --entete-table: #171B19; --texte: #F2F5F3; --doux: #C3CBC7; --pale: #97A29C;
+    --bord: #262C29; --bord-doux: #262C29; --bord-carte: transparent; --champ: #0E1110; --bord-champ: #3F4844; --bord-saisie: #78837D;
+    --accent: #F2F5F3; --accent-texte: #7DB3FF; --accent-fond: #232A27; --sur-accent: #0E1110; --sur-erreur: #0E1110;
+    --ok: #5AD892; --ok-fond: #173425; --attention: #F0B03F; --attention-fond: #372C16; --attention-trait: #F0B03F; --erreur: #FF8A82; --erreur-fond: #40201F; --info: #8FBEFF; --info-fond: #1C2B40;
+    --ombre-texte: #F0B03F; --ombre-fond: #372C16; --ombre-bord: #372C16;
+    --menu: #0E1110; --menu-bord: #262C29; --menu-champ: #171B19; --menu-texte: #F2F5F3; --menu-doux: #C3CBC7; --menu-pale: #97A29C; --menu-actif: #2B322F; --menu-seg: #2B322F;
+    --app-cpt-fe: #40201F; --app-cpt-e: #FF9F98; --app-cpt-fa: #372C16; --app-cpt-a: #F7C873; --app-cpt-fi: #1C2B40; --app-cpt-i: #B3D3FF;
+    --c-rose: #F07FB0; --c-violet: #C4B5FD; --lg-pale: #97A29C;
+}
+:root[data-apparence="encre"] h1 { font-weight: 800; letter-spacing: -.035em; }
+:root[data-apparence="encre"] .barre nav a { border-radius: 8px; }
+:root[data-apparence="encre"] .barre nav a.actif { background: var(--accent); color: var(--sur-accent); font-weight: 650; }
+:root[data-apparence="encre"] .barre nav a.actif .icone { color: inherit; }
+:root[data-apparence="encre"] .barre .logo rect { fill: var(--accent); }
+:root[data-apparence="encre"] .barre .logo path { stroke: var(--sur-accent); }
+:root[data-apparence="encre"] .avatar { background: var(--accent); color: var(--sur-accent); }
+:root[data-apparence="encre"] :is(button, a.bouton, summary.bouton):not(.puce) { border-radius: 8px; }
+:root[data-apparence="encre"] .pastille { border-radius: 6px; font-weight: 650; }
+:root[data-apparence="encre"] :is(.carte, .kpi, .tuile, a.case-etat, .tuile-machine) { box-shadow: none; }
+@media (max-width: 640px) {
+  :root[data-apparence="encre"] .nav-bas { background: var(--fond); border-color: var(--bord); }
+  :root[data-apparence="encre"] .nav-bas a, :root[data-apparence="encre"] .nav-bas button { color: var(--doux); }
+  :root[data-apparence="encre"] .nav-bas a.actif, :root[data-apparence="encre"] .nav-bas button.actif { background: var(--accent); color: var(--sur-accent); }
 }
 
 /* --- Tablette, téléphone couché, contraste élevé (SPEC § 294) ------------------------ */
@@ -6033,3 +6083,22 @@ form:has(> .alog-champs) { max-width: none; }
   .frise .ev b { margin: 0 4px 0 8px; }
 }
 @media (min-width: 641px) and (max-width: 767px) { .table-dispo .budget { display: none; } main .table-dispo .barres-jours:not(.serrees) i { width: 2px; } } /* le tableau tient dans la page */
+
+/* --- Messagerie (SPEC § 375) ------------------------------------------------------------- */
+.mail-histo { cursor: default; }
+@media print { /* couleurs de jour, même imprimé la nuit */
+  :root:root:root:root .logs-histo .h-autre { fill: #AFC4F7; }
+  :root:root:root:root .texte-ok { color: var(--ok); }
+}
+.mail-etapes { margin: 0 0 12px; padding-left: 22px; line-height: 1.6; }
+#ml-q { width: 30ch; max-width: 100%; }
+.tableau-mail td:first-child { white-space: nowrap; }
+@media (min-width: 641px) { .cases-mail .tuile small { display: block; } .cases-mail .tuile small::first-letter { text-transform: uppercase; } }
+@media (min-width: 641px) and (max-width: 899px) { .tableau-mail td.mail-adresse { min-width: 0; word-break: break-all; } }
+.mail-adresse, .mail-sujet { overflow-wrap: anywhere; }
+.mail-fiche { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0 0 12px; }
+.mail-fiche dt { color: var(--pale); }
+.mail-fiche dd { margin: 0; overflow-wrap: anywhere; }
+.mail-symboles { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 8px; padding: 0; list-style: none; }
+@media (min-width: 1200px) { .tableau-mail .mail-sujet { max-width: 420px; } }
+@media (max-width: 640px) { .mail-fiche { grid-template-columns: minmax(0, 1fr); gap: 0; } .mail-fiche dd { margin: 0 0 8px; } }

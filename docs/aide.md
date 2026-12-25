@@ -167,7 +167,22 @@ section de cette page.
   `https://www.cisa.gov` en sortie.
   Indicatif : la mise à jour reste à faire.
 
-<a id="unifi"></a>
+<a id="mailcow"></a>
+## Messagerie (mailcow)
+
+- **Dans mailcow** : Système › Configuration › Accès › API, bloc « Accès en lecture seule ».
+  Écrire l'adresse IP publique du serveur mirador dans les IP autorisées, activer, copier la clé.
+- **Dans mirador** : Réglages › Fonctions › Messagerie (mailcow) : adresse `https://…` et clé.
+  « Tester et enregistrer » essaie tout de suite.
+- **« mailcow refuse la clé »** : clé de lecture seule bien copiée ? Adresse du serveur mirador dans la
+  liste (IPv4 et IPv6 si le serveur a les deux) ?
+- **Messages en double ou sans sujet** : ils n'ont pas de Message-ID. Dans mailcow,
+  `always_add_missing_headers = yes` dans `data/conf/postfix/extra.cf`, puis redémarrer Postfix.
+- **Lecture seule** : libérer un mail, vider la file ou débloquer une adresse se fait dans mailcow.
+- **Gardé** : adresses, sujet (facultatif), taille, score, réponses ; 7 jours, 30 au plus. Jamais le
+  contenu.
+- **Alertes** : beaucoup d'envois (boîte peut-être volée), mails en attente, boîte pleine, mailcow muet.
+
 ## Cybersécurité
 
 - **Page** : menu › Cybersécurité (administrateurs), en sept onglets. « À traiter » : le plus
@@ -181,6 +196,12 @@ section de cette page.
 - **sudo sans mot de passe** : règles `NOPASSWD`. Seul le nom du compte est envoyé.
 - **HTTPS trop ancien** : sites des sondes qui acceptent encore TLS 1.0 ou 1.1, testés une fois
   par jour.
+- **Comptes oubliés** : comptes administrateurs sans connexion depuis 90 jours. Pour en bloquer un :
+  `sudo usermod -L -e 1 COMPTE` ; pour revenir : `sudo usermod -U -e "" COMPTE`.
+- **Listes noires** : vos adresses publiques sont cherchées une fois par jour dans six listes du
+  mail. Une liste « qui ne répond pas » : le DNS du serveur est public ou partagé, il en faut un local.
+- **Faux mails (SPF, DKIM, DMARC)** : écrire vos domaines dans « Vu d'Internet ».
+- **HSTS** : ajouter `Strict-Transport-Security: max-age=31536000` une fois tout le site en HTTPS.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
   `sudo`). Il faut que le journal soit envoyé à mirador.
 - **Fichiers sensibles** : clés SSH autorisées, `sudoers`, réglages du serveur SSH. Seule une
@@ -228,6 +249,7 @@ section de cette page.
 - Une nouvelle alerte dans un incident clos le rouvre.
 - Clore un incident n'arrête pas l'alerte : si elle dure, elle reste dans la page Alertes.
 
+<a id="unifi"></a>
 ## Collecteur : contrôleur UniFi
 
 - Compte local en **lecture seule** : UniFi › Admins › ajouter, rôle

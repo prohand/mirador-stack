@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package dnspublic lit une fois par jour, dans le DNS public :
+//   - si une de vos adresses publiques est sur une liste noire (SPEC § 372) ;
+//   - si vos domaines sont protégés contre les faux mails : SPF, DKIM et
+//     DMARC (§ 373).
+//
+// Seules les adresses et les domaines écrits par un administrateur (ou
+// déclarés dans son mailcow) sont demandés. Lecture seule.
+package dnspublic
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/net/idna"
+	"golang.org/x/net/publicsuffix"
+)
+
+const (
+	MaxDomaines = 50
+
+	cleReglage  = "dns_public.domaines"
+	cleResultat = "dns_public.resultats"
+
+	rythme    = 24 * time.Hour
+	entreDeux = time.Minute
+	delaiDNS  = 5 * time.Second
+)
+
+// Metrique : adresse présente sur une liste noire, pour l'alerte.
+const Metrique = "mirador_cyber_adresse_listee"
+
+// Resolveur : *net.Resolver en vrai.
+type Resolveur interface {
+	LookupHost(ctx context.Context, nom string) ([]string, error)
+	LookupTXT(ctx context.Context, nom string) ([]string, error)
+	LookupMX(ctx context.Context, nom string) ([]*net.MX, error)
+}
+
+// Cle : clé DKIM connue par ailleurs (mailcow).
+type Cle struct{ Selecteur, Publique string }
+
+// Resultats : dernier passage.
+type Resultats struct {
+	Le       int64              `json:"le"`
+	Adresses map[string]Adresse `json:"adresses,omitempty"`
+	Domaines map[string]Domaine `json:"domaines,omitempty"`
+	Muettes  []string           `json:"muettes,omitempty"` // listes qui ne nous répondent pas
+}
+
+// Suivi : la boucle.
+type Suivi struct {
+	DB      *sql.DB
+	Journal *slog.Logger
+	DNS     Resolveur
+	// Adresses : adresses publiques à chercher dans les listes noires.
+	Adresses func(context.Context) ([]string, error)
+	// Mailcow : domaines du serveur de messagerie et leur clé DKIM ; peut
+	// être nil.
+	Mailcow func(context.Context) map[string]Cle
+
+	mu      sync.Mutex
+	reveil  chan struct{}
+	reveil1 sync.Once
+}
+
+func (s *Suivi) canal() chan struct{} {
+	s.reveil1.Do(func() { s.reveil = make(chan struct{}, 1) })
+	return s.reveil
+}
+
+// Demander : passage dans la foulée.
+func (s *Suivi) Demander() {
+	select {
+	case s.canal() <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Suivi) Boucle(ctx context.Context) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	attente := time.NewTimer(3 * time.Minute) // le démarrage d'abord
+	defer attente.Stop()
+	for {
+		force := false
+		select {
+		case <-ctx.Done():
+			return
+		case <-attente.C:
+		case <-t.C:
+		case <-s.canal():
+			force = true
+		}
+		if err := s.Tour(ctx, time.Now(), force); err != nil && ctx.Err() == nil {
+			s.Journal.Warn("listes noires et domaines", "erreur", err)
+		}
+	}
+}
+
+// Tour : tout est refait une fois par jour, ou dès qu'une adresse ou un
+// domaine n'a pas encore été regardé.
+func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var adresses []string
+	if s.Adresses != nil {
+		var err error
+		if adresses, err = s.Adresses(ctx); err != nil {
+			return err
+		}
+	}
+	domaines, cles, err := s.Domaines(ctx)
+	if err != nil {
+		return err
+	}
+	avant, err := Lire(ctx, s.DB)
+	if err != nil {
+		return err
+	}
+	if len(adresses) == 0 && len(domaines) == 0 {
+		if avant.Le == 0 {
+			return nil
+		}
+		return ecrire(ctx, s.DB, Resultats{}, t)
+	}
+	age := t.Sub(time.Unix(avant.Le, 0))
+	nouveau := slices.ContainsFunc(adresses, func(a string) bool { _, vu := avant.Adresses[a]; return !vu }) ||
+		slices.ContainsFunc(domaines, func(d string) bool { _, vu := avant.Domaines[d]; return !vu })
+	retire := len(adresses) != len(avant.Adresses) || len(domaines) != len(avant.Domaines)
+	if age >= 0 && (age < entreDeux && !nouveau && !retire || !force && !nouveau && !retire && age < rythme) {
+		return nil
+	}
+	r := Resultats{Le: t.Unix(), Domaines: map[string]Domaine{}}
+	r.Adresses, r.Muettes = s.listesNoires(ctx, adresses, avant.Adresses)
+	for _, d := range domaines {
+		r.Domaines[d] = s.domaine(ctx, d, cles[d])
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return ecrire(ctx, s.DB, r, t)
+}
+
+// Domaines : écrits par l'administrateur, et ceux de mailcow.
+func (s *Suivi) Domaines(ctx context.Context) ([]string, map[string]Cle, error) {
+	l, err := LireDomaines(ctx, s.DB)
+	if err != nil {
+		return nil, nil, err
+	}
+	var cles map[string]Cle
+	if s.Mailcow != nil {
+		cles = s.Mailcow(ctx)
+	}
+	for d := range cles {
+		if !slices.Contains(l, d) {
+			l = append(l, d)
+		}
+	}
+	slices.Sort(l)
+	return l[:min(len(l), 2*MaxDomaines)], cles, nil
+}
+
+// absent : le nom n'existe pas (à ne pas confondre avec un DNS en panne).
+func absent(err error) bool {
+	var e *net.DNSError
+	return errors.As(err, &e) && e.IsNotFound
+}
+
+func (s *Suivi) txt(ctx context.Context, nom string) ([]string, error) {
+	ctx, fin := context.WithTimeout(ctx, delaiDNS)
+	defer fin()
+	l, err := s.DNS.LookupTXT(ctx, nom+".") // nom complet : jamais de domaine ajouté
+	if absent(err) {
+		return nil, nil
+	}
+	return l, err
+}
+
+// --- Réglage et résultats ----------------------------------------------------
+
+// CleReglage : pour l'écriture auditée faite par l'interface.
+func CleReglage() string { return cleReglage }
+
+// LireDomaines : ceux écrits par l'administrateur.
+func LireDomaines(ctx context.Context, db *sql.DB) (l []string, err error) {
+	return l, lireJSON(ctx, db, cleReglage, &l)
+}
+
+// Lire : dernier passage.
+func Lire(ctx context.Context, db *sql.DB) (r Resultats, err error) {
+	return r, lireJSON(ctx, db, cleResultat, &r)
+}
+
+func lireJSON(ctx context.Context, db *sql.DB, cle string, v any) error {
+	var brut string
+	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cle).Scan(&brut)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal([]byte(brut), v)
+}
+
+func ecrire(ctx context.Context, db *sql.DB, r Resultats, t time.Time) error {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
+		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleResultat, string(b), t.Unix())
+	return err
+}
+
+// Valider : noms de domaine écrits par l'administrateur.
+func Valider(mots []string) ([]string, error) {
+	out := []string{}
+	for _, m := range mots {
+		d, err := idna.Lookup.ToASCII(strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(m, "@"), ".")))
+		if err == nil {
+			_, err = publicsuffix.EffectiveTLDPlusOne(d)
+		}
+		if _, icann := publicsuffix.PublicSuffix(d); err != nil || !icann || net.ParseIP(d) != nil || len(d) > 253 {
+			return nil, errors.New("pas un nom de domaine public : " + couper(m, 60))
+		}
+		if !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	if len(out) > MaxDomaines {
+		return nil, errors.New("cinquante domaines au plus")
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func couper(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
+}

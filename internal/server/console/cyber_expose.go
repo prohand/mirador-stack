@@ -17,6 +17,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/portsinternet"
 )
@@ -129,7 +130,9 @@ type adresseInternet struct {
 	IP       string
 	Machines string
 	portsinternet.Resultat
-	Liste []portInternet
+	Liste  []portInternet
+	Noires []dnspublic.Presence // listes noires (SPEC § 372)
+	Verif  bool                 // listes noires déjà demandées
 }
 
 type vueInternet struct {
@@ -178,7 +181,7 @@ func (c *Console) vueInternet(q *req) vueInternet {
 	ctx := q.r.Context()
 	l, m := c.lireInternet(ctx)
 	accepte := clesAcceptees(c.lireCyberAcceptes(ctx))
-	noms := c.machinesParAdresse(ctx)
+	noms, noires := c.machinesParAdresse(ctx), c.lireDNSPublic(ctx).Adresses
 	v := vueInternet{Possible: c.opt.PortsInternet != nil, Texte: strings.Join(l, "\n"), MaxAdresse: portsinternet.MaxAdresses}
 	for _, ip := range l {
 		a := adresseInternet{IP: ip, Machines: nomsCourts(noms[ip]), Resultat: m[ip]}
@@ -186,6 +189,8 @@ func (c *Console) vueInternet(q *req) vueInternet {
 			s := portsinternet.ServiceDe(p.Port)
 			a.Liste = append(a.Liste, portInternet{Port: p.Port, Nom: s.Nom, Danger: s.Danger, Depuis: p.Premiere, Nouveau: p.Nouveau(q.t), Voulu: accepte[cleInternet(ip, p.Port)]})
 		}
+		x, vu := noires[ip]
+		a.Noires, a.Verif = x.Listes, vu
 		slices.SortStableFunc(a.Liste, func(x, y portInternet) int { return cmp.Compare(rangDanger(x), rangDanger(y)) })
 		v.Adresses = append(v.Adresses, a)
 	}
@@ -266,6 +271,9 @@ func (c *Console) postInternet(q *req, action string) {
 	}
 	if action == "tester" {
 		c.opt.PortsInternet.Demander()
+		if c.opt.DNSPublic != nil {
+			c.opt.DNSPublic.Demander()
+		}
 		c.retour(q, cheminInternet, nil, "test lancé : résultat dans une minute environ (une fois par minute au plus)")
 		return
 	}
@@ -289,6 +297,9 @@ func (c *Console) postInternet(q *req, action string) {
 	}
 	if err == nil {
 		c.opt.PortsInternet.Demander()
+		if c.opt.DNSPublic != nil {
+			c.opt.DNSPublic.Demander()
+		}
 		c.oublierCompteurCyber()
 	}
 	ok := "adresses enregistrées : premier test dans une minute environ"

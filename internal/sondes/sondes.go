@@ -217,6 +217,9 @@ type Resultat struct {
 	// TLSAncien : le site accepte encore TLS 1.0 ou 1.1 (SPEC § 370) ; nil :
 	// pas essayé, ou sans réponse. Posé par Tourner, une fois par jour.
 	TLSAncien *bool
+	// HSTS : le site dit aux navigateurs de rester en HTTPS (SPEC § 374) ;
+	// nil : pas un site HTTPS, ou sans réponse.
+	HSTS *bool
 }
 
 // Options : limites de l'exécutant (le serveur refuse les adresses locales).
@@ -359,9 +362,10 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 	// comparé à la première réponse, sans la suivre ; le certificat est
 	// toujours celui du site sondé (première réponse), pas du site final.
 	var premierTLS *tls.ConnectionState
+	var premier http.Header // du site sondé, pas du site final
 	cl := &http.Client{Transport: tr, Timeout: Delai, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) == 1 && req.Response != nil && req.Response.TLS != nil {
-			premierTLS = req.Response.TLS
+			premierTLS, premier = req.Response.TLS, req.Response.Header
 		}
 		if s.Code >= 300 && s.Code < 400 {
 			return http.ErrUseLastResponse
@@ -395,6 +399,13 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 	}
 	if etatTLS != nil && len(etatTLS.PeerCertificates) > 0 {
 		r.FinCertificat = etatTLS.PeerCertificates[0].NotAfter
+	}
+	if premier == nil {
+		premier = rep.Header
+	}
+	if req.URL.Scheme == "https" {
+		h := aHSTS(premier.Get("Strict-Transport-Security"))
+		r.HSTS = &h
 	}
 	if s.Code != 0 && rep.StatusCode != s.Code || s.Code == 0 && (rep.StatusCode < 200 || rep.StatusCode >= 400) {
 		// Corps pas lu : la connexion ne sert qu'une fois. Une page d'erreur qui
@@ -664,7 +675,23 @@ func Valeurs(s Sonde, r Resultat) map[string]float64 {
 	if r.TLSAncien != nil {
 		v["mirador_sonde_tls_ancien"] = bool01(*r.TLSAncien)
 	}
+	if r.HSTS != nil {
+		v["mirador_sonde_hsts"] = bool01(*r.HSTS)
+	}
 	return v
+}
+
+// aHSTS : « max-age=31536000; includeSubDomains ». max-age=0 retire la
+// protection.
+func aHSTS(v string) bool {
+	for _, m := range strings.Split(v, ";") {
+		cle, x, _ := strings.Cut(strings.TrimSpace(m), "=")
+		if strings.EqualFold(strings.TrimSpace(cle), "max-age") {
+			n, err := strconv.ParseInt(strings.Trim(strings.TrimSpace(x), `"`), 10, 64)
+			return err == nil && n > 0
+		}
+	}
+	return false
 }
 
 func bool01(b bool) float64 {

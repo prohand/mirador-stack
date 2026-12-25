@@ -190,6 +190,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// § 352 à 360).
 	s.ajoutsCyber(ctx, t, ajout)
 	s.ajoutsPortsInternet(ctx, t, ajout)
+	s.ajoutsMail(ctx, t, ajout)
 
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)

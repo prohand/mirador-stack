@@ -23234,3 +23234,99 @@ toutes les autres entrées.
   interdites aux sondes le restent. La page montre le nom du site, pas le chemin (il peut porter un
   jeton).
 - **Tests** : `TestTLSAncien`.
+
+## 371. Comptes administrateurs oubliés (demande du 25/12) **[À valider]**
+
+- **Agent** : l'assistant root liste les comptes qui peuvent devenir root (groupes `sudo`, `wheel`,
+  `admin`, `docker`, `lxd`, `incus-admin`, règles `NOPASSWD`, uid 0 autre que root) et leur dernière
+  connexion, lue dans `/var/log/lastlog`.
+- **À traiter**, pour information : dernière connexion il y a plus de 90 jours, ou jamais, et pas vu
+  par SSH dans les logs depuis 60 jours. « C'est voulu » et « C'est voulu partout ».
+- **Debian 13 et suivants** : plus de `lastlog`. Le compte n'est montré que si mirador suit les
+  connexions SSH de la machine depuis 50 jours au moins.
+- **Coût** : compris dans celui du § 366 ; 50 comptes et 50 séries au plus par machine.
+- **Menaces** : seuls le nom du compte et une date sortent, par le canal déjà chiffré et signé.
+- **Tests** : `TestComptesAdmin`, `TestCyberExpose`.
+
+## 372. Vos adresses sur une liste noire (demande du 25/12) **[À valider]**
+
+- **Une fois par jour**, le serveur cherche par le DNS les adresses de « Vu d'Internet » dans six
+  listes du mail : Spamhaus, SpamCop, PSBL, Mailspike, DroneBL, UCEPROTECT.
+- **Listes déjà téléchargées** (§ 356) : cherchées aussi, pour toutes les machines, sans rien demander.
+- **Fausses réponses écartées** : chaque liste est d'abord essayée avec une adresse toujours listée et
+  une jamais listée. Une liste qui refuse nos questions (courant avec un DNS public) est montrée
+  comme muette, et le résultat d'avant est gardé. Adresses de box (« PBL ») : ignorées.
+- **À traiter** en attention, lien vers la page de retrait ; alerte `AdresseSurListeNoire`.
+- **Coût** : 18 questions DNS par jour pour une adresse, moins de 1 Ko gardé.
+- **Menaces** : les listes voient passer l'adresse demandée ; seules celles écrites par un
+  administrateur le sont. Une réponse n'est jamais montrée telle quelle.
+- **Limite** : pas essayé sur les vraies listes (pas de DNS vers l'extérieur pendant le travail) :
+  vérifié avec un faux DNS qui répond comme elles le documentent.
+- **Tests** : `TestListesNoires`, `TestTour`, `TestCyberMails`.
+
+## 373. Faux mails en votre nom : SPF, DKIM, DMARC (demande du 25/12) **[À valider]**
+
+- **Une fois par jour**, lecture des lignes TXT des domaines écrits dans « Vu d'Internet » (50 au
+  plus) et de ceux de mailcow. Domaines des sondes : proposés.
+- **SPF** : absent, en double, sans fin (« ~all », « -all »), « +all », plus de 10 recherches.
+  **DMARC** : absent ou « p=none ». **DKIM** : clé comparée à celle de mailcow ; sinon noms courants,
+  et rien n'est affirmé si aucune n'est trouvée.
+- **À traiter** : grave pour « +all » et une clé DKIM différente, attention pour le reste.
+- **Coût** : une vingtaine de questions DNS par domaine et par jour.
+- **Menaces** : réponse piégée d'un domaine : longueur, profondeur (10) et temps (5 s) bornés, texte
+  échappé.
+- **Tests** : `TestDomaine` (10 cas), `TestValider`, `TestCyberMails`.
+
+## 374. Sites sans HSTS (demande du 25/12) **[À valider]**
+
+- **Sondes HTTPS** : l'en-tête `Strict-Transport-Security` est regardé dans la réponse déjà lue.
+- **À traiter**, pour information : c'est un choix, à faire quand tout le site marche en HTTPS.
+- **Coût** : une série par sonde HTTPS, aucune connexion de plus. **Menaces** : aucune nouvelle.
+- **Tests** : `TestHSTS`, `TestCyberExpose`.
+
+## 375. Messagerie : serveur mailcow (demande du 25/12) **[À valider]**
+
+- **Demande** : une page dans l'esprit de mailcow Logs Viewer (licence MIT). Idée seulement, aucun
+  code repris : l'original est en Python avec PostgreSQL.
+- **Lecture par le serveur**, avec l'API de mailcow et une clé en lecture seule. Rien à installer sur
+  mailcow, rien n'y est changé : le programme ne sait faire que des demandes de lecture.
+- **Page « Messagerie »** (administrateurs, dans le menu une fois réglée) :
+  - Messages : reçus et envoyés, état, score, recherche, période, histogramme ; détail avec chaque
+    destinataire, la réponse du serveur d'en face et les raisons du filtre antispam ;
+  - File d'attente et Quarantaine ;
+  - Protection : comptes qui envoient, adresses refusées à l'entrée, adresses bloquées ;
+  - État : conteneurs, disque, domaines, boîtes et leur remplissage.
+- **Comment** : chaque minute, les lignes de Postfix et les analyses de Rspamd depuis la dernière
+  lecture sont rassemblées par message (numéro de file, puis Message-ID).
+- **Alertes** : `MailEnvoiInhabituel` (plus de 100 destinataires en une heure pour un compte),
+  `MailcowIllisible`, `MailFileAttente` (plus de 20 mails bloqués 30 min), `MailBoitePleine` (95 %).
+- **Pourquoi SQLite à part** (`mail.db`) : déjà utilisé, aucun programme de plus, hors des
+  sauvegardes de réglages, effacé quand le serveur est retiré.
+- **Coût mesuré** : lecture ordinaire 3,4 ms et 0,36 Mo de mémoire passagère par minute ; première
+  lecture (8 000 lignes) 0,44 s ; 400 octets de disque par message, soit 76 Mo pour 200 000 (le
+  plafond). Page en 9 ms sur un jour, 130 ms sur 30 jours pleins, 0,85 s pour une recherche sur
+  200 000 messages.
+- **Menaces** :
+  - clé volée : chiffrée dans la base, jamais remontrée, jamais dans l'audit ni les logs ; lecture
+    seule, et limitée par mailcow à l'adresse du serveur mirador ;
+  - réglage changé pour faire partir la clé ailleurs : changer l'adresse oblige à ressaisir la clé ;
+    HTTPS vérifié, aucune redirection suivie ;
+  - serveur changé en outil pour joindre le réseau interne : adresses privées refusées ;
+  - mail piégé (sujet, adresse, réponse) : caractères de contrôle et d'inversion retirés, longueurs
+    bornées, texte échappé ; réponse de 32 Mo au plus ;
+  - vie privée : le contenu n'est jamais lu ; sujets facultatifs ; 1 à 30 jours ; administrateurs
+    seulement.
+- **Limites** : pas essayé sur un vrai mailcow : formats d'après sa documentation officielle. mailcow
+  garde environ 10 000 lignes de Postfix : après une longue coupure de mirador, un trou est possible.
+  Un seul serveur mailcow. Un mailcow sur une adresse privée n'est pas lu.
+- **Tests** : `TestLirePostfix` (16 lignes), `FuzzLirePostfix`, `TestSuivi`, `TestEchecs`,
+  `TestPageMail`, `BenchmarkTour`.
+
+## 376. Apparence « Encre » (demande du 25/12) **[À valider]**
+
+- **Huitième apparence**, dans l'allure de mailcow Logs Viewer : blanc et noir teinté de vert, cartes
+  gris clair sans cadre, page active en noir, étiquettes peu arrondies. De jour et de nuit.
+- **Repris** : les couleurs et les formes, réécrites avec nos variables. Aucun code, aucune police à
+  télécharger.
+- **Coût** : 5 Ko de feuille de style. **Menaces** : aucune.
+- **Tests** : `TestApparences`, `TestContrastesApparences` (4,5:1 et 3:1, jour et nuit).

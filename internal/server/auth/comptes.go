@@ -326,7 +326,7 @@ func DefinirTheme(ctx context.Context, db *sql.DB, id int64, theme string) error
 // choisir (SPEC § 253, 290) ; « » = classique.
 var ApparencesUtilisateur = map[string]bool{
 	"": true, "ardoise": true, "sobre": true, "editorial": true,
-	"boreal": true, "terminal": true, "prune": true,
+	"boreal": true, "terminal": true, "prune": true, "encre": true,
 }
 
 // DefinirApparence : apparence de l'interface choisie par un compte (simple

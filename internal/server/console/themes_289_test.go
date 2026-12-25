@@ -43,7 +43,7 @@ func TestThemes289(t *testing.T) {
 	// fonds de jour.
 	logs := blocCSS(t, css, ":root { --lg-ip")
 	clair := fusion(blocCSS(t, css, ":root {"), logs)
-	for _, a := range []string{"", "ardoise", "sobre", "editorial", "boreal", "terminal", "prune"} {
+	for _, a := range []string{"", "ardoise", "sobre", "editorial", "boreal", "terminal", "prune", "encre"} {
 		v := clair
 		if a != "" {
 			v = fusion(clair, blocCSS(t, css, `:root[data-apparence="`+a+`"] {`))

@@ -478,6 +478,41 @@ func ReglesMirador() []Regle {
 			Description: "Le serveur mirador a pu s'y connecter, alors que ce port était fermé avant. " +
 				"Si ce n'est pas voulu : le fermer sur le pare-feu ou la box. Détail : page Cybersécurité, onglet Vu d'Internet.",
 			Note: "SPEC § 367"}),
+		m(Regle{Nom: "AdresseSurListeNoire", Groupe: "securite",
+			Expr:    `max by (adresse) (mirador_cyber_adresse_listee) > 0`,
+			Gravite: Avertissement,
+			Resume:  "Votre adresse {{ $labels.adresse }} est sur une liste noire",
+			Description: "Souvent le signe d'une machine piratée qui envoie du spam ; vos mails risquent d'être refusés. " +
+				"Quelle liste, et où demander le retrait : page Cybersécurité, onglet Vu d'Internet. Trouver la cause avant de demander.",
+			Note: "SPEC § 372"}),
+		// Messagerie mailcow (SPEC § 375) : séries absentes tant que rien
+		// n'est réglé.
+		m(Regle{Nom: "MailEnvoiInhabituel", Groupe: "securite",
+			Expr:    `max by (compte) (mirador_mail_envoyes_heure) > 100`,
+			Gravite: Avertissement,
+			Resume:  "Beaucoup de mails envoyés par {{ $labels.compte }} : {{ $value }} destinataires en une heure",
+			Description: "Si ce n'est ni une lettre d'information ni un programme connu, le mot de passe de cette boîte est sans doute volé : " +
+				"le changer dans mailcow. Détail : page Messagerie. Seuil réglable dans la règle.",
+			Note: "SPEC § 375"}),
+		m(Regle{Nom: "MailcowIllisible", Groupe: "messagerie",
+			Expr: `max(mirador_mail_joignable) == 0`, Pour: Duree(15 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "mailcow ne répond plus à mirador",
+			Description: "Raison exacte : page Messagerie. Clé de l'API retirée, adresse du serveur mirador plus autorisée, ou mailcow arrêté.",
+			Note:        "SPEC § 375"}),
+		m(Regle{Nom: "MailFileAttente", Groupe: "messagerie",
+			Expr: `max(mirador_mail_file_differes) > 20`, Pour: Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Mails en attente : {{ $value }} ne partent pas",
+			Description: "Les serveurs d'en face les refusent pour l'instant, ou ne répondent pas. Raison de chacun : page Messagerie, onglet File d'attente. " +
+				"Causes courantes : adresse sur une liste noire, port 25 fermé par l'hébergeur, envoi de spam par une boîte piratée.",
+			Note: "SPEC § 375"}),
+		m(Regle{Nom: "MailBoitePleine", Groupe: "messagerie",
+			Expr: `max by (boite) (mirador_mail_boite_ratio) >= 0.95`, Pour: Duree(10 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Boîte mail presque pleine : {{ $labels.boite }}",
+			Description: "Plus de 95 % de sa limite : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite dans mailcow.",
+			Note:        "SPEC § 375"}),
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
 		// et les logs : une heure au plus).

@@ -73,7 +73,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 236 : + 6 règles de cybersécurité (SPEC § 343 à 346) ;
 	// 246 : + 7 règles de cybersécurité et 3 des alertes sur les logs (SPEC § 352 à 360) ;
 	// 248 : + TacheSystemeModifiee et PortInternetNouveau (SPEC § 366 et 367).
-	if code != 0 || !strings.Contains(sortie, "248 règle(s), 245 active(s)") {
+	// 253 : + AdresseSurListeNoire (§ 372) et quatre règles de messagerie (§ 375).
+	if code != 0 || !strings.Contains(sortie, "253 règle(s), 250 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

@@ -332,6 +332,7 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 	d.Familles = append(d.Familles,
 		familleIntegration{Titre: "Adresses (IPAM)", Cartes: c.cartesAdresses(ctx, q, collecteurs, vues, agents)},
 		familleIntegration{Titre: "Sources de données", Cartes: c.cartesSources(ctx, q, collecteurs, vues)},
+		familleIntegration{Titre: "Messagerie", Cartes: c.cartesMail(q)},
 		familleIntegration{Titre: "Notifications", Sous: "vers vous", Cartes: c.cartesNotifications(q, r)},
 		familleIntegration{Titre: "Vers mirador", Sous: "d'autres outils envoient leurs alertes", Cartes: c.cartesEntrants(ctx, q)},
 		familleIntegration{Titre: "Connexion", Cartes: c.cartesConnexion(ctx)},
@@ -1191,4 +1192,29 @@ func seriesIntegrations(d donneesIntegrations, t time.Time) []stockage.Serie {
 		}
 	}
 	return out
+}
+
+// --- Messagerie (SPEC § 375) ----------------------------------------------------------------
+
+func (c *Console) cartesMail(q *req) []carteIntegration {
+	if c.opt.Mailcow == nil {
+		return nil
+	}
+	k := carteIntegration{Cle: "mailcow", Nom: "mailcow", Icone: "courrier", Teinte: "bleu", Lien: cheminMail, Couverte: true}
+	e := c.opt.Mailcow.Etat()
+	switch {
+	case !c.opt.Mailcow.Regle():
+		k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T("messages, file d'attente, quarantaine et blocages, en lecture seule"), q.T("pas réglé")
+	case e.Erreur != "":
+		k.Etat, k.Cause = "erreur", q.T(e.Erreur)
+	default:
+		k.Etat, k.Detail = "ok", accorderTexteL(q.l, q.Tf("%d boîte(s) · %d en attente", len(e.Boites), e.NbFile))
+		if e.Version != "" {
+			k.Chiffre = e.Version
+		}
+		if !e.Le.IsZero() {
+			k.Pied = q.Tf("dernière lecture %s", depuisLisible(q, e.Le, q.t))
+		}
+	}
+	return []carteIntegration{k}
 }

@@ -36,12 +36,14 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/logalertes"
+	"mirador-stack/internal/server/mailcow"
 	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
@@ -95,6 +97,10 @@ type Options struct {
 	LogAlertes   *logalertes.Suivi
 	// PortsInternet : ports vus d'Internet (SPEC § 367) ; nil : pas de test.
 	PortsInternet *portsinternet.Suivi
+	// DNSPublic : listes noires, SPF, DKIM et DMARC (SPEC § 372 et 373).
+	DNSPublic *dnspublic.Suivi
+	// Mailcow : messagerie (SPEC § 375).
+	Mailcow *mailcow.Suivi
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin

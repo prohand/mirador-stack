@@ -167,6 +167,17 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			lo.Etat = pastilleEtat{"incomplète : bouton caché", "attention"}
 		}
 		dehors.Lignes = append(dehors.Lignes, lo)
+		if c.opt.Mailcow != nil {
+			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow)", Regler: cheminMailReglages, Etat: pastilleEtat{"désactivée", ""},
+				Aide: "messages reçus et envoyés, file d'attente, quarantaine et adresses bloquées d'un serveur mailcow, avec alertes", Dehors: "lit l'API de votre serveur mailcow chaque minute ; ne change rien"}
+			if c.opt.Mailcow.Regle() {
+				lb.Ouvrir, lb.Etat = cheminMail, pastilleEtat{"active", "ok"}
+				if c.opt.Mailcow.Etat().Erreur != "" {
+					lb.Etat = pastilleEtat{"erreur", "erreur"}
+				}
+			}
+			dehors.Lignes = append(dehors.Lignes, lb)
+		}
 	}
 	return []groupeFonctions{pages, equipements, dehors}
 }

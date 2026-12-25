@@ -165,7 +165,21 @@ this page.
   `https://www.cisa.gov`. For information
   only: the update still has to be installed.
 
-<a id="unifi"></a>
+<a id="mailcow"></a>
+## Mail (mailcow)
+
+- **In mailcow**: System › Configuration › Access › API, "Read-Only Access" block. Enter the public
+  IP address of the mirador server in the allowed IPs, activate, copy the key.
+- **In mirador**: Settings › Features › Mail (mailcow): `https://…` address and key. "Test and save"
+  tries it right away.
+- **"mailcow refuses the key"**: is the read-only key copied correctly? Is the mirador server's address
+  in the list (IPv4 and IPv6 if the server has both)?
+- **Duplicate messages or no subject**: they have no Message-ID. In mailcow,
+  `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
+- **Read-only**: releasing an email, emptying the queue or unblocking an address is done in mailcow.
+- **Kept**: addresses, subject (optional), size, score, replies; 7 days, 30 at most. Never the content.
+- **Alerts**: many emails sent (mailbox maybe stolen), emails waiting, mailbox full, mailcow silent.
+
 ## Cybersecurity
 
 - **Page**: menu › Cybersecurity (administrators), in seven tabs. "To handle": most serious
@@ -178,6 +192,12 @@ this page.
   Installed software sometimes adds one: alert for information.
 - **sudo without a password**: `NOPASSWD` rules. Only the account name is sent.
 - **Outdated HTTPS**: sites of your probes that still accept TLS 1.0 or 1.1, tested once a day.
+- **Forgotten accounts**: administrator accounts with no login for 90 days. To lock one:
+  `sudo usermod -L -e 1 ACCOUNT`; to undo: `sudo usermod -U -e "" ACCOUNT`.
+- **Blacklists**: your public addresses are looked up once a day in six email lists. A list "that does
+  not answer": the server's DNS is public or shared, a local one is needed.
+- **Fake emails (SPF, DKIM, DMARC)**: enter your domains in "Seen from the Internet".
+- **HSTS**: add `Strict-Transport-Security: max-age=31536000` once the whole site uses HTTPS.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
   `sudo`). The journal must be sent to mirador.
 - **Sensitive files**: authorized SSH keys, `sudoers`, SSH server settings. Only a fingerprint is
@@ -223,6 +243,7 @@ this page.
 - A new alert in a closed incident reopens it.
 - Closing an incident does not stop the alert: if it lasts, it stays on the Alerts page.
 
+<a id="unifi"></a>
 ## Collector: UniFi controller
 
 - **Read-only** local account: UniFi › Admins › add, role "View Only",

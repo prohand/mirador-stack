@@ -49,6 +49,9 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
 	m.HandleFunc("GET /cybersecurity", c.admin(c.pageCyber)) // Cybersécurité (SPEC § 348)
 	m.HandleFunc("POST /cybersecurity", c.admin(c.postCyber))
+	m.HandleFunc("GET /mail", c.admin(c.pageMail)) // Messagerie mailcow (SPEC § 375)
+	m.HandleFunc("GET /mail/message/{id}", c.admin(c.pageMessage))
+	m.HandleFunc("POST /mail", c.admin(c.postMail))
 	m.HandleFunc("GET /address", c.admin(c.pageAdresse))                                     // une adresse IP (SPEC § 349)
 	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))                              // Santé de mirador (SPEC § 121)
 	m.HandleFunc("GET /tasks", c.lecture(c.pageTaches))                                      // tâches planifiées (SPEC § 80)
@@ -2353,7 +2356,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
 		{"Sondes", "Page", "/probes"}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
-		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
+		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Messagerie", "Page", cheminMail}, {"Santé de mirador", "Page", "/mirador-health"},
 	}
 	ctx := q.r.Context()
 	// Sondes, services, conteneurs (SPEC § 58) : leurs fiches.

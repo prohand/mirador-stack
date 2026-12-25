@@ -42,6 +42,8 @@ type Securite struct {
 	// SudoSansMdp : comptes et groupes qui deviennent root sans mot de passe
 	// (SPEC § 368).
 	SudoSansMdp []SudoSansMdp `json:"sudo_sans_mdp,omitempty"`
+	// ComptesAdmin : comptes qui peuvent devenir root (SPEC § 371).
+	ComptesAdmin []CompteAdmin `json:"comptes_admin,omitempty"`
 }
 
 const (
@@ -86,6 +88,7 @@ func lireSecurite(racine string) *Securite {
 	s.SSHD = reglageSSHD(racine)
 	s.Taches, s.TachesLues = tachesLancees(racine), true
 	s.SudoSansMdp = sudoSansMdp(racine)
+	s.ComptesAdmin = comptesAdmin(racine, s.SudoSansMdp)
 	return s
 }
 

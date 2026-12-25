@@ -15,6 +15,7 @@ import (
 	"github.com/prometheus/prometheus/tsdb"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/portsinternet"
 )
 
@@ -48,6 +49,21 @@ func TestCyberExpose(t *testing.T) {
 	serie(1, 5, 0, "__name__", "node_os_info", "instance", "web1", "id", "debian", "version_id", "9", "pretty_name", "Debian 9")
 	serie(1, 5, 0, "__name__", "mirador_sonde_tls_ancien", "instance", "mirador-server", "sonde", "Vieux site", "cible", "https://vieux.example.org/?cle=SECRET")
 	serie(0, 5, 0, "__name__", "mirador_sonde_tls_ancien", "instance", "mirador-server", "sonde", "Bon site", "cible", "https://bon.example.org/")
+	serie(1, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Bon site", "cible", "https://bon.example.org/")
+	serie(0, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Vieux site", "cible", "https://vieux.example.org/?cle=SECRET")
+	// Comptes oubliés : 0 jamais, -1 système sans lastlog (SPEC § 371).
+	for _, x := range []struct {
+		m, compte string
+		v         float64
+	}{{"web1", "ancien", float64(m.AddDate(0, 0, -200).Unix())}, {"web1", "recent", float64(m.AddDate(0, 0, -10).Unix())}, {"web1", "jamais", 0},
+		{"web1", "parssh", 0}, {"web2", "sanstrace", -1}, {"web2", "deploy", -1}, {"web1", "neuf", -1}} {
+		serie(x.v, 5, 0, "__name__", "mirador_compte_admin_connexion_timestamp_seconds", "instance", x.m, "compte", x.compte)
+	}
+	for _, x := range [][3]any{{"web1", "parssh", 20261105}, {"web2", "deploy", 20260915}} {
+		if _, err := b.c.db.Exec(`INSERT INTO ssh_habitudes(machine, compte, jour, heures) VALUES (?, ?, ?, 1)`, x[0], x[1], x[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := app.Commit(); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +85,11 @@ sudo sans mot de passe: web2 debian
 Systèmes qui ne reçoivent plus de corrections: web1  Debian 9 · 2022-07-01
 Machines à redémarrer: web2
 Sites qui acceptent un HTTPS trop ancien:  Vieux site vieux.example.org
-sudo sans mot de passe, pour quelques commandes seulement: web1 copie`
+sudo sans mot de passe, pour quelques commandes seulement: web1 copie
+Comptes administrateurs pas utilisés depuis trois mois: web1 ancien
+Comptes administrateurs pas utilisés depuis trois mois: web1 jamais
+Comptes administrateurs pas utilisés depuis trois mois: web2 sanstrace
+Sites qui n'imposent pas le HTTPS (HSTS):  Vieux site vieux.example.org`
 	if got := points(); got != voulu {
 		t.Errorf("points :\n%s", got)
 	}
@@ -126,4 +146,43 @@ func TestCyberInternet(t *testing.T) {
 	poster(url.Values{"action": {"accepter"}, "cle": {cleInternet("203.0.113.7", 8006)}, "texte": {"x"}})
 	pageContient(t, page(), []string{"voulu</span>"}, []string{"à protéger"})
 	pageContient(t, poster(url.Values{"action": {"internet"}, "adresses": {""}}), []string{"lus aucune adresse testée"}, []string{"tcp/3306"})
+}
+
+// Listes noires et faux mails (SPEC § 372 et 373).
+func TestCyberMails(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "web1")
+	if _, err := b.c.db.Exec(`UPDATE machines SET derniere_ip = '203.0.113.7' WHERE nom = 'web1'`); err != nil {
+		t.Fatal(err)
+	}
+	b.c.opt.PortsInternet = &portsinternet.Suivi{DB: b.c.db, Journal: b.c.journal}
+	dns := &dnspublic.Suivi{DB: b.c.db, Journal: b.c.journal, Adresses: func(ctx context.Context) ([]string, error) { return portsinternet.Lire(ctx, b.c.db) },
+		Mailcow: func(context.Context) map[string]dnspublic.Cle {
+			return map[string]dnspublic.Cle{"mail.example.org": {Selecteur: "dkim", Publique: "MIIB"}}
+		}}
+	b.c.opt.DNSPublic = dns
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	page := func(u string) string { t.Helper(); _, x, _ := b.get(c, u); return x }
+	poster := func(v url.Values) string {
+		t.Helper()
+		v.Set("csrf", b.csrf(c, cheminInternet))
+		b.post(c, "/cybersecurity", v)
+		return page(cheminInternet)
+	}
+	pageContient(t, page(cheminInternet), []string{"mail.example.org", "vérification en attente", "vérifiés d'office"}, nil)
+	pageContient(t, poster(url.Values{"action": {"domaines"}, "domaines": {"nas.lan"}}), []string{"nas.lan"}, []string{"domaines enregistrés"})
+	pageContient(t, poster(url.Values{"action": {"domaines"}, "domaines": {"example.com @example.net"}}), []string{"omaines enregistrés", "<b>example.com</b>", "<b>example.net</b>"}, nil)
+	poster(url.Values{"action": {"internet"}, "adresses": {"203.0.113.7"}})
+	const r = `{"le":1762000000,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"}]}},"muettes":["PSBL"],"domaines":{
+		"example.com":{"spf":{"etat":"erreur","texte":"autorise tout Internet"},"dkim":{"texte":"aucune clé"},"dmarc":{"etat":"ok","texte":"x"}},
+		"example.net":{"spf":{"etat":"ok","texte":"x"},"dkim":{"etat":"ok","texte":"x"},"dmarc":{"etat":"attention","texte":"absent"}},
+		"mail.example.org":{"spf":{"etat":"ok","texte":"x"},"dkim":{"etat":"ok","texte":"x"},"dmarc":{"etat":"ok","texte":"x"}}}}`
+	if _, err := b.c.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.resultats', ?, 0, 'test')`, r); err != nil {
+		t.Fatal(err)
+	}
+	pageContient(t, page(cheminInternet), []string{"https://check.spamhaus.org/", "envoi de spam", "PSBL", "autorise tout Internet", "en place"}, nil)
+	x := page("/cybersecurity")
+	pageContient(t, x, []string{"Mails : protection d'un domaine cassée", "Domaines faciles à imiter par mail", "Vos adresses sur une liste noire", `value="listee|203.0.113.7|Spamhaus"`}, []string{"mail.example.org"})
+	poster(url.Values{"action": {"accepter"}, "cle": {"listee|203.0.113.7|Spamhaus"}, "texte": {"x"}})
+	pageContient(t, page("/cybersecurity"), nil, []string{"Vos adresses sur une liste noire</b></summary>"})
 }
