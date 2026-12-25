@@ -1,3 +1,7 @@
 {
-  "%s est maintenant connue (%s) : l'alerte se ferme dans les cinq minutes. Liste : Réglages › Sécurité": "%s is now known (%s): the alert closes within five minutes. List: Settings › Security"
+  "%s est maintenant connue (%s) : l'alerte se ferme dans les cinq minutes. Liste : Réglages › Sécurité": "%s is now known (%s): the alert closes within five minutes. List: Settings › Security",
+  "canal de secours en panne : l'escalade partira à son retour": "backup channel down: the escalation will go out when it is back",
+  "e-mail parti, sauf pour : %s": "e-mail sent, except to: %s",
+  "message abandonné : refusé %d fois alors que d'autres passaient": "message dropped: refused %d times while others went through",
+  "message de la file d'attente illisible : retiré": "unreadable message in the queue: removed"
 }

@@ -152,9 +152,13 @@ func canauxPour(c Canaux, d Destinataire) (*Canaux, error) {
 	return &out, nil
 }
 
-// appartenance : machine → « site:X », « groupe:Y » (table des machines).
+// appartenance : machine → « site:X », « groupe:Y » (table des machines). Un
+// équipement sans site est sur celui du collecteur qui le relève, comme pour
+// les silences et les dépendances (groupesEtSites) : avant, les alertes d'un
+// switch n'arrivaient pas au destinataire de son site (revue du 25/12).
 func appartenance(ctx context.Context, db *sql.DB) (map[string][]string, error) {
-	rows, err := db.QueryContext(ctx, `SELECT nom, site, groupe FROM machines`)
+	rows, err := db.QueryContext(ctx, `SELECT m.nom, CASE WHEN m.site != '' THEN m.site ELSE COALESCE(c.site, '') END, m.groupe
+		FROM machines m LEFT JOIN equipements_collecteur e ON e.machine_id = m.id LEFT JOIN machines c ON c.id = e.collecteur_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -277,11 +281,12 @@ func (p *Postier) envoyerDestinataire(ctx context.Context, d Destinataire, m *Me
 		defer fermerCanal(c)
 		ctxE, annuler := context.WithTimeout(ctx, delaiEnvoi(c))
 		defer annuler()
-		return c.Envoyer(ctxE, m, r.mise(loc, d.Canal))
+		o := r.mise(loc, d.Canal)
+		o.SansSon = r.auCalme(m, p.opt.Maintenant())
+		return c.Envoyer(ctxE, m, o)
 	}()
-	statut, msgErr := "ok", ""
+	statut, msgErr, err := issue(err)
 	if err != nil {
-		statut, msgErr = "echec", err.Error()
 		p.opt.Journal.Warn("envoi à un destinataire par site ou groupe", "destinataire", nom, "erreur", err)
 	}
 	if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite,

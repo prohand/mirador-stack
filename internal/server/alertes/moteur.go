@@ -500,6 +500,7 @@ func (m *Moteur) restaurer(ctx context.Context) error {
 			&a.ValeurDebut, &a.ValeurMax, &a.Valeur, &a.Resume, &a.Description, &ackLe, &a.AcquitteePar, &a.Commentaire); err != nil {
 			return err
 		}
+		a.Valeur, a.ValeurDebut, a.ValeurMax = Fini(a.Valeur), Fini(a.ValeurDebut), Fini(a.ValeurMax)
 		a.Etiquettes = etiquettesJSON(etq)
 		a.Debut, a.ActiveLe, a.AcquitteeLe = depuisMs(debut), depuisMs(activeLe), depuisMs(ackLe)
 		a.vueLe = m.opt.Maintenant()
@@ -790,6 +791,15 @@ func (m *Moteur) requete(ctx context.Context, expr string, ts time.Time) ([]resu
 // fini : l'infini (une division par zéro) devient le plus grand nombre : il
 // passe les mêmes seuils, et s'écrit en JSON (webhook, file d'attente).
 func fini(v float64) float64 { return max(-math.MaxFloat64, min(v, math.MaxFloat64)) }
+
+// Fini : la même, et 0 pour « pas un nombre » (alerte relue d'une base ou
+// d'une file écrite par une version d'avant, message fait à la main).
+func Fini(v float64) float64 {
+	if math.IsNaN(v) {
+		return 0
+	}
+	return fini(v)
+}
 
 // evaluer : une règle, à l'instant ts. Renvoie les changements à notifier et
 // false si le stockage a échoué.
