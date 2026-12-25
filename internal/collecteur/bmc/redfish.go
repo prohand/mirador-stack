@@ -5,10 +5,12 @@ package bmc
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -21,7 +23,8 @@ import (
 // (Systems, Chassis et leurs Thermal / Power, Managers), en « Basic »
 // sur la connexion TLS gardée ouverte. Seuls des chemins relatifs
 // « /redfish/v1/… » donnés par la carte sont suivis (jamais une adresse
-// complète, jamais une redirection).
+// complète, jamais une redirection ; seul un « / » final manquant est
+// ajouté, voir get).
 
 // Plafonds Redfish.
 const (
@@ -89,8 +92,49 @@ func cheminValide(chemin string) bool {
 	return strings.HasPrefix(chemin, "/redfish/v1") && !strings.Contains(chemin, "..") && !strings.ContainsAny(chemin, "?#\\ ")
 }
 
+// memeAvecBarre : la carte renvoie-t-elle vers la même adresse avec un
+// « / » final ? Même protocole, même hôte, même chemin, rien de plus.
+func memeAvecBarre(resp *http.Response) bool {
+	switch resp.StatusCode {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+	default:
+		return false
+	}
+	vers, err := resp.Location()
+	if err != nil {
+		return false
+	}
+	de := resp.Request.URL
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" || u.Scheme != "https" {
+			return p
+		}
+		return "443"
+	}
+	return vers.Scheme == de.Scheme && strings.EqualFold(vers.Hostname(), de.Hostname()) && port(vers) == port(de) &&
+		vers.User == nil && vers.RawQuery == "" && vers.Fragment == "" &&
+		!strings.HasSuffix(de.Path, "/") && vers.Path == de.Path+"/"
+}
+
 // get : un GET JSON d'un chemin relatif de la carte.
+//
+// Certaines cartes (iLO 5, anciens firmwares) renvoient « …/Systems » vers
+// « …/Systems/ » (HTTP 308) : la carte n'était jamais lue (revue du 25/12,
+// n° 53). La demande est refaite une fois avec le « / », sur l'adresse
+// réglée : l'adresse reçue sert seulement à vérifier, elle n'est jamais
+// suivie, donc les identifiants ne partent pas ailleurs.
 func (r *redfish) get(ctx context.Context, chemin string, v any) error {
+	err := r.getUn(ctx, chemin, v)
+	if errors.Is(err, errBarre) {
+		return r.getUn(ctx, chemin+"/", v)
+	}
+	return err
+}
+
+// errBarre : la carte veut le même chemin avec un « / » final.
+var errBarre = errors.New("carte de gestion : « / » final demandé")
+
+func (r *redfish) getUn(ctx context.Context, chemin string, v any) error {
 	if !cheminValide(chemin) {
 		return errReponse
 	}
@@ -113,6 +157,9 @@ func (r *redfish) get(ctx context.Context, chemin string, v any) error {
 		return errDroits
 	case resp.StatusCode != http.StatusOK:
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		if memeAvecBarre(resp) {
+			return errBarre
+		}
 		return fmt.Errorf("carte de gestion %s → HTTP %d", chemin, resp.StatusCode)
 	}
 	corps, err := io.ReadAll(io.LimitReader(resp.Body, tailleMaxRedfish+1))
