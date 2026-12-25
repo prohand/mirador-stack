@@ -112,6 +112,7 @@ type vuePaquets struct {
 	Nombre      int  // apt_upgrades_pending
 	NbSecurite  int  // apt_upgrades_security_pending
 	Redemarrage bool // node_reboot_required
+	SansCompte  bool // nombre de paquets non reçu (Nombre : 0 ne veut pas dire « à jour »)
 	SansListe   bool // pas de liste reçue (voir Echec, AgentRecent)
 	// Retour du 25/11 (SPEC § 127) : le message « agent trop ancien » était
 	// faux. Echec : motif du dernier calcul raté (envoyé par l'agent) ;
@@ -143,15 +144,20 @@ func (c *Console) paquetsMachineL(ctx context.Context, m flotte.InfoMachine, t t
 		return ech[0].Valeur, true
 	}
 	n, ok := une(`last_over_time(apt_upgrades_pending` + i + `[3h])`)
+	r, _ := une(`last_over_time(node_reboot_required` + i + `[15m])`)
+	redemarrage := r > 0
 	if !ok || n <= 0 {
-		return nil // pas une Debian/Ubuntu, ou paquets à jour (dit dans le bandeau)
+		// À jour (dit dans le bandeau), ou pas de gestionnaire de paquets
+		// connu : bloc montré seulement si un redémarrage est attendu (le
+		// cas habituel juste après la mise à jour).
+		if !redemarrage {
+			return nil
+		}
+		return &vuePaquets{Redemarrage: true, SansCompte: !ok}
 	}
-	v := &vuePaquets{Nombre: int(n)}
+	v := &vuePaquets{Nombre: int(n), Redemarrage: redemarrage}
 	if s, ok := une(`last_over_time(apt_upgrades_security_pending` + i + `[3h])`); ok {
 		v.NbSecurite = int(s)
-	}
-	if r, ok := une(`node_reboot_required` + i); ok && r == 1 {
-		v.Redemarrage = true
 	}
 	if ech, err := c.instant(ctx, `last_over_time(apt_upgrade_package`+i+`[10m])`, t); err == nil {
 		// Agent mis à jour en 0.19 : la même ligne peut arriver deux fois
