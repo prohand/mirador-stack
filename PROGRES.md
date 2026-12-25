@@ -4772,6 +4772,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   de la semaine, conteneurs Docker risqués. Totaux SSH et flux corrigés. Page : 4 à 8 ms ; agent :
   aucune requête Docker de plus, moins de 1 µs par conteneur.
 
+## Cybersécurité : idées de SIEM (SPEC § 352 à 360) **[À valider]**
+
+- Chronologie d'une machine ou d'une adresse, suites d'actions suspectes, alertes sur les logs,
+  attaques web, listes publiques d'adresses malveillantes, sorties suspectes, heures
+  inhabituelles, journal de sécurité de Windows, suivi des incidents.
+- Mesures, serveur : listes 1,4 Mo de RAM et 0,7 Mo de disque (45 550 adresses), 0,4 µs par
+  recherche ; alertes sur les logs 0,16 µs par ligne et par alerte ; pages en 4 à 6 ms ; événements
+  7 Mo de disque pour un parc très attaqué (3 300 lignes par jour), écrits une fois par minute.
+- Mesures, agent : 1,9 µs par requête web lue ; rien de plus si « Trafic web » est coupé.
+- Dans les objectifs : aucune solution à chercher.
+- À mettre à jour : serveur et agents. Windows : relancer la commande d'installation de l'agent
+  (droit de lire le journal de sécurité). Listes : à activer dans Réglages › Fonctions.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

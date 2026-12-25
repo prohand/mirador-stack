@@ -170,7 +170,7 @@ section de cette page.
 <a id="unifi"></a>
 ## Cybersécurité
 
-- **Page** : menu › Cybersécurité (administrateurs), en cinq onglets. « À traiter » : le plus
+- **Page** : menu › Cybersécurité (administrateurs), en six onglets. « À traiter » : le plus
   grave d'abord, avec quoi faire.
 - **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
@@ -189,6 +189,36 @@ section de cette page.
 - **Connexions ratées à mirador** : par adresse, 7 jours. Le nom tapé n'est pas gardé.
 - **Page d'une adresse** : pays, hébergeur, blocages, connexions SSH et requêtes en erreur sur
   7 jours, bouton « Bloquer ».
+- **Chronologie** : tout ce qui s'est passé sur une machine ou pour une adresse, 30 jours. Aussi
+  depuis une alerte de sécurité, la fiche d'une machine et la page d'une adresse.
+- **« Suite d'actions suspecte »** : connexion SSH anormale (adresse nouvelle, après beaucoup
+  d'essais, heure inhabituelle, adresse malveillante), puis changement sensible dans l'heure.
+  C'était vous : « C'est moi » sur l'alerte.
+- **Heure inhabituelle** : jugée après 10 jours de connexions du compte sur la machine.
+- **Attaques web** : il faut que le « Trafic web » soit activé (Réglages › Fonctions) et l'agent
+  à jour. Seul le chemin est envoyé, jamais les paramètres.
+- **Adresses malveillantes connues** : à activer dans Réglages › Fonctions. Le serveur télécharge
+  des listes publiques une fois par jour ; il n'envoie aucune adresse. À autoriser en sortie :
+  `www.spamhaus.org`, `feodotracker.abuse.ch`, `lists.blocklist.de`, `cinsscore.com`,
+  `rules.emergingthreats.net`.
+- **Connexion vers une adresse malveillante** : il faut en plus un pare-feu qui journalise les
+  sorties (page Flux bloqués).
+- **Windows** : connexions ratées, comptes verrouillés ou créés, bureau à distance, journal
+  effacé. Relancer la commande d'installation de l'agent une fois : elle ajoute le droit de lire
+  le journal de sécurité.
+
+## Alertes sur les logs
+
+- Page Logs : faire une recherche, puis « Alerter » › « Alerter sur cette recherche ».
+- Choisir un nombre de lignes et une durée (« 10 lignes en 5 min »). Compté par machine.
+- Les lignes sont comptées à leur arrivée : une alerte neuve ne regarde pas les anciennes.
+- 30 alertes au plus. Pause, modification, suppression : page « Alertes sur les logs ».
+
+## Suivi des incidents
+
+- Page d'un incident : « Je m'en occupe », « Clore », « Rouvrir », avec une note si besoin.
+- Une nouvelle alerte dans un incident clos le rouvre.
+- Clore un incident n'arrête pas l'alerte : si elle dure, elle reste dans la page Alertes.
 
 ## Collecteur : contrôleur UniFi
 

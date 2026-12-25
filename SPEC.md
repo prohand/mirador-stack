@@ -22934,3 +22934,139 @@ toutes les autres entrées.
   jamais les variables ni les autres montages du conteneur. Un agent volé peut mentir sur ses
   propres conteneurs seulement.
 - **Tests** : `TestRisquesConteneur`, `TestDocker`.
+
+## 352. Chronologie de sécurité (idées de SIEM, retour du 25/12) **[À valider]**
+
+- **Demande** : « Tu vois d'autres choses à ajouter en se basant sur un SIEM ? », puis « Fais tout
+  sauf ce que tu déconseilles » (§ 352 à 360). Écarté : lire tous les fichiers (antivirus), garder
+  les logs pendant des années.
+- **Page** : Cybersécurité › Chronologie. Pour une machine, une adresse, ou tout le parc : connexions
+  SSH et Windows, sudo, comptes et droits, fichiers surveillés, ports ouverts, attaques web, sorties
+  suspectes, blocages (pour une adresse) et alertes de sécurité. 24 h, 7 ou 30 jours, 300 lignes.
+  Essais ratés et attaques web cachés d'abord (case à cocher). Liens depuis une alerte de sécurité,
+  la fiche d'une machine et la page d'une adresse.
+- **Stockage** : table `cyber_evenements`, une ligne par événement et par tranche de 10 minutes, avec
+  un compteur ; 30 jours, 7 pour les essais ratés et les attaques web.
+  Écrite une fois par minute, en une transaction.
+- **Bornes** : 500 lignes par machine, par type et par jour, 2 000 par type et par jour. Au-delà, le
+  détail est retiré, puis (au double) l'adresse : le compte reste juste, la base ne se remplit pas.
+- **Coût** : rien de plus sur les agents. Page : 4 à 6 ms sur la démonstration, 26 ms pour
+  une machine et 137 ms pour tout le parc avec 99 000 lignes gardées. Disque :
+  325 octets par ligne, soit 7 Mo pour un parc très attaqué (3 300 lignes par jour).
+- **Menaces** :
+  - sudo : seulement le nom du programme, jamais ses options (parfois un mot de passe) ;
+  - textes venus d'un attaquant (compte, chemin) : caractères de contrôle retirés, 200 au plus,
+    échappés dans la page ;
+  - une attaque ne remplit pas la base (bornes ci-dessus) ;
+  - page réservée aux administrateurs.
+- **Tests** : `TestEvenementsRegroupes`, `TestChronologie`, `TestLireSudoEtWindows`.
+
+## 353. Suites d'actions suspectes (idées de SIEM) **[À valider]**
+
+- **Alerte `SuiteSuspecte`** (critique) : une connexion SSH ou bureau à distance **anormale**, suivie
+  dans l'heure, sur la même machine, d'un changement sensible (compte, droits, fichier surveillé,
+  journal Windows effacé) ou d'un appel vers une adresse malveillante.
+- **Anormale** : adresse nouvelle, réussie après 10 essais ratés ou plus, heure inhabituelle, ou
+  adresse d'une liste publique. Une connexion habituelle suivie d'un changement n'alerte pas.
+- **Fermer** : « C'est moi » sur l'alerte (adresse connue), ou seule après 24 h.
+- **Coût** : deux lectures par clé et par minute, sur les seules connexions suspectes des 25
+  dernières heures.
+- **Menaces** : un agent volé peut inventer une suite pour sa machine, pas pour une autre (le nom de
+  la machine vient de son jeton).
+- **Tests** : `TestSuiteSuspecte`, `TestSuiteCyber`.
+
+## 354. Alertes sur les logs (idées de SIEM) **[À valider]**
+
+- **Page Logs** : « Alerter » › « Alerter sur cette recherche » : un nom, un nombre de lignes, une
+  durée (1 à 60 min), une gravité. Même recherche que la page Logs, exclusions comprises.
+- **Compté à l'arrivée des lignes**, par machine : les logs gardés ne sont jamais relus. Une ligne
+  datée de plus d'une heure n'est pas comptée.
+- **Règles** `AlerteLogsCritique`, `AlerteLogs`, `AlerteLogsInfo` (groupe « logs ») : silences,
+  canaux et prise en charge comme les autres alertes.
+- **Coût** : 0,16 µs par ligne reçue et par alerte (30 alertes : 4,8 µs), 1 allocation.
+  30 alertes au plus, 60 compteurs par alerte et par machine.
+- **Menaces** : aucune expression régulière libre, donc rien qui puisse bloquer le serveur ; page
+  réservée aux administrateurs ; chaque changement est dans l'audit ; une recherche vide est refusée.
+- **Limite** : compteurs en mémoire, remis à zéro au redémarrage du serveur.
+- **Tests** : `TestAlertesLogs`, `TestAlertesLogsPage`.
+
+## 355. Attaques web (idées de SIEM) **[À valider]**
+
+- **Agent** : dans les journaux déjà lus pour le trafic web, il compte les requêtes d'attaque :
+  injection SQL, script injecté, exécution de commande, lecture de fichiers du système, fichier
+  sensible (`.env`, `.git`…), pages de connexion. Seulement si « Trafic web » est activé.
+- **Alertes** : `FichierSensibleExpose` (le serveur a répondu 200 à un fichier qui contient souvent
+  des mots de passe) et `AttaquesWeb` (50 requêtes en une heure depuis une adresse, information).
+- **Fausses alertes** : un site qui répond la même page à tout est reconnu (même taille que la page
+  d'accueil ou que deux fichiers sensibles différents) ; une page de connexion n'est comptée que si
+  elle échoue.
+- **Coût** : 1,9 µs par requête lue. 200 lignes au plus par envoi, une fois par minute, rien s'il n'y a pas
+  d'attaque.
+- **Menaces** : les paramètres de l'adresse ne quittent jamais la machine ; chemins de 200 caractères
+  au plus ; un balayage de milliers de chemins est regroupé ; le serveur vérifie chaque ligne reçue.
+- **Tests** : `TestGenreAttaque`, `TestAttaquesNotees`.
+
+## 356. Listes publiques d'adresses malveillantes (idées de SIEM) **[À valider]**
+
+- **Réglages › Fonctions** : « Adresses malveillantes connues », **décoché par défaut**.
+- **Cinq listes**, téléchargées par le serveur une fois par jour : Spamhaus DROP, Feodo Tracker,
+  blocklist.de, CINS Army, Emerging Threats. Gratuites, sans compte.
+- **Sert à** : pastille « malveillante » (Adresses, Connexions, Chronologie, page d'une adresse),
+  connexion SSH suspecte (§ 353), sorties suspectes (§ 357).
+- **Aucune adresse n'est envoyée** : la recherche se fait sur le serveur.
+- **Coût** (vraies listes du 25/12, 45 550 adresses et plages) : 1,4 Mo de RAM, 0,7 Mo sur le disque,
+  2,3 s par jour pour tout télécharger, 0,4 µs par recherche.
+- **Menaces** :
+  - liste piégée ou en panne : adresses privées, locales et plages trop larges refusées ; 8 Mo et
+    200 000 lignes au plus ; une liste vidée d'un coup ne remplace pas l'ancienne ;
+  - une liste ne **bloque** jamais rien : elle signale ;
+  - HTTPS seulement ; décoché, les fichiers sont effacés.
+- **Tests** : `TestListes`, `TestListesMalveillantes`.
+
+## 357. Sorties suspectes (idées de SIEM) **[À valider]**
+
+- **Alerte `SortieSuspecte`** (avertissement) : une machine du réseau a appelé une adresse de
+  Spamhaus DROP ou de Feodo Tracker (serveurs de commande). Les trois autres listes n'y servent pas :
+  elles contiennent des adresses qui attaquent, pas des serveurs de commande.
+- **D'où** : flux sortants déjà reçus des pare-feu (page Flux bloqués). Il faut les listes (§ 356).
+- **Coût** : une recherche de 0,4 µs par flux sortant.
+- **Tests** : `TestSuiteCyber`.
+
+## 358. Heures inhabituelles (idées de SIEM) **[À valider]**
+
+- **Alerte `SshHeureInhabituelle`** (avertissement) : un compte se connecte en SSH à une heure où il
+  ne l'a jamais fait sur cette machine, à une heure près, dans les 60 derniers jours.
+- **Jugé après 10 jours** de connexions ; un compte actif à toute heure n'alerte pas. L'heure est
+  retenue : pas de deuxième alerte. « C'est moi » la ferme.
+- **Coût** : une ligne par machine, compte et jour ; une lecture à chaque connexion SSH.
+- **Tests** : `TestHeuresInhabituelles`.
+
+## 359. Windows : journal de sécurité (idées de SIEM) **[À valider]**
+
+- **Lus** : connexion ratée, bureau à distance ouvert, compte verrouillé, créé, supprimé ou réactivé,
+  mot de passe changé par un autre, ajout à un groupe d'administrateurs, journal effacé. Le filtre
+  est fait par Windows : les autres événements ne sont pas lus.
+- **Alertes** : `WindowsConnexionsRatees` (20 en une heure) et `JournalSecuriteEfface` (critique).
+  Les comptes et les droits rejoignent les alertes de Linux (§ 344).
+- **Droit** : le compte du service est ajouté au groupe « Lecteurs des journaux d'événements » par la
+  commande d'installation, et retiré à la désinstallation. Sans ce droit : un seul message, le
+  reste marche.
+- **Coût** : seulement les événements ci-dessus ; un message de 200 octets au plus par événement.
+- **Menaces** :
+  - le nom d'un compte vient de l'attaquant : écrit entre guillemets, il ne peut pas inventer un
+    autre champ ;
+  - un programme qui écrit « Security » dans un journal Linux n'est pas cru ;
+  - lecture seule, aucun droit d'administrateur.
+- **Tests** : `TestMessageSecurite`, `TestLireSudoEtWindows`, `TestJournalSecurite` (vrai Windows,
+  tests GitHub).
+
+## 360. Suivi des incidents (idées de SIEM) **[À valider]**
+
+- **États** : ouvert, en cours de traitement, clos, résolu (alertes finies, sans suivi). Filtre par
+  état dans la liste.
+- **Page d'un incident** : « Je m'en occupe », « Clore », « Rouvrir », avec une note. Chaque
+  changement s'ajoute aux notes, avec la date et le nom.
+- **Une nouvelle alerte rouvre** un incident clos. Clore n'arrête pas l'alerte.
+- **Coût** : une ligne par incident suivi, effacée avec les notes.
+- **Menaces** : administrateurs seulement, jeton CSRF, note de 1 000 caractères au plus.
+- **Tests** : `TestSuiviIncident`.
