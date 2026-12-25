@@ -22632,3 +22632,38 @@ toutes les autres entrées.
   envoyer de faux blocages en son nom, comme avant ; il ne change que sa propre ligne.
   Le nom et le compte d'un script sont dits par le VPS, à titre indicatif (§ 326).
 - **Tests** : `TestSanteScriptBlocage`, `TestVus`, `TestSanteFluxAgents`, `TestSanteFluxCollecteur`.
+
+## 337. Logs sur téléphone : lignes coupées et texte trop gros (captures du 25/12) **[Validé le 25/12]**
+
+- **Constat** (iPhone, page Logs) :
+  - le niveau, le compteur « × N » et la fin des lignes sortaient de l'écran. Un nom de
+    conteneur long ne pouvait pas passer à la ligne et élargissait toute la liste ;
+  - certaines lignes étaient écrites plus gros que les autres : Safari agrandit seul des
+    blocs de texte quand la feuille de style ne dit rien.
+- **Changement** :
+  - machine et conteneur passent à la ligne ; un mot sans coupure (jeton, adresse
+    longue) aussi ;
+  - agrandissement automatique coupé sur toutes les pages. Le zoom au doigt et le
+    réglage de taille de Safari marchent toujours ;
+  - tablette : un nom de conteneur long ne prend plus la place du message ;
+  - Réglages › Mise à jour du serveur, trouvé en cherchant le même défaut ailleurs :
+    texte coupé et valeurs collées au bord de l'écran.
+- **Coût** : aucun (feuille de style seulement). **Menaces** : inchangées.
+- **Tests** : `TestTelephone337` ; démonstration avec des noms longs, à 390 px : 105 px
+  coupés avant, 0 après. Tablette (768 px, apparence Terminal) : colonne du message de 67 à 353 px.
+
+## 338. Fiche d'une sonde sur téléphone : plus compacte (retour du 25/12) **[Validé le 25/12]**
+
+- **Constat** : liens « Voir aussi » sur trois lignes, pastilles sur trois lignes, état en
+  gris même quand tout va bien et répété sous le titre, texte du seuil sur deux lignes,
+  vide sous la courbe, « Heure » et valeur dans des cadres de tableau.
+- **Changement** (fiches des sondes, des applications et, pour les liens, des conteneurs) :
+  - « Voir aussi » : une seule ligne qui défile au doigt, fondu sur le bord ;
+  - état en premier avec sa couleur ; caché sur téléphone, il est déjà à côté du titre ;
+  - seuil « lente » à côté du titre de la courbe, l'explication au survol ;
+  - toutes les courbes : moins de vide sous les heures, légende sans cadre, l'heure seule
+    (le mot « Heure » reste pour les lecteurs d'écran).
+- **Coût** : aucune requête de plus. **Menaces** : inchangées.
+- **Tests** : `TestTelephone338` ; démonstration : logs, réglages du serveur et fiche
+  d'une sonde dans les sept apparences, jour et nuit, de 360 à 1400 px (252 vues, aucun
+  débordement).

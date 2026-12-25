@@ -180,8 +180,8 @@ func (c *Console) ficheElement(q *req, cle string) {
 		if ok {
 			mediane = q.V(durees.Mesure(med))
 		}
-		d.Tuiles = []tuileFiche{{q.T("Disponibilité 30 j"), dispo(pannes[cle]), ""}, {q.T("Temps médian 24 h"), mediane, ""},
-			{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Alertes en cours"), nbAlertes, ""}}
+		d.Tuiles = []tuileFiche{{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Disponibilité 30 j"), dispo(pannes[cle]), ""},
+			{q.T("Temps médian 24 h"), mediane, ""}, {q.T("Alertes en cours"), nbAlertes, ""}}
 		d.TitreCourbe = q.T("Temps de réponse — 24 h")
 		lente, mesures := essais.LenteDefaut, "mirador_sonde_duree_secondes"+sel
 		if d.Sonde != nil {

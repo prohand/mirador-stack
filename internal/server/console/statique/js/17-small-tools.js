@@ -69,7 +69,7 @@ document.addEventListener("change", function (ev) {
     nav.classList.toggle("plus-g", reste > 2 && nav.scrollLeft > 2);
     nav.classList.toggle("plus-d", reste > 2 && nav.scrollLeft < reste - 2);
   }
-  document.querySelectorAll(".onglets, .segment").forEach(function (nav) {
+  document.querySelectorAll(".onglets, .segment, .liens-fiche").forEach(function (nav) {
     var a = nav.querySelector(".actif, [aria-current]");
     if (a && nav.scrollWidth > nav.clientWidth) {
       nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2);
@@ -77,7 +77,7 @@ document.addEventListener("change", function (ev) {
     bords(nav);
     nav.addEventListener("scroll", function () { bords(nav); }, { passive: true });
   });
-  window.addEventListener("resize", function () { document.querySelectorAll(".onglets, .segment").forEach(bords); });
+  window.addEventListener("resize", function () { document.querySelectorAll(".onglets, .segment, .liens-fiche").forEach(bords); });
 })();
 
 // Téléphone : longues aides (plus de 140 caractères) repliées sur deux

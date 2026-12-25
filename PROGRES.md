@@ -4720,6 +4720,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesure : 6 ms pour 100 pare-feu et 500 000 lignes ; aucune mesure de plus.
 - Seul le serveur est à mettre à jour.
 
+## Logs sur téléphone : lignes coupées, texte trop gros (SPEC § 337) **[Validé le 25/12]**
+
+- À 390 px, avec un nom de conteneur long : 105 px coupés avant, 0 après.
+- Taille du texte : à confirmer sur un vrai iPhone (l'agrandissement de Safari ne se
+  reproduit pas dans les essais).
+- Aucun coût ; seul le serveur est à mettre à jour.
+
+## Fiche d'une sonde sur téléphone : plus compacte (SPEC § 338) **[Validé le 25/12]**
+
+- « Voir aussi » sur une ligne, état non répété, courbes sans vide ni cadre.
+- 252 vues contrôlées (sept apparences, jour et nuit, 360 à 1400 px) : aucun débordement.
+- Aucun coût ; seul le serveur est à mettre à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
