@@ -12,6 +12,7 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 )
 
@@ -190,6 +191,9 @@ func renommerDans(ctx context.Context, tx *sql.Tx, liste listeMachines, ancien, 
 			return 0, err
 		}
 		if _, err := alertes.RenommerCibleSauf(ctx, tx, liste.Un+":"+ancien, liste.Un+":"+nouveau); err != nil {
+			return 0, err
+		}
+		if err := flotte.RenommerVagues(ctx, tx, liste.Un, ancien, nouveau); err != nil { // déploiement en cours (revue du 25/12)
 			return 0, err
 		}
 		if _, err := notif.RenommerCibleDestinataires(ctx, tx, liste.Un+":"+ancien, liste.Un+":"+nouveau); err != nil {

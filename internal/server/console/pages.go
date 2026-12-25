@@ -1501,8 +1501,7 @@ func (c *Console) postMachine(q *req) {
 		// machine), corrigeables ici avant d'approuver.
 		if nouveau := strings.ToLower(strings.TrimSpace(f("nouveau_nom"))); nouveau != "" && nouveau != nom {
 			if err = flotte.Renommer(ctx, c.db, nom, nouveau, q.qui(), q.t); err == nil {
-				c.lireNomsAnciens(ctx)
-				c.lireNomsAnciens(ctx)
+				c.suivreNoms(ctx)
 				nom, vers = nouveau, "/machines"
 				q.r.SetPathValue("nom", nouveau)
 			}
@@ -1550,7 +1549,7 @@ func (c *Console) postMachine(q *req) {
 	case "renommer":
 		nouveau := strings.TrimSpace(f("nouveau"))
 		if err = flotte.Renommer(ctx, c.db, nom, nouveau, q.qui(), q.t); err == nil {
-			c.lireNomsAnciens(ctx)
+			c.suivreNoms(ctx)
 			vers = "/machines/" + url.PathEscape(nouveau)
 			ok = "machine renommée : les nouvelles données arrivent sous ce nom (l'historique garde l'ancien)"
 		}
@@ -1710,7 +1709,9 @@ func (c *Console) postMachine(q *req) {
 		// Liste des équipements par collecteur relue aussi après un
 		// détachement ou une suppression (relecture du 21/11 : seul le
 		// rattachement la vidait).
-		if action == "rattacher" || action == "detacher" || action == "supprimer" {
+		// Renommage aussi (revue du 25/12) : les données au nouveau nom
+		// étaient refusées jusqu'à la relecture de la liste.
+		if action == "rattacher" || action == "detacher" || action == "supprimer" || action == "renommer" || action == "approuver" {
 			c.opt.Ingestion.OublierEquipements()
 		}
 	}
@@ -1720,6 +1721,9 @@ func (c *Console) postMachine(q *req) {
 	if (err == nil || supprimee) && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
 		c.opt.Alertes.MachinesChangees(ctx)
 		c.oublierRetirees() // et ses données ne sont plus lues (SPEC § 160)
+	}
+	if supprimee {
+		c.suivreNoms(ctx)
 	}
 	if supprimee && c.opt.OublierChangements != nil {
 		c.opt.OublierChangements()

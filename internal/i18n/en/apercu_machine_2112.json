@@ -36,7 +36,6 @@
   "gardée(s), détachée(s) de la machine": "kept, detached from the machine",
   "la machine y reste écrite : à retirer": "the machine is still listed there: remove it",
   "recherche(s) de logs enregistrée(s)": "saved log search(es)",
-  "réglage(s) : étiquettes, objectifs de disponibilité, sauvegardes à surveiller": "setting(s): labels, availability targets, backups to monitor",
   "sonde(s) faite(s) depuis ce collecteur": "probe(s) run from this collector",
   "sonde(s) rattachée(s)": "linked probe(s)",
   "source(s) de webhook rattachée(s)": "linked webhook source(s)",

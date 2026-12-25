@@ -57,7 +57,8 @@ func (c *Console) sudoCyber(ctx context.Context, t time.Time) []groupeCyber {
 		l := ligneCyber{Machine: m, Objet: compte, Lien: lienMachine(m), Voir: "Voir la machine"}
 		if e.Etiquettes.Get("tout") != "true" {
 			l.Raisons = []raisonCyber{{"commandes permises", e.Etiquettes.Get("commandes")}}
-			l.Cle = coupeCle("sudo-peu|" + m + "|" + compte + "|" + e.Etiquettes.Get("commandes")) // une commande de plus : à revoir
+			l.entiere = "sudo-peu|" + m + "|" + compte + "|" + e.Etiquettes.Get("commandes")
+			l.Cle = coupeCle(l.entiere) // une commande de plus : à revoir
 			peu.Lignes = append(peu.Lignes, l)
 			continue
 		}

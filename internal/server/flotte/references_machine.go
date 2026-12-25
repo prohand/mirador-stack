@@ -11,7 +11,10 @@ import (
 	"strings"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/ipam"
 )
+
+const cleParefeu = "parefeu" // réglage de lecture des blocages (console, SPEC § 136)
 
 // Ce qui est rangé sous le NOM d'une machine et doit la suivre quand elle
 // est renommée, ou partir avec elle (revue du 21/12, SPEC § 274). Avant,
@@ -41,6 +44,13 @@ func renommerParNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) err
 		if _, err := tx.ExecContext(ctx, r, ancien, nouveau); err != nil {
 			return err
 		}
+	}
+	// Relevés des collecteurs et déploiement en cours (revue du 25/12).
+	if err := relevesDuNom(ctx, tx, ancien, nouveau); err != nil {
+		return err
+	}
+	if err := RenommerVagues(ctx, tx, "machine", ancien, nouveau); err != nil {
+		return err
 	}
 	// Applications (SPEC § 50) : l'élément suit la machine renommée. À la
 	// suppression, l'application reste telle que l'utilisateur l'a écrite.
@@ -95,6 +105,21 @@ func reglagesDuNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) erro
 		}); err != nil {
 			return err
 		}
+	}
+	// Oubliés jusqu'à la revue du 25/12 : points de cybersécurité acceptés,
+	// lecture du pare-feu, voisins exclus de l'IPAM, dépendances entre
+	// conteneurs.
+	if err := reecrireReglage(ctx, tx, CleCyberAcceptes, func(l *[]PointAccepte) bool { return suivreAcceptes(l, ancien, nouveau) }); err != nil {
+		return err
+	}
+	if err := reecrireReglage(ctx, tx, cleParefeu, func(m *map[string]json.RawMessage) bool { return deplacerCles(*m, ancien, "", nouveau) }); err != nil {
+		return err
+	}
+	if err := reecrireReglage(ctx, tx, ipam.Cle, func(r *map[string]json.RawMessage) bool { return suivreVoisinsExclus(*r, ancien, nouveau) }); err != nil {
+		return err
+	}
+	if err := depConteneursDuNom(ctx, tx, ancien, nouveau); err != nil {
+		return err
 	}
 	// Couverture des sauvegardes : machines à ne pas surveiller, sauvegardées
 	// à la main, sauvegardes détectées ignorées (« machine|source|nom ») et

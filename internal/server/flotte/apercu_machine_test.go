@@ -18,6 +18,11 @@ func TestApercuMachine(t *testing.T) {
 		`INSERT INTO maintenances(cible, auteur, cree_le) VALUES ('machine:pve1', 'admin', 1), ('machine:pve10', 'admin', 1)`,
 		`INSERT INTO dependances(enfant, parent, cree_le) VALUES ('machine:pve1', 'ping', 1), ('machine:pve10', 'pve1', 1), ('machine:pve10', 'ping', 1)`,
 		`INSERT INTO changements(le, machine, type, detail) VALUES (1, 'pve1', 'noyau', 'x')`,
+		// Revue du 25/12 : points acceptés, pare-feu, IPAM, conteneurs, relevés, vagues.
+		`INSERT INTO reglages(cle, valeur, modifie_le) VALUES ('cyber.acceptes', '[{"cle":"port|pve1|22","texte":"x","par":"a","le":1},{"cle":"tls|pve1","texte":"sonde","par":"a","le":1}]', 1),
+			('parefeu', '{"pve1":{}}', 1), ('ipam', '{"voisins_exclus":["pve1"]}', 1), ('dependances_conteneurs', 'pve1/app -> db', 1),
+			('config_agent:machine:99', '{"collecteur":{"sondes":[{"machine":"pve1"},{"machine":"pve10"}],"unifi":{"machine":"pve1"}}}', 1),
+			('maj.vagues', '{"version":"0.7.0","vagues":[{"genre":"machine","valeur":"pve1"},{"genre":"site","valeur":"pve1"}],"pause":true}', 1)`,
 		`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le) SELECT a.id, b.id, 1 FROM machines a, machines b WHERE a.nom = 'pve10' AND b.nom = 'pve1'`,
 	} {
 		if _, err := b.db.Exec(q); err != nil {
@@ -40,7 +45,8 @@ func TestApercuMachine(t *testing.T) {
 		return a
 	}
 	attendu := ApercuMachine{Taches: 1, Pings: 1, Sondes: 2, SondesDepuis: 1, Equipements: 1, Maintenances: 1, Dependances: 2, SSHConnues: 1,
-		Webhooks: 1, Exclusions: 2, Invites: 1, Applications: []string{"Site"}, Reglages: 5, Changements: 1}
+		Webhooks: 1, Exclusions: 2, Invites: 1, Applications: []string{"Site"}, Reglages: 8, Changements: 1,
+		Releves: 2, Acceptes: 1, Vagues: 1}
 	if a := apercu("pve1"); !reflect.DeepEqual(a, attendu) {
 		t.Errorf("aperçu\nreçu    %+v\nattendu %+v", a, attendu)
 	}
@@ -67,14 +73,15 @@ func TestApercuMachine(t *testing.T) {
 	if a := apercu("hv1"); !reflect.DeepEqual(a, attendu) {
 		t.Errorf("après renommage\nreçu    %+v\nattendu %+v", a, attendu)
 	}
-	// Suppression : rien ne reste, sauf l'application (gardée telle quelle).
+	// Suppression : rien ne reste, sauf l'application et la
+	// vague (gardées telles quelles ; vide, elle met le déploiement en pause).
 	if err := EnregistrerSondes(ctx, b.db, []essais.Sonde{{Nom: "web", Type: essais.TCP, Cible: "192.168.1.2:443", Depuis: "serveur", Machine: "hv1"}}, "admin", t0); err != nil {
 		t.Fatal(err)
 	}
 	if err := Supprimer(ctx, b.db, "hv1", "admin", t0); err != nil {
 		t.Fatal(err)
 	}
-	if a := apercu("hv1"); !reflect.DeepEqual(a, ApercuMachine{Applications: []string{"Site"}}) {
+	if a := apercu("hv1"); !reflect.DeepEqual(a, ApercuMachine{Applications: []string{"Site"}, Vagues: 1}) {
 		t.Errorf("reste après suppression : %+v", a)
 	}
 }

@@ -443,6 +443,15 @@ func (c *Console) lireNomsAnciens(ctx context.Context) {
 	}
 }
 
+// suivreNoms : machine renommée ou supprimée ; ce que la mémoire range par
+// nom est relu tout de suite (réglage de lecture du pare-feu, compteur de
+// la page Cybersécurité).
+func (c *Console) suivreNoms(ctx context.Context) {
+	c.lireNomsAnciens(ctx)
+	c.chargerPareFeu(ctx)
+	c.oublierCompteurCyber()
+}
+
 // anciensNoms : table en service (jamais nil).
 func (c *Console) anciensNoms() map[string]string {
 	if m := c.nomsAnciens.Load(); m != nil {

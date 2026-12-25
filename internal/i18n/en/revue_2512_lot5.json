@@ -1,0 +1,8 @@
+{
+  "aucune machine dans la vague : version pas éprouvée (« Reprendre » continue quand même)": "no machine in the wave: version not proven (“Resume” continues anyway)",
+  "point(s) de cybersécurité accepté(s) (« C'est voulu »)": "accepted cybersecurity finding(s) (“Intended”)",
+  "relevé(s) de cet équipement par un collecteur (SNMP, UniFi, syslog…)": "poll(s) of this device by a collector (SNMP, UniFi, syslog…)",
+  "réglage(s) : étiquettes, objectifs de disponibilité, sauvegardes à surveiller, pare-feu, IPAM, dépendances entre conteneurs": "setting(s): labels, availability targets, backups to monitor, firewall, IPAM, container dependencies",
+  "sans machine, elle met le déploiement en pause": "without a machine, it pauses the deployment",
+  "vague(s) du déploiement en cours": "wave(s) of the ongoing deployment"
+}
