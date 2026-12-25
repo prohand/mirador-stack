@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/modeles"
@@ -65,6 +66,12 @@ func (i InfoMachine) Surveillance() bool {
 // Checks : l'agent fait les checks des modèles (SPEC § 24.10).
 func (i InfoMachine) Checks() bool {
 	return ACapacite(i.Capacites, protocole.CapaciteChecks)
+}
+
+// ChecksImpossibles : types de checks que le système de cette machine ne
+// permet pas (Windows, FreeBSD) ; ils ne sont pas envoyés à son agent.
+func (i InfoMachine) ChecksImpossibles() map[string]bool {
+	return config.TypesCheckImpossibles(systemeAgent(i.Capacites))
 }
 
 // Elements : l'agent sait retirer un élément précis et chercher des

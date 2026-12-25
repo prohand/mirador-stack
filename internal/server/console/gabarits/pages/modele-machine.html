@@ -5,6 +5,7 @@
 <p class="sous">{{t $d.M.Description}}</p>
 {{if $d.DuGroupe}}<p class="aide"><small class="aide">{{t "Modèle du groupe"}} <strong>{{$d.Groupe}}</strong>{{t " ; seuils réglés ici pour cette machine seule."}}</small></p>{{end}}
 {{if $d.SansChecks}}<p class="attention">{{t "L'agent de cette machine est trop ancien pour faire les tests de ce modèle : le mettre à jour (dernière version)."}}</p>{{end}}
+{{if $d.Impossibles}}<p class="attention">{{tf "Pas possible sur le système de cette machine : %s. Rien n'est testé, aucune alerte n'est envoyée." $d.Impossibles}}</p>{{end}}
 {{if $d.Ecartes}}<p class="attention">{{tf "%d tests envoyés à l'agent (50 au plus) : %d laissé(s) de côté. Réduire les listes de ses modèles." $d.NbChecks $d.Ecartes}}</p>{{end}}
 <form method="post" class="pile">{{template "csrf" .CSRF}}
 {{range $d.Listes}}{{template "liste-modele" dict "L" . "Admin" $.Admin "Machine" true}}{{end}}

@@ -336,6 +336,9 @@ type donneesSeuils struct {
 	// de côté (au-delà de 50) et agent trop ancien pour les faire.
 	NbChecks, Ecartes int
 	SansChecks        bool
+	// Impossibles : titres des listes que le système de la machine (Windows,
+	// FreeBSD) ne permet pas de tester ; rien ne lui est envoyé.
+	Impossibles string
 }
 
 // seuilsMachine : machine et modèle de l'adresse ; le modèle doit être
@@ -374,6 +377,14 @@ func (c *Console) pageSeuilsMachine(q *req) {
 			d.NbChecks, d.Ecartes = modeles.NombreChecks(effs)
 		}
 		d.SansChecks = m.VuLe > 0 && !m.Checks() // agent déjà vu, trop ancien
+		impossibles := m.ChecksImpossibles()
+		var titres []string
+		for _, l := range mod.Listes {
+			if impossibles[l.Type] {
+				titres = append(titres, l.Titre)
+			}
+		}
+		d.Impossibles = strings.Join(titres, ", ")
 	}
 	c.rendre(q, "modele-machine", mod.Titre+" — "+m.Nom, "machines", d)
 }

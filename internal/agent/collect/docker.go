@@ -26,7 +26,7 @@ import (
 //	node_docker_container_running{name,project,state,restart_policy}
 //	node_docker_container_restart_count{name,project}
 //	node_docker_container_oom_killed{name,project}
-//	node_docker_container_healthy{name,project}     (absent sans healthcheck)
+//	node_docker_container_healthy{name,project}     (absent sans healthcheck, ou arrêté)
 //	node_docker_container_cpu_seconds_total{name,project}
 //	node_docker_container_memory_bytes{name,project}
 //	node_docker_container_memory_limit_bytes{name,project}
@@ -246,7 +246,10 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 				metrics.L("depends_on", deps))
 		}
 		b.Add("node_docker_container_oom_killed", bool01(det.State.OOMKilled), base[:]...)
-		if h := det.State.Health; h != nil && (h.Status == "healthy" || h.Status == "unhealthy") {
+		// Santé d'un conteneur en marche seulement (revue du 25/12) : à
+		// l'arrêt, Docker laisse « unhealthy », et un conteneur arrêté exprès
+		// alertait. S'il ne devait pas s'arrêter, ConteneurArrete le dit.
+		if h := det.State.Health; c.State == "running" && h != nil && (h.Status == "healthy" || h.Status == "unhealthy") {
 			b.Add("node_docker_container_healthy", bool01(h.Status == "healthy"), base[:]...)
 			// Non sain : pourquoi (SPEC § 123). Sortie du dernier essai,
 			// première ligne, 200 caractères, masquée comme les logs ; envoyée

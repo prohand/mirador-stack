@@ -16,11 +16,17 @@ import (
 
 // Collecteurs renvoie la liste des collecteurs selon la configuration.
 func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
+	// Conteneur : /proc/vmstat est celui de l'hôte entier ; processus tués
+	// faute de mémoire comptés dans son cgroup (revue du 25/12).
+	vmstat := collect.NewVMStat(cfg.RacineProc)
+	if collect.Conteneur() != "" {
+		vmstat = collect.NewVMStatConteneur(cfg.RacineProc, cfg.RacineSys)
+	}
 	liste := []collect.Collecteur{
 		collect.NewCPU(cfg.RacineProc),
 		collect.NewCharge(cfg.RacineProc),
 		collect.NewMemoire(cfg.RacineProc),
-		collect.NewVMStat(cfg.RacineProc),
+		vmstat,
 		collect.NewPression(cfg.RacineProc),
 		collect.NewDisques(cfg.RacineProc, cfg.ExclureDisques, cfg.IgnorerDisques...),
 		// Suivi de connexions et descripteurs de fichiers (revue du 29/11) ;

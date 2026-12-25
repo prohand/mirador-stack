@@ -64,7 +64,7 @@ grep mirador-agent /var/log/messages | tail -30
 ## What is collected
 
 Same metric names as on Linux: dashboards and rules work for both.
-Everything is read with `sysctl` and `getfsstat`, without external
+Everything is read with `sysctl`, `getfsstat` and `statfs`, without external
 programs or root rights.
 
 | Metric | Source |
@@ -74,7 +74,7 @@ programs or root rights.
 | `node_boot_time_seconds`, `node_time_seconds` | `kern.boottime`, clock |
 | `node_memory_MemTotal/MemFree/MemAvailable_bytes` | `hw.physmem`, free pages; available = free + inactive + laundry |
 | `node_memory_SwapTotal/SwapFree_bytes` | `vm.swap_info` |
-| `node_filesystem_size/free/avail_bytes`, `files`, `files_free`, `readonly` | `getfsstat` (devfs, tmpfs, nullfs, procfs… ignored) |
+| `node_filesystem_size/free/avail_bytes`, `files`, `files_free`, `readonly` | `getfsstat` (list) and `statfs` (current figures); devfs, tmpfs, nullfs, procfs… ignored |
 | `node_network_*` (bytes, packets, errors, drops, state, speed) | `net.link.generic.ifdata` (loopback, pflog, pfsync, enc, epair, bridge, tap, tun ignored) |
 | `node_uname_info{sysname="FreeBSD", release, version}` | `uname` |
 
@@ -83,7 +83,7 @@ configuration*, as on Linux.
 
 Not (yet) on FreeBSD: disk activity, temperatures, SMART, ZFS (pool
 state), pf firewall, rc.d services, pending package updates, certificates,
-Docker, processes, open ports, IPAM, live check, automatic updates.
+Docker, processes, open ports, IPAM, live check, automatic updates, "process" and "ping" checks.
 
 **Logs**: `/var/log/messages` (world-readable with FreeBSD's default
 settings), read every 2 s; rotation by `newsyslog` is followed. BSD syslog

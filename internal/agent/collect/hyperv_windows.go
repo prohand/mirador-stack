@@ -40,17 +40,6 @@ func NewHyperV() *HyperV      { return &HyperV{} }
 func (h *HyperV) Nom() string { return "hyperv" }
 func (h *HyperV) Lent() bool  { return true }
 
-// Requêtes : propriétés nommées (pas de « * » : moins de données copiées).
-var requetesHyperV = []string{
-	`SELECT Name, ElementName, EnabledState FROM Msvm_ComputerSystem WHERE Caption = 'Virtual Machine'`,
-	`SELECT VirtualSystemIdentifier, VirtualSystemType, CreationTime FROM Msvm_VirtualSystemSettingData`,
-	`SELECT InstanceID, VirtualQuantity FROM Msvm_ProcessorSettingData`,
-	`SELECT InstanceID, VirtualQuantity FROM Msvm_MemorySettingData`,
-	`SELECT SystemName, LoadPercentage FROM Msvm_Processor`,
-	`SELECT SystemName, OperationalStatus FROM Msvm_HeartbeatComponent`,
-	`SELECT SystemName, GuestIntrinsicExchangeItems FROM Msvm_KvpExchangeComponent`,
-}
-
 func (h *HyperV) Collecter(b *metrics.Batch) error {
 	r := lireHyperV()
 	r.ajouter(b, time.Now())

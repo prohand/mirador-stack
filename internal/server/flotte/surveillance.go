@@ -111,6 +111,59 @@ func ACapacite(liste, capacite string) bool {
 	return false
 }
 
+// systemeAgent : système de l'agent (comme runtime.GOOS), déduit de ses
+// capacités. Tous annoncent « checks » ; « proxmox » n'existe que sous
+// Linux et « sauvegardes » que sous Windows (SPEC § 236.9). Un agent Windows
+// d'avant ce dernier réglage passe pour un FreeBSD : comme avant, il est à
+// mettre à jour.
+func systemeAgent(capacites string) string {
+	switch {
+	case ACapacite(capacites, protocole.CapaciteSauvegardes):
+		return "windows"
+	case ACapacite(capacites, protocole.CapaciteChecks) && !ACapacite(capacites, protocole.CapaciteProxmox) &&
+		!ACapacite(capacites, protocole.CapaciteElements) && !ACapacite(capacites, protocole.CapaciteCollecteur):
+		return "freebsd"
+	}
+	return "linux"
+}
+
+// sansChecksImpossibles : retire les checks que le système de l'agent ne
+// permet pas (revue du 25/12) : ils sonnaient sans raison, et un chemin
+// « /… » faisait refuser toute la configuration à un agent Windows. Document
+// sans ces checks : rendu tel quel, avec son ETag.
+func sansChecksImpossibles(doc []byte, etag, systeme string) ([]byte, string, error) {
+	impossibles := config.TypesCheckImpossibles(systeme)
+	if len(impossibles) == 0 {
+		return doc, etag, nil
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return nil, "", err
+	}
+	var checks []config.Check
+	if brut, ok := m["checks"]; !ok || json.Unmarshal(brut, &checks) != nil {
+		return doc, etag, nil
+	}
+	gardes := slices.DeleteFunc(slices.Clone(checks), func(c config.Check) bool { return impossibles[c.Type] })
+	if len(gardes) == len(checks) {
+		return doc, etag, nil
+	}
+	delete(m, "checks")
+	if len(gardes) > 0 {
+		brut, err := json.Marshal(gardes)
+		if err != nil {
+			return nil, "", err
+		}
+		m["checks"] = brut
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return nil, "", err
+	}
+	h := sha256.Sum256(out)
+	return out, `"` + hex.EncodeToString(h[:16]) + `"`, nil
+}
+
 // clesInconnues : clés que l'agent ne comprendrait pas, d'après ses capacités.
 func clesInconnues(capacites string) map[string]bool {
 	out := map[string]bool{}

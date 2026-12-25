@@ -20,8 +20,8 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewReseauFreeBSD(cfg.ExclureInterfaces, cfg.IgnorerInterfaces...),
 		collect.NewUname(),
 	}
-	// Checks des modèles (HTTP, TCP, certificat, fichier…) : ceux qui lisent
-	// /proc (processus) répondent « en erreur » sous FreeBSD.
+	// Checks des modèles : ceux que FreeBSD ne permet pas sont ignorés
+	// (config.TypesCheckImpossibles).
 	if cfg.ChecksActifs && len(cfg.Checks) > 0 {
 		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal, Docker: cfg.Docker}
 		if cfg.Serveur != "" {

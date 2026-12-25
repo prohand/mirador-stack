@@ -264,37 +264,136 @@ func noyauCourant() string {
 }
 
 // redemarrageNoyau : sans fichier « reboot-required » (Rocky, Fedora…),
-// redémarrage nécessaire si le dernier noyau installé (dossier le plus
-// récent de /lib/modules) n'est pas celui en marche. Un dossier sans
-// fichier « vmlinuz » ni « modules.dep » (restes d'un noyau retiré) est
-// ignoré.
+// redémarrage nécessaire si un noyau plus récent que celui en marche est
+// installé (dossiers de /lib/modules), de la même sorte (un noyau « +debug »
+// ou temps réel installé à côté ne compte pas). Un dossier sans fichier
+// « vmlinuz » ni « modules.dep » (restes d'un noyau retiré) est ignoré.
+//
+// Les VERSIONS sont comparées, comme le fait rpm. La date des dossiers ne
+// veut rien dire (revue du 25/12) : recompiler un pilote (dkms, kmod) réécrit
+// modules.dep de l'ancien noyau, qui passait pour le dernier installé :
+// redémarrage demandé à tort, ou oublié.
 func redemarrageNoyau(dossier string, courant func() string) func() (bool, bool) {
 	return func() (requis, connu bool) {
-		enMarche := courant()
+		enMarche, ok := lireNoyauRpm(courant())
+		if !ok {
+			return false, false // noyau compilé à la main, ou celui de l'hôte (conteneur)
+		}
 		entrees, err := os.ReadDir(dossier)
-		if err != nil || enMarche == "" {
+		if err != nil {
 			return false, false
 		}
-		var dernier string
-		var date time.Time
 		for _, e := range entrees {
-			if !e.IsDir() {
+			n, ok := lireNoyauRpm(e.Name())
+			if !e.IsDir() || !ok || !noyauInstalle(filepath.Join(dossier, e.Name())) {
 				continue
 			}
-			ref := filepath.Join(dossier, e.Name(), "modules.dep")
-			fi, err := os.Stat(ref)
-			if err != nil {
-				if fi, err = os.Stat(filepath.Join(dossier, e.Name(), "vmlinuz")); err != nil {
-					continue
-				}
-			}
-			if fi.ModTime().After(date) {
-				dernier, date = e.Name(), fi.ModTime()
+			connu = true
+			if n.sorte == enMarche.sorte && n.compare(enMarche) > 0 {
+				requis = true
 			}
 		}
-		if dernier == "" {
-			return false, false
-		}
-		return dernier != enMarche, true
+		return requis, connu
 	}
 }
+
+// noyauInstalle : dossier d'un noyau présent, pas ses restes.
+func noyauInstalle(dossier string) bool {
+	for _, f := range []string{"modules.dep", "vmlinuz"} {
+		if _, err := os.Stat(filepath.Join(dossier, f)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// noyauRpm : version d'un noyau en paquet rpm, telle qu'uname la donne :
+// « VERSION-PUBLICATION.ARCHITECTURE[+SORTE] », par exemple
+// « 5.14.0-427.13.1.el9_4.x86_64+debug ».
+type noyauRpm struct {
+	version, publication string
+	sorte                string // "debug", "rt", "uek"… ("" : noyau ordinaire)
+}
+
+// architecturesRpm : fin du nom d'un noyau rpm (avant « +SORTE »).
+var architecturesRpm = []string{".x86_64", ".aarch64", ".armv7hl", ".ppc64le", ".s390x", ".riscv64", ".i686"}
+
+// sortesPublication : sortes de noyau dites dans la publication
+// (« 5.14.0-70.13.1.rt21.83.el9_0 », « 5.15.0-100.96.32.el9uek »).
+var sortesPublication = []string{"rt", "uek", "elrepo"}
+
+// lireNoyauRpm découpe le nom d'un noyau (faux : pas un noyau en paquet rpm).
+func lireNoyauRpm(nom string) (n noyauRpm, ok bool) {
+	nom, sorte, _ := strings.Cut(nom, "+")
+	arch := slices.IndexFunc(architecturesRpm, func(a string) bool { return strings.HasSuffix(nom, a) })
+	if arch < 0 {
+		return n, false
+	}
+	n.version, n.publication, ok = strings.Cut(strings.TrimSuffix(nom, architecturesRpm[arch]), "-")
+	if !ok || n.version == "" || n.publication == "" {
+		return n, false
+	}
+	sortes := []string{sorte}
+	for reste := n.publication; reste != ""; {
+		var bout string
+		if bout, reste = segmentRpm(reste); slices.Contains(sortesPublication, bout) {
+			sortes = append(sortes, bout)
+		}
+	}
+	slices.Sort(sortes)
+	n.sorte = strings.TrimPrefix(strings.Join(slices.Compact(sortes), "+"), "+")
+	return n, true
+}
+
+// compare : version, puis publication (> 0 : n est plus récent).
+func (n noyauRpm) compare(o noyauRpm) int {
+	if c := comparerRpm(n.version, o.version); c != 0 {
+		return c
+	}
+	return comparerRpm(n.publication, o.publication)
+}
+
+// comparerRpm : ordre de rpm (rpmvercmp). Le texte est lu par segments de
+// chiffres ou de lettres, le reste sépare ; un nombre l'emporte sur des
+// lettres (« 427.13.1.el9_4 » > « 427.el9 »), et à début égal le plus long.
+func comparerRpm(a, b string) int {
+	for {
+		var x, y string
+		x, a = segmentRpm(a)
+		y, b = segmentRpm(b)
+		if x == "" || y == "" {
+			return len(x) - len(y) // l'un des deux est fini (ou les deux : 0)
+		}
+		nx, ny := chiffre(x[0]), chiffre(y[0])
+		switch {
+		case nx && !ny:
+			return 1
+		case !nx && ny:
+			return -1
+		case nx:
+			x, y = strings.TrimLeft(x, "0"), strings.TrimLeft(y, "0")
+			if len(x) != len(y) {
+				return len(x) - len(y)
+			}
+		}
+		if c := strings.Compare(x, y); c != 0 {
+			return c
+		}
+	}
+}
+
+// segmentRpm : prochain segment de chiffres ou de lettres, et la suite.
+func segmentRpm(s string) (segment, reste string) {
+	i := 0
+	for i < len(s) && !chiffre(s[i]) && !lettre(s[i]) {
+		i++
+	}
+	j := i
+	for j < len(s) && (chiffre(s[j]) || lettre(s[j])) && chiffre(s[j]) == chiffre(s[i]) {
+		j++
+	}
+	return s[i:j], s[j:]
+}
+
+func chiffre(c byte) bool { return c >= '0' && c <= '9' }
+func lettre(c byte) bool  { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }

@@ -108,6 +108,10 @@ reboot, incoming traffic.
 (update services, `sppsvc`, `RemoteRegistry`, `BITS`…); delayed and
 trigger-start services are not checked.
 
+Checks from other templates that work on Windows: HTTP(S), TCP port and DNS.
+Process, ping, file and folder checks are not sent to the agent (the
+machine's thresholds page says so).
+
 ## Files
 
 | Path | Content | Rights |

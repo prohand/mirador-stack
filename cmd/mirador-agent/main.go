@@ -42,6 +42,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent"
+	"mirador-stack/internal/agent/collect"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/diagnostic"
 	"mirador-stack/internal/agent/distant"
@@ -209,7 +210,7 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 	a.ActiverTamponDisque() // coupures réseau : lots gardés sur disque (SPEC § 100)
 	// Pannes vues tout de suite (SPEC § 98) : relevé immédiat, et le serveur
 	// est prévenu (s'il est connu).
-	veilleur := &veille.Veilleur{Systemd: cfg.Systemd, Journal: journal, Garder: gardeServices(cfg),
+	veilleur := &veille.Veilleur{Conteneur: collect.Conteneur() != "", Systemd: cfg.Systemd, Journal: journal, Garder: gardeServices(cfg),
 		Signaler: func(e protocole.EvenementAgent) { reveillerPour(a, e) }}
 	// Conteneurs vus en direct (SPEC § 185) : seulement si leurs métriques
 	// sont relevées (sinon le relevé immédiat n'apprendrait rien).

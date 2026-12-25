@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -47,6 +47,22 @@ const (
 
 // TypesCheck : types connus.
 var TypesCheck = map[string]bool{"http": true, "tcp": true, "processus": true, "fichier": true, "dossier": true, "dns": true, "ping": true}
+
+// TypesCheckImpossibles : types qu'un agent ne sait pas faire sur ce système
+// (runtime.GOOS) ; vide sous Linux. Le serveur ne les lui envoie pas, et
+// l'agent les ignore si un serveur plus ancien les envoie.
+//   - processus : lu dans /proc, absent de Windows et de FreeBSD ;
+//   - ping : l'écho ICMP sans droits n'existe que sous Linux (et macOS) ;
+//   - fichier, dossier : chemin « /… », qui ne nomme pas un disque Windows.
+func TypesCheckImpossibles(systeme string) map[string]bool {
+	switch systeme {
+	case "windows":
+		return map[string]bool{"processus": true, "ping": true, "fichier": true, "dossier": true}
+	case "freebsd":
+		return map[string]bool{"processus": true, "ping": true}
+	}
+	return nil
+}
 
 var (
 	reNomCheck       = regexp.MustCompile(`^[A-Za-z0-9._:/@-]{1,64}$`)
@@ -139,7 +155,10 @@ func ValiderCible(typ, cible string) error {
 			return errors.New("nom de processus attendu (15 caractères, comme dans « ps -e »)")
 		}
 	case "fichier", "dossier":
-		if len(cible) > 4096 || !strings.HasPrefix(cible, "/") || filepath.Clean(cible) != cible || strings.ContainsRune(cible, 0) {
+		// path, pas filepath : le même contrôle partout. Sous Windows,
+		// filepath.Clean change les « / » en « \ » : l'agent refusait toute
+		// la configuration envoyée par le serveur (revue du 25/12).
+		if len(cible) > 4096 || !strings.HasPrefix(cible, "/") || path.Clean(cible) != cible || strings.ContainsRune(cible, 0) {
 			return errors.New("chemin absolu attendu (sans « .. »)")
 		}
 		if typ == "dossier" && strings.ContainsAny(cible, "*?[") {
@@ -156,7 +175,7 @@ func ValiderCible(typ, cible string) error {
 	return nil
 }
 
-// JokersFichier : caractères spéciaux de filepath.Match (« \ » compris :
+// JokersFichier : caractères spéciaux de path.Match (« \ » compris :
 // il change le sens du caractère qui suit).
 const JokersFichier = `*?[\`
 
@@ -175,7 +194,7 @@ func ValiderMotifFichier(cible string) error {
 	if strings.ContainsAny(cible[:i], JokersFichier) {
 		return errors.New("fichier : motif « * » seulement dans le nom du fichier, pas dans les dossiers")
 	}
-	if _, err := filepath.Match(cible[i+1:], ""); err != nil {
+	if _, err := path.Match(cible[i+1:], ""); err != nil {
 		return errors.New("fichier : motif invalide")
 	}
 	return nil

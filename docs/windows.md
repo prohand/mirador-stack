@@ -113,6 +113,10 @@ redémarrage, trafic entrant.
 (mises à jour, `sppsvc`, `RemoteRegistry`, `BITS`…) ; les services différés
 ou à déclencheur ne sont pas contrôlés.
 
+Checks des autres modèles possibles sous Windows : HTTP(S), port TCP et DNS.
+Processus, ping, fichier et dossier ne sont pas envoyés à l'agent (la page
+des seuils de la machine le dit).
+
 ## Fichiers
 
 | Chemin | Contenu | Droits |
