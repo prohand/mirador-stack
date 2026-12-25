@@ -324,6 +324,9 @@ aucun exporteur (même règle que les sondes).
   `mirador_check_http_code`… avec l'étiquette `modele="…"`.
 - « Remplace » : nom d'une règle importée qui se tait sur les machines du
   modèle (évite les alertes en double).
+- « Marge de retour » : dans l'unité du seuil ; l'alerte ne se ferme qu'une
+  fois la valeur revenue de cette marge (évite les alertes qui clignotent).
+- « Rythme » : la règle est évaluée à cet intervalle (vide : 1 min).
 
 <a id="heartbeat"></a>
 ## Notifications : heartbeat

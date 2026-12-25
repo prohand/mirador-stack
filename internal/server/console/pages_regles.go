@@ -568,22 +568,32 @@ func regleDuFormulaire(q *req) (alertes.Regle, error) {
 		}
 		r.MargeRetour = v
 	}
-	for _, l := range strings.Split(f("etiquettes"), "\n") {
+	var err error
+	if r.Etiquettes, err = lireEtiquettesSaisies(f("etiquettes")); err != nil {
+		return r, err
+	}
+	r.Defauts()
+	_, err = r.Valider()
+	return r, err
+}
+
+// lireEtiquettesSaisies : « nom=valeur », une par ligne (nil sans étiquette).
+func lireEtiquettesSaisies(texte string) (map[string]string, error) {
+	var out map[string]string
+	for _, l := range strings.Split(texte, "\n") {
 		if l = strings.TrimSpace(l); l == "" {
 			continue
 		}
 		k, v, ok := strings.Cut(l, "=")
 		if !ok {
-			return r, fmt.Errorf("étiquette %q : nom=valeur attendu", l)
+			return out, fmt.Errorf("étiquette %q : nom=valeur attendu", l)
 		}
-		if r.Etiquettes == nil {
-			r.Etiquettes = map[string]string{}
+		if out == nil {
+			out = map[string]string{}
 		}
-		r.Etiquettes[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		out[strings.TrimSpace(k)] = strings.TrimSpace(v)
 	}
-	r.Defauts()
-	_, err := r.Valider()
-	return r, err
+	return out, nil
 }
 
 // postEnregistrerRegle : « tester » (rien n'est enregistré) ou « enregistrer ».
