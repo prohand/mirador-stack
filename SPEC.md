@@ -23070,3 +23070,16 @@ toutes les autres entrées.
 - **Coût** : une ligne par incident suivi, effacée avec les notes.
 - **Menaces** : administrateurs seulement, jeton CSRF, note de 1 000 caractères au plus.
 - **Tests** : `TestSuiviIncident`.
+
+## 361. Téléphone : mode administration dans la barre du haut (retour du 25/12) **[À valider]**
+
+- **Demande** : « Mode d'administration prend beaucoup de place » (capture de la page Mise à jour du
+  serveur sur téléphone).
+- **Avant** : une ligne de plus sous le logo, sur toutes les pages. **Maintenant** : à côté de la
+  loupe, dans la barre du haut ; la ligne est supprimée (48 px gagnés en haut de chaque page).
+- **Fermé** : cadenas gris et « Ouvrir admin ». **Ouvert** : cadenas vert, « Admin 15:40 »,
+  « Quitter ». Mode ombre : pastille « Ombre » à côté.
+- **Au défilement**, ils partent avec la page : la barre montre le titre, comme avant.
+- Tablette et ordinateur : rien ne change.
+- **Coût** : aucun (feuille de style et textes). **Menaces** : aucune nouvelle ; mêmes formulaires,
+  même jeton CSRF, même code 2FA pour ouvrir.

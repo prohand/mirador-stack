@@ -4785,6 +4785,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À mettre à jour : serveur et agents. Windows : relancer la commande d'installation de l'agent
   (droit de lire le journal de sécurité). Listes : à activer dans Réglages › Fonctions.
 
+## Téléphone : mode administration dans la barre du haut (SPEC § 361) **[À valider]**
+
+- À côté de la loupe au lieu d'une ligne de plus : 48 px gagnés en haut de chaque page.
+- Aucun coût ; seul le serveur est à mettre à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

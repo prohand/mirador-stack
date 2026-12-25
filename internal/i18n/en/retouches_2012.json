@@ -1,5 +1,6 @@
 {
-  "Admin jusqu'à": "Admin until",
+  "Mode administration ouvert jusqu'à %s": "Admin mode open until %s",
+  "Ouvrir admin": "Open admin",
   "En attente du 1er essai": "Waiting for the first check",
   "%d sans essai": "%d not checked yet",
   "Pas encore essayées": "Not checked yet",

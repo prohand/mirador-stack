@@ -5944,3 +5944,18 @@ form:has(> .alog-champs) { max-width: none; }
   .chrono-filtres .case, .chrono-filtres button { order: 1; }
   .chrono-filtres .case { grid-column: 1 / -1; }
 }
+
+/* Téléphone (SPEC § 361) : mode administration et mode ombre dans la barre du
+   haut, entre le logo et la loupe, au lieu d'une ligne de plus. Ils partent
+   avec la page au défilement : la barre montre alors le titre. */
+@media screen and (max-width: 640px) {
+  :root .appli .contenu > .barre-haut { z-index: 26; height: 44px; min-height: 0; margin: -48px 62px 4px 56px; padding: 0; gap: 8px; justify-content: flex-end;
+    background: none; border: 0; box-shadow: none; pointer-events: none; }
+  .barre-haut > * { pointer-events: auto; }
+  .barre-haut > .bandeau, .barre-haut > .bandeau.admin-ferme { gap: 6px; white-space: nowrap; }
+  .barre-haut > .bandeau form { margin: 0; }
+  .barre-haut > .bandeau button.lien { min-height: 44px; }
+  .barre-haut .etat-ombre { margin: 0; }
+}
+/* Écran très étroit : le cadenas et l'heure suffisent. */
+@media screen and (max-width: 350px) { .barre-haut > .bandeau.admin > span > .seul-tel { font-size: 0; } }
