@@ -236,10 +236,13 @@ func TestRevue2512LireAssistantPlusRecent(t *testing.T) {
 	if err != nil || r.Format != 999 || r.PareFeu == nil || r.PareFeu.Politique != "DROP" {
 		t.Fatalf("%+v, %v", r, err)
 	}
-	if err := os.WriteFile(chemin, []byte(`{"version":`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Lire(chemin); err == nil {
-		t.Error("fichier coupé accepté")
+	// Garde-fou gardé : fichier coupé, ou champ inconnu sans être plus récent.
+	for _, mauvais := range []string{`{"version":`, `{"format":999,"version":`, `{"format":11,"inconnu":1}`} {
+		if err := os.WriteFile(chemin, []byte(mauvais), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Lire(chemin); err == nil {
+			t.Errorf("%s accepté", mauvais)
+		}
 	}
 }

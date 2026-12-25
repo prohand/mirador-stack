@@ -26,10 +26,12 @@
 package racine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -217,12 +219,25 @@ func Lire(chemin string) (*Resultat, error) {
 	if info.Size() > TailleMaxFichier {
 		return nil, fmt.Errorf("%s trop gros", chemin)
 	}
+	brut, err := io.ReadAll(io.LimitReader(f, TailleMaxFichier))
+	if err != nil {
+		return nil, err
+	}
+	// Champs inconnus refusés (fichier falsifié, SPEC § 15.4)…
 	var r Resultat
-	// Champ inconnu ignoré : l'assistant peut être plus récent que l'agent
-	// (retour à une version précédente de l'agent seul). Refuser tout le
-	// fichier faisait perdre SMART, pare-feu, certificats (bug n° 61 du 25/12).
-	if err := json.NewDecoder(f).Decode(&r); err != nil {
-		return nil, fmt.Errorf("%s illisible : %w", chemin, err)
+	dec := json.NewDecoder(bytes.NewReader(brut))
+	dec.DisallowUnknownFields()
+	errStrict := dec.Decode(&r)
+	if errStrict == nil {
+		return &r, nil
+	}
+	// … sauf si le fichier vient d'un assistant plus récent que l'agent
+	// (retour de l'agent seul à une version précédente) : ses nouveaux champs
+	// sont ignorés. Avant, SMART, pare-feu et certificats étaient perdus avec
+	// eux (bug n° 61 du 25/12).
+	r = Resultat{}
+	if json.Unmarshal(brut, &r) != nil || r.Format <= FormatAssistant {
+		return nil, fmt.Errorf("%s illisible : %w", chemin, errStrict)
 	}
 	return &r, nil
 }
