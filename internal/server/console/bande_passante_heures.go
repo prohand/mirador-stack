@@ -21,9 +21,10 @@ import (
 // conteneur Docker) : mêmes expressions que la page, sur [1h], donc sans
 // sous-requête (une remise à zéro d'un compteur ne fait plus perdre
 // 15 min ou 1 h de trafic). Elle passe 2 min après l'heure pleine (points
-// en retard) et, au démarrage, remplit les heures manquantes des 7 derniers
-// jours, la plus récente d'abord (24 h est complète en premier), une heure
-// à la fois avec une pause entre deux.
+// en retard), puis la refait quatre fois en 24 h (repassesBP). Au démarrage,
+// elle remplit les heures manquantes des 7 derniers jours, la plus récente
+// d'abord (24 h est complète en premier), une heure à la fois avec une pause
+// entre deux.
 //
 // La page, en 24 h et 7 j, additionne ces heures (la première au prorata
 // de la part comprise dans la période) et lit directement le reste : la
@@ -42,6 +43,9 @@ import (
 //     Ko pour le parc actuel (~30 machines) ;
 //   - une heure se calcule en ~0,2 s ; les 7 jours en ~36 s de calcul
 //     (~1 min 50 s avec les pauses, un tiers de cœur au plus).
+//   - les heures refaites : quatre par heure, ~0,8 s de calcul par heure à
+//     1 500 machines ; mémoire inchangée.
+//
 // Prix : tout est recalculé après un redémarrage, en arrière-plan ; pendant
 // ce temps la page lit directement les heures manquantes (comme avant).
 
@@ -81,6 +85,23 @@ const (
 	// 10 min après sa fin) : pas signalée « en calcul ».
 	tolereeBP = 10 * time.Minute
 )
+
+// repassesBP : âges auxquels une heure déjà calculée est refaite. Le serveur
+// accepte des points jusqu'à 24 h en retard (agent coupé du réseau qui vide sa
+// file) : calculée une seule fois, l'heure de la coupure restait trop basse
+// (bug 79). Âges fixes, et non un calcul à chaque point en retard : le coût ne
+// dépend pas du nombre de machines en retard.
+var repassesBP = []time.Duration{time.Hour, 3 * time.Hour, 8 * time.Hour, 24*time.Hour + delaiHeureBP}
+
+// aRefaireBP : une repasse est-elle passée depuis le dernier calcul ?
+func aRefaireBP(h, calculee, t int64) bool {
+	for _, r := range repassesBP {
+		if le := h + 3600 + int64(r/time.Second); calculee < le && le <= t {
+			return true
+		}
+	}
+	return false
+}
 
 // serieBP : un élément mesuré. Cle : id de l'invité, nom de l'appareil ou du
 // conteneur ("" pour une machine). Detail : type de l'invité, projet Docker.
@@ -230,6 +251,9 @@ type heuresBP struct {
 	series  []serieBP              // dictionnaire : indice → élément
 	indices map[serieBP]uint32
 	ecartes int // éléments non gardés (dictionnaire plein)
+	// calculees : quand chaque heure a été calculée (s Unix), sous le verrou
+	// calcul (repasses).
+	calculees map[int64]int64
 
 	// calcul : un seul calcul à la fois (tâche de fond, mesures) ; protège
 	// aussi les champs du remplissage ci-dessous.
@@ -434,7 +458,8 @@ func (c *Console) BoucleBandePassante(ctx context.Context) {
 }
 
 // precalculerHeureBP : calcule l'heure manquante la plus récente des 7
-// derniers jours (une seule), et purge les heures trop anciennes. fait :
+// derniers jours (une seule ; s'il n'en manque pas, une heure à refaire), et
+// purge les heures trop anciennes. fait :
 // une heure a été calculée ; duree : temps du calcul.
 func (c *Console) precalculerHeureBP(ctx context.Context, t time.Time) (fait bool, duree time.Duration, err error) {
 	c.heuresBP.calcul.Lock()
@@ -452,7 +477,7 @@ func (c *Console) RecalculerBandePassante(ctx context.Context) (heures int, dure
 	hb.mu.Lock()
 	hb.heures, hb.series, hb.indices, hb.ecartes = nil, nil, nil, 0
 	hb.mu.Unlock()
-	hb.heuresRemplies = 0
+	hb.heuresRemplies, hb.calculees = 0, nil
 	debut := time.Now()
 	for {
 		fait, _, err := c.precalculerHeureBPVerrou(ctx, c.maintenant())
@@ -474,11 +499,24 @@ func (c *Console) precalculerHeureBPVerrou(ctx context.Context, t time.Time) (fa
 	if actuelle != hb.dernierePurge {
 		hb.dernierePurge = actuelle
 		hb.purger(actuelle - heuresGardeesBP*3600)
+		for x := range hb.calculees {
+			if x < actuelle-heuresGardeesBP*3600 {
+				delete(hb.calculees, x)
+			}
+		}
 	}
 	derniere := debutHeure(t.Add(-delaiHeureBP)) - 3600 // dernière heure finie depuis 2 min
 	premiere := debutHeure(t.Add(-7 * 24 * time.Hour))  // première heure de la période 7 j
-	h := derniere
+	h, repasse := derniere, false
 	for ; h >= premiere && hb.present(h); h -= 3600 {
+	}
+	if h < premiere {
+		// Rien ne manque : une heure à refaire (points arrivés en retard) ?
+		for h = derniere; h >= premiere && !repasse; h -= 3600 {
+			if repasse = aRefaireBP(h, hb.calculees[h], t.Unix()); repasse {
+				break
+			}
+		}
 	}
 	if h < premiere {
 		// À jour : fin d'un remplissage ?
@@ -492,7 +530,7 @@ func (c *Console) precalculerHeureBPVerrou(ctx context.Context, t time.Time) (fa
 		return false, 0, nil
 	}
 	debut := time.Now()
-	if hb.heuresRemplies == 0 {
+	if hb.heuresRemplies == 0 && !repasse {
 		hb.debutRemplir = debut
 	}
 	vol := map[serieBP]volumeBP{}
@@ -509,11 +547,17 @@ func (c *Console) precalculerHeureBPVerrou(ctx context.Context, t time.Time) (fa
 		return false, 0, fmt.Errorf("%s", erreurs[0]) // i18n:non
 	}
 	hb.enregistrer(h, vol)
+	if hb.calculees == nil {
+		hb.calculees = map[int64]int64{}
+	}
+	hb.calculees[h] = t.Unix()
 	duree = time.Since(debut)
 	hb.mu.Lock()
 	hb.dernierCalcul = duree
 	hb.mu.Unlock()
-	hb.heuresRemplies++
+	if !repasse {
+		hb.heuresRemplies++
+	}
 	return true, duree, nil
 }
 
