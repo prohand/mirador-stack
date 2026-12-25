@@ -74,7 +74,7 @@ type vueDisque struct {
 
 // Durées proposées par type (bornes de Conservation.Valider).
 var (
-	joursBrut       = []int{1, 2, 3, 7, 14, 30, 60, 90}
+	joursBrut       = []int{2, 3, 7, 14, 30, 60, 90}
 	joursAgrege     = []int{7, 14, 30, 60, 90, 180, 365, 730}
 	joursLogs       = []int{1, 3, 7, 14, 30, 60, 90, 180, 365}
 	joursAudit      = []int{90, 180, 365, 730, 1825, 3650}
