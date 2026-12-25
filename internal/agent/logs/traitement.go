@@ -77,7 +77,9 @@ func NewTraitement(opt Options, lot, lotDocker *Lot) *Traitement {
 var (
 	reEchecSSH = regexp.MustCompile(`Failed password|Invalid user|authentication failure`)
 	// reConnexionSSH : « Accepted publickey for admin from 198.51.100.23 port 52344 ssh2 ».
-	reConnexionSSH = regexp.MustCompile(`^Accepted ([a-z-]{1,32}) for ([^ ]{1,64}) from ([0-9A-Fa-f:.]{2,45}) port `)
+	// Méthode : « / » compris (« keyboard-interactive/pam » : clé et code,
+	// revue du 25/12). Adresse IPv6 locale : suivie de sa carte (« %eth0 »).
+	reConnexionSSH = regexp.MustCompile(`^Accepted ([a-z/-]{1,48}) for ([^ ]{1,64}) from ([0-9A-Fa-f:.]{2,45})(?:%[^ ]{1,32})? port `)
 	reErreurDisque = regexp.MustCompile(`I/O error|medium error|EXT4-fs error|XFS .*error|Buffer I/O error`)
 	reOOM          = regexp.MustCompile(`Out of memory: Killed process \d+ \(([^)]{1,64})\)|oom-kill:.*task=([^,]{1,64}),`)
 )
