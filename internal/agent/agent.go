@@ -261,6 +261,9 @@ func (a *Agent) HeuresWebRecues(recues []protocole.TraficWebHeure) {
 type erreursWeb interface {
 	GarderErreurs(oui bool)
 	Erreurs5xx() protocole.TraficWebErreurs
+	// Requêtes d'attaque (SPEC § 355).
+	GarderAttaques(oui bool)
+	Attaques() protocole.AttaquesWeb
 }
 
 // ErreursWeb : 5xx à envoyer au serveur (vide sans trafic web).
@@ -269,6 +272,21 @@ func (a *Agent) ErreursWeb() protocole.TraficWebErreurs {
 		return protocole.TraficWebErreurs{}
 	}
 	return a.web.erreurs.Erreurs5xx()
+}
+
+// AttaquesWeb : requêtes d'attaque à envoyer (vide sans trafic web).
+func (a *Agent) AttaquesWeb() protocole.AttaquesWeb {
+	if a.web.erreurs == nil {
+		return protocole.AttaquesWeb{}
+	}
+	return a.web.erreurs.Attaques()
+}
+
+// GarderAttaquesWeb : réponse du serveur (les veut-il ?).
+func (a *Agent) GarderAttaquesWeb(oui bool) {
+	if a.web.erreurs != nil {
+		a.web.erreurs.GarderAttaques(oui)
+	}
 }
 
 // GarderErreursWeb : réponse du serveur (garder les 5xx ou non).

@@ -7,15 +7,16 @@ package journal
 // lecteur_windows.go.
 
 import (
+	"encoding/xml"
 	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-// CanauxWindows : journaux lus. « Security » est exclu : il demande des
-// droits d'administrateur et produit un très gros volume.
-var CanauxWindows = []string{"System", "Application"}
+// CanauxWindows : journaux lus. « Security » n'est lu que pour quelques
+// événements (requeteSecurite), si le service en a le droit.
+var CanauxWindows = []string{"System", "Application", CanalSecurite}
 
 // prioriteWindows convertit un niveau Windows en priorité syslog (même
 // étiquette « level » que sous Linux) : 1 critique → crit, 2 erreur → err,
@@ -163,4 +164,95 @@ func parcourir(dernier uint64, maxi int, lot lotEvenements) (uint64, int, error)
 		}
 	}
 	return dernier, lus, nil
+}
+
+// --- Journal de sécurité (SPEC § 359) ------------------------------------------------
+
+// CanalSecurite : lu à part, et seulement quelques numéros : le journal
+// entier fait des millions de lignes par jour sur un serveur chargé.
+const CanalSecurite = "Security"
+
+// numerosSecurite : 4625 connexion ratée, 4720 compte créé, 4726 compte
+// supprimé, 4723/4724 mot de passe changé, 4728/4732/4756 ajout à un groupe,
+// 4740 compte verrouillé, 1102 journal effacé, 4624 connexion réussie (type
+// 10 seulement : bureau à distance).
+const numerosSecurite = "(EventID=4625 or EventID=4720 or EventID=4726 or EventID=4723 or EventID=4724 or EventID=4728 or EventID=4732 or EventID=4756 or EventID=4740 or EventID=1102)"
+
+func requeteSecurite(dernier uint64, ageMaxMs int64) string {
+	depuis := fmt.Sprintf("EventRecordID>%d and TimeCreated[timediff(@SystemTime)<=%d]", dernier, ageMaxMs)
+	return "*[System[" + numerosSecurite + " and " + depuis + "]] or *[System[EventID=4624 and " + depuis + "] and EventData[Data[@Name='LogonType']='10']]"
+}
+
+// evenementXML : ce qui est lu dans un événement (EvtRender, format XML).
+type evenementXML struct {
+	EventData struct {
+		Data []struct {
+			Name  string `xml:"Name,attr"`
+			Texte string `xml:",chardata"`
+		} `xml:"Data"`
+	} `xml:"EventData"`
+	UserData struct {
+		Efface struct {
+			Compte string `xml:"SubjectUserName"`
+		} `xml:"LogFileCleared"`
+	} `xml:"UserData"`
+}
+
+var nomsSecurite = map[uint16]string{4624: "bureau", 4625: "echec", 4720: "compte_cree", 4726: "compte_supprime", 4723: "mot_de_passe",
+	4724: "mot_de_passe", 4728: "groupe", 4732: "groupe", 4756: "groupe", 4740: "verrouille", 1102: "journal_efface"}
+
+// messageSecurite : ligne courte et toujours pareille, quelle que soit la
+// langue de Windows (relue par cyber.lireWindows, côté serveur) :
+// « evenement=echec compte=bob adresse=203.0.113.7 par=… ».
+// Vide : événement sans intérêt (compte de machine, valeurs absentes).
+func messageSecurite(id uint16, brut string) string {
+	var x evenementXML
+	if xml.Unmarshal([]byte(brut), &x) != nil {
+		return ""
+	}
+	v := map[string]string{}
+	for _, d := range x.EventData.Data {
+		if t := strings.TrimSpace(d.Texte); t != "-" {
+			v[d.Name] = t
+		}
+	}
+	nom, ok := nomsSecurite[id]
+	if !ok {
+		return ""
+	}
+	compte, par, groupe := v["TargetUserName"], v["SubjectUserName"], ""
+	switch nom {
+	case "groupe": // la cible est le groupe ; le membre peut n'avoir qu'un SID
+		groupe, compte = compte, v["MemberName"]
+		if s, ok := strings.CutPrefix(compte, "CN="); ok {
+			compte, _, _ = strings.Cut(s, ",")
+		}
+		if compte == "" {
+			compte = v["MemberSid"]
+		}
+	case "journal_efface":
+		par = x.UserData.Efface.Compte
+	}
+	if nom != "journal_efface" && compte == "" && nom != "echec" || strings.HasSuffix(compte, "$") && nom != "groupe" {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("evenement=" + nom)
+	for _, c := range []struct{ cle, valeur string }{{"compte", compte}, {"adresse", v["IpAddress"]}, {"groupe", groupe}, {"par", par}} {
+		if c.valeur == "" {
+			continue
+		}
+		s := c.valeur
+		for len(s) > 128 || !utf8.ValidString(s) {
+			s = s[:min(len(s)-1, 128)]
+		}
+		b.WriteString(" " + c.cle + "=")
+		if strings.IndexFunc(s, func(r rune) bool {
+			return (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && !strings.ContainsRune(".:_-@$", r)
+		}) >= 0 {
+			s = strconv.Quote(s)
+		}
+		b.WriteString(s)
+	}
+	return b.String()
 }

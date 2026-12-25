@@ -47,6 +47,7 @@ type Lecteur struct {
 	direct captureDirect // trafic web en direct (lot 2), seulement page ouverte
 	cls    *Classements  // classements horaires et 4xx par adresse (lot 3)
 	err    erreurs5xx    // 5xx gardées 24 h par le serveur (SPEC § 219.17)
+	att    attaques      // requêtes d'attaque (SPEC § 355)
 
 	// Lot 4 : formats personnalisés compilés (par source), refusés, et
 	// pages de métriques de repli (état protégé par mu).
@@ -328,6 +329,9 @@ func (l *Lecteur) traiter(s *source, ligne string, fichierAcces bool) {
 	}
 	if l.direct.actif.Load() { // une page Trafic web regarde (lot 2)
 		l.direct.ajouter(&r, serveur, &l.opt, time.Now())
+	}
+	if !r.TCP && l.att.actif.Load() {
+		l.att.noter(&r, &l.opt)
 	}
 	if !r.TCP && r.Code >= 500 && r.Code <= 599 && l.err.actif.Load() {
 		l.err.ajouter(&r, &l.opt, time.Now())

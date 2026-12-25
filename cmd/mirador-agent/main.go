@@ -233,7 +233,8 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 			Coupures: a.Coupures(),
 			// Trafic web en direct (SPEC § 219, lot 2).
 			Web: a.ReleveWeb, FiltreWeb: a.FiltreWeb, HeuresWeb: a.HeuresWeb, HeuresWebRecues: a.HeuresWebRecues,
-			ErreursWeb: a.ErreursWeb, GarderErreursWeb: a.GarderErreursWeb}
+			ErreursWeb: a.ErreursWeb, GarderErreursWeb: a.GarderErreursWeb,
+			AttaquesWeb: a.AttaquesWeb, GarderAttaquesWeb: a.GarderAttaquesWeb}
 		go lien.Tourner(ctxCollecte)
 		// Connexions SSH réussies (demande du 27/11) : seulement envoyées,
 		// pas de relevé immédiat.

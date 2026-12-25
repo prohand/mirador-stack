@@ -8,6 +8,7 @@ package journal
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -76,4 +77,40 @@ func TestLecteurEvenementsReel(t *testing.T) {
 	if _, ok := l2.position("Application"); !ok {
 		t.Error("position de Application non enregistrée")
 	}
+}
+
+// TestJournalSecurite (CI Windows, administrateur) : la requête du journal
+// de sécurité est acceptée par Windows, et un compte créé est relu.
+func TestJournalSecurite(t *testing.T) {
+	l := NewLecteur(Options{FichierCurseur: filepath.Join(t.TempDir(), "curseur")})
+	n, err := l.dernierNumero(CanalSecurite)
+	if err != nil {
+		t.Skipf("journal de sécurité illisible (droits ?) : %v", err)
+	}
+	r, _, err := procEvtCreateRenderContext.Call(0, 0, evtRenderContextSystem)
+	if r == 0 {
+		t.Fatal(err)
+	}
+	l.contexte = r
+	defer fermer(r)
+	l.fixer(CanalSecurite, n)
+	const compte = "mirador-essai"
+	_ = exec.Command("auditpol", "/set", "/subcategory:{0CCE9235-69AE-11D9-BED3-505054503030}", "/success:enable").Run()
+	if s, err := exec.Command("net", "user", compte, "Mir4dor!Essai-26", "/add").CombinedOutput(); err != nil {
+		t.Skipf("compte d'essai impossible : %v %s", err, s)
+	}
+	defer func() { _ = exec.Command("net", "user", compte, "/delete").Run() }()
+	var vus []string
+	for range 20 {
+		time.Sleep(500 * time.Millisecond)
+		if err := l.lireCanal(CanalSecurite, func(e *Entree) { vus = append(vus, e.Ident+" "+e.Message) }); err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range vus {
+			if strings.HasPrefix(v, "Security [4720] evenement=compte_cree compte="+compte) {
+				return
+			}
+		}
+	}
+	t.Fatalf("compte créé pas vu : %q", vus)
 }

@@ -31,6 +31,7 @@ type Requete struct {
 	IP       string  // adresse du client
 	Logiciel string  // User-Agent
 	TCP      bool    // HAProxy en mode TCP : ni code ni chemin
+	Attaque  string  // genre d'attaque reconnu dans l'adresse complète (attaques.go)
 }
 
 // Formats reconnus.
@@ -231,7 +232,7 @@ func lireCombined(j []jeton, serveur string, variante int) (Requete, bool) {
 	r.Code = code
 	r.Envoye = lireOctets(j[d+6].texte)
 	r.IP = j[d].texte
-	r.Methode, r.Chemin = lireLigneRequete(j[d+4].texte)
+	r.lireLigneRequete(j[d+4].texte)
 	reste := j[d+7:]
 	switch variante {
 	case formatCommon:
@@ -308,7 +309,7 @@ func lireNPM(j []jeton) (Requete, bool) {
 	}
 	r.Methode = methode(j[5].texte)
 	r.Hote = normaliserHote(j[7].texte)
-	r.Chemin = cheminSansRequete(j[8].texte)
+	r.poserChemin(j[8].texte)
 	r.IP = strings.TrimPrefix(j[9].texte, "Client ")
 	for _, x := range j[10:] {
 		switch {
@@ -378,7 +379,7 @@ func lireHAProxy(j []jeton, tcp bool) (Requete, bool) {
 				r.Hote = normaliserHote(premier)
 			}
 		case '"':
-			r.Methode, r.Chemin = lireLigneRequete(x.texte)
+			r.lireLigneRequete(x.texte)
 		}
 	}
 	return r, true
@@ -413,7 +414,7 @@ func lireJSON(ligne string) (Requete, bool) {
 		if brut[0] == '{' {
 			_ = json.Unmarshal(brut, &req)
 		} else if s, ok := texteJSON(brut); ok {
-			r.Methode, r.Chemin = lireLigneRequete(s)
+			r.lireLigneRequete(s)
 		}
 	}
 	code, ok := nombreJSON(m, clesCode)
@@ -436,9 +437,9 @@ func lireJSON(ligne string) (Requete, bool) {
 		r.Methode = methode(s)
 	}
 	if s := texteCles(req, "uri"); s != "" {
-		r.Chemin = cheminSansRequete(s)
+		r.poserChemin(s)
 	} else if s := texteCles(m, clesChemin...); s != "" {
-		r.Chemin = cheminSansRequete(s)
+		r.poserChemin(s)
 	}
 	if v, ok := nombreJSON(m, clesEnvoye); ok && v >= 0 {
 		r.Envoye = int64(v)
@@ -553,13 +554,19 @@ func lireOctets(s string) int64 {
 // lireLigneRequete : « GET /chemin?x=1 HTTP/1.1 » → GET, /chemin. Une
 // ligne mal formée (robot, TLS envoyé en clair) reste une requête : sans
 // méthode ni chemin.
-func lireLigneRequete(s string) (string, string) {
+func (r *Requete) lireLigneRequete(s string) {
+	r.Methode, r.Chemin, r.Attaque = "", "", ""
 	m, reste, ok := strings.Cut(s, " ")
 	if !ok {
-		return "", ""
+		return
 	}
-	chemin, _, _ := strings.Cut(reste, " ")
-	return methode(m), cheminSansRequete(chemin)
+	// « GET /a?b=1 or 1=1 HTTP/1.1 » : l'attaque peut contenir des espaces.
+	if i := strings.LastIndex(reste, " HTTP/"); i >= 0 {
+		reste = reste[:i]
+	}
+	r.poserChemin(reste)
+	r.Chemin, _, _ = strings.Cut(r.Chemin, " ")
+	r.Methode = methode(m)
 }
 
 // methode : en majuscules, 20 lettres au plus ; sinon vide.
