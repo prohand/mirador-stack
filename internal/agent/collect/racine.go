@@ -28,6 +28,8 @@ import (
 //	mirador_pbs_* (datastores Proxmox Backup Server, voir AjouterPBS)
 //	mirador_pve_invite_info{id,type,nom,noeud}, mirador_pve_invite_mac{id,type,mac}
 //	(invités Proxmox, SPEC § 23.7 et § 241)
+//	mirador_fichier_sensible{fichier,empreinte}, mirador_cles_ssh_lues,
+//	mirador_sshd_info{root,mot_de_passe,mot_de_passe_vide} (SPEC § 346 et 347)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -131,6 +133,19 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 	b.Add("mirador_agent_root_a_jour", bool01(res.Format >= racine.FormatRequis(r.Proxmox, r.Hyperviseurs != nil && r.Hyperviseurs())))
 	if age > r.ageMax {
 		return nil
+	}
+
+	// Fichiers sensibles (empreinte seulement) et réglages du serveur SSH
+	// (SPEC § 346 et 347).
+	if s := res.Securite; s != nil {
+		for _, f := range s.Fichiers {
+			b.Add("mirador_fichier_sensible", 1, metrics.L("fichier", f.Chemin), metrics.L("empreinte", f.Empreinte))
+		}
+		b.Add("mirador_cles_ssh_lues", bool01(s.ClesLues))
+		if len(s.SSHD) > 0 {
+			b.Add("mirador_sshd_info", 1, metrics.L("root", s.SSHD["root"]), metrics.L("mot_de_passe", s.SSHD["mot_de_passe"]),
+				metrics.L("mot_de_passe_vide", s.SSHD["mot_de_passe_vide"]))
+		}
 	}
 
 	// Invités Proxmox : nom et configuration (la consommation vient de

@@ -302,7 +302,7 @@ func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
 	// n'est deviné ici (pas de secret), et un réglage faux chez le
 	// fournisseur bloquerait aussi les connexions par mot de passe du bureau.
 	echec := func(nom, raison, message string) {
-		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", nomJournal(nom), "raison", "connexion unique : "+raison)
+		c.noterEchec(ip, nomJournal(nom), "connexion unique : "+raison)
 		c.pageConnexionAvec(w, r, http.StatusUnauthorized, donneesConnexion{Erreur: message})
 	}
 	if c.verrous.BloqueAdresse(ip, t) {

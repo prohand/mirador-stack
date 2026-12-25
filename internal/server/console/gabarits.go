@@ -1035,6 +1035,7 @@ type Page struct {
 	NbAValider        int    // machines avec des éléments « à valider » (compteur du menu)
 	NbConteneurs      int    // conteneurs non sains ou arrêtés à tort (compteur du menu, SPEC § 42)
 	NbSondes          int    // sondes en échec (compteur du menu, SPEC § 48)
+	NbCyber           int    // points de sécurité graves (SPEC § 350)
 	NbSante           int    // services de mirador à regarder (SPEC § 121)
 	NbTaches          int    // tâches planifiées en échec ou en retard (SPEC § 80)
 	NbSauvegardes     int    // sauvegardes en échec, en retard ou inhabituelles (SPEC § 236)
@@ -1187,6 +1188,9 @@ func (c *Console) remplirCompteurs(q *req, p *Page) {
 		p.NbSauvegardes = c.nbSauvegardesEnProbleme(q.r.Context(), q.t)
 	}
 	p.NbSante = c.nbSante()
+	if q.admin() {
+		_, p.NbCyber = c.nbCyber(q.r.Context(), q.t)
+	}
 }
 
 // drapeau : emoji du drapeau d'un code pays (2 lettres), vide sinon.

@@ -34,12 +34,14 @@ type lignePaquet struct {
 	NbFailles  int
 	Pire       string // gravité la plus forte (faible… critique)
 	ClassePire string
+	Exploites  int // failles déjà utilisées par des attaquants (SPEC § 344)
 }
 
 // failleVue : une CVE corrigée, avec le lien vers la fiche de la distribution.
 type failleVue struct {
 	CVE, Lien, Gravite, Classe string
 	Score                      float64
+	Exploitee, Rancon          bool
 }
 
 // maxFaillesLigne : CVE listées par paquet (le noyau en corrige des centaines).
@@ -93,9 +95,10 @@ func (c *Console) ajouterFailles(ctx context.Context, v *vuePaquets, nom string,
 			continue
 		}
 		l.Verifie, l.ErreurCVE, l.NbFailles, l.Pire = true, r.Erreur, len(r.Failles), r.Pire
-		l.ClassePire = classeGravite(r.Pire)
+		l.ClassePire, l.Exploites = classeGravite(r.Pire), r.Exploites
 		for _, f := range r.Failles[:min(len(r.Failles), maxFaillesLigne)] {
-			l.Failles = append(l.Failles, failleVue{CVE: f.CVE, Lien: lien + f.CVE, Gravite: f.Gravite, Classe: classeGravite(f.Gravite), Score: f.Score})
+			l.Failles = append(l.Failles, failleVue{CVE: f.CVE, Lien: lien + f.CVE, Gravite: f.Gravite, Classe: classeGravite(f.Gravite), Score: f.Score,
+				Exploitee: f.Exploitee, Rancon: f.Rancon})
 		}
 		v.Lignes[i] = l
 	}

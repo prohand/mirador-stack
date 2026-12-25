@@ -1,0 +1,21 @@
+{{define "contenu"}}{{$d := .D}}{{$v := $d.V}}
+<div class="titre-page titre-court"><h1>{{t "Adresse IP"}}</h1></div>
+<form method="get" action="/address" class="ligne cyber-chercher"><label class="masque-visuel" for="adresse-ip">{{t "Adresse IP"}}</label><input id="adresse-ip" type="search" name="ip" value="{{$d.Texte}}" placeholder="{{t "ex. 203.0.113.7"}}" maxlength="45" autocomplete="off" spellcheck="false"><button class="secondaire">{{t "Chercher"}}</button></form>
+{{if $v}}{{if $v.B.Erreur}}<p class="texte-attention" role="alert">{{t $v.B.Erreur}}</p>{{else}}
+<section class="carte bl-trouve"><h2>{{t "Cette adresse"}}</h2>
+{{if $v.Machine}}<p>{{tf "C'est l'adresse de %s, une de vos machines." $v.Machine}} <a href="{{lienMachine $v.Machine}}">{{t "Voir la machine"}} ›</a></p>{{end}}
+{{if $v.Actif}}{{template "bl-etat" (dict "V" $v.B "Admin" $.Admin "CSRF" $.CSRF "Jours" $v.Jours "Retour" $v.Retour)}}
+{{else}}<p>{{with $v.B.Pays}}{{drapeau .}} {{end}}<code>{{$v.B.IP}}</code>{{with $v.B.Reseau.Nom}} <small class="doux">{{.}}</small>{{end}}{{if $v.Locale}} <span class="pastille ok">{{t "réseau local"}}</span>{{end}}</p><p class="aide"><small>{{t "Pour pouvoir la bloquer d'ici :"}} <a href="/blocked-flows?vue=blocage">{{t "activer la liste de blocage"}}</a></small></p>{{end}}
+<p class="ligne"><a class="bouton secondaire" href="{{$v.Logs}}">{{t "Chercher dans les logs"}}</a></p></section>
+{{if $v.Rien}}<section class="carte"><p class="vide">{{t "Rien d'autre sur cette adresse : ni blocage, ni connexion SSH, ni requête en erreur sur 7 jours."}}</p></section>{{end}}
+{{with $v.Reussies}}<section class="carte"><h2>{{t "Connexions SSH réussies"}}</h2><div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Machine"}}</th><th>{{t "Compte"}}</th><th>{{t "Première"}}</th><th>{{t "Dernière"}}</th></tr></thead><tbody>
+{{range .}}<tr><td><a href="{{lienMachine .Machine}}">{{.Machine}}</a></td><td>{{.Utilisateur}}</td><td>{{quandS .Premiere}}</td><td>{{quandS .Derniere}}</td></tr>{{end}}</tbody></table></div>{{if not $v.Locale}}<p class="aide"><small>{{t "Si ce n'est pas vous : couper l'accès du compte, changer ses clés et ses mots de passe, puis regarder ce qui a été fait."}}</small></p>{{end}}</section>{{end}}
+{{with $v.Rates}}<section class="carte"><h2>{{t "Connexions SSH ratées, 7 jours"}}</h2><div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Machine"}}</th><th class="nombre">{{t "Tentatives"}}</th><th>{{t "Dernier jour"}}</th></tr></thead><tbody>
+{{range .}}<tr><td><a href="{{lienMachine .Nom}}">{{.Nom}}</a></td><td class="nombre">{{nombre .N}}</td><td>{{.Jour}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
+{{with $v.Refus}}<section class="carte"><h2>{{t "Connexions ratées à mirador, 7 jours"}}</h2><p>{{range .}}{{nombre .N}} {{accord .N "essai(s)"}}, {{t "le dernier"}} {{quandS .Le}}{{end}}</p></section>{{end}}
+{{with $v.PareFeux}}<section class="carte"><h2>{{t "Bloquée par les pare-feu, 7 jours"}}</h2><div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Pare-feu"}}</th><th class="nombre">{{t "Paquets"}}</th><th>{{t "Dernière heure"}}</th></tr></thead><tbody>
+{{range .}}<tr><td>{{.Nom}}</td><td class="nombre">{{nombre .N}}</td><td>{{quandS .Le}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
+{{with $v.Requetes}}<section class="carte"><h2>{{t "Dernières requêtes HTTP en erreur"}}</h2><div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Quand"}}</th><th>{{t "Site"}}</th><th>{{t "Requête"}}</th><th class="nombre">{{t "Code"}}</th></tr></thead><tbody>
+{{range .}}<tr><td>{{quandS .Le}}</td><td>{{.Site}}</td><td class="cyber-chemin"><code>{{.Methode}} {{.Chemin}}</code></td><td class="nombre">{{.Code}}</td></tr>{{end}}</tbody></table></div></section>{{end}}
+{{end}}{{else}}<p class="vide">{{t "Écrire une adresse : pays, hébergeur, blocages, connexions SSH et requêtes en erreur sur 7 jours."}}</p>{{end}}
+{{end}}

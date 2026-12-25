@@ -43,6 +43,9 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 		}
 		return []lienFil{{q.T("Tableaux"), "/dashboards"}}
 	}
+	if q.r.URL.Path == "/address" { // page d'une adresse IP (SPEC § 349)
+		return []lienFil{{q.T("Cybersécurité"), "/cybersecurity"}}
+	}
 	// « Ajouter une sonde » (/probes?ajout=1, ou réaffichée après un refus
 	// de POST /probes) : fil « Sondes › », comme « Machines › » au-dessus
 	// de « Ajouter une machine » (SPEC § 264).

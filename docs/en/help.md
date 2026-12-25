@@ -158,10 +158,36 @@ this page.
   severities fill in over several hours.
 - Severity: Ubuntu priority, else CVSS 3 score, else Debian urgency;
   "severity unknown" if nothing is rated yet.
-- The server must be able to reach `https://api.osv.dev`. For information
+- **Already exploited**: the flaw is in CISA's public list (flaws really used by
+  attackers), downloaded once a day; nothing is sent. Alert
+  “FailleExploiteeACorriger”: install these updates first.
+- The server must be able to reach `https://api.osv.dev` and
+  `https://www.cisa.gov`. For information
   only: the update still has to be installed.
 
 <a id="unifi"></a>
+## Cybersecurity
+
+- **Page**: menu › Cybersecurity (administrators), in five tabs. "To handle": most serious
+  first, with what to do.
+- **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
+- **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
+  `sudo`). The journal must be sent to mirador.
+- **Sensitive files**: authorized SSH keys, `sudoers`, SSH server settings. Only a fingerprint is
+  sent, never the content. Read every 15 min.
+- **SSH keys not watched**: run the agent's install command again on the machine (the root
+  service was not allowed to read home directories).
+- **Do not watch these files**: `MIRADOR_SECURITE=non` in `/etc/mirador-agent/agent.conf`.
+- **Badge in the menu**: number of serious items (in red on the page).
+- **Table by machine**: most exposed first; "–": nothing, or not measured.
+- **Containers with too many rights**: privileged mode, Docker socket, writable host directory.
+  Needs an up-to-date agent. A container that needs them: "This is intended".
+- **Container ports**: Docker opens them without going through ufw or firewalld. To keep a port
+  local: `127.0.0.1:5432:5432`.
+- **Failed logins to mirador**: by address, 7 days. The typed name is not kept.
+- **Page of an address**: country, hosting provider, blocks, SSH logins and failed requests over
+  7 days, "Block" button.
+
 ## Collector: UniFi controller
 
 - **Read-only** local account: UniFi › Admins › add, role "View Only",

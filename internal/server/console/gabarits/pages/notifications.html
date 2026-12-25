@@ -98,10 +98,10 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 <section class="carte canaux-liste canaux-notif" id="canaux"><div class="entete-carte"><h2>{{t "Canaux"}}</h2><small class="doux">{{t "un seul suffit ; le secours prend le relais si le principal tombe"}}</small>
 <a class="pastille lien-modeles" href="/settings/notifications/templates" title="{{t "Le texte des alertes, résolutions, rappels… à votre façon, avec aperçu par canal."}}">{{t "Modèles des messages"}}{{with len .D.R.Modeles}} · {{.}} {{accord . "modèle(s) personnalisé(s)"}}{{end}} ›</a></div>
 {{if not .D.NbRegles}}<p class="vide">{{t "Aucun canal réglé : rien ne peut partir."}}</p>{{end}}
-<div class="canaux-grille">{{range $i, $v := .D.Liste}}{{if and (eq $i $.D.NbRegles) $.D.NbAjout}}<h3 class="ajout-titre">{{t "Ajouter un canal"}}</h3>{{end}}{{template "canal-notif" (dict "V" $v "P" $)}}{{end}}</div>
+<div class="canaux-grille">{{range $i, $v := .D.Liste}}{{if and (eq $i $.D.NbRegles) $.D.NbAjout}}{{if $.D.NbRegles}}</div><details class="ajout-canaux"><summary>{{t "Ajouter un canal"}}</summary><div class="canaux-grille">{{else}}<h3 class="ajout-titre">{{t "Ajouter un canal"}}</h3>{{end}}{{end}}{{template "canal-notif" (dict "V" $v "P" $)}}{{end}}</div>{{if and .D.NbRegles .D.NbAjout}}</details>{{end}}
 </section>
 
-<section class="carte" id="routage"><h2>{{t "Quand prévenir"}}</h2><div class="defile"><table class="table-routage"><thead><tr><th>{{t "Gravité"}}</th><th>{{t "Attendre avant le 1er message"}}</th><th>{{t "Rappeler toutes les"}}</th><th>{{t "Son"}}</th></tr></thead><tbody>
+<details class="carte" id="routage" open data-ferme-tel><summary class="entete-carte"><h2>{{t "Quand prévenir"}}</h2></summary><div class="defile"><table class="table-routage"><thead><tr><th>{{t "Gravité"}}</th><th>{{t "Attendre avant le 1er message"}}</th><th>{{t "Rappeler toutes les"}}</th><th>{{t "Son"}}</th></tr></thead><tbody>
 {{range $g := (liste "critical" "warning" "info")}}{{$ro := index $r.Routes $g}}<tr><td>{{template "gravite" $g}}</td>
 <td><select name="attente_{{$g}}" aria-label="{{t "Attente avant le premier message"}}">{{range choixDuree $ro.Attente "tout de suite" "0s" "10s" "30s" "1m" "2m" "5m" "10m" "15m"}}<option value="{{.Valeur}}"{{if .Choisie}} selected{{end}}>{{t .Texte}}</option>{{end}}</select></td>
 <td><select name="rappel_{{$g}}" aria-label="{{t "Rappel"}}">{{range choixDuree $ro.Rappel "jamais" "0s" "30m" "1h" "2h" "4h" "6h" "12h" "1d"}}<option value="{{.Valeur}}"{{if .Choisie}} selected{{end}}>{{t .Texte}}</option>{{end}}</select></td>
@@ -125,7 +125,7 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 <span class="plage">{{t "chaque"}} <select name="resume_jour" aria-label="{{t "Jour"}}">{{range $i, $j := .D.Jours}}{{if $i}}<option value="{{$i}}"{{if eq $i $.D.Resume.Jour}} selected{{end}}>{{t $j}}</option>{{end}}{{end}}</select> {{t "à"}} <input type="time" name="resume_heure" value="{{.D.Resume.Heure}}" aria-label="{{t "Heure"}}" required></span>
 {{if .Admin}}<button class="secondaire petit" name="action" value="resume-essai" formnovalidate>{{t "Envoyer maintenant"}}</button>{{end}}
 <small class="aide">{{t "Un message sur les 7 derniers jours : alertes, disponibilité, disques bientôt pleins, tâches en échec, mises à jour de sécurité, flux bloqués. Une ligne n'apparaît que s'il y a quelque chose à dire. Envoyé sur les canaux de l'info, sans son."}}</small></div>
-</section>
+</details>
 
 {{$e := index .D.EtatPar "heartbeat"}}{{$hb := $c.Heartbeat}}<section class="carte canal canal-hb{{if not $hb.Actif}} inactif{{end}}" id="canal-heartbeat">
 <div class="entete-carte"><h2>{{t "mirador surveillé de l'extérieur (heartbeat)"}}</h2>{{template "etat-canal" (dict "Actif" $hb.Actif "E" $e "Nom" "heartbeat" "C" $c)}}</div>

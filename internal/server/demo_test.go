@@ -766,6 +766,42 @@ func TestDemoInterface(t *testing.T) {
 		}
 		ecoutes = append(ecoutes, sr)
 	}
+	// Cybersécurité (SPEC § 345 à 348).
+	ajout("vps-web", "mirador_sshd_info", "root", "yes", "mot_de_passe", "oui", "mot_de_passe_vide", "non")
+	// Réglage changé il y a 20 min : l'ancien ne doit plus être montré.
+	ancien := stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: "mirador_sshd_info"}, {Nom: "instance", Valeur: "pve1"}, {Nom: "mot_de_passe", Valeur: "oui"}, {Nom: "mot_de_passe_vide", Valeur: "oui"}, {Nom: "root", Valeur: "yes"}}}
+	for k := 40; k < 60; k++ {
+		ancien.Points = append(ancien.Points, stockage.Point{T: now.Add(-time.Duration(k) * 30 * time.Second).UnixMilli(), V: 1})
+	}
+	ecoutes = append(ecoutes, ancien)
+	ajout("vm-docker", "mirador_sshd_info", "root", "prohibit-password", "mot_de_passe", "oui", "mot_de_passe_vide", "non")
+	ajout("pve1", "mirador_sshd_info", "root", "prohibit-password", "mot_de_passe", "non", "mot_de_passe_vide", "non")
+	_, _ = s.db.Exec(`INSERT INTO cve_exploitees(cve, ajoutee, rancon) VALUES ('CVE-2026-0001', '2026-12-01', 1), ('CVE-2026-0002', '2026-12-02', 0)`)
+	_, _ = s.db.Exec(`INSERT INTO cve_a_corriger(machine, cve, paquet) VALUES ('vps-web', 'CVE-2026-0001', 'openssl'), ('vps-web', 'CVE-2026-0002', 'openssl'), ('pve1', 'CVE-2026-0002', 'sudo')`)
+	for i, c := range [][3]string{{"vps-web", "droits", "alice ajouté au groupe sudo"}, {"vps-web", "fichier", "Fichier modifié : /etc/ssh/sshd_config"},
+		{"vps-web", "compte", "Compte créé : alice"}, {"vm-docker", "fichier", "Fichier ajouté : /home/bob/.ssh/authorized_keys"}, {"pve1", "compte", "Mot de passe changé : root"}} {
+		_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, ?, ?)`, c[0], now.Add(-time.Duration(i*9+2)*time.Hour).Unix(), c[1], c[2])
+	}
+	_, _ = s.db.Exec(`INSERT OR IGNORE INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere) VALUES ('vps-web', '45.1.0.18', 'admin · password', ?, ?)`,
+		now.Add(-3*time.Hour).Unix(), now.Add(-time.Hour).Unix())
+	// Conteneurs risqués, ports ouverts, connexions (SPEC § 350 et 351).
+	risque := func(inst, nom, risk, detail string) {
+		ajout(inst, "node_docker_container_risk", "name", nom, "project", "", "risk", risk, "detail", detail)
+	}
+	risque("vm-docker", "portainer", "socket", "")
+	risque("vm-docker", "portainer", "port", "9443:9443/tcp")
+	risque("vm-docker", "scrutiny", "capacites", "SYS_ADMIN")
+	risque("vm-docker", "scrutiny", "privilegie", "")
+	risque("vm-docker", "base-nextcloud", "port", "3307:3306/tcp")
+	risque("vps-web", "proxy", "port", "443:443/tcp, 80:80/tcp")
+	for i, c := range [][2]string{{"vm-docker", "Port ouvert : tcp/3307 · toutes les adresses"}, {"pve1", "Port ouvert : tcp/8006 (https) · toutes les adresses"}, {"pve1", "Port fermé : tcp/3128"}} {
+		_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, 'port', ?)`, c[0], now.Add(-time.Duration(i*20+3)*time.Hour).Unix(), c[1])
+	}
+	_, _ = s.db.Exec(`INSERT OR IGNORE INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere, nouvelle_jusqua) VALUES
+		('pve1', '198.51.100.23', 'root · publickey', ?1, ?2, 0), ('vps-web', '203.0.113.99', 'alice · publickey', ?2, ?2, ?3)`,
+		now.Add(-700*time.Hour).Unix(), now.Add(-5*time.Hour).Unix(), now.Add(19*time.Hour).Unix())
+	_, _ = s.db.Exec(`INSERT INTO console_echecs(jour, ip, n, derniere) VALUES (?1, '198.51.100.77', 14, ?2), (?1, '192.168.1.50', 1, ?2)`,
+		now.Unix()/86400*86400, now.Add(-2*time.Hour).Unix())
 	for _, inst := range []string{"vm-docker", "portable"} {
 		ip := map[string]string{"vm-docker": "192.168.1.20", "portable": "192.168.50.7"}[inst]
 		// Préfixe et MAC : envoyés quand les adresses IP sont activées (SPEC § 158).

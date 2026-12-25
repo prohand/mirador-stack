@@ -411,6 +411,59 @@ func ReglesMirador() []Regle {
 			Description: "Adresse publique jamais vue sur cette machine depuis 90 jours (lue par l'agent dans le journal de sshd). " +
 				"Si c'est vous : « C'est moi » sur l'alerte. Sinon : vérifier les connexions (last, journalctl -u ssh).",
 			Note: "Demande du 27/11 : adresses du LAN ignorées"}),
+		// Mot de passe trouvé ? (SPEC § 343) : une adresse rate au moins
+		// 10 connexions sur le parc, puis entre.
+		m(Regle{Nom: "SshReussiApresEchecs", Groupe: "securite",
+			Expr:    `max by (instance, adresse, utilisateur) (mirador_ssh_reussi_apres_echecs) >= 10`,
+			Gravite: Critique,
+			Resume:  "SSH : {{ $labels.adresse }} est entrée sur {{ $labels.instance }} ({{ $labels.utilisateur }}) après {{ $value | humanize }} essais ratés",
+			Description: "Cette adresse a raté beaucoup de connexions SSH sur le parc, aujourd'hui ou hier, puis une a réussi : " +
+				"mot de passe peut-être trouvé. Si c'est vous : « C'est moi » sur l'alerte. Sinon : couper la session, " +
+				"changer le mot de passe du compte, regarder ce qui a été fait (last, journalctl -u ssh).",
+			Note: "SPEC § 343 : adresses du LAN et adresses connues ignorées"}),
+		// Failles déjà exploitées (SPEC § 344) : seulement si « Failles
+		// corrigées par les mises à jour » est activé (Réglages › Fonctions).
+		// L'alerte se ferme dès que plus aucune mise à jour de sécurité
+		// n'attend, sans attendre le tour suivant (une heure).
+		m(Regle{Nom: "FailleExploiteeACorriger", Groupe: "securite", Intervalle: Duree(5 * time.Minute),
+			Expr:    `max by (instance) (mirador_cve_exploitees) > 0 and on (instance) max by (instance) (apt_upgrades_security_pending) > 0`,
+			Pour:    Duree(time.Hour), // le temps des mises à jour automatiques
+			Gravite: Avertissement,
+			Resume:  "{{ $value | humanize }} faille(s) déjà utilisée(s) par des attaquants à corriger sur {{ $labels.instance }}",
+			Description: "Une mise à jour en attente corrige une faille de la liste publique de la CISA (failles réellement exploitées). " +
+				"À installer en premier : page de la machine, onglet Système, bloc Paquets.",
+			Note: "SPEC § 344"}),
+		// Comptes et droits, lus dans les logs (SPEC § 345) ; série tenue 24 h.
+		m(Regle{Nom: "CompteModifie", Groupe: "securite",
+			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="compte"}) == 1`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Lu dans les logs de la machine (useradd, userdel, passwd). Les comptes de service créés par les paquets " +
+				"ne sont pas signalés. Si ce n'est ni vous ni un outil d'installation : regarder qui était connecté (last).",
+			Note: "SPEC § 345"}),
+		m(Regle{Nom: "DroitsAdminDonnes", Groupe: "securite",
+			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="droits"}) == 1`,
+			Gravite: Avertissement,
+			Resume:  "Droits d'administration : {{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Un compte a reçu de quoi devenir root (groupes sudo, wheel, docker, lxd, libvirt, disk…, ou UID 0). " +
+				"Si ce n'est pas vous : le retirer du groupe (gpasswd -d compte groupe) et regarder ce qu'il a fait.",
+			Note: "SPEC § 345"}),
+		m(Regle{Nom: "SudoRefuse", Groupe: "securite",
+			Expr: `max by (instance, utilisateur) (mirador_cyber_sudo_refus{motif="interdit"}) >= 1 or ` +
+				`max by (instance, utilisateur) (mirador_cyber_sudo_refus{motif="mot_de_passe"}) >= 6`,
+			Gravite: Avertissement,
+			Resume:  "sudo refusé à {{ $labels.utilisateur }} sur {{ $labels.instance }} ({{ $value | humanize }} essai(s) dans l'heure)",
+			Description: "Compte sans droit sudo, commande pas permise, ou six mots de passe faux dans l'heure. Un compte de service " +
+				"(www-data…) qui essaie sudo : programme sans doute détourné.",
+			Note: "SPEC § 345"}),
+		// Fichiers sensibles (SPEC § 346) : empreintes envoyées par l'agent.
+		m(Regle{Nom: "FichierSensibleModifie", Groupe: "securite",
+			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="fichier"}) == 1`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Clés SSH autorisées, droits sudo ou réglages du serveur SSH. Si ce n'est ni vous ni une mise à jour : " +
+				"comparer avec une sauvegarde, et retirer ce qui n'a rien à y faire.",
+			Note: "SPEC § 346"}),
 		// Nouveau port en écoute (demande du 27/11) : désactivée par défaut
 		// (bavarde pendant une installation) ; le changement est noté dans
 		// tous les cas (page machine › Changements). Machine qui n'avait aucun

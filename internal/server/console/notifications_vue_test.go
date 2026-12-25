@@ -105,7 +105,7 @@ func TestPageNotificationsSimplifiee(t *testing.T) {
 	v.Set("ntfy_actif", "1")
 	b.post(c, "/settings/notifications", v)
 	_, corps, _ = b.get(c, "/settings/notifications")
-	if i, j := strings.Index(corps, `id="canal-ntfy"`), strings.Index(corps, "Ajouter un canal</h3>"); i < 0 || j < 0 || i > j {
+	if i, j := strings.Index(corps, `id="canal-ntfy"`), strings.Index(corps, "<summary>Ajouter un canal</summary>"); i < 0 || j < 0 || i > j {
 		t.Error("ntfy actif : pas en tête, avant « Ajouter un canal »")
 	}
 	// Heure du résumé invalide : rien n'est enregistré.

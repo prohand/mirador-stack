@@ -141,6 +141,39 @@ func SSHNouvelles(ctx context.Context, db *sql.DB, t time.Time) ([]ConnexionSSH,
 	return out, rows.Err()
 }
 
+// MetriqueSSHForcee : connexions ratées depuis une adresse qui a fini par
+// entrer (SPEC § 343).
+const MetriqueSSHForcee = "mirador_ssh_reussi_apres_echecs"
+
+// SSHReussies : adresses publiques, pas « connues », avec une connexion
+// réussie dans les 24 h ; la plus récente d'abord, maxNouvellesSSH au plus.
+func SSHReussies(ctx context.Context, db *sql.DB, t time.Time) ([]ConnexionSSH, error) {
+	cs, err := ListerSSHConnues(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT machine, adresse, utilisateur FROM (
+		SELECT machine, adresse, utilisateur, derniere,
+			ROW_NUMBER() OVER (PARTITION BY machine ORDER BY derniere DESC, adresse) AS rang
+		FROM ssh_adresses WHERE derniere > ?)
+		WHERE rang <= ? ORDER BY rang, machine LIMIT ?`, t.Add(-dureeAlerteSSH).Unix(), 5*maxNouvellesParMachine, maxLignesNouvelles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ConnexionSSH
+	for rows.Next() && len(out) < maxNouvellesSSH {
+		var c ConnexionSSH
+		if err := rows.Scan(&c.Machine, &c.Adresse, &c.Utilisateur); err != nil {
+			return nil, err
+		}
+		if a, err := netip.ParseAddr(c.Adresse); err == nil && !Connue(cs, c.Machine, a) {
+			out = append(out, c)
+		}
+	}
+	return out, rows.Err()
+}
+
 // SSHConnue : adresse ou plage connue (retour du 27/11), pour toutes les
 // machines (Machine vide) ou une seule.
 type SSHConnue struct {

@@ -233,6 +233,7 @@ type Agent struct {
 	PareFeu     bool     `json:"pare_feu"`    // politique INPUT (iptables / nftables)
 	Smart       bool     `json:"smart"`       // disques physiques uniquement
 	Certificats []string `json:"certificats"` // motifs de fichiers, vide = rien
+	Securite    bool     `json:"securite"`    // empreintes de fichiers sensibles, réglages de sshd (SPEC § 346)
 	FichierRoot string   `json:"-"`           // résultat de l'assistant (dans /run)
 
 	// Racines de /proc et /sys : modifiables pour les tests uniquement.
@@ -296,6 +297,7 @@ func Defaut() Agent {
 		Temperatures:          true,
 		DockerMetriques:       true,
 		EnvoyerPareFeu:        true,
+		Securite:              true,
 		EnvoyerSmart:          true,
 		EnvoyerCertificats:    true,
 		Certificats:           certificatsDefaut(),
@@ -940,6 +942,8 @@ func (a *Agent) affecter(cle, valeur string) error {
 		a.PareFeu, err = ouiNon(valeur)
 	case "MIRADOR_SMART":
 		a.Smart, err = ouiNon(valeur)
+	case "MIRADOR_SECURITE":
+		a.Securite, err = ouiNon(valeur)
 	case "MIRADOR_CERTIFICATS":
 		a.Certificats = liste(valeur)
 	case "MIRADOR_CERTIFICATS_DISTANTS":

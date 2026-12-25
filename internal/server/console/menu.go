@@ -75,6 +75,8 @@ var entreesMenu = []entreeMenu{
 	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema", Groupe: 1},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
+	// Cybersécurité (SPEC § 348) : administrateurs (comptes, clés, adresses).
+	{Cle: "cyber", Href: "/cybersecurity", Icone: "bouclier", Libelle: "Cybersécurité", Court: "Cyber", Admin: true},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
 	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 2},
@@ -250,6 +252,8 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 		l.Compteur, l.AideCompteur = p.NbSauvegardes, "Sauvegardes en échec, en retard ou inhabituelles"
 	case "alertes":
 		l.Compteur, l.ClasseCompteur = p.NbAlertes, p.ClasseAlertes
+	case "cyber":
+		l.Compteur, l.AideCompteur = p.NbCyber, "Points de sécurité graves à traiter"
 	case "sante":
 		l.Compteur, l.ClasseCompteur, l.AideCompteur = p.NbSante, "attention", "Services de mirador à regarder"
 	}
@@ -269,7 +273,7 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 const cheminCompteursMenu = "/fragments/menu"
 
 // clesCompteurs : entrées du menu qui portent un compteur (voir lienDe).
-var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "sauvegardes", "alertes", "sante"}
+var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "sauvegardes", "alertes", "cyber", "sante"}
 
 // compteurMenu : une pastille. N = 0 : pas de pastille.
 type compteurMenu struct {

@@ -25,6 +25,8 @@ var prefixesReserves = []string{
 	"mirador_blocage_",               // lecteurs de la liste de blocage (SPEC § 326)
 	"mirador_canal_",                 // canaux de notification
 	"mirador_collecteur_certificat_", // certificat du syslog (le collecteur envoie mirador_collecteur_syslog_*)
+	"mirador_cve_",                   // failles exploitées à corriger (SPEC § 344)
+	"mirador_cyber_",                 // comptes, droits, fichiers sensibles (SPEC § 345)
 	"mirador_disque_",                // disque des données du serveur
 	"mirador_domaine_",               // expiration des noms de domaine
 	"mirador_element_",               // étiquettes libres

@@ -58,7 +58,9 @@ type Resultat struct {
 	PBS []DatastorePBS `json:"pbs,omitempty"`
 	// Invités de libvirt, Incus / LXD et nspawn (SPEC § 214.10, format 9).
 	InvitesHV []InviteHV `json:"invites_hv,omitempty"`
-	Erreurs   []string   `json:"erreurs,omitempty"`
+	// Fichiers sensibles et réglages de sshd (SPEC § 346, format 11).
+	Securite *Securite `json:"securite,omitempty"`
+	Erreurs  []string  `json:"erreurs,omitempty"`
 }
 
 // TailleMaxFichier borne la lecture du fichier par l'agent.
@@ -164,6 +166,9 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 		r.Erreurs = append(r.Erreurs, err.Error())
 	}
 	r.InvitesHV = hv
+	if cfg.Securite {
+		r.Securite = lireSecurite("")
+	}
 	return r
 }
 

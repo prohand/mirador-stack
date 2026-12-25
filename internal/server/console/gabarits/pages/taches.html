@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}
-<div class="titre-page"><h1>{{t "Tâches planifiées"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/tasks?ajout=1">+ {{t "Ajouter une tâche"}}</a></div>{{end}}</div>
+<div class="titre-page titre-court"><h1>{{t "Tâches planifiées"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/tasks?ajout=1"><span class="masque-tel">+ {{t "Ajouter une tâche"}}</span><span class="seul-tel">+ {{t "Ajouter"}}</span></a></div>{{end}}</div>
 <p class="sous">{{t "Sauvegardes, crons, timers : chaque tâche doit tourner à temps et réussir."}}</p>
 {{with $d.Nouveau}}{{template "adresse-ping" .}}{{end}}
 

@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -31,7 +32,15 @@ const (
 	Agent       = "agent"
 	Conteneur   = "conteneur"
 	Port        = "port" // port ouvert ou fermé (demande du 27/11)
+	// SPEC § 345 et 346 : lus dans les logs (cyber), et empreintes de
+	// fichiers envoyées par l'agent.
+	Compte  = "compte"  // compte créé ou supprimé, mot de passe changé
+	Droits  = "droits"  // droits d'administration donnés
+	Fichier = "fichier" // fichier sensible modifié
 )
+
+// Cyber : les types montrés sur la page Cybersécurité.
+var Cyber = []string{Compte, Droits, Fichier}
 
 // Conservation : 90 jours.
 const Conservation = 90 * 24 * time.Hour
@@ -64,6 +73,28 @@ type Detecteur struct {
 	// Sinon une nouvelle machine du même nom héritait de l'ancien état
 	// (paquets « ajoutés » en masse). Revue du 16/12, SPEC § 230.2.
 	relire atomic.Bool
+
+	mu      sync.Mutex
+	attente []Changement // voir Signaler
+}
+
+// maxAttente : changements signalés gardés entre deux tours.
+const maxAttente = 1000
+
+// Signaler : un changement vu ailleurs que dans les métriques (comptes et
+// droits, lus dans les logs). Écrit au tour suivant, avec les mêmes plafonds ;
+// le même changement répété n'est écrit qu'une fois par tour.
+func (d *Detecteur) Signaler(c Changement) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, x := range d.attente {
+		if x.Machine == c.Machine && x.Type == c.Type && x.Detail == c.Detail {
+			return
+		}
+	}
+	if len(d.attente) < maxAttente && c.Machine != "" {
+		d.attente = append(d.attente, c)
+	}
 }
 
 // Relire : l'état sera relu de la base au prochain tour (appelé après la
@@ -189,6 +220,14 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 	evs = append(evs, d.conteneurs(lire, noter)...)
 	evs = append(evs, d.paquets(lire, noter, premier, t)...)
 	evs = append(evs, d.ports(lire, noter, t)...)
+	evs = append(evs, d.fichiers(lire, noter, t)...)
+	d.mu.Lock()
+	signales := d.attente
+	d.attente = nil
+	d.mu.Unlock()
+	for _, c := range signales {
+		evs = append(evs, nouveau{Changement: c})
+	}
 	disparus := d.disparus(vues, "ct|")
 	fermes := d.disparus(vues, "port|")
 	for _, k := range fermes { // « port|machine|port|adresse »
@@ -198,8 +237,76 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 				Detail: "Port fermé : tcp/" + p[2] + texteAdresse(p[3])}})
 		}
 	}
-	oublier := append(d.surplus(maj, vues), fermes...)
-	return d.ecrire(ctx, maj, plafonner(evs, t), disparus, oublier, t)
+	effaces := d.disparus(vues, "fic|")
+	for _, k := range effaces { // « fic|machine|chemin »
+		p := strings.SplitN(k, "|", 3)
+		if len(p) == 3 {
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier supprimé : " + p[2]}})
+		}
+	}
+	oublier := append(append(d.surplus(maj, vues), fermes...), effaces...)
+	err := d.ecrire(ctx, maj, plafonner(evs, t), disparus, oublier, t)
+	if err != nil {
+		for _, c := range signales { // réessayés au tour suivant
+			d.Signaler(c)
+		}
+	}
+	return err
+}
+
+// fichiers : empreinte d'un fichier sensible changée (SPEC § 346). La
+// dernière empreinte envoyée compte : juste après un changement, l'ancienne
+// série se lit encore quelques minutes. Premier envoi d'une machine : noté
+// sans rien signaler.
+func (d *Detecteur) fichiers(lire func(string) []alertes.Echantillon, noter func(string, string) (string, bool), t time.Time) []nouveau {
+	type lu struct {
+		empreinte string
+		t         float64
+	}
+	dernieres := map[string]lu{}
+	for _, e := range lire(`max by (instance, fichier, empreinte) (timestamp(mirador_fichier_sensible))`) {
+		inst, fic, emp := e.Etiquettes.Get("instance"), e.Etiquettes.Get("fichier"), e.Etiquettes.Get("empreinte")
+		if inst == "" || fic == "" || emp == "" {
+			continue
+		}
+		k := "fic|" + inst + "|" + fic
+		if x, ok := dernieres[k]; !ok || e.Valeur > x.t {
+			dernieres[k] = lu{emp, e.Valeur}
+		}
+	}
+	if len(dernieres) == 0 {
+		return nil
+	}
+	suivies := map[string]bool{} // machines dont des fichiers étaient déjà connus
+	for k := range d.etat {
+		if r, ok := strings.CutPrefix(k, "fic|"); ok {
+			inst, _, _ := strings.Cut(r, "|")
+			suivies[inst] = true
+		}
+	}
+	// Clés SSH : signalées « ajoutées » seulement si l'assistant root lisait
+	// déjà les dossiers personnels avant (relancer le script d'installation
+	// les fait toutes apparaître d'un coup).
+	clesLues := map[string]bool{}
+	for _, e := range lire(`max by (instance) (mirador_cles_ssh_lues)`) {
+		if inst := e.Etiquettes.Get("instance"); inst != "" && e.Valeur == 1 {
+			clesLues[inst] = d.etat["cles|"+inst] == "1"
+			noter("cles|"+inst, "1")
+		}
+	}
+	var evs []nouveau
+	for k, x := range dernieres {
+		p := strings.SplitN(k, "|", 3)
+		_, dejaVu := d.etat[k]
+		avant, _ := noter(k, x.empreinte)
+		switch {
+		case !dejaVu && suivies[p[1]] && (clesLues[p[1]] || !strings.Contains(p[2], "/.ssh/")):
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier ajouté : " + p[2]}})
+		case dejaVu && avant != x.empreinte:
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier modifié : " + p[2]}})
+		}
+	}
+	return evs
 }
 
 // Plafonds de la table changements (SPEC § 181 (revue du 10/12)) : un

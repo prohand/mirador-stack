@@ -160,10 +160,36 @@ section de cette page.
   failles : sa gravité se complète sur plusieurs heures.
 - Gravité : priorité d'Ubuntu, sinon note CVSS 3, sinon urgence de
   Debian ; « gravité inconnue » si rien n'est encore évalué.
-- Le serveur doit pouvoir joindre `https://api.osv.dev` en sortie.
+- **Déjà exploitée** : la faille est dans la liste publique de la CISA (failles
+  réellement utilisées par des attaquants), téléchargée une fois par jour ; rien
+  n'est envoyé. Alerte « FailleExploiteeACorriger » : à installer en premier.
+- Le serveur doit pouvoir joindre `https://api.osv.dev` et
+  `https://www.cisa.gov` en sortie.
   Indicatif : la mise à jour reste à faire.
 
 <a id="unifi"></a>
+## Cybersécurité
+
+- **Page** : menu › Cybersécurité (administrateurs), en cinq onglets. « À traiter » : le plus
+  grave d'abord, avec quoi faire.
+- **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
+- **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
+  `sudo`). Il faut que le journal soit envoyé à mirador.
+- **Fichiers sensibles** : clés SSH autorisées, `sudoers`, réglages du serveur SSH. Seule une
+  empreinte est envoyée, jamais le contenu. Relevé toutes les 15 min.
+- **Clés SSH pas suivies** : relancer la commande d'installation de l'agent sur la machine
+  (le service root n'avait pas le droit de lire les dossiers personnels).
+- **Ne pas suivre ces fichiers** : `MIRADOR_SECURITE=non` dans `/etc/mirador-agent/agent.conf`.
+- **Pastille du menu** : nombre de points graves (en rouge sur la page).
+- **Tableau par machine** : la plus exposée d'abord ; « – » : rien, ou pas mesuré.
+- **Conteneurs avec trop de droits** : mode privilégié, socket Docker, dossier de la machine en
+  écriture. Il faut un agent à jour. Un conteneur qui en a besoin : « C'est voulu ».
+- **Ports de conteneurs** : Docker les ouvre sans passer par ufw ni firewalld. Pour garder un port
+  local : `127.0.0.1:5432:5432`.
+- **Connexions ratées à mirador** : par adresse, 7 jours. Le nom tapé n'est pas gardé.
+- **Page d'une adresse** : pays, hébergeur, blocages, connexions SSH et requêtes en erreur sur
+  7 jours, bouton « Bloquer ».
+
 ## Collecteur : contrôleur UniFi
 
 - Compte local en **lecture seule** : UniFi › Admins › ajouter, rôle

@@ -511,6 +511,12 @@ func (c *Console) postBlocage(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
 	vers := "/blocked-flows?vue=blocage"
+	// Retour sur la page d'où l'on vient : Trafic web › Requêtes HTTP (SPEC
+	// § 219.17) page d'une adresse (SPEC § 349)
+	// ou Cybersécurité (SPEC § 350).
+	if x := q.r.PostFormValue("retour"); (strings.HasPrefix(x, "/web-traffic/requests") || strings.HasPrefix(x, "/address?") || x == "/cybersecurity?vue=adresses") && !strings.ContainsAny(x, "\\\r\n") {
+		vers = x
+	}
 	r := c.lireBlocage(ctx)
 	switch f.texte("action") {
 	case "reglages":
@@ -565,11 +571,6 @@ func (c *Console) postBlocage(q *req) {
 		base, _ := c.baseBlocage(q)
 		c.rendre(q, "blocage-jeton", "Liste de blocage", "tableaux", donneesJetonBlocage{URL: base + "/blocklist/" + jeton + ".txt", Script: base + "/blocklist/install.sh"})
 	case "ajouter":
-		// Depuis Trafic web › Requêtes HTTP (SPEC § 219.17) : retour sur la
-		// page d'où l'on vient.
-		if x := q.r.PostFormValue("retour"); strings.HasPrefix(x, "/web-traffic/requests") && !strings.ContainsAny(x, "\\\r\n") {
-			vers = x
-		}
 		if !r.Actif {
 			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Liste de blocage)"), "")
 			return

@@ -32,6 +32,7 @@ import (
 	"mirador-stack/internal/server/config"
 	"mirador-stack/internal/server/console"
 	"mirador-stack/internal/server/cve"
+	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
@@ -86,7 +87,8 @@ type Serveur struct {
 	motifs    *motifs.Registre  // motifs des logs (SPEC § 52)
 	habitudes *habitudes.Suivi  // « inhabituel pour cette heure-ci » (SPEC § 190)
 	flux      *fluxbloques.Flux
-	dbFlux    [2]*sql.DB // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
+	cyber     *cyber.Suivi // comptes et droits lus dans les logs (SPEC § 345)
+	dbFlux    [2]*sql.DB   // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
 	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
 	// demande du 30/11), rangée dans la base principale.
 	trafic *trafic.Recepteur
@@ -239,6 +241,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		}
 	}
 	s.flux = fluxbloques.NouveauFlux(magasins[0], magasins[1])
+	s.cyber = &cyber.Suivi{}
 	if s.flux.SSH, err = fluxbloques.NouveauxEchecsSSH(ctx, s.dbFlux[0], journal.With("composant", "flux", "base", "ssh")); err != nil {
 		return echec(fmt.Errorf("connexions SSH ratées : %w", err))
 	}
@@ -254,6 +257,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				s.motifs.Ajouter(l.Msg, l.T/1000)
 			}
 			s.flux.SSH.Lignes(ls)
+			s.cyber.Lignes(ls, time.Now())
 		},
 		// « Vérifier maintenant » (SPEC § 184) : le relevé demandé est
 		// arrivé, les alertes sont réévaluées tout de suite.
@@ -295,6 +299,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Machines: s.machinesApprouvees, Fuseau: console.Fuseau, Journal: journal.With("composant", "habitudes")}
 	detChangements := &changements.Detecteur{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements"))},
 		Journal: journal.With("composant", "changements")}
+	s.cyber.Noter = detChangements.Signaler // comptes et droits (SPEC § 345)
 	// Failles corrigées par les mises à jour de sécurité (OSV.dev, SPEC
 	// § 248.7) : rien n'est demandé dehors tant que le réglage est décoché.
 	suiviCVE := &cve.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "cve"))},

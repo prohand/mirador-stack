@@ -14,7 +14,7 @@ import (
 // Plafonds de l'état (revue du 23/12) : une machine compromise envoyait des
 // noms de paquets inventés, tous gardés en mémoire et en base. Une clé compte
 // pour sa taille plus fraisCle (table, index, mémoire).
-//   - partMax : une famille (« pkg| », « ct| », « port| ») d'une machine. Une
+//   - partMax : une famille (« pkg| », « ct| », « port| », « fic| ») d'une machine. Une
 //     vraie machine en est loin : 200 paquets font ~30 Kio ;
 //   - etatMax : tout le parc.
 //
@@ -107,7 +107,7 @@ func (d *Detecteur) corriger(ctx context.Context, maj map[string]string, oublier
 // plafond.
 func part(cle string) string {
 	famille, reste, _ := strings.Cut(cle, "|")
-	if famille != "pkg" && famille != "ct" && famille != "port" {
+	if famille != "pkg" && famille != "ct" && famille != "port" && famille != "fic" {
 		return ""
 	}
 	machine, _, _ := strings.Cut(reste, "|")
@@ -413,6 +413,12 @@ func Titre(typ string) string {
 		return "Conteneur"
 	case Port:
 		return "Port"
+	case Compte:
+		return "Compte"
+	case Droits:
+		return "Droits"
+	case Fichier:
+		return "Fichier sensible"
 	}
 	return typ
 }
