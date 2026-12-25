@@ -4147,9 +4147,30 @@ nav.edition .groupe-bascule .icone { display: none; }
   .liens-fiche { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; gap: 6px; margin: 4px 0 12px; }
   .liens-fiche::-webkit-scrollbar { display: none; }
   .liens-fiche .sep { display: none; }
-  .tuiles-fiche .tuile:first-child { display: none; } /* état : déjà à côté du titre */
+  .liens-fiche > .doux:first-child { display: none; } /* « Voir aussi » : la place d'un lien de plus */
   .liens-fiche > * { flex: none; }
   .liens-fiche a { padding: 6px 11px; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); font-size: 13px; }
+}
+#modifier:not([open]) > summary { margin-bottom: 0; }
+.changer-etiquettes > summary { cursor: pointer; color: var(--accent-texte); font-size: 13.5px; }
+.changer-etiquettes > form { margin-top: 10px; }
+@media (max-width: 640px) {
+  /* Haut d'une fiche (SPEC § 340) : les chiffres sur une rangée, valeur
+     au-dessus de son titre ; l'état est déjà à côté du nom. */
+  .resume-alertes.tuiles-fiche { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .resume-alertes.tuiles-fiche .tuile { flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 10px; border-radius: var(--rayon, 12px); }
+  .resume-alertes.tuiles-fiche .tuile:first-child, .resume-alertes.tuiles-fiche .tuile::before { display: none; }
+  .resume-alertes.tuiles-fiche .tuile b { font-size: 17px; }
+  .resume-alertes.tuiles-fiche .tuile small { font-size: 11.5px; line-height: 1.25; }
+  /* Fiche d'une sonde : nom, puis état, « Vérifier » et « Pause » sur une
+     ligne (sans menu « ⋯ ») ; machine et origine de l'essai sur une autre. */
+  .titre-page.fiche-sonde { gap: 6px 10px; margin-bottom: 8px; }
+  .titre-page.fiche-sonde > div:first-child, .titre-page.fiche-sonde .titre-ligne { display: contents; }
+  .titre-page.fiche-sonde h1 { flex: 0 0 100%; }
+  .titre-page.fiche-sonde .actions { width: auto; margin-left: auto; gap: 6px; align-items: center; }
+  .fiche-sonde-machine { gap: 6px; margin: 0 0 8px; }
+  .fiche-sonde-machine .machine-liee { padding: 5px 10px; font-size: 14px; gap: 6px; }
+  .fiche-sonde-machine .cible-fiche { flex: 0 0 100%; }
 }
 /* Retour arrière sans saut (SPEC § 227.4) : la carte « En ce moment »
    grandissait de ~450 px au premier relevé (courbes en direct + 10

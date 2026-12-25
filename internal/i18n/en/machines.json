@@ -251,6 +251,8 @@
   "État": "Status",
   "Temps de réponse — 24 h": "Response time — 24 h",
   "Seuil « lente » : %s": "\"Slow\" threshold: %s",
+  "↻ Vérifier": "↻ Check",
+  "Changer les étiquettes": "Change labels",
   "24 h : aucun essai raté": "24 h: no failed check",
   "Heures avec des essais ratés : %s": "Hours with failed checks: %s",
   "%s à %s : %s": "%s to %s: %s",

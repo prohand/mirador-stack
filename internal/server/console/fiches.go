@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -80,6 +81,12 @@ func (c *Console) ficheElement(q *req, cle string) {
 		return
 	}
 	d := donneesFiche{E: *e, Etiquettes: texteEtiquettesElement(e.Etiquettes), Retour: q.r.URL.Path}
+	if strings.HasPrefix(cle, "s:") {
+		// Machine et origine de l'essai : déjà en haut de la fiche (SPEC § 340).
+		d.E.Liens = slices.DeleteFunc(slices.Clone(d.E.Liens), func(l lienElement) bool {
+			return l.Quoi == "sonde la machine" || l.Quoi == "faite depuis"
+		})
+	}
 	d.E.Liens = liensEnLangue(q.l, d.E.Liens)
 	if nom, ok := strings.CutPrefix(cle, "s:"); ok {
 		if ss, err := flotte.LireSondes(ctx, c.db); err == nil {
