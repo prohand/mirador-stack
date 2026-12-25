@@ -88,7 +88,7 @@ func fonctions(l i18n.Langue) template.FuncMap {
 	// Fonctions qui rendent une valeur mise en forme : même calcul, écrit à
 	// l'anglaise.
 	for _, nom := range []string{"dateS", "dateMs", "date", "heure", "heureLog", "depuisS", "depuisMs", "duree",
-		"taille", "tailleOctets", "pct", "nombre", "enGo", "moisAnnee", "dureeFr", "secondes",
+		"taille", "tailleOctets", "pct", "decimale", "decimaleSigne", "nombre", "enGo", "moisAnnee", "dureeFr", "secondes",
 		"minutes", "heures", "mio", "entier", "valeur"} {
 		ancienne, ok := f[nom]
 		if !ok {

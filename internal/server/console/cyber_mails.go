@@ -259,6 +259,9 @@ func (c *Console) postDomaines(q *req) {
 		c.opt.DNSPublic.Demander()
 		c.oublierCompteurCyber()
 	}
+	if err != nil {
+		garderCoches(q, "domaines", "propose")
+	}
 	ok := "domaines enregistrés : première vérification dans une minute environ"
 	if len(l) == 0 {
 		ok = "plus aucun domaine écrit ici"

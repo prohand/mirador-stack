@@ -860,7 +860,9 @@ var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom",
 	// Notes libres d'une machine (SPEC § 248.1) : jamais perdues sur un refus.
 	"notes",
 	// « Jamais bloquées » (SPEC § 323) : une ligne fausse ne fait plus tout retaper.
-	"exclus"}
+	"exclus",
+	// Vu d'Internet : adresses à tester et domaines à vérifier (revue du 25/12).
+	"adresses", "domaines"}
 
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {

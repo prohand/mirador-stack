@@ -101,19 +101,35 @@
   // Flux mis en pause quand personne ne regarde (onglet caché plus de
   // 30 s : il occupe une des places du serveur), repris au retour, comme
   // les autres directs — SPEC § 182 (revue de l'interface du 10/12).
+  // Direct refusé (trop de pages en direct, serveur qui redémarre) : le
+  // navigateur abandonne pour de bon (readyState 2). La page le dit et
+  // réessaie elle-même : 5 s, 10 s, 20 s… une minute au plus. Avant, elle
+  // affichait « En direct » pour toujours (revue du 25/12).
   var source = null, fini = false, cacheLe = 0;
+  var texteDirect = etat ? etat.lastChild.textContent : '', essais = 0, prochain = 0;
+  function dire(texte, coupe) {
+    if (!etat) return;
+    etat.classList.toggle('coupe', coupe);
+    if (etat.lastChild.textContent !== texte) etat.lastChild.textContent = texte;
+  }
   function ouvrir() {
-    if (source || fini) return;
+    if (source || fini || Date.now() < prochain) return;
     source = new EventSource(page.getAttribute('data-flux-direct'));
-    source.addEventListener('open', function () { if (etat) etat.classList.remove('coupe'); });
-    source.addEventListener('error', function () { if (etat) etat.classList.add('coupe'); });
+    source.addEventListener('open', function () { essais = 0; prochain = 0; dire(texteDirect, false); });
+    source.addEventListener('error', function () {
+      dire(T("Direct coupé : nouvel essai…"), true);
+      if (!source || source.readyState !== 2) return; // le navigateur se reconnecte seul
+      fermer();
+      prochain = Date.now() + Math.min(60, 5 * Math.pow(2, essais)) * 1000;
+      if (essais < 10) essais++;
+    });
     source.addEventListener('fin', function (e) {
       fermer();
       fini = true;
       // « session » : session fermée ou compte désactivé (revue du 28/11).
       var r = ''; try { r = JSON.parse(e.data).raison; } catch (err) { r = ''; }
       var texte = r === 'session' ? T("Session fermée : recharger la page") : T("Direct arrêté (30 min) : recharger la page");
-      if (etat) { etat.classList.add('coupe'); etat.lastChild.textContent = texte; }
+      dire(texte, true);
     });
     source.addEventListener('minute', function (e) {
       try {
