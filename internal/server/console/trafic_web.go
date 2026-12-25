@@ -979,8 +979,10 @@ func nomServeurTW(s string) string {
 }
 
 // exprServeursWeb : machines où tourne un serveur web connu (service
-// systemd actif ou conteneur), d'après les métriques déjà reçues.
-const exprServeursWeb = `count(count by (instance) (node_systemd_unit_state{name=~"(nginx|apache2|httpd|caddy|traefik|haproxy)\\.service",state="active"} == 1)` +
+// systemd lancé au démarrage, surveillé ou seulement détecté, ou conteneur),
+// d'après les métriques déjà reçues.
+const exprServeursWeb = `count(count by (instance) (node_systemd_unit_enabled_active{name=~"(nginx|apache2|httpd|caddy|traefik|haproxy)\\.service"} == 1)` +
+	` or count by (instance) (mirador_agent_detecte{genre="service", nom=~"(nginx|apache2|httpd|caddy|traefik|haproxy)\\.service"})` +
 	` or count by (instance) (node_docker_container_info{image=~".*(nginx|traefik|caddy|httpd|haproxy|openresty|swag).*"}))`
 
 // serveursWebVus : nombre de machines avec un serveur web (aide de la page

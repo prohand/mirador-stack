@@ -35,7 +35,7 @@ func seriesTraficWebTest() []serieTest {
 		{s("mirador_web_octets_total", "vps", "site", "cloud.exemple.fr", "serveur", "traefik", "sens", "recu"), func(k int) float64 { return float64(k) * 1e4 }},
 		{s("mirador_web_source_info", "vps", "source", "docker:traefik", "serveur", "traefik", "format", "json", "etat", "lu", "duree", "1", "hote", "1"), constante(1)},
 		{s("mirador_web_source_lignes_total", "vps", "source", "docker:traefik", "resultat", "reconnues"), func(k int) float64 { return float64(k) * 100 }},
-		{s("node_systemd_unit_state", "web1", "name", "nginx.service", "state", "active"), constante(1)},
+		{s("node_systemd_unit_enabled_active", "web1", "name", "nginx.service"), constante(1)},
 		{s("mirador_web_source_info", "web1", "source", "fichier:/var/log/nginx/access.log", "serveur", "nginx", "format", "", "etat", "droits", "duree", "0", "hote", "0"), constante(1)},
 	}
 }
