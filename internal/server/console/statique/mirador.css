@@ -1497,6 +1497,12 @@ td.nom-sonde { min-width: 140px; }
 @container (max-width: 1300px) {
   .defile-sondes .col-courbe-sonde { display: none; }
   .defile-sondes .cible-sonde { min-width: 170px; }
+  /* Vue « Liste » : la colonne Machine prend la place de « Faite depuis »,
+     lisible au survol de la cible et dans la fiche (SPEC § 339). */
+  .defile-sondes:has(.so-machine) .so-depuis { display: none; }
+}
+@container (max-width: 720px) {
+  .defile-sondes .so-depuis, .defile-sondes:has(.so-machine) .so-type { display: none; }
 }
 
 /* --- Disponibilité (SPEC § 49) ----------------------------------------------------- */
@@ -1683,6 +1689,16 @@ table.dernieres-alertes tr.en-cours.g-info > td:first-child { box-shadow: inset 
 /* Téléphone seulement : la classe en-cartes est posée aussi sur ordinateur (SPEC § 300). */
 @media (max-width: 640px) { table.en-cartes .pile-sonde { align-items: flex-end; } }
 .jauge-dispo { display: block; }
+/* Barre des 24 dernières heures, une case par heure (SPEC § 339) : la hauteur
+   redit la couleur (case plus haute : heure plus mauvaise). */
+.frise-24h { display: block; width: 96px; height: 12px; }
+.frise-24h .ok { fill: var(--ok); } .frise-24h .deg { fill: var(--attention-trait); } .frise-24h .pan { fill: var(--erreur); } .frise-24h .vide { fill: var(--bord-champ); }
+/* Filtre par étiquette. */
+.puces-etiquettes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.puces-etiquettes a { padding: 4px 11px; border: 1px solid var(--bord-doux); border-radius: 999px; background: var(--carte); color: var(--texte); font-size: 13px; text-decoration: none; }
+.puces-etiquettes a:hover { background: var(--survol); }
+.puces-etiquettes a[aria-current="true"] { border-color: var(--accent); }
+.puces-etiquettes small { color: var(--doux); font-size: 12px; }
 /* Téléphone (tableau en cartes, retour du 19/11) : le trait de couleur passe
    sur le bord de la carte (il mordait sur le nom) ; carte allégée. Seulement sous 640 px :
    la classe en-cartes est posée aussi sur ordinateur. */
@@ -1978,9 +1994,9 @@ tr.groupe-taches > td { padding-top: 14px; font-weight: 600; background: none; b
    fondu sur le bord indique qu'il reste des onglets à gauche ou à droite
    (classes plus-g / plus-d posées par mirador.js). */
 @media (max-width: 640px) {
-  .onglets.plus-d, .liens-fiche.plus-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-  .onglets.plus-g, .liens-fiche.plus-g { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
-  .onglets.plus-g.plus-d, .liens-fiche.plus-g.plus-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  .onglets.plus-d, :is(.liens-fiche, .rangee-defile).plus-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .onglets.plus-g, :is(.liens-fiche, .rangee-defile).plus-g { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+  .onglets.plus-g.plus-d, :is(.liens-fiche, .rangee-defile).plus-g.plus-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 }
 
 /* En-tête d'un groupe d'alertes : un point de la couleur de l'alerte la plus
@@ -4121,6 +4137,12 @@ nav.edition .groupe-bascule .icone { display: none; }
 .liens-fiche a { text-decoration: none; font-weight: 500; }
 .liens-fiche a:hover { text-decoration: underline; }
 @media (max-width: 640px) {
+  /* Page Sondes : filtres sur une ligne qui défile (SPEC § 339). */
+  .resume-alertes.en-puces.rangee-defile, .rangee-defile { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin-bottom: 10px; }
+  .rangee-defile::-webkit-scrollbar { display: none; }
+  .rangee-defile > * { flex: none; }
+}
+@media (max-width: 640px) {
   /* Une seule ligne qui défile au doigt (SPEC § 338). */
   .liens-fiche { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; gap: 6px; margin: 4px 0 12px; }
   .liens-fiche::-webkit-scrollbar { display: none; }
@@ -5391,11 +5413,18 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
   table.en-cartes.tab-so[data-cartes] > tbody > tr > td.cible-sonde { order: 5; flex: 1 1 0; min-width: 0; max-width: none; }
   table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-dispo { order: 7; margin-left: auto; }
   table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-machine { order: 6; max-width: 40%; }
-  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.actions-sonde { order: 8; flex-basis: 100%; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.actions-sonde { order: 9; flex-basis: 100%; margin-top: 6px; }
   table.en-cartes.tab-so[data-cartes] > tbody > tr > td:is(.so-depuis, .col-courbe-sonde), table.en-cartes.tab-so[data-cartes] > tbody > tr:not(.echec) > td.actions-sonde,
   table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-machine:has(> .pale),
   table.en-cartes.tab-so td :is(.heures-essai, .jauge-dispo, .puces-tache), table.en-cartes.tab-so tr.ok .code-sonde, .tab-so.en-cartes .boutons-sonde > :not(.verifier-sonde) { display: none; }
   .tab-so.en-cartes td.so-etat .pastille { min-width: 0; }
+  /* Temps de réponse en grand, disponibilité dessous, puis la barre des 24 h
+     sur toute la largeur (SPEC § 339). « OK » reste lu par les lecteurs d'écran. */
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-dispo, table.en-cartes.tab-so td.so-dispo :is(.valeur-carte, .pile-sonde) { display: contents; }
+  .tab-so.en-cartes td.so-dispo .dispo-sonde { order: 7; margin-left: auto; font-size: 13px; }
+  .tab-so.en-cartes td.so-dispo .frise-24h { order: 8; flex: 0 0 100%; width: 100%; height: 9px; margin-top: 5px; }
+  .tab-so.en-cartes tr.ok td.so-etat .pastille { padding: 0; background: none; border: 0; font-size: 15px; font-weight: 700; color: var(--titres); }
+  .tab-so.en-cartes .mot-ok { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tab-so.en-cartes .type-sonde { padding: 1px 8px; font-size: 11.5px; }
   table.en-cartes.tab-so td.cible-sonde :is(.url-sonde, .valeur-carte) { flex: 1 1 auto; min-width: 0; justify-content: flex-start; text-align: left; font-weight: 500; color: var(--doux); }
   table.en-cartes.tab-so td.cible-sonde .url-sonde { display: flex; overflow: hidden; }
