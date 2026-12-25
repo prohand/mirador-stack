@@ -128,9 +128,7 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 	}
 	debut := q.t.Add(-duree)
 	noter := func(quoi string, err error) {
-		if err != nil {
-			c.journal.Warn("chronologie : "+quoi, "erreur", err)
-		}
+		c.lectureRatee(ctx, "chronologie : "+quoi, err)
 	}
 	var ls []ligneChrono
 	// Une adresse seule : ses essais sont ce qu'on cherche.
@@ -152,7 +150,11 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 		noter("flux bloqués", err)
 		for _, h := range hs {
 			le := time.Unix(h.Heure, 0)
-			ls = append(ls, ligneChrono{Le: le.Add(time.Hour - time.Second), Depuis: le, Titre: "Bloquée", Classe: "c-lg", Machine: h.Nom, IP: d.IP, N: int(h.N),
+			fin := le.Add(time.Hour - time.Second)
+			if fin.After(q.t) {
+				fin = q.t // heure en cours : pas de ligne dans le futur
+			}
+			ls = append(ls, ligneChrono{Le: fin, Depuis: le, Titre: "Bloquée", Classe: "c-lg", Machine: h.Nom, IP: d.IP, N: int(h.N),
 				Texte: i18n.Valeur(q.l, nombreLisible(int(h.N))) + " " + accorderL(q.l, int(h.N), "paquet(s) bloqué(s)")})
 		}
 	}
@@ -160,10 +162,9 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 	noter("alertes", err)
 	ls = append(ls, al...)
 	if d.IP == "" {
-		for _, x := range c.changementsCyber(ctx, debut, func(x changements.Changement) bool {
-			return (d.Machine == "" || x.Machine == d.Machine) && (x.Type != changements.Port || portOuvert(x))
-		},
-			append(slices.Clone(changements.Cyber), changements.Port)...) {
+		cs, _ := c.changementsCyber(ctx, filtreChangements{depuis: debut, machine: d.Machine, portsOuverts: true, max: maxChrono + 1},
+			append(slices.Clone(changements.Cyber), changements.Port)...)
+		for _, x := range cs {
 			ls = append(ls, ligneChrono{Le: x.Le, Titre: x.Titre, Classe: "c-ch", Texte: i18n.Message(q.l, x.Detail), Machine: x.Source, Lien: lienMachine(x.Source) + "#changements"})
 		}
 	}
@@ -195,17 +196,26 @@ func (c *Console) alertesChrono(ctx context.Context, l i18n.Langue, debut time.T
 	if err != nil {
 		return nil, err
 	}
-	garder := map[string]bool{}
+	garder := []string{}
 	for _, r := range regles {
-		garder[r.Nom] = r.Groupe == "securite" || strings.HasPrefix(r.Nom, "ParefeuInput") || strings.HasPrefix(r.Nom, "AlerteLogs")
+		if r.Groupe == "securite" || strings.HasPrefix(r.Nom, "ParefeuInput") || strings.HasPrefix(r.Nom, "AlerteLogs") {
+			garder = append(garder, r.Nom)
+		}
+	}
+	// Les règles sont choisies par la base, avant de couper la liste : sur un
+	// parc bavard, les autres alertes prenaient toute la place.
+	noms, err := json.Marshal(garder)
+	if err != nil {
+		return nil, err
 	}
 	var out []ligneChrono
 	err = c.parcourirLignes(ctx, `SELECT id, regle, etiquettes, active_le, resume FROM alertes WHERE active_le >= ?1
 		AND (?2 = '' OR json_extract(etiquettes, '$.instance') = ?2) AND (?3 = '' OR json_extract(etiquettes, '$.adresse') = ?3)
-		ORDER BY active_le DESC LIMIT 2000`, []any{debut.UnixMilli(), machine, ip}, func(lire func(...any) error) error {
+		AND regle IN (SELECT value FROM json_each(?4))
+		ORDER BY active_le DESC LIMIT ?5`, []any{debut.UnixMilli(), machine, ip, string(noms), maxChrono + 1}, func(lire func(...any) error) error {
 		var id, le int64
 		var regle, etq, resume string
-		if err := lire(&id, &regle, &etq, &le, &resume); err != nil || !garder[regle] || len(out) > maxChrono {
+		if err := lire(&id, &regle, &etq, &le, &resume); err != nil {
 			return err
 		}
 		var e map[string]string

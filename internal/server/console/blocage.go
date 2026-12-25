@@ -134,7 +134,9 @@ func (r ReglageBlocage) valider() error {
 
 func (c *Console) lireBlocage(ctx context.Context) ReglageBlocage {
 	r := blocageDefaut()
-	if ok, err := lireJSONReglage(ctx, c.db, cleBlocage, &r); ok && (err != nil || r.valider() != nil) {
+	ok, err := lireJSONReglage(ctx, c.db, cleBlocage, &r)
+	noterLecture(ctx, err)
+	if ok && (err != nil || r.valider() != nil) {
 		return blocageDefaut()
 	}
 	return r

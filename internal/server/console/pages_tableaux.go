@@ -3,11 +3,13 @@
 package console
 
 import (
+	"cmp"
 	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -87,9 +89,10 @@ func (c *Console) instantParc(ctx context.Context, expr string, t time.Time) ([]
 	return c.lireInstant(ctx, expr, t, true)
 }
 
-func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, parc bool) ([]alertes.Echantillon, error) {
+func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, parc bool) (ech []alertes.Echantillon, err error) {
+	defer func() { noterLecture(ctx, err) }()
 	if c.lecteur == nil {
-		return nil, errors.New("métriques indisponibles")
+		return nil, errSansMetriques
 	}
 	// Compte limité (SPEC § 176) : son résultat (filtré) n'est jamais servi à
 	// un autre compte, ni l'inverse.
@@ -117,7 +120,7 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	if parc {
 		lire = c.lecteur.InstantParc
 	}
-	ech, err := lire(ctx, expr, t)
+	ech, err = lire(ctx, expr, t)
 	// Requête annulée (page quittée ou rechargée pendant le calcul) : jamais
 	// gardée en cache, sinon les pages suivantes, d'autres personnes
 	// comprises, affichaient « Context canceled » (retour du 20/11).
@@ -390,16 +393,125 @@ func (c *Console) remplirPanneau(ctx context.Context, vp *vuePanneau, vals map[s
 	return nil
 }
 
-// remplirTableau : une ligne par jeu d'étiquettes, une colonne par requête
+// rangTableau : un jeu d'étiquettes et la valeur de chaque requête.
+type rangTableau struct {
+	cle    string
+	etq    map[string]string
+	valeur map[string]float64
+}
+
+// maxFormesTableau : jeux de noms d'étiquettes différents au-delà desquels on
+// ne réunit plus rien (tableau importé très hétéroclite).
+const maxFormesTableau = 30
+
+// reunirLignes : une requête peut donner moins de détails qu'une autre
+// (« modèle » par disque d'un côté, « état » par disque de l'autre) : sans
+// réunion, un même disque avait deux lignes à moitié vides (bug 44). Une ligne
+// rejoint celle qui a les mêmes étiquettes et d'autres en plus. Au moindre
+// doute (deux lignes possibles qui se contredisent, valeur déjà remplie), les
+// lignes restent séparées : jamais deux appareils ou deux disques mélangés.
+func reunirLignes(lignes []*rangTableau) []*rangTableau {
+	trier := func() { slices.SortFunc(lignes, func(a, b *rangTableau) int { return strings.Compare(a.cle, b.cle) }) }
+	trier()
+	formes := map[string][]string{} // jeux de noms d'étiquettes
+	for _, l := range lignes {
+		n := slices.Sorted(maps.Keys(l.etq))
+		formes[strings.Join(n, "\x00")] = n
+	}
+	if len(formes) < 2 || len(formes) > maxFormesTableau {
+		return lignes
+	}
+	// Du plus détaillé au moins détaillé.
+	ordre := slices.Collect(maps.Values(formes))
+	slices.SortFunc(ordre, func(a, b []string) int { return cmp.Or(cmp.Compare(len(b), len(a)), slices.Compare(a, b)) })
+	for _, noms := range ordre {
+		if len(noms) == 0 {
+			continue // aucune étiquette : rien ne dit de qui il s'agit
+		}
+		partie := func(l *rangTableau) (string, bool) {
+			var b strings.Builder
+			for _, n := range noms {
+				v, ok := l.etq[n]
+				if !ok {
+					return "", false
+				}
+				b.WriteString(v + "\x00")
+			}
+			return b.String(), true
+		}
+		candidats := map[string][]*rangTableau{} // lignes plus détaillées, par valeurs de ces étiquettes
+		for _, l := range lignes {
+			if len(l.etq) > len(noms) {
+				if k, ok := partie(l); ok {
+					candidats[k] = append(candidats[k], l)
+				}
+			}
+		}
+		retirees := map[*rangTableau]bool{}
+		for _, l := range lignes {
+			if len(l.etq) != len(noms) {
+				continue
+			}
+			k, ok := partie(l)
+			if !ok || len(candidats[k]) == 0 || !concordent(l, candidats[k]) {
+				continue
+			}
+			garde := candidats[k][0]
+			for _, x := range append([]*rangTableau{l}, candidats[k][1:]...) {
+				maps.Copy(garde.etq, x.etq)
+				maps.Copy(garde.valeur, x.valeur)
+				retirees[x] = true
+			}
+		}
+		if len(retirees) > 0 {
+			lignes = slices.DeleteFunc(lignes, func(l *rangTableau) bool { return retirees[l] })
+		}
+	}
+	for _, l := range lignes {
+		var b strings.Builder
+		for _, n := range slices.Sorted(maps.Keys(l.etq)) {
+			b.WriteString(n + "=" + l.etq[n] + ",")
+		}
+		l.cle = b.String()
+	}
+	trier()
+	return lignes
+}
+
+// concordent : ces lignes parlent-elles d'une seule et même chose ? Plusieurs
+// lignes plus détaillées (modèle d'un côté, version de l'autre) ne se
+// réunissent que si l'étiquette commune est une machine, qu'elles n'ajoutent
+// chacune qu'une étiquette, et que rien ne se contredit.
+func concordent(l *rangTableau, plus []*rangTableau) bool {
+	if len(plus) > 1 && (l.etq["instance"] == "" || len(plus) > maxFormesTableau) {
+		return false
+	}
+	etq, valeur := maps.Clone(l.etq), maps.Clone(l.valeur)
+	for _, x := range plus {
+		if len(plus) > 1 && len(x.etq) != len(l.etq)+1 {
+			return false
+		}
+		for n, v := range x.etq {
+			if avant, ok := etq[n]; ok && avant != v {
+				return false
+			}
+			etq[n] = v
+		}
+		for id, v := range x.valeur {
+			if _, ok := valeur[id]; ok {
+				return false
+			}
+			valeur[id] = v
+		}
+	}
+	return true
+}
+
+// remplirTableau : une ligne par chose mesurée, une colonne par requête
 // (comme la transformation « merge » de Grafana).
 func (c *Console) remplirTableau(ctx context.Context, vp *vuePanneau, vals map[string]string, pas, d time.Duration, t time.Time) error {
 	p := vp.P
-	type ligne struct {
-		etq    map[string]string
-		valeur map[string]float64
-	}
-	lignes := map[string]*ligne{}
-	var ordre []string
+	lignes := map[string]*rangTableau{}
 	masque := map[string]bool{"__name__": true, "Time": true}
 	for _, m := range p.Masquer {
 		masque[m] = true
@@ -423,9 +535,8 @@ func (c *Console) remplirTableau(ctx context.Context, vp *vuePanneau, vals map[s
 			k := strings.Join(cle, ",")
 			li := lignes[k]
 			if li == nil {
-				li = &ligne{etq: etq, valeur: map[string]float64{}}
+				li = &rangTableau{cle: k, etq: etq, valeur: map[string]float64{}}
 				lignes[k] = li
-				ordre = append(ordre, k)
 			}
 			li.valeur[rq.ID] = e.Valeur
 		}
@@ -457,12 +568,11 @@ func (c *Console) remplirTableau(ctx context.Context, vp *vuePanneau, vals map[s
 	for _, co := range gardees {
 		vp.Entetes = append(vp.Entetes, co.Titre)
 	}
-	sort.Strings(ordre)
-	if len(ordre) > 500 {
-		ordre = ordre[:500]
+	rangees := reunirLignes(slices.Collect(maps.Values(lignes)))
+	if len(rangees) > 500 {
+		rangees = rangees[:500]
 	}
-	for _, k := range ordre {
-		li := lignes[k]
+	for _, li := range rangees {
 		var rang []vueValeur
 		for _, co := range gardees {
 			if ids[co.Champ] {

@@ -159,6 +159,7 @@ func (c *Console) chaleurParc(ctx context.Context, ms []flotte.InfoMachine, t ti
 	}
 	sort.Strings(noms)
 	var vues []vueChaleur
+	incomplet := false
 	for _, ex := range exprsChaleur {
 		v := vueChaleur{Titre: ex.titre}
 		for h := 0; h < 24; h += 3 {
@@ -166,6 +167,7 @@ func (c *Console) chaleurParc(ctx context.Context, ms []flotte.InfoMachine, t ti
 		}
 		courbes, _, err := c.lecteur.Plage(ctx, ex.expr, debut, fin, time.Hour)
 		if err != nil {
+			incomplet = incomplet || lecturePassagere(ctx, err)
 			continue
 		}
 		parNom := map[string][]float64{}
@@ -209,6 +211,9 @@ func (c *Console) chaleurParc(ctx context.Context, ms []flotte.InfoMachine, t ti
 		}
 		ordonnerChaleur(&v)
 		vues = append(vues, v)
+	}
+	if incomplet {
+		return vues // pas gardé pour les autres (SPEC § 317)
 	}
 	c.chaleur.mu.Lock()
 	c.chaleur.vues, c.chaleur.expire = vues, t.Add(5*time.Minute)

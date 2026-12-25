@@ -31,9 +31,7 @@ const cheminInternet = "/cybersecurity?vue=internet"
 
 func (c *Console) lireCyber(ctx context.Context, quoi, expr string, t time.Time) []alertes.Echantillon {
 	l, err := c.instantParc(ctx, expr, t)
-	if err != nil {
-		c.journal.Warn("cybersécurité : "+quoi, "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : "+quoi, err)
 	return l
 }
 
@@ -107,9 +105,7 @@ func (c *Console) tlsCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "attention", Titre: "Sites qui acceptent un HTTPS trop ancien",
 		Aide: "TLS 1.0 et 1.1 sont abandonnés depuis 2021. nginx : « ssl_protocols TLSv1.2 TLSv1.3; ». Apache : « SSLProtocol -all +TLSv1.2 +TLSv1.3 ». HAProxy : « ssl-min-ver TLSv1.2 ». Refait une fois par jour : la ligne part au prochain test."}
 	es, err := c.instant(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_tls_ancien[`+fenetreSondes+`])) == 1`, t)
-	if err != nil {
-		c.journal.Warn("cybersécurité : TLS", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : TLS", err)
 	for _, e := range es {
 		nom, cible := e.Etiquettes.Get("sonde"), e.Etiquettes.Get("cible")
 		if u, err := url.Parse(cible); err == nil && u.Host != "" {
@@ -160,9 +156,7 @@ func cleInternet(ip string, port int) string { return "net|" + ip + "|" + strcon
 // machinesParAdresse : IPv4 publique → machines vues avec elle.
 func (c *Console) machinesParAdresse(ctx context.Context) map[string][]string {
 	l, err := c.adressesMachines(ctx)
-	if err != nil {
-		c.journal.Warn("ports vus d'Internet : machines", "erreur", err)
-	}
+	c.lectureRatee(ctx, "ports vus d'Internet : machines", err)
 	out := map[string][]string{}
 	for _, x := range l {
 		a := x.Prefixe.Addr()
@@ -183,9 +177,7 @@ func nomsCourts(l []string) string {
 func (c *Console) lireInternet(ctx context.Context) ([]string, map[string]portsinternet.Resultat) {
 	l, err := portsinternet.Lire(ctx, c.db)
 	m, err2 := portsinternet.Resultats(ctx, c.db)
-	if err = errors.Join(err, err2); err != nil {
-		c.journal.Warn("ports vus d'Internet", "erreur", err)
-	}
+	c.lectureRatee(ctx, "ports vus d'Internet", errors.Join(err, err2))
 	return l, m
 }
 

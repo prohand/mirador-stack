@@ -358,6 +358,11 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 		}
 		sqlAudit += `)`
 	}
+	// Réglages automatiques écartés avant la limite : ils prenaient la place
+	// des réglages faits à la main.
+	if f.SansAuto {
+		sqlAudit += ` AND qui NOT IN ('mirador', 'auto')`
+	}
 	sqlAudit += sqlAuditCite
 	argsAudit = append(argsAudit, argsAuditCite...)
 	if rows, err := c.db.QueryContext(ctx, `SELECT le, qui, action, objet FROM audit WHERE le BETWEEN ? AND ?`+sqlAudit+` ORDER BY le DESC LIMIT ?`, // #nosec G202 -- morceaux SQL fixes, valeurs en paramètres
@@ -434,9 +439,13 @@ type donneesEvenements struct {
 	SansAuto      bool
 	Types         [][2]string // code, titre
 	Total         int
+	Coupe         bool   // liste coupée à maxEvenementsPage
 	Element       string // événements qui citent cet élément (fiches, § 68)
 	FiltreSur     filtreSur
 }
+
+// maxEvenementsPage : lignes montrées sur la page.
+const maxEvenementsPage = 500
 
 func (c *Console) pageEvenements(q *req) {
 	ctx := q.r.Context()
@@ -451,7 +460,7 @@ func (c *Console) pageEvenements(q *req) {
 	default:
 		d.Periode = "7j"
 	}
-	f := filtreEvenements{Debut: q.t.Add(-duree), Fin: q.t, Machine: d.Machine, SansAuto: d.SansAuto, Admin: q.admin()}
+	f := filtreEvenements{Debut: q.t.Add(-duree), Fin: q.t, Machine: d.Machine, SansAuto: d.SansAuto, Admin: q.admin(), Max: maxEvenementsPage + 1}
 	if d.Type != "" {
 		f.Types = map[string]bool{d.Type: true}
 		if d.Type == evAlerte {
@@ -465,6 +474,10 @@ func (c *Console) pageEvenements(q *req) {
 		d.Element = ""
 	}
 	evs := traduireEvenements(q.l, c.journalEvenements(ctx, f))
+	// Un événement demandé en plus : il dit que la liste est coupée.
+	if d.Coupe = len(evs) > maxEvenementsPage; d.Coupe {
+		evs = evs[:maxEvenementsPage]
+	}
 	d.Total = len(evs)
 	loc := fuseau.Load()
 	for _, e := range evs {
@@ -484,7 +497,7 @@ func (c *Console) pageEvenements(q *req) {
 		c.lectureIncomplete(rows.Err(), "pageEvenements")
 		_ = rows.Close()
 	}
-	for _, t := range []string{evAlerte, evSonde, evChangement, evMaintenance, evReglage, evSauvegarde, evNote} {
+	for _, t := range []string{evAlerte, evSonde, evPanne, evChangement, evMaintenance, evReglage, evSauvegarde, evNote} {
 		d.Types = append(d.Types, [2]string{t, titresEvenements[t][0]})
 	}
 	c.rendre(q, "evenements", "Événements", "alertes", d)

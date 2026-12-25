@@ -435,7 +435,11 @@ func (c *Console) metriquesRecues(ctx context.Context, t time.Time) []metriqueVu
 	c.cacheMet.mu.Unlock()
 	var out []metriqueVue
 	if c.lecteur != nil {
-		if ech, err := c.lecteur.Instant(ctx, `count by (__name__) ({__name__=~".+"})`, t); err == nil {
+		ech, err := c.lecteur.Instant(ctx, `count by (__name__) ({__name__=~".+"})`, t)
+		if lecturePassagere(ctx, err) {
+			return nil // lecture non faite : pas gardée pour les autres (SPEC § 317)
+		}
+		if err == nil {
 			for _, e := range ech {
 				n := e.Etiquettes.Get("__name__")
 				out = append(out, metriqueVue{Nom: n, Description: descriptionMetrique(n), Compteur: strings.HasSuffix(n, "_total"), Series: int(e.Valeur)})

@@ -156,13 +156,19 @@ type resumeAlerte struct {
 // Silences et maintenances (choisis à la main) restent affichés tels quels.
 func separerMasquees(rs []resumeAlerte) (visibles, masquees []resumeAlerte) {
 	for _, r := range rs {
-		if strings.HasPrefix(r.Sourdine, "inhibée par ") || strings.HasPrefix(r.Sourdine, "dépendance : ") {
+		if sourdineMasque(r.Sourdine) {
 			masquees = append(masquees, r)
 		} else {
 			visibles = append(visibles, r)
 		}
 	}
 	return visibles, masquees
+}
+
+// sourdineMasque : raison qui met l'alerte dans le bloc replié. Même règle
+// pour les pages et pour le compteur du menu.
+func sourdineMasque(raison string) bool {
+	return strings.HasPrefix(raison, "inhibée par ") || strings.HasPrefix(raison, "dépendance : ")
 }
 
 // separerPrises : alertes à traiter d'un côté, prises en charge de l'autre.
@@ -1842,6 +1848,9 @@ func (c *Console) versionsGitHub(ctx context.Context, depot string, t time.Time)
 		return c.versionsGH.vs, c.versionsGH.err
 	}
 	vs, err := flotte.DernieresVersionsGitHub(ctx, c.sourceGitHub, depot, versionsProposees)
+	if lecturePassagere(ctx, err) {
+		return vs, err // page quittée : ce n'est pas la réponse de GitHub
+	}
 	duree := 10 * time.Minute
 	if err != nil {
 		duree = time.Minute
@@ -2322,7 +2331,11 @@ func (c *Console) etincellesParc(ctx context.Context, t time.Time) map[string]st
 	out := map[string]string{}
 	if c.lecteur != nil {
 		fin := t.Truncate(10 * time.Minute)
-		if courbes, _, err := c.lecteur.Plage(ctx, exprCPU6h, fin.Add(-6*time.Hour), fin, 10*time.Minute); err == nil {
+		courbes, _, err := c.lecteur.Plage(ctx, exprCPU6h, fin.Add(-6*time.Hour), fin, 10*time.Minute)
+		if lecturePassagere(ctx, err) {
+			return out // lecture non faite : pas gardée pour les autres (SPEC § 317)
+		}
+		if err == nil {
 			debut := fin.Add(-6 * time.Hour).UnixMilli()
 			for _, cb := range courbes {
 				var b strings.Builder

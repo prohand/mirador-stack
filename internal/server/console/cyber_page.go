@@ -118,6 +118,7 @@ type donneesCyber struct {
 	Chrono      donneesChrono
 	Internet    vueInternet
 	Mails       vueMails
+	Incomplet   bool // une lecture a échoué : la page le dit
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -147,7 +148,7 @@ func (p pointAccepte) Partout() bool {
 func (c *Console) lireCyberAcceptes(ctx context.Context) []pointAccepte {
 	var l []pointAccepte
 	if _, err := lireJSONReglage(ctx, c.db, cleCyberAcceptes, &l); err != nil {
-		c.journal.Warn("cybersécurité : points acceptés", "erreur", err)
+		c.lectureRatee(ctx, "cybersécurité : points acceptés", err)
 	}
 	return l
 }
@@ -234,7 +235,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 			}
 		}
 	}
-	ajouter(c.alertesCyber()...)
+	ajouter(c.alertesCyber(ctx)...)
 	ajouter(c.faillesCyber(ctx, t))
 	ajouter(c.reglagesCyber(ctx, t)...)
 	droits, bases, ouverts := c.conteneursCyber(ctx, t)
@@ -259,7 +260,11 @@ type ongletCyber struct{ Cle, Nom string }
 var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"adresses", "Adresses"}, {"connexions", "Connexions"}, {"internet", "Vu d'Internet"}, {"changements", "Changements"}, {"chronologie", "Chronologie"}}
 
 func (c *Console) pageCyber(q *req) {
-	ctx, t := q.r.Context(), q.t
+	// Une lecture ratée est dite dans la page : une partie vide faute de
+	// données ressemblait à « rien à signaler ».
+	ctx, lectures := suivreLectures(q.r.Context())
+	q.r = q.r.WithContext(ctx)
+	t := q.t
 	d := donneesCyber{Vue: q.r.URL.Query().Get("vue"), Onglets: ongletsCyber}
 	if !slices.ContainsFunc(ongletsCyber, func(o ongletCyber) bool { return o.Cle == d.Vue }) {
 		d.Vue = ""
@@ -273,7 +278,7 @@ func (c *Console) pageCyber(q *req) {
 		for _, v := range c.parEtiquette(ctx, exprPaquetsSecurite, t, "instance") {
 			d.Majs += int(v)
 		}
-		d.NbChange = len(c.changementsCyber(ctx, depuis, nil, changements.Cyber...))
+		_, d.NbChange = c.changementsCyber(ctx, filtreChangements{depuis: depuis, max: 1}, changements.Cyber...)
 		d.CourbeSSH, d.CourbeFlux = c.courbesCyber(ctx, t)
 	case "machines":
 		d.Machines = c.machinesCyber(ctx, t)
@@ -287,18 +292,17 @@ func (c *Console) pageCyber(q *req) {
 		d.Connexions = c.connexionsCyber(ctx, t)
 		var err error
 		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
-			c.journal.Warn("cybersécurité : connexions ratées", "erreur", err)
+			c.lectureRatee(ctx, "cybersécurité : connexions ratées", err)
 		}
 	case "internet":
 		d.Internet, d.Mails = c.vueInternet(q), c.vueMails(ctx)
 	case "chronologie":
 		d.Chrono = c.chronoCyber(q)
 	case "changements":
-		ls := c.changementsCyber(ctx, depuis, nil, changements.Cyber...)
-		d.Changements, d.NbChange = ls[:min(len(ls), 30)], len(ls)
-		ls = c.changementsCyber(ctx, depuis, portOuvert, changements.Port)
-		d.Ports, d.NbPorts = ls[:min(len(ls), 30)], len(ls)
+		d.Changements, d.NbChange = c.changementsCyber(ctx, filtreChangements{depuis: depuis, max: 30}, changements.Cyber...)
+		d.Ports, d.NbPorts = c.changementsCyber(ctx, filtreChangements{depuis: depuis, max: 30, portsOuverts: true}, changements.Port)
 	}
+	d.Incomplet = lectures.ratee.Load()
 	c.rendre(q, "cyber", "Cybersécurité", "cyber", d)
 }
 
@@ -306,15 +310,13 @@ func rangCyber(g string) int { return slices.Index([]string{"erreur", "attention
 
 // alertesCyber : alertes actives du groupe « securite », et pare-feu ouvert.
 // Failles exploitées et listes noires ont leur propre bloc.
-func (c *Console) alertesCyber() []groupeCyber {
+func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 	if c.opt.Alertes == nil {
 		return nil
 	}
 	groupes := map[string]string{}
-	regles, err := alertes.ListerRegles(context.Background(), c.db)
-	if err != nil {
-		c.journal.Warn("cybersécurité : règles", "erreur", err)
-	}
+	regles, err := alertes.ListerRegles(ctx, c.db)
+	c.lectureRatee(ctx, "cybersécurité : règles", err)
 	for _, r := range regles {
 		groupes[r.Nom] = r.Groupe
 	}
@@ -351,9 +353,7 @@ func (c *Console) faillesCyber(ctx context.Context, _ time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "erreur", Titre: "Failles déjà exploitées, correction disponible",
 		Aide: "Des attaquants s'en servent déjà (liste de la CISA) : installer les mises à jour de sécurité de ces machines en premier."}
 	l, err := cve.ACorriger(ctx, c.db, 200)
-	if err != nil {
-		c.journal.Warn("cybersécurité : failles", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : failles", err)
 	place := map[string]int{}
 	for _, x := range l {
 		k := x.Machine + "\x00" + x.Paquet
@@ -383,9 +383,7 @@ func (c *Console) reglagesCyber(ctx context.Context, t time.Time) []groupeCyber 
 		Aide: "Le service écoute sur toutes les adresses. Le pare-feu le ferme peut-être : à vérifier. Sinon, le faire écouter sur 127.0.0.1 seulement."}
 	lire := func(expr string) []alertes.Echantillon {
 		l, err := c.instantParc(ctx, expr, t)
-		if err != nil {
-			c.journal.Warn("cybersécurité : métriques", "erreur", err)
-		}
+		c.lectureRatee(ctx, "cybersécurité : métriques", err)
 		return l
 	}
 	for _, x := range c.sshdParMachine(ctx, t) {
@@ -429,7 +427,9 @@ func (c *Console) inactifsCyber(ctx context.Context) groupeCyber {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|malveillants", Texte: "Adresses malveillantes connues", Lien: cheminFonctions, Voir: "Activer"})
 	}
 	if c.opt.PortsInternet != nil {
-		if l, err := portsinternet.Lire(ctx, c.db); err == nil && len(l) == 0 {
+		l, err := portsinternet.Lire(ctx, c.db)
+		noterLecture(ctx, err)
+		if err == nil && len(l) == 0 {
 			g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|internet", Texte: "Test des ports ouverts sur Internet", Lien: cheminInternet, Voir: "Activer"})
 		}
 	}
@@ -458,7 +458,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	const lues = 500
 	if f.Entrants != nil {
 		if l, err := f.Entrants.Insistantes(ctx, debut, t, 1, 1, lues); err != nil {
-			c.journal.Warn("cybersécurité : flux bloqués", "erreur", err)
+			c.lectureRatee(ctx, "cybersécurité : flux bloqués", err)
 		} else {
 			for _, x := range l {
 				prendre(x.Nom).N = int(x.N)
@@ -467,7 +467,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	}
 	if f.SSH != nil {
 		if l, err := f.SSH.Insistantes(ctx, debut, 1, lues, ""); err != nil {
-			c.journal.Warn("cybersécurité : SSH", "erreur", err)
+			c.lectureRatee(ctx, "cybersécurité : SSH", err)
 		} else {
 			for _, x := range l {
 				prendre(x.IP).SSH = x.N
@@ -484,14 +484,12 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	d.Adresses = d.Adresses[:min(len(d.Adresses), maxAdressesCyber)]
 	r := c.lireBlocage(ctx)
 	l, err := c.listeBlocage(ctx, r, t)
-	if err != nil {
-		c.journal.Warn("cybersécurité : liste de blocage", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : liste de blocage", err)
 	// Pas de bouton sur une adresse protégée : le serveur le refuserait.
 	var garde *gardeBlocage
 	if d.ListeActive = r.Actif; r.Actif && len(d.Adresses) > 0 {
 		if garde, err = c.jamaisBloquees(ctx, r, t); err != nil {
-			c.journal.Warn("cybersécurité : adresses protégées", "erreur", err)
+			c.lectureRatee(ctx, "cybersécurité : adresses protégées", err)
 		}
 	}
 	var ips []string

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
 	"slices"
 	"sort"
@@ -27,7 +28,8 @@ import (
 // une alerte rejoint un incident si elle commence au plus 10 min après la
 // fin (ou pendant) d'une alerte de l'incident, et touche la même machine,
 // le même site ou un même service. Numéro de l'incident : celui de sa
-// première alerte (les notes y sont attachées).
+// première alerte (les notes y sont attachées). Il ne change plus une fois
+// l'incident suivi, voir numeroter.
 
 const (
 	ecartIncident    = 10 * time.Minute
@@ -47,6 +49,7 @@ type alerteIncident struct {
 
 type incident struct {
 	ID         int64
+	Numeros    []int64 // ID, et ses anciens numéros qui portent des notes ou un suivi
 	Titre      string
 	Alertes    []alerteIncident
 	Debut, Fin time.Time // Fin zéro : en cours
@@ -105,14 +108,137 @@ var etatsIncident = map[string][2]string{"ouvert": {"Ouvert", "erreur"}, suiviEn
 func (i *incident) EtatTitre() string  { return etatsIncident[i.Etat()][0] }
 func (i *incident) EtatClasse() string { return etatsIncident[i.Etat()][1] }
 
+// Est : le numéro n est-il celui de cet incident, d'avant ou de maintenant ?
+func (i *incident) Est(n int64) bool {
+	return i.ID == n || slices.Contains(i.Numeros, n) || slices.ContainsFunc(i.Alertes, func(a alerteIncident) bool { return a.ID == n })
+}
+
+// cleAncres : réglage qui garde, pour un incident suivi qui dure, une alerte
+// récente (numéro d'incident → alerte). Sa première alerte finit par sortir de
+// la période lue : sans ancre, le numéro changeait et l'incident perdait ses
+// notes et son suivi (bug 99).
+const cleAncres = "incidents.ancres"
+
+const (
+	ancrerApres = 7 * 24 * time.Hour // pas d'ancre pour un incident plus court
+	maxAncres   = 200
+	ancrerTous  = 24 * time.Hour // au plus une écriture par jour et par incident
+)
+
+// numeroter : numéro de chaque incident. Celui de ses notes ou de son suivi
+// s'il en a (le plus petit), sinon celui de sa première alerte.
+func (c *Console) numeroter(ctx context.Context, l []*incident) {
+	suivis := map[int64]bool{}
+	err := c.parcourirLignes(ctx, `SELECT incident FROM suivi_incidents UNION SELECT incident FROM notes_incidents`, nil, func(lire func(...any) error) error {
+		var n int64
+		err := lire(&n)
+		suivis[n] = true
+		return err
+	})
+	if err != nil {
+		c.journal.Warn("numéros des incidents", "erreur", err)
+	}
+	if len(suivis) == 0 {
+		return
+	}
+	par := map[int64]*incident{} // alerte → incident
+	for _, i := range l {
+		for _, a := range i.Alertes {
+			par[a.ID] = i
+			if suivis[a.ID] {
+				i.Numeros = append(i.Numeros, a.ID)
+			}
+		}
+	}
+	ancres, err := c.lireAncres(ctx)
+	if err != nil {
+		c.journal.Warn("numéros des incidents", "erreur", err)
+	}
+	for n, alerte := range ancres {
+		if i := par[alerte]; i != nil && suivis[n] && par[n] == nil {
+			i.Numeros = append(i.Numeros, n)
+		}
+	}
+	for _, i := range l {
+		if len(i.Numeros) > 0 {
+			slices.Sort(i.Numeros)
+			i.ID = i.Numeros[0]
+		}
+	}
+}
+
+func (c *Console) lireAncres(ctx context.Context) (map[int64]int64, error) {
+	out := map[int64]int64{}
+	_, err := lireJSONReglage(ctx, c.db, cleAncres, &out)
+	return out, err
+}
+
+// ancrer : garde une alerte récente de chaque incident suivi qui dure. Rien
+// n'est écrit dans le cas courant. Un incident absent de la liste (lecture
+// coupée) garde son ancre ; au-delà de maxAncres, les plus vieilles partent.
+func (c *Console) ancrer(ctx context.Context, l []*incident, t time.Time) {
+	if perimetreDe(ctx) != nil {
+		return // compte limité : il ne voit pas tout
+	}
+	ancres, err := c.lireAncres(ctx)
+	if err != nil || ctx.Err() != nil {
+		return
+	}
+	garder, change := maps.Clone(ancres), false
+	for _, i := range l {
+		if len(i.Numeros) == 0 || t.Sub(i.Debut) < ancrerApres {
+			continue
+		}
+		derniere := i.Alertes[len(i.Alertes)-1]
+		var avant time.Time // début de l'alerte gardée jusqu'ici
+		for _, n := range i.Numeros {
+			for _, a := range i.Alertes {
+				if a.ID == ancres[n] {
+					avant = a.Debut
+				}
+			}
+		}
+		nouvelle := derniere.Debut.Sub(avant) >= ancrerTous
+		for _, n := range i.Numeros {
+			if nouvelle || garder[n] == 0 {
+				garder[n], change = derniere.ID, true
+			}
+		}
+	}
+	if !change {
+		return
+	}
+	for len(garder) > maxAncres {
+		vieille := int64(0)
+		for n, a := range garder {
+			if vieille == 0 || a < garder[vieille] {
+				vieille = n
+			}
+		}
+		delete(garder, vieille)
+	}
+	brut, err := json.Marshal(garder)
+	if err == nil {
+		_, err = c.db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
+			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
+			cleAncres, string(brut), t.Unix())
+	}
+	if err != nil {
+		c.journal.Warn("numéros des incidents", "erreur", err)
+	}
+}
+
 // lireSuivis pose l'état de suivi. Une alerte commencée après la clôture
 // rouvre l'incident.
 func (c *Console) lireSuivis(ctx context.Context, l []*incident) {
 	par := map[int64]*incident{}
 	for _, i := range l {
-		par[i.ID] = i
+		for _, n := range i.Numeros {
+			par[n] = i
+		}
 	}
-	err := c.parcourirLignes(ctx, `SELECT incident, etat, le FROM suivi_incidents`, nil, func(lire func(...any) error) error {
+	// Du plus ancien au plus récent : le dernier état écrit compte.
+	err := c.parcourirLignes(ctx, `SELECT incident, etat, le FROM suivi_incidents ORDER BY le`, nil, func(lire func(...any) error) error {
 		var id, le int64
 		var etat string
 		if err := lire(&id, &etat, &le); err != nil {
@@ -123,6 +249,7 @@ func (c *Console) lireSuivis(ctx context.Context, l []*incident) {
 			return nil
 		}
 		if etat == suiviClos && slices.ContainsFunc(i.Alertes, func(a alerteIncident) bool { return a.Debut.After(time.Unix(le, 0).Add(time.Second)) }) {
+			i.Suivi = ""
 			return nil
 		}
 		i.Suivi = etat
@@ -164,6 +291,8 @@ func (a alerteIncident) cles(services map[string][]string) []string {
 }
 
 // incidentsDe : alertes de la période regroupées, les plus récents d'abord.
+// Les alertes d'avant la période sont lues aussi : un incident à cheval sur
+// son début garde sa première alerte, donc son numéro.
 func (c *Console) incidentsDe(ctx context.Context, debut, fin time.Time) []*incident {
 	sites := map[string]string{}
 	if ms, err := c.machines(ctx); err == nil {
@@ -202,7 +331,7 @@ func (c *Console) incidentsDe(ctx context.Context, debut, fin time.Time) []*inci
 	// en cours disparaissait quand une règle oscillait beaucoup).
 	rows, err := c.db.QueryContext(ctx, `SELECT * FROM (SELECT id, regle, etiquettes, gravite, active_le, fin, resume, acquittee_par, acquittee_le FROM alertes
 		WHERE active_le > 0 AND active_le <= ? AND (fin = 0 OR fin >= ?) AND gravite IN ('critical', 'warning')
-		ORDER BY active_le DESC LIMIT ?) ORDER BY active_le`, fin.UnixMilli(), debut.UnixMilli(), maxAlertesLues)
+		ORDER BY active_le DESC LIMIT ?) ORDER BY active_le`, fin.UnixMilli(), debut.Add(-periodeIncidents).UnixMilli(), maxAlertesLues)
 	if err != nil {
 		return nil
 	}
@@ -260,6 +389,8 @@ func (c *Console) incidentsDe(ctx context.Context, debut, fin time.Time) []*inci
 		}
 	}
 	c.lectureIncomplete(rows.Err(), "incidentsDe")
+	c.numeroter(ctx, tous)
+	tous = slices.DeleteFunc(tous, func(i *incident) bool { return finIncident[i].Before(debut) })
 	for _, inc := range tous {
 		c.completerIncident(inc, services)
 		inc.DureeTexte = inc.Duree(fin)
@@ -376,6 +507,7 @@ type lienSuivi struct {
 
 func (c *Console) pageIncidents(q *req) {
 	d := donneesIncidents{Incidents: c.incidentsDe(q.r.Context(), q.t.Add(-periodeIncidents), q.t)}
+	c.ancrer(q.r.Context(), d.Incidents, q.t)
 	// Depuis une fiche (§ 68) : incidents d'une application, d'une sonde ou
 	// d'une machine.
 	v := q.r.URL.Query()
@@ -468,11 +600,11 @@ type ligneLogIncident struct {
 
 // incidentPar : incident qui contient l'alerte id (30 derniers jours).
 func (c *Console) incidentPar(ctx context.Context, id int64, t time.Time) *incident {
-	for _, i := range c.incidentsDe(ctx, t.Add(-periodeIncidents), t) {
-		for _, a := range i.Alertes {
-			if a.ID == id {
-				return i
-			}
+	l := c.incidentsDe(ctx, t.Add(-periodeIncidents), t)
+	c.ancrer(ctx, l, t)
+	for _, i := range l {
+		if i.Est(id) {
+			return i
 		}
 	}
 	return nil
@@ -507,9 +639,13 @@ func (c *Console) pageIncident(q *req) {
 	for _, a := range inc.Alertes {
 		ids["/alerts/"+strconv.FormatInt(a.ID, 10)] = true
 	}
-	notes := c.notesIncident(ctx, inc.ID)
+	notes := c.notesIncident(ctx, inc)
+	objets := map[string]bool{}
+	for _, n := range append([]int64{inc.ID}, inc.Numeros...) {
+		objets["incident "+strconv.FormatInt(n, 10)] = true
+	}
 	for _, e := range c.journalEvenements(ctx, filtreEvenements{Debut: f0, Fin: f1, SansAuto: true, Max: 300, Admin: q.admin()}) {
-		garder := ids[e.Lien] || (e.Machine != "" && machines[e.Machine] && e.Type != evReglage) || e.Objet == "incident "+strconv.FormatInt(inc.ID, 10)
+		garder := ids[e.Lien] || (e.Machine != "" && machines[e.Machine] && e.Type != evReglage) || objets[e.Objet]
 		if garder {
 			d.Journal = append(d.Journal, e)
 		}
@@ -563,9 +699,13 @@ func raccourcirTexte(s string, n int) string {
 	return s
 }
 
-func (c *Console) notesIncident(ctx context.Context, id int64) []noteIncident {
+func (c *Console) notesIncident(ctx context.Context, i *incident) []noteIncident {
 	var out []noteIncident
-	rows, err := c.db.QueryContext(ctx, `SELECT le, qui, texte FROM notes_incidents WHERE incident = ? ORDER BY le`, id)
+	numeros, err := json.Marshal(append([]int64{i.ID}, i.Numeros...))
+	if err != nil {
+		return nil
+	}
+	rows, err := c.db.QueryContext(ctx, `SELECT le, qui, texte FROM notes_incidents WHERE incident IN (SELECT value FROM json_each(?)) ORDER BY le`, string(numeros))
 	if err != nil {
 		return nil
 	}

@@ -1,7 +1,7 @@
 {{define "contenu"}}
 <h1>{{t "Événements"}}</h1>
 {{template "onglets-alertes" "evenements"}}
-<p class="sous">{{t "Tout ce qui s'est passé, dans l'ordre : alertes (début et fin), sondes, changements des machines, maintenances, réglages, sauvegardes, notes d'incident. Lu dans les historiques existants : rien de plus n'est gardé."}}</p>
+<p class="sous">{{t "Tout ce qui s'est passé, dans l'ordre : alertes (début et fin), sondes, pannes vues par les agents, changements des machines, maintenances, réglages, sauvegardes, notes d'incident. Lu dans les historiques existants : rien de plus n'est gardé."}}</p>
 {{template "filtre-sur" .D.FiltreSur}}
 <form method="get" action="/events" class="ligne filtres-evenements" data-filtres-tel>{{if .D.Element}}<input type="hidden" name="element" value="{{.D.Element}}">{{end}}
 <label class="masque-visuel" for="ev-machine">{{t "Machine"}}</label>{{if gt (len .D.Machines) 30}}<input id="ev-machine" name="machine" list="ev-machines" value="{{.D.Machine}}" placeholder="{{t "Toutes les machines"}}" autocomplete="off" maxlength="100"><datalist id="ev-machines">{{range .D.Machines}}<option value="{{.}}">{{end}}</datalist>{{else}}<select id="ev-machine" name="machine"><option value="">{{t "Toutes les machines"}}</option>{{range .D.Machines}}<option {{if egal . $.D.Machine}}selected{{end}}>{{.}}</option>{{end}}</select>{{end}}
@@ -11,6 +11,6 @@
 <button class="secondaire">{{t "Filtrer"}}</button></form>
 <section class="carte">{{if .D.Jours}}{{range .D.Jours}}<div class="jour-ev">{{.Titre}}</div>
 {{range .Lignes}}<div class="ev-ligne"><span class="t">{{heureCourte .Le}}</span><span class="sans-coupure"><span class="puce-ev {{.Classe}}"></span>{{t .Titre}}</span><span>{{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{else}}{{.Texte}}{{end}}</span><span class="doux">{{t .Objet}}</span></div>{{end}}{{end}}
-<p class="sous legende-tableau">{{.D.Total}} {{accord .D.Total "événement(s)"}} {{t "(500 au plus)."}}</p>
+<p class="sous legende-tableau">{{.D.Total}} {{accord .D.Total "événement(s)"}}{{if .D.Coupe}} {{t "(les plus récents : choisir une machine, un type ou une période plus courte pour voir le reste)"}}{{end}}</p>
 {{else}}<p class="vide">{{t "Aucun événement pour ce filtre."}}</p>{{end}}</section>
 {{end}}
