@@ -402,9 +402,14 @@ func ReglesMirador() []Regle {
 			Resume:      "Le nom de domaine {{ $labels.domaine }} expire dans {{ $value | humanize }} jours",
 			Description: "Tous les sous-domaines (sites, messagerie) s'arrêteront à l'expiration. Renouveler tout de suite.",
 			Note:        "Demande du 27/11"}),
+		// Événements de sécurité (jusqu'aux alertes sur les logs) : la série est
+		// écrite par le serveur pendant 24 h (ou une heure). Quand elle
+		// s'arrête, l'événement est passé : l'alerte se ferme, même si la
+		// machine est muette (Absence, revue du 25/12). Règles déjà en base :
+		// voir reglesEvenement.
 		// Connexion SSH depuis une adresse nouvelle (demande du 27/11) : série
 		// écrite par le serveur 24 h, ou jusqu'à « C'est moi » sur l'alerte.
-		m(Regle{Nom: "SshAdresseNouvelle", Groupe: "securite",
+		m(Regle{Nom: "SshAdresseNouvelle", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse, utilisateur) (mirador_ssh_adresse_nouvelle) == 1`,
 			Gravite: Avertissement,
 			Resume:  "Connexion SSH depuis une adresse nouvelle sur {{ $labels.instance }} : {{ $labels.utilisateur }} depuis {{ $labels.adresse }}",
@@ -413,7 +418,7 @@ func ReglesMirador() []Regle {
 			Note: "Demande du 27/11 : adresses du LAN ignorées"}),
 		// Mot de passe trouvé ? (SPEC § 343) : une adresse rate au moins
 		// 10 connexions sur le parc, puis entre.
-		m(Regle{Nom: "SshReussiApresEchecs", Groupe: "securite",
+		m(Regle{Nom: "SshReussiApresEchecs", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse, utilisateur) (mirador_ssh_reussi_apres_echecs) >= 10`,
 			Gravite: Critique,
 			Resume:  "SSH : {{ $labels.adresse }} est entrée sur {{ $labels.instance }} ({{ $labels.utilisateur }}) après {{ $value | humanize }} essais ratés",
@@ -434,21 +439,21 @@ func ReglesMirador() []Regle {
 				"À installer en premier : page de la machine, onglet Système, bloc Paquets.",
 			Note: "SPEC § 344"}),
 		// Comptes et droits, lus dans les logs (SPEC § 345) ; série tenue 24 h.
-		m(Regle{Nom: "CompteModifie", Groupe: "securite",
+		m(Regle{Nom: "CompteModifie", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="compte"}) == 1`,
 			Gravite: Avertissement,
 			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
 			Description: "Lu dans les logs de la machine (useradd, userdel, passwd). Les comptes de service créés par les paquets " +
 				"ne sont pas signalés. Si ce n'est ni vous ni un outil d'installation : regarder qui était connecté (last).",
 			Note: "SPEC § 345"}),
-		m(Regle{Nom: "DroitsAdminDonnes", Groupe: "securite",
+		m(Regle{Nom: "DroitsAdminDonnes", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="droits"}) == 1`,
 			Gravite: Avertissement,
 			Resume:  "Droits d'administration : {{ $labels.detail }} ({{ $labels.instance }})",
 			Description: "Un compte a reçu de quoi devenir root (groupes sudo, wheel, docker, lxd, libvirt, disk…, ou UID 0). " +
 				"Si ce n'est pas vous : le retirer du groupe (gpasswd -d compte groupe) et regarder ce qu'il a fait.",
 			Note: "SPEC § 345"}),
-		m(Regle{Nom: "SudoRefuse", Groupe: "securite",
+		m(Regle{Nom: "SudoRefuse", Groupe: "securite", Absence: AbsenceFermer,
 			Expr: `max by (instance, utilisateur) (mirador_cyber_sudo_refus{motif="interdit"}) >= 1 or ` +
 				`max by (instance, utilisateur) (mirador_cyber_sudo_refus{motif="mot_de_passe"}) >= 6`,
 			Gravite: Avertissement,
@@ -457,14 +462,14 @@ func ReglesMirador() []Regle {
 				"(www-data…) qui essaie sudo : programme sans doute détourné.",
 			Note: "SPEC § 345"}),
 		// Fichiers sensibles (SPEC § 346) : empreintes envoyées par l'agent.
-		m(Regle{Nom: "FichierSensibleModifie", Groupe: "securite",
+		m(Regle{Nom: "FichierSensibleModifie", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="fichier"}) == 1`,
 			Gravite: Avertissement,
 			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
 			Description: "Clés SSH autorisées, droits sudo ou réglages du serveur SSH. Si ce n'est ni vous ni une mise à jour : " +
 				"comparer avec une sauvegarde, et retirer ce qui n'a rien à y faire.",
 			Note: "SPEC § 346"}),
-		m(Regle{Nom: "TacheSystemeModifiee", Groupe: "securite",
+		m(Regle{Nom: "TacheSystemeModifiee", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="tache"}) == 1`,
 			Gravite: Info,
 			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
@@ -544,7 +549,7 @@ func ReglesMirador() []Regle {
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
 		// et les logs : une heure au plus).
-		m(Regle{Nom: "SuiteSuspecte", Groupe: "securite",
+		m(Regle{Nom: "SuiteSuspecte", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse, utilisateur, raison, detail) (mirador_cyber_suite) > 0`,
 			Gravite: Critique,
 			Resume:  "{{ $labels.instance }} : connexion suspecte de {{ $labels.utilisateur }} depuis {{ $labels.adresse }}, puis {{ $labels.detail }}",
@@ -552,14 +557,14 @@ func ReglesMirador() []Regle {
 				"journal effacé) ou d'un appel vers une adresse malveillante. Page Cybersécurité, onglet Chronologie : tout ce qui s'est passé. " +
 				"Si c'est vous : « C'est moi » sur l'alerte. Sinon : couper la machine du réseau et changer les mots de passe.",
 			Note: "SPEC § 353"}),
-		m(Regle{Nom: "SshHeureInhabituelle", Groupe: "securite",
+		m(Regle{Nom: "SshHeureInhabituelle", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, utilisateur, adresse) (mirador_cyber_horaire) == 1`,
 			Gravite: Avertissement,
 			Resume:  "SSH à une heure inhabituelle : {{ $labels.utilisateur }} sur {{ $labels.instance }} depuis {{ $labels.adresse }}",
 			Description: "Ce compte ne se connecte jamais à cette heure-ci sur cette machine (60 derniers jours, au moins 10 jours de connexions). " +
 				"Si c'est vous : rien à faire, l'heure est retenue.",
 			Note: "SPEC § 358"}),
-		m(Regle{Nom: "SortieSuspecte", Groupe: "securite",
+		m(Regle{Nom: "SortieSuspecte", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse, detail) (mirador_cyber_sortie) == 1`,
 			Gravite: Avertissement,
 			Resume:  "Connexion vers une adresse malveillante : {{ $labels.adresse }} ({{ $labels.detail }}), vue par {{ $labels.instance }}",
@@ -567,28 +572,28 @@ func ReglesMirador() []Regle {
 				"commande). Trouver la machine d'après l'adresse de départ, puis le programme (ss -tnp). Le partage de fichiers entre " +
 				"particuliers peut aussi en appeler une par hasard.",
 			Note: "SPEC § 357 : listes à activer dans Réglages › Fonctions, flux sortants à journaliser"}),
-		m(Regle{Nom: "FichierSensibleExpose", Groupe: "securite",
+		m(Regle{Nom: "FichierSensibleExpose", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, detail) (mirador_cyber_web_servi) == 1`,
 			Gravite: Avertissement,
 			Resume:  "Fichier sensible peut-être lisible depuis Internet : {{ $labels.detail }} ({{ $labels.instance }})",
 			Description: "Le serveur web a répondu « 200 » à une demande de fichier qui contient souvent des mots de passe (.env, .git, copie de " +
 				"base…). Ouvrir l'adresse dans un navigateur privé : si le contenu s'affiche, bloquer le fichier et changer les secrets qu'il contient.",
 			Note: "SPEC § 355 : sites qui répondent la même page à tout écartés"}),
-		m(Regle{Nom: "AttaquesWeb", Groupe: "securite",
+		m(Regle{Nom: "AttaquesWeb", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse) (mirador_cyber_web_attaques) >= 50`,
 			Gravite: Info,
 			Resume:  "{{ $value | humanize }} requêtes d'attaque en une heure sur {{ $labels.instance }} depuis {{ $labels.adresse }}",
 			Description: "Recherche de failles (injection SQL, fichiers cachés, pages d'administration…), lue dans les journaux du serveur web. " +
 				"Courant sur Internet : à bloquer si l'adresse insiste (page Adresse IP).",
 			Note: "SPEC § 355"}),
-		m(Regle{Nom: "WindowsConnexionsRatees", Groupe: "securite",
+		m(Regle{Nom: "WindowsConnexionsRatees", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse) (mirador_cyber_win_rates) >= 20`,
 			Gravite: Avertissement,
 			Resume:  "{{ $value | humanize }} connexions Windows ratées en une heure sur {{ $labels.instance }} (adresse : {{ $labels.adresse }})",
 			Description: "Lu dans le journal de sécurité de Windows (événement 4625). Mot de passe essayé en boucle, ou service avec un ancien " +
 				"mot de passe. « - » : essai fait sur la machine elle-même.",
 			Note: "SPEC § 359"}),
-		m(Regle{Nom: "JournalSecuriteEfface", Groupe: "securite",
+		m(Regle{Nom: "JournalSecuriteEfface", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, utilisateur) (mirador_cyber_win_journal_vide) == 1`,
 			Gravite: Critique,
 			Resume:  "Journal de sécurité de Windows effacé sur {{ $labels.instance }} par {{ $labels.utilisateur }}",
@@ -888,6 +893,7 @@ const (
 // alerteLogs : règle qui porte les alertes sur les logs d'une gravité.
 func alerteLogs(nom, gravite, sortie string) Regle {
 	return Regle{Nom: nom, Groupe: "logs", Origine: "mirador", Active: true, Intervalle: Duree(time.Minute),
+		Absence:     AbsenceFermer,
 		Expr:        `max by (instance, nom, duree) (mirador_cyber_logs{gravite="` + gravite + `"}) > 0`,
 		Gravite:     sortie,
 		Resume:      "{{ $labels.nom }} : {{ $value | humanize }} ligne(s) en {{ $labels.duree }} sur {{ $labels.instance }}",

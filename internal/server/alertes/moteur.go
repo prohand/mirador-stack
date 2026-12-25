@@ -68,6 +68,11 @@ type Alerte struct {
 
 	vueLe   time.Time // dernière évaluation où la condition était vraie
 	aEcrire bool      // état changé depuis la dernière écriture en base
+	// relue : relue en base au démarrage, pas encore revue par la règle.
+	relue bool
+	// muetteLe : dernière fois où la machine a été vue muette (alerte en
+	// attente d'une règle longue, voir AttenteLongue).
+	muetteLe time.Time
 	// serie : étiquettes de la série, sans celles de la règle. Sert à
 	// retrouver l'alerte en cours quand la gravité ou les étiquettes de la
 	// règle changent (alias de etatRegle).
@@ -139,6 +144,24 @@ type Options struct {
 // revue du 19/12, SPEC § 245 : 90 s avant, trop court pour un agent réglé
 // à 1 min).
 const SilenceMin = 150 * time.Second
+
+// Attente longue et machine éteinte (revue du 25/12). « Mises à jour de
+// sécurité en attente depuis 72 h » ne sonnait jamais pour un PC éteint
+// chaque nuit : la mesure disparaissait avec lui et le compte repartait de
+// zéro chaque matin. Pour les règles dont le « pour » est d'au moins
+// AttenteLongue, l'attente est gardée quand c'est la machine entière qui se
+// tait (jamais quand la mesure disparaît alors que la machine parle), pendant
+// SilenceAttente au plus. L'alerte n'est jamais ouverte pendant le silence :
+// il faut une mesure revenue, et toujours vraie. Les règles courtes ne
+// changent pas.
+const (
+	AttenteLongue  = 12 * time.Hour
+	SilenceAttente = 24 * time.Hour // au-delà (week-end, vacances) : le compte repart
+	// RetourAttente : temps laissé à la machine revenue pour refaire la
+	// mesure (l'agent recalcule les mises à jour, avec un essai 15 min plus
+	// tard si apt est occupé).
+	RetourAttente = time.Hour
+)
 
 // etatRegle : une règle chargée et son état d'évaluation.
 type etatRegle struct {
@@ -480,6 +503,7 @@ func (m *Moteur) restaurer(ctx context.Context) error {
 		a.Etiquettes = etiquettesJSON(etq)
 		a.Debut, a.ActiveLe, a.AcquitteeLe = depuisMs(debut), depuisMs(activeLe), depuisMs(ackLe)
 		a.vueLe = m.opt.Maintenant()
+		a.relue, a.muetteLe = true, a.vueLe
 		r := m.regles[a.Regle]
 		if r == nil { // règle retirée pendant l'arrêt
 			orphelines = append(orphelines, &a)
@@ -868,7 +892,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 				Debut: ts, ValeurMax: x.valeur, aEcrire: true, serie: serieDe(etq, &r.def)}
 			r.alertes[h] = a
 		}
-		a.Valeur, a.vueLe, a.AbsenteDepuis = x.valeur, ts, time.Time{}
+		a.Valeur, a.vueLe, a.AbsenteDepuis, a.relue, a.muetteLe = x.valeur, ts, time.Time{}, false, time.Time{}
 		if x.valeur > a.ValeurMax || math.IsNaN(a.ValeurMax) {
 			a.ValeurMax = x.valeur
 		}
@@ -936,6 +960,15 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 				continue
 			}
 		}
+		// Série écrite par le serveur lui-même, juste après son démarrage :
+		// elle n'est pas encore revenue. Sans cela, l'alerte se fermait puis
+		// repartait (deux messages) à chaque arrêt de plus de 5 minutes.
+		if a.Etat == Active && !retiree && r.def.Absence == AbsenceFermer && a.relue && enGrace {
+			continue
+		}
+		if a.Etat == EnAttente && !retiree && m.attendre(&r.def, a, ts) {
+			continue
+		}
 		if a.Etat == Active {
 			evs = append(evs, m.resoudre(a, ts))
 		} else {
@@ -979,6 +1012,19 @@ func (m *Moteur) muette(instance string, ts time.Time) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return t, ts.Sub(t) >= SilenceMin
+}
+
+// attendre (sous verrou) : une alerte en attente dont la mesure a disparu
+// garde-t-elle son compte ? Voir AttenteLongue.
+func (m *Moteur) attendre(def *Regle, a *Alerte, ts time.Time) bool {
+	if time.Duration(def.Pour) < AttenteLongue {
+		return false
+	}
+	if derniere, muette := m.muette(a.Etiquettes.Get("instance"), ts); muette {
+		a.muetteLe = ts
+		return ts.Sub(derniere) <= SilenceAttente
+	}
+	return !a.muetteLe.IsZero() && ts.Sub(a.muetteLe) < RetourAttente
 }
 
 // instanceEnAlerte (sous verrou) : une alerte de la règle porte déjà cette machine.
