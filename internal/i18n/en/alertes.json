@@ -54,7 +54,6 @@
   "%s en panne": "%s down",
   "%s en reconstruction sur %s": "%s rebuilding on %s",
   "%s equipement(s) UniFi deconnecte(s) (%s, site %s)": "%s UniFi device(s) disconnected (%s, site %s)",
-  "%s est maintenant connue (%s) : l'alerte se ferme dans la minute. Liste : Réglages › Sécurité": "%s is now known (%s): the alert closes within a minute. List: Settings › Security",
   "%s est passé en échec (vu par l'agent en direct)": "%s has failed (seen live by the agent)",
   "%s etats sur OPNsense, bien au-dessus de la normale": "%s states on OPNsense, well above normal",
   "%s mise(s) à jour de sécurité attendent depuis plus de 3 jours sur %s": "%s security update(s) pending for more than 3 days on %s",

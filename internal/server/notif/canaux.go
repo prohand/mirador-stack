@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -793,7 +794,7 @@ func boutonLienRefuse(err error) bool {
 func (t *telegram) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	o.HTML, o.Max = true, 4000 // limite Telegram : 4 096 caractères
 	corps := map[string]any{"chat_id": t.chat, "text": Texte(m, o), "parse_mode": "HTML",
-		"disable_notification": !m.Son, "link_preview_options": map[string]bool{"is_disabled": true}}
+		"disable_notification": !m.Son || o.SansSon, "link_preview_options": map[string]bool{"is_disabled": true}}
 	if c := clavierTelegram(m, o.Langue, t.acquitter, o.Lien, true); len(c) > 0 {
 		corps["reply_markup"] = map[string]any{"inline_keyboard": c}
 	}
@@ -838,6 +839,10 @@ type clicTelegram struct {
 			Chat struct {
 				ID int64 `json:"id"`
 			} `json:"chat"`
+			// Clavier : boutons du message au moment de l'appui.
+			Clavier struct {
+				Lignes [][]map[string]any `json:"inline_keyboard"`
+			} `json:"reply_markup"`
 		} `json:"message"`
 	} `json:"callback_query"`
 }
@@ -850,14 +855,34 @@ func (t *telegram) clics(ctx context.Context, offset int64) ([]clicTelegram, err
 	return out, err
 }
 
-// repondreClic : petit message affiché à la personne qui a appuyé ; le
-// bouton est retiré si l'acquittement a réussi.
-func (t *telegram) repondreClic(ctx context.Context, idClic, texte string, chat, message int64, retirer bool) {
+// repondreClic : petit message affiché à la personne qui a appuyé.
+func (t *telegram) repondreClic(ctx context.Context, idClic, texte string) {
 	_ = t.appel(ctx, "answerCallbackQuery", map[string]any{"callback_query_id": idClic, "text": texte}, nil)
-	if retirer && message != 0 {
+}
+
+// changerClavier : les boutons d'un message sont remplacés par ceux-ci.
+func (t *telegram) changerClavier(ctx context.Context, chat, message int64, lignes [][]map[string]any) {
+	if message != 0 {
 		_ = t.appel(ctx, "editMessageReplyMarkup", map[string]any{"chat_id": chat, "message_id": message,
-			"reply_markup": map[string]any{"inline_keyboard": [][]any{}}}, nil)
+			"reply_markup": map[string]any{"inline_keyboard": lignes}}, nil)
 	}
+}
+
+// clavierSans : le clavier sans les lignes des alertes traitées. Un message
+// de groupe porte une ligne de boutons par alerte : les autres restent.
+func clavierSans(lignes [][]map[string]any, traitees map[int64]bool) [][]map[string]any {
+	out := [][]map[string]any{}
+	for _, ligne := range lignes {
+		if !slices.ContainsFunc(ligne, func(b map[string]any) bool {
+			donnee, _ := b["callback_data"].(string)
+			_, num, _ := strings.Cut(donnee, ":")
+			id, err := strconv.ParseInt(num, 10, 64)
+			return err == nil && traitees[id]
+		}) {
+			out = append(out, ligne)
+		}
+	}
+	return out
 }
 
 // --- ntfy ----------------------------------------------------------------------------
@@ -903,6 +928,9 @@ func (n *ntfy) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if !m.Son && prio == "urgent" {
 		prio = "high"
 	}
+	if o.SansSon {
+		prio = "low" // ni son ni vibration
+	}
 	req.Header.Set("Priority", prio)
 	req.Header.Set("Tags", map[string]string{alertes.Critique: "rotating_light", alertes.Avertissement: "warning"}[m.Gravite])
 	r, err := n.client.Do(req)
@@ -944,6 +972,8 @@ type email struct {
 	cfg   Email
 	mdp   string
 	prive bool
+	// racines : autorités de certification ; nil : celles du système (tests).
+	racines *x509.CertPool
 }
 
 func (e *email) Nom() string { return NomEmail }
@@ -957,7 +987,7 @@ func (e *email) session(ctx context.Context) (*smtp.Client, error) {
 		return nil, fmt.Errorf("smtp injoignable : %w", err)
 	}
 	_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
-	tc := &tls.Config{ServerName: hote, MinVersion: tls.VersionTLS12}
+	tc := &tls.Config{ServerName: hote, MinVersion: tls.VersionTLS12, RootCAs: e.racines}
 	if e.cfg.Securite == "tls" {
 		conn = tls.Client(conn, tc)
 	}
@@ -992,13 +1022,20 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if err := c.Mail(de.Address); err != nil {
 		return fmt.Errorf("smtp MAIL : %w", err)
 	}
-	var a []string
+	// Une adresse refusée (boîte supprimée…) ne prive pas les autres du
+	// message : échec seulement si aucune n'est acceptée (revue du 25/12).
+	var a, refusees []string
 	for _, x := range e.cfg.A {
 		ad, _ := mail.ParseAddress(x)
-		if err := c.Rcpt(ad.Address); err != nil {
-			return fmt.Errorf("smtp RCPT : %w", err)
+		if errR := c.Rcpt(ad.Address); errR != nil {
+			err = fmt.Errorf("smtp RCPT : %w", errR)
+			refusees = append(refusees, ad.Address)
+			continue
 		}
 		a = append(a, ad.String())
+	}
+	if len(a) == 0 {
+		return err
 	}
 	sujet := "[mirador] "
 	if t := m.titreSite(o.Langue); t != "" {
@@ -1027,7 +1064,13 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("smtp : message refusé : %w", err)
 	}
-	return c.Quit()
+	// Message accepté : une erreur au moment de se dire au revoir (serveur qui
+	// coupe) ne compte pas, sinon il partait une deuxième fois.
+	_ = c.Quit()
+	if len(refusees) > 0 {
+		return &envoiPartiel{"e-mail parti, sauf pour : " + strings.Join(refusees, ", ")}
+	}
+	return nil
 }
 
 // Verifier : connexion, chiffrement, authentification, sans message.
@@ -1037,7 +1080,8 @@ func (e *email) Verifier(ctx context.Context) error {
 		return err
 	}
 	defer c.Close()
-	return c.Quit()
+	_ = c.Quit() // session ouverte et authentifiée : le canal marche
+	return nil
 }
 
 // --- Fabrication à partir des réglages ------------------------------------------------

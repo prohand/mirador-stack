@@ -97,6 +97,13 @@ type Postier struct {
 	hbClient *http.Client
 	echec    echecRecharge // dernier rechargement raté (journal une fois, essais espacés)
 
+	// reussis (sous mu) : envois réussis par canal depuis le démarrage.
+	reussis map[string]int64
+	// File d'attente (voir file_attente.go) : lue par la boucle seule.
+	essaisFile   map[int64]*essaiFile
+	fileRates    int       // tours de suite sans rien envoyer
+	fileProchain time.Time // pas d'essai avant
+
 	// Accusés de réception depuis Telegram.
 	offset      int64     // prochaine mise à jour à lire
 	clicsLe     time.Time // dernière lecture
@@ -122,7 +129,8 @@ func NouveauPostier(ctx context.Context, opt OptionsPostier) (*Postier, error) {
 		opt.Fabrique = fabriquer
 	}
 	// Réglages par défaut (mode ombre) tant que rien n'a pu être lu.
-	p := &Postier{opt: opt, etats: map[string]*etatCanal{}, gen: -1, reglages: ReglagesDefaut()}
+	p := &Postier{opt: opt, etats: map[string]*etatCanal{}, gen: -1, reglages: ReglagesDefaut(),
+		reussis: map[string]int64{}, essaisFile: map[int64]*essaiFile{}}
 	// SPEC § 181 (revue du 10/12) : un réglage de canal invalide n'empêche
 	// plus le serveur de démarrer. Le canal est écarté et signalé ; une
 	// erreur de lecture est journalisée et réessayée plus tard.
@@ -365,17 +373,27 @@ func (p *Postier) Envoyer(ctx context.Context, m *Message, _ *Reglages) {
 // message est gardé dans la file d'attente. Renvoie true si au moins un
 // canal l'a pris.
 func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
+	envoye, _ := p.essayer(ctx, m, enFile, true)
+	return envoye
+}
+
+// essayer : comme envoyer, avec les canaux essayés. compter : un échec compte
+// pour l'état du canal (faux pour un message de la file déjà essayé : ses
+// essais répétés ne sont pas une panne de plus).
+func (p *Postier) essayer(ctx context.Context, m *Message, enFile, compter bool) (envoye bool, essayes []string) {
 	p.mu.Lock()
 	noms, tous := p.ordre(m.Gravite)
-	principal := p.reglages.Canaux.Principal
+	principal, secours := p.reglages.Canaux.Principal, p.reglages.Canaux.Secours
 	r := p.reglages
 	p.mu.Unlock()
+	if m.SecoursSeul { // escalade ratée : le principal l'a déjà reçue
+		noms, tous = []string{secours}, false
+	}
 	loc, _ := time.LoadLocation(r.Fuseau)
-	envoye := false
 	recus := map[string]bool{}
 	for _, nom := range noms {
 		copie := *m
-		if !tous && nom != principal {
+		if !tous && nom != principal && !m.SecoursSeul {
 			// Le secours ne sert que si le principal est en panne ou vient
 			// d'échouer : le message le dit.
 			copie.Secours, copie.CanalEnPanne = nom, principal
@@ -385,16 +403,16 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 		if !present {
 			continue // canal retiré (réglages rechargés) ou écarté (réglage invalide)
 		}
-		statut, msgErr := "ok", ""
-		if err != nil {
-			statut, msgErr = "echec", err.Error()
-		}
+		essayes = append(essayes, nom)
+		statut, msgErr, err := issue(err)
 		if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite,
 			Type: m.Type, Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Secours: !tous && nom != principal,
 			Erreur: msgErr, Texte: Texte(&copie, r.mise(loc, nom))}); errNote != nil {
 			p.opt.Journal.Error("historique des envois", "erreur", errNote)
 		}
-		p.noter(ctx, nom, err, false)
+		if err == nil || compter {
+			p.noter(ctx, nom, err, false)
+		}
 		if err == nil {
 			envoye, recus[nom] = true, true
 			if !tous {
@@ -414,21 +432,50 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 		p.envoyerDestinataires(ctx, m, r, loc)
 	}
 	// Escalade (SPEC § 30) : aussi sur le canal de secours, s'il est réglé
-	// et qu'il n'a pas déjà reçu ce message.
-	if m.Escalade && r.Canaux.Secours != "" && r.Canaux.Secours != principal && !recus[r.Canaux.Secours] {
-		if present, err := p.envoyerPar(ctx, r.Canaux.Secours, m, r.mise(loc, r.Canaux.Secours)); present {
-			statut, msgErr := "ok", ""
-			if err != nil {
-				statut, msgErr = "echec", err.Error()
-			}
-			if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: r.Canaux.Secours, Groupe: m.groupeMontre(), Gravite: m.Gravite,
-				Type: m.Type, Nb: m.Nb(), Statut: statut, Secours: true, Erreur: msgErr, Texte: Texte(m, r.mise(loc, r.Canaux.Secours))}); errNote != nil {
+	// et qu'il n'a pas déjà reçu ce message. Pas parti du tout : le message
+	// entier est gardé en file, son escalade avec.
+	if m.Escalade && !m.SecoursSeul && envoye && secours != "" && secours != principal && !recus[secours] {
+		present, err := false, error(nil)
+		if !slices.Contains(essayes, secours) {
+			present, err = p.envoyerPar(ctx, secours, m, r.mise(loc, secours))
+		}
+		if present {
+			statut, msgErr, errS := issue(err)
+			err = errS
+			if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: secours, Groupe: m.groupeMontre(), Gravite: m.Gravite,
+				Type: m.Type, Nb: m.Nb(), Statut: statut, Secours: true, Erreur: msgErr, Texte: Texte(m, r.mise(loc, secours))}); errNote != nil {
 				p.opt.Journal.Error("historique des envois", "erreur", errNote)
 			}
-			p.noter(ctx, r.Canaux.Secours, err, false)
+			p.noter(ctx, secours, err, false)
+		}
+		if !present || err != nil {
+			// Le secours seul la recevra à son retour : pas de second message
+			// sur le principal (revue du 25/12 ; avant, l'escalade était perdue).
+			copie := *m
+			copie.SecoursSeul = true
+			p.mettreEnFile(ctx, &copie)
 		}
 	}
-	return envoye
+	return envoye, essayes
+}
+
+// envoiPartiel : message parti, mais pas pour tout le monde (e-mail : une
+// adresse refusée). Ni panne ni nouvel essai ; la raison est notée.
+type envoiPartiel struct{ raison string }
+
+func (e *envoiPartiel) Error() string { return e.raison }
+
+// issue : statut et raison à noter dans l'historique ; err reste seulement si
+// le message n'est pas parti.
+func issue(err error) (statut, raison string, echec error) {
+	var partiel *envoiPartiel
+	switch {
+	case err == nil:
+		return "ok", "", nil
+	case errors.As(err, &partiel):
+		return "ok", partiel.raison, nil
+	}
+	return "echec", err.Error(), err
 }
 
 // copierVersApplication : copie du message aux appareils abonnés quand un
@@ -449,10 +496,7 @@ func (p *Postier) copierVersApplication(ctx context.Context, m *Message, r Regla
 	if !present {
 		return
 	}
-	statut, msgErr := "ok", ""
-	if err != nil {
-		statut, msgErr = "echec", err.Error()
-	}
+	statut, msgErr, _ := issue(err)
 	if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: NomApplication, Groupe: m.groupeMontre(), Gravite: m.Gravite,
 		Type: m.Type + " (copie)", Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Erreur: msgErr, Texte: Texte(m, r.mise(loc, NomApplication))}); errNote != nil {
 		p.opt.Journal.Error("historique des envois", "erreur", errNote)
@@ -631,7 +675,16 @@ func (p *Postier) envoyerPar(ctx context.Context, nom string, m *Message, o Mise
 	defer p.rendre(t)
 	ctxE, annuler := context.WithTimeout(ctx, delaiEnvoi(t.canal))
 	defer annuler()
-	return true, t.canal.Envoyer(ctxE, m, o)
+	p.mu.Lock()
+	o.SansSon = p.reglages.auCalme(m, p.opt.Maintenant())
+	p.mu.Unlock()
+	err = t.canal.Envoyer(ctxE, m, o)
+	if _, _, echec := issue(err); echec == nil {
+		p.mu.Lock()
+		p.reussis[nom]++
+		p.mu.Unlock()
+	}
+	return true, err
 }
 
 // envoyerA : un message par un canal précis (messages système, tests).
@@ -645,10 +698,7 @@ func (p *Postier) envoyerA(ctx context.Context, nom string, m *Message) bool {
 	if !present {
 		return false // canal absent ou écarté (réglage invalide)
 	}
-	statut, msgErr := "ok", ""
-	if err != nil {
-		statut, msgErr = "echec", err.Error()
-	}
+	statut, msgErr, err := issue(err)
 	_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
 		Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Erreur: msgErr, Texte: Texte(m, r.mise(loc, nom))})
 	return err == nil
@@ -657,7 +707,9 @@ func (p *Postier) envoyerA(ctx context.Context, nom string, m *Message) bool {
 // --- File d'attente ----------------------------------------------------------------
 
 func (p *Postier) mettreEnFile(ctx context.Context, m *Message) {
-	b, err := json.Marshal(m)
+	c := *m
+	c.Actives, c.Resolues = valeursFinies(m.Actives), valeursFinies(m.Resolues)
+	b, err := json.Marshal(&c)
 	if err == nil {
 		err = func() error {
 			tx, err := p.opt.DB.BeginTx(ctx, nil)
@@ -681,44 +733,24 @@ func (p *Postier) mettreEnFile(ctx context.Context, m *Message) {
 		p.opt.Journal.Error("file d'attente des notifications", "erreur", err)
 		return
 	}
+	raison := "tous les canaux sont en panne"
+	if m.SecoursSeul {
+		raison = "canal de secours en panne : l'escalade partira à son retour"
+	}
 	_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: "file", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
-		Nb: m.Nb(), Statut: "en_file", Erreur: "tous les canaux sont en panne"})
+		Nb: m.Nb(), Statut: "en_file", Erreur: raison})
 }
 
-// viderFile renvoie les messages en attente (20 par tour au plus), dans
-// l'ordre, avec leur heure d'origine. S'arrête au premier échec.
-func (p *Postier) viderFile(ctx context.Context) {
-	rows, err := p.opt.DB.QueryContext(ctx, `SELECT id, cree_le, message FROM file_notifications ORDER BY id LIMIT 20`)
-	if err != nil {
-		p.opt.Journal.Error("file d'attente des notifications", "erreur", err)
-		return
+// valeursFinies : copie des alertes avec des valeurs que le JSON sait écrire
+// (l'infini et « pas un nombre » faisaient échouer tout le message : il
+// n'était pas gardé, revue du 25/12).
+func valeursFinies(l []alertes.Alerte) []alertes.Alerte {
+	out := slices.Clone(l)
+	for i := range out {
+		a := &out[i]
+		a.Valeur, a.ValeurDebut, a.ValeurMax = alertes.Fini(a.Valeur), alertes.Fini(a.ValeurDebut), alertes.Fini(a.ValeurMax)
 	}
-	type element struct {
-		id, le int64
-		m      *Message
-	}
-	var es []element
-	for rows.Next() {
-		var x element
-		var brut string
-		if err := rows.Scan(&x.id, &x.le, &brut); err != nil {
-			break
-		}
-		if x.m, err = lireEnFile([]byte(brut)); err == nil {
-			es = append(es, x)
-		}
-	}
-	_ = rows.Close()
-	for _, x := range es {
-		x.m.EnFileDepuis = depuisMs(x.le)
-		if !p.envoyer(ctx, x.m, false) {
-			return
-		}
-		if _, err := p.opt.DB.ExecContext(ctx, `DELETE FROM file_notifications WHERE id = ?`, x.id); err != nil {
-			p.opt.Journal.Error("file d'attente des notifications", "erreur", err)
-			return
-		}
-	}
+	return out
 }
 
 // anciensTextes : textes joints d'un message mis en file par une version
@@ -889,6 +921,17 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 		p.opt.Journal.Warn("lecture des boutons Telegram", "erreur", err)
 		return
 	}
+	// Alertes traitées par message : deux appuis lus ensemble portent le même
+	// clavier d'origine, le second ne doit pas remettre la ligne du premier.
+	traitees := map[int64]map[int64]bool{}
+	retirer := func(c clicTelegram, id int64) {
+		x := c.Callback.Message
+		if traitees[x.ID] == nil {
+			traitees[x.ID] = map[int64]bool{}
+		}
+		traitees[x.ID][id] = true
+		tg.changerClavier(ctxL, x.Chat.ID, x.ID, clavierSans(x.Clavier.Lignes, traitees[x.ID]))
+	}
 	for _, c := range clics {
 		p.mu.Lock()
 		if c.UpdateID >= p.offset {
@@ -903,7 +946,7 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 			continue // bouton d'un autre groupe : ignoré, sans réponse
 		}
 		if len(cfg.Acquitteurs) > 0 && !slices.Contains(cfg.Acquitteurs, cb.De.ID) {
-			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Vous n'êtes pas autorisé à acquitter."), 0, 0, false)
+			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Vous n'êtes pas autorisé à acquitter."))
 			p.opt.Journal.Warn("acquittement Telegram refusé : personne non autorisée", "telegram_id", cb.De.ID)
 			continue
 		}
@@ -916,7 +959,7 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 			continue
 		}
 		if !p.compterClic(t) {
-			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Trop d'acquittements : réessayez dans une minute."), 0, 0, false)
+			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Trop d'acquittements : réessayez dans une minute."))
 			continue
 		}
 		qui := fmt.Sprintf("telegram:%d", cb.De.ID)
@@ -926,20 +969,22 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 		maintenant := p.opt.Maintenant()
 		if action == "sil" { // « Silence 1 h » (SPEC § 224.14)
 			if err := silencerAlerte(ctx, p.opt.DB, id, qui, maintenant); err != nil {
-				tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Alerte déjà finie ou inconnue."), 0, 0, false)
+				tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Alerte déjà finie ou inconnue."))
 				continue
 			}
 			p.opt.Journal.Info("silence posé depuis Telegram", "alerte", id, "qui", qui)
-			tg.repondreClic(ctxL, cb.ID, i18n.Tf(l, "Silence posé pour 1 h sur l'alerte n° %d.", id), cb.Message.Chat.ID, cb.Message.ID, true)
+			tg.repondreClic(ctxL, cb.ID, i18n.Tf(l, "Silence posé pour 1 h sur l'alerte n° %d.", id))
+			retirer(c, id)
 			continue
 		}
 		if err := Acquitter(ctx, p.opt.DB, id, qui, "depuis Telegram", maintenant.Add(DureeAcquittement), maintenant); err != nil {
-			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Alerte déjà finie ou inconnue."), 0, 0, false)
+			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Alerte déjà finie ou inconnue."))
 			continue
 		}
 		p.opt.Journal.Info("alerte acquittée depuis Telegram", "alerte", id, "qui", qui)
 		tg.repondreClic(ctxL, cb.ID, i18n.Tf(l, "Alerte n° %d prise en charge pour %s : rappel ensuite si elle dure.", id,
-			fmt.Sprintf("%.0f h", DureeAcquittement.Hours())), cb.Message.Chat.ID, cb.Message.ID, true)
+			fmt.Sprintf("%.0f h", DureeAcquittement.Hours())))
+		retirer(c, id)
 	}
 }
 

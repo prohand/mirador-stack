@@ -392,19 +392,6 @@ func silencerAlerte(ctx context.Context, db *sql.DB, id int64, qui string, t tim
 	return err
 }
 
-// SelecteurAlerte : sélecteur d'un silence qui vise cette alerte (règle,
-// machine et l'objet précis : point de montage, conteneur, disque…).
-func SelecteurAlerte(a *alertes.Alerte) string {
-	parts := []string{`alertname="` + echapperPromQL(a.Regle) + `"`}
-	// mesure : « Inhabituel » vise une seule mesure (réseau, CPU…), SPEC § 215.
-	for _, n := range []string{"instance", "host", "mountpoint", "name", "device", "mesure"} {
-		if v := a.Etiquettes.Get(n); v != "" {
-			parts = append(parts, n+`="`+echapperPromQL(v)+`"`)
-		}
-	}
-	return "{" + strings.Join(parts, ",") + "}"
-}
-
 // echapperPromQL : valeur dans une chaîne PromQL entre guillemets.
 func echapperPromQL(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(s)

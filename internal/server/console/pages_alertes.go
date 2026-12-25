@@ -431,7 +431,7 @@ func (c *Console) postAlerte(q *req) {
 				}
 				if _, err = flotte.AjouterSSHConnue(ctx, c.db, adr, machine, "C'est moi (alerte)", q.qui(), q.t); err == nil {
 					_ = Auditer(ctx, c.db, q.qui(), "ssh_adresse_connue", adr+" ("+ou+")", "", "", q.ip.String(), q.t)
-					ok = adr + " est maintenant connue (" + ou + ") : l'alerte se ferme dans la minute. Liste : Réglages › Sécurité"
+					ok = adr + " est maintenant connue (" + ou + ") : l'alerte se ferme dans les cinq minutes. Liste : Réglages › Sécurité"
 				}
 			}
 		}

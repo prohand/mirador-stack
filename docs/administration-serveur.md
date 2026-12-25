@@ -674,7 +674,8 @@ MSI notif-reglages - < notif.json
 
 **Heures calmes** (0.6.36) : de 22 h à 7 h par défaut, les avertissements
 et les infos partent **sans son** ; les critiques sonnent toujours. Rien
-n'est retardé. Réglages › Notifications › « Quand prévenir », ou dans le
+n'est retardé. Sur ntfy, Gotify et Pushover, où la priorité décide du son,
+elle est baissée pendant ces heures (la fin d'une alerte critique aussi). Réglages › Notifications › « Quand prévenir », ou dans le
 JSON : `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`
 (heure du fuseau des messages). Revenir à une version plus ancienne du
 serveur : retirer d'abord cette clé (l'ancien serveur refuse un champ

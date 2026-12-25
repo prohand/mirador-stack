@@ -46,6 +46,9 @@ type Message struct {
 	// Escalade : alertes pas prises en charge à temps : envoyé aussi sur le
 	// canal de secours (SPEC § 30).
 	Escalade bool
+	// SecoursSeul : escalade que le canal de secours n'a pas prise, gardée en
+	// file pour lui seul (les autres canaux l'ont déjà reçue).
+	SecoursSeul bool `json:",omitempty"`
 	// Site : message d'un site injoignable (toutes ses machines muettes en
 	// même temps, SPEC § 39) : mis en forme à part, une ligne par machine.
 	Site string
@@ -183,6 +186,9 @@ type Mise struct {
 	// Discord, Slack, Mattermost) ; rien de ce qu'ils contiennent n'est
 	// alors lu comme mise en forme, lien ou mention (revue du 28/11, M5).
 	BlocCode bool
+	// SansSon : heures calmes. Les canaux où la gravité décide du son (ntfy,
+	// Gotify, Pushover) baissent aussi la priorité ; voir auCalme.
+	SansSon bool
 }
 
 // extraitOctets : taille maximale des extraits de logs d'une alerte, en

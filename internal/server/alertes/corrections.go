@@ -237,6 +237,36 @@ const (
 // machine rattachée ne répondait pas (réglage « garder » par défaut).
 const noteWebhook274 = "corrigée par mirador (SPEC § 274) : la fin annoncée par l'outil ferme l'alerte même si la machine est muette"
 
+// reglesEvenement : règles sur une série écrite par le serveur pour un
+// événement passé → mesure lue. Avec le réglage « garder », l'alerte d'une
+// machine éteinte ou supprimée du réseau restait ouverte pour toujours (« C'est
+// moi » compris), alors que l'événement était passé (revue du 25/12).
+var reglesEvenement = map[string]string{
+	"SshAdresseNouvelle":      "mirador_ssh_adresse_nouvelle",
+	"SshReussiApresEchecs":    "mirador_ssh_reussi_apres_echecs",
+	"CompteModifie":           "mirador_cyber_changement",
+	"DroitsAdminDonnes":       "mirador_cyber_changement",
+	"SudoRefuse":              "mirador_cyber_sudo_refus",
+	"FichierSensibleModifie":  "mirador_cyber_changement",
+	"TacheSystemeModifiee":    "mirador_cyber_changement",
+	"SuiteSuspecte":           "mirador_cyber_suite",
+	"SshHeureInhabituelle":    "mirador_cyber_horaire",
+	"SortieSuspecte":          "mirador_cyber_sortie",
+	"FichierSensibleExpose":   "mirador_cyber_web_servi",
+	"AttaquesWeb":             "mirador_cyber_web_attaques",
+	"WindowsConnexionsRatees": "mirador_cyber_win_rates",
+	"JournalSecuriteEfface":   "mirador_cyber_win_journal_vide",
+	"AlerteLogsCritique":      "mirador_cyber_logs",
+	"AlerteLogs":              "mirador_cyber_logs",
+	"AlerteLogsInfo":          "mirador_cyber_logs",
+}
+
+// cleEvenements : correction faite (une seule fois par base) : « garder »
+// choisi ensuite par l'utilisateur est respecté.
+const cleEvenements = "alertes_evenements_fermer"
+
+const noteEvenement = "corrigée par mirador (revue du 25/12) : l'alerte se ferme quand l'événement est passé, même si la machine est muette"
+
 // normaliserExpr : espaces et retours à la ligne réduits à un espace.
 func normaliserExpr(expr string) string {
 	return strings.Join(strings.Fields(expr), " ")
@@ -255,6 +285,10 @@ func corrigerExpr(expr string) (string, string, bool) {
 func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int, error) {
 	regles, err := ListerRegles(ctx, db)
 	if err != nil {
+		return 0, err
+	}
+	var evenementsFaits bool
+	if err := db.QueryRowContext(ctx, `SELECT count(*) > 0 FROM reglages WHERE cle = ?`, cleEvenements).Scan(&evenementsFaits); err != nil {
 		return 0, err
 	}
 	var aCorriger []Regle
@@ -293,6 +327,14 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 			ajouterNote(&r, noteWebhook274)
 			corrigee = true
 		}
+		// Événements de sécurité et alertes sur les logs. Une expression qui ne
+		// lit plus la mesure d'origine est à l'utilisateur.
+		if mesure := reglesEvenement[r.Nom]; !evenementsFaits && mesure != "" && r.Origine == "mirador" &&
+			strings.Contains(r.Expr, mesure) && r.Absence == AbsenceGarder {
+			r.Absence = AbsenceFermer
+			ajouterNote(&r, noteEvenement)
+			corrigee = true
+		}
 		if c, ok := correctionsTextes[r.Nom]; ok && normaliserExpr(r.Expr) == normaliserExpr(c.expr) {
 			if r.Resume == c.resumeAvant {
 				r.Resume, corrigee = c.resume, true
@@ -305,10 +347,17 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 			aCorriger = append(aCorriger, r)
 		}
 	}
-	if len(aCorriger) == 0 {
-		return 0, nil
+	n := 0
+	if len(aCorriger) > 0 {
+		if n, err = Enregistrer(ctx, db, aCorriger, "mirador", maintenant); err != nil {
+			return n, err
+		}
 	}
-	return Enregistrer(ctx, db, aCorriger, "mirador", maintenant)
+	if !evenementsFaits {
+		_, err = db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, 'true', ?, 'mirador')`,
+			cleEvenements, maintenant.Unix())
+	}
+	return n, err
 }
 
 // --- Règles renommées (SPEC § 65) -------------------------------------------------

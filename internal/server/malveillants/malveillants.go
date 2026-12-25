@@ -67,7 +67,13 @@ type Liste struct {
 	etats   map[string]EtatSource
 	essaiLe time.Time
 	force   bool
+	// coupes : nombre de Supprimer. Un téléchargement commencé avant (il
+	// peut durer) ne note rien et ne repose pas son fichier.
+	coupes int
 }
+
+// errCoupee : réglage décoché pendant un téléchargement.
+var errCoupee = errors.New("listes coupées pendant le téléchargement")
 
 // EtatSource : page Fonctions.
 type EtatSource struct {
@@ -188,6 +194,7 @@ func (l *Liste) Demander() {
 func (l *Liste) Supprimer() {
 	l.mu.Lock()
 	l.table, l.etats, l.essaiLe = nil, nil, time.Time{}
+	l.coupes++
 	l.mu.Unlock()
 	for _, s := range l.sources() {
 		if err := os.Remove(l.chemin(s)); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -219,7 +226,7 @@ func (l *Liste) Tour(ctx context.Context, t time.Time, active bool) {
 		return
 	}
 	l.mu.Lock()
-	force, charge := l.force, l.etats != nil
+	force, charge, coupes := l.force, l.etats != nil, l.coupes
 	l.force = false
 	du := force || l.essaiLe.IsZero() || t.Sub(l.essaiLe) >= relireEchec
 	if du {
@@ -240,32 +247,42 @@ func (l *Liste) Tour(ctx context.Context, t time.Time, active bool) {
 		if !force && e.Erreur == "" && t.Sub(e.LueLe) < relire {
 			continue
 		}
-		err := l.telecharger(ctx, s)
-		if ctx.Err() != nil {
+		err := l.telecharger(ctx, s, coupes)
+		if ctx.Err() != nil || errors.Is(err, errCoupee) {
 			return
 		}
 		if err != nil {
 			l.Journal.Warn("listes d'adresses : téléchargement", "liste", s.Nom, "erreur", err)
-			l.noterErreur(s, err)
-			continue
 		}
-		change = true
+		if !l.noterErreur(s, err, coupes) {
+			return // réglage décoché pendant le téléchargement
+		}
+		change = change || err == nil
 	}
 	if change {
 		l.charger()
 	}
 }
 
-func (l *Liste) noterErreur(s Source, err error) {
+// noterErreur : résultat du dernier essai (nil : réussi). Faux si les listes
+// ont été coupées depuis : il n'y a plus d'état où le noter.
+func (l *Liste) noterErreur(s Source, err error, coupes int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.coupes != coupes || l.etats == nil {
+		return false
+	}
 	e := l.etats[s.Cle]
-	e.Erreur = err.Error()
+	e.Erreur = ""
+	if err != nil {
+		e.Erreur = err.Error()
+	}
 	l.etats[s.Cle] = e
+	return true
 }
 
 // telecharger : la liste, vérifiée, remplace le fichier d'avant.
-func (l *Liste) telecharger(ctx context.Context, s Source) error {
+func (l *Liste) telecharger(ctx context.Context, s Source, coupes int) error {
 	var ps []netip.Prefix
 	for _, u := range []string{s.URL, s.URL6} {
 		if u == "" {
@@ -288,6 +305,14 @@ func (l *Liste) telecharger(ctx context.Context, s Source) error {
 	tmp := l.chemin(s) + ".tmp"
 	if err := os.WriteFile(tmp, b.Bytes(), 0o600); err != nil {
 		return err
+	}
+	// Sous verrou : Supprimer passe avant (rien n'est posé) ou après (il
+	// efface ce fichier).
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.coupes != coupes {
+		_ = os.Remove(tmp)
+		return errCoupee
 	}
 	return os.Rename(tmp, l.chemin(s))
 }
@@ -365,6 +390,7 @@ func (l *Liste) charger() {
 	t := &table{plages: map[netip.Prefix]uint8{}}
 	etats, vide := map[string]EtatSource{}, true
 	l.mu.RLock()
+	coupes := l.coupes
 	for k, e := range l.etats {
 		etats[k] = EtatSource{Erreur: e.Erreur}
 	}
@@ -378,9 +404,7 @@ func (l *Liste) charger() {
 		e := etats[s.Cle]
 		e.N = len(ps)
 		if st, err := os.Stat(l.chemin(s)); err == nil {
-			if e.LueLe = st.ModTime(); time.Since(e.LueLe) < time.Minute {
-				e.Erreur = "" // vient d'être téléchargée
-			}
+			e.LueLe = st.ModTime()
 		}
 		etats[s.Cle] = e
 		vide = false
@@ -426,7 +450,9 @@ func (l *Liste) charger() {
 		t = nil
 	}
 	l.mu.Lock()
-	l.table, l.etats = t, etats
+	if l.coupes == coupes { // sinon : coupées pendant la lecture
+		l.table, l.etats = t, etats
+	}
 	l.mu.Unlock()
 }
 
