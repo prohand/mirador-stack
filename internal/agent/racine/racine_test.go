@@ -281,7 +281,8 @@ func FuzzAnalyses(f *testing.F) {
 	f.Add([]byte(smartATA))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		analyserIptables(b)
-		analyserNft(b)
+		analyserNft(b, "ip")
+		analyserNft(b, "ip6")
 		_, _ = analyserSmart("/dev/sda", b)
 	})
 }

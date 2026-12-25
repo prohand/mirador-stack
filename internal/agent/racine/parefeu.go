@@ -87,8 +87,8 @@ func lirePareFeu(prog programmes) (*PareFeu, error) {
 	// trouver une journalisation qu'iptables ne montre pas.
 	if !pf.Restrictif() || pf.Journal.Regles == 0 {
 		if rs, err := nft(); err == nil {
-			if n, drop := analyserNft(rs); drop && !pf.Restrictif() {
-				pf.Outil, pf.Politique, pf.Regles = "nftables", "DROP", n
+			if n, pol := analyserNft(rs, "ip"); pol != "" && !pf.Restrictif() {
+				pf.Outil, pf.Politique, pf.Regles = "nftables", pol, n
 			}
 			journalNft(rs, pf)
 		} else if errIpt != nil {
@@ -118,8 +118,8 @@ func lireIPv6(prog programmes, nft func() ([]byte, error)) *PolitiqueIP {
 	rs, err := nft()
 	switch {
 	case err == nil:
-		if n, drop := analyserNft6(rs); drop {
-			p.Outil, p.Politique, p.Regles = "nftables", "DROP", n
+		if n, pol := analyserNft(rs, "ip6"); pol != "" {
+			p.Outil, p.Politique, p.Regles = "nftables", pol, n
 		}
 	case errIpt != nil && !(errors.Is(errIpt, errAbsent) && errors.Is(err, errAbsent)):
 		return nil // un outil présent mais illisible : inconnu
@@ -198,65 +198,214 @@ func noterJournal(j *JournalPareFeu, prefixe string, limite bool) {
 	j.Prefixes = append(j.Prefixes, prefixe)
 }
 
-// analyserIptables lit « iptables -S INPUT » : ligne « -P INPUT DROP » et
-// lignes « -A INPUT ... ».
+// analyserIptables lit « iptables -S » : ligne « -P INPUT DROP » et lignes
+// « -A INPUT ... ». Politique ACCEPT, mais dernière règle qui refuse tout
+// (firewalld en iptables, « -A INPUT -j REJECT ») : c'est ce refus qui est
+// rendu (bug n° 26 du 25/12).
 func analyserIptables(sortie []byte) (politique string, regles int, ok bool) {
+	chaines := map[string][]regleFiltre{}
 	sc := bufio.NewScanner(bytes.NewReader(sortie))
 	for sc.Scan() {
 		champs := strings.Fields(sc.Text())
 		switch {
 		case len(champs) >= 3 && champs[0] == "-P" && champs[1] == "INPUT":
 			politique, ok = champs[2], true
-		case len(champs) >= 2 && champs[0] == "-A" && champs[1] == "INPUT":
-			regles++
+		case len(champs) >= 2 && champs[0] == "-A":
+			if champs[1] == "INPUT" {
+				regles++
+			}
+			if r, utile := regleIptables(sc.Text(), champs); utile {
+				chaines[champs[1]] = append(chaines[champs[1]], r)
+			}
+		}
+	}
+	if ok && politique == "ACCEPT" {
+		if v := verdictDefaut(chaines, "INPUT", map[string]string{}); v == "DROP" || v == "REJECT" {
+			politique = v
 		}
 	}
 	return politique, regles, ok
 }
 
+// --- Refus final d'une chaîne (politique « accept » suivie d'un refus) ---------------
+
+// regleFiltre : une règle utile pour savoir ce que devient un paquet
+// qu'aucune règle précise ne concerne.
+type regleFiltre struct {
+	verdict string // ACCEPT, DROP, REJECT, RETURN, JUMP, GOTO
+	cible   string // chaîne de JUMP et GOTO
+	// condition : règle valable pour une partie des paquets seulement ;
+	// gardée uniquement si elle fait quitter la chaîne (RETURN, GOTO).
+	condition bool
+}
+
+var (
+	reCommentaireIpt = regexp.MustCompile(`-m comment --comment (?:"(?:[^"\\]|\\.)*"|\S+)\s*`)
+	reNftSansEffet   = regexp.MustCompile(`^(?:counter(?: packets \d+ bytes \d+)?|log(?: (?:prefix "[^"]*"|(?:level|group|snaplen|queue-threshold) \S+|flags(?: (?:tcp|ip|skuid|ether|all|sequence|options|,|sequence,options))+))*)\s+`)
+	reNftSortie      = regexp.MustCompile(`\b(?:return|goto)\b`)
+)
+
+// regleIptables : « -A chaîne -j CIBLE » (sans condition), ou une règle avec
+// condition qui quitte la chaîne ; faux : règle sans intérêt ici.
+func regleIptables(ligne string, champs []string) (regleFiltre, bool) {
+	if strings.Contains(ligne, "--comment") {
+		champs = strings.Fields(reCommentaireIpt.ReplaceAllString(ligne, ""))
+	}
+	for i := 2; i+1 < len(champs); i++ {
+		if champs[i] != "-j" && champs[i] != "-g" {
+			continue
+		}
+		r := regleFiltre{verdict: "JUMP", cible: champs[i+1], condition: i > 2}
+		if champs[i] == "-g" {
+			r.verdict = "GOTO"
+		} else {
+			switch r.cible {
+			case "ACCEPT", "DROP", "REJECT", "RETURN":
+				r.verdict = r.cible
+			case "NFQUEUE", "QUEUE": // un programme décide : jamais dit « fermé »
+				r.verdict = "ACCEPT"
+			}
+		}
+		return r, !r.condition || r.verdict == "RETURN" || r.verdict == "GOTO"
+	}
+	return regleFiltre{}, false
+}
+
+// regleNft : comme regleIptables, pour une ligne de « nft list ruleset ».
+func regleNft(ligne string) (regleFiltre, bool) {
+	for {
+		reste := reNftSansEffet.ReplaceAllString(ligne, "")
+		if reste == ligne {
+			break
+		}
+		ligne = reste
+	}
+	champs := strings.Fields(ligne)
+	if len(champs) == 0 {
+		return regleFiltre{}, false
+	}
+	switch champs[0] {
+	case "accept", "queue":
+		return regleFiltre{verdict: "ACCEPT"}, true
+	case "drop", "reject", "return":
+		return regleFiltre{verdict: strings.ToUpper(champs[0])}, true
+	case "jump", "goto":
+		if len(champs) > 1 {
+			return regleFiltre{verdict: strings.ToUpper(champs[0]), cible: champs[1]}, true
+		}
+	}
+	if reNftSortie.MatchString(ligne) {
+		return regleFiltre{verdict: "RETURN", condition: true}, true
+	}
+	return regleFiltre{}, false
+}
+
+// verdictDefaut suit les règles sans condition d'une chaîne : ACCEPT, DROP,
+// REJECT, ou « » (fin de chaîne : la suite est décidée par l'appelant).
+// Prudent : si une partie des paquets a pu quitter la chaîne avant (RETURN
+// avec condition, comme « ufw-not-local »), un refus trouvé ensuite n'est
+// pas compté. Une machine ouverte n'est donc jamais dite fermée.
+// vus : chaînes déjà suivies (une seule fois chacune, pas de boucle).
+func verdictDefaut(chaines map[string][]regleFiltre, nom string, vus map[string]string) string {
+	if v, ok := vus[nom]; ok {
+		return v
+	}
+	vus[nom] = ""
+	v := suivreChaine(chaines, nom, vus)
+	vus[nom] = v
+	return v
+}
+
+func suivreChaine(chaines map[string][]regleFiltre, nom string, vus map[string]string) string {
+	incertain := false
+	refus := func(v string) string {
+		if incertain && v != "ACCEPT" {
+			return ""
+		}
+		return v
+	}
+	for _, r := range chaines[nom] {
+		switch {
+		case r.condition:
+			incertain = true
+		case r.verdict == "RETURN":
+			return ""
+		case r.verdict == "GOTO":
+			return refus(verdictDefaut(chaines, r.cible, vus))
+		case r.verdict == "JUMP":
+			if v := verdictDefaut(chaines, r.cible, vus); v != "" {
+				return refus(v)
+			}
+		default:
+			return refus(r.verdict)
+		}
+	}
+	return ""
+}
+
 // reTableFamille : « table inet filter { », « table ip6 x { ».
 var reTableFamille = regexp.MustCompile(`^table\s+(\S+)\s`)
 
-// analyserNft6 : comme analyserNft, mais seulement dans les tables qui
-// voient IPv6 (« inet », « ip6 »).
-func analyserNft6(ruleset []byte) (regles int, drop bool) {
-	var garde []byte
-	dedans := false
-	sc := bufio.NewScanner(bytes.NewReader(ruleset))
-	for sc.Scan() {
-		ligne := sc.Text()
-		if m := reTableFamille.FindStringSubmatch(strings.TrimSpace(ligne) + " "); m != nil && !strings.HasPrefix(ligne, "\t") {
-			dedans = m[1] == "inet" || m[1] == "ip6"
+// Chaîne accrochée à l'arrivée des paquets : politique « drop », ou chaîne
+// de filtrage dont la dernière règle peut tout refuser.
+var (
+	reHookInputDrop   = regexp.MustCompile(`(?i)hook\s+input\b.*\bpolicy\s+drop`)
+	reHookInputFiltre = regexp.MustCompile(`(?i)^type\s+filter\s+hook\s+input\b`)
+)
+
+// analyserNft cherche, dans les tables qui voient la famille demandée
+// (« ip » ou « ip6 » ; les tables « inet » voient les deux), une chaîne
+// accrochée à « input » qui bloque par défaut : « policy drop » (DROP), ou
+// refus final sans condition (firewalld : « policy accept » puis « reject
+// with icmpx admin-prohibited »). Vide : rien qui bloque par défaut.
+// regles : nombre de règles des chaînes « input » de ces tables.
+func analyserNft(ruleset []byte, famille string) (regles int, politique string) {
+	var chaines map[string][]regleFiltre // de la table en cours
+	var entrees []string                 // ses chaînes de filtrage accrochées à « input »
+	finTable := func() {
+		for _, nom := range entrees {
+			if v := verdictDefaut(chaines, nom, map[string]string{}); politique == "" && (v == "DROP" || v == "REJECT") {
+				politique = v
+			}
 		}
-		if dedans {
-			garde = append(append(garde, ligne...), '\n')
-		}
+		chaines, entrees = map[string][]regleFiltre{}, nil
 	}
-	return analyserNft(garde)
-}
-
-var reHookInputDrop = regexp.MustCompile(`(?i)hook\s+input\b.*\bpolicy\s+drop`)
-
-// analyserNft cherche une chaîne accrochée à « input » avec « policy drop » et
-// compte les règles des chaînes « input ».
-func analyserNft(ruleset []byte) (regles int, drop bool) {
-	dansChaine, estInput := false, false
+	finTable()
+	dansTable, dansChaine, estInput, chaine := false, false, false, ""
 	sc := bufio.NewScanner(bytes.NewReader(ruleset))
 	for sc.Scan() {
 		ligne := strings.TrimSpace(sc.Text())
+		if m := reTableFamille.FindStringSubmatch(ligne + " "); m != nil && !strings.HasPrefix(sc.Text(), "\t") {
+			finTable()
+			dansTable, dansChaine, estInput = m[1] == "inet" || m[1] == famille, false, false
+			continue
+		}
+		if !dansTable {
+			continue
+		}
 		switch {
 		case strings.HasPrefix(ligne, "chain "):
 			dansChaine, estInput = true, false
-		case dansChaine && strings.Contains(ligne, "hook input"):
+			chaine, _, _ = strings.Cut(strings.TrimPrefix(ligne, "chain "), " ")
+		case !dansChaine || ligne == "":
+		case strings.Contains(ligne, "hook input"):
 			estInput = true
 			if reHookInputDrop.MatchString(ligne) {
-				drop = true
+				politique = "DROP"
+			} else if reHookInputFiltre.MatchString(ligne) {
+				entrees = append(entrees, chaine)
 			}
-		case dansChaine && ligne == "}":
+		case ligne == "}":
 			dansChaine, estInput = false, false
-		case estInput && ligne != "":
-			regles++
+		default:
+			if estInput {
+				regles++
+			}
+			if r, utile := regleNft(ligne); utile {
+				chaines[chaine] = append(chaines[chaine], r)
+			}
 		}
 	}
-	return regles, drop
+	finTable()
+	return regles, politique
 }

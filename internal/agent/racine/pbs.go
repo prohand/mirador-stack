@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,7 +17,8 @@ import (
 // Détail des tâches Proxmox Backup Server (SPEC § 95) : pour la dernière
 // exécution de chaque tâche suivie (nettoyage, vérification, élagage,
 // synchronisation), l'assistant root lit son journal
-// (/var/log/proxmox-backup/tasks/<XX>/<UPID>, 256 Kio au plus) et en tire
+// (/var/log/proxmox-backup/tasks/<XX>/<UPID> ; au-delà de 512 Kio, le début
+// et la fin seulement) et en tire
 // quelques chiffres et les lignes d'erreur. Lecture seule ; aucun programme
 // lancé. Les formes de lignes viennent des journaux de PBS 2 et 3 ; une
 // ligne inconnue est ignorée (rien n'est inventé).
@@ -73,11 +75,23 @@ var nomsGCPBS = map[string]string{
 }
 
 // analyserJournalPBS : chiffres et erreurs d'une tâche PBS, selon son type.
-func analyserJournalPBS(b []byte, typ string) DetailSauvegarde {
+// Deux parties : journal trop long, le milieu n'a pas été lu
+// (lireDebutEtFin). Les nombres comptés sont alors des minimums (« ≥ 512 »).
+func analyserJournalPBS(typ string, parties ...[]byte) DetailSauvegarde {
 	var d DetailSauvegarde
 	verifies, erreursVerif, supprimes, gardes, groupes := 0, 0, 0, 0, 0
 	listeEchecs := false
-	sc := bufio.NewScanner(bytes.NewReader(b))
+	nombre := func(n int) string {
+		if len(parties) > 1 {
+			return "≥ " + strconv.Itoa(n)
+		}
+		return strconv.Itoa(n)
+	}
+	lecteurs := make([]io.Reader, len(parties))
+	for i, b := range parties {
+		lecteurs[i] = bytes.NewReader(b)
+	}
+	sc := bufio.NewScanner(io.MultiReader(lecteurs...))
 	sc.Buffer(make([]byte, 0, 4096), 64<<10)
 	for sc.Scan() {
 		brut := sc.Text()
@@ -135,17 +149,17 @@ func analyserJournalPBS(b []byte, typ string) DetailSauvegarde {
 	switch typ {
 	case "verify", "verificationjob":
 		if verifies > 0 {
-			d.Resume = append(d.Resume, InfoTache{"Archives vérifiées", strconv.Itoa(verifies)},
-				InfoTache{"Erreurs de vérification", strconv.Itoa(erreursVerif)})
+			d.Resume = append(d.Resume, InfoTache{"Archives vérifiées", nombre(verifies)},
+				InfoTache{"Erreurs de vérification", nombre(erreursVerif)})
 		}
 	case "prune", "prunejob":
 		if supprimes+gardes > 0 {
-			d.Resume = append(d.Resume, InfoTache{"Sauvegardes supprimées", strconv.Itoa(supprimes)},
-				InfoTache{"Sauvegardes gardées", strconv.Itoa(gardes)})
+			d.Resume = append(d.Resume, InfoTache{"Sauvegardes supprimées", nombre(supprimes)},
+				InfoTache{"Sauvegardes gardées", nombre(gardes)})
 		}
 	case "syncjob":
 		if groupes > 0 {
-			d.Resume = append(d.Resume, InfoTache{"Éléments synchronisés", strconv.Itoa(groupes)})
+			d.Resume = append(d.Resume, InfoTache{"Éléments synchronisés", nombre(groupes)})
 		}
 	}
 	if len(d.Resume) > 8 {
@@ -166,11 +180,11 @@ func completerPBS(taches []TacheProxmox) {
 		if c == "" {
 			continue
 		}
-		b, err := lireDebut(c, journalLuMax)
+		parties, err := lireDebutEtFin(c, journalLuMax)
 		if err != nil {
 			continue
 		}
-		if d := analyserJournalPBS(b, typ); len(d.Resume) > 0 || len(d.Erreurs) > 0 {
+		if d := analyserJournalPBS(typ, parties...); len(d.Resume) > 0 || len(d.Erreurs) > 0 {
 			t.Detail = &d
 		}
 	}

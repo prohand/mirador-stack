@@ -218,9 +218,10 @@ func Lire(chemin string) (*Resultat, error) {
 		return nil, fmt.Errorf("%s trop gros", chemin)
 	}
 	var r Resultat
-	dec := json.NewDecoder(f)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&r); err != nil {
+	// Champ inconnu ignoré : l'assistant peut être plus récent que l'agent
+	// (retour à une version précédente de l'agent seul). Refuser tout le
+	// fichier faisait perdre SMART, pare-feu, certificats (bug n° 61 du 25/12).
+	if err := json.NewDecoder(f).Decode(&r); err != nil {
 		return nil, fmt.Errorf("%s illisible : %w", chemin, err)
 	}
 	return &r, nil
