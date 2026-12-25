@@ -42,6 +42,14 @@ func TestSSHCestMoi(t *testing.T) {
 	if n != 1 {
 		t.Errorf("audit : %d", n)
 	}
+	// Même bouton sur « réussie après beaucoup d'échecs » (SPEC § 343).
+	apres := inserer("SshReussiApresEchecs", `{"alertname":"SshReussiApresEchecs","instance":"web2","adresse":"198.51.100.24","utilisateur":"admin · password"}`)
+	b.post(c, apres, url.Values{"csrf": {b.csrf(c, apres)}, "action": {"ssh_connue"}, "portee": {"toutes"}})
+	_ = b.c.db.QueryRow(`SELECT count(*) FROM ssh_connues WHERE prefixe = '198.51.100.24/32' AND machine = ''`).Scan(&n)
+	if n != 1 {
+		t.Error("« C'est moi » sans effet sur SshReussiApresEchecs")
+	}
+	_, _ = b.c.db.Exec(`DELETE FROM ssh_connues WHERE prefixe = '198.51.100.24/32'`)
 	// Autre alerte : pas de bouton, action refusée.
 	autre := inserer("CpuEleve", `{"alertname":"CpuEleve","instance":"web1","adresse":"192.0.2.1"}`)
 	if _, corps, _ := b.get(c, autre); strings.Contains(corps, `value="ssh_connue"`) {

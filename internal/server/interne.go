@@ -15,7 +15,10 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/certsyslog"
+	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/console"
+	"mirador-stack/internal/server/cve"
+	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
@@ -57,6 +60,9 @@ type interne struct {
 // ses « services attendus » ne sont plus écrits. Plus court que le « pour »
 // de la règle (15 min) : la série disparaît avant que l'alerte ne parte.
 const delaiServicesAttendus = 3 * time.Minute
+
+// maxSeriesCyber : séries de comptes, droits et fichiers au plus (SPEC § 345).
+const maxSeriesCyber = 200
 
 func (i *interne) boucle(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
@@ -138,6 +144,45 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	if l, err := flotte.SSHNouvelles(ctx, s.db, t); err == nil {
 		for _, c := range l {
 			ajout(flotte.MetriqueSSHNeuve, 1, "instance", c.Machine, "adresse", c.Adresse, "utilisateur", c.Utilisateur)
+		}
+	}
+
+	// Connexion SSH réussie depuis une adresse qui en a raté beaucoup
+	// aujourd'hui ou hier (SPEC § 343).
+	if l, err := flotte.SSHReussies(ctx, s.db, t); err == nil && s.flux != nil && s.flux.SSH != nil {
+		for _, c := range l {
+			if n, err := s.flux.SSH.Echecs(ctx, t.Add(-24*time.Hour), c.Adresse); err == nil && n > 0 {
+				ajout(flotte.MetriqueSSHForcee, float64(n), "instance", c.Machine, "adresse", c.Adresse, "utilisateur", c.Utilisateur)
+			}
+		}
+	}
+
+	// Failles déjà exploitées qu'une mise à jour en attente corrige (SPEC § 344).
+	if par, err := cve.ParMachine(ctx, s.db); err == nil {
+		for m, n := range par {
+			ajout(cve.MetriqueExploitee, float64(n), "instance", m)
+		}
+	}
+
+	// Comptes, droits et fichiers sensibles changés depuis moins de 24 h, et
+	// commandes sudo refusées dans l'heure (SPEC § 345 et 346).
+	nbCyber := 0
+	for _, typ := range changements.Cyber {
+		if l, err := changements.ListerType(ctx, s.db, typ, t.Add(-24*time.Hour), maxSeriesCyber); err == nil {
+			for _, c := range l {
+				if nbCyber++; nbCyber <= maxSeriesCyber {
+					ajout(cyber.MetriqueChangement, 1, "instance", c.Machine, "type", c.Type, "detail", c.Detail)
+				}
+			}
+		}
+	}
+	for i, r := range s.cyber.Refus(t) {
+		motif := "mot_de_passe"
+		if r.Interdit {
+			motif = "interdit"
+		}
+		if i < maxSeriesCyber {
+			ajout(cyber.MetriqueSudo, float64(r.N), "instance", r.Machine, "utilisateur", r.Compte, "motif", motif)
 		}
 	}
 

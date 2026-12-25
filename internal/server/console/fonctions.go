@@ -106,7 +106,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 
 	lc := ligneFonction{Cle: "cve", Titre: "Failles corrigées par les mises à jour (CVE)", Champ: "cve", Coche: ri.CVE,
 		Aide:   "page d'une machine Debian ou Ubuntu, liste des paquets : failles corrigées par chaque mise à jour de sécurité en attente, et leur gravité ; décoché, tout ce qui a été lu est effacé",
-		Dehors: "envoie à api.osv.dev le nom et la version des paquets à mettre à jour, et la distribution ; jamais le nom ni l'adresse d'une machine"}
+		Dehors: "envoie à api.osv.dev le nom et la version des paquets à mettre à jour, et la distribution ; jamais le nom ni l'adresse d'une machine ; télécharge chez www.cisa.gov la liste publique des failles déjà exploitées"}
 	if ri.CVE {
 		lc.Regler = "#cve-detail"
 		switch {

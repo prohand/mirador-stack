@@ -263,7 +263,7 @@ func (c *Console) pageAlerte(q *req) {
 	if j := joursOuverte(a.Debut, q.t); a.Etat == "active" && j >= joursAlerteLongue {
 		d.Jours = j
 	}
-	d.SSHConnue = a.Regle == "SshAdresseNouvelle" && a.Etiquettes.Get("adresse") != ""
+	d.SSHConnue = regleSSH(a.Regle) && a.Etiquettes.Get("adresse") != ""
 	if c.traficWebActif() {
 		d.LiensWeb = liensAlerteWeb(q, a.Regle, a.Etiquettes)
 	}
@@ -414,7 +414,7 @@ func (c *Console) postAlerte(q *req) {
 		var a alertes.Alerte
 		if a, err = alertes.LireAlerte(ctx, c.db, id); err == nil {
 			adr := a.Etiquettes.Get("adresse")
-			if a.Regle != "SshAdresseNouvelle" || adr == "" {
+			if !regleSSH(a.Regle) || adr == "" {
 				err = errors.New("pas une alerte de connexion SSH")
 			} else {
 				// Toutes les machines, ou seulement celle de l'alerte (retour du 27/11).
@@ -776,4 +776,9 @@ func (c *Console) causeProbable(ctx context.Context, machine, expr string, debut
 		out = append(out, processusCause{Nom: x.Etiquettes.Get("nom"), Groupe: x.Etiquettes.Get("groupe"), Valeur: v})
 	}
 	return out, quoi, t
+}
+
+// regleSSH : alertes fermées par « C'est moi » (adresse SSH connue).
+func regleSSH(regle string) bool {
+	return regle == "SshAdresseNouvelle" || regle == "SshReussiApresEchecs"
 }

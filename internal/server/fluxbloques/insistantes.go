@@ -4,6 +4,7 @@ package fluxbloques
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
@@ -46,4 +47,47 @@ func (m *Magasin) Adresse(ctx context.Context, ip string, debut, fin time.Time) 
 	err = m.opt.DB.QueryRowContext(ctx, `SELECT count(DISTINCT b), coalesce(sum(n), 0) FROM heures
 		WHERE genre = 'i' AND a = ? AND heure >= ? AND heure < ?`, ip, debut.Unix()/3600*3600, fin.Unix()).Scan(&c.PareFeux, &c.N)
 	return c, err
+}
+
+// Detail : ce qu'une adresse a fait sur un pare-feu (ou une machine).
+type Detail struct {
+	Nom string
+	N   int64
+	Le  int64 // dernière heure (ou dernier jour) avec quelque chose, en s
+}
+
+// ParPareFeu : blocages d'une adresse, pare-feu par pare-feu (page d'une
+// adresse, SPEC § 349). Une recherche par heure dans la clé de la table : les
+// lignes des autres adresses ne sont pas lues.
+func (m *Magasin) ParPareFeu(ctx context.Context, ip string, debut, fin time.Time) ([]Detail, error) {
+	if m.opt.DB == nil {
+		return nil, nil
+	}
+	rows, err := m.opt.DB.QueryContext(ctx, `WITH RECURSIVE h(x) AS (VALUES(?) UNION ALL SELECT x + 3600 FROM h WHERE x + 3600 <= ?)
+		SELECT b, sum(n), max(x) FROM h CROSS JOIN heures ON heure = x AND genre = '`+gIP+`' AND a = ? GROUP BY b ORDER BY 2 DESC, 1 LIMIT 50`,
+		debut.Unix()/3600*3600, fin.Unix(), ip)
+	return lireDetails(rows, err)
+}
+
+// ParMachine : connexions SSH ratées depuis une adresse, machine par machine.
+func (e *EchecsSSH) ParMachine(ctx context.Context, ip string, debut time.Time) ([]Detail, error) {
+	rows, err := e.DB.QueryContext(ctx, `SELECT machine, sum(n), max(jour) FROM ssh_echecs WHERE jour >= ? AND ip = ?
+		GROUP BY machine ORDER BY 2 DESC, 1 LIMIT 50`, debut.Unix()/secondesDuJour*secondesDuJour, ip)
+	return lireDetails(rows, err)
+}
+
+func lireDetails(rows *sql.Rows, err error) ([]Detail, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Detail
+	for rows.Next() {
+		var d Detail
+		if err := rows.Scan(&d.Nom, &d.N, &d.Le); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }

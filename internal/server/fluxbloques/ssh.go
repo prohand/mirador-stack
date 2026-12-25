@@ -194,3 +194,19 @@ func (e *EchecsSSH) Insistantes(ctx context.Context, debut time.Time, minN, max 
 	}
 	return out, rows.Err()
 }
+
+// Echecs : connexions ratées depuis cette adresse sur tout le parc depuis
+// debut (jours entiers), compteurs pas encore écrits compris (SPEC § 343).
+func (e *EchecsSSH) Echecs(ctx context.Context, debut time.Time, ip string) (int, error) {
+	var n int
+	err := e.DB.QueryRowContext(ctx, `SELECT coalesce(sum(n), 0) FROM ssh_echecs WHERE jour >= ? AND ip = ?`,
+		debut.Unix()/secondesDuJour*secondesDuJour, ip).Scan(&n)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for k, x := range e.attente {
+		if k.a == ip {
+			n += x
+		}
+	}
+	return n, err
+}

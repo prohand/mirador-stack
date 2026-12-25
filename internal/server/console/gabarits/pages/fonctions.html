@@ -14,6 +14,7 @@
 <div class="notif-tuiles">
 <div class="notif-tuile"><small>{{t "Mises à jour suivies"}}</small><b>{{$d.CVEEtat.MisesAJour}}</b></div>
 <div class="notif-tuile"><small>{{t "Failles connues"}}</small><b>{{$d.CVEEtat.Failles}}</b><small>{{t "gravité lue"}}</small></div>
+<div class="notif-tuile"><small>{{t "Failles déjà exploitées"}}</small><b>{{if $d.CVEEtat.Exploitees}}{{$d.CVEEtat.Exploitees}}{{else}}—{{end}}</b><small>{{if $d.CVEEtat.ExploiteesLe.IsZero}}{{t "liste pas encore lue"}}{{else}}{{t "liste de la CISA, lue le"}} {{date $d.CVEEtat.ExploiteesLe}}{{end}}</small></div>
 <div class="notif-tuile"><small>{{t "Dernière vérification"}}</small>{{if $d.CVEEtat.Derniere.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.CVEEtat.Derniere}}</b>{{end}}<small>{{t "toutes les heures"}}</small></div>
 </div>
 {{with $d.CVEEtat.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{.}}</p>{{end}}

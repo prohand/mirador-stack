@@ -22,6 +22,13 @@ import (
 // libellesRegles : règles dont la découpe automatique ne donne pas une
 // phrase naturelle.
 var libellesRegles = map[string]string{
+	// Cybersécurité (SPEC § 343 à 346).
+	"SshReussiApresEchecs":                 "SSH réussi après des échecs",
+	"FailleExploiteeACorriger":             "Faille déjà exploitée à corriger",
+	"CompteModifie":                        "Compte créé, supprimé ou modifié",
+	"DroitsAdminDonnes":                    "Droits d'administration donnés",
+	"SudoRefuse":                           "sudo refusé",
+	"FichierSensibleModifie":               "Fichier sensible modifié",
 	"AgentMuet":                            "Agent muet",
 	"ListeBlocagePlusLue":                  "Liste de blocage plus lue",
 	"MiseAJourAgentEchouee":                "Mise à jour de l'agent échouée",

@@ -56,6 +56,13 @@ func TestConnexionsSSH(t *testing.T) {
 	if n != 2 {
 		t.Errorf("événements notés : %d", n)
 	}
+	// SPEC § 343 : connexions réussies des 24 h.
+	if r, err := SSHReussies(ctx, db, t0.Add(2*time.Hour)); err != nil || len(r) != 2 || r[0].Adresse != "198.51.100.23" {
+		t.Errorf("connexions des 24 h : %+v (%v)", r, err)
+	}
+	if r, _ := SSHReussies(ctx, db, t0.Add(26*time.Hour)); len(r) != 0 {
+		t.Errorf("après 24 h : %+v", r)
+	}
 	l, _ := SSHNouvelles(ctx, db, t0.Add(time.Hour))
 	if len(l) != 2 || l[0].Utilisateur != "admin · publickey" {
 		t.Fatalf("séries à écrire : %+v", l)

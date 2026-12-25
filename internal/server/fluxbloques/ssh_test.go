@@ -83,6 +83,18 @@ func TestEchecsSSH(t *testing.T) {
 	if r, _ := e.Insistantes(ctx, t0, 1, 1, "45.1.2.4"); len(r) != 1 || r[0].N != 3 {
 		t.Errorf("une adresse : %+v", r)
 	}
+	// Lignes pas encore écrites comptées aussi (alerte du § 343) ; détail
+	// par machine (page d'une adresse, § 349).
+	lot("45.1.2.3", "vps1", 4)
+	if n, err := e.Echecs(ctx, t0, "45.1.2.3"); err != nil || n != 25 {
+		t.Errorf("échecs avec l'attente : %d, %v", n, err)
+	}
+	if n, _ := e.Echecs(ctx, t0, "45.1.2.99"); n != 0 {
+		t.Errorf("adresse inconnue : %d", n)
+	}
+	if d, err := e.ParMachine(ctx, "45.1.2.3", t0); err != nil || len(d) != 2 || d[0].Nom != "vps1" || d[0].N != 12 || d[1].N != 9 {
+		t.Errorf("par machine : %+v, %v", d, err)
+	}
 	// Mémoire bornée, puis oubli après 7 jours.
 	for i := range 3000 {
 		lot("45."+itoa(i/250)+"."+itoa(i%250)+".9", "vps1", 1)

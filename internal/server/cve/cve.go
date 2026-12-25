@@ -112,12 +112,16 @@ type Faille struct {
 	CVE     string // CVE-2024-0727
 	Gravite string // faible… critique, vide si inconnue
 	Score   float64
+	// Exploitee : déjà utilisée par des attaquants (liste de la CISA, SPEC
+	// § 344) ; Rancon : par un rançongiciel.
+	Exploitee, Rancon bool
 }
 
 // Correction : ce que corrige une mise à jour.
 type Correction struct {
 	Failles   []Faille // la plus grave d'abord
 	Pire      string   // gravité la plus forte (vide : inconnue ou aucune faille)
+	Exploites int      // failles déjà utilisées par des attaquants
 	VerifieLe time.Time
 	Erreur    string
 }
@@ -174,6 +178,8 @@ type Suivi struct {
 	// requête dehors.
 	Active func() bool
 	URL    string // URLOSV par défaut
+	// URLListe : URLExploitees par défaut (SPEC § 344).
+	URLListe string
 
 	mu      sync.Mutex
 	demande bool // « Vérifier maintenant »
@@ -341,6 +347,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		}
 	}
 	if err := s.lireGravites(ctx, t); err != nil && premiere == nil {
+		premiere = err
+	}
+	if err := s.lireExploitees(ctx, t); err != nil && premiere == nil {
+		premiere = fmt.Errorf("failles exploitées (CISA) : %w", err)
+	}
+	if err := s.noterACorriger(ctx, attendues); err != nil && premiere == nil {
 		premiere = err
 	}
 	return premiere
@@ -717,7 +729,7 @@ func arrondiSup(x float64) float64 {
 // clientOSV : https seulement, sans redirection, adresses internes
 // refusées (comme RDAP, revue du 28/11).
 func clientOSV() *http.Client {
-	d := &net.Dialer{Timeout: 10 * time.Second, Control: adresses.Controle(adresses.InterditeServeur, "interne refusée (OSV)")}
+	d := &net.Dialer{Timeout: 10 * time.Second, Control: adresses.Controle(adresses.InterditeServeur, "interne refusée (failles)")}
 	return &http.Client{Timeout: 60 * time.Second,
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSHandshakeTimeout: 10 * time.Second,
 			MaxIdleConns: 4, IdleConnTimeout: time.Minute},
@@ -787,7 +799,7 @@ func (s *Suivi) faire(req *http.Request, v any, max int64) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("OSV : réponse %d", resp.StatusCode)
+		return fmt.Errorf("%s : réponse %d", req.URL.Host, resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, max)).Decode(v)
 }
@@ -839,15 +851,26 @@ func Lire(ctx context.Context, db *sql.DB, cles []Cle) (map[Cle]Correction, erro
 		}
 	}
 	_ = rows.Close()
+	exp, err := lesExploitees(ctx, db)
+	if err != nil {
+		return nil, err
+	}
 	for k, c := range out {
 		for i := range c.Failles {
 			if g, ok := gravites[c.Failles[i].ID]; ok {
 				c.Failles[i].Gravite, c.Failles[i].Score = g.Gravite, g.Score
 			}
 			c.Pire = PlusGrave(c.Pire, c.Failles[i].Gravite)
+			if x, ok := exp[c.Failles[i].CVE]; ok {
+				c.Failles[i].Exploitee, c.Failles[i].Rancon = true, x.Rancon
+				c.Exploites++
+			}
 		}
 		sort.SliceStable(c.Failles, func(a, b int) bool {
 			fa, fb := c.Failles[a], c.Failles[b]
+			if fa.Exploitee != fb.Exploitee {
+				return fa.Exploitee
+			}
 			if rangGravite(fa.Gravite) != rangGravite(fb.Gravite) {
 				return rangGravite(fa.Gravite) > rangGravite(fb.Gravite)
 			}
@@ -867,6 +890,9 @@ type Etat struct {
 	MisesAJour, Failles int
 	Derniere            time.Time
 	Erreur              string
+	// Liste des failles exploitées (SPEC § 344).
+	Exploitees   int
+	ExploiteesLe time.Time
 }
 
 // LireEtat : résumé de la table.
@@ -883,13 +909,26 @@ func LireEtat(ctx context.Context, db *sql.DB) (Etat, error) {
 		return e, err
 	}
 	_ = db.QueryRowContext(ctx, `SELECT erreur FROM cve_paquets WHERE erreur != '' ORDER BY verifie_le DESC LIMIT 1`).Scan(&e.Erreur)
+	var lue int64
+	var erreur string
+	if err := db.QueryRowContext(ctx, `SELECT lue_le, erreur, (SELECT count(*) FROM cve_exploitees) FROM cve_liste WHERE id = 1`).
+		Scan(&lue, &erreur, &e.Exploitees); err == nil {
+		if lue > 0 {
+			e.ExploiteesLe = time.Unix(lue, 0)
+		}
+		if e.Erreur == "" && erreur != "" {
+			e.Erreur = "liste des failles exploitées : " + erreur
+		}
+	}
 	return e, nil
 }
 
 // Effacer : tout oublier (réglage décoché).
 func Effacer(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, `DELETE FROM cve_paquets`); err != nil {
-		return err
+	for _, q := range []string{`DELETE FROM cve_paquets`, `DELETE FROM cve_a_corriger`, `DELETE FROM cve_exploitees`, `DELETE FROM cve_liste`} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			return err
+		}
 	}
 	_, err := db.ExecContext(ctx, `DELETE FROM cve_gravites`)
 	return err
