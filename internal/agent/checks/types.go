@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"io"
 	"io/fs"
@@ -39,13 +40,24 @@ func checkHTTP(ctx context.Context, c config.Check, ref refus) resultat {
 		DialContext:     numeroteur(ref).DialContext,                                              // adresses refusées (reseau.go), redirections comprises
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: !verifier, MinVersion: tls.VersionTLS12}} // #nosec G402 -- choix de l'admin (site au certificat maison), la date de fin reste mesurée
 	defer tr.CloseIdleConnections()
-	client := &http.Client{Transport: tr, CheckRedirect: func(_ *http.Request, via []*http.Request) error {
-		if len(via) >= 3 {
+	// Certificat mesuré : celui du site du check, pas du site où mène une
+	// redirection (même règle que les sondes, internal/sondes).
+	var premierTLS *tls.ConnectionState
+	client := &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) == 1 && req.Response != nil {
+			premierTLS = req.Response.TLS
+		}
+		if len(via) > 3 { // via : adresses déjà demandées, la première comprise
 			return errors.New("plus de 3 redirections")
 		}
 		return nil
 	}}
 	r := resultat{valeur: map[string]float64{}}
+	finCertificat := func(chaine []*x509.Certificate) {
+		if len(chaine) > 0 {
+			r.valeur["mirador_check_certificat_fin_timestamp_seconds"] = float64(chaine[0].NotAfter.Unix())
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Cible, nil)
 	if err != nil {
 		return r
@@ -55,14 +67,28 @@ func checkHTTP(ctx context.Context, c config.Check, ref refus) resultat {
 	resp, err := client.Do(req)
 	if err != nil {
 		r.duree = time.Since(debut)
+		// La date de fin reste connue quand le site suivant échoue, ou quand
+		// le certificat est refusé parce qu'il a expiré : sans elle, l'alerte
+		// « certificat bientôt expiré » s'arrêtait le jour de l'expiration
+		// (revue du 25/12, n° 55).
+		var refuse *tls.CertificateVerificationError
+		switch {
+		case premierTLS != nil:
+			finCertificat(premierTLS.PeerCertificates)
+		case errors.As(err, &refuse):
+			finCertificat(refuse.UnverifiedCertificates)
+		}
 		return r
 	}
 	defer resp.Body.Close()
 	corps, _ := io.ReadAll(io.LimitReader(resp.Body, tailleLueHTTP))
 	r.duree = time.Since(debut)
 	r.valeur["mirador_check_http_code"] = float64(resp.StatusCode)
-	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
-		r.valeur["mirador_check_certificat_fin_timestamp_seconds"] = float64(resp.TLS.PeerCertificates[0].NotAfter.Unix())
+	if premierTLS == nil {
+		premierTLS = resp.TLS
+	}
+	if premierTLS != nil {
+		finCertificat(premierTLS.PeerCertificates)
 	}
 	r.ok = resp.StatusCode >= 200 && resp.StatusCode < 400
 	if r.ok && c.Contient != "" {

@@ -32,8 +32,8 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	if !cfg.SansSauvegardes {
 		liste = append(liste, collect.NewSauvegardesWindows(journal))
 	}
-	// Checks des modèles (HTTP, TCP, certificat, fichier…) : ceux qui lisent
-	// /proc (processus) répondent « en erreur » sous Windows.
+	// Checks des modèles : ceux que Windows ne permet pas sont ignorés
+	// (config.TypesCheckImpossibles).
 	if cfg.ChecksActifs && len(cfg.Checks) > 0 {
 		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal, Docker: cfg.Docker}
 		if cfg.Serveur != "" {
