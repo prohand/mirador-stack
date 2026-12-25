@@ -82,3 +82,55 @@ func TestFichiersSensibles(t *testing.T) {
 		t.Errorf("signalé : %+v", x)
 	}
 }
+
+// Tâches et services (SPEC § 366) : premier relevé muet, même si l'agent
+// suivait déjà les fichiers sensibles ; puis ajouté, modifié, supprimé.
+func TestTachesSysteme(t *testing.T) {
+	ctx := context.Background()
+	d := t.TempDir()
+	db, err := base.Ouvrir(filepath.Join(d, "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := base.Migrer(ctx, db, filepath.Join(d, "copies")); err != nil {
+		t.Fatal(err)
+	}
+	const eTac, eLues = `max by (instance, fichier, empreinte) (timestamp(mirador_tache_systeme))`, `max by (instance) (mirador_taches_systeme_lues)`
+	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	tac := func(quand float64, f, emp string) alertes.Echantillon {
+		return ech(quand, "instance", "web1", "fichier", f, "empreinte", emp)
+	}
+	l := fauxLecteur{eBoot: {ech(float64(t0.Add(-48*time.Hour).Unix()), "instance", "web1")}}
+	det := &Detecteur{DB: db, Lecteur: l}
+	n := 0
+	tour := func(voulu ...string) {
+		t.Helper()
+		if err := det.Tour(ctx, t0.Add(time.Duration(n)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		n++
+		cs, _ := ListerType(ctx, db, Tache, t0.Add(-time.Hour), 50)
+		if len(cs) != len(voulu) {
+			t.Fatalf("tour %d : %v, voulu %v", n, cs, voulu)
+		}
+		if len(voulu) > 0 && cs[0].Detail != voulu[0] {
+			t.Fatalf("tour %d : %q, voulu %q", n, cs[0].Detail, voulu[0])
+		}
+	}
+	tour()
+	l[eLues] = []alertes.Echantillon{ech(1, "instance", "web1")}
+	tour() // les fichiers n'ont pas pu être lus : rien de noté
+	l[eTac] = []alertes.Echantillon{tac(1, "/etc/crontab", "aa")}
+	tour()
+	l[eTac] = append(l[eTac], tac(2, "/etc/cron.d/porte", "bb"))
+	const a, b, c = "Tâche ou service ajouté : /etc/cron.d/porte", "Tâche ou service modifié : /etc/crontab", "Tâche ou service supprimé : /etc/cron.d/porte"
+	tour(a)
+	l[eTac] = append(l[eTac], tac(3, "/etc/crontab", "cc"))
+	tour(b, a)
+	l[eTac] = []alertes.Echantillon{tac(4, "/etc/crontab", "cc")}
+	tour(c, b, a)
+	delete(l, eTac) // agent muet : rien n'est « supprimé »
+	delete(l, eLues)
+	tour(c, b, a)
+}

@@ -78,6 +78,7 @@ func TestDemoInterface(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Arreter()
+	mailDemo(t, s)
 	fluxDemo(t, s)
 	ctx, now := context.Background(), time.Now()
 	machines := []string{"srv-test", "pve1", "vps-web", "nas-backup", "vm-docker"}
@@ -382,6 +383,12 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max)
 		VALUES ('ServiceEnEchec', '{"alertname":"ServiceEnEchec","instance":"vps-web","name":"nginx.service","severity":"warning"}', 'warning', 'active', ?, ?, 'Service nginx.service en échec sur vps-web', 1)`,
 		now.Add(-40*time.Minute).UnixMilli(), now.Add(-35*time.Minute).UnixMilli())
+	// Attaques web (SPEC § 382) : la page de l'alerte montre les requêtes.
+	if _, err := s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max)
+		VALUES ('AttaquesWeb', '{"alertname":"AttaquesWeb","instance":"vps-web","adresse":"198.51.100.77","severity":"info"}', 'info', 'active', ?1, ?1, '242 requêtes d''attaque en une heure sur vps-web depuis 198.51.100.77', 242)`,
+		now.Add(-38*time.Minute).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
 	// Panne vue tout de suite par l'agent (SPEC § 98) : nginx de vps-web.
 	var idVps int64
 	_ = s.db.QueryRow(`SELECT id FROM machines WHERE nom = 'vps-web'`).Scan(&idVps)
@@ -710,6 +717,7 @@ func TestDemoInterface(t *testing.T) {
 		}{{"Home Assistant", 0.035 + float64(k%7)/1000}, {"DNS interne", 0.002 + float64(k%3)/1000}} {
 			vals := map[string]float64{"mirador_sonde_succes": 1, "mirador_sonde_duree_secondes": x.duree, "mirador_sonde_lente": 0, "mirador_sonde_code_http": 200}
 			if x.nom == "Home Assistant" {
+				vals["mirador_sonde_tls_ancien"], vals["mirador_sonde_hsts"] = 1, 0
 				vals["mirador_sonde_certificat_fin_timestamp_seconds"] = float64(now.Add(62*24*time.Hour + time.Hour).Unix())
 			}
 			for nom, v := range vals {
@@ -789,12 +797,26 @@ func TestDemoInterface(t *testing.T) {
 	risque := func(inst, nom, risk, detail string) {
 		ajout(inst, "node_docker_container_risk", "name", nom, "project", "", "risk", risk, "detail", detail)
 	}
+	// SPEC § 366 à 370.
+	ajout("vps-web", "mirador_taches_systeme_lues")
+	ajout("vps-web", "mirador_sudo_sans_mot_de_passe", "compte", "debian", "tout", "true", "commandes", "0")
+	ajout("pve1", "mirador_sudo_sans_mot_de_passe", "compte", "debian", "tout", "true", "commandes", "0")
+	ajout("vps-web", "mirador_compte_admin_connexion_timestamp_seconds", "compte", "ancien-prestataire")
+	ajout("vm-docker", "mirador_sudo_sans_mot_de_passe", "compte", "sauvegarde", "tout", "false", "commandes", "2")
+	_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES ('vps-web', ?, 'tache', 'Tâche ou service ajouté : /etc/cron.d/nettoyage')`, now.Add(-5*time.Hour).Unix())
+	_, _ = s.db.Exec(`UPDATE machines SET derniere_ip = '203.0.113.20' WHERE nom = 'vm-docker'`)
+	jour := now.Add(-3 * time.Hour).Unix()
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('ports_internet.adresses', '["203.0.113.7","203.0.113.8"]', ?1, 'admin'), ('ports_internet.resultats', ?2, ?1, 'mirador')`, jour,
+		fmt.Sprintf(`{"203.0.113.7":{"le":%[1]d,"essais":203,"complet":%[1]d,"ports":[{"port":22,"premiere":%[2]d,"derniere":%[1]d},{"port":443,"premiere":%[2]d,"derniere":%[1]d},{"port":3307,"premiere":%[2]d,"derniere":%[1]d},{"port":5432,"premiere":%[1]d,"derniere":%[1]d,"apparu":true},{"port":8006,"premiere":%[2]d,"derniere":%[1]d}]},"203.0.113.8":{"le":%[1]d,"essais":203,"complet":%[1]d}}`, jour, now.Add(-20*24*time.Hour).Unix()))
 	risque("vm-docker", "portainer", "socket", "")
 	risque("vm-docker", "portainer", "port", "9443:9443/tcp")
 	risque("vm-docker", "scrutiny", "capacites", "SYS_ADMIN")
 	risque("vm-docker", "scrutiny", "privilegie", "")
 	risque("vm-docker", "base-nextcloud", "port", "3307:3306/tcp")
 	risque("vps-web", "proxy", "port", "443:443/tcp, 80:80/tcp")
+	for _, x := range []string{"vm-docker", "vps-web", "pve1"} { // le même partout (SPEC § 365)
+		risque(x, "docker-proxy", "socket", "")
+	}
 	for i, c := range [][2]string{{"vm-docker", "Port ouvert : tcp/3307 · toutes les adresses"}, {"pve1", "Port ouvert : tcp/8006 (https) · toutes les adresses"}, {"pve1", "Port fermé : tcp/3128"}} {
 		_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, 'port', ?)`, c[0], now.Add(-time.Duration(i*20+3)*time.Hour).Unix(), c[1])
 	}

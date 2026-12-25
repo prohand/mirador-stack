@@ -200,6 +200,7 @@ type donneesAlerte struct {
 	Chrono    string // alerte de sécurité : chronologie de la machine (SPEC § 352)
 	// LiensWeb : alerte du trafic web : pages déjà filtrées (SPEC § 219.17).
 	LiensWeb   [][2]string // libellé, adresse
+	Requetes   *requetesAlerte
 	Machine    string
 	Etiquettes []etiquette
 	Sourdine   string
@@ -268,6 +269,7 @@ func (c *Console) pageAlerte(q *req) {
 	if q.admin() && d.Machine != "" && slices.ContainsFunc(alertes.ReglesMirador(), func(r alertes.Regle) bool { return r.Nom == a.Regle && r.Groupe == "securite" }) {
 		d.Chrono = lienChrono(d.Machine, "")
 	}
+	d.Requetes = c.requetesDe(q.r.Context(), &a, q.t)
 	if c.traficWebActif() {
 		d.LiensWeb = liensAlerteWeb(q, a.Regle, a.Etiquettes)
 	}

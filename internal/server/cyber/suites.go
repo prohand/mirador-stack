@@ -135,7 +135,7 @@ func Suites(ctx context.Context, db *sql.DB, t time.Time) ([]Suite, error) {
 // etapes : changements sensibles de la machine dans l'heure après l'entrée.
 func etapes(ctx context.Context, db *sql.DB, e Evenement) ([]string, error) {
 	rows, err := db.QueryContext(ctx, `SELECT texte FROM (
-		SELECT le, detail AS texte FROM changements WHERE machine = ?1 AND type IN ('compte', 'droits', 'fichier') AND le BETWEEN ?2 AND ?3
+		SELECT le, detail AS texte FROM changements WHERE machine = ?1 AND type IN ('compte', 'droits', 'fichier', 'tache') AND le BETWEEN ?2 AND ?3
 		UNION ALL
 		SELECT premiere, CASE type WHEN 'sortie' THEN 'Connexion vers une adresse malveillante : ' || adresse ELSE 'Journal de sécurité effacé' END
 			FROM cyber_evenements WHERE machine = ?1 AND type IN ('sortie', 'journal_vide') AND seau >= ?2 - 600 AND premiere BETWEEN ?2 AND ?3)
@@ -179,6 +179,29 @@ func Somme(ctx context.Context, db *sql.DB, typ string, debut time.Time, mini, m
 		if err := rows.Scan(&x.Machine, &x.Adresse, &x.N); err != nil {
 			return nil, err
 		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+// Details : ce qu'une adresse a fait sur une machine, par détail, les plus
+// nombreux d'abord (SPEC § 382).
+func Details(ctx context.Context, db *sql.DB, typ, machine, adresse string, debut, fin time.Time, max int) ([]Evenement, error) {
+	rows, err := db.QueryContext(ctx, `SELECT detail, sum(n), min(premiere), max(derniere) FROM cyber_evenements
+		WHERE type = ? AND machine = ? AND adresse = ? AND seau >= ? AND seau <= ? GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ?`,
+		typ, machine, adresse, debut.Unix(), fin.Unix(), max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Evenement
+	for rows.Next() {
+		x := Evenement{Type: typ, Machine: machine, Adresse: adresse}
+		var p, d int64
+		if err := rows.Scan(&x.Detail, &x.N, &p, &d); err != nil {
+			return nil, err
+		}
+		x.Premier, x.Dernier = time.Unix(p, 0), time.Unix(d, 0)
 		out = append(out, x)
 	}
 	return out, rows.Err()

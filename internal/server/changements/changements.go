@@ -37,10 +37,11 @@ const (
 	Compte  = "compte"  // compte créé ou supprimé, mot de passe changé
 	Droits  = "droits"  // droits d'administration donnés
 	Fichier = "fichier" // fichier sensible modifié
+	Tache   = "tache"   // tâche cron, service systemd… (SPEC § 366)
 )
 
 // Cyber : les types montrés sur la page Cybersécurité.
-var Cyber = []string{Compte, Droits, Fichier}
+var Cyber = []string{Compte, Droits, Fichier, Tache}
 
 // Conservation : 90 jours.
 const Conservation = 90 * 24 * time.Hour
@@ -221,6 +222,7 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 	evs = append(evs, d.paquets(lire, noter, premier, t)...)
 	evs = append(evs, d.ports(lire, noter, t)...)
 	evs = append(evs, d.fichiers(lire, noter, t)...)
+	evs = append(evs, d.taches(lire, noter, t)...)
 	d.mu.Lock()
 	signales := d.attente
 	d.attente = nil
@@ -244,7 +246,14 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier supprimé : " + p[2]}})
 		}
 	}
-	oublier := append(append(d.surplus(maj, vues), fermes...), effaces...)
+	enlevees := d.disparus(vues, "tac|")
+	for _, k := range enlevees { // « tac|machine|chemin »
+		p := strings.SplitN(k, "|", 3)
+		if len(p) == 3 {
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Tache, Detail: "Tâche ou service supprimé : " + p[2]}})
+		}
+	}
+	oublier := append(append(append(d.surplus(maj, vues), fermes...), effaces...), enlevees...)
 	err := d.ecrire(ctx, maj, plafonner(evs, t), disparus, oublier, t)
 	if err != nil {
 		for _, c := range signales { // réessayés au tour suivant
@@ -259,21 +268,7 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 // série se lit encore quelques minutes. Premier envoi d'une machine : noté
 // sans rien signaler.
 func (d *Detecteur) fichiers(lire func(string) []alertes.Echantillon, noter func(string, string) (string, bool), t time.Time) []nouveau {
-	type lu struct {
-		empreinte string
-		t         float64
-	}
-	dernieres := map[string]lu{}
-	for _, e := range lire(`max by (instance, fichier, empreinte) (timestamp(mirador_fichier_sensible))`) {
-		inst, fic, emp := e.Etiquettes.Get("instance"), e.Etiquettes.Get("fichier"), e.Etiquettes.Get("empreinte")
-		if inst == "" || fic == "" || emp == "" {
-			continue
-		}
-		k := "fic|" + inst + "|" + fic
-		if x, ok := dernieres[k]; !ok || e.Valeur > x.t {
-			dernieres[k] = lu{emp, e.Valeur}
-		}
-	}
+	dernieres := empreintes(lire(`max by (instance, fichier, empreinte) (timestamp(mirador_fichier_sensible))`), "fic|")
 	if len(dernieres) == 0 {
 		return nil
 	}
@@ -304,6 +299,63 @@ func (d *Detecteur) fichiers(lire func(string) []alertes.Echantillon, noter func
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier ajouté : " + p[2]}})
 		case dejaVu && avant != x.empreinte:
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier modifié : " + p[2]}})
+		}
+	}
+	return evs
+}
+
+// empreinteLue : empreinte d'un fichier et heure de son envoi.
+type empreinteLue struct {
+	empreinte string
+	t         float64
+}
+
+// empreintes : la dernière de chaque fichier, sous la clé « prefixe
+// machine|chemin ».
+func empreintes(l []alertes.Echantillon, prefixe string) map[string]empreinteLue {
+	out := map[string]empreinteLue{}
+	for _, e := range l {
+		inst, fic, emp := e.Etiquettes.Get("instance"), e.Etiquettes.Get("fichier"), e.Etiquettes.Get("empreinte")
+		if inst == "" || fic == "" || emp == "" {
+			continue
+		}
+		k := prefixe + inst + "|" + fic
+		if x, ok := out[k]; !ok || e.Valeur > x.t {
+			out[k] = empreinteLue{emp, e.Valeur}
+		}
+	}
+	return out
+}
+
+// taches : ce qui se lance tout seul (cron, services systemd…, SPEC § 366).
+// Comme fichiers ; « ajouté » seulement si l'agent de cette machine les
+// suivait déjà au tour d'avant.
+func (d *Detecteur) taches(lire func(string) []alertes.Echantillon, noter func(string, string) (string, bool), t time.Time) (evs []nouveau) {
+	// Les fichiers d'abord : si cette lecture échoue, le premier inventaire
+	// n'est pas noté comme fait (tout serait « ajouté » au tour suivant).
+	vues := empreintes(lire(`max by (instance, fichier, empreinte) (timestamp(mirador_tache_systeme))`), "tac|")
+	if len(vues) == 0 {
+		return nil
+	}
+	suivies := map[string]bool{}
+	for _, e := range lire(`max by (instance) (mirador_taches_systeme_lues)`) {
+		if inst := e.Etiquettes.Get("instance"); inst != "" {
+			suivies[inst] = d.etat["taches|"+inst] == "1"
+			noter("taches|"+inst, "1")
+		}
+	}
+	if len(suivies) == 0 {
+		return nil
+	}
+	for k, x := range vues {
+		p := strings.SplitN(k, "|", 3)
+		_, dejaVu := d.etat[k]
+		avant, _ := noter(k, x.empreinte)
+		switch {
+		case !dejaVu && suivies[p[1]]:
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Tache, Detail: "Tâche ou service ajouté : " + p[2]}})
+		case dejaVu && avant != x.empreinte:
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Tache, Detail: "Tâche ou service modifié : " + p[2]}})
 		}
 	}
 	return evs

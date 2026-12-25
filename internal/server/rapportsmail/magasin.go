@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package rapportsmail
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	Garde = 90 * 24 * time.Hour
+	// En tout : une boîte ouverte à tous ne remplit pas le disque.
+	maxRapports = 20_000
+	maxDisque   = 200 << 20
+)
+
+const schema = `
+CREATE TABLE IF NOT EXISTS rapports(
+	id INTEGER PRIMARY KEY, genre TEXT NOT NULL, organisme TEXT NOT NULL, numero TEXT NOT NULL, domaine TEXT NOT NULL,
+	debut INTEGER NOT NULL, fin INTEGER NOT NULL, politique TEXT NOT NULL DEFAULT '', recu INTEGER NOT NULL,
+	UNIQUE(genre, domaine, organisme, numero));
+CREATE INDEX IF NOT EXISTS rapports_fin ON rapports(fin);
+CREATE TABLE IF NOT EXISTS sources(
+	rapport INTEGER NOT NULL REFERENCES rapports(id) ON DELETE CASCADE, ip TEXT NOT NULL, n INTEGER NOT NULL,
+	dkim INTEGER NOT NULL, spf INTEGER NOT NULL, sort TEXT NOT NULL, de TEXT NOT NULL, signe TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS sources_rapport ON sources(rapport);
+CREATE TABLE IF NOT EXISTS liaisons(
+	rapport INTEGER NOT NULL REFERENCES rapports(id) ON DELETE CASCADE, genre TEXT NOT NULL, mx TEXT NOT NULL,
+	reussies INTEGER NOT NULL, ratees INTEGER NOT NULL, echecs TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS liaisons_rapport ON liaisons(rapport);
+CREATE TABLE IF NOT EXISTS lecture(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
+`
+
+// Garder écrit les rapports de vos domaines. autres : ceux d'un domaine
+// inconnu.
+func (s *Suivi) Garder(ctx context.Context, t time.Time, l []*Rapport) (neufs, autres int, err error) {
+	if len(l) == 0 {
+		return 0, 0, nil
+	}
+	s.ecrit.Lock()
+	defer s.ecrit.Unlock()
+	permis, err := s.domaines(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	plein, err := s.plein(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	var total int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rapports`).Scan(&total); err != nil {
+		return 0, 0, err
+	}
+	for _, r := range l {
+		if !r.nettoyer() || r.Fin > t.Add(48*time.Hour).Unix() || r.Fin < t.Add(-Garde).Unix() || plein || total+neufs >= maxRapports {
+			continue
+		}
+		if !aVous(permis, r.Domaine) {
+			autres++
+			continue
+		}
+		x, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO rapports(genre, organisme, numero, domaine, debut, fin, politique, recu) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			r.Genre, r.Organisme, r.Numero, r.Domaine, r.Debut, r.Fin, r.Politique, t.Unix())
+		if err != nil {
+			return 0, 0, err
+		}
+		if n, _ := x.RowsAffected(); n == 0 {
+			continue
+		}
+		neufs++
+		id, err := x.LastInsertId()
+		if err != nil {
+			return 0, 0, err
+		}
+		for _, y := range r.Sources {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, y.IP, y.N, y.DKIM, y.SPF, y.Sort, y.De, y.Signe); err != nil {
+				return 0, 0, err
+			}
+		}
+		for _, y := range r.Liaisons {
+			b, err := json.Marshal(y.Echecs)
+			if err != nil {
+				return 0, 0, err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO liaisons VALUES (?, ?, ?, ?, ?, ?)`, id, y.Genre, y.MX, y.Reussies, y.Ratees, string(b)); err != nil {
+				return 0, 0, err
+			}
+		}
+	}
+	return neufs, autres, tx.Commit()
+}
+
+// plein : plus de place ; les rapports suivants ne sont pas gardés.
+func (s *Suivi) plein(ctx context.Context) (bool, error) {
+	var pages, vides, taille, n int64
+	err := s.DB.QueryRowContext(ctx, `SELECT (SELECT page_count FROM pragma_page_count), (SELECT freelist_count FROM pragma_freelist_count),
+		(SELECT page_size FROM pragma_page_size), (SELECT count(*) FROM rapports)`).Scan(&pages, &vides, &taille, &n)
+	return (pages-vides)*taille > maxDisque || n >= maxRapports, err
+}
+
+// domaines : les vôtres. N'importe qui peut écrire à cette boîte : un rapport
+// sur un autre domaine est ignoré.
+func (s *Suivi) domaines(ctx context.Context) ([]string, error) {
+	if s.Domaines == nil {
+		return nil, nil
+	}
+	return s.Domaines(ctx)
+}
+
+func aVous(l []string, d string) bool {
+	return slices.ContainsFunc(l, func(x string) bool { return d == x || strings.HasSuffix(d, "."+x) })
+}
+
+func (s *Suivi) purger(ctx context.Context, t time.Time) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM rapports WHERE fin < ?`, t.Add(-Garde).Unix())
+	return err
+}
+
+func (s *Suivi) valeur(ctx context.Context, cle string) (v string, err error) {
+	err = s.DB.QueryRowContext(ctx, `SELECT valeur FROM lecture WHERE cle = ?`, cle).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return v, err
+}
+
+func (s *Suivi) noter(ctx context.Context, cle, v string) error {
+	_, err := s.DB.ExecContext(ctx, `INSERT OR REPLACE INTO lecture(cle, valeur) VALUES (?, ?)`, cle, v)
+	return err
+}
+
+// --- Ce que montre la page -------------------------------------------------------
+
+// Bilan d'un domaine.
+type Bilan struct {
+	Domaine                string
+	Politique              string // la plus récente
+	N, Bons                int    // messages ; ceux qui passent DMARC
+	Rapports               int
+	Organismes             []string
+	Dernier                int64
+	Sources                []Provenance
+	NbSources              int
+	TLSReussies, TLSRatees int
+	RapportsTLS            int
+	EchecsTLS              []EchecTLS
+	PremierRapport         int64
+	VousRatez              bool // une de vos adresses a des messages recalés
+}
+
+// Taux de messages qui passent, en %.
+func (b Bilan) Taux() int {
+	if b.N == 0 {
+		return 0
+	}
+	if b.Bons < b.N {
+		return min(99, b.Bons*100/b.N) // 100 % : vraiment tous
+	}
+	return 100
+}
+
+// Provenance : une adresse, sur la période.
+type Provenance struct {
+	IP                 string
+	N, Bons, DKIM, SPF int
+	Refuses            int // mis de côté ou refusés par le destinataire
+	Signe              string
+	Dernier            int64
+}
+
+// Etat : passe, en partie, ou pas du tout.
+func (p Provenance) Etat() string {
+	switch p.Bons {
+	case p.N:
+		return "ok"
+	case 0:
+		return "erreur"
+	}
+	return "attention"
+}
+
+// Bilans depuis debut, le domaine le plus actif d'abord. sources : par domaine
+// au plus. vous : vos adresses, regardées même au-delà.
+func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int, vous func(ip string) bool) (l []Bilan, err error) {
+	par := map[string]*Bilan{}
+	un := func(d string) *Bilan {
+		if par[d] == nil {
+			par[d] = &Bilan{Domaine: d}
+		}
+		return par[d]
+	}
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var d, g, o, p string
+		var n int
+		var der, prem int64
+		if err := scan(&d, &g, &o, &p, &n, &prem, &der); err != nil {
+			return err
+		}
+		b := un(d)
+		if g == TLS {
+			b.RapportsTLS += n
+			return nil
+		}
+		if b.Rapports += n; der > b.Dernier || b.Politique == "" {
+			b.Dernier, b.Politique = max(der, b.Dernier), cmp.Or(p, b.Politique)
+		}
+		if b.PremierRapport == 0 || prem < b.PremierRapport {
+			b.PremierRapport = prem
+		}
+		if o != "" && !slices.Contains(b.Organismes, o) {
+			b.Organismes = append(b.Organismes, o)
+		}
+		return nil
+	}, `SELECT domaine, genre, organisme, politique, count(*), min(debut), max(fin) FROM rapports WHERE fin >= ? GROUP BY domaine, genre, organisme, politique ORDER BY max(fin) DESC`, debut.Unix())
+	if err != nil {
+		return nil, err
+	}
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var d string
+		var p Provenance
+		if err := scan(&d, &p.IP, &p.N, &p.Bons, &p.DKIM, &p.SPF, &p.Refuses, &p.Signe, &p.Dernier); err != nil {
+			return err
+		}
+		b := un(d)
+		b.N, b.Bons, b.NbSources = b.N+p.N, b.Bons+p.Bons, b.NbSources+1
+		b.VousRatez = b.VousRatez || p.Bons < p.N && vous(p.IP)
+		if len(b.Sources) < sources {
+			b.Sources = append(b.Sources, p)
+		}
+		return nil
+	}, `SELECT r.domaine, x.ip, sum(x.n) AS n, sum(CASE WHEN x.dkim OR x.spf THEN x.n ELSE 0 END), sum(CASE WHEN x.dkim THEN x.n ELSE 0 END), sum(CASE WHEN x.spf THEN x.n ELSE 0 END),
+		sum(CASE WHEN x.sort IN ('quarantine', 'reject') THEN x.n ELSE 0 END), max(x.signe), max(r.fin)
+		FROM rapports r JOIN sources x ON x.rapport = r.id WHERE r.fin >= ? AND r.genre = 'dmarc' GROUP BY r.domaine, x.ip ORDER BY n DESC, x.ip`, debut.Unix())
+	if err != nil {
+		return nil, err
+	}
+	echecs := map[string]map[EchecTLS]int{}
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var d, brut string
+		var ok, ko int
+		if err := scan(&d, &ok, &ko, &brut); err != nil {
+			return err
+		}
+		b := un(d)
+		b.TLSReussies, b.TLSRatees = b.TLSReussies+ok, b.TLSRatees+ko
+		var e []EchecTLS
+		if ko == 0 || json.Unmarshal([]byte(brut), &e) != nil {
+			return nil
+		}
+		if echecs[d] == nil {
+			echecs[d] = map[EchecTLS]int{}
+		}
+		for _, x := range e {
+			echecs[d][EchecTLS{Raison: x.Raison, MX: x.MX}] += x.N
+		}
+		return nil
+	}, `SELECT r.domaine, x.reussies, x.ratees, x.echecs FROM rapports r JOIN liaisons x ON x.rapport = r.id WHERE r.fin >= ? AND r.genre = 'tls'`, debut.Unix())
+	if err != nil {
+		return nil, err
+	}
+	for d, b := range par {
+		for e, n := range echecs[d] {
+			e.N = n
+			b.EchecsTLS = append(b.EchecsTLS, e)
+		}
+		slices.SortFunc(b.EchecsTLS, func(a, b EchecTLS) int {
+			return cmp.Or(b.N-a.N, strings.Compare(a.Raison, b.Raison), strings.Compare(a.MX, b.MX))
+		})
+		b.EchecsTLS = b.EchecsTLS[:min(len(b.EchecsTLS), 20)]
+		l = append(l, *b)
+	}
+	slices.SortFunc(l, func(a, b Bilan) int { return cmp.Or(b.N-a.N, strings.Compare(a.Domaine, b.Domaine)) })
+	return l, nil
+}
+
+// Vide : aucun rapport gardé.
+func (s *Suivi) Vide(ctx context.Context) (bool, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM rapports)`).Scan(&n)
+	return n == 0, err
+}
+
+// RatesDeVosServeurs : messages partis de vos adresses et recalés par DMARC,
+// par domaine, d'après les rapports des trois derniers jours.
+func (s *Suivi) RatesDeVosServeurs(ctx context.Context, t time.Time, adresses []string) (map[string]int, error) {
+	if len(adresses) == 0 {
+		return nil, nil
+	}
+	b, err := json.Marshal(adresses)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var d string
+		var n int
+		if err := scan(&d, &n); err != nil {
+			return err
+		}
+		out[d] = n
+		return nil
+	}, `SELECT r.domaine, sum(x.n) FROM rapports r JOIN sources x ON x.rapport = r.id
+		WHERE r.fin >= ? AND r.genre = 'dmarc' AND NOT x.dkim AND NOT x.spf AND x.ip IN (SELECT value FROM json_each(?)) GROUP BY r.domaine`, t.Add(-72*time.Hour).Unix(), string(b))
+	return out, err
+}
+
+func (s *Suivi) lignes(ctx context.Context, f func(scan func(...any) error) error, question string, args ...any) error {
+	rows, err := s.DB.QueryContext(ctx, question, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := f(rows.Scan); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}

@@ -1,0 +1,4 @@
+{{define "contenu"}}{{$m := .D.Un}}
+<div class="titre-page titre-court"><h1>{{if $m.Sujet}}{{$m.Sujet}}{{else}}{{t "Message"}}{{end}}</h1></div>
+<div class="mail-detail">{{template "mail-detail" .}}</div>
+{{end}}

@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"mirador-stack/internal/server/cyber"
+)
+
+// L'alerte « Attaques web » montre les requêtes de l'adresse (SPEC § 382).
+func TestRequetesAlerte(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "web1", "web2")
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	m := b.h.maintenant()
+	e := &cyber.Evenements{DB: b.c.db, Journal: b.c.journal}
+	noter := func(machine, ip, detail string, n int, il time.Duration) {
+		e.Noter(cyber.Evenement{Type: cyber.WebAttaque, Machine: machine, Adresse: ip, Detail: detail, N: n, Dernier: m.Add(-il)})
+	}
+	alerte := func(ip string) string {
+		r, err := b.c.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le) VALUES ('AttaquesWeb', ?, 'info', 'active', ?, ?)`,
+			fmt.Sprintf(`{"alertname":"AttaquesWeb","instance":"web1","adresse":%q}`, ip), m.Add(-30*time.Minute).UnixMilli(), m.Add(-30*time.Minute).UnixMilli())
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := r.LastInsertId()
+		_, x, _ := b.get(c, fmt.Sprintf("/alerts/%d", id))
+		return x
+	}
+	noter("web1", "198.51.100.9", "fichier · site.example/.env · 404", 30, 50*time.Minute) // avant l'alerte : c'est ce qui l'a déclenchée
+	noter("web1", "198.51.100.9", "fichier · site.example/.env · 404", 12, 5*time.Minute)
+	noter("web1", "198.51.100.9", "sql · site.example/<b> · 403", 7, 5*time.Minute)
+	noter("web1", "198.51.100.9", "connexion · site.example/wp-login.php · 200", 9, 5*time.Minute)
+	noter("web1", "198.51.100.9", "fichier · site.example · 0", 1500, 5*time.Minute)
+	noter("web1", "198.51.100.9", "sql · vieux.example/ · 403", 5, 5*time.Hour)
+	noter("web2", "198.51.100.9", "sql · autre-machine.example/ · 403", 5, 5*time.Minute)
+	noter("web1", "198.51.100.8", "sql · autre-adresse.example/ · 403", 5, 5*time.Minute)
+	e.Ecrire(t.Context(), m)
+	pageContient(t, alerte("198.51.100.9"), []string{"Requêtes de 198.51.100.9", "site.example/.env", `<td class="nombre">42</td>`, "site.example/&lt;b&gt;", "injection SQL",
+		"mot de passe refusé", "réponse inconnue pour 1", "sans la page", "/address?ip=198.51.100.9"}, []string{"vieux.example", "autre-machine", "autre-adresse", "à regarder</span>", "site.example/<b>"})
+	noter("web1", "198.51.100.9", "fichier · site.example/sauvegarde.sql · 200", 1, 5*time.Minute)
+	e.Ecrire(t.Context(), m)
+	pageContient(t, alerte("198.51.100.9"), []string{"à regarder</span>", "la page a répondu"}, []string{"rien n'a répondu"})
+	noter("web1", "198.51.100.20", "sql · site.example/a · 403", 60, 5*time.Minute)
+	e.Ecrire(t.Context(), m)
+	pageContient(t, alerte("198.51.100.20"), []string{"rien n'a répondu"}, []string{"à regarder</span>"})
+	pageContient(t, alerte("203.0.113.50"), []string{"Aucune page gardée"}, nil)
+	pageContient(t, alerte("-"), []string{`id="requetes"`, "Aucune page gardée"}, []string{"/address?ip=-"})
+}

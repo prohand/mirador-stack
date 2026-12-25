@@ -167,12 +167,53 @@ section de cette page.
   `https://www.cisa.gov` en sortie.
   Indicatif : la mise à jour reste à faire.
 
-<a id="unifi"></a>
+<a id="mailcow"></a>
+<a id="messagerie"></a>
+## Messagerie (mailcow, Stalwart)
+
+- **Un ou plusieurs serveurs** (cinq au plus) : Messagerie › Réglages › « Ajouter un autre serveur ». Le choix du
+  serveur est en haut de la page.
+- **mailcow** : Système › Configuration › Accès › API, bloc « Accès en lecture seule ». Écrire l'adresse IP
+  publique du serveur mirador dans les IP autorisées, activer, copier la clé dans mirador.
+- **Stalwart** : deux commandes à copier depuis la page de réglages, l'une pour la clé, l'autre pour recevoir ses
+  événements. Votre serveur web doit laisser passer `/hook/` depuis Stalwart. Il ne garde pas d'historique : les
+  messages arrivent à partir de ce moment.
+- **Clé refusée** : clé bien copiée ? Adresse du serveur mirador autorisée (IPv4 et IPv6 si le serveur a les deux) ?
+- **Messages en double ou sans sujet (mailcow)** : ils n'ont pas de Message-ID. Dans mailcow,
+  `always_add_missing_headers = yes` dans `data/conf/postfix/extra.cf`, puis redémarrer Postfix.
+- **Gardé** : adresses, sujet (mailcow, facultatif), taille, score, réponses ; 7 jours, 30 au plus. Lignes de
+  journal : 7 jours. Jamais le contenu.
+- **Actions** : éteintes au départ. Pour libérer un message, relancer la file, bloquer une adresse ou couper
+  l'envoi d'une boîte : Réglages › Actions, avec une clé d'écriture. Celle de mailcow donne presque tous les
+  droits : ne l'allumer que si besoin. Un code 2FA à chaque fois, tout est noté dans l'audit.
+- **Mot de passe peut-être volé** : plusieurs essais ratés, puis une ouverture réussie depuis un réseau jamais vu.
+  Demander à la personne ; sinon changer le mot de passe et vérifier ses règles de transfert.
+- **Rapports DMARC et TLS** : créer une boîte qui ne sert qu'à ça, l'écrire dans le DNS (`rua=mailto:…`), puis
+  Rapports › « Lire une boîte mail ». Elle est ouverte en lecture seule. Ou envoyer les fichiers à la main.
+- **« Interne »** : d'une de vos boîtes à une autre.
+- **Exporter (CSV)** : les messages avec les filtres choisis, 10 000 au plus.
+- **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
+  par DMARC, serveur muet.
+
 ## Cybersécurité
 
-- **Page** : menu › Cybersécurité (administrateurs), en six onglets. « À traiter » : le plus
+- **Page** : menu › Cybersécurité (administrateurs), en sept onglets. « À traiter » : le plus
   grave d'abord, avec quoi faire.
 - **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
+  « C'est voulu partout » : le même point sur toutes les machines.
+- **Vu d'Internet** : écrire vos adresses publiques ; le serveur essaie leurs ports une fois par
+  jour (TCP). Ne pas bloquer l'adresse du serveur mirador sur ces pare-feu.
+- **Tâches et services** : cron, services systemd posés dans `/etc`, `rc.local`, `ld.so.preload`.
+  Un logiciel installé en pose parfois : alerte pour information.
+- **sudo sans mot de passe** : règles `NOPASSWD`. Seul le nom du compte est envoyé.
+- **HTTPS trop ancien** : sites des sondes qui acceptent encore TLS 1.0 ou 1.1, testés une fois
+  par jour.
+- **Comptes oubliés** : comptes administrateurs sans connexion depuis 90 jours. Pour en bloquer un :
+  `sudo usermod -L -e 1 COMPTE` ; pour revenir : `sudo usermod -U -e "" COMPTE`.
+- **Listes noires** : vos adresses publiques sont cherchées une fois par jour dans six listes du
+  mail. Une liste « qui ne répond pas » : le DNS du serveur est public ou partagé, il en faut un local.
+- **Faux mails (SPF, DKIM, DMARC)** : écrire vos domaines dans « Vu d'Internet ».
+- **HSTS** : ajouter `Strict-Transport-Security: max-age=31536000` une fois tout le site en HTTPS.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
   `sudo`). Il faut que le journal soit envoyé à mirador.
 - **Fichiers sensibles** : clés SSH autorisées, `sudoers`, réglages du serveur SSH. Seule une
@@ -196,7 +237,8 @@ section de cette page.
   C'était vous : « C'est moi » sur l'alerte.
 - **Heure inhabituelle** : jugée après 10 jours de connexions du compte sur la machine.
 - **Attaques web** : il faut que le « Trafic web » soit activé (Réglages › Fonctions) et l'agent
-  à jour. Seul le chemin est envoyé, jamais les paramètres.
+  à jour. Seul le chemin est envoyé, jamais les paramètres. La page de l'alerte montre les pages
+  demandées et la réponse du site ; « à regarder » : une page a répondu.
 - **Adresses malveillantes connues** : à activer dans Réglages › Fonctions. Le serveur télécharge
   des listes publiques une fois par jour ; il n'envoie aucune adresse. À autoriser en sortie :
   `www.spamhaus.org`, `feodotracker.abuse.ch`, `lists.blocklist.de`, `cinsscore.com`,
@@ -220,6 +262,7 @@ section de cette page.
 - Une nouvelle alerte dans un incident clos le rouvre.
 - Clore un incident n'arrête pas l'alerte : si elle dure, elle reste dans la page Alertes.
 
+<a id="unifi"></a>
 ## Collecteur : contrôleur UniFi
 
 - Compte local en **lecture seule** : UniFi › Admins › ajouter, rôle

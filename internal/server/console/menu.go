@@ -77,6 +77,8 @@ var entreesMenu = []entreeMenu{
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Cybersécurité (SPEC § 348) : administrateurs (comptes, clés, adresses).
 	{Cle: "cyber", Href: "/cybersecurity", Icone: "bouclier", Libelle: "Cybersécurité", Court: "Cyber", Admin: true},
+	// Messagerie (SPEC § 375) : administrateurs, si un serveur est réglé.
+	{Cle: "mail", Href: cheminMail, Icone: "courrier", Libelle: "Messagerie", Court: "Mails", Admin: true, Option: "mail"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
 	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 2},
@@ -393,6 +395,8 @@ func (p *Page) optionActive(option string) bool {
 		return p.Explorer
 	case "ipam":
 		return p.Ipam
+	case "mail":
+		return p.Mail
 	case "docker", "bande_passante", "schema", "trafic_web", "sauvegardes": // modules masquables (SPEC § 167, § 214, § 219, § 236.9)
 		return !p.Caches[option]
 	}

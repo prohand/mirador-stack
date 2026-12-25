@@ -51,7 +51,7 @@
 <h3>{{t "Services attendus"}}</h3>
 {{if .Suggeres}}<form method="post" action="/templates" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="action" value="services_ajouter">
 <p>★ {{t "Actifs sur toutes les machines du modèle et sur aucune autre : cocher ceux à attendre."}}</p>
-<ul class="liste-simple">{{range .Suggeres}}<li><label class="case"><input type="checkbox" name="s" value="{{.}}"> <code>{{.}}</code></label></li>{{end}}</ul>
+<ul class="liste-simple">{{range .Suggeres}}<li><label class="case cocher"><input type="checkbox" name="s" value="{{.}}"> <code>{{.}}</code></label></li>{{end}}</ul>
 {{if $.Admin}}{{template "code2fa"}}<button class="secondaire">{{t "Ajouter à la liste"}}</button>{{end}}</form>{{end}}
 <form method="post" action="/templates" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="action" value="services">
 <label>{{t "Services (séparés par des virgules)"}} <input name="services" value="{{range $i, $x := .Services}}{{if $i}}, {{end}}{{$x}}{{end}}" size="60" maxlength="4000" placeholder="{{t "nginx.service, php8.2-fpm.service"}}" {{if not $.Admin}}disabled{{end}}></label>

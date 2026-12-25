@@ -1,0 +1,716 @@
+{
+"events": [
+{
+"id": "17982296501349458",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.spf-from-fail",
+"data": {
+"spanId": 348021641007102976,
+"domain": "mx.example.net",
+"from": "client@example.net",
+"result": {
+"type": "spf.none",
+"data": {}
+},
+"elapsed": 0,
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33442
+}
+},
+{
+"id": "17982296501350428",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.mail-from",
+"data": {
+"spanId": 348021641007102976,
+"from": "client@example.net",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33442
+}
+},
+{
+"id": "17982296501351447",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.rcpt-to",
+"data": {
+"spanId": 348021641007102976,
+"to": "alice@example.org",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33442
+}
+},
+{
+"id": "17982296501352407",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.dmarc-fail",
+"data": {
+"spanId": 348021641007102976,
+"strict": false,
+"domain": "example.net",
+"policy": "none",
+"result": {
+"type": "dmarc.none",
+"data": {}
+},
+"elapsed": 1,
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33442
+}
+},
+{
+"id": "17982296501353364",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "queue.message-queued",
+"data": {
+"spanId": 348021641007102976,
+"queueId": 348021641019656192,
+"from": "client@example.net",
+"to": [
+"alice@example.org"
+],
+"size": 1391,
+"nextRetry": "2026-12-25T20:14:10Z",
+"nextDsn": "2026-12-26T20:14:10Z",
+"expires": "2026-12-28T20:14:10Z",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33442
+}
+},
+{
+"id": "17982296501354267",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "message-ingest.ham",
+"data": {
+"spanId": 348021641093057536,
+"accountId": 2,
+"documentId": 3,
+"id": "maaaaad",
+"mailboxId": [
+0
+],
+"blobId": "b2b1af5e59cc1b48e4b5ff9f9825498be13b23fc9a933b0d40604e4e5ec8a030",
+"changeId": 4,
+"messageId": "1798229650.291391@example.net",
+"size": 1391,
+"elapsed": 0,
+"queueId": 348021641019656192,
+"queueName": "local",
+"from": "client@example.net",
+"to": [
+"alice@example.org"
+],
+"total": 1
+}
+},
+{
+"id": "1798229650135583",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "delivery.dsn-success",
+"data": {
+"spanId": 348021641093057536,
+"to": "alice@example.org",
+"hostname": "localhost",
+"code": 250,
+"details": "OK",
+"queueId": 348021641019656192,
+"queueName": "local",
+"from": "client@example.net",
+"size": 1391,
+"total": 1
+}
+},
+{
+"id": "17982296501356458",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.spf-from-fail",
+"data": {
+"spanId": 348021641095183872,
+"domain": "mx.example.net",
+"from": "pub@example.com",
+"result": {
+"type": "spf.none",
+"data": {}
+},
+"elapsed": 0,
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33452
+}
+},
+{
+"id": "17982296501357428",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.mail-from",
+"data": {
+"spanId": 348021641095183872,
+"from": "pub@example.com",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33452
+}
+},
+{
+"id": "17982296501358447",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.rcpt-to",
+"data": {
+"spanId": 348021641095183872,
+"to": "bruno@example.org",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33452
+}
+},
+{
+"id": "17982296501359407",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.dmarc-fail",
+"data": {
+"spanId": 348021641095183872,
+"strict": false,
+"domain": "example.com",
+"policy": "none",
+"result": {
+"type": "dmarc.none",
+"data": {}
+},
+"elapsed": 1,
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33452
+}
+},
+{
+"id": "17982296501360364",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "queue.message-queued",
+"data": {
+"spanId": 348021641095183872,
+"queueId": 348021641103542784,
+"from": "pub@example.com",
+"to": [
+"bruno@example.org"
+],
+"size": 1480,
+"nextRetry": "2026-12-25T20:14:10Z",
+"nextDsn": "2026-12-26T20:14:10Z",
+"expires": "2026-12-28T20:14:10Z",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33452
+}
+},
+{
+"id": "17982296501361267",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "message-ingest.ham",
+"data": {
+"spanId": 348021641139195392,
+"accountId": 3,
+"documentId": 3,
+"id": "maaaaad",
+"mailboxId": [
+0
+],
+"blobId": "be46462f99ed0b4ac608652a7ab4b62e757a0d15bcd9b9e7f9597bbfccc9e91a",
+"changeId": 3,
+"messageId": "1798229650.3334193@example.com",
+"size": 1480,
+"elapsed": 0,
+"queueId": 348021641103542784,
+"queueName": "local",
+"from": "pub@example.com",
+"to": [
+"bruno@example.org"
+],
+"total": 1
+}
+},
+{
+"id": "1798229650136283",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "delivery.dsn-success",
+"data": {
+"spanId": 348021641139195392,
+"to": "bruno@example.org",
+"hostname": "localhost",
+"code": 250,
+"details": "OK",
+"queueId": 348021641103542784,
+"queueName": "local",
+"from": "pub@example.com",
+"size": 1480,
+"total": 1
+}
+},
+{
+"id": "17982296501363458",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.spf-from-fail",
+"data": {
+"spanId": 348021641141321728,
+"domain": "mx.example.net",
+"from": "pub@example.com",
+"result": {
+"type": "spf.none",
+"data": {}
+},
+"elapsed": 0,
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33464
+}
+},
+{
+"id": "17982296501364428",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.mail-from",
+"data": {
+"spanId": 348021641141321728,
+"from": "pub@example.com",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33464
+}
+},
+{
+"id": "17982296501365433",
+"createdAt": "2026-12-25T20:14:10Z",
+"type": "smtp.mailbox-does-not-exist",
+"data": {
+"spanId": 348021641141321728,
+"to": "personne@example.org",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33464
+}
+},
+{
+"id": "17982296551366458",
+"createdAt": "2026-12-25T20:14:15Z",
+"type": "smtp.spf-from-fail",
+"data": {
+"spanId": 348021651639665152,
+"domain": "mx.example.net",
+"from": "pub@example.com",
+"result": {
+"type": "spf.none",
+"data": {}
+},
+"elapsed": 1,
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33468
+}
+},
+{
+"id": "17982296551367428",
+"createdAt": "2026-12-25T20:14:15Z",
+"type": "smtp.mail-from",
+"data": {
+"spanId": 348021651639665152,
+"from": "pub@example.com",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33468
+}
+},
+{
+"id": "17982296551368451",
+"createdAt": "2026-12-25T20:14:15Z",
+"type": "smtp.relay-not-allowed",
+"data": {
+"spanId": 348021651639665152,
+"to": "quelquun@example.com",
+"listenerId": "smtp",
+"localPort": 25,
+"remoteIp": "203.0.113.50",
+"remotePort": 33468
+}
+},
+{
+"id": "1798229660136932",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "auth.success",
+"data": {
+"accountName": "alice@example.org",
+"accountId": 2,
+"spanId": 348021662148494336,
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52148
+}
+},
+{
+"id": "17982296601370428",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "smtp.mail-from",
+"data": {
+"spanId": 348021662148494336,
+"from": "alice@example.org",
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52148
+}
+},
+{
+"id": "17982296601371447",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "smtp.rcpt-to",
+"data": {
+"spanId": 348021662148494336,
+"to": "bruno@example.org",
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52148
+}
+},
+{
+"id": "17982296601372447",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "smtp.rcpt-to",
+"data": {
+"spanId": 348021662148494336,
+"to": "contact@example.org",
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52148
+}
+},
+{
+"id": "17982296601373365",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "queue.authenticated-message-queued",
+"data": {
+"spanId": 348021662148494336,
+"queueId": 348021662221863936,
+"from": "alice@example.org",
+"to": [
+"bruno@example.org",
+"contact@example.org"
+],
+"size": 165,
+"nextRetry": "2026-12-25T20:14:20Z",
+"nextDsn": "2026-12-26T20:14:20Z",
+"expires": "2026-12-28T20:14:20Z",
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52148
+}
+},
+{
+"id": "17982296601374267",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "message-ingest.ham",
+"data": {
+"spanId": 348021662223962112,
+"accountId": 3,
+"documentId": 4,
+"id": "qaaaaae",
+"mailboxId": [
+0
+],
+"blobId": "731bb0704f5d8843d7a0120681be20c087212fa46379ba5df225d8402e2d007c",
+"changeId": 4,
+"messageId": "1798229660.404744@example.org",
+"size": 1022,
+"elapsed": 0,
+"queueId": 348021662221863936,
+"queueName": "local",
+"from": "alice@example.org",
+"to": [
+"bruno@example.org",
+"contact@example.org"
+],
+"total": 2
+}
+},
+{
+"id": "17982296601375267",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "message-ingest.ham",
+"data": {
+"spanId": 348021662223962112,
+"accountId": 2,
+"documentId": 4,
+"id": "qaaaaae",
+"mailboxId": [
+0
+],
+"blobId": "731bb0704f5d8843d7a0120681be20c087212fa46379ba5df225d8402e2d007c",
+"changeId": 5,
+"messageId": "1798229660.404744@example.org",
+"size": 1022,
+"elapsed": 0,
+"queueId": 348021662221863936,
+"queueName": "local",
+"from": "alice@example.org",
+"to": [
+"bruno@example.org",
+"contact@example.org"
+],
+"total": 2
+}
+},
+{
+"id": "1798229660137683",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "delivery.dsn-success",
+"data": {
+"spanId": 348021662223962112,
+"to": "bruno@example.org",
+"hostname": "localhost",
+"code": 250,
+"details": "OK",
+"queueId": 348021662221863936,
+"queueName": "local",
+"from": "alice@example.org",
+"size": 165,
+"total": 2
+}
+},
+{
+"id": "1798229660137783",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "delivery.dsn-success",
+"data": {
+"spanId": 348021662223962112,
+"to": "contact@example.org",
+"hostname": "localhost",
+"code": 250,
+"details": "OK",
+"queueId": 348021662221863936,
+"queueName": "local",
+"from": "alice@example.org",
+"size": 165,
+"total": 2
+}
+},
+{
+"id": "1798229660137832",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "auth.success",
+"data": {
+"accountName": "alice@example.org",
+"accountId": 2,
+"spanId": 348021662232380928,
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52162
+}
+},
+{
+"id": "17982296601379428",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "smtp.mail-from",
+"data": {
+"spanId": 348021662232380928,
+"from": "alice@example.org",
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52162
+}
+},
+{
+"id": "17982296601380447",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "smtp.rcpt-to",
+"data": {
+"spanId": 348021662232380928,
+"to": "client@dehors.invalid",
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52162
+}
+},
+{
+"id": "17982296601381365",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "queue.authenticated-message-queued",
+"data": {
+"spanId": 348021662232380928,
+"queueId": 348021662299459072,
+"from": "alice@example.org",
+"to": [
+"client@dehors.invalid"
+],
+"size": 174,
+"nextRetry": "2026-12-25T20:14:20Z",
+"nextDsn": "2026-12-26T20:14:20Z",
+"expires": "2026-12-28T20:14:20Z",
+"listenerId": "submissions",
+"localPort": 465,
+"remoteIp": "203.0.113.50",
+"remotePort": 52162
+}
+},
+{
+"id": "1798229660138282",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "delivery.dsn-perm-fail",
+"data": {
+"spanId": 348021662303654400,
+"to": "client@dehors.invalid",
+"hostname": "dehors.invalid",
+"details": "DNS lookup failed: no MX record found.",
+"total": 0,
+"queueId": 348021662299459072,
+"queueName": "remote",
+"from": "alice@example.org",
+"size": 174
+}
+},
+{
+"id": "17982296601383363",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "queue.dsn-queued",
+"data": {
+"spanId": 348021662303654400,
+"queueId": 348021662303653888,
+"from": "<>",
+"to": [
+"alice@example.org"
+],
+"size": 3184,
+"nextRetry": "2026-12-25T20:14:20Z",
+"nextDsn": "2026-12-26T20:14:20Z",
+"expires": "2026-12-28T20:14:20Z",
+"queueName": "remote",
+"total": 1
+}
+},
+{
+"id": "17982296601384267",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "message-ingest.ham",
+"data": {
+"spanId": 348021662305752064,
+"accountId": 2,
+"documentId": 5,
+"id": "uaaaaaf",
+"mailboxId": [
+0
+],
+"blobId": "d017145e67ffa8495b34be2e18059c14d20f5f35397b547274beb05be1369f17",
+"changeId": 6,
+"messageId": "18f49859477c2f50.4773436cad0cfa16.db6edd35c3351467@mail.example.org",
+"size": 3184,
+"elapsed": 0,
+"queueId": 348021662303653888,
+"queueName": "local",
+"from": "<>",
+"to": [
+"alice@example.org"
+],
+"total": 1
+}
+},
+{
+"id": "1798229660138583",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "delivery.dsn-success",
+"data": {
+"spanId": 348021662305752064,
+"to": "alice@example.org",
+"hostname": "localhost",
+"code": 250,
+"details": "OK",
+"queueId": 348021662303653888,
+"queueName": "local",
+"from": "<>",
+"size": 3184,
+"total": 1
+}
+},
+{
+"id": "1798229660138630",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "auth.failed",
+"data": {
+"accountName": "alice@example.org",
+"accountId": 2,
+"spanId": 348021662309976064,
+"reason": "Authentication failed",
+"remoteIp": "203.0.113.50",
+"id": "GODE0",
+"listenerId": "imaps",
+"localPort": 993,
+"remotePort": 51058
+}
+},
+{
+"id": "1798229660138730",
+"createdAt": "2026-12-25T20:14:20Z",
+"type": "auth.failed",
+"data": {
+"accountName": "alice@example.org",
+"accountId": 2,
+"spanId": 348021662595189248,
+"reason": "Authentication failed",
+"remoteIp": "203.0.113.50",
+"id": "KEJJ0",
+"listenerId": "imaps",
+"localPort": 993,
+"remotePort": 51064
+}
+},
+{
+"id": "1798229661138830",
+"createdAt": "2026-12-25T20:14:21Z",
+"type": "auth.failed",
+"data": {
+"accountName": "alice@example.org",
+"accountId": 2,
+"spanId": 348021663140449280,
+"reason": "Authentication failed",
+"remoteIp": "203.0.113.50",
+"id": "FHEN0",
+"listenerId": "imaps",
+"localPort": 993,
+"remotePort": 51080
+}
+},
+{
+"id": "1798229661138932",
+"createdAt": "2026-12-25T20:14:21Z",
+"type": "auth.success",
+"data": {
+"accountName": "alice@example.org",
+"accountId": 2,
+"spanId": 348021663771692544,
+"listenerId": "imaps",
+"localPort": 993,
+"remoteIp": "203.0.113.50",
+"remotePort": 51086
+}
+}
+]
+}

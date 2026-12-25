@@ -17,7 +17,7 @@
 <section class="carte"><h2>{{t "Tester le masquage"}}</h2>
 <form method="post" action="/settings/agents/masking" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="portee" value="{{.D.Portee}}">
 <label>{{t "Ligne de log"}} <textarea name="ligne" rows="2" maxlength="4096">{{.D.Ligne}}</textarea></label>
-<fieldset><legend>{{t "Modèles"}}</legend><div class="ligne">{{range .D.Modeles}}<label class="case"><input type="checkbox" name="modeles" value="{{.}}" checked> {{motTechnique .}}</label>{{end}}</div></fieldset>
+<fieldset><legend>{{t "Modèles"}}</legend><div class="ligne">{{range .D.Modeles}}<label class="case cocher"><input type="checkbox" name="modeles" value="{{.}}" checked> {{motTechnique .}}</label>{{end}}</div></fieldset>
 <label>{{t "Expressions personnalisées (une par ligne)"}} <textarea name="perso" rows="2" maxlength="3000"></textarea></label>
 <button>{{t "Tester"}}</button></form>
 {{if .D.Ligne}}<p>{{t "Résultat :"}}</p><pre>{{.D.Masq}}</pre>{{end}}</section>

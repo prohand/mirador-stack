@@ -8,7 +8,7 @@
 {{template "choix-machines" (dict "Nom" "machine" "Ajout" "autres" "Puces" .D.Puces "Raccourcis" true "Un" false "Vide" (t "Aucune machine exclue."))}}
 <small class="aide">{{t "Décocher puis enregistrer pour surveiller de nouveau. Un groupe ou un site entier suit le parc : une machine ajoutée plus tard y est exclue aussi. Hors parc (sonde, équipement) : coller l'étiquette instance."}}</small></fieldset>
 {{with .D.EnAlerte}}<fieldset><legend>{{t "En alerte pour cette règle"}}</legend><div class="cases-sauf">
-{{range .}}<label class="case"><input type="checkbox" name="machine" value="{{.Nom}}"> {{.Texte}} <span class="pastille erreur">{{t "en alerte"}}</span>{{if .HorsParc}} <small class="doux">{{t "hors parc"}}</small>{{end}}</label>{{end}}
+{{range .}}<label class="case cocher"><input type="checkbox" name="machine" value="{{.Nom}}"> {{.Texte}} <span class="pastille erreur">{{t "en alerte"}}</span>{{if .HorsParc}} <small class="doux">{{t "hors parc"}}</small>{{end}}</label>{{end}}
 </div><small class="aide">{{t "Cocher pour exclure."}}</small></fieldset>{{end}}
 <div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>
 </form>

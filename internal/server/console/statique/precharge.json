@@ -8,7 +8,7 @@
           { "not": { "href_matches": [
             "/login*", "/logout*", "/first-admin*", "/setup*", "/account/oidc*",
             "/data/*", "/fragments/*", "/static/*", "/mirador-health*",
-            "/*/live*", "/logs/stream*", "/logs/export*", "/audit.csv*",
+            "/*/live*", "/logs/stream*", "/logs/export*", "/audit.csv*", "/mail.csv*",
             "/*/export*", "/settings/export*", "/settings/backups/download/*",
             "/machines/msi*", "/explorer/data*", "/wall*"
           ] } },

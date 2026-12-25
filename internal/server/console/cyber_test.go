@@ -4,8 +4,11 @@ package console
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -225,6 +228,25 @@ func TestPageCyberSuite(t *testing.T) {
 	b.post(c, "/cybersecurity", url.Values{"csrf": {b.csrf(c, "/cybersecurity")}, "action": {"accepter"}, "cle": {"ssh-root|web1"}, "texte": {"SSH"}})
 	if _, corps, _ := b.get(c, "/fragments/menu"); !strings.Contains(corps, `"cyber":{"n":0`) {
 		t.Error("compteur pas remis à jour : " + corps)
+	}
+	// Chaque « C'est voulu » de la page, avec la clé que la page envoie : la
+	// ligne disparaît (SPEC § 363 : une espace en fin de clé l'en empêchait).
+	cles := func() (l []string) {
+		_, corps, _ := b.get(c, "/cybersecurity")
+		for _, x := range regexp.MustCompile(`name="action" value="accepter"><input type="hidden" name="cle" value="([^"]*)"`).FindAllStringSubmatch(corps, -1) {
+			l = append(l, html.UnescapeString(x[1]))
+		}
+		return l
+	}
+	avant := cles()
+	if !slices.ContainsFunc(avant, func(k string) bool { return strings.HasPrefix(k, "ct|") }) {
+		t.Fatalf("aucun conteneur dans %q", avant)
+	}
+	for _, k := range avant {
+		b.post(c, "/cybersecurity", url.Values{"csrf": {b.csrf(c, "/cybersecurity")}, "action": {"accepter"}, "cle": {k}, "texte": {"essai"}})
+	}
+	if reste := cles(); len(reste) != 0 {
+		t.Errorf("« C'est voulu » sans effet : %q", reste)
 	}
 	if s := b.c.ligneResumeSecurite(t.Context(), m.Add(-7*unJour), m, i18n.FR); s != "" {
 		t.Errorf("rien à dire, et pourtant : %q", s)

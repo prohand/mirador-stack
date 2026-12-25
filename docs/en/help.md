@@ -165,12 +165,52 @@ this page.
   `https://www.cisa.gov`. For information
   only: the update still has to be installed.
 
-<a id="unifi"></a>
+<a id="mailcow"></a>
+<a id="messagerie"></a>
+## Mail (mailcow, Stalwart)
+
+- **One or more servers** (five at most): Mail › Settings › "Add another server". Choose the server at the top of
+  the page.
+- **mailcow**: System › Configuration › Access › API, "Read-Only Access" block. Enter the public IP address of the
+  mirador server in the allowed IPs, activate, copy the key into mirador.
+- **Stalwart**: two commands to copy from the settings page, one for the key, the other to receive its events.
+  Your web server must let `/hook/` through from Stalwart. It keeps no history: messages show up from then on.
+- **Key refused**: is the key copied correctly? Is the mirador server's address allowed (IPv4 and IPv6 if the
+  server has both)?
+- **Duplicate messages or no subject (mailcow)**: they have no Message-ID. In mailcow,
+  `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
+- **Kept**: addresses, subject (mailcow, optional), size, score, replies; 7 days, 30 at most. Log lines: 7 days.
+  Never the content.
+- **Actions**: off by default. To release a message, retry the queue, block an address or cut off sending for a
+  mailbox: Settings › Actions, with a write key. The mailcow one gives nearly all rights: only turn it on if
+  needed. A 2FA code each time, everything is written in the audit log.
+- **Password possibly stolen**: several failed attempts, then a successful sign-in from a network never seen. Ask
+  the person; otherwise change the password and check their forwarding rules.
+- **DMARC and TLS reports**: create a mailbox used only for this, write it in the DNS (`rua=mailto:…`), then
+  Reports › "Read a mailbox". It is opened read-only. Or upload the files by hand.
+- **"Internal"**: from one of your mailboxes to another.
+- **Export (CSV)**: the messages with the chosen filters, 10,000 at most.
+- **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
+  server silent.
+
 ## Cybersecurity
 
-- **Page**: menu › Cybersecurity (administrators), in six tabs. "To handle": most serious
+- **Page**: menu › Cybersecurity (administrators), in seven tabs. "To handle": most serious
   first, with what to do.
 - **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
+  "This is intended everywhere": the same item on all machines.
+- **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
+  (TCP). Do not block the address of the mirador server on these firewalls.
+- **Tasks and services**: cron, systemd services placed in `/etc`, `rc.local`, `ld.so.preload`.
+  Installed software sometimes adds one: alert for information.
+- **sudo without a password**: `NOPASSWD` rules. Only the account name is sent.
+- **Outdated HTTPS**: sites of your probes that still accept TLS 1.0 or 1.1, tested once a day.
+- **Forgotten accounts**: administrator accounts with no login for 90 days. To lock one:
+  `sudo usermod -L -e 1 ACCOUNT`; to undo: `sudo usermod -U -e "" ACCOUNT`.
+- **Blacklists**: your public addresses are looked up once a day in six email lists. A list "that does
+  not answer": the server's DNS is public or shared, a local one is needed.
+- **Fake emails (SPF, DKIM, DMARC)**: enter your domains in "Seen from the Internet".
+- **HSTS**: add `Strict-Transport-Security: max-age=31536000` once the whole site uses HTTPS.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
   `sudo`). The journal must be sent to mirador.
 - **Sensitive files**: authorized SSH keys, `sudoers`, SSH server settings. Only a fingerprint is
@@ -194,7 +234,8 @@ this page.
   "It's me" on the alert.
 - **Unusual hour**: judged after 10 days of logins of the account on the machine.
 - **Web attacks**: "Web traffic" must be enabled (Settings › Features) and the agent up to date.
-  Only the path is sent, never the parameters.
+  Only the path is sent, never the parameters. The alert page lists the requested pages and the
+  site's answer; “to look at” means that a page did answer.
 - **Known malicious addresses**: enable it in Settings › Features. The server downloads public
   lists once a day; it sends no address. Allow outgoing access to: `www.spamhaus.org`,
   `feodotracker.abuse.ch`, `lists.blocklist.de`, `cinsscore.com`, `rules.emergingthreats.net`.
@@ -216,6 +257,7 @@ this page.
 - A new alert in a closed incident reopens it.
 - Closing an incident does not stop the alert: if it lasts, it stays on the Alerts page.
 
+<a id="unifi"></a>
 ## Collector: UniFi controller
 
 - **Read-only** local account: UniFi › Admins › add, role "View Only",

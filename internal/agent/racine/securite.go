@@ -34,6 +34,16 @@ type Securite struct {
 	ClesLues bool `json:"cles_lues"`
 	// SSHD : vide si le serveur SSH n'est pas installé.
 	SSHD map[string]string `json:"sshd,omitempty"`
+	// Taches : empreintes de ce qui se lance tout seul (cron, systemd…,
+	// SPEC § 366). TachesLues : cet assistant les suit (premier relevé : rien
+	// n'est signalé).
+	Taches     []FichierSensible `json:"taches,omitempty"`
+	TachesLues bool              `json:"taches_lues,omitempty"`
+	// SudoSansMdp : comptes et groupes qui deviennent root sans mot de passe
+	// (SPEC § 368).
+	SudoSansMdp []SudoSansMdp `json:"sudo_sans_mdp,omitempty"`
+	// ComptesAdmin : comptes qui peuvent devenir root (SPEC § 371).
+	ComptesAdmin []CompteAdmin `json:"comptes_admin,omitempty"`
 }
 
 const (
@@ -76,6 +86,9 @@ func lireSecurite(racine string) *Securite {
 	noms, err := os.ReadDir(racine + "/root")
 	s.ClesLues = err == nil && len(noms) > 0
 	s.SSHD = reglageSSHD(racine)
+	s.Taches, s.TachesLues = tachesLancees(racine), true
+	s.SudoSansMdp = sudoSansMdp(racine)
+	s.ComptesAdmin = comptesAdmin(racine, s.SudoSansMdp)
 	return s
 }
 

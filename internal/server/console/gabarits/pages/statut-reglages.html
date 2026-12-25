@@ -8,7 +8,7 @@
 {{if .Admin}}<form method="post" action="/settings/status-page" class="pile large form-large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="enregistrer">
 <div class="cons-champs haut"><label class="case"><input type="checkbox" name="actif" value="1"{{if $s.Actif}} checked{{end}}> {{t "Activée"}}</label>
 <label>{{t "Titre"}} <input name="titre" value="{{$s.Titre}}" maxlength="80"></label></div>
-<fieldset><legend>{{t "Applications montrées"}}</legend>{{$ch := $s.Choisies}}{{range $s.Applications}}<label class="case"><input type="checkbox" name="applications" value="{{.}}"{{if index $ch .}} checked{{end}}> {{.}}</label>{{else}}<p class="vide">{{t "Aucune application : les créer d'abord"}} (<a href="/services">{{t "Applications"}}</a>).</p>{{end}}</fieldset>
+<fieldset><legend>{{t "Applications montrées"}}</legend>{{$ch := $s.Choisies}}{{range $s.Applications}}<label class="case cocher"><input type="checkbox" name="applications" value="{{.}}"{{if index $ch .}} checked{{end}}> {{.}}</label>{{else}}<p class="vide">{{t "Aucune application : les créer d'abord"}} (<a href="/services">{{t "Applications"}}</a>).</p>{{end}}</fieldset>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div></form>
 {{if $s.URL}}<form method="post" action="/settings/status-page">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="jeton"><button class="secondaire petit" data-code data-confirmer="{{t "Nouvelle adresse ? L'ancienne ne marchera plus."}}">{{t "Nouvelle adresse"}}</button> <small class="doux">{{t "si l'adresse a trop circulé"}}</small></form>{{end}}{{end}}
 </section>

@@ -417,6 +417,8 @@ func fonctionsFR() template.FuncMap {
 			return m, nil
 		},
 		"liste":     func(v ...string) []string { return v },
+		"enMs":      func(s int64) int64 { return s * 1000 },
+		"dateSec":   func(s int64) string { return time.Unix(s, 0).In(fuseau.Load()).Format("02/01/2006 15:04:05") },
 		"dansListe": func(s string, l []string) bool { return slices.Contains(l, s) },
 		// choixIcone : données du morceau « choix-icone » (éditeur).
 		"choixIcone": func(icone, teinte string, icones, teintes []string) map[string]any {
@@ -1048,6 +1050,7 @@ type Page struct {
 	MenuBas      []lienMenu
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
+	Mail         bool // un serveur de messagerie est réglé (SPEC § 375) : entrée du menu
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
 	// Caches : modules masqués (Réglages › Fonctions, SPEC § 167).
@@ -1110,6 +1113,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	// Thème : celui choisi par l'utilisateur (sélecteur du menu), sinon
 	// celui du serveur (Réglages › Interface) ; « auto » suit le système.
 	p.Chemin = q.r.URL.RequestURI()
+	p.Mail = c.opt.Messagerie != nil && c.opt.Messagerie.Regle()
 	p.ThemeChoix = "auto"
 	if r := c.interfaceCourante.Load(); r != nil {
 		p.ThemeChoix = r.Theme
@@ -1141,7 +1145,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if p.Limite {
 		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
 		// fonctionnement du serveur : rien hors de son périmètre.
-		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer = nil, false, false, false, false
+		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer, p.Mail = nil, false, false, false, false, false
 	}
 	construireMenu(&p, q.u)
 	p.ClassesAccueil = classesAccueil(q.u)

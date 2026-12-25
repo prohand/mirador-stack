@@ -21,7 +21,7 @@ import (
 
 // libellesRegles : règles dont la découpe automatique ne donne pas une
 // phrase naturelle.
-var libellesRegles = map[string]string{
+var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole » est un nom de règle, pas un mot de passe
 	// Cybersécurité (SPEC § 343 à 346).
 	"SshReussiApresEchecs":                 "SSH réussi après des échecs",
 	"FailleExploiteeACorriger":             "Faille déjà exploitée à corriger",
@@ -29,6 +29,17 @@ var libellesRegles = map[string]string{
 	"DroitsAdminDonnes":                    "Droits d'administration donnés",
 	"SudoRefuse":                           "sudo refusé",
 	"FichierSensibleModifie":               "Fichier sensible modifié",
+	"TacheSystemeModifiee":                 "Tâche ou service modifié",
+	"PortInternetNouveau":                  "Nouveau port ouvert sur Internet",
+	"AdresseSurListeNoire":                 "Adresse sur une liste noire",
+	"MailEnvoiInhabituel":                  "Beaucoup de mails envoyés",
+	"MailIllisible":                        "Serveur de messagerie muet",
+	"MailPicEnvoi":                         "Envois de mails inhabituels",
+	"MailMotDePasseVole":                   "Boîte mail peut-être piratée",
+	"MailDNSChange":                        "DNS d'un domaine changé",
+	"MailDMARCEchec":                       "Mails recalés par DMARC",
+	"MailFileAttente":                      "Mails en attente",
+	"MailBoitePleine":                      "Boîte mail presque pleine",
 	"SuiteSuspecte":                        "Suite d'actions suspecte",
 	"SshHeureInhabituelle":                 "SSH à une heure inhabituelle",
 	"SortieSuspecte":                       "Connexion vers une adresse malveillante",

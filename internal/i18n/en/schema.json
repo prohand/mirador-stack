@@ -54,7 +54,7 @@
   "problème": "problem",
   "à regarder": "to check",
   "alerte": "alert",
-  "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls ; décoché, la page est coupée et rien n'est calculé": "Network map page: subnets, hosts, VMs and containers drawn automatically; unchecked, the page is turned off and nothing is computed",
+  "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls ; éteint, la page est coupée et rien n'est calculé": "Network map page: subnets, hosts, VMs and containers drawn automatically; when off, the page is turned off and nothing is computed",
   "Le schéma réseau est désactivé. Un administrateur peut l'activer dans": "The network map is turned off. An administrator can turn it on in",
   "Réglages › Interface › Modules": "Settings › Interface › Modules",
   "%d appareil(s)": "%d device(s)",

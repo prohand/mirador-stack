@@ -214,6 +214,12 @@ type Resultat struct {
 	// réussi). Posé par Tourner ; sert à l'alerte SondeEnEchec (deux de
 	// suite, quel que soit le rythme de la sonde, SPEC § 244).
 	EchecsSuite int
+	// TLSAncien : le site accepte encore TLS 1.0 ou 1.1 (SPEC § 370) ; nil :
+	// pas essayé, ou sans réponse. Posé par Tourner, une fois par jour.
+	TLSAncien *bool
+	// HSTS : le site dit aux navigateurs de rester en HTTPS (SPEC § 374) ;
+	// nil : pas un site HTTPS, ou sans réponse.
+	HSTS *bool
 }
 
 // Options : limites de l'exécutant (le serveur refuse les adresses locales).
@@ -356,9 +362,11 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 	// comparé à la première réponse, sans la suivre ; le certificat est
 	// toujours celui du site sondé (première réponse), pas du site final.
 	var premierTLS *tls.ConnectionState
+	var premier http.Header // du site sondé, pas du site final
+	var premierCode int
 	cl := &http.Client{Transport: tr, Timeout: Delai, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) == 1 && req.Response != nil && req.Response.TLS != nil {
-			premierTLS = req.Response.TLS
+			premierTLS, premier, premierCode = req.Response.TLS, req.Response.Header, req.Response.StatusCode
 		}
 		if s.Code >= 300 && s.Code < 400 {
 			return http.ErrUseLastResponse
@@ -392,6 +400,14 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 	}
 	if etatTLS != nil && len(etatTLS.PeerCertificates) > 0 {
 		r.FinCertificat = etatTLS.PeerCertificates[0].NotAfter
+	}
+	if premier == nil {
+		premier, premierCode = rep.Header, rep.StatusCode
+	}
+	// Page d'erreur : souvent sans l'en-tête (nginx, sans « always »).
+	if req.URL.Scheme == "https" && premierCode < 400 {
+		h := aHSTS(premier.Get("Strict-Transport-Security"))
+		r.HSTS = &h
 	}
 	if s.Code != 0 && rep.StatusCode != s.Code || s.Code == 0 && (rep.StatusCode < 200 || rep.StatusCode >= 400) {
 		// Corps pas lu : la connexion ne sert qu'une fois. Une page d'erreur qui
@@ -658,7 +674,26 @@ func Valeurs(s Sonde, r Resultat) map[string]float64 {
 			v["mirador_sonde_certificat_alerte_jours"] = float64(s.Certificat)
 		}
 	}
+	if r.TLSAncien != nil {
+		v["mirador_sonde_tls_ancien"] = bool01(*r.TLSAncien)
+	}
+	if r.HSTS != nil {
+		v["mirador_sonde_hsts"] = bool01(*r.HSTS)
+	}
 	return v
+}
+
+// aHSTS : « max-age=31536000; includeSubDomains ». max-age=0 retire la
+// protection.
+func aHSTS(v string) bool {
+	for _, m := range strings.Split(v, ";") {
+		cle, x, _ := strings.Cut(strings.TrimSpace(m), "=")
+		if strings.EqualFold(strings.TrimSpace(cle), "max-age") {
+			n, err := strconv.ParseInt(strings.Trim(strings.TrimSpace(x), `"`), 10, 64)
+			return err == nil && n > 0
+		}
+	}
+	return false
 }
 
 func bool01(b bool) float64 {
@@ -700,6 +735,8 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 	attente := decalage(s.Nom, intervalle)
 	echecs := o.Suites.lire(s) // essais ratés de suite (alerte SondeEnEchec, SPEC § 244)
 	var derniereTrace time.Time
+	var tlsAncien *bool
+	var tlsLe time.Time
 	tracer := func() {
 		derniereTrace = time.Now()
 		go func() {
@@ -730,6 +767,7 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 			return
 		}
 		r := Essayer(ctx, s, o)
+		r.TLSAncien = tlsAncien
 		<-places
 		if !r.OK && ctx.Err() != nil {
 			return // essai coupé par l'arrêt : pas de faux échec (relecture du 21/11)
@@ -742,6 +780,14 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		o.Suites.noter(s, echecs, time.Now())
 		r.EchecsSuite = echecs
 		rendre(s, r)
+		// Une fois par jour, après avoir rendu le résultat : un site qui ne
+		// répond pas aux vieilles versions fait attendre. Joint à l'essai suivant.
+		if r.OK && s.Type == HTTP && (tlsLe.IsZero() || time.Since(tlsLe) >= intervalleTLS) {
+			tlsLe = time.Now()
+			if v := accepteTLSAncien(ctx, s, o); v != nil {
+				tlsAncien = v
+			}
+		}
 		// Sonde qui tombe en échec (deux de suite, comme l'alerte) : chemin
 		// réseau tracé en fond, une fois par IntervalleTraces au plus.
 		if echecs == 2 && o.Tracer != nil && time.Since(derniereTrace) >= IntervalleTraces {

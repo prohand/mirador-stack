@@ -3,16 +3,20 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/console"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/portsinternet"
 )
 
 // Branchements des événements de sécurité (SPEC § 352 à 360) : ce que les
@@ -198,5 +202,43 @@ func (s *Serveur) ajoutsCyber(ctx context.Context, t time.Time, ajout func(nom s
 	}
 	for _, d := range s.logAlertes.Depassements(t) {
 		ajout(cyber.MetriqueLogs, float64(d.N), "instance", d.Machine, "nom", d.Regle, "gravite", d.Gravite, "duree", strconv.Itoa(d.Minutes)+" min")
+	}
+}
+
+// portsEnEcoute : ports TCP ouverts sur toutes les adresses d'une machine du
+// parc, essayés en plus de la liste (SPEC § 367).
+func (s *Serveur) portsEnEcoute(ctx context.Context) (out []int) {
+	es, err := alertes.NouveauLecteur(s.met.Requetes(), s.journal).Instant(ctx, `count by (port) (last_over_time(mirador_port_ecoute{adresse="*"}[15m]))`, time.Now())
+	if err != nil {
+		s.journal.Warn("ports vus d'Internet : ports en écoute", "erreur", err)
+	}
+	slices.SortFunc(es, func(a, b alertes.Echantillon) int { // les plus répandus d'abord
+		return cmp.Or(cmp.Compare(b.Valeur, a.Valeur), cmp.Compare(a.Etiquettes.Get("port"), b.Etiquettes.Get("port")))
+	})
+	for _, e := range es {
+		if n, err := strconv.Atoi(e.Etiquettes.Get("port")); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// ajoutsPortsInternet : ports ouverts depuis moins d'un jour, pour l'alerte
+// PortInternetNouveau (SPEC § 367).
+func (s *Serveur) ajoutsPortsInternet(ctx context.Context, t time.Time, ajout func(nom string, v float64, etq ...string)) {
+	m, err := portsinternet.Resultats(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("ports vus d'Internet", "erreur", err)
+	}
+	accepte, err := console.PortsAcceptes(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("ports vus d'Internet : points acceptés", "erreur", err)
+	}
+	for a, r := range m {
+		for _, p := range r.Ouverts() {
+			if p.Nouveau(t) && !accepte(a, p.Port) {
+				ajout(portsinternet.Metrique, 1, "adresse", a, "port", strconv.Itoa(p.Port), "service", portsinternet.ServiceDe(p.Port).Nom)
+			}
+		}
 	}
 }

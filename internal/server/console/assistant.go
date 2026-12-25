@@ -56,14 +56,14 @@ type moduleAffiche struct {
 var modulesAffiches = []moduleAffiche{
 	{Cle: "docker", Titre: "Docker", Aide: "page Conteneurs, état des conteneurs des machines", Defaut: true},
 	{Cle: "bande_passante", Titre: "Bande passante et NetFlow", Aide: "page Bande passante, réception NetFlow par un collecteur"},
-	{Cle: "schema", Titre: "Schéma réseau", Aide: "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls ; décoché, la page est coupée et rien n'est calculé", Defaut: true},
+	{Cle: "schema", Titre: "Schéma réseau", Aide: "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls ; éteint, la page est coupée et rien n'est calculé", Defaut: true},
 	{Cle: "snmp", Titre: "SNMP", Aide: "NAS (Synology…), imprimantes, commutateurs relevés par un collecteur"},
 	{Cle: "unifi", Titre: "UniFi", Aide: "contrôleur Ubiquiti relevé par un collecteur"},
 	{Cle: "leazone", Titre: "Leazone (DHCP)", Aide: "serveur DNS/DHCP Leazone relevé par un collecteur"},
-	{Cle: cleModuleSauvegardes, Titre: "Sauvegardes", Aide: "page Sauvegardes : toutes les sauvegardes, quelle que soit la source, et les machines qui n'en ont pas ; décoché, la page et son compteur sont coupés et les agents Windows ne lisent plus les journaux de Windows Server Backup et de Veeam", Defaut: true},
-	{Cle: cleModuleEcheances, Titre: "Garantie et fin de support", Aide: "fiche de chaque machine et Inventaire : fin de support du système et fin de garantie, rappelées avant la date ; décoché, rien n'est cherché ni montré, les dates saisies sont gardées", Defaut: true},
+	{Cle: cleModuleSauvegardes, Titre: "Sauvegardes", Aide: "page Sauvegardes : toutes les sauvegardes, quelle que soit la source, et les machines qui n'en ont pas ; éteint, la page et son compteur sont coupés et les agents Windows ne lisent plus les journaux de Windows Server Backup et de Veeam", Defaut: true},
+	{Cle: cleModuleEcheances, Titre: "Garantie et fin de support", Aide: "fiche de chaque machine et Inventaire : fin de support du système et fin de garantie, rappelées avant la date ; éteint, rien n'est cherché ni montré, les dates saisies sont gardées", Defaut: true},
 	{Cle: "olvid", Titre: "Olvid", Aide: "messagerie chiffrée pour les notifications"},
-	{Cle: traficweb.CleModule, Titre: "Trafic web", Aide: "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; décoché, les agents ne lisent aucun journal d'accès", AActiver: true},
+	{Cle: traficweb.CleModule, Titre: "Trafic web", Aide: "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; éteint, les agents ne lisent aucun journal d'accès", AActiver: true},
 }
 
 // cleModuleSauvegardes : module « Sauvegardes » (SPEC § 236.9), coché

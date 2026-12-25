@@ -23119,3 +23119,405 @@ toutes les autres entrées.
 - **Coût** : environ 13 Kio de script et de style, gardés en cache par le navigateur ; aucune requête
   ni calcul de plus sur le serveur. **Menaces** : aucune nouvelle ; textes posés en `textContent`,
   adresses des groupes reprises des liens de la page.
+
+## 363. Cybersécurité : « C'est voulu » sans effet sur un conteneur (retour du 25/12) **[Validé le 25/12]**
+
+- **Demande** : « Quand je clique sur c'est voulu ça ne disparaît pas » (Conteneurs avec trop de droits).
+- **Cause** : la clé d'un conteneur dont le dernier droit n'a pas de détail (socket Docker, mode
+  privilégié) finissait par une espace. Le serveur enlève les espaces au bout de ce qu'il reçoit :
+  le point était enregistré, mais sa clé n'était plus celle de la ligne.
+- **Correction** : la clé affichée n'a plus d'espace au bout. **Les clics déjà faits comptent** : ces
+  lignes disparaissent à la mise à jour, sans recliquer.
+- **Test** : la page envoie elle-même la clé de chaque ligne ; toutes doivent disparaître.
+- **Coût** : aucun. **Menaces** : un droit de plus sur le conteneur fait toujours revenir le point.
+
+## 364. Cybersécurité › Adresses : une phrase à la place des barres (retour du 25/12) **[Validé le 25/12]**
+
+- **Demande** : « Les barres bleues ne servent à rien ? »
+- **Constat** : sept barres sans jour ni chiffre, presque égales : rien à en tirer.
+- **Maintenant** : « Paquets bloqués, 7 jours : 535 067 · hier 82 114 (+8 % par rapport aux jours
+  d'avant) ». En orange à partir de +50 %. Pareil pour les connexions SSH ratées.
+- Aujourd'hui n'est pas comparé (jour pas fini) ; les jours d'avant la première mesure non plus.
+- **Coût** : aucun, mêmes lectures qu'avant. **Menaces** : aucune nouvelle.
+
+## 365. Cybersécurité : « C'est voulu partout » (demande du 25/12) **[Validé le 25/12]**
+
+- **Demande** : 48 lignes, dont les mêmes conteneurs sur beaucoup de machines ; « Oui ajoute le
+  bouton ».
+- **En haut du groupe « Conteneurs avec trop de droits »** : une ligne par conteneur présent avec les
+  mêmes droits sur au moins deux machines, le nombre de machines, et le bouton. Le bouton sur chaque
+  ligne reste, pour une seule machine.
+- **Règle** : même nom et **exactement les mêmes droits**, sur toutes les machines, même une nouvelle.
+  Un droit de plus, ou un autre dossier monté, et le conteneur revient dans la liste.
+- **Retour** : « points acceptés » en bas de la page, pastille « toutes les machines », « Remettre ».
+- **Clé trop longue** (plus de 200 octets, rare) : la fin est remplacée par une empreinte. Avant, un
+  droit ajouté au bout pouvait passer inaperçu. Un tel point, déjà accepté, est redemandé une fois.
+- **Coût** : aucun, calcul sur les lignes déjà lues. **Menaces** : un conteneur au même nom et avec
+  les mêmes droits, posé par un intrus, ne serait pas montré ici. Il faut déjà être root sur la
+  machine pour le créer. Administrateurs seulement, écrit dans le journal d'audit.
+
+## 366. Tâches et services ajoutés (demande du 25/12) **[Validé le 25/12]**
+
+- **Demande** : « On peut améliorer d'autres choses du côté cybersécurité ? », puis « Fais tout sauf
+  5 » (§ 366 à 370). Écarté par l'utilisateur : mises à jour automatiques activées ou non.
+- **Constat** : une tâche cron ou un service ajouté est un moyen courant de garder un accès ; rien ne
+  le montrait.
+- **Agent** : l'assistant root calcule aussi l'empreinte des tâches cron (`/etc/crontab`, `cron.d`,
+  `cron.daily`…, crontab de chaque compte), des unités et compléments posés dans
+  `/etc/systemd/system`, de `rc.local` et de `ld.so.preload`.
+- **Serveur** : « Tâche ou service ajouté / modifié / supprimé » dans Changements et la chronologie,
+  alerte `TacheSystemeModifiee` (information : un logiciel installé en pose parfois), et compte dans
+  une suite suspecte (§ 353). Premier relevé après la mise à jour : rien n'est signalé.
+- **Pas suivis** : copies d'éditeur, versions mises de côté par une mise à jour, crontab en cours
+  d'écriture. Un lien vers un fichier hors de `/usr/lib` compte (`systemctl link`).
+- **Limites** : Linux ; 300 fichiers ; les liens vers un service déjà installé (seulement activé), les
+  services des comptes (`~/.config/systemd`) et ceux de `/lib` ne sont pas suivis ; dans les unités
+  écrites par snapd, les chiffres ne comptent pas (numéro de version, réécrit à chaque mise à jour).
+- **Rien à relancer** : l'assistant root se met à jour avec l'agent.
+- **Coût** : tout le relevé de sécurité (§ 346, 347, 366, 368) : 0,4 ms et 100 Ko, toutes les 15 min.
+  Une série par fichier (10 à 40 par machine).
+- **Menaces** : seules des empreintes et des chemins sortent. Dossiers de root, ouverture sûre comme au
+  § 346. Un agent volé peut mentir sur sa machine seulement ; 50 changements par tour au plus.
+- **Tests** : `TestTachesLancees`, `TestTachesSysteme`.
+
+## 367. Ports vus d'Internet (demande du 25/12) **[Validé le 25/12]**
+
+- **Constat** : mirador sait qu'un port écoute, pas s'il est joignable de dehors (pare-feu, box).
+- **Onglet « Vu d'Internet »** : le serveur essaie une fois par jour de se connecter aux adresses
+  publiques données (16 au plus), sur 167 ports connus et ceux que les machines ont en écoute (300 au
+  plus). Chaque port ouvert : service habituel, depuis quand, « à fermer », « à protéger »,
+  « courant » ou « à vérifier ». « Tester maintenant » : une fois par minute au plus.
+- **À traiter** : services dangereux (bases de données, partages, bureau à distance…) en grave, pages
+  d'administration en attention. « C'est voulu » marche aussi ici.
+- **Alerte `PortInternetNouveau`** : port pas ouvert au test d'avant, ouvert maintenant ; ou refermé
+  depuis trois jours au moins, puis rouvert. S'arrête avec « C'est voulu ».
+- **Aucune réponse du tout** : panne de réseau ou tout est filtré ? Le résultat d'avant est gardé et
+  l'essai refait une heure après ; le second silence est cru.
+- **Rien sans réglage** : aucune adresse au départ. Celles des machines sont proposées, jamais
+  ajoutées seules.
+- **Limites** : TCP seulement ; l'adresse du serveur mirador est refusée (vue de lui-même, elle ne
+  passe pas par son pare-feu) ; une adresse qui répond sur plus de la moitié des ports est ignorée
+  (filtre de l'hébergeur).
+- **Coût** : par adresse et par jour, 13 s environ si le pare-feu ne répond pas, 2 ms de calcul,
+  0,3 Mo de mémoire passagère, une vingtaine de Ko de réseau. Rien sur les agents. Résultats :
+  100 octets par port ouvert.
+- **Menaces** :
+  - serveur changé en outil pour examiner les autres : seules les adresses écrites par un
+    administrateur sont essayées, jamais celles annoncées par un agent ; réglage dans l'audit ;
+  - adresses privées et locales refusées à la saisie et à chaque connexion ;
+  - aucune donnée envoyée ni lue ; la réponse d'un service n'est jamais montrée ;
+  - les pare-feu visés voient ces essais : la page dit de ne pas bloquer le serveur.
+- **Tests** : `TestTour`, `TestConnecterRefuse`, `TestValider`, `TestCyberInternet`.
+
+## 368. sudo sans mot de passe (demande du 25/12) **[Validé le 25/12]**
+
+- **Agent** : l'assistant root lit `sudoers` et les fichiers inclus (sans lancer sudo) : règles
+  `NOPASSWD` qui donnent root, et `!authenticate`.
+- **À traiter** : « sudo sans mot de passe » (toutes les commandes), avec « C'est voulu » et « C'est
+  voulu partout ». Quelques commandes seulement : pour information.
+- **Dernière règle qui convient** : comme sudo, une règle « tout, avec mot de passe » écrite après
+  annule la première.
+- **Limites** : Linux ; les alias de commandes et de machines ne sont pas développés ; un compte limité
+  à un autre utilisateur que root n'est pas compté.
+- **Coût** : compris dans celui du § 366 ; une série par compte, 50 au plus.
+- **Menaces** : seuls le nom du compte et le nombre de commandes sortent, jamais les commandes.
+- **Tests** : `TestSudoSansMdp` (27 cas), `FuzzSudoSansMdp`.
+
+## 369. Fin de support et redémarrages sur la page Cybersécurité (demande du 25/12) **[Validé le 25/12]**
+
+- **À traiter** : systèmes dont le support est fini (attention), bientôt fini (information, 90 jours),
+  et machines à redémarrer après une mise à jour. mirador le savait déjà, ailleurs.
+- **Coût** : trois lectures de plus à l'ouverture ; page en 8 ms sur la démonstration.
+- **Menaces** : aucune nouvelle. **Tests** : `TestCyberExpose`.
+
+## 370. HTTPS trop ancien (demande du 25/12) **[Validé le 25/12]**
+
+- **Sondes HTTPS** : une fois par jour, une connexion de plus demande TLS 1.0 ou 1.1, abandonnés depuis
+  2021. Acceptée : le site est dans « À traiter », avec la ligne à changer pour nginx, Apache et
+  HAProxy.
+- **Sondes faites par un collecteur** : après la mise à jour du collecteur.
+- **Après le résultat de la sonde**, jamais avant : un site muet aux vieilles versions ne la retarde pas.
+- **Coût** : une poignée de main par site et par jour, une série par sonde HTTPS.
+- **Menaces** : rien n'est demandé au site, aucune donnée envoyée sur cette connexion ; les adresses
+  interdites aux sondes le restent. La page montre le nom du site, pas le chemin (il peut porter un
+  jeton).
+- **Tests** : `TestTLSAncien`.
+
+## 371. Comptes administrateurs oubliés (demande du 25/12) **[Validé le 25/12]**
+
+- **Agent** : l'assistant root liste les comptes qui peuvent devenir root (groupes `sudo`, `wheel`,
+  `admin`, `docker`, `lxd`, `incus-admin`, règles `NOPASSWD`, uid 0 autre que root) et leur dernière
+  connexion, lue dans `/var/log/lastlog`.
+- **À traiter**, pour information : dernière connexion il y a plus de 90 jours, ou jamais, et pas vu
+  par SSH dans les logs depuis 60 jours. « C'est voulu » et « C'est voulu partout ».
+- **Pas montrés** : compte vu par mirador depuis moins de 30 jours (sauf s'il a une vieille date) ;
+  compte bloqué par une date de fin passée (`usermod -e 1`), lue dans `/etc/shadow`.
+- **Raspberry Pi et autres ARM 64 bits** : fiches de `lastlog` plus longues (296 octets), prises en
+  compte. Fichier plus écrit depuis 60 jours : ignoré.
+- **Debian 13 et suivants** : plus de `lastlog`. Le compte n'est montré que si mirador suit les
+  connexions SSH de la machine depuis 50 jours au moins.
+- **Coût** : compris dans celui du § 366 ; 50 comptes et 50 séries au plus par machine.
+- **Menaces** : seuls le nom du compte et une date sortent, par le canal déjà chiffré et signé. De
+  `/etc/shadow`, seule la date de fin est regardée ; rien n'en sort.
+- **Tests** : `TestComptesAdmin`, `TestCyberExpose`.
+
+## 372. Vos adresses sur une liste noire (demande du 25/12) **[Validé le 25/12]**
+
+- **Une fois par jour**, le serveur cherche par le DNS les adresses de « Vu d'Internet » dans six
+  listes du mail : Spamhaus, SpamCop, PSBL, Mailspike, DroneBL, UCEPROTECT.
+- **Listes déjà téléchargées** (§ 356) : cherchées aussi, pour toutes les machines, sans rien demander.
+- **Fausses réponses écartées** : chaque liste est d'abord essayée avec une adresse toujours listée et
+  une jamais listée. Une liste qui refuse nos questions (courant avec un DNS public) est montrée
+  comme muette, et le résultat d'avant est gardé, une semaine au plus. Adresses de box (« PBL ») : ignorées.
+- **À traiter** en attention, lien vers la page de retrait ; alerte `AdresseSurListeNoire`.
+- **Coût** : 18 questions DNS par jour pour une adresse, moins de 1 Ko gardé.
+- **Menaces** : les listes voient passer l'adresse demandée ; seules celles écrites par un
+  administrateur le sont. Une réponse n'est jamais montrée telle quelle.
+- **Limite** : pas essayé sur les vraies listes (pas de DNS vers l'extérieur pendant le travail) :
+  vérifié avec un faux DNS qui répond comme elles le documentent.
+- **Tests** : `TestListesNoires`, `TestTour`, `TestCyberMails`.
+
+## 373. Faux mails en votre nom : SPF, DKIM, DMARC (demande du 25/12) **[Validé le 25/12]**
+
+- **Une fois par jour**, lecture des lignes TXT des domaines écrits dans « Vu d'Internet » (50 au
+  plus) et de ceux de mailcow. Domaines des sondes : proposés.
+- **SPF** : absent, en double, sans fin (« ~all », « -all »), « +all », plus de 10 recherches.
+  **DMARC** : absent ou « p=none ». **DKIM** : clé comparée à celle de mailcow ; sinon noms courants,
+  et rien n'est affirmé si aucune n'est trouvée.
+- **À traiter** : grave pour « +all » et une clé DKIM différente, attention pour le reste. Un point
+  accepté le reste s'il s'améliore (« SPF, DMARC » devenu « DMARC »).
+- **DNS muet** : la réponse d'avant compte encore une semaine, nouvel essai une heure après.
+- **Coût** : une vingtaine de questions DNS par domaine et par jour.
+- **Menaces** : réponse piégée d'un domaine : longueur, profondeur (10) et temps (15 s) bornés, texte
+  échappé.
+- **Tests** : `TestDomaine` (13 cas), `TestValider`, `TestCyberMails`.
+
+## 374. Sites sans HSTS (demande du 25/12) **[Validé le 25/12]**
+
+- **Sondes HTTPS** : l'en-tête `Strict-Transport-Security` est regardé dans la réponse déjà lue.
+  Pas jugé sur une page d'erreur, ni pour une adresse IP (HSTS n'y vaut pas).
+- **À traiter**, pour information : c'est un choix, à faire quand tout le site marche en HTTPS.
+- **Coût** : une série par sonde HTTPS, aucune connexion de plus. **Menaces** : aucune nouvelle.
+- **Tests** : `TestHSTS`, `TestCyberExpose`.
+
+## 375. Messagerie : serveur mailcow (demande du 25/12) **[Validé le 25/12]**
+
+- **Demande** : une page dans l'esprit de mailcow Logs Viewer (licence MIT). Idée seulement, aucun
+  code repris : l'original est en Python avec PostgreSQL.
+- **Lecture par le serveur**, avec l'API de mailcow et une clé en lecture seule. Rien à installer sur
+  mailcow ; rien n'y est changé tant que les actions (§ 380) sont éteintes.
+- **Page « Messagerie »** (administrateurs, dans le menu une fois réglée) :
+  - Messages, en trois colonnes : filtres avec leur nombre (état, sens, période), liste, message
+    ouvert à côté. Le message : bandeau d'état, destinataires (alias écrit, boîte, dossier
+    d'arrivée, réponse du serveur), lignes de journal, raisons du score. Une seule colonne sous
+    1 200 px : un clic ouvre la page du message ;
+  - export CSV des messages filtrés, 10 000 au plus ;
+  - File d'attente et Quarantaine ;
+  - Protection : comptes qui envoient, adresses refusées à l'entrée, adresses bloquées ;
+  - État : conteneurs, disque, domaines, boîtes et leur remplissage.
+- **Comment** : chaque minute, les lignes de Postfix et les analyses de Rspamd depuis la dernière
+  lecture sont rassemblées par message (numéro de file, puis Message-ID). Le journal de Dovecot
+  donne le dossier d'arrivée : même Message-ID et même boîte.
+- **Même Message-ID deux fois** (transfert, liste de diffusion) : chaque analyse va au message venu de
+  la même adresse. Une analyse lente est attendue deux minutes.
+- **Ligne bizarre** : sautée seule, le reste est lu.
+- **Sens « interne »** : parti d'une de vos boîtes (connexion, ou réseau interne avec un de vos
+  domaines) et tous les destinataires chez vous. Une adresse imitée depuis Internet reste « reçu ».
+- **Lignes de journal** : 7 jours, 300 000 au plus ; avec « sans les sujets », les lignes qui
+  montrent un sujet ne sont pas gardées.
+- **Une seule lecture de la base** pour tous les nombres de la page, au lieu d'une par filtre.
+- **Alertes** : `MailEnvoiInhabituel` (plus de 100 destinataires en une heure pour un compte),
+  `MailIllisible`, `MailFileAttente` (plus de 20 mails bloqués 30 min), `MailBoitePleine` (95 %).
+- **Pourquoi SQLite à part** (`mail-1.db`, un fichier par serveur) : déjà utilisé, aucun programme de plus, hors des
+  sauvegardes de réglages, effacé quand le serveur est retiré.
+- **Coût mesuré** : lecture ordinaire 4 ms et 0,5 Mo de mémoire passagère par minute ; première
+  lecture (8 000 lignes) 0,6 s ; 131 Mo de disque au plafond (200 000 messages et 300 000 lignes).
+  Page en 12 ms avec quelques centaines de messages, 0,3 s avec 200 000, 0,5 s pour une recherche.
+- **Menaces** :
+  - clé volée : chiffrée dans la base, jamais remontrée, jamais dans l'audit ni les logs ; lecture
+    seule, et limitée par mailcow à l'adresse du serveur mirador ;
+  - réglage changé pour faire partir la clé ailleurs : changer l'adresse oblige à ressaisir la clé ;
+    HTTPS vérifié, aucune redirection suivie ;
+  - serveur changé en outil pour joindre le réseau interne : adresses privées refusées ;
+  - mail piégé (sujet, adresse, réponse) : caractères de contrôle et d'inversion retirés, longueurs
+    bornées, texte échappé ; réponse de 32 Mo au plus ;
+  - vie privée : le contenu n'est jamais lu ; sujets facultatifs ; 1 à 30 jours ; administrateurs
+    seulement.
+- **Limites** : mailcow garde environ 10 000 lignes de Postfix : après une longue coupure de mirador, un
+  trou est possible. Un serveur sur une adresse privée n'est pas lu.
+- **Essayé** sur un vrai mailcow 2026-12a installé pour l'occasion, sans données réelles.
+- **Tests** : `TestLirePostfix` (16 lignes), `FuzzLirePostfix`, `FuzzLireDovecot`, `TestLireDovecot`,
+  `TestSuivi`, `TestEchecs`, `TestRelecture` (8 cas), `TestPageMail`, `BenchmarkTour`.
+
+## 376. Apparence « Encre » (demande du 25/12) **[Validé le 25/12]**
+
+- **Huitième apparence**, dans l'allure de mailcow Logs Viewer : blanc et noir teinté de vert, cartes
+  gris clair sans cadre, page active en noir, étiquettes peu arrondies. De jour et de nuit.
+- **Repris** : les couleurs et les formes, réécrites avec nos variables. Aucun code, aucune police à
+  télécharger.
+- **Coût** : 5 Ko de feuille de style. **Menaces** : aucune.
+- **Tests** : `TestApparences`, `TestContrastesApparences` (4,5:1 et 3:1, jour et nuit).
+
+### Relecture du 25/12 (§ 363 à 376)
+
+- Trois relectures séparées, puis corrections : une trentaine de défauts, avec un test pour presque
+  tous. Les règles changées sont écrites dans chaque section ci-dessus. Aussi :
+  - alertes « information » du groupe sécurité : dans un bloc à part, plus comptées dans « À traiter » ;
+  - deux « C'est voulu » en même temps : aucun n'est perdu ;
+  - comparaison d'hier avec les jours d'avant : le premier jour mesuré, incomplet, ne compte plus ;
+  - « Encre » : page active lisible dans le contraste élevé de Windows.
+
+## 377. Interrupteurs, cases à cocher et boutons ronds dessinés par mirador (demandes du 25/12) **[Validé le 25/12]**
+
+- **Avant** : dessinés par le navigateur, différents d'un appareil à l'autre, seule la couleur suivait l'apparence.
+- **Maintenant** : dessinés dans la feuille de style, sans image ni script. 18 px, 22 px au doigt.
+  Coins selon l'apparence : droits en Terminal, presque droits en Éditorial, plus ronds en Boréal et Prune.
+- **Un réglage oui / non devient un interrupteur** (34 × 20 px, 42 × 24 au doigt). La case reste là où l'on coche
+  plusieurs lignes d'une liste, dans les tableaux, et pour « je confirme ». Classe `cocher` dans les gabarits.
+  La position dit l'état, pas seulement la couleur ; pour le clavier et les lecteurs d'écran, rien ne change.
+- États : vide, cochée, « en partie », bloquée, survolée, choisie au clavier.
+- **Contraste** mesuré dans les huit apparences, jour et nuit : signe 5,2:1 au moins, bord vide 3,4:1 au moins,
+  case cochée 3,5:1 au moins.
+- Contraste élevé de Windows : le dessin du système revient. Impression : la case cochée garde son fond.
+- **Coût** : 2 Ko de feuille de style, rien au serveur. **Menaces** : aucune donnée, aucun droit changé.
+
+## 378. Messagerie : arrêter mailcow Logs Viewer, lecture (demande du 25/12) **[Validé le 25/12]**
+
+- **But** : tout avoir dans mirador, et ne plus faire tourner l'autre outil. Idées seulement, aucun code repris.
+- **Filtres** : plusieurs états à la fois, dates choisies.
+- **Boîtes et alias** : reçus, envoyés, pas livrés, dernière connexion, sur 24 h, 7 ou 30 jours. Alias qui ne
+  servent plus. Un clic sur une boîte : d'où elle est ouverte. Limites d'envoi et téléphones (ActiveSync).
+- **Mot de passe peut-être volé** : 3 essais ratés depuis une adresse (ou 10 en tout) dans l'heure, puis une
+  ouverture réussie depuis un réseau jamais vu pour cette boîte. La boîte doit être suivie depuis un jour.
+  Même /24 (/64 en IPv6) : pas un réseau nouveau, un téléphone change souvent d'adresse.
+- **Pic d'envoi** : 30 destinataires dans l'heure et trois fois la plus grosse heure des sept jours d'avant ;
+  il faut deux jours d'historique.
+- **Essais ratés et blocages** : par adresse, 7 jours ; limite d'envoi atteinte.
+- **DNS** : MTA-STS, TLS-RPT, DANE, DNSSEC ; clé DKIM retirée ou en essai ; domaines d'alias. Chaque changement
+  est gardé 30 jours, avant et après. La première lecture ne compte pas comme un changement.
+  Pas de MTA-STS, de TLS-RPT, de DANE ou de DNSSEC : dit « absent (facultatif) », pas une faute.
+- **Mise à jour disponible** : version publiée sur GitHub, une fois par jour. **Résumé de la semaine** : une ligne.
+- **Alertes** : `MailPicEnvoi`, `MailMotDePasseVole` (critique), `MailDNSChange` (information, 24 h).
+- **Coût** : une lecture complète de deux serveurs prend 25 ms et 7 Mo de mémoire passagère ; mémoire gardée
+  stable après 20 lectures ; séries d'alerte 1 ms par minute. Programme du serveur : + 0,8 Mo.
+- **Menaces** :
+  - quelqu'un remplit la liste des essais ratés : 50 000 lignes au plus, les plus vieilles partent ;
+  - fausse alerte pour cacher la vraie : une ligne par boîte et par adresse, 50 au plus ;
+  - fichier MTA-STS d'un autre domaine : HTTPS vérifié, pas de redirection, 64 Ko au plus, adresses
+    internes refusées ;
+  - ces listes montrent les habitudes des personnes : administrateurs seulement, effacées avec le reste.
+- **Tests** : `TestStatistiques`, `TestLivraison`, `TestChangements`, `TestDemander`, `TestAppareilsWebmail`,
+  `TestPageMail`, `TestSeriesMail` (chaque règle trouve sa série).
+
+## 379. Messagerie : Stalwart, seul ou avec mailcow (demande du 25/12) **[Validé le 25/12]**
+
+- **Cinq serveurs au plus**, mailcow ou Stalwart, choisis en haut de la page. Un fichier par serveur.
+- **Stalwart ne garde pas d'historique** : il envoie ses événements à mirador (webhook signé), à l'adresse
+  `/hook/messagerie/N`. L'état, la file, les boîtes, les domaines et les blocages sont lus par son API (JMAP).
+- **Mise en place** : deux commandes `curl` à copier, écrites par mirador. La première crée une clé qui n'a que
+  15 droits de lecture ; la seconde branche les événements. Le mot de passe est demandé par `curl`.
+- **Ce que Stalwart n'a pas** : pas de quarantaine, pas de message retenu, sujet absent, version non dite.
+  Ces blocs ne sont pas montrés.
+- **Un événement reçu deux fois** (Stalwart renvoie en cas de doute) ne compte qu'une fois.
+- **Coût** : un envoi de 12 Ko lu en 0,35 ms et 75 Ko de mémoire passagère.
+- **Menaces** :
+  - n'importe qui joint `/hook/messagerie/` : signature HMAC-SHA256 vérifiée avant toute lecture du contenu,
+    sans dire si le serveur existe ; 8 Mo et 600 envois par minute et par adresse au plus ; une place par adresse,
+    quatre en tout, 10 secondes pour envoyer. Reste possible : plusieurs adresses ensemble peuvent retarder les
+    envois de Stalwart, qui les refait ;
+  - vieil envoi rejoué : plus de trois jours, ignoré ; déjà reçu, ignoré ;
+  - clé de signature : créée par mirador, montrée une fois, gardée chiffrée ; en créer une autre annule l'ancienne.
+- **Essayé** sur un vrai Stalwart 1.3.2 installé pour l'occasion.
+- **Tests** : `TestVraiStalwart`, `TestParc`, `FuzzRecevoir`, `TestPageMailStalwart`.
+
+## 380. Messagerie : actions (demande du 25/12) **[Validé le 25/12]**
+
+- **Éteintes au départ.** À allumer dans Messagerie › Réglages, avec une seconde clé et un code 2FA.
+- **mailcow** : quarantaine (libérer, libérer et apprendre, effacer, effacer et apprendre) ; file (relancer,
+  retenir, ne plus retenir, effacer, tout relancer) ; bloquer ou débloquer une adresse ; couper l'envoi d'une boîte.
+- **Stalwart** : file (relancer, effacer) ; bloquer ou débloquer une adresse. Il ne sait pas couper l'envoi seul.
+- **Chaque clic** : administrateur, code 2FA (ou mode administration), 100 lignes au plus, écrit dans l'audit
+  avec les adresses. Question posée avant ce qui ne se rattrape pas.
+- **Refusé** : bloquer votre propre adresse, celle d'une de vos machines, une adresse interne, ou un réseau plus
+  large que /16 (/32 en IPv6).
+- **Débloquer une adresse bloquée pour toujours dans mailcow** : il faut lui renvoyer toute la liste et ses réglages
+  de blocage. Ils sont relus juste avant ; s'il en manque un, rien n'est changé.
+- **Aucune action automatique** : une erreur bloquerait de vraies personnes. Aucun accès donné à une IA.
+- **Coût** : rien tant qu'on ne clique pas.
+- **Menaces** :
+  - **une clé d'écriture mailcow donne presque tous les droits** (créer des boîtes, changer des mots de passe) :
+    mailcow n'a rien de plus fin. Qui prend la main sur le serveur mirador l'aurait. C'est écrit au-dessus du
+    champ ; la clé est chiffrée, à part de celle de lecture, et s'efface d'un clic ;
+  - Stalwart : clé limitée à 6 droits de plus ;
+  - clic forcé par un autre site : jeton de formulaire ; numéros de message vérifiés avant envoi.
+- **Tests** : `TestAgirMailcow`, `TestAgirStalwart`, `TestReseauABloquer`, `TestPageMail` ; essayé sur les deux
+  vrais serveurs.
+
+## 381. Messagerie : rapports DMARC et TLS (demande du 25/12) **[Validé le 25/12]**
+
+- **Ce que c'est** : chaque jour, Google, Microsoft et d'autres disent qui envoie des mails avec votre nom, et si
+  le chiffrement marche.
+- **Trois sources** : une boîte mail (IMAP), des fichiers envoyés à la main, ou le serveur Stalwart qui les reçoit.
+- **Onglet Rapports** : par domaine, part des mails qui passent, règle en place, qui envoie (« à vous » pour vos
+  machines), et quoi faire ensuite : attendre, corriger, passer à « quarantine » ou à « reject ».
+- **La boîte est ouverte en lecture seule**, chaque heure : rien n'est effacé ni marqué comme lu.
+- **Alerte** `MailDMARCEchec` : vos propres machines envoient des mails qui échouent, sur trois jours.
+- **Gardés 90 jours**, 20 000 au plus, pour vos domaines seulement.
+- **Coût** : 210 rapports = 80 Ko de disque. IMAP écrit ici : aucune dépendance de plus.
+- **Menaces** :
+  - n'importe qui peut écrire à la boîte des rapports : fichier de 10 Mo au plus, 20 Mo en tout une fois
+    décompressé, pièces jointes imbriquées bornées, pas d'entité XML, 5 000 lignes par rapport ; base de 200 Mo au
+    plus, la page le dit quand c'est plein ; un message qui ferait tomber mirador n'est pas relu ;
+  - faux rapport : il ne change que des nombres montrés ; aucune action n'en part ;
+  - mot de passe de la boîte : chiffré, jamais remontré ; changer de serveur oblige à le ressaisir ;
+    conseil : une boîte qui ne sert qu'à ça ;
+  - adresses internes refusées, TLS obligatoire et vérifié.
+- **Tests** : `TestFichier`, `FuzzFichier`, `TestGarder`, `TestBoite` (faux serveur IMAP), `TestRapportsStalwart`,
+  `TestPageRapports`.
+
+## 382. Alerte « Attaques web » : les requêtes faites (demande du 25/12) **[Validé le 25/12]**
+
+- **Avant** : l'alerte disait seulement combien. **Maintenant**, sa page montre un tableau : page demandée, ce que
+  l'attaquant cherche (fichier sensible, injection SQL…), réponse du site en clair, nombre de fois, dernière fois.
+- **Une phrase juge** : « rien n'a répondu », ou « à regarder » si une page a répondu (code 200) ; ces pages sont en
+  tête. Réponse pas connue : la page le dit.
+- **Période** : de l'heure qui précède l'alerte jusqu'à sa fin. 50 lignes, le total est dit.
+- **Deux boutons** : voir l'adresse et la bloquer (administrateur) ; voir ses requêtes dans Trafic web.
+- **Marche sur les alertes déjà là** : ces requêtes étaient déjà gardées 7 jours, sans être montrées.
+- **Ce qui suit « ? » n'est pas gardé** : il peut contenir un mot de passe. Quand un attaquant essaie trop de pages
+  différentes, seul le nombre est gardé pour le reste, et la page le dit.
+- **Coût** : rien de plus sur les agents ni sur le disque ; une lecture à l'ouverture de la page.
+- **Menaces** : ces pages sont écrites par des attaquants : texte échappé, jamais un lien à cliquer.
+- **Test** : `TestRequetesAlerte`.
+
+## 383. Relecture de la messagerie (25/12) **[Validé le 25/12]**
+
+Deux relectures indépendantes des § 378 à 381, avant publication. Tout ce qui suit est corrigé et testé.
+
+- **Pages et actions** :
+  - serveur retiré pendant qu'une page est ouverte : le clic partait sur l'autre serveur ; il est refusé ;
+  - un serveur qui ne répond plus figeait les pages et les alertes des autres pendant son retrait ;
+  - éteindre les actions pendant l'essai d'un réglage : la clé d'écriture revenait ;
+  - l'audit garde toutes les cibles, pas seulement les quatre premières ;
+  - dates à l'envers ou trop anciennes : corrigées, plus oubliées sans rien dire.
+- **Lecture de mailcow** :
+  - mot de passe volé puis utilisé pour envoyer : jamais vu, car les refus étaient lus après la réussite ;
+  - lignes de `postqueue` datées d'un autre fuseau : des messages étaient perdus ;
+  - une ligne qui en imite une autre (numéro de message, nom de compte choisi par un inconnu) ne compte plus ;
+  - un expéditeur qui se fait passer pour la surveillance de mailcow se voit.
+- **Stalwart** : un événement bizarre ne fait plus perdre l'envoi ; un événement renvoyé avec d'autres, ou après un
+  redémarrage, ne compte qu'une fois.
+- **Pic d'envoi** : marche aussi quand les messages ne sont gardés qu'un ou deux jours.
+- **Rapports** :
+  - quelques kilo-octets pouvaient prendre 3,5 Go de mémoire et arrêter mirador ; 47 Mo passagers maintenant ;
+  - rapport arrivé avant que son domaine soit connu : perdu ; la boîte est relue quand un domaine s'ajoute ;
+  - un message refusé par la boîte bloquait tous les suivants ;
+  - le conseil DMARC regarde toutes les adresses, plus seulement les 40 premières ;
+  - rapports un peu mal faits (accents, zéros à la fin, date sans fuseau) : lus.
+- **DNS** : trois faux « DNS changé » en moins ; MTA-STS coupé n'est plus dit en faute ; DMARC en essai (`t=y`,
+  `pct`) et SPF mal écrit sont signalés.
+- **Coût** : un événement de Stalwart ajoute une ligne de 20 octets, gardée trois jours.
+- **Pas vérifié en vrai** : la ligne d'ouverture du webmail SOGo (celui installé ici n'a pas de compte).
+- **Tests** : `TestVolParSMTP`, `TestLignesMalDatees`, `TestLignesImitees`, `TestFausseSurveillance`,
+  `TestEnvoisStalwart`, `TestPicGardeCourte`, `TestServeurLent`, `TestPieges`, `TestRapportsMalFaits`, `TestPlein`,
+  `TestBoite`, `TestFauxChangements`, `TestReglesFaibles`, `TestDatesMail`.

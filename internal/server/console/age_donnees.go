@@ -135,4 +135,4 @@ func (c *Console) muettesAvec(ctx context.Context, metrique string, t time.Time)
 // mesures. Absents : réglages, règles, comptes (rien n'y vieillit).
 var pagesDatees = map[string]bool{"accueil": true, "machines": true, "conteneurs": true, "taches": true, "services": true,
 	"sauvegardes": true, "elements": true, "sondes": true, "alertes": true, "logs": true, "bande-passante": true,
-	"trafic-web": true, "ipam": true, "schema": true, "sante": true}
+	"trafic-web": true, "ipam": true, "schema": true, "sante": true, "mail": true}

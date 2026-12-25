@@ -36,6 +36,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
@@ -43,8 +44,11 @@ import (
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/logalertes"
 	"mirador-stack/internal/server/malveillants"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/portsinternet"
+	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
 	"mirador-stack/internal/server/trafic"
@@ -92,6 +96,14 @@ type Options struct {
 	// alertes sur les logs (SPEC § 354). Peuvent être nil.
 	Malveillants *malveillants.Liste
 	LogAlertes   *logalertes.Suivi
+	// PortsInternet : ports vus d'Internet (SPEC § 367) ; nil : pas de test.
+	PortsInternet *portsinternet.Suivi
+	// DNSPublic : listes noires, SPF, DKIM et DMARC (SPEC § 372 et 373).
+	DNSPublic *dnspublic.Suivi
+	// Messagerie : serveurs mailcow et Stalwart (SPEC § 375 et 379) ; Rapports
+	// DMARC et TLS (§ 381). Peuvent être nil.
+	Messagerie *messagerie.Parc
+	Rapports   *rapportsmail.Suivi
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
@@ -125,15 +137,16 @@ func (c *Console) TLS12Reglage() bool {
 
 // Console : l'interface en marche.
 type Console struct {
-	defis    defisConnexion // défis des connexions par passkey seule
-	opt      Options
-	db       *sql.DB
-	journal  *slog.Logger
-	sessions *auth.Magasin
-	verrous  *auth.Verrous
-	securite atomic.Pointer[Securite]
-	mux      *http.ServeMux
-	pages    *gabarits // français, prêts au démarrage
+	verrouCyber sync.Mutex     // « C'est voulu » : un clic à la fois
+	defis       defisConnexion // défis des connexions par passkey seule
+	opt         Options
+	db          *sql.DB
+	journal     *slog.Logger
+	sessions    *auth.Magasin
+	verrous     *auth.Verrous
+	securite    atomic.Pointer[Securite]
+	mux         *http.ServeMux
+	pages       *gabarits // français, prêts au démarrage
 	// pagesEN : gabarits anglais, préparés au premier besoin (SPEC § 159).
 	pagesEN        *gabarits
 	pagesENUneFois sync.Once
@@ -157,6 +170,10 @@ type Console struct {
 	// webhook (SPEC § 256) ; hooksAudit : refus notés dans l'audit.
 	hooks      limitePing
 	hooksAudit auditRefus
+	// muMail : réglage des serveurs de messagerie ; placesMail : envois de
+	// Stalwart lus en même temps (SPEC § 379).
+	muMail     sync.Mutex
+	placesMail placesMail
 	// hooksOuvertures : alertes ouvertes par webhook (SPEC § 303).
 	hooksOuvertures *ingestion.Limiteur
 	// integ : dernier calcul de fond des intégrations (SPEC § 256).
@@ -445,6 +462,10 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Webhooks entrants (SPEC § 256) : même principe que /ping/, appelés
 	// par des outils hors du réseau (Uptime Kuma, HetrixTools…).
+	if strings.HasPrefix(r.URL.Path, cheminHookMail) { // événements de Stalwart (SPEC § 379)
+		c.servirHookMail(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/hook/") {
 		c.servirHook(w, r)
 		return

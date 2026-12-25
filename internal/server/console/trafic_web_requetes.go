@@ -586,7 +586,7 @@ func liensAlerteWeb(q *req, regle string, e labels.Labels) [][2]string {
 			{q.T("Trafic du site"), lien("/web-traffic", "periode", "1h")}}
 	case "TraficWebSilence":
 		return [][2]string{{q.T("Trafic du site"), lien("/web-traffic", "periode", "24h")}, {q.T("Sources"), "/web-traffic/sources?machine=" + url.QueryEscape(v.Get("machine"))}}
-	case "TraficWebScan":
+	case "TraficWebScan", "AttaquesWeb":
 		a := e.Get("adresse")
 		if a == "" || a == "-" {
 			return [][2]string{{q.T("Voir les requêtes en erreur (4xx)"), lien("/web-traffic/requests", "codes", "4xx")}}

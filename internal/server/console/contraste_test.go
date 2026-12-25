@@ -159,7 +159,7 @@ func TestContrastesApparences(t *testing.T) {
 	css := string(b)
 	clair := blocCSS(t, css, ":root {")
 	sombre := fusion(clair, blocCSS(t, css, `:root[data-theme="sombre"] {`))
-	for _, a := range []string{"ardoise", "sobre", "editorial", "boreal", "terminal", "prune"} {
+	for _, a := range []string{"ardoise", "sobre", "editorial", "boreal", "terminal", "prune", "encre"} {
 		sel := `:root[data-apparence="` + a + `"]`
 		jour := blocCSS(t, css, sel+" {")
 		nuitSysteme := blocCSS(t, css, sel+`:not([data-theme="clair"]) {`)

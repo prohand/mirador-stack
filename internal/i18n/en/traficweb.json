@@ -74,7 +74,7 @@
   "non gardées": "not kept",
   "non suivie": "not read",
   "p95": "p95",
-  "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; décoché, les agents ne lisent aucun journal d'accès": "Web traffic page: requests, errors and response times of nginx, Traefik, Caddy, Apache, HAProxy and Nginx Proxy Manager; unchecked, agents read no access log",
+  "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; éteint, les agents ne lisent aucun journal d'accès": "Web traffic page: requests, errors and response times of nginx, Traefik, Caddy, Apache, HAProxy and Nginx Proxy Manager; when off, agents read no access log",
   "pas le droit de lire : relancer le script d'installation de l'agent avec --trafic-web": "no read access: run the agent install script again with --trafic-web",
   "pointe : %s req/min à %s": "peak: %s req/min at %s",
   "req/min": "req/min",

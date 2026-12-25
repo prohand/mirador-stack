@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/rapportsmail"
+	"mirador-stack/internal/server/secrets"
+)
+
+// mailDemo : un faux mailcow et un faux Stalwart, données inventées (SPEC § 375,
+// 379 à 381).
+func mailDemo(t *testing.T, s *Serveur) {
+	now := time.Now().Unix()
+	r := rand.New(rand.NewPCG(3, 75))
+	type m = map[string]any
+	var postfix, rspamd, file, quarantaine, dovecot []m
+	ligne := func(q int64, f string, a ...any) {
+		postfix = append(postfix, m{"time": q, "program": "postfix/" + programme(f), "priority": "info", "message": fmt.Sprintf(f, a...)})
+	}
+	dossiers := []string{"INBOX", "INBOX/Travail", "INBOX/Factures", "INBOX"}
+	boites := []string{"alice@example.org", "bob@example.org", "contact@example.org", "factures@example.net"}
+	dehors := []string{"marie@example.com", "lettre@boutique.example", "support@fournisseur.example", "no-reply@banque.example"}
+	sujets := []string{"Compte rendu de la réunion de jeudi", "Votre facture de décembre", "Re: devis pour le nouveau serveur", "Confirmation de commande", "Photos des vacances"}
+	pubs := []string{"Vous avez gagné un téléphone", "Votre colis est bloqué, payez 1,99 €", "Dernier rappel avant fermeture de votre compte"}
+	for i := range 420 {
+		q := now - int64(7*24*3600) + int64(i)*1430 + int64(r.IntN(900))
+		qid, id := fmt.Sprintf("4%05XC%03X", r.IntN(1<<20), i), fmt.Sprintf("%d.%d@example.com", q, i)
+		de, vers, compte, sujet, action, score, ip := dehors[r.IntN(4)], boites[r.IntN(4)], "", sujets[r.IntN(5)], "no action", r.Float64()*4-1, fmt.Sprintf("198.51.100.%d", 10+r.IntN(30))
+		sorte := r.IntN(20)
+		switch {
+		case sorte < 6: // envoyé
+			de, vers, compte, ip = boites[min(r.IntN(8), 3)], dehors[r.IntN(4)], "x", "203.0.113.4"
+			compte = de
+			ligne(q, "%s: client=box[%s], sasl_method=PLAIN, sasl_username=%s", qid, ip, compte)
+			if sorte < 2 { // d'une boîte à une autre
+				vers = boites[(slices.Index(boites, de)+1)%4]
+			}
+		case sorte < 9:
+			de, sujet, action, score, ip = fmt.Sprintf("promo%d@spam.example", i), pubs[r.IntN(3)], "reject", 15+r.Float64()*12, fmt.Sprintf("203.0.113.%d", 100+r.IntN(50))
+		case sorte < 11:
+			de, sujet, action, score = "offres@boutique.example", pubs[r.IntN(3)], "add header", 8+r.Float64()*5
+		}
+		if compte == "" {
+			ligne(q, "%s: client=mx.example.com[%s]", qid, ip)
+		}
+		ligne(q, "%s: message-id=<%s>", qid, id)
+		rspamd = append(rspamd, m{"unix_time": q, "score": score, "required_score": 15, "action": action, "ip": ip, "user": compte, "sender_smtp": de, "rcpt_smtp": []string{vers},
+			"subject": sujet, "message-id": id, "size": 2000 + r.IntN(90000), "symbols": m{"BAYES_SPAM": m{"score": score * .4}, "DMARC_POLICY_ALLOW": m{"score": -.5}, "RCVD_IN_DNSBL": m{"score": max(0, score*.3)}}})
+		if action == "reject" {
+			ligne(q+1, "%s: milter-reject: END-OF-MESSAGE from mx.example.com[%s]: 5.7.1 Spam message rejected; from=<%s> to=<%s> proto=ESMTP helo=<mx>", qid, ip, de, vers)
+			quarantaine = append(quarantaine, m{"qid": qid, "subject": sujet, "virus_flag": i % 40 / 39, "score": score, "rcpt": vers, "sender": de, "action": "reject", "created": q})
+			continue
+		}
+		ligne(q+1, "%s: from=<%s>, size=%d, nrcpt=1 (queue active)", qid, de, 2000+r.IntN(90000))
+		switch {
+		case sorte >= 2 && compte != "" && i > 405:
+			raison := "connect to mx.example.com[198.51.100.25]:25: Connection timed out"
+			ligne(q+31, "%s: to=<%s>, relay=none, delay=30, delays=0/0/30/0, dsn=4.4.1, status=deferred (%s)", qid, vers, raison)
+			file = append(file, m{"queue_name": "deferred", "queue_id": qid, "arrival_time": q, "message_size": 4200, "sender": de, "recipients": []string{vers + " (" + raison + ")"}})
+		case sorte >= 2 && compte != "" && i%37 == 0:
+			ligne(q+2, "%s: to=<%s>, relay=mx.example.com[198.51.100.25]:25, delay=1.4, delays=0/0/1/0.4, dsn=5.1.1, status=bounced (host said: 550 5.1.1 User unknown)", qid, vers)
+		case sorte >= 2 && compte != "":
+			ligne(q+2, "%s: to=<%s>, relay=mx.example.com[198.51.100.25]:25, delay=1.4, delays=0/0/1/0.4, dsn=2.0.0, status=sent (250 2.0.0 Ok)", qid, vers)
+		default:
+			boite, origine := vers, ""
+			if vers == "contact@example.org" {
+				boite, origine = "alice@example.org", "orig_to=<contact@example.org>, "
+			}
+			ligne(q+2, "%s: to=<%s>, %srelay=dovecot[fd4d:6d61::11]:24, delay=0.6, delays=0.5/0/0/0.1, dsn=2.0.0, status=sent (250 2.0.0 <%s> Saved)", qid, boite, origine, boite)
+			dossier := dossiers[r.IntN(4)]
+			if action == "add header" {
+				dossier = "Junk"
+			}
+			dovecot = append(dovecot, m{"time": q + 2, "program": "dovecot", "priority": "info", "message": fmt.Sprintf("lmtp(%s)<%d><+Fux%d>: sieve: msgid=<%s>: fileinto action: stored mail into mailbox '%s'", boite, 700+i, i, id, dossier)})
+		}
+		ligne(q+2, "%s: removed", qid)
+	}
+	for i := range 90 {
+		ligne(now-86400+int64(i)*900, "NOQUEUE: reject: RCPT from unknown[203.0.113.%d]: 554 5.7.1 <x@example.org>: Recipient address rejected: Access denied; from=<a@spam.example> to=<x@example.org> proto=ESMTP helo=<x>", 160+r.IntN(6))
+	}
+	// Connexions : habituelles, essais ratés, puis un mot de passe trouvé.
+	dov := func(q int64, f string, a ...any) {
+		dovecot = append(dovecot, m{"time": q, "program": "dovecot", "priority": "info", "message": fmt.Sprintf(f, a...)})
+	}
+	ouvre := func(q int64, u, ip string) {
+		dov(q, "imap-login: Login: user=<%s>, method=PLAIN, rip=%s, lip=172.22.1.250, mpid=%d, TLS, session=<x%d>", u, ip, q%9000, q)
+	}
+	for i := range int64(60) {
+		ouvre(now-6*86400+i*8600, boites[i%2], fmt.Sprintf("198.51.100.%d", 5+i%2))
+	}
+	for i := range int64(140) {
+		dov(now-3*86400+i*1700, "auth: lua(%s,203.0.113.%d): Password mismatch", boites[i%3], 200+i%9)
+	}
+	for i := range int64(6) {
+		dov(now-5400+i*20, "auth: lua(bob@example.org,192.0.2.77,<s%d>): Password mismatch", i)
+	}
+	ouvre(now-5200, "bob@example.org", "192.0.2.77")
+	slices.SortStableFunc(dovecot, func(a, b m) int { return int(a["time"].(int64) - b["time"].(int64)) })
+	var sogo, netfilter []m
+	for i := range int64(20) {
+		sogo = append(sogo, m{"time": now - i*3600, "message": `[61]: 198.51.100.5 "POST /SOGo/Microsoft-Server-ActiveSync?Cmd=Sync&User=alice%40example.org&DeviceId=APPL7F2&DeviceType=iPhone HTTP/1.1" 200 12/0 0.002 - - 0 - 11`})
+		netfilter = append(netfilter, m{"time": now - i*21000, "priority": "crit", "message": fmt.Sprintf("Banning 203.0.113.%d/32 for 30 minutes", 200+i%9)})
+	}
+	slices.SortStableFunc(postfix, func(a, b m) int { return int(a["time"].(int64) - b["time"].(int64)) })
+	slices.Reverse(postfix) // la plus récente d'abord
+	slices.Reverse(rspamd)
+	slices.Reverse(dovecot)
+	conteneurs := m{}
+	for _, n := range []string{"postfix", "dovecot", "rspamd", "clamd", "nginx", "php-fpm", "mysql", "redis", "sogo", "unbound", "netfilter", "acme"} {
+		conteneurs[n+"-mailcow"] = m{"container": n + "-mailcow", "state": "running", "started_at": time.Now().Add(-9 * 24 * time.Hour).Format(time.RFC3339), "image": "ghcr.io/mailcow/" + n + ":2026.11"}
+	}
+	reponses := map[string]any{
+		"status/version": m{"version": "2026-11"}, "logs/sogo": sogo, "logs/netfilter": netfilter,
+		"alias/all":        []m{{"address": "contact@example.org", "goto": "alice@example.org", "active": 1}, {"address": "compta@example.org", "goto": "bob@example.org,alice@example.org", "active": 1}, {"address": "ancien@example.org", "goto": "bob@example.org", "active": 0}},
+		"alias-domain/all": []m{{"alias_domain": "example.com", "target_domain": "example.org", "active": 1}}, "rl-domain/all": m{}, "rl-mbox/all": []m{{"mailbox": "contact@example.org", "value": "50", "frame": "h"}},
+		"mailq/all": file, "quarantine/all": quarantaine, "status/containers": conteneurs,
+		"status/vmail": m{"used": "65G", "total": "105G", "used_percent": "62%"},
+		"fail2ban":     m{"perm_bans": []m{{"network": "203.0.113.128/28"}}, "active_bans": []m{{"network": "203.0.113.161/32", "banned_until": "00h 27m 08s"}}},
+		"mailbox/all": []m{{"username": "alice@example.org", "active": 1, "quota": 5 << 30, "quota_used": 4900 << 20, "messages": 18240, "last_imap_login": now - 300},
+			{"username": "bob@example.org", "active": 1, "quota": 5 << 30, "quota_used": 1200 << 20, "messages": 3120, "last_imap_login": now - 8000},
+			{"username": "contact@example.org", "active": 1, "quota": 0, "quota_used": 310 << 20, "messages": 940, "last_imap_login": 0}},
+		"domain/all":       []m{{"domain_name": "example.org", "active": 1}, {"domain_name": "example.net", "active": 1}},
+		"dkim/example.org": m{"pubkey": "MIIB", "dkim_selector": "dkim"}, "dkim/example.net": m{"pubkey": "MIIC", "dkim_selector": "dkim"},
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chemin := strings.TrimPrefix(r.URL.Path, "/api/v1/get/")
+		if r.Method == http.MethodPost { // actions : tout est accepté, rien ne change
+			_, _ = w.Write([]byte(`[{"type":"success","log":[],"msg":["object_modified","x"]}]`))
+			return
+		}
+		if strings.HasPrefix(chemin, "logs/") {
+			chemin = chemin[:strings.LastIndexByte(chemin, '/')]
+		}
+		var v any
+		switch chemin {
+		case "logs/postfix":
+			v = postfix
+		case "logs/dovecot":
+			v = dovecot
+		case "logs/rspamd-history":
+			v = rspamd
+		default:
+			v = reponses[chemin]
+		}
+		_ = json.NewEncoder(w).Encode(v)
+	}))
+	t.Cleanup(srv.Close)
+	stw := httptest.NewTLSServer(stalwartDemo(t))
+	t.Cleanup(stw.Close)
+	s.mail.HTTP = srv.Client() // même certificat d'essai pour les deux
+	s.mail.Publiee = func(context.Context, string) (string, error) { return "2026-12a", nil }
+	chiffrer := func(usage, cle string) string {
+		x, err := secrets.Chiffrer(s.mail.Cle, usage, cle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	b, _ := json.Marshal([]messagerie.Reglage{
+		{ID: "1", Genre: messagerie.Mailcow, Nom: "mail.example.org", Adresse: srv.URL, Cle: chiffrer(messagerie.UsageCle("1"), "demo"), CleAction: chiffrer(messagerie.UsageAction("1"), "demo-w"), Jours: 30},
+		{ID: "2", Genre: messagerie.Stalwart, Nom: "Stalwart", Adresse: stw.URL, Cle: chiffrer(messagerie.UsageCle("2"), "demo"), Secret: chiffrer(messagerie.UsageSecret("2"), "demo-s"), Jours: 7}})
+	if _, err := s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'demo')`, messagerie.CleReglage, string(b), now); err != nil {
+		t.Fatal(err)
+	}
+	ici := time.Now()
+	if err := s.mail.Tour(t.Context(), ici, true); err != nil {
+		t.Fatal(err)
+	}
+	corps := evenementsDemo(t, ici)
+	if err := s.mail.Un("2").Recevoir(t.Context(), ici, "demo-s", messagerie.Signer("demo-s", corps), corps); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.domaines', '["example.com"]', ?1, 'demo'), ('dns_public.resultats', ?2, ?1, 'mirador')`, now,
+		fmt.Sprintf(`{"edition":2,"le":%[1]d,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
+		"example.org":{"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que sur le serveur"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"},"mta_sts":{"etat":"ok","texte":"en place"},"tls_rpt":{"etat":"attention","texte":"absent : facultatif"},"dane":{"texte":"absent"},"dnssec":{"etat":"ok","texte":"signé"},"changements":[{"le":%[1]d,"quoi":"SPF","avant":"v=spf1 mx ~all","apres":"v=spf1 mx -all"}]},
+		"example.net":{"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"}},
+		"example.com":{"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés"}}}}`, now-3600))
+	rapportsDemo(t, s, ici)
+}
+
+// stalwartDemo répond avec les objets d'un vrai Stalwart 1.3.2 d'essai.
+func stalwartDemo(t *testing.T) http.Handler {
+	b, err := os.ReadFile("messagerie/testdata/stalwart_objets.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var objets map[string]json.RawMessage
+	if err := json.Unmarshal(b, &objets); err != nil {
+		t.Fatal(err)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/account" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"permissions": append(slices.Clone(messagerie.DroitsLecture), messagerie.DroitsAction...), "edition": "community"})
+			return
+		}
+		var q struct {
+			Appels [][]json.RawMessage `json:"methodCalls"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&q)
+		var out [][]any
+		for _, a := range q.Appels {
+			nom := strings.Trim(string(a[0]), `"`)
+			genre, verbe, _ := strings.Cut(strings.TrimPrefix(nom, "x:"), "/")
+			var v any = map[string]any{"ids": []string{"x"}}
+			if verbe == "get" {
+				v = objets[genre]
+			}
+			out = append(out, []any{nom, v, a[2]})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"methodResponses": out})
+	})
+}
+
+// evenementsDemo : ceux du Stalwart d'essai, ramenés à il y a une heure.
+func evenementsDemo(t *testing.T, ici time.Time) []byte {
+	b, err := os.ReadFile("messagerie/testdata/stalwart_evenements.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var e struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal(b, &e); err != nil {
+		t.Fatal(err)
+	}
+	recul := time.Duration(0)
+	for i, x := range e.Events {
+		le, err := time.Parse(time.RFC3339, x["createdAt"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			recul = ici.Add(-time.Hour).Sub(le)
+		}
+		x["createdAt"] = le.Add(recul).UTC().Format(time.RFC3339)
+	}
+	b, _ = json.Marshal(e)
+	return b
+}
+
+// rapportsDemo : trente jours de rapports DMARC et TLS (SPEC § 381).
+func rapportsDemo(t *testing.T, s *Serveur, ici time.Time) {
+	var l []*rapportsmail.Rapport
+	for j := range 30 {
+		debut := ici.Add(-time.Duration(j+1) * 24 * time.Hour).Unix()
+		for i, org := range []string{"google.com", "Enterprise Outlook", "Yahoo"} {
+			for k, dom := range []string{"example.org", "example.net"} {
+				r := &rapportsmail.Rapport{Genre: rapportsmail.DMARC, Organisme: org, Numero: fmt.Sprintf("%d-%d-%d", j, i, k), Domaine: dom, Debut: debut, Fin: debut + 86399, Politique: []string{"none", "quarantine"}[k],
+					Sources: []rapportsmail.Source{{IP: "203.0.113.4", N: 12 + j%5, DKIM: true, SPF: true, Signe: dom, Sort: "none"}}}
+				if j%4 == 0 {
+					r.Sources = append(r.Sources, rapportsmail.Source{IP: fmt.Sprintf("198.51.100.%d", 60+j), N: 3, Sort: []string{"none", "quarantine"}[k]})
+				}
+				if j%3 == 0 && k == 0 {
+					r.Sources = append(r.Sources, rapportsmail.Source{IP: "192.0.2.25", N: 5, SPF: true, Sort: "none"})
+				}
+				l = append(l, r)
+			}
+		}
+		l = append(l, &rapportsmail.Rapport{Genre: rapportsmail.TLS, Organisme: "Google Inc.", Numero: fmt.Sprintf("t%d", j), Domaine: "example.org", Debut: debut, Fin: debut + 86399,
+			Liaisons: []rapportsmail.Liaison{{MX: "mail.example.org", Reussies: 40, Ratees: j / 28, Echecs: []rapportsmail.EchecTLS{{Raison: "certificate-expired", N: j / 28}}}}})
+	}
+	if _, _, err := s.rapports.Garder(t.Context(), ici, l); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// programme de Postfix qui écrit cette ligne.
+func programme(f string) string {
+	switch {
+	case strings.Contains(f, "message-id="), strings.Contains(f, "milter-reject"):
+		return "cleanup"
+	case strings.Contains(f, "from=<%s>, size"), strings.Contains(f, "removed"):
+		return "qmgr"
+	case strings.Contains(f, "relay=dovecot"):
+		return "lmtp"
+	case strings.Contains(f, "to=<"):
+		return "smtp"
+	}
+	return "smtpd"
+}

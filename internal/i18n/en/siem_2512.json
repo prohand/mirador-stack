@@ -66,7 +66,7 @@
   "Liste": "List",
   "Lue": "Read",
   "Lues une fois par jour. Spamhaus DROP et Feodo Tracker servent aussi à l'alerte « Connexion vers une adresse malveillante ».": "Read once a day. Spamhaus DROP and Feodo Tracker are also used by the \"Connection to a malicious address\" alert.",
-  "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; décoché, les listes sont effacées du disque": "public lists of attacking addresses: marked on the Cybersecurity page, and an alert if a machine calls one (outgoing flows); when unticked, the lists are deleted from the disk",
+  "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; éteint, les listes sont effacées du disque": "public lists of attacking addresses: marked on the Cybersecurity page, and an alert if a machine calls one (outgoing flows); when off, the lists are deleted from the disk",
   "télécharge une fois par jour cinq listes chez www.spamhaus.org, feodotracker.abuse.ch, lists.blocklist.de, cinsscore.com et rules.emergingthreats.net ; aucune adresse n'est envoyée": "downloads five lists once a day from www.spamhaus.org, feodotracker.abuse.ch, lists.blocklist.de, cinsscore.com and rules.emergingthreats.net; no address is sent",
   "téléchargement des listes demandé (dans la minute)": "download of the lists requested (within a minute)",
   "recherche vide : choisir d'abord une machine, un niveau ou un mot dans la page Logs": "empty search: first choose a machine, a level or a word on the Logs page",

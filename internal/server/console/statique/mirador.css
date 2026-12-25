@@ -224,7 +224,36 @@ small { color: var(--pale); font-weight: 400; font-size: 12px; }
 input, select, textarea, button { font: inherit; color: inherit; }
 input, select, textarea { padding: .45rem .65rem; min-height: 36px; border: 1px solid var(--bord-saisie); border-radius: 8px; background: var(--champ); color: var(--texte); max-width: 100%; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); } /* flex: none : jamais rétrécie par un texte long */
+/* Cases à cocher et boutons ronds, dessinés ici (SPEC § 377). flex: none :
+   jamais rétrécis par un texte long. Le signe est découpé : il prend la couleur
+   de chaque apparence. */
+input[type="checkbox"], input[type="radio"] { appearance: none; display: inline-grid; place-content: center; flex: none; margin: 0; padding: 0; width: 18px; height: 18px; min-height: 0;
+  border: 1.5px solid var(--bord-saisie); background: var(--champ); cursor: pointer; vertical-align: -4px; transition: background-color .12s, border-color .12s, box-shadow .12s; print-color-adjust: exact; }
+input[type="checkbox"]::before, input[type="radio"]::before { content: ""; width: 12px; height: 12px; background: var(--sur-accent); transform: scale(0); transition: transform .12s ease-out; }
+input[type="checkbox"]::before { clip-path: polygon(12% 48%, 0 61%, 38% 96%, 100% 22%, 87% 10%, 37% 70%); }
+input[type="radio"]::before { clip-path: circle(33%); }
+input[type="checkbox"]:checked, input[type="radio"]:checked, input[type="checkbox"]:indeterminate { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"]:checked::before, input[type="radio"]:checked::before, input[type="checkbox"]:indeterminate::before { transform: scale(1); }
+input[type="checkbox"]:indeterminate::before { clip-path: inset(40% 8%); }
+:is(input[type="checkbox"], input[type="radio"]):enabled:is(:hover, label:hover > *) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+:is(input[type="checkbox"], input[type="radio"]):focus { outline: none; }
+:is(input[type="checkbox"], input[type="radio"]):focus-visible { outline: 2px solid var(--accent-texte); outline-offset: 2px; }
+:is(input[type="checkbox"], input[type="radio"]):disabled { opacity: .5; cursor: not-allowed; }
+:root input[type="checkbox"] { border-radius: var(--rayon-case, 5px); }
+:root:root input[type="radio"] { border-radius: 50%; }
+/* Réglage oui / non : un interrupteur. Une case reste une case dans un tableau
+   et dans une liste où l'on coche des lignes (.cocher). */
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"] { width: 34px; height: 20px; border-radius: var(--rayon-inter, 999px); place-content: center start; padding: 0 2px; }
+:where(label.case:not(.cocher):has(> input[type="checkbox"])) { padding-block: 3px; }
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]::before { width: 13px; height: 13px; clip-path: none; border-radius: var(--rayon-inter, 50%); background: var(--bord-saisie); transform: none; transition: transform .15s ease-out, background-color .12s; }
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:checked::before { background: var(--sur-accent); transform: translateX(14px); }
+:root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:indeterminate::before { background: var(--sur-accent); transform: translateX(7px); }
+:root[data-apparence="terminal"] { --rayon-inter: 0; } :root[data-apparence="editorial"] { --rayon-inter: 3px; } :root[data-apparence="ardoise"] { --rayon-inter: 5px; }
+:root[data-apparence="ardoise"], :root[data-apparence="sobre"] { --rayon-case: 4px; }
+:root[data-apparence="editorial"] { --rayon-case: 2px; }
+:root[data-apparence="prune"], :root[data-apparence="boreal"] { --rayon-case: 6px; }
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"], input[type="radio"], input[type="checkbox"]::before, input[type="radio"]::before, :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]::before { transition: none; } }
+@media (forced-colors: active) { input[type="checkbox"], input[type="radio"] { appearance: auto; } input[type="checkbox"]::before, input[type="radio"]::before { content: none; } :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"] { width: 18px; height: 18px; } }
 /* Petit nombre (ex. « Machines » de l'ajout) : classe et pas style="…",
    refusé par la CSP (SPEC § 182, revue de l'interface du 10/12). */
 input.champ-court { width: 6em; }
@@ -1169,7 +1198,12 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
        boutons d'au moins 44 px ------------------------------------------------------ */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px; min-height: 44px; }
-  input[type="checkbox"], input[type="radio"] { min-height: 0; width: 20px; height: 20px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; width: 22px; height: 22px; }
+  input[type="checkbox"]::before, input[type="radio"]::before { width: 14px; height: 14px; }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"] { width: 42px; height: 24px; }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]::before { width: 17px; height: 17px; }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:checked::before { transform: translateX(18px); }
+  :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]:indeterminate::before { transform: translateX(9px); }
   button, a.bouton, details.colonnes > summary { min-height: 44px; }
   button.lien { min-height: 0; padding: 10px 0; }
   .onglets a, .logs-onglets a, .segment a { column-gap: 5px; }   /* espace avant le compteur, perdu en inline-flex */
@@ -1180,7 +1214,6 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   .themes button, .bascule-aides button { min-height: 40px; }
   a.pastille { padding: 6px 12px; min-height: 36px; }
   button.petit, .bouton.petit, select.petit { min-height: 40px; padding: 0 12px; }
-  label.case input[type="checkbox"], td > input[type="checkbox"] { width: 22px; height: 22px; }
   label.case { min-height: 40px; align-items: center; }
   th[data-tri] button { min-height: 44px; }
 }
@@ -4639,7 +4672,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="ardoise"] .table-chaleur th { background: none; font-weight: 400; }
 :root[data-apparence="ardoise"] .tuile-machine { border-radius: 6px; }
 :root[data-apparence="ardoise"] button, :root[data-apparence="ardoise"] a.bouton { border-radius: 6px; font-weight: 500; }
-:root[data-apparence="ardoise"] input, :root[data-apparence="ardoise"] select, :root[data-apparence="ardoise"] textarea { border-radius: 6px; }
+:root[data-apparence="ardoise"] input:not(:where([type="checkbox"], [type="radio"])), :root[data-apparence="ardoise"] select, :root[data-apparence="ardoise"] textarea { border-radius: 6px; }
 @media (max-width: 899px) {
   :root[data-apparence="ardoise"] main > .titre-page:first-child, :root[data-apparence="ardoise"] main > .fil-ariane:first-child { margin-top: -16px; padding-top: 12px; }
 }
@@ -4747,7 +4780,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 /* Jauges grises tant que tout va bien ; couleur seulement au-dessus du seuil. */
 :root[data-apparence="sobre"] .jauge.ok i, :root[data-apparence="sobre"] .barre-etat i.ok { background: var(--doux); opacity: .55; }
 :root[data-apparence="sobre"] button, :root[data-apparence="sobre"] a.bouton { border-radius: 6px; font-weight: 500; }
-:root[data-apparence="sobre"] input, :root[data-apparence="sobre"] select, :root[data-apparence="sobre"] textarea { border-radius: 6px; }
+:root[data-apparence="sobre"] input:not(:where([type="checkbox"], [type="radio"])), :root[data-apparence="sobre"] select, :root[data-apparence="sobre"] textarea { border-radius: 6px; }
 @media (max-width: 640px) {
   /* Pastilles du téléphone (§ 252.1) : pas de bande, pas de point en double. */
   :root[data-apparence="sobre"] .kpis, :root[data-apparence="sobre"] .cases-etat { gap: 8px; background: none; border: 0; overflow: auto hidden; }
@@ -4810,7 +4843,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="editorial"] .bandeau-accueil { border-radius: 4px; box-shadow: none; }
 :root[data-apparence="editorial"] .pastille { border-radius: 3px; }
 :root[data-apparence="editorial"] button, :root[data-apparence="editorial"] a.bouton { border-radius: 3px; font-weight: 500; letter-spacing: .01em; }
-:root[data-apparence="editorial"] input, :root[data-apparence="editorial"] select, :root[data-apparence="editorial"] textarea { border-radius: 3px; }
+:root[data-apparence="editorial"] input:not(:where([type="checkbox"], [type="radio"])), :root[data-apparence="editorial"] select, :root[data-apparence="editorial"] textarea { border-radius: 3px; }
 :root[data-apparence="editorial"] .onglets, :root[data-apparence="editorial"] .segment { border-radius: 4px; }
 :root[data-apparence="editorial"] .onglets a, :root[data-apparence="editorial"] .onglets button, :root[data-apparence="editorial"] .segment a { border-radius: 3px; }
 :root[data-apparence="editorial"] .tuile-machine { border-radius: 4px; }
@@ -5493,7 +5526,7 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 .fonction:first-child { border-top: 0; }
 .fonction:target { background: var(--accent-fond, transparent); }
 .fonction > label.case { flex: 1; align-items: flex-start; margin: 0; }
-.fonction > label.case input, .fonction .sans-case { flex: none; width: 16px; margin: 3px 0 0; }
+.fonction > label.case input, .fonction .sans-case { flex: none; width: 18px; margin: 2px 0 0; }
 .fonction small { display: block; margin-top: 2px; line-height: 1.45; }
 .fonction small.dehors { color: var(--doux); }
 .fonction small.dehors b { color: var(--texte); }
@@ -5602,10 +5635,10 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
    apparences, couleurs en variables, aucune police à télécharger.
    Les deux blocs de nuit (système, forcé) restent identiques (testé).
    ========================================================================= */
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur { background: var(--app-cpt-fe); color: var(--app-cpt-e); }
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur.attention { background: var(--app-cpt-fa); color: var(--app-cpt-a); }
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur.info { background: var(--app-cpt-fi); color: var(--app-cpt-i); }
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .barre nav a.actif { color: var(--menu-texte); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur { background: var(--app-cpt-fe); color: var(--app-cpt-e); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur.attention { background: var(--app-cpt-fa); color: var(--app-cpt-a); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur.info { background: var(--app-cpt-fi); color: var(--app-cpt-i); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .barre nav a.actif { color: var(--menu-texte); }
 
 /* --- Boréal : gris-bleu doux, bleu glacier, peu de traits --- */
 :root[data-apparence="boreal"] {
@@ -5782,6 +5815,56 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   :root[data-apparence="prune"] .nav-bas a.actif, :root[data-apparence="prune"] .nav-bas button.actif { background: #7A3E9D; color: #FFFFFF; }
 }
 
+/* --- Encre (SPEC § 376) : blanc et noir teinté de vert, cartes sans bord, page active en
+   noir. Allure de mailcow Logs Viewer (couleurs seulement, aucun code repris). --- */
+:root[data-apparence="encre"] {
+  --fond: #FFFFFF; --carte: #F4F6F5; --survol: #E9EDEB; --entete-table: #F4F6F5; --texte: #111814; --doux: #3F4A45; --pale: #5A645F;
+  --bord: #DCE2DF; --bord-doux: #E3E7E5; --bord-carte: transparent; --champ: #FFFFFF; --bord-champ: #BFC8C4; --bord-saisie: #75807B;
+  --accent: #111814; --accent-texte: #1F5FBF; --accent-fond: #E3E9E6; --sur-accent: #FFFFFF; --sur-erreur: #FFFFFF;
+  --ok: #0E6B34; --ok-fond: #DDEFE4; --attention: #7F5100; --attention-fond: #F7EBD3; --attention-trait: #C98200; --erreur: #B02718; --erreur-fond: #F8E1DE; --info: #1B54A9; --info-fond: #DFE9F7;
+  --ombre-texte: #7F5100; --ombre-fond: #F7EBD3; --ombre-bord: #F7EBD3;
+  --menu: #FFFFFF; --menu-bord: #E3E7E5; --menu-champ: #F4F6F5; --menu-texte: #111814; --menu-doux: #3F4A45; --menu-pale: #5A645F; --menu-actif: #E3E9E6; --menu-seg: #E3E9E6;
+  --app-cpt-fe: #F8E1DE; --app-cpt-e: #A02214; --app-cpt-fa: #F7EBD3; --app-cpt-a: #7F5100; --app-cpt-fi: #DFE9F7; --app-cpt-i: #1B54A9;
+  --rayon: 12px; --relief-menu: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="encre"]:not([data-theme="clair"]) {
+    --fond: #0E1110; --carte: #171B19; --survol: #212725; --entete-table: #171B19; --texte: #F2F5F3; --doux: #C3CBC7; --pale: #97A29C;
+    --bord: #262C29; --bord-doux: #262C29; --bord-carte: transparent; --champ: #0E1110; --bord-champ: #3F4844; --bord-saisie: #78837D;
+    --accent: #F2F5F3; --accent-texte: #7DB3FF; --accent-fond: #232A27; --sur-accent: #0E1110; --sur-erreur: #0E1110;
+    --ok: #5AD892; --ok-fond: #173425; --attention: #F0B03F; --attention-fond: #372C16; --attention-trait: #F0B03F; --erreur: #FF8A82; --erreur-fond: #40201F; --info: #8FBEFF; --info-fond: #1C2B40;
+    --ombre-texte: #F0B03F; --ombre-fond: #372C16; --ombre-bord: #372C16;
+    --menu: #0E1110; --menu-bord: #262C29; --menu-champ: #171B19; --menu-texte: #F2F5F3; --menu-doux: #C3CBC7; --menu-pale: #97A29C; --menu-actif: #2B322F; --menu-seg: #2B322F;
+    --app-cpt-fe: #40201F; --app-cpt-e: #FF9F98; --app-cpt-fa: #372C16; --app-cpt-a: #F7C873; --app-cpt-fi: #1C2B40; --app-cpt-i: #B3D3FF;
+    --c-rose: #F07FB0; --c-violet: #C4B5FD; --lg-pale: #97A29C;
+  }
+}
+:root[data-apparence="encre"][data-theme="sombre"] {
+    --fond: #0E1110; --carte: #171B19; --survol: #212725; --entete-table: #171B19; --texte: #F2F5F3; --doux: #C3CBC7; --pale: #97A29C;
+    --bord: #262C29; --bord-doux: #262C29; --bord-carte: transparent; --champ: #0E1110; --bord-champ: #3F4844; --bord-saisie: #78837D;
+    --accent: #F2F5F3; --accent-texte: #7DB3FF; --accent-fond: #232A27; --sur-accent: #0E1110; --sur-erreur: #0E1110;
+    --ok: #5AD892; --ok-fond: #173425; --attention: #F0B03F; --attention-fond: #372C16; --attention-trait: #F0B03F; --erreur: #FF8A82; --erreur-fond: #40201F; --info: #8FBEFF; --info-fond: #1C2B40;
+    --ombre-texte: #F0B03F; --ombre-fond: #372C16; --ombre-bord: #372C16;
+    --menu: #0E1110; --menu-bord: #262C29; --menu-champ: #171B19; --menu-texte: #F2F5F3; --menu-doux: #C3CBC7; --menu-pale: #97A29C; --menu-actif: #2B322F; --menu-seg: #2B322F;
+    --app-cpt-fe: #40201F; --app-cpt-e: #FF9F98; --app-cpt-fa: #372C16; --app-cpt-a: #F7C873; --app-cpt-fi: #1C2B40; --app-cpt-i: #B3D3FF;
+    --c-rose: #F07FB0; --c-violet: #C4B5FD; --lg-pale: #97A29C;
+}
+:root[data-apparence="encre"] h1 { font-weight: 800; letter-spacing: -.035em; }
+:root[data-apparence="encre"] .barre nav a { border-radius: 8px; }
+:root[data-apparence="encre"] .barre nav a.actif { background: var(--accent); color: var(--sur-accent); font-weight: 650; }
+:root[data-apparence="encre"] .barre nav a.actif .icone { color: inherit; }
+:root[data-apparence="encre"] .barre .logo rect { fill: var(--accent); }
+:root[data-apparence="encre"] .barre .logo path { stroke: var(--sur-accent); }
+:root[data-apparence="encre"] .avatar { background: var(--accent); color: var(--sur-accent); }
+:root[data-apparence="encre"] :is(button, a.bouton, summary.bouton):not(.puce) { border-radius: 8px; }
+:root[data-apparence="encre"] .pastille { border-radius: 6px; font-weight: 650; }
+:root[data-apparence="encre"] :is(.carte, .kpi, .tuile, a.case-etat, .tuile-machine) { box-shadow: none; }
+@media (max-width: 640px) {
+  :root[data-apparence="encre"] .nav-bas { background: var(--fond); border-color: var(--bord); }
+  :root[data-apparence="encre"] .nav-bas a, :root[data-apparence="encre"] .nav-bas button { color: var(--doux); }
+  :root[data-apparence="encre"] .nav-bas a.actif, :root[data-apparence="encre"] .nav-bas button.actif { background: var(--accent); color: var(--sur-accent); }
+}
+
 /* --- Tablette, téléphone couché, contraste élevé (SPEC § 294) ------------------------ */
 /* Bouton de titre : pleine largeur sur téléphone seulement. */
 @media (min-width: 641px) and (max-width: 899px) {
@@ -5848,6 +5931,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .legende-ruche span { color: CanvasText; }
   :is(.onglets, .segment, .logs-onglets, .barre nav, .themes, .bascule-aides) :is(.actif, [aria-current="page"], [aria-pressed="true"], [aria-checked="true"]):is(a, button),
   :is(.onglets, .segment, .logs-onglets, .barre nav) :is(.actif, [aria-current="page"], [aria-pressed="true"]) :is(small, .compteur, .sous) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :root[data-apparence="encre"] :is(.barre nav, .nav-bas) :is(a, button).actif { background: Highlight; color: HighlightText; }
 }
 
 /* ---- SPEC § 342 : haut des pages plus court sur téléphone ---- */
@@ -5894,6 +5978,11 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 .cyber-points .e { min-width: 0; overflow-wrap: anywhere; }
 .cyber-points .a { display: flex; gap: 14px; align-items: baseline; flex: none; }
 .cyber-points form { margin: 0; }
+.cyber-titre { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.cyber-titre form { margin: 0; }
+.cyber-adresse { margin: 16px 0 6px; font-size: 1rem; overflow-wrap: anywhere; }
+.cyber-ips code { white-space: nowrap; }
+.cyber-partout { margin: 8px 0 12px; padding: 10px 14px 4px; border: 1px solid var(--bord); border-radius: 10px; }
 .cyber-chemin { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .cyber-points li { flex-direction: column; }
@@ -5902,9 +5991,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .cyber-chercher { flex: 1 0 100%; width: 100%; }
   .cyber-chercher input { flex: 1; width: auto; }
 }
-.cyber-courbes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-bottom: 12px; }
-.cyber-courbes figure { margin: 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
-.cyber-courbes .bl-courbe { height: 56px; }
+.cyber-bilan { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 12px; }
 .onglets-cyber { margin: 4px 0 16px; }
 .onglets-cyber a { white-space: nowrap; }
 @media (min-width: 1200px) {
@@ -5913,7 +6000,6 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 }
 #adresses td form { margin: 0; display: inline; }
 @media (max-width: 640px) {
-  .cyber-courbes { gap: 10px 14px; }
   main .cyber-cherche-ordi, html main .defile > table td.cyber-rien { display: none; }
   /* Chiffres sur une ligne qui défile, comme les autres pages (§ 342). */
   main .resume-alertes.cases-cyber { display: flex; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin-bottom: 12px; }
@@ -6031,3 +6117,112 @@ form:has(> .alog-champs) { max-width: none; }
   .frise .ev b { margin: 0 4px 0 8px; }
 }
 @media (min-width: 641px) and (max-width: 767px) { .table-dispo .budget { display: none; } main .table-dispo .barres-jours:not(.serrees) i { width: 2px; } } /* le tableau tient dans la page */
+
+/* --- Messagerie (SPEC § 375) ------------------------------------------------------------- */
+.mail-histo { cursor: default; }
+@media print { /* couleurs de jour, même imprimé la nuit */
+  :root:root:root:root .logs-histo .h-autre { fill: #AFC4F7; }
+  :root:root:root:root .texte-ok { color: var(--ok); }
+}
+.mail-etapes { margin: 0 0 12px; padding-left: 22px; line-height: 1.6; }
+.tableau-mail td:first-child { white-space: nowrap; }
+@media (min-width: 641px) and (max-width: 899px) { .tableau-mail td.mail-adresse { min-width: 0; word-break: break-all; } }
+.mail-adresse, .mail-sujet { overflow-wrap: anywhere; }
+.mail-fiche { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0 0 12px; }
+.mail-fiche dt { color: var(--pale); }
+.mail-fiche dd { margin: 0; overflow-wrap: anywhere; }
+.mail-symboles { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 8px; padding: 0; list-style: none; }
+@media (min-width: 1200px) { .tableau-mail .mail-sujet { max-width: 420px; } }
+
+/* Filtres, liste, message (trois colonnes dès 1200 px, une seule en dessous). */
+.mail-serveurs { margin: 0 0 12px; } .mail-serveurs a small { color: inherit; opacity: 1; }
+.mail-periodes { display: flex; width: fit-content; margin: 0 0 14px; }
+.mail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.mail-actions > .doux { margin-right: 4px; }
+@media (min-width: 641px) {   /* tableau jusqu'aux bords de la carte ; en fiches sur téléphone */
+  .carte > form:has(> .defile) > .defile { margin: 0 -18px; width: calc(100% + 36px); }
+  .carte > form > .defile table :is(th, td):first-child { padding-left: 18px; }
+}
+.mail-geste { text-align: right; white-space: nowrap; }
+.mail-conseil { padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: 8px; background: var(--survol); }
+.mail-pics { margin: 0; padding-left: 20px; line-height: 1.7; }
+.mail-commande { margin: 8px 0 12px; } .mail-commande > button { margin-bottom: 8px; }
+#reglages form > label:not(.case), #actions form > label, #boite-rapports form > label { display: block; margin: 12px 0 4px; }
+#reglages form > :is(input[type="url"], input[type="password"], input:not([type])), #boite-rapports form > :is(input[type="password"], input:not([type])), #actions form > input { width: min(100%, 420px); box-sizing: border-box; }
+#reglages form > .case { display: flex; margin: 14px 0; }
+:is(#reglages, #actions, #boite-rapports, #bannis) > details { margin: 14px 0; } :is(#reglages, #actions, #boite-rapports, #bannis) > details > summary { font-weight: 600; }
+#bannis > form.ligne { margin: 14px 0; }
+.mail-dates > summary { padding: 6px 10px; font-size: 13.5px; } .mail-dates form { display: grid; gap: 4px; padding: 4px 10px; } .mail-dates form > :is(input, button) { width: 100%; box-sizing: border-box; } .mail-dates form > button { margin-top: 6px; }
+main:has(> .mail-colonnes) { max-width: 1800px; }
+.mail-colonnes { display: grid; grid-template-columns: 178px minmax(300px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.mail-colonnes > * { min-width: 0; margin: 0; }
+.mail-filtres, .mail-colonnes > .mail-detail { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.mail-colonnes > .mail-detail { padding: 2px; }
+.mail-detail:focus { outline: none; }
+.mail-groupe { margin-bottom: 16px; }
+.mail-groupe h2 { margin: 0 0 6px 10px; font-size: 12px; color: var(--pale); font-weight: 600; }
+.mail-groupe ul, .mail-lignes, .mail-dest, .mail-journal-lignes { margin: 0; padding: 0; list-style: none; }
+.mail-groupe a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; color: var(--texte); text-decoration: none; font-size: 13.5px; }
+.mail-groupe a:hover { background: var(--survol); }
+.mail-groupe a[aria-current] { background: var(--accent); color: var(--sur-accent); font-weight: 600; }
+.mail-groupe a span::first-letter { text-transform: uppercase; }
+.mail-groupe a span { display: inline-block; flex: 1; }
+.mail-groupe a b { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mail-point { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--pale); }
+.mail-point.ok { background: var(--ok); } .mail-point.attention { background: var(--attention-trait); } .mail-point.erreur { background: var(--erreur); } .mail-point.info { background: var(--info); }
+.mail-groupe a[aria-current] .mail-point { background: currentColor; }
+.mail-export { margin: 0 0 0 10px; } .mail-export-tel { display: none; }
+.mail-recherche { flex-wrap: nowrap; margin: 0 0 12px; }
+.mail-recherche input[type="search"] { flex: 1; min-width: 0; width: 100%; }
+.mail-histo .h-autre, :root:root:root:root .mail-histo .h-autre { fill: var(--ok); }
+.mail-lignes { margin: 6px -18px 0; border-top: 1px solid var(--bord-doux); }
+.mail-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 10px 18px 11px 15px; border-left: 3px solid var(--bord); border-bottom: 1px solid var(--bord-doux); color: var(--texte); text-decoration: none; font-size: 13.5px; }
+.mail-ligne.ok { border-left-color: var(--ok); } .mail-ligne.attention { border-left-color: var(--attention-trait); } .mail-ligne.erreur { border-left-color: var(--erreur); }
+.mail-ligne:hover { background: var(--survol); }
+.mail-ligne[aria-current] { background: var(--accent-fond); border-left-width: 6px; padding-left: 12px; }
+.mail-ligne > :is(.mail-de, .mail-a, .mail-sujet) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-ligne time { justify-self: end; font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; }
+.mail-ligne .mail-a { grid-column: 1 / -1; color: var(--doux); font-size: 13px; }
+.mail-ligne .mail-pastilles { white-space: nowrap; }
+.mail-compte { overflow-wrap: anywhere; }
+.mail-titre { font-size: 1.35rem; font-weight: 700; line-height: 1.25; margin: 0 0 14px; overflow-wrap: anywhere; }
+.mail-retour { display: none; }
+.mail-bilan { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; margin: 0 0 16px; padding: 14px 18px; border-radius: var(--rayon); background: var(--survol); overflow-wrap: anywhere; }
+.mail-bilan > div { flex: 1 1 240px; min-width: 0; } .mail-bilan p { margin: 4px 0; font-size: 13.5px; } .mail-bilan > div > small { display: block; margin-top: 3px; }
+.mail-bilan.ok { background: var(--ok-fond); } .mail-bilan.attention { background: var(--attention-fond); } .mail-bilan.erreur { background: var(--erreur-fond); }
+.mail-bilan.ok > div > b { color: var(--ok); } .mail-bilan.attention > div > b { color: var(--attention); } .mail-bilan.erreur > div > b { color: var(--erreur); }
+.mail-bilan dl { display: flex; gap: 20px; margin: 0; } .mail-bilan dt { font-size: 12px; } .mail-bilan dd { margin: 0; font-weight: 600; font-size: 13.5px; }
+.mail-detail .carte h3 { margin-top: 0; }
+.mail-dest li + li { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bord-doux); }
+.mail-dest-tete { margin-bottom: 8px; overflow-wrap: anywhere; } .mail-dest .mail-fiche { margin: 0; font-size: 13.5px; gap: 4px 20px; }
+.mail-choix { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.mail-choix label { padding: 4px 12px; border: 1px solid var(--bord-saisie); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.mail-choix input { position: absolute; opacity: 0; pointer-events: none; }
+.mail-choix label:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+.mail-choix label:has(:focus-visible) { outline: 2px solid var(--accent-texte); outline-offset: 2px; }
+.mail-journal:has([value="postfix"]:checked) li:not([data-prog="postfix"]), .mail-journal:has([value="dovecot"]:checked) li:not([data-prog="dovecot"]) { display: none; }
+.mail-journal-lignes li { padding: 9px 0; border-top: 1px solid var(--bord-doux); }
+.mail-journal-lignes time { font-size: 12px; color: var(--pale); }
+.mail-journal-lignes code { display: block; margin-top: 4px; padding: 0; background: none; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 1199px) {
+  .mail-colonnes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mail-filtres, .mail-colonnes > .mail-detail { position: static; max-height: none; overflow: visible; }
+  .mail-colonnes:not(.ouverte) > .mail-detail, .mail-colonnes.ouverte > :not(.mail-detail) { display: none; }
+  .mail-colonnes.ouverte .mail-retour { display: block; margin: 0 0 12px; }
+  /* États sur une ligne, sens et période sur une autre : elles défilent. */
+  .mail-filtres { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+  .mail-groupe { margin: 0; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .mail-groupe:first-child { flex: 1 0 100%; }
+  .mail-groupe h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mail-groupe ul { display: flex; gap: 6px; }
+  .mail-groupe a { padding: 5px 12px; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); white-space: nowrap; }
+  .mail-export { margin: 0; }
+}
+@media (max-width: 640px) {
+  .mail-fiche { grid-template-columns: minmax(0, 1fr); gap: 0; } .mail-fiche dd { margin: 0 0 8px; }
+  .mail-groupe a { min-height: 36px; }
+  .mail-export { display: none; } .mail-export-tel { display: block; text-align: center; margin: 14px 0 0; }
+  .mail-lignes { margin: 6px -16px 0; }
+}
+@media (forced-colors: active) { .mail-groupe a[aria-current], .mail-ligne[aria-current], .mail-choix label:has(:checked) { outline: 2px solid Highlight; outline-offset: -2px; } .mail-point { forced-color-adjust: none; } }
+@media print { .mail-filtres, .mail-recherche, .mail-choix, .mail-retour { display: none; } .mail-colonnes { display: block; } .mail-colonnes > .mail-detail { position: static; max-height: none; overflow: visible; } .mail-colonnes:not(.ouverte) > .mail-detail, .mail-colonnes.ouverte > .mail-liste { display: none; } }

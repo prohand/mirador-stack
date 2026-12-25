@@ -54,8 +54,8 @@
 ## Interface web (`internal/server/console`)
 - Une seule feuille de style (`statique/mirador.css`) ; scripts dans `statique/js/`,
   assemblés au démarrage du serveur. Pas de style ni de script dans le HTML (CSP stricte).
-- Sept apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune),
-  chacune de jour et de nuit : tout changement est vérifié dans les sept.
+- Huit apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune, Encre),
+  chacune de jour et de nuit : tout changement est vérifié dans les huit.
   Couleurs par variables CSS, jamais en dur dans une page.
 - Contraste : 4,5:1 pour les textes, 3:1 pour le bord des champs.
 - Largeurs : téléphone jusqu'à 640 px (tableaux en cartes), tablette de 641 à

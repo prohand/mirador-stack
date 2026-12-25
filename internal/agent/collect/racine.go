@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
@@ -30,6 +31,10 @@ import (
 //	(invités Proxmox, SPEC § 23.7 et § 241)
 //	mirador_fichier_sensible{fichier,empreinte}, mirador_cles_ssh_lues,
 //	mirador_sshd_info{root,mot_de_passe,mot_de_passe_vide} (SPEC § 346 et 347)
+//	mirador_tache_systeme{fichier,empreinte}, mirador_taches_systeme_lues,
+//	mirador_sudo_sans_mot_de_passe{compte,tout,commandes} (SPEC § 366 et 368)
+//	mirador_compte_admin_connexion_timestamp_seconds{compte} (SPEC § 371 ;
+//	0 : jamais connecté, -1 : le système ne le garde pas)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -142,6 +147,20 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 			b.Add("mirador_fichier_sensible", 1, metrics.L("fichier", f.Chemin), metrics.L("empreinte", f.Empreinte))
 		}
 		b.Add("mirador_cles_ssh_lues", bool01(s.ClesLues))
+		// Ce qui se lance tout seul (SPEC § 366), sudo sans mot de passe (§ 368).
+		for _, f := range s.Taches {
+			b.Add("mirador_tache_systeme", 1, metrics.L("fichier", f.Chemin), metrics.L("empreinte", f.Empreinte))
+		}
+		if s.TachesLues {
+			b.Add("mirador_taches_systeme_lues", 1)
+		}
+		for _, x := range s.SudoSansMdp {
+			b.Add("mirador_sudo_sans_mot_de_passe", 1, metrics.L("compte", x.Qui), metrics.L("tout", strconv.FormatBool(x.Tout)),
+				metrics.L("commandes", strconv.Itoa(x.Commandes)))
+		}
+		for _, x := range s.ComptesAdmin {
+			b.Add("mirador_compte_admin_connexion_timestamp_seconds", float64(x.Derniere), metrics.L("compte", x.Nom))
+		}
 		if len(s.SSHD) > 0 {
 			b.Add("mirador_sshd_info", 1, metrics.L("root", s.SSHD["root"]), metrics.L("mot_de_passe", s.SSHD["mot_de_passe"]),
 				metrics.L("mot_de_passe_vide", s.SSHD["mot_de_passe_vide"]))

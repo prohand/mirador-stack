@@ -164,6 +164,7 @@ func (c *Console) texteResume(ctx context.Context, fin time.Time) string {
 		c.ligneResumeFlux(ctx, debut, fin, l),
 		c.ligneResumeBlocage(ctx, fin, l),
 		c.ligneResumeIntegrations(ctx, fin, l),
+		c.ligneResumeMail(ctx, debut, fin, l),
 	} {
 		if ligne != "" {
 			b.WriteString(ligne + "\n")

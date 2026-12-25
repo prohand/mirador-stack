@@ -1,0 +1,21 @@
+{
+  "Requêtes vues": "Requests seen",
+  "Requêtes de %s": "Requests from %s",
+  "%s sur %s ont eu une réponse : ouvrir ces pages dans un navigateur privé pour voir ce qu'elles montrent.": "%s out of %s got an answer: open these pages in a private browser window to see what they show.",
+  "rien n'a répondu": "nothing answered",
+  "Page demandée": "Requested page",
+  "Cherche": "Looking for",
+  "Les %d premières pages, sur %d.": "The first %d pages, out of %d.",
+  "Aucune page gardée : elles sont effacées après 7 jours.": "No page kept: they are deleted after 7 days.",
+  "%s de plus, sans la page : trop de pages différentes d'un coup.": "%s more, without the page: too many different pages at once.",
+  "Ce qui suit « ? » dans l'adresse n'est pas gardé : il peut contenir un mot de passe.": "What follows “?” in the address is not kept: it may contain a password.",
+  "Voir cette adresse, la bloquer": "See this address, block it",
+  "mot de passe refusé": "password refused",
+  "la page a répondu": "the page answered",
+  "renvoyé ailleurs": "redirected",
+  "n'existe pas": "does not exist",
+  "trop de demandes": "too many requests",
+  "erreur du site": "site error",
+  "Aucune page donnée : refusée, absente, en erreur ou renvoyée ailleurs.": "No page given: refused, missing, in error or redirected.",
+  "Aucune page donnée parmi celles gardées ; réponse inconnue pour %s.": "No page given among those kept; reply unknown for %s."
+}

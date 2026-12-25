@@ -5,6 +5,9 @@ package console
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"math"
 	"net/netip"
 	"slices"
 	"strings"
@@ -213,11 +216,12 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 	for k, l := range par {
 		slices.SortFunc(l.Raisons, func(a, b raisonCyber) int { return cmp.Compare(a.Texte+a.Detail, b.Texte+b.Detail) })
 		// Un droit de plus que ceux acceptés : le point revient.
-		l.Cle = "ct|" + k
+		var liste strings.Builder
 		for _, r := range l.Raisons {
-			l.Cle += "|" + r.Texte + " " + r.Detail
+			liste.WriteString("|" + r.Texte + " " + r.Detail)
 		}
-		l.Cle = coupeCle(l.Cle)
+		l.Cle = coupeCle("ct|" + k + liste.String())
+		l.ClePartout = coupeCle(prefixePartout + l.Objet + liste.String())
 		droits.Lignes = append(droits.Lignes, *l)
 	}
 	for m, l := range ports {
@@ -232,7 +236,18 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 }
 
 // coupeCle : clé d'un point accepté, 200 octets au plus (voir postCyber).
-func coupeCle(s string) string { return couperUTF8(s, 200) }
+// Sans espace au bout (droit sans détail) : le formulaire l'enlève, et la clé
+// reçue ne serait plus celle de la ligne (SPEC § 363). Trop longue : la fin
+// est remplacée par une empreinte du tout, sinon un droit de plus, coupé,
+// passerait inaperçu.
+func coupeCle(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= 200 {
+		return s
+	}
+	h := sha256.Sum256([]byte(s))
+	return couperUTF8(s, 160) + "#" + hex.EncodeToString(h[:12])
+}
 
 // --- Tableau par machine -----------------------------------------------------------
 
@@ -420,11 +435,18 @@ func (c *Console) changementsCyber(ctx context.Context, debut time.Time, garder 
 
 func portOuvert(x changements.Changement) bool { return strings.HasPrefix(x.Detail, "Port ouvert") }
 
-// courbeCyber : sept barres, et la somme d'hier et d'aujourd'hui.
+// courbeCyber : total de sept jours, somme d'hier et d'aujourd'hui, et hier
+// comparé aux jours d'avant (SPEC § 364 : une phrase, à la place des barres).
 type courbeCyber struct {
 	Barres        []barreJour
 	Total, Depuis int
+	Hier          int
+	Compare       bool // au moins un jour mesuré avant hier
+	Ecart         int  // hier par rapport à la moyenne des jours d'avant (%)
 }
+
+// Forte : au moins moitié plus que d'habitude.
+func (k courbeCyber) Forte() bool { return k.Compare && k.Ecart >= 50 }
 
 func courbeDe(parJour map[string]int64, t time.Time) (k courbeCyber) {
 	k.Barres = barresN(parJour, t, joursCyber)
@@ -433,6 +455,23 @@ func courbeDe(parJour map[string]int64, t time.Time) (k courbeCyber) {
 		if i >= joursCyber-2 {
 			k.Depuis += b.N
 		}
+	}
+	// Moyenne depuis le premier jour mesuré : une installation récente ne
+	// compte pas de jours vides. Ce premier jour ne compte pas non plus : mesuré
+	// depuis le soir, il ferait croire à une forte hausse le lendemain.
+	premier := slices.IndexFunc(k.Barres, func(b barreJour) bool { return b.N > 0 })
+	somme, jours := 0, 0
+	for i, b := range k.Barres {
+		switch {
+		case i == joursCyber-2:
+			k.Hier = b.N
+		case i < joursCyber-2 && premier >= 0 && (i > premier || premier == 0):
+			somme, jours = somme+b.N, jours+1
+		}
+	}
+	if somme > 0 {
+		k.Compare = true
+		k.Ecart = int(math.Round(100 * (float64(k.Hier)*float64(jours)/float64(somme) - 1)))
 	}
 	return k
 }

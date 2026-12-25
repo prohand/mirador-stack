@@ -1,0 +1,419 @@
+{
+ "QueuedMessage": {
+  "accountId": "b",
+  "list": [
+   {
+    "createdAt": "2026-12-25T20:02:25Z",
+    "nextRetry": "2026-12-25T20:17:49Z",
+    "nextNotify": "2026-12-26T20:02:25Z",
+    "blobId": "gdwwsty7e11vnnyofvkhoqqqhl2mhtjszduzvjl92mlhl7trfxze3aemqc11vt270ica",
+    "returnPath": "alice@example.org",
+    "recipients": {
+     "client@example.net": {
+      "retryCount": 3,
+      "retryDue": "2026-12-25T20:17:49Z",
+      "notifyCount": 0,
+      "notifyDue": "2026-12-26T20:02:25Z",
+      "expires": {
+       "expiresAt": "2026-12-28T20:02:25Z",
+       "@type": "Ttl"
+      },
+      "queueName": "remote",
+      "status": {
+       "errorType": "connectionError",
+       "errorMessage": "I/O error: Connection refused (os error 111)",
+       "errorCommand": null,
+       "responseHostname": "example.net",
+       "responseCode": null,
+       "responseEnhanced": null,
+       "responseMessage": null,
+       "@type": "TemporaryFailure"
+      },
+      "flags": {},
+      "orcpt": null
+     }
+    },
+    "receivedFromIp": "203.0.113.50",
+    "receivedViaPort": 465,
+    "flags": {
+     "authenticated": true
+    },
+    "envId": null,
+    "priority": 0,
+    "size": 171,
+    "id": "jvdkp7t7abqa"
+   }
+  ],
+  "notFound": []
+ },
+ "Account": {
+  "accountId": "b",
+  "list": [
+   {
+    "permissions": {
+     "@type": "Inherit"
+    },
+    "quotas": {},
+    "aliases": {},
+    "usedDiskQuota": 0,
+    "emailAddress": "admin@example.org",
+    "id": "b"
+   },
+   {
+    "permissions": {
+     "@type": "Inherit"
+    },
+    "quotas": {
+     "maxDiskQuota": 50000000
+    },
+    "aliases": {
+     "0": {
+      "enable": true,
+      "name": "contact",
+      "domainId": "b",
+      "description": null
+     }
+    },
+    "usedDiskQuota": 8361,
+    "emailAddress": "alice@example.org",
+    "id": "c"
+   },
+   {
+    "permissions": {
+     "@type": "Inherit"
+    },
+    "quotas": {
+     "maxDiskQuota": 50000000
+    },
+    "aliases": {},
+    "usedDiskQuota": 5281,
+    "emailAddress": "bruno@example.org",
+    "id": "d"
+   },
+   {
+    "permissions": {
+     "@type": "Inherit"
+    },
+    "quotas": {},
+    "aliases": {},
+    "usedDiskQuota": 0,
+    "emailAddress": "mirador@example.org",
+    "id": "e"
+   }
+  ],
+  "notFound": []
+ },
+ "Domain": {
+  "accountId": "b",
+  "list": [
+   {
+    "name": "example.org",
+    "enable": true,
+    "id": "b"
+   }
+  ],
+  "notFound": []
+ },
+ "DkimSignature": {
+  "accountId": "b",
+  "list": [
+   {
+    "auid": null,
+    "canonicalization": "relaxed/relaxed",
+    "expire": null,
+    "headers": {
+     "From": true,
+     "To": true,
+     "Date": true,
+     "Subject": true,
+     "Message-ID": true
+    },
+    "privateKey": {
+     "secret": "****",
+     "@type": "Text"
+    },
+    "report": true,
+    "thirdParty": null,
+    "thirdPartyHash": null,
+    "domainId": "b",
+    "memberTenantId": null,
+    "selector": "v1-ed25519-20261225",
+    "createdAt": "2026-12-25T19:59:29Z",
+    "nextTransitionAt": null,
+    "stage": "active",
+    "@type": "Dkim1Ed25519Sha256",
+    "publicKey": "lrsDHRhDFq3gUr04ZjL6Ftwz9jHfubD+s8eYua//mkk=",
+    "id": "jvdkfc3saiaa"
+   },
+   {
+    "auid": null,
+    "canonicalization": "relaxed/relaxed",
+    "expire": null,
+    "headers": {
+     "From": true,
+     "To": true,
+     "Date": true,
+     "Subject": true,
+     "Message-ID": true
+    },
+    "privateKey": {
+     "secret": "****",
+     "@type": "Text"
+    },
+    "report": true,
+    "thirdParty": null,
+    "thirdPartyHash": null,
+    "domainId": "b",
+    "memberTenantId": null,
+    "selector": "v1-rsa-20261225",
+    "createdAt": "2026-12-25T19:59:29Z",
+    "nextTransitionAt": null,
+    "stage": "active",
+    "@type": "Dkim1RsaSha256",
+    "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0iSLvOHAt0GQ0hlcqa24NS88U1tUuxSDqip+d/FTAEQmDPzRzMW75HrFr/Ikh9x3OVbR/NwU6R3MuFfIi4UQsUFit67piNM3Sabu3RpdMa/eksF7pUE0fT6/pk6BlOC3OwUoOVnig7YS+WkFODw3H6K/ATRwo3/kaWrD+uz+C9Rn4EBsrF/19Duoi0TNX+EsZ2XfNRMP+cifzfVXXUPlkY0prME2H5Hby2Nmg7kL0YFRf4+h9Hmx358piHBdgUyd4kJoY/B5bAAOgJaMuv/RZge6UwyP9B11pvG9tYCg9eNL644rKTVisnSYQIqhXxW9MpeEZc62vNByUanw66j7mwIDAQAB",
+    "id": "jvdkfdesaiqa"
+   }
+  ],
+  "notFound": []
+ },
+ "BlockedIp": {
+  "accountId": "b",
+  "list": [
+   {
+    "address": "203.0.113.9",
+    "reason": "manual",
+    "createdAt": "2026-12-25T20:02:49Z",
+    "expiresAt": "2026-12-26T20:00:00Z",
+    "id": "jvdkrjeyajqa"
+   }
+  ],
+  "notFound": []
+ },
+ "DmarcExternalReport": {
+  "accountId": "b",
+  "list": [
+   {
+    "report": {
+     "version": 1.0,
+     "orgName": "fournisseur.example",
+     "email": "noreply-dmarc@fournisseur.example",
+     "extraContactInfo": "https://fournisseur.example/dmarc",
+     "reportId": "12345678901234567890",
+     "dateRangeStart": "2026-12-24T00:00:00Z",
+     "dateRangeEnd": "2026-12-24T23:59:59Z",
+     "errors": {},
+     "policyDomain": "example.org",
+     "policyVersion": null,
+     "policyAdkim": "relaxed",
+     "policyAspf": "relaxed",
+     "policyDisposition": "none",
+     "policySubdomainDisposition": "none",
+     "policyTestingMode": false,
+     "policyFailureReportingOptions": {},
+     "records": {
+      "0": {
+       "sourceIp": "203.0.113.10",
+       "count": 42,
+       "evaluatedDisposition": "none",
+       "evaluatedDkim": "pass",
+       "evaluatedSpf": "pass",
+       "policyOverrideReasons": {},
+       "envelopeTo": null,
+       "envelopeFrom": "",
+       "headerFrom": "example.org",
+       "dkimResults": {
+        "0": {
+         "domain": "example.org",
+         "selector": "dkim",
+         "result": "pass",
+         "humanResult": null
+        }
+       },
+       "spfResults": {
+        "0": {
+         "domain": "example.org",
+         "scope": "unspecified",
+         "result": "pass",
+         "humanResult": null
+        }
+       },
+       "extensions": {}
+      },
+      "1": {
+       "sourceIp": "198.51.100.66",
+       "count": 7,
+       "evaluatedDisposition": "reject",
+       "evaluatedDkim": "fail",
+       "evaluatedSpf": "fail",
+       "policyOverrideReasons": {},
+       "envelopeTo": null,
+       "envelopeFrom": "",
+       "headerFrom": "example.org",
+       "dkimResults": {},
+       "spfResults": {
+        "0": {
+         "domain": "pub.example.com",
+         "scope": "unspecified",
+         "result": "softFail",
+         "humanResult": null
+        }
+       },
+       "extensions": {}
+      }
+     },
+     "extensions": {},
+     "generator": null,
+     "policyNp": "unspecified",
+     "policyDiscoveryMethod": "unspecified"
+    },
+    "from": "noreply-dmarc@fournisseur.example",
+    "subject": "Report domain: example.org Submitter: fournisseur.example Report-ID: 12345678901234567890",
+    "to": {
+     "alice@example.org": true
+    },
+    "receivedAt": "2026-12-25T20:25:16Z",
+    "expiresAt": "2027-01-24T20:25:16Z",
+    "memberTenantId": null,
+    "id": "jvdndo3iaaqa"
+   },
+   {
+    "report": {
+     "version": 1.0,
+     "orgName": "autre.example",
+     "email": "noreply-dmarc@autre.example",
+     "extraContactInfo": "https://fournisseur.example/dmarc",
+     "reportId": "zip-1",
+     "dateRangeStart": "2026-12-24T00:00:00Z",
+     "dateRangeEnd": "2026-12-24T23:59:59Z",
+     "errors": {},
+     "policyDomain": "example.org",
+     "policyVersion": null,
+     "policyAdkim": "relaxed",
+     "policyAspf": "relaxed",
+     "policyDisposition": "none",
+     "policySubdomainDisposition": "none",
+     "policyTestingMode": false,
+     "policyFailureReportingOptions": {},
+     "records": {
+      "0": {
+       "sourceIp": "203.0.113.10",
+       "count": 42,
+       "evaluatedDisposition": "none",
+       "evaluatedDkim": "pass",
+       "evaluatedSpf": "pass",
+       "policyOverrideReasons": {},
+       "envelopeTo": null,
+       "envelopeFrom": "",
+       "headerFrom": "example.org",
+       "dkimResults": {
+        "0": {
+         "domain": "example.org",
+         "selector": "dkim",
+         "result": "pass",
+         "humanResult": null
+        }
+       },
+       "spfResults": {
+        "0": {
+         "domain": "example.org",
+         "scope": "unspecified",
+         "result": "pass",
+         "humanResult": null
+        }
+       },
+       "extensions": {}
+      },
+      "1": {
+       "sourceIp": "198.51.100.66",
+       "count": 7,
+       "evaluatedDisposition": "reject",
+       "evaluatedDkim": "fail",
+       "evaluatedSpf": "fail",
+       "policyOverrideReasons": {},
+       "envelopeTo": null,
+       "envelopeFrom": "",
+       "headerFrom": "example.org",
+       "dkimResults": {},
+       "spfResults": {
+        "0": {
+         "domain": "pub.example.com",
+         "scope": "unspecified",
+         "result": "softFail",
+         "humanResult": null
+        }
+       },
+       "extensions": {}
+      }
+     },
+     "extensions": {},
+     "generator": null,
+     "policyNp": "unspecified",
+     "policyDiscoveryMethod": "unspecified"
+    },
+    "from": "noreply-dmarc@fournisseur.example",
+    "subject": "Report Domain: example.org Submitter: autre.example",
+    "to": {
+     "alice@example.org": true
+    },
+    "receivedAt": "2026-12-25T20:25:16Z",
+    "expiresAt": "2027-01-24T20:25:16Z",
+    "memberTenantId": null,
+    "id": "jvdndo3wabqa"
+   }
+  ],
+  "notFound": []
+ },
+ "TlsExternalReport": {
+  "accountId": "b",
+  "list": [
+   {
+    "report": {
+     "organizationName": "Fournisseur",
+     "contactInfo": "smtp-tls-reporting@fournisseur.example",
+     "reportId": "2026-12-24T00:00:00Z_example.org",
+     "dateRangeStart": "2026-12-24T00:00:00Z",
+     "dateRangeEnd": "2026-12-24T23:59:59Z",
+     "policies": {
+      "0": {
+       "policyType": "sts",
+       "policyStrings": {
+        "version: STSv1": true,
+        "mode: testing": true,
+        "mx: mail.example.org": true,
+        "max_age: 86400": true
+       },
+       "policyDomain": "example.org",
+       "mxHosts": {
+        "mail.example.org": true
+       },
+       "totalSuccessfulSessions": 31,
+       "totalFailedSessions": 2,
+       "failureDetails": {
+        "0": {
+         "resultType": "certificateExpired",
+         "sendingMtaIp": "198.51.100.20",
+         "receivingMxHostname": "mail.example.org",
+         "receivingMxHelo": null,
+         "receivingIp": "203.0.113.10",
+         "failedSessionCount": 2,
+         "additionalInformation": null,
+         "failureReasonCode": null
+        }
+       }
+      }
+     }
+    },
+    "from": "noreply-dmarc@fournisseur.example",
+    "subject": "Report Domain: example.org Submitter: Fournisseur TLS",
+    "to": {
+     "alice@example.org": true
+    },
+    "receivedAt": "2026-12-25T20:25:16Z",
+    "expiresAt": "2027-01-24T20:25:16Z",
+    "memberTenantId": null,
+    "id": "jvdndpaeacqa"
+   }
+  ],
+  "notFound": []
+ }
+}

@@ -13,6 +13,7 @@ import (
 
 	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/malveillants"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/traficweb"
 )
 
@@ -96,7 +97,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 	}
 	ipamActif := c.ipamActif(ctx)
 	li := ligneFonction{Cle: "ipam", Titre: "IPAM (adresses IP)", Champ: "ipam", Coche: ipamActif, Regler: "/settings/ipam",
-		Aide: "page IPAM : sous-réseaux et adresses remplis tout seuls ; décoché, page et menu retirés, les agents n'envoient plus le préfixe ni la MAC de leurs adresses"}
+		Aide: "page IPAM : sous-réseaux et adresses remplis tout seuls ; éteint, page et menu retirés, les agents n'envoient plus le préfixe ni la MAC de leurs adresses"}
 	le := ligneFonction{Cle: "explorer", Titre: "Explorer", Champ: "explorer", Coche: ri.Explorer,
 		Aide: "page pour tracer une requête PromQL libre, sans créer de tableau ; administrateurs seulement"}
 	if ipamActif {
@@ -108,7 +109,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 	pages.Lignes = append(pages.Lignes, li, le)
 
 	lc := ligneFonction{Cle: "cve", Titre: "Failles corrigées par les mises à jour (CVE)", Champ: "cve", Coche: ri.CVE,
-		Aide:   "page d'une machine Debian ou Ubuntu, liste des paquets : failles corrigées par chaque mise à jour de sécurité en attente, et leur gravité ; décoché, tout ce qui a été lu est effacé",
+		Aide:   "page d'une machine Debian ou Ubuntu, liste des paquets : failles corrigées par chaque mise à jour de sécurité en attente, et leur gravité ; éteint, tout ce qui a été lu est effacé",
 		Dehors: "envoie à api.osv.dev le nom et la version des paquets à mettre à jour, et la distribution ; jamais le nom ni l'adresse d'une machine ; télécharge chez www.cisa.gov la liste publique des failles déjà exploitées"}
 	if ri.CVE {
 		lc.Regler = "#cve-detail"
@@ -120,7 +121,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		}
 	}
 	lg := ligneFonction{Cle: "geoip", Titre: "Pays des adresses (GéoIP)", Champ: "geoip", Coche: ri.GeoIP,
-		Aide:   "pays des flux bloqués du pare-feu et des connexions à l'interface, cherché sur le serveur ; décoché, la base est effacée du disque",
+		Aide:   "pays des flux bloqués du pare-feu et des connexions à l'interface, cherché sur le serveur ; éteint, la base est effacée du disque",
 		Dehors: "télécharge une base chaque mois chez download.db-ip.com ; aucune adresse n'est envoyée"}
 	if ri.GeoIP {
 		lg.Regler = "#geoip-detail"
@@ -138,7 +139,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		ls.Etat = pastilleEtat{"active", "ok"}
 	}
 	lm := ligneFonction{Cle: "malveillants", Titre: "Adresses malveillantes connues", Champ: "malveillants", Coche: ri.Malveillants,
-		Aide: "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; décoché, les listes sont effacées du disque",
+		Aide: "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; éteint, les listes sont effacées du disque",
 		Dehors: "télécharge une fois par jour cinq listes chez www.spamhaus.org, feodotracker.abuse.ch, lists.blocklist.de, cinsscore.com et " +
 			"rules.emergingthreats.net ; aucune adresse n'est envoyée"}
 	if ri.Malveillants {
@@ -167,6 +168,17 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			lo.Etat = pastilleEtat{"incomplète : bouton caché", "attention"}
 		}
 		dehors.Lignes = append(dehors.Lignes, lo)
+		if c.opt.Messagerie != nil {
+			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow, Stalwart)", Regler: cheminMailReglages, Etat: pastilleEtat{"désactivée", ""},
+				Aide: "messages reçus et envoyés, file d'attente, quarantaine, rapports DMARC et adresses bloquées de vos serveurs de messagerie, avec alertes", Dehors: "lit l'API de vos serveurs de messagerie chaque minute ; n'y change rien sans clé d'écriture et code 2FA"}
+			if l := c.opt.Messagerie.Liste(); len(l) > 0 {
+				lb.Ouvrir, lb.Etat = cheminMail, pastilleEtat{"active", "ok"}
+				if slices.ContainsFunc(l, func(s *messagerie.Suivi) bool { return s.Etat().Erreur != "" }) {
+					lb.Etat = pastilleEtat{"erreur", "erreur"}
+				}
+			}
+			dehors.Lignes = append(dehors.Lignes, lb)
+		}
 	}
 	return []groupeFonctions{pages, equipements, dehors}
 }

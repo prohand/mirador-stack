@@ -464,6 +464,83 @@ func ReglesMirador() []Regle {
 			Description: "Clés SSH autorisées, droits sudo ou réglages du serveur SSH. Si ce n'est ni vous ni une mise à jour : " +
 				"comparer avec une sauvegarde, et retirer ce qui n'a rien à y faire.",
 			Note: "SPEC § 346"}),
+		m(Regle{Nom: "TacheSystemeModifiee", Groupe: "securite",
+			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="tache"}) == 1`,
+			Gravite: Info,
+			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Tâche cron, service systemd ou fichier lancé au démarrage. Un logiciel installé ou mis à jour en pose parfois. " +
+				"Si ce n'est ni vous ni une mise à jour : lire le fichier, un intrus s'en sert pour garder un accès.",
+			Note: "SPEC § 366"}),
+		m(Regle{Nom: "PortInternetNouveau", Groupe: "securite",
+			Expr:    `max by (adresse, port, service) (mirador_cyber_port_internet) == 1`,
+			Gravite: Avertissement,
+			Resume:  "Nouveau port joignable depuis Internet : {{ $labels.adresse }}, tcp/{{ $labels.port }} {{ $labels.service }}",
+			Description: "Le serveur mirador a pu s'y connecter, alors que ce port n'était pas ouvert au test d'avant. " +
+				"Si ce n'est pas voulu : le fermer sur le pare-feu ou la box. Détail : page Cybersécurité, onglet Vu d'Internet.",
+			Note: "SPEC § 367"}),
+		m(Regle{Nom: "AdresseSurListeNoire", Groupe: "securite",
+			Expr:    `max by (adresse) (mirador_cyber_adresse_listee) > 0`,
+			Gravite: Avertissement,
+			Resume:  "Votre adresse {{ $labels.adresse }} est sur une liste noire",
+			Description: "Souvent le signe d'une machine piratée qui envoie du spam ; vos mails risquent d'être refusés. " +
+				"Quelle liste, et où demander le retrait : page Cybersécurité, onglet Vu d'Internet. Trouver la cause avant de demander.",
+			Note: "SPEC § 372"}),
+		// Messagerie (SPEC § 375 à 381) : séries absentes tant que rien n'est
+		// réglé.
+		m(Regle{Nom: "MailEnvoiInhabituel", Groupe: "securite",
+			Expr:    `max by (serveur, compte) (mirador_mail_envoyes_heure) > 100`,
+			Gravite: Avertissement,
+			Resume:  "Beaucoup de mails envoyés par {{ $labels.compte }} : {{ $value }} destinataires en une heure",
+			Description: "Si ce n'est ni une lettre d'information ni un programme connu, le mot de passe de cette boîte est sans doute volé : " +
+				"le changer sur le serveur de messagerie. Détail : page Messagerie. Seuil réglable dans la règle.",
+			Note: "SPEC § 375"}),
+		m(Regle{Nom: "MailPicEnvoi", Groupe: "securite",
+			Expr:    `max by (serveur, compte) (mirador_mail_pic) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.compte }} envoie bien plus que d'habitude : {{ $value }} destinataires en une heure",
+			Description: "Au moins trois fois sa plus grosse heure de la semaine. Si la personne ne l'explique pas, son mot de passe est sans doute volé : " +
+				"le changer, et vider ses messages de la file. Détail : page Messagerie, onglet Protection.",
+			Note: "SPEC § 378"}),
+		m(Regle{Nom: "MailMotDePasseVole", Groupe: "securite",
+			Expr:    `max by (serveur, compte, adresse) (mirador_mail_suspect) > 0`,
+			Gravite: Critique,
+			Resume:  "Boîte {{ $labels.compte }} : mot de passe peut-être volé",
+			Description: "{{ $value }} mots de passe refusés, puis une ouverture réussie depuis {{ $labels.adresse }}, jamais vue pour cette boîte. " +
+				"Demander à la personne ; sinon changer son mot de passe et vérifier ses règles de transfert. Détail : page Messagerie, onglet Protection.",
+			Note: "SPEC § 378 ; reste affichée 24 h"}),
+		m(Regle{Nom: "MailDNSChange", Groupe: "securite",
+			Expr:    `max by (domaine, quoi) (mirador_mail_dns_change) > 0`,
+			Gravite: Info,
+			Resume:  "DNS du domaine {{ $labels.domaine }} changé : {{ $labels.quoi }}",
+			Description: "Ce que l'enregistrement disait avant et dit maintenant : page Messagerie, onglet État. " +
+				"Si personne ne l'a changé, l'accès au DNS du domaine est peut-être volé.",
+			Note: "SPEC § 378 ; reste affichée 24 h"}),
+		m(Regle{Nom: "MailDMARCEchec", Groupe: "messagerie",
+			Expr:    `max by (domaine) (mirador_mail_dmarc_echecs) > 0`,
+			Gravite: Avertissement,
+			Resume:  "Mails de {{ $labels.domaine }} envoyés par vos serveurs et recalés : {{ $value }}",
+			Description: "D'après les rapports DMARC des trois derniers jours, ni SPF ni DKIM ne passent : ces mails finissent en indésirables ou sont refusés. " +
+				"Quelle machine : page Messagerie, onglet Rapports.",
+			Note: "SPEC § 381"}),
+		m(Regle{Nom: "MailIllisible", Groupe: "messagerie",
+			Expr: `max by (serveur) (mirador_mail_joignable) == 0`, Pour: Duree(15 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Le serveur de messagerie {{ $labels.serveur }} ne répond plus à mirador",
+			Description: "Raison exacte : page Messagerie. Clé de l'API retirée, adresse du serveur mirador plus autorisée, ou serveur arrêté.",
+			Note:        "SPEC § 375"}),
+		m(Regle{Nom: "MailFileAttente", Groupe: "messagerie",
+			Expr: `max by (serveur) (mirador_mail_file_differes) > 20`, Pour: Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Mails en attente sur {{ $labels.serveur }} : {{ $value }} ne partent pas",
+			Description: "Les serveurs d'en face les refusent pour l'instant, ou ne répondent pas. Raison de chacun : page Messagerie, onglet File d'attente. " +
+				"Causes courantes : adresse sur une liste noire, port 25 fermé par l'hébergeur, envoi de spam par une boîte piratée.",
+			Note: "SPEC § 375"}),
+		m(Regle{Nom: "MailBoitePleine", Groupe: "messagerie",
+			Expr: `max by (serveur, boite) (mirador_mail_boite_ratio) >= 0.95`, Pour: Duree(10 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Boîte mail presque pleine : {{ $labels.boite }}",
+			Description: "Plus de 95 % de sa limite : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite sur le serveur de messagerie.",
+			Note:        "SPEC § 375"}),
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
 		// et les logs : une heure au plus).
@@ -609,7 +686,7 @@ func ReglesMirador() []Regle {
 			return r
 		}(),
 		// Trafic web (SPEC § 219, lot 3) : séries envoyées par les agents
-		// seulement si le module est coché (§ 219.8) ; décoché, les règles
+		// seulement si le module est coché (§ 219.8) ; éteint, les règles
 		// ne voient rien. Mode TCP (HAProxy) et « autre » : hors du calcul
 		// des erreurs.
 		m(Regle{Nom: "TraficWebErreurs", Groupe: "web",
