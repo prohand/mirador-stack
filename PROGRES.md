@@ -4843,6 +4843,10 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   dernière connexion mal lue sur Raspberry Pi ; compte bloqué toujours montré.
 - **Mesures** : lecture de mailcow 4 ms au lieu de 3,5 ; agents inchangés (0,4 ms par relevé).
 
+### Cases à cocher (25/12, SPEC § 377) **[À valider]**
+- Cases et boutons ronds dessinés dans la couleur et la forme de chaque apparence.
+- Vérifié : huit apparences, jour et nuit ; 1 780 cases dans 161 pages, à 1400 et 390 px, aucune déformée.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -224,7 +224,28 @@ small { color: var(--pale); font-weight: 400; font-size: 12px; }
 input, select, textarea, button { font: inherit; color: inherit; }
 input, select, textarea { padding: .45rem .65rem; min-height: 36px; border: 1px solid var(--bord-saisie); border-radius: 8px; background: var(--champ); color: var(--texte); max-width: 100%; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); } /* flex: none : jamais rétrécie par un texte long */
+/* Cases à cocher et boutons ronds, dessinés ici (SPEC § 377). flex: none :
+   jamais rétrécis par un texte long. Le signe est découpé : il prend la couleur
+   de chaque apparence. */
+input[type="checkbox"], input[type="radio"] { appearance: none; display: inline-grid; place-content: center; flex: none; margin: 0; padding: 0; width: 18px; height: 18px; min-height: 0;
+  border: 1.5px solid var(--bord-saisie); background: var(--champ); cursor: pointer; vertical-align: -4px; transition: background-color .12s, border-color .12s, box-shadow .12s; print-color-adjust: exact; }
+input[type="checkbox"]::before, input[type="radio"]::before { content: ""; width: 12px; height: 12px; background: var(--sur-accent); transform: scale(0); transition: transform .12s ease-out; }
+input[type="checkbox"]::before { clip-path: polygon(12% 48%, 0 61%, 38% 96%, 100% 22%, 87% 10%, 37% 70%); }
+input[type="radio"]::before { clip-path: circle(33%); }
+input[type="checkbox"]:checked, input[type="radio"]:checked, input[type="checkbox"]:indeterminate { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"]:checked::before, input[type="radio"]:checked::before, input[type="checkbox"]:indeterminate::before { transform: scale(1); }
+input[type="checkbox"]:indeterminate::before { clip-path: inset(40% 8%); }
+:is(input[type="checkbox"], input[type="radio"]):enabled:is(:hover, label:hover > *) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+:is(input[type="checkbox"], input[type="radio"]):focus { outline: none; }
+:is(input[type="checkbox"], input[type="radio"]):focus-visible { outline: 2px solid var(--accent-texte); outline-offset: 2px; }
+:is(input[type="checkbox"], input[type="radio"]):disabled { opacity: .5; cursor: not-allowed; }
+:root input[type="checkbox"] { border-radius: var(--rayon-case, 5px); }
+:root:root input[type="radio"] { border-radius: 50%; }
+:root[data-apparence="ardoise"], :root[data-apparence="sobre"] { --rayon-case: 4px; }
+:root[data-apparence="editorial"] { --rayon-case: 2px; }
+:root[data-apparence="prune"], :root[data-apparence="boreal"] { --rayon-case: 6px; }
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"], input[type="radio"], input[type="checkbox"]::before, input[type="radio"]::before { transition: none; } }
+@media (forced-colors: active) { input[type="checkbox"], input[type="radio"] { appearance: auto; } input[type="checkbox"]::before, input[type="radio"]::before { content: none; } }
 /* Petit nombre (ex. « Machines » de l'ajout) : classe et pas style="…",
    refusé par la CSP (SPEC § 182, revue de l'interface du 10/12). */
 input.champ-court { width: 6em; }
@@ -1169,7 +1190,8 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
        boutons d'au moins 44 px ------------------------------------------------------ */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px; min-height: 44px; }
-  input[type="checkbox"], input[type="radio"] { min-height: 0; width: 20px; height: 20px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; width: 22px; height: 22px; }
+  input[type="checkbox"]::before, input[type="radio"]::before { width: 14px; height: 14px; }
   button, a.bouton, details.colonnes > summary { min-height: 44px; }
   button.lien { min-height: 0; padding: 10px 0; }
   .onglets a, .logs-onglets a, .segment a { column-gap: 5px; }   /* espace avant le compteur, perdu en inline-flex */
@@ -1180,7 +1202,6 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   .themes button, .bascule-aides button { min-height: 40px; }
   a.pastille { padding: 6px 12px; min-height: 36px; }
   button.petit, .bouton.petit, select.petit { min-height: 40px; padding: 0 12px; }
-  label.case input[type="checkbox"], td > input[type="checkbox"] { width: 22px; height: 22px; }
   label.case { min-height: 40px; align-items: center; }
   th[data-tri] button { min-height: 44px; }
 }
@@ -4639,7 +4660,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="ardoise"] .table-chaleur th { background: none; font-weight: 400; }
 :root[data-apparence="ardoise"] .tuile-machine { border-radius: 6px; }
 :root[data-apparence="ardoise"] button, :root[data-apparence="ardoise"] a.bouton { border-radius: 6px; font-weight: 500; }
-:root[data-apparence="ardoise"] input, :root[data-apparence="ardoise"] select, :root[data-apparence="ardoise"] textarea { border-radius: 6px; }
+:root[data-apparence="ardoise"] input:not(:where([type="checkbox"], [type="radio"])), :root[data-apparence="ardoise"] select, :root[data-apparence="ardoise"] textarea { border-radius: 6px; }
 @media (max-width: 899px) {
   :root[data-apparence="ardoise"] main > .titre-page:first-child, :root[data-apparence="ardoise"] main > .fil-ariane:first-child { margin-top: -16px; padding-top: 12px; }
 }
@@ -4747,7 +4768,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 /* Jauges grises tant que tout va bien ; couleur seulement au-dessus du seuil. */
 :root[data-apparence="sobre"] .jauge.ok i, :root[data-apparence="sobre"] .barre-etat i.ok { background: var(--doux); opacity: .55; }
 :root[data-apparence="sobre"] button, :root[data-apparence="sobre"] a.bouton { border-radius: 6px; font-weight: 500; }
-:root[data-apparence="sobre"] input, :root[data-apparence="sobre"] select, :root[data-apparence="sobre"] textarea { border-radius: 6px; }
+:root[data-apparence="sobre"] input:not(:where([type="checkbox"], [type="radio"])), :root[data-apparence="sobre"] select, :root[data-apparence="sobre"] textarea { border-radius: 6px; }
 @media (max-width: 640px) {
   /* Pastilles du téléphone (§ 252.1) : pas de bande, pas de point en double. */
   :root[data-apparence="sobre"] .kpis, :root[data-apparence="sobre"] .cases-etat { gap: 8px; background: none; border: 0; overflow: auto hidden; }
@@ -4810,7 +4831,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="editorial"] .bandeau-accueil { border-radius: 4px; box-shadow: none; }
 :root[data-apparence="editorial"] .pastille { border-radius: 3px; }
 :root[data-apparence="editorial"] button, :root[data-apparence="editorial"] a.bouton { border-radius: 3px; font-weight: 500; letter-spacing: .01em; }
-:root[data-apparence="editorial"] input, :root[data-apparence="editorial"] select, :root[data-apparence="editorial"] textarea { border-radius: 3px; }
+:root[data-apparence="editorial"] input:not(:where([type="checkbox"], [type="radio"])), :root[data-apparence="editorial"] select, :root[data-apparence="editorial"] textarea { border-radius: 3px; }
 :root[data-apparence="editorial"] .onglets, :root[data-apparence="editorial"] .segment { border-radius: 4px; }
 :root[data-apparence="editorial"] .onglets a, :root[data-apparence="editorial"] .onglets button, :root[data-apparence="editorial"] .segment a { border-radius: 3px; }
 :root[data-apparence="editorial"] .tuile-machine { border-radius: 4px; }
@@ -5493,7 +5514,7 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 .fonction:first-child { border-top: 0; }
 .fonction:target { background: var(--accent-fond, transparent); }
 .fonction > label.case { flex: 1; align-items: flex-start; margin: 0; }
-.fonction > label.case input, .fonction .sans-case { flex: none; width: 16px; margin: 3px 0 0; }
+.fonction > label.case input, .fonction .sans-case { flex: none; width: 18px; margin: 2px 0 0; }
 .fonction small { display: block; margin-top: 2px; line-height: 1.45; }
 .fonction small.dehors { color: var(--doux); }
 .fonction small.dehors b { color: var(--texte); }

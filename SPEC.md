@@ -23366,3 +23366,14 @@ toutes les autres entrées.
   - deux « C'est voulu » en même temps : aucun n'est perdu ;
   - comparaison d'hier avec les jours d'avant : le premier jour mesuré, incomplet, ne compte plus ;
   - « Encre » : page active lisible dans le contraste élevé de Windows.
+
+## 377. Cases à cocher et boutons ronds dessinés par mirador (demande du 25/12) **[À valider]**
+
+- **Avant** : dessinés par le navigateur, différents d'un appareil à l'autre, seule la couleur suivait l'apparence.
+- **Maintenant** : dessinés dans la feuille de style, sans image ni script. 18 px, 22 px au doigt.
+  Coins selon l'apparence : droits en Terminal, presque droits en Éditorial, plus ronds en Boréal et Prune.
+- États : vide, cochée, « en partie », bloquée, survolée, choisie au clavier.
+- **Contraste** mesuré dans les huit apparences, jour et nuit : signe 5,2:1 au moins, bord vide 3,4:1 au moins,
+  case cochée 3,5:1 au moins.
+- Contraste élevé de Windows : le dessin du système revient. Impression : la case cochée garde son fond.
+- **Coût** : 2 Ko de feuille de style, rien au serveur. **Menaces** : aucune donnée, aucun droit changé.
