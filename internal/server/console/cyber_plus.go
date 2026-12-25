@@ -5,6 +5,7 @@ package console
 import (
 	"cmp"
 	"context"
+	"math"
 	"net/netip"
 	"slices"
 	"strings"
@@ -232,7 +233,9 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 }
 
 // coupeCle : clé d'un point accepté, 200 octets au plus (voir postCyber).
-func coupeCle(s string) string { return couperUTF8(s, 200) }
+// Sans espace au bout (droit sans détail) : le formulaire l'enlève, et la clé
+// reçue ne serait plus celle de la ligne (SPEC § 363).
+func coupeCle(s string) string { return strings.TrimSpace(couperUTF8(s, 200)) }
 
 // --- Tableau par machine -----------------------------------------------------------
 
@@ -420,11 +423,18 @@ func (c *Console) changementsCyber(ctx context.Context, debut time.Time, garder 
 
 func portOuvert(x changements.Changement) bool { return strings.HasPrefix(x.Detail, "Port ouvert") }
 
-// courbeCyber : sept barres, et la somme d'hier et d'aujourd'hui.
+// courbeCyber : total de sept jours, somme d'hier et d'aujourd'hui, et hier
+// comparé aux jours d'avant (SPEC § 364 : une phrase, à la place des barres).
 type courbeCyber struct {
 	Barres        []barreJour
 	Total, Depuis int
+	Hier          int
+	Compare       bool // au moins un jour mesuré avant hier
+	Ecart         int  // hier par rapport à la moyenne des jours d'avant (%)
 }
+
+// Forte : au moins moitié plus que d'habitude.
+func (k courbeCyber) Forte() bool { return k.Compare && k.Ecart >= 50 }
 
 func courbeDe(parJour map[string]int64, t time.Time) (k courbeCyber) {
 	k.Barres = barresN(parJour, t, joursCyber)
@@ -433,6 +443,21 @@ func courbeDe(parJour map[string]int64, t time.Time) (k courbeCyber) {
 		if i >= joursCyber-2 {
 			k.Depuis += b.N
 		}
+	}
+	// Moyenne depuis le premier jour mesuré : une installation récente ne
+	// compte pas de jours vides.
+	somme, jours := 0, 0
+	for i, b := range k.Barres {
+		switch {
+		case i == joursCyber-2:
+			k.Hier = b.N
+		case i < joursCyber-2 && (somme > 0 || b.N > 0):
+			somme, jours = somme+b.N, jours+1
+		}
+	}
+	if somme > 0 {
+		k.Compare = true
+		k.Ecart = int(math.Round(100 * (float64(k.Hier)*float64(jours)/float64(somme) - 1)))
 	}
 	return k
 }

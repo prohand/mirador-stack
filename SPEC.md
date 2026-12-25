@@ -23119,3 +23119,23 @@ toutes les autres entrées.
 - **Coût** : environ 13 Kio de script et de style, gardés en cache par le navigateur ; aucune requête
   ni calcul de plus sur le serveur. **Menaces** : aucune nouvelle ; textes posés en `textContent`,
   adresses des groupes reprises des liens de la page.
+
+## 363. Cybersécurité : « C'est voulu » sans effet sur un conteneur (retour du 25/12) **[À valider]**
+
+- **Demande** : « Quand je clique sur c'est voulu ça ne disparaît pas » (Conteneurs avec trop de droits).
+- **Cause** : la clé d'un conteneur dont le dernier droit n'a pas de détail (socket Docker, mode
+  privilégié) finissait par une espace. Le serveur enlève les espaces au bout de ce qu'il reçoit :
+  le point était enregistré, mais sa clé n'était plus celle de la ligne.
+- **Correction** : la clé affichée n'a plus d'espace au bout. **Les clics déjà faits comptent** : ces
+  lignes disparaissent à la mise à jour, sans recliquer.
+- **Test** : la page envoie elle-même la clé de chaque ligne ; toutes doivent disparaître.
+- **Coût** : aucun. **Menaces** : un droit de plus sur le conteneur fait toujours revenir le point.
+
+## 364. Cybersécurité › Adresses : une phrase à la place des barres (retour du 25/12) **[À valider]**
+
+- **Demande** : « Les barres bleues ne servent à rien ? »
+- **Constat** : sept barres sans jour ni chiffre, presque égales : rien à en tirer.
+- **Maintenant** : « Paquets bloqués, 7 jours : 535 067 · hier 82 114 (+8 % par rapport aux jours
+  d'avant) ». En orange à partir de +50 %. Pareil pour les connexions SSH ratées.
+- Aujourd'hui n'est pas comparé (jour pas fini) ; les jours d'avant la première mesure non plus.
+- **Coût** : aucun, mêmes lectures qu'avant. **Menaces** : aucune nouvelle.
