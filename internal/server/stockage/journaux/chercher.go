@@ -49,6 +49,7 @@ type Resultat struct {
 	BlocsSautes int   // blocs écartés par l'index ou le filtre de Bloom
 	Tronque     bool  // limite de lignes, d'octets, de blocs ou de durée atteinte : il peut y en avoir d'autres
 	TropLourd   bool  // coupé par LimitesRecherche.MaxOctets (Tronque est vrai aussi)
+	Arrete      bool  // arrêtée par la durée ou le nombre de blocs (Tronque est vrai aussi) : des lignes peuvent manquer partout
 	plancher    int64 // heure de la plus ancienne ligne gardée à la dernière coupure en octets
 }
 
@@ -108,7 +109,7 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 	pas := max(1, lim.Travailleurs) * 2
 	for debut := 0; debut < len(candidats); debut += pas {
 		if ctx.Err() != nil || res.BlocsLus >= lim.MaxBlocs {
-			res.Tronque = true
+			res.Tronque, res.Arrete = true, true
 			break
 		}
 		// Limite atteinte : les blocs restants (plus anciens) ne peuvent plus
