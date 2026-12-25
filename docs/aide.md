@@ -506,6 +506,12 @@ aucun exporteur (même règle que les sondes).
     contrôleur ne liste pas une passerelle d'un autre fabricant).
   - **LAG** (ports agrégés UniFi) : un seul lien « Port 12+13 », vitesses
     et débits additionnés.
+  - **Téléphone IP** (vu par LLDP) : le poste branché sur sa prise est
+    dessiné derrière lui.
+  - **Même nom sur deux appareils** (deux `raspberrypi`…) : chacun est
+    dessiné, reconnu par son adresse MAC. Deux équipements UniFi de même
+    nom : le contrôleur ne dit pas duquel viennent les mesures des ports,
+    donc ni vitesse ni débit ; leur donner des noms différents dans UniFi.
 - **Alerte** *LienPlusLent* (avertissement) : port branché dont la
   vitesse est plus basse que d'habitude (plus haute des 7 derniers
   jours) depuis 15 min, souvent un câble abîmé ou une prise mal

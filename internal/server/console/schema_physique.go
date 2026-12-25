@@ -66,11 +66,21 @@ type appareilPhys struct {
 	gere            bool   // relevé (SNMP ou UniFi) : ses ports sont connus
 	source          string // d'où il est connu (snmp, unifi, lldp, mac…)
 	nomUniFi        string // nom dans le contrôleur UniFi (compteurs des ports)
-	wifi            []string
+	// Adresse MAC officielle par source, et équipement réseau UniFi : deux
+	// appareils de même nom restent deux (schema_identite.go).
+	officielles map[string]string
+	equipement  bool
+	wifi        []string
 	// Arbre (après orientation).
 	parent  *appareilPhys
 	lien    *lienPhys
 	enfants []*appareilPhys
+}
+
+// boite : dessiné en boîte (équipement d'infrastructure, ou appareil qui en
+// porte d'autres : téléphone IP avec un poste derrière) ; sinon une puce.
+func (a *appareilPhys) boite() bool {
+	return infra(a.genre) || len(a.enfants) > 0
 }
 
 // lienPhys : un câble (ou un lien Wi-Fi d'un équipement).
@@ -87,7 +97,9 @@ type lienPhys struct {
 	vlan  int
 	trunk bool
 	// Compteurs d'octets de chaque côté (onglet Débits, SPEC § 214.7) :
-	// « s:instance\x00ifIndex » (SNMP) ou « u:nom\x00port » (UniFi).
+	// « s:instance\x00ifIndex » (SNMP), « u:nom\x00port » (UniFi), ou
+	// « ?:clé\x00port » (UniFi, nom porté par deux équipements : le port est
+	// connu, pas ses mesures).
 	cptA, cptB string
 	// Débits (bit/s) vers l'enfant (bas) et vers le parent (haut), lus
 	// seulement pour l'onglet Débits ; occ : occupation (0 à 1, -1 :
@@ -116,6 +128,14 @@ func (l *lienPhys) noterCompteur(x *appareilPhys, cle string) {
 	}
 }
 
+// noterLAG : ports du LAG de ce lien (nil : pas de lien, un appareil n'est
+// pas relié à lui-même).
+func (l *lienPhys) noterLAG(ports []string) {
+	if l != nil {
+		l.lagPorts = ports
+	}
+}
+
 // portDe : port du lien du côté de x (et de l'autre côté).
 func (l *lienPhys) portDe(x *appareilPhys) (moi, autre string) {
 	if l.a == x {
@@ -137,13 +157,17 @@ type physique struct {
 	liensDirects map[string]*lienPhys
 	// Index pour reconnaître un appareil.
 	machines map[string]flotte.InfoMachine // nom → machine
-	parNom   map[string]string             // cleNom → machine
+	parNom   nomsMachines                  // nom → machine
 	macParc  map[string]string             // MAC → machine
 	ipParc   map[string]string             // IP → machine
 	ipam     map[string]ipam.Adresse       // MAC → adresse IPAM
 	// Ports relevés : instance → ifIndex → port.
 	ports map[string]map[string]*portReleve
 	lag   lagUniFi // ports agrégés UniFi
+	// homonymes : noms portés par plusieurs équipements UniFi. Les mesures de
+	// leurs ports (vitesse, octets, LAG, table des MAC) ne disent que le nom :
+	// on ne sait pas duquel elles viennent, elles ne sont pas montrées.
+	homonymes map[string]bool
 	// Chiffres.
 	geresSNMP, geresUniFi, nonGeres, lents int
 }
@@ -217,46 +241,74 @@ func (p *physique) appareilMachine(nom string) *appareilPhys {
 	return a
 }
 
-// trouver : appareil connu par MAC, nom ou IP ; nil sinon.
-func (p *physique) trouver(mac, nom, ip string) *appareilPhys {
-	if m := macNorm(mac); m != "" {
-		if a := p.parMac[m]; a != nil {
-			return a
-		}
-		if machine, ok := p.macParc[m]; ok {
-			a := p.appareilMachine(machine)
-			p.noterMac(a, m)
-			return a
-		}
+// parAdresse : appareil connu par sa MAC ; nil sinon.
+func (p *physique) parAdresse(mac string) *appareilPhys {
+	m := macNorm(mac)
+	if m == "" {
+		return nil
 	}
-	if k := cleNom(nom); k != "" {
-		if machine, ok := p.parNom[k]; ok {
-			a := p.appareilMachine(machine)
-			p.noterMac(a, mac)
-			return a
+	if a := p.parMac[m]; a != nil {
+		return a
+	}
+	if machine, ok := p.macParc[m]; ok {
+		a := p.appareilMachine(machine)
+		p.noterMac(a, m)
+		return a
+	}
+	return nil
+}
+
+// trouver : appareil connu par MAC, nom ou IP ; nil sinon. Le nom et l'IP ne
+// comptent pas quand la source a déjà donné une autre adresse officielle à
+// l'appareil : c'est un autre appareil.
+func (p *physique) trouver(id identite) *appareilPhys {
+	a := p.parAdresse(id.mac)
+	if a == nil {
+		a = p.parNomOuIP(id)
+	}
+	if a != nil {
+		a.noterIdentite(id)
+	}
+	return a
+}
+
+func (p *physique) parNomOuIP(id identite) *appareilPhys {
+	machine := func(nom string) *appareilPhys {
+		if a := p.parCle["m:"+nom]; a != nil && a.autreQue(id) {
+			return nil
+		}
+		a := p.appareilMachine(nom)
+		p.noterMac(a, id.mac)
+		return a
+	}
+	if k := cleNom(id.nom); k != "" {
+		if m := p.parNom.trouver(id.nom); m != "" {
+			if a := machine(m); a != nil {
+				return a
+			}
 		}
 		for _, a := range p.appareils {
-			if a.machine == "" && cleNom(a.nom) == k {
+			if a.machine == "" && cleNom(a.nom) == k && memeNom(a.nom, id.nom) && !a.autreQue(id) {
 				return a
 			}
 		}
 	}
-	if ip != "" {
-		if machine, ok := p.ipParc[ip]; ok {
-			a := p.appareilMachine(machine)
-			p.noterMac(a, mac)
-			return a
+	if id.ip != "" {
+		if m, ok := p.ipParc[id.ip]; ok {
+			return machine(m)
 		}
 	}
 	return nil
 }
 
 // obtenir : appareil connu, sinon nouveau (nommé par l'IPAM si possible).
-func (p *physique) obtenir(mac, nom, ip, genre, source string) *appareilPhys {
-	if a := p.trouver(mac, nom, ip); a != nil {
+// repli : identifiant de l'appareil quand il n'a ni adresse MAC ni nom
+// (châssis LLDP qui n'est pas une MAC).
+func (p *physique) obtenir(id identite, repli, genre, source string) *appareilPhys {
+	if a := p.trouver(id); a != nil {
 		return a
 	}
-	m := macNorm(mac)
+	m, nom, ip := macNorm(id.mac), id.nom, id.ip
 	if nom == "" {
 		if ad, ok := p.ipam[m]; ok {
 			nom = ad.Nom
@@ -266,15 +318,16 @@ func (p *physique) obtenir(mac, nom, ip, genre, source string) *appareilPhys {
 		}
 	}
 	cle := "x:" + m
+	if nom == "" {
+		nom = premierNonVide(m, premierNonVide(repli, ip))
+	}
 	if m == "" {
 		cle = "n:" + nom
-	}
-	if nom == "" {
-		nom = m
 	}
 	a := p.ajouter(cle, nom, genre)
 	a.ip, a.source = ip, source
 	p.noterMac(a, m)
+	a.noterIdentite(id)
 	return a
 }
 
@@ -311,17 +364,19 @@ func premierNonVide(a, b string) string {
 	return b
 }
 
-// genreCaps : genre d'un voisin LLDP/CDP selon ses capacités.
+// genreCaps : genre d'un voisin LLDP/CDP selon ses capacités. Un téléphone
+// IP a un petit switch dedans (prise pour le poste) : il annonce les deux et
+// reste un téléphone.
 func genreCaps(caps int) string {
 	switch {
 	case caps&2 != 0:
 		return genreRouteur
 	case caps&4 != 0:
 		return genreBorne
-	case caps&1 != 0:
-		return genreSwitch
 	case caps&8 != 0:
 		return genreTelephone
+	case caps&1 != 0:
+		return genreSwitch
 	}
 	return genreInconnu
 }
@@ -342,53 +397,17 @@ func genreUniFi(t string) string {
 // construirePhysique : toutes les sources, puis l'arbre.
 func (c *Console) construirePhysique(ctx context.Context, q *req, site string, ms []flotte.InfoMachine, donnees *ipam.Donnees, etats etatsAlertes) *physique {
 	p := &physique{parCle: map[string]*appareilPhys{}, parMac: map[string]*appareilPhys{}, machines: map[string]flotte.InfoMachine{},
-		parNom: map[string]string{}, macParc: map[string]string{}, ipParc: map[string]string{}, ipam: map[string]ipam.Adresse{},
+		parNom: nomsMachines{}, macParc: map[string]string{}, ipParc: map[string]string{}, ipam: map[string]ipam.Adresse{},
 		ports: map[string]map[string]*portReleve{}}
-	doublons := map[string]bool{}
 	for _, m := range ms {
 		if m.Statut != "approuvee" {
 			continue
 		}
 		p.machines[m.Nom] = m
-		k := cleNom(m.Nom)
-		if _, deja := p.parNom[k]; deja {
-			doublons[k] = true
-		}
-		p.parNom[k] = m.Nom
-		if m.DerniereIP != "" {
-			p.ipParc[m.DerniereIP] = m.Nom
-		}
+		p.parNom.ajouter(m.Nom)
+		p.noterDerniereIP(m)
 	}
-	for k := range doublons {
-		delete(p.parNom, k)
-	}
-	if donnees != nil {
-		for _, a := range donnees.Toutes() {
-			mac := macNorm(a.MAC)
-			if mac == "" {
-				continue
-			}
-			p.ipam[mac] = a
-			machine := a.Machine
-			if machine == "" {
-				// Adresse nommée comme une machine du parc (nom saisi dans
-				// l'IPAM, alias UniFi) : c'est elle. Relie un équipement
-				// sans agent (OPNsense par Telegraf) à son port de switch.
-				for _, n := range []string{a.Nom, a.NomSaisi} {
-					if m, ok := p.parNom[cleNom(n)]; ok && n != "" {
-						machine = m
-						break
-					}
-				}
-			}
-			if machine != "" {
-				if _, ok := p.machines[machine]; ok {
-					p.macParc[mac] = machine
-					p.ipParc[a.IP.String()] = machine
-				}
-			}
-		}
-	}
+	p.noterIPAM(donnees)
 	lire := func(expr string, f func(e map[string]string, v float64)) { c.lireEchantillons(ctx, q.t, expr, f) }
 	// Adresses MAC des machines du parc (agents).
 	lire(`max by (instance, mac) (mirador_adresse_info{mac!=""})`, func(e map[string]string, _ float64) {
@@ -426,6 +445,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 	lire(`last_over_time(mirador_topo_equipement_info[15m])`, func(e map[string]string, _ float64) {
 		if a := gere(e["instance"]); a != nil {
 			p.noterMac(a, e["chassis"])
+			a.noterIdentite(identite{mac: e["chassis"], officiel: officielLLDP})
 		}
 	})
 	lire(`last_over_time(mirador_topo_port_info[15m])`, func(e map[string]string, _ float64) {
@@ -470,13 +490,23 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 
 	// 2. UniFi : équipements, puis branchements.
 	unifiParMac := map[string]*appareilPhys{}
-	lire(`last_over_time(unpoller_device_info[15m])`, func(e map[string]string, _ float64) {
+	nomsUniFi := map[string]string{} // nom → MAC de l'équipement
+	p.homonymes = map[string]bool{}
+	connus := func(cle string) func(e map[string]string) bool {
+		return func(e map[string]string) bool {
+			m := macNorm(e[cle])
+			return m != "" && (p.parMac[m] != nil || p.macParc[m] != "")
+		}
+	}
+	c.lireConnusDAbord(ctx, q.t, `last_over_time(unpoller_device_info[15m])`, connus("mac"), func(e map[string]string, _ float64) {
 		mac := macNorm(e["mac"])
-		a := p.trouver(mac, e["name"], e["ip"])
+		id := identite{mac: mac, nom: e["name"], ip: e["ip"], officiel: officielUniFi, equipement: true}
+		a := p.trouver(id)
 		if a == nil {
 			a = p.ajouter("u:"+premierNonVide(mac, e["name"]), premierNonVide(e["name"], mac), genreUniFi(e["type"]))
 			a.ip = e["ip"]
 			p.noterMac(a, mac)
+			a.noterIdentite(id)
 		}
 		if !a.gere {
 			p.geresUniFi++
@@ -484,6 +514,10 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 		a.genre, a.gere, a.source = genreUniFi(e["type"]), true, premierNonVide(a.source, "unifi")
 		a.nomUniFi = premierNonVide(a.nomUniFi, e["name"])
 		if mac != "" {
+			if n, deja := nomsUniFi[e["name"]]; deja && n != mac {
+				p.homonymes[e["name"]] = true
+			}
+			nomsUniFi[e["name"]] = mac
 			unifiParMac[mac] = a
 		}
 	})
@@ -496,16 +530,19 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 	})
 
 	// 3. LLDP et CDP.
-	lire(`last_over_time(mirador_topo_voisin_info[15m])`, func(e map[string]string, caps float64) {
+	c.lireConnusDAbord(ctx, q.t, `last_over_time(mirador_topo_voisin_info[15m])`, connus("chassis"), func(e map[string]string, caps float64) {
 		a := geres[e["instance"]]
 		if a == nil {
 			return
 		}
-		v := p.obtenir(e["chassis"], e["nom"], e["adresse"], genreCaps(int(caps)), e["source"])
-		if v.genre == genreServeur || v.genre == genreInconnu {
-			if g := genreCaps(int(caps)); infra(g) {
-				v.genre = g
-			}
+		g := genreCaps(int(caps))
+		id := identite{mac: e["chassis"], nom: e["nom"], ip: e["adresse"]}
+		if infra(g) { // un serveur peut donner une adresse par carte réseau
+			id.officiel = officielLLDP
+		}
+		v := p.obtenir(id, e["chassis"], g, e["source"])
+		if infra(g) && (v.genre == genreServeur || v.genre == genreInconnu) || g == genreTelephone && v.genre == genreInconnu {
+			v.genre = g
 		}
 		idx := e["ifIndex"]
 		port(e["instance"], idx).voisin = infra(v.genre) || v.gere
@@ -515,7 +552,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 	})
 
 	// 4. UniFi : branchements (équipements, clients filaires, Wi-Fi).
-	lire(`last_over_time(mirador_unifi_lien_info[15m])`, func(e map[string]string, v float64) {
+	c.lireConnusDAbord(ctx, q.t, `last_over_time(mirador_unifi_lien_info[15m])`, connus("mac"), func(e map[string]string, v float64) {
 		parent := unifiParMac[macNorm(e["parent_mac"])]
 		if parent == nil {
 			parent = p.parMac[macNorm(e["parent_mac"])]
@@ -533,16 +570,20 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 		if e["genre"] == "equipement" {
 			genre = genreSwitch
 		}
-		enfant := p.obtenir(e["mac"], e["name"], "", genre, "unifi")
+		enfant := p.obtenir(identite{mac: e["mac"], nom: e["name"], officiel: officielUniFi, equipement: e["genre"] == "equipement"}, "", genre, "unifi")
 		nomP := premierNonVide(parent.nomUniFi, parent.nom)
-		num, portP := p.lag.port(nomP, e["parent_port"])
-		if num != "" && (v == 0 || p.lag.ports(nomP, num) != nil) {
-			v = vitesseUniFi[nomP+"\x00"+num]
+		lag, vitesses, compteur := p.lag, vitesseUniFi, "u:"+nomP
+		if p.homonymes[nomP] {
+			lag, vitesses, compteur = lagUniFi{}, nil, "?:"+parent.cle
+		}
+		num, portP := lag.port(nomP, e["parent_port"])
+		if num != "" && (v == 0 || lag.ports(nomP, num) != nil) {
+			v = vitesses[nomP+"\x00"+num]
 		}
 		l := p.relier(parent, portP, enfant, "", v, "unifi", false, e["type"] == "wifi")
 		if num != "" {
-			l.noterCompteur(parent, "u:"+nomP+"\x00"+num)
-			l.lagPorts = p.lag.ports(nomP, num)
+			l.noterCompteur(parent, compteur+"\x00"+num)
+			l.noterLAG(lag.ports(nomP, num))
 		}
 	})
 	// 4 bis. Table des MAC des ports UniFi : machines du parc que le
@@ -599,7 +640,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 		var physiques, virtuels []*appareilPhys
 		vus := map[*appareilPhys]bool{}
 		for _, mac := range macs {
-			a := p.obtenir(mac, "", "", genreInconnu, "mac")
+			a := p.obtenir(identite{mac: mac}, "", genreInconnu, "mac")
 			if vus[a] || (deja(a) && a.source != "mac") {
 				continue // déjà placé par LLDP ou UniFi
 			}
@@ -762,6 +803,28 @@ func (c *Console) lireEchantillons(ctx context.Context, t time.Time, expr string
 	}
 }
 
+// lireConnusDAbord : comme lireEchantillons, les lignes d'un appareil déjà
+// connu (sa MAC est celle d'une machine du parc) en premier. Sans cela, une
+// ligne sans adresse connue pourrait prendre la place de la machine qui a le
+// même nom, selon l'ordre des séries.
+func (c *Console) lireConnusDAbord(ctx context.Context, t time.Time, expr string, connu func(e map[string]string) bool, f func(e map[string]string, v float64)) {
+	type ligne struct {
+		e map[string]string
+		v float64
+	}
+	var connues, autres []ligne
+	c.lireEchantillons(ctx, t, expr, func(e map[string]string, v float64) {
+		if connu(e) {
+			connues = append(connues, ligne{e, v})
+		} else {
+			autres = append(autres, ligne{e, v})
+		}
+	})
+	for _, l := range append(connues, autres...) {
+		f(l.e, l.v)
+	}
+}
+
 // orienter : arbre à partir des racines (routeurs d'abord, puis les
 // équipements gérés les plus reliés), en largeur.
 func (p *physique) orienter() {
@@ -829,8 +892,8 @@ func (p *physique) orienter() {
 	for _, a := range p.appareils {
 		sort.SliceStable(a.enfants, func(i, j int) bool {
 			x, y := a.enfants[i], a.enfants[j]
-			if infra(x.genre) != infra(y.genre) {
-				return infra(x.genre)
+			if x.boite() != y.boite() {
+				return x.boite()
 			}
 			px, _ := x.lien.portDe(a)
 			py, _ := y.lien.portDe(a)
@@ -1038,7 +1101,7 @@ func largeurArbre(a *appareilPhys) float64 {
 	l := 0.0
 	n := 0
 	for _, e := range a.enfants {
-		if infra(e.genre) {
+		if e.boite() {
 			l += largeurArbre(e)
 			n++
 		}
@@ -1257,7 +1320,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	if e.sel == "p:"+a.cle {
 		classe = strings.TrimSpace(classe + " choisi")
 	}
-	g := etats.machines[a.machine]
+	g := etats.gravite(a.machine)
 	if g == 2 {
 		classe = strings.TrimSpace(classe + " panne")
 	}
@@ -1287,7 +1350,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	// d'infrastructure descend à droite (il ne coupe pas les puces).
 	var feuilles, enfants []*appareilPhys
 	for _, x := range a.enfants {
-		if infra(x.genre) {
+		if x.boite() {
 			enfants = append(enfants, x)
 		} else {
 			feuilles = append(feuilles, x)
@@ -1317,7 +1380,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		classesTronc = append(classesTronc, classeCable(f.lien, f, etats, debits))
 		cl := ""
 		switch {
-		case etats.machines[f.machine] == 2:
+		case etats.gravite(f.machine) == 2:
 			cl = "panne"
 		case f.lien.lent:
 			cl = "lent"
@@ -1566,7 +1629,7 @@ func (c *Console) sousPhys(q *req, a *appareilPhys) string {
 	}
 	n := 0
 	for _, e := range a.enfants {
-		if !infra(e.genre) {
+		if !e.boite() {
 			n++
 		}
 	}
@@ -1611,14 +1674,21 @@ func (c *Console) zoneDirectes(q *req, e etatSchema, d *dessinSchema, p *physiqu
 func (c *Console) zoneMachines(q *req, e etatSchema, d *dessinSchema, titre string, ms []flotte.InfoMachine, fin func(flotte.InfoMachine) (string, string), x0, lz, y float64, etats etatsAlertes) float64 {
 	const l, ecart = 210.0, 12.0
 	parLigne := max(1, int((lz-24+ecart)/(l+ecart)))
-	n := min(len(ms), maxSeules)
-	lignes := (n + parLigne - 1) / parLigne
+	n, plus := len(ms), 0
+	if n > maxSeules { // la dernière puce dit combien d'autres il y a
+		n, plus = maxSeules-1, len(ms)-(maxSeules-1)
+	}
+	places := n
+	if plus > 0 {
+		places++
+	}
+	lignes := (places + parLigne - 1) / parLigne
 	h := 34 + float64(lignes)*pasPuce + 8
 	d.Zones = append(d.Zones, zoneDessin{X: x0, Y: y, L: lz, H: h, Titre: titre})
 	for i := 0; i < n; i++ {
 		m := ms[i]
 		cl, texte := "", ""
-		if etats.machines[m.Nom] == 2 {
+		if etats.gravite(m.Nom) == 2 {
 			cl = "panne"
 		}
 		if fin != nil {
@@ -1635,6 +1705,9 @@ func (c *Console) zoneMachines(q *req, e etatSchema, d *dessinSchema, titre stri
 		// Point d'état et adresse (SPEC § 254.4) ; onglet Débits : le débit.
 		d.Puces = append(d.Puces, puceEtat(x0+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, texte,
 			etats.pointMachine(m.Nom), etats.ipMachine[m.Nom], cl, e.lien("m:"+m.Nom, "")))
+	}
+	if plus > 0 {
+		d.Puces = append(d.Puces, puce(x0+12+float64(n%parLigne)*(l+ecart), y+34+float64(n/parLigne)*pasPuce, l, q.Tf("+ %d autres", plus), "›", "plus", "/machines"))
 	}
 	return y + h
 }
@@ -1656,8 +1729,7 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 		v.Facade = c.facadeSwitch(q, p, a, etats, func(cle string) string { return e.lien("p:"+cle, "") })
 	}
 	if a.machine != "" {
-		g := etats.machines[a.machine]
-		pa, cl := q.pastilleGravite(g)
+		pa, cl := q.pastilleMachine(etats, a.machine)
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("État"), Pastille: pa, Classe: cl})
 	}
 	if a.parent != nil {
@@ -1749,7 +1821,7 @@ func (c *Console) voletDirecte(q *req, p *physique, nom string, etats etatsAlert
 	}
 	m := p.directes[i]
 	v := &voletSchema{Titre: m.Nom, Sous: q.T("machine du parc")}
-	pa, cl := q.pastilleGravite(etats.machines[m.Nom])
+	pa, cl := q.pastilleMachine(etats, m.Nom)
 	v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("État"), Pastille: pa, Classe: cl},
 		ligneVolet{Nom: q.T("Accès"), Valeur: q.T("Internet direct : adresse publique sur sa route par défaut (VPS, hébergeur)")})
 	if m.Site != "" {

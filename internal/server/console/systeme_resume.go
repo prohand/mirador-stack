@@ -62,6 +62,8 @@ func tuilePaquetsL(p *vuePaquets, l i18n.Langue) tuileSysteme {
 		if p.NbSecurite > 0 {
 			t.Note, t.Classe = i18n.Tf(l, "dont %d de sécurité", p.NbSecurite), "avert"
 		}
+	case p.SansCompte:
+		t.Valeur = i18n.T(l, "nombre inconnu")
 	case p.SansListe:
 		t.Valeur = i18n.T(l, "liste non reçue")
 	default:

@@ -97,7 +97,7 @@ func (c *Console) placerMacsUniFi(ctx context.Context, q *req, p *physique, lg l
 	}
 	switchs := map[string]*appareilPhys{}
 	for _, a := range p.appareils {
-		if a.nomUniFi != "" {
+		if a.nomUniFi != "" && !p.homonymes[a.nomUniFi] {
 			switchs[a.nomUniFi] = a
 		}
 	}
@@ -132,14 +132,14 @@ func (c *Console) placerMacsUniFi(ctx context.Context, q *req, p *physique, lg l
 		}
 		num, libelle := lg.port(pl.nom, pl.port)
 		for _, m := range macs {
-			a := p.trouver(m, "", "")
+			a := p.parAdresse(m)
 			if a == nil || a == sw || a.machine == "" || lie(a) {
 				continue
 			}
 			v := vitesse[pl.nom+"\x00"+num]
 			l := p.relier(sw, libelle, a, "", v, "unifi", false, false)
 			l.noterCompteur(sw, "u:"+pl.nom+"\x00"+num)
-			l.lagPorts = lg.ports(pl.nom, num)
+			l.noterLAG(lg.ports(pl.nom, num))
 		}
 	}
 }

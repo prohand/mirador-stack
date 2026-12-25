@@ -1,0 +1,6 @@
+{
+  "nombre inconnu": "number unknown",
+  "Nombre de paquets à mettre à jour non reçu.": "Number of packages to update not received.",
+  "Aucun paquet à mettre à jour.": "No packages to update.",
+  "Une mise à jour déjà installée (noyau, bibliothèque système) ne sera utilisée qu'après un redémarrage de la machine (mirador ne redémarre jamais une machine).": "An update already installed (kernel, system library) will only be used after the machine restarts (mirador never restarts a machine)."
+}
