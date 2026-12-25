@@ -4746,6 +4746,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   (3 366 → 1 582 px à 390 px de large).
 - Aucun coût ; seul le serveur est à mettre à jour.
 
+## Logs : exclure des mots, des textes, des messages (SPEC § 341) **[À valider]**
+
+- Champ « Exclure », `-mot` dans la recherche, bouton « Exclure ce message » ; les
+  exclusions ne sont plus perdues en relançant « Chercher ».
+- Mesure : 30 ns par ligne sans exclusion, 1,1 µs avec cinq. Seul le serveur est à mettre à jour.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

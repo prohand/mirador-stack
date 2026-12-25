@@ -22718,3 +22718,31 @@ toutes les autres entrées.
 - **Tests** : `TestFicheSondeCourte` ; démonstration à 390 px : début de la courbe de 554
   à 434 px, page entière de 3 366 à 1 582 px. 210 vues (deux sondes et une application,
   sept apparences, jour et nuit, 360 à 1400 px) : aucun débordement.
+
+## 341. Logs : exclure des mots, des textes, des messages (retour du 25/12) **[À valider]**
+
+- **Constat** : on ne pouvait écarter qu'une valeur de champ (machine, conteneur…), par
+  « － exclure » dans le détail d'une ligne. Aucun moyen d'écarter un mot. Et relancer
+  « Chercher » perdait les exclusions déjà posées.
+- **Changement** :
+  - champ **Exclure** à côté de « Rechercher » : une ligne qui contient l'un des mots
+    (entiers), ou l'un des "textes exacts", n'est pas montrée ; dans un texte, « * »
+    remplace n'importe quoi ;
+  - `-mot` et `-"texte"` dans la recherche font la même chose (avant : le tiret était
+    ignoré et le mot était cherché) ;
+  - « Exclure ce message » dans le détail d'une ligne, « Exclure » dans « Messages
+    regroupés » : le message est repris avec « * » à la place des nombres et des
+    adresses (absent s'il reste moins de 6 lettres : trop de lignes partiraient) ;
+  - une pastille rouge par exclusion, à retirer d'un clic ;
+  - vaut pour les lignes, le graphique, le direct, l'export et les recherches enregistrées ;
+  - « Chercher » garde les exclusions par champ.
+  - tablette, « Messages regroupés » : sans la jauge ni la petite courbe, pour la place.
+- **Limites** : 10 exclusions et 500 caractères.
+- **Coût** : rien sans exclusion ; avec cinq, environ 1 µs par ligne lue (1 s pour un
+  million de lignes). Rien de plus sur le disque : seul l'affichage change, les logs sont
+  tous gardés et les alertes ne changent pas.
+- **Menaces** : pas d'expression régulière (recherche simple, durée bornée comme avant) ;
+  textes échappés comme les autres filtres.
+- **Tests** : `TestExclureTextes`, `TestLireExclusions`, `TestExclureMessage`,
+  `BenchmarkFiltreExclure` ; 392 vues (sept apparences, jour et nuit, 360 à 1400 px) sans
+  débordement.

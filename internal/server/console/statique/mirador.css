@@ -5108,6 +5108,16 @@ details.detectees > section.carte { margin: 0; }
    une ligne de log par ligne d'écran (la source en point de couleur). */
 .logs-filtres .logs-ligne > .logs-recherche { flex: 1 1 320px; }
 .logs-filtres .logs-ligne > .logs-recherche input { width: 100%; }
+.logs-filtres .logs-ligne > .logs-exclure { flex: 1 1 200px; }
+.logs-filtres .logs-ligne > .logs-exclure input { width: 100%; }
+.logs-groupes .g-lien a { white-space: nowrap; }
+/* Tablette : sans la jauge (le nombre suffit), puis sans la petite courbe. */
+@media (min-width: 701px) and (max-width: 1199px) { .logs-groupes :is(th, td):nth-child(2) { display: none; } .logs-groupes :is(th, td) { padding-left: 8px; padding-right: 8px; } }
+@media (min-width: 701px) and (max-width: 1099px) { .logs-groupes :is(th, td):nth-child(5) { display: none; } }
+@media (max-width: 700px) {
+  /* Téléphone : « Rechercher » et « Exclure » côte à côte (SPEC § 341). */
+  .logs-filtres .logs-ligne > .logs-recherche, .logs-filtres .logs-ligne > .logs-exclure { flex: 1 1 calc(50% - 5px); min-width: 0; }
+}
 .logs-ligne2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
 .logs-ligne2 .logs-sources { margin: 0; }
 .logs-ligne2 .logs-niveaux a b { margin-left: 3px; }
