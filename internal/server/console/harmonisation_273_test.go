@@ -21,7 +21,7 @@ func TestHarmonisation273(t *testing.T) {
 	}
 	pages := map[string][]string{
 		"gabarits/pages/conteneurs.html": {`<h1 title="{{t "Tous les conteneurs Docker`, `class="kpis kpis-ct en-puces"`, `title="{{.Texte}}"`, `class="ct-etat"`, `class="ct-logs"`},
-		"gabarits/pages/sondes.html":     {`<h1 title="{{t "Essais faits depuis`, `class="resume-alertes en-puces"`},
+		"gabarits/pages/sondes.html":     {`<h1 title="{{t "Essais faits depuis`, `class="resume-alertes en-puces rangee-defile"`},
 		"gabarits/pages/services.html":   {`<h1 title="{{t "Ce qui fait marcher un service`, `class="kpis kpis-apps en-puces"`},
 		"gabarits/pages/schema.html":     {`<h1 title="{{t "Dessiné tout seul`, `class="kpis kpis-serres en-puces"`},
 		"gabarits/pages/ipam.html":       {`class="kpis kpis-serres en-puces"`, `<table class="ipam-reseaux" data-cartes="serrees"`},

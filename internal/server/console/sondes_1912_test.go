@@ -83,9 +83,9 @@ func TestSondesRetour1912(t *testing.T) {
 		return corps[i : i+j]
 	}
 	for nom, attendu := range map[string]string{
-		"Lent":  "OK · 250 ms",
+		"Lent":  "OK · </span>250 ms<",
 		"Muet":  "Sans nouvelles",
-		"Site":  "OK · 12 ms",
+		"Site":  "OK · </span>12 ms<",
 		"Panne": "Échec : pas de réponse en 10s",
 		"Repos": "En pause",
 	} {
@@ -93,7 +93,7 @@ func TestSondesRetour1912(t *testing.T) {
 			t.Errorf("%s : %q attendu dans %s", nom, attendu, l)
 		}
 	}
-	if l := ligne("Local"); !strings.Contains(l, "OK · 0,3 ms") { // « 0 ms » avant (SPEC § 299)
+	if l := ligne("Local"); !strings.Contains(l, "OK · </span>0,3 ms<") { // « 0 ms » avant (SPEC § 299)
 		t.Errorf("ping local : « OK · 0,3 ms » attendu dans %s", l)
 	}
 	if !strings.Contains(ligne("Lent"), "perte 33 %") {

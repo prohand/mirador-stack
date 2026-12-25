@@ -22667,3 +22667,31 @@ toutes les autres entrées.
 - **Tests** : `TestTelephone338` ; démonstration : logs, réglages du serveur et fiche
   d'une sonde dans les sept apparences, jour et nuit, de 360 à 1400 px (252 vues, aucun
   débordement).
+
+## 339. Page Sondes : barre des 24 h et filtres (idées de Kuma Alert, 25/12) **[À valider]**
+
+- **Demande** : reprendre les bonnes idées de l'application Kuma Alert (d'après une
+  capture d'écran, aucun code repris).
+- **Changement** :
+  - **barre des 24 dernières heures** sous la disponibilité, une case par heure : vert,
+    tout a réussi ; orange, quelques essais ratés ; rouge, plus de la moitié ratés ; gris,
+    aucun essai. La hauteur redit la couleur. Au survol : les heures touchées et leur
+    pourcentage ;
+  - **une seule rangée de filtres**, qui défile sur téléphone. « Toutes / En problème »
+    disparaît ; « En problème » reste dans la rangée quand il dit plus que « En échec »
+    (sondes lentes ou sans nouvelles) ;
+  - **filtre par étiquette** : étiquettes de la sonde et de sa machine (20 au plus, les
+    plus portées d'abord). Les filtres se gardent entre eux ;
+  - **téléphone** : temps de réponse en grand à droite, disponibilité dessous ;
+  - vue « Liste » : le tableau dépassait de sa carte (75 px à 1400 px). « Faite depuis »
+    y est au survol de la cible, et toujours dans la fiche.
+- **Écarté** : tout déplié (page très longue ; les machines sans problème restent
+  repliées) et les grandes cartes (moins de sondes par écran).
+- **Coût** (mesuré, un point toutes les 30 s) : une lecture de plus à l'ouverture de la
+  page, 15 ms et 1,1 Mio pour 52 sondes, 264 ms et 25 Mio pour 1 000 (la dispo sur 24 h
+  coûte autant). Aucune série de plus, rien sur le disque. Barre : un seul dessin de
+  0,5 Kio environ par sonde, au lieu de 24 éléments.
+- **Menaces** : page refusée aux comptes limités, comme avant ; étiquette de l'adresse
+  comparée seulement, coupée à 100 caractères et échappée ; aucune requête construite avec.
+- **Tests** : `TestSondesFriseEtEtiquettes`, `TestMesureFrise` (à la main) ; 168 vues
+  (sept apparences, jour et nuit, 360 à 1400 px), aucun débordement.

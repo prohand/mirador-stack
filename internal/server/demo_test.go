@@ -734,6 +734,26 @@ func TestDemoInterface(t *testing.T) {
 	}
 	_ = s.met.Ecrire(ctx, sondesDemo)
 	aProlonger = append(aProlonger, sondesDemo...)
+	// Barre des 24 h (SPEC § 339) : un point toutes les 10 min, avec une
+	// coupure de deux heures et une heure un peu touchée ; et des étiquettes.
+	var passe []stockage.Serie
+	for _, x := range append([]essais.Sonde{reglees["Home Assistant"], reglees["DNS interne"]}, parc...) {
+		sr := stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: "mirador_sonde_succes"}, {Nom: "cible", Valeur: x.Cible},
+			{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.Nom}, {Nom: "type", Valeur: x.Type}}}
+		for m := 24 * 60; m > 60; m -= 10 {
+			v := 1.0
+			if strings.HasPrefix(x.Nom, "TCP 9102") && (m > 600 && m <= 720 || m == 200) || x.Nom == "Home Assistant" && m == 900 {
+				v = 0
+			}
+			sr.Points = append(sr.Points, stockage.Point{T: now.Add(time.Duration(-m) * time.Minute).UnixMilli(), V: v})
+		}
+		passe = append(passe, sr)
+	}
+	if err := s.met.Ecrire(ctx, passe); err != nil {
+		t.Logf("sondes, 24 h passées : %v", err)
+	}
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le) VALUES ('etiquettes_elements',
+		'{"m:pve1":{"role":"hyperviseur","lieu":"maison"},"m:nas-backup":{"role":"stockage","lieu":"maison"},"m:vps-web":{"lieu":"dehors"},"m:vm-docker":{"role":"domotique","lieu":"maison"}}', 1)`)
 	// Adresses et ports ouverts trouvés par l'agent (SPEC § 60).
 	var ecoutes []stockage.Serie
 	ajout := func(inst, nom string, etq ...string) {

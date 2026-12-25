@@ -48,9 +48,13 @@ type ligneSonde struct {
 	// echec), pastille du type, disponibilité (ok, attention, erreur).
 	ClasseLigne string
 	DispoClasse string
-	Code        string // « Code 200 » sous l'état (HTTP)
-	CodeClasse  string // ok, info, attention, erreur
-	DispoPct    int
+	// Frise : les 24 dernières heures, une case par heure (SPEC § 339).
+	Frise template.HTML
+	// Temps : « 12 ms » d'une sonde OK (téléphone : écrit en grand, sans « OK »).
+	Temps      string
+	Code       string // « Code 200 » sous l'état (HTTP)
+	CodeClasse string // ok, info, attention, erreur
+	DispoPct   int
 	// Colonne « Cible » allégée (retour du 20/11, SPEC § 89) : adresse sans
 	// « https:// » (cadenas à la place) et pastilles courtes.
 	CibleCourte string
@@ -92,6 +96,10 @@ type donneesSondes struct {
 	// le filtre. Les compteurs ne changent pas.
 	Etat   string
 	Caches int // sondes masquées par la recherche ou le filtre
+	// Etiquette : filtre « clé=valeur » (SPEC § 339) ; Puces : étiquettes
+	// proposées (celles des sondes de la page et de leurs machines).
+	Etiquette string
+	Puces     []puceEtiquette
 	// Decouverte : services trouvés sur le LAN (SPEC § 197), admin seulement.
 	Decouverte *vueDecouverte
 	// Beaucoup de sondes (retour du 12/12) : au-delà de SeuilGroupesSondes
@@ -323,6 +331,7 @@ func (c *Console) pageSondes(q *req) {
 		d.Q = couperUTF8(d.Q, 100)
 	}
 	qmin := strings.ToLower(d.Q)
+	d.Etiquette = couperUTF8(strings.TrimSpace(q.r.URL.Query().Get("etiquette")), 100)
 	if cs, err := flotte.Collecteurs(ctx, c.db); err == nil {
 		d.Depuis = append(d.Depuis, cs...)
 	}
@@ -358,6 +367,11 @@ func (c *Console) pageSondes(q *req) {
 			}
 		}
 	}
+	frises, debutFrise := map[string]*friseSonde{}, q.t
+	if len(liste) > 0 {
+		frises, debutFrise = c.frisesSondes(ctx, q.t)
+	}
+	etiquettes, nbEtiquettes := c.lireEtiquettes(ctx), map[[2]string]int{}
 	plusLongue := -1.0
 	cols := c.collecteursParNom(ctx)
 	for _, s := range liste {
@@ -408,8 +422,13 @@ func (c *Console) pageSondes(q *req) {
 		if l.Probleme {
 			d.NbProbleme++
 		}
+		bonneEtiquette := d.Etiquette == ""
+		for cle, v := range etiquettesSonde(etiquettes, s) {
+			nbEtiquettes[[2]string{cle, v}]++
+			bonneEtiquette = bonneEtiquette || d.Etiquette == cle+"="+v
+		}
 		// Filtres d'affichage : ligne non construite (courbe comprise).
-		if (d.Probleme && !l.Probleme) || (d.Etat != "" && bilanFiltre[d.Etat] != bilan) || (qmin != "" && !strings.Contains(strings.ToLower(s.Nom+" "+vue.Cible+" "+s.Machine), qmin)) {
+		if !bonneEtiquette || (d.Probleme && !l.Probleme) || (d.Etat != "" && bilanFiltre[d.Etat] != bilan) || (qmin != "" && !strings.Contains(strings.ToLower(s.Nom+" "+vue.Cible+" "+s.Machine), qmin)) {
 			d.Caches++
 			continue
 		}
@@ -443,6 +462,10 @@ func (c *Console) pageSondes(q *req) {
 				l.DispoClasse = "erreur"
 			}
 		}
+		l.Frise = dessinFrise(q, frises[k], debutFrise)
+		if bilan == bilanOK {
+			l.Temps = q.V(durees.Mesure(lues["duree"][k].Valeur))
+		}
 		if cb, ok := courbes[k]; ok {
 			g := ""
 			switch l.ClasseEtat {
@@ -471,6 +494,7 @@ func (c *Console) pageSondes(q *req) {
 			d.Vue = "machine"
 		}
 	}
+	d.Puces = d.pucesEtiquettes(nbEtiquettes)
 	if d.Vue == "machine" {
 		d.Groupes = grouperSondes(d.Lignes, len(d.Lignes) > SeuilGroupesSondes)
 	} else if len(d.Lignes) > MaxLignesListe {
