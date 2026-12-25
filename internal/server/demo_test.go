@@ -383,6 +383,12 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max)
 		VALUES ('ServiceEnEchec', '{"alertname":"ServiceEnEchec","instance":"vps-web","name":"nginx.service","severity":"warning"}', 'warning', 'active', ?, ?, 'Service nginx.service en échec sur vps-web', 1)`,
 		now.Add(-40*time.Minute).UnixMilli(), now.Add(-35*time.Minute).UnixMilli())
+	// Attaques web (SPEC § 382) : la page de l'alerte montre les requêtes.
+	if _, err := s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max)
+		VALUES ('AttaquesWeb', '{"alertname":"AttaquesWeb","instance":"vps-web","adresse":"198.51.100.77","severity":"info"}', 'info', 'active', ?1, ?1, '242 requêtes d''attaque en une heure sur vps-web depuis 198.51.100.77', 242)`,
+		now.Add(-38*time.Minute).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
 	// Panne vue tout de suite par l'agent (SPEC § 98) : nginx de vps-web.
 	var idVps int64
 	_ = s.db.QueryRow(`SELECT id FROM machines WHERE nom = 'vps-web'`).Scan(&idVps)

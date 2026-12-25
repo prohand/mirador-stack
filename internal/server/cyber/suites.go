@@ -184,6 +184,29 @@ func Somme(ctx context.Context, db *sql.DB, typ string, debut time.Time, mini, m
 	return out, rows.Err()
 }
 
+// Details : ce qu'une adresse a fait sur une machine, par détail, les plus
+// nombreux d'abord (SPEC § 382).
+func Details(ctx context.Context, db *sql.DB, typ, machine, adresse string, debut, fin time.Time, max int) ([]Evenement, error) {
+	rows, err := db.QueryContext(ctx, `SELECT detail, sum(n), min(premiere), max(derniere) FROM cyber_evenements
+		WHERE type = ? AND machine = ? AND adresse = ? AND seau >= ? AND seau <= ? GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ?`,
+		typ, machine, adresse, debut.Unix(), fin.Unix(), max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Evenement
+	for rows.Next() {
+		x := Evenement{Type: typ, Machine: machine, Adresse: adresse}
+		var p, d int64
+		if err := rows.Scan(&x.Detail, &x.N, &p, &d); err != nil {
+			return nil, err
+		}
+		x.Premier, x.Dernier = time.Unix(p, 0), time.Unix(d, 0)
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
 // --- Journal de sécurité de Windows (SPEC § 359) -------------------------------------
 
 // Ligne écrite par l'agent (journal/securite.go) :
