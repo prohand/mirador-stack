@@ -371,7 +371,7 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 		if s.Code >= 300 && s.Code < 400 {
 			return http.ErrUseLastResponse
 		}
-		if len(via) >= redirectionsMax {
+		if len(via) > redirectionsMax {
 			return errors.New("trop de redirections")
 		}
 		return nil
@@ -386,6 +386,12 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 		// Certificat refusé : son échéance reste connue (relecture du 21/11 :
 		// un certificat expiré faisait disparaître la série, et l'alerte
 		// « certificat bientôt expiré » se résolvait au moment de l'expiration).
+		// Site sondé déjà joint, échec après une redirection (site suivant en
+		// panne ou au certificat refusé) : l'échéance reste celle du site sondé
+		// (revue du 25/12, n° 55).
+		if premierTLS != nil && len(premierTLS.PeerCertificates) > 0 {
+			return Resultat{FinCertificat: premierTLS.PeerCertificates[0].NotAfter}, err
+		}
 		var ce *tls.CertificateVerificationError
 		if errors.As(err, &ce) && len(ce.UnverifiedCertificates) > 0 {
 			return Resultat{FinCertificat: ce.UnverifiedCertificates[0].NotAfter}, err
