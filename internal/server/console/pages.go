@@ -1838,6 +1838,9 @@ func (c *Console) versionsGitHub(ctx context.Context, depot string, t time.Time)
 		return c.versionsGH.vs, c.versionsGH.err
 	}
 	vs, err := flotte.DernieresVersionsGitHub(ctx, c.sourceGitHub, depot, versionsProposees)
+	if lecturePassagere(ctx, err) {
+		return vs, err // page quittée : ce n'est pas la réponse de GitHub
+	}
 	duree := 10 * time.Minute
 	if err != nil {
 		duree = time.Minute
@@ -2318,7 +2321,11 @@ func (c *Console) etincellesParc(ctx context.Context, t time.Time) map[string]st
 	out := map[string]string{}
 	if c.lecteur != nil {
 		fin := t.Truncate(10 * time.Minute)
-		if courbes, _, err := c.lecteur.Plage(ctx, exprCPU6h, fin.Add(-6*time.Hour), fin, 10*time.Minute); err == nil {
+		courbes, _, err := c.lecteur.Plage(ctx, exprCPU6h, fin.Add(-6*time.Hour), fin, 10*time.Minute)
+		if lecturePassagere(ctx, err) {
+			return out // lecture non faite : pas gardée pour les autres (SPEC § 317)
+		}
+		if err == nil {
 			debut := fin.Add(-6 * time.Hour).UnixMilli()
 			for _, cb := range courbes {
 				var b strings.Builder

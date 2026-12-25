@@ -148,9 +148,19 @@ func (c *Console) nbCyber(ctx context.Context, t time.Time) (points, graves int)
 	c.cyberMenu.mu.Lock()
 	defer c.cyberMenu.mu.Unlock()
 	if t.After(c.cyberMenu.expire) {
-		p := c.lirePointsCyber(ctx, t)
-		c.cyberMenu.points, c.cyberMenu.graves = p.NbPoints, p.Graves
-		c.cyberMenu.expire = t.Add(time.Minute)
+		suivi, lectures := suivreLectures(ctx)
+		p := c.lirePointsCyber(suivi, t)
+		switch {
+		case ctx.Err() != nil:
+			// Page quittée pendant le calcul : compte incomplet, à refaire à
+			// la prochaine demande. Le dernier compte complet reste montré.
+		case lectures.passagere.Load():
+			// Serveur occupé : dernier compte complet, nouvel essai très vite.
+			c.cyberMenu.expire = t.Add(5 * time.Second)
+		default:
+			c.cyberMenu.points, c.cyberMenu.graves = p.NbPoints, p.Graves
+			c.cyberMenu.expire = t.Add(time.Minute)
+		}
 	}
 	return c.cyberMenu.points, c.cyberMenu.graves
 }
@@ -178,9 +188,7 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 	ouverts = groupeCyber{Gravite: "info", Titre: "Autres ports de conteneurs ouverts à tout le réseau",
 		Aide: "Docker ouvre ces ports sans passer par ufw ni firewalld. Normal pour un site ; à vérifier pour une page d'administration."}
 	es, err := c.instantParc(ctx, `max by (instance, name, risk, detail) (last_over_time(node_docker_container_risk[15m]))`, t)
-	if err != nil {
-		c.journal.Warn("cybersécurité : conteneurs", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : conteneurs", err)
 	par, ports := map[string]*ligneCyber{}, map[string][]string{}
 	for _, e := range es {
 		m, nom, risque, detail := e.Etiquettes.Get("instance"), e.Etiquettes.Get("name"), e.Etiquettes.Get("risk"), e.Etiquettes.Get("detail")
@@ -270,9 +278,7 @@ type machineCyber struct {
 func (c *Console) machinesCyber(ctx context.Context, t time.Time) []machineCyber {
 	accepte := clesAcceptees(c.lireCyberAcceptes(ctx))
 	ms, err := c.machines(ctx)
-	if err != nil {
-		c.journal.Warn("cybersécurité : machines", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : machines", err)
 	par := map[string]*machineCyber{}
 	for _, m := range ms {
 		if m.Statut == "approuvee" {
@@ -365,13 +371,9 @@ func (c *Console) connexionsCyber(ctx context.Context, t time.Time) []connexionC
 		out = append(out, x)
 		return err
 	})
-	if err != nil {
-		c.journal.Warn("cybersécurité : connexions SSH", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : connexions SSH", err)
 	connues, err := flotte.ListerSSHConnues(ctx, c.db)
-	if err != nil {
-		c.journal.Warn("cybersécurité : adresses SSH connues", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : adresses SSH connues", err)
 	var ips []string
 	for _, x := range out {
 		ips = append(ips, x.IP)
@@ -384,9 +386,7 @@ func (c *Console) connexionsCyber(ctx context.Context, t time.Time) []connexionC
 			x.Connue, x.Nouvelle = true, false
 		} else if f := c.opt.Flux; f != nil && f.SSH != nil {
 			n, err := f.SSH.Echecs(ctx, t.AddDate(0, 0, -1), x.IP)
-			if err != nil {
-				c.journal.Warn("cybersécurité : essais ratés", "erreur", err)
-			}
+			c.lectureRatee(ctx, "cybersécurité : essais ratés", err)
 			if n >= minRatesCyber {
 				x.Rates = n
 			}
@@ -415,25 +415,33 @@ func (c *Console) reseauxDe(ips []string) map[string]geoip.Reseau {
 
 // --- Changements et courbes ------------------------------------------------------------
 
-// changementsCyber : ces types depuis debut, le plus récent d'abord.
-func (c *Console) changementsCyber(ctx context.Context, debut time.Time, garder func(changements.Changement) bool, types ...string) []ligneChangement {
-	var ls []ligneChangement
+// filtreChangements : changements voulus ; le tri est fait par la base, avant
+// de couper la liste.
+type filtreChangements struct {
+	depuis       time.Time
+	machine      string // vide : toutes
+	portsOuverts bool   // changements de port : les ouvertures seulement
+	max          int
+}
+
+// changementsCyber : ces types, le plus récent d'abord (max lignes), et
+// combien il y en a en tout.
+func (c *Console) changementsCyber(ctx context.Context, f filtreChangements, types ...string) (ls []ligneChangement, total int) {
 	for _, typ := range types {
-		cs, err := changements.ListerType(ctx, c.db, typ, debut, 200)
-		if err != nil {
-			c.journal.Warn("cybersécurité : changements", "erreur", err)
+		debutDetail := ""
+		if f.portsOuverts && typ == changements.Port {
+			debutDetail = "Port ouvert"
 		}
+		cs, n, err := changements.ListerChoix(ctx, c.db, changements.Choix{Type: typ, Machine: f.machine, DebutDetail: debutDetail, Depuis: f.depuis, Max: f.max})
+		c.lectureRatee(ctx, "cybersécurité : changements", err)
+		total += n
 		for _, x := range cs {
-			if garder == nil || garder(x) {
-				ls = append(ls, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type), Detail: x.Detail, Source: x.Machine, Nombre: 1})
-			}
+			ls = append(ls, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type), Detail: x.Detail, Source: x.Machine, Nombre: 1})
 		}
 	}
 	slices.SortStableFunc(ls, func(a, b ligneChangement) int { return b.Le.Compare(a.Le) })
-	return ls
+	return ls[:min(len(ls), f.max)], total
 }
-
-func portOuvert(x changements.Changement) bool { return strings.HasPrefix(x.Detail, "Port ouvert") }
 
 // courbeCyber : total de sept jours, somme d'hier et d'aujourd'hui, et hier
 // comparé aux jours d'avant (SPEC § 364 : une phrase, à la place des barres).
@@ -486,16 +494,12 @@ func (c *Console) courbesCyber(ctx context.Context, t time.Time) (ssh, flux cour
 	debut := time.Unix(debutJour(t.AddDate(0, 0, 1-joursCyber)), 0)
 	if f.SSH != nil {
 		l, err := f.SSH.ParJour(ctx, debut)
-		if err != nil {
-			c.journal.Warn("cybersécurité : SSH par jour", "erreur", err)
-		}
+		c.lectureRatee(ctx, "cybersécurité : SSH par jour", err)
 		ssh = courbeDe(l, t)
 	}
 	if f.Entrants != nil {
 		l, err := f.Entrants.ParJour(ctx, debut, t)
-		if err != nil {
-			c.journal.Warn("cybersécurité : flux par jour", "erreur", err)
-		}
+		c.lectureRatee(ctx, "cybersécurité : flux par jour", err)
 		flux = courbeDe(l, t)
 	}
 	return ssh, flux
@@ -513,7 +517,8 @@ func (c *Console) ligneResumeSecurite(ctx context.Context, debut, fin time.Time,
 		}
 	}
 	ajouter(c.lirePointsCyber(ctx, fin).Graves, "point(s) grave(s) à traiter")
-	ajouter(len(c.changementsCyber(ctx, debut, nil, changements.Cyber...)), "changement(s) de comptes, droits ou fichiers sensibles")
+	_, nbChange := c.changementsCyber(ctx, filtreChangements{depuis: debut, max: 1}, changements.Cyber...)
+	ajouter(nbChange, "changement(s) de comptes, droits ou fichiers sensibles")
 	ssh, _ := c.courbesCyber(ctx, fin)
 	ajouter(ssh.Total, "connexion(s) SSH ratée(s)")
 	if _, n, err := c.refusConsole(ctx, fin, ""); err == nil && n >= 10 { // moins : fautes de frappe
@@ -535,9 +540,7 @@ type sshdMachine struct {
 // Changé depuis moins d'une heure : deux séries, la plus récente compte.
 func (c *Console) sshdParMachine(ctx context.Context, t time.Time) []sshdMachine {
 	es, err := c.instantParc(ctx, `topk by (instance) (1, max by (instance, root, mot_de_passe, mot_de_passe_vide) (max_over_time(timestamp(mirador_sshd_info)[1h:5m])))`, t)
-	if err != nil {
-		c.journal.Warn("cybersécurité : réglages SSH", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : réglages SSH", err)
 	var out []sshdMachine
 	vus := map[string]bool{}
 	for _, e := range es {

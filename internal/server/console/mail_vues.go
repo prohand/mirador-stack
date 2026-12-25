@@ -205,9 +205,7 @@ func (c *Console) volsMail(ctx context.Context, debut time.Time) (l []suspectMai
 	}
 	for _, s := range c.opt.Messagerie.Liste() {
 		x, err := s.Suspects(ctx, debut)
-		if err != nil {
-			c.journal.Warn("messagerie : connexions suspectes", "erreur", err)
-		}
+		c.lectureRatee(ctx, "messagerie : connexions suspectes", err)
 		for _, y := range x {
 			l = append(l, suspectMail{y, s.ID})
 		}

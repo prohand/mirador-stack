@@ -87,9 +87,10 @@ func (c *Console) instantParc(ctx context.Context, expr string, t time.Time) ([]
 	return c.lireInstant(ctx, expr, t, true)
 }
 
-func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, parc bool) ([]alertes.Echantillon, error) {
+func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, parc bool) (ech []alertes.Echantillon, err error) {
+	defer func() { noterLecture(ctx, err) }()
 	if c.lecteur == nil {
-		return nil, errors.New("métriques indisponibles")
+		return nil, errSansMetriques
 	}
 	// Compte limité (SPEC § 176) : son résultat (filtré) n'est jamais servi à
 	// un autre compte, ni l'inverse.
@@ -117,7 +118,7 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	if parc {
 		lire = c.lecteur.InstantParc
 	}
-	ech, err := lire(ctx, expr, t)
+	ech, err = lire(ctx, expr, t)
 	// Requête annulée (page quittée ou rechargée pendant le calcul) : jamais
 	// gardée en cache, sinon les pages suivantes, d'autres personnes
 	// comprises, affichaient « Context canceled » (retour du 20/11).

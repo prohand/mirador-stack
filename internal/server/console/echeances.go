@@ -107,7 +107,8 @@ func (c *Console) echeances(ctx context.Context, l i18n.Langue, nom string, t ti
 	if !c.echeancesActif() {
 		return nil
 	}
-	ms, _ := c.machines(ctx)
+	ms, err := c.machines(ctx)
+	noterLecture(ctx, err)
 	out := map[string]*echeanceMachine{}
 	for _, m := range ms {
 		if m.Statut == "approuvee" && (nom == "" || m.Nom == nom) {
@@ -162,6 +163,7 @@ func (c *Console) echeances(ctx context.Context, l i18n.Langue, nom string, t ti
 		x.Support = nouvelleDateFin(fin, t)
 	}
 	saisies, err := flotte.ToutesEcheances(ctx, c.db)
+	noterLecture(ctx, err)
 	c.lectureIncomplete(err, "echeances")
 	for n, s := range saisies {
 		x := out[n]

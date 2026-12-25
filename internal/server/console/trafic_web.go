@@ -395,6 +395,7 @@ type mesuresLuesTW struct {
 	sites, octets, seaux []alertes.Echantillon
 	req, seauxCourbe     []alertes.Courbe
 	err                  error
+	incomplet            bool // une lecture n'a pas été faite (page quittée, serveur occupé)
 }
 
 type entreeTW struct {
@@ -427,7 +428,13 @@ func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut,
 		if err != nil && m.err == nil && strings.HasPrefix(expr, "topk") {
 			m.err = err // totaux des sites : sans eux, rien à montrer
 		}
+		m.incomplet = m.incomplet || lecturePassagere(ctx, err)
 		return es
+	}
+	plage := func(expr string) []alertes.Courbe {
+		cs, _, err := c.lecteur.Plage(ctx, expr, debut, fin, p.Pas)
+		m.incomplet = m.incomplet || lecturePassagere(ctx, err)
+		return cs
 	}
 	if p.Duree >= 24*time.Hour {
 		c.lireParPasTW(ctx, m, p, sel, debut, fin)
@@ -436,12 +443,13 @@ func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut,
 	}
 	if m.err == nil && p.Duree < 24*time.Hour {
 		m.octets = instant(fmt.Sprintf(exprTWOctets, sel, p.Total))
-		m.seaux, _ = c.lecteur.Instant(ctx, fmt.Sprintf(exprTWSeaux, sel, p.Total), fin)
-		m.req, _, _ = c.lecteur.Plage(ctx, fmt.Sprintf(exprTWCourbe, sel, p.Fenetre), debut, fin, p.Pas)
-		m.seauxCourbe, _, _ = c.lecteur.Plage(ctx, fmt.Sprintf(exprTWSeauxCourbe, sel, p.Fenetre), debut, fin, p.Pas)
+		m.seaux = instant(fmt.Sprintf(exprTWSeaux, sel, p.Total))
+		m.req = plage(fmt.Sprintf(exprTWCourbe, sel, p.Fenetre))
+		m.seauxCourbe = plage(fmt.Sprintf(exprTWSeauxCourbe, sel, p.Fenetre))
 	}
-	// Erreur (serveur occupé, requête annulée) : pas gardée en cache.
-	if m.err == nil && ctx.Err() == nil {
+	// Erreur (serveur occupé, requête annulée), même sur une lecture
+	// secondaire : pas gardée en cache.
+	if m.err == nil && !m.incomplet && ctx.Err() == nil {
 		garde := 60 * time.Second
 		if p.Duree <= 15*time.Minute {
 			garde = 25 * time.Second
@@ -474,6 +482,7 @@ func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeT
 		if err != nil && m.err == nil {
 			m.err = err
 		}
+		m.incomplet = m.incomplet || lecturePassagere(ctx, err)
 		return cs
 	}
 	d0 := debut.UnixMilli() // le premier point couvre le pas d'avant la période
