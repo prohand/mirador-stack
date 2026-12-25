@@ -145,7 +145,14 @@ type conteneurDetail struct {
 		// Mode réseau : « bridge », « host », « none », « container:… » ou
 		// le nom d'un réseau. Lu dans la même réponse, sans requête de plus.
 		NetworkMode string `json:"NetworkMode"`
+		// Droits du conteneur sur la machine (SPEC § 351).
+		Privileged bool     `json:"Privileged"`
+		CapAdd     []string `json:"CapAdd"`
 	} `json:"HostConfig"`
+	Mounts []struct {
+		Source string `json:"Source"`
+		RW     bool   `json:"RW"`
+	} `json:"Mounts"`
 	State struct {
 		OOMKilled  bool   `json:"OOMKilled"`
 		StartedAt  string `json:"StartedAt"`  // RFC 3339 ; « 0001-01-01… » si jamais démarré
@@ -290,6 +297,10 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 		// Texte lu à part : une date illisible ne fait jamais perdre le conteneur.
 		if debut, err := time.Parse(time.RFC3339Nano, det.State.StartedAt); err == nil && debut.Year() > 2000 {
 			b.Add("node_docker_container_started_timestamp_seconds", float64(debut.Unix()), base[:]...)
+		}
+
+		for _, r := range risquesConteneur(c, det) {
+			b.Add("node_docker_container_risk", 1, base[0], base[1], metrics.L("risk", r[0]), metrics.L("detail", r[1]))
 		}
 
 		// « one-shot » : réponse immédiate, sans attendre un second échantillon.

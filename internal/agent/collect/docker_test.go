@@ -86,6 +86,7 @@ func TestDocker(t *testing.T) {
 		// ignoré), code de sortie des arrêtés, sortie du test de santé
 		// (première ligne non vide, masquée).
 		"node_docker_container_port|name=web|project=site|public=443|prive=8443|proto=tcp":                               1,
+		"node_docker_container_risk|name=web|project=site|risk=port|detail=443:8443/tcp":                                 1,
 		"node_docker_container_exit_code|name=sauvegarde|project=":                                                       2,
 		"node_docker_container_exit_code|name=base|project=site":                                                         0,
 		"node_docker_container_health_failing_streak|name=web|project=site":                                              4,
