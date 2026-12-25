@@ -168,7 +168,8 @@ this page.
 <a id="unifi"></a>
 ## Cybersecurity
 
-- **Page**: menu › Cybersecurity (administrators). Most serious first, with what to do.
+- **Page**: menu › Cybersecurity (administrators), in five tabs. "To handle": most serious
+  first, with what to do.
 - **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
   `sudo`). The journal must be sent to mirador.

@@ -22889,7 +22889,7 @@ toutes les autres entrées.
   actives. Ce sont maintenant les vrais totaux, d'hier et d'aujourd'hui (jours UTC).
 - **Ajouts sur la page** :
   - **tableau par machine**, la plus exposée d'abord : SSH, pare-feu, mises à jour de sécurité en
-    attente, ports ouverts, conteneurs à risque (15 lignes, lien pour voir les autres) ;
+    attente, ports ouverts, conteneurs à risque (50 lignes, lien pour voir les autres) ;
   - bouton **« Bloquer »** devant chaque adresse insistante (liste de blocage activée, adresse non
     protégée) ;
   - courbes de 7 jours : connexions SSH ratées et paquets bloqués ;
@@ -22899,7 +22899,10 @@ toutes les autres entrées.
   - **connexions ratées à mirador** par adresse, aussi sur la page d'une adresse.
 - **Menu** : pastille rouge avec le nombre de points graves (administrateurs).
 - **Résumé de la semaine** : une ligne « Cybersécurité », s'il y a quelque chose à dire.
-- **Page plus courte** : seuls les groupes les plus graves sont dépliés.
+- **Onglets** (retour du 25/12) : À traiter, Machines, Adresses, Connexions, Changements. Chacun ne
+  calcule que ce qu'il montre ; la pastille « À traiter » reste visible partout. Seuls les groupes
+  les plus graves sont dépliés. Téléphone : 5 400 px de haut avant, 1 200 à
+  1 700 px par onglet maintenant.
 - **Coût** : rien de plus sur les agents. Compteur du menu recalculé une fois par minute au plus.
   Connexions ratées : une écriture par minute au plus, 1 000 adresses par jour, 7 jours. Page
   ouverte en 4 à 8 ms sur la démonstration.

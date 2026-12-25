@@ -5905,9 +5905,16 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 .cyber-courbes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-bottom: 12px; }
 .cyber-courbes figure { margin: 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
 .cyber-courbes .bl-courbe { height: 56px; }
+.onglets-cyber { margin: 4px 0 16px; }
+.onglets-cyber a { white-space: nowrap; }
+@media (min-width: 1200px) {
+  .cyber-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; }
+  .cyber-deux > .carte { min-width: 0; }
+}
 #adresses td form { margin: 0; display: inline; }
 @media (max-width: 640px) {
   .cyber-courbes { gap: 10px 14px; }
+  main .cyber-cherche-ordi, html main .defile > table td.cyber-rien { display: none; }
   /* Chiffres sur une ligne qui défile, comme les autres pages (§ 342). */
   main .resume-alertes.cases-cyber { display: flex; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin-bottom: 12px; }
   .cases-cyber::-webkit-scrollbar { display: none; }

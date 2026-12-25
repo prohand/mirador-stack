@@ -1189,7 +1189,7 @@ func (c *Console) remplirCompteurs(q *req, p *Page) {
 	}
 	p.NbSante = c.nbSante()
 	if q.admin() {
-		p.NbCyber = c.nbCyber(q.r.Context(), q.t)
+		_, p.NbCyber = c.nbCyber(q.r.Context(), q.t)
 	}
 }
 

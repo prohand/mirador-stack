@@ -35,6 +35,8 @@ func TestPageCyber(t *testing.T) {
 	exec(`INSERT INTO cve_a_corriger(machine, cve, paquet) VALUES ('web1', 'CVE-2026-0001', 'openssl'), ('web1', 'CVE-2026-0002', 'openssl')`)
 	exec(`INSERT INTO changements(machine, le, type, detail) VALUES ('web1', ?, ?, 'alice ajouté au groupe sudo')`, m.Add(-time.Hour).Unix(), changements.Droits)
 	_, corps, _ := b.get(c, "/cybersecurity")
+	_, chg, _ := b.get(c, "/cybersecurity?vue=changements")
+	corps += chg
 	for _, x := range []string{"openssl : CVE-2026-0001, CVE-2026-0002", "rançongiciel", "alice ajouté au groupe sudo", "Protections pas activées", `value="module|cve"`, `href="/address"`} {
 		if x == `href="/address"` {
 			x = `action="/address"`
@@ -101,8 +103,8 @@ func TestPageAdresse(t *testing.T) {
 		t.Error("adresse pas bloquée depuis sa page")
 	}
 	// Depuis la page Cybersécurité (SPEC § 350) : retour sur son tableau.
-	_, _, h := b.post(c, "/blocked-flows/block", url.Values{"csrf": {b.csrf(c, "/address")}, "action": {"confirmer"}, "ip": {"198.51.100.10"}, "duree": {"auto"}, "retour": {"/cybersecurity#adresses"}})
-	if l := h.Get("Location"); !strings.HasPrefix(l, "/cybersecurity") || !strings.HasSuffix(l, "#adresses") {
+	_, _, h := b.post(c, "/blocked-flows/block", url.Values{"csrf": {b.csrf(c, "/address")}, "action": {"confirmer"}, "ip": {"198.51.100.10"}, "duree": {"auto"}, "retour": {"/cybersecurity?vue=adresses"}})
+	if l := h.Get("Location"); l != "/cybersecurity?vue=adresses" {
 		t.Errorf("retour : %q", l)
 	}
 	if _, corps, _ := b.get(c, "/address?ip=198.51.100.10"); !strings.Contains(corps, `>bloquée</span>`) {
@@ -126,7 +128,7 @@ func TestEchecsConsole(t *testing.T) {
 	if err != nil || n != 4 || len(l) != 1 || l[0].Nom != "203.0.113.8" || l[0].N != 4 {
 		t.Fatalf("%+v, %d, %v", l, n, err)
 	}
-	for _, u := range []string{"/cybersecurity", "/address?ip=203.0.113.8"} {
+	for _, u := range []string{"/cybersecurity?vue=connexions", "/address?ip=203.0.113.8"} {
 		if _, corps, _ := b.get(c, u); !strings.Contains(corps, "Connexions ratées à mirador") || !strings.Contains(corps, "203.0.113.8") {
 			t.Errorf("%s : connexions ratées absentes", u)
 		}
@@ -194,7 +196,18 @@ func TestPageCyberSuite(t *testing.T) {
 	if _, err := b.c.db.Exec(`INSERT INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere, nouvelle_jusqua) VALUES ('web1', '203.0.113.7', 'admin · publickey', ?1, ?1, ?1 + 60)`, m.Unix()); err != nil {
 		t.Fatal(err)
 	}
-	_, corps, _ := b.get(c, "/cybersecurity")
+	var corps string
+	for _, o := range ongletsCyber {
+		_, x, _ := b.get(c, "/cybersecurity?vue="+o.Cle)
+		// La pastille « À traiter » reste la même dans tous les onglets.
+		if !strings.Contains(x, `title="Points à traiter">3</span>`) || strings.Count(x, `class="actif" aria-current="page">`+o.Nom) != 1 {
+			t.Errorf("onglet %q : pastille ou onglet ouvert", o.Nom)
+		}
+		corps += x
+	}
+	if _, x, _ := b.get(c, "/cybersecurity?vue=inconnue"); !strings.Contains(x, `id="points"`) {
+		t.Error("onglet inconnu : premier onglet attendu")
+	}
 	for _, x := range []string{"PostgreSQL · tcp/5433", "accès au socket Docker", "base (8080)", "root par mot de passe", "ouvert par défaut", "nouvelle adresse", "tcp/8443", "admin · publickey"} {
 		if !strings.Contains(corps, x) {
 			t.Errorf("%q absent", x)

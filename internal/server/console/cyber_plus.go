@@ -23,9 +23,10 @@ import (
 
 const (
 	joursCyber       = 7
-	maxLignesCyber   = 10 // connexions SSH, adresses refusées par mirador
+	maxAdressesCyber = 10 // les plus insistantes ; la liste de blocage a le reste
+	maxLignesCyber   = 20 // connexions montrées
 	minRatesCyber    = 10 // comme l'alerte SshReussiApresEchecs (SPEC § 343)
-	maxMachinesCyber = 15 // au-delà : « voir toutes les machines »
+	maxMachinesCyber = 50 // au-delà : « voir toutes les machines »
 )
 
 // --- Connexions ratées à mirador -------------------------------------------------
@@ -132,22 +133,23 @@ func (c *Console) refusConsole(ctx context.Context, t time.Time, ip string) (l [
 
 // --- Compteur du menu ------------------------------------------------------------
 
-// compteurCyber : points graves, recalculés une fois par minute au plus (le
+// compteurCyber : points à traiter, recalculés une fois par minute au plus (le
 // menu le demande toutes les 30 s sur chaque page ouverte).
 type compteurCyber struct {
-	mu     sync.Mutex
-	expire time.Time
-	n      int
+	mu             sync.Mutex
+	expire         time.Time
+	points, graves int // à traiter, dont graves
 }
 
-func (c *Console) nbCyber(ctx context.Context, t time.Time) int {
+func (c *Console) nbCyber(ctx context.Context, t time.Time) (points, graves int) {
 	c.cyberMenu.mu.Lock()
 	defer c.cyberMenu.mu.Unlock()
 	if t.After(c.cyberMenu.expire) {
-		c.cyberMenu.n = c.lirePointsCyber(ctx, t).Graves
+		p := c.lirePointsCyber(ctx, t)
+		c.cyberMenu.points, c.cyberMenu.graves = p.NbPoints, p.Graves
 		c.cyberMenu.expire = t.Add(time.Minute)
 	}
-	return c.cyberMenu.n
+	return c.cyberMenu.points, c.cyberMenu.graves
 }
 
 func (c *Console) oublierCompteurCyber() {
@@ -250,7 +252,8 @@ type machineCyber struct {
 
 // machinesCyber : une ligne par machine dont mirador sait quelque chose, la
 // plus exposée d'abord. Les points déjà calculés donnent SSH et conteneurs.
-func (c *Console) machinesCyber(ctx context.Context, t time.Time, accepte map[string]bool) []machineCyber {
+func (c *Console) machinesCyber(ctx context.Context, t time.Time) []machineCyber {
+	accepte := clesAcceptees(c.lireCyberAcceptes(ctx))
 	ms, err := c.machines(ctx)
 	if err != nil {
 		c.journal.Warn("cybersécurité : machines", "erreur", err)

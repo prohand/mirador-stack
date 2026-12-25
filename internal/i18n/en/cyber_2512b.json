@@ -47,5 +47,6 @@
   "point(s) grave(s) à traiter": "serious item(s) to handle",
   "changement(s) de comptes, droits ou fichiers sensibles": "change(s) to accounts, rights or sensitive files",
   "connexion(s) SSH ratée(s)": "failed SSH login(s)",
-  "connexion(s) ratée(s) à mirador": "failed login(s) to mirador"
+  "connexion(s) ratée(s) à mirador": "failed login(s) to mirador",
+  "Rien de mesuré pour l'instant : les agents envoient ces relevés toutes les quelques minutes.": "Nothing measured yet: agents send these readings every few minutes."
 }

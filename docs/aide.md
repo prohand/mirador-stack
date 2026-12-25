@@ -170,7 +170,8 @@ section de cette page.
 <a id="unifi"></a>
 ## Cybersécurité
 
-- **Page** : menu › Cybersécurité (administrateurs). Le plus grave d'abord, avec quoi faire.
+- **Page** : menu › Cybersécurité (administrateurs), en cinq onglets. « À traiter » : le plus
+  grave d'abord, avec quoi faire.
 - **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
   `sudo`). Il faut que le journal soit envoyé à mirador.

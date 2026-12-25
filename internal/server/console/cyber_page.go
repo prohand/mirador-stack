@@ -55,8 +55,14 @@ type adresseCyber struct {
 	Blocable bool // bouton « Bloquer »
 }
 
+// donneesCyber : seules les données de l'onglet ouvert sont calculées.
 type donneesCyber struct {
 	PointsCyber
+	Vue     string // onglet ouvert ; vide : « À traiter »
+	Onglets []ongletCyber
+	// Pastille de « À traiter », visible dans tous les onglets.
+	NbOnglet, GravesOnglet int
+
 	Majs        int // mises à jour de sécurité en attente, toutes machines
 	Machines    []machineCyber
 	Reste       int // machines pas montrées
@@ -80,7 +86,6 @@ type PointsCyber struct {
 	NbPoints int // hors « info »
 	Graves   int
 	Ouverts  string // gravité des groupes dépliés : la plus haute présente
-	accepte  map[string]bool
 }
 
 // Points acceptés (« C'est voulu ») : réglage « cyber.acceptes ».
@@ -104,6 +109,14 @@ func (c *Console) lireCyberAcceptes(ctx context.Context) []pointAccepte {
 	return l
 }
 
+func clesAcceptees(l []pointAccepte) map[string]bool {
+	out := map[string]bool{}
+	for _, x := range l {
+		out[x.Cle] = true
+	}
+	return out
+}
+
 // portsSensibles : services sans protection propre, ou qui n'ont rien à
 // faire ouverts à tout le réseau.
 var portsSensibles = map[string]string{
@@ -112,13 +125,11 @@ var portsSensibles = map[string]string{
 }
 
 func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyber) {
-	d = PointsCyber{Acceptes: c.lireCyberAcceptes(ctx), accepte: map[string]bool{}}
-	for _, x := range d.Acceptes {
-		d.accepte[x.Cle] = true
-	}
+	d.Acceptes = c.lireCyberAcceptes(ctx)
+	accepte := clesAcceptees(d.Acceptes)
 	ajouter := func(gs ...groupeCyber) {
 		for _, g := range gs {
-			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool { return l.Cle != "" && d.accepte[l.Cle] })
+			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool { return l.Cle != "" && accepte[l.Cle] })
 			if len(g.Lignes) == 0 {
 				continue
 			}
@@ -147,27 +158,46 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	return d
 }
 
+type ongletCyber struct{ Cle, Nom string }
+
+var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"adresses", "Adresses"}, {"connexions", "Connexions"}, {"changements", "Changements"}}
+
 func (c *Console) pageCyber(q *req) {
 	ctx, t := q.r.Context(), q.t
-	d := donneesCyber{PointsCyber: c.lirePointsCyber(ctx, t)}
-	d.Machines = c.machinesCyber(ctx, t, d.accepte)
-	for _, m := range d.Machines {
-		d.Majs += m.Majs
-	}
-	if n := len(d.Machines); n > maxMachinesCyber && q.r.URL.Query().Get("machines") != "toutes" {
-		d.Machines, d.Reste = d.Machines[:maxMachinesCyber], n-maxMachinesCyber
+	d := donneesCyber{Vue: q.r.URL.Query().Get("vue"), Onglets: ongletsCyber}
+	if !slices.ContainsFunc(ongletsCyber, func(o ongletCyber) bool { return o.Cle == d.Vue }) {
+		d.Vue = ""
 	}
 	depuis := t.Add(-dureeChangements)
-	ls := c.changementsCyber(ctx, depuis, nil, changements.Cyber...)
-	d.Changements, d.NbChange = ls[:min(len(ls), 30)], len(ls)
-	ls = c.changementsCyber(ctx, depuis, portOuvert, changements.Port)
-	d.Ports, d.NbPorts = ls[:min(len(ls), maxLignesCyber)], len(ls)
-	d.CourbeSSH, d.CourbeFlux = c.courbesCyber(ctx, t)
-	c.adressesCyber(q, &d)
-	d.Connexions = c.connexionsCyber(ctx, t)
-	var err error
-	if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
-		c.journal.Warn("cybersécurité : connexions ratées", "erreur", err)
+	d.NbOnglet, d.GravesOnglet = c.nbCyber(ctx, t)
+	switch d.Vue {
+	case "":
+		d.PointsCyber = c.lirePointsCyber(ctx, t)
+		d.NbOnglet, d.GravesOnglet = d.NbPoints, d.Graves
+		for _, v := range c.parEtiquette(ctx, exprPaquetsSecurite, t, "instance") {
+			d.Majs += int(v)
+		}
+		d.NbChange = len(c.changementsCyber(ctx, depuis, nil, changements.Cyber...))
+		d.CourbeSSH, d.CourbeFlux = c.courbesCyber(ctx, t)
+	case "machines":
+		d.Machines = c.machinesCyber(ctx, t)
+		if n := len(d.Machines); n > maxMachinesCyber && q.r.URL.Query().Get("machines") != "toutes" {
+			d.Machines, d.Reste = d.Machines[:maxMachinesCyber], n-maxMachinesCyber
+		}
+	case "adresses":
+		d.CourbeSSH, d.CourbeFlux = c.courbesCyber(ctx, t)
+		c.adressesCyber(q, &d)
+	case "connexions":
+		d.Connexions = c.connexionsCyber(ctx, t)
+		var err error
+		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
+			c.journal.Warn("cybersécurité : connexions ratées", "erreur", err)
+		}
+	case "changements":
+		ls := c.changementsCyber(ctx, depuis, nil, changements.Cyber...)
+		d.Changements, d.NbChange = ls[:min(len(ls), 30)], len(ls)
+		ls = c.changementsCyber(ctx, depuis, portOuvert, changements.Port)
+		d.Ports, d.NbPorts = ls[:min(len(ls), 30)], len(ls)
 	}
 	c.rendre(q, "cyber", "Cybersécurité", "cyber", d)
 }
@@ -333,7 +363,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 		d.Adresses = append(d.Adresses, *a)
 	}
 	slices.SortFunc(d.Adresses, func(a, b adresseCyber) int { return cmp.Or(cmp.Compare(poids(b), poids(a)), cmp.Compare(a.IP, b.IP)) })
-	d.Adresses = d.Adresses[:min(len(d.Adresses), 10)]
+	d.Adresses = d.Adresses[:min(len(d.Adresses), maxAdressesCyber)]
 	r := c.lireBlocage(ctx)
 	l, err := c.listeBlocage(ctx, r, t)
 	if err != nil {

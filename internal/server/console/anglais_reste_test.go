@@ -110,7 +110,7 @@ func TestResteDuFrancais(t *testing.T) {
 		"/machines/web1/detail/memoire", "/machines/web1/detail/disques", "/machines/add",
 		"/alerts", "/alerts?vue=historique", "/rules", "/rules/new", "/rules/history", "/dashboards", "/dashboards/serveurs-linux",
 		"/templates", "/templates/new", "/probes", "/probes/Nextcloud", "/items", "/containers", "/containers/web1/ha",
-		"/applications", "/applications/Cloud", "/logs", "/tasks", "/mirador-health", "/cybersecurity", "/address?ip=203.0.113.7", "/bandwidth", "/blocked-flows",
+		"/applications", "/applications/Cloud", "/logs", "/tasks", "/mirador-health", "/cybersecurity", "/cybersecurity?vue=machines", "/cybersecurity?vue=adresses", "/cybersecurity?vue=connexions", "/cybersecurity?vue=changements", "/address?ip=203.0.113.7", "/bandwidth", "/blocked-flows",
 		"/explorer", "/explorer?expr=node_load5", "/explorer?expr=rate(", "/ipam", "/ipam/subnet?p=192.168.10.0/24",
 		"/settings", "/settings/agents", "/settings/backups", "/settings/certificates", "/settings/export", "/settings/interface",
 		"/settings/ipam", "/settings/notifications", "/settings/notifications/templates", "/settings/olvid", "/settings/retention",
