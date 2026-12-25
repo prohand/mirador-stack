@@ -4823,8 +4823,10 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 ## Messagerie : serveur mailcow (SPEC § 375) **[À valider]**
 
 - Messages, file d'attente, quarantaine, blocages, boîtes, quatre alertes. Lecture seule, par l'API.
-- **Mesures** : 3,4 ms et 0,36 Mo par minute ; première lecture 0,44 s ; 76 Mo de disque pour
-  200 000 messages (plafond) ; page en 9 ms sur un jour, 130 ms sur 30 jours pleins.
+- Messages en trois colonnes (demande du 25/12) : nombres à côté des filtres, bandeau d'état,
+  lignes de journal, dossier d'arrivée, sens interne, alias d'origine, export CSV.
+- **Mesures** : 3,5 ms et 0,4 Mo par minute ; première lecture 0,48 s ; 131 Mo de disque au plafond
+  (200 000 messages, 300 000 lignes) ; page en 12 ms d'ordinaire, 0,3 s au plafond.
 - Dans les objectifs : aucune solution à chercher.
 - Pas essayé sur un vrai mailcow : à vérifier par l'utilisateur après la mise à jour.
 - À faire par l'utilisateur : clé d'API en lecture seule dans mailcow, puis Messagerie › Réglages.

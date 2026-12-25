@@ -179,8 +179,11 @@ section de cette page.
 - **Messages en double ou sans sujet** : ils n'ont pas de Message-ID. Dans mailcow,
   `always_add_missing_headers = yes` dans `data/conf/postfix/extra.cf`, puis redémarrer Postfix.
 - **Lecture seule** : libérer un mail, vider la file ou débloquer une adresse se fait dans mailcow.
-- **Gardé** : adresses, sujet (facultatif), taille, score, réponses ; 7 jours, 30 au plus. Jamais le
-  contenu.
+- **Gardé** : adresses, sujet (facultatif), taille, score, réponses ; 7 jours, 30 au plus. Lignes de
+  journal : 7 jours. Jamais le contenu.
+- **« Interne »** : d'une de vos boîtes à une autre.
+- **Dossier d'arrivée** : lu dans le journal de Dovecot, pour les messages arrivés depuis le réglage.
+- **Exporter (CSV)** : les messages avec les filtres choisis, 10 000 au plus.
 - **Alertes** : beaucoup d'envois (boîte peut-être volée), mails en attente, boîte pleine, mailcow muet.
 
 ## Cybersécurité

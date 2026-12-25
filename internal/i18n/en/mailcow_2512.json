@@ -29,6 +29,7 @@
   "En attente, mailcow réessaie seul": "Waiting, mailcow retries by itself",
   "Pas livré": "Not delivered",
   "Remis à plus tard : l'expéditeur doit réessayer": "Postponed: the sender has to try again",
+  "Refusé": "Rejected",
   "%d boîte(s) · %d en attente": "%d mailbox(es) · %d waiting",
   "Cent destinataires au plus sont gardés par message.": "At most one hundred recipients are kept per message.",
   "%d indésirable(s) ou en attente": "%d junk or waiting",

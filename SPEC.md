@@ -23291,21 +23291,29 @@ toutes les autres entrées.
 - **Lecture par le serveur**, avec l'API de mailcow et une clé en lecture seule. Rien à installer sur
   mailcow, rien n'y est changé : le programme ne sait faire que des demandes de lecture.
 - **Page « Messagerie »** (administrateurs, dans le menu une fois réglée) :
-  - Messages : reçus et envoyés, état, score, recherche, période, histogramme ; détail avec chaque
-    destinataire, la réponse du serveur d'en face et les raisons du filtre antispam ;
+  - Messages, en trois colonnes : filtres avec leur nombre (état, sens, période), liste, message
+    ouvert à côté. Le message : bandeau d'état, destinataires (alias écrit, boîte, dossier
+    d'arrivée, réponse du serveur), lignes de journal, raisons du score. Une seule colonne sous
+    1 200 px : un clic ouvre la page du message ;
+  - export CSV des messages filtrés, 10 000 au plus ;
   - File d'attente et Quarantaine ;
   - Protection : comptes qui envoient, adresses refusées à l'entrée, adresses bloquées ;
   - État : conteneurs, disque, domaines, boîtes et leur remplissage.
 - **Comment** : chaque minute, les lignes de Postfix et les analyses de Rspamd depuis la dernière
-  lecture sont rassemblées par message (numéro de file, puis Message-ID).
+  lecture sont rassemblées par message (numéro de file, puis Message-ID). Le journal de Dovecot
+  donne le dossier d'arrivée : même Message-ID et même boîte.
+- **Sens « interne »** : parti d'une de vos boîtes (connexion, ou réseau interne avec un de vos
+  domaines) et tous les destinataires chez vous. Une adresse imitée depuis Internet reste « reçu ».
+- **Lignes de journal** : 7 jours, 300 000 au plus ; avec « sans les sujets », les lignes qui
+  montrent un sujet ne sont pas gardées.
+- **Une seule lecture de la base** pour tous les nombres de la page, au lieu d'une par filtre.
 - **Alertes** : `MailEnvoiInhabituel` (plus de 100 destinataires en une heure pour un compte),
   `MailcowIllisible`, `MailFileAttente` (plus de 20 mails bloqués 30 min), `MailBoitePleine` (95 %).
 - **Pourquoi SQLite à part** (`mail.db`) : déjà utilisé, aucun programme de plus, hors des
   sauvegardes de réglages, effacé quand le serveur est retiré.
-- **Coût mesuré** : lecture ordinaire 3,4 ms et 0,36 Mo de mémoire passagère par minute ; première
-  lecture (8 000 lignes) 0,44 s ; 400 octets de disque par message, soit 76 Mo pour 200 000 (le
-  plafond). Page en 9 ms sur un jour, 130 ms sur 30 jours pleins, 0,85 s pour une recherche sur
-  200 000 messages.
+- **Coût mesuré** : lecture ordinaire 3,5 ms et 0,4 Mo de mémoire passagère par minute ; première
+  lecture (8 000 lignes) 0,48 s ; 131 Mo de disque au plafond (200 000 messages et 300 000 lignes).
+  Page en 12 ms avec quelques centaines de messages, 0,3 s avec 200 000, 0,5 s pour une recherche.
 - **Menaces** :
   - clé volée : chiffrée dans la base, jamais remontrée, jamais dans l'audit ni les logs ; lecture
     seule, et limitée par mailcow à l'adresse du serveur mirador ;
@@ -23319,7 +23327,8 @@ toutes les autres entrées.
 - **Limites** : pas essayé sur un vrai mailcow : formats d'après sa documentation officielle. mailcow
   garde environ 10 000 lignes de Postfix : après une longue coupure de mirador, un trou est possible.
   Un seul serveur mailcow. Un mailcow sur une adresse privée n'est pas lu.
-- **Tests** : `TestLirePostfix` (16 lignes), `FuzzLirePostfix`, `TestSuivi`, `TestEchecs`,
+- **Tests** : `TestLirePostfix` (16 lignes), `FuzzLirePostfix`, `FuzzLireDovecot`, `TestLireDovecot`,
+  `TestSuivi`, `TestEchecs`,
   `TestPageMail`, `BenchmarkTour`.
 
 ## 376. Apparence « Encre » (demande du 25/12) **[À valider]**

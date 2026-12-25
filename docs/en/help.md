@@ -177,7 +177,11 @@ this page.
 - **Duplicate messages or no subject**: they have no Message-ID. In mailcow,
   `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
 - **Read-only**: releasing an email, emptying the queue or unblocking an address is done in mailcow.
-- **Kept**: addresses, subject (optional), size, score, replies; 7 days, 30 at most. Never the content.
+- **Kept**: addresses, subject (optional), size, score, replies; 7 days, 30 at most. Log lines: 7 days.
+  Never the content.
+- **"Internal"**: from one of your mailboxes to another.
+- **Destination folder**: read in the Dovecot log, for messages that arrived since the setup.
+- **Export (CSV)**: the messages with the chosen filters, 10,000 at most.
 - **Alerts**: many emails sent (mailbox maybe stolen), emails waiting, mailbox full, mailcow silent.
 
 ## Cybersecurity
