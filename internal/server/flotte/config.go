@@ -297,6 +297,10 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 				return nil, "", err
 			}
 		}
+		// Windows, FreeBSD : checks que ces systèmes ne permettent pas.
+		if doc, etag, err = sansChecksImpossibles(doc, etag, systemeAgent(capacitesDe(r))); err != nil {
+			return nil, "", err
+		}
 		// Collecteur d'avant les sondes de services (SPEC § 48) : il
 		// refuserait la clé collecteur.services ; on la lui retire.
 		if m.Type == "collecteur" && !ACapacite(capacitesDe(r), protocole.CapaciteSondes) {
