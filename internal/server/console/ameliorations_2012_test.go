@@ -266,7 +266,7 @@ func TestFaillesPaquets(t *testing.T) {
 	_, page, _ = b.get(cl, "/machines/web1")
 	pqs := blocDetails(page, `id="paquets"`)
 	for _, attendu := range []string{"Failles corrigées", "(openssl)", "2 CVE · gravité haute",
-		`href="https://security-tracker.debian.org/tracker/CVE-2024-9143"`, "gravité moyenne · 5.5", "pas encore vérifié"} {
+		`href="https://security-tracker.debian.org/tracker/CVE-2024-9143"`, "gravité moyenne · 5,5", "pas encore vérifié"} {
 		if !strings.Contains(pqs, attendu) {
 			t.Errorf("bloc Paquets : %q absent", attendu)
 		}

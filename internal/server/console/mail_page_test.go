@@ -110,7 +110,7 @@ func TestPageMail(t *testing.T) {
 	if err := s.Tour(t.Context(), b.h.maintenant(), true); err != nil {
 		t.Fatal(err)
 	}
-	pageContient(t, page("/mail"), []string{"pub@example.com", "&lt;script&gt;gagné", "alice@example.org", "x@example.net", "18.5", "refusé", "en attente", "mail-histo", `data-message="1"`, "Choisir un message", `href="/mail.csv"`}, []string{"<script>gagné"})
+	pageContient(t, page("/mail"), []string{"pub@example.com", "&lt;script&gt;gagné", "alice@example.org", "x@example.net", "18,5", "refusé", "en attente", "mail-histo", `data-message="1"`, "Choisir un message", `href="/mail.csv"`}, []string{"<script>gagné"})
 	pageContient(t, page("/mail?sens=envoye"), []string{"x@example.net"}, []string{"pub@example.com"})
 	_, csv, _ := b.get(c, "/mail.csv?etat=rejete")
 	pageContient(t, csv, []string{"date,sens,de,a", "pub@example.com", "<script>gagné", "18.5"}, []string{"x@example.net"})

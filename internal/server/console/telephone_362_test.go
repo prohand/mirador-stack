@@ -27,8 +27,8 @@ func TestTelephone362(t *testing.T) {
 	}
 	// Une liste sans choix vide doit dire sa valeur de départ : sinon elle
 	// compterait toujours comme un filtre actif.
-	for _, p := range []string{"evenements", "cyber", "audit"} {
-		if !regexp.MustCompile(`name="periode"[^>]* data-defaut="7j"`).MatchString(lire("gabarits/pages/" + p + ".html")) {
+	for p, defaut := range map[string]string{"evenements": "7j", "cyber": "24h", "audit": "7j"} {
+		if !regexp.MustCompile(`name="periode"[^>]* data-defaut="` + defaut + `"`).MatchString(lire("gabarits/pages/" + p + ".html")) {
 			t.Errorf("%s : période de départ absente", p)
 		}
 	}
