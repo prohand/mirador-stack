@@ -117,8 +117,10 @@
   // pas une) : « il y a 3 min », « dans 2 j », « 2 h 05 », « 1 j 3 h »,
   // « 14 min 05 s », et celles des règles : « 3d », « 1h30m ».
   function duree(t) {
-    if (/^(à l'instant|just now)$/i.test(t)) { return 0; }
-    t = t.replace(/^(il y a|dans|depuis|muette depuis|silent for|in|for)\s+/i, "").replace(/\s+ago$/i, "");
+    if (/^(à l'instant|just now|bientôt|soon)$/i.test(t)) { return 0; }
+    // « prévue il y a 2 h » : prochaine fois déjà passée, avant « dans 5 min ».
+    var passee = /^(prévue il y a|due)\s/i.test(t) ? -1 : 1;
+    t = t.replace(/^(prévue il y a|due|il y a|dans|depuis|muette depuis|silent for|in|for)\s+/i, "").replace(/\s+ago$/i, "");
     var total = 0, prec = "", re = /^(\d+)\s*(ms|min|m|s|h|j|d)?\s*/i;
     if (!/^\d+\s*(ms|min|m|s|h|j|d)/i.test(t)) { return null; }
     while (t) {
@@ -131,7 +133,20 @@
       prec = u;
       t = t.slice(m[0].length);
     }
-    return total;
+    return total * passee;
+  }
+  // debut : la première information d'une cellule, avant sa ligne de détail
+  // (« il y a 3 h » puis la date en petit, « dans 28 h » puis « si elle
+  // dure »). Sans cela, la durée n'était pas reconnue et le tri suivait
+  // l'alphabet : 10 h, 2 j, 3 min (revue du 25/12).
+  function debut(td) {
+    // En cartes (14-phone.js), le contenu est dans une <span class="valeur-carte">.
+    var t = "", c = (td.querySelector && td.querySelector(".valeur-carte")) || td;
+    for (var n = c.firstChild; n; n = n.nextSibling) {
+      if (/^(BR|SMALL)$/.test(n.nodeName) && t.trim()) { break; }
+      t += n.textContent;
+    }
+    return t.replace(/[\u00a0\u202f]/g, " ").split(" · ")[0].trim();
   }
   function valeur(td) {
     var brut = td.getAttribute("data-valeur");
@@ -148,6 +163,7 @@
       return le - Date.now() > 182 * 86400000 ? Date.UTC(an - 1, +d[2] - 1, +d[1], +(d[3] || 0), +(d[4] || 0)) : le;
     }
     var s = duree(t);
+    if (s === null) { s = duree(debut(td)); }
     if (s !== null) { return s; }
     var m = t.match(reNombre);
     if (m) {
