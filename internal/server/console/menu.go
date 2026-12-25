@@ -75,6 +75,8 @@ var entreesMenu = []entreeMenu{
 	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema", Groupe: 1},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
+	// Cybersécurité (SPEC § 348) : administrateurs (comptes, clés, adresses).
+	{Cle: "cyber", Href: "/cybersecurity", Icone: "bouclier", Libelle: "Cybersécurité", Court: "Cyber", Admin: true},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
 	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 2},

@@ -47,6 +47,9 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines", c.limite(c.pageMachines))
 	m.HandleFunc("GET /containers", c.lecture(c.pageConteneurs))
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
+	m.HandleFunc("GET /cybersecurity", c.admin(c.pageCyber)) // Cybersécurité (SPEC § 348)
+	m.HandleFunc("POST /cybersecurity", c.admin(c.postCyber))
+	m.HandleFunc("GET /address", c.admin(c.pageAdresse))                                     // une adresse IP (SPEC § 349)
 	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))                              // Santé de mirador (SPEC § 121)
 	m.HandleFunc("GET /tasks", c.lecture(c.pageTaches))                                      // tâches planifiées (SPEC § 80)
 	m.HandleFunc("GET /tasks/error", c.lecture(avecPlace(c.placesPages, c.pageErreurTache))) // « Voir l'erreur » (SPEC § 93)
@@ -2350,7 +2353,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
 		{"Sondes", "Page", "/probes"}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
-		{"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
+		{"Cybersécurité", "Page", "/cybersecurity"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
 	}
 	ctx := q.r.Context()
 	// Sondes, services, conteneurs (SPEC § 58) : leurs fiches.
