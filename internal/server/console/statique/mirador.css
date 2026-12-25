@@ -6030,4 +6030,4 @@ form:has(> .alog-champs) { max-width: none; }
   .frise .ev br { display: none; }
   .frise .ev b { margin: 0 4px 0 8px; }
 }
-@media (min-width: 641px) and (max-width: 767px) { .table-dispo .budget { display: none; } main .defile > table.table-dispo :is(th, td) { padding-left: 5px; padding-right: 5px; } } /* le tableau tient dans la page */
+@media (min-width: 641px) and (max-width: 767px) { .table-dispo .budget { display: none; } main .table-dispo .barres-jours:not(.serrees) i { width: 2px; } } /* le tableau tient dans la page */

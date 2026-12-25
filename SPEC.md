@@ -23114,8 +23114,8 @@ toutes les autres entrées.
 - **Fiche d'une machine** : ‹ › à côté du nom, « Seuils d'alerte » en lien.
 - **Incident** : la frise devient une liste dans l'ordre du temps.
 - **Écarté** : textes ou boutons plus petits, barre du bas cachée.
-- Tablette et ordinateur : rien ne change (sauf la barre de marge de Disponibilité, cachée de 641 à
-  767 px pour que le tableau tienne). Sans JavaScript, tout reste affiché.
+- Tablette et ordinateur : rien ne change (sauf Disponibilité de 641 à 767 px : barre de marge
+  cachée et carrés des jours plus fins, pour que le tableau tienne). Sans JavaScript, tout reste affiché.
 - **Coût** : environ 13 Kio de script et de style, gardés en cache par le navigateur ; aucune requête
   ni calcul de plus sur le serveur. **Menaces** : aucune nouvelle ; textes posés en `textContent`,
   adresses des groupes reprises des liens de la page.
