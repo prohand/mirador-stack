@@ -31,8 +31,14 @@ func (c *Console) postAlertesGroupe(q *req) {
 	rs, _ = separerPrises(rs)
 	rs, _ = separerMasquees(rs)
 	sites := c.sitesMachines(ctx)
+	// Vue filtrée par gravité : seulement les alertes montrées, celles que
+	// compte le bouton « Acquitter les N ».
+	gravite := graviteTuile(q.r.PostFormValue("gravite"))
 	var ids []int64
 	for _, r := range rs {
+		if gravite != "" && tuileDe(r.Gravite) != gravite {
+			continue
+		}
 		if k, _, _ := cleGroupeAlerte(r, vue, sites); k == cle {
 			ids = append(ids, r.ID)
 		}
