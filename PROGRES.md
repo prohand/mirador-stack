@@ -4758,6 +4758,16 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   réglées repliés : 100 à 750 px de moins selon la page (à 390 px de large).
 - Aucun coût ; seul le serveur est à mettre à jour.
 
+## Cybersécurité (SPEC § 343 à 349) **[À valider]**
+
+- Alertes : SSH réussi après beaucoup d'échecs, faille déjà exploitée à corriger, compte ou
+  droits modifiés, sudo refusé, fichier sensible modifié.
+- Pages : « Cybersécurité » (points à traiter d'abord) et page d'une adresse IP.
+- Mesures : 0,13 µs par ligne de log sur le serveur ; assistant root 0,3 ms et 76 Ko toutes les
+  15 min ; pages ouvertes en 7 à 8 ms ; une dizaine de séries de plus par machine.
+- À mettre à jour : serveur et agents. Pour suivre les clés SSH : relancer la commande
+  d'installation de l'agent sur chaque machine Linux.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

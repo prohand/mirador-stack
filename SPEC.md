@@ -22765,3 +22765,120 @@ toutes les autres entrées.
   Notifications, « Ajouter un canal » replié dès qu'un canal est réglé.
 - **Coût** : aucun. **Menaces** : inchangées (mêmes formulaires, mêmes contrôles).
 - **Tests** : `TestTelephone342` ; sept apparences, jour et nuit, 360 à 1400 px.
+
+## 343. Alerte : connexion SSH réussie après beaucoup d'échecs (retour du 25/12) **[À valider]**
+
+- **Constat** : les échecs SSH étaient comptés, les connexions réussies aussi, mais rien
+  ne reliait les deux. Dix échecs puis une réussite, c'est peut-être un mot de passe trouvé.
+- **Changement** : règle `SshReussiApresEchecs` (critique) : une adresse publique, pas
+  connue, entrée depuis moins d'un jour, avec 10 échecs ou plus sur le parc (aujourd'hui
+  et hier). Bouton « C'est moi » comme sur l'alerte « adresse nouvelle ».
+- **Coût** : une lecture en base par minute, une série par cas. Rien de plus sur les agents.
+- **Menaces** : un utilisateur local peut écrire de fausses lignes de logs : au pire une
+  fausse alerte. Une adresse protégée (« Adresses SSH connues ») ne sonne pas.
+- **Tests** : `TestEchecsSSH`, `TestSSHCestMoi`, tests de `flotte/ssh`.
+
+## 344. Failles déjà exploitées en premier (retour du 25/12) **[À valider]**
+
+- **Constat** : les failles corrigées par les mises à jour étaient triées par gravité, pas
+  par danger réel.
+- **Changement** : la CISA (agence américaine) publie la liste des failles réellement
+  utilisées par des attaquants. mirador la lit une fois par jour, met ces failles en avant sur la page
+  de la machine et prévient (`FailleExploiteeACorriger`) quand une mise à jour en attente
+  en corrige une.
+- **Limite** : seules les failles des paquets **à mettre à jour** sont vues, pas celles
+  sans correctif.
+- **Réseau** : `www.cisa.gov` contacté par le serveur seulement si « Failles corrigées »
+  est activé (Fonctions). **Ceux qui l'ont déjà activé contacteront aussi cette adresse.**
+  Rien n'est envoyé : la liste est la même pour tous.
+- **Coût** : 2 Mo téléchargés par jour, environ 1 900 lignes en base. Rien sur les agents.
+- **Menaces** : HTTPS seulement, taille bornée, seuls les numéros CVE bien formés sont
+  gardés ; liste vide ou illisible : l'ancienne reste.
+- **Tests** : `cve/exploitees_test.go`.
+
+## 345. Comptes et droits : qui a été ajouté, qui a reçu sudo (retour du 25/12) **[À valider]**
+
+- **Constat** : un compte créé en douce ou un ajout au groupe `sudo` passait inaperçu.
+- **Changement** : le serveur lit les lignes de `useradd`, `userdel`, `usermod`, `gpasswd`,
+  `passwd` et `sudo` déjà envoyées par les agents.
+  - Compte créé ou supprimé, mot de passe changé : `CompteModifie`.
+  - Ajout à `sudo`, `wheel`, `docker`, `lxd`, `libvirt`, `disk`… ou UID 0 :
+    `DroitsAdminDonnes`.
+  - sudo refusé : dès le premier essai d'un compte sans droit, ou six mots de passe faux dans
+    l'heure : `SudoRefuse`.
+  - Aussi dans « Changements » de la page de la machine.
+- **Pas signalés** : les comptes de service créés par les paquets (UID sous 1000).
+- **Limites** : Linux, journal envoyé à mirador, messages en anglais (ceux par défaut des
+  programmes). Un fichier `/etc/passwd` modifié à la main n'est pas vu.
+- **Coût** : 0,13 µs par ligne de log reçue, aucune mémoire allouée ; 1 000 comptes et
+  1 000 changements en attente au plus ; 200 séries au plus. Rien de plus sur les agents.
+- **Menaces** : fausses lignes possibles depuis un compte local (fausse alerte, jamais une
+  action) ; expressions ancrées, noms bornés ; lignes des conteneurs et des équipements
+  ignorées ; séries `mirador_cyber_*` réservées au serveur.
+- **Tests** : `TestLire`, `TestSudo`, `BenchmarkLire` (paquet `cyber`).
+
+## 346. Fichiers sensibles modifiés (retour du 25/12) **[À valider]**
+
+- **Constat** : ajouter une clé SSH dans `authorized_keys` est le moyen le plus courant de
+  garder un accès ; rien ne le montrait.
+- **Changement** : l'assistant root calcule l'empreinte (SHA-256 coupé à 16 caractères) de
+  `sshd_config`, `sudoers`, leurs dossiers `.d` et des `authorized_keys` de chaque compte.
+  Empreinte changée : « Fichier modifié », « ajouté » ou « supprimé », alerte
+  `FichierSensibleModifie`. Premier relevé, et premier
+  relevé des clés après la relance du script : rien n'est signalé.
+- **Seule l'empreinte sort de la machine**, jamais le contenu.
+- **À faire par l'utilisateur** : les clés SSH demandent de **relancer la commande
+  d'installation de l'agent** (le service root ne voyait pas `/root` ni `/home` ; il les
+  voit maintenant en lecture seule). Sans cela, `sshd_config` et `sudoers` sont suivis, pas
+  les clés ; la page Cybersécurité le dit. La mise à jour automatique ne change pas le service.
+- **Couper** : `MIRADOR_SECURITE=non` dans `agent.conf` (gardé si on relance le script).
+- **Limites** : Linux ; 200 fichiers et 100 dossiers personnels ; dossiers sur NFS, SMB ou FUSE
+  laissés de côté (un serveur muet bloquerait l'assistant) ; `AuthorizedKeysFile` à un autre
+  endroit pas suivi. Relevé toutes les 15 min.
+- **Coût** : 0,3 ms et 76 Ko toutes les 15 min ; une série par fichier (une dizaine par machine).
+- **Menaces** : l'assistant root lit des dossiers qui appartiennent à des comptes sans
+  droits. Ouverture sûre (tube et fichier spécial refusés), et un lien vers autre chose qu'un
+  `authorized_keys` n'est pas lu. Pas de réseau pour ce service. Un agent compromis peut
+  mentir sur ses propres empreintes, pas sur celles des autres machines.
+- **Tests** : `TestSecurite` (lien, tube, NFS, contenu changé), `TestFichiersSensibles`.
+
+## 347. Réglages risqués : SSH et bases de données ouvertes (retour du 25/12) **[À valider]**
+
+- **Changement** : l'assistant root lit `sshd_config` (et les fichiers inclus) et envoie trois
+  réponses : root peut-il entrer, mots de passe acceptés, mots de passe vides acceptés. Le
+  serveur y ajoute les bases de données (MySQL, PostgreSQL, Redis, MongoDB…) et l'API Docker
+  qui écoutent sur toutes les adresses.
+- **Montrés sur la page Cybersécurité, sans alerte** : c'est un état, pas un événement.
+  « C'est voulu » retire un point.
+- **Limites** : `sshd` n'est pas lancé, le fichier est lu ; ce qui suit `Match` n'est pas
+  regardé. Un port ouvert peut être fermé par le pare-feu : la page le dit.
+- **Coût** : compris dans celui du § 346 ; une série par machine.
+- **Menaces** : trois mots parmi une liste fixe sortent de la machine, rien d'autre.
+- **Tests** : `TestReglageSSHD`.
+
+## 348. Page « Cybersécurité » (retour du 25/12) **[À valider]**
+
+- **Changement** : une page dans le menu, pour les administrateurs :
+  - **Points à traiter**, le plus grave d'abord : alertes de sécurité, failles exploitées,
+    réglages risqués, avec quoi faire pour chacun ;
+  - « C'est voulu » cache un point, « Remettre » le remontre (audité) ;
+  - **Adresses les plus insistantes** sur 24 h, déjà bloquées ou non ;
+  - **Comptes, droits et fichiers sensibles** changés sur 7 jours ;
+  - protections pas encore activées.
+- **Coût** : rien hors ouverture ; 8 ms par ouverture sur la démonstration.
+- **Menaces** : administrateurs seulement ; lecture seule, sauf « C'est voulu » (jeton CSRF,
+  500 points au plus) ; tous les textes sont échappés.
+- **Tests** : `TestPageCyber` ; sept apparences, jour et nuit, 360 à 1400 px.
+
+## 349. Page d'une adresse IP (retour du 25/12) **[À valider]**
+
+- **Changement** : `/address?ip=…`, ouverte depuis Cybersécurité, la liste de blocage et
+  l'alerte SSH : pays, hébergeur, état dans la liste de blocage et bouton « Bloquer »,
+  connexions SSH réussies et ratées par machine, blocages par pare-feu, dernières requêtes HTTP
+  en erreur, lien vers les logs. Les adresses sont gardées 7 jours, comme avant.
+- **Coût** : 7 ms par ouverture sur la démonstration ; une recherche par heure dans la clé de la
+  table des flux (les autres adresses ne sont pas lues).
+- **Menaces** : administrateurs seulement ; adresse vérifiée avant toute lecture ; mêmes
+  contrôles que la liste de blocage (une adresse du parc ou la vôtre ne se bloque pas) ; retour
+  sur une page interne seulement.
+- **Tests** : `TestPageAdresse`, `TestEchecsSSH`.
