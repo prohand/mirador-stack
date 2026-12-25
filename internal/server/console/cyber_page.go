@@ -19,6 +19,7 @@ import (
 	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/geoip"
+	"mirador-stack/internal/server/portsinternet"
 )
 
 // Page « Cybersécurité » (SPEC § 348) : ce que mirador sait déjà de la
@@ -111,6 +112,7 @@ type donneesCyber struct {
 	NbRefus     int
 	ListeActive bool // liste de blocage activée
 	Chrono      donneesChrono
+	Internet    vueInternet
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -137,7 +139,10 @@ type pointAccepte struct {
 }
 
 // Partout : accepté pour toutes les machines (SPEC § 365).
-func (p pointAccepte) Partout() bool { return strings.HasPrefix(p.Cle, prefixePartout) }
+func (p pointAccepte) Partout() bool {
+	genre, _, _ := strings.Cut(p.Cle, "|")
+	return strings.HasSuffix(genre, "*")
+}
 
 func (c *Console) lireCyberAcceptes(ctx context.Context) []pointAccepte {
 	var l []pointAccepte
@@ -191,6 +196,10 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter(c.reglagesCyber(ctx, t)...)
 	droits, bases, ouverts := c.conteneursCyber(ctx, t)
 	ajouter(droits, bases, ouverts)
+	ajouter(c.portsInternetCyber(ctx)...)
+	ajouter(c.sudoCyber(ctx, t)...)
+	ajouter(c.supportCyber(ctx, t)...)
+	ajouter(c.redemarrageCyber(ctx, t), c.tlsCyber(ctx, t))
 	ajouter(c.inactifsCyber(ctx))
 	slices.SortStableFunc(d.Groupes, func(a, b groupeCyber) int { return cmp.Compare(rangCyber(a.Gravite), rangCyber(b.Gravite)) })
 	if d.NbPoints > 0 {
@@ -201,7 +210,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 
 type ongletCyber struct{ Cle, Nom string }
 
-var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"adresses", "Adresses"}, {"connexions", "Connexions"}, {"changements", "Changements"}, {"chronologie", "Chronologie"}}
+var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"adresses", "Adresses"}, {"connexions", "Connexions"}, {"internet", "Vu d'Internet"}, {"changements", "Changements"}, {"chronologie", "Chronologie"}}
 
 func (c *Console) pageCyber(q *req) {
 	ctx, t := q.r.Context(), q.t
@@ -234,6 +243,8 @@ func (c *Console) pageCyber(q *req) {
 		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
 			c.journal.Warn("cybersécurité : connexions ratées", "erreur", err)
 		}
+	case "internet":
+		d.Internet = c.vueInternet(q)
 	case "chronologie":
 		d.Chrono = c.chronoCyber(q)
 	case "changements":
@@ -361,6 +372,11 @@ func (c *Console) inactifsCyber(ctx context.Context) groupeCyber {
 	if c.opt.Malveillants != nil && !c.MalveillantsActif() {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|malveillants", Texte: "Adresses malveillantes connues", Lien: cheminFonctions, Voir: "Activer"})
 	}
+	if c.opt.PortsInternet != nil {
+		if l, err := portsinternet.Lire(ctx, c.db); err == nil && len(l) == 0 {
+			g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|internet", Texte: "Test des ports ouverts sur Internet", Lien: cheminInternet, Voir: "Activer"})
+		}
+	}
 	if !c.lireBlocage(ctx).Actif {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|blocage", Texte: "Liste de blocage des adresses insistantes", Lien: "/blocked-flows?vue=blocage", Voir: "Activer"})
 	}
@@ -448,6 +464,10 @@ func (l listeCalculee) bloque(ip string) bool {
 func (c *Console) postCyber(q *req) {
 	ctx, f := q.r.Context(), champs{q}
 	const vers = "/cybersecurity"
+	if a := f.texte("action"); a == "internet" || a == "tester" {
+		c.postInternet(q, a)
+		return
+	}
 	cle := f.texte("cle")
 	l := slices.DeleteFunc(c.lireCyberAcceptes(ctx), func(x pointAccepte) bool { return x.Cle == cle })
 	action, ok := "cyber_remis", "point remis dans la liste"

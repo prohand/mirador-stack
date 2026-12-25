@@ -45,6 +45,7 @@ import (
 	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/portsinternet"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
 	"mirador-stack/internal/server/trafic"
@@ -92,6 +93,8 @@ type Options struct {
 	// alertes sur les logs (SPEC § 354). Peuvent être nil.
 	Malveillants *malveillants.Liste
 	LogAlertes   *logalertes.Suivi
+	// PortsInternet : ports vus d'Internet (SPEC § 367) ; nil : pas de test.
+	PortsInternet *portsinternet.Suivi
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin

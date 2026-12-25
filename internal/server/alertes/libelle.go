@@ -29,6 +29,8 @@ var libellesRegles = map[string]string{
 	"DroitsAdminDonnes":                    "Droits d'administration donnés",
 	"SudoRefuse":                           "sudo refusé",
 	"FichierSensibleModifie":               "Fichier sensible modifié",
+	"TacheSystemeModifiee":                 "Tâche ou service modifié",
+	"PortInternetNouveau":                  "Nouveau port ouvert sur Internet",
 	"SuiteSuspecte":                        "Suite d'actions suspecte",
 	"SshHeureInhabituelle":                 "SSH à une heure inhabituelle",
 	"SortieSuspecte":                       "Connexion vers une adresse malveillante",

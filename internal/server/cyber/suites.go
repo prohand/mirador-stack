@@ -135,7 +135,7 @@ func Suites(ctx context.Context, db *sql.DB, t time.Time) ([]Suite, error) {
 // etapes : changements sensibles de la machine dans l'heure après l'entrée.
 func etapes(ctx context.Context, db *sql.DB, e Evenement) ([]string, error) {
 	rows, err := db.QueryContext(ctx, `SELECT texte FROM (
-		SELECT le, detail AS texte FROM changements WHERE machine = ?1 AND type IN ('compte', 'droits', 'fichier') AND le BETWEEN ?2 AND ?3
+		SELECT le, detail AS texte FROM changements WHERE machine = ?1 AND type IN ('compte', 'droits', 'fichier', 'tache') AND le BETWEEN ?2 AND ?3
 		UNION ALL
 		SELECT premiere, CASE type WHEN 'sortie' THEN 'Connexion vers une adresse malveillante : ' || adresse ELSE 'Journal de sécurité effacé' END
 			FROM cyber_evenements WHERE machine = ?1 AND type IN ('sortie', 'journal_vide') AND seau >= ?2 - 600 AND premiere BETWEEN ?2 AND ?3)

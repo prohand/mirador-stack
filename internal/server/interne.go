@@ -189,6 +189,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// Événements de sécurité, suites suspectes, alertes sur les logs (SPEC
 	// § 352 à 360).
 	s.ajoutsCyber(ctx, t, ajout)
+	s.ajoutsPortsInternet(ctx, t, ajout)
 
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)

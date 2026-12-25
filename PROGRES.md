@@ -4803,6 +4803,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Adresses : une phrase (total, hier, écart) à la place des barres sans jour ni chiffre.
 - Aucun coût ; seul le serveur est à mettre à jour.
 
+## Cybersécurité : cinq ajouts (SPEC § 366 à 370) **[À valider]**
+
+- Tâches et services ajoutés, ports vus d'Internet, sudo sans mot de passe, fin de support et
+  redémarrages, HTTPS trop ancien.
+- **Mesures** : assistant root 0,4 ms et 100 Ko toutes les 15 min ; test des ports 13 s au plus et 2 ms
+  de calcul par adresse et par jour ; page « À traiter » 8 ms, « Vu d'Internet » 6 ms.
+- À mettre à jour : serveur, puis agents (tâches et sudo) et collecteur (HTTPS des sondes qu'il fait).
+- À faire par l'utilisateur : écrire ses adresses publiques dans « Vu d'Internet ».
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

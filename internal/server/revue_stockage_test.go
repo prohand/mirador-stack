@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 
 	"mirador-stack/internal/server/config"
+	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/metriques"
 )
 
@@ -83,8 +85,17 @@ func TestRevueSanteStockage(t *testing.T) {
 	maintenant := time.Now()
 	for nom, series := range map[string]int{"mirador_ecritures_echec_total": 2, "mirador_ingestion_refus_503_total": 1,
 		"mirador_logs_blocs_abimes_total": 1, "mirador_logs_lignes_perdues_total": 1} {
-		ss, err := s.met.Lire(ctx, maintenant.Add(-time.Minute).UnixMilli(), maintenant.Add(time.Minute).UnixMilli(), lim,
-			labels.MustNewMatcher(labels.MatchEqual, "__name__", nom))
+		lire := func() ([]stockage.Serie, error) {
+			return s.met.Lire(ctx, maintenant.Add(-time.Minute).UnixMilli(), maintenant.Add(time.Minute).UnixMilli(), lim,
+				labels.MustNewMatcher(labels.MatchEqual, "__name__", nom))
+		}
+		ss, err := lire()
+		// La boucle de fond écrit au même moment : une série peut se voir avant
+		// ses points (écriture pas finie). On attend, 2 s au plus.
+		for i := 0; i < 200 && slices.ContainsFunc(ss, func(x stockage.Serie) bool { return len(x.Points) == 0 }); i++ {
+			time.Sleep(10 * time.Millisecond)
+			ss, err = lire()
+		}
 		if err != nil || len(ss) != series {
 			t.Fatalf("%s : %d séries (%d attendues), %v", nom, len(ss), series, err)
 		}

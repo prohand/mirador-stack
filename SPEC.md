@@ -23155,3 +23155,82 @@ toutes les autres entrées.
 - **Coût** : aucun, calcul sur les lignes déjà lues. **Menaces** : un conteneur au même nom et avec
   les mêmes droits, posé par un intrus, ne serait pas montré ici. Il faut déjà être root sur la
   machine pour le créer. Administrateurs seulement, écrit dans le journal d'audit.
+
+## 366. Tâches et services ajoutés (demande du 25/12) **[À valider]**
+
+- **Demande** : « On peut améliorer d'autres choses du côté cybersécurité ? », puis « Fais tout sauf
+  5 » (§ 366 à 370). Écarté par l'utilisateur : mises à jour automatiques activées ou non.
+- **Constat** : une tâche cron ou un service ajouté est un moyen courant de garder un accès ; rien ne
+  le montrait.
+- **Agent** : l'assistant root calcule aussi l'empreinte des tâches cron (`/etc/crontab`, `cron.d`,
+  `cron.daily`…, crontab de chaque compte), des unités et compléments posés dans
+  `/etc/systemd/system`, de `rc.local` et de `ld.so.preload`.
+- **Serveur** : « Tâche ou service ajouté / modifié / supprimé » dans Changements et la chronologie,
+  alerte `TacheSystemeModifiee` (information : un logiciel installé en pose parfois), et compte dans
+  une suite suspecte (§ 353). Premier relevé après la mise à jour : rien n'est signalé.
+- **Limites** : Linux ; 300 fichiers ; les liens (service déjà installé, seulement activé), les
+  services des comptes (`~/.config/systemd`) et ceux de `/lib` ne sont pas suivis ; dans les unités
+  écrites par snapd, les chiffres ne comptent pas (numéro de version, réécrit à chaque mise à jour).
+- **Rien à relancer** : l'assistant root se met à jour avec l'agent.
+- **Coût** : tout le relevé de sécurité (§ 346, 347, 366, 368) : 0,4 ms et 100 Ko, toutes les 15 min.
+  Une série par fichier (10 à 40 par machine).
+- **Menaces** : seules des empreintes et des chemins sortent. Dossiers de root, ouverture sûre comme au
+  § 346. Un agent volé peut mentir sur sa machine seulement ; 50 changements par tour au plus.
+- **Tests** : `TestTachesLancees`, `TestTachesSysteme`.
+
+## 367. Ports vus d'Internet (demande du 25/12) **[À valider]**
+
+- **Constat** : mirador sait qu'un port écoute, pas s'il est joignable de dehors (pare-feu, box).
+- **Onglet « Vu d'Internet »** : le serveur essaie une fois par jour de se connecter aux adresses
+  publiques données (16 au plus), sur 167 ports connus et ceux que les machines ont en écoute (300 au
+  plus). Chaque port ouvert : service habituel, depuis quand, « à fermer », « à protéger »,
+  « courant » ou « à vérifier ». « Tester maintenant » : une fois par minute au plus.
+- **À traiter** : services dangereux (bases de données, partages, bureau à distance…) en grave, pages
+  d'administration en attention. « C'est voulu » marche aussi ici.
+- **Alerte `PortInternetNouveau`** : port fermé au test d'avant, ouvert maintenant.
+- **Rien sans réglage** : aucune adresse au départ. Celles des machines sont proposées, jamais
+  ajoutées seules.
+- **Limites** : TCP seulement ; l'adresse du serveur mirador est refusée (vue de lui-même, elle ne
+  passe pas par son pare-feu) ; une adresse qui répond sur plus de la moitié des ports est ignorée
+  (filtre de l'hébergeur).
+- **Coût** : par adresse et par jour, 13 s environ si le pare-feu ne répond pas, 2 ms de calcul,
+  0,3 Mo de mémoire passagère, une vingtaine de Ko de réseau. Rien sur les agents. Résultats :
+  100 octets par port ouvert.
+- **Menaces** :
+  - serveur changé en outil pour examiner les autres : seules les adresses écrites par un
+    administrateur sont essayées, jamais celles annoncées par un agent ; réglage dans l'audit ;
+  - adresses privées et locales refusées à la saisie et à chaque connexion ;
+  - aucune donnée envoyée ni lue ; la réponse d'un service n'est jamais montrée ;
+  - les pare-feu visés voient ces essais : la page dit de ne pas bloquer le serveur.
+- **Tests** : `TestTour`, `TestConnecterRefuse`, `TestValider`, `TestCyberInternet`.
+
+## 368. sudo sans mot de passe (demande du 25/12) **[À valider]**
+
+- **Agent** : l'assistant root lit `sudoers` et les fichiers inclus (sans lancer sudo) : règles
+  `NOPASSWD` qui donnent root, et `!authenticate`.
+- **À traiter** : « sudo sans mot de passe » (toutes les commandes), avec « C'est voulu » et « C'est
+  voulu partout ». Quelques commandes seulement : pour information.
+- **Limites** : Linux ; les alias de commandes et de machines ne sont pas développés ; un compte limité
+  à un autre utilisateur que root n'est pas compté.
+- **Coût** : compris dans celui du § 366 ; une série par compte, 50 au plus.
+- **Menaces** : seuls le nom du compte et le nombre de commandes sortent, jamais les commandes.
+- **Tests** : `TestSudoSansMdp` (20 cas), `FuzzSudoSansMdp`.
+
+## 369. Fin de support et redémarrages sur la page Cybersécurité (demande du 25/12) **[À valider]**
+
+- **À traiter** : systèmes dont le support est fini (attention), bientôt fini (information, 90 jours),
+  et machines à redémarrer après une mise à jour. mirador le savait déjà, ailleurs.
+- **Coût** : trois lectures de plus à l'ouverture ; page en 8 ms sur la démonstration.
+- **Menaces** : aucune nouvelle. **Tests** : `TestCyberExpose`.
+
+## 370. HTTPS trop ancien (demande du 25/12) **[À valider]**
+
+- **Sondes HTTPS** : une fois par jour, une connexion de plus demande TLS 1.0 ou 1.1, abandonnés depuis
+  2021. Acceptée : le site est dans « À traiter », avec la ligne à changer pour nginx, Apache et
+  HAProxy.
+- **Sondes faites par un collecteur** : après la mise à jour du collecteur.
+- **Coût** : une poignée de main par site et par jour, une série par sonde HTTPS.
+- **Menaces** : rien n'est demandé au site, aucune donnée envoyée sur cette connexion ; les adresses
+  interdites aux sondes le restent. La page montre le nom du site, pas le chemin (il peut porter un
+  jeton).
+- **Tests** : `TestTLSAncien`.

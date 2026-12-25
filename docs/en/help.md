@@ -168,9 +168,16 @@ this page.
 <a id="unifi"></a>
 ## Cybersecurity
 
-- **Page**: menu › Cybersecurity (administrators), in six tabs. "To handle": most serious
+- **Page**: menu › Cybersecurity (administrators), in seven tabs. "To handle": most serious
   first, with what to do.
 - **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
+  "This is intended everywhere": the same item on all machines.
+- **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
+  (TCP). Do not block the address of the mirador server on these firewalls.
+- **Tasks and services**: cron, systemd services placed in `/etc`, `rc.local`, `ld.so.preload`.
+  Installed software sometimes adds one: alert for information.
+- **sudo without a password**: `NOPASSWD` rules. Only the account name is sent.
+- **Outdated HTTPS**: sites of your probes that still accept TLS 1.0 or 1.1, tested once a day.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
   `sudo`). The journal must be sent to mirador.
 - **Sensitive files**: authorized SSH keys, `sudoers`, SSH server settings. Only a fingerprint is

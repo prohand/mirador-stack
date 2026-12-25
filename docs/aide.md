@@ -170,9 +170,17 @@ section de cette page.
 <a id="unifi"></a>
 ## Cybersécurité
 
-- **Page** : menu › Cybersécurité (administrateurs), en six onglets. « À traiter » : le plus
+- **Page** : menu › Cybersécurité (administrateurs), en sept onglets. « À traiter » : le plus
   grave d'abord, avec quoi faire.
 - **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
+  « C'est voulu partout » : le même point sur toutes les machines.
+- **Vu d'Internet** : écrire vos adresses publiques ; le serveur essaie leurs ports une fois par
+  jour (TCP). Ne pas bloquer l'adresse du serveur mirador sur ces pare-feu.
+- **Tâches et services** : cron, services systemd posés dans `/etc`, `rc.local`, `ld.so.preload`.
+  Un logiciel installé en pose parfois : alerte pour information.
+- **sudo sans mot de passe** : règles `NOPASSWD`. Seul le nom du compte est envoyé.
+- **HTTPS trop ancien** : sites des sondes qui acceptent encore TLS 1.0 ou 1.1, testés une fois
+  par jour.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
   `sudo`). Il faut que le journal soit envoyé à mirador.
 - **Fichiers sensibles** : clés SSH autorisées, `sudoers`, réglages du serveur SSH. Seule une

@@ -107,7 +107,7 @@ func (d *Detecteur) corriger(ctx context.Context, maj map[string]string, oublier
 // plafond.
 func part(cle string) string {
 	famille, reste, _ := strings.Cut(cle, "|")
-	if famille != "pkg" && famille != "ct" && famille != "port" && famille != "fic" {
+	if famille != "pkg" && famille != "ct" && famille != "port" && famille != "fic" && famille != "tac" {
 		return ""
 	}
 	machine, _, _ := strings.Cut(reste, "|")
@@ -419,6 +419,8 @@ func Titre(typ string) string {
 		return "Droits"
 	case Fichier:
 		return "Fichier sensible"
+	case Tache:
+		return "Tâche ou service"
 	}
 	return typ
 }

@@ -464,6 +464,20 @@ func ReglesMirador() []Regle {
 			Description: "Clés SSH autorisées, droits sudo ou réglages du serveur SSH. Si ce n'est ni vous ni une mise à jour : " +
 				"comparer avec une sauvegarde, et retirer ce qui n'a rien à y faire.",
 			Note: "SPEC § 346"}),
+		m(Regle{Nom: "TacheSystemeModifiee", Groupe: "securite",
+			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="tache"}) == 1`,
+			Gravite: Info,
+			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Tâche cron, service systemd ou fichier lancé au démarrage. Un logiciel installé ou mis à jour en pose parfois. " +
+				"Si ce n'est ni vous ni une mise à jour : lire le fichier, un intrus s'en sert pour garder un accès.",
+			Note: "SPEC § 366"}),
+		m(Regle{Nom: "PortInternetNouveau", Groupe: "securite",
+			Expr:    `max by (adresse, port, service) (mirador_cyber_port_internet) == 1`,
+			Gravite: Avertissement,
+			Resume:  "Nouveau port joignable depuis Internet : {{ $labels.adresse }}, tcp/{{ $labels.port }} {{ $labels.service }}",
+			Description: "Le serveur mirador a pu s'y connecter, alors que ce port était fermé avant. " +
+				"Si ce n'est pas voulu : le fermer sur le pare-feu ou la box. Détail : page Cybersécurité, onglet Vu d'Internet.",
+			Note: "SPEC § 367"}),
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
 		// et les logs : une heure au plus).

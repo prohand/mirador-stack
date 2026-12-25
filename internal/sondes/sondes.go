@@ -214,6 +214,9 @@ type Resultat struct {
 	// réussi). Posé par Tourner ; sert à l'alerte SondeEnEchec (deux de
 	// suite, quel que soit le rythme de la sonde, SPEC § 244).
 	EchecsSuite int
+	// TLSAncien : le site accepte encore TLS 1.0 ou 1.1 (SPEC § 370) ; nil :
+	// pas essayé, ou sans réponse. Posé par Tourner, une fois par jour.
+	TLSAncien *bool
 }
 
 // Options : limites de l'exécutant (le serveur refuse les adresses locales).
@@ -658,6 +661,9 @@ func Valeurs(s Sonde, r Resultat) map[string]float64 {
 			v["mirador_sonde_certificat_alerte_jours"] = float64(s.Certificat)
 		}
 	}
+	if r.TLSAncien != nil {
+		v["mirador_sonde_tls_ancien"] = bool01(*r.TLSAncien)
+	}
 	return v
 }
 
@@ -700,6 +706,8 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 	attente := decalage(s.Nom, intervalle)
 	echecs := o.Suites.lire(s) // essais ratés de suite (alerte SondeEnEchec, SPEC § 244)
 	var derniereTrace time.Time
+	var tlsAncien *bool
+	var tlsLe time.Time
 	tracer := func() {
 		derniereTrace = time.Now()
 		go func() {
@@ -730,6 +738,13 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 			return
 		}
 		r := Essayer(ctx, s, o)
+		if r.OK && s.Type == HTTP && (tlsLe.IsZero() || time.Since(tlsLe) >= intervalleTLS) {
+			tlsLe = time.Now()
+			if v := accepteTLSAncien(ctx, s, o); v != nil {
+				tlsAncien = v
+			}
+		}
+		r.TLSAncien = tlsAncien
 		<-places
 		if !r.OK && ctx.Err() != nil {
 			return // essai coupé par l'arrêt : pas de faux échec (relecture du 21/11)

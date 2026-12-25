@@ -78,7 +78,7 @@ func classeChangement(typ string) string {
 		return "ok"
 	case changements.Droits, changements.Fichier:
 		return "attention"
-	case changements.Compte:
+	case changements.Compte, changements.Tache:
 		return "info"
 	}
 	return ""
