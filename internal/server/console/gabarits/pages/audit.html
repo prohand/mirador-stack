@@ -19,5 +19,5 @@
 </tbody></table></div>
 {{if $d.Suivant}}<p><a href="/audit?avant={{$d.Suivant}}&amp;{{$d.Requete}}">{{t "Plus anciennes →"}}</a></p>{{end}}
 {{else}}{{template "vide" (t "Aucune ligne pour ces filtres.")}}{{end}}
-<p class="bas-audit">{{if $d.Masquees}}{{$d.Masquees}} {{accord $d.Masquees "action(s) automatique(s) masquée(s)"}} {{t "(mirador, modèles détectés, agents)"}} · {{end}}<a href="/audit.csv?{{$d.Requete}}">{{t "Exporter en CSV"}}</a></p>
+<p class="bas-audit">{{if $d.Masquees}}{{$d.Masquees}} {{accord $d.Masquees "action(s) automatique(s) masquée(s)"}} {{t "(mirador, modèles détectés, agents)"}} · {{end}}<a href="/audit.csv?{{$d.Requete}}">{{t "Exporter en CSV"}}</a>{{if not .Admin}} · {{t "••• : réservé aux administrateurs"}}{{end}}</p>
 {{end}}

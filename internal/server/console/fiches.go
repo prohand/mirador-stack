@@ -284,7 +284,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 	// Derniers événements (7 jours) qui le citent.
 	// Filtre « Cite » appliqué dans les requêtes (relecture du 21/11 : on
 	// cherchait avant dans les 300 derniers événements du parc seulement).
-	periode := filtreEvenements{Debut: q.t.Add(-7 * 24 * time.Hour), Fin: q.t, SansAuto: true, Max: 15}
+	periode := filtreEvenements{Debut: q.t.Add(-7 * 24 * time.Hour), Fin: q.t, SansAuto: true, Max: 15, Admin: q.admin()}
 	cite := periode
 	cite.Cite = e.Nom
 	d.Evenements = c.journalEvenements(ctx, cite)

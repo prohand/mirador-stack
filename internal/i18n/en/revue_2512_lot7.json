@@ -1,0 +1,9 @@
+{
+  "%d dépendance(s) de ce %s suivent": "%d dependency link(s) of this %s will follow",
+  "(en cas de doublon, celles de « %s » sont gardées)": "(if duplicated, those of “%s” are kept)",
+  "Rythme d'évaluation de la règle (10s à 1h). Vide : 1 min.": "How often the rule is evaluated (10s to 1h). Empty: 1 min.",
+  "Dans l'unité du seuil : l'alerte ne se ferme qu'une fois la valeur revenue de cette marge de l'autre côté du seuil. Vide : sans marge.": "In the threshold's unit: the alert only closes once the value is back past the threshold by this margin. Empty: no margin.",
+  "Export arrêté par le temps : des lignes manquent. Réduire la période ou préciser la recherche.": "Export stopped by the time limit: lines are missing. Shorten the period or narrow the search.",
+  "Export limité à 10 000 lignes : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche.": "Export limited to 10,000 lines: older lines are missing. Shorten the period or narrow the search.",
+  "••• : réservé aux administrateurs": "•••: administrators only"
+}

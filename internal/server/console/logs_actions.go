@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/stockage/journaux"
 )
 
 // Page Logs (SPEC § 33) : mode direct, export, recherches enregistrées.
@@ -110,11 +111,12 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 		return out, err
 	}
 	loc := fuseau.Load()
+	jusquAuxVues := false // la plus ancienne ligne relue était déjà affichée
 	for _, l := range res.Lignes {
 		host := l.Champs["host"]
 		if vus != nil {
 			k := empreinteLigne(l.T, host, l.Msg)
-			if vus[k] {
+			if jusquAuxVues = vus[k]; jusquAuxVues {
 				continue
 			}
 			vus[k] = true
@@ -130,8 +132,11 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 	}
 	// Rafale : seules les directLignesMax plus récentes sont lues. On le dit
 	// (ligne d'avertissement en bas du lot) au lieu de sauter les autres
-	// sans rien dire.
-	if n := len(out.Lignes); n > 0 && (res.Tronque || len(res.Lignes) >= directLignesMax) {
+	// sans rien dire. Le flux relit à chaque passage les margeRetard
+	// dernières secondes : s'arrêter sur une ligne déjà affichée n'est pas
+	// une rafale, rien n'est perdu.
+	coupe := res.Tronque || len(res.Lignes) >= directLignesMax
+	if n := len(out.Lignes); n > 0 && coupe && (res.Arrete || !jusquAuxVues) {
 		out.Lignes = append(out.Lignes, ligneDirect{T: out.Lignes[n-1].T, Heure: out.Lignes[n-1].Heure, Host: "mirador", Origine: "mode direct",
 			Classe: "warn", Niveau: "warning", Msg: "Rafale : des lignes plus anciennes de ce lot ne sont pas affichées. Relancer la recherche pour tout voir."})
 	}
@@ -335,8 +340,8 @@ func (c *Console) logsExport(q *req) {
 			_, _ = w.Write([]byte(time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05") + " " + l.Champs["host"] + " " +
 				l.Champs["job"] + "/" + l.Champs["level"] + " " + strings.ReplaceAll(l.Msg, "\n", " ") + "\n"))
 		}
-		if res.TropLourd {
-			_, _ = w.Write([]byte("# " + q.T(texteExportCoupe) + "\n"))
+		if s := noteExport(res); s != "" {
+			_, _ = w.Write([]byte("# " + q.T(s) + "\n"))
 		}
 		return
 	}
@@ -351,14 +356,31 @@ func (c *Console) logsExport(q *req) {
 		_ = cw.Write([]string{time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05"), celluleCSV(l.Champs["host"]), celluleCSV(l.Champs["job"]),
 			celluleCSV(l.Champs["level"]), celluleCSV(o), celluleCSV(l.Msg)})
 	}
-	if res.TropLourd {
-		_ = cw.Write([]string{"", "", "", "", "", q.T(texteExportCoupe)})
+	if s := noteExport(res); s != "" {
+		_ = cw.Write([]string{"", "", "", "", "", q.T(s)})
 	}
 	cw.Flush()
 }
 
-// texteExportCoupe : dernière ligne d'un export coupé par sa taille.
-const texteExportCoupe = "Export coupé à 16 Mio : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche."
+// Dernière ligne d'un export incomplet : pourquoi des lignes manquent.
+const (
+	texteExportCoupe  = "Export coupé à 16 Mio : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche."
+	texteExportArrete = "Export arrêté par le temps : des lignes manquent. Réduire la période ou préciser la recherche."
+	texteExportLimite = "Export limité à 10 000 lignes : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche."
+)
+
+// noteExport : la note de fin d'un export incomplet ("" : tout y est).
+func noteExport(res journaux.Resultat) string {
+	switch {
+	case res.TropLourd:
+		return texteExportCoupe
+	case res.Arrete:
+		return texteExportArrete
+	case res.Tronque:
+		return texteExportLimite
+	}
+	return ""
+}
 
 // --- Recherches enregistrées -------------------------------------------------------------
 

@@ -206,7 +206,8 @@ func (c *Console) postModelePerso(q *req) {
 // renvoyé garde la saisie même en cas d'erreur (pour la réafficher).
 func lireFormulaireModele(v url.Values) (*modeles.Modele, error) {
 	g := func(k string) string { return strings.TrimSpace(v.Get(k)) }
-	m := &modeles.Modele{Version: 1, Nom: g("nom"), Titre: g("titre"), Description: g("description"), Detection: g("detection")}
+	m := &modeles.Modele{Version: 1, Nom: g("nom"), Titre: g("titre"), Description: g("description"), Detection: g("detection"),
+		Icone: g("icone")} // champ caché : pas de choix d'icône dans la page
 	m.Services = strings.FieldsFunc(v.Get("services"), func(r rune) bool {
 		return r == ',' || r == ' ' || r == '\n' || r == '\r' || r == '\t'
 	})
@@ -253,8 +254,19 @@ func lireFormulaireModele(v url.Values) (*modeles.Modele, error) {
 		if col("r_nom", i) == "" {
 			continue
 		}
-		m.Regles = append(m.Regles, modeles.RegleModele{Nom: col("r_nom", i), Gravite: col("r_gravite", i), Pour: col("r_pour", i),
-			Remplace: col("r_remplace", i), Expr: col("r_expr", i), Resume: col("r_resume", i), Description: col("r_description", i)})
+		// Tous les champs de RegleModele : un champ oublié ici serait effacé
+		// à chaque enregistrement, et perdu dans la copie d'un modèle livré.
+		r := modeles.RegleModele{Nom: col("r_nom", i), Gravite: col("r_gravite", i), Pour: col("r_pour", i),
+			Remplace: col("r_remplace", i), Expr: col("r_expr", i), Resume: col("r_resume", i), Description: col("r_description", i),
+			Intervalle: col("r_intervalle", i)}
+		if x := col("r_marge", i); x != "" {
+			r.MargeRetour = nombre(x, "règle "+r.Nom+", marge de retour")
+		}
+		var err error
+		if r.Etiquettes, err = lireEtiquettesSaisies(col("r_etiquettes", i)); err != nil {
+			errs = append(errs, err)
+		}
+		m.Regles = append(m.Regles, r)
 	}
 	if len(errs) > 0 {
 		return m, errors.Join(errs...)

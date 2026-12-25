@@ -114,6 +114,14 @@ func (c *Console) sitesMachines(ctx context.Context) map[string]string {
 	return out
 }
 
+// tuileDe : tuile qui compte une alerte (toute gravité inconnue : infos).
+func tuileDe(gravite string) string {
+	if gravite == alertes.Critique || gravite == alertes.Avertissement {
+		return gravite
+	}
+	return "info"
+}
+
 // graviteTuile : gravité d'une tuile (critical, warning, info), "" sinon.
 func graviteTuile(g string) string {
 	switch g {
@@ -154,11 +162,7 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 	if d.Gravite != "" {
 		garde := make([]resumeAlerte, 0, len(rs))
 		for _, r := range rs {
-			g := r.Gravite
-			if g != alertes.Critique && g != alertes.Avertissement {
-				g = "info"
-			}
-			if g == d.Gravite {
+			if tuileDe(r.Gravite) == d.Gravite {
 				garde = append(garde, r)
 			}
 		}

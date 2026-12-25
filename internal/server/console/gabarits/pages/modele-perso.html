@@ -3,7 +3,7 @@
 {{if not $d.Nouveau}}<p><a href="/templates/export/{{$m.Nom}}">{{t "Exporter en JSON"}}</a></p>{{end}}
 {{if $d.Depuis}}<p><small>{{tf "Copie de « %s » (règles suffixées « Perso »). Pas les deux modèles sur les mêmes machines : alertes en double." $d.Depuis}}</small></p>{{end}}
 <form method="post" action="/templates/custom" class="pile modele-perso">{{template "csrf" .CSRF}}
-<input type="hidden" name="action" value="enregistrer"><input type="hidden" name="depuis" value="{{$d.Depuis}}">
+<input type="hidden" name="action" value="enregistrer"><input type="hidden" name="depuis" value="{{$d.Depuis}}"><input type="hidden" name="icone" value="{{$m.Icone}}">
 {{if $d.Nouveau}}<input type="hidden" name="nouveau" value="oui">{{else}}<input type="hidden" name="nom" value="{{$m.Nom}}">{{end}}
 
 <section class="carte pile">
@@ -70,8 +70,12 @@
 <label>{{t "Nom"}} <input name="r_nom" value="{{if $r}}{{$r.Nom}}{{end}}" size="24" {{if .RO}}disabled{{end}}></label>
 <label>{{t "Gravité"}} <select name="r_gravite" {{if .RO}}disabled{{end}}>{{range .D.Gravites}}<option{{if and $r (eq $r.Gravite .)}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label>{{t "Pendant"}} <input name="r_pour" value="{{if $r}}{{$r.Pour}}{{end}}" size="5" placeholder="5m" {{if .RO}}disabled{{end}}></label>
+<label>{{t "Rythme"}} <input name="r_intervalle" value="{{if $r}}{{$r.Intervalle}}{{end}}" size="5" placeholder="1m" title="{{t "Rythme d'évaluation de la règle (10s à 1h). Vide : 1 min."}}" {{if .RO}}disabled{{end}}></label>
+<label>{{t "Marge de retour"}} <input name="r_marge" value="{{if $r}}{{if $r.MargeRetour}}{{seuil $r.MargeRetour}}{{end}}{{end}}" size="5" inputmode="decimal" title="{{t "Dans l'unité du seuil : l'alerte ne se ferme qu'une fois la valeur revenue de cette marge de l'autre côté du seuil. Vide : sans marge."}}" {{if .RO}}disabled{{end}}></label>
 <label>{{t "Remplace"}} <input name="r_remplace" value="{{if $r}}{{$r.Remplace}}{{end}}" size="20" {{if .RO}}disabled{{end}}></label></div>
 <label class="pile">{{t "Expression"}} <textarea name="r_expr" rows="2" cols="80" spellcheck="false" {{if .RO}}disabled{{end}}>{{if $r}}{{$r.Expr}}{{end}}</textarea></label>
 <label class="pile">{{t "Résumé"}} <input name="r_resume" value="{{if $r}}{{$r.Resume}}{{end}}" size="80" {{if .RO}}disabled{{end}}></label>
+<label class="pile">{{t "Étiquettes ajoutées (nom=valeur, une par ligne)"}} <textarea name="r_etiquettes" rows="1" cols="40" spellcheck="false" {{if .RO}}disabled{{end}}>{{if $r}}{{range $k, $v := $r.Etiquettes}}{{$k}}={{$v}}
+{{end}}{{end}}</textarea></label>
 <input type="hidden" name="r_description" value="{{if $r}}{{$r.Description}}{{end}}">
 </fieldset>{{end}}
