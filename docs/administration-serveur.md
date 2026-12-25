@@ -487,7 +487,8 @@ la nuit n'est pas redemandée (en cas d'échec, elle attend le bouton).
 
 La toute première version qui contient ce service (0.6.0) s'installe encore
 à la main (`docker pull` puis redémarrage). Ensuite, sur le VPS, dans le
-dossier du `docker-compose.yml` :
+dossier du `docker-compose.yml` (pas dans `/home`, `/root` ni `/tmp`, cachés
+au service : le script le refuse ; `/opt/mirador` par exemple) :
 
 1. Dans `docker-compose.yml`, service `mirador-server` : la ligne
    `image: ${MIRADOR_IMAGE}` et les deux volumes
@@ -541,6 +542,11 @@ le script), volontairement : ils pilotent un service root.
 En cas de souci : `journalctl -u mirador-maj-serveur` (déroulé complet) ;
 la base d'avant chaque mise à jour reste dans
 `/var/lib/mirador-maj-serveur/avant-VERSION-DATE/`.
+
+VPS redémarré pendant une mise à jour : elle est reprise au démarrage (la
+nouvelle version est gardée si elle démarre, sinon retour à l'ancienne).
+Service installé avant cette fonction : relancer `installer-maj-serveur.sh`
+une fois.
 
 Désactiver : `MIRADOR_MAJ_DEMANDE=non` dans `server.conf`, ou
 `systemctl disable --now mirador-maj-serveur.path`.
@@ -668,8 +674,9 @@ MSI notif-reglages - < notif.json
 
 **Heures calmes** (0.6.36) : de 22 h à 7 h par défaut, les avertissements
 et les infos partent **sans son** ; les critiques sonnent toujours. Rien
-n'est retardé. Réglages › Notifications › « Quand prévenir », ou dans le
-JSON : `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`
+n'est retardé. Sur ntfy, Gotify et Pushover, où la priorité décide du son,
+elle est baissée pendant ces heures (la fin d'une alerte critique aussi).
+Réglages › Notifications › « Quand prévenir », ou dans le JSON : `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`
 (heure du fuseau des messages). Revenir à une version plus ancienne du
 serveur : retirer d'abord cette clé (l'ancien serveur refuse un champ
 qu'il ne connaît pas).

@@ -365,8 +365,37 @@ func Entre(ctx context.Context, db *sql.DB, machine string, debut, fin time.Time
 // plus récents d'abord (max lignes). Une requête pour tout le parc (page
 // Conteneurs, SPEC § 141 : avant, une requête par machine).
 func ListerType(ctx context.Context, db *sql.DB, typ string, depuis time.Time, max int) ([]Changement, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, machine, le, type, detail FROM changements WHERE type = ? AND le >= ?
-		ORDER BY le DESC, id DESC LIMIT ?`, typ, depuis.Unix(), max)
+	return lister(ctx, db, Choix{Type: typ, Depuis: depuis, Max: max})
+}
+
+// Choix : filtre d'une liste de changements d'un type.
+type Choix struct {
+	Type        string
+	Machine     string // vide : toutes
+	DebutDetail string // vide : tous
+	Depuis      time.Time
+	Max         int
+}
+
+const ouChoix = ` FROM changements WHERE type = ?1 AND le >= ?2 AND (?3 = '' OR machine = ?3) AND substr(detail, 1, length(?4)) = ?4`
+
+func (f Choix) valeurs() []any { return []any{f.Type, f.Depuis.Unix(), f.Machine, f.DebutDetail} }
+
+// ListerChoix : les plus récents d'abord (Max lignes), et combien il y en a
+// en tout. Le compte n'est demandé que si la liste est pleine.
+func ListerChoix(ctx context.Context, db *sql.DB, f Choix) ([]Changement, int, error) {
+	l, err := lister(ctx, db, f)
+	if err != nil || len(l) < f.Max {
+		return l, len(l), err
+	}
+	n := len(l)
+	err = db.QueryRowContext(ctx, `SELECT count(*)`+ouChoix, f.valeurs()...).Scan(&n)
+	return l, n, err
+}
+
+func lister(ctx context.Context, db *sql.DB, f Choix) ([]Changement, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, machine, le, type, detail`+ouChoix+`
+		ORDER BY le DESC, id DESC LIMIT ?5`, append(f.valeurs(), f.Max)...)
 	if err != nil {
 		return nil, err
 	}

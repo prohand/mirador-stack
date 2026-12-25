@@ -318,6 +318,9 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   `mirador_check_http_code`… with the label `modele="…"`.
 - "Replaces": name of an imported rule that goes silent on the
   template's machines (avoids duplicate alerts).
+- "Recovery margin": in the threshold's unit; the alert only closes once the
+  value is back past the threshold by this margin (avoids flapping alerts).
+- "Pace": how often the rule is evaluated (empty: 1 min).
 
 <a id="heartbeat"></a>
 ## Notifications: heartbeat

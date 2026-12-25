@@ -5,8 +5,9 @@
 // de certificat (CSR) avec son battement ; le serveur fait la démarche ACME
 // (Let's Encrypt, défi DNS-01 chez deSEC : le jeton deSEC reste sur le
 // serveur, chiffré) puis met le certificat dans la configuration du
-// collecteur. Renouvellement automatique 30 jours avant l'échéance ;
-// « Renouveler maintenant » dans l'interface.
+// collecteur. Renouvellement automatique 30 jours avant l'échéance (au
+// dernier tiers de sa durée s'il est court) ; « Renouveler maintenant » dans
+// l'interface.
 package certsyslog
 
 import (
@@ -27,7 +28,9 @@ import (
 
 // Bornes et rythmes.
 const (
-	TailleMaxCSR      = 4 << 10
+	TailleMaxCSR = 4 << 10
+	// RenouvelerAvant : ou au dernier tiers de sa durée, pour un certificat
+	// plus court (voir aRenouveler).
 	RenouvelerAvant   = 30 * 24 * time.Hour
 	AttenteApresEchec = 6 * time.Hour
 )

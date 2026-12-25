@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/ipam"
 )
 
 // Aperçu avant de renommer ou de supprimer une machine (SPEC § 278) : ce
@@ -26,6 +27,9 @@ type ApercuMachine struct {
 	Sondes       int      // sondes rattachées à la machine
 	SondesDepuis int      // sondes faites depuis ce collecteur (bloquent la suppression)
 	Equipements  int      // équipements relevés par ce collecteur
+	Releves      int      // relevés de cet équipement réglés sur les collecteurs (SNMP, UniFi, syslog…)
+	Acceptes     int      // points de cybersécurité acceptés (« C'est voulu »)
+	Vagues       int      // vagues du déploiement en cours qui la visent par son nom
 	Maintenances int      // maintenances « machine:NOM »
 	Dependances  int      // dépendances où elle est parent ou enfant
 	SSHConnues   int      // adresses SSH « connues » propres à la machine
@@ -33,7 +37,7 @@ type ApercuMachine struct {
 	Exclusions   int      // règles d'où elle est exclue (« sauf pour »)
 	Invites      int      // VM et conteneurs exclus des alertes de sauvegarde
 	Applications []string // applications qui la contiennent
-	Reglages     int      // étiquettes, objectifs, couverture des sauvegardes
+	Reglages     int      // étiquettes, objectifs, couverture des sauvegardes, pare-feu, IPAM, dépendances entre conteneurs
 	Changements  int      // historique des changements
 	AnciensNoms  []string
 }
@@ -92,6 +96,20 @@ func Apercu(ctx context.Context, db *sql.DB, nom string) (ApercuMachine, error) 
 			a.Invites++
 		}
 	}
+	if a.Releves, err = compterReleves(ctx, db, nom); err != nil {
+		return a, err
+	}
+	d, err := LireDeploiement(ctx, db)
+	if err != nil {
+		return a, err
+	}
+	if d != nil && !d.Fini {
+		for _, v := range d.Vagues {
+			if v.Genre == "machine" && v.Valeur == nom {
+				a.Vagues++
+			}
+		}
+	}
 	return a, a.lireReglages(ctx, db, nom)
 }
 
@@ -142,6 +160,26 @@ func (a *ApercuMachine) lireReglages(ctx context.Context, db *sql.DB, nom string
 			compter(m, cle, prefixe)
 		}
 	}
+	var acceptes json.RawMessage
+	var pareFeu map[string]json.RawMessage
+	var voisins struct {
+		Exclus []string `json:"voisins_exclus"`
+	}
+	if err := errors.Join(lireReglageJSON(ctx, db, CleCyberAcceptes, &acceptes), lireReglageJSON(ctx, db, cleParefeu, &pareFeu),
+		lireReglageJSON(ctx, db, ipam.Cle, &voisins)); err != nil {
+		return err
+	}
+	a.Acceptes = compterAcceptes(string(acceptes), nom)
+	compter(pareFeu, nom, "")
+	if slices.Contains(voisins.Exclus, nom) {
+		a.Reglages++
+	}
+	var deps string // texte, pas du JSON
+	if err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleDepConteneurs).Scan(&deps); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	_, n := suivreDepConteneurs(deps, nom, "")
+	a.Reglages += n
 	return nil
 }
 

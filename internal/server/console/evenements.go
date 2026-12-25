@@ -185,6 +185,9 @@ type filtreEvenements struct {
 	// élément, « element= » de la page). Filtré aussi dans les requêtes,
 	// avant la limite (relecture du 21/11).
 	Cite string
+	// Admin : le contenu des actions réservées aux administrateurs est
+	// montré (audit_reserve.go). Faux par défaut : masqué.
+	Admin bool
 }
 
 func (f filtreEvenements) veut(e evenement) bool {
@@ -232,7 +235,11 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 		argsAlerte = append(argsAlerte, m, m, m)
 		sqlChgt += ` AND (detail LIKE ? ESCAPE '\' OR machine LIKE ? ESCAPE '\' OR type LIKE ? ESCAPE '\')`
 		argsChgt = append(argsChgt, m, m, m)
-		sqlAuditCite = ` AND (objet LIKE ? ESCAPE '\' OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\')`
+		objet := `objet LIKE ? ESCAPE '\'`
+		if !f.Admin {
+			objet = "(NOT " + condAuditReserve + " AND " + objet + ")"
+		}
+		sqlAuditCite = ` AND (` + objet + ` OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\')`
 		argsAuditCite = append(argsAuditCite, m, m, m)
 	}
 	// Alertes : début (passage en alerte) et fin.
@@ -351,6 +358,11 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 		}
 		sqlAudit += `)`
 	}
+	// Réglages automatiques écartés avant la limite : ils prenaient la place
+	// des réglages faits à la main.
+	if f.SansAuto {
+		sqlAudit += ` AND qui NOT IN ('mirador', 'auto')`
+	}
 	sqlAudit += sqlAuditCite
 	argsAudit = append(argsAudit, argsAuditCite...)
 	if rows, err := c.db.QueryContext(ctx, `SELECT le, qui, action, objet FROM audit WHERE le BETWEEN ? AND ?`+sqlAudit+` ORDER BY le DESC LIMIT ?`, // #nosec G202 -- morceaux SQL fixes, valeurs en paramètres
@@ -360,6 +372,11 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			var qui, action, objet string
 			if rows.Scan(&le, &qui, &action, &objet) != nil {
 				continue
+			}
+			if !f.Admin {
+				l := ligneAudit{Action: action, Objet: objet}
+				masquerLigneAudit(&l)
+				objet = l.Objet
 			}
 			machine := noms[strings.SplitN(objet, " ", 2)[0]]
 			phrase := phraseAuditEv(remplacerPortees(phraseAudit(action, objet), noms), action, remplacerPortees(objet, noms))
@@ -422,9 +439,13 @@ type donneesEvenements struct {
 	SansAuto      bool
 	Types         [][2]string // code, titre
 	Total         int
+	Coupe         bool   // liste coupée à maxEvenementsPage
 	Element       string // événements qui citent cet élément (fiches, § 68)
 	FiltreSur     filtreSur
 }
+
+// maxEvenementsPage : lignes montrées sur la page.
+const maxEvenementsPage = 500
 
 func (c *Console) pageEvenements(q *req) {
 	ctx := q.r.Context()
@@ -439,7 +460,7 @@ func (c *Console) pageEvenements(q *req) {
 	default:
 		d.Periode = "7j"
 	}
-	f := filtreEvenements{Debut: q.t.Add(-duree), Fin: q.t, Machine: d.Machine, SansAuto: d.SansAuto}
+	f := filtreEvenements{Debut: q.t.Add(-duree), Fin: q.t, Machine: d.Machine, SansAuto: d.SansAuto, Admin: q.admin(), Max: maxEvenementsPage + 1}
 	if d.Type != "" {
 		f.Types = map[string]bool{d.Type: true}
 		if d.Type == evAlerte {
@@ -453,6 +474,10 @@ func (c *Console) pageEvenements(q *req) {
 		d.Element = ""
 	}
 	evs := traduireEvenements(q.l, c.journalEvenements(ctx, f))
+	// Un événement demandé en plus : il dit que la liste est coupée.
+	if d.Coupe = len(evs) > maxEvenementsPage; d.Coupe {
+		evs = evs[:maxEvenementsPage]
+	}
 	d.Total = len(evs)
 	loc := fuseau.Load()
 	for _, e := range evs {
@@ -472,7 +497,7 @@ func (c *Console) pageEvenements(q *req) {
 		c.lectureIncomplete(rows.Err(), "pageEvenements")
 		_ = rows.Close()
 	}
-	for _, t := range []string{evAlerte, evSonde, evChangement, evMaintenance, evReglage, evSauvegarde, evNote} {
+	for _, t := range []string{evAlerte, evSonde, evPanne, evChangement, evMaintenance, evReglage, evSauvegarde, evNote} {
 		d.Types = append(d.Types, [2]string{t, titresEvenements[t][0]})
 	}
 	c.rendre(q, "evenements", "Événements", "alertes", d)

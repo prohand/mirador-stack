@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"io"
 	"log/slog"
 	"mirador-stack/internal/server/auth"
@@ -208,6 +209,24 @@ func (b *banc) code(secret string) string {
 	return c
 }
 
+// codeFaux : un code sûrement refusé. « 000000 » écrit en dur tombait juste
+// par hasard (3 fois sur un million, à chaque compte créé).
+func (b *banc) codeFaux(secret string) string {
+	bons := map[string]bool{}
+	for _, d := range []time.Duration{-30 * time.Second, 0, 30 * time.Second} {
+		c, err := auth.CodeTOTP(secret, b.h.maintenant().Add(d))
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		bons[c] = true
+	}
+	for i := 0; ; i++ {
+		if c := fmt.Sprintf("%06d", i); !bons[c] {
+			return c
+		}
+	}
+}
+
 // premierAdmin : parcours complet de création et de première connexion ;
 // renvoie le client connecté et le secret 2FA.
 func (b *banc) premierAdmin(nom, mdp string) (*http.Client, string) {
@@ -242,8 +261,8 @@ func (b *banc) premierAdmin(nom, mdp string) (*http.Client, string) {
 		t.Fatal("QR code absent")
 	}
 	csrf := trouver(t, reCSRF, corps)
-	if code, _, _ := b.post(c, "/login/2fa-setup", url.Values{"csrf": {csrf}, "code": {"000000"}}); code != http.StatusUnauthorized {
-		t.Fatalf("code faux accepté : %d", code)
+	if code, _, h := b.post(c, "/login/2fa-setup", url.Values{"csrf": {csrf}, "code": {b.codeFaux(secret)}}); code != http.StatusUnauthorized {
+		t.Fatalf("code faux accepté : %d %s", code, h.Get("Location"))
 	}
 	code, _, h = b.post(c, "/login/2fa-setup", url.Values{"csrf": {csrf}, "code": {b.code(secret)}})
 	// Première connexion d'un administrateur : l'assistant de premier

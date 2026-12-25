@@ -42,7 +42,9 @@ Le script :
 Options : `-Nom` (nom de la machine, par défaut le nom de l'ordinateur en
 minuscules), `-Site`, `-Environnement`, `-SansLogs`, `-SansMetriques`,
 `-Binaire FICHIER` (installer un fichier déjà téléchargé), `-Sha256
-EMPREINTE` (refuser un binaire d'une autre empreinte).
+EMPREINTE` (refuser un binaire d'une autre empreinte). Relancer le script
+garde les choix en place (`-AvecLogs`, `-AvecMetriques` pour revenir en
+arrière) et les réglages ajoutés à la main dans `agent.conf`.
 
 <a id="tls12"></a>
 ### Anciens Windows et TLS 1.3
@@ -112,6 +114,10 @@ redémarrage, trafic entrant.
 « Service automatique arrêté » ignore les services qui s'arrêtent d'eux-mêmes
 (mises à jour, `sppsvc`, `RemoteRegistry`, `BITS`…) ; les services différés
 ou à déclencheur ne sont pas contrôlés.
+
+Checks des autres modèles possibles sous Windows : HTTP(S), port TCP et DNS.
+Processus, ping, fichier et dossier ne sont pas envoyés à l'agent (la page
+des seuils de la machine le dit).
 
 ## Fichiers
 

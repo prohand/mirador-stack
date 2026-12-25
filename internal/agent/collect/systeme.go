@@ -153,19 +153,38 @@ func (m *Memoire) Collecter(b *metrics.Batch) error {
 type VMStat struct {
 	chemin string
 	lect   lecteur
+	oom    *CompteurOOM // conteneur : compteur à lui, pas celui de l'hôte
 }
 
 func NewVMStat(proc string) *VMStat { return &VMStat{chemin: filepath.Join(proc, "vmstat")} }
-func (v *VMStat) Nom() string       { return "vmstat" }
-func (v *VMStat) Lent() bool        { return false }
+
+// NewVMStatConteneur : agent dans un conteneur (LXC, Docker…) ; oom_kill y
+// est lu dans son cgroup (oom.go), étiquette origine="conteneur". Les pages
+// échangées avec le swap ne sont pas envoyées : ce sont celles de l'hôte
+// entier, l'alerte de swap sonnait sur l'hôte et sur tous ses conteneurs.
+func NewVMStatConteneur(proc, sys string) *VMStat {
+	v := NewVMStat(proc)
+	v.oom = NouveauCompteurOOM(proc, sys, true)
+	return v
+}
+func (v *VMStat) Nom() string { return "vmstat" }
+func (v *VMStat) Lent() bool  { return false }
 
 var clesVMStat = map[string]string{
 	"pswpin":   "node_vmstat_pswpin",
 	"pswpout":  "node_vmstat_pswpout",
-	"oom_kill": "node_vmstat_oom_kill",
+	"oom_kill": metriqueOOM,
 }
 
+const metriqueOOM = "node_vmstat_oom_kill"
+
 func (v *VMStat) Collecter(b *metrics.Batch) error {
+	if v.oom != nil {
+		if n, ok := v.oom.Lire(); ok {
+			b.Add(metriqueOOM, float64(n), metrics.L("origine", OrigineOOM))
+		}
+		return nil
+	}
 	data, err := v.lect.lire(v.chemin)
 	if err != nil {
 		return err

@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"path/filepath"
 	"strconv"
-	"sync"
 	"syscall"
 	"time"
 
@@ -192,9 +191,7 @@ type SystemesFichiers struct {
 	typesDistant *filtre // NFS, CIFS… : lus avec un délai maximal
 	statfs       statfsFunc
 	delaiDistant time.Duration
-
-	mu      sync.Mutex
-	bloques map[string]bool // montages distants dont le dernier statfs n'est pas revenu
+	lectures     lectureBornee[syscall.Statfs_t]
 }
 
 // NewSystemesFichiers crée le collecteur ; ignorer : montages retirés un
@@ -208,8 +205,7 @@ func NewSystemesFichiers(proc, exclMontages, exclTypes, typesDistant string, ign
 		exclTypes:    newFiltre(exclTypes),
 		typesDistant: newFiltre(typesDistant),
 		statfs:       syscall.Statfs,
-		delaiDistant: 5 * time.Second,
-		bloques:      make(map[string]bool),
+		delaiDistant: delaiDistant,
 	}
 }
 
@@ -227,7 +223,6 @@ func (s *SystemesFichiers) Collecter(b *metrics.Batch) error {
 			return err
 		}
 	}
-	var st syscall.Statfs_t
 	for len(data) > 0 {
 		var ligne []byte
 		ligne, data = ligneSuivante(data)
@@ -265,7 +260,11 @@ func (s *SystemesFichiers) Collecter(b *metrics.Batch) error {
 		if s.typesDistant.exclu(fstype) {
 			delai = s.delaiDistant
 		}
-		if !s.statfsAvecDelai(montage, &st, delai) {
+		st, ok := s.lectures.lire(montage, delai, func() (st syscall.Statfs_t, err error) {
+			err = s.statfs(montage, &st)
+			return st, err
+		})
+		if !ok {
 			continue // délai dépassé, droits insuffisants ou montage disparu
 		}
 		labels := [3]metrics.Label{
@@ -280,44 +279,6 @@ func (s *SystemesFichiers) Collecter(b *metrics.Batch) error {
 		b.Add("node_filesystem_files_free", float64(st.Ffree), labels[:]...)
 	}
 	return nil
-}
-
-// statfsAvecDelai appelle statfs dans une goroutine, avec un délai. Un serveur
-// NFS mort bloque statfs indéfiniment : on n'attend pas, et on ne relance pas
-// d'appel sur ce montage tant que le précédent n'est pas revenu.
-// delaiLocal : statfs d'un montage local (normalement immédiat).
-const delaiLocal = 2 * time.Second
-
-func (s *SystemesFichiers) statfsAvecDelai(montage string, st *syscall.Statfs_t, delai time.Duration) bool {
-	s.mu.Lock()
-	if s.bloques[montage] {
-		s.mu.Unlock()
-		return false
-	}
-	s.bloques[montage] = true
-	s.mu.Unlock()
-
-	fini := make(chan error, 1)
-	var local syscall.Statfs_t
-	go func() {
-		err := s.statfs(montage, &local)
-		s.mu.Lock()
-		delete(s.bloques, montage)
-		s.mu.Unlock()
-		fini <- err
-	}()
-	t := time.NewTimer(delai)
-	defer t.Stop()
-	select {
-	case err := <-fini:
-		if err != nil {
-			return false
-		}
-		*st = local
-		return true
-	case <-t.C:
-		return false
-	}
 }
 
 // decoderOctal remplace les séquences \ooo (ex. \040 = espace) de mountinfo.

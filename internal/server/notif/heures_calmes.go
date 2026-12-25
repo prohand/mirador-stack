@@ -74,11 +74,28 @@ func (r *Reglages) sansSonLaNuit(m *Message, t time.Time) {
 	if m == nil || !m.Son || m.Gravite == alertes.Critique || r.HeuresCalmes == nil {
 		return
 	}
-	loc, err := time.LoadLocation(r.Fuseau)
-	if err != nil {
-		loc = time.Local
-	}
-	if r.HeuresCalmes.Contient(t, loc) {
+	if r.HeuresCalmes.Contient(t, r.fuseauCalme()) {
 		m.Son = false
 	}
+}
+
+func (r *Reglages) fuseauCalme() *time.Location {
+	if loc, err := time.LoadLocation(r.Fuseau); err == nil {
+		return loc
+	}
+	return time.Local
+}
+
+// auCalme dit si ce message, envoyé à t, doit rester silencieux (revue du
+// 25/12). « Son » ne suffit pas : ntfy, Gotify et Pushover sonnent d'après la
+// priorité, tirée de la gravité, et un avertissement réveillait la nuit. La
+// priorité ne baisse que pendant les heures calmes : le jour, un
+// avertissement (« sans son » par défaut, réglage pensé pour Telegram) garde
+// la sienne. Les alertes critiques et leurs rappels sonnent toujours ; leur
+// fin, non.
+func (r *Reglages) auCalme(m *Message, t time.Time) bool {
+	if r.HeuresCalmes == nil || (m.Gravite == alertes.Critique && m.Type != TypeResolution) {
+		return false
+	}
+	return r.HeuresCalmes.Contient(t, r.fuseauCalme())
 }

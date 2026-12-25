@@ -81,7 +81,8 @@ type client struct {
 	cookie   string           // vmware_soap_session
 	connecte bool             // Login réussi : une session est ouverte sur l'hôte
 	svc      *service
-	vue      string // ContainerView créée (gardée avec la session)
+	vue      string            // ContainerView créée (gardée avec la session)
+	uuids    map[string]string // référence d'une VM → dernier uuid lu
 }
 
 // nouveauClient : TLS 1.2 au moins ; certificat épinglé si une empreinte

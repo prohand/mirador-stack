@@ -161,7 +161,8 @@ func reserve(nom string) bool {
 }
 
 // analyserLigne : « nom{a="x",b="y"} valeur [horodatage] [# exemplaire] ».
-// trop : plus de MaxLabels étiquettes (série à couper).
+// trop : plus de MaxLabels étiquettes, ou étiquettes que le serveur
+// refuserait (série à couper).
 func analyserLigne(s string, etq []metrics.Label) (nom string, _ []metrics.Label, trop bool, v float64, err error) {
 	i := strings.IndexAny(s, "{ \t")
 	if i <= 0 {
@@ -191,13 +192,14 @@ func analyserLigne(s string, etq []metrics.Label) (nom string, _ []metrics.Label
 // analyserEtiquettes lit « a="x",b="y"} » (accolade ouvrante déjà lue).
 func analyserEtiquettes(s string, etq []metrics.Label) ([]metrics.Label, string, bool, error) {
 	trop := false
+	var aRenommer [metrics.MaxLabels]bool // étiquettes au nom pris par le serveur
 	for {
 		s = strings.TrimLeft(s, " \t,")
 		if s == "" {
 			return nil, "", false, errors.New("étiquettes non fermées")
 		}
 		if s[0] == '}' {
-			return etq, s[1:], trop, nil
+			return etq, s[1:], renommer(etq, aRenommer[:]) || trop, nil
 		}
 		eg := strings.IndexByte(s, '=')
 		if eg <= 0 {
@@ -213,23 +215,57 @@ func analyserEtiquettes(s string, etq []metrics.Label) ([]metrics.Label, string,
 			return nil, "", false, err
 		}
 		s = s[1+n:]
-		switch {
-		case strings.HasPrefix(nom, "__"):
+		if strings.HasPrefix(nom, "__") {
 			continue // étiquettes internes : jamais reprises
-		case etiquettesServeur[nom]:
-			nom = "exported_" + nom
 		}
 		// Valeur nettoyée (UTF-8 valide, sans caractère de contrôle, 256
 		// octets au plus), comme pour UniFi et Leazone.
 		if val = metrics.Propre(val, 256); val == "" {
 			continue // étiquette vide = absente
 		}
-		if len(etq) >= metrics.MaxLabels || len(nom) > 200 {
+		// « : » : permis dans un nom de métrique, refusé par le serveur dans un
+		// nom d'étiquette.
+		if len(etq) >= metrics.MaxLabels || len(nom) > 200 || strings.Contains(nom, ":") {
 			trop = true // série coupée
 			continue
 		}
+		aRenommer[len(etq)] = etiquettesServeur[nom]
 		etq = append(etq, metrics.L(nom, val))
 	}
+}
+
+// renommer : « instance » devient « exported_instance ». Si l'exporteur
+// envoie déjà ce nom (passerelle, fédération), le préfixe est répété jusqu'à
+// un nom libre, comme Prometheus : deux étiquettes du même nom faisaient
+// refuser la série par le serveur, sans que le collecteur le compte (revue
+// du 25/12, n° 56). Vrai : série à couper (la même étiquette écrite deux
+// fois par l'exporteur, ou nom trop long).
+func renommer(etq []metrics.Label, aRenommer []bool) (couper bool) {
+	pris := func(nom string, sauf int) bool {
+		for i := range etq {
+			if i != sauf && etq[i].Name == nom {
+				return true
+			}
+		}
+		return false
+	}
+	for i := range etq {
+		if pris(etq[i].Name, i) {
+			return true
+		}
+	}
+	for i := range etq {
+		if !aRenommer[i] {
+			continue
+		}
+		nom := "exported_" + etq[i].Name
+		for pris(nom, i) {
+			nom = "exported_" + nom
+		}
+		etq[i].Name = nom
+		couper = couper || len(nom) > 200
+	}
+	return couper
 }
 
 // etiquettesServeur : posées par le collecteur ou le serveur (qui les

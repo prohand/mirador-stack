@@ -44,20 +44,20 @@ const (
 )
 
 func TestJournauxPBS(t *testing.T) {
-	gc := analyserJournalPBS([]byte(journalGC), "garbage_collection")
+	gc := analyserJournalPBS("garbage_collection", []byte(journalGC))
 	if len(gc.Resume) != 5 || gc.Resume[0] != (InfoTache{"Place libérée", "12.345 GiB"}) || gc.Resume[4].Valeur != "13.53" || len(gc.Erreurs) != 0 {
 		t.Errorf("nettoyage : %+v", gc)
 	}
-	v := analyserJournalPBS([]byte(journalVerif), "verificationjob")
+	v := analyserJournalPBS("verificationjob", []byte(journalVerif))
 	if len(v.Resume) != 2 || v.Resume[0].Valeur != "2" || v.Resume[1].Valeur != "2" || len(v.Erreurs) != 2 ||
 		!strings.Contains(v.Erreurs[0], "vm/101/2026-11-19") || !strings.HasPrefix(v.Erreurs[1], "verification failed") {
 		t.Errorf("vérification : %+v", v)
 	}
-	e := analyserJournalPBS([]byte(journalElague), "prunejob")
+	e := analyserJournalPBS("prunejob", []byte(journalElague))
 	if len(e.Resume) != 2 || e.Resume[0].Valeur != "2" || e.Resume[1].Valeur != "1" {
 		t.Errorf("élagage : %+v", e)
 	}
-	if d := analyserJournalPBS([]byte("n'importe quoi\n"), "syncjob"); len(d.Resume)+len(d.Erreurs) != 0 {
+	if d := analyserJournalPBS("syncjob", []byte("n'importe quoi\n")); len(d.Resume)+len(d.Erreurs) != 0 {
 		t.Errorf("journal inconnu : %+v", d)
 	}
 }

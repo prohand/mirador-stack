@@ -153,6 +153,7 @@ type diag struct {
 	u           *url.URL // adresse testée
 	proxyURL    *url.URL // proxy utilisé (nil : direct)
 	adresses    []string // adresses du nom (serveur ou proxy)
+	jointe      string   // celle qui a répondu à l'étape TCP
 	dateServeur time.Time
 	milieu      time.Time // heure locale au milieu de la requête
 	tlsVu       bool      // certificat déjà vérifié à l'étape TLS
@@ -284,6 +285,7 @@ func (d *diag) tcp() {
 		c, err := net.DialTimeout("tcp", net.JoinHostPort(a, p), d.o.Delai)
 		if err == nil {
 			_ = c.Close()
+			d.jointe = a
 			d.ajouter(Etape{Nom: "TCP", Etat: OK, Detail: net.JoinHostPort(a, p) + " répond" + duree(time.Since(debut))})
 			return
 		}
@@ -343,7 +345,7 @@ func (d *diag) tls(ctx context.Context) {
 	ctx, annuler := context.WithTimeout(ctx, d.o.Delai)
 	defer annuler()
 	debut := time.Now()
-	c, err := (&tls.Dialer{NetDialer: dialer, Config: cfg}).DialContext(ctx, "tcp", net.JoinHostPort(d.adresses[0], port(d.u)))
+	c, err := (&tls.Dialer{NetDialer: dialer, Config: cfg}).DialContext(ctx, "tcp", net.JoinHostPort(d.jointe, port(d.u)))
 	if err != nil {
 		d.ajouter(etapeErreurTLS(err, d.u.Hostname()))
 		return
@@ -488,6 +490,20 @@ func (d *diag) serveur(ctx context.Context) {
 	d.ajouter(etapeReponse(resp.StatusCode, premiereLigne(brut), duree(fin.Sub(debut))))
 }
 
+// textes503 : réponses 503 de mirador-server aux agents. Tout autre texte
+// (page d'erreur) vient du reverse proxy : mirador-server ne répond pas.
+var textes503 = []string{"base indisponible", "stockage indisponible", "configuration indisponible",
+	"serveur occupé", "serveur en cours d'arrêt", "trop de requêtes en cours", "téléchargement déjà en cours"}
+
+func deMirador(texte string) bool {
+	for _, t := range textes503 {
+		if strings.Contains(texte, t) {
+			return true
+		}
+	}
+	return false
+}
+
 // etapeReponse : lit la réponse du serveur à la demande authentifiée.
 func etapeReponse(code int, texte, temps string) Etape {
 	e := Etape{Nom: "Token"}
@@ -506,7 +522,7 @@ func etapeReponse(code int, texte, temps string) Etape {
 	case code == http.StatusTooManyRequests:
 		e.Etat, e.Detail = Attention, "le serveur limite cette adresse : « "+texte+" »"
 		e.Conseil = "attendre quelques minutes ; si cela dure, trop d'échecs viennent de cette adresse (autres agents mal réglés derrière le même NAT ?)"
-	case code == http.StatusServiceUnavailable && texte != "":
+	case code == http.StatusServiceUnavailable && deMirador(texte):
 		e.Etat, e.Detail = Attention, "serveur occupé ou en maintenance : « "+texte+" »"
 		e.Conseil = "réessayer dans une minute ; les données attendent dans le tampon"
 	case code == http.StatusNotFound || code == http.StatusMethodNotAllowed:

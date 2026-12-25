@@ -31,11 +31,15 @@ import (
 // une requête sur 24 h pour les petites courbes (gardée 2 min), une lecture
 // des changements par machine (7 jours).
 
-// exprConteneursProblemes : conteneurs non sains, ou arrêtés alors qu'ils
-// devraient redémarrer seuls (mêmes conditions que les règles
-// ConteneurNonSain et ConteneurArrete). Compteur du menu.
-const exprConteneursProblemes = `(count(node_docker_container_healthy == 0) or vector(0))` +
-	` + on () (count(node_docker_container_running{restart_policy=~"always|unless-stopped"} == 0) or vector(0))`
+// exprConteneursProblemes : compteur du menu. Mêmes conditions que la page
+// (conteneursDuParc) : test de santé en échec sur un conteneur en marche,
+// arrêté alors qu'il doit redémarrer seul, ou tué faute de mémoire. Un
+// conteneur compte une fois, même avec deux problèmes.
+const exprConteneursProblemes = `count(count by (instance, name) (` +
+	`(node_docker_container_healthy == 0 and on (instance, name) node_docker_container_running == 1)` +
+	` or node_docker_container_running{restart_policy=~"always|unless-stopped"} == 0` +
+	` or (node_docker_container_oom_killed == 1 and on (instance, name) node_docker_container_running)` +
+	`)) or vector(0)`
 
 // ligneConteneur : un conteneur d'une machine.
 type ligneConteneur struct {
@@ -134,8 +138,9 @@ func (l ligneConteneur) CacheFiltre(f string) bool {
 	return f != "" && !strings.Contains(" "+l.Filtres()+" ", " "+f+" ")
 }
 
-// SansTest : pas de test de santé (healthcheck) défini.
-func (l ligneConteneur) SansTest() bool { return l.Sante == "" }
+// SansTest : pas de test de santé (healthcheck) défini. Arrêté : on ne sait
+// pas, il n'est pas compté.
+func (l ligneConteneur) SansTest() bool { return l.Sante == "" && l.EnMarche }
 
 // Filtres : groupes de la ligne pour les filtres de la page (pb, arrete, sanstest).
 func (l ligneConteneur) Filtres() string {
@@ -275,7 +280,10 @@ func (c *Console) conteneursDuParc(ctx context.Context, t time.Time) []ligneCont
 		if s, ok := sortie[cle]; ok && !l.EnMarche {
 			l.CodeSortie = strconv.FormatFloat(s.Valeur, 'f', 0, 64)
 		}
-		if s, ok := sante[cle]; ok {
+		// Arrêté : son dernier test de santé ne dit plus rien. Les agents
+		// d'avant le 25/12 envoient encore « non sain » pour un conteneur
+		// arrêté exprès.
+		if s, ok := sante[cle]; ok && l.EnMarche {
 			if s.Valeur == 1 {
 				l.Sante, l.ClasseSante = "Sain", "ok"
 			} else {
@@ -389,7 +397,11 @@ func (c *Console) etincellesConteneurs(ctx context.Context, t time.Time) map[str
 	if c.lecteur != nil {
 		fin := t.Truncate(10 * time.Minute)
 		debut := fin.Add(-24 * time.Hour)
-		if courbes, _, err := c.lecteur.Plage(ctx, `100 * rate(node_docker_container_cpu_seconds_total[30m])`, debut, fin, 30*time.Minute); err == nil {
+		courbes, _, err := c.lecteur.Plage(ctx, `100 * rate(node_docker_container_cpu_seconds_total[30m])`, debut, fin, 30*time.Minute)
+		if lecturePassagere(ctx, err) {
+			return out // lecture non faite : pas gardée pour les autres (SPEC § 317)
+		}
+		if err == nil {
 			for _, cb := range courbes {
 				haut := 5.0
 				for _, v := range cb.V {

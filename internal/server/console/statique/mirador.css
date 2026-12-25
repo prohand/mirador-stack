@@ -818,6 +818,10 @@ details.bruyantes > summary h3 { margin: 0; }
   box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
 body.avec-plein-ecran::before { content: ""; position: fixed; inset: 0; z-index: 59; background: rgba(0, 0, 0, .45); }
 @media print { .outils-courbe { display: none; } }
+/* Ctrl+P : courbes en cours de chargement, puis l'impression s'ouvre (graphes.js). */
+.preparation-impression { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 70; margin: 0; max-width: calc(100vw - 32px); box-shadow: var(--relief-3); }
+.graphe.pas-chargee { min-height: 0; height: auto; font-style: italic; color: var(--doux); }
+@media print { .preparation-impression { display: none; } .carte:has(> [data-courbe]) { break-inside: avoid; } details.rangee > summary { break-after: avoid; } }
 /* Les plus gourmands (SPEC § 31). */
 .gourmands { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .gourmands td.nombre { white-space: nowrap; }
@@ -3593,6 +3597,10 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
   .carte { box-shadow: none; }
   .carte.plein-ecran { position: static; inset: auto; }
   body.avec-plein-ecran::before { display: none; }
+  /* Tableau de bord à 11 colonnes : titres sur deux lignes, jauges courtes, sinon la dernière colonne sort du papier (§ 389). */
+  .panneau-tableau tr > th, .panneau-tableau tr > th button { white-space: normal !important; vertical-align: bottom; }
+  .panneau-tableau tr > :is(th, td) { padding-inline: 4px !important; }
+  .panneau-tableau .mini-barre { min-width: 0; gap: 4px; white-space: nowrap; } .panneau-tableau .mini-barre i { min-width: 18px; }
   /* Tableaux : en entier, titres répétés en haut de chaque page. */
   .defile { overflow: visible !important; }
   table { width: 100%; }
@@ -3642,6 +3650,22 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
 }
 @media (min-width: 900px) and (max-width: 1279px) {
   .groupe-alertes .table-alertes th:nth-child(5) { width: 250px; }
+}
+/* Vue « Liste » sur tablette : la colonne État sortait du cadre (revue du
+   25/12). Cellules resserrées et longs mots coupés ; jusqu'à 1023 px, le
+   résumé passe sur sa propre ligne, sous l'alerte. */
+@media screen and (min-width: 641px) and (max-width: 1199px) {
+  main [data-alertes] > .defile > table > * > tr > :is(th, td) { padding-left: 7px; padding-right: 7px; }
+  [data-alertes] > .defile > table > tbody > tr > td:not(:first-child) { overflow-wrap: anywhere; }
+  [data-alertes] > .defile > table > tbody > tr > td:nth-child(2) { min-width: 96px; }
+  [data-alertes] > .defile > table > tbody > tr > td:last-child .pastille { max-width: 130px; white-space: normal; border-radius: 12px; margin: 1px 0; }
+}
+@media screen and (min-width: 641px) and (max-width: 1023px) {
+  [data-alertes] > .defile > table, [data-alertes] > .defile > table > :is(thead, tbody) { display: block; }
+  [data-alertes] > .defile > table > * > tr:not([hidden]) { display: grid; grid-template-columns: 118px minmax(0, 1.6fr) minmax(0, 1fr) 72px 108px; align-items: center; border-bottom: 1px solid var(--bord-doux); }
+  main [data-alertes] > .defile > table > * > tr > :is(th, td) { min-width: 0; border: 0; }
+  [data-alertes] > .defile > table > * > tr > :nth-child(4) { grid-area: 2 / 2 / 3 / 6; padding-top: 0; color: var(--doux); }
+  [data-alertes] > .defile > table > thead > tr > :nth-child(4) { display: none; }
 }
 /* Page d'une alerte (SPEC § 224.10) : actions sous le titre ; étiquettes
    brutes repliées ; frise d'une seule ligne pour une règle oui/non. */
@@ -5297,6 +5321,8 @@ details.autres-regles table thead { display: none; }
   .bloc-alertes table.table-alertes.en-cartes .courbe-alerte { max-width: 100%; }
   .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) .valeur-carte { flex-direction: column; align-items: flex-end; }
   .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(5) { padding-top: 6px; }
+  /* « prochain contrôle dans 12 s » : à la ligne, sinon la page déborde (Terminal, § 389). */
+  .bloc-alertes table.table-alertes.en-cartes .prochain-controle { white-space: normal; text-align: right; }
 }
 /* Historique et alertes passées : un seul bloc replié (SPEC § 269). */
 details.historique-alertes > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; }

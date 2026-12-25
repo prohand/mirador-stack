@@ -40,7 +40,9 @@ The script:
 Options: `-Nom` (machine name, default: computer name in lower case),
 `-Site`, `-Environnement`, `-SansLogs`, `-SansMetriques`, `-Binaire FILE`
 (install a file already downloaded), `-Sha256 HASH` (refuse a binary with
-another hash).
+another hash). Running the script again keeps the current choices
+(`-AvecLogs`, `-AvecMetriques` to undo them) and the settings added by hand
+in `agent.conf`.
 
 <a id="tls12"></a>
 ### Old Windows and TLS 1.3
@@ -107,6 +109,10 @@ reboot, incoming traffic.
 "Automatic service stopped" ignores services that stop on their own
 (update services, `sppsvc`, `RemoteRegistry`, `BITS`…); delayed and
 trigger-start services are not checked.
+
+Checks from other templates that work on Windows: HTTP(S), TCP port and DNS.
+Process, ping, file and folder checks are not sent to the agent (the
+machine's thresholds page says so).
 
 ## Files
 

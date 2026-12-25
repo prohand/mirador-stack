@@ -23521,3 +23521,114 @@ Deux relectures indépendantes des § 378 à 381, avant publication. Tout ce qui
 - **Tests** : `TestVolParSMTP`, `TestLignesMalDatees`, `TestLignesImitees`, `TestFausseSurveillance`,
   `TestEnvoisStalwart`, `TestPicGardeCourte`, `TestServeurLent`, `TestPieges`, `TestRapportsMalFaits`, `TestPlein`,
   `TestBoite`, `TestFauxChangements`, `TestReglesFaibles`, `TestDatesMail`.
+
+## 384. Revue de bugs du 25/12 : toute la stack (demande du 25/12) **[À valider]**
+
+Demande : chercher les bugs dans tout mirador (serveur, interface, agent, collecteur), les montrer, puis tout corriger.
+99 points trouvés (10 hauts, 42 moyens, 47 bas) et deux questions tranchées. Tout est corrigé. Les numéros (« n° ») sont
+ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et les commentaires. Détail : § 385 à 390.
+
+- **Méthode** : chaque correction a son test, vu en échec sans elle sauf exceptions (environnement impossible à simuler ici).
+- **Règle suivie** : en cas de doute, mirador se tait ou le dit ; il n'invente ni panne ni « tout va bien ».
+- **Aucune dépendance de plus**, aucun port de plus, aucune commande à distance, aucun garde-fou retiré.
+- **Pas essayé en vrai** : Windows et Hyper-V, FreeBSD et OPNsense, Proxmox et LXC, vCenter, iLO, vrais Telegram, ntfy,
+  Gotify, Pushover et serveur de mails ; Firefox, Safari, contraste élevé de Windows.
+- **Vu, pas corrigé** :
+  - la pastille du téléphone (notifications) compte encore les alertes mises de côté par une autre panne ;
+  - `node_load5` d'un LXC peut être celle de l'hôte ;
+  - le bloc Paquets parle toujours d'`apt`, même sur une machine `dnf` ;
+  - l'alerte « certificat syslog bientôt expiré » (14 jours) sonne sans arrêt avec un certificat de moins de 14 jours.
+
+## 385. Alertes et notifications (n° 2, 5, 11 à 17, 63 à 65) **[À valider]**
+
+- **Silence** : il reprend toutes les étiquettes qui disent de quoi parle l'alerte (sonde, tâche, boîte…). Avant, un
+  silence sur une sonde taisait toutes les sondes. Une adresse avec un secret n'y est jamais écrite telle quelle.
+- **File d'attente** : un message toujours refusé n'arrête plus les autres. Il est essayé de moins en moins souvent, puis
+  abandonné après 6 refus et une demi-heure au moins, **seulement si d'autres messages passent**. C'est noté dans
+  l'historique. Une panne générale ne fait rien perdre.
+- **Escalade** : si le canal de secours est en panne, elle l'attend, tant que l'alerte est ouverte et pas prise en charge.
+- **E-mail** : une adresse refusée ne prive plus les autres ; plus de double envoi si le serveur coupe après avoir accepté.
+- **Heures calmes** : ntfy, Gotify et Pushover sonnent d'après la priorité ; elle est baissée la nuit, sauf alerte critique.
+- **Événements de sécurité** : 17 règles se ferment quand l'événement est passé, même si la machine est éteinte. Règles
+  déjà en base : corrigées une seule fois ; un choix fait ensuite par l'utilisateur est respecté.
+- **Mises à jour de sécurité (72 h)** : l'attente continue quand **toute la machine** est éteinte, 24 h au plus. Un PC
+  éteint chaque nuit est enfin signalé ; un week-end éteint fait repartir le compte. L'alerte ne s'ouvre jamais pendant
+  le silence : il faut une mesure revenue. Vaut pour les règles qui attendent 12 h ou plus.
+- **Arrêt du serveur** : listes d'adresses malveillantes décochées pendant un téléchargement (n° 5), corrigé.
+- **Coût** : quelques nombres par message en attente (500 au plus) ; rien sur le disque.
+- **Menaces** : un canal qui refuse exprès ne peut ni bloquer la file, ni faire effacer des messages pendant une panne.
+
+## 386. Agent et collecteur (n° 3, 7, 9, 19, 20, 27 à 32, 53 à 57) **[À valider]**
+
+- **Partage réseau mort** : chaque check de fichier a son délai ; les autres continuent. Un vieux résultat n'est plus
+  renvoyé comme neuf.
+- **Manque de mémoire** : un LXC lit son propre compteur. Avant, un seul manque sur le Proxmox alertait tous ses LXC.
+  L'échange avec le disque (swap) de l'hôte n'est plus envoyé par les LXC : cette courbe s'arrête pour eux.
+- **FreeBSD** : la place disque est relue à chaque relevé (elle restait celle du démarrage).
+- **Conteneur arrêté** : son test de santé n'est plus envoyé. **SSH avec clé + code** : connexion signalée.
+- **Windows** : un check « fichier » ne fait plus refuser toute la configuration ; Hyper-V lu quelle que soit la langue ;
+  grand nombre de services lu. Un type de check impossible sur un système n'est plus envoyé à ce système.
+- **VMware** : deux VM au même UUID (réplique) sont vues toutes les deux ; la seconde a le numéro `uuid/vm-100`.
+- **Sondes** : 3 redirections comme prévu ; textes attendus repris tout de suite après une pause ; échéance du certificat
+  gardée. Un vieux switch reste en échec exprès, mais son certificat est lu.
+- **Coût** : rien de notable, voir `PROGRES.md`. **Menaces** : inchangées ; un partage mort bloque un travail au plus par check.
+
+## 387. Scripts et mises à jour (n° 4, 6, 8, 23 à 26, 33, 34, 58 à 62) **[À valider]**
+
+- **Relancer un script garde les réglages** `MIRADOR_…` posés à la main par root (Linux, FreeBSD, Windows, MSI). Pour
+  changer d'avis : `--avec-logs`, `--avec-metriques`, `-AvecLogs`, `-AvecMetriques`. Par GPO, enlever
+  `MIRADOR_JOURNAL=non` ne suffit plus : écrire `MIRADOR_JOURNAL=oui`.
+- **Mise à jour de l'agent** : la version en service n'est jamais supprimée ; un ancien échec s'efface après une réussite.
+- **Serveur coupé pendant sa mise à jour** : reprise au démarrage (`en-cours.json`), sans rien télécharger de plus.
+- **Dossier Compose** sous `/home`, `/root` ou `/tmp` : refusé avec un message ; avant, la mise à jour ne partait jamais.
+- **Sauvegardes Proxmox** : le début **et la fin** du journal sont lus ; rien n'est dit d'une VM dont la fin manque.
+- **Pare-feu** : IPv4 et IPv6 séparés, rejet final de firewalld reconnu.
+- **Trafic web** : plus de double compte avec Traefik ; plus de coupure au-delà de 60 journaux.
+- **Menaces** : garder un réglage posé par root va dans le sens de la sécurité (un refus local reste un refus).
+
+## 388. Serveur (n° 1, 10, 18, 35 à 38, 66 à 72) **[À valider]**
+
+- **Renommer ou supprimer une machine** : ses relevés par un collecteur, « C'est voulu », son pare-feu, ses dépendances
+  et ses déploiements suivent. Équipements déjà cassés : réparés au démarrage, une ligne d'audit le dit.
+- **Déploiement par vagues** : s'arrête si la machine d'essai a disparu.
+- **Connexions SSH ratées** : un essai compte une fois. Avant, un mot de passe refusé comptait souvent deux fois.
+- **Mesures détaillées** gardées 2 jours au moins ; plus de trou dans les courbes quand le plafond de taille est atteint.
+- **Liste de blocage** : un clic à la fois. Réglage illisible : rien n'est écrit, et les pare-feu gardent leurs adresses.
+- **Heure d'hiver** : plus de fausse alerte sur une tâche quotidienne. À l'heure d'été, une vraie panne est dite 1 h plus
+  tard, une nuit par an : le serveur ne sait pas si la machine est à l'heure locale ou en UTC.
+- **Certificat court** : renouvelé au dernier tiers de sa durée, plus chaque minute.
+- **GéoIP** : la base du mois est réessayée ; un téléchargement en cours n'écrit rien si la fonction est coupée.
+- **Anglais** : noms et ports ne sont plus modifiés (« 80,443 »).
+- **Coût** : connexions SSH récentes en mémoire, 1 Mo au plus, oubliées toutes les 5 min.
+- **Menaces** : plus de 4 000 connexions en même temps : les plus vieilles sont oubliées, un essai peut alors compter deux
+  fois ; jamais zéro. Le nom choisi par l'inconnu ne peut pas imiter une fermeture.
+
+## 389. Interface (n° 21, 22, 39 à 52, 73 à 99) **[À valider]**
+
+- **Actions** : « Acquitter les N » ne touche que ce qui est affiché ; renommer un site garde ses dépendances ; décocher
+  un webhook garde son adresse ; copier un modèle garde marges, rythmes et étiquettes, maintenant modifiables.
+- **Compteurs** : le menu et les pages donnent le même nombre. Un calcul interrompu n'est plus gardé pour les autres.
+- **Cybersécurité** : une lecture ratée est dite ; plus de « Rien à traiter » dans ce cas. Totaux exacts.
+- **Tableaux** : un appareil, une ligne. Au moindre doute, les lignes restent séparées.
+- **Schéma réseau** : deux appareils du même nom sont dessinés à part. Comme les mesures UniFi ne portent que le nom, leurs
+  débits ne sont alors pas montrés : les renommer.
+- **Incidents** : un incident long garde son numéro et ses notes, grâce à un petit réglage (`incidents.ancres`, 200 lignes
+  au plus, une écriture par jour et par incident suivi, à l'ouverture d'une page). Pas de changement de la base.
+- **Bande passante** : chaque heure est refaite à 1, 3, 8 et 24 h, pour les données arrivées en retard. Âges fixes : le coût
+  ne dépend pas du nombre de machines en retard.
+- **Impression** : Ctrl+P charge les courbes manquantes (3 à la fois, 20 s au plus), puis imprime en couleurs de jour. Le
+  menu « Imprimer » du navigateur ne peut pas attendre : le papier le dit à la place de la courbe.
+- **Saisie** : le rechargement automatique ne vide plus un champ ; la recherche garde les lettres tapées ; Échap annule un
+  déplacement.
+- **Menaces** : aucune nouvelle ; pas de script ni de style dans le HTML.
+
+## 390. Audit lu par un compte « lecture » (question du 25/12) **[À valider]**
+
+- **Avant** : l'audit montrait à tous des boîtes mail, des adresses IP et des comptes venus de pages réservées aux
+  administrateurs.
+- **Maintenant** : pour un compte « lecture », ces valeurs deviennent « ••• » dans l'audit, son export, la page Événements,
+  les fiches et les incidents. L'action, l'heure, l'auteur et les autres réglages restent.
+- **La recherche ne trahit rien** : pour ces actions, elle ne regarde que l'action et l'auteur.
+- **Annotations des courbes** : masquées pour tous, car leur calcul est partagé entre les comptes.
+- **La base n'est pas modifiée** ; l'administrateur voit tout dans l'audit.
+- **Coût** : quelques comparaisons de texte par ligne lue. **Tests** : `TestAuditMasquePourLecture`, `TestSansAdresses`.

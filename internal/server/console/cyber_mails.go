@@ -73,7 +73,7 @@ func (c *Console) habitudesSSH(ctx context.Context, t time.Time) (vus map[string
 	vus, recul = map[string]bool{}, map[string]int{}
 	rows, err := c.db.QueryContext(ctx, `SELECT machine, compte, min(jour) FROM ssh_habitudes GROUP BY machine, compte`)
 	if err != nil {
-		c.journal.Warn("cybersécurité : habitudes SSH", "erreur", err)
+		c.lectureRatee(ctx, "cybersécurité : habitudes SSH", err)
 		return vus, recul
 	}
 	defer rows.Close()
@@ -81,24 +81,20 @@ func (c *Console) habitudesSSH(ctx context.Context, t time.Time) (vus map[string
 		var m, compte string
 		var jour int
 		if err := rows.Scan(&m, &compte, &jour); err != nil {
-			c.journal.Warn("cybersécurité : habitudes SSH", "erreur", err)
+			c.lectureRatee(ctx, "cybersécurité : habitudes SSH", err)
 			break
 		}
 		vus[m+"\x00"+compte] = true
 		d := time.Date(jour/10000, time.Month(jour/100%100), jour%100, 0, 0, 0, 0, time.UTC)
 		recul[m] = max(recul[m], int(t.Sub(d)/(24*time.Hour)))
 	}
-	if err := rows.Err(); err != nil {
-		c.journal.Warn("cybersécurité : habitudes SSH", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : habitudes SSH", rows.Err())
 	return vus, recul
 }
 
 func (c *Console) lireDNSPublic(ctx context.Context) dnspublic.Resultats {
 	r, err := dnspublic.Lire(ctx, c.db)
-	if err != nil {
-		c.journal.Warn("DNS public", "erreur", err)
-	}
+	c.lectureRatee(ctx, "DNS public", err)
 	return r
 }
 
@@ -181,9 +177,7 @@ func (c *Console) hstsCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "info", Titre: "Sites qui n'imposent pas le HTTPS (HSTS)",
 		Aide: "Sans cet en-tête, un navigateur peut encore être dévié vers une copie en HTTP. À ajouter sur le serveur web, une fois sûr que tout le site marche en HTTPS : « Strict-Transport-Security: max-age=31536000 »."}
 	es, err := c.instant(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_hsts[`+fenetreSondes+`])) == 0`, t)
-	if err != nil {
-		c.journal.Warn("cybersécurité : HSTS", "erreur", err)
-	}
+	c.lectureRatee(ctx, "cybersécurité : HSTS", err)
 	for _, e := range es {
 		nom := e.Etiquettes.Get("sonde")
 		l := ligneCyber{Cle: coupeCle("hsts|" + nom), Objet: nom, Lien: "/probes/" + url.PathEscape(nom), Voir: "Voir la sonde"}
@@ -217,25 +211,19 @@ func (c *Console) vueMails(ctx context.Context) vueMails {
 		return v
 	}
 	ecrits, err := dnspublic.LireDomaines(ctx, c.db)
-	if err != nil {
-		c.journal.Warn("domaines", "erreur", err)
-	}
+	c.lectureRatee(ctx, "domaines", err)
 	v.Texte = strings.Join(ecrits, "\n")
 	r := c.lireDNSPublic(ctx)
 	v.Le, v.Muettes = r.Le, r.Muettes
 	tous, _, err := c.opt.DNSPublic.Domaines(ctx)
-	if err != nil {
-		c.journal.Warn("domaines", "erreur", err)
-	}
+	c.lectureRatee(ctx, "domaines", err)
 	for _, d := range tous {
 		x, connu := r.Domaines[d]
 		v.Domaines = append(v.Domaines, domaineMail{d, x, connu})
 		v.DuServeur = v.DuServeur || !slices.Contains(ecrits, d)
 	}
 	sondes, err := flotte.LireSondes(ctx, c.db)
-	if err != nil {
-		c.journal.Warn("domaines des sondes", "erreur", err)
-	}
+	c.lectureRatee(ctx, "domaines des sondes", err)
 	for _, s := range sondes {
 		u, err := url.Parse(s.Cible)
 		if err != nil || u.Host == "" {
@@ -270,6 +258,9 @@ func (c *Console) postDomaines(q *req) {
 	if err == nil {
 		c.opt.DNSPublic.Demander()
 		c.oublierCompteurCyber()
+	}
+	if err != nil {
+		garderCoches(q, "domaines", "propose")
 	}
 	ok := "domaines enregistrés : première vérification dans une minute environ"
 	if len(l) == 0 {

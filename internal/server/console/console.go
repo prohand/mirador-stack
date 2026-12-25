@@ -137,16 +137,18 @@ func (c *Console) TLS12Reglage() bool {
 
 // Console : l'interface en marche.
 type Console struct {
-	verrouCyber sync.Mutex     // « C'est voulu » : un clic à la fois
-	defis       defisConnexion // défis des connexions par passkey seule
-	opt         Options
-	db          *sql.DB
-	journal     *slog.Logger
-	sessions    *auth.Magasin
-	verrous     *auth.Verrous
-	securite    atomic.Pointer[Securite]
-	mux         *http.ServeMux
-	pages       *gabarits // français, prêts au démarrage
+	verrouCyber sync.Mutex // « C'est voulu » : un clic à la fois
+	// verrouBlocage : réglage de la liste de blocage, un clic à la fois.
+	verrouBlocage sync.Mutex
+	defis         defisConnexion // défis des connexions par passkey seule
+	opt           Options
+	db            *sql.DB
+	journal       *slog.Logger
+	sessions      *auth.Magasin
+	verrous       *auth.Verrous
+	securite      atomic.Pointer[Securite]
+	mux           *http.ServeMux
+	pages         *gabarits // français, prêts au démarrage
 	// pagesEN : gabarits anglais, préparés au premier besoin (SPEC § 159).
 	pagesEN        *gabarits
 	pagesENUneFois sync.Once
@@ -441,6 +443,15 @@ func (c *Console) lireNomsAnciens(ctx context.Context) {
 	if m, err := flotte.NomsAnciens(ctx, c.db); err == nil {
 		c.nomsAnciens.Store(&m)
 	}
+}
+
+// suivreNoms : machine renommée ou supprimée ; ce que la mémoire range par
+// nom est relu tout de suite (réglage de lecture du pare-feu, compteur de
+// la page Cybersécurité).
+func (c *Console) suivreNoms(ctx context.Context) {
+	c.lireNomsAnciens(ctx)
+	c.chargerPareFeu(ctx)
+	c.oublierCompteurCyber()
 }
 
 // anciensNoms : table en service (jamais nil).
@@ -851,7 +862,9 @@ var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom",
 	// Notes libres d'une machine (SPEC § 248.1) : jamais perdues sur un refus.
 	"notes",
 	// « Jamais bloquées » (SPEC § 323) : une ligne fausse ne fait plus tout retaper.
-	"exclus"}
+	"exclus",
+	// Vu d'Internet : adresses à tester et domaines à vérifier (revue du 25/12).
+	"adresses", "domaines"}
 
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {

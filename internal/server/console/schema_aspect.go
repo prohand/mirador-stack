@@ -55,6 +55,32 @@ func (e *etatsAlertes) noterMuettes(ms []flotte.InfoMachine, t time.Time, releve
 	}
 }
 
+// gravite : gravité des alertes d'une machine. Un équipement dont le
+// collecteur est muet n'en a pas : son état est inconnu (SPEC § 255.5), ce
+// que disent pointMachine, etatMachine et pastilleMachine.
+func (e etatsAlertes) gravite(nom string) int {
+	if e.grises[nom] {
+		return 0
+	}
+	return e.machines[nom]
+}
+
+// etatMachine : état d'une machine dans les exports.
+func (e etatsAlertes) etatMachine(nom string) string {
+	if e.grises[nom] {
+		return "inconnu"
+	}
+	return etatGravite(e.machines[nom])
+}
+
+// pastilleMachine : pastille d'état d'une machine (volets).
+func (q *req) pastilleMachine(e etatsAlertes, nom string) (texte, classe string) {
+	if e.grises[nom] {
+		return q.T("inconnu") + " (" + q.T("collecteur muet") + ")", ""
+	}
+	return q.pastilleGravite(e.machines[nom])
+}
+
 // pointMachine : point d'état d'une machine (gris si son collecteur est
 // muet).
 func (e etatsAlertes) pointMachine(nom string) string {

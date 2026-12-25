@@ -340,7 +340,7 @@ func clientRDAP() *http.Client {
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSHandshakeTimeout: 10 * time.Second,
 			MaxIdleConns: 4, IdleConnTimeout: time.Minute},
 		CheckRedirect: func(r *http.Request, via []*http.Request) error {
-			if r.URL.Scheme != "https" || len(via) >= 3 {
+			if r.URL.Scheme != "https" || len(via) > 3 {
 				return errors.New("redirection refusée")
 			}
 			return nil

@@ -340,6 +340,9 @@ type filtreAudit struct {
 	Categorie, Qui, Periode, Recherche string
 	Auto, Sensibles                    bool
 	Avant                              int64
+	// Reserve : compte « lecture » ; la recherche ne regarde pas le contenu
+	// des actions réservées aux administrateurs (audit_reserve.go).
+	Reserve bool
 }
 
 var periodesAudit = map[string]time.Duration{"24h": 24 * time.Hour, "7j": 7 * 24 * time.Hour, "30j": 30 * 24 * time.Hour, "tout": 0}
@@ -405,7 +408,11 @@ func (f filtreAudit) condition(t time.Time, avecAuto bool) (string, []any) {
 		// « _ » et « % » échappés (pas supprimés) : « mode_admin » doit trouver
 		// l'action mode_admin.
 		r := "%" + echapperLike(f.Recherche) + "%"
-		cond = append(cond, `(objet LIKE ? ESCAPE '\' OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\' OR apres LIKE ? ESCAPE '\')`)
+		contenu := `(objet LIKE ? ESCAPE '\' OR apres LIKE ? ESCAPE '\')`
+		if f.Reserve {
+			contenu = "(NOT " + condAuditReserve + " AND " + contenu + ")"
+		}
+		cond = append(cond, "("+contenu+` OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\')`)
 		args = append(args, r, r, r, r)
 	}
 	if !f.Auto && !avecAuto {
@@ -420,6 +427,7 @@ func (f filtreAudit) condition(t time.Time, avecAuto bool) (string, []any) {
 
 func (c *Console) pageAudit(q *req) {
 	f := lireFiltreAudit(q.r.URL.Query())
+	f.Reserve = !q.admin()
 	d := donneesAudit{Categories: categoriesAudit, F: f, Requete: template.URL(f.requete())} // #nosec G203 -- url.Values.Encode
 	cond, args := f.condition(q.t, false)
 	ls, err := c.lireAuditID(q, cond, args, 200)
@@ -481,6 +489,7 @@ func libelleJourL(l i18n.Langue, t, maintenant time.Time) string {
 // csvAudit : la vue filtrée en CSV (10 000 lignes au plus).
 func (c *Console) csvAudit(q *req) {
 	f := lireFiltreAudit(q.r.URL.Query())
+	f.Reserve = !q.admin()
 	cond, args := f.condition(q.t, false)
 	ls, err := c.lireAuditID(q, cond, args, 10000)
 	if err != nil {

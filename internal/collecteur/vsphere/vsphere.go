@@ -32,6 +32,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"log/slog"
+	"math"
 	"net"
 	"strconv"
 	"strings"
@@ -52,6 +53,7 @@ const (
 // VM : une machine virtuelle lue.
 type VM struct {
 	ID, Nom, Systeme, Outils string
+	Ref                      string // référence de la VM (vm-12, ou 12 sur un ESXi seul)
 	Hote                     string // référence de l'hôte (host-12)
 	EnMarche, Modele         bool
 	Coeurs                   float64
@@ -146,12 +148,12 @@ func analyser(objets []objet) *Releve {
 		val := func(k string) string { return strings.TrimSpace(p[k].Val.Texte) }
 		switch o.Ref.Type {
 		case "VirtualMachine":
-			v := VM{ID: propre(val("config.uuid")), Nom: propre(val("name")), Hote: val("runtime.host"),
+			v := VM{ID: propre(val("config.uuid")), Ref: propre(o.Ref.Valeur), Nom: propre(val("name")), Hote: val("runtime.host"),
 				Modele: val("config.template") == "true", EnMarche: val("runtime.powerState") == "poweredOn",
 				Coeurs: nombre(val("summary.config.numCpu")), MemoireMax: nombre(val("summary.config.memorySizeMB")) * (1 << 20),
 				CPUMHz: nombre(val("summary.quickStats.overallCpuUsage")), CPUMaxMHz: nombre(val("summary.runtime.maxCpuUsage"))}
 			if v.ID == "" {
-				v.ID = propre(o.Ref.Valeur) // VM sans uuid (rare) : sa référence
+				v.ID = v.Ref // VM sans uuid (rare) : sa référence
 			}
 			if v.EnMarche {
 				v.Memoire = nombre(val("summary.quickStats.guestMemoryUsage")) * (1 << 20)
@@ -181,6 +183,65 @@ func analyser(objets []objet) *Releve {
 		}
 	}
 	return r
+}
+
+// retenirUUID : une VM dont l'hôte ne sait plus lire la configuration
+// (« inaccessible ») n'a plus d'uuid pendant ce temps. Son dernier uuid
+// connu est repris : elle garde son identifiant, et sa réplique ne prend pas
+// sa place. Seulement les VM du relevé : la mémoire ne grossit pas.
+func (r *Releve) retenirUUID(connus map[string]string) map[string]string {
+	suite := make(map[string]string, len(r.VMs))
+	for i := range r.VMs {
+		v := &r.VMs[i]
+		if v.Ref == "" {
+			continue
+		}
+		if ancien := connus[v.Ref]; v.ID == v.Ref && ancien != "" {
+			v.ID = ancien
+		}
+		if v.ID != v.Ref {
+			suite[v.Ref] = v.ID
+		}
+	}
+	return suite
+}
+
+// distinguer : un identifiant par VM. Une réplique Veeam a le même uuid que
+// sa VM d'origine : une seule des deux était gardée, parfois la réplique
+// éteinte (revue du 25/12, n° 30).
+//
+// La plus ancienne VM (plus petit numéro de référence) garde l'uuid seul :
+// c'est l'identifiant qu'elle a déjà dans l'historique, et la réplique est
+// créée après elle. Les autres : « uuid/référence ». Ni l'ordre de la liste,
+// ni l'état allumé ou éteint ne comptent : même résultat à chaque relevé et
+// après un redémarrage. Modèles (templates) à part : pas suivis.
+func (r *Releve) distinguer() {
+	premiere := map[string]string{} // uuid → référence qui le garde
+	for _, v := range r.VMs {
+		if ref, vu := premiere[v.ID]; !v.Modele && (!vu || avantRef(v.Ref, ref)) {
+			premiere[v.ID] = v.Ref
+		}
+	}
+	for i := range r.VMs {
+		if v := &r.VMs[i]; !v.Modele && v.Ref != premiere[v.ID] {
+			v.ID += "/" + v.Ref
+		}
+	}
+}
+
+// avantRef : « vm-9 » avant « vm-12 » (numéros croissants à la création).
+func avantRef(a, b string) bool {
+	numero := func(s string) uint64 {
+		n, err := strconv.ParseUint(s[strings.LastIndexByte(s, '-')+1:], 10, 64)
+		if err != nil {
+			return math.MaxUint64 // forme inconnue : après les autres
+		}
+		return n
+	}
+	if na, nb := numero(a), numero(b); na != nb {
+		return na < nb
+	}
+	return a < b
 }
 
 // Ajouter : séries d'un relevé.
@@ -283,6 +344,8 @@ func (c *client) Lire(ctx context.Context) (*Releve, error) {
 		return &Releve{Empreinte: c.epingle.Vue()}, err
 	}
 	r := analyser(objets)
+	c.uuids = r.retenirUUID(c.uuids)
+	r.distinguer()
 	r.Produit, r.API = c.svc.About.FullName, c.svc.About.APIType
 	r.Empreinte = c.epingle.Vue()
 	return r, nil

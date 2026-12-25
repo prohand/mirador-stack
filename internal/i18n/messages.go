@@ -303,19 +303,28 @@ func (m modele) appliquer(s string, profondeur int) (string, bool) {
 		return "", false
 	}
 	args := make([]any, 0, len(p))
-	for _, v := range p {
+	for i, v := range p {
 		if strings.HasPrefix(v, "\"") {
 			if u, err := strconv.Unquote(v); err == nil {
 				args = append(args, u)
 				continue
 			}
 		}
-		if m.types[len(args)] == 's' {
-			v = message(EN, v, profondeur+1)
+		switch m.types[i] {
+		case 'f':
+			v = Valeur(EN, v)
+		case 's':
+			// Seulement la valeur : la phrase anglaise est déjà écrite, et un
+			// nom ne change pas (n° 67 de la revue du 25/12).
+			if t := message(EN, v, profondeur+1); t != v {
+				v = t
+			} else {
+				v = valeurDeMessage(v, m.morceaux[i+1])
+			}
 		}
 		args = append(args, v)
 	}
-	return Valeur(EN, fmt.Sprintf(m.en, args...)), true
+	return fmt.Sprintf(m.en, args...), true
 }
 
 // debut : deux premières lettres (clé de rangement des modèles).

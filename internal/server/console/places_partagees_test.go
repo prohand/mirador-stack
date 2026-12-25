@@ -90,17 +90,20 @@ func TestListeBlocageLectureRatee(t *testing.T) {
 	b.c.opt.Flux = fluxbloques.NouveauFlux(e, e)
 	r := blocageDefaut()
 	r.Ajouts = []AjoutBlocage{{IP: "45.0.0.3", Jusqu: m.Add(time.Hour).Unix()}}
+	if err := b.c.ecrireBlocage(context.Background(), r, "test", "test", "", m); err != nil {
+		t.Fatal(err)
+	}
 	quittee, stop := context.WithCancel(context.Background())
 	stop()
-	if l, err := b.c.listeBlocage(quittee, r, m); err != nil || len(l.Publiees) != 1 {
+	if l, err := b.c.listeBlocage(quittee, m); err != nil || len(l.Publiees) != 1 {
 		t.Fatalf("page quittée : %v %v", l, err)
 	}
 	db.Close()
-	if l, err := b.c.listeBlocage(context.Background(), r, m.Add(time.Hour/2)); err != nil || len(l.Publiees) != 1 {
+	if l, err := b.c.listeBlocage(context.Background(), m.Add(time.Hour/2)); err != nil || len(l.Publiees) != 1 {
 		t.Errorf("base en erreur : %v %v, liste précédente attendue", l, err)
 	}
 	b.c.blocage.oublier() // réglages changés : la précédente ne vaut plus
-	if _, err := b.c.listeBlocage(context.Background(), r, m.Add(time.Hour/2)); err == nil {
+	if _, err := b.c.listeBlocage(context.Background(), m.Add(time.Hour/2)); err == nil {
 		t.Error("liste vide rendue sans erreur")
 	}
 }

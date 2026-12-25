@@ -23,7 +23,9 @@
 {{if $a.Invites}}<li>{{$a.Invites}} {{accord $a.Invites "VM ou conteneur(s) exclu(s) des alertes de sauvegarde"}}</li>{{end}}
 {{if $a.SSHConnues}}<li>{{$a.SSHConnues}} {{accord $a.SSHConnues "adresse(s) SSH connue(s)"}}</li>{{end}}
 {{if $a.Webhooks}}<li>{{$a.Webhooks}} {{accord $a.Webhooks "source(s) de webhook rattachée(s)"}}</li>{{end}}
-{{if $a.Reglages}}<li>{{$a.Reglages}} {{accord $a.Reglages "réglage(s) : étiquettes, objectifs de disponibilité, sauvegardes à surveiller"}}</li>{{end}}
+{{if $a.Reglages}}<li>{{$a.Reglages}} {{accord $a.Reglages "réglage(s) : étiquettes, objectifs de disponibilité, sauvegardes à surveiller, pare-feu, IPAM, dépendances entre conteneurs"}}</li>{{end}}
+{{if $a.Releves}}<li>{{$a.Releves}} {{accord $a.Releves "relevé(s) de cet équipement par un collecteur (SNMP, UniFi, syslog…)"}}</li>{{end}}
+{{if $a.Acceptes}}<li>{{$a.Acceptes}} {{accord $a.Acceptes "point(s) de cybersécurité accepté(s) (« C'est voulu »)"}}</li>{{end}}
 {{if not $d.Supprimer}}{{template "apercu-gardes" $d}}{{end}}</ul></section>
 {{if $d.Supprimer}}<section class="carte apercu-machine"><h2>{{t "Ce qui reste"}}</h2><ul>
 <li>{{t "Les alertes passées et le journal d'audit (qui a fait quoi)"}}</li>{{template "apercu-gardes" $d}}</ul></section>{{end}}
@@ -45,4 +47,5 @@
 {{if and $a.SondesDepuis (not $s)}}<li>{{$a.SondesDepuis}} {{accord $a.SondesDepuis "sonde(s) faite(s) depuis ce collecteur"}}</li>{{end}}
 {{if $a.Pings}}<li>{{$a.Pings}} {{accord $a.Pings "tâche(s) « ping »"}}{{if $s}}{{t " : "}}{{accord $a.Pings "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
 {{if $a.Equipements}}<li>{{$a.Equipements}} {{accord $a.Equipements "équipement(s) relevé(s) par ce collecteur"}}{{if $s}}{{t " : "}}{{accord $a.Equipements "gardé(s), mais plus relevé(s)"}}{{end}}</li>{{end}}
+{{if $a.Vagues}}<li>{{$a.Vagues}} {{accord $a.Vagues "vague(s) du déploiement en cours"}}{{if $s}}{{t " : "}}{{t "sans machine, elle met le déploiement en pause"}}{{end}}</li>{{end}}
 {{if $a.Applications}}<li>{{len $a.Applications}} {{accord (len $a.Applications) "application(s)"}}{{t " : "}}{{range $i, $x := $a.Applications}}{{if $i}}, {{end}}{{$x}}{{end}}{{if $s}} ({{t "la machine y reste écrite : à retirer"}}){{end}}</li>{{end}}{{end}}

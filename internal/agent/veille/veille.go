@@ -8,18 +8,16 @@
 //   - le même service qui sort de l'échec (actif, ou arrêté proprement) : le
 //     retour est vu aussi vite que la panne (SPEC § 127) ;
 //   - un processus tué faute de mémoire : compteur oom_kill de /proc/vmstat,
-//     relu toutes les 2 s (une lecture de fichier, ~20 µs).
+//     relu toutes les 2 s (une lecture de fichier, ~20 µs) ; dans un
+//     conteneur, compteur de son cgroup (collect.CompteurOOM).
 //
 // À chaque panne, Signaler est appelé : l'agent envoie ses métriques tout de
 // suite et prévient le serveur. Aucune commande n'est lancée.
 package veille
 
 import (
-	"bytes"
 	"context"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,12 +25,17 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
+	"mirador-stack/internal/agent/collect"
 	"mirador-stack/internal/protocole"
 )
 
 // Veilleur surveille les pannes.
 type Veilleur struct {
 	Proc string // /proc (remplacé dans les tests)
+	Sys  string // /sys (idem)
+	// Conteneur : l'agent tourne dans un conteneur ; les processus tués
+	// faute de mémoire sont les siens, pas ceux de l'hôte entier.
+	Conteneur bool
 	// Systemd : écouter systemd (collecteur systemd activé) ; Garder : services
 	// suivis (nil : tous les .service ; validation un par un sinon).
 	Systemd  bool
@@ -74,6 +77,9 @@ func (v *Veilleur) Tourner(ctx context.Context) {
 	if v.Proc == "" {
 		v.Proc = "/proc"
 	}
+	if v.Sys == "" {
+		v.Sys = "/sys"
+	}
 	if v.Systemd {
 		go v.ecouterSystemd(ctx)
 	}
@@ -85,50 +91,11 @@ func (v *Veilleur) Tourner(ctx context.Context) {
 
 // --- Manque de mémoire ------------------------------------------------------------------
 
-// lecteurOOM relit /proc/vmstat dans un tampon gardé (relecture perf du
-// 27/11 : c'est la boucle la plus fréquente de l'agent, toutes les 2 s ;
-// os.ReadFile + bufio.Scanner y faisaient ~20 Kio de déchets à chaque fois).
-type lecteurOOM struct {
-	chemin string
-	buf    []byte
-}
-
-func nouveauLecteurOOM(proc string) *lecteurOOM {
-	return &lecteurOOM{chemin: filepath.Join(proc, "vmstat"), buf: make([]byte, 0, 16<<10)}
-}
-
-func (l *lecteurOOM) lire() (uint64, bool) {
-	f, err := os.Open(l.chemin) // #nosec G304 -- /proc/vmstat (chemin figé, remplacé seulement dans les tests)
-	if err != nil {
-		return 0, false
-	}
-	defer f.Close()
-	b := l.buf[:0]
-	for len(b) < cap(b) {
-		n, err := f.Read(b[len(b):cap(b)])
-		b = b[:len(b)+n]
-		if err != nil {
-			break // io.EOF : fin du fichier
-		}
-	}
-	// « oom_kill N » en début de ligne (jamais la première ligne).
-	i := bytes.Index(b, []byte("\noom_kill "))
-	if i < 0 {
-		return 0, false
-	}
-	v := b[i+len("\noom_kill "):]
-	if j := bytes.IndexByte(v, '\n'); j >= 0 {
-		v = v[:j]
-	}
-	n, err := strconv.ParseUint(string(bytes.TrimSpace(v)), 10, 64)
-	return n, err == nil
-}
-
 func (v *Veilleur) surveillerOOM(ctx context.Context) {
-	lect := nouveauLecteurOOM(v.Proc)
-	avant, ok := lect.lire()
+	lect := collect.NouveauCompteurOOM(v.Proc, v.Sys, v.Conteneur)
+	avant, ok := lect.Lire()
 	if !ok {
-		return // noyau sans ce compteur (très ancien) : rien à surveiller
+		return // compteur absent (noyau très ancien, conteneur sans cgroup) : rien à surveiller
 	}
 	t := time.NewTicker(rythmeOOM)
 	defer t.Stop()
@@ -138,7 +105,7 @@ func (v *Veilleur) surveillerOOM(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		n, ok := lect.lire()
+		n, ok := lect.Lire()
 		if ok && n > avant {
 			texte := strconv.FormatUint(n-avant, 10) + " processus tué(s)"
 			v.Signaler(protocole.EvenementAgent{Type: protocole.EvenementOOM, Texte: texte, Le: time.Now().UnixMilli()})

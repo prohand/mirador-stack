@@ -1,0 +1,22 @@
+{
+  "Carte de gestion de %s : avertissement (%s)": "Management card of %s: warning (%s)",
+  "Carte de gestion de %s : état critique (%s)": "Management card of %s: critical state (%s)",
+  "%s : %s « %s » en panne ou critique": "%s: %s “%s” failed or critical",
+  "Carte de gestion de %s illisible": "Management card of %s unreadable",
+  "Port %s de %s à %s Mbit/s, plus lent que d'habitude": "Port %s of %s at %s Mbit/s, slower than usual",
+  "La vitesse négociée du port (ifHighSpeed, relevé SNMP) est plus basse que la plus haute des 7 derniers jours, port branché : câble abîmé, prise mal enfoncée, appareil retombé en 100 Mbit/s. Après 7 jours, la nouvelle vitesse devient l'habitude et l'alerte s'arrête. Que faire : changer le câble ou la prise ; le lien est en orange dans le schéma réseau (vue physique).": "The negotiated speed of the port (ifHighSpeed, SNMP reading) is lower than its highest speed in the last 7 days, while the port is plugged in: damaged cable, loose connector, or device that fell back to 100 Mbit/s. After 7 days, the new speed becomes the usual one and the alert stops. What to do: replace the cable or the connector; the link is shown in orange in the network diagram (physical view).",
+  "%s sur %s garde un instantané depuis %s": "%s on %s has kept a snapshot for %s",
+  "Un instantané (ESXi) ou point de contrôle (Hyper-V) n'est pas une sauvegarde : tant qu'il existe, chaque écriture de la VM va dans un fichier à part qui grossit sans fin et la ralentit ; il peut remplir la banque de données. Que faire : le supprimer (ou le fusionner) une fois le changement validé ; un point de contrôle de « récupération » laissé par un logiciel de sauvegarde se supprime aussi. Seuil : 7 jours.": "A snapshot (ESXi) or checkpoint (Hyper-V) is not a backup: as long as it exists, every write of the VM goes to a separate file that keeps growing and slows the VM down; it can fill the datastore. What to do: delete it (or merge it) once the change is confirmed; a “recovery” checkpoint left behind by backup software can be deleted too. Threshold: 7 days.",
+  "Pas de sauvegarde de %s depuis plus de 36 h sur %s (datastore %s)": "No backup of %s for more than 36 h on %s (datastore %s)",
+  "Serveur de sauvegarde %s (%s) illisible": "Backup server %s (%s) unreadable",
+  "Le collecteur n'arrive plus à lire l'API du serveur de sauvegarde : les travaux ne sont plus suivis (cause : page du collecteur, carte « Serveurs de sauvegarde »).": "The collector can no longer read the backup server's API: its jobs are no longer tracked (cause: collector page, “Backup servers” card).",
+  "Dépôt %s de %s presque plein (moins de 10 % libres)": "Repository %s of %s almost full (less than 10% free)",
+  "Place libre du dépôt (Veeam) ou du pool de stockage (Commvault), lue par l'API du serveur de sauvegarde. Plein, les prochaines sauvegardes échouent.": "Free space of the repository (Veeam) or storage pool (Commvault), read through the backup server's API. Once it is full, the next backups fail.",
+  "Dépôt %s de %s hors ligne": "Repository %s of %s offline",
+  "Le serveur de sauvegarde voit le dépôt (ou le pool) hors ligne : les sauvegardes qui y vont échouent.": "The backup server sees the repository (or pool) as offline: backups that go there fail.",
+  "Nouveau port joignable depuis Internet : %s, tcp/%s %s": "New port reachable from the Internet: %s, tcp/%s %s",
+  "Alerte reçue par le webhook entrant « %s » (source : %s). Elle se termine quand l'outil annonce la fin. Détail et derniers messages : Configuration › Intégrations.": "Alert received by the incoming webhook “%s” (source: %s). It ends when the tool reports the end. Details and latest messages: Configuration › Integrations.",
+  "Alerte reçue par le webhook entrant « %s ». Elle se termine quand l'outil annonce la fin. Détail et derniers messages : Configuration › Intégrations.": "Alert received by the incoming webhook “%s”. It ends when the tool reports the end. Details and latest messages: Configuration › Integrations.",
+  "Intégration %s en erreur ou sans nouvelles depuis 15 min": "Integration %s in error or silent for 15 min",
+  "Une source de données réglée ne répond plus (jeton refusé, adresse injoignable, rien reçu). Que faire : ouvrir Configuration › Intégrations, la carte dit la cause et où la régler.": "A configured data source no longer answers (token refused, address unreachable, nothing received). What to do: open Configuration › Integrations, the card gives the cause and where to fix it."
+}

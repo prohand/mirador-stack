@@ -4873,6 +4873,32 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : piège de 100 Ko dans la boîte des rapports : 47 Mo passagers au lieu de 3,5 Go ; base des rapports
   bornée à 200 Mo.
 
+## Revue de bugs de toute la stack (SPEC § 384 à 390) **[À valider]**
+
+- **Demande du 25/12** : chercher les bugs partout (serveur, interface, agent, collecteur), les montrer, puis tout corriger.
+- **99 points corrigés** (10 hauts, 42 moyens, 47 bas), avec leurs tests ; deux questions tranchées : audit masqué pour
+  un compte « lecture », PC éteint chaque nuit enfin signalé pour ses mises à jour de sécurité.
+- **À mettre à jour** : serveur, agents (Linux, Windows, FreeBSD) et collecteurs.
+- **À faire après la mise à jour** :
+  - VPS : relancer une fois `installer-maj-serveur.sh` (reprise après une coupure) ;
+  - « C'est voulu » : à recliquer pour les machines déjà renommées ;
+  - deux appareils UniFi du même nom : en renommer un, sinon leurs débits ne sont pas dessinés ;
+  - copies de modèles déjà faites : marges, rythmes et étiquettes à remplir, ou copie à refaire ;
+  - GPO : pour rallumer les logs, écrire `MIRADOR_JOURNAL=oui` (enlever la ligne ne suffit plus).
+- **Normal après la mise à jour** : la courbe du swap s'arrête pour les LXC ; une alerte « manque de mémoire » peut
+  sonner une fois ; les compteurs SSH montent environ deux fois moins vite (chaque essai compte une fois).
+- **Mesures, serveur** (1 500 machines, avant → après) :
+  - travail de fond : environ 17 % d'un cœur dans les deux cas (3 essais chacun, de 15,3 à 18,8 %) ; pages : mêmes temps, au bruit près ;
+  - bande passante : 0,14 s par heure recalculée, quatre passages, donc environ 0,6 s de CPU par heure ;
+  - connexions SSH récentes : 1 Mo au plus (estimé) ; binaire 46,6 → 46,9 Mo.
+- **Mesures, agent** : assistant root 0,3 ms, page de Traefik 1,2 ms, checks 3,4 → 3,5 ms par passage ; mémoire
+  inchangée ; binaire 10,15 → 10,22 Mo. Collecteur : 11,26 → 11,30 Mo.
+- **Contrôles** : 98 paquets avec détection des accès concurrents ; navigateur : environ 2 700 mesures (8 apparences, jour
+  et nuit, 390 à 1400 px), impression, anglais, contraste forcé. Deux débordements plus anciens trouvés et corrigés :
+  « prochain contrôle » (Terminal, téléphone) et le tableau « État du parc » imprimé.
+- **Pas essayé en vrai** : Windows, Hyper-V, FreeBSD, Proxmox, LXC, vCenter, iLO, vrais canaux de notification, Firefox,
+  Safari.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

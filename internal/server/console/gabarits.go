@@ -277,6 +277,7 @@ func init() {
 	} else {
 		fuseau.Store(time.UTC)
 	}
+	taches.Fuseau = Fuseau // échéances des tâches quotidiennes
 }
 
 func fonctionsFR() template.FuncMap {
@@ -395,10 +396,14 @@ func fonctionsFR() template.FuncMap {
 		// Sauvegardes Proxmox (SPEC § 89) : taille en octets (float), durée.
 		"tailleOctets": func(v float64) string { return tailleLisible(int64(v)) },
 		"pct":          func(v float64) string { return fmt.Sprintf("%.1f %%", v) },
-		"egal":         func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
-		"sub":          func(a, b int) int { return a - b },
-		"add":          func(a, b int) int { return a + b },
-		"seuil":        formatSeuil,
+		// decimale, decimaleSigne : « 5,2 », « +1,5 » (« 5.2 » en anglais) :
+		// un nombre à lire ; printf "%.1f" reste pour les places dans un dessin.
+		"decimale":      func(v float64) string { return virgule(fmt.Sprintf("%.1f", v)) },
+		"decimaleSigne": func(v float64) string { return virgule(fmt.Sprintf("%+.1f", v)) },
+		"egal":          func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
+		"sub":           func(a, b int) int { return a - b },
+		"add":           func(a, b int) int { return a + b },
+		"seuil":         formatSeuil,
 		// barres : texte sur plusieurs lignes → une ligne (« | » entre elles).
 		"barres": func(s string) string { return strings.ReplaceAll(s, "\n", " | ") },
 		// dict : paramètres nommés pour un morceau de gabarit (« clé », valeur…).
@@ -1179,7 +1184,11 @@ func (c *Console) remplirCompteurs(q *req, p *Page) {
 				break
 			}
 		}
-		p.NbAlertes, p.ClasseAlertes = compteurAlertes(as, perim.voit, prises)
+		raison := func(*alertes.Alerte) string { return "" }
+		if c.opt.Aiguilleur != nil {
+			raison = c.opt.Aiguilleur.RaisonSourdine
+		}
+		p.NbAlertes, p.ClasseAlertes = compteurAlertes(as, perim.voit, prises, raison)
 	}
 	if p.Limite {
 		return
@@ -1365,15 +1374,18 @@ var reAttrSensible = regexp.MustCompile(`(?i)(?:href|src|action|formaction|style
 // compteurAlertes : nombre d'alertes actives visibles et couleur du
 // compteur du menu, celle de la plus grave (SPEC § 208). Les alertes
 // prises en charge ne comptent pas (retour du 13/12, SPEC § 218) : comme
-// la page Alertes (« À traiter ») et la pastille des notifications push.
+// la page Alertes (« À traiter »).
+// Celles qui ne sont que la conséquence d'une autre (machine muette, parent
+// en panne) non plus : la page les range dans un bloc replié (raison : pourquoi
+// l'alerte est en sourdine, "" sinon).
 // Ce nombre sert aussi à la pastille de l'icône et au titre de l'onglet.
-func compteurAlertes(as []alertes.Alerte, voit func(string) bool, prises map[int64]infoPrise) (n int, classe string) {
+func compteurAlertes(as []alertes.Alerte, voit func(string) bool, prises map[int64]infoPrise, raison func(*alertes.Alerte) string) (n int, classe string) {
 	for i := range as {
 		a := &as[i]
 		if a.Etat != "active" || !voit(a.Machine()) {
 			continue
 		}
-		if _, prise := prises[a.ID]; prise {
+		if _, prise := prises[a.ID]; prise || sourdineMasque(raison(a)) {
 			continue
 		}
 		n++

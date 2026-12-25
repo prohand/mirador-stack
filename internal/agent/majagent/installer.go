@@ -162,7 +162,20 @@ func (i *Installateur) basculer(cible string) error {
 	return os.Rename(tmp, filepath.Join(i.Dossier, "current"))
 }
 
+// cible : nom du binaire visé par un lien du dossier (« current »,
+// « precedent »), vide si le lien est absent.
+func (i *Installateur) cible(lien string) string {
+	c, err := os.Readlink(filepath.Join(i.Dossier, lien))
+	if err != nil {
+		return ""
+	}
+	return filepath.Base(c)
+}
+
 // EnEssai renvoie la mise à jour en cours d'essai (nil s'il n'y en a pas).
+// Un essai qui ne concerne ni la version en service ni un retour vers la
+// précédente est oublié : le script d'installation a été relancé entre-temps
+// avec une autre version (bug n° 8 du 25/12).
 func (i *Installateur) EnEssai() (*Essai, error) {
 	var e Essai
 	brut, err := os.ReadFile(filepath.Join(i.Dossier, "essai.json")) // #nosec G304 -- dossier de l'agent
@@ -175,11 +188,17 @@ func (i *Installateur) EnEssai() (*Essai, error) {
 	if err := json.Unmarshal(brut, &e); err != nil {
 		return nil, err
 	}
+	if c := i.cible("current"); c != "" && c != e.Nouveau && c != e.Precedent {
+		_ = os.Remove(filepath.Join(i.Dossier, "essai.json"))
+		return nil, nil
+	}
 	return &e, nil
 }
 
 // Confirmer : le nouvel agent a réussi à joindre le serveur. L'essai est
-// terminé ; seuls la version actuelle et la précédente sont gardées.
+// terminé ; seuls la version actuelle et la précédente sont gardées. Un
+// échec noté avant est oublié : il restait affiché pour toujours dans
+// l'interface (bug n° 23 du 25/12).
 func (i *Installateur) Confirmer() error {
 	e, err := i.EnEssai()
 	if err != nil || e == nil {
@@ -187,6 +206,9 @@ func (i *Installateur) Confirmer() error {
 	}
 	if err := os.Remove(filepath.Join(i.Dossier, "essai.json")); err != nil {
 		return err
+	}
+	if i.cible("current") == e.Nouveau {
+		_ = os.Remove(filepath.Join(i.Dossier, "echec.json"))
 	}
 	i.nettoyer(e.Nouveau, e.Precedent)
 	return nil
@@ -205,6 +227,10 @@ func (i *Installateur) RetourArriere(raison string) error {
 	if !strings.HasPrefix(e.Precedent, ProduitCourant+"-") || strings.ContainsAny(e.Precedent, "/\\") {
 		return fmt.Errorf("nom de version précédente invalide %q", e.Precedent)
 	}
+	// Jamais de lien vers un binaire absent : l'agent ne démarrerait plus.
+	if _, err := os.Stat(filepath.Join(i.Dossier, e.Precedent)); err != nil {
+		return fmt.Errorf("version précédente introuvable : %w", err)
+	}
 	if err := i.basculer(e.Precedent); err != nil {
 		return err
 	}
@@ -213,7 +239,7 @@ func (i *Installateur) RetourArriere(raison string) error {
 	// réessaiera de noter l'échec (relecture du 21/11).
 	if err := i.ecrireJSON("echec.json", map[string]string{
 		"version": strings.TrimPrefix(e.Nouveau, ProduitCourant+"-"), "raison": raison,
-		"date": i.maintenant().UTC().Format(time.RFC3339),
+		"date": i.maintenant().UTC().Format(time.RFC3339), "en_service": e.Precedent,
 	}); err != nil {
 		return fmt.Errorf("%w : %v", ErrEchecNonNote, err)
 	}
@@ -225,11 +251,17 @@ func (i *Installateur) RetourArriere(raison string) error {
 var ErrEchecNonNote = errors.New("retour arrière fait, échec non noté")
 
 // DernierEchec : version et raison du dernier retour arrière (vides s'il n'y
-// en a pas). L'agent ne retente pas une version qui a déjà échoué.
+// en a pas). L'agent ne retente pas une version qui a déjà échoué. L'échec
+// ne compte plus si la version en service a changé depuis (script
+// d'installation relancé) ou si c'est justement elle.
 func (i *Installateur) DernierEchec() (version, raison string) {
 	var e map[string]string
 	brut, err := os.ReadFile(filepath.Join(i.Dossier, "echec.json")) // #nosec G304 -- dossier de l'agent
 	if err != nil || json.Unmarshal(brut, &e) != nil {
+		return "", ""
+	}
+	if c := i.cible("current"); c != "" &&
+		(c == ProduitCourant+"-"+e["version"] || e["en_service"] != "" && c != e["en_service"]) {
 		return "", ""
 	}
 	return e["version"], e["raison"]
@@ -275,14 +307,18 @@ func (i *Installateur) EffacerEchecAvant(t time.Time) bool {
 }
 
 // nettoyer supprime les anciens binaires, sauf ceux à garder (et leur
-// manifeste signé, dont l'assistant root a besoin : SPEC § 22.5).
+// manifeste signé, dont l'assistant root a besoin : SPEC § 22.5). La version
+// en service et la précédente (liens) ne sont jamais supprimées.
 func (i *Installateur) nettoyer(garder ...string) {
 	entrees, err := os.ReadDir(i.Dossier)
 	if err != nil {
 		return
 	}
 	ok := map[string]bool{}
-	for _, g := range garder {
+	for _, g := range append(garder, i.cible("current"), i.cible("precedent")) {
+		if g == "" {
+			continue
+		}
 		ok[g] = true
 		ok[g+suffixeManifeste] = true
 	}

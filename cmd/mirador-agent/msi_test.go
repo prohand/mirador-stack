@@ -69,8 +69,10 @@ func TestPreparerMSI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Journaux : le choix en place (non) est gardé, le fichier n'en dit rien
+	// (revue du 25/12, comme les scripts).
 	for _, l := range []string{"MIRADOR_NOM=pc-01\n", "MIRADOR_ENV=poste\n", "MIRADOR_SITE=siege\n", "MIRADOR_SERVEUR=https://mirador.exemple:8443\n",
-		"MIRADOR_CA=" + filepath.Join(conf, "ca.pem") + "\n", "MIRADOR_METRIQUES=non\n", "MIRADOR_JOURNAL=oui\n", "MIRADOR_PROXY=http://proxy.lan:3128\n"} {
+		"MIRADOR_CA=" + filepath.Join(conf, "ca.pem") + "\n", "MIRADOR_METRIQUES=non\n", "MIRADOR_JOURNAL=non\n", "MIRADOR_PROXY=http://proxy.lan:3128\n"} {
 		if !strings.Contains(plan.conf, l) {
 			t.Errorf("GPO : agent.conf sans %q :\n%s", l, plan.conf)
 		}

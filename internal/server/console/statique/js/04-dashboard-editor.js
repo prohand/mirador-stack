@@ -18,7 +18,7 @@ document.addEventListener("change", function (e) {
   var ed = document.querySelector("[data-editeur]");
   var form = document.getElementById("form-ordre");
   if (!ed || !form) { return; }
-  var glisse = null, type = "", bouge = false;
+  var glisse = null, type = "", bouge = false, depart = null;
   ed.addEventListener("dragstart", function (e) {
     var el = e.target.closest ? e.target.closest("[data-glisser]") : null;
     if (!el) { return; }
@@ -26,6 +26,7 @@ document.addEventListener("change", function (e) {
     glisse = type === "rangee" ? el.closest(".ed-rangee") : el;
     glisse.classList.add("glisse");
     bouge = false;
+    depart = { parent: glisse.parentNode, suivant: glisse.nextSibling, vide: null, zone: null };
     e.dataTransfer.effectAllowed = "move";
     try { e.dataTransfer.setData("text/plain", "mirador"); } catch (x) { /* rien */ }
   });
@@ -42,7 +43,7 @@ document.addEventListener("change", function (e) {
         bouge = true;
       } else if (!cible && glisse.parentNode !== zone) {
         var vide = zone.querySelector(".vide");
-        if (vide) { vide.remove(); }
+        if (vide) { retablirVide(); depart.vide = vide; depart.zone = zone; vide.remove(); }
         zone.appendChild(glisse);
         bouge = true;
       }
@@ -54,6 +55,19 @@ document.addEventListener("change", function (e) {
       bouge = true;
     }
   });
+  // « Rangée vide » enlevé au passage : remis si le panneau n'y reste pas.
+  function retablirVide() {
+    if (depart.vide && !depart.zone.querySelector("[data-glisser=panneau]:not(.glisse)")) { depart.zone.appendChild(depart.vide); }
+    depart.vide = null;
+  }
+  // Échap, ou lâché hors de la page : tout revient à sa place et rien n'est
+  // envoyé. Avant, l'ordre survolé était enregistré (revue du 25/12).
+  function annuler() {
+    if (!glisse) { return; }
+    glisse.classList.remove("glisse");
+    if (bouge) { depart.parent.insertBefore(glisse, depart.suivant); retablirVide(); }
+    glisse = null;
+  }
   function finir() {
     if (!glisse) { return; }
     glisse.classList.remove("glisse");
@@ -68,8 +82,10 @@ document.addEventListener("change", function (e) {
     form.elements.ordre.value = blocs.join("|");
     form.submit();
   }
-  ed.addEventListener("drop", function (e) { e.preventDefault(); finir(); });
-  ed.addEventListener("dragend", finir);
+  // Lâché à côté de l'éditeur mais dans la page : l'ordre affiché est gardé.
+  document.addEventListener("dragover", function (e) { if (glisse) { e.preventDefault(); } });
+  document.addEventListener("drop", function (e) { if (glisse) { e.preventDefault(); finir(); } });
+  ed.addEventListener("dragend", annuler); // après « drop » : plus rien à faire
 })();
 
 // Éditeur de panneau : vérification en direct des requêtes (erreur en
@@ -193,8 +209,8 @@ document.addEventListener("change", function (e) {
     var d = { metrique: q("metrique").value, calcul: q("calcul").value, combiner: q("combiner").value, par: q("par").value,
       filtre_etiquette: q("filtre_etiquette").value, filtre_valeur: q("filtre_valeur").value };
     if (q("filtres_tableau").checked) { d.filtres_tableau = "1"; }
+    var err = q("erreur");
     poster(base + "/build", d).then(function (r) {
-      var err = q("erreur");
       if (r.erreur) { err.textContent = r.erreur; err.hidden = false; return; }
       err.hidden = true;
       var zones = document.querySelectorAll("textarea[data-verifier]"), ta = null;
@@ -207,7 +223,11 @@ document.addEventListener("change", function (e) {
       if (u && r.unite !== undefined) { u.value = r.unite || ""; }
       verifier(ta);
       ta.focus();
-    }).catch(function () {});
+    }).catch(function () {
+      // Avant : rien ne se passait (revue du 25/12).
+      err.textContent = T("Requête pas générée (connexion ?) : réessayer, ou recharger la page.");
+      err.hidden = false;
+    });
   });
 })();
 

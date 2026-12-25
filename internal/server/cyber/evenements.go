@@ -118,7 +118,9 @@ func (e *Evenements) Noter(x Evenement) {
 	e.attente[k] = c
 }
 
-// Ecrire : vide la mémoire dans la base.
+// Ecrire : vide la mémoire dans la base (chaque minute, et une dernière fois
+// à l'arrêt du serveur). Écriture ratée : les événements reprennent leur
+// place, pour la fois suivante (revue du 25/12 ; avant, ils étaient perdus).
 func (e *Evenements) Ecrire(ctx context.Context, t time.Time) {
 	if e == nil {
 		return
@@ -134,7 +136,30 @@ func (e *Evenements) Ecrire(ctx context.Context, t time.Time) {
 		return
 	}
 	if err := e.ecrire(ctx, lot, t); err != nil {
-		e.Journal.Warn("événements de sécurité non écrits", "erreur", err)
+		e.remettre(lot)
+		e.Journal.Warn("événements de sécurité non écrits, gardés pour la prochaine fois", "erreur", err)
+	}
+}
+
+// remettre : lot pas écrit, joint à ce qui est arrivé depuis. Mêmes bornes que
+// Noter : une base longtemps en panne ne remplit pas la mémoire.
+func (e *Evenements) remettre(lot map[cleEvenement]compteEvenement) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.attente == nil {
+		e.attente = make(map[cleEvenement]compteEvenement, len(lot))
+	}
+	for k, c := range lot {
+		x, vu := e.attente[k]
+		switch {
+		case vu:
+			c.n += x.n
+			c.premiere, c.derniere = min(c.premiere, x.premiere), max(c.derniere, x.derniere)
+		case len(e.attente) >= maxAttente && Bruyants[k.typ] || len(e.attente) >= 2*maxAttente:
+			e.perdus++
+			continue
+		}
+		e.attente[k] = c
 	}
 }
 

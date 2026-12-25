@@ -12,6 +12,7 @@ package collect
 // que sous Windows (services) a ses propres noms : windows_service_*.
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -217,4 +218,35 @@ func hexa(s string) bool {
 		}
 	}
 	return true
+}
+
+// maxPagesServices : pages de la liste des services lues au plus (256 Kio
+// chacune, soit des dizaines de milliers de services).
+const maxPagesServices = 32
+
+// lirePages lit une liste rendue par morceaux : lire remplit le tampon à
+// partir de reprise (qu'il avance) et rend le nombre d'éléments reçus ;
+// encore : erreur qui veut dire « il en reste » ; traiter est appelé après
+// chaque morceau, avant que le tampon serve au suivant.
+//
+// Windows ne donne pas plus de 256 Kio de services à la fois. L'ancien code
+// agrandissait le tampon d'après pcbBytesNeeded, qui est ce qui RESTE et non
+// le total : au-delà d'environ 1 500 services, la liste n'arrivait jamais
+// (revue du 25/12).
+func lirePages(lire func(reprise *uint32) (nombre uint32, err error), encore error, traiter func(nombre uint32)) error {
+	var reprise uint32
+	for range maxPagesServices {
+		nombre, err := lire(&reprise)
+		if err != nil && !errors.Is(err, encore) {
+			return err
+		}
+		if err != nil && nombre == 0 {
+			return err // rien reçu alors qu'il en reste : ne pas tourner en rond
+		}
+		traiter(nombre)
+		if err == nil {
+			return nil
+		}
+	}
+	return nil // borne atteinte : ce qui est lu est gardé
 }

@@ -23,6 +23,7 @@
 <li><strong>{{tf "%d machine(s)" $i.Machines}}</strong> {{t "et leurs prochaines données passent sur le nouveau nom"}}</li>
 {{if $i.Jetons}}<li>{{tf "%d jeton(s) d'ajout pas encore utilisé(s) suivent" $i.Jetons}}</li>{{end}}
 {{if $i.Maintenances}}<li>{{tf "%d maintenance(s)" $i.Maintenances}} (<code>{{$l.Un}}:{{.Ancien}}</code>) {{t "suit"}}</li>{{end}}
+{{if $i.Dependances}}<li>{{tf "%d dépendance(s) de ce %s suivent" $i.Dependances (t $l.Un)}}{{if .Fusion}} {{tf "(en cas de doublon, celles de « %s » sont gardées)" .Nouveau}}{{end}}</li>{{end}}
 {{if $i.Comptes}}<li>{{tf "%d compte(s) limité(s) à ce %s suivent" $i.Comptes (t $l.Un)}}</li>{{end}}
 {{if $i.Exclusions}}<li>{{tf "%d règle(s) qui excluent ce %s suivent" $i.Exclusions (t $l.Un)}}</li>{{end}}
 {{if $i.Destinataires}}<li>{{tf "%d destinataire(s) des notifications suivent" $i.Destinataires}}</li>{{end}}

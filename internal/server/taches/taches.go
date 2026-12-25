@@ -112,6 +112,28 @@ type Etat struct {
 // CleAgent : clé d'une tâche lue par l'agent.
 func CleAgent(machine, source, nom string) string { return machine + "|" + source + "|" + nom }
 
+// Fuseau : fuseau de l'interface (réglé par le paquet console). Une tâche
+// quotidienne tourne à heure fixe : la nuit du passage à l'heure d'hiver, 25 h
+// séparent deux exécutions.
+var Fuseau = func() *time.Location { return time.UTC }
+
+// Attendue : fin attendue de l'exécution suivante. Jamais plus tôt que la
+// période : au passage à l'heure d'été, une tâche réglée sur l'heure locale
+// revient après 23 h, mais une machine en UTC après 24 h, et le serveur ne
+// sait pas laquelle c'est.
+func Attendue(base time.Time, periode time.Duration) time.Time {
+	fin := base.Add(periode)
+	if periode <= time.Hour { // toutes les heures : pas de trou cette nuit-là
+		return fin
+	}
+	// Une heure de plus : entre 2 h et 3 h, l'heure revient deux fois, la
+	// tâche peut avoir tourné à la seconde.
+	l := Fuseau()
+	_, avant := base.In(l).Zone()
+	_, apres := fin.Add(time.Hour).In(l).Zone()
+	return fin.Add(time.Duration(max(avant-apres, 0)) * time.Second)
+}
+
 // Echeance : date au-delà de laquelle la tâche est en retard (zéro : pas de
 // limite connue). Période réglée : dernière fin (ou suivi depuis) + période
 // + marge ; sinon (timer) prochaine exécution prévue + marge.
@@ -122,7 +144,7 @@ func Echeance(t Tache, r Releve) time.Time {
 		if base.IsZero() { // jamais vue : délai compté depuis le début du suivi
 			base = t.CreeLe
 		}
-		return base.Add(t.Periode + t.Marge)
+		return Attendue(base, t.Periode).Add(t.Marge)
 	case !r.Prochaine.IsZero():
 		return r.Prochaine.Add(t.Marge)
 	}

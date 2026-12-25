@@ -71,8 +71,7 @@ func TestBlocageHetrix(t *testing.T) {
 	}
 	publiees := func() string {
 		t.Helper()
-		r := b.c.lireBlocage(ctx)
-		l, err := b.c.listeBlocage(ctx, r, m)
+		l, err := b.c.listeBlocage(ctx, m)
 		if err != nil {
 			t.Fatal(err)
 		}

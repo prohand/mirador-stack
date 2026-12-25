@@ -46,6 +46,9 @@ Options : `--nom`, `--site`, `--env`, `--sans-logs`, `--sans-metriques`,
 [agents.md](agents.md#proxy)), `--binaire FICHIER` (installer un fichier
 déjà téléchargé), `--sha256 EMPREINTE` (refuser un binaire d'une autre
 empreinte), `--afficher-config`, `--desinstaller`, `--langue fr|en`.
+Relancer le script garde les choix en place (`--avec-logs`,
+`--avec-metriques` pour revenir en arrière) et les réglages ajoutés à la main
+dans `agent.conf`.
 
 ## Service
 
@@ -64,7 +67,7 @@ grep mirador-agent /var/log/messages | tail -30
 ## Ce qui est relevé
 
 Mêmes noms de métriques que sous Linux : tableaux de bord et règles servent
-aux deux. Tout est lu par `sysctl` et `getfsstat`, sans programme externe
+aux deux. Tout est lu par `sysctl`, `getfsstat` et `statfs`, sans programme externe
 ni droit root.
 
 | Métrique | Source |
@@ -74,7 +77,7 @@ ni droit root.
 | `node_boot_time_seconds`, `node_time_seconds` | `kern.boottime`, horloge |
 | `node_memory_MemTotal/MemFree/MemAvailable_bytes` | `hw.physmem`, pages libres ; disponible = libres + inactives + à nettoyer (*laundry*) |
 | `node_memory_SwapTotal/SwapFree_bytes` | `vm.swap_info` |
-| `node_filesystem_size/free/avail_bytes`, `files`, `files_free`, `readonly` | `getfsstat` (devfs, tmpfs, nullfs, procfs… ignorés) |
+| `node_filesystem_size/free/avail_bytes`, `files`, `files_free`, `readonly` | `getfsstat` (liste) et `statfs` (chiffres du moment) ; devfs, tmpfs, nullfs, procfs… ignorés |
 | `node_network_*` (octets, paquets, erreurs, pertes, état, vitesse) | `net.link.generic.ifdata` (boucle, pflog, pfsync, enc, epair, bridge, tap, tun ignorés) |
 | `node_uname_info{sysname="FreeBSD", release, version}` | `uname` |
 
@@ -84,7 +87,7 @@ des agents*, comme sous Linux.
 Pas (encore) sous FreeBSD : activité des disques, températures, SMART,
 ZFS (état des pools), pare-feu pf, services rc.d, paquets à mettre à jour,
 certificats, Docker, processus, ports ouverts, IPAM, relevé en direct,
-mises à jour automatiques.
+mises à jour automatiques, checks « processus » et « ping ».
 
 **Logs** : `/var/log/messages` (lisible par tous avec les réglages par
 défaut de FreeBSD), lu toutes les 2 s ; la rotation par `newsyslog` est

@@ -336,6 +336,9 @@ type donneesSeuils struct {
 	// de côté (au-delà de 50) et agent trop ancien pour les faire.
 	NbChecks, Ecartes int
 	SansChecks        bool
+	// Impossibles : titres des listes que le système de la machine (Windows,
+	// FreeBSD) ne permet pas de tester ; rien ne lui est envoyé.
+	Impossibles string
 }
 
 // seuilsMachine : machine et modèle de l'adresse ; le modèle doit être
@@ -374,6 +377,14 @@ func (c *Console) pageSeuilsMachine(q *req) {
 			d.NbChecks, d.Ecartes = modeles.NombreChecks(effs)
 		}
 		d.SansChecks = m.VuLe > 0 && !m.Checks() // agent déjà vu, trop ancien
+		impossibles := m.ChecksImpossibles()
+		var titres []string
+		for _, l := range mod.Listes {
+			if impossibles[l.Type] {
+				titres = append(titres, l.Titre)
+			}
+		}
+		d.Impossibles = strings.Join(titres, ", ")
 	}
 	c.rendre(q, "modele-machine", mod.Titre+" — "+m.Nom, "machines", d)
 }
@@ -772,14 +783,22 @@ func (c *Console) appliquerAuto(ctx context.Context, t time.Time) {
 // formatSeuil : valeur d'un paramètre pour un champ de formulaire.
 func formatSeuil(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
-// servicesParMachine : services vus par l'agent sur chaque machine (une
-// série node_systemd_unit_state par service chargé et suivi).
+// exprServicesActifs : services lancés au démarrage. L'agent n'envoie plus
+// node_systemd_unit_state{state="active"} depuis le 09/11 (série inutile aux
+// règles) : on lit les services surveillés qui tournent, et ceux qu'il a
+// détectés sans qu'ils soient encore surveillés.
+const exprServicesActifs = `(max by (instance, name) (node_systemd_unit_enabled_active{name=~".+\\.service"} == 1)` +
+	` or max by (instance, name) (label_replace(mirador_agent_detecte{genre="service", nom=~".+\\.service"}, "name", "$1", "nom", "(.+)")))`
+
+// servicesParMachine : services de chaque machine, pour en suggérer aux
+// modèles.
 func (c *Console) servicesParMachine(ctx context.Context, t time.Time) map[string]map[string]bool {
 	out := map[string]map[string]bool{}
-	// Services actifs seulement : les services « oneshot » du démarrage
-	// (dmesg, grub…, cloud-init) ne sont pas des services à attendre.
-	ech, err := c.instant(ctx, `max by (instance, name) (node_systemd_unit_state{state="active", name=~".+\\.service"} == 1)`, t)
+	// Les services « oneshot » du démarrage (dmesg, grub…, cloud-init) sont
+	// déjà écartés par l'agent. Tout le parc : souvent plus de 2 000 séries.
+	ech, err := c.instantParc(ctx, exprServicesActifs, t)
 	if err != nil {
+		c.journal.Warn("modèles : services des machines", "erreur", err)
 		return out
 	}
 	for _, e := range ech {

@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/netip"
@@ -133,11 +134,27 @@ func (r ReglageBlocage) valider() error {
 }
 
 func (c *Console) lireBlocage(ctx context.Context) ReglageBlocage {
-	r := blocageDefaut()
-	if ok, err := lireJSONReglage(ctx, c.db, cleBlocage, &r); ok && (err != nil || r.valider() != nil) {
+	r, err := c.lireBlocageSur(ctx)
+	noterLecture(ctx, err)
+	if err != nil {
 		return blocageDefaut()
 	}
 	return r
+}
+
+// lireBlocageSur : comme lireBlocage, mais une lecture ratée ou un réglage
+// illisible se voit. À utiliser avant d'écrire : sinon les réglages par défaut
+// remplaceraient toute la liste (adresses confirmées, protégées, jeton).
+func (c *Console) lireBlocageSur(ctx context.Context) (ReglageBlocage, error) {
+	r := blocageDefaut()
+	ok, err := lireJSONReglage(ctx, c.db, cleBlocage, &r)
+	if ok && err == nil {
+		err = r.valider()
+	}
+	if err != nil {
+		return r, fmt.Errorf("réglage de la liste de blocage illisible, rien n'est changé : %w", err)
+	}
+	return r, nil
 }
 
 func (c *Console) ecrireBlocage(ctx context.Context, r ReglageBlocage, qui, action, ip string, t time.Time) error {
@@ -226,7 +243,7 @@ func (k *cacheBlocage) oublier() {
 // calcul ne s'arrête pas avec la page qui l'a demandé, et une lecture ratée
 // n'est jamais gardée (SPEC § 317) : la liste précédente reste servie, sinon
 // une erreur est rendue (les pare-feu gardent alors leurs adresses).
-func (c *Console) listeBlocage(ctx context.Context, r ReglageBlocage, t time.Time) (listeCalculee, error) {
+func (c *Console) listeBlocage(ctx context.Context, t time.Time) (listeCalculee, error) {
 	c.blocage.mu.Lock()
 	defer c.blocage.mu.Unlock()
 	if t.Before(c.blocage.expire) {
@@ -234,7 +251,13 @@ func (c *Console) listeBlocage(ctx context.Context, r ReglageBlocage, t time.Tim
 	}
 	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer fin()
-	l, err := c.calculerBlocage(ctx, r, t)
+	// Relu ici : un clic a pu changer le réglage depuis la lecture de
+	// l'appelant, et la liste d'avant serait gardée 10 min.
+	r, err := c.lireBlocageSur(ctx)
+	var l listeCalculee
+	if err == nil {
+		l, err = c.calculerBlocage(ctx, r, t)
+	}
 	if err != nil {
 		c.journal.Warn("liste de blocage", "erreur", err)
 		if c.blocage.bonne {
@@ -483,14 +506,19 @@ func (c *Console) ServirBlocage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jeton, ok := strings.CutSuffix(nom, ".txt")
-	reg := c.lireBlocage(r.Context())
+	reg, err := c.lireBlocageSur(r.Context())
+	if err != nil { // pas « jeton inconnu » : les pare-feu gardent leurs adresses
+		c.journal.Warn("liste de blocage", "erreur", err)
+		http.Error(w, "liste indisponible pour le moment", http.StatusServiceUnavailable)
+		return
+	}
 	e := sha256.Sum256([]byte(jeton))
 	if !ok || !reg.Actif || reg.Jeton == "" || subtle.ConstantTimeCompare([]byte(hex.EncodeToString(e[:])), []byte(reg.Jeton)) != 1 {
 		c.journal.Warn("liste de blocage : jeton inconnu ou liste désactivée", "ip", ip)
 		http.NotFound(w, r)
 		return
 	}
-	liste, err := c.listeBlocage(r.Context(), reg, t)
+	liste, err := c.listeBlocage(r.Context(), t)
 	if err != nil {
 		http.Error(w, "liste indisponible pour le moment", http.StatusServiceUnavailable)
 		return
@@ -517,7 +545,21 @@ func (c *Console) postBlocage(q *req) {
 	if x := q.r.PostFormValue("retour"); (strings.HasPrefix(x, "/web-traffic/requests") || strings.HasPrefix(x, "/address?") || x == "/cybersecurity?vue=adresses") && !strings.ContainsAny(x, "\\\r\n") {
 		vers = x
 	}
-	r := c.lireBlocage(ctx)
+	if f.texte("action") == "oublier_lecteur" {
+		c.oublierLecteurs(ctx, f.texte("lecteur"), q.t)
+		c.retour(q, vers, nil, "lecteur plus suivi (il revient s'il relit la liste)")
+		return
+	}
+	// Lecture, changement puis écriture : un clic à la fois (deux à la fois, le
+	// second effaçait le premier), et rien n'est écrit si la lecture a échoué.
+	c.verrouBlocage.Lock()
+	finir := sync.OnceFunc(c.verrouBlocage.Unlock)
+	defer finir()
+	r, err := c.lireBlocageSur(ctx)
+	if err != nil {
+		c.retour(q, vers, err, "")
+		return
+	}
 	switch f.texte("action") {
 	case "reglages":
 		n := r
@@ -567,6 +609,7 @@ func (c *Console) postBlocage(q *req) {
 			c.retour(q, vers, err, "")
 			return
 		}
+		finir() // la page peut partir lentement
 		c.oublierLecteurs(ctx, "", q.t)
 		base, _ := c.baseBlocage(q)
 		c.rendre(q, "blocage-jeton", "Liste de blocage", "tableaux", donneesJetonBlocage{URL: base + "/blocklist/" + jeton + ".txt", Script: base + "/blocklist/install.sh"})
@@ -603,9 +646,6 @@ func (c *Console) postBlocage(q *req) {
 		delete(r.Passees, ip) // retirée à la main : ne compte pas comme un retour
 		err := c.ecrireBlocage(ctx, r, q.qui(), "blocage_retrait", q.ip.String(), q.t)
 		c.retour(q, vers, err, "adresse retirée de la liste de blocage")
-	case "oublier_lecteur":
-		c.oublierLecteurs(ctx, f.texte("lecteur"), q.t)
-		c.retour(q, vers, nil, "lecteur plus suivi (il revient s'il relit la liste)")
 	default:
 		c.retour(q, vers, errors.New("action inconnue"), "")
 	}

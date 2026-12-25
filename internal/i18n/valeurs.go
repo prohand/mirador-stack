@@ -44,6 +44,38 @@ func Valeur(l Langue, s string) string {
 	return s
 }
 
+// valeurDeMessage : valeur trouvée dans une phrase traduite par un modèle.
+// Elle peut être un texte libre (nom, liste de ports « 80,443 », machine
+// appelée « mars ») : seule une valeur qui est en entier un nombre avec son
+// unité, une durée ou une date est écrite à l'anglaise. apres : ce qui la suit
+// dans la phrase (« 0,75 » puis « % » est un nombre à virgule).
+func valeurDeMessage(v, apres string) string {
+	switch {
+	case !reMesure.MatchString(v) && !reDate.MatchString(v):
+		return v
+	case reListe.MatchString(v) && !reUniteSuit.MatchString(apres):
+		return v
+	}
+	return Valeur(EN, v)
+}
+
+const (
+	unNombre = `\d+(?:[\x{202f}\x{a0}]\d{3})*(?:,\d+)?`
+	uneUnite = `(?:[KMGT]i?(?:o|bit)(?:/s)?|octets?(?:/s)?|bit/s|j|ans?|sem\.|h|min|s|ms|µs|%|°C|[kMGT])`
+	uneDate  = `(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)`
+)
+
+var (
+	// « 4 j 2 h », « 2 h 05 », « 20,5 Go », « ~3,2 Go / 10 Go », « il y a 3 min ».
+	reMesure = regexp.MustCompile(`^(?:(?:il y a |dans )?[-+~<>≥≤≈]? ?` + unNombre + `(?:[ \x{202f}\x{a0}]?` + uneUnite + `)?(?:(?: | ?[/→×–] ?)` + unNombre + `(?:[ \x{202f}\x{a0}]?` + uneUnite + `)?)*|jamais|à l'instant)$`)
+	// « 12 mars », « mars 2026 », « 12 mars 2026 08:30 », « hier 23:52 » ; un
+	// mois seul peut être un nom.
+	reDate = regexp.MustCompile(`^(?:\d{1,2} ` + uneDate + `(?: \d{4})?|` + uneDate + ` \d{4}|aujourd'hui|hier|demain)(?: \d{1,2}:\d{2})?$`)
+	// « 80,443 » : deux ports, pas un nombre à virgule (« 0,5 » en est un).
+	reListe     = regexp.MustCompile(`^\d+,\d{2,}$`)
+	reUniteSuit = regexp.MustCompile(`^[ \x{202f}\x{a0}]?` + uneUnite + `(?:[^\pL\pN]|$)`)
+)
+
 var remplacerDebut = strings.NewReplacer("aujourd'hui ", "today ", "demain ", "tomorrow ", "hier ", "yesterday ")
 
 var (

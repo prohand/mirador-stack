@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/modeles"
@@ -65,6 +66,12 @@ func (i InfoMachine) Surveillance() bool {
 // Checks : l'agent fait les checks des modèles (SPEC § 24.10).
 func (i InfoMachine) Checks() bool {
 	return ACapacite(i.Capacites, protocole.CapaciteChecks)
+}
+
+// ChecksImpossibles : types de checks que le système de cette machine ne
+// permet pas (Windows, FreeBSD) ; ils ne sont pas envoyés à son agent.
+func (i InfoMachine) ChecksImpossibles() map[string]bool {
+	return config.TypesCheckImpossibles(systemeAgent(i.Capacites))
 }
 
 // Elements : l'agent sait retirer un élément précis et chercher des
@@ -433,7 +440,7 @@ func Renommer(ctx context.Context, db *sql.DB, nom, nouveau, qui string, mainten
 	if !FormatNom.MatchString(nouveau) {
 		return errNomInvalide
 	}
-	return changer(ctx, db, nom, qui, "renommer", nouveau, maintenant, func(tx *sql.Tx, id int64) error {
+	err := changer(ctx, db, nom, qui, "renommer", nouveau, maintenant, func(tx *sql.Tx, id int64) error {
 		if err := nomLibre(ctx, tx, nouveau, id); err != nil {
 			return err
 		}
@@ -458,6 +465,10 @@ func Renommer(ctx context.Context, db *sql.DB, nom, nouveau, qui string, mainten
 		}
 		return renommerReferences(ctx, tx, nom, nouveau)
 	})
+	if err == nil {
+		SignalerConfig() // collecteur : équipements et relevés au nouveau nom tout de suite
+	}
+	return err
 }
 
 // renommerReferences : les réglages qui désignent une machine par son nom
@@ -624,7 +635,7 @@ func NomsAnciens(ctx context.Context, db *sql.DB) (map[string]string, error) {
 // son numéro ou son nom (SPEC § 228). L'historique des métriques et les
 // logs sont traités à part, au choix de l'administrateur (console).
 func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.Time) error {
-	return changer(ctx, db, nom, qui, "supprimer_machine", "", maintenant, func(tx *sql.Tx, id int64) error {
+	err := changer(ctx, db, nom, qui, "supprimer_machine", "", maintenant, func(tx *sql.Tx, id int64) error {
 		// Sondes faites depuis ce collecteur : refus (relecture du 21/11 :
 		// sinon plus aucune sonde ne pouvait être enregistrée).
 		var v string
@@ -662,6 +673,9 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 			if err := oublierParNom(ctx, tx, n); err != nil {
 				return err
 			}
+			if err := relevesDuNom(ctx, tx, n, ""); err != nil {
+				return err
+			}
 			// Nom réutilisé plus tard : voir CoupuresNoms.
 			if _, err := tx.ExecContext(ctx, `INSERT INTO noms_supprimes(nom, le) VALUES (?, ?)
 				ON CONFLICT (nom) DO UPDATE SET le = max(le, excluded.le)`, n, maintenant.UnixMilli()); err != nil {
@@ -670,6 +684,10 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 		}
 		return nil
 	})
+	if err == nil {
+		SignalerConfig() // collecteur : plus de relevé de cet équipement
+	}
+	return err
 }
 
 // CoupuresNoms : noms de machines supprimées et date de leur suppression

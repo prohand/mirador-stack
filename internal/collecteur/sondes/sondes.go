@@ -39,6 +39,22 @@ type Resultat struct {
 	Duree           time.Duration
 }
 
+// toutesSuites : tout ce que Go connaît, même ce qu'il ne propose plus de
+// lui-même. Un vieux switch ou une vieille imprimante (échange de clé RSA
+// seulement) refusait la connexion : échéance jamais lue (revue du 25/12,
+// n° 54). Réservé à cette lecture : rien n'est envoyé, ni mot de passe ni
+// demande. Les clients qui s'identifient (paquet epingle) gardent les
+// suites sûres de Go. L'ordre de préférence reste celui de Go : un
+// équipement récent n'en utilise pas une plus faible.
+func toutesSuites() (out []uint16) {
+	for _, l := range [][]*tls.CipherSuite{tls.CipherSuites(), tls.InsecureCipherSuites()} {
+		for _, c := range l {
+			out = append(out, c.ID)
+		}
+	}
+	return out
+}
+
 // Sonder : poignée de main TLS, certificat du serveur lu (pas validé).
 func Sonder(ctx context.Context, s config.Sonde) (Resultat, error) {
 	debut := time.Now()
@@ -54,7 +70,7 @@ func Sonder(ctx context.Context, s config.Sonde) (Resultat, error) {
 	d := tls.Dialer{NetDialer: &net.Dialer{Timeout: Delai, Control: controleLAN},
 		// #nosec G402 -- lecture de l'échéance seulement : un certificat fait
 		// maison ou périmé doit justement être lu ; rien n'est envoyé.
-		Config: &tls.Config{InsecureSkipVerify: true, ServerName: nom, MinVersion: tls.VersionTLS10}}
+		Config: &tls.Config{InsecureSkipVerify: true, ServerName: nom, MinVersion: tls.VersionTLS10, CipherSuites: toutesSuites()}}
 	ctxD, fin := context.WithTimeout(ctx, Delai)
 	defer fin()
 	conn, err := d.DialContext(ctxD, "tcp", s.Adresse)

@@ -309,7 +309,7 @@ func (c *Console) ligneResumeDispo(ctx context.Context, debut, fin time.Time, l 
 
 // ligneResumeDisques : systèmes de fichiers pleins dans moins de 30 jours.
 func (c *Console) ligneResumeDisques(ctx context.Context, t time.Time, l i18n.Langue) string {
-	p := fusionPrevisions(c.previsionsDisques(ctx, `instance=~".+"`, t), c.previsionsRAID(ctx, t))
+	p := fusionPrevisions(c.previsionsDisques(ctx, `instance=~".+", `+fsIgnores, t), c.previsionsRAID(ctx, t))
 	type d struct {
 		cle   string
 		jours float64

@@ -418,7 +418,11 @@ func formater(v float64, unite string, decimales *int) string {
 		return time.Unix(int64(v), 0).In(fuseau.Load()).Format("02/01/2006 15:04")
 	default: // short, none, ''
 		if v == math.Trunc(v) && decimales == nil && math.Abs(v) < 1e15 {
-			return echelle(v, 1000, []string{"", "k", "M", "G", "T"}, 0)
+			// Une décimale dès qu'il y a un « k » : 1 500 s'affichait « 2 k ».
+			if math.Abs(v) < 1000 {
+				return nombre(v, 0)
+			}
+			return strings.Replace(echelle(v, 1000, []string{"", "k", "M", "G", "T"}, 1), ",0 ", " ", 1)
 		}
 		return echelle(v, 1000, []string{"", "k", "M", "G", "T"}, dec(2))
 	}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/anciens"
 )
 
 // Garde du « contient » des checks http (revue de sécurité du 28/11, M4).
@@ -27,8 +28,11 @@ import (
 //     reste en service en attendant ; un check nouveau attend). L'état est
 //     gardé sur disque : l'agent redémarre à chaque configuration reçue.
 //
-// Coût : un petit fichier JSON (50 entrées au plus), relu au démarrage,
-// réécrit seulement quand un changement est accepté.
+// Un check retiré puis remis avec le même texte repart tout de suite : les
+// textes déjà acceptés restent en mémoire 30 jours (paquet anciens).
+//
+// Coût : un petit fichier JSON (50 entrées en service et 50 anciennes au
+// plus), relu au démarrage, réécrit seulement quand il change.
 
 // DelaiContient : délai minimal entre deux changements de « contient ».
 const DelaiContient = time.Hour
@@ -60,6 +64,8 @@ func FichierContient(fichierConfigDistante string) string {
 type etatContient struct {
 	Le      int64             `json:"le"`      // dernier changement accepté (secondes Unix)
 	Valeurs map[string]string `json:"valeurs"` // check → texte attendu accepté
+	// Anciens : textes acceptés de checks qui ne sont plus demandés.
+	Anciens map[string]anciens.Garde[string] `json:"anciens,omitempty"`
 }
 
 // cleContient : un check (changer de cible compte comme un changement).
@@ -91,6 +97,7 @@ func filtrerContient(recus []config.Check, etat etatContient, maintenant time.Ti
 	ecart := maintenant.Sub(time.Unix(etat.Le, 0))
 	permis := premier || ecart >= DelaiContient || ecart < 0 // un changement peut passer
 	nouvel = etatContient{Le: etat.Le, Valeurs: map[string]string{}}
+	connus := anciens.Connus(etat.Valeurs, etat.Anciens, maintenant)
 	enAttente := false
 	for i, c := range recus {
 		if c.Contient == "" {
@@ -102,7 +109,7 @@ func filtrerContient(recus []config.Check, etat etatContient, maintenant time.Ti
 			eff[i].Contient = nouvel.Valeurs[cle]
 			continue
 		}
-		ancien, connu := etat.Valeurs[cle]
+		ancien, connu := connus[cle]
 		switch {
 		case connu && ancien == c.Contient:
 			// rien de changé
@@ -120,6 +127,7 @@ func filtrerContient(recus []config.Check, etat etatContient, maintenant time.Ti
 		}
 		nouvel.Valeurs[cle] = eff[i].Contient
 	}
+	nouvel.Anciens = anciens.Suite(etat.Anciens, etat.Valeurs, nouvel.Valeurs, maintenant, config.MaxChecks)
 	if enAttente {
 		revoir = time.Unix(nouvel.Le, 0).Add(DelaiContient)
 	}
@@ -172,7 +180,7 @@ func (m *Moteur) appliquerContient(maintenant time.Time) {
 	etat := lireEtatContient(m.opt.FichierContient)
 	var nouvel etatContient
 	m.eff, m.actifs, nouvel, m.revoir = filtrerContient(m.checks, etat, maintenant)
-	if nouvel.Le != etat.Le || !maps.Equal(nouvel.Valeurs, etat.Valeurs) {
+	if nouvel.Le != etat.Le || !maps.Equal(nouvel.Valeurs, etat.Valeurs) || !maps.Equal(nouvel.Anciens, etat.Anciens) {
 		if err := ecrireEtatContient(m.opt.FichierContient, nouvel); err != nil && m.opt.Journal != nil {
 			m.opt.Journal.Warn("checks : état du « contient » non enregistré", "erreur", err)
 		}

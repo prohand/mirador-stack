@@ -12,6 +12,7 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 )
 
@@ -26,6 +27,7 @@ type impactRenommage struct {
 	Machines      int
 	Jetons        int // jetons d'enrôlement pas encore utilisés
 	Maintenances  int
+	Dependances   int  // « ce site dépend de telle machine » (page Sourdine)
 	Config        bool // réglages d'agent du groupe
 	Modeles       int  // modèles attribués au groupe
 	Comptes       int  // comptes « lecture » limités à ce site / groupe
@@ -86,6 +88,7 @@ func (c *Console) impact(ctx context.Context, liste listeMachines, ancien string
 	_ = c.db.QueryRowContext(ctx, compteJetons[liste.Cle], ancien).Scan(&im.Jetons)
 	if liste.Cle != "types" {
 		_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM maintenances WHERE cible = ?`, liste.Un+":"+ancien).Scan(&im.Maintenances)
+		_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM dependances WHERE enfant = ?`, liste.Un+":"+ancien).Scan(&im.Dependances)
 		perims, _ := perimetresAvec(ctx, c.db, liste.Un, ancien)
 		im.Comptes = len(perims)
 		im.Exclusions = alertes.CompterCibleSauf(ctx, c.db, liste.Un+":"+ancien)
@@ -182,6 +185,9 @@ func renommerDans(ctx context.Context, tx *sql.Tx, liste listeMachines, ancien, 
 		if _, err := tx.ExecContext(ctx, `UPDATE maintenances SET cible = ? WHERE cible = ?`, liste.Un+":"+nouveau, liste.Un+":"+ancien); err != nil {
 			return 0, err
 		}
+		if err := renommerDependances(ctx, tx, liste.Un+":"+ancien, liste.Un+":"+nouveau); err != nil {
+			return 0, err
+		}
 		// Revue du 16/12 (SPEC § 230) : périmètres des comptes, exclusions
 		// des règles et destinataires suivent aussi. Sinon un compte limité
 		// au site ne voit plus rien, une machine exclue redevient surveillée
@@ -190,6 +196,9 @@ func renommerDans(ctx context.Context, tx *sql.Tx, liste listeMachines, ancien, 
 			return 0, err
 		}
 		if _, err := alertes.RenommerCibleSauf(ctx, tx, liste.Un+":"+ancien, liste.Un+":"+nouveau); err != nil {
+			return 0, err
+		}
+		if err := flotte.RenommerVagues(ctx, tx, liste.Un, ancien, nouveau); err != nil { // déploiement en cours (revue du 25/12)
 			return 0, err
 		}
 		if _, err := notif.RenommerCibleDestinataires(ctx, tx, liste.Un+":"+ancien, liste.Un+":"+nouveau); err != nil {
@@ -214,6 +223,23 @@ func renommerDans(ctx context.Context, tx *sql.Tx, liste listeMachines, ancien, 
 		}
 	}
 	return int(n), nil
+}
+
+// renommerDependances : les dépendances d'un site ou d'un groupe suivent son
+// nouveau nom ; sinon une panne de sa box ferait sonner toutes ses machines.
+// Fusion : une dépendance que le nom gardé a déjà (même parent) est retirée.
+// La sourdine (maintenances et dépendances) est relue au prochain passage.
+func renommerDependances(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM dependances WHERE enfant = ?
+		AND parent IN (SELECT parent FROM dependances WHERE enfant = ?)`, ancien, nouveau); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE dependances SET enfant = ? WHERE enfant = ?`, nouveau, ancien); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO generations(nom, valeur) VALUES ('sourdine', 1)
+		ON CONFLICT(nom) DO UPDATE SET valeur = valeur + 1`)
+	return err
 }
 
 // requeteur : *sql.DB ou *sql.Tx.

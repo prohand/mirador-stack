@@ -156,6 +156,9 @@ func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 		if prio == 0 {
 			prio = 2
 		}
+		if o.SansSon {
+			prio = min(prio, 2) // sans son sous 4
+		}
 		return json.Marshal(map[string]any{"title": titreCourt(m, o), "message": Texte(m, o), "priority": prio})
 	case FormatMatrix:
 		o.Max = 8000
@@ -188,6 +191,9 @@ func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 		prio := map[string]int{alertes.Critique: 1, alertes.Avertissement: 0}[m.Gravite]
 		if prio == 0 && m.Gravite != alertes.Avertissement {
 			prio = -1
+		}
+		if o.SansSon {
+			prio = -1 // sans son ni vibration
 		}
 		titre := titreCourt(m, o)
 		if r := []rune(titre); len(r) > 250 {
@@ -236,7 +242,7 @@ func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 		if etat == "resolue" && !a.Fin.IsZero() {
 			x.Fin = a.Fin.UTC().Format(time.RFC3339)
 		} else {
-			x.Valeur = a.Valeur
+			x.Valeur = alertes.Fini(a.Valeur)
 		}
 		if o.Lien != "" && a.ID > 0 {
 			x.Lien = fmt.Sprintf("%s/alerts/%d", o.Lien, a.ID)

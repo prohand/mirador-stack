@@ -196,6 +196,13 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	} else if len(p) > 0 {
 		journal.Info("intervalle de collecte ramené à 1 min (au-delà, courbes et alertes faussées)", "portees", strings.Join(p, ", "))
 	}
+	// Équipements renommés avant la revue du 25/12 : leurs relevés portaient
+	// encore l'ancien nom et n'étaient plus faits.
+	if l, err := flotte.ReparerReleves(ctx, s.db, time.Now()); err != nil {
+		journal.Warn("relevés des équipements renommés", "erreur", err)
+	} else if len(l) > 0 {
+		journal.Info("relevés repris au nouveau nom des équipements renommés", "equipements", strings.Join(l, ", "))
+	}
 	// Modèles personnels (SPEC § 24.11) : chargés avant leurs règles ; un
 	// modèle abîmé est laissé de côté (journal), les autres servent.
 	if err := modeles.ChargerPerso(ctx, s.db); err != nil {
@@ -478,6 +485,10 @@ func (s *Serveur) Arreter() {
 	s.web.Arreter(delaiArretWeb)
 	s.fermerAdmin()
 	s.arreterFond()
+	// Événements de sécurité de la dernière minute : plus rien n'en ajoute.
+	fin, annuler := context.WithTimeout(context.Background(), 5*time.Second)
+	s.evenements.Ecrire(fin, time.Now())
+	annuler()
 	if err := s.jx.Fermer(); err != nil {
 		s.journal.Error("fermeture du stockage des logs", "erreur", err)
 	}

@@ -56,7 +56,12 @@ grep -q '^MIRADOR_PROXY=' /usr/local/etc/mirador-agent/agent.conf || echec "prox
 
 # ---------------------------------------------------------------- collecte
 # Une collecte sous le compte de l'agent, comparée aux outils du système.
+# 100 Mo écrits d'abord : la place libre doit être celle de maintenant, pas
+# celle du montage (revue du 25/12).
 echo "== collecte"
+dd if=/dev/random of=/root/remplissage bs=1m count=100 2>/dev/null || echec "écriture de 100 Mo"
+sync
+sleep 2
 chroot -u mirador-agent -g mirador-agent / /usr/local/sbin/mirador-agent -une-fois \
   -config /usr/local/etc/mirador-agent/agent.conf > "$R/collecte.txt" 2> "$R/collecte.err" || echec "collecte (-une-fois)"
 wc -l "$R/collecte.txt"
@@ -76,6 +81,12 @@ grep -q '^node_load1' "$R/collecte.txt" || echec "node_load1 absent"
 taille=$(df -k / | awk 'NR==2{print $2*1024}')
 obtenu=$(grep '^node_filesystem_size_bytes{' "$R/collecte.txt" | grep 'mountpoint="/"' | awk '{printf "%.0f", $NF}')
 egal "taille de / (mountpoint)" "$taille" "$obtenu"
+# Place libre : à 20 Mo près (le système écrit pendant l'essai).
+libre=$(df -k / | awk 'NR==2{print $4*1024}')
+obtenu=$(grep '^node_filesystem_avail_bytes{' "$R/collecte.txt" | grep 'mountpoint="/"' | awk '{printf "%.0f", $NF}')
+ecart=$(( ${obtenu:-0} - libre ))
+if [ "${ecart#-}" -lt 20000000 ]; then echo "ok place libre de / (écart $ecart)"; else echec "place libre de / : attendu $libre, obtenu ${obtenu:-absent}"; fi
+rm -f /root/remplissage
 # Swap : total identique à swapinfo (s'il y en a).
 sw=$(swapinfo -k | awk 'NR>1{t+=$2} END{print t*1024+0}')
 if [ "$sw" -gt 0 ]; then

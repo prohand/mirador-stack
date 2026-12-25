@@ -210,24 +210,27 @@ func (l *Lecteur) rechercher(ctx context.Context) {
 	defer l.mu.Unlock()
 	vus := map[string]bool{}
 	for _, chemin := range chemins {
-		id := genreFichier + ":" + chemin
-		vus[id] = true
-		if _, suivi := l.fichiers[id]; suivi || l.ignorer[id] {
-			continue
-		}
-		src := l.sourceVerrou(id, trouves[chemin], genreFichier)
-		if src == nil {
-			break // trop de sources
-		}
-		l.fichiers[id] = &suiviFichier{chemin: chemin, src: src}
+		vus[genreFichier+":"+chemin] = true
 	}
-	// Fichiers disparus (supprimés, conteneur arrêté) : plus suivis.
+	// Fichiers disparus (supprimés, conteneur arrêté) : plus suivis. En
+	// premier : leur place sert aux nouveaux.
 	for id, f := range l.fichiers {
 		if !vus[id] {
 			f.fermer()
 			delete(l.fichiers, id)
 			delete(l.sources, id)
 		}
+	}
+	for _, chemin := range chemins {
+		id := genreFichier + ":" + chemin
+		if _, suivi := l.fichiers[id]; suivi || l.ignorer[id] {
+			continue
+		}
+		src := l.sourceVerrou(id, trouves[chemin], genreFichier)
+		if src == nil {
+			break // trop de sources ; les fichiers déjà suivis le restent
+		}
+		l.fichiers[id] = &suiviFichier{chemin: chemin, src: src}
 	}
 	if enMarche != nil {
 		l.oublierConteneurs(enMarche, time.Now())

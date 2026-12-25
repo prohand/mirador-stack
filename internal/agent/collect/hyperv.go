@@ -27,6 +27,7 @@ package collect
 
 import (
 	"encoding/xml"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -199,6 +200,25 @@ const (
 	typeControleRecuper = "Microsoft:Hyper-V:Snapshot:Recovery"
 )
 
+// Requêtes : propriétés nommées (pas de « * » : moins de données copiées).
+// Jamais de tri sur un texte d'affichage (« Caption = 'Virtual Machine' ») :
+// Windows le traduit, et un hôte français ou allemand n'avait aucune VM
+// (revue du 25/12). L'hôte, rendu par la première requête, est écarté par
+// assemblerHyperV : son nom n'est pas un GUID.
+var requetesHyperV = []string{
+	`SELECT Name, ElementName, EnabledState FROM Msvm_ComputerSystem`,
+	`SELECT VirtualSystemIdentifier, VirtualSystemType, CreationTime FROM Msvm_VirtualSystemSettingData`,
+	`SELECT InstanceID, VirtualQuantity FROM Msvm_ProcessorSettingData`,
+	`SELECT InstanceID, VirtualQuantity FROM Msvm_MemorySettingData`,
+	`SELECT SystemName, LoadPercentage FROM Msvm_Processor`,
+	`SELECT SystemName, OperationalStatus FROM Msvm_HeartbeatComponent`,
+	`SELECT SystemName, GuestIntrinsicExchangeItems FROM Msvm_KvpExchangeComponent`,
+}
+
+// reGUID : nom d'une VM dans Msvm_ComputerSystem (l'hôte y a son nom
+// d'ordinateur, 15 caractères au plus).
+var reGUID = regexp.MustCompile(`^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$`)
+
 // ligneWMI : une instance lue (propriété → valeur, déjà en texte ou nombre).
 type ligneWMI map[string]any
 
@@ -265,7 +285,7 @@ func assemblerHyperV(vms, reglages, processeurs, memoires, charges, pulsations, 
 	var ordre []string
 	for _, l := range vms {
 		g := strings.ToUpper(l.texte("Name"))
-		if g == "" || par[g] != nil || len(ordre) >= maxVMHyperV {
+		if !reGUID.MatchString(g) || par[g] != nil || len(ordre) >= maxVMHyperV {
 			continue
 		}
 		e := l.nombre("EnabledState")

@@ -209,17 +209,14 @@ func (c *Console) ficheElement(q *req, cle string) {
 			d.Raccourcis = append(d.Raccourcis, raccourciFiche{q.T("Machine") + " " + d.Sonde.Machine, "/machines/" + url.PathEscape(d.Sonde.Machine) + "#sondes"})
 		}
 	case strings.HasPrefix(cle, "v:"):
+		// Périodes où l'application elle-même était en panne, comme sur la
+		// page de statut : un élément secondaire ou redondant arrêté, ou une
+		// application dégradée, ne compte pas ; un conteneur ou un service
+		// en panne compte.
 		var iv []intervalle
-		for _, l := range e.Liens {
-			if l.Quoi != "comprend" {
-				continue
-			}
-			sorte, nom, _ := strings.Cut(l.Nom, " ")
-			switch sorte {
-			case "machine":
-				iv = append(iv, pannes["m:"+nom]...)
-			case "sonde":
-				iv = append(iv, pannes["s:"+nom]...)
+		for _, x := range c.historiqueApplications(ctx, q.t.Add(-30*24*time.Hour), q.t)[e.Nom] {
+			if x.panne {
+				iv = append(iv, intervalle{x.d, x.f})
 			}
 		}
 		d.Tuiles = []tuileFiche{{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Disponibilité 30 j"), dispo(iv), ""},
@@ -287,7 +284,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 	// Derniers événements (7 jours) qui le citent.
 	// Filtre « Cite » appliqué dans les requêtes (relecture du 21/11 : on
 	// cherchait avant dans les 300 derniers événements du parc seulement).
-	periode := filtreEvenements{Debut: q.t.Add(-7 * 24 * time.Hour), Fin: q.t, SansAuto: true, Max: 15}
+	periode := filtreEvenements{Debut: q.t.Add(-7 * 24 * time.Hour), Fin: q.t, SansAuto: true, Max: 15, Admin: q.admin()}
 	cite := periode
 	cite.Cite = e.Nom
 	d.Evenements = c.journalEvenements(ctx, cite)

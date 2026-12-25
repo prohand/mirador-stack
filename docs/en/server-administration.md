@@ -484,7 +484,8 @@ at night is not requested again (if it failed, it waits for the button).
 
 The very first version that contains this service (0.6.0) is still
 installed by hand (`docker pull` then restart). After that, on the VPS, in
-the folder of the `docker-compose.yml`:
+the folder of the `docker-compose.yml` (not in `/home`, `/root` or `/tmp`,
+hidden from the service: the script refuses them; `/opt/mirador` for example):
 
 1. In `docker-compose.yml`, service `mirador-server`: the line
    `image: ${MIRADOR_IMAGE}` and the two volumes
@@ -538,6 +539,10 @@ script), on purpose: they drive a root service.
 If something goes wrong: `journalctl -u mirador-maj-serveur` (full
 progress); the database from before each update stays in
 `/var/lib/mirador-maj-serveur/avant-VERSION-DATE/`.
+
+VPS restarted during an update: the update is resumed at startup (the new
+version is kept if it starts, otherwise the old one is restored). Service
+installed before this feature: run `installer-maj-serveur.sh` again once.
 
 Turn off: `MIRADOR_MAJ_DEMANDE=non` in `server.conf`, or
 `systemctl disable --now mirador-maj-serveur.path`.
@@ -665,7 +670,9 @@ MSI notif-reglages - < notif.json
 
 **Quiet hours** (0.6.36): from 10 pm to 7 am by default, warnings and
 info messages go out **silently**; critical ones always make a sound.
-Nothing is delayed. Settings › Notifications › "When to notify", or in
+Nothing is delayed. On ntfy, Gotify and Pushover, where the priority decides
+the sound, it is lowered during these hours (the end of a critical alert
+too). Settings › Notifications › "When to notify", or in
 the JSON: `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`
 (time in the messages' time zone). To go back to an older server version:
 remove this key first (the old server refuses a field it does not know).
