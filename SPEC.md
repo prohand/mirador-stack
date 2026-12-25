@@ -23120,7 +23120,7 @@ toutes les autres entrées.
   ni calcul de plus sur le serveur. **Menaces** : aucune nouvelle ; textes posés en `textContent`,
   adresses des groupes reprises des liens de la page.
 
-## 363. Cybersécurité : « C'est voulu » sans effet sur un conteneur (retour du 25/12) **[À valider]**
+## 363. Cybersécurité : « C'est voulu » sans effet sur un conteneur (retour du 25/12) **[Validé le 25/12]**
 
 - **Demande** : « Quand je clique sur c'est voulu ça ne disparaît pas » (Conteneurs avec trop de droits).
 - **Cause** : la clé d'un conteneur dont le dernier droit n'a pas de détail (socket Docker, mode
@@ -23131,7 +23131,7 @@ toutes les autres entrées.
 - **Test** : la page envoie elle-même la clé de chaque ligne ; toutes doivent disparaître.
 - **Coût** : aucun. **Menaces** : un droit de plus sur le conteneur fait toujours revenir le point.
 
-## 364. Cybersécurité › Adresses : une phrase à la place des barres (retour du 25/12) **[À valider]**
+## 364. Cybersécurité › Adresses : une phrase à la place des barres (retour du 25/12) **[Validé le 25/12]**
 
 - **Demande** : « Les barres bleues ne servent à rien ? »
 - **Constat** : sept barres sans jour ni chiffre, presque égales : rien à en tirer.
@@ -23140,7 +23140,7 @@ toutes les autres entrées.
 - Aujourd'hui n'est pas comparé (jour pas fini) ; les jours d'avant la première mesure non plus.
 - **Coût** : aucun, mêmes lectures qu'avant. **Menaces** : aucune nouvelle.
 
-## 365. Cybersécurité : « C'est voulu partout » (demande du 25/12) **[À valider]**
+## 365. Cybersécurité : « C'est voulu partout » (demande du 25/12) **[Validé le 25/12]**
 
 - **Demande** : 48 lignes, dont les mêmes conteneurs sur beaucoup de machines ; « Oui ajoute le
   bouton ».
@@ -23156,7 +23156,7 @@ toutes les autres entrées.
   les mêmes droits, posé par un intrus, ne serait pas montré ici. Il faut déjà être root sur la
   machine pour le créer. Administrateurs seulement, écrit dans le journal d'audit.
 
-## 366. Tâches et services ajoutés (demande du 25/12) **[À valider]**
+## 366. Tâches et services ajoutés (demande du 25/12) **[Validé le 25/12]**
 
 - **Demande** : « On peut améliorer d'autres choses du côté cybersécurité ? », puis « Fais tout sauf
   5 » (§ 366 à 370). Écarté par l'utilisateur : mises à jour automatiques activées ou non.
@@ -23180,7 +23180,7 @@ toutes les autres entrées.
   § 346. Un agent volé peut mentir sur sa machine seulement ; 50 changements par tour au plus.
 - **Tests** : `TestTachesLancees`, `TestTachesSysteme`.
 
-## 367. Ports vus d'Internet (demande du 25/12) **[À valider]**
+## 367. Ports vus d'Internet (demande du 25/12) **[Validé le 25/12]**
 
 - **Constat** : mirador sait qu'un port écoute, pas s'il est joignable de dehors (pare-feu, box).
 - **Onglet « Vu d'Internet »** : le serveur essaie une fois par jour de se connecter aux adresses
@@ -23209,7 +23209,7 @@ toutes les autres entrées.
   - les pare-feu visés voient ces essais : la page dit de ne pas bloquer le serveur.
 - **Tests** : `TestTour`, `TestConnecterRefuse`, `TestValider`, `TestCyberInternet`.
 
-## 368. sudo sans mot de passe (demande du 25/12) **[À valider]**
+## 368. sudo sans mot de passe (demande du 25/12) **[Validé le 25/12]**
 
 - **Agent** : l'assistant root lit `sudoers` et les fichiers inclus (sans lancer sudo) : règles
   `NOPASSWD` qui donnent root, et `!authenticate`.
@@ -23223,14 +23223,14 @@ toutes les autres entrées.
 - **Menaces** : seuls le nom du compte et le nombre de commandes sortent, jamais les commandes.
 - **Tests** : `TestSudoSansMdp` (27 cas), `FuzzSudoSansMdp`.
 
-## 369. Fin de support et redémarrages sur la page Cybersécurité (demande du 25/12) **[À valider]**
+## 369. Fin de support et redémarrages sur la page Cybersécurité (demande du 25/12) **[Validé le 25/12]**
 
 - **À traiter** : systèmes dont le support est fini (attention), bientôt fini (information, 90 jours),
   et machines à redémarrer après une mise à jour. mirador le savait déjà, ailleurs.
 - **Coût** : trois lectures de plus à l'ouverture ; page en 8 ms sur la démonstration.
 - **Menaces** : aucune nouvelle. **Tests** : `TestCyberExpose`.
 
-## 370. HTTPS trop ancien (demande du 25/12) **[À valider]**
+## 370. HTTPS trop ancien (demande du 25/12) **[Validé le 25/12]**
 
 - **Sondes HTTPS** : une fois par jour, une connexion de plus demande TLS 1.0 ou 1.1, abandonnés depuis
   2021. Acceptée : le site est dans « À traiter », avec la ligne à changer pour nginx, Apache et
@@ -23243,7 +23243,7 @@ toutes les autres entrées.
   jeton).
 - **Tests** : `TestTLSAncien`.
 
-## 371. Comptes administrateurs oubliés (demande du 25/12) **[À valider]**
+## 371. Comptes administrateurs oubliés (demande du 25/12) **[Validé le 25/12]**
 
 - **Agent** : l'assistant root liste les comptes qui peuvent devenir root (groupes `sudo`, `wheel`,
   `admin`, `docker`, `lxd`, `incus-admin`, règles `NOPASSWD`, uid 0 autre que root) et leur dernière
@@ -23261,7 +23261,7 @@ toutes les autres entrées.
   `/etc/shadow`, seule la date de fin est regardée ; rien n'en sort.
 - **Tests** : `TestComptesAdmin`, `TestCyberExpose`.
 
-## 372. Vos adresses sur une liste noire (demande du 25/12) **[À valider]**
+## 372. Vos adresses sur une liste noire (demande du 25/12) **[Validé le 25/12]**
 
 - **Une fois par jour**, le serveur cherche par le DNS les adresses de « Vu d'Internet » dans six
   listes du mail : Spamhaus, SpamCop, PSBL, Mailspike, DroneBL, UCEPROTECT.
@@ -23277,7 +23277,7 @@ toutes les autres entrées.
   vérifié avec un faux DNS qui répond comme elles le documentent.
 - **Tests** : `TestListesNoires`, `TestTour`, `TestCyberMails`.
 
-## 373. Faux mails en votre nom : SPF, DKIM, DMARC (demande du 25/12) **[À valider]**
+## 373. Faux mails en votre nom : SPF, DKIM, DMARC (demande du 25/12) **[Validé le 25/12]**
 
 - **Une fois par jour**, lecture des lignes TXT des domaines écrits dans « Vu d'Internet » (50 au
   plus) et de ceux de mailcow. Domaines des sondes : proposés.
@@ -23292,7 +23292,7 @@ toutes les autres entrées.
   échappé.
 - **Tests** : `TestDomaine` (13 cas), `TestValider`, `TestCyberMails`.
 
-## 374. Sites sans HSTS (demande du 25/12) **[À valider]**
+## 374. Sites sans HSTS (demande du 25/12) **[Validé le 25/12]**
 
 - **Sondes HTTPS** : l'en-tête `Strict-Transport-Security` est regardé dans la réponse déjà lue.
   Pas jugé sur une page d'erreur, ni pour une adresse IP (HSTS n'y vaut pas).
@@ -23300,7 +23300,7 @@ toutes les autres entrées.
 - **Coût** : une série par sonde HTTPS, aucune connexion de plus. **Menaces** : aucune nouvelle.
 - **Tests** : `TestHSTS`, `TestCyberExpose`.
 
-## 375. Messagerie : serveur mailcow (demande du 25/12) **[À valider]**
+## 375. Messagerie : serveur mailcow (demande du 25/12) **[Validé le 25/12]**
 
 - **Demande** : une page dans l'esprit de mailcow Logs Viewer (licence MIT). Idée seulement, aucun
   code repris : l'original est en Python avec PostgreSQL.
@@ -23349,7 +23349,7 @@ toutes les autres entrées.
 - **Tests** : `TestLirePostfix` (16 lignes), `FuzzLirePostfix`, `FuzzLireDovecot`, `TestLireDovecot`,
   `TestSuivi`, `TestEchecs`, `TestRelecture` (8 cas), `TestPageMail`, `BenchmarkTour`.
 
-## 376. Apparence « Encre » (demande du 25/12) **[À valider]**
+## 376. Apparence « Encre » (demande du 25/12) **[Validé le 25/12]**
 
 - **Huitième apparence**, dans l'allure de mailcow Logs Viewer : blanc et noir teinté de vert, cartes
   gris clair sans cadre, page active en noir, étiquettes peu arrondies. De jour et de nuit.
@@ -23367,7 +23367,7 @@ toutes les autres entrées.
   - comparaison d'hier avec les jours d'avant : le premier jour mesuré, incomplet, ne compte plus ;
   - « Encre » : page active lisible dans le contraste élevé de Windows.
 
-## 377. Interrupteurs, cases à cocher et boutons ronds dessinés par mirador (demandes du 25/12) **[À valider]**
+## 377. Interrupteurs, cases à cocher et boutons ronds dessinés par mirador (demandes du 25/12) **[Validé le 25/12]**
 
 - **Avant** : dessinés par le navigateur, différents d'un appareil à l'autre, seule la couleur suivait l'apparence.
 - **Maintenant** : dessinés dans la feuille de style, sans image ni script. 18 px, 22 px au doigt.
@@ -23381,7 +23381,7 @@ toutes les autres entrées.
 - Contraste élevé de Windows : le dessin du système revient. Impression : la case cochée garde son fond.
 - **Coût** : 2 Ko de feuille de style, rien au serveur. **Menaces** : aucune donnée, aucun droit changé.
 
-## 378. Messagerie : arrêter mailcow Logs Viewer, lecture (demande du 25/12) **[À valider]**
+## 378. Messagerie : arrêter mailcow Logs Viewer, lecture (demande du 25/12) **[Validé le 25/12]**
 
 - **But** : tout avoir dans mirador, et ne plus faire tourner l'autre outil. Idées seulement, aucun code repris.
 - **Filtres** : plusieurs états à la fois, dates choisies.
@@ -23409,7 +23409,7 @@ toutes les autres entrées.
 - **Tests** : `TestStatistiques`, `TestLivraison`, `TestChangements`, `TestDemander`, `TestAppareilsWebmail`,
   `TestPageMail`, `TestSeriesMail` (chaque règle trouve sa série).
 
-## 379. Messagerie : Stalwart, seul ou avec mailcow (demande du 25/12) **[À valider]**
+## 379. Messagerie : Stalwart, seul ou avec mailcow (demande du 25/12) **[Validé le 25/12]**
 
 - **Cinq serveurs au plus**, mailcow ou Stalwart, choisis en haut de la page. Un fichier par serveur.
 - **Stalwart ne garde pas d'historique** : il envoie ses événements à mirador (webhook signé), à l'adresse
@@ -23430,7 +23430,7 @@ toutes les autres entrées.
 - **Essayé** sur un vrai Stalwart 1.3.2 installé pour l'occasion.
 - **Tests** : `TestVraiStalwart`, `TestParc`, `FuzzRecevoir`, `TestPageMailStalwart`.
 
-## 380. Messagerie : actions (demande du 25/12) **[À valider]**
+## 380. Messagerie : actions (demande du 25/12) **[Validé le 25/12]**
 
 - **Éteintes au départ.** À allumer dans Messagerie › Réglages, avec une seconde clé et un code 2FA.
 - **mailcow** : quarantaine (libérer, libérer et apprendre, effacer, effacer et apprendre) ; file (relancer,
@@ -23453,7 +23453,7 @@ toutes les autres entrées.
 - **Tests** : `TestAgirMailcow`, `TestAgirStalwart`, `TestReseauABloquer`, `TestPageMail` ; essayé sur les deux
   vrais serveurs.
 
-## 381. Messagerie : rapports DMARC et TLS (demande du 25/12) **[À valider]**
+## 381. Messagerie : rapports DMARC et TLS (demande du 25/12) **[Validé le 25/12]**
 
 - **Ce que c'est** : chaque jour, Google, Microsoft et d'autres disent qui envoie des mails avec votre nom, et si
   le chiffrement marche.
@@ -23475,7 +23475,7 @@ toutes les autres entrées.
 - **Tests** : `TestFichier`, `FuzzFichier`, `TestGarder`, `TestBoite` (faux serveur IMAP), `TestRapportsStalwart`,
   `TestPageRapports`.
 
-## 382. Alerte « Attaques web » : les requêtes faites (demande du 25/12) **[À valider]**
+## 382. Alerte « Attaques web » : les requêtes faites (demande du 25/12) **[Validé le 25/12]**
 
 - **Avant** : l'alerte disait seulement combien. **Maintenant**, sa page montre un tableau : page demandée, ce que
   l'attaquant cherche (fichier sensible, injection SQL…), réponse du site en clair, nombre de fois, dernière fois.
@@ -23490,7 +23490,7 @@ toutes les autres entrées.
 - **Menaces** : ces pages sont écrites par des attaquants : texte échappé, jamais un lien à cliquer.
 - **Test** : `TestRequetesAlerte`.
 
-## 383. Relecture de la messagerie (25/12) **[À valider]**
+## 383. Relecture de la messagerie (25/12) **[Validé le 25/12]**
 
 Deux relectures indépendantes des § 378 à 381, avant publication. Tout ce qui suit est corrigé et testé.
 
