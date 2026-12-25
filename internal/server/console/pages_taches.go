@@ -235,7 +235,7 @@ func prochaineTache(r taches.Releve, periode time.Duration) (time.Time, bool) {
 		return r.Prochaine, false
 	}
 	if periode > 0 && !r.Fin.IsZero() {
-		return r.Fin.Add(periode), true
+		return taches.Attendue(r.Fin, periode), true
 	}
 	return time.Time{}, false
 }
