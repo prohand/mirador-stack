@@ -38,10 +38,10 @@
 </tbody></table></div><p class="aide"><small>{{tf "%s en tout. Mot de passe ou code faux, ou adresse déjà verrouillée." (nombre $d.NbRefus)}}</small></p>
 {{else}}<p class="vide">{{t "Aucune connexion ratée à cette interface."}}</p>{{end}}</section>
 {{else if eq $d.Vue "chronologie"}}{{$c := $d.Chrono}}
-<form method="get" action="/cybersecurity" class="ligne filtres-evenements chrono-filtres"><input type="hidden" name="vue" value="chronologie">
+<form method="get" action="/cybersecurity" class="ligne filtres-evenements chrono-filtres" data-filtres-tel><input type="hidden" name="vue" value="chronologie">
 <label class="masque-visuel" for="ch-machine">{{t "Machine"}}</label>{{if gt (len $c.Machines) 30}}<input id="ch-machine" name="machine" list="ch-machines" value="{{$c.Machine}}" placeholder="{{t "Toutes les machines"}}" autocomplete="off" maxlength="100"><datalist id="ch-machines">{{range $c.Machines}}<option value="{{.}}">{{end}}</datalist>{{else}}<select id="ch-machine" name="machine"><option value="">{{t "Toutes les machines"}}</option>{{range $c.Machines}}<option{{if egal . $c.Machine}} selected{{end}}>{{.}}</option>{{end}}</select>{{end}}
 <label class="masque-visuel" for="ch-ip">{{t "Adresse IP"}}</label><input id="ch-ip" type="search" name="ip" value="{{$c.IP}}" placeholder="{{t "Toutes les adresses"}}" maxlength="45" autocomplete="off" spellcheck="false">
-<label class="masque-visuel" for="ch-periode">{{t "Période"}}</label><select id="ch-periode" name="periode">{{range $x := (liste "24h" "7j" "30j")}}<option value="{{$x}}"{{if egal $x $c.Periode}} selected{{end}}>{{if eq $x "24h"}}{{t "24 heures"}}{{else if eq $x "7j"}}{{t "7 jours"}}{{else}}{{t "30 jours"}}{{end}}</option>{{end}}</select>
+<label class="masque-visuel" for="ch-periode">{{t "Période"}}</label><select id="ch-periode" name="periode" data-defaut="7j">{{range $x := (liste "24h" "7j" "30j")}}<option value="{{$x}}"{{if egal $x $c.Periode}} selected{{end}}>{{if eq $x "24h"}}{{t "24 heures"}}{{else if eq $x "7j"}}{{t "7 jours"}}{{else}}{{t "30 jours"}}{{end}}</option>{{end}}</select>
 {{if not $c.IP}}<label class="case"><input type="checkbox" name="tout" value="1"{{if $c.Tout}} checked{{end}}> {{t "Avec les essais ratés et les attaques web"}}</label>{{end}}
 <button class="secondaire">{{t "Filtrer"}}</button></form>
 <section class="carte" id="chronologie"><h2 class="masque-visuel">{{t "Chronologie"}}</h2>{{with $c.Erreur}}<p class="texte-attention" role="alert">{{t .}}</p>{{end}}

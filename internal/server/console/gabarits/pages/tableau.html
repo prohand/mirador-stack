@@ -7,10 +7,10 @@
 <div class="actions">{{if .Admin}}{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/edit">{{t "Modifier"}}</a>{{else}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$d.T.Nom}}"><button name="action" value="installer" class="petit">{{t "Installer ce tableau"}}</button></form>{{end}}{{end}}
 {{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/export.json" title="{{t "Exporter ce tableau (JSON, réimportable)"}}">{{t "Exporter"}}</a>{{end}}</div></div>
 {{if not $d.Installe}}<p class="message ok">{{t "Aperçu d'un tableau proposé par mirador : il n'est pas encore dans vos tableaux."}}</p>{{end}}
-<form method="get" class="barre-filtres">
+<form method="get" class="barre-filtres" data-filtres-tel>
   {{range $d.Variables}}<label class="choix">{{.Titre}} <select name="{{.Nom}}" data-envoi-auto><option value="">{{t "tous"}}</option>{{$v := .Valeur}}{{range .Choix}}<option {{if egal . $v}}selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
   <input type="hidden" name="periode" value="{{$d.Periode}}">
-  <nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Liens}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav>
+  <nav data-toujours aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Liens}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav>
   <noscript><button class="petit">{{t "Afficher"}}</button></noscript>
 </form>
 {{if gt (len $d.Rangees) 1}}<nav class="sommaire-tableau" aria-label="{{t "Rangées du tableau"}}">{{range $d.Rangees}}<a href="#{{ancre .Titre}}"{{if .NbProblemes}} class="pb" title="{{tf `%d chiffre(s) en attention ou en erreur` .NbProblemes}}"{{end}}>{{if .Titre}}{{.Titre}}{{else}}{{t "Général"}}{{end}}{{with .NbProblemes}} · {{.}}{{end}}</a>{{end}}</nav>{{end}}

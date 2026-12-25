@@ -23083,3 +23083,39 @@ toutes les autres entrées.
 - Tablette et ordinateur : rien ne change.
 - **Coût** : aucun (feuille de style et textes). **Menaces** : aucune nouvelle ; mêmes formulaires,
   même jeton CSRF, même code 2FA pour ouvrir.
+
+## 362. Téléphone : plus de place sur toutes les pages (demande du 25/12) **[À valider]**
+
+- **Demande** : « Tu vois d'autres améliorations pour gagner de la place sur mobile sur toutes les
+  pages ? », puis accord sur les 11 points proposés.
+- **Mesure** (390 × 844 px, données de démonstration) : distance entre le haut de l'écran et les
+  premières données, § 361 déjà compté.
+
+| Page | Avant | Après |
+|---|---|---|
+| Mises à jour des agents | 783 px | 234 px |
+| Événements | 495 px | 239 px |
+| Santé de mirador | 472 px | 246 px |
+| Inventaire | 458 px | 258 px |
+| Chronologie (Cybersécurité) | 387 px | 231 px |
+| Mise à jour du serveur | 380 px | 211 px |
+| Disponibilité | 336 px (page : 9 235 px) | 241 px (page : 5 381 px) |
+
+- **Aide de la page** : « ? » à côté du titre ; un appui montre le texte. Seulement l'explication
+  placée avant les données ; une phrase qui porte des données (incident) reste affichée.
+- **Filtres** (Événements, Envois, Chronologie, Audit, tableaux) : un bouton « Filtres (2) » et, à
+  côté, les choix en cours. La période d'un tableau reste visible.
+- **Réglages** : une ligne ; le groupe devient une liste, ses pages restent à côté.
+- **Mises à jour des agents, Flux bloqués, Inventaire, sommaire d'un tableau** : pastilles sur une
+  ligne qui défile ; un problème passe en premier.
+- **Santé** : « 5 services à regarder » sur une ligne ; la liste en dessous dit déjà lesquels.
+- **Disponibilité** : nom, taux et bande des jours ; la marge si elle est entamée ; objectif et
+  arrêts derrière « ⋯ ».
+- **Fiche d'une machine** : ‹ › à côté du nom, « Seuils d'alerte » en lien.
+- **Incident** : la frise devient une liste dans l'ordre du temps.
+- **Écarté** : textes ou boutons plus petits, barre du bas cachée.
+- Tablette et ordinateur : rien ne change (sauf la barre de marge de Disponibilité, cachée de 641 à
+  767 px pour que le tableau tienne). Sans JavaScript, tout reste affiché.
+- **Coût** : environ 13 Kio de script et de style, gardés en cache par le navigateur ; aucune requête
+  ni calcul de plus sur le serveur. **Menaces** : aucune nouvelle ; textes posés en `textContent`,
+  adresses des groupes reprises des liens de la page.

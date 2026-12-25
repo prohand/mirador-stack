@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/17-small-tools.js : listes data-envoi-auto, onglet actif visible, longues aides repliées, lignes de logs semblables.
+// ===== js/17-small-tools.js : listes data-envoi-auto, onglet actif visible, aide de la page derrière « ? », longues aides repliées, lignes de logs semblables.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
@@ -65,7 +65,7 @@ document.addEventListener("change", function (ev) {
 // Fondu sur le bord qui cache encore des onglets (retour du 20/11).
 (function () {
   // Rangées qui défilent au doigt sur téléphone (pastilles : SPEC § 342).
-  var DEFILE = ".onglets, .segment, .liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .cases-taches";
+  var DEFILE = ".onglets, .segment, .liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .cases-taches, .maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau";
   function bords(nav) {
     var reste = nav.scrollWidth - nav.clientWidth;
     nav.classList.toggle("plus-g", reste > 2 && nav.scrollLeft > 2);
@@ -97,9 +97,33 @@ document.addEventListener("change", function (ev) {
 // écran (audit du 19/11). « Sans aides » (menu) les cache toujours toutes.
 (function () {
   if (!window.matchMedia || !window.matchMedia("(max-width: 640px)").matches) { return; }
+  // Explication de la page (premier long paragraphe avant les données) :
+  // cachée derrière un « ? » à côté du titre (SPEC § 362).
+  function derriereTitre(el) {
+    var h1 = document.querySelector("main h1"), carte = document.querySelector("main .carte");
+    if (!h1 || el.parentElement.tagName !== "MAIN" || document.querySelector(".bouton-aide-page") || el.querySelector(".pastille, form")
+      || !(h1.compareDocumentPosition(el) & 4) || (carte && !(el.compareDocumentPosition(carte) & 4))) { return false; }
+    var ligne = document.createElement("div"), b = document.createElement("button");
+    ligne.className = "titre-aide";
+    h1.parentElement.insertBefore(ligne, h1);
+    ligne.appendChild(h1);
+    b.type = "button";
+    b.className = "secondaire bouton-aide-page";
+    b.textContent = "?";
+    b.setAttribute("aria-label", T("Aide de la page"));
+    b.setAttribute("aria-expanded", "false");
+    el.classList.add("aide-page");
+    b.addEventListener("click", function () {
+      b.setAttribute("aria-expanded", el.classList.toggle("ouverte") ? "true" : "false");
+    });
+    ligne.appendChild(b);
+    return true;
+  }
   // Aides, et paragraphes d'introduction posés directement sous le titre.
   document.querySelectorAll("main .aide, main > p.sous, main > p:not([class])").forEach(function (el) {
     if (el.parentElement.closest(".aide") || el.closest("form, table, details") || el.textContent.trim().length <= 140) { return; }
+    if (el.hasAttribute("data-donnees")) { return; } // des données, pas une aide
+    if (derriereTitre(el)) { return; }
     el.classList.add("aide-repliee");
     var b = document.createElement("button");
     b.type = "button";

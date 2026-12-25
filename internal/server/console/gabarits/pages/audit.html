@@ -1,9 +1,9 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>{{t "Journal d'audit"}}</h1>
-<section class="carte"><form method="get" class="filtres-audit">
+<section class="carte"><form method="get" class="filtres-audit" data-filtres-tel>
 <label>{{t "Catégorie"}} <select name="categorie" data-envoi-auto><option value="">{{t "Toutes"}}</option>{{range $d.Categories}}<option value="{{.Cle}}"{{if eq .Cle $d.F.Categorie}} selected{{end}}>{{t .Titre}}</option>{{end}}</select></label>
 <label>{{t "Qui"}} <select name="qui" data-envoi-auto><option value="">{{t "Tout le monde"}}</option>{{range $d.Quis}}<option{{if eq . $d.F.Qui}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-<label>{{t "Période"}} <select name="periode" data-envoi-auto>{{range $p := (liste "24h" "7j" "30j" "tout")}}<option value="{{$p}}"{{if eq $p $d.F.Periode}} selected{{end}}>{{if eq $p "24h"}}{{t "24 h"}}{{else if eq $p "7j"}}{{t "7 jours"}}{{else if eq $p "30j"}}{{t "30 jours"}}{{else}}{{t "Tout"}}{{end}}</option>{{end}}</select></label>
+<label>{{t "Période"}} <select name="periode" data-envoi-auto data-defaut="7j">{{range $p := (liste "24h" "7j" "30j" "tout")}}<option value="{{$p}}"{{if eq $p $d.F.Periode}} selected{{end}}>{{if eq $p "24h"}}{{t "24 h"}}{{else if eq $p "7j"}}{{t "7 jours"}}{{else if eq $p "30j"}}{{t "30 jours"}}{{else}}{{t "Tout"}}{{end}}</option>{{end}}</select></label>
 <label>{{t "Recherche"}} <input name="q" value="{{$d.F.Recherche}}" maxlength="100" size="22" placeholder="{{t "machine, règle, modèle…"}}" data-envoi-frappe></label>
 <label class="case"><input type="checkbox" name="auto" value="1" data-envoi-auto{{if $d.F.Auto}} checked{{end}}> {{t "Montrer les actions automatiques"}}</label>
 <label class="case"><input type="checkbox" name="sensibles" value="1" data-envoi-auto{{if $d.F.Sensibles}} checked{{end}}> {{t "Sensibles seulement"}}</label>

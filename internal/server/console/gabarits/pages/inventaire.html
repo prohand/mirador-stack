@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Onglet « Inventaire » de Machines (demande du 20/12, SPEC § 248.3) :
      matériel et système de chaque machine à agent, lus par l'agent. */}}
-<div class="titre-page"><div><h1>{{t "Inventaire"}}</h1>
+<div class="titre-page titre-court"><div><h1>{{t "Inventaire"}}</h1>
 <p>{{$d.NbAvecInfos}} {{accord $d.NbAvecInfos "machine(s) avec inventaire"}} · {{$d.Modeles}} {{accord $d.Modeles "modèle(s) différent(s)"}}</p></div>
 <div class="actions"><a class="bouton secondaire" href="/inventory?format=csv{{with $d.Recherche}}&amp;q={{.}}{{end}}">{{t "Exporter (CSV)"}}</a></div></div>
 {{template "onglets-machines" (dict "Actif" "inventaire" "N" $.NbMajSecurite)}}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/14-phone.js : téléphone : bouton « Plus », tableaux en cartes.
+// ===== js/14-phone.js : téléphone : bouton « Plus », tableaux en cartes, filtres et réglages rangés.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
@@ -108,3 +108,85 @@
   document.addEventListener("mirador:fragment", etiqueter);
 })();
 
+// Téléphone : place gagnée en haut des pages (SPEC § 362). Le script range,
+// le CSS (640 px au plus) cache ; sans JavaScript, tout reste affiché.
+(function () {
+  if (!window.matchMedia || !window.matchMedia("(max-width: 640px)").matches) { return; }
+
+  // Filtres repliés derrière un bouton : « Filtres (2) », puis les choix en
+  // cours. Compté comme actif : ce qui n'est pas la valeur de départ (liste :
+  // choix vide ou data-defaut ; champ : vide ; case : décochée).
+  // [data-toujours] : morceau du formulaire qui reste visible.
+  function filtres() {
+    document.querySelectorAll("form[data-filtres-tel]:not(.filtres-replies)").forEach(function (f, i) {
+      var choix = [], actifs = 0;
+      Array.prototype.forEach.call(f.elements, function (c) {
+        if (c.type === "hidden" || c.tagName === "BUTTON" || c.closest("[data-toujours]")) { return; }
+        if (c.tagName === "SELECT") {
+          var o = c.options[c.selectedIndex];
+          if (!o || (o.value === "" && !c.hasAttribute("data-defaut"))) { return; }
+          choix.push(o.textContent.trim());
+          if (o.value !== c.getAttribute("data-defaut")) { actifs++; }
+        } else if (c.type === "checkbox") {
+          if (c.checked) { actifs++; choix.push(c.closest("label") ? c.closest("label").textContent.trim() : c.name); }
+        } else if (c.value) { actifs++; choix.push(c.value); }
+      });
+      if (!f.id) { f.id = "filtres-tel-" + i; }
+      var b = document.createElement("button"), r = document.createElement("span");
+      b.type = "button";
+      b.className = "secondaire bouton-filtres";
+      b.textContent = T("Filtres") + (actifs ? " (" + actifs + ")" : "");
+      b.setAttribute("aria-expanded", "false");
+      b.setAttribute("aria-controls", f.id);
+      r.className = "choix-filtres";
+      r.textContent = choix.join(" · ");
+      b.addEventListener("click", function () {
+        b.setAttribute("aria-expanded", f.classList.toggle("deplies") ? "true" : "false");
+      });
+      f.insertBefore(r, f.firstChild);
+      f.insertBefore(b, r);
+      f.classList.add("filtres-replies");
+    });
+  }
+
+  // Réglages : les deux rangées d'onglets sur une ligne. Le groupe devient
+  // une liste, les pages du groupe restent à côté.
+  function reglages() {
+    document.querySelectorAll(".onglets-reglages:not(.une-ligne)").forEach(function (nav) {
+      var groupes = nav.querySelector(".groupes-reglages"), pages = nav.querySelector(".pages-reglages");
+      if (!groupes || !pages) { return; }
+      var s = document.createElement("select");
+      s.className = "choix-groupe";
+      s.setAttribute("aria-label", T("Groupe de réglages"));
+      groupes.querySelectorAll("a").forEach(function (a) {
+        s.add(new Option(a.textContent.trim(), a.getAttribute("href"), a.classList.contains("actif"), a.classList.contains("actif")));
+      });
+      s.addEventListener("change", function () { window.location.href = s.value; });
+      nav.insertBefore(s, pages);
+      nav.classList.add("une-ligne");
+    });
+  }
+
+  // Disponibilité : objectif et arrêts d'un élément montrés à la demande.
+  function dispo() {
+    document.querySelectorAll(".table-dispo > tbody > tr:not([data-detail])").forEach(function (tr) {
+      var jours = tr.querySelector(".barres-jours"), nom = tr.querySelector("strong");
+      if (!jours) { return; }
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "secondaire voir-dispo";
+      b.textContent = "⋯";
+      b.setAttribute("aria-label", T("Détail") + (nom ? " " + nom.textContent : ""));
+      b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", function () {
+        b.setAttribute("aria-expanded", tr.classList.toggle("deplie") ? "true" : "false");
+      });
+      jours.insertAdjacentElement("afterend", b);
+      tr.setAttribute("data-detail", "");
+    });
+  }
+
+  function ranger() { filtres(); reglages(); dispo(); }
+  ranger();
+  document.addEventListener("mirador:fragment", ranger);
+})();

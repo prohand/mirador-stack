@@ -2,7 +2,7 @@
 <h1>{{t "Historique des envois"}}</h1>
 {{template "onglets-alertes" "envois"}}
 {{/* SPEC § 182 : filtres, pages, texte des messages lu seulement au clic sur « Voir ». */}}
-<form method="get" action="/deliveries" class="ligne filtres">
+<form method="get" action="/deliveries" class="ligne filtres" data-filtres-tel>
   <label>{{t "Canal"}} <select name="canal"><option value="">{{t "Tous"}}</option>{{range $d.Canaux}}<option value="{{.}}"{{if eq . $d.Filtre.Canal}} selected{{end}}>{{motTechnique .}}</option>{{end}}</select></label>
   <label>{{t "Statut"}} <select name="statut"><option value="">{{t "Tous"}}</option>{{range $d.Statuts}}<option value="{{.}}"{{if eq . $d.Filtre.Statut}} selected{{end}}>{{t (majuscule .)}}</option>{{end}}</select></label>
   <button class="secondaire">{{t "Filtrer"}}</button>{{if or $d.Filtre.Canal $d.Filtre.Statut}} <a href="/deliveries">{{t "Effacer"}}</a>{{end}}
