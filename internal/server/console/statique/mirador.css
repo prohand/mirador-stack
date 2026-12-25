@@ -818,6 +818,10 @@ details.bruyantes > summary h3 { margin: 0; }
   box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
 body.avec-plein-ecran::before { content: ""; position: fixed; inset: 0; z-index: 59; background: rgba(0, 0, 0, .45); }
 @media print { .outils-courbe { display: none; } }
+/* Ctrl+P : courbes en cours de chargement, puis l'impression s'ouvre (graphes.js). */
+.preparation-impression { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 70; margin: 0; max-width: calc(100vw - 32px); box-shadow: var(--relief-3); }
+.graphe.pas-chargee { min-height: 0; height: auto; font-style: italic; color: var(--doux); }
+@media print { .preparation-impression { display: none; } .carte:has(> [data-courbe]) { break-inside: avoid; } details.rangee > summary { break-after: avoid; } }
 /* Les plus gourmands (SPEC § 31). */
 .gourmands { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .gourmands td.nombre { white-space: nowrap; }

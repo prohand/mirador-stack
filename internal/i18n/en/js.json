@@ -236,5 +236,10 @@
   "Aide de la page": "Help for this page",
   "Groupe de réglages": "Settings group",
   "Filtres": "Filters",
-  "j": "d"
+  "j": "d",
+  "Impression : chargement des courbes (%d sur %d)…": "Printing: loading charts (%d of %d)…",
+  "Courbe pas encore chargée : fermer l'impression, puis recommencer (Ctrl+P charge toutes les courbes avant d'imprimer).": "Chart not loaded yet: close the print window, then print again (Ctrl+P loads every chart before printing).",
+  "Direct coupé : nouvel essai…": "Live view interrupted: retrying…",
+  "C'est terminé. La page n'est pas rechargée, pour garder votre saisie : l'enregistrer, ou recharger la page pour voir le résultat.": "Finished. The page was not reloaded, to keep what you typed: save it, or reload the page to see the result.",
+  "Requête pas générée (connexion ?) : réessayer, ou recharger la page.": "Query not generated (connection?): try again, or reload the page."
 }
