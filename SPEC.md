@@ -22695,3 +22695,54 @@ toutes les autres entrées.
   comparée seulement, coupée à 100 caractères et échappée ; aucune requête construite avec.
 - **Tests** : `TestSondesFriseEtEtiquettes`, `TestMesureFrise` (à la main) ; 168 vues
   (sept apparences, jour et nuit, 360 à 1400 px), aucun débordement.
+
+## 340. Fiche d'une sonde : la courbe dès le premier écran (retour du 25/12) **[Validé le 25/12]**
+
+- **Constat** (iPhone) : nom, état, boutons, machine, origine et chiffres prenaient une
+  ligne chacun ; la courbe commençait tout en bas de l'écran. Plus bas, le formulaire
+  « Modifier la sonde », toujours ouvert, faisait un tiers de la page.
+- **Changement, téléphone** :
+  - état, « ↻ Vérifier » et « Pause » sur une ligne, sans menu « ⋯ » (il ne cachait que
+    « Pause ») ;
+  - machine et « depuis … » sur une ligne ; genre et adresse dessous ;
+  - les trois chiffres côte à côte (fiches des applications aussi) ;
+  - « Voir aussi » sans son titre : un lien de plus visible ;
+  - carte « Alertes en cours » cachée quand il n'y en a pas (le chiffre 0 le dit).
+- **Changement, partout** :
+  - « Modifier la sonde » replié, en bas de page ; ouvert par le bouton « Modifier » de la
+    liste et après une erreur de saisie ;
+  - « Changer les étiquettes » replié ;
+  - carte « Liens » : sans la machine ni l'origine, déjà écrites en haut ; absente s'il
+    ne reste rien.
+- **Coût** : aucun. **Menaces** : inchangées (mêmes formulaires, mêmes contrôles).
+- **Tests** : `TestFicheSondeCourte` ; démonstration à 390 px : début de la courbe de 554
+  à 434 px, page entière de 3 366 à 1 582 px. 210 vues (deux sondes et une application,
+  sept apparences, jour et nuit, 360 à 1400 px) : aucun débordement.
+
+## 341. Logs : exclure des mots, des textes, des messages (retour du 25/12) **[Validé le 25/12]**
+
+- **Constat** : on ne pouvait écarter qu'une valeur de champ (machine, conteneur…), par
+  « － exclure » dans le détail d'une ligne. Aucun moyen d'écarter un mot. Et relancer
+  « Chercher » perdait les exclusions déjà posées.
+- **Changement** :
+  - champ **Exclure** à côté de « Rechercher » : une ligne qui contient l'un des mots
+    (entiers), ou l'un des "textes exacts", n'est pas montrée ; dans un texte, « * »
+    remplace n'importe quoi ;
+  - `-mot` et `-"texte"` dans la recherche font la même chose (avant : le tiret était
+    ignoré et le mot était cherché) ;
+  - « Exclure ce message » dans le détail d'une ligne, « Exclure » dans « Messages
+    regroupés » : le message est repris avec « * » à la place des nombres et des
+    adresses (absent s'il reste moins de 6 lettres : trop de lignes partiraient) ;
+  - une pastille rouge par exclusion, à retirer d'un clic ;
+  - vaut pour les lignes, le graphique, le direct, l'export et les recherches enregistrées ;
+  - « Chercher » garde les exclusions par champ.
+  - tablette, « Messages regroupés » : sans la jauge ni la petite courbe, pour la place.
+- **Limites** : 10 exclusions et 500 caractères.
+- **Coût** : rien sans exclusion ; avec cinq, environ 1 µs par ligne lue (1 s pour un
+  million de lignes). Rien de plus sur le disque : seul l'affichage change, les logs sont
+  tous gardés et les alertes ne changent pas.
+- **Menaces** : pas d'expression régulière (recherche simple, durée bornée comme avant) ;
+  textes échappés comme les autres filtres.
+- **Tests** : `TestExclureTextes`, `TestLireExclusions`, `TestExclureMessage`,
+  `BenchmarkFiltreExclure` ; 392 vues (sept apparences, jour et nuit, 360 à 1400 px) sans
+  débordement.

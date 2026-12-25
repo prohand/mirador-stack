@@ -153,6 +153,17 @@ document.addEventListener("change", function (ev) {
 
 // Notifications (SPEC § 262). Une ancre qui vise un bloc repliable ou un
 // canal (#destinataires, #canal-application depuis « Mon compte ») l'ouvre.
+// Adresse qui vise un bloc replié (« Modifier » d'une sonde : #modifier) :
+// il s'ouvre, sur toutes les pages (SPEC § 340).
+(function () {
+  function ouvrirCible() {
+    var c = window.location.hash.length > 1 ? document.getElementById(window.location.hash.slice(1)) : null;
+    if (c && c.tagName === "DETAILS" && !c.open) { c.open = true; c.scrollIntoView(); }
+  }
+  ouvrirCible();
+  window.addEventListener("hashchange", ouvrirCible);
+})();
+
 // Dans une carte « Ajouter un canal », la première saisie coche « Actif »
 // (sauf si la case a déjà été touchée) : régler un canal, c'est vouloir s'en servir.
 (function () {

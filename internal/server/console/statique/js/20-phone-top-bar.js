@@ -54,7 +54,7 @@
 // bouge dans la page : le CSS cache ou montre (ordinateur : « ⋯ » caché).
 (function () {
   function ranger() {
-    document.querySelectorAll(".titre-page > .actions:not([data-plus-actions]), .logs-tete > .actions:not([data-plus-actions])").forEach(function (a) {
+    document.querySelectorAll(".titre-page:not(.fiche-sonde) > .actions:not([data-plus-actions]), .logs-tete > .actions:not([data-plus-actions])").forEach(function (a) {
       var autres = Array.prototype.filter.call(a.children, function (x) { return !x.matches("nav, .voisines"); });
       if (autres.length < 2) { return; }
       a.setAttribute("data-plus-actions", "");

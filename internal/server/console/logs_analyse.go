@@ -96,7 +96,10 @@ type groupeLogs struct {
 	Evolution template.HTML
 	PremierVu string // « 12/10 », « il y a 40 min » ; vide si inconnu
 	Nouveau   bool
-	premier   int64
+	// LienExclure : « Exclure » ce message type (SPEC § 341).
+	LienExclure string
+	segments    []motifs.Segment
+	premier     int64
 }
 
 // TexteMachines : « pve1, srv-test » ou « 5 machines ».
@@ -140,7 +143,7 @@ func regrouperL(lg i18n.Langue, ls []stockage.Ligne, tri string, debut, fin int6
 	loc := fuseau.Load()
 	for _, gb := range groupesBruts(ls) {
 		gab := motifs.Gabarit(gb.Jetons)
-		g := groupeLogs{Cle: motifs.Cle(gab), Motif: segmentsMotif(gab), N: len(gb.Indices)}
+		g := groupeLogs{Cle: motifs.Cle(gab), Motif: segmentsMotif(gab), segments: motifs.SegmentsGabarit(gab), N: len(gb.Indices)}
 		vues := map[string]bool{}
 		var ts []int64
 		for _, i := range gb.Indices {

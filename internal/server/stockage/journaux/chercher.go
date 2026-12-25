@@ -27,10 +27,15 @@ type Requete struct {
 	// anciens noms d'une machine renommée : son historique).
 	Variantes map[string][]string
 	// Exclus : valeurs refusées par champ (« − exclure » de la page Logs).
-	Exclus   map[string][]string
-	Mots     string // mots entiers, tous présents, casse ignorée (rapide : filtre de Bloom)
-	Contient string // morceau de texte, casse ignorée (lit tous les blocs de la période)
-	Limite   int    // lignes renvoyées (défaut 500)
+	Exclus map[string][]string
+	// SansMots, SansTextes : une ligne qui contient l'un de ces mots entiers ou
+	// de ces textes est laissée de côté, casse ignorée (SPEC § 341). Dans un
+	// texte, « * » remplace n'importe quoi.
+	SansMots   []string
+	SansTextes []string
+	Mots       string // mots entiers, tous présents, casse ignorée (rapide : filtre de Bloom)
+	Contient   string // morceau de texte, casse ignorée (lit tous les blocs de la période)
+	Limite     int    // lignes renvoyées (défaut 500)
 	// Depuis : machine → lignes écrites jusqu'à cette date (ms) laissées de
 	// côté, pour cette recherche seulement (nom réutilisé, SPEC § 316).
 	Depuis map[string]int64
@@ -309,12 +314,24 @@ type filtre struct {
 	r        Requete
 	mots     []string
 	contient string
+	sansMots []string
+	sans     [][]string       // morceaux des textes exclus, dans l'ordre
 	masques  map[string]int64 // machine → lignes cachées jusqu'à (ms), SPEC § 228
 }
 
 func nouveauFiltre(r Requete) *filtre {
 	f := &filtre{r: r, contient: strings.ToLower(r.Contient)}
 	mots(r.Mots, func(w string) { f.mots = append(f.mots, w) })
+	for _, w := range r.SansMots {
+		if w != "" {
+			f.sansMots = append(f.sansMots, strings.ToLower(w))
+		}
+	}
+	for _, s := range r.SansTextes {
+		if ms := morceaux(s); len(ms) > 0 {
+			f.sans = append(f.sans, ms)
+		}
+	}
 	return f
 }
 
@@ -364,7 +381,7 @@ func (f *filtre) garde(l *stockage.Ligne) bool {
 			return false
 		}
 	}
-	if len(f.mots) == 0 && f.contient == "" {
+	if len(f.mots) == 0 && f.contient == "" && len(f.sansMots) == 0 && len(f.sans) == 0 {
 		return true
 	}
 	bas := strings.ToLower(l.Msg)
@@ -373,7 +390,29 @@ func (f *filtre) garde(l *stockage.Ligne) bool {
 			return false
 		}
 	}
-	return f.contient == "" || strings.Contains(bas, f.contient)
+	if f.contient != "" && !strings.Contains(bas, f.contient) {
+		return false
+	}
+	return !slices.ContainsFunc(f.sansMots, func(w string) bool { return contientMot(bas, w) }) &&
+		!slices.ContainsFunc(f.sans, func(ms []string) bool { return contientMorceaux(bas, ms) })
+}
+
+// morceaux : texte découpé aux « * », en minuscules (vide : rien à chercher).
+func morceaux(s string) []string {
+	return slices.DeleteFunc(strings.Split(strings.ToLower(s), "*"), func(x string) bool { return strings.TrimSpace(x) == "" })
+}
+
+// contientMorceaux : les morceaux sont dans s, dans l'ordre. Un seul passage :
+// prendre chaque morceau au plus tôt suffit.
+func contientMorceaux(s string, ms []string) bool {
+	for _, m := range ms {
+		i := strings.Index(s, m)
+		if i < 0 {
+			return false
+		}
+		s = s[i+len(m):]
+	}
+	return true
 }
 
 // contientMot : w apparaît dans s comme mot entier (pas au milieu d'un autre).

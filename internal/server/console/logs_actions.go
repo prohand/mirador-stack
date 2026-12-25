@@ -369,7 +369,7 @@ const (
 
 // paramsRecherche : paramètres gardés dans une recherche enregistrée.
 var paramsRecherche = map[string]bool{"host": true, "job": true, "level": true, "unit": true, "container": true, "site": true,
-	"env": true, "groupe": true, "sans": true, "q": true, "periode": true, "replier": true, "limite": true, "vue": true, "tri": true}
+	"env": true, "groupe": true, "sans": true, "exclure": true, "q": true, "periode": true, "replier": true, "limite": true, "vue": true, "tri": true}
 
 // nettoyerRequete : seulement les paramètres connus, revérifiés.
 func nettoyerRequete(brut string) (string, error) {

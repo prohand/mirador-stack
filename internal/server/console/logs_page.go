@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/journaux"
 )
@@ -34,6 +36,7 @@ const (
 	exportMax       = 10_000
 	exclusionsMax   = 10
 	rechercheMaxLen = 200
+	exclureMaxLen   = 500
 )
 
 // filtresLogs : la recherche lue dans l'adresse (page, direct, export).
@@ -43,7 +46,8 @@ type filtresLogs struct {
 	Exclus    map[string][]string
 	Mots      string
 	Contient  string
-	Recherche string // champ « Rechercher » tel que tapé
+	Sans      []exclusionTexte // champ « Exclure » (SPEC § 341)
+	Recherche string           // champ « Rechercher » tel que tapé
 	Periode   string
 	Debut     int64 // millisecondes
 	Fin       int64
@@ -132,6 +136,11 @@ func lireFiltresLogs(v url.Values, t time.Time) (filtresLogs, error) {
 	if len(f.Recherche) > rechercheMaxLen {
 		return f, errors.New("recherche : 200 caractères au plus")
 	}
+	if s := v.Get("exclure"); len(s) > exclureMaxLen {
+		return f, errors.New("exclure : 500 caractères au plus")
+	} else if f.Sans = lireExclusions(s); len(f.Sans) > exclusionsMax {
+		return f, errors.New("10 exclusions au plus")
+	}
 	// Période : zoom (de, a en millisecondes) ou durée jusqu'à maintenant.
 	de, _ := strconv.ParseInt(v.Get("de"), 10, 64)
 	a, _ := strconv.ParseInt(v.Get("a"), 10, 64)
@@ -161,8 +170,16 @@ func champConnu(nom string) bool {
 
 // requete : la recherche pour le moteur.
 func (f filtresLogs) requete(limite int) journaux.Requete {
-	return journaux.Requete{Debut: f.Debut, Fin: f.Fin, Champs: f.Champs, Variantes: copieVariantes(f.Variantes),
+	r := journaux.Requete{Debut: f.Debut, Fin: f.Fin, Champs: f.Champs, Variantes: copieVariantes(f.Variantes),
 		Exclus: f.Exclus, Mots: f.Mots, Contient: f.Contient, Limite: limite}
+	for _, x := range f.Sans {
+		if x.Mot {
+			r.SansMots = append(r.SansMots, x.Texte)
+		} else {
+			r.SansTextes = append(r.SansTextes, x.Texte)
+		}
+	}
+	return r
 }
 
 func copieVariantes(m map[string][]string) map[string][]string {
@@ -196,7 +213,8 @@ type ligneVue struct {
 	JSON                 string    // « Copier en JSON »
 	JSONJoli             []segment // message JSON mis en forme et coloré (détail)
 	LienAutour           string
-	Cible                bool // ligne visée par « Voir autour »
+	LienExclure          string // « Exclure ce message » (SPEC § 341), vide : rien à en tirer
+	Cible                bool   // ligne visée par « Voir autour »
 	// Lignes semblables qui se suivent (SPEC § 77) : la première porte le
 	// groupe (GroupeN lignes de plus, jusqu'à GroupeJusqua, sur ces
 	// machines) ; les suivantes ont Semblable = numéro du groupe.
@@ -295,6 +313,8 @@ type donneesLogs struct {
 	Sources      []ongletSource // Tout · Système · Docker · Équipements
 	Autres       []champLog     // dans « Plus de filtres »
 	Recherche    string
+	Exclure      string   // champ « Exclure »
+	Sans         []string // exclusions par champ, gardées par le formulaire
 	Periode      string
 	Periodes     []string
 	Perso        bool
@@ -413,6 +433,7 @@ func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t
 			x.Champs = append(x.Champs, cv)
 		}
 		x.JSONJoli = jsonJoli(l.Msg)
+		x.LienExclure = lienExclureMessage(v, f, motifs.Segments(l.Msg))
 		if b, err := json.Marshal(map[string]any{"heure": tl.Format(time.RFC3339), "message": l.Msg, "champs": l.Champs}); err == nil {
 			x.JSON = string(b)
 		}
@@ -458,6 +479,18 @@ func pastilles(v url.Values, f filtresLogs) []pastilleFiltre {
 				}
 			}
 			w["sans"] = reste
+		})})
+	}
+	for i, x := range f.Sans {
+		titre := "sans texte"
+		if x.Mot {
+			titre = "sans mot"
+		}
+		out = append(out, pastilleFiltre{Titre: titre, Valeur: x.Texte, Exclu: true, Lien: lienLogsAvec(v, func(w url.Values) {
+			w.Set("exclure", ecrireExclusions(slices.Delete(slices.Clone(f.Sans), i, i+1)))
+			if w.Get("exclure") == "" {
+				w.Del("exclure")
+			}
 		})})
 	}
 	if f.Mots != "" {
@@ -544,7 +577,7 @@ func traduireLignesLogs(l i18n.Langue, ls []ligneVue) {
 
 // parametresPageLogs : paramètres de la page, en plus des champs (champsLogs)
 // et de « sans ».
-var parametresPageLogs = []string{"q", "mots", "contient", "periode", "de", "a", "limite", "replier", "vue", "tri", "motif",
+var parametresPageLogs = []string{"q", "exclure", "mots", "contient", "periode", "de", "a", "limite", "replier", "vue", "tri", "motif",
 	"avant", "autour", "n_avant", "n_apres", "modifier_recherche"}
 
 // parametresLogs : les paramètres que la page connaît, une valeur par
@@ -569,6 +602,11 @@ func parametresLogs(v url.Values) url.Values {
 			w.Del(nom)
 		}
 	}
+	// « -mot » dans la recherche : rangé dans le champ « Exclure ».
+	if q, sans := separerExclusions(w.Get("q")); len(sans) > 0 {
+		w.Set("q", q)
+		w.Set("exclure", strings.TrimSpace(w.Get("exclure")+" "+ecrireExclusions(sans)))
+	}
 	if s := v["sans"]; len(s) > 0 {
 		w["sans"] = s[:min(len(s), exclusionsMax+1)]
 	}
@@ -588,6 +626,7 @@ func (c *Console) pageLogs(q *req) {
 	}
 	f, err := lireFiltresLogs(v, q.t)
 	d.Recherche, d.Periode, d.Perso = f.Recherche, f.Periode, f.Perso
+	d.Exclure, d.Sans = v.Get("exclure"), v["sans"]
 	if f.Perso {
 		loc := fuseau.Load()
 		d.PeriodePerso = time.UnixMilli(f.Debut).In(loc).Format("02/01 15:04") + " → " + time.UnixMilli(f.Fin).In(loc).Format("15:04")
@@ -735,6 +774,9 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 			reg = nil // « vu pour la première fois » est compté sur tout le parc (SPEC § 316)
 		}
 		d.Groupes = regrouperL(q.l, ls, d.Tri, r.Debut, r.Fin, reg, q.t)
+		for i := range d.Groupes {
+			d.Groupes[i].LienExclure = lienExclureMessage(v, f, d.Groupes[i].segments)
+		}
 		d.Apprentissage = c.opt.Motifs != nil && c.opt.Motifs.Apprentissage(q.t)
 	}
 	affichees := pageDeLogs(ls, d.Limite, res.Tronque)

@@ -92,7 +92,12 @@ func TestEffacer(t *testing.T) {
 	if n := compterMachine(t, m, "nas"); n != 0 {
 		t.Errorf("nas encore visible pendant l'effacement : %d", n)
 	}
-	if err := m.Fermer(); err != nil { // attend la fin de la réécriture
+	// Attendre la fin de la réécriture : un arrêt l'interrompt (la suite reste
+	// cachée), et sur une machine chargée elle n'avait pas encore commencé.
+	for fin := time.Now().Add(20 * time.Second); m.Effaces.Load() == 0 && time.Now().Before(fin); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := m.Fermer(); err != nil {
 		t.Fatal(err)
 	}
 	if m.Effaces.Load() != 1001 {
