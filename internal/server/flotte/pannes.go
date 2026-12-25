@@ -17,7 +17,7 @@ import (
 // métriques envoyées par l'agent au même moment soient écrites).
 
 const (
-	pannesParMinute  = 30  // par machine : un service qui tombe en boucle ne remplit pas la base
+	pannesParMinute  = 30  // par machine et par compteur (compteDe) : un service qui tombe en boucle ne remplit pas la base
 	pannesParMachine = 500 // lignes gardées par machine
 	gardePannes      = 30 * 24 * time.Hour
 	delaiReveil      = 2 * time.Second
@@ -36,11 +36,33 @@ type Panne struct {
 	Type, Objet, Texte string
 }
 
+// Compteurs séparés, pannesParMinute chacun (revue du 25/12) : les simples
+// changements de conteneurs (« docker compose up ») prenaient toute la place
+// de la minute, et l'alerte d'une connexion SSH, jamais renvoyée par
+// l'agent, était perdue. De même, un service en boucle n'écarte plus une
+// connexion SSH.
+const (
+	comptePannes = iota
+	compteEtats  // conteneurs : rien n'est noté en base
+	compteSSH
+	nbComptes
+)
+
+func compteDe(typ string) int {
+	switch typ {
+	case protocole.EvenementDockerEtat:
+		return compteEtats
+	case protocole.EvenementSSH:
+		return compteSSH
+	}
+	return comptePannes
+}
+
 // limitePannes : compte par machine et par minute.
 type limitePannes struct {
 	mu      sync.Mutex
 	minute  int64
-	nb      map[int64]int
+	nb      map[int64]*[nbComptes]int
 	reveils map[int64]time.Time // dernier réveil du moteur demandé par machine
 }
 
@@ -67,14 +89,20 @@ func (l *limitePannes) reveilPermis(machine int64, t time.Time) bool {
 	return true
 }
 
-func (l *limitePannes) permis(machine int64, t time.Time) bool {
+func (l *limitePannes) permis(machine int64, typ string, t time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if m := t.Unix() / 60; m != l.minute || l.nb == nil {
-		l.minute, l.nb = m, map[int64]int{}
+		l.minute, l.nb = m, map[int64]*[nbComptes]int{}
 	}
-	l.nb[machine]++
-	return l.nb[machine] <= pannesParMinute
+	n := l.nb[machine]
+	if n == nil {
+		n = new([nbComptes]int)
+		l.nb[machine] = n
+	}
+	c := compteDe(typ)
+	n[c]++
+	return n[c] <= pannesParMinute
 }
 
 func (f *Flotte) recevoirEvenement(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +121,7 @@ func (f *Flotte) recevoirEvenement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := f.opt.Maintenant()
-	if !f.pannes.permis(m.ID, t) {
+	if !f.pannes.permis(m.ID, e.Type, t) {
 		erreur(w, http.StatusTooManyRequests, "trop d'événements")
 		return
 	}

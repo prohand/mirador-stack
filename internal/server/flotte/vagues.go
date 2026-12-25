@@ -32,6 +32,11 @@ const muetteVague = 10 * time.Minute
 // raisonMuette : pause quand aucune machine de la vague ne répond.
 const raisonMuette = "aucune machine de la vague à jour et en ligne : version pas éprouvée (« Reprendre » continue quand même)"
 
+// raisonVide : pause quand la vague n'a plus de machine (supprimée, passée
+// dans un autre groupe…). Avant (revue du 25/12), une vague vide comptait
+// comme saine et la suivante partait sans que rien ait été éprouvé.
+const raisonVide = "aucune machine dans la vague : version pas éprouvée (« Reprendre » continue quand même)"
+
 // Vague : une étape du déploiement.
 type Vague struct {
 	Genre  string `json:"genre"`  // machine, groupe, site, tout
@@ -276,6 +281,10 @@ func AvancerDeploiement(ctx context.Context, db *sql.DB, t time.Time) (string, e
 	case e.Echecs > 0:
 		d.Pause, d.Raison = true, fmt.Sprintf("%d %s dans la vague « %s »", e.Echecs, map[bool]string{true: "échec", false: "échecs"}[e.Echecs == 1], e.Titre())
 		return "déploiement " + d.Version + " en pause : " + d.Raison, ecrireDeploiement(ctx, db, d, "mirador", "vagues_pause", t)
+	case e.Total == 0 && d.Vagues[cour].Genre != "tout" && !d.Vagues[cour].Passee:
+		d.Pause, d.Raison = true, raisonVide
+		d.Vagues[cour].Saine = 0
+		return "déploiement " + d.Version + " en pause : " + d.Raison, ecrireDeploiement(ctx, db, d, "mirador", "vagues_pause", t)
 	case e.AJour+e.Muettes < e.Total:
 		return "", nil // pas encore tout à jour
 	case d.Vagues[cour].Saine == 0:
@@ -309,7 +318,7 @@ func PauseDeploiement(ctx context.Context, db *sql.DB, pause bool, qui string, t
 	if d == nil || d.Fini {
 		return errors.New("aucun déploiement en cours")
 	}
-	if !pause && d.Raison == raisonMuette { // l'administrateur passe outre
+	if !pause && (d.Raison == raisonMuette || d.Raison == raisonVide) { // l'administrateur passe outre
 		for i := len(d.Vagues) - 1; i >= 0; i-- {
 			if d.Vagues[i].Lancee > 0 {
 				d.Vagues[i].Passee = true
@@ -329,4 +338,20 @@ func PauseDeploiement(ctx context.Context, db *sql.DB, pause bool, qui string, t
 // restent : la page des mises à jour permet de les changer).
 func ArreterDeploiement(ctx context.Context, db *sql.DB, qui string, t time.Time) error {
 	return ecrireDeploiement(ctx, db, nil, qui, "vagues_arret", t)
+}
+
+// RenommerVagues : le déploiement suit une machine, un groupe ou un site
+// renommé (genre : « machine », « groupe » ou « site »), dans la même
+// transaction que le renommage. À la suppression d'une machine, rien à
+// faire : sa vague vide met le déploiement en pause.
+func RenommerVagues(ctx context.Context, tx *sql.Tx, genre, ancien, nouveau string) error {
+	return reecrireReglage(ctx, tx, cleVagues, func(d *Deploiement) bool {
+		change := false
+		for i := range d.Vagues {
+			if v := &d.Vagues[i]; v.Genre == genre && (v.Valeur == ancien || genre != "machine" && strings.EqualFold(v.Valeur, ancien)) {
+				v.Valeur, change = nouveau, true
+			}
+		}
+		return change
+	})
 }

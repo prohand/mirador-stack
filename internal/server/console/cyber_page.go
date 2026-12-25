@@ -48,6 +48,9 @@ type ligneCyber struct {
 	// Même point sans la machine : « C'est voulu partout » (SPEC § 365).
 	// Vide si ça ne s'accepte pas ainsi.
 	ClePartout string
+	// entiere : clé jamais raccourcie, pour retrouver un point accepté avant
+	// un renommage de la machine (flotte.PointAccepte.Avant).
+	entiere string
 }
 
 // partoutCyber : un conteneur à accepter en un clic pour toutes les machines.
@@ -128,17 +131,12 @@ type PointsCyber struct {
 
 // Points acceptés (« C'est voulu ») : réglage « cyber.acceptes ».
 const (
-	cleCyberAcceptes = "cyber.acceptes"
+	cleCyberAcceptes = flotte.CleCyberAcceptes
 	maxCyberAcceptes = 500
 	prefixePartout   = "ct*|" // conteneur accepté sur toutes les machines
 )
 
-type pointAccepte struct {
-	Cle   string `json:"cle"`
-	Texte string `json:"texte"` // en français
-	Par   string `json:"par"`
-	Le    int64  `json:"le"`
-}
+type pointAccepte struct{ flotte.PointAccepte }
 
 // Partout : accepté pour toutes les machines (SPEC § 365).
 func (p pointAccepte) Partout() bool {
@@ -184,9 +182,19 @@ func decoupeListe(s string) []string { return strings.Split(strings.ReplaceAll(s
 func clesAcceptees(l []pointAccepte) map[string]bool {
 	out := map[string]bool{}
 	for _, x := range l {
-		out[x.Cle] = true
+		if x.Avant == "" { // sinon : voir accepteAvant
+			out[x.Cle] = true
+		}
 	}
 	return out
+}
+
+// accepteAvant : point accepté sous l'ancien nom de la machine, avec une clé
+// trop longue pour être réécrite au renommage : elle est recalculée ici.
+func accepteAvant(l []pointAccepte, x ligneCyber) bool {
+	return x.entiere != "" && slices.ContainsFunc(l, func(p pointAccepte) bool {
+		return p.Avant != "" && p.Machine == x.Machine && p.Cle == coupeCle(flotte.RemplacerMachineCle(x.entiere, p.Avant))
+	})
 }
 
 // portsSensibles : services sans protection propre, ou qui n'ont rien à
@@ -199,10 +207,16 @@ var portsSensibles = map[string]string{
 func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyber) {
 	d.Acceptes = c.lireCyberAcceptes(ctx)
 	accepte := clesAcceptees(d.Acceptes)
+	anciens := c.anciensNoms()
 	ajouter := func(gs ...groupeCyber) {
 		for _, g := range gs {
 			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool {
-				return couvert(accepte, l.Cle) || couvert(accepte, l.ClePartout)
+				// Machine renommée : ses mesures à l'ancien nom restent lisibles
+				// une heure ou deux jours ; le nouveau nom dit la même chose.
+				if l.Machine != "" && anciens[l.Machine] != "" {
+					return true
+				}
+				return couvert(accepte, l.Cle) || couvert(accepte, l.ClePartout) || accepteAvant(d.Acceptes, l)
 			})
 			if len(g.Lignes) == 0 {
 				continue
@@ -523,7 +537,9 @@ func (c *Console) postCyber(q *req) {
 		c.retour(q, vers, err, "")
 		return
 	}
-	l = slices.DeleteFunc(l, func(x pointAccepte) bool { return x.Cle == cle })
+	// Accepter : le point d'une machine renommée depuis (même clé raccourcie,
+	// voir flotte.PointAccepte) n'est pas celui-ci, il reste.
+	l = slices.DeleteFunc(l, func(x pointAccepte) bool { return x.Cle == cle && (x.Avant == "" || f.texte("action") != "accepter") })
 	action, ok := "cyber_remis", "point remis dans la liste"
 	switch f.texte("action") {
 	case "accepter":
@@ -536,7 +552,7 @@ func (c *Console) postCyber(q *req) {
 			c.retour(q, vers, errors.New("trop de points acceptés : en remettre quelques-uns"), "")
 			return
 		}
-		l = append(l, pointAccepte{Cle: cle, Texte: texte, Par: q.qui(), Le: q.t.Unix()})
+		l = append(l, pointAccepte{flotte.PointAccepte{Cle: cle, Texte: texte, Par: q.qui(), Le: q.t.Unix()}})
 		action, ok = "cyber_accepte", "point accepté : plus montré ici"
 	case "remettre":
 	default:

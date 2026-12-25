@@ -47,8 +47,13 @@ const (
 )
 
 // completer : réglage enregistré avant l'ajout de l'audit et de
-// l'historique → leurs valeurs par défaut.
+// l'historique → leurs valeurs par défaut. Moins de 2 jours de métriques
+// brutes (accepté jusqu'à la revue du 25/12) → 2 jours : les agrégats
+// n'étaient jamais calculés. Le plafond de taille s'applique toujours.
 func (c *Conservation) completer() {
+	if c.Brut > 0 && time.Duration(c.Brut) < metriques.RetentionBrutMin {
+		c.Brut = alertes.Duree(metriques.RetentionBrutMin)
+	}
 	if c.Audit == 0 {
 		c.Audit = auditDefaut
 	}
@@ -81,7 +86,7 @@ func (c Conservation) Valider() error {
 			errs = append(errs, fmt.Errorf("%s : entre %s et %s", nom, dureeLisible(min), dureeLisible(max)))
 		}
 	}
-	borne("métriques brutes", c.Brut, j, 90*j)
+	borne("métriques brutes", c.Brut, metriques.RetentionBrutMin, 90*j)
 	borne("métriques agrégées", c.Agrege, 7*j, 730*j)
 	borne("logs", c.Logs, j, 365*j)
 	// Audit : 90 j au moins (on ne peut pas effacer vite ses propres traces).

@@ -50,6 +50,12 @@ var HorsOrdreMax int64 = 32
 // Fenetre : pas des agrégats.
 const Fenetre = 5 * time.Minute
 
+// RetentionBrutMin : conservation brute la plus courte utile. Les agrégats
+// d'une fenêtre sont calculés 24 h après sa fin (Options.Retard) : avec un
+// jour de points bruts, ils partaient avant d'être agrégés et il ne restait
+// aucun historique au-delà de 24 h (revue du 25/12).
+const RetentionBrutMin = 48 * time.Hour
+
 // Reglages modifiables à chaud (depuis l'interface, étape 5).
 type Reglages struct {
 	RetentionBrut, RetentionAgrege time.Duration
@@ -275,8 +281,16 @@ func (m *Moteur) noterEchec(ctx context.Context) {
 func (m *Moteur) Interroger(debut, fin int64) (q storage.Querier, agrege bool, err error) {
 	limite := m.opt.Maintenant().Add(-m.Reglages().RetentionBrut).UnixMilli()
 	if debut >= limite {
-		q, err = m.brut.Querier(debut, fin)
-		return q, false, err
+		// Points bruts partis plus tôt que prévu (plafond de taille, ou
+		// conservation augmentée depuis peu) : le début vient des agrégats
+		// (revue du 25/12 ; avant, un trou dans la courbe). Serveur neuf :
+		// pas d'agrégat plus ancien, la base brute suffit.
+		coupe := plusAncien(m.brut)
+		if a := plusAncien(m.agrege); coupe == 0 || coupe <= debut || a == 0 || a >= coupe {
+			q, err = m.brut.Querier(debut, fin)
+			return q, false, err
+		}
+		return m.deuxBases(debut, coupe, fin)
 	}
 	jusqua := m.lireProgression() // fin des fenêtres agrégées (exclue)
 	if jusqua <= debut || jusqua > fin {
@@ -287,11 +301,20 @@ func (m *Moteur) Interroger(debut, fin int64) (q storage.Querier, agrege bool, e
 		}
 		jusqua = debut
 	}
-	qa, err := m.agrege.Querier(debut, jusqua-1)
+	return m.deuxBases(debut, jusqua, fin)
+}
+
+// deuxBases : agrégats avant coupe, points bruts à partir de coupe.
+func (m *Moteur) deuxBases(debut, coupe, fin int64) (storage.Querier, bool, error) {
+	if coupe > fin {
+		q, err := m.agrege.Querier(debut, fin)
+		return q, true, err
+	}
+	qa, err := m.agrege.Querier(debut, coupe-1)
 	if err != nil {
 		return nil, true, err
 	}
-	qb, err := m.brut.Querier(max(jusqua, limite), fin)
+	qb, err := m.brut.Querier(coupe, fin)
 	if err != nil {
 		_ = qa.Close()
 		return nil, true, err
@@ -595,14 +618,17 @@ func (m *Moteur) Effacer(ctx context.Context, filtres ...*labels.Matcher) error 
 // Etat : nombre de séries en mémoire et plus ancienne donnée de chaque base
 // (millisecondes ; 0 = vide). Sert à la page « Conservation des données ».
 func (m *Moteur) Etat() (series uint64, brutMin, agregeMin int64) {
-	plusAncien := func(db *tsdb.DB) int64 {
-		if bs := db.Blocks(); len(bs) > 0 {
-			return bs[0].Meta().MinTime
-		}
-		if t := db.Head().MinTime(); t != math.MaxInt64 {
-			return t
-		}
-		return 0
-	}
 	return m.brut.Head().NumSeries(), plusAncien(m.brut), plusAncien(m.agrege)
+}
+
+// plusAncien : date du plus ancien point d'une base (ms, 0 : vide). Lue en
+// mémoire (liste des blocs, tête) : aucune lecture du disque.
+func plusAncien(db *tsdb.DB) int64 {
+	if bs := db.Blocks(); len(bs) > 0 {
+		return bs[0].Meta().MinTime
+	}
+	if t := db.Head().MinTime(); t != math.MaxInt64 {
+		return t
+	}
+	return 0
 }

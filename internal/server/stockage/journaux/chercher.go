@@ -114,6 +114,9 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 		// Limite atteinte : les blocs restants (plus anciens) ne peuvent plus
 		// donner de ligne plus récente que la dernière gardée.
 		if len(res.Lignes) >= r.Limite || garderOctets(&res, lim.MaxOctets) {
+			if len(res.Lignes) > r.Limite {
+				res.Tronque = true // des lignes trouvées sont laissées de côté
+			}
 			garderPlusRecentes(&res.Lignes, r.Limite)
 			if candidats[debut].b.tmax < res.Lignes[len(res.Lignes)-1].T {
 				res.Tronque = true

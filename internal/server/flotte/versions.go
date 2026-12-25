@@ -184,6 +184,14 @@ func recentes(publiees []publiee, n int) map[string]bool {
 	return out
 }
 
+// reTemporaireVersion : fichier de ecrireTemporaire (maj.go) laissé par un
+// arrêt brutal pendant une publication (16 Mo chacun). Avant la revue du
+// 25/12, le ménage ne connaissait que l'ancien nom (« ….tmp »).
+var reTemporaireVersion = regexp.MustCompile(`^\.mirador-(agent|collector)-[0-9.]{5,17}-linux-(amd64|arm64|arm)\.tmp-[0-9]+$`)
+
+// ageTemporaire : plus jeune, la publication est peut-être en cours.
+const ageTemporaire = time.Hour
+
 // NettoyerVersions supprime les versions inutiles (voir en tête) et les
 // fichiers orphelins du dossier. Renvoie ce qui a été supprimé.
 func NettoyerVersions(ctx context.Context, db *sql.DB, dossier, qui string, maintenant time.Time) ([]string, error) {
@@ -232,7 +240,15 @@ func NettoyerVersions(ctx context.Context, db *sql.DB, dossier, qui string, main
 		}
 		entrees, _ := os.ReadDir(dossier)
 		for _, e := range entrees {
-			if reFichierVersion.MatchString(e.Name()) && !connus[e.Name()] && e.Type().IsRegular() {
+			if !e.Type().IsRegular() {
+				continue
+			}
+			perdu := reFichierVersion.MatchString(e.Name()) && !connus[e.Name()]
+			if reTemporaireVersion.MatchString(e.Name()) {
+				info, err := e.Info()
+				perdu = err == nil && maintenant.Sub(info.ModTime()) > ageTemporaire
+			}
+			if perdu {
 				if err := os.Remove(filepath.Join(dossier, e.Name())); err == nil {
 					faites = append(faites, e.Name())
 				}

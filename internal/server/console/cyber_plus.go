@@ -5,8 +5,6 @@ package console
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"math"
 	"net/netip"
 	"slices"
@@ -220,7 +218,8 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 		for _, r := range l.Raisons {
 			liste.WriteString("|" + r.Texte + " " + r.Detail)
 		}
-		l.Cle = coupeCle("ct|" + k + liste.String())
+		l.entiere = "ct|" + k + liste.String()
+		l.Cle = coupeCle(l.entiere)
 		l.ClePartout = coupeCle(prefixePartout + l.Objet + liste.String())
 		droits.Lignes = append(droits.Lignes, *l)
 	}
@@ -236,18 +235,7 @@ func (c *Console) conteneursCyber(ctx context.Context, t time.Time) (droits, bas
 }
 
 // coupeCle : clé d'un point accepté, 200 octets au plus (voir postCyber).
-// Sans espace au bout (droit sans détail) : le formulaire l'enlève, et la clé
-// reçue ne serait plus celle de la ligne (SPEC § 363). Trop longue : la fin
-// est remplacée par une empreinte du tout, sinon un droit de plus, coupé,
-// passerait inaperçu.
-func coupeCle(s string) string {
-	s = strings.TrimSpace(s)
-	if len(s) <= 200 {
-		return s
-	}
-	h := sha256.Sum256([]byte(s))
-	return couperUTF8(s, 160) + "#" + hex.EncodeToString(h[:12])
-}
+func coupeCle(s string) string { return flotte.CouperCleCyber(s) }
 
 // --- Tableau par machine -----------------------------------------------------------
 

@@ -131,12 +131,14 @@ func (a *ecrivainArchive) ajouterFichier(nom, chemin string) error {
 }
 
 // ajouterDossier ajoute récursivement un dossier sous le préfixe donné.
+// Fichiers temporaires (« .…tmp-… », publication d'une version en cours ou
+// interrompue) : laissés de côté.
 func (a *ecrivainArchive) ajouterDossier(prefixe, dossier string) error {
 	return filepath.WalkDir(dossier, func(p string, e os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if e.IsDir() || !e.Type().IsRegular() {
+		if e.IsDir() || !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".") && strings.Contains(e.Name(), ".tmp-") {
 			return nil
 		}
 		rel, err := filepath.Rel(dossier, p)
