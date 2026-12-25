@@ -22633,7 +22633,7 @@ toutes les autres entrées.
   Le nom et le compte d'un script sont dits par le VPS, à titre indicatif (§ 326).
 - **Tests** : `TestSanteScriptBlocage`, `TestVus`, `TestSanteFluxAgents`, `TestSanteFluxCollecteur`.
 
-## 337. Logs sur téléphone : lignes coupées et texte trop gros (captures du 25/12) **[À valider]**
+## 337. Logs sur téléphone : lignes coupées et texte trop gros (captures du 25/12) **[Validé le 25/12]**
 
 - **Constat** (iPhone, page Logs) :
   - le niveau, le compteur « × N » et la fin des lignes sortaient de l'écran. Un nom de
@@ -22652,7 +22652,7 @@ toutes les autres entrées.
 - **Tests** : `TestTelephone337` ; démonstration avec des noms longs, à 390 px : 105 px
   coupés avant, 0 après. Tablette (768 px, apparence Terminal) : colonne du message de 67 à 353 px.
 
-## 338. Fiche d'une sonde sur téléphone : plus compacte (retour du 25/12) **[À valider]**
+## 338. Fiche d'une sonde sur téléphone : plus compacte (retour du 25/12) **[Validé le 25/12]**
 
 - **Constat** : liens « Voir aussi » sur trois lignes, pastilles sur trois lignes, état en
   gris même quand tout va bien et répété sous le titre, texte du seuil sur deux lignes,
