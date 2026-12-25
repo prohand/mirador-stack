@@ -28,6 +28,23 @@
     }
     note.textContent = texte;
   }
+  // Saisie en cours (revue du 25/12) : un champ rempli puis quitté (autre
+  // onglet, clic à côté) était vidé par le rechargement. Seuls comptent les
+  // champs touchés par la personne et différents de leur valeur de départ ;
+  // sans nom (« Filtrer ce tableau »), ils ne sont pas envoyés : ignorés.
+  document.addEventListener("input", toucher);
+  document.addEventListener("change", toucher);
+  function toucher(e) { if (e.target && e.target.name) { e.target.touche = true; } }
+  function modifie(c) {
+    if (!c.touche || c.type === "submit" || c.type === "button") { return false; }
+    if (c.type === "checkbox" || c.type === "radio") { return c.checked !== c.defaultChecked; }
+    if (c.tagName === "SELECT") {
+      var o = Array.prototype.slice.call(c.options), regle = o.some(function (x) { return x.defaultSelected; });
+      return o.some(function (x, i) { return x.selected !== (regle || c.multiple ? x.defaultSelected : i === 0); });
+    }
+    return c.value !== c.defaultValue;
+  }
+  function saisie(zone) { return Array.prototype.some.call(zone.querySelectorAll("input, textarea, select"), modifie); }
   function suivant() { setTimeout(essayer, s * 1000); }
   function absent() {
     if (!coupeDepuis) { coupeDepuis = Date.now(); }
@@ -38,7 +55,7 @@
   }
   function essayer() {
     var a = document.activeElement;
-    if (document.hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || el.querySelector(MENUS_OUVERTS)) { suivant(); return; }
+    if (document.hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || el.querySelector(MENUS_OUVERTS) || saisie(el)) { suivant(); return; }
     var ctl = window.AbortController ? new AbortController() : null;
     var minuterie = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
     fetch(window.location.href, { cache: "no-store", credentials: "same-origin", signal: ctl ? ctl.signal : undefined })
@@ -52,7 +69,13 @@
         if (html === null || html === undefined) { return; }
         var doc = new DOMParser().parseFromString(html, "text/html");
         var neuf = doc.querySelector("[data-recharger]");
-        if (!neuf) { window.location.reload(); return; } // terminé : page complète (serveur joignable)
+        if (!neuf) { // terminé : page complète (serveur joignable)
+          if (!saisie(document)) { window.location.reload(); return; }
+          coupeDepuis = 0;
+          noter(T("C'est terminé. La page n'est pas rechargée, pour garder votre saisie : l'enregistrer, ou recharger la page pour voir le résultat."));
+          suivant();
+          return;
+        }
         coupeDepuis = 0;
         noter("");
         var copie = document.importNode(neuf, true);
