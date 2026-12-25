@@ -21,7 +21,7 @@ import (
 
 // libellesRegles : règles dont la découpe automatique ne donne pas une
 // phrase naturelle.
-var libellesRegles = map[string]string{
+var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole » est un nom de règle, pas un mot de passe
 	// Cybersécurité (SPEC § 343 à 346).
 	"SshReussiApresEchecs":                 "SSH réussi après des échecs",
 	"FailleExploiteeACorriger":             "Faille déjà exploitée à corriger",
