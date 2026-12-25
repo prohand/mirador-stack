@@ -313,9 +313,21 @@ func (c *Console) postInternet(q *req, action string) {
 		}
 		c.oublierCompteurCyber()
 	}
+	if err != nil {
+		garderCoches(q, "adresses", "proposee")
+	}
 	ok := "adresses enregistrées : premier test dans une minute environ"
 	if len(l) == 0 {
 		ok = "plus aucune adresse testée"
 	}
 	c.retour(q, cheminInternet, err, ok)
+}
+
+// garderCoches : liste refusée : les cases cochées rejoignent le champ de
+// texte, réaffiché tel que saisi (voir champsGardes). Avant, tout était à
+// retaper pour une seule ligne fausse (revue du 25/12).
+func garderCoches(q *req, champ, cases string) {
+	if l := q.r.PostForm[cases]; len(l) > 0 {
+		q.r.PostForm.Set(champ, strings.TrimSpace(q.r.PostForm.Get(champ)+"\n"+strings.Join(l, "\n")))
+	}
 }
