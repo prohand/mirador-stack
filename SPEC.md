@@ -23975,7 +23975,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   une clé ni un mot de passe.
 - **Tests** : `TestSanteServicesRecents`, `TestLecturesServeurs`, `TestTailleBase`.
 
-## 415. Santé de mirador : comptes « lecture » ; tableau des pages complété (revue du 26/12) **[À valider]**
+## 415. Santé de mirador : comptes « lecture » ; tableau des pages complété (revue du 26/12) **[Validé le 26/12]**
 
 - **Constat** : la page est ouverte aux comptes « lecture ». Depuis le § 414, en cas de panne, elle leur montrait le nom d'un
   serveur de messagerie ou Pangolin, et une erreur réseau qui peut contenir son adresse ; ces pages sont pourtant aux
