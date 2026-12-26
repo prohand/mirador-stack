@@ -24081,3 +24081,38 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - compte en lecture seule : refusé à l'enregistrement, avec la raison.
 - **Tests** : `TestApresLecture` (faux serveur IMAP), `TestReglagesBoiteRapports` ; `TestBoite` vérifie toujours que, d'office,
   rien d'autre que des lectures n'est demandé.
+
+## 420. Conservation : la messagerie avec le reste (retour du 26/12) **[Validé le 26/12]**
+
+- **Retour** : « faudrait regrouper je pense non ? » : la messagerie avait sa carte à part, sur toute la largeur, et son propre
+  bouton « Enregistrer ».
+- **Fait** : une carte par serveur de messagerie dans la même grille que les métriques, les logs et l'historique ; un seul
+  bouton « Enregistrer ». Les rapports DMARC et TLS ont leur carte (place, durée fixe de 90 jours).
+- **Baisser une durée de messages** demande maintenant la confirmation, en plus du code 2FA, comme le reste. L'encadré dit à
+  part ce qui part dans l'heure sans annulation (messages) et ce qui part 5 minutes après, annulable (le reste).
+- Une valeur fausse : rien n'est enregistré. Ne changer que les messages n'annule pas une réduction qui attend.
+- « Valeurs par défaut » ne touche pas à la messagerie : elle n'efface donc jamais de messages.
+- **Coût** : aucun. **Menaces** : celles du § 418 ; une confirmation de plus.
+- **Tests** : `TestConservationMessagerie`, `TestConservationPage` ; page vue de 390 à 1870 px, sans débordement dans les huit
+  apparences.
+
+## 421. Proxmox Backup Server, bases de données et Sondes (retours du 26/12) **[Validé le 26/12]**
+
+- **« Pourtant j'utilise PBS »** : dans Santé de mirador, « Serveurs de sauvegarde : pas réglé » ne parlait que de Veeam et de
+  Commvault. Cette ligne s'appelle maintenant « Serveurs Veeam et Commvault », et une ligne « Proxmox Backup Server » compte les
+  PBS lus par leur agent et leurs datastores. Un PBS lu dans les dernières 24 h et devenu muet est nommé.
+- **« Le nom est bizarre »** : PBS écrit les tirets « \x2d » dans l'identifiant de ses tâches. Le nom est décodé à l'affichage
+  (Tâches, Sauvegardes, chronologie, fiche de la machine, texte des alertes). Le nom d'origine reste la clé : suivi, historique
+  et silences ne changent pas. Une synchronisation s'écrit « syncjob A → B » ; entre deux datastores du même PBS, le texte ne dit
+  plus « avec un autre Proxmox Backup Server ».
+- **« Je ne vois pas base de données »** : la page n'est au menu qu'avec une base suivie. Une ligne « Bases de données » dans
+  Santé de mirador y mène toujours.
+- **« Sur Sondes on ne peut pas déplier et replier »** : flèche dans le menu, comme pour Machines ; flèche devant chaque groupe
+  de la page, et le choix est retenu par le navigateur. Un groupe sans problème s'ouvre sur ses sondes (jusqu'à 250 sondes en
+  tout), au lieu d'un lien ; au-delà, le lien reste, pour une page légère.
+- **Coût** : trois petites lectures de métriques à l'ouverture de Santé de mirador, gardées 20 s ; aucun nouveau relevé. Page Sondes
+  de 31 à 250 sondes : les lignes repliées sont envoyées, comme dans la vue « Liste ».
+- **Menaces** : un nom vient de l'agent. Un nom décodé qui contient un caractère invisible (retour à la ligne, sens d'écriture
+  inversé) est montré tel quel, sans décodage ; tout reste échappé par la page.
+- **Tests** : `TestTache` (noms PBS), `TestDescriptionTache`, `TestSantePBSEtBases`, `TestSanteServicesRecents`,
+  `TestSondesParMachine` ; flèches et mémoire essayées dans le navigateur.

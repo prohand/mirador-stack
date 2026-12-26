@@ -5,6 +5,7 @@ package console
 import (
 	"encoding/json"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,7 +30,7 @@ func TestSanteServicesRecents(t *testing.T) {
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	m := b.h.maintenant()
 	b.c.opt.Debut = m.Add(-24 * time.Hour)
-	noms := []string{"Messagerie (mailcow, Stalwart)", "Rapports DMARC et TLS", "Tunnels Pangolin", "DNS de vos domaines et listes noires",
+	noms := []string{"Proxmox Backup Server", "Bases de données", "Messagerie (mailcow, Stalwart)", "Rapports DMARC et TLS", "Tunnels Pangolin", "DNS de vos domaines et listes noires",
 		"Ports vus d'Internet", "Certificats créés pour vos domaines", "Versions des images Docker", "Adresses malveillantes connues"}
 	eteints := func(quand string) {
 		t.Helper()
@@ -93,7 +94,7 @@ func TestSanteServicesRecents(t *testing.T) {
 		"perso:1": map[string]any{"essai": il(time.Hour), "erreur": "pas publique, ou construite chez vous"}})
 
 	ls := b.c.lignesRecentes(t.Context(), m)
-	for _, n := range noms[2:] {
+	for _, n := range noms[4:] {
 		if l := ligneNommee(t, ls, n); l.Etat != "ok" || l.Alerte != "" || len(l.Chiffres) == 0 {
 			t.Errorf("en marche : %+v", l)
 		}
@@ -189,5 +190,38 @@ func TestTailleBase(t *testing.T) {
 	}
 	if tailleBase(d) != 63 || tailleMail(d) != 56 || tailleBase(filepath.Join(d, "rien")) != 0 {
 		t.Error(tailleBase(d), tailleMail(d))
+	}
+}
+
+// Proxmox Backup Server et bases de données (SPEC § 421) : comptés dès qu'un
+// agent ou un collecteur les lit, nommés quand plus rien n'arrive.
+func TestSantePBSEtBases(t *testing.T) {
+	// Un point toutes les 30 s pendant 25 h ; coupe : passages manquants à la fin.
+	jusqua := func(v float64, coupe int) func(int) float64 {
+		return func(k int) float64 {
+			if k > 25*120-coupe {
+				return math.NaN()
+			}
+			return v
+		}
+	}
+	for _, x := range []struct {
+		quoi  string
+		coupe int
+		etat  string
+	}{{"en marche", 0, "ok"}, {"muet depuis 2 h", 240, "attention"}, {"retiré", 25*120 - 10, "eteint"}} {
+		t.Run(x.quoi, func(t *testing.T) {
+			b := nouveauBanc(t)
+			place := func(ds string) serieTest {
+				return serieTest{[]string{"__name__", "mirador_pbs_datastore_octets", "instance", "pbs1", "datastore", ds, "type", "total"}, jusqua(1<<40, x.coupe)}
+			}
+			b.metriquesSimulees(t, []serieTest{place("local"), place("s3"),
+				{[]string{"__name__", "pg_up", "instance", "sql1", "job", "postgres"}, jusqua(1, x.coupe)}})
+			for nom, l := range map[string]ligneSante{"pbs1": b.c.lignePBS(t.Context(), b.h.maintenant()), "sql1": b.c.ligneBases(t.Context(), b.h.maintenant())} {
+				if l.Etat != x.etat || (x.etat == "attention") != strings.Contains(l.Alerte, nom) || x.etat != "eteint" && l.Chiffres[0].Valeur != "1" {
+					t.Errorf("%s : %+v", nom, l)
+				}
+			}
+		})
 	}
 }

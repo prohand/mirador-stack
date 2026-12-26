@@ -26,6 +26,9 @@ type Detectee struct {
 	Emetteur string
 }
 
+// Affiche : nom à montrer (SPEC § 421).
+func (d Detectee) Affiche() string { return NomLisible(d.Source, d.Nom) }
+
 // Cle : clé de la tâche (même forme que Tache.Cle).
 func (d Detectee) Cle() string { return CleAgent(d.Machine, d.Source, d.Nom) }
 

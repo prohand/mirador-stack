@@ -39,7 +39,8 @@ section de cette page.
   ou par type de log n'est pas possible avec les moteurs de stockage
   actuels (une rétention par base, SPEC § 18.6).
 - **Messagerie** (administrateurs) : la trace des messages se garde de 1 à 30 jours, serveur par serveur. C'est le
-  même réglage que sur la page Messagerie. Le baisser efface les plus anciens dans l'heure (code 2FA demandé).
+  même réglage que sur la page Messagerie. Le baisser efface les plus anciens dans l'heure, sans annulation (confirmation et
+  code 2FA demandés). « Valeurs par défaut » n'y touche pas.
 
 <a id="installation-agent"></a>
 ## Installer un agent
@@ -806,7 +807,8 @@ aucun exporteur (même règle que les sondes).
   supprimée) : plus d'alerte. Sauvegarde hebdomadaire : allonger le seuil
   dans Règles.
 - Les tâches de PBS (nettoyage, vérification, élagage, synchronisation)
-  sont déjà sur la page Tâches planifiées.
+  sont déjà sur la page Tâches planifiées. « syncjob A → B » : copie entre
+  deux datastores du même PBS ; « serveur/A ↔ B » : avec un autre PBS.
 
 <a id="bmc"></a>
 ## Collecteur : cartes de gestion (iDRAC, iLO, IPMI)

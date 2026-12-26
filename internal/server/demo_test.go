@@ -198,6 +198,7 @@ func TestDemoInterface(t *testing.T) {
 				code int
 				res  [][2]string
 			}{{"garbage_collection store1", 4 * time.Hour, 0, [][2]string{{"Place libérée", "12.3 GiB"}, {"Place sur le disque", "345.6 GiB (7.39%)"}, {"Facteur de déduplication", "13.53"}}},
+				{`syncjob \x2d:store1:s3\x2doffsite::s\x2d1a2b3c4d\x2d5e6f`, 2 * time.Hour, 0, nil},
 				{"verificationjob store1:v-1a2b", 3 * time.Hour, 1, [][2]string{{"Archives vérifiées", "48"}, {"Erreurs de vérification", "2"}}}} {
 				fin := now.Add(-x.il)
 				mk("mirador_tache_fin_timestamp_seconds", func(int) float64 { return float64(fin.Unix()) }, "source", "pbs", "tache", x.nom)

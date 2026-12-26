@@ -20,6 +20,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/nompbs"
 	"mirador-stack/internal/server/taches"
 	"mirador-stack/internal/server/web"
 )
@@ -367,8 +368,16 @@ func descriptionTacheL(l i18n.Langue, source, nom string) string {
 			"prune": "Élagage des anciennes sauvegardes", "prunejob": "Élagage planifié des anciennes sauvegardes",
 			"syncjob": "Synchronisation avec un autre Proxmox Backup Server",
 		}[typ]
+		if typ == "syncjob" { // SPEC § 421
+			if s, ok := nompbs.LireSynchro(id); ok && s.Local() {
+				return i18n.Tf(l, "Copie entre deux datastores de ce Proxmox Backup Server (travail %s)", s.Travail)
+			} else if ok {
+				return i18n.T(l, quoi) + " (" + s.Distant + i18n.Tf(l, ", travail %s", s.Travail) + ")"
+			}
+		}
 		quoi = i18n.T(l, quoi)
 		if quoi != "" && id != "" {
+			_, id, _ = strings.Cut(nompbs.Tache(nom), " ")
 			return quoi + " (" + id + ")"
 		}
 		return quoi
@@ -647,7 +656,7 @@ func (c *Console) rendreTaches(q *req, d donneesTaches) {
 		qmin := strings.ToLower(d.Q)
 		suivies = nil
 		for _, l := range d.Suivies {
-			if strings.Contains(strings.ToLower(l.T.Nom+" "+l.T.Libelle+" "+l.T.Machine), qmin) {
+			if strings.Contains(strings.ToLower(l.T.Nom+" "+l.T.Affiche()+" "+l.T.Machine), qmin) {
 				suivies = append(suivies, l)
 			}
 		}
@@ -666,7 +675,7 @@ func (c *Console) rendreTaches(q *req, d donneesTaches) {
 func chercherDetectees(l []tacheDetectee, qmin string) []tacheDetectee {
 	var out []tacheDetectee
 	for _, x := range l {
-		if strings.Contains(strings.ToLower(x.Nom+" "+x.Machine), qmin) {
+		if strings.Contains(strings.ToLower(x.Nom+" "+x.Affiche()+" "+x.Machine), qmin) {
 			out = append(out, x)
 		}
 	}

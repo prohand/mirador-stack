@@ -310,8 +310,8 @@ func TestSondesParMachine(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/probes")
 	for _, attendu := range []string{`class="actif" href="/probes?vue=machine"`, "plus de 30 sondes : rangées par machine",
-		`<span class="pastille erreur">1 en échec</span>`, `href="/probes?machine=nas&amp;vue=liste">Voir les 20 sondes</a>`,
-		`href="/probes?hote=192.168.1.30&amp;vue=liste">Voir les 5 sondes</a>`, "(sans machine)", `title="TCP 2003 - web1"><strong>TCP 2003</strong>`} {
+		`<span class="pastille erreur">1 en échec</span>`, `<details class="groupe-sondes" data-memoire-ouvert="sondes:nas">`,
+		`<details class="groupe-sondes" open data-memoire-ferme="sondes:web1">`, "TCP 1000 - nas", "(sans machine)", `title="TCP 2003 - web1"><strong>TCP 2003</strong>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("vue par machine : %q absent", attendu)
 		}
@@ -319,10 +319,7 @@ func TestSondesParMachine(t *testing.T) {
 	if i := strings.Index(corps, `class="groupe-sondes"`); i < 0 || !strings.Contains(corps[i:], `<table class="tab-so" data-cartes data-sans-filtre>`) || strings.Contains(corps[i:], `machine-liee petite`) {
 		t.Error("tableau d'un groupe : sans colonne Machine ni filtre répété")
 	}
-	if strings.Contains(corps, "TCP 1000 - nas</strong>") {
-		t.Error("groupe sans problème replié : ses lignes ne doivent pas être envoyées")
-	}
-	if i, j := strings.Index(corps, "TCP 2003 - web1"), strings.Index(corps, "Voir les 20 sondes"); i < 0 || j < 0 || i > j {
+	if i, j := strings.Index(corps, `"sondes:web1"`), strings.Index(corps, `"sondes:nas"`); i < 0 || j < 0 || i > j {
 		t.Error("groupe à problème d'abord")
 	}
 	// Vue « Liste » choisie : toutes les lignes, sans groupes.
@@ -380,6 +377,18 @@ func TestSondesListeLimitee(t *testing.T) {
 	b.metriquesSimulees(t, series)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/probes?vue=liste")
+	// Vue par machine, trop de sondes : les groupes sans problème n'envoient qu'un lien.
+	gs := grouperSondes([]ligneSonde{{S: essais.Sonde{Machine: "a"}}, {S: essais.Sonde{Machine: "b"}}}, true)
+	if len(gs) != 2 || !gs[0].Replie || len(gs[0].Lignes) != 1 {
+		t.Errorf("peu de sondes : lignes gardées : %+v", gs)
+	}
+	beaucoup := make([]ligneSonde, MaxLignesListe+1)
+	for i := range beaucoup {
+		beaucoup[i].S.Machine = []string{"a", "b"}[i%2]
+	}
+	if gs = grouperSondes(beaucoup, true); len(gs) != 2 || !gs[0].Replie || gs[0].Lignes != nil || gs[0].Lien == "" {
+		t.Error("beaucoup de sondes : un lien seulement")
+	}
 	if n := strings.Count(corps, `<tr id="sonde-`); n != MaxLignesListe {
 		t.Errorf("lignes montrées : %d", n)
 	}

@@ -188,23 +188,26 @@
   });
 })();
 
-// Sous-entrées de Machines repliables (SPEC § 226.13) : une flèche à droite
-// de « Machines » cache ou montre Conteneurs, Tâches et Applications. Le
+// Sous-entrées repliables (SPEC § 226.13, § 421) : une flèche à droite de
+// « Machines » (Conteneurs, Tâches, Applications, Bases) et de « Sondes »
+// (Domaines) les cache ou les montre. Le
 // bouton est posé à côté du lien (pas dedans : un bouton dans un lien n'est
 // pas permis) et placé par-dessus son bord droit ; l'entrée de la page en
 // cours et celles qui ont un compteur restent visibles. Choix gardé dans le navigateur ; dépliées par défaut.
 (function () {
   var nav = document.querySelector("[data-menu-principal]");
-  var lien = nav && nav.querySelector('a[data-cle="machines"]');
-  if (!lien || !nav.querySelector("a.sous-machines")) { return; }
+  if (!nav) { return; }
+  ["machines", "sondes"].forEach(function (parent) {
+  var lien = nav.querySelector('a[data-cle="' + parent + '"]'), sous = nav.querySelectorAll("a.sous-" + parent);
+  if (!lien || !sous.length) { return; }
   var appli = document.getElementById("appli");
-  var cle = "mirador-menu-sous";
+  var cle = parent === "machines" ? "mirador-menu-sous" : "mirador-menu-sous-" + parent;
   var plie = false;
   try { plie = window.localStorage.getItem(cle) === "1"; } catch (e) { /* stockage refusé */ }
   var b = document.createElement("button");
   b.type = "button";
   b.className = "deplier-sous";
-  b.title = T("Afficher ou masquer Conteneurs, Tâches et Applications");
+  b.title = T("Afficher ou masquer les pages rangées sous « %s »").replace("%s", (lien.querySelector(".txt") || lien).textContent.trim());
   b.setAttribute("aria-label", b.title);
   b.innerHTML = '<svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>';
   lien.classList.add("a-sous");
@@ -219,7 +222,7 @@
     b.style.left = (lien.offsetLeft + lien.offsetWidth - 30) + "px";
   }
   function appliquer() {
-    nav.classList.toggle("plie-sous", plie);
+    nav.classList.toggle("plie-" + parent, plie);
     b.setAttribute("aria-expanded", plie ? "false" : "true");
     placer();
   }
@@ -235,4 +238,5 @@
   new MutationObserver(placer).observe(nav, { attributes: true, attributeFilter: ["class"] });
   if (appli) { new MutationObserver(placer).observe(appli, { attributes: true, attributeFilter: ["class"] }); }
   appliquer();
+  });
 })();

@@ -133,7 +133,7 @@ type groupeSondes struct {
 	Muettes int // collecteur sans nouvelles : état inconnu
 	// SansEssai : sondes du groupe pas encore essayées (SPEC § 249.12).
 	SansEssai int
-	Replie    bool // sans problème : seulement l'en-tête
+	Replie    bool // sans problème : fermé d'office (Lignes vide : un lien)
 }
 
 // Probleme : au moins une sonde en échec, sans nouvelles ou lente (mêmes
@@ -526,8 +526,9 @@ func hoteSonde(s essais.Sonde) string {
 
 // grouperSondes : lignes rangées par machine (ou par adresse visée pour
 // les sondes sans machine). Groupes à problème d'abord (les plus touchés
-// en tête), puis les machines du parc, puis les adresses, par nom. replier : groupes sans problème repliés (leurs
-// lignes ne sont pas envoyées : page légère avec des centaines de sondes).
+// en tête), puis les machines du parc, puis les adresses, par nom.
+// replier : groupes sans problème repliés. Au-delà de MaxLignesListe sondes, leurs
+// lignes ne sont pas envoyées (page légère) : un lien les remplace (SPEC § 421).
 func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
 	index := map[string]int{}
 	var gs []groupeSondes
@@ -565,7 +566,10 @@ func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
 	// Un seul groupe : rien à replier (son lien ramènerait ici).
 	for i := range gs {
 		if replier && len(gs) > 1 && !gs[i].Probleme() {
-			gs[i].Replie, gs[i].Lignes = true, nil
+			gs[i].Replie = true
+			if len(lignes) > MaxLignesListe {
+				gs[i].Lignes = nil
+			}
 		}
 	}
 	sort.SliceStable(gs, func(i, j int) bool {

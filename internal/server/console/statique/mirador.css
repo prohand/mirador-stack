@@ -341,12 +341,12 @@ body.seule::before { content: ""; position: fixed; inset: 0; pointer-events: non
 .rangee > summary::-webkit-details-marker { display: none; }
 .titre-rangee { display: inline-block; margin: .6rem 0; font-family: var(--titres); font-size: 1.1rem; }
 /* Flèche commune des blocs repliables (SPEC § 42) : › plié, ⌄ déplié. */
-details.carte > summary, details.secours > summary, details.bruyantes > summary, .rangee > summary { list-style: none; }
-details.carte > summary::-webkit-details-marker, details.secours > summary::-webkit-details-marker, details.bruyantes > summary::-webkit-details-marker { display: none; }
-details.carte > summary::before, details.secours > summary::before, details.bruyantes > summary::before, .rangee > summary .titre-rangee::before { content: ""; display: inline-block; flex: none; width: 7px; height: 7px;
+.groupe-sondes > summary, details.carte > summary, details.secours > summary, details.bruyantes > summary, .rangee > summary { list-style: none; }
+.groupe-sondes > summary::-webkit-details-marker, details.carte > summary::-webkit-details-marker, details.secours > summary::-webkit-details-marker, details.bruyantes > summary::-webkit-details-marker { display: none; }
+.groupe-sondes > summary::before, details.carte > summary::before, details.secours > summary::before, details.bruyantes > summary::before, .rangee > summary .titre-rangee::before { content: ""; display: inline-block; flex: none; width: 7px; height: 7px;
   margin: 0 10px 3px 2px; border-right: 2px solid var(--doux); border-bottom: 2px solid var(--doux); transform: rotate(-45deg);
   transition: transform .15s; vertical-align: middle; }
-details.carte[open] > summary::before, details.secours[open] > summary::before, details.bruyantes[open] > summary::before, .rangee[open] > summary .titre-rangee::before { transform: rotate(45deg); margin-bottom: 6px; }
+.groupe-sondes[open] > summary::before, details.carte[open] > summary::before, details.secours[open] > summary::before, details.bruyantes[open] > summary::before, .rangee[open] > summary .titre-rangee::before { transform: rotate(45deg); margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { details.carte > summary::before, .rangee > summary .titre-rangee::before { transition: none; } }
 tr[data-onglet-cache] { display: none; }
 .onglets button { padding: 6px 14px; border-radius: 8px; border: 0; background: none; color: var(--doux); font: inherit; font-weight: 500; cursor: pointer; min-height: 0; box-shadow: none; }
@@ -4250,7 +4250,7 @@ nav.edition .groupe-bascule .icone { display: none; }
 }
 .carte > p.vide.ok:only-child { margin: 0; }
 
-/* ---- SPEC § 226.13 : sous-entrées de Machines repliables ---- */
+/* ---- SPEC § 226.13 : sous-entrées de Machines et de Sondes repliables ---- */
 .barre nav { position: relative; }
 .barre nav a.a-sous { padding-right: 36px; }
 .deplier-sous { all: unset; box-sizing: border-box; position: absolute; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--menu-pale); cursor: pointer; z-index: 1; }
@@ -4261,8 +4261,8 @@ nav.edition .groupe-bascule .icone { display: none; }
 .deplier-sous[aria-expanded="false"] .icone { transform: rotate(180deg); }
 /* Repliées : restent visibles la page en cours et celles qui ont un
    compteur (ex. « 2 » conteneurs en problème) : rien d'important caché. */
-.appli:not(.replie) .barre nav.plie-sous:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)),
-.appli.ouvert .barre nav.plie-sous:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)) { display: none; }
+:is(.appli:not(.replie), .appli.ouvert) .barre nav.plie-machines:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)),
+:is(.appli:not(.replie), .appli.ouvert) .barre nav.plie-sondes:not(.edition) > a.sous-sondes:not(.actif):not(:has(.compteur)) { display: none; }
 .appli.ouvert .barre nav a.a-sous { padding-right: 44px; }
 @media (prefers-reduced-motion: reduce) { .deplier-sous .icone { transition: none; } }
 

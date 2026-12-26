@@ -39,7 +39,8 @@ this page.
   per log type is not possible with the current storage engines (one
   retention per database, SPEC § 18.6).
 - **Mail** (administrators): the trace of messages is kept 1 to 30 days, server by server. It is the same setting as on
-  the Mail page. Lowering it deletes the oldest ones within the hour (2FA code required).
+  the Mail page. Lowering it deletes the oldest ones within the hour, with no way to cancel
+  (confirmation and 2FA code required). "Default values" leaves it as is.
 
 <a id="installation-agent"></a>
 ## Install an agent
@@ -774,7 +775,8 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   8 days, the group is taken as abandoned (VM deleted): no more alert.
   Weekly backups: raise the threshold in Rules.
 - PBS tasks (garbage collection, verify, prune, sync) are already on the
-  Scheduled tasks page.
+  Scheduled tasks page. “syncjob A → B”: copy between two datastores of the
+  same PBS; “server/A ↔ B”: with another PBS.
 
 <a id="bmc"></a>
 ## Collector: management cards (iDRAC, iLO, IPMI)
