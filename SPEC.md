@@ -23987,7 +23987,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun. **Menaces** : ce constat même ; aucun mot de passe ni clé n'était montré.
 - **Tests** : `TestSanteServicesRecents` (administrateur et lecture).
 
-## 416. Retours sur la 0.36.0 : Santé de mirador, menu, ports vus d'Internet, carte mailcow (26/12) **[À valider]**
+## 416. Retours sur la 0.36.0 : Santé de mirador, menu, ports vus d'Internet, carte mailcow (26/12) **[Validé le 26/12]**
 
 - **Santé de mirador écrasée** : sur un écran large, les lignes « Temps de calcul » et « Ramasse-miettes » avaient une lettre
   par ligne (2353 px de haut) : leurs nombreux chiffres prenaient la place du texte. Vrai aussi entre 701 et 1200 px. Le
@@ -24012,7 +24012,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestMenuSousEntreeNouvelle`, `TestConstruireMenu`, `TestCartesCouvertesPrevenues` (toutes les cartes),
   `TestSanteServicesRecents`, `TestTour`, `TestFonctionsAutresPages` ; page Santé mesurée à 13 largeurs, de 390 à 3440 px.
 
-## 417. Chronologie des sauvegardes (demandes du 26/12) **[À valider]**
+## 417. Chronologie des sauvegardes (demandes du 26/12) **[Validé le 26/12]**
 
 - **Demandes** : « rajouter une chronologie dans la partie sauvegarde », puis « un truc plus stylé » et « voir la suite des
   prochains jours ».
@@ -24043,7 +24043,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestFenetreChrono` (changements d'heure), `TestProchainesSauvegardes`, `TestChronologieSauvegardes`,
   `TestPageChronologie`.
 
-## 418. Conservation : les messages de la messagerie (demande du 26/12) **[À valider]**
+## 418. Conservation : les messages de la messagerie (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « dans la conservation des données, ajouter la messagerie, ou pas nécessaire ? ». Utile : la durée existait
   (1 à 30 jours), mais seulement dans les réglages de chaque serveur.
@@ -24053,7 +24053,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : baisser la durée efface des messages : code 2FA. Noms des serveurs aux administrateurs seulement.
 - **Tests** : `TestConservationMessagerie`.
 
-## 419. Messagerie : réglages de la boîte des rapports DMARC (demande du 26/12) **[À valider]**
+## 419. Messagerie : réglages de la boîte des rapports DMARC (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : les réglages d'import d'un autre outil, montrés en capture, manquaient.
 - **Ajouté** à Messagerie › Rapports, dans les réglages de la boîte :

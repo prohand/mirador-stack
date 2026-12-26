@@ -5001,14 +5001,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Fait** : détail des pannes réservé aux administrateurs ; tableau des pages complété, en français et en anglais.
 - **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
 
-## Retours sur la 0.36.0 : Santé, menu, ports vus d'Internet, carte mailcow (SPEC § 416) **[À valider]**
+## Retours sur la 0.36.0 : Santé, menu, ports vus d'Internet, carte mailcow (SPEC § 416) **[Validé le 26/12]**
 
 - **Fait** : page Santé lisible à toutes les largeurs ; « Domaines » sous « Sondes » ; plus de fausse panne après un premier
   silence d'une adresse ; cartes mailcow et Bases de données : la bonne alerte est affichée ;
   Réglages › Fonctions : un interrupteur aussi pour la page de statut, la connexion unique, la messagerie et les tunnels.
 - **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change en mémoire, calcul ou disque.
 
-## Chronologie des sauvegardes, conservation de la messagerie, boîte DMARC (SPEC § 417 à 419) **[À valider]**
+## Chronologie des sauvegardes, conservation de la messagerie, boîte DMARC (SPEC § 417 à 419) **[Validé le 26/12]**
 
 - **Fait** : onglet « Chronologie » de la page Sauvegardes (24 h, 7 ou 30 jours), avec les prochains jours ; durée de garde
   des messages dans Réglages › Conservation, serveur par serveur ; boîte des rapports DMARC : fréquence, messages par
