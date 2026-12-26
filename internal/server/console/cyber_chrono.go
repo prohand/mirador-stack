@@ -3,6 +3,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/netip"
@@ -42,6 +43,8 @@ type jourChrono struct {
 
 type donneesChrono struct {
 	Machine, IP, Periode string
+	Quoi                 string // vide : tout ; voir quoiChrono
+	Quois                []ongletCyber
 	Tout                 bool // avec les essais ratés et les attaques web
 	Erreur               string
 	Machines             []string
@@ -98,10 +101,20 @@ func texteChrono(l i18n.Langue, x cyber.Evenement) string {
 var titresAttaque = map[string]string{"sql": "injection SQL", "xss": "script injecté (XSS)", "commande": "exécution de commande",
 	"remontée": "lecture de fichiers du système", "fichier": "fichier sensible", "connexion": "page de connexion", "": "autres"}
 
+// quoiChrono : filtre par genre (SPEC § 401).
+var quoiChrono = []ongletCyber{{"", "Tout"}, {"connexions", "Connexions et sudo"}, {"changements", "Changements"}, {"alertes", "Alertes"}}
+
 // chronoCyber : lit et mélange les sources.
 func (c *Console) chronoCyber(q *req) donneesChrono {
 	ctx, v := q.r.Context(), q.r.URL.Query()
-	d := donneesChrono{Machine: strings.TrimSpace(v.Get("machine")), IP: strings.TrimSpace(v.Get("ip")), Periode: v.Get("periode"), Tout: v.Get("tout") == "1"}
+	d := donneesChrono{Machine: strings.TrimSpace(v.Get("machine")), IP: strings.TrimSpace(v.Get("ip")), Periode: v.Get("periode"), Tout: v.Get("tout") == "1", Quoi: v.Get("quoi"), Quois: quoiChrono}
+	if v.Get("vue") == "changements" { // ancien onglet
+		d.Quoi, d.Periode = "changements", cmp.Or(d.Periode, "7j")
+	}
+	if !slices.ContainsFunc(quoiChrono, func(x ongletCyber) bool { return x.Cle == d.Quoi }) {
+		d.Quoi = ""
+	}
+	veut := func(quoi string) bool { return d.Quoi == "" || d.Quoi == quoi }
 	duree := 24 * time.Hour
 	switch d.Periode {
 	case "7j":
@@ -132,8 +145,12 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 	}
 	var ls []ligneChrono
 	// Une adresse seule : ses essais sont ce qu'on cherche.
-	evs, err := cyber.Lister(ctx, c.db, cyber.Filtre{Debut: debut, Fin: q.t, Machine: d.Machine, Adresse: d.IP, SansBruit: !d.Tout && d.IP == "", Max: maxChrono + 1})
-	noter("événements", err)
+	var evs []cyber.Evenement
+	if veut("connexions") {
+		var err error
+		evs, err = cyber.Lister(ctx, c.db, cyber.Filtre{Debut: debut, Fin: q.t, Machine: d.Machine, Adresse: d.IP, SansBruit: !d.Tout && d.IP == "", Max: maxChrono + 1})
+		noter("événements", err)
+	}
 	for _, x := range evs {
 		g, ok := genresChrono[x.Type]
 		if !ok {
@@ -145,7 +162,7 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 		}
 		ls = append(ls, l)
 	}
-	if f := c.opt.Flux; f != nil && f.Entrants != nil && d.IP != "" && d.Machine == "" {
+	if f := c.opt.Flux; f != nil && f.Entrants != nil && d.IP != "" && d.Machine == "" && d.Quoi == "" {
 		hs, err := f.Entrants.ParHeure(ctx, d.IP, debut, q.t, maxChrono+1)
 		noter("flux bloqués", err)
 		for _, h := range hs {
@@ -158,10 +175,12 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 				Texte: i18n.Valeur(q.l, nombreLisible(int(h.N))) + " " + accorderL(q.l, int(h.N), "paquet(s) bloqué(s)")})
 		}
 	}
-	al, err := c.alertesChrono(ctx, q.l, debut, d.Machine, d.IP)
-	noter("alertes", err)
-	ls = append(ls, al...)
-	if d.IP == "" {
+	if veut("alertes") {
+		al, err := c.alertesChrono(ctx, q.l, debut, d.Machine, d.IP)
+		noter("alertes", err)
+		ls = append(ls, al...)
+	}
+	if d.IP == "" && veut("changements") {
 		cs, _ := c.changementsCyber(ctx, filtreChangements{depuis: debut, machine: d.Machine, portsOuverts: true, max: maxChrono + 1},
 			append(slices.Clone(changements.Cyber), changements.Port)...)
 		for _, x := range cs {

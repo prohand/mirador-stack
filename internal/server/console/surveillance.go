@@ -118,7 +118,7 @@ type certSurv struct {
 }
 
 // metriquesSurv : tout ce qu'il faut lire pour une machine, en une requête.
-const metriquesSurv = `mirador_agent_detecte|node_hwmon_temp_celsius|node_thermal_zone_temp|node_hwmon_fan_rpm|` +
+const metriquesSurv = `mirador_agent_detecte|mirador_heure_synchronisee|node_hwmon_temp_celsius|node_thermal_zone_temp|node_hwmon_fan_rpm|` +
 	`node_zfs_zpool_state|node_md_degraded|smartctl_device_smart_status|node_firewall_input_policy_drop|` +
 	`node_firewall_input_rules|ssl_certs_found_total|node_docker_up|node_docker_container_running|` +
 	`node_systemd_enabled_units_total|node_systemd_enabled_units_down|node_systemd_unit_enabled_active|` +

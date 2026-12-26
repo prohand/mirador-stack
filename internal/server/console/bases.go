@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"math"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
+)
+
+// Page « Bases de données » (SPEC § 406) : PostgreSQL et MySQL / MariaDB lus
+// par le collecteur à travers leur exporteur (SPEC § 178). mirador ne se
+// connecte jamais lui-même à une base et ne lit aucune donnée des tables.
+
+const (
+	cheminBases = "/databases"
+	maxBases    = 200
+	// Un relevé toutes les 10 min au plus ; montrée une journée après le
+	// dernier : une base arrêtée avec sa machine doit rester visible.
+	fenetreBases  = "[15m]"
+	basesVuesDans = "[24h]"
+
+	connexionsHautes = 0.85
+	retardHaut       = 5 * time.Minute
+	attenteHaute     = 30 * time.Minute // transaction ouverte sans rien faire
+	cacheBas         = 0.90
+	assezDeLectures  = "10000" // en dessous, la part lue en mémoire ne dit rien
+
+	exprBases = `max by (instance, job, __name__) (last_over_time({__name__=~"pg_up|mysql_up"}` + basesVuesDans + `))`
+)
+
+// Filtres « Garder » proposés (200 caractères au plus) : ce que lisent cette
+// page, ses courbes et ses alertes, rien d'autre.
+const (
+	garderPostgres = `pg_(up|static|replication_(is|lag).*|settings_max_connections|stat_activity_max_tx.*|stat_database_(blks|deadl|numb|xact|temp_b).*|database_size_bytes|stat_replication_pg_wal_lsn_diff)`
+	garderMySQL    = `mysql_(up|version_info|slave_status_.*(running|errno|behind_.*)|global_.*_(max_connections|threads_(conn|run).*|.*queries|innodb_deadlocks|innodb_buffer_pool_(size|read.*)|read_only))`
+)
+
+type replicationBase struct {
+	Source  string // principal suivi ; vide : pas dit (PostgreSQL)
+	Arretee bool
+	Retard  float64 // s ; -1 : inconnu
+}
+
+// baseSuivie : une base, c'est un exporteur (équipement et nom).
+type baseSuivie struct {
+	Machine, Job, Moteur, Version string
+	Etat, Texte                   string // ok, attention, erreur, gris
+	Raisons                       []raisonCyber
+	Muette                        bool // plus aucun relevé
+
+	Connexions, Max float64
+	Requetes        float64 // par seconde (PostgreSQL : transactions)
+	Lentes          float64 // MySQL, dernière heure
+	Verrous         float64 // interblocages, 24 h
+	Memoire         float64 // part lue en mémoire ; -1 : trop peu de lectures
+	Taille          float64 // 0 : pas connue
+	Attente         float64 // plus longue transaction ouverte sans rien faire, s
+	Copies          int     // PostgreSQL principal : copies branchées
+	Replication     []replicationBase
+}
+
+func (b baseSuivie) Postgres() bool { return b.Moteur == "PostgreSQL" }
+
+// Part lue en mémoire (en %) et taille : écrits pour la page.
+func (b baseSuivie) MemoirePct() float64 { return 100 * b.Memoire }
+func (b baseSuivie) Octets() int64       { return int64(b.Taille) }
+
+func (r replicationBase) Duree() time.Duration { return time.Duration(r.Retard) * time.Second }
+
+// Part des connexions prises, en % (0 : limite inconnue).
+func (b baseSuivie) Part() float64 {
+	if b.Max <= 0 {
+		return 0
+	}
+	return min(100, 100*b.Connexions/b.Max)
+}
+
+func (b baseSuivie) Courbes() string {
+	return "/dashboards/bases-de-donnees?instance=" + url.QueryEscape(b.Machine)
+}
+
+type vueBases struct {
+	Bases                    []baseSuivie
+	NbErreur, NbAttention    int
+	Incomplet                bool
+	GarderPostgres, GarderMy string
+	Collecteurs              []string // pour l'aide
+}
+
+func (c *Console) pageBases(q *req) {
+	ctx, lectures := suivreLectures(q.r.Context())
+	v := vueBases{GarderPostgres: garderPostgres, GarderMy: garderMySQL}
+	v.Bases = c.lireBases(ctx, q.l, q.t)
+	for _, b := range v.Bases {
+		switch b.Etat {
+		case "erreur":
+			v.NbErreur++
+		case "attention":
+			v.NbAttention++
+		}
+	}
+	ms, _ := c.machines(ctx)
+	for _, m := range ms {
+		if m.Type == "collecteur" && m.Statut == "approuvee" {
+			v.Collecteurs = append(v.Collecteurs, m.Nom)
+		}
+	}
+	v.Incomplet = lectures.ratee.Load()
+	c.rendre(q, "bases", "Bases de données", "bases", v)
+}
+
+// noterBases : l'entrée du menu n'est montrée que s'il y a une base.
+func (c *Console) noterBases(ctx context.Context, t time.Time) {
+	if t.Unix()-c.basesLe.Load() < 300 {
+		return
+	}
+	l, err := c.instantParc(ctx, exprBases, t)
+	if err == nil {
+		c.basesVues.Store(len(l) > 0)
+		c.basesLe.Store(t.Unix())
+	}
+}
+
+func cleBase(e alertes.Echantillon) string {
+	return e.Etiquettes.Get("instance") + "\x00" + e.Etiquettes.Get("job")
+}
+
+func (c *Console) lireBases(ctx context.Context, l i18n.Langue, t time.Time) []baseSuivie {
+	lire := func(expr string, f func(b *baseSuivie, e alertes.Echantillon), par map[string]*baseSuivie) {
+		ech, err := c.instant(ctx, expr, t)
+		if err != nil && !errors.Is(err, errSansMetriques) {
+			c.lectureRatee(ctx, "bases de données", err)
+		}
+		for _, e := range ech {
+			if b := par[cleBase(e)]; b != nil && !math.IsNaN(e.Valeur) && !math.IsInf(e.Valeur, 0) {
+				f(b, e)
+			}
+		}
+	}
+	par := map[string]*baseSuivie{}
+	ech, err := c.instant(ctx, exprBases, t)
+	if err != nil && !errors.Is(err, errSansMetriques) {
+		c.lectureRatee(ctx, "bases de données", err)
+	}
+	anciens := c.anciensNoms()
+	pg, my := false, false
+	for _, e := range ech {
+		m := e.Etiquettes.Get("instance")
+		if m == "" || anciens[m] != "" || len(par) >= maxBases {
+			continue
+		}
+		b := &baseSuivie{Machine: m, Job: e.Etiquettes.Get("job"), Moteur: "PostgreSQL", Muette: true, Memoire: -1}
+		if e.Etiquettes.Get("__name__") == "mysql_up" {
+			b.Moteur, my = "MySQL", true
+		} else {
+			pg = true
+		}
+		par[cleBase(e)] = b
+	}
+	const parBase = "by (instance, job)"
+	repondent := map[string]bool{}
+	lire(`last_over_time({__name__=~"pg_up|mysql_up"}`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
+		b.Muette = false
+		repondent[cleBase(e)] = e.Valeur == 1
+	}, par)
+	replication := func(b *baseSuivie, source string) *replicationBase {
+		for i := range b.Replication {
+			if b.Replication[i].Source == source {
+				return &b.Replication[i]
+			}
+		}
+		b.Replication = append(b.Replication, replicationBase{Source: source, Retard: -1})
+		return &b.Replication[len(b.Replication)-1]
+	}
+	if pg {
+		lire(`last_over_time(pg_static`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
+			b.Version = versionPostgres(e.Etiquettes.Get("short_version"))
+		}, par)
+		lire(`sum `+parBase+` (last_over_time(pg_stat_database_numbackends`+fenetreBases+`))`, func(b *baseSuivie, e alertes.Echantillon) { b.Connexions = e.Valeur }, par)
+		lire(`max `+parBase+` (last_over_time(pg_settings_max_connections`+fenetreBases+`))`, func(b *baseSuivie, e alertes.Echantillon) { b.Max = e.Valeur }, par)
+		lire(`sum `+parBase+` (rate(pg_stat_database_xact_commit[30m]))`, func(b *baseSuivie, e alertes.Echantillon) { b.Requetes = e.Valeur }, par)
+		lire(`sum `+parBase+` (increase(pg_stat_database_deadlocks[24h]))`, func(b *baseSuivie, e alertes.Echantillon) { b.Verrous = math.Round(e.Valeur) }, par)
+		lire(`sum `+parBase+` (last_over_time(pg_database_size_bytes`+fenetreBases+`))`, func(b *baseSuivie, e alertes.Echantillon) { b.Taille = e.Valeur }, par)
+		lire(`max `+parBase+` (last_over_time(pg_stat_activity_max_tx_duration{state=~"idle in transaction.*"}[5m]))`, func(b *baseSuivie, e alertes.Echantillon) { b.Attente = e.Valeur }, par)
+		lire(`count `+parBase+` (last_over_time(pg_stat_replication_pg_wal_lsn_diff[5m]))`, func(b *baseSuivie, e alertes.Echantillon) { b.Copies = int(e.Valeur) }, par)
+		lire(`max `+parBase+` (last_over_time(pg_replication_lag_seconds`+fenetreBases+`)) and on (instance, job) last_over_time(pg_replication_is_replica`+fenetreBases+`) == 1`,
+			func(b *baseSuivie, e alertes.Echantillon) { replication(b, "").Retard = max(0, e.Valeur) }, par)
+		lire(`sum `+parBase+` (increase(pg_stat_database_blks_hit[1h])) / (sum `+parBase+` (increase(pg_stat_database_blks_hit[1h])) + sum `+parBase+` (increase(pg_stat_database_blks_read[1h])) > `+assezDeLectures+`)`,
+			func(b *baseSuivie, e alertes.Echantillon) { b.Memoire = e.Valeur }, par)
+	}
+	if my {
+		lire(`last_over_time(mysql_version_info`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
+			v := e.Etiquettes.Get("version")
+			if strings.Contains(strings.ToLower(v+e.Etiquettes.Get("version_comment")), "mariadb") {
+				b.Moteur = "MariaDB"
+			}
+			b.Version, _, _ = strings.Cut(v, "-")
+		}, par)
+		lire(`last_over_time(mysql_global_status_threads_connected`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) { b.Connexions = e.Valeur }, par)
+		lire(`last_over_time(mysql_global_variables_max_connections`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) { b.Max = e.Valeur }, par)
+		lire(`rate(mysql_global_status_queries[30m])`, func(b *baseSuivie, e alertes.Echantillon) { b.Requetes = e.Valeur }, par)
+		lire(`increase(mysql_global_status_slow_queries[1h])`, func(b *baseSuivie, e alertes.Echantillon) { b.Lentes = math.Round(e.Valeur) }, par)
+		lire(`increase(mysql_global_status_innodb_deadlocks[24h])`, func(b *baseSuivie, e alertes.Echantillon) { b.Verrous = math.Round(e.Valeur) }, par)
+		lire(`1 - increase(mysql_global_status_innodb_buffer_pool_reads[1h]) / (increase(mysql_global_status_innodb_buffer_pool_read_requests[1h]) > `+assezDeLectures+`)`,
+			func(b *baseSuivie, e alertes.Echantillon) { b.Memoire = e.Valeur }, par)
+		source := func(e alertes.Echantillon) string {
+			s := cmp.Or(e.Etiquettes.Get("master_host"), e.Etiquettes.Get("source_host"))
+			if canal := cmp.Or(e.Etiquettes.Get("connection_name"), e.Etiquettes.Get("channel_name")); canal != "" {
+				s = strings.TrimSpace(s + " (" + canal + ")")
+			}
+			return s
+		}
+		lire(`last_over_time({__name__=~"mysql_slave_status_(slave|replica)_(io|sql)_running"}`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
+			if r := replication(b, source(e)); e.Valeur < 1 {
+				r.Arretee = true
+			}
+		}, par)
+		lire(`last_over_time({__name__=~"mysql_slave_status_seconds_behind_(master|source)"}`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
+			replication(b, source(e)).Retard = e.Valeur
+		}, par)
+	}
+	out := make([]baseSuivie, 0, len(par))
+	for k, b := range par {
+		slices.SortFunc(b.Replication, func(x, y replicationBase) int { return cmp.Compare(x.Source, y.Source) })
+		b.juger(l, repondent[k])
+		out = append(out, *b)
+	}
+	rang := map[string]int{"erreur": 0, "attention": 1, "gris": 2, "ok": 3}
+	slices.SortFunc(out, func(a, b baseSuivie) int {
+		return cmp.Or(cmp.Compare(rang[a.Etat], rang[b.Etat]), comparerNaturel(a.Machine, b.Machine), cmp.Compare(a.Job, b.Job))
+	})
+	return out
+}
+
+// juger : état d'une base, et pourquoi (mêmes seuils que les alertes).
+func (b *baseSuivie) juger(l i18n.Langue, repond bool) {
+	pire := func(etat, texte string, detail string) {
+		if etat == "erreur" || b.Etat != "erreur" {
+			b.Etat = etat
+		}
+		b.Raisons = append(b.Raisons, raisonCyber{texte, detail})
+	}
+	b.Etat = "ok"
+	switch {
+	case b.Muette:
+		b.Etat, b.Texte = "gris", "plus de relevé"
+		b.Raisons = []raisonCyber{{Texte: "l'exporteur ou le collecteur ne répond plus"}}
+		return
+	case !repond:
+		b.Etat, b.Texte = "erreur", "injoignable"
+		b.Raisons = []raisonCyber{{Texte: "l'exporteur répond, pas la base : arrêtée, pleine, ou mot de passe refusé"}}
+		return
+	}
+	if b.Max > 0 && b.Connexions/b.Max >= connexionsHautes {
+		pire("attention", "connexions presque toutes prises", "")
+	}
+	for _, r := range b.Replication {
+		switch {
+		case r.Arretee:
+			pire("erreur", "copie arrêtée", r.Source)
+		case r.Retard >= retardHaut.Seconds():
+			pire("attention", "copie en retard", i18n.Valeur(l, dureeLisible(time.Duration(r.Retard)*time.Second)))
+		}
+	}
+	if b.Attente >= attenteHaute.Seconds() {
+		pire("attention", "transaction oubliée depuis", i18n.Valeur(l, dureeLisible(time.Duration(b.Attente)*time.Second)))
+	}
+	b.Texte = map[string]string{"ok": "en marche", "attention": "à surveiller", "erreur": "problème"}[b.Etat]
+}
+
+// MemoireBasse : la base relit souvent le disque (pas une alerte : normal
+// après un redémarrage ou pour des rapports).
+func (b baseSuivie) MemoireBasse() bool { return b.Memoire >= 0 && b.Memoire < cacheBas }
+
+// versionPostgres : « 16.16.0 » (forme de l'exporteur) → « 16.16 ».
+func versionPostgres(v string) string {
+	if p := strings.Split(v, "."); len(p) == 3 && p[0] >= "10" && len(p[0]) == 2 {
+		return p[0] + "." + p[1]
+	}
+	return v
+}

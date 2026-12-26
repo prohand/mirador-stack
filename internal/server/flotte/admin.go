@@ -778,6 +778,7 @@ func oublierParNom(ctx context.Context, tx *sql.Tx, nom string) error {
 		{`DELETE FROM ssh_adresses WHERE machine = ?`, []any{nom}},
 		{`DELETE FROM ssh_connues WHERE machine = ?`, []any{nom}},
 		{`DELETE FROM changements WHERE machine = ?`, []any{nom}},
+		{`DELETE FROM cyber_points WHERE machine = ?`, []any{nom}},
 		{`DELETE FROM cyber_evenements WHERE machine = ?`, []any{nom}},
 		{`DELETE FROM ssh_habitudes WHERE machine = ?`, []any{nom}},
 		// Clé « type|machine » ou « type|machine|… » : le 2e morceau seul.

@@ -116,6 +116,34 @@ func comptesBloques(racine string) map[string]bool {
 	return out
 }
 
+// CompteLocal : un compte qui a un vrai terminal (SPEC § 404) : root, et ceux
+// des personnes (numéro 1000 et plus). Bloque : sa date de fin est passée.
+type CompteLocal struct {
+	Nom    string `json:"nom"`
+	Bloque bool   `json:"bloque,omitempty"`
+}
+
+const maxComptesLocaux = 100
+
+func comptesLocaux(racine string) (out []CompteLocal) {
+	passwd, _ := os.ReadFile(racine + "/etc/passwd") // #nosec G304 -- chemin fixe
+	bloques := comptesBloques(racine)
+	for _, l := range strings.Split(string(passwd), "\n") {
+		c := strings.Split(l, ":")
+		if len(c) < 7 || c[0] == "" || len(c[0]) > 100 || len(out) >= maxComptesLocaux {
+			continue
+		}
+		if sh := filepath.Base(c[6]); sh == "nologin" || sh == "false" || sh == "sync" {
+			continue
+		}
+		if uid, err := strconv.ParseUint(c[2], 10, 32); err != nil || uid != 0 && uid < 1000 || uid == 65534 {
+			continue
+		}
+		out = append(out, CompteLocal{c[0], bloques[c[0]]})
+	}
+	return out
+}
+
 // lireLastlog : 0 au-delà de la fin du fichier (jamais connecté).
 func lireLastlog(f *os.File, uid int64) int64 {
 	var b [4]byte

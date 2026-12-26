@@ -12,9 +12,12 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/cve"
+	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/traficweb"
+	"mirador-stack/internal/server/transparence"
 )
 
 // Réglages › Fonctions (SPEC § 283, demande du 22/12) : tout ce qui
@@ -157,7 +160,19 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			lm.Etat = pastilleEtat{"pas encore téléchargée", "attention"}
 		}
 	}
-	dehors.Lignes = append([]ligneFonction{lc, lg, lm}, append(dehors.Lignes, ls)...)
+	lt := ligneFonction{Cle: "certificats", Titre: "Certificats créés pour vos domaines", Champ: "certificats", Coche: ri.Certificats, Regler: "/domains#certificats",
+		Aide:   "prévient si une autorité jamais vue crée un certificat pour un de vos domaines (journaux publics des certificats) ; éteint, tout ce qui a été lu est effacé",
+		Dehors: "envoie une fois par jour à api.certspotter.com le nom de vos domaines"}
+	li2 := ligneFonction{Cle: "images", Titre: "Images Docker plus récentes", Champ: "images_docker", Coche: ri.ImagesDocker,
+		Aide:   "dit quels conteneurs tournent avec une image dont une version plus récente est publiée sous le même nom ; rien n'est installé ; éteint, tout ce qui a été lu est effacé",
+		Dehors: "demande une fois par jour à chaque registre (Docker Hub, ghcr.io…) la version des images que vous utilisez, sans compte ; les registres privés ne sont pas lus"}
+	if ri.Certificats {
+		lt.Etat = c.etatCertificats(ctx)
+	}
+	if ri.ImagesDocker {
+		li2.Ouvrir, li2.Etat = "/containers", c.etatImages(ctx)
+	}
+	dehors.Lignes = append([]ligneFonction{lc, lg, lm, lt, li2}, append(dehors.Lignes, ls)...)
 	if q.admin() { // page réservée aux administrateurs
 		lo := ligneFonction{Cle: "sso", Titre: "Connexion unique", Regler: "/settings/sso", Etat: pastilleEtat{"désactivée", ""},
 			Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : bouton sur la page de connexion", Dehors: "échange avec le fournisseur choisi à chaque connexion"}
@@ -178,6 +193,17 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 				}
 			}
 			dehors.Lignes = append(dehors.Lignes, lb)
+		}
+		if c.opt.Pangolin != nil {
+			lt := ligneFonction{Cle: "tunnels", Titre: "Tunnels (Pangolin)", Regler: cheminTunnels, Etat: pastilleEtat{"désactivée", ""},
+				Aide: "état des tunnels vers vos sites, avec une alerte quand l'un est coupé", Dehors: "lit l'API de vos serveurs Pangolin chaque minute ; n'y change rien"}
+			if l := c.opt.Pangolin.Etats(); len(l) > 0 {
+				lt.Ouvrir, lt.Etat = cheminTunnels, pastilleEtat{"active", "ok"}
+				if slices.ContainsFunc(l, func(e pangolin.Etat) bool { return e.Erreur != "" }) {
+					lt.Etat = pastilleEtat{"erreur", "erreur"}
+				}
+			}
+			dehors.Lignes = append(dehors.Lignes, lt)
 		}
 	}
 	return []groupeFonctions{pages, equipements, dehors}
@@ -274,6 +300,7 @@ func (c *Console) enregistrerFonctions(q *req, f champs) error {
 	avant := lireInterface(ctx, c.db)
 	r := avant
 	r.GeoIP, r.CVE, r.Explorer, r.Malveillants = f.coche("geoip"), f.coche("cve"), f.coche("explorer"), f.coche("malveillants")
+	r.Certificats, r.ImagesDocker = f.coche("certificats"), f.coche("images_docker")
 	if r != avant {
 		if err := c.enregistrerInterface(ctx, avant, r, q.qui(), q.ip.String(), q.t); err != nil {
 			return err
@@ -327,7 +354,49 @@ func (c *Console) suivreFonctions(ctx context.Context, avant, r ReglagesInterfac
 			c.opt.Malveillants.Supprimer()
 		}
 	}
+	if r.Certificats != avant.Certificats && c.opt.Certificats != nil {
+		if r.Certificats {
+			c.opt.Certificats.Demander()
+		} else {
+			errs = append(errs, transparence.Effacer(ctx, c.db))
+		}
+	}
+	if r.ImagesDocker != avant.ImagesDocker && c.opt.Images != nil {
+		if r.ImagesDocker {
+			c.opt.Images.Demander()
+		} else {
+			errs = append(errs, imagesdocker.Effacer(ctx, c.db))
+		}
+	}
 	return errors.Join(errs...)
+}
+
+// etatCertificats et etatImages : pastille de la page Fonctions.
+func (c *Console) etatCertificats(ctx context.Context) pastilleEtat {
+	m, _ := transparence.Lire(ctx, c.db)
+	if len(m) == 0 {
+		return pastilleEtat{"pas encore vérifié", "attention"}
+	}
+	for _, x := range m {
+		if x.Erreur != "" {
+			return pastilleEtat{"erreur", "attention"}
+		}
+	}
+	return pastilleEtat{}
+}
+
+func (c *Console) etatImages(ctx context.Context) pastilleEtat {
+	m, _ := imagesdocker.Lire(ctx, c.db)
+	lues := 0
+	for _, x := range m {
+		if x.Le > 0 {
+			lues++
+		}
+	}
+	if lues == 0 {
+		return pastilleEtat{"pas encore vérifié", "attention"}
+	}
+	return pastilleEtat{}
 }
 
 // etatGeoIP : base GéoIP (pays des adresses) et essai d'une adresse.

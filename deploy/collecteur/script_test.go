@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,24 +15,60 @@ import (
 	"mirador-stack/internal/agent/config"
 )
 
+// unite : texte d'une unité écrite par le script (fonction unite_NOM).
+func unite(t *testing.T, nom string) string {
+	t.Helper()
+	_, reste, ok := strings.Cut(string(Script), "\n"+nom+"() {\n  cat <<'EOF'\n")
+	texte, _, fin := strings.Cut(reste, "\nEOF\n")
+	if !ok || !fin {
+		t.Fatalf("fonction %s introuvable", nom)
+	}
+	return texte
+}
+
+func lignes(u, cle string) (out []string) {
+	for _, m := range regexp.MustCompile(`(?m)^`+cle+`=(.*)$`).FindAllStringSubmatch(u, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
 // Écoutes permises par le service systemd (SPEC § 146) : le seul port UDP
 // ouvert est celui du NetFlow, le même que celui imposé par la
 // configuration ; tout le reste de l'UDP (sauf le port 0 du SNMP) et les
 // ports TCP privilégiés restent refusés.
 func TestEcoutesDuService(t *testing.T) {
-	s := string(Script)
-	permis := regexp.MustCompile(`(?m)^SocketBindAllow=(.*)$`).FindAllStringSubmatch(s, -1)
-	if len(permis) != 1 || permis[0][1] != "udp:"+strconv.Itoa(config.PortNetFlow) {
+	s := unite(t, "unite_collecteur")
+	if permis := lignes(s, "SocketBindAllow"); len(permis) != 1 || permis[0] != "udp:"+strconv.Itoa(config.PortNetFlow) {
 		t.Fatalf("SocketBindAllow : %v (udp:%d seul attendu)", permis, config.PortNetFlow)
 	}
-	for _, regle := range []string{"SocketBindDeny=udp:1-65535", "SocketBindDeny=tcp:1-1023"} {
-		if !regexp.MustCompile(`(?m)^` + regle + `$`).MatchString(s) {
-			t.Errorf("%s absent", regle)
+	// « any » casserait le SNMP (bind explicite sur le port 0).
+	if l := lignes(s, "SocketBindDeny"); !slices.Equal(l, []string{"udp:1-65535", "tcp:1-1023"}) {
+		t.Errorf("SocketBindDeny : %v", l)
+	}
+}
+
+// Droits de chaque service : aucun, sauf la recherche DHCP (SPEC § 409),
+// qui n'a que le port réservé UDP 68, sur option.
+func TestDroitsDesServices(t *testing.T) {
+	const port = "CAP_NET_BIND_SERVICE"
+	for nom, droits := range map[string]string{"unite_collecteur": "", "unite_retour": "", "unite_processus": "", "unite_dhcp": port} {
+		u := unite(t, nom)
+		for _, cle := range []string{"CapabilityBoundingSet", "AmbientCapabilities"} {
+			if l := lignes(u, cle); len(l) != 1 || l[0] != droits {
+				t.Errorf("%s, %s : %v", nom, cle, l)
+			}
+		}
+		if len(lignes(u, "User")) != 1 || lignes(u, "User")[0] == "root" || !slices.Equal(lignes(u, "NoNewPrivileges"), []string{"yes"}) {
+			t.Errorf("%s : compte ou NoNewPrivileges", nom)
 		}
 	}
-	// « any » casserait le SNMP (bind explicite sur le port 0).
-	if regexp.MustCompile(`(?m)^SocketBindDeny=any`).MatchString(s) {
-		t.Error("SocketBindDeny=any : le SNMP serait cassé")
+	u := unite(t, "unite_dhcp")
+	if !slices.Equal(lignes(u, "SocketBindAllow"), []string{"udp:68"}) || !slices.Equal(lignes(u, "SocketBindDeny"), []string{"any"}) {
+		t.Error("recherche DHCP : autre port que UDP 68 permis")
+	}
+	if !strings.Contains(string(Script), `DHCP=""`) || strings.Contains(string(Script), `: "${DHCP:=oui}"`) {
+		t.Error("recherche DHCP : doit rester une option")
 	}
 }
 

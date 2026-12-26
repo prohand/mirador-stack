@@ -157,6 +157,14 @@ Il est installé (et remis à jour) par le script d'installation : le
 relancer une fois après la mise à jour du collecteur en 0.6.13.
 Vérifier : `systemctl status mirador-collector-processus`.
 
+Recherche de serveurs DHCP (facultative) : relancer le script d'installation du
+collecteur avec `--dhcp`. Un service à part, `mirador-collector-dhcp`, tourne
+quelques secondes toutes les 15 min sous le compte `mirador-dhcp`, avec le seul
+droit d'écouter sur le port UDP 68. Le collecteur lui-même n'y gagne aucun
+droit. Le pare-feu de la machine doit laisser entrer ce port. Pour l'arrêter :
+relancer avec `--sans-dhcp`. Il est mis à jour par le script d'installation.
+Vérifier : `systemctl list-timers mirador-collector-dhcp.timer`.
+
 ## OPNsense (Telegraf) vers mirador
 
 OPNsense n'a pas d'agent : il envoie ses métriques avec Telegraf (plugin

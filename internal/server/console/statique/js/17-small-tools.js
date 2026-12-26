@@ -10,6 +10,11 @@ document.addEventListener("change", function (ev) {
   if (c && c.hasAttribute && c.hasAttribute("data-envoi-auto") && c.form && (c.value || !c.required)) { c.form.submit(); }
 });
 
+// Bouton « Imprimer » (rapport du mois, SPEC § 405) : comme Ctrl+P.
+document.addEventListener("click", function (ev) {
+  if (ev.target.closest && ev.target.closest("[data-imprimer]")) { window.print(); }
+});
+
 // Recherche qui agit dès la frappe (data-envoi-frappe, SPEC § 249.8) : le
 // formulaire part après 0,6 s sans frappe. Après le rechargement, le champ
 // reprend le focus, curseur en fin de texte (on continue d'écrire). Entrée

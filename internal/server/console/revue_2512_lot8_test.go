@@ -420,8 +420,10 @@ func TestLot8ChronologieMachine(t *testing.T) {
 	}
 	_, corps, _ := b.get(c, "/cybersecurity?vue=chronologie&machine=calme")
 	pageContient(t, corps, []string{"sudoers modifié (calme)", "tcp/8088"}, []string{"sshd_config modifié"})
-	_, corps, _ = b.get(c, "/cybersecurity?vue=changements")
-	pageContient(t, corps, []string{"Les 30 plus récents sur 251.", "tcp/8088"}, []string{"Port fermé"})
+	_, corps, _ = b.get(c, "/cybersecurity?vue=changements&machine=calme")
+	pageContient(t, corps, []string{"tcp/8088"}, []string{"Port fermé"})
+	_, corps, _ = b.get(c, "/cybersecurity") // la tuile compte tout, sauf les ports fermés
+	pageContient(t, corps, []string{"Changements</small><b>252</b>"}, nil)
 
 	// Alertes : les autres règles, plus bavardes, ne cachent pas une alerte de
 	// sécurité.

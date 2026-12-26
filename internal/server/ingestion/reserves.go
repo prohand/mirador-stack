@@ -31,6 +31,7 @@ var prefixesReserves = []string{
 	"mirador_domaine_",               // expiration des noms de domaine
 	"mirador_element_",               // étiquettes libres
 	"mirador_heartbeat_",             // battement de cœur des notifications
+	"mirador_pangolin_",              // tunnels Pangolin (SPEC § 411)
 	"mirador_mail_",                  // messagerie mailcow (SPEC § 375)
 	"mirador_machine_",               // décalage d'horloge, mise à jour, modèles, dernière réception
 	"mirador_modele_",                // seuils et services attendus des modèles
@@ -50,6 +51,7 @@ var prefixesReserves = []string{
 // mirador_processus_*, mirador_pve_invite_*).
 var nomsReservesServeur = map[string]bool{
 	"mirador_base_octets":                      true,
+	"mirador_dhcp_connu":                       true, // SPEC § 409
 	"mirador_ecritures_echec_total":            true, // revue du 29/11 (S3)
 	"mirador_file_notifications":               true,
 	"mirador_ingestion_refus_503_total":        true, // revue du 29/11 (S3)
@@ -100,6 +102,8 @@ var prefixesCollecteur = []string{
 	"mirador_sonde_",
 	"mirador_dhcp_etendue_",
 	"mirador_dhcp_vlan_",
+	"mirador_dhcp_serveur_", // serveurs DHCP qui répondent (SPEC § 409)
+	"mirador_dhcp_recherche_",
 	"mirador_ipam_ping_",
 	"mirador_unifi_",
 }

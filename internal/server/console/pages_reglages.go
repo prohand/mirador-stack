@@ -1112,7 +1112,12 @@ type ReglagesInterface struct {
 	CVE bool `json:"cve,omitempty"`
 	// Malveillants : listes publiques d'adresses téléchargées chaque jour
 	// (SPEC § 356). Désactivé par défaut.
-	Malveillants bool   `json:"malveillants,omitempty"`
+	Malveillants bool `json:"malveillants,omitempty"`
+	// Certificats et ImagesDocker : certificats créés pour vos domaines et
+	// images Docker plus récentes (SPEC § 395 et 400). Désactivés par défaut :
+	// le nom des domaines ou des images sort du serveur.
+	Certificats  bool   `json:"certificats,omitempty"`
+	ImagesDocker bool   `json:"images_docker,omitempty"`
 	PaysCarte    string `json:"pays_carte"`  // pays des pare-feu : arrivée des traits de la carte des flux bloqués
 	Menu         string `json:"menu"`        // gauche (défaut) ou haut
 	MenuReplie   bool   `json:"menu_replie"` // menu latéral replié par défaut
@@ -1276,7 +1281,7 @@ func (c *Console) postInterface(q *req) {
 		// sont des réglages d'affichage : gardées.
 		garde := r
 		r = interfaceDefaut()
-		r.Ingestion, r.Explorer, r.CVE, r.Malveillants, r.GeoIP, r.PaysCarte = garde.Ingestion, garde.Explorer, garde.CVE, garde.Malveillants, garde.GeoIP, garde.PaysCarte
+		r.Ingestion, r.Explorer, r.CVE, r.Malveillants, r.GeoIP, r.PaysCarte, r.Certificats, r.ImagesDocker = garde.Ingestion, garde.Explorer, garde.CVE, garde.Malveillants, garde.GeoIP, garde.PaysCarte, garde.Certificats, garde.ImagesDocker
 	case "general":
 		// Fuseau, adresse de l'interface (lien des messages) et adresse
 		// d'ingestion, un seul « Enregistrer » (retour du 21/11). L'adresse

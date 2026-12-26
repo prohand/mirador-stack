@@ -53,6 +53,8 @@ func motsCarte(cle string) []string {
 		return []string{"node_uname_info"}
 	case strings.HasPrefix(cle, "sauv-"):
 		return []string{"mirador_tache_", "mirador_pbs_", `job="sauvegardes_api"`, "mirador_depot_"}
+	case strings.HasPrefix(cle, "pangolin"):
+		return []string{"mirador_pangolin_"}
 	case strings.HasPrefix(cle, "webhook-"):
 		return []string{"mirador_webhook_alerte"}
 	}

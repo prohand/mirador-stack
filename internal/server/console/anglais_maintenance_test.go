@@ -33,8 +33,8 @@ func TestAnglaisMaintenance(t *testing.T) {
 			[]string{"<h1>Data retention</h1>", "Durations and caps", "Raw metrics", "1 day", "Expected: not measured yet"},
 			[]string{"<h1>Conservation des données", "Durées et plafonds", "Métriques brutes", "1 jour"}},
 		"/settings/certificates": {
-			[]string{"<h1>Certificates</h1>", "Collector certificates", "Domain names", "DNS provider"},
-			[]string{"<h1>Certificats", "Noms de domaine", "Fournisseur DNS"}},
+			[]string{"<h1>Certificates</h1>", "Collector certificates", "Domains page", "DNS provider"},
+			[]string{"<h1>Certificats", "page Domaines", "Fournisseur DNS"}},
 	}
 	for chemin, p := range pages {
 		_, c, _ := b.get(cl, chemin)

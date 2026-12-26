@@ -1,0 +1,25 @@
+mysql_global_status_empty_queries 0
+mysql_global_status_innodb_buffer_pool_read_ahead 0
+mysql_global_status_innodb_buffer_pool_read_ahead_evicted 0
+mysql_global_status_innodb_buffer_pool_read_ahead_rnd 0
+mysql_global_status_innodb_buffer_pool_read_requests 1547
+mysql_global_status_innodb_buffer_pool_reads 170
+mysql_global_status_innodb_deadlocks 0
+mysql_global_status_queries 61
+mysql_global_status_slow_queries 0
+mysql_global_status_threads_connected 2
+mysql_global_status_threads_running 3
+mysql_global_variables_extra_max_connections 1
+mysql_global_variables_innodb_buffer_pool_size 1.34217728e+08
+mysql_global_variables_innodb_read_only 0
+mysql_global_variables_max_connections 40
+mysql_global_variables_read_only 0
+mysql_global_variables_tx_read_only 0
+mysql_global_variables_wsrep_sst_donor_rejects_queries 0
+mysql_slave_status_last_errno{channel_name="",connection_name="",master_host="127.0.0.1",master_uuid=""} 0
+mysql_slave_status_last_io_errno{channel_name="",connection_name="",master_host="127.0.0.1",master_uuid=""} 0
+mysql_slave_status_last_sql_errno{channel_name="",connection_name="",master_host="127.0.0.1",master_uuid=""} 0
+mysql_slave_status_slave_io_running{channel_name="",connection_name="",master_host="127.0.0.1",master_uuid=""} 0
+mysql_slave_status_slave_sql_running{channel_name="",connection_name="",master_host="127.0.0.1",master_uuid=""} 1
+mysql_up 1
+mysql_version_info{innodb_version="",version="10.11.14-MariaDB-0ubuntu0.24.04.1-log",version_comment="Ubuntu 24.04"} 1

@@ -23664,3 +23664,232 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   vérifier, essayer une sonde) et leur délai sont en mémoire et communs à tous. Chaque test repart d'une mémoire vide.
 - **Pour l'utilisateur** : rien d'autre ne change. `OublierDemandes` ne sert qu'aux tests, le serveur ne l'appelle pas.
 - **Coût** : aucun. **Menaces** : aucune nouvelle. **Tests** : `TestOngletsTraduits`.
+
+## 393. Page « Domaines » (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : « Domaines n'est pas forcément accessible ». Les informations étaient dans trois pages.
+- **Changement** : menu › Domaines, sous Sondes, et Ctrl+K. Une ligne par nom : expiration, certificat, serveurs DNS, mails.
+  Dessous : changements du DNS sur 30 jours, détail SPF / DKIM / DMARC, certificats publics, chiffrement à l'arrivée, liste
+  des domaines à surveiller (administrateurs).
+- **Anciens endroits** : Certificats, « Vu d'Internet » et Messagerie renvoient vers cette page.
+- **Coût** : lecture de ce qui est déjà en base ; rien n'est demandé dehors à l'ouverture.
+- **Menaces** : lisible par un compte « lecture » (ce sont des données publiques du DNS) ; réglage réservé aux administrateurs.
+- **Tests** : `TestPageDomaines`, `TestPageDomainesDNS`, `TestCyberMails`, `TestInternetSaisieGardee`.
+
+## 394. Vol de domaine : serveurs DNS changés (demande du 26/12) **[Validé le 26/12]**
+
+- **Changement** : les serveurs DNS (NS) de chaque domaine sont lus une fois par jour. S'ils changent : alerte **critique**
+  `DomaineServeursDNS` pendant 24 h, et point grave dans Cybersécurité.
+- **Remis comme avant** : le point disparaît. « C'est voulu » l'accepte pour ces serveurs-là seulement.
+- **Première lecture** : apprise en silence. Une réponse muette du DNS n'est jamais un changement.
+- **Coût** : une question DNS de plus par domaine et par jour.
+- **Menaces** : un résolveur menteur peut créer une fausse alerte, pas en cacher une durablement.
+- **Tests** : `TestServeursDNSChanges`, `TestPageDomainesDNS`.
+
+## 395. Certificats créés sans vous (demande du 26/12) **[Validé le 26/12]**
+
+- **Changement** : lecture une fois par jour des journaux publics des certificats. Autorité jamais vue pour ce domaine : point
+  à traiter et alerte `CertificatInconnu`. Nom jamais vu, autorité habituelle : pour information.
+- **Décoché par défaut** (Réglages › Fonctions) : le nom des domaines part chez `api.certspotter.com`.
+- **Pourquoi Cert Spotter et pas crt.sh** : crt.sh ne répondait pas pendant les essais (erreur 502).
+- **Première lecture** : apprend l'existant sans alerter. 8 demandes par heure au plus ; limite atteinte : suite une heure après.
+- **Éteint** : tout ce qui a été lu est effacé.
+- **Limite** : un certificat de la même autorité, pour un nom déjà connu, n'est pas vu comme anormal.
+- **Coût** : quelques Ko en base par domaine ; rien quand c'est éteint.
+- **Menaces** : réponse bornée en taille, jamais exécutée, affichée échappée ; HTTPS seulement.
+- **Tests** : `TestTransparence`, `TestTransparenceLimite`.
+
+## 396. Âge des points et points réglés (demande du 26/12) **[Validé le 26/12]**
+
+- **Changement** : chaque point dit « depuis 12 j ». « Depuis plus de… » s'il était là au premier relevé. Carte « Réglés
+  depuis 30 jours » et sa tuile.
+- **Réglé** : pas vu depuis 1 h 30. Jamais si une lecture a raté, si la machine est muette, si le serveur vient de démarrer ou
+  si la fonction est éteinte. Revenu avant 24 h : le même point, son âge continue.
+- **Accepté** (« C'est voulu ») : suivi, jamais compté comme réglé. **Alertes** : elles ont déjà leur historique.
+- **Table** `cyber_points` (migration 0079) : gardée 30 jours après le règlement.
+- **Coût** : un passage toutes les 10 min ; un point inchangé n'est récrit que toutes les 30 min.
+- **Menaces** : aucune nouvelle ; textes déjà affichés, coupés à 200 caractères.
+- **Tests** : `TestAgeDesPoints`, `TestPointAccepteOublie`, `TestCleDeSuivi`.
+
+## 397. Sauvegardes dans « À traiter » (demande du 26/12) **[Validé le 26/12]**
+
+- **Changement** : machines sans sauvegarde, sauvegardes en échec ou en retard, et (pour information) une seule copie.
+- **Même calcul** que la page Sauvegardes, exclusions comprises. Aucune sauvegarde connue nulle part : un seul point.
+- **Coût** : calcul gardé 10 minutes. **Menaces** : aucune nouvelle. **Tests** : `TestSauvegardesCyber`.
+
+## 398. Clés SSH : qui ouvre quoi (demande du 26/12) **[Validé le 26/12]**
+
+- **Changement** : onglet Accès, une ligne par clé, les machines et comptes qu'elle ouvre, son type. On peut lui donner un nom.
+  Clé DSA, ou RSA de moins de 2048 bits : point à traiter.
+- **Agent** : l'assistant root lit `authorized_keys` de chaque compte (200 clés au plus par machine). Mesure
+  `mirador_cle_ssh_info{compte,genre,taille,empreinte}`. Réglage existant pour l'éteindre : `MIRADOR_SECURITE=non`.
+- **Coût** : agent, 0,24 ms toutes les 15 min pour 100 clés ; une série par clé et par compte.
+- **Menaces** : seule l'empreinte part, jamais la clé, son commentaire (souvent un nom) ni ses options. L'empreinte est
+  publique et ne permet pas de se connecter. Fichiers tordus : essais au hasard (`FuzzCleAutorisee`).
+- **Limites** : `AuthorizedKeysCommand`, un autre `AuthorizedKeysFile` et les certificats SSH ne sont pas lus.
+- **Tests** : `TestClesAutorisees`, `TestSourcesCyber`.
+
+## 399. Windows : antivirus et disque (demande du 26/12) **[Validé le 26/12]**
+
+- **Changement** : antivirus arrêté, signatures de plus d'une semaine, disque du système pas chiffré (pour information).
+- **Agent** : Centre de sécurité de Windows (toutes marques), sinon le service Defender ; registre pour les signatures et
+  BitLocker. Lecture seule, sans droits d'administrateur, rien n'est lancé.
+- **Limites** : seul le disque du système est lu ; sur Windows Server, un autre antivirus que Defender n'est pas reconnu.
+  **Pas essayé sur un vrai Windows** : compilé et testé avec des valeurs d'exemple.
+- **Coût** : trois séries par machine, au rythme lent. **Menaces** : aucune nouvelle.
+- **Tests** : `TestSourcesCyber`, tests de `protection_commun_test.go`.
+
+## 400. Images Docker plus récentes (demande du 26/12) **[Validé le 26/12]**
+
+- **Changement** : mirador demande au registre si l'étiquette utilisée (ex. `postgres:16`) a un contenu plus récent. Montré dans
+  Conteneurs et, pour information, dans Cybersécurité. Rien n'est téléchargé ni installé.
+- **Décoché par défaut** : chaque registre voit le nom des images et l'adresse du serveur.
+- **Agent** : étiquette `image_id` ajoutée à `node_docker_container_info`.
+- **Rythme** : une fois par jour et par image, 4 images par minute au plus ; 7 jours pour une image privée ou absente.
+- **Limites** : registres privés, images construites chez vous et images fixées par `@sha256` pas comparés.
+- **Coût** : quelques Ko par image et par jour sur le réseau, moins d'1 Ko par image en base (estimé).
+- **Menaces** : le nom de l'image vient d'un agent, donc une adresse interne pourrait être visée. Le client refuse les adresses
+  privées, n'envoie aucun mot de passe et borne les réponses.
+- **Tests** : `TestDecouper`, `TestImages`, `TestJetonRefuse`, `TestSourcesCyber`.
+
+## 401. Page Cybersécurité mieux rangée (demande du 26/12) **[Validé le 26/12]**
+
+- **Avant** : sept onglets, une longue liste sans filtre, les mêmes changements à deux endroits, les mails dans « Vu d'Internet ».
+- **« À traiter »** : « À traiter d'abord » (ouvert), « Ensuite » (replié, avec le nom des machines), « Pour information »
+  (replié). Filtre par sujet ; bouton « Par gravité / Par machine ».
+- **Onglets, six** : À traiter, Machines, Accès, Attaques, Vu d'Internet, Chronologie. « Changements » devient un filtre de la
+  chronologie ; l'ancienne adresse marche toujours.
+- **Coût** : aucune lecture en plus pour le rangement. **Menaces** : filtres inconnus ignorés ; page réservée aux administrateurs.
+- **Tests** : `TestRangementCyber`, `TestChronoQuoi`, `TestPageCyberSuite`, `TestLot8ChronologieMachine`.
+
+## 402. Clés SSH rangées ailleurs (demande du 26/12) **[Validé le 26/12]**
+
+- **Avant** : seuls `~/.ssh/authorized_keys` et `authorized_keys2` étaient lus. Une clé posée ailleurs ne se voyait pas.
+- **Changement** : l'assistant root suit `AuthorizedKeysFile` (`%h`, `%u`, `%U`, `%%`). Un fichier commun à tous les
+  comptes est montré « tous les comptes ». Ces fichiers sont aussi suivis dans les changements.
+- **Pas lisible, donc dit** (onglet Accès) : clés données par un programme (`AuthorizedKeysCommand`), certificats SSH
+  (`TrustedUserCAKeys`), réglage propre à certains comptes (`Match`), dossier réseau, plus de 5 chemins, assistant trop ancien.
+- **Choix** : `sshd -T` pas utilisé, il faudrait lancer une commande. Lecture des fichiers seulement.
+- **Coût** : 5 chemins, 500 fichiers et 200 clés au plus ; relevé toutes les 15 min comme avant ; une à six séries de plus.
+- **Menaces** : un compte ordinaire remplace son fichier par un lien : le fichier réel doit garder le même nom, sinon il
+  n'est pas lu. Seule l'empreinte de la clé part, jamais la clé.
+- **Tests** : `cles_ssh_test.go`, `securite_test.go`, `fichiers_test.go`.
+
+## 403. Qui peut créer vos certificats : CAA (demande du 26/12) **[Validé le 26/12]**
+
+- **Page Domaines** : autorités permises pour chaque nom, ou « toutes peuvent », avec la ligne DNS à ajouter d'après
+  l'autorité du certificat actuel.
+- **Cybersécurité** : « Domaines sans CAA », pour information seulement : c'est un conseil, pas une panne.
+- **Changement du CAA** : même alerte que SPF, DKIM et DMARC. Son texte parle maintenant de la page Domaines ; un texte
+  modifié par vous n'est pas touché.
+- **Lecture** : du nom vers le domaine principal, le premier qui répond compte (RFC 8659). `issuewild` seul ne limite rien.
+- **Coût** : une à trois questions DNS de plus par nom et par jour. Aucune série, aucune table.
+- **Menaces** : réponse DNS trop longue ou cassée : ignorée, textes coupés. Aucun nouveau destinataire.
+- **Tests** : `TestCAA`, `TestCAAChange`, `TestCAAHorsMails`, `TestPageCAA`.
+
+## 404. Personnes : départ de quelqu'un (demande du 26/12) **[Validé le 26/12]**
+
+- **Onglet « Personnes »** : rattacher à chacun ses comptes, ses clés SSH et son compte de mirador. On voit alors tout ce
+  qu'il ouvre et sa dernière connexion SSH.
+- **« Noter son départ »** : liste de ce qui reste ouvert avec la commande pour fermer ; un point grave par accès dans
+  « À traiter » jusqu'à la fermeture. Compte partagé (root) : rappel de changer le mot de passe.
+- **mirador ne ferme rien** : aucune commande n'est envoyée aux machines.
+- **Prudence** : machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ». Sinon un accès jamais
+  fermé passerait pour réglé.
+- **Liste « ce que mirador ne voit pas »** : boîte mail, Windows, NAS, Wi-Fi, VPN, hébergeurs, sessions ouvertes, cron…
+- **Agent** : l'assistant root envoie les comptes qui peuvent se connecter (nom, ouvert ou bloqué), système exclus.
+- **Coût** : quelques séries par machine ; liste gardée dans les réglages, pas de table.
+- **Menaces** : noms de personnes : page, actions et recherche réservées aux administrateurs, actions au journal. Le nom
+  d'un compte vient de la machine : les commandes proposées ne le reprennent que s'il est simple (lettres, chiffres, `._-`).
+- **Tests** : `TestPersonnes`, `TestCommandesPersonne`.
+
+## 405. Rapport de sécurité du mois (demande du 26/12) **[Validé le 26/12]**
+
+- **Onglet « Rapport du mois »** : points réglés, apparus, ouverts depuis plus de 30 jours, délai habituel, alertes,
+  changements, connexions SSH ratées, paquets bloqués, départs. Bouton « Imprimer » (ou PDF).
+- **Mois fini** : écrit une fois, ne change plus. Gardé deux ans.
+- **Choix** : les données d'origine ne durent que 7 à 45 jours ; les totaux de chaque jour sont donc recopiés dans le
+  rapport. Serveur arrêté longtemps : les jours manqués ne sont pas inventés.
+- **Coût** : table `cyber_rapports` (migration 0080), une ligne par mois, 24 au plus ; calcul une fois par heure. Points
+  réglés gardés 45 jours au lieu de 30, pour finir le mois.
+- **Menaces** : même droit que la page ; aucun envoi, aucun fichier.
+- **Tests** : `TestRapportMois`, `TestRapportPremierMois`.
+
+## 406. Bases de données : PostgreSQL, MySQL, MariaDB (demande du 26/12) **[Validé le 26/12]**
+
+- **Page « Bases de données »** : une carte par base (connexions, transactions ou requêtes, requêtes lentes, part lue en
+  mémoire, interblocages, taille, copies), les plus graves d'abord ; tableau de bord ; aide « Suivre une base ».
+- **Choix** : mirador ne se connecte pas aux bases. Le collecteur lit l'exporteur officiel, comme pour les autres. Aucun
+  mot de passe de base dans mirador, aucune dépendance de plus.
+- **Filtre à coller** : garde 20 à 60 séries au lieu de 560 à 1 160 par base.
+- **Cinq alertes** : base injoignable, connexions à 85 %, copie arrêtée, copie en retard de 5 min, transaction de plus de
+  30 min. Sans base suivie, elles ne coûtent rien et la page n'est pas au menu.
+- **Limites** : il faut un collecteur sur le réseau de la base ; taille de MySQL pas lue ; une copie PostgreSQL dont la
+  principale s'arrête au repos se dit « à jour » (la principale, elle, alerte).
+- **Coût** : agent inchangé ; environ 60 séries par base, une lecture par minute.
+- **Menaces** : l'exporteur est ouvert sur le réseau local : à limiter au collecteur, c'est écrit dans l'aide. Son compte
+  ne lit pas vos données et a un nombre de connexions limité.
+- **Tests** : `bases_test.go`, avec de vraies pages d'exporteurs (PostgreSQL 16, MariaDB 10.11) ; règles comptées dans
+  `alertes_e2e_test.go`.
+
+## 407. Titre caché par « Ouvrir admin » au téléphone (capture du 26/12) **[Validé le 26/12]**
+
+- **Défaut** : dans la barre du haut, le titre de la page passait sous « Ouvrir admin ».
+- **Correction** : en haut de page, la barre garde ses boutons et le titre est celui de la page. Page descendue : le titre
+  passe dans la barre, les boutons s'effacent. Ils reviennent en remontant.
+- **Coût et menaces** : aucun ; affichage seulement.
+
+## 408. Cluster Proxmox : quorum, nœuds, réplications (demande du 26/12) **[Validé le 26/12]**
+
+- **Fiche d'un nœud** : bloc « Cluster Proxmox » (nœuds en ligne, quorum, réplications), tuile et compteur de l'onglet.
+- **Trois alertes** : quorum perdu (2 min, critique) ; nœud sorti (10 min) ; réplication ratée deux fois de suite.
+- **Choix** : l'assistant root lit trois fichiers de Proxmox (`/etc/pve/.members`, `replication.cfg`, l'état des
+  réplications). Ni API, ni jeton, ni `pvecm`. Un nœud sans quorum n'accuse pas les autres : il ne les voit plus.
+- **Limites** : assistant à jour (format 14) ; données de plus de 45 min oubliées ; toute la grappe arrêtée d'un coup :
+  c'est l'alerte « machine muette » qui parle.
+- **Coût** : 15 µs et 8 Ko passagers toutes les 5 min ; quelques séries par nœud.
+- **Menaces** : fichiers écrits par root ; taille, nombre et noms bornés ; aucune commande.
+- **Tests** : `cluster_test.go` (données au hasard comprises), `TestRacineCluster`, `TestReglesCluster`, `TestFicheCluster`.
+
+## 409. DHCP : plages pleines, serveur inconnu (demande du 26/12) **[Validé le 26/12]**
+
+- **Plages** : adresses prises sur la page IPAM ; alertes à 90 % (30 min) et 100 % (10 min, critique). Lu dans Leazone.
+- **Serveur inconnu** : `--dhcp` à l'installation du collecteur. Toutes les 15 min, une demande DHCP sur chaque réseau ; qui
+  répond est affiché. Alerte critique, sauf serveur Leazone ou confirmé (« C'est le mien »), pour ce collecteur seulement.
+- **Choix** : service à part, éteint au départ. Le collecteur garde ses droits d'avant (aucune écoute UDP).
+- **Limites** : seulement les réseaux où le collecteur a une carte ; un faux serveur qui copie l'adresse du vrai n'est pas
+  distingué ; exclusions de Leazone pas connues ; port UDP 68 à laisser entrer ; mis à jour par le script d'installation.
+- **Première fois** : votre serveur est « inconnu » s'il n'est pas dans Leazone : une alerte, jusqu'à la confirmation.
+- **Coût** : au plus 8 s d'attente toutes les 15 min, presque sans calcul ; deux séries par plage, une par serveur trouvé.
+- **Menaces** : jamais de demande d'adresse (`REQUEST`), donc aucun bail pris. Réponses bornées et vérifiées. Compte
+  `mirador-dhcp`, un seul droit, un seul port. Séries réservées aux collecteurs. Confirmer : administrateur, au journal.
+- **Tests** : `dhcpvu` (données au hasard comprises), `plages_test.go`, `TestDroitsDesServices`, `TestReglesDHCP`,
+  `TestIpamDHCP`. Essayé entre réseaux isolés, sans être root, port 68 déjà pris par un autre programme.
+
+## 410. Mise à l'heure des machines (demande du 26/12) **[Validé le 26/12]**
+
+- **Alerte** « Horloge plus mise à l'heure » (30 min) et ligne « Mise à l'heure » dans Matériel et système.
+- **Avant que l'heure soit fausse** : Linux dit « pas synchronisée » environ 9 h après la dernière mise à l'heure.
+  L'alerte d'avant, sur l'écart, ne voyait que l'heure déjà fausse.
+- **Choix** : l'agent pose la question au système (timedated, par D-Bus), sans droit de plus ni commande.
+- **Pas concernés** : conteneurs (heure de leur hôte), Windows, FreeBSD, Linux sans systemd : rien n'est envoyé.
+- **Coût** : une question toutes les 15 min, une série.
+- **Menaces** : lecture seule ; réponse absente : aucune série, donc aucune fausse alerte.
+- **Tests** : `heure_test.go`, `heure_linux_test.go` (vrai D-Bus, faux timedated), `TestRegleHeure`.
+
+## 411. Tunnels Pangolin (message du 26/12 : deux serveurs) **[Validé le 26/12]**
+
+- **Page « Tunnels »** : une carte par serveur (cinq au plus), une ligne par site : ouvert, coupé, à approuver, jamais
+  connecté ; version de Newt, sortie, ressources, trafic. Au menu dès qu'un serveur est réglé, administrateurs seulement.
+- **Deux alertes** : tunnel coupé (5 min, critique) ; Pangolin muet (15 min).
+- **Choix** : API d'intégration officielle, une lecture par minute, un seul droit (« List Sites »). Rien sur disque.
+- **Serveur muet** : ses derniers tunnels connus restent. Sinon une alerte « coupé » se fermerait à tort.
+- **Limites** : API à allumer sur un Pangolin hébergé chez soi, avec une adresse en https joignable depuis mirador ; elle peut
+  changer d'une version à l'autre (réponse illisible : dite sur la page, et alerte) ; l'état de chaque ressource n'est pas lu.
+- **Coût** : une requête par minute et par serveur, 0,1 ms de calcul pour 20 sites ; une série par tunnel.
+- **Menaces** : clé chiffrée, jamais montrée, jamais envoyée à une autre adresse (à ressaisir si l'adresse change) ; https
+  vérifié, pas de redirection, pas d'adresse interne ; réponse bornée à 4 Mo et 500 sites, textes nettoyés ; séries
+  réservées au serveur ; actions au journal.
+- **Tests** : `pangolin_test.go` (deux serveurs, un muet, pages, erreurs, données au hasard), `TestReglesPangolin`,
+  `TestPageTunnels`. Pas essayé sur un vrai Pangolin : réponse recopiée de son code source.
+- **Corrigé au passage** : texte orange trop pâle sur une ligne rouge (contraste 4,0 au lieu de 4,5), tâches planifiées.

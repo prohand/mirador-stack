@@ -41,17 +41,20 @@ import (
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
+	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/logalertes"
 	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/portsinternet"
 	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
 	"mirador-stack/internal/server/trafic"
+	"mirador-stack/internal/server/transparence"
 	"mirador-stack/internal/server/web"
 )
 
@@ -100,10 +103,15 @@ type Options struct {
 	PortsInternet *portsinternet.Suivi
 	// DNSPublic : listes noires, SPF, DKIM et DMARC (SPEC § 372 et 373).
 	DNSPublic *dnspublic.Suivi
+	// Certificats : certificats publics de vos domaines (SPEC § 395) ; Images :
+	// versions plus récentes des images Docker (§ 400). Peuvent être nil.
+	Certificats *transparence.Suivi
+	Images      *imagesdocker.Suivi
 	// Messagerie : serveurs mailcow et Stalwart (SPEC § 375 et 379) ; Rapports
 	// DMARC et TLS (§ 381). Peuvent être nil.
 	Messagerie *messagerie.Parc
 	Rapports   *rapportsmail.Suivi
+	Pangolin   *pangolin.Suivi // tunnels (SPEC § 411) ; peut être nil
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
@@ -175,6 +183,7 @@ type Console struct {
 	// muMail : réglage des serveurs de messagerie ; placesMail : envois de
 	// Stalwart lus en même temps (SPEC § 379).
 	muMail     sync.Mutex
+	muPangolin sync.Mutex // réglage des serveurs Pangolin (SPEC § 411)
 	placesMail placesMail
 	// hooksOuvertures : alertes ouvertes par webhook (SPEC § 303).
 	hooksOuvertures *ingestion.Limiteur
@@ -196,6 +205,8 @@ type Console struct {
 	muPremier    sync.Mutex
 	echecs       echecsConsole // connexions ratées (SPEC § 350)
 	cyberMenu    compteurCyber
+	pointsCyber  suiviPoints // âge des points (SPEC § 396)
+	sauvCyber    cacheSauvCyber
 	jetonPremier string // jeton de création du premier admin ('' = plus de besoin)
 
 	muComptes sync.Mutex
@@ -221,6 +232,8 @@ type Console struct {
 	cacheMet              cacheMetriques                    // métriques reçues (assistant de requête)
 	cacheValider          cacheAValider                     // éléments « à valider » par machine (menu, liste)
 	verrousLevesLe        atomic.Int64                      // dernière levée des verrous vue (commande de secours)
+	basesVues             atomic.Bool                       // au moins une base de données suivie (SPEC § 406)
+	basesLe               atomic.Int64                      // dernière recherche, s
 	nomsAnciens           atomic.Pointer[map[string]string] // ancien nom → nom actuel (historique des machines renommées)
 	retirees              cacheRetirees                     // machines supprimées encore dans les métriques (SPEC § 160)
 
@@ -359,8 +372,18 @@ func (c *Console) preparerPremierAdmin(ctx context.Context) error {
 // « Interface », activé par défaut).
 func (c *Console) GeoIPActive() bool { return lireInterface(context.Background(), c.db).GeoIP }
 
-// CVEActive : failles des mises à jour demandées à OSV.dev (réglage
-// « Interface », désactivé par défaut, SPEC § 248.7).
+// CertificatsActifs et ImagesActives : réglages décochés par défaut (SPEC §
+// 395 et 400).
+func (c *Console) CertificatsActifs() bool {
+	return lireInterface(context.Background(), c.db).Certificats
+}
+
+// ImagesActives : voir CertificatsActifs.
+func (c *Console) ImagesActives() bool {
+	return lireInterface(context.Background(), c.db).ImagesDocker
+}
+
+// MalveillantsActif : listes publiques d'adresses (désactivé par défaut).
 func (c *Console) MalveillantsActif() bool {
 	return lireInterface(context.Background(), c.db).Malveillants
 }
@@ -417,6 +440,8 @@ func (c *Console) Tour(ctx context.Context) {
 	c.tourIntegrations(ctx, t) // série mirador_integration_etat (toutes les 2 min, SPEC § 256)
 	c.majNuit(ctx, t)
 	c.tourEchecs(ctx, t)      // connexions ratées, par adresse (SPEC § 350)
+	c.tourPointsCyber(ctx, t) // âge des points de cybersécurité (SPEC § 396)
+	c.noterBases(ctx, t)      // entrée « Bases de données » du menu (SPEC § 406)
 	c.tourResume(ctx, t)      // résumé de la semaine (27/11)
 	c.tourRapportSauv(ctx, t) // rapport des sauvegardes (SPEC § 236.10)
 	c.appliquerConservation(ctx, t)

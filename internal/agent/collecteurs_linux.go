@@ -96,6 +96,11 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		}
 		liste = append(liste, s)
 	}
+	// Heure encore reçue d'Internet ou du réseau ? (SPEC § 410). Pas dans un
+	// conteneur : l'horloge est celle de l'hôte, qui a sa propre alerte.
+	if collect.Conteneur() == "" {
+		liste = append(liste, collect.NewHeure())
+	}
 	if cfg.MisesAJour {
 		liste = append(liste, collect.NewMisesAJour())
 	}

@@ -3,6 +3,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -335,6 +336,7 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 		familleIntegration{Titre: "Adresses (IPAM)", Cartes: c.cartesAdresses(ctx, q, collecteurs, vues, agents)},
 		familleIntegration{Titre: "Sources de données", Cartes: c.cartesSources(ctx, q, collecteurs, vues)},
 		familleIntegration{Titre: "Messagerie", Cartes: c.cartesMail(q)},
+		familleIntegration{Titre: "Tunnels", Cartes: c.cartesTunnels(q)},
 		familleIntegration{Titre: "Notifications", Sous: "vers vous", Cartes: c.cartesNotifications(q, r)},
 		familleIntegration{Titre: "Vers mirador", Sous: "d'autres outils envoient leurs alertes", Cartes: c.cartesEntrants(ctx, q)},
 		familleIntegration{Titre: "Connexion", Cartes: c.cartesConnexion(ctx)},
@@ -960,6 +962,22 @@ func (c *Console) cartesSources(ctx context.Context, q *req, cols []flotte.InfoM
 		}
 	} else {
 		k.Etat, k.Chiffre = pire("ok", k.Etat), q.Tf("%d exporteur(s)", nb)
+	}
+	out = append(out, accorderCarte(q, k))
+
+	// Bases de données (SPEC § 406), lues par ces exporteurs.
+	k = carteIntegration{Cle: "bases", Nom: q.T("Bases de données"), Icone: "base", Teinte: "bleu", Lien: cheminBases, Couverte: true}
+	if l := c.lireBases(ctx, q.l, t); len(l) == 0 {
+		k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T("PostgreSQL, MySQL, MariaDB : connexions, copies, requêtes lentes"), q.T("aucune base")
+	} else {
+		k.Etat, k.Chiffre = "ok", q.Tf("%d base(s)", len(l))
+		for _, x := range l {
+			if x.Etat != "ok" {
+				k.Etat, k.Cause = map[string]string{"erreur": "erreur"}[x.Etat], x.Machine+q.T(" : ")+q.T(x.Texte)
+				k.Etat = cmp.Or(k.Etat, "attention")
+				break // les plus graves d'abord
+			}
+		}
 	}
 	out = append(out, accorderCarte(q, k))
 

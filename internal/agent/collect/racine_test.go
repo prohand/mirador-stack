@@ -173,3 +173,35 @@ func BenchmarkTemperatureNVMe(b *testing.B) {
 		}
 	}
 }
+
+// Cluster et réplications Proxmox (SPEC § 408) ; plus rien si le relevé date.
+func TestRacineCluster(t *testing.T) {
+	t0 := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+	res := &racine.Resultat{Horodatage: t0, ClusterLe: t0,
+		Cluster: &racine.ClusterPVE{Nom: "ex", Noeud: "pve1", Quorum: true,
+			Noeuds: []racine.NoeudPVE{{Nom: "pve2", EnLigne: true}, {Nom: "pve3"}}},
+		Replications: []racine.ReplicationPVE{{ID: "100", Cible: "pve2", Echecs: 2, Derniere: t0}, {ID: "101", Cible: "pve2"}}}
+	chemin := filepath.Join(t.TempDir(), "root.json")
+	if err := racine.Ecrire(chemin, res); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRacine(chemin)
+	r.maintenant = func() time.Time { return t0.Add(time.Minute) }
+	p := collecter(t, r)
+	verifier(t, p, map[string]float64{
+		"mirador_pve_cluster_info|cluster=ex|noeud=pve1":              1,
+		"mirador_pve_cluster_quorum|cluster=ex":                       1,
+		"mirador_pve_noeud_en_ligne|cluster=ex|noeud=pve2":            1,
+		"mirador_pve_noeud_en_ligne|cluster=ex|noeud=pve3":            0,
+		"mirador_pve_replication_echecs|id=100|cible=pve2":            2,
+		"mirador_pve_replication_timestamp_seconds|id=100|cible=pve2": float64(t0.Unix()),
+		"mirador_pve_replication_echecs|id=101|cible=pve2":            0,
+	})
+	if _, la := p["mirador_pve_replication_timestamp_seconds|id=101|cible=pve2"]; la {
+		t.Error("date d'une copie jamais faite")
+	}
+	r.maintenant = func() time.Time { return t0.Add(46 * time.Minute) }
+	if _, la := collecter(t, r)["mirador_pve_cluster_quorum|cluster=ex"]; la {
+		t.Error("vieux « quorum présent » encore envoyé")
+	}
+}

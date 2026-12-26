@@ -195,10 +195,53 @@ section de cette page.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
   par DMARC, serveur muet.
 
+<a id="tunnels"></a>
+## Tunnels (Pangolin)
+
+- **Page** : menu › Tunnels, dès qu'un serveur est réglé. Pour le premier : Réglages › Fonctions, ou Intégrations. Cinq
+  serveurs au plus, une ligne par site : ouvert, coupé, version de Newt, trafic.
+- **Pangolin chez vous** : dans `config.yml`, `flags: enable_integration_api: true`, puis une adresse en https vers le
+  port 3003 (exemple Traefik dans la documentation de Pangolin, « Integration API »). Cette adresse n'a besoin d'être
+  ouverte qu'à l'adresse IP publique du serveur mirador.
+- **Clé** : dans l'organisation, « API Keys », avec le seul droit « List Sites ». mirador n'en utilise pas d'autre.
+- **Adresse à saisir** : celle de l'API (`https://api.example.org`), pas celle du tableau de bord.
+- **Alertes** : *TunnelCoupe* (5 min, critique) et *PangolinIllisible* (15 min). Un site jamais connecté ou à approuver
+  n'alerte pas.
+- **mirador est lui-même derrière ce Pangolin ?** Si le serveur entier tombe, mirador prévient toujours (il sort sans
+  passer par lui), mais sa page n'est plus joignable de l'extérieur.
+
+## Domaines
+
+- **Page** : menu › Domaines (sous Sondes). Une ligne par nom : expiration, certificat, serveurs DNS, mails.
+- **D'où viennent les noms** : des sondes, des serveurs de messagerie, et de la liste en bas de page.
+- **Serveurs DNS changés** : alerte critique. Si ce n'est pas vous, le domaine est peut-être volé : se connecter chez le
+  bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe, activer la double authentification.
+- **Certificats créés pour vos domaines** : Réglages › Fonctions (décoché). Lit les journaux publics par
+  `api.certspotter.com`, qui reçoit le nom de vos domaines. Prévient si une autorité jamais vue en crée un.
+  Pas signalé : un certificat de votre autorité habituelle pour un nom déjà connu.
+- **Autorités permises (CAA)** : enregistrement DNS qui dit qui a le droit de créer un certificat. Sans lui, toutes les
+  autorités peuvent. La ligne à ajouter est proposée d'après votre certificat actuel. Si plusieurs autorités servent
+  (sous-domaines compris), les mettre toutes : une autorité oubliée ne pourra plus renouveler.
+
 ## Cybersécurité
 
-- **Page** : menu › Cybersécurité (administrateurs), en sept onglets. « À traiter » : le plus
-  grave d'abord, avec quoi faire.
+- **Page** : menu › Cybersécurité (administrateurs), en huit onglets. « À traiter » : le plus
+  grave d'abord, avec quoi faire ; filtre par sujet, ou rangé par machine.
+- **Âge** : « depuis 12 j » sur chaque point. « Depuis plus de… » : déjà là quand mirador a commencé à compter.
+- **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
+- **Clés SSH** (onglet Accès) : quelle clé ouvre quelles machines. Lui donner un nom pour la reconnaître. Il faut
+  l'agent et son assistant root à jour. Les fichiers choisis par `AuthorizedKeysFile` sont lus aussi. Une machine où
+  d'autres clés peuvent ouvrir (programme, certificats SSH, `Match`) est dite sous le tableau.
+- **Personnes** : rattacher à chacun ses comptes, ses clés et son compte de mirador. « Noter son départ » : tout ce qui
+  reste ouvert, la commande pour fermer, et un point grave jusqu'à ce que ce soit fait. mirador ne ferme rien lui-même.
+  Machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ».
+- **Rapport du mois** : points réglés, apparus, ouverts depuis plus de 30 jours, chiffres du mois. Bouton « Imprimer »
+  (ou PDF). Un mois fini ne change plus ; gardé deux ans.
+- **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.
+- **Windows** : antivirus arrêté ou pas à jour, disque pas chiffré.
+- **Images Docker** : Réglages › Fonctions › « Images Docker plus récentes » (décoché). mirador demande au registre, une
+  fois par jour, si l'étiquette a un contenu plus récent. Pas comparé : image d'un registre privé, construite chez vous,
+  ou fixée par `@sha256`.
 - **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
   « C'est voulu partout » : le même point sur toutes les machines.
 - **Vu d'Internet** : écrire vos adresses publiques ; le serveur essaie leurs ports une fois par
@@ -212,7 +255,7 @@ section de cette page.
   `sudo usermod -L -e 1 COMPTE` ; pour revenir : `sudo usermod -U -e "" COMPTE`.
 - **Listes noires** : vos adresses publiques sont cherchées une fois par jour dans six listes du
   mail. Une liste « qui ne répond pas » : le DNS du serveur est public ou partagé, il en faut un local.
-- **Faux mails (SPF, DKIM, DMARC)** : écrire vos domaines dans « Vu d'Internet ».
+- **Faux mails (SPF, DKIM, DMARC)** : page [Domaines](#domaines).
 - **HSTS** : ajouter `Strict-Transport-Security: max-age=31536000` une fois tout le site en HTTPS.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
   `sudo`). Il faut que le journal soit envoyé à mirador.
@@ -277,6 +320,21 @@ section de cette page.
 - Mots de passe et clé API : chiffrés sur le serveur, jamais réaffichés.
 
 <a id="exporteurs"></a>
+## Bases de données
+
+PostgreSQL, MySQL et MariaDB : page **Bases de données** (menu, dès qu'une base est suivie ; sinon `/databases`).
+
+- **Il faut** : un collecteur sur le même réseau local, et l'exporteur de la base (`postgres_exporter` ou
+  `mysqld_exporter`). Les commandes et le filtre « Garder » à coller sont sur la page, « Suivre une base ».
+- **Montré** : connexions prises, transactions ou requêtes par seconde, requêtes lentes, part lue en mémoire,
+  interblocages, taille (PostgreSQL), retard des copies.
+- **Alertes prêtes** : base injoignable, connexions à 85 %, copie arrêtée, copie en retard de plus de 5 min, transaction
+  oubliée depuis plus de 30 min.
+- **« injoignable »** : l'exporteur répond, pas la base. **« plus de relevé »** : l'exporteur ou le collecteur ne répond plus.
+- **Copie PostgreSQL** : si la base principale s'arrête alors que rien n'était en attente, la copie se dit « à jour ».
+  C'est « base injoignable » qui prévient, sur la principale.
+- **Pas possible** : une base sur un VPS sans collecteur.
+
 ## Collecteur : exporteurs Prometheus
 
 Page du collecteur › onglet Collecte › **Exporteurs Prometheus** › « + Lire
@@ -682,6 +740,35 @@ aucun exporteur (même règle que les sondes).
   la sonde ; un service déjà surveillé n'est pas reproposé ; la sonde est
   faite depuis le collecteur qui l'a trouvé.
 - Refusé par un collecteur qui a `MIRADOR_SONDES=non`.
+
+<a id="ipam"></a>
+## IPAM : serveurs DHCP et plages
+
+- **Plage presque pleine** : alerte à 90 %, puis à 100 %. Il faut Leazone lu par le collecteur. Les adresses exclues dans
+  Leazone ne sont pas connues : une plage avec des exclusions peut être pleine un peu avant 100 %.
+- **Serveur DHCP inconnu** : le collecteur demande, toutes les 15 min, qui distribue des adresses. Il n'en prend jamais.
+  À allumer en relançant son installation avec `--dhcp` (`--sans-dhcp` pour arrêter).
+- **La première fois** : votre propre serveur est « inconnu », sauf si c'est Leazone. Page IPAM, « C'est le mien ».
+- **Aucune réponse** : le pare-feu de la machine du collecteur doit laisser entrer le port UDP 68.
+- **Limites** : seulement les réseaux où le collecteur a une carte (un VLAN sans lui n'est pas vu). Un faux serveur qui
+  copie l'adresse du vrai n'est pas distingué.
+
+<a id="cluster-proxmox"></a>
+## Cluster Proxmox
+
+- **Où** : fiche d'un nœud, « Cluster Proxmox ». Nœuds en ligne, quorum, réplications.
+- **Comment** : l'assistant root de l'agent lit les fichiers de Proxmox toutes les 5 min. Aucune commande lancée. Il doit
+  être à jour (format 14).
+- **Alertes** : quorum perdu (2 min, critique), nœud sorti (10 min), réplication ratée deux fois de suite.
+- **Cluster de deux nœuds** : un seul nœud arrêté fait perdre le quorum. Un « QDevice » sur une troisième machine l'évite.
+
+<a id="heure"></a>
+## Mise à l'heure des machines
+
+- **Alerte** *HeureNonSynchronisee* : le système ne se met plus à l'heure. Elle part avant que l'heure soit fausse :
+  Linux le dit environ 9 h après la dernière mise à l'heure.
+- **Que faire** : `timedatectl`, puis le service (chrony, systemd-timesyncd, ntpd) et le port UDP 123 en sortie.
+- **Pas concernés** : conteneurs (ils ont l'heure de leur hôte), Windows, FreeBSD, Linux sans systemd.
 
 <a id="pbs"></a>
 ## Proxmox Backup Server

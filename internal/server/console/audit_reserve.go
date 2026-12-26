@@ -27,6 +27,7 @@ var auditReserve = []struct {
 	masquer func(*ligneAudit)
 }{
 	{"mail_", masquerMail},                     // boîtes, adresses IP, comptes de messagerie
+	{"pangolin_", masquerObjet},                // adresse et organisation d'un serveur Pangolin
 	{"rapports_", masquerObjet},                // boîte qui reçoit les rapports DMARC
 	{"cyber_", masquerCible},                   // clé d'un constat : « sudo|machine|compte », « net|adresse|port »
 	{"ports_internet", masquerAdresses},        // adresses testées depuis Internet

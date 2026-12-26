@@ -255,9 +255,8 @@ type ligneCertificat struct {
 }
 
 type donneesCertificats struct {
-	R        reglagesCertificats
-	Lignes   []ligneCertificat
-	Domaines []ligneDomaine // expiration des noms de domaine (27/11)
+	R      reglagesCertificats
+	Lignes []ligneCertificat
 }
 
 // ligneDomaine : un domaine principal et sa date d'expiration.
@@ -332,9 +331,6 @@ func (c *Console) pageCertificats(q *req) {
 			}
 		}
 		d.Lignes = append(d.Lignes, l)
-	}
-	if ds, err := domaines.Lister(ctx, c.db); err == nil {
-		d.Domaines = lignesDomainesL(q.l, ds, q.t)
 	}
 	c.rendre(q, "certificats", "Certificats", "reglages", d)
 }

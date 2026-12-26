@@ -61,7 +61,7 @@ func groupeRegle(g string) string {
 	if l, ok := map[string]string{"hote": "Hôte", "materiel": "Matériel", "taches": "Tâches planifiées", "modeles": "Modèles",
 		"services": "Applications", "mirador": "mirador", "hebergement": "Hébergement", "securite": "Sécurité",
 		"equipements": "Équipements", "reseau": "Réseau", "systeme": "Système", "disques": "Disques", "sondes": "Sondes",
-		"web": "Web", "collecteurs": "Collecteurs", "postes": "Postes", "charge": "Charge", "messagerie": "Messagerie"}[g]; ok {
+		"web": "Web", "collecteurs": "Collecteurs", "postes": "Postes", "charge": "Charge", "messagerie": "Messagerie", "bases": "Bases de données"}[g]; ok {
 		return l
 	}
 	if nom, ok := strings.CutPrefix(g, "modele_"); ok && nom != "" {

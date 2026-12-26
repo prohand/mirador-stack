@@ -188,7 +188,19 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"AgentMuet":        {ExprAgentMuet, resumeAgentMuet, resumeAgentMuet, descrAgentMuet45, descrAgentMuet},
 	"CertificatSyslogBientotExpire": {exprCertificatSyslog, resumeCertificatSyslog, resumeCertificatSyslog,
 		descrCertificatSyslog0351, descrCertificatSyslog},
+	"MailDNSChange": {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
 }
+
+// MailDNSChange (SPEC § 403) : ces changements sont page Domaines depuis le
+// § 393, et le CAA (qui peut créer un certificat) est suivi aussi.
+const (
+	exprMailDNSChange     = `max by (domaine, quoi) (mirador_mail_dns_change) > 0`
+	resumeMailDNSChange   = "DNS du domaine {{ $labels.domaine }} changé : {{ $labels.quoi }}"
+	descrMailDNSChange378 = "Ce que l'enregistrement disait avant et dit maintenant : page Messagerie, onglet État. " +
+		"Si personne ne l'a changé, l'accès au DNS du domaine est peut-être volé."
+	descrMailDNSChange = "Ce que l'enregistrement disait avant et dit maintenant : page Domaines. " +
+		"Si personne ne l'a changé, l'accès au DNS du domaine est peut-être volé."
+)
 
 // CertificatSyslogBientotExpire (SPEC § 391).
 const (

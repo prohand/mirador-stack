@@ -142,15 +142,15 @@ func (c *Console) listesNoiresCyber(ctx context.Context) groupeCyber {
 // domainesMailCyber : domaines qu'un tiers peut imiter par mail.
 func (c *Console) domainesMailCyber(ctx context.Context) []groupeCyber {
 	graves := groupeCyber{Gravite: "erreur", Titre: "Mails : protection d'un domaine cassée",
-		Aide: "« +all » laisse n'importe qui écrire en votre nom ; une clé DKIM différente fait refuser vos propres mails. Détail et correction : onglet Vu d'Internet."}
+		Aide: "« +all » laisse n'importe qui écrire en votre nom ; une clé DKIM différente fait refuser vos propres mails. Détail et correction : page Domaines."}
 	faibles := groupeCyber{Gravite: "attention", Titre: "Domaines faciles à imiter par mail",
-		Aide: "SPF, DKIM et DMARC disent aux autres serveurs quels mails viennent vraiment de vous. Ce sont des lignes TXT à ajouter dans le DNS. Détail : onglet Vu d'Internet."}
+		Aide: "SPF, DKIM et DMARC disent aux autres serveurs quels mails viennent vraiment de vous. Ce sont des lignes TXT à ajouter dans le DNS. Détail : page Domaines."}
 	for d, x := range c.lireDNSPublic(ctx).Domaines {
 		gravite, l := x.Faibles()
 		if gravite == "" {
 			continue
 		}
-		p := ligneCyber{Objet: d, Texte: strings.Join(l, ", "), Lien: cheminInternet + "#mails", Voir: "Voir le domaine", Cle: coupeCle("mail|" + d + "|" + strings.Join(l, ","))}
+		p := ligneCyber{Objet: d, Texte: strings.Join(l, ", "), Lien: cheminDomaines + "#mails", Voir: "Voir le domaine", Cle: coupeCle("mail|" + d + "|" + strings.Join(l, ","))}
 		if gravite == dnspublic.Erreur {
 			p.Cle = coupeCle("mail!|" + d + "|" + strings.Join(l, ","))
 			graves.Lignes = append(graves.Lignes, p)
@@ -192,7 +192,7 @@ func (c *Console) hstsCyber(ctx context.Context, t time.Time) groupeCyber {
 	return g
 }
 
-// --- Onglet « Vu d'Internet » -------------------------------------------------
+// --- Page Domaines et onglet « Vu d'Internet » --------------------------------
 
 type vueMails struct {
 	Possible  bool
@@ -242,9 +242,9 @@ func (c *Console) vueMails(ctx context.Context) vueMails {
 
 // postDomaines : domaines à vérifier.
 func (c *Console) postDomaines(q *req) {
-	const vers = cheminInternet + "#mails"
+	const vers = cheminDomaines + "#domaines-suivis"
 	if c.opt.DNSPublic == nil {
-		c.retour(q, cheminInternet, errors.New("action inconnue"), "")
+		c.retour(q, cheminDomaines, errors.New("action inconnue"), "")
 		return
 	}
 	mots := strings.FieldsFunc(champs{q}.texte("domaines"), func(r rune) bool { return strings.ContainsRune(" ,;\t\r\n", r) })
@@ -257,6 +257,9 @@ func (c *Console) postDomaines(q *req) {
 	}
 	if err == nil {
 		c.opt.DNSPublic.Demander()
+		if c.opt.Certificats != nil {
+			c.opt.Certificats.Demander()
+		}
 		c.oublierCompteurCyber()
 	}
 	if err != nil {

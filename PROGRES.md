@@ -4922,6 +4922,55 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **À mettre à jour** : le serveur seulement, à la prochaine version. Rien d'urgent.
 - **Contrôles** : tests mélangés et lancés deux fois, plusieurs ordres : verts. Mémoire, processeur et disque inchangés.
 
+## Domaines, sept contrôles de plus, Cybersécurité mieux rangée (SPEC § 393 à 401) **[Validé le 26/12]**
+
+- **Fait** : page Domaines ; serveurs DNS changés ; certificats créés sans vous ; âge des points et points réglés ;
+  sauvegardes ; clés SSH ; antivirus et disque de Windows ; images Docker plus récentes ; page Cybersécurité rangée par
+  gravité, sujet ou machine.
+- **À mettre à jour** : le serveur, puis les agents (clés SSH, Windows, images). Pour les clés SSH, l'assistant root aussi.
+- **À activer si voulu** (Réglages › Fonctions) : certificats créés pour vos domaines, images Docker plus récentes.
+- **Mesures serveur**, 100 machines, 500 clés, 1 000 conteneurs, 600 points : liste des points 7 ms à froid et 4 ms ensuite ;
+  suivi des âges 12 ms toutes les 10 min, 2 Mo passagers ; 92 Ko en base. Aucune mémoire gardée notable.
+- **Mesures agent** : clés SSH 0,24 ms toutes les 15 min pour 100 clés. Objectifs tenus.
+- **Contrôles** : 8 apparences de jour et de nuit, 390 à 1400 px, impression, clavier, contraste élevé : aucun débordement,
+  aucun texte visible sous 4,5:1. Agent compilé pour Windows, FreeBSD et ARM.
+- **Essayé en vrai** : lecture des registres publics Docker Hub, ghcr.io, quay.io, lscr.io, gcr.io, GitLab et Microsoft.
+- **Pas essayé en vrai** : un vrai Windows, vos domaines, vos registres.
+
+## Personnes, rapport du mois, bases de données, CAA, clés ailleurs (SPEC § 402 à 407) **[Validé le 26/12]**
+
+- **Fait** : clés SSH rangées ailleurs ; autorités permises (CAA) dans Domaines ; onglet « Personnes » et départs ;
+  onglet « Rapport du mois » à imprimer ; page « Bases de données » (PostgreSQL, MySQL, MariaDB) ; titre du téléphone.
+- **À mettre à jour** : le serveur, puis les agents avec leur assistant root (clés ailleurs, Personnes).
+- **À faire pour suivre une base** : installer son exporteur ; tout est écrit sur la page (`/databases`).
+- **Mesures serveur**, 100 machines, 1 000 comptes, 50 personnes : onglet Personnes 21 ms et 10 Mio passagers ; départs
+  9 ms toutes les 10 min ; rapport 0,1 ms par heure ; 100 bases 1,3 ms. Programme 47,2 → 47,5 Mo.
+- **Mesures agent** : relevé de sécurité complet 0,8 ms toutes les 15 min, 390 Ko passagers ; programme 10,23 → 10,25 Mo.
+  Collecteur inchangé. Objectifs tenus.
+- **Contrôles** : tests complets, accès concurrents, données au hasard (clés, CAA), gosec sur les paquets touchés ;
+  8 apparences de jour et de nuit, 390 à 1400 px, impression, clavier, anglais. Agent compilé pour Windows, FreeBSD et ARM.
+- **Essayé en vrai** : exporteurs sur PostgreSQL 16 et MariaDB 10.11 de test, avec copie arrêtée et base coupée.
+- **Test instable corrigé** : `TestRevueSanteStockage` lançait un second passage en même temps que la tâche de fond ; la
+  mémoire des rapports DMARC appartient maintenant à cette tâche. Sans effet en service.
+- **Pas essayé en vrai** : vos machines, vos domaines, MySQL d'Oracle, un vrai téléphone.
+
+## Cluster Proxmox, DHCP, heure des machines, tunnels Pangolin (SPEC § 408 à 411) **[Validé le 26/12]**
+
+- **Fait** : quorum, nœuds et réplications Proxmox ; plages DHCP pleines et serveur DHCP inconnu ; mise à l'heure arrêtée ;
+  page « Tunnels » pour plusieurs serveurs Pangolin. Neuf alertes de plus.
+- **À mettre à jour** : le serveur, puis les agents (sur Proxmox, l'assistant root aussi) et le collecteur.
+- **À faire si voulu** : relancer l'installation du collecteur avec `--dhcp` ; créer une clé « List Sites » dans chaque
+  Pangolin et la saisir dans Tunnels.
+- **Mesures agent** : cluster 15 µs et 8 Ko passagers toutes les 5 min ; heure : une question toutes les 15 min. Programme
+  10,25 → 10,28 Mo.
+- **Mesures collecteur** : recherche DHCP, 8 s d'attente, 17 ms de calcul et 15 Mo passagers toutes les 15 min, seulement si
+  elle est allumée. Programme 11,30 → 11,35 Mo.
+- **Mesures serveur** : Pangolin 0,1 ms et 16 Ko passagers par minute pour 20 sites. Programme 47,5 → 47,8 Mo. Objectifs tenus.
+- **Contrôles** : tests complets, accès concurrents, données au hasard, gosec sur les paquets touchés ; 8 apparences de jour et
+  de nuit, 390 à 1400 px, impression, clavier, contraste élevé, anglais. Agent compilé pour Windows, FreeBSD et ARM.
+- **Essayé en vrai** : recherche DHCP entre réseaux isolés ; question sur l'heure avec un vrai D-Bus.
+- **Pas essayé en vrai** : un vrai cluster Proxmox, un vrai Pangolin, vos réseaux.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

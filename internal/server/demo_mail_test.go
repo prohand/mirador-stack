@@ -5,17 +5,20 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/secrets"
 )
@@ -184,11 +187,61 @@ func mailDemo(t *testing.T, s *Serveur) {
 		t.Fatal(err)
 	}
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.domaines', '["example.com"]', ?1, 'demo'), ('dns_public.resultats', ?2, ?1, 'mirador')`, now,
-		fmt.Sprintf(`{"edition":2,"le":%[1]d,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
-		"example.org":{"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que sur le serveur"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"},"mta_sts":{"etat":"ok","texte":"en place"},"tls_rpt":{"etat":"attention","texte":"absent : facultatif"},"dane":{"texte":"absent"},"dnssec":{"etat":"ok","texte":"signé"},"changements":[{"le":%[1]d,"quoi":"SPF","avant":"v=spf1 mx ~all","apres":"v=spf1 mx -all"}]},
-		"example.net":{"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"}},
-		"example.com":{"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés"}}}}`, now-3600))
+		fmt.Sprintf(`{"edition":4,"le":%[1]d,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
+		"example.org":{"releve":{"NS":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que sur le serveur"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"},"mta_sts":{"etat":"ok","texte":"en place"},"tls_rpt":{"etat":"attention","texte":"absent : facultatif"},"dane":{"texte":"absent"},"dnssec":{"etat":"ok","texte":"signé"},"caa":{"etat":"ok","texte":"autorités limitées","detail":"letsencrypt.org","vu":%[1]d},"changements":[{"le":%[1]d,"quoi":"NS","avant":"ns1.example.net, ns2.example.net","apres":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},{"le":%[1]d,"quoi":"SPF","avant":"v=spf1 mx ~all","apres":"v=spf1 mx -all"}]},
+		"example.net":{"releve":{"NS":"ns1.example.net, ns2.example.net"},"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}},
+		"example.com":{"releve":{"NS":"a.dns.example, b.dns.example"},"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}}}}`, now-3600))
+	// Certificats publics et images Docker (SPEC § 395 et 400), déjà lus : la
+	// démonstration n'appelle personne dehors.
+	if s.certificats != nil {
+		s.certificats.URL = "http://127.0.0.1:1"
+		s.images.Client = &http.Client{Transport: sansReseau{}}
+	}
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('interface', '{"certificats":true,"images_docker":true}', ?, 'admin')
+		ON CONFLICT(cle) DO UPDATE SET valeur = json_set(valeur, '$.certificats', json('true'), '$.images_docker', json('true'))`, now)
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('transparence.resultats', ?2, ?1, 'mirador'), ('images.resultats', ?3, ?1, 'mirador')`, now,
+		fmt.Sprintf(`{"example.org":{"le":%[1]d,"essai":%[1]d,"appris":1,"autorites":["Let's Encrypt","Google Trust Services"],"nouveaux":[{"id":"2","vu":%[1]d,"fin":%[2]d,"autorite":"Google Trust Services","noms":["example.org","*.example.org"],"raison":"autorité jamais vue pour ce domaine"},
+			{"id":"3","vu":%[1]d,"fin":%[2]d,"autorite":"Let's Encrypt","noms":["photos.example.org"],"raison":"nom jamais vu"}]},"example.net":{"le":%[1]d,"essai":%[1]d,"appris":1,"autorites":["Let's Encrypt"]},"example.com":{"le":%[1]d,"essai":%[1]d,"appris":1}}`, now-7200, now+80*86400),
+		fmt.Sprintf(`{"traefik:v3.1":{"le":%[1]d,"essai":%[1]d,"connues":["sha256:neuf"],"archs":["*"]},"redis:7.2-alpine":{"le":%[1]d,"essai":%[1]d,"connues":["sha256:neuf"],"archs":["*"]}}`, now-3600))
+	for i, x := range []string{"example.org", "example.net", "example.com"} {
+		_, _ = s.db.Exec(`INSERT OR REPLACE INTO domaines(nom, sous, expire, verifie_le, erreur) VALUES (?, 'www, cloud', ?, ?, '')`, x, now+int64(20+150*i)*86400, now-3600)
+	}
 	rapportsDemo(t, s, ici)
+	if s.pangolin != nil {
+		tunnelsDemo(t, s, now)
+	}
+}
+
+// tunnelsDemo : deux serveurs Pangolin inventés (SPEC § 411), un tunnel coupé.
+func tunnelsDemo(t *testing.T, s *Serveur, now int64) {
+	listes := map[string]string{
+		"maison": `{"siteId":1,"name":"Bureau","type":"newt","online":true,"newtVersion":"1.9.0","megabytesIn":48210,"megabytesOut":7312,"exitNodeName":"vps-paris","resourceCount":9},
+			{"siteId":2,"name":"Atelier","type":"newt","online":false,"newtVersion":"1.8.1","megabytesIn":911,"megabytesOut":120,"exitNodeName":"vps-paris","resourceCount":2},
+			{"siteId":3,"name":"Vacances","type":"newt","online":false,"resourceCount":0},{"siteId":4,"name":"Sur le serveur","type":"local","resourceCount":3}`,
+		"association": `{"siteId":1,"name":"Local associatif","type":"wireguard","online":true,"megabytesIn":230,"megabytesOut":41,"exitNodeName":"vps-lyon","resourceCount":1}`,
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		org, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/v1/org/"), "/")
+		_, _ = fmt.Fprintf(w, `{"data":{"sites":[%s],"pagination":{"total":4}}}`, listes[org])
+	}))
+	t.Cleanup(srv.Close)
+	s.pangolin.HTTP = srv.Client()
+	var l []pangolin.Reglage
+	for i, x := range [][2]string{{"VPS Paris", "maison"}, {"VPS Lyon", "association"}} {
+		id := strconv.Itoa(i + 1)
+		cle, err := secrets.Chiffrer(s.pangolin.Cle, pangolin.UsageCle(id), "demo")
+		if err != nil {
+			t.Fatal(err)
+		}
+		l = append(l, pangolin.Reglage{ID: id, Nom: x[0], Adresse: srv.URL, Org: x[1], Cle: cle})
+	}
+	b, _ := json.Marshal(l)
+	if _, err := s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'demo')`, pangolin.CleReglage, string(b), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.pangolin.Tour(t.Context(), time.Unix(now, 0)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // stalwartDemo répond avec les objets d'un vrai Stalwart 1.3.2 d'essai.
@@ -290,4 +343,10 @@ func programme(f string) string {
 		return "smtp"
 	}
 	return "smtpd"
+}
+
+type sansReseau struct{}
+
+func (sansReseau) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("démonstration : pas de réseau")
 }

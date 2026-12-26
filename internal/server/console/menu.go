@@ -49,9 +49,13 @@ var entreesMenu = []entreeMenu{
 	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Sous: true},
 	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Sous: true},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Sous: true},
+	// Bases de données (SPEC § 406) : seulement si mirador en suit une.
+	{Cle: "bases", Href: cheminBases, Icone: "base", Libelle: "Bases de données", Court: "Bases", Option: "bases", Sous: true},
 	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes", Option: "sauvegardes"},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
+	// Domaines (SPEC § 393) : expiration, DNS, mails, certificats.
+	{Cle: "domaines", Href: "/domains", Icone: "cadenas", Libelle: "Domaines", Sous: true},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
 	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},
@@ -79,6 +83,8 @@ var entreesMenu = []entreeMenu{
 	{Cle: "cyber", Href: "/cybersecurity", Icone: "bouclier", Libelle: "Cybersécurité", Court: "Cyber", Admin: true},
 	// Messagerie (SPEC § 375) : administrateurs, si un serveur est réglé.
 	{Cle: "mail", Href: cheminMail, Icone: "courrier", Libelle: "Messagerie", Court: "Mails", Admin: true, Option: "mail"},
+	// Tunnels Pangolin (SPEC § 411) : administrateurs, si un serveur est réglé.
+	{Cle: "tunnels", Href: cheminTunnels, Icone: "globe", Libelle: "Tunnels", Admin: true, Option: "tunnels"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
 	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 2},
@@ -397,6 +403,10 @@ func (p *Page) optionActive(option string) bool {
 		return p.Ipam
 	case "mail":
 		return p.Mail
+	case "tunnels":
+		return p.Tunnels
+	case "bases":
+		return p.Bases
 	case "docker", "bande_passante", "schema", "trafic_web", "sauvegardes": // modules masquables (SPEC § 167, § 214, § 219, § 236.9)
 		return !p.Caches[option]
 	}

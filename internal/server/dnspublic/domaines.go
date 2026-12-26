@@ -43,6 +43,8 @@ type Domaine struct {
 	TLSRPT Point `json:"tls_rpt,omitzero"`
 	DANE   Point `json:"dane,omitzero"`
 	DNSSEC Point `json:"dnssec,omitzero"`
+	// CAA : qui peut créer un certificat (SPEC § 403), facultatif.
+	CAA Point `json:"caa,omitzero"`
 	// Recoit : le domaine reçoit des mails (MX).
 	Recoit bool `json:"recoit,omitempty"`
 	// Releve : valeurs lues, pour voir un changement.
@@ -52,7 +54,7 @@ type Domaine struct {
 
 // points : toutes les protections, avec leur nom.
 func (d *Domaine) points() []PointNomme {
-	return []PointNomme{{"SPF", &d.SPF}, {"DKIM", &d.DKIM}, {"DMARC", &d.DMARC}, {"MTA-STS", &d.MTASTS}, {"TLS-RPT", &d.TLSRPT}, {"DANE", &d.DANE}, {"DNSSEC", &d.DNSSEC}}
+	return []PointNomme{{"SPF", &d.SPF}, {"DKIM", &d.DKIM}, {"DMARC", &d.DMARC}, {"MTA-STS", &d.MTASTS}, {"TLS-RPT", &d.TLSRPT}, {"DANE", &d.DANE}, {"DNSSEC", &d.DNSSEC}, {"CAA", &d.CAA}}
 }
 
 // PointNomme : une protection et son nom.
@@ -63,7 +65,7 @@ type PointNomme struct {
 
 // Livraison : protections facultatives, pour la page ; toujours les quatre.
 func (d Domaine) Livraison() (l []PointNomme) {
-	for _, p := range d.points()[3:] {
+	for _, p := range d.points()[3:7] {
 		if p.Texte == "" {
 			p.Point = &Point{Texte: "pas vérifié"}
 		}
@@ -102,6 +104,7 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t
 	// « MX . » (RFC 7505) : ce domaine ne reçoit rien.
 	r.Recoit = err == nil && len(mx) > 0 && mx[0].Host != "." && mx[0].Host != ""
 	r.SPF = s.spf(ctx, d)
+	ns, nsMuet := s.serveursDe(ctx, d)
 	mxMuet := err != nil && !absent(err)
 	var serveurs []string
 	for _, x := range mx {
@@ -114,7 +117,7 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t
 		for _, x := range r.points() {
 			*x.Point = Point{Texte: pasDeReponse}
 		}
-		return r.comparer(avant, "", true, t)
+		return r.comparer(avant, []releve{{"NS", ns, nsMuet}, {"MX", "", true}}, t)
 	}
 	r.DMARC = s.dmarc(ctx, d)
 	if r.DKIM = s.dkim(ctx, d, cle, avant.DKIM, r.Recoit); mxMuet && r.DKIM.Etat == Inconnu {
@@ -125,9 +128,32 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t
 	} else if mxMuet {
 		r.MTASTS, r.TLSRPT, r.DANE = Point{Texte: pasDeReponse}, Point{Texte: pasDeReponse}, Point{Texte: pasDeReponse}
 	}
-	r.DNSSEC = s.dnssec(ctx, d)
-	return r.comparer(avant, strings.Join(serveurs, ", "), mxMuet, t)
+	r.DNSSEC, r.CAA = s.dnssec(ctx, d), s.caa(ctx, d)
+	return r.comparer(avant, []releve{{"NS", ns, nsMuet}, {"MX", strings.Join(serveurs, ", "), mxMuet}}, t)
 }
+
+// serveursDe : serveurs DNS du domaine (ceux du domaine principal), triés :
+// ils arrivent dans un ordre quelconque. muet : pas de réponse, ou réponse
+// vide (un domaine en a toujours).
+func (s *Suivi) serveursDe(ctx context.Context, d string) (liste string, muet bool) {
+	if p, err := publicsuffix.EffectiveTLDPlusOne(d); err == nil {
+		d = p
+	}
+	ctx, fin := context.WithTimeout(ctx, delaiDNS)
+	defer fin()
+	l, err := s.DNS.LookupNS(ctx, d+".")
+	var noms []string
+	for _, x := range l {
+		if h := strings.ToLower(strings.TrimSuffix(x.Host, ".")); h != "" && !slices.Contains(noms, h) {
+			noms = append(noms, h)
+		}
+	}
+	slices.Sort(noms)
+	return strings.Join(noms, ", "), err != nil || len(noms) == 0
+}
+
+// ServeursDNS : dernière liste lue ; vide : pas encore.
+func (d Domaine) ServeursDNS() string { return d.Releve["NS"] }
 
 func debute(l []string, mot string) (out []string) {
 	for _, x := range l {
@@ -395,6 +421,9 @@ func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, avant Point, recoit
 // Faibles : protections à corriger, la plus grave donne la gravité.
 func (d Domaine) Faibles() (gravite string, l []string) {
 	for _, x := range d.points() {
+		if x.Point == &d.CAA { // certificats, pas mails
+			continue
+		}
 		switch x.Etat {
 		case Erreur:
 			gravite = Erreur

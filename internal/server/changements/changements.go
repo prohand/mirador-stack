@@ -289,19 +289,34 @@ func (d *Detecteur) fichiers(lire func(string) []alertes.Echantillon, noter func
 			noter("cles|"+inst, "1")
 		}
 	}
+	// Pareil pour les fichiers de clés réglés dans AuthorizedKeysFile (SPEC
+	// § 402) : un assistant mis à jour les découvre tous d'un coup.
+	motifLu := map[string]bool{}
+	for _, e := range lire(`max by (instance) (mirador_cles_ssh_motif_lu)`) {
+		if inst := e.Etiquettes.Get("instance"); inst != "" {
+			motifLu[inst] = d.etat["motif|"+inst] == "1"
+			noter("motif|"+inst, "1")
+		}
+	}
 	var evs []nouveau
 	for k, x := range dernieres {
 		p := strings.SplitN(k, "|", 3)
 		_, dejaVu := d.etat[k]
 		avant, _ := noter(k, x.empreinte)
 		switch {
-		case !dejaVu && suivies[p[1]] && (clesLues[p[1]] || !strings.Contains(p[2], "/.ssh/")):
+		case !dejaVu && suivies[p[1]] && (clesLues[p[1]] || !strings.Contains(p[2], "/.ssh/")) && (motifLu[p[1]] || fichierHabituel(p[2])):
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier ajouté : " + p[2]}})
 		case dejaVu && avant != x.empreinte:
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier modifié : " + p[2]}})
 		}
 	}
 	return evs
+}
+
+// fichierHabituel : suivi par toutes les versions de l'assistant root.
+func fichierHabituel(chemin string) bool {
+	return strings.HasPrefix(chemin, "/etc/ssh/sshd_config") || strings.HasPrefix(chemin, "/etc/sudoers") ||
+		strings.HasSuffix(chemin, "/.ssh/authorized_keys") || strings.HasSuffix(chemin, "/.ssh/authorized_keys2")
 }
 
 // empreinteLue : empreinte d'un fichier et heure de son envoi.

@@ -44,6 +44,15 @@ type Securite struct {
 	SudoSansMdp []SudoSansMdp `json:"sudo_sans_mdp,omitempty"`
 	// ComptesAdmin : comptes qui peuvent devenir root (SPEC § 371).
 	ComptesAdmin []CompteAdmin `json:"comptes_admin,omitempty"`
+	// ClesSSH : clés autorisées, par leur empreinte (SPEC § 398).
+	ClesSSH []CleSSH `json:"cles_ssh,omitempty"`
+	// MotifLu : cet assistant suit AuthorizedKeysFile (SPEC § 402).
+	// ClesAilleurs : pourquoi d'autres clés peuvent ouvrir sans être vues
+	// (commande, certificats, match, reseau, motif).
+	MotifLu      bool     `json:"motif_lu,omitempty"`
+	ClesAilleurs []string `json:"cles_ailleurs,omitempty"`
+	// Comptes : ceux qui peuvent se connecter (SPEC § 404).
+	Comptes []CompteLocal `json:"comptes,omitempty"`
 }
 
 const (
@@ -81,21 +90,34 @@ func lireSecurite(racine string) *Securite {
 			ajouter(p+"/.ssh/"+d, true)
 		}
 	}
+	conf := lireSSHD(racine)
+	fichiers, reseau := fichiersCles(racine, conf.motifs)
+	for _, f := range fichiers { // réglés dans AuthorizedKeysFile
+		if !slices.ContainsFunc(s.Fichiers, func(x FichierSensible) bool { return x.Chemin == f.chemin }) {
+			ajouter(f.chemin, true)
+		}
+	}
 	// Sous ProtectHome=yes, /root est vide (jamais le cas en vrai : .bashrc,
 	// .profile…).
 	noms, err := os.ReadDir(racine + "/root")
 	s.ClesLues = err == nil && len(noms) > 0
-	s.SSHD = reglageSSHD(racine)
+	s.SSHD = conf.reglages
+	s.MotifLu, s.ClesAilleurs = true, conf.ailleurs
+	if reseau {
+		s.ClesAilleurs = append(s.ClesAilleurs, "reseau")
+	}
 	s.Taches, s.TachesLues = tachesLancees(racine), true
 	s.SudoSansMdp = sudoSansMdp(racine)
 	s.ComptesAdmin = comptesAdmin(racine, s.SudoSansMdp)
+	s.ClesSSH = clesAutorisees(racine, fichiers)
+	s.Comptes = comptesLocaux(racine)
 	return s
 }
 
 // empreinteFichier : 16 premiers caractères de SHA-256 ; vide si absent ou
 // illisible. Un dossier personnel appartient à un compte sans droits :
-// ouverture sûre, et seulement si le fichier réel s'appelle encore
-// authorized_keys (un lien vers /etc/shadow n'est pas lu).
+// ouverture sûre, et seulement si le fichier réel a gardé son nom (un lien vers
+// /etc/shadow n'est pas lu).
 func empreinteFichier(racine, chemin string, personnel bool) string {
 	b := lireSensible(racine, chemin, personnel)
 	if b == nil {
@@ -108,7 +130,11 @@ func empreinteFichier(racine, chemin string, personnel bool) string {
 func lireSensible(racine, chemin string, personnel bool) []byte {
 	var verifier func(string) bool
 	if personnel {
-		verifier = func(reel string) bool { return strings.HasPrefix(filepath.Base(reel), "authorized_keys") }
+		nom := filepath.Base(chemin)
+		verifier = func(reel string) bool {
+			b := filepath.Base(reel)
+			return b == nom || strings.HasPrefix(b, "authorized_keys")
+		}
 	}
 	f, err := ouvrirSur(racine+chemin, true, verifier)
 	if err != nil {
@@ -178,18 +204,38 @@ func montagesReseau(racine string) []string {
 	return out
 }
 
-// reglageSSHD : lu dans sshd_config et les fichiers inclus, sans lancer sshd.
+// confSSHD : ce qui est retenu du réglage de sshd.
+type confSSHD struct {
+	reglages map[string]string // nil : pas de serveur SSH
+	motifs   []string          // AuthorizedKeysFile
+	ailleurs []string          // autres sources de clés, pas lues
+}
+
+// clesParDefaut : AuthorizedKeysFile d'OpenSSH.
+var clesParDefaut = []string{".ssh/authorized_keys", ".ssh/authorized_keys2"}
+
+const maxMotifsCles = 5
+
+// lireSSHD : lu dans sshd_config et les fichiers inclus, sans lancer sshd.
 // Comme sshd : la première valeur lue compte ; ce qui suit « Match » ne vaut
-// que pour certains comptes et n'est pas regardé.
-func reglageSSHD(racine string) map[string]string {
+// que pour certains comptes et n'est pas regardé, sauf pour dire que des clés
+// sont lues ailleurs.
+func lireSSHD(racine string) confSSHD {
+	conf := confSSHD{motifs: clesParDefaut}
 	brut := lireSensible(racine, "/etc/ssh/sshd_config", false)
 	if brut == nil {
-		return nil
+		return conf
 	}
 	v := map[string]string{}
+	var motifs []string
+	ailleurs := func(quoi string) {
+		if !slices.Contains(conf.ailleurs, quoi) {
+			conf.ailleurs = append(conf.ailleurs, quoi)
+		}
+	}
 	n := 0
-	var lire func(b []byte, profondeur int)
-	lire = func(b []byte, profondeur int) {
+	var lire func(b []byte, profondeur int, match bool)
+	lire = func(b []byte, profondeur int, match bool) {
 		if n++; n > maxInclus || profondeur > 5 {
 			return
 		}
@@ -203,10 +249,11 @@ func reglageSSHD(racine string) map[string]string {
 			if cle == "" || cle[0] == '#' {
 				continue
 			}
+			// La casse compte dans un chemin : reprise de la ligne.
 			mots := strings.Fields(strings.ReplaceAll(reste, `"`, ""))
 			switch cle {
 			case "match":
-				return
+				match = true
 			case "include":
 				for _, m := range mots {
 					if !filepath.IsAbs(m) {
@@ -215,21 +262,56 @@ func reglageSSHD(racine string) map[string]string {
 					fs, _ := filepath.Glob(racine + m)
 					for _, f := range fs {
 						if x := lireSensible(racine, strings.TrimPrefix(f, racine), false); x != nil {
-							lire(x, profondeur+1)
+							lire(x, profondeur+1, match)
 						}
 					}
+				}
+			case "authorizedkeysfile":
+				switch {
+				case len(mots) == 0:
+				case match:
+					ailleurs("match")
+				case motifs == nil:
+					motifs = mots
+				}
+			case "authorizedkeyscommand", "trustedusercakeys":
+				if _, vu := v[cle]; vu && !match || len(mots) == 0 {
+					continue
+				}
+				if !match {
+					v[cle] = "vu"
+				}
+				if strings.ToLower(mots[0]) != "none" {
+					ailleurs(map[string]string{"authorizedkeyscommand": "commande", "trustedusercakeys": "certificats"}[cle])
 				}
 			case "challengeresponseauthentication": // ancien nom
 				cle = "kbdinteractiveauthentication"
 				fallthrough
 			case "permitrootlogin", "passwordauthentication", "permitemptypasswords", "kbdinteractiveauthentication", "usepam":
-				if _, vu := v[cle]; !vu && len(mots) > 0 {
+				if _, vu := v[cle]; !vu && !match && len(mots) > 0 {
 					v[cle] = strings.ToLower(mots[0])
 				}
 			}
 		}
 	}
-	lire(brut, 0)
+	lire(brut, 0, false)
+	if len(motifs) > maxMotifsCles {
+		motifs = motifs[:maxMotifsCles]
+		ailleurs("motif")
+	}
+	switch {
+	case len(motifs) > 0 && strings.ToLower(motifs[0]) == "none":
+		conf.motifs = nil
+	case motifs != nil:
+		conf.motifs = motifs
+	}
+	conf.reglages = reglagesAffiches(v)
+	return conf
+}
+
+// reglagesAffiches : trois réponses, d'après les valeurs lues et celles
+// d'OpenSSH par défaut.
+func reglagesAffiches(v map[string]string) map[string]string {
 	ou := func(cle, defaut string) string { // valeurs par défaut d'OpenSSH
 		if x := v[cle]; x != "" {
 			return x

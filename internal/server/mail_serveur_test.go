@@ -44,7 +44,7 @@ func TestSeriesMail(t *testing.T) {
 	}
 	lire := func() map[string][][]string {
 		out := map[string][][]string{}
-		s.ajoutsMail(ctx, time.Now(), func(nom string, _ float64, etq ...string) { out[nom] = append(out[nom], etq) })
+		(&interne{s: s}).ajoutsMail(ctx, time.Now(), func(nom string, _ float64, etq ...string) { out[nom] = append(out[nom], etq) })
 		return out
 	}
 	if n := len(lire()); n > 0 {

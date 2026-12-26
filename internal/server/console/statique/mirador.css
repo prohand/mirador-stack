@@ -1987,7 +1987,7 @@ pre.journal-tache .e { color: #F87171; } pre.journal-tache .h { color: #8E93A0; 
 .frise-tache i { width: 7px; height: 14px; border-radius: 2px; background: #30A46C; }
 .frise-tache i.er { background: #E5484D; }
 .frise-tache i.at { background: #F5A623; }
-.texte-anomalie { color: #B45309; font-weight: 500; }
+.texte-anomalie { color: #92400E; font-weight: 500; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .texte-anomalie { color: #F5B54A; } }
 :root[data-theme="sombre"] .texte-anomalie { color: #F5B54A; }
 tr.groupe-taches > td { padding-top: 14px; font-weight: 600; background: none; border-bottom: 1px solid var(--bord); }
@@ -6010,6 +6010,43 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 .cyber-ips code { white-space: nowrap; }
 .cyber-partout { margin: 8px 0 12px; padding: 10px 14px 4px; border: 1px solid var(--bord); border-radius: 10px; }
 .cyber-chemin { overflow-wrap: anywhere; }
+/* Onglet « À traiter » rangé par gravité, sujet ou machine (SPEC § 401). */
+.cyber-sujets { margin: 12px 0 6px; }
+.cyber-sujets a { display: inline-flex; align-items: center; gap: 6px; }
+.cyber-sujets a[aria-current="true"] { background: var(--survol); font-weight: 600; }
+.puce-gravite { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--info); }
+.puce-gravite.erreur { background: var(--erreur); border-radius: 2px; }
+.puce-gravite.attention { background: var(--attention-trait); }
+.cyber-points .puce-gravite { margin-right: 8px; }
+div.cyber-bloc, .cyber-infos { margin-top: 18px; }
+.cyber-bloc h3 { display: inline; margin: 0; font-size: 1rem; }
+.cyber-infos > summary, details.cyber-bloc > summary { cursor: pointer; }
+.cyber-bloc > h3 + .cyber-groupe { margin-top: 8px; }
+details.cyber-bloc:not(.cyber-infos) { border-top: 1px solid var(--bord); padding: 10px 0; }
+.cyber-apercu { margin-left: 6px; }
+.cyber-groupe[open] > summary .cyber-apercu { display: none; }
+#domaines .pastille { white-space: nowrap; }
+.cyber-voir { margin: 6px 0 0; }
+.cyber-age { white-space: nowrap; }
+.cyber-age::before { content: "· "; }
+.base-faits { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px 16px; margin: 12px 0; }
+.base-faits dt { color: var(--doux); font-size: 13px; }
+.base-faits dd { margin: 1px 0 0; font-variant-numeric: tabular-nums; }
+.base-aide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 8px 28px; }
+.base-aide pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rapport-choix { margin: 0 0 14px; }
+.rapport-chiffres { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 24px; margin: 14px 0 22px; }
+.rapport-chiffres dt { color: var(--doux); font-size: 13px; }
+.rapport-chiffres dd { margin: 2px 0 0; }
+.rapport-chiffres dd b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+#rapport h3 { margin: 20px 0 4px; font-size: 1rem; }
+.personnes-choix { max-height: 260px; overflow: auto; }
+@media print { .rapport-choix, .onglets-cyber, .cyber-chercher { display: none; } #rapport li { break-inside: avoid; } }
+.cyber-nommer summary { cursor: pointer; color: var(--doux); }
+.cyber-nommer form { margin: 6px 0 0; }
+#regles > summary { cursor: pointer; }
+@media print { .cyber-nommer, .cyber-sujets, #points .segment { display: none; } }
+@media (forced-colors: active) { .puce-gravite { forced-color-adjust: none; border: 1px solid CanvasText; } .cyber-sujets a[aria-current="true"] { outline: 2px solid Highlight; } }
 @media (max-width: 640px) {
   .cyber-points li { flex-direction: column; }
   .titre-page:has(> .cyber-chercher) { flex-wrap: wrap; }
@@ -6020,6 +6057,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 .cyber-bilan { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 12px; }
 .onglets-cyber { margin: 4px 0 16px; }
 .onglets-cyber a { white-space: nowrap; }
+@media (min-width: 641px) and (max-width: 1199px) { .onglets-cyber a { padding-inline: 8px; font-size: 13px; } }
 @media (min-width: 1200px) {
   .cyber-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; }
   .cyber-deux > .carte { min-width: 0; }
@@ -6068,6 +6106,7 @@ form:has(> .alog-champs) { max-width: none; }
   .barre-haut > .bandeau form { margin: 0; }
   .barre-haut > .bandeau button.lien { min-height: 44px; }
   .barre-haut .etat-ombre { margin: 0; }
+  :root.titre-cache .appli:not(.ouvert) .contenu > .barre-haut { visibility: hidden; }   /* jamais l'un sur l'autre (SPEC § 407) */
 }
 /* Écran très étroit : le cadenas et l'heure suffisent. */
 @media screen and (max-width: 350px) { .barre-haut > .bandeau.admin > span > .seul-tel { font-size: 0; } }

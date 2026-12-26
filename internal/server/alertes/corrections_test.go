@@ -228,7 +228,8 @@ func TestCorrectionProxmoxDoublons(t *testing.T) {
 	maintenant := time.Unix(1_800_000_000, 0)
 	var anciennes []Regle
 	for _, r := range ReglesMirador() {
-		if strings.Contains(r.Expr, infoInviteUnique) {
+		// ProxmoxReplicationEnEchec (SPEC § 408) est née avec la forme robuste.
+		if r.Nom != "ProxmoxReplicationEnEchec" && strings.Contains(r.Expr, infoInviteUnique) {
 			r.Expr = strings.Replace(r.Expr, infoInviteUnique, "mirador_pve_invite_info", 1)
 			anciennes = append(anciennes, r)
 		}

@@ -29,12 +29,17 @@ import (
 //	mirador_pbs_* (datastores Proxmox Backup Server, voir AjouterPBS)
 //	mirador_pve_invite_info{id,type,nom,noeud}, mirador_pve_invite_mac{id,type,mac}
 //	(invités Proxmox, SPEC § 23.7 et § 241)
+//	mirador_pve_cluster_*, mirador_pve_noeud_en_ligne,
+//	mirador_pve_replication_* (cluster Proxmox, SPEC § 408)
 //	mirador_fichier_sensible{fichier,empreinte}, mirador_cles_ssh_lues,
 //	mirador_sshd_info{root,mot_de_passe,mot_de_passe_vide} (SPEC § 346 et 347)
 //	mirador_tache_systeme{fichier,empreinte}, mirador_taches_systeme_lues,
 //	mirador_sudo_sans_mot_de_passe{compte,tout,commandes} (SPEC § 366 et 368)
 //	mirador_compte_admin_connexion_timestamp_seconds{compte} (SPEC § 371 ;
 //	0 : jamais connecté, -1 : le système ne le garde pas)
+//	mirador_cle_ssh_info{compte,genre,taille,empreinte} (SPEC § 398)
+//	mirador_cles_ssh_motif_lu, mirador_cles_ssh_ailleurs{motif} (SPEC § 402)
+//	mirador_compte_local_info{compte,etat} (SPEC § 404)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -161,6 +166,19 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 		for _, x := range s.ComptesAdmin {
 			b.Add("mirador_compte_admin_connexion_timestamp_seconds", float64(x.Derniere), metrics.L("compte", x.Nom))
 		}
+		for _, k := range s.ClesSSH {
+			b.Add("mirador_cle_ssh_info", 1, metrics.L("compte", k.Compte), metrics.L("genre", k.Genre),
+				metrics.L("taille", strconv.Itoa(k.Taille)), metrics.L("empreinte", k.Empreinte))
+		}
+		if s.MotifLu {
+			b.Add("mirador_cles_ssh_motif_lu", 1)
+		}
+		for _, x := range s.ClesAilleurs {
+			b.Add("mirador_cles_ssh_ailleurs", 1, metrics.L("motif", x))
+		}
+		for _, x := range s.Comptes {
+			b.Add("mirador_compte_local_info", 1, metrics.L("compte", x.Nom), metrics.L("etat", map[bool]string{false: "ouvert", true: "bloque"}[x.Bloque]))
+		}
 		if len(s.SSHD) > 0 {
 			b.Add("mirador_sshd_info", 1, metrics.L("root", s.SSHD["root"]), metrics.L("mot_de_passe", s.SSHD["mot_de_passe"]),
 				metrics.L("mot_de_passe_vide", s.SSHD["mot_de_passe_vide"]))
@@ -199,6 +217,8 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 			}
 		}
 	}
+
+	r.ajouterCluster(b, res)
 
 	// Sauvegardes et tâches Proxmox VE / Backup Server (SPEC § 80).
 	for _, t := range res.Taches {
@@ -305,6 +325,30 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 		b.Add("ssl_certs_read_errors_total", float64(c.Erreurs))
 	}
 	return nil
+}
+
+// ajouterCluster : quorum, autres nœuds et réplications d'un nœud Proxmox
+// (SPEC § 408). Rien si le relevé a plus de 45 min (assistant arrêté) : un
+// vieux « tout va bien » ne vaut rien.
+func (r *Racine) ajouterCluster(b *metrics.Batch, res *racine.Resultat) {
+	if r.maintenant().Sub(res.ClusterLe) > 45*time.Minute {
+		return
+	}
+	if c := res.Cluster; c != nil {
+		nom := metrics.L("cluster", c.Nom)
+		b.Add("mirador_pve_cluster_info", 1, nom, metrics.L("noeud", c.Noeud))
+		b.Add("mirador_pve_cluster_quorum", bool01(c.Quorum), nom)
+		for _, n := range c.Noeuds {
+			b.Add("mirador_pve_noeud_en_ligne", bool01(n.EnLigne), nom, metrics.L("noeud", n.Nom))
+		}
+	}
+	for _, x := range res.Replications {
+		id, cible := metrics.L("id", x.ID), metrics.L("cible", x.Cible)
+		b.Add("mirador_pve_replication_echecs", float64(x.Echecs), id, cible)
+		if !x.Derniere.IsZero() {
+			b.Add("mirador_pve_replication_timestamp_seconds", float64(x.Derniere.Unix()), id, cible)
+		}
+	}
 }
 
 // reNVMe : contrôleur NVMe, avec ou sans numéro d'espace (nvme0, nvme0n1).

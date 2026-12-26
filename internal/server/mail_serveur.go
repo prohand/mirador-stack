@@ -9,13 +9,16 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/dnspublic"
+	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/transparence"
 )
 
 // Listes noires (SPEC § 372) et messagerie (§ 375 à 381) : bases et séries
@@ -55,7 +58,20 @@ func (s *Serveur) clesMail(context.Context) map[string]dnspublic.Cle {
 	return out
 }
 
-func (s *Serveur) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom string, v float64, etq ...string)) {
+// domainesPrincipaux : domaines écrits sur la page Domaines et ceux des
+// serveurs de messagerie, sans sous-domaine.
+func (s *Serveur) domainesPrincipaux(ctx context.Context) (out []string, err error) {
+	l, _, err := s.dns.Domaines(ctx)
+	for _, d := range l {
+		if p := domaines.Principal(d); p != "" && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out, err
+}
+
+func (i *interne) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom string, v float64, etq ...string)) {
+	s := i.s
 	r, err := dnspublic.Lire(ctx, s.db)
 	if err != nil {
 		s.journal.Warn("listes noires", "erreur", err)
@@ -67,15 +83,30 @@ func (s *Serveur) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom st
 	}
 	for d, x := range r.Domaines {
 		for _, c := range x.Changements {
-			if t.Sub(time.Unix(c.Le, 0)) < gardeFait {
+			switch {
+			case t.Sub(time.Unix(c.Le, 0)) >= gardeFait:
+			case c.Quoi == "NS": // autre règle : le domaine entier peut être volé (SPEC § 394)
+				ajout("mirador_domaine_ns_change", 1, "domaine", d)
+			default:
 				ajout("mirador_mail_dns_change", 1, "domaine", d, "quoi", c.Quoi)
+			}
+		}
+	}
+	certs, err := transparence.Lire(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("certificats publics", "erreur", err)
+	}
+	for d, x := range certs {
+		for _, c := range x.Nouveaux {
+			if c.Grave() && t.Sub(time.Unix(c.Vu, 0)) < gardeFait {
+				ajout(transparence.Metrique, 1, "domaine", d, "autorite", c.Autorite)
 			}
 		}
 	}
 	if s.mail == nil {
 		return // tests
 	}
-	for d, n := range s.echecsDMARC(ctx, t) {
+	for d, n := range i.echecsDMARC(ctx, t) {
 		ajout("mirador_mail_dmarc_echecs", float64(n), "domaine", d)
 	}
 	for _, x := range s.mail.Liste() {
@@ -127,9 +158,10 @@ type echecsDMARC struct {
 	l  map[string]int
 }
 
-func (s *Serveur) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
-	if s.rapports == nil || s.console == nil || t.Sub(s.dmarc.le) < rythmeDMARC {
-		return s.dmarc.l
+func (i *interne) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
+	s := i.s
+	if s.rapports == nil || s.console == nil || t.Sub(i.dmarc.le) < rythmeDMARC {
+		return i.dmarc.l
 	}
 	vide, err := s.rapports.Vide(ctx)
 	var l map[string]int
@@ -139,6 +171,6 @@ func (s *Serveur) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
 	if err != nil {
 		s.journal.Warn("rapports DMARC", "erreur", err)
 	}
-	s.dmarc = echecsDMARC{t, l}
+	i.dmarc = echecsDMARC{t, l}
 	return l
 }

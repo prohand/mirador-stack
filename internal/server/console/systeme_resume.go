@@ -46,6 +46,15 @@ func resumeSystemeL(d *donneesMachine, l i18n.Langue) []tuileSysteme {
 		}
 		out = append(out, t)
 	}
+	if x := d.Cluster; x != nil && x.Vu {
+		n := len(x.Noeuds)
+		t := tuileSysteme{Titre: i18n.T(l, "Cluster Proxmox"), Ancre: "cluster",
+			Valeur: i18n.Pluriel(l, float64(n), i18n.Tf(l, "%d nœud(s)", n))}
+		if x.NbProbleme > 0 {
+			t.Note, t.Classe = i18n.Tf(l, "%d à regarder", x.NbProbleme), "critique"
+		}
+		out = append(out, t)
+	}
 	if len(out) < 2 {
 		return nil
 	}

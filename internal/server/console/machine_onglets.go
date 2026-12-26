@@ -80,6 +80,9 @@ func ongletsMachineL(d *donneesMachine, l i18n.Langue) ongletsMachine {
 	if p := d.PBS; p != nil {
 		o.Systeme.ajouter(p.NbRetard, false, tf(p.NbRetard, "%d sauvegarde(s) PBS en retard"))
 	}
+	if x := d.Cluster; x != nil {
+		o.Systeme.ajouter(x.NbProbleme, true, tf(x.NbProbleme, "%d problème(s) dans le cluster Proxmox"))
+	}
 	if e := d.Echeances; e != nil && e.Support.Passee() {
 		o.Systeme.ajouter(1, false, i18n.T(l, "système sans support"))
 	} else if e != nil && e.Support.Proche() {

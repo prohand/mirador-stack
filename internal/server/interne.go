@@ -22,6 +22,7 @@ import (
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
@@ -54,6 +55,7 @@ type interne struct {
 	// lecture échoue.
 	relevesSuivies map[string]*taches.Detectee
 	etatsApps      map[string]int // dernier état écrit de chaque application
+	dmarc          echecsDMARC    // rapports DMARC (SPEC § 381)
 }
 
 // delaiServicesAttendus : sans donnée reçue d'une machine depuis ce temps,
@@ -130,6 +132,13 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 	}
 
+	// Serveurs DHCP confirmés, que la règle DhcpServeurInconnu écarte (SPEC § 409).
+	if l, err := ipam.LireDHCPConnus(ctx, s.db); err == nil {
+		for _, x := range l {
+			ajout(alertes.MetriqueDHCPConnu, 1, "collecteur", x.Collecteur, "serveur", x.Serveur)
+		}
+	}
+
 	// Expiration des noms de domaine (demande du 27/11).
 	if ds, err := domaines.Lister(ctx, s.db); err == nil {
 		for _, d := range ds {
@@ -190,7 +199,10 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// § 352 à 360).
 	s.ajoutsCyber(ctx, t, ajout)
 	s.ajoutsPortsInternet(ctx, t, ajout)
-	s.ajoutsMail(ctx, t, ajout)
+	i.ajoutsMail(ctx, t, ajout)
+	if s := i.s.pangolin; s != nil {
+		s.Series(ajout)
+	}
 
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)

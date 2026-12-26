@@ -9,11 +9,7 @@
 {{if .Nom}}<details class="reglage-canal"><summary class="bouton secondaire petit">{{t "Détail ▾"}}</summary><div>{{template "avancement-certificat" .Avancement}}</div></details>{{end}}
 </div>{{else}}<p class="vide">{{t "Aucun collecteur approuvé."}} <a href="/machines#ajouter">{{t "Ajouter un collecteur"}}</a></p>{{end}}
 </section>
-<section class="carte" id="domaines"><div class="entete-carte"><h2>{{t "Noms de domaine"}}</h2><small class="doux">{{t "date d'expiration lue chez le registre (RDAP) une fois par jour"}}</small></div>
-{{if .D.Domaines}}<div class="defile"><table><thead><tr><th>{{t "Domaine"}}</th><th>{{t "Expire"}}</th><th>{{t "Sous-domaines suivis"}}</th><th></th></tr></thead><tbody>
-{{range .D.Domaines}}<tr><td><b>{{.Nom}}</b></td><td>{{if .Classe}}<span class="pastille {{.Classe}}">{{.Expire}}</span>{{else}}<span class="pastille">{{.Expire}}</span>{{end}}</td><td class="doux">{{.Sous}}</td><td><small class="doux">{{if .Erreur}}{{t .Erreur}} · {{end}}{{.Verifie}}</small></td></tr>{{end}}
-</tbody></table></div><p class="aide"><small>{{t "Un domaine principal = une ligne et une alerte (30 jours, puis 7 jours avant). Les noms viennent des sondes (sites, ports, DNS)."}}</small></p>
-{{else}}<p class="vide">{{t "Aucun nom de domaine : ils viennent des sondes (adresse d'un site, hôte d'un port). Les adresses IP et les noms du LAN (.lan, .home) sont ignorés."}}</p>{{end}}</section>
+<p class="sous" id="domaines">{{t "Expiration des noms de domaine et certificats de vos sites :"}} <a href="/domains">{{t "page Domaines"}} ›</a></p>
 
 <section class="carte" id="compte-dns"><div class="entete-carte"><h2>{{t "Compte DNS et Let's Encrypt"}}</h2>{{if $r.Faits}}<span class="pastille ok">{{t "Réglé"}}</span>{{else}}<span class="pastille attention">{{t "À faire"}}</span>{{end}}</div>
 <p class="sous">{{t "Communs à tous les collecteurs. Tous les noms de certificat doivent être dans cette zone (ex."}} <code>syslog.lan.{{if $r.Domaine}}{{$r.Domaine}}{{else}}{{t "exemple.org"}}{{end}}</code>{{t "). Jeton limité au plus juste ; chiffré sur le serveur, jamais réaffiché."}}</p>

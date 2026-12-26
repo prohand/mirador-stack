@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Page Certificats › Noms de domaine (demande du 27/11) : une ligne par
-// domaine principal, couleur selon l'échéance, erreur du registre lisible.
+// Page Domaines (27/11, puis SPEC § 393) : une ligne par domaine, couleur
+// selon l'échéance, erreur du registre lisible.
 func TestPageDomaines(t *testing.T) {
 	b := nouveauBanc(t)
 	m := b.h.maintenant()
@@ -29,12 +29,12 @@ func TestPageDomaines(t *testing.T) {
 		}
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(c, "/settings/certificates")
-	for _, attendu := range []string{"<h2>Noms de domaine</h2>", `<span class="pastille attention">dans 20 j</span>`,
-		"example.org, cloud, pass", `<span class="pastille ok">dans 200 j</span>`, `<span class="pastille">inconnue</span>`,
+	_, corps, _ := b.get(c, "/domains")
+	for _, attendu := range []string{"<h1>Domaines</h1>", `>dans 20 j</span>`,
+		"example.org, cloud, pass", `>dans 200 j</span>`, `>inconnue</span>`,
 		"date d'expiration non publiée par le registre"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("page Certificats : %q absent", attendu)
+			t.Errorf("page Domaines : %q absent", attendu)
 		}
 	}
 }

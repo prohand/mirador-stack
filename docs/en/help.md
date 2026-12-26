@@ -193,10 +193,52 @@ this page.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
   server silent.
 
+<a id="tunnels"></a>
+## Tunnels (Pangolin)
+
+- **Page**: menu › Tunnels, once a server is set. For the first one: Settings › Features, or Integrations. Five servers
+  at most, one line per site: open, down, Newt version, traffic.
+- **Self-hosted Pangolin**: in `config.yml`, `flags: enable_integration_api: true`, then an https address to port 3003
+  (Traefik example in the Pangolin documentation, "Integration API"). This address only needs to be open to the public
+  IP address of the mirador server.
+- **Key**: in the organisation, "API Keys", with only the "List Sites" permission. mirador uses no other.
+- **Address to enter**: the API one (`https://api.example.org`), not the dashboard one.
+- **Alerts**: *TunnelCoupe* (5 min, critical) and *PangolinIllisible* (15 min). A site that never connected, or is
+  waiting for approval, raises no alert.
+- **Is mirador itself behind this Pangolin?** If the whole server goes down, mirador still warns you (it goes out without
+  it), but its page can no longer be reached from outside.
+
+## Domains
+
+- **Page**: menu › Domains (under Probes). One line per name: expiry, certificate, DNS servers, email.
+- **Where the names come from**: probes, mail servers, and the list at the bottom of the page.
+- **DNS servers changed**: critical alert. If it was not you, the domain may have been stolen: sign in to the registrar,
+  put the right servers back, change the password, turn on two-factor authentication.
+- **Certificates issued for your domains**: Settings › Features (off). Reads the public logs through
+  `api.certspotter.com`, which receives your domain names. Warns if an authority never seen before issues one.
+  Not reported: a certificate from your usual authority for a name already known.
+- **Allowed authorities (CAA)**: DNS record that says who may issue a certificate. Without it, any authority can. The line
+  to add is suggested from your current certificate. If several authorities are used (subdomains included), list them all:
+  a forgotten authority will no longer be able to renew.
+
 ## Cybersecurity
 
-- **Page**: menu › Cybersecurity (administrators), in seven tabs. "To handle": most serious
-  first, with what to do.
+- **Page**: menu › Cybersecurity (administrators), in eight tabs. "To handle": most serious
+  first, with what to do; filter by topic, or arranged by machine.
+- **Age**: "for 12 d" on each item. "For more than…": already there when mirador started counting.
+- **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
+- **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
+  helper must be up to date. Files set by `AuthorizedKeysFile` are read too. A machine where other keys may open
+  (program, SSH certificates, `Match`) is listed under the table.
+- **People**: attach accounts, keys and mirador account to each person. "Record their departure": everything still open,
+  the command to close it, and a serious item until it is done. mirador closes nothing itself. Silent machine or stopped
+  helper: the access stays "open, not rechecked".
+- **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A
+  finished month no longer changes; kept two years.
+- **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.
+- **Windows**: antivirus off or out of date, disk not encrypted.
+- **Docker images**: Settings › Features › "Newer Docker images" (off). Once a day mirador asks the registry whether the
+  tag has newer content. Not compared: images from a private registry, built by you, or pinned with `@sha256`.
 - **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
   "This is intended everywhere": the same item on all machines.
 - **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
@@ -209,7 +251,7 @@ this page.
   `sudo usermod -L -e 1 ACCOUNT`; to undo: `sudo usermod -U -e "" ACCOUNT`.
 - **Blacklists**: your public addresses are looked up once a day in six email lists. A list "that does
   not answer": the server's DNS is public or shared, a local one is needed.
-- **Fake emails (SPF, DKIM, DMARC)**: enter your domains in "Seen from the Internet".
+- **Fake emails (SPF, DKIM, DMARC)**: [Domains](#domains) page.
 - **HSTS**: add `Strict-Transport-Security: max-age=31536000` once the whole site uses HTTPS.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
   `sudo`). The journal must be sent to mirador.
@@ -272,6 +314,22 @@ this page.
 - Passwords and API key: encrypted on the server, never shown again.
 
 <a id="exporteurs"></a>
+## Databases
+
+PostgreSQL, MySQL and MariaDB: **Databases** page (in the menu once a database is monitored; otherwise `/databases`).
+
+- **Needed**: a collector on the same local network, and the database exporter (`postgres_exporter` or
+  `mysqld_exporter`). The commands and the "Keep" filter to paste are on the page, "Monitor a database".
+- **Shown**: connections in use, transactions or queries per second, slow queries, share read from memory, deadlocks,
+  size (PostgreSQL), replica delay.
+- **Alerts ready to use**: database unreachable, connections at 85%, replica stopped, replica more than 5 min late,
+  transaction forgotten for more than 30 min.
+- **"unreachable"**: the exporter answers, not the database. **"no more readings"**: the exporter or the collector no
+  longer answers.
+- **PostgreSQL replica**: if the primary stops while nothing was pending, the replica says "up to date". "Database
+  unreachable" on the primary is what warns you.
+- **Not possible**: a database on a VPS without a collector.
+
 ## Collector: Prometheus exporters
 
 Collector page › Collection tab › **Prometheus exporters** › "+ Read an
@@ -650,6 +708,35 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   service already monitored is not suggested again; the probe runs from
   the collector that found it.
 - Refused by a collector with `MIRADOR_SONDES=non`.
+
+<a id="ipam"></a>
+## IPAM: DHCP servers and ranges
+
+- **Range almost full**: alert at 90 %, then at 100 %. Needs Leazone read by the collector. Addresses excluded in Leazone
+  are not known: a range with exclusions may be full a little before 100 %.
+- **Unknown DHCP server**: every 15 min, the collector asks who hands out addresses. It never takes one. Turn it on by
+  running its installation again with `--dhcp` (`--sans-dhcp` to stop).
+- **The first time**: your own server is "unknown", unless it is Leazone. IPAM page, "It's mine".
+- **No answer**: the firewall of the collector's machine must let UDP port 68 in.
+- **Limits**: only the networks where the collector has an interface (a VLAN without it is not seen). A fake server that
+  copies the address of the real one is not told apart.
+
+<a id="cluster-proxmox"></a>
+## Proxmox cluster
+
+- **Where**: page of a node, "Proxmox cluster". Nodes online, quorum, replications.
+- **How**: the agent's root helper reads the Proxmox files every 5 min. No command is run. It must be up to date
+  (format 14).
+- **Alerts**: quorum lost (2 min, critical), node out (10 min), replication failed twice in a row.
+- **Two-node cluster**: a single stopped node loses the quorum. A "QDevice" on a third machine avoids it.
+
+<a id="heure"></a>
+## Clock synchronisation of machines
+
+- **Alert** *HeureNonSynchronisee*: the system no longer synchronises its clock. It is sent before the time is wrong:
+  Linux says so about 9 h after the last synchronisation.
+- **What to do**: `timedatectl`, then the service (chrony, systemd-timesyncd, ntpd) and outgoing UDP port 123.
+- **Not concerned**: containers (they use their host's clock), Windows, FreeBSD, Linux without systemd.
 
 <a id="pbs"></a>
 ## Proxmox Backup Server
