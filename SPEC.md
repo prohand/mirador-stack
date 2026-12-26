@@ -23838,3 +23838,58 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Correction** : en haut de page, la barre garde ses boutons et le titre est celui de la page. Page descendue : le titre
   passe dans la barre, les boutons s'effacent. Ils reviennent en remontant.
 - **Coût et menaces** : aucun ; affichage seulement.
+
+## 408. Cluster Proxmox : quorum, nœuds, réplications (demande du 26/12) **[À valider]**
+
+- **Fiche d'un nœud** : bloc « Cluster Proxmox » (nœuds en ligne, quorum, réplications), tuile et compteur de l'onglet.
+- **Trois alertes** : quorum perdu (2 min, critique) ; nœud sorti (10 min) ; réplication ratée deux fois de suite.
+- **Choix** : l'assistant root lit trois fichiers de Proxmox (`/etc/pve/.members`, `replication.cfg`, l'état des
+  réplications). Ni API, ni jeton, ni `pvecm`. Un nœud sans quorum n'accuse pas les autres : il ne les voit plus.
+- **Limites** : assistant à jour (format 14) ; données de plus de 45 min oubliées ; toute la grappe arrêtée d'un coup :
+  c'est l'alerte « machine muette » qui parle.
+- **Coût** : 15 µs et 8 Ko passagers toutes les 5 min ; quelques séries par nœud.
+- **Menaces** : fichiers écrits par root ; taille, nombre et noms bornés ; aucune commande.
+- **Tests** : `cluster_test.go` (données au hasard comprises), `TestRacineCluster`, `TestReglesCluster`, `TestFicheCluster`.
+
+## 409. DHCP : plages pleines, serveur inconnu (demande du 26/12) **[À valider]**
+
+- **Plages** : adresses prises sur la page IPAM ; alertes à 90 % (30 min) et 100 % (10 min, critique). Lu dans Leazone.
+- **Serveur inconnu** : `--dhcp` à l'installation du collecteur. Toutes les 15 min, une demande DHCP sur chaque réseau ; qui
+  répond est affiché. Alerte critique, sauf serveur Leazone ou confirmé (« C'est le mien »), pour ce collecteur seulement.
+- **Choix** : service à part, éteint au départ. Le collecteur garde ses droits d'avant (aucune écoute UDP).
+- **Limites** : seulement les réseaux où le collecteur a une carte ; un faux serveur qui copie l'adresse du vrai n'est pas
+  distingué ; exclusions de Leazone pas connues ; port UDP 68 à laisser entrer ; mis à jour par le script d'installation.
+- **Première fois** : votre serveur est « inconnu » s'il n'est pas dans Leazone : une alerte, jusqu'à la confirmation.
+- **Coût** : au plus 8 s d'attente toutes les 15 min, presque sans calcul ; deux séries par plage, une par serveur trouvé.
+- **Menaces** : jamais de demande d'adresse (`REQUEST`), donc aucun bail pris. Réponses bornées et vérifiées. Compte
+  `mirador-dhcp`, un seul droit, un seul port. Séries réservées aux collecteurs. Confirmer : administrateur, au journal.
+- **Tests** : `dhcpvu` (données au hasard comprises), `plages_test.go`, `TestDroitsDesServices`, `TestReglesDHCP`,
+  `TestIpamDHCP`. Essayé entre réseaux isolés, sans être root, port 68 déjà pris par un autre programme.
+
+## 410. Mise à l'heure des machines (demande du 26/12) **[À valider]**
+
+- **Alerte** « Horloge plus mise à l'heure » (30 min) et ligne « Mise à l'heure » dans Matériel et système.
+- **Avant que l'heure soit fausse** : Linux dit « pas synchronisée » environ 9 h après la dernière mise à l'heure.
+  L'alerte d'avant, sur l'écart, ne voyait que l'heure déjà fausse.
+- **Choix** : l'agent pose la question au système (timedated, par D-Bus), sans droit de plus ni commande.
+- **Pas concernés** : conteneurs (heure de leur hôte), Windows, FreeBSD, Linux sans systemd : rien n'est envoyé.
+- **Coût** : une question toutes les 15 min, une série.
+- **Menaces** : lecture seule ; réponse absente : aucune série, donc aucune fausse alerte.
+- **Tests** : `heure_test.go`, `heure_linux_test.go` (vrai D-Bus, faux timedated), `TestRegleHeure`.
+
+## 411. Tunnels Pangolin (message du 26/12 : deux serveurs) **[À valider]**
+
+- **Page « Tunnels »** : une carte par serveur (cinq au plus), une ligne par site : ouvert, coupé, à approuver, jamais
+  connecté ; version de Newt, sortie, ressources, trafic. Au menu dès qu'un serveur est réglé, administrateurs seulement.
+- **Deux alertes** : tunnel coupé (5 min, critique) ; Pangolin muet (15 min).
+- **Choix** : API d'intégration officielle, une lecture par minute, un seul droit (« List Sites »). Rien sur disque.
+- **Serveur muet** : ses derniers tunnels connus restent. Sinon une alerte « coupé » se fermerait à tort.
+- **Limites** : API à allumer sur un Pangolin hébergé chez soi, avec une adresse en https joignable depuis mirador ; elle peut
+  changer d'une version à l'autre (réponse illisible : dite sur la page, et alerte) ; l'état de chaque ressource n'est pas lu.
+- **Coût** : une requête par minute et par serveur, 0,1 ms de calcul pour 20 sites ; une série par tunnel.
+- **Menaces** : clé chiffrée, jamais montrée, jamais envoyée à une autre adresse (à ressaisir si l'adresse change) ; https
+  vérifié, pas de redirection, pas d'adresse interne ; réponse bornée à 4 Mo et 500 sites, textes nettoyés ; séries
+  réservées au serveur ; actions au journal.
+- **Tests** : `pangolin_test.go` (deux serveurs, un muet, pages, erreurs, données au hasard), `TestReglesPangolin`,
+  `TestPageTunnels`. Pas essayé sur un vrai Pangolin : réponse recopiée de son code source.
+- **Corrigé au passage** : texte orange trop pâle sur une ligne rouge (contraste 4,0 au lieu de 4,5), tâches planifiées.

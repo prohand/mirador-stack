@@ -45,7 +45,7 @@
 {{if .D.Rangees}}<a href="#graphiques" data-onglet="graphiques">{{t "Graphiques"}}</a>{{end}}
 {{with .D.TraficWeb}}{{if .Onglet}}<a href="#web" data-onglet="web">{{t "Trafic web"}}{{template "pastille-onglet" $o.Web}}</a>{{end}}{{end}}
 <a href="#activite" data-onglet="activite">{{t "Activité"}}{{template "pastille-onglet" $o.Activite}}</a>
-{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire .D.Echeances}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
+{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Cluster .D.Inventaire .D.Echeances}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
 {{if or .D.Sondes .D.Element .D.CollecteurNomme}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{template "pastille-onglet" $o.Liens}}</a>{{end}}
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{template "pastille-onglet" $o.Reglages}}</a>
 </nav></div>
@@ -367,7 +367,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{/* Onglet « Système » (retour du 10/12) : ce qui est installé et tourne
      sur la machine (paquets, tâches planifiées, services), à part de ce qui
      s'y est passé (« Activité » : alertes, changements, logs). */}}
-{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire .D.Echeances}}<div class="panneau-onglet" data-panneau-onglet="systeme">
+{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Cluster .D.Inventaire .D.Echeances}}<div class="panneau-onglet" data-panneau-onglet="systeme">
 {{with .D.ResumeSysteme}}<div class="resume-alertes resume-systeme">{{range .}}<a class="tuile{{with .Classe}} {{.}}{{end}}" href="#{{.Ancre}}"><small>{{.Titre}}</small><b>{{.Valeur}}</b>{{with .Note}}<span class="tuile-note">{{.}}</span>{{end}}</a>{{end}}</div>{{end}}
 {{with .D.Inventaire}}<details class="carte section-surveillance" id="inventaire" data-memoire-ouvert="inventaire"><summary><h2>{{t "Matériel et système"}}</h2>{{if .Modele}} <span class="pastille">{{.Materiel}}</span>{{end}}{{with .Systeme}} <span class="pastille">{{.}}</span>{{end}}</summary>
 <p class="sous">{{t "Lu par l'agent dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, sans droit particulier (le numéro de série, réservé à root, n'est pas lu). Relu une fois par heure."}} <a href="/inventory">{{t "Inventaire du parc"}} ›</a></p>
@@ -379,6 +379,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{with .Memoire}}<tr><th>{{t "Mémoire"}}</th><td>{{.}}</td></tr>{{end}}
 {{with .Systeme}}<tr><th>{{t "Système"}}</th><td>{{.}}</td></tr>{{end}}
 {{with .Noyau}}<tr><th>{{t "Noyau"}}</th><td>{{.}}{{with $.D.Inventaire.Architecture}} <span class="doux">· {{.}}</span>{{end}}</td></tr>{{end}}
+{{with .Heure}}<tr><th>{{t "Mise à l'heure"}}</th><td>{{if eq . "oui"}}<span class="pastille ok">{{t "automatique, elle marche"}}</span>{{else}}<span class="pastille attention">{{t "arrêtée"}}</span> <span class="doux">{{t "l'horloge va dériver peu à peu"}}</span>{{end}}</td></tr>{{end}}
 </tbody></table></details>{{end}}
 {{with .D.Echeances}}{{template "echeances-machine" (dict "E" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
 {{with .D.Paquets}}<details class="carte section-surveillance" id="paquets" data-memoire-ouvert="paquets"{{if .Ouvrir}} data-ouvrir{{end}}><summary><h2>{{t "Paquets à mettre à jour"}}</h2>{{if .Nombre}} <span class="pastille{{if .NbSecurite}} attention{{end}}">{{.Nombre}}{{if .NbSecurite}}{{tf ", dont %d de sécurité" .NbSecurite}}{{else}}{{t ", aucun de sécurité"}}{{end}}</span>{{else if not .SansCompte}} <span class="pastille ok">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention">{{t "Redémarrage nécessaire"}}</span>{{end}}{{with .Calcule}} <span class="pastille">{{tf "relevé il y a %s" .}}</span>{{end}}</summary>
@@ -395,6 +396,16 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{range .Suivies}}<tr class="ligne-sonde {{.Classe}}"><td><strong>{{.T.Affiche}}</strong>{{if .T.Libelle}} <small class="doux"><code>{{.T.Nom}}</code></small>{{end}}{{with .Description}}<br><small class="desc-tache">{{.}}</small>{{end}}<br><small class="doux">{{t .Source}} · {{t .Attendue}}</small></td><td>{{if .Fin.IsZero}}—{{else}}{{quandS .Fin.Unix}}{{end}}</td><td>{{if .ProchaineTexte}}{{.ProchaineTexte}}{{else}}—{{end}}</td><td><span class="pastille {{.Etat.Classe}}">{{t .Etat.Texte}}</span>{{range .Etat.Anomalies}}<br><small class="texte-anomalie">{{t .Texte}}</small>{{end}}{{template "frise-tache" .Frise}}{{if .T.Releve.Code}}<br><a class="btn-erreur" href="/tasks/error?cle={{.T.Cle}}" data-panneau>{{t "⚠ Voir l'erreur"}}</a>{{else}}{{with .Message}}<br><small class="doux">{{.}}</small>{{end}}{{end}}</td></tr>{{end}}
 {{range .Detectees}}<tr><td><strong>{{.Nom}}</strong>{{with .Description}}<br><small class="desc-tache">{{.}}</small>{{end}}<br><small class="doux">{{t .SourceTexte}} · {{t "pas suivie"}}</small></td><td>{{if .Fin.IsZero}}—{{else}}{{quandS .Fin.Unix}}{{end}}</td><td>{{if .ProchaineTexte}}{{.ProchaineTexte}}{{else}}—{{end}}</td><td>{{if .Code}}<span class="pastille erreur">{{t "Échec · code"}} {{.Code}}</span><br><a class="btn-erreur" href="/tasks/error?cle={{.Cle}}" data-panneau>{{t "⚠ Voir l'erreur"}}</a>{{else if .Fin.IsZero}}<span class="pastille">—</span>{{else}}<span class="pastille ok">OK</span>{{end}}</td></tr>{{end}}
 </tbody></table></div>
+</details>{{end}}
+{{with .D.Cluster}}<details class="carte section-surveillance" id="cluster" data-memoire-ouvert="cluster"{{if .NbProbleme}} data-ouvrir{{end}}><summary><h2>{{if .Vu}}{{t "Cluster Proxmox"}}{{else}}{{t "Réplications Proxmox"}}{{end}}</h2>{{if .Vu}} {{if .Quorum}}<span class="pastille ok">{{t "quorum présent"}}</span>{{else}}<span class="pastille erreur">{{t "quorum perdu"}}</span>{{end}} <span class="pastille">{{len .Noeuds}} {{accord (len .Noeuds) "nœud(s)"}}</span>{{end}}{{if .Replications}} <span class="pastille">{{len .Replications}} {{accord (len .Replications) "réplication(s)"}}</span>{{end}}</summary>
+<p class="sous">{{if .Vu}}{{t "Ce que ce nœud voit de son cluster, lu par l'assistant root de l'agent (toutes les 5 min, sans lancer de commande). Sans quorum, Proxmox bloque les changements et ne démarre plus de VM."}}{{else}}{{t "Copies des disques vers un autre nœud, lues par l'assistant root de l'agent (toutes les 5 min, sans lancer de commande)."}}{{end}} {{template "plus" "aide.md#cluster-proxmox"}}</p>
+{{if .Vu}}{{with .Nom}}<p>{{t "Nom du cluster"}}{{t " : "}}<strong>{{.}}</strong></p>{{end}}
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Nœud"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
+{{range .Noeuds}}<tr><td><strong>{{.Nom}}</strong>{{if .Ici}} <small class="doux">{{t "cette machine"}}</small>{{end}}</td><td>{{if .EnLigne}}<span class="pastille ok">{{t "en ligne"}}</span>{{else}}<span class="pastille erreur">{{t "hors ligne"}}</span>{{end}}</td></tr>{{end}}
+</tbody></table></div>{{end}}
+{{if .Replications}}<h3>{{t "Réplications de ce nœud"}}</h3><div class="defile"><table data-cartes><thead><tr><th>{{t "Invité"}}</th><th>{{t "Vers"}}</th><th>{{t "Dernière copie réussie"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
+{{range .Replications}}<tr><td><strong>{{.ID}}</strong>{{with .Nom}} <span class="doux">{{.}}</span>{{end}}</td><td>{{.Cible}}</td><td>{{if .Derniere.IsZero}}{{t "jamais"}}{{else}}{{quandS .Derniere.Unix}}{{end}}</td><td>{{if .Echecs}}<span class="pastille erreur">{{.Echecs}} {{accord .Echecs "essai(s) raté(s)"}}</span>{{else if .Derniere.IsZero}}<span class="pastille">{{t "pas encore faite"}}</span>{{else}}<span class="pastille ok">OK</span>{{end}}</td></tr>{{end}}
+</tbody></table></div>{{end}}
 </details>{{end}}
 {{with .D.PBS}}<details class="carte section-surveillance" id="pbs" data-memoire-ouvert="pbs"{{if .NbRetard}} data-ouvrir{{end}}><summary><h2>{{t "Proxmox Backup Server"}}</h2>{{if .NbRetard}} <span class="pastille attention">{{tf "%d en retard" .NbRetard}}</span>{{end}} <span class="pastille">{{len .Datastores}} {{accord (len .Datastores) "datastore(s)"}}</span></summary>
 <p class="sous">{{t "Lu toutes les 15 min par l'assistant root de l'agent, dans les dossiers des datastores (sans API). « En retard » : pas de sauvegarde complète depuis 36 h ; au-delà de 8 jours, le groupe est pris pour abandonné (VM supprimée). Alerte : SauvegardePBSAncienne."}}</p>

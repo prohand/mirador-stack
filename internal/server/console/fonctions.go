@@ -15,6 +15,7 @@ import (
 	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/traficweb"
 	"mirador-stack/internal/server/transparence"
 )
@@ -192,6 +193,17 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 				}
 			}
 			dehors.Lignes = append(dehors.Lignes, lb)
+		}
+		if c.opt.Pangolin != nil {
+			lt := ligneFonction{Cle: "tunnels", Titre: "Tunnels (Pangolin)", Regler: cheminTunnels, Etat: pastilleEtat{"désactivée", ""},
+				Aide: "état des tunnels vers vos sites, avec une alerte quand l'un est coupé", Dehors: "lit l'API de vos serveurs Pangolin chaque minute ; n'y change rien"}
+			if l := c.opt.Pangolin.Etats(); len(l) > 0 {
+				lt.Ouvrir, lt.Etat = cheminTunnels, pastilleEtat{"active", "ok"}
+				if slices.ContainsFunc(l, func(e pangolin.Etat) bool { return e.Erreur != "" }) {
+					lt.Etat = pastilleEtat{"erreur", "erreur"}
+				}
+			}
+			dehors.Lignes = append(dehors.Lignes, lt)
 		}
 	}
 	return []groupeFonctions{pages, equipements, dehors}

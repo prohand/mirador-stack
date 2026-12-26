@@ -48,6 +48,7 @@ import (
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/portsinternet"
 	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/stockage/journaux"
@@ -110,6 +111,7 @@ type Options struct {
 	// DMARC et TLS (§ 381). Peuvent être nil.
 	Messagerie *messagerie.Parc
 	Rapports   *rapportsmail.Suivi
+	Pangolin   *pangolin.Suivi // tunnels (SPEC § 411) ; peut être nil
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
@@ -181,6 +183,7 @@ type Console struct {
 	// muMail : réglage des serveurs de messagerie ; placesMail : envois de
 	// Stalwart lus en même temps (SPEC § 379).
 	muMail     sync.Mutex
+	muPangolin sync.Mutex // réglage des serveurs Pangolin (SPEC § 411)
 	placesMail placesMail
 	// hooksOuvertures : alertes ouvertes par webhook (SPEC § 303).
 	hooksOuvertures *ingestion.Limiteur

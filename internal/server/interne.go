@@ -22,6 +22,7 @@ import (
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
@@ -131,6 +132,13 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 	}
 
+	// Serveurs DHCP confirmés, que la règle DhcpServeurInconnu écarte (SPEC § 409).
+	if l, err := ipam.LireDHCPConnus(ctx, s.db); err == nil {
+		for _, x := range l {
+			ajout(alertes.MetriqueDHCPConnu, 1, "collecteur", x.Collecteur, "serveur", x.Serveur)
+		}
+	}
+
 	// Expiration des noms de domaine (demande du 27/11).
 	if ds, err := domaines.Lister(ctx, s.db); err == nil {
 		for _, d := range ds {
@@ -192,6 +200,9 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	s.ajoutsCyber(ctx, t, ajout)
 	s.ajoutsPortsInternet(ctx, t, ajout)
 	i.ajoutsMail(ctx, t, ajout)
+	if s := i.s.pangolin; s != nil {
+		s.Series(ajout)
+	}
 
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)

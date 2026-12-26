@@ -1053,6 +1053,7 @@ type Page struct {
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
 	Bases        bool // une base de données est suivie (SPEC § 406) : entrée du menu
+	Tunnels      bool // un serveur Pangolin est réglé (SPEC § 411) : entrée du menu
 	Mail         bool // un serveur de messagerie est réglé (SPEC § 375) : entrée du menu
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
@@ -1117,6 +1118,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	// celui du serveur (Réglages › Interface) ; « auto » suit le système.
 	p.Chemin = q.r.URL.RequestURI()
 	p.Mail = c.opt.Messagerie != nil && c.opt.Messagerie.Regle()
+	p.Tunnels = c.opt.Pangolin != nil && c.opt.Pangolin.Regle()
 	p.Bases = c.basesVues.Load()
 	p.ThemeChoix = "auto"
 	if r := c.interfaceCourante.Load(); r != nil {
@@ -1149,7 +1151,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if p.Limite {
 		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
 		// fonctionnement du serveur : rien hors de son périmètre.
-		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer, p.Mail, p.Bases = nil, false, false, false, false, false, false
+		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer, p.Mail, p.Tunnels, p.Bases = nil, false, false, false, false, false, false, false
 	}
 	construireMenu(&p, q.u)
 	p.ClassesAccueil = classesAccueil(q.u)

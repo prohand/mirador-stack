@@ -154,6 +154,62 @@ func ReglesMirador() []Regle {
 			Description: "L'assistant root ne lit pas /etc/pve : trop ancien (relancer le script, ou attendre sa mise " +
 				"à jour automatique), ou erreur (voir root.json, champ « erreurs »). Les tableaux n'ont alors pas les noms.",
 			Note: "SPEC § 23.7"}),
+		// Cluster Proxmox (SPEC § 408) : ce que voit chaque nœud ; une seule
+		// alerte par cluster. Un nœud sans quorum voit tous les autres hors
+		// ligne : son avis sur eux est écarté.
+		m(Regle{Nom: "ProxmoxQuorumPerdu", Groupe: "proxmox",
+			Expr:    `count by (cluster) (mirador_pve_cluster_quorum == 0)`,
+			Pour:    Duree(2 * time.Minute),
+			Gravite: Critique,
+			Resume:  "Cluster Proxmox {{ $labels.cluster }} : quorum perdu sur {{ $value }} nœud(s)",
+			Description: "Trop de nœuds manquent : /etc/pve passe en lecture seule, plus aucune VM ne démarre, et avec la haute disponibilité " +
+				"les nœuds concernés redémarrent. Que faire : rallumer les nœuds arrêtés, vérifier le réseau entre eux ; « pvecm status » dit qui manque.",
+			Note: "SPEC § 408"}),
+		m(Regle{Nom: "ProxmoxNoeudHorsCluster", Groupe: "proxmox",
+			Expr:    `min by (cluster, noeud) (mirador_pve_noeud_en_ligne and on (instance) mirador_pve_cluster_quorum == 1) == 0`,
+			Pour:    Duree(10 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Le nœud {{ $labels.noeud }} est sorti du cluster Proxmox {{ $labels.cluster }}",
+			Description: "Les autres nœuds ne le voient plus : machine arrêtée, réseau du cluster coupé, ou service corosync arrêté. " +
+				"Un nœud de moins rapproche de la perte du quorum. Sur ce nœud : « systemctl status corosync pve-cluster ».",
+			Note: "SPEC § 408"}),
+		m(Regle{Nom: "ProxmoxReplicationEnEchec", Groupe: "proxmox",
+			Expr: `max by (instance, id, cible) (mirador_pve_replication_echecs) ` +
+				`* on (instance, id) group_left (nom) ` + infoInviteUnique + ` > 1`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "La réplication de {{ $labels.nom }} ({{ $labels.id }}) vers {{ $labels.cible }} échoue depuis {{ $value }} essais",
+			Description: "La copie sur l'autre nœud vieillit : en cas de panne, les derniers changements seraient perdus. " +
+				"Raison exacte : dans Proxmox, l'invité, « Réplication », bouton « Journal ». Causes courantes : nœud cible éteint, stockage plein.",
+			Note: "SPEC § 408"}),
+		// DHCP (SPEC § 409) : place dans les plages de Leazone, et serveurs
+		// qui répondent alors que personne ne les a confirmés.
+		m(Regle{Nom: "DhcpPlagePresquePleine", Groupe: "reseau", Intervalle: Duree(5 * time.Minute),
+			Expr:    exprPlaceDHCP + ` > 0.9 < 1`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Plage DHCP {{ $labels.nom }} ({{ $labels.reseau }}) presque pleine : {{ $value | humanizePercentage }} des adresses prises",
+			Description: "Bientôt, un appareil qui se branche n'aura plus d'adresse. Que faire : agrandir la plage, ou raccourcir la durée des baux " +
+				"(réseau d'invités, téléphones qui changent d'adresse). Page IPAM : qui tient les adresses.",
+			Note: "SPEC § 409"}),
+		m(Regle{Nom: "DhcpPlagePleine", Groupe: "reseau", Intervalle: Duree(5 * time.Minute),
+			Expr:    exprPlaceDHCP + ` >= 1`,
+			Pour:    Duree(10 * time.Minute),
+			Gravite: Critique,
+			Resume:  "Plage DHCP {{ $labels.nom }} ({{ $labels.reseau }}) pleine",
+			Description: "Toutes les adresses sont données : un nouvel appareil n'aura pas de réseau. Agrandir la plage, ou raccourcir la durée des baux. " +
+				"Beaucoup de baux d'un coup, avec des adresses MAC au hasard : peut-être une attaque.",
+			Note: "SPEC § 409"}),
+		m(Regle{Nom: "DhcpServeurInconnu", Groupe: "reseau",
+			Expr: `max by (instance, collecteur, serveur, interface, passerelle, dns) (mirador_dhcp_serveur_vu) ` +
+				`unless on (collecteur, serveur) ` + MetriqueDHCPConnu +
+				` unless on (collecteur, serveur) last_over_time(mirador_dhcp_serveur_leazone[2h])`,
+			Gravite: Critique,
+			Resume:  "Serveur DHCP inconnu sur le réseau : {{ $labels.serveur }} (vu par {{ $labels.collecteur }}, {{ $labels.interface }})",
+			Description: "Il distribue des adresses avec la passerelle {{ $labels.passerelle }} et le DNS {{ $labels.dns }} : les appareils qui l'écoutent perdent " +
+				"le réseau, ou passent par lui. Souvent une box ou un routeur Wi-Fi branché par erreur, parfois une attaque. " +
+				"Si c'est le vôtre : page IPAM, « C'est le mien ». Sinon : retrouver sa prise avec son adresse MAC et le débrancher.",
+			Note: "SPEC § 409"}),
 		// Certificat du syslog d'un collecteur (SPEC § 23.14) : renouvelé
 		// seul 30 jours avant l'échéance ; alerte s'il reste moins de 14 jours
 		// (moins pour un certificat court, SPEC § 391) ou si le dernier essai a
@@ -380,6 +436,16 @@ func ReglesMirador() []Regle {
 			Resume:  "L'horloge de {{ $labels.instance }} est décalée de {{ $value | humanizeDuration }}",
 			Description: "Écart mesuré à chaque envoi de l'agent. Au-delà de 10 min, les données sont refusées. " +
 				"Vérifier NTP (timedatectl) sur la machine."}),
+		// Avant l'écart (SPEC § 410) : la machine ne reçoit plus l'heure.
+		m(Regle{Nom: "HeureNonSynchronisee", Groupe: "mirador",
+			Expr:    `min by (instance) (mirador_heure_synchronisee) == 0`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.instance }} ne met plus son horloge à l'heure",
+			Description: "Le système n'a plus reçu l'heure exacte depuis environ 9 h, ou jamais depuis son démarrage : l'horloge va dériver peu à peu " +
+				"(codes à usage unique refusés, certificats, cluster, journaux mal datés). Que faire : « timedatectl », puis vérifier le service " +
+				"(chrony, systemd-timesyncd ou ntpd) et que la machine joint son serveur de temps (port UDP 123).",
+			Note: "SPEC § 410"}),
 		m(Regle{Nom: "MiseAJourAgentEchouee", Groupe: "mirador",
 			Expr:    `mirador_machine_maj_echec == 1`,
 			Pour:    Duree(30 * time.Minute), // SPEC § 61 : pas d'alerte pour une vérification ratée une fois
@@ -540,6 +606,21 @@ func ReglesMirador() []Regle {
 			Description: "D'après les rapports DMARC des trois derniers jours, ni SPF ni DKIM ne passent : ces mails finissent en indésirables ou sont refusés. " +
 				"Quelle machine : page Messagerie, onglet Rapports.",
 			Note: "SPEC § 381"}),
+		// Tunnels Pangolin (SPEC § 411). Un serveur muet garde ses derniers
+		// tunnels connus : une alerte en cours ne se ferme pas toute seule.
+		m(Regle{Nom: "TunnelCoupe", Groupe: "reseau",
+			Expr: `max by (serveur, site) (mirador_pangolin_tunnel) == 0`, Pour: Duree(5 * time.Minute),
+			Gravite: Critique,
+			Resume:  "Tunnel coupé vers {{ $labels.site }} ({{ $labels.serveur }})",
+			Description: "Pangolin ne voit plus ce site depuis 5 minutes : ce qu'il publie n'est plus joignable de l'extérieur. " +
+				"Sur le site : machine allumée, accès à Internet, et client Newt (ou WireGuard) en marche.",
+			Note: "SPEC § 411"}),
+		m(Regle{Nom: "PangolinIllisible", Groupe: "reseau",
+			Expr: `max by (serveur) (mirador_pangolin_joignable) == 0`, Pour: Duree(15 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Le serveur Pangolin {{ $labels.serveur }} ne répond plus à mirador",
+			Description: "L'état de ses tunnels n'est plus connu. Raison exacte : page Tunnels. Serveur arrêté, API éteinte, ou clé retirée.",
+			Note:        "SPEC § 411"}),
 		m(Regle{Nom: "MailIllisible", Groupe: "messagerie",
 			Expr: `max by (serveur) (mirador_mail_joignable) == 0`, Pour: Duree(15 * time.Minute),
 			Gravite:     Avertissement,
@@ -850,6 +931,10 @@ const exprLienPlusLent = `ifHighSpeed > 0 and ifHighSpeed < max_over_time(ifHigh
 // pendant 5 min) mettaient la règle en erreur pour tout le parc. topk garde
 // les étiquettes de la série choisie (dont « nom ») : résultat inchangé
 // dans le cas normal.
+// exprPlaceDHCP : part prise de chaque plage DHCP (relevé toutes les 5 à 30 min).
+const exprPlaceDHCP = `max by (instance, reseau, nom) (last_over_time(mirador_dhcp_etendue_prises[35m])) ` +
+	`/ max by (instance, reseau, nom) (last_over_time(mirador_dhcp_etendue_adresses[35m]))`
+
 const infoInviteUnique = `topk by (instance, id) (1, mirador_pve_invite_info)`
 
 const cleDefautsPoses = "alertes.defauts_poses"

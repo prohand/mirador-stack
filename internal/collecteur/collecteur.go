@@ -17,6 +17,7 @@ import (
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/collecteur/compagnon"
+	"mirador-stack/internal/collecteur/dhcpvu"
 	"mirador-stack/internal/version"
 )
 
@@ -61,6 +62,9 @@ func Collecteurs(cfg config.Agent) []collect.Collecteur {
 		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
 		&processus{l: lecteur},
 		collect.NewUname(),
+		// Serveurs DHCP qui répondent sur le réseau (SPEC § 409) : rien tant
+		// que l'option --dhcp du script d'installation n'est pas posée.
+		dhcpvu.NouveauLecteur(),
 	}
 	// Voisins ARP / NDP (IPAM, SPEC § 163), comme l'agent : seulement si le
 	// serveur l'a demandé (clé « ipam_voisins »).

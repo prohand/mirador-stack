@@ -36,6 +36,10 @@ const (
 const ExprSauvegardeProxmoxEnEchec = `(mirador_tache_vm{source="pve"} == 0 or on (instance, source, tache) mirador_tache_code{source="pve"} != 0) ` +
 	`unless on (instance, source, tache) mirador_tache_suivie`
 
+// MetriqueDHCPConnu : série synthétique (1) d'un serveur DHCP confirmé dans
+// l'interface (SPEC § 409).
+const MetriqueDHCPConnu = "mirador_dhcp_connu"
+
 const cleInvitesExclus = "taches.invites_exclus"
 
 // InviteExclu : un invité (VM, CT) d'un nœud exclu de la règle.

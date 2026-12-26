@@ -115,6 +115,11 @@ func TestReleveLeazone(t *testing.T) {
 		"mirador_dhcp_bail_info|adresse=192.168.20.101|mac=aa:bb:cc:00:11:22|nom=telephone-de-paul|etendue=192.168.20.0/24|vlan=20|reserve=false",
 		// Réservation (offert mais réservé) : gardée ; nom nettoyé, coupé à 64.
 		"mirador_dhcp_bail_info|adresse=192.168.1.10|mac=aa:bb:cc:00:11:44|nom=imprimante du bureau avec un nom vraiment beaucoup trop long pou|etendue=192.168.1.0/24|vlan=|reserve=true",
+		// Une adresse donnée dans la plage de 100 (SPEC § 409).
+		"mirador_dhcp_etendue_prises|reseau=192.168.20.0/24|nom=20 - Invités",
+	}
+	if n := p["mirador_dhcp_etendue_adresses|reseau=192.168.20.0/24|nom=20 - Invités"]; n != 100 {
+		t.Errorf("taille de la plage : %v", n)
 	}
 	for _, a := range attendus {
 		if p[a] != 1 {
@@ -123,8 +128,8 @@ func TestReleveLeazone(t *testing.T) {
 	}
 	// Écartés : offert non réservé, expiré, MAC nulle, IP illisible, réseau
 	// illisible, second bail de la même adresse.
-	if len(p) != len(attendus) {
-		t.Errorf("%d séries (attendu %d) : %v", len(p), len(attendus), p)
+	if len(p) != len(attendus)+1 {
+		t.Errorf("%d séries (attendu %d) : %v", len(p), len(attendus)+1, p)
 	}
 }
 
@@ -215,7 +220,7 @@ func TestTourner(t *testing.T) {
 		t.Fatalf("%d lots", len(lots))
 	}
 	b := lots[0]
-	if fmt.Sprint(b.Common) != "[{instance dhcp1} {job leazone}]" || points(b)["up"] != 1 || b.Len() != 6 {
+	if fmt.Sprint(b.Common) != "[{instance dhcp1} {job leazone}]" || points(b)["up"] != 1 || b.Len() != 8 {
 		t.Errorf("lot : %v %v", b.Common, points(b))
 	}
 }
@@ -272,7 +277,7 @@ func TestTournerSecours(t *testing.T) {
 		t.Fatalf("%d lots", len(lots))
 	}
 	p := points(lots[0])
-	if p["up"] != 1 || p["mirador_leazone_serveur"] != 1 || p["mirador_releve_erreur|motif="+MotifRefuse] == 0 || lots[0].Len() != 7 {
+	if p["up"] != 1 || p["mirador_leazone_serveur"] != 1 || p["mirador_releve_erreur|motif="+MotifRefuse] == 0 || lots[0].Len() != 9 {
 		t.Errorf("lu sur le secours attendu : %v", p)
 	}
 	// Tous en panne : up=0 et cause du principal.
@@ -305,7 +310,7 @@ func TestPrincipalDAbord(t *testing.T) {
 	var lots []*metrics.Batch
 	Tourner(ctx, cfg, func(b *metrics.Batch) { lots = append(lots, b); fin() }, nil)
 	p := points(lots[0])
-	if appels != 0 || p["up"] != 1 || p["mirador_leazone_serveur"] != 0 || lots[0].Len() != 6 {
+	if appels != 0 || p["up"] != 1 || p["mirador_leazone_serveur"] != 0 || lots[0].Len() != 8 {
 		t.Errorf("principal d'abord : %d appel(s) au secours, %v", appels, p)
 	}
 }

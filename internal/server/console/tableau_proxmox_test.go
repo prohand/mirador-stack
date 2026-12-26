@@ -51,6 +51,7 @@ func TestTableauProxmox(t *testing.T) {
 			continue // arrêté : seulement la configuration
 		}
 		ecrire(fixe(1), "__name__", "mirador_pve_invite_en_marche", "id", inv.id, "type", inv.typ)
+		ecrire(fixe(0), "__name__", "mirador_pve_replication_echecs", "id", inv.id, "cible", "pve2")
 		ecrire(monte(0.5), "__name__", "mirador_pve_invite_cpu_secondes_total", "id", inv.id, "type", inv.typ)
 		ecrire(fixe(2<<30), "__name__", "mirador_pve_invite_memoire_octets", "id", inv.id, "type", inv.typ)
 		ecrire(monte(1e6), "__name__", "mirador_pve_invite_disque_lus_octets_total", "id", inv.id, "type", inv.typ)

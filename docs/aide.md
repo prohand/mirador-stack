@@ -195,6 +195,21 @@ section de cette page.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
   par DMARC, serveur muet.
 
+<a id="tunnels"></a>
+## Tunnels (Pangolin)
+
+- **Page** : menu › Tunnels, dès qu'un serveur est réglé. Pour le premier : Réglages › Fonctions, ou Intégrations. Cinq
+  serveurs au plus, une ligne par site : ouvert, coupé, version de Newt, trafic.
+- **Pangolin chez vous** : dans `config.yml`, `flags: enable_integration_api: true`, puis une adresse en https vers le
+  port 3003 (exemple Traefik dans la documentation de Pangolin, « Integration API »). Cette adresse n'a besoin d'être
+  ouverte qu'à l'adresse IP publique du serveur mirador.
+- **Clé** : dans l'organisation, « API Keys », avec le seul droit « List Sites ». mirador n'en utilise pas d'autre.
+- **Adresse à saisir** : celle de l'API (`https://api.example.org`), pas celle du tableau de bord.
+- **Alertes** : *TunnelCoupe* (5 min, critique) et *PangolinIllisible* (15 min). Un site jamais connecté ou à approuver
+  n'alerte pas.
+- **mirador est lui-même derrière ce Pangolin ?** Si le serveur entier tombe, mirador prévient toujours (il sort sans
+  passer par lui), mais sa page n'est plus joignable de l'extérieur.
+
 ## Domaines
 
 - **Page** : menu › Domaines (sous Sondes). Une ligne par nom : expiration, certificat, serveurs DNS, mails.
@@ -725,6 +740,35 @@ aucun exporteur (même règle que les sondes).
   la sonde ; un service déjà surveillé n'est pas reproposé ; la sonde est
   faite depuis le collecteur qui l'a trouvé.
 - Refusé par un collecteur qui a `MIRADOR_SONDES=non`.
+
+<a id="ipam"></a>
+## IPAM : serveurs DHCP et plages
+
+- **Plage presque pleine** : alerte à 90 %, puis à 100 %. Il faut Leazone lu par le collecteur. Les adresses exclues dans
+  Leazone ne sont pas connues : une plage avec des exclusions peut être pleine un peu avant 100 %.
+- **Serveur DHCP inconnu** : le collecteur demande, toutes les 15 min, qui distribue des adresses. Il n'en prend jamais.
+  À allumer en relançant son installation avec `--dhcp` (`--sans-dhcp` pour arrêter).
+- **La première fois** : votre propre serveur est « inconnu », sauf si c'est Leazone. Page IPAM, « C'est le mien ».
+- **Aucune réponse** : le pare-feu de la machine du collecteur doit laisser entrer le port UDP 68.
+- **Limites** : seulement les réseaux où le collecteur a une carte (un VLAN sans lui n'est pas vu). Un faux serveur qui
+  copie l'adresse du vrai n'est pas distingué.
+
+<a id="cluster-proxmox"></a>
+## Cluster Proxmox
+
+- **Où** : fiche d'un nœud, « Cluster Proxmox ». Nœuds en ligne, quorum, réplications.
+- **Comment** : l'assistant root de l'agent lit les fichiers de Proxmox toutes les 5 min. Aucune commande lancée. Il doit
+  être à jour (format 14).
+- **Alertes** : quorum perdu (2 min, critique), nœud sorti (10 min), réplication ratée deux fois de suite.
+- **Cluster de deux nœuds** : un seul nœud arrêté fait perdre le quorum. Un « QDevice » sur une troisième machine l'évite.
+
+<a id="heure"></a>
+## Mise à l'heure des machines
+
+- **Alerte** *HeureNonSynchronisee* : le système ne se met plus à l'heure. Elle part avant que l'heure soit fausse :
+  Linux le dit environ 9 h après la dernière mise à l'heure.
+- **Que faire** : `timedatectl`, puis le service (chrony, systemd-timesyncd, ntpd) et le port UDP 123 en sortie.
+- **Pas concernés** : conteneurs (ils ont l'heure de leur hôte), Windows, FreeBSD, Linux sans systemd.
 
 <a id="pbs"></a>
 ## Proxmox Backup Server

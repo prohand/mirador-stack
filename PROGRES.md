@@ -4954,6 +4954,23 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   mémoire des rapports DMARC appartient maintenant à cette tâche. Sans effet en service.
 - **Pas essayé en vrai** : vos machines, vos domaines, MySQL d'Oracle, un vrai téléphone.
 
+## Cluster Proxmox, DHCP, heure des machines, tunnels Pangolin (SPEC § 408 à 411) **[À valider]**
+
+- **Fait** : quorum, nœuds et réplications Proxmox ; plages DHCP pleines et serveur DHCP inconnu ; mise à l'heure arrêtée ;
+  page « Tunnels » pour plusieurs serveurs Pangolin. Neuf alertes de plus.
+- **À mettre à jour** : le serveur, puis les agents (sur Proxmox, l'assistant root aussi) et le collecteur.
+- **À faire si voulu** : relancer l'installation du collecteur avec `--dhcp` ; créer une clé « List Sites » dans chaque
+  Pangolin et la saisir dans Tunnels.
+- **Mesures agent** : cluster 15 µs et 8 Ko passagers toutes les 5 min ; heure : une question toutes les 15 min. Programme
+  10,25 → 10,28 Mo.
+- **Mesures collecteur** : recherche DHCP, 8 s d'attente, 17 ms de calcul et 15 Mo passagers toutes les 15 min, seulement si
+  elle est allumée. Programme 11,30 → 11,35 Mo.
+- **Mesures serveur** : Pangolin 0,1 ms et 16 Ko passagers par minute pour 20 sites. Programme 47,5 → 47,8 Mo. Objectifs tenus.
+- **Contrôles** : tests complets, accès concurrents, données au hasard, gosec sur les paquets touchés ; 8 apparences de jour et
+  de nuit, 390 à 1400 px, impression, clavier, contraste élevé, anglais. Agent compilé pour Windows, FreeBSD et ARM.
+- **Essayé en vrai** : recherche DHCP entre réseaux isolés ; question sur l'heure avec un vrai D-Bus.
+- **Pas essayé en vrai** : un vrai cluster Proxmox, un vrai Pangolin, vos réseaux.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

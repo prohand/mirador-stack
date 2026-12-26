@@ -33,7 +33,8 @@ type inventaireMachine struct {
 	Memoire                      string
 	memoireOctets                float64
 	Systeme, Noyau, Architecture string
-	vu                           bool // au moins une série d'inventaire reçue
+	Heure                        string // « oui », « non », vide : pas su (SPEC § 410 ; fiche seulement)
+	vu                           bool   // au moins une série d'inventaire reçue
 }
 
 // typesChassis : table SMBIOS des boîtiers, rangée en quelques familles.
@@ -94,6 +95,11 @@ func remplirInventaire(inv *inventaireMachine, e alertes.Echantillon, l i18n.Lan
 	case "node_uname_info":
 		inv.Noyau = strings.TrimSpace(et.Get("sysname") + " " + et.Get("release"))
 		inv.Architecture = et.Get("machine")
+	case "mirador_heure_synchronisee":
+		inv.Heure = "non"
+		if e.Valeur == 1 {
+			inv.Heure = "oui"
+		}
 	case "node_memory_MemTotal_bytes":
 		inv.memoireOctets = e.Valeur
 		inv.Memoire = i18n.Valeur(l, tailleLisible(int64(e.Valeur)))

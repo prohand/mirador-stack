@@ -55,6 +55,8 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /mail/message/{id}", c.admin(c.pageMessage))
 	m.HandleFunc("GET /mail.csv", c.admin(c.csvMail))
 	m.HandleFunc("POST /mail", c.admin(c.postMail))
+	m.HandleFunc("GET "+cheminTunnels, c.admin(c.pageTunnels))
+	m.HandleFunc("POST "+cheminTunnels, c.admin(c.postTunnels))
 	m.HandleFunc("POST /mail/reports", c.admin(c.postRapportsFichiers))                      // rapports DMARC et TLS (SPEC § 381)
 	m.HandleFunc("GET /address", c.admin(c.pageAdresse))                                     // une adresse IP (SPEC § 349)
 	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))                              // Santé de mirador (SPEC § 121)
@@ -920,6 +922,7 @@ type donneesMachine struct {
 	Paquets       *vuePaquets           // bloc « Paquets à mettre à jour » (SPEC § 42.3)
 	Taches        *donneesTaches        // bloc « Tâches planifiées » (SPEC § 80)
 	PBS           *vuePBS               // bloc « Proxmox Backup Server » (SPEC § 198)
+	Cluster       *vueCluster           // bloc « Cluster Proxmox » (SPEC § 408)
 	Materiel      *vueMateriel          // bloc « Matériel » d'une carte de gestion (SPEC § 199)
 	Changements   *vueChangements       // bloc « Changements » (SPEC § 47)
 	Sondes        *vueSondesMachine     // bloc « Sondes » (SPEC § 60)
@@ -1137,6 +1140,7 @@ func (c *Console) pageMachine(q *req) {
 		d.Paquets = c.paquetsMachineL(ctx, m, q.t, q.l)
 		d.Taches = c.tachesMachine(q, m.Nom)
 		d.PBS = c.pbsDe(ctx, q, m.Nom)
+		d.Cluster = c.clusterDe(ctx, q, m.Nom)
 		d.Changements = c.changementsMachineL(ctx, m.Nom, q.t, q.l)
 		_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
 		d.Sondes = c.sondesMachineL(ctx, m, releveur, q.t, q.l)
@@ -2378,7 +2382,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
 		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Bases de données", "Page", cheminBases}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
-		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Messagerie", "Page", cheminMail}, {"Santé de mirador", "Page", "/mirador-health"},
+		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Messagerie", "Page", cheminMail}, {"Tunnels", "Page", cheminTunnels}, {"Santé de mirador", "Page", "/mirador-health"},
 	}
 	ctx := q.r.Context()
 	// Sondes, services, conteneurs (SPEC § 58) : leurs fiches.

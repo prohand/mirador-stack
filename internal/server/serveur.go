@@ -49,6 +49,7 @@ import (
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/paquets"
 	"mirador-stack/internal/server/portsinternet"
 	"mirador-stack/internal/server/rapportsmail"
@@ -106,6 +107,7 @@ type Serveur struct {
 	ports        *portsinternet.Suivi // SPEC § 367
 	dns          *dnspublic.Suivi     // SPEC § 372 et 373
 	mail         *messagerie.Parc     // SPEC § 375 et 379
+	pangolin     *pangolin.Suivi      // SPEC § 411
 	rapports     *rapportsmail.Suivi  // SPEC § 381
 	dbFlux       [2]*sql.DB           // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
 	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
@@ -281,6 +283,10 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// demandé dehors tant que le réglage est décoché.
 	s.ports = &portsinternet.Suivi{DB: s.db, Journal: journal.With("composant", "ports-internet"), EnEcoute: s.portsEnEcoute}
 	// Messagerie (SPEC § 375, 379 et 381) : bases à part, hors sauvegardes.
+	s.pangolin = &pangolin.Suivi{DB: s.db, Cle: cle, Journal: journal.With("composant", "pangolin")}
+	if err := s.pangolin.Synchroniser(ctx); err != nil {
+		journal.Warn("pangolin : serveurs", "erreur", err)
+	}
 	s.mail = s.ouvrirMessagerie(cle, journal)
 	ouverts = append(ouverts, s.mail.Fermer)
 	if err := s.mail.Synchroniser(ctx); err != nil {
@@ -369,7 +375,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Journal: journal.With("composant", "cve")}
 	s.images = &imagesdocker.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "images-docker"))},
 		Client: cve.ClientHTTP(), Journal: journal.With("composant", "images-docker")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Messagerie: s.mail, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Messagerie: s.mail, Pangolin: s.pangolin, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
@@ -417,7 +423,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			(&paquets.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets"))},
 				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,
 			suiviCVE.Boucle,
-			func(ctx context.Context) { s.malveillants.Boucle(ctx, s.console.MalveillantsActif) }, s.ports.Boucle, s.dns.Boucle, s.mail.Boucle, s.rapports.Boucle,
+			func(ctx context.Context) { s.malveillants.Boucle(ctx, s.console.MalveillantsActif) }, s.ports.Boucle, s.dns.Boucle, s.mail.Boucle, s.pangolin.Boucle, s.rapports.Boucle,
 			// Bande passante : adresses trop longues reçues avant leur refus,
 			// effacées une fois. En tâche de fond : le démarrage n'attend pas,
 			// quel que soit leur nombre (mirador-maj-serveur remet l'ancienne

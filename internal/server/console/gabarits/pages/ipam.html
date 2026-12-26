@@ -24,7 +24,7 @@ serrées sur téléphone. */}}{{with $d.Resume}}<div class="kpis kpis-serres en-
 <td data-valeur="{{.Pct}}">{{if .IPv6}}<small class="doux">{{t "IPv6 : adresses vues seulement"}}</small>{{else}}<span class="ipam-occ"><span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span><small>{{.Pct}} %</small></span>{{end}}</td>
 <td class="doux sans-coupure">{{.Utilisees}}</td>
 <td data-valeur="{{.Inconnues}}"{{if not .Inconnues}} data-rien{{end}}>{{if .Inconnues}}<a href="{{.Lien}}&amp;f=inconnues"><span class="pastille attention">{{.Inconnues}}</span></a>{{else}}<span class="doux">0</span>{{end}}</td>
-<td><small class="sans-coupure">{{if .DHCP}}{{.DHCP}}{{else}}<span class="doux">—</span>{{end}}</small></td>
+<td><small class="sans-coupure">{{if .DHCP}}{{.DHCP}}{{if .Place.Total}}<br><span class="pastille{{with .Place.Classe}} {{.}}{{end}}" title="{{t "Adresses prises dans la plage DHCP"}}">{{.Place.Prises}} / {{.Place.Total}}</span>{{end}}{{else}}<span class="doux">—</span>{{end}}</small></td>
 <td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>{{end}}
 {{else}}<p class="vide">{{t "Aucun sous-réseau pour l'instant. Ils apparaissent quand les agents envoient le préfixe de leurs adresses (agent à jour, IPAM activé) : premier relevé dans les 5 minutes."}}</p>{{end}}
@@ -52,6 +52,15 @@ serrées sur téléphone. */}}{{with $d.Resume}}<div class="kpis kpis-serres en-
 {{if $d.Etat.Plafond}}<li><span class="pastille attention">{{t "plafond"}}</span> {{tf "limite d'adresses atteinte (%d) : les nouvelles ne sont plus ajoutées. Elle grandit avec le nombre de machines." $d.Etat.Adresses}}</li>{{end}}
 </ul></section>
 </div>
+<section class="carte" id="dhcp"><div class="entete-carte"><h2>{{t "Serveurs DHCP qui répondent"}}{{with $d.DHCP}}{{if .NbInconnus}} <span class="pastille erreur">{{.NbInconnus}} {{accord .NbInconnus "inconnu(s)"}}</span>{{end}}{{end}}</h2></div>
+{{with $d.DHCP}}<p class="sous">{{t "Toutes les 15 min, le collecteur demande qui distribue des adresses, sans jamais en prendre une. Une box ou un routeur Wi-Fi branché par erreur apparaît ici."}}</p>
+{{if .Serveurs}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Serveur"}}</th><th>{{t "Vu par"}}</th><th>{{t "Passerelle donnée"}}</th><th>{{t "DNS donné"}}</th><th data-etat>{{t "État"}}</th>{{if $.Admin}}<th></th>{{end}}</tr></thead><tbody>
+{{range .Serveurs}}<tr><td><a href="/ipam?q={{.Serveur}}"><code>{{.Serveur}}</code></a></td><td>{{.Collecteur}} <small class="doux">{{.Interface}}</small></td><td>{{with .Passerelle}}<code>{{.}}</code>{{else}}<span class="doux">—</span>{{end}}</td><td>{{with .DNS}}<code>{{.}}</code>{{else}}<span class="doux">—</span>{{end}}</td>
+<td>{{if eq .Etat "inconnu"}}<span class="pastille erreur">{{t "inconnu"}}</span>{{else if eq .Etat "leazone"}}<span class="pastille ok" title="{{t "Adresse de votre serveur Leazone"}}">{{t "Leazone"}}</span>{{else}}<span class="pastille ok">{{t "confirmé"}}</span>{{end}}</td>
+{{if $.Admin}}<td>{{if ne .Etat "leazone"}}<form method="post" action="/ipam/dhcp">{{template "csrf" $.CSRF}}<input type="hidden" name="collecteur" value="{{.Collecteur}}"><input type="hidden" name="serveur" value="{{.Serveur}}"><input type="hidden" name="action" value="{{if eq .Etat "inconnu"}}connu{{else}}oublier{{end}}"><button class="secondaire petit">{{if eq .Etat "inconnu"}}{{t "C'est le mien"}}{{else}}{{t "Ne plus confirmer"}}{{end}}</button></form>{{end}}</td>{{end}}</tr>{{end}}
+</tbody></table></div>{{end}}
+<ul class="ipam-signaux">{{range .Recherches}}<li>{{if .Echecs}}<span class="pastille attention">{{t "en échec"}}</span>{{else if .Vus}}<span class="pastille ok">{{t "ok"}}</span>{{else}}<span class="pastille attention">{{t "aucune réponse"}}</span>{{end}} {{.Collecteur}}{{if not .Le.IsZero}} <small class="doux">{{t "dernière recherche"}} {{quandS .Le.Unix}}</small>{{end}}{{range .Echecs}} <small class="doux">{{.}}</small>{{end}}{{if and (not .Vus) (not .Echecs)}} <small class="doux">{{t "S'il y a pourtant un serveur DHCP : le pare-feu de cette machine doit laisser entrer le port UDP 68."}}</small>{{end}}</li>{{end}}</ul>
+{{else}}<p class="vide">{{t "Aucun collecteur ne les cherche. Pour être prévenu si un serveur DHCP inconnu apparaît, relancer l'installation du collecteur avec l'option"}} <code>--dhcp</code>. {{template "plus" "aide.md#ipam"}}</p>{{end}}</section>
 {{end}}
 {{end}}
 {{define "ipam-adresses"}}{{$avecReseau := .AvecReseau}}<div class="defile"><table class="ipam-adresses"><thead><tr><th>{{t "Adresse"}}</th>{{if $avecReseau}}<th>{{t "Réseau"}}</th>{{end}}<th>{{t "Nom"}}</th><th>MAC</th><th>{{t "Machine"}}</th><th>{{t "Vue par"}}</th><th>{{t "Dernière vue"}}</th><th>{{t "Note"}}</th></tr></thead><tbody>

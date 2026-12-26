@@ -42,6 +42,7 @@ import (
 	"mirador-stack/internal/agent/remotewrite"
 	"mirador-stack/internal/collecteur"
 	"mirador-stack/internal/collecteur/compagnon"
+	"mirador-stack/internal/collecteur/dhcpvu"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/relance"
 	"mirador-stack/internal/version"
@@ -92,8 +93,12 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	dossierBin := fs.String("dossier-bin", "/var/lib/mirador-collector/bin", "dossier des binaires (mise à jour)")
 	afficherVersion := fs.Bool("version", false, "afficher la version")
 	modeProcessus := fs.Bool("processus", false, "compagnon sans réseau : relève les processus de la machine (service mirador-collector-processus)")
+	modeDHCP := fs.Bool("dhcp", false, "chercher une fois les serveurs DHCP du réseau (service mirador-collector-dhcp)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *modeDHCP {
+		return chercherDHCP(erreurs)
 	}
 	if *modeProcessus {
 		return lancerCompagnon(erreurs)
@@ -321,6 +326,27 @@ func lancerCompagnon(erreurs io.Writer) int {
 		journal.Error("compagnon des processus", "erreur", err)
 		return 1
 	}
+	return 0
+}
+
+// chercherDHCP : service mirador-collector-dhcp (SPEC § 409), lancé par son
+// timer. Aucune configuration, aucun token : il demande qui distribue des
+// adresses, écrit la réponse dans /run/mirador-dhcp et s'arrête.
+func chercherDHCP(erreurs io.Writer) int {
+	ctx, arreter := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer arreter()
+	f, err := dhcpvu.Chercher(ctx)
+	if err == nil && ctx.Err() == nil {
+		err = f.Ecrire(dhcpvu.DossierSortie)
+	}
+	if err != nil {
+		fmt.Fprintf(erreurs, "recherche des serveurs DHCP : %v\n", err)
+		return 1
+	}
+	for _, e := range f.Echecs {
+		fmt.Fprintf(erreurs, "recherche des serveurs DHCP : interface %s : échec (%s)\n", e.Interface, e.Motif)
+	}
+	fmt.Fprintf(erreurs, "serveurs DHCP : %d réponse(s) sur %d interface(s)\n", len(f.Serveurs), len(f.Interfaces))
 	return 0
 }
 

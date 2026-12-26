@@ -652,11 +652,13 @@ jobs:
               ./internal/agent/collect:FuzzLecturesProc
               ./internal/agent/racine:FuzzAnalyses
               ./internal/agent/racine:FuzzCleAutorisee
+              ./internal/agent/racine:FuzzCluster
               ./internal/agent/journal:FuzzAnalyser
               ./internal/agent/logs:FuzzMasquerEtJSON
               ./internal/agent/dockerlogs:FuzzMultiplexe
               ./internal/agent/distant:FuzzDecoder
               ./internal/collecteur/syslog:FuzzSyslog
+              ./internal/collecteur/dhcpvu:FuzzOffre
           - lot: Serveur
             cibles: >-
               ./internal/server/ingestion:FuzzDecoderRemoteWrite
@@ -668,6 +670,7 @@ jobs:
               ./internal/server/alertes:FuzzExpr
               ./internal/server/notif:FuzzCible
               ./internal/server/dnspublic:FuzzCAA
+              ./internal/server/pangolin:FuzzSites
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

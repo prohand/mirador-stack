@@ -193,6 +193,21 @@ this page.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
   server silent.
 
+<a id="tunnels"></a>
+## Tunnels (Pangolin)
+
+- **Page**: menu › Tunnels, once a server is set. For the first one: Settings › Features, or Integrations. Five servers
+  at most, one line per site: open, down, Newt version, traffic.
+- **Self-hosted Pangolin**: in `config.yml`, `flags: enable_integration_api: true`, then an https address to port 3003
+  (Traefik example in the Pangolin documentation, "Integration API"). This address only needs to be open to the public
+  IP address of the mirador server.
+- **Key**: in the organisation, "API Keys", with only the "List Sites" permission. mirador uses no other.
+- **Address to enter**: the API one (`https://api.example.org`), not the dashboard one.
+- **Alerts**: *TunnelCoupe* (5 min, critical) and *PangolinIllisible* (15 min). A site that never connected, or is
+  waiting for approval, raises no alert.
+- **Is mirador itself behind this Pangolin?** If the whole server goes down, mirador still warns you (it goes out without
+  it), but its page can no longer be reached from outside.
+
 ## Domains
 
 - **Page**: menu › Domains (under Probes). One line per name: expiry, certificate, DNS servers, email.
@@ -693,6 +708,35 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   service already monitored is not suggested again; the probe runs from
   the collector that found it.
 - Refused by a collector with `MIRADOR_SONDES=non`.
+
+<a id="ipam"></a>
+## IPAM: DHCP servers and ranges
+
+- **Range almost full**: alert at 90 %, then at 100 %. Needs Leazone read by the collector. Addresses excluded in Leazone
+  are not known: a range with exclusions may be full a little before 100 %.
+- **Unknown DHCP server**: every 15 min, the collector asks who hands out addresses. It never takes one. Turn it on by
+  running its installation again with `--dhcp` (`--sans-dhcp` to stop).
+- **The first time**: your own server is "unknown", unless it is Leazone. IPAM page, "It's mine".
+- **No answer**: the firewall of the collector's machine must let UDP port 68 in.
+- **Limits**: only the networks where the collector has an interface (a VLAN without it is not seen). A fake server that
+  copies the address of the real one is not told apart.
+
+<a id="cluster-proxmox"></a>
+## Proxmox cluster
+
+- **Where**: page of a node, "Proxmox cluster". Nodes online, quorum, replications.
+- **How**: the agent's root helper reads the Proxmox files every 5 min. No command is run. It must be up to date
+  (format 14).
+- **Alerts**: quorum lost (2 min, critical), node out (10 min), replication failed twice in a row.
+- **Two-node cluster**: a single stopped node loses the quorum. A "QDevice" on a third machine avoids it.
+
+<a id="heure"></a>
+## Clock synchronisation of machines
+
+- **Alert** *HeureNonSynchronisee*: the system no longer synchronises its clock. It is sent before the time is wrong:
+  Linux says so about 9 h after the last synchronisation.
+- **What to do**: `timedatectl`, then the service (chrony, systemd-timesyncd, ntpd) and outgoing UDP port 123.
+- **Not concerned**: containers (they use their host's clock), Windows, FreeBSD, Linux without systemd.
 
 <a id="pbs"></a>
 ## Proxmox Backup Server

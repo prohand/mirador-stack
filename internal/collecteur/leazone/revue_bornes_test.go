@@ -76,7 +76,7 @@ func TestSeriesVLANBornees(t *testing.T) {
 	b := metrics.NewBatch(16, nil)
 	b.Reset(0)
 	AjouterVLANs(b, vlans)
-	if b.Len() != maxSeriesVLAN {
-		t.Errorf("%d séries VLAN (attendu %d)", b.Len(), maxSeriesVLAN)
+	if attendu := maxSeriesVLAN + maxAdressesServeur; b.Len() != attendu {
+		t.Errorf("%d séries VLAN (attendu %d)", b.Len(), attendu)
 	}
 }

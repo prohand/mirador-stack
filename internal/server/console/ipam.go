@@ -37,6 +37,7 @@ func (c *Console) routesIpam() {
 	c.mux.HandleFunc("GET /ipam/subnet", c.lecture(c.pageIpamReseau))
 	c.mux.HandleFunc("POST /ipam/note", c.admin(c.postIpamNote))
 	c.mux.HandleFunc("POST /ipam/reseau", c.admin(c.postIpamReseau))
+	c.mux.HandleFunc("POST /ipam/dhcp", c.admin(c.postIpamDHCP))
 	c.mux.HandleFunc("GET /settings/ipam", c.lecture(c.pageIpamReglages))
 	c.mux.HandleFunc("POST /settings/ipam", c.admin(c.postIpamReglages))
 }
@@ -76,6 +77,8 @@ type ligneReseauIpam struct {
 	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
 	VLAN int
 	DHCP string // « 192.168.10.100 à 192.168.10.199 »
+	// Place : remplissage de cette plage (SPEC § 409) ; Total 0 : pas su.
+	Place placeDHCP
 	// Manuel : créé à la main (SPEC § 165), supprimable.
 	Manuel bool
 	// Type (SPEC § 229) : Genre (lan, dmz, internet ; vide : inconnu),
@@ -198,6 +201,7 @@ type donneesIpam struct {
 	Site, Q         string
 	Resultats       []ligneAdresseIpam
 	Cherche         bool
+	DHCP            *vueDHCP // serveurs DHCP qui répondent (SPEC § 409)
 }
 
 func (c *Console) pageIpam(q *req) {
@@ -228,9 +232,15 @@ func (c *Console) pageIpam(q *req) {
 	}
 	d.Sites = donnees.Sites()
 	d.Resume = donnees.Resume()
+	places := c.placesDHCP(ctx, q.t)
 	for _, r := range donnees.Reseaux(d.Site) {
-		d.Reseaux = append(d.Reseaux, ligneReseau(q.l, r))
+		l := ligneReseau(q.l, r)
+		if l.DHCP != "" {
+			l.Place = places[l.Prefixe]
+		}
+		d.Reseaux = append(d.Reseaux, l)
 	}
+	d.DHCP = c.dhcpDe(ctx, q)
 	d.Groupes = groupesReseaux(d.Reseaux)
 	d.Sources = c.sourcesIpam(q, reg, d.Etat)
 	d.Hors, d.Publiques = len(donnees.HorsReseau()), len(donnees.Publiques())
@@ -255,6 +265,7 @@ func (c *Console) pageIpam(q *req) {
 		}
 		d.Signaux = append(d.Signaux, x)
 	}
+	d.Signaux = append(signauxDHCP(q, d.DHCP, d.Reseaux), d.Signaux...)
 	if d.Q != "" {
 		d.Cherche = true
 		connues := c.machinesConnues(ctx)

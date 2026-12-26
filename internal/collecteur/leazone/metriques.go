@@ -4,10 +4,12 @@ package leazone
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,8 +24,16 @@ const (
 	serieBail    = "mirador_dhcp_bail_info"
 	serieVLAN    = "mirador_dhcp_vlan_info"  // VLAN du serveur (SPEC § 166)
 	serieServeur = "mirador_leazone_serveur" // rang du serveur lu (SPEC § 164)
-	job          = "leazone"
+	// Place dans les plages, par réseau (SPEC § 409).
+	seriePlage = "mirador_dhcp_etendue_adresses" // adresses à distribuer
+	seriePrise = "mirador_dhcp_etendue_prises"   // déjà données ou réservées
+	// Adresses du serveur DHCP lui-même (SPEC § 409) : il n'est pas « inconnu ».
+	serieAdresseServeur = "mirador_dhcp_serveur_leazone"
+	job                 = "leazone"
 )
+
+// maxAdressesServeur : adresses du serveur DHCP envoyées, au plus.
+const maxAdressesServeur = 256
 
 // vlan : numéro de VLAN (1 à 4094) en texte, sinon vide.
 func vlan(n json.Number) string {
@@ -80,18 +90,87 @@ func Ajouter(b *metrics.Batch, etendues []Etendue, baux []Bail) {
 			L("debut", adresse(e.Debut)), L("fin", adresse(e.Fin)))
 	}
 	clear(vus)
+	places := plages(etendues)
 	for _, x := range baux {
 		ip, m := adresse(x.IP), mac(x.MAC)
 		if ip == "" || m == "" || vus[ip] {
 			continue
 		}
 		vus[ip] = true
+		places.prendre(ip)
 		reserve := "false"
 		if x.Reserve {
 			reserve = "true"
 		}
 		b.Add(serieBail, 1, L("adresse", ip), L("mac", m), L("nom", metrics.Propre(x.NomHote, 64)),
 			L("etendue", reseaux[x.Etendue]), L("vlan", vlan(x.VLAN)), L("reserve", reserve))
+	}
+	places.ajouter(b)
+}
+
+// plage : de debut à fin, dans un réseau IPv4.
+type plage struct {
+	reseau, nom string
+	debut, fin  uint32
+	prises      int
+}
+
+type listePlages []*plage
+
+// plages : étendues IPv4 dont le début et la fin sont lisibles et dans leur
+// réseau. Les adresses exclues ne sont pas données par l'API de Leazone : la
+// plage est comptée entière.
+func plages(etendues []Etendue) (out listePlages) {
+	for _, e := range etendues {
+		p, err := netip.ParsePrefix(strings.TrimSpace(e.Reseau))
+		d, errD := netip.ParseAddr(adresse(e.Debut))
+		f, errF := netip.ParseAddr(adresse(e.Fin))
+		if err != nil || errD != nil || errF != nil || !d.Is4() || !f.Is4() || !p.Contains(d) || !p.Contains(f) || f.Less(d) {
+			continue
+		}
+		n := &plage{reseau: p.Masked().String(), nom: metrics.Propre(e.Nom, 64), debut: ipv4(d), fin: ipv4(f)}
+		// Deux étendues qui se chevauchent : la première gagne, sinon ses
+		// adresses seraient comptées deux fois.
+		if !slices.ContainsFunc(out, func(x *plage) bool { return x.debut <= n.fin && n.debut <= x.fin }) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func ipv4(a netip.Addr) uint32 { b := a.As4(); return binary.BigEndian.Uint32(b[:]) }
+
+// prendre compte une adresse donnée (ip : déjà relue, une seule fois).
+func (l listePlages) prendre(ip string) {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || !a.Is4() {
+		return
+	}
+	n := ipv4(a)
+	for _, p := range l {
+		if p.debut <= n && n <= p.fin {
+			p.prises++
+			return
+		}
+	}
+}
+
+// ajouter : une paire de séries par réseau ; plusieurs plages du même
+// réseau s'additionnent (le réseau n'est plein que si elles le sont toutes).
+func (l listePlages) ajouter(b *metrics.Batch) {
+	for i, p := range l {
+		if slices.ContainsFunc(l[:i], func(x *plage) bool { return x.reseau == p.reseau }) {
+			continue
+		}
+		total, prises := 0.0, 0
+		for _, x := range l[i:] {
+			if x.reseau == p.reseau {
+				total += float64(x.fin-x.debut) + 1
+				prises += x.prises
+			}
+		}
+		b.Add(seriePlage, total, metrics.L("reseau", p.reseau), metrics.L("nom", p.nom))
+		b.Add(seriePrise, float64(prises), metrics.L("reseau", p.reseau), metrics.L("nom", p.nom))
 	}
 }
 
@@ -104,6 +183,7 @@ func Ajouter(b *metrics.Batch, etendues []Etendue, baux []Bail) {
 func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
 	L := metrics.L
 	vus := map[netip.Prefix]bool{}
+	serveurs := map[netip.Addr]bool{}
 	for _, v := range vlans {
 		numero := vlan(json.Number(strconv.Itoa(v.Numero)))
 		if numero == "" {
@@ -119,7 +199,12 @@ func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
 				if err != nil || p.Addr().Zone() != "" {
 					continue
 				}
-				p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()).Masked()
+				p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits())
+				if ip := p.Addr(); ip.Is4() && !ip.IsLoopback() && !ip.IsUnspecified() && !serveurs[ip] && len(serveurs) < maxAdressesServeur {
+					serveurs[ip] = true
+					b.Add(serieAdresseServeur, 1, L("serveur", ip.String()))
+				}
+				p = p.Masked()
 				ip := p.Addr()
 				if ip.IsLinkLocalUnicast() || ip.IsLoopback() || ip.IsMulticast() || p.Bits() == ip.BitLen() || vus[p] {
 					continue

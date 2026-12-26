@@ -35,16 +35,17 @@ import (
 //	10 : adresses MAC des invités Proxmox (schéma physique, SPEC § 241) ;
 //	11 : fichiers sensibles, réglages de sshd (SPEC § 346) ;
 //	12 : clés SSH autorisées, par leur empreinte (SPEC § 398) ;
-//	13 : clés rangées ailleurs, comptes ouverts (SPEC § 402 et 404).
-const FormatAssistant = 13
+//	13 : clés rangées ailleurs, comptes ouverts (SPEC § 402 et 404) ;
+//	14 : cluster et réplications Proxmox (SPEC § 408).
+const FormatAssistant = 14
 
 // FormatRequis : numéro dont l'agent a besoin. Les formats 11
-// à 13 sont facultatifs ; les formats 3 à 8 et 10 n'apportent rien hors Proxmox, le 9 rien sans libvirt, Incus, LXD ni
+// à 13 sont facultatifs ; les formats 3 à 8, 10 et 14 n'apportent rien hors Proxmox, le 9 rien sans libvirt, Incus, LXD ni
 // nspawn : pas d'alerte « assistant trop ancien » pour rien.
 func FormatRequis(proxmox, hyperviseurs bool) int {
 	switch {
 	case proxmox:
-		return 10
+		return 14
 	case hyperviseurs:
 		return 9
 	}

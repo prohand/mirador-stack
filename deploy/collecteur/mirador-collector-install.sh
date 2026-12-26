@@ -36,6 +36,11 @@
 #                        identifiant facultatif), ou « direct » : pour les
 #                        téléchargements et pour le collecteur (MIRADOR_PROXY), gardé
 #                        d'un passage à l'autre
+#   --dhcp               chercher les serveurs DHCP inconnus : toutes les 15 min, un
+#                        petit service à part (compte « mirador-dhcp », seul droit :
+#                        le port UDP 68) demande qui distribue des adresses sur les
+#                        réseaux de cette machine, sans jamais en prendre une ; gardé
+#                        d'un passage à l'autre (--sans-dhcp pour le retirer)
 #   --cle-publique CLE   clé PUBLIQUE de signature (base64) ; sinon demandée au
 #                        serveur à la première installation, puis jamais changée
 #   --sans-verification-signature
@@ -68,8 +73,11 @@ UNITES=/etc/systemd/system
 # passage de ce script (pas par la mise à jour automatique du collecteur).
 UTILISATEUR_PROC=mirador-processus
 BIN_PROC=/usr/local/libexec/mirador-collector-processus
+# Recherche des serveurs DHCP (SPEC § 409, option --dhcp) : même binaire à
+# root, autre compte, lancé par un timer.
+UTILISATEUR_DHCP=mirador-dhcp
 
-BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=""; MODE=installer; CA=""; PROXY_SORTANT=""
+BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=""; MODE=installer; CA=""; PROXY_SORTANT=""; DHCP=""
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non
 
 # Langue des messages (français ou anglais) : français si la langue du
@@ -108,6 +116,8 @@ while [ $# -gt 0 ]; do
     --binaire)         BINAIRE="${2:-}"; shift 2 ;;
     --auto-update)     MAJ_AUTO=oui; shift ;;
     --sans-auto-update) MAJ_AUTO=non; shift ;;
+    --dhcp)            DHCP=oui; shift ;;
+    --sans-dhcp)       DHCP=non; shift ;;
     --ca)              CA="${2:-}"; shift 2 ;;
     --proxy)           PROXY_SORTANT="${2:-}"; shift 2 ;;
     --cle-publique)    CLE_PUBLIQUE="${2:-}"; shift 2 ;;
@@ -130,14 +140,16 @@ unset MIRADOR_JETON
 # ---------------------------------------------------------------- désinstallation
 if [ "$MODE" = desinstaller ]; then
   info "Arrêt et suppression de mirador-collector" "Stopping and removing mirador-collector"
-  systemctl disable --now mirador-collector.service mirador-collector-processus.service >/dev/null 2>&1 || true
+  systemctl disable --now mirador-collector.service mirador-collector-processus.service mirador-collector-dhcp.timer >/dev/null 2>&1 || true
   rm -f "$UNITES/mirador-collector.service" "$UNITES/mirador-collector-retour.service" "$UNITES/mirador-collector-processus.service"
+  rm -f "$UNITES/mirador-collector-dhcp.service" "$UNITES/mirador-collector-dhcp.timer"
   rm -f "$BIN_PROC"
   rm -f /etc/sysctl.d/60-mirador-collector-ping.conf
   systemctl daemon-reload
   rm -rf -- "$ETC" "$VARLIB"
   if id "$UTILISATEUR" >/dev/null 2>&1; then userdel "$UTILISATEUR" 2>/dev/null || true; fi
   if id "$UTILISATEUR_PROC" >/dev/null 2>&1; then userdel "$UTILISATEUR_PROC" 2>/dev/null || true; fi
+  if id "$UTILISATEUR_DHCP" >/dev/null 2>&1; then userdel "$UTILISATEUR_DHCP" 2>/dev/null || true; fi
   if command -v semanage >/dev/null 2>&1; then semanage fcontext -d "$BIN_DIR(/.*)?" 2>/dev/null || true; fi
   info "Fait. Retirer aussi le collecteur dans l'interface (Machines)." "Done. Also remove the collector in the web interface (Machines)."
   exit 0
@@ -152,6 +164,8 @@ if [ -z "$MAJ_AUTO" ] && [ -r "$ETC/collector.conf" ]; then
   MAJ_AUTO=$(sed -n 's/^MIRADOR_MAJ_AUTO=\(oui\|non\)[[:space:]]*$/\1/p' "$ETC/collector.conf" | head -1)
 fi
 : "${MAJ_AUTO:=non}"
+# Recherche des serveurs DHCP : gardée si elle est déjà en place.
+if [ -z "$DHCP" ] && [ -e "$UNITES/mirador-collector-dhcp.timer" ]; then DHCP=oui; fi
 if [ -z "$NOM" ] && [ -r "$ETC/collector.conf" ]; then
   NOM=$(sed -n 's/^MIRADOR_NOM=//p' "$ETC/collector.conf" | head -1)
 fi
@@ -475,12 +489,95 @@ WantedBy=multi-user.target
 EOF
 }
 
+unite_dhcp() {
+  cat <<'EOF'
+# mirador-collector-dhcp — qui distribue des adresses sur le réseau ? Envoie
+# une demande DHCP en diffusion, note qui répond, n'accepte jamais l'adresse
+# proposée, et s'arrête (8 s). Lancé toutes les 15 min par son timer. Aucun
+# token, aucune configuration ; écrit seulement dans /run/mirador-dhcp.
+[Unit]
+Description=mirador-collector : recherche des serveurs DHCP
+Documentation=https://github.com/prohand/mirador-stack
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=mirador-dhcp
+Group=mirador-dhcp
+ExecStart=/usr/local/libexec/mirador-collector-processus -dhcp
+TimeoutStartSec=60
+Environment=GOMEMLIMIT=12MiB
+Nice=10
+CPUWeight=10
+MemoryMax=40M
+# Le résultat reste lisible par le collecteur entre deux passages.
+RuntimeDirectory=mirador-dhcp
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+UMask=0022
+
+# Un seul droit : ouvrir un port réservé, et seulement UDP 68 (réponses des
+# serveurs DHCP). AF_NETLINK : liste des interfaces.
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+SocketBindAllow=udp:68
+SocketBindDeny=any
+RestrictAddressFamilies=AF_INET AF_NETLINK
+# Rien du collecteur n'est visible (token, configuration).
+InaccessiblePaths=-/var/lib/mirador-collector -/etc/mirador-collector
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+EOF
+}
+
+timer_dhcp() {
+  cat <<'EOF'
+# mirador-collector-dhcp : toutes les 15 min.
+[Unit]
+Description=mirador-collector : recherche des serveurs DHCP toutes les 15 min
+
+[Timer]
+OnActiveSec=5s
+OnUnitActiveSec=15min
+RandomizedDelaySec=30s
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+
 if [ "$MODE" = afficher ]; then
   # Mot de passe éventuel du proxy masqué à l'affichage.
   echo "----- $ETC/collector.conf"; config_collecteur | sed -E 's#^(MIRADOR_PROXY=[a-z0-9]+://)[^@/]*@#\1***@#'
   echo "----- mirador-collector.service"; unite_collecteur
   echo "----- mirador-collector-retour.service"; unite_retour
   echo "----- mirador-collector-processus.service"; unite_processus
+  if [ "$DHCP" = oui ]; then
+    echo "----- mirador-collector-dhcp.service"; unite_dhcp
+    echo "----- mirador-collector-dhcp.timer"; timer_dhcp
+  fi
   exit 0
 fi
 
@@ -704,6 +801,9 @@ fi
 if ! id "$UTILISATEUR_PROC" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$UTILISATEUR_PROC"
 fi
+if [ "$DHCP" = oui ] && ! id "$UTILISATEUR_DHCP" >/dev/null 2>&1; then
+  useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$UTILISATEUR_DHCP"
+fi
 
 # ---------------------------------------------------------------- version du binaire
 # Lancé SOUS LE COMPTE du collecteur, jamais en root (revue du 28/11), et
@@ -891,8 +991,25 @@ info "Unités systemd" "systemd units"
 unite_collecteur > "$UNITES/mirador-collector.service"
 unite_retour     > "$UNITES/mirador-collector-retour.service"
 unite_processus  > "$UNITES/mirador-collector-processus.service"
+if [ "$DHCP" = oui ]; then
+  unite_dhcp > "$UNITES/mirador-collector-dhcp.service"
+  timer_dhcp > "$UNITES/mirador-collector-dhcp.timer"
+  chmod 0644 "$UNITES/mirador-collector-dhcp.timer"
+elif [ -e "$UNITES/mirador-collector-dhcp.timer" ]; then # --sans-dhcp
+  systemctl disable --now mirador-collector-dhcp.timer >/dev/null 2>&1 || true
+  systemctl stop mirador-collector-dhcp.service >/dev/null 2>&1 || true
+  rm -f "$UNITES/mirador-collector-dhcp.service" "$UNITES/mirador-collector-dhcp.timer"
+  rm -rf /run/mirador-dhcp
+  if id "$UTILISATEUR_DHCP" >/dev/null 2>&1; then userdel "$UTILISATEUR_DHCP" 2>/dev/null || true; fi
+  info "Recherche des serveurs DHCP retirée" "DHCP server search removed"
+fi
 chmod 0644 "$UNITES"/mirador-collector*.service
 systemctl daemon-reload
+if [ "$DHCP" = oui ]; then
+  systemctl enable mirador-collector-dhcp.timer >/dev/null
+  systemctl restart mirador-collector-dhcp.timer
+  info "Recherche des serveurs DHCP toutes les 15 min (résultat dans l'interface : IPAM)" "DHCP server search every 15 min (result in the web interface: IPAM)"
+fi
 systemctl enable mirador-collector.service mirador-collector-processus.service >/dev/null
 systemctl reset-failed mirador-collector.service mirador-collector-processus.service 2>/dev/null || true
 systemctl restart mirador-collector.service mirador-collector-processus.service

@@ -54,6 +54,10 @@ type Resultat struct {
 	// Disques des VM (nœud Proxmox), mesurés à chaque passage, même léger.
 	DisquesVM map[string]DisqueVM `json:"disques_vm,omitempty"`
 	DisquesLe time.Time           `json:"disques_le,omitempty"`
+	// Cluster Proxmox (SPEC § 408, format 14), relu même au passage léger.
+	Cluster      *ClusterPVE      `json:"cluster,omitempty"`
+	Replications []ReplicationPVE `json:"replications,omitempty"`
+	ClusterLe    time.Time        `json:"cluster_le,omitempty"`
 	// Tâches Proxmox VE / Proxmox Backup Server (sauvegardes…), SPEC § 80.
 	Taches []TacheProxmox `json:"taches,omitempty"`
 	// PBS : datastores de Proxmox Backup Server (SPEC § 198, format 8).
@@ -80,7 +84,7 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 	}
 	precedent, _ := Lire(cfg.FichierRoot) // mesure SMART précédente, si elle existe
 	// Passage « disques » demandé par l'agent (nœud Proxmox) : seulement les
-	// disques des VM, le reste est repris du dernier passage complet (moins
+	// disques des VM et le cluster, le reste est repris du dernier passage complet (moins
 	// de 20 min ; sinon passage complet). Ni mise à jour ni certificats.
 	if precedent != nil && maintenant.Sub(precedent.Horodatage) < 20*time.Minute &&
 		demandeDisques(cfg.FichierActualiser, maintenant) {
@@ -90,6 +94,9 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 			fmt.Fprintln(os.Stderr, "disques des VM :", err)
 		}
 		r.DisquesVM, r.DisquesLe = disques, maintenant.UTC()
+		for _, err := range mesurerCluster(&r, maintenant) {
+			fmt.Fprintln(os.Stderr, err)
+		}
 		return Ecrire(cfg.FichierRoot, &r)
 	}
 	var errDistants error
@@ -153,6 +160,9 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 	}
 	couvertureSauvegardes(pve) // VM oubliées (SPEC § 95)
 	r.Proxmox = pve
+	for _, err := range mesurerCluster(r, maintenant) {
+		r.Erreurs = append(r.Erreurs, err.Error())
+	}
 	// Sauvegardes et tâches Proxmox (rien hors Proxmox : fichiers absents).
 	r.Taches = lireTachesProxmox()
 	// Datastores PBS (SPEC § 198 ; rien hors PBS : configuration absente).

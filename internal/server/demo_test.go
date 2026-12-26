@@ -280,6 +280,17 @@ func TestDemoInterface(t *testing.T) {
 				mk("mirador_pve_invite_memoire_octets", func(int) float64 { return g.mem * (1 << 30) }, "id", g.id)
 				mk("mirador_pve_invite_cpu_secondes_total", func(k int) float64 { return float64(k) * 30 * g.cpu }, "id", g.id)
 			}
+			// Cluster et réplications (SPEC § 408) : pve3 hors ligne, une réplication en échec.
+			mk("mirador_pve_cluster_info", un, "cluster", "maison", "noeud", "pve1")
+			mk("mirador_pve_cluster_quorum", un, "cluster", "maison")
+			for n, v := range map[string]float64{"pve2": 1, "pve3": 0} {
+				mk("mirador_pve_noeud_en_ligne", func(int) float64 { return v }, "cluster", "maison", "noeud", n)
+			}
+			for id, v := range map[string]float64{"101": 0, "104": 3} {
+				mk("mirador_pve_replication_echecs", func(int) float64 { return v }, "id", id, "cible", "pve2")
+				mk("mirador_pve_replication_timestamp_seconds", func(int) float64 { return float64(now.Add(-time.Duration(1+9*v) * time.Hour).Unix()) }, "id", id, "cible", "pve2")
+			}
+			mk("mirador_heure_synchronisee", func(int) float64 { return 0 })
 			for i, d := range []string{"sda", "sdb", "nvme0"} {
 				mk("smartctl_device_smart_status", un, "device", d)
 				base := 36 + 6*float64(i) // nvme0 plus chaud, qui monte à la fin (alerte « Disque chaud »)
@@ -953,6 +964,21 @@ func TestDemoInterface(t *testing.T) {
 	}
 	ajout("collecteur-lan", "mirador_dhcp_etendue_info", "reseau", "192.168.1.0/24", "nom", "10 - Maison", "vlan", "10", "debut", "192.168.1.100", "fin", "192.168.1.199")
 	ajout("collecteur-lan", "mirador_dhcp_etendue_info", "reseau", "192.168.20.0/24", "nom", "20 - Invités", "vlan", "20", "debut", "192.168.20.100", "fin", "192.168.20.250")
+	// Plages, et serveurs DHCP qui répondent (SPEC § 409) : un inconnu.
+	dhcp := func(v float64, inst, nom string, etq ...string) {
+		ajout(inst, nom, append([]string{"collecteur", "collecteur-lan"}, etq...)...)
+		for i := range ecoutes[len(ecoutes)-1].Points {
+			ecoutes[len(ecoutes)-1].Points[i].V = v
+		}
+	}
+	dhcp(42, "dhcp1", "mirador_dhcp_etendue_prises", "reseau", "192.168.1.0/24", "nom", "10 - Maison")
+	dhcp(100, "dhcp1", "mirador_dhcp_etendue_adresses", "reseau", "192.168.1.0/24", "nom", "10 - Maison")
+	dhcp(143, "dhcp1", "mirador_dhcp_etendue_prises", "reseau", "192.168.20.0/24", "nom", "20 - Invités")
+	dhcp(151, "dhcp1", "mirador_dhcp_etendue_adresses", "reseau", "192.168.20.0/24", "nom", "20 - Invités")
+	dhcp(1, "dhcp1", "mirador_dhcp_serveur_leazone", "serveur", "192.168.1.53")
+	dhcp(1, "collecteur-lan", "mirador_dhcp_serveur_vu", "serveur", "192.168.1.53", "interface", "eth0", "passerelle", "192.168.1.1", "dns", "192.168.1.53")
+	dhcp(1, "collecteur-lan", "mirador_dhcp_serveur_vu", "serveur", "192.168.1.254", "interface", "eth0", "passerelle", "192.168.1.254", "dns", "192.168.1.254")
+	dhcp(float64(now.Unix()), "collecteur-lan", "mirador_dhcp_recherche_timestamp_seconds")
 	ajout("collecteur-lan", "mirador_dhcp_bail_info", "adresse", "192.168.20.105", "mac", "aa:bb:cc:00:01:05", "nom", "tablette-lea", "etendue", "192.168.20.0/24", "vlan", "20", "reserve", "false")
 	ajout("collecteur-lan", "mirador_dhcp_bail_info", "adresse", "192.168.1.120", "mac", "aa:bb:cc:00:01:20", "nom", "tv-salon", "etendue", "192.168.1.0/24", "vlan", "10", "reserve", "true")
 	ajout("collecteur-lan", "mirador_ipam_ping_vu", "adresse", "192.168.1.88")

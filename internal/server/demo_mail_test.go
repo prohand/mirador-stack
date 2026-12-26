@@ -12,11 +12,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"mirador-stack/internal/server/messagerie"
+	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/secrets"
 )
@@ -205,6 +207,41 @@ func mailDemo(t *testing.T, s *Serveur) {
 		_, _ = s.db.Exec(`INSERT OR REPLACE INTO domaines(nom, sous, expire, verifie_le, erreur) VALUES (?, 'www, cloud', ?, ?, '')`, x, now+int64(20+150*i)*86400, now-3600)
 	}
 	rapportsDemo(t, s, ici)
+	if s.pangolin != nil {
+		tunnelsDemo(t, s, now)
+	}
+}
+
+// tunnelsDemo : deux serveurs Pangolin inventés (SPEC § 411), un tunnel coupé.
+func tunnelsDemo(t *testing.T, s *Serveur, now int64) {
+	listes := map[string]string{
+		"maison": `{"siteId":1,"name":"Bureau","type":"newt","online":true,"newtVersion":"1.9.0","megabytesIn":48210,"megabytesOut":7312,"exitNodeName":"vps-paris","resourceCount":9},
+			{"siteId":2,"name":"Atelier","type":"newt","online":false,"newtVersion":"1.8.1","megabytesIn":911,"megabytesOut":120,"exitNodeName":"vps-paris","resourceCount":2},
+			{"siteId":3,"name":"Vacances","type":"newt","online":false,"resourceCount":0},{"siteId":4,"name":"Sur le serveur","type":"local","resourceCount":3}`,
+		"association": `{"siteId":1,"name":"Local associatif","type":"wireguard","online":true,"megabytesIn":230,"megabytesOut":41,"exitNodeName":"vps-lyon","resourceCount":1}`,
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		org, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/v1/org/"), "/")
+		_, _ = fmt.Fprintf(w, `{"data":{"sites":[%s],"pagination":{"total":4}}}`, listes[org])
+	}))
+	t.Cleanup(srv.Close)
+	s.pangolin.HTTP = srv.Client()
+	var l []pangolin.Reglage
+	for i, x := range [][2]string{{"VPS Paris", "maison"}, {"VPS Lyon", "association"}} {
+		id := strconv.Itoa(i + 1)
+		cle, err := secrets.Chiffrer(s.pangolin.Cle, pangolin.UsageCle(id), "demo")
+		if err != nil {
+			t.Fatal(err)
+		}
+		l = append(l, pangolin.Reglage{ID: id, Nom: x[0], Adresse: srv.URL, Org: x[1], Cle: cle})
+	}
+	b, _ := json.Marshal(l)
+	if _, err := s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'demo')`, pangolin.CleReglage, string(b), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.pangolin.Tour(t.Context(), time.Unix(now, 0)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // stalwartDemo répond avec les objets d'un vrai Stalwart 1.3.2 d'essai.

@@ -1987,7 +1987,7 @@ pre.journal-tache .e { color: #F87171; } pre.journal-tache .h { color: #8E93A0; 
 .frise-tache i { width: 7px; height: 14px; border-radius: 2px; background: #30A46C; }
 .frise-tache i.er { background: #E5484D; }
 .frise-tache i.at { background: #F5A623; }
-.texte-anomalie { color: #B45309; font-weight: 500; }
+.texte-anomalie { color: #92400E; font-weight: 500; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .texte-anomalie { color: #F5B54A; } }
 :root[data-theme="sombre"] .texte-anomalie { color: #F5B54A; }
 tr.groupe-taches > td { padding-top: 14px; font-weight: 600; background: none; border-bottom: 1px solid var(--bord); }
