@@ -24116,3 +24116,14 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   inversé) est montré tel quel, sans décodage ; tout reste échappé par la page.
 - **Tests** : `TestTache` (noms PBS), `TestDescriptionTache`, `TestSantePBSEtBases`, `TestSanteServicesRecents`,
   `TestSondesParMachine` ; flèches et mémoire essayées dans le navigateur.
+
+## 422. Menu sur téléphone : flèche des sous-menus (retour du 26/12) **[À valider]**
+
+- **Retour** : « sur mobile la flèche pour dérouler les sous-menus machines et sondes fonctionne mal ».
+- **Cause** : la flèche ne réagissait que sur 28 × 28 px, dans une ligne de 48 px. Un doigt un peu à côté ouvrait la page.
+- **Fait** : la zone prend toute la hauteur de la ligne, sur 60 px de large au téléphone et 48 px sur tablette. Un appui sur le
+  nom ouvre toujours la page. Les sous-entrées sont en retrait au téléphone aussi.
+- **Inchangé** : repliée, une sous-entrée avec un compteur (conteneurs en problème) et celle de la page en cours restent visibles.
+- **Coût** et **menaces** : aucun changement.
+- **Tests** : appuis au doigt simulés au centre et dans les coins de la flèche (téléphones de 320 à 412 px, tablettes), les huit
+  apparences de jour et de nuit.

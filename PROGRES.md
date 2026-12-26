@@ -5031,6 +5031,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **À mettre à jour** : le serveur seulement. **Mesures** : aucun nouveau relevé ; trois lectures de plus à l'ouverture de Santé de
   mirador.
 
+## Menu sur téléphone : flèche des sous-menus (SPEC § 422) **[À valider]**
+
+- **Fait** : zone d'appui plus grande, sous-entrées en retrait.
+- **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

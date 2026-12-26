@@ -4253,9 +4253,14 @@ nav.edition .groupe-bascule .icone { display: none; }
 /* ---- SPEC § 226.13 : sous-entrées de Machines et de Sondes repliables ---- */
 .barre nav { position: relative; }
 .barre nav a.a-sous { padding-right: 36px; }
-.deplier-sous { all: unset; box-sizing: border-box; position: absolute; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--menu-pale); cursor: pointer; z-index: 1; }
+.deplier-sous { all: unset; box-sizing: border-box; position: absolute; width: 32px; height: 28px; padding-right: 9px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: flex-end; color: var(--menu-pale); cursor: pointer; z-index: 1;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .deplier-sous[hidden] { display: none; }
-.deplier-sous:hover { color: var(--menu-texte); background: var(--menu-actif); }
+@media (hover: hover) { .deplier-sous:hover { color: var(--menu-texte); background: var(--menu-actif); } }
+.deplier-sous:active { color: var(--menu-texte); background: var(--menu-actif); }
+/* Au doigt (SPEC § 422) : zone large, sur toute la hauteur de la ligne. */
+@media (pointer: coarse) { .deplier-sous { width: 48px; } .barre nav a.a-sous { padding-right: 48px; } }
+.appli.ouvert .deplier-sous { width: 60px; }
 .deplier-sous:focus-visible { outline: 2px solid var(--accent); }
 .deplier-sous .icone { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform .15s; }
 .deplier-sous[aria-expanded="false"] .icone { transform: rotate(180deg); }
@@ -4263,7 +4268,9 @@ nav.edition .groupe-bascule .icone { display: none; }
    compteur (ex. « 2 » conteneurs en problème) : rien d'important caché. */
 :is(.appli:not(.replie), .appli.ouvert) .barre nav.plie-machines:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)),
 :is(.appli:not(.replie), .appli.ouvert) .barre nav.plie-sondes:not(.edition) > a.sous-sondes:not(.actif):not(:has(.compteur)) { display: none; }
-.appli.ouvert .barre nav a.a-sous { padding-right: 44px; }
+.appli.ouvert .barre nav a.a-sous { padding-right: 60px; }
+/* Menu ouvert au téléphone : sous-entrées en retrait, comme sur grand écran. */
+.appli.ouvert .barre nav a.sous-entree, .appli.ouvert.replie .barre nav a.sous-entree { padding-left: 34px; }
 @media (prefers-reduced-motion: reduce) { .deplier-sous .icone { transition: none; } }
 
 /* ---- SPEC § 226.14 : bouton « replier le menu » ---- */
