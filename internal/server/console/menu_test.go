@@ -39,6 +39,10 @@ func TestConstruireMenu(t *testing.T) {
 	if !strings.Contains(classe["taches"], "sous-entree") || strings.Contains(classe["machines"], "sous-entree") {
 		t.Fatalf("sous-entrées : tâches %q, machines %q", classe["taches"], classe["machines"])
 	}
+	// Replier Machines ne cache que ses pages, pas Domaines (SPEC § 416).
+	if !strings.Contains(classe["taches"], "sous-machines") || !strings.Contains(classe["domaines"], "sous-sondes") {
+		t.Fatalf("entrée des sous-entrées : tâches %q, domaines %q", classe["taches"], classe["domaines"])
+	}
 	if _, ok := classe["g-1"]; !ok {
 		t.Fatal("titre du groupe Réseau absent")
 	}
@@ -207,5 +211,30 @@ func TestMenuEcranMural(t *testing.T) {
 	}
 	if code, _, _ := b.get(c, "/wall"); code != http.StatusOK {
 		t.Errorf("/wall : %d", code)
+	}
+}
+
+// Page ajoutée après un menu réordonné (SPEC § 416) : une sous-entrée se
+// range sous son entrée ; une place choisie par l'utilisateur reste.
+func TestMenuSousEntreeNouvelle(t *testing.T) {
+	r := prefMode{Ordre: []string{"accueil", "machines", "conteneurs", "taches", "services", "elements", "sondes", "alertes", "sauvegardes"}}.rangs()
+	if r["domaines"] != r["sondes"]+1 || r["alertes"] != r["domaines"]+1 {
+		t.Errorf("Domaines hors de Sondes : %v", r)
+	}
+	if r["bases"] != r["services"]+1 || r["elements"] != r["bases"]+1 {
+		t.Errorf("Bases de données hors de Machines : %v", r)
+	}
+	if len(r) != len(entreesMenu) || r["mur"] < r["sauvegardes"] {
+		t.Errorf("les autres nouvelles suivent : %v", r)
+	}
+	r = prefMode{Ordre: []string{"domaines", "alertes", "sondes"}}.rangs()
+	if r["domaines"] != 0 || r["sondes"] != 2 {
+		t.Errorf("place choisie perdue : %v", r)
+	}
+	r = prefMode{}.rangs()
+	for i, e := range entreesMenu {
+		if r[e.Cle] != i {
+			t.Errorf("ordre par défaut changé : %s", e.Cle)
+		}
 	}
 }

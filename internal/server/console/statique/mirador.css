@@ -761,6 +761,87 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
 .frise-barres rect.g-warning { fill: var(--attention-trait); }
 .frise-barres a:hover rect { opacity: .75; }
 @media (max-width: 899px) { .frise-ligne { grid-template-columns: 90px 1fr; } }
+/* Chronologie des sauvegardes (SPEC § 417) : une ligne de temps par
+   sauvegarde. Chaque état a sa forme (coche, croix, « ! », rond vide,
+   pointillé), jamais la couleur seule. Les pastilles sont cernées de la
+   couleur de la carte : deux voisines ne se confondent pas. */
+.csauv { margin: 4px 0 16px; }
+.csauv-ligne { display: grid; grid-template-columns: 230px minmax(0, 1fr); column-gap: 14px; align-items: center; }
+.csauv-tete { row-gap: 2px; }
+.csauv-heure { grid-column: 2; display: block; width: 100%; height: 20px; overflow: visible; }
+.csauv-heure rect { fill: var(--accent); }
+.csauv-heure text { fill: var(--sur-accent, #fff); font-size: 11px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.csauv-cases { display: flex; overflow-x: clip; }
+.csauv-cases span { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; line-height: 1.25; font-size: 13px; white-space: nowrap; }
+.csauv-cases small { font-size: 11px; color: var(--doux); min-height: 14px; }
+.csauv-cases b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.csauv-cases .auj b { font-weight: 700; color: var(--accent-texte, var(--texte)); }
+.csauv-cases .avenir b { color: var(--doux); font-weight: 400; }
+.csauv-24h .csauv-cases span, .csauv-30j .csauv-cases span { align-items: flex-start; }
+.csauv-nom { min-width: 0; padding: 4px 0; }
+.csauv-nom b, .csauv-nom small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csauv-nom b { font-size: 13.5px; font-weight: 600; }
+.csauv-nom small { font-size: 12px; color: var(--doux); }
+.csauv-nom i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--pale); }
+.csauv-nom i.ok { background: var(--ok); } .csauv-nom i.erreur { background: var(--erreur); } .csauv-nom i.attention { background: var(--attention-trait); }
+.csauv-piste { display: block; width: 100%; height: 46px; overflow: visible; }
+.csauv-ligne + .csauv-ligne:not(.csauv-tete) .csauv-piste, .csauv-ligne + .csauv-ligne .csauv-nom { border-top: 1px solid var(--bord-doux); }
+.csauv-piste .case { fill: transparent; stroke: none; }
+.csauv-piste .case.we { fill: var(--survol); opacity: .7; }
+.csauv-piste .case.auj { fill: var(--accent); opacity: .08; }
+.csauv-piste .fil { stroke: var(--piste-trait); stroke-width: 2; }
+.csauv-piste .suite { stroke-dasharray: 1 6; stroke-linecap: round; }
+.csauv-piste .ici { stroke: var(--accent); stroke-width: 2; }
+.csauv-piste .oubli { stroke: var(--piste); stroke-width: 10; stroke-linecap: round; }
+.csauv-piste .retard { stroke: var(--erreur); stroke-width: 2; stroke-dasharray: 5 4; }
+.csauv-piste .retard-fond { stroke: var(--erreur); stroke-width: 18; stroke-linecap: round; opacity: .14; }
+.csauv-piste path { fill: none; stroke: var(--carte); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.csauv-piste .rond { stroke: var(--carte); stroke-width: 2; }
+.csauv-piste .cible { fill: transparent; }
+.csauv-piste .trainee, .csauv-piste .bord, .csauv-piste .corps { stroke-linecap: round; }
+.csauv-piste .trainee { stroke-width: 16; opacity: .3; }
+.csauv-piste text { text-anchor: middle; font-size: 11px; font-weight: 700; fill: var(--carte); font-variant-numeric: tabular-nums; }
+.csauv-piste .bord { stroke: var(--carte); stroke-width: 18; }
+.csauv-piste .corps { stroke-width: 15; }
+.p-ok .rond { fill: var(--ok); } .p-ok .trainee, .p-ok .corps { stroke: var(--ok); }
+.p-er .rond, .p-er .halo { fill: var(--erreur); } .p-er .trainee { stroke: var(--erreur); }
+.p-at .rond { fill: var(--attention-fond); stroke: var(--attention); } .p-at path { stroke: var(--attention); } .p-at .trainee { stroke: var(--attention-trait); }
+.p-encours .rond, .p-encours .halo { fill: var(--info); } .p-encours .trainee { stroke: var(--info); }
+.csauv-piste .halo { opacity: .2; }
+.p-encours .halo { animation: csauv-pouls 1.8s ease-out infinite; }
+@keyframes csauv-pouls { from { r: 8px; opacity: .45; } to { r: 18px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .p-encours .halo { animation: none; } }
+.p-prevue .rond { fill: var(--carte); stroke: var(--doux); stroke-width: 1.5; stroke-dasharray: 3 2.3; }
+.p-prevue .bord { stroke: var(--doux); stroke-width: 16; } .p-prevue .corps { stroke: var(--carte); stroke-width: 13; } .p-prevue text { fill: var(--doux); }
+.csauv-piste g:hover .rond { stroke: var(--texte); }
+.csauv-30j .rond { r: 5.5px; } .csauv-30j .p-er .rond, .csauv-30j .p-at .rond { r: 7px; } .csauv-30j .halo { r: 10px; } .csauv-30j .p-ok path { display: none; } .csauv-30j .p-prevue .rond { stroke-dasharray: none; }
+.csauv-30j .corps { stroke-width: 11; } .csauv-30j .bord { stroke-width: 14; } .csauv-30j .p-prevue .bord { stroke-width: 11; } .csauv-30j .p-prevue .corps { stroke-width: 8; } .csauv-30j .reunies text { font-size: 9px; } .csauv-30j .trainee { stroke-width: 10; }
+.csauv-suite { margin: 0 0 12px; }
+.csauv-legende { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; font-size: 13px; color: var(--doux); }
+.csauv-legende span { display: inline-flex; align-items: center; }
+.csauv-legende span::before { content: ""; box-sizing: border-box; width: 14px; height: 14px; margin-right: 6px; border-radius: 50%; background: var(--info); color: var(--carte); font: 700 10px/14px sans-serif; text-align: center; }
+.csauv-legende .ok::before { content: "✓"; background: var(--ok); }
+.csauv-legende .er::before { content: "✕"; background: var(--erreur); }
+.csauv-legende .at::before { content: "!"; background: var(--attention-fond); color: var(--attention); border: 1.5px solid var(--attention); line-height: 11px; }
+.csauv-legende .retard::before { width: 20px; height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--erreur); }
+.csauv-legende .prevue::before { background: none; border: 1.5px dashed var(--doux); }
+.csauv-detail > summary { padding: 6px 0; }
+.csauv-bulle { position: fixed; z-index: 60; pointer-events: none; max-width: 260px; padding: 8px 12px; border-radius: 10px; background: var(--carte); color: var(--texte); border: 1px solid var(--bord); box-shadow: 0 6px 22px rgba(0, 0, 0, .22); font-size: 12.5px; line-height: 1.45; }
+.csauv-bulle b, .csauv-bulle span { display: block; }
+.csauv-bulle span { color: var(--doux); }
+@media (max-width: 899px) { .csauv-ligne { grid-template-columns: 170px minmax(0, 1fr); } .csauv-24h .csauv-cases span:not(:nth-child(3n+1)) b { visibility: hidden; } }
+@media (max-width: 640px) {
+  .csauv-ligne { grid-template-columns: minmax(0, 1fr); }
+  .csauv-tete > span { display: none; } .csauv-heure { grid-column: 1; }
+  .csauv-ligne + .csauv-ligne:not(.csauv-tete) .csauv-piste { border-top: 0; height: 34px; }
+  .csauv-nom { padding: 8px 0 0; }
+  .csauv-nom b, .csauv-nom small { display: inline; white-space: normal; } .csauv-nom small { margin-left: 6px; }
+  .csauv-cases, .csauv-cases small { font-size: 10.5px; }
+  .csauv-piste .rond { r: 6.5px; }
+  .csauv-30j .rond { r: 3.5px; } .csauv-30j .p-er .rond, .csauv-30j .p-at .rond { r: 6px; }
+  .csauv-30j .csauv-cases span:nth-child(even) b, .csauv-30j .csauv-cases span:nth-child(even) small { visibility: hidden; }
+}
+@media (forced-colors: active) { .csauv-piste path, .csauv-piste text { stroke: Canvas; } .csauv-piste .rond, .csauv-piste .corps { forced-color-adjust: none; } }
 
 /* --- Page d'une machine et graphiques (SPEC § 29) ---------------------------- */
 .resume-machine { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -2608,14 +2689,15 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .liste-sante .l { border: 0; outline: 1px solid var(--bord); }
   .liste-sante > .eteints-sante, .liste-sante > .l:only-child { grid-column: 1 / -1; }
 }
-.liste-sante .e { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Le texte garde toujours plus du tiers de la ligne : ce sont les chiffres qui passent à la ligne (SPEC § 416). */
+.liste-sante .e { flex: 1 1 0; min-width: 38%; overflow-wrap: anywhere; }
 .liste-sante .e b { font-size: 14.5px; }
 .liste-sante .e code { font-size: 12.5px; }
 .liste-sante .e .pastille { margin-left: 4px; vertical-align: 1px; }
 .liste-sante .e small { display: block; color: var(--pale); font-size: 12.5px; margin-top: 2px; line-height: 1.45; }
 .liste-sante .e small strong { color: var(--texte); }
 .pastille.root { background: var(--attention-fond); color: var(--attention); }
-.chiffres-sante { display: flex; gap: 18px; flex-wrap: wrap; }
+.chiffres-sante { display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .chiffres-sante span { display: flex; flex-direction: column; align-items: flex-end; min-width: 64px; }
 .chiffres-sante b { font-size: 14.5px; white-space: nowrap; }
 .chiffres-sante small { color: var(--pale); font-size: 11.5px; white-space: nowrap; }
@@ -2624,7 +2706,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .carte-sante[data-vide] { display: none; }
 @media (max-width: 700px) {
   .liste-sante .l { flex-wrap: wrap; }
-  .chiffres-sante { width: 100%; padding-left: 42px; }
+  .liste-sante .e { min-width: 0; }
+  .chiffres-sante { width: 100%; padding-left: 42px; justify-content: flex-start; }
   .chiffres-sante span { align-items: flex-start; }
   .voir-sante { margin-left: 42px; }
   .entete-sante small { flex-basis: 100%; padding-left: 40px; }
@@ -4178,8 +4261,8 @@ nav.edition .groupe-bascule .icone { display: none; }
 .deplier-sous[aria-expanded="false"] .icone { transform: rotate(180deg); }
 /* Repliées : restent visibles la page en cours et celles qui ont un
    compteur (ex. « 2 » conteneurs en problème) : rien d'important caché. */
-.appli:not(.replie) .barre nav.plie-sous:not(.edition) > a.sous-entree:not(.actif):not(:has(.compteur)),
-.appli.ouvert .barre nav.plie-sous:not(.edition) > a.sous-entree:not(.actif):not(:has(.compteur)) { display: none; }
+.appli:not(.replie) .barre nav.plie-sous:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)),
+.appli.ouvert .barre nav.plie-sous:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)) { display: none; }
 .appli.ouvert .barre nav a.a-sous { padding-right: 44px; }
 @media (prefers-reduced-motion: reduce) { .deplier-sous .icone { transition: none; } }
 
@@ -5558,10 +5641,12 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 
 /* Réglages › Fonctions (SPEC § 283) : une ligne par fonction */
 .fonction { display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-top: 1px solid var(--bord); scroll-margin-top: 80px; }
+.fonctions { max-width: 1100px; }   /* les liens restent près du texte sur un écran large (SPEC § 416) */
 .fonction:first-child { border-top: 0; }
 .fonction:target { background: var(--accent-fond, transparent); }
 .fonction > label.case { flex: 1; align-items: flex-start; margin: 0; }
-.fonction > label.case input, .fonction .sans-case { flex: none; width: 18px; margin: 2px 0 0; }
+.fonction > label.case input { flex: none; width: 34px; margin: 2px 0 0; }
+.fonction.a-remplir > label.case { cursor: default; }
 .fonction small { display: block; margin-top: 2px; line-height: 1.45; }
 .fonction small.dehors { color: var(--doux); }
 .fonction small.dehors b { color: var(--texte); }
@@ -5569,10 +5654,13 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 @media (max-width: 760px) {
   .fonction { position: relative; }
   .fonction > label.case { min-height: 0; }
-  .fonction > label.case input, .fonction .sans-case { width: 22px; margin-top: 0; }
+  .fonction > label.case input { margin-top: 0; }
   .fonction strong { display: inline-block; max-width: calc(100% - 100px); }
   .fonction-liens { position: absolute; top: 3px; right: 0; }
-  .fonction-liens a { padding: 8px 0; }
+  .fonction-liens a:not(.bouton) { padding: 8px 0; }
+  .fonction.a-remplir { flex-wrap: wrap; gap: 8px; }
+  .fonction.a-remplir > label.case { flex-basis: 100%; }
+  .fonction.a-remplir .fonction-liens { position: static; padding-left: 44px; }
 }
 
 /* Graphiques vides expliqués (SPEC § 284) : la raison, sous « Aucune donnée ». */

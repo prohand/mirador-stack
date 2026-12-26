@@ -106,6 +106,9 @@ func (c *Console) postMail(q *req) {
 		if err == nil {
 			err = c.opt.Messagerie.Synchroniser(context.WithoutCancel(q.r.Context()))
 		}
+		if err == nil && c.opt.Messagerie.Regles() == 0 { // le prochain ajouté sera lu
+			err = c.allumerMail(q, true)
+		}
 		c.retour(q, cheminMailReglages, err, "serveur retiré : messages gardés ici effacés")
 	case "cle_action":
 		c.retour(q, ici, c.reglerActions(q, f), "actions allumées")
@@ -124,6 +127,27 @@ func (c *Console) postMail(q *req) {
 	default:
 		c.retour(q, ici, errors.New("action inconnue"), "")
 	}
+}
+
+// allumerMail : interrupteur de Réglages › Fonctions. Éteinte, les serveurs,
+// leurs clés et les messages déjà lus sont gardés, mais plus rien n'est lu.
+func (c *Console) allumerMail(q *req, oui bool) error {
+	if oui != c.opt.Messagerie.Eteint() {
+		return nil // déjà fait
+	}
+	val, action := "1", "mail_eteint"
+	if oui {
+		val, action = "", "mail_allume"
+	}
+	ctx := context.WithoutCancel(q.r.Context())
+	if err := ecrireReglageAudit(ctx, c.db, messagerie.CleEteint, val, q.qui(), action, "", q.t); err != nil {
+		return err
+	}
+	if err := c.opt.Messagerie.Synchroniser(ctx); err != nil {
+		return err
+	}
+	c.opt.Messagerie.Demander()
+	return nil
 }
 
 // changerServeurs : lit la liste, change le serveur id, l'écrit. id vide :
@@ -383,6 +407,10 @@ func (c *Console) servirHookMail(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, cheminHookMail)
 	if c.opt.Messagerie == nil || len(id) > 10 || !c.hooks.permisN("mail:"+cleLimite(adr), t, hookMailMinute) {
 		refuser(http.StatusTooManyRequests, "trop d'appels")
+		return
+	}
+	if c.opt.Messagerie.Eteint() { // Stalwart réessaiera
+		refuser(http.StatusServiceUnavailable, "messagerie éteinte")
 		return
 	}
 	s := c.opt.Messagerie.Un(id)

@@ -38,6 +38,8 @@ this page.
 - Only one duration per data type: a duration per group, per machine or
   per log type is not possible with the current storage engines (one
   retention per database, SPEC § 18.6).
+- **Mail** (administrators): the trace of messages is kept 1 to 30 days, server by server. It is the same setting as on
+  the Mail page. Lowering it deletes the oldest ones within the hour (2FA code required).
 
 <a id="installation-agent"></a>
 ## Install an agent
@@ -195,6 +197,9 @@ this page.
   the person; otherwise change the password and check their forwarding rules.
 - **DMARC and TLS reports**: create a mailbox used only for this, write it in the DNS (`rua=mailto:…`), then
   Reports › "Read a mailbox". It is opened read-only. Or upload the files by hand.
+- **Settings of this mailbox**: how often (15 min to 24 h), messages per read, reading at start, and what to do next:
+  nothing, mark as read, or delete. Deleting is permanent (2FA code) and only touches messages whose reports are all
+  in mirador.
 - **"Internal"**: from one of your mailboxes to another.
 - **Export (CSV)**: the messages with the chosen filters, 10,000 at most.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
@@ -203,6 +208,8 @@ this page.
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)
 
+- **Turn off** without losing the settings: Settings › Features, as for mail. Nothing is read any more, no alert is
+  sent, the page leaves the menu.
 - **Page**: menu › Tunnels, once a server is set. For the first one: Settings › Features, or Integrations. Five servers
   at most, one line per site: open, down, Newt version, traffic.
 - **Self-hosted Pangolin**: in `config.yml`, `flags: enable_integration_api: true`, then an https address to port 3003
@@ -255,6 +262,7 @@ this page.
   "This is intended everywhere": the same item on all machines.
 - **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
   (TCP). Do not block the address of the mirador server on these firewalls.
+  "No answer": often, everything is closed. A second try, one hour later, confirms it.
 - **Tasks and services**: cron, systemd services placed in `/etc`, `rc.local`, `ld.so.preload`.
   Installed software sometimes adds one: alert for information.
 - **sudo without a password**: `NOPASSWD` rules. Only the account name is sent.

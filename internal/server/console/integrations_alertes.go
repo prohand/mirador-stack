@@ -43,6 +43,7 @@ var metriquesCartes = map[string][]string{
 	"docker":     {"node_docker"},
 	"sondes":     {"mirador_sonde_"},
 	"trafic-web": {"mirador_web_"},
+	"bases":      {"pg_up", "mysql_up"}, // SPEC § 416
 	"unifi":      {"unifi"},
 }
 
@@ -55,6 +56,10 @@ func motsCarte(cle string) []string {
 		return []string{"mirador_tache_", "mirador_pbs_", `job="sauvegardes_api"`, "mirador_depot_"}
 	case strings.HasPrefix(cle, "pangolin"):
 		return []string{"mirador_pangolin_"}
+	case cle == "mail" || strings.HasPrefix(cle, "mail-"):
+		// Seulement « le serveur ne répond plus » : les autres règles de la
+		// messagerie (DMARC, envois…) ne préviennent pas s'il tombe (SPEC § 416).
+		return []string{"mirador_mail_joignable"}
 	case strings.HasPrefix(cle, "webhook-"):
 		return []string{"mirador_webhook_alerte"}
 	}

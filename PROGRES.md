@@ -5001,6 +5001,24 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Fait** : détail des pannes réservé aux administrateurs ; tableau des pages complété, en français et en anglais.
 - **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
 
+## Retours sur la 0.36.0 : Santé, menu, ports vus d'Internet, carte mailcow (SPEC § 416) **[Validé le 26/12]**
+
+- **Fait** : page Santé lisible à toutes les largeurs ; « Domaines » sous « Sondes » ; plus de fausse panne après un premier
+  silence d'une adresse ; cartes mailcow et Bases de données : la bonne alerte est affichée ;
+  Réglages › Fonctions : un interrupteur aussi pour la page de statut, la connexion unique, la messagerie et les tunnels.
+- **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change en mémoire, calcul ou disque.
+
+## Chronologie des sauvegardes, conservation de la messagerie, boîte DMARC (SPEC § 417 à 419) **[Validé le 26/12]**
+
+- **Fait** : onglet « Chronologie » de la page Sauvegardes (24 h, 7 ou 30 jours), avec les prochains jours ; durée de garde
+  des messages dans Réglages › Conservation, serveur par serveur ; boîte des rapports DMARC : fréquence, messages par
+  lecture, lecture au démarrage, marquer comme lus ou effacer.
+- **À mettre à jour** : le serveur seulement.
+- **Mesures** : rien de plus en mémoire ni sur le disque ; chronologie : 16 ms au pire à l'ouverture (50 sauvegardes de 60
+  exécutions), 4 ms dans la démonstration. Vu aux largeurs 390, 768, 1024, 1400 et 1920, dans les huit apparences de
+  jour et de nuit, et à l'impression.
+- **Pas essayé** : marquer et effacer sur un vrai serveur mail ; seulement sur le faux serveur IMAP des essais.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

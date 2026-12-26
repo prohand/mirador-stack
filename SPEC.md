@@ -23986,3 +23986,98 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   Domaines, Tunnels et Cybersécurité, qui manquaient.
 - **Coût** : aucun. **Menaces** : ce constat même ; aucun mot de passe ni clé n'était montré.
 - **Tests** : `TestSanteServicesRecents` (administrateur et lecture).
+
+## 416. Retours sur la 0.36.0 : Santé de mirador, menu, ports vus d'Internet, carte mailcow (26/12) **[Validé le 26/12]**
+
+- **Santé de mirador écrasée** : sur un écran large, les lignes « Temps de calcul » et « Ramasse-miettes » avaient une lettre
+  par ligne (2353 px de haut) : leurs nombreux chiffres prenaient la place du texte. Vrai aussi entre 701 et 1200 px. Le
+  texte garde maintenant au moins 38 % de la ligne. La démonstration n'avait pas ces chiffres : elle les a maintenant.
+- **« Domaines » dans le menu** : avec un menu réordonné, la page arrivait sous « Sauvegardes » ; et replier « Machines » la
+  cachait. Une page ajoutée après coup se range sous son entrée (« Sondes ») ; le repli de « Machines » ne cache que les
+  siennes. Une place choisie à la main reste.
+- **Ports vus d'Internet** : un premier silence n'est plus une panne dans Santé de mirador (un second essai tranche une heure
+  après). La page dit que tout est souvent fermé. Après deux silences, elle dit aussi quoi vérifier si un port manque.
+- **Carte mailcow** : « Rien ne prévient si elle tombe » était faux, l'alerte « Serveur de messagerie muet » existe. Même
+  oubli pour « Bases de données ».
+- **Réglages › Fonctions** (416.5) : page limitée à 1100 px, et un interrupteur sur les quatre fonctions qui n'en avaient pas :
+  - page de statut et connexion unique : même réglage que sur leur page ;
+  - messagerie et tunnels : l'arrêt n'existait pas, il fallait retirer les serveurs. Éteints, plus aucune lecture ni alerte, la
+    page quitte le menu ; serveurs, clés et messages sont gardés. La durée de conservation continue de s'appliquer ;
+    Stalwart, qui envoie lui-même, reçoit « 503 » et réessaie. Les domaines connus restent vérifiés (autre fonction) ;
+  - rien de réglé : interrupteur grisé et bouton « Régler d'abord ».
+- **Coût** : aucun, un champ de plus (vrai ou faux) par adresse testée, une petite lecture par minute pour l'arrêt.
+- **Menaces** :
+  - publier la page de statut d'un clic : code 2FA, comme sur sa page ; toucher à la connexion unique : toujours un code neuf ;
+  - page ouverte avant un changement fait ailleurs : l'état montré part avec le formulaire, seul un vrai clic compte.
+- **Tests** : `TestMenuSousEntreeNouvelle`, `TestConstruireMenu`, `TestCartesCouvertesPrevenues` (toutes les cartes),
+  `TestSanteServicesRecents`, `TestTour`, `TestFonctionsAutresPages` ; page Santé mesurée à 13 largeurs, de 390 à 3440 px.
+
+## 417. Chronologie des sauvegardes (demandes du 26/12) **[Validé le 26/12]**
+
+- **Demandes** : « rajouter une chronologie dans la partie sauvegarde », puis « un truc plus stylé » et « voir la suite des
+  prochains jours ».
+- **Onglet « Chronologie »** de la page Sauvegardes : une ligne de temps par sauvegarde, une pastille par exécution, et un trait
+  pour maintenant, avec l'heure. À droite du trait, ce qui est prévu.
+
+  | Vue | Avant | Après |
+  |---|---|---|
+  | 24 heures | 24 h | 24 h |
+  | 7 jours (d'office) | 7 jours entiers | 7 jours |
+  | 30 jours | 30 jours entiers | 10 jours |
+
+- **Chaque état a sa forme**, jamais la couleur seule : coche (réussie), croix (échec), « ! » (durée ou taille inhabituelle),
+  rond vide (prévue), pointillé rouge (en retard), rond qui bat (en cours). Une longue exécution laisse une traînée.
+  Des exécutions trop proches sont réunies, avec leur nombre.
+- **Survol ou toucher** : une bulle dit l'état, l'heure, la durée, la taille.
+- **La suite** : la date annoncée par l'outil s'il la donne, puis le rythme constaté (écart habituel entre deux débuts), sinon la
+  fréquence réglée. Une sauvegarde du lundi au vendredi ne montre rien le week-end. Rythme irrégulier et rien de réglé : rien
+  n'est inventé. C'est une prévision : aucune alerte n'en dépend.
+- **En haut** : la prochaine sauvegarde. **Sous le dessin** : les prochaines et les passées, en texte, avec « Voir l'erreur ».
+- **Limites** : 60 exécutions gardées par tâche (§ 95) : une sauvegarde de chaque heure remonte à 2 jours et demi ; avant, la
+  ligne est épaissie et le dit. Un fichier contrôlé n'a que sa dernière date. 50 lignes, 300 exécutions en texte et 200
+  prévues par sauvegarde au plus. Les filtres du premier onglet s'appliquent ; la page le dit.
+- **Coût** : rien de plus n'est gardé ni relevé. À l'ouverture, une requête sur l'historique : 16 ms et 7,2 Mo passagers au
+  pire (50 sauvegardes de 60 exécutions), page en 4 ms dans la démonstration. Dessin fait par le serveur ; 2 Ko de script
+  pour la bulle.
+- **Menaces** : lecture seule, mêmes droits que la page ; noms échappés, la bulle n'écrit que du texte.
+- **Tests** : `TestFenetreChrono` (changements d'heure), `TestProchainesSauvegardes`, `TestChronologieSauvegardes`,
+  `TestPageChronologie`.
+
+## 418. Conservation : les messages de la messagerie (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : « dans la conservation des données, ajouter la messagerie, ou pas nécessaire ? ». Utile : la durée existait
+  (1 à 30 jours), mais seulement dans les réglages de chaque serveur.
+- **Ajouté** à Réglages › Conservation : par serveur, place occupée, plus vieux message et durée. Le même réglage qu'avant.
+  Rapports DMARC et TLS : durée fixe (90 jours) et place, pour information.
+- **Coût** : à l'ouverture, une lecture par serveur (index) et la taille des fichiers. Plafond inchangé : 200 000 messages par serveur (§ 375).
+- **Menaces** : baisser la durée efface des messages : code 2FA. Noms des serveurs aux administrateurs seulement.
+- **Tests** : `TestConservationMessagerie`.
+
+## 419. Messagerie : réglages de la boîte des rapports DMARC (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : les réglages d'import d'un autre outil, montrés en capture, manquaient.
+- **Ajouté** à Messagerie › Rapports, dans les réglages de la boîte :
+
+  | Réglage | Choix | D'office |
+  |---|---|---|
+  | Lire toutes les | 15 ou 30 min, 1, 3, 6, 12 ou 24 h | 1 h |
+  | Messages par lecture | 10 à 500 | 500 |
+  | Lire aussi au démarrage | oui, non | oui |
+  | Après la lecture | ne rien changer ; marquer les rapports comme lus ; marquer tous les messages ; effacer les rapports | ne rien changer |
+
+- « Regarder tous les messages non lus » n'est pas un réglage : mirador regarde déjà tous les messages, lus ou non.
+- **Rien ne change** pour une boîte déjà réglée : elle reste ouverte en lecture seule.
+- **Effacer** ne touche qu'un message dont tous les rapports sont dans mirador (déjà là compris). Restent : message sans
+  rapport, rapport illisible, trop vieux, sur un domaine inconnu, ou base pleine.
+- Changer ce réglage fait relire 90 jours de messages : ceux déjà lus sont donc marqués ou effacés aussi. La page le dit.
+- Lecture ratée : nouvel essai dans l'heure. La date de la dernière lecture est dans la base : un redémarrage ne la perd pas.
+- **Coût** : au plus deux commandes IMAP de plus par message traité ; rien sinon. Avec 15 min, quatre lectures par heure, qui
+  ne demandent que les nouveaux numéros.
+- **Menaces** :
+  - effacer est définitif : code 2FA, jamais d'office, écrit au journal d'audit ;
+  - effacer un seul message demande l'extension UIDPLUS : sans elle, la commande viderait aussi les messages que
+    d'autres logiciels ont mis à effacer. mirador le vérifie et refuse le réglage ;
+  - un message portant un rapport valable part avec tout ce qu'il contient : d'où le conseil d'une boîte à part ;
+  - compte en lecture seule : refusé à l'enregistrement, avec la raison.
+- **Tests** : `TestApresLecture` (faux serveur IMAP), `TestReglagesBoiteRapports` ; `TestBoite` vérifie toujours que, d'office,
+  rien d'autre que des lectures n'est demandé.

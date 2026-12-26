@@ -533,8 +533,10 @@ type donneesConservation struct {
 	Cartes                  []carteConservation // métriques brutes, agrégées, logs
 	Disque                  vueDisque
 	OptAudit, OptHistorique []optionDuree
-	AttenteTexte            string  // réduction programmée, en clair
-	Parc                    vueParc // taille du parc (SPEC § 141)
+	AttenteTexte            string      // réduction programmée, en clair
+	Parc                    vueParc     // taille du parc (SPEC § 141)
+	Mails                   []mailGarde // administrateurs seulement (SPEC § 418)
+	MailRapports            int64       // base des rapports DMARC et TLS
 }
 
 // Les plafonds se saisissent en Mio.
@@ -560,6 +562,10 @@ func (c *Console) donneesConservation(q *req) donneesConservation {
 		d.AttenteTexte = texteChangements(q.l, d.C, a.Valeur)
 	}
 	d.Parc = c.vueTailleParc(ctx)
+	if q.admin() {
+		d.Mails = c.mailsGardes(ctx, q)
+		d.MailRapports = tailleFichiers(c.opt.Donnees, "mail-rapports.db")
+	}
 	return d
 }
 
@@ -602,6 +608,9 @@ func (c *Console) postConservation(q *req) {
 	f := champs{q}
 	ctx := q.r.Context()
 	switch f.texte("action") {
+	case "messagerie":
+		c.retour(q, "/settings/retention#messagerie", c.garderMails(q, f), "conservation des messages enregistrée")
+		return
 	case "annuler":
 		c.retour(q, "/settings/retention", AnnulerReduction(ctx, c.db, q.qui(), q.ip.String(), q.t), "réduction annulée : rien n'a été supprimé")
 		return

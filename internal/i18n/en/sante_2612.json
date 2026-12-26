@@ -1,4 +1,10 @@
 {
+  "éteint dans Réglages › Fonctions": "turned off in Settings › Features",
+  "Fonction éteinte : rien n'est lu et aucune alerte ne part. Les réglages sont gardés.": "Feature turned off: nothing is read and no alert is sent. Settings are kept.",
+  "Allumer": "Turn on",
+  "Régler d'abord": "Set up first",
+  "page de statut : choisir d'abord les applications à montrer": "status page: first choose the applications to show",
+  "connexion unique : code 2FA demandé, à changer sur sa page": "single sign-on: 2FA code required, change it on its own page",
   "aucun serveur réglé": "no server set up",
   "journaux et état lus par l'API": "logs and state read through the API",
   "dernière lecture": "last read",
@@ -6,7 +12,7 @@
   "ne répondent pas : %s": "not answering: %s",
   "Rapports DMARC et TLS": "DMARC and TLS reports",
   "aucune boîte réglée": "no mailbox set up",
-  "boîte relevée une fois par heure": "mailbox read once an hour",
+  "boîte relevée à la fréquence réglée": "mailbox read at the chosen interval",
   "relevé impossible : %s": "reading failed: %s",
   "base pleine : les nouveaux rapports ne sont plus gardés": "database full: new reports are no longer kept",
   "Tunnels Pangolin": "Pangolin tunnels",
@@ -28,5 +34,8 @@
   "images": "images",
   "listes publiques gardées sur le serveur": "public lists kept on the server",
   "listes plus mises à jour : %s": "lists no longer updated: %s",
-  "en panne : le détail est réservé aux administrateurs": "failing: details are for administrators only"
+  "en panne : le détail est réservé aux administrateurs": "failing: details are for administrators only",
+  "aucune réponse au premier essai : un second le confirme dans l'heure": "no answer to the first try: a second one confirms it within the hour",
+  "Aucune réponse au premier essai. Souvent, c'est que tout est fermé : un second essai le confirme dans l'heure.": "No answer to the first try. Often, this means everything is closed: a second try confirms it within the hour.",
+  "L'adresse n'a rien répondu du tout, normal si votre pare-feu ignore les essais. S'il manque ici un port que vous savez ouvert : ce pare-feu bloque le serveur mirador, ou le serveur mirador ne peut pas sortir vers ce port.": "The address gave no answer at all, which is normal if your firewall ignores the tries. If a port you know is open is missing here: this firewall blocks the mirador server, or the mirador server cannot go out to this port."
 }

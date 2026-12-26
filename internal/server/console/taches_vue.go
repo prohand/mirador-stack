@@ -22,6 +22,12 @@ type caseFriseTache struct {
 	Titre  string // « 20/11 02:14 · OK · 12 min »
 }
 
+// dureeAnormale : e a duré bien plus que celles d'avant.
+func dureeAnormale(avant []taches.Execution, e taches.Execution) bool {
+	h := taches.DureeHabituelle(avant, e.Fin)
+	return h > 0 && e.Duree() > 3*h && e.Duree()-h >= 5*time.Minute
+}
+
 // friseTacheL : exécutions de la plus ancienne à la plus récente, dans une
 // langue (textes du survol).
 func friseTacheL(l i18n.Langue, hist []taches.Execution) []caseFriseTache {
@@ -33,7 +39,7 @@ func friseTacheL(l i18n.Langue, hist []taches.Execution) []caseFriseTache {
 		c := caseFriseTache{Classe: "ok", Titre: e.Fin.In(loc).Format("02/01 15:04") + " · OK"}
 		if e.Code != 0 {
 			c.Classe, c.Titre = "er", e.Fin.In(loc).Format("02/01 15:04")+" · "+i18n.Tf(l, "échec (code %d)", e.Code)
-		} else if h := taches.DureeHabituelle(hist[i:], e.Fin); h > 0 && e.Duree() > 3*h && e.Duree()-h >= 5*time.Minute {
+		} else if dureeAnormale(hist[i:], e) {
 			c.Classe = "at"
 		}
 		if d := e.Duree(); d > 0 {

@@ -301,7 +301,7 @@ func TestPageRapports(t *testing.T) {
 	b.messagerie(t, httptest.NewTLSServer(http.NotFoundHandler()))
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, x, _ := b.get(c, cheminRapports)
-	pageContient(t, x, []string{"Où lire les rapports", "rua=mailto:rapports@example.org"}, []string{"Passent DMARC", "Changer de boîte"})
+	pageContient(t, x, []string{"Où lire les rapports", "rua=mailto:rapports@example.org"}, []string{"Passent DMARC", "Réglages de la boîte"})
 	brut, err := os.ReadFile("../rapportsmail/testdata/dmarc.xml")
 	if err != nil {
 		t.Fatal(err)
@@ -338,10 +338,12 @@ func TestPageRapports(t *testing.T) {
 		{"hote": {"mail.example.org"}, "port": {"993"}, "compte": {"r@example.org"}},
 	} {
 		v.Set("action", "rapports")
+		v.Set("cadence", "60")
+		v.Set("lot", "500")
 		v.Set("csrf", b.csrf(c, cheminRapports))
 		b.post(c, cheminMail, v)
 		_, x, _ := b.get(c, cheminRapports)
-		pageContient(t, x, []string{"message erreur"}, []string{"secret-essai", "Changer de boîte"})
+		pageContient(t, x, []string{"message erreur"}, []string{"secret-essai", "Réglages de la boîte"})
 	}
 	lecteur := b.connecterLecture(t)
 	if code, _, _ := b.post(lecteur, "/mail/reports", url.Values{}); code != http.StatusForbidden {

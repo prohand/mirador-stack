@@ -1216,13 +1216,22 @@ func seriesIntegrations(d donneesIntegrations, t time.Time) []stockage.Serie {
 
 // --- Messagerie (SPEC § 375) ----------------------------------------------------------------
 
+// pasSuivi : carte sans serveur lu, éteinte dans Réglages › Fonctions ou
+// jamais réglée.
+func pasSuivi(eteint bool) string {
+	if eteint {
+		return "eteint"
+	}
+	return "vide"
+}
+
 func (c *Console) cartesMail(q *req) (l []carteIntegration) {
 	if c.opt.Messagerie == nil {
 		return nil
 	}
 	suivis := c.opt.Messagerie.Liste()
 	if len(suivis) == 0 {
-		return []carteIntegration{{Cle: "mail", Nom: "mailcow, Stalwart", Icone: "courrier", Teinte: "gris", Lien: cheminMail, Couverte: true, Etat: "vide",
+		return []carteIntegration{{Cle: "mail", Nom: "mailcow, Stalwart", Icone: "courrier", Teinte: "gris", Lien: cheminMail, Couverte: true, Etat: pasSuivi(c.opt.Messagerie.Eteint()),
 			Detail: q.T("messages, file d'attente, quarantaine et blocages"), Pied: q.T("pas réglé")}}
 	}
 	reglages, err := messagerie.LireReglages(q.r.Context(), c.db)

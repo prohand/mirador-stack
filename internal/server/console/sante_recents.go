@@ -74,6 +74,10 @@ func (c *Console) ligneMessagerie(t time.Time) ligneSante {
 	if c.opt.Messagerie == nil {
 		return l
 	}
+	if c.opt.Messagerie.Eteint() {
+		l.Sous = "éteint dans Réglages › Fonctions"
+		return l
+	}
 	var vus []lectureServeur
 	for _, s := range c.opt.Messagerie.Liste() {
 		e := s.Etat()
@@ -102,7 +106,7 @@ func (c *Console) ligneRapports(ctx context.Context, t time.Time) ligneSante {
 	if r.Hote == "" {
 		return l
 	}
-	l.Etat, l.Sous = "ok", "boîte relevée une fois par heure"
+	l.Etat, l.Sous = "ok", "boîte relevée à la fréquence réglée"
 	e := c.opt.Rapports.Etat()
 	ilYA(&l, e.Le, t, "dernier relevé")
 	switch {
@@ -117,6 +121,10 @@ func (c *Console) ligneRapports(ctx context.Context, t time.Time) ligneSante {
 func (c *Console) lignePangolin(t time.Time) ligneSante {
 	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: "Tunnels Pangolin", Reserve: true, Sous: "aucun serveur réglé", Lien: cheminTunnels, LienTexte: "Voir"}
 	if c.opt.Pangolin == nil {
+		return l
+	}
+	if c.opt.Pangolin.Eteint() {
+		l.Sous = "éteint dans Réglages › Fonctions"
 		return l
 	}
 	var vus []lectureServeur
@@ -180,11 +188,13 @@ func (c *Console) lignePorts(ctx context.Context, t time.Time) ligneSante {
 	l.Etat, l.Sous = "ok", "vos adresses publiques, testées une fois par jour"
 	l.Chiffres = []chiffreSante{{strconv.Itoa(len(liste)), "adresses"}}
 	var dernier int64
-	erreur, bons := "", 0
+	erreur, bons, attente := "", 0, false
 	for _, a := range liste {
 		x := res[a]
 		dernier = max(dernier, x.Le)
-		if x.Erreur != "" {
+		if x.Muet > 0 {
+			attente = true // premier silence : pas une panne, un second essai tranche
+		} else if x.Erreur != "" {
 			erreur = x.Erreur
 		}
 		if t.Sub(time.Unix(x.Complet, 0)) <= silenceJour {
@@ -197,6 +207,8 @@ func (c *Console) lignePorts(ctx context.Context, t time.Time) ligneSante {
 		l.Sous = "premier test en attente"
 	case bons == 0 && erreur != "":
 		l.Etat, l.Alerte = "attention", "test impossible : "+erreur
+	case attente:
+		l.Sous = "aucune réponse au premier essai : un second le confirme dans l'heure"
 	}
 	return l
 }

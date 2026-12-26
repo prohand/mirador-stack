@@ -248,11 +248,8 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		d := s.domainesRetenus(ctx)
 		s.poser(func(e *Etat) { *e = Etat{Domaines: d} })
 	}
-	if t.Sub(s.purge) >= time.Hour || t.Before(s.purge) {
-		s.purge = t
-		if err := purger(ctx, s.DB, t, r.Jours); err != nil {
-			return err
-		}
+	if err := s.purgerVieux(ctx, t, r.Jours); err != nil {
+		return err
 	}
 	if r.SansSujet && !s.sujetsOublies {
 		if err := oublierSujets(ctx, s.DB); err != nil {
@@ -343,4 +340,24 @@ func (s *Suivi) annexes(ctx context.Context, t time.Time, l []annexe) {
 		s.lent = t
 	}
 	s.poser(func(e *Etat) { e.Partiels = partiels })
+}
+
+// purgerVieux : une fois par heure.
+func (s *Suivi) purgerVieux(ctx context.Context, t time.Time, jours int) error {
+	if d := t.Sub(s.purge); d >= 0 && d < time.Hour {
+		return nil
+	}
+	s.purge = t
+	return purger(ctx, s.DB, t, jours)
+}
+
+// purgerSeul : sans lecture, quand la fonction est éteinte.
+func (s *Suivi) purgerSeul(ctx context.Context, t time.Time) error {
+	s.tour.Lock()
+	defer s.tour.Unlock()
+	r, err := LireReglage(ctx, s.Reglages, s.ID)
+	if err != nil || r.ID == "" {
+		return err
+	}
+	return s.purgerVieux(ctx, t, r.Jours)
 }

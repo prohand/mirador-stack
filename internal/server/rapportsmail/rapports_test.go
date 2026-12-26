@@ -14,11 +14,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -198,6 +200,9 @@ type fauxIMAP struct {
 	demandes []string
 	mdp      string
 	refuses  map[int]bool
+	sans     string       // « uidplus », « ecriture »
+	lus      map[int]bool // \Seen
+	partis   map[int]bool // \Deleted
 }
 
 func (f *fauxIMAP) servir(c net.Conn) {
@@ -234,12 +239,37 @@ func (f *fauxIMAP) servir(c net.Conn) {
 				dire("%s NO [AUTHENTICATIONFAILED] Authentication failed.", marque)
 				continue
 			}
-		case strings.HasPrefix(q, "EXAMINE"):
+		case q == "CAPABILITY":
+			if f.sans == "uidplus" {
+				dire("* CAPABILITY IMAP4rev1 IDLE")
+			} else {
+				dire("* CAPABILITY IMAP4rev1 IDLE UIDPLUS")
+			}
+		case strings.HasPrefix(q, "UID STORE"):
+			u, _ := strconv.Atoi(strings.Fields(q)[2])
+			if f.refuses[-u] {
+				dire("%s NO [NOPERM] Permission denied", marque)
+				continue
+			}
+			if strings.HasSuffix(q, `+FLAGS.SILENT (\Seen)`) {
+				f.lus[u] = true
+			} else if strings.HasSuffix(q, `+FLAGS.SILENT (\Deleted)`) {
+				f.partis[u] = true
+			}
+		case strings.HasPrefix(q, "UID EXPUNGE"):
+			if u, _ := strconv.Atoi(strings.Fields(q)[2]); f.partis[u] {
+				delete(f.messages, u)
+			}
+		case strings.HasPrefix(q, "EXAMINE"), strings.HasPrefix(q, "SELECT"):
 			if !strings.Contains(q, "INBOX") {
 				dire("%s NO [NONEXISTENT] Mailbox doesn't exist", marque)
 				continue
 			}
 			dire("* %d EXISTS\r\n* OK [UIDVALIDITY %s] UIDs valid", len(f.messages), f.validite)
+			if f.sans == "ecriture" {
+				dire("%s OK [READ-ONLY] fait", marque)
+				continue
+			}
 		case strings.HasPrefix(q, "UID SEARCH"):
 			s := "* SEARCH"
 			for u := range f.messages {
@@ -265,18 +295,16 @@ func (f *fauxIMAP) servir(c net.Conn) {
 	}
 }
 
-func TestBoite(t *testing.T) {
-	const mdp = `m"dp\é`
-	x := exemple(t, "dmarc.xml")
-	domaines, errDomaines := []string{}, error(nil)
-	f := &fauxIMAP{validite: "7", mdp: mdp, messages: map[int][]byte{3: courrier(gz(x)), 4: []byte("From: a\r\n\r\nbonjour"), 9: courrier(gz(exemple(t, "tls.json")))}}
+// bancIMAP : un suivi branché sur le faux serveur.
+func bancIMAP(t *testing.T, f *fauxIMAP) *Suivi {
+	t.Helper()
 	srv := httptest.NewTLSServer(nil) // pour son certificat
-	defer srv.Close()
+	t.Cleanup(srv.Close)
 	ecoute, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ecoute.Close()
+	t.Cleanup(func() { _ = ecoute.Close() })
 	go func() {
 		for {
 			c, err := ecoute.Accept()
@@ -286,12 +314,118 @@ func TestBoite(t *testing.T) {
 			f.servir(tlsServeur(c, srv))
 		}
 	}()
-	s, ctx := banc(t), t.Context()
+	s := banc(t)
 	s.TLS = tlsClient(srv)
-	s.Domaines = func(context.Context) ([]string, error) { return domaines, errDomaines }
 	s.Dial = func(ctx context.Context, r, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, r, ecoute.Addr().String())
 	}
+	return s
+}
+
+// Marquer ou effacer après la lecture, rythme et nombre par lecture (SPEC § 419).
+func TestApresLecture(t *testing.T) {
+	dmarc, tls := courrier(gz(exemple(t, "dmarc.xml"))), courrier(gz(exemple(t, "tls.json")))
+	autre := courrier(gz(bytes.ReplaceAll(exemple(t, "dmarc.xml"), []byte("example.org"), []byte("inconnu.net"))))
+	f := &fauxIMAP{validite: "1", mdp: "x"}
+	s, ctx := bancIMAP(t, f), t.Context()
+	regler := func(r Reglage) Reglage {
+		t.Helper()
+		r.Hote, r.Port, r.Compte, r.Dossier = "example.com", 993, "r@example.org", "INBOX"
+		var err error
+		if r.Mdp, err = secrets.Chiffrer(s.Cle, UsageMdp, "x"); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(r)
+		if _, err := s.DB.Exec(`INSERT OR REPLACE INTO reglages VALUES (?, ?, 0, '')`, CleReglage, string(b)); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	remplir := func() {
+		f.messages, f.lus, f.partis, f.demandes = map[int][]byte{3: dmarc, 4: []byte("From: a\r\n\r\nbonjour"), 5: autre, 9: tls}, map[int]bool{}, map[int]bool{}, nil
+	}
+	restent := func() string {
+		return fmt.Sprint(slices.Sorted(maps.Keys(f.messages)), slices.Sorted(maps.Keys(f.lus)))
+	}
+	for _, x := range []struct{ apres, w string }{
+		{"", "[3 4 5 9] []"}, // d'abord : tout est gardé dans mirador
+		{MarquerRapports, "[3 4 5 9] [3 9]"},
+		{MarquerTout, "[3 4 5 9] [3 4 5 9]"},
+		{Effacer, "[4 5] []"}, // déjà lus avant : relus, puis effacés
+	} {
+		remplir()
+		regler(Reglage{Apres: x.apres})
+		if err := s.Tour(ctx, essaiT); err != nil || restent() != x.w {
+			t.Errorf("%q : %s, attendu %s ; %v", x.apres, restent(), x.w, err)
+		}
+	}
+	if e := s.Etat(); e.Traites != 2 || e.Neufs != 0 || e.Autres != 1 {
+		t.Errorf("%+v", e)
+	}
+	// Place pleine, ou refus du serveur : rien ne part, et c'est dit.
+	remplir()
+	f.validite, f.refuses = "2", map[int]bool{-3: true}
+	if err := s.Tour(ctx, essaiT); err == nil || restent() != "[3 4 5] []" || !strings.Contains(s.Etat().Erreur, "refuse") {
+		t.Errorf("refus : %s, %v", restent(), err)
+	}
+	remplir()
+	f.validite, f.refuses = "3", nil
+	if err := s.Tour(ctx, essaiT.Add(Garde+72*time.Hour)); err != nil || restent() != "[3 4 5 9] []" {
+		t.Errorf("trop vieux pour être gardés, mais effacés : %s, %v", restent(), err)
+	}
+	r := regler(Reglage{Apres: Effacer})
+	for sans, w := range map[string]string{"uidplus": "un seul message", "ecriture": "que lire"} {
+		f.sans = sans
+		if _, err := s.Essayer(ctx, r, "x", essaiT); err == nil || !strings.Contains(err.Error(), w) {
+			t.Errorf("%s : %v", sans, err)
+		}
+	}
+	f.sans = ""
+
+	// Dix par lecture, toutes les 6 heures ; la date survit à un redémarrage.
+	regler(Reglage{Lot: 10, Cadence: 360})
+	f.messages, f.validite = map[int][]byte{}, "4"
+	for u := 1; u <= 25; u++ {
+		f.messages[u] = []byte("From: a\r\n\r\nbonjour")
+	}
+	lus := func(apres time.Duration, forcer bool) int {
+		f.demandes = nil
+		if err := s.passer(ctx, essaiT.Add(apres), forcer); err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, q := range f.demandes {
+			if strings.Contains(q, "BODY.PEEK") {
+				n++
+			}
+		}
+		return n
+	}
+	if n := lus(0, true); n != 10 {
+		t.Error("par lecture :", n)
+	}
+	s.etat = Etat{} // redémarrage
+	if n := lus(5*time.Hour, false); n != 0 || !s.Etat().Le.Equal(essaiT) {
+		t.Error("trop tôt :", n, s.Etat().Le)
+	}
+	if n := lus(6*time.Hour, false); n != 10 {
+		t.Error("à l'heure :", n)
+	}
+	if n := lus(6*time.Hour+time.Minute, true); n != 5 {
+		t.Error("demandée :", n)
+	}
+	if r := (Reglage{Cadence: 7, Lot: 9999}); r.Minutes() != 60 || r.ParLecture() != LotMax {
+		t.Error("valeurs fausses :", r.Minutes(), r.ParLecture())
+	}
+}
+
+func TestBoite(t *testing.T) {
+	const mdp = `m"dp\é`
+	x := exemple(t, "dmarc.xml")
+	domaines, errDomaines := []string{}, error(nil)
+	f := &fauxIMAP{validite: "7", mdp: mdp, messages: map[int][]byte{3: courrier(gz(x)), 4: []byte("From: a\r\n\r\nbonjour"), 9: courrier(gz(exemple(t, "tls.json")))}}
+	s, ctx := bancIMAP(t, f), t.Context()
+	s.Domaines = func(context.Context) ([]string, error) { return domaines, errDomaines }
 	r := Reglage{Hote: "example.com", Port: 993, Compte: "rapports@example.org", Dossier: "INBOX"}
 	if _, err := s.Essayer(ctx, r, "faux", essaiT); err == nil || !strings.Contains(err.Error(), "mot de passe refusé") {
 		t.Error("faux mot de passe :", err)
@@ -304,6 +438,7 @@ func TestBoite(t *testing.T) {
 	if n, err := s.Essayer(ctx, r, mdp, essaiT); n != 3 || err != nil {
 		t.Fatal(n, err)
 	}
+	var err error
 	if r.Mdp, err = secrets.Chiffrer(s.Cle, UsageMdp, mdp); err != nil {
 		t.Fatal(err)
 	}

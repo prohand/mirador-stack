@@ -72,6 +72,9 @@ func TestPageFonctions(t *testing.T) {
 		}
 	}
 
+	// Rien de réglé : interrupteur grisé et bouton vers la page (SPEC § 416.5).
+	pageContient(t, corps, []string{`name="statut" value="1" disabled`, `<a class="bouton secondaire petit" href="/settings/status-page">Régler d'abord</a>`}, []string{`name="vu_statut"`, `name="vu_sso"`})
+
 	csrf := b.csrf(cl, cheminFonctions)
 	// Envoi incomplet (sans « action ») : refusé, rien n'est coupé.
 	if code, _, _ := b.post(cl, cheminFonctions, url.Values{"csrf": {csrf}}); code != http.StatusBadRequest {

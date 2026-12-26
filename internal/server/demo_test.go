@@ -754,6 +754,35 @@ func TestDemoInterface(t *testing.T) {
 	}
 	_ = s.met.Ecrire(ctx, sondesDemo)
 	aProlonger = append(aProlonger, sondesDemo...)
+	// Santé de mirador (SPEC § 416) : l'heure passée du serveur, pour voir tout
+	// de suite les lignes qui ont beaucoup de chiffres, comme en vrai.
+	const mioDemo = 1 << 20
+	var santeDemo []stockage.Serie
+	for _, x := range []struct {
+		nom, partie string
+		depart, pas float64 // pas : par point de 30 s
+	}{
+		{"mirador_serveur_cpu_secondes_total", "", 0, 1.1}, {"mirador_serveur_cpu_gc_secondes_total", "", 0, 0.3},
+		{"mirador_serveur_temps_secondes_total", "mesures", 0, 0.4}, {"mirador_serveur_temps_secondes_total", "logs", 0, 0.1},
+		{"mirador_serveur_temps_secondes_total", "alertes", 0, 0.2}, {"mirador_serveur_temps_secondes_total", "interface", 0, 0.1},
+		{"mirador_serveur_temps_secondes_total", "fond", 0, 0.05},
+		{"mirador_go_tas_vivant_octets", "", 90 * mioDemo, 0}, {"mirador_go_tas_objectif_octets", "", 150 * mioDemo, 0},
+		{"mirador_go_plafond_octets", "", 230 * mioDemo, 0}, {"mirador_go_limite_conteneur_octets", "", 512 * mioDemo, 0},
+		{"mirador_go_gogc_pourcent", "", 100, 0}, {"mirador_go_nettoyages_total", "", 0, 2},
+		{"mirador_go_alloue_octets_total", "", 0, 60 * mioDemo},
+	} {
+		sr := stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: x.nom}, {Nom: "instance", Valeur: "mirador-server"}, {Nom: "job", Valeur: "mirador"}}}
+		if x.partie != "" {
+			sr.Labels = append(sr.Labels, stockage.Label{Nom: "partie", Valeur: x.partie})
+		}
+		for k := 120; k > 0; k-- {
+			sr.Points = append(sr.Points, stockage.Point{T: now.Add(time.Duration(-k) * 30 * time.Second).UnixMilli(), V: x.depart + x.pas*float64(120-k)})
+		}
+		santeDemo = append(santeDemo, sr)
+	}
+	if err := s.met.Ecrire(ctx, santeDemo); err != nil {
+		t.Logf("santé de mirador, heure passée : %v", err)
+	}
 	// Barre des 24 h (SPEC § 339) : un point toutes les 10 min, avec une
 	// coupure de deux heures et une heure un peu touchée ; et des étiquettes.
 	var passe []stockage.Serie

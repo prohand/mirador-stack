@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"mirador-stack/internal/server/auth"
@@ -108,6 +109,24 @@ func entreeParCle(cle string) (entreeMenu, bool) {
 	return entreeMenu{}, false
 }
 
+// parentDe : l'entrée dont dépend une sous-entrée (celle qui la précède dans
+// l'ordre par défaut) ; vide pour une entrée.
+func parentDe(cle string) string {
+	entree := ""
+	for _, e := range entreesMenu {
+		if e.Cle == cle {
+			if e.Sous {
+				return entree
+			}
+			return ""
+		}
+		if !e.Sous {
+			entree = e.Cle
+		}
+	}
+	return ""
+}
+
 // prefMode : menu d'un mode (ordinateur ou téléphone).
 type prefMode struct {
 	Ordre  []string `json:"ordre,omitempty"`  // clés dans l'ordre voulu (les absentes suivent, ordre par défaut)
@@ -131,23 +150,35 @@ func lirePrefMenu(s string) prefMenu {
 	return p
 }
 
-// rangs : rang de chaque clé (ordre voulu, puis les autres dans l'ordre par défaut).
+// rangs : rang de chaque clé (ordre voulu, puis les autres dans l'ordre par
+// défaut). Une sous-entrée absente de l'ordre gardé (page arrivée après) se
+// range sous son entrée, pas à la fin : « Domaines » se retrouvait sous
+// « Sauvegardes » au lieu de « Sondes » (SPEC § 416).
 func (m prefMode) rangs() map[string]int {
-	r := map[string]int{}
-	n := 0
+	var liste []string
 	for _, c := range m.Ordre {
-		if _, ok := entreeParCle(c); ok {
-			if _, deja := r[c]; !deja {
-				r[c] = n
-				n++
-			}
+		if _, ok := entreeParCle(c); ok && !slices.Contains(liste, c) {
+			liste = append(liste, c)
 		}
 	}
 	for _, e := range entreesMenu {
-		if _, deja := r[e.Cle]; !deja {
-			r[e.Cle] = n
-			n++
+		if slices.Contains(liste, e.Cle) {
+			continue
 		}
+		ou := len(liste)
+		if e.Sous {
+			// L'entrée est déjà dans la liste (gardée, ou ajoutée juste avant).
+			entree := parentDe(e.Cle)
+			ou = slices.Index(liste, entree) + 1
+			for ou < len(liste) && parentDe(liste[ou]) == entree {
+				ou++ // après ses autres sous-entrées
+			}
+		}
+		liste = slices.Insert(liste, ou, e.Cle)
+	}
+	r := make(map[string]int, len(liste))
+	for i, c := range liste {
+		r[c] = i
 	}
 	return r
 }
@@ -191,7 +222,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		for _, e := range dansGroupe {
 			cl := fmtOrdre(g*30+1+po[e.Cle], g*30+1+pt[e.Cle]) + gc
 			if e.Sous {
-				cl += " sous-entree"
+				cl += " sous-entree sous-" + parentDe(e.Cle) // le repli de Machines ne cache que les siennes
 			}
 			if !e.Fixe && pref.Ordi.cache(e.Cle) {
 				cl += " cache-o"

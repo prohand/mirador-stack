@@ -69,6 +69,9 @@ type Resultat struct {
 	Complet int64 `json:"complet,omitempty"`
 	// Muet : premier essai sans aucune réponse, à confirmer.
 	Muet int64 `json:"muet,omitempty"`
+	// Silence : dernier essai complet sans la moindre réponse, même un refus :
+	// tout est filtré, ou les essais n'arrivent pas (SPEC § 416).
+	Silence bool `json:"silence,omitempty"`
 	// Essayes : ports du dernier essai complet. Un port ajouté à la liste par
 	// une nouvelle version de mirador n'est pas « nouveau » pour autant.
 	Essayes []int `json:"essayes,omitempty"`
@@ -303,7 +306,7 @@ func (s *Suivi) examiner(ctx context.Context, adresse string, ports []int, avant
 			Apparu: avant.Fait() && (slices.Contains(avant.Essayes, p) || !slices.Contains(portsConnus, p))})
 	}
 	slices.SortFunc(r.Ports, func(x, y Port) int { return x.Port - y.Port })
-	r.Complet, r.Essayes = t.Unix(), ports
+	r.Complet, r.Essayes, r.Silence = t.Unix(), ports, !repond
 	return r
 }
 
