@@ -81,9 +81,11 @@ func TestGardeFousLiens(t *testing.T) {
 	for _, attendu := range []string{
 		`dossier_sans_lien "$VARLIB"`,
 		`dossier_sans_lien "$BIN_DIR"`,
-		`runuser -u "$UTILISATEUR" -- sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR"`,
-		`runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-collector" -verifier`,
-		`runuser -u "$UTILISATEUR" -- head -c 4096 -- "$1"`,
+		// Commandes sous l'identité du service, sans le terminal de root (SPEC § 435).
+		`sous_compte() { setsid -w runuser -u "$UTILISATEUR" -- "$@"; }`,
+		`sous_compte sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR"`,
+		`sous_compte "$ESSAI/mirador-collector" -verifier`,
+		`sous_compte head -c 4096 -- "$1"`,
 		`AUTH=$(secret_collecteur "$VARLIB/token")`,
 		`"$BIN_PROC" -version`,
 		`EN_PLACE=$(plus_recente "$EN_PLACE" "$LIEN_COLL")`,
@@ -108,7 +110,7 @@ func TestGardeFousLiens(t *testing.T) {
 				t.Errorf("tournure dangereuse (%s) : %s", re, strings.TrimSpace(l))
 			}
 		}
-		if strings.Contains(l, "readlink") && !strings.Contains(l, `runuser -u "$UTILISATEUR"`) {
+		if strings.Contains(l, "readlink") && !strings.Contains(l, "sous_compte readlink ") {
 			t.Errorf("readlink lancé par root : %s", strings.TrimSpace(l))
 		}
 	}

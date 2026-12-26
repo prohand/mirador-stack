@@ -97,9 +97,9 @@ m() { printf '%s' "$1"; }
 die() { echo "ERREUR : $1"; exit 1; }
 info() { echo "==> $1"; }
 chown() { :; }
-runuser() {
-  if grep -q '^MIRADOR_CLE_FUTURE=' "$7"; then echo 'ligne 9 : clé inconnue "MIRADOR_CLE_FUTURE"'; return 1; fi
-  if grep -q '^MIRADOR_REFUS=' "$7"; then echo 'refus'; return 1; fi
+sous_compte() {
+  if grep -q '^MIRADOR_CLE_FUTURE=' "$4"; then echo 'ligne 9 : clé inconnue "MIRADOR_CLE_FUTURE"'; return 1; fi
+  if grep -q '^MIRADOR_REFUS=' "$4"; then echo 'refus'; return 1; fi
 }
 ` + s[i:j] + s[k:l]
 		sortie, err := exec.Command("bash", "-c", code, "test", d).CombinedOutput() // #nosec G204 -- code du dépôt
