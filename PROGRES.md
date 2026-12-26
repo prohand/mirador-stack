@@ -4873,11 +4873,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : piège de 100 Ko dans la boîte des rapports : 47 Mo passagers au lieu de 3,5 Go ; base des rapports
   bornée à 200 Mo.
 
-## Revue de bugs de toute la stack (SPEC § 384 à 390) **[À valider]**
+## Revue de bugs de toute la stack (SPEC § 384 à 390) **[Validé le 26/12]**
 
 - **Demande du 25/12** : chercher les bugs partout (serveur, interface, agent, collecteur), les montrer, puis tout corriger.
 - **99 points corrigés** (10 hauts, 42 moyens, 47 bas), avec leurs tests ; deux questions tranchées : audit masqué pour
   un compte « lecture », PC éteint chaque nuit enfin signalé pour ses mises à jour de sécurité.
+- **Publié** : version 0.35.1, le 26/12 (PR #237).
 - **À mettre à jour** : serveur, agents (Linux, Windows, FreeBSD) et collecteurs.
 - **À faire après la mise à jour** :
   - VPS : relancer une fois `installer-maj-serveur.sh` (reprise après une coupure) ;

@@ -23522,7 +23522,7 @@ Deux relectures indépendantes des § 378 à 381, avant publication. Tout ce qui
   `TestEnvoisStalwart`, `TestPicGardeCourte`, `TestServeurLent`, `TestPieges`, `TestRapportsMalFaits`, `TestPlein`,
   `TestBoite`, `TestFauxChangements`, `TestReglesFaibles`, `TestDatesMail`.
 
-## 384. Revue de bugs du 25/12 : toute la stack (demande du 25/12) **[À valider]**
+## 384. Revue de bugs du 25/12 : toute la stack (demande du 25/12) **[Validé le 26/12]**
 
 Demande : chercher les bugs dans tout mirador (serveur, interface, agent, collecteur), les montrer, puis tout corriger.
 99 points trouvés (10 hauts, 42 moyens, 47 bas) et deux questions tranchées. Tout est corrigé. Les numéros (« n° ») sont
@@ -23539,7 +23539,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - le bloc Paquets parle toujours d'`apt`, même sur une machine `dnf` ;
   - l'alerte « certificat syslog bientôt expiré » (14 jours) sonne sans arrêt avec un certificat de moins de 14 jours.
 
-## 385. Alertes et notifications (n° 2, 5, 11 à 17, 63 à 65) **[À valider]**
+## 385. Alertes et notifications (n° 2, 5, 11 à 17, 63 à 65) **[Validé le 26/12]**
 
 - **Silence** : il reprend toutes les étiquettes qui disent de quoi parle l'alerte (sonde, tâche, boîte…). Avant, un
   silence sur une sonde taisait toutes les sondes. Une adresse avec un secret n'y est jamais écrite telle quelle.
@@ -23558,7 +23558,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : quelques nombres par message en attente (500 au plus) ; rien sur le disque.
 - **Menaces** : un canal qui refuse exprès ne peut ni bloquer la file, ni faire effacer des messages pendant une panne.
 
-## 386. Agent et collecteur (n° 3, 7, 9, 19, 20, 27 à 32, 53 à 57) **[À valider]**
+## 386. Agent et collecteur (n° 3, 7, 9, 19, 20, 27 à 32, 53 à 57) **[Validé le 26/12]**
 
 - **Partage réseau mort** : chaque check de fichier a son délai ; les autres continuent. Un vieux résultat n'est plus
   renvoyé comme neuf.
@@ -23573,7 +23573,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   gardée. Un vieux switch reste en échec exprès, mais son certificat est lu.
 - **Coût** : rien de notable, voir `PROGRES.md`. **Menaces** : inchangées ; un partage mort bloque un travail au plus par check.
 
-## 387. Scripts et mises à jour (n° 4, 6, 8, 23 à 26, 33, 34, 58 à 62) **[À valider]**
+## 387. Scripts et mises à jour (n° 4, 6, 8, 23 à 26, 33, 34, 58 à 62) **[Validé le 26/12]**
 
 - **Relancer un script garde les réglages** `MIRADOR_…` posés à la main par root (Linux, FreeBSD, Windows, MSI). Pour
   changer d'avis : `--avec-logs`, `--avec-metriques`, `-AvecLogs`, `-AvecMetriques`. Par GPO, enlever
@@ -23586,7 +23586,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Trafic web** : plus de double compte avec Traefik ; plus de coupure au-delà de 60 journaux.
 - **Menaces** : garder un réglage posé par root va dans le sens de la sécurité (un refus local reste un refus).
 
-## 388. Serveur (n° 1, 10, 18, 35 à 38, 66 à 72) **[À valider]**
+## 388. Serveur (n° 1, 10, 18, 35 à 38, 66 à 72) **[Validé le 26/12]**
 
 - **Renommer ou supprimer une machine** : ses relevés par un collecteur, « C'est voulu », son pare-feu, ses dépendances
   et ses déploiements suivent. Équipements déjà cassés : réparés au démarrage, une ligne d'audit le dit.
@@ -23603,7 +23603,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : plus de 4 000 connexions en même temps : les plus vieilles sont oubliées, un essai peut alors compter deux
   fois ; jamais zéro. Le nom choisi par l'inconnu ne peut pas imiter une fermeture.
 
-## 389. Interface (n° 21, 22, 39 à 52, 73 à 99) **[À valider]**
+## 389. Interface (n° 21, 22, 39 à 52, 73 à 99) **[Validé le 26/12]**
 
 - **Actions** : « Acquitter les N » ne touche que ce qui est affiché ; renommer un site garde ses dépendances ; décocher
   un webhook garde son adresse ; copier un modèle garde marges, rythmes et étiquettes, maintenant modifiables.
@@ -23622,7 +23622,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   déplacement.
 - **Menaces** : aucune nouvelle ; pas de script ni de style dans le HTML.
 
-## 390. Audit lu par un compte « lecture » (question du 25/12) **[À valider]**
+## 390. Audit lu par un compte « lecture » (question du 25/12) **[Validé le 26/12]**
 
 - **Avant** : l'audit montrait à tous des boîtes mail, des adresses IP et des comptes venus de pages réservées aux
   administrateurs.
