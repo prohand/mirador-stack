@@ -23926,3 +23926,48 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
     toujours après la durée d'inactivité réglée.
 - **Tests** : `TestAnalyses`, `TestActivite`, `TestControlesStalwart`, `TestRegarder`, `FuzzAnalyse`, `TestPageMail`,
   `TestReglesMailTraduites`, `TestListeMailSansProlonger`.
+
+## 413. Pages en pleine largeur ; messagerie : affichage, « spam » dans la liste, suite inconnue, DNSSEC (captures du 26/12) **[À valider]**
+
+- **Toute la largeur, sur toutes les pages** : elles s'arrêtaient à 1400 px (Messages : 1800), d'où deux bandes vides sur un
+  écran de 1920, et un saut de 70 à 140 px d'un onglet de Messagerie à l'autre. Limite portée à 2400 px. Les champs des
+  réglages, eux, s'arrêtent à 920 px.
+- **État** : « Domaines » et « Chiffrement à l'arrivée » côte à côte dès que la place le permet.
+- **Sans aides** : la place des aides masquées reste vide sous les tableaux ; retirée, sur toutes les pages. Les volets qui
+  ne contiennent qu'une aide (page Domaines) sont masqués aussi : ils s'ouvraient sur rien.
+- **Liste** : étiquette « spam » ou « virus » à côté de « refusé » et « reçu » ; score au-dessus ; adresse de l'expéditeur
+  sur toute la ligne.
+- **Message** : « De » et « À » cliquables, pour voir les autres messages de cette adresse sur 7 jours.
+- **« En cours » trop longtemps** : mailcow garde plus d'analyses que de lignes de Postfix. À la première lecture, les plus
+  vieux mails ont un score, mais plus de suite : ils restaient « en cours » pour toujours. Après une heure sans nouvelle :
+  « suite inconnue », en gris dans le graphique. Une ligne en retard remet l'état juste.
+- **DNSSEC « pas de réponse du DNS »** : systemd-resolved réglé sur `DNSSEC=no` refuse ces questions sans les transmettre
+  (vérifié avec la version 255 : DANE passe, DNSSEC non). mirador demande alors aux serveurs DNS que systemd-resolved
+  utilise lui-même (`/run/systemd/resolve/resolv.conf`).
+- **Limites** : si mirador est dans un conteneur, ce fichier n'y est pas ; cause supposée d'après la capture, à confirmer.
+- **Coût** : un petit index sur les seuls messages « en cours » ; une question DNS de plus par domaine et par jour, seulement
+  si la première échoue.
+- **Menaces** : aucun nouveau serveur contacté, ce sont ceux de la machine ; adresses des liens encodées ; rien de nouveau
+  n'est écrit ni gardé.
+- **Tests** : `TestSansNouvelle`, `TestServeursDNS`, `TestPageMail`, `TestReglesMailTraduites`.
+
+## 414. Santé de mirador : services de décembre (demande du 26/12) **[À valider]**
+
+- **Constat** : huit services ajoutés depuis le § 335 n'avaient pas de ligne ; en panne, ils ne se voyaient que sur leur
+  propre page.
+- **Lignes ajoutées, carte Serveur** : messagerie (mailcow, Stalwart), rapports DMARC et TLS, tunnels Pangolin, DNS des
+  domaines et listes noires, ports vus d'Internet, certificats publics, images Docker, adresses malveillantes.
+- **À regarder**, seulement si cela dure :
+  - messagerie et Pangolin : un serveur ne répond plus depuis 15 min (ou jamais depuis le démarrage) ;
+  - boîte des rapports : dernier relevé (un par heure) en échec, ou base pleine ;
+  - vérifications d'une fois par jour : plus rien de lu depuis 48 h ; toutes les listes noires muettes.
+- Ce que ces services trouvent (tunnel coupé, port ouvert…) reste sur leur page et dans leurs alertes : ici, on dit
+  seulement si le service marche. Une image construite chez vous n'est pas une panne.
+- **Corrigé** : « données » du serveur et la page Conservation ne comptaient que `mail.db` ; toutes les bases de la
+  messagerie (`mail-*.db`, une par serveur, et les rapports) le sont maintenant.
+- **Écran large (1600 px et plus)** : deux colonnes ; page de 3284 px à 2363 px de haut à 1920.
+- **Coût** : à l'ouverture et toutes les 2 min, six petites lectures en base et une du dossier des données ; page servie
+  en 7 ms (médiane de 20, démonstration). Rien de plus en mémoire ni sur le disque.
+- **Menaces** : lecture seule, aucune demande dehors. Les messages d'erreur sont ceux déjà montrés par chaque page, jamais
+  une clé ni un mot de passe.
+- **Tests** : `TestSanteServicesRecents`, `TestLecturesServeurs`, `TestTailleBase`.

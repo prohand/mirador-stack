@@ -183,6 +183,8 @@ section de cette page.
   `always_add_missing_headers = yes` dans `data/conf/postfix/extra.cf`, puis redémarrer Postfix.
 - **Un message, quatre onglets** : Résumé (ce qui s'est passé, dans l'ordre), Journal, Antispam (chaque règle, ce
   qu'elle a compté et pourquoi), Sécurité (SPF, DKIM, DMARC, pays, listes noires, essais ratés depuis cette adresse).
+- **« Suite inconnue »** : passé par l'antispam, puis plus rien depuis une heure. Le plus souvent, un mail d'avant la
+  première lecture : mailcow n'avait déjà plus ses lignes de journal.
 - **La liste se met à jour seule** toutes les 15 secondes. Un mail de mailcow apparaît en 30 secondes au plus quand la
   page est ouverte ; mirador lit une fois par minute le reste du temps.
 - **Gardé** : adresses, sujet (mailcow, facultatif), taille, score, réponses ; 7 jours, 30 au plus. Lignes de

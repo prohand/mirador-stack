@@ -30,7 +30,11 @@ func mailDemo(t *testing.T, s *Serveur) {
 	r := rand.New(rand.NewPCG(3, 75))
 	type m = map[string]any
 	var postfix, rspamd, file, quarantaine, dovecot []m
+	perdu := false // lignes que mailcow n'avait plus (SPEC § 413)
 	ligne := func(q int64, f string, a ...any) {
+		if perdu {
+			return
+		}
 		postfix = append(postfix, m{"time": q, "program": "postfix/" + programme(f), "priority": "info", "message": fmt.Sprintf(f, a...)})
 	}
 	dossiers := []string{"INBOX", "INBOX/Travail", "INBOX/Factures", "INBOX"}
@@ -39,6 +43,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 	sujets := []string{"Compte rendu de la réunion de jeudi", "Votre facture de décembre", "Re: devis pour le nouveau serveur", "Confirmation de commande", "Photos des vacances"}
 	pubs := []string{"Vous avez gagné un téléphone", "Votre colis est bloqué, payez 1,99 €", "Dernier rappel avant fermeture de votre compte"}
 	for i := range 420 {
+		perdu = i >= 365 && i < 378
 		q := now - int64(7*24*3600) + int64(i)*1430 + int64(r.IntN(900))
 		qid, id := fmt.Sprintf("4%05XC%03X", r.IntN(1<<20), i), fmt.Sprintf("%d.%d@example.com", q, i)
 		de, vers, compte, sujet, action, score, ip := dehors[r.IntN(4)], boites[r.IntN(4)], "", sujets[r.IntN(5)], "no action", r.Float64()*4-1, fmt.Sprintf("198.51.100.%d", 10+r.IntN(30))
@@ -98,6 +103,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 		}
 		ligne(q+2, "%s: removed", qid)
 	}
+	perdu = false
 	for i := range 90 {
 		ligne(now-86400+int64(i)*900, "NOQUEUE: reject: RCPT from unknown[203.0.113.%d]: 554 5.7.1 <x@example.org>: Recipient address rejected: Access denied; from=<a@spam.example> to=<x@example.org> proto=ESMTP helo=<x>", 160+r.IntN(6))
 	}

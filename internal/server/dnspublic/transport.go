@@ -301,7 +301,7 @@ func QuestionSysteme(ctx context.Context, nom string, genre dnsmessage.Type) ([]
 	ctx, fin := context.WithTimeout(ctx, delaiDNS)
 	defer fin()
 	err := errors.New("aucun serveur DNS")
-	for _, srv := range serveursDNS() {
+	for _, srv := range serveursDNS("/etc/resolv.conf", "/run/systemd/resolve/resolv.conf") {
 		var l [][]byte
 		if l, err = demander(ctx, srv, nom, genre); err == nil {
 			return l, nil
@@ -310,11 +310,20 @@ func QuestionSysteme(ctx context.Context, nom string, genre dnsmessage.Type) ([]
 	return nil, err
 }
 
-func serveursDNS() (l []string) {
-	b, _ := os.ReadFile("/etc/resolv.conf")
-	for _, x := range strings.Split(string(b), "\n") {
-		if f := strings.Fields(x); len(f) > 1 && f[0] == "nameserver" && len(l) < 3 {
-			l = append(l, net.JoinHostPort(f[1], "53"))
+// serveursDNS : ceux du système, puis ceux que systemd-resolved utilise
+// lui-même. Réglé sur « DNSSEC=no » (Ubuntu, Debian), il refuse les questions
+// DNSSEC sans les transmettre : il faut les poser derrière lui (SPEC § 413).
+func serveursDNS(fichiers ...string) (l []string) {
+	for _, f := range fichiers {
+		b, _ := os.ReadFile(f) // #nosec G304 -- deux chemins écrits dans le code
+		n := 0
+		for _, x := range strings.Split(string(b), "\n") {
+			if f := strings.Fields(x); len(f) > 1 && f[0] == "nameserver" && n < 3 {
+				n++
+				if srv := net.JoinHostPort(f[1], "53"); !slices.Contains(l, srv) {
+					l = append(l, srv)
+				}
+			}
 		}
 	}
 	return l

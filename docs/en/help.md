@@ -181,6 +181,8 @@ this page.
   `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
 - **One message, four tabs**: Overview (what happened, in order), Logs, Antispam (each rule, what it counted and
   why), Security (SPF, DKIM, DMARC, country, blocklists, failed passwords from this address).
+- **"Outcome unknown"**: went through the antispam, then nothing for an hour. Usually a message older than the first
+  read: mailcow no longer had its log lines.
 - **The list updates by itself** every 15 seconds. A mailcow message shows up within 30 seconds while the page is
   open; mirador reads once a minute the rest of the time.
 - **Kept**: addresses, subject (mailcow, optional), size, score, replies; 7 days, 30 at most. Log lines and

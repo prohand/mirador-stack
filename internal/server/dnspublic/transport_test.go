@@ -10,6 +10,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -323,5 +325,22 @@ func TestServeursDNSChanges(t *testing.T) {
 	}
 	if len(r.Changements) != 1 || r.Changements[0].Quoi != "NS" || r.Changements[0].Avant != "ns1.exemple.net, ns2.exemple.net" || r.Changements[0].Apres != "ns1.voleur.example" {
 		t.Fatalf("changement : %+v", r.Changements)
+	}
+}
+
+// systemd-resolved refuse les questions DNSSEC : on demande derrière lui.
+func TestServeursDNS(t *testing.T) {
+	d := t.TempDir()
+	a, b := filepath.Join(d, "a"), filepath.Join(d, "b")
+	for f, x := range map[string]string{a: "# local\nnameserver 127.0.0.53\noptions edns0\n", b: "nameserver 192.0.2.1\nnameserver 2001:db8::1\nnameserver 127.0.0.53\nnameserver 192.0.2.9\nsearch .\n"} {
+		if err := os.WriteFile(f, []byte(x), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l := strings.Join(serveursDNS(a, b), " "); l != "127.0.0.53:53 192.0.2.1:53 [2001:db8::1]:53" {
+		t.Error(l)
+	}
+	if l := serveursDNS(a, filepath.Join(d, "absent")); len(l) != 1 {
+		t.Error(l)
 	}
 }

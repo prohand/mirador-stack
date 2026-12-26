@@ -1,4 +1,9 @@
 {
+  "suite inconnue": "outcome unknown",
+  "Suite inconnue": "Outcome unknown",
+  "Le journal du serveur ne dit rien de plus : ce mail date sans doute d'avant la première lecture de mirador.": "The server log says nothing more: this message is probably older than mirador's first read.",
+  "%d sans suite connue": "%d with no known outcome",
+  "Voir les messages de cette adresse": "See this address's messages",
   "Antispam : score %s": "Antispam: score %s",
   "Antispam : score %s, refus à partir de %s": "Antispam: score %s, refused from %s",
   "refus à partir de %s": "refused from %s",

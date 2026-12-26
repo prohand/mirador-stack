@@ -116,7 +116,7 @@ pre { background: var(--entete-table); border: 1px solid var(--bord); padding: .
 .sortir button { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 8px; border: 0; background: transparent; color: var(--menu-pale); display: inline-flex; align-items: center; justify-content: center; }
 .sortir button:hover { color: #F87171; background: var(--menu-actif); filter: none; }
 .contenu { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-main { width: 100%; max-width: 1400px; margin: 0 auto; padding: 28px 36px; }
+main { width: 100%; max-width: 2400px; margin: 0 auto; padding: 28px 36px; }   /* toute la place de l'écran (SPEC § 413) */
 .pied { text-align: center; color: var(--pale); font-size: .8rem; padding: 1rem; margin-top: auto; }
 
 /* Menu replié : icônes seules (nom au survol, attribut title). */
@@ -638,7 +638,9 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 /* --- Aides (SPEC § 26) : bouton « Avec aides / Sans aides » du menu ------- */
 /* « Sans aides » masque les aides (class="aide") ; les avertissements
    (sans cette classe) restent affichés. */
-.sans-aides .aide { display: none !important; }
+.sans-aides :is(.aide, .aide-repliee) { display: none !important; }
+/* Aide masquée sous un tableau : sa place aussi (le tableau finit la carte). */
+@media (min-width: 641px) { .sans-aides .carte > :is(.defile, table):not(:last-child):not(:has(~ :not(.aide, .aide-repliee))) { margin-bottom: -18px; } }
 .aide-plus { margin-left: 6px; white-space: nowrap; }
 .bascule-aides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 10px 0 0; padding: 3px; border-radius: 10px; background: var(--menu-champ); }
 .bascule-aides button { min-height: 30px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--menu-pale); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -2258,6 +2260,7 @@ form.pile.large#form-notif { max-width: none; }
 
 /* Sauvegardes (retour du 21/11, maquette validée). */
 form.pile.large.form-large, form.form-large { max-width: none; }
+:is(#form-notif, form.form-large) label > :is(input:not([type=checkbox], [type=radio]), select, textarea) { max-width: 920px; }   /* page large, champs lisibles */
 .sauv-plan { align-items: flex-end; }
 /* Sauvegardes simplifiée (SPEC § 263) : planification sur une ligne ;
    page /backups en 4 tuiles et onglets ; « détectées » en bandeau repliable ;
@@ -2589,7 +2592,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 /* Santé de mirador (SPEC § 121) : une carte par lieu, une ligne par service. */
 .carte-sante { padding: 16px 18px; }
 .entete-sante { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.entete-sante h2 { margin: 0; font-size: 16px; flex: 1; min-width: 0; }
+.entete-sante h2 { margin: 0; font-size: 16px; flex: 1; min-width: min(200px, 70%); }
 .entete-sante .puce, .liste-sante .puce { width: 30px; height: 30px; border-radius: 8px; flex: none; }
 .entete-sante .puce .icone, .liste-sante .puce .icone { width: 16px; height: 16px; }
 .liste-sante { display: flex; flex-direction: column; border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
@@ -2599,6 +2602,12 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .liste-sante .l.attention { box-shadow: inset 3px 0 0 var(--attention-trait); }
 .liste-sante .l.eteint { color: var(--doux); } .liste-sante .l.eteint .puce { opacity: .6; }
 .liste-sante .l[data-onglet-cache] { display: none; }
+/* Grand écran : deux colonnes, traits par le contour (un nombre impair laisse une case vide, sans fond). */
+@media (min-width: 1600px) {
+  .liste-sante { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; }
+  .liste-sante .l { border: 0; outline: 1px solid var(--bord); }
+  .liste-sante > .eteints-sante, .liste-sante > .l:only-child { grid-column: 1 / -1; }
+}
 .liste-sante .e { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .liste-sante .e b { font-size: 14.5px; }
 .liste-sante .e code { font-size: 12.5px; }
@@ -6184,7 +6193,7 @@ form:has(> .alog-champs) { max-width: none; }
 @media (min-width: 641px) and (max-width: 767px) { .table-dispo .budget { display: none; } main .table-dispo .barres-jours:not(.serrees) i { width: 2px; } } /* le tableau tient dans la page */
 
 /* --- Messagerie (SPEC § 375) ------------------------------------------------------------- */
-.mail-histo { cursor: default; }
+.mail-histo { cursor: default; } .mail-histo .h-inconnu { fill: var(--pale); }
 @media print { /* couleurs de jour, même imprimé la nuit */
   :root:root:root:root .logs-histo .h-autre { fill: #AFC4F7; }
   :root:root:root:root .texte-ok { color: var(--ok); }
@@ -6196,6 +6205,7 @@ form:has(> .alog-champs) { max-width: none; }
 .mail-fiche { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0 0 12px; }
 .mail-fiche dt { color: var(--pale); }
 .mail-fiche dd { margin: 0; overflow-wrap: anywhere; }
+.mail-qui { color: var(--texte); font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; } .mail-qui:hover { text-decoration-style: solid; }
 @media (min-width: 1200px) { .tableau-mail .mail-sujet { max-width: 420px; } }
 
 /* Filtres, liste, message (trois colonnes dès 1200 px, une seule en dessous). */
@@ -6217,7 +6227,8 @@ form:has(> .alog-champs) { max-width: none; }
 :is(#reglages, #actions, #boite-rapports, #bannis) > details { margin: 14px 0; } :is(#reglages, #actions, #boite-rapports, #bannis) > details > summary { font-weight: 600; }
 #bannis > form.ligne { margin: 14px 0; }
 .mail-dates > summary { padding: 6px 10px; font-size: 13.5px; } .mail-dates form { display: grid; gap: 4px; padding: 4px 10px; } .mail-dates form > :is(input, button) { width: 100%; box-sizing: border-box; } .mail-dates form > button { margin-top: 6px; }
-main:has(> .mail-colonnes) { max-width: 1800px; }
+.mail-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 660px), 1fr)); gap: 16px; align-items: start; margin-bottom: 16px; }
+.mail-duo > .carte { margin: 0; min-width: 0; }
 .mail-colonnes { display: grid; grid-template-columns: 178px minmax(300px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .mail-colonnes > * { min-width: 0; margin: 0; }
 .mail-filtres, .mail-colonnes > .mail-detail { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -6240,14 +6251,15 @@ main:has(> .mail-colonnes) { max-width: 1800px; }
 .mail-recherche input[type="search"] { flex: 1; min-width: 0; width: 100%; }
 .mail-histo .h-autre, :root:root:root:root .mail-histo .h-autre { fill: var(--ok); }
 .mail-lignes { margin: 6px -18px 0; border-top: 1px solid var(--bord-doux); }
-.mail-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 10px 18px 11px 15px; border-left: 3px solid var(--bord); border-bottom: 1px solid var(--bord-doux); color: var(--texte); text-decoration: none; font-size: 13.5px; }
+.mail-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 3px 10px; padding: 10px 18px 11px 15px; border-left: 3px solid var(--bord); border-bottom: 1px solid var(--bord-doux); color: var(--texte); text-decoration: none; font-size: 13.5px; }
 .mail-ligne.ok { border-left-color: var(--ok); } .mail-ligne.attention { border-left-color: var(--attention-trait); } .mail-ligne.erreur { border-left-color: var(--erreur); }
 .mail-ligne:hover { background: var(--survol); }
 .mail-ligne[aria-current] { background: var(--accent-fond); border-left-width: 6px; padding-left: 12px; }
 .mail-ligne > :is(.mail-de, .mail-a, .mail-sujet) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mail-ligne time { justify-self: end; font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; }
-.mail-ligne .mail-a { grid-column: 1 / -1; color: var(--doux); font-size: 13px; }
-.mail-ligne .mail-pastilles { white-space: nowrap; }
+.mail-ligne .mail-a { grid-column: 1 / -1; color: var(--doux); font-size: 13px; } .mail-ligne .mail-a:has(+ .mail-score) { grid-column: span 2; }
+.mail-score { justify-self: end; font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; }
+.mail-ligne .mail-de { grid-column: span 2; } .mail-ligne .mail-pastilles { grid-column: span 2; white-space: nowrap; text-align: right; }   /* l'adresse ne partage sa ligne qu'avec l'heure */
 .mail-compte { overflow-wrap: anywhere; }
 .mail-titre { font-size: 1.35rem; font-weight: 700; line-height: 1.25; margin: 0 0 14px; overflow-wrap: anywhere; }
 .mail-retour { display: none; }

@@ -215,12 +215,29 @@ func (c *Console) cartesConservation(e EtatStockage, cons Conservation, t time.T
 	return cartes, d
 }
 
-// tailleBase : base SQLite du serveur (avec son journal WAL).
+// tailleBase : bases SQLite du serveur (avec leur journal WAL).
 func tailleBase(dossier string) int64 {
-	var n int64
-	for _, f := range []string{"mirador.db", "mirador.db-wal", "flux.db", "flux.db-wal", "flux-sortants.db", "flux-sortants.db-wal", "mail.db", "mail.db-wal"} { // flux.db : SPEC § 135 ; mail.db : § 375
-		if info, err := os.Stat(filepath.Join(dossier, f)); err == nil {
-			n += info.Size()
+	return tailleFichiers(dossier, "mirador.db", "flux.db", "flux-sortants.db") + tailleMail(dossier)
+}
+
+// tailleMail : une base par serveur de messagerie, et celle des rapports DMARC.
+func tailleMail(dossier string) int64 { return tailleFichiers(dossier, "mail-*.db") }
+
+// tailleFichiers : motifs de noms, dans le dossier lui-même.
+func tailleFichiers(dossier string, motifs ...string) (n int64) {
+	l, err := os.ReadDir(dossier)
+	if err != nil {
+		return 0
+	}
+	for _, f := range l {
+		for _, m := range motifs {
+			if ok, _ := filepath.Match(m, strings.TrimSuffix(f.Name(), "-wal")); !ok {
+				continue
+			}
+			if info, err := f.Info(); err == nil && info.Mode().IsRegular() {
+				n += info.Size()
+			}
+			break
 		}
 	}
 	return n

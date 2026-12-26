@@ -92,8 +92,8 @@ func (c *Console) pertesLogs(l *ligneSante, t time.Time) {
 // lignesAutresServices : flux bloqués, liste de blocage, webhooks, IPAM et
 // ce que le serveur va chercher sur Internet.
 func (c *Console) lignesAutresServices(ctx context.Context, t time.Time) []ligneSante {
-	return []ligneSante{c.ligneFluxBloques(), c.ligneListeBlocage(ctx, t), c.ligneWebhooks(ctx, t), c.ligneIpam(ctx, t),
-		c.ligneGeoIP(t), c.ligneFailles(ctx, t), c.ligneDomaines(ctx, t)}
+	return append([]ligneSante{c.ligneFluxBloques(), c.ligneListeBlocage(ctx, t), c.ligneWebhooks(ctx, t), c.ligneIpam(ctx, t),
+		c.ligneGeoIP(t), c.ligneFailles(ctx, t), c.ligneDomaines(ctx, t)}, c.lignesRecentes(ctx, t)...)
 }
 
 func (c *Console) ligneFluxBloques() ligneSante {

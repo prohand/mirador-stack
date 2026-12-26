@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS messages_t ON messages(t, etat, sens, compte);
 CREATE INDEX IF NOT EXISTS messages_qid ON messages(qid) WHERE qid != '';
 CREATE INDEX IF NOT EXISTS messages_msgid ON messages(msgid) WHERE msgid != '';
+CREATE INDEX IF NOT EXISTS messages_encours ON messages(t) WHERE etat = 'encours';
 CREATE TABLE IF NOT EXISTS destinataires (
 	message INTEGER NOT NULL,
 	adresse TEXT    NOT NULL,
@@ -98,10 +99,17 @@ const (
 	Rejete  = "rejete"  // refusé par Rspamd
 	Reporte = "reporte" // « revenez plus tard » (liste grise)
 	EnCours = "encours"
+	// Inconnu : passé par l'antispam, puis plus rien. Le plus souvent, un mail
+	// d'avant la première lecture, dont mailcow n'avait plus les lignes de
+	// Postfix (SPEC § 413).
+	Inconnu = "inconnu"
 )
 
+// sansNouvelle : au-delà, un message « en cours » ne l'est plus.
+const sansNouvelle = time.Hour
+
 // Etats : dans l'ordre des filtres.
-var Etats = []string{Livre, Spam, Attente, Echec, Rejete, Reporte, EnCours}
+var Etats = []string{Livre, Spam, Attente, Echec, Rejete, Reporte, EnCours, Inconnu}
 
 // Sens d'un message.
 const (
@@ -903,6 +911,13 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 		}
 	}
 	return tx.Commit()
+}
+
+// vieillir : « en cours » depuis trop longtemps. Une ligne en retard remet
+// l'état juste (Message.etat).
+func vieillir(ctx context.Context, db *sql.DB, t time.Time) error {
+	_, err := db.ExecContext(ctx, `UPDATE messages SET etat = 'inconnu' WHERE etat = 'encours' AND t < ?`, t.Add(-sansNouvelle).Unix())
+	return err
 }
 
 // purger : au-delà de la durée gardée, et au-delà du nombre.

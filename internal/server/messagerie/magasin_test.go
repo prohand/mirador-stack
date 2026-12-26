@@ -668,3 +668,32 @@ func TestRelecture(t *testing.T) {
 		}
 	})
 }
+
+// « En cours » ne dure pas : au-delà d'une heure sans nouvelle, la suite est
+// inconnue. Une ligne en retard remet l'état juste (SPEC § 413).
+func TestSansNouvelle(t *testing.T) {
+	f, s, regler := banc(t)
+	regler(Reglage{Adresse: "essai", Cle: cleEssai, Jours: 30})
+	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	f.analyse(t0.Unix(), "vieux@b", "x@example.com", "alice@example.org", "no action", 0, "unknown")
+	tour := func(d time.Duration, voulu string) {
+		t.Helper()
+		if err := s.Tour(t.Context(), t0.Add(d), true); err != nil {
+			t.Fatal(err)
+		}
+		if r := resume(t, s, Filtre{}); r != voulu {
+			t.Errorf("après %v : %s", d, r)
+		}
+	}
+	tour(time.Minute, "encours x@example.com>alice@example.org []")
+	tour(59*time.Minute, "encours x@example.com>alice@example.org []")
+	tour(2*time.Hour, "inconnu x@example.com>alice@example.org []")
+	c, err := s.Compter(t.Context(), Filtre{Debut: t0.Add(-time.Hour).Unix()}, []int64{t0.Add(-time.Hour).Unix()}, t0.Add(3*time.Hour).Unix(), 3600)
+	if err != nil || c.Etats[Inconnu] != 1 || c.Tranches[1].Inconnus != 1 || c.Tranches[1].Total() != 1 {
+		t.Errorf("%+v %v", c, err)
+	}
+	f.ligne(t0.Unix(), "AAAA11: client=mx[192.0.2.25]")
+	f.ligne(t0.Unix(), "AAAA11: message-id=<vieux@b>")
+	f.ligne(t0.Unix()+1, "AAAA11: to=<alice@example.org>, relay=dovecot, delay=1, delays=1/0/0/0, dsn=2.0.0, status=sent (ok)")
+	tour(2*time.Hour+time.Minute, "livre x@example.com>alice@example.org sent [AAAA11]")
+}
