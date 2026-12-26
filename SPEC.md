@@ -23927,7 +23927,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestAnalyses`, `TestActivite`, `TestControlesStalwart`, `TestRegarder`, `FuzzAnalyse`, `TestPageMail`,
   `TestReglesMailTraduites`, `TestListeMailSansProlonger`.
 
-## 413. Pages en pleine largeur ; messagerie : affichage, « spam » dans la liste, suite inconnue, DNSSEC (captures du 26/12) **[À valider]**
+## 413. Pages en pleine largeur ; messagerie : affichage, « spam » dans la liste, suite inconnue, DNSSEC (captures du 26/12) **[Validé le 26/12]**
 
 - **Toute la largeur, sur toutes les pages** : elles s'arrêtaient à 1400 px (Messages : 1800), d'où deux bandes vides sur un
   écran de 1920, et un saut de 70 à 140 px d'un onglet de Messagerie à l'autre. Limite portée à 2400 px. Les champs des
@@ -23954,7 +23954,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   jamais une adresse interne, même donnée par le DNS. Adresses des liens encodées ; rien de nouveau n'est écrit ni gardé.
 - **Tests** : `TestSansNouvelle`, `TestServeursDNS`, `TestAuRegistre`, `TestPageMail`, `TestReglesMailTraduites`.
 
-## 414. Santé de mirador : services de décembre (demande du 26/12) **[À valider]**
+## 414. Santé de mirador : services de décembre (demande du 26/12) **[Validé le 26/12]**
 
 - **Constat** : huit services ajoutés depuis le § 335 n'avaient pas de ligne ; en panne, ils ne se voyaient que sur leur
   propre page.

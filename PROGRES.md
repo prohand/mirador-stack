@@ -4982,7 +4982,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   contraste élevé, anglais ; actualisation regardée dans un vrai navigateur.
 - **Pas essayé en vrai** : votre mailcow. Les réponses d'essai suivent le format de Rspamd.
 
-## Pleine largeur, messagerie, Santé de mirador (SPEC § 413 et 414) **[À valider]**
+## Pleine largeur, messagerie, Santé de mirador (SPEC § 413 et 414) **[Validé le 26/12]**
 
 - **Fait** : toutes les pages en pleine largeur, huit services de plus dans « Santé de mirador » (deux colonnes sur grand écran),
   taille des bases de messagerie comptée en entier, plus de vide sous les tableaux sans les aides, étiquette « spam », adresses cliquables,
