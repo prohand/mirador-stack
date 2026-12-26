@@ -397,6 +397,7 @@ func fonctionsFR() template.FuncMap {
 		// un nombre à lire ; printf "%.1f" reste pour les places dans un dessin.
 		"decimale":      func(v float64) string { return virgule(fmt.Sprintf("%.1f", v)) },
 		"decimaleSigne": func(v float64) string { return virgule(fmt.Sprintf("%+.1f", v)) },
+		"score":         func(v float64) string { return virgule(fmt.Sprintf("%+.2f", v)) },
 		"egal":          func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
 		"sub":           func(a, b int) int { return a - b },
 		"add":           func(a, b int) int { return a + b },

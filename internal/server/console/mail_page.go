@@ -205,6 +205,9 @@ type donneesMail struct {
 	Domaines  []domaineMail
 	Changes   []changementDNS // du DNS de ces domaines, 30 jours
 
+	X        detailMail // onglets du message ouvert
+	Fragment bool       // la liste seule, redemandée par la page
+
 	P protectionMail
 	B boitesMail
 	G reglagesMail
@@ -480,6 +483,7 @@ func datesMail(du, au string, t time.Time) (debut, fin int64, ok bool) {
 func (c *Console) messagesMail(q *req, d *donneesMail) error {
 	ctx := q.r.Context()
 	f, debuts, fin := c.filtreMail(q, d)
+	d.suivi.Regarder(q.t)
 	debut, pas := f.Debut, max(1, (fin-f.Debut+histoBarres-1)/histoBarres)
 	l, encore, err := d.suivi.Lister(ctx, f)
 	if err != nil {
@@ -580,6 +584,9 @@ func (c *Console) unMessage(q *req, d *donneesMail, id int64) (bool, error) {
 		if !slices.Contains(d.Familles, famille) {
 			d.Familles = append(d.Familles, famille)
 		}
+	}
+	if err := c.detailDe(q, d, m, lignes); err != nil {
+		return false, err
 	}
 	if m.Qid != "" {
 		d.LienLogs = "/logs?" + url.Values{"q": {`"` + m.Qid + `"`}, "periode": {"7j"}}.Encode()

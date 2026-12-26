@@ -642,23 +642,71 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <div class="logs-axe">{{range .Graduations}}<span>{{.Texte}}</span>{{end}}</div>{{end}}
 {{if .Partiel}}<p class="aide"><small class="aide">{{tf "Calculé sur les %d lignes les plus récentes (résultat partiel : affiner les filtres ou la période)." .Partiel}}</small></p>{{end}}{{with .Depuis}}<p class="aide"><small class="aide">{{tf "Trop de lignes pour tout compter : compté depuis le %s (affiner les filtres ou la période)." .}}</small></p>{{end}}{{end}}
 {{/* Protection d'un domaine contre les faux mails (SPEC § 373). */}}{{define "point-dns"}}<span title="{{.Detail}}">{{if eq .Etat "ok"}}<span class="pastille ok">{{t "en place"}}</span>{{else if eq .Etat "erreur"}}<span class="pastille erreur">{{t "à corriger"}}</span> <small>{{t .Texte}}</small>{{else if eq .Etat "attention"}}<span class="pastille attention">{{t "à revoir"}}</span> <small>{{t .Texte}}</small>{{else}}<small class="doux">{{t .Texte}}</small>{{end}}</span>{{end}}
-{{/* Un message (SPEC § 375) : colonne de droite de Messagerie, ou sa page. */}}{{define "mail-detail"}}{{$d := .D}}{{$m := $d.Un}}{{$b := $d.Bilan}}
+{{/* Un message (SPEC § 375 et 412) : colonne de droite de Messagerie, ou sa
+page. Quatre onglets, sans script : des boutons radio et la feuille de style. */}}{{define "mail-regle"}}<li><div class="mail-regle-tete"><code>{{.Nom}}</code>{{if .Score}} <b class="{{if gt .Score 0.0}}texte-erreur{{else}}texte-ok{{end}}">{{score .Score}}</b>{{end}}</div>{{with .Dit}}<p>{{.}}</p>{{end}}{{with .Trouve}}<p class="mail-trouve">{{range $i, $x := .}}{{if $i}}, {{end}}{{$x}}{{end}}</p>{{end}}</li>{{end}}
+{{define "mail-lieu"}}{{if or .Pays .Reseau}} <span class="mail-lieu">{{if .Pays}}<span aria-hidden="true">{{.Drapeau}}</span> {{.Pays}}{{end}}{{if and .Pays .Reseau}} · {{end}}{{.Reseau}}</span>{{end}}{{end}}
+{{define "mail-ip"}}{{if .D.PageIP .IP}}<a href="/address?ip={{.IP}}"><code>{{.IP}}</code></a>{{else}}<code>{{.IP}}</code>{{end}}{{end}}
+{{define "mail-detail"}}{{$d := .D}}{{$m := $d.Un}}{{$b := $d.Bilan}}{{$x := $d.X}}
 {{if $d.Panneau}}<h2 class="mail-titre">{{if $m.Sujet}}{{$m.Sujet}}{{else}}{{t "Message"}}{{end}}</h2>{{end}}
 <dl class="mail-fiche"><dt>{{t "De"}}</dt><dd>{{if $m.Expediteur}}<b>{{$m.Expediteur}}</b>{{else}}<span class="doux">{{t "avis automatique"}}</span>{{end}}</dd>
 <dt>{{t "À"}}</dt><dd>{{if $m.Vers}}<b>{{$m.Vers}}</b>{{if gt $m.Autres 0}} <small class="doux">+{{$m.Autres}}</small>{{end}}{{else}}<span class="doux">–</span>{{end}}</dd>
 <dt>{{t "Quand"}}</dt><dd>{{dateSec $m.T}}</dd></dl>
 <div class="mail-bilan {{$b.Classe}}"><div><b>{{$b.Titre}}</b>{{with $b.Raison}}<p>{{.}}</p>{{end}}<small>{{if $m.Taille}}{{taille $m.Taille}} · {{end}}{{t $m.S.Nom}}</small></div>
-{{if $m.Action}}<dl><div><dt>{{t "Score"}}</dt><dd>{{decimale $m.Score}}{{if $m.Seuil}}<small> / {{printf "%.0f" $m.Seuil}}</small>{{end}}</dd></div><div><dt>{{t "Antispam"}}</dt><dd>{{if eq $m.Action "no action"}}{{t "laissé passer"}}{{else if eq $m.Action "add header"}}{{t "rangé dans les indésirables"}}{{else if eq $m.Action "rewrite subject"}}{{t "sujet marqué"}}{{else if eq $m.Action "reject"}}{{t "refusé"}}{{else if eq $m.Action "greylist" "soft reject"}}{{t "remis à plus tard"}}{{else}}{{$m.Action}}{{end}}</dd></div></dl>{{end}}</div>
+{{if $m.Action}}<label class="mail-note" for="mail-p-antispam" title="{{t "Voir l'analyse antispam"}}"><span><small>{{t "Score"}}</small><b{{with $x.Classement.Classe}} class="texte-{{.}}"{{end}}>{{decimale $m.Score}}</b></span><span><small>{{t "Antispam"}}</small><b>{{t $m.ActionAntispam}}</b></span><span><small>{{t "Classe"}}</small><b{{with $x.Classement.Classe}} class="texte-{{.}}"{{end}}>{{t $x.Classement.Nom}}</b></span><i aria-hidden="true">›</i></label>{{end}}</div>
+<div class="mail-parties" role="radiogroup" aria-label="{{t "Parties du message"}}">
+<label><input type="radio" name="mail-partie" id="mail-p-resume" value="resume" checked aria-label="{{t "Résumé"}}">{{t "Résumé"}}</label>
+<label><input type="radio" name="mail-partie" id="mail-p-journal" value="journal" aria-label="{{t "Journal"}}">{{t "Journal"}}{{with len $d.Journal}} <small>{{.}}</small>{{end}}</label>
+<label><input type="radio" name="mail-partie" id="mail-p-antispam" value="antispam" aria-label="{{t "Antispam"}}">{{t "Antispam"}}</label>
+<label><input type="radio" name="mail-partie" id="mail-p-securite" value="securite" aria-label="{{t "Sécurité"}}">{{t "Sécurité"}}{{if $x.Alertes}} <span class="pastille erreur">{{$x.Alertes}}</span>{{end}}</label></div>
+
+<div class="mail-partie" data-partie="resume">
+<section class="carte"><h3>{{t "Ce qui s'est passé"}}</h3>
+<ol class="mail-suite">{{range $x.Etapes}}<li class="{{.Classe}}"><time>{{dateSec .T}}</time><b>{{.Titre}}{{with .Lien}} {{template "mail-ip" dict "D" $d "IP" .}}{{end}}</b>{{with .Texte}}<small>{{.}}</small>{{end}}</li>{{end}}</ol></section>
 <section class="carte"><h3>{{t "Destinataires"}}</h3>
 {{if $d.Dest}}<ul class="mail-dest">{{range $d.Dest}}<li><div class="mail-dest-tete"><b>{{if .Alias}}{{.Alias}}{{else}}{{.Adresse}}{{end}}</b>{{if .Statut}} <span class="pastille {{.E.Classe}}">{{t .E.Nom}}</span>{{end}}</div>
 {{if or .Alias .Dossier .Relais .Reponse}}<dl class="mail-fiche">{{if .Alias}}<dt>{{t "Boîte"}}</dt><dd>{{.Adresse}}</dd>{{end}}{{with .Dossier}}<dt>{{t "Dossier"}}</dt><dd>{{.}}</dd>{{end}}{{with .Relais}}<dt>{{t "Serveur"}}</dt><dd><code>{{.}}</code></dd>{{end}}{{with .Reponse}}<dt>{{t "Réponse"}}</dt><dd>{{.}}</dd>{{end}}{{if .Statut}}<dt>{{t "Délai"}}</dt><dd>{{decimale .Delai}} s</dd>{{end}}</dl>{{end}}</li>{{end}}</ul>{{if ge (len $d.Dest) 100}}<p class="aide"><small>{{t "Cent destinataires au plus sont gardés par message."}}</small></p>{{end}}{{else}}<p class="vide">{{t "Pas encore connu."}}</p>{{end}}</section>
-<section class="carte mail-journal"><h3>{{t "Lignes de journal"}} <small class="doux">{{len $d.Journal}}</small></h3>
-{{if $d.Journal}}{{if gt (len $d.Familles) 1}}<div class="mail-choix" role="radiogroup" aria-label="{{t "Programme"}}"><label><input type="radio" name="mail-prog" value="" checked>{{t "Tout"}}</label>{{range $d.Familles}}{{if dansListe . (liste "postfix" "dovecot")}}<label><input type="radio" name="mail-prog" value="{{.}}">{{.}}</label>{{end}}{{end}}</div>{{end}}
-<ol class="mail-journal-lignes">{{range $d.Journal}}<li data-prog="{{.Famille}}"><div><time>{{dateSec .T}}</time> <span class="pastille{{if eq .Famille "postfix"}} info{{end}}">{{.Programme}}</span></div><code>{{.Texte}}</code></li>{{end}}</ol>
-{{else}}<p class="vide">{{t "Aucune ligne gardée : elles sont effacées après 7 jours."}}</p>{{end}}</section>
-{{with $m.Symboles}}<section class="carte"><h3>{{t "Raisons du score"}}</h3><ul class="mail-symboles">{{range .}}<li><code>{{.Nom}}</code> <b class="{{if gt .Score 0.0}}texte-erreur{{else}}texte-ok{{end}}">{{decimaleSigne .Score}}</b></li>{{end}}</ul><p class="aide"><small>{{t "Un nombre positif pousse vers le spam, un négatif rassure."}}</small></p></section>{{end}}
 <section class="carte"><h3>{{t "Détails"}}</h3><dl class="mail-fiche">{{with $m.Compte}}<dt>{{t "Envoyé par la boîte"}}</dt><dd><a href="{{$d.LienCompte .}}">{{.}}</a></dd>{{end}}
-{{with $m.IP}}<dt>{{t "Venu de l'adresse"}}</dt><dd>{{if $d.PageIP .}}<a href="/address?ip={{.}}"><code>{{.}}</code></a>{{else}}<code>{{.}}</code>{{end}}</dd>{{end}}
+{{with $m.IP}}<dt>{{t "Venu de l'adresse"}}</dt><dd>{{template "mail-ip" dict "D" $d "IP" .}}{{template "mail-lieu" $x.Lieu}}</dd>{{end}}
 {{with $m.Qid}}<dt>{{t "Numéro dans la file"}}</dt><dd><code>{{.}}</code></dd>{{end}}
 {{with $m.MsgID}}<dt>{{t "Message-ID"}}</dt><dd><code>{{.}}</code></dd>{{end}}</dl>
-{{with $d.LienLogs}}<p class="ligne"><a class="bouton secondaire petit" href="{{.}}">{{t "Chercher dans les logs"}}</a></p>{{end}}</section>{{end}}
+{{with $d.LienLogs}}<p class="ligne"><a class="bouton secondaire petit" href="{{.}}">{{t "Chercher dans les logs"}}</a></p>{{end}}</section></div>
+
+<div class="mail-partie" data-partie="journal"><section class="carte mail-journal"><h3>{{t "Lignes de journal"}} <small class="doux">{{len $d.Journal}}</small></h3>
+{{if $d.Journal}}{{if gt (len $d.Familles) 1}}<div class="mail-choix" role="radiogroup" aria-label="{{t "Programme"}}"><label><input type="radio" name="mail-prog" value="" checked>{{t "Tout"}}</label>{{range $d.Familles}}{{if dansListe . (liste "postfix" "dovecot")}}<label><input type="radio" name="mail-prog" value="{{.}}">{{.}}</label>{{end}}{{end}}</div>{{end}}
+<ol class="mail-journal-lignes">{{range $d.Journal}}<li data-prog="{{.Famille}}"><div><time>{{dateSec .T}}</time> <span class="pastille{{if eq .Famille "postfix"}} info{{end}}">{{.Programme}}</span></div><code>{{.Texte}}</code></li>{{end}}</ol>
+{{else}}<p class="vide">{{t "Aucune ligne gardée : elles sont effacées après 7 jours."}}</p>{{end}}</section></div>
+
+<div class="mail-partie" data-partie="antispam">{{if $m.Action}}<section class="carte"><dl class="mail-chiffres"><div><dd{{with $x.Classement.Classe}} class="texte-{{.}}"{{end}}>{{decimale $m.Score}}</dd><dt>{{t "Score"}}{{if $m.Seuil}}<small>{{tf "refus à partir de %s" (decimale $m.Seuil)}}</small>{{end}}</dt></div><div><dd>{{t $m.ActionAntispam}}</dd><dt>{{t "Décision"}}</dt></div><div><dd{{with $x.Classement.Classe}} class="texte-{{.}}"{{end}}>{{t $x.Classement.Nom}}</dd><dt>{{t "Classe"}}</dt></div></dl></section>{{end}}
+<section class="carte"><h3>{{t "Raisons du score"}}{{with len $x.Regles}} <small class="doux">{{.}}</small>{{end}}</h3>
+{{if $x.Regles}}<p class="aide"><small>{{t "Un nombre positif pousse vers le spam, un négatif rassure."}}</small></p><ul class="mail-regles">{{range $x.Regles}}{{template "mail-regle" .}}{{end}}</ul>
+{{if and $d.Mailcow (not $x.AvecDetail)}}<p class="aide"><small>{{t "Le détail complet est effacé après 7 jours : il reste les règles les plus lourdes."}}</small></p>{{end}}
+{{else if not $m.Action}}<p class="vide">{{t "Ce message n'est pas passé par l'antispam, ou pas encore."}}</p>{{else if $d.Mailcow}}<p class="vide">{{t "Aucune règle n'a compté."}}</p>{{else}}<p class="vide">{{t "Stalwart ne donne pas le détail du score."}}</p>{{end}}
+{{if and $d.Mailcow $x.SansEffet}}<details class="mail-sans-effet"><summary>{{tf "Règles sans effet sur le score : %d" (len $x.SansEffet)}}</summary><ul class="mail-regles">{{range $x.SansEffet}}{{template "mail-regle" .}}{{end}}</ul></details>{{end}}</section></div>
+
+<div class="mail-partie" data-partie="securite">
+{{if not $m.Compte}}<section class="carte"><h3>{{t "L'expéditeur est-il le vrai ?"}}</h3>
+{{if $x.AvecDetail}}<ul class="mail-controles">{{range $x.Controles}}<li><b>{{t .Nom}}</b> <span class="pastille {{.Classe}}">{{t .Resultat}}</span><small>{{t .Aide}}</small>{{with .Trouve}}<p class="mail-trouve">{{range $i, $y := .}}{{if $i}}, {{end}}{{$y}}{{end}}</p>{{end}}</li>{{end}}</ul>
+{{if not $d.Mailcow}}<p class="aide"><small>{{t "Stalwart ne signale que les contrôles ratés."}}</small></p>{{end}}
+{{else if $d.Mailcow}}<p class="vide">{{t "Contrôles pas gardés : ils sont effacés après 7 jours."}}</p>{{else}}<p class="vide">{{t "Aucun contrôle raté signalé."}}</p>{{end}}
+{{with $x.EcritAutre}}<p class="message attention">{{t "Expéditeur affiché, différent du vrai :"}} <b>{{.}}</b>. {{t "C'est courant pour une lettre d'information ; à vérifier si le message demande de l'argent ou un mot de passe."}}</p>{{end}}</section>{{end}}
+<section class="carte"><h3>{{t "Adresse d'où il vient"}}</h3>
+{{if not $m.IP}}<p class="vide">{{t "Message créé par le serveur lui-même."}}</p>{{else}}<p class="mail-origine">{{template "mail-ip" dict "D" $d "IP" $m.IP}}{{template "mail-lieu" $x.Lieu}}{{if $x.Bloquee}} <span class="pastille erreur">{{t "bloquée"}}</span>{{end}}</p>
+{{if not $x.Dehors}}<p class="aide"><small>{{t "Adresse de votre réseau interne."}}</small></p>{{else}}
+{{with $x.Listes}}<p class="message attention">{{t "Sur des listes noires :"}} {{range $i, $y := .}}{{if $i}}, {{end}}<code>{{$y.Nom}}</code>{{end}}</p>{{end}}
+{{if $x.Calme}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Aucune attaque vue depuis cette adresse"}}</b> · {{t "ni mot de passe raté, ni blocage en 7 jours."}}</p>{{end}}
+<dl class="mail-fiche"><dt>{{t "Messages, 7 jours"}}</dt><dd>{{nombre $x.Activite.Messages}}{{if $x.Activite.Refuses}} <small class="doux">{{tf "dont refusés : %d" $x.Activite.Refuses}}</small>{{end}}</dd>
+{{with $x.Activite.Avant}}<dt>{{t "Refusés avant lecture"}}</dt><dd class="texte-attention">{{nombre .}}</dd>{{end}}
+{{if $x.Activite.Essais}}<dt>{{t "Mots de passe ratés"}}</dt><dd class="texte-erreur">{{nombre $x.Activite.Essais}} <small class="doux">{{tf "boîtes visées : %d" $x.Activite.Comptes}}</small></dd>{{end}}
+{{if $x.Activite.Blocages}}<dt>{{t "Blocages"}}</dt><dd class="texte-erreur">{{nombre $x.Activite.Blocages}} <small class="doux">{{t "dernier"}} {{quandS $x.Activite.DernierBlocage}}</small></dd>{{end}}</dl>
+{{if $x.PeutBloqu}}<p class="ligne"><a class="bouton secondaire petit" href="{{$d.LienBloquer $m.IP}}">{{t "Bloquer cette adresse"}}</a></p>{{end}}{{end}}{{end}}</section></div>{{end}}
+{{/* Liste des messages : rechargée seule par la page ouverte (SPEC § 412). */}}{{define "mail-liste-corps"}}{{$d := .D}}
+{{if $d.Total}}{{with $d.Dessin}}<svg class="logs-histo mail-histo" viewBox="0 0 1000 90" preserveAspectRatio="none" role="img" aria-label="{{t "Messages dans le temps"}}">
+{{range .Barres}}<g><title>{{.Titre}}</title><rect class="h-autre" x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YAutre}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .HAutre}}"></rect><rect class="h-avert" x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YAvert}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .HAvert}}"></rect><rect class="h-erreur" x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .YErreur}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .HErreur}}"></rect><rect class="h-zone" x="{{printf "%.1f" .X}}" y="0" width="{{printf "%.1f" .L}}" height="90"></rect></g>{{end}}</svg>
+<div class="logs-axe">{{range .Graduations}}<span>{{.Texte}}</span>{{end}}</div>{{end}}
+{{end}}
+{{if $d.Lignes}}<ul class="mail-lignes">
+{{range $d.Lignes}}<li><a href="{{$d.LienMessage .ID}}" data-message="{{.ID}}" class="mail-ligne {{.E.Classe}}"{{if eq .ID $d.Ouvert}} aria-current="true"{{end}}><b class="mail-de">{{if .Expediteur}}{{.Expediteur}}{{else}}<span class="doux">{{t "avis automatique"}}</span>{{end}}</b><time>{{heureLog (enMs .T)}}</time><span class="mail-a">{{if .Vers}}{{t "à"}} {{.Vers}}{{if gt .Autres 0}} <small>+{{.Autres}}</small>{{end}}{{end}}</span><span class="mail-sujet">{{.Sujet}}</span><span class="mail-pastilles">{{if and .Action (ne .Action "no action")}}<small title="{{t "Score antispam"}}">{{decimale .Score}}</small> {{end}}<span class="pastille {{.E.Classe}}">{{t .E.Nom}}</span> <span class="pastille {{.S.Classe}}">{{t .S.Nom}}</span></span></a></li>
+{{end}}</ul>{{with $d.Suite}}<p class="pagination"><a href="{{.}}">{{t "Plus anciens →"}}</a></p>{{end}}<p class="mail-export-tel"><a href="{{$d.CSV}}" download>{{t "Exporter (CSV)"}}</a></p>
+{{else}}<p class="vide">{{if $d.Filtre}}{{t "Aucun message avec ces filtres."}}{{else if $d.Lu}}{{t "Aucun message sur cette période."}}{{else}}{{t "Première lecture dans la minute."}}{{end}}</p>{{end}}{{end}}
+{{define "mail-groupes"}}{{range $g := .Groupes}}<div class="mail-groupe"><h2>{{t $g.Nom}}</h2><ul>{{range $g.Choix}}<li><a href="{{.Lien}}"{{if .Pris}} aria-current="true"{{end}}>{{if .Cle}}<i class="mail-point {{.Classe}}" aria-hidden="true"></i>{{end}}<span>{{t .Nom}}</span> <b>{{nombre .N}}</b></a></li>{{end}}</ul></div>{{end}}{{end}}
+{{define "mail-lu"}}{{if .Lu}}{{t "lu"}} {{quandS .Lu}}{{else}}{{t "première lecture en attente"}}{{end}}{{end}}

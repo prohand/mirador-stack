@@ -59,9 +59,16 @@ func mailDemo(t *testing.T, s *Serveur) {
 		if compte == "" {
 			ligne(q, "%s: client=mx.example.com[%s]", qid, ip)
 		}
+		ecrit := de
+		if action == "add header" {
+			ecrit = "service@banque.example"
+		}
+		if i%29 == 0 && action == "reject" { // alias réservé à l'interne
+			score += 9999
+		}
 		ligne(q, "%s: message-id=<%s>", qid, id)
 		rspamd = append(rspamd, m{"unix_time": q, "score": score, "required_score": 15, "action": action, "ip": ip, "user": compte, "sender_smtp": de, "rcpt_smtp": []string{vers},
-			"subject": sujet, "message-id": id, "size": 2000 + r.IntN(90000), "symbols": m{"BAYES_SPAM": m{"score": score * .4}, "DMARC_POLICY_ALLOW": m{"score": -.5}, "RCVD_IN_DNSBL": m{"score": max(0, score*.3)}}})
+			"subject": sujet, "message-id": id, "size": 2000 + r.IntN(90000), "symbols": symbolesDemo(score, action, ip), "sender_mime": ecrit})
 		if action == "reject" {
 			ligne(q+1, "%s: milter-reject: END-OF-MESSAGE from mx.example.com[%s]: 5.7.1 Spam message rejected; from=<%s> to=<%s> proto=ESMTP helo=<mx>", qid, ip, de, vers)
 			quarantaine = append(quarantaine, m{"qid": qid, "subject": sujet, "virus_flag": i % 40 / 39, "score": score, "rcpt": vers, "sender": de, "action": "reject", "created": q})
@@ -349,4 +356,31 @@ type sansReseau struct{}
 
 func (sansReseau) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("démonstration : pas de réseau")
+}
+
+// symbolesDemo : les règles d'une analyse, comme mailcow les rend.
+func symbolesDemo(score float64, action, ip string) map[string]any {
+	type m = map[string]any
+	l := m{"ARC_NA": m{"score": 0, "description": "ARC signature absent"}, "TO_DN_NONE": m{"score": 0, "description": "None of the recipients have display names"},
+		"RCPT_COUNT_ONE": m{"score": 0, "description": "One recipient", "options": []string{"1"}}, "MIME_TRACE": m{"score": 0, "options": []string{"0:+", "1:+", "2:~"}},
+		"ASN": m{"score": 0, "options": []string{"asn:64496, ipnet:" + ip + "/24, country:DE"}}, "RCVD_TLS_LAST": m{"score": 0, "description": "Last hop used encrypted transports"},
+		"MIME_GOOD": m{"score": -.1, "description": "Known content-type", "options": []string{"multipart/alternative", "text/plain"}}}
+	if action == "no action" {
+		l["R_SPF_ALLOW"] = m{"score": -.2, "description": "SPF verification allows sending", "options": []string{"+a:mx.example.com"}}
+		l["R_DKIM_ALLOW"] = m{"score": -.2, "description": "DKIM verification succeed", "options": []string{"example.com:s=2026"}}
+		l["DMARC_POLICY_ALLOW"] = m{"score": -.5, "description": "DMARC permit policy", "options": []string{"example.com", "reject"}}
+		l["BAYES_HAM"] = m{"score": score + .8, "description": "Message probably ham, probability:", "options": []string{"99.98%"}}
+		return l
+	}
+	l["R_SPF_SOFTFAIL"] = m{"score": .5, "description": "SPF verification soft-failed", "options": []string{"~all"}}
+	l["R_DKIM_NA"] = m{"score": 0, "description": "Missing DKIM signature"}
+	l["DMARC_POLICY_QUARANTINE"] = m{"score": 1.5, "description": "DMARC quarantine policy", "options": []string{"banque.example : SPF not aligned (relaxed), No valid DKIM", "quarantine"}}
+	l["RBL_SPAMHAUS_CSS"] = m{"score": 2, "description": "From address is listed in Spamhaus CSS", "options": []string{ip + ":from"}}
+	l["RDNS_NONE"] = m{"score": 2, "description": "Cannot resolve reverse DNS for sender's IP"}
+	if score > 9000 {
+		l["MAILCOW_INTERNAL_ALIAS"] = m{"score": 9999}
+		score -= 9999
+	}
+	l["BAYES_SPAM"] = m{"score": score - 5.9, "description": "Message probably spam, probability:", "options": []string{"100.00%"}}
+	return l
 }

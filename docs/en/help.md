@@ -179,7 +179,12 @@ this page.
   server has both)?
 - **Duplicate messages or no subject (mailcow)**: they have no Message-ID. In mailcow,
   `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
-- **Kept**: addresses, subject (mailcow, optional), size, score, replies; 7 days, 30 at most. Log lines: 7 days.
+- **One message, four tabs**: Overview (what happened, in order), Logs, Antispam (each rule, what it counted and
+  why), Security (SPF, DKIM, DMARC, country, blocklists, failed passwords from this address).
+- **The list updates by itself** every 15 seconds. A mailcow message shows up within 30 seconds while the page is
+  open; mirador reads once a minute the rest of the time.
+- **Kept**: addresses, subject (mailcow, optional), size, score, replies; 7 days, 30 at most. Log lines and
+  antispam detail: 7 days.
   Never the content.
 - **Actions**: off by default. To release a message, retry the queue, block an address or cut off sending for a
   mailbox: Settings › Actions, with a write key. The mailcow one gives nearly all rights: only turn it on if

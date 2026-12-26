@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/rapportsmail"
@@ -42,7 +43,7 @@ func TestPageMail(t *testing.T) {
 			ligne(-100, "BBBB22: message-id=<m2@example.org>"),
 			ligne(-100, "BBBB22: client=box[203.0.113.4], sasl_method=PLAIN, sasl_username=alice@example.org"),
 		}, ",") + "]",
-		"logs/rspamd-history": fmt.Sprintf(`[{"unix_time":%d,"score":18.5,"required_score":15,"action":"reject","ip":"203.0.113.25","user":"unknown","sender_smtp":"pub@example.com","rcpt_smtp":["alice@example.org"],"subject":"<script>gagné</script>","message-id":"m1@example.com","size":100,"symbols":{"BAYES_SPAM":{"score":5.1}}}]`, T-200),
+		"logs/rspamd-history": fmt.Sprintf(`[{"unix_time":%d,"score":18.5,"required_score":15,"action":"reject","ip":"203.0.113.25","user":"unknown","sender_smtp":"pub@example.com","rcpt_smtp":["alice@example.org"],"subject":"<script>gagné</script>","message-id":"m1@example.com","size":100,"sender_mime":"Banque@banque.example","symbols":{"BAYES_SPAM":{"score":5.1,"options":["100.00%%"]},"MAILCOW_INTERNAL_ALIAS":{"score":9999},"REGLE_RARE":{"score":0.2,"description":"Rare <i>rule</i>"},"R_SPF_FAIL":{"score":0,"options":["-all"]},"R_DKIM_NA":{"score":0},"RBL_SPAMHAUS_CSS":{"score":2}}}]`, T-200),
 		"mailq/all":           fmt.Sprintf(`[{"queue_name":"deferred","queue_id":"BBBB22","arrival_time":%d,"message_size":1848,"sender":"alice@example.org","recipients":["x@example.net (délai dépassé)"]}]`, T-100),
 		"quarantine/all":      fmt.Sprintf(`[{"qid":"Q1","subject":"Colis","virus_flag":1,"score":15.4,"rcpt":"alice@example.org","sender":"s@example.com","action":"reject","created":%d}]`, T-300),
 		"status/containers":   `{"dovecot-mailcow":{"container":"dovecot-mailcow","state":"running","image":"dovecot:2"},"unbound-mailcow":{"container":"unbound-mailcow","state":"exited"}}`,
@@ -134,6 +135,10 @@ func TestPageMail(t *testing.T) {
 		if strings.Contains(x, "BAYES_SPAM") {
 			trouve++
 			pageContient(t, x, []string{"&lt;script&gt;gagné", "m1@example.com", `href="/address?ip=203.0.113.25"`}, []string{"<script>gagné"})
+			pageContient(t, x, []string{`for="mail-p-antispam"`, `id="mail-p-securite"`, "est passé</h3>", "Reçu de", "Antispam : score 18,5, refus à partir de 15,0", // onglets (SPEC § 412)
+				"MAILCOW_INTERNAL_ALIAS", "&#43;9999,00", "Alias réservé à vos boîtes", "Rare &lt;i&gt;rule&lt;/i&gt;", "100.00%", "Règles sans effet sur le score : 2",
+				`<b>SPF</b> <span class="pastille erreur">échoué</span>`, `<b>DKIM</b> <span class="pastille ">pas signé</span>`, `<b>DMARC</b> <span class="pastille ">pas dit</span>`,
+				"Banque@banque.example", "Sur des listes noires"}, []string{"Aucune attaque vue", "Bloquer cette adresse", "<i>rule"})
 		} else {
 			trouve++
 			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, le serveur réessaie seul", "BBBB22: client=box[203.0.113.4]"}, []string{"<b>délai"})
@@ -148,6 +153,11 @@ func TestPageMail(t *testing.T) {
 	brut, _ := io.ReadAll(rep.Body)
 	_ = rep.Body.Close()
 	pageContient(t, string(brut), []string{`class="mail-titre"`, `class="mail-bilan erreur"`, "&lt;script&gt;gagné"}, []string{"<html", "<script>"})
+	// La page ouverte redemande sa liste, avec ses filtres ; pas les pages plus anciennes.
+	pageContient(t, page("/mail?etat=rejete"), []string{`data-rafraichir="/fragments/mail?etat=rejete" data-intervalle="15"`}, nil)
+	pageContient(t, page("/mail?avant=1"), nil, []string{"data-rafraichir=\"/fragments/mail"})
+	pageContient(t, page("/fragments/mail?etat=rejete"), []string{"pub@example.com", "<template data-mail-nombres>", "&lt;script&gt;gagné"}, []string{"<html", "x@example.net", "<script>", "data-rafraichir"})
+	pageContient(t, page("/mail?vue=protection&bloquer=203.0.113.25"), nil, []string{`value="203.0.113.25"`}) // actions éteintes : pas de formulaire
 	if code, _, _ := b.get(c, "/mail/message/99"); trouve != 2 || code != http.StatusNotFound {
 		t.Error("messages", trouve, code)
 	}
@@ -169,6 +179,8 @@ func TestPageMail(t *testing.T) {
 	pageContient(t, agir("q-liberer", "1"), []string{"ctions éteintes"}, nil)
 	pageContient(t, poster(url.Values{"action": {"cle_action"}, "cle_ecriture": {cle}}), []string{"lecture seule"}, []string{"Éteindre et effacer"})
 	pageContient(t, poster(url.Values{"action": {"cle_action"}, "cle_ecriture": {cleW}}), []string{"ctions allumées", "Éteindre et effacer"}, []string{cleW})
+	pageContient(t, page("/mail?vue=protection&bloquer=203.0.113.25"), []string{`value="203.0.113.25"`}, nil)
+	pageContient(t, page("/mail?vue=protection&bloquer=%22%3E%3Cb%3E"), []string{`id="ml-bloquer"`}, []string{`"><b>`})
 	pageContient(t, page("/mail?vue=file"), []string{`name="faire" value="f-relancer"`, `name="cible" value="BBBB22"`}, nil)
 	ecrits = nil
 	pageContient(t, agir("f-effacer", "BBBB22"), []string{"1 message effacé de la file"}, nil)
@@ -198,7 +210,7 @@ func TestPageMail(t *testing.T) {
 	}
 	// Réservée aux administrateurs.
 	lecteur := b.connecterLecture(t)
-	for _, u := range []string{"/mail", "/mail/message/1", "/mail.csv"} {
+	for _, u := range []string{"/mail", "/mail/message/1", "/mail.csv", "/fragments/mail"} {
 		if code, _, _ := b.get(lecteur, u); code != http.StatusForbidden {
 			t.Errorf("%s ouverte à un compte lecture : %d", u, code)
 		}
@@ -389,5 +401,60 @@ func TestCiblesAudit(t *testing.T) {
 	}
 	if x := ciblesAudit([]string{strings.Repeat("a", 3999), "bb"}); !strings.HasSuffix(x, "… (2)") {
 		t.Error(len(x))
+	}
+}
+
+// Chaque règle expliquée en français l'est aussi en anglais (SPEC § 412).
+func TestReglesMailTraduites(t *testing.T) {
+	var l []string
+	for _, x := range reglesMail {
+		l = append(l, x)
+	}
+	for _, x := range controlesMail {
+		l = append(l, x.Nom, x.Aide)
+		for _, r := range x.Reponses {
+			l = append(l, r.Resultat)
+		}
+	}
+	for _, x := range l {
+		if en := i18n.T(i18n.EN, x); en == x && x != "SPF" && x != "DKIM" && x != "DMARC" && x != "ARC" && x != "Antivirus" {
+			t.Errorf("pas traduit : %s", x)
+		}
+	}
+	for nom, v := range map[string]bool{"RBL_SPAMHAUS_CSS": true, "SPAMHAUS_FAIL": false, "RCVD_IN_DNSWL_HI": false, "URIBL_BLACK": true, "BAYES_SPAM": false} {
+		if listeNoire(nom) != v {
+			t.Error(nom)
+		}
+	}
+	if !memeMaison("mail.example.org", "example.org") || memeMaison("faux-example.org", "example.org") {
+		t.Error("domaines voisins")
+	}
+}
+
+// La liste qui s'actualise seule n'est pas une activité (SPEC § 412) : une page
+// oubliée ouverte se déconnecte quand même.
+func TestListeMailSansProlonger(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	b.messagerie(t, httptest.NewTLSServer(http.NotFoundHandler()))
+	connecte := func(chemin string, pas time.Duration, n int) bool {
+		t.Helper()
+		code := 0
+		for range n {
+			b.h.avancer(pas)
+			resp, _ := b.getAvec(c, chemin, "X-Requested-With", "mirador")
+			code = resp.StatusCode
+		}
+		return code != http.StatusUnauthorized && code != http.StatusSeeOther
+	}
+	// Vraie activité : la session dure. Actualisations seules : elle finit.
+	if !connecte("/mail", 5*time.Minute, 40) {
+		t.Fatal("session perdue malgré l'activité")
+	}
+	if !connecte(cheminListeMail, time.Second, 1) {
+		t.Fatal("la liste ne répond pas")
+	}
+	if connecte(cheminListeMail, 5*time.Minute, 40) {
+		t.Error("l'actualisation prolonge la session")
 	}
 }

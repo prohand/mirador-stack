@@ -23893,3 +23893,36 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `pangolin_test.go` (deux serveurs, un muet, pages, erreurs, données au hasard), `TestReglesPangolin`,
   `TestPageTunnels`. Pas essayé sur un vrai Pangolin : réponse recopiée de son code source.
 - **Corrigé au passage** : texte orange trop pâle sur une ligne rouge (contraste 4,0 au lieu de 4,5), tâches planifiées.
+
+## 412. Messagerie : un message en quatre onglets, liste qui se met à jour seule (demandes du 26/12) **[Validé le 26/12]**
+
+- **Demande** : tout ce que montre mailcow Logs Viewer quand on clique sur un mail. Idées seulement, aucun code repris.
+- **Bandeau** : score, décision de l'antispam, classe (spam, correct, virus). Un clic ouvre l'onglet Antispam.
+- **Résumé** : « Ce qui s'est passé », dans l'ordre (reçu de, mis dans la file, score, livré ou refusé), destinataires,
+  numéros, pays et hébergeur de l'adresse.
+- **Journal** : les lignes de Postfix et de Dovecot, comme avant.
+- **Antispam** : toutes les règles (12 au plus avant), leurs points, ce qu'elles ont trouvé, et une phrase simple pour les
+  plus courantes ; les autres gardent l'explication de Rspamd, en anglais. Celles qui n'ont rien compté sont repliées.
+- **Sécurité** : SPF, DKIM, DMARC, ARC, chiffrement, antivirus ; expéditeur affiché différent du vrai ; listes noires ; ce
+  que l'adresse a fait ici en 7 jours (refus, mots de passe ratés, blocages). « Bloquer cette adresse » remplit le
+  formulaire de Protection, sans rien bloquer seul.
+- **L'onglet choisi reste** quand on passe d'un message à l'autre. Onglets sans script : ils marchent aussi sans JavaScript.
+- **Actualisation** : la liste, les nombres et l'heure de lecture toutes les 15 secondes, si la page est visible. Pendant ce
+  temps, mirador lit mailcow toutes les 15 secondes au lieu d'une minute, et revient à une minute 40 secondes après.
+  Stalwart envoie déjà ses événements en quelques secondes.
+- **Messages déjà là** : complétés une fois, avec les 1 000 dernières analyses que mailcow garde.
+- **Choix** : détail gardé à part, 7 jours, comme le journal ; l'explication d'une règle est écrite une seule fois, pas dans
+  chaque message.
+- **Limites** : après 7 jours, il reste les 12 règles les plus lourdes ; Stalwart ne donne ni score ni règles, et ne signale
+  que SPF et DMARC ratés ; pas de ville, seulement le pays (la base installée ne la connaît pas).
+- **Coût** : environ 0,7 Ko par message pendant 7 jours, 35 Mo au plafond (50 000) ; détail lu en 0,3 ms ; activité d'une
+  adresse 0,13 s avec 200 000 messages ; lecture de mailcow 3,3 ms. Page ouverte : 45 Ko toutes les 15 s.
+  Programme du serveur : + 0,1 Mo.
+- **Menaces** :
+  - texte écrit par l'expéditeur dans une règle (domaine, adresse) : nettoyé, coupé à 160 caractères, échappé, jamais un lien ;
+  - nombre de règles borné (40 qui comptent, 80 sans effet), explications bornées à 5 000 ;
+  - « sans les sujets » : ce qu'une règle a trouvé dans un sujet n'est pas gardé non plus ;
+  - liste redemandée : administrateurs seulement ; elle ne prolonge pas la session, une page oubliée ouverte se déconnecte
+    toujours après la durée d'inactivité réglée.
+- **Tests** : `TestAnalyses`, `TestActivite`, `TestControlesStalwart`, `TestRegarder`, `FuzzAnalyse`, `TestPageMail`,
+  `TestReglesMailTraduites`, `TestListeMailSansProlonger`.

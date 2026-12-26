@@ -202,27 +202,35 @@ func (p *Parc) Demander() {
 	}
 }
 
-// Boucle : chaque minute. Un serveur lent ne retient pas les autres.
+// Boucle : chaque minute, ou toutes les quinze secondes pour un serveur dont la
+// page est ouverte. Un serveur lent ne retient pas les autres.
 func (p *Parc) Boucle(ctx context.Context) {
 	defer p.encore.Wait()
-	t := time.NewTicker(rythme)
+	t := time.NewTicker(rythmeVu)
 	defer t.Stop()
 	attente := time.NewTimer(20 * time.Second) // le démarrage d'abord
 	defer attente.Stop()
-	for {
-		force := false
+	for n := 0; ; {
+		force, tous := false, true
 		select {
 		case <-ctx.Done():
 			return
 		case <-attente.C:
 		case <-t.C:
+			n = (n + 1) % int(rythme/rythmeVu)
+			tous = n == 0
 		case <-p.canal():
 			force = true
 		}
-		if err := p.Synchroniser(ctx); err != nil && ctx.Err() == nil {
-			p.Journal.Warn("messagerie : serveurs", "erreur", err)
+		if tous {
+			if err := p.Synchroniser(ctx); err != nil && ctx.Err() == nil {
+				p.Journal.Warn("messagerie : serveurs", "erreur", err)
+			}
 		}
 		for _, s := range p.Liste() {
+			if !tous && !s.regarde(time.Now()) {
+				continue
+			}
 			if !s.enCours.CompareAndSwap(false, true) {
 				continue
 			}

@@ -29,7 +29,11 @@
       .then(function (r) { if (!r.ok || r.redirected) { throw new Error(String(r.status)); } return r.text(); })
       .then(function (html) {
         if (n !== demande) { return; } // un autre a été choisi depuis
+        var partie = detail.querySelector('input[name="mail-partie"]:checked');
         detail.innerHTML = html; // fragment du serveur (gabarit échappé)
+        // L'onglet choisi reste d'un message à l'autre.
+        partie = partie && document.getElementById(partie.id);
+        if (partie) { partie.checked = true; }
         detail.removeAttribute("aria-busy");
         colonne.scrollTop = 0;
         if (apres) { apres(); }
@@ -56,4 +60,20 @@
     detail.removeAttribute("aria-busy");
     detail.innerHTML = vide;
   });
+  // Liste rechargée (SPEC § 412) : le message ouvert reste marqué.
+  document.addEventListener("mirador:fragment", function () {
+    var id = new URLSearchParams(window.location.search).get("message");
+    if (id) { marquer(id); }
+  });
 })();
+
+// Actualisation de la liste (03-auto-refresh.js) : les nombres des filtres et
+// l'heure de lecture arrivent avec elle et vont à leur place.
+document.addEventListener("mirador:fragment", function () {
+  [["template[data-mail-nombres]", "[data-mail-groupes]"], ["template[data-mail-quand]", "[data-mail-lu]"]].forEach(function (x) {
+    var neuf = document.querySelector(x[0]), place = document.querySelector(x[1]);
+    if (!neuf || !place) { return; }
+    // Au clavier dans les filtres : on n'y touche pas, ce sera au tour suivant.
+    if (!place.contains(document.activeElement)) { place.replaceChildren(neuf.content.cloneNode(true)); }
+  });
+});
