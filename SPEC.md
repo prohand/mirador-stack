@@ -24082,7 +24082,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestApresLecture` (faux serveur IMAP), `TestReglagesBoiteRapports` ; `TestBoite` vérifie toujours que, d'office,
   rien d'autre que des lectures n'est demandé.
 
-## 420. Conservation : la messagerie avec le reste (retour du 26/12) **[À valider]**
+## 420. Conservation : la messagerie avec le reste (retour du 26/12) **[Validé le 26/12]**
 
 - **Retour** : « faudrait regrouper je pense non ? » : la messagerie avait sa carte à part, sur toute la largeur, et son propre
   bouton « Enregistrer ».
@@ -24096,7 +24096,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestConservationMessagerie`, `TestConservationPage` ; page vue de 390 à 1870 px, sans débordement dans les huit
   apparences.
 
-## 421. Proxmox Backup Server, bases de données et Sondes (retours du 26/12) **[À valider]**
+## 421. Proxmox Backup Server, bases de données et Sondes (retours du 26/12) **[Validé le 26/12]**
 
 - **« Pourtant j'utilise PBS »** : dans Santé de mirador, « Serveurs de sauvegarde : pas réglé » ne parlait que de Veeam et de
   Commvault. Cette ligne s'appelle maintenant « Serveurs Veeam et Commvault », et une ligne « Proxmox Backup Server » compte les

@@ -5019,12 +5019,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   jour et de nuit, et à l'impression.
 - **Pas essayé** : marquer et effacer sur un vrai serveur mail ; seulement sur le faux serveur IMAP des essais.
 
-## Conservation : la messagerie avec le reste (SPEC § 420) **[À valider]**
+## Conservation : la messagerie avec le reste (SPEC § 420) **[Validé le 26/12]**
 
 - **Fait** : une seule grille et un seul bouton dans Réglages › Conservation ; confirmation aussi pour les messages.
 - **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change en mémoire, calcul ou disque.
 
-## Proxmox Backup Server, bases de données et Sondes (SPEC § 421) **[À valider]**
+## Proxmox Backup Server, bases de données et Sondes (SPEC § 421) **[Validé le 26/12]**
 
 - **Fait** : PBS et bases de données dans Santé de mirador ; noms des tâches PBS lisibles, aussi dans les alertes ; Sondes
   repliables, dans le menu et sur la page.
