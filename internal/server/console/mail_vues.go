@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ type protectionMail struct {
 	Blocages   []messagerie.Blocage
 	Freins     []messagerie.Frein
 	Hebergeurs map[string]string // par adresse
+	ABloquer   string            // déjà écrite dans le formulaire
 }
 
 // Bloquee : déjà dans la liste du serveur.
@@ -54,6 +56,9 @@ func (d donneesMail) Service(s string) string {
 func (c *Console) protectionMail(q *req, d *donneesMail) (err error) {
 	ctx, s, p := q.r.Context(), d.suivi, &d.P
 	debut := q.t.Add(-recent)
+	if a, err := netip.ParseAddr(q.r.URL.Query().Get("bloquer")); err == nil && a.Zone() == "" {
+		p.ABloquer = a.String()
+	}
 	for _, f := range []func() error{
 		func() (err error) { p.Refus, p.NbRefus, err = s.ListeRefus(ctx, debut, lignesMx); return },
 		func() (err error) { p.Envois, err = s.Envois(ctx, q.t.Add(-24*time.Hour), lignesMx); return },

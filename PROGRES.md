@@ -4971,6 +4971,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Essayé en vrai** : recherche DHCP entre réseaux isolés ; question sur l'heure avec un vrai D-Bus.
 - **Pas essayé en vrai** : un vrai cluster Proxmox, un vrai Pangolin, vos réseaux.
 
+## Messagerie : quatre onglets par message, liste qui se met à jour seule (SPEC § 412) **[À valider]**
+
+- **Fait** : Résumé, Journal, Antispam, Sécurité ; toutes les règles de l'antispam expliquées ; liste actualisée toutes les
+  15 secondes.
+- **À mettre à jour** : le serveur seulement. Les messages récents sont complétés à la première lecture.
+- **Mesures** : 0,7 Ko par message pendant 7 jours (35 Mo au plus) ; lecture de mailcow 3,3 ms et 0,55 Mo passagers, toutes les
+  15 s quand la page est ouverte, chaque minute sinon. Programme 47,8 → 47,9 Mo. Objectifs tenus.
+- **Contrôles** : tests complets, données au hasard, gosec ; 8 apparences de jour et de nuit, 390 à 1400 px, impression, clavier,
+  contraste élevé, anglais ; actualisation regardée dans un vrai navigateur.
+- **Pas essayé en vrai** : votre mailcow. Les réponses d'essai suivent le format de Rspamd.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

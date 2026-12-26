@@ -105,6 +105,8 @@ const (
 	rythmeMoyen  = 5 * time.Minute
 	rythmeLent   = time.Hour
 	attenteEchec = 5 * time.Minute
+	rythmeVu     = 15 * time.Second // quelqu'un regarde la page
+	dureeVue     = 40 * time.Second // après la dernière demande de la page
 )
 
 // Suivi d'un serveur : sa base et son état.
@@ -122,7 +124,8 @@ type Suivi struct {
 	etat    Etat
 	tour    sync.Mutex // une lecture à la fois
 	enCours atomic.Bool
-	recus   sync.Mutex // un envoi de Stalwart à la fois
+	vu      atomic.Int64 // page ouverte jusqu'à (s)
+	recus   sync.Mutex   // un envoi de Stalwart à la fois
 	mem     memoire
 	version time.Time // version publiée : prochaine lecture
 
@@ -155,7 +158,7 @@ func (s *Suivi) prendreTour(ctx context.Context) bool {
 
 // Ouvrir crée les tables au besoin.
 func (s *Suivi) Ouvrir(ctx context.Context) error {
-	if _, err := s.DB.ExecContext(ctx, schema+schemaConnexions); err != nil {
+	if _, err := s.DB.ExecContext(ctx, schema+schemaConnexions+schemaAnalyses); err != nil {
 		return err
 	}
 	d := s.domainesRetenus(ctx)
@@ -185,6 +188,11 @@ func (s *Suivi) domainesRetenus(ctx context.Context) (l map[string]CleDKIM) {
 	}
 	return l
 }
+
+// Regarder : la page est ouverte, à lire plus souvent (SPEC § 412).
+func (s *Suivi) Regarder(t time.Time) { s.vu.Store(t.Add(dureeVue).Unix()) }
+
+func (s *Suivi) regarde(t time.Time) bool { return t.Unix() <= s.vu.Load() }
 
 // Etat : copie de la dernière lecture.
 func (s *Suivi) Etat() Etat {

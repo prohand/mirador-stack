@@ -145,6 +145,7 @@ type Message struct {
 	supprime bool
 	lignes   []Ligne // pas encore écrites
 	absorbe  []int64 // messages fondus dans celui-ci
+	detail   *Analyse
 }
 
 func (m *Message) dest(adresse string, t int64) *Destinataire {
@@ -248,12 +249,16 @@ func (l *textes) UnmarshalJSON(b []byte) error {
 }
 
 type symboles map[string]struct {
-	Score nombre `json:"score"`
+	Score   nombre `json:"score"`
+	Texte   textes `json:"description"`
+	Options textes `json:"options"`
 }
 
 func (m *symboles) UnmarshalJSON(b []byte) error {
 	var x map[string]struct {
-		Score nombre `json:"score"`
+		Score   nombre `json:"score"`
+		Texte   textes `json:"description"`
+		Options textes `json:"options"`
 	}
 	if json.Unmarshal(b, &x) != nil {
 		x = nil
@@ -352,6 +357,7 @@ type lot struct {
 	sansSujet bool
 	domaines  map[string]CleDKIM
 	parQid    map[string]*Message
+	textes    map[string]string // explication des règles
 	touches   []*Message
 	err       error
 }
@@ -600,6 +606,9 @@ func (m *Message) fusionner(a *Message) {
 		m.dest(d.Adresse, d.T)
 	}
 	m.lignes = append(m.lignes, a.lignes...)
+	if a.detail != nil {
+		m.detail = a.detail
+	}
 	if a.ID != 0 {
 		m.absorbe = append(m.absorbe, a.ID)
 	}
@@ -710,6 +719,8 @@ func (l *lot) rspamd(a analyse) {
 	if m.Action == "" {
 		m.Action = "no action"
 	}
+	m.detail = a.detail(l.sansSujet)
+	a.textes(l.textes)
 	if !l.sansSujet {
 		m.Sujet = nettoyer(a.Sujet, 200)
 	}
@@ -777,7 +788,14 @@ func (l *lot) finir() error {
 			}
 		}
 		for _, id := range m.absorbe {
-			if _, err := l.tx.ExecContext(l.ctx, `UPDATE lignes SET message = ? WHERE message = ?`, m.ID, id); err != nil {
+			for _, r := range []string{`UPDATE lignes SET message = ? WHERE message = ?`, `UPDATE OR REPLACE analyses SET message = ? WHERE message = ?`} {
+				if _, err := l.tx.ExecContext(l.ctx, r, m.ID, id); err != nil {
+					return err
+				}
+			}
+		}
+		if m.detail != nil {
+			if err := ecrireAnalyse(l.ctx, l.tx, m.ID, m.T, m.detail); err != nil {
 				return err
 			}
 		}
@@ -787,7 +805,7 @@ func (l *lot) finir() error {
 			}
 		}
 	}
-	return nil
+	return expliquer(l.ctx, l.tx, l.textes)
 }
 
 func rangSupprime(m *Message) int {
@@ -798,7 +816,7 @@ func rangSupprime(m *Message) int {
 }
 
 func (l *lot) effacer(id int64) error {
-	for _, r := range []string{`DELETE FROM destinataires WHERE message = ?`, `DELETE FROM lignes WHERE message = ?`, `DELETE FROM messages WHERE id = ?`} {
+	for _, r := range []string{`DELETE FROM destinataires WHERE message = ?`, `DELETE FROM lignes WHERE message = ?`, `DELETE FROM analyses WHERE message = ?`, `DELETE FROM messages WHERE id = ?`} {
 		if _, err := l.tx.ExecContext(l.ctx, r, id); err != nil {
 			return err
 		}
@@ -832,7 +850,7 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 		}
 		curseurs[cle] = &c
 	}
-	l := &lot{ctx: ctx, tx: tx, sansSujet: sansSujet, domaines: domaines, parQid: map[string]*Message{}}
+	l := &lot{ctx: ctx, tx: tx, sansSujet: sansSujet, domaines: domaines, parQid: map[string]*Message{}, textes: map[string]string{}}
 	// Deux lignes identiques dans la même seconde (deux refus) : la deuxième
 	// n'est pas la première relue.
 	nouvelles := func(cle string, lignes []ligneLog, f func(ligneLog)) {
@@ -897,6 +915,9 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 		{`DELETE FROM messages WHERE t < ?`, avant},
 		{`DELETE FROM messages WHERE id <= (SELECT coalesce(max(id), 0) FROM messages) - ?`, maxMessages},
 		{`DELETE FROM destinataires WHERE message NOT IN (SELECT id FROM messages) AND ? != 0`, 1},
+		{`DELETE FROM analyses WHERE message NOT IN (SELECT id FROM messages) AND ? != 0`, 1},
+		{`DELETE FROM analyses WHERE t < ?`, max(avant, t.AddDate(0, 0, -joursLignes).Unix())},
+		{`DELETE FROM analyses WHERE message IN (SELECT message FROM analyses ORDER BY t DESC LIMIT -1 OFFSET ?)`, maxAnalyses},
 		{`DELETE FROM lignes WHERE t < ?`, max(avant, t.AddDate(0, 0, -joursLignes).Unix())},
 		{`DELETE FROM lignes WHERE id <= (SELECT coalesce(max(id), 0) FROM lignes) - ?`, maxLignes},
 		{`DELETE FROM lignes WHERE message NOT IN (SELECT id FROM messages) AND ? != 0`, 1},
@@ -924,13 +945,13 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 
 // oublierSujets : « garder aussi les sujets » décoché, ceux déjà écrits partent.
 func oublierSujets(ctx context.Context, db *sql.DB) error {
-	_, err := db.ExecContext(ctx, `UPDATE messages SET sujet = '' WHERE sujet != ''; DELETE FROM lignes WHERE texte LIKE '%header subject%'`)
+	_, err := db.ExecContext(ctx, `UPDATE messages SET sujet = '' WHERE sujet != ''; DELETE FROM lignes WHERE texte LIKE '%header subject%'; DELETE FROM analyses WHERE detail LIKE '%SUBJ%'`)
 	return err
 }
 
 // vider : serveur retiré ou changé.
 func vider(ctx context.Context, db *sql.DB) error {
 	_, err := db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM destinataires; DELETE FROM lignes; DELETE FROM refus; DELETE FROM lecture;
-		DELETE FROM echecs; DELETE FROM origines; DELETE FROM suspects; DELETE FROM blocages; DELETE FROM appareils; DELETE FROM freins; DELETE FROM evenements`)
+		DELETE FROM echecs; DELETE FROM origines; DELETE FROM suspects; DELETE FROM blocages; DELETE FROM appareils; DELETE FROM freins; DELETE FROM evenements; DELETE FROM analyses`)
 	return err
 }

@@ -716,9 +716,10 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 				return
 			}
 		}
-		// Requête de fond (compteurs du menu, SPEC § 221) : pas une activité,
-		// la session expire toujours après l'inactivité réglée.
-		if r.URL.Path != cheminCompteursMenu {
+		// Requête de fond (compteurs du menu, SPEC § 221 ; liste des mails,
+		// § 412) : pas une activité, la session expire toujours après
+		// l'inactivité réglée.
+		if r.URL.Path != cheminCompteursMenu && r.URL.Path != cheminListeMail {
 			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.Vue = t })
 			c.toucherConfiance(r.Context(), q.s, t)
 		}

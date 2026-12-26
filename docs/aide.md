@@ -181,8 +181,12 @@ section de cette page.
 - **Clé refusée** : clé bien copiée ? Adresse du serveur mirador autorisée (IPv4 et IPv6 si le serveur a les deux) ?
 - **Messages en double ou sans sujet (mailcow)** : ils n'ont pas de Message-ID. Dans mailcow,
   `always_add_missing_headers = yes` dans `data/conf/postfix/extra.cf`, puis redémarrer Postfix.
+- **Un message, quatre onglets** : Résumé (ce qui s'est passé, dans l'ordre), Journal, Antispam (chaque règle, ce
+  qu'elle a compté et pourquoi), Sécurité (SPF, DKIM, DMARC, pays, listes noires, essais ratés depuis cette adresse).
+- **La liste se met à jour seule** toutes les 15 secondes. Un mail de mailcow apparaît en 30 secondes au plus quand la
+  page est ouverte ; mirador lit une fois par minute le reste du temps.
 - **Gardé** : adresses, sujet (mailcow, facultatif), taille, score, réponses ; 7 jours, 30 au plus. Lignes de
-  journal : 7 jours. Jamais le contenu.
+  journal et détail de l'antispam : 7 jours. Jamais le contenu.
 - **Actions** : éteintes au départ. Pour libérer un message, relancer la file, bloquer une adresse ou couper
   l'envoi d'une boîte : Réglages › Actions, avec une clé d'écriture. Celle de mailcow donne presque tous les
   droits : ne l'allumer que si besoin. Un code 2FA à chaque fois, tout est noté dans l'audit.

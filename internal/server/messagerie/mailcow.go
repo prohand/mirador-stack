@@ -115,7 +115,26 @@ func (s *Suivi) lireMessages(ctx context.Context, sansSujet bool) error {
 	if err != nil {
 		return err
 	}
-	return ecrire(ctx, s.DB, lu, sansSujet, s.Etat().Domaines)
+	if err := ecrire(ctx, s.DB, lu, sansSujet, s.Etat().Domaines); err != nil {
+		return err
+	}
+	// Une seule fois : le détail des messages lus par une version plus ancienne.
+	if c, err := lireCurseur(ctx, s.DB, "detail"); err != nil || c.T > 0 {
+		return err
+	}
+	var brutes []json.RawMessage
+	if err := s.client.lire(ctx, "logs/rspamd-history/1000", &brutes); err != nil {
+		s.Journal.Debug("messagerie : détail des analyses", "erreur", err)
+		return nil
+	}
+	var l []analyse
+	for _, b := range brutes {
+		var a analyse
+		if json.Unmarshal(b, &a) == nil {
+			l = append(l, a)
+		}
+	}
+	return completer(ctx, s.DB, l, sansSujet)
 }
 
 func (s *Suivi) lireFile(ctx context.Context) error {

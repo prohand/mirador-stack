@@ -53,6 +53,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /cybersecurity", c.admin(c.postCyber))
 	m.HandleFunc("GET /mail", c.admin(c.pageMail)) // Messagerie (SPEC § 375 et 379)
 	m.HandleFunc("GET /mail/message/{id}", c.admin(c.pageMessage))
+	m.HandleFunc("GET "+cheminListeMail, c.admin(c.fragmentMail)) // la page ouverte s'actualise (SPEC § 412)
 	m.HandleFunc("GET /mail.csv", c.admin(c.csvMail))
 	m.HandleFunc("POST /mail", c.admin(c.postMail))
 	m.HandleFunc("GET "+cheminTunnels, c.admin(c.pageTunnels))

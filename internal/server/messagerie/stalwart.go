@@ -297,6 +297,24 @@ type evenementStalwart struct {
 type session struct {
 	compte, de, ip string
 	vers           []string
+	controles      []Regle // SPF et DMARC ratés, avec les noms de Rspamd
+}
+
+// controle raté de l'expéditeur, sous le nom que Rspamd lui donne : la page n'a
+// qu'une façon de le montrer.
+func (s *session) controle(noms map[string]string, resultat json.RawMessage, regle, sinon, domaine string) {
+	var r struct {
+		Type string `json:"type"`
+	}
+	_ = json.Unmarshal(resultat, &r) // vide : raté, sans dire pourquoi
+	x := Regle{Nom: cmp.Or(noms[r.Type], regle, sinon)}
+	if domaine = nettoyer(domaine, 160); domaine != "" {
+		x.Trouve = []string{domaine}
+	}
+	// Un seul de chaque : le dernier, quand la session envoie plusieurs messages.
+	s.controles = append(slices.DeleteFunc(slices.Clone(s.controles), func(y Regle) bool {
+		return strings.HasPrefix(y.Nom, "DMARC") == strings.HasPrefix(x.Nom, "DMARC")
+	}), x)
 }
 
 type memoire struct {
@@ -438,10 +456,14 @@ func (l *lot) stalwart(x *evenementStalwart, m *memoire, a annuaireStalwart) {
 	case "smtp.relay-not-allowed":
 		refus(premier(d.Vers), "550 5.7.1 Relay access denied")
 	case "smtp.dmarc-fail":
+		ses.controle(map[string]string{"dmarc.none": "DMARC_NA", "dmarc.temp-error": "DMARC_DNSFAIL", "dmarc.perm-error": "DMARC_BAD_POLICY"}, d.Resultat,
+			map[string]string{"reject": "DMARC_POLICY_REJECT", "quarantine": "DMARC_POLICY_QUARANTINE"}[d.Regle], "DMARC_POLICY_SOFTFAIL", d.Domaine)
 		if d.Strict && d.Regle == "reject" {
 			refus(premier(ses.vers), "550 5.7.1 DMARC policy: "+d.Domaine)
 		}
 	case "smtp.spf-from-fail":
+		ses.controle(map[string]string{"spf.none": "R_SPF_NA", "spf.soft-fail": "R_SPF_SOFTFAIL", "spf.neutral": "R_SPF_NEUTRAL", "spf.temp-error": "R_SPF_DNSFAIL", "spf.perm-error": "R_SPF_PERMFAIL"},
+			d.Resultat, "", "R_SPF_FAIL", d.Domaine)
 		if r := texte(d.Resultat); d.Strict && strings.Contains(r, "fail") && !strings.Contains(r, "soft") {
 			refus(premier(ses.vers), "550 5.7.23 SPF")
 		}
@@ -455,7 +477,8 @@ func (l *lot) stalwart(x *evenementStalwart, m *memoire, a annuaireStalwart) {
 		if qid == "" {
 			return
 		}
-		s := &session{de: nettoyer(d.De, 254), vers: d.Vers}
+		s := &session{de: nettoyer(d.De, 254), vers: d.Vers, controles: ses.controles}
+		ses.controles = nil // dits avant chaque message (SPF même avant « MAIL FROM »)
 		if x.Type == "queue.authenticated-message-queued" {
 			s.compte = cmp.Or(ses.compte, d.Compte, s.de)
 		}
@@ -522,6 +545,9 @@ func (l *lot) stalwart(x *evenementStalwart, m *memoire, a annuaireStalwart) {
 func (l *lot) debutStalwart(t int64, qid string, s *session, ip string, a annuaireStalwart) {
 	l.postfix(t, evenement{genre: evDebut, qid: qid, ip: cmp.Or(ip, s.ip), compte: s.compte})
 	n := l.deQid(qid, t)
+	if len(s.controles) > 0 {
+		n.detail = &Analyse{Regles: s.controles}
+	}
 	n.Expediteur, n.NbDest = cmp.Or(n.Expediteur, s.de), max(n.NbDest, len(s.vers))
 	for _, v := range s.vers {
 		b, alias := a.boite(v)
