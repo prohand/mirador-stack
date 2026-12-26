@@ -4,9 +4,12 @@ package console
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"mirador-stack/internal/i18n"
 )
 
 // SPEC § 391 : le bloc Paquets nomme le gestionnaire de la machine, même si
@@ -57,6 +60,15 @@ func TestPaquetsSelonLeSysteme(t *testing.T) {
 	_, page, _ := b.get(cl, "/machines/rocky1")
 	if !strings.Contains(blocDetails(page, `id="paquets"`), "nothing is installed") {
 		t.Error("bloc Paquets pas traduit")
+	}
+}
+
+// SPEC § 392 : chaque onglet a sa traduction (« Rapports » et « Connexions » oubliés).
+func TestOngletsTraduits(t *testing.T) {
+	for _, o := range append(slices.Clone(ongletsMail), ongletsCyber...) {
+		if !i18n.Connu(o.Nom) {
+			t.Errorf("onglet « %s » pas traduit", o.Nom)
+		}
 	}
 }
 

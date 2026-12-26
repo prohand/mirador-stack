@@ -4913,8 +4913,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Contrôles** : chaque test échoue sans sa correction ; page d'une machine : 64 mesures (8 apparences, jour et nuit,
   390 à 1400 px), sans débordement ni texte trop pâle ; essais avec des données au hasard sur 24 décodeurs : aucun défaut.
 - **Tests dans le désordre** : cinq tests échouent s'ils sont mélangés ou lancés deux fois, car ils partagent une mémoire.
-  Défaut des tests, pas de mirador ; GitHub les lance dans l'ordre.
+  Défaut des tests, pas de mirador ; corrigé ensuite (SPEC § 392).
 - **Pas essayé en vrai** : LXC, Rocky, openSUSE, autorité de certificats interne.
+
+## Onglets en anglais et tests indépendants (SPEC § 392) **[Validé le 26/12]**
+
+- **Corrigés** : onglets « Rapports » et « Connexions » traduits ; tests de la flotte et de l'interface indépendants.
+- **À mettre à jour** : le serveur seulement, à la prochaine version. Rien d'urgent.
+- **Contrôles** : tests mélangés et lancés deux fois, plusieurs ordres : verts. Mémoire, processeur et disque inchangés.
 
 ## Prochaine étape
 
