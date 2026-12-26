@@ -67,6 +67,8 @@ type Resultat struct {
 	// Fichiers sensibles et réglages de sshd (SPEC § 346, format 11).
 	Securite *Securite `json:"securite,omitempty"`
 	Erreurs  []string  `json:"erreurs,omitempty"`
+	// Bases en fichier, SQLite et DuckDB (SPEC § 427, format 15).
+	Bases []BaseFichier `json:"bases,omitempty"`
 }
 
 // TailleMaxFichier borne la lecture du fichier par l'agent.
@@ -180,6 +182,17 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 	r.InvitesHV = hv
 	if cfg.Securite {
 		r.Securite = lireSecurite("")
+	}
+	if cfg.BasesFichiers {
+		var avant []BaseFichier
+		if precedent != nil {
+			avant = precedent.Bases
+		}
+		bases, err := lireBasesFichier(dossierProcBases, cfg.BasesChemins, avant, maintenant)
+		if err != nil {
+			r.Erreurs = append(r.Erreurs, "bases en fichier : "+err.Error())
+		}
+		r.Bases = bases
 	}
 	return r
 }

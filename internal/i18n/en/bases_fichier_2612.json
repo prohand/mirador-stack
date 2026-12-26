@@ -1,0 +1,21 @@
+{
+  "PostgreSQL, MySQL et MariaDB lus par leur exporteur ; SQLite et DuckDB trouvés par l'agent": "PostgreSQL, MySQL and MariaDB read through their exporter; SQLite and DuckDB found by the agent",
+  "Bases en fichier : SQLite et DuckDB": "File databases: SQLite and DuckDB",
+  "Trouvées par l'agent parmi les fichiers ouverts, toutes les 15 minutes. Il lit la taille et les 16 premiers octets, jamais les données.": "Found by the agent among open files, every 15 minutes. It reads the size and the first 16 bytes, never the data.",
+  "Petites bases, moins de 1 Mo (%d)": "Small databases, under 1 MB (%d)",
+  "SQLite et DuckDB": "SQLite and DuckDB",
+  "PostgreSQL, MySQL et MariaDB": "PostgreSQL, MySQL and MariaDB",
+  "rien à faire, l'agent Linux trouve seul celles qu'un programme garde ouvertes. Pour une base ouverte seulement de temps en temps, donner son chemin dans": "nothing to do, the Linux agent finds on its own those a program keeps open. For a database opened only now and then, give its path in",
+  "Utilisée par": "Used by",
+  "Dernière écriture": "Last write",
+  "sans sauvegarde connue": "no known backup",
+  "fermée en ce moment": "closed right now",
+  "journal": "journal",
+  "Le journal n'est plus vidé dans la base : un programme garde sans doute une lecture ouverte.": "The journal is no longer emptied into the database: a program is probably keeping a read open.",
+  "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie arrêtée ou en retard, transaction oubliée, base qui grossit vite, journal jamais vidé. Seuils : page Règles, groupe Bases de données.": "Alerts already in place: database unreachable, connections almost all taken, replica stopped or late, forgotten transaction, fast-growing database, journal never emptied. Thresholds: Rules page, Databases group.",
+  "Journal de base jamais vidé": "Database journal never emptied",
+  "Base": "Database",
+  "Base SQLite ou DuckDB : plus de la moitié de sa taille d'hier, et plus de 2 Go. Causes courantes : import, historique jamais nettoyé. Que faire : régler la durée de conservation dans l'application avant que le disque soit plein. Import voulu : rien à faire, l'alerte se ferme le lendemain.": "SQLite or DuckDB database: more than half of yesterday's size, and more than 2 GB. Common causes: import, history never cleaned up. What to do: set the retention time in the application before the disk is full. Intended import: nothing to do, the alert closes the next day.",
+  "Le journal de la base %s de %s fait %so": "The journal of database %s on %s is %sB",
+  "Le journal (fichier -wal de SQLite, .wal de DuckDB) devrait être vidé régulièrement dans la base. Depuis 6 heures il reste énorme : un programme garde sans doute une lecture ouverte. Que faire : redémarrer proprement l'application. Ne jamais effacer ce fichier à la main : il contient des données.": "The journal (SQLite's -wal file, DuckDB's .wal) should regularly be emptied into the database. It has stayed huge for 6 hours: a program is probably keeping a read open. What to do: restart the application cleanly. Never delete this file by hand: it contains data."
+}

@@ -3,9 +3,9 @@
      matériel et système de chaque machine à agent, lus par l'agent. */}}
 <div class="titre-page titre-court"><div><h1>{{t "Inventaire"}}</h1>
 <p>{{$d.NbAvecInfos}} {{accord $d.NbAvecInfos "machine(s) avec inventaire"}} · {{$d.Modeles}} {{accord $d.Modeles "modèle(s) différent(s)"}}</p></div>
-<div class="actions"><a class="bouton secondaire" href="/inventory?format=csv{{with $d.Recherche}}&amp;q={{.}}{{end}}">{{t "Exporter (CSV)"}}</a></div></div>
+<div class="actions"><a class="bouton secondaire" href="/inventory?format=csv{{with $d.Recherche}}&amp;q={{.}}{{end}}{{with $d.Heure}}&amp;heure={{.}}{{end}}">{{t "Exporter (CSV)"}}</a></div></div>
 {{template "onglets-machines" (dict "Actif" "inventaire" "N" $.NbMajSecurite)}}
-<p class="sous">{{t "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu."}}</p>
+<p class="sous">{{t "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu."}} {{t "Windows : système et mise à l'heure."}}</p>
 {{with $d.Systemes}}<p class="puces-systemes">{{range .}}<span class="pastille">{{.Texte}} · {{.N}}</span> {{end}}</p>{{end}}
 {{with $d.APrevoir}}<section class="carte" id="echeances"><h2>{{t "Garantie et fin de support"}} ({{len .}})</h2>
 <p class="sous">{{t "Support fini ou qui finit dans les 6 mois, garantie qui finit dans les 6 mois. Après la fin du support, plus de correctifs de sécurité. Dates du système livrées avec mirador, modifiables sur la fiche de la machine."}}</p>
@@ -15,14 +15,15 @@
 <form method="get" action="/inventory" class="filtres-machines">
 <span class="recherche-machines"><input type="search" name="q" value="{{$d.Recherche}}" placeholder="{{t "Chercher une machine, un modèle, un système…"}}" maxlength="63" aria-label="{{t "Chercher dans l'inventaire"}}"><button class="secondaire">{{t "Filtrer"}}</button>{{if $d.Recherche}} <a href="/inventory">{{t "Effacer"}}</a>{{end}}</span>
 </form>
+{{with $d.Heures}}<nav class="puces-etiquettes rangee-defile" id="heure" aria-label="{{t "Mise à l'heure (NTP)"}}"><span class="doux">{{t "Mise à l'heure (NTP)"}}{{t " : "}}</span>{{range .}}<a href="{{.Lien}}"{{if .Actif}} aria-current="true"{{end}}>{{t .Libelle}} · {{.N}}</a>{{end}}</nav>{{end}}
 <section class="carte">
-{{if $d.Lignes}}<div class="defile"><table class="table-inventaire" data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Fabricant et modèle"}}</th><th>{{t "BIOS"}}</th><th>{{t "Processeur"}}</th><th class="nombre">{{t "Cœurs"}}</th><th class="nombre">{{t "Mémoire"}}</th><th>{{t "Système"}}</th><th>{{t "Noyau"}}</th></tr></thead><tbody>
+{{if $d.Lignes}}<div class="defile"><table class="table-inventaire" data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Fabricant et modèle"}}</th><th>{{t "BIOS"}}</th><th>{{t "Processeur"}}</th><th class="nombre">{{t "Cœurs"}}</th><th class="nombre">{{t "Mémoire"}}</th><th>{{t "Système"}}</th><th>{{t "Noyau"}}</th><th>{{t "Heure (NTP)"}}</th></tr></thead><tbody>
 {{range $d.Lignes}}<tr><td><a href="{{lienMachine .Machine}}#inventaire"><strong>{{.Machine}}</strong></a>{{with .Site}}<br><small class="doux">{{.}}</small>{{end}}</td>
 <td>{{.Materiel}}{{with .Type}}<br><small class="doux">{{.}}</small>{{end}}</td>
 <td>{{.BIOS}}{{with .BIOSDate}}<br><small class="doux">{{.}}</small>{{end}}</td>
 <td>{{.Processeur}}</td><td class="nombre">{{if .Coeurs}}{{.Coeurs}}{{end}}</td><td class="nombre">{{.Memoire}}</td>
-<td>{{.Systeme}}{{with index $d.Muettes .Machine}}<br><small class="texte-attention">{{tf "muette, relevé %s" (depuisS .)}}</small>{{end}}{{with index $d.Echeances .Machine}}{{if .Support.Connue}}<br><small class="doux">{{if .Support.Passee}}{{tf "support fini le %s" (.Support.Jour .Langue)}}{{else}}{{tf "support jusqu'au %s" (.Support.Jour .Langue)}}{{end}}</small>{{end}}{{end}}</td><td><small>{{.Noyau}}</small>{{with .Architecture}}<br><small class="doux">{{.}}</small>{{end}}</td></tr>
-{{end}}</tbody></table></div>{{else}}<p class="vide">{{if $d.Recherche}}{{t "Aucune machine ne correspond."}}{{else}}{{t "Aucun inventaire reçu pour l'instant (agents 0.19 ou plus, sous Linux)."}}{{end}}</p>{{end}}
-{{with $d.SansInfo}}<p class="sous">{{len .}} {{accord (len .) "machine(s) sans inventaire"}} {{t "(agent plus ancien, Windows ou FreeBSD) :"}} {{range $i, $n := .}}{{if $i}}, {{end}}<a href="{{lienMachine $n}}">{{$n}}</a>{{end}}.</p>{{end}}
+<td>{{.Systeme}}{{with index $d.Muettes .Machine}}<br><small class="texte-attention">{{tf "muette, relevé %s" (depuisS .)}}</small>{{end}}{{with index $d.Echeances .Machine}}{{if .Support.Connue}}<br><small class="doux">{{if .Support.Passee}}{{tf "support fini le %s" (.Support.Jour .Langue)}}{{else}}{{tf "support jusqu'au %s" (.Support.Jour .Langue)}}{{end}}</small>{{end}}{{end}}</td><td><small>{{.Noyau}}</small>{{with .Architecture}}<br><small class="doux">{{.}}</small>{{end}}</td><td>{{if .Horloge.Vide}}<span class="doux">—</span>{{else}}{{template "etat-heure" .Horloge}}{{end}}</td></tr>
+{{end}}</tbody></table></div>{{else}}<p class="vide">{{if or $d.Recherche $d.Heure}}{{t "Aucune machine ne correspond."}}{{else}}{{t "Aucun inventaire reçu pour l'instant (agents 0.19 ou plus, sous Linux)."}}{{end}}</p>{{end}}
+{{with $d.SansInfo}}<p class="sous">{{len .}} {{accord (len .) "machine(s) sans inventaire"}} {{t "(agent plus ancien, ou FreeBSD) :"}} {{range $i, $n := .}}{{if $i}}, {{end}}<a href="{{lienMachine $n}}">{{$n}}</a>{{end}}.</p>{{end}}
 </section>
 {{end}}

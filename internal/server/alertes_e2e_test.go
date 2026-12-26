@@ -78,8 +78,9 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 259 : + DomaineServeursDNS et CertificatInconnu (§ 394 et 395) ;
 	// 264 : + 5 règles des bases de données (§ 406) ;
 	// 273 : + cluster Proxmox (3), DHCP (3), heure (1) et Pangolin (2), § 408 à 411.
-	// 274 : + BaseGrossitVite (§ 423).
-	if code != 0 || !strings.Contains(sortie, "274 règle(s), 271 active(s)") {
+	// 274 : + BaseGrossitVite (§ 423) ;
+	// 276 : + FichierBaseGrossitVite et JournalBaseGonfle (§ 427).
+	if code != 0 || !strings.Contains(sortie, "276 règle(s), 273 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

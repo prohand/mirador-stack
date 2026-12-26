@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}
-<div class="titre-page titre-court"><h1 title="{{t "PostgreSQL, MySQL et MariaDB, lus par le collecteur à travers leur exporteur"}}">{{t "Bases de données"}}</h1></div>
+<div class="titre-page titre-court"><h1 title="{{t "PostgreSQL, MySQL et MariaDB lus par leur exporteur ; SQLite et DuckDB trouvés par l'agent"}}">{{t "Bases de données"}}</h1></div>
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Bases}}<div class="grille-apps">{{range $d.Bases}}
 <section class="carte app base{{if eq .Etat "erreur"}} panne{{else if eq .Etat "attention"}} degradee{{end}}">
@@ -27,9 +27,14 @@
 <div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#base-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="base-{{$i}}">{{$b.Script}}</pre></div>
 <p class="aide"><small>{{t "Le mot de passe est fabriqué sur la machine : mirador ne le voit pas. Le bloc peut être relancé sans risque."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
 <p><a href="{{$b.Lien}}">{{t "Voir le conteneur"}}</a></p></details>{{end}}</div></section>{{end}}
-<details class="carte" id="ajouter"{{if not (or $d.Bases $d.ASuivre)}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
+{{if or $d.Fichiers $d.Petits}}<section class="carte" id="fichiers"><h2>{{t "Bases en fichier : SQLite et DuckDB"}}</h2>
+<p class="aide"><small>{{t "Trouvées par l'agent parmi les fichiers ouverts, toutes les 15 minutes. Il lit la taille et les 16 premiers octets, jamais les données."}}</small></p>
+{{with $d.Fichiers}}{{template "bases-fichier" .}}{{end}}
+{{with $d.Petits}}<details class="base-tailles"{{if not $d.Fichiers}} open{{end}}><summary>{{tf "Petites bases, moins de 1 Mo (%d)" (len .)}}</summary>{{template "bases-fichier" .}}</details>{{end}}</section>{{end}}
+<details class="carte" id="ajouter"{{if not (or $d.Bases $d.ASuivre $d.Fichiers $d.Petits)}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
 <p><b>{{t "Sous Docker"}}</b>{{t " : "}}{{t "rien à remplir ici. L'agent de la machine trouve les bases et cette page donne le bloc à coller. Elles n'apparaissent pas ? Mettre l'agent à jour, et vérifier qu'il lit Docker (page Conteneurs)."}}</p>
-<p>{{t "mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
+<p><b>{{t "SQLite et DuckDB"}}</b>{{t " : "}}{{t "rien à faire, l'agent Linux trouve seul celles qu'un programme garde ouvertes. Pour une base ouverte seulement de temps en temps, donner son chemin dans"}} <code>/etc/mirador-agent/agent.conf</code>{{t " : "}}<code>MIRADOR_BASES_CHEMINS=/srv/app/ventes.duckdb</code></p>
+<p><b>{{t "PostgreSQL, MySQL et MariaDB"}}</b>{{t " : "}}{{t "mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
 {{if not $d.Collecteurs}}<p class="message attention">{{t "Il faut un collecteur sur le même réseau local. Une base sur un VPS sans collecteur n'est pas lisible pour l'instant."}}</p>{{end}}
 <div class="base-aide"><div><h3>{{t "PostgreSQL"}}</h3><ol>
 <li>{{t "Créer le compte (psql, sur le serveur principal) :"}}<pre>CREATE USER mirador CONNECTION LIMIT 5;
@@ -53,5 +58,5 @@ password=…</pre></li>
 <li>{{t "Laisser passer le port 9104 depuis le collecteur seulement."}}</li>
 <li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>mysql</code>{{t ", adresse"}} <code>http://192.168.1.20:9104/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderMy}}</pre></li></ol></div></div>
 {{if .Admin}}{{with $d.Collecteurs}}<p>{{t "Vos collecteurs"}}{{t " : "}}{{range $i, $x := .}}{{if $i}}, {{end}}<a href="/machines/{{$x}}#exporteurs">{{$x}}</a>{{end}}</p>{{end}}{{end}}
-<p class="aide"><small>{{t "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie arrêtée ou en retard, transaction oubliée. Seuils : page Règles, groupe Bases de données."}}</small></p></details>
+<p class="aide"><small>{{t "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie arrêtée ou en retard, transaction oubliée, base qui grossit vite, journal jamais vidé. Seuils : page Règles, groupe Bases de données."}}</small></p></details>
 {{end}}

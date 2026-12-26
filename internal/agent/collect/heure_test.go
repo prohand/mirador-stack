@@ -13,8 +13,12 @@ import (
 
 func TestHeure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
+		const periodeHeure = 15 * time.Minute
 		appels, ok, panne := 0, true, error(nil)
-		h := &Heure{maintenant: time.Now, lire: func() (bool, error) { appels++; return ok, panne }}
+		h := &Heure{maintenant: time.Now, periode: periodeHeure, lire: func() (releveHeure, error) {
+			appels++
+			return releveHeure{EtatConnu: true, OK: ok}, panne
+		}}
 		passage := func(attendu float64, present bool) {
 			t.Helper()
 			p := collecter(t, h)
@@ -36,7 +40,7 @@ func TestHeure(t *testing.T) {
 		panne = errors.New("panne")
 		time.Sleep(periodeHeure)
 		passage(0, true)
-		time.Sleep(ageMaxHeure)
+		time.Sleep(4 * periodeHeure)
 		passage(0, false)
 	})
 }

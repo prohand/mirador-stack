@@ -5053,6 +5053,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Fait** : bouton vers les lignes qui ont déclenché l'alerte ; mention claire si elles ne sont pas gardées.
 - **À mettre à jour** : le serveur seulement. **Mesures** : une recherche d'une ligne par page d'alerte, 0,7 s au plus.
 
+## Mise à l'heure (NTP), SQLite et DuckDB (SPEC § 426 et 427) **[Validé le 26/12]**
+
+- **NTP** : colonne et filtre dans l'Inventaire, serveur de temps utilisé, Windows compris (alerte aussi).
+- **SQLite et DuckDB** : trouvées seules par l'agent, conteneurs compris ; taille, progression, journal, dernière écriture ; deux alertes.
+- **Validé en particulier** : l'assistant root lit la liste des fichiers ouverts (droit déjà présent, usage nouveau).
+- **À mettre à jour** : le serveur et les agents, assistant root compris.
+- **Mesures** : agent : 0,03 ms par question à chrony ; assistant : 45 ms et 13 Mo passagers toutes les 15 min pour 24 000 fichiers
+  ouverts ; rien sur disque.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

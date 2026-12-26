@@ -704,6 +704,7 @@ MIRADOR_DOCKER=$URL_DOCKER
 MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
 $([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
+# MIRADOR_BASES_FICHIERS=non : ne pas chercher les bases SQLite et DuckDB ouvertes sur la machine
 
 # Services à ne pas surveiller (« activé mais arrêté »), séparés par des virgules.
 # Reprend /etc/obs-systemd-ignore s'il existe.
@@ -754,6 +755,7 @@ MIRADOR_DOCKER=$URL_DOCKER
 MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
 $([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
+# MIRADOR_BASES_FICHIERS=non : ne pas chercher les bases SQLite et DuckDB ouvertes sur la machine
 
 # Services à ne pas surveiller (« activé mais arrêté »), séparés par des virgules.
 MIRADOR_SYSTEMD_IGNORER=$(ignorer_systemd)
@@ -913,8 +915,10 @@ MemoryMax=100M
 
 # Durcissement : pas de réseau sortant, système en lecture seule
 NoNewPrivileges=yes
-# CAP_SYS_PTRACE : seulement pour lire /proc/<pid>/io des VM Proxmox (QEMU
-# est protégé par le noyau ; choix de l'utilisateur du 13/11, SPEC § 23.7).
+# CAP_SYS_PTRACE : pour lire /proc/<pid>/io des VM Proxmox (QEMU est protégé
+# par le noyau, SPEC § 23.7) et la liste des fichiers ouverts, où sont
+# trouvées les bases SQLite et DuckDB (SPEC § 427 ; MIRADOR_BASES_FICHIERS=non
+# pour s'en passer).
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
 ProtectSystem=strict
 # Lecture seule : empreinte des clés SSH autorisées (~/.ssh/authorized_keys,

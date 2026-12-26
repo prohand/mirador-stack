@@ -20,6 +20,15 @@ var ErrCanalAbsent = errors.New("journal absent")
 // répondent à la requête XPath (du plus récent au plus ancien). Lecture
 // seule, sans curseur ni fichier : à appeler toutes les quelques minutes.
 func DerniersEvenements(canal, requete string, n int) ([]EvenementCourt, error) {
+	return derniers(canal, requete, n, false)
+}
+
+// DerniersEvenementsXML : pareil, avec le contenu de chaque événement.
+func DerniersEvenementsXML(canal, requete string, n int) ([]EvenementCourt, error) {
+	return derniers(canal, requete, n, true)
+}
+
+func derniers(canal, requete string, n int, contenu bool) ([]EvenementCourt, error) {
 	if err := procEvtQuery.Find(); err != nil {
 		return nil, err
 	}
@@ -36,7 +45,7 @@ func DerniersEvenements(canal, requete string, n int) ([]EvenementCourt, error) 
 		return nil, err
 	}
 	defer fermer(q)
-	l := &Lecteur{contexte: ctx, tampon: make([]byte, 4096)}
+	l := &Lecteur{contexte: ctx, tampon: make([]byte, 4096), texte: make([]uint16, texteGarde)}
 	var out []EvenementCourt
 	var poignees [evenementsParAppel]uintptr
 	for len(out) < n {
@@ -63,6 +72,9 @@ func DerniersEvenements(canal, requete string, n int) ([]EvenementCourt, error) 
 				if v[proprieteDate].genre == typeFiletime {
 					ft := windows.Filetime{LowDateTime: uint32(v[proprieteDate].valeur), HighDateTime: uint32(v[proprieteDate].valeur >> 32)}
 					e.Temps = time.Unix(0, ft.Nanoseconds())
+				}
+				if contenu {
+					e.XML = l.enXML(h)
 				}
 				out = append(out, e)
 			}

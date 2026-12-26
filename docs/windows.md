@@ -93,6 +93,7 @@ aux deux.
 | `node_uname_info{sysname="Windows", release, version}` | version (ex. *Windows Server 2022 Standard 21H2 (20348.2849)*) |
 | `windows_service_running{name, start_mode}` | 1 en marche, 0 arrêté, pour chaque service |
 | `mirador_windows_antivirus_ok`, `mirador_windows_antivirus_signatures_timestamp_seconds` | centre de sécurité (service Defender sur un serveur), date des signatures |
+| `mirador_heure_synchronisee`, `mirador_heure_source_info{serveur, service}` | mise à l'heure et serveur de temps, chaque heure |
 | `mirador_windows_disque_chiffre` | BitLocker sur le disque du système |
 
 Pas (encore) sous Windows : charge (load), swap, températures, SMART,

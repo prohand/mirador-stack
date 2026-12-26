@@ -3,6 +3,7 @@
 package journal
 
 import (
+	"encoding/xml"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,20 @@ type EvenementCourt struct {
 	ID     uint16
 	Niveau uint8 // 1 critique, 2 erreur, 3 avertissement, 4 information (0 : information)
 	Temps  time.Time
+	XML    string // événement complet, si demandé (DerniersEvenementsXML)
+}
+
+// DonneesEvenement : valeurs nommées d'un événement (EventData).
+func DonneesEvenement(brut string) map[string]string {
+	var x evenementXML
+	if xml.Unmarshal([]byte(brut), &x) != nil {
+		return nil
+	}
+	v := map[string]string{}
+	for _, d := range x.EventData.Data {
+		v[d.Name] = strings.TrimSpace(d.Texte)
+	}
+	return v
 }
 
 // RequeteSauvegarde : requête XPath des événements dont le numéro est dans

@@ -40,6 +40,9 @@ import (
 //	mirador_cle_ssh_info{compte,genre,taille,empreinte} (SPEC § 398)
 //	mirador_cles_ssh_motif_lu, mirador_cles_ssh_ailleurs{motif} (SPEC § 402)
 //	mirador_compte_local_info{compte,etat} (SPEC § 404)
+//	mirador_base_fichier_info{chemin,conteneur,moteur,programme},
+//	mirador_base_fichier_octets, _journal_octets, _ouverte,
+//	_ecriture_timestamp_seconds{chemin,conteneur} (SPEC § 427)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -62,6 +65,11 @@ type Racine struct {
 	// Hyperviseurs : vrai si libvirt, Incus, LXD ou nspawn a des invités
 	// (l'assistant doit alors savoir les lister, format 9).
 	Hyperviseurs func() bool
+	// NomConteneur : nom Docker d'après l'identifiant (nil : Docker pas lu,
+	// l'identifiant est envoyé). Docker est relevé après ce collecteur : les
+	// noms arrivent au passage suivant.
+	NomConteneur func(id string) string
+	attenteNoms  int
 	// Sys : racine de /sys, pour la température des NVMe en direct (SPEC
 	// § 296) ; vide : seulement la valeur SMART de l'assistant.
 	Sys        string
@@ -144,6 +152,8 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 	if age > r.ageMax {
 		return nil
 	}
+
+	r.ajouterBases(b, res.Bases)
 
 	// Fichiers sensibles (empreinte seulement) et réglages du serveur SSH
 	// (SPEC § 346 et 347).

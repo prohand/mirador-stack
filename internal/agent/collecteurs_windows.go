@@ -22,6 +22,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewUname(),
 		collect.NewServicesWindows(),
 		collect.NewProtectionWindows(), // antivirus, disque chiffré (SPEC § 399)
+		collect.NewHeure(),             // mise à l'heure (NTP), serveur de temps (SPEC § 426)
 	}
 	// Hyper-V (SPEC § 214.8) : seulement si le rôle est installé.
 	if collect.HyperVPresent() {

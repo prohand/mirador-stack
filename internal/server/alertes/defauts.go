@@ -438,14 +438,11 @@ func ReglesMirador() []Regle {
 				"Vérifier NTP (timedatectl) sur la machine."}),
 		// Avant l'écart (SPEC § 410) : la machine ne reçoit plus l'heure.
 		m(Regle{Nom: "HeureNonSynchronisee", Groupe: "mirador",
-			Expr:    `min by (instance) (mirador_heure_synchronisee) == 0`,
+			Expr:    exprHeure,
 			Pour:    Duree(30 * time.Minute),
 			Gravite: Avertissement,
-			Resume:  "{{ $labels.instance }} ne met plus son horloge à l'heure",
-			Description: "Le système n'a plus reçu l'heure exacte depuis environ 9 h, ou jamais depuis son démarrage : l'horloge va dériver peu à peu " +
-				"(codes à usage unique refusés, certificats, cluster, journaux mal datés). Que faire : « timedatectl », puis vérifier le service " +
-				"(chrony, systemd-timesyncd ou ntpd) et que la machine joint son serveur de temps (port UDP 123).",
-			Note: "SPEC § 410"}),
+			Resume:  resumeHeure, Description: descrHeure,
+			Note: "SPEC § 410 et 426"}),
 		m(Regle{Nom: "MiseAJourAgentEchouee", Groupe: "mirador",
 			Expr:    `mirador_machine_maj_echec == 1`,
 			Pour:    Duree(30 * time.Minute), // SPEC § 61 : pas d'alerte pour une vérification ratée une fois
@@ -694,6 +691,25 @@ func ReglesMirador() []Regle {
 				"nettoyage (VACUUM) bloqué par une transaction oubliée. Que faire : chercher la table qui grossit avant que le disque soit plein. " +
 				"Import voulu : rien à faire, l'alerte se ferme le lendemain.",
 			Note: "SPEC § 423"}),
+		// SQLite et DuckDB (SPEC § 427).
+		m(Regle{Nom: "FichierBaseGrossitVite", Groupe: "bases",
+			Expr: `(max by (instance, conteneur, chemin) (mirador_base_fichier_octets) - max by (instance, conteneur, chemin) (mirador_base_fichier_octets offset 1d)) > 2e9 ` +
+				`and max by (instance, conteneur, chemin) (mirador_base_fichier_octets) > 1.5 * max by (instance, conteneur, chemin) (mirador_base_fichier_octets offset 1d)`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "La base {{ $labels.chemin }} de {{ $labels.instance }} a pris {{ $value | humanize1024 }}o en un jour",
+			Description: "Base SQLite ou DuckDB : plus de la moitié de sa taille d'hier, et plus de 2 Go. Causes courantes : import, historique jamais nettoyé. " +
+				"Que faire : régler la durée de conservation dans l'application avant que le disque soit plein. Import voulu : rien à faire, l'alerte se ferme le lendemain.",
+			Note: "SPEC § 427"}),
+		m(Regle{Nom: "JournalBaseGonfle", Groupe: "bases",
+			Expr: `max by (instance, conteneur, chemin) (mirador_base_fichier_journal_octets) > 1e9 ` +
+				`and max by (instance, conteneur, chemin) (mirador_base_fichier_journal_octets) > 0.5 * max by (instance, conteneur, chemin) (mirador_base_fichier_octets)`,
+			Pour:    Duree(6 * time.Hour),
+			Gravite: Avertissement,
+			Resume:  "Le journal de la base {{ $labels.chemin }} de {{ $labels.instance }} fait {{ $value | humanize1024 }}o",
+			Description: "Le journal (fichier -wal de SQLite, .wal de DuckDB) devrait être vidé régulièrement dans la base. Depuis 6 heures il reste énorme : " +
+				"un programme garde sans doute une lecture ouverte. Que faire : redémarrer proprement l'application. Ne jamais effacer ce fichier à la main : il contient des données.",
+			Note: "SPEC § 427"}),
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
 		// et les logs : une heure au plus).

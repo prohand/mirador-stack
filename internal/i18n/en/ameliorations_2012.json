@@ -7,7 +7,6 @@
   "%d tâche(s)": "%d task(s)",
   "%d à mettre à jour": "%d to update",
   "%d à regarder": "%d need attention",
-  "(agent plus ancien, Windows ou FreeBSD) :": "(older agent, Windows or FreeBSD):",
   "Ajouter un signe aux couleurs d'état : ✓ bon, ▲ attention, ✕ erreur (utile si l'on distingue mal le rouge du vert)": "Add a sign to status colours: ✓ good, ▲ warning, ✕ error (useful if red and green are hard to tell apart)",
   "Architecture": "Architecture",
   "Aucun inventaire reçu pour l'instant (agents 0.19 ou plus, sous Linux).": "No inventory received yet (agents 0.19 or later, on Linux).",
