@@ -233,11 +233,21 @@ func marcherBorne(src Source, racine string, max int) ([]gosnmp.SnmpPDU, error) 
 		if len(v) >= max {
 			return errAssez
 		}
+		// Texte coupé et recopié : sinon chaque valeur garderait en mémoire
+		// tout le paquet reçu (64 Ko), et un équipement qui répond avec
+		// d'énormes textes ferait tuer le collecteur (SPEC § 435).
+		if b, ok := pdu.Value.([]byte); ok {
+			pdu.Value = bytes.Clone(b[:min(len(b), tailleMaxValeur)])
+		}
 		v = append(v, pdu)
 		return nil
 	})
 	return v, err
 }
+
+// tailleMaxValeur : les plus longues valeurs utiles (listes de ports d'un
+// VLAN) font 512 octets.
+const tailleMaxValeur = 1024
 
 // dureeMaxReleve : un relevé complet (toutes les tables) ne dure jamais plus.
 const dureeMaxReleve = 60 * time.Second

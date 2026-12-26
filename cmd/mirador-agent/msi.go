@@ -21,6 +21,8 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha1" // #nosec G505 -- calcul imposé par Windows (sidService)
+	"encoding/binary"
 	"errors"
 	"flag"
 	"fmt"
@@ -30,8 +32,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"mirador-stack/internal/agent/config"
 )
@@ -53,6 +57,22 @@ type parametresMSI struct {
 	Proxy                              string // proxy sortant (SPEC § 174)
 	SansLogs, SansMetriques            string // « 1 » : oui ; « 0 » ou « non » : non ; vide : choix en place
 	Source                             string // chemin du MSI (OriginalDatabase)
+}
+
+// sidService : identifiant du compte virtuel « NT SERVICE\nom ». Windows le
+// calcule d'après le nom (SHA-1 du nom en majuscules, UTF-16) : connu même si
+// le service n'existe pas encore, ou plus (agent retiré, données gardées).
+func sidService(nom string) string {
+	var brut []byte
+	for _, c := range utf16.Encode([]rune(strings.ToUpper(nom))) {
+		brut = binary.LittleEndian.AppendUint16(brut, c)
+	}
+	h := sha1.Sum(brut) // #nosec G401 -- calcul imposé par Windows, pas une protection
+	sid := "S-1-5-80"
+	for i := 0; i < len(h); i += 4 {
+		sid += "-" + strconv.FormatUint(uint64(binary.LittleEndian.Uint32(h[i:])), 10)
+	}
+	return sid
 }
 
 // planMSI : ce qu'il faut écrire (calculé et vérifié avant de toucher à quoi que ce soit).
@@ -82,7 +102,14 @@ func lancerMSI(args []string, sortie, erreurs io.Writer) int {
 		return 2
 	}
 	hote, _ := os.Hostname()
-	plan, err := preparerMSI(p, config.DossierConfig, config.DossierEtat, hote)
+	// Le dossier est vérifié et fermé AVANT d'y lire quoi que ce soit (SPEC
+	// § 435) : sinon les réglages d'un agent.conf posé d'avance par un simple
+	// utilisateur étaient repris dans la nouvelle configuration.
+	var plan planMSI
+	err := fermerDossiers()
+	if err == nil {
+		plan, err = preparerMSI(p, config.DossierConfig, config.DossierEtat, hote)
+	}
 	if err == nil {
 		err = installerDepuisMSI(plan)
 	}

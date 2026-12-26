@@ -421,7 +421,7 @@ func TestAuditMasquePourLecture(t *testing.T) {
 	lea := b.connecterLecture(t)
 	const envoyeur = "198.51.100.77"
 	reserves := []string{"jean@exemple.fr", "203.0.113.9", "2001:db8:5::7", "compta-interne", "rapports@exemple.fr", "imap.exemple.fr",
-		"192.0.2.0/24", "2001:db8:9::/48", "192.0.2.44", "198.51.100.200", "bureau-notaire", "bob-local", "sujet-7f3a", envoyeur}
+		"192.0.2.0/24", "2001:db8:9::/48", "192.0.2.44", "198.51.100.200", "bureau-notaire", "bob-local", "portable-lea", "SHA256:essai", "sujet-7f3a", envoyeur}
 	for _, x := range [][5]string{
 		{"mail_bloquer", "Serveur A · 203.0.113.9, 2001:db8:5::7", "", "fait", ""},
 		{"mail_boite_couper", "Serveur A · jean@exemple.fr, compta-interne", "", "boîte compta-interne : refusé par 203.0.113.9", ""},
@@ -429,6 +429,7 @@ func TestAuditMasquePourLecture(t *testing.T) {
 		{"rapports_regles", "rapports@exemple.fr · imap.exemple.fr", "", "", ""},
 		{"cyber_accepte", "sudo|web1|bob-local", "", "", ""},
 		{"cyber_accepte", "net|203.0.113.9|443", "", "", ""},
+		{"cle_ssh_nom", "SHA256:essai : portable-lea", "", "", ""},
 		{"ssh_adresse_connue", "192.0.2.44 (toutes les machines)", "", "", ""},
 		{"reglages_securite", "securite", `{"echecs":5,"ips":""}`, `{"echecs":7,"ips":"192.0.2.0/24, 2001:db8:9::/48"}`, ""},
 		{"utilisateur_oidc_delie", "lea", "sujet-7f3a", "", ""},

@@ -243,7 +243,7 @@ func installerService(cheminConfig string) error {
 	if err := s.SetRecoveryActionsOnNonCrashFailures(true); err != nil {
 		return fmt.Errorf("actions de reprise : %w", err)
 	}
-	if err := poserDroits(); err != nil {
+	if err := fermerDossiers(); err != nil {
 		return err
 	}
 	// Journal de sécurité (SPEC § 359) : facultatif, l'agent tourne sans.
@@ -296,15 +296,8 @@ func ligneCommande(exe, cheminConfig string) string {
 //   - mirador-agent\donnees (état, token, tampon, journal) : le service en
 //     modification. Droits hérités par les fichiers, pas par les dossiers
 //     parents (« P » : héritage coupé).
-func poserDroits() error {
-	sid, _, _, err := windows.LookupSID("", compteService)
-	if err != nil {
-		return fmt.Errorf("compte %s introuvable : %w", compteService, err)
-	}
+func poserDroits(sid *windows.SID) error {
 	s := sid.String()
-	if err := assainir(config.DossierConfig, sid); err != nil {
-		return err
-	}
 	dossiers := []struct{ chemin, sddl string }{
 		{config.DossierConfig, "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FR;;;" + s + ")"},
 		{config.DossierEtat, "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;" + s + ")"},
@@ -318,6 +311,33 @@ func poserDroits() error {
 		}
 	}
 	return nil
+}
+
+// fermerDossiers : dossiers de l'agent vérifiés, créés et fermés. Un dossier
+// douteux est mis de côté. La vérification est refaite une fois les droits
+// posés (plus personne d'autre ne peut alors y écrire) : un fichier glissé
+// entre-temps est vu aussi (SPEC § 435).
+func fermerDossiers() error {
+	sid, err := windows.StringToSid(sidService(nomService))
+	if err != nil {
+		return err
+	}
+	for range 3 {
+		if _, err := assainir(config.DossierConfig, sid); err != nil {
+			return err
+		}
+		if err := poserDroits(sid); err != nil {
+			return err
+		}
+		ecarte, err := assainir(config.DossierConfig, sid)
+		if err != nil {
+			return err
+		}
+		if !ecarte {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s : un autre compte y écrit pendant l'installation", config.DossierConfig)
 }
 
 // --- Dossier créé d'avance par un utilisateur (revue du 09/12) ---------------
@@ -382,27 +402,27 @@ func douteux(dossier string, service *windows.SID) (string, error) {
 }
 
 // assainir : met le dossier de côté s'il contient quoi que ce soit de
-// douteux. Rien à faire s'il n'existe pas encore.
-func assainir(dossier string, service *windows.SID) error {
+// douteux (ecarte : vrai). Rien à faire s'il n'existe pas encore.
+func assainir(dossier string, service *windows.SID) (ecarte bool, err error) {
 	if _, err := os.Lstat(dossier); errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return false, nil
 	}
 	suspect, err := douteux(dossier, service)
 	if err != nil {
-		return fmt.Errorf("vérification de %s : %w", dossier, err)
+		return false, fmt.Errorf("vérification de %s : %w", dossier, err)
 	}
 	if suspect == "" {
-		return nil
+		return false, nil
 	}
 	// Renommer suffit : Administrateurs et SYSTEM ont « supprimer les
 	// sous-dossiers » sur C:\ProgramData, quels que soient les droits du
 	// dossier lui-même. Rien n'est effacé (à examiner).
-	cote := dossier + ".suspect-" + time.Now().Format("20060102-150405")
+	cote := dossier + ".suspect-" + time.Now().Format("20060102-150405.000")
 	if err := os.Rename(dossier, cote); err != nil {
-		return fmt.Errorf("%s n'appartient pas à un administrateur (%s) et ne peut pas être mis de côté : %w", dossier, suspect, err)
+		return false, fmt.Errorf("%s n'appartient pas à un administrateur (%s) et ne peut pas être mis de côté : %w", dossier, suspect, err)
 	}
 	fmt.Fprintf(os.Stderr, "attention : %s n'appartenait pas à un administrateur (%s) : mis de côté dans %s\n", dossier, suspect, cote)
-	return nil
+	return true, nil
 }
 
 func appliquerSDDL(chemin, sddl string) error {

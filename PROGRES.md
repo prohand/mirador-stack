@@ -5074,6 +5074,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : test de règle sur 7 jours 140 ms ; page MongoDB 14 ms et 1,5 Mo passagers par minute dans l'agent ; page Consommation
   33 ms pour un mois et 10 appareils ; rien sur disque.
 
+## Revue de sécurité du 26/12 (SPEC § 435) **[À valider]**
+
+- **Pages sans connexion** : aucune faille ; un test essaie maintenant toutes les adresses sans session.
+- **Corrigé** : installation Windows par MSI (dossier créé d'avance), masquage des mots de passe, mémoire du collecteur, script
+  d'installation relancé, deux informations trop visibles pour des comptes limités ou en lecture.
+- **À mettre à jour** : le serveur, les agents, le collecteur. **Mesures** : rien ne change.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -24350,3 +24350,33 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : une série par machine ; aucun calcul de plus.
 - **Menaces** : seul un nombre part vers mirador, pas le nom des programmes cachés.
 - **Tests** : `TestBasesFichierRefus`, `TestNomProgramme`, `TestBasesNonCherchees`.
+
+## 435. Revue de sécurité du 26/12, dont les pages sans connexion (demande du 26/12) **[À valider]**
+
+- **Demande** : « regarde s'il n'a pas de faille de sécurité en général et aussi sur les pages non authentifiées ».
+- **Pages sans connexion : aucune faille trouvée.** Relues : connexion, 2FA, passkey, connexion unique, premier administrateur,
+  `/ping/`, `/hook/`, `/status/`, `/blocklist/`, `/sante`, API des agents (enrôlement, installation, réception).
+- **Essai ajouté** (`TestRoutesSansSession`) : toutes les adresses de l'interface (plus de 200, lues dans le code) appelées sans
+  session : renvoi vers la connexion ou refus. Une page ajoutée plus tard est essayée sans rien faire.
+- **Même essai pour un compte lecture** (`TestRoutesCompteLecture`) : 403 sur toutes les adresses d'administration.
+- **Corrigé** (rien de critique) :
+  1. *Moyen, Windows, MSI* : un utilisateur sans droits pouvait créer d'avance `C:\ProgramData\mirador-agent\agent.conf` ; le dossier
+     était mis de côté, mais ses réglages (proxy, dossier du tampon, masquage coupé) étaient repris. Le dossier est maintenant
+     vérifié et fermé avant toute lecture. Le script PowerShell s'arrête dans ce cas. Première installation seulement.
+  2. *Moyen à faible, agent* : masquage incomplet : fin d'un mot de passe contenant un guillemet échappé, `SECRET_KEY`,
+     `private_key`, `DB_PASS`, `"pass"`. Ces valeurs arrivaient en clair dans les logs du serveur.
+  3. *Faible, collecteur* : un équipement SNMP piraté répondant d'énormes textes pouvait faire arrêter le collecteur (133 Mo
+     mesurés, limite 120). Textes coupés à 1 Ko. Même correction pour les lignes de pare-feu en syslog.
+  4. *Faible, installation* : un agent déjà piraté aurait pu écrire dans le terminal de root pendant que l'administrateur relance le
+     script. Les commandes sous le compte de l'agent ont leur propre session (`setsid`).
+  5. *Faible, compte limité à un site* : machine supprimée puis recréée sous le même nom : ses anciennes alertes et ses anciens
+     réglages restaient visibles sur les courbes et dans « Changements ».
+  6. *Faible, compte lecture* : le nom donné à une clé SSH était lisible dans l'audit.
+- **Aussi** : mots de passe des exporteurs de bases retirés de la ligne de commande (§ 431).
+- **Limites** : relecture du code et essais, pas un audit extérieur ; Windows essayé par les tests GitHub ; FreeBSD n'a pas `setsid` :
+  le point 4 y reste.
+- **À savoir** : les logs déjà reçus ne sont pas réécrits. Un secret du point 2 déjà arrivé y reste jusqu'à la fin de la durée de
+  conservation : le changer.
+- **Coût** : aucun ; masquage inchangé à la mesure près (2,4 à 2,9 µs pour 6 lignes).
+- **Tests** : `routes_acces_test.go`, `nom_reutilise_test.go`, `revue_2512_lot7_test.go`, `masque_formes_test.go`,
+  `releve_test.go`, `msi_test.go`, et deux dossiers piégés sur le Windows de GitHub.

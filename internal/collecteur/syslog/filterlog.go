@@ -148,6 +148,11 @@ func (c *CompteurFlux) Ajouter(hote string, f protocole.FluxBloque) {
 		c.perdus += uint64(n) // #nosec G115 -- n ≥ 1
 		return
 	}
+	if _, ok := c.n[k]; !ok {
+		// Nouvelle clé : textes recopiés, sinon elle garderait en mémoire toute
+		// la ligne reçue (8 Ko ; SPEC § 435).
+		k.f.Interface, k.f.Proto, k.f.Regle = strings.Clone(f.Interface), strings.Clone(f.Proto), strings.Clone(f.Regle)
+	}
 	c.n[k] += n
 }
 

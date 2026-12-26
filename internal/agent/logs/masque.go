@@ -47,7 +47,9 @@ const (
 	// guillemets est masquée en entier, espaces compris :
 	//   "valeur avec espaces"   'valeur'   \"valeur en JSON échappé\"
 	// Sinon : jusqu'à une espace, un guillemet, « , ; & » ou « \" ».
-	valeurCle = `(?:(")[^"\n]+|(')[^'\n]+|(\\")(?:[^"\\\n]|\\[^"\n])+|(?:[^\s"',;&\\]|\\[^\s"'])+)`
+	// Un guillemet échappé dans la valeur (« "ab\"cd" ») n'en est pas la fin
+	// (SPEC § 435 : la suite du mot de passe partait en clair).
+	valeurCle = `(?:(")(?:[^"\\\n]|\\.?)+|(')(?:[^'\\\n]|\\.?)+|(\\")(?:[^"\\\n]|\\[^"\n])+|(?:[^\s"',;&\\]|\\[^\s"'])+)`
 	// rempCle : remet le nom du champ et le guillemet ouvrant éventuel.
 	rempCle = "${1}${2}${3}${4}" + masqueTexte
 )
@@ -69,10 +71,17 @@ var modeles = map[string][]modele{
 		// password=xxx, passwd: xxx, pwd "xxx", mot_de_passe=xxx,
 		// {"password":"a b"}, {\"password\":\"x\"}
 		regleCle(`password|passwd|pwd|passphrase|mot_de_passe|mdp`, "pass", "pwd", "mot_de_passe", "mdp"),
+		// « pass » seul : DB_PASS=xxx, "pass":"xxx", user_pass: xxx. Pas
+		// « 12 pass: 3 » ni « bypass=oui » : ce ne sont pas des mots de passe.
+		{
+			re:           regexp.MustCompile(`(?i)((?:(?:[_-]|\b|\bdb|\buser)pass(?:\\?["']\s?[:=]|\s?=)|_pass\s?:)\s*)` + valeurCle),
+			remplacement: rempCle,
+			indices:      []string{"pass=", "pass =", "pass:", "pass :", "pass\"", "pass'", "pass\\"},
+		},
 		// Option de ligne de commande : --password secret, --pass=secret.
 		// La valeur ne commence pas par « - » (ce serait l'option suivante).
 		{
-			re:           regexp.MustCompile(`(?i)((?:^|[\s"'(])--?(?:password|passwd|pass|pwd)(?:\s+|=))(?:(")[^"\n]+|(')[^'\n]+|[^\s"'-][^\s"']*)`),
+			re:           regexp.MustCompile(`(?i)((?:^|[\s"'(])--?(?:password|passwd|pass|pwd)(?:\s+|=))(?:(")(?:[^"\\\n]|\\.?)+|(')(?:[^'\\\n]|\\.?)+|[^\s"'-][^\s"']*)`),
 			remplacement: rempCle,
 			indices:      []string{"-pass", "-pwd"},
 			sur:          true,
@@ -100,7 +109,7 @@ var modeles = map[string][]modele{
 		// Mots exacts de l'expression (relecture perf du 27/11 : « key » et
 		// « session » faisaient essayer l'expression sur « publickey » et sur
 		// chaque « session opened/closed »).
-		regleCle(`token|secret|access[_-]?key|session[_-]?id`, "token", "secret", "accesskey", "access_key", "access-key",
+		regleCle(`token|secret|secret[_-]?key|private[_-]?key|access[_-]?key|session[_-]?id`, "token", "secret", "privatekey", "private_key", "private-key", "accesskey", "access_key", "access-key",
 			"sessionid", "session_id", "session-id"),
 	},
 	// api_key=xxx, apikey: xxx, x-api-key: xxx
@@ -118,7 +127,7 @@ var modeles = map[string][]modele{
 		// En-têtes Cookie: / Set-Cookie: : toute la valeur (plusieurs
 		// cookies séparés par « ; »), jusqu'au guillemet fermant ou à la fin.
 		{
-			re:           regexp.MustCompile(`(?i)\b((?:set-)?cookie` + guillemetCle + `\s*:\s*)(?:(")[^"\n]+|(')[^'\n]+|(\\")(?:[^"\\\n]|\\[^"\n])+|[^\s"'\\][^"'\\\n]*)`),
+			re:           regexp.MustCompile(`(?i)\b((?:set-)?cookie` + guillemetCle + `\s*:\s*)(?:(")(?:[^"\\\n]|\\.?)+|(')(?:[^'\\\n]|\\.?)+|(\\")(?:[^"\\\n]|\\[^"\n])+|[^\s"'\\][^"'\\\n]*)`),
 			remplacement: rempCle,
 			indices:      []string{"cookie"},
 		},

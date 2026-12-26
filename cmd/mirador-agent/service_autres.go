@@ -15,6 +15,9 @@ func gererService(string, string) error {
 	return errors.New("-service n'existe que sous Windows")
 }
 
+// fermerDossiers : seulement sous Windows (sous Linux, le script s'en charge).
+func fermerDossiers() error { return nil }
+
 // installerDepuisMSI : seulement sous Windows.
 func installerDepuisMSI(planMSI) error {
 	return errors.New("-msi n'existe que sous Windows")

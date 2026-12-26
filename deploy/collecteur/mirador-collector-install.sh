@@ -105,6 +105,12 @@ unset _l _prec
 m() { if [ "$LANGUE" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 # die / info : un texte en français, suivi de sa traduction anglaise
 # (die "texte" "text") ; avec un seul texte, celui-ci est affiché tel quel.
+# sous_compte COMMANDE… : lance la commande sous le compte du collecteur, dans une
+# session à part. Sans setsid, elle partagerait le terminal de root : un collecteur
+# compromis (même compte) aurait pu s'en servir pour y taper des commandes
+# (SPEC § 435).
+sous_compte() { setsid -w runuser -u "$UTILISATEUR" -- "$@"; }
+
 die()  { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "$(m "ERREUR :" "ERROR:") $t" >&2; exit 1; }
 info() { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "==> $t"; }
 
@@ -211,7 +217,7 @@ dossier_sans_lien() {
 # rien. Vide si le compte ou le fichier n'existe pas.
 lire_collecteur() {
   id "$UTILISATEUR" >/dev/null 2>&1 || return 0
-  runuser -u "$UTILISATEUR" -- head -c 4096 -- "$1" 2>/dev/null || true
+  sous_compte head -c 4096 -- "$1" 2>/dev/null || true
 }
 
 # secret_collecteur FICHIER : token ou jeton du collecteur (lu par
@@ -812,7 +818,7 @@ fi
 ESSAI=$(mktemp -d)
 chmod 0755 "$ESSAI"
 install -o root -g root -m 0755 "$BINAIRE" "$ESSAI/mirador-collector"
-VERSION=$(runuser -u "$UTILISATEUR" -- timeout 30 "$ESSAI/mirador-collector" -version 2>/dev/null | awk '$1=="mirador-collector"{print $2}') || true
+VERSION=$(sous_compte timeout 30 "$ESSAI/mirador-collector" -version 2>/dev/null | awk '$1=="mirador-collector"{print $2}') || true
 [ -n "$VERSION" ] || die "ce n'est pas mirador-collector, ou il ne se lance pas (cette machine : $(uname -m))" "this is not mirador-collector, or it does not start (this machine: $(uname -m))"
 echo "$VERSION" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || die "version illisible : $VERSION" "unreadable version: $VERSION"
 if [ "$SIGNATURE_VERIFIEE" = oui ]; then
@@ -829,11 +835,11 @@ if [ "$SIGNATURE_VERIFIEE" = oui ]; then
   # compagnon acceptée (SPEC § 181 (revue du 10/12)).
   EN_PLACE=""
   if [ -f "$BIN_PROC" ]; then
-    EN_PLACE=$(runuser -u "$UTILISATEUR" -- timeout 30 "$BIN_PROC" -version 2>/dev/null | awk '$1=="mirador-collector"{print $2; exit}' || true)
+    EN_PLACE=$(sous_compte timeout 30 "$BIN_PROC" -version 2>/dev/null | awk '$1=="mirador-collector"{print $2; exit}' || true)
   fi
   LIEN_COLL=""
   if [ -d "$BIN_DIR" ] && [ ! -L "$BIN_DIR" ]; then
-    LIEN_COLL=$(runuser -u "$UTILISATEUR" -- readlink -- "$BIN_DIR/current" 2>/dev/null | sed -n '1s/^mirador-collector-//p' || true)
+    LIEN_COLL=$(sous_compte readlink -- "$BIN_DIR/current" 2>/dev/null | sed -n '1s/^mirador-collector-//p' || true)
   fi
   EN_PLACE=$(plus_recente "$EN_PLACE" "$LIEN_COLL")
   if [ "$VERSION_ANCIENNE" = non ] && version_plus_ancienne "$VERSION" "$EN_PLACE"; then
@@ -881,23 +887,23 @@ fi
 dossier_sans_lien "$VARLIB"
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$VARLIB"
 dossier_sans_lien "$BIN_DIR"
-runuser -u "$UTILISATEUR" -- sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR" \
+sous_compte sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR" \
   || die "dossier $BIN_DIR inutilisable par $UTILISATEUR" "folder $BIN_DIR not usable by $UTILISATEUR"
 dossier_sans_lien "$BIN_DIR"
 
 # Écritures dans les dossiers du collecteur : SOUS SON IDENTITÉ (runuser), un
 # lien posé par un collecteur compromis ne peut toucher que ses fichiers.
 ecrire_collecteur() { # FICHIER MODE < contenu
-  runuser -u "$UTILISATEUR" -- sh -c 'umask 077; rm -f -- "$1.tmp" && cat > "$1.tmp" && chmod "$2" "$1.tmp" && mv -f -- "$1.tmp" "$1"' sh "$1" "$2"
+  sous_compte sh -c 'umask 077; rm -f -- "$1.tmp" && cat > "$1.tmp" && chmod "$2" "$1.tmp" && mv -f -- "$1.tmp" "$1"' sh "$1" "$2"
 }
 
 info "Binaire $VERSION" "Binary $VERSION"
 # Mise à jour automatique encore à l'essai (10 min) : oubliée. Sinon le
 # collecteur, en la confirmant ou en l'annulant, reviendrait sur la version
 # posée ici (bug n° 8 du 25/12).
-runuser -u "$UTILISATEUR" -- rm -f -- "$BIN_DIR/essai.json"
+sous_compte rm -f -- "$BIN_DIR/essai.json"
 ecrire_collecteur "$BIN_DIR/mirador-collector-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible" "cannot copy the binary"
-runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
+sous_compte sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
   sh "mirador-collector-$VERSION" "$BIN_DIR" || die "lien current impossible" "cannot create the current link"
 
 # Compagnon : copie à root, jamais dans les dossiers du collecteur.
@@ -967,7 +973,7 @@ info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking th
 while :; do
   config_collecteur > "$ETC/collector.conf.tmp"
   chown root:"$UTILISATEUR" "$ETC/collector.conf.tmp"; chmod 0640 "$ETC/collector.conf.tmp"
-  if sortie=$(runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-collector" -verifier -config "$ETC/collector.conf.tmp" 2>&1); then
+  if sortie=$(sous_compte "$ESSAI/mirador-collector" -verifier -config "$ETC/collector.conf.tmp" 2>&1); then
     printf '%s\n' "$sortie"
     break
   fi

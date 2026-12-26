@@ -13,6 +13,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/tsdb"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/flotte"
@@ -73,6 +74,26 @@ func TestNomReutilise(t *testing.T) {
 	for _, a := range tous {
 		if p.voitAlerte(&a) == a.Debut.Before(coupure) {
 			t.Errorf("fiche de l'alerte du %s", a.Debut)
+		}
+	}
+	// Repères des courbes et changements de la machine (SPEC § 435) : demandés
+	// d'abord par un compte non limité, pour essayer aussi le cache.
+	b.machinesApprouvees(t, "web1")
+	for _, d := range []time.Time{coupure.Add(-time.Minute), coupure.Add(time.Minute)} {
+		if err := Auditer(ctx, b.db, "web:admin", "machine_notes", "web1", "", "", "", d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, x := range []struct {
+		ctx context.Context
+		n   int
+	}{{ctx, 2}, {limite, 1}} {
+		an := b.c.annotationsMachine(x.ctx, "web1", m.Add(-3*time.Hour), m)
+		if len(an.Alertes) != x.n || len(an.Evenements) != x.n {
+			t.Errorf("repères : %d alertes et %d événements, attendu %d", len(an.Alertes), len(an.Evenements), x.n)
+		}
+		if l := b.c.lignesChangements(x.ctx, "web1", m.Add(-3*time.Hour), m, 50, i18n.FR); len(l) != x.n {
+			t.Errorf("changements : %d, attendu %d", len(l), x.n)
 		}
 	}
 	// Logs : même date.
