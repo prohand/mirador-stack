@@ -107,8 +107,7 @@ type Serveur struct {
 	dns          *dnspublic.Suivi     // SPEC § 372 et 373
 	mail         *messagerie.Parc     // SPEC § 375 et 379
 	rapports     *rapportsmail.Suivi  // SPEC § 381
-	dmarc        echecsDMARC
-	dbFlux       [2]*sql.DB // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
+	dbFlux       [2]*sql.DB           // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
 	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
 	// demande du 30/11), rangée dans la base principale.
 	trafic *trafic.Recepteur

@@ -70,7 +70,8 @@ func (s *Serveur) domainesPrincipaux(ctx context.Context) (out []string, err err
 	return out, err
 }
 
-func (s *Serveur) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom string, v float64, etq ...string)) {
+func (i *interne) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom string, v float64, etq ...string)) {
+	s := i.s
 	r, err := dnspublic.Lire(ctx, s.db)
 	if err != nil {
 		s.journal.Warn("listes noires", "erreur", err)
@@ -105,7 +106,7 @@ func (s *Serveur) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom st
 	if s.mail == nil {
 		return // tests
 	}
-	for d, n := range s.echecsDMARC(ctx, t) {
+	for d, n := range i.echecsDMARC(ctx, t) {
 		ajout("mirador_mail_dmarc_echecs", float64(n), "domaine", d)
 	}
 	for _, x := range s.mail.Liste() {
@@ -157,9 +158,10 @@ type echecsDMARC struct {
 	l  map[string]int
 }
 
-func (s *Serveur) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
-	if s.rapports == nil || s.console == nil || t.Sub(s.dmarc.le) < rythmeDMARC {
-		return s.dmarc.l
+func (i *interne) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
+	s := i.s
+	if s.rapports == nil || s.console == nil || t.Sub(i.dmarc.le) < rythmeDMARC {
+		return i.dmarc.l
 	}
 	vide, err := s.rapports.Vide(ctx)
 	var l map[string]int
@@ -169,6 +171,6 @@ func (s *Serveur) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
 	if err != nil {
 		s.journal.Warn("rapports DMARC", "erreur", err)
 	}
-	s.dmarc = echecsDMARC{t, l}
+	i.dmarc = echecsDMARC{t, l}
 	return l
 }

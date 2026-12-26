@@ -23665,7 +23665,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Pour l'utilisateur** : rien d'autre ne change. `OublierDemandes` ne sert qu'aux tests, le serveur ne l'appelle pas.
 - **Coût** : aucun. **Menaces** : aucune nouvelle. **Tests** : `TestOngletsTraduits`.
 
-## 393. Page « Domaines » (demande du 26/12) **[À valider]**
+## 393. Page « Domaines » (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « Domaines n'est pas forcément accessible ». Les informations étaient dans trois pages.
 - **Changement** : menu › Domaines, sous Sondes, et Ctrl+K. Une ligne par nom : expiration, certificat, serveurs DNS, mails.
@@ -23676,7 +23676,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : lisible par un compte « lecture » (ce sont des données publiques du DNS) ; réglage réservé aux administrateurs.
 - **Tests** : `TestPageDomaines`, `TestPageDomainesDNS`, `TestCyberMails`, `TestInternetSaisieGardee`.
 
-## 394. Vol de domaine : serveurs DNS changés (demande du 26/12) **[À valider]**
+## 394. Vol de domaine : serveurs DNS changés (demande du 26/12) **[Validé le 26/12]**
 
 - **Changement** : les serveurs DNS (NS) de chaque domaine sont lus une fois par jour. S'ils changent : alerte **critique**
   `DomaineServeursDNS` pendant 24 h, et point grave dans Cybersécurité.
@@ -23686,7 +23686,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : un résolveur menteur peut créer une fausse alerte, pas en cacher une durablement.
 - **Tests** : `TestServeursDNSChanges`, `TestPageDomainesDNS`.
 
-## 395. Certificats créés sans vous (demande du 26/12) **[À valider]**
+## 395. Certificats créés sans vous (demande du 26/12) **[Validé le 26/12]**
 
 - **Changement** : lecture une fois par jour des journaux publics des certificats. Autorité jamais vue pour ce domaine : point
   à traiter et alerte `CertificatInconnu`. Nom jamais vu, autorité habituelle : pour information.
@@ -23699,7 +23699,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : réponse bornée en taille, jamais exécutée, affichée échappée ; HTTPS seulement.
 - **Tests** : `TestTransparence`, `TestTransparenceLimite`.
 
-## 396. Âge des points et points réglés (demande du 26/12) **[À valider]**
+## 396. Âge des points et points réglés (demande du 26/12) **[Validé le 26/12]**
 
 - **Changement** : chaque point dit « depuis 12 j ». « Depuis plus de… » s'il était là au premier relevé. Carte « Réglés
   depuis 30 jours » et sa tuile.
@@ -23711,13 +23711,13 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : aucune nouvelle ; textes déjà affichés, coupés à 200 caractères.
 - **Tests** : `TestAgeDesPoints`, `TestPointAccepteOublie`, `TestCleDeSuivi`.
 
-## 397. Sauvegardes dans « À traiter » (demande du 26/12) **[À valider]**
+## 397. Sauvegardes dans « À traiter » (demande du 26/12) **[Validé le 26/12]**
 
 - **Changement** : machines sans sauvegarde, sauvegardes en échec ou en retard, et (pour information) une seule copie.
 - **Même calcul** que la page Sauvegardes, exclusions comprises. Aucune sauvegarde connue nulle part : un seul point.
 - **Coût** : calcul gardé 10 minutes. **Menaces** : aucune nouvelle. **Tests** : `TestSauvegardesCyber`.
 
-## 398. Clés SSH : qui ouvre quoi (demande du 26/12) **[À valider]**
+## 398. Clés SSH : qui ouvre quoi (demande du 26/12) **[Validé le 26/12]**
 
 - **Changement** : onglet Accès, une ligne par clé, les machines et comptes qu'elle ouvre, son type. On peut lui donner un nom.
   Clé DSA, ou RSA de moins de 2048 bits : point à traiter.
@@ -23729,7 +23729,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Limites** : `AuthorizedKeysCommand`, un autre `AuthorizedKeysFile` et les certificats SSH ne sont pas lus.
 - **Tests** : `TestClesAutorisees`, `TestSourcesCyber`.
 
-## 399. Windows : antivirus et disque (demande du 26/12) **[À valider]**
+## 399. Windows : antivirus et disque (demande du 26/12) **[Validé le 26/12]**
 
 - **Changement** : antivirus arrêté, signatures de plus d'une semaine, disque du système pas chiffré (pour information).
 - **Agent** : Centre de sécurité de Windows (toutes marques), sinon le service Defender ; registre pour les signatures et
@@ -23739,7 +23739,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : trois séries par machine, au rythme lent. **Menaces** : aucune nouvelle.
 - **Tests** : `TestSourcesCyber`, tests de `protection_commun_test.go`.
 
-## 400. Images Docker plus récentes (demande du 26/12) **[À valider]**
+## 400. Images Docker plus récentes (demande du 26/12) **[Validé le 26/12]**
 
 - **Changement** : mirador demande au registre si l'étiquette utilisée (ex. `postgres:16`) a un contenu plus récent. Montré dans
   Conteneurs et, pour information, dans Cybersécurité. Rien n'est téléchargé ni installé.
@@ -23752,7 +23752,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   privées, n'envoie aucun mot de passe et borne les réponses.
 - **Tests** : `TestDecouper`, `TestImages`, `TestJetonRefuse`, `TestSourcesCyber`.
 
-## 401. Page Cybersécurité mieux rangée (demande du 26/12) **[À valider]**
+## 401. Page Cybersécurité mieux rangée (demande du 26/12) **[Validé le 26/12]**
 
 - **Avant** : sept onglets, une longue liste sans filtre, les mêmes changements à deux endroits, les mails dans « Vu d'Internet ».
 - **« À traiter »** : « À traiter d'abord » (ouvert), « Ensuite » (replié, avec le nom des machines), « Pour information »
@@ -23762,7 +23762,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucune lecture en plus pour le rangement. **Menaces** : filtres inconnus ignorés ; page réservée aux administrateurs.
 - **Tests** : `TestRangementCyber`, `TestChronoQuoi`, `TestPageCyberSuite`, `TestLot8ChronologieMachine`.
 
-## 402. Clés SSH rangées ailleurs (demande du 26/12) **[À valider]**
+## 402. Clés SSH rangées ailleurs (demande du 26/12) **[Validé le 26/12]**
 
 - **Avant** : seuls `~/.ssh/authorized_keys` et `authorized_keys2` étaient lus. Une clé posée ailleurs ne se voyait pas.
 - **Changement** : l'assistant root suit `AuthorizedKeysFile` (`%h`, `%u`, `%U`, `%%`). Un fichier commun à tous les
@@ -23775,7 +23775,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   n'est pas lu. Seule l'empreinte de la clé part, jamais la clé.
 - **Tests** : `cles_ssh_test.go`, `securite_test.go`, `fichiers_test.go`.
 
-## 403. Qui peut créer vos certificats : CAA (demande du 26/12) **[À valider]**
+## 403. Qui peut créer vos certificats : CAA (demande du 26/12) **[Validé le 26/12]**
 
 - **Page Domaines** : autorités permises pour chaque nom, ou « toutes peuvent », avec la ligne DNS à ajouter d'après
   l'autorité du certificat actuel.
@@ -23787,7 +23787,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : réponse DNS trop longue ou cassée : ignorée, textes coupés. Aucun nouveau destinataire.
 - **Tests** : `TestCAA`, `TestCAAChange`, `TestCAAHorsMails`, `TestPageCAA`.
 
-## 404. Personnes : départ de quelqu'un (demande du 26/12) **[À valider]**
+## 404. Personnes : départ de quelqu'un (demande du 26/12) **[Validé le 26/12]**
 
 - **Onglet « Personnes »** : rattacher à chacun ses comptes, ses clés SSH et son compte de mirador. On voit alors tout ce
   qu'il ouvre et sa dernière connexion SSH.
@@ -23803,7 +23803,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   d'un compte vient de la machine : les commandes proposées ne le reprennent que s'il est simple (lettres, chiffres, `._-`).
 - **Tests** : `TestPersonnes`, `TestCommandesPersonne`.
 
-## 405. Rapport de sécurité du mois (demande du 26/12) **[À valider]**
+## 405. Rapport de sécurité du mois (demande du 26/12) **[Validé le 26/12]**
 
 - **Onglet « Rapport du mois »** : points réglés, apparus, ouverts depuis plus de 30 jours, délai habituel, alertes,
   changements, connexions SSH ratées, paquets bloqués, départs. Bouton « Imprimer » (ou PDF).
@@ -23815,7 +23815,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : même droit que la page ; aucun envoi, aucun fichier.
 - **Tests** : `TestRapportMois`, `TestRapportPremierMois`.
 
-## 406. Bases de données : PostgreSQL, MySQL, MariaDB (demande du 26/12) **[À valider]**
+## 406. Bases de données : PostgreSQL, MySQL, MariaDB (demande du 26/12) **[Validé le 26/12]**
 
 - **Page « Bases de données »** : une carte par base (connexions, transactions ou requêtes, requêtes lentes, part lue en
   mémoire, interblocages, taille, copies), les plus graves d'abord ; tableau de bord ; aide « Suivre une base ».
@@ -23832,7 +23832,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `bases_test.go`, avec de vraies pages d'exporteurs (PostgreSQL 16, MariaDB 10.11) ; règles comptées dans
   `alertes_e2e_test.go`.
 
-## 407. Titre caché par « Ouvrir admin » au téléphone (capture du 26/12) **[À valider]**
+## 407. Titre caché par « Ouvrir admin » au téléphone (capture du 26/12) **[Validé le 26/12]**
 
 - **Défaut** : dans la barre du haut, le titre de la page passait sous « Ouvrir admin ».
 - **Correction** : en haut de page, la barre garde ses boutons et le titre est celui de la page. Page descendue : le titre

@@ -54,6 +54,7 @@ type interne struct {
 	// lecture échoue.
 	relevesSuivies map[string]*taches.Detectee
 	etatsApps      map[string]int // dernier état écrit de chaque application
+	dmarc          echecsDMARC    // rapports DMARC (SPEC § 381)
 }
 
 // delaiServicesAttendus : sans donnée reçue d'une machine depuis ce temps,
@@ -190,7 +191,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// § 352 à 360).
 	s.ajoutsCyber(ctx, t, ajout)
 	s.ajoutsPortsInternet(ctx, t, ajout)
-	s.ajoutsMail(ctx, t, ajout)
+	i.ajoutsMail(ctx, t, ajout)
 
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)

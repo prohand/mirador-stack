@@ -4922,7 +4922,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **À mettre à jour** : le serveur seulement, à la prochaine version. Rien d'urgent.
 - **Contrôles** : tests mélangés et lancés deux fois, plusieurs ordres : verts. Mémoire, processeur et disque inchangés.
 
-## Domaines, sept contrôles de plus, Cybersécurité mieux rangée (SPEC § 393 à 401) **[À valider]**
+## Domaines, sept contrôles de plus, Cybersécurité mieux rangée (SPEC § 393 à 401) **[Validé le 26/12]**
 
 - **Fait** : page Domaines ; serveurs DNS changés ; certificats créés sans vous ; âge des points et points réglés ;
   sauvegardes ; clés SSH ; antivirus et disque de Windows ; images Docker plus récentes ; page Cybersécurité rangée par
@@ -4937,7 +4937,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Essayé en vrai** : lecture des registres publics Docker Hub, ghcr.io, quay.io, lscr.io, gcr.io, GitLab et Microsoft.
 - **Pas essayé en vrai** : un vrai Windows, vos domaines, vos registres.
 
-## Personnes, rapport du mois, bases de données, CAA, clés ailleurs (SPEC § 402 à 407) **[À valider]**
+## Personnes, rapport du mois, bases de données, CAA, clés ailleurs (SPEC § 402 à 407) **[Validé le 26/12]**
 
 - **Fait** : clés SSH rangées ailleurs ; autorités permises (CAA) dans Domaines ; onglet « Personnes » et départs ;
   onglet « Rapport du mois » à imprimer ; page « Bases de données » (PostgreSQL, MySQL, MariaDB) ; titre du téléphone.
@@ -4950,6 +4950,8 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Contrôles** : tests complets, accès concurrents, données au hasard (clés, CAA), gosec sur les paquets touchés ;
   8 apparences de jour et de nuit, 390 à 1400 px, impression, clavier, anglais. Agent compilé pour Windows, FreeBSD et ARM.
 - **Essayé en vrai** : exporteurs sur PostgreSQL 16 et MariaDB 10.11 de test, avec copie arrêtée et base coupée.
+- **Test instable corrigé** : `TestRevueSanteStockage` lançait un second passage en même temps que la tâche de fond ; la
+  mémoire des rapports DMARC appartient maintenant à cette tâche. Sans effet en service.
 - **Pas essayé en vrai** : vos machines, vos domaines, MySQL d'Oracle, un vrai téléphone.
 
 ## Prochaine étape
