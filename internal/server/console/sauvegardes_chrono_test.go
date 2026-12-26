@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -182,7 +183,7 @@ func TestConservationMessagerie(t *testing.T) {
 	parc := b.messagerie(t, srv)
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	const page = "/settings/retention"
-	if _, corps, _ := b.get(cl, page); strings.Contains(corps, `id="messagerie"`) {
+	if _, corps, _ := b.get(cl, page); strings.Contains(corps, `data-cons-carte="mail"`) {
 		t.Error("montrée sans serveur")
 	}
 	if err := ecrireReglage(ctx, b.db, messagerie.CleReglage, `[{"id":"1","genre":"mailcow","nom":"boite-lue","cle":"c","jours":10},{"id":"2","genre":"stalwart","nom":"autre","jours":7}]`, "test", b.h.maintenant()); err != nil {
@@ -195,31 +196,53 @@ func TestConservationMessagerie(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ := b.get(cl, page)
-	pageContient(t, corps, []string{`id="messagerie"`, "<b>3 j</b>le plus ancien", "boite-lue", `<option value="10" selected>10 jours`, `name="jours_2"`}, nil)
+	pageContient(t, corps, []string{`data-cons-carte="mail" data-actuel-jours="10"`, "boite-lue · mailcow", "<b>3 j</b>le plus ancien", `<option value="10" selected>10 jours`, `name="jours_2"`}, nil)
+	// Un seul formulaire avec les autres durées (SPEC § 420).
 	jours := func(a, z string, plus ...string) string {
-		v := url.Values{"csrf": {b.csrf(cl, page)}, "action": {"messagerie"}, "jours_1": {a}, "jours_2": {z}}
-		if len(plus) > 0 {
-			v.Set("code", plus[0])
+		v := url.Values{"csrf": {b.csrf(cl, page)}, "action": {"enregistrer"}, "jours_1": {a}, "jours_2": {z}, "brut": {"7d"}, "agrege": {"30d"}, "logs": {"30d"},
+			"audit": {"365d"}, "historique": {"180d"}, "max_brut_go": {"5"}, "max_agrege_go": {"1"}, "max_logs_go": {"4"}}
+		for i := 0; i < len(plus); i += 2 {
+			v.Set(plus[i], plus[i+1])
 		}
 		b.post(cl, page, v)
 		l, _ := messagerie.LireReglages(ctx, b.db)
 		if l[0].Cle != "c" {
 			t.Error("clé perdue")
 		}
-		return (time.Duration(l[0].Jours) * 24 * time.Hour).String() + " " + (time.Duration(l[1].Jours) * 24 * time.Hour).String()
+		return fmt.Sprint(l[0].Jours, l[1].Jours)
+	}
+	attente := func() bool {
+		a, err := LireAttente(ctx, b.db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a != nil
 	}
 	b.quitterModeAdmin(cl)
-	if x := jours("14", "7"); x != "336h0m0s 168h0m0s" || b.nbAudit("mail_conservation") != 1 {
+	if x := jours("14", "7"); x != "14 7" || b.nbAudit("mail_conservation") != 1 {
 		t.Error("hausse :", x)
 	}
-	if x := jours("3", "30"); x != "336h0m0s 168h0m0s" {
-		t.Error("baisse sans code :", x)
+	for quoi, plus := range map[string][]string{"sans confirmation": nil, "sans code": {"confirmer", "1"}} {
+		if x := jours("3", "30", plus...); x != "14 7" {
+			t.Errorf("baisse %s : %s", quoi, x)
+		}
 	}
-	if x := jours("31", "7"); x != "336h0m0s 168h0m0s" {
+	if x := jours("31", "7"); x != "14 7" {
 		t.Error("31 jours :", x)
 	}
-	if x := jours("3", "30", b.code(secret)); x != "72h0m0s 720h0m0s" {
-		t.Error("baisse :", x)
+	// Une durée de logs fausse : rien n'est enregistré, messages compris.
+	if x := jours("20", "7", "logs", "beaucoup"); x != "14 7" {
+		t.Error("à moitié enregistré :", x)
+	}
+	// Baisse des logs programmée ; toucher ensuite aux messages seuls ne l'annule pas.
+	if x := jours("3", "30", "logs", "14d", "confirmer", "1", "code", b.code(secret)); x != "3 30" || !attente() {
+		t.Error("les deux baisses :", x, attente())
+	}
+	if x := jours("7", "30"); x != "7 30" || !attente() {
+		t.Error("messages seuls :", x, attente())
+	}
+	if x := jours("1", "1", "action", "defaut"); x != "7 30" {
+		t.Error("valeurs par défaut :", x)
 	}
 	if _, corps, _ = b.get(b.connecterLecture(t), page); strings.Contains(corps, "boite-lue") {
 		t.Error("compte en lecture : nom du serveur montré")

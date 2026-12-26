@@ -64,7 +64,7 @@
   function secChoisie(sel) { return parseInt(sel.options[sel.selectedIndex].getAttribute("data-sec"), 10) || 0; }
   function nombre(attr, el) { return parseFloat(el.getAttribute(attr)) || 0; }
   function calculer() {
-    var total = disque ? nombre("data-base", disque) : 0, baisses = [];
+    var total = disque ? nombre("data-base", disque) : 0, baisses = [], mails = [];
     f.querySelectorAll("[data-cons-carte]").forEach(function (k) {
       var titre = k.querySelector("h3").textContent;
       if (k.getAttribute("data-cons-carte") === "historique") {
@@ -75,6 +75,14 @@
               texteSec(sel, avant), texteSec(sel, sec), texteSec(sel, sec)));
           }
         });
+        return;
+      }
+      if (k.getAttribute("data-cons-carte") === "mail") { // messages : en jours, sans plafond
+        var c = k.querySelector("[data-cons-duree]"), j = nombre("data-actuel-jours", k);
+        if (parseInt(c.value, 10) < j) {
+          var choisi = c.options[c.selectedIndex].textContent, actuel = c.querySelector('option[value="' + j + '"]');
+          mails.push(mettre(T("%s : %s → %s (plus ancien que %s supprimé)"), k.querySelector("small").textContent, actuel ? actuel.textContent : j, choisi, choisi));
+        }
         return;
       }
       var sel = k.querySelector("[data-cons-duree]"), champ = k.querySelector("[data-cons-plafond]"), prev = k.querySelector("[data-cons-prev]");
@@ -111,18 +119,21 @@
       }
     }
     var bloc = f.querySelector("[data-cons-baisse]"), txt = f.querySelector("[data-cons-baisse-texte]");
-    bloc.hidden = baisses.length === 0;
-    if (!baisses.length) {
-      f.querySelector("[data-cons-confirmer]").checked = false;
-      return;
-    }
-    txt.textContent = "";
-    var ul = document.createElement("ul");
-    baisses.forEach(function (b) { var li = document.createElement("li"); li.textContent = b; ul.appendChild(li); });
-    var p = document.createElement("span");
-    p.textContent = T("Ces données seront supprimées 5 min après l'enregistrement (annulable d'ici là) :");
-    txt.appendChild(p);
-    txt.appendChild(ul);
+    bloc.hidden = !baisses.length && !mails.length;
+    if (bloc.hidden) { f.querySelector("[data-cons-confirmer]").checked = false; }
+    lister(txt, T("Ces données seront supprimées 5 min après l'enregistrement (annulable d'ici là) :"), baisses);
+    lister(f.querySelector("[data-cons-baisse-mails]"), T("Ces messages seront supprimés dans l'heure, sans annulation possible :"), mails);
+  }
+  // Une phrase et sa liste ; rien si la liste est vide.
+  function lister(zone, titre, l) {
+    zone.textContent = "";
+    zone.hidden = !l.length;
+    if (!l.length) { return; }
+    var p = document.createElement("span"), ul = document.createElement("ul");
+    p.textContent = titre;
+    l.forEach(function (b) { var li = document.createElement("li"); li.textContent = b; ul.appendChild(li); });
+    zone.appendChild(p);
+    zone.appendChild(ul);
   }
   f.addEventListener("input", calculer);
   f.addEventListener("change", calculer);

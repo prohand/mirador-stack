@@ -24081,3 +24081,17 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - compte en lecture seule : refusé à l'enregistrement, avec la raison.
 - **Tests** : `TestApresLecture` (faux serveur IMAP), `TestReglagesBoiteRapports` ; `TestBoite` vérifie toujours que, d'office,
   rien d'autre que des lectures n'est demandé.
+
+## 420. Conservation : la messagerie avec le reste (retour du 26/12) **[À valider]**
+
+- **Retour** : « faudrait regrouper je pense non ? » : la messagerie avait sa carte à part, sur toute la largeur, et son propre
+  bouton « Enregistrer ».
+- **Fait** : une carte par serveur de messagerie dans la même grille que les métriques, les logs et l'historique ; un seul
+  bouton « Enregistrer ». Les rapports DMARC et TLS ont leur carte (place, durée fixe de 90 jours).
+- **Baisser une durée de messages** demande maintenant la confirmation, en plus du code 2FA, comme le reste. L'encadré dit à
+  part ce qui part dans l'heure sans annulation (messages) et ce qui part 5 minutes après, annulable (le reste).
+- Une valeur fausse : rien n'est enregistré. Ne changer que les messages n'annule pas une réduction qui attend.
+- « Valeurs par défaut » ne touche pas à la messagerie : elle n'efface donc jamais de messages.
+- **Coût** : aucun. **Menaces** : celles du § 418 ; une confirmation de plus.
+- **Tests** : `TestConservationMessagerie`, `TestConservationPage` ; page vue de 390 à 1870 px, sans débordement dans les huit
+  apparences.

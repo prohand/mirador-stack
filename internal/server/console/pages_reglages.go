@@ -608,9 +608,6 @@ func (c *Console) postConservation(q *req) {
 	f := champs{q}
 	ctx := q.r.Context()
 	switch f.texte("action") {
-	case "messagerie":
-		c.retour(q, "/settings/retention#messagerie", c.garderMails(q, f), "conservation des messages enregistrée")
-		return
 	case "annuler":
 		c.retour(q, "/settings/retention", AnnulerReduction(ctx, c.db, q.qui(), q.ip.String(), q.t), "réduction annulée : rien n'a été supprimé")
 		return
@@ -658,20 +655,39 @@ func (c *Console) postConservation(q *req) {
 	if f.texte("action") == "defaut" {
 		n, errs = ConservationDefaut(), nil
 	}
+	// Messagerie (SPEC § 420) : dans le même formulaire. « Valeurs par défaut »
+	// n'y touche pas.
+	var mails map[string]int
+	var moinsDeMails bool
+	if f.texte("action") != "defaut" {
+		var err error
+		if mails, moinsDeMails, err = c.changementsMail(ctx, f); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	err := errors.Join(append(errs, n.Valider())...)
+	seulementMails := false // le reste n'a pas bougé : une réduction en attente le reste
 	if err == nil {
 		avant, _ := LireConservation(ctx, c.db)
-		if avant.reduit(n) {
+		seulementMails = len(mails) > 0 && n == avant
+		if reduit := avant.reduit(n); reduit || moinsDeMails {
 			// Garde-fou du brief : confirmation + 2FA avant toute réduction.
 			if !f.coche("confirmer") {
-				err = fmt.Errorf("cette modification supprimera des données (%s) : cocher la confirmation", texteChangements(q.l, avant, n))
+				quoi := q.T("messages")
+				if reduit {
+					quoi = texteChangements(q.l, avant, n)
+				}
+				err = fmt.Errorf("cette modification supprimera des données (%s) : cocher la confirmation", quoi)
 			} else {
 				err = c.verifierCode(q)
 			}
 		}
 	}
 	ok := "réglages enregistrés et appliqués"
-	if err == nil {
+	if err == nil && len(mails) > 0 {
+		err = c.garderMails(q, mails)
+	}
+	if err == nil && !seulementMails {
 		var attente bool
 		enCours, _ := LireAttente(ctx, c.db)
 		if attente, err = EcrireConservation(ctx, c.db, n, q.qui(), q.ip.String(), q.t); err == nil && attente {
@@ -685,6 +701,9 @@ func (c *Console) postConservation(q *req) {
 				ok += " ; la réduction qui attendait est annulée (refaire la réduction si elle est toujours voulue)"
 			}
 		}
+	}
+	if moinsDeMails && !seulementMails {
+		ok = q.T(ok) + q.T(" ; pour les messages, effet dans l'heure")
 	}
 	c.retour(q, "/settings/retention", err, ok)
 }

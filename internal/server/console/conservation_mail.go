@@ -49,17 +49,17 @@ func (c *Console) mailsGardes(ctx context.Context, q *req) (out []mailGarde) {
 	return out
 }
 
-// garderMails : une durée plus courte efface des messages, donc code 2FA
-// comme pour les autres données de la page.
-func (c *Console) garderMails(q *req, f champs) error {
+// changementsMail : durées choisies qui ne sont pas celles d'aujourd'hui, par
+// serveur. baisse : l'une d'elles est plus courte, donc efface des messages.
+func (c *Console) changementsMail(ctx context.Context, f champs) (change map[string]int, baisse bool, err error) {
 	if c.opt.Messagerie == nil {
-		return errors.New("aucun serveur réglé")
+		return nil, false, nil
 	}
-	l, err := messagerie.LireReglages(q.r.Context(), c.db)
+	l, err := messagerie.LireReglages(ctx, c.db)
 	if err != nil {
-		return err
+		return nil, false, err
 	}
-	change, baisse := map[string]int{}, false
+	change = map[string]int{}
 	for _, r := range l {
 		brut := f.texte("jours_" + r.ID)
 		if brut == "" { // ajouté entre-temps
@@ -67,17 +67,16 @@ func (c *Console) garderMails(q *req, f champs) error {
 		}
 		n, err := strconv.Atoi(brut)
 		if err != nil || n < 1 || n > messagerie.JoursMax {
-			return errors.New("conservation : entre 1 et 30 jours")
+			return nil, false, errors.New("conservation : entre 1 et 30 jours")
 		}
 		if n != r.Jours {
 			change[r.ID], baisse = n, baisse || n < r.Jours
 		}
 	}
-	if baisse {
-		if err := c.verifierCode(q); err != nil {
-			return err
-		}
-	}
+	return change, baisse, nil
+}
+
+func (c *Console) garderMails(q *req, change map[string]int) error {
 	for id, n := range change {
 		if err := c.changerServeurs(q, "mail_conservation", id, func(l []messagerie.Reglage, i int) ([]messagerie.Reglage, error) {
 			l[i].Jours = n

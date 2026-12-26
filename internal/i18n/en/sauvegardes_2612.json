@@ -11,11 +11,7 @@
   "Les %d premières sauvegardes, celles en problème d'abord.": "The first %d backups, those with a problem first.",
   "Les 300 plus récentes.": "The 300 most recent.",
   "Aucune sauvegarde à dessiner.": "No backup to draw.",
-  "conservation des messages enregistrée": "message retention saved",
   "le plus ancien": "oldest",
-  "Garder les messages": "Keep messages",
-  "Seule la trace des messages est gardée (dates, adresses, sujets), jamais leur contenu. 30 jours au plus. Une durée plus courte efface les plus anciens dans l'heure.": "Only the trace of messages is kept (dates, addresses, subjects), never their content. 30 days at most. A shorter time deletes the oldest ones within the hour.",
-  "Rapports DMARC et TLS : gardés 90 jours, %s.": "DMARC and TLS reports: kept 90 days, %s.",
   "Réussie": "Successful",
   "Plus gardé": "No longer kept",
   "seules les 60 dernières exécutions le sont": "only the last 60 runs are",
@@ -46,5 +42,11 @@
   "%d message(s) marqué(s) comme lu(s) à la dernière lecture.": "%d message(s) marked as read at the last read.",
   "ce serveur ne sait pas effacer un seul message : choisir « marquer comme lus »": "this server cannot delete a single message: choose \"mark as read\"",
   "ce compte ne peut que lire ce dossier : ni marquer, ni effacer": "this account can only read this folder: no marking, no deleting",
-  "rapports gardés, mais le serveur refuse de marquer ou d'effacer des messages": "reports kept, but the server refuses to mark or delete some messages"
+  "rapports gardés, mais le serveur refuse de marquer ou d'effacer des messages": "reports kept, but the server refuses to mark or delete some messages",
+  "La trace des messages (dates, adresses, sujets), jamais leur contenu. 30 jours au plus.": "The trace of messages (dates, addresses, subjects), never their content. 30 days at most.",
+  "messages": "messages",
+  "Gardés 90 jours : durée fixe.": "Kept 90 days: fixed duration.",
+  "Messages : dans l'heure, sans annulation.": "Messages: within the hour, no cancelling.",
+  "La messagerie garde ses durées.": "Mail keeps its durations.",
+  " ; pour les messages, effet dans l'heure": "; for messages, within the hour"
 }

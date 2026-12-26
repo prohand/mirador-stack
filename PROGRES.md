@@ -5019,6 +5019,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   jour et de nuit, et à l'impression.
 - **Pas essayé** : marquer et effacer sur un vrai serveur mail ; seulement sur le faux serveur IMAP des essais.
 
+## Conservation : la messagerie avec le reste (SPEC § 420) **[À valider]**
+
+- **Fait** : une seule grille et un seul bouton dans Réglages › Conservation ; confirmation aussi pour les messages.
+- **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change en mémoire, calcul ou disque.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
