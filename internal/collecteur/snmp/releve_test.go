@@ -196,3 +196,28 @@ func TestMarcheBornee(t *testing.T) {
 		t.Errorf("%d réponses gardées", len(v))
 	}
 }
+
+type sourceGrosTextes struct{ sourceEnPanne }
+
+func (sourceGrosTextes) BulkWalk(racine string, f gosnmp.WalkFunc) error {
+	for i := range 50 {
+		if err := f(gosnmp.SnmpPDU{Name: racine + "." + strconv.Itoa(i), Value: make([]byte, 60_000)}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Équipement qui répond avec d'énormes textes (SPEC § 435) : coupés et
+// recopiés, la mémoire du collecteur reste bornée.
+func TestMarcheTextesEnormes(t *testing.T) {
+	v, err := marcherBorne(sourceGrosTextes{}, "1.3.6.1", 100)
+	if err != nil || len(v) != 50 {
+		t.Fatal(len(v), err)
+	}
+	for _, p := range v {
+		if b := p.Value.([]byte); len(b) != tailleMaxValeur || cap(b) > 2*tailleMaxValeur {
+			t.Fatalf("valeur de %d octets gardée (%d réservés)", len(b), cap(b))
+		}
+	}
+}

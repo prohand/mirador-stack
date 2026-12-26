@@ -24250,3 +24250,159 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `racine/bases_test.go` (vraie base SQLite dans le vrai /proc, faux programmes, bornes), `collect/bases_fichier_test.go`,
   `bases_fichier_test.go` (page et alertes) ; vrais conteneurs Docker (dont sans root et en lecture seule) et vraie base DuckDB, avec
   exactement les droits du service.
+
+## 428. Essayer une règle sur 7 jours avant de l'enregistrer (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : « fais tout » (six améliorations proposées, § 428 à 433).
+- **Avant** : un test sur 24 h existait déjà, sur les valeurs brutes. Une panne d'hier passait inaperçue.
+- **Fait** : bouton « Tester sur 7 jours » ; « Cette règle aurait sonné N fois », en tenant compte de « pendant » ; et, si la règle
+  existe déjà, « La règle enregistrée : N fois » pour voir l'effet du changement.
+- **Choix** : calcul jour par jour, un point par intervalle de la règle (1 min au moins). Rien n'est gardé, rien n'est envoyé.
+- **Limites** : 40 s au plus, 200 déclenchements montrés ; « marge de retour » et silences non comptés.
+- **Coût** (60 machines, un point par minute) : 24 h : 11 à 21 ms ; 7 jours : 68 à 140 ms ; mémoire rendue aussitôt.
+- **Menaces** : administrateurs seulement ; mêmes limites que les autres requêtes (séries, durée).
+- **Tests** : `regles_essai_test.go`, `console_e2e_test.go`.
+
+## 429. Mots de passe et clés écrits dans les logs (demande du 26/12) **[Validé le 26/12]**
+
+- **Fait** : l'agent masque déjà ces secrets avant l'envoi. Il compte maintenant quel programme en écrit, et de quel genre
+  (`mirador_logs_secrets_total`). Un point dans Cybersécurité, « Accès », avec quoi faire et un lien vers les logs.
+- **Choix** : seulement les genres sûrs (mot de passe, jeton, clé d'API, en-tête d'autorisation). Pas les e-mails, les cartes, ni les
+  expressions ajoutées à la main.
+- **Limites** : logs syslog du collecteur et logs du trafic web non comptés ; 50 programmes par machine.
+- **Coût** : lignes normales : inchangé, rien d'alloué. Ligne avec un secret : 25 µs, comme avant.
+- **Menaces** : le secret, sa longueur ou une partie ne quittent jamais la machine ; seul le nom du programme part. Page réservée aux
+  administrateurs.
+- **Tests** : `logs/secrets_test.go`, `cyber_secrets_test.go`.
+
+## 430. Export de chaque base (demande du 26/12) **[Validé le 26/12]**
+
+- **Fait** : sur chaque base, « Export de la base » : la sauvegarde faite pour elle (`pg_dump`, `mysqldump`, `mongodump`…), reconnue
+  parmi celles déjà suivies par mirador, avec sa date et son résultat ; sinon « aucun connu ». Sous Docker, le script d'un export
+  chaque nuit, à enregistrer dans `/etc/cron.daily`.
+- **Choix** :
+  - ce n'est pas une alerte : la copie de la machine reste une sauvegarde ;
+  - dans le doute (deux bases, un nom qui ne dit pas laquelle), rien n'est affirmé ;
+  - Redis : rien, c'est le plus souvent un cache ;
+  - mirador n'exporte rien lui-même : il faudrait un compte qui lit toutes les données.
+- **Limites** : reconnaissance par le nom ; un export lancé par un script au nom quelconque n'est pas vu.
+- **Coût** : aucune mesure de plus, aucune lecture de plus.
+- **Menaces** : script affiché seulement, jamais lancé ; nom de conteneur vérifié (`lettres, chiffres, _ . -`) avant d'être écrit dedans ;
+  export lisible par root seul (`umask 077`) ; mot de passe lu dans le conteneur, jamais sur la ligne de commande de la machine.
+- **Tests** : `bases_export_test.go` ; scripts lancés sur de vrais PostgreSQL 17, MariaDB 11.4 et MongoDB 7, export MongoDB relu.
+
+## 431. Bases de données : Redis, Valkey et MongoDB (demande du 26/12) **[Validé le 26/12]**
+
+- **Fait** : mêmes cartes, même bloc à coller sous Docker, mêmes explications hors Docker. Cinq alertes de plus : *RedisPresquePlein*,
+  *RedisEcritureRatee*, *CopieRedisCoupee*, *MembreMongoAbsent*, *CopieMongoEnRetard* ; *BaseInjoignable* et
+  *BaseConnexionsPresquePleines* élargies (règles non modifiées seulement). Courbes dans le tableau Bases de données. Fin de support.
+- **Choix** :
+  - Redis plein n'est un problème que s'il n'a pas le droit d'effacer des clés (`noeviction`) ;
+  - Redis et Valkey trouvés sous Docker : rangés à part, repliés, sans reproche de sauvegarde ;
+  - étiquettes inutiles des deux exporteurs retirées par l'agent : Redis en met 14 (la série était coupée), MongoDB met l'état du
+    membre partout (toutes les séries changeaient à chaque bascule).
+- **Limites** : grappes « Redis Cluster » et « Sentinel » non détaillées ; MongoDB fragmenté non détaillé.
+- **Coût** : Redis : 18 séries, exporteur 6 Mo. MongoDB : 25 à 31 séries, exporteur 13 Mo ; sa page fait 1 Mo : 14 ms de calcul et 1,5 Mo
+  passagers dans l'agent par minute.
+- **Menaces** : compte MongoDB `clusterMonitor` (état seulement). Redis n'a souvent qu'un mot de passe commun : l'exporteur le reçoit,
+  mirador jamais. Mots de passe passés par l'environnement, plus sur la ligne de commande (« ps ») : aussi corrigé pour PostgreSQL et
+  MySQL.
+- **Tests** : vraies pages de Redis 7.2, Valkey 8.1 et MongoDB 7.0 (seul, en copie, copie coupée, membre perdu, arrêté) ; blocs lancés
+  sur un vrai Docker, avec et sans mot de passe.
+
+## 432. Inventaire : matériel des machines Windows (demande du 26/12) **[Validé le 26/12]**
+
+- **Fait** : fabricant, modèle, type, carte mère, BIOS et processeur, comme sous Linux, dans la page Inventaire et l'export CSV.
+- **Choix** : lecture du registre (`HKLM\HARDWARE\DESCRIPTION\System`), où Windows recopie le BIOS au démarrage. Ni WMI ni PowerShell.
+- **Limites** : pas de numéro de série, comme sous Linux ; type de boîtier absent des anciens Windows.
+- **Coût** : une dizaine de lectures du registre par heure ; deux séries par machine.
+- **Menaces** : lecture seule, clés lisibles par tout compte.
+- **Tests** : `TestMaterielWindows` ; `TestMaterielWindowsReel` sur le Windows de GitHub.
+
+## 433. Consommation électrique (demande du 26/12) **[Validé le 26/12]**
+
+- **Fait** : page « Consommation électrique » : watts, moyenne sur 24 h, kWh et coût par mois et par an, courbe sur 30 jours. Sources :
+  onduleur d'un NAS Synology (SNMP), `nut_exporter`, cartes de gestion (iDRAC, iLO…). Au menu seulement si quelque chose est mesuré.
+- **Choix** :
+  - un onduleur qui ne donne que sa charge en % : watts calculés avec sa puissance maximale, lue ou saisie ;
+  - dès qu'un onduleur est là, les cartes de gestion sont montrées mais pas ajoutées : un serveur derrière lui serait compté deux
+    fois. Réglable par appareil ;
+  - moyennes sur des points espacés de 10 min : une valeur qui ne bouge pas est gardée moins souvent, la moyenne simple était fausse ;
+  - pas de prix par défaut : il change d'un contrat à l'autre ;
+  - désactivable dans Réglages › Fonctions (demande du 26/12) : menu et page coupés, rien n'est calculé, réglages gardés.
+- **Limites** : précision d'un onduleur, 5 à 10 % ; pas de prises connectées ni d'heures creuses.
+- **Coût** : deux séries de plus par NAS avec onduleur ; page : 33 ms pour 10 appareils et un mois de mesures.
+- **Menaces** : réglage réservé aux administrateurs et noté dans l'audit ; nombres vérifiés (ni négatif, ni infini).
+- **Tests** : `energie_test.go`.
+
+## 434. Bases SQLite et DuckDB manquantes : dire pourquoi (retour du 26/12) **[Validé le 26/12]**
+
+- **Retour** : « je vois des bases sqlite remonter mais rien pour Gladys Assistant qui a une base duckdb et sqlite ».
+- **Essai** : vrai Gladys 4 sous Docker (aussi en `--privileged`), droits exacts de l'assistant root : ses deux bases sont trouvées. Sans
+  le droit `CAP_SYS_PTRACE`, aucune ne l'est, et rien ne le disait.
+- **Cause probable** : assistant root absent, trop ancien, ou service installé par un vieux script. L'assistant se met à jour seul, mais
+  pas son service systemd, donc pas ses droits : il faut relancer le script d'installation.
+- **Fait** :
+  - l'assistant compte les programmes dont Linux lui cache les fichiers ouverts (`mirador_bases_fichier_refus`) ;
+  - page Bases de données : « Pas cherchées, ou pas partout : N machines », avec la raison et la commande à relancer ;
+  - programme Node.js récent : montré « node » au lieu de « MainThread ».
+- **Choix** : replié et sans alerte. Se passer de l'assistant root est un choix permis. Recherche coupée exprès : non signalée.
+- **Limites** : assistant 0.39.0 avec un vieux service : signalé seulement une fois passé à la version suivante.
+- **Coût** : une série par machine ; aucun calcul de plus.
+- **Menaces** : seul un nombre part vers mirador, pas le nom des programmes cachés.
+- **Tests** : `TestBasesFichierRefus`, `TestNomProgramme`, `TestBasesNonCherchees`.
+
+## 435. Revue de sécurité du 26/12, dont les pages sans connexion (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : « regarde s'il n'a pas de faille de sécurité en général et aussi sur les pages non authentifiées ».
+- **Pages sans connexion : aucune faille trouvée.** Relues : connexion, 2FA, passkey, connexion unique, premier administrateur,
+  `/ping/`, `/hook/`, `/status/`, `/blocklist/`, `/sante`, API des agents (enrôlement, installation, réception).
+- **Essai ajouté** (`TestRoutesSansSession`) : toutes les adresses de l'interface (plus de 200, lues dans le code) appelées sans
+  session : renvoi vers la connexion ou refus. Une page ajoutée plus tard est essayée sans rien faire.
+- **Même essai pour un compte lecture** (`TestRoutesCompteLecture`) : 403 sur toutes les adresses d'administration.
+- **Corrigé** (rien de critique) :
+  1. *Moyen, Windows, MSI* : un utilisateur sans droits pouvait créer d'avance `C:\ProgramData\mirador-agent\agent.conf` ; le dossier
+     était mis de côté, mais ses réglages (proxy, dossier du tampon, masquage coupé) étaient repris. Le dossier est maintenant
+     vérifié et fermé avant toute lecture. Le script PowerShell s'arrête dans ce cas. Première installation seulement.
+  2. *Moyen à faible, agent* : masquage incomplet : fin d'un mot de passe contenant un guillemet échappé, `SECRET_KEY`,
+     `private_key`, `DB_PASS`, `"pass"`. Ces valeurs arrivaient en clair dans les logs du serveur.
+  3. *Faible, collecteur* : un équipement SNMP piraté répondant d'énormes textes pouvait faire arrêter le collecteur (133 Mo
+     mesurés, limite 120). Textes coupés à 1 Ko. Même correction pour les lignes de pare-feu en syslog.
+  4. *Faible, installation* : un agent déjà piraté aurait pu écrire dans le terminal de root pendant que l'administrateur relance le
+     script. Les commandes sous le compte de l'agent ont leur propre session (`setsid`).
+  5. *Faible, compte limité à un site* : machine supprimée puis recréée sous le même nom : ses anciennes alertes et ses anciens
+     réglages restaient visibles sur les courbes et dans « Changements ».
+  6. *Faible, compte lecture* : le nom donné à une clé SSH était lisible dans l'audit.
+- **Aussi** : mots de passe des exporteurs de bases retirés de la ligne de commande (§ 431).
+- **Limites** : relecture du code et essais, pas un audit extérieur ; Windows essayé par les tests GitHub ; FreeBSD n'a pas `setsid` :
+  le point 4 y reste.
+- **À savoir** : les logs déjà reçus ne sont pas réécrits. Un secret du point 2 déjà arrivé y reste jusqu'à la fin de la durée de
+  conservation : le changer.
+- **Coût** : aucun ; masquage inchangé à la mesure près (2,4 à 2,9 µs pour 6 lignes).
+- **Tests** : `routes_acces_test.go`, `nom_reutilise_test.go`, `revue_2512_lot7_test.go`, `masque_formes_test.go`,
+  `releve_test.go`, `msi_test.go`, et deux dossiers piégés sur le Windows de GitHub.
+
+## 436. Coupure de courant : une seule alerte par site (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : « Fais 4 » (une seule alerte « site sans courant » au lieu d'une par machine).
+- **Existait déjà** : « Site injoignable » (§ 39), seulement si **toutes** les machines du site se taisent, sans connaître la cause.
+- **Fait** :
+  - l'onduleur d'un site passe sur batterie : message « Coupure de courant : site X » ;
+  - les machines du site qui se taisent (règles de panne) rejoignent cette alerte, même si une partie seulement tombe ;
+  - au retour : « Courant revenu », durée, machines revenues, machines encore muettes ;
+  - Alertes › Coupures : liste des coupures de courant sur 30 jours ;
+  - réglage « Règles qui veulent dire « onduleur sur batterie » » à côté des dépendances.
+- **Choix** :
+  - un NAS qui s'éteint ferme son alerte : l'état de l'onduleur est relu avant de dire « courant revenu ». Vaut aussi sans site ;
+  - machine rattachée si elle se tait de 5 min avant la coupure à 10 min après le retour ;
+  - machines qui s'éteignent l'une après l'autre : un message toutes les 15 min au plus ;
+  - « OB » puis « OB LB » (batterie faible) : même coupure, pas de second message.
+- **Corrigé en passant** : `NasInjoignable` ne comptait pas comme « machine en panne » (seul son ancien nom était dans la liste).
+  Ajouté, y compris aux listes déjà enregistrées. Un NAS injoignable compte donc aussi dans Disponibilité et Coupures.
+- **Limites** : seul l'onduleur d'un NAS Synology a une règle fournie ; sites non réglés : rien n'est regroupé ; les sondes en échec
+  gardent leur message ; le modèle de message « site » de l'administrateur ne sert pas ici ; la page Alertes montre toujours chaque
+  alerte ; après un redémarrage du serveur, un onduleur muet depuis plus de 30 min n'est plus suivi.
+- **Coût** : 24 µs toutes les 5 s pour 300 alertes ; une requête toutes les 30 s par onduleur qui ne répond plus. Rien en base.
+- **Menaces** : une machine piratée pourrait faire croire à une coupure et retarder de 15 min l'annonce des pannes de son propre
+  site ; il lui faut une mesure d'onduleur à son nom. Aucune alerte n'est supprimée, elle est regroupée.
+- **Tests** : `courant_test.go` (coupure complète, voisins, redémarrage), `onduleur_test.go`, `coupures_test.go`, `reglages_vue_test.go`.

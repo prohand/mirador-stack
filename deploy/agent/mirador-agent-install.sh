@@ -185,6 +185,12 @@ unset _l _prec
 m() { if [ "$LANGUE" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 # die / info : un texte en français, suivi de sa traduction anglaise
 # (die "texte" "text") ; avec un seul texte, celui-ci est affiché tel quel.
+# sous_compte COMMANDE… : lance la commande sous le compte de l'agent, dans une
+# session à part. Sans setsid, elle partagerait le terminal de root : un agent
+# compromis (même compte) aurait pu s'en servir pour y taper des commandes
+# (SPEC § 435).
+sous_compte() { setsid -w runuser -u "$UTILISATEUR" -- "$@"; }
+
 die()  { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "$(m "ERREUR :" "ERROR:") $t" >&2; exit 1; }
 info() { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "==> $t"; }
 
@@ -341,10 +347,10 @@ acl_trafic_web() {
       # Dossiers parents : traversée seulement (x, sans lister), s'il le faut.
       p=$(dirname -- "$d")
       while [ "$p" != / ]; do
-        runuser -u "$UTILISATEUR" -- test -x "$p" || setfacl -m "u:$UTILISATEUR:x" -- "$p"
+        sous_compte test -x "$p" || setfacl -m "u:$UTILISATEUR:x" -- "$p"
         p=$(dirname -- "$p")
       done
-      if runuser -u "$UTILISATEUR" -- test -r "$d"; then
+      if sous_compte test -r "$d"; then
         echo "$(m "  lecture permise : $d" "  read access granted: $d")"
         grep -qxF -- "$d" "$LISTE_TRAFIC_WEB" || echo "$d" >> "$LISTE_TRAFIC_WEB"
         n=$((n + 1))
@@ -436,10 +442,10 @@ fi
 # ---------------------------------------------------------------- vérifications
 # Toute distribution Linux avec systemd (SPEC § 169) : l'agent est un
 # binaire statique ; le script n'utilise que systemd, useradd, runuser,
-# install, sha256sum et curl ou wget.
+# setsid, install, sha256sum et curl ou wget.
 [ "$(uname -s)" = Linux ] || die "Linux uniquement (Windows : mirador-agent-install.ps1)" "Linux only (Windows: mirador-agent-install.ps1)"
 [ -d /run/systemd/system ] || die "systemd est nécessaire (non détecté : /run/systemd/system absent)" "systemd is required (not detected: /run/systemd/system is missing)"
-for outil in useradd runuser install sha256sum; do
+for outil in useradd runuser setsid install sha256sum; do
   command -v "$outil" >/dev/null 2>&1 || die "commande « $outil » introuvable" "command '$outil' not found"
 done
 OS_NOM=$( (. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-${ID:-?}}") || echo "?")
@@ -467,7 +473,7 @@ dossier_sans_lien() {
 # ne donne rien. Vide si le compte ou le fichier n'existe pas.
 lire_agent() {
   id "$UTILISATEUR" >/dev/null 2>&1 || return 0
-  runuser -u "$UTILISATEUR" -- head -c 4096 -- "$1" 2>/dev/null || true
+  sous_compte head -c 4096 -- "$1" 2>/dev/null || true
 }
 
 # secret_agent FICHIER : token ou jeton de l'agent (lu par lire_agent), vide
@@ -1419,7 +1425,7 @@ fi
 dossier_sans_lien "$VARLIB"
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$VARLIB"
 dossier_sans_lien "$BIN_DIR"
-runuser -u "$UTILISATEUR" -- sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR" \
+sous_compte sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR" \
   || die "dossier $BIN_DIR inutilisable par $UTILISATEUR" "folder $BIN_DIR not usable by $UTILISATEUR"
 dossier_sans_lien "$BIN_DIR"
 install -d -o root -g root -m 0755 "$ROOT_DIR"
@@ -1431,7 +1437,7 @@ install -d -o root -g root -m 0755 "$ROOT_DIR"
 ESSAI=$(mktemp -d)
 chmod 0755 "$ESSAI"
 install -o root -g root -m 0755 "$BINAIRE" "$ESSAI/mirador-agent"
-VERSION=$(runuser -u "$UTILISATEUR" -- timeout 30 "$ESSAI/mirador-agent" -version 2>/dev/null | awk '{print $2}') || true
+VERSION=$(sous_compte timeout 30 "$ESSAI/mirador-agent" -version 2>/dev/null | awk '{print $2}') || true
 [ -n "$VERSION" ] || die "le binaire ne se lance pas : fichier abîmé, ou mauvaise architecture (cette machine : $(uname -m))" "the binary does not start: damaged file, or wrong architecture (this machine: $(uname -m))"
 echo "$VERSION" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || die "version illisible : $VERSION" "unreadable version: $VERSION"
 if [ "$SIGNATURE_VERIFIEE" = oui ]; then
@@ -1448,9 +1454,9 @@ if [ "$SIGNATURE_VERIFIEE" = oui ]; then
   # plus ancienne que la copie root acceptée (SPEC § 181 (revue du 10/12)).
   EN_PLACE=""
   if [ -f "$ROOT_DIR/mirador-agent" ]; then
-    EN_PLACE=$(runuser -u "$UTILISATEUR" -- timeout 30 "$ROOT_DIR/mirador-agent" -version 2>/dev/null | awk 'NR==1{print $2}' || true)
+    EN_PLACE=$(sous_compte timeout 30 "$ROOT_DIR/mirador-agent" -version 2>/dev/null | awk 'NR==1{print $2}' || true)
   fi
-  LIEN_AGENT=$(runuser -u "$UTILISATEUR" -- readlink -- "$BIN_DIR/current" 2>/dev/null | sed -n '1s/^mirador-agent-//p' || true)
+  LIEN_AGENT=$(sous_compte readlink -- "$BIN_DIR/current" 2>/dev/null | sed -n '1s/^mirador-agent-//p' || true)
   EN_PLACE=$(plus_recente "$EN_PLACE" "$LIEN_AGENT")
   if [ "$VERSION_ANCIENNE" = non ] && version_plus_ancienne "$VERSION" "$EN_PLACE"; then
     if [ "$RETOUR_SIGNE" = oui ] && [ "$RETOUR_JUSQUA" -gt "$(date +%s)" ]; then
@@ -1468,16 +1474,16 @@ afficher_detection
 # un lien (ex. token.tmp -> /etc/passwd) ne peut ainsi toucher que ses
 # propres fichiers, jamais un fichier de root (revue de sécurité du 11/11).
 ecrire_agent() { # FICHIER MODE < contenu
-  runuser -u "$UTILISATEUR" -- sh -c 'umask 077; rm -f -- "$1.tmp" && cat > "$1.tmp" && chmod "$2" "$1.tmp" && mv -f -- "$1.tmp" "$1"' sh "$1" "$2"
+  sous_compte sh -c 'umask 077; rm -f -- "$1.tmp" && cat > "$1.tmp" && chmod "$2" "$1.tmp" && mv -f -- "$1.tmp" "$1"' sh "$1" "$2"
 }
 
 info "Binaire $VERSION" "Binary $VERSION"
 # Mise à jour automatique encore à l'essai (10 min) : oubliée. Sinon l'agent,
 # en la confirmant ou en l'annulant, reviendrait sur la version posée ici
 # (bug n° 8 du 25/12).
-runuser -u "$UTILISATEUR" -- rm -f -- "$BIN_DIR/essai.json"
+sous_compte rm -f -- "$BIN_DIR/essai.json"
 ecrire_agent "$BIN_DIR/mirador-agent-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible" "cannot copy the binary"
-runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
+sous_compte sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
   sh "mirador-agent-$VERSION" "$BIN_DIR" || die "lien current impossible" "cannot create the current link"
 # Copie root de l'assistant : jamais modifiable par l'agent.
 install -o root -g root -m 0755 "$BINAIRE" "$ROOT_DIR/mirador-agent"
@@ -1489,7 +1495,7 @@ if [ "$MIRADOR" = oui ]; then
   # écrits sous son identité (voir ecrire_agent).
   if [ -n "$TOKEN" ]; then
     printf '%s\n' "$TOKEN" | ecrire_agent "$VARLIB/token" 0600 || die "écriture du token impossible" "cannot write the token"
-    runuser -u "$UTILISATEUR" -- rm -f -- "$VARLIB/jeton"
+    sous_compte rm -f -- "$VARLIB/jeton"
   elif [ -n "$JETON" ]; then
     if [ -n "$(secret_agent "$VARLIB/token")" ]; then
       info "Token déjà présent : jeton ignoré (machine déjà enrôlée)" "Token already present: enrolment token ignored (machine already enrolled)"
@@ -1576,7 +1582,7 @@ info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking th
 while :; do
   config_agent > "$ETC/agent.conf.tmp"
   chown root:"$UTILISATEUR" "$ETC/agent.conf.tmp"; chmod 0640 "$ETC/agent.conf.tmp"
-  if sortie=$(runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-agent" -verifier -config "$ETC/agent.conf.tmp" 2>&1); then
+  if sortie=$(sous_compte "$ESSAI/mirador-agent" -verifier -config "$ETC/agent.conf.tmp" 2>&1); then
     printf '%s\n' "$sortie"
     break
   fi

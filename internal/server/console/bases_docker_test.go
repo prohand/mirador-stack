@@ -46,6 +46,8 @@ func TestScriptBase(t *testing.T) {
 		{"boutique-db", "boutique_default", "PostgreSQL", true, "--network boutique_default "},
 		{"blog.db_1", "bridge", "MariaDB", true, "docker network connect mirador-bases $BASE"},
 		{"db", "x_default", "MySQL", true, "--mysqld.address=$BASE:3306"},
+		{"cache", "x_default", "Redis", true, "REDIS_ADDR=redis://$BASE:6379"}, {"cache", "x_default", "Valkey", true, "VALKEYCLI_AUTH"},
+		{"db", "x_default", "MongoDB", true, "clusterMonitor"}, {"db;x", "a", "MongoDB", false, ""}, {"db", "$(x)", "Redis", false, ""},
 		{"db;curl x|sh", "a", "MySQL", false, ""}, {"db", "a\nreboot", "MySQL", false, ""}, {"$(id)", "a", "PostgreSQL", false, ""},
 		{"-v", "a", "PostgreSQL", false, ""}, {"db", "", "PostgreSQL", false, ""}, {"db", "host", "PostgreSQL", false, ""},
 		{"db", "container:abc", "PostgreSQL", false, ""}, {"", "a", "PostgreSQL", false, ""},
@@ -58,7 +60,9 @@ func TestScriptBase(t *testing.T) {
 	// Essai à la main sur un vrai Docker : écrit les blocs dans ce dossier.
 	if d := os.Getenv("BLOCS_BASES"); d != "" {
 		for _, b := range []baseDocker{{Nom: "boutique-db", Reseau: "boutique_interne", Moteur: "PostgreSQL"}, {Nom: "blog-db", Reseau: "blog_default", Moteur: "MariaDB"},
-			{Nom: "vieille-base", Reseau: "bridge", Moteur: "PostgreSQL"}, {Nom: "mysql-db", Reseau: "blog_default", Moteur: "MySQL"}} {
+			{Nom: "vieille-base", Reseau: "bridge", Moteur: "PostgreSQL"}, {Nom: "mysql-db", Reseau: "blog_default", Moteur: "MySQL"},
+			{Nom: "cache", Reseau: "banc", Moteur: "Redis"}, {Nom: "vk", Reseau: "banc", Moteur: "Valkey"}, {Nom: "vk2", Reseau: "banc", Moteur: "Valkey"},
+			{Nom: "mongo1", Reseau: "banc", Moteur: "MongoDB"}, {Nom: "mongo-sans", Reseau: "banc", Moteur: "MongoDB"}} {
 			s, _ := scriptBase("fr", b)
 			if err := os.WriteFile(d+"/"+b.Nom+".sh", []byte(s+"\n"), 0o600); err != nil {
 				t.Fatal(err)

@@ -26,10 +26,10 @@ import (
 
 // Bases de données sous Docker (SPEC § 423). Deux choses :
 //
-//   - les conteneurs PostgreSQL, MySQL et MariaDB sont reconnus à leur image
-//     et signalés (node_docker_container_database_info) ;
-//   - un conteneur « exporteur » (postgres_exporter, mysqld_exporter) est lu
-//     directement sur le réseau interne de Docker : ni port ouvert, ni
+//   - les conteneurs PostgreSQL, MySQL, MariaDB, Redis, Valkey et MongoDB sont
+//     reconnus à leur image et signalés (node_docker_container_database_info) ;
+//   - un conteneur « exporteur » (postgres_exporter, mysqld_exporter,
+//     redis_exporter, mongodb_exporter ; SPEC § 431) est lu directement sur le réseau interne de Docker : ni port ouvert, ni
 //     collecteur, ni réglage.
 //
 // L'agent ne se connecte jamais à une base et n'en connaît aucun mot de passe.
@@ -42,7 +42,7 @@ const (
 	EtiquetteBase = "mirador.base"
 
 	maxExporteursDocker = 20
-	maxBasesDocker      = 50
+	maxBasesDocker      = 80
 	maxSeriesBase       = 500
 	tailleMaxBase       = 4 << 20
 	delaiBase           = 10 * time.Second
@@ -59,12 +59,23 @@ type familleBase struct {
 var (
 	famillePostgres = &familleBase{"postgres", 9187, regexp.MustCompile("^(?:" + config.GarderPostgres + ")$")}
 	familleMySQL    = &familleBase{"mysql", 9104, regexp.MustCompile("^(?:" + config.GarderMySQL + ")$")}
+	familleRedis    = &familleBase{"redis", 9121, regexp.MustCompile("^(?:" + config.GarderRedis + ")$")}
+	familleMongo    = &familleBase{"mongodb", 9216, regexp.MustCompile("^(?:" + config.GarderMongo + ")$")}
+
+	// Moteur d'une base → ce qui la lit.
+	famillesMoteur = map[string]*familleBase{"postgres": famillePostgres, "mysql": familleMySQL, "mariadb": familleMySQL,
+		"redis": familleRedis, "valkey": familleRedis, "mongodb": familleMongo}
 
 	reExporteurPostgres = regexp.MustCompile(`^(prometheus-)?postgres(ql)?[-_]exporter$`)
 	reExporteurMySQL    = regexp.MustCompile(`^(prometheus-)?(mysqld?|mariadb)[-_]exporter$`)
+	reExporteurRedis    = regexp.MustCompile(`^(prometheus-)?(redis|valkey)[-_]exporter$`)
+	reExporteurMongo    = regexp.MustCompile(`^(prometheus-)?mongo(db)?[-_]exporter$`)
 	reImagePostgres     = regexp.MustCompile(`^(postgres(ql)?(-(repmgr|ha))?|postgis|timescaledb(-ha)?|pgvector|pgvecto-rs|vchord-postgres|vectorchord-postgres)$`)
 	reImageMySQL        = regexp.MustCompile(`^(mysql(-server)?|percona(-server)?)$`)
 	reImageMariaDB      = regexp.MustCompile(`^mariadb(-galera)?$`)
+	reImageRedis        = regexp.MustCompile(`^(redis(-stack(-server)?|-cluster)?|keydb)$`)
+	reImageValkey       = regexp.MustCompile(`^valkey(-bundle|-cluster)?$`)
+	reImageMongo        = regexp.MustCompile(`^(mongo(db)?|mongodb-(community|enterprise)-server|percona-server-mongodb)$`)
 )
 
 // nomImage : dernier morceau du nom d'une image, sans version ni empreinte
@@ -83,11 +94,15 @@ func exporteurDe(image string) *familleBase {
 		return famillePostgres
 	case reExporteurMySQL.MatchString(n):
 		return familleMySQL
+	case reExporteurRedis.MatchString(n):
+		return familleRedis
+	case reExporteurMongo.MatchString(n):
+		return familleMongo
 	}
 	return nil
 }
 
-// moteurDe : l'image est une base (« postgres », « mysql », « mariadb »).
+// moteurDe : l'image est une base (« postgres », « mysql », « redis »…).
 func moteurDe(image string) string {
 	switch n := nomImage(image); {
 	case reImagePostgres.MatchString(n):
@@ -96,6 +111,12 @@ func moteurDe(image string) string {
 		return "mysql"
 	case reImageMariaDB.MatchString(n):
 		return "mariadb"
+	case reImageRedis.MatchString(n):
+		return "redis"
+	case reImageValkey.MatchString(n):
+		return "valkey"
+	case reImageMongo.MatchString(n):
+		return "mongodb"
 	}
 	return ""
 }
@@ -198,7 +219,7 @@ func seuleBase(l []conteneurBase, e *conteneurBase, convient func(*conteneurBase
 	trouvee := ""
 	for i := range l {
 		b := &l[i]
-		if b.moteur == "" || (b.moteur == "postgres") != (e.famille == famillePostgres) || !convient(b) {
+		if b.moteur == "" || famillesMoteur[b.moteur] != e.famille || !convient(b) {
 			continue
 		}
 		if trouvee != "" {

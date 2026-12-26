@@ -70,7 +70,7 @@ func CleModele(typ, canal string) string {
 // message système ou de test).
 func typeModele(m *Message) string {
 	switch {
-	case m.Systeme != "":
+	case m.Systeme != "", m.Courant != nil: // coupure de courant : texte de mirador
 		return ""
 	case m.Site != "":
 		return ModeleSite

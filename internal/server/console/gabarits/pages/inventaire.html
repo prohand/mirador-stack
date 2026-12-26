@@ -5,7 +5,7 @@
 <p>{{$d.NbAvecInfos}} {{accord $d.NbAvecInfos "machine(s) avec inventaire"}} · {{$d.Modeles}} {{accord $d.Modeles "modèle(s) différent(s)"}}</p></div>
 <div class="actions"><a class="bouton secondaire" href="/inventory?format=csv{{with $d.Recherche}}&amp;q={{.}}{{end}}{{with $d.Heure}}&amp;heure={{.}}{{end}}">{{t "Exporter (CSV)"}}</a></div></div>
 {{template "onglets-machines" (dict "Actif" "inventaire" "N" $.NbMajSecurite)}}
-<p class="sous">{{t "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu."}} {{t "Windows : système et mise à l'heure."}}</p>
+<p class="sous">{{t "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu."}} {{t "Windows : lu dans le registre, de la même façon."}}</p>
 {{with $d.Systemes}}<p class="puces-systemes">{{range .}}<span class="pastille">{{.Texte}} · {{.N}}</span> {{end}}</p>{{end}}
 {{with $d.APrevoir}}<section class="carte" id="echeances"><h2>{{t "Garantie et fin de support"}} ({{len .}})</h2>
 <p class="sous">{{t "Support fini ou qui finit dans les 6 mois, garantie qui finit dans les 6 mois. Après la fin du support, plus de correctifs de sécurité. Dates du système livrées avec mirador, modifiables sur la fiche de la machine."}}</p>

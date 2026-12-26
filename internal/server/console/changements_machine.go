@@ -107,6 +107,7 @@ func (c *Console) changementsMachineL(ctx context.Context, instance string, t ti
 // l'interface pour la machine entre debut et fin, les plus récents
 // d'abord, dans la langue l (avant regroupement).
 func (c *Console) lignesChangements(ctx context.Context, instance string, debut, fin time.Time, max int, l i18n.Langue) []ligneChangement {
+	debut = perimetreDe(ctx).depuisVisible(instance, debut)
 	var out []ligneChangement
 	if cs, err := changements.Entre(ctx, c.db, instance, debut, fin, max); err == nil {
 		for _, x := range cs {

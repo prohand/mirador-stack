@@ -228,7 +228,7 @@ func TestRevue2512WindowsRelance(t *testing.T) {
 // changer de binaire, dans les deux scripts, sous l'identité du service.
 func TestRevue2512EssaiOublie(t *testing.T) {
 	for nom, s := range map[string]string{"agent": string(Script), "collecteur": string(installcollecteur.Script)} {
-		i := strings.Index(s, `runuser -u "$UTILISATEUR" -- rm -f -- "$BIN_DIR/essai.json"`)
+		i := strings.Index(s, `sous_compte rm -f -- "$BIN_DIR/essai.json"`)
 		j := strings.Index(s, `mv -Tf "$2/current.nouveau" "$2/current"`)
 		if i < 0 || i > j {
 			t.Errorf("%s : essai.json pas effacé avant de changer de binaire (%d, %d)", nom, i, j)

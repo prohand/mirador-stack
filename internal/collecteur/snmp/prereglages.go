@@ -80,6 +80,8 @@ var prereglages = map[string]prereglage{
 			scalaire{"1.3.6.1.4.1.6574.1.7.2.0", "memUtilization", false},
 			scalaire{"1.3.6.1.4.1.6574.4.2.1.0", "upsInfoStatus", true},
 			scalaire{"1.3.6.1.4.1.6574.4.2.12.1.0", "upsInfoLoadValue", false},
+			scalaire{"1.3.6.1.4.1.6574.4.2.21.1.0", "upsInfoRealPowerValue", false},   // watts, si l'onduleur les donne (SPEC § 433)
+			scalaire{"1.3.6.1.4.1.6574.4.2.21.2.0", "upsInfoRealPowerNominal", false}, // watts à pleine charge
 			scalaire{"1.3.6.1.4.1.6574.4.3.1.1.0", "upsBatteryChargeValue", false},
 			scalaire{"1.3.6.1.4.1.6574.4.3.6.1.0", "upsBatteryRuntimeValue", false},
 		),

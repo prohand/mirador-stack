@@ -46,8 +46,10 @@ func bancBases(t *testing.T, changer func(machine, nom string, v float64, minute
 		b.h.avancer(m.Add(time.Duration(minute) * time.Minute).Sub(b.h.maintenant()))
 		for _, machine := range machines {
 			job := "postgres"
-			if strings.HasPrefix(relevesPar[machine], "mariadb") {
-				job = "mysql"
+			for _, j := range []string{"mariadb", "redis", "valkey", "mongodb"} {
+				if strings.HasPrefix(relevesPar[machine], j) {
+					job = strings.Replace(j, "mariadb", "mysql", 1)
+				}
 			}
 			for _, x := range releveBase(t, relevesPar[machine]).Samples {
 				etq := []string{"__name__", x.Name, "instance", machine, "job", job}

@@ -1,10 +1,12 @@
 {{define "contenu"}}
 <h1>{{if .D.Nouvelle}}{{t "Nouvelle règle"}}{{else}}{{t (nomAlerte .D.R.Nom)}}{{if not (egal (nomAlerte .D.R.Nom) .D.R.Nom)}} <small class="doux">{{.D.R.Nom}}</small>{{end}}{{end}}</h1>
-{{/* Fil d'Ariane « Règles › » au lieu des onglets sans onglet actif (SPEC § 227.2). */}}{{with .D.Test}}<section class="carte"><h2>{{t "Test sur les dernières 24 h"}}</h2>
+{{/* Fil d'Ariane « Règles › » au lieu des onglets sans onglet actif (SPEC § 227.2). */}}{{with .D.Test}}<section class="carte"><h2>{{if eq .Jours 7}}{{t "Test sur les 7 derniers jours"}}{{else}}{{t "Test sur les dernières 24 h"}}{{end}}</h2>
 {{if .Erreur}}<p class="message erreur">{{majuscule (t .Erreur)}}</p>{{else}}
-<p>{{.Series}} {{accord .Series "série(s)"}} {{t "ont rempli la condition au moins une fois"}} ({{tf "un point toutes les %s" (duree .Pas)}}). {{if .Declenchements}}<strong>{{len .Declenchements}}</strong> {{t "auraient déclenché une alerte :"}}{{else}}<strong>{{t "Aucune alerte"}}</strong> {{t "n'aurait été envoyée."}}{{end}}</p>
-{{if .Declenchements}}<div class="defile"><table><thead><tr><th>{{t "Série"}}</th><th>{{t "Fois"}}</th><th>{{t "Durée totale"}}</th><th>{{t "Première"}}</th><th>{{t "Dernière"}}</th><th>{{t "Valeur max"}}</th></tr></thead><tbody>
-{{range .Declenchements}}<tr><td>{{.Serie}}</td><td class="nombre">{{.Fois}}</td><td>{{duree .Total}}</td><td>{{date .Premier}}</td><td>{{date .Dernier}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td></tr>{{end}}
+<p>{{if .Fois}}{{tf "Cette règle aurait sonné %d fois" .Fois}}{{if gt .Fois 1}} ({{len .Declenchements}} {{accord (len .Declenchements) "série(s)"}}){{end}}.{{else}}<strong>{{t "Aucune alerte"}}</strong> {{t "n'aurait été envoyée."}}{{end}}
+{{with .Avant}}{{if .Fois}}{{tf "La règle enregistrée : %d fois." .Fois}}{{else}}{{t "La règle enregistrée : jamais."}}{{end}}{{end}}</p>
+<p class="aide"><small>{{.Series}} {{accord .Series "série(s)"}} {{t "ont rempli la condition au moins une fois"}} ({{tf "un point toutes les %s" (duree .Pas)}}).</small></p>
+{{if .Declenchements}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Série"}}</th><th>{{t "Fois"}}</th><th>{{t "Durée totale"}}</th><th>{{t "Première"}}</th><th>{{t "Dernière"}}</th><th>{{t "Valeur max"}}</th></tr></thead><tbody>
+{{range .Montres}}<tr><td>{{.Serie}}</td><td class="nombre">{{.Fois}}</td><td>{{duree .Total}}</td><td>{{date .Premier}}</td><td>{{date .Dernier}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td></tr>{{end}}
 </tbody></table></div>{{end}}{{end}}</section>{{end}}
 {{template "form-regle" .}}
 {{if not .D.Nouvelle}}<section class="carte" id="sauf"><h2>{{t "Machines exclues"}}</h2>

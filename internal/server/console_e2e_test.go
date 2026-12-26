@@ -213,7 +213,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	csrf = reCSRFe2e.FindStringSubmatch(corps)[1]
 	code, corps, _ = n.faire(http.MethodPost, "/rules/new", url.Values{"csrf": {csrf}, "modele": {"cpu"}, "nom": {"CpuTest"},
 		"cible": {"machine:vm-test"}, "seuil": {"1"}, "pour": {"5m"}, "gravite": {"warning"}})
-	if code != 200 || !strings.Contains(corps, "auraient déclenché") || !strings.Contains(corps, `instance=vm-test`) {
+	if code != 200 || !strings.Contains(corps, "Cette règle aurait sonné") || !strings.Contains(corps, `instance=vm-test`) {
 		t.Fatalf("modèle CPU : %d\n%s", code, corps)
 	}
 	expr := regexp.MustCompile(`(?s)<textarea name="expr"[^>]*>(.*?)</textarea>`).FindStringSubmatch(corps)[1]

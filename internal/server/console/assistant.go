@@ -62,6 +62,7 @@ var modulesAffiches = []moduleAffiche{
 	{Cle: "leazone", Titre: "Leazone (DHCP)", Aide: "serveur DNS/DHCP Leazone relevé par un collecteur"},
 	{Cle: cleModuleSauvegardes, Titre: "Sauvegardes", Aide: "page Sauvegardes : toutes les sauvegardes, quelle que soit la source, et les machines qui n'en ont pas ; éteint, la page et son compteur sont coupés et les agents Windows ne lisent plus les journaux de Windows Server Backup et de Veeam", Defaut: true},
 	{Cle: cleModuleEcheances, Titre: "Garantie et fin de support", Aide: "fiche de chaque machine et Inventaire : fin de support du système et fin de garantie, rappelées avant la date ; éteint, rien n'est cherché ni montré, les dates saisies sont gardées", Defaut: true},
+	{Cle: cleModuleEnergie, Titre: "Consommation électrique", Aide: "page Consommation : watts, kWh et coût des onduleurs et des serveurs ; éteint, la page est coupée et rien n'est calculé, les réglages saisis sont gardés", Defaut: true},
 	{Cle: "olvid", Titre: "Olvid", Aide: "messagerie chiffrée pour les notifications"},
 	{Cle: traficweb.CleModule, Titre: "Trafic web", Aide: "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; éteint, les agents ne lisent aucun journal d'accès", AActiver: true},
 }

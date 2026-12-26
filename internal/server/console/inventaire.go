@@ -99,7 +99,7 @@ func remplirInventaire(inv *inventaireMachine, e alertes.Echantillon, l i18n.Lan
 			inv.Systeme = et.Get("version")
 		}
 	case "mirador_heure_synchronisee", "mirador_heure_source_info":
-		inv.vu = true // Windows : pas d'autre inventaire
+		inv.vu = true // Windows avant le § 432 : pas d'autre inventaire
 		inv.Horloge.lire(e)
 	case "mirador_machine_decalage_horloge_secondes":
 		inv.Horloge.lire(e)
@@ -120,7 +120,7 @@ func dateBIOS(s string) string {
 
 // inventaireDe : bloc de la page d'une machine, d'après les séries déjà
 // lues pour la page ; nil si l'agent n'envoie pas d'inventaire (agent
-// d'avant la 0.19, Windows, FreeBSD).
+// d'avant la 0.19, FreeBSD).
 func inventaireDe(ech []alertes.Echantillon, coeurs int, l i18n.Langue) *inventaireMachine {
 	inv := &inventaireMachine{Coeurs: coeurs}
 	for _, e := range ech {

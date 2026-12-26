@@ -288,3 +288,21 @@ func BenchmarkAnalyser(b *testing.B) {
 		}
 	}
 }
+
+// SPEC § 431 : Redis met quatorze étiquettes sur sa série de version, MongoDB
+// met l'état du membre partout.
+func TestEtiquettesInutiles(t *testing.T) {
+	page := `redis_instance_info{master_replid="a",maxmemory_policy="noeviction",os="Linux",process_id="7",redis_build_id="b",redis_mode="standalone",redis_version="7.2.4",role="master",run_id="c",tcp_port="6379",valkey_release_stage="ga",valkey_version="8.1.13"} 1
+mongodb_members_state{cl_id="x",cl_role="",member_idx="m1:27017",member_state="SECONDARY",rs_nm="rs0",rs_state="2"} 2
+autre{role="a",os="b",member_state="c"} 3
+`
+	b := metrics.NewBatch(8, nil)
+	if bl, err := Analyser(strings.NewReader(page), b, nil, 100); err != nil || bl.Series != 3 || bl.Coupees != 0 {
+		t.Fatalf("%+v (%v)", bl, err)
+	}
+	for i, n := range []int{5, 1, 3} {
+		if b.Samples[i].N != n {
+			t.Errorf("%s : %v", b.Samples[i].Name, b.Samples[i].Labels[:b.Samples[i].N])
+		}
+	}
+}

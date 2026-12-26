@@ -72,6 +72,7 @@ var pagesFonctions = map[string]struct{ Ouvrir, Regler string }{
 	"schema":             {"/network-map", ""},
 	cleModuleSauvegardes: {"/backups", ""},
 	cleModuleEcheances:   {"/inventory", ""},
+	cleModuleEnergie:     {cheminEnergie, ""},
 	traficweb.CleModule:  {"/web-traffic", "/settings/web-traffic"},
 	"olvid":              {"", "/settings/notifications"},
 }

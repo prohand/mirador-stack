@@ -680,6 +680,10 @@ func TestDemoInterface(t *testing.T) {
 			now.Add(-5*time.Hour).UnixMilli(), now.Add(-5*time.Hour+time.Duration(i)*20*time.Second).UnixMilli(),
 			now.Add(-4*time.Hour-30*time.Minute+time.Duration(i)*15*time.Second).UnixMilli(), m+" ne remonte plus de métriques")
 	}
+	// Coupure de courant du même site (SPEC § 436).
+	_, _ = s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, fin, resume, valeur_max)
+		VALUES ('NasOnduleurSurBatterie', '{"alertname":"NasOnduleurSurBatterie","instance":"srv-test","severity":"critical"}', 'critical', 'resolue', ?, ?, ?, 'Onduleur sur batterie', 1)`,
+		now.Add(-5*time.Hour-2*time.Minute).UnixMilli(), now.Add(-5*time.Hour-time.Minute).UnixMilli(), now.Add(-4*time.Hour-31*time.Minute).UnixMilli())
 	// Alerte passée et changement sur pve1 : bandes et traits des courbes (SPEC § 31).
 	_, _ = s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, fin, resume, valeur_max)
 		VALUES ('ChargeElevee', '{"alertname":"ChargeElevee","instance":"pve1","severity":"warning"}', 'warning', 'resolue', ?, ?, ?, 'Charge élevée sur pve1', 4)`,
@@ -910,11 +914,32 @@ func TestDemoInterface(t *testing.T) {
 	mesure("vps-web", "mysql", "mysql_global_status_innodb_buffer_pool_reads", compteur(900))
 	mesure("vps-web", "mysql", "mysql_global_status_innodb_buffer_pool_read_requests", compteur(6000))
 	mesure("pve1", "postgres", "pg_up", fixe(0))
+	// Redis et MongoDB (SPEC § 431), exports (SPEC § 430).
+	for nom, v := range map[string]func(int) float64{"redis_up": fixe(1), "redis_connected_clients": fixe(14), "redis_config_maxclients": fixe(10000), "redis_memory_used_bytes": fixe(4.9e8),
+		"redis_memory_max_bytes": fixe(5.36870912e8), "redis_commands_processed_total": compteur(5200), "redis_keyspace_hits_total": compteur(3000), "redis_keyspace_misses_total": compteur(160),
+		"redis_evicted_keys_total": compteur(0.4), "redis_rdb_last_bgsave_status": fixe(1), "mongodb_up": fixe(1), "mongodb_op_counters_total": compteur(800),
+		"mongodb_ss_wt_cache_bytes_currently_in_the_cache": fixe(1.1e9), "mongodb_ss_wt_cache_maximum_bytes_configured": fixe(1.9e9)} {
+		mesure("vm-docker", "docker/"+strings.Split(nom, "_")[0], nom, v)
+	}
+	mesure("vm-docker", "docker/redis", "redis_instance_info", fixe(1), "redis_version", "7.4.2", "role", "master", "maxmemory_policy", "noeviction")
+	mesure("vm-docker", "docker/mongodb", "mongodb_version_info", fixe(1), "mongodb", "8.0.4")
+	mesure("vm-docker", "docker/mongodb", "mongodb_connections", fixe(23), "state", "current")
+	mesure("vm-docker", "docker/mongodb", "mongodb_connections", fixe(977), "state", "available")
+	mesure("vm-docker", "docker/mongodb", "mongodb_dbstats_totalSize", fixe(3.4e9), "database", "rocketchat")
+	mesure("vm-docker", "node", "node_docker_container_database_info", fixe(1), "name", "immich-redis", "project", "immich", "engine", "valkey", "image", "valkey/valkey:8-alpine", "network", "immich_default", "exporter", "")
+	// Consommation électrique (SPEC § 433).
+	mesure("nas-backup", "snmp", "upsInfoLoadValue", func(k int) float64 { return float64(31 + k/9%6) })
+	mesure("nas-backup", "snmp", "upsInfoRealPowerNominal", fixe(330))
+	mesure("srv-test", "nut", "network_ups_tools_ups_load", fixe(18), "ups", "baie")
+	mesure("pve1", "bmc", "mirador_bmc_puissance_watts", func(k int) float64 { return float64(142 + k%11) })
 	// Bases sous Docker (SPEC § 423) : une lue par l'agent, deux à suivre.
 	for _, x := range [][]string{{"nextcloud-db", "nextcloud", "mariadb", "mariadb:10.6", "nextcloud_default", "mirador-nextcloud-db"},
 		{"immich-postgres", "immich", "postgres", "tensorchord/pgvecto-rs:pg16", "immich_default", ""}, {"vieille-base", "", "postgres", "postgres:13.9", "bridge", ""}} {
 		mesure("vm-docker", "node", "node_docker_container_database_info", fixe(1), "name", x[0], "project", x[1], "engine", x[2], "image", x[3], "network", x[4], "exporter", x[5])
 	}
+	// Secrets dans les logs (SPEC § 429).
+	mesure("vps-web", "node", "mirador_logs_secrets_total", compteur(0.02), "source", "journal", "name", "cron.service", "kind", "mots_de_passe")
+	mesure("vm-docker", "node", "mirador_logs_secrets_total", compteur(0.3), "source", "docker", "name", "nextcloud", "kind", "tokens")
 	// SQLite et DuckDB (SPEC § 427).
 	for i, x := range [][]string{{"vm-docker", "/config/db/home.sqlite", "maison", "sqlite", "python3", "3.4e9", "2.1e7"}, {"vm-docker", "/data/ventes.duckdb", "tableau-bord", "duckdb", "java", "1.2e9", "0"},
 		{"vps-web", "/var/lib/fail2ban/fail2ban.sqlite3", "", "sqlite", "fail2ban-server", "4.6e7", "0"}, {"nas-backup", "/srv/photos/index.db", "", "sqlite", "photos", "9.1e8", "1.7e9"},

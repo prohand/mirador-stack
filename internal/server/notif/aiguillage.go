@@ -49,6 +49,9 @@ type Options struct {
 	// étiquettes (sonde en échec : « délai dépassé », SPEC § 224.9) ; texte
 	// court ou vide. nil : aucune.
 	Raison func(ctx context.Context, a *alertes.Alerte) string
+	// Onduleur : état relu de l'onduleur d'une machine ; avant : moment où
+	// il répondait encore (SPEC § 436). nil : la fin de l'alerte suffit.
+	Onduleur func(ctx context.Context, machine string, avant time.Time) EtatOnduleur
 }
 
 type suivi struct {
@@ -59,6 +62,10 @@ type suivi struct {
 	// instable (SPEC § 224.12), 0 sinon ; annoncee : le message l'a dit.
 	instable int
 	annoncee bool
+	// Onduleur (courant.go) : alerte fermée le « fin », état pas encore
+	// relu ou courant pas revenu ; relu : au moins une fois sans retour.
+	perdue, relu, absent bool
+	fin, reluLe          time.Time
 }
 
 type groupe struct {
@@ -99,6 +106,7 @@ type Aiguilleur struct {
 	// injoignable) → clé de ce groupe, pour y ranger aussi leur fin.
 	deplacees map[labels.Labels]string
 	sitesBas  map[string]SiteInjoignable // sites injoignables au dernier tour
+	courants  map[string]*coupureCourant // coupures de courant par site (courant.go)
 	prep      *Actives                   // alertes actives rangées pour la sourdine (une fois par tour)
 	// Conteneurs en boucle d'une même panne (SPEC § 220) : graphe relu
 	// chaque minute, décisions refaites à chaque tour.
@@ -119,7 +127,7 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 		opt.Maintenant = time.Now
 	}
 	g := &Aiguilleur{opt: opt, groupes: map[string]*groupe{}, gens: map[string]int64{}, enSourd: map[labels.Labels]string{},
-		deplacees: map[labels.Labels]string{}, escaladees: map[int64]bool{}}
+		deplacees: map[labels.Labels]string{}, escaladees: map[int64]bool{}, courants: map[string]*coupureCourant{}}
 	if err := g.recharger(ctx, true); err != nil {
 		return nil, err
 	}
@@ -173,13 +181,18 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 // 22/12, SPEC § 285).
 func (g *Aiguilleur) groupeRepris(a alertes.Alerte, envois map[string]time.Time, t time.Time) *groupe {
 	gr := g.groupeDe(a, t)
-	site := g.sourdine.siteDe(a.Machine())
-	if site == "" || !g.sourdine.estPanne(&a) {
-		return gr
+	annonce := func(cle string) bool {
+		d, ok := envois[cle]
+		return ok && !d.Before(a.ActiveLe) && d.After(envois[gr.note])
 	}
-	cle := prefixeSite + site
-	d, ok := envois[cle]
-	if !ok || d.Before(a.ActiveLe) || !d.After(envois[gr.note]) {
+	panne, cle := g.sourdine.estPanne(&a), ""
+	if site := g.sourdine.siteCourant(&a); site != "" && (panne || g.sourdine.estOnduleur(&a)) && annonce(prefixeCourant+site) {
+		cle = prefixeCourant + site
+	}
+	if site := g.sourdine.siteDe(a.Machine()); site != "" && panne && annonce(prefixeSite+site) && envois[prefixeSite+site].After(envois[cle]) {
+		cle = prefixeSite + site
+	}
+	if cle == "" {
 		return gr
 	}
 	gs := g.groupes[cle]
@@ -265,7 +278,12 @@ func (g *Aiguilleur) reprendreFins(ctx context.Context, envois map[string]time.T
 		if _, ok := gr.alertes[h]; ok {
 			continue // revenue depuis : suivie comme en cours
 		}
-		gr.alertes[h] = &suivi{a: a, notifiee: true, resolue: true}
+		s := &suivi{a: a, notifiee: true, resolue: true}
+		if g.sourdine.estOnduleur(&a) { // état de l'onduleur à relire d'abord
+			s.resolue = false
+			s.finOnduleur(a.Fin)
+		}
+		gr.alertes[h] = s
 		if d.After(gr.dernierEnvoi) {
 			gr.dernierEnvoi = d
 		}
@@ -308,9 +326,14 @@ func (g *Aiguilleur) Recevoir(evs []alertes.Evenement) {
 				}
 				gr.alertes[h], s = ns, ns
 			}
+			if s.perdue { // de nouveau sur batterie
+				s.a, s.perdue, s.relu, s.absent = e.Alerte, false, false, false
+			}
 			if n >= InstableNombre && s.instable == 0 { // SPEC § 224.12
 				s.instable = n
 			}
+		case s != nil && g.sourdine.estOnduleur(&e.Alerte):
+			s.finOnduleur(e.Alerte.Fin)
 		case s != nil:
 			s.a, s.resolue = e.Alerte, true
 		}
@@ -355,6 +378,9 @@ func (g *Aiguilleur) recharger(ctx context.Context, force bool) error {
 	s, err := Charger(ctx, g.opt.DB, r.ReglesPanne, t)
 	if err != nil {
 		return err
+	}
+	for _, n := range r.Courantes() {
+		s.reglesCourant[n] = true
 	}
 	if ids, err := expirerAcquittements(ctx, g.opt.DB, t); err != nil {
 		return err
@@ -423,6 +449,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	graphe := g.graphe
 	g.mu.Unlock()
 	reg := graphe.regrouper(tous)
+	g.relireOnduleurs(ctx, t)
 
 	g.mu.Lock()
 	// Les alertes actives rafraîchissent leur copie (valeur, résumé, numéro).
@@ -435,6 +462,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	g.sitesBas = g.sourdine.sitesInjoignables(actives)
 	g.prep = g.sourdine.Preparer(actives) // une fois par tour (SPEC § 141)
 	g.reg = reg
+	g.suivreCourant(t) // avant les sites : la cause est connue
 	g.regrouperSites(g.sitesBas, t)
 	g.purgerDebuts(t)
 	enSourd := map[labels.Labels]string{}
@@ -534,7 +562,7 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 		gravite = resolues[0].Gravite
 	}
 	route := g.reglages.Routes[gravite]
-	m := &Message{Le: t, Groupe: gr.cle, GroupeNote: gr.note, Gravite: gravite, Son: route.Son, Site: groupeSite(gr.cle)}
+	m := &Message{Le: t, Groupe: gr.cle, GroupeNote: gr.note, Gravite: gravite, Son: route.Son, Site: groupeSite(gr.cle), Courant: g.courantDe(gr)}
 	if m.Site != "" && retourEnCours(resolues, append(nouvelles, toujours...), t) {
 		return nil // des machines du site reviennent : on attend les autres
 	}
@@ -542,7 +570,7 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 	case len(nouvelles)+len(resolues) > 0:
 		attendre := gr.cree.Add(time.Duration(route.Attente))
 		if !gr.dernierEnvoi.IsZero() {
-			attendre = gr.dernierEnvoi.Add(time.Duration(route.Intervalle))
+			attendre = gr.dernierEnvoi.Add(g.attenteSuite(m.Courant, nouvelles, resolues, time.Duration(route.Intervalle)))
 		}
 		if t.Before(attendre) {
 			return nil

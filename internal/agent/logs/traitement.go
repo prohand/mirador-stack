@@ -50,6 +50,7 @@ type Traitement struct {
 	plantages     map[string]uint64 // conteneur → lignes panic/FATAL/segfault
 	plantageLe    map[string]time.Time
 	lignesDocker  uint64
+	secrets       comptesSecrets // SPEC § 429
 }
 
 // NewTraitement crée le traitement ; lot reçoit les lignes gardées du journal,
@@ -59,6 +60,7 @@ func NewTraitement(opt Options, lot, lotDocker *Lot) *Traitement {
 		lotDocker:  lotDocker,
 		plantages:  map[string]uint64{},
 		plantageLe: map[string]time.Time{},
+		secrets:    comptesSecrets{},
 		opt:        opt,
 		lot:        lot,
 		jetons:     opt.Rafale,
@@ -107,7 +109,10 @@ func (t *Traitement) Traiter(e *journal.Entree) {
 	}
 	msg := e.Message
 	if t.opt.Masque != nil {
-		msg = t.opt.Masque.Masquer(msg)
+		var genre string
+		if msg, genre = t.opt.Masque.MasquerVoir(msg); genre != "" {
+			t.noterSecret("journal", programme(e), genre)
+		}
 	}
 	t.lot.Ajouter(e.Temps, msg, Champs{{"unit", e.Unite}, {"level", e.Niveau()}, {"ident", e.Ident}})
 }
@@ -149,7 +154,10 @@ func (t *Traitement) TraiterDocker(temps time.Time, msg, conteneur, flux string)
 		return
 	}
 	if t.opt.Masque != nil {
-		msg = t.opt.Masque.Masquer(msg)
+		var genre string
+		if msg, genre = t.opt.Masque.MasquerVoir(msg); genre != "" {
+			t.noterSecret("docker", conteneur, genre)
+		}
 	}
 	t.lotDocker.Ajouter(temps, msg, Champs{{"container", conteneur}, {"stream", flux}})
 }
@@ -307,6 +315,7 @@ func (t *Traitement) Metriques(b *metrics.Batch) {
 		}
 		b.Add("mirador_logs_container_crash_lines_total", float64(n), metrics.L("container", nom))
 	}
+	t.secrets.envoyer(b, maintenant)
 	b.Add("mirador_logs_ssh_auth_failures_total", float64(t.echecsSSH))
 	b.Add("mirador_logs_kernel_disk_errors_total", float64(t.erreursDisque))
 	for nom, n := range t.oom {

@@ -4,6 +4,7 @@ package console
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -480,7 +482,7 @@ func (c *Console) postNouvelleRegle(q *req) {
 			return err
 		}
 		d := donneesFormRegle{R: r, Nouvelle: true}
-		d.Test = c.testerRegle(q, r)
+		d.Test = c.testerRegle(q, r, 1)
 		c.flash(q, "règle préparée et testée sur 24 h : vérifier puis enregistrer", "")
 		c.rendre(q, "regle", "Nouvelle règle", "regles", d)
 		return errRedirige
@@ -605,8 +607,8 @@ func (c *Console) postEnregistrerRegle(q *req) {
 		c.rendre(q, "regle", "Règle", "regles", d)
 		return
 	}
-	if q.r.PostFormValue("bouton") == "tester" {
-		d.Test = c.testerRegle(q, r)
+	if b := q.r.PostFormValue("bouton"); b == "tester" || b == "tester7" {
+		d.Test = c.testerRegle(q, r, joursTest(b))
 		c.rendre(q, "regle", libelleRegle(r.Nom), "regles", d)
 		return
 	}
@@ -684,7 +686,7 @@ func (c *Console) postActionRegle(q *req) {
 	c.retour(q, "/rules", err, ok)
 }
 
-// --- « Tester la règle » : déclenchements sur les dernières 24 h --------------------
+// --- « Tester la règle » : déclenchements sur 24 h ou 7 jours --------------------
 
 type declenchement struct {
 	Serie            string
@@ -697,72 +699,149 @@ type declenchement struct {
 
 type resultatTest struct {
 	Erreur         string
+	Jours          int // période regardée : 1 ou 7
 	Declenchements []declenchement
 	Series         int
+	Fois           int // déclenchements, toutes séries
 	Pas            time.Duration
+	// Règle enregistrée, sur la même période (SPEC § 428) ; nil : règle
+	// nouvelle, ou condition inchangée.
+	Avant *resultatTest
 }
 
-// testerRegle : la règle est évaluée sur 24 h (un point par intervalle, une
-// minute au moins). Une alerte « aurait été envoyée » quand la condition est
-// restée vraie au moins « pour » de suite.
-func (c *Console) testerRegle(q *req, r alertes.Regle) *resultatTest {
-	res := &resultatTest{}
+// joursTest : période demandée par le bouton cliqué.
+func joursTest(bouton string) int {
+	if bouton == "tester7" {
+		return 7
+	}
+	return 1
+}
+
+// testerRegle : la règle est évaluée sur 24 h ou 7 jours (un point par
+// intervalle, une minute au moins). Une alerte « aurait été envoyée » quand
+// la condition est restée vraie au moins « pour » de suite. Une règle déjà
+// enregistrée est évaluée aussi, pour comparer (SPEC § 428).
+func (c *Console) testerRegle(q *req, r alertes.Regle, jours int) *resultatTest {
+	ctx, annuler := context.WithTimeout(q.r.Context(), delaiTestRegle)
+	defer annuler()
+	res := c.essayerRegle(ctx, r, jours, q.t)
+	if res.Erreur != "" {
+		return res
+	}
+	rs, err := alertes.ListerRegles(ctx, c.db)
+	if err != nil {
+		return res
+	}
+	for _, x := range rs {
+		if x.Nom == r.Nom && (x.Expr != r.Expr || x.Pour != r.Pour || x.Intervalle != r.Intervalle) {
+			if avant := c.essayerRegle(ctx, x, jours, q.t); avant.Erreur == "" {
+				res.Avant = avant
+			}
+		}
+	}
+	return res
+}
+
+// delaiTestRegle : essai et comparaison compris ; au-delà, la page le dit.
+const delaiTestRegle = 40 * time.Second
+
+// essaiSerie : une série en cours d'essai.
+type essaiSerie struct {
+	d           declenchement
+	debut, prec int64 // -1 : condition fausse
+	vue         bool
+}
+
+func (c *Console) essayerRegle(ctx context.Context, r alertes.Regle, jours int, t time.Time) *resultatTest {
+	res := &resultatTest{Jours: jours}
 	if c.lecteur == nil {
 		res.Erreur = "métriques indisponibles"
 		return res
 	}
-	pas := time.Duration(r.Intervalle)
-	if pas < time.Minute {
-		pas = time.Minute
-	}
-	fin := q.t.Truncate(pas)
-	courbes, pasReel, err := c.lecteur.Plage(q.r.Context(), r.Expr, fin.Add(-24*time.Hour), fin, pas)
-	if err != nil {
-		res.Erreur = err.Error()
-		return res
-	}
-	res.Pas, res.Series = pasReel, len(courbes)
+	pas := max(time.Duration(r.Intervalle), time.Minute)
 	pour := time.Duration(r.Pour)
-	for _, cb := range courbes {
-		d := declenchement{Serie: nomSerie(cb.Etiquettes), Machine: cb.Etiquettes.Get("instance")}
-		var debut, prec int64 = -1, -1
-		fermer := func() {
-			if debut < 0 {
-				return
+	series := map[string]*essaiSerie{}
+	fermer := func(s *essaiSerie) {
+		if s.debut < 0 {
+			return
+		}
+		duree := time.Duration(s.prec-s.debut)*time.Millisecond + res.Pas
+		if duree > pour || (pour == 0 && duree > 0) {
+			s.d.Fois++
+			s.d.Total += duree
+			if s.d.Premier.IsZero() {
+				s.d.Premier = time.UnixMilli(s.debut)
 			}
-			duree := time.Duration(prec-debut)*time.Millisecond + pasReel
-			if duree > pour || (pour == 0 && duree > 0) {
-				d.Fois++
-				d.Total += duree
-				if d.Premier.IsZero() {
-					d.Premier = time.UnixMilli(debut)
+			s.d.Dernier = time.UnixMilli(s.prec)
+		}
+		s.debut = -1
+	}
+	fin := t.Truncate(pas)
+	// Un jour à la fois : le pas reste fin (une minute) et la mémoire ne
+	// dépend pas de la période.
+	for debut := fin.Add(-time.Duration(jours) * unJour); debut.Before(fin); {
+		jusque := debut.Add(unJour)
+		if jusque.After(fin) {
+			jusque = fin
+		}
+		courbes, pasReel, err := c.lecteur.Plage(ctx, r.Expr, debut, jusque, pas)
+		if err != nil {
+			res.Erreur = err.Error()
+			if ctx.Err() != nil {
+				res.Erreur = "essai trop long : règle trop lourde pour cette période"
+			}
+			return res
+		}
+		res.Pas = pasReel
+		for _, cb := range courbes {
+			cle := cb.Etiquettes.String()
+			s := series[cle]
+			if s == nil {
+				if len(series) >= alertes.LecteurSeriesMax {
+					res.Erreur = "trop de séries sur cette période : affiner"
+					return res
 				}
-				d.Dernier = time.UnixMilli(prec)
+				s = &essaiSerie{debut: -1, prec: -1, d: declenchement{Serie: nomSerie(cb.Etiquettes), Machine: cb.Etiquettes.Get("instance")}}
+				series[cle] = s
+			}
+			for i, ms := range cb.T {
+				if ms == s.prec {
+					continue // point commun à deux jours
+				}
+				if s.debut >= 0 && ms-s.prec > pasReel.Milliseconds() {
+					fermer(s)
+				}
+				if s.debut < 0 {
+					s.debut = ms
+				}
+				s.prec = ms
+				if cb.V[i] > s.d.ValeurMax || !s.vue {
+					s.d.ValeurMax, s.vue = cb.V[i], true
+				}
 			}
 		}
-		for i, t := range cb.T {
-			if debut >= 0 && t-prec > pasReel.Milliseconds() {
-				fermer()
-				debut = -1
-			}
-			if debut < 0 {
-				debut = t
-			}
-			prec = t
-			if cb.V[i] > d.ValeurMax || i == 0 {
-				d.ValeurMax = cb.V[i]
-			}
-		}
-		fermer()
-		if d.Fois > 0 {
-			res.Declenchements = append(res.Declenchements, d)
+		debut = jusque
+	}
+	res.Series = len(series)
+	for _, s := range series {
+		fermer(s)
+		if s.d.Fois > 0 {
+			res.Fois += s.d.Fois
+			res.Declenchements = append(res.Declenchements, s.d)
 		}
 	}
-	sort.Slice(res.Declenchements, func(i, j int) bool { return res.Declenchements[i].Total > res.Declenchements[j].Total })
-	if len(res.Declenchements) > 200 {
-		res.Declenchements = res.Declenchements[:200]
-	}
+	slices.SortFunc(res.Declenchements, func(a, b declenchement) int {
+		return cmp.Or(cmp.Compare(b.Total, a.Total), cmp.Compare(a.Serie, b.Serie))
+	})
 	return res
+}
+
+// maxDeclenchements : lignes montrées par la page.
+const maxDeclenchements = 200
+
+// Montres : les séries les plus bavardes d'abord.
+func (r *resultatTest) Montres() []declenchement {
+	return r.Declenchements[:min(len(r.Declenchements), maxDeclenchements)]
 }
 
 // --- Import / export YAML --------------------------------------------------------------

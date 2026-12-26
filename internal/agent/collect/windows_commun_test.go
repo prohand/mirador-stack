@@ -6,7 +6,10 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
+
+	"mirador-stack/internal/agent/metrics"
 )
 
 func TestSecondesModes(t *testing.T) {
@@ -132,5 +135,38 @@ func TestNomServiceValide(t *testing.T) {
 	}
 	if machineGo("amd64") != "x86_64" || machineGo("arm64") != "aarch64" {
 		t.Error("machineGo")
+	}
+}
+
+// SPEC § 432.
+func TestMaterielWindows(t *testing.T) {
+	bios := map[string]string{"SystemManufacturer": "Dell Inc.", "SystemProductName": "OptiPlex 7090 ", "BaseBoardManufacturer": "Dell Inc.",
+		"BaseBoardProduct": "0M5DCD", "BIOSVendor": "Dell Inc.", "BIOSVersion": "1.31.0", "BIOSReleaseDate": "07/15/2024"}
+	texte := func(cle, v string) string {
+		if cle == cleCPUWindows {
+			return map[string]string{"ProcessorNameString": "Intel(R) Core(TM) i5-10505   CPU @ 3.20GHz", "VendorIdentifier": "GenuineIntel"}[v]
+		}
+		return bios[v]
+	}
+	nombre := func(_, v string) (uint64, bool) { return 3, v == "EnclosureType" }
+	i := &Inventaire{maintenant: time.Now, registre: func() (dmi, cpu []metrics.Label) { return materielWindows(texte, nombre) }}
+	b := metrics.NewBatch(4, nil)
+	if err := i.Collecter(b); err != nil || len(b.Samples) != 2 {
+		t.Fatalf("%v (%v)", b.Samples, err)
+	}
+	got := ""
+	for _, s := range b.Samples {
+		for _, l := range s.Labels[:s.N] {
+			got += l.Name + "=" + l.Value + ";"
+		}
+	}
+	for _, x := range []string{"sys_vendor=Dell Inc.;", "product_name=OptiPlex 7090;", "chassis_type=3;", "bios_date=07/15/2024;", "model_name=Intel(R) Core(TM) i5-10505 CPU @ 3.20GHz;"} {
+		if !strings.Contains(got, x) {
+			t.Errorf("%s absent de %s", x, got)
+		}
+	}
+	rien := func(string, string) string { return "" }
+	if dmi, cpu := materielWindows(rien, func(string, string) (uint64, bool) { return 0, false }); dmi != nil || cpu != nil {
+		t.Errorf("%v %v", dmi, cpu)
 	}
 }

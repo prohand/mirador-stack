@@ -640,15 +640,14 @@ func ReglesMirador() []Regle {
 		// Bases de données (SPEC § 406) : PostgreSQL et MySQL / MariaDB lus par
 		// leur exporteur. Sans base suivie, ces règles ne voient rien.
 		m(Regle{Nom: "BaseInjoignable", Groupe: "bases",
-			Expr: `max by (instance, job) ({__name__=~"pg_up|mysql_up"}) == 0`, Pour: Duree(2 * time.Minute),
+			Expr: exprBaseInjoignable, Pour: Duree(2 * time.Minute),
 			Gravite: Critique,
 			Resume:  "La base de données « {{ $labels.job }} » de {{ $labels.instance }} ne répond plus",
 			Description: "L'exporteur répond, mais n'arrive plus à lire la base : service arrêté, disque plein, plus de connexion libre, " +
 				"ou mot de passe du compte de supervision changé. Que faire : état du service sur la machine, puis son journal.",
 			Note: "SPEC § 406"}),
 		m(Regle{Nom: "BaseConnexionsPresquePleines", Groupe: "bases",
-			Expr: `sum by (instance, job) (pg_stat_database_numbackends) / max by (instance, job) (pg_settings_max_connections) >= 0.85 ` +
-				`or max by (instance, job) (mysql_global_status_threads_connected) / max by (instance, job) (mysql_global_variables_max_connections) >= 0.85`,
+			Expr:    exprBaseConnexions,
 			Pour:    Duree(5 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "Base « {{ $labels.job }} » de {{ $labels.instance }} : connexions presque toutes prises ({{ $value | humanizePercentage }})",
@@ -691,6 +690,48 @@ func ReglesMirador() []Regle {
 				"nettoyage (VACUUM) bloqué par une transaction oubliée. Que faire : chercher la table qui grossit avant que le disque soit plein. " +
 				"Import voulu : rien à faire, l'alerte se ferme le lendemain.",
 			Note: "SPEC § 423"}),
+		// Redis, Valkey et MongoDB (SPEC § 431).
+		m(Regle{Nom: "RedisPresquePlein", Groupe: "bases",
+			Expr: `max by (instance, job) (redis_memory_used_bytes) / (max by (instance, job) (redis_memory_max_bytes) > 0) > 0.9 ` +
+				`and on (instance, job) redis_instance_info{maxmemory_policy="noeviction"}`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Critique,
+			Resume:  "Redis « {{ $labels.job }} » de {{ $labels.instance }} : mémoire prise à {{ $value | humanizePercentage }}",
+			Description: "Sa limite (maxmemory) est presque atteinte et sa politique est « noeviction » : une fois plein, il refuse toute écriture. " +
+				"Que faire : augmenter maxmemory, chercher les clés sans date de fin, ou choisir une politique qui efface les plus vieilles si c'est un simple cache.",
+			Note: "SPEC § 431"}),
+		m(Regle{Nom: "RedisEcritureRatee", Groupe: "bases",
+			Expr:    `min by (instance, job) ({__name__=~"redis_rdb_last_bgsave_status|redis_aof_last_write_status"}) == 0`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Critique,
+			Resume:  "Redis « {{ $labels.job }} » de {{ $labels.instance }} n'arrive plus à écrire sur le disque",
+			Description: "Sa dernière sauvegarde a échoué. Avec le réglage habituel, il refuse alors les écritures des applications (« MISCONF »). " +
+				"Causes courantes : disque plein, droits du dossier, mémoire insuffisante pour la copie. Que faire : journal de Redis, puis place sur le disque.",
+			Note: "SPEC § 431"}),
+		m(Regle{Nom: "CopieRedisCoupee", Groupe: "bases",
+			Expr:    `max by (instance, job, master_host) (redis_master_link_up) == 0`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Critique,
+			Resume:  "La copie Redis « {{ $labels.job }} » de {{ $labels.instance }} ne joint plus {{ $labels.master_host }}",
+			Description: "Elle garde ses anciennes données et ne pourra pas prendre le relais sans perte. " +
+				"Que faire : vérifier que le principal tourne, le réseau entre les deux, et le mot de passe (masterauth).",
+			Note: "SPEC § 431"}),
+		m(Regle{Nom: "MembreMongoAbsent", Groupe: "bases",
+			Expr:    `min by (instance, job, member_idx) (mongodb_members_health) == 0`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Critique,
+			Resume:  "MongoDB : le membre {{ $labels.member_idx }} ne répond plus (vu par {{ $labels.instance }})",
+			Description: "Le groupe de copies a perdu un membre. S'il n'en reste plus la majorité, plus personne n'accepte d'écriture. " +
+				"Que faire : état du service sur ce membre, puis « rs.status() » dans mongosh.",
+			Note: "SPEC § 431"}),
+		m(Regle{Nom: "CopieMongoEnRetard", Groupe: "bases",
+			Expr:    ExprRetardMongo + ` > 300`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "La copie MongoDB « {{ $labels.job }} » de {{ $labels.instance }} a {{ $value | humanizeDuration }} de retard",
+			Description: "Grosse écriture en cours, disque ou réseau trop lent. Trop en retard, elle devra tout recopier. " +
+				"Copie retardée exprès (secondaryDelaySecs) : augmenter le seuil de cette règle, ou l'exclure.",
+			Note: "SPEC § 431"}),
 		// SQLite et DuckDB (SPEC § 427).
 		m(Regle{Nom: "FichierBaseGrossitVite", Groupe: "bases",
 			Expr: `(max by (instance, conteneur, chemin) (mirador_base_fichier_octets) - max by (instance, conteneur, chemin) (mirador_base_fichier_octets offset 1d)) > 2e9 ` +

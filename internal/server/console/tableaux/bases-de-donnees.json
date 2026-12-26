@@ -2,7 +2,7 @@
   "version": 1,
   "nom": "bases-de-donnees",
   "titre": "Bases de données",
-  "description": "PostgreSQL, MySQL et MariaDB lus par un exporteur (page Bases de données).",
+  "description": "PostgreSQL, MySQL, MariaDB, MongoDB, Redis et Valkey lus par un exporteur (page Bases de données).",
   "periode": "24h",
   "icone": "base",
   "teinte": "bleu",
@@ -10,7 +10,7 @@
     {
       "nom": "instance",
       "titre": "Machine",
-      "requete": "label_values({__name__=~\"pg_up|mysql_up\"}, instance)"
+      "requete": "label_values({__name__=~\"pg_up|mysql_up|redis_up|mongodb_up\"}, instance)"
     }
   ],
   "rangees": [
@@ -196,6 +196,134 @@
             {
               "id": "A",
               "expr": "max by (instance, job) ({__name__=~\"mysql_slave_status_seconds_behind_(master|source)\", instance=~\"$instance\"})",
+              "legende": "{{instance}} {{job}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "titre": "MongoDB",
+      "panneaux": [
+        {
+          "type": "courbe",
+          "titre": "Connexions",
+          "unite": "short",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "mongodb_connections{instance=~\"$instance\", state=\"current\"}",
+              "legende": "{{instance}} {{job}}"
+            }
+          ]
+        },
+        {
+          "type": "courbe",
+          "titre": "Opérations par seconde",
+          "unite": "short",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "sum by (instance, job) (rate(mongodb_op_counters_total{instance=~\"$instance\"}[$__rate_interval]))",
+              "legende": "{{instance}} {{job}}"
+            }
+          ]
+        },
+        {
+          "type": "courbe",
+          "titre": "Mémoire du cache",
+          "unite": "bytes",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "mongodb_ss_wt_cache_bytes_currently_in_the_cache{instance=~\"$instance\"}",
+              "legende": "{{instance}} {{job}}"
+            },
+            {
+              "id": "B",
+              "expr": "mongodb_ss_wt_cache_maximum_bytes_configured{instance=~\"$instance\"}",
+              "legende": "limite {{instance}} {{job}}"
+            }
+          ]
+        },
+        {
+          "type": "courbe",
+          "titre": "Retard de la copie",
+          "unite": "s",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "(max by (instance, job) (mongodb_members_optimeDate{instance=~\"$instance\"}) - max by (instance, job) (mongodb_members_optimeDate{instance=~\"$instance\"} and on (instance, job, member_idx) mongodb_members_self == 1)) / 1000",
+              "legende": "{{instance}} {{job}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "titre": "Redis et Valkey",
+      "panneaux": [
+        {
+          "type": "courbe",
+          "titre": "Mémoire",
+          "unite": "bytes",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "redis_memory_used_bytes{instance=~\"$instance\"}",
+              "legende": "{{instance}} {{job}}"
+            },
+            {
+              "id": "B",
+              "expr": "redis_memory_max_bytes{instance=~\"$instance\"} > 0",
+              "legende": "limite {{instance}} {{job}}"
+            }
+          ]
+        },
+        {
+          "type": "courbe",
+          "titre": "Commandes par seconde",
+          "unite": "short",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "rate(redis_commands_processed_total{instance=~\"$instance\"}[$__rate_interval])",
+              "legende": "{{instance}} {{job}}"
+            }
+          ]
+        },
+        {
+          "type": "courbe",
+          "titre": "Connexions",
+          "unite": "short",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "redis_connected_clients{instance=~\"$instance\"}",
+              "legende": "{{instance}} {{job}}"
+            }
+          ]
+        },
+        {
+          "type": "courbe",
+          "titre": "Trouvé dans le cache",
+          "unite": "percentunit",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "rate(redis_keyspace_hits_total{instance=~\"$instance\"}[$__rate_interval]) / (rate(redis_keyspace_hits_total{instance=~\"$instance\"}[$__rate_interval]) + rate(redis_keyspace_misses_total{instance=~\"$instance\"}[$__rate_interval]))",
+              "legende": "{{instance}} {{job}}"
+            }
+          ]
+        },
+        {
+          "type": "courbe",
+          "titre": "Clés chassées par seconde",
+          "unite": "short",
+          "requetes": [
+            {
+              "id": "A",
+              "expr": "rate(redis_evicted_keys_total{instance=~\"$instance\"}[$__rate_interval])",
               "legende": "{{instance}} {{job}}"
             }
           ]

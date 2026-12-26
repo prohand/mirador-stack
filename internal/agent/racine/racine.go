@@ -69,6 +69,9 @@ type Resultat struct {
 	Erreurs  []string  `json:"erreurs,omitempty"`
 	// Bases en fichier, SQLite et DuckDB (SPEC § 427, format 15).
 	Bases []BaseFichier `json:"bases,omitempty"`
+	// Recherche faite, et programmes que l'assistant n'a pas pu regarder
+	// (SPEC § 434) ; nil : recherche coupée, ou assistant plus ancien.
+	BasesRefus *int `json:"bases_refus,omitempty"`
 }
 
 // TailleMaxFichier borne la lecture du fichier par l'agent.
@@ -188,11 +191,11 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 		if precedent != nil {
 			avant = precedent.Bases
 		}
-		bases, err := lireBasesFichier(dossierProcBases, cfg.BasesChemins, avant, maintenant)
+		bases, refus, err := lireBasesFichier(dossierProcBases, cfg.BasesChemins, avant, maintenant)
 		if err != nil {
 			r.Erreurs = append(r.Erreurs, "bases en fichier : "+err.Error())
 		}
-		r.Bases = bases
+		r.Bases, r.BasesRefus = bases, &refus
 	}
 	return r
 }

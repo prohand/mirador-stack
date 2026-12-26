@@ -251,6 +251,10 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		// Raison précise d'une sonde en échec (SPEC § 224.9).
 		Raison: func(ctx context.Context, a *alertes.Alerte) string {
 			return lecteurRaison.RaisonAlerte(ctx, a, time.Now())
+		},
+		// Courant vraiment revenu, ou onduleur muet (SPEC § 436).
+		Onduleur: func(ctx context.Context, machine string, avant time.Time) notif.EtatOnduleur {
+			return etatOnduleur(ctx, lecteurRaison, machine, avant, time.Now())
 		}}); err != nil {
 		return echec(fmt.Errorf("notifications : %w", err))
 	}

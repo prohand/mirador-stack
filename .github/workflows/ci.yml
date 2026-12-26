@@ -357,6 +357,20 @@ jobs:
           ./deploy/agent/mirador-agent-install.ps1 -Desinstaller -Purger
           if ($LASTEXITCODE -ne 0) { throw 'désinstallation en échec' }
           if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
+          # Dossier créé d'avance par un utilisateur (SPEC § 435) : le script
+          # s'arrête sans rien reprendre, puis installe au passage suivant.
+          $piege = Join-Path $env:ProgramData 'mirador-agent'
+          New-Item -ItemType Directory $piege | Out-Null
+          "MIRADOR_PROXY=http://127.0.0.3:3128`nMIRADOR_JOURNAL=non" | Set-Content (Join-Path $piege 'agent.conf')
+          icacls $piege /setowner '*S-1-5-32-545' /T /C | Out-Null
+          foreach ($attendu in 1, 0) {
+            pwsh -NoProfile -File deploy/agent/mirador-agent-install.ps1 -Serveur https://127.0.0.1:9 -Jeton mirador_enrol_ci_0123456789abcdef -Binaire ./mirador-agent.exe
+            if ($LASTEXITCODE -ne $attendu) { throw "dossier piégé : code $LASTEXITCODE, attendu $attendu" }
+          }
+          if (Select-String -Path $conf -SimpleMatch '127.0.0.3', 'MIRADOR_JOURNAL=non' -Quiet) { throw 'dossier piégé réutilisé par le script' }
+          ./deploy/agent/mirador-agent-install.ps1 -Desinstaller -Purger
+          Remove-Item -Recurse -Force (Join-Path $env:ProgramData 'mirador-agent.suspect-*')
+          $global:LASTEXITCODE = 0
       # Paquet MSI (SPEC § 170) : construit avec wixl et msibuild (msitools
       # de MSYS2, présent sur l'image Windows de GitHub) ; requêtes SQL par
       # Windows Installer (COM), msibuild n'écrivant rien sous MSYS2.
@@ -447,12 +461,12 @@ jobs:
           # mis de côté, installation dans un dossier neuf (revue du 09/12).
           $piege = Join-Path $env:ProgramData 'mirador-agent'
           New-Item -ItemType Directory $piege | Out-Null
-          'MIRADOR_SERVEUR=https://127.0.0.3:9' | Set-Content (Join-Path $piege 'agent.conf')
+          "MIRADOR_SERVEUR=https://127.0.0.3:9`nMIRADOR_PROXY=http://127.0.0.3:3128`nMIRADOR_MASQUAGE_PLANCHER=non`nMIRADOR_DOSSIER_TAMPON=C:\Users\Public" | Set-Content (Join-Path $piege 'agent.conf')
           icacls $piege /setowner '*S-1-5-32-545' /T /C | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'icacls /setowner en échec' }
           Msi @('/i', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
           Verifier 'dossier piégé'
-          if (Select-String -Path $conf -SimpleMatch '127.0.0.3' -Quiet) { throw 'dossier piégé réutilisé' }
+          if (Select-String -Path $conf -SimpleMatch '127.0.0.3', 'PLANCHER', 'TAMPON' -Quiet) { throw 'dossier piégé réutilisé' }
           $cote = @(Get-ChildItem $env:ProgramData -Directory -Filter 'mirador-agent.suspect-*')
           if ($cote.Count -ne 1) { throw "dossier piégé non mis de côté ($($cote.Count))" }
           $proprio = (Get-Acl $piege).Owner

@@ -68,7 +68,7 @@ func TestBasesFichierReelle(t *testing.T) {
 		}
 	}
 	maintenant := time.Now()
-	l, err := lireBasesFichier("/proc", nil, nil, maintenant)
+	l, _, err := lireBasesFichier("/proc", nil, nil, maintenant)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,15 +80,15 @@ func TestBasesFichierReelle(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Fermée : gardée une journée, puis oubliée ; donnée par son chemin : lue.
-	l2, _ := lireBasesFichier("/proc", nil, l, maintenant.Add(time.Hour))
+	l2, _, _ := lireBasesFichier("/proc", nil, l, maintenant.Add(time.Hour))
 	if b := trouver(l2, chemin); b == nil || b.Ouverte {
 		t.Errorf("base fermée depuis peu : %+v", b)
 	}
-	l2, _ = lireBasesFichier("/proc", nil, l, maintenant.Add(25*time.Hour))
+	l2, _, _ = lireBasesFichier("/proc", nil, l, maintenant.Add(25*time.Hour))
 	if b := trouver(l2, chemin); b != nil {
 		t.Errorf("base fermée depuis un jour : %+v", b)
 	}
-	l2, _ = lireBasesFichier("/proc", []string{filepath.Dir(chemin) + "/*.db"}, nil, maintenant)
+	l2, _, _ = lireBasesFichier("/proc", []string{filepath.Dir(chemin) + "/*.db"}, nil, maintenant)
 	if b := trouver(l2, chemin); b == nil || b.Ouverte || b.Octets < 200000 {
 		t.Errorf("base donnée par son chemin : %+v", b)
 	}
@@ -120,7 +120,7 @@ func TestBasesFichierTri(t *testing.T) {
 	fauxProcessus(t, proc, 20, "app", "/system.slice/app.service", sq, sansExt, sansExtWal, bolt, vide, navig, piege, fauxDossier, "/n/existe/pas.db")
 	fauxProcessus(t, proc, 30, "autre", "/system.slice/autre.service", sq)
 	fauxProcessus(t, proc, 40, "ct", "/lxc/105/ns/system.slice/x.service", invite)
-	l, err := lireBasesFichier(proc, nil, []BaseFichier{
+	l, _, err := lireBasesFichier(proc, nil, []BaseFichier{
 		{Chemin: "/vieux", Conteneur: "ffffffffffff", Moteur: "sqlite", Vue: time.Now()}, // conteneur disparu
 	}, time.Now())
 	if err != nil {
@@ -145,7 +145,7 @@ func TestBasesFichierBornees(t *testing.T) {
 		l = append(l, c)
 	}
 	fauxProcessus(t, proc, 5, "a", "/", l...)
-	got, err := lireBasesFichier(proc, nil, nil, time.Now())
+	got, _, err := lireBasesFichier(proc, nil, nil, time.Now())
 	if err != nil || len(got) != maxBasesFichier || filepath.Base(got[0].Chemin) != "59.db" {
 		t.Errorf("%d bases, %v", len(got), err)
 	}
@@ -168,8 +168,33 @@ func BenchmarkBasesFichier(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if l, err := lireBasesFichier(proc, nil, nil, time.Now()); err != nil || len(l) != 20 {
+		if l, _, err := lireBasesFichier(proc, nil, nil, time.Now()); err != nil || len(l) != 20 {
 			b.Fatal(len(l), err)
 		}
+	}
+}
+
+// SPEC § 434 : Gladys (Node.js 24) s'annonce « MainThread ».
+func TestNomProgramme(t *testing.T) {
+	proc := t.TempDir()
+	fauxProcessus(t, proc, 7, "MainThread", "/")
+	d := filepath.Join(proc, "7")
+	if n := nomProgramme(d); n != "MainThread" {
+		t.Error(n)
+	}
+	if err := os.Symlink("/usr/local/bin/node", filepath.Join(d, "exe")); err != nil {
+		t.Fatal(err)
+	}
+	if n := nomProgramme(d); n != "node" {
+		t.Error(n)
+	}
+}
+
+// Sans le droit de voir les fichiers ouverts, le nombre de programmes cachés
+// est rendu (avant : une liste vide, sans un mot).
+func TestBasesFichierRefus(t *testing.T) {
+	_, refus, err := lireBasesFichier("/proc", nil, nil, time.Now())
+	if err != nil || (refus == 0 && os.Getuid() != 0) {
+		t.Errorf("%d programme(s) cachés (%v)", refus, err)
 	}
 }

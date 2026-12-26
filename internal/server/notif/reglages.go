@@ -39,14 +39,17 @@ type Route struct {
 // Reglages des notifications (clé « notifications » de la table reglages).
 // La partie 3 y ajoute les canaux.
 type Reglages struct {
-	Mode        string           `json:"mode"`
-	GrouperPar  []string         `json:"grouper_par"`
-	Routes      map[string]Route `json:"routes"`           // par gravité : critical, warning, info
-	ReglesPanne []string         `json:"regles_panne"`     // règles qui veulent dire « machine en panne » (dépendances)
-	Lien        string           `json:"lien"`             // adresse de l'interface, pour le lien direct (https://…)
-	Fuseau      string           `json:"fuseau"`           // heures affichées dans les messages
-	Langue      string           `json:"langue,omitempty"` // langue des messages : « » (fr) ou « en » (SPEC § 159)
-	Canaux      Canaux           `json:"canaux"`
+	Mode       string           `json:"mode"`
+	GrouperPar []string         `json:"grouper_par"`
+	Routes     map[string]Route `json:"routes"` // par gravité : critical, warning, info
+	// ReglesCourant : règles qui veulent dire « onduleur sur batterie »
+	// (SPEC § 436) ; absent : celles fournies (Courantes).
+	ReglesCourant []string `json:"regles_courant,omitempty"`
+	ReglesPanne   []string `json:"regles_panne"`     // règles qui veulent dire « machine en panne » (dépendances)
+	Lien          string   `json:"lien"`             // adresse de l'interface, pour le lien direct (https://…)
+	Fuseau        string   `json:"fuseau"`           // heures affichées dans les messages
+	Langue        string   `json:"langue,omitempty"` // langue des messages : « » (fr) ou « en » (SPEC § 159)
+	Canaux        Canaux   `json:"canaux"`
 	// SansExtraitsLogs : ne pas joindre les dernières lignes de logs aux
 	// messages (SPEC § 41). Faux par défaut : les extraits sont joints.
 	SansExtraitsLogs bool `json:"sans_extraits_logs,omitempty"`
@@ -76,7 +79,7 @@ func ReglagesDefaut() Reglages {
 			alertes.Avertissement: {Attente: alertes.Duree(30 * time.Second), Intervalle: 5 * m, Rappel: 720 * m},
 			alertes.Info:          {Attente: alertes.Duree(30 * time.Second), Intervalle: 5 * m, Rappel: 720 * m},
 		},
-		ReglesPanne:  []string{"AgentMuet", "ProxmoxMuet", "OpnsenseMuet", "UnifiMuet", "SynologyInjoignable"},
+		ReglesPanne:  []string{"AgentMuet", "ProxmoxMuet", "OpnsenseMuet", "UnifiMuet", "SynologyInjoignable", "NasInjoignable"},
 		Fuseau:       heure.FuseauDefaut(), // SPEC § 167 : plus « Europe/Paris » en dur
 		Canaux:       CanauxDefaut(),
 		HeuresCalmes: func() *HeuresCalmes { h := HeuresCalmesDefaut(); return &h }(),
@@ -128,6 +131,9 @@ func (r *Reglages) Valider() error {
 	if len(r.ReglesPanne) > 32 {
 		errs = append(errs, errors.New("regles_panne : 32 au plus"))
 	}
+	if len(r.ReglesCourant) > 32 {
+		errs = append(errs, errors.New("regles_courant : 32 au plus"))
+	}
 	if r.Lien != "" {
 		u, err := url.Parse(r.Lien)
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
@@ -177,6 +183,12 @@ func LireReglages(ctx context.Context, db *sql.DB) (Reglages, error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&r); err != nil {
 		return r, fmt.Errorf("réglages des notifications abîmés en base : %w", err)
+	}
+	// NasInjoignable a remplacé SynologyInjoignable (modèle Synology) : une
+	// liste enregistrée avant l'ignorait, et un NAS éteint ne comptait plus
+	// comme une panne (SPEC § 436).
+	if len(r.ReglesPanne) < 32 && slices.Contains(r.ReglesPanne, "SynologyInjoignable") && !slices.Contains(r.ReglesPanne, "NasInjoignable") {
+		r.ReglesPanne = append(r.ReglesPanne, "NasInjoignable")
 	}
 	// SPEC § 181 (revue du 10/12) : un canal au réglage devenu invalide
 	// (contrôle renforcé depuis son enregistrement) ne bloque pas la

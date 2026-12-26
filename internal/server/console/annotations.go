@@ -98,7 +98,9 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 	if instance == "" || !reValeurVariable.MatchString(instance) {
 		return nil
 	}
-	cle := instance + "|" + strconv.FormatInt(debut.Unix()/60, 10) + "|" + strconv.FormatInt(fin.Unix()/60, 10)
+	p := perimetreDe(ctx)
+	debut = p.depuisVisible(instance, debut)
+	cle := p.cle() + instance + "|" + strconv.FormatInt(debut.Unix()/60, 10) + "|" + strconv.FormatInt(fin.Unix()/60, 10)
 	c.annot.mu.Lock()
 	if e, ok := c.annot.tout[cle]; ok && fin.Before(e.expire) {
 		c.annot.mu.Unlock()
@@ -109,7 +111,7 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 	// Alertes de la machine.
 	if as, err := alertes.HistoriquePeriode(ctx, c.db, debut, fin, 2000); err == nil {
 		for _, a := range as {
-			if a.Machine() != instance {
+			if a.Machine() != instance || !p.voitAlerte(&a) {
 				continue
 			}
 			f := a.Fin

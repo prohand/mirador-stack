@@ -50,7 +50,7 @@ func TestAssistantEtModules(t *testing.T) {
 	if rn, err := notif.LireReglages(ctx, b.db); err != nil || rn.Fuseau != "America/New_York" || rn.Langue != "en" {
 		t.Errorf("notifications non alignées : %q %q (%v)", rn.Fuseau, rn.Langue, err)
 	}
-	if m := lireModules(ctx, b.db); strings.Join(m.Caches, ",") != "bande_passante,docker,echeances,sauvegardes" {
+	if m := lireModules(ctx, b.db); strings.Join(m.Caches, ",") != "bande_passante,docker,echeances,energie,sauvegardes" {
 		t.Errorf("modules masqués : %v", m.Caches)
 	}
 	if !modeles.LireAuto(ctx, b.db) {
@@ -72,7 +72,7 @@ func TestAssistantEtModules(t *testing.T) {
 	// Réglages › Interface : Docker, Sauvegardes et Garantie reviennent, le reste ne
 	// change pas.
 	v = url.Values{"csrf": {b.csrf(c, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}, "module_snmp": {"1"}, "module_unifi": {"1"},
-		"module_leazone": {"1"}, "module_olvid": {"1"}, "module_schema": {"1"}, "module_sauvegardes": {"1"}, "module_echeances": {"1"}}
+		"module_leazone": {"1"}, "module_olvid": {"1"}, "module_schema": {"1"}, "module_sauvegardes": {"1"}, "module_echeances": {"1"}, "module_energie": {"1"}}
 	if code, _, _ := b.post(c, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}

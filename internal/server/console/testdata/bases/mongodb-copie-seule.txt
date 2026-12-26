@@ -1,0 +1,30 @@
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="active"} 1
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="available"} 7998
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="awaitingTopologyChanges"} 1
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="current"} 2
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="exhaustHello"} 1
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="exhaustIsMaster"} 0
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="queuedForEstablishment"} 0
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="rejected"} 0
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="threaded"} 2
+mongodb_connections{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",state="totalCreated"} 8
+mongodb_dbstats_totalSize{cl_id="6b303e7b321c740fbd03f72a",cl_role="",database="admin",rs_nm="rs0",rs_state="2"} 49152
+mongodb_dbstats_totalSize{cl_id="6b303e7b321c740fbd03f72a",cl_role="",database="config",rs_nm="rs0",rs_state="2"} 106496
+mongodb_dbstats_totalSize{cl_id="6b303e7b321c740fbd03f72a",cl_role="",database="local",rs_nm="rs0",rs_state="2"} 430080
+mongodb_members_health{cl_id="6b303e7b321c740fbd03f72a",cl_role="",member_idx="mongo-rs2:27017",member_state="SECONDARY",rs_nm="rs0",rs_state="2"} 1
+mongodb_members_health{cl_id="6b303e7b321c740fbd03f72a",cl_role="",member_idx="mongo-rs:27017",member_state="(not reachable/healthy)",rs_nm="rs0",rs_state="2"} 0
+mongodb_members_optimeDate{cl_id="6b303e7b321c740fbd03f72a",cl_role="",member_idx="mongo-rs2:27017",member_state="SECONDARY",rs_nm="rs0",rs_state="2"} 1.798323985e+12
+mongodb_members_optimeDate{cl_id="6b303e7b321c740fbd03f72a",cl_role="",member_idx="mongo-rs:27017",member_state="(not reachable/healthy)",rs_nm="rs0",rs_state="2"} 0
+mongodb_members_self{cl_id="6b303e7b321c740fbd03f72a",cl_role="",member_idx="mongo-rs2:27017",member_state="SECONDARY",rs_nm="rs0",rs_state="2"} 1
+mongodb_members_state{cl_id="6b303e7b321c740fbd03f72a",cl_role="",member_idx="mongo-rs2:27017",member_state="SECONDARY",rs_nm="rs0",rs_state="2"} 2
+mongodb_members_state{cl_id="6b303e7b321c740fbd03f72a",cl_role="",member_idx="mongo-rs:27017",member_state="(not reachable/healthy)",rs_nm="rs0",rs_state="2"} 8
+mongodb_op_counters_total{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",type="command"} 93
+mongodb_op_counters_total{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",type="delete"} 0
+mongodb_op_counters_total{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",type="getmore"} 0
+mongodb_op_counters_total{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",type="insert"} 0
+mongodb_op_counters_total{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",type="query"} 21
+mongodb_op_counters_total{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2",type="update"} 0
+mongodb_ss_wt_cache_bytes_currently_in_the_cache{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2"} 256894
+mongodb_ss_wt_cache_maximum_bytes_configured{cl_id="6b303e7b321c740fbd03f72a",cl_role="",rs_nm="rs0",rs_state="2"} 7.896825856e+09
+mongodb_up{cluster_role="mongod"} 1
+mongodb_version_info{edition="Community",mongodb="7.0.50",vendor="MongoDB"} 1

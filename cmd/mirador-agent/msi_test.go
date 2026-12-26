@@ -110,3 +110,10 @@ func TestLancerMSIHorsWindows(t *testing.T) {
 		t.Fatalf("option inconnue : %d %s", code, se.String())
 	}
 }
+
+// Identifiant calculé comme Windows : celui, connu, de TrustedInstaller.
+func TestSidService(t *testing.T) {
+	if s := sidService("TrustedInstaller"); s != "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464" {
+		t.Errorf("sidService : %s", s)
+	}
+}

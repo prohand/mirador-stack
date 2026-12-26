@@ -51,6 +51,8 @@ var correctionsExpr = map[string]correction{
 		nouvelle: ExprAgentMuet,
 		note:     "expression corrigée par mirador (SPEC § 45, § 245) : l'alerte ne se ferme plus seule après 24 h sans données, seuil adapté au rythme d'envoi",
 	},
+	normaliserExpr(exprBaseInjoignable406): {nouvelle: exprBaseInjoignable, note: noteBases431},
+	normaliserExpr(exprBaseConnexions406):  {nouvelle: exprBaseConnexions, note: noteBases431},
 	normaliserExpr(exprAgentMuet45): {
 		nouvelle: ExprAgentMuet,
 		note:     noteAgentMuet245,

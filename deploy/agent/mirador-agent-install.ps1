@@ -117,10 +117,16 @@ function Ecrire-SansBOM([string]$chemin, [string]$texte) {
     [IO.File]::WriteAllText($chemin, $texte.Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
 }
 
-function Valeur-Config([string]$cle) {
-    # Valeur d'une clé de la configuration en place (réinstallation).
+function Lire-Config {
+    # Configuration en place, en un seul texte (vide : aucune).
     if (-not (Test-Path -LiteralPath $Config)) { return '' }
-    foreach ($ligne in Get-Content -LiteralPath $Config) {
+    return [string](Get-Content -LiteralPath $Config -Raw)
+}
+
+function Valeur-Config([string]$cle) {
+    # Valeur d'une clé de la configuration en place (réinstallation), lue une
+    # seule fois au début : voir le contrôle après « -service installer ».
+    foreach ($ligne in $ConfigLue -split "`r?`n") {
         if ($ligne -match "^$cle=(.*)$") { return $Matches[1].Trim() }
     }
     return ''
@@ -181,6 +187,7 @@ if ($Serveur -notmatch '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*
 }
 if ($Jeton -and $Jeton -notmatch '^[A-Za-z0-9_-]{20,256}$') { Arreter (M 'jeton mal formé' 'malformed enrolment token') }
 if ($Sha256 -and $Sha256 -notmatch '^[0-9A-Fa-f]{64}$') { Arreter (M '-Sha256 : 64 caractères hexadécimaux' '-Sha256: 64 hexadecimal characters') }
+$ConfigLue = Lire-Config
 if (-not $Nom) { $Nom = Valeur-Config 'MIRADOR_NOM' }
 if (-not $Nom) { $Nom = $env:COMPUTERNAME.ToLowerInvariant() }
 if ($Nom -notmatch $FormatNom) { Arreter (M "nom de machine invalide : $Nom (-Nom pour le choisir)" "invalid machine name: $Nom (use -Nom to choose one)") }
@@ -304,6 +311,15 @@ try {
     # Service, dossiers et droits (l'agent lui-même, en local).
     & $Exe -service installer -config $Config
     if ($LASTEXITCODE -ne 0) { Arreter (M 'installation du service impossible' 'cannot install the service') }
+    # Un dossier créé d'avance par un simple utilisateur vient d'être mis de
+    # côté : ce qui en a été lu (proxy, choix des logs...) ne vaut rien (SPEC § 435).
+    if ($ConfigLue -cne (Lire-Config)) {
+        Arreter (M 'la configuration en place ne venait pas d''un administrateur : mise de côté (dossier mirador-agent.suspect-...). Vérifier, puis relancer ce script.' 'the existing configuration did not come from an administrator: set aside (mirador-agent.suspect-... folder). Check it, then run this script again.')
+    }
+    $tokenPresent = Test-Path -LiteralPath (Join-Path $DossierEtat 'token')
+    if (-not $Jeton -and -not $tokenPresent) {
+        Arreter (M 'jeton d''enrôlement requis (-Jeton)' 'enrolment token required (-Jeton)')
+    }
 
     $lignes = @(
         '# agent.conf - généré par mirador-agent-install.ps1 (mode mirador-server)',

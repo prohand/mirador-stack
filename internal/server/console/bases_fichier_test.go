@@ -64,3 +64,31 @@ func TestPageBasesFichier(t *testing.T) {
 		t.Errorf("%d règles sur 2", vues)
 	}
 }
+
+// SPEC § 434 : une machine où l'on ne cherche pas est dite, avec la raison.
+func TestBasesNonCherchees(t *testing.T) {
+	b, serie := bancMesures(t, "a1", "a2", "a3", "a4", "a5", "win")
+	t0 := b.h.maintenant()
+	for _, m := range []string{"a1", "a2", "a3", "a4", "a5"} {
+		serie(1, "__name__", "node_os_info", "instance", m, "job", "node", "id", "debian")
+	}
+	for m, x := range map[string]struct {
+		age     float64
+		version string
+	}{"a1": {60, "0.40.0"}, "a2": {60, "0.38.1"}, "a3": {60, "0.40.0"}, "a4": {9e5, "0.40.0"}} { // a5 : pas d'assistant
+		serie(x.age, "__name__", "mirador_agent_root_age_seconds", "instance", m, "job", "node")
+		serie(1, "__name__", "mirador_agent_root_info", "instance", m, "job", "node", "version", x.version)
+	}
+	serie(0, "__name__", "mirador_bases_fichier_refus", "instance", "a1", "job", "node")
+	serie(12, "__name__", "mirador_bases_fichier_refus", "instance", "a3", "job", "node")
+	got := ""
+	for _, x := range b.c.basesNonCherchees(t.Context(), t0) {
+		got += x.Machine + " " + x.Raison + ";"
+	}
+	if got != "a2 assistant root trop ancien;a3 installation trop ancienne : il manque un droit à l'assistant root;a4 assistant root arrêté;a5 assistant root pas installé;" {
+		t.Error(got)
+	}
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(c, cheminBases)
+	pageContient(t, corps, []string{"Pas cherchées, ou pas partout : 4 machines", "12 programme", "mirador-agent-install.sh --serveur"}, nil)
+}

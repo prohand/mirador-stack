@@ -20,6 +20,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewVolumesWindows(),
 		collect.NewReseauWindows(),
 		collect.NewUname(),
+		collect.NewInventaireWindows(), // fabricant, modèle, BIOS, processeur (SPEC § 432)
 		collect.NewServicesWindows(),
 		collect.NewProtectionWindows(), // antivirus, disque chiffré (SPEC § 399)
 		collect.NewHeure(),             // mise à l'heure (NTP), serveur de temps (SPEC § 426)

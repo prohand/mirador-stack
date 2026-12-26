@@ -1,0 +1,17 @@
+redis_aof_enabled 0
+redis_aof_last_write_status 1
+redis_commands_processed_total 20
+redis_config_maxclients 10000
+redis_connected_clients 1
+redis_connected_slaves 1
+redis_evicted_keys_total 0
+redis_instance_info{master_replid="e75d46b71ac16b6db059da641061ca41bb3e6fcf",maxmemory_policy="noeviction",os="Linux 6.12.0 x86_64",process_id="1",redis_build_id="78143de4b56fc5bb",redis_mode="standalone",redis_version="7.2.17",role="master",run_id="dc958fbe1ccf7b7dd10b632061c5ce41c5d4f69b",tcp_port="6379"} 1
+redis_keyspace_hits_total 1
+redis_keyspace_misses_total 1
+redis_memory_max_bytes 5.24288e+07
+redis_memory_used_bytes 1.098512e+06
+redis_rdb_changes_since_last_save 2
+redis_rdb_last_bgsave_status 1
+redis_rdb_last_save_timestamp_seconds 1.798323975e+09
+redis_rejected_connections_total 0
+redis_up 1

@@ -1,0 +1,1 @@
+mongodb_up{cluster_role=""} 0

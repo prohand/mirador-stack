@@ -318,9 +318,11 @@ func TestGardeFousLiens(t *testing.T) {
 	for _, attendu := range []string{
 		`dossier_sans_lien "$VARLIB"`,
 		`dossier_sans_lien "$BIN_DIR"`,
-		`runuser -u "$UTILISATEUR" -- sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR"`,
-		`runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-agent" -verifier`,
-		`runuser -u "$UTILISATEUR" -- head -c 4096 -- "$1"`,
+		// Commandes sous l'identité du service, sans le terminal de root (SPEC § 435).
+		`sous_compte() { setsid -w runuser -u "$UTILISATEUR" -- "$@"; }`,
+		`sous_compte sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR"`,
+		`sous_compte "$ESSAI/mirador-agent" -verifier`,
+		`sous_compte head -c 4096 -- "$1"`,
 		`AUTH=$(secret_agent "$VARLIB/token")`,
 		`"$ROOT_DIR/mirador-agent" -version`,
 		`EN_PLACE=$(plus_recente "$EN_PLACE" "$LIEN_AGENT")`,
@@ -344,7 +346,7 @@ func TestGardeFousLiens(t *testing.T) {
 			}
 		}
 		// readlink dans les dossiers de l'agent : seulement sous son identité.
-		if strings.Contains(l, "readlink") && !strings.Contains(l, `runuser -u "$UTILISATEUR"`) {
+		if strings.Contains(l, "readlink") && !strings.Contains(l, "sous_compte readlink ") {
 			t.Errorf("readlink lancé par root : %s", strings.TrimSpace(l))
 		}
 	}
@@ -380,13 +382,13 @@ func TestDossierSansLien(t *testing.T) {
 	}
 }
 
-// TestSecretAgent : token lu (runuser simulé), ignoré s'il est mal formé
+// TestSecretAgent : token lu (sous_compte simulé), ignoré s'il est mal formé
 // (il part dans un en-tête HTTP).
 func TestSecretAgent(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash absent")
 	}
-	code := `UTILISATEUR=essai; id() { return 0; }; runuser() { shift 3; "$@"; }` + "\n" +
+	code := `UTILISATEUR=essai; id() { return 0; }; sous_compte() { "$@"; }` + "\n" +
 		fonctionScript(t, "lire_agent") + "\n" + fonctionScript(t, "secret_agent") + "\n" +
 		`secret_agent "$1"`
 	cas := []struct{ contenu, attendu string }{

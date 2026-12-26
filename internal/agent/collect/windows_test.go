@@ -98,6 +98,20 @@ func TestHeureWindowsReelle(t *testing.T) {
 	}
 }
 
+func TestMaterielWindowsReel(t *testing.T) {
+	dmi, cpu := materielWindows(texteRegistre, nombreRegistre)
+	t.Logf("%v %v", dmi, cpu)
+	if dmi == nil || cpu == nil {
+		t.Error("matériel illisible")
+	}
+}
+
+func BenchmarkMaterielWindows(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		_, _ = materielWindows(texteRegistre, nombreRegistre)
+	}
+}
+
 func BenchmarkHeureWindows(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		_, _ = lireHeureWindows()

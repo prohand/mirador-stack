@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/prometheus/prometheus/model/labels"
 
@@ -101,6 +102,15 @@ func (p *perimetreReq) coupuresVues() map[string]int64 {
 		return nil
 	}
 	return p.coupures
+}
+
+// depuisVisible : début de période, jamais avant la suppression d'une machine
+// du même nom (SPEC § 435) : son passé n'est pas celui de la nouvelle.
+func (p *perimetreReq) depuisVisible(nom string, debut time.Time) time.Time {
+	if c := p.coupuresVues()[nom]; c > debut.UnixMilli() {
+		return time.UnixMilli(c)
+	}
+	return debut
 }
 
 // texteCollecteur : nom du collecteur s'il est dans le périmètre, sinon un

@@ -374,6 +374,9 @@ func (c *Console) postNotifications(q *req) {
 		case "regles_panne":
 			// Dépendances, réglées dans Alertes › Silences et maintenances (SPEC § 38).
 			r.ReglesPanne = f.liste("regles_panne")
+			if f.present("regles_courant") { // SPEC § 436
+				r.PoserCourantes(f.liste("regles_courant"))
+			}
 			ok, vers = "règles « machine en panne » enregistrées", "/mute#dependances"
 		case "defaut":
 			d := notif.ReglagesDefaut()

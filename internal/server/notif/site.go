@@ -161,13 +161,16 @@ func debutActif(a *alertes.Alerte) time.Time {
 	return a.Debut
 }
 
-// groupeSite : nom du site si c'est un groupe de site, "" sinon.
+// groupeSite : nom du site si c'est un groupe de site (injoignable ou sans
+// courant), "" sinon.
 func groupeSite(cle string) string {
-	site, _ := strings.CutPrefix(cle, prefixeSite)
-	if site == cle {
-		return ""
+	if site, ok := strings.CutPrefix(cle, prefixeSite); ok {
+		return site
 	}
-	return site
+	if site, ok := strings.CutPrefix(cle, prefixeCourant); ok {
+		return site
+	}
+	return ""
 }
 
 // retenue (sous verrou) : la panne de cette machine attend-elle encore de
@@ -256,6 +259,8 @@ func (m *Message) titreSite(l i18n.Langue) string {
 	switch {
 	case m.Site == "":
 		return ""
+	case m.Courant != nil:
+		return m.titreCourant(l)
 	case len(m.Actives) == 0:
 		return i18n.Tf(l, "Site %s de nouveau joignable", m.Site)
 	}
