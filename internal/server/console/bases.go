@@ -102,6 +102,7 @@ type vueBases struct {
 	GarderPostgres, GarderMy string
 	Collecteurs              []string // pour l'aide
 	ASuivre                  []baseDocker
+	Fichiers, Petits         []baseFichier // SQLite, DuckDB (SPEC § 427)
 }
 
 func (c *Console) pageBases(q *req) {
@@ -109,6 +110,7 @@ func (c *Console) pageBases(q *req) {
 	v := vueBases{GarderPostgres: garderPostgres, GarderMy: garderMySQL}
 	v.Bases = c.lireBases(ctx, q.l, q.t)
 	trouvees := c.lireBasesDocker(ctx, q.l, q.t)
+	v.Fichiers, v.Petits = c.lireBasesFichier(ctx, q.t)
 	var machines []string
 	for _, b := range v.Bases {
 		machines = append(machines, b.Machine)
@@ -116,7 +118,17 @@ func (c *Console) pageBases(q *req) {
 	for _, b := range trouvees {
 		machines = append(machines, b.Machine)
 	}
+	for _, l := range [][]baseFichier{v.Fichiers, v.Petits} {
+		for _, b := range l {
+			machines = append(machines, b.Machine)
+		}
+	}
 	sans := c.machinesSansSauvegarde(q, machines)
+	for _, l := range [][]baseFichier{v.Fichiers, v.Petits} {
+		for i := range l {
+			l[i].SansSauvegarde = sans[l[i].Machine]
+		}
+	}
 	c.completerBases(ctx, q.l, v.Bases, sans, q.t)
 	v.ASuivre = c.basesASuivre(ctx, q.l, trouvees, v.Bases, q.t)
 	for i := range v.ASuivre {
@@ -140,8 +152,8 @@ func (c *Console) pageBases(q *req) {
 	c.rendre(q, "bases", "Bases de données", "bases", v)
 }
 
-// noterBases : l'entrée du menu n'est montrée que s'il y a une base, suivie ou
-// trouvée sous Docker.
+// noterBases : l'entrée du menu n'est montrée que s'il y a une base, suivie,
+// trouvée sous Docker ou en fichier.
 func (c *Console) noterBases(ctx context.Context, t time.Time) {
 	if t.Unix()-c.basesLe.Load() < 300 {
 		return
@@ -149,6 +161,9 @@ func (c *Console) noterBases(ctx context.Context, t time.Time) {
 	l, err := c.instantParc(ctx, exprBases, t)
 	if err == nil && len(l) == 0 {
 		l, err = c.instantParc(ctx, exprBasesTrouvees, t)
+	}
+	if err == nil && len(l) == 0 {
+		l, err = c.instantParc(ctx, exprFichiersTrouve, t)
 	}
 	if err == nil {
 		c.basesVues.Store(len(l) > 0)

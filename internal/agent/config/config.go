@@ -234,7 +234,11 @@ type Agent struct {
 	Smart       bool     `json:"smart"`       // disques physiques uniquement
 	Certificats []string `json:"certificats"` // motifs de fichiers, vide = rien
 	Securite    bool     `json:"securite"`    // empreintes de fichiers sensibles, réglages de sshd (SPEC § 346)
-	FichierRoot string   `json:"-"`           // résultat de l'assistant (dans /run)
+	// Bases en fichier, SQLite et DuckDB (SPEC § 427). Réglages LOCAUX
+	// seulement : le serveur ne peut ni l'activer ni donner un chemin.
+	BasesFichiers bool     `json:"-"`
+	BasesChemins  []string `json:"-"` // en plus de celles trouvées ouvertes
+	FichierRoot   string   `json:"-"` // résultat de l'assistant (dans /run)
 
 	// Racines de /proc et /sys : modifiables pour les tests uniquement.
 	RacineProc string `json:"-"`
@@ -298,6 +302,7 @@ func Defaut() Agent {
 		DockerMetriques:       true,
 		EnvoyerPareFeu:        true,
 		Securite:              true,
+		BasesFichiers:         true,
 		EnvoyerSmart:          true,
 		EnvoyerCertificats:    true,
 		Certificats:           certificatsDefaut(),
@@ -452,6 +457,14 @@ func (a *Agent) Valider() error {
 	for _, m := range a.Certificats {
 		if err := validerMotif(m); err != nil {
 			ajoute("MIRADOR_CERTIFICATS : %v", err)
+		}
+	}
+	if len(a.BasesChemins) > 20 {
+		ajoute("MIRADOR_BASES_CHEMINS : 20 chemins au plus")
+	}
+	for _, m := range a.BasesChemins {
+		if err := validerMotif(m); err != nil {
+			ajoute("MIRADOR_BASES_CHEMINS : %v", err)
 		}
 	}
 	for nom, l := range map[string][]string{"ignorer_disques": a.IgnorerDisques, "ignorer_interfaces": a.IgnorerInterfaces} {
@@ -944,6 +957,10 @@ func (a *Agent) affecter(cle, valeur string) error {
 		a.Smart, err = ouiNon(valeur)
 	case "MIRADOR_SECURITE":
 		a.Securite, err = ouiNon(valeur)
+	case "MIRADOR_BASES_FICHIERS":
+		a.BasesFichiers, err = ouiNon(valeur)
+	case "MIRADOR_BASES_CHEMINS":
+		a.BasesChemins = liste(valeur)
 	case "MIRADOR_CERTIFICATS":
 		a.Certificats = liste(valeur)
 	case "MIRADOR_CERTIFICATS_DISTANTS":

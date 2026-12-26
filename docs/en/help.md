@@ -148,7 +148,8 @@ this page.
 - Empty or placeholder values ("To Be Filled By O.E.M.") are dropped. A VM
   shows what its hypervisor reports ("QEMU", "VMware"…).
 - **Machines › Inventory** page: the whole fleet, search (model, OS,
-  BIOS…), CSV export.
+  BIOS, time server…), [clock sync](#heure) of each machine, CSV export.
+  Windows: system and clock sync only.
 - **Warranty and end of support** (machine page, System tab): the end of
   support is found from the OS (Debian, Ubuntu, Red Hat and derivatives,
   Proxmox, Windows…); a date you enter takes precedence. The warranty is
@@ -353,7 +354,7 @@ this page.
 <a id="exporteurs"></a>
 ## Databases
 
-PostgreSQL, MySQL and MariaDB: **Databases** page (in the menu once a database is monitored; otherwise `/databases`).
+PostgreSQL, MySQL, MariaDB, SQLite and DuckDB: **Databases** page (in the menu once a database is known; otherwise `/databases`).
 
 - **In Docker**: nothing to set up. The machine's agent finds the databases, and the page gives **a single block to paste**
   ("Found in Docker"). It creates an account that only sees the state of the database and starts a small container, the
@@ -373,7 +374,21 @@ PostgreSQL, MySQL and MariaDB: **Databases** page (in the menu once a database i
   or the agent no longer answers.
 - **PostgreSQL replica**: if the primary stops while nothing was pending, the replica says "up to date". "Database
   unreachable" on the primary is what warns you.
-- **Not possible**: a database on a VPS without a collector and outside Docker.
+- **Not possible**: PostgreSQL or MySQL on a VPS without a collector and outside Docker.
+
+**SQLite and DuckDB** (Linux): plain files, with no server to query.
+
+- **Nothing to set up**: the agent finds those a program keeps open, containers included, every 15 minutes.
+- **Shown**: size, growth over 7 days, journal, last write, program or container, machine without a known backup.
+- **Never read**: the data. Only the size and the first 16 bytes (the file type) are looked at.
+- **One is missing?** It is only opened now and then: give its path in `/etc/mirador-agent/agent.conf`, for example
+  `MIRADOR_BASES_CHEMINS=/srv/app/ventes.duckdb` (several: separated by commas, `*` allowed).
+- **None at all?** The agent and its root service must be up to date: run the install command again on the machine.
+- **Alerts**: database growing by more than half its size (and 2 GB) in a day; journal over 1 GB not emptied for 6 h.
+  In that case restart the application; never delete the `-wal` or `.wal` file, it contains data.
+- **Do not look for them**: `MIRADOR_BASES_FICHIERS=non` in the same file.
+- **LXC, Incus containers**: install an agent inside, the host's agent does not look into them.
+- **Not found**: encrypted databases, browsers (on purpose), at most 30 databases per machine (the largest).
 
 ## Collector: Prometheus exporters
 
@@ -776,12 +791,19 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Two-node cluster**: a single stopped node loses the quorum. A "QDevice" on a third machine avoids it.
 
 <a id="heure"></a>
-## Clock synchronisation of machines
+<a id="heure"></a>
+## Clock synchronisation of machines (NTP)
+
+- **Where**: **Machines › Inventory** page, "Clock (NTP)" column, with a filter; and the machine page, System tab.
+- **Shown**: in sync or not, time server in use, service (chrony, systemd-timesyncd, ntpd, Windows), offset from one second up.
+- **"stopped"**: the system no longer synchronises its clock. **"off"**: more than a minute away from mirador. **"not read"**: agent too old, or nothing to read.
+- **No server shown**: chrony or ntpd refuses questions from the machine itself (`cmdport 0`, `restrict` without `127.0.0.1`). The state is still read.
+- **Windows**: from the settings and the log of the time service, read every hour.
 
 - **Alert** *HeureNonSynchronisee*: the system no longer synchronises its clock. It is sent before the time is wrong:
   Linux says so about 9 h after the last synchronisation.
 - **What to do**: `timedatectl`, then the service (chrony, systemd-timesyncd, ntpd) and outgoing UDP port 123.
-- **Not concerned**: containers (they use their host's clock), Windows, FreeBSD, Linux without systemd.
+- **Not concerned**: containers (they use their host's clock), FreeBSD, Linux without systemd.
 
 <a id="pbs"></a>
 ## Proxmox Backup Server

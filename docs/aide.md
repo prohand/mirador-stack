@@ -150,7 +150,8 @@ section de cette page.
 - Valeurs vides ou de remplissage (« To Be Filled By O.E.M. ») retirées.
   Une VM affiche ce que son hyperviseur annonce (« QEMU », « VMware »…).
 - Page **Machines › Inventaire** : tout le parc, recherche (modèle,
-  système, BIOS…), export CSV.
+  système, BIOS, serveur de temps…), [mise à l'heure](#heure) de chaque
+  machine, export CSV. Windows : système et mise à l'heure seulement.
 - **Garantie et fin de support** (fiche machine, onglet Système) : la fin de
   support est trouvée d'après le système (Debian, Ubuntu, Red Hat et
   dérivés, Proxmox, Windows…) ; une date saisie passe devant. La garantie se
@@ -358,7 +359,7 @@ section de cette page.
 <a id="exporteurs"></a>
 ## Bases de données
 
-PostgreSQL, MySQL et MariaDB : page **Bases de données** (menu, dès qu'une base est suivie ; sinon `/databases`).
+PostgreSQL, MySQL, MariaDB, SQLite et DuckDB : page **Bases de données** (menu, dès qu'une base est connue ; sinon `/databases`).
 
 - **Sous Docker** : rien à régler. L'agent de la machine trouve les bases, et la page donne **un seul bloc à coller**
   (« Trouvées sous Docker »). Il crée un compte qui ne voit que l'état de la base et lance un petit conteneur, l'exporteur.
@@ -377,7 +378,21 @@ PostgreSQL, MySQL et MariaDB : page **Bases de données** (menu, dès qu'une bas
 - **« injoignable »** : l'exporteur répond, pas la base. **« plus de relevé »** : l'exporteur, le collecteur ou l'agent ne répond plus.
 - **Copie PostgreSQL** : si la base principale s'arrête alors que rien n'était en attente, la copie se dit « à jour ».
   C'est « base injoignable » qui prévient, sur la principale.
-- **Pas possible** : une base sur un VPS sans collecteur et hors Docker.
+- **Pas possible** : PostgreSQL ou MySQL sur un VPS sans collecteur et hors Docker.
+
+**SQLite et DuckDB** (Linux) : de simples fichiers, sans serveur à interroger.
+
+- **Rien à régler** : l'agent trouve celles qu'un programme garde ouvertes, conteneurs compris, toutes les 15 minutes.
+- **Montré** : taille, progression en 7 jours, journal, dernière écriture, programme ou conteneur, machine sans sauvegarde connue.
+- **Jamais lu** : les données. Seuls la taille et les 16 premiers octets (le type du fichier) sont regardés.
+- **Il en manque une ?** Elle n'est ouverte que de temps en temps : donner son chemin dans `/etc/mirador-agent/agent.conf`,
+  par exemple `MIRADOR_BASES_CHEMINS=/srv/app/ventes.duckdb` (plusieurs : séparés par des virgules, `*` accepté).
+- **Aucune ?** L'agent et son service root doivent être à jour : relancer la commande d'installation sur la machine.
+- **Alertes** : base qui prend plus de la moitié de sa taille (et 2 Go) en un jour ; journal de plus de 1 Go jamais vidé
+  depuis 6 h. Dans ce cas, redémarrer l'application ; ne jamais effacer le fichier `-wal` ou `.wal`, il contient des données.
+- **Ne pas les chercher** : `MIRADOR_BASES_FICHIERS=non` dans le même fichier.
+- **Conteneurs LXC, Incus** : installer un agent dedans, celui de l'hôte ne regarde pas à l'intérieur.
+- **Pas trouvées** : bases chiffrées, navigateurs (exprès), 30 bases par machine au plus (les plus grosses).
 
 ## Collecteur : exporteurs Prometheus
 
@@ -807,12 +822,19 @@ aucun exporteur (même règle que les sondes).
 - **Cluster de deux nœuds** : un seul nœud arrêté fait perdre le quorum. Un « QDevice » sur une troisième machine l'évite.
 
 <a id="heure"></a>
-## Mise à l'heure des machines
+<a id="heure"></a>
+## Mise à l'heure des machines (NTP)
+
+- **Où** : page **Machines › Inventaire**, colonne « Heure (NTP) », avec un filtre ; et fiche machine, onglet Système.
+- **Montré** : à l'heure ou non, serveur de temps utilisé, service (chrony, systemd-timesyncd, ntpd, Windows), écart à partir d'une seconde.
+- **« arrêtée »** : le système ne se met plus à l'heure. **« décalée »** : plus d'une minute d'écart avec mirador. **« pas lue »** : agent trop ancien, ou rien à lire.
+- **Serveur absent** : chrony ou ntpd refuse les questions venues de la machine elle-même (`cmdport 0`, `restrict` sans `127.0.0.1`). L'état reste lu.
+- **Windows** : d'après les réglages et le journal du service de temps, relu chaque heure.
 
 - **Alerte** *HeureNonSynchronisee* : le système ne se met plus à l'heure. Elle part avant que l'heure soit fausse :
   Linux le dit environ 9 h après la dernière mise à l'heure.
 - **Que faire** : `timedatectl`, puis le service (chrony, systemd-timesyncd, ntpd) et le port UDP 123 en sortie.
-- **Pas concernés** : conteneurs (ils ont l'heure de leur hôte), Windows, FreeBSD, Linux sans systemd.
+- **Pas concernés** : conteneurs (ils ont l'heure de leur hôte), FreeBSD, Linux sans systemd.
 
 <a id="pbs"></a>
 ## Proxmox Backup Server

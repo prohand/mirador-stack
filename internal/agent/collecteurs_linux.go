@@ -136,6 +136,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 			}
 			// Bases de données lues par leur exporteur (SPEC § 423).
 			d.Bases = collect.NouvellesBasesDocker(journal)
+			r.NomConteneur = d.NomConteneur
 			liste = append(liste, d, d.Bases)
 		} else {
 			journal.Error("collecteur Docker désactivé", "erreur", err)

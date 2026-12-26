@@ -54,7 +54,13 @@ type Docker struct {
 	// Bases : lecture des exporteurs de bases de données (SPEC § 423 ; nil :
 	// les bases sont signalées, pas lues).
 	Bases *BasesDocker
+	// noms : début de l'identifiant → nom, au dernier relevé (SPEC § 427).
+	noms map[string]string
 }
+
+// NomConteneur : nom d'un conteneur d'après les 12 premiers caractères de
+// son identifiant ("" : inconnu).
+func (d *Docker) NomConteneur(id string) string { return d.noms[id] }
 
 // lireMoteur : Docker ou Podman (API compatible), d'après GET /version
 // (« Components[].Name » vaut « Podman Engine » chez Podman). Une erreur
@@ -220,6 +226,8 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 
 	var premiereErreur error
 	var bases []conteneurBase
+	noms := make(map[string]string, len(liste))
+	d.noms = noms
 	for _, c := range liste {
 		nom := c.ID
 		if len(nom) > 12 {
@@ -228,6 +236,7 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 		if len(c.Names) > 0 {
 			nom = strings.TrimPrefix(c.Names[0], "/")
 		}
+		noms[c.ID[:min(12, len(c.ID))]] = nom
 		base := [2]metrics.Label{
 			metrics.L("name", nom),
 			metrics.L("project", c.Labels["com.docker.compose.project"]),

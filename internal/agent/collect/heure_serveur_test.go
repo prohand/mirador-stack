@@ -14,7 +14,7 @@ import (
 )
 
 // fauxService répond sur 127.0.0.1 ; nil : pas de réponse.
-func fauxService(t *testing.T, repondre func(q []byte) []byte) string {
+func fauxService(t testing.TB, repondre func(q []byte) []byte) string {
 	t.Helper()
 	c, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
@@ -209,5 +209,16 @@ func TestSeriesHeure(t *testing.T) {
 	}
 	if len(noms) != 4 || noms[0] != "mirador_heure_source_info" || noms[1] != "mirador_heure_synchronisee" || b.Samples[2].N != 2 || b.Samples[3].Value != 0 {
 		t.Errorf("%v", noms)
+	}
+}
+
+// Coût d'une question à chrony (deux allers-retours sur la machine).
+func BenchmarkServeurChrony(b *testing.B) {
+	adresse := fauxService(b, chronyFaux("\xc0\x00\x02\x07", netip.MustParseAddr("192.0.2.7"), "ntp.example.org"))
+	b.ReportAllocs()
+	for b.Loop() {
+		if s, err := serveurChrony(adresse); err != nil || s == "" {
+			b.Fatal(s, err)
+		}
 	}
 }

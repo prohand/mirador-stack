@@ -840,7 +840,7 @@ func TestDemoInterface(t *testing.T) {
 		{"vps-web", "compte", "Compte créé : alice"}, {"vm-docker", "fichier", "Fichier ajouté : /home/bob/.ssh/authorized_keys"}, {"pve1", "compte", "Mot de passe changé : root"}} {
 		_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, ?, ?)`, c[0], now.Add(-time.Duration(i*9+2)*time.Hour).Unix(), c[1], c[2])
 	}
-	_, _ = s.db.Exec(`INSERT OR IGNORE INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere) VALUES ('vps-web', '45.1.0.18', 'admin · password', ?, ?)`,
+	_, _ = s.db.Exec(`INSERT OR IGNORE INTO ssh_adresses(machine, adresse, utilisateur, premiere, derniere) VALUES ('vps-web', '203.0.113.18', 'admin · password', ?, ?)`,
 		now.Add(-3*time.Hour).Unix(), now.Add(-time.Hour).Unix())
 	// Conteneurs risqués, ports ouverts, connexions (SPEC § 350 et 351).
 	risque := func(inst, nom, risk, detail string) {
@@ -915,6 +915,17 @@ func TestDemoInterface(t *testing.T) {
 		{"immich-postgres", "immich", "postgres", "tensorchord/pgvecto-rs:pg16", "immich_default", ""}, {"vieille-base", "", "postgres", "postgres:13.9", "bridge", ""}} {
 		mesure("vm-docker", "node", "node_docker_container_database_info", fixe(1), "name", x[0], "project", x[1], "engine", x[2], "image", x[3], "network", x[4], "exporter", x[5])
 	}
+	// SQLite et DuckDB (SPEC § 427).
+	for i, x := range [][]string{{"vm-docker", "/config/db/home.sqlite", "maison", "sqlite", "python3", "3.4e9", "2.1e7"}, {"vm-docker", "/data/ventes.duckdb", "tableau-bord", "duckdb", "java", "1.2e9", "0"},
+		{"vps-web", "/var/lib/fail2ban/fail2ban.sqlite3", "", "sqlite", "fail2ban-server", "4.6e7", "0"}, {"nas-backup", "/srv/photos/index.db", "", "sqlite", "photos", "9.1e8", "1.7e9"},
+		{"vps-web", "/var/lib/grafana/grafana.db", "", "sqlite", "grafana", "2.8e6", "0"}, {"vps-web", "/data/kuma.db", "kuma", "sqlite", "node", "6.5e5", "0"}} {
+		o, _ := strconv.ParseFloat(x[5], 64)
+		j, _ := strconv.ParseFloat(x[6], 64)
+		mesure(x[0], "node", "mirador_base_fichier_info", fixe(1), "chemin", x[1], "conteneur", x[2], "moteur", x[3], "programme", x[4])
+		for nom, v := range map[string]float64{"octets": o, "journal_octets": j, "ouverte": float64(min(1, (i+1)%5)), "ecriture_timestamp_seconds": float64(now.Add(-time.Duration(i*i) * 40 * time.Minute).Unix())} {
+			mesure(x[0], "node", "mirador_base_fichier_"+nom, fixe(v), "chemin", x[1], "conteneur", x[2])
+		}
+	}
 	const jobDocker = "docker/nextcloud-db"
 	mesure("vm-docker", jobDocker, "mysql_up", fixe(1))
 	mesure("vm-docker", jobDocker, "mysql_version_info", fixe(1), "version", "10.6.19-MariaDB-ubu2004")
@@ -959,9 +970,9 @@ func TestDemoInterface(t *testing.T) {
 		now.Add(-700*time.Hour).Unix(), now.Add(-5*time.Hour).Unix(), now.Add(19*time.Hour).Unix())
 	// Événements de sécurité (SPEC § 352 à 360).
 	for _, e := range []cyber.Evenement{
-		{Type: cyber.SSHRate, Machine: "vps-web", Adresse: "45.1.0.18", N: 64, Dernier: now.Add(-190 * time.Minute)},
-		{Type: cyber.SSHOK, Machine: "vps-web", Adresse: "45.1.0.18", Compte: "admin", Detail: "password", Dernier: now.Add(-3 * time.Hour)},
-		{Type: cyber.Entree, Machine: "vps-web", Adresse: "45.1.0.18", Compte: "admin", Detail: cyber.RaisonNouvelle + ", " + cyber.RaisonEchecs, Dernier: now.Add(-3 * time.Hour)},
+		{Type: cyber.SSHRate, Machine: "vps-web", Adresse: "203.0.113.18", N: 64, Dernier: now.Add(-190 * time.Minute)},
+		{Type: cyber.SSHOK, Machine: "vps-web", Adresse: "203.0.113.18", Compte: "admin", Detail: "password", Dernier: now.Add(-3 * time.Hour)},
+		{Type: cyber.Entree, Machine: "vps-web", Adresse: "203.0.113.18", Compte: "admin", Detail: cyber.RaisonNouvelle + ", " + cyber.RaisonEchecs, Dernier: now.Add(-3 * time.Hour)},
 		{Type: cyber.Sudo, Machine: "vps-web", Compte: "admin", Detail: "/usr/sbin/useradd", Dernier: now.Add(-170 * time.Minute)},
 		{Type: cyber.Sudo, Machine: "pve1", Compte: "alice", Detail: "/usr/bin/apt", N: 3, Dernier: now.Add(-30 * time.Hour)},
 		{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: "198.51.100.77", Detail: "fichier · www.exemple.org/.env · 404", N: 12, Dernier: now.Add(-50 * time.Minute)},
@@ -1297,7 +1308,7 @@ func fluxDemo(t *testing.T, s *Serveur) {
 		`{"fw":{"lecture":"auto","entrants":true,"sortants":true},"vps-web":{"lecture":"auto","entrants":true,"sortants":true,"garder_lignes":true},`+
 			`"nas-backup":{"lecture":"non","entrants":true}}`, now.Unix())
 	// Connexions SSH ratées (SPEC § 328).
-	for ip, n := range map[string]int{"45.1.0.18": 64, "185.220.4.7": 212, "185.220.4.9": 41, "89.248.9.3": 88} {
+	for ip, n := range map[string]int{"203.0.113.18": 64, "185.220.4.7": 212, "185.220.4.9": 41, "89.248.9.3": 88} {
 		for range n {
 			s.flux.SSH.Lignes([]stockage.Ligne{{Msg: "Failed password for root from " + ip + " port 4022 ssh2",
 				Champs: map[string]string{"job": "journal", "unit": "ssh.service", "host": "vps-web"}}})

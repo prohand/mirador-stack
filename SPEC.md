@@ -24195,3 +24195,58 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   la page Logs, donc un compte limité ne voit rien de plus.
 - **Tests** : `alerte_logs_test.go` : bonnes lignes, autre machine et lignes trop vieilles écartées, journal pas envoyé, adresse
   illisible, règle supprimée.
+
+## 426. Mise à l'heure (NTP) : vue du parc, serveur utilisé, Windows (demande du 26/12) **[À valider]**
+
+- **Demande** : « il me semblait avoir vu passer quelque chose sur NTP mais je vois rien », puis « fais tout » (quatre points proposés).
+- **Avant** (§ 410) : une alerte et une ligne discrète sur la fiche, Linux seulement, sans le mot « NTP ».
+- **Fait** :
+  - page Machines › Inventaire : colonne « Heure (NTP) » (à l'heure, arrêtée, décalée, pas lue ; écart ; serveur ; service),
+    filtre, recherche et export ;
+  - serveur de temps utilisé : systemd-timesyncd par D-Bus ; chrony et ntpd / ntpsec par une question locale (127.0.0.1) ;
+  - Windows : réglages du service de temps et ses derniers événements (35, 36, 37) ; système et heure dans l'Inventaire ;
+  - alerte *HeureNonSynchronisee* étendue à Windows, y compris sur les installations existantes ;
+  - « NTP » écrit partout, et trouvé par la recherche rapide.
+- **Choix** : aucune commande lancée (`chronyc`, `w32tm`) ; protocoles relus en Go, sans bibliothèque de plus.
+- **Limites** : serveur vide si chrony ou ntpd refuse les questions locales ; Windows sans événement récent : « pas lue » ;
+  conteneurs, FreeBSD et Linux sans systemd pas concernés.
+- **Coût** : agent : 0,03 ms et 5 Ko passagers par question à chrony, toutes les 15 min (Windows : chaque heure) ; deux séries
+  par machine ; serveur : rien de plus en mémoire, une lecture à l'ouverture de l'Inventaire.
+- **Menaces** :
+  - l'agent n'ouvre aucun port : il pose une question à la machine elle-même, 1 s au plus, réponse bornée et contrôlée ;
+  - un autre programme qui répondrait à la place de chrony ne peut que fausser un nom affiché ; caractères de contrôle retirés ;
+  - l'adresse du serveur de temps est envoyée à mirador.
+- **Tests** : `heure_serveur_test.go` (faux services, données au hasard), `heure_linux_test.go` (vrai D-Bus), `horloge_test.go` ; vrais
+  chrony et ntpsec ; vrai Windows sur les machines de test de GitHub.
+
+## 427. Bases de données : SQLite et DuckDB (demande du 26/12) **[À valider]**
+
+- **Demande** : « pour les BDD tu peux rajouter sqlite et duckdb ? »
+- **Différence** : ce sont des fichiers, sans serveur ni exporteur. Donc ni connexions ni requêtes : taille, progression, journal,
+  dernière écriture.
+- **Fait** :
+  - l'assistant root regarde, toutes les 15 min, les fichiers ouverts par les programmes (`/proc/<pid>/fd`) et reconnaît une base à
+    ses 16 premiers octets. Conteneurs Docker et Podman compris, avec leur nom ;
+  - page Bases de données : un tableau, les plus grosses d'abord, les moins de 1 Mo repliées ; machine sans sauvegarde connue ;
+    lien depuis la fiche du conteneur ;
+  - base refermée : gardée un jour. Base ouverte de temps en temps : `MIRADOR_BASES_CHEMINS` dans le fichier local ;
+  - alertes *FichierBaseGrossitVite* (plus de la moitié de sa taille et 2 Go en un jour) et *JournalBaseGonfle* (journal de plus de
+    1 Go et de la moitié de la base, depuis 6 h).
+- **Choix** : ne pas ouvrir la base avec une bibliothèque SQLite. Cela pourrait gêner l'application (verrous), et lirait des données.
+- **Droit de l'assistant, à valider** : `CAP_SYS_PTRACE`, accepté le 13/11 pour les seuls disques des VM Proxmox (§ 23.7), sert
+  maintenant aussi à lire la liste des fichiers ouverts. Aucun droit de plus dans le service ; la mémoire des programmes n'est jamais
+  lue. `MIRADOR_BASES_FICHIERS=non` coupe tout.
+- **Limites** : Linux seulement ; 30 bases par machine ; bases chiffrées non reconnues ; navigateurs écartés ; conteneurs LXC, Incus et
+  nspawn : par leur propre agent ; base d'un conteneur arrêté : disparaît ; assistant au format 15 (facultatif : pas d'alerte « trop
+  ancien »).
+- **Coût** : assistant : 45 ms de calcul et 13 Mo passagers par passage pour 400 programmes et 24 000 fichiers ouverts (17 ms pour un
+  passage entier sur la machine d'essai) ; rien sur disque ; cinq séries par base.
+- **Menaces** :
+  - seuls le chemin, la taille, les dates et le nom du programme partent vers mirador. Un chemin peut dire un nom de compte ;
+  - ni le serveur ni l'interface ne peuvent donner un chemin à lire : réglages locaux seulement ;
+  - ouverture par root contrôlée (`ouvrirSur`) : fichier ordinaire seulement, jamais un périphérique, pas de course ;
+  - nom de fichier piégé : caractères invisibles refusés, 300 caractères au plus, texte échappé dans la page ;
+  - bornes : 200 000 fichiers regardés, 500 en-têtes lus, 20 s (partage réseau bloqué).
+- **Tests** : `racine/bases_test.go` (vraie base SQLite dans le vrai /proc, faux programmes, bornes), `collect/bases_fichier_test.go`,
+  `bases_fichier_test.go` (page et alertes) ; vrais conteneurs Docker (dont sans root et en lecture seule) et vraie base DuckDB, avec
+  exactement les droits du service.
