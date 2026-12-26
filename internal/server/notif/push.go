@@ -282,11 +282,27 @@ type ChargePush struct {
 	Son      bool   `json:"son"`
 }
 
-// alertesEnCours : nombre montré en pastille (actives, pas prises en charge).
-func alertesEnCours(ctx context.Context, db *sql.DB) int {
-	var n int
-	if db.QueryRowContext(ctx, `SELECT count(*) FROM alertes WHERE etat = 'active' AND acquittee_le = 0`).Scan(&n) != nil {
+// SourdineMasque : l'alerte n'est que la conséquence d'une autre (machine
+// muette, parent en panne). Elle est rangée dans un bloc replié et ne compte
+// ni dans le menu, ni dans la pastille : une seule règle pour tous. Silences
+// et maintenances, choisis à la main, comptent. raison : RaisonSourdine.
+func SourdineMasque(raison string) bool {
+	return strings.HasPrefix(raison, "inhibée par ") || strings.HasPrefix(raison, "dépendance : ")
+}
+
+// alertesEnCours : nombre montré en pastille (actives, pas prises en charge,
+// pas mises de côté par une autre panne : comme le menu, SPEC § 391).
+// raison : pourquoi une alerte est en sourdine (nil : inconnu, toutes comptent).
+func alertesEnCours(ctx context.Context, db *sql.DB, raison func(*alertes.Alerte) string) int {
+	as, err := alertes.ATraiter(ctx, db)
+	if err != nil {
 		return -1
+	}
+	n := 0
+	for i := range as {
+		if raison == nil || !SourdineMasque(raison(&as[i])) {
+			n++
+		}
 	}
 	return n
 }
@@ -346,6 +362,7 @@ type push struct {
 	cle        []byte
 	client     *http.Client
 	maintenant func() time.Time
+	raison     func(*alertes.Alerte) string // voir alertesEnCours
 }
 
 func (p *push) Nom() string { return NomApplication }
@@ -371,7 +388,7 @@ func (p *push) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if len(appareils) == 0 {
 		return errors.New("application : aucun appareil abonné (« Mon compte » › Notifications sur cet appareil)")
 	}
-	ok, dernier := p.envoyerA(ctx, appareils, chargeDe(m, o, alertesEnCours(ctx, p.db)), m.Gravite == alertes.Critique)
+	ok, dernier := p.envoyerA(ctx, appareils, chargeDe(m, o, alertesEnCours(ctx, p.db, p.raison)), m.Gravite == alertes.Critique)
 	if ok == 0 {
 		return fmt.Errorf("application : aucun des %d appareils n'a pu être joint (%v)", len(appareils), dernier)
 	}
@@ -438,13 +455,14 @@ func (p *push) envoyerA(ctx context.Context, appareils []AppareilPush, c ChargeP
 var ClientPush = func() *http.Client { return clientHTTP(false) }
 
 // nouveauPush : canal « application ».
-func nouveauPush(db *sql.DB, cle []byte, maintenant func() time.Time) *push {
-	return &push{db: db, cle: cle, client: ClientPush(), maintenant: maintenant}
+func nouveauPush(db *sql.DB, cle []byte, maintenant func() time.Time, raison func(*alertes.Alerte) string) *push {
+	return &push{db: db, cle: cle, client: ClientPush(), maintenant: maintenant, raison: raison}
 }
 
 // TesterPush envoie une notification d'essai aux appareils d'un compte
 // (bouton « Tester » de « Mon compte »). Renvoie le nombre d'appareils joints.
-func TesterPush(ctx context.Context, db *sql.DB, cle []byte, utilisateur int64, t time.Time) (int, error) {
+// raison : voir alertesEnCours.
+func TesterPush(ctx context.Context, db *sql.DB, cle []byte, utilisateur int64, raison func(*alertes.Alerte) string, t time.Time) (int, error) {
 	appareils, err := listerPush(ctx, db, utilisateur)
 	if err != nil {
 		return 0, err
@@ -455,11 +473,11 @@ func TesterPush(ctx context.Context, db *sql.DB, cle []byte, utilisateur int64, 
 	// Langue des messages (SPEC § 159) ; réglages illisibles : français.
 	r, _ := LireReglages(ctx, db)
 	l := i18n.Lire(r.Langue)
-	p := nouveauPush(db, cle, func() time.Time { return t })
+	p := nouveauPush(db, cle, func() time.Time { return t }, raison)
 	ctx, annuler := context.WithTimeout(ctx, 20*time.Second)
 	defer annuler()
 	n, dernier := p.envoyerA(ctx, appareils, ChargePush{Titre: "mirador", Corps: i18n.T(l, "🧪 Notification d'essai : cet appareil reçoit bien les alertes."),
-		Lien: "/account#push", Pastille: alertesEnCours(ctx, db), Groupe: "test"}, true)
+		Lien: "/account#push", Pastille: alertesEnCours(ctx, db, raison), Groupe: "test"}, true)
 	if n == 0 {
 		return 0, fmt.Errorf("aucun appareil joint (%v)", dernier)
 	}

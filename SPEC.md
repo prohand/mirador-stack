@@ -23522,7 +23522,7 @@ Deux relectures indépendantes des § 378 à 381, avant publication. Tout ce qui
   `TestEnvoisStalwart`, `TestPicGardeCourte`, `TestServeurLent`, `TestPieges`, `TestRapportsMalFaits`, `TestPlein`,
   `TestBoite`, `TestFauxChangements`, `TestReglesFaibles`, `TestDatesMail`.
 
-## 384. Revue de bugs du 25/12 : toute la stack (demande du 25/12) **[À valider]**
+## 384. Revue de bugs du 25/12 : toute la stack (demande du 25/12) **[Validé le 26/12]**
 
 Demande : chercher les bugs dans tout mirador (serveur, interface, agent, collecteur), les montrer, puis tout corriger.
 99 points trouvés (10 hauts, 42 moyens, 47 bas) et deux questions tranchées. Tout est corrigé. Les numéros (« n° ») sont
@@ -23533,13 +23533,13 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Aucune dépendance de plus**, aucun port de plus, aucune commande à distance, aucun garde-fou retiré.
 - **Pas essayé en vrai** : Windows et Hyper-V, FreeBSD et OPNsense, Proxmox et LXC, vCenter, iLO, vrais Telegram, ntfy,
   Gotify, Pushover et serveur de mails ; Firefox, Safari, contraste élevé de Windows.
-- **Vu, pas corrigé** :
+- **Vu, pas corrigé ici** (corrigé ensuite, § 391) :
   - la pastille du téléphone (notifications) compte encore les alertes mises de côté par une autre panne ;
   - `node_load5` d'un LXC peut être celle de l'hôte ;
   - le bloc Paquets parle toujours d'`apt`, même sur une machine `dnf` ;
   - l'alerte « certificat syslog bientôt expiré » (14 jours) sonne sans arrêt avec un certificat de moins de 14 jours.
 
-## 385. Alertes et notifications (n° 2, 5, 11 à 17, 63 à 65) **[À valider]**
+## 385. Alertes et notifications (n° 2, 5, 11 à 17, 63 à 65) **[Validé le 26/12]**
 
 - **Silence** : il reprend toutes les étiquettes qui disent de quoi parle l'alerte (sonde, tâche, boîte…). Avant, un
   silence sur une sonde taisait toutes les sondes. Une adresse avec un secret n'y est jamais écrite telle quelle.
@@ -23558,7 +23558,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : quelques nombres par message en attente (500 au plus) ; rien sur le disque.
 - **Menaces** : un canal qui refuse exprès ne peut ni bloquer la file, ni faire effacer des messages pendant une panne.
 
-## 386. Agent et collecteur (n° 3, 7, 9, 19, 20, 27 à 32, 53 à 57) **[À valider]**
+## 386. Agent et collecteur (n° 3, 7, 9, 19, 20, 27 à 32, 53 à 57) **[Validé le 26/12]**
 
 - **Partage réseau mort** : chaque check de fichier a son délai ; les autres continuent. Un vieux résultat n'est plus
   renvoyé comme neuf.
@@ -23573,7 +23573,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   gardée. Un vieux switch reste en échec exprès, mais son certificat est lu.
 - **Coût** : rien de notable, voir `PROGRES.md`. **Menaces** : inchangées ; un partage mort bloque un travail au plus par check.
 
-## 387. Scripts et mises à jour (n° 4, 6, 8, 23 à 26, 33, 34, 58 à 62) **[À valider]**
+## 387. Scripts et mises à jour (n° 4, 6, 8, 23 à 26, 33, 34, 58 à 62) **[Validé le 26/12]**
 
 - **Relancer un script garde les réglages** `MIRADOR_…` posés à la main par root (Linux, FreeBSD, Windows, MSI). Pour
   changer d'avis : `--avec-logs`, `--avec-metriques`, `-AvecLogs`, `-AvecMetriques`. Par GPO, enlever
@@ -23586,7 +23586,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Trafic web** : plus de double compte avec Traefik ; plus de coupure au-delà de 60 journaux.
 - **Menaces** : garder un réglage posé par root va dans le sens de la sécurité (un refus local reste un refus).
 
-## 388. Serveur (n° 1, 10, 18, 35 à 38, 66 à 72) **[À valider]**
+## 388. Serveur (n° 1, 10, 18, 35 à 38, 66 à 72) **[Validé le 26/12]**
 
 - **Renommer ou supprimer une machine** : ses relevés par un collecteur, « C'est voulu », son pare-feu, ses dépendances
   et ses déploiements suivent. Équipements déjà cassés : réparés au démarrage, une ligne d'audit le dit.
@@ -23603,7 +23603,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : plus de 4 000 connexions en même temps : les plus vieilles sont oubliées, un essai peut alors compter deux
   fois ; jamais zéro. Le nom choisi par l'inconnu ne peut pas imiter une fermeture.
 
-## 389. Interface (n° 21, 22, 39 à 52, 73 à 99) **[À valider]**
+## 389. Interface (n° 21, 22, 39 à 52, 73 à 99) **[Validé le 26/12]**
 
 - **Actions** : « Acquitter les N » ne touche que ce qui est affiché ; renommer un site garde ses dépendances ; décocher
   un webhook garde son adresse ; copier un modèle garde marges, rythmes et étiquettes, maintenant modifiables.
@@ -23622,7 +23622,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   déplacement.
 - **Menaces** : aucune nouvelle ; pas de script ni de style dans le HTML.
 
-## 390. Audit lu par un compte « lecture » (question du 25/12) **[À valider]**
+## 390. Audit lu par un compte « lecture » (question du 25/12) **[Validé le 26/12]**
 
 - **Avant** : l'audit montrait à tous des boîtes mail, des adresses IP et des comptes venus de pages réservées aux
   administrateurs.
@@ -23632,3 +23632,26 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Annotations des courbes** : masquées pour tous, car leur calcul est partagé entre les comptes.
 - **La base n'est pas modifiée** ; l'administrateur voit tout dans l'audit.
 - **Coût** : quelques comparaisons de texte par ligne lue. **Tests** : `TestAuditMasquePourLecture`, `TestSansAdresses`.
+
+## 391. Les quatre bugs restants de la revue (demande du 26/12) **[Validé le 26/12]**
+
+- **Pastille du téléphone** : même nombre que le menu. Les alertes mises de côté par une autre panne (machine muette, parent
+  en panne) ne comptent plus. Silences et maintenances comptent toujours, comme dans le menu : une seule règle dans le code.
+- **Charge d'un conteneur (LXC, Docker)** : `/proc/loadavg` y est en général celui de l'hôte. Une forte charge sur le
+  Proxmox alertait donc aussi ses LXC.
+  - Le fichier dit combien de tâches il a comptées. S'il y en a plus de 50 de trop par rapport au conteneur
+    (`pids.current`), c'est l'hôte : rien n'est envoyé. Dans le doute, rien non plus.
+  - Un LXC qui montre sa vraie charge (`lxcfs -l` sur le Proxmox) continue de l'envoyer.
+  - Limite : un hôte presque vide (moins de 50 tâches de plus que le conteneur) serait pris pour le conteneur.
+- **Bloc Paquets** : il nomme le bon outil et la bonne commande (`apt`, `dnf` ou `zypper`), d'après les versions des
+  paquets, sinon d'après le système de la machine.
+- **Certificat syslog court** : renouvellement, alerte et couleur rouge suivent sa durée. 30, 14 et 7 jours pour un
+  certificat de 90 jours, comme avant ; 8 h, 3 h 44 et 1 h 52 pour 24 h.
+  - Même chose sur les pages Santé et Certificats, qui le montraient en rouge toute sa vie.
+  - Règle déjà en base : corrigée une fois, sauf si l'utilisateur l'a changée.
+- **Coût** : agent, un petit fichier lu en plus par passage dans un conteneur (environ 11 µs) ; serveur, une série de plus
+  par collecteur avec certificat, et une requête de plus à l'ouverture d'une machine dont les versions ne disent pas l'outil.
+- **Menaces** : aucune nouvelle. Rien n'est exécuté à distance : la commande est seulement affichée. Le système annoncé par
+  un agent ne sert qu'à choisir entre trois textes fixes.
+- **Tests** : `TestPastilleSansAlertesMasquees`, `TestChargeConteneur`, `TestPaquetsSelonLeSysteme`,
+  `TestCertificatSyslogCourt`, `TestDelais`, `TestSanteCertificatCourt`.

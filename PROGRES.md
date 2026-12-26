@@ -4873,11 +4873,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : piège de 100 Ko dans la boîte des rapports : 47 Mo passagers au lieu de 3,5 Go ; base des rapports
   bornée à 200 Mo.
 
-## Revue de bugs de toute la stack (SPEC § 384 à 390) **[À valider]**
+## Revue de bugs de toute la stack (SPEC § 384 à 390) **[Validé le 26/12]**
 
 - **Demande du 25/12** : chercher les bugs partout (serveur, interface, agent, collecteur), les montrer, puis tout corriger.
 - **99 points corrigés** (10 hauts, 42 moyens, 47 bas), avec leurs tests ; deux questions tranchées : audit masqué pour
   un compte « lecture », PC éteint chaque nuit enfin signalé pour ses mises à jour de sécurité.
+- **Publié** : version 0.35.1, le 26/12 (PR #237).
 - **À mettre à jour** : serveur, agents (Linux, Windows, FreeBSD) et collecteurs.
 - **À faire après la mise à jour** :
   - VPS : relancer une fois `installer-maj-serveur.sh` (reprise après une coupure) ;
@@ -4898,6 +4899,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   « prochain contrôle » (Terminal, téléphone) et le tableau « État du parc » imprimé.
 - **Pas essayé en vrai** : Windows, Hyper-V, FreeBSD, Proxmox, LXC, vCenter, iLO, vrais canaux de notification, Firefox,
   Safari.
+
+## Les quatre bugs restants de la revue (SPEC § 391) **[Validé le 26/12]**
+
+- **Corrigés** : pastille du téléphone (même nombre que le menu), charge d'un LXC qui était celle de l'hôte, bloc Paquets
+  qui parlait toujours d'`apt`, alerte sans arrêt sur un certificat syslog court.
+- **Publié** : version 0.35.2, le 26/12 (PR #238).
+- **À mettre à jour** : serveur, agents et collecteurs (la charge est lue par eux).
+- **Normal après la mise à jour** : la courbe de charge s'arrête pour les LXC qui montrent celle du Proxmox, et leurs
+  alertes de charge se ferment. Pour garder une courbe : `lxcfs -l` sur le Proxmox (`docs/agents.md`).
+- **Mesures** : agent, environ 11 µs de plus par passage dans un conteneur, 352 octets passagers ; rien hors conteneur.
+  Serveur : une série de plus par collecteur avec certificat ; mémoire et disque inchangés.
+- **Contrôles** : chaque test échoue sans sa correction ; page d'une machine : 64 mesures (8 apparences, jour et nuit,
+  390 à 1400 px), sans débordement ni texte trop pâle ; essais avec des données au hasard sur 24 décodeurs : aucun défaut.
+- **Tests dans le désordre** : cinq tests échouent s'ils sont mélangés ou lancés deux fois, car ils partagent une mémoire.
+  Défaut des tests, pas de mirador ; GitHub les lance dans l'ordre.
+- **Pas essayé en vrai** : LXC, Rocky, openSUSE, autorité de certificats interne.
 
 ## Prochaine étape
 

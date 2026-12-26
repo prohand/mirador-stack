@@ -24,7 +24,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	}
 	liste := []collect.Collecteur{
 		collect.NewCPU(cfg.RacineProc),
-		collect.NewCharge(cfg.RacineProc),
+		collect.NewCharge(cfg.RacineProc, cfg.RacineSys, collect.Conteneur() != ""),
 		collect.NewMemoire(cfg.RacineProc),
 		vmstat,
 		collect.NewPression(cfg.RacineProc),

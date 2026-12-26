@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/webpush"
@@ -127,6 +128,10 @@ func (c *Console) postPushTester(q *req) {
 		return
 	}
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.EssaiPushLe = q.t })
-	n, err := notif.TesterPush(q.r.Context(), c.db, c.opt.Cle, q.u.ID, q.t)
+	var raison func(*alertes.Alerte) string
+	if c.opt.Aiguilleur != nil {
+		raison = c.opt.Aiguilleur.RaisonSourdine
+	}
+	n, err := notif.TesterPush(q.r.Context(), c.db, c.opt.Cle, q.u.ID, raison, q.t)
 	c.retour(q, "/account#push", err, fmt.Sprintf("notification d'essai envoyée à %d appareil(s)", n))
 }

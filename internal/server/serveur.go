@@ -229,7 +229,14 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// état « en panne » du canal, message par les autres canaux).
 	if s.postier, err = notif.NouveauPostier(ctx, notif.OptionsPostier{DB: s.db, Cle: cle,
 		Journal: journal.With("composant", "canaux"), DerniereEvaluationOK: s.alertes.DerniereEvaluationOK,
-		PanneStockage: s.panneStockage}); err != nil {
+		PanneStockage: s.panneStockage,
+		// L'aiguilleur est créé juste après (il a besoin du postier).
+		RaisonSourdine: func(a *alertes.Alerte) string {
+			if s.aiguille == nil {
+				return ""
+			}
+			return s.aiguille.RaisonSourdine(a)
+		}}); err != nil {
 		return echec(fmt.Errorf("canaux de notification : %w", err))
 	}
 	lecteurRaison := alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "raisons"))

@@ -235,6 +235,8 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 				if e, err := certsyslog.LireEtat(ctx, s.db, m.ID); err == nil && e.CSR {
 					if e.Fin > 0 {
 						ajout("mirador_collecteur_certificat_fin_timestamp_seconds", float64(e.Fin), "instance", m.Nom)
+						_, signaler, _ := certsyslog.Delais(e.Certificat)
+						ajout("mirador_collecteur_certificat_alerte_secondes", signaler.Seconds(), "instance", m.Nom)
 					}
 					echec := 0.0
 					if e.Erreur != "" {

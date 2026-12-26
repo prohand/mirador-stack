@@ -79,6 +79,15 @@ to do.
 With `dnf` 5 or `zypper`, the memory limit of the service goes from 150 to
 300 MB (these tools take ~150 MB for a few seconds).
 
+### Load average in an LXC or a container
+
+A container usually sees the load of **its host**, not its own. The agent
+detects this and does not send it: no load chart, and no false alert. The host
+still sends its own. CPU and memory do not change.
+
+To get the load of each LXC, `lxcfs` must run with the `-l` option on the
+Proxmox host; the agent then sends it by itself.
+
 ### SELinux
 
 With SELinux "enforcing" (RHEL, Rocky, Alma, Fedora), the script labels the

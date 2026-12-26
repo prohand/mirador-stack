@@ -101,8 +101,27 @@ func aRenouveler(csrPEM, certPEM, nomCert, nom string, fin int64, maintenant tim
 	if err != nil {
 		return true
 	}
-	avant := min(RenouvelerAvant, cert.NotAfter.Sub(cert.NotBefore)/3)
-	return time.Unix(fin, 0).Sub(maintenant) < avant || !reflect.DeepEqual(cert.PublicKey, req.PublicKey)
+	return time.Unix(fin, 0).Sub(maintenant) < avance(cert) || !reflect.DeepEqual(cert.PublicKey, req.PublicKey)
+}
+
+// avance : temps restant sous lequel un certificat est renouvelé.
+func avance(cert *x509.Certificate) time.Duration {
+	return min(RenouvelerAvant, cert.NotAfter.Sub(cert.NotBefore)/3)
+}
+
+// Delais : temps restant sous lequel un certificat est renouvelé, puis
+// signalé (alerte), puis montré en rouge. 30, 14 et 7 jours ; dans les mêmes
+// proportions s'il est court (24 h : 8 h, 3 h 44 et 1 h 52). Avec 14 jours
+// pour tous, un certificat court était « bientôt expiré » toute sa vie
+// (SPEC § 391). Certificat illisible : les délais ordinaires.
+func Delais(certPEM string) (renouveler, signaler, rouge time.Duration) {
+	renouveler = RenouvelerAvant
+	if bloc, _ := pem.Decode([]byte(certPEM)); bloc != nil {
+		if cert, err := x509.ParseCertificate(bloc.Bytes); err == nil {
+			renouveler = avance(cert)
+		}
+	}
+	return renouveler, renouveler * 14 / 30, renouveler * 7 / 30
 }
 
 // obtenir : démarche ACME pour un collecteur ; résultat (ou erreur) en base.

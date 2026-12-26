@@ -507,7 +507,7 @@ func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante 
 	l := ligneSante{Etat: "eteint", Icone: "cadenas", Nom: "Certificats (Let's Encrypt)", Sous: "aucun certificat demandé (syslog TLS des collecteurs)",
 		Lien: "/settings/certificates", LienTexte: "Certificats"}
 	cs, _ := certsyslog.ListerCollecteurs(ctx, c.db)
-	jours := math.MaxInt
+	reste, rouge, orange := time.Duration(math.MaxInt64), "", false
 	var noms []string
 	for _, k := range cs {
 		if k.Etat.Fin == 0 && !k.Etat.CSR {
@@ -518,7 +518,13 @@ func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante 
 			l.Alerte = k.Nom + " : " + k.Etat.Erreur
 		}
 		if k.Etat.Fin > 0 {
-			jours = min(jours, int(time.Unix(k.Etat.Fin, 0).Sub(t).Hours()/24))
+			// Délais propres à chaque certificat (court ou non, SPEC § 391).
+			r := time.Unix(k.Etat.Fin, 0).Sub(t)
+			renouveler, _, limite := certsyslog.Delais(k.Etat.Certificat)
+			if reste = min(reste, r); r <= limite && rouge == "" {
+				rouge = "expire dans " + resteCertificat(r)
+			}
+			orange = orange || r <= renouveler
 		}
 	}
 	if len(noms) == 0 {
@@ -526,13 +532,13 @@ func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante 
 	}
 	l.Etat, l.Sous = "ok", strings.Join(noms, " · ")+" · renouvellement automatique"
 	switch {
-	case jours != math.MaxInt && jours <= 7:
-		l.Etat, l.Alerte = "erreur", "expire dans "+strconv.Itoa(jours)+" j"
-	case jours != math.MaxInt && jours <= 30, l.Alerte != "":
+	case rouge != "":
+		l.Etat, l.Alerte = "erreur", rouge
+	case orange, l.Alerte != "":
 		l.Etat = "attention"
 	}
-	if jours != math.MaxInt {
-		l.Chiffres = append(l.Chiffres, chiffreSante{strconv.Itoa(jours) + " j", "expire dans"})
+	if reste != math.MaxInt64 {
+		l.Chiffres = append(l.Chiffres, chiffreSante{resteCertificat(reste), "expire dans"})
 	}
 	return l
 }

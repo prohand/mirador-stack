@@ -50,6 +50,9 @@ type OptionsPostier struct {
 	// métriques ou ses logs depuis plus de 3 min ("" sinon) ; le heartbeat
 	// est alors suspendu (revue du 29/11, S3). nil : pas de contrôle.
 	PanneStockage func(time.Time) string
+	// RaisonSourdine : pourquoi une alerte est en sourdine (Aiguilleur), pour
+	// la pastille du téléphone. nil : toutes les alertes comptent.
+	RaisonSourdine func(*alertes.Alerte) string
 	// Fabrique remplace la fabrication des canaux (tests : canaux simulés).
 	Fabrique func(c *Canaux, cle []byte) (map[string]Canal, error)
 }
@@ -252,7 +255,7 @@ func (p *Postier) rechargerVerrouille(ctx context.Context) []canalEcarte {
 	// Canal « application » (push) : il lit les appareils abonnés en base,
 	// il est donc fait ici et pas par la fabrique.
 	if a := r.Canaux.Application; a != nil && a.Actif && canaux[NomApplication] == nil {
-		canaux[NomApplication] = nouveauPush(p.opt.DB, p.opt.Cle, p.opt.Maintenant)
+		canaux[NomApplication] = nouveauPush(p.opt.DB, p.opt.Cle, p.opt.Maintenant, p.opt.RaisonSourdine)
 	}
 	p.mu.Lock()
 	// Anciens canaux remplacés : fermés tout de suite s'ils ne servent pas,

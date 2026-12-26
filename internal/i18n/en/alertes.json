@@ -350,6 +350,7 @@
   "Le pool ZFS %s de %s n'est plus ONLINE": "ZFS pool %s on %s is no longer ONLINE",
   "Le port %s refuse les connexions (testé depuis %s)": "Port %s refuses connections (tested from %s)",
   "Le renouvellement automatique (30 jours avant) n'a pas réussi : voir la page du collecteur (Certificat du syslog), puis « Renouveler maintenant ».": "The automatic renewal (30 days before) did not succeed: see the collector page (Syslog certificate), then \"Renew now\".",
+  "Le renouvellement automatique (30 jours avant, ou au dernier tiers de la durée d'un certificat court) n'a pas réussi : voir la page du collecteur (Certificat du syslog), puis « Renouveler maintenant ».": "The automatic renewal (30 days before, or in the last third of a short certificate's lifetime) did not succeed: see the collector page (Syslog certificate), then \"Renew now\".",
   "Le service répond, mais plus lentement que le seuil réglé pour la sonde (page Sondes).": "The service responds, but more slowly than the threshold set for the probe (Probes page).",
   "Le ventilateur %s (%s) de %s est à l'arrêt": "Fan %s (%s) on %s has stopped",
   "Lent : réponse au-delà de": "Slow: response beyond",

@@ -186,7 +186,9 @@ func (c *Console) avancementCertificatL(ctx context.Context, l i18n.Langue, nomC
 	// 5. Certificat obtenu.
 	if e.Certificat != "" {
 		etat := "fait"
-		detail := i18n.Tf(l, "obtenu, valable jusqu'au %s, renouvelé seul 30 jours avant", time.Unix(e.Fin, 0).In(fuseau.Load()).Format("02/01/2006"))
+		renouveler, _, _ := certsyslog.Delais(e.Certificat)
+		detail := i18n.Tf(l, "obtenu, valable jusqu'au %s, renouvelé seul %s avant", time.Unix(e.Fin, 0).In(fuseau.Load()).Format("02/01/2006"),
+			i18n.Valeur(l, dureeLisible(renouveler.Truncate(time.Minute))))
 		if e.Nom != s.Nom && s.Nom != "" {
 			etat, detail = "encours", i18n.Tf(l, "l'ancien (%s) reste en place jusqu'au nouveau", e.Nom)
 		}
@@ -315,16 +317,18 @@ func (c *Console) pageCertificats(q *req) {
 			Avancement: c.avancementCertificatL(ctx, q.l, col.Nom, s, d.R, q.t), Erreur: col.Etat.Erreur}
 		l.Classe, l.Etat = l.Avancement.Classe, l.Avancement.Resume
 		if l.Fin > 0 && !l.Avancement.EnCours && l.Erreur == "" {
-			jours := int((l.Fin - q.t.Unix()) / 86400)
+			reste := time.Unix(l.Fin, 0).Sub(q.t)
+			renouveler, _, rouge := certsyslog.Delais(col.Etat.Certificat)
+			temps := i18n.Valeur(q.l, resteCertificat(reste))
 			switch {
 			case l.Fin <= q.t.Unix(): // expiré, même depuis moins d'un jour
 				l.Classe, l.Etat = "erreur", q.T("Expiré")
-			case jours <= 7:
-				l.Classe, l.Etat = "erreur", q.Tf("Valide · expire dans %d j", jours)
-			case jours <= 30:
-				l.Classe, l.Etat = "attention", q.Tf("Valide · expire dans %d j (renouvellement en cours)", jours)
+			case reste <= rouge:
+				l.Classe, l.Etat = "erreur", q.Tf("Valide · expire dans %s", temps)
+			case reste <= renouveler:
+				l.Classe, l.Etat = "attention", q.Tf("Valide · expire dans %s (renouvellement en cours)", temps)
 			default:
-				l.Classe, l.Etat = "ok", q.Tf("Valide · expire dans %d j", jours)
+				l.Classe, l.Etat = "ok", q.Tf("Valide · expire dans %s", temps)
 			}
 		}
 		d.Lignes = append(d.Lignes, l)
@@ -368,4 +372,16 @@ func (c *Console) postCertificats(q *req) {
 	default:
 		c.retour(q, "/settings/certificates", errors.New("action inconnue"), "")
 	}
+}
+
+// resteCertificat : « 12 j », ou « 5 h », « 40 min » sous deux jours
+// (certificat court).
+func resteCertificat(reste time.Duration) string {
+	switch {
+	case reste >= 48*time.Hour:
+		return strconv.Itoa(int(reste.Hours()/24)) + " j"
+	case reste >= time.Hour:
+		return strconv.Itoa(int(reste.Hours())) + " h"
+	}
+	return strconv.Itoa(max(0, int(reste.Minutes()))) + " min"
 }

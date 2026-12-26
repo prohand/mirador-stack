@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -124,6 +125,38 @@ type vuePaquets struct {
 	Tronquee    bool // plus de paquets que de lignes reçues
 	Ouvrir      bool // ouvert d'office (alerte de mises à jour de sécurité en cours)
 	CVE         bool // colonne « Failles corrigées » (réglage activé, Debian/Ubuntu)
+	// Outil : apt, dnf ou zypper ; Lecture : commande de lecture de l'agent ;
+	// Commande : mise à jour à lancer sur la machine (SPEC § 391).
+	Outil, Lecture, Commande string
+}
+
+// lecturesPaquets : commande lancée par l'agent pour lire la liste, par outil.
+var lecturesPaquets = map[string]string{"apt": "apt-get --simulate dist-upgrade", "dnf": "dnf check-update", "zypper": "zypper list-updates"}
+
+// Identifiants de /etc/os-release (id et id_like) des systèmes sans apt.
+var (
+	systemesZypper = regexp.MustCompile(`suse| sles`)
+	systemesDnf    = regexp.MustCompile(` (fedora|rhel|centos|rocky|almalinux|ol|amzn) `)
+)
+
+// outilPaquets : gestionnaire de paquets de la machine, d'après les versions
+// reçues, sinon d'après son système (node_os_info), sinon apt.
+func (c *Console) outilPaquets(ctx context.Context, nom string, versions []string, t time.Time) string {
+	if g := gestionnaireDe(versions...); g != "apt" {
+		return g
+	}
+	ech, err := c.instant(ctx, `last_over_time(node_os_info{instance="`+nom+`"}[2h])`, t)
+	if err != nil || len(ech) == 0 {
+		return "apt"
+	}
+	sys := " " + ech[0].Etiquettes.Get("id") + " " + ech[0].Etiquettes.Get("id_like") + " "
+	switch {
+	case systemesZypper.MatchString(sys):
+		return "zypper"
+	case systemesDnf.MatchString(sys):
+		return "dnf"
+	}
+	return "apt"
 }
 
 // maxPaquetsAgent : plafond de l'agent (internal/agent/collect).
@@ -178,6 +211,12 @@ func (c *Console) paquetsMachineL(ctx context.Context, m flotte.InfoMachine, t t
 			v.Lignes = append(v.Lignes, l)
 		}
 	}
+	versions := make([]string, len(v.Lignes))
+	for i, x := range v.Lignes {
+		versions[i] = x.Apres
+	}
+	v.Outil = c.outilPaquets(ctx, m.Nom, versions, t)
+	v.Lecture, v.Commande = lecturesPaquets[v.Outil], commandeMachine(v.Outil)
 	// Sécurité d'abord, puis par nom.
 	sort.Slice(v.Lignes, func(a, b int) bool {
 		if v.Lignes[a].Securite != v.Lignes[b].Securite {
