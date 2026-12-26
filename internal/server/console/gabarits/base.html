@@ -24,8 +24,8 @@
       <button type="button" class="replier" data-replier aria-label="{{t "Replier ou déplier le menu"}}" title="{{t "Replier ou déplier le menu"}}">{{/* Icône « panneau latéral » (SPEC § 226.14) : la petite flèche se retourne quand le menu est replié (dessinée ici, pas dans le sprite, pour que le CSS l'atteigne). */}}<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="fleche" d="M16 10l-2 2 2 2"/></svg></button>
     </div>
     <button type="button" class="aller" data-aller title="{{t "Aller à une machine, un tableau ou une page (Ctrl+K)"}}"><svg class="icone"><use href="#i-loupe"></use></svg><span>{{t "Aller à…"}}</span><kbd>{{t "Ctrl K"}}</kbd></button>
-    <nav aria-label="{{t "Menu principal"}}" data-menu-principal>
-      {{range .MenuElements}}{{if .Titre}}<div class="groupe {{.Classe}}" data-groupe="{{.Cle}}"><button type="button" class="groupe-bascule" aria-expanded="true" title="{{t "Replier ou déplier ce groupe"}}">{{t .Titre}}<svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg></button></div>{{else}}{{template "lien-menu-el" .}}{{end}}{{end}}
+    <nav aria-label="{{t "Menu principal"}}" data-menu-principal{{with .MenuPlies}} class="{{.}}"{{end}}>
+      {{range .MenuElements}}{{if .Titre}}<div class="groupe {{.Classe}}" data-groupe="{{.Cle}}"><button type="button" class="groupe-bascule" aria-expanded="{{.Ouvert}}"><svg class="icone" aria-hidden="true"><use href="#i-{{.Icone}}"></use></svg><span class="txt">{{t .Titre}}</span><svg class="icone fleche" aria-hidden="true"><use href="#i-chevron"></use></svg></button></div>{{else}}{{template "lien-menu-el" .}}{{end}}{{end}}
     </nav>
     <button type="button" class="modifier-menu" data-modifier-menu title="{{t "Changer l'ordre du menu, masquer des entrées"}}"><svg class="icone"><use href="#i-menu"></use></svg><span class="txt">{{t "Modifier le menu"}}</span></button>
     <div class="barre-pied">

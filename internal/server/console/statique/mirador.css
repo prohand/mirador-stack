@@ -97,10 +97,8 @@ pre { background: var(--entete-table); border: 1px solid var(--bord); padding: .
 .replier { margin-left: auto; width: 32px; height: 32px; min-height: 0; border-radius: 8px; border: 1px solid var(--menu-bord); background: transparent; color: var(--menu-pale); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
 .replier:hover { color: var(--menu-texte); background: var(--menu-actif); }
 .barre nav { display: flex; flex-direction: column; gap: 2px; }
-.groupe { padding: 14px 10px 6px; color: var(--menu-pale); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .barre nav a { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--menu-doux); font-weight: 500; text-decoration: none; white-space: nowrap; }
 .barre nav a:hover { background: var(--menu-actif); color: var(--menu-texte); }
-.barre nav a.actif { background: var(--menu-actif); color: #FFFFFF; font-weight: 600; }
 .compteur { margin-left: auto; min-width: 20px; height: 20px; padding: 0 7px; border-radius: 999px; background: #3A1A1C; color: #F87171; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .barre-pied { margin-top: auto; padding: 12px 4px 0; border-top: 1px solid var(--menu-bord); display: flex; align-items: center; gap: 8px; }
 /* Fenêtre basse (1366×768) : le menu défile, ses éléments ne rétrécissent
@@ -127,7 +125,6 @@ main { width: 100%; max-width: 2400px; margin: 0 auto; padding: 28px 36px; }   /
 .appli.replie .txt, .appli.replie .groupe { display: none; }
 .appli.replie .barre nav { align-items: center; }
 .appli.replie .barre nav a { width: 44px; height: 44px; justify-content: center; padding: 0; }
-.appli.replie .barre nav a + .groupe-sep { display: block; }
 .compteur.attention { background: #3A2A10; color: #F5B83D; }
 .compteur.info { background: #1C2442; color: #97B0FF; } /* alertes : infos seules (SPEC § 208) */
 .appli.replie .compteur { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
@@ -1991,8 +1988,6 @@ tr.en-modification > td { background: var(--info-fond); }
 @media (max-width: 640px) {
   .appli.ouvert .barre { --menu: var(--fond); --menu-bord: var(--bord); --menu-champ: var(--carte); --menu-texte: var(--texte);
     --menu-doux: var(--doux); --menu-pale: var(--pale); --menu-actif: var(--carte); --menu-seg: var(--bord); }
-  .appli.ouvert .barre nav a.actif { color: var(--texte); box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08); }
-  .appli.ouvert .barre nav a.actif .icone { color: var(--accent); }
   .appli.ouvert .barre .logo { color: var(--texte); }
 }
 
@@ -4182,31 +4177,58 @@ td a, .apercu-puces .pastille, .tuile-machine { font-variant-numeric: normal; }
 .vide.ok .icone { width: 18px; height: 18px; flex: none; color: var(--ok); }
 .vide.ok b { color: var(--ok); font-weight: 650; }
 
-/* ---- SPEC § 226.8 : menu regroupé ---- */
-/* Titre de groupe cliquable : replie ses entrées (l'entrée active reste). */
-.groupe { padding: 10px 4px 4px; }
-.groupe-bascule { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border-radius: 6px; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
-.groupe-bascule:hover { color: var(--menu-texte); }
-.groupe-bascule:focus-visible { outline: 2px solid var(--accent); }
-.groupe-bascule .icone { width: 12px; height: 12px; margin-left: auto; transform: rotate(-90deg); transition: transform .15s; }
-.groupe-bascule[aria-expanded="false"] .icone { transform: rotate(180deg); }
-/* Menu réduit aux icônes : pas de titre de groupe, donc pas de repli. */
-.appli:not(.replie) .barre nav.plie-g-0:not(.edition) > .g-0:not(.groupe):not(.actif),
-.appli:not(.replie) .barre nav.plie-g-1:not(.edition) > .g-1:not(.groupe):not(.actif),
-.appli:not(.replie) .barre nav.plie-g-2:not(.edition) > .g-2:not(.groupe):not(.actif) { display: none; }
-nav.edition .groupe-bascule { cursor: default; }
-nav.edition .groupe-bascule .icone { display: none; }
-/* Conteneurs, Tâches, Applications : sous « Machines », en retrait et plus serrés. */
-.barre nav a.sous-entree { padding-top: 5px; padding-bottom: 5px; padding-left: 26px; font-size: 13.5px; }
+/* ---- SPEC § 424 : menu en groupes à déplier ---- */
+/* Titre de groupe : une ligne comme les autres (icône, nom, flèche) ; toute
+   la ligne répond au clic. Ses pages suivent en retrait, devant un trait. */
+.barre nav { position: relative; }
+.groupe { padding: 0; color: var(--menu-doux); font-size: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.groupe-bascule { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .groupe-bascule:hover { background: var(--menu-actif); color: var(--menu-texte); } }
+.groupe-bascule:active, .groupe-bascule[aria-expanded="true"], .groupe.en-cours .groupe-bascule { color: var(--menu-texte); }
+.groupe.en-cours .groupe-bascule { font-weight: 600; }
+.groupe-bascule .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.groupe-bascule .fleche { width: 14px; height: 14px; flex: none; color: var(--menu-pale); transform: rotate(-90deg); transition: transform .15s; }
+.groupe-bascule[aria-expanded="true"] .fleche { transform: rotate(90deg); }
+.groupe-bascule[aria-expanded="true"] .compteur { display: none; } /* ses pages montrent déjà les leurs */
+.barre nav a.sous-entree { margin-left: 28px; padding: 6px 10px; }
+.barre nav a.sous-entree::before { content: ""; position: absolute; left: -10px; top: -1px; bottom: -1px; width: 1px; background: var(--menu-seg); pointer-events: none; }
+.barre nav a.sous-entree .icone { display: none; }
+/* Repli : pas dans le menu réduit aux icônes, ni en haut de page, ni en
+   édition (tout y est montré). Sans script, tout est déplié. */
+@media (scripting: enabled) {
+  :is(.appli:not(.replie, .menu-haut), .appli.ouvert) .barre nav.plie-g-1:not(.edition) > a.g-1.sous-entree,
+  :is(.appli:not(.replie, .menu-haut), .appli.ouvert) .barre nav.plie-g-2:not(.edition) > a.g-2.sous-entree,
+  :is(.appli:not(.replie, .menu-haut), .appli.ouvert) .barre nav.plie-g-3:not(.edition) > a.g-3.sous-entree,
+  :is(.appli:not(.replie, .menu-haut), .appli.ouvert) .barre nav.plie-g-4:not(.edition) > a.g-4.sous-entree { display: none; }
+}
+/* Page en cours : pleine couleur, visible d'un coup d'œil. */
+.barre nav a.actif, .barre nav a.actif:hover { background: var(--accent); color: var(--sur-accent); font-weight: 600; }
+.barre nav a.actif .icone { color: inherit; }
+:root:is([data-apparence="sobre"], [data-apparence="editorial"]) .barre nav a.actif .compteur { background: var(--menu); } /* compteurs sans fond dans ces deux apparences */
 /* Écran bas (1366×768) : entrées un peu plus serrées pour que le menu tienne. */
 @media (max-height: 860px) and (min-width: 641px) {
-  .barre nav a { padding-top: 6px; padding-bottom: 6px; }
-  .barre nav a.sous-entree { padding-top: 3px; padding-bottom: 3px; }
-  .groupe { padding-top: 6px; }
+  .barre nav a, .groupe-bascule { padding-top: 6px; padding-bottom: 6px; }
+  .barre nav a.sous-entree { padding-top: 4px; padding-bottom: 4px; }
 }
-.barre nav a.sous-entree .icone { width: 15px; height: 15px; }
-.appli.replie .barre nav a.sous-entree { padding: 0; }
-@media (prefers-reduced-motion: reduce) { .groupe-bascule .icone { transition: none; } }
+/* Menu réduit aux icônes ou en haut de page : toutes les icônes ; un trait
+   sépare les groupes dans le menu réduit. */
+:is(.appli.replie, .appli.menu-haut):not(.ouvert) .barre nav a.sous-entree { margin-left: 0; }
+:is(.appli.replie, .appli.menu-haut):not(.ouvert) .barre nav a.sous-entree .icone { display: block; }
+:is(.appli.replie, .appli.menu-haut):not(.ouvert) .barre nav a.sous-entree::before { display: none; }
+.appli.replie:not(.menu-haut, .ouvert) .barre nav a.sous-entree { padding: 0; }
+.appli.replie:not(.menu-haut, .ouvert) .groupe { display: block; width: 28px; height: 1px; margin: 5px 0; background: var(--menu-seg); }
+.appli.replie:not(.ouvert) .groupe-bascule { display: none; }
+/* Menu ouvert au téléphone : lignes hautes, pour le doigt. */
+.appli.ouvert .groupe-bascule { min-height: 48px; font-size: 15px; }
+.appli.ouvert .groupe-bascule .txt { display: block; }
+.appli.ouvert .barre nav a.sous-entree, .appli.ouvert.replie .barre nav a.sous-entree { min-height: 44px; padding: 8px 10px; }
+nav.edition .groupe-bascule { cursor: default; }
+nav.edition .groupe-bascule :is(.fleche, .compteur) { display: none; }
+.barre nav.edition > .groupe { display: block; }
+@media (prefers-reduced-motion: reduce) { .groupe-bascule .fleche { transition: none; } }
+
+/* Boutons de liens d'une alerte : jamais collés au téléphone (SPEC § 425). */
+.liens-web { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* ---- SPEC § 226.11 : graphiques ---- */
 /* Piste des frises et jauges : un gris visible (avant : --survol, presque
@@ -4244,34 +4266,11 @@ nav.edition .groupe-bascule .icone { display: none; }
   [data-densite="compacte"] .kpi-valeur { font-size: 24px; margin-top: 8px; }
   [data-densite="compacte"] .kpi-valeur.moyen { font-size: 18px; margin-top: 10px; }
   [data-densite="compacte"] .liste-regarder .l { padding: 6px 12px; }
-  [data-densite="compacte"] .barre nav a { padding-top: 6px; padding-bottom: 6px; }
+  [data-densite="compacte"] :is(.barre nav a, .groupe-bascule) { padding-top: 6px; padding-bottom: 6px; }
   [data-densite="compacte"] .barre nav a.sous-entree { padding-top: 3px; padding-bottom: 3px; }
-  [data-densite="compacte"] .groupe { padding-top: 6px; }
 }
 .carte > p.vide.ok:only-child { margin: 0; }
 
-/* ---- SPEC § 226.13 : sous-entrées de Machines et de Sondes repliables ---- */
-.barre nav { position: relative; }
-.barre nav a.a-sous { padding-right: 36px; }
-.deplier-sous { all: unset; box-sizing: border-box; position: absolute; width: 32px; height: 28px; padding-right: 9px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: flex-end; color: var(--menu-pale); cursor: pointer; z-index: 1;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.deplier-sous[hidden] { display: none; }
-@media (hover: hover) { .deplier-sous:hover { color: var(--menu-texte); background: var(--menu-actif); } }
-.deplier-sous:active { color: var(--menu-texte); background: var(--menu-actif); }
-/* Au doigt (SPEC § 422) : zone large, sur toute la hauteur de la ligne. */
-@media (pointer: coarse) { .deplier-sous { width: 48px; } .barre nav a.a-sous { padding-right: 48px; } }
-.appli.ouvert .deplier-sous { width: 60px; }
-.deplier-sous:focus-visible { outline: 2px solid var(--accent); }
-.deplier-sous .icone { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform .15s; }
-.deplier-sous[aria-expanded="false"] .icone { transform: rotate(180deg); }
-/* Repliées : restent visibles la page en cours et celles qui ont un
-   compteur (ex. « 2 » conteneurs en problème) : rien d'important caché. */
-:is(.appli:not(.replie), .appli.ouvert) .barre nav.plie-machines:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)),
-:is(.appli:not(.replie), .appli.ouvert) .barre nav.plie-sondes:not(.edition) > a.sous-sondes:not(.actif):not(:has(.compteur)) { display: none; }
-.appli.ouvert .barre nav a.a-sous { padding-right: 60px; }
-/* Menu ouvert au téléphone : sous-entrées en retrait, comme sur grand écran. */
-.appli.ouvert .barre nav a.sous-entree, .appli.ouvert.replie .barre nav a.sous-entree { padding-left: 34px; }
-@media (prefers-reduced-motion: reduce) { .deplier-sous .icone { transition: none; } }
 
 /* ---- SPEC § 226.14 : bouton « replier le menu » ---- */
 /* Icône « panneau latéral » (comme la plupart des applications) au lieu
@@ -4742,7 +4741,6 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="ardoise"] .barre-haut { background: var(--carte); }
 /* Menu : ardoise foncé, élément actif teinté de bleu. */
 :root[data-apparence="ardoise"] .barre nav a { border-radius: 6px; }
-:root[data-apparence="ardoise"] .barre nav a.actif { background: var(--menu-actif); }
 :root[data-apparence="ardoise"] .barre .logo rect { fill: #2563EB; }
 :root[data-apparence="ardoise"] .barre .compteur { background: #1E3A8A; color: #DBEAFE; border-radius: 4px; box-shadow: none; }
 :root[data-apparence="ardoise"] .barre .compteur.erreur, :root[data-apparence="ardoise"] .barre .compteur.rouge { background: #7F1D1D; color: #FECACA; }
@@ -4842,7 +4840,6 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="sobre"] h2 { font-weight: 600; letter-spacing: -.01em; }
 /* Menu clair et fin ; compteurs discrets, rouges seulement pour une panne. */
 :root[data-apparence="sobre"] .barre nav a { border-radius: 6px; }
-:root[data-apparence="sobre"] .barre nav a.actif { color: var(--menu-texte); font-weight: 500; }
 :root[data-apparence="sobre"] .barre .logo rect { fill: var(--texte); }
 :root[data-apparence="sobre"] .barre .logo path { stroke: var(--fond); }
 :root[data-apparence="sobre"] .barre .compteur { background: transparent; color: var(--pale); box-shadow: none; font-weight: 500; }
@@ -4955,7 +4952,6 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="editorial"] .kpi-tete, :root[data-apparence="editorial"] th { font-variant: all-small-caps; letter-spacing: .06em; font-size: 14px; }
 :root[data-apparence="editorial"] .barre .logo rect { fill: #1F3A5F; }
 :root[data-apparence="editorial"] .barre .logo .txt { font-family: var(--app-serif); font-weight: 400; font-size: 20px; }
-:root[data-apparence="editorial"] .barre nav a.actif { color: var(--menu-texte); font-weight: 600; }
 :root[data-apparence="editorial"] .barre .compteur { background: transparent; color: var(--erreur); font-weight: 600; box-shadow: none; }
 :root[data-apparence="editorial"] .carte, :root[data-apparence="editorial"] .kpi, :root[data-apparence="editorial"] a.case-etat { box-shadow: none; border-radius: 4px; }
 :root[data-apparence="editorial"] .kpi:hover { transform: none; border-color: var(--bord-champ); }
@@ -5750,7 +5746,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .apps-proposees .pastille > :first-child { flex: none; }
 }
 /* Clavier : cadre à la couleur du texte du menu, visible sur tous les fonds de menu (SPEC § 293). */
-.barre :is(.groupe-bascule, .deplier-sous, .replier):focus-visible { outline-color: var(--menu-texte); }
+.barre :is(.groupe-bascule, .replier):focus-visible { outline-color: var(--menu-texte); }
 /* Très petit téléphone (320 px) : plus rien ne dépasse à droite. */
 @media (max-width: 380px) {
   form.ligne > button { white-space: normal; }
@@ -5768,7 +5764,6 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 :root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur { background: var(--app-cpt-fe); color: var(--app-cpt-e); }
 :root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur.attention { background: var(--app-cpt-fa); color: var(--app-cpt-a); }
 :root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .compteur.info { background: var(--app-cpt-fi); color: var(--app-cpt-i); }
-:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"], [data-apparence="encre"]) .barre nav a.actif { color: var(--menu-texte); }
 
 /* --- Boréal : gris-bleu doux, bleu glacier, peu de traits --- */
 :root[data-apparence="boreal"] {
@@ -5858,7 +5853,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 :root[data-apparence="terminal"] h2, :root[data-apparence="terminal"] h3, :root[data-apparence="terminal"] .logo, :root[data-apparence="terminal"] .kpi-valeur, :root[data-apparence="terminal"] .case-etat b { letter-spacing: 0; }
 /* Angles droits partout, points d'état compris ; les boutons radio restent ronds. */
 :root[data-apparence="terminal"] body *:not([type="radio"]), :root[data-apparence="terminal"] body *::before, :root[data-apparence="terminal"] body *::after { border-radius: 0 !important; }
-:root[data-apparence="terminal"] .barre nav a { font-size: 12.5px; }
+:root[data-apparence="terminal"] :is(.barre nav a, .groupe-bascule) { font-size: 12.5px; }
 /* Élément choisi : vidéo inverse. */
 :root[data-apparence="terminal"] :is(.barre nav, .onglets, .segment, .logs-sources, .logs-onglets) :is(a, button).actif { background: var(--texte); color: var(--fond); box-shadow: none; }
 :root[data-apparence="terminal"] .barre nav a.actif .compteur { background: var(--fond); }
@@ -5867,7 +5862,6 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 :root[data-apparence="terminal"] .texte-anomalie { color: var(--attention); }
 :root[data-apparence="terminal"] .barre .logo rect { fill: var(--texte); }
 :root[data-apparence="terminal"] .barre .logo path { stroke: var(--fond); }
-:root[data-apparence="terminal"] .groupe, :root[data-apparence="terminal"] .groupe-bascule { text-transform: none; letter-spacing: 0; font-size: 12px; }
 :root[data-apparence="terminal"] .barre-haut, :root[data-apparence="terminal"] .barre-haut :is(a, span, strong) { font-size: 11.5px; letter-spacing: -.03em; }   /* tient sur une ligne à 1 400 px */
 :root[data-apparence="terminal"] .puce { background: none; }
 :root[data-apparence="terminal"] .kpi-valeur { font-size: 26px; } :root[data-apparence="terminal"] .kpi-valeur.moyen { font-size: 17px; } :root[data-apparence="terminal"] .kpi-valeur.moyen span { font-size: 14px; }
@@ -5929,8 +5923,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 }
 :root[data-apparence="prune"] .barre .logo rect { fill: #B06AD6; }
 :root[data-apparence="prune"] .barre .logo path { stroke: #1B1321; }
-:root[data-apparence="prune"] .barre nav a { border-radius: 999px; }
-:root[data-apparence="prune"] .groupe, :root[data-apparence="prune"] .groupe-bascule { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+:root[data-apparence="prune"] :is(.barre nav a, .groupe-bascule) { border-radius: 999px; }
 :root[data-apparence="prune"] .avatar { background: #7A3E9D; color: #FFFFFF; }
 :root[data-apparence="prune"] :is(.onglets, .onglets a, .segment, .segment a, .segment button, a.bouton, summary.bouton, summary .bouton, .bp-sources a, .logs-menu > summary, .menu-silence > summary, .menu-carte > summary, button:not(.puce, .l, th button)) { border-radius: 999px; }
 :root[data-apparence="prune"] input[type="search"] { border-radius: 999px; }
@@ -5981,8 +5974,6 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 }
 :root[data-apparence="encre"] h1 { font-weight: 800; letter-spacing: -.035em; }
 :root[data-apparence="encre"] .barre nav a { border-radius: 8px; }
-:root[data-apparence="encre"] .barre nav a.actif { background: var(--accent); color: var(--sur-accent); font-weight: 650; }
-:root[data-apparence="encre"] .barre nav a.actif .icone { color: inherit; }
 :root[data-apparence="encre"] .barre .logo rect { fill: var(--accent); }
 :root[data-apparence="encre"] .barre .logo path { stroke: var(--sur-accent); }
 :root[data-apparence="encre"] .avatar { background: var(--accent); color: var(--sur-accent); }

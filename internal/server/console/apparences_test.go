@@ -46,7 +46,7 @@ func TestApparences(t *testing.T) {
 		`:root[data-apparence="sobre"] .kpis, :root[data-apparence="sobre"] .cases-etat`,
 		`:root[data-apparence="editorial"] h1 { font-family: var(--app-serif)`,
 		`:root[data-apparence="boreal"] .jauge.ok i`, `:root[data-apparence="terminal"] h1::before`,
-		`:root[data-apparence="prune"] .nav-bas`, `:root[data-apparence="encre"] .barre nav a.actif`,
+		`:root[data-apparence="prune"] .nav-bas`, `:root[data-apparence="encre"] .nav-bas a.actif`,
 		`fieldset.choix-apparence`,
 	} {
 		if !strings.Contains(string(css), r) {

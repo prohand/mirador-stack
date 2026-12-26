@@ -16,8 +16,9 @@
   var csrf = (document.querySelector('input[name="csrf"]') || {}).value || "";
   function tel() { return window.matchMedia && window.matchMedia("(max-width: 640px)").matches; }
   function liens() { return Array.prototype.slice.call(nav.querySelectorAll("a[data-cle]")); }
-  // Groupe d'une entrée : le titre de groupe qui la précède dans le document.
-  function groupeDe(a) { for (var x = a.previousElementSibling; x; x = x.previousElementSibling) { if (x.classList.contains("groupe")) { return x; } } return null; }
+  // Groupe d'une entrée : sa classe g-N (une entrée ne change pas de groupe).
+  function groupeDe(a) { var m = a && a.tagName === "A" ? a.className.match(/\bg-\d+\b/) : null; return m ? m[0] : ""; }
+  function memeGroupe(a, b) { return groupeDe(a) !== "" && groupeDe(a) === groupeDe(b); }
   function rang(el, prefixe) {
     var m = (" " + el.className + " ").match(new RegExp(" " + prefixe + "-(\\d+) "));
     return m ? parseInt(m[1], 10) : 0;
@@ -31,8 +32,8 @@
     liens().forEach(function (a) {
       var h = a.querySelector("[data-haut]"), b = a.querySelector("[data-bas]");
       var p = a.previousElementSibling, n = a.nextElementSibling;
-      if (h) { h.disabled = !p || p.tagName !== "A"; }
-      if (b) { b.disabled = !n || n.tagName !== "A"; }
+      if (h) { h.disabled = !memeGroupe(a, p); }
+      if (b) { b.disabled = !memeGroupe(a, n); }
     });
   }
   function commencer() {
@@ -111,8 +112,8 @@
     var a = t.closest("a[data-cle]");
     var mode = nav.querySelector("[data-raccourci]") ? "tel" : "ordi";
     if (t.hasAttribute("data-oeil") && a && !t.disabled) { a.classList.toggle("masque"); oeil(a); }
-    else if (t.hasAttribute("data-haut") && a) { var p = a.previousElementSibling; if (p && p.tagName === "A") { nav.insertBefore(a, p); } fleches(); }
-    else if (t.hasAttribute("data-bas") && a) { var n = a.nextElementSibling; if (n && n.tagName === "A") { nav.insertBefore(n, a); } fleches(); }
+    else if (t.hasAttribute("data-haut") && a) { var p = a.previousElementSibling; if (memeGroupe(a, p)) { nav.insertBefore(a, p); } fleches(); }
+    else if (t.hasAttribute("data-bas") && a) { var n = a.nextElementSibling; if (memeGroupe(a, n)) { nav.insertBefore(n, a); } fleches(); }
     else if (t.hasAttribute("data-raccourci")) {
       var c = t.getAttribute("data-raccourci"), i = bas.indexOf(c);
       if (i >= 0) { bas.splice(i, 1); } else if (bas.length < 4) { bas.push(c); }
@@ -144,7 +145,7 @@
   });
   nav.addEventListener("dragover", function (e) {
     var a = e.target.closest && e.target.closest("a[data-cle]");
-    if (!glisse || !a || a === glisse || groupeDe(a) !== groupeDe(glisse)) { return; }
+    if (!glisse || !a || a === glisse || !memeGroupe(a, glisse)) { return; }
     e.preventDefault();
     var r = a.getBoundingClientRect();
     nav.insertBefore(glisse, e.clientY > r.top + r.height / 2 ? a.nextElementSibling : a);
@@ -153,93 +154,62 @@
 })();
 
 
-// Groupes repliables (SPEC § 226.8) : un clic sur le titre d'un groupe
-// (Supervision, Réseau, Configuration) cache ses entrées ; l'entrée de la
-// page en cours reste visible. Choix gardé dans le navigateur ; « Réseau »
-// est replié d'office pour que le menu tienne sans défiler.
+// Groupes à déplier (SPEC § 424) : un clic sur Infrastructure, Réseau,
+// Analyse ou Configuration montre ou cache ses pages. Le choix est
+// gardé dans le navigateur ; le groupe de la page en cours est toujours
+// ouvert à l'arrivée. Replié, un groupe montre le total des compteurs de ses
+// pages : rien d'important n'est caché.
 (function () {
   var nav = document.querySelector("[data-menu-principal]");
   if (!nav) { return; }
-  var cle = "mirador-menu-plies";
-  // Défaut : Réseau replié ; sur un écran bas (portable 1366×768),
-  // Configuration aussi (l'entrée de la page en cours reste visible).
-  var defaut = window.innerHeight < 860 && window.innerWidth > 640 ? ["g-1", "g-2"] : ["g-1"];
-  function lire() {
-    try { var v = window.localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; }
+  var cle = "mirador-menu-groupes", choix = {};
+  try { choix = JSON.parse(window.localStorage.getItem(cle)) || {}; } catch (e) { /* stockage refusé ou illisible */ }
+  var groupes = Array.prototype.slice.call(nav.querySelectorAll("[data-groupe]"));
+  function pages(g) { return Array.prototype.slice.call(nav.querySelectorAll("a." + g.getAttribute("data-groupe"))); }
+  function ouvrir(g, oui) {
+    nav.classList.toggle("plie-" + g.getAttribute("data-groupe"), !oui);
+    g.querySelector("button").setAttribute("aria-expanded", oui ? "true" : "false");
   }
-  function appliquer(plies) {
-    Array.prototype.forEach.call(nav.querySelectorAll("[data-groupe]"), function (g) {
-      var id = g.getAttribute("data-groupe"), plie = plies.indexOf(id) >= 0;
-      nav.classList.toggle("plie-" + id, plie);
-      var b = g.querySelector("button");
-      if (b) { b.setAttribute("aria-expanded", plie ? "false" : "true"); }
+  // Total d'un groupe : rouge si un seul de ses compteurs l'est, sinon
+  // orange, sinon bleu. Une page masquée dans le menu ne compte pas.
+  function totaux() {
+    if (nav.classList.contains("edition")) { return; }
+    var masque = window.matchMedia("(max-width: 640px)").matches ? "cache-t" : "cache-o";
+    groupes.forEach(function (g) {
+      var n = 0, classe = "info", detail = [];
+      pages(g).forEach(function (a) {
+        var c = a.querySelector(".compteur");
+        if (!c || a.classList.contains(masque)) { return; }
+        n += parseInt(c.textContent, 10) || 0;
+        detail.push(a.querySelector(".txt").textContent + T(" : ") + c.textContent);
+        if (c.classList.contains("attention")) { if (classe === "info") { classe = "attention"; } } else if (!c.classList.contains("info")) { classe = ""; }
+      });
+      var el = g.querySelector(".compteur");
+      if (!n) { if (el) { el.remove(); } return; }
+      if (!el) { el = document.createElement("span"); g.querySelector(".txt").insertAdjacentElement("afterend", el); }
+      el.className = "compteur" + (classe ? " " + classe : "");
+      el.textContent = String(n);
+      el.title = detail.join(" · ");
     });
   }
-  var plies = lire();
-  if (!Array.isArray(plies)) { plies = defaut.slice(); }
-  appliquer(plies);
-  nav.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest(".groupe-bascule");
-    if (!b || nav.classList.contains("edition")) { return; }
-    var id = b.parentNode.getAttribute("data-groupe"), i = plies.indexOf(id);
-    if (i >= 0) { plies.splice(i, 1); } else { plies.push(id); }
-    try { window.localStorage.setItem(cle, JSON.stringify(plies)); } catch (x) { /* stockage refusé */ }
-    appliquer(plies);
+  groupes.forEach(function (g) {
+    var id = g.getAttribute("data-groupe");
+    if (typeof choix[id] === "boolean" && !g.classList.contains("en-cours")) { ouvrir(g, choix[id]); }
+    g.querySelector("button").addEventListener("click", function () {
+      if (nav.classList.contains("edition")) { return; }
+      var oui = nav.classList.contains("plie-" + id);
+      ouvrir(g, oui);
+      choix[id] = oui;
+      try { window.localStorage.setItem(cle, JSON.stringify(choix)); } catch (e) { /* stockage refusé */ }
+    });
   });
-})();
-
-// Sous-entrées repliables (SPEC § 226.13, § 421) : une flèche à droite de
-// « Machines » (Conteneurs, Tâches, Applications, Bases) et de « Sondes »
-// (Domaines) les cache ou les montre. Le
-// bouton est posé à côté du lien (pas dedans : un bouton dans un lien n'est
-// pas permis) et placé par-dessus son bord droit ; l'entrée de la page en
-// cours et celles qui ont un compteur restent visibles. Choix gardé dans le navigateur ; dépliées par défaut.
-(function () {
-  var nav = document.querySelector("[data-menu-principal]");
-  if (!nav) { return; }
-  ["machines", "sondes"].forEach(function (parent) {
-  var lien = nav.querySelector('a[data-cle="' + parent + '"]'), sous = nav.querySelectorAll("a.sous-" + parent);
-  if (!lien || !sous.length) { return; }
-  var appli = document.getElementById("appli");
-  var cle = parent === "machines" ? "mirador-menu-sous" : "mirador-menu-sous-" + parent;
-  var plie = false;
-  try { plie = window.localStorage.getItem(cle) === "1"; } catch (e) { /* stockage refusé */ }
-  var b = document.createElement("button");
-  b.type = "button";
-  b.className = "deplier-sous";
-  b.title = T("Afficher ou masquer les pages rangées sous « %s »").replace("%s", (lien.querySelector(".txt") || lien).textContent.trim());
-  b.setAttribute("aria-label", b.title);
-  b.innerHTML = '<svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>';
-  lien.classList.add("a-sous");
-  nav.appendChild(b);
-  // Place le bouton sur le bord droit du lien ; caché si le lien l'est
-  // (groupe replié, entrée masquée, menu réduit aux icônes, édition).
-  function placer() {
-    var cache = !lien.offsetParent || nav.classList.contains("edition") || (appli && appli.classList.contains("replie") && !appli.classList.contains("ouvert"));
-    b.hidden = cache;
-    if (cache) { return; }
-    // Toute la hauteur de la ligne : au doigt, un appui un peu à côté de la
-    // flèche ouvrait la page (SPEC § 422). Largeur : feuille de style.
-    b.style.top = lien.offsetTop + "px";
-    b.style.height = lien.offsetHeight + "px";
-    b.style.left = (lien.offsetLeft + lien.offsetWidth - b.offsetWidth) + "px";
+  totaux();
+  // Écran bas : la page en cours est amenée au-dessus du pied du menu.
+  var actif = nav.querySelector("a.actif"), barre = nav.closest(".barre"), pied = document.querySelector(".barre-pied");
+  if (actif && barre && pied && pied.offsetParent) {
+    var cache = actif.getBoundingClientRect().bottom + 8 - pied.getBoundingClientRect().top;
+    if (cache > 0) { barre.scrollTop += cache; }
   }
-  function appliquer() {
-    nav.classList.toggle("plie-" + parent, plie);
-    b.setAttribute("aria-expanded", plie ? "false" : "true");
-    placer();
-  }
-  b.addEventListener("click", function () {
-    plie = !plie;
-    try { window.localStorage.setItem(cle, plie ? "1" : "0"); } catch (e) { /* stockage refusé */ }
-    appliquer();
-  });
-  // Tout changement de taille du menu (groupe replié, menu ouvert au
-  // téléphone, fenêtre redimensionnée, édition) replace le bouton.
-  if (window.ResizeObserver) { new ResizeObserver(placer).observe(nav); }
-  window.addEventListener("resize", placer);
-  new MutationObserver(placer).observe(nav, { attributes: true, attributeFilter: ["class"] });
-  if (appli) { new MutationObserver(placer).observe(appli, { attributes: true, attributeFilter: ["class"] }); }
-  appliquer();
-  });
+  document.addEventListener("mirador:compteurs", totaux);
+  window.addEventListener("resize", totaux);
 })();

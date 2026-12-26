@@ -200,6 +200,7 @@ type donneesAlerte struct {
 	Chrono    string // alerte de sécurité : chronologie de la machine (SPEC § 352)
 	// LiensWeb : alerte du trafic web : pages déjà filtrées (SPEC § 219.17).
 	LiensWeb   [][2]string // libellé, adresse
+	Logs       *logsAlerte // lignes de log qui l'ont déclenchée (SPEC § 425)
 	Requetes   *requetesAlerte
 	Machine    string
 	Etiquettes []etiquette
@@ -341,6 +342,7 @@ func (c *Console) pageAlerte(q *req) {
 			d.Cause, d.CauseQuoi, d.CauseLe = c.causeProbable(q.r.Context(), d.Machine, expr, a.Debut)
 		}
 	}
+	d.Logs = c.logsDeLAlerte(q.r.Context(), &a, d.Conteneur, q.t)
 	if d.Machine != "" && !a.Debut.IsZero() {
 		d.ChangementsAvant = c.changementsAvantAlerte(q.r.Context(), d.Machine, a.Debut, q.l)
 		d.VuToutDeSuite, _ = flotte.ListerPannes(q.r.Context(), c.db, d.Machine, a.Debut.Add(-10*time.Minute), a.Debut.Add(10*time.Minute), 5)

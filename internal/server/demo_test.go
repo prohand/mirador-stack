@@ -1095,6 +1095,12 @@ func TestDemoInterface(t *testing.T) {
 		lignes = append(lignes, stockage.Ligne{T: now.Add(-time.Duration(10+k) * time.Minute).UnixMilli(), Msg: l.msg,
 			Champs: map[string]string{"host": l.host, "job": "docker", "container": l.cont}})
 	}
+	// Lignes d'où vient l'alerte « Attaques web » (SPEC § 425).
+	for k := range 12 {
+		lignes = append(lignes, stockage.Ligne{T: now.Add(-time.Duration(40+k) * time.Minute).UnixMilli(),
+			Msg:    fmt.Sprintf(`198.51.100.77 - - "GET /produits?id=%d HTTP/1.1" 403 153 "-" "curl/8.5.0"`, k),
+			Champs: map[string]string{"host": "vps-web", "job": "docker", "container": "nginx"}})
+	}
 	// Noms de conteneurs longs et mots sans coupure (SPEC § 337).
 	for k, l := range []struct{ cont, msg string }{
 		{"messagerie-dockerisee-webmail-principal-1", "Dec 25 10:43:42 b8f5ac2b9afe webmaild [65]: [ERROR] [we-rm] did not find locale for language: *"},
