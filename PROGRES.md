@@ -5043,12 +5043,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **À mettre à jour** : le serveur, puis l'agent des machines Docker.
 - **Mesures** : 0,3 ms et 0,1 Mo passager par base et par minute dans l'agent ; exporteur 6 Mo ; 20 à 60 séries par base.
 
-## Menu de gauche en groupes à déplier (SPEC § 424) **[À valider]**
+## Menu de gauche en groupes à déplier (SPEC § 424) **[Validé le 26/12]**
 
 - **Fait** : quatre accès directs, quatre groupes, total des compteurs sur un groupe fermé, page en cours en pleine couleur.
 - **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
 
-## Alerte : lien vers les logs d'origine (SPEC § 425) **[À valider]**
+## Alerte : lien vers les logs d'origine (SPEC § 425) **[Validé le 26/12]**
 
 - **Fait** : bouton vers les lignes qui ont déclenché l'alerte ; mention claire si elles ne sont pas gardées.
 - **À mettre à jour** : le serveur seulement. **Mesures** : une recherche d'une ligne par page d'alerte, 0,7 s au plus.

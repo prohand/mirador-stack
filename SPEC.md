@@ -24159,7 +24159,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `bases_docker_test.go` (agent, avec données au hasard, et serveur) ; blocs de la page collés dans un vrai Docker
   (PostgreSQL 16, MariaDB 10.11, MySQL 8.4, réseau par défaut compris), lus à travers le relais en lecture seule, base arrêtée comprise.
 
-## 424. Menu de gauche en groupes à déplier (demande du 26/12) **[À valider]**
+## 424. Menu de gauche en groupes à déplier (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « tu pourrais améliorer le menu de gauche ? », avec un exemple : peu de lignes, des groupes à déplier, un trait
   devant leurs pages, la page en cours en pleine couleur.
@@ -24179,7 +24179,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `menu_test.go` ; huit apparences de jour et de nuit, ordinateur, tablette et téléphone (appuis au doigt), clavier,
   contraste élevé, impression, sans script, modification du menu.
 
-## 425. Alerte : lien vers les logs qui l'ont déclenchée (demande du 26/12) **[À valider]**
+## 425. Alerte : lien vers les logs qui l'ont déclenchée (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « on pourrait ajouter un lien vers les logs qui ont déclenché l'alerte ? », depuis une alerte « Attaques web ».
 - **Fait** : bouton « Logs qui ont déclenché l'alerte » en haut de la page (et sous les requêtes d'une attaque web). La page Logs
