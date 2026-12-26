@@ -24117,7 +24117,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestTache` (noms PBS), `TestDescriptionTache`, `TestSantePBSEtBases`, `TestSanteServicesRecents`,
   `TestSondesParMachine` ; flèches et mémoire essayées dans le navigateur.
 
-## 422. Menu sur téléphone : flèche des sous-menus (retour du 26/12) **[À valider]**
+## 422. Menu sur téléphone : flèche des sous-menus (retour du 26/12) **[Validé le 26/12]**
 
 - **Retour** : « sur mobile la flèche pour dérouler les sous-menus machines et sondes fonctionne mal ».
 - **Cause** : la flèche ne réagissait que sur 28 × 28 px, dans une ligne de 48 px. Un doigt un peu à côté ouvrait la page.
@@ -24128,7 +24128,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : appuis au doigt simulés au centre et dans les coins de la flèche (téléphones de 320 à 412 px, tablettes), les huit
   apparences de jour et de nuit.
 
-## 423. Bases de données sous Docker, sans collecteur ni port ouvert (demande du 26/12) **[À valider]**
+## 423. Bases de données sous Docker, sans collecteur ni port ouvert (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « comment faire pour les bases sous Docker ? », puis « on peut pas faire plus simple ? ».
 - **Bases trouvées toutes seules** : l'agent reconnaît les conteneurs PostgreSQL, MySQL et MariaDB à leur image. La page

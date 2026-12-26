@@ -5031,12 +5031,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **À mettre à jour** : le serveur seulement. **Mesures** : aucun nouveau relevé ; trois lectures de plus à l'ouverture de Santé de
   mirador.
 
-## Menu sur téléphone : flèche des sous-menus (SPEC § 422) **[À valider]**
+## Menu sur téléphone : flèche des sous-menus (SPEC § 422) **[Validé le 26/12]**
 
 - **Fait** : zone d'appui plus grande, sous-entrées en retrait.
 - **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
 
-## Bases de données sous Docker (SPEC § 423) **[À valider]**
+## Bases de données sous Docker (SPEC § 423) **[Validé le 26/12]**
 
 - **Fait** : bases trouvées par l'agent, un seul bloc à coller, lecture sans port ni collecteur ; versions sans correctifs,
   machines sans sauvegarde, tailles et progression, liens avec le conteneur, alerte « Base qui grossit vite ».
