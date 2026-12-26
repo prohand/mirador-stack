@@ -24196,7 +24196,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `alerte_logs_test.go` : bonnes lignes, autre machine et lignes trop vieilles écartées, journal pas envoyé, adresse
   illisible, règle supprimée.
 
-## 426. Mise à l'heure (NTP) : vue du parc, serveur utilisé, Windows (demande du 26/12) **[À valider]**
+## 426. Mise à l'heure (NTP) : vue du parc, serveur utilisé, Windows (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « il me semblait avoir vu passer quelque chose sur NTP mais je vois rien », puis « fais tout » (quatre points proposés).
 - **Avant** (§ 410) : une alerte et une ligne discrète sur la fiche, Linux seulement, sans le mot « NTP ».
@@ -24219,7 +24219,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `heure_serveur_test.go` (faux services, données au hasard), `heure_linux_test.go` (vrai D-Bus), `horloge_test.go` ; vrais
   chrony et ntpsec ; vrai Windows sur les machines de test de GitHub.
 
-## 427. Bases de données : SQLite et DuckDB (demande du 26/12) **[À valider]**
+## 427. Bases de données : SQLite et DuckDB (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « pour les BDD tu peux rajouter sqlite et duckdb ? »
 - **Différence** : ce sont des fichiers, sans serveur ni exporteur. Donc ni connexions ni requêtes : taille, progression, journal,
@@ -24233,7 +24233,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - alertes *FichierBaseGrossitVite* (plus de la moitié de sa taille et 2 Go en un jour) et *JournalBaseGonfle* (journal de plus de
     1 Go et de la moitié de la base, depuis 6 h).
 - **Choix** : ne pas ouvrir la base avec une bibliothèque SQLite. Cela pourrait gêner l'application (verrous), et lirait des données.
-- **Droit de l'assistant, à valider** : `CAP_SYS_PTRACE`, accepté le 13/11 pour les seuls disques des VM Proxmox (§ 23.7), sert
+- **Droit de l'assistant, validé le 26/12** : `CAP_SYS_PTRACE`, accepté le 13/11 pour les seuls disques des VM Proxmox (§ 23.7), sert
   maintenant aussi à lire la liste des fichiers ouverts. Aucun droit de plus dans le service ; la mémoire des programmes n'est jamais
   lue. `MIRADOR_BASES_FICHIERS=non` coupe tout.
 - **Limites** : Linux seulement ; 30 bases par machine ; bases chiffrées non reconnues ; navigateurs écartés ; conteneurs LXC, Incus et
