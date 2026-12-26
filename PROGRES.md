@@ -4971,7 +4971,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Essayé en vrai** : recherche DHCP entre réseaux isolés ; question sur l'heure avec un vrai D-Bus.
 - **Pas essayé en vrai** : un vrai cluster Proxmox, un vrai Pangolin, vos réseaux.
 
-## Messagerie : quatre onglets par message, liste qui se met à jour seule (SPEC § 412) **[À valider]**
+## Messagerie : quatre onglets par message, liste qui se met à jour seule (SPEC § 412) **[Validé le 26/12]**
 
 - **Fait** : Résumé, Journal, Antispam, Sécurité ; toutes les règles de l'antispam expliquées ; liste actualisée toutes les
   15 secondes.

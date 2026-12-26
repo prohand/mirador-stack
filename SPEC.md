@@ -23894,7 +23894,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   `TestPageTunnels`. Pas essayé sur un vrai Pangolin : réponse recopiée de son code source.
 - **Corrigé au passage** : texte orange trop pâle sur une ligne rouge (contraste 4,0 au lieu de 4,5), tâches planifiées.
 
-## 412. Messagerie : un message en quatre onglets, liste qui se met à jour seule (demandes du 26/12) **[À valider]**
+## 412. Messagerie : un message en quatre onglets, liste qui se met à jour seule (demandes du 26/12) **[Validé le 26/12]**
 
 - **Demande** : tout ce que montre mailcow Logs Viewer quand on clique sur un mail. Idées seulement, aucun code repris.
 - **Bandeau** : score, décision de l'antispam, classe (spam, correct, virus). Un clic ouvre l'onglet Antispam.
