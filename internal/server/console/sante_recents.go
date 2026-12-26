@@ -4,9 +4,11 @@ package console
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/portsinternet"
@@ -29,7 +31,7 @@ const (
 )
 
 func (c *Console) lignesRecentes(ctx context.Context, t time.Time) []ligneSante {
-	return []ligneSante{c.ligneMessagerie(t), c.ligneRapports(ctx, t), c.lignePangolin(t), c.ligneDNS(ctx, t),
+	return []ligneSante{c.ligneMessagerie(t), c.ligneRapports(ctx, t), c.lignePangolin(t), c.lignePBS(ctx, t), c.ligneBases(ctx, t), c.ligneDNS(ctx, t),
 		c.lignePorts(ctx, t), c.ligneCertificatsPublics(ctx, t), c.ligneImages(ctx, t), c.ligneMalveillants(t)}
 }
 
@@ -114,6 +116,74 @@ func (c *Console) ligneRapports(ctx context.Context, t time.Time) ligneSante {
 		l.Etat, l.Alerte = "attention", "relevé impossible : "+e.Erreur
 	case e.Plein:
 		l.Etat, l.Alerte = "attention", "base pleine : les nouveaux rapports ne sont plus gardés"
+	}
+	return l
+}
+
+// ligneBases : bases PostgreSQL, MySQL et MariaDB (SPEC § 406 et 421). La
+// page n'est au menu qu'avec une base suivie : cette ligne y mène toujours.
+func (c *Console) ligneBases(ctx context.Context, t time.Time) ligneSante {
+	l := ligneSante{Etat: "eteint", Icone: "base", Nom: "Bases de données", Sous: "aucune base suivie", Lien: cheminBases, LienTexte: "Voir"}
+	if c.lecteur == nil {
+		return l
+	}
+	bases := c.lireBases(ctx, i18n.FR, t)
+	if len(bases) == 0 {
+		return l
+	}
+	var muettes []string
+	for _, b := range bases {
+		if b.Muette {
+			muettes = append(muettes, b.Machine)
+		}
+	}
+	l.Etat, l.Sous = "ok", "PostgreSQL, MySQL et MariaDB, lus par le collecteur"
+	l.Chiffres = []chiffreSante{{strconv.Itoa(len(bases)), "bases"}, {strconv.Itoa(len(muettes)), "sans nouvelles"}}
+	if len(muettes) > 0 {
+		l.Etat, l.Alerte = "attention", "n'envoie plus rien : "+resumeNoms(muettes)
+	}
+	return l
+}
+
+// lignePBS : Proxmox Backup Server, lu par l'agent installé dessus (SPEC
+// § 421). Un serveur lu ces dernières 24 h et qui n'envoie plus rien est nommé.
+func (c *Console) lignePBS(ctx context.Context, t time.Time) ligneSante {
+	l := ligneSante{Etat: "eteint", Icone: "sauvegarde", Nom: "Proxmox Backup Server", Sous: "aucun : installer l'agent sur le PBS", Lien: "/backups", LienTexte: "Sauvegardes"}
+	if c.lecteur == nil {
+		return l
+	}
+	// Une série par datastore.
+	const place = `mirador_pbs_datastore_octets{type="total"}`
+	hier, err := c.instant(ctx, `count by (instance) (last_over_time(`+place+`[1d]))`, t)
+	if err != nil {
+		l.Etat, l.Sous, l.Alerte = "attention", "", "métriques illisibles"
+		return l
+	}
+	if len(hier) == 0 {
+		return l
+	}
+	vus := map[string]bool{}
+	datastores := 0
+	maintenant, err := c.instant(ctx, `count by (instance) (`+place+`)`, t)
+	if err != nil {
+		l.Etat, l.Sous, l.Alerte = "attention", "", "métriques illisibles"
+		return l
+	}
+	for _, e := range maintenant {
+		vus[e.Etiquettes.Get("instance")] = true
+		datastores += int(e.Valeur)
+	}
+	var muets []string
+	for _, e := range hier {
+		if n := e.Etiquettes.Get("instance"); !vus[n] {
+			muets = append(muets, n)
+		}
+	}
+	l.Etat, l.Sous = "ok", "lu par l'agent installé sur le PBS"
+	l.Chiffres = []chiffreSante{{strconv.Itoa(len(hier)), "serveurs"}, {strconv.Itoa(datastores), "datastores"}}
+	if len(muets) > 0 {
+		slices.Sort(muets)
+		l.Etat, l.Alerte = "attention", "n'envoie plus rien : "+resumeNoms(muets)
 	}
 	return l
 }

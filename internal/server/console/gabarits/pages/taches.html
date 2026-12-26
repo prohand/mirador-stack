@@ -42,7 +42,7 @@ curl -fsS -m 10 "{{.URL}}/code/$code?duree=$(( $(date +%s) - debut ))"</pre>
 {{range .L}}{{template "ligne-detectee" (dict "X" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
 </tbody></table></div>{{end}}
 
-{{define "ligne-detectee"}}{{$x := .X}}<tr{{if $x.Code}} class="ligne-sonde echec"{{end}}><td><strong>{{$x.Nom}}</strong><br><small class="doux">{{$x.SourceTexte}}</small>{{template "details-tache" (dict "Description" $x.Description "Puces" $x.Puces "VMs" $x.Releve.VMs)}}</td><td><a href="/machines/{{$x.Machine}}#taches">{{$x.Machine}}</a></td>
+{{define "ligne-detectee"}}{{$x := .X}}<tr{{if $x.Code}} class="ligne-sonde echec"{{end}}><td><strong>{{$x.Affiche}}</strong><br><small class="doux">{{$x.SourceTexte}}</small>{{template "details-tache" (dict "Description" $x.Description "Puces" $x.Puces "VMs" $x.Releve.VMs)}}</td><td><a href="/machines/{{$x.Machine}}#taches">{{$x.Machine}}</a></td>
 <td class="sans-coupure">{{if $x.Fin.IsZero}}<span class="doux">{{t "pas encore"}}</span>{{else}}{{quandS $x.Fin.Unix}}{{end}}{{with $x.ProchaineTexte}}<br><small class="doux">{{tf "prochaine %s" .}}</small>{{end}}</td>
 <td>{{if $x.Fin.IsZero}}<span class="doux">—</span>{{else if $x.Code}}<span class="pastille erreur">{{tf "Échec · code %d" $x.Code}}</span><br><a class="btn-erreur" href="/tasks/error?cle={{$x.Cle}}" data-panneau>⚠ {{t "Voir l'erreur"}}</a>{{else}}<span class="pastille ok">OK</span>{{end}}{{template "frise-tache" $x.Frise}}</td>
 {{if .Admin}}<td class="sans-coupure"><details class="modifier-tache"><summary class="pastille">{{t "Suivre"}}</summary><div class="modifier-boite">

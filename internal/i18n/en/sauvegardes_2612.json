@@ -45,8 +45,17 @@
   "rapports gardés, mais le serveur refuse de marquer ou d'effacer des messages": "reports kept, but the server refuses to mark or delete some messages",
   "La trace des messages (dates, adresses, sujets), jamais leur contenu. 30 jours au plus.": "The trace of messages (dates, addresses, subjects), never their content. 30 days at most.",
   "messages": "messages",
+  "datastores": "datastores",
   "Gardés 90 jours : durée fixe.": "Kept 90 days: fixed duration.",
   "Messages : dans l'heure, sans annulation.": "Messages: within the hour, no cancelling.",
   "La messagerie garde ses durées.": "Mail keeps its durations.",
-  " ; pour les messages, effet dans l'heure": "; for messages, within the hour"
+  " ; pour les messages, effet dans l'heure": "; for messages, within the hour",
+  "aucun : installer l'agent sur le PBS": "none: install the agent on the PBS",
+  "lu par l'agent installé sur le PBS": "read by the agent installed on the PBS",
+  "n'envoie plus rien : %s": "no longer sends anything: %s",
+  "métriques illisibles": "metrics unreadable",
+  "Copie entre deux datastores de ce Proxmox Backup Server (travail %s)": "Copy between two datastores of this Proxmox Backup Server (job %s)",
+  ", travail %s": ", job %s",
+  "aucune base suivie": "no database monitored",
+  "PostgreSQL, MySQL et MariaDB, lus par le collecteur": "PostgreSQL, MySQL and MariaDB, read by the collector"
 }

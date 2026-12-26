@@ -76,6 +76,29 @@
   });
 })();
 
+// Blocs ouverts d'office, repliables (SPEC § 421) : <details open
+// data-memoire-ferme="nom">. Ce navigateur retient ceux qui ont été repliés
+// (200 au plus).
+(function () {
+  "use strict";
+  var cle = "mirador.fermes";
+  function lire() {
+    try { var l = JSON.parse(window.localStorage.getItem(cle)); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+  }
+  var fermes = lire();
+  document.querySelectorAll("details[data-memoire-ferme]").forEach(function (d) {
+    var nom = d.getAttribute("data-memoire-ferme");
+    if (fermes.indexOf(nom) >= 0) { d.open = false; }
+    window.setTimeout(function () {
+      d.addEventListener("toggle", function () {
+        var l = lire().filter(function (x) { return x !== nom; });
+        if (!d.open) { l.push(nom); }
+        try { window.localStorage.setItem(cle, JSON.stringify(l.slice(-200))); } catch (e) { /* stockage refusé */ }
+      });
+    }, 0);
+  });
+})();
+
 // Onglets qui filtrent les lignes d'un tableau (SPEC § 42.2) :
 // <p data-onglets-lignes="nom"><button data-filtre="echec">…</button></p> et
 // <table data-lignes-filtrees="nom"> dont les lignes ont data-groupes="echec …".

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/durees"
+	"mirador-stack/internal/server/nompbs"
 )
 
 // Sources.
@@ -96,7 +97,16 @@ func (t Tache) Affiche() string {
 	if t.Libelle != "" {
 		return t.Libelle
 	}
-	return t.Nom
+	return NomLisible(t.Source, t.Nom)
+}
+
+// NomLisible : nom d'une tâche tel qu'il est montré (SPEC § 421) ; le nom
+// d'origine reste la clé.
+func NomLisible(source, nom string) string {
+	if source == "pbs" {
+		return nompbs.Tache(nom)
+	}
+	return nom
 }
 
 // Etat : ce que l'interface affiche.

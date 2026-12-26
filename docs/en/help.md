@@ -775,7 +775,8 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   8 days, the group is taken as abandoned (VM deleted): no more alert.
   Weekly backups: raise the threshold in Rules.
 - PBS tasks (garbage collection, verify, prune, sync) are already on the
-  Scheduled tasks page.
+  Scheduled tasks page. “syncjob A → B”: copy between two datastores of the
+  same PBS; “server/A ↔ B”: with another PBS.
 
 <a id="bmc"></a>
 ## Collector: management cards (iDRAC, iLO, IPMI)

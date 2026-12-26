@@ -807,7 +807,8 @@ aucun exporteur (même règle que les sondes).
   supprimée) : plus d'alerte. Sauvegarde hebdomadaire : allonger le seuil
   dans Règles.
 - Les tâches de PBS (nettoyage, vérification, élagage, synchronisation)
-  sont déjà sur la page Tâches planifiées.
+  sont déjà sur la page Tâches planifiées. « syncjob A → B » : copie entre
+  deux datastores du même PBS ; « serveur/A ↔ B » : avec un autre PBS.
 
 <a id="bmc"></a>
 ## Collecteur : cartes de gestion (iDRAC, iLO, IPMI)

@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"strconv"
@@ -26,6 +27,7 @@ import (
 
 	"mirador-stack/internal/durees"
 	"mirador-stack/internal/server/gabarit"
+	"mirador-stack/internal/server/nompbs"
 )
 
 // Gravités (valeurs de l'étiquette severity, comme aujourd'hui).
@@ -291,6 +293,12 @@ func (l *limiteEcriture) Write(p []byte) (int, error) {
 func remplir(t *gabarit.Gabarit, brut string, etiquettes map[string]string, valeur float64) string {
 	if t == nil {
 		return brut // pas de texte, ou texte illisible
+	}
+	// Tâche d'un Proxmox Backup Server : nom lisible dans le texte seulement
+	// (SPEC § 421) ; l'étiquette de l'alerte ne change pas.
+	if n := etiquettes["tache"]; n != "" && etiquettes["source"] == "pbs" {
+		etiquettes = maps.Clone(etiquettes)
+		etiquettes["tache"] = nompbs.Tache(n)
 	}
 	w := &limiteEcriture{max: 2 * TailleMaxTxt}
 	if err := t.Rendre(w, donneesModele{Labels: etiquettes, Value: valeur}); err != nil {

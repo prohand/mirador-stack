@@ -148,6 +148,9 @@ func TestDescriptionTache(t *testing.T) {
 		{"pve", "vzdump 101", "Sauvegarde de la VM ou du conteneur 101"},
 		{"pbs", "garbage_collection datastore1", "Nettoyage du datastore (garbage collection) (datastore1)"},
 		{"pbs", "verificationjob", "Vérification planifiée des sauvegardes"},
+		{"pbs", `syncjob \x2d:local:next\x2doffsite::s\x2d1a2b`, "Copie entre deux datastores de ce Proxmox Backup Server (travail s-1a2b)"},
+		{"pbs", `syncjob autre:store1:next\x2doffsite::s\x2d1a2b`, "Synchronisation avec un autre Proxmox Backup Server (autre, travail s-1a2b)"},
+		{"pbs", `backup s3\x2doffsite:vm-300`, "Sauvegarde reçue par Proxmox Backup Server (s3-offsite:vm-300)"},
 		{"systemd", "sauvegarde-restic.timer", "Timer systemd : lance le service sauvegarde-restic automatiquement"},
 		{"ping", "Sauvegarde NAS", ""},
 	} {

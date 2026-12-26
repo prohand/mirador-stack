@@ -149,6 +149,14 @@ type machineManuelle struct {
 // proposeeIgnoree : sauvegarde détectée que l'utilisateur ne veut pas voir.
 type proposeeIgnoree struct{ Cle, Nom, Machine string }
 
+// Affiche : nom à montrer (SPEC § 421) ; la source est dans la clé.
+func (p proposeeIgnoree) Affiche() string {
+	if strings.HasPrefix(p.Cle, p.Machine+"|pbs|") {
+		return taches.NomLisible("pbs", p.Nom)
+	}
+	return p.Nom
+}
+
 type vueSauvegardes struct {
 	Chrono                               chronoSauv  // onglet Chronologie (SPEC § 417)
 	Desactive                            bool        // module Sauvegardes décoché (SPEC § 236.9)

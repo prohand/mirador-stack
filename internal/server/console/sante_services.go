@@ -338,7 +338,7 @@ func (c *Console) lignesReleves(ctx context.Context, m flotte.InfoMachine, v vue
 		ligneReleves(ligneSante{Icone: "graphique", Nom: "Exporteurs Prometheus", Sous: "métriques lues sur le LAN", Lien: page + "#exporteurs"}, exporteurs, "exporteurs"),
 		ligneReleves(ligneSante{Icone: "carte-mere", Nom: "Cartes de gestion", Sous: "iDRAC, iLO et autres, en lecture seule", Lien: page + "#bmc"}, cartes, "cartes"),
 		ligneReleves(ligneSante{Icone: "machines", Nom: "Hôtes VMware", Sous: "ESXi et vCenter, en lecture seule", Lien: page + "#vsphere"}, hotes, "hôtes"),
-		ligneReleves(ligneSante{Icone: "sauvegarde", Nom: "Serveurs de sauvegarde", Sous: "Veeam et Commvault, en lecture seule", Lien: page + "#sauvapi"}, sauvegardes, "serveurs")}
+		ligneReleves(ligneSante{Icone: "sauvegarde", Nom: "Serveurs Veeam et Commvault", Sous: "travaux de sauvegarde, en lecture seule", Lien: page + "#sauvapi"}, sauvegardes, "serveurs")}
 }
 
 // releveVu : une cible relevée et son état.
