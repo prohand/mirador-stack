@@ -4916,7 +4916,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   Défaut des tests, pas de mirador ; corrigé ensuite (SPEC § 392).
 - **Pas essayé en vrai** : LXC, Rocky, openSUSE, autorité de certificats interne.
 
-## Onglets en anglais et tests indépendants (SPEC § 392) **[À valider]**
+## Onglets en anglais et tests indépendants (SPEC § 392) **[Validé le 26/12]**
 
 - **Corrigés** : onglets « Rapports » et « Connexions » traduits ; tests de la flotte et de l'interface indépendants.
 - **À mettre à jour** : le serveur seulement, à la prochaine version. Rien d'urgent.

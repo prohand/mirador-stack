@@ -23656,7 +23656,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestPastilleSansAlertesMasquees`, `TestChargeConteneur`, `TestPaquetsSelonLeSysteme`,
   `TestCertificatSyslogCourt`, `TestDelais`, `TestSanteCertificatCourt`.
 
-## 392. Deux onglets en anglais, tests indépendants (demande du 26/12) **[À valider]**
+## 392. Deux onglets en anglais, tests indépendants (demande du 26/12) **[Validé le 26/12]**
 
 - **Onglets** : en anglais, « Rapports » (Messagerie) devient « Reports », et « Connexions » (Cybersécurité) « Logins ».
   Environ 520 pages de la démonstration comparées en français et en anglais : aucun autre oubli vu.
