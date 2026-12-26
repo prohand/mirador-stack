@@ -202,15 +202,24 @@ this page.
 - **Certificates issued for your domains**: Settings › Features (off). Reads the public logs through
   `api.certspotter.com`, which receives your domain names. Warns if an authority never seen before issues one.
   Not reported: a certificate from your usual authority for a name already known.
+- **Allowed authorities (CAA)**: DNS record that says who may issue a certificate. Without it, any authority can. The line
+  to add is suggested from your current certificate. If several authorities are used (subdomains included), list them all:
+  a forgotten authority will no longer be able to renew.
 
 ## Cybersecurity
 
-- **Page**: menu › Cybersecurity (administrators), in six tabs. "To handle": most serious
+- **Page**: menu › Cybersecurity (administrators), in eight tabs. "To handle": most serious
   first, with what to do; filter by topic, or arranged by machine.
 - **Age**: "for 12 d" on each item. "For more than…": already there when mirador started counting.
 - **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
 - **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
-  helper must be up to date.
+  helper must be up to date. Files set by `AuthorizedKeysFile` are read too. A machine where other keys may open
+  (program, SSH certificates, `Match`) is listed under the table.
+- **People**: attach accounts, keys and mirador account to each person. "Record their departure": everything still open,
+  the command to close it, and a serious item until it is done. mirador closes nothing itself. Silent machine or stopped
+  helper: the access stays "open, not rechecked".
+- **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A
+  finished month no longer changes; kept two years.
 - **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.
 - **Windows**: antivirus off or out of date, disk not encrypted.
 - **Docker images**: Settings › Features › "Newer Docker images" (off). Once a day mirador asks the registry whether the
@@ -290,6 +299,22 @@ this page.
 - Passwords and API key: encrypted on the server, never shown again.
 
 <a id="exporteurs"></a>
+## Databases
+
+PostgreSQL, MySQL and MariaDB: **Databases** page (in the menu once a database is monitored; otherwise `/databases`).
+
+- **Needed**: a collector on the same local network, and the database exporter (`postgres_exporter` or
+  `mysqld_exporter`). The commands and the "Keep" filter to paste are on the page, "Monitor a database".
+- **Shown**: connections in use, transactions or queries per second, slow queries, share read from memory, deadlocks,
+  size (PostgreSQL), replica delay.
+- **Alerts ready to use**: database unreachable, connections at 85%, replica stopped, replica more than 5 min late,
+  transaction forgotten for more than 30 min.
+- **"unreachable"**: the exporter answers, not the database. **"no more readings"**: the exporter or the collector no
+  longer answers.
+- **PostgreSQL replica**: if the primary stops while nothing was pending, the replica says "up to date". "Database
+  unreachable" on the primary is what warns you.
+- **Not possible**: a database on a VPS without a collector.
+
 ## Collector: Prometheus exporters
 
 Collector page › Collection tab › **Prometheus exporters** › "+ Read an

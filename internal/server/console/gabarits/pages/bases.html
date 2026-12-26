@@ -1,0 +1,46 @@
+{{define "contenu"}}{{$d := .D}}
+<div class="titre-page titre-court"><h1 title="{{t "PostgreSQL, MySQL et MariaDB, lus par le collecteur à travers leur exporteur"}}">{{t "Bases de données"}}</h1></div>
+{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
+{{if $d.Bases}}<div class="grille-apps">{{range $d.Bases}}
+<section class="carte app base{{if eq .Etat "erreur"}} panne{{else if eq .Etat "attention"}} degradee{{end}}">
+<div class="tete"><h2><a href="{{lienMachine .Machine}}">{{.Machine}}</a></h2><span class="pastille {{if ne .Etat "gris"}}{{.Etat}}{{end}}">{{t .Texte}}</span><small class="doux">{{.Moteur}}{{with .Version}} {{.}}{{end}} · {{.Job}}</small></div>
+{{range .Raisons}}<p class="cause">{{t .Texte}}{{with .Detail}} {{.}}{{end}}</p>{{end}}
+{{if and (not .Muette) .Max}}<dl class="base-faits">
+<div><dt>{{t "Connexions ouvertes"}}</dt><dd>{{printf "%.0f" .Connexions}} / {{printf "%.0f" .Max}} <span class="mini-barre {{if ge .Part 85.0}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .Part}}"></u></i></span></dd></div>
+<div><dt>{{if .Postgres}}{{t "Transactions"}}{{else}}{{t "Requêtes"}}{{end}}</dt><dd>{{decimale .Requetes}} /s</dd></div>
+{{if not .Postgres}}<div><dt>{{t "Requêtes lentes, 1 h"}}</dt><dd>{{printf "%.0f" .Lentes}}</dd></div>{{end}}
+{{if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures trouvées en mémoire, sans aller sur le disque (dernière heure)"}}">{{t "Lu en mémoire"}}</dt><dd>{{decimale .MemoirePct}} %{{if .MemoireBasse}} <small class="doux" title="{{t "La mémoire donnée à la base est peut-être trop petite (shared_buffers, innodb_buffer_pool_size)."}}">{{t "un peu bas"}}</small>{{end}}</dd></div>{{end}}
+<div><dt title="{{t "Deux transactions qui s'attendent l'une l'autre : la base en annule une"}}">{{t "Interblocages, 24 h"}}</dt><dd>{{printf "%.0f" .Verrous}}</dd></div>
+{{if .Taille}}<div><dt>{{t "Taille"}}</dt><dd>{{taille .Octets}}</dd></div>{{end}}
+{{if .Copies}}<div><dt>{{t "Copies branchées"}}</dt><dd>{{.Copies}}</dd></div>{{end}}
+{{range .Replication}}<div><dt>{{t "Copie de"}} {{with .Source}}{{.}}{{else}}{{t "la base principale"}}{{end}}</dt><dd>{{if .Arretee}}<span class="pastille erreur">{{t "arrêtée"}}</span>{{else if lt .Retard 0.0}}<span class="doux">–</span>{{else if lt .Retard 1.0}}{{t "à jour"}}{{else}}{{t "retard"}} {{duree .Duree}}{{end}}</dd></div>{{end}}
+</dl>{{end}}
+<div class="pied-app"><a href="{{.Courbes}}">{{t "Courbes"}}</a><a href="/alerts?machine={{.Machine}}">{{t "Alertes"}}</a></div>
+</section>{{end}}</div>{{end}}
+<details class="carte" id="ajouter"{{if not $d.Bases}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
+<p>{{t "mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
+{{if not $d.Collecteurs}}<p class="message attention">{{t "Il faut un collecteur sur le même réseau local. Une base sur un VPS sans collecteur n'est pas lisible pour l'instant."}}</p>{{end}}
+<div class="base-aide"><div><h3>{{t "PostgreSQL"}}</h3><ol>
+<li>{{t "Créer le compte (psql, sur le serveur principal) :"}}<pre>CREATE USER mirador CONNECTION LIMIT 5;
+GRANT pg_monitor TO mirador;
+\password mirador</pre></li>
+<li>{{t "Installer postgres_exporter (paquet prometheus-postgres-exporter sur Debian et Ubuntu) et lui donner ce compte :"}}<pre>DATA_SOURCE_URI=127.0.0.1:5432/postgres?sslmode=disable
+DATA_SOURCE_USER=mirador
+DATA_SOURCE_PASS=…</pre></li>
+<li>{{t "Laisser passer le port 9187 depuis le collecteur seulement."}}</li>
+<li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>postgres</code>{{t ", adresse"}} <code>http://192.168.1.20:9187/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderPostgres}}</pre></li></ol></div>
+<div><h3>{{t "MySQL, MariaDB"}}</h3><ol>
+<li>{{t "Créer le compte :"}}<pre>CREATE USER 'mirador'@'127.0.0.1' IDENTIFIED BY '…'
+  WITH MAX_USER_CONNECTIONS 3;
+GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'mirador'@'127.0.0.1';
+{{t "-- MariaDB 10.5 et plus, sur une copie :"}}
+GRANT SLAVE MONITOR ON *.* TO 'mirador'@'127.0.0.1';</pre></li>
+<li>{{t "Installer mysqld_exporter (paquet prometheus-mysqld-exporter) et lui donner ce compte, dans un fichier lisible par lui seul :"}}<pre>[client]
+host=127.0.0.1
+user=mirador
+password=…</pre></li>
+<li>{{t "Laisser passer le port 9104 depuis le collecteur seulement."}}</li>
+<li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>mysql</code>{{t ", adresse"}} <code>http://192.168.1.20:9104/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderMy}}</pre></li></ol></div></div>
+{{if .Admin}}{{with $d.Collecteurs}}<p>{{t "Vos collecteurs"}}{{t " : "}}{{range $i, $x := .}}{{if $i}}, {{end}}<a href="/machines/{{$x}}#exporteurs">{{$x}}</a>{{end}}</p>{{end}}{{end}}
+<p class="aide"><small>{{t "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie arrêtée ou en retard, transaction oubliée. Seuils : page Règles, groupe Bases de données."}}</small></p></details>
+{{end}}

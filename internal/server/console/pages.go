@@ -76,6 +76,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /services", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/applications", http.StatusMovedPermanently)
 	})
+	m.HandleFunc("GET "+cheminBases, c.lecture(c.pageBases)) // PostgreSQL, MySQL (SPEC § 406)
 	m.HandleFunc("GET /items", c.lecture(c.pageElements))
 	m.HandleFunc("GET /probes/{nom}", c.lecture(c.ficheSonde))
 	m.HandleFunc("GET /applications/{nom}", c.lecture(c.ficheService))
@@ -2375,7 +2376,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Silences et maintenances", "Page", "/mute"}, {"Envois", "Page", "/deliveries"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/blocked-flows"},
 		{"Bande passante", "Page", "/bandwidth"},
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
-		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
+		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Bases de données", "Page", cheminBases}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
 		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Messagerie", "Page", cheminMail}, {"Santé de mirador", "Page", "/mirador-health"},
 	}

@@ -204,15 +204,24 @@ section de cette page.
 - **Certificats créés pour vos domaines** : Réglages › Fonctions (décoché). Lit les journaux publics par
   `api.certspotter.com`, qui reçoit le nom de vos domaines. Prévient si une autorité jamais vue en crée un.
   Pas signalé : un certificat de votre autorité habituelle pour un nom déjà connu.
+- **Autorités permises (CAA)** : enregistrement DNS qui dit qui a le droit de créer un certificat. Sans lui, toutes les
+  autorités peuvent. La ligne à ajouter est proposée d'après votre certificat actuel. Si plusieurs autorités servent
+  (sous-domaines compris), les mettre toutes : une autorité oubliée ne pourra plus renouveler.
 
 ## Cybersécurité
 
-- **Page** : menu › Cybersécurité (administrateurs), en six onglets. « À traiter » : le plus
+- **Page** : menu › Cybersécurité (administrateurs), en huit onglets. « À traiter » : le plus
   grave d'abord, avec quoi faire ; filtre par sujet, ou rangé par machine.
 - **Âge** : « depuis 12 j » sur chaque point. « Depuis plus de… » : déjà là quand mirador a commencé à compter.
 - **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
 - **Clés SSH** (onglet Accès) : quelle clé ouvre quelles machines. Lui donner un nom pour la reconnaître. Il faut
-  l'agent et son assistant root à jour.
+  l'agent et son assistant root à jour. Les fichiers choisis par `AuthorizedKeysFile` sont lus aussi. Une machine où
+  d'autres clés peuvent ouvrir (programme, certificats SSH, `Match`) est dite sous le tableau.
+- **Personnes** : rattacher à chacun ses comptes, ses clés et son compte de mirador. « Noter son départ » : tout ce qui
+  reste ouvert, la commande pour fermer, et un point grave jusqu'à ce que ce soit fait. mirador ne ferme rien lui-même.
+  Machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ».
+- **Rapport du mois** : points réglés, apparus, ouverts depuis plus de 30 jours, chiffres du mois. Bouton « Imprimer »
+  (ou PDF). Un mois fini ne change plus ; gardé deux ans.
 - **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.
 - **Windows** : antivirus arrêté ou pas à jour, disque pas chiffré.
 - **Images Docker** : Réglages › Fonctions › « Images Docker plus récentes » (décoché). mirador demande au registre, une
@@ -296,6 +305,21 @@ section de cette page.
 - Mots de passe et clé API : chiffrés sur le serveur, jamais réaffichés.
 
 <a id="exporteurs"></a>
+## Bases de données
+
+PostgreSQL, MySQL et MariaDB : page **Bases de données** (menu, dès qu'une base est suivie ; sinon `/databases`).
+
+- **Il faut** : un collecteur sur le même réseau local, et l'exporteur de la base (`postgres_exporter` ou
+  `mysqld_exporter`). Les commandes et le filtre « Garder » à coller sont sur la page, « Suivre une base ».
+- **Montré** : connexions prises, transactions ou requêtes par seconde, requêtes lentes, part lue en mémoire,
+  interblocages, taille (PostgreSQL), retard des copies.
+- **Alertes prêtes** : base injoignable, connexions à 85 %, copie arrêtée, copie en retard de plus de 5 min, transaction
+  oubliée depuis plus de 30 min.
+- **« injoignable »** : l'exporteur répond, pas la base. **« plus de relevé »** : l'exporteur ou le collecteur ne répond plus.
+- **Copie PostgreSQL** : si la base principale s'arrête alors que rien n'était en attente, la copie se dit « à jour ».
+  C'est « base injoignable » qui prévient, sur la principale.
+- **Pas possible** : une base sur un VPS sans collecteur.
+
 ## Collecteur : exporteurs Prometheus
 
 Page du collecteur › onglet Collecte › **Exporteurs Prometheus** › « + Lire

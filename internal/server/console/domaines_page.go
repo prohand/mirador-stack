@@ -56,6 +56,7 @@ type donneesDomaines struct {
 	CertErreur  string
 	CertLe      int64 // dernière lecture finie
 	CertAttente int   // domaines pas encore lus
+	CAA         []ligneCAA
 	Incomplet   bool
 	Urgent      int // domaines qui expirent dans moins de 30 jours
 }
@@ -106,6 +107,7 @@ func (c *Console) pageDomaines(q *req) {
 	if d.CertActifs {
 		c.certificatsPublics(ctx, q.l, &d)
 	}
+	d.CAA = c.autoritesPermises(ctx, d.Mails.Domaines, d.CertActifs)
 	d.Incomplet = lectures.ratee.Load()
 	c.rendre(q, "domaines", "Domaines", "domaines", d)
 }
@@ -203,4 +205,91 @@ func (c *Console) certificatsPublics(ctx context.Context, lg i18n.Langue, d *don
 		return cmp.Or(cmp.Compare(b.Vu, a.Vu), cmp.Compare(a.Domaine, b.Domaine), cmp.Compare(b.ID, a.ID))
 	})
 	d.Certs = d.Certs[:min(len(d.Certs), 50)]
+}
+
+// --- Autorités permises (CAA, SPEC § 403) ------------------------------------------
+
+type ligneCAA struct {
+	Domaine  string
+	Connu    bool
+	Point    dnspublic.Point
+	Permises []string
+	Limite   bool
+	Oubliees []string // vues sur un certificat, pas permises par le CAA
+	Lignes   []string // à écrire dans le DNS
+}
+
+// autoritesCAA : nom vu sur un certificat → nom à écrire dans le CAA. Une
+// autorité absente d'ici n'est pas proposée : mieux vaut rien qu'une ligne
+// fausse, qui bloquerait le prochain renouvellement.
+var autoritesCAA = []struct{ vue, caa string }{
+	{"let's encrypt", "letsencrypt.org"}, {"zerossl", "sectigo.com"}, {"sectigo", "sectigo.com"}, {"google trust", "pki.goog"},
+	{"digicert", "digicert.com"}, {"globalsign", "globalsign.com"}, {"ssl.com", "ssl.com"}, {"buypass", "buypass.com"},
+	{"amazon", "amazon.com"}, {"actalis", "actalis.it"}, {"certum", "certum.pl"}, {"certigna", "certigna.fr"}, {"harica", "harica.gr"},
+}
+
+func nomCAA(autorite string) string {
+	a := strings.ToLower(autorite)
+	for _, x := range autoritesCAA {
+		if strings.Contains(a, x.vue) {
+			return x.caa
+		}
+	}
+	return ""
+}
+
+// autoritesPermises : une ligne par domaine principal (ses sous-domaines
+// héritent), et par sous-domaine qui a le sien.
+func (c *Console) autoritesPermises(ctx context.Context, ds []domaineMail, certificats bool) (out []ligneCAA) {
+	var vues map[string]transparence.Domaine
+	if certificats {
+		var err error
+		vues, err = transparence.Lire(ctx, c.db)
+		c.lectureRatee(ctx, "certificats publics", err)
+	}
+	principaux := map[string]dnspublic.Point{}
+	for _, d := range ds {
+		if d.Connu {
+			principaux[d.Nom] = d.CAA
+		}
+	}
+	for _, d := range ds {
+		p := domaines.Principal(d.Nom)
+		if x, ok := principaux[p]; ok && d.Nom != p && x.Detail == d.CAA.Detail && x.Etat == d.CAA.Etat {
+			continue
+		}
+		l := ligneCAA{Domaine: d.Nom, Connu: d.Connu && d.CAA.Texte != "", Point: d.CAA}
+		l.Permises, l.Limite = d.Autorites()
+		for _, a := range vues[p].Autorites {
+			nom := nomCAA(a)
+			switch {
+			case nom == "":
+			case l.Limite && !slices.Contains(l.Permises, nom) && !slices.Contains(l.Oubliees, a):
+				l.Oubliees = append(l.Oubliees, a)
+			case !l.Limite:
+				if x := d.Nom + `. CAA 0 issue "` + nom + `"`; !slices.Contains(l.Lignes, x) {
+					l.Lignes = append(l.Lignes, x)
+				}
+			}
+		}
+		slices.Sort(l.Lignes)
+		out = append(out, l)
+	}
+	return out
+}
+
+// caaCyber : domaines où n'importe quelle autorité peut créer un certificat.
+func (c *Console) caaCyber(ctx context.Context) groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Domaines sans CAA",
+		Aide: "Toutes les autorités du monde peuvent créer un certificat pour ce domaine. Une ligne CAA dans le DNS n'en permet que quelques-unes. Facultatif. Mettre la vôtre, sinon le prochain renouvellement sera refusé."}
+	ds := c.lireDNSPublic(ctx).Domaines
+	for d, x := range ds {
+		p := domaines.Principal(d)
+		if _, ok := ds[p]; ok && p != d || x.CAA.Vu == 0 || x.CAA.Etat == dnspublic.OK {
+			continue // dit une fois, sur le domaine principal
+		}
+		g.Lignes = append(g.Lignes, ligneCyber{Objet: d, Texte: map[bool]string{true: "ligne CAA sans « issue » : ne limite rien"}[x.CAA.Etat == dnspublic.Attention],
+			Cle: coupeCle("caa|" + d), Lien: cheminDomaines + "#caa", Voir: "Voir le domaine"})
+	}
+	return g
 }

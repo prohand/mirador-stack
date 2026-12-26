@@ -4937,6 +4937,21 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Essayé en vrai** : lecture des registres publics Docker Hub, ghcr.io, quay.io, lscr.io, gcr.io, GitLab et Microsoft.
 - **Pas essayé en vrai** : un vrai Windows, vos domaines, vos registres.
 
+## Personnes, rapport du mois, bases de données, CAA, clés ailleurs (SPEC § 402 à 407) **[À valider]**
+
+- **Fait** : clés SSH rangées ailleurs ; autorités permises (CAA) dans Domaines ; onglet « Personnes » et départs ;
+  onglet « Rapport du mois » à imprimer ; page « Bases de données » (PostgreSQL, MySQL, MariaDB) ; titre du téléphone.
+- **À mettre à jour** : le serveur, puis les agents avec leur assistant root (clés ailleurs, Personnes).
+- **À faire pour suivre une base** : installer son exporteur ; tout est écrit sur la page (`/databases`).
+- **Mesures serveur**, 100 machines, 1 000 comptes, 50 personnes : onglet Personnes 21 ms et 10 Mio passagers ; départs
+  9 ms toutes les 10 min ; rapport 0,1 ms par heure ; 100 bases 1,3 ms. Programme 47,2 → 47,5 Mo.
+- **Mesures agent** : relevé de sécurité complet 0,8 ms toutes les 15 min, 390 Ko passagers ; programme 10,23 → 10,25 Mo.
+  Collecteur inchangé. Objectifs tenus.
+- **Contrôles** : tests complets, accès concurrents, données au hasard (clés, CAA), gosec sur les paquets touchés ;
+  8 apparences de jour et de nuit, 390 à 1400 px, impression, clavier, anglais. Agent compilé pour Windows, FreeBSD et ARM.
+- **Essayé en vrai** : exporteurs sur PostgreSQL 16 et MariaDB 10.11 de test, avec copie arrêtée et base coupée.
+- **Pas essayé en vrai** : vos machines, vos domaines, MySQL d'Oracle, un vrai téléphone.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -29,36 +29,88 @@ type CleSSH struct {
 
 const maxClesSSH = 200 // par machine
 
-// clesAutorisees : clés de tous les comptes locaux, sans doublon.
-func clesAutorisees(racine string) (out []CleSSH) {
-	comptes := comptesParDossier(racine)
-	for _, p := range personnels(racine) {
-		for _, f := range []string{"authorized_keys", "authorized_keys2"} {
-			for _, l := range strings.Split(string(lireSensible(racine, p+"/.ssh/"+f, true)), "\n") {
-				k, ok := lireCleAutorisee(l)
-				if !ok {
-					continue
-				}
-				k.Compte = comptes[p]
-				if len(out) >= maxClesSSH {
-					return out
-				}
-				if !slices.Contains(out, k) {
-					out = append(out, k)
-				}
+// fichierCles : un fichier de clés et le compte qu'il ouvre.
+type fichierCles struct{ chemin, compte string }
+
+// TousLesComptes : un même fichier de clés pour tout le monde (chemin fixe
+// dans AuthorizedKeysFile).
+const TousLesComptes = "*"
+
+const maxFichiersCles = 500
+
+// fichiersCles : où sshd lit les clés de chaque compte (SPEC § 402). Motifs de
+// sshd_config : %h dossier personnel, %u compte, %U son numéro, %% ; un chemin
+// relatif part du dossier personnel. reseau : des dossiers personnels sur un
+// montage réseau sont laissés de côté.
+func fichiersCles(racine string, motifs []string) (out []fichierCles, reseau bool) {
+	vus := map[string]bool{}
+	ajouter := func(chemin, compte string) {
+		if chemin = filepath.Clean(chemin); !vus[chemin] && len(chemin) <= 300 && len(out) < maxFichiersCles {
+			vus[chemin] = true
+			out = append(out, fichierCles{chemin, compte})
+		}
+	}
+	montes := montagesReseau(racine)
+	passwd := strings.Split(string(lireSensible(racine, "/etc/passwd", false)), "\n")
+	for _, m := range motifs {
+		if filepath.IsAbs(m) && !strings.Contains(strings.ReplaceAll(m, "%%", ""), "%") {
+			if m = strings.ReplaceAll(m, "%%", "%"); surReseau(m, montes) {
+				reseau = true
+			} else {
+				ajouter(m, TousLesComptes)
 			}
 		}
 	}
-	return out
+	dossiers := 0
+	for _, l := range passwd {
+		c := strings.Split(l, ":")
+		if len(c) < 7 || c[0] == "" || strings.Contains(c[0], "/") {
+			continue
+		}
+		maison := filepath.Clean(c[5])
+		avecMaison := filepath.IsAbs(maison) && maison != "/" && len(maison) <= 200
+		if avecMaison {
+			if dossiers++; dossiers > maxPersonnels {
+				avecMaison = false
+			}
+		}
+		for _, m := range motifs {
+			if filepath.IsAbs(m) && !strings.Contains(strings.ReplaceAll(m, "%%", ""), "%") {
+				continue // fait plus haut
+			}
+			if !filepath.IsAbs(m) && !strings.HasPrefix(m, "%h") {
+				m = "%h/" + m
+			}
+			if strings.Contains(strings.ReplaceAll(m, "%%", ""), "%h") && !avecMaison {
+				continue
+			}
+			f := strings.NewReplacer("%%", "%", "%h", maison, "%u", c[0], "%U", c[2]).Replace(m)
+			switch {
+			case !filepath.IsAbs(f):
+			case surReseau(filepath.Clean(f), montes):
+				reseau = true
+			default:
+				ajouter(f, c[0])
+			}
+		}
+	}
+	return out, reseau
 }
 
-// comptesParDossier : premier compte de chaque dossier personnel.
-func comptesParDossier(racine string) map[string]string {
-	out := map[string]string{}
-	for _, l := range strings.Split(string(lireSensible(racine, "/etc/passwd", false)), "\n") {
-		if c := strings.Split(l, ":"); len(c) >= 7 {
-			if d := filepath.Clean(c[5]); out[d] == "" {
-				out[d] = c[0]
+// clesAutorisees : clés de tous les comptes locaux, sans doublon.
+func clesAutorisees(racine string, fichiers []fichierCles) (out []CleSSH) {
+	for _, f := range fichiers {
+		for _, l := range strings.Split(string(lireSensible(racine, f.chemin, true)), "\n") {
+			k, ok := lireCleAutorisee(l)
+			if !ok {
+				continue
+			}
+			k.Compte = f.compte
+			if len(out) >= maxClesSSH {
+				return out
+			}
+			if !slices.Contains(out, k) {
+				out = append(out, k)
 			}
 		}
 	}

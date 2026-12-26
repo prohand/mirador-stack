@@ -126,7 +126,9 @@ type donneesCyber struct {
 	Chrono      donneesChrono
 	Internet    vueInternet
 	Mails       vueMails // listes noires du mail
-	Incomplet   bool     // une lecture a échoué : la page le dit
+	Personnes   vuePersonnes
+	Rapport     vueRapport
+	Incomplet   bool // une lecture a échoué : la page le dit
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -264,6 +266,8 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter("conteneurs", droits, bases, ouverts)
 	ajouter("reseau", c.portsInternetCyber(ctx)...)
 	ajouter("domaines", c.domainesCyber(ctx, t)...)
+	ajouter("domaines", c.caaCyber(ctx))
+	ajouter("acces", c.partisCyber(ctx, t))
 	ajouter("acces", c.sudoCyber(ctx, t)...)
 	ajouter("windows", c.windowsCyber(ctx, t)...)
 	ajouter("majs", c.supportCyber(ctx, t)...)
@@ -282,7 +286,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 
 type ongletCyber struct{ Cle, Nom string }
 
-var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"connexions", "Accès"}, {"adresses", "Attaques"}, {"internet", "Vu d'Internet"}, {"chronologie", "Chronologie"}}
+var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"connexions", "Accès"}, {"personnes", "Personnes"}, {"adresses", "Attaques"}, {"internet", "Vu d'Internet"}, {"chronologie", "Chronologie"}, {"rapport", "Rapport du mois"}}
 
 func (c *Console) pageCyber(q *req) {
 	// Une lecture ratée est dite dans la page : une partie vide faute de
@@ -327,6 +331,10 @@ func (c *Console) pageCyber(q *req) {
 		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
 			c.lectureRatee(ctx, "cybersécurité : connexions ratées", err)
 		}
+	case "personnes":
+		d.Personnes = c.vuePersonnes(ctx, q.r.URL.Query().Get("personne"), t)
+	case "rapport":
+		d.Rapport = c.vueRapport(ctx, q.l, q.r.URL.Query().Get("mois"), t)
 	case "internet":
 		d.Internet, d.Mails = c.vueInternet(q), c.vueMails(ctx)
 	case "chronologie":
@@ -564,6 +572,9 @@ func (c *Console) postCyber(q *req) {
 		return
 	} else if a == "cle" {
 		c.postNomCle(q)
+		return
+	} else if strings.HasPrefix(a, "personne-") {
+		c.postPersonne(q, strings.TrimPrefix(a, "personne-"))
 		return
 	}
 	cle := f.texte("cle")

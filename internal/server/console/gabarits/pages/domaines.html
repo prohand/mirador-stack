@@ -32,12 +32,19 @@
 {{with $d.CertErreur}}<p class="texte-attention">{{.}}</p>{{end}}
 <p class="aide"><small>{{t "La première lecture apprend ce qui existe déjà ; ensuite, seul ce qui est nouveau est montré, pendant 30 jours. Un certificat créé par votre autorité habituelle, pour un nom déjà connu, n'est pas signalé."}}{{with $d.CertLe}} {{t "Lu"}} {{quandS .}}.{{end}}</small></p>{{end}}</section>{{end}}
 
+{{if $d.CAA}}<section class="carte" id="caa"><h2>{{t "Autorités permises (CAA)"}}</h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Domaine"}}</th><th>{{t "Peuvent créer un certificat"}}</th><th>{{t "À faire"}}</th></tr></thead><tbody>
+{{range $d.CAA}}<tr><td><b>{{.Domaine}}</b></td><td>{{if not .Connu}}<span class="doux">{{t "vérification en attente"}}</span>{{else if .Limite}}<span class="pastille ok">{{t "limité"}}</span> {{if .Permises}}<small>{{joindre .Permises}}</small>{{else}}<small>{{t .Point.Texte}}</small>{{end}}{{else if eq .Point.Etat "attention"}}<span class="pastille attention">{{t "à revoir"}}</span> <small>{{t .Point.Texte}}</small>{{else}}<small class="doux">{{t .Point.Texte}}</small>{{end}}</td>
+<td class="cyber-chemin{{if not (or .Lignes .Oubliees)}} cyber-rien{{end}}">{{if .Lignes}}{{range .Lignes}}<code>{{.}}</code><br>{{end}}{{else if .Oubliees}}<small>{{t "Vue sur un certificat, mais pas permise :"}} {{joindre .Oubliees}}. {{t "Encore utilisée ? L'ajouter, sinon son renouvellement sera refusé."}}</small>{{else}}<span class="doux">–</span>{{end}}</td></tr>
+{{end}}</tbody></table></div>
+<p class="aide"><small>{{t "Une ligne CAA dans le DNS dit quelles autorités ont le droit de créer un certificat pour ce domaine et ses sous-domaines. Facultatif. Ligne proposée : d'après les autorités déjà vues dans les journaux publics ; vérifier qu'il n'en manque aucune avant de l'écrire. Exemple : « example.org. CAA 0 issue \"letsencrypt.org\" »."}}</small></p></section>{{end}}
+
 {{if $m.Domaines}}<section class="carte" id="livraison"><h2>{{t "Chiffrement à l'arrivée"}}</h2><div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Domaine"}}</th><th>{{t "MTA-STS"}}</th><th>{{t "TLS-RPT"}}</th><th>{{t "DANE"}}</th><th>{{t "DNSSEC"}}</th></tr></thead><tbody>
 {{range $m.Domaines}}<tr><td><b>{{.Nom}}</b></td>{{if .Connu}}{{range .Livraison}}<td>{{template "point-dns" .}}</td>{{end}}{{else}}<td colspan="4"><span class="doux">{{t "vérification en attente"}}</span></td>{{end}}</tr>
 {{end}}</tbody></table></div><details><summary>{{t "À quoi ça sert"}}</summary><ul class="aide"><li><b>{{t "MTA-STS"}}</b>{{t " : "}}{{t "oblige les autres serveurs à chiffrer les mails qu'ils vous envoient. Facultatif."}}</li><li><b>{{t "TLS-RPT"}}</b>{{t " : "}}{{t "ils vous préviennent si le chiffrement échoue."}}</li><li><b>{{t "DANE"}}</b>{{t " : "}}{{t "votre certificat est écrit dans le DNS ; demande DNSSEC."}}</li><li><b>{{t "DNSSEC"}}</b>{{t " : "}}{{t "signe les réponses du DNS. S'active chez le bureau d'enregistrement."}}</li></ul></details></section>{{end}}
 
 {{if .Admin}}<section class="carte" id="domaines-suivis"><h2>{{t "Domaines à surveiller"}}</h2>
-<p>{{t "Leur DNS est lu une fois par jour : serveurs, SPF, DKIM, DMARC, DNSSEC. Une alerte part si les serveurs DNS changent."}}</p>
+<p>{{t "Leur DNS est lu une fois par jour : serveurs, SPF, DKIM, DMARC, DNSSEC, CAA. Une alerte part si les serveurs DNS changent."}}</p>
 <form method="post" action="/domains">{{template "csrf" $.CSRF}}
 <label for="net-domaines">{{t "Vos domaines, un par ligne"}}</label><textarea id="net-domaines" name="domaines" rows="4" maxlength="4000" spellcheck="false" autocomplete="off">{{with index $.Saisie "domaines"}}{{.}}{{else}}{{$m.Texte}}{{end}}</textarea>
 {{if $m.DuServeur}}<p class="aide"><small>{{t "Ceux de vos serveurs de messagerie sont vérifiés d'office."}}</small></p>{{end}}

@@ -49,6 +49,8 @@ var entreesMenu = []entreeMenu{
 	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Sous: true},
 	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Sous: true},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Sous: true},
+	// Bases de données (SPEC § 406) : seulement si mirador en suit une.
+	{Cle: "bases", Href: cheminBases, Icone: "base", Libelle: "Bases de données", Court: "Bases", Option: "bases", Sous: true},
 	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes", Option: "sauvegardes"},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
@@ -399,6 +401,8 @@ func (p *Page) optionActive(option string) bool {
 		return p.Ipam
 	case "mail":
 		return p.Mail
+	case "bases":
+		return p.Bases
 	case "docker", "bande_passante", "schema", "trafic_web", "sauvegardes": // modules masquables (SPEC § 167, § 214, § 219, § 236.9)
 		return !p.Caches[option]
 	}

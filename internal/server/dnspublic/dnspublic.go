@@ -5,7 +5,8 @@
 //   - si vos domaines sont protégés contre les faux mails : SPF, DKIM et
 //     DMARC (§ 373), et si leur livraison l'est (§ 378) ;
 //   - quels serveurs DNS répondent pour eux : s'ils changent sans vous, le
-//     domaine est peut-être volé (§ 394).
+//     domaine est peut-être volé (§ 394), et quelles autorités ont le droit
+//     de créer un certificat (CAA, § 403).
 //
 // Seules les adresses et les domaines écrits par un administrateur (ou
 // déclarés sur son serveur de messagerie) sont demandés. Lecture seule.
@@ -72,7 +73,7 @@ type Resultats struct {
 	Edition int `json:"edition,omitempty"`
 }
 
-const edition = 3
+const edition = 4
 
 // Suivi : la boucle.
 type Suivi struct {

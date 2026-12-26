@@ -212,6 +212,7 @@ type vueCles struct {
 	Cles     []cleSSH
 	Total    int
 	Machines int // machines dont les clés sont lues
+	Ailleurs []clesAilleurs
 }
 
 func cleFaible(genre string, taille int) bool {
@@ -278,7 +279,36 @@ func (c *Console) vueClesSSH(ctx context.Context, t time.Time) (v vueCles) {
 	})
 	v.Total, v.Machines = len(v.Cles), len(machines)
 	v.Cles = v.Cles[:min(len(v.Cles), maxClesMontrees)]
+	v.Ailleurs = c.clesAilleurs(ctx, t)
 	return v
+}
+
+// clesAilleurs : machine où d'autres clés peuvent ouvrir sans être vues
+// (SPEC § 402).
+type clesAilleurs struct {
+	Machine  string
+	Pourquoi []string
+}
+
+var motifsAilleurs = map[string]string{
+	"commande": "un programme donne les clés (AuthorizedKeysCommand)", "certificats": "certificats SSH acceptés (TrustedUserCAKeys)",
+	"match": "réglage à part pour certains comptes (Match)", "reseau": "dossiers personnels sur le réseau", "motif": "plus de cinq fichiers de clés",
+}
+
+func (c *Console) clesAilleurs(ctx context.Context, t time.Time) (out []clesAilleurs) {
+	par := map[string][]string{}
+	for _, e := range c.lireCyber(ctx, "clés SSH", `max by (instance, motif) (last_over_time(mirador_cles_ssh_ailleurs[1h]))`, t) {
+		m, texte := e.Etiquettes.Get("instance"), motifsAilleurs[e.Etiquettes.Get("motif")]
+		if m != "" && texte != "" && c.anciensNoms()[m] == "" {
+			par[m] = append(par[m], texte)
+		}
+	}
+	for m, l := range par {
+		slices.Sort(l)
+		out = append(out, clesAilleurs{m, l})
+	}
+	slices.SortFunc(out, func(a, b clesAilleurs) int { return comparerNaturel(a.Machine, b.Machine) })
+	return out
 }
 
 var reEmpreinteSSH = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)

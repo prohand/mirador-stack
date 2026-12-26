@@ -26,8 +26,9 @@ const (
 	regleApres      = 90 * time.Minute // pas vu depuis : réglé
 	ecrirePoint     = 30 * time.Minute // point inchangé : récrit au plus à ce rythme
 	rechute         = 24 * time.Hour   // revenu avant : le même point, son âge continue
-	gardeRegles     = 30 * unJour
-	maxReglesCyber  = 50 // montrés
+	gardeRegles     = 30 * unJour      // montrés
+	oublierRegles   = 45 * unJour      // gardés : le rapport d'un mois est fait au début du suivant (SPEC § 405)
+	maxReglesCyber  = 50               // montrés
 	clePointsDepuis = "cyber.points_depuis"
 )
 
@@ -95,6 +96,9 @@ func (c *Console) tourPointsCyber(ctx context.Context, t time.Time) {
 	c.pointsCyber.le = t
 	if err := c.suivrePoints(ctx, t); err != nil && ctx.Err() == nil {
 		c.journal.Warn("cybersécurité : âge des points", "erreur", err)
+	}
+	if err := c.figerRapport(ctx, t); err != nil && ctx.Err() == nil {
+		c.journal.Warn("cybersécurité : rapport du mois", "erreur", err)
 	}
 }
 
@@ -182,7 +186,7 @@ func (c *Console) suivrePoints(ctx context.Context, t time.Time) error {
 		case vus[id] != nil:
 			continue
 		case x.RegleLe > 0:
-			retirer = t.Unix()-x.RegleLe > int64(gardeRegles.Seconds())
+			retirer = t.Unix()-x.RegleLe > int64(oublierRegles.Seconds())
 		case eteints[genre]:
 			retirer = true
 		case !jugeable || t.Unix()-x.Derniere < int64(regleApres.Seconds()) || x.Machine != "" && muettes[x.Machine]:

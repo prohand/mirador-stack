@@ -36,6 +36,8 @@ import (
 //	mirador_compte_admin_connexion_timestamp_seconds{compte} (SPEC § 371 ;
 //	0 : jamais connecté, -1 : le système ne le garde pas)
 //	mirador_cle_ssh_info{compte,genre,taille,empreinte} (SPEC § 398)
+//	mirador_cles_ssh_motif_lu, mirador_cles_ssh_ailleurs{motif} (SPEC § 402)
+//	mirador_compte_local_info{compte,etat} (SPEC § 404)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -165,6 +167,15 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 		for _, k := range s.ClesSSH {
 			b.Add("mirador_cle_ssh_info", 1, metrics.L("compte", k.Compte), metrics.L("genre", k.Genre),
 				metrics.L("taille", strconv.Itoa(k.Taille)), metrics.L("empreinte", k.Empreinte))
+		}
+		if s.MotifLu {
+			b.Add("mirador_cles_ssh_motif_lu", 1)
+		}
+		for _, x := range s.ClesAilleurs {
+			b.Add("mirador_cles_ssh_ailleurs", 1, metrics.L("motif", x))
+		}
+		for _, x := range s.Comptes {
+			b.Add("mirador_compte_local_info", 1, metrics.L("compte", x.Nom), metrics.L("etat", map[bool]string{false: "ouvert", true: "bloque"}[x.Bloque]))
 		}
 		if len(s.SSHD) > 0 {
 			b.Add("mirador_sshd_info", 1, metrics.L("root", s.SSHD["root"]), metrics.L("mot_de_passe", s.SSHD["mot_de_passe"]),

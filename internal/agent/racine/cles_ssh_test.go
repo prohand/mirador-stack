@@ -10,6 +10,8 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,6 +49,70 @@ func TestClesAutorisees(t *testing.T) {
 		if s.ClesSSH[i] != k {
 			t.Errorf("clé %d : %+v, attendu %+v", i, s.ClesSSH[i], k)
 		}
+	}
+}
+
+// AuthorizedKeysFile (SPEC § 402) : mêmes motifs que sshd.
+func TestClesAilleurs(t *testing.T) {
+	const cle = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA x\n"
+	const passwd = "root:x:0:0:root:/root:/bin/bash\nalice:x:1000:1000::/home/alice:/bin/bash\nbob:x:1001:1001::/home/bob:/bin/bash\nsvc:x:1002:1002::/nonexistent:/bin/bash\nnfs:x:1003:1003::/partage/nfs:/bin/bash\n"
+	for _, x := range []struct {
+		conf, comptes, ailleurs string
+	}{
+		{"", "root", ""},
+		{"AuthorizedKeysFile none\n", "", ""},
+		{"AuthorizedKeysFile /etc/ssh/cles/%u .ssh/authorized_keys\n", "root alice svc", ""},
+		{"AuthorizedKeysFile %h/.cles/liste\n", "bob", ""},
+		{"AuthorizedKeysFile \"/etc/ssh/cles/%U\"\n", "alice", ""},
+		{"AuthorizedKeysFile /etc/ssh/commun\nAuthorizedKeysFile .ssh/authorized_keys\n", "*", ""},
+		{"AuthorizedKeysFile /etc/ssh/%%u\n", "*", ""},
+		{"AuthorizedKeysCommand /usr/bin/cles %u\nAuthorizedKeysCommandUser x\nTrustedUserCAKeys none\n", "root", "commande"},
+		{"TrustedUserCAKeys /etc/ssh/ca.pub\nMatch User bob\n AuthorizedKeysFile /tmp/x\n PasswordAuthentication no\n", "root", "certificats match"},
+		{"Include inclus.conf\nAuthorizedKeysFile .ssh/authorized_keys\n", "bob", ""},
+		{"AuthorizedKeysFile a b c d e f\n", "", "motif"},
+	} {
+		r := t.TempDir()
+		poser(t, r, map[string]string{"/etc/passwd": passwd, "/etc/ssh/sshd_config": x.conf, "/etc/ssh/inclus.conf": "AuthorizedKeysFile .cles/liste\n",
+			"/root/.ssh/authorized_keys": cle, "/etc/ssh/cles/alice": cle, "/etc/ssh/cles/svc": cle, "/etc/ssh/cles/1000": cle,
+			"/home/bob/.cles/liste": cle, "/etc/ssh/commun": cle, "/etc/ssh/%u": cle})
+		s := lireSecurite(r)
+		var l []string
+		for _, k := range s.ClesSSH {
+			l = append(l, k.Compte)
+		}
+		if got := strings.Join(l, " "); got != x.comptes {
+			t.Errorf("%q : comptes %q, attendu %q", x.conf, got, x.comptes)
+		}
+		if got := strings.Join(s.ClesAilleurs, " "); got != x.ailleurs {
+			t.Errorf("%q : ailleurs %q, attendu %q", x.conf, got, x.ailleurs)
+		}
+		if !s.MotifLu {
+			t.Error("motif pas lu")
+		}
+		// Les fichiers réglés sont suivis comme les autres.
+		if n := len(s.Fichiers); strings.Contains(x.conf, "commun") && s.Fichiers[n-1].Chemin != "/etc/ssh/commun" {
+			t.Errorf("fichiers : %+v", s.Fichiers)
+		}
+	}
+	// Lien vers un secret, et dossiers personnels sur un montage réseau.
+	r := t.TempDir()
+	poser(t, r, map[string]string{"/etc/passwd": passwd, "/etc/ssh/sshd_config": "AuthorizedKeysFile /etc/ssh/cles/%u .cles/liste\n",
+		"/proc/self/mounts": "srv:/x /partage nfs4 rw 0 0\n", "/partage/nfs/.cles/liste": cle, "/secret": cle, "/home/alice/.cles/x": ""})
+	if err := os.Symlink(r+"/secret", r+"/home/alice/.cles/liste"); err != nil {
+		t.Fatal(err)
+	}
+	if s := lireSecurite(r); len(s.ClesSSH) != 0 || len(s.Fichiers) != 1 || !slices.Equal(s.ClesAilleurs, []string{"reseau"}) {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestComptesLocaux(t *testing.T) {
+	r := t.TempDir()
+	poser(t, r, map[string]string{
+		"/etc/passwd": "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1::/:/usr/sbin/nologin\nrobot:x:999:999::/x:/bin/bash\nlea:x:1000:1000::/home/lea:/bin/bash\nzoe:x:1001:1001::/home/zoe:/bin/zsh\nftp:x:1002:1002::/x:/bin/false\nnobody:x:65534:65534::/:/bin/sh\nmal\n",
+		"/etc/shadow": "lea:*:19000:0:99999:7:::\nzoe:!:19000:0:99999:7::1:\n"})
+	if l := comptesLocaux(r); !slices.Equal(l, []CompteLocal{{"root", false}, {"lea", false}, {"zoe", true}}) {
+		t.Errorf("%+v", l)
 	}
 }
 

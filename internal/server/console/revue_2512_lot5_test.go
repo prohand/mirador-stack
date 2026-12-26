@@ -110,7 +110,7 @@ func TestRevue2512RenommerPage(t *testing.T) {
 // renommage) ou sans. Un nouveau genre oublié fait échouer ce test.
 func TestRevue2512GenresCyber(t *testing.T) {
 	sans := []string{"ct*", "sudo*", "oubli*", "tls", "hsts", "listee", "mail", "mail!", "mailvol", "net",
-		"ns", "certif", "sauv-vm", "sauv-une", "sauv-rien", "faille"} // les trois derniers : clés de suivi, sans machine
+		"ns", "certif", "sauv-vm", "sauv-une", "sauv-rien", "faille", "caa", "parti-mirador"} // sauv-… : clés de suivi, sans machine
 	fichiers, _ := filepath.Glob("cyber*.go")
 	re, vus := regexp.MustCompile(`"([a-z][a-z!*-]*)\|"`), 0
 	for _, f := range fichiers {

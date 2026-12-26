@@ -803,6 +803,64 @@ func TestDemoInterface(t *testing.T) {
 		{"vps-web", "admin", "rsa", "4096", "Zq8t"}, {"pve1", "root", "rsa", "1024", "p0Lm"}, {"vm-docker", "sauvegarde", "ecdsa", "256", "W7xa"}} {
 		ajout(x[0], "mirador_cle_ssh_info", "compte", x[1], "genre", x[2], "taille", x[3], "empreinte", emp(x[4]))
 	}
+	// Personnes et leurs accès (SPEC § 402 et 404) : vps-api n'a pas encore l'assistant à jour.
+	for _, x := range [][3]string{{"vps-web", "root", "ouvert"}, {"vps-web", "lea", "ouvert"}, {"vps-web", "admin", "ouvert"}, {"vps-web", "ancien-prestataire", "ouvert"}, {"vm-docker", "bob", "ouvert"}, {"vm-docker", "lea", "bloque"},
+		{"vm-docker", "sauvegarde", "ouvert"}, {"pve1", "root", "ouvert"}, {"pve1", "lea", "ouvert"}} {
+		ajout(x[0], "mirador_compte_local_info", "compte", x[1], "etat", x[2])
+	}
+	for _, x := range []string{"vps-web", "vm-docker", "pve1"} {
+		ajout(x, "mirador_cles_ssh_lues")
+	}
+	ajout("vm-docker", "mirador_cles_ssh_ailleurs", "motif", "commande")
+	_, _ = s.db.Exec(`INSERT INTO ssh_habitudes(machine, compte, jour, heures) VALUES ('vps-web', 'lea', ?1, 1), ('pve1', 'root', ?1, 1)`, now.AddDate(0, 0, -3).Year()*10000+int(now.AddDate(0, 0, -3).Month())*100+now.AddDate(0, 0, -3).Day())
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.personnes', ?, ?, 'admin')`,
+		fmt.Sprintf(`[{"id":"0a1b2c3d4e5f","nom":"Léa Martin","comptes":["lea"],"cles":["%s"],"mirador":"lecteur","depart":%d},{"id":"1a1b2c3d4e5f","nom":"Bob Durand","comptes":["bob"]},{"id":"2a1b2c3d4e5f","nom":"Prestataire web","comptes":["prestataire"],"depart":%d}]`,
+			emp("k3Jd"), now.AddDate(0, 0, -2).Unix(), now.AddDate(0, 0, -40).Unix()), now.Unix())
+	// Rapport du mois fini (SPEC § 405).
+	avant := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.points_depuis', ?, 0, 'mirador')`, now.AddDate(0, -3, 0).Unix())
+	_, _ = s.db.Exec(`INSERT INTO cyber_rapports(mois, ecrit_le, document) VALUES (?, ?, ?)`, avant.Format("2006-01"), now.Unix(),
+		fmt.Sprintf(`{"mois":%q,"fini":true,"jours":{"%s":{"ssh":18234,"flux":912345}},"nb_regles":2,"regles_graves":1,"delai":%d,"apparus":7,"ouverts":5,"graves":1,"nb_vieux":1,"alertes":12,"critiques":2,"changements":31,
+		"regles":[{"machine":"vps-web","gravite":"erreur","titre":"Failles déjà exploitées, correction disponible","objet":"openssl","premiere":%[4]d,"regle_le":%[5]d},{"machine":"pve1","gravite":"attention","titre":"Machines à redémarrer","premiere":%[4]d,"regle_le":%[5]d}],
+		"vieux":[{"machine":"vps-web","gravite":"attention","titre":"sudo sans mot de passe","objet":"debian","premiere":%[6]d}],"departs":[{"nom":"Prestataire web","le":%[4]d,"reste":0}]}`,
+			avant.Format("2006-01"), avant.Format("2006-01-02"), int64(3*24*3600), avant.AddDate(0, 0, -12).Unix(), avant.AddDate(0, 0, -4).Unix(), avant.AddDate(0, 0, -50).Unix()))
+	// Bases de données (SPEC § 406).
+	mesure := func(inst, job, nom string, v func(k int) float64, etq ...string) {
+		sr := stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "instance", Valeur: inst}, {Nom: "job", Valeur: job}}}
+		for j := 0; j+1 < len(etq); j += 2 {
+			sr.Remplacer(etq[j], etq[j+1])
+		}
+		for k := -10; k < 240; k++ {
+			sr.Points = append(sr.Points, stockage.Point{T: now.Add(time.Duration(k-180) * 30 * time.Second).UnixMilli(), V: v(k)})
+		}
+		ecoutes = append(ecoutes, sr)
+	}
+	fixe := func(v float64) func(int) float64 { return func(int) float64 { return v } }
+	compteur := func(parRel float64) func(int) float64 {
+		return func(k int) float64 { return parRel * float64(k+10) }
+	}
+	for i, m := range []string{"vm-docker", "nas-backup"} {
+		mesure(m, "postgres", "pg_up", fixe(1))
+		mesure(m, "postgres", "pg_static", fixe(1), "short_version", "16.16.0")
+		mesure(m, "postgres", "pg_settings_max_connections", fixe(100))
+		mesure(m, "postgres", "pg_stat_database_numbackends", func(k int) float64 { return float64(18 + k%9 + 30*i) }, "datname", "boutique")
+		mesure(m, "postgres", "pg_stat_database_xact_commit", compteur(420), "datname", "boutique")
+		mesure(m, "postgres", "pg_stat_database_blks_hit", compteur(90000), "datname", "boutique")
+		mesure(m, "postgres", "pg_stat_database_blks_read", compteur(700), "datname", "boutique")
+		mesure(m, "postgres", "pg_stat_database_deadlocks", fixe(0), "datname", "boutique")
+		mesure(m, "postgres", "pg_database_size_bytes", func(k int) float64 { return 7.2e9 + float64(k)*1e5 }, "datname", "boutique")
+		mesure(m, "postgres", "pg_replication_is_replica", fixe(float64(i)))
+		mesure(m, "postgres", "pg_replication_lag_seconds", func(k int) float64 { return float64(i * max(0, k-150) * 20) })
+	}
+	mesure("vps-web", "mysql", "mysql_up", fixe(1))
+	mesure("vps-web", "mysql", "mysql_version_info", fixe(1), "version", "10.11.14-MariaDB")
+	mesure("vps-web", "mysql", "mysql_global_status_threads_connected", func(k int) float64 { return float64(9 + k%5) })
+	mesure("vps-web", "mysql", "mysql_global_variables_max_connections", fixe(151))
+	mesure("vps-web", "mysql", "mysql_global_status_queries", compteur(2600))
+	mesure("vps-web", "mysql", "mysql_global_status_slow_queries", compteur(0.05))
+	mesure("vps-web", "mysql", "mysql_global_status_innodb_buffer_pool_reads", compteur(900))
+	mesure("vps-web", "mysql", "mysql_global_status_innodb_buffer_pool_read_requests", compteur(6000))
+	mesure("pve1", "postgres", "pg_up", fixe(0))
 	ajout("srv-test", "mirador_windows_antivirus_signatures_timestamp_seconds")
 	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.noms_cles', ?, ?, 'admin')`, `{"`+emp("k3Jd")+`":"portable de Léa"}`, now.Unix())
 	for i, x := range [][5]string{{"vps-web", "faille|openssl", "erreur", "Failles déjà exploitées, correction disponible", "openssl"}, {"pve1", "ssh-root|", "erreur", "SSH : root par mot de passe", ""}, {"vm-docker", "redemarrer", "attention", "Machines à redémarrer", ""}, {"", "tls|Nextcloud", "attention", "Sites qui acceptent un HTTPS trop ancien", "Nextcloud"}} {

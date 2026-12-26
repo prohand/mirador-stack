@@ -528,12 +528,11 @@ func ReglesMirador() []Regle {
 				"Demander à la personne ; sinon changer son mot de passe et vérifier ses règles de transfert. Détail : page Messagerie, onglet Protection.",
 			Note: "SPEC § 378 ; reste affichée 24 h"}),
 		m(Regle{Nom: "MailDNSChange", Groupe: "securite",
-			Expr:    `max by (domaine, quoi) (mirador_mail_dns_change) > 0`,
-			Gravite: Info,
-			Resume:  "DNS du domaine {{ $labels.domaine }} changé : {{ $labels.quoi }}",
-			Description: "Ce que l'enregistrement disait avant et dit maintenant : page Messagerie, onglet État. " +
-				"Si personne ne l'a changé, l'accès au DNS du domaine est peut-être volé.",
-			Note: "SPEC § 378 ; reste affichée 24 h"}),
+			Expr:        exprMailDNSChange,
+			Gravite:     Info,
+			Resume:      resumeMailDNSChange,
+			Description: descrMailDNSChange,
+			Note:        "SPEC § 378 ; reste affichée 24 h"}),
 		m(Regle{Nom: "MailDMARCEchec", Groupe: "messagerie",
 			Expr:    `max by (domaine) (mirador_mail_dmarc_echecs) > 0`,
 			Gravite: Avertissement,
@@ -560,6 +559,50 @@ func ReglesMirador() []Regle {
 			Resume:      "Boîte mail presque pleine : {{ $labels.boite }}",
 			Description: "Plus de 95 % de sa limite : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite sur le serveur de messagerie.",
 			Note:        "SPEC § 375"}),
+		// Bases de données (SPEC § 406) : PostgreSQL et MySQL / MariaDB lus par
+		// leur exporteur. Sans base suivie, ces règles ne voient rien.
+		m(Regle{Nom: "BaseInjoignable", Groupe: "bases",
+			Expr: `max by (instance, job) ({__name__=~"pg_up|mysql_up"}) == 0`, Pour: Duree(2 * time.Minute),
+			Gravite: Critique,
+			Resume:  "La base de données « {{ $labels.job }} » de {{ $labels.instance }} ne répond plus",
+			Description: "L'exporteur répond, mais n'arrive plus à lire la base : service arrêté, disque plein, plus de connexion libre, " +
+				"ou mot de passe du compte de supervision changé. Que faire : état du service sur la machine, puis son journal.",
+			Note: "SPEC § 406"}),
+		m(Regle{Nom: "BaseConnexionsPresquePleines", Groupe: "bases",
+			Expr: `sum by (instance, job) (pg_stat_database_numbackends) / max by (instance, job) (pg_settings_max_connections) >= 0.85 ` +
+				`or max by (instance, job) (mysql_global_status_threads_connected) / max by (instance, job) (mysql_global_variables_max_connections) >= 0.85`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Base « {{ $labels.job }} » de {{ $labels.instance }} : connexions presque toutes prises ({{ $value | humanizePercentage }})",
+			Description: "Une fois la limite atteinte, les applications reçoivent une erreur. Causes courantes : application qui ne ferme pas ses connexions, " +
+				"requête lente qui bloque les autres. Que faire : regarder qui est connecté, puis régler l'application ; augmenter max_connections prend de la mémoire.",
+			Note: "SPEC § 406"}),
+		m(Regle{Nom: "BaseCopieArretee", Groupe: "bases",
+			Expr: `min by (instance, job, master_host, source_host, connection_name, channel_name) ` +
+				`({__name__=~"mysql_slave_status_(slave|replica)_(io|sql)_running"}) < 1`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Critique,
+			Resume:  "La copie MySQL « {{ $labels.job }} » de {{ $labels.instance }} est arrêtée",
+			Description: "Elle ne suit plus la base principale : ses données vieillissent, et elle ne pourra pas prendre le relais. " +
+				"Raison exacte : « SHOW REPLICA STATUS » (Last_IO_Error, Last_SQL_Error) sur cette machine.",
+			Note: "SPEC § 406"}),
+		m(Regle{Nom: "BaseCopieEnRetard", Groupe: "bases",
+			Expr: `max by (instance, job) (pg_replication_lag_seconds) > 300 and on (instance, job) pg_replication_is_replica == 1 ` +
+				`or max by (instance, job) ({__name__=~"mysql_slave_status_seconds_behind_(master|source)"}) > 300`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "La copie « {{ $labels.job }} » de {{ $labels.instance }} a {{ $value | humanizeDuration }} de retard",
+			Description: "Ses données datent : grosse écriture en cours, disque ou réseau trop lent, ou copie PostgreSQL qui ne joint plus la base principale. " +
+				"Copie retardée exprès : augmenter le seuil de cette règle, ou l'exclure.",
+			Note: "SPEC § 406"}),
+		m(Regle{Nom: "BaseTransactionOubliee", Groupe: "bases",
+			Expr:    `max by (instance, job, datname, usename) (pg_stat_activity_max_tx_duration{state=~"idle in transaction.*"}) > 1800`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Base {{ $labels.datname }} de {{ $labels.instance }} : transaction oubliée depuis {{ $value | humanizeDuration }}",
+			Description: "Une application (compte {{ $labels.usename }}) a ouvert une transaction et ne fait plus rien : les lignes touchées restent bloquées " +
+				"et les tables gonflent. Que faire : régler l'application, ou idle_in_transaction_session_timeout dans PostgreSQL.",
+			Note: "SPEC § 406"}),
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
 		// et les logs : une heure au plus).

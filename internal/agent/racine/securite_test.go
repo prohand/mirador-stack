@@ -92,7 +92,7 @@ func TestReglageSSHD(t *testing.T) {
 	} {
 		r := t.TempDir()
 		poser(t, r, map[string]string{"/etc/ssh/sshd_config": x.conf})
-		if v := reglageSSHD(r); v["root"] != x.root || v["mot_de_passe"] != x.mdp || v["mot_de_passe_vide"] != x.videMdp {
+		if v := lireSSHD(r).reglages; v["root"] != x.root || v["mot_de_passe"] != x.mdp || v["mot_de_passe_vide"] != x.videMdp {
 			t.Errorf("%q : %v", x.conf, v)
 		}
 	}

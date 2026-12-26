@@ -229,6 +229,8 @@ type Console struct {
 	cacheMet              cacheMetriques                    // métriques reçues (assistant de requête)
 	cacheValider          cacheAValider                     // éléments « à valider » par machine (menu, liste)
 	verrousLevesLe        atomic.Int64                      // dernière levée des verrous vue (commande de secours)
+	basesVues             atomic.Bool                       // au moins une base de données suivie (SPEC § 406)
+	basesLe               atomic.Int64                      // dernière recherche, s
 	nomsAnciens           atomic.Pointer[map[string]string] // ancien nom → nom actuel (historique des machines renommées)
 	retirees              cacheRetirees                     // machines supprimées encore dans les métriques (SPEC § 160)
 
@@ -436,6 +438,7 @@ func (c *Console) Tour(ctx context.Context) {
 	c.majNuit(ctx, t)
 	c.tourEchecs(ctx, t)      // connexions ratées, par adresse (SPEC § 350)
 	c.tourPointsCyber(ctx, t) // âge des points de cybersécurité (SPEC § 396)
+	c.noterBases(ctx, t)      // entrée « Bases de données » du menu (SPEC § 406)
 	c.tourResume(ctx, t)      // résumé de la semaine (27/11)
 	c.tourRapportSauv(ctx, t) // rapport des sauvegardes (SPEC § 236.10)
 	c.appliquerConservation(ctx, t)

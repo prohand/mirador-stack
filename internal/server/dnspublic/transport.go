@@ -264,7 +264,7 @@ func (d Domaine) comparer(avant Domaine, autres []releve, t time.Time) Domaine {
 		}
 	}
 	for _, x := range append([]releve{{"SPF", d.SPF.valeur, d.SPF.muet()}, {"DKIM", d.DKIM.valeur, d.DKIM.muet()}, {"DMARC", d.DMARC.valeur, d.DMARC.muet()},
-		{"MTA-STS", d.MTASTS.valeur, d.MTASTS.muet()}}, autres...) {
+		{"MTA-STS", d.MTASTS.valeur, d.MTASTS.muet()}, {"CAA", d.CAA.valeur, d.CAA.muet()}}, autres...) {
 		vieux, vu := avant.Releve[x.quoi]
 		if x.muet {
 			if vu {

@@ -13,7 +13,13 @@
   titre.className = "titre-ios";
   titre.setAttribute("aria-hidden", "true");
   barre.appendChild(titre);
-  var racine = document.documentElement, h1 = null, obs = null;
+  var racine = document.documentElement, h1 = null, obs = null, passe = false;
+  // Jamais en haut de la page : « Ouvrir admin » y occupe la même place
+  // (SPEC § 407).
+  function montrer() {
+    var y = window.scrollY;
+    racine.classList.toggle("titre-cache", y > 4 && (obs ? passe : y > 40));
+  }
   // Texte du titre sans ses pastilles (« pve1 », pas « pve1 En ligne 3 à
   // valider… » : retour du 20/11).
   function texteTitre(el) {
@@ -27,19 +33,20 @@
     if (nouveau === h1) { return; }
     h1 = nouveau;
     titre.textContent = h1 ? texteTitre(h1) : document.title.replace(/ — mirador$/, "");
-    if (obs) { obs.disconnect(); }
+    if (obs) { obs.disconnect(); obs = null; }
+    passe = false;
     if (h1 && window.IntersectionObserver) {
       // Le titre est « caché » quand il passe sous la barre (hauteur de la barre).
-      obs = new IntersectionObserver(function (e) { racine.classList.toggle("titre-cache", !e[0].isIntersecting); },
+      // Descendre puis remonter vite : deux nouvelles d'un coup, la dernière compte.
+      obs = new IntersectionObserver(function (e) { passe = !e[e.length - 1].isIntersecting; montrer(); },
         { rootMargin: "-" + Math.round(barre.getBoundingClientRect().height) + "px 0px 0px 0px" });
       obs.observe(h1);
-    } else {
-      racine.classList.toggle("titre-cache", !h1 && window.scrollY > 40);
     }
+    montrer();
   }
   function defile() {
     racine.classList.toggle("defile", window.scrollY > 4);
-    if (!h1) { racine.classList.toggle("titre-cache", window.scrollY > 40); }
+    montrer();
   }
   suivreTitre();
   defile();

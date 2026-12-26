@@ -23761,3 +23761,80 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   chronologie ; l'ancienne adresse marche toujours.
 - **Coût** : aucune lecture en plus pour le rangement. **Menaces** : filtres inconnus ignorés ; page réservée aux administrateurs.
 - **Tests** : `TestRangementCyber`, `TestChronoQuoi`, `TestPageCyberSuite`, `TestLot8ChronologieMachine`.
+
+## 402. Clés SSH rangées ailleurs (demande du 26/12) **[À valider]**
+
+- **Avant** : seuls `~/.ssh/authorized_keys` et `authorized_keys2` étaient lus. Une clé posée ailleurs ne se voyait pas.
+- **Changement** : l'assistant root suit `AuthorizedKeysFile` (`%h`, `%u`, `%U`, `%%`). Un fichier commun à tous les
+  comptes est montré « tous les comptes ». Ces fichiers sont aussi suivis dans les changements.
+- **Pas lisible, donc dit** (onglet Accès) : clés données par un programme (`AuthorizedKeysCommand`), certificats SSH
+  (`TrustedUserCAKeys`), réglage propre à certains comptes (`Match`), dossier réseau, plus de 5 chemins, assistant trop ancien.
+- **Choix** : `sshd -T` pas utilisé, il faudrait lancer une commande. Lecture des fichiers seulement.
+- **Coût** : 5 chemins, 500 fichiers et 200 clés au plus ; relevé toutes les 15 min comme avant ; une à six séries de plus.
+- **Menaces** : un compte ordinaire remplace son fichier par un lien : le fichier réel doit garder le même nom, sinon il
+  n'est pas lu. Seule l'empreinte de la clé part, jamais la clé.
+- **Tests** : `cles_ssh_test.go`, `securite_test.go`, `fichiers_test.go`.
+
+## 403. Qui peut créer vos certificats : CAA (demande du 26/12) **[À valider]**
+
+- **Page Domaines** : autorités permises pour chaque nom, ou « toutes peuvent », avec la ligne DNS à ajouter d'après
+  l'autorité du certificat actuel.
+- **Cybersécurité** : « Domaines sans CAA », pour information seulement : c'est un conseil, pas une panne.
+- **Changement du CAA** : même alerte que SPF, DKIM et DMARC. Son texte parle maintenant de la page Domaines ; un texte
+  modifié par vous n'est pas touché.
+- **Lecture** : du nom vers le domaine principal, le premier qui répond compte (RFC 8659). `issuewild` seul ne limite rien.
+- **Coût** : une à trois questions DNS de plus par nom et par jour. Aucune série, aucune table.
+- **Menaces** : réponse DNS trop longue ou cassée : ignorée, textes coupés. Aucun nouveau destinataire.
+- **Tests** : `TestCAA`, `TestCAAChange`, `TestCAAHorsMails`, `TestPageCAA`.
+
+## 404. Personnes : départ de quelqu'un (demande du 26/12) **[À valider]**
+
+- **Onglet « Personnes »** : rattacher à chacun ses comptes, ses clés SSH et son compte de mirador. On voit alors tout ce
+  qu'il ouvre et sa dernière connexion SSH.
+- **« Noter son départ »** : liste de ce qui reste ouvert avec la commande pour fermer ; un point grave par accès dans
+  « À traiter » jusqu'à la fermeture. Compte partagé (root) : rappel de changer le mot de passe.
+- **mirador ne ferme rien** : aucune commande n'est envoyée aux machines.
+- **Prudence** : machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ». Sinon un accès jamais
+  fermé passerait pour réglé.
+- **Liste « ce que mirador ne voit pas »** : boîte mail, Windows, NAS, Wi-Fi, VPN, hébergeurs, sessions ouvertes, cron…
+- **Agent** : l'assistant root envoie les comptes qui peuvent se connecter (nom, ouvert ou bloqué), système exclus.
+- **Coût** : quelques séries par machine ; liste gardée dans les réglages, pas de table.
+- **Menaces** : noms de personnes : page, actions et recherche réservées aux administrateurs, actions au journal. Le nom
+  d'un compte vient de la machine : les commandes proposées ne le reprennent que s'il est simple (lettres, chiffres, `._-`).
+- **Tests** : `TestPersonnes`, `TestCommandesPersonne`.
+
+## 405. Rapport de sécurité du mois (demande du 26/12) **[À valider]**
+
+- **Onglet « Rapport du mois »** : points réglés, apparus, ouverts depuis plus de 30 jours, délai habituel, alertes,
+  changements, connexions SSH ratées, paquets bloqués, départs. Bouton « Imprimer » (ou PDF).
+- **Mois fini** : écrit une fois, ne change plus. Gardé deux ans.
+- **Choix** : les données d'origine ne durent que 7 à 45 jours ; les totaux de chaque jour sont donc recopiés dans le
+  rapport. Serveur arrêté longtemps : les jours manqués ne sont pas inventés.
+- **Coût** : table `cyber_rapports` (migration 0080), une ligne par mois, 24 au plus ; calcul une fois par heure. Points
+  réglés gardés 45 jours au lieu de 30, pour finir le mois.
+- **Menaces** : même droit que la page ; aucun envoi, aucun fichier.
+- **Tests** : `TestRapportMois`, `TestRapportPremierMois`.
+
+## 406. Bases de données : PostgreSQL, MySQL, MariaDB (demande du 26/12) **[À valider]**
+
+- **Page « Bases de données »** : une carte par base (connexions, transactions ou requêtes, requêtes lentes, part lue en
+  mémoire, interblocages, taille, copies), les plus graves d'abord ; tableau de bord ; aide « Suivre une base ».
+- **Choix** : mirador ne se connecte pas aux bases. Le collecteur lit l'exporteur officiel, comme pour les autres. Aucun
+  mot de passe de base dans mirador, aucune dépendance de plus.
+- **Filtre à coller** : garde 20 à 60 séries au lieu de 560 à 1 160 par base.
+- **Cinq alertes** : base injoignable, connexions à 85 %, copie arrêtée, copie en retard de 5 min, transaction de plus de
+  30 min. Sans base suivie, elles ne coûtent rien et la page n'est pas au menu.
+- **Limites** : il faut un collecteur sur le réseau de la base ; taille de MySQL pas lue ; une copie PostgreSQL dont la
+  principale s'arrête au repos se dit « à jour » (la principale, elle, alerte).
+- **Coût** : agent inchangé ; environ 60 séries par base, une lecture par minute.
+- **Menaces** : l'exporteur est ouvert sur le réseau local : à limiter au collecteur, c'est écrit dans l'aide. Son compte
+  ne lit pas vos données et a un nombre de connexions limité.
+- **Tests** : `bases_test.go`, avec de vraies pages d'exporteurs (PostgreSQL 16, MariaDB 10.11) ; règles comptées dans
+  `alertes_e2e_test.go`.
+
+## 407. Titre caché par « Ouvrir admin » au téléphone (capture du 26/12) **[À valider]**
+
+- **Défaut** : dans la barre du haut, le titre de la page passait sous « Ouvrir admin ».
+- **Correction** : en haut de page, la barre garde ses boutons et le titre est celui de la page. Page descendue : le titre
+  passe dans la barre, les boutons s'effacent. Ils reviennent en remontant.
+- **Coût et menaces** : aucun ; affichage seulement.

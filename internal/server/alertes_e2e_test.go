@@ -75,8 +75,9 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 248 : + TacheSystemeModifiee et PortInternetNouveau (SPEC § 366 et 367).
 	// 253 : + AdresseSurListeNoire (§ 372) et quatre règles de messagerie (§ 375) ;
 	// 257 : + 4 règles de messagerie (§ 378 et 381) ;
-	// 259 : + DomaineServeursDNS et CertificatInconnu (§ 394 et 395).
-	if code != 0 || !strings.Contains(sortie, "259 règle(s), 256 active(s)") {
+	// 259 : + DomaineServeursDNS et CertificatInconnu (§ 394 et 395) ;
+	// 264 : + 5 règles des bases de données (§ 406).
+	if code != 0 || !strings.Contains(sortie, "264 règle(s), 261 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

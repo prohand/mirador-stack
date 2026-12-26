@@ -305,10 +305,7 @@ func fonctionsFR() template.FuncMap {
 		"choixDuree": choixDuree,
 		"pluriel":    pluriel,
 		// moisAnnee : « novembre 2026 » (version de la base GéoIP).
-		"moisAnnee": func(t time.Time) string {
-			mois := []string{"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"}
-			return mois[t.Month()-1] + " " + strconv.Itoa(t.Year())
-		},
+		"moisAnnee": moisAnnee,
 		// heure : « aujourd'hui 03:43 », « demain 03:43 » ou date (fuseau de l'interface).
 		// lienMachine : fiche d'une machine ; « mirador-server » (sondes et
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
@@ -1055,6 +1052,7 @@ type Page struct {
 	MenuBas      []lienMenu
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
+	Bases        bool // une base de données est suivie (SPEC § 406) : entrée du menu
 	Mail         bool // un serveur de messagerie est réglé (SPEC § 375) : entrée du menu
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
@@ -1119,6 +1117,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	// celui du serveur (Réglages › Interface) ; « auto » suit le système.
 	p.Chemin = q.r.URL.RequestURI()
 	p.Mail = c.opt.Messagerie != nil && c.opt.Messagerie.Regle()
+	p.Bases = c.basesVues.Load()
 	p.ThemeChoix = "auto"
 	if r := c.interfaceCourante.Load(); r != nil {
 		p.ThemeChoix = r.Theme
@@ -1150,7 +1149,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if p.Limite {
 		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
 		// fonctionnement du serveur : rien hors de son périmètre.
-		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer, p.Mail = nil, false, false, false, false, false
+		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer, p.Mail, p.Bases = nil, false, false, false, false, false, false
 	}
 	construireMenu(&p, q.u)
 	p.ClassesAccueil = classesAccueil(q.u)
@@ -1441,4 +1440,9 @@ func premiereLigne(s string) string {
 		}
 	}
 	return ""
+}
+
+func moisAnnee(t time.Time) string {
+	mois := [...]string{"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"}
+	return mois[t.Month()-1] + " " + strconv.Itoa(t.Year())
 }

@@ -2,7 +2,7 @@
 -- Migration 0079 : âge des points de cybersécurité, et ceux réglés (SPEC § 396).
 
 -- Un point de la page Cybersécurité, revu toutes les dix minutes. Gardé
--- trente jours une fois réglé.
+-- quarante-cinq jours une fois réglé.
 CREATE TABLE cyber_points (
     machine  TEXT    NOT NULL,             -- vide : domaine, site, adresse
     cle      TEXT    NOT NULL,             -- sans le nom de la machine

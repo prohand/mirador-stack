@@ -69,9 +69,20 @@ func TestFichiersSensibles(t *testing.T) {
 	if cs := tour(4*time.Minute + 30*time.Second); len(cs) != 3 || cs[0] != "web1 Fichier ajouté : /home/bob/.ssh/authorized_keys" {
 		t.Fatalf("clé ajoutée : %v", cs)
 	}
+	// AuthorizedKeysFile (SPEC § 402) : découvert par un assistant mis à jour,
+	// rien à dire ; un fichier de plus ensuite, si.
+	l["max by (instance) (mirador_cles_ssh_motif_lu)"] = []alertes.Echantillon{ech(1, "instance", "web1")}
+	l[eFic] = append(l[eFic], fic(9, "web1", "/etc/ssh/cles/bob", "ff"))
+	if cs := tour(4*time.Minute + 40*time.Second); len(cs) != 3 {
+		t.Fatalf("clés rangées ailleurs, première fois : %v", cs)
+	}
+	l[eFic] = append(l[eFic], fic(9, "web1", "/etc/ssh/cles/eve", "00"))
+	if cs := tour(4*time.Minute + 50*time.Second); len(cs) != 4 || cs[0] != "web1 Fichier ajouté : /etc/ssh/cles/eve" {
+		t.Fatalf("clé rangée ailleurs ajoutée : %v", cs)
+	}
 	// Machine muette : ses fichiers ne sont pas « supprimés ».
 	delete(l, eFic)
-	if cs := tour(5 * time.Minute); len(cs) != 3 {
+	if cs := tour(5 * time.Minute); len(cs) != 4 {
 		t.Errorf("machine muette : %v", cs)
 	}
 	c := Changement{Machine: "web1", Le: t0, Type: Droits, Detail: "alice ajouté au groupe sudo"}
