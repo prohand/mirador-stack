@@ -38,6 +38,8 @@ section de cette page.
 - Une seule durée par type de données : une durée par groupe, par machine
   ou par type de log n'est pas possible avec les moteurs de stockage
   actuels (une rétention par base, SPEC § 18.6).
+- **Messagerie** (administrateurs) : la trace des messages se garde de 1 à 30 jours, serveur par serveur. C'est le
+  même réglage que sur la page Messagerie. Le baisser efface les plus anciens dans l'heure (code 2FA demandé).
 
 <a id="installation-agent"></a>
 ## Installer un agent
@@ -196,6 +198,9 @@ section de cette page.
   Demander à la personne ; sinon changer le mot de passe et vérifier ses règles de transfert.
 - **Rapports DMARC et TLS** : créer une boîte qui ne sert qu'à ça, l'écrire dans le DNS (`rua=mailto:…`), puis
   Rapports › « Lire une boîte mail ». Elle est ouverte en lecture seule. Ou envoyer les fichiers à la main.
+- **Réglages de cette boîte** : fréquence (15 min à 24 h), messages par lecture, lecture au démarrage, et quoi faire
+  après : rien, marquer comme lus, ou effacer. Effacer est définitif (code 2FA) et ne touche que les messages dont
+  tous les rapports sont dans mirador.
 - **« Interne »** : d'une de vos boîtes à une autre.
 - **Exporter (CSV)** : les messages avec les filtres choisis, 10 000 au plus.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
@@ -204,6 +209,8 @@ section de cette page.
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)
 
+- **Éteindre** sans perdre les réglages : Réglages › Fonctions, comme la messagerie. Plus rien n'est lu, aucune alerte
+  ne part, la page quitte le menu.
 - **Page** : menu › Tunnels, dès qu'un serveur est réglé. Pour le premier : Réglages › Fonctions, ou Intégrations. Cinq
   serveurs au plus, une ligne par site : ouvert, coupé, version de Newt, trafic.
 - **Pangolin chez vous** : dans `config.yml`, `flags: enable_integration_api: true`, puis une adresse en https vers le

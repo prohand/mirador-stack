@@ -74,6 +74,10 @@ func (c *Console) ligneMessagerie(t time.Time) ligneSante {
 	if c.opt.Messagerie == nil {
 		return l
 	}
+	if c.opt.Messagerie.Eteint() {
+		l.Sous = "éteint dans Réglages › Fonctions"
+		return l
+	}
 	var vus []lectureServeur
 	for _, s := range c.opt.Messagerie.Liste() {
 		e := s.Etat()
@@ -102,7 +106,7 @@ func (c *Console) ligneRapports(ctx context.Context, t time.Time) ligneSante {
 	if r.Hote == "" {
 		return l
 	}
-	l.Etat, l.Sous = "ok", "boîte relevée une fois par heure"
+	l.Etat, l.Sous = "ok", "boîte relevée à la fréquence réglée"
 	e := c.opt.Rapports.Etat()
 	ilYA(&l, e.Le, t, "dernier relevé")
 	switch {
@@ -117,6 +121,10 @@ func (c *Console) ligneRapports(ctx context.Context, t time.Time) ligneSante {
 func (c *Console) lignePangolin(t time.Time) ligneSante {
 	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: "Tunnels Pangolin", Reserve: true, Sous: "aucun serveur réglé", Lien: cheminTunnels, LienTexte: "Voir"}
 	if c.opt.Pangolin == nil {
+		return l
+	}
+	if c.opt.Pangolin.Eteint() {
+		l.Sous = "éteint dans Réglages › Fonctions"
 		return l
 	}
 	var vus []lectureServeur

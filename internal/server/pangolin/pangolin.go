@@ -30,7 +30,8 @@ import (
 )
 
 const (
-	CleReglage  = "pangolin" // table reglages
+	CleReglage  = "pangolin"        // table reglages
+	CleEteint   = "pangolin_eteint" // fonction éteinte : serveurs gardés, plus rien n'est lu
 	MaxServeurs = 5
 
 	rythme    = time.Minute
@@ -171,6 +172,8 @@ type Suivi struct {
 	http  *http.Client
 	appel chan struct{}
 	n     atomic.Int32
+
+	eteint atomic.Bool
 }
 
 func (s *Suivi) init() {
@@ -197,15 +200,30 @@ func clientHTTP() *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
-// Etats : dans l'ordre d'ajout.
+// Etats : dans l'ordre d'ajout. Vide si la fonction est éteinte : ni alerte,
+// ni page.
 func (s *Suivi) Etats() []Etat {
+	if s.eteint.Load() {
+		return nil
+	}
+	return s.Tous()
+}
+
+// Tous : même éteinte, pour les réglages.
+func (s *Suivi) Tous() []Etat {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return slices.Clone(s.etats)
 }
 
-// Regle : au moins un serveur (entrée du menu), sans lire la base.
-func (s *Suivi) Regle() bool { return s.n.Load() > 0 }
+// Regle : au moins un serveur suivi (entrée du menu), sans lire la base.
+func (s *Suivi) Regle() bool { return s.n.Load() > 0 && !s.eteint.Load() }
+
+// Eteint : fonction éteinte (Réglages › Fonctions, SPEC § 416.5).
+func (s *Suivi) Eteint() bool { return s.eteint.Load() }
+
+// Regles : serveurs réglés, même éteinte.
+func (s *Suivi) Regles() int { return int(s.n.Load()) }
 
 // Demander : lecture dans la foulée.
 func (s *Suivi) Demander() {
@@ -227,6 +245,11 @@ func (s *Suivi) synchroniser(ctx context.Context) ([]Reglage, error) {
 	if err != nil {
 		return nil, err
 	}
+	var eteint bool // une ligne dans « reglages » : éteinte
+	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM reglages WHERE cle = ?)`, CleEteint).Scan(&eteint); err != nil {
+		return nil, err
+	}
+	s.eteint.Store(eteint)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	neufs := make([]Etat, 0, len(l))
@@ -252,7 +275,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	s.tour.Lock()
 	defer s.tour.Unlock()
 	l, err := s.synchroniser(ctx)
-	if err != nil {
+	if err != nil || s.eteint.Load() {
 		return err
 	}
 	var tous sync.WaitGroup

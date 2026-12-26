@@ -35,16 +35,18 @@ const cheminFonctions = "/settings/features"
 // ligneFonction : une fonction de la page.
 type ligneFonction struct {
 	Cle, Titre, Aide string
-	Champ            string // nom de la case ; vide : s'active sur sa page
+	Champ            string // nom de la case
 	Coche            bool
-	Dehors           string // ce qui sort du serveur ou devient visible de dehors ; vide : rien
-	Etat             pastilleEtat
-	Regler, Ouvrir   string // liens, vides : aucun
+	// Page : la case change un réglage d'une autre page (statut, connexion
+	// unique, messagerie, tunnels, SPEC § 416.5). L'état montré part avec le
+	// formulaire : seul un vrai clic change quelque chose.
+	Page           bool
+	Vide           bool   // rien de réglé sur cette page : case grisée
+	Code           string // code 2FA : "allumer" ou "toujours" ; vide : aucun
+	Dehors         string // ce qui sort du serveur ou devient visible de dehors ; vide : rien
+	Etat           pastilleEtat
+	Regler, Ouvrir string // liens, vides : aucun
 }
-
-// AActiver : pas d'interrupteur et pas en service ; le bouton mène à la page
-// où on la remplit.
-func (l ligneFonction) AActiver() bool { return l.Champ == "" && l.Etat.Texte == "désactivée" }
 
 // groupeFonctions : un bloc de la page.
 type groupeFonctions struct {
@@ -139,12 +141,10 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			lg.Etat = pastilleEtat{"pas encore téléchargée", "attention"}
 		}
 	}
-	ls := ligneFonction{Cle: "statut", Titre: "Page de statut", Regler: "/settings/status-page",
+	st := lireStatut(ctx, c.db)
+	ls := ligneFonction{Cle: "statut", Titre: "Page de statut", Regler: "/settings/status-page", Champ: "statut", Page: true, Coche: st.Actif, Vide: !st.Actif && !st.remplie(), Code: "allumer",
 		Aide:   "page publique à partager : état des applications choisies, sans détail technique",
-		Dehors: "visible sans connexion par toute personne qui a le lien", Etat: pastilleEtat{"désactivée", ""}}
-	if lireStatut(ctx, c.db).Actif {
-		ls.Etat = pastilleEtat{"active", "ok"}
-	}
+		Dehors: "visible sans connexion par toute personne qui a le lien"}
 	lm := ligneFonction{Cle: "malveillants", Titre: "Adresses malveillantes connues", Champ: "malveillants", Coche: ri.Malveillants,
 		Aide: "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; éteint, les listes sont effacées du disque",
 		Dehors: "télécharge une fois par jour cinq listes chez www.spamhaus.org, feodotracker.abuse.ch, lists.blocklist.de, cinsscore.com et " +
@@ -178,20 +178,18 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 	}
 	dehors.Lignes = append([]ligneFonction{lc, lg, lm, lt, li2}, append(dehors.Lignes, ls)...)
 	if q.admin() { // page réservée aux administrateurs
-		lo := ligneFonction{Cle: "sso", Titre: "Connexion unique", Regler: "/settings/sso", Etat: pastilleEtat{"désactivée", ""},
+		o := c.lireOIDC(ctx)
+		lo := ligneFonction{Cle: "sso", Titre: "Connexion unique", Regler: "/settings/sso", Champ: "sso", Page: true, Coche: o.Actif, Vide: !o.Actif && !o.remplie(), Code: "toujours",
 			Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : bouton sur la page de connexion", Dehors: "échange avec le fournisseur choisi à chaque connexion"}
-		switch o := c.lireOIDC(ctx); {
-		case o.pret():
-			lo.Etat = pastilleEtat{"active", "ok"}
-		case o.Actif:
+		if o.Actif && !o.pret() {
 			lo.Etat = pastilleEtat{"incomplète : bouton caché", "attention"}
 		}
 		dehors.Lignes = append(dehors.Lignes, lo)
 		if c.opt.Messagerie != nil {
-			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow, Stalwart)", Regler: cheminMailReglages, Etat: pastilleEtat{"désactivée", ""},
+			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow, Stalwart)", Regler: cheminMailReglages, Champ: "mail", Page: true, Coche: c.opt.Messagerie.Regle(), Vide: c.opt.Messagerie.Regles() == 0,
 				Aide: "messages reçus et envoyés, file d'attente, quarantaine, rapports DMARC et adresses bloquées de vos serveurs de messagerie, avec alertes", Dehors: "lit l'API de vos serveurs de messagerie chaque minute ; n'y change rien sans clé d'écriture et code 2FA"}
 			if l := c.opt.Messagerie.Liste(); len(l) > 0 {
-				lb.Ouvrir, lb.Etat = cheminMail, pastilleEtat{"active", "ok"}
+				lb.Ouvrir = cheminMail
 				if slices.ContainsFunc(l, func(s *messagerie.Suivi) bool { return s.Etat().Erreur != "" }) {
 					lb.Etat = pastilleEtat{"erreur", "erreur"}
 				}
@@ -199,10 +197,10 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			dehors.Lignes = append(dehors.Lignes, lb)
 		}
 		if c.opt.Pangolin != nil {
-			lt := ligneFonction{Cle: "tunnels", Titre: "Tunnels (Pangolin)", Regler: cheminTunnels, Etat: pastilleEtat{"désactivée", ""},
+			lt := ligneFonction{Cle: "tunnels", Titre: "Tunnels (Pangolin)", Regler: cheminTunnels, Champ: "tunnels", Page: true, Coche: c.opt.Pangolin.Regle(), Vide: c.opt.Pangolin.Regles() == 0,
 				Aide: "état des tunnels vers vos sites, avec une alerte quand l'un est coupé", Dehors: "lit l'API de vos serveurs Pangolin chaque minute ; n'y change rien"}
 			if l := c.opt.Pangolin.Etats(); len(l) > 0 {
-				lt.Ouvrir, lt.Etat = cheminTunnels, pastilleEtat{"active", "ok"}
+				lt.Ouvrir = cheminTunnels
 				if slices.ContainsFunc(l, func(e pangolin.Etat) bool { return e.Erreur != "" }) {
 					lt.Etat = pastilleEtat{"erreur", "erreur"}
 				}
@@ -301,6 +299,10 @@ func (c *Console) postFonctions(q *req) {
 // réglage changé.
 func (c *Console) enregistrerFonctions(q *req, f champs) error {
 	ctx := q.r.Context()
+	// D'abord celles qui peuvent être refusées (code 2FA, fournisseur muet).
+	if err := c.basculerPages(q, f); err != nil {
+		return err
+	}
 	avant := lireInterface(ctx, c.db)
 	r := avant
 	r.GeoIP, r.CVE, r.Explorer, r.Malveillants = f.coche("geoip"), f.coche("cve"), f.coche("explorer"), f.coche("malveillants")
@@ -320,6 +322,58 @@ func (c *Console) enregistrerFonctions(q *req, f champs) error {
 		}
 	}
 	return c.activerIpam(q, f.coche("ipam"))
+}
+
+// basculerPages : cases qui changent le réglage d'une autre page. Mêmes
+// règles que là-bas : code 2FA pour publier la page de statut, code neuf pour
+// toucher à la connexion unique.
+func (c *Console) basculerPages(q *req, f champs) error {
+	ctx := q.r.Context()
+	change := func(cle string) bool { // case absente ou grisée : rien
+		vu := f.texte("vu_" + cle)
+		return vu != "" && (vu == "1") != f.coche(cle)
+	}
+	statut, sso := change("statut"), change("sso")
+	st, avant := lireStatut(ctx, c.db), c.lireOIDC(ctx)
+	apres := avant
+	apres.Actif, st.Actif = f.coche("sso"), f.coche("statut")
+	if statut && st.Actif && !st.remplie() {
+		return errors.New("page de statut : choisir d'abord les applications à montrer")
+	}
+	if sso {
+		if err := apres.valider(); err != nil {
+			return err
+		}
+		if strings.TrimSpace(f.texte("code")) == "" { // sans JavaScript : pas un essai manqué
+			return errors.New("connexion unique : code 2FA demandé, à changer sur sa page")
+		}
+		if err := c.verifierCodeFrais(q); err != nil {
+			return err
+		}
+	} else if statut && st.Actif {
+		if err := c.verifierCode(q); err != nil {
+			return err
+		}
+	}
+	if sso {
+		if err := c.ecrireOIDC(ctx, q, avant, apres); err != nil {
+			return err
+		}
+	}
+	if statut {
+		if err := c.ecrireStatut(ctx, q, st, ""); err != nil {
+			return err
+		}
+	}
+	if c.opt.Messagerie != nil && change("mail") {
+		if err := c.allumerMail(q, f.coche("mail")); err != nil {
+			return err
+		}
+	}
+	if c.opt.Pangolin != nil && change("tunnels") {
+		return c.allumerTunnels(q, f.coche("tunnels"))
+	}
+	return nil
 }
 
 func memesModules(a, b ReglagesModules) bool {

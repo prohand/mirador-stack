@@ -47,6 +47,9 @@ type ReglagesStatut struct {
 	Applications []string `json:"applications"`
 }
 
+// remplie : prête à être publiée d'un clic.
+func (r ReglagesStatut) remplie() bool { return r.Jeton != "" && len(r.Applications) > 0 }
+
 const joursStatut = 90
 
 func lireStatut(ctx context.Context, db *sql.DB) ReglagesStatut {
@@ -401,6 +404,19 @@ func (c *Console) postStatut(q *req) {
 		c.retour(q, "/settings/status-page", errors.New("titre : 80 caractères au plus, sans < >"), "")
 		return
 	}
+	detail, ok := "", "page de statut enregistrée"
+	if f.texte("action") == "jeton" {
+		detail, ok = "nouvelle adresse", "nouvelle adresse : l'ancienne ne marche plus"
+	}
+	c.retour(q, "/settings/status-page", c.ecrireStatut(ctx, q, r, detail), ok)
+}
+
+// ecrireStatut : réglages déjà vérifiés, code 2FA aussi. detail : texte de
+// l'audit, vide : ce qui est publié.
+func (c *Console) ecrireStatut(ctx context.Context, q *req, r ReglagesStatut, detail string) error {
+	if detail == "" {
+		detail = fmt.Sprintf("actif=%v applications=%s", r.Actif, strings.Join(r.Applications, ","))
+	}
 	brut, _ := json.Marshal(r)
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err == nil {
@@ -409,19 +425,11 @@ func (c *Console) postStatut(q *req) {
 			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
 			cleStatut, string(brut), q.t.Unix(), q.qui())
 		if err == nil {
-			detail := fmt.Sprintf("actif=%v applications=%s", r.Actif, strings.Join(r.Applications, ","))
-			if f.texte("action") == "jeton" {
-				detail = "nouvelle adresse"
-			}
 			err = Auditer(ctx, tx, q.qui(), "page_statut", "", "", detail, q.ip.String(), q.t)
 		}
 		if err == nil {
 			err = tx.Commit()
 		}
 	}
-	ok := "page de statut enregistrée"
-	if f.texte("action") == "jeton" {
-		ok = "nouvelle adresse : l'ancienne ne marche plus"
-	}
-	c.retour(q, "/settings/status-page", err, ok)
+	return err
 }

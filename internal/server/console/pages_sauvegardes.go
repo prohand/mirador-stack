@@ -150,6 +150,7 @@ type machineManuelle struct {
 type proposeeIgnoree struct{ Cle, Nom, Machine string }
 
 type vueSauvegardes struct {
+	Chrono                               chronoSauv  // onglet Chronologie (SPEC § 417)
 	Desactive                            bool        // module Sauvegardes décoché (SPEC § 236.9)
 	Lignes                               []ligneSauv // après filtres
 	NbSuivies, NbReussies24              int
@@ -1001,6 +1002,7 @@ func (c *Console) pageVueSauvegardes(q *req) {
 	}
 	d := c.donneesVueSauvegardes(q)
 	d.Ajout = q.r.URL.Query().Get("ajout") == "1"
+	d.Chrono = c.chronologieSauv(q.r.Context(), q, &d)
 	c.rendre(q, "sauvegardes-vue", "Sauvegardes", "sauvegardes", d)
 }
 
@@ -1043,6 +1045,7 @@ func (c *Console) postVueSauvegardes(q *req) {
 				d := c.donneesVueSauvegardes(q)
 				d.Nouveau = &nouveauPing{Nom: t.Nom, URL: d.Base + "/ping/" + jeton}
 				d.Ajout = true
+				d.Chrono = c.chronologieSauv(ctx, q, &d)
 				c.rendre(q, "sauvegardes-vue", "Sauvegardes", "sauvegardes", d)
 				return
 			}

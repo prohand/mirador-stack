@@ -98,6 +98,9 @@ func (r ReglagesOIDC) pret() bool {
 	return r.Actif && r.Emetteur != "" && r.ClientID != "" && r.Secret != "" && r.Interface != ""
 }
 
+// remplie : prête à être activée d'un clic.
+func (r ReglagesOIDC) remplie() bool { r.Actif = true; return r.pret() }
+
 func (c *Console) lireOIDC(ctx context.Context) ReglagesOIDC {
 	var r ReglagesOIDC
 	if _, err := lireJSONReglage(ctx, c.db, cleReglageOIDC, &r); err != nil {
@@ -545,14 +548,20 @@ func (c *Console) postOIDC(q *req) {
 	if err == nil && f("secret") != "" {
 		n.Secret, err = secrets.Chiffrer(c.opt.Cle, usageSecretOIDC, f("secret"))
 	}
-	if err == nil && n.Actif && n.Secret == "" {
-		err = errors.New("secret du client à saisir")
+	if err == nil {
+		err = c.ecrireOIDC(ctx, q, avant, n)
+	}
+	c.retour(q, "/settings/sso", err, "connexion unique enregistrée")
+}
+
+// ecrireOIDC : réglages déjà vérifiés, code 2FA aussi.
+func (c *Console) ecrireOIDC(ctx context.Context, q *req, avant, n ReglagesOIDC) (err error) {
+	if n.Actif && n.Secret == "" {
+		return errors.New("secret du client à saisir")
 	}
 	// Activée : le fournisseur doit répondre (adresse fausse vue tout de suite).
-	if err == nil && n.Actif {
-		if _, e := oidc.Decouvrir(ctx, clientOIDC, n.Emetteur); e != nil {
-			err = e
-		}
+	if n.Actif {
+		_, err = oidc.Decouvrir(ctx, clientOIDC, n.Emetteur)
 	}
 	if err == nil {
 		// Secret du client déjà chiffré (secrets.Chiffrer) ; ancienne valeur
@@ -566,7 +575,7 @@ func (c *Console) postOIDC(q *req) {
 		c.oidc.f = nil // redécouverte au prochain usage
 		c.oidc.mu.Unlock()
 	}
-	c.retour(q, "/settings/sso", err, "connexion unique enregistrée")
+	return err
 }
 
 // garderSecret : secret non ressaisi. Gardé seulement pour le même

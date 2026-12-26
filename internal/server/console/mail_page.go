@@ -176,6 +176,7 @@ type donneesMail struct {
 	Vue      string
 	Onglets  []ongletCyber
 	Pret     bool // un serveur est réglé
+	Eteinte  bool // éteinte dans Réglages › Fonctions
 	R        messagerie.Reglage
 	E        messagerie.Etat
 	Lu       int64 // dernière lecture réussie
@@ -307,7 +308,7 @@ func (c *Console) baseMail(q *req) (d donneesMail, ok bool) {
 	}
 	d.JoursMax = messagerie.JoursMax
 	d.suivi = c.opt.Messagerie.Un(d.R.ID)
-	d.Pret = d.suivi != nil
+	d.Pret, d.Eteinte = d.suivi != nil, c.opt.Messagerie.Eteint()
 	d.Mailcow, d.Actions, d.AvecSujet, d.NomGenre = d.R.Genre != messagerie.Stalwart, d.R.CleAction != "", !d.R.SansSujet, nomGenre(d.R.Genre)
 	d.R.Cle, d.R.CleAction, d.R.Secret = "", "", "" // jamais dans une page
 	if d.Pret {

@@ -36,6 +36,27 @@ type rapportsMail struct {
 	Vide       bool
 	Domaines   []string // connus, sans rapport
 	ParServeur bool     // un Stalwart en donne déjà
+	Cadences   []choixCadence
+	Apres      []choixApres
+}
+
+type choixCadence struct {
+	Minutes int
+	Texte   string
+	Choisi  bool
+}
+
+type choixApres struct {
+	Cle, Texte string
+	Choisi     bool
+}
+
+// apresLecture : ce que mirador fait d'un message lu (SPEC § 419).
+var apresLecture = []choixApres{
+	{Cle: "", Texte: "ne rien changer"},
+	{Cle: rapportsmail.MarquerRapports, Texte: "marquer les rapports comme lus"},
+	{Cle: rapportsmail.MarquerTout, Texte: "marquer tous les messages comme lus"},
+	{Cle: rapportsmail.Effacer, Texte: "effacer les rapports, pour de bon"},
 }
 
 type bilanRapports struct {
@@ -71,6 +92,13 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 	}
 	r.Mdp = ""
 	t.R, t.Regle, t.Etat = r, r.Hote != "", s.Etat()
+	for _, m := range rapportsmail.Cadences {
+		t.Cadences = append(t.Cadences, choixCadence{m, q.V(dureeLisible(time.Duration(m) * time.Minute)), m == r.Minutes()})
+	}
+	for _, x := range apresLecture {
+		x.Choisi = x.Cle == r.Apres
+		t.Apres = append(t.Apres, x)
+	}
 	if !t.Etat.Le.IsZero() {
 		t.Lu = t.Etat.Le.Unix()
 	}
@@ -227,6 +255,16 @@ func (c *Console) reglerRapports(q *req, f champs) (int, error) {
 			return 0, errors.New("compte et dossier : lettres sans accent, 254 caractères au plus")
 		}
 	}
+	n.Apres, n.SansDemarrage = f.texte("apres"), !f.coche("demarrage")
+	if !slices.ContainsFunc(apresLecture, func(x choixApres) bool { return x.Cle == n.Apres }) {
+		return 0, errors.New("action inconnue")
+	}
+	if n.Cadence, err = strconv.Atoi(f.texte("cadence")); err != nil || !slices.Contains(rapportsmail.Cadences, n.Cadence) {
+		return 0, errors.New("fréquence de lecture inconnue")
+	}
+	if n.Lot, err = strconv.Atoi(f.texte("lot")); err != nil || n.Lot < rapportsmail.LotMin || n.Lot > rapportsmail.LotMax {
+		return 0, errors.New("messages par lecture : entre 10 et 500")
+	}
 	mdp := q.r.PostFormValue("mdp")
 	switch {
 	case len(mdp) > 500:
@@ -250,9 +288,18 @@ func (c *Console) reglerRapports(q *req, f champs) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if n.Apres == rapportsmail.Effacer { // la boîte est la bonne ; effacer ne se rattrape pas
+		if err := c.verifierCode(q); err != nil {
+			return 0, err
+		}
+	}
 	b, err := json.Marshal(n) // #nosec G117 -- mot de passe chiffré
 	if err == nil {
-		err = c.ecrireReglageAudite(ctx, rapportsmail.CleReglage, string(b), "rapports_regles", n.Compte+" · "+n.Hote, q)
+		detail := n.Compte + " · " + n.Hote
+		if n.Apres != "" {
+			detail += " · " + n.Apres
+		}
+		err = c.ecrireReglageAudite(ctx, rapportsmail.CleReglage, string(b), "rapports_regles", detail, q)
 	}
 	if err == nil {
 		c.opt.Rapports.Demander()

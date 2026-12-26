@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,7 +18,8 @@ import (
 
 // Lecture d'une boîte par IMAP (RFC 3501), le strict nécessaire : connexion
 // chiffrée dès le départ, dossier ouvert en lecture seule (EXAMINE), messages
-// lus sans les marquer (BODY.PEEK). Rien n'est modifié ni effacé.
+// lus sans les marquer (BODY.PEEK). Rien n'est modifié ni effacé, sauf si vous
+// l'avez demandé (SPEC § 419) : le dossier est alors ouvert par SELECT.
 
 const (
 	delaiIMAP  = 30 * time.Second
@@ -32,12 +34,13 @@ type imap struct {
 	c   net.Conn
 	r   *bufio.Reader
 	n   int
-	max int // longueur d'une ligne
+	max int    // longueur d'une ligne
+	fin string // dernière réponse finale, en majuscules
 	ctx context.Context
 }
 
 // ouvrirIMAP : connexion, identification et dossier.
-func ouvrirIMAP(ctx context.Context, d func(context.Context, string, string) (net.Conn, error), cfg *tls.Config, hote string, port int, compte, mdp, dossier string) (i *imap, validite string, err error) {
+func ouvrirIMAP(ctx context.Context, d func(context.Context, string, string) (net.Conn, error), cfg *tls.Config, hote string, port int, compte, mdp, dossier, apres string) (i *imap, validite string, err error) {
 	c, err := d(ctx, "tcp", net.JoinHostPort(hote, strconv.Itoa(port)))
 	if err != nil {
 		return nil, "", fmt.Errorf("serveur injoignable : %w", err)
@@ -71,12 +74,28 @@ func ouvrirIMAP(ctx context.Context, d func(context.Context, string, string) (ne
 		}
 		return i, "", err
 	}
-	l2, err := i.commande("EXAMINE", nil, dossier)
+	ouvre := "EXAMINE"
+	if apres != "" {
+		ouvre = "SELECT"
+	}
+	if apres == Effacer { // sans UIDPLUS, effacer un message viderait aussi ceux que d'autres ont mis de côté
+		l, err := i.commande("CAPABILITY", nil)
+		if err != nil {
+			return i, "", err
+		}
+		if !slices.Contains(strings.Fields(strings.ToUpper(strings.Join(l, " "))), "UIDPLUS") {
+			return i, "", errors.New("ce serveur ne sait pas effacer un seul message : choisir « marquer comme lus »")
+		}
+	}
+	l2, err := i.commande(ouvre, nil, dossier)
 	if errors.Is(err, errNon) {
 		err = fmt.Errorf("dossier « %s » introuvable", dossier)
 	}
 	if err != nil {
 		return i, "", err
+	}
+	if apres != "" && strings.Contains(i.fin, "[READ-ONLY]") {
+		return i, "", errors.New("ce compte ne peut que lire ce dossier : ni marquer, ni effacer")
 	}
 	for _, x := range l2 {
 		if _, y, ok := strings.Cut(strings.ToUpper(x), "[UIDVALIDITY "); ok {
@@ -180,7 +199,7 @@ func (i *imap) commande(nom string, blocs func([]byte), args ...string) (lignes 
 			i.delai()
 		}
 		if x, ok := strings.CutPrefix(l, marque+" "); ok {
-			if strings.HasPrefix(strings.ToUpper(x), "OK") {
+			if i.fin = strings.ToUpper(x); strings.HasPrefix(i.fin, "OK") {
 				return lignes, nil
 			}
 			return nil, errNon
@@ -258,4 +277,18 @@ func (i *imap) message(uid uint64) (b []byte, err error) {
 		}
 	})
 	return b, err
+}
+
+// marquerLu et effacer : un seul message, par son numéro.
+func (i *imap) marquerLu(uid uint64) error {
+	_, err := i.commande(fmt.Sprintf(`UID STORE %d +FLAGS.SILENT (\Seen)`, uid), nil)
+	return err
+}
+
+func (i *imap) effacer(uid uint64) error {
+	if _, err := i.commande(fmt.Sprintf(`UID STORE %d +FLAGS.SILENT (\Deleted)`, uid), nil); err != nil {
+		return err
+	}
+	_, err := i.commande(fmt.Sprintf("UID EXPUNGE %d", uid), nil)
+	return err
 }

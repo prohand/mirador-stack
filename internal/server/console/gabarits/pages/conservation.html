@@ -49,4 +49,10 @@
 {{if .Admin}}<div class="cons-bas">{{template "code2fa"}}<button name="action" value="enregistrer">{{t "Enregistrer"}}</button>
 <button name="action" value="defaut" class="secondaire" data-confirmer="{{t "Rétablir les valeurs par défaut ?"}}">{{t "Valeurs par défaut"}}</button></div>{{end}}
 </form>
+{{/* Messages des serveurs de messagerie (SPEC § 418) : effet immédiat, à part des durées ci-dessus. */}}{{if $d.Mails}}<form method="post" class="carte" id="messagerie">{{template "csrf" .CSRF}}<h2>{{t "Messagerie"}}</h2>
+<div class="cons-grille">{{range $m := $d.Mails}}<div class="cons-carte"><div class="cons-tete"><h3>{{.Nom}}</h3><small>{{.Genre}}</small></div>
+<div class="cons-chiffres"><span><b>{{taille .Taille}}</b>{{t "gardés"}}</span><span><b>{{with .Garde}}{{.}}{{else}}—{{end}}</b>{{t "le plus ancien"}}</span></div>
+<div class="cons-champs"><label>{{t "Garder les messages"}} <select name="jours_{{.ID}}">{{range .Choix}}<option value="{{.}}"{{if eq . $m.Jours}} selected{{end}}>{{.}} {{accord . "jour(s)"}}</option>{{end}}</select></label></div></div>{{end}}</div>
+<p class="aide"><small>{{t "Seule la trace des messages est gardée (dates, adresses, sujets), jamais leur contenu. 30 jours au plus. Une durée plus courte efface les plus anciens dans l'heure."}}{{if $d.MailRapports}} {{tf "Rapports DMARC et TLS : gardés 90 jours, %s." (taille $d.MailRapports)}}{{end}}</small></p>
+<div class="cons-bas"><button name="action" value="messagerie" data-code>{{t "Enregistrer"}}</button></div></form>{{end}}
 {{end}}

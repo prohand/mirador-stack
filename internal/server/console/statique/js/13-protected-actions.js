@@ -11,7 +11,11 @@
 //  - data-code : toujours ;
 //  - data-code-sauf="nom" : pas si la case de ce nom est cochée (essai) ;
 //  - data-code-long="nom" : seulement si la fin (début + durée du champ, ou
-//    champ « fin ») est à plus de 24 h d'ici.
+//    champ « fin ») est à plus de 24 h d'ici ;
+//  - data-code-cases : seulement si une case data-code-case a changé
+//    (« allumer » : cochée ; « toujours » : cochée ou décochée, et code neuf
+//    même en mode administration) ;
+//  - data-code-si="nom=valeur" : seulement si ce champ a cette valeur.
 (function () {
   if (!window.HTMLDialogElement) { return; }
   var boite = null, champ = null, suite = null;
@@ -96,10 +100,19 @@
       if (!document.hidden && finAdmin && !modeAdminOuvert()) { fermerModeAdmin(); }
     });
   }
+  function caseChangee(form, quand) {
+    return Array.prototype.some.call(form.querySelectorAll('[data-code-case="' + quand + '"]'), function (c) {
+      return c.checked !== c.defaultChecked && (c.checked || quand === "toujours");
+    });
+  }
   document.addEventListener("submit", function (e) {
     var b = e.submitter, form = e.target;
-    if (!b || !form || !form.querySelector || modeAdminOuvert()) { return; }
-    var besoin = b.hasAttribute("data-code");
+    if (!b || !form || !form.querySelector) { return; }
+    var cases = b.hasAttribute("data-code-cases"), neuf = cases && caseChangee(form, "toujours");
+    if (modeAdminOuvert() && !neuf) { return; }
+    var besoin = b.hasAttribute("data-code") || neuf || (cases && caseChangee(form, "allumer"));
+    var si = (b.getAttribute("data-code-si") || "").split("=");
+    if (si.length === 2 && form.elements[si[0]] && form.elements[si[0]].value === si[1]) { besoin = true; }
     if (besoin && b.getAttribute("data-code-sauf")) {
       var c = form.querySelector('input[type="checkbox"][name="' + b.getAttribute("data-code-sauf") + '"]');
       besoin = !(c && c.checked);

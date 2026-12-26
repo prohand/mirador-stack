@@ -24,6 +24,7 @@ const cheminTunnels = "/tunnels"
 type donneesTunnels struct {
 	Serveurs []serveurTunnels
 	Possible bool // encore de la place
+	Eteinte  bool // éteinte dans Réglages › Fonctions
 	Ajout    formulaireTunnels
 }
 
@@ -60,8 +61,8 @@ func (c *Console) pageTunnels(q *req) {
 		http.NotFound(q.w, q.r)
 		return
 	}
-	etats := c.opt.Pangolin.Etats()
-	d := donneesTunnels{Possible: len(etats) < pangolin.MaxServeurs, Ajout: formulaireTunnels{Suite: "0"}}
+	etats := c.opt.Pangolin.Tous()
+	d := donneesTunnels{Possible: len(etats) < pangolin.MaxServeurs, Eteinte: c.opt.Pangolin.Eteint(), Ajout: formulaireTunnels{Suite: "0"}}
 	for _, e := range etats {
 		v := serveurTunnels{Etat: e, Ouverts: e.EnLignes(), NbCoupes: e.Coupes(), Form: formulaireTunnels{Reglage: e.Reglage, Suite: e.ID}}
 		if !e.Le.IsZero() {
@@ -98,6 +99,9 @@ func (c *Console) postTunnels(q *req) {
 		err := c.changerPangolin(q, "pangolin_retire", f.texte("serveur"), func(l []pangolin.Reglage, i int) ([]pangolin.Reglage, error) {
 			return slices.Delete(l, i, i+1), nil
 		})
+		if err == nil && c.opt.Pangolin.Regles() == 0 { // le prochain ajouté sera lu
+			err = c.allumerTunnels(q, true)
+		}
 		c.retour(q, cheminTunnels, err, "serveur retiré, clé effacée")
 	default:
 		c.retour(q, cheminTunnels, errors.New("action inconnue"), "")
@@ -137,6 +141,27 @@ func (c *Console) changerPangolin(q *req, action, id string, f func([]pangolin.R
 		return err
 	}
 	return c.opt.Pangolin.Synchroniser(context.WithoutCancel(ctx))
+}
+
+// allumerTunnels : interrupteur de Réglages › Fonctions. Éteints, les
+// serveurs et leur clé sont gardés, mais plus rien n'est lu.
+func (c *Console) allumerTunnels(q *req, oui bool) error {
+	if oui != c.opt.Pangolin.Eteint() {
+		return nil // déjà fait
+	}
+	val, action := "1", "pangolin_eteint"
+	if oui {
+		val, action = "", "pangolin_allume"
+	}
+	ctx := context.WithoutCancel(q.r.Context())
+	if err := ecrireReglageAudit(ctx, c.db, pangolin.CleEteint, val, q.qui(), action, "", q.t); err != nil {
+		return err
+	}
+	if err := c.opt.Pangolin.Synchroniser(ctx); err != nil {
+		return err
+	}
+	c.opt.Pangolin.Demander()
+	return nil
 }
 
 func (c *Console) reglerTunnels(q *req, f champs) (sites int, err error) {
@@ -234,7 +259,7 @@ func (c *Console) cartesTunnels(q *req) (l []carteIntegration) {
 	}
 	etats := c.opt.Pangolin.Etats()
 	if len(etats) == 0 {
-		return []carteIntegration{{Cle: "pangolin", Nom: "Pangolin", Icone: "globe", Teinte: "gris", Lien: cheminTunnels, Couverte: true, Etat: "vide",
+		return []carteIntegration{{Cle: "pangolin", Nom: "Pangolin", Icone: "globe", Teinte: "gris", Lien: cheminTunnels, Couverte: true, Etat: pasSuivi(c.opt.Pangolin.Eteint()),
 			Detail: q.T("état des tunnels vers vos sites"), Pied: q.T("pas réglé")}}
 	}
 	for i, e := range etats {

@@ -47,6 +47,10 @@ type Reglage struct {
 	SansSujet bool   `json:"sans_sujet,omitempty"`
 }
 
+// CleEteint : fonction éteinte (Réglages › Fonctions, SPEC § 416.5). Les
+// serveurs réglés et leurs messages sont gardés, plus rien n'est lu.
+const CleEteint = "messagerie_eteinte"
+
 // UsageCle, UsageAction, UsageSecret : lient un secret chiffré à son serveur.
 func UsageCle(id string) string    { return "messagerie.cle." + id }
 func UsageAction(id string) string { return "messagerie.action." + id }
@@ -106,6 +110,7 @@ type Parc struct {
 	mu     sync.RWMutex // le temps de lire ou remplacer la liste
 	suivis []*Suivi
 	n      atomic.Int32
+	eteint atomic.Bool
 	une    sync.Once
 	reveil chan struct{}
 	encore sync.WaitGroup // lectures en cours
@@ -119,9 +124,14 @@ func (p *Parc) Synchroniser(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var eteint bool // une ligne dans « reglages » : éteinte
+	if err := p.Reglages.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM reglages WHERE cle = ?)`, CleEteint).Scan(&eteint); err != nil {
+		return err
+	}
+	p.eteint.Store(eteint)
 	var errs error
 	var garde, retires []*Suivi
-	for _, s := range p.Liste() {
+	for _, s := range p.tous() {
 		if slices.ContainsFunc(l, func(r Reglage) bool { return r.ID == s.ID }) {
 			garde = append(garde, s)
 			continue
@@ -169,11 +179,23 @@ func (p *Parc) poser(l []*Suivi) {
 	p.n.Store(int32(len(l))) // #nosec G115 -- cinq au plus
 }
 
-// Regle : au moins un serveur (entrée du menu), sans lire la base.
-func (p *Parc) Regle() bool { return p.n.Load() > 0 }
+// Regle : au moins un serveur suivi (entrée du menu), sans lire la base.
+func (p *Parc) Regle() bool { return p.n.Load() > 0 && !p.eteint.Load() }
 
-// Liste : les serveurs suivis, dans l'ordre d'ajout.
+// Eteint : fonction éteinte ; Regles : serveurs réglés, même éteinte.
+func (p *Parc) Eteint() bool { return p.eteint.Load() }
+func (p *Parc) Regles() int  { return int(p.n.Load()) }
+
+// Liste : les serveurs suivis, dans l'ordre d'ajout. Vide si la fonction est
+// éteinte : ni page, ni alerte, ni envoi reçu.
 func (p *Parc) Liste() []*Suivi {
+	if p.eteint.Load() {
+		return nil
+	}
+	return p.tous()
+}
+
+func (p *Parc) tous() []*Suivi {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	return slices.Clone(p.suivis)
@@ -227,6 +249,13 @@ func (p *Parc) Boucle(ctx context.Context) {
 				p.Journal.Warn("messagerie : serveurs", "erreur", err)
 			}
 		}
+		if tous && p.eteint.Load() { // la durée de conservation tient toujours
+			for _, s := range p.tous() {
+				if err := s.purgerSeul(ctx, time.Now()); err != nil && ctx.Err() == nil {
+					s.Journal.Warn("messagerie : messages trop vieux", "erreur", err)
+				}
+			}
+		}
 		for _, s := range p.Liste() {
 			if !tous && !s.regarde(time.Now()) {
 				continue
@@ -265,10 +294,11 @@ func (p *Parc) Fermer() error {
 	return errs
 }
 
-// ClesDKIM : domaines des serveurs, pour la vérification du DNS.
+// ClesDKIM : domaines des serveurs, pour la vérification du DNS (une autre
+// fonction : les derniers connus servent encore quand celle-ci est éteinte).
 func (p *Parc) ClesDKIM() map[string]CleDKIM {
 	out := map[string]CleDKIM{}
-	for _, s := range p.Liste() {
+	for _, s := range p.tous() {
 		for d, k := range s.Etat().Domaines {
 			if avant, vu := out[d]; !vu || avant.Publique == "" {
 				out[d] = k

@@ -40,30 +40,38 @@ CREATE TABLE IF NOT EXISTS lecture(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
 // Garder écrit les rapports de vos domaines. autres : ceux d'un domaine
 // inconnu.
 func (s *Suivi) Garder(ctx context.Context, t time.Time, l []*Rapport) (neufs, autres int, err error) {
+	neufs, autres, _, err = s.garder(ctx, t, l)
+	return neufs, autres, err
+}
+
+// garder : laisses, ceux qui ne sont pas dans la base (trop vieux, date
+// fausse, plus de place) ; leur message ne doit pas être effacé.
+func (s *Suivi) garder(ctx context.Context, t time.Time, l []*Rapport) (neufs, autres, laisses int, err error) {
 	if len(l) == 0 {
-		return 0, 0, nil
+		return 0, 0, 0, nil
 	}
 	s.ecrit.Lock()
 	defer s.ecrit.Unlock()
 	permis, err := s.domaines(ctx)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	plein, err := s.plein(ctx)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
 	var total int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM rapports`).Scan(&total); err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	for _, r := range l {
 		if !r.nettoyer() || r.Fin > t.Add(48*time.Hour).Unix() || r.Fin < t.Add(-Garde).Unix() || plein || total+neufs >= maxRapports {
+			laisses++
 			continue
 		}
 		if !aVous(permis, r.Domaine) {
@@ -73,7 +81,7 @@ func (s *Suivi) Garder(ctx context.Context, t time.Time, l []*Rapport) (neufs, a
 		x, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO rapports(genre, organisme, numero, domaine, debut, fin, politique, recu) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.Genre, r.Organisme, r.Numero, r.Domaine, r.Debut, r.Fin, r.Politique, t.Unix())
 		if err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 		if n, _ := x.RowsAffected(); n == 0 {
 			continue
@@ -81,24 +89,24 @@ func (s *Suivi) Garder(ctx context.Context, t time.Time, l []*Rapport) (neufs, a
 		neufs++
 		id, err := x.LastInsertId()
 		if err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 		for _, y := range r.Sources {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, y.IP, y.N, y.DKIM, y.SPF, y.Sort, y.De, y.Signe); err != nil {
-				return 0, 0, err
+				return 0, 0, 0, err
 			}
 		}
 		for _, y := range r.Liaisons {
 			b, err := json.Marshal(y.Echecs)
 			if err != nil {
-				return 0, 0, err
+				return 0, 0, 0, err
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO liaisons VALUES (?, ?, ?, ?, ?, ?)`, id, y.Genre, y.MX, y.Reussies, y.Ratees, string(b)); err != nil {
-				return 0, 0, err
+				return 0, 0, 0, err
 			}
 		}
 	}
-	return neufs, autres, tx.Commit()
+	return neufs, autres, laisses, tx.Commit()
 }
 
 // plein : plus de place ; les rapports suivants ne sont pas gardés.
