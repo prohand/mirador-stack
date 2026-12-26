@@ -5031,6 +5031,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **À mettre à jour** : le serveur seulement. **Mesures** : aucun nouveau relevé ; trois lectures de plus à l'ouverture de Santé de
   mirador.
 
+## Menu sur téléphone : flèche des sous-menus (SPEC § 422) **[Validé le 26/12]**
+
+- **Fait** : zone d'appui plus grande, sous-entrées en retrait.
+- **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
+
+## Bases de données sous Docker (SPEC § 423) **[Validé le 26/12]**
+
+- **Fait** : bases trouvées par l'agent, un seul bloc à coller, lecture sans port ni collecteur ; versions sans correctifs,
+  machines sans sauvegarde, tailles et progression, liens avec le conteneur, alerte « Base qui grossit vite ».
+- **À mettre à jour** : le serveur, puis l'agent des machines Docker.
+- **Mesures** : 0,3 ms et 0,1 Mo passager par base et par minute dans l'agent ; exporteur 6 Mo ; 20 à 60 séries par base.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -684,6 +684,16 @@ func ReglesMirador() []Regle {
 			Description: "Une application (compte {{ $labels.usename }}) a ouvert une transaction et ne fait plus rien : les lignes touchées restent bloquées " +
 				"et les tables gonflent. Que faire : régler l'application, ou idle_in_transaction_session_timeout dans PostgreSQL.",
 			Note: "SPEC § 406"}),
+		m(Regle{Nom: "BaseGrossitVite", Groupe: "bases",
+			Expr: `(max by (instance, job, datname) (pg_database_size_bytes) - max by (instance, job, datname) (pg_database_size_bytes offset 1d)) > 2e9 ` +
+				`and max by (instance, job, datname) (pg_database_size_bytes) > 1.5 * max by (instance, job, datname) (pg_database_size_bytes offset 1d)`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "La base {{ $labels.datname }} de {{ $labels.instance }} a pris {{ $value | humanize1024 }}o en un jour",
+			Description: "Plus de la moitié de sa taille d'hier, et plus de 2 Go. Causes courantes : import, journal d'une application jamais vidé, " +
+				"nettoyage (VACUUM) bloqué par une transaction oubliée. Que faire : chercher la table qui grossit avant que le disque soit plein. " +
+				"Import voulu : rien à faire, l'alerte se ferme le lendemain.",
+			Note: "SPEC § 423"}),
 		// Idées de SIEM (SPEC § 352 à 360) : séries écrites par le serveur
 		// d'après ses événements de sécurité, tenues 24 h (sauf les rafales
 		// et les logs : une heure au plus).

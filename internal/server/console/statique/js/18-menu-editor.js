@@ -218,8 +218,11 @@
     var cache = !lien.offsetParent || nav.classList.contains("edition") || (appli && appli.classList.contains("replie") && !appli.classList.contains("ouvert"));
     b.hidden = cache;
     if (cache) { return; }
-    b.style.top = (lien.offsetTop + (lien.offsetHeight - 28) / 2) + "px";
-    b.style.left = (lien.offsetLeft + lien.offsetWidth - 30) + "px";
+    // Toute la hauteur de la ligne : au doigt, un appui un peu à côté de la
+    // flèche ouvrait la page (SPEC § 422). Largeur : feuille de style.
+    b.style.top = lien.offsetTop + "px";
+    b.style.height = lien.offsetHeight + "px";
+    b.style.left = (lien.offsetLeft + lien.offsetWidth - b.offsetWidth) + "px";
   }
   function appliquer() {
     nav.classList.toggle("plie-" + parent, plie);

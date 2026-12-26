@@ -201,6 +201,11 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		add(aRegarder{Classe: "attention", Icone: "horloge", Puce: "orange", Court: tr("fin de support"), Titre: trf("%d machine(s) sans support, ou bientôt", n),
 			Texte: trf("%s · plus de correctifs de sécurité", noms(finis)), Lien: "/inventory#echeances", Action: tr("Voir")})
 	}
+	// Bases de données dont la version n'est plus suivie (SPEC § 423).
+	if ls := c.basesFinies(ctx, t); len(ls) > 0 {
+		add(aRegarder{Classe: "attention", Icone: "base", Puce: "orange", Court: tr("base à mettre à jour"), Titre: trf("%d base(s) de données sans correctifs, ou bientôt", len(ls)),
+			Texte: noms(ls), Lien: cheminBases, Action: tr("Voir")})
+	}
 	if d.Nouveautes > 0 {
 		add(aRegarder{Classe: "info", Icone: "loupe", Puce: "bleu", Court: tr("éléments à valider"), Titre: trf("%d élément(s) détecté(s) à valider", d.Nouveautes),
 			Texte: tr("services, conteneurs, tâches trouvés par les agents"), Lien: "/machines", Action: tr("Voir")})

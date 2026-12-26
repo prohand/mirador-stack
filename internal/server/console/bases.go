@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
@@ -34,14 +35,15 @@ const (
 	cacheBas         = 0.90
 	assezDeLectures  = "10000" // en dessous, la part lue en mémoire ne dit rien
 
+	exprBasesTrouvees = `count(node_docker_container_database_info)`
+
 	exprBases = `max by (instance, job, __name__) (last_over_time({__name__=~"pg_up|mysql_up"}` + basesVuesDans + `))`
 )
 
-// Filtres « Garder » proposés (200 caractères au plus) : ce que lisent cette
-// page, ses courbes et ses alertes, rien d'autre.
+// Filtres « Garder » proposés pour le collecteur.
 const (
-	garderPostgres = `pg_(up|static|replication_(is|lag).*|settings_max_connections|stat_activity_max_tx.*|stat_database_(blks|deadl|numb|xact|temp_b).*|database_size_bytes|stat_replication_pg_wal_lsn_diff)`
-	garderMySQL    = `mysql_(up|version_info|slave_status_.*(running|errno|behind_.*)|global_.*_(max_connections|threads_(conn|run).*|.*queries|innodb_deadlocks|innodb_buffer_pool_(size|read.*)|read_only))`
+	garderPostgres = config.GarderPostgres
+	garderMySQL    = config.GarderMySQL
 )
 
 type replicationBase struct {
@@ -66,6 +68,11 @@ type baseSuivie struct {
 	Attente         float64 // plus longue transaction ouverte sans rien faire, s
 	Copies          int     // PostgreSQL principal : copies branchées
 	Replication     []replicationBase
+
+	// Remplis par completerBases (SPEC § 423).
+	Support       dateFin
+	Tailles       []placeBase
+	TaillesDePlus int
 }
 
 func (b baseSuivie) Postgres() bool { return b.Moteur == "PostgreSQL" }
@@ -94,12 +101,27 @@ type vueBases struct {
 	Incomplet                bool
 	GarderPostgres, GarderMy string
 	Collecteurs              []string // pour l'aide
+	ASuivre                  []baseDocker
 }
 
 func (c *Console) pageBases(q *req) {
 	ctx, lectures := suivreLectures(q.r.Context())
 	v := vueBases{GarderPostgres: garderPostgres, GarderMy: garderMySQL}
 	v.Bases = c.lireBases(ctx, q.l, q.t)
+	trouvees := c.lireBasesDocker(ctx, q.l, q.t)
+	var machines []string
+	for _, b := range v.Bases {
+		machines = append(machines, b.Machine)
+	}
+	for _, b := range trouvees {
+		machines = append(machines, b.Machine)
+	}
+	sans := c.machinesSansSauvegarde(q, machines)
+	c.completerBases(ctx, q.l, v.Bases, sans, q.t)
+	v.ASuivre = c.basesASuivre(ctx, q.l, trouvees, v.Bases, q.t)
+	for i := range v.ASuivre {
+		v.ASuivre[i].SansSauvegarde = sans[v.ASuivre[i].Machine]
+	}
 	for _, b := range v.Bases {
 		switch b.Etat {
 		case "erreur":
@@ -118,12 +140,16 @@ func (c *Console) pageBases(q *req) {
 	c.rendre(q, "bases", "Bases de données", "bases", v)
 }
 
-// noterBases : l'entrée du menu n'est montrée que s'il y a une base.
+// noterBases : l'entrée du menu n'est montrée que s'il y a une base, suivie ou
+// trouvée sous Docker.
 func (c *Console) noterBases(ctx context.Context, t time.Time) {
 	if t.Unix()-c.basesLe.Load() < 300 {
 		return
 	}
 	l, err := c.instantParc(ctx, exprBases, t)
+	if err == nil && len(l) == 0 {
+		l, err = c.instantParc(ctx, exprBasesTrouvees, t)
+	}
 	if err == nil {
 		c.basesVues.Store(len(l) > 0)
 		c.basesLe.Store(t.Unix())
@@ -199,11 +225,7 @@ func (c *Console) lireBases(ctx context.Context, l i18n.Langue, t time.Time) []b
 	}
 	if my {
 		lire(`last_over_time(mysql_version_info`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
-			v := e.Etiquettes.Get("version")
-			if strings.Contains(strings.ToLower(v+e.Etiquettes.Get("version_comment")), "mariadb") {
-				b.Moteur = "MariaDB"
-			}
-			b.Version, _, _ = strings.Cut(v, "-")
+			b.Moteur, b.Version = versionMySQL(e)
 		}, par)
 		lire(`last_over_time(mysql_global_status_threads_connected`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) { b.Connexions = e.Valeur }, par)
 		lire(`last_over_time(mysql_global_variables_max_connections`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) { b.Max = e.Valeur }, par)
@@ -234,26 +256,47 @@ func (c *Console) lireBases(ctx context.Context, l i18n.Langue, t time.Time) []b
 		b.juger(l, repondent[k])
 		out = append(out, *b)
 	}
-	rang := map[string]int{"erreur": 0, "attention": 1, "gris": 2, "ok": 3}
-	slices.SortFunc(out, func(a, b baseSuivie) int {
-		return cmp.Or(cmp.Compare(rang[a.Etat], rang[b.Etat]), comparerNaturel(a.Machine, b.Machine), cmp.Compare(a.Job, b.Job))
-	})
+	trierBases(out)
 	return out
 }
 
+// trierBases : les plus graves d'abord.
+func trierBases(l []baseSuivie) {
+	rang := map[string]int{"erreur": 0, "attention": 1, "gris": 2, "ok": 3}
+	slices.SortFunc(l, func(a, b baseSuivie) int {
+		return cmp.Or(cmp.Compare(rang[a.Etat], rang[b.Etat]), comparerNaturel(a.Machine, b.Machine), cmp.Compare(a.Job, b.Job))
+	})
+}
+
+// versionMySQL : « MySQL » ou « MariaDB », et sa version sans suffixe.
+func versionMySQL(e alertes.Echantillon) (moteur, version string) {
+	v := e.Etiquettes.Get("version")
+	moteur = "MySQL"
+	if strings.Contains(strings.ToLower(v+e.Etiquettes.Get("version_comment")), "mariadb") {
+		moteur = "MariaDB"
+	}
+	version, _, _ = strings.Cut(v, "-")
+	return moteur, version
+}
+
+// signaler : une raison de plus ; l'état ne fait que s'aggraver.
+func (b *baseSuivie) signaler(etat, texte, detail string) {
+	if etat == "erreur" || b.Etat != "erreur" {
+		b.Etat = etat
+	}
+	b.Raisons = append(b.Raisons, raisonCyber{texte, detail})
+	b.Texte = textesEtatBase[b.Etat]
+}
+
+var textesEtatBase = map[string]string{"ok": "en marche", "attention": "à surveiller", "erreur": "problème"}
+
 // juger : état d'une base, et pourquoi (mêmes seuils que les alertes).
 func (b *baseSuivie) juger(l i18n.Langue, repond bool) {
-	pire := func(etat, texte string, detail string) {
-		if etat == "erreur" || b.Etat != "erreur" {
-			b.Etat = etat
-		}
-		b.Raisons = append(b.Raisons, raisonCyber{texte, detail})
-	}
-	b.Etat = "ok"
+	b.Etat, b.Texte = "ok", textesEtatBase["ok"]
 	switch {
 	case b.Muette:
 		b.Etat, b.Texte = "gris", "plus de relevé"
-		b.Raisons = []raisonCyber{{Texte: "l'exporteur ou le collecteur ne répond plus"}}
+		b.Raisons = []raisonCyber{{Texte: "l'exporteur, le collecteur ou l'agent ne répond plus"}}
 		return
 	case !repond:
 		b.Etat, b.Texte = "erreur", "injoignable"
@@ -261,20 +304,19 @@ func (b *baseSuivie) juger(l i18n.Langue, repond bool) {
 		return
 	}
 	if b.Max > 0 && b.Connexions/b.Max >= connexionsHautes {
-		pire("attention", "connexions presque toutes prises", "")
+		b.signaler("attention", "connexions presque toutes prises", "")
 	}
 	for _, r := range b.Replication {
 		switch {
 		case r.Arretee:
-			pire("erreur", "copie arrêtée", r.Source)
+			b.signaler("erreur", "copie arrêtée", r.Source)
 		case r.Retard >= retardHaut.Seconds():
-			pire("attention", "copie en retard", i18n.Valeur(l, dureeLisible(time.Duration(r.Retard)*time.Second)))
+			b.signaler("attention", "copie en retard", i18n.Valeur(l, dureeLisible(time.Duration(r.Retard)*time.Second)))
 		}
 	}
 	if b.Attente >= attenteHaute.Seconds() {
-		pire("attention", "transaction oubliée depuis", i18n.Valeur(l, dureeLisible(time.Duration(b.Attente)*time.Second)))
+		b.signaler("attention", "transaction oubliée depuis", i18n.Valeur(l, dureeLisible(time.Duration(b.Attente)*time.Second)))
 	}
-	b.Texte = map[string]string{"ok": "en marche", "attention": "à surveiller", "erreur": "problème"}[b.Etat]
 }
 
 // MemoireBasse : la base relit souvent le disque (pas une alerte : normal

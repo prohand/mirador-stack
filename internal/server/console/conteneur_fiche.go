@@ -88,6 +88,9 @@ func (c *Console) lireFicheConteneur(ctx context.Context, lg i18n.Langue, machin
 	if l.Application != "" {
 		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "application"), Texte: l.Application, Lien: "/applications/" + url.PathEscape(l.Application)})
 	}
+	if c.basesVues.Load() && c.baseDuConteneur(ctx, l.Machine, l.Nom, t) {
+		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "base de données"), Texte: i18n.T(lg, "voir son état"), Lien: cheminBases})
+	}
 	if l.ImageChangee != "" {
 		f.Pastilles = append(f.Pastilles, pastilleCt{Texte: l.ImageChangee})
 	}
