@@ -438,14 +438,11 @@ func ReglesMirador() []Regle {
 				"Vérifier NTP (timedatectl) sur la machine."}),
 		// Avant l'écart (SPEC § 410) : la machine ne reçoit plus l'heure.
 		m(Regle{Nom: "HeureNonSynchronisee", Groupe: "mirador",
-			Expr:    `min by (instance) (mirador_heure_synchronisee) == 0`,
+			Expr:    exprHeure,
 			Pour:    Duree(30 * time.Minute),
 			Gravite: Avertissement,
-			Resume:  "{{ $labels.instance }} ne met plus son horloge à l'heure",
-			Description: "Le système n'a plus reçu l'heure exacte depuis environ 9 h, ou jamais depuis son démarrage : l'horloge va dériver peu à peu " +
-				"(codes à usage unique refusés, certificats, cluster, journaux mal datés). Que faire : « timedatectl », puis vérifier le service " +
-				"(chrony, systemd-timesyncd ou ntpd) et que la machine joint son serveur de temps (port UDP 123).",
-			Note: "SPEC § 410"}),
+			Resume:  resumeHeure, Description: descrHeure,
+			Note: "SPEC § 410 et 426"}),
 		m(Regle{Nom: "MiseAJourAgentEchouee", Groupe: "mirador",
 			Expr:    `mirador_machine_maj_echec == 1`,
 			Pour:    Duree(30 * time.Minute), // SPEC § 61 : pas d'alerte pour une vérification ratée une fois

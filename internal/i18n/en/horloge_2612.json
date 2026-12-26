@@ -1,0 +1,14 @@
+{
+  "Mise à l'heure (NTP)": "Clock sync (NTP)",
+  "Heure (NTP)": "Clock (NTP)",
+  "Serveur de temps": "Time server",
+  "Écart d'heure (secondes)": "Clock offset (seconds)",
+  "décalée": "off",
+  "à l'heure": "in sync",
+  "pas lue": "not read",
+  "écart de %s": "%s off",
+  "aucun serveur de temps": "no time server",
+  "Windows : système et mise à l'heure.": "Windows: OS and clock sync.",
+  "(agent plus ancien, ou FreeBSD) :": "(older agent, or FreeBSD):",
+  "Le système n'a plus reçu l'heure exacte depuis environ 9 h (Windows : un jour), ou jamais depuis son démarrage, ou sa mise à l'heure est désactivée. L'horloge va dériver peu à peu (codes à usage unique refusés, certificats, cluster, journaux mal datés). Que faire : « timedatectl » (Windows : « w32tm /query /status »), puis vérifier le service de temps et que la machine joint son serveur (port UDP 123).": "The system has not received the exact time for about 9 h (Windows: one day), or never since it started, or its clock sync is turned off. The clock will slowly drift (one-time codes refused, certificates, cluster, wrong log dates). What to do: \"timedatectl\" (Windows: \"w32tm /query /status\"), then check the time service and that the machine can reach its server (UDP port 123)."
+}

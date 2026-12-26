@@ -188,8 +188,21 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"AgentMuet":        {ExprAgentMuet, resumeAgentMuet, resumeAgentMuet, descrAgentMuet45, descrAgentMuet},
 	"CertificatSyslogBientotExpire": {exprCertificatSyslog, resumeCertificatSyslog, resumeCertificatSyslog,
 		descrCertificatSyslog0351, descrCertificatSyslog},
-	"MailDNSChange": {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
+	"MailDNSChange":        {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
+	"HeureNonSynchronisee": {exprHeure, resumeHeure, resumeHeure, descrHeure410, descrHeure},
 }
+
+// HeureNonSynchronisee : Windows en plus (SPEC § 426).
+const (
+	exprHeure     = `min by (instance) (mirador_heure_synchronisee) == 0`
+	resumeHeure   = "{{ $labels.instance }} ne met plus son horloge à l'heure"
+	descrHeure410 = "Le système n'a plus reçu l'heure exacte depuis environ 9 h, ou jamais depuis son démarrage : l'horloge va dériver peu à peu " +
+		"(codes à usage unique refusés, certificats, cluster, journaux mal datés). Que faire : « timedatectl », puis vérifier le service " +
+		"(chrony, systemd-timesyncd ou ntpd) et que la machine joint son serveur de temps (port UDP 123)."
+	descrHeure = "Le système n'a plus reçu l'heure exacte depuis environ 9 h (Windows : un jour), ou jamais depuis son démarrage, ou sa mise à l'heure est désactivée. " +
+		"L'horloge va dériver peu à peu (codes à usage unique refusés, certificats, cluster, journaux mal datés). Que faire : « timedatectl » " +
+		"(Windows : « w32tm /query /status »), puis vérifier le service de temps et que la machine joint son serveur (port UDP 123)."
+)
 
 // MailDNSChange (SPEC § 403) : ces changements sont page Domaines depuis le
 // § 393, et le CAA (qui peut créer un certificat) est suivi aussi.

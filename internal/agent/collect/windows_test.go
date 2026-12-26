@@ -85,3 +85,21 @@ func BenchmarkCollecteursWindows(b *testing.B) {
 		}
 	}
 }
+
+// Mise à l'heure (SPEC § 426) : vrais réglages et vrai journal du runner.
+func TestHeureWindowsReelle(t *testing.T) {
+	r, err := lireHeureWindows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%+v", r)
+	if r.Service != "w32time" || (r.EtatConnu && r.OK && r.Serveur == "") {
+		t.Errorf("relevé incomplet : %+v", r)
+	}
+}
+
+func BenchmarkHeureWindows(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		_, _ = lireHeureWindows()
+	}
+}

@@ -34,7 +34,7 @@ func TestFicheCluster(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/machines/pve1")
 	pageContient(t, corps, []string{`id="cluster"`, "Cluster Proxmox", "quorum présent", "3 nœuds", "2 réplications", "<strong>maison</strong>",
-		`<strong>100</strong> <span class="doux">web</span>`, "4 essais ratés", "hors ligne", "Mise à l'heure", "arrêtée",
+		`<strong>100</strong> <span class="doux">web</span>`, "4 essais ratés", "hors ligne", "arrêtée",
 		`title="2 problèmes dans le cluster Proxmox"`}, []string{"quorum perdu"})
 	if strings.Index(corps, "<strong>100</strong>") > strings.Index(corps, "<strong>9</strong>") {
 		t.Error("la réplication en échec doit venir en premier")

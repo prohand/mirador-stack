@@ -9,34 +9,52 @@ import (
 	"mirador-stack/internal/agent/metrics"
 )
 
-// Heure : la machine reçoit-elle encore l'heure exacte ? (SPEC § 410)
+// Heure : la machine reçoit-elle encore l'heure exacte, et de qui ?
+// (SPEC § 410 et 426)
 //
-//	mirador_heure_synchronisee : 1 oui, 0 non
+//	mirador_heure_synchronisee              1 oui, 0 non
+//	mirador_heure_source_info{service, serveur}  1
 //
-// La réponse vient de systemd-timedated (« System clock synchronized » de
-// timedatectl), quel que soit le service : chrony, systemd-timesyncd, ntpd…
-// Le noyau passe à « non » environ 9 h après la dernière mise à l'heure :
-// l'horloge n'a alors dérivé que d'une seconde ou deux.
+// Linux : la réponse vient de systemd-timedated (« System clock
+// synchronized » de timedatectl), quel que soit le service. Le noyau passe à
+// « non » environ 9 h après la dernière mise à l'heure : l'horloge n'a alors
+// dérivé que d'une seconde ou deux. Windows : service de temps (heure_windows.go).
 //
-// Demandé toutes les 15 min, à part (timedated peut mettre du temps à
-// démarrer) ; la dernière réponse est renvoyée à chaque passage. Sans
-// systemd : rien n'est envoyé, donc aucune alerte.
+// Demandé à part (la réponse peut mettre du temps), toutes les 15 min
+// (Windows : une heure) ; la dernière réponse est renvoyée à chaque passage.
+// État pas connu : rien n'est envoyé, donc aucune alerte.
 type Heure struct {
-	lire       func() (bool, error)
+	lire       func() (releveHeure, error)
 	maintenant func() time.Time
+	periode    time.Duration
 
 	mu       sync.Mutex
 	enCours  bool
 	derniere time.Time // dernière demande
 	lu       time.Time // dernière réponse
-	ok       bool
+	r        releveHeure
 }
 
-const (
-	periodeHeure = 15 * time.Minute
-	// ageMaxHeure : réponse plus vieille (timedated en panne) : plus envoyée.
-	ageMaxHeure = time.Hour
-)
+// releveHeure : une réponse.
+type releveHeure struct {
+	EtatConnu, OK bool
+	Service       string // systemd-timesyncd, chrony, ntpd, w32time ; vide : pas reconnu
+	Serveur       string // vide : aucun serveur retenu
+}
+
+// ajouter les séries d'une réponse.
+func (r releveHeure) ajouter(b *metrics.Batch) {
+	if r.EtatConnu {
+		b.Add("mirador_heure_synchronisee", bool01(r.OK))
+	}
+	switch {
+	case r.Service == "":
+	case r.Serveur == "":
+		b.Add("mirador_heure_source_info", 1, metrics.L("service", r.Service))
+	default:
+		b.Add("mirador_heure_source_info", 1, metrics.L("serveur", r.Serveur), metrics.L("service", r.Service))
+	}
+}
 
 // Nom identifie le collecteur dans les journaux.
 func (h *Heure) Nom() string { return "heure" }
@@ -45,26 +63,27 @@ func (h *Heure) Nom() string { return "heure" }
 func (h *Heure) Lent() bool { return true }
 
 // Collecter envoie la dernière réponse, et en demande une nouvelle au besoin.
+// Une réponse plus vieille que quatre périodes (service en panne) n'est plus envoyée.
 func (h *Heure) Collecter(b *metrics.Batch) error {
 	t := h.maintenant()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !h.enCours && (h.derniere.IsZero() || t.Sub(h.derniere) >= periodeHeure || t.Before(h.derniere)) {
+	if !h.enCours && (h.derniere.IsZero() || t.Sub(h.derniere) >= h.periode || t.Before(h.derniere)) {
 		h.enCours, h.derniere = true, t
 		go h.demander(t)
 	}
-	if age := t.Sub(h.lu); !h.lu.IsZero() && age >= 0 && age < ageMaxHeure {
-		b.Add("mirador_heure_synchronisee", bool01(h.ok))
+	if age := t.Sub(h.lu); !h.lu.IsZero() && age >= 0 && age < 4*h.periode {
+		h.r.ajouter(b)
 	}
 	return nil
 }
 
 func (h *Heure) demander(t time.Time) {
-	ok, err := h.lire()
+	r, err := h.lire()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.enCours = false
 	if err == nil { // pas de systemd, pas de D-Bus : silence voulu
-		h.ok, h.lu = ok, t
+		h.r, h.lu = r, t
 	}
 }

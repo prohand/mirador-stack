@@ -1811,7 +1811,7 @@ table.dernieres-alertes tr.en-cours.g-info > td:first-child { box-shadow: inset 
 .frise-24h { display: block; width: 96px; height: 12px; }
 .frise-24h .ok { fill: var(--ok); } .frise-24h .deg { fill: var(--attention-trait); } .frise-24h .pan { fill: var(--erreur); } .frise-24h .vide { fill: var(--bord-champ); }
 /* Filtre par étiquette. */
-.puces-etiquettes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.puces-etiquettes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
 .puces-etiquettes a { padding: 4px 11px; border: 1px solid var(--bord-doux); border-radius: 999px; background: var(--carte); color: var(--texte); font-size: 13px; text-decoration: none; }
 .puces-etiquettes a:hover { background: var(--survol); }
 .puces-etiquettes a[aria-current="true"] { border-color: var(--accent); }

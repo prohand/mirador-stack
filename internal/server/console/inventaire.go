@@ -33,8 +33,8 @@ type inventaireMachine struct {
 	Memoire                      string
 	memoireOctets                float64
 	Systeme, Noyau, Architecture string
-	Heure                        string // « oui », « non », vide : pas su (SPEC § 410 ; fiche seulement)
-	vu                           bool   // au moins une série d'inventaire reçue
+	Horloge                      horlogeMachine // mise à l'heure (SPEC § 410 et 426)
+	vu                           bool           // au moins une série d'inventaire reçue
 }
 
 // typesChassis : table SMBIOS des boîtiers, rangée en quelques familles.
@@ -61,7 +61,7 @@ func nomMateriel(fabricant, modele string) string {
 func (i inventaireMachine) Materiel() string { return nomMateriel(i.Fabricant, i.Modele) }
 
 // metriquesInventaire : séries lues pour l'inventaire.
-const metriquesInventaire = `node_dmi_info|node_os_info|node_cpu_info|node_uname_info|node_memory_MemTotal_bytes`
+const metriquesInventaire = `node_dmi_info|node_os_info|node_cpu_info|node_uname_info|node_memory_MemTotal_bytes|` + metriquesHorloge
 
 // remplirInventaire : ajoute à inv ce que dit une série.
 func remplirInventaire(inv *inventaireMachine, e alertes.Echantillon, l i18n.Langue) {
@@ -95,11 +95,14 @@ func remplirInventaire(inv *inventaireMachine, e alertes.Echantillon, l i18n.Lan
 	case "node_uname_info":
 		inv.Noyau = strings.TrimSpace(et.Get("sysname") + " " + et.Get("release"))
 		inv.Architecture = et.Get("machine")
-	case "mirador_heure_synchronisee":
-		inv.Heure = "non"
-		if e.Valeur == 1 {
-			inv.Heure = "oui"
+		if et.Get("sysname") == "Windows" { // pas de node_os_info
+			inv.Systeme = et.Get("version")
 		}
+	case "mirador_heure_synchronisee", "mirador_heure_source_info":
+		inv.vu = true // Windows : pas d'autre inventaire
+		inv.Horloge.lire(e)
+	case "mirador_machine_decalage_horloge_secondes":
+		inv.Horloge.lire(e)
 	case "node_memory_MemTotal_bytes":
 		inv.memoireOctets = e.Valeur
 		inv.Memoire = i18n.Valeur(l, tailleLisible(int64(e.Valeur)))
@@ -134,7 +137,9 @@ type donneesInventaire struct {
 	Lignes      []inventaireMachine
 	Recherche   string
 	Muettes     map[string]int64 // muettes : dernière donnée (SPEC § 282)
-	SansInfo    []string         // machines à agent sans inventaire (agent ancien, Windows…)
+	SansInfo    []string         // machines à agent sans inventaire (agent ancien, FreeBSD…)
+	Heures      []filtreHeure    // « à l'heure », « arrêtée »… (SPEC § 426)
+	Heure       string           // filtre choisi
 	Modeles     int              // modèles différents
 	Systemes    []compteTexte
 	NbAvecInfos int
@@ -235,12 +240,13 @@ func (c *Console) pageInventaire(q *req) {
 		garde := lignes[:0]
 		for _, x := range lignes {
 			if strings.Contains(strings.ToLower(strings.Join([]string{x.Machine, x.Site, x.Fabricant, x.Modele, x.Processeur,
-				x.Systeme, x.Noyau, x.BIOS, x.CarteMere}, " ")), r) {
+				x.Systeme, x.Noyau, x.BIOS, x.CarteMere, x.Horloge.Serveur, x.Horloge.Service}, " ")), r) {
 				garde = append(garde, x)
 			}
 		}
 		lignes = garde
 	}
+	lignes, d.Heures, d.Heure = filtrerHeure(lignes, d.Recherche, q.r.URL.Query().Get("heure"))
 	d.Lignes = lignes
 	modeles, systemes := map[string]bool{}, map[string]int{}
 	for _, x := range lignes {
@@ -275,7 +281,8 @@ func (c *Console) inventaireCSV(q *req, lignes []inventaireMachine, es map[strin
 	q.w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="mirador-inventaire-%s.csv"`, q.t.Format("2006-01-02")))
 	w := csv.NewWriter(q.w)
 	titres := []string{q.T("Machine"), q.T("Site"), q.T("Fabricant"), q.T("Modèle matériel"), q.T("Type"), q.T("Carte mère"), q.T("BIOS"),
-		q.T("Date du BIOS"), q.T("Processeur"), q.T("Cœurs"), q.T("Mémoire (octets)"), q.T("Système"), q.T("Noyau"), q.T("Architecture")}
+		q.T("Date du BIOS"), q.T("Processeur"), q.T("Cœurs"), q.T("Mémoire (octets)"), q.T("Système"), q.T("Noyau"), q.T("Architecture"),
+		q.T("Mise à l'heure (NTP)"), q.T("Serveur de temps"), q.T("Écart d'heure (secondes)")}
 	if es != nil { // module « Garantie et fin de support » coché
 		titres = append(titres, q.T("Fin de support"), q.T("Fin de garantie"), q.T("Note de garantie"))
 	}
@@ -283,7 +290,7 @@ func (c *Console) inventaireCSV(q *req, lignes []inventaireMachine, es map[strin
 	for _, x := range lignes {
 		ligne := []string{csvSur(x.Machine), csvSur(x.Site), csvSur(x.Fabricant), csvSur(x.Modele), csvSur(x.Type), csvSur(x.CarteMere),
 			csvSur(x.BIOS), csvSur(x.BIOSDate), csvSur(x.Processeur), strconv.Itoa(x.Coeurs), strconv.FormatFloat(x.memoireOctets, 'f', 0, 64),
-			csvSur(x.Systeme), csvSur(x.Noyau), csvSur(x.Architecture)}
+			csvSur(x.Systeme), csvSur(x.Noyau), csvSur(x.Architecture), q.T(x.Horloge.Libelle()), csvSur(x.Horloge.Serveur), x.Horloge.csvEcart()}
 		if es != nil {
 			var support, garantie, note string
 			if e := es[x.Machine]; e != nil {

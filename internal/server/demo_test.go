@@ -113,6 +113,15 @@ func TestDemoInterface(t *testing.T) {
 		sys := [][3]string{{"debian", "11", "Debian GNU/Linux 11 (bullseye)"}, {"debian", "12", "Debian GNU/Linux 12 (bookworm)"},
 			{"ubuntu", "22.04", "Ubuntu 22.04.5 LTS"}, {"debian", "13", "Debian GNU/Linux 13 (trixie)"}, {"arch", "", "Arch Linux"}}[i%5]
 		mk("node_os_info", func(int) float64 { return 1 }, "id", sys[0], "version_id", sys[1], "pretty_name", sys[2])
+		// Mise à l'heure (SPEC § 426) : arrêtée sur pve1, à l'heure ailleurs.
+		mk("mirador_heure_synchronisee", func(int) float64 {
+			if m == "pve1" {
+				return 0
+			}
+			return 1
+		})
+		mk("mirador_heure_source_info", func(int) float64 { return 1 }, "service", []string{"chrony", "chrony", "systemd-timesyncd", "ntpd", "chrony"}[i%5],
+			"serveur", []string{"ntp.example.org", "", "0.pool.example.org", "192.0.2.123", "ntp.example.org"}[i%5])
 		// Compteur « idle » toujours croissant : CPU entre ~5 et ~35 %.
 		mk("node_cpu_seconds_total", func(k int) float64 { return float64(k)*(26-2*ph) - 90*math.Sin(float64(k)/30+ph) }, "cpu", "0", "mode", "idle")
 		mk("node_memory_MemAvailable_bytes", func(k int) float64 { return float64(8<<30) * (0.62 - 0.09*ph + 0.06*math.Sin(float64(k)/90)) })
@@ -291,7 +300,6 @@ func TestDemoInterface(t *testing.T) {
 				mk("mirador_pve_replication_echecs", func(int) float64 { return v }, "id", id, "cible", "pve2")
 				mk("mirador_pve_replication_timestamp_seconds", func(int) float64 { return float64(now.Add(-time.Duration(1+9*v) * time.Hour).Unix()) }, "id", id, "cible", "pve2")
 			}
-			mk("mirador_heure_synchronisee", func(int) float64 { return 0 })
 			for i, d := range []string{"sda", "sdb", "nvme0"} {
 				mk("smartctl_device_smart_status", un, "device", d)
 				base := 36 + 6*float64(i) // nvme0 plus chaud, qui monte à la fin (alerte « Disque chaud »)

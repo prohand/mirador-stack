@@ -379,7 +379,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{with .Memoire}}<tr><th>{{t "Mémoire"}}</th><td>{{.}}</td></tr>{{end}}
 {{with .Systeme}}<tr><th>{{t "Système"}}</th><td>{{.}}</td></tr>{{end}}
 {{with .Noyau}}<tr><th>{{t "Noyau"}}</th><td>{{.}}{{with $.D.Inventaire.Architecture}} <span class="doux">· {{.}}</span>{{end}}</td></tr>{{end}}
-{{with .Heure}}<tr><th>{{t "Mise à l'heure"}}</th><td>{{if eq . "oui"}}<span class="pastille ok">{{t "automatique, elle marche"}}</span>{{else}}<span class="pastille attention">{{t "arrêtée"}}</span> <span class="doux">{{t "l'horloge va dériver peu à peu"}}</span>{{end}}</td></tr>{{end}}
+{{if not .Horloge.Vide}}<tr><th>{{t "Mise à l'heure (NTP)"}}</th><td>{{template "etat-heure" .Horloge}}</td></tr>{{end}}
 </tbody></table></details>{{end}}
 {{with .D.Echeances}}{{template "echeances-machine" (dict "E" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
 {{with .D.Paquets}}<details class="carte section-surveillance" id="paquets" data-memoire-ouvert="paquets"{{if .Ouvrir}} data-ouvrir{{end}}><summary><h2>{{t "Paquets à mettre à jour"}}</h2>{{if .Nombre}} <span class="pastille{{if .NbSecurite}} attention{{end}}">{{.Nombre}}{{if .NbSecurite}}{{tf ", dont %d de sécurité" .NbSecurite}}{{else}}{{t ", aucun de sécurité"}}{{end}}</span>{{else if not .SansCompte}} <span class="pastille ok">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention">{{t "Redémarrage nécessaire"}}</span>{{end}}{{with .Calcule}} <span class="pastille">{{tf "relevé il y a %s" .}}</span>{{end}}</summary>

@@ -6,6 +6,7 @@ package collect
 
 import (
 	"bufio"
+	"context"
 	"os/exec"
 	"strings"
 	"testing"
@@ -36,7 +37,7 @@ func TestHeureDBus(t *testing.T) {
 	}
 	adr = strings.TrimSpace(adr)
 	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", adr)
-	if _, err := lireHeureDBus(); err == nil {
+	if _, _, _, err := lireHeureDBus(context.Background()); err == nil {
 		t.Fatal("sans timedated : erreur attendue")
 	}
 	srv, err := dbus.Connect(adr)
@@ -54,8 +55,19 @@ func TestHeureDBus(t *testing.T) {
 	}
 	for _, v := range []bool{true, false} {
 		p.SetMust("org.freedesktop.timedate1", "NTPSynchronized", v)
-		if ok, err := lireHeureDBus(); err != nil || ok != v {
-			t.Errorf("%v %v, attendu %v", ok, err, v)
+		if ok, timesyncd, _, err := lireHeureDBus(context.Background()); err != nil || ok != v || timesyncd {
+			t.Errorf("%v %v, attendu %v (timesyncd %v)", ok, err, v, timesyncd)
 		}
+	}
+	// systemd-timesyncd présent : son serveur.
+	if _, err := prop.Export(srv, "/org/freedesktop/timesync1", prop.Map{"org.freedesktop.timesync1.Manager": {
+		"ServerName": {Value: "ntp.example.org", Emit: prop.EmitFalse}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.RequestName("org.freedesktop.timesync1", dbus.NameFlagDoNotQueue); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := lireHeureLinux(); err != nil || r != (releveHeure{EtatConnu: true, Service: "systemd-timesyncd", Serveur: "ntp.example.org"}) {
+		t.Errorf("timesyncd : %+v %v", r, err)
 	}
 }
