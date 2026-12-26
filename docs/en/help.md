@@ -255,6 +255,7 @@ this page.
   "This is intended everywhere": the same item on all machines.
 - **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
   (TCP). Do not block the address of the mirador server on these firewalls.
+  "No answer": often, everything is closed. A second try, one hour later, confirms it.
 - **Tasks and services**: cron, systemd services placed in `/etc`, `rc.local`, `ld.so.preload`.
   Installed software sometimes adds one: alert for information.
 - **sudo without a password**: `NOPASSWD` rules. Only the account name is sent.

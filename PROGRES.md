@@ -5001,6 +5001,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Fait** : détail des pannes réservé aux administrateurs ; tableau des pages complété, en français et en anglais.
 - **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
 
+## Retours sur la 0.36.0 : Santé, menu, ports vus d'Internet, carte mailcow (SPEC § 416) **[À valider]**
+
+- **Fait** : page Santé lisible à toutes les largeurs ; « Domaines » sous « Sondes » ; plus de fausse panne après un premier
+  silence d'une adresse ; cartes mailcow et Bases de données : la bonne alerte est affichée ;
+  Réglages › Fonctions : boutons « Activer » ou « Régler » bien visibles.
+- **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change en mémoire, calcul ou disque.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

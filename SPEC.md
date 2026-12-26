@@ -23986,3 +23986,21 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   Domaines, Tunnels et Cybersécurité, qui manquaient.
 - **Coût** : aucun. **Menaces** : ce constat même ; aucun mot de passe ni clé n'était montré.
 - **Tests** : `TestSanteServicesRecents` (administrateur et lecture).
+
+## 416. Retours sur la 0.36.0 : Santé de mirador, menu, ports vus d'Internet, carte mailcow (26/12) **[À valider]**
+
+- **Santé de mirador écrasée** : sur un écran large, les lignes « Temps de calcul » et « Ramasse-miettes » avaient une lettre
+  par ligne (2353 px de haut) : leurs nombreux chiffres prenaient la place du texte. Vrai aussi entre 701 et 1200 px. Le
+  texte garde maintenant au moins 38 % de la ligne. La démonstration n'avait pas ces chiffres : elle les a maintenant.
+- **« Domaines » dans le menu** : avec un menu réordonné, la page arrivait sous « Sauvegardes » ; et replier « Machines » la
+  cachait. Une page ajoutée après coup se range sous son entrée (« Sondes ») ; le repli de « Machines » ne cache que les
+  siennes. Une place choisie à la main reste.
+- **Ports vus d'Internet** : un premier silence n'est plus une panne dans Santé de mirador (un second essai tranche une heure
+  après). La page dit que tout est souvent fermé. Après deux silences, elle dit aussi quoi vérifier si un port manque.
+- **Carte mailcow** : « Rien ne prévient si elle tombe » était faux, l'alerte « Serveur de messagerie muet » existe. Même
+  oubli pour « Bases de données ».
+- **Réglages › Fonctions** : depuis la pleine largeur (§ 413), les liens « Régler » étaient au bord droit de l'écran, loin des
+  fonctions sans interrupteur. Page limitée à 1100 px ; ces fonctions ont un vrai bouton, « Activer » ou « Régler ».
+- **Coût** : aucun, un champ de plus (vrai ou faux) par adresse testée. **Menaces** : aucune, affichage seulement.
+- **Tests** : `TestMenuSousEntreeNouvelle`, `TestConstruireMenu`, `TestCartesCouvertesPrevenues` (toutes les cartes),
+  `TestSanteServicesRecents`, `TestTour` ; page Santé mesurée à 13 largeurs, de 390 à 3440 px.

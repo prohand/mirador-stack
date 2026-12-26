@@ -257,6 +257,7 @@ section de cette page.
   « C'est voulu partout » : le même point sur toutes les machines.
 - **Vu d'Internet** : écrire vos adresses publiques ; le serveur essaie leurs ports une fois par
   jour (TCP). Ne pas bloquer l'adresse du serveur mirador sur ces pare-feu.
+  « Aucune réponse » : souvent, tout est fermé. Un second essai, une heure après, le confirme.
 - **Tâches et services** : cron, services systemd posés dans `/etc`, `rc.local`, `ld.so.preload`.
   Un logiciel installé en pose parfois : alerte pour information.
 - **sudo sans mot de passe** : règles `NOPASSWD`. Seul le nom du compte est envoyé.

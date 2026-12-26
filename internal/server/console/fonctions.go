@@ -42,6 +42,10 @@ type ligneFonction struct {
 	Regler, Ouvrir   string // liens, vides : aucun
 }
 
+// AActiver : pas d'interrupteur et pas en service ; le bouton mène à la page
+// où on la remplit.
+func (l ligneFonction) AActiver() bool { return l.Champ == "" && l.Etat.Texte == "désactivée" }
+
 // groupeFonctions : un bloc de la page.
 type groupeFonctions struct {
 	Titre  string

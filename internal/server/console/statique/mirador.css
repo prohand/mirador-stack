@@ -2608,14 +2608,15 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .liste-sante .l { border: 0; outline: 1px solid var(--bord); }
   .liste-sante > .eteints-sante, .liste-sante > .l:only-child { grid-column: 1 / -1; }
 }
-.liste-sante .e { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Le texte garde toujours plus du tiers de la ligne : ce sont les chiffres qui passent à la ligne (SPEC § 416). */
+.liste-sante .e { flex: 1 1 0; min-width: 38%; overflow-wrap: anywhere; }
 .liste-sante .e b { font-size: 14.5px; }
 .liste-sante .e code { font-size: 12.5px; }
 .liste-sante .e .pastille { margin-left: 4px; vertical-align: 1px; }
 .liste-sante .e small { display: block; color: var(--pale); font-size: 12.5px; margin-top: 2px; line-height: 1.45; }
 .liste-sante .e small strong { color: var(--texte); }
 .pastille.root { background: var(--attention-fond); color: var(--attention); }
-.chiffres-sante { display: flex; gap: 18px; flex-wrap: wrap; }
+.chiffres-sante { display: flex; gap: 8px 18px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .chiffres-sante span { display: flex; flex-direction: column; align-items: flex-end; min-width: 64px; }
 .chiffres-sante b { font-size: 14.5px; white-space: nowrap; }
 .chiffres-sante small { color: var(--pale); font-size: 11.5px; white-space: nowrap; }
@@ -2624,7 +2625,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .carte-sante[data-vide] { display: none; }
 @media (max-width: 700px) {
   .liste-sante .l { flex-wrap: wrap; }
-  .chiffres-sante { width: 100%; padding-left: 42px; }
+  .liste-sante .e { min-width: 0; }
+  .chiffres-sante { width: 100%; padding-left: 42px; justify-content: flex-start; }
   .chiffres-sante span { align-items: flex-start; }
   .voir-sante { margin-left: 42px; }
   .entete-sante small { flex-basis: 100%; padding-left: 40px; }
@@ -4178,8 +4180,8 @@ nav.edition .groupe-bascule .icone { display: none; }
 .deplier-sous[aria-expanded="false"] .icone { transform: rotate(180deg); }
 /* Repliées : restent visibles la page en cours et celles qui ont un
    compteur (ex. « 2 » conteneurs en problème) : rien d'important caché. */
-.appli:not(.replie) .barre nav.plie-sous:not(.edition) > a.sous-entree:not(.actif):not(:has(.compteur)),
-.appli.ouvert .barre nav.plie-sous:not(.edition) > a.sous-entree:not(.actif):not(:has(.compteur)) { display: none; }
+.appli:not(.replie) .barre nav.plie-sous:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)),
+.appli.ouvert .barre nav.plie-sous:not(.edition) > a.sous-machines:not(.actif):not(:has(.compteur)) { display: none; }
 .appli.ouvert .barre nav a.a-sous { padding-right: 44px; }
 @media (prefers-reduced-motion: reduce) { .deplier-sous .icone { transition: none; } }
 
@@ -5558,10 +5560,12 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 
 /* Réglages › Fonctions (SPEC § 283) : une ligne par fonction */
 .fonction { display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-top: 1px solid var(--bord); scroll-margin-top: 80px; }
+.fonctions { max-width: 1100px; }   /* les liens restent près du texte sur un écran large (SPEC § 416) */
 .fonction:first-child { border-top: 0; }
 .fonction:target { background: var(--accent-fond, transparent); }
 .fonction > label.case { flex: 1; align-items: flex-start; margin: 0; }
-.fonction > label.case input, .fonction .sans-case { flex: none; width: 18px; margin: 2px 0 0; }
+.fonction > label.case input, .fonction .sans-case { flex: none; width: 34px; margin: 2px 0 0; }
+.fonction.a-remplir > label.case { cursor: default; }
 .fonction small { display: block; margin-top: 2px; line-height: 1.45; }
 .fonction small.dehors { color: var(--doux); }
 .fonction small.dehors b { color: var(--texte); }
@@ -5569,10 +5573,13 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 @media (max-width: 760px) {
   .fonction { position: relative; }
   .fonction > label.case { min-height: 0; }
-  .fonction > label.case input, .fonction .sans-case { width: 22px; margin-top: 0; }
+  .fonction > label.case input, .fonction .sans-case { margin-top: 0; }
   .fonction strong { display: inline-block; max-width: calc(100% - 100px); }
   .fonction-liens { position: absolute; top: 3px; right: 0; }
-  .fonction-liens a { padding: 8px 0; }
+  .fonction-liens a:not(.bouton) { padding: 8px 0; }
+  .fonction.a-remplir { flex-wrap: wrap; gap: 8px; }
+  .fonction.a-remplir > label.case { flex-basis: 100%; }
+  .fonction.a-remplir .fonction-liens { position: static; padding-left: 44px; }
 }
 
 /* Graphiques vides expliqués (SPEC § 284) : la raison, sous « Aucune donnée ». */

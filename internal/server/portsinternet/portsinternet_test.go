@@ -134,6 +134,9 @@ func TestTour(t *testing.T) {
 	clear(ouverts)
 	tour(230*time.Hour, false)
 	voulu("fermé, confirmé", tour(231*time.Hour, false), "")
+	if m, err := Resultats(ctx, db); err != nil || !m[ip].Silence || m[ip].Muet != 0 {
+		t.Errorf("silence confirmé : %+v (%v)", m[ip], err)
+	}
 	regler(`["10.0.0.1"]`)
 	clear(essais)
 	voulu("adresse retirée", tour(300*time.Hour, false), "rien")

@@ -137,6 +137,12 @@ func TestSanteServicesRecents(t *testing.T) {
 			t.Errorf("page : %q absent", n)
 		}
 	}
+	// Premier silence d'une adresse : à confirmer, pas une panne (SPEC § 416).
+	regler("ports_internet.resultats", map[string]portsinternet.Resultat{"203.0.113.5": {Le: tard.Unix(), Muet: tard.Unix(), Erreur: "aucune réponse : nouvel essai dans une heure"}})
+	if l := b.c.lignePorts(t.Context(), tard); l.Etat != "ok" || l.Alerte != "" || !strings.Contains(l.Sous, "un second") {
+		t.Errorf("premier silence : %+v", l)
+	}
+
 	// Compte « lecture » : l'état, sans nom, ni adresse, ni erreur (SPEC § 415).
 	_ = pg.Tour(t.Context(), m.Add(time.Hour))
 	b.h.avancer(72 * time.Hour)

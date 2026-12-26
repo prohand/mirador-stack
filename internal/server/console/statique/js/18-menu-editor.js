@@ -196,7 +196,7 @@
 (function () {
   var nav = document.querySelector("[data-menu-principal]");
   var lien = nav && nav.querySelector('a[data-cle="machines"]');
-  if (!lien || !nav.querySelector("a.sous-entree")) { return; }
+  if (!lien || !nav.querySelector("a.sous-machines")) { return; }
   var appli = document.getElementById("appli");
   var cle = "mirador-menu-sous";
   var plie = false;

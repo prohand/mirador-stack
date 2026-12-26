@@ -180,11 +180,13 @@ func (c *Console) lignePorts(ctx context.Context, t time.Time) ligneSante {
 	l.Etat, l.Sous = "ok", "vos adresses publiques, testées une fois par jour"
 	l.Chiffres = []chiffreSante{{strconv.Itoa(len(liste)), "adresses"}}
 	var dernier int64
-	erreur, bons := "", 0
+	erreur, bons, attente := "", 0, false
 	for _, a := range liste {
 		x := res[a]
 		dernier = max(dernier, x.Le)
-		if x.Erreur != "" {
+		if x.Muet > 0 {
+			attente = true // premier silence : pas une panne, un second essai tranche
+		} else if x.Erreur != "" {
 			erreur = x.Erreur
 		}
 		if t.Sub(time.Unix(x.Complet, 0)) <= silenceJour {
@@ -197,6 +199,8 @@ func (c *Console) lignePorts(ctx context.Context, t time.Time) ligneSante {
 		l.Sous = "premier test en attente"
 	case bons == 0 && erreur != "":
 		l.Etat, l.Alerte = "attention", "test impossible : "+erreur
+	case attente:
+		l.Sous = "aucune réponse au premier essai : un second le confirme dans l'heure"
 	}
 	return l
 }

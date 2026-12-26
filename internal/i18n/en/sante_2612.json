@@ -28,5 +28,8 @@
   "images": "images",
   "listes publiques gardées sur le serveur": "public lists kept on the server",
   "listes plus mises à jour : %s": "lists no longer updated: %s",
-  "en panne : le détail est réservé aux administrateurs": "failing: details are for administrators only"
+  "en panne : le détail est réservé aux administrateurs": "failing: details are for administrators only",
+  "aucune réponse au premier essai : un second le confirme dans l'heure": "no answer to the first try: a second one confirms it within the hour",
+  "Aucune réponse au premier essai. Souvent, c'est que tout est fermé : un second essai le confirme dans l'heure.": "No answer to the first try. Often, this means everything is closed: a second try confirms it within the hour.",
+  "L'adresse n'a rien répondu du tout, normal si votre pare-feu ignore les essais. S'il manque ici un port que vous savez ouvert : ce pare-feu bloque le serveur mirador, ou le serveur mirador ne peut pas sortir vers ce port.": "The address gave no answer at all, which is normal if your firewall ignores the tries. If a port you know is open is missing here: this firewall blocks the mirador server, or the mirador server cannot go out to this port."
 }

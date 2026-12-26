@@ -72,6 +72,11 @@ func TestPageFonctions(t *testing.T) {
 		}
 	}
 
+	// Sans interrupteur : un vrai bouton, « Activer » tant que rien n'est réglé (SPEC § 416).
+	if !strings.Contains(corps, `<a class="bouton secondaire petit" href="/settings/status-page">Activer</a>`) {
+		t.Error("page de statut : bouton « Activer » absent")
+	}
+
 	csrf := b.csrf(cl, cheminFonctions)
 	// Envoi incomplet (sans « action ») : refusé, rien n'est coupé.
 	if code, _, _ := b.post(cl, cheminFonctions, url.Values{"csrf": {csrf}}); code != http.StatusBadRequest {
