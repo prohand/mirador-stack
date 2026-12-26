@@ -23941,15 +23941,17 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **« En cours » trop longtemps** : mailcow garde plus d'analyses que de lignes de Postfix. À la première lecture, les plus
   vieux mails ont un score, mais plus de suite : ils restaient « en cours » pour toujours. Après une heure sans nouvelle :
   « suite inconnue », en gris dans le graphique. Une ligne en retard remet l'état juste.
-- **DNSSEC « pas de réponse du DNS »** : systemd-resolved réglé sur `DNSSEC=no` refuse ces questions sans les transmettre
-  (vérifié avec la version 255 : DANE passe, DNSSEC non). mirador demande alors aux serveurs DNS que systemd-resolved
-  utilise lui-même (`/run/systemd/resolve/resolv.conf`).
-- **Limites** : si mirador est dans un conteneur, ce fichier n'y est pas ; cause supposée d'après la capture, à confirmer.
+- **DNSSEC « pas de réponse du DNS »** : systemd-resolved réglé sur `DNSSEC=no` refuse ces questions sans les transmettre.
+  Confirmé sur le serveur de l'utilisateur le 26/12 (SERVFAIL en 0 ms). mirador demande alors :
+  1. aux serveurs DNS que systemd-resolved utilise lui-même (`/run/systemd/resolve/resolv.conf`), s'il voit ce fichier ;
+  2. sinon (Docker), aux serveurs de l'extension (« fr » pour « example.fr »), où cette information est écrite. Seule une
+     réponse d'un serveur qui fait autorité compte.
+- **Limite** : le port 53 doit être ouvert en sortie ; sinon « pas de réponse du DNS » reste affiché.
 - **Coût** : un petit index sur les seuls messages « en cours » ; une question DNS de plus par domaine et par jour, seulement
   si la première échoue.
-- **Menaces** : aucun nouveau serveur contacté, ce sont ceux de la machine ; adresses des liens encodées ; rien de nouveau
-  n'est écrit ni gardé.
-- **Tests** : `TestSansNouvelle`, `TestServeursDNS`, `TestPageMail`, `TestReglesMailTraduites`.
+- **Menaces** : seuls serveurs nouveaux, ceux des registres (« fr », « com »…), qui voient le nom du domaine, déjà public ;
+  jamais une adresse interne, même donnée par le DNS. Adresses des liens encodées ; rien de nouveau n'est écrit ni gardé.
+- **Tests** : `TestSansNouvelle`, `TestServeursDNS`, `TestAuRegistre`, `TestPageMail`, `TestReglesMailTraduites`.
 
 ## 414. Santé de mirador : services de décembre (demande du 26/12) **[À valider]**
 
