@@ -344,16 +344,24 @@ section de cette page.
 
 PostgreSQL, MySQL et MariaDB : page **Bases de données** (menu, dès qu'une base est suivie ; sinon `/databases`).
 
-- **Il faut** : un collecteur sur le même réseau local, et l'exporteur de la base (`postgres_exporter` ou
+- **Sous Docker** : rien à régler. L'agent de la machine trouve les bases, et la page donne **un seul bloc à coller**
+  (« Trouvées sous Docker »). Il crée un compte qui ne voit que l'état de la base et lance un petit conteneur, l'exporteur.
+  Ni port ouvert, ni collecteur ; marche aussi sur un VPS.
+  - Rien n'apparaît ? Agent trop ancien, ou Docker pas lu (page Conteneurs vide).
+  - « Access denied » avec MySQL ou MariaDB : le mot de passe root a changé depuis la création du conteneur. Créer le compte à la main.
+  - Exporteur lancé à la main : ajouter l'étiquette `mirador.base=NOM_DU_CONTENEUR`. `mirador.base=non` : l'agent ne le lit pas.
+  - Ne plus suivre une base : `docker rm -f mirador-NOM`, puis supprimer le compte `mirador` dans la base.
+- **Hors Docker, il faut** : un collecteur sur le même réseau local, et l'exporteur de la base (`postgres_exporter` ou
   `mysqld_exporter`). Les commandes et le filtre « Garder » à coller sont sur la page, « Suivre une base ».
 - **Montré** : connexions prises, transactions ou requêtes par seconde, requêtes lentes, part lue en mémoire,
-  interblocages, taille (PostgreSQL), retard des copies.
+  interblocages, taille de chaque base et sa progression en 7 jours (PostgreSQL), retard des copies, version qui ne
+  reçoit plus de correctifs, machine sans sauvegarde connue.
 - **Alertes prêtes** : base injoignable, connexions à 85 %, copie arrêtée, copie en retard de plus de 5 min, transaction
-  oubliée depuis plus de 30 min.
-- **« injoignable »** : l'exporteur répond, pas la base. **« plus de relevé »** : l'exporteur ou le collecteur ne répond plus.
+  oubliée depuis plus de 30 min, base PostgreSQL qui prend plus de la moitié de sa taille (et 2 Go) en un jour.
+- **« injoignable »** : l'exporteur répond, pas la base. **« plus de relevé »** : l'exporteur, le collecteur ou l'agent ne répond plus.
 - **Copie PostgreSQL** : si la base principale s'arrête alors que rien n'était en attente, la copie se dit « à jour ».
   C'est « base injoignable » qui prévient, sur la principale.
-- **Pas possible** : une base sur un VPS sans collecteur.
+- **Pas possible** : une base sur un VPS sans collecteur et hors Docker.
 
 ## Collecteur : exporteurs Prometheus
 

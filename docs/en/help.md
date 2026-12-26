@@ -339,17 +339,25 @@ this page.
 
 PostgreSQL, MySQL and MariaDB: **Databases** page (in the menu once a database is monitored; otherwise `/databases`).
 
-- **Needed**: a collector on the same local network, and the database exporter (`postgres_exporter` or
+- **In Docker**: nothing to set up. The machine's agent finds the databases, and the page gives **a single block to paste**
+  ("Found in Docker"). It creates an account that only sees the state of the database and starts a small container, the
+  exporter. No open port, no collector; also works on a VPS.
+  - Nothing shows up? Agent too old, or Docker not read (Containers page empty).
+  - "Access denied" with MySQL or MariaDB: the root password changed since the container was created. Create the account by hand.
+  - Exporter started by hand: add the label `mirador.base=CONTAINER_NAME`. `mirador.base=non`: the agent does not read it.
+  - To stop monitoring a database: `docker rm -f mirador-NAME`, then drop the `mirador` account in the database.
+- **Outside Docker, needed**: a collector on the same local network, and the database exporter (`postgres_exporter` or
   `mysqld_exporter`). The commands and the "Keep" filter to paste are on the page, "Monitor a database".
 - **Shown**: connections in use, transactions or queries per second, slow queries, share read from memory, deadlocks,
-  size (PostgreSQL), replica delay.
+  size of each database and its growth over 7 days (PostgreSQL), replica delay, version that no longer gets fixes,
+  machine without a known backup.
 - **Alerts ready to use**: database unreachable, connections at 85%, replica stopped, replica more than 5 min late,
-  transaction forgotten for more than 30 min.
-- **"unreachable"**: the exporter answers, not the database. **"no more readings"**: the exporter or the collector no
-  longer answers.
+  transaction forgotten for more than 30 min, PostgreSQL database growing by more than half its size (and 2 GB) in a day.
+- **"unreachable"**: the exporter answers, not the database. **"no more readings"**: the exporter, the collector
+  or the agent no longer answers.
 - **PostgreSQL replica**: if the primary stops while nothing was pending, the replica says "up to date". "Database
   unreachable" on the primary is what warns you.
-- **Not possible**: a database on a VPS without a collector.
+- **Not possible**: a database on a VPS without a collector and outside Docker.
 
 ## Collector: Prometheus exporters
 

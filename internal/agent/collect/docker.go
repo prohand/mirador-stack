@@ -33,6 +33,7 @@ import (
 //	node_docker_container_network_receive_bytes_total{name,project}
 //	node_docker_container_network_transmit_bytes_total{name,project}
 //	  (absents en mode réseau « host » ou « none » : réseau de l'hôte)
+//	node_docker_container_database_info{name,project,engine,image,network,exporter}  (SPEC § 423)
 //
 // Accès (SPEC.md § 6.5) : uniquement par un proxy de socket Docker en lecture
 // seule (tecnativa/docker-socket-proxy, CONTAINERS=1, POST=0), jamais par
@@ -50,6 +51,9 @@ type Docker struct {
 	// relu toutes les heures par GET /version.
 	moteur, versionMoteur string
 	moteurLu              time.Time
+	// Bases : lecture des exporteurs de bases de données (SPEC § 423 ; nil :
+	// les bases sont signalées, pas lues).
+	Bases *BasesDocker
 }
 
 // lireMoteur : Docker ou Podman (API compatible), d'après GET /version
@@ -139,7 +143,18 @@ type conteneurListe struct {
 
 type conteneurDetail struct {
 	RestartCount int `json:"RestartCount"`
-	HostConfig   struct {
+	// Image demandée (SPEC § 423). Les variables d'environnement, juste à
+	// côté dans la réponse, ne sont pas lues.
+	Config struct {
+		Image string `json:"Image"`
+	} `json:"Config"`
+	NetworkSettings struct {
+		Networks map[string]struct {
+			IPAddress         string `json:"IPAddress"`
+			GlobalIPv6Address string `json:"GlobalIPv6Address"`
+		} `json:"Networks"`
+	} `json:"NetworkSettings"`
+	HostConfig struct {
 		RestartPolicy struct {
 			Name string `json:"Name"`
 		} `json:"RestartPolicy"`
@@ -204,6 +219,7 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 	b.Add("mirador_conteneurs_moteur_info", 1, metrics.L("moteur", d.moteur), metrics.L("version", d.versionMoteur))
 
 	var premiereErreur error
+	var bases []conteneurBase
 	for _, c := range liste {
 		nom := c.ID
 		if len(nom) > 12 {
@@ -222,6 +238,7 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 			premiereErreur = garderPremiere(premiereErreur, err)
 			continue
 		}
+		bases = noterBase(bases, nom, c, det)
 		politique := det.HostConfig.RestartPolicy.Name
 		if politique == "" {
 			politique = "no"
@@ -349,6 +366,11 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 			b.Add("node_docker_container_network_receive_bytes_total", float64(recu), base[:]...)
 			b.Add("node_docker_container_network_transmit_bytes_total", float64(emis), base[:]...)
 		}
+	}
+	cibles, exporteurs := relierBases(bases)
+	ajouterBases(b, bases, exporteurs)
+	if d.Bases != nil {
+		d.Bases.suivre(cibles)
 	}
 	return premiereErreur
 }

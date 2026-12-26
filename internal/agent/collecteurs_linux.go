@@ -134,7 +134,9 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 			if m, err := logs.NewMasqueur(cfg.Masquage, cfg.MasquagePerso); err == nil {
 				d.Masquer = m.Masquer
 			}
-			liste = append(liste, d)
+			// Bases de données lues par leur exporteur (SPEC § 423).
+			d.Bases = collect.NouvellesBasesDocker(journal)
+			liste = append(liste, d, d.Bases)
 		} else {
 			journal.Error("collecteur Docker désactivé", "erreur", err)
 		}

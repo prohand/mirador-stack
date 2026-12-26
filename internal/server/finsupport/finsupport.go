@@ -58,6 +58,20 @@ func Windows(release, texte string) time.Time {
 	return date(d[0])
 }
 
+// Base : fin de support d'une base de données (« PostgreSQL », « MySQL »,
+// « MariaDB »), d'après sa version (« 16.4 », « 10.11.14 »).
+func Base(moteur, version string) time.Time {
+	majeure, reste, _ := strings.Cut(version, ".")
+	mineure, _, _ := strings.Cut(reste, ".")
+	if d := bases[moteur][majeure+"."+mineure]; d != "" {
+		return date(d)
+	}
+	if moteur == "PostgreSQL" {
+		return date(bases[moteur][majeure])
+	}
+	return time.Time{}
+}
+
 func date(s string) time.Time {
 	t, _ := time.Parse(time.DateOnly, s)
 	return t

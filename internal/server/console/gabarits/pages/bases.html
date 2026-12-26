@@ -3,7 +3,7 @@
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Bases}}<div class="grille-apps">{{range $d.Bases}}
 <section class="carte app base{{if eq .Etat "erreur"}} panne{{else if eq .Etat "attention"}} degradee{{end}}">
-<div class="tete"><h2><a href="{{lienMachine .Machine}}">{{.Machine}}</a></h2><span class="pastille {{if ne .Etat "gris"}}{{.Etat}}{{end}}">{{t .Texte}}</span><small class="doux">{{.Moteur}}{{with .Version}} {{.}}{{end}} · {{.Job}}</small></div>
+<div class="tete"><h2><a href="{{lienMachine .Machine}}">{{.Machine}}</a></h2><span class="pastille {{if ne .Etat "gris"}}{{.Etat}}{{end}}">{{t .Texte}}</span><small class="doux">{{.Moteur}}{{with .Version}} {{.}}{{end}} · {{if .Conteneur}}<a href="{{.LienConteneur}}">{{.Conteneur}}</a>{{else}}{{.Job}}{{end}}</small></div>
 {{range .Raisons}}<p class="cause">{{t .Texte}}{{with .Detail}} {{.}}{{end}}</p>{{end}}
 {{if and (not .Muette) .Max}}<dl class="base-faits">
 <div><dt>{{t "Connexions ouvertes"}}</dt><dd>{{printf "%.0f" .Connexions}} / {{printf "%.0f" .Max}} <span class="mini-barre {{if ge .Part 85.0}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .Part}}"></u></i></span></dd></div>
@@ -15,9 +15,20 @@
 {{if .Copies}}<div><dt>{{t "Copies branchées"}}</dt><dd>{{.Copies}}</dd></div>{{end}}
 {{range .Replication}}<div><dt>{{t "Copie de"}} {{with .Source}}{{.}}{{else}}{{t "la base principale"}}{{end}}</dt><dd>{{if .Arretee}}<span class="pastille erreur">{{t "arrêtée"}}</span>{{else if lt .Retard 0.0}}<span class="doux">–</span>{{else if lt .Retard 1.0}}{{t "à jour"}}{{else}}{{t "retard"}} {{duree .Duree}}{{end}}</dd></div>{{end}}
 </dl>{{end}}
-<div class="pied-app"><a href="{{.Courbes}}">{{t "Courbes"}}</a><a href="/alerts?machine={{.Machine}}">{{t "Alertes"}}</a></div>
+{{if .MontrerTailles}}<details class="base-tailles"><summary>{{t "Taille de chaque base"}}</summary><ul>{{range .Tailles}}<li><span>{{.Nom}}</span><b>{{taille .Octets}}</b>{{if .Connue}}<small class="doux">{{if ge .Prise 1048576}}+ {{taille .Prise}} {{t "en 7 jours"}}{{else}}{{t "stable sur 7 jours"}}{{end}}</small>{{end}}</li>{{end}}</ul>{{if .TaillesDePlus}}<small class="doux">{{tf "et %d autre(s)" .TaillesDePlus}}</small>{{end}}</details>{{end}}
+<div class="pied-app"><a href="{{.Courbes}}">{{t "Courbes"}}</a>{{if .Conteneur}}<a href="{{.LienConteneur}}">{{t "Conteneur"}}</a><a href="{{.LienLogs}}">{{t "Logs"}}</a>{{end}}<a href="/alerts?machine={{.Machine}}">{{t "Alertes"}}</a></div>
 </section>{{end}}</div>{{end}}
-<details class="carte" id="ajouter"{{if not $d.Bases}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
+{{if $d.ASuivre}}<section class="carte" id="docker"><h2>{{t "Trouvées sous Docker, pas encore suivies"}} ({{len $d.ASuivre}})</h2>
+<p>{{t "Un seul bloc à coller sur la machine. Ni port à ouvrir, ni collecteur : la base apparaît plus haut dans les deux minutes."}}</p>
+<div class="bases-docker">{{range $i, $b := $d.ASuivre}}<details><summary><b>{{$b.Nom}}</b> <span class="doux">{{$b.Machine}} · {{$b.Moteur}}{{with $b.Version}} {{.}}{{end}}</span>
+{{if $b.Support.Passee}}<span class="pastille attention">{{t "version sans correctifs"}}</span>{{else if $b.Support.Proche}}<span class="pastille attention">{{tf "correctifs : encore %d j" $b.Support.Jours}}</span>{{end}}{{if $b.SansSauvegarde}}<span class="pastille attention">{{t "machine sans sauvegarde connue"}}</span>{{end}}{{if $b.Erreur}}<span class="pastille attention">{{t "exporteur pas encore lu"}}</span>{{end}}</summary>
+{{if $b.Erreur}}<p class="cause">{{t $b.Erreur}} (<a href="{{$b.LienExporteur}}">{{$b.Exporteur}}</a>)</p>{{end}}
+{{if not $.Admin}}<p>{{t "Un administrateur voit ici le bloc à coller."}}</p>{{else if $b.Script}}<p>{{t "À coller sur"}} <b>{{$b.Machine}}</b>{{t ", avec un compte qui a droit à Docker (root) :"}}</p>
+<div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#base-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="base-{{$i}}">{{$b.Script}}</pre></div>
+<p class="aide"><small>{{t "Le mot de passe est fabriqué sur la machine : mirador ne le voit pas. Le bloc peut être relancé sans risque."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
+<p><a href="{{$b.Lien}}">{{t "Voir le conteneur"}}</a></p></details>{{end}}</div></section>{{end}}
+<details class="carte" id="ajouter"{{if not (or $d.Bases $d.ASuivre)}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
+<p><b>{{t "Sous Docker"}}</b>{{t " : "}}{{t "rien à remplir ici. L'agent de la machine trouve les bases et cette page donne le bloc à coller. Elles n'apparaissent pas ? Mettre l'agent à jour, et vérifier qu'il lit Docker (page Conteneurs)."}}</p>
 <p>{{t "mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
 {{if not $d.Collecteurs}}<p class="message attention">{{t "Il faut un collecteur sur le même réseau local. Une base sur un VPS sans collecteur n'est pas lisible pour l'instant."}}</p>{{end}}
 <div class="base-aide"><div><h3>{{t "PostgreSQL"}}</h3><ol>

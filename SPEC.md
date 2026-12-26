@@ -24127,3 +24127,34 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** et **menaces** : aucun changement.
 - **Tests** : appuis au doigt simulés au centre et dans les coins de la flèche (téléphones de 320 à 412 px, tablettes), les huit
   apparences de jour et de nuit.
+
+## 423. Bases de données sous Docker, sans collecteur ni port ouvert (demande du 26/12) **[À valider]**
+
+- **Demande** : « comment faire pour les bases sous Docker ? », puis « on peut pas faire plus simple ? ».
+- **Bases trouvées toutes seules** : l'agent reconnaît les conteneurs PostgreSQL, MySQL et MariaDB à leur image. La page
+  « Bases de données » les liste, même si aucune n'est encore suivie.
+- **Un seul bloc à coller** par base : il fabrique un mot de passe sur la machine, crée un compte de lecture d'état et lance
+  l'exporteur officiel. Il peut être relancé sans risque.
+- **Lecture par l'agent** : il joint l'exporteur par le réseau interne de Docker, une fois par minute, et ne garde que les
+  séries utiles. Étiquette `mirador.base` : quelle base lit cet exporteur (`non` : ne pas le lire).
+- **En plus sur la page** : version sans correctifs (aussi sur la vue d'ensemble, 30 jours avant), machine sans sauvegarde connue
+  (mêmes règles que la page Sauvegardes), taille de chaque base PostgreSQL et progression en 7 jours, liens vers le
+  conteneur et ses logs ; lien retour depuis la fiche du conteneur.
+- **Alerte** « Base qui grossit vite » : plus de la moitié de sa taille et plus de 2 Go en un jour.
+- **Choix** : pas de connexion directe à la base. Il aurait fallu garder ses mots de passe dans mirador, et ajouter deux
+  bibliothèques à l'agent.
+- **Limites** : agent et serveur à mettre à jour ; Podman et réseau « host » : exporteur à lancer à la main ; taille de MySQL
+  pas lue ; « sauvegarde connue » parle de la machine, pas du contenu de la base ; version lue sur l'image pour une base pas
+  suivie (« latest » ne dit rien) ; 50 bases et 20 exporteurs par machine au plus.
+- **Coût** : agent : 0,3 ms de calcul et 0,1 Mo passager par base et par minute, à part des autres relevés, rien sur disque ;
+  exporteur : environ 6 Mo de mémoire chacun ; serveur : 20 à 60 séries par base.
+- **Menaces** :
+  - aucun mot de passe de base ne passe par mirador ; les variables des conteneurs ne sont pas lues ;
+  - l'agent n'ouvre aucun port et ne lance rien : c'est l'administrateur qui colle le bloc ;
+  - noms de conteneur et de réseau contrôlés avant d'entrer dans le bloc : une machine piratée ne peut pas y glisser une commande ;
+  - lecture bornée (4 Mo, 500 séries, 10 s), sans redirection ni proxy, adresses privées ou de la machine seulement ; noms filtrés,
+    donc un faux exporteur ne peut pas imiter une série de mirador ;
+  - exporteur sans droit : lecture seule, aucune capacité, aucun port publié. Son mot de passe se lit avec `docker inspect`,
+    donc par qui est déjà administrateur de Docker.
+- **Tests** : `bases_docker_test.go` (agent, avec données au hasard, et serveur) ; blocs de la page collés dans un vrai Docker
+  (PostgreSQL 16, MariaDB 10.11, MySQL 8.4, réseau par défaut compris), lus à travers le relais en lecture seule, base arrêtée comprise.

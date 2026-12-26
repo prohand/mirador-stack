@@ -44,6 +44,7 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"BaseConnexionsPresquePleines":         "Connexions à la base presque toutes prises",
 	"BaseCopieArretee":                     "Copie de la base arrêtée",
 	"BaseCopieEnRetard":                    "Copie de la base en retard",
+	"BaseGrossitVite":                      "Base qui grossit vite",
 	"BaseTransactionOubliee":               "Transaction oubliée dans la base",
 	"CertificatInconnu":                    "Certificat inconnu pour un domaine",
 	"MailDMARCEchec":                       "Mails recalés par DMARC",

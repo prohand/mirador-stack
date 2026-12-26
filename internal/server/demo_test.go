@@ -902,6 +902,17 @@ func TestDemoInterface(t *testing.T) {
 	mesure("vps-web", "mysql", "mysql_global_status_innodb_buffer_pool_reads", compteur(900))
 	mesure("vps-web", "mysql", "mysql_global_status_innodb_buffer_pool_read_requests", compteur(6000))
 	mesure("pve1", "postgres", "pg_up", fixe(0))
+	// Bases sous Docker (SPEC § 423) : une lue par l'agent, deux à suivre.
+	for _, x := range [][]string{{"nextcloud-db", "nextcloud", "mariadb", "mariadb:10.6", "nextcloud_default", "mirador-nextcloud-db"},
+		{"immich-postgres", "immich", "postgres", "tensorchord/pgvecto-rs:pg16", "immich_default", ""}, {"vieille-base", "", "postgres", "postgres:13.9", "bridge", ""}} {
+		mesure("vm-docker", "node", "node_docker_container_database_info", fixe(1), "name", x[0], "project", x[1], "engine", x[2], "image", x[3], "network", x[4], "exporter", x[5])
+	}
+	const jobDocker = "docker/nextcloud-db"
+	mesure("vm-docker", jobDocker, "mysql_up", fixe(1))
+	mesure("vm-docker", jobDocker, "mysql_version_info", fixe(1), "version", "10.6.19-MariaDB-ubu2004")
+	mesure("vm-docker", jobDocker, "mysql_global_status_threads_connected", func(k int) float64 { return float64(12 + k%7) })
+	mesure("vm-docker", jobDocker, "mysql_global_variables_max_connections", fixe(151))
+	mesure("vm-docker", jobDocker, "mysql_global_status_queries", compteur(1900))
 	ajout("srv-test", "mirador_windows_antivirus_signatures_timestamp_seconds")
 	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.noms_cles', ?, ?, 'admin')`, `{"`+emp("k3Jd")+`":"portable de Léa"}`, now.Unix())
 	for i, x := range [][5]string{{"vps-web", "faille|openssl", "erreur", "Failles déjà exploitées, correction disponible", "openssl"}, {"pve1", "ssh-root|", "erreur", "SSH : root par mot de passe", ""}, {"vm-docker", "redemarrer", "attention", "Machines à redémarrer", ""}, {"", "tls|Nextcloud", "attention", "Sites qui acceptent un HTTPS trop ancien", "Nextcloud"}} {
