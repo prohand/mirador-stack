@@ -54,31 +54,33 @@ var (
 )
 
 // lireBasesFichier : bases ouvertes en ce moment et chemins donnés dans le
-// fichier local, plus celles vues ouvertes depuis moins d'un jour.
-func lireBasesFichier(proc string, motifs []string, avant []BaseFichier, maintenant time.Time) ([]BaseFichier, error) {
+// fichier local, plus celles vues ouvertes depuis moins d'un jour. refus :
+// programmes dont le noyau cache les fichiers ouverts (droit manquant).
+func lireBasesFichier(proc string, motifs []string, avant []BaseFichier, maintenant time.Time) (l []BaseFichier, refus int, err error) {
 	type retour struct {
-		l   []BaseFichier
-		err error
+		l     []BaseFichier
+		refus int
+		err   error
 	}
 	fini := make(chan retour, 1)
 	go func() {
-		l, err := chercherBases(proc, motifs, avant, maintenant)
-		fini <- retour{l, err}
+		l, refus, err := chercherBases(proc, motifs, avant, maintenant)
+		fini <- retour{l, refus, err}
 	}()
 	minuteur := time.NewTimer(delaiBases)
 	defer minuteur.Stop()
 	select {
 	case r := <-fini:
-		return r.l, r.err
+		return r.l, r.refus, r.err
 	case <-minuteur.C:
-		return avant, errors.New("lecture trop longue (partage réseau bloqué ?), valeurs précédentes gardées")
+		return avant, 0, errors.New("lecture trop longue (partage réseau bloqué ?), valeurs précédentes gardées")
 	}
 }
 
-func chercherBases(proc string, motifs []string, avant []BaseFichier, maintenant time.Time) ([]BaseFichier, error) {
+func chercherBases(proc string, motifs []string, avant []BaseFichier, maintenant time.Time) ([]BaseFichier, int, error) {
 	procs, err := os.ReadDir(proc)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var pids []int
 	for _, e := range procs {
@@ -126,7 +128,7 @@ func chercherBases(proc string, motifs []string, avant []BaseFichier, maintenant
 	slices.SortFunc(r.liste, func(a, b BaseFichier) int {
 		return cmp.Or(cmp.Compare(b.Octets, a.Octets), cmp.Compare(a.Chemin, b.Chemin), cmp.Compare(a.Conteneur, b.Conteneur))
 	})
-	return r.liste[:min(len(r.liste), maxBasesFichier)], err
+	return r.liste[:min(len(r.liste), maxBasesFichier)], r.refus, err
 }
 
 type rechercheBases struct {
@@ -134,6 +136,7 @@ type rechercheBases struct {
 	vus         map[idFichier]bool
 	conteneurs  map[string]bool
 	fds, essais int
+	refus       int // programmes dont les fichiers ouverts sont cachés
 	maintenant  time.Time
 }
 
@@ -143,8 +146,12 @@ func (r *rechercheBases) processus(dossier, conteneur string) {
 	fd := filepath.Join(dossier, "fd")
 	entrees, err := os.ReadDir(fd)
 	if err != nil {
-		return // programme fini entre-temps
+		if errors.Is(err, os.ErrPermission) {
+			r.refus++
+		}
+		return // sinon : programme fini entre-temps
 	}
+	refuse := false
 	liens := map[string]string{} // chemin → /proc/<pid>/fd/<n>
 	for _, e := range entrees {
 		if r.fds++; r.fds > maxFdBases {
@@ -152,12 +159,16 @@ func (r *rechercheBases) processus(dossier, conteneur string) {
 		}
 		lien := filepath.Join(fd, e.Name())
 		cible, err := os.Readlink(lien)
+		refuse = refuse || errors.Is(err, os.ErrPermission)
 		if err != nil || !strings.HasPrefix(cible, "/") || strings.HasPrefix(cible, "/dev/") || strings.HasPrefix(cible, "/proc/") {
 			continue
 		}
 		if _, deja := liens[cible]; !deja {
 			liens[cible] = lien
 		}
+	}
+	if refuse {
+		r.refus++
 	}
 	programme := ""
 	for chemin, lien := range liens {
@@ -171,10 +182,22 @@ func (r *rechercheBases) processus(dossier, conteneur string) {
 			wal = liens[chemin+".wal"]
 		}
 		if programme == "" {
-			programme = lirePetit(filepath.Join(dossier, "comm"), 64)
+			programme = nomProgramme(dossier)
 		}
 		r.ajouter(chemin, lien, conteneur, programme, wal)
 	}
+}
+
+// nomProgramme : depuis Node.js 23, tous les programmes Node s'appellent
+// « MainThread » ; le nom de l'exécutable dit au moins « node ».
+func nomProgramme(dossier string) string {
+	nom := lirePetit(filepath.Join(dossier, "comm"), 64)
+	if nom == "MainThread" {
+		if exe, err := os.Readlink(filepath.Join(dossier, "exe")); err == nil {
+			return filepath.Base(exe)
+		}
+	}
+	return nom
 }
 
 // ajouter : ouverture contrôlée (fichier ordinaire seulement), en-tête et

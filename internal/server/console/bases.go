@@ -17,8 +17,8 @@ import (
 	"mirador-stack/internal/server/alertes"
 )
 
-// Page « Bases de données » (SPEC § 406) : PostgreSQL et MySQL / MariaDB lus
-// par le collecteur à travers leur exporteur (SPEC § 178). mirador ne se
+// Page « Bases de données » (SPEC § 406) : PostgreSQL, MySQL / MariaDB, puis
+// Redis, Valkey et MongoDB (§ 431) lus par le collecteur à travers leur exporteur (SPEC § 178). mirador ne se
 // connecte jamais lui-même à une base et ne lit aucune donnée des tables.
 
 const (
@@ -35,15 +35,19 @@ const (
 	cacheBas         = 0.90
 	assezDeLectures  = "10000" // en dessous, la part lue en mémoire ne dit rien
 
+	seriesUp = "pg_up|mysql_up|redis_up|mongodb_up"
+
 	exprBasesTrouvees = `count(node_docker_container_database_info)`
 
-	exprBases = `max by (instance, job, __name__) (last_over_time({__name__=~"pg_up|mysql_up"}` + basesVuesDans + `))`
+	exprBases = `max by (instance, job, __name__) (last_over_time({__name__=~"` + seriesUp + `"}` + basesVuesDans + `))`
 )
 
 // Filtres « Garder » proposés pour le collecteur.
 const (
 	garderPostgres = config.GarderPostgres
 	garderMySQL    = config.GarderMySQL
+	garderRedis    = config.GarderRedis
+	garderMongo    = config.GarderMongo
 )
 
 type replicationBase struct {
@@ -69,6 +73,15 @@ type baseSuivie struct {
 	Copies          int     // PostgreSQL principal : copies branchées
 	Replication     []replicationBase
 
+	// Redis, Valkey, MongoDB (SPEC § 431).
+	MemOctets, MemMax float64 // mémoire prise, et permise (0 : sans limite)
+	Chassees          float64 // Redis : clés effacées faute de place, 24 h
+	refuse            bool    // Redis : plein, il refuse les écritures
+	ecritureRatee     bool    // Redis : dernière écriture sur le disque ratée
+	absents           []string
+
+	Export *exportBase // SPEC § 430 ; nil : rien de trouvé
+	Langue i18n.Langue
 	// Remplis par completerBases (SPEC § 423).
 	Support       dateFin
 	Tailles       []placeBase
@@ -100,17 +113,23 @@ type vueBases struct {
 	NbErreur, NbAttention    int
 	Incomplet                bool
 	GarderPostgres, GarderMy string
-	Collecteurs              []string // pour l'aide
-	ASuivre                  []baseDocker
+	GarderRedis, GarderMongo string
+	Collecteurs              []string     // pour l'aide
+	ASuivre, Caches          []baseDocker // Caches : Redis et Valkey
+	SauvegardesSuivies       bool
 	Fichiers, Petits         []baseFichier // SQLite, DuckDB (SPEC § 427)
+	NonCherchees             []nonCherchee // machines où elles ne sont pas cherchées (SPEC § 434)
+	Ingestion                string
 }
 
 func (c *Console) pageBases(q *req) {
 	ctx, lectures := suivreLectures(q.r.Context())
-	v := vueBases{GarderPostgres: garderPostgres, GarderMy: garderMySQL}
+	v := vueBases{GarderPostgres: garderPostgres, GarderMy: garderMySQL, GarderRedis: garderRedis, GarderMongo: garderMongo}
 	v.Bases = c.lireBases(ctx, q.l, q.t)
 	trouvees := c.lireBasesDocker(ctx, q.l, q.t)
 	v.Fichiers, v.Petits = c.lireBasesFichier(ctx, q.t)
+	v.NonCherchees = c.basesNonCherchees(ctx, q.t)
+	v.Ingestion = lireInterface(ctx, c.db).Ingestion
 	var machines []string
 	for _, b := range v.Bases {
 		machines = append(machines, b.Machine)
@@ -123,16 +142,24 @@ func (c *Console) pageBases(q *req) {
 			machines = append(machines, b.Machine)
 		}
 	}
-	sans := c.machinesSansSauvegarde(q, machines)
+	sans, connues, suivi := c.machinesSansSauvegarde(q, machines)
+	v.SauvegardesSuivies = suivi
 	for _, l := range [][]baseFichier{v.Fichiers, v.Petits} {
 		for i := range l {
 			l[i].SansSauvegarde = sans[l[i].Machine]
 		}
 	}
 	c.completerBases(ctx, q.l, v.Bases, sans, q.t)
-	v.ASuivre = c.basesASuivre(ctx, q.l, trouvees, v.Bases, q.t)
-	for i := range v.ASuivre {
-		v.ASuivre[i].SansSauvegarde = sans[v.ASuivre[i].Machine]
+	if suivi {
+		c.chercherExports(q, v.Bases, trouvees, connues)
+	}
+	for _, b := range c.basesASuivre(ctx, q.l, trouvees, v.Bases, q.t) {
+		if b.Redis() {
+			v.Caches = append(v.Caches, b)
+			continue
+		}
+		b.SansSauvegarde = sans[b.Machine]
+		v.ASuivre = append(v.ASuivre, b)
 	}
 	for _, b := range v.Bases {
 		switch b.Etat {
@@ -193,23 +220,28 @@ func (c *Console) lireBases(ctx context.Context, l i18n.Langue, t time.Time) []b
 		c.lectureRatee(ctx, "bases de données", err)
 	}
 	anciens := c.anciensNoms()
-	pg, my := false, false
+	pg, my, redis, mongo := false, false, false, false
 	for _, e := range ech {
 		m := e.Etiquettes.Get("instance")
 		if m == "" || anciens[m] != "" || len(par) >= maxBases {
 			continue
 		}
-		b := &baseSuivie{Machine: m, Job: e.Etiquettes.Get("job"), Moteur: "PostgreSQL", Muette: true, Memoire: -1}
-		if e.Etiquettes.Get("__name__") == "mysql_up" {
+		b := &baseSuivie{Langue: l, Machine: m, Job: e.Etiquettes.Get("job"), Moteur: "PostgreSQL", Muette: true, Memoire: -1}
+		switch e.Etiquettes.Get("__name__") {
+		case "mysql_up":
 			b.Moteur, my = "MySQL", true
-		} else {
+		case "redis_up":
+			b.Moteur, redis = "Redis", true
+		case "mongodb_up":
+			b.Moteur, mongo = "MongoDB", true
+		default:
 			pg = true
 		}
 		par[cleBase(e)] = b
 	}
 	const parBase = "by (instance, job)"
 	repondent := map[string]bool{}
-	lire(`last_over_time({__name__=~"pg_up|mysql_up"}`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
+	lire(`last_over_time({__name__=~"`+seriesUp+`"}`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
 		b.Muette = false
 		repondent[cleBase(e)] = e.Valeur == 1
 	}, par)
@@ -264,6 +296,13 @@ func (c *Console) lireBases(ctx context.Context, l i18n.Langue, t time.Time) []b
 		lire(`last_over_time({__name__=~"mysql_slave_status_seconds_behind_(master|source)"}`+fenetreBases+`)`, func(b *baseSuivie, e alertes.Echantillon) {
 			replication(b, source(e)).Retard = e.Valeur
 		}, par)
+	}
+	lirePar := func(expr string, f func(b *baseSuivie, e alertes.Echantillon)) { lire(expr, f, par) }
+	if redis {
+		lireRedis(lirePar)
+	}
+	if mongo {
+		lireMongo(lirePar)
 	}
 	out := make([]baseSuivie, 0, len(par))
 	for k, b := range par {
@@ -329,6 +368,7 @@ func (b *baseSuivie) juger(l i18n.Langue, repond bool) {
 			b.signaler("attention", "copie en retard", i18n.Valeur(l, dureeLisible(time.Duration(r.Retard)*time.Second)))
 		}
 	}
+	b.jugerRedisMongo()
 	if b.Attente >= attenteHaute.Seconds() {
 		b.signaler("attention", "transaction oubliée depuis", i18n.Valeur(l, dureeLisible(time.Duration(b.Attente)*time.Second)))
 	}
@@ -336,7 +376,7 @@ func (b *baseSuivie) juger(l i18n.Langue, repond bool) {
 
 // MemoireBasse : la base relit souvent le disque (pas une alerte : normal
 // après un redémarrage ou pour des rapports).
-func (b baseSuivie) MemoireBasse() bool { return b.Memoire >= 0 && b.Memoire < cacheBas }
+func (b baseSuivie) MemoireBasse() bool { return b.SQL() && b.Memoire >= 0 && b.Memoire < cacheBas }
 
 // versionPostgres : « 16.16.0 » (forme de l'exporteur) → « 16.16 ».
 func versionPostgres(v string) string {

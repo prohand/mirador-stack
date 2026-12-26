@@ -154,6 +154,9 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 	}
 
 	r.ajouterBases(b, res.Bases)
+	if res.BasesRefus != nil {
+		b.Add("mirador_bases_fichier_refus", float64(*res.BasesRefus))
+	}
 
 	// Fichiers sensibles (empreinte seulement) et réglages du serveur SSH
 	// (SPEC § 346 et 347).

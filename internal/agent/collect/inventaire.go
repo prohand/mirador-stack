@@ -30,7 +30,8 @@ import (
 // fois par heure, gardées en mémoire entre deux lectures (~1 Kio).
 type Inventaire struct {
 	sys, proc, etc string
-	sansOS         bool // agent dans un conteneur : /etc est celui du conteneur
+	sansOS         bool                              // agent dans un conteneur : /etc est celui du conteneur
+	registre       func() (dmi, cpu []metrics.Label) // Windows (SPEC § 432)
 	lu             time.Time
 	maintenant     func() time.Time
 
@@ -49,12 +50,20 @@ func (i *Inventaire) Lent() bool  { return true }
 func (i *Inventaire) Collecter(b *metrics.Batch) error {
 	if t := i.maintenant(); i.lu.IsZero() || t.Sub(i.lu) > time.Hour {
 		i.lu = t
+		if i.registre != nil {
+			i.dmi, i.cpu = i.registre()
+			return i.envoyer(b)
+		}
 		i.dmi = lireDMI(filepath.Join(i.sys, "class", "dmi", "id"))
 		i.cpu = lireCPUInfo(filepath.Join(i.proc, "cpuinfo"))
 		if !i.sansOS {
 			i.os = lireOSRelease(filepath.Join(i.etc, "os-release"), filepath.Join(i.etc, "..", "usr", "lib", "os-release"))
 		}
 	}
+	return i.envoyer(b)
+}
+
+func (i *Inventaire) envoyer(b *metrics.Batch) error {
 	if i.dmi != nil {
 		b.Add("node_dmi_info", 1, i.dmi...)
 	}
@@ -95,15 +104,21 @@ func valeurInventaire(s string) string {
 // lireDMI : étiquettes de node_dmi_info ; nil sans /sys/class/dmi (ARM,
 // conteneur sans /sys, FreeBSD…) ou sans aucune valeur utile.
 func lireDMI(dossier string) []metrics.Label {
+	return etiquettesDMI(func(champ string) string {
+		// #nosec G304 -- chemin construit par l'agent sous /sys
+		if b, err := os.ReadFile(filepath.Join(dossier, champ)); err == nil && len(b) < 4096 {
+			return string(b)
+		}
+		return ""
+	})
+}
+
+func etiquettesDMI(lire func(champ string) string) []metrics.Label {
 	champs := [...]string{"sys_vendor", "product_name", "chassis_type", "board_vendor", "board_name", "bios_vendor", "bios_version", "bios_date"}
 	out := make([]metrics.Label, 0, len(champs))
 	utile := false
 	for _, c := range champs {
-		v := ""
-		// #nosec G304 -- chemin construit par l'agent sous /sys
-		if b, err := os.ReadFile(filepath.Join(dossier, c)); err == nil && len(b) < 4096 {
-			v = valeurInventaire(string(b))
-		}
+		v := valeurInventaire(lire(c))
 		if c == "chassis_type" {
 			if _, err := strconv.Atoi(v); err != nil {
 				v = "" // un nombre (table SMBIOS), traduit en texte par le serveur

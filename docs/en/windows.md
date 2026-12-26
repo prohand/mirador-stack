@@ -90,6 +90,7 @@ Same metric names as on Linux, so dashboards and rules work for both:
 | `windows_service_running{name, start_mode}` | 1 if running, 0 if not, for each service |
 | `mirador_windows_antivirus_ok`, `mirador_windows_antivirus_signatures_timestamp_seconds` | Security Center (Defender service on a server), signature date |
 | `mirador_heure_synchronisee`, `mirador_heure_source_info{serveur, service}` | clock sync and time server, every hour |
+| `node_dmi_info`, `node_cpu_info` | vendor, model, BIOS, CPU: registry, every hour |
 | `mirador_windows_disque_chiffre` | BitLocker on the system drive |
 
 Not on Windows (yet): load average, swap, temperatures, SMART, firewall,

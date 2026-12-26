@@ -174,7 +174,7 @@ func analyserLigne(s string, etq []metrics.Label) (nom string, _ []metrics.Label
 	}
 	reste := s[i:]
 	if reste[0] == '{' {
-		etq, reste, trop, err = analyserEtiquettes(reste[1:], etq)
+		etq, reste, trop, err = analyserEtiquettes(nom, reste[1:], etq)
 		if err != nil {
 			return "", nil, false, 0, err
 		}
@@ -190,7 +190,7 @@ func analyserLigne(s string, etq []metrics.Label) (nom string, _ []metrics.Label
 }
 
 // analyserEtiquettes lit « a="x",b="y"} » (accolade ouvrante déjà lue).
-func analyserEtiquettes(s string, etq []metrics.Label) ([]metrics.Label, string, bool, error) {
+func analyserEtiquettes(metrique, s string, etq []metrics.Label) ([]metrics.Label, string, bool, error) {
 	trop := false
 	var aRenommer [metrics.MaxLabels]bool // étiquettes au nom pris par le serveur
 	for {
@@ -218,6 +218,9 @@ func analyserEtiquettes(s string, etq []metrics.Label) ([]metrics.Label, string,
 		if strings.HasPrefix(nom, "__") {
 			continue // étiquettes internes : jamais reprises
 		}
+		if etiquetteInutile(metrique, nom) {
+			continue
+		}
 		// Valeur nettoyée (UTF-8 valide, sans caractère de contrôle, 256
 		// octets au plus), comme pour UniFi et Leazone.
 		if val = metrics.Propre(val, 256); val == "" {
@@ -232,6 +235,24 @@ func analyserEtiquettes(s string, etq []metrics.Label) ([]metrics.Label, string,
 		aRenommer[len(etq)] = etiquettesServeur[nom]
 		etq = append(etq, metrics.L(nom, val))
 	}
+}
+
+// etiquetteInutile (SPEC § 431) : étiquettes sans intérêt des exporteurs Redis
+// et MongoDB. Redis en met quatorze sur sa série de version, dont le numéro du
+// processus : elle serait coupée, et changerait à chaque redémarrage. MongoDB
+// met l'état du membre partout : à chaque bascule, toutes les séries
+// changeraient de nom.
+func etiquetteInutile(metrique, nom string) bool {
+	switch {
+	case metrique == "redis_instance_info":
+		return nom != "redis_version" && nom != "valkey_version" && nom != "role" && nom != "redis_mode" && nom != "maxmemory_policy"
+	case strings.HasPrefix(metrique, "mongodb_"):
+		switch nom {
+		case "cl_id", "cl_role", "cluster_role", "rs_nm", "rs_state", "member_state":
+			return true
+		}
+	}
+	return false
 }
 
 // renommer : « instance » devient « exported_instance ». Si l'exporteur

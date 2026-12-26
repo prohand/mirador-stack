@@ -6425,3 +6425,16 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 }
 @media (forced-colors: active) { .mail-groupe a[aria-current], .mail-ligne[aria-current], .mail-parties label:has(:checked), .mail-choix label:has(:checked) { outline: 2px solid Highlight; outline-offset: -2px; } .mail-point { forced-color-adjust: none; } }
 @media print { .mail-filtres, .mail-recherche, .mail-choix, .mail-parties, .mail-retour { display: none; } .mail-colonnes { display: block; } .mail-colonnes > .mail-detail { position: static; max-height: none; overflow: visible; } .mail-colonnes:not(.ouverte) > .mail-detail, .mail-colonnes.ouverte > .mail-liste { display: none; } }
+
+/* Consommation électrique (SPEC § 433). */
+.energie-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 12px 24px; margin: 0 0 14px; }
+.energie-chiffres dt { color: var(--doux); font-size: 13px; }
+.energie-chiffres dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; color: var(--titres); font-variant-numeric: tabular-nums; }
+.energie-chiffres dd small { display: block; font-size: 14px; font-weight: 400; color: var(--doux); }
+.energie-total .courbe-grande .courbe-alerte { height: 90px; }
+.energie-axe { display: flex; justify-content: space-between; gap: 10px; margin: 4px 0 0; color: var(--doux); }
+.energie-prix, .energie-source { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: start; }
+.energie-prix > div, .energie-source > div { flex: 0 1 190px; min-width: 0; }
+.energie-prix input, .energie-source input, .energie-source select { width: 100%; }
+.energie-source { border: 0; border-radius: 0; border-top: 1px solid var(--bord); margin: 12px 0 0; padding: 10px 0 0; min-width: 0; }
+.energie-source legend { padding: 0; font-weight: 600; float: left; width: 100%; }

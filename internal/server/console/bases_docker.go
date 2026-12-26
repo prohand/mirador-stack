@@ -26,7 +26,8 @@ import (
 
 const exprBasesDocker = `max by (instance, name, project, engine, image, network, exporter) (timestamp(node_docker_container_database_info))`
 
-var moteursDocker = map[string]string{"postgres": "PostgreSQL", "mysql": "MySQL", "mariadb": "MariaDB"}
+var moteursDocker = map[string]string{"postgres": "PostgreSQL", "mysql": "MySQL", "mariadb": "MariaDB",
+	"redis": "Redis", "valkey": "Valkey", "mongodb": "MongoDB"}
 
 // baseDocker : un conteneur de base trouvé par un agent.
 type baseDocker struct {
@@ -34,6 +35,7 @@ type baseDocker struct {
 
 	Support        dateFin
 	SansSauvegarde bool
+	Export         *exportBase
 	Script         string // à coller sur la machine ; vide : voir Empechement
 	Empechement    string
 	Erreur         string // exporteur trouvé, mais illisible
@@ -194,7 +196,9 @@ func scriptBase(l i18n.Langue, b baseDocker) (script, empechement string) {
 	reseau := b.Reseau
 	ligne("(set -eu")
 	ligne("BASE=" + b.Nom)
-	ligne(`MDP=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')`)
+	if b.Moteur != "Redis" && b.Moteur != "Valkey" {
+		ligne(`MDP=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')`)
+	}
 	if reseau == "bridge" {
 		// Sur le réseau par défaut, Docker ne résout pas les noms.
 		reseau = "mirador-bases"
@@ -202,26 +206,36 @@ func scriptBase(l i18n.Langue, b baseDocker) (script, empechement string) {
 		ligne("docker network inspect mirador-bases >/dev/null 2>&1 || docker network create mirador-bases")
 		ligne("docker network connect mirador-bases $BASE 2>/dev/null || true")
 	}
-	ligne("# " + i18n.T(l, "Compte qui ne voit que l'état de la base, pas vos données"))
+	if b.Moteur != "Redis" && b.Moteur != "Valkey" {
+		ligne("# " + i18n.T(l, "Compte qui ne voit que l'état de la base, pas vos données"))
+	}
 	image, options, reglages := "", "", ""
-	if b.Moteur == "PostgreSQL" {
+	switch b.Moteur {
+	case "Redis", "Valkey":
+		image, options, reglages = scriptRedis(l, ligne)
+	case "MongoDB":
+		image, options, reglages = scriptMongo(ligne)
+	case "PostgreSQL":
 		ligne(`docker exec -i $BASE sh -c 'psql -q -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d postgres' <<SQL`)
 		ligne(`SET client_min_messages = warning;`)
 		ligne(`SELECT 'CREATE USER mirador' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'mirador') \gexec`)
 		ligne(`ALTER USER mirador CONNECTION LIMIT 5 PASSWORD '$MDP';`)
 		ligne(`GRANT pg_monitor TO mirador;`)
 		image = "quay.io/prometheuscommunity/postgres-exporter"
-		reglages = `-e DATA_SOURCE_URI="$BASE:5432/postgres?sslmode=disable" -e DATA_SOURCE_USER=mirador -e DATA_SOURCE_PASS="$MDP"`
-	} else {
+		reglages = `-e DATA_SOURCE_URI="$BASE:5432/postgres?sslmode=disable" -e DATA_SOURCE_USER=mirador -e DATA_SOURCE_PASS`
+		ligne("SQL")
+		ligne(`export DATA_SOURCE_PASS="$MDP"`) // jamais sur la ligne de commande : « ps » la montre
+	default:
 		ligne(`docker exec -i $BASE sh -c 'MYSQL_PWD="${MARIADB_ROOT_PASSWORD:-${MYSQL_ROOT_PASSWORD:-$(cat "${MARIADB_ROOT_PASSWORD_FILE:-${MYSQL_ROOT_PASSWORD_FILE:-/dev/null}}")}}" exec "$(command -v mariadb || command -v mysql)" -uroot' <<SQL`)
 		ligne(`CREATE USER IF NOT EXISTS 'mirador'@'%' IDENTIFIED BY '$MDP';`)
 		ligne(`ALTER USER 'mirador'@'%' IDENTIFIED BY '$MDP' WITH MAX_USER_CONNECTIONS 3;`)
 		ligne(`GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'mirador'@'%';`)
 		ligne(`/*M!100502 GRANT SLAVE MONITOR ON *.* TO 'mirador'@'%' */;`)
 		image, options = "prom/mysqld-exporter", " --mysqld.address=$BASE:3306 --mysqld.username=mirador"
-		reglages = `-e MYSQLD_EXPORTER_PASSWORD="$MDP"`
+		reglages = `-e MYSQLD_EXPORTER_PASSWORD`
+		ligne("SQL")
+		ligne(`export MYSQLD_EXPORTER_PASSWORD="$MDP"`)
 	}
-	ligne("SQL")
 	ligne("# " + i18n.T(l, "Exporteur : aucun port ouvert, l'agent le lit par le réseau de Docker"))
 	ligne("docker rm -f mirador-$BASE >/dev/null 2>&1 || true")
 	ligne(`docker run -d --name mirador-$BASE --label mirador.base=$BASE --network ` + reseau + ` \`)
@@ -249,7 +263,7 @@ func (c *Console) completerBases(ctx context.Context, l i18n.Langue, bases []bas
 		case b.Support.Proche():
 			b.signaler("attention", "version sans correctifs à partir du", b.Support.Jour(l))
 		}
-		if sans[b.Machine] {
+		if sans[b.Machine] && !b.Redis() { // souvent un simple cache
 			b.signaler("attention", "aucune sauvegarde connue de cette machine", "")
 		}
 	}
@@ -291,19 +305,21 @@ const maxTailles = 5
 
 // machinesSansSauvegarde : parmi ces machines, celles qu'aucune sauvegarde
 // connue ne couvre. Mêmes règles que la page Sauvegardes : suivi éteint,
-// machine exclue ou sauvegardée à la main : rien n'est dit.
-func (c *Console) machinesSansSauvegarde(q *req, machines []string) map[string]bool {
+// machine exclue ou sauvegardée à la main : rien n'est dit. Rend aussi les
+// sauvegardes connues ; suivi faux : pas de réponse possible.
+func (c *Console) machinesSansSauvegarde(q *req, machines []string) (sans map[string]bool, connues []sauvegardeConnue, suivi bool) {
 	ctx := q.r.Context()
 	cv := c.lireCouverture(ctx)
 	if !cv.Actif || len(machines) == 0 {
-		return nil
+		return nil, nil, false
 	}
 	dt := c.donneesTaches(q, "")
 	if dt.relevesIllisibles {
-		return nil // dans le doute, pas de fausse alarme
+		return nil, nil, false // dans le doute, pas de fausse alarme
 	}
 	mots := taches.LireMots(ctx, c.db)
-	ok := couvertes(c.toutesSauvegardes(q, dt, mots), dt.det, mots)
+	lignes := c.toutesSauvegardes(q, dt, mots)
+	ok := couvertes(lignes, dt.det, mots)
 	out := map[string]bool{}
 	for _, m := range machines {
 		_, manuelle := cv.Manuelles[m]
@@ -312,7 +328,7 @@ func (c *Console) machinesSansSauvegarde(q *req, machines []string) map[string]b
 			out[m] = true
 		}
 	}
-	return out
+	return out, sauvegardesConnues(q, lignes, dt.det), true
 }
 
 // toutesSauvegardes : sauvegardes suivies et fichiers, avant tout filtre.
@@ -335,7 +351,7 @@ func (c *Console) basesFinies(ctx context.Context, t time.Time) []string {
 	if !c.basesVues.Load() {
 		return nil
 	}
-	ech, err := c.instant(ctx, `last_over_time({__name__=~"pg_static|mysql_version_info|node_docker_container_database_info"}`+fenetreBases+`)`, t)
+	ech, err := c.instant(ctx, `last_over_time({__name__=~"pg_static|mysql_version_info|redis_instance_info|mongodb_version_info|node_docker_container_database_info"}`+fenetreBases+`)`, t)
 	if err != nil {
 		return nil
 	}
@@ -350,6 +366,12 @@ func (c *Console) basesFinies(ctx context.Context, t time.Time) []string {
 		switch g("__name__") {
 		case "mysql_version_info":
 			moteur, version = versionMySQL(e)
+		case "redis_instance_info":
+			if moteur, version = "Redis", g("redis_version"); g("valkey_version") != "" {
+				moteur, version = "Valkey", g("valkey_version")
+			}
+		case "mongodb_version_info":
+			moteur, version = "MongoDB", g("mongodb")
 		case "node_docker_container_database_info":
 			cle, moteur, version = g("instance")+"\x00"+config.PrefixeJobDocker+g("name"), moteursDocker[g("engine")], versionImage(g("image"))
 			if versions[cle][1] != "" {

@@ -24,6 +24,9 @@ func TestImagesDeBases(t *testing.T) {
 		"dpage/pgadmin4": "", "prodrigestivill/postgres-backup-local": "", "phpmyadmin": "", "nginx": "", "": "",
 		"sha256:0123": "", "quay.io/prometheuscommunity/postgres-exporter": "exp postgres", "prom/mysqld-exporter:v0.21.0": "exp mysql",
 		"wrouesnel/postgres_exporter": "exp postgres", "prom/node-exporter": "",
+		"redis:7.2-alpine": "redis", "redis/redis-stack-server:latest": "redis", "valkey/valkey:8-alpine": "valkey", "docker.io/bitnami/valkey:8.0": "valkey",
+		"mongo:7": "mongodb", "mongodb/mongodb-community-server:8.0-ubi9": "mongodb", "mongo-express": "", "redis/redisinsight": "", "rediscommander/redis-commander": "",
+		"oliver006/redis_exporter:v1.62.0-alpine": "exp redis", "bitnami/redis-exporter": "exp redis", "percona/mongodb_exporter:0.44": "exp mongodb",
 	} {
 		got := moteurDe(image)
 		if f := exporteurDe(image); f != nil {
@@ -59,6 +62,7 @@ func TestRelierBases(t *testing.T) {
 		exp("exp-doute", "p2", "", famillePostgres, "r2"), exp("exp-d", "p2", "d", famillePostgres, "r2"),
 		exp("exp-e", "", "", familleMySQL, "r3"), exp("exp-a2", "p1", "", famillePostgres, "r1"), exp("exp-non", "p1", "non", famillePostgres, "r1"),
 		arrete, hote, partage, publie,
+		base("cache", "valkey", "p1", "r1"), base("docs", "mongodb", "p1", "r1"), exp("exp-cache", "p1", "", familleRedis, "r1"), exp("exp-docs", "p1", "", familleMongo, "r1"),
 	}
 	cibles, exporteurs := relierBases(l)
 	var got []string
@@ -66,7 +70,7 @@ func TestRelierBases(t *testing.T) {
 		got = append(got, c.job+"="+strings.Join(c.adresses, "+"))
 	}
 	voulu := "docker/a=10.0.0.2:9187 docker/b=10.0.0.2:9104 docker/exp-doute=10.0.0.2:9187 docker/d=10.0.0.2:9187 docker/e=10.0.0.2:9104 " +
-		"docker/exp-a2=10.0.0.2:9187 docker/h=127.0.0.1:9104 docker/p=10.0.0.9:9187 docker/u=127.0.0.1:9187"
+		"docker/exp-a2=10.0.0.2:9187 docker/h=127.0.0.1:9104 docker/p=10.0.0.9:9187 docker/u=127.0.0.1:9187 docker/cache=10.0.0.2:9121 docker/docs=10.0.0.2:9216"
 	if s := strings.Join(got, " "); s != voulu {
 		t.Errorf("cibles :\n%s\n%s", s, voulu)
 	}
@@ -201,6 +205,24 @@ func TestBasesDockerReel(t *testing.T) {
 		}
 	}
 	t.Log(par)
+}
+
+// Coût de la plus grosse page : mongodb_exporter en donne près d'un mégaoctet.
+// Page réelle à donner par MONGO_PAGE.
+func BenchmarkLectureMongo(b *testing.B) {
+	page, err := os.ReadFile(os.Getenv("MONGO_PAGE"))
+	if err != nil {
+		b.Skip("MONGO_PAGE absent")
+	}
+	exp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(page) }))
+	defer exp.Close()
+	x := NouvellesBasesDocker(nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := x.lireUne(b.Context(), exp.URL, familleMongo, metrics.NewBatch(64, nil)); err != nil {
+			b.Fatal(err)
+		}
+	}
 }
 
 // Coût d'une lecture (pages réelles : testdata du serveur).

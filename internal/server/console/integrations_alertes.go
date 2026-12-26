@@ -43,7 +43,7 @@ var metriquesCartes = map[string][]string{
 	"docker":     {"node_docker"},
 	"sondes":     {"mirador_sonde_"},
 	"trafic-web": {"mirador_web_"},
-	"bases":      {"pg_up", "mysql_up"}, // SPEC § 416
+	"bases":      {"pg_up", "mysql_up", "redis_up", "mongodb_up"}, // SPEC § 416, § 431
 	"unifi":      {"unifi"},
 }
 

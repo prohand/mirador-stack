@@ -24250,3 +24250,103 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `racine/bases_test.go` (vraie base SQLite dans le vrai /proc, faux programmes, bornes), `collect/bases_fichier_test.go`,
   `bases_fichier_test.go` (page et alertes) ; vrais conteneurs Docker (dont sans root et en lecture seule) et vraie base DuckDB, avec
   exactement les droits du service.
+
+## 428. Essayer une règle sur 7 jours avant de l'enregistrer (demande du 26/12) **[À valider]**
+
+- **Demande** : « fais tout » (six améliorations proposées, § 428 à 433).
+- **Avant** : un test sur 24 h existait déjà, sur les valeurs brutes. Une panne d'hier passait inaperçue.
+- **Fait** : bouton « Tester sur 7 jours » ; « Cette règle aurait sonné N fois », en tenant compte de « pendant » ; et, si la règle
+  existe déjà, « La règle enregistrée : N fois » pour voir l'effet du changement.
+- **Choix** : calcul jour par jour, un point par intervalle de la règle (1 min au moins). Rien n'est gardé, rien n'est envoyé.
+- **Limites** : 40 s au plus, 200 déclenchements montrés ; « marge de retour » et silences non comptés.
+- **Coût** (60 machines, un point par minute) : 24 h : 11 à 21 ms ; 7 jours : 68 à 140 ms ; mémoire rendue aussitôt.
+- **Menaces** : administrateurs seulement ; mêmes limites que les autres requêtes (séries, durée).
+- **Tests** : `regles_essai_test.go`, `console_e2e_test.go`.
+
+## 429. Mots de passe et clés écrits dans les logs (demande du 26/12) **[À valider]**
+
+- **Fait** : l'agent masque déjà ces secrets avant l'envoi. Il compte maintenant quel programme en écrit, et de quel genre
+  (`mirador_logs_secrets_total`). Un point dans Cybersécurité, « Accès », avec quoi faire et un lien vers les logs.
+- **Choix** : seulement les genres sûrs (mot de passe, jeton, clé d'API, en-tête d'autorisation). Pas les e-mails, les cartes, ni les
+  expressions ajoutées à la main.
+- **Limites** : logs syslog du collecteur et logs du trafic web non comptés ; 50 programmes par machine.
+- **Coût** : lignes normales : inchangé, rien d'alloué. Ligne avec un secret : 25 µs, comme avant.
+- **Menaces** : le secret, sa longueur ou une partie ne quittent jamais la machine ; seul le nom du programme part. Page réservée aux
+  administrateurs.
+- **Tests** : `logs/secrets_test.go`, `cyber_secrets_test.go`.
+
+## 430. Export de chaque base (demande du 26/12) **[À valider]**
+
+- **Fait** : sur chaque base, « Export de la base » : la sauvegarde faite pour elle (`pg_dump`, `mysqldump`, `mongodump`…), reconnue
+  parmi celles déjà suivies par mirador, avec sa date et son résultat ; sinon « aucun connu ». Sous Docker, le script d'un export
+  chaque nuit, à enregistrer dans `/etc/cron.daily`.
+- **Choix** :
+  - ce n'est pas une alerte : la copie de la machine reste une sauvegarde ;
+  - dans le doute (deux bases, un nom qui ne dit pas laquelle), rien n'est affirmé ;
+  - Redis : rien, c'est le plus souvent un cache ;
+  - mirador n'exporte rien lui-même : il faudrait un compte qui lit toutes les données.
+- **Limites** : reconnaissance par le nom ; un export lancé par un script au nom quelconque n'est pas vu.
+- **Coût** : aucune mesure de plus, aucune lecture de plus.
+- **Menaces** : script affiché seulement, jamais lancé ; nom de conteneur vérifié (`lettres, chiffres, _ . -`) avant d'être écrit dedans ;
+  export lisible par root seul (`umask 077`) ; mot de passe lu dans le conteneur, jamais sur la ligne de commande de la machine.
+- **Tests** : `bases_export_test.go` ; scripts lancés sur de vrais PostgreSQL 17, MariaDB 11.4 et MongoDB 7, export MongoDB relu.
+
+## 431. Bases de données : Redis, Valkey et MongoDB (demande du 26/12) **[À valider]**
+
+- **Fait** : mêmes cartes, même bloc à coller sous Docker, mêmes explications hors Docker. Cinq alertes de plus : *RedisPresquePlein*,
+  *RedisEcritureRatee*, *CopieRedisCoupee*, *MembreMongoAbsent*, *CopieMongoEnRetard* ; *BaseInjoignable* et
+  *BaseConnexionsPresquePleines* élargies (règles non modifiées seulement). Courbes dans le tableau Bases de données. Fin de support.
+- **Choix** :
+  - Redis plein n'est un problème que s'il n'a pas le droit d'effacer des clés (`noeviction`) ;
+  - Redis et Valkey trouvés sous Docker : rangés à part, repliés, sans reproche de sauvegarde ;
+  - étiquettes inutiles des deux exporteurs retirées par l'agent : Redis en met 14 (la série était coupée), MongoDB met l'état du
+    membre partout (toutes les séries changeaient à chaque bascule).
+- **Limites** : grappes « Redis Cluster » et « Sentinel » non détaillées ; MongoDB fragmenté non détaillé.
+- **Coût** : Redis : 18 séries, exporteur 6 Mo. MongoDB : 25 à 31 séries, exporteur 13 Mo ; sa page fait 1 Mo : 14 ms de calcul et 1,5 Mo
+  passagers dans l'agent par minute.
+- **Menaces** : compte MongoDB `clusterMonitor` (état seulement). Redis n'a souvent qu'un mot de passe commun : l'exporteur le reçoit,
+  mirador jamais. Mots de passe passés par l'environnement, plus sur la ligne de commande (« ps ») : aussi corrigé pour PostgreSQL et
+  MySQL.
+- **Tests** : vraies pages de Redis 7.2, Valkey 8.1 et MongoDB 7.0 (seul, en copie, copie coupée, membre perdu, arrêté) ; blocs lancés
+  sur un vrai Docker, avec et sans mot de passe.
+
+## 432. Inventaire : matériel des machines Windows (demande du 26/12) **[À valider]**
+
+- **Fait** : fabricant, modèle, type, carte mère, BIOS et processeur, comme sous Linux, dans la page Inventaire et l'export CSV.
+- **Choix** : lecture du registre (`HKLM\HARDWARE\DESCRIPTION\System`), où Windows recopie le BIOS au démarrage. Ni WMI ni PowerShell.
+- **Limites** : pas de numéro de série, comme sous Linux ; type de boîtier absent des anciens Windows.
+- **Coût** : une dizaine de lectures du registre par heure ; deux séries par machine.
+- **Menaces** : lecture seule, clés lisibles par tout compte.
+- **Tests** : `TestMaterielWindows` ; `TestMaterielWindowsReel` sur le Windows de GitHub.
+
+## 433. Consommation électrique (demande du 26/12) **[À valider]**
+
+- **Fait** : page « Consommation électrique » : watts, moyenne sur 24 h, kWh et coût par mois et par an, courbe sur 30 jours. Sources :
+  onduleur d'un NAS Synology (SNMP), `nut_exporter`, cartes de gestion (iDRAC, iLO…). Au menu seulement si quelque chose est mesuré.
+- **Choix** :
+  - un onduleur qui ne donne que sa charge en % : watts calculés avec sa puissance maximale, lue ou saisie ;
+  - dès qu'un onduleur est là, les cartes de gestion sont montrées mais pas ajoutées : un serveur derrière lui serait compté deux
+    fois. Réglable par appareil ;
+  - moyennes sur des points espacés de 10 min : une valeur qui ne bouge pas est gardée moins souvent, la moyenne simple était fausse ;
+  - pas de prix par défaut : il change d'un contrat à l'autre.
+- **Limites** : précision d'un onduleur, 5 à 10 % ; pas de prises connectées ni d'heures creuses.
+- **Coût** : deux séries de plus par NAS avec onduleur ; page : 33 ms pour 10 appareils et un mois de mesures.
+- **Menaces** : réglage réservé aux administrateurs et noté dans l'audit ; nombres vérifiés (ni négatif, ni infini).
+- **Tests** : `energie_test.go`.
+
+## 434. Bases SQLite et DuckDB manquantes : dire pourquoi (retour du 26/12) **[À valider]**
+
+- **Retour** : « je vois des bases sqlite remonter mais rien pour Gladys Assistant qui a une base duckdb et sqlite ».
+- **Essai** : vrai Gladys 4 sous Docker (aussi en `--privileged`), droits exacts de l'assistant root : ses deux bases sont trouvées. Sans
+  le droit `CAP_SYS_PTRACE`, aucune ne l'est, et rien ne le disait.
+- **Cause probable** : assistant root absent, trop ancien, ou service installé par un vieux script. L'assistant se met à jour seul, mais
+  pas son service systemd, donc pas ses droits : il faut relancer le script d'installation.
+- **Fait** :
+  - l'assistant compte les programmes dont Linux lui cache les fichiers ouverts (`mirador_bases_fichier_refus`) ;
+  - page Bases de données : « Pas cherchées, ou pas partout : N machines », avec la raison et la commande à relancer ;
+  - programme Node.js récent : montré « node » au lieu de « MainThread ».
+- **Choix** : replié et sans alerte. Se passer de l'assistant root est un choix permis. Recherche coupée exprès : non signalée.
+- **Limites** : assistant 0.39.0 avec un vieux service : signalé seulement une fois passé à la version suivante.
+- **Coût** : une série par machine ; aucun calcul de plus.
+- **Menaces** : seul un nombre part vers mirador, pas le nom des programmes cachés.
+- **Tests** : `TestBasesFichierRefus`, `TestNomProgramme`, `TestBasesNonCherchees`.

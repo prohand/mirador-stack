@@ -70,6 +70,9 @@ var entreesMenu = []entreeMenu{
 	{Cle: "bases", Href: cheminBases, Icone: "base", Libelle: "Bases de données", Court: "Bases", Option: "bases", Groupe: 1},
 	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Groupe: 1},
 	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes", Option: "sauvegardes", Groupe: 1},
+	// Consommation électrique (SPEC § 433) : si un onduleur ou une carte de
+	// gestion la donne.
+	{Cle: "energie", Href: cheminEnergie, Icone: "eclair", Libelle: "Consommation", Court: "Énergie", Option: "energie", Groupe: 1},
 	{Cle: "elements", Href: "/items", Icone: "couches", Libelle: "Éléments", Groupe: 1},
 
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes", Groupe: 2},
@@ -449,6 +452,8 @@ func (p *Page) optionActive(option string) bool {
 		return p.Tunnels
 	case "bases":
 		return p.Bases
+	case "energie":
+		return p.Energie
 	case "docker", "bande_passante", "schema", "trafic_web", "sauvegardes": // modules masquables (SPEC § 167, § 214, § 219, § 236.9)
 		return !p.Caches[option]
 	}

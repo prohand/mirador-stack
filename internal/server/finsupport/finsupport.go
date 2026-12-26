@@ -59,7 +59,7 @@ func Windows(release, texte string) time.Time {
 }
 
 // Base : fin de support d'une base de données (« PostgreSQL », « MySQL »,
-// « MariaDB »), d'après sa version (« 16.4 », « 10.11.14 »).
+// « MariaDB », « Redis », « Valkey », « MongoDB »), d'après sa version (« 16.4 », « 10.11.14 »).
 func Base(moteur, version string) time.Time {
 	majeure, reste, _ := strings.Cut(version, ".")
 	mineure, _, _ := strings.Cut(reste, ".")

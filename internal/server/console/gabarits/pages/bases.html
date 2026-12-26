@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}
-<div class="titre-page titre-court"><h1 title="{{t "PostgreSQL, MySQL et MariaDB lus par leur exporteur ; SQLite et DuckDB trouvés par l'agent"}}">{{t "Bases de données"}}</h1></div>
+<div class="titre-page titre-court"><h1 title="{{t "PostgreSQL, MySQL, MariaDB, MongoDB, Redis et Valkey lus par leur exporteur ; SQLite et DuckDB trouvés par l'agent"}}">{{t "Bases de données"}}</h1></div>
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Bases}}<div class="grille-apps">{{range $d.Bases}}
 <section class="carte app base{{if eq .Etat "erreur"}} panne{{else if eq .Etat "attention"}} degradee{{end}}">
@@ -7,34 +7,56 @@
 {{range .Raisons}}<p class="cause">{{t .Texte}}{{with .Detail}} {{.}}{{end}}</p>{{end}}
 {{if and (not .Muette) .Max}}<dl class="base-faits">
 <div><dt>{{t "Connexions ouvertes"}}</dt><dd>{{printf "%.0f" .Connexions}} / {{printf "%.0f" .Max}} <span class="mini-barre {{if ge .Part 85.0}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .Part}}"></u></i></span></dd></div>
-<div><dt>{{if .Postgres}}{{t "Transactions"}}{{else}}{{t "Requêtes"}}{{end}}</dt><dd>{{decimale .Requetes}} /s</dd></div>
-{{if not .Postgres}}<div><dt>{{t "Requêtes lentes, 1 h"}}</dt><dd>{{printf "%.0f" .Lentes}}</dd></div>{{end}}
-{{if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures trouvées en mémoire, sans aller sur le disque (dernière heure)"}}">{{t "Lu en mémoire"}}</dt><dd>{{decimale .MemoirePct}} %{{if .MemoireBasse}} <small class="doux" title="{{t "La mémoire donnée à la base est peut-être trop petite (shared_buffers, innodb_buffer_pool_size)."}}">{{t "un peu bas"}}</small>{{end}}</dd></div>{{end}}
-<div><dt title="{{t "Deux transactions qui s'attendent l'une l'autre : la base en annule une"}}">{{t "Interblocages, 24 h"}}</dt><dd>{{printf "%.0f" .Verrous}}</dd></div>
+<div><dt>{{if .Postgres}}{{t "Transactions"}}{{else if .Redis}}{{t "Commandes"}}{{else if .Mongo}}{{t "Opérations"}}{{else}}{{t "Requêtes"}}{{end}}</dt><dd>{{decimale .Requetes}} /s</dd></div>
+{{if and .SQL (not .Postgres)}}<div><dt>{{t "Requêtes lentes, 1 h"}}</dt><dd>{{printf "%.0f" .Lentes}}</dd></div>{{end}}
+{{if .MemOctets}}<div><dt title="{{if .Mongo}}{{t "Cache de MongoDB (WiredTiger) : il se remplit, c'est normal"}}{{else}}{{t "Sans limite (maxmemory), Redis peut prendre toute la mémoire de la machine"}}{{end}}">{{t "Mémoire"}}</dt><dd>{{taille .MemoireOctets}}{{if .MemMax}} / {{taille .MemoireMax}} <span class="mini-barre {{if and .Redis (ge .PartMemoire 90.0)}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .PartMemoire}}"></u></i></span>{{else}} <small class="doux">{{t "sans limite"}}</small>{{end}}</dd></div>{{end}}
+{{if .Redis}}<div><dt title="{{t "Clés effacées avant leur date, faute de place. Normal pour un cache ; beaucoup : lui donner plus de mémoire"}}">{{t "Clés chassées, 24 h"}}</dt><dd>{{printf "%.0f" .Chassees}}</dd></div>
+{{if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures qui ont trouvé la clé (dernière heure)"}}">{{t "Trouvé dans le cache"}}</dt><dd>{{decimale .MemoirePct}} %</dd></div>{{end}}
+{{else if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures trouvées en mémoire, sans aller sur le disque (dernière heure)"}}">{{t "Lu en mémoire"}}</dt><dd>{{decimale .MemoirePct}} %{{if .MemoireBasse}} <small class="doux" title="{{t "La mémoire donnée à la base est peut-être trop petite (shared_buffers, innodb_buffer_pool_size)."}}">{{t "un peu bas"}}</small>{{end}}</dd></div>{{end}}
+{{if .SQL}}<div><dt title="{{t "Deux transactions qui s'attendent l'une l'autre : la base en annule une"}}">{{t "Interblocages, 24 h"}}</dt><dd>{{printf "%.0f" .Verrous}}</dd></div>{{end}}
 {{if .Taille}}<div><dt>{{t "Taille"}}</dt><dd>{{taille .Octets}}</dd></div>{{end}}
 {{if .Copies}}<div><dt>{{t "Copies branchées"}}</dt><dd>{{.Copies}}</dd></div>{{end}}
 {{range .Replication}}<div><dt>{{t "Copie de"}} {{with .Source}}{{.}}{{else}}{{t "la base principale"}}{{end}}</dt><dd>{{if .Arretee}}<span class="pastille erreur">{{t "arrêtée"}}</span>{{else if lt .Retard 0.0}}<span class="doux">–</span>{{else if lt .Retard 1.0}}{{t "à jour"}}{{else}}{{t "retard"}} {{duree .Duree}}{{end}}</dd></div>{{end}}
+{{if and $d.SauvegardesSuivies .ExportAttendu}}<div><dt title="{{t "Sauvegarde faite pour la base elle-même (pg_dump, mysqldump, mongodump…), en plus de la copie de la machine"}}">{{t "Export de la base"}}</dt><dd>{{with .Export}}{{template "export-base" .}}{{else}}<span class="doux">{{t "aucun connu"}}</span>{{end}}</dd></div>{{end}}
 </dl>{{end}}
+{{if and $d.SauvegardesSuivies .ExportAttendu (not .Export) .Conteneur $.Admin}}{{template "faire-export" .}}{{end}}
 {{if .MontrerTailles}}<details class="base-tailles"><summary>{{t "Taille de chaque base"}}</summary><ul>{{range .Tailles}}<li><span>{{.Nom}}</span><b>{{taille .Octets}}</b>{{if .Connue}}<small class="doux">{{if ge .Prise 1048576}}+ {{taille .Prise}} {{t "en 7 jours"}}{{else}}{{t "stable sur 7 jours"}}{{end}}</small>{{end}}</li>{{end}}</ul>{{if .TaillesDePlus}}<small class="doux">{{tf "et %d autre(s)" .TaillesDePlus}}</small>{{end}}</details>{{end}}
 <div class="pied-app"><a href="{{.Courbes}}">{{t "Courbes"}}</a>{{if .Conteneur}}<a href="{{.LienConteneur}}">{{t "Conteneur"}}</a><a href="{{.LienLogs}}">{{t "Logs"}}</a>{{end}}<a href="/alerts?machine={{.Machine}}">{{t "Alertes"}}</a></div>
 </section>{{end}}</div>{{end}}
 {{if $d.ASuivre}}<section class="carte" id="docker"><h2>{{t "Trouvées sous Docker, pas encore suivies"}} ({{len $d.ASuivre}})</h2>
 <p>{{t "Un seul bloc à coller sur la machine. Ni port à ouvrir, ni collecteur : la base apparaît plus haut dans les deux minutes."}}</p>
 <div class="bases-docker">{{range $i, $b := $d.ASuivre}}<details><summary><b>{{$b.Nom}}</b> <span class="doux">{{$b.Machine}} · {{$b.Moteur}}{{with $b.Version}} {{.}}{{end}}</span>
-{{if $b.Support.Passee}}<span class="pastille attention">{{t "version sans correctifs"}}</span>{{else if $b.Support.Proche}}<span class="pastille attention">{{tf "correctifs : encore %d j" $b.Support.Jours}}</span>{{end}}{{if $b.SansSauvegarde}}<span class="pastille attention">{{t "machine sans sauvegarde connue"}}</span>{{end}}{{if $b.Erreur}}<span class="pastille attention">{{t "exporteur pas encore lu"}}</span>{{end}}</summary>
+{{if $b.Support.Passee}}<span class="pastille attention">{{t "version sans correctifs"}}</span>{{else if $b.Support.Proche}}<span class="pastille attention">{{tf "correctifs : encore %d j" $b.Support.Jours}}</span>{{end}}{{with $b.Export}}{{if not .Conteneur}}<span class="pastille {{.Classe}}">{{t "export"}} {{.Texte}}</span>{{end}}{{end}}{{if $b.SansSauvegarde}}<span class="pastille attention">{{t "machine sans sauvegarde connue"}}</span>{{end}}{{if $b.Erreur}}<span class="pastille attention">{{t "exporteur pas encore lu"}}</span>{{end}}</summary>
 {{if $b.Erreur}}<p class="cause">{{t $b.Erreur}} (<a href="{{$b.LienExporteur}}">{{$b.Exporteur}}</a>)</p>{{end}}
 {{if not $.Admin}}<p>{{t "Un administrateur voit ici le bloc à coller."}}</p>{{else if $b.Script}}<p>{{t "À coller sur"}} <b>{{$b.Machine}}</b>{{t ", avec un compte qui a droit à Docker (root) :"}}</p>
 <div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#base-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="base-{{$i}}">{{$b.Script}}</pre></div>
 <p class="aide"><small>{{t "Le mot de passe est fabriqué sur la machine : mirador ne le voit pas. Le bloc peut être relancé sans risque."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
+{{if and $d.SauvegardesSuivies (not $b.Export) $.Admin}}{{template "faire-export" $b}}{{end}}
 <p><a href="{{$b.Lien}}">{{t "Voir le conteneur"}}</a></p></details>{{end}}</div></section>{{end}}
-{{if or $d.Fichiers $d.Petits}}<section class="carte" id="fichiers"><h2>{{t "Bases en fichier : SQLite et DuckDB"}}</h2>
+{{if $d.Caches}}<details class="carte" id="caches"><summary class="entete-carte"><h2>{{t "Redis et Valkey, pas suivis"}} ({{len $d.Caches}})</h2></summary>
+<p>{{t "Le plus souvent, un simple cache livré avec une application : rien à sauvegarder. À suivre si une application en dépend vraiment."}}</p>
+<div class="bases-docker">{{range $i, $b := $d.Caches}}<details><summary><b>{{$b.Nom}}</b> <span class="doux">{{$b.Machine}} · {{$b.Moteur}}{{with $b.Version}} {{.}}{{end}}</span>
+{{if $b.Support.Passee}}<span class="pastille attention">{{t "version sans correctifs"}}</span>{{end}}{{if $b.Erreur}}<span class="pastille attention">{{t "exporteur pas encore lu"}}</span>{{end}}</summary>
+{{if $b.Erreur}}<p class="cause">{{t $b.Erreur}} (<a href="{{$b.LienExporteur}}">{{$b.Exporteur}}</a>)</p>{{end}}
+{{if not $.Admin}}<p>{{t "Un administrateur voit ici le bloc à coller."}}</p>{{else if $b.Script}}<p>{{t "À coller sur"}} <b>{{$b.Machine}}</b>{{t ", avec un compte qui a droit à Docker (root) :"}}</p>
+<div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#cache-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="cache-{{$i}}">{{$b.Script}}</pre></div>
+<p class="aide"><small>{{t "Le mot de passe de Redis est lu sur la machine et donné à l'exporteur, à côté : mirador ne le voit pas."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
+<p><a href="{{$b.Lien}}">{{t "Voir le conteneur"}}</a></p></details>{{end}}</div></details>{{end}}
+{{if or $d.Fichiers $d.Petits $d.NonCherchees}}<section class="carte" id="fichiers"><h2>{{t "Bases en fichier : SQLite et DuckDB"}}</h2>
 <p class="aide"><small>{{t "Trouvées par l'agent parmi les fichiers ouverts, toutes les 15 minutes. Il lit la taille et les 16 premiers octets, jamais les données."}}</small></p>
 {{with $d.Fichiers}}{{template "bases-fichier" .}}{{end}}
-{{with $d.Petits}}<details class="base-tailles"{{if not $d.Fichiers}} open{{end}}><summary>{{tf "Petites bases, moins de 1 Mo (%d)" (len .)}}</summary>{{template "bases-fichier" .}}</details>{{end}}</section>{{end}}
-<details class="carte" id="ajouter"{{if not (or $d.Bases $d.ASuivre $d.Fichiers $d.Petits)}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
+{{with $d.Petits}}<details class="base-tailles"{{if not $d.Fichiers}} open{{end}}><summary>{{tf "Petites bases, moins de 1 Mo (%d)" (len .)}}</summary>{{template "bases-fichier" .}}</details>{{end}}
+{{with $d.NonCherchees}}<details class="base-tailles" id="non-cherchees"><summary>{{tf "Pas cherchées, ou pas partout : %d machine(s)" (len .)}}</summary>
+<p>{{t "Une base de ces machines peut manquer ici. C'est l'assistant root qui regarde les fichiers ouverts."}}</p>
+<ul>{{range .}}<li><span><a href="{{lienMachine .Machine}}">{{.Machine}}</a></span><small>{{t .Raison}}{{with .Refus}} ({{tf "%d programme(s) pas regardé(s)" .}}){{end}}</small></li>{{end}}</ul>
+{{if $.Admin}}<p>{{t "À relancer sur la machine, en root. Ses réglages et sa clé sont gardés :"}}</p>
+<div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#relancer-script">{{t "Copier"}}</button><pre class="journal-tache" id="relancer-script">curl -fsSL {{with $d.Ingestion}}{{.}}{{else}}https://ADRESSE-INGESTION{{end}}/api/agent/v1/install -o mirador-agent-install.sh
+bash mirador-agent-install.sh --serveur {{with $d.Ingestion}}{{.}}{{else}}https://ADRESSE-INGESTION{{end}} --mirador --auto-update</pre></div>
+<p class="aide"><small>{{t "La base apparaît dans le quart d'heure."}}</small></p>{{end}}</details>{{end}}</section>{{end}}
+<details class="carte" id="ajouter"{{if not (or $d.Bases $d.ASuivre $d.Caches $d.Fichiers $d.Petits)}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
 <p><b>{{t "Sous Docker"}}</b>{{t " : "}}{{t "rien à remplir ici. L'agent de la machine trouve les bases et cette page donne le bloc à coller. Elles n'apparaissent pas ? Mettre l'agent à jour, et vérifier qu'il lit Docker (page Conteneurs)."}}</p>
 <p><b>{{t "SQLite et DuckDB"}}</b>{{t " : "}}{{t "rien à faire, l'agent Linux trouve seul celles qu'un programme garde ouvertes. Pour une base ouverte seulement de temps en temps, donner son chemin dans"}} <code>/etc/mirador-agent/agent.conf</code>{{t " : "}}<code>MIRADOR_BASES_CHEMINS=/srv/app/ventes.duckdb</code></p>
-<p><b>{{t "PostgreSQL, MySQL et MariaDB"}}</b>{{t " : "}}{{t "mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
+<p><b>{{t "PostgreSQL, MySQL, MariaDB, MongoDB et Redis, sans Docker"}}</b>{{t " : "}}{{t "mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
 {{if not $d.Collecteurs}}<p class="message attention">{{t "Il faut un collecteur sur le même réseau local. Une base sur un VPS sans collecteur n'est pas lisible pour l'instant."}}</p>{{end}}
 <div class="base-aide"><div><h3>{{t "PostgreSQL"}}</h3><ol>
 <li>{{t "Créer le compte (psql, sur le serveur principal) :"}}<pre>CREATE USER mirador CONNECTION LIMIT 5;
@@ -56,7 +78,28 @@ host=127.0.0.1
 user=mirador
 password=…</pre></li>
 <li>{{t "Laisser passer le port 9104 depuis le collecteur seulement."}}</li>
-<li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>mysql</code>{{t ", adresse"}} <code>http://192.168.1.20:9104/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderMy}}</pre></li></ol></div></div>
+<li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>mysql</code>{{t ", adresse"}} <code>http://192.168.1.20:9104/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderMy}}</pre></li></ol></div>
+<div><h3>{{t "MongoDB"}}</h3><ol>
+<li>{{t "Créer le compte (mongosh, base admin) :"}}<pre>db.createUser({user: 'mirador', pwd: '…',
+  roles: [{role: 'clusterMonitor', db: 'admin'}]})</pre></li>
+<li>{{t "Lancer mongodb_exporter (Percona) avec ce compte et ces options :"}}<pre>MONGODB_URI=mongodb://mirador:…@127.0.0.1:27017/admin
+--compatible-mode --collector.diagnosticdata
+--collector.dbstats --collector.replicasetstatus</pre></li>
+<li>{{t "Laisser passer le port 9216 depuis le collecteur seulement."}}</li>
+<li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>mongodb</code>{{t ", adresse"}} <code>http://192.168.1.20:9216/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderMongo}}</pre></li></ol></div>
+<div><h3>{{t "Redis, Valkey"}}</h3><ol>
+<li>{{t "Créer le compte dans la configuration de Redis (les droits de lecture de l'état seulement) :"}}<pre>user mirador on >… +ping +info +config|get
+  +client|setname +latency +slowlog</pre></li>
+<li>{{t "Lancer redis_exporter avec ce compte :"}}<pre>REDIS_ADDR=redis://127.0.0.1:6379
+REDIS_USER=mirador
+REDIS_PASSWORD=…</pre></li>
+<li>{{t "Laisser passer le port 9121 depuis le collecteur seulement."}}</li>
+<li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>redis</code>{{t ", adresse"}} <code>http://192.168.1.20:9121/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderRedis}}</pre></li></ol></div></div>
 {{if .Admin}}{{with $d.Collecteurs}}<p>{{t "Vos collecteurs"}}{{t " : "}}{{range $i, $x := .}}{{if $i}}, {{end}}<a href="/machines/{{$x}}#exporteurs">{{$x}}</a>{{end}}</p>{{end}}{{end}}
-<p class="aide"><small>{{t "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie arrêtée ou en retard, transaction oubliée, base qui grossit vite, journal jamais vidé. Seuils : page Règles, groupe Bases de données."}}</small></p></details>
+<p class="aide"><small>{{t "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie arrêtée ou en retard, transaction oubliée, base qui grossit vite, journal jamais vidé, Redis plein ou qui n'écrit plus sur le disque, membre MongoDB perdu. Seuils : page Règles, groupe Bases de données."}}</small></p></details>
 {{end}}
+{{define "export-base"}}{{if .Fin.IsZero}}{{else}}{{date .Fin}} {{end}}<span class="pastille {{.Classe}}">{{.Texte}}</span> <small class="doux">{{if .Conteneur}}{{t "conteneur"}} {{end}}{{.Nom}}</small>{{end}}
+{{define "faire-export"}}{{with .CommandeExport}}<details class="base-tailles"><summary>{{t "Faire un export chaque nuit"}}</summary>
+<p>{{t "La copie de la machine prend la base en pleine écriture. Un export est toujours cohérent, et permet de reprendre une seule base. À enregistrer dans"}} <code>/etc/cron.daily/export-{{$.NomExport}}</code>{{t ", puis chmod 700 :"}}</p>
+<pre class="journal-tache">{{.}}</pre>
+<p class="aide"><small>{{t "Ensuite, pour être prévenu s'il s'arrête : modèle « Sauvegarde » de la machine, fichier"}} <code>{{$.FichierExport}}</code>{{t ". Il doit aussi partir ailleurs : la copie de la machine suffit."}}</small></p></details>{{end}}{{end}}

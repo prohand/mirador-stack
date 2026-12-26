@@ -149,7 +149,7 @@ this page.
   shows what its hypervisor reports ("QEMU", "VMware"…).
 - **Machines › Inventory** page: the whole fleet, search (model, OS,
   BIOS, time server…), [clock sync](#heure) of each machine, CSV export.
-  Windows: system and clock sync only.
+- **Windows**: the same information, read from the registry (agent 0.40 or later).
 - **Warranty and end of support** (machine page, System tab): the end of
   support is found from the OS (Debian, Ubuntu, Red Hat and derivatives,
   Proxmox, Windows…); a date you enter takes precedence. The warranty is
@@ -264,6 +264,8 @@ this page.
   helper: the access stays "open, not rechecked".
 - **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A
   finished month no longer changes; kept two years.
+- **Passwords in the logs**: which program writes them, and of what kind. mirador never knows the secret: the agent masks
+  it and counts. The item goes away two days after the last line.
 - **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.
 - **Windows**: antivirus off or out of date, disk not encrypted.
 - **Docker images**: Settings › Features › "Newer Docker images" (off). Once a day mirador asks the registry whether the
@@ -354,7 +356,7 @@ this page.
 <a id="exporteurs"></a>
 ## Databases
 
-PostgreSQL, MySQL, MariaDB, SQLite and DuckDB: **Databases** page (in the menu once a database is known; otherwise `/databases`).
+PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite and DuckDB: **Databases** page (in the menu once a database is known; otherwise `/databases`).
 
 - **In Docker**: nothing to set up. The machine's agent finds the databases, and the page gives **a single block to paste**
   ("Found in Docker"). It creates an account that only sees the state of the database and starts a small container, the
@@ -363,13 +365,21 @@ PostgreSQL, MySQL, MariaDB, SQLite and DuckDB: **Databases** page (in the menu o
   - "Access denied" with MySQL or MariaDB: the root password changed since the container was created. Create the account by hand.
   - Exporter started by hand: add the label `mirador.base=CONTAINER_NAME`. `mirador.base=non`: the agent does not read it.
   - To stop monitoring a database: `docker rm -f mirador-NAME`, then drop the `mirador` account in the database.
-- **Outside Docker, needed**: a collector on the same local network, and the database exporter (`postgres_exporter` or
-  `mysqld_exporter`). The commands and the "Keep" filter to paste are on the page, "Monitor a database".
+- **Outside Docker, needed**: a collector on the same local network, and the database exporter (`postgres_exporter`,
+  `mysqld_exporter`, `mongodb_exporter` or `redis_exporter`). The commands and the "Keep" filter to paste are on the page, "Monitor a database".
 - **Shown**: connections in use, transactions or queries per second, slow queries, share read from memory, deadlocks,
   size of each database and its growth over 7 days (PostgreSQL), replica delay, version that no longer gets fixes,
   machine without a known backup.
 - **Alerts ready to use**: database unreachable, connections at 85%, replica stopped, replica more than 5 min late,
   transaction forgotten for more than 30 min, PostgreSQL database growing by more than half its size (and 2 GB) in a day.
+- **MongoDB**: connections, operations, cache, size, replica set members and their delay. Alerts: member lost, replica more
+  than 5 min late.
+- **Redis and Valkey**: memory and its limit, keys evicted for lack of room, last write to disk, replica. Alerts: memory at
+  90% when Redis is not allowed to remove keys, failed write, replica cut off. Not monitored yet: kept apart, folded. It is
+  often a plain cache.
+- **Database export**: a backup made for the database itself (`pg_dump`, `mysqldump`, `mongodump`…), recognised among those
+  mirador already follows. "None known" is not an alert: the machine's copy is still a backup. In Docker, "Make an export
+  every night" gives the script. mirador exports nothing itself.
 - **"unreachable"**: the exporter answers, not the database. **"no more readings"**: the exporter, the collector
   or the agent no longer answers.
 - **PostgreSQL replica**: if the primary stops while nothing was pending, the replica says "up to date". "Database
@@ -383,12 +393,27 @@ PostgreSQL, MySQL, MariaDB, SQLite and DuckDB: **Databases** page (in the menu o
 - **Never read**: the data. Only the size and the first 16 bytes (the file type) are looked at.
 - **One is missing?** It is only opened now and then: give its path in `/etc/mirador-agent/agent.conf`, for example
   `MIRADOR_BASES_CHEMINS=/srv/app/ventes.duckdb` (several: separated by commas, `*` allowed).
-- **None at all?** The agent and its root service must be up to date: run the install command again on the machine.
+- **None at all, or a container's is missing?** See "Not searched, or not everywhere" under the table: machines without a
+  root helper, or whose helper is too old or lacks a permission, and the command to run again.
 - **Alerts**: database growing by more than half its size (and 2 GB) in a day; journal over 1 GB not emptied for 6 h.
   In that case restart the application; never delete the `-wal` or `.wal` file, it contains data.
 - **Do not look for them**: `MIRADOR_BASES_FICHIERS=non` in the same file.
 - **LXC, Incus containers**: install an agent inside, the host's agent does not look into them.
 - **Not found**: encrypted databases, browsers (on purpose), at most 30 databases per machine (the largest).
+
+<a id="consommation"></a>
+## Power consumption
+
+Menu › **Consumption**, as soon as a device reports its watts (otherwise `/energy`).
+
+- **Sources**: UPS plugged into a Synology NAS read over SNMP; a server's management card (iDRAC, iLO…); UPS monitored by
+  NUT, with `nut_exporter` read by the collector.
+- **Shown**: watts right now, 24 h average, kWh and cost per month and per year, 30-day curve.
+- **Cost**: give the price per kWh in the page settings.
+- **"Power to be given"**: the UPS only tells its load in %. Give its maximum power in **watts** (not VA).
+- **Total**: once there is a UPS, management cards are not added, so that a server behind it is not counted twice. Can be
+  changed for each device.
+- **Accuracy**: a UPS is often off by 5 to 10%. It is not a meter.
 
 ## Collector: Prometheus exporters
 

@@ -268,6 +268,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter("domaines", c.domainesCyber(ctx, t)...)
 	ajouter("domaines", c.caaCyber(ctx))
 	ajouter("acces", c.partisCyber(ctx, t))
+	ajouter("acces", c.secretsLogsCyber(ctx, t))
 	ajouter("acces", c.sudoCyber(ctx, t)...)
 	ajouter("windows", c.windowsCyber(ctx, t)...)
 	ajouter("majs", c.supportCyber(ctx, t)...)

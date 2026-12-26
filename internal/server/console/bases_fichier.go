@@ -131,3 +131,44 @@ func (c *Console) fichiersDuConteneur(ctx context.Context, machine, nom string, 
 	ech, err := c.instant(ctx, `count(mirador_base_fichier_info{instance=`+strconv.Quote(machine)+`, conteneur=`+strconv.Quote(nom)+`})`, t)
 	return err == nil && len(ech) > 0
 }
+
+// nonCherchee : machine où les bases en fichier ne sont pas cherchées, ou
+// pas partout (SPEC § 434). Avant, rien ne le disait : la base manquait.
+type nonCherchee struct {
+	Machine, Raison string
+	Refus           int // programmes que l'assistant n'a pas pu regarder
+}
+
+// versionBasesFichier : premier assistant root qui les cherche.
+const versionBasesFichier = "0.39.0"
+
+// basesNonCherchees : machines Linux seulement (node_os_info), les seules où
+// l'assistant root existe. Recherche coupée exprès sur la machine : non
+// signalée.
+func (c *Console) basesNonCherchees(ctx context.Context, t time.Time) (l []nonCherchee) {
+	linux := c.parEtiquette(ctx, `max by (instance) (node_os_info)`, t, "instance")
+	if len(linux) == 0 {
+		return nil
+	}
+	racines := c.racines(ctx, t)
+	refus := c.parEtiquette(ctx, `max by (instance) (mirador_bases_fichier_refus)`, t, "instance")
+	anciens := c.anciensNoms()
+	for m := range linux {
+		if anciens[m] != "" {
+			continue
+		}
+		r, a := racines[m]
+		switch {
+		case !a:
+			l = append(l, nonCherchee{Machine: m, Raison: "assistant root pas installé"})
+		case r.Ancien():
+			l = append(l, nonCherchee{Machine: m, Raison: "assistant root arrêté"})
+		case plusRecente(versionBasesFichier, r.Version):
+			l = append(l, nonCherchee{Machine: m, Raison: "assistant root trop ancien"})
+		case refus[m] > 0:
+			l = append(l, nonCherchee{Machine: m, Raison: "installation trop ancienne : il manque un droit à l'assistant root", Refus: int(refus[m])})
+		}
+	}
+	slices.SortFunc(l, func(a, b nonCherchee) int { return comparerNaturel(a.Machine, b.Machine) })
+	return l
+}

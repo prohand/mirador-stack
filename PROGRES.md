@@ -5062,6 +5062,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : agent : 0,03 ms par question à chrony ; assistant : 45 ms et 13 Mo passagers toutes les 15 min pour 24 000 fichiers
   ouverts ; rien sur disque.
 
+## Six améliorations, et bases manquantes (SPEC § 428 à 434) **[À valider]**
+
+- **Règles** : test sur 7 jours, comparé à la règle enregistrée.
+- **Cybersécurité** : quel programme écrit des mots de passe dans ses logs. Le secret ne quitte jamais la machine.
+- **Bases de données** : Redis, Valkey, MongoDB ; dernier export de chaque base, et le script pour en faire un ; machines où SQLite et
+  DuckDB ne sont pas cherchés, avec la raison (retour sur Gladys Assistant).
+- **Inventaire** : matériel des machines Windows.
+- **Consommation électrique** : watts, kWh et coût, par onduleur et par serveur.
+- **À mettre à jour** : le serveur, les agents, et le collecteur pour les watts des onduleurs Synology.
+- **Mesures** : test de règle sur 7 jours 140 ms ; page MongoDB 14 ms et 1,5 Mo passagers par minute dans l'agent ; page Consommation
+  33 ms pour un mois et 10 appareils ; rien sur disque.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

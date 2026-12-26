@@ -12,7 +12,7 @@ import (
 // tableaux fournis). Sert à l'assistant de requête et aux explications.
 // Anglais : chaque description est au catalogue (en/machine.json) ; les
 // noms des métriques ne sont jamais traduits.
-var descriptionsMetriques = map[string]string{
+var descriptionsMetriques = map[string]string{ // #nosec G101 -- noms de métriques, pas des secrets
 	// Système
 	"node_cpu_seconds_total":                     "temps processeur par mode (idle = au repos)",
 	"node_load1":                                 "charge sur 1 min",
@@ -100,6 +100,16 @@ var descriptionsMetriques = map[string]string{
 	"node_firewall6_input_rules":                         "pare-feu IPv6 : nombre de règles INPUT (politique en étiquette)",
 	// Logs vus par l'agent
 	"mirador_logs_ssh_auth_failures_total":     "échecs de connexion SSH",
+	"mirador_logs_secrets_total":               "lignes de logs avec un mot de passe ou une clé, masqués avant l'envoi",
+	"upsInfoLoadValue":                         "charge de l'onduleur (%)",
+	"upsInfoRealPowerValue":                    "puissance fournie par l'onduleur (watts)",
+	"upsInfoRealPowerNominal":                  "puissance maximale de l'onduleur (watts)",
+	"redis_memory_used_bytes":                  "mémoire prise par Redis",
+	"redis_connected_clients":                  "connexions ouvertes sur Redis",
+	"redis_evicted_keys_total":                 "clés chassées par Redis, faute de place",
+	"mongodb_connections":                      "connexions à MongoDB, par état",
+	"mongodb_op_counters_total":                "opérations de MongoDB, par genre",
+	"mongodb_members_health":                   "membres du groupe de copies MongoDB (1 = répond)",
 	"mirador_logs_kernel_disk_errors_total":    "erreurs disque du noyau",
 	"mirador_logs_oom_kills_total":             "lignes « out of memory » dans les logs",
 	"mirador_logs_container_crash_lines_total": "plantages de conteneurs dans les logs",

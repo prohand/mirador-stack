@@ -151,7 +151,8 @@ section de cette page.
   Une VM affiche ce que son hyperviseur annonce (« QEMU », « VMware »…).
 - Page **Machines › Inventaire** : tout le parc, recherche (modèle,
   système, BIOS, serveur de temps…), [mise à l'heure](#heure) de chaque
-  machine, export CSV. Windows : système et mise à l'heure seulement.
+  machine, export CSV.
+- **Windows** : les mêmes informations, lues dans le registre (agent 0.40 ou plus).
 - **Garantie et fin de support** (fiche machine, onglet Système) : la fin de
   support est trouvée d'après le système (Debian, Ubuntu, Red Hat et
   dérivés, Proxmox, Windows…) ; une date saisie passe devant. La garantie se
@@ -265,6 +266,8 @@ section de cette page.
   Machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ».
 - **Rapport du mois** : points réglés, apparus, ouverts depuis plus de 30 jours, chiffres du mois. Bouton « Imprimer »
   (ou PDF). Un mois fini ne change plus ; gardé deux ans.
+- **Mots de passe dans les logs** : quel programme en écrit, et de quel genre. mirador ne connaît jamais le secret :
+  l'agent le masque et compte. Le point part deux jours après la dernière ligne.
 - **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.
 - **Windows** : antivirus arrêté ou pas à jour, disque pas chiffré.
 - **Images Docker** : Réglages › Fonctions › « Images Docker plus récentes » (décoché). mirador demande au registre, une
@@ -359,7 +362,7 @@ section de cette page.
 <a id="exporteurs"></a>
 ## Bases de données
 
-PostgreSQL, MySQL, MariaDB, SQLite et DuckDB : page **Bases de données** (menu, dès qu'une base est connue ; sinon `/databases`).
+PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite et DuckDB : page **Bases de données** (menu, dès qu'une base est connue ; sinon `/databases`).
 
 - **Sous Docker** : rien à régler. L'agent de la machine trouve les bases, et la page donne **un seul bloc à coller**
   (« Trouvées sous Docker »). Il crée un compte qui ne voit que l'état de la base et lance un petit conteneur, l'exporteur.
@@ -368,13 +371,21 @@ PostgreSQL, MySQL, MariaDB, SQLite et DuckDB : page **Bases de données** (menu,
   - « Access denied » avec MySQL ou MariaDB : le mot de passe root a changé depuis la création du conteneur. Créer le compte à la main.
   - Exporteur lancé à la main : ajouter l'étiquette `mirador.base=NOM_DU_CONTENEUR`. `mirador.base=non` : l'agent ne le lit pas.
   - Ne plus suivre une base : `docker rm -f mirador-NOM`, puis supprimer le compte `mirador` dans la base.
-- **Hors Docker, il faut** : un collecteur sur le même réseau local, et l'exporteur de la base (`postgres_exporter` ou
-  `mysqld_exporter`). Les commandes et le filtre « Garder » à coller sont sur la page, « Suivre une base ».
+- **Hors Docker, il faut** : un collecteur sur le même réseau local, et l'exporteur de la base (`postgres_exporter`,
+  `mysqld_exporter`, `mongodb_exporter` ou `redis_exporter`). Les commandes et le filtre « Garder » à coller sont sur la page, « Suivre une base ».
 - **Montré** : connexions prises, transactions ou requêtes par seconde, requêtes lentes, part lue en mémoire,
   interblocages, taille de chaque base et sa progression en 7 jours (PostgreSQL), retard des copies, version qui ne
   reçoit plus de correctifs, machine sans sauvegarde connue.
 - **Alertes prêtes** : base injoignable, connexions à 85 %, copie arrêtée, copie en retard de plus de 5 min, transaction
   oubliée depuis plus de 30 min, base PostgreSQL qui prend plus de la moitié de sa taille (et 2 Go) en un jour.
+- **MongoDB** : connexions, opérations, cache, taille, membres du groupe de copies et leur retard. Alertes : membre perdu,
+  copie en retard de plus de 5 min.
+- **Redis et Valkey** : mémoire et sa limite, clés chassées faute de place, dernière écriture sur le disque, copie. Alertes :
+  mémoire à 90 % quand Redis n'a pas le droit d'effacer des clés, écriture ratée, copie coupée. Pas encore suivis : rangés
+  à part, repliés. C'est souvent un simple cache.
+- **Export de la base** : une sauvegarde faite pour la base elle-même (`pg_dump`, `mysqldump`, `mongodump`…), reconnue parmi
+  celles que mirador suit déjà. « Aucun connu » n'est pas une alerte : la copie de la machine reste une sauvegarde. Sous
+  Docker, « Faire un export chaque nuit » donne le script. mirador n'exporte rien lui-même.
 - **« injoignable »** : l'exporteur répond, pas la base. **« plus de relevé »** : l'exporteur, le collecteur ou l'agent ne répond plus.
 - **Copie PostgreSQL** : si la base principale s'arrête alors que rien n'était en attente, la copie se dit « à jour ».
   C'est « base injoignable » qui prévient, sur la principale.
@@ -387,12 +398,27 @@ PostgreSQL, MySQL, MariaDB, SQLite et DuckDB : page **Bases de données** (menu,
 - **Jamais lu** : les données. Seuls la taille et les 16 premiers octets (le type du fichier) sont regardés.
 - **Il en manque une ?** Elle n'est ouverte que de temps en temps : donner son chemin dans `/etc/mirador-agent/agent.conf`,
   par exemple `MIRADOR_BASES_CHEMINS=/srv/app/ventes.duckdb` (plusieurs : séparés par des virgules, `*` accepté).
-- **Aucune ?** L'agent et son service root doivent être à jour : relancer la commande d'installation sur la machine.
+- **Aucune, ou il manque celle d'un conteneur ?** Voir « Pas cherchées, ou pas partout » sous le tableau : les machines sans
+  assistant root, ou dont l'assistant est trop ancien ou n'a pas tous ses droits, et la commande à relancer.
 - **Alertes** : base qui prend plus de la moitié de sa taille (et 2 Go) en un jour ; journal de plus de 1 Go jamais vidé
   depuis 6 h. Dans ce cas, redémarrer l'application ; ne jamais effacer le fichier `-wal` ou `.wal`, il contient des données.
 - **Ne pas les chercher** : `MIRADOR_BASES_FICHIERS=non` dans le même fichier.
 - **Conteneurs LXC, Incus** : installer un agent dedans, celui de l'hôte ne regarde pas à l'intérieur.
 - **Pas trouvées** : bases chiffrées, navigateurs (exprès), 30 bases par machine au plus (les plus grosses).
+
+<a id="consommation"></a>
+## Consommation électrique
+
+Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`).
+
+- **Sources** : onduleur branché sur un NAS Synology relevé en SNMP ; carte de gestion d'un serveur (iDRAC, iLO…) ;
+  onduleur suivi par NUT, avec `nut_exporter` lu par le collecteur.
+- **Montré** : watts en ce moment, moyenne sur 24 h, kWh et coût par mois et par an, courbe sur 30 jours.
+- **Coût** : donner le prix du kWh dans les réglages de la page.
+- **« Puissance à donner »** : l'onduleur ne dit que sa charge en %. Donner sa puissance maximale en **watts** (pas en VA).
+- **Total** : dès qu'un onduleur est là, les cartes de gestion ne sont pas ajoutées, pour ne pas compter deux fois un
+  serveur branché derrière. À changer par appareil.
+- **Précision** : un onduleur se trompe souvent de 5 à 10 %. Ce n'est pas un compteur.
 
 ## Collecteur : exporteurs Prometheus
 

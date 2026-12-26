@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -29,6 +30,11 @@ type modele struct {
 	indices []string
 	// verifier : contrôle supplémentaire (numéro de carte : clé de Luhn).
 	verifier func(string) bool
+	// genre : modèle d'où vient la règle, pour dire quel secret a été vu
+	// (vide : rien n'est signalé). sur : la forme de la ligne suffit à dire
+	// que c'est un mot de passe (« mysql -pxxx », « user:xxx@hote »).
+	genre string
+	sur   bool
 }
 
 // Morceaux communs aux modèles « champ = valeur » (revue du 28/11).
@@ -69,6 +75,7 @@ var modeles = map[string][]modele{
 			re:           regexp.MustCompile(`(?i)((?:^|[\s"'(])--?(?:password|passwd|pass|pwd)(?:\s+|=))(?:(")[^"\n]+|(')[^'\n]+|[^\s"'-][^\s"']*)`),
 			remplacement: rempCle,
 			indices:      []string{"-pass", "-pwd"},
+			sur:          true,
 		},
 		// mysql / mariadb : -pSECRET (collé à -p). Limité à ces programmes :
 		// « -p » veut dire autre chose ailleurs (ssh -p 22, mkdir -p).
@@ -77,6 +84,7 @@ var modeles = map[string][]modele{
 			re:           regexp.MustCompile(`((?i:mysql[a-z]*|mariadb[a-z-]*)\s(?:[^\n]*?\s)?-p)[^\s"']+`),
 			remplacement: "${1}" + masqueTexte,
 			indices:      []string{"mysql", "mariadb"},
+			sur:          true,
 		},
 		// Identifiants dans une adresse : postgres://app:secret@hote → le mot
 		// de passe seulement (le nom d'utilisateur aide au diagnostic).
@@ -84,6 +92,7 @@ var modeles = map[string][]modele{
 			re:           regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://[^\s:/@"'<>]*:)[^\s/"'<>]+@`),
 			remplacement: "${1}" + masqueTexte + "@",
 			indices:      []string{"://"},
+			sur:          true,
 		},
 	},
 	// token=xxx, secret: xxx, access_token=xxx
@@ -188,7 +197,12 @@ func NewMasqueur(noms []string, perso []string) (*Masqueur, error) {
 			return nil, fmt.Errorf("modèle de masquage inconnu %q (%s)", n, strings.Join(ModelesDisponibles(), ", "))
 		}
 		vus[n] = true
-		m.regles = append(m.regles, mod...)
+		for _, r := range mod {
+			if slices.Contains(ModelesPlancher, n) { // ni e-mail ni carte : pas des accès
+				r.genre = n
+			}
+			m.regles = append(m.regles, r)
+		}
 	}
 	if len(perso) > MaxPerso {
 		return nil, fmt.Errorf("%d expressions personnalisées au plus", MaxPerso)
@@ -210,8 +224,16 @@ func NewMasqueur(noms []string, perso []string) (*Masqueur, error) {
 // Une ligne trop longue n'est masquée que sur ses 16 premiers Kio (le reste
 // est coupé à l'envoi, voir Lot).
 func (m *Masqueur) Masquer(ligne string) string {
+	ligne, _ = m.MasquerVoir(ligne)
+	return ligne
+}
+
+// MasquerVoir : comme Masquer, et dit aussi quel genre de secret la ligne
+// contenait (SPEC § 429). Vide : aucun, ou rien de sûr. Le secret lui-même
+// n'est ni gardé ni renvoyé.
+func (m *Masqueur) MasquerVoir(ligne string) (masquee, genre string) {
 	if len(m.regles) == 0 {
-		return ligne
+		return ligne, ""
 	}
 	if len(ligne) > tailleMaxLigneMasquee {
 		ligne = ligne[:tailleMaxLigneMasquee]
@@ -244,7 +266,10 @@ func (m *Masqueur) Masquer(ligne string) string {
 				continue
 			}
 		}
-		if nouvelle, change := r.remplacer(ligne); change {
+		if nouvelle, change, secret := r.remplacer(ligne); change {
+			if secret && genre == "" {
+				genre = r.genre
+			}
 			// Une expression qui correspond à un texte vide ajoute « *** »
 			// entre chaque lettre : bornée à chaque règle, sinon la ligne
 			// quadruple à chacune (SPEC § 305).
@@ -255,7 +280,7 @@ func (m *Masqueur) Masquer(ligne string) string {
 	if ligne != avant {
 		m.Masquees.Add(1)
 	}
-	return ligne
+	return ligne, genre
 }
 
 // coupePropre : max octets au plus, sans couper une lettre accentuée.
@@ -272,11 +297,12 @@ func coupePropre(s string, max int) string {
 // remplacer masque ce que la règle trouve dans la ligne. L'expression n'est
 // passée qu'une fois ; sans résultat, la ligne n'est pas copiée
 // (ReplaceAllString copie toujours, et « Failed password for » trouve
-// l'indice sans rien à masquer ; relecture perf du 28/11).
-func (r *modele) remplacer(ligne string) (string, bool) {
+// l'indice sans rien à masquer ; relecture perf du 28/11). secret : une des
+// valeurs masquées a bien l'air d'un secret (voir ressembleSecret).
+func (r *modele) remplacer(ligne string) (masquee string, change, secret bool) {
 	trouves := r.re.FindAllStringSubmatchIndex(ligne, -1)
 	if trouves == nil {
-		return ligne, false
+		return ligne, false, false
 	}
 	out := make([]byte, 0, len(ligne)+8)
 	fin := 0
@@ -291,9 +317,41 @@ func (r *modele) remplacer(ligne string) (string, bool) {
 			out = append(out, ligne[t[0]:t[1]]...)
 		}
 		fin = t[1]
+		if r.genre != "" && !secret {
+			// La valeur commence après le dernier groupe trouvé : le nom du
+			// champ, puis le guillemet éventuel.
+			debut := t[0]
+			for g := 3; g < len(t); g += 2 {
+				debut = max(debut, t[g])
+			}
+			secret = ressembleSecret(strings.TrimSuffix(ligne[debut:t[1]], "@"), r.sur)
+		}
 	}
 	out = append(out, ligne[fin:]...)
-	return string(out), true
+	return string(out), true, secret
+}
+
+// ressembleSecret : le masquage ratisse large (« using password: YES »,
+// « token: expired ») et c'est voulu ; pour signaler un secret écrit dans les
+// logs, il faut plus que ça. sur : la forme de la ligne ne laisse pas de
+// doute, seules les valeurs déjà cachées sont écartées. Sinon il faut des
+// lettres et des chiffres : un mot de passe fait seulement de lettres n'est
+// pas signalé, mais une fausse alerte par ligne de log ne sert à personne.
+func ressembleSecret(v string, sur bool) bool {
+	if len(v) < 4 || strings.ContainsAny(v[:1], "$%<{[(/.") || strings.Contains(strings.ToLower(v), "redacted") {
+		return false // variable ($PASS), modèle (%s, {{x}}), chemin, valeur déjà cachée
+	}
+	lettres, chiffres, pareils := false, false, true
+	for i := 0; i < len(v); i++ {
+		c := v[i] | 0x20
+		lettres = lettres || c >= 'a' && c <= 'z'
+		chiffres = chiffres || v[i] >= '0' && v[i] <= '9'
+		pareils = pareils && v[i] == v[0]
+	}
+	if pareils || !lettres { // « **** », « xxxxx », un nombre
+		return false
+	}
+	return sur || chiffres && len(v) >= 8
 }
 
 // empreinte : paires d'octets voisins présentes dans la ligne, rangées dans

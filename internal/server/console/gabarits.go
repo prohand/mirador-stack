@@ -1054,6 +1054,7 @@ type Page struct {
 	MenuBas      []lienMenu
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
+	Energie      bool // une consommation est mesurée (SPEC § 433) : entrée du menu
 	Bases        bool // une base de données est suivie (SPEC § 406) : entrée du menu
 	Tunnels      bool // un serveur Pangolin est réglé (SPEC § 411) : entrée du menu
 	Mail         bool // un serveur de messagerie est réglé (SPEC § 375) : entrée du menu
@@ -1122,6 +1123,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.Mail = c.opt.Messagerie != nil && c.opt.Messagerie.Regle()
 	p.Tunnels = c.opt.Pangolin != nil && c.opt.Pangolin.Regle()
 	p.Bases = c.basesVues.Load()
+	p.Energie = c.energieVue.Load()
 	p.ThemeChoix = "auto"
 	if r := c.interfaceCourante.Load(); r != nil {
 		p.ThemeChoix = r.Theme
