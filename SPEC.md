@@ -23633,7 +23633,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **La base n'est pas modifiée** ; l'administrateur voit tout dans l'audit.
 - **Coût** : quelques comparaisons de texte par ligne lue. **Tests** : `TestAuditMasquePourLecture`, `TestSansAdresses`.
 
-## 391. Les quatre bugs restants de la revue (demande du 26/12) **[À valider]**
+## 391. Les quatre bugs restants de la revue (demande du 26/12) **[Validé le 26/12]**
 
 - **Pastille du téléphone** : même nombre que le menu. Les alertes mises de côté par une autre panne (machine muette, parent
   en panne) ne comptent plus. Silences et maintenances comptent toujours, comme dans le menu : une seule règle dans le code.
