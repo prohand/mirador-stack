@@ -70,7 +70,7 @@ func lectures(l *ligneSante, vus []lectureServeur, t time.Time) {
 }
 
 func (c *Console) ligneMessagerie(t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "courrier", Nom: "Messagerie (mailcow, Stalwart)", Sous: "aucun serveur réglé", Lien: cheminMail + "?vue=etat", LienTexte: "Voir"}
+	l := ligneSante{Etat: "eteint", Icone: "courrier", Nom: "Messagerie (mailcow, Stalwart)", Reserve: true, Sous: "aucun serveur réglé", Lien: cheminMail + "?vue=etat", LienTexte: "Voir"}
 	if c.opt.Messagerie == nil {
 		return l
 	}
@@ -91,7 +91,7 @@ func (c *Console) ligneMessagerie(t time.Time) ligneSante {
 }
 
 func (c *Console) ligneRapports(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "courrier", Nom: "Rapports DMARC et TLS", Sous: "aucune boîte réglée", Lien: cheminRapports, LienTexte: "Voir"}
+	l := ligneSante{Etat: "eteint", Icone: "courrier", Nom: "Rapports DMARC et TLS", Reserve: true, Sous: "aucune boîte réglée", Lien: cheminRapports, LienTexte: "Voir"}
 	if c.opt.Rapports == nil {
 		return l
 	}
@@ -115,7 +115,7 @@ func (c *Console) ligneRapports(ctx context.Context, t time.Time) ligneSante {
 }
 
 func (c *Console) lignePangolin(t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: "Tunnels Pangolin", Sous: "aucun serveur réglé", Lien: cheminTunnels, LienTexte: "Voir"}
+	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: "Tunnels Pangolin", Reserve: true, Sous: "aucun serveur réglé", Lien: cheminTunnels, LienTexte: "Voir"}
 	if c.opt.Pangolin == nil {
 		return l
 	}
@@ -162,7 +162,7 @@ func (c *Console) ligneDNS(ctx context.Context, t time.Time) ligneSante {
 }
 
 func (c *Console) lignePorts(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "mur", Nom: "Ports vus d'Internet", Sous: "aucune adresse à tester", Lien: cheminInternet, LienTexte: "Voir"}
+	l := ligneSante{Etat: "eteint", Icone: "mur", Nom: "Ports vus d'Internet", Reserve: true, Sous: "aucune adresse à tester", Lien: cheminInternet, LienTexte: "Voir"}
 	if c.opt.PortsInternet == nil {
 		return l
 	}
@@ -229,7 +229,7 @@ func (p passages) noter(l *ligneSante, t time.Time, legende string) {
 }
 
 func (c *Console) ligneCertificatsPublics(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "cadenas", Nom: "Certificats créés pour vos domaines", Sous: "désactivé", Lien: cheminFonctions, LienTexte: "Réglages"}
+	l := ligneSante{Etat: "eteint", Icone: "cadenas", Nom: "Certificats créés pour vos domaines", Reserve: true, Sous: "désactivé", Lien: cheminFonctions, LienTexte: "Réglages"}
 	if c.opt.Certificats == nil || !c.CertificatsActifs() {
 		return l
 	}
@@ -247,7 +247,7 @@ func (c *Console) ligneCertificatsPublics(ctx context.Context, t time.Time) lign
 }
 
 func (c *Console) ligneImages(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "conteneur", Nom: "Versions des images Docker", Sous: "désactivé", Lien: cheminFonctions, LienTexte: "Réglages"}
+	l := ligneSante{Etat: "eteint", Icone: "conteneur", Nom: "Versions des images Docker", Reserve: true, Sous: "désactivé", Lien: cheminFonctions, LienTexte: "Réglages"}
 	if c.opt.Images == nil || !c.ImagesActives() {
 		return l
 	}

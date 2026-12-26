@@ -23974,3 +23974,15 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : lecture seule, aucune demande dehors. Les messages d'erreur sont ceux déjà montrés par chaque page, jamais
   une clé ni un mot de passe.
 - **Tests** : `TestSanteServicesRecents`, `TestLecturesServeurs`, `TestTailleBase`.
+
+## 415. Santé de mirador : comptes « lecture » ; tableau des pages complété (revue du 26/12) **[À valider]**
+
+- **Constat** : la page est ouverte aux comptes « lecture ». Depuis le § 414, en cas de panne, elle leur montrait le nom d'un
+  serveur de messagerie ou Pangolin, et une erreur réseau qui peut contenir son adresse ; ces pages sont pourtant aux
+  administrateurs. Jamais publié : la dernière version (0.35.2) est d'avant.
+- **Corrigé** : pour un compte « lecture », ces lignes disent « en panne : le détail est réservé aux administrateurs », sans
+  lien vers une page qu'il ne peut pas ouvrir. L'état et les nombres restent.
+- **Documentation** : pages Messagerie et Santé de mirador ajoutées au tableau des pages ; en anglais, aussi Bases de données,
+  Domaines, Tunnels et Cybersécurité, qui manquaient.
+- **Coût** : aucun. **Menaces** : ce constat même ; aucun mot de passe ni clé n'était montré.
+- **Tests** : `TestSanteServicesRecents` (administrateur et lecture).
