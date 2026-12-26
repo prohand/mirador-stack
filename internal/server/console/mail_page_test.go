@@ -138,7 +138,7 @@ func TestPageMail(t *testing.T) {
 			pageContient(t, x, []string{`for="mail-p-antispam"`, `id="mail-p-securite"`, "est passé</h3>", "Reçu de", "Antispam : score 18,5, refus à partir de 15,0", // onglets (SPEC § 412)
 				"MAILCOW_INTERNAL_ALIAS", "&#43;9999,00", "Alias réservé à vos boîtes", "Rare &lt;i&gt;rule&lt;/i&gt;", "100.00%", "Règles sans effet sur le score : 2",
 				`<b>SPF</b> <span class="pastille erreur">échoué</span>`, `<b>DKIM</b> <span class="pastille ">pas signé</span>`, `<b>DMARC</b> <span class="pastille ">pas dit</span>`,
-				"Banque@banque.example", "Sur des listes noires"}, []string{"Aucune attaque vue", "Bloquer cette adresse", "<i>rule"})
+				"Banque@banque.example", `<a class="mail-qui" href="/mail?periode=7j&amp;q=pub%40example.com"`, "Sur des listes noires"}, []string{"Aucune attaque vue", "Bloquer cette adresse", "<i>rule"})
 		} else {
 			trouve++
 			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, le serveur réessaie seul", "BBBB22: client=box[203.0.113.4]"}, []string{"<b>délai"})
@@ -156,7 +156,7 @@ func TestPageMail(t *testing.T) {
 	// La page ouverte redemande sa liste, avec ses filtres ; pas les pages plus anciennes.
 	pageContient(t, page("/mail?etat=rejete"), []string{`data-rafraichir="/fragments/mail?etat=rejete" data-intervalle="15"`}, nil)
 	pageContient(t, page("/mail?avant=1"), nil, []string{"data-rafraichir=\"/fragments/mail"})
-	pageContient(t, page("/fragments/mail?etat=rejete"), []string{"pub@example.com", "<template data-mail-nombres>", "&lt;script&gt;gagné"}, []string{"<html", "x@example.net", "<script>", "data-rafraichir"})
+	pageContient(t, page("/fragments/mail?etat=rejete"), []string{"pub@example.com", `<span class="pastille erreur">refusé</span> <span class="pastille ">reçu</span> <span class="pastille erreur">spam</span>`, "<template data-mail-nombres>", "&lt;script&gt;gagné"}, []string{"<html", "x@example.net", "<script>", "data-rafraichir"})
 	pageContient(t, page("/mail?vue=protection&bloquer=203.0.113.25"), nil, []string{`value="203.0.113.25"`}) // actions éteintes : pas de formulaire
 	if code, _, _ := b.get(c, "/mail/message/99"); trouve != 2 || code != http.StatusNotFound {
 		t.Error("messages", trouve, code)
@@ -419,6 +419,11 @@ func TestReglesMailTraduites(t *testing.T) {
 	for _, x := range l {
 		if en := i18n.T(i18n.EN, x); en == x && x != "SPF" && x != "DKIM" && x != "DMARC" && x != "ARC" && x != "Antivirus" {
 			t.Errorf("pas traduit : %s", x)
+		}
+	}
+	for _, e := range messagerie.Etats { // aucun état sans nom
+		if x := etatMailDe(e); x.Nom == e {
+			t.Error(e)
 		}
 	}
 	for nom, v := range map[string]bool{"RBL_SPAMHAUS_CSS": true, "SPAMHAUS_FAIL": false, "RCVD_IN_DNSWL_HI": false, "URIBL_BLACK": true, "BAYES_SPAM": false} {

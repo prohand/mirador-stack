@@ -4982,6 +4982,20 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   contraste élevé, anglais ; actualisation regardée dans un vrai navigateur.
 - **Pas essayé en vrai** : votre mailcow. Les réponses d'essai suivent le format de Rspamd.
 
+## Pleine largeur, messagerie, Santé de mirador (SPEC § 413 et 414) **[Validé le 26/12]**
+
+- **Fait** : toutes les pages en pleine largeur, huit services de plus dans « Santé de mirador » (deux colonnes sur grand écran),
+  taille des bases de messagerie comptée en entier, plus de vide sous les tableaux sans les aides, étiquette « spam », adresses cliquables,
+  « suite inconnue » à la place d'un « en cours » sans fin, DNSSEC lu derrière systemd-resolved.
+- **À mettre à jour** : le serveur seulement.
+- **Mesures** : Santé de mirador servie en 7 ms ; un index partiel et une requête par lecture pour la messagerie ; RAM et
+  disque inchangés.
+- **Vérifié** : 55 pages à 390, 768, 1024, 1400, 1920 et 2560 px, aucun débordement ; huit apparences de jour et de nuit
+  (Santé, Vue d'ensemble, Réglages IPAM, Messagerie), clavier, impression.
+- **Confirmé chez l'utilisateur** : systemd-resolved refuse les questions DNSSEC, et son pare-feu filtre le port 53 vers le
+  registre. Les DNS de son hébergeur répondent, conteneurs compris : `dns:` à ajouter chez lui.
+- **Pas essayé en vrai** : la question au registre (faux serveur DNS seulement).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -301,44 +301,87 @@ func QuestionSysteme(ctx context.Context, nom string, genre dnsmessage.Type) ([]
 	ctx, fin := context.WithTimeout(ctx, delaiDNS)
 	defer fin()
 	err := errors.New("aucun serveur DNS")
-	for _, srv := range serveursDNS() {
+	for _, srv := range serveursDNS("/etc/resolv.conf", "/run/systemd/resolve/resolv.conf") {
 		var l [][]byte
-		if l, err = demander(ctx, srv, nom, genre); err == nil {
+		if l, err = demander(ctx, &net.Dialer{}, srv, nom, genre, true); err == nil {
+			return l, nil
+		}
+	}
+	if genre != typeDS {
+		return nil, err
+	}
+	// Dans un conteneur Docker, tout passe par le systemd-resolved de la
+	// machine et son fichier n'est pas visible. La réponse est chez le registre.
+	d := &net.Dialer{Control: adresses.Controle(adresses.InterditeServeur, "interne refusée (DNSSEC)")}
+	return auRegistre(ctx, net.DefaultResolver, d, "53", nom)
+}
+
+// auRegistre : l'enregistrement DS est écrit dans la zone du dessus (« fr »
+// pour « example.fr »). On le demande à ses serveurs, trois au plus.
+func auRegistre(ctx context.Context, r interface {
+	LookupNS(ctx context.Context, nom string) ([]*net.NS, error)
+}, d *net.Dialer, port, nom string) ([][]byte, error) {
+	_, zone, ok := strings.Cut(strings.TrimSuffix(nom, "."), ".")
+	if !ok || zone == "" {
+		return nil, errors.New("pas de zone au-dessus de ce nom")
+	}
+	serveurs, err := r.LookupNS(ctx, zone+".")
+	if err != nil {
+		return nil, err
+	}
+	err = errors.New("aucun serveur DNS pour cette extension")
+	for _, x := range serveurs[:min(len(serveurs), 3)] {
+		var l [][]byte
+		if l, err = demander(ctx, d, net.JoinHostPort(strings.TrimSuffix(x.Host, "."), port), nom, typeDS, false); err == nil {
 			return l, nil
 		}
 	}
 	return nil, err
 }
 
-func serveursDNS() (l []string) {
-	b, _ := os.ReadFile("/etc/resolv.conf")
-	for _, x := range strings.Split(string(b), "\n") {
-		if f := strings.Fields(x); len(f) > 1 && f[0] == "nameserver" && len(l) < 3 {
-			l = append(l, net.JoinHostPort(f[1], "53"))
+// serveursDNS : ceux du système, puis ceux que systemd-resolved utilise
+// lui-même. Réglé sur « DNSSEC=no » (Ubuntu, Debian), il refuse les questions
+// DNSSEC sans les transmettre : il faut les poser derrière lui (SPEC § 413).
+func serveursDNS(fichiers ...string) (l []string) {
+	for _, f := range fichiers {
+		b, _ := os.ReadFile(f) // #nosec G304 -- deux chemins écrits dans le code
+		n := 0
+		for _, x := range strings.Split(string(b), "\n") {
+			if f := strings.Fields(x); len(f) > 1 && f[0] == "nameserver" && n < 3 {
+				n++
+				if srv := net.JoinHostPort(f[1], "53"); !slices.Contains(l, srv) {
+					l = append(l, srv)
+				}
+			}
 		}
 	}
 	return l
 }
 
-func demander(ctx context.Context, srv, nom string, genre dnsmessage.Type) ([][]byte, error) {
+// demander : recursif, le serveur cherche la réponse pour nous ; sinon il doit
+// la connaître lui-même (il fait autorité).
+func demander(ctx context.Context, d *net.Dialer, srv, nom string, genre dnsmessage.Type, recursif bool) ([][]byte, error) {
 	n, err := dnsmessage.NewName(strings.TrimSuffix(nom, ".") + ".")
 	if err != nil {
 		return nil, err
 	}
 	var id [2]byte
 	_, _ = rand.Read(id[:])
-	q := dnsmessage.Message{Header: dnsmessage.Header{ID: binary.BigEndian.Uint16(id[:]), RecursionDesired: true},
+	q := dnsmessage.Message{Header: dnsmessage.Header{ID: binary.BigEndian.Uint16(id[:]), RecursionDesired: recursif},
 		Questions: []dnsmessage.Question{{Name: n, Type: genre, Class: dnsmessage.ClassINET}}}
 	paquet, err := q.Pack()
 	if err != nil {
 		return nil, err
 	}
 	for _, reseau := range []string{"udp", "tcp"} {
-		b, err := echanger(ctx, reseau, srv, paquet)
+		b, err := echanger(ctx, d, reseau, srv, paquet)
 		if err != nil {
 			return nil, err
 		}
 		l, coupe, err := lireReponse(b, id, n, genre)
+		if err == nil && !recursif && b[2]&4 == 0 {
+			return nil, errors.New("ce serveur DNS ne connaît pas la zone")
+		}
 		if err != nil || !coupe {
 			return l, err
 		}
@@ -346,8 +389,10 @@ func demander(ctx context.Context, srv, nom string, genre dnsmessage.Type) ([][]
 	return nil, errors.New("réponse DNS coupée")
 }
 
-func echanger(ctx context.Context, reseau, srv string, paquet []byte) ([]byte, error) {
-	c, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, reseau, srv)
+func echanger(ctx context.Context, d *net.Dialer, reseau, srv string, paquet []byte) ([]byte, error) {
+	n := *d
+	n.Timeout = 5 * time.Second
+	c, err := n.DialContext(ctx, reseau, srv)
 	if err != nil {
 		return nil, err
 	}

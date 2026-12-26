@@ -40,7 +40,7 @@ type etatMail struct{ Cle, Nom, Classe string }
 
 var etatsMail = []etatMail{{messagerie.Livre, "livré", "ok"}, {messagerie.Spam, "indésirable", "attention"},
 	{messagerie.Attente, "en attente", "attention"}, {messagerie.Rejete, "refusé", "erreur"}, {messagerie.Echec, "pas livré", "erreur"},
-	{messagerie.Reporte, "remis à plus tard", ""}, {messagerie.EnCours, "en cours", ""}}
+	{messagerie.Reporte, "remis à plus tard", ""}, {messagerie.EnCours, "en cours", ""}, {messagerie.Inconnu, "suite inconnue", ""}}
 
 func etatMailDe(cle string) etatMail {
 	for _, e := range etatsMail {
@@ -121,6 +121,8 @@ func bilanMailDe(lg i18n.Langue, m *messagerie.Message) (b bilanMail) {
 		b.Titre, b.Raison = i18n.T(lg, "Refusé"), m.Raison
 	case messagerie.Reporte:
 		b.Titre, b.Raison = i18n.T(lg, "Remis à plus tard : l'expéditeur doit réessayer"), m.Raison
+	case messagerie.Inconnu:
+		b.Titre, b.Raison = i18n.T(lg, "Suite inconnue"), i18n.T(lg, "Le journal du serveur ne dit rien de plus : ce mail date sans doute d'avant la première lecture de mirador.")
 	default:
 		b.Titre = i18n.T(lg, "En cours")
 	}
@@ -528,7 +530,7 @@ func (c *Console) messagesMail(q *req, d *donneesMail) error {
 	tr := n.Tranches
 	compte := make([][3]int, histoBarres)
 	for i, x := range tr[:min(len(tr), histoBarres)] {
-		compte[i] = [3]int{x.Livres, x.Autres, x.Refuses}
+		compte[i] = [3]int{x.Livres, x.Autres + x.Inconnus, x.Refuses}
 	}
 	lg := langueRequete(q.r)
 	d.Dessin = dessinerHistogramme(lg, compte, debut*1000, (debut+pas*histoBarres)*1000, fuseau.Load())
@@ -536,6 +538,11 @@ func (c *Console) messagesMail(q *req, d *donneesMail) error {
 		b := &d.Dessin.Barres[i]
 		quand, _, _ := strings.Cut(b.Titre, deuxPointsOutils(lg))
 		b.Titre = quand + deuxPointsOutils(lg) + accorderTexteL(lg, i18n.Tf(lg, "%d livré(s)", b.Autres))
+		if i < len(tr) && tr[i].Inconnus > 0 { // en gris, par-dessus
+			b.YInconnu, b.HInconnu = b.YAvert, b.HAvert*float64(tr[i].Inconnus)/float64(b.Avertissements)
+			b.Titre += ", " + accorderTexteL(lg, i18n.Tf(lg, "%d sans suite connue", tr[i].Inconnus))
+			b.Avertissements -= tr[i].Inconnus
+		}
 		if b.Avertissements > 0 {
 			b.Titre += ", " + accorderTexteL(lg, i18n.Tf(lg, "%d indésirable(s) ou en attente", b.Avertissements))
 		}
@@ -556,6 +563,14 @@ func (d donneesMail) SansCompte() string { return d.lien("compte") }
 func (d donneesMail) LienCompte(compte string) string {
 	v := d.valeurs()
 	v.Set("compte", compte)
+	return avecValeurs(cheminMail, v)
+}
+
+// LienAdresse : les autres messages de cette adresse, sur sept jours.
+func (d donneesMail) LienAdresse(adresse string) string {
+	v := d.valeurs()
+	v.Set("q", adresse)
+	v.Set("periode", "7j")
 	return avecValeurs(cheminMail, v)
 }
 

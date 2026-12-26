@@ -181,8 +181,18 @@ func listeNoire(nom string) bool {
 	return false
 }
 
+// Etiquette : « spam » ou « virus » dans la liste, à côté de l'état. Vide si
+// l'état le dit déjà (« indésirable »).
+func (l ligneMail) Etiquette() (e etatMail) {
+	if x := classementMail(l.Message, nil); (x.Cle == "spam" || x.Cle == "virus") && l.Etat != messagerie.Spam || x.Cle == "virus" {
+		return x
+	}
+	return e
+}
+
 func classementMail(m *messagerie.Message, a *messagerie.Analyse) etatMail {
-	if _, virus := a.Regle("CLAM_VIRUS"); virus {
+	_, virus := a.Regle("CLAM_VIRUS")
+	if virus || slices.ContainsFunc(m.Symboles, func(s messagerie.Symbole) bool { return s.Nom == "CLAM_VIRUS" }) {
 		return etatMail{"virus", "virus", "erreur"}
 	}
 	switch m.Action {

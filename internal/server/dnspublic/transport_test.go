@@ -10,12 +10,16 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
+
+	"mirador-stack/internal/adresses"
 )
 
 type fauxWeb func(*http.Request) (int, string)
@@ -230,21 +234,21 @@ func TestDemander(t *testing.T) {
 	}()
 	srv := udp.LocalAddr().String()
 	for range 2 {
-		if l, err := demander(t.Context(), srv, "_25._tcp.mail.example.org", typeTLSA); err != nil || len(l) != 1 || string(l[0]) != "\x03\x01\x01\x07" {
+		if l, err := demander(t.Context(), &net.Dialer{}, srv, "_25._tcp.mail.example.org", typeTLSA, true); err != nil || len(l) != 1 || string(l[0]) != "\x03\x01\x01\x07" {
 			t.Error(l, err)
 		}
 		regler(dnsmessage.RCodeSuccess, false, false)
 	}
 	regler(dnsmessage.RCodeNameError, false, false)
-	if l, err := demander(t.Context(), srv, "example.org", typeDS); err != nil || l != nil {
+	if l, err := demander(t.Context(), &net.Dialer{}, srv, "example.org", typeDS, true); err != nil || l != nil {
 		t.Error("nom absent :", l, err)
 	}
 	regler(dnsmessage.RCodeServerFailure, false, false)
-	if _, err := demander(t.Context(), srv, "example.org", typeDS); err == nil {
+	if _, err := demander(t.Context(), &net.Dialer{}, srv, "example.org", typeDS, true); err == nil {
 		t.Error("panne tue")
 	}
 	regler(dnsmessage.RCodeSuccess, false, true)
-	if _, err := demander(t.Context(), srv, "example.org", typeTLSA); err == nil {
+	if _, err := demander(t.Context(), &net.Dialer{}, srv, "example.org", typeTLSA, true); err == nil {
 		t.Error("autre numéro accepté")
 	}
 }
@@ -323,5 +327,88 @@ func TestServeursDNSChanges(t *testing.T) {
 	}
 	if len(r.Changements) != 1 || r.Changements[0].Quoi != "NS" || r.Changements[0].Avant != "ns1.exemple.net, ns2.exemple.net" || r.Changements[0].Apres != "ns1.voleur.example" {
 		t.Fatalf("changement : %+v", r.Changements)
+	}
+}
+
+// systemd-resolved refuse les questions DNSSEC : on demande derrière lui.
+func TestServeursDNS(t *testing.T) {
+	d := t.TempDir()
+	a, b := filepath.Join(d, "a"), filepath.Join(d, "b")
+	for f, x := range map[string]string{a: "# local\nnameserver 127.0.0.53\noptions edns0\n", b: "nameserver 192.0.2.1\nnameserver 2001:db8::1\nnameserver 127.0.0.53\nnameserver 192.0.2.9\nsearch .\n"} {
+		if err := os.WriteFile(f, []byte(x), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l := strings.Join(serveursDNS(a, b), " "); l != "127.0.0.53:53 192.0.2.1:53 [2001:db8::1]:53" {
+		t.Error(l)
+	}
+	if l := serveursDNS(a, filepath.Join(d, "absent")); len(l) != 1 {
+		t.Error(l)
+	}
+}
+
+type fauxNS struct {
+	zone string
+	l    []*net.NS
+}
+
+func (f *fauxNS) LookupNS(_ context.Context, nom string) ([]*net.NS, error) {
+	f.zone = nom
+	if f.l == nil {
+		return nil, errors.New("panne")
+	}
+	return f.l, nil
+}
+
+// Dans Docker, la question DS va aux serveurs de l'extension (SPEC § 413). Un
+// serveur qui n'y fait pas autorité ne doit pas faire croire « pas signé ».
+func TestAuRegistre(t *testing.T) {
+	c, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	go func() {
+		b := make([]byte, 600)
+		for {
+			n, a, err := c.ReadFrom(b)
+			if err != nil {
+				return
+			}
+			var m dnsmessage.Message
+			if m.Unpack(b[:n]) != nil || m.RecursionDesired {
+				continue
+			}
+			m.Response, m.Authoritative = true, true
+			switch nom := m.Questions[0].Name; nom.String() {
+			case "signe.example.":
+				m.Answers = []dnsmessage.Resource{{Header: dnsmessage.ResourceHeader{Name: nom, Class: dnsmessage.ClassINET}, Body: &dnsmessage.UnknownResource{Type: typeDS, Data: []byte{1, 2, 13, 2, 9}}}}
+			case "ailleurs.example.":
+				m.Authoritative = false
+			}
+			r, _ := m.Pack()
+			_, _ = c.WriteTo(r, a)
+		}
+	}()
+	_, port, _ := net.SplitHostPort(c.LocalAddr().String())
+	ns := &fauxNS{l: []*net.NS{{Host: "127.0.0.1."}}}
+	for nom, voulu := range map[string]int{"signe.example": 1, "libre.example.": 0, "ailleurs.example": -1, "example": -1} {
+		l, err := auRegistre(t.Context(), ns, &net.Dialer{}, port, nom)
+		if n := len(l); (err != nil) != (voulu < 0) || err == nil && n != voulu {
+			t.Errorf("%s : %v %v", nom, l, err)
+		}
+	}
+	if ns.zone != "example." {
+		t.Error("zone demandée :", ns.zone)
+	}
+	// Une adresse interne donnée par le DNS est refusée.
+	garde := &net.Dialer{Control: adresses.Controle(adresses.InterditeServeur, "interne refusée")}
+	if _, err := auRegistre(t.Context(), ns, garde, port, "signe.example"); err == nil {
+		t.Error("adresse interne acceptée")
+	}
+	for _, x := range []*fauxNS{{}, {l: []*net.NS{}}} {
+		if _, err := auRegistre(t.Context(), x, &net.Dialer{}, port, "signe.example"); err == nil {
+			t.Error("panne tue")
+		}
 	}
 }

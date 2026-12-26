@@ -271,6 +271,7 @@ type barreHisto struct {
 	X, L                               float64 // position et largeur
 	YAutre, HAutre, YAvert, HAvert     float64
 	YErreur, HErreur                   float64
+	YInconnu, HInconnu                 float64 // Messagerie : partie grise de HAvert
 	Titre                              string
 	Autres, Avertissements, Erreurs, N int
 }

@@ -271,6 +271,9 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	if err := vieillir(ctx, s.DB, t); err != nil {
+		return err
+	}
 	s.poser(func(e *Etat) {
 		e.Essai, e.Erreur = t, ""
 		if err != nil {

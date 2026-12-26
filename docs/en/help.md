@@ -181,6 +181,8 @@ this page.
   `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
 - **One message, four tabs**: Overview (what happened, in order), Logs, Antispam (each rule, what it counted and
   why), Security (SPF, DKIM, DMARC, country, blocklists, failed passwords from this address).
+- **"Outcome unknown"**: went through the antispam, then nothing for an hour. Usually a message older than the first
+  read: mailcow no longer had its log lines.
 - **The list updates by itself** every 15 seconds. A mailcow message shows up within 30 seconds while the page is
   open; mirador reads once a minute the rest of the time.
 - **Kept**: addresses, subject (mailcow, optional), size, score, replies; 7 days, 30 at most. Log lines and
@@ -225,6 +227,11 @@ this page.
 - **Allowed authorities (CAA)**: DNS record that says who may issue a certificate. Without it, any authority can. The line
   to add is suggested from your current certificate. If several authorities are used (subdomains included), list them all:
   a forgotten authority will no longer be able to renew.
+- **DNSSEC "no answer from the DNS"**: the server's DNS most likely refuses the question (`systemd-resolved`, set this way on
+  Ubuntu). mirador then tries the registry of the extension, if outgoing port 53 is open. If it is filtered, give mirador
+  your hosting provider's DNS servers, in its `docker-compose.yml`, under `mirador-server:`:
+  `dns: [192.0.2.1, 192.0.2.2]` (example addresses), then `docker compose up -d mirador-server`. First check that a
+  container can reach them: `docker run --rm --network NETWORK alpine nslookup example.org 192.0.2.1`.
 
 ## Cybersecurity
 

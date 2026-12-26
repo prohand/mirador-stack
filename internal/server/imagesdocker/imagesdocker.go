@@ -89,6 +89,10 @@ func (p Publiee) Etat(c Conteneur) int {
 	return Ancienne
 }
 
+// EnPanne : le registre n'a pas répondu. Une image privée, ou construite chez
+// vous, n'est pas une panne.
+func (p Publiee) EnPanne() bool { return p.Erreur != "" && p.Erreur != pasPubliee }
+
 // Suivi : la boucle.
 type Suivi struct {
 	DB      *sql.DB

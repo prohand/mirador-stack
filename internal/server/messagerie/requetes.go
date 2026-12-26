@@ -80,11 +80,11 @@ func (s *Suivi) Un(ctx context.Context, id int64) (*Message, error) {
 
 // Tranche : messages d'une durée.
 type Tranche struct {
-	T                       int64
-	Livres, Autres, Refuses int
+	T                                 int64
+	Livres, Autres, Refuses, Inconnus int
 }
 
-func (t Tranche) Total() int { return t.Livres + t.Autres + t.Refuses }
+func (t Tranche) Total() int { return t.Livres + t.Autres + t.Refuses + t.Inconnus }
 
 // Comptages : ce que chaque choix donnerait, les autres filtres gardés.
 type Comptages struct {
@@ -151,6 +151,8 @@ func (s *Suivi) Compter(ctx context.Context, f Filtre, durees []int64, fin, pas 
 				c.Tranches[i].Livres += n
 			case Rejete, Echec:
 				c.Tranches[i].Refuses += n
+			case Inconnu:
+				c.Tranches[i].Inconnus += n
 			default:
 				c.Tranches[i].Autres += n
 			}
