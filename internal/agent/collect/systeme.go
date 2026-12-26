@@ -69,18 +69,74 @@ func (c *CPU) Collecter(b *metrics.Batch) error {
 // --- Charge (/proc/loadavg) ---------------------------------------------------
 
 // Charge produit node_load1, node_load5, node_load15.
+//
+// Dans un conteneur, /proc/loadavg est en général celui de l'hôte entier
+// (Docker toujours ; LXC sauf si lxcfs est lancé avec « -l ») : une charge
+// forte sur un Proxmox alertait aussi tous ses LXC (SPEC § 391). Le fichier
+// dit combien de tâches il a comptées (« 2/345 ») : s'il y en a nettement plus
+// que dans le conteneur (pids.current de son cgroup), c'est l'hôte, et rien
+// n'est envoyé. Nombre du conteneur illisible : rien non plus.
 type Charge struct {
 	chemin string
+	taches []string // pids.current (cgroup v2, puis v1) ; vide : pas dans un conteneur
 	lect   lecteur
 }
 
-func NewCharge(proc string) *Charge { return &Charge{chemin: filepath.Join(proc, "loadavg")} }
-func (c *Charge) Nom() string       { return "charge" }
-func (c *Charge) Lent() bool        { return false }
+// margeTaches : écart permis. lxcfs recompte toutes les 5 s seulement ; un
+// hôte a toujours plus de tâches du noyau que cela.
+const margeTaches = 50
+
+// NewCharge : proc et sys valent « /proc » et « /sys » ; conteneur : l'agent
+// tourne dans un conteneur (Conteneur() != "").
+func NewCharge(proc, sys string, conteneur bool) *Charge {
+	c := &Charge{chemin: filepath.Join(proc, "loadavg")}
+	if conteneur {
+		cg := filepath.Join(sys, "fs", "cgroup")
+		c.taches = []string{filepath.Join(cg, "pids.current"), filepath.Join(cg, "pids", "pids.current")}
+	}
+	return c
+}
+
+func (c *Charge) Nom() string { return "charge" }
+func (c *Charge) Lent() bool  { return false }
+
+// deLHote : ce /proc/loadavg est-il celui de l'hôte ? (toujours faux hors
+// d'un conteneur)
+func (c *Charge) deLHote() bool {
+	if len(c.taches) == 0 {
+		return false
+	}
+	var ici uint64
+	connu := false
+	for _, chemin := range c.taches {
+		if data, err := c.lect.lire(chemin); err == nil {
+			if ici, connu = entier(bytes.TrimSpace(data)); connu {
+				break
+			}
+		}
+	}
+	if !connu {
+		return true // dans le doute, rien n'est envoyé
+	}
+	data, err := c.lect.lire(c.chemin)
+	if err != nil {
+		return false // l'erreur est rendue par Collecter
+	}
+	for range 3 {
+		_, data = champSuivant(data)
+	}
+	champ, _ := champSuivant(data)
+	_, total, _ := bytes.Cut(champ, []byte("/"))
+	n, ok := entier(total)
+	return !ok || n > ici+margeTaches
+}
 
 var nomsCharge = [3]string{"node_load1", "node_load5", "node_load15"}
 
 func (c *Charge) Collecter(b *metrics.Batch) error {
+	if c.deLHote() {
+		return nil
+	}
 	data, err := c.lect.lire(c.chemin)
 	if err != nil {
 		return err

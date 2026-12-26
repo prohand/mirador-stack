@@ -80,6 +80,15 @@ Le cache est tenu à jour par le système (tâches `apt`, `dnf-makecache`,
 Avec `dnf` 5 ou `zypper`, la limite mémoire du service passe de 150 à
 300 Mo (ces outils prennent ~150 Mo quelques secondes).
 
+### Charge (load) dans un LXC ou un conteneur
+
+Un conteneur voit en général la charge de **son hôte**, pas la sienne. L'agent
+le reconnaît et ne l'envoie pas : pas de courbe de charge, et pas de fausse
+alerte. L'hôte, lui, envoie la sienne. CPU et mémoire ne changent pas.
+
+Pour avoir la charge propre à chaque LXC, `lxcfs` doit tourner avec l'option
+`-l` sur le Proxmox ; l'agent l'envoie alors tout seul.
+
 ### SELinux
 
 Sous SELinux « enforcing » (RHEL, Rocky, Alma, Fedora), le script étiquette

@@ -79,7 +79,7 @@ func TestCPU(t *testing.T) {
 }
 
 func TestChargeMemoireVmstat(t *testing.T) {
-	verifier(t, collecter(t, NewCharge(procTest)), map[string]float64{
+	verifier(t, collecter(t, NewCharge(procTest, "", false)), map[string]float64{
 		"node_load1": 0.42, "node_load5": 1.05, "node_load15": 0.98,
 	})
 	m := collecter(t, NewMemoire(procTest))

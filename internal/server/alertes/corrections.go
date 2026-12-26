@@ -28,6 +28,14 @@ type correction struct {
 
 // correctionsExpr : expression d'origine (espaces réduits) → correction.
 var correctionsExpr = map[string]correction{
+	// CertificatSyslogBientotExpire (SPEC § 391) : « moins de 14 jours » sonnait
+	// toute la vie d'un certificat court (autorité interne : souvent 24 h). La
+	// limite est donnée par le serveur, d'après la durée du certificat : 14
+	// jours comme avant pour Let's Encrypt (90 jours).
+	"(mirador_collecteur_certificat_fin_timestamp_seconds - time()) / 86400 < 14": {
+		nouvelle: exprCertificatSyslog,
+		note:     "expression corrigée par mirador (SPEC § 391) : limite adaptée à la durée du certificat",
+	},
 	// AgentMuet (défaut vu le 18/11, coupure du 16/11) : lag() ne voit que
 	// les points des dernières 24 h. Après 24 h sans aucune donnée, la série
 	// sort de la fenêtre, lag() ne renvoie plus rien et l'alerte se ferme
@@ -178,7 +186,20 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"SondeEnEchec":     {ExprSondeEnEchec, resumeSondeEnEchec0712, resumeSondeEnEchec, descrSondeEnEchec0712, descrSondeEnEchec},
 	"OomKiller":        {exprOomKiller, resumeOomKiller0160, resumeOomKiller, descrOomKiller, descrOomKiller},
 	"AgentMuet":        {ExprAgentMuet, resumeAgentMuet, resumeAgentMuet, descrAgentMuet45, descrAgentMuet},
+	"CertificatSyslogBientotExpire": {exprCertificatSyslog, resumeCertificatSyslog, resumeCertificatSyslog,
+		descrCertificatSyslog0351, descrCertificatSyslog},
 }
+
+// CertificatSyslogBientotExpire (SPEC § 391).
+const (
+	exprCertificatSyslog = `(mirador_collecteur_certificat_fin_timestamp_seconds - time()) / 86400 ` +
+		`< on (instance) group_left () max by (instance) (mirador_collecteur_certificat_alerte_secondes) / 86400`
+	resumeCertificatSyslog    = "Le certificat du syslog de {{ $labels.instance }} expire dans {{ $value | humanize }} jours"
+	descrCertificatSyslog0351 = "Le renouvellement automatique (30 jours avant) n'a pas réussi : voir la page du collecteur " +
+		"(Certificat du syslog), puis « Renouveler maintenant »."
+	descrCertificatSyslog = "Le renouvellement automatique (30 jours avant, ou au dernier tiers de la durée d'un certificat court) " +
+		"n'a pas réussi : voir la page du collecteur (Certificat du syslog), puis « Renouveler maintenant »."
+)
 
 // OomKiller (SPEC § 239, retour du 18/12) : « 1.315 processus » ; le
 // nombre est maintenant arrondi (fonction entier). La description ne

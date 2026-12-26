@@ -54,7 +54,7 @@ func Collecteurs(cfg config.Agent) []collect.Collecteur {
 	lecteur := compagnon.NouveauLecteur()
 	liste := []collect.Collecteur{&etat{cfg: cfg, compagnon: lecteur}, &adresses{proc: cfg.RacineProc},
 		collect.NewCPU(cfg.RacineProc),
-		collect.NewCharge(cfg.RacineProc),
+		collect.NewCharge(cfg.RacineProc, cfg.RacineSys, collect.Conteneur() != ""),
 		collect.NewMemoire(cfg.RacineProc),
 		collect.NewDisques(cfg.RacineProc, cfg.ExclureDisques, cfg.IgnorerDisques...),
 		collect.NewReseau(cfg.RacineProc, cfg.ExclureInterfaces, cfg.IgnorerInterfaces...),

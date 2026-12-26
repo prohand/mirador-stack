@@ -156,15 +156,15 @@ func ReglesMirador() []Regle {
 			Note: "SPEC § 23.7"}),
 		// Certificat du syslog d'un collecteur (SPEC § 23.14) : renouvelé
 		// seul 30 jours avant l'échéance ; alerte s'il reste moins de 14 jours
-		// ou si le dernier essai a échoué.
+		// (moins pour un certificat court, SPEC § 391) ou si le dernier essai a
+		// échoué.
 		m(Regle{Nom: "CertificatSyslogBientotExpire", Groupe: "collecteurs", Intervalle: Duree(15 * time.Minute),
-			Expr:    `(mirador_collecteur_certificat_fin_timestamp_seconds - time()) / 86400 < 14`,
-			Pour:    Duree(time.Hour),
-			Gravite: Avertissement,
-			Resume:  "Le certificat du syslog de {{ $labels.instance }} expire dans {{ $value | humanize }} jours",
-			Description: "Le renouvellement automatique (30 jours avant) n'a pas réussi : voir la page du collecteur " +
-				"(Certificat du syslog), puis « Renouveler maintenant ».",
-			Note: "SPEC § 23.14"}),
+			Expr:        exprCertificatSyslog,
+			Pour:        Duree(time.Hour),
+			Gravite:     Avertissement,
+			Resume:      resumeCertificatSyslog,
+			Description: descrCertificatSyslog,
+			Note:        "SPEC § 23.14"}),
 		m(Regle{Nom: "CertificatSyslogRenouvellementEchoue", Groupe: "collecteurs", Intervalle: Duree(15 * time.Minute),
 			Expr:    `mirador_collecteur_certificat_echec == 1`,
 			Pour:    Duree(time.Hour),

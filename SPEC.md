@@ -23533,7 +23533,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Aucune dépendance de plus**, aucun port de plus, aucune commande à distance, aucun garde-fou retiré.
 - **Pas essayé en vrai** : Windows et Hyper-V, FreeBSD et OPNsense, Proxmox et LXC, vCenter, iLO, vrais Telegram, ntfy,
   Gotify, Pushover et serveur de mails ; Firefox, Safari, contraste élevé de Windows.
-- **Vu, pas corrigé** :
+- **Vu, pas corrigé ici** (corrigé ensuite, § 391) :
   - la pastille du téléphone (notifications) compte encore les alertes mises de côté par une autre panne ;
   - `node_load5` d'un LXC peut être celle de l'hôte ;
   - le bloc Paquets parle toujours d'`apt`, même sur une machine `dnf` ;
@@ -23632,3 +23632,26 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Annotations des courbes** : masquées pour tous, car leur calcul est partagé entre les comptes.
 - **La base n'est pas modifiée** ; l'administrateur voit tout dans l'audit.
 - **Coût** : quelques comparaisons de texte par ligne lue. **Tests** : `TestAuditMasquePourLecture`, `TestSansAdresses`.
+
+## 391. Les quatre bugs restants de la revue (demande du 26/12) **[À valider]**
+
+- **Pastille du téléphone** : même nombre que le menu. Les alertes mises de côté par une autre panne (machine muette, parent
+  en panne) ne comptent plus. Silences et maintenances comptent toujours, comme dans le menu : une seule règle dans le code.
+- **Charge d'un conteneur (LXC, Docker)** : `/proc/loadavg` y est en général celui de l'hôte. Une forte charge sur le
+  Proxmox alertait donc aussi ses LXC.
+  - Le fichier dit combien de tâches il a comptées. S'il y en a plus de 50 de trop par rapport au conteneur
+    (`pids.current`), c'est l'hôte : rien n'est envoyé. Dans le doute, rien non plus.
+  - Un LXC qui montre sa vraie charge (`lxcfs -l` sur le Proxmox) continue de l'envoyer.
+  - Limite : un hôte presque vide (moins de 50 tâches de plus que le conteneur) serait pris pour le conteneur.
+- **Bloc Paquets** : il nomme le bon outil et la bonne commande (`apt`, `dnf` ou `zypper`), d'après les versions des
+  paquets, sinon d'après le système de la machine.
+- **Certificat syslog court** : renouvellement, alerte et couleur rouge suivent sa durée. 30, 14 et 7 jours pour un
+  certificat de 90 jours, comme avant ; 8 h, 3 h 44 et 1 h 52 pour 24 h.
+  - Même chose sur les pages Santé et Certificats, qui le montraient en rouge toute sa vie.
+  - Règle déjà en base : corrigée une fois, sauf si l'utilisateur l'a changée.
+- **Coût** : agent, un petit fichier lu en plus par passage dans un conteneur (environ 11 µs) ; serveur, une série de plus
+  par collecteur avec certificat, et une requête de plus à l'ouverture d'une machine dont les versions ne disent pas l'outil.
+- **Menaces** : aucune nouvelle. Rien n'est exécuté à distance : la commande est seulement affichée. Le système annoncé par
+  un agent ne sert qu'à choisir entre trois textes fixes.
+- **Tests** : `TestPastilleSansAlertesMasquees`, `TestChargeConteneur`, `TestPaquetsSelonLeSysteme`,
+  `TestCertificatSyslogCourt`, `TestDelais`, `TestSanteCertificatCourt`.

@@ -166,9 +166,9 @@ func separerMasquees(rs []resumeAlerte) (visibles, masquees []resumeAlerte) {
 }
 
 // sourdineMasque : raison qui met l'alerte dans le bloc replié. Même règle
-// pour les pages et pour le compteur du menu.
+// pour les pages, le compteur du menu et la pastille du téléphone.
 func sourdineMasque(raison string) bool {
-	return strings.HasPrefix(raison, "inhibée par ") || strings.HasPrefix(raison, "dépendance : ")
+	return notif.SourdineMasque(raison)
 }
 
 // separerPrises : alertes à traiter d'un côté, prises en charge de l'autre.

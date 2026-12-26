@@ -247,7 +247,7 @@
   "Lier": "Bind",
   "Lier le token à cette machine": "Bind the token to this machine",
   "Liste en cours de calcul sur la machine : elle arrive d'ici quelques minutes.": "List being computed on the machine: it will arrive within a few minutes.",
-  "Liste lue par l'agent avec « apt-get --simulate dist-upgrade » (simulation : rien n'est installé), dès qu'apt a de nouvelles listes (après un apt update) et après chaque installation, toutes les 6 h au plus tard. Commande à lancer sur la machine :": "List read by the agent with \"apt-get --simulate dist-upgrade\" (simulation: nothing is installed), as soon as apt has new lists (after an apt update) and after each installation, every 6 h at the latest. Command to run on the machine:",
+  "Liste lue par l'agent avec « %s » (rien n'est installé), dès qu'il y a de nouvelles listes de paquets et après chaque installation, toutes les 6 h au plus tard. Commande à lancer sur la machine :": "List read by the agent with \"%s\" (nothing is installed), as soon as there are new package lists and after each installation, every 6 h at the latest. Command to run on the machine:",
   "Liste non reçue : le dernier calcul a échoué sur la machine": "List not received: the last computation failed on the machine",
   "Lit": "Reads",
   "Logs": "Logs",

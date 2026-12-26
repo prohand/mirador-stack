@@ -379,6 +379,27 @@ func lireAlertes(ctx context.Context, db *sql.DB, q string, args ...any) ([]Aler
 	return out, rows.Err()
 }
 
+// ATraiter : alertes actives pas prises en charge (numéro et étiquettes
+// seulement), par l'index des alertes en cours : pastille du téléphone.
+func ATraiter(ctx context.Context, db *sql.DB) ([]Alerte, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, etiquettes FROM alertes WHERE etat != 'resolue' AND etat = 'active' AND acquittee_le = 0`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Alerte
+	for rows.Next() {
+		var a Alerte
+		var etq string
+		if err := rows.Scan(&a.ID, &etq); err != nil {
+			return nil, err
+		}
+		a.Etiquettes = etiquettesJSON(etq)
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 // LireAlerte : une alerte par son numéro.
 func LireAlerte(ctx context.Context, db *sql.DB, id int64) (Alerte, error) {
 	q := Filtre{Avant: id + 1, Limite: 1}

@@ -4900,6 +4900,21 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Pas essayé en vrai** : Windows, Hyper-V, FreeBSD, Proxmox, LXC, vCenter, iLO, vrais canaux de notification, Firefox,
   Safari.
 
+## Les quatre bugs restants de la revue (SPEC § 391) **[À valider]**
+
+- **Corrigés** : pastille du téléphone (même nombre que le menu), charge d'un LXC qui était celle de l'hôte, bloc Paquets
+  qui parlait toujours d'`apt`, alerte sans arrêt sur un certificat syslog court.
+- **À mettre à jour** : serveur, agents et collecteurs (la charge est lue par eux).
+- **Normal après la mise à jour** : la courbe de charge s'arrête pour les LXC qui montrent celle du Proxmox, et leurs
+  alertes de charge se ferment. Pour garder une courbe : `lxcfs -l` sur le Proxmox (`docs/agents.md`).
+- **Mesures** : agent, environ 11 µs de plus par passage dans un conteneur, 352 octets passagers ; rien hors conteneur.
+  Serveur : une série de plus par collecteur avec certificat ; mémoire et disque inchangés.
+- **Contrôles** : chaque test échoue sans sa correction ; page d'une machine : 64 mesures (8 apparences, jour et nuit,
+  390 à 1400 px), sans débordement ni texte trop pâle ; essais avec des données au hasard sur 24 décodeurs : aucun défaut.
+- **Tests dans le désordre** : cinq tests échouent s'ils sont mélangés ou lancés deux fois, car ils partagent une mémoire.
+  Défaut des tests, pas de mirador ; GitHub les lance dans l'ordre.
+- **Pas essayé en vrai** : LXC, Rocky, openSUSE, autorité de certificats interne.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
