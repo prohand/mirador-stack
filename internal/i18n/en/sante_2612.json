@@ -27,5 +27,6 @@
   "comparées à leur registre une fois par jour": "compared with their registry once a day",
   "images": "images",
   "listes publiques gardées sur le serveur": "public lists kept on the server",
-  "listes plus mises à jour : %s": "lists no longer updated: %s"
+  "listes plus mises à jour : %s": "lists no longer updated: %s",
+  "en panne : le détail est réservé aux administrateurs": "failing: details are for administrators only"
 }

@@ -56,6 +56,9 @@ type ligneSante struct {
 	// Ancre : id de la ligne sur la page (« sante-0-3 ») : le bandeau
 	// « à regarder » y mène (SPEC § 270).
 	Ancre string
+	// Reserve : la page de ce service est aux administrateurs. Un compte
+	// « lecture » voit l'état, ni les noms, ni les adresses, ni l'erreur.
+	Reserve bool
 }
 
 type chiffreSante struct{ Valeur, Legende string }
@@ -157,8 +160,34 @@ func (c *Console) noterSante(d donneesSante) {
 func (c *Console) pageSante(q *req) {
 	d := c.calculerSante(q.r.Context(), q.t)
 	c.noterSante(d)
+	if !q.admin() {
+		reserverSante(&d)
+	}
 	traduireSante(q.l, &d)
 	c.rendre(q, "sante", "Santé de mirador", "sante", d)
+}
+
+const detailReserve = "en panne : le détail est réservé aux administrateurs"
+
+// reserverSante : page d'un compte « lecture » (SPEC § 415).
+func reserverSante(d *donneesSante) {
+	d.Problemes = d.Problemes[:0]
+	for i := range d.Cartes {
+		for j := range d.Cartes[i].Lignes {
+			l := &d.Cartes[i].Lignes[j]
+			if l.Reserve {
+				if l.Lien != "/containers" && !strings.HasPrefix(l.Lien, cheminDomaines) { // ouvertes à tous
+					l.Lien = ""
+				}
+				if l.Alerte != "" {
+					l.Alerte = detailReserve
+				}
+			}
+			if l.Probleme() {
+				d.Problemes = append(d.Problemes, problemeSante{nomSimple(l.Nom), premierTexte(l.Alerte, l.Sous), l.Ancre})
+			}
+		}
+	}
 }
 
 // calculerSante : toute la page.

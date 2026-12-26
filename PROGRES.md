@@ -4996,6 +4996,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   registre. Les DNS de son hébergeur répondent, conteneurs compris : `dns:` à ajouter chez lui.
 - **Pas essayé en vrai** : la question au registre (faux serveur DNS seulement).
 
+## Santé de mirador : comptes « lecture », documentation (SPEC § 415) **[Validé le 26/12]**
+
+- **Fait** : détail des pannes réservé aux administrateurs ; tableau des pages complété, en français et en anglais.
+- **À mettre à jour** : le serveur seulement. **Mesures** : rien ne change.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -26,7 +26,7 @@ import (
 // Services ajoutés en décembre (SPEC § 414) : pas utilisés, en marche, en panne.
 func TestSanteServicesRecents(t *testing.T) {
 	b := nouveauBanc(t)
-	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	m := b.h.maintenant()
 	b.c.opt.Debut = m.Add(-24 * time.Hour)
 	noms := []string{"Messagerie (mailcow, Stalwart)", "Rapports DMARC et TLS", "Tunnels Pangolin", "DNS de vos domaines et listes noires",
@@ -137,6 +137,19 @@ func TestSanteServicesRecents(t *testing.T) {
 			t.Errorf("page : %q absent", n)
 		}
 	}
+	// Compte « lecture » : l'état, sans nom, ni adresse, ni erreur (SPEC § 415).
+	_ = pg.Tour(t.Context(), m.Add(time.Hour))
+	b.h.avancer(72 * time.Hour)
+	cl = b.connecter("admin", mdpAdmin, secret)
+	lea := b.connecterLecture(t)
+	_, admin, _ := b.get(cl, "/mirador-health")
+	pageContient(t, admin, []string{"vps ne répond pas", `href="/tunnels"`}, []string{detailReserve})
+	code, lecteur, _ := b.get(lea, "/mirador-health")
+	if code != http.StatusOK {
+		t.Fatal(code)
+	}
+	pageContient(t, lecteur, []string{"Tunnels Pangolin", detailReserve}, []string{"vps ne répond pas", "réseau injoignable", `href="/tunnels"`, `href="/mail`, `href="/cybersecurity`})
+
 	d := donneesSante{Cartes: []carteSante{{Lignes: ls}}}
 	traduireSante(i18n.EN, &d)
 	for _, l := range d.Cartes[0].Lignes {
