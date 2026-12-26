@@ -1050,6 +1050,7 @@ type Page struct {
 	// Menu réorganisable (SPEC § 79) : entrées dans l'ordre par défaut avec
 	// leurs classes d'ordre ; barre du bas du téléphone.
 	MenuElements []elementMenu
+	MenuPlies    string // classes des groupes repliés au départ (SPEC § 424)
 	MenuBas      []lienMenu
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît

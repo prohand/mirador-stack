@@ -19,7 +19,7 @@ func TestConstruireMenu(t *testing.T) {
 	for _, e := range p.MenuElements {
 		classe[e.Cle] = e.Classe
 	}
-	if !strings.Contains(classe["logs"], "o-1 ") || !strings.Contains(classe["alertes"], "o-2 ") || !strings.Contains(classe["accueil"], "o-3 ") {
+	if !strings.Contains(classe["logs"], "o-1 ") || !strings.Contains(classe["cyber"], "o-2 ") || !strings.Contains(classe["alertes"], "o-3 ") || !strings.Contains(classe["accueil"], "o-4 ") {
 		t.Fatalf("ordre ordinateur : %v", classe)
 	}
 	if !strings.Contains(classe["accueil"], "t-1") { // téléphone : ordre par défaut
@@ -28,31 +28,49 @@ func TestConstruireMenu(t *testing.T) {
 	if !strings.Contains(classe["elements"], "cache-o") || strings.Contains(classe["reglages"], "cache-o") {
 		t.Fatalf("entrées masquées : éléments %q, réglages %q", classe["elements"], classe["reglages"])
 	}
-	// Groupes (SPEC § 226.8) : Réseau de 31 à 59, Configuration à partir de 61 ;
-	// classe g-N pour le repli, sous-entrées de Machines en retrait.
-	if !strings.Contains(classe["schema"], "o-3") || !strings.Contains(classe["schema"], " g-1") {
-		t.Fatalf("groupe Réseau : %q", classe["schema"])
-	}
-	if !strings.Contains(classe["regles"], "o-61") || !strings.Contains(classe["regles"], " g-2") {
-		t.Fatalf("groupe Configuration : %q", classe["regles"])
-	}
-	if !strings.Contains(classe["taches"], "sous-entree") || strings.Contains(classe["machines"], "sous-entree") {
-		t.Fatalf("sous-entrées : tâches %q, machines %q", classe["taches"], classe["machines"])
-	}
-	// Replier Machines ne cache que ses pages, pas Domaines (SPEC § 416).
-	if !strings.Contains(classe["taches"], "sous-machines") || !strings.Contains(classe["domaines"], "sous-sondes") {
-		t.Fatalf("entrée des sous-entrées : tâches %q, domaines %q", classe["taches"], classe["domaines"])
-	}
-	if _, ok := classe["g-1"]; !ok {
-		t.Fatal("titre du groupe Réseau absent")
-	}
-	// Groupe sans entrée (modules réseau masqués, IPAM coupé) : pas de titre seul.
-	r := &Page{Admin: true, Caches: map[string]bool{"bande_passante": true, "schema": true, "trafic_web": true}}
-	construireMenu(r, auth.Utilisateur{})
-	for _, e := range r.MenuElements {
-		if e.Cle == "g-1" {
-			t.Fatal("titre « Réseau » sans entrée")
+	// Groupes (SPEC § 424) : titre à g×18, ses pages ensuite, en retrait ;
+	// les accès directs n'ont ni titre ni retrait.
+	for cle, veut := range map[string]string{"g-1": "o-18 t-18 g-1", "machines": "o-19 t-19 g-1 sous-entree", "schema": " g-2 sous-entree",
+		"tableaux": "o-55 t-55 g-3 sous-entree", "g-4": "o-72 t-72 g-4", "regles": "o-73 t-73 g-4 sous-entree"} {
+		if !strings.Contains(classe[cle], veut) {
+			t.Errorf("%s : %q, voulu %q", cle, classe[cle], veut)
 		}
+	}
+	if _, ok := classe["g-0"]; ok || strings.Contains(classe["logs"], "sous-entree") {
+		t.Errorf("accès direct : %q", classe["logs"])
+	}
+	// Départ : Infrastructure ouverte, les autres repliés, sauf celui de la page.
+	if p.MenuPlies != " plie-g-2 plie-g-3 plie-g-4" {
+		t.Errorf("repliés au départ : %q", p.MenuPlies)
+	}
+	s := &Page{Admin: true, Menu: "regles"}
+	construireMenu(s, auth.Utilisateur{Menu: `{"tel":{"caches":["tableaux","mur"]}}`})
+	if s.MenuPlies != " plie-g-2 plie-g-3" {
+		t.Errorf("page Règles : %q", s.MenuPlies)
+	}
+	for _, e := range s.MenuElements {
+		if e.Cle == "g-4" && (!e.Ouvert || !strings.Contains(e.Classe, "en-cours")) {
+			t.Errorf("groupe de la page : %+v", e)
+		}
+		if e.Cle == "g-3" && (!strings.Contains(e.Classe, "cache-t") || strings.Contains(e.Classe, "cache-o")) {
+			t.Errorf("groupe dont tout est masqué au téléphone : %q", e.Classe)
+		}
+	}
+	// Compte limité à un site : une seule page d'infrastructure, sans groupe.
+	l := &Page{Limite: true}
+	construireMenu(l, auth.Utilisateur{})
+	if len(l.MenuElements) != 3 || l.MenuPlies != "" || strings.Contains(l.MenuElements[2].Classe, "sous-entree") {
+		t.Errorf("compte limité : %+v %q", l.MenuElements, l.MenuPlies)
+	}
+	// Place gardée à chaque groupe.
+	parGroupe := map[int]int{}
+	for _, e := range entreesMenu {
+		if parGroupe[e.Groupe]++; parGroupe[e.Groupe] >= pasGroupe {
+			t.Fatalf("groupe %d : trop de pages pour les classes o-N", e.Groupe)
+		}
+	}
+	if len(groupesMenu)*pasGroupe > 90 {
+		t.Fatal("la feuille de style s'arrête à o-89")
 	}
 	if len(p.MenuBas) != 2 || p.MenuBas[0].Href != "/alerts" || p.MenuBas[1].Href != "/probes" {
 		t.Fatalf("barre du bas : %+v", p.MenuBas)
@@ -215,20 +233,20 @@ func TestMenuEcranMural(t *testing.T) {
 }
 
 // Page ajoutée après un menu réordonné (SPEC § 416) : une sous-entrée se
-// range sous son entrée ; une place choisie par l'utilisateur reste.
+// range derrière sa voisine habituelle ; une place choisie par l'utilisateur reste.
 func TestMenuSousEntreeNouvelle(t *testing.T) {
 	r := prefMode{Ordre: []string{"accueil", "machines", "conteneurs", "taches", "services", "elements", "sondes", "alertes", "sauvegardes"}}.rangs()
-	if r["domaines"] != r["sondes"]+1 || r["alertes"] != r["domaines"]+1 {
-		t.Errorf("Domaines hors de Sondes : %v", r)
+	if r["domaines"] != r["sondes"]+1 {
+		t.Errorf("Domaines loin de Sondes : %v", r)
 	}
 	if r["bases"] != r["services"]+1 || r["elements"] != r["bases"]+1 {
-		t.Errorf("Bases de données hors de Machines : %v", r)
+		t.Errorf("Bases de données loin d'Applications : %v", r)
 	}
-	if len(r) != len(entreesMenu) || r["mur"] < r["sauvegardes"] {
-		t.Errorf("les autres nouvelles suivent : %v", r)
+	if len(r) != len(entreesMenu) || r["tableaux"] < r["sauvegardes"] {
+		t.Errorf("groupe jamais vu : à la fin : %v", r)
 	}
 	r = prefMode{Ordre: []string{"domaines", "alertes", "sondes"}}.rangs()
-	if r["domaines"] != 0 || r["sondes"] != 2 {
+	if r["domaines"] != 0 || r["sondes"] < r["domaines"] {
 		t.Errorf("place choisie perdue : %v", r)
 	}
 	r = prefMode{}.rangs()

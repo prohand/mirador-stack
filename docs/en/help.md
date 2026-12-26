@@ -28,6 +28,14 @@ this page.
   out by mistake.
 
 <a id="conservation-plafonds"></a>
+## Left menu
+
+- **Always visible**: Overview, Alerts, Logs, Cybersecurity.
+- **Groups to unfold**: Infrastructure, Network, Analysis, Configuration. A click on the line opens or closes it; the choice
+  is kept in this browser. The group of the current page opens by itself.
+- **Badge of a closed group**: total of the counters of its pages (details on hover).
+- **"Edit the menu"**: change the order inside a group, hide a page. "Default" restores the original order.
+
 ## Data retention
 
 - Durations: `7d`, `30d`, `720h`, `1y`…
@@ -211,7 +219,7 @@ this page.
 
 - **Turn off** without losing the settings: Settings › Features, as for mail. Nothing is read any more, no alert is
   sent, the page leaves the menu.
-- **Page**: menu › Tunnels, once a server is set. For the first one: Settings › Features, or Integrations. Five servers
+- **Page**: menu › Network › Tunnels, once a server is set. For the first one: Settings › Features, or Integrations. Five servers
   at most, one line per site: open, down, Newt version, traffic.
 - **Self-hosted Pangolin**: in `config.yml`, `flags: enable_integration_api: true`, then an https address to port 3003
   (Traefik example in the Pangolin documentation, "Integration API"). This address only needs to be open to the public
@@ -225,7 +233,7 @@ this page.
 
 ## Domains
 
-- **Page**: menu › Domains (under Probes). One line per name: expiry, certificate, DNS servers, email.
+- **Page**: menu › Network › Domains. One line per name: expiry, certificate, DNS servers, email.
 - **Where the names come from**: probes, mail servers, and the list at the bottom of the page.
 - **DNS servers changed**: critical alert. If it was not you, the domain may have been stolen: sign in to the registrar,
   put the right servers back, change the password, turn on two-factor authentication.
@@ -306,6 +314,14 @@ this page.
   (Blocked flows page).
 - **Windows**: failed logins, locked or created accounts, remote desktop, log cleared. Run the
   agent's install command again once: it adds the right to read the security log.
+
+## Alert: see the original logs
+
+- **"Logs that triggered the alert"** on an alert page: web attacks, SSH and Windows logins, stolen mail password, and your
+  log alerts. The machine, the address (or your search) and the time are already chosen.
+- **Container**: "Container logs at that time", from 15 min before the alert to 1 h after.
+- **"Original lines not in the Logs page"**: the log is read and counted on the machine without being sent (web server file),
+  or the lines are already deleted (Settings › Retention).
 
 ## Log alerts
 

@@ -27,7 +27,7 @@ func TestAnglaisSocle(t *testing.T) {
 	}
 	// Vue d'ensemble : titre, menu, boutons.
 	_, c, _ := b.get(cl, "/")
-	for _, attendu := range []string{`<html lang="en"`, "<title>Overview", "Machines", "Scheduled tasks", "Settings", "Log out", "Monitoring", "Edit the view"} {
+	for _, attendu := range []string{`<html lang="en"`, "<title>Overview", "Machines", "Scheduled tasks", "Settings", "Log out", "Analysis", "Edit the view"} {
 		if !strings.Contains(c, attendu) {
 			t.Errorf("vue d'ensemble : %q absent", attendu)
 		}

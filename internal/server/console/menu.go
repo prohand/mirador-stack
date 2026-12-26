@@ -23,13 +23,9 @@ import (
 // entreeMenu : une entrée possible du menu.
 type entreeMenu struct {
 	Cle, Href, Icone, Libelle string
-	Groupe                    int // 0 Supervision, 1 Réseau, 2 Configuration
-	// Sous : entrée rattachée à celle du dessus (Conteneurs, Tâches,
-	// Applications sous Machines), affichée en retrait et plus serrée
-	// (SPEC § 226.8).
-	Sous  bool
-	Admin bool // seulement pour un admin
-	Fixe  bool // ne peut pas être masquée (pour ne jamais se bloquer)
+	Groupe                    int  // rang dans groupesMenu ; 0 : accès direct, en haut
+	Admin                     bool // seulement pour un admin
+	Fixe                      bool // ne peut pas être masquée (pour ne jamais se bloquer)
 	// Court : libellé de la barre du bas du téléphone, si le libellé est
 	// trop long pour y tenir sur une ligne (retour du 20/11).
 	Court string
@@ -39,62 +35,73 @@ type entreeMenu struct {
 	Option string
 }
 
-// groupesMenu : titres des groupes. « Réseau » (SPEC § 226.8) rassemble les
-// pages réseau ; il se replie d'un clic sur son titre (18-menu-editor.js).
-var groupesMenu = []string{"Supervision", "Réseau", "Configuration"}
+// groupeMenu : une ligne qui se déplie (SPEC § 424).
+type groupeMenu struct {
+	Titre, Icone string
+	Ouvert       bool // déplié d'office (ensuite : choix gardé par le navigateur)
+}
 
-// entreesMenu : ordre par défaut.
+// groupesMenu : le groupe 0 n'a pas de titre, ses entrées sont toujours
+// visibles ; les autres se déplient d'un clic (18-menu-editor.js).
+var groupesMenu = []groupeMenu{
+	{},
+	{Titre: "Infrastructure", Icone: "couches", Ouvert: true},
+	{Titre: "Réseau", Icone: "globe"},
+	{Titre: "Analyse", Icone: "graphique"},
+	{Titre: "Configuration", Icone: "reglages"},
+}
+
+// pasGroupe : place gardée pour un groupe dans les classes o-N / t-N
+// (titre compris) ; 5 × 18 = 90, soit o-0 à o-89 dans la feuille de style.
+const pasGroupe = 18
+
+// entreesMenu : ordre par défaut, groupe par groupe.
 var entreesMenu = []entreeMenu{
 	{Cle: "accueil", Href: "/", Icone: "ensemble", Libelle: "Vue d'ensemble", Court: "Accueil"},
-	{Cle: "machines", Href: "/machines", Icone: "machines", Libelle: "Machines"},
-	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Sous: true},
-	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Sous: true},
-	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Sous: true},
-	// Bases de données (SPEC § 406) : seulement si mirador en suit une.
-	{Cle: "bases", Href: cheminBases, Icone: "base", Libelle: "Bases de données", Court: "Bases", Option: "bases", Sous: true},
-	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes", Option: "sauvegardes"},
-	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
-	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
-	// Domaines (SPEC § 393) : expiration, DNS, mails, certificats.
-	{Cle: "domaines", Href: "/domains", Icone: "cadenas", Libelle: "Domaines", Sous: true},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
-	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},
-	// Écran mural (retour du 17/12) : son seul lien était dans le bloc
-	// « Machines » de la vue d'ensemble, masqué par défaut depuis le 22/11 ;
-	// la page était devenue introuvable. Nouvelle clé : un menu déjà
-	// réordonné la reçoit à la suite de ses entrées, visible.
-	{Cle: "mur", Href: "/wall", Icone: "mur", Libelle: "Écran mural", Court: "Mural"},
-	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
-	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
-	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
-	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante", Groupe: 1},
-	// Trafic web (demande du 13/12, SPEC § 219) : après Bande passante,
-	// module « à activer » (décoché par défaut).
-	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web", Groupe: 1},
-	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
-	// passante, seulement si activé.
-	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam", Groupe: 1},
-	// Schéma réseau (demande du 12/12, SPEC § 214) : après IPAM, module
-	// masquable (affiché d'office).
-	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema", Groupe: 1},
-	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
-	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Cybersécurité (SPEC § 348) : administrateurs (comptes, clés, adresses).
 	{Cle: "cyber", Href: "/cybersecurity", Icone: "bouclier", Libelle: "Cybersécurité", Court: "Cyber", Admin: true},
+
+	{Cle: "machines", Href: "/machines", Icone: "machines", Libelle: "Machines", Groupe: 1},
+	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Groupe: 1},
+	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Groupe: 1},
+	// Bases de données (SPEC § 406) : seulement si mirador en suit une.
+	{Cle: "bases", Href: cheminBases, Icone: "base", Libelle: "Bases de données", Court: "Bases", Option: "bases", Groupe: 1},
+	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Groupe: 1},
+	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes", Option: "sauvegardes", Groupe: 1},
+	{Cle: "elements", Href: "/items", Icone: "couches", Libelle: "Éléments", Groupe: 1},
+
+	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes", Groupe: 2},
+	// Domaines (SPEC § 393) : expiration, DNS, mails, certificats.
+	{Cle: "domaines", Href: "/domains", Icone: "cadenas", Libelle: "Domaines", Groupe: 2},
 	// Messagerie (SPEC § 375) : administrateurs, si un serveur est réglé.
-	{Cle: "mail", Href: cheminMail, Icone: "courrier", Libelle: "Messagerie", Court: "Mails", Admin: true, Option: "mail"},
+	{Cle: "mail", Href: cheminMail, Icone: "courrier", Libelle: "Messagerie", Court: "Mails", Admin: true, Option: "mail", Groupe: 2},
 	// Tunnels Pangolin (SPEC § 411) : administrateurs, si un serveur est réglé.
-	{Cle: "tunnels", Href: cheminTunnels, Icone: "globe", Libelle: "Tunnels", Admin: true, Option: "tunnels"},
-	// Santé de mirador (SPEC § 121) : en bas de Supervision.
-	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
-	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 2},
+	{Cle: "tunnels", Href: cheminTunnels, Icone: "routeur", Libelle: "Tunnels", Admin: true, Option: "tunnels", Groupe: 2},
+	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante", Groupe: 2},
+	// Trafic web (SPEC § 219) : module « à activer » (décoché par défaut).
+	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web", Groupe: 2},
+	// Adresses IP (IPAM, SPEC § 158) : seulement si activé.
+	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam", Groupe: 2},
+	// Schéma réseau (SPEC § 214) : module masquable (affiché d'office).
+	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema", Groupe: 2},
+
+	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux", Groupe: 3},
+	// Explorer (SPEC § 149) : admin, et seulement si activé.
+	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer", Groupe: 3},
+	// Écran mural (retour du 17/12) : sa seule porte d'entrée est le menu.
+	{Cle: "mur", Href: "/wall", Icone: "mur", Libelle: "Écran mural", Court: "Mural", Groupe: 3},
+
+	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 4},
 	// Intégrations (SPEC § 256) : tout ce que mirador relève ou prévient.
-	{Cle: "integrations", Href: "/integrations", Icone: "eclair", Libelle: "Intégrations", Groupe: 2, Admin: true},
-	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 2, Fixe: true},
-	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 2, Admin: true},
-	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 2, Admin: true, Fixe: true},
-	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Journal d'audit", Court: "Audit", Groupe: 2},
+	{Cle: "integrations", Href: "/integrations", Icone: "eclair", Libelle: "Intégrations", Groupe: 4, Admin: true},
+	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 4, Fixe: true},
+	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 4, Admin: true},
+	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 4, Admin: true, Fixe: true},
+	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Journal d'audit", Court: "Audit", Groupe: 4},
+	// Santé de mirador (SPEC § 121).
+	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé", Groupe: 4},
 }
 
 // basDefaut : raccourcis de la barre du bas du téléphone.
@@ -107,24 +114,6 @@ func entreeParCle(cle string) (entreeMenu, bool) {
 		}
 	}
 	return entreeMenu{}, false
-}
-
-// parentDe : l'entrée dont dépend une sous-entrée (celle qui la précède dans
-// l'ordre par défaut) ; vide pour une entrée.
-func parentDe(cle string) string {
-	entree := ""
-	for _, e := range entreesMenu {
-		if e.Cle == cle {
-			if e.Sous {
-				return entree
-			}
-			return ""
-		}
-		if !e.Sous {
-			entree = e.Cle
-		}
-	}
-	return ""
 }
 
 // prefMode : menu d'un mode (ordinateur ou téléphone).
@@ -150,10 +139,9 @@ func lirePrefMenu(s string) prefMenu {
 	return p
 }
 
-// rangs : rang de chaque clé (ordre voulu, puis les autres dans l'ordre par
-// défaut). Une sous-entrée absente de l'ordre gardé (page arrivée après) se
-// range sous son entrée, pas à la fin : « Domaines » se retrouvait sous
-// « Sauvegardes » au lieu de « Sondes » (SPEC § 416).
+// rangs : rang de chaque clé (ordre voulu, puis les autres). Une entrée
+// absente de l'ordre gardé (page arrivée après) se range derrière celle qui
+// la précède d'habitude dans son groupe, pas à la fin (SPEC § 416, § 424).
 func (m prefMode) rangs() map[string]int {
 	var liste []string
 	for _, c := range m.Ordre {
@@ -161,18 +149,13 @@ func (m prefMode) rangs() map[string]int {
 			liste = append(liste, c)
 		}
 	}
-	for _, e := range entreesMenu {
+	for i, e := range entreesMenu {
 		if slices.Contains(liste, e.Cle) {
 			continue
 		}
 		ou := len(liste)
-		if e.Sous {
-			// L'entrée est déjà dans la liste (gardée, ou ajoutée juste avant).
-			entree := parentDe(e.Cle)
-			ou = slices.Index(liste, entree) + 1
-			for ou < len(liste) && parentDe(liste[ou]) == entree {
-				ou++ // après ses autres sous-entrées
-			}
+		if i > 0 && entreesMenu[i-1].Groupe == e.Groupe {
+			ou = slices.Index(liste, entreesMenu[i-1].Cle) + 1 // déjà dans la liste
 		}
 		liste = slices.Insert(liste, ou, e.Cle)
 	}
@@ -195,6 +178,8 @@ func (m prefMode) cache(cle string) bool {
 // elementMenu : ce que le gabarit affiche (lien, ou titre de groupe).
 type elementMenu struct {
 	Titre  string // titre de groupe (sinon : lien)
+	Icone  string // icône du groupe
+	Ouvert bool   // groupe déplié au départ
 	Lien   lienMenu
 	Classe string // o-N t-N, cache-o, cache-t, fixe
 	Cle    string
@@ -204,9 +189,9 @@ type elementMenu struct {
 func construireMenu(p *Page, u auth.Utilisateur) {
 	pref := lirePrefMenu(u.Menu)
 	ro, rt := pref.Ordi.rangs(), pref.Tel.rangs()
-	// Rang dans le groupe → classe d'ordre : groupe 0 de 1 à 29, groupe 1 de
-	// 31 à 59, groupe 2 de 61 à 89. Classe g-N : groupe de l'entrée (repli).
-	for g, titre := range groupesMenu {
+	// Rang dans le groupe → classe d'ordre : le groupe g va de g×18 (titre) à
+	// g×18+17. Classe g-N : groupe de l'entrée (repli).
+	for g, groupe := range groupesMenu {
 		var dansGroupe []entreeMenu
 		for _, e := range entreesMenu {
 			if e.Groupe == g && (!e.Admin || p.Admin) && p.optionActive(e.Option) && p.permis(e.Cle) {
@@ -214,27 +199,53 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 			}
 		}
 		if len(dansGroupe) == 0 {
-			continue // groupe vide (modules réseau masqués, compte limité) : pas de titre seul
+			continue // groupe vide (modules masqués, compte limité) : pas de titre seul
 		}
+		// Une seule page (compte limité à un site) : accès direct, sans groupe.
+		direct := groupe.Titre == "" || len(dansGroupe) == 1
 		gc := " g-" + strconv.Itoa(g)
-		p.MenuElements = append(p.MenuElements, elementMenu{Titre: titre, Classe: fmtOrdre(g*30, g*30) + gc, Cle: "g-" + strconv.Itoa(g)})
 		po, pt := positions(dansGroupe, ro), positions(dansGroupe, rt)
+		var liens []elementMenu
+		enCours, vuO, vuT := false, false, false
 		for _, e := range dansGroupe {
-			cl := fmtOrdre(g*30+1+po[e.Cle], g*30+1+pt[e.Cle]) + gc
-			if e.Sous {
-				cl += " sous-entree sous-" + parentDe(e.Cle) // le repli de Machines ne cache que les siennes
+			cl := fmtOrdre(g*pasGroupe+1+po[e.Cle], g*pasGroupe+1+pt[e.Cle]) + gc
+			if !direct {
+				cl += " sous-entree"
 			}
 			if !e.Fixe && pref.Ordi.cache(e.Cle) {
 				cl += " cache-o"
+			} else {
+				vuO = true
 			}
 			if !e.Fixe && pref.Tel.cache(e.Cle) {
 				cl += " cache-t"
+			} else {
+				vuT = true
 			}
 			if e.Fixe {
 				cl += " fixe"
 			}
-			p.MenuElements = append(p.MenuElements, elementMenu{Lien: p.lienDe(e), Classe: cl, Cle: e.Cle})
+			enCours = enCours || p.Menu == e.Cle
+			liens = append(liens, elementMenu{Lien: p.lienDe(e), Classe: cl, Cle: e.Cle})
 		}
+		if !direct {
+			cl := fmtOrdre(g*pasGroupe, g*pasGroupe) + gc
+			if enCours {
+				cl += " en-cours"
+			}
+			if !vuO { // toutes ses pages sont masquées : le titre aussi
+				cl += " cache-o"
+			}
+			if !vuT {
+				cl += " cache-t"
+			}
+			ouvert := groupe.Ouvert || enCours
+			if !ouvert {
+				p.MenuPlies += " plie-g-" + strconv.Itoa(g)
+			}
+			p.MenuElements = append(p.MenuElements, elementMenu{Titre: groupe.Titre, Icone: groupe.Icone, Ouvert: ouvert, Classe: cl, Cle: "g-" + strconv.Itoa(g)})
+		}
+		p.MenuElements = append(p.MenuElements, liens...)
 	}
 	bas := pref.Tel.Bas
 	if len(bas) == 0 {
@@ -258,7 +269,7 @@ func (p *Page) permis(cle string) bool { return !p.Limite || menuLimite[cle] }
 // positions : rang de chaque entrée à l'intérieur de son groupe.
 func positions(es []entreeMenu, rangs map[string]int) map[string]int {
 	tri := append([]entreeMenu(nil), es...)
-	for i := 1; i < len(tri); i++ { // tri par insertion : 15 entrées au plus
+	for i := 1; i < len(tri); i++ { // tri par insertion : une dizaine d'entrées
 		for j := i; j > 0 && rangs[tri[j].Cle] < rangs[tri[j-1].Cle]; j-- {
 			tri[j], tri[j-1] = tri[j-1], tri[j]
 		}

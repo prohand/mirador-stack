@@ -28,6 +28,14 @@ section de cette page.
   dehors par erreur.
 
 <a id="conservation-plafonds"></a>
+## Menu de gauche
+
+- **Toujours visibles** : Vue d'ensemble, Alertes, Logs, Cybersécurité.
+- **Groupes à déplier** : Infrastructure, Réseau, Analyse, Configuration. Un clic sur la ligne ouvre ou ferme ; le choix est
+  gardé dans ce navigateur. Le groupe de la page en cours s'ouvre seul.
+- **Pastille d'un groupe fermé** : total des compteurs de ses pages (détail au survol).
+- **« Modifier le menu »** : changer l'ordre dans un groupe, masquer une page. « Par défaut » remet l'ordre d'origine.
+
 ## Conservation des données
 
 - Durées : `7d`, `30d`, `720h`, `1y`…
@@ -212,7 +220,7 @@ section de cette page.
 
 - **Éteindre** sans perdre les réglages : Réglages › Fonctions, comme la messagerie. Plus rien n'est lu, aucune alerte
   ne part, la page quitte le menu.
-- **Page** : menu › Tunnels, dès qu'un serveur est réglé. Pour le premier : Réglages › Fonctions, ou Intégrations. Cinq
+- **Page** : menu › Réseau › Tunnels, dès qu'un serveur est réglé. Pour le premier : Réglages › Fonctions, ou Intégrations. Cinq
   serveurs au plus, une ligne par site : ouvert, coupé, version de Newt, trafic.
 - **Pangolin chez vous** : dans `config.yml`, `flags: enable_integration_api: true`, puis une adresse en https vers le
   port 3003 (exemple Traefik dans la documentation de Pangolin, « Integration API »). Cette adresse n'a besoin d'être
@@ -226,7 +234,7 @@ section de cette page.
 
 ## Domaines
 
-- **Page** : menu › Domaines (sous Sondes). Une ligne par nom : expiration, certificat, serveurs DNS, mails.
+- **Page** : menu › Réseau › Domaines. Une ligne par nom : expiration, certificat, serveurs DNS, mails.
 - **D'où viennent les noms** : des sondes, des serveurs de messagerie, et de la liste en bas de page.
 - **Serveurs DNS changés** : alerte critique. Si ce n'est pas vous, le domaine est peut-être volé : se connecter chez le
   bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe, activer la double authentification.
@@ -311,6 +319,14 @@ section de cette page.
 - **Windows** : connexions ratées, comptes verrouillés ou créés, bureau à distance, journal
   effacé. Relancer la commande d'installation de l'agent une fois : elle ajoute le droit de lire
   le journal de sécurité.
+
+## Alerte : voir les logs d'origine
+
+- **« Logs qui ont déclenché l'alerte »** sur la page d'une alerte : attaques web, connexions SSH et Windows, mot de passe de
+  messagerie volé, et vos alertes sur les logs. La machine, l'adresse (ou votre recherche) et l'heure sont déjà choisies.
+- **Conteneur** : « Logs du conteneur à ce moment », de 15 min avant l'alerte à 1 h après.
+- **« Lignes d'origine absentes »** : le journal est lu et compté sur la machine sans être envoyé (fichier d'un serveur web),
+  ou les lignes sont déjà effacées (Réglages › Conservation).
 
 ## Alertes sur les logs
 

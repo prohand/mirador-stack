@@ -1,0 +1,8 @@
+{
+  "Infrastructure": "Infrastructure",
+  "Analyse": "Analysis",
+  "Logs qui ont déclenché l'alerte": "Logs that triggered the alert",
+  "Logs du conteneur à ce moment": "Container logs at that time",
+  "Voir les lignes dans les logs": "See the lines in the logs",
+  "Lignes d'origine absentes de la page Logs : journal lu sur la machine sans être envoyé, ou lignes déjà effacées.": "Original lines not in the Logs page: log read on the machine without being sent, or lines already deleted."
+}

@@ -24158,3 +24158,40 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
     donc par qui est déjà administrateur de Docker.
 - **Tests** : `bases_docker_test.go` (agent, avec données au hasard, et serveur) ; blocs de la page collés dans un vrai Docker
   (PostgreSQL 16, MariaDB 10.11, MySQL 8.4, réseau par défaut compris), lus à travers le relais en lecture seule, base arrêtée comprise.
+
+## 424. Menu de gauche en groupes à déplier (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : « tu pourrais améliorer le menu de gauche ? », avec un exemple : peu de lignes, des groupes à déplier, un trait
+  devant leurs pages, la page en cours en pleine couleur.
+- **Avant** : jusqu'à 29 entrées à la suite, sous trois titres gris ; page en cours peu visible.
+- **Fait** :
+  - quatre accès directs : Vue d'ensemble, Alertes, Logs, Cybersécurité ;
+  - quatre groupes : Infrastructure (ouvert au départ), Réseau, Analyse, Configuration. Toute la ligne se clique ;
+  - groupe fermé : pastille avec le total des compteurs de ses pages, de la couleur du plus grave ;
+  - le groupe de la page en cours s'ouvre seul ; le choix des autres est gardé dans le navigateur ;
+  - menu réduit aux icônes : un trait entre les groupes ; menu en haut de page : inchangé.
+- **Corrigé au passage** : avec le menu en haut de page, les pages « Réseau » étaient cachées sans moyen de les ouvrir.
+- **Remplace** : les titres du § 226.8 et les petites flèches des § 226.13, § 421 et § 422.
+- **Menu déjà modifié par un compte** : ordre et pages masquées gardés, à l'intérieur des nouveaux groupes.
+- **Compte limité à un site** : une seule page d'infrastructure, montrée sans groupe.
+- **Coût** : rien côté serveur ; un peu moins de script qu'avant dans la page.
+- **Menaces** : aucun changement ; les droits restent vérifiés par chaque page, pas par le menu.
+- **Tests** : `menu_test.go` ; huit apparences de jour et de nuit, ordinateur, tablette et téléphone (appuis au doigt), clavier,
+  contraste élevé, impression, sans script, modification du menu.
+
+## 425. Alerte : lien vers les logs qui l'ont déclenchée (demande du 26/12) **[Validé le 26/12]**
+
+- **Demande** : « on pourrait ajouter un lien vers les logs qui ont déclenché l'alerte ? », depuis une alerte « Attaques web ».
+- **Fait** : bouton « Logs qui ont déclenché l'alerte » en haut de la page (et sous les requêtes d'une attaque web). La page Logs
+  s'ouvre sur la bonne machine, la bonne adresse et la bonne heure (d'une heure avant l'alerte à 24 h après au plus).
+- **Quelles alertes** : attaques web et scans, connexions SSH et Windows, mot de passe de messagerie volé ; alertes écrites
+  depuis la page Logs (avec leur propre recherche) ; alertes d'un conteneur (« Logs du conteneur à ce moment »).
+- **Pas de lien vers une page vide** : le serveur vérifie d'abord qu'il reste une ligne. Sinon il le dit : les journaux de serveurs
+  web écrits dans un fichier sont comptés sur la machine sans être envoyés.
+- **Limites** : la recherche se fait sur l'adresse, donc d'autres lignes de la même adresse peuvent apparaître.
+- **Coût** : une recherche d'une seule ligne à l'ouverture de la page d'une alerte concernée, 0,7 s au plus ; au-delà, le lien
+  est montré sans vérifier. Rien de plus en mémoire ni sur disque.
+- **Menaces** : adresse contrôlée avant d'entrer dans le lien ; la recherche passe par les mêmes limites et le même périmètre que
+  la page Logs, donc un compte limité ne voit rien de plus.
+- **Tests** : `alerte_logs_test.go` : bonnes lignes, autre machine et lignes trop vieilles écartées, journal pas envoyé, adresse
+  illisible, règle supprimée.

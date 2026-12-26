@@ -41,7 +41,7 @@ func TestImpression293(t *testing.T) {
 	}
 	for _, r := range []string{
 		".table-elements .lien-elt { white-space: normal; overflow-wrap: anywhere; }",
-		".barre :is(.groupe-bascule, .deplier-sous, .replier):focus-visible { outline-color: var(--menu-texte); }",
+		".barre :is(.groupe-bascule, .replier):focus-visible { outline-color: var(--menu-texte); }",
 	} {
 		if !strings.Contains(string(brut), r) {
 			t.Errorf("règle absente : %s", r)
