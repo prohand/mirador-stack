@@ -248,19 +248,23 @@ const (
 	maxChangements   = 10
 )
 
+// releve : une valeur du DNS ; muet : pas de réponse cette fois.
+type releve struct {
+	quoi, valeur string
+	muet         bool
+}
+
 // comparer note ce qui a changé depuis le dernier passage. Une question restée
 // sans réponse ne compte pas.
-func (d Domaine) comparer(avant Domaine, mx string, mxMuet bool, t time.Time) Domaine {
+func (d Domaine) comparer(avant Domaine, autres []releve, t time.Time) Domaine {
 	d.Releve = map[string]string{}
 	for _, c := range avant.Changements {
 		if t.Sub(time.Unix(c.Le, 0)) < gardeChangements {
 			d.Changements = append(d.Changements, c)
 		}
 	}
-	for _, x := range []struct {
-		quoi, valeur string
-		muet         bool
-	}{{"SPF", d.SPF.valeur, d.SPF.muet()}, {"DKIM", d.DKIM.valeur, d.DKIM.muet()}, {"DMARC", d.DMARC.valeur, d.DMARC.muet()}, {"MTA-STS", d.MTASTS.valeur, d.MTASTS.muet()}, {"MX", mx, mxMuet}} {
+	for _, x := range append([]releve{{"SPF", d.SPF.valeur, d.SPF.muet()}, {"DKIM", d.DKIM.valeur, d.DKIM.muet()}, {"DMARC", d.DMARC.valeur, d.DMARC.muet()},
+		{"MTA-STS", d.MTASTS.valeur, d.MTASTS.muet()}}, autres...) {
 		vieux, vu := avant.Releve[x.quoi]
 		if x.muet {
 			if vu {

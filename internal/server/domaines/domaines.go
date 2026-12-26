@@ -135,6 +135,8 @@ type Suivi struct {
 	Maintenant func() time.Time
 	Sondes     func(ctx context.Context) ([]essais.Sonde, error)
 	Annuaire   string // URLAnnuaire par défaut (remplacé en test)
+	// Autres : domaines suivis sans sonde (page Domaines, SPEC § 393). Nil : aucun.
+	Autres func(ctx context.Context) ([]string, error)
 
 	mu         sync.Mutex
 	serveurs   map[string]string // extension → adresse du serveur RDAP
@@ -175,6 +177,17 @@ func (s *Suivi) Tour(ctx context.Context) error {
 		return err
 	}
 	groupes := Regrouper(ss)
+	if s.Autres != nil {
+		l, err := s.Autres(ctx)
+		if err != nil {
+			return err
+		}
+		for _, d := range l {
+			if p := Principal(d); p != "" && groupes[p] == nil {
+				groupes[p] = []string{}
+			}
+		}
+	}
 	t := s.maintenant()
 	connus, err := Lister(ctx, s.DB)
 	if err != nil {

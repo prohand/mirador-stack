@@ -403,14 +403,18 @@ func TestInternetSaisieGardee(t *testing.T) {
 		attendu string
 	}{
 		{url.Values{"action": {"internet"}, "adresses": {"203.0.113.7\r\nexemple"}, "proposee": {"203.0.113.9"}}, `name="adresses" rows="4" maxlength="2000" spellcheck="false" autocomplete="off">203.0.113.7` + "\r\nexemple\n203.0.113.9</textarea>"},
-		{url.Values{"action": {"domaines"}, "domaines": {"example.com\r\nnas.lan"}}, `name="domaines" rows="4" maxlength="4000" spellcheck="false" autocomplete="off">example.com` + "\r\nnas.lan</textarea>"},
+		{url.Values{"domaines": {"example.com\r\nnas.lan"}}, `name="domaines" rows="4" maxlength="4000" spellcheck="false" autocomplete="off">example.com` + "\r\nnas.lan</textarea>"},
 	} {
-		x.envoi.Set("csrf", b.csrf(c, cheminInternet))
-		b.post(c, "/cybersecurity", x.envoi)
-		_, h, _ := b.get(c, cheminInternet)
+		page, vers := cheminInternet, "/cybersecurity"
+		if x.envoi.Get("action") == "" {
+			page, vers = cheminDomaines, cheminDomaines
+		}
+		x.envoi.Set("csrf", b.csrf(c, page))
+		b.post(c, vers, x.envoi)
+		_, h, _ := b.get(c, page)
 		pageContient(t, h, []string{x.attendu}, nil)
 		// Une seule fois : la page suivante montre de nouveau la liste enregistrée.
-		_, h, _ = b.get(c, cheminInternet)
+		_, h, _ = b.get(c, page)
 		pageContient(t, h, nil, []string{x.attendu})
 	}
 }

@@ -88,6 +88,8 @@ Same metric names as on Linux, so dashboards and rules work for both:
 | `node_network_*` (bytes, packets, errors, drops, up, speed) | network adapters (filters and loopback ignored) |
 | `node_uname_info{sysname="Windows", release, version}` | version (e.g. *Windows Server 2022 Standard 21H2 (20348.2849)*) |
 | `windows_service_running{name, start_mode}` | 1 if running, 0 if not, for each service |
+| `mirador_windows_antivirus_ok`, `mirador_windows_antivirus_signatures_timestamp_seconds` | Security Center (Defender service on a server), signature date |
+| `mirador_windows_disque_chiffre` | BitLocker on the system drive |
 
 Not on Windows (yet): load average, swap, temperatures, SMART, firewall,
 certificates, Docker, processes, open ports, Proxmox, IP address

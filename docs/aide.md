@@ -195,10 +195,29 @@ section de cette page.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
   par DMARC, serveur muet.
 
+## Domaines
+
+- **Page** : menu › Domaines (sous Sondes). Une ligne par nom : expiration, certificat, serveurs DNS, mails.
+- **D'où viennent les noms** : des sondes, des serveurs de messagerie, et de la liste en bas de page.
+- **Serveurs DNS changés** : alerte critique. Si ce n'est pas vous, le domaine est peut-être volé : se connecter chez le
+  bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe, activer la double authentification.
+- **Certificats créés pour vos domaines** : Réglages › Fonctions (décoché). Lit les journaux publics par
+  `api.certspotter.com`, qui reçoit le nom de vos domaines. Prévient si une autorité jamais vue en crée un.
+  Pas signalé : un certificat de votre autorité habituelle pour un nom déjà connu.
+
 ## Cybersécurité
 
-- **Page** : menu › Cybersécurité (administrateurs), en sept onglets. « À traiter » : le plus
-  grave d'abord, avec quoi faire.
+- **Page** : menu › Cybersécurité (administrateurs), en six onglets. « À traiter » : le plus
+  grave d'abord, avec quoi faire ; filtre par sujet, ou rangé par machine.
+- **Âge** : « depuis 12 j » sur chaque point. « Depuis plus de… » : déjà là quand mirador a commencé à compter.
+- **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
+- **Clés SSH** (onglet Accès) : quelle clé ouvre quelles machines. Lui donner un nom pour la reconnaître. Il faut
+  l'agent et son assistant root à jour.
+- **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.
+- **Windows** : antivirus arrêté ou pas à jour, disque pas chiffré.
+- **Images Docker** : Réglages › Fonctions › « Images Docker plus récentes » (décoché). mirador demande au registre, une
+  fois par jour, si l'étiquette a un contenu plus récent. Pas comparé : image d'un registre privé, construite chez vous,
+  ou fixée par `@sha256`.
 - **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
   « C'est voulu partout » : le même point sur toutes les machines.
 - **Vu d'Internet** : écrire vos adresses publiques ; le serveur essaie leurs ports une fois par
@@ -212,7 +231,7 @@ section de cette page.
   `sudo usermod -L -e 1 COMPTE` ; pour revenir : `sudo usermod -U -e "" COMPTE`.
 - **Listes noires** : vos adresses publiques sont cherchées une fois par jour dans six listes du
   mail. Une liste « qui ne répond pas » : le DNS du serveur est public ou partagé, il en faut un local.
-- **Faux mails (SPF, DKIM, DMARC)** : écrire vos domaines dans « Vu d'Internet ».
+- **Faux mails (SPF, DKIM, DMARC)** : page [Domaines](#domaines).
 - **HSTS** : ajouter `Strict-Transport-Security: max-age=31536000` une fois tout le site en HTTPS.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
   `sudo`). Il faut que le journal soit envoyé à mirador.

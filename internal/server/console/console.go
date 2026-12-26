@@ -41,6 +41,7 @@ import (
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
+	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/logalertes"
 	"mirador-stack/internal/server/malveillants"
@@ -52,6 +53,7 @@ import (
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
 	"mirador-stack/internal/server/trafic"
+	"mirador-stack/internal/server/transparence"
 	"mirador-stack/internal/server/web"
 )
 
@@ -100,6 +102,10 @@ type Options struct {
 	PortsInternet *portsinternet.Suivi
 	// DNSPublic : listes noires, SPF, DKIM et DMARC (SPEC § 372 et 373).
 	DNSPublic *dnspublic.Suivi
+	// Certificats : certificats publics de vos domaines (SPEC § 395) ; Images :
+	// versions plus récentes des images Docker (§ 400). Peuvent être nil.
+	Certificats *transparence.Suivi
+	Images      *imagesdocker.Suivi
 	// Messagerie : serveurs mailcow et Stalwart (SPEC § 375 et 379) ; Rapports
 	// DMARC et TLS (§ 381). Peuvent être nil.
 	Messagerie *messagerie.Parc
@@ -196,6 +202,8 @@ type Console struct {
 	muPremier    sync.Mutex
 	echecs       echecsConsole // connexions ratées (SPEC § 350)
 	cyberMenu    compteurCyber
+	pointsCyber  suiviPoints // âge des points (SPEC § 396)
+	sauvCyber    cacheSauvCyber
 	jetonPremier string // jeton de création du premier admin ('' = plus de besoin)
 
 	muComptes sync.Mutex
@@ -359,8 +367,18 @@ func (c *Console) preparerPremierAdmin(ctx context.Context) error {
 // « Interface », activé par défaut).
 func (c *Console) GeoIPActive() bool { return lireInterface(context.Background(), c.db).GeoIP }
 
-// CVEActive : failles des mises à jour demandées à OSV.dev (réglage
-// « Interface », désactivé par défaut, SPEC § 248.7).
+// CertificatsActifs et ImagesActives : réglages décochés par défaut (SPEC §
+// 395 et 400).
+func (c *Console) CertificatsActifs() bool {
+	return lireInterface(context.Background(), c.db).Certificats
+}
+
+// ImagesActives : voir CertificatsActifs.
+func (c *Console) ImagesActives() bool {
+	return lireInterface(context.Background(), c.db).ImagesDocker
+}
+
+// MalveillantsActif : listes publiques d'adresses (désactivé par défaut).
 func (c *Console) MalveillantsActif() bool {
 	return lireInterface(context.Background(), c.db).Malveillants
 }
@@ -417,6 +435,7 @@ func (c *Console) Tour(ctx context.Context) {
 	c.tourIntegrations(ctx, t) // série mirador_integration_etat (toutes les 2 min, SPEC § 256)
 	c.majNuit(ctx, t)
 	c.tourEchecs(ctx, t)      // connexions ratées, par adresse (SPEC § 350)
+	c.tourPointsCyber(ctx, t) // âge des points de cybersécurité (SPEC § 396)
 	c.tourResume(ctx, t)      // résumé de la semaine (27/11)
 	c.tourRapportSauv(ctx, t) // rapport des sauvegardes (SPEC § 236.10)
 	c.appliquerConservation(ctx, t)

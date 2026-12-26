@@ -12,10 +12,13 @@ package collect
 // que sous Windows (services) a ses propres noms : windows_service_*.
 
 import (
+	"encoding/binary"
 	"errors"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"mirador-stack/internal/agent/metrics"
 )
 
 // tempsCPU : temps d'un processeur, en unités de 100 ns, tels que les
@@ -249,4 +252,62 @@ func lirePages(lire func(reprise *uint32) (nombre uint32, err error), encore err
 		}
 	}
 	return nil // borne atteinte : ce qui est lu est gardé
+}
+
+// --- Antivirus et disque chiffré (SPEC § 399) -------------------------------------
+
+// releveProtection : ce que Windows en dit. Tout se lit sans droits
+// d'administrateur, rien n'est changé.
+type releveProtection struct {
+	// Centre : réponse du Centre de sécurité (0 bon, 1 pas surveillé, 2 à
+	// revoir, 3 en pause) ; -1 : absent (Windows Server) ou arrêté. Lui seul
+	// connaît les antivirus d'autres marques.
+	Centre int
+	// Defender : service WinDefend en marche ; TempsReelCoupe : sa protection
+	// en temps réel est coupée par un réglage.
+	Defender, TempsReelCoupe bool
+	Signatures               int64 // dernière mise à jour des signatures (s) ; 0 : inconnue
+	Chiffre                  int   // disque du système : 1 oui, 0 non, -1 inconnu
+}
+
+const (
+	centreBon          = 0
+	centrePasSurveille = 1
+	centreAbsent       = -1
+)
+
+func (r releveProtection) ajouter(b *metrics.Batch) {
+	if ok, connu := r.antivirus(); connu {
+		b.Add("mirador_windows_antivirus_ok", bool01(ok))
+	}
+	// Signatures de Defender : sans intérêt s'il a laissé la place à un autre.
+	if r.Defender && r.Signatures > 0 {
+		b.Add("mirador_windows_antivirus_signatures_timestamp_seconds", float64(r.Signatures))
+	}
+	if r.Chiffre >= 0 {
+		b.Add("mirador_windows_disque_chiffre", float64(r.Chiffre))
+	}
+}
+
+// antivirus : un antivirus protège-t-il la machine ? connu faux : Windows ne
+// le surveille pas, on ne dit rien.
+func (r releveProtection) antivirus() (ok, connu bool) {
+	if r.Centre == centreAbsent {
+		return r.Defender && !r.TempsReelCoupe, true
+	}
+	return r.Centre == centreBon, r.Centre != centrePasSurveille
+}
+
+// dateFichier : date de Windows (8 octets, centaines de nanosecondes depuis
+// 1601) en secondes Unix ; 0 si illisible.
+func dateFichier(b []byte) int64 {
+	if len(b) != 8 {
+		return 0
+	}
+	const ecart = 11644473600 // secondes de 1601 à 1970
+	s := binary.LittleEndian.Uint64(b)/10_000_000 - ecart
+	if s == 0 || s > 1<<33 { // avant 1970 (le calcul fait le tour) ou en 2242
+		return 0
+	}
+	return int64(s) // #nosec G115 -- borné juste au-dessus
 }

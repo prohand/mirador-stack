@@ -4922,6 +4922,21 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **À mettre à jour** : le serveur seulement, à la prochaine version. Rien d'urgent.
 - **Contrôles** : tests mélangés et lancés deux fois, plusieurs ordres : verts. Mémoire, processeur et disque inchangés.
 
+## Domaines, sept contrôles de plus, Cybersécurité mieux rangée (SPEC § 393 à 401) **[À valider]**
+
+- **Fait** : page Domaines ; serveurs DNS changés ; certificats créés sans vous ; âge des points et points réglés ;
+  sauvegardes ; clés SSH ; antivirus et disque de Windows ; images Docker plus récentes ; page Cybersécurité rangée par
+  gravité, sujet ou machine.
+- **À mettre à jour** : le serveur, puis les agents (clés SSH, Windows, images). Pour les clés SSH, l'assistant root aussi.
+- **À activer si voulu** (Réglages › Fonctions) : certificats créés pour vos domaines, images Docker plus récentes.
+- **Mesures serveur**, 100 machines, 500 clés, 1 000 conteneurs, 600 points : liste des points 7 ms à froid et 4 ms ensuite ;
+  suivi des âges 12 ms toutes les 10 min, 2 Mo passagers ; 92 Ko en base. Aucune mémoire gardée notable.
+- **Mesures agent** : clés SSH 0,24 ms toutes les 15 min pour 100 clés. Objectifs tenus.
+- **Contrôles** : 8 apparences de jour et de nuit, 390 à 1400 px, impression, clavier, contraste élevé : aucun débordement,
+  aucun texte visible sous 4,5:1. Agent compilé pour Windows, FreeBSD et ARM.
+- **Essayé en vrai** : lecture des registres publics Docker Hub, ghcr.io, quay.io, lscr.io, gcr.io, GitLab et Microsoft.
+- **Pas essayé en vrai** : un vrai Windows, vos domaines, vos registres.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

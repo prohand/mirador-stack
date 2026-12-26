@@ -260,7 +260,7 @@ func (c *Console) ligneFailles(ctx context.Context, t time.Time) ligneSante {
 }
 
 func (c *Console) ligneDomaines(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "calendrier", Nom: "Expiration des noms de domaine", Sous: "aucun domaine dans les sondes", Lien: "/probes", LienTexte: "Sondes"}
+	l := ligneSante{Etat: "eteint", Icone: "calendrier", Nom: "Expiration des noms de domaine", Sous: "aucun domaine suivi", Lien: "/domains", LienTexte: "Domaines"}
 	ds, err := domaines.Lister(ctx, c.db)
 	if err != nil {
 		return illisible(l)

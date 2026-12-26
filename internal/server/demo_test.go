@@ -338,7 +338,7 @@ func TestDemoInterface(t *testing.T) {
 			// Refonte de la page Conteneurs (SPEC § 123) : image, sortie du test
 			// de santé, code de sortie, ports, second projet Compose.
 			for ct, img := range map[string]string{"traefik": "traefik:v3.1", "postgres": "postgres:16.4", "appli": "ghcr.io/exemple/appli:2.4.1", "cache": "redis:7.2-alpine"} {
-				mk("node_docker_container_info", un, "name", ct, "project", "site", "image", img)
+				mk("node_docker_container_info", un, "name", ct, "project", "site", "image", img, "image_id", "sha256:ancien")
 			}
 			mk("node_docker_container_health_info", un, "name", "appli", "project", "site", "sortie", "curl: (7) Failed to connect to localhost port 8080", "code", "7")
 			mk("node_docker_container_exit_code", func(int) float64 { return 137 }, "name", "cache", "project", "site")
@@ -349,7 +349,7 @@ func TestDemoInterface(t *testing.T) {
 				part := []float64{0.12, 0.04, 0.01, 0.02}[j]
 				mk("node_docker_container_running", un, "name", ct, "project", "immich", "state", "running", "restart_policy", "always")
 				mk("node_docker_container_healthy", un, "name", ct, "project", "immich")
-				mk("node_docker_container_info", un, "name", ct, "project", "immich", "image", img)
+				mk("node_docker_container_info", un, "name", ct, "project", "immich", "image", img, "image_id", "sha256:ancien")
 				mk("node_docker_container_started_timestamp_seconds", func(int) float64 { return float64(now.Add(-time.Duration(j+1) * 31 * time.Hour).Unix()) }, "name", ct, "project", "immich")
 				mk("node_docker_container_memory_limit_bytes", func(int) float64 { return 3 << 30 }, "name", ct, "project", "immich")
 				mk("node_docker_container_cpu_seconds_total", func(k int) float64 { return float64(k)*30*part + 3*math.Sin(float64(k)/20) + 3 }, "name", ct, "project", "immich")
@@ -796,6 +796,22 @@ func TestDemoInterface(t *testing.T) {
 	// Conteneurs risqués, ports ouverts, connexions (SPEC § 350 et 351).
 	risque := func(inst, nom, risk, detail string) {
 		ajout(inst, "node_docker_container_risk", "name", nom, "project", "", "risk", risk, "detail", detail)
+	}
+	// Clés SSH, Windows, âge des points (SPEC § 396 à 399).
+	emp := func(x string) string { return "SHA256:" + strings.Repeat(x, 43)[:43] }
+	for _, x := range [][5]string{{"vps-web", "root", "ed25519", "256", "k3Jd"}, {"vm-docker", "bob", "ed25519", "256", "k3Jd"}, {"pve1", "root", "ed25519", "256", "k3Jd"},
+		{"vps-web", "admin", "rsa", "4096", "Zq8t"}, {"pve1", "root", "rsa", "1024", "p0Lm"}, {"vm-docker", "sauvegarde", "ecdsa", "256", "W7xa"}} {
+		ajout(x[0], "mirador_cle_ssh_info", "compte", x[1], "genre", x[2], "taille", x[3], "empreinte", emp(x[4]))
+	}
+	ajout("srv-test", "mirador_windows_antivirus_signatures_timestamp_seconds")
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.noms_cles', ?, ?, 'admin')`, `{"`+emp("k3Jd")+`":"portable de Léa"}`, now.Unix())
+	for i, x := range [][5]string{{"vps-web", "faille|openssl", "erreur", "Failles déjà exploitées, correction disponible", "openssl"}, {"pve1", "ssh-root|", "erreur", "SSH : root par mot de passe", ""}, {"vm-docker", "redemarrer", "attention", "Machines à redémarrer", ""}, {"", "tls|Nextcloud", "attention", "Sites qui acceptent un HTTPS trop ancien", "Nextcloud"}} {
+		_, _ = s.db.Exec(`INSERT INTO cyber_points(machine, cle, gravite, titre, objet, texte, premiere, derniere, regle_le, au_moins, accepte) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, 0, 0)`,
+			x[0], x[1]+"-regle", x[2], x[3], x[4], now.AddDate(0, 0, -20).Unix(), now.AddDate(0, 0, -i-1).Unix(), now.AddDate(0, 0, -i-1).Unix())
+	}
+	for i, x := range [][2]string{{"vps-web", "faille|openssl"}, {"pve1", "faille|sudo"}, {"vps-web", "ssh-root|"}, {"vps-web", "sudo|debian"}, {"pve1", "sudo|debian"}, {"vm-docker", "ct|portainer"}, {"pve1", "cle-faible|root|" + emp("p0Lm")}} {
+		_, _ = s.db.Exec(`INSERT INTO cyber_points(machine, cle, gravite, titre, objet, texte, premiere, derniere, regle_le, au_moins, accepte) VALUES (?, ?, 'attention', '', '', '', ?, ?, 0, ?, 0)`,
+			x[0], x[1], now.AddDate(0, 0, -3*i-2).Unix(), now.Unix(), i%3 == 2)
 	}
 	// SPEC § 366 à 370.
 	ajout("vps-web", "mirador_taches_systeme_lues")

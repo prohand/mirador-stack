@@ -40,6 +40,7 @@ import (
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/habitudes"
+	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/logalertes"
@@ -56,6 +57,7 @@ import (
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
 	"mirador-stack/internal/server/trafic"
+	"mirador-stack/internal/server/transparence"
 	"mirador-stack/internal/server/web"
 	essais "mirador-stack/internal/sondes"
 	"mirador-stack/internal/version"
@@ -99,6 +101,8 @@ type Serveur struct {
 	evenements   *cyber.Evenements
 	logAlertes   *logalertes.Suivi
 	malveillants *malveillants.Liste
+	certificats  *transparence.Suivi  // certificats publics (SPEC § 395)
+	images       *imagesdocker.Suivi  // images Docker plus récentes (SPEC § 400)
 	ports        *portsinternet.Suivi // SPEC § 367
 	dns          *dnspublic.Suivi     // SPEC § 372 et 373
 	mail         *messagerie.Parc     // SPEC § 375 et 379
@@ -295,6 +299,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	if err := s.rapports.Ouvrir(ctx); err != nil {
 		return echec(fmt.Errorf("rapports DMARC : %w", err))
 	}
+	s.certificats = &transparence.Suivi{DB: s.db, Client: cve.ClientHTTP(), Journal: journal.With("composant", "certificats-publics"), Domaines: s.domainesPrincipaux}
 	s.malveillants = &malveillants.Liste{Dossier: cfg.Donnees, Client: cve.ClientHTTP(), Journal: journal.With("composant", "malveillants")}
 	s.flux.Sortie = s.apresSortie
 	if s.flux.SSH, err = fluxbloques.NouveauxEchecsSSH(ctx, s.dbFlux[0], journal.With("composant", "flux", "base", "ssh")); err != nil {
@@ -363,7 +368,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// § 248.7) : rien n'est demandé dehors tant que le réglage est décoché.
 	suiviCVE := &cve.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "cve"))},
 		Journal: journal.With("composant", "cve")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Messagerie: s.mail, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	s.images = &imagesdocker.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "images-docker"))},
+		Client: cve.ClientHTTP(), Journal: journal.With("composant", "images-docker")}
+	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Messagerie: s.mail, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
@@ -404,7 +411,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				Journal: journal.With("composant", "ipam"), Signaler: s.postier.Signaler, Langue: s.postier.Langue}).Boucle,
 			// Expiration des noms de domaine (demande du 27/11).
 			(&domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
-				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }}).Boucle,
+				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }, Autres: s.domainesPrincipaux}).Boucle,
+			func(ctx context.Context) { s.certificats.Boucle(ctx, s.console.CertificatsActifs) },
+			func(ctx context.Context) { s.images.Boucle(ctx, s.console.ImagesActives) },
 			// Paquets en attente : « En attente depuis » (SPEC § 233).
 			(&paquets.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets"))},
 				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,

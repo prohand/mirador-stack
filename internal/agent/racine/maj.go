@@ -33,11 +33,12 @@ import (
 //	8 : datastores PBS, dernière sauvegarde par groupe (SPEC § 198) ;
 //	9 : invités de libvirt, Incus / LXD et nspawn (SPEC § 214.10) ;
 //	10 : adresses MAC des invités Proxmox (schéma physique, SPEC § 241) ;
-//	11 : fichiers sensibles, réglages de sshd (SPEC § 346).
-const FormatAssistant = 11
+//	11 : fichiers sensibles, réglages de sshd (SPEC § 346) ;
+//	12 : clés SSH autorisées, par leur empreinte (SPEC § 398).
+const FormatAssistant = 12
 
-// FormatRequis : numéro dont l'agent a besoin. Le format 11
-// est facultatif ; les formats 3 à 8 et 10 n'apportent rien hors Proxmox, le 9 rien sans libvirt, Incus, LXD ni
+// FormatRequis : numéro dont l'agent a besoin. Les formats 11
+// et 12 sont facultatifs ; les formats 3 à 8 et 10 n'apportent rien hors Proxmox, le 9 rien sans libvirt, Incus, LXD ni
 // nspawn : pas d'alerte « assistant trop ancien » pour rien.
 func FormatRequis(proxmox, hyperviseurs bool) int {
 	switch {

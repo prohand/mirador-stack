@@ -56,6 +56,14 @@ func (f *fauxDNS) LookupMX(_ context.Context, n string) (out []*net.MX, err erro
 	return out, err
 }
 
+func (f *fauxDNS) LookupNS(_ context.Context, n string) (out []*net.NS, err error) {
+	l, err := f.lire("ns:" + n)
+	for _, x := range l {
+		out = append(out, &net.NS{Host: x})
+	}
+	return out, err
+}
+
 func TestListesNoires(t *testing.T) {
 	f := &fauxDNS{noms: map[string][]string{}}
 	for _, l := range ListesNoires { // en service

@@ -52,6 +52,8 @@ var entreesMenu = []entreeMenu{
 	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes", Option: "sauvegardes"},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
+	// Domaines (SPEC § 393) : expiration, DNS, mails, certificats.
+	{Cle: "domaines", Href: "/domains", Icone: "cadenas", Libelle: "Domaines", Sous: true},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
 	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},

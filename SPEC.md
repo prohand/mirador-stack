@@ -23664,3 +23664,100 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   vérifier, essayer une sonde) et leur délai sont en mémoire et communs à tous. Chaque test repart d'une mémoire vide.
 - **Pour l'utilisateur** : rien d'autre ne change. `OublierDemandes` ne sert qu'aux tests, le serveur ne l'appelle pas.
 - **Coût** : aucun. **Menaces** : aucune nouvelle. **Tests** : `TestOngletsTraduits`.
+
+## 393. Page « Domaines » (demande du 26/12) **[À valider]**
+
+- **Demande** : « Domaines n'est pas forcément accessible ». Les informations étaient dans trois pages.
+- **Changement** : menu › Domaines, sous Sondes, et Ctrl+K. Une ligne par nom : expiration, certificat, serveurs DNS, mails.
+  Dessous : changements du DNS sur 30 jours, détail SPF / DKIM / DMARC, certificats publics, chiffrement à l'arrivée, liste
+  des domaines à surveiller (administrateurs).
+- **Anciens endroits** : Certificats, « Vu d'Internet » et Messagerie renvoient vers cette page.
+- **Coût** : lecture de ce qui est déjà en base ; rien n'est demandé dehors à l'ouverture.
+- **Menaces** : lisible par un compte « lecture » (ce sont des données publiques du DNS) ; réglage réservé aux administrateurs.
+- **Tests** : `TestPageDomaines`, `TestPageDomainesDNS`, `TestCyberMails`, `TestInternetSaisieGardee`.
+
+## 394. Vol de domaine : serveurs DNS changés (demande du 26/12) **[À valider]**
+
+- **Changement** : les serveurs DNS (NS) de chaque domaine sont lus une fois par jour. S'ils changent : alerte **critique**
+  `DomaineServeursDNS` pendant 24 h, et point grave dans Cybersécurité.
+- **Remis comme avant** : le point disparaît. « C'est voulu » l'accepte pour ces serveurs-là seulement.
+- **Première lecture** : apprise en silence. Une réponse muette du DNS n'est jamais un changement.
+- **Coût** : une question DNS de plus par domaine et par jour.
+- **Menaces** : un résolveur menteur peut créer une fausse alerte, pas en cacher une durablement.
+- **Tests** : `TestServeursDNSChanges`, `TestPageDomainesDNS`.
+
+## 395. Certificats créés sans vous (demande du 26/12) **[À valider]**
+
+- **Changement** : lecture une fois par jour des journaux publics des certificats. Autorité jamais vue pour ce domaine : point
+  à traiter et alerte `CertificatInconnu`. Nom jamais vu, autorité habituelle : pour information.
+- **Décoché par défaut** (Réglages › Fonctions) : le nom des domaines part chez `api.certspotter.com`.
+- **Pourquoi Cert Spotter et pas crt.sh** : crt.sh ne répondait pas pendant les essais (erreur 502).
+- **Première lecture** : apprend l'existant sans alerter. 8 demandes par heure au plus ; limite atteinte : suite une heure après.
+- **Éteint** : tout ce qui a été lu est effacé.
+- **Limite** : un certificat de la même autorité, pour un nom déjà connu, n'est pas vu comme anormal.
+- **Coût** : quelques Ko en base par domaine ; rien quand c'est éteint.
+- **Menaces** : réponse bornée en taille, jamais exécutée, affichée échappée ; HTTPS seulement.
+- **Tests** : `TestTransparence`, `TestTransparenceLimite`.
+
+## 396. Âge des points et points réglés (demande du 26/12) **[À valider]**
+
+- **Changement** : chaque point dit « depuis 12 j ». « Depuis plus de… » s'il était là au premier relevé. Carte « Réglés
+  depuis 30 jours » et sa tuile.
+- **Réglé** : pas vu depuis 1 h 30. Jamais si une lecture a raté, si la machine est muette, si le serveur vient de démarrer ou
+  si la fonction est éteinte. Revenu avant 24 h : le même point, son âge continue.
+- **Accepté** (« C'est voulu ») : suivi, jamais compté comme réglé. **Alertes** : elles ont déjà leur historique.
+- **Table** `cyber_points` (migration 0079) : gardée 30 jours après le règlement.
+- **Coût** : un passage toutes les 10 min ; un point inchangé n'est récrit que toutes les 30 min.
+- **Menaces** : aucune nouvelle ; textes déjà affichés, coupés à 200 caractères.
+- **Tests** : `TestAgeDesPoints`, `TestPointAccepteOublie`, `TestCleDeSuivi`.
+
+## 397. Sauvegardes dans « À traiter » (demande du 26/12) **[À valider]**
+
+- **Changement** : machines sans sauvegarde, sauvegardes en échec ou en retard, et (pour information) une seule copie.
+- **Même calcul** que la page Sauvegardes, exclusions comprises. Aucune sauvegarde connue nulle part : un seul point.
+- **Coût** : calcul gardé 10 minutes. **Menaces** : aucune nouvelle. **Tests** : `TestSauvegardesCyber`.
+
+## 398. Clés SSH : qui ouvre quoi (demande du 26/12) **[À valider]**
+
+- **Changement** : onglet Accès, une ligne par clé, les machines et comptes qu'elle ouvre, son type. On peut lui donner un nom.
+  Clé DSA, ou RSA de moins de 2048 bits : point à traiter.
+- **Agent** : l'assistant root lit `authorized_keys` de chaque compte (200 clés au plus par machine). Mesure
+  `mirador_cle_ssh_info{compte,genre,taille,empreinte}`. Réglage existant pour l'éteindre : `MIRADOR_SECURITE=non`.
+- **Coût** : agent, 0,24 ms toutes les 15 min pour 100 clés ; une série par clé et par compte.
+- **Menaces** : seule l'empreinte part, jamais la clé, son commentaire (souvent un nom) ni ses options. L'empreinte est
+  publique et ne permet pas de se connecter. Fichiers tordus : essais au hasard (`FuzzCleAutorisee`).
+- **Limites** : `AuthorizedKeysCommand`, un autre `AuthorizedKeysFile` et les certificats SSH ne sont pas lus.
+- **Tests** : `TestClesAutorisees`, `TestSourcesCyber`.
+
+## 399. Windows : antivirus et disque (demande du 26/12) **[À valider]**
+
+- **Changement** : antivirus arrêté, signatures de plus d'une semaine, disque du système pas chiffré (pour information).
+- **Agent** : Centre de sécurité de Windows (toutes marques), sinon le service Defender ; registre pour les signatures et
+  BitLocker. Lecture seule, sans droits d'administrateur, rien n'est lancé.
+- **Limites** : seul le disque du système est lu ; sur Windows Server, un autre antivirus que Defender n'est pas reconnu.
+  **Pas essayé sur un vrai Windows** : compilé et testé avec des valeurs d'exemple.
+- **Coût** : trois séries par machine, au rythme lent. **Menaces** : aucune nouvelle.
+- **Tests** : `TestSourcesCyber`, tests de `protection_commun_test.go`.
+
+## 400. Images Docker plus récentes (demande du 26/12) **[À valider]**
+
+- **Changement** : mirador demande au registre si l'étiquette utilisée (ex. `postgres:16`) a un contenu plus récent. Montré dans
+  Conteneurs et, pour information, dans Cybersécurité. Rien n'est téléchargé ni installé.
+- **Décoché par défaut** : chaque registre voit le nom des images et l'adresse du serveur.
+- **Agent** : étiquette `image_id` ajoutée à `node_docker_container_info`.
+- **Rythme** : une fois par jour et par image, 4 images par minute au plus ; 7 jours pour une image privée ou absente.
+- **Limites** : registres privés, images construites chez vous et images fixées par `@sha256` pas comparés.
+- **Coût** : quelques Ko par image et par jour sur le réseau, moins d'1 Ko par image en base (estimé).
+- **Menaces** : le nom de l'image vient d'un agent, donc une adresse interne pourrait être visée. Le client refuse les adresses
+  privées, n'envoie aucun mot de passe et borne les réponses.
+- **Tests** : `TestDecouper`, `TestImages`, `TestJetonRefuse`, `TestSourcesCyber`.
+
+## 401. Page Cybersécurité mieux rangée (demande du 26/12) **[À valider]**
+
+- **Avant** : sept onglets, une longue liste sans filtre, les mêmes changements à deux endroits, les mails dans « Vu d'Internet ».
+- **« À traiter »** : « À traiter d'abord » (ouvert), « Ensuite » (replié, avec le nom des machines), « Pour information »
+  (replié). Filtre par sujet ; bouton « Par gravité / Par machine ».
+- **Onglets, six** : À traiter, Machines, Accès, Attaques, Vu d'Internet, Chronologie. « Changements » devient un filtre de la
+  chronologie ; l'ancienne adresse marche toujours.
+- **Coût** : aucune lecture en plus pour le rangement. **Menaces** : filtres inconnus ignorés ; page réservée aux administrateurs.
+- **Tests** : `TestRangementCyber`, `TestChronoQuoi`, `TestPageCyberSuite`, `TestLot8ChronologieMachine`.

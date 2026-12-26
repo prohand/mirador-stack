@@ -490,6 +490,20 @@ func ReglesMirador() []Regle {
 			Description: "Souvent le signe d'une machine piratée qui envoie du spam ; vos mails risquent d'être refusés. " +
 				"Quelle liste, et où demander le retrait : page Cybersécurité, onglet Vu d'Internet. Trouver la cause avant de demander.",
 			Note: "SPEC § 372"}),
+		m(Regle{Nom: "DomaineServeursDNS", Groupe: "securite",
+			Expr:    `max by (domaine) (mirador_domaine_ns_change) > 0`,
+			Gravite: Critique,
+			Resume:  "Les serveurs DNS de {{ $labels.domaine }} ont changé",
+			Description: "Qui tient les serveurs DNS tient le domaine : site, mails, certificats. Avant et maintenant : page Domaines. " +
+				"Si ce n'est pas vous : se connecter tout de suite chez le bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe et activer la double authentification.",
+			Note: "SPEC § 394 ; reste affichée 24 h"}),
+		m(Regle{Nom: "CertificatInconnu", Groupe: "securite",
+			Expr:    `max by (domaine, autorite) (mirador_certificat_inconnu) > 0`,
+			Gravite: Avertissement,
+			Resume:  "Certificat créé pour {{ $labels.domaine }} par {{ $labels.autorite }}, jamais vue pour ce domaine",
+			Description: "Lu dans les journaux publics des certificats. Souvent un hébergeur ou un CDN qu'on vient d'ajouter. " +
+				"Sinon, quelqu'un a pu se faire passer pour votre domaine : vérifier le DNS, puis demander à l'autorité d'annuler le certificat. Détail : page Domaines.",
+			Note: "SPEC § 395 ; reste affichée 24 h, rien tant que la fonction est éteinte"}),
 		// Messagerie (SPEC § 375 à 381) : séries absentes tant que rien n'est
 		// réglé.
 		m(Regle{Nom: "MailEnvoiInhabituel", Groupe: "securite",

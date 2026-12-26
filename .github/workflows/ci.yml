@@ -651,6 +651,7 @@ jobs:
               ./internal/agent/config:FuzzLire
               ./internal/agent/collect:FuzzLecturesProc
               ./internal/agent/racine:FuzzAnalyses
+              ./internal/agent/racine:FuzzCleAutorisee
               ./internal/agent/journal:FuzzAnalyser
               ./internal/agent/logs:FuzzMasquerEtJSON
               ./internal/agent/dockerlogs:FuzzMultiplexe

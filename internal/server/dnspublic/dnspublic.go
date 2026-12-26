@@ -3,7 +3,9 @@
 // Package dnspublic lit une fois par jour, dans le DNS public :
 //   - si une de vos adresses publiques est sur une liste noire (SPEC § 372) ;
 //   - si vos domaines sont protégés contre les faux mails : SPF, DKIM et
-//     DMARC (§ 373), et si leur livraison l'est (§ 378).
+//     DMARC (§ 373), et si leur livraison l'est (§ 378) ;
+//   - quels serveurs DNS répondent pour eux : s'ils changent sans vous, le
+//     domaine est peut-être volé (§ 394).
 //
 // Seules les adresses et les domaines écrits par un administrateur (ou
 // déclarés sur son serveur de messagerie) sont demandés. Lecture seule.
@@ -52,6 +54,7 @@ type Resolveur interface {
 	LookupHost(ctx context.Context, nom string) ([]string, error)
 	LookupTXT(ctx context.Context, nom string) ([]string, error)
 	LookupMX(ctx context.Context, nom string) ([]*net.MX, error)
+	LookupNS(ctx context.Context, nom string) ([]*net.NS, error)
 }
 
 // Cle : clé DKIM connue par ailleurs (serveur de messagerie).
@@ -69,7 +72,7 @@ type Resultats struct {
 	Edition int `json:"edition,omitempty"`
 }
 
-const edition = 2
+const edition = 3
 
 // Suivi : la boucle.
 type Suivi struct {

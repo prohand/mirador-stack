@@ -63,6 +63,7 @@ type ligneConteneur struct {
 	Etincelle      string // points de la petite courbe (processeur 24 h)
 	ImageChangee   string // « image changée il y a 2 j (v3.0 → v3.1) »
 	Application    string
+	ImageAncienne  bool   // une version plus récente est publiée (SPEC § 400)
 	ProblemeDepuis string // « il y a 3 h » (alerte en cours)
 	DepuisTexte    string // « il y a 3 j » (démarré), dans la langue de la page
 }
@@ -511,6 +512,10 @@ func (c *Console) completerConteneurs(ctx context.Context, lg i18n.Langue, ls []
 	}
 	images := c.imagesChangees(ctx, lg, machines, t)
 	apps := c.appsConteneurs(ctx)
+	anciennes := map[string]bool{}
+	for _, x := range c.imagesAnciennes(ctx, t) {
+		anciennes[x.Machine+"\x00"+x.Nom] = true
+	}
 	depuisPb := c.problemesDepuis()
 	for i := range ls {
 		l := &ls[i]
@@ -518,7 +523,7 @@ func (c *Console) completerConteneurs(ctx context.Context, lg i18n.Langue, ls []
 		if l.EnMarche {
 			l.Etincelle = etinc[cle]
 		}
-		l.ImageChangee = images[cle]
+		l.ImageChangee, l.ImageAncienne = images[cle], anciennes[cle]
 		l.Application = apps[l.Machine+"/"+l.Nom]
 		if d, ok := depuisPb[cle]; ok && l.Probleme {
 			l.ProblemeDepuis = i18n.Valeur(lg, "il y a "+dureeLisible(t.Sub(d)))

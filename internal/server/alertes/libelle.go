@@ -37,6 +37,8 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"MailPicEnvoi":                         "Envois de mails inhabituels",
 	"MailMotDePasseVole":                   "Boîte mail peut-être piratée",
 	"MailDNSChange":                        "DNS d'un domaine changé",
+	"DomaineServeursDNS":                   "Serveurs DNS d'un domaine changés",
+	"CertificatInconnu":                    "Certificat inconnu pour un domaine",
 	"MailDMARCEchec":                       "Mails recalés par DMARC",
 	"MailFileAttente":                      "Mails en attente",
 	"MailBoitePleine":                      "Boîte mail presque pleine",

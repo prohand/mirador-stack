@@ -299,3 +299,29 @@ func TestReglesFaibles(t *testing.T) {
 		}
 	}
 }
+
+// SPEC § 394 : les serveurs DNS changent, c'est noté une fois ; ni l'ordre, ni
+// une panne, ni une réponse vide ne comptent.
+func TestServeursDNSChanges(t *testing.T) {
+	const d = "www.example.org" // les serveurs sont ceux du domaine principal
+	f := &fauxDNS{noms: map[string][]string{"ns:example.org": {"NS2.exemple.net.", "ns1.exemple.net."}}}
+	s := &Suivi{DNS: f}
+	t0 := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	r := s.domaine(t.Context(), d, Cle{}, Domaine{}, t0)
+	if r.ServeursDNS() != "ns1.exemple.net, ns2.exemple.net" || len(r.Changements) != 0 {
+		t.Fatalf("premier relevé : %+v", r)
+	}
+	for i, l := range [][]string{{"ns1.exemple.net.", "ns2.exemple.net."}, {"panne"}, nil} {
+		f.noms["ns:example.org"] = l
+		if r = s.domaine(t.Context(), d, Cle{}, r, t0); len(r.Changements) != 0 || r.ServeursDNS() == "" {
+			t.Fatalf("cas %d : %+v", i, r)
+		}
+	}
+	f.noms["ns:example.org"] = []string{"ns1.voleur.example."}
+	for range 2 {
+		r = s.domaine(t.Context(), d, Cle{}, r, t0)
+	}
+	if len(r.Changements) != 1 || r.Changements[0].Quoi != "NS" || r.Changements[0].Avant != "ns1.exemple.net, ns2.exemple.net" || r.Changements[0].Apres != "ns1.voleur.example" {
+		t.Fatalf("changement : %+v", r.Changements)
+	}
+}

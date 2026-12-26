@@ -203,7 +203,7 @@ func TestPageCyberSuite(t *testing.T) {
 	for _, o := range ongletsCyber {
 		_, x, _ := b.get(c, "/cybersecurity?vue="+o.Cle)
 		// La pastille « À traiter » reste la même dans tous les onglets.
-		if !strings.Contains(x, `title="Points à traiter">3</span>`) || strings.Count(x, `class="actif" aria-current="page">`+o.Nom) != 1 {
+		if !strings.Contains(x, `title="Points à traiter">4</span>`) || strings.Count(x, `class="actif" aria-current="page">`+o.Nom) != 1 {
 			t.Errorf("onglet %q : pastille ou onglet ouvert", o.Nom)
 		}
 		corps += x

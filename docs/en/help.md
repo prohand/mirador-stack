@@ -193,10 +193,28 @@ this page.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
   server silent.
 
+## Domains
+
+- **Page**: menu › Domains (under Probes). One line per name: expiry, certificate, DNS servers, email.
+- **Where the names come from**: probes, mail servers, and the list at the bottom of the page.
+- **DNS servers changed**: critical alert. If it was not you, the domain may have been stolen: sign in to the registrar,
+  put the right servers back, change the password, turn on two-factor authentication.
+- **Certificates issued for your domains**: Settings › Features (off). Reads the public logs through
+  `api.certspotter.com`, which receives your domain names. Warns if an authority never seen before issues one.
+  Not reported: a certificate from your usual authority for a name already known.
+
 ## Cybersecurity
 
-- **Page**: menu › Cybersecurity (administrators), in seven tabs. "To handle": most serious
-  first, with what to do.
+- **Page**: menu › Cybersecurity (administrators), in six tabs. "To handle": most serious
+  first, with what to do; filter by topic, or arranged by machine.
+- **Age**: "for 12 d" on each item. "For more than…": already there when mirador started counting.
+- **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
+- **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
+  helper must be up to date.
+- **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.
+- **Windows**: antivirus off or out of date, disk not encrypted.
+- **Docker images**: Settings › Features › "Newer Docker images" (off). Once a day mirador asks the registry whether the
+  tag has newer content. Not compared: images from a private registry, built by you, or pinned with `@sha256`.
 - **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
   "This is intended everywhere": the same item on all machines.
 - **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
@@ -209,7 +227,7 @@ this page.
   `sudo usermod -L -e 1 ACCOUNT`; to undo: `sudo usermod -U -e "" ACCOUNT`.
 - **Blacklists**: your public addresses are looked up once a day in six email lists. A list "that does
   not answer": the server's DNS is public or shared, a local one is needed.
-- **Fake emails (SPF, DKIM, DMARC)**: enter your domains in "Seen from the Internet".
+- **Fake emails (SPF, DKIM, DMARC)**: [Domains](#domains) page.
 - **HSTS**: add `Strict-Transport-Security: max-age=31536000` once the whole site uses HTTPS.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
   `sudo`). The journal must be sent to mirador.

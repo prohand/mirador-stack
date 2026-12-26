@@ -28,7 +28,7 @@ func valeurs(b *metrics.Batch) map[string][]map[string]string {
 }
 
 func TestCollecteursWindowsReels(t *testing.T) {
-	cs := []Collecteur{NewCPUWindows(), NewMemoireWindows(), NewVolumesWindows(), NewReseauWindows(), NewUname(), NewServicesWindows()}
+	cs := []Collecteur{NewCPUWindows(), NewMemoireWindows(), NewVolumesWindows(), NewReseauWindows(), NewUname(), NewServicesWindows(), NewProtectionWindows()}
 	b := metrics.NewBatch(4096, nil)
 	for _, c := range cs {
 		// Deux passages : le second utilise les caches (services, volumes).
@@ -64,12 +64,18 @@ func TestCollecteursWindowsReels(t *testing.T) {
 	if !eventlog || len(v["windows_service_running"]) < 40 {
 		t.Errorf("services : %d, EventLog vu %v", len(v["windows_service_running"]), eventlog)
 	}
+	// Antivirus et disque chiffré : un Windows Server répond aussi (Defender).
+	t.Logf("antivirus %v, signatures %v, disque chiffré %v", v["mirador_windows_antivirus_ok"],
+		v["mirador_windows_antivirus_signatures_timestamp_seconds"], v["mirador_windows_disque_chiffre"])
+	if len(v["mirador_windows_antivirus_ok"]) == 0 {
+		t.Error("état de l'antivirus absent")
+	}
 	t.Logf("%d séries (2 passages), uname %v", b.Len(), v["node_uname_info"])
 }
 
 // BenchmarkCollecteursWindows : coût d'un passage complet (mesure de la CI).
 func BenchmarkCollecteursWindows(b *testing.B) {
-	cs := []Collecteur{NewCPUWindows(), NewMemoireWindows(), NewVolumesWindows(), NewReseauWindows(), NewUname(), NewServicesWindows()}
+	cs := []Collecteur{NewCPUWindows(), NewMemoireWindows(), NewVolumesWindows(), NewReseauWindows(), NewUname(), NewServicesWindows(), NewProtectionWindows()}
 	lot := metrics.NewBatch(4096, nil)
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {

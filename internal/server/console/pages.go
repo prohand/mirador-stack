@@ -47,6 +47,8 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines", c.limite(c.pageMachines))
 	m.HandleFunc("GET /containers", c.lecture(c.pageConteneurs))
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
+	m.HandleFunc("GET /domains", c.lecture(c.pageDomaines)) // Domaines (SPEC § 393)
+	m.HandleFunc("POST /domains", c.admin(c.postDomaines))
 	m.HandleFunc("GET /cybersecurity", c.admin(c.pageCyber)) // Cybersécurité (SPEC § 348)
 	m.HandleFunc("POST /cybersecurity", c.admin(c.postCyber))
 	m.HandleFunc("GET /mail", c.admin(c.pageMail)) // Messagerie (SPEC § 375 et 379)
@@ -2373,7 +2375,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Silences et maintenances", "Page", "/mute"}, {"Envois", "Page", "/deliveries"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/blocked-flows"},
 		{"Bande passante", "Page", "/bandwidth"},
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
-		{"Sondes", "Page", "/probes"}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
+		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
 		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Messagerie", "Page", cheminMail}, {"Santé de mirador", "Page", "/mirador-health"},
 	}

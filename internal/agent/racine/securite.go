@@ -44,6 +44,8 @@ type Securite struct {
 	SudoSansMdp []SudoSansMdp `json:"sudo_sans_mdp,omitempty"`
 	// ComptesAdmin : comptes qui peuvent devenir root (SPEC § 371).
 	ComptesAdmin []CompteAdmin `json:"comptes_admin,omitempty"`
+	// ClesSSH : clés autorisées, par leur empreinte (SPEC § 398).
+	ClesSSH []CleSSH `json:"cles_ssh,omitempty"`
 }
 
 const (
@@ -89,6 +91,7 @@ func lireSecurite(racine string) *Securite {
 	s.Taches, s.TachesLues = tachesLancees(racine), true
 	s.SudoSansMdp = sudoSansMdp(racine)
 	s.ComptesAdmin = comptesAdmin(racine, s.SudoSansMdp)
+	s.ClesSSH = clesAutorisees(racine)
 	return s
 }
 

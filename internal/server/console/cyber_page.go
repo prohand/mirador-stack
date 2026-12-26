@@ -30,6 +30,7 @@ import (
 // groupeCyber : un genre de point, avec les machines concernées.
 type groupeCyber struct {
 	Gravite string // erreur, attention, info
+	Sujet   string // voir sujetsCyber
 	Titre   string // en français, traduits à l'affichage
 	Aide    string
 	Lignes  []ligneCyber
@@ -51,6 +52,12 @@ type ligneCyber struct {
 	// entiere : clé jamais raccourcie, pour retrouver un point accepté avant
 	// un renommage de la machine (flotte.PointAccepte.Avant).
 	entiere string
+	// Suivi : clé de l'âge quand le point ne s'accepte pas ; Depuis : début
+	// connu ; Age : « depuis 12 j », déjà traduit (SPEC § 396).
+	Suivi  string
+	Depuis time.Time
+	Age    string
+	alerte bool
 }
 
 // partoutCyber : un conteneur à accepter en un clic pour toutes les machines.
@@ -106,10 +113,11 @@ type donneesCyber struct {
 	Reste       int // machines pas montrées
 	CourbeSSH   courbeCyber
 	CourbeFlux  courbeCyber
-	Changements []ligneChangement
 	NbChange    int
-	Ports       []ligneChangement
-	NbPorts     int
+	Rangement   rangementCyber
+	Regles      []pointSuivi // réglés depuis 30 jours
+	NbRegles    int
+	Cles        vueCles
 	Adresses    []adresseCyber
 	Connexions  []connexionCyber
 	Refus       []compteLieu
@@ -117,8 +125,8 @@ type donneesCyber struct {
 	ListeActive bool // liste de blocage activée
 	Chrono      donneesChrono
 	Internet    vueInternet
-	Mails       vueMails
-	Incomplet   bool // une lecture a échoué : la page le dit
+	Mails       vueMails // listes noires du mail
+	Incomplet   bool     // une lecture a échoué : la page le dit
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -127,7 +135,13 @@ type PointsCyber struct {
 	Acceptes []pointAccepte
 	NbPoints int // hors « info »
 	Graves   int
-	Ouverts  string // gravité des groupes dépliés : la plus haute présente
+	masques  []pointMasque
+}
+
+// pointMasque : point accepté, encore présent.
+type pointMasque struct {
+	groupe groupeCyber
+	ligne  ligneCyber
 }
 
 // Points acceptés (« C'est voulu ») : réglage « cyber.acceptes ».
@@ -209,15 +223,20 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	d.Acceptes = c.lireCyberAcceptes(ctx)
 	accepte := clesAcceptees(d.Acceptes)
 	anciens := c.anciensNoms()
-	ajouter := func(gs ...groupeCyber) {
+	ajouter := func(sujet string, gs ...groupeCyber) {
 		for _, g := range gs {
+			g.Sujet = sujet
 			g.Lignes = slices.DeleteFunc(g.Lignes, func(l ligneCyber) bool {
 				// Machine renommée : ses mesures à l'ancien nom restent lisibles
 				// une heure ou deux jours ; le nouveau nom dit la même chose.
 				if l.Machine != "" && anciens[l.Machine] != "" {
 					return true
 				}
-				return couvert(accepte, l.Cle) || couvert(accepte, l.ClePartout) || accepteAvant(d.Acceptes, l)
+				if couvert(accepte, l.Cle) || couvert(accepte, l.ClePartout) || accepteAvant(d.Acceptes, l) {
+					d.masques = append(d.masques, pointMasque{groupeCyber{Gravite: g.Gravite, Titre: g.Titre}, l})
+					return true
+				}
+				return false
 			})
 			if len(g.Lignes) == 0 {
 				continue
@@ -235,29 +254,35 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 			}
 		}
 	}
-	ajouter(c.alertesCyber(ctx)...)
-	ajouter(c.faillesCyber(ctx, t))
-	ajouter(c.reglagesCyber(ctx, t)...)
+	ajouter("alertes", c.alertesCyber(ctx)...)
+	ajouter("majs", c.faillesCyber(ctx, t))
+	acces, ports := c.reglagesCyber(ctx, t)
+	ajouter("acces", acces...)
+	ajouter("acces", c.clesSSHCyber(ctx, t))
+	ajouter("reseau", ports)
 	droits, bases, ouverts := c.conteneursCyber(ctx, t)
-	ajouter(droits, bases, ouverts)
-	ajouter(c.portsInternetCyber(ctx)...)
-	ajouter(c.sudoCyber(ctx, t)...)
-	ajouter(c.supportCyber(ctx, t)...)
-	ajouter(c.redemarrageCyber(ctx, t), c.tlsCyber(ctx, t), c.listesNoiresCyber(ctx))
-	ajouter(c.volsCyber(ctx, t))
-	ajouter(c.domainesMailCyber(ctx)...)
-	ajouter(c.comptesOubliesCyber(ctx, t), c.hstsCyber(ctx, t))
-	ajouter(c.inactifsCyber(ctx))
+	ajouter("conteneurs", droits, bases, ouverts)
+	ajouter("reseau", c.portsInternetCyber(ctx)...)
+	ajouter("domaines", c.domainesCyber(ctx, t)...)
+	ajouter("acces", c.sudoCyber(ctx, t)...)
+	ajouter("windows", c.windowsCyber(ctx, t)...)
+	ajouter("majs", c.supportCyber(ctx, t)...)
+	ajouter("majs", c.redemarrageCyber(ctx, t))
+	ajouter("reseau", c.tlsCyber(ctx, t))
+	ajouter("domaines", c.listesNoiresCyber(ctx), c.volsCyber(ctx, t))
+	ajouter("domaines", c.domainesMailCyber(ctx)...)
+	ajouter("sauvegardes", c.sauvegardesCyber(ctx, t)...)
+	ajouter("acces", c.comptesOubliesCyber(ctx, t))
+	ajouter("reseau", c.hstsCyber(ctx, t))
+	ajouter("majs", c.imagesCyber(ctx, t))
+	ajouter("reglages", c.inactifsCyber(ctx))
 	slices.SortStableFunc(d.Groupes, func(a, b groupeCyber) int { return cmp.Compare(rangCyber(a.Gravite), rangCyber(b.Gravite)) })
-	if d.NbPoints > 0 {
-		d.Ouverts = d.Groupes[0].Gravite
-	}
 	return d
 }
 
 type ongletCyber struct{ Cle, Nom string }
 
-var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"adresses", "Adresses"}, {"connexions", "Connexions"}, {"internet", "Vu d'Internet"}, {"changements", "Changements"}, {"chronologie", "Chronologie"}}
+var ongletsCyber = []ongletCyber{{"", "À traiter"}, {"machines", "Machines"}, {"connexions", "Accès"}, {"adresses", "Attaques"}, {"internet", "Vu d'Internet"}, {"chronologie", "Chronologie"}}
 
 func (c *Console) pageCyber(q *req) {
 	// Une lecture ratée est dite dans la page : une partie vide faute de
@@ -266,6 +291,9 @@ func (c *Console) pageCyber(q *req) {
 	q.r = q.r.WithContext(ctx)
 	t := q.t
 	d := donneesCyber{Vue: q.r.URL.Query().Get("vue"), Onglets: ongletsCyber}
+	if d.Vue == "changements" { // ancien onglet (avant le § 401) : un filtre
+		d.Vue = "chronologie"
+	}
 	if !slices.ContainsFunc(ongletsCyber, func(o ongletCyber) bool { return o.Cle == d.Vue }) {
 		d.Vue = ""
 	}
@@ -278,8 +306,13 @@ func (c *Console) pageCyber(q *req) {
 		for _, v := range c.parEtiquette(ctx, exprPaquetsSecurite, t, "instance") {
 			d.Majs += int(v)
 		}
-		_, d.NbChange = c.changementsCyber(ctx, filtreChangements{depuis: depuis, max: 1}, changements.Cyber...)
+		// Compté comme la chronologie filtrée où mène la tuile.
+		_, d.NbChange = c.changementsCyber(ctx, filtreChangements{depuis: depuis, portsOuverts: true, max: 1}, append(slices.Clone(changements.Cyber), changements.Port)...)
 		d.CourbeSSH, d.CourbeFlux = c.courbesCyber(ctx, t)
+		c.datesPoints(ctx, q.l, &d.PointsCyber, t)
+		d.Regles, d.NbRegles = c.pointsRegles(ctx, t)
+		sujet, parMachine := choixPoints(q.r.URL.Query())
+		d.Rangement = rangerPoints(q.l, d.PointsCyber, sujet, parMachine)
 	case "machines":
 		d.Machines = c.machinesCyber(ctx, t)
 		if n := len(d.Machines); n > maxMachinesCyber && q.r.URL.Query().Get("machines") != "toutes" {
@@ -289,7 +322,7 @@ func (c *Console) pageCyber(q *req) {
 		d.CourbeSSH, d.CourbeFlux = c.courbesCyber(ctx, t)
 		c.adressesCyber(q, &d)
 	case "connexions":
-		d.Connexions = c.connexionsCyber(ctx, t)
+		d.Connexions, d.Cles = c.connexionsCyber(ctx, t), c.vueClesSSH(ctx, t)
 		var err error
 		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
 			c.lectureRatee(ctx, "cybersécurité : connexions ratées", err)
@@ -298,9 +331,6 @@ func (c *Console) pageCyber(q *req) {
 		d.Internet, d.Mails = c.vueInternet(q), c.vueMails(ctx)
 	case "chronologie":
 		d.Chrono = c.chronoCyber(q)
-	case "changements":
-		d.Changements, d.NbChange = c.changementsCyber(ctx, filtreChangements{depuis: depuis, max: 30}, changements.Cyber...)
-		d.Ports, d.NbPorts = c.changementsCyber(ctx, filtreChangements{depuis: depuis, max: 30, portsOuverts: true}, changements.Port)
 	}
 	d.Incomplet = lectures.ratee.Load()
 	c.rendre(q, "cyber", "Cybersécurité", "cyber", d)
@@ -309,7 +339,7 @@ func (c *Console) pageCyber(q *req) {
 func rangCyber(g string) int { return slices.Index([]string{"erreur", "attention", "info"}, g) }
 
 // alertesCyber : alertes actives du groupe « securite », et pare-feu ouvert.
-// Failles exploitées et listes noires ont leur propre bloc.
+// Failles exploitées, listes noires et domaines ont leur propre bloc.
 func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 	if c.opt.Alertes == nil {
 		return nil
@@ -326,6 +356,7 @@ func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 	infos := groupeCyber{Gravite: "info", Titre: "Alertes de sécurité, pour information", Aide: aide}
 	for _, a := range c.opt.Alertes.EnCours() {
 		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" || a.Regle == "AdresseSurListeNoire" ||
+			a.Regle == "DomaineServeursDNS" || a.Regle == "CertificatInconnu" ||
 			(groupes[a.Regle] != "securite" && !strings.HasPrefix(a.Regle, "ParefeuInput")) {
 			continue
 		}
@@ -335,7 +366,7 @@ func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 				continue
 			}
 		}
-		l := ligneCyber{Machine: a.Etiquettes.Get("instance"), Texte: a.Resume, Lien: fmt.Sprintf("/alerts/%d", a.ID), Voir: "Voir l'alerte"}
+		l := ligneCyber{Machine: a.Etiquettes.Get("instance"), Texte: a.Resume, Lien: fmt.Sprintf("/alerts/%d", a.ID), Voir: "Voir l'alerte", Depuis: a.ActiveLe, alerte: true}
 		switch a.Gravite {
 		case alertes.Critique:
 			graves.Lignes = append(graves.Lignes, l)
@@ -363,14 +394,14 @@ func (c *Console) faillesCyber(ctx context.Context, _ time.Time) groupeCyber {
 			continue
 		}
 		place[k] = len(g.Lignes)
-		g.Lignes = append(g.Lignes, ligneCyber{Machine: x.Machine, Texte: x.Paquet + " : " + x.CVE, Rancon: x.Rancon,
+		g.Lignes = append(g.Lignes, ligneCyber{Machine: x.Machine, Texte: x.Paquet + " : " + x.CVE, Rancon: x.Rancon, Suivi: "faille|" + x.Paquet,
 			Lien: lienMachine(x.Machine) + "#maj", Voir: "Mises à jour"})
 	}
 	return g
 }
 
-// reglagesCyber : réglages risqués (SPEC § 347).
-func (c *Console) reglagesCyber(ctx context.Context, t time.Time) []groupeCyber {
+// reglagesCyber : réglages risqués (SPEC § 347) : accès, puis ports.
+func (c *Console) reglagesCyber(ctx context.Context, t time.Time) (acces []groupeCyber, bases groupeCyber) {
 	root := groupeCyber{Gravite: "erreur", Titre: "SSH : root peut se connecter avec un mot de passe",
 		Aide: "Dans /etc/ssh/sshd_config : « PermitRootLogin prohibit-password » (clé seulement) ou « no », puis « systemctl reload ssh ». Garder une session ouverte pendant l'essai."}
 	vide := groupeCyber{Gravite: "erreur", Titre: "SSH : mots de passe vides acceptés",
@@ -414,7 +445,7 @@ func (c *Console) reglagesCyber(ctx context.Context, t time.Time) []groupeCyber 
 		ports.Lignes = append(ports.Lignes, ligneCyber{Cle: "port|" + m + "|" + p, Machine: m, Texte: portsSensibles[p] + " · tcp/" + p,
 			Lien: lienMachine(m), Voir: "Voir la machine"})
 	}
-	return []groupeCyber{vide, root, mdp, ports, cles}
+	return []groupeCyber{vide, root, mdp, cles}, ports
 }
 
 // inactifsCyber : ce qui aiderait et n'est pas activé.
@@ -432,6 +463,15 @@ func (c *Console) inactifsCyber(ctx context.Context) groupeCyber {
 		if err == nil && len(l) == 0 {
 			g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|internet", Texte: "Test des ports ouverts sur Internet", Lien: cheminInternet, Voir: "Activer"})
 		}
+	}
+	if v := c.vueMails(ctx); v.Possible && len(v.Domaines) == 0 {
+		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|domaines", Texte: "Surveillance DNS de vos domaines", Lien: cheminDomaines + "#domaines-suivis", Voir: "Activer"})
+	}
+	if c.opt.Certificats != nil && !c.CertificatsActifs() {
+		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|certificats", Texte: "Certificats créés pour vos domaines", Lien: cheminFonctions, Voir: "Activer"})
+	}
+	if c.opt.Images != nil && !c.ImagesActives() && !c.modulesCaches()["docker"] {
+		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|images", Texte: "Images Docker plus récentes", Lien: cheminFonctions, Voir: "Activer"})
 	}
 	if !c.lireBlocage(ctx).Actif {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|blocage", Texte: "Liste de blocage des adresses insistantes", Lien: "/blocked-flows?vue=blocage", Voir: "Activer"})
@@ -517,12 +557,13 @@ func (l listeCalculee) bloque(ip string) bool {
 // postCyber : « C'est voulu » et « Remettre ».
 func (c *Console) postCyber(q *req) {
 	ctx, f := q.r.Context(), champs{q}
-	const vers = "/cybersecurity"
+	// Retour sur le même filtre (SPEC § 401).
+	vers := lienPoints(choixPoints(url.Values{"sujet": {f.texte("sujet")}, "par": {f.texte("par")}}))
 	if a := f.texte("action"); a == "internet" || a == "tester" {
 		c.postInternet(q, a)
 		return
-	} else if a == "domaines" {
-		c.postDomaines(q)
+	} else if a == "cle" {
+		c.postNomCle(q)
 		return
 	}
 	cle := f.texte("cle")

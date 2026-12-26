@@ -126,6 +126,7 @@ type conteneurListe struct {
 	Names  []string          `json:"Names"`
 	State  string            `json:"State"`
 	Image  string            `json:"Image"`
+	ImgID  string            `json:"ImageID"`
 	Labels map[string]string `json:"Labels"`
 	// Ports publiés (SPEC § 123) : seuls ceux qui ont un port public.
 	Ports []struct {
@@ -234,7 +235,7 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 			if len(img) > 200 {
 				img = img[:200]
 			}
-			b.Add("node_docker_container_info", 1, base[0], base[1], metrics.L("image", img))
+			b.Add("node_docker_container_info", 1, base[0], base[1], metrics.L("image", img), metrics.L("image_id", idImage(c.ImgID)))
 		}
 		// Service Compose et ses dépendances (« depends_on »), pour réunir
 		// les conteneurs en boucle d'une même panne (SPEC § 220). Une série
@@ -405,6 +406,16 @@ func texteSante(s string) string {
 		}
 	}
 	return "(sortie vide)"
+}
+
+// idImage : empreinte de l'image qui tourne (« sha256:… »), comparée par le
+// serveur à celle publiée (SPEC § 400). Podman l'écrit sans « sha256: ».
+func idImage(s string) string {
+	h := strings.TrimPrefix(s, "sha256:")
+	if len(h) != 64 || strings.Trim(h, "0123456789abcdef") != "" {
+		return ""
+	}
+	return "sha256:" + h
 }
 
 // Bornes du label « depends_on » de Compose.
