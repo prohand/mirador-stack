@@ -52,6 +52,8 @@ type Message struct {
 	// Site : message d'un site injoignable (toutes ses machines muettes en
 	// même temps, SPEC § 39) : mis en forme à part, une ligne par machine.
 	Site string
+	// Courant : ce site est privé de courant (SPEC § 436).
+	Courant *Courant `json:",omitempty"`
 	// Textes joints, par alerte (clé : cleAlerte). Noms JSON à part : la
 	// version d'avant rangeait par empreinte (anciensTextes), elle relit
 	// encore la file après un retour arrière, sans ces textes.
@@ -311,6 +313,10 @@ func Texte(m *Message, o Mise) string {
 		b.WriteString("⏫ " + gras(i18n.T(l, "Escalade")) + dp + e(i18n.T(l, "pas prise en charge à temps")) + "\n\n")
 	case m.Type == TypeRappel:
 		b.WriteString("🔁 " + gras(i18n.T(l, "Rappel")) + dp + e(i18n.T(l, "toujours en cours")) + "\n\n")
+	}
+	if m.Courant != nil {
+		texteCourant(&b, m, o, e, gras, code)
+		return finir(b.String(), o)
 	}
 	if m.Site != "" {
 		texteSite(&b, m, o, e, gras, code)

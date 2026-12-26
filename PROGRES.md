@@ -5081,6 +5081,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   d'installation relancé, deux informations trop visibles pour des comptes limités ou en lecture.
 - **À mettre à jour** : le serveur, les agents, le collecteur. **Mesures** : rien ne change.
 
+## Coupure de courant : une seule alerte par site (SPEC § 436) **[À valider]**
+
+- Onduleur sur batterie : les machines du site qui se taisent rejoignent son alerte ; un message au retour du courant.
+- NAS éteint, batterie vide : pas de faux « courant revenu ».
+- **Mesures** : 24 µs toutes les 5 s pour 300 alertes. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

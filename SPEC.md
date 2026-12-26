@@ -24381,3 +24381,28 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun ; masquage inchangé à la mesure près (2,4 à 2,9 µs pour 6 lignes).
 - **Tests** : `routes_acces_test.go`, `nom_reutilise_test.go`, `revue_2512_lot7_test.go`, `masque_formes_test.go`,
   `releve_test.go`, `msi_test.go`, et deux dossiers piégés sur le Windows de GitHub.
+
+## 436. Coupure de courant : une seule alerte par site (demande du 26/12) **[À valider]**
+
+- **Demande** : « Fais 4 » (une seule alerte « site sans courant » au lieu d'une par machine).
+- **Existait déjà** : « Site injoignable » (§ 39), seulement si **toutes** les machines du site se taisent, sans connaître la cause.
+- **Fait** :
+  - l'onduleur d'un site passe sur batterie : message « Coupure de courant : site X » ;
+  - les machines du site qui se taisent (règles de panne) rejoignent cette alerte, même si une partie seulement tombe ;
+  - au retour : « Courant revenu », durée, machines revenues, machines encore muettes ;
+  - Alertes › Coupures : liste des coupures de courant sur 30 jours ;
+  - réglage « Règles qui veulent dire « onduleur sur batterie » » à côté des dépendances.
+- **Choix** :
+  - un NAS qui s'éteint ferme son alerte : l'état de l'onduleur est relu avant de dire « courant revenu ». Vaut aussi sans site ;
+  - machine rattachée si elle se tait de 5 min avant la coupure à 10 min après le retour ;
+  - machines qui s'éteignent l'une après l'autre : un message toutes les 15 min au plus ;
+  - « OB » puis « OB LB » (batterie faible) : même coupure, pas de second message.
+- **Corrigé en passant** : `NasInjoignable` ne comptait pas comme « machine en panne » (seul son ancien nom était dans la liste).
+  Ajouté, y compris aux listes déjà enregistrées. Un NAS injoignable compte donc aussi dans Disponibilité et Coupures.
+- **Limites** : seul l'onduleur d'un NAS Synology a une règle fournie ; sites non réglés : rien n'est regroupé ; les sondes en échec
+  gardent leur message ; le modèle de message « site » de l'administrateur ne sert pas ici ; la page Alertes montre toujours chaque
+  alerte ; après un redémarrage du serveur, un onduleur muet depuis plus de 30 min n'est plus suivi.
+- **Coût** : 24 µs toutes les 5 s pour 300 alertes ; une requête toutes les 30 s par onduleur qui ne répond plus. Rien en base.
+- **Menaces** : une machine piratée pourrait faire croire à une coupure et retarder de 15 min l'annonce des pannes de son propre
+  site ; il lui faut une mesure d'onduleur à son nom. Aucune alerte n'est supprimée, elle est regroupée.
+- **Tests** : `courant_test.go` (coupure complète, voisins, redémarrage), `onduleur_test.go`, `coupures_test.go`, `reglages_vue_test.go`.

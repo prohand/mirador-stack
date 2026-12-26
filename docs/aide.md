@@ -473,6 +473,18 @@ aucun exporteur (même règle que les sondes).
 - « Rythme » : la règle est évaluée à cet intervalle (vide : 1 min).
 
 <a id="heartbeat"></a>
+## Coupure de courant
+
+- **Une seule alerte par site** : quand un onduleur passe sur batterie, les machines du même site qui se taisent sont ajoutées à son
+  alerte « Coupure de courant », au lieu d'un message chacune. Un message au retour, avec celles encore éteintes.
+- **Il faut** : un onduleur branché sur un NAS Synology relevé en SNMP, et le même **site** réglé sur le NAS (ou son collecteur) et
+  sur les machines. Sans site, rien n'est regroupé.
+- **NAS éteint, batterie vide** : mirador ne dit pas « courant revenu ». Il attend que l'onduleur réponde de nouveau, 24 h au plus.
+- **Machines éteintes l'une après l'autre** : un message toutes les 15 min au plus.
+- **Autre onduleur** (NUT…) : créer la règle, par exemple `network_ups_tools_ups_status{flag="OB"} == 1`, puis ajouter son nom dans
+  Alertes › Silences et maintenances › Dépendances, « Règles qui veulent dire « onduleur sur batterie » ».
+- **Voir** : Alertes › Coupures.
+
 ## Notifications : heartbeat
 
 - Un simple GET vers l'adresse réglée, à chaque intervalle.

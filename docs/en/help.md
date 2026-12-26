@@ -467,6 +467,18 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - "Pace": how often the rule is evaluated (empty: 1 min).
 
 <a id="heartbeat"></a>
+## Power cut
+
+- **One alert per site**: when a UPS switches to battery, machines of the same site that go silent are added to its "Power cut" alert
+  instead of sending one message each. One message when power is back, with those still off.
+- **Needed**: a UPS plugged into a Synology NAS read over SNMP, and the same **site** set on the NAS (or its collector) and on the
+  machines. Without a site, nothing is gathered.
+- **NAS off, empty battery**: mirador does not say "power is back". It waits until the UPS answers again, 24 h at most.
+- **Machines going off one after the other**: one message every 15 min at most.
+- **Another UPS** (NUT…): create the rule, for example `network_ups_tools_ups_status{flag="OB"} == 1`, then add its name in
+  Alerts › Mutes and maintenance › Dependencies, "Rules that mean "UPS on battery"".
+- **See**: Alerts › Outages.
+
 ## Notifications: heartbeat
 
 - A simple GET to the set address, at each interval.

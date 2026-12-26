@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -106,6 +107,7 @@ type ligneBilan struct {
 }
 
 type donneesCoupures struct {
+	Courant  []coupureCourant
 	Coupures []coupureSite
 	Choisie  *coupureSite
 	Bilan    []ligneBilan
@@ -172,6 +174,64 @@ func trouverCoupures(as []alertes.Alerte, reglesPanne []string, sites map[string
 	return out
 }
 
+// coupureCourant : passage d'un onduleur sur batterie (SPEC § 436).
+type coupureCourant struct {
+	Site, Onduleur string
+	Debut, Fin     time.Time // Fin zéro : en cours
+	Muettes        []string  // machines du site muettes pendant la coupure
+}
+
+// Duree : durée (jusqu'à maintenant si en cours).
+func (c coupureCourant) Duree(maintenant time.Time) time.Duration {
+	if c.Fin.IsZero() {
+		return maintenant.Sub(c.Debut)
+	}
+	return c.Fin.Sub(c.Debut)
+}
+
+// trouverCourant : passages sur batterie de l'historique, plus récents
+// d'abord. L'état est dans les étiquettes : deux alertes du même onduleur
+// qui se suivent sont une seule coupure.
+func trouverCourant(as []alertes.Alerte, reglesCourant, reglesPanne []string, sites map[string]string) []coupureCourant {
+	as = slices.Clone(as)
+	sort.SliceStable(as, func(i, j int) bool { return as[i].ActiveLe.Before(as[j].ActiveLe) })
+	var out []coupureCourant
+	dernier := map[string]int{} // onduleur → place dans out
+	for i := range as {
+		a := &as[i]
+		site, connue := sites[a.Machine()]
+		if a.ActiveLe.IsZero() || !connue || !slices.Contains(reglesCourant, a.Regle) {
+			continue
+		}
+		if k, ok := dernier[a.Machine()]; ok && (out[k].Fin.IsZero() || a.ActiveLe.Sub(out[k].Fin) <= notif.MargeAvantCourant) {
+			if !out[k].Fin.IsZero() && (a.Fin.IsZero() || a.Fin.After(out[k].Fin)) {
+				out[k].Fin = a.Fin
+			}
+			continue
+		}
+		dernier[a.Machine()] = len(out)
+		out = append(out, coupureCourant{Site: site, Onduleur: a.Machine(), Debut: a.ActiveLe, Fin: a.Fin})
+	}
+	for k := range out {
+		x := &out[k]
+		if x.Site == "" {
+			x.Site = sansSite
+			continue // sans site : rien à rapprocher
+		}
+		for i := range as {
+			a := &as[i]
+			if a.ActiveLe.IsZero() || sites[a.Machine()] != x.Site || !slices.Contains(reglesPanne, a.Regle) || slices.Contains(x.Muettes, a.Machine()) ||
+				a.ActiveLe.Before(x.Debut.Add(-notif.MargeAvantCourant)) || !x.Fin.IsZero() && a.ActiveLe.After(x.Fin.Add(notif.MargeApresCourant)) {
+				continue
+			}
+			x.Muettes = append(x.Muettes, a.Machine())
+		}
+		sort.Strings(x.Muettes)
+	}
+	slices.Reverse(out)
+	return out
+}
+
 func (c *Console) pageCoupures(q *req) {
 	ctx := q.r.Context()
 	d := donneesCoupures{Site: q.r.URL.Query().Get("site"), Le: q.t}
@@ -200,6 +260,10 @@ func (c *Console) pageCoupures(q *req) {
 		return
 	}
 	d.Coupures = trouverCoupures(as, r.ReglesPanne, sites)
+	d.Courant = trouverCourant(as, r.Courantes(), r.ReglesPanne, sites)
+	if len(d.Courant) > 100 {
+		d.Courant = d.Courant[:100]
+	}
 	debut, _ := strconv.ParseInt(q.r.URL.Query().Get("debut"), 10, 64)
 	for i := range d.Coupures {
 		x := &d.Coupures[i]

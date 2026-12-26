@@ -210,12 +210,24 @@ func TestReglagesGeneralRanges(t *testing.T) {
 		t.Errorf("lien : %q, retour %q", r.Lien, ent.Get("Location"))
 	}
 	// Dépendances : depuis Silences et maintenances.
-	if _, corps, _ = b.get(c, "/mute"); !strings.Contains(corps, `name="regles_panne" rows="2" maxlength="1000" spellcheck="false" >AgentMuet`) {
+	if _, corps, _ = b.get(c, "/mute"); !strings.Contains(corps, `name="regles_panne" rows="3" maxlength="1000" spellcheck="false" >AgentMuet`) {
 		t.Error("règles « machine en panne » absentes de Silences et maintenances")
 	}
 	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"regles_panne"}, "regles_panne": {"AgentMuet, ProxmoxMuet"}})
 	if r, _ = notif.LireReglages(ctx, b.db); strings.Join(r.ReglesPanne, ",") != "AgentMuet,ProxmoxMuet" {
 		t.Errorf("règles panne : %v", r.ReglesPanne)
+	}
+	// Règles « onduleur sur batterie » (SPEC § 436) : absentes du formulaire,
+	// gardées ; envoyées, enregistrées.
+	if strings.Join(r.Courantes(), ",") != "NasOnduleurSurBatterie,SynologyOnduleurSurBatterie" {
+		t.Errorf("règles de courant : %v", r.Courantes())
+	}
+	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"regles_panne"}, "regles_panne": {"AgentMuet, ProxmoxMuet"}, "regles_courant": {"MonOnduleur"}})
+	if r, _ = notif.LireReglages(ctx, b.db); strings.Join(r.Courantes(), ",") != "MonOnduleur" {
+		t.Errorf("règles de courant : %v", r.Courantes())
+	}
+	if _, corps, _ = b.get(c, "/mute"); !strings.Contains(corps, ">MonOnduleur</textarea>") {
+		t.Error("règles de courant absentes de Silences et maintenances")
 	}
 	// Un seul fuseau : celui de l'interface sert aussi aux messages.
 	b.post(c, "/settings/interface", url.Values{"csrf": {csrf}, "fuseau": {"America/Montreal"}, "theme": {"auto"}, "menu": {"gauche"}})

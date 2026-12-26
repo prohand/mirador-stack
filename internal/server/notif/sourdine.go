@@ -318,6 +318,8 @@ type Sourdine struct {
 	groupes      map[string]string // machine → groupe
 	siteMachine  map[string]string // machine → site (maintenances par site)
 	reglesPanne  map[string]bool   // règles qui signifient « machine en panne »
+	// reglesCourant : règles qui signifient « onduleur sur batterie » (courant.go).
+	reglesCourant map[string]bool
 	// Sites d'au moins 2 machines (site injoignable, site.go).
 	sites   map[string]string   // machine → site
 	parSite map[string][]string // site → machines
@@ -450,7 +452,7 @@ func (s *Sourdine) parentEnPanne(a *alertes.Alerte, actives *Actives) string {
 // Charger lit les éléments en vigueur (les silences finis ou annulés sont
 // laissés en base pour l'historique, mais pas chargés).
 func Charger(ctx context.Context, db *sql.DB, reglesPanne []string, t time.Time) (*Sourdine, error) {
-	s := &Sourdine{groupes: map[string]string{}, siteMachine: map[string]string{}, reglesPanne: map[string]bool{}}
+	s := &Sourdine{groupes: map[string]string{}, siteMachine: map[string]string{}, reglesPanne: map[string]bool{}, reglesCourant: map[string]bool{}}
 	for _, r := range reglesPanne {
 		s.reglesPanne[r] = true
 	}
