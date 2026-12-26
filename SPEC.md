@@ -24251,7 +24251,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   `bases_fichier_test.go` (page et alertes) ; vrais conteneurs Docker (dont sans root et en lecture seule) et vraie base DuckDB, avec
   exactement les droits du service.
 
-## 428. Essayer une règle sur 7 jours avant de l'enregistrer (demande du 26/12) **[À valider]**
+## 428. Essayer une règle sur 7 jours avant de l'enregistrer (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « fais tout » (six améliorations proposées, § 428 à 433).
 - **Avant** : un test sur 24 h existait déjà, sur les valeurs brutes. Une panne d'hier passait inaperçue.
@@ -24263,7 +24263,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : administrateurs seulement ; mêmes limites que les autres requêtes (séries, durée).
 - **Tests** : `regles_essai_test.go`, `console_e2e_test.go`.
 
-## 429. Mots de passe et clés écrits dans les logs (demande du 26/12) **[À valider]**
+## 429. Mots de passe et clés écrits dans les logs (demande du 26/12) **[Validé le 26/12]**
 
 - **Fait** : l'agent masque déjà ces secrets avant l'envoi. Il compte maintenant quel programme en écrit, et de quel genre
   (`mirador_logs_secrets_total`). Un point dans Cybersécurité, « Accès », avec quoi faire et un lien vers les logs.
@@ -24275,7 +24275,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   administrateurs.
 - **Tests** : `logs/secrets_test.go`, `cyber_secrets_test.go`.
 
-## 430. Export de chaque base (demande du 26/12) **[À valider]**
+## 430. Export de chaque base (demande du 26/12) **[Validé le 26/12]**
 
 - **Fait** : sur chaque base, « Export de la base » : la sauvegarde faite pour elle (`pg_dump`, `mysqldump`, `mongodump`…), reconnue
   parmi celles déjà suivies par mirador, avec sa date et son résultat ; sinon « aucun connu ». Sous Docker, le script d'un export
@@ -24291,7 +24291,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   export lisible par root seul (`umask 077`) ; mot de passe lu dans le conteneur, jamais sur la ligne de commande de la machine.
 - **Tests** : `bases_export_test.go` ; scripts lancés sur de vrais PostgreSQL 17, MariaDB 11.4 et MongoDB 7, export MongoDB relu.
 
-## 431. Bases de données : Redis, Valkey et MongoDB (demande du 26/12) **[À valider]**
+## 431. Bases de données : Redis, Valkey et MongoDB (demande du 26/12) **[Validé le 26/12]**
 
 - **Fait** : mêmes cartes, même bloc à coller sous Docker, mêmes explications hors Docker. Cinq alertes de plus : *RedisPresquePlein*,
   *RedisEcritureRatee*, *CopieRedisCoupee*, *MembreMongoAbsent*, *CopieMongoEnRetard* ; *BaseInjoignable* et
@@ -24310,7 +24310,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : vraies pages de Redis 7.2, Valkey 8.1 et MongoDB 7.0 (seul, en copie, copie coupée, membre perdu, arrêté) ; blocs lancés
   sur un vrai Docker, avec et sans mot de passe.
 
-## 432. Inventaire : matériel des machines Windows (demande du 26/12) **[À valider]**
+## 432. Inventaire : matériel des machines Windows (demande du 26/12) **[Validé le 26/12]**
 
 - **Fait** : fabricant, modèle, type, carte mère, BIOS et processeur, comme sous Linux, dans la page Inventaire et l'export CSV.
 - **Choix** : lecture du registre (`HKLM\HARDWARE\DESCRIPTION\System`), où Windows recopie le BIOS au démarrage. Ni WMI ni PowerShell.
@@ -24319,7 +24319,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : lecture seule, clés lisibles par tout compte.
 - **Tests** : `TestMaterielWindows` ; `TestMaterielWindowsReel` sur le Windows de GitHub.
 
-## 433. Consommation électrique (demande du 26/12) **[À valider]**
+## 433. Consommation électrique (demande du 26/12) **[Validé le 26/12]**
 
 - **Fait** : page « Consommation électrique » : watts, moyenne sur 24 h, kWh et coût par mois et par an, courbe sur 30 jours. Sources :
   onduleur d'un NAS Synology (SNMP), `nut_exporter`, cartes de gestion (iDRAC, iLO…). Au menu seulement si quelque chose est mesuré.
@@ -24335,7 +24335,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : réglage réservé aux administrateurs et noté dans l'audit ; nombres vérifiés (ni négatif, ni infini).
 - **Tests** : `energie_test.go`.
 
-## 434. Bases SQLite et DuckDB manquantes : dire pourquoi (retour du 26/12) **[À valider]**
+## 434. Bases SQLite et DuckDB manquantes : dire pourquoi (retour du 26/12) **[Validé le 26/12]**
 
 - **Retour** : « je vois des bases sqlite remonter mais rien pour Gladys Assistant qui a une base duckdb et sqlite ».
 - **Essai** : vrai Gladys 4 sous Docker (aussi en `--privileged`), droits exacts de l'assistant root : ses deux bases sont trouvées. Sans
@@ -24352,7 +24352,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : seul un nombre part vers mirador, pas le nom des programmes cachés.
 - **Tests** : `TestBasesFichierRefus`, `TestNomProgramme`, `TestBasesNonCherchees`.
 
-## 435. Revue de sécurité du 26/12, dont les pages sans connexion (demande du 26/12) **[À valider]**
+## 435. Revue de sécurité du 26/12, dont les pages sans connexion (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « regarde s'il n'a pas de faille de sécurité en général et aussi sur les pages non authentifiées ».
 - **Pages sans connexion : aucune faille trouvée.** Relues : connexion, 2FA, passkey, connexion unique, premier administrateur,
@@ -24382,7 +24382,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `routes_acces_test.go`, `nom_reutilise_test.go`, `revue_2512_lot7_test.go`, `masque_formes_test.go`,
   `releve_test.go`, `msi_test.go`, et deux dossiers piégés sur le Windows de GitHub.
 
-## 436. Coupure de courant : une seule alerte par site (demande du 26/12) **[À valider]**
+## 436. Coupure de courant : une seule alerte par site (demande du 26/12) **[Validé le 26/12]**
 
 - **Demande** : « Fais 4 » (une seule alerte « site sans courant » au lieu d'une par machine).
 - **Existait déjà** : « Site injoignable » (§ 39), seulement si **toutes** les machines du site se taisent, sans connaître la cause.

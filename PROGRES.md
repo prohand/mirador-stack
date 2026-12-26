@@ -5062,7 +5062,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : agent : 0,03 ms par question à chrony ; assistant : 45 ms et 13 Mo passagers toutes les 15 min pour 24 000 fichiers
   ouverts ; rien sur disque.
 
-## Six améliorations, et bases manquantes (SPEC § 428 à 434) **[À valider]**
+## Six améliorations, et bases manquantes (SPEC § 428 à 434) **[Validé le 26/12]**
 
 - **Règles** : test sur 7 jours, comparé à la règle enregistrée.
 - **Cybersécurité** : quel programme écrit des mots de passe dans ses logs. Le secret ne quitte jamais la machine.
@@ -5074,14 +5074,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : test de règle sur 7 jours 140 ms ; page MongoDB 14 ms et 1,5 Mo passagers par minute dans l'agent ; page Consommation
   33 ms pour un mois et 10 appareils ; rien sur disque.
 
-## Revue de sécurité du 26/12 (SPEC § 435) **[À valider]**
+## Revue de sécurité du 26/12 (SPEC § 435) **[Validé le 26/12]**
 
 - **Pages sans connexion** : aucune faille ; un test essaie maintenant toutes les adresses sans session.
 - **Corrigé** : installation Windows par MSI (dossier créé d'avance), masquage des mots de passe, mémoire du collecteur, script
   d'installation relancé, deux informations trop visibles pour des comptes limités ou en lecture.
 - **À mettre à jour** : le serveur, les agents, le collecteur. **Mesures** : rien ne change.
 
-## Coupure de courant : une seule alerte par site (SPEC § 436) **[À valider]**
+## Coupure de courant : une seule alerte par site (SPEC § 436) **[Validé le 26/12]**
 
 - Onduleur sur batterie : les machines du site qui se taisent rejoignent son alerte ; un message au retour du courant.
 - NAS éteint, batterie vide : pas de faux « courant revenu ».
