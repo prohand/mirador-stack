@@ -23839,7 +23839,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   passe dans la barre, les boutons s'effacent. Ils reviennent en remontant.
 - **Coût et menaces** : aucun ; affichage seulement.
 
-## 408. Cluster Proxmox : quorum, nœuds, réplications (demande du 26/12) **[À valider]**
+## 408. Cluster Proxmox : quorum, nœuds, réplications (demande du 26/12) **[Validé le 26/12]**
 
 - **Fiche d'un nœud** : bloc « Cluster Proxmox » (nœuds en ligne, quorum, réplications), tuile et compteur de l'onglet.
 - **Trois alertes** : quorum perdu (2 min, critique) ; nœud sorti (10 min) ; réplication ratée deux fois de suite.
@@ -23851,7 +23851,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : fichiers écrits par root ; taille, nombre et noms bornés ; aucune commande.
 - **Tests** : `cluster_test.go` (données au hasard comprises), `TestRacineCluster`, `TestReglesCluster`, `TestFicheCluster`.
 
-## 409. DHCP : plages pleines, serveur inconnu (demande du 26/12) **[À valider]**
+## 409. DHCP : plages pleines, serveur inconnu (demande du 26/12) **[Validé le 26/12]**
 
 - **Plages** : adresses prises sur la page IPAM ; alertes à 90 % (30 min) et 100 % (10 min, critique). Lu dans Leazone.
 - **Serveur inconnu** : `--dhcp` à l'installation du collecteur. Toutes les 15 min, une demande DHCP sur chaque réseau ; qui
@@ -23866,7 +23866,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `dhcpvu` (données au hasard comprises), `plages_test.go`, `TestDroitsDesServices`, `TestReglesDHCP`,
   `TestIpamDHCP`. Essayé entre réseaux isolés, sans être root, port 68 déjà pris par un autre programme.
 
-## 410. Mise à l'heure des machines (demande du 26/12) **[À valider]**
+## 410. Mise à l'heure des machines (demande du 26/12) **[Validé le 26/12]**
 
 - **Alerte** « Horloge plus mise à l'heure » (30 min) et ligne « Mise à l'heure » dans Matériel et système.
 - **Avant que l'heure soit fausse** : Linux dit « pas synchronisée » environ 9 h après la dernière mise à l'heure.
@@ -23877,7 +23877,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : lecture seule ; réponse absente : aucune série, donc aucune fausse alerte.
 - **Tests** : `heure_test.go`, `heure_linux_test.go` (vrai D-Bus, faux timedated), `TestRegleHeure`.
 
-## 411. Tunnels Pangolin (message du 26/12 : deux serveurs) **[À valider]**
+## 411. Tunnels Pangolin (message du 26/12 : deux serveurs) **[Validé le 26/12]**
 
 - **Page « Tunnels »** : une carte par serveur (cinq au plus), une ligne par site : ouvert, coupé, à approuver, jamais
   connecté ; version de Newt, sortie, ressources, trafic. Au menu dès qu'un serveur est réglé, administrateurs seulement.

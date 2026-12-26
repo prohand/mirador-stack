@@ -4954,7 +4954,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   mémoire des rapports DMARC appartient maintenant à cette tâche. Sans effet en service.
 - **Pas essayé en vrai** : vos machines, vos domaines, MySQL d'Oracle, un vrai téléphone.
 
-## Cluster Proxmox, DHCP, heure des machines, tunnels Pangolin (SPEC § 408 à 411) **[À valider]**
+## Cluster Proxmox, DHCP, heure des machines, tunnels Pangolin (SPEC § 408 à 411) **[Validé le 26/12]**
 
 - **Fait** : quorum, nœuds et réplications Proxmox ; plages DHCP pleines et serveur DHCP inconnu ; mise à l'heure arrêtée ;
   page « Tunnels » pour plusieurs serveurs Pangolin. Neuf alertes de plus.
