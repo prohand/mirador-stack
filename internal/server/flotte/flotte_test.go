@@ -45,6 +45,7 @@ type banc struct {
 
 func nouveauBanc(t *testing.T) *banc {
 	t.Helper()
+	OublierDemandes() // rien du test d'avant
 	dir := t.TempDir()
 	db, err := base.Ouvrir(filepath.Join(dir, "mirador.db"))
 	if err != nil {

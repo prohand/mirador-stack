@@ -23655,3 +23655,12 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   un agent ne sert qu'à choisir entre trois textes fixes.
 - **Tests** : `TestPastilleSansAlertesMasquees`, `TestChargeConteneur`, `TestPaquetsSelonLeSysteme`,
   `TestCertificatSyslogCourt`, `TestDelais`, `TestSanteCertificatCourt`.
+
+## 392. Deux onglets en anglais, tests indépendants (demande du 26/12) **[À valider]**
+
+- **Onglets** : en anglais, « Rapports » (Messagerie) devient « Reports », et « Connexions » (Cybersécurité) « Logins ».
+  Environ 520 pages de la démonstration comparées en français et en anglais : aucun autre oubli vu.
+- **Tests** : cinq tests échouaient dans le désordre ou lancés deux fois, car les demandes en attente (actualiser,
+  vérifier, essayer une sonde) et leur délai sont en mémoire et communs à tous. Chaque test repart d'une mémoire vide.
+- **Pour l'utilisateur** : rien d'autre ne change. `OublierDemandes` ne sert qu'aux tests, le serveur ne l'appelle pas.
+- **Coût** : aucun. **Menaces** : aucune nouvelle. **Tests** : `TestOngletsTraduits`.

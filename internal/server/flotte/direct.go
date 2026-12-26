@@ -171,6 +171,32 @@ func OublierVerification(machine int64) {
 	verifications.mu.Unlock()
 }
 
+// OublierDemandes : efface tout ce qui attend d'être pris (actualisations,
+// vérifications, essais, chemins réseau). Pour les tests : ces tables sont
+// communes à tout le paquet, et chaque test repart des mêmes numéros de
+// machine ; une demande laissée par l'un réveillait la machine d'un autre
+// (SPEC § 392).
+func OublierDemandes() {
+	actualisations.mu.Lock()
+	clear(actualisations.m)
+	actualisations.mu.Unlock()
+	verifications.mu.Lock()
+	clear(verifications.m)
+	clear(verifications.attendus)
+	verifications.mu.Unlock()
+	demandesEssai.mu.Lock()
+	clear(demandesEssai.m)
+	demandesEssai.mu.Unlock()
+	for {
+		select {
+		case <-essaisServeur:
+		case <-tracesServeur:
+		default:
+			return
+		}
+	}
+}
+
 func verificationDe(machine int64) int64 {
 	verifications.mu.Lock()
 	defer verifications.mu.Unlock()

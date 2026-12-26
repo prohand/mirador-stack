@@ -115,6 +115,10 @@ func TestMain(m *testing.M) {
 
 func nouveauBanc(t *testing.T) *banc {
 	t.Helper()
+	flotte.OublierDemandes() // rien du test d'avant
+	essaisRecents.mu.Lock()
+	clear(essaisRecents.m)
+	essaisRecents.mu.Unlock()
 	modele, err := octetsBaseModele()
 	if err != nil {
 		t.Fatal(err)

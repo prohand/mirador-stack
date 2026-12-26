@@ -145,6 +145,8 @@
   "adresses bloquées": "blocked addresses",
   "boîtes": "mailboxes",
   "Protection": "Protection",
+  "Rapports": "Reports",
+  "Connexions": "Logins",
   "mailcow : lecture coupée : %w": "mailcow: read interrupted: %w",
   "mailcow : réponse trop grosse": "mailcow: response too large",
   "mailcow refuse : %s": "mailcow refuses: %s",
