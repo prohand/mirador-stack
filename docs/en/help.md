@@ -227,6 +227,11 @@ this page.
 - **Allowed authorities (CAA)**: DNS record that says who may issue a certificate. Without it, any authority can. The line
   to add is suggested from your current certificate. If several authorities are used (subdomains included), list them all:
   a forgotten authority will no longer be able to renew.
+- **DNSSEC "no answer from the DNS"**: the server's DNS most likely refuses the question (`systemd-resolved`, set this way on
+  Ubuntu). mirador then tries the registry of the extension, if outgoing port 53 is open. If it is filtered, give mirador
+  your hosting provider's DNS servers, in its `docker-compose.yml`, under `mirador-server:`:
+  `dns: [192.0.2.1, 192.0.2.2]` (example addresses), then `docker compose up -d mirador-server`. First check that a
+  container can reach them: `docker run --rm --network NETWORK alpine nslookup example.org 192.0.2.1`.
 
 ## Cybersecurity
 

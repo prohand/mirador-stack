@@ -4992,9 +4992,9 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   disque inchangés.
 - **Vérifié** : 55 pages à 390, 768, 1024, 1400, 1920 et 2560 px, aucun débordement ; huit apparences de jour et de nuit
   (Santé, Vue d'ensemble, Réglages IPAM, Messagerie), clavier, impression.
-- **Confirmé chez l'utilisateur** : systemd-resolved refuse les questions DNSSEC. Dans Docker, mirador demande donc au
-  registre de l'extension ; essayé ici avec un faux serveur DNS
-  seulement, à regarder sur sa page Domaines après la mise à jour.
+- **Confirmé chez l'utilisateur** : systemd-resolved refuse les questions DNSSEC, et son pare-feu filtre le port 53 vers le
+  registre. Les DNS de son hébergeur répondent, conteneurs compris : `dns:` à ajouter chez lui.
+- **Pas essayé en vrai** : la question au registre (faux serveur DNS seulement).
 
 ## Prochaine étape
 

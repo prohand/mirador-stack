@@ -23946,7 +23946,8 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   1. aux serveurs DNS que systemd-resolved utilise lui-même (`/run/systemd/resolve/resolv.conf`), s'il voit ce fichier ;
   2. sinon (Docker), aux serveurs de l'extension (« fr » pour « example.fr »), où cette information est écrite. Seule une
      réponse d'un serveur qui fait autorité compte.
-- **Limite** : le port 53 doit être ouvert en sortie ; sinon « pas de réponse du DNS » reste affiché.
+- **Limite** : si le port 53 est filtré en sortie (cas de l'utilisateur, à garder ainsi), le registre ne répond pas. Donner alors
+  à mirador les DNS de l'hébergeur : `dns:` dans son `docker-compose.yml`. Écrit dans l'aide.
 - **Coût** : un petit index sur les seuls messages « en cours » ; une question DNS de plus par domaine et par jour, seulement
   si la première échoue.
 - **Menaces** : seuls serveurs nouveaux, ceux des registres (« fr », « com »…), qui voient le nom du domaine, déjà public ;

@@ -228,6 +228,11 @@ section de cette page.
 - **Autorités permises (CAA)** : enregistrement DNS qui dit qui a le droit de créer un certificat. Sans lui, toutes les
   autorités peuvent. La ligne à ajouter est proposée d'après votre certificat actuel. Si plusieurs autorités servent
   (sous-domaines compris), les mettre toutes : une autorité oubliée ne pourra plus renouveler.
+- **DNSSEC « pas de réponse du DNS »** : le DNS du serveur refuse sans doute la question (`systemd-resolved`, réglé ainsi sur
+  Ubuntu). mirador essaie alors le registre de l'extension, si le port 53 est ouvert en sortie. S'il est filtré, donner à
+  mirador les DNS de l'hébergeur, dans son `docker-compose.yml`, sous `mirador-server:` :
+  `dns: [192.0.2.1, 192.0.2.2]` (adresses d'exemple), puis `docker compose up -d mirador-server`. Vérifier avant qu'un
+  conteneur les joint : `docker run --rm --network RESEAU alpine nslookup example.org 192.0.2.1`.
 
 ## Cybersécurité
 
