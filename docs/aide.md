@@ -418,6 +418,7 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **« Puissance à donner »** : l'onduleur ne dit que sa charge en %. Donner sa puissance maximale en **watts** (pas en VA).
 - **Total** : dès qu'un onduleur est là, les cartes de gestion ne sont pas ajoutées, pour ne pas compter deux fois un
   serveur branché derrière. À changer par appareil.
+- **Couper la page** : Réglages › Fonctions › « Consommation électrique ». Rien n'est alors calculé ; les réglages sont gardés.
 - **Précision** : un onduleur se trompe souvent de 5 à 10 %. Ce n'est pas un compteur.
 
 ## Collecteur : exporteurs Prometheus

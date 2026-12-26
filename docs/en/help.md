@@ -413,6 +413,7 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **"Power to be given"**: the UPS only tells its load in %. Give its maximum power in **watts** (not VA).
 - **Total**: once there is a UPS, management cards are not added, so that a server behind it is not counted twice. Can be
   changed for each device.
+- **Turn the page off**: Settings › Features › "Power consumption". Nothing is computed then; the settings are kept.
 - **Accuracy**: a UPS is often off by 5 to 10%. It is not a meter.
 
 ## Collector: Prometheus exporters

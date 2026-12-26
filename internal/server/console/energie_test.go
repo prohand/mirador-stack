@@ -65,6 +65,27 @@ func TestPageEnergie(t *testing.T) {
 	if r, err := b.c.lireReglageEnergie(t.Context()); err != nil || r.Prix != 0.25 || len(r.Sources) != 1 {
 		t.Errorf("réglage changé par une saisie fausse : %+v (%v)", r, err)
 	}
+	// Coupée dans Réglages › Fonctions : ni menu, ni page, ni calcul ; les
+	// réglages sont gardés et reviennent avec elle.
+	basculer := func(caches ...string) {
+		t.Helper()
+		if err := b.c.ecrireModules(t.Context(), ReglagesModules{Caches: caches}, "test", "", t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	basculer(cleModuleEnergie)
+	_, corps, _ = b.get(c, "/")
+	pageContient(t, corps, nil, []string{`href="/energy"`})
+	code, corps, _ := b.get(c, cheminEnergie)
+	pageContient(t, corps, []string{"Cette page est désactivée", `/settings/features#energie`}, []string{"kWh"})
+	if post, _, _ := b.post(c, cheminEnergie, url.Values{"csrf": {csrf}, "prix": {"1"}}); code != 404 || post != 404 {
+		t.Errorf("page coupée : %d puis %d", code, post)
+	}
+	basculer()
+	_, corps, _ = b.get(c, cheminEnergie)
+	pageContient(t, corps, []string{"58,6 €"}, nil)
+	_, corps, _ = b.get(c, cheminFonctions)
+	pageContient(t, corps, []string{`name="module_energie"`}, nil)
 }
 
 // Rien de mesuré : pas d'entrée au menu, et la page dit comment faire.

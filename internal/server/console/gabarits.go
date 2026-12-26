@@ -1123,7 +1123,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.Mail = c.opt.Messagerie != nil && c.opt.Messagerie.Regle()
 	p.Tunnels = c.opt.Pangolin != nil && c.opt.Pangolin.Regle()
 	p.Bases = c.basesVues.Load()
-	p.Energie = c.energieVue.Load()
+	p.Energie = c.energieActif() && c.energieVue.Load()
 	p.ThemeChoix = "auto"
 	if r := c.interfaceCourante.Load(); r != nil {
 		p.ThemeChoix = r.Theme

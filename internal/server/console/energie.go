@@ -70,6 +70,7 @@ type sourceEnergie struct {
 }
 
 type vueEnergie struct {
+	Desactive        bool // case décochée dans Réglages › Fonctions
 	Sources          []sourceEnergie
 	Reglage          reglageEnergie
 	PrixTexte        string
@@ -109,9 +110,14 @@ func (c *Console) lireReglageEnergie(ctx context.Context) (r reglageEnergie, err
 	return r, err
 }
 
+// cleModuleEnergie : case « Consommation électrique » de Réglages › Fonctions.
+const cleModuleEnergie = "energie"
+
+func (c *Console) energieActif() bool { return !c.modulesCaches()[cleModuleEnergie] }
+
 // noterEnergie : l'entrée du menu n'est montrée que si quelque chose est mesuré.
 func (c *Console) noterEnergie(ctx context.Context, t time.Time) {
-	if t.Unix()-c.energieLe.Load() < 300 {
+	if !c.energieActif() || t.Unix()-c.energieLe.Load() < 300 {
 		return
 	}
 	if l, err := c.instantParc(ctx, `count(last_over_time({__name__=~"`+seriesEnergie+`"}[24h]))`, t); err == nil {
@@ -224,6 +230,10 @@ func (s *sourceEnergie) enWatts(serie string, v float64) (float64, bool) {
 }
 
 func (c *Console) pageEnergie(q *req) {
+	if !c.energieActif() { // rien n'est calculé
+		c.rendreCode(q, http.StatusNotFound, "energie", "Consommation électrique", "energie", vueEnergie{Desactive: true})
+		return
+	}
 	ctx, lectures := suivreLectures(q.r.Context())
 	r, err := c.lireReglageEnergie(ctx)
 	if err != nil {
@@ -314,6 +324,10 @@ func (c *Console) courbeEnergie(ctx context.Context, q *req, v *vueEnergie) {
 }
 
 func (c *Console) postEnergie(q *req) {
+	if !c.energieActif() {
+		http.NotFound(q.w, q.r)
+		return
+	}
 	f := champs{q}
 	r := reglageEnergie{Devise: strings.TrimSpace(f.texte("devise")), Sources: map[string]reglageSourceEnergie{}}
 	ancien, err := c.lireReglageEnergie(q.r.Context())

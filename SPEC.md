@@ -24328,7 +24328,8 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - dès qu'un onduleur est là, les cartes de gestion sont montrées mais pas ajoutées : un serveur derrière lui serait compté deux
     fois. Réglable par appareil ;
   - moyennes sur des points espacés de 10 min : une valeur qui ne bouge pas est gardée moins souvent, la moyenne simple était fausse ;
-  - pas de prix par défaut : il change d'un contrat à l'autre.
+  - pas de prix par défaut : il change d'un contrat à l'autre ;
+  - désactivable dans Réglages › Fonctions (demande du 26/12) : menu et page coupés, rien n'est calculé, réglages gardés.
 - **Limites** : précision d'un onduleur, 5 à 10 % ; pas de prises connectées ni d'heures creuses.
 - **Coût** : deux séries de plus par NAS avec onduleur ; page : 33 ms pour 10 appareils et un mois de mesures.
 - **Menaces** : réglage réservé aux administrateurs et noté dans l'audit ; nombres vérifiés (ni négatif, ni infini).

@@ -1,6 +1,7 @@
 {{define "contenu"}}{{$d := .D}}{{$prix := $d.Reglage.Prix}}{{$devise := $d.Reglage.Devise}}
 <div class="titre-page titre-court"><h1>{{t "Consommation électrique"}}</h1></div>
-{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Cette page est désactivée. Un administrateur peut l'activer dans"}} <a href="/settings/features#energie">{{t "Réglages › Fonctions"}}</a>.</p></section>
+{{else}}{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.NbComptes}}<section class="carte energie-total"><dl class="energie-chiffres">
 <div><dt>{{t "En ce moment"}}</dt><dd>{{printf "%.0f" $d.Total}} W</dd></div>
 <div><dt>{{t "Moyenne, 24 h"}}</dt><dd>{{printf "%.0f" $d.TotalJour}} W</dd></div>
@@ -35,4 +36,4 @@
 <li>{{t "Serveur avec une carte de gestion (iDRAC, iLO…) : la régler sur la page du collecteur."}}</li>
 <li>{{t "Onduleur suivi par NUT : lancer nut_exporter et le faire lire par le collecteur."}}</li></ul></section>{{end}}
 <p class="aide">{{template "plus" "aide.md#consommation"}}</p>
-{{end}}
+{{end}}{{/* Desactive */}}{{end}}
