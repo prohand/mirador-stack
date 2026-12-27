@@ -1341,16 +1341,34 @@ func fluxDemo(t *testing.T, s *Serveur) {
 		fmt.Sprintf(`{"le":%d,"ips":[%s]}`, time.Now().Unix(), strings.Join(sondes, ",")), time.Now().Unix())
 	// Liste de blocage publiée et scripts des VPS (SPEC § 336) : celui de vps-mail est trop vieux.
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('flux.blocage', ?, ?, 'demo')`,
-		fmt.Sprintf(`{"actif":true,"min_pare_feux":2,"min_blocages":500,"min_ssh":20,"jours":7,"hetrix":true,"jeton":"%064d"}`, 0), now.Unix())
+		fmt.Sprintf(`{"actif":true,"min_pare_feux":2,"min_blocages":500,"min_ssh":20,"jours":7,"hetrix":true,"jeton":"%064d",`+
+			`"ajouts":[{"ip":"89.248.165.73","jusqu":%d,"par":"admin"},{"ip":"103.4.8.15","jusqu":%d,"par":"admin"},{"ip":"45.143.203.10","jusqu":4102444800,"par":"web:admin"}],`+
+			`"plages":[{"ip":"198.18.7.0/24","jusqu":%d,"par":"admin"}]}`, 0, now.Add(5*24*time.Hour).Unix(), now.Add(26*24*time.Hour).Unix(), now.Add(12*24*time.Hour).Unix()), now.Unix())
 	lecteur := func(nom string, le time.Time, version, bloques int) string {
-		return fmt.Sprintf(`"%s":{"nom":"%s","ip":"198.51.100.7","premiere":%d,"le":%d,"n":600,"version":%d,"paquets":{"%s":%d}}`,
-			nom, nom, le.Add(-150*time.Hour).Unix(), le.Unix(), version, le.UTC().Format(time.DateOnly), bloques)
+		jours := fmt.Sprintf(`"%s":%d`, le.UTC().Format(time.DateOnly), bloques)
+		for j := 1; j < 24 && bloques > 0; j++ { // courbe des 30 jours (SPEC § 455)
+			jours += fmt.Sprintf(`,"%s":%d`, le.UTC().AddDate(0, 0, -j).Format(time.DateOnly), bloques*(40+(j*37)%75)/100)
+		}
+		return fmt.Sprintf(`"%s":{"nom":"%s","ip":"198.51.100.7","premiere":%d,"le":%d,"n":600,"version":%d,"paquets":{%s}}`,
+			nom, nom, le.Add(-150*time.Hour).Unix(), le.Unix(), version, jours)
 	}
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('flux.blocage.lecteurs', ?, ?, 'demo')`,
 		"{"+lecteur("vps-web", now.Add(-4*time.Minute), 3, 1840)+","+lecteur("vps-mail", now.Add(-11*time.Minute), 1, 0)+"}", now.Unix())
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('parefeu', ?, ?, 'demo')`,
 		`{"fw":{"lecture":"auto","entrants":true,"sortants":true},"vps-web":{"lecture":"auto","entrants":true,"sortants":true,"garder_lignes":true},`+
 			`"nas-backup":{"lecture":"non","entrants":true}}`, now.Unix())
+	{
+		// Hébergeurs inventés (SPEC § 326) : adresses à confirmer rangées par réseau.
+		// Écrits une fois la liste publiée : avant, le serveur efface cette base.
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		fmt.Fprint(zw, "45.1.0.0,45.1.1.255,64510,\"Exemple Cloud (Asie)\"\n45.1.2.0,45.1.3.255,64511,\"Hebergeur Demo SARL\"\n"+
+			"45.143.0.0,45.143.255.255,64512,\"VPS Discount Ltd\"\n89.248.0.0,89.248.255.255,64513,\"Scan Research BV\"\n185.220.0.0,185.220.255.255,64514,\"Relais Anonymes e.V.\"\n")
+		_ = zw.Close()
+		if err := os.WriteFile(filepath.Join(s.cfg.Donnees, "geoip", "dbip-asn-lite.csv.gz"), b.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Connexions SSH ratées (SPEC § 328).
 	for ip, n := range map[string]int{"203.0.113.18": 64, "185.220.4.7": 212, "185.220.4.9": 41, "89.248.9.3": 88} {
 		for range n {

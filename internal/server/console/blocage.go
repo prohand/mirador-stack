@@ -228,6 +228,7 @@ type adresseProposee struct {
 	Pays   string
 	Reseau geoip.Reseau
 	Deja   int
+	Part   int // barre : part du plus bloqué, 1 à 100 (SPEC § 455)
 	// Reussie : une connexion SSH a réussi depuis cette adresse, sur cette
 	// machine (administrateurs seulement).
 	Reussie string

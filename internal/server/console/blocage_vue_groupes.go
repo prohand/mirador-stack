@@ -23,6 +23,8 @@ type groupeBlocage struct {
 	Nom    string // vide : les autres, une seule adresse chacune
 	N, SSH int
 	Lignes []adresseProposee
+	Pays   []string // drapeaux du titre, 5 au plus (SPEC § 455)
+	Part   int      // barre : part du groupe le plus bloqué
 }
 
 // grouperParReseau : rien si aucun hébergeur n'a au moins deux adresses.
@@ -61,9 +63,27 @@ func grouperParReseau(l []adresseProposee) []groupeBlocage {
 		for _, x := range out[i].Lignes {
 			out[i].N += x.N
 			out[i].SSH += x.SSH
+			if x.Pays != "" && len(out[i].Pays) < 5 && !slices.Contains(out[i].Pays, x.Pays) {
+				out[i].Pays = append(out[i].Pays, x.Pays)
+			}
 		}
 	}
 	return out
+}
+
+// partsBlocage : longueur des barres d'une liste, de 1 à 100 ; la plus bloquée
+// fait 100. Zéro blocage (vue en SSH seulement) : pas de barre.
+func partsBlocage[T any](l []T, champ func(*T) (n int, part *int)) {
+	haut := 0
+	for i := range l {
+		n, _ := champ(&l[i])
+		haut = max(haut, n)
+	}
+	for i := range l {
+		if n, part := champ(&l[i]); n > 0 {
+			*part = max(1, n*100/haut)
+		}
+	}
 }
 
 // rechercheBlocage : « cette adresse est-elle bloquée ? »

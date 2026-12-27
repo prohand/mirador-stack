@@ -80,9 +80,7 @@
   "Hébergeurs : téléchargement impossible": "Hosting providers: download failed",
   "SSH ratées": "Failed SSH",
   "blocages": "blocks",
-  "Par hébergeur : la case du titre coche tout le groupe.": "By hosting provider: the box in the title ticks the whole group.",
   "Liste simple": "Simple list",
-  "Ranger par hébergeur": "Group by hosting provider",
   "Autres adresses": "Other addresses",
   "connexion SSH réussie sur %s : à vous, ou à vérifier": "successful SSH login on %s: yours, or worth checking",
   "Cette adresse est-elle bloquée ?": "Is this address blocked?",
@@ -113,5 +111,13 @@
   "résolveur DNS public": "public DNS resolver",
   "liste « Jamais bloquées »": "“Never blocked” list",
   "adresse autorisée dans Réglages › Sécurité": "address allowed in Settings › Security",
-  "adresse SSH connue": "known SSH address"
+  "adresse SSH connue": "known SSH address",
+  "adresse(s) bloquée(s)": "blocked address(es)",
+  "plage(s) bloquée(s)": "blocked range(s)",
+  "à confirmer": "to confirm",
+  "lecteurs à jour": "readers up to date",
+  "paquets bloqués en 30 jours": "packets blocked in 30 days",
+  "Par hébergeur": "By hosting provider",
+  "Dernière lecture": "Last read",
+  "adresses vues": "addresses seen"
 }

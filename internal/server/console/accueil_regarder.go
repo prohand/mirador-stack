@@ -107,7 +107,7 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 			muettes = append(muettes, l.Nom)
 		}
 		if l.PleinDans != "" {
-			disques = append(disques, trf("%s : %s", l.Nom, i18n.Message(lg, l.PleinDans)))
+			disques = append(disques, trf("%s : %s", l.Nom, l.PleinTexte(lg)))
 			disquesDe = append(disquesDe, l.Nom)
 		}
 		if l.PaquetsSecurite > 0 {
@@ -439,7 +439,7 @@ func raisonsMachinesL(lg i18n.Langue, d *donneesAccueil, majEchec map[string]str
 				x.Raison = trf("%d alerte(s) prise(s) en charge", n)
 			}
 		default:
-			x.Raison, x.Lien = trf("disque %s", i18n.Message(lg, l.PleinDans)), page+"#"+ancre("Disques")
+			x.Raison, x.Lien = trf("disque %s", l.PleinTexte(lg)), page+"#"+ancre("Disques")
 		}
 		out = append(out, x)
 	}

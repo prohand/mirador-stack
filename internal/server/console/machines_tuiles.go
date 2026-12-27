@@ -49,10 +49,10 @@ type machineSecurite struct {
 
 // machineARegarder : une machine de la case « À regarder » et sa raison.
 type machineARegarder struct {
-	nom       string
-	majEchec  bool
-	pleinDans string // « plein dans 3 j » (texte du parc, en français)
-	alertes   int
+	nom      string
+	majEchec bool
+	disque   *ligneParc // disque bientôt plein (nom et délai)
+	alertes  int
 }
 
 // tuileMachine : une machine (ou un collecteur avec ses équipements).
@@ -151,7 +151,7 @@ func calculerCases(ms []vueMachine, mesures map[string]*ligneParc, enAttente int
 		case v.MajEchec != "":
 			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, majEchec: true})
 		case m != nil && m.PleinDans != "":
-			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, pleinDans: m.PleinDans})
+			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, disque: m})
 		case m != nil && m.Alertes > 0 && !v.Muette:
 			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, alertes: m.Alertes})
 		}
@@ -192,8 +192,8 @@ func (c casesMachines) DetailRegarderL(langue string) string {
 		switch {
 		case r.majEchec:
 			textes = append(textes, i18n.Tf(l, "%s : mise à jour en échec", r.nom))
-		case r.pleinDans != "":
-			textes = append(textes, i18n.Tf(l, "%s : disque %s", r.nom, i18n.Message(l, r.pleinDans)))
+		case r.disque != nil:
+			textes = append(textes, i18n.Tf(l, "%s : disque %s", r.nom, r.disque.PleinTexte(l)))
 		default:
 			textes = append(textes, accorderTexteL(l, i18n.Tf(l, "%s : %d alerte(s)", r.nom, r.alertes)))
 		}

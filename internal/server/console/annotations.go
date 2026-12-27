@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -319,6 +321,7 @@ func (c *Console) previsionsDisques(ctx context.Context, filtre string, t time.T
 	for _, f := range paquetsDisques(parMachine, err) {
 		err = errors.Join(err, c.previsionsPaquet(ctx, filtre+f, t, out))
 	}
+	err = errors.Join(err, c.sansCachesS3(ctx, t, out))
 	if lecturePassagere(ctx, err) {
 		return out // incomplet : pas gardé pour les autres (SPEC § 317)
 	}
@@ -329,6 +332,58 @@ func (c *Console) previsionsDisques(ctx context.Context, filtre string, t time.T
 	c.prevDisques.tout[cle] = entreePrevision{v: out, expire: t.Add(10 * time.Minute)}
 	c.prevDisques.mu.Unlock()
 	return out
+}
+
+// sansCachesS3 : retire les prévisions des disques qui ne servent que de cache
+// à un datastore PBS sur S3 (SPEC § 458). PBS remplit ce cache puis le vide
+// lui-même : « pbs : disque plein dans 28 j » (retour du 27/12) était faux.
+// L'agent ne donne pas le chemin du datastore : son disque est celui de la même
+// machine qui a exactement la même taille (même calcul des deux côtés) ; s'il y
+// en a plusieurs, celui dont la place libre est la plus proche. « / » garde sa
+// prévision : il ne sert pas qu'au cache.
+func (c *Console) sansCachesS3(ctx context.Context, t time.Time, out map[string]float64) error {
+	if len(out) == 0 {
+		return nil
+	}
+	s3, err := c.instant(ctx, `mirador_pbs_datastore_s3 == 1`, t)
+	if err != nil || len(s3) == 0 {
+		return err
+	}
+	noms := map[string]bool{} // machines avec un datastore sur S3
+	for _, e := range s3 {
+		noms[regexp.QuoteMeta(e.Etiquettes.Get("instance"))] = true
+	}
+	filtre := `instance=~` + strconv.Quote(strings.Join(slices.Sorted(maps.Keys(noms)), "|"))
+	lire := func(expr, etiquette string) map[string]float64 {
+		m := map[string]float64{}
+		ech, e := c.instant(ctx, expr, t)
+		err = errors.Join(err, e)
+		for _, x := range ech {
+			m[x.Etiquettes.Get("instance")+"|"+x.Etiquettes.Get(etiquette)] = x.Valeur
+		}
+		return m
+	}
+	totalDS := lire(`mirador_pbs_datastore_octets{type="total", `+filtre+`}`, "datastore")
+	libreDS := lire(`mirador_pbs_datastore_octets{type="libre", `+filtre+`}`, "datastore")
+	taille := lire(`node_filesystem_size_bytes{`+filtre+`}`, "mountpoint")
+	libre := lire(`node_filesystem_avail_bytes{`+filtre+`}`, "mountpoint")
+	for _, e := range s3 {
+		inst := e.Etiquettes.Get("instance")
+		ds := inst + "|" + e.Etiquettes.Get("datastore")
+		cache, ecart := "", math.Inf(1)
+		for k, v := range taille {
+			if strings.HasPrefix(k, inst+"|") && v > 0 && v == totalDS[ds] {
+				if d := math.Abs(libre[k] - libreDS[ds]); d < ecart {
+					cache, ecart = k, d
+				}
+			}
+		}
+		if cache != "" && cache != inst+"|/" {
+			delete(out, cache)
+			delete(out, cache+prevInodes.suffixe)
+		}
+	}
+	return err
 }
 
 type cachePrevisions struct {
@@ -342,18 +397,30 @@ type entreePrevision struct {
 }
 
 // pleinDansMachine : prévision la plus courte par machine (vue d'ensemble).
-func pleinDansMachine(prev map[string]float64) map[string]float64 {
-	out := map[string]float64{}
+func pleinDansMachine(prev map[string]float64) map[string]disquePresse {
+	out := map[string]disquePresse{}
 	for k, j := range prev {
+		d := disquePresse{jours: j}
 		inst := k
 		if i := strings.LastIndexByte(k, '|'); i >= 0 {
-			inst = k[:i]
+			inst, d.ou = k[:i], k[i+1:]
 		}
-		if v, ok := out[inst]; !ok || j < v {
-			out[inst] = j
+		if v, ok := out[inst]; !ok || j < v.jours || j == v.jours && d.ou < v.ou {
+			out[inst] = d
 		}
 	}
 	return out
+}
+
+// disquePresse : le disque d'une machine qui sera plein le premier.
+type disquePresse struct {
+	jours float64
+	ou    string // « /var », « /var (inodes) », « Volume 1 (RAID) »
+}
+
+// PleinTexte : « /mnt/data plein dans 12 j », dans la langue de l'utilisateur.
+func (l *ligneParc) PleinTexte(lg i18n.Langue) string {
+	return strings.TrimSpace(l.PleinOu + " " + i18n.Message(lg, l.PleinDans))
 }
 
 // paquetsDisques : filtres en plus (« , instance=~"a|b" ») qui découpent le
@@ -375,7 +442,7 @@ func paquetsDisques(parMachine []alertes.Echantillon, err error) []string {
 	n := 0
 	fermer := func() {
 		if len(noms) > 0 {
-			out = append(out, `, instance=~"`+strings.Join(noms, "|")+`"`)
+			out = append(out, `, instance=~`+strconv.Quote(strings.Join(noms, "|")))
 			noms, n = nil, 0
 		}
 	}

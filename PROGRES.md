@@ -5116,36 +5116,56 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Une machine dont toutes les alertes sont acquittées n'est plus « à regarder », sauf alerte critique.
 - **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
 
-## Revue du 27/12 : fonctionnement, téléphone, grand écran (SPEC § 450) **[À valider]**
+## Revue du 27/12 : fonctionnement, téléphone, grand écran (SPEC § 450) **[Validé le 27/12]**
 
 - 2 bugs de fonctionnement (période « 7j » des liens vers les logs, tri des nombres « 12 k ») et 7 défauts d'affichage sur téléphone corrigés.
 - Grand écran, de 1200 à 3840 px : rien trouvé.
 - **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
 
-## Performances du 27/12 : agent, serveur, collecteur, interface (SPEC § 451) **[À valider]**
+## Performances du 27/12 : agent, serveur, collecteur, interface (SPEC § 451) **[Validé le 27/12]**
 
 - Courbes ouvertes sur 24 h ou 7 j : 5 fois moins de demandes au serveur. Première visite : 224 → 157 Ko (style et scripts).
 - Serveur : −23 % de mémoire allouée par l'interface ; CPU inchangé à navigation égale (7,2 %, test complet) ; 210 Mo au plus (< 256).
 - Agent : −20 % de calcul par cycle (0,68 ms toutes les 30 s). Collecteur : déjà léger, rien changé.
 - **À mettre à jour** : le serveur, puis les agents (gain faible sur les agents, pas urgent).
 
-## Navigation et options en double (SPEC § 452) **[À valider]**
+## Navigation et options en double (SPEC § 452) **[Validé le 27/12]**
 
 - Options : une seule adresse de l'interface, une seule case « adresses privées », cases SNMP / UniFi / Leazone retirées de Fonctions.
 - Menu : 29 → 26 entrées ; Flux bloqués ajouté ; Utilisateurs, Sécurité et Audit dans Réglages › Accès ; Alertes : 4 onglets au lieu de 7.
 - Une sauvegarde est montrée et comptée seulement dans Sauvegardes ; Règles › Modifications ouvre l'audit filtré ; chemins cités par les alertes corrigés.
 - **Mesures** : rien ne change (ni relevé ni calcul nouveau). **À mettre à jour** : le serveur seulement.
 
-## Nettoyage du code (SPEC § 453) **[À valider]**
+## Nettoyage du code (SPEC § 453) **[Validé le 27/12]**
 
 - Code, styles et paramètres jamais utilisés retirés, copies identiques réunies. Aucun changement visible.
 - **Mesures** : rien de mesurable. **À mettre à jour** : le serveur seulement (l'agent marche pareil).
 
-## Contrôle de stabilité (SPEC § 454) **[À valider]**
+## Contrôle de stabilité (SPEC § 454) **[Validé le 27/12]**
 
 - Mise à jour depuis la 0.42.1 et retour en arrière, arrêts brutaux, disque plein, charge : aucune mesure perdue, bases intactes.
 - Corrigé : message de connexion quand le disque du serveur est plein ; phrase fausse de la page Connexion unique.
 - **Mesures** : serveur de 134 à 149 Mio sous charge, 132 au repos ensuite (objectif : moins de 256). **À mettre à jour** : le serveur.
+
+## Liste de blocage plus soignée (SPEC § 455) **[Validé le 27/12]**
+
+- État, recherche et chiffres en haut, une carte par sujet, barres, tuiles des lecteurs, boutons qui suivent la page, le reste replié.
+- **Mesures** : page 4,8 → 5,4 ms, 75 → 102 Kio avant compression ; aucune lecture de plus. **À mettre à jour** : le serveur seulement.
+
+## Trafic web : courbe des temps de réponse (SPEC § 456) **[Validé le 27/12]**
+
+- Zones grises « aucune requête » au lieu des diagonales, surface médiane-p95, valeur la plus haute écrite, requêtes par minute au survol.
+- **Mesures** : aucune lecture de plus, moins de 1 Kio par page. **À mettre à jour** : le serveur seulement.
+
+## Même style soigné sur toutes les pages (SPEC § 457) **[Validé le 27/12]**
+
+- Un seul bandeau de chiffres avec voyants (avant : cinq styles), repère droit sur les cartes, courbe en tête de la liste de blocage, plus d'émojis dans les onglets.
+- **Mesures** : aucune lecture de plus ; style 115 → 116 Kio compressé. **À mettre à jour** : le serveur seulement.
+
+## « Disque plein » : cache S3 du PBS ignoré (SPEC § 458) **[Validé le 27/12]**
+
+- Plus de « plein dans X j » pour le cache d'un datastore PBS sur S3 (PBS le vide lui-même) ; le bandeau nomme le disque concerné.
+- **Mesures** : une lecture de plus toutes les 10 min, quatre de plus avec un PBS sur S3. **À mettre à jour** : le serveur seulement.
 
 ## Prochaine étape
 

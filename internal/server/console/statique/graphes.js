@@ -315,12 +315,69 @@ var mettre = function (t) {
     fermer();
     ctx.restore();
   }
-  // Instants sans requête (SPEC § 445) : les deux points voisins reliés en
-  // pointillé. Rien n'a été relevé entre les deux : le trou reste.
+  // Instants sans requête (SPEC § 445). Trois de suite ou plus : une zone
+  // grise qui le dit (SPEC § 456) ; relier les deux bords faisait croire à
+  // une lente montée. Moins : les deux points voisins reliés en pointillé.
+  // Rien n'a été relevé entre les deux : le trou reste.
+  var CALME_LONG = 3;
+  function zonesCalmes(d) { // suites d'au moins CALME_LONG instants : [premier, dernier]
+    var zones = [], debut = -1, avant = -2;
+    (d.calme || []).concat(-1).forEach(function (k) {
+      if (k === avant + 1 && debut >= 0) { avant = k; return; }
+      if (debut >= 0 && avant - debut + 1 >= CALME_LONG) { zones.push([debut, avant]); }
+      debut = avant = k;
+    });
+    return zones;
+  }
+  function dessinerZonesCalmes(u, d) {
+    if (!d.calme) { return; }
+    var ctx = u.ctx, x = u.data[0], r = window.devicePixelRatio || 1, demi = (x[1] - x[0]) / 2, nom = T("aucune requête");
+    ctx.save();
+    ctx.beginPath(); // pas de débord sur les axes (zoom)
+    ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
+    ctx.clip();
+    ctx.font = 12 * r + "px " + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = couleurVar("--doux");
+    zonesCalmes(d).forEach(function (z) {
+      var g = Math.max(u.valToPos(x[z[0]] - demi, "x", true), u.bbox.left);
+      var l = Math.min(u.valToPos(x[z[1]] + demi, "x", true), u.bbox.left + u.bbox.width) - g;
+      if (l <= 0) { return; }
+      ctx.globalAlpha = 0.07;
+      ctx.fillRect(g, u.bbox.top, l, u.bbox.height);
+      ctx.globalAlpha = 1;
+      if (l > ctx.measureText(nom).width + 16 * r) { ctx.fillText(nom, g + l / 2, u.bbox.top + u.bbox.height / 2); }
+    });
+    ctx.restore();
+  }
+  // Point le plus haut de la dernière courbe (p95) : sa valeur écrite
+  // au-dessus (SPEC § 456).
+  function dessinerPic(u, d) {
+    var i = d.series.length - 1, s = d.series[i], x = u.data[0], k = -1;
+    if (!d.fourchette || !u.series[i + 1].show) { return; }
+    s.v.forEach(function (v, j) { if (v !== null && x[j] >= u.scales.x.min && x[j] <= u.scales.x.max && (k < 0 || v > s.v[k])) { k = j; } });
+    if (k < 0) { return; }
+    var ctx = u.ctx, r = window.devicePixelRatio || 1, px = u.valToPos(x[k], "x", true), py = u.valToPos(s.v[k], "y", true);
+    var texte = (s.au_dela && s.au_dela.indexOf(k) >= 0 ? "> " : "") + formater(s.v[k], d.unite);
+    ctx.save();
+    ctx.font = "600 " + 12 * r + "px " + getComputedStyle(document.body).fontFamily;
+    ctx.fillStyle = couleurDe(s, i);
+    ctx.beginPath();
+    ctx.arc(px, py, 3.5 * r, 0, 2 * Math.PI);
+    ctx.fill();
+    // Au-dessus du point (l'échelle garde la place), sans sortir des bords.
+    var demi = ctx.measureText(texte).width / 2 + 2 * r;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(texte, Math.min(Math.max(px, u.bbox.left + demi), u.bbox.left + u.bbox.width - demi), py - 7 * r);
+    ctx.restore();
+  }
   function dessinerCalme(u, d) {
     if (!d.calme) { return; }
     var calme = {}, x = u.data[0], ctx = u.ctx, r = window.devicePixelRatio || 1;
     d.calme.forEach(function (k) { calme[k] = true; });
+    zonesCalmes(d).forEach(function (z) { calme[z[0]] = false; }); // déjà en gris
     ctx.save();
     ctx.beginPath(); // pas de débord sur les axes (zoom)
     ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
@@ -340,6 +397,13 @@ var mettre = function (t) {
           ctx.stroke();
         }
         avant = k; relie = true;
+        // Seul entre deux trous : aucun trait ne passe par lui, un point le montre.
+        if (d.fourchette && (k === 0 || s.v[k - 1] === null) && (k === s.v.length - 1 || s.v[k + 1] === null)) {
+          ctx.fillStyle = couleurDe(s, i);
+          ctx.beginPath();
+          ctx.arc(u.valToPos(x[k], "x", true), u.valToPos(v, "y", true), 2.5 * r, 0, 2 * Math.PI);
+          ctx.fill();
+        }
       });
     });
     ctx.restore();
@@ -575,7 +639,7 @@ var mettre = function (t) {
       indiceSeuil +
       (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "") +
       (indiceHab ? T(" · zone grise : habituel à cette heure-ci") : "") +
-      (indiceCalme ? T(" · pointillé : aucune requête") : "");
+      (indiceCalme ? T(" · gris ou pointillé : aucune requête") : "");
   }
 
   // Courbes chargées à l'affichage (SPEC § 34.4) : une courbe n'est demandée
@@ -678,7 +742,10 @@ var mettre = function (t) {
     marquerVide(el, false);
     var donnees = [d.x];
     var seule = d.series.length === 1;
-    var series = [{ label: T("Heure"), value: function (u, v) { return v === null || v === undefined ? "—" : dateFr(v); } }];
+    var series = [{ label: T("Heure"), value: function (u, v, si, k) {
+      if (v === null || v === undefined) { return "—"; }
+      return dateFr(v) + (d.nb && d.nb[k] ? " · " + formater(d.nb[k], "req/min") : ""); // combien de requêtes derrière ce point
+    } }];
     // Aires empilées (SPEC § 31) : chaque courbe posée sur la précédente ;
     // la légende montre la valeur propre de chaque courbe.
     var empile = !!d.empile && d.series.length > 1, bandes = [], premiere = 1;
@@ -702,10 +769,13 @@ var mettre = function (t) {
       });
     }
     donnees = donnees.concat(empile ? empiler(function (i) { return !cachees[d.series[i].nom]; }) : d.series.map(function (s) { return s.v; }));
+    // Fourchette (SPEC § 456) : surface entre la médiane et le p95.
+    var fourchette = !!d.fourchette && d.series.length === 2;
+    if (fourchette) { bandes = [{ series: [2, 1], fill: couleurs[1] + "26" }]; }
     d.series.forEach(function (s, i) {
       var c = couleurs[i];
       series.push({ label: s.nom, stroke: c, width: empile ? 1 : 1.75, spanGaps: false, show: !cachees[s.nom],
-        fill: empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? c + "22" : undefined),
+        fill: fourchette ? function () { return null; } : empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? c + "22" : undefined),
         value: function (u, x, si, k) {
           var v = k === null || k === undefined ? x : s.v[k];
           if (v === null && d.calme && d.calme.indexOf(k) >= 0) { return T("aucune requête"); }
@@ -756,6 +826,7 @@ var mettre = function (t) {
         var haut = Math.max(mx, plafond === null ? mx : plafond, seuil === null ? mx : seuil * 1.1);
         var bas = Math.min(mn, 0); // depuis zéro : pas de petite variation grossie
         if (haut === bas) { haut = bas + 1; }
+        if (d.fourchette) { haut += (haut - bas) * 0.14; } // place de la valeur la plus haute
         return [bas, haut];
       } } },
       axes: [
@@ -798,10 +869,11 @@ var mettre = function (t) {
           survolAnnotations(el, u, an);
           if ((u.cursor.idx === null || u.cursor.idx === undefined) && dernier >= 0) { u.setLegend({ idx: dernier }, false); }
         }],
-        drawClear: [function (u) { dessinerHabitude(u, d.habitude); dessinerBandes(u, an); }],
+        drawClear: [function (u) { dessinerZonesCalmes(u, d); dessinerHabitude(u, d.habitude); dessinerBandes(u, an); }],
         draw: [function (u) {
           dessinerEvenements(u, an);
           dessinerCalme(u, d);
+          dessinerPic(u, d);
           if (seuil === null) { return; }
           var y = u.valToPos(seuil, "y", true), ctx = u.ctx;
           ctx.save();

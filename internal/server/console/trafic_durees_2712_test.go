@@ -40,7 +40,7 @@ func TestQuantilePlus(t *testing.T) {
 	}
 }
 
-// Minute sans requête : « calme » (pointillé) ; rien de relevé : un trou.
+// Minute sans requête : « calme » (zone grise ou pointillé) ; rien de relevé : un trou.
 func TestCourbeCalme(t *testing.T) {
 	serie := func(le string, v ...float64) alertes.Courbe {
 		return alertes.Courbe{Etiquettes: labels.FromStrings("le", le), T: []int64{1000, 2000, 3000}, V: v}

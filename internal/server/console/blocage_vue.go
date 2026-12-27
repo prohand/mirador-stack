@@ -68,6 +68,10 @@ type vueBlocage struct {
 	JoursTotal, JoursHaut int
 	Anciens               int        // scripts à remettre à jour
 	Hetrix                etatHetrix // SPEC § 329
+	// Chiffres du haut de la page (SPEC § 455).
+	NbAttente       int  // adresses et plages à confirmer
+	AttentePlus     bool // liste des adresses coupée à 100
+	AJour, EnRetard int  // lecteurs
 }
 
 // publieeVue : une adresse publiée. Par vide : publiée sans confirmation.
@@ -134,7 +138,11 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	v.SSH = slices.ContainsFunc(v.Proposees, func(x adresseProposee) bool { return x.SSH > 0 }) ||
 		slices.ContainsFunc(v.Plages, func(x plageProposee) bool { return x.SSH > 0 })
 	v.Simple = q.r.URL.Query().Get("liste") == "simple"
+	v.NbAttente, v.AttentePlus = len(v.Proposees)+len(v.Plages), len(v.Proposees) >= maxProposees
+	partsBlocage(v.Proposees, func(x *adresseProposee) (int, *int) { return x.N, &x.Part })
+	partsBlocage(v.Plages, func(x *plageProposee) (int, *int) { return x.N, &x.Part })
 	v.Groupes = grouperParReseau(v.Proposees)
+	partsBlocage(v.Groupes, func(x *groupeBlocage) (int, *int) { return x.N, &x.Part })
 	if !q.admin() {
 		return // qui lit la liste et les adresses des machines : admins seulement
 	}
@@ -147,6 +155,11 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	for _, x := range v.Lecteurs {
 		if x.Ancien {
 			v.Anciens++
+		}
+		if x.Retard {
+			v.EnRetard++
+		} else {
+			v.AJour++
 		}
 	}
 	for _, m := range machines {

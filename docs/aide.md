@@ -1177,7 +1177,8 @@ standard.
   le zoom. Plein écran, PNG et CSV en haut à droite.
 - **15 min et 1 h** : chiffres, courbes et sites rechargés chaque minute.
 - **Temps de réponse** : « > 30 s » = plus long que la plus grande tranche mesurée (« > 2,5 s » tant que l'agent n'est pas à jour).
-  Pointillé : aucune requête à ce moment. Trou : rien n'a été relevé. La durée des WebSocket n'est pas comptée.
+  Zone grise (ou pointillé, si c'est court) : aucune requête à ce moment. Trou : rien n'a été relevé. Surface colorée : entre la médiane et
+  le p95 ; la valeur écrite est la plus haute. À côté de l'heure : requêtes par minute (un p95 sur trois requêtes ne vaut pas grand-chose). La durée des WebSocket n'est pas comptée.
 
 ### Voir chaque requête en direct
 
@@ -1219,6 +1220,7 @@ récente en haut (les 1 000 dernières restent à l'écran).
   confirmer, et jamais proposée si une adresse protégée est dedans.
   **Durée** : 1, 7, 30 jours, toujours, ou auto (7 jours, puis 30 et 90 si
   l'adresse revient). L'**hébergeur** est écrit à côté de chaque adresse.
+  Chiffres en haut de la page, barre sous chaque nombre : part du plus bloqué de la liste.
   **Qui lit la liste** : dernière lecture et paquets bloqués par chaque VPS ;
   une alerte part quand un lecteur habituel ne lit plus.
   **Cette adresse est-elle bloquée ?** : taper l'adresse, la page dit si elle

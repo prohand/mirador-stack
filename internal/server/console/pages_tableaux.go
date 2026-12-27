@@ -857,8 +857,12 @@ type jsonCourbe struct {
 	Empile    bool       `json:"empile,omitempty"`
 	Precedent []*float64 `json:"precedent,omitempty"`
 	// Calme : instants relevés mais sans aucune requête (rangs dans X) :
-	// reliés en pointillé, pas un trou (SPEC § 445).
+	// zone grise, ou pointillé s'ils sont peu nombreux, pas un trou (SPEC § 445, 456).
 	Calme []int `json:"calme,omitempty"`
+	// Fourchette : surface entre les deux courbes et point le plus haut
+	// écrit ; Nb : requêtes par minute à chaque instant (SPEC § 456).
+	Fourchette bool      `json:"fourchette,omitempty"`
+	Nb         []float64 `json:"nb,omitempty"`
 	// Habitude : zone grise « habituel à cette heure-ci » (SPEC § 190).
 	Habitude *jsonHabitude `json:"habitude,omitempty"`
 	// instances : machines présentes dans les séries (repères du parc,

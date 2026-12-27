@@ -68,6 +68,13 @@ type lienFlux struct {
 	Actif     bool
 }
 
+// ongletFlux : un onglet de la page, avec son icône dessinée et, s'il y a
+// quelque chose à confirmer, le nombre en pastille (SPEC § 457).
+type ongletFlux struct {
+	lienFlux
+	Icone, N string
+}
+
 type rangFlux struct {
 	Nom, Sous, Code, Lien string
 	N, Pct                int
@@ -129,7 +136,8 @@ type ligneFil struct {
 type donneesFlux struct {
 	Blocage                 *vueBlocage // onglet « Liste de blocage » (27/11, SPEC § 323)
 	Periode, Vue            string
-	Periodes, Vues          []lienFlux
+	Periodes                []lienFlux
+	Vues                    []ongletFlux
 	Direct                  bool
 	FiltreTexte, SansFiltre string
 	B                       fluxbloques.Bilan
@@ -249,13 +257,10 @@ func (c *Console) pageFlux(q *req) {
 		d.Periodes = append(d.Periodes, lienFlux{q.V(q.T(x.Nom)), lienFluxAvec(v, "periode", x.Cle, false), x.Cle == p.Cle})
 	}
 	d.LienReseau = lienFluxAvec(v, "vue", "reseau", false)
-	ongletBlocage := "🛡️ " + q.T("Liste de blocage")
-	if n := c.blocage.enAttente(); n != "" { // à confirmer (SPEC § 326)
-		ongletBlocage += " (" + n + ")"
-	}
-	d.Vues = []lienFlux{{"🌍 " + q.T("Monde"), lienFluxAvec(v, "vue", "monde", false), d.Vue == "monde"},
-		{"🔀 " + q.T("Mon réseau"), lienFluxAvec(v, "vue", "reseau", false), d.Vue == "reseau"},
-		{ongletBlocage, lienFluxAvec(v, "vue", "blocage", false), d.Vue == "blocage"}}
+	d.Vues = []ongletFlux{
+		{lienFlux{q.T("Monde"), lienFluxAvec(v, "vue", "monde", false), d.Vue == "monde"}, "globe", ""},
+		{lienFlux{q.T("Mon réseau"), lienFluxAvec(v, "vue", "reseau", false), d.Vue == "reseau"}, "schema", ""},
+		{lienFlux{q.T("Liste de blocage"), lienFluxAvec(v, "vue", "blocage", false), d.Vue == "blocage"}, "bouclier", c.blocage.enAttente()}} // N : à confirmer (SPEC § 326)
 	if d.Vue == "blocage" { // onglet à part (SPEC § 323) : ni période, ni sens, ni bilan à lire
 		c.vueBlocageFlux(q, &d)
 		c.rendre(q, "flux", "Flux bloqués", "flux", d)

@@ -24615,7 +24615,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun, données déjà lues. **Menaces** : aucune nouvelle.
 - **Tests** : `TestBandeauToutAcquitte`.
 
-## 450. Revue du 27/12 : bugs de fonctionnement, téléphone et grand écran **[À valider]**
+## 450. Revue du 27/12 : bugs de fonctionnement, téléphone et grand écran **[Validé le 27/12]**
 
 - **Méthode** : 377 pages de la démonstration ouvertes à 360, 390, 844 × 390 (téléphone à l'horizontale), 1200, 1920, 2560 et 3840 px ;
   196 choix de filtres, 1 175 menus ouverts, 322 tris de colonnes, interface anglaise.
@@ -24635,7 +24635,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun. **Menaces** : aucune nouvelle ; la période reste bornée de 5 min à 31 j.
 - **Tests** : `TestPeriodeDesAutresPages`, `TestLogsPeriodeChoisie`. Affichage et tri vérifiés dans un navigateur, pas sur un vrai iPhone.
 
-## 451. Performances : agent, serveur, collecteur, interface **[À valider]**
+## 451. Performances : agent, serveur, collecteur, interface **[Validé le 27/12]**
 
 - **Méthode** : profils CPU et mémoire de chaque programme, puis correction de ce qui coûte vraiment. Mesures sur la machine de test,
   pas sur le VPS.
@@ -24667,7 +24667,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestAlleger`, `TestRaccourcirChemin`, `TestCourbeCompresseePartagee`, `TestDefinitionGardee`, `TestLecteur`. Dans un navigateur :
   les 4 355 règles de style sont identiques avant et après, demandes de courbes comptées avec une horloge simulée.
 
-## 452. Navigation et options en double **[À valider]**
+## 452. Navigation et options en double **[Validé le 27/12]**
 
 - **Demande** : « Regarde au niveau navigation si on peut optimiser. Regarde aussi si des options ne sont pas en doublon », puis « Fais tout ».
 - **Options, une seule saisie** :
@@ -24707,7 +24707,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   `TestAdressesPriveesUneCase`, `TestModulesEquipementsRetires`, `TestSauvegardeUnSeulEndroit`, `TestRenvoisUtiles`,
   `TestCheminsDesPages`. 20 pages vérifiées dans les huit apparences à 390, 768, 1024 et 1400 px.
 
-## 453. Nettoyage du code **[À valider]**
+## 453. Nettoyage du code **[Validé le 27/12]**
 
 - **Demande** : « Regarde pour nettoyer et optimiser le code sans rien casser ».
 - **Règle suivie** : retirer seulement ce qui est prouvé inutile. Aucun comportement, aucun texte, aucune page ne change.
@@ -24724,7 +24724,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Contrôles** : tous les tests ; recherche de code mort (`deadcode`) vide côté tests ; 92 pages comparées élément par élément (place,
   taille, couleurs) avec l'ancienne et la nouvelle feuille de style, à 390 px de jour et 1400 px de nuit : aucun écart dû au changement.
 
-## 454. Contrôle de stabilité **[À valider]**
+## 454. Contrôle de stabilité **[Validé le 27/12]**
 
 - **Demande** : « Je veux que ça soit stable ». Aucune fonction ajoutée. Essais avec les vrais programmes (serveur et agent), en HTTPS.
 - **Mise à jour depuis la 0.42.1, retour en arrière, nouvelle mise à jour** : pages, menu personnalisé, connexion unique et fonctions
@@ -24741,3 +24741,82 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun. **Menaces** : l'état « disque plein » n'est dit qu'après le bon mot de passe ou une signature de passkey juste.
 - **Tests** : `TestConnexionDisquePlein`, `TestAdresseInterfaceUnique`.
 - **Pas essayé** : le collecteur (son code ne change pas), un vrai VPS, plusieurs jours de marche.
+
+## 455. Liste de blocage : page plus soignée (demande du 27/12) **[Fait, validé le 27/12]**
+
+- **Demande** : « améliorer la vue de liste de blocage pour que cela soit plus stylé ». Aucune règle de blocage ne change.
+- **Avant** : une seule longue carte, tout au même niveau, beaucoup de texte.
+- **Fait** :
+  - en haut : état (vert : publiée, orange : illisible), recherche d'une adresse, puis cinq chiffres : adresses et plages bloquées, à
+    confirmer, lecteurs à jour, paquets bloqués en 30 jours ;
+  - résultat de la recherche coloré : orange si bloquée, vert si protégée ou pas bloquée ;
+  - une carte par sujet : plages, adresses, « Qui lit la liste » (une tuile par lecteur) ;
+  - barre fine sous chaque nombre de blocages : part du plus bloqué de la liste ;
+  - groupes par hébergeur : pays, nombre d'adresses et total sur une ligne ; choix « Par hébergeur / Liste simple » en haut ;
+  - lignes cochées surlignées, nombre de cochées, et les boutons suivent la page tant qu'une case est cochée ;
+  - publiées, protégées, réglages et mode d'emploi : repliés en bas.
+- **Choix** : barres en SVG dans la page (la CSP interdit le style dans le HTML) ; aucune couleur en dur ; pas de nouvelle page.
+- **Coût** : aucune lecture de plus. Page de 120 lignes : 4,8 → 5,4 ms ; 75 → 102 Kio avant compression.
+- **Menaces** : rien de nouveau : mêmes boutons, mêmes droits. Un compte en lecture n'a ni case ni bouton. Une ligne cachée par le filtre
+  reste décochée, et le compteur le dit.
+- **Contrôles** : 8 apparences, jour et nuit, 390, 768, 1024 et 1400 px : aucun débordement, aucun texte sous 4,5:1 ; clavier, impression,
+  contraste élevé, anglais.
+- **Tests** : `TestPageBlocage`, `TestPartsBlocage`. **À mettre à jour** : le serveur seulement.
+
+## 456. Trafic web : courbe « Temps de réponse » plus lisible (demande du 27/12) **[Fait, validé le 27/12]**
+
+- **Retour** (capture) : peu de requêtes, donc de longues diagonales en pointillé de 5 à 440 ms. On croit à une lente montée ; il n'y avait
+  en fait aucune requête.
+- **Fait** :
+  - trois instants de suite sans requête, ou plus : zone grise « aucune requête », sans trait. Un ou deux : pointillé, comme avant ;
+  - une mesure seule entre deux zones reste visible (un point), aussi sur téléphone ;
+  - surface colorée entre la médiane et le p95 ;
+  - la valeur la plus haute est écrite sur la courbe (suit le zoom) ;
+  - à côté de l'heure : requêtes par minute. Un p95 sur trois requêtes ne vaut pas grand-chose, on le voit maintenant.
+- **Écarté** : regrouper les minutes peu chargées (les points ne seraient plus ceux de la courbe des requêtes, juste au-dessus).
+- **Coût** : aucune lecture de plus, le nombre vient des mêmes données ; moins de 1 Kio par page.
+- **Menaces** : aucune donnée nouvelle.
+- **Contrôles** : données de la capture rejouées, et un trafic continu ; jour et nuit, 390, 768 et 1400 px ; textes de la courbe à 4,5:1 au
+  moins dans les 8 apparences.
+- **Tests** : `TestCourbeTempsNombre`, `TestCourbeCalme`. **À mettre à jour** : le serveur seulement.
+
+## 457. Même style soigné sur toutes les pages (demande du 27/12) **[Fait, validé le 27/12]**
+
+- **Demande** : « Tu peux faire plus classe ? Regarde aussi sur d'autres pages ».
+- **Constat** (30 pages regardées côte à côte) : les chiffres du haut avaient cinq styles différents, avec un trait de couleur qui suivait
+  l'arrondi des cases ; émojis dans les onglets de Flux bloqués.
+- **Fait** :
+  - un seul **bandeau de chiffres** partout : une surface, des filets fins, le nom au-dessus du chiffre. Pages : Vue d'ensemble, Machines,
+    fiche d'une machine, Mises à jour (système, agents, serveur), Tâches, Sauvegardes, Bases, Cybersécurité, Flux bloqués, Trafic web, Bande
+    passante, sous-réseaux et applications ;
+  - un **voyant** devant le nom à la place du trait : allumé avec un halo (rouge, orange, bleu, vert), anneau vide quand il n'y a rien ;
+  - cartes de machines, d'applications, de bases et d'intégrations : un repère droit et court à hauteur du titre ;
+  - **Liste de blocage** : état, courbe des 30 jours et chiffres dans un seul panneau en haut (la courbe était en bas de page) ;
+  - onglets de Flux bloqués : icônes dessinées, nombre à confirmer en pastille ;
+  - Trafic web : filtres posés sur la page, sans grande carte vide ; flèches de tri plus discrètes ; recherche de Cybersécurité à droite.
+- **Choix** : un bloc de style commun à la fin de `mirador.css`, avec l'arrondi et la police de chaque apparence. Téléphone : les
+  pastilles sur une ligne restent ; Bases passe à deux cases par ligne.
+- **Accessibilité** : option « signes » (✕ et ▲) gardée ; voyants visibles en contraste élevé et à l'impression ; contour au clavier.
+- **Coût** : aucune lecture de plus ; feuille de style 115 → 116 Kio compressée.
+- **Menaces** : rien de nouveau (apparence seulement).
+- **Contrôles** : 15 pages dans les 8 apparences, à 390, 768, 1024, 1200 et 1400 px (720 affichages) : aucun débordement, aucun mot coupé,
+  aucun texte des bandeaux sous 4,5:1.
+- **Tests** : `TestPageBlocage` complété. **À mettre à jour** : le serveur seulement.
+
+## 458. « Disque plein » : cache S3 du PBS ignoré, disque nommé (retour du 27/12) **[Fait, validé le 27/12]**
+
+- **Retour** (captures) : « 1 machine à regarder : pbs : disque plein dans 28 j ». C'est le cache d'un datastore PBS sur S3, à 48 %. PBS
+  remplit ce cache puis le vide lui-même. La prévision avait été retirée le 17/12, mais seulement dans Sauvegardes.
+- **Fait** :
+  - plus de prévision (place et inodes) pour ce disque : vue d'ensemble, Machines, graphiques « Occupation des systèmes de fichiers »,
+    écran mural, bilan de la semaine ;
+  - le bandeau nomme le disque : « pbs : disque /mnt/data plein dans 12 j ».
+- **Comment** : l'agent dit déjà quel datastore est sur S3, mais pas son chemin. Le serveur prend le disque de la même machine qui a exactement
+  la même taille ; s'il y en a plusieurs, celui dont la place libre est la plus proche. `/` garde toujours sa prévision.
+- **Limite** : il faut que l'assistant root du PBS voie la ligne `backend … type=s3` (pastille « cache S3 » dans Sauvegardes › Stockage). Un
+  cache qui n'est plus dans `datastore.cfg` garde sa prévision.
+- **Reste vrai** : le pourcentage est affiché, et les alertes « disque presque plein » marchent aussi pour ce disque.
+- **Corrigé au passage** : grand parc (plus de 1 500 disques), un nom de machine avec un point rendait la requête invalide.
+- **Coût** : une lecture de plus toutes les 10 minutes, quatre de plus s'il y a un datastore sur S3.
+- **Menaces** : au pire, un agent qui ment cache la prévision de ses propres disques ; il pouvait déjà envoyer de fausses mesures.
+- **Tests** : `TestPrevisionSansCacheS3`, `TestPaquetsDisquesNomAvecPoint`. **À mettre à jour** : le serveur seulement.
