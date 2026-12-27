@@ -4,6 +4,7 @@ package ingestion
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -113,16 +114,37 @@ func etiqueterSerie(m Machine, eqs map[string]Equipement, s *stockage.Serie) (eq
 		s.Retirer("collecteur")
 	}
 	s.Remplacer("instance", inst)
-	if site != "" {
+	if site != "" && !etiquettePropre(s, "site") {
 		s.Remplacer("site", site)
 	}
 	if env != "" {
 		s.Remplacer("env", env)
 	}
-	if groupe != "" {
+	if groupe != "" && !etiquettePropre(s, "groupe") {
 		s.Remplacer("groupe", groupe)
 	}
 	return equipement, true
+}
+
+// etiquettePropre : cette étiquette dit ce qui est mesuré, pas où est la
+// machine. La remplacer mélangeait toutes ses séries en une seule, et tous
+// les points sauf un étaient perdus (retour du 27/12, SPEC § 461) :
+//   - « site » du trafic web : le site visité, pas le lieu ;
+//   - « groupe » de Proxmox Backup : le groupe de sauvegardes (vm/100) ;
+//   - « groupe » des processus : le conteneur ou le service.
+func etiquettePropre(s *stockage.Serie, etiquette string) bool {
+	if s.Valeur(etiquette) == "" {
+		return false
+	}
+	switch nom := s.Valeur("__name__"); etiquette {
+	case "site":
+		return nom == "mirador_web_requetes_total" || nom == "mirador_web_octets_total" ||
+			strings.HasPrefix(nom, "mirador_web_duree_secondes_")
+	case "groupe":
+		return strings.HasPrefix(nom, "mirador_pbs_groupe_") ||
+			nom == "mirador_processus_cpu_pourcent" || nom == "mirador_processus_memoire_octets"
+	}
+	return false
 }
 
 // etiqueterLigne : même règle pour une ligne de logs (champ « host »). Une

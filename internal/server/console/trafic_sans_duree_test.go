@@ -34,26 +34,25 @@ func TestCourbeSansDuree(t *testing.T) {
 
 // La phrase sous la courbe : part des requêtes mesurées, machines sans durée.
 func TestPhraseSansDuree(t *testing.T) {
-	site := func(m string, total, p95 float64, tcp bool) siteTW {
-		return siteTW{ligneSiteTW: ligneSiteTW{Machine: m, total: total, TCP: tcp}, p95: p95}
+	site := func(m string, total, mesurees, autre float64, tcp bool) siteTW {
+		return siteTW{ligneSiteTW: ligneSiteTW{Machine: m, total: total, TCP: tcp}, mesurees: mesurees, parClasse: map[string]float64{"autre": autre}}
 	}
-	q, sans := &req{l: i18n.FR}, math.NaN()
-	avec := func(n float64) []alertes.Echantillon {
-		return []alertes.Echantillon{{Etiquettes: labels.FromStrings("le", "1"), Valeur: n / 2}, {Etiquettes: labels.FromStrings("le", "+Inf"), Valeur: n}}
-	}
+	q := &req{l: i18n.FR}
 	for nom, c := range map[string]struct {
 		l []siteTW
-		n float64
 		v string
 	}{
-		"deux machines": {[]siteTW{site("web", 80, sans, false), site("web", 5, sans, false), site("mail", 15, 0.1, false)}, 15,
+		"deux machines": {[]siteTW{site("web", 80, 0, 0, false), site("web", 5, 0, 0, false), site("mail", 15, 15, 0, false)},
 			"Durée connue pour 15,0 % des requêtes. Journal sans durée sur : web."},
-		"toutes":           {[]siteTW{site("web", 100, 0.1, false)}, 98, ""},
-		"aucune":           {[]siteTW{site("web", 100, sans, false)}, 0, ""},
-		"TCP à part":       {[]siteTW{site("lb", 900, sans, true), site("web", 100, 0.1, false)}, 100, ""},
-		"même site, mixte": {[]siteTW{site("web", 100, 0.1, false)}, 50, "Durée connue pour 50,0 % des requêtes."},
+		"toutes":     {[]siteTW{site("web", 100, 98, 0, false)}, ""},
+		"aucune":     {[]siteTW{site("web", 100, 0, 0, false)}, ""},
+		"TCP à part": {[]siteTW{site("lb", 900, 0, 0, true), site("web", 100, 100, 0, false)}, ""},
+		// Deux formats dans le même journal (mailcow) : machine nommée.
+		"site mixte": {[]siteTW{site("mail", 100, 20, 0, false), site("proxy", 100, 100, 0, false)},
+			"Durée connue pour 60,0 % des requêtes. Journal sans durée sur : mail."},
+		"WebSocket": {[]siteTW{site("proxy", 100, 20, 80, false)}, ""},
 	} {
-		if v := sansDureesTW(q, c.l, avec(c.n)); v != c.v {
+		if v := sansDureesTW(q, c.l); v != c.v {
 			t.Errorf("%s : %q", nom, v)
 		}
 	}

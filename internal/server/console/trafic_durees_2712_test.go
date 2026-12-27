@@ -69,7 +69,7 @@ func TestFormatColleMailcow(t *testing.T) {
 	b.metriquesSimulees(t, []serieTest{source("mail", src), source("web1", "docker:web")})
 	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}})
 	_, corps, _ := b.get(cl, "/web-traffic/sources")
-	for _, a := range []string{"docker compose restart nginx-mailcow", "Ces lignes vont dans la configuration du serveur web"} {
+	for _, a := range []string{"docker compose restart nginx-mailcow", "main)?;#access_log /var/log/nginx/access.log mirador;#&#39; nginx.conf.j2 sites-default.conf.j2", "Ces lignes vont dans la configuration du serveur web"} {
 		if strings.Count(corps, a) != 1 {
 			t.Errorf("%q : %d fois", a, strings.Count(corps, a))
 		}

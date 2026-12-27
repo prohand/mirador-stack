@@ -339,7 +339,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	grille := grilleTW(debut, fin, p.Pas)
 	piles := empilerTW(m.req, grille)
 	d.CourbeRequetes, d.CourbeTemps = courbesTW(q, p, v, grille, m.req, latenceTW(m.seauxCourbe))
-	d.SansDurees = sansDureesTW(q, lignes, m.seaux)
+	d.SansDurees = sansDureesTW(q, lignes)
 
 	// Cartes chiffrées.
 	var tot, c4, c5, nHTTP, env, rec float64
@@ -692,7 +692,8 @@ type siteTW struct {
 	parClasse map[string]float64
 	env, rec  float64
 	p95       float64
-	p95Plus   bool // au-delà de la plus grande borne (SPEC § 445)
+	p95Plus   bool    // au-delà de la plus grande borne (SPEC § 445)
+	mesurees  float64 // requêtes dont la durée est connue
 }
 
 // rangerSitesTW : une ligne par (machine, site, serveur), la plus chargée
@@ -744,6 +745,7 @@ func rangerSitesTW(sites, octets, seaux []alertes.Echantillon) []siteTW {
 	for k, sx := range parSeaux {
 		if s := par[k]; s != nil {
 			s.p95, s.p95Plus = quantilePlusTW(0.95, sx)
+			s.mesurees = sx[math.Inf(1)]
 		}
 	}
 	out := make([]siteTW, 0, len(par))
