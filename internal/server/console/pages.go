@@ -2150,6 +2150,7 @@ type ligneParc struct {
 	ClasseCPU, ClasseMemoire      string
 	ClasseDisque                  string
 	PleinDans                     string // « plein dans 12 j » : disque le plus pressé (SPEC § 31)
+	PleinOu                       string // lequel : « /var », « Volume 1 (RAID) » (SPEC § 458)
 	PleinUrgent                   bool   // moins de 7 jours
 	Alertes                       int    // alertes actives hors sourdine
 	ClasseAlertes                 string // gravité la plus forte
@@ -2255,7 +2256,7 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 	}
 	cpu, mem, disque := valeurs(exprCPU), valeurs(exprMemoire), valeurs(exprDisque)
 	paquets, securite, redemarrage := valeurs(exprPaquets), valeurs(exprPaquetsSecurite), valeurs(exprRedemarrage)
-	var plein map[string]float64
+	var plein map[string]disquePresse
 	var courbes map[string]string
 	var nouveautes map[string]int
 	if complet {
@@ -2282,8 +2283,8 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 		l.PctCPU, l.ClasseCPU = barre(cpu, m.Nom)
 		l.PctMemoire, l.ClasseMemoire = barre(mem, m.Nom)
 		l.PctDisque, l.ClasseDisque = barre(disque, m.Nom)
-		if j, ok := plein[m.Nom]; ok {
-			l.PleinDans, l.PleinUrgent = pleinDans(j), j < 7
+		if d, ok := plein[m.Nom]; ok {
+			l.PleinDans, l.PleinOu, l.PleinUrgent = pleinDans(d.jours), d.ou, d.jours < 7
 		}
 		l.Alertes, l.Nouveautes = nombre[m.Nom], nouveautes[m.Nom]
 		l.Paquets, l.PaquetsSecurite = -1, 0

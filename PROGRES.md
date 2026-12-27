@@ -5162,6 +5162,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Un seul bandeau de chiffres avec voyants (avant : cinq styles), repère droit sur les cartes, courbe en tête de la liste de blocage, plus d'émojis dans les onglets.
 - **Mesures** : aucune lecture de plus ; style 115 → 116 Kio compressé. **À mettre à jour** : le serveur seulement.
 
+## « Disque plein » : cache S3 du PBS ignoré (SPEC § 458) **[À valider]**
+
+- Plus de « plein dans X j » pour le cache d'un datastore PBS sur S3 (PBS le vide lui-même) ; le bandeau nomme le disque concerné.
+- **Mesures** : une lecture de plus toutes les 10 min, quatre de plus avec un PBS sur S3. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

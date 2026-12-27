@@ -24802,3 +24802,21 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Contrôles** : 15 pages dans les 8 apparences, à 390, 768, 1024, 1200 et 1400 px (720 affichages) : aucun débordement, aucun mot coupé,
   aucun texte des bandeaux sous 4,5:1.
 - **Tests** : `TestPageBlocage` complété. **À mettre à jour** : le serveur seulement.
+
+## 458. « Disque plein » : cache S3 du PBS ignoré, disque nommé (retour du 27/12) **[À valider]**
+
+- **Retour** (captures) : « 1 machine à regarder : pbs : disque plein dans 28 j ». C'est le cache d'un datastore PBS sur S3, à 48 %. PBS
+  remplit ce cache puis le vide lui-même. La prévision avait été retirée le 17/12, mais seulement dans Sauvegardes.
+- **Fait** :
+  - plus de prévision (place et inodes) pour ce disque : vue d'ensemble, Machines, graphiques « Occupation des systèmes de fichiers »,
+    écran mural, bilan de la semaine ;
+  - le bandeau nomme le disque : « pbs : disque /mnt/data plein dans 12 j ».
+- **Comment** : l'agent dit déjà quel datastore est sur S3, mais pas son chemin. Le serveur prend le disque de la même machine qui a exactement
+  la même taille ; s'il y en a plusieurs, celui dont la place libre est la plus proche. `/` garde toujours sa prévision.
+- **Limite** : il faut que l'assistant root du PBS voie la ligne `backend … type=s3` (pastille « cache S3 » dans Sauvegardes › Stockage). Un
+  cache qui n'est plus dans `datastore.cfg` garde sa prévision.
+- **Reste vrai** : le pourcentage est affiché, et les alertes « disque presque plein » marchent aussi pour ce disque.
+- **Corrigé au passage** : grand parc (plus de 1 500 disques), un nom de machine avec un point rendait la requête invalide.
+- **Coût** : une lecture de plus toutes les 10 minutes, quatre de plus s'il y a un datastore sur S3.
+- **Menaces** : au pire, un agent qui ment cache la prévision de ses propres disques ; il pouvait déjà envoyer de fausses mesures.
+- **Tests** : `TestPrevisionSansCacheS3`, `TestPaquetsDisquesNomAvecPoint`. **À mettre à jour** : le serveur seulement.

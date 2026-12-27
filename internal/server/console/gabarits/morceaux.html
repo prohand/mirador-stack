@@ -25,7 +25,7 @@
 {{else if eq .K "muette"}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS $t.VuLe))}}</span>
 {{else if eq .K "maj"}}<a class="pastille erreur" href="/machines/{{$t.Nom}}#maj" title="{{$t.MajEchec}}">{{t "Mise à jour en échec"}}</a>
 {{else if eq .K "alertes"}}<a class="pastille {{$m.ClasseAlertes}}" href="{{lienMachine $t.Nom}}">{{$m.Alertes}} {{accord $m.Alertes "alerte(s)"}}</a>
-{{else if eq .K "disque"}}<span class="pastille {{if $m.PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t $m.PleinDans}}</span>
+{{else if eq .K "disque"}}<span class="pastille {{if $m.PleinUrgent}}erreur{{else}}attention{{end}}"{{with $m.PleinOu}} title="{{.}}"{{end}}>{{t "Disque"}} {{t $m.PleinDans}}</span>
 {{else if eq .K "securite"}}<span class="pastille attention">{{$m.PaquetsSecurite}} {{accord $m.PaquetsSecurite "paquet(s) de sécurité"}}</span>
 {{else if eq .K "redemarrer"}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>
 {{else if eq .K "valider"}}<a class="pastille attention" href="/machines/{{$t.Nom}}#surveillance">{{tf "%d à valider" $t.AValider}}</a>{{end}}{{end}}

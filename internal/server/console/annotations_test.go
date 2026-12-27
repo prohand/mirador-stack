@@ -15,6 +15,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/tsdb"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -29,7 +30,7 @@ func TestPleinDans(t *testing.T) {
 		}
 	}
 	m := pleinDansMachine(map[string]float64{"web1|/": 20, "web1|/data": 5, "nas|/": 12})
-	if m["web1"] != 5 || m["nas"] != 12 {
+	if m["web1"] != (disquePresse{5, "/data"}) || m["nas"] != (disquePresse{12, "/"}) {
 		t.Errorf("plus pressé par machine : %v", m)
 	}
 }
@@ -373,7 +374,7 @@ func TestPaquetsDisques(t *testing.T) {
 		ms = append(ms, alertes.Echantillon{Etiquettes: labels.FromStrings("instance", fmt.Sprintf("srv-%04d.lan", i)), Valeur: 4})
 	}
 	p := paquetsDisques(ms, nil)
-	if len(p) != 4 || !strings.Contains(p[0], `srv-0000\.lan|`) {
+	if len(p) != 4 || !strings.Contains(p[0], `srv-0000\\.lan|`) { // « \\. » : barre échappée dans la requête (SPEC § 458)
 		t.Errorf("%d paquets : %.80s", len(p), p[0])
 	}
 }
@@ -404,7 +405,7 @@ func TestPrevisionInodesEtRAID(t *testing.T) {
 	if j := r["nas|Volume 1 (RAID)"]; j < 25.5 || j > 26.5 {
 		t.Errorf("RAID : %v", r)
 	}
-	if pm := pleinDansMachine(fusionPrevisions(p, r)); len(pm) != 2 || pm["nas"] == 0 {
+	if pm := pleinDansMachine(fusionPrevisions(p, r)); len(pm) != 2 || pm["nas"].jours == 0 {
 		t.Errorf("par machine : %v", pm)
 	}
 }
@@ -440,5 +441,75 @@ func TestCoutAnnotationsParc(t *testing.T) {
 			}
 		})
 		t.Logf("période %v : %v/requête, %d octets, %d allocations", d, time.Duration(r.NsPerOp()), r.AllocedBytesPerOp(), r.AllocsPerOp())
+	}
+}
+
+// Retour du 27/12 : « pbs : disque plein dans 28 j » pour le cache d'un
+// datastore PBS sur S3, que PBS vide lui-même. Seul ce disque perd sa
+// prévision : pas celui de même taille à côté, ni « / », ni une autre machine.
+func TestPrevisionSansCacheS3(t *testing.T) {
+	db, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	m := time.Now()
+	app := db.Appender(context.Background())
+	for ts := m.Add(-7 * 24 * time.Hour); !ts.After(m); ts = ts.Add(10 * time.Minute) {
+		perdu := 10e9 * (7*24 - m.Sub(ts).Hours()) / 24 // 10 Go par jour
+		point := func(v float64, et ...string) { _, _ = app.Append(0, labels.FromStrings(et...), ts.UnixMilli(), v) }
+		disque := func(inst, ou string, taille, libre float64) {
+			point(taille, "__name__", "node_filesystem_size_bytes", "instance", inst, "mountpoint", ou, "fstype", "ext4")
+			point(libre, "__name__", "node_filesystem_avail_bytes", "instance", inst, "mountpoint", ou, "fstype", "ext4")
+		}
+		disque("pbs", "/", 100e9, 90e9-perdu)
+		disque("pbs", "/mnt/s3-cache", 400e9, 270e9-perdu)
+		disque("pbs", "/mnt/data", 400e9, 170e9-perdu) // même taille, pas un cache
+		disque("web", "/mnt/s3-cache", 400e9, 270e9-perdu)
+		for ds, x := range map[string][2]float64{"s3": {400e9, 270e9}, "s3-racine": {100e9, 90e9}} {
+			point(1, "__name__", "mirador_pbs_datastore_s3", "instance", "pbs", "datastore", ds)
+			point(x[0], "__name__", "mirador_pbs_datastore_octets", "instance", "pbs", "datastore", ds, "type", "total")
+			point(x[1]-perdu, "__name__", "mirador_pbs_datastore_octets", "instance", "pbs", "datastore", ds, "type", "libre")
+		}
+	}
+	if err := app.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	c := &Console{lecteur: alertes.NouveauLecteur(db, nil), cache: cacheRequetes{tout: map[string]entreeRequete{}}}
+	p := c.previsionsDisques(context.Background(), `instance=~"pbs|web"`, m)
+	for _, k := range []string{"pbs|/", "pbs|/mnt/data", "web|/mnt/s3-cache"} {
+		if _, ok := p[k]; !ok {
+			t.Errorf("prévision perdue : %s (%v)", k, p)
+		}
+	}
+	if _, ok := p["pbs|/mnt/s3-cache"]; ok || len(p) != 3 {
+		t.Errorf("cache S3 encore prévu plein : %v", p)
+	}
+	l := ligneParc{PleinDans: "plein dans 10 j", PleinOu: pleinDansMachine(p)["pbs"].ou}
+	if g := l.PleinTexte(i18n.FR); g != "/ plein dans 10 j" {
+		t.Errorf("disque nommé : %q", g)
+	}
+}
+
+// Grand parc : un nom de machine avec un point doit donner une requête valide.
+func TestPaquetsDisquesNomAvecPoint(t *testing.T) {
+	var parc []alertes.Echantillon
+	for _, n := range []string{"web.lan", "nas"} {
+		parc = append(parc, alertes.Echantillon{Etiquettes: labels.FromStrings("instance", n), Valeur: 1000})
+	}
+	db, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	c := &Console{lecteur: alertes.NouveauLecteur(db, nil), cache: cacheRequetes{tout: map[string]entreeRequete{}}}
+	fs := paquetsDisques(parc, nil)
+	if len(fs) != 2 {
+		t.Fatalf("paquets : %q", fs)
+	}
+	for _, f := range fs {
+		if _, err := c.instant(context.Background(), `node_filesystem_avail_bytes{fstype!="tmpfs"`+f+`}`, time.Now()); err != nil {
+			t.Errorf("%s : %v", f, err)
+		}
 	}
 }
