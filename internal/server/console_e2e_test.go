@@ -225,7 +225,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		t.Fatalf("enregistrement de la règle : %d", code)
 	}
 	for chemin, attendu := range map[string]string{"/rules": "CpuTest", "/rules/edit/CpuTest": "node_cpu_seconds_total",
-		"/rules/history": "CpuTest", "/rules/export.yaml": "nom: CpuTest"} {
+		"/audit?categorie=regles&periode=tout": "CpuTest", "/rules/export.yaml": "nom: CpuTest"} {
 		if code, corps, _ := n.faire(http.MethodGet, chemin, nil); code != 200 || !strings.Contains(corps, attendu) {
 			t.Errorf("%s : %d, %q absent", chemin, code, attendu)
 		}

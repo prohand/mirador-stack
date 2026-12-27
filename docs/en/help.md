@@ -51,6 +51,12 @@ this page.
   (confirmation and 2FA code required). "Default values" leaves it as is.
 
 <a id="installation-agent"></a>
+## mirador server disk full
+
+- Agents keep their measurements and send them again as soon as there is room. Nothing to restart.
+- Signing in is refused: mirador must record the 2FA code that was used. A page that is already open still works.
+- Free some space on the machine (old Docker images, system logs), then shorten the data retention in Settings.
+
 ## Install an agent
 
 - Address used by the script: the **ingestion** address (agents' vhost,
@@ -503,8 +509,8 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - A simple GET to the set address, at each interval.
 - Independent of the channels: it stops if the server can no longer
   evaluate its rules, and the external service then warns you.
-- Service on your local network (Uptime Kuma…): tick "Allow … on a
-  private address" higher up on the page.
+- Service on your local network (Uptime Kuma…): tick "Allow
+  private addresses" at the top of the page (one box for every channel).
 
 <a id="panneau-requetes"></a>
 ## Dashboards: panel queries

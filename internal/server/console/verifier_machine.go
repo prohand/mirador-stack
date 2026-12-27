@@ -88,13 +88,8 @@ type resultatVerification struct {
 	Recharger            bool
 }
 
-// resultatServices : résultat pour le bloc Services (services encore en
+// resultatServicesL : résultat pour le bloc Services (services encore en
 // échec après le relevé).
-func resultatServices(v *vueVerif, echecs []string) *resultatVerification {
-	return resultatServicesL(i18n.FR, v, echecs)
-}
-
-// resultatServicesL : resultatServices dans la langue l (SPEC § 159).
 func resultatServicesL(l i18n.Langue, v *vueVerif, echecs []string) *resultatVerification {
 	if v == nil || v.Etat == "" {
 		return nil
@@ -116,12 +111,8 @@ func resultatServicesL(l i18n.Langue, v *vueVerif, echecs []string) *resultatVer
 		Texte: i18n.Tf(l, "relevé reçu à %s · voir ses logs pour la cause", v.Recu)}
 }
 
-// resultatAlerte : résultat pour la page d'une alerte (fermée ou non).
-func resultatAlerte(v *vueVerif, enCours bool, quoi string) *resultatVerification {
-	return resultatAlerteL(i18n.FR, v, enCours, quoi)
-}
-
-// resultatAlerteL : resultatAlerte dans la langue l (SPEC § 159) ; quoi
+// resultatAlerteL : résultat pour la page d'une alerte (fermée ou non).
+// Dans la langue l (SPEC § 159) ; quoi
 // (résumé de l'alerte) est traduit s'il est au catalogue.
 func resultatAlerteL(l i18n.Langue, v *vueVerif, enCours bool, quoi string) *resultatVerification {
 	if v == nil || v.Etat == "" {

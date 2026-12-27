@@ -582,19 +582,13 @@ func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeT
 	m.err = nil
 }
 
-// quantileSeaux : quantile q d'un histogramme (seaux cumulés : borne « le »
-// → nombre), avec interpolation linéaire dans le seau, comme
-// histogram_quantile de Prometheus. NaN : aucune requête mesurée.
-func quantileSeaux(q float64, seaux map[float64]float64) float64 {
-	v, _ := quantilePlusTW(q, seaux)
-	return v
-}
-
 // borneCourteTW : dernière borne que tous les agents comptent (2,5 s) ; les
 // suivantes (5, 10, 30 s) datent du § 445.
 var borneCourteTW = protocole.DirectWebBornes[len(protocole.DirectWebBornes)-1]
 
-// quantilePlusTW : comme quantileSeaux ; plus à vrai : le quantile est
+// quantilePlusTW : quantile q d'un histogramme (seaux cumulés : borne « le »
+// → nombre), avec interpolation linéaire dans le seau, comme
+// histogram_quantile de Prometheus. NaN : aucune requête mesurée. plus à vrai : le quantile est
 // au-delà de la plus grande borne connue, à écrire « > 2,5 s » (SPEC § 445).
 func quantilePlusTW(q float64, seaux map[float64]float64) (v float64, plus bool) {
 	if len(seaux) < 2 {

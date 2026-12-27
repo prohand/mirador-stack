@@ -87,27 +87,20 @@ func resumeRucheL(lg i18n.Langue, total int, n map[string]int) string {
 
 // resumeRuche : version française d'origine.
 func resumeRuche(total int, n map[string]int) string {
-	s := strconv.Itoa(total) + " " + accordNombre(total, "élément", "éléments")
+	s := strconv.Itoa(total) + " " + accordSimple(total, "élément", "éléments")
 	if n["cr"] > 0 {
-		s += " · " + strconv.Itoa(n["cr"]) + " " + accordNombre(n["cr"], "critique", "critiques")
+		s += " · " + strconv.Itoa(n["cr"]) + " " + accordSimple(n["cr"], "critique", "critiques")
 	}
 	if n["av"] > 0 {
-		s += " · " + strconv.Itoa(n["av"]) + " " + accordNombre(n["av"], "avertissement", "avertissements")
+		s += " · " + strconv.Itoa(n["av"]) + " " + accordSimple(n["av"], "avertissement", "avertissements")
 	}
 	if n["mu"] > 0 {
-		s += " · " + strconv.Itoa(n["mu"]) + " " + accordNombre(n["mu"], "muet ou inconnu", "muets ou inconnus")
+		s += " · " + strconv.Itoa(n["mu"]) + " " + accordSimple(n["mu"], "muet ou inconnu", "muets ou inconnus")
 	}
 	if n["cr"]+n["av"]+n["mu"] == 0 {
 		s += " · tout va bien"
 	}
 	return s
-}
-
-func accordNombre(n int, un, plusieurs string) string {
-	if n > 1 {
-		return plusieurs
-	}
-	return un
 }
 
 func nouvelleCase(nom, sous, classe, lien, titre string) caseRuche {

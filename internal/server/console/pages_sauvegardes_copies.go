@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -94,7 +95,7 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 			if ns != "" {
 				ou += " (" + ns + ")"
 			}
-			if !contient(l.Ou, ou) {
+			if !slices.Contains(l.Ou, ou) {
 				l.Ou = append(l.Ou, ou)
 			}
 			if e.Valeur > 0 {
@@ -148,7 +149,7 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 			if x.Releve.Stockage != "" {
 				ou = x.Releve.Stockage + " (" + x.Machine + ")"
 			}
-			if !contient(l.Ou, ou) {
+			if !slices.Contains(l.Ou, ou) {
 				l.Ou = append(l.Ou, ou)
 			}
 			if x.Releve.Fin.After(l.Derniere) {

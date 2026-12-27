@@ -1005,7 +1005,7 @@ type vueToken struct {
 // adresseRefuseeDe : l'adresse envoyée par le formulaire doit être celle
 // du dernier refus « adresse non autorisée » de la machine, pas encore
 // autorisée (on n'ajoute pas n'importe quoi par ce bouton).
-func (c *Console) adresseRefuseeDe(q *req, nom, adresse string) (string, error) {
+func (c *Console) adresseRefuseeDe(q *req, adresse string) (string, error) {
 	m, trouvee := c.machine(q)
 	if !trouvee || c.opt.Ingestion == nil {
 		return "", errors.New("machine inconnue")
@@ -1581,7 +1581,7 @@ func (c *Console) postMachine(q *req) {
 		// « Autoriser cette adresse » (retour du 26/11) : seulement l'adresse
 		// du dernier refus de cette machine, ajoutée à la liste existante.
 		var adresse string
-		if adresse, err = c.adresseRefuseeDe(q, nom, f("adresse")); err == nil {
+		if adresse, err = c.adresseRefuseeDe(q, f("adresse")); err == nil {
 			m, _ := c.machine(q)
 			err = flotte.DefinirIPs(ctx, c.db, nom, m.IPsAutorisees+", "+adresse, q.qui(), q.t)
 			ok = fmt.Sprintf("%s autorisée pour le token de %s", adresse, nom)
@@ -2417,21 +2417,20 @@ func (c *Console) donneesAller(q *req) {
 	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Mise à l'heure (NTP)", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
-		destination{"Journal d'audit", "Page", "/audit"}, destination{"Écran mural", "Page", "/wall"},
+		destination{"Écran mural", "Page", "/wall"},
 		destination{"Réglages", "Page", "/settings"})
 	if c.ipamActif(ctx) {
 		out = append(out, destination{"IPAM", "Page", "/ipam"})
 	}
 	olvid := c.olvidActive(ctx)
 	for _, s := range sectionsReglages {
-		if (s.Cle == "olvid" && !olvid) || ((s.Cle == "olvid" || s.Cle == "sso") && !q.admin()) {
+		if (s.Cle == "olvid" && !olvid) || (reglagesAdmin[s.Href] && !q.admin()) {
 			continue // pages réservées aux administrateurs
 		}
 		out = append(out, destination{q.T(s.Titre), "Réglage", s.Href})
 	}
 	if q.admin() {
-		out = append(out, destination{"Utilisateurs", "Page", "/users"}, destination{"Sécurité", "Page", "/security"},
-			destination{q.T("Ajouter une machine"), "Action", "/machines/add"})
+		out = append(out, destination{q.T("Ajouter une machine"), "Action", "/machines/add"})
 		if r := c.interfaceCourante.Load(); r != nil && r.Explorer {
 			out = append(out, destination{"Explorer", "Page", "/explorer"})
 		}

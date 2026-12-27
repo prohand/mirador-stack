@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -235,7 +236,7 @@ func DefinirReglages(ctx context.Context, db *sql.DB, cle []byte, s Saisie, qui 
 			return fmt.Errorf("%s : « %s » obligatoire", info.Titre, ch.Titre)
 		case len(v) > 300 || strings.ContainsAny(v, " \r\n\t\"'"):
 			return fmt.Errorf("%s : « %s » invalide", info.Titre, ch.Titre)
-		case ch.Choix != nil && !contient(ch.Choix, v):
+		case ch.Choix != nil && !slices.Contains(ch.Choix, v):
 			return fmt.Errorf("%s : « %s » inconnu", info.Titre, ch.Titre)
 		}
 		if ch.Secret {
@@ -257,13 +258,4 @@ func DefinirReglages(ctx context.Context, db *sql.DB, cle []byte, s Saisie, qui 
 	}
 	r.Domaine, r.Annuaire, r.AttenteMax = domaine, annuaire, s.AttenteMax
 	return ecrireReglages(ctx, db, r, qui, maintenant)
-}
-
-func contient(liste []string, v string) bool {
-	for _, x := range liste {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }

@@ -129,4 +129,4 @@ see [agents.md](agents.md#mass-installation).
   [administration-serveur.md](../administration-serveur.md)).
 - Agents: *Agent updates* in the interface (signed versions).
 - Backups: daily, encrypted, kept in the data volume. Copy them off the host
-  (*Settings › Backups*; [sauvegarde-restauration.md](../sauvegarde-restauration.md)).
+  (*Settings › mirador backup*; [sauvegarde-restauration.md](../sauvegarde-restauration.md)).

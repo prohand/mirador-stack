@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,21 +47,12 @@ func clesVerification(ctx context.Context, db *sql.DB) (string, error) {
 	}
 	if majagent.ClesPubliques != "" {
 		for _, c := range strings.Split(majagent.ClesPubliques, ",") {
-			if !contientCle(ls, c) {
+			if !slices.Contains(ls, c) {
 				ls = append(ls, c)
 			}
 		}
 	}
 	return strings.Join(ls, ","), nil
-}
-
-func contientCle(l []string, v string) bool {
-	for _, x := range l {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 // DefinirClesPubliques : remplace les clés réglées (vide = aucune), avec

@@ -34,6 +34,18 @@ func (c *Console) dechiffrerTOTP(v string) (string, error) {
 	return secrets.Dechiffrer(c.opt.Cle, usageTOTP, v)
 }
 
+// baseEnPanne : connexion impossible, la base ne répond pas. Le code 2FA utilisé
+// doit être noté (il ne sert qu'une fois) : sans écriture, pas de connexion.
+// Disque plein : le dire, c'est à régler sur la machine (SPEC § 454).
+func (c *Console) baseEnPanne(w http.ResponseWriter, r *http.Request, err error) {
+	c.journal.Error("console : connexion impossible, base en panne", "erreur", err)
+	texte := "base indisponible"
+	if err != nil && strings.Contains(err.Error(), "database or disk is full") {
+		texte = "disque du serveur mirador plein : libérer de la place sur cette machine, puis se reconnecter (pas besoin de redémarrer)"
+	}
+	http.Error(w, i18n.T(langueRequete(r), texte), http.StatusServiceUnavailable)
+}
+
 // donneesConnexion : ce qu'affichent les pages de connexion.
 type donneesConnexion struct {
 	Nom, Erreur, Secret, Jeton string
@@ -81,7 +93,7 @@ func (c *Console) pageConnexionAvec(w http.ResponseWriter, r *http.Request, code
 func (c *Console) pageConnexion(w http.ResponseWriter, r *http.Request) {
 	// Lien « English / Français » du bas de la page (SPEC § 159).
 	if l := r.URL.Query().Get("lang"); i18n.Valide(l) {
-		poserCookieLangue(w, r, l)
+		poserCookieLangue(w, l)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
@@ -213,7 +225,7 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	defer finir()
 	u, err := auth.LireUtilisateur(r.Context(), c.db, nom)
 	if err != nil && !errors.Is(err, auth.ErrUtilisateurInconnu) {
-		http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
+		c.baseEnPanne(w, r, err)
 		return
 	}
 	empreinte := u.MotDePasse
@@ -394,7 +406,7 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 	if secours := r.PostFormValue("secours"); secours != "" {
 		bon, err := auth.UtiliserCodeSecours(r.Context(), c.db, u, secours, ip, t)
 		if err != nil {
-			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
+			c.baseEnPanne(w, r, err)
 			return
 		}
 		if !bon {
@@ -417,7 +429,7 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 	pas, bon := auth.VerifierTOTP(secret, r.PostFormValue("code"), t, u.TOTPDernier)
 	if bon {
 		if bon, err = auth.NoterPasTOTP(r.Context(), c.db, u.ID, pas, t); err != nil {
-			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
+			c.baseEnPanne(w, r, err)
 			return
 		}
 	}
@@ -464,7 +476,7 @@ func (c *Console) postPasskey(w http.ResponseWriter, r *http.Request) {
 	}()
 	if err != nil {
 		if !errors.Is(err, auth.ErrPasskey) {
-			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
+			c.baseEnPanne(w, r, err)
 			return
 		}
 		c.journal.Warn("console : passkey refusée", "ip", ip, "utilisateur", u.Nom, "detail", err.Error())
@@ -602,7 +614,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 	p, err := auth.PasskeyParIdentifiant(r.Context(), c.db, r.PostFormValue("identifiant"))
 	if err != nil {
 		if !errors.Is(err, auth.ErrPasskey) {
-			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
+			c.baseEnPanne(w, r, err)
 			return
 		}
 		refuser(http.StatusUnauthorized, "", "passkey inconnue")
@@ -629,7 +641,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := auth.NoterPasskeyUtilisee(r.Context(), c.db, p.ID, compteur, t); err != nil {
-		http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
+		c.baseEnPanne(w, r, err)
 		return
 	}
 	// Nouvelle session : une ancienne session du navigateur n'est jamais reprise.

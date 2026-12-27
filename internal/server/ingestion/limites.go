@@ -477,9 +477,6 @@ type Places struct {
 	attenteMachine time.Duration
 }
 
-// NouvellesPlaces : n places.
-func NouvellesPlaces(n int) *Places { return &Places{n: max(1, n)} }
-
 // Prendre : faux si toutes les places sont prises.
 func (p *Places) Prendre() bool {
 	p.mu.Lock()

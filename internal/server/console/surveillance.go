@@ -299,14 +299,6 @@ func lireReleve(ech []alertes.Echantillon) releve {
 	return r
 }
 
-// pluriel : « 1 disque », « 3 disques ».
-func pluriel(n int, mot string) string {
-	if n > 1 {
-		mot += "s"
-	}
-	return fmt.Sprintf("%d %s", n, mot)
-}
-
 // compte : « 3 disques » (format « %d disque(s) » du catalogue), accordé
 // dans la langue l.
 func compte(l i18n.Langue, format string, n int) string {
@@ -423,14 +415,9 @@ func (r *releve) detailSurv(cle string, l i18n.Langue) (present bool, detail str
 	return false, "", false
 }
 
-// classerSurveillance : état de chaque élément pour une machine, d'après sa
+// classerSurveillanceL : état de chaque élément pour une machine, d'après sa
 // configuration effective et ses dernières métriques.
-func classerSurveillance(cfg *distant.ConfigDistante, ech []alertes.Echantillon, capable bool) vueSurveillance {
-	return classerSurveillanceL(cfg, ech, capable, i18n.FR)
-}
-
-// classerSurveillanceL : comme classerSurveillance, textes dans la langue
-// lg (SPEC § 159). Les clés (Cle, Genre) ne sont jamais traduites : elles
+// Textes dans la langue lg (SPEC § 159). Les clés (Cle, Genre) ne sont jamais traduites : elles
 // servent aux noms des champs du formulaire.
 func classerSurveillanceL(cfg *distant.ConfigDistante, ech []alertes.Echantillon, capable bool, lg i18n.Langue) vueSurveillance {
 	r := lireReleve(ech)

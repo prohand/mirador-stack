@@ -1,5 +1,6 @@
 {{define "contenu"}}{{$s := .D.S}}
 <h1>{{t "Sécurité de l'interface"}}</h1>
+{{template "onglets-reglages" (onglet $ "securite")}}
 <section class="carte bilan-securite"><div class="titre-icone"><span class="puce vert"><svg class="icone"><use href="#i-bouclier"></use></svg></span><h2>{{t "Bilan"}}</h2></div>
 <ul class="bilan">{{range .D.Bilan}}<li class="{{if .OK}}ok{{else}}attention{{end}}"><span class="signe" aria-hidden="true">{{if .OK}}✓{{else}}!{{end}}</span><span>{{t .Texte}}{{if .Lien}} — <a href="{{.Lien}}">{{if egal .Lien "#acces"}}{{t "voir"}}{{else}}{{t "ouvrir"}}{{end}}</a>{{end}}</span></li>{{end}}</ul>
 </section>

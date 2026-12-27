@@ -88,12 +88,7 @@ type donneesRegarder struct {
 // lignesChaleurApercu : machines de la carte de chaleur réduite.
 const lignesChaleurApercu = 5
 
-// regarderAccueil : liste, bandeau, cases et aperçu, d'après d (déjà rempli).
-func (c *Console) regarderAccueil(ctx context.Context, d *donneesAccueil, majEchec map[string]string, t time.Time) donneesRegarder {
-	return c.regarderAccueilL(ctx, i18n.FR, d, majEchec, t)
-}
-
-// regarderAccueilL : regarderAccueil, textes dans la langue l (SPEC § 159).
+// regarderAccueilL : liste, bandeau, cases et aperçu, d'après d (déjà rempli).
 func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donneesAccueil, majEchec map[string]string, t time.Time) donneesRegarder {
 	// tr : texte fixe ; trf : texte avec des valeurs, « (s) » accordés.
 	tr := func(s string) string { return i18n.T(lg, s) }
@@ -149,7 +144,11 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 	}
 	if n := c.nbTachesEnProbleme(ctx, t); n > 0 {
 		add(aRegarder{Classe: "attention", Icone: "calendrier", Puce: "orange", Court: tr("tâches"), Titre: trf("%d tâche(s) planifiée(s) en échec ou en retard", n),
-			Texte: tr("sauvegardes, timers, tâches suivies"), Lien: "/tasks?filtre=probleme", Action: tr("Détail")})
+			Texte: tr("timers, conteneurs, tâches suivies"), Lien: "/tasks?filtre=probleme", Action: tr("Détail")})
+	}
+	if n := c.nbSauvegardesEnProbleme(ctx, t); n > 0 {
+		add(aRegarder{Classe: "attention", Icone: "sauvegarde", Puce: "orange", Court: tr("sauvegardes"), Titre: trf("%d sauvegarde(s) en échec, en retard ou inhabituelle(s)", n),
+			Texte: tr("page Sauvegardes"), Lien: "/backups?filtre=probleme#sauvegardes", Action: tr("Détail")})
 	}
 	if len(disques) > 0 {
 		titre := tr("1 disque bientôt plein")
@@ -415,13 +414,8 @@ func aRegarderMachines(d *donneesAccueil, majEchec map[string]string) []string {
 // la même que le sommaire de la page machine).
 type raisonMachine struct{ Nom, Raison, Lien string }
 
-// raisonsMachines : machines de aRegarderMachines avec la raison la plus
+// raisonsMachinesL : machines de aRegarderMachines avec la raison la plus
 // grave de chacune (muette, mise à jour en échec, alerte, disque).
-func raisonsMachines(d *donneesAccueil, majEchec map[string]string) []raisonMachine {
-	return raisonsMachinesL(i18n.FR, d, majEchec)
-}
-
-// raisonsMachinesL : raisonsMachines, raisons dans la langue l.
 func raisonsMachinesL(lg i18n.Langue, d *donneesAccueil, majEchec map[string]string) []raisonMachine {
 	trf := func(format string, v ...any) string { return accorderTexteL(lg, i18n.Tf(lg, format, v...)) }
 	parNom := map[string]ligneParc{}

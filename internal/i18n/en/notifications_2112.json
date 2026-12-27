@@ -14,7 +14,6 @@
   "si le principal tombe, rien ne part": "if the primary fails, nothing is sent",
   "sur le canal principal (%s)": "on the primary channel (%s)",
   "un seul suffit ; le secours prend le relais si le principal tombe": "one is enough; the backup takes over if the primary fails",
-  "vérifications, adresses privées": "checks, private addresses",
   "« Activer l'envoi » (en haut de cette carte)": "“Enable sending” (top of this card)",
   "« Regrouper pendant » : écart minimum entre deux messages d'un même groupe (défaut 5 min). Escalade : alerte pas prise en charge après ce délai, aussi envoyée au canal de secours (une fois).": "“Group for”: minimum gap between two messages of the same group (default 5 min). Escalation: alert not taken in charge after this delay, also sent to the backup channel (once).",
   "« Tester » ce canal": "“Test” this channel"

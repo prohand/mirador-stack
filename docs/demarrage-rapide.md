@@ -131,5 +131,5 @@ Beaucoup de machines (jeton de déploiement, MSI par GPO ou Intune, Ansible) :
   [administration-serveur.md](administration-serveur.md)).
 - Agents : *Mises à jour des agents* dans l'interface (versions signées).
 - Sauvegardes : quotidiennes, chiffrées, dans le volume des données. Les
-  copier hors de la machine (*Réglages › Sauvegardes* ;
+  copier hors de la machine (*Réglages › Sauvegarde de mirador* ;
   [sauvegarde-restauration.md](sauvegarde-restauration.md)).

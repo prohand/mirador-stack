@@ -219,7 +219,7 @@ proxy est ajouté aux commandes affichées (téléchargement compris) : `--proxy
 (Linux, collecteur), `-Proxy` (PowerShell), `PROXY=` (MSI), `MIRADOR_PROXY=`
 (fichier de la GPO). Il est gardé dans `agent.conf` (`MIRADOR_PROXY`).
 
-**Ensuite, dans l'interface** : *Réglages › Configuration des agents › Proxy
+**Ensuite, dans l'interface** : *Machines › Configuration des agents › Proxy
 HTTP(S) vers ce serveur*, pour toutes les machines, un groupe ou une
 machine. Si le serveur reste injoignable par ce proxy pendant 5 minutes,
 l'agent revient seul à son réglage local (une faute de frappe ne coupe

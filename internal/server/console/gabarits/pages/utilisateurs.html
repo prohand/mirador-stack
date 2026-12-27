@@ -1,6 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="titre-page"><div><h1>{{t "Utilisateurs"}}</h1><p><strong>{{t "admin"}}</strong>{{t " : tout ·"}} <strong>{{t "lecture"}}</strong>{{t " : consultation seule. Chaque action demande votre code 2FA."}}</p></div>
 <div class="actions"><a class="bouton" href="#nouveau">{{t "+ Nouveau compte"}}</a></div></div>
+{{template "onglets-reglages" (onglet $ "utilisateurs")}}
 <div class="resume-notif">
 <span class="pastille">{{$d.Actifs}} {{accord $d.Actifs "compte(s) actif(s)"}}</span>
 <span class="pastille info">{{$d.Admins}} {{accord $d.Admins "admin(s)"}}</span>

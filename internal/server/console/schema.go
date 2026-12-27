@@ -1505,22 +1505,6 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 			}
 		}
 	}
-	basSauv := q.T("VM et LXC couvertes")
-	if len(sansSauv) > 0 {
-		basSauv = sansSauv[0]
-		if len(sansSauv) > 1 {
-			basSauv += " " + q.Tf("et %d autres", len(sansSauv)-1)
-		}
-	}
-	if nonSuivies > 0 {
-		// ESXi, Hyper-V : la plateforme ne dit rien des sauvegardes.
-		ns := accorderTexteL(q.l, q.Tf("%d VM non suivie(s)", nonSuivies))
-		if len(sansSauv) == 0 {
-			basSauv = ns
-		} else {
-			basSauv += " · " + ns
-		}
-	}
 	// Chiffres adaptés à ce qui existe (SPEC § 214.8) : une case n'est
 	// montrée que si le parc a de quoi la remplir.
 	basHotes := basPlateformes(plats, parPlat)
@@ -1552,7 +1536,7 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 			// ESXi, Hyper-V : la plateforme ne dit rien des sauvegardes.
 			basSauv += " · " + accorderTexteL(q.l, q.Tf("%d VM non suivie(s)", nonSuivies))
 		}
-		ch := chiffreSchema{Titre: q.T("Sans sauvegarde"), Valeur: strconv.Itoa(len(sansSauv)), Bas: basSauv, Lien: "/tasks"}
+		ch := chiffreSchema{Titre: q.T("Sans sauvegarde"), Valeur: strconv.Itoa(len(sansSauv)), Bas: basSauv, Lien: c.lienSansSauvegarde()}
 		if len(sansSauv) > 0 {
 			ch.Classe = "attention"
 		}
@@ -2013,7 +1997,7 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 		v.Lignes = append(v.Lignes, l)
 	}
 	if inv.sansSauvegarde {
-		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("aucune sauvegarde planifiée"), Pastille: q.T("à regarder"), Classe: "attention", Lien: "/tasks"})
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("aucune sauvegarde planifiée"), Pastille: q.T("à regarder"), Classe: "attention", Lien: c.lienSansSauvegarde()})
 	}
 	if inv.sauvegardeInconnue {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("non suivie par mirador")})

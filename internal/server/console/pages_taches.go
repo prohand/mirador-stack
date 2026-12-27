@@ -25,7 +25,7 @@ import (
 	"mirador-stack/internal/server/web"
 )
 
-// Tâches planifiées (SPEC § 80) : page Sondes › Tâches planifiées, et
+// Tâches planifiées (SPEC § 80) : page Infrastructure › Tâches planifiées, et
 // adresse /ping/<jeton> appelée par une tâche à la fin de son exécution.
 
 // --- /ping/<jeton>[/echec | /debut | /code/<n>]?duree=<s>&message=… ---------------
@@ -241,12 +241,7 @@ func prochaineTache(r taches.Releve, periode time.Duration) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// prochaineTexte : « dans 9 h », « prévue il y a 2 h » ("" : inconnue).
-func prochaineTexte(p, maintenant time.Time) string {
-	return prochaineTexteL(i18n.FR, p, maintenant)
-}
-
-// prochaineTexteL : prochaineTexte dans une langue (« in 9 h »).
+// prochaineTexteL : « dans 9 h », « prévue il y a 2 h » ("" : inconnue).
 func prochaineTexteL(l i18n.Langue, p, maintenant time.Time) string {
 	switch {
 	case p.IsZero():
@@ -321,6 +316,9 @@ type donneesTaches struct {
 	Probleme bool
 	// Q : recherche par nom de tâche ou de machine (grand parc, SPEC § 141).
 	Q string
+	// NbSauvegardes, NbSauvProbleme : sauvegardes suivies, montrées dans
+	// la page Sauvegardes seulement (sortirSauvegardes, SPEC § 452).
+	NbSauvegardes, NbSauvProbleme int
 	// SansSauvegarde : VM et conteneurs qu'aucun travail de sauvegarde
 	// Proxmox ne couvre (SPEC § 95, lu par l'assistant root).
 	SansSauvegarde []vmSansSauvegarde
@@ -343,14 +341,9 @@ var textesSources = map[string]string{"systemd": "Timer systemd", "docker": "Con
 	"pbs": "Proxmox Backup Server", taches.SourcePing: "Signal (curl)", taches.SourceWindows: "Journal Windows",
 	taches.SourceVeeam: "Veeam Backup & Replication", taches.SourceCommvault: "Commvault"}
 
-// descriptionTache : ce que fait une tâche, en clair, d'après sa source et son
+// descriptionTacheL : ce que fait une tâche, en clair, d'après sa source et son
 // nom (tâches Proxmox : « type [identifiant] », lues dans le journal des
 // tâches du nœud, SPEC § 80).
-func descriptionTache(source, nom string) string {
-	return descriptionTacheL(i18n.FR, source, nom)
-}
-
-// descriptionTacheL : descriptionTache dans une langue.
 func descriptionTacheL(l i18n.Langue, source, nom string) string {
 	typ, id, _ := strings.Cut(nom, " ")
 	switch source {
@@ -619,14 +612,20 @@ func (c *Console) tachesMachine(q *req, machine string) *donneesTaches {
 }
 
 // nbTachesEnProbleme : compteur du menu (tâches suivies en échec ou en
-// retard, d'après les séries écrites chaque minute par le serveur).
+// retard, d'après les séries écrites chaque minute par le serveur). Les
+// sauvegardes ont leur propre compteur (nbSauvegardesEnProbleme), sauf module
+// Sauvegardes décoché (SPEC § 452).
 func (c *Console) nbTachesEnProbleme(ctx context.Context, t time.Time) int {
 	if c.lecteur == nil {
 		return 0
 	}
-	ech, err := c.instant(ctx, `count((mirador_tache_echeance_timestamp_seconds < time())
+	sauf := ""
+	if c.sauvegardesActif() {
+		sauf = " unless on (instance, source, tache) mirador_tache_sauvegarde"
+	}
+	ech, err := c.instant(ctx, `count(((mirador_tache_echeance_timestamp_seconds < time())
 		or on (instance, source, tache) (mirador_tache_suivie and on (instance, source, tache) mirador_tache_code != 0)
-		or on (instance, source, tache) max by (instance, source, tache) (mirador_tache_anomalie)) or vector(0)`, t)
+		or on (instance, source, tache) max by (instance, source, tache) (mirador_tache_anomalie))`+sauf+`) or vector(0)`, t)
 	if err != nil || len(ech) == 0 || math.IsNaN(ech[0].Valeur) {
 		return 0
 	}
@@ -641,8 +640,52 @@ func (c *Console) pageTaches(q *req) {
 		return
 	}
 	d := c.donneesTaches(q, "")
+	c.sortirSauvegardes(q.r.Context(), &d)
 	d.Probleme = q.r.URL.Query().Get("filtre") == "probleme"
 	c.rendreTaches(q, d)
+}
+
+// sortirSauvegardes : une sauvegarde est montrée à un seul endroit, la page
+// Sauvegardes (SPEC § 452). Module Sauvegardes décoché : elle reste ici.
+func (c *Console) sortirSauvegardes(ctx context.Context, d *donneesTaches) {
+	if !c.sauvegardesActif() {
+		return
+	}
+	mots := taches.LireMots(ctx, c.db)
+	var suivies []ligneTache
+	for _, l := range d.Suivies {
+		if !taches.EstSauvegarde(l.T, mots) {
+			suivies = append(suivies, l)
+			continue
+		}
+		d.NbSauvegardes++
+		switch {
+		case l.Etat.Probleme:
+			d.NbSauvProbleme++
+			d.NbProbleme--
+		case l.Etat.Classe == "ok":
+			d.NbOK--
+		}
+	}
+	d.Suivies = suivies
+	// Détectées : la page Sauvegardes les propose déjà.
+	var detectees []tacheDetectee
+	for _, x := range d.Detectees {
+		if _, ok := taches.Reconnue(x.Source, x.Nom, mots); !ok {
+			detectees = append(detectees, x)
+		} else if x.Code != 0 {
+			d.NbDetecteesEchec--
+		}
+	}
+	d.Detectees = detectees
+}
+
+// pageDeLaTache : page qui montre une tâche suivie (retour d'un formulaire).
+func (c *Console) pageDeLaTache(ctx context.Context, t *taches.Tache) string {
+	if t != nil && c.sauvegardesActif() && taches.EstSauvegarde(*t, taches.LireMots(ctx, c.db)) {
+		return "/backups"
+	}
+	return "/tasks"
 }
 
 // rendreTaches : page des tâches (groupes par machine, filtre).
@@ -745,14 +788,14 @@ func (c *Console) postTaches(q *req) {
 	f := q.r.PostForm
 	id, _ := strconv.ParseInt(f.Get("id"), 10, 64)
 	var err error
-	msg := ""
+	msg, page := "", "/tasks"
 	switch f.Get("action") {
 	case "suivre":
 		var t taches.Tache
 		if t, err = lireReglagesTache(f); err == nil {
 			t.Source, t.Machine = f.Get("source"), f.Get("machine")
 			if err = taches.Suivre(ctx, c.db, t, q.t); err == nil {
-				msg = "tâche « " + t.Nom + " » suivie"
+				msg, page = "tâche « "+t.Nom+" » suivie", c.pageDeLaTache(ctx, &t)
 				_ = Auditer(ctx, c.db, q.qui(), "tache_suivie", t.Machine+" "+t.Nom, "", "", q.ip.String(), q.t)
 			}
 		}
@@ -785,6 +828,7 @@ func (c *Console) postTaches(q *req) {
 		if jeton, err = taches.NouveauJeton(ctx, c.db, id); err == nil {
 			_ = Auditer(ctx, c.db, q.qui(), "tache_jeton", strconv.FormatInt(id, 10), "", "", q.ip.String(), q.t)
 			d := c.donneesTaches(q, "")
+			c.sortirSauvegardes(ctx, &d)
 			d.Nouveau = &nouveauPing{Nom: f.Get("nom"), URL: d.Base + "/ping/" + jeton}
 			c.rendreTaches(q, d)
 			return
@@ -803,7 +847,9 @@ func (c *Console) postTaches(q *req) {
 			}
 			if err = taches.Modifier(ctx, c.db, t); err == nil {
 				msg = "tâche modifiée"
-				if apres := c.tacheParID(ctx, id); apres != nil && avant != nil && resumeTache(avant) != resumeTache(apres) {
+				apres := c.tacheParID(ctx, id)
+				page = c.pageDeLaTache(ctx, apres)
+				if apres != nil && avant != nil && resumeTache(avant) != resumeTache(apres) {
 					_ = Auditer(ctx, c.db, q.qui(), "tache_modifiee", strings.TrimSpace(apres.Machine+" "+apres.Nom), resumeTache(avant), resumeTache(apres), q.ip.String(), q.t)
 				}
 			}
@@ -842,7 +888,7 @@ func (c *Console) postTaches(q *req) {
 		c.retour(q, r, err, msg)
 		return
 	}
-	c.retour(q, "/tasks", err, msg)
+	c.retour(q, page, err, msg)
 }
 
 // tacheParID : tâche suivie, nil si absente.

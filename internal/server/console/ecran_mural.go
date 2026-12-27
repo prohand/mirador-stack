@@ -4,6 +4,7 @@ package console
 
 import (
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -108,7 +109,7 @@ func (c *Console) pageMur(q *req) {
 				if n == "" {
 					n = i18n.T(q.l, libelleRegle(a.Regle))
 				}
-				if !contient(noms, n) {
+				if !slices.Contains(noms, n) {
 					noms = append(noms, n)
 				}
 			}
@@ -232,15 +233,6 @@ func grouperParSite(parc []ligneParc) []groupeMur {
 		return comparerNaturel(a.Nom, b.Nom) < 0
 	})
 	return gs
-}
-
-func contient(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // ARegarderMur : machine montrée en grande tuile, en tête de l'écran mural

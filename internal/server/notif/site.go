@@ -186,7 +186,7 @@ func (g *Aiguilleur) retenue(gr *groupe, s *suivi, t time.Time) bool {
 // regrouperSites (sous verrou) : les pannes des machines d'un site
 // injoignable passent dans le groupe du site (un seul message). Une alerte
 // déplacée y reste jusqu'à sa fin (son retour est annoncé avec le site).
-func (g *Aiguilleur) regrouperSites(bas map[string]SiteInjoignable, t time.Time) {
+func (g *Aiguilleur) regrouperSites(bas map[string]SiteInjoignable) {
 	if len(bas) == 0 {
 		return
 	}

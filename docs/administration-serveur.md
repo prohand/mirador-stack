@@ -209,7 +209,7 @@ VictoriaMetrics (règle `OpnsenseMuet` de l'ancienne pile).
 
 ## Flux bloqués : carte en direct (SPEC.md § 135)
 
-Page Tableaux › *Flux bloqués* : flux entrants venus d'Internet et bloqués
+Menu Réseau › *Flux bloqués* : flux entrants venus d'Internet et bloqués
 par les pare-feu, en direct, sur une carte du monde et sur « Mon réseau »
 (pays → pare-feu → ports), sur 1 h à 30 jours.
 

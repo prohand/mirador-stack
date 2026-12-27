@@ -24666,3 +24666,78 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : aucune nouvelle. Rien n'est gardé d'un compte à l'autre ; la réserve des règles rend une copie, bornée.
 - **Tests** : `TestAlleger`, `TestRaccourcirChemin`, `TestCourbeCompresseePartagee`, `TestDefinitionGardee`, `TestLecteur`. Dans un navigateur :
   les 4 355 règles de style sont identiques avant et après, demandes de courbes comptées avec une horloge simulée.
+
+## 452. Navigation et options en double **[À valider]**
+
+- **Demande** : « Regarde au niveau navigation si on peut optimiser. Regarde aussi si des options ne sont pas en doublon », puis « Fais tout ».
+- **Options, une seule saisie** :
+  - **adresse de l'interface** : seulement dans Réglages › Interface. La connexion unique la reprend et affiche l'adresse de retour à déclarer.
+    Connexion unique active : la changer demande le code 2FA, même en mode administration, et une adresse inutilisable (vide, avec un
+    chemin) est refusée. Deux adresses différentes déjà saisies : la connexion unique **garde la sienne** (elle est déclarée chez le
+    fournisseur) ; une case sur sa page la remplace ;
+  - **adresses privées** des notifications : une case pour tous les canaux, au lieu d'une pour le webhook et d'une pour ntfy, e-mail et
+    heartbeat. Elle est cochée si l'une des deux l'était ; rien ne change avant le prochain « Enregistrer » de la page ;
+  - Fonctions › **SNMP, UniFi, Leazone** : cases retirées. Elles cachaient un bloc vide de la page du collecteur, sans arrêter de relevé.
+- **Menu, 29 → 26 entrées** :
+  - **Flux bloqués** entre dans Réseau (il fallait passer par Tableaux ou la recherche) ;
+  - **Éléments** sort : ses listes existent déjà. La page reste, par les étiquettes, Ctrl+K et le bas de Réglages ;
+  - **Utilisateurs, Sécurité, Journal d'audit** : Réglages › Accès, avec Connexion unique. « Serveur et accès » devient « Serveur » ;
+  - **Alertes** : 4 onglets au lieu de 7. Événements, Incidents, Coupures et Disponibilité sont sous « Historique » ;
+  - Réglages › « Sauvegardes » devient **« Sauvegarde de mirador »**, pour ne plus la confondre avec la page Sauvegardes du parc.
+- **Suite** (« Tu vois d'autres choses ? », « Fais tout ») :
+  - **une sauvegarde à un seul endroit** : une sauvegarde suivie ou détectée n'est plus répétée dans Tâches planifiées ni comptée deux fois
+    dans le menu. Tâches montre un lien (« 3 sauvegardes suivies dans la page Sauvegardes ») ; la vue d'ensemble a une ligne pour chacune.
+    Module Sauvegardes décoché : elles restent dans Tâches. La fiche d'une machine montre toujours les deux ;
+  - **Règles › Modifications** ouvre le journal d'audit filtré sur les règles (mêmes lignes, avec filtres, dates et export). L'ancienne
+    adresse y mène aussi ;
+  - Réglages › Trafic web : la carte « Module », qui renvoyait seulement à Fonctions, est une ligne en bas de page ;
+  - **chemins périmés** : 5 alertes, l'assistant et l'ajout d'une machine citaient d'anciennes places du menu. Les règles déjà en base sont
+    corrigées une fois au démarrage, sauf un texte réécrit par l'utilisateur.
+- **Gardé** : aucune adresse de page ne change (favoris, liens des messages). Menus personnalisés : ordre et pages masquées gardés, les
+  entrées retirées sont ignorées ; un raccourci du bas vers l'une d'elles disparaît (barre par défaut s'il n'en reste aucun). Compte
+  « lecture » : « Accès » montre seulement le journal d'audit.
+- **Corrigé au passage** : téléphone, page d'un collecteur : 40 px de trop en apparence Terminal ; impression : la seconde rangée
+  d'onglets de Réglages ne s'imprime plus.
+- **Retour à une version d'avant** : les réglages restent écrits comme avant (adresse aussi dans la connexion unique, choix aussi dans le
+  webhook), l'ancienne version les relit.
+- **Coût** : aucun relevé ni calcul nouveau ; une lecture de réglage de plus à l'ouverture de deux pages.
+- **Menaces** : adresse de retour détournée par une session volée → code 2FA frais, et le fournisseur n'accepte que les adresses
+  déclarées. La case unique élargit la permission du webhook aux autres canaux : elle le dit, et reste décochée d'office.
+- **Tests** : `TestMenuEntreesRetirees`, `TestReglagesAcces`, `TestOngletsAlertes`, `TestAdresseInterfaceUnique`,
+  `TestAdressesPriveesUneCase`, `TestModulesEquipementsRetires`, `TestSauvegardeUnSeulEndroit`, `TestRenvoisUtiles`,
+  `TestCheminsDesPages`. 20 pages vérifiées dans les huit apparences à 390, 768, 1024 et 1400 px.
+
+## 453. Nettoyage du code **[À valider]**
+
+- **Demande** : « Regarde pour nettoyer et optimiser le code sans rien casser ».
+- **Règle suivie** : retirer seulement ce qui est prouvé inutile. Aucun comportement, aucun texte, aucune page ne change.
+- **Retiré** :
+  - code du serveur jamais appelé : 5 fonctions, un champ, 7 fonctions et 2 morceaux de gabarit, un calcul fait deux fois (schéma) ;
+  - 22 fonctions appelées par les tests seulement (textes en français d'office) : rangées dans `francais_test.go`, hors du serveur ;
+  - 8 recherches dans une liste écrites à la main : `slices.Contains` ; 2 fonctions recopiées sous un autre nom ;
+  - 8 paramètres jamais lus ;
+  - 58 règles de style sans élément (anciennes pages).
+- **Gardé exprès** : code Windows et FreeBSD (vu comme inutile depuis Linux), fonctions des tests d'autres paquets, petites copies entre
+  l'agent et le serveur (l'agent n'importe pas le serveur : il reste petit), traductions d'anciens textes d'alertes (historique).
+- **Coût** : rien de mesurable en RAM ni en CPU ; ce gain est au § 451. Le code est plus court d'environ 300 lignes.
+- **Menaces** : aucune surface nouvelle.
+- **Contrôles** : tous les tests ; recherche de code mort (`deadcode`) vide côté tests ; 92 pages comparées élément par élément (place,
+  taille, couleurs) avec l'ancienne et la nouvelle feuille de style, à 390 px de jour et 1400 px de nuit : aucun écart dû au changement.
+
+## 454. Contrôle de stabilité **[À valider]**
+
+- **Demande** : « Je veux que ça soit stable ». Aucune fonction ajoutée. Essais avec les vrais programmes (serveur et agent), en HTTPS.
+- **Mise à jour depuis la 0.42.1, retour en arrière, nouvelle mise à jour** : pages, menu personnalisé, connexion unique et fonctions
+  décochées d'avant repris. Aucune migration de base : le retour en arrière marche avec les mêmes données.
+- **Arrêts brutaux** : serveur tué 5 fois, dont une coupure de 33 s où l'agent est tué aussi. Aucun trou de mesure, bases intactes.
+- **Disque du serveur plein** 50 s : aucun arrêt, mesures renvoyées par l'agent, reprise sans redémarrage.
+- **Charge** : 20 000 pages en trois fois 14 s : mémoire de 134 à 149 Mio, puis 132 au repos ; aucune erreur. 3 500 demandes sur un serveur
+  compilé avec la détection des accès concurrents : aucun trouvé.
+- **Tests instables** : tous les paquets sauf `server` et `console` lancés trois fois dans le désordre : aucun échec.
+- **Corrigé** :
+  - disque plein, la connexion répondait « base indisponible » sans rien au journal. Elle dit maintenant quoi faire, et l'erreur est au
+    journal. Elle reste refusée : un code 2FA qui n'est pas noté pourrait servir deux fois ;
+  - Connexion unique qui garde une adresse d'avant : la page disait aussi, à tort, que l'adresse venait de Réglages › Interface.
+- **Coût** : aucun. **Menaces** : l'état « disque plein » n'est dit qu'après le bon mot de passe ou une signature de passkey juste.
+- **Tests** : `TestConnexionDisquePlein`, `TestAdresseInterfaceUnique`.
+- **Pas essayé** : le collecteur (son code ne change pas), un vrai VPS, plusieurs jours de marche.

@@ -924,14 +924,9 @@ func (c *Console) nomsMachines(ctx context.Context) []string {
 	return out
 }
 
-// pucesSonde : adresse courte et pastilles de la colonne « Cible » : ce qui
+// pucesSondeL : adresse courte et pastilles de la colonne « Cible » : ce qui
 // diffère des réglages par défaut, et les infos utiles lues pendant l'essai
-// (jours restants du certificat). Textes en français.
-func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, k string, t time.Time) (cible string, https bool, p []puceTache) {
-	return pucesSondeL(i18n.FR, s, lues, k, t)
-}
-
-// pucesSondeL : comme pucesSonde, textes dans la langue l.
+// (jours restants du certificat). Textes dans la langue l.
 func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alertes.Echantillon, k string, t time.Time) (cible string, https bool, p []puceTache) {
 	cible = s.Cible
 	if r, ok := strings.CutPrefix(cible, "https://"); ok {

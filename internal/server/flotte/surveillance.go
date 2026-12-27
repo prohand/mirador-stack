@@ -81,13 +81,6 @@ var clesSauvegardes = map[string]bool{"sans_sauvegardes": true}
 // annoncent la capacité « proxy ».
 var clesProxy = map[string]bool{"proxy": true}
 
-// CleElements dit si une clé demande un agent qui connaît les éléments.
-func CleElements(cle string) bool { return clesElements[cle] }
-
-// ClePageMachine : clé réglée sur la page de la machine (bloc « À
-// surveiller »), et non dans « Configuration des agents ».
-func ClePageMachine(cle string) bool { return clesSurveillance[cle] || clesElements[cle] }
-
 // Jusqu'à 400 caractères (0.7.2) : place pour les capacités à venir ; les
 // binaires restent sous 100 pour les serveurs plus anciens.
 var formatCapacites = regexp.MustCompile(`^[a-z0-9,_-]{0,400}$`)

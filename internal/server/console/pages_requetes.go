@@ -200,10 +200,8 @@ var nomsOperateurs = map[string]string{
 	"==": "gardé s'il vaut", "!=": "gardé s'il ne vaut pas", "and": "et seulement là où il y a aussi", "or": "sinon", "unless": "sauf là où il y a",
 }
 
-// expliquer : une phrase courte (300 caractères au plus), en français.
-func expliquer(e parser.Expr) string { return expliquerL(i18n.FR, e) }
-
-// expliquerL : la même phrase dans une langue (SPEC § 159) : les mots
+// expliquerL : une phrase courte (300 caractères au plus) dans une langue
+// (SPEC § 159) : les mots
 // viennent du catalogue (« la somme » → « the sum »).
 func expliquerL(l i18n.Langue, e parser.Expr) string {
 	s := strings.TrimSpace(expliquerNoeud(l, e))

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"mirador-stack/internal/heure"
@@ -53,13 +52,12 @@ type moduleAffiche struct {
 }
 
 // modulesAffiches : liste fermée (les clés servent dans les gabarits).
+// SNMP, UniFi et Leazone n'y sont plus (SPEC § 452) : la case ne cachait qu'un
+// bloc vide de la page du collecteur et n'arrêtait aucun relevé.
 var modulesAffiches = []moduleAffiche{
 	{Cle: "docker", Titre: "Docker", Aide: "page Conteneurs, état des conteneurs des machines", Defaut: true},
 	{Cle: "bande_passante", Titre: "Bande passante et NetFlow", Aide: "page Bande passante, réception NetFlow par un collecteur"},
 	{Cle: "schema", Titre: "Schéma réseau", Aide: "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls ; éteint, la page est coupée et rien n'est calculé", Defaut: true},
-	{Cle: "snmp", Titre: "SNMP", Aide: "NAS (Synology…), imprimantes, commutateurs relevés par un collecteur"},
-	{Cle: "unifi", Titre: "UniFi", Aide: "contrôleur Ubiquiti relevé par un collecteur"},
-	{Cle: "leazone", Titre: "Leazone (DHCP)", Aide: "serveur DNS/DHCP Leazone relevé par un collecteur"},
 	{Cle: cleModuleSauvegardes, Titre: "Sauvegardes", Aide: "page Sauvegardes : toutes les sauvegardes, quelle que soit la source, et les machines qui n'en ont pas ; éteint, la page et son compteur sont coupés et les agents Windows ne lisent plus les journaux de Windows Server Backup et de Veeam", Defaut: true},
 	{Cle: cleModuleEcheances, Titre: "Garantie et fin de support", Aide: "fiche de chaque machine et Inventaire : fin de support du système et fin de garantie, rappelées avant la date ; éteint, rien n'est cherché ni montré, les dates saisies sont gardées", Defaut: true},
 	{Cle: cleModuleEnergie, Titre: "Consommation électrique", Aide: "page Consommation : watts, kWh et coût des onduleurs et des serveurs ; éteint, la page est coupée et rien n'est calculé, les réglages saisis sont gardés", Defaut: true},
@@ -115,7 +113,7 @@ func (r ReglagesModules) carte() map[string]bool {
 	return m
 }
 
-// Module : le module est affiché (gabarits : {{if $.Module "unifi"}}).
+// Module : le module est affiché (gabarits : {{if $.Module "docker"}}).
 func (p Page) Module(cle string) bool { return !p.Caches[cle] }
 
 // modulesCaches : liste gardée en mémoire (relue avec l'interface).
@@ -292,7 +290,7 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 			return err
 		}
 		c.oublierComptes()
-		poserCookieLangue(q.w, q.r, l)
+		poserCookieLangue(q.w, l)
 	}
 	// 2. Interface : fuseau, langue des messages, adresse d'ingestion.
 	avant := lireInterface(ctx, c.db)
@@ -306,13 +304,18 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 	if err != nil {
 		return err
 	}
-	lien := strings.TrimSpace(f.texte("lien"))
+	lien := sansBarre(f.texte("lien"))
 	rn, errN := notif.LireReglages(ctx, c.db)
 	if errN != nil {
 		return errN
 	}
+	// Connexion unique active sur cette adresse : son code frais et l'adresse
+	// de retour à déclarer sont sur la page Interface (SPEC § 452).
+	if o := c.lireOIDC(ctx); lien != sansBarre(rn.Lien) && o.Actif && o.suitLien(rn.Lien) {
+		return errors.New("adresse de l'interface utilisée par la connexion unique : la changer dans Réglages › Interface")
+	}
 	// Adresses reprises dans les commandes (root) et les messages, et
-	// application automatique des alertes (Règles › Modèles demande aussi le
+	// application automatique des alertes (Machines › Modèles demande aussi le
 	// code ; revue du 09/12, F1 : l'assistant peut être rejoué) : code 2FA ou
 	// mode administration (ouvert juste après la connexion). Vérifié avant
 	// toute écriture.
@@ -329,9 +332,11 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 	if err := c.enregistrerInterface(ctx, avant, r, q.qui(), q.ip.String(), q.t); err != nil {
 		return err
 	}
-	if lien != rn.Lien {
-		rn.Lien = lien
-		if err := notif.EcrireReglages(ctx, c.db, rn, c.opt.Cle, q.qui(), q.t); err != nil {
+	if lienAvant := rn.Lien; lien != lienAvant {
+		if err := c.ecrireLien(q, lien); err != nil {
+			return err
+		}
+		if _, err := c.suivreLien(q, lienAvant, lien); err != nil { // inactive : rien à déclarer
 			return err
 		}
 	}
@@ -347,7 +352,7 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 		return err
 	}
 	// 5. Alertes de base : modèles détectés appliqués automatiquement
-	// (Linux, Docker, certificats…), comme Règles › Modèles.
+	// (Linux, Docker, certificats…), comme Machines › Modèles.
 	if auto != modeles.LireAuto(ctx, c.db) {
 		if err := modeles.DefinirAuto(ctx, c.db, auto, q.qui(), q.t); err != nil {
 			return err

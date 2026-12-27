@@ -31,7 +31,7 @@ func TestNavigation227(t *testing.T) {
 	}
 	for chemin, titre := range map[string]string{
 		"/mute":            "<title>Silences et maintenances — mirador</title>",
-		"/security":        "<title>Sécurité de l&#39;interface — mirador</title>",
+		"/security":        "<title>Sécurité de l&#39;interface · Réglages — mirador</title>",
 		"/settings/ipam":   "<title>IPAM · Réglages — mirador</title>",
 		"/ipam":            "<title>IPAM — mirador</title>",
 		"/templates":       `href="/templates">Modèles de surveillance</a>`,
@@ -46,8 +46,8 @@ func TestNavigation227(t *testing.T) {
 			t.Errorf("%s : %q absent", chemin, titre)
 		}
 	}
-	if _, corps, _ = b.get(c, "/audit"); !strings.Contains(corps, `title="Journal d&#39;audit"`) {
-		t.Error("menu : « Journal d'audit » attendu (comme le titre de la page)")
+	if _, corps, _ = b.get(c, "/audit"); !strings.Contains(corps, `href="/audit">Journal d'audit</a>`) {
+		t.Error("onglet « Journal d'audit » attendu (comme le titre de la page)")
 	}
 }
 

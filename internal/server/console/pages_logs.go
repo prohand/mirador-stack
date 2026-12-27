@@ -165,7 +165,7 @@ func (c *Console) compterLogs(ctx context.Context, r journaux.Requete) (journaux
 	}
 	lim := journaux.LimitesRechercheDefaut()
 	lim.Duree = dureeComptage
-	return c.opt.Logs.Compter(ctx, r, lim, histoBarres, rangGravite)
+	return c.opt.Logs.Compter(ctx, r, lim, histoBarres, rangNiveau)
 }
 
 // dureeComptage : temps de calcul au plus (0,45 s mesuré pour 1,4 million de lignes).

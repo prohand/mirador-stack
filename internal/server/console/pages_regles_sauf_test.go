@@ -105,7 +105,7 @@ func TestReglesSaufEtListe(t *testing.T) {
 		t.Error("page de la règle : liste absente")
 	}
 	// Historique des modifications de la règle : ligne d'audit.
-	if _, corps, _ = b.get(cl, "/rules/history?regle=DisqueTest"); !strings.Contains(corps, "Machines exclues") {
+	if _, corps, _ = b.get(cl, lienHistoriqueRegles("DisqueTest")); !strings.Contains(corps, "Machines exclues") {
 		t.Error("historique : exclusion absente")
 	}
 	// Groupe entier : accepté, montré en clair (nombre de machines).

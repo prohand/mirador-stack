@@ -10,6 +10,7 @@ import (
 	"mirador-stack/internal/agent/config"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -821,7 +822,7 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 	v := q.r.URL.Query()
 	d.Probleme = v.Get("filtre") == "probleme"
 	d.Q = couperUTF8(strings.TrimSpace(v.Get("q")), 100)
-	if s := v.Get("site"); s != "" && contient(d.ChoixSites, s) {
+	if s := v.Get("site"); s != "" && slices.Contains(d.ChoixSites, s) {
 		d.Site = s
 	}
 	qmin := strings.ToLower(d.Q)
@@ -1000,6 +1001,15 @@ func (c *Console) nbSauvegardesEnProbleme(ctx context.Context, t time.Time) int 
 // sauvegardesActif : module « Sauvegardes » coché (Réglages › Interface ›
 // Modules, SPEC § 236.9).
 func (c *Console) sauvegardesActif() bool { return !c.modulesCaches()[cleModuleSauvegardes] }
+
+// lienSansSauvegarde : liste des VM sans sauvegarde (Sauvegardes ›
+// Couverture ; module décoché : page Tâches).
+func (c *Console) lienSansSauvegarde() string {
+	if c.sauvegardesActif() {
+		return "/backups#couverture"
+	}
+	return "/tasks"
+}
 
 func (c *Console) pageVueSauvegardes(q *req) {
 	// Module décoché : la page n'existe plus (404) et rien n'est calculé

@@ -51,6 +51,13 @@ section de cette page.
   code 2FA demandés). « Valeurs par défaut » n'y touche pas.
 
 <a id="installation-agent"></a>
+## Disque du serveur mirador plein
+
+- Les agents gardent leurs mesures et les renvoient dès qu'il y a de la place. Rien à redémarrer.
+- La page de connexion est refusée : mirador doit noter le code 2FA utilisé. Une page déjà ouverte marche encore.
+- Libérer de la place sur la machine (vieilles images Docker, journaux), puis raccourcir la conservation des
+  données dans Réglages.
+
 ## Installer un agent
 
 - Adresse utilisée par le script : celle d'**ingestion** (vhost des
@@ -509,8 +516,8 @@ aucun exporteur (même règle que les sondes).
 - Un simple GET vers l'adresse réglée, à chaque intervalle.
 - Indépendant des canaux : il s'arrête si le serveur ne peut plus évaluer
   ses règles, et le service externe te prévient alors.
-- Service sur ton réseau local (Uptime Kuma…) : cocher « Autoriser … une
-  adresse privée » plus haut dans la page.
+- Service sur ton réseau local (Uptime Kuma…) : cocher « Autoriser les
+  adresses privées » en haut de la page (une seule case pour tous les canaux).
 
 <a id="panneau-requetes"></a>
 ## Tableaux : requêtes d'un panneau

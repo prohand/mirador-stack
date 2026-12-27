@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -44,7 +45,7 @@ func ValiderCles(brut string) ([]string, error) {
 			if _, err := cles(c); err != nil {
 				return nil, fmt.Errorf("clé publique invalide (base64 de 32 octets attendu) : %q", c)
 			}
-			if !contient(out, c) {
+			if !slices.Contains(out, c) {
 				out = append(out, c)
 			}
 		}
@@ -53,15 +54,6 @@ func ValiderCles(brut string) ([]string, error) {
 		return nil, fmt.Errorf("%d clés au plus (l'actuelle et la suivante)", ClesMax)
 	}
 	return out, nil
-}
-
-func contient(l []string, v string) bool {
-	for _, x := range l {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 // ClesInstallees : clés intégrées + clés du fichier posé à l'installation,
@@ -99,7 +91,7 @@ func ClesInstallees(chemin string) (string, error) {
 				return "", fmt.Errorf("%s : %w", chemin, err)
 			}
 			for _, c := range ls {
-				if !contient(tout, c) {
+				if !slices.Contains(tout, c) {
 					tout = append(tout, c)
 				}
 			}

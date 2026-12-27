@@ -15,20 +15,20 @@ func TestGroupesLisibles(t *testing.T) {
 	if !groupeDeModele("modele_linux") || groupeDeModele("hote") {
 		t.Error("groupeDeModele")
 	}
-	o := ongletsReglagesDe("ipam", false)
-	if len(o.Groupes) != 5 || o.Groupes[4].Cle != "actif" || o.Groupes[0].Href != cheminFonctions || o.Groupes[1].Href != "/settings/notifications" {
+	o := ongletsReglagesDe("ipam", false, true)
+	if len(o.Groupes) != 6 || o.Groupes[5].Cle != "actif" || o.Groupes[0].Href != cheminFonctions || o.Groupes[1].Href != "/settings/notifications" {
 		t.Errorf("groupes : %+v", o.Groupes)
 	}
 	if len(o.Pages) != 3 || o.Pages[1].Cle != "ipam" {
 		t.Errorf("pages du groupe Inventaire : %+v", o.Pages)
 	}
 	// Olvid seulement si le canal est activé.
-	for _, x := range ongletsReglagesDe("notifications", false).Pages {
+	for _, x := range ongletsReglagesDe("notifications", false, true).Pages {
 		if x.Cle == "olvid" {
 			t.Error("Olvid affiché sans le canal")
 		}
 	}
-	if len(ongletsReglagesDe("notifications", true).Pages) != 3 {
+	if len(ongletsReglagesDe("notifications", true, true).Pages) != 3 {
 		t.Error("Olvid absent avec le canal")
 	}
 	// Toutes les sections ont un groupe connu.

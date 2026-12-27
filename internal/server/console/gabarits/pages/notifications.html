@@ -38,7 +38,7 @@ heartbeat à part, un seul bouton « Enregistrer » (résumé de la semaine comp
 <label>{{t "Adresse (secrète)"}} {{if $c.Webhook.URL}}<small>{{t "(enregistrée)"}}</small>{{end}} <input type="password" name="wh_url" autocomplete="new-password" placeholder="{{if $c.Webhook.URL}}{{t "(inchangée)"}}{{else}}{{"https://ha.lan:8123/api/webhook/mirador-…"}}{{end}}" maxlength="1000"></label>
 <div class="ligne"><label>{{t "Format"}} <select name="wh_format">{{range $p.D.FormatsWebhook}}<option value="{{index . 0}}"{{if eq (index . 0) $c.Webhook.Format}} selected{{end}}>{{t (index . 1)}}</option>{{end}}</select></label>
 <label>{{t "En-tête secret (facultatif)"}} {{if $c.Webhook.Secret}}<small>{{t "(enregistré)"}}</small>{{end}} {{template "secret" "wh_secret"}}</label></div>
-<label class="case"><input type="checkbox" name="wh_prive" value="1" {{if $c.Webhook.ReseauPrive}}checked{{end}}> {{t "Réseau local permis (Home Assistant, Gotify maison) ; http:// accepté seulement ainsi"}}</label>
+<small class="aide">{{t "Home Assistant ou Gotify à la maison (adresse privée ou http://) : cocher"}} <a href="#adresses-privees">{{t "« Autoriser les adresses privées »"}}</a>{{t ", dans « État », en haut de cette page."}}</small>
 <details><summary>{{t "Formats et exemple de corps JSON"}}</summary>
 <ul><li><strong>{{t "JSON mirador"}}</strong>{{t " : "}}<code>{"type":"alerte","gravite":"critical","nb":1,"titre":"…","texte":"…","alertes":[{"titre":"DisquePresquePlein","machine":"nas","gravite":"critical","etat":"en_cours","lien":"…","etiquettes":{…}}]}</code>{{t " ; en-tête secret : "}}<code>Authorization: Bearer …</code>.</li>
 <li><strong>Discord</strong>, <strong>Slack / Mattermost</strong>{{t " : adresse du webhook entrant (le jeton est dans l'adresse)."}}</li>
@@ -86,13 +86,13 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 <li{{if .Teste}} class="fait"{{end}}>{{t "« Tester » ce canal"}}</li>
 <li>{{t "« Activer l'envoi » (en haut de cette carte)"}}</li></ol></div>{{end}}
 {{if and $c.Principal (index .D.Actifs $c.Principal)}}<p class="notif-essai"><button name="action" value="tester:{{$c.Principal}}" class="secondaire petit" formnovalidate>{{t "Envoyer un message d'essai"}}</button> <small class="doux">{{tf "sur le canal principal (%s)" (majuscule $c.Principal)}}</small></p>{{end}}{{end}}
-<details class="notif-bascule" id="bascule" data-memoire-ouvert="notif-bascule"><summary>{{t "Bascule : panne après"}} {{$c.Echecs}} {{accord $c.Echecs "échec(s)"}}, {{t "retour après"}} {{$c.Retours}} {{accord $c.Retours "réussite(s)"}} · {{t "vérifications, adresses privées"}}</summary>
+<details class="notif-bascule" id="bascule" data-memoire-ouvert="notif-bascule"><summary>{{t "Bascule : panne après"}} {{$c.Echecs}} {{accord $c.Echecs "échec(s)"}}, {{t "retour après"}} {{$c.Retours}} {{accord $c.Retours "réussite(s)"}} · {{t "vérifications"}}</summary>
 <div class="pile"><p class="sous">{{t "Les alertes partent sur"}} <strong>{{t "un seul canal"}}</strong>{{t " : le principal. S'il tombe en panne, elles partent sur le secours (avec un message « canal principal en panne »), puis reviennent sur le principal quand il remarche."}}</p>
 <div class="ligne"><label>{{t "Panne après"}} <span class="unite"><input type="number" name="echecs" value="{{$c.Echecs}}" min="1" max="20"> {{t "échecs"}}</span></label>
 <label>{{t "Retour après"}} <span class="unite"><input type="number" name="retours" value="{{$c.Retours}}" min="1" max="20"> {{t "réussites"}}</span></label>
 <label>{{t "Vérification Telegram"}} <input name="verif_telegram" value="{{$c.VerifTelegram}}" size="6" maxlength="10"></label>
-<label>{{t "Vérification des autres"}} <input name="verif_autres" value="{{$c.VerifAutres}}" size="6" maxlength="10"></label></div>
-<label class="case"><input type="checkbox" name="reseau_prive" value="1" {{if $c.ReseauPrive}}checked{{end}}> {{t "Autoriser ntfy / SMTP / heartbeat sur une adresse privée (sinon refusé : protection SSRF)"}}</label></div></details>
+<label>{{t "Vérification des autres"}} <input name="verif_autres" value="{{$c.VerifAutres}}" size="6" maxlength="10"></label></div></div></details>
+<label class="case" id="adresses-privees"><input type="checkbox" name="reseau_prive" value="1" {{if or $c.ReseauPrive (and $c.Webhook $c.Webhook.ReseauPrive)}}checked{{end}}> {{t "Autoriser les adresses privées pour tous les canaux : webhook (http:// compris), ntfy, e-mail, heartbeat (sinon refusé : protection SSRF)"}}</label>
 </section>
 
 <section class="carte canaux-liste canaux-notif" id="canaux"><div class="entete-carte"><h2>{{t "Canaux"}}</h2><small class="doux">{{t "un seul suffit ; le secours prend le relais si le principal tombe"}}</small>

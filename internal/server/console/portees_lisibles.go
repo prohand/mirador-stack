@@ -39,13 +39,8 @@ func (c *Console) nomsMachinesParID(ctx context.Context) map[string]string {
 	return noms
 }
 
-// porteeLisible : titre d'une portée de configuration (en français).
-func porteeLisible(p string, noms map[string]string) string {
-	return porteeLisibleL(i18n.FR, p, noms)
-}
-
-// porteeLisibleL : comme porteeLisible, dans la langue l (les noms de
-// groupe et de machine restent tels quels).
+// porteeLisibleL : titre d'une portée de configuration, dans la langue l
+// (les noms de groupe et de machine restent tels quels).
 func porteeLisibleL(l i18n.Langue, p string, noms map[string]string) string {
 	switch {
 	case p == "defaut" || p == "":
