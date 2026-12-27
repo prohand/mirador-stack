@@ -406,6 +406,8 @@ func formater(v float64, unite string, decimales *int) string {
 		return nombre(v, dec(0)) + " °C"
 	case "dBm":
 		return nombre(v, dec(0)) + " dBm"
+	case "volt":
+		return nombre(v, dec(0)) + " V"
 	case "watt":
 		return nombre(v, dec(0)) + " W"
 	case "dateTimeAsIso", "dateTimeAsLocal", "dateTimeAsUS", "dateTimeAsSystem", "dateTimeFromNow":

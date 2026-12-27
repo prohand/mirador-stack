@@ -24406,3 +24406,132 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : une machine piratée pourrait faire croire à une coupure et retarder de 15 min l'annonce des pannes de son propre
   site ; il lui faut une mesure d'onduleur à son nom. Aucune alerte n'est supprimée, elle est regroupée.
 - **Tests** : `courant_test.go` (coupure complète, voisins, redémarrage), `onduleur_test.go`, `coupures_test.go`, `reglages_vue_test.go`.
+
+## 437. Onduleurs avec carte réseau, relevés en SNMP (demande du 27/12) **[Validé le 27/12]**
+
+- **Demande** : idée 1. Jusqu'ici, seul un onduleur branché en USB sur un NAS Synology était suivi.
+- **Fait** : préréglage « onduleur » du collecteur. Secteur ou batterie, charge et autonomie de la batterie, température, charge, watts,
+  tensions, alarmes. Tableau de bord, sept alertes, page Consommation, « Coupure de courant » (§ 436).
+- **Choix** :
+  - norme UPS-MIB (RFC 1628), suivie par la plupart des cartes, et mesures propres aux cartes APC quand elles y sont ;
+  - un collecteur plus ancien refuse ce préréglage : l'interface le dit au lieu d'envoyer une configuration qu'il ne lit pas.
+- **Limites** : essayé contre un vrai snmpd qui répond comme un onduleur, jamais contre une vraie carte ; un onduleur vu par le NAS et
+  par sa carte est compté deux fois (à mettre sur « non »).
+- **Coût** : environ 12 séries par onduleur ; 23 valeurs et 5 petits parcours SNMP par minute ; un relevé contre snmpd : quelques
+  millisecondes. Rien sur disque.
+- **Menaces** : lecture seule, aucune commande vers l'onduleur ; textes reçus coupés à 1 Ko (§ 435) ; SNMP v1 et v2c circulent en clair
+  sur le LAN, v3 conseillé.
+- **Tests** : `onduleur_test.go` (snmp, server, console), `collecteurs_test.go`.
+
+## 438. Page Bases de données : l'essentiel en haut (demande du 27/12) **[Validé le 27/12]**
+
+- **Fait** :
+  - quatre chiffres en haut (suivies, taille, exports, pas encore suivies) puis « À faire » : chaque manque dit une seule fois, avec les
+    bases concernées, au lieu d'être répété sur chaque carte ;
+  - titre de la carte : nom du conteneur, plus parlant que « PostgreSQL » trois fois ;
+  - courbe d'activité sur 24 h ; croissance sur 7 jours ; base injoignable : date de la dernière réponse.
+- **Choix** : bord rouge ou orange réservé à un problème de la base elle-même. Une sauvegarde absente ou une version ancienne va dans
+  « À faire » : avant, presque toutes les cartes étaient orange.
+- **Coût** : une lecture de plus par type de base présent (24 h, un point toutes les 30 min). Rien en base, rien dans l'agent.
+- **Menaces** : aucune donnée nouvelle ; droits de la page inchangés.
+- **Tests** : `bases_docker_test.go` et les autres tests de la page.
+
+## 439. Sécurité des pages avant connexion (demande du 27/12) **[Validé le 27/12]**
+
+- **Résultat** : aucun moyen d'entrer sans compte, aucune fuite trouvée. Quatre façons de gêner le service, toutes corrigées :
+  1. *Moyen, mémoire* : la page de connexion recopiait en entier le nom tapé et gardait jusqu'à 60 s des formulaires de 1 Mo. Mesuré
+     avant : de 99 à 405 Mo avec 40 connexions, 620 Mo avec 400 envois lents (limite conseillée du conteneur : 300 Mo, donc arrêt
+     possible du serveur). Après : 221 et 219 Mo, dont l'essentiel vient du programme d'attaque, lancé dans le même processus.
+     Formulaires limités à 32 Ko et 10 s, nom coupé à 64 caractères.
+  2. *Faible, blocage d'un compte* : se tromper exprès sur le mot de passe de quelqu'un bloquait aussi sa passkey et son code 2FA. Les
+     deux ont maintenant leur propre compteur ; une passkey seule ne dépend plus du blocage.
+  3. *Faible, webhook Stalwart* : des envois faux pouvaient occuper toutes les places. Une adresse qui a déjà bien signé a les siennes.
+  4. *Faible, connexion unique (OIDC)* : chaque visite interrogeait le fournisseur. 30 par minute et par adresse, et un échec est gardé
+     15 s.
+- **Menaces restantes** :
+  - un attaquant avec beaucoup d'adresses IPv6 peut remplir la file des mots de passe : la connexion attend, les passkeys marchent ;
+  - Docker sans IPv6 derrière une adresse IPv6 : tous les visiteurs ont la même adresse, donc un seul compteur ;
+  - HTTPS direct, sans proxy : pas de nombre maximum de connexions par adresse ;
+  - essais faits sur un serveur local, pas derrière nginx, Caddy ou Pangolin.
+- **Coût** : quelques compteurs en mémoire, bornés.
+- **Tests** : `revue_2712_test.go`, `auth_test.go`, `secours_passkey_test.go`.
+
+## 440. Trafic web : comparer et dire quoi regarder (demande du 27/12) **[Validé le 27/12]**
+
+- **Fait** :
+  - « À regarder » : site qui ne reçoit plus rien, plus de 5 % d'erreurs 5xx, trois fois plus ou moins de requêtes, réponses lentes, avec
+    le lien vers les requêtes ;
+  - écart avec la veille (7 jours : la semaine d'avant), au total et par site ;
+  - 15 min et 1 h : page à jour toutes les minutes, sans la recharger ;
+  - « 5xx 9 % » mène aux erreurs gardées 24 h, si ce réglage est coché.
+- **Corrigé** : un site muet disparaissait de la page ; la pointe sur 24 h et 7 jours n'avait pas de date ; sur téléphone, le titre était
+  écrasé en une colonne de lettres et la page débordait.
+- **Choix** : rien sous 50 requêtes, ni sous 200 d'écart ; site muet signalé seulement si un journal de la machine est encore lu ; pas de
+  comparaison sur 24 h ou 7 jours si les relevés ne remontent pas assez loin. Ce ne sont pas des alertes (elles existent déjà, § 219).
+- **Limites** : heure contre même heure la veille : un lundi se compare à un dimanche.
+- **Coût** : une lecture de plus, en cache 20 s. 50 sites, 7 jours de relevés : 23 ms sur 1 h, 256 ms sur 24 h, 1,2 s sur 7 jours à la
+  première ouverture, 4 à 6 ms ensuite. Rien sur disque.
+- **Menaces** : aucune donnée nouvelle ; noms de sites échappés.
+- **Tests** : `trafic_web_veille_test.go`, `trafic_web_mesure_test.go`.
+
+## 441. Clé publique du projet dans le README (demande du 27/12) **[Validé le 27/12]**
+
+- **Fait** : clé et empreinte dans `README.md`, `README.fr.md` et `docs/distribution.md` (FR et EN), où il était écrit « à publier ».
+- **Vérifié** : clé identique dans les versions 0.30.0 et 0.40.0 ; signature de l'agent 0.40.0 juste avec elle.
+- **Limite** : le README et la clé sont au même endroit. Un dépôt piraté changerait les deux : comparer aussi avec l'interface d'un
+  serveur déjà installé.
+
+## 442. Trafic web : courbes interactives (demande du 27/12) **[Validé le 27/12]**
+
+- **Demande** : « Pour trafic web il faudrait que le graphique soit interactif ».
+- **Fait** : les deux courbes utilisent le même moteur que les tableaux et les sondes (`graphes.js`) :
+  - valeurs sous le curseur, le même instant sur les deux courbes ;
+  - glisser pour zoomer, double-clic pour revenir ; le lien de la page garde le zoom ;
+  - 24 h et 7 jours : la partie zoomée est relue avec plus de points (jusqu'à un par minute) ;
+  - clic sur un code : masqué, les autres redescendent et l'échelle suit. Les 5xx, écrasées sous les 2xx, se voient enfin. Aussi au clavier ;
+  - plein écran, PNG, CSV.
+- **Vaut aussi pour les autres pages** : dans toutes les aires empilées, masquer une courbe recalcule les autres (avant, un trou
+  restait), et une courbe masquée le reste au rechargement.
+- **Choix** : rien de nouveau à télécharger (uPlot est déjà embarqué) ; l'ancien dessin fait par le serveur est retiré. Les courbes se
+  rechargent seules, à part du reste de la page, pour ne pas perdre un zoom ; 24 h : toutes les 10 min, 7 jours : toutes les heures.
+- **Limites** : au doigt, on lit les valeurs mais on ne zoome pas (le geste fait défiler la page) ; zoom fin seulement si les relevés
+  sont assez serrés, sinon les points déjà là restent ; « En direct » garde son dessin, refait chaque seconde ; il faut JavaScript.
+- **Coût** : aucune lecture de plus à l'ouverture (données dans la page) ; un zoom : 6 à 14 ms par courbe et 2 Ko, pour 50 sites. Rien
+  sur disque.
+- **Menaces** : `/data/web-traffic` a les droits de la page, coupée avec la fonction ; filtres échappés comme avant ; un zoom ne sort
+  pas de la période et ne dépasse pas 170 points.
+- **Tests** : `trafic_web_courbes_test.go` ; essai dans un vrai navigateur (curseur, zoom, codes masqués, clavier, lien, téléphone).
+
+## 443. Bases de données : courbes interactives (demande du 27/12) **[Validé le 27/12]**
+
+- **Demande** : « Fais pareil pour les bases de données ».
+- **Fait** : la petite courbe dessinée par le serveur (§ 438) devient une vraie courbe, avec le même moteur que § 442 :
+  - un seul choix en haut, pour toutes les bases : activité, connexions, mémoire ou taille, sur 1 h, 24 h, 7 ou 30 jours ;
+  - curseur et zoom communs : toutes les bases montrent le même moment, pour voir laquelle a bougé en premier ;
+  - zoom avec plus de points, comparaison avec la semaine d'avant, plein écran, PNG, CSV ;
+  - trait rouge : maximum de connexions ou de mémoire, quand la courbe dépasse la moitié de ce maximum.
+- **Choix** : connexions sur 24 h et plus : le plus haut entre deux points, sinon une pointe de quelques minutes disparaît.
+- **Limites** : taille donnée seulement par les exporteurs PostgreSQL et MongoDB ; pas de courbe pour SQLite et DuckDB ; zoom fin
+  seulement si les relevés sont assez serrés ; il faut JavaScript.
+- **Coût** (20 PostgreSQL de 10 bases, 7 jours de relevés) : page 71 ms au plus à l'ouverture ; une courbe seule 1 à 24 ms et 3 Ko. Une
+  lecture par type de base pour 1 h et 24 h ; 7 et 30 jours : demandées une par une, à l'approche de l'écran. Rien sur disque, rien dans
+  l'agent.
+- **Menaces** : `/data/databases` a les droits de la page (fermée aux comptes limités) ; seules les mesures prévues se lisent, machine
+  et exporteur sont échappés ; période et nombre de points bornés.
+- **Tests** : `bases_courbes_test.go`, sur de vraies pages d'exporteurs ; essai dans un vrai navigateur.
+
+## 444. Fausse alerte « Fichier sensible exposé » avec Pangolin (retour du 27/12) **[Validé le 27/12]**
+
+- **Retour** : alerte pour `/.env.production`, alors que l'adresse montre la page de connexion de Pangolin.
+- **Cause** : Pangolin répond « 200 » à cette adresse, avec sa page de connexion. L'agent la reconnaissait seulement si une autre réponse
+  du même envoi (une minute) avait exactement la même taille.
+- **Fait** :
+  - interface de Pangolin (routeur Traefik `next-router`, nom donné par son installation) : jamais prise pour un fichier ;
+  - tous les sites : les tailles sont retenues d'un envoi à l'autre, et quelques octets d'écart sont acceptés (3 %, pages de plus de 2 Ko) ;
+  - le texte de l'alerte dit quoi faire quand une page de connexion s'affiche.
+- **Limites** : un autre site qui répond « 200 » à tout peut encore tromper une fois, au premier fichier demandé ; un vrai fichier de plus
+  de 2 Ko, à 3 % près de la taille d'une page du site, ne serait pas signalé. Un `.env` est presque toujours plus petit.
+- **Coût** : 200 sites et 30 tailles par site au plus, environ 1 Mo au pire. Rien sur disque.
+- **Menaces** : des noms de sites inventés ne prennent pas la place des vrais ; l'agent ne va toujours pas ouvrir l'adresse lui-même.
+- **À mettre à jour** : l'agent de la machine qui a le proxy.
+- **Tests** : `TestPageDeConnexionPasUnFichier`, `TestAttaquesNotees`.

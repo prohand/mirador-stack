@@ -1,0 +1,88 @@
+{
+ "version": 1,
+ "nom": "onduleur",
+ "titre": "Onduleur réseau",
+ "icone": "batterie",
+ "description": "Onduleur avec sa propre carte réseau, lu en SNMP (collecteur) : coupure de courant, batterie, autonomie, charge, pannes signalées.",
+ "detection": "count by (instance) (mirador_onduleur_source)",
+ "auto": true,
+ "parametres": [
+  {
+   "nom": "charge_pct",
+   "titre": "Charge de l'onduleur : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 85,
+   "min": 30,
+   "max": 120
+  },
+  {
+   "nom": "autonomie_min",
+   "titre": "Autonomie sur batterie : alerte en dessous de",
+   "unite": "min",
+   "defaut": 5,
+   "min": 1,
+   "max": 240
+  }
+ ],
+ "regles": [
+  {
+   "nom": "OnduleurReseauSurBatterie",
+   "pour": "1m",
+   "gravite": "critical",
+   "expr": "mirador_onduleur_source == 5",
+   "resume": "Coupure de courant : l'onduleur {{ $labels.instance }} est sur batterie",
+   "description": "Autonomie restante : page de l'onduleur."
+  },
+  {
+   "nom": "OnduleurReseauBatterieFaible",
+   "pour": "1m",
+   "gravite": "critical",
+   "expr": "mirador_onduleur_batterie_etat >= 3",
+   "resume": "Batterie presque vide : l'onduleur {{ $labels.instance }} va couper",
+   "description": "Eteindre proprement ce qui est branche dessus."
+  },
+  {
+   "nom": "OnduleurReseauAlarme",
+   "pour": "5m",
+   "gravite": "warning",
+   "expr": "mirador_onduleur_alarme{alarme!=\"surcharge\"} == 1",
+   "resume": "Onduleur {{ $labels.instance }} : {{ $labels.alarme }}",
+   "description": "Alarme donnee par l'onduleur lui-meme."
+  },
+  {
+   "nom": "OnduleurReseauSurcharge",
+   "pour": "10m",
+   "gravite": "warning",
+   "expr": "mirador_onduleur_charge_pct > $charge_pct",
+   "resume": "Onduleur {{ $labels.instance }} charge a {{ $value | humanize }} %",
+   "description": "Au-dela de 100 %, il coupe tout a la premiere coupure de courant."
+  },
+  {
+   "nom": "OnduleurReseauAutonomieCourte",
+   "pour": "30m",
+   "gravite": "warning",
+   "expr": "mirador_onduleur_autonomie_secondes / 60 < $autonomie_min and on (instance) mirador_onduleur_source != 5",
+   "resume": "Onduleur {{ $labels.instance }} : {{ $value | humanize }} min d'autonomie en cas de coupure",
+   "description": "Batterie usee, ou trop d'appareils branches dessus."
+  },
+  {
+   "nom": "OnduleurReseauSansProtection",
+   "pour": "10m",
+   "gravite": "warning",
+   "expr": "mirador_onduleur_source == 4",
+   "resume": "Onduleur {{ $labels.instance }} en mode detourne (bypass) : appareils non proteges",
+   "description": "Le courant du secteur passe directement : une coupure eteindrait tout."
+  },
+  {
+   "nom": "OnduleurReseauInjoignable",
+   "pour": "10m",
+   "gravite": "warning",
+   "expr": "up{job=\"snmp\"} == 0",
+   "resume": "Onduleur {{ $labels.instance }} injoignable en SNMP",
+   "description": "Carte reseau eteinte, SNMP arrete, mot de passe ou adresse incorrects.",
+   "etiquettes": {
+    "via": "collecteur"
+   }
+  }
+ ]
+}

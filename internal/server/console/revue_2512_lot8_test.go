@@ -225,11 +225,11 @@ func TestLot8TraficWebLectureSecondaire(t *testing.T) {
 	fin := b.h.maintenant()
 	for _, p := range periodesTW[1:3] { // 1 h (lectures séparées) et 24 h (pas par pas)
 		couper = "mirador_web_duree_secondes_bucket"
-		if m := b.c.mesuresTW(context.Background(), p, "{}", fin.Add(-p.Duree), fin); m.err != nil || len(m.sites) == 0 || len(m.seaux) != 0 {
+		if m := b.c.mesuresTW(context.Background(), p, "{}", fin.Add(-p.Duree), fin, true); m.err != nil || len(m.sites) == 0 || len(m.seaux) != 0 {
 			t.Fatalf("%s : %v, %d site(s), %d seau(x)", p.Cle, m.err, len(m.sites), len(m.seaux))
 		}
 		couper = ""
-		if m := b.c.mesuresTW(context.Background(), p, "{}", fin.Add(-p.Duree), fin); len(m.seaux) == 0 {
+		if m := b.c.mesuresTW(context.Background(), p, "{}", fin.Add(-p.Duree), fin, true); len(m.seaux) == 0 {
 			t.Errorf("%s : durées absentes, résultat coupé gardé en cache", p.Cle)
 		}
 	}

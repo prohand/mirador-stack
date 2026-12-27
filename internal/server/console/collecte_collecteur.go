@@ -214,8 +214,11 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 				}
 				ce.Detail = dureeCourte(iv)
 				l.SNMP, adresse = &ce, x.Adresse
-				if x.Prereglage == "synology" {
+				switch x.Prereglage {
+				case "synology":
 					l.Icone = "stockage"
+				case "onduleur":
+					l.Icone = "batterie"
 				}
 			}
 		}

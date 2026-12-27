@@ -33,6 +33,7 @@
 <p><button>{{t "Enregistrer"}}</button></p></form></section>{{end}}
 {{else}}<section class="carte"><p class="vide">{{t "Rien ne donne sa consommation pour l'instant."}}</p>
 <ul><li>{{t "NAS Synology relevé en SNMP, avec un onduleur branché dessus : rien à faire, il apparaît ici."}}</li>
+<li>{{t "Onduleur avec carte réseau : page du collecteur, relevé SNMP, préréglage « onduleur »."}}</li>
 <li>{{t "Serveur avec une carte de gestion (iDRAC, iLO…) : la régler sur la page du collecteur."}}</li>
 <li>{{t "Onduleur suivi par NUT : lancer nut_exporter et le faire lire par le collecteur."}}</li></ul></section>{{end}}
 <p class="aide">{{template "plus" "aide.md#consommation"}}</p>

@@ -833,6 +833,9 @@ func traduireVues(l i18n.Langue, rs []vueRangee) []vueRangee {
 type jsonSerie struct {
 	Nom string     `json:"nom"`
 	V   []*float64 `json:"v"`
+	// Couleur : variable CSS imposée (« --erreur » pour les 5xx) ; sinon la
+	// palette, dans l'ordre (SPEC § 442).
+	Couleur string `json:"couleur,omitempty"`
 }
 
 type jsonCourbe struct {

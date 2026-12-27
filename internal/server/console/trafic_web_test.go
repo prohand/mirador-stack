@@ -97,7 +97,7 @@ func TestTraficWeb(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
-	for _, a := range []string{`href="/web-traffic"`, "cloud.exemple.fr", "Traefik · vps", `<svg class="tw-courbe"`, `class="tw-courbe tw-latence"`,
+	for _, a := range []string{`href="/web-traffic"`, "cloud.exemple.fr", "Traefik · vps", `data-courbe="/data/web-traffic?courbe=requetes&amp;periode=1h"`, `data-courbe="/data/web-traffic?courbe=temps&amp;periode=1h"`,
 		"5xx 7,7 %", "Erreurs serveur (5xx)",
 		// Bandeau d'une ligne (SPEC § 219.15) : web1 sans droit de lecture.
 		"1 source à corriger", "(web1)", `href="/web-traffic/sources">Voir les sources`, `<p class="onglets">`} {

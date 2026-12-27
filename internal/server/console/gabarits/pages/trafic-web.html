@@ -52,28 +52,13 @@
 {{end}}{{/* Flux */}}
 </div>
 
-{{end}}{{else if $d.Vide}}<section class="carte"><p class="vide">{{t "Aucune requête reçue sur la période."}}</p>
-<p class="sous">{{t "Les agents cherchent les journaux d'accès toutes les 30 s : dossiers habituels (/var/log/nginx, apache2, httpd, caddy, traefik, haproxy), chemins de la configuration de nginx et d'Apache, volumes et sortie des conteneurs Docker, journal du système. Voir la page « Sources »."}} <a href="{{$d.Onglet.LienSources}}">{{t "Voir les sources"}} ›</a></p></section>
-{{else}}
-<div class="kpis">{{range $d.Kpis}}<div class="kpi"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur">{{.Valeur}}{{with .Unite}} <span>{{.}}</span>{{end}}</div>{{if .Bas}}<div class="kpi-bas{{if .Rouge}} rouge{{end}}">{{.Bas}}</div>{{end}}</div>{{end}}</div>
-<section class="carte"><header class="tw-tete"><h2>{{t "Requêtes par minute"}}</h2>
-<span class="tw-leg">{{range $d.Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}{{if $d.AutresClasses}}<span><i class="tw-ca"></i>{{t "autre (TCP…)"}}</span>{{end}}</span></header>
-{{if $d.CourbeRequetes}}{{$d.CourbeRequetes}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
-<section class="carte"><header class="tw-tete"><h2>{{t "Temps de réponse"}}</h2>
-<span class="tw-leg"><span><i class="tw-l50"></i>{{t "médiane"}}</span><span><i class="tw-l95"></i>{{t "p95"}}</span></span></header>
-{{if $d.CourbeLatence}}{{$d.CourbeLatence}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}</section>
-<section class="carte"><h2>{{t "Sites"}} <span class="sous">· {{tf "sur %s" $d.NomPeriode}}</span></h2>
-<div class="defile"><table class="tw-tab">
-<thead><tr><th class="n">#</th><th>{{t "Site"}}</th><th class="n">{{t "Requêtes"}}</th><th>{{t "Codes"}}</th><th class="n">{{t "p95"}}</th><th class="n">{{t "Envoyé"}}</th><th class="n tw-tel-cache">{{t "Reçu"}}</th></tr></thead>
-<tbody>{{range $d.Sites}}<tr><td class="n doux">{{.Rang}}</td>
-<td>{{if .Lien}}<a href="{{.Lien}}"><strong>{{.Site}}</strong></a>{{else}}<strong>{{.Site}}</strong>{{end}}<small>{{.Serveur}} · {{.Machine}}</small></td>
-<td class="n">{{.Requetes}}</td>
-<td>{{if .TCP}}<span class="doux">{{t "mode TCP : pas de code"}}</span>{{else}}{{.Codes}}{{with .Erreurs}} <span class="tw-rouge">{{.}}</span>{{end}}{{end}}</td>
-<td class="n">{{if .Lent}}<span class="tw-att">{{.P95}}</span>{{else}}{{.P95}}{{end}}</td>
-<td class="n">{{.Envoye}}</td><td class="n tw-tel-cache">{{.Recu}}</td></tr>{{end}}</tbody></table></div>
-{{if $d.SitesCaches}}<p class="sous">{{tf "%d lignes de plus, moins chargées, non montrées." $d.SitesCaches}}</p>{{end}}
-<p class="sous">{{t "Site = nom demandé (Host) ; sans nom : l'entrée du serveur (routeur Traefik, frontend HAProxy). Cliquer un site filtre toute la page."}}</p></section>
-{{end}}{{/* Direct, Vide */}}
+{{end}}{{else}}<div{{if $d.Auto}} data-rafraichir="{{$d.Fragment}}" data-intervalle="{{$d.Auto}}"{{end}}>{{template "tw-haut" .}}</div>
+{{if not $d.Vide}}<section class="carte"><h2>{{t "Requêtes par minute"}}</h2>
+{{with $d.CourbeRequetes}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
+<section class="carte"><h2>{{t "Temps de réponse"}}</h2>
+{{with $d.CourbeTemps}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}</section>{{end}}
+<div{{if $d.Auto}} data-rafraichir="{{$d.FragmentSites}}" data-intervalle="{{$d.Auto}}"{{end}}>{{template "tw-sites" .}}</div>
+{{end}}{{/* Direct */}}
 {{if not $d.Direct}}{{with $d.Classements}}{{$lienPays := .LienPays}}{{with .Monde}}<section class="carte tw-carte-monde" id="carte" aria-label="{{t "Carte du monde"}}"><h2>{{t "D'où viennent les requêtes"}} <span class="sous">· {{$d.Classements.Titre}} · {{tf "pays : %d" .NbPays}}</span></h2>
 <svg class="tw-monde" viewBox="0 58 1000 442" role="img" aria-label="{{t "Carte du monde des requêtes par pays"}}"><path d="{{.Bord}}" class="ocean"/><path d="{{.Grille}}" class="grille"/>
 {{range .Pays}}{{if .N}}<a href="{{$lienPays}}{{.Code}}"><path d="{{.D}}" class="pays n{{.Niveau}}"><title>{{.Nom}}{{t " : "}}{{nombre .N}} {{accord .N "requête(s)"}} · {{t "clic : ses requêtes en direct"}}</title></path></a>{{else}}<path d="{{.D}}" class="pays n0"><title>{{.Nom}}{{t " : "}}{{t "aucune"}}</title></path>{{end}}{{end}}

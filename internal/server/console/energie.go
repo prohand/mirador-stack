@@ -23,7 +23,7 @@ import (
 )
 
 // Page « Consommation électrique » (SPEC § 433) : watts des onduleurs (NAS
-// Synology en SNMP, nut_exporter) et des cartes de gestion (iDRAC, iLO…),
+// Synology en SNMP, nut_exporter, carte réseau) et des cartes de gestion (iDRAC, iLO…),
 // kilowattheures et coût par mois. Rien de neuf n'est mesuré : la page lit les
 // séries déjà gardées.
 //
@@ -37,9 +37,9 @@ const (
 	maxSourcesEnergie = 50
 	heuresParMois     = 24 * 365.0 / 12
 
-	seriesWatts   = "upsInfoRealPowerValue|network_ups_tools_ups_realpower|mirador_bmc_puissance_watts"
-	seriesCharge  = "upsInfoLoadValue|network_ups_tools_ups_load"
-	seriesNominal = "upsInfoRealPowerNominal|network_ups_tools_ups_realpower_nominal"
+	seriesWatts   = "upsInfoRealPowerValue|network_ups_tools_ups_realpower|mirador_onduleur_watts|mirador_bmc_puissance_watts"
+	seriesCharge  = "upsInfoLoadValue|network_ups_tools_ups_load|mirador_onduleur_charge_pct"
+	seriesNominal = "upsInfoRealPowerNominal|network_ups_tools_ups_realpower_nominal|mirador_onduleur_watts_max"
 	seriesEnergie = seriesWatts + "|" + seriesCharge
 )
 

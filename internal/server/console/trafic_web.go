@@ -110,6 +110,7 @@ const (
 type kpiTW struct {
 	Titre, Valeur, Unite, Bas string
 	Rouge                     bool
+	Ecart                     string // par rapport à la veille (SPEC § 440)
 }
 
 // ligneSiteTW : une ligne du tableau des sites.
@@ -119,6 +120,8 @@ type ligneSiteTW struct {
 	Requetes, P95, Envoye, Recu, Erreurs string
 	Codes                                template.HTML
 	TCP, Lent, ErreursHautes, SansDurees bool
+	Ecart                                string // par rapport à la veille (SPEC § 440)
+	LienErreurs                          string
 	total                                float64
 }
 
@@ -155,9 +158,8 @@ type donneesTW struct {
 	Machines, Serveurs  []string
 	Champs              [][2]string // champs cachés des filtres
 	Kpis                []kpiTW
-	CourbeRequetes      template.HTML
-	CourbeLatence       template.HTML
-	AutresClasses       bool // tcp ou « autre » dans la courbe
+	CourbeRequetes      *courbeTW
+	CourbeTemps         *courbeTW
 	Sites               []ligneSiteTW
 	SitesCaches         int
 	Sources             []machineTW
@@ -165,6 +167,14 @@ type donneesTW struct {
 	Onglet              ongletsTW
 	Vide                bool
 	Erreur              string
+	ARegarder           []regarderTW // SPEC § 440
+	Fragment            string       // adresse rechargée en fond, toutes les Auto secondes
+	FragmentSites       string       // le tableau des sites
+	Partie              string       // fragment demandé
+	Auto                int
+	Quand               string // « hier à la même heure »…
+	Ecart               string // toutes les requêtes, par rapport à la veille
+	Erreurs24h          bool   // réponses 5xx gardées 24 h
 	Retour              string // adresse de la page (retour des formulaires)
 	Direct              *donneesDirectTW
 	Classements         *classementsTW // lot 3 : classements horaires
@@ -178,6 +188,8 @@ type donneesTW struct {
 
 func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("GET /web-traffic", c.lecture(c.pageTraficWeb))
+	c.mux.HandleFunc("GET /fragments/web-traffic", c.lecture(c.fragmentTraficWeb))
+	c.mux.HandleFunc("GET /data/web-traffic", c.lecture(c.donneesCourbeTW))
 	c.mux.HandleFunc("GET /web-traffic/sources", c.lecture(c.pageSourcesTW))
 	c.mux.HandleFunc("GET /web-traffic/requests", c.lecture(c.pageRequetesTW))
 	c.mux.HandleFunc("GET /web-traffic/requests/live", c.lecture(c.fluxRequetesTW))
@@ -202,6 +214,21 @@ func (c *Console) pageTraficWeb(q *req) {
 		return
 	}
 	c.rendre(q, "trafic-web", "Trafic web", "trafic-web", c.donneesTraficWeb(q))
+}
+
+// fragmentTraficWeb : chiffres et sites, rechargés toutes les
+// minutes sur 15 min et 1 h (SPEC § 440), en deux parties : le haut, et le
+// tableau des sites (partie=sites). Entre les deux, les courbes se
+// rechargent seules, sans perdre un zoom en cours (SPEC § 442). Ni carte ni classements : ils ne
+// changent qu'une fois par heure.
+func (c *Console) fragmentTraficWeb(q *req) {
+	if !c.traficWebActif() {
+		q.w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	d := c.donneesTraficWebV(q, q.r.URL.Query(), true)
+	d.Partie = q.r.URL.Query().Get("partie")
+	c.gab(q.l).executer(q.w, http.StatusOK, "trafic-web-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
 }
 
 // filtreTW : valeur d'un filtre de l'adresse (bornée ; échappée à l'usage).
@@ -242,12 +269,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	d := donneesTW{Machine: filtreTW(v, "machine"), Serveur: filtreTW(v, "serveur"), Site: filtreTW(v, "site"),
 		Classes: [][2]string{{"2", "2xx"}, {"3", "3xx"}, {"4", "4xx"}, {"5", "5xx"}}}
 	choix := v.Get("periode")
-	p := periodesTW[1]
-	for _, x := range periodesTW {
-		if x.Cle == choix || (choix == "" && x.Cle == periodeTWDefaut) {
-			p = x
-		}
-	}
+	p := periodeDeTW(choix)
 	d.Periode, d.NomPeriode = p.Cle, q.V(p.Nom)
 	enDirect := choix == periodeDirectTW
 	if enDirect {
@@ -282,7 +304,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	// Points alignés sur le pas : la même grille que le lecteur.
 	fin := q.t.Truncate(p.Pas)
 	debut := fin.Add(-p.Duree)
-	m := c.mesuresTW(ctx, p, sel, debut, fin)
+	m := c.mesuresTW(ctx, p, sel, debut, fin, avecClassements)
 	if m.err != nil {
 		d.Erreur = m.err.Error()
 		return d
@@ -293,6 +315,19 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	if avecClassements {
 		d.Classements = c.classementsHeuresTW(q, &d, p)
 	}
+	if avecClassements {
+		if reg, err := traficweb.Lire(ctx, c.db); err == nil {
+			d.Erreurs24h = reg.Erreurs24h && !reg.SansDetail
+		}
+		d.comparerTW(q, p, v, lignes, m.avant)
+		if p.Duree <= time.Hour {
+			d.Auto, d.Fragment = 60, "/fragments"+lienTW(v, "", "")
+			d.FragmentSites = d.Fragment + "?partie=sites"
+			if strings.Contains(d.Fragment, "?") {
+				d.FragmentSites = d.Fragment + "&partie=sites"
+			}
+		}
+	}
 	if len(lignes) == 0 {
 		d.Vide = true
 		return d
@@ -301,9 +336,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	// Courbes.
 	grille := grilleTW(debut, fin, p.Pas)
 	piles := empilerTW(m.req, grille)
-	d.AutresClasses = slices.ContainsFunc(piles, func(p pileTW) bool { return p.Classe == "autre" })
-	d.CourbeRequetes = svgEmpileTW(q, grille, piles)
-	d.CourbeLatence = svgLatenceTW(q, grille, latenceTW(m.seauxCourbe))
+	d.CourbeRequetes, d.CourbeTemps = courbesTW(q, p, v, grille, m.req, latenceTW(m.seauxCourbe))
 
 	// Cartes chiffrées.
 	var tot, c4, c5, nHTTP, env, rec float64
@@ -320,10 +353,10 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	pointe, quand := pointeTW(grille, piles)
 	bas := ""
 	if pointe > 0 {
-		bas = q.Tf("pointe : %s req/min à %s", nombreCourt(pointe), time.UnixMilli(quand).In(fuseau.Load()).Format("15:04"))
+		bas = q.Tf("pointe : %s req/min à %s", nombreCourt(pointe), quandTW(quand, p.Duree))
 	}
 	val, unite := nombreUniteTW(tot)
-	d.Kpis = append(d.Kpis, kpiTW{Titre: q.Tf("Requêtes sur %s", d.NomPeriode), Valeur: val, Unite: unite, Bas: bas})
+	d.Kpis = append(d.Kpis, kpiTW{Titre: q.Tf("Requêtes sur %s", d.NomPeriode), Valeur: val, Unite: unite, Bas: bas, Ecart: d.Ecart})
 	k := kpiTW{Titre: q.T("Erreurs serveur (5xx)"), Valeur: "—"}
 	if nHTTP > 0 {
 		k.Valeur, k.Unite = pourcentTW(c5/nHTTP), "%"
@@ -356,7 +389,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		lignes = lignes[:sitesTWMax]
 	}
 	for i := range lignes {
-		l := &lignes[i]
+		l, site := &lignes[i], lignes[i].Site
 		l.Rang = i + 1
 		l.Lien = lienTW(v, "site", l.Site)
 		l.Requetes = nombreCourt(l.total)
@@ -375,6 +408,9 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 			if e := l.parClasse["5xx"]; l.total > 0 && e/l.total > 0.05 {
 				l.ErreursHautes = true
 				l.Erreurs = "5xx " + pourcentTW(e/l.total) + " %"
+				if d.Erreurs24h {
+					l.LienErreurs = "/web-traffic/requests?" + url.Values{"site": {site}, "machine": {l.Machine}, "vue": {"24h"}}.Encode()
+				}
 			}
 		}
 		if math.IsNaN(l.p95) {
@@ -393,6 +429,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 // filtres (5 lectures), gardés en cache.
 type mesuresLuesTW struct {
 	sites, octets, seaux []alertes.Echantillon
+	avant                []alertes.Echantillon // période de comparaison
 	req, seauxCourbe     []alertes.Courbe
 	err                  error
 	incomplet            bool // une lecture n'a pas été faite (page quittée, serveur occupé)
@@ -410,8 +447,11 @@ type cacheTW struct {
 	m  map[string]entreeTW
 }
 
-func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut, fin time.Time) *mesuresLuesTW {
+func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut, fin time.Time, avecAvant bool) *mesuresLuesTW {
 	cle := p.Cle + sel + strconv.FormatInt(fin.Unix(), 10)
+	if avecAvant {
+		cle += "+"
+	}
 	c.cacheTW.mu.Lock()
 	if e, ok := c.cacheTW.m[cle]; ok && time.Now().Before(e.expire) {
 		c.cacheTW.mu.Unlock()
@@ -446,6 +486,9 @@ func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut,
 		m.seaux = instant(fmt.Sprintf(exprTWSeaux, sel, p.Total))
 		m.req = plage(fmt.Sprintf(exprTWCourbe, sel, p.Fenetre))
 		m.seauxCourbe = plage(fmt.Sprintf(exprTWSeauxCourbe, sel, p.Fenetre))
+	}
+	if m.err == nil && avecAvant {
+		m.avant = c.avantTW(ctx, m, p, sel, debut, fin)
 	}
 	// Erreur (serveur occupé, requête annulée), même sur une lecture
 	// secondaire : pas gardée en cache.
@@ -490,13 +533,7 @@ func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeT
 	total := func(cs []alertes.Courbe) []alertes.Echantillon {
 		out := make([]alertes.Echantillon, 0, len(cs))
 		for _, cb := range cs {
-			v := 0.0
-			for i, t := range cb.T {
-				if t > d0 && i < len(cb.V) && !math.IsNaN(cb.V[i]) {
-					v += cb.V[i]
-				}
-			}
-			out = append(out, alertes.Echantillon{Etiquettes: cb.Etiquettes, Valeur: v})
+			out = append(out, alertes.Echantillon{Etiquettes: cb.Etiquettes, Valeur: sommeApresTW(cb, d0)})
 		}
 		return out
 	}
@@ -771,130 +808,6 @@ func pointeTW(grille []int64, piles []pileTW) (float64, int64) {
 		}
 	}
 	return mx, quand
-}
-
-const (
-	largeurTW = 1000.0
-	hauteurTW = 200.0
-	margeTW   = 4.0
-)
-
-// axeTW : 5 repères du temps, régulièrement espacés (texte sous la
-// courbe, hors du dessin : lisible aussi sur téléphone).
-func axeTW(grille []int64) []string {
-	if len(grille) < 2 {
-		return nil
-	}
-	d0, d1 := grille[0], grille[len(grille)-1]
-	format := "15:04"
-	if time.Duration(d1-d0)*time.Millisecond > 3*24*time.Hour {
-		format = "02/01 15h"
-	}
-	loc := fuseau.Load()
-	out := make([]string, 5)
-	for i := range out {
-		out[i] = time.UnixMilli(d0 + (d1-d0)*int64(i)/4).In(loc).Format(format)
-	}
-	return out
-}
-
-// svgEmpileTW : requêtes par minute, familles de codes empilées.
-func svgEmpileTW(q *req, grille []int64, piles []pileTW) template.HTML {
-	if len(grille) < 2 || len(piles) == 0 {
-		return ""
-	}
-	haut := 0.0
-	cumul := make([]float64, len(grille))
-	for _, p := range piles {
-		for i, v := range p.V {
-			cumul[i] += v
-			haut = max(haut, cumul[i])
-		}
-	}
-	if haut <= 0 {
-		haut = 1
-	}
-	haut *= 1.08
-	x := func(i int) float64 { return float64(i) / float64(len(grille)-1) * largeurTW }
-	y := func(v float64) float64 { return margeTW + (hauteurTW-margeTW)*(1-v/haut) }
-	var b strings.Builder
-	fmt.Fprintf(&b, `<svg class="tw-courbe" viewBox="0 0 %.0f %.0f" preserveAspectRatio="none" role="img" aria-label="%s">`,
-		largeurTW, hauteurTW, template.HTMLEscapeString(q.T("Requêtes par minute, par famille de codes")))
-	bas := make([]float64, len(grille))
-	for _, p := range piles {
-		var pts []string
-		for i := range grille {
-			pts = append(pts, fmt.Sprintf("%.1f,%.1f", x(i), y(bas[i]+p.V[i])))
-		}
-		for i := len(grille) - 1; i >= 0; i-- {
-			pts = append(pts, fmt.Sprintf("%.1f,%.1f", x(i), y(bas[i])))
-		}
-		fmt.Fprintf(&b, `<polygon class="tw-c%s" points="%s"/>`, p.Classe[:1], strings.Join(pts, " "))
-		for i := range bas {
-			bas[i] += p.V[i]
-		}
-	}
-	b.WriteString(`</svg>`)
-	courbeAvecAxeTW(&b, nombreCourt(haut/1.08)+" "+q.T("req/min"), grille)
-	return template.HTML(b.String()) // #nosec G203 -- nombres et classes fixes ; texte échappé
-}
-
-// svgLatenceTW : médiane et p95 du temps de réponse.
-func svgLatenceTW(q *req, grille []int64, cs []alertes.Courbe) template.HTML {
-	if len(grille) < 2 || len(cs) == 0 {
-		return ""
-	}
-	d0, d1 := grille[0], grille[len(grille)-1]
-	haut := 0.0
-	for _, cb := range cs {
-		for _, v := range cb.V {
-			if !math.IsNaN(v) && !math.IsInf(v, 0) {
-				haut = max(haut, v)
-			}
-		}
-	}
-	if haut <= 0 {
-		return ""
-	}
-	haut *= 1.1
-	const h = 120.0
-	var b strings.Builder
-	fmt.Fprintf(&b, `<svg class="tw-courbe tw-latence" viewBox="0 0 %.0f %.0f" preserveAspectRatio="none" role="img" aria-label="%s">`,
-		largeurTW, h, template.HTMLEscapeString(q.T("Temps de réponse : médiane et p95")))
-	for _, cb := range cs {
-		var pts []string
-		for i, t := range cb.T {
-			if i < len(cb.V) && !math.IsNaN(cb.V[i]) && !math.IsInf(cb.V[i], 0) && t >= d0 && t <= d1 {
-				pts = append(pts, fmt.Sprintf("%.1f,%.1f", float64(t-d0)/float64(d1-d0)*largeurTW, margeTW+(h-margeTW)*(1-cb.V[i]/haut)))
-			}
-		}
-		if len(pts) < 2 {
-			continue
-		}
-		classe := "tw-p50"
-		if cb.Etiquettes.Get("q") == "0.95" {
-			classe = "tw-p95"
-		}
-		fmt.Fprintf(&b, `<polyline class="%s" points="%s"/>`, classe, strings.Join(pts, " "))
-	}
-	b.WriteString(`</svg>`)
-	a, u := msTW(haut / 1.1)
-	courbeAvecAxeTW(&b, a+" "+u, grille)
-	return template.HTML(b.String()) // #nosec G203 -- nombres et classes fixes ; texte échappé
-}
-
-// courbeAvecAxeTW : échelle (en haut) et repères du temps (en bas), en
-// texte autour du dessin ; le dessin, lui, s'étire à la largeur.
-func courbeAvecAxeTW(b *strings.Builder, echelle string, grille []int64) {
-	dessin := b.String()
-	b.Reset()
-	b.WriteString(`<div class="tw-graphe"><span class="tw-echelle">` + template.HTMLEscapeString(echelle) + `</span>`)
-	b.WriteString(dessin)
-	b.WriteString(`<div class="tw-axe">`)
-	for _, x := range axeTW(grille) {
-		b.WriteString(`<span>` + template.HTMLEscapeString(x) + `</span>`)
-	}
-	b.WriteString(`</div></div>`)
 }
 
 // barreCodesTW : part de chaque famille de codes (petite barre SVG ; pas

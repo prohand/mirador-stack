@@ -327,20 +327,29 @@ func TestAdapterSNMP(t *testing.T) {
 		`{"machine":"nas","adresse":"192.168.1.20","prereglage":"synology","utilisateur":"m","auth":"SHA","mot_de_passe":"x","chiffrement":"AES","cle_chiffrement":"y"},` +
 		`{"machine":"sw","adresse":"192.168.1.3","prereglage":"standard","version":"2c","communaute":"c"},` +
 		`{"machine":"sw2","adresse":"192.168.1.4","prereglage":"standard","utilisateur":"m","auth":"SHA384","mot_de_passe":"x","chiffrement":"AES","cle_chiffrement":"y"}]}}`)
-	d, e, err := adapterSNMP(doc, `"a"`, true, false)
+	d, e, err := adapterSNMP(doc, `"a"`, true, true, false)
 	if err != nil || string(d) != string(doc) || e != `"a"` {
 		t.Errorf("nouveau, sans topologie : changé (%v)", err)
 	}
-	d, e, _ = adapterSNMP(doc, `"a"`, true, true)
+	d, e, _ = adapterSNMP(doc, `"a"`, true, true, true)
 	if strings.Count(string(d), `"topologie":true`) != 3 || e == `"a"` {
 		t.Errorf("nouveau, topologie : %s %s", d, e)
 	}
-	d, _, _ = adapterSNMP(doc, `"a"`, false, true)
+	d, _, _ = adapterSNMP(doc, `"a"`, false, false, true)
 	if !strings.Contains(string(d), `"machine":"nas"`) || strings.Contains(string(d), `"sw"`) || strings.Contains(string(d), "sw2") || strings.Contains(string(d), "topologie") {
 		t.Errorf("ancien collecteur : %s", d)
 	}
+	// Préréglage « onduleur » (SPEC § 437) : seulement pour qui le connaît.
+	ups := []byte(`{"collecteur":{"snmp":[{"machine":"ups","adresse":"192.168.1.9","prereglage":"onduleur","version":"2c","communaute":"c"},` +
+		`{"machine":"sw","adresse":"192.168.1.3","prereglage":"standard","version":"2c","communaute":"c"}]}}`)
+	if d, e, _ := adapterSNMP(ups, `"c"`, true, false, false); strings.Contains(string(d), "onduleur") || !strings.Contains(string(d), `"sw"`) || e == `"c"` {
+		t.Errorf("collecteur sans « onduleur » : %s", d)
+	}
+	if d, e, _ := adapterSNMP(ups, `"c"`, true, true, false); string(d) != string(ups) || e != `"c"` {
+		t.Errorf("collecteur récent : %s", d)
+	}
 	sans := []byte(`{"collecteur":{"syslog":{}}}`)
-	if d, e, _ := adapterSNMP(sans, `"b"`, false, true); string(d) != string(sans) || e != `"b"` {
+	if d, e, _ := adapterSNMP(sans, `"b"`, false, false, true); string(d) != string(sans) || e != `"b"` {
 		t.Error("sans SNMP : changé")
 	}
 }

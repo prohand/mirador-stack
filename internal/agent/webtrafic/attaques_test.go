@@ -3,6 +3,7 @@
 package webtrafic
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -91,6 +92,66 @@ func TestAttaquesNotees(t *testing.T) {
 	}
 	if n != 1000 || tours > 2 {
 		t.Errorf("%d requêtes en %d envois", n, tours)
+	}
+}
+
+// Fausse alerte du 27/12 (SPEC § 444) : page de connexion rendue avec un
+// « 200 » pour n'importe quelle adresse.
+func TestPageDeConnexionPasUnFichier(t *testing.T) {
+	l := &Lecteur{}
+	an := Analyseur{Serveur: "traefik"}
+	servis := func() (s []string) {
+		for _, a := range l.Attaques().Lignes {
+			if a.Servi {
+				s = append(s, a.Site+a.Chemin)
+			}
+		}
+		return s
+	}
+	noter := func(hote, routeur, chemin string, taille int) {
+		t.Helper()
+		r, ok := an.Analyser(fmt.Sprintf(`{"ClientHost":"203.0.113.7","RequestMethod":"GET","RequestHost":"%s","RequestPath":"%s","DownstreamStatus":200,"DownstreamContentSize":%d,"Duration":1000000,"RouterName":"%s","request_User-Agent":"x"}`, hote, chemin, taille, routeur))
+		if !ok {
+			t.Fatal("ligne illisible")
+		}
+		l.att.noter(&r, &l.opt)
+	}
+	// Pangolin : jamais, même au premier fichier demandé.
+	noter("pangolin.example", "next-router@file", "/.env.production", 9120)
+	if s := servis(); len(s) != 0 {
+		t.Errorf("Pangolin : %v", s)
+	}
+	// Autre site du même genre, une demande par envoi : le premier fichier
+	// seul peut tromper, plus les suivants, malgré quelques octets d'écart.
+	noter("appli.example", "appli@docker", "/", 9000)
+	for _, x := range []struct {
+		chemin string
+		taille int
+	}{{"/.env", 9040}, {"/.env.production", 9133}, {"/.git/config", 8990}, {"/.env", 9041}} {
+		noter("appli.example", "appli@docker", x.chemin, x.taille)
+		if s := servis(); len(s) != 0 {
+			t.Errorf("page de connexion : %v", s)
+		}
+	}
+	// Vrais fichiers : petits, ou loin de la taille des pages.
+	noter("appli.example", "appli@docker", "/.env.local", 412)
+	noter("appli.example", "appli@docker", "/dump.sql", 880000)
+	if s := servis(); len(s) != 2 {
+		t.Errorf("vrais fichiers : %v", s)
+	}
+	noter("appli.example", "appli@docker", "/.env.local", 412) // redemandé plus tard : toujours signalé
+	noter("petit.example", "petit@docker", "/", 400)
+	noter("petit.example", "petit@docker", "/.env", 412)
+	if s := servis(); len(s) != 2 {
+		t.Errorf("petits fichiers : %v", s)
+	}
+	// Noms de sites inventés : mémoire bornée, un vrai fichier reste vu.
+	for i := range 5000 {
+		noter(fmt.Sprintf("x%d.example", i), "r@docker", "/", 100)
+	}
+	noter("neuf.example", "r@docker", "/.env", 300)
+	if s := servis(); len(l.att.reponses) > maxSitesReponses || !slices.Contains(s, "neuf.example/.env") {
+		t.Errorf("%d sites gardés, %v", len(l.att.reponses), s)
 	}
 }
 

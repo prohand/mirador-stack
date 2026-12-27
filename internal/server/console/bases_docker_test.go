@@ -107,7 +107,7 @@ func TestPageBasesDocker(t *testing.T) {
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, cheminBases)
 	pageContient(t, corps, []string{
-		`<a href="/containers/hote1/app-db">app-db</a>`, "version sans correctifs depuis le 13/11/2025", "aucune sauvegarde connue de cette machine",
+		`<h2>app-db</h2>`, `<a href="/containers/hote1/app-db">Conteneur</a>`, "Versions sans correctifs", "correctifs jusqu&#39;au 13/11/2025", "Machines sans sauvegarde connue", "2 base(s)",
 		"Taille de chaque base", "+ 5,6 Go en 7 jours", "container=app-db",
 		"pas encore suivies (3)", "BASE=blog-db", "--network blog_default", "exporteur pas encore lu", "nom du conteneur illisible",
 	}, []string{"BASE=app-db", "x;reboot</b> <pre", "template0"})

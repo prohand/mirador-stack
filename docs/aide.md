@@ -362,6 +362,11 @@ section de cette page.
 <a id="exporteurs"></a>
 ## Bases de données
 
+- **En haut** : bases suivies, taille totale, exports, puis « À faire » : ce qui manque, une seule fois, avec les bases concernées.
+- **Courbes** : choisir la mesure (activité, connexions, mémoire, taille) et la période (1 h à 30 jours) pour toutes les bases. Glisser
+  pour zoomer : toutes les bases montrent le même moment. Double-clic pour revenir. Trait rouge : la limite, quand la base s'en approche.
+- **Bord rouge ou orange** : la base elle-même a un problème. Une sauvegarde ou une version ancienne reste dans « À faire ».
+
 PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite et DuckDB : page **Bases de données** (menu, dès qu'une base est connue ; sinon `/databases`).
 
 - **Sous Docker** : rien à régler. L'agent de la machine trouve les bases, et la page donne **un seul bloc à coller**
@@ -411,11 +416,12 @@ PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite et DuckDB : page **Ba
 
 Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`).
 
-- **Sources** : onduleur branché sur un NAS Synology relevé en SNMP ; carte de gestion d'un serveur (iDRAC, iLO…) ;
+- **Sources** : onduleur branché sur un NAS Synology relevé en SNMP ; onduleur avec carte réseau relevé en SNMP ; carte de gestion d'un serveur (iDRAC, iLO…) ;
   onduleur suivi par NUT, avec `nut_exporter` lu par le collecteur.
 - **Montré** : watts en ce moment, moyenne sur 24 h, kWh et coût par mois et par an, courbe sur 30 jours.
 - **Coût** : donner le prix du kWh dans les réglages de la page.
 - **« Puissance à donner »** : l'onduleur ne dit que sa charge en %. Donner sa puissance maximale en **watts** (pas en VA).
+- **Même onduleur vu deux fois** (USB sur le NAS et carte réseau) : il est compté deux fois. En mettre un sur « non » dans les réglages.
 - **Total** : dès qu'un onduleur est là, les cartes de gestion ne sont pas ajoutées, pour ne pas compter deux fois un
   serveur branché derrière. À changer par appareil.
 - **Couper la page** : Réglages › Fonctions › « Consommation électrique ». Rien n'est alors calculé ; les réglages sont gardés.
@@ -472,12 +478,24 @@ aucun exporteur (même règle que les sondes).
   fois la valeur revenue de cette marge (évite les alertes qui clignotent).
 - « Rythme » : la règle est évaluée à cet intervalle (vide : 1 min).
 
-<a id="heartbeat"></a>
+<a id="onduleur-reseau"></a>
+## Onduleur avec carte réseau
+
+- **Ajouter** : page du collecteur, relevé SNMP, préréglage « onduleur » ; adresse de la carte et communauté en lecture (v3 si possible).
+- **Marche avec** les cartes qui suivent la norme des onduleurs (UPS-MIB, RFC 1628, la plupart) et les cartes APC.
+- **Lu** : secteur ou batterie, charge et autonomie de la batterie, température, charge, watts, tensions, alarmes. Lecture seule :
+  mirador ne peut ni couper ni redémarrer une prise.
+- **Rien ne remonte ?** Activer SNMP sur la carte et y autoriser l'adresse du collecteur.
+- **Alertes et courbes** fournies ; l'onduleur compte aussi dans « Consommation » et « Coupure de courant ».
+- **Collecteur** à mettre à jour d'abord : un ancien refuse ce préréglage.
+
+<a id="coupure-courant"></a>
 ## Coupure de courant
 
 - **Une seule alerte par site** : quand un onduleur passe sur batterie, les machines du même site qui se taisent sont ajoutées à son
   alerte « Coupure de courant », au lieu d'un message chacune. Un message au retour, avec celles encore éteintes.
-- **Il faut** : un onduleur branché sur un NAS Synology relevé en SNMP, et le même **site** réglé sur le NAS (ou son collecteur) et
+- **Il faut** : un onduleur relevé en SNMP (sa carte réseau, ou le NAS Synology sur lequel il est branché), et le même **site** réglé
+  sur l'onduleur ou le NAS (ou son collecteur) et
   sur les machines. Sans site, rien n'est regroupé.
 - **NAS éteint, batterie vide** : mirador ne dit pas « courant revenu ». Il attend que l'onduleur réponde de nouveau, 24 h au plus.
 - **Machines éteintes l'une après l'autre** : un message toutes les 15 min au plus.
@@ -485,6 +503,7 @@ aucun exporteur (même règle que les sondes).
   Alertes › Silences et maintenances › Dépendances, « Règles qui veulent dire « onduleur sur batterie » ».
 - **Voir** : Alertes › Coupures.
 
+<a id="heartbeat"></a>
 ## Notifications : heartbeat
 
 - Un simple GET vers l'adresse réglée, à chaque intervalle.
@@ -1134,6 +1153,17 @@ standard.
 | **Trafic web › Sources** | tous les journaux trouvés (un tableau, ceux à corriger en haut), cartes « À corriger », machines (exclure), pages de métriques |
 | **Réglages › Trafic web** | chemins et adresses des clients, ce qui est gardé, effacement des données |
 | **Machine › onglet Trafic web** | dernière heure de la machine : chiffres, sites, sources (si elle en a) |
+
+### À regarder, et comparaison avec la veille
+
+- **Comparé à** : la même heure hier (15 min, 1 h), les 24 h d'avant, les 7 jours d'avant. Rien n'est écrit si le site était inconnu
+  ou presque sans visite.
+- **« À regarder »** : site qui ne reçoit plus rien (son journal étant toujours lu), plus de 5 % d'erreurs 5xx, trois fois plus ou trois
+  fois moins de requêtes, réponses lentes. Ce ne sont pas des alertes : aucun message n'est envoyé.
+- **Courbes** : passer la souris (ou toucher) pour lire les valeurs ; glisser pour zoomer, double-clic pour revenir ; cliquer un code
+  (2xx, 5xx…) pour le masquer et voir les autres en grand. Un zoom sur 24 h ou 7 jours montre plus de points. Le lien de la page garde
+  le zoom. Plein écran, PNG et CSV en haut à droite.
+- **15 min et 1 h** : chiffres, courbes et sites rechargés chaque minute.
 
 ### Voir chaque requête en direct
 

@@ -219,7 +219,7 @@ func TestReglagesGeneralRanges(t *testing.T) {
 	}
 	// Règles « onduleur sur batterie » (SPEC § 436) : absentes du formulaire,
 	// gardées ; envoyées, enregistrées.
-	if strings.Join(r.Courantes(), ",") != "NasOnduleurSurBatterie,SynologyOnduleurSurBatterie" {
+	if strings.Join(r.Courantes(), ",") != "NasOnduleurSurBatterie,SynologyOnduleurSurBatterie,OnduleurReseauSurBatterie" {
 		t.Errorf("règles de courant : %v", r.Courantes())
 	}
 	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"regles_panne"}, "regles_panne": {"AgentMuet, ProxmoxMuet"}, "regles_courant": {"MonOnduleur"}})

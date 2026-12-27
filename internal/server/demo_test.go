@@ -81,6 +81,7 @@ func TestDemoInterface(t *testing.T) {
 	mailDemo(t, s)
 	fluxDemo(t, s)
 	ctx, now := context.Background(), time.Now()
+	histoWeb := historiqueWebDemo(ctx, t, s, now) // en premier : points de plusieurs jours
 	machines := []string{"srv-test", "pve1", "vps-web", "nas-backup", "vm-docker"}
 	// DEMO_PAREFEU : machines en plus, réparties sur trois sites (grand parc).
 	if n, _ := strconv.Atoi(os.Getenv("DEMO_PAREFEU")); n > 4 {
@@ -526,13 +527,15 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, site, env, cree_le, vu_le) VALUES ('nas', 'approuvee', 'maison', 'stockage', ?, ?),
 		('fw', 'approuvee', 'maison', 'reseau', ?, ?), ('unifi', 'approuvee', 'maison', 'reseau', ?, ?), ('dhcp1', 'approuvee', 'maison', 'reseau', ?, ?)`,
 		now.Unix()-3600, now.Unix()-12, now.Unix()-3600, now.Unix()-1, now.Unix()-3600, now.Unix()-28, now.Unix()-3600, now.Unix()-40)
+	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, site, env, cree_le, vu_le) VALUES ('ups-baie', 'approuvee', 'maison', 'reseau', ?, ?)`, now.Unix()-3600, now.Unix()-20)
 	// Serveur Veeam lu par son API (SPEC § 257).
 	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, site, env, cree_le, vu_le) VALUES ('vbr', 'approuvee', 'maison', 'stockage', ?, ?)`, now.Unix()-3600, now.Unix()-30)
 	_, _ = s.db.Exec(`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le, rattache_par)
-		SELECT e.id, c.id, ?, 'demo' FROM machines e, machines c WHERE e.nom IN ('nas', 'fw', 'unifi', 'dhcp1', 'vbr') AND c.nom = 'collecteur-lan'`, now.Unix())
+		SELECT e.id, c.id, ?, 'demo' FROM machines e, machines c WHERE e.nom IN ('nas', 'fw', 'unifi', 'dhcp1', 'vbr', 'ups-baie') AND c.nom = 'collecteur-lan'`, now.Unix())
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) SELECT 'config_agent:machine:' || id,
 		'{"collecteur":{"syslog":{"ecoute":"192.168.1.10:6515","nom_certificat":"syslog.lan.exemple.org","emetteurs":[{"adresse":"192.168.1.254","machine":"fw"},{"adresse":"192.168.1.7","machine":"nas"}]},
-		"snmp":[{"machine":"nas","adresse":"192.168.1.7","prereglage":"synology","utilisateur":"srvhome","auth":"SHA","mot_de_passe":"chiffre:v1:demo","chiffrement":"AES","cle_chiffrement":"chiffre:v1:demo","intervalle":"30s"}],
+		"snmp":[{"machine":"nas","adresse":"192.168.1.7","prereglage":"synology","utilisateur":"srvhome","auth":"SHA","mot_de_passe":"chiffre:v1:demo","chiffrement":"AES","cle_chiffrement":"chiffre:v1:demo","intervalle":"30s"},
+			{"machine":"ups-baie","adresse":"192.168.1.9","prereglage":"onduleur","version":"2c","communaute":"chiffre:v1:demo","intervalle":"1m"}],
 		"sondes":[{"machine":"nas","adresse":"nas.lan:5001"},{"machine":"fw","adresse":"fw.lan:10443"}],
 		"unifi":{"machine":"unifi","adresse":"https://unifi.lan:11443","utilisateur":"lecture","mot_de_passe":"chiffre:v1:demo","empreinte":"79f8a78b0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b1deb"},
 		"leazone":{"machine":"dhcp1","adresse":"https://192.168.1.53","jeton":"chiffre:v1:demo","intervalle":"5m"},
@@ -883,6 +886,12 @@ func TestDemoInterface(t *testing.T) {
 		for j := 0; j+1 < len(etq); j += 2 {
 			sr.Remplacer(etq[j], etq[j+1])
 		}
+		// Bases : une journée, pour la petite courbe (un point toutes les 5 min).
+		if job == "postgres" || job == "mysql" || strings.HasPrefix(job, "docker/") {
+			for k := -2880; k < -10; k += 10 {
+				sr.Points = append(sr.Points, stockage.Point{T: now.Add(time.Duration(k-180) * 30 * time.Second).UnixMilli(), V: v(k)})
+			}
+		}
 		for k := -10; k < 240; k++ {
 			sr.Points = append(sr.Points, stockage.Point{T: now.Add(time.Duration(k-180) * 30 * time.Second).UnixMilli(), V: v(k)})
 		}
@@ -890,7 +899,7 @@ func TestDemoInterface(t *testing.T) {
 	}
 	fixe := func(v float64) func(int) float64 { return func(int) float64 { return v } }
 	compteur := func(parRel float64) func(int) float64 {
-		return func(k int) float64 { return parRel * float64(k+10) }
+		return func(k int) float64 { return parRel * (float64(k+3000) + 160*math.Sin(float64(k)/230)) }
 	}
 	for i, m := range []string{"vm-docker", "nas-backup"} {
 		mesure(m, "postgres", "pg_up", fixe(1))
@@ -930,6 +939,14 @@ func TestDemoInterface(t *testing.T) {
 	// Consommation électrique (SPEC § 433).
 	mesure("nas-backup", "snmp", "upsInfoLoadValue", func(k int) float64 { return float64(31 + k/9%6) })
 	mesure("nas-backup", "snmp", "upsInfoRealPowerNominal", fixe(330))
+	for nom, v := range map[string]func(int) float64{"source": fixe(3), "batterie_etat": fixe(2), "batterie_pct": fixe(100), "batterie_celsius": func(k int) float64 { return float64(26 + k/80) },
+		"autonomie_secondes": func(k int) float64 { return 2280 - float64(k%5)*60 }, "charge_pct": func(k int) float64 { return float64(22 + k/7%5) }, "watts": func(k int) float64 { return float64(594 + k/7%5*27) },
+		"watts_max": fixe(2700), "entree_volts": func(k int) float64 { return float64(229 + k%6) }, "sur_batterie_secondes": fixe(0)} {
+		mesure("ups-baie", "snmp", "mirador_onduleur_"+nom, v)
+	}
+	mesure("ups-baie", "snmp", "up", fixe(1))
+	mesure("ups-baie", "snmp", "mirador_onduleur_info", fixe(1), "marque", "APC", "modele", "Smart-UPS 3000")
+	mesure("ups-baie", "snmp", "mirador_onduleur_alarme", fixe(1), "alarme", "batterie à changer")
 	mesure("srv-test", "nut", "network_ups_tools_ups_load", fixe(18), "ups", "baie")
 	mesure("pve1", "bmc", "mirador_bmc_puissance_watts", func(k int) float64 { return float64(142 + k%11) })
 	// Bases sous Docker (SPEC § 423) : une lue par l'agent, deux à suivre.
@@ -1067,7 +1084,9 @@ func TestDemoInterface(t *testing.T) {
 	ajout("collecteur-lan", "mirador_dhcp_bail_info", "adresse", "192.168.20.105", "mac", "aa:bb:cc:00:01:05", "nom", "tablette-lea", "etendue", "192.168.20.0/24", "vlan", "20", "reserve", "false")
 	ajout("collecteur-lan", "mirador_dhcp_bail_info", "adresse", "192.168.1.120", "mac", "aa:bb:cc:00:01:20", "nom", "tv-salon", "etendue", "192.168.1.0/24", "vlan", "10", "reserve", "true")
 	ajout("collecteur-lan", "mirador_ipam_ping_vu", "adresse", "192.168.1.88")
-	_ = s.met.Ecrire(ctx, ecoutes)
+	if err := s.met.Ecrire(ctx, ecoutes); err != nil {
+		t.Log(err)
+	}
 	aProlonger = append(aProlonger, ecoutes...)
 	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,sonder,direct,netflow,leazone,ipam_ping,ipam_voisins,sauvegardes_api' WHERE nom = 'collecteur-lan'`)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"actif":true,"agents":true,"unifi":true,"leazone":true,"voisins":true,"ping":true,"ping_reseaux":["192.168.1.0/24"],"ping_heures":1,"alerte_inconnu":true,"libre_jours":30,"plein_pct":90,"historique_jours":365}', ?, 'demo')`,
@@ -1196,7 +1215,7 @@ func TestDemoInterface(t *testing.T) {
 	if d == 0 {
 		d = 10 * time.Minute
 	}
-	aProlonger = append(aProlonger, webDemo(ctx, t, s, now)...)
+	aProlonger = append(aProlonger, webDemo(ctx, t, s, now, histoWeb)...)
 	go prolongerDemo(ctx, s, aProlonger)
 	t.Logf("interface sur http://%s (admin / une longue phrase de passe)", adr)
 	time.Sleep(d)

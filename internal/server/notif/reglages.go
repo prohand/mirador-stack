@@ -79,7 +79,7 @@ func ReglagesDefaut() Reglages {
 			alertes.Avertissement: {Attente: alertes.Duree(30 * time.Second), Intervalle: 5 * m, Rappel: 720 * m},
 			alertes.Info:          {Attente: alertes.Duree(30 * time.Second), Intervalle: 5 * m, Rappel: 720 * m},
 		},
-		ReglesPanne:  []string{"AgentMuet", "ProxmoxMuet", "OpnsenseMuet", "UnifiMuet", "SynologyInjoignable", "NasInjoignable"},
+		ReglesPanne:  []string{"AgentMuet", "ProxmoxMuet", "OpnsenseMuet", "UnifiMuet", "SynologyInjoignable", "NasInjoignable", "OnduleurReseauInjoignable"},
 		Fuseau:       heure.FuseauDefaut(), // SPEC § 167 : plus « Europe/Paris » en dur
 		Canaux:       CanauxDefaut(),
 		HeuresCalmes: func() *HeuresCalmes { h := HeuresCalmesDefaut(); return &h }(),
@@ -189,6 +189,10 @@ func LireReglages(ctx context.Context, db *sql.DB) (Reglages, error) {
 	// comme une panne (SPEC § 436).
 	if len(r.ReglesPanne) < 32 && slices.Contains(r.ReglesPanne, "SynologyInjoignable") && !slices.Contains(r.ReglesPanne, "NasInjoignable") {
 		r.ReglesPanne = append(r.ReglesPanne, "NasInjoignable")
+	}
+	// De même pour l'onduleur réseau (SPEC § 437), pour qui suit déjà les NAS.
+	if len(r.ReglesPanne) < 32 && slices.Contains(r.ReglesPanne, "NasInjoignable") && !slices.Contains(r.ReglesPanne, "OnduleurReseauInjoignable") {
+		r.ReglesPanne = append(r.ReglesPanne, "OnduleurReseauInjoignable")
 	}
 	// SPEC § 181 (revue du 10/12) : un canal au réglage devenu invalide
 	// (contrôle renforcé depuis son enregistrement) ne bloque pas la

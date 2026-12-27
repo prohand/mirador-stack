@@ -1,0 +1,273 @@
+{
+ "version": 1,
+ "nom": "onduleur",
+ "titre": "Onduleur",
+ "description": "Onduleurs lus en SNMP par leur carte réseau.",
+ "periode": "24h",
+ "icone": "batterie",
+ "teinte": "orange",
+ "variables": [
+  {
+   "nom": "onduleur",
+   "titre": "Onduleur",
+   "requete": "label_values(mirador_onduleur_source, instance)"
+  }
+ ],
+ "rangees": [
+  {
+   "titre": "État",
+   "panneaux": [
+    {
+     "type": "chiffre",
+     "titre": "Courant",
+     "description": "D'où vient le courant donné aux appareils.",
+     "unite": "none",
+     "decimales": 0,
+     "correspondances": [
+      {
+       "valeur": "1",
+       "texte": "Autre état",
+       "couleur": "attention"
+      },
+      {
+       "valeur": "2",
+       "texte": "Sortie coupée",
+       "couleur": "erreur"
+      },
+      {
+       "valeur": "3",
+       "texte": "Sur secteur",
+       "couleur": "ok"
+      },
+      {
+       "valeur": "4",
+       "texte": "Détourné (bypass)",
+       "couleur": "attention"
+      },
+      {
+       "valeur": "5",
+       "texte": "Sur batterie",
+       "couleur": "erreur"
+      },
+      {
+       "valeur": "6",
+       "texte": "Secteur trop bas",
+       "couleur": "attention"
+      },
+      {
+       "valeur": "7",
+       "texte": "Secteur trop haut",
+       "couleur": "attention"
+      }
+     ],
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "max(mirador_onduleur_source{instance=~\"$onduleur\"})"
+      }
+     ]
+    },
+    {
+     "type": "chiffre",
+     "titre": "Charge de la batterie",
+     "description": "Niveau de la batterie.",
+     "unite": "percent",
+     "decimales": 0,
+     "seuils": [
+      {
+       "valeur": null,
+       "couleur": "erreur"
+      },
+      {
+       "valeur": 50,
+       "couleur": "attention"
+      },
+      {
+       "valeur": 90,
+       "couleur": "ok"
+      }
+     ],
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "min(mirador_onduleur_batterie_pct{instance=~\"$onduleur\"})"
+      }
+     ]
+    },
+    {
+     "type": "chiffre",
+     "titre": "Autonomie",
+     "description": "Autonomie estimée sur batterie avec la charge actuelle.",
+     "unite": "s",
+     "decimales": 0,
+     "seuils": [
+      {
+       "valeur": null,
+       "couleur": "erreur"
+      },
+      {
+       "valeur": 120,
+       "couleur": "attention"
+      },
+      {
+       "valeur": 300,
+       "couleur": "ok"
+      }
+     ],
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "min(mirador_onduleur_autonomie_secondes{instance=~\"$onduleur\"})"
+      }
+     ]
+    },
+    {
+     "type": "chiffre",
+     "titre": "Charge de l'onduleur",
+     "description": "Puissance demandée par rapport à la capacité de l'onduleur.",
+     "unite": "percent",
+     "decimales": 0,
+     "seuils": [
+      {
+       "valeur": null,
+       "couleur": "ok"
+      },
+      {
+       "valeur": 60,
+       "couleur": "attention"
+      },
+      {
+       "valeur": 85,
+       "couleur": "erreur"
+      }
+     ],
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "max(mirador_onduleur_charge_pct{instance=~\"$onduleur\"})"
+      }
+     ]
+    },
+    {
+     "type": "chiffre",
+     "titre": "Puissance",
+     "description": "Puissance donnée aux appareils.",
+     "unite": "watt",
+     "decimales": 0,
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "sum(mirador_onduleur_watts{instance=~\"$onduleur\"})"
+      }
+     ]
+    },
+    {
+     "type": "chiffre",
+     "titre": "Alarmes",
+     "description": "Alarmes données par l'onduleur : batterie à changer, ventilateur, surcharge…",
+     "unite": "none",
+     "decimales": 0,
+     "seuils": [
+      {
+       "valeur": null,
+       "couleur": "ok"
+      },
+      {
+       "valeur": 1,
+       "couleur": "erreur"
+      }
+     ],
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "count(mirador_onduleur_alarme{instance=~\"$onduleur\"} == 1) or vector(0)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "titre": "Courbes",
+   "panneaux": [
+    {
+     "type": "courbe",
+     "titre": "Tension du secteur",
+     "description": "À l'entrée de l'onduleur. À 0 : coupure.",
+     "unite": "volt",
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "mirador_onduleur_entree_volts{instance=~\"$onduleur\"}",
+       "legende": "{{instance}}"
+      }
+     ]
+    },
+    {
+     "type": "courbe",
+     "titre": "Charge de l'onduleur",
+     "description": "Puissance demandée par rapport à la capacité de l'onduleur.",
+     "unite": "percent",
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "mirador_onduleur_charge_pct{instance=~\"$onduleur\"}",
+       "legende": "{{instance}}"
+      }
+     ]
+    },
+    {
+     "type": "courbe",
+     "titre": "Batterie",
+     "description": "Niveau de la batterie.",
+     "unite": "percent",
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "mirador_onduleur_batterie_pct{instance=~\"$onduleur\"}",
+       "legende": "{{instance}}"
+      }
+     ]
+    },
+    {
+     "type": "courbe",
+     "titre": "Autonomie",
+     "description": "Autonomie estimée sur batterie avec la charge actuelle. Si elle baisse au fil des mois, la batterie s'use.",
+     "unite": "s",
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "mirador_onduleur_autonomie_secondes{instance=~\"$onduleur\"}",
+       "legende": "{{instance}}"
+      }
+     ]
+    },
+    {
+     "type": "courbe",
+     "titre": "Puissance",
+     "description": "Puissance donnée aux appareils.",
+     "unite": "watt",
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "mirador_onduleur_watts{instance=~\"$onduleur\"}",
+       "legende": "{{instance}}"
+      }
+     ]
+    },
+    {
+     "type": "courbe",
+     "titre": "Température de la batterie",
+     "description": "Une batterie toujours au-dessus de 30 °C s'use bien plus vite.",
+     "unite": "celsius",
+     "requetes": [
+      {
+       "id": "A",
+       "expr": "mirador_onduleur_batterie_celsius{instance=~\"$onduleur\"}",
+       "legende": "{{instance}}"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

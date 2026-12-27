@@ -82,6 +82,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET "+cheminEnergie, c.lecture(c.pageEnergie)) // SPEC § 433
 	m.HandleFunc("POST "+cheminEnergie, c.admin(c.postEnergie))
 	m.HandleFunc("GET "+cheminBases, c.lecture(c.pageBases)) // PostgreSQL, MySQL (SPEC § 406)
+	m.HandleFunc("GET /data/databases", c.lecture(c.donneesCourbeBase))
 	m.HandleFunc("GET /items", c.lecture(c.pageElements))
 	m.HandleFunc("GET /probes/{nom}", c.lecture(c.ficheSonde))
 	m.HandleFunc("GET /applications/{nom}", c.lecture(c.ficheService))
@@ -1333,6 +1334,7 @@ func ajouterRangees(avant, apres []vueRangee, tableau string) []vueRangee {
 func (c *Console) tableauEquipement(ctx context.Context, nom string, t time.Time) (tableau, variable, valeur string) {
 	for _, x := range []struct{ expr, tableau, variable string }{
 		{`count(last_over_time(systemStatus{job="snmp", instance=` + strconv.Quote(nom) + `}[1d]))`, "synology", "nas"},
+		{`count(last_over_time(mirador_onduleur_source{instance=` + strconv.Quote(nom) + `}[1d]))`, "onduleur", "onduleur"},
 		{`count(last_over_time(up{job="unifi", instance=` + strconv.Quote(nom) + `}[1d]))`, "unifi", ""},
 	} {
 		if e, err := c.instant(ctx, x.expr, t); err == nil && len(e) > 0 {

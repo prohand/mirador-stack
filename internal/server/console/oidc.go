@@ -116,6 +116,8 @@ type etatOIDC struct {
 	f        *oidc.Fournisseur
 	emetteur string
 	lu       time.Time
+	rate     error // dernière découverte ratée, gardée peu de temps
+	rateLe   time.Time
 	attentes map[string]attenteOIDC // valeur du cookie → connexion en cours
 }
 
@@ -132,6 +134,23 @@ type attenteOIDC struct {
 // (SPEC § 320).
 var clientOIDC = adresses.ClientLAN(10 * time.Second)
 
+const (
+	dureeRate  = 15 * time.Second
+	oidcMinute = 30 // départs et retours par minute et par adresse
+)
+
+// tropOIDC : chaque passage fait travailler le fournisseur d'identité avec
+// le secret de mirador. Sans limite, un inconnu pouvait le faire bannir et
+// couper la connexion unique à tous (SPEC § 439). Compteur à part : ne
+// verrouille pas la connexion par mot de passe.
+func (c *Console) tropOIDC(w http.ResponseWriter, r *http.Request, t time.Time) bool {
+	if c.hooks.permisN("oidc:"+cleLimite(web.AdresseClient(r)), t, oidcMinute) {
+		return false
+	}
+	c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop de demandes : réessayer dans un instant"})
+	return true
+}
+
 // fournisseurOIDC : découverte, gardée une heure.
 func (c *Console) fournisseurOIDC(ctx context.Context, r ReglagesOIDC, t time.Time) (*oidc.Fournisseur, error) {
 	e := &c.oidc
@@ -141,13 +160,24 @@ func (c *Console) fournisseurOIDC(ctx context.Context, r ReglagesOIDC, t time.Ti
 		e.mu.Unlock()
 		return f, nil
 	}
+	// Fournisseur en panne : pas relancé à chaque clic (SPEC § 439).
+	if d := t.Sub(e.rateLe); e.rate != nil && e.emetteur == r.Emetteur && d >= 0 && d < dureeRate {
+		err := e.rate
+		e.mu.Unlock()
+		return nil, err
+	}
 	e.mu.Unlock()
 	f, err := oidc.Decouvrir(ctx, clientOIDC, r.Emetteur)
 	if err != nil {
+		if ctx.Err() == nil { // visiteur parti : ne dit rien du fournisseur
+			e.mu.Lock()
+			e.f, e.emetteur, e.rate, e.rateLe = nil, r.Emetteur, err, t
+			e.mu.Unlock()
+		}
 		return nil, err
 	}
 	e.mu.Lock()
-	e.f, e.emetteur, e.lu = f, r.Emetteur, t
+	e.f, e.emetteur, e.lu, e.rate = f, r.Emetteur, t, nil
 	e.mu.Unlock()
 	return f, nil
 }
@@ -250,6 +280,9 @@ func (c *Console) debutOIDC(w http.ResponseWriter, r *http.Request) {
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop d'essais depuis cette adresse : réessayer plus tard"})
 		return
 	}
+	if c.tropOIDC(w, r, t) {
+		return
+	}
 	if err := c.partirOIDC(w, r, attenteOIDC{suite: suiteLocale(r.URL.Query().Get("suite")), le: t}); err != nil {
 		c.journal.Warn("console : connexion unique impossible", "erreur", err)
 		c.pageConnexionAvec(w, r, http.StatusServiceUnavailable, donneesConnexion{Erreur: "connexion unique indisponible : détail dans le journal du serveur"})
@@ -310,6 +343,9 @@ func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.verrous.BloqueAdresse(ip, t) {
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop d'essais depuis cette adresse : réessayer plus tard"})
+		return
+	}
+	if c.tropOIDC(w, r, t) {
 		return
 	}
 	ck, _ := r.Cookie(nomCookieOIDC)
@@ -572,7 +608,7 @@ func (c *Console) ecrireOIDC(ctx context.Context, q *req, avant, n ReglagesOIDC)
 	}
 	if err == nil {
 		c.oidc.mu.Lock()
-		c.oidc.f = nil // redécouverte au prochain usage
+		c.oidc.f, c.oidc.rate = nil, nil // redécouverte au prochain usage
 		c.oidc.mu.Unlock()
 	}
 	return err

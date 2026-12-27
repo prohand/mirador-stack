@@ -248,7 +248,7 @@ func scriptBase(l i18n.Langue, b baseDocker) (script, empechement string) {
 
 // completerBases : ce que la page montre en plus des cartes de lireBases :
 // fin de support, sauvegarde de la machine, taille de chaque base.
-func (c *Console) completerBases(ctx context.Context, l i18n.Langue, bases []baseSuivie, sans map[string]bool, t time.Time) {
+func (c *Console) completerBases(ctx context.Context, bases []baseSuivie, sans map[string]bool, t time.Time) {
 	par := map[string]*baseSuivie{}
 	for i := range bases {
 		b := &bases[i]
@@ -257,15 +257,9 @@ func (c *Console) completerBases(ctx context.Context, l i18n.Langue, bases []bas
 			continue
 		}
 		b.Support = nouvelleDateFin(finsupport.Base(b.Moteur, b.Version), t)
-		switch {
-		case b.Support.Passee():
-			b.signaler("attention", "version sans correctifs depuis le", b.Support.Jour(l))
-		case b.Support.Proche():
-			b.signaler("attention", "version sans correctifs à partir du", b.Support.Jour(l))
-		}
-		if sans[b.Machine] && !b.Redis() { // souvent un simple cache
-			b.signaler("attention", "aucune sauvegarde connue de cette machine", "")
-		}
+		// À faire un jour, mais la base va bien : listé en haut de la page,
+		// sans changer son état (SPEC § 438).
+		b.SansCopie = sans[b.Machine] && !b.Redis() // Redis : souvent un simple cache
 	}
 	const (
 		serie = `pg_database_size_bytes{datname!~"template[01]"}`
@@ -287,6 +281,7 @@ func (c *Console) completerBases(ctx context.Context, l i18n.Langue, bases []bas
 		x := placeBase{Nom: e.Etiquettes.Get("datname"), Octets: int64(e.Valeur)}
 		if v, ok := avant[cleBase(e)+"\x00"+x.Nom]; ok {
 			x.Prise, x.Connue = int64(e.Valeur-v), true
+			b.Prise, b.PriseConnue = b.Prise+e.Valeur-v, true
 		}
 		b.Tailles = append(b.Tailles, x)
 	}

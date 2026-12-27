@@ -81,7 +81,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 274 : + BaseGrossitVite (§ 423) ;
 	// 276 : + FichierBaseGrossitVite et JournalBaseGonfle (§ 427).
 	// 281 : + Redis, Valkey et MongoDB (5, § 431).
-	if code != 0 || !strings.Contains(sortie, "281 règle(s), 278 active(s)") {
+	// 288 : + onduleurs réseau (7, § 437).
+	if code != 0 || !strings.Contains(sortie, "288 règle(s), 285 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

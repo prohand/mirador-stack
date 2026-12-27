@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"math/big"
 	"net"
 	"strconv"
 	"strings"
@@ -40,6 +39,9 @@ const (
 
 // Releve lit les OID du préréglage et ajoute les métriques au lot.
 func Releve(src Source, nomPrereglage string, b *metrics.Batch) error {
+	if nomPrereglage == "onduleur" {
+		return releveOnduleur(src, b)
+	}
 	p, ok := prereglages[nomPrereglage]
 	if !ok {
 		return fmt.Errorf("préréglage %q inconnu", nomPrereglage)
@@ -54,20 +56,9 @@ func Releve(src Source, nomPrereglage string, b *metrics.Batch) error {
 			oids[j] = s.oid
 			parOID[s.oid] = s
 		}
-		pkt, err := src.Get(oids)
+		vars, err := lireScalaires(src, oids)
 		if err != nil {
-			return err // pas de réponse (adresse, utilisateur, mots de passe…)
-		}
-		vars := pkt.Variables
-		if pkt.Error != gosnmp.NoError && len(oids) > 1 {
-			// SNMP v1 : un seul OID absent (noSuchName) fait échouer toute
-			// la demande ; on redemande OID par OID (vieux équipements).
-			vars = nil
-			for _, o := range oids {
-				if p1, err := src.Get([]string{o}); err == nil && p1.Error == gosnmp.NoError {
-					vars = append(vars, p1.Variables...)
-				}
-			}
+			return err
 		}
 		for _, pdu := range vars {
 			s, ok := parOID[strings.TrimPrefix(pdu.Name, ".")]
@@ -143,6 +134,27 @@ func Releve(src Source, nomPrereglage string, b *metrics.Batch) error {
 	return nil
 }
 
+// lireScalaires : valeurs simples (GET), 30 au plus. Une erreur : pas de
+// réponse (adresse, utilisateur, mots de passe…).
+func lireScalaires(src Source, oids []string) ([]gosnmp.SnmpPDU, error) {
+	pkt, err := src.Get(oids)
+	if err != nil {
+		return nil, err
+	}
+	if pkt.Error == gosnmp.NoError || len(oids) < 2 {
+		return pkt.Variables, nil
+	}
+	// SNMP v1 : un seul OID absent (noSuchName) fait échouer toute la
+	// demande ; on redemande OID par OID (vieux équipements).
+	var vars []gosnmp.SnmpPDU
+	for _, o := range oids {
+		if p1, err := src.Get([]string{o}); err == nil && p1.Error == gosnmp.NoError {
+			vars = append(vars, p1.Variables...)
+		}
+	}
+	return vars, nil
+}
+
 // emettre : une valeur SNMP en métrique (nombre, ou « info » pour un texte).
 func emettre(b *metrics.Batch, nom string, estTexte bool, pdu gosnmp.SnmpPDU, labels []metrics.Label) bool {
 	switch pdu.Type {
@@ -159,8 +171,6 @@ func emettre(b *metrics.Batch, nom string, estTexte bool, pdu gosnmp.SnmpPDU, la
 	}
 	var v float64
 	switch pdu.Type {
-	case gosnmp.Integer, gosnmp.Counter32, gosnmp.Gauge32, gosnmp.TimeTicks, gosnmp.Counter64, gosnmp.Uinteger32:
-		v, _ = new(big.Float).SetInt(gosnmp.ToBigInt(pdu.Value)).Float64()
 	case gosnmp.OpaqueFloat, gosnmp.OpaqueDouble:
 		// Nombres à virgule : charges de l'onduleur des NAS Synology (SPEC § 332).
 		switch x := pdu.Value.(type) {
@@ -172,7 +182,10 @@ func emettre(b *metrics.Batch, nom string, estTexte bool, pdu gosnmp.SnmpPDU, la
 			return false
 		}
 	default:
-		return false
+		var ok bool
+		if v, ok = entierSNMP(pdu); !ok {
+			return false
+		}
 	}
 	if math.IsInf(v, 0) || math.IsNaN(v) {
 		return false

@@ -49,7 +49,7 @@ func TestPageEquipementSNMP(t *testing.T) {
 		t.Error("page du NAS : rangées du tableau Synology absentes")
 	}
 	// Une machine avec agent garde ses courbes Linux.
-	if _, corps, _ := b.get(c, "/machines/pc1"); strings.Contains(corps, "Onduleur") {
+	if _, corps, _ := b.get(c, "/machines/pc1"); strings.Contains(corps, "Onduleur branche sur le NAS") {
 		t.Error("page d'une machine avec agent : tableau Synology affiché")
 	}
 }

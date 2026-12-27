@@ -91,6 +91,12 @@ setup is in `deploy/demarrage-rapide/avec-caddy/`.
 
 Both are described in [docs/en/distribution.md](docs/en/distribution.md).
 
+**Project public key** (official build): every release is signed with it.
+Compare before pasting it in *Agent updates*:
+
+- key: `ZJMViusTHrxsrOiJVhiPtwyddZ+ay2FO2jDuta7b51I=`
+- fingerprint, as shown by the interface: `b16dcfedb63fcc3b`
+
 ## Limits
 
 Measured with simulated agents (600 series every 30 s and ~10 log lines
