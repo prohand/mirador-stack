@@ -24873,7 +24873,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestEtiquettesPropres`, `TestPhraseSansDuree`, `TestCorrectionTraficWebSilence461`, règles web avec un faux site.
   **À mettre à jour** : le serveur seulement.
 
-## 462. Aide mailcow : garder le réglage après une mise à jour (demande du 27/12) **[À valider]**
+## 462. Aide mailcow : garder le réglage après une mise à jour (demande du 27/12) **[Validé le 27/12]**
 
 - **Demande** : ne pas avoir à relancer les commandes du § 446 après une mise à jour de mailcow.
 - **Vérifié dans `update.sh`** : il enregistre les changements locaux, puis les fusionne ; en cas de conflit, mailcow gagne. Il lance

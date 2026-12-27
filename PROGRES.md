@@ -5183,7 +5183,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   machine a un groupe. mailcow : ses serveurs internes ont aussi la durée.
 - **Mesures** : agent inchangé ; une série par site, comme prévu au § 219. **À mettre à jour** : le serveur seulement.
 
-## Aide mailcow : réglage gardé après une mise à jour (SPEC § 462) **[À valider]**
+## Aide mailcow : réglage gardé après une mise à jour (SPEC § 462) **[Validé le 27/12]**
 
 - Script `post_update_hook.sh` prêt à copier, dans l'aide en français et en anglais. **Mesures** : aucune, texte seulement.
 
