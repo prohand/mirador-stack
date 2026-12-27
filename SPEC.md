@@ -24872,3 +24872,14 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   machine ne choisit donc toujours pas son lieu.
 - **Tests** : `TestEtiquettesPropres`, `TestPhraseSansDuree`, `TestCorrectionTraficWebSilence461`, règles web avec un faux site.
   **À mettre à jour** : le serveur seulement.
+
+## 462. Aide mailcow : garder le réglage après une mise à jour (demande du 27/12) **[Validé le 27/12]**
+
+- **Demande** : ne pas avoir à relancer les commandes du § 446 après une mise à jour de mailcow.
+- **Vérifié dans `update.sh`** : il enregistre les changements locaux, puis les fusionne ; en cas de conflit, mailcow gagne. Il lance
+  `post_update_hook.sh` à la fin, si ce fichier existe.
+- **Fait**, dans l'aide seulement (français et anglais) : ce fichier prêt à copier. Il remet le réglage s'il manque, ne redémarre nginx que
+  s'il a changé quelque chose, et ne fait rien si le format ne peut pas être déclaré (sinon nginx ne démarrerait plus).
+- **Corrigé** : après une mise à jour, « revenir en arrière » demande `git checkout origin/master -- …`.
+- **Coût** : aucun, texte seulement. **Menaces** : fichier créé par l'administrateur sur sa machine ; mirador ne lance rien.
+- **Essayé** sur les modèles officiels : réglage effacé, déjà en place, modèle trop changé. En place chez l'utilisateur.
