@@ -10,10 +10,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+	"github.com/prometheus/prometheus/tsdb"
+
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/secrets"
+	"mirador-stack/internal/server/taches"
 )
 
 // Doublons et navigation (SPEC § 452).
@@ -217,5 +223,86 @@ func TestModulesEquipementsRetires(t *testing.T) {
 		if _, corps, _ := b.get(c, p); strings.Contains(corps, "module_snmp") || strings.Contains(corps, "module_unifi") || strings.Contains(corps, "module_leazone") {
 			t.Errorf("%s : case encore là", p)
 		}
+	}
+}
+
+// Une sauvegarde suivie est montrée et comptée à un seul endroit : la page
+// Sauvegardes ; module Sauvegardes décoché, la page Tâches (SPEC § 452).
+func TestSauvegardeUnSeulEndroit(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "web1")
+	ctx, m := t.Context(), b.h.maintenant()
+	var series []taches.Tache
+	for _, nom := range []string{"restic-backup.timer", "rapport-nuit.timer"} {
+		x := taches.Tache{Source: "systemd", Machine: "web1", Nom: nom, Periode: 24 * time.Hour, Marge: time.Hour, Gravite: "warning"}
+		if err := taches.Suivre(ctx, b.db, x, m.Add(-72*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		x.Releve = taches.Releve{Fin: m.Add(-48 * time.Hour)}
+		series = append(series, x)
+	}
+	// Séries écrites chaque minute par le serveur : les deux sont en retard.
+	base, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { base.Close() })
+	app := base.Appender(ctx)
+	for _, s := range taches.Series(series, nil, taches.MotsDefaut()) {
+		if _, err := app.Append(0, labels.FromStrings(append([]string{"__name__", s.Nom}, s.Etiquettes...)...), m.UnixMilli(), s.Valeur); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := app.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	b.c.lecteur = alertes.NouveauLecteur(base, nil)
+	verifier := func(quand string, dansTaches, nbTaches, nbSauvegardes int) {
+		t.Helper()
+		_, page, _ := b.get(cl, "/tasks")
+		if n := strings.Count(page, "<strong>restic-backup.timer</strong>"); n != dansTaches {
+			t.Errorf("%s : sauvegarde %d fois dans Tâches, attendu %d", quand, n, dansTaches)
+		}
+		if !strings.Contains(page, "<strong>rapport-nuit.timer</strong>") {
+			t.Errorf("%s : tâche ordinaire absente", quand)
+		}
+		if lien := strings.Contains(page, `<a href="/backups">1 sauvegarde suivie</a>`); lien != (dansTaches == 0) {
+			t.Errorf("%s : lien vers Sauvegardes : %v", quand, lien)
+		}
+		if a, s := b.c.nbTachesEnProbleme(ctx, m), b.c.nbSauvegardesEnProbleme(ctx, m); a != nbTaches || s != nbSauvegardes {
+			t.Errorf("%s : compteurs %d et %d, attendus %d et %d", quand, a, s, nbTaches, nbSauvegardes)
+		}
+	}
+	verifier("module coché", 0, 1, 1)
+	if _, page, _ := b.get(cl, "/backups"); !strings.Contains(page, "restic-backup.timer") || strings.Contains(page, "rapport-nuit.timer") {
+		t.Error("page Sauvegardes : la sauvegarde, et elle seule, attendue")
+	}
+	// Suivre une sauvegarde depuis Tâches : on arrive sur la page qui la montre.
+	csrf := b.csrf(cl, "/tasks")
+	for nom, vers := range map[string]string{"borg-nuit.timer": "/backups", "menage.timer": "/tasks"} {
+		_, _, h := b.post(cl, "/tasks", url.Values{"csrf": {csrf}, "action": {"suivre"}, "nom": {nom}, "source": {"systemd"}, "machine": {"web1"},
+			"periode": {"86400"}, "marge": {"1"}, "gravite": {"warning"}})
+		if h.Get("Location") != vers {
+			t.Errorf("suivre %s : %q, attendu %q", nom, h.Get("Location"), vers)
+		}
+	}
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}})
+	verifier("module décoché", 1, 2, 0)
+}
+
+// L'onglet « Modifications » des règles ouvre le journal d'audit filtré ; la
+// carte « Module » de Réglages › Trafic web est devenue une ligne.
+func TestRenvoisUtiles(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	if _, page, _ := b.get(cl, "/rules"); !strings.Contains(page, `href="/audit?categorie=regles&amp;periode=tout">Modifications</a>`) {
+		t.Error("règles : onglet Modifications sans lien vers l'audit")
+	}
+	if code, page, _ := b.get(cl, "/audit?categorie=regles&periode=tout"); code != http.StatusOK || !strings.Contains(page, `<option value="regles" selected>`) {
+		t.Errorf("audit filtré : %d", code)
+	}
+	if _, page, _ := b.get(cl, "/settings/web-traffic"); strings.Contains(page, "<h2>Module</h2>") || !strings.Contains(page, `href="/settings/features#trafic_web"`) {
+		t.Error("trafic web : carte Module encore là, ou lien vers Fonctions absent")
 	}
 }

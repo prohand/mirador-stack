@@ -29,7 +29,8 @@ func TestTachesPing(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	csrf := b.csrf(c, "/tasks")
-	code, corps, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Sauvegarde NAS"},
+	// « sauvegarde » non : la tâche reste dans cette page (SPEC § 452).
+	code, corps, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Sauvegarde NAS"}, "sauvegarde": {"-1"},
 		"periode": {"86400"}, "marge": {"1"}, "gravite": {"critical"}})
 	if code != http.StatusOK {
 		t.Fatalf("création : %d", code)

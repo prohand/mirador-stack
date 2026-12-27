@@ -5133,6 +5133,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 
 - Options : une seule adresse de l'interface, une seule case « adresses privées », cases SNMP / UniFi / Leazone retirées de Fonctions.
 - Menu : 29 → 26 entrées ; Flux bloqués ajouté ; Utilisateurs, Sécurité et Audit dans Réglages › Accès ; Alertes : 4 onglets au lieu de 7.
+- Une sauvegarde est montrée et comptée seulement dans Sauvegardes ; Règles › Modifications ouvre l'audit filtré ; chemins cités par les alertes corrigés.
 - **Mesures** : rien ne change (ni relevé ni calcul nouveau). **À mettre à jour** : le serveur seulement.
 
 ## Prochaine étape

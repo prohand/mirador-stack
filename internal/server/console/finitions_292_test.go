@@ -63,7 +63,6 @@ func TestPageIntrouvableAide(t *testing.T) {
 func TestFinitions292(t *testing.T) {
 	for fichier, regles := range map[string][]string{
 		"statique/mirador.css": {
-			".regles-hist pre { white-space: pre-wrap; overflow-wrap: anywhere;",
 			".ipam-adresses .ipam-note input { width: 9em; }",
 			".page-flux .cc-plus > summary span:first-child { color: var(--accent-texte);",
 			"@media (max-width: 380px) {",

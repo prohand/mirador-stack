@@ -89,15 +89,16 @@ func TestAlerteRegleAbsente(t *testing.T) {
 		t.Error("règle d'un modèle : lien vers le modèle absent")
 	}
 	code, corps, _ := b.get(cl, "/rules/edit/ChargeElevee")
-	if code != http.StatusNotFound || !strings.Contains(corps, `href="/rules"`) || !strings.Contains(corps, `href="/rules/history?regle=ChargeElevee"`) ||
+	if code != http.StatusNotFound || !strings.Contains(corps, `href="/rules"`) || !strings.Contains(corps, `href="/audit?auto=1&amp;categorie=regles&amp;periode=tout&amp;q=ChargeElevee"`) ||
 		!strings.Contains(corps, `/alerts?regle=ChargeElevee#liste-historique`) {
 		t.Errorf("404 d'une règle : %d, liens absents", code)
 	}
-	if code, corps, _ = b.get(cl, "/rules/history?regle=ChargeElevee"); code != 200 || !strings.Contains(corps, "<code>ChargeElevee</code>") {
-		t.Errorf("historique filtré : %d", code)
+	// Ancienne page des modifications : journal d'audit filtré (SPEC § 452).
+	if code, _, h := b.get(cl, "/rules/history?regle=ChargeElevee"); code != http.StatusSeeOther || h.Get("Location") != "/audit?auto=1&categorie=regles&periode=tout&q=ChargeElevee" {
+		t.Errorf("historique filtré : %d, %q", code, h.Get("Location"))
 	}
-	if code, _, _ = b.get(cl, "/rules/history"); code != 200 {
-		t.Errorf("historique : %d", code)
+	if code, _, h := b.get(cl, "/rules/history"); code != http.StatusSeeOther || h.Get("Location") != "/audit?categorie=regles&periode=tout" {
+		t.Errorf("historique : %d, %q", code, h.Get("Location"))
 	}
 }
 

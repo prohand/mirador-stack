@@ -1001,6 +1001,15 @@ func (c *Console) nbSauvegardesEnProbleme(ctx context.Context, t time.Time) int 
 // Modules, SPEC § 236.9).
 func (c *Console) sauvegardesActif() bool { return !c.modulesCaches()[cleModuleSauvegardes] }
 
+// lienSansSauvegarde : liste des VM sans sauvegarde (Sauvegardes ›
+// Couverture ; module décoché : page Tâches).
+func (c *Console) lienSansSauvegarde() string {
+	if c.sauvegardesActif() {
+		return "/backups#couverture"
+	}
+	return "/tasks"
+}
+
 func (c *Console) pageVueSauvegardes(q *req) {
 	// Module décoché : la page n'existe plus (404) et rien n'est calculé
 	// (demande du 17/12 : « désactivable comme le trafic »).

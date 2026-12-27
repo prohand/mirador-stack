@@ -49,7 +49,7 @@
   "Tout outil qui sait prévenir Healthchecks.io ou Uptime Kuma (adresse « push ») marche avec cette adresse : /start au début, /fail ou /<code> en cas d'échec, ?status=down et ?msg= acceptés.": "Any tool that can notify Healthchecks.io or Uptime Kuma (\"push\" address) works with this address: /start at the start, /fail or /<code> on failure, ?status=down and ?msg= accepted.",
   "Toutes les sauvegardes, quel que soit l'outil : Proxmox VE et Backup Server, restic, borg, scripts, NAS, Windows… mirador les lit ou les reçoit ; il ne lance ni ne restaure rien sur les machines. Les réglages de chacune sont ceux de « Tâches planifiées ».": "All backups, whatever the tool: Proxmox VE and Backup Server, restic, borg, scripts, NAS, Windows… mirador reads or receives them; it never starts or restores anything on the machines. Each one's settings are those of \"Scheduled tasks\".",
   "Un timer, un conteneur ou un signal dont le nom contient un de ces mots est une sauvegarde. Un par ligne. Vider la liste rétablit celle d'origine. Sur chaque tâche, « Modifier » › Sauvegarde : oui ou non force le choix.": "A timer, container or signal whose name contains one of these words is a backup. One per line. Emptying the list restores the original one. On each task, \"Edit\" › Backup: yes or no forces the choice.",
-  "Une sauvegarde est aussi montrée dans la page Sauvegardes": "A backup is also shown in the Backups page",
+  "Une sauvegarde est montrée dans la page Sauvegardes": "A backup is shown on the Backups page",
   "VM et machines sans aucune sauvegarde connue": "VMs and machines without any known backup",
   "Voir toutes les sauvegardes": "See all backups",
   "Windows (Planificateur de tâches)": "Windows (Task Scheduler)",

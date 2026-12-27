@@ -5739,15 +5739,11 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   main details:is(.carte, .collecte-form, .detail-audit, .details-tache, .ecm-proc, .vms-tache, .modifier-tache) > summary:not(.pastille), main .carte details:not([class]) > summary { padding-top: 6px; padding-bottom: 6px; }
 }
 /* Dernières finitions (SPEC § 292). */
-/* Modifications des règles : le texte ouvert passe à la ligne, le tableau garde sa largeur. */
-.regles-hist details[open] { width: min(560px, 42vw); }
-.regles-hist pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; margin: 4px 0; font-size: 12px; }
 /* Adresses d'un sous-réseau : saisir un nom n'élargit plus le tableau ; la note prend la place libre. */
 .ipam-adresses .ipam-note input { width: 9em; }
 .ipam-adresses th:last-child { width: 26%; }
 .introuvable-suite { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 @media (max-width: 640px) {
-  .regles-hist details[open] { width: 100%; }
   .entete-carte > .pastille { white-space: normal; border-radius: 10px; }
   .ipam-reseaux small.sans-coupure { white-space: normal; }
 }

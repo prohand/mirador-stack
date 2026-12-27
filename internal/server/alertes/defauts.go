@@ -286,25 +286,25 @@ func ReglesMirador() []Regle {
 		// ponctuels, sauvegardes Proxmox, signal « ping ». Gravité choisie
 		// par tâche : une règle par gravité.
 		m(Regle{Nom: "TacheEnEchec", Groupe: "taches",
-			Expr:        `mirador_tache_code != 0 and on (instance, source, tache) mirador_tache_suivie{gravite="warning"}`,
+			Expr:        exprTacheEchec,
 			Gravite:     Avertissement,
-			Resume:      "Tâche {{ $labels.tache }} en échec sur {{ $labels.instance }} (code {{ $value }})",
-			Description: "La dernière exécution de la tâche planifiée a échoué. Détail et historique : Sondes › Tâches planifiées."}),
+			Resume:      resumeTacheEchec,
+			Description: descrTacheEchec}),
 		m(Regle{Nom: "TacheEnEchecCritique", Groupe: "taches",
-			Expr:        `mirador_tache_code != 0 and on (instance, source, tache) mirador_tache_suivie{gravite="critical"}`,
+			Expr:        exprTacheEchecCritique,
 			Gravite:     Critique,
-			Resume:      "Tâche {{ $labels.tache }} en échec sur {{ $labels.instance }} (code {{ $value }})",
-			Description: "La dernière exécution de la tâche planifiée a échoué. Détail et historique : Sondes › Tâches planifiées."}),
+			Resume:      resumeTacheEchec,
+			Description: descrTacheEchec}),
 		m(Regle{Nom: "TacheEnRetard", Groupe: "taches",
-			Expr:        `mirador_tache_echeance_timestamp_seconds{gravite="warning"} < time()`,
+			Expr:        exprTacheRetard,
 			Gravite:     Avertissement,
-			Resume:      "Tâche {{ $labels.tache }} en retard sur {{ $labels.instance }}",
-			Description: "La tâche planifiée n'a pas tourné à temps (fréquence attendue et marge : Sondes › Tâches planifiées)."}),
+			Resume:      resumeTacheRetard,
+			Description: descrTacheRetard}),
 		m(Regle{Nom: "TacheEnRetardCritique", Groupe: "taches",
-			Expr:        `mirador_tache_echeance_timestamp_seconds{gravite="critical"} < time()`,
+			Expr:        exprTacheRetardCritique,
 			Gravite:     Critique,
-			Resume:      "Tâche {{ $labels.tache }} en retard sur {{ $labels.instance }}",
-			Description: "La tâche planifiée n'a pas tourné à temps (fréquence attendue et marge : Sondes › Tâches planifiées)."}),
+			Resume:      resumeTacheRetard,
+			Description: descrTacheRetard}),
 		// Sauvegardes Proxmox VE en échec (SPEC § 201) : active d'office, sans
 		// avoir à « suivre » la tâche. Une alerte par VM / conteneur en échec
 		// (étiquettes vm, nom) ; travail en échec sans détail par VM
@@ -845,13 +845,11 @@ func ReglesMirador() []Regle {
 		// jamais, sans rien dire. Le compteur était écrit chaque minute
 		// (interne.go) mais aucune règle ne le lisait : panne silencieuse.
 		m(Regle{Nom: "ReglesEnErreur", Groupe: "mirador",
-			Expr:    `max(mirador_regles_en_erreur) > 0`,
-			Pour:    Duree(10 * time.Minute),
-			Gravite: Avertissement,
-			Resume:  "{{ $value | humanize }} règle(s) d'alerte en erreur : elles ne peuvent plus sonner",
-			Description: "Que faire : ouvrir Alertes › Règles (ou la commande « regles ») pour voir quelles règles " +
-				"sont en erreur et le message de PromQL. Souvent une expression modifiée à la main, ou des séries " +
-				"en double envoyées par une machine (token volé, agent modifié) : vérifier la machine citée."}),
+			Expr:        exprReglesEnErreur,
+			Pour:        Duree(10 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      resumeReglesEnErreur,
+			Description: descrReglesEnErreur}),
 		// Revue du 29/11 : nouvelles mesures de l'agent (0.6.36) et points
 		// écartés par le serveur. Sans série (agent plus ancien), rien ne sonne.
 		m(Regle{Nom: "DisqueLent", Groupe: "hote", Intervalle: Duree(time.Minute),

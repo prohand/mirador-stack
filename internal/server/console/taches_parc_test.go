@@ -43,6 +43,8 @@ func TestTachesUneMachineAuQuota(t *testing.T) {
 	fin := m.Add(-2 * time.Hour)
 	ajout("mirador_tache_fin_timestamp_seconds", "web1", "restic-backup.timer", float64(fin.Unix()))
 	ajout("mirador_tache_code", "web1", "restic-backup.timer", 3)
+	ajout("mirador_tache_fin_timestamp_seconds", "web1", "rapport-nuit.timer", float64(fin.Unix()))
+	ajout("mirador_tache_code", "web1", "rapport-nuit.timer", 3)
 	for n := range alertes.LecteurSeriesMax {
 		ajout("mirador_tache_code", "bavarde", "x"+strconv.Itoa(n), 0)
 	}
@@ -57,8 +59,12 @@ func TestTachesUneMachineAuQuota(t *testing.T) {
 		return db.Querier(mint, maxt)
 	}), nil)
 	b.machinesApprouvees(t, "web1", "bavarde")
-	if err := taches.Suivre(ctx, b.db, taches.Tache{Source: "systemd", Machine: "web1", Nom: "restic-backup.timer", Periode: 24 * time.Hour, Marge: time.Hour, Gravite: "warning"}, m.Add(-48*time.Hour)); err != nil {
-		t.Fatal(err)
+	// Une tâche par page : une sauvegarde est seulement dans Sauvegardes (SPEC § 452).
+	parPage := map[string]string{"/tasks": "rapport-nuit.timer", "/backups": "restic-backup.timer"}
+	for _, nom := range parPage {
+		if err := taches.Suivre(ctx, b.db, taches.Tache{Source: "systemd", Machine: "web1", Nom: nom, Periode: 24 * time.Hour, Marge: time.Hour, Gravite: "warning"}, m.Add(-48*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// La même expression saisie reste limitée, avant et après la lecture du
 	// parc (cache partagé), et son erreur ne sert pas à la lecture du parc.
@@ -69,7 +75,7 @@ func TestTachesUneMachineAuQuota(t *testing.T) {
 		}
 	}
 	limitee("avant")
-	if ech, err := b.c.instantParc(ctx, "mirador_tache_code", m); err != nil || len(ech) != alertes.LecteurSeriesMax+1 {
+	if ech, err := b.c.instantParc(ctx, "mirador_tache_code", m); err != nil || len(ech) != alertes.LecteurSeriesMax+2 {
 		t.Fatalf("lecture du parc : %d séries, %v", len(ech), err)
 	}
 	limitee("après")
@@ -78,8 +84,8 @@ func TestTachesUneMachineAuQuota(t *testing.T) {
 	const illisibles = "Relevés des tâches illisibles"
 	for _, p := range []string{"/tasks", "/backups"} {
 		code, page, _ := b.get(c, p)
-		if code != http.StatusOK || !strings.Contains(page, "restic-backup.timer") || !strings.Contains(page, "Échec · code 3") {
-			t.Errorf("%s : tâche en échec absente (code %d)\n%s", p, code, extrait(page, "restic-backup.timer"))
+		if code != http.StatusOK || !strings.Contains(page, parPage[p]) || !strings.Contains(page, "Échec · code 3") {
+			t.Errorf("%s : tâche en échec absente (code %d)\n%s", p, code, extrait(page, parPage[p]))
 		}
 		if strings.Contains(page, illisibles) {
 			t.Errorf("%s : message de lecture en échec sans raison", p)
@@ -92,8 +98,10 @@ func TestTachesUneMachineAuQuota(t *testing.T) {
 	// Lecture en échec : message, et dernière exécution enregistrée avec son
 	// vrai code.
 	var noteur taches.Noteur
-	if err := noteur.Noter(ctx, b.db, taches.CleAgent("web1", "systemd", "restic-backup.timer"), taches.Releve{Fin: fin, Code: 3}); err != nil {
-		t.Fatal(err)
+	for _, nom := range parPage {
+		if err := noteur.Noter(ctx, b.db, taches.CleAgent("web1", "systemd", nom), taches.Releve{Fin: fin, Code: 3}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	csrf := b.csrf(c, "/tasks")
 	panne.Store(true)

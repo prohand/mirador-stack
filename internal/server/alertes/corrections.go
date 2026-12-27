@@ -192,7 +192,34 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 		descrCertificatSyslog0351, descrCertificatSyslog},
 	"MailDNSChange":        {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
 	"HeureNonSynchronisee": {exprHeure, resumeHeure, resumeHeure, descrHeure410, descrHeure},
+	// Pages déplacées dans le menu (SPEC § 452).
+	"TacheEnEchec":          {exprTacheEchec, resumeTacheEchec, resumeTacheEchec, descrTacheEchec452, descrTacheEchec},
+	"TacheEnEchecCritique":  {exprTacheEchecCritique, resumeTacheEchec, resumeTacheEchec, descrTacheEchec452, descrTacheEchec},
+	"TacheEnRetard":         {exprTacheRetard, resumeTacheRetard, resumeTacheRetard, descrTacheRetard452, descrTacheRetard},
+	"TacheEnRetardCritique": {exprTacheRetardCritique, resumeTacheRetard, resumeTacheRetard, descrTacheRetard452, descrTacheRetard},
+	"ReglesEnErreur":        {exprReglesEnErreur, resumeReglesEnErreur, resumeReglesEnErreur, descrReglesEnErreur452, descrReglesEnErreur},
 }
+
+// Tâches planifiées et règles en erreur : chemin des pages d'aujourd'hui
+// (SPEC § 452) ; « 452 » : texte d'avant.
+const (
+	exprTacheEchec          = `mirador_tache_code != 0 and on (instance, source, tache) mirador_tache_suivie{gravite="warning"}`
+	exprTacheEchecCritique  = `mirador_tache_code != 0 and on (instance, source, tache) mirador_tache_suivie{gravite="critical"}`
+	exprTacheRetard         = `mirador_tache_echeance_timestamp_seconds{gravite="warning"} < time()`
+	exprTacheRetardCritique = `mirador_tache_echeance_timestamp_seconds{gravite="critical"} < time()`
+	resumeTacheEchec        = "Tâche {{ $labels.tache }} en échec sur {{ $labels.instance }} (code {{ $value }})"
+	resumeTacheRetard       = "Tâche {{ $labels.tache }} en retard sur {{ $labels.instance }}"
+	descrTacheEchec452      = "La dernière exécution de la tâche planifiée a échoué. Détail et historique : Sondes › Tâches planifiées."
+	descrTacheEchec         = "La dernière exécution de la tâche planifiée a échoué. Détail et historique : Infrastructure › Tâches planifiées, ou Sauvegardes si c'en est une."
+	descrTacheRetard452     = "La tâche planifiée n'a pas tourné à temps (fréquence attendue et marge : Sondes › Tâches planifiées)."
+	descrTacheRetard        = "La tâche planifiée n'a pas tourné à temps (fréquence attendue et marge : Infrastructure › Tâches planifiées, ou Sauvegardes si c'en est une)."
+	exprReglesEnErreur      = `max(mirador_regles_en_erreur) > 0`
+	resumeReglesEnErreur    = "{{ $value | humanize }} règle(s) d'alerte en erreur : elles ne peuvent plus sonner"
+	suiteReglesEnErreur     = " (ou la commande « regles ») pour voir quelles règles sont en erreur et le message de PromQL. " +
+		"Souvent une expression modifiée à la main, ou des séries en double envoyées par une machine (token volé, agent modifié) : vérifier la machine citée."
+	descrReglesEnErreur452 = "Que faire : ouvrir Alertes › Règles" + suiteReglesEnErreur
+	descrReglesEnErreur    = "Que faire : ouvrir Configuration › Règles" + suiteReglesEnErreur
+)
 
 // HeureNonSynchronisee : Windows en plus (SPEC § 426).
 const (

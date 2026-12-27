@@ -794,7 +794,6 @@
   "rôle changé : confirmer dans les 2 minutes (bandeau en haut), sinon il revient": "role changed: confirm within 2 minutes (banner at the top), otherwise it reverts",
   "sans site": "no site",
   "sauvegardes": "backups",
-  "sauvegardes, timers, tâches suivies": "backups, timers, tracked tasks",
   "scanner le nouveau QR code puis saisir un code de la nouvelle 2FA": "scan the new QR code, then enter a code from the new 2FA",
   "service de push %s : HTTP %d": "push service %s: HTTP %d",
   "service de push %s injoignable": "push service %s unreachable",

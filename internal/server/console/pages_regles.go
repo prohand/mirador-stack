@@ -518,7 +518,7 @@ func (c *Console) pageModifierRegle(q *req) {
 		Texte: q.Tf("La règle « %s » n'existe pas (ou plus) : elle a pu être supprimée ou renommée.", nom),
 		Liens: []lienAide{
 			{"/rules", q.T("Toutes les règles")},
-			{"/rules/history?regle=" + url.QueryEscape(nom), q.T("Modifications de ce nom de règle")},
+			{lienHistoriqueRegles(nom), q.T("Modifications de ce nom de règle")},
 			{"/alerts?regle=" + url.QueryEscape(nom) + "#liste-historique", q.T("Alertes passées de ce nom de règle")},
 		}})
 }
@@ -934,32 +934,18 @@ type ligneAudit struct {
 	Qui, Action, Objet, Avant, Apres, Adresse string
 }
 
+// lienHistoriqueRegles : journal d'audit filtré sur les règles, sans limite
+// de date (SPEC § 452) ; nom : une seule règle, avec les changements faits
+// par mirador.
+func lienHistoriqueRegles(nom string) string {
+	f := filtreAudit{Categorie: "regles", Periode: "tout", Recherche: nom, Auto: nom != ""}
+	return "/audit?" + f.requete()
+}
+
+// pageHistoriqueRegles : ancienne page « Modifications des règles »
+// (favoris, liens d'avant) ; ?regle=NOM : ce nom seulement.
 func (c *Console) pageHistoriqueRegles(q *req) {
-	// ?regle=NOM : modifications de ce nom seulement (lien de la page
-	// « règle introuvable », SPEC § 182).
-	d := historiqueRegles{Regle: strings.TrimSpace(q.r.URL.Query().Get("regle"))}
-	var err error
-	if d.Regle != "" {
-		d.Lignes, err = c.lireAudit(q, "action LIKE 'regle%' AND objet = ?", []any{d.Regle}, 300)
-	} else {
-		d.Lignes, err = c.lireAudit(q, "action LIKE 'regle%'", nil, 300)
-	}
-	if err != nil {
-		c.flash(q, "", err.Error())
-	}
-	c.rendre(q, "regles-historique", "Modifications des règles", "regles", d)
-}
-
-// historiqueRegles : page « Modifications des règles » (Regle : filtre
-// sur un nom, vide : toutes).
-type historiqueRegles struct {
-	Regle  string
-	Lignes []ligneAudit
-}
-
-// lireAudit : lignes du journal d'audit (condition fixée dans le code).
-func (c *Console) lireAudit(q *req, condition string, args []any, limite int) ([]ligneAudit, error) {
-	return c.lireAuditID(q, condition, args, limite)
+	http.Redirect(q.w, q.r, lienHistoriqueRegles(strings.TrimSpace(q.r.URL.Query().Get("regle"))), http.StatusSeeOther)
 }
 
 // lireAuditID : la condition est toujours écrite dans le code (jamais par

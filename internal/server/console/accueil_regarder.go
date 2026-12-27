@@ -149,7 +149,11 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 	}
 	if n := c.nbTachesEnProbleme(ctx, t); n > 0 {
 		add(aRegarder{Classe: "attention", Icone: "calendrier", Puce: "orange", Court: tr("tâches"), Titre: trf("%d tâche(s) planifiée(s) en échec ou en retard", n),
-			Texte: tr("sauvegardes, timers, tâches suivies"), Lien: "/tasks?filtre=probleme", Action: tr("Détail")})
+			Texte: tr("timers, conteneurs, tâches suivies"), Lien: "/tasks?filtre=probleme", Action: tr("Détail")})
+	}
+	if n := c.nbSauvegardesEnProbleme(ctx, t); n > 0 {
+		add(aRegarder{Classe: "attention", Icone: "sauvegarde", Puce: "orange", Court: tr("sauvegardes"), Titre: trf("%d sauvegarde(s) en échec, en retard ou inhabituelle(s)", n),
+			Texte: tr("page Sauvegardes"), Lien: "/backups?filtre=probleme#sauvegardes", Action: tr("Détail")})
 	}
 	if len(disques) > 0 {
 		titre := tr("1 disque bientôt plein")

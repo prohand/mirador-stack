@@ -24684,6 +24684,15 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - **Utilisateurs, Sécurité, Journal d'audit** : Réglages › Accès, avec Connexion unique. « Serveur et accès » devient « Serveur » ;
   - **Alertes** : 4 onglets au lieu de 7. Événements, Incidents, Coupures et Disponibilité sont sous « Historique » ;
   - Réglages › « Sauvegardes » devient **« Sauvegarde de mirador »**, pour ne plus la confondre avec la page Sauvegardes du parc.
+- **Suite** (« Tu vois d'autres choses ? », « Fais tout ») :
+  - **une sauvegarde à un seul endroit** : une sauvegarde suivie ou détectée n'est plus répétée dans Tâches planifiées ni comptée deux fois
+    dans le menu. Tâches montre un lien (« 3 sauvegardes suivies dans la page Sauvegardes ») ; la vue d'ensemble a une ligne pour chacune.
+    Module Sauvegardes décoché : elles restent dans Tâches. La fiche d'une machine montre toujours les deux ;
+  - **Règles › Modifications** ouvre le journal d'audit filtré sur les règles (mêmes lignes, avec filtres, dates et export). L'ancienne
+    adresse y mène aussi ;
+  - Réglages › Trafic web : la carte « Module », qui renvoyait seulement à Fonctions, est une ligne en bas de page ;
+  - **chemins périmés** : 5 alertes, l'assistant et l'ajout d'une machine citaient d'anciennes places du menu. Les règles déjà en base sont
+    corrigées une fois au démarrage, sauf un texte réécrit par l'utilisateur.
 - **Gardé** : aucune adresse de page ne change (favoris, liens des messages). Menus personnalisés : ordre et pages masquées gardés, les
   entrées retirées sont ignorées ; un raccourci du bas vers l'une d'elles disparaît (barre par défaut s'il n'en reste aucun). Compte
   « lecture » : « Accès » montre seulement le journal d'audit.
@@ -24695,4 +24704,5 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : adresse de retour détournée par une session volée → code 2FA frais, et le fournisseur n'accepte que les adresses
   déclarées. La case unique élargit la permission du webhook aux autres canaux : elle le dit, et reste décochée d'office.
 - **Tests** : `TestMenuEntreesRetirees`, `TestReglagesAcces`, `TestOngletsAlertes`, `TestAdresseInterfaceUnique`,
-  `TestAdressesPriveesUneCase`, `TestModulesEquipementsRetires`. 20 pages vérifiées dans les huit apparences à 390, 768, 1024 et 1400 px.
+  `TestAdressesPriveesUneCase`, `TestModulesEquipementsRetires`, `TestSauvegardeUnSeulEndroit`, `TestRenvoisUtiles`,
+  `TestCheminsDesPages`. 20 pages vérifiées dans les huit apparences à 390, 768, 1024 et 1400 px.
