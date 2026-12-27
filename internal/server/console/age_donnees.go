@@ -134,5 +134,5 @@ func (c *Console) muettesAvec(ctx context.Context, metrique string, t time.Time)
 // pagesDatees : entrées du menu dont les pages montrent des états ou des
 // mesures. Absents : réglages, règles, comptes (rien n'y vieillit).
 var pagesDatees = map[string]bool{"accueil": true, "machines": true, "conteneurs": true, "taches": true, "services": true,
-	"sauvegardes": true, "elements": true, "sondes": true, "alertes": true, "logs": true, "bande-passante": true,
+	"sauvegardes": true, "flux": true, "sondes": true, "alertes": true, "logs": true, "bande-passante": true,
 	"trafic-web": true, "ipam": true, "schema": true, "sante": true, "mail": true, "tunnels": true}

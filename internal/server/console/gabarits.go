@@ -938,16 +938,17 @@ type sectionReglages struct {
 }
 
 // groupesReglages : ordre et titre des groupes d'onglets des réglages.
-var groupesReglages = []string{"Fonctions", "Alertes et envois", "Données", "Serveur et accès", "Inventaire"}
+var groupesReglages = []string{"Fonctions", "Alertes et envois", "Données", "Serveur", "Accès", "Inventaire"}
 
 // ongletsReglages : groupes (avec le lien de leur première page) et pages
-// du groupe de la page ouverte.
+// du groupe de la page ouverte. Compte lecture : sans les pages réservées
+// aux administrateurs (« Accès » s'ouvre alors sur le journal d'audit).
 type ongletsReglagesVue struct {
 	Groupes []sectionReglages // Titre = groupe ; Cle = « actif » pour le groupe ouvert
 	Pages   []sectionReglages
 }
 
-func ongletsReglagesDe(actif string, olvid bool) ongletsReglagesVue {
+func ongletsReglagesDe(actif string, olvid, admin bool) ongletsReglagesVue {
 	var v ongletsReglagesVue
 	groupeActif := ""
 	for _, x := range sectionsReglages {
@@ -958,7 +959,7 @@ func ongletsReglagesDe(actif string, olvid bool) ongletsReglagesVue {
 	for _, g := range groupesReglages {
 		premier := ""
 		for _, x := range sectionsReglages {
-			if x.Groupe == g && (x.Cle != "olvid" || olvid) {
+			if x.Groupe == g && (x.Cle != "olvid" || olvid) && (admin || !reglagesAdmin[x.Href]) {
 				if premier == "" {
 					premier = x.Href
 				}
@@ -982,15 +983,18 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat", Groupe: "Alertes et envois"},
 	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts", Groupe: "Alertes et envois"},
 	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation", Groupe: "Données"},
-	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegardes", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate", Groupe: "Données"},
-	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)", Groupe: "Serveur et accès"},
-	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur et accès"},
+	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegarde de mirador", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate", Groupe: "Données"},
+	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)", Groupe: "Serveur"},
+	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur"},
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},
 	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche", Groupe: "Inventaire"},
 	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : sources, délais, noms (désactivé par défaut)", Groupe: "Inventaire"},
 	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, effacement des données", Groupe: "Inventaire"},
-	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes", Groupe: "Serveur et accès"},
-	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, langue, thème, menu, adresses, debug", Groupe: "Serveur et accès"},
+	{Cle: "utilisateurs", Icone: "utilisateurs", Teinte: "bleu", Titre: "Utilisateurs", Href: "/users", Aide: "Comptes, rôles, 2FA", Groupe: "Accès"},
+	{Cle: "securite", Icone: "bouclier", Teinte: "vert", Titre: "Sécurité", Href: "/security", Aide: "Sessions, verrouillage, liste d'adresses", Groupe: "Accès"},
+	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes", Groupe: "Accès"},
+	{Cle: "audit", Icone: "audit", Teinte: "bleu", Titre: "Journal d'audit", Href: "/audit", Aide: "Qui, quand, avant / après", Groupe: "Accès"},
+	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, langue, thème, menu, adresses, debug", Groupe: "Serveur"},
 	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés", Groupe: "Données"},
 }
 
@@ -1004,9 +1008,7 @@ var pagesLieesReglages = []sectionReglages{
 	{Titre: "Configuration des agents", Href: "/settings/agents", Ou: "Machines", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
 	{Titre: "Mises à jour des agents", Href: "/updates", Ou: "Machines", Aide: "Versions signées, déploiement progressif"},
 	{Titre: "Silences et maintenances", Href: "/mute", Ou: "Alertes", Aide: "Silences, inhibitions, dépendances"},
-	{Titre: "Utilisateurs", Href: "/users", Ou: "Configuration", Aide: "Comptes, rôles, 2FA"},
-	{Titre: "Sécurité", Href: "/security", Ou: "Configuration", Aide: "Sessions, verrouillage, liste d'adresses"},
-	{Titre: "Journal d'audit", Href: "/audit", Ou: "Configuration", Aide: "Qui, quand, avant / après"},
+	{Titre: "Éléments et étiquettes", Href: "/items", Ou: "Machines", Aide: "Machines, conteneurs, sondes et applications dans une seule liste, triés par étiquette"},
 }
 
 // Page : données communes de toutes les pages de l'interface.

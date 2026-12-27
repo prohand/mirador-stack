@@ -339,7 +339,7 @@ func (c *Console) pageUtilisateurs(q *req) {
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
-	c.rendre(q, "utilisateurs", "Utilisateurs", "utilisateurs", d)
+	c.rendre(q, "utilisateurs", "Utilisateurs", "reglages", d)
 }
 
 // postUtilisateur : toutes les actions sur les comptes. Sensibles (brief :
@@ -550,7 +550,7 @@ func (c *Console) pageSecurite(q *req) {
 			c.flash(q, "", q.T(err.Error()))
 		}
 	}
-	c.rendre(q, "securite", "Sécurité de l'interface", "securite", d)
+	c.rendre(q, "securite", "Sécurité de l'interface", "reglages", d)
 }
 
 // postSSHConnues : ajouter ou retirer une adresse SSH connue (retour du

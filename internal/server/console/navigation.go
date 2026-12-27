@@ -37,11 +37,11 @@ type lienFil struct {
 // limite : compte limité à un site ou un groupe (SPEC § 176) : seules les
 // étapes qu'il peut ouvrir (machines, alertes, logs) sont gardées.
 func (c *Console) filAriane(q *req, limite bool) []lienFil {
-	if q.r.URL.Path == "/blocked-flows" { // ouverte depuis la liste des tableaux
-		if limite {
-			return nil
-		}
-		return []lienFil{{q.T("Tableaux"), "/dashboards"}}
+	switch q.r.URL.Path { // rangées sous une autre entrée du menu (SPEC § 452)
+	case "/items":
+		return []lienFil{{q.T("Machines"), "/machines"}}
+	case "/users", "/security", "/audit":
+		return []lienFil{{q.T("Réglages"), "/settings"}}
 	}
 	if q.r.URL.Path == "/address" { // page d'une adresse IP (SPEC § 349)
 		return []lienFil{{q.T("Cybersécurité"), "/cybersecurity"}}

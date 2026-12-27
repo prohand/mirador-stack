@@ -24666,3 +24666,33 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : aucune nouvelle. Rien n'est gardé d'un compte à l'autre ; la réserve des règles rend une copie, bornée.
 - **Tests** : `TestAlleger`, `TestRaccourcirChemin`, `TestCourbeCompresseePartagee`, `TestDefinitionGardee`, `TestLecteur`. Dans un navigateur :
   les 4 355 règles de style sont identiques avant et après, demandes de courbes comptées avec une horloge simulée.
+
+## 452. Navigation et options en double **[À valider]**
+
+- **Demande** : « Regarde au niveau navigation si on peut optimiser. Regarde aussi si des options ne sont pas en doublon », puis « Fais tout ».
+- **Options, une seule saisie** :
+  - **adresse de l'interface** : seulement dans Réglages › Interface. La connexion unique la reprend et affiche l'adresse de retour à déclarer.
+    Connexion unique active : la changer demande le code 2FA, même en mode administration, et une adresse inutilisable (vide, avec un
+    chemin) est refusée. Deux adresses différentes déjà saisies : la connexion unique **garde la sienne** (elle est déclarée chez le
+    fournisseur) ; une case sur sa page la remplace ;
+  - **adresses privées** des notifications : une case pour tous les canaux, au lieu d'une pour le webhook et d'une pour ntfy, e-mail et
+    heartbeat. Elle est cochée si l'une des deux l'était ; rien ne change avant le prochain « Enregistrer » de la page ;
+  - Fonctions › **SNMP, UniFi, Leazone** : cases retirées. Elles cachaient un bloc vide de la page du collecteur, sans arrêter de relevé.
+- **Menu, 29 → 26 entrées** :
+  - **Flux bloqués** entre dans Réseau (il fallait passer par Tableaux ou la recherche) ;
+  - **Éléments** sort : ses listes existent déjà. La page reste, par les étiquettes, Ctrl+K et le bas de Réglages ;
+  - **Utilisateurs, Sécurité, Journal d'audit** : Réglages › Accès, avec Connexion unique. « Serveur et accès » devient « Serveur » ;
+  - **Alertes** : 4 onglets au lieu de 7. Événements, Incidents, Coupures et Disponibilité sont sous « Historique » ;
+  - Réglages › « Sauvegardes » devient **« Sauvegarde de mirador »**, pour ne plus la confondre avec la page Sauvegardes du parc.
+- **Gardé** : aucune adresse de page ne change (favoris, liens des messages). Menus personnalisés : ordre et pages masquées gardés, les
+  entrées retirées sont ignorées ; un raccourci du bas vers l'une d'elles disparaît (barre par défaut s'il n'en reste aucun). Compte
+  « lecture » : « Accès » montre seulement le journal d'audit.
+- **Corrigé au passage** : téléphone, page d'un collecteur : 40 px de trop en apparence Terminal ; impression : la seconde rangée
+  d'onglets de Réglages ne s'imprime plus.
+- **Retour à une version d'avant** : les réglages restent écrits comme avant (adresse aussi dans la connexion unique, choix aussi dans le
+  webhook), l'ancienne version les relit.
+- **Coût** : aucun relevé ni calcul nouveau ; une lecture de réglage de plus à l'ouverture de deux pages.
+- **Menaces** : adresse de retour détournée par une session volée → code 2FA frais, et le fournisseur n'accepte que les adresses
+  déclarées. La case unique élargit la permission du webhook aux autres canaux : elle le dit, et reste décochée d'office.
+- **Tests** : `TestMenuEntreesRetirees`, `TestReglagesAcces`, `TestOngletsAlertes`, `TestAdresseInterfaceUnique`,
+  `TestAdressesPriveesUneCase`, `TestModulesEquipementsRetires`. 20 pages vérifiées dans les huit apparences à 390, 768, 1024 et 1400 px.

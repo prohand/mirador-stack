@@ -209,12 +209,13 @@ sessions (they are in memory).
 | Rules | list by group (collapsed, except those with an alert or an error), search and filters (alerting, disabled, in error, with excluded machines); templates, form, test over 24 h or 7 days, compared with the saved rule (SPEC § 428); **excluded machines** of a rule, or a whole group / site that follows the fleet ("Exclude…" button, or "Stop alerting for this machine" on an alert: no end date, also for template rules); YAML Import / export and Changes tabs |
 | Logs | source tabs (All · System · Docker · Devices; Unit or Container filter shown first), source badge and program on each line, container « stderr » (not shown on an info, notice or debug line), level of Docker lines guessed from the message (level=error, [warn], ERROR…); bounded search (2,000 most recent lines), chart counted over the whole period, repeats folded, top list; colours (addresses, numbers, keys, HTTP codes, errors…), a « Colors » box for plain text, JSON messages formatted in the details; blocked flows |
 | Dashboards | Linux servers, Proxmox, OPNsense, Synology, UniFi, Certificates (converted from Grafana dashboards), and those created here; all editable (§ 9) |
+| Blocked flows | in the menu, under Network (SPEC § 452): flows blocked by the firewalls, live, on a world map and on "My network"; block list ([details](server-administration.md)) |
 | Wall display | `/wall` (menu, under Dashboards): for a wall display, same banner as the overview, machines to look at first, gauges, alert text in the tiles, Full screen button; fits the screen even with hundreds of machines; `/wall?site=…` for a single site (SPEC § 235) |
-| Settings | features (everything that can be turned on or off: modules, IPAM, GeoIP, vulnerabilities of updates, Explorer, status page, single sign-on, mail, tunnels; what leaves the server is stated), notifications, (Olvid), retention, backups, sites / types / configuration groups, interface (time zone, language, addresses, appearance), export / import; same names and same order in the tabs and the cards. At the bottom, "Elsewhere in mirador": the settings stored with what they relate to (agent configuration and updates in Machines, silences in Alerts, users, security, audit) |
+| Settings | features (everything that can be turned on or off: modules, IPAM, GeoIP, vulnerabilities of updates, Explorer, status page, single sign-on, mail, tunnels; what leaves the server is stated), notifications, (Olvid), retention, mirador backup, sites / types / configuration groups, access (users, security, single sign-on, audit: SPEC § 452), interface (time zone, language, addresses, appearance), export / import; same names and same order in the tabs and the cards. At the bottom, "Elsewhere in mirador": the settings stored with what they relate to (agent configuration and updates in Machines, silences in Alerts, users, security, audit) |
 | Agent configuration | tab in Machines: default → group → machine |
 | System updates | tab in Machines: pending packages (apt, dnf, zypper) read by the agents; by machine or by package, "Pending since", command to copy (mirador installs nothing); orange badge = machines with security updates (SPEC § 233) |
 | Inventory | tab in Machines: vendor, model, type, BIOS, OS, CPU and clock sync (NTP, server in use, SPEC § 426) of each machine, search, CSV export; warranty and end of support, module can be turned off (SPEC § 280) ([help](help.md#inventaire)) |
-| Users, Security, Audit | accounts, sessions, lockout, address list, audit log |
+| Users, Security, Audit | Settings › Access (SPEC § 452): accounts, sessions, lockout, address list, audit log |
 | Mirador health | what keeps mirador running: server, collectors, agents, and what the server fetches from outside; "to look at" only when a failure lasts (SPEC § 270, 335 and 414) |
 
 **Picking machines** (SPEC § 216): the same picker everywhere (silences,
@@ -438,8 +439,10 @@ Everything is set in **Settings › Single sign-on** (2FA code asked).
    with the **redirect URI** shown on the page
    (`https://YOUR-CONSOLE/login/oidc/callback`).
 2. In mirador: provider address (issuer, e.g.
-   `https://idp.example.com/realms/home`), client ID and secret, interface
-   address, tick "Enable".
+   `https://idp.example.com/realms/home`), client ID and secret, tick
+   "Enable". The interface address is entered only once, in Settings ›
+   Interface (SPEC § 452): changing it asks for the 2FA code and changes the
+   return address to declare.
 3. A button appears on the login page.
 
 Accounts:

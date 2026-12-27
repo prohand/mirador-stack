@@ -2524,6 +2524,7 @@ a.collecte-plus:hover { border-color: var(--accent); color: var(--accent); }
 .collecte-f { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; scroll-margin-top: 16px; }
 .collecte-f .tete { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
 .collecte-f .tete h2 { margin: 0; font-size: 16px; flex: 1 0 auto; }
+@media (max-width: 640px) { .collecte-f .tete h2 { white-space: normal; flex: 1 1 0; min-width: 0; } }
 .collecte-f .tete .puce { width: 34px; height: 34px; }
 .collecte-f p.d { margin: 0; color: var(--doux); font-size: 13px; }
 .collecte-f p.vide, .collecte-f p.aide { margin: 0; }
@@ -4148,6 +4149,7 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
    groupe. Sur téléphone, chaque rangée défile en largeur comme les onglets. */
 .onglets-reglages { margin: 0 0 16px; }
 .onglets-reglages .onglets { margin-bottom: 0; }
+@media print { .onglets-reglages { display: none; } }
 .groupes-reglages { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; font-size: 13px; }
 .groupes-reglages a { color: var(--doux); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
 .groupes-reglages a:hover, .groupes-reglages a:focus-visible { color: var(--texte); }

@@ -18,14 +18,12 @@
   "Les choix faits au premier démarrage, à revoir en une page.": "The choices made at first start, reviewed on one page.",
   "Linux (processeur, mémoire, disques, services), Docker, certificats, RAID, ZFS, Proxmox… : chaque machine reçoit les alertes de ce qui est trouvé chez elle. La règle « machine muette » est toujours active. Détail et seuils :": "Linux (CPU, memory, disks, services), Docker, certificates, RAID, ZFS, Proxmox…: each machine gets the alerts for what is found on it. The “silent machine” rule is always on. Details and thresholds:",
   "Modules affichés": "Displayed modules",
-  "NAS (Synology…), imprimantes, commutateurs relevés par un collecteur": "NAS (Synology…), printers, switches read by a collector",
   "Passer (garder les valeurs par défaut)": "Skip (keep the defaults)",
   "Premiers pas": "Getting started",
   "Quelques choix pour adapter mirador à votre installation. Tout se change ensuite dans Réglages.": "A few choices to fit mirador to your setup. Everything can be changed later in Settings.",
   "Revoir l'assistant de premier démarrage": "Review the first-start assistant",
   "Règles › Modèles": "Rules › Templates",
   "adresse que les agents joignent ; reprise dans la commande d'installation": "address the agents reach; used in the install command",
-  "contrôleur Ubiquiti relevé par un collecteur": "Ubiquiti controller read by a collector",
   "inventaire des adresses et des réseaux, d'après les agents": "inventory of addresses and networks, from the agents",
   "langue : fr ou en": "language: fr or en",
   "lien « ouvrir l'alerte » dans les messages": "“open the alert” link in messages",
@@ -35,6 +33,5 @@
   "page Conteneurs, état des conteneurs des machines": "Containers page, container status of the machines",
   "par défaut : celui du serveur": "default: the server's",
   "premiers réglages enregistrés": "first settings saved",
-  "serveur DNS/DHCP Leazone relevé par un collecteur": "Leazone DNS/DHCP server read by a collector",
   "valeurs par défaut gardées ; tout se règle ensuite dans Réglages": "defaults kept; everything can be set later in Settings"
 }

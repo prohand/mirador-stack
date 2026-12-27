@@ -503,8 +503,8 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - A simple GET to the set address, at each interval.
 - Independent of the channels: it stops if the server can no longer
   evaluate its rules, and the external service then warns you.
-- Service on your local network (Uptime Kuma…): tick "Allow … on a
-  private address" higher up on the page.
+- Service on your local network (Uptime Kuma…): tick "Allow
+  private addresses" at the top of the page (one box for every channel).
 
 <a id="panneau-requetes"></a>
 ## Dashboards: panel queries

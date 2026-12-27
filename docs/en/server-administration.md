@@ -206,7 +206,7 @@ VictoriaMetrics (rule `OpnsenseMuet` of the old stack).
 
 ## Blocked flows: live map (SPEC.md § 135)
 
-Dashboards page › *Blocked flows*: inbound flows coming from the Internet
+Network menu › *Blocked flows*: inbound flows coming from the Internet
 and blocked by the firewalls, live, on a world map and on "My network"
 (country → firewall → ports), over 1 h to 30 days.
 

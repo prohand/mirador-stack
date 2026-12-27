@@ -5129,6 +5129,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Agent : −20 % de calcul par cycle (0,68 ms toutes les 30 s). Collecteur : déjà léger, rien changé.
 - **À mettre à jour** : le serveur, puis les agents (gain faible sur les agents, pas urgent).
 
+## Navigation et options en double (SPEC § 452) **[À valider]**
+
+- Options : une seule adresse de l'interface, une seule case « adresses privées », cases SNMP / UniFi / Leazone retirées de Fonctions.
+- Menu : 29 → 26 entrées ; Flux bloqués ajouté ; Utilisateurs, Sécurité et Audit dans Réglages › Accès ; Alertes : 4 onglets au lieu de 7.
+- **Mesures** : rien ne change (ni relevé ni calcul nouveau). **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

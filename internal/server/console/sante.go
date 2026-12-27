@@ -505,7 +505,7 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 }
 
 func (c *Console) ligneSauvegarde(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/settings/backups", LienTexte: "Sauvegardes"}
+	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/settings/backups", LienTexte: "Sauvegarde de mirador"}
 	r, _ := sauvegarde.LireReglages(ctx, c.db)
 	der, trouvee, _ := sauvegarde.DerniereReussie(ctx, c.db)
 	switch {

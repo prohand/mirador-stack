@@ -73,7 +73,6 @@ var entreesMenu = []entreeMenu{
 	// Consommation électrique (SPEC § 433) : si un onduleur ou une carte de
 	// gestion la donne.
 	{Cle: "energie", Href: cheminEnergie, Icone: "eclair", Libelle: "Consommation", Court: "Énergie", Option: "energie", Groupe: 1},
-	{Cle: "elements", Href: "/items", Icone: "couches", Libelle: "Éléments", Groupe: 1},
 
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes", Groupe: 2},
 	// Domaines (SPEC § 393) : expiration, DNS, mails, certificats.
@@ -83,6 +82,8 @@ var entreesMenu = []entreeMenu{
 	// Tunnels Pangolin (SPEC § 411) : administrateurs, si un serveur est réglé.
 	{Cle: "tunnels", Href: cheminTunnels, Icone: "routeur", Libelle: "Tunnels", Admin: true, Option: "tunnels", Groupe: 2},
 	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante", Groupe: 2},
+	// Flux bloqués (SPEC § 452) : n'était joignable que depuis Tableaux.
+	{Cle: "flux", Href: "/blocked-flows", Icone: "attention", Libelle: "Flux bloqués", Court: "Flux", Groupe: 2},
 	// Trafic web (SPEC § 219) : module « à activer » (décoché par défaut).
 	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web", Groupe: 2},
 	// Adresses IP (IPAM, SPEC § 158) : seulement si activé.
@@ -100,11 +101,18 @@ var entreesMenu = []entreeMenu{
 	// Intégrations (SPEC § 256) : tout ce que mirador relève ou prévient.
 	{Cle: "integrations", Href: "/integrations", Icone: "eclair", Libelle: "Intégrations", Groupe: 4, Admin: true},
 	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 4, Fixe: true},
-	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 4, Admin: true},
-	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 4, Admin: true, Fixe: true},
-	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Journal d'audit", Court: "Audit", Groupe: 4},
 	// Santé de mirador (SPEC § 121).
 	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé", Groupe: 4},
+}
+
+// entreesRetirees : entrées sorties du menu (SPEC § 452) : Éléments (rangée dans
+// Machines), Utilisateurs, Sécurité et Journal d'audit (Réglages › Accès).
+// Encore présentes dans les menus personnalisés : ignorées, jamais refusées.
+var entreesRetirees = []string{"elements", "utilisateurs", "securite", "audit"}
+
+// sansRetirees : la liste sans les entrées sorties du menu.
+func sansRetirees(l []string) []string {
+	return slices.DeleteFunc(slices.Clone(l), func(c string) bool { return slices.Contains(entreesRetirees, c) })
 }
 
 // basDefaut : raccourcis de la barre du bas du téléphone.
@@ -250,7 +258,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		}
 		p.MenuElements = append(p.MenuElements, liens...)
 	}
-	bas := pref.Tel.Bas
+	bas := sansRetirees(pref.Tel.Bas)
 	if len(bas) == 0 {
 		bas = basDefaut
 	}
@@ -370,6 +378,13 @@ type demandeMenu struct {
 func verifierMenu(d demandeMenu) (prefMode, error) {
 	var m prefMode
 	vus := map[string]bool{}
+	// Page ouverte avant la mise à jour : elle envoie encore les entrées retirées.
+	d.Ordre, d.Caches = sansRetirees(d.Ordre), sansRetirees(d.Caches)
+	if bas := sansRetirees(d.Bas); len(bas) > 0 || len(d.Bas) == 0 {
+		d.Bas = bas
+	} else {
+		d.Bas = nil // que des entrées retirées : barre par défaut
+	}
 	for _, c := range d.Ordre {
 		if _, ok := entreeParCle(c); !ok || vus[c] {
 			return m, errors.New("entrée de menu inconnue ou en double")

@@ -368,9 +368,8 @@ func (c *Console) postNotifications(q *req) {
 			}
 			ok = "mode des notifications : " + r.Mode
 		case "lien":
-			// Adresse de l'interface, réglée dans Réglages › Interface (SPEC § 38).
-			r.Lien = f.texte("lien")
-			ok, vers = "adresse de l'interface enregistrée", "/settings/interface#adresse-interface"
+			// Une seule saisie (SPEC § 452) : celle de Réglages › Interface.
+			return "", errors.New("adresse de l'interface : elle se règle dans Réglages › Interface")
 		case "regles_panne":
 			// Dépendances, réglées dans Alertes › Silences et maintenances (SPEC § 38).
 			r.ReglesPanne = f.liste("regles_panne")
@@ -426,9 +425,6 @@ func (c *Console) postNotifications(q *req) {
 			if f.present("mode") {
 				r.Mode = f.texte("mode")
 			}
-			if f.present("lien") {
-				r.Lien = f.texte("lien")
-			}
 			if f.present("fuseau") {
 				r.Fuseau = f.texte("fuseau")
 			}
@@ -465,6 +461,9 @@ func (c *Console) postNotifications(q *req) {
 			cn.Tous = []string{}
 			cn.Echecs, cn.Retours = f.entier("echecs", &errs), f.entier("retours", &errs)
 			cn.VerifTelegram, cn.VerifAutres = f.duree("verif_telegram", &errs), f.duree("verif_autres", &errs)
+			// Une seule case pour tous les canaux (SPEC § 452). Écrite aussi
+			// dans le webhook : le contrôle de http:// la lit là, et une
+			// version d'avant garde le même comportement.
 			cn.ReseauPrive = f.coche("reseau_prive")
 			var ids []int64
 			for _, x := range f.liste("tg_acquitteurs") {
@@ -484,7 +483,7 @@ func (c *Console) postNotifications(q *req) {
 				Discussion: disc, Confirmation: f.duree("olvid_confirmation", &errs)}
 			cn.Heartbeat = &notif.Heartbeat{Actif: f.coche("hb_actif"), Service: f.texte("hb_service"), URL: f.secret("hb_url"), Intervalle: f.duree("hb_intervalle", &errs)}
 			cn.Webhook = &notif.Webhook{Actif: f.coche("wh_actif"), URL: f.secret("wh_url"), Format: f.texte("wh_format"),
-				Secret: f.secret("wh_secret"), ReseauPrive: f.coche("wh_prive")}
+				Secret: f.secret("wh_secret"), ReseauPrive: cn.ReseauPrive}
 			if !cn.Webhook.Actif && f.texte("wh_url") == "" && (avantWebhook == nil || avantWebhook.URL == "") {
 				cn.Webhook = nil
 			}
@@ -789,7 +788,7 @@ func (c *Console) pageSauvegardes(q *req) {
 			d.ATelecharger[e.Fichier] = n
 		}
 	}
-	c.rendre(q, "sauvegardes", "Sauvegardes", "reglages", d)
+	c.rendre(q, "sauvegardes", "Sauvegarde de mirador", "reglages", d)
 }
 
 // telechargerSauvegarde : archive locale envoyée au navigateur (copie hors
@@ -1273,6 +1272,9 @@ type donneesInterface struct {
 	// fuseau des messages, s'il diffère encore de celui de l'interface.
 	Lien, FuseauMessages string
 	Fuseaux              []string
+	// SSO : la connexion unique, active, utilise cette adresse (code 2FA
+	// demandé pour la changer, SPEC § 452).
+	SSO bool
 }
 
 // pageStatutReglage : Réglages › Page de statut (onglet à part, demande du 21/11).
@@ -1288,6 +1290,9 @@ func (c *Console) pageInterface(q *req) {
 			d.FuseauMessages = rn.Fuseau
 		}
 	}
+	if o := c.lireOIDC(q.r.Context()); o.Actif && o.suitLien(d.Lien) {
+		d.SSO = q.admin()
+	}
 	d.Fuseaux = slices.Clone(heure.Fuseaux)
 	if !slices.Contains(d.Fuseaux, d.Fuseau) {
 		d.Fuseaux = append([]string{d.Fuseau}, d.Fuseaux...)
@@ -1298,6 +1303,7 @@ func (c *Console) pageInterface(q *req) {
 func (c *Console) postInterface(q *req) {
 	f := champs{q}
 	r := lireInterface(q.r.Context(), c.db)
+	suite := "" // ajouté au message « enregistré »
 	switch f.texte("action") {
 	case "debug":
 		var errs []error
@@ -1326,15 +1332,15 @@ func (c *Console) postInterface(q *req) {
 		// Code aussi si le lien des messages change (relecture du 21/11 :
 		// Réglages › Notifications le demandait, ce chemin non ; un lien
 		// changé enverrait tous les destinataires vers un faux site).
-		lienChange := false
-		if rn, e := notif.LireReglages(q.r.Context(), c.db); e == nil && rn.Lien != f.texte("lien") {
-			lienChange = true
+		lien, lienAvant := sansBarre(f.texte("lien")), c.lienInterface(q.r.Context())
+		if e = nil; lien != lienAvant {
+			e = c.verifierLien(q, lienAvant, lien) // connexion unique : code frais
+		} else if ing != r.Ingestion {
+			e = c.verifierCode(q)
 		}
-		if ing != r.Ingestion || lienChange {
-			if e := c.verifierCode(q); e != nil {
-				c.retour(q, "/settings/interface", e, "")
-				return
-			}
+		if e != nil {
+			c.retour(q, "/settings/interface", e, "")
+			return
 		}
 		r.Ingestion = ing
 		r.Fuseau = f.texte("fuseau")
@@ -1346,9 +1352,15 @@ func (c *Console) postInterface(q *req) {
 			c.retour(q, "/settings/interface", e, "")
 			return
 		}
-		if rn, e := notif.LireReglages(q.r.Context(), c.db); e == nil && rn.Lien != f.texte("lien") {
-			rn.Lien = f.texte("lien")
-			if e := notif.EcrireReglages(q.r.Context(), c.db, rn, c.opt.Cle, q.qui(), q.t); e != nil {
+		if lien != lienAvant {
+			e := c.ecrireLien(q, lien)
+			if e == nil {
+				var retour string
+				if retour, e = c.suivreLien(q, lienAvant, lien); retour != "" {
+					suite = " ; " + q.Tf("connexion unique : déclarer la nouvelle adresse de retour chez le fournisseur, %s", retour)
+				}
+			}
+			if e != nil {
 				c.retour(q, "/settings/interface", e, "")
 				return
 			}
@@ -1385,7 +1397,17 @@ func (c *Console) postInterface(q *req) {
 	if err == nil {
 		err = c.alignerFuseauMessages(q.r.Context(), r.Fuseau, r.LangueMessages, q.qui(), q.t)
 	}
-	c.retour(q, "/settings/interface", err, "réglages de l'interface enregistrés")
+	c.retour(q, "/settings/interface", err, q.T("réglages de l'interface enregistrés")+suite)
+}
+
+// ecrireLien : adresse de l'interface (gardée avec les réglages d'envoi).
+func (c *Console) ecrireLien(q *req, lien string) error {
+	rn, err := notif.LireReglages(q.r.Context(), c.db)
+	if err != nil {
+		return err
+	}
+	rn.Lien = lien
+	return notif.EcrireReglages(q.r.Context(), c.db, rn, c.opt.Cle, q.qui(), q.t)
 }
 
 // alignerFuseauMessages : un seul fuseau (SPEC § 38) ; celui de l'interface

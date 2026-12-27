@@ -77,7 +77,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 		}
 	}
 	if e == nil {
-		c.rendreCode(q, 404, "introuvable", "Élément introuvable", "elements", nil)
+		c.rendreCode(q, 404, "introuvable", "Élément introuvable", "machines", nil)
 		return
 	}
 	d := donneesFiche{E: *e, Etiquettes: texteEtiquettesElement(e.Etiquettes), Retour: q.r.URL.Path}
@@ -296,7 +296,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 	}
 	d.Evenements = traduireEvenements(q.l, d.Evenements)
 	// Lien du menu en surbrillance : la liste de cette sorte d'élément.
-	menu := "elements"
+	menu := "machines"
 	switch {
 	case strings.HasPrefix(cle, "s:"):
 		menu = "sondes"

@@ -362,7 +362,7 @@ func (c *Console) pageElements(q *req) {
 	if d.Page < d.Pages {
 		d.LienSuiv = lien(d.Page + 1)
 	}
-	c.rendre(q, "elements", "Éléments", "elements", d)
+	c.rendre(q, "elements", "Éléments", "machines", d)
 }
 
 // liensEnLangue : liens d'un élément dans une langue (« le serveur »,

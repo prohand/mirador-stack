@@ -468,7 +468,7 @@ func (c *Console) pageAudit(q *req) {
 		}
 		c.lectureIncomplete(rows.Err(), "pageAudit")
 	}
-	c.rendre(q, "audit", "Journal d'audit", "audit", d)
+	c.rendre(q, "audit", "Journal d'audit", "reglages", d)
 }
 
 // libelleJourL : « Aujourd'hui · samedi 15/11 », « Hier · … » ou

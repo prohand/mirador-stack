@@ -16,6 +16,7 @@ import (
 
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/oidc"
 	"mirador-stack/internal/server/secrets"
 	"mirador-stack/internal/server/web"
@@ -546,18 +547,94 @@ func (c *Console) prevenirLienOIDC(nom, ip string, t time.Time) {
 type donneesOIDC struct {
 	R          ReglagesOIDC
 	SecretPose bool
-	Retour     string // adresse de retour à donner au fournisseur
+	Retour     string // adresse de retour à donner au fournisseur (vide : pas d'adresse)
 	Comptes    int    // comptes liés
+	// Lien : adresse de Réglages › Interface ; Autre : la connexion unique
+	// garde une adresse d'avant, différente (SPEC § 452).
+	Lien  string
+	Autre bool
+}
+
+// --- Adresse de l'interface, une seule saisie (SPEC § 452) ---------------------
+// Elle se règle dans Réglages › Interface et sert aux liens des messages et à
+// l'adresse de retour de la connexion unique. La copie gardée dans le réglage
+// OIDC suit la première ; une copie différente (deux saisies d'avant) reste en
+// service tant que l'administrateur ne la remplace pas : la changer d'office
+// casserait la connexion, l'adresse de retour étant déclarée chez le fournisseur.
+
+// lienInterface : adresse réglée dans Réglages › Interface.
+func (c *Console) lienInterface(ctx context.Context) string {
+	rn, err := notif.LireReglages(ctx, c.db)
+	if err != nil {
+		return ""
+	}
+	return sansBarre(rn.Lien)
+}
+
+func sansBarre(s string) string { return strings.TrimRight(strings.TrimSpace(s), "/") }
+
+// verifierAdresseOIDC : https://nom, sans chemin.
+func verifierAdresseOIDC(s string) error {
+	if u, err := url.Parse(s); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") {
+		return errors.New("connexion unique : l'adresse de l'interface (Réglages › Interface) doit être de la forme https://nom, sans chemin")
+	}
+	return nil
+}
+
+// suitLien : la connexion unique utilise l'adresse de Réglages › Interface.
+func (r ReglagesOIDC) suitLien(lien string) bool {
+	return r.Interface == "" || sansBarre(r.Interface) == sansBarre(lien)
+}
+
+// verifierLien : avant de changer l'adresse de l'interface (avant → lien).
+// Code 2FA ou mode administration ; code frais si la connexion unique est
+// active et suit cette adresse (même exigence que sa page).
+func (c *Console) verifierLien(q *req, avant, lien string) error {
+	r := c.lireOIDC(q.r.Context())
+	if !r.Actif || !r.suitLien(avant) {
+		return c.verifierCode(q)
+	}
+	if err := verifierAdresseOIDC(lien); err != nil {
+		return err
+	}
+	if strings.TrimSpace(q.r.PostFormValue("code")) == "" { // pas un essai manqué
+		return errors.New("adresse utilisée par la connexion unique : saisir le code 2FA pour la changer")
+	}
+	return c.verifierCodeFrais(q)
+}
+
+// suivreLien : adresse de l'interface changée (déjà vérifiée) : la connexion
+// unique suit si elle suivait. Rend la nouvelle adresse de retour à déclarer
+// chez le fournisseur (vide : rien à faire).
+func (c *Console) suivreLien(q *req, avant, lien string) (string, error) {
+	ctx := q.r.Context()
+	r := c.lireOIDC(ctx)
+	if r.Emetteur == "" || !r.suitLien(avant) || sansBarre(r.Interface) == sansBarre(lien) {
+		return "", nil
+	}
+	va, _ := json.Marshal(r) // #nosec G117 -- secret chiffré, masqué ci-dessous
+	r.Interface = sansBarre(lien)
+	b, _ := json.Marshal(r) // #nosec G117 -- secret chiffré
+	if err := ecrireReglageAudit(ctx, c.db, cleReglageOIDC, string(b), q.qui(), "reglage_oidc", secrets.MasquerJSON(string(va)), q.t); err != nil {
+		return "", err
+	}
+	if !r.Actif {
+		return "", nil
+	}
+	return r.Interface + cheminRetour, nil
 }
 
 func (c *Console) pageOIDC(q *req) {
 	r := c.lireOIDC(q.r.Context())
 	d := donneesOIDC{R: r, SecretPose: r.Secret != ""}
+	d.Lien = c.lienInterface(q.r.Context())
+	d.Autre = !r.suitLien(d.Lien)
 	if r.Interface == "" {
-		r.Interface = "https://" + q.r.Host
-		d.R.Interface = r.Interface
+		r.Interface = d.Lien
 	}
-	d.Retour = strings.TrimRight(r.Interface, "/") + cheminRetour
+	if verifierAdresseOIDC(r.Interface) == nil {
+		d.Retour = sansBarre(r.Interface) + cheminRetour
+	}
 	_ = c.db.QueryRowContext(q.r.Context(), `SELECT count(*) FROM utilisateurs WHERE oidc_sujet != ''`).Scan(&d.Comptes)
 	d.R.Secret = ""
 	c.rendre(q, "oidc", "Connexion unique", "reglages", d)
@@ -569,11 +646,15 @@ func (c *Console) postOIDC(q *req) {
 	avant := c.lireOIDC(ctx)
 	n := ReglagesOIDC{Actif: f("actif") == "1", Emetteur: strings.TrimRight(strings.TrimSpace(f("emetteur")), "/"),
 		ClientID: strings.TrimSpace(f("client_id")), Bouton: strings.TrimSpace(f("bouton")),
-		Interface: strings.TrimRight(strings.TrimSpace(f("interface")), "/"), Revendication: strings.TrimSpace(f("revendication")),
+		Interface: sansBarre(avant.Interface), Revendication: strings.TrimSpace(f("revendication")),
 		Domaine: strings.ToLower(strings.TrimSpace(f("domaine"))), Groupes: strings.TrimSpace(f("groupes")),
 		GroupeRequis: strings.TrimSpace(f("groupe_requis")), GroupeAdmin: strings.TrimSpace(f("groupe_admin")),
 		Creer: f("creer") == "1", LierExistants: f("lier_existants") == "1", DeuxFacteursTous: f("deux_facteurs_tous") == "1",
 		Secret: avant.Secret}
+	// Pas encore d'adresse, ou « Utiliser l'adresse de Réglages › Interface ».
+	if n.Interface == "" || f("reprendre_adresse") == "1" {
+		n.Interface = c.lienInterface(ctx)
+	}
 	err := c.verifierCodeFrais(q)
 	if err == nil {
 		err = n.valider()
@@ -639,8 +720,10 @@ func (r ReglagesOIDC) valider() error {
 	if u, err := url.Parse(r.Emetteur); err != nil || u.Scheme != "https" || u.Host == "" {
 		return errors.New("adresse du fournisseur : https://… attendue")
 	}
-	if u, err := url.Parse(r.Interface); err != nil || u.Scheme != "https" || u.Host == "" || (u.Path != "" && u.Path != "/") {
-		return errors.New("adresse de l'interface : https://nom (sans chemin) attendue")
+	if r.Actif || r.Interface != "" {
+		if err := verifierAdresseOIDC(r.Interface); err != nil {
+			return err
+		}
 	}
 	if r.Actif && r.ClientID == "" {
 		return errors.New("identifiant du client à saisir")

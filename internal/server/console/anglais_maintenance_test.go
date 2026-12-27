@@ -27,8 +27,8 @@ func TestAnglaisMaintenance(t *testing.T) {
 			[]string{"<h1>Server update</h1>", "Installed version", "Latest published version"},
 			[]string{"<h1>Mise à jour du serveur", "Version installée"}},
 		"/settings/backups": {
-			[]string{"<h1>Backups</h1>", "Local folder", "Schedule", "Every day", "Restore default values"},
-			[]string{"<h1>Sauvegardes", "Dossier local", "Planification", "Valeurs par défaut"}},
+			[]string{"<h1>mirador backup</h1>", "Local folder", "Schedule", "Every day", "Restore default values"},
+			[]string{"<h1>Sauvegarde", "Dossier local", "Planification", "Valeurs par défaut"}},
 		"/settings/retention": {
 			[]string{"<h1>Data retention</h1>", "Durations and caps", "Raw metrics", "1 day", "Expected: not measured yet"},
 			[]string{"<h1>Conservation des données", "Durées et plafonds", "Métriques brutes", "1 jour"}},

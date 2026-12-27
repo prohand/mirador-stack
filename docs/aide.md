@@ -509,8 +509,8 @@ aucun exporteur (même règle que les sondes).
 - Un simple GET vers l'adresse réglée, à chaque intervalle.
 - Indépendant des canaux : il s'arrête si le serveur ne peut plus évaluer
   ses règles, et le service externe te prévient alors.
-- Service sur ton réseau local (Uptime Kuma…) : cocher « Autoriser … une
-  adresse privée » plus haut dans la page.
+- Service sur ton réseau local (Uptime Kuma…) : cocher « Autoriser les
+  adresses privées » en haut de la page (une seule case pour tous les canaux).
 
 <a id="panneau-requetes"></a>
 ## Tableaux : requêtes d'un panneau

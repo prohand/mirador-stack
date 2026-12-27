@@ -208,12 +208,13 @@ toutes les sessions (elles sont en mémoire).
 | Règles | liste par groupe (repliés, sauf ceux qui ont une alerte ou une erreur), recherche et filtres (en alerte, désactivées, en erreur, avec machines exclues) ; modèles, formulaire, test sur 24 h ou 7 jours, comparé à la règle enregistrée (SPEC § 428) ; **machines exclues** d'une règle, ou un groupe / un site entier qui suit le parc (bouton « Exclure… », ou « Ne plus alerter pour cette machine » sur une alerte : pas de date de fin, aussi pour les règles des modèles) ; onglets Import / export YAML et Modifications |
 | Logs | onglets de source (Tout · Système · Docker · Équipements ; filtre Unité ou Conteneur en évidence), pastille de source et programme sur chaque ligne, « stderr » des conteneurs (pas affiché sur une ligne info, notice ou debug), niveau des lignes Docker deviné d'après le message (level=error, [warn], ERROR…) ; recherche bornée (2 000 lignes les plus récentes), graphique compté sur toute la période, répétitions repliées, palmarès ; coloration (adresses, nombres, clés, codes HTTP, erreurs…), case « Coloration » pour le texte brut, message JSON mis en forme dans le détail ; flux bloqués |
 | Tableaux | Serveurs Linux, Proxmox, OPNsense, Synology, UniFi, Certificats (convertis des tableaux Grafana), et ceux créés ici ; tous modifiables (§ 9) |
+| Flux bloqués | au menu, dans Réseau (SPEC § 452) : flux bloqués par les pare-feu, en direct, sur une carte du monde et sur « Mon réseau » ; liste de blocage ([détail](administration-serveur.md)) |
 | Écran mural | `/wall` (menu, sous Tableaux) : pour un écran au mur, même bandeau que la vue d'ensemble, machines à regarder en tête, jauges, texte des alertes dans les tuiles, bouton Plein écran ; tient à l'écran même avec des centaines de machines ; `/wall?site=…` pour un seul site (SPEC § 235) |
-| Réglages | fonctions (tout ce qui s'active ou se coupe : modules, IPAM, GéoIP, failles des mises à jour, Explorer, page de statut, connexion unique, messagerie, tunnels ; ce qui sort du serveur est écrit), notifications, (Olvid), conservation, sauvegardes, sites / types / groupes de configuration, interface (fuseau, langue, adresses, apparence), export / import ; mêmes noms et même ordre dans les onglets et les cartes. En bas, « Ailleurs dans mirador » : les réglages rangés avec ce qu'ils concernent (configuration et mises à jour des agents dans Machines, silences dans Alertes, utilisateurs, sécurité, audit) |
+| Réglages | fonctions (tout ce qui s'active ou se coupe : modules, IPAM, GéoIP, failles des mises à jour, Explorer, page de statut, connexion unique, messagerie, tunnels ; ce qui sort du serveur est écrit), notifications, (Olvid), conservation, sauvegarde de mirador, sites / types / groupes de configuration, accès (utilisateurs, sécurité, connexion unique, audit : SPEC § 452), interface (fuseau, langue, adresses, apparence), export / import ; mêmes noms et même ordre dans les onglets et les cartes. En bas, « Ailleurs dans mirador » : les réglages rangés avec ce qu'ils concernent (configuration et mises à jour des agents dans Machines, silences dans Alertes, éléments et étiquettes) |
 | Configuration des agents | onglet de Machines : par défaut → groupe → machine |
 | Mises à jour système | onglet de Machines : paquets en attente (apt, dnf, zypper), relevés par les agents ; vue par machine ou par paquet, « En attente depuis », commande à copier (mirador n'installe rien) ; pastille orange = machines avec des mises à jour de sécurité (SPEC § 233) |
 | Inventaire | onglet de Machines : fabricant, modèle, type, BIOS, système, processeur et mise à l'heure (NTP, serveur utilisé, SPEC § 426) de chaque machine, recherche, export CSV ; garantie et fin de support, module désactivable (SPEC § 280) ([aide](aide.md#inventaire)) |
-| Utilisateurs, Sécurité, Audit | comptes, sessions, verrouillage, liste d'adresses, journal d'audit (compte « lecture » : boîtes, adresses IP et comptes venus des pages réservées aux administrateurs masqués par « ••• ») |
+| Utilisateurs, Sécurité, Audit | Réglages › Accès (SPEC § 452) : comptes, sessions, verrouillage, liste d'adresses, journal d'audit (compte « lecture » : boîtes, adresses IP et comptes venus des pages réservées aux administrateurs masqués par « ••• ») |
 | Santé de mirador | ce qui fait tourner mirador : serveur, collecteurs, agents, et ce que le serveur va chercher dehors ; « à regarder » seulement si une panne dure (SPEC § 270, 335, 414 et 421) |
 
 **Choisir des machines** (SPEC § 216) : partout le même sélecteur
@@ -444,7 +445,9 @@ Tout se règle dans **Réglages › Connexion unique** (code 2FA demandé).
    (`https://VOTRE-CONSOLE/login/oidc/callback`).
 2. Dans mirador : adresse du fournisseur (émetteur, ex.
    `https://idp.exemple.fr/realms/maison`), identifiant et secret du
-   client, adresse de l'interface, cocher « Activer ».
+   client, cocher « Activer ». L'adresse de l'interface se saisit une seule
+   fois, dans Réglages › Interface (SPEC § 452) : la changer demande le code
+   2FA et change l'adresse de retour à déclarer.
 3. Un bouton apparaît sur la page de connexion.
 
 Comptes :

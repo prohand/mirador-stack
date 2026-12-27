@@ -77,14 +77,10 @@ var pagesFonctions = map[string]struct{ Ouvrir, Regler string }{
 	"olvid":              {"", "/settings/notifications"},
 }
 
-// modulesEquipements : modules rangés dans « Équipements relevés par un collecteur ».
-var modulesEquipements = []string{"snmp", "unifi", "leazone"}
-
 // groupesFonctions : toutes les fonctions, avec leur état.
 func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonctions) []groupeFonctions {
 	ctx := q.r.Context()
 	pages := groupeFonctions{Titre: "Pages et données"}
-	equipements := groupeFonctions{Titre: "Équipements relevés par un collecteur"}
 	dehors := groupeFonctions{Titre: "Vers l'extérieur"}
 	for _, m := range casesModules(lireModules(ctx, c.db), false) {
 		p := pagesFonctions[m.Cle]
@@ -99,8 +95,6 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 				l.Etat = pastilleEtat{"canal actif", "ok"}
 			}
 			dehors.Lignes = append(dehors.Lignes, l)
-		case slices.Contains(modulesEquipements, m.Cle):
-			equipements.Lignes = append(equipements.Lignes, l)
 		default:
 			pages.Lignes = append(pages.Lignes, l)
 		}
@@ -209,7 +203,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			dehors.Lignes = append(dehors.Lignes, lt)
 		}
 	}
-	return []groupeFonctions{pages, equipements, dehors}
+	return []groupeFonctions{pages, dehors}
 }
 
 // pageFonctions : GET /settings/features (?ip= : essai d'une adresse GéoIP).

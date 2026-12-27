@@ -14,7 +14,7 @@ import (
 // masquées, entrées fixes jamais masquées, barre du bas.
 func TestConstruireMenu(t *testing.T) {
 	p := &Page{Admin: true, Menu: "logs"}
-	construireMenu(p, auth.Utilisateur{Menu: `{"ordi":{"ordre":["logs","alertes"],"caches":["elements","reglages"]},"tel":{"bas":["alertes","sondes"]}}`})
+	construireMenu(p, auth.Utilisateur{Menu: `{"ordi":{"ordre":["logs","alertes"],"caches":["services","reglages","elements"]},"tel":{"bas":["alertes","sondes"]}}`})
 	classe := map[string]string{}
 	for _, e := range p.MenuElements {
 		classe[e.Cle] = e.Classe
@@ -25,8 +25,8 @@ func TestConstruireMenu(t *testing.T) {
 	if !strings.Contains(classe["accueil"], "t-1") { // téléphone : ordre par défaut
 		t.Fatalf("ordre téléphone : %q", classe["accueil"])
 	}
-	if !strings.Contains(classe["elements"], "cache-o") || strings.Contains(classe["reglages"], "cache-o") {
-		t.Fatalf("entrées masquées : éléments %q, réglages %q", classe["elements"], classe["reglages"])
+	if !strings.Contains(classe["services"], "cache-o") || strings.Contains(classe["reglages"], "cache-o") {
+		t.Fatalf("entrées masquées : applications %q, réglages %q", classe["services"], classe["reglages"])
 	}
 	// Groupes (SPEC § 424) : titre à g×18, ses pages ensuite, en retrait ;
 	// les accès directs n'ont ni titre ni retrait.
@@ -79,7 +79,7 @@ func TestConstruireMenu(t *testing.T) {
 	q := &Page{}
 	construireMenu(q, auth.Utilisateur{})
 	for _, e := range q.MenuElements {
-		if e.Cle == "securite" || e.Cle == "utilisateurs" {
+		if e.Cle == "integrations" || e.Cle == "cyber" {
 			t.Fatal("entrée admin dans le menu d'un compte lecture")
 		}
 	}
@@ -93,7 +93,6 @@ func TestVerifierMenu(t *testing.T) {
 		"clé inconnue":      {Mode: "ordi", Ordre: []string{"inconnue"}},
 		"doublon":           {Mode: "ordi", Ordre: []string{"logs", "logs"}},
 		"réglages masqués":  {Mode: "ordi", Caches: []string{"reglages"}},
-		"sécurité masquée":  {Mode: "tel", Caches: []string{"securite"}},
 		"5 raccourcis":      {Mode: "tel", Bas: []string{"accueil", "alertes", "machines", "logs", "sondes"}},
 		"raccourci inconnu": {Mode: "tel", Bas: []string{"nulle-part"}},
 	} {
@@ -101,7 +100,7 @@ func TestVerifierMenu(t *testing.T) {
 			t.Errorf("%s : accepté", nom)
 		}
 	}
-	if m, err := verifierMenu(demandeMenu{Mode: "tel", Ordre: []string{"alertes"}, Caches: []string{"audit"}, Bas: []string{"alertes"}}); err != nil || len(m.Bas) != 1 {
+	if m, err := verifierMenu(demandeMenu{Mode: "tel", Ordre: []string{"alertes"}, Caches: []string{"regles"}, Bas: []string{"alertes"}}); err != nil || len(m.Bas) != 1 {
 		t.Fatalf("menu valide refusé : %v", err)
 	}
 }
@@ -122,15 +121,15 @@ func TestPostMenu(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	if code := envoyer(`{"mode":"tel","ordre":["logs"],"caches":["audit"],"bas":["logs","sondes"]}`); code != http.StatusNoContent {
+	if code := envoyer(`{"mode":"tel","ordre":["logs"],"caches":["regles"],"bas":["logs","sondes"]}`); code != http.StatusNoContent {
 		t.Fatalf("enregistrement : %d", code)
 	}
 	_, corps, _ := b.get(c, "/")
 	if !strings.Contains(corps, `data-menu-bas="logs sondes"`) || !strings.Contains(corps, `cache-t`) {
 		t.Fatal("menu enregistré absent de la page")
 	}
-	if code := envoyer(`{"mode":"ordi","caches":["securite"]}`); code != http.StatusBadRequest {
-		t.Fatalf("Sécurité masquée acceptée : %d", code)
+	if code := envoyer(`{"mode":"ordi","caches":["reglages"]}`); code != http.StatusBadRequest {
+		t.Fatalf("Réglages masqués acceptés : %d", code)
 	}
 	if code := envoyer(`{"mode":"tel","defaut":true}`); code != http.StatusNoContent {
 		t.Fatalf("retour par défaut : %d", code)
@@ -164,7 +163,7 @@ func TestPostAccueil(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	if code := envoyer("/account/menu", `{"mode":"ordi","caches":["audit"]}`); code != http.StatusNoContent {
+	if code := envoyer("/account/menu", `{"mode":"ordi","caches":["regles"]}`); code != http.StatusNoContent {
 		t.Fatalf("menu : %d", code)
 	}
 	if code := envoyer("/account/home", `{"mode":"ordi","ordre":["stockage","machines","parc","tuiles"],"caches":["chaleur","alertes"]}`); code != http.StatusNoContent {
@@ -239,7 +238,7 @@ func TestMenuSousEntreeNouvelle(t *testing.T) {
 	if r["domaines"] != r["sondes"]+1 {
 		t.Errorf("Domaines loin de Sondes : %v", r)
 	}
-	if r["bases"] != r["services"]+1 || r["elements"] != r["bases"]+1 {
+	if r["bases"] != r["services"]+1 {
 		t.Errorf("Bases de données loin d'Applications : %v", r)
 	}
 	if len(r) != len(entreesMenu) || r["tableaux"] < r["sauvegardes"] {

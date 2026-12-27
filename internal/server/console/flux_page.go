@@ -258,7 +258,7 @@ func (c *Console) pageFlux(q *req) {
 		{ongletBlocage, lienFluxAvec(v, "vue", "blocage", false), d.Vue == "blocage"}}
 	if d.Vue == "blocage" { // onglet à part (SPEC § 323) : ni période, ni sens, ni bilan à lire
 		c.vueBlocageFlux(q, &d)
-		c.rendre(q, "flux", "Flux bloqués", "tableaux", d)
+		c.rendre(q, "flux", "Flux bloqués", "flux", d)
 		return
 	}
 	var f fluxbloques.Filtre
@@ -277,7 +277,7 @@ func (c *Console) pageFlux(q *req) {
 		d.SansFiltre = lienFluxAvec(v, "", "", true)
 	}
 	if c.opt.Flux == nil {
-		c.rendre(q, "flux", "Flux bloqués", "tableaux", d)
+		c.rendre(q, "flux", "Flux bloqués", "flux", d)
 		return
 	}
 	fin := q.t
@@ -411,7 +411,7 @@ func (c *Console) pageFlux(q *req) {
 			d.TableSans++
 		}
 	}
-	c.rendre(q, "flux", "Flux bloqués", "tableaux", d)
+	c.rendre(q, "flux", "Flux bloqués", "flux", d)
 }
 
 // sourceFlux : où en est le comptage filterlog d'un collecteur (retour du

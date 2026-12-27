@@ -166,7 +166,7 @@ func TestReglagesGeneralRanges(t *testing.T) {
 	v.Set("wh_actif", "1")
 	v.Set("wh_url", "http://ha.lan:8123/api/webhook/mirador-xyz")
 	v.Set("wh_format", "json")
-	v.Set("wh_prive", "1")
+	v.Set("reseau_prive", "1") // une seule case (SPEC § 452)
 	v.Set("principal", "webhook")
 	b.post(c, "/settings/notifications", v)
 	if r, _ = notif.LireReglages(ctx, b.db); r.Canaux.Webhook == nil || !r.Canaux.Webhook.Actif || r.Canaux.Principal != "webhook" ||
@@ -205,9 +205,10 @@ func TestReglagesGeneralRanges(t *testing.T) {
 	if !strings.Contains(corps, `value="https://console.exemple.fr"`) || !strings.Contains(corps, `id="adresse-interface"`) {
 		t.Error("adresse de l'interface absente de Réglages › Interface")
 	}
-	_, _, ent = b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"lien"}, "lien": {"https://mirador.exemple.fr"}})
-	if r, _ = notif.LireReglages(ctx, b.db); r.Lien != "https://mirador.exemple.fr" || !strings.HasPrefix(ent.Get("Location"), "/settings/interface") {
-		t.Errorf("lien : %q, retour %q", r.Lien, ent.Get("Location"))
+	// Une seule saisie (SPEC § 452) : plus par Réglages › Notifications.
+	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"lien"}, "lien": {"https://mirador.exemple.fr"}})
+	if r, _ = notif.LireReglages(ctx, b.db); r.Lien != "https://console.exemple.fr" {
+		t.Errorf("lien changé par Réglages › Notifications : %q", r.Lien)
 	}
 	// Dépendances : depuis Silences et maintenances.
 	if _, corps, _ = b.get(c, "/mute"); !strings.Contains(corps, `name="regles_panne" rows="3" maxlength="1000" spellcheck="false" >AgentMuet`) {

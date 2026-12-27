@@ -1,5 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>{{t "Journal d'audit"}}</h1>
+{{template "onglets-reglages" (onglet $ "audit")}}
 <section class="carte"><form method="get" class="filtres-audit" data-filtres-tel>
 <label>{{t "Catégorie"}} <select name="categorie" data-envoi-auto><option value="">{{t "Toutes"}}</option>{{range $d.Categories}}<option value="{{.Cle}}"{{if eq .Cle $d.F.Categorie}} selected{{end}}>{{t .Titre}}</option>{{end}}</select></label>
 <label>{{t "Qui"}} <select name="qui" data-envoi-auto><option value="">{{t "Tout le monde"}}</option>{{range $d.Quis}}<option{{if eq . $d.F.Qui}} selected{{end}}>{{.}}</option>{{end}}</select></label>

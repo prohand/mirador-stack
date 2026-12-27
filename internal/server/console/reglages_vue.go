@@ -271,9 +271,9 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		d.Etats["fonctions"] = sans(append([]pastilleEtat{{q.Tf("%d activées sur %d", n, total), ""}}, ps...)...)
 	}
 
-	// Pages liées : utilisateurs et points de sécurité à regarder.
+	// Accès : comptes et points de sécurité à regarder.
 	if us, err := auth.ListerUtilisateurs(ctx, c.db); err == nil {
-		d.Liees["/users"] = pastilleEtat{nombre(len(us), "%d compte(s)"), ""}
+		d.Etats["utilisateurs"] = sans(pastilleEtat{nombre(len(us), "%d compte(s)"), ""})
 		if s, err := LireSecurite(ctx, c.db); err == nil {
 			n := 0
 			for _, p := range bilanSecurite(s, us) {
@@ -282,9 +282,9 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 				}
 			}
 			if n > 0 {
-				d.Liees["/security"] = pastilleEtat{nombre(n, "%d point(s) à regarder"), "attention"}
+				d.Etats["securite"] = sans(pastilleEtat{nombre(n, "%d point(s) à regarder"), "attention"})
 			} else {
-				d.Liees["/security"] = pastilleEtat{q.T("rien à signaler"), "ok"}
+				d.Etats["securite"] = sans(pastilleEtat{q.T("rien à signaler"), "ok"})
 			}
 		}
 	}

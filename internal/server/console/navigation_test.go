@@ -46,7 +46,11 @@ func TestFilAriane(t *testing.T) {
 		"/settings/notifications/templates": "Réglages=/settings › Notifications=/settings/notifications",
 		"/settings/olvid/install":           "Réglages=/settings › Notifications=/settings/notifications",
 		"/ipam/subnet":                      "IPAM=/ipam",
-		"/blocked-flows":                    "Tableaux=/dashboards",
+		"/blocked-flows":                    "", // page du menu (SPEC § 452)
+		"/items":                            "Machines=/machines",
+		"/users":                            "Réglages=/settings",
+		"/security":                         "Réglages=/settings",
+		"/audit":                            "Réglages=/settings",
 		"/dashboards/inconnu/edit":          "Tableaux=/dashboards › inconnu=/dashboards/inconnu",
 	} {
 		if g := fil(chemin, false); g != attendu {
@@ -110,7 +114,7 @@ func TestNavigationPages(t *testing.T) {
 		"/settings/server":      "Réglage Mise à jour du serveur",
 		"/settings/sso":         "Réglage Connexion unique",
 		"/templates":            "Page Modèles de surveillance",
-		"/audit":                "Page Journal d'audit",
+		"/audit":                "Réglage Journal d'audit",
 		"/machines/add":         "Action Ajouter une machine",
 		"/rules/edit/AgentMuet": "Règle Agent muet · AgentMuet",
 	} {
