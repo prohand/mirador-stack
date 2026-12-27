@@ -145,7 +145,7 @@ func TestBandeauToutAcquitte(t *testing.T) {
 		return resumeAlerte{Machine: m, Gravite: g, Etat: "active", Acquittee: true}
 	}
 	d := &donneesAccueil{Machines: 3, SauvegardeOK: true, Canaux: []notif.EtatCanal{{}},
-		Parc:   []ligneParc{{Nom: "a", ClasseEtat: "attention", Alertes: 1}, {Nom: "b", ClasseEtat: "attention", Alertes: 1}, {Nom: "c", ClasseEtat: "ok"}},
+		Parc:   []ligneParc{{Nom: "a", ClasseEtat: "ok", Prises: 1}, {Nom: "b", ClasseEtat: "ok", Prises: 1}, {Nom: "c", ClasseEtat: "ok"}},
 		Prises: []resumeAlerte{prise("a", "info"), prise("b", "warning")}}
 	voir := func(classe, titre, texte string) {
 		t.Helper()
@@ -155,12 +155,17 @@ func TestBandeauToutAcquitte(t *testing.T) {
 		}
 	}
 	voir("ok", "Rien à traiter", "2 alertes prises en charge")
-	d.Parc[1].Alertes = 3 // deux de plus, pas acquittées
+	for _, p := range b.c.regarderAccueil(context.Background(), d, nil, b.h.maintenant()).Apercu[0].Machines {
+		if p.Point != "ok" || p.Prises != 1 && p.Nom != "c" {
+			t.Errorf("aperçu : %+v", p)
+		}
+	}
+	d.Parc[1].ClasseEtat, d.Parc[1].Alertes = "attention", 2 // deux de plus, pas acquittées
 	voir("attention", "1 machine à regarder", "b : 2 alertes en cours")
 	d.Parc[1] = ligneParc{Nom: "b", ClasseEtat: "erreur", Alertes: 1}
 	d.Prises[1].Gravite = "critical"
 	voir("attention", "1 machine à regarder", "b : 1 alerte prise en charge")
-	d.Parc[1] = ligneParc{Nom: "b", ClasseEtat: "attention", Alertes: 1, PleinDans: "plein dans 3 j"}
+	d.Parc[1] = ligneParc{Nom: "b", ClasseEtat: "ok", Prises: 1, PleinDans: "plein dans 3 j"}
 	voir("attention", "1 machine à regarder", "b : disque plein dans 3 j")
 	// En sourdine : comptée ni d'un côté ni de l'autre.
 	d.Parc[1] = ligneParc{Nom: "b", ClasseEtat: "attention", Alertes: 1}

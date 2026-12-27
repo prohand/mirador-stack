@@ -25,6 +25,7 @@
 {{else if eq .K "muette"}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS $t.VuLe))}}</span>
 {{else if eq .K "maj"}}<a class="pastille erreur" href="/machines/{{$t.Nom}}#maj" title="{{$t.MajEchec}}">{{t "Mise à jour en échec"}}</a>
 {{else if eq .K "alertes"}}<a class="pastille {{$m.ClasseAlertes}}" href="{{lienMachine $t.Nom}}">{{$m.Alertes}} {{accord $m.Alertes "alerte(s)"}}</a>
+{{else if eq .K "prises"}}<a class="pastille" href="{{lienMachine $t.Nom}}" title="{{tf `%d alerte(s) prise(s) en charge` $m.Prises}}">{{tf "%d prise(s) en charge" $m.Prises}}</a>
 {{else if eq .K "disque"}}<span class="pastille {{if $m.PleinUrgent}}erreur{{else}}attention{{end}}"{{with $m.PleinOu}} title="{{.}}"{{end}}>{{t "Disque"}} {{t $m.PleinDans}}</span>
 {{else if eq .K "securite"}}<span class="pastille attention">{{$m.PaquetsSecurite}} {{accord $m.PaquetsSecurite "paquet(s) de sécurité"}}</span>
 {{else if eq .K "redemarrer"}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>
@@ -93,10 +94,10 @@
 <section class="carte bloc-moitie {{index $.ClassesAccueil "apercu"}}" data-bloc="apercu" data-titre="{{t "Le parc d'un coup d'œil"}}"><div class="entete-carte"><h2>{{t "Le parc d'un coup d'œil"}}</h2><a href="/machines">{{t "Toutes les machines →"}}</a></div>
 {{if .D.R.ApercuCompact}}{{range .D.R.Apercu}}<div class="apercu-ligne"><a class="t" href="{{.Lien}}"><b>{{if .Titre}}{{.Titre}}{{else}}{{t "sans site"}}{{end}}</b> <small class="doux">· {{.Total}}</small></a>
 <div class="b"><span class="barre-etat"><i class="erreur largeur-{{.PctErreur}}"></i><i class="attention largeur-{{.PctAttention}}"></i><i class="ok largeur-{{.PctOk}}"></i></span>
-<div class="apercu-puces">{{range .Machines}}<a class="pastille apercu-{{.Point}}" href="{{lienMachine .Nom}}"><span class="point {{.Point}}" aria-hidden="true"></span>{{.Nom}}</a>{{end}}{{if .Ok}}<span class="doux apercu-ok">{{if .Machines}}+ {{end}}{{tf "%d ok" .Ok}}</span>{{end}}</div></div>
+<div class="apercu-puces">{{range .Machines}}<a class="pastille apercu-{{.Point}}" href="{{lienMachine .Nom}}"{{if .Prises}} title="{{tf `%d alerte(s) prise(s) en charge` .Prises}}"{{end}}><span class="point {{.Point}}" aria-hidden="true"></span>{{.Nom}}</a>{{end}}{{if .Ok}}<span class="doux apercu-ok">{{if .Machines}}+ {{end}}{{tf "%d ok" .Ok}}</span>{{end}}</div></div>
 <span class="pastille {{if .Erreurs}}erreur{{else if .Attentions}}attention{{else}}ok{{end}}">{{if or .Erreurs .Attentions}}{{tf "%d à regarder" .ARegarder}}{{else}}{{t "tout va bien"}}{{end}}</span></div>{{end}}
 {{with .D.R.SitesVerts}}<p class="doux apercu-verts">{{tf "+ %d autre(s) site(s), tous verts" .}} · <a href="/machines">{{t "toutes les machines"}}</a></p>{{end}}
-{{else}}{{range .D.R.Apercu}}<div class="apercu-site"><h3>{{if .Titre}}{{.Titre}}{{else}}{{t "sans site"}}{{end}} <small class="doux">{{len .Machines}}</small></h3><div class="apercu-puces">{{range .Machines}}<a class="pastille apercu-{{.Point}}" href="{{lienMachine .Nom}}"><span class="point {{.Point}}" aria-hidden="true"></span>{{.Nom}}</a>{{end}}</div></div>{{else}}<p class="vide">{{t "Aucune machine approuvée."}}</p>{{end}}{{end}}
+{{else}}{{range .D.R.Apercu}}<div class="apercu-site"><h3>{{if .Titre}}{{.Titre}}{{else}}{{t "sans site"}}{{end}} <small class="doux">{{len .Machines}}</small></h3><div class="apercu-puces">{{range .Machines}}<a class="pastille apercu-{{.Point}}" href="{{lienMachine .Nom}}"{{if .Prises}} title="{{tf `%d alerte(s) prise(s) en charge` .Prises}}"{{end}}><span class="point {{.Point}}" aria-hidden="true"></span>{{.Nom}}</a>{{end}}</div></div>{{else}}<p class="vide">{{t "Aucune machine approuvée."}}</p>{{end}}{{end}}
 {{with .D.R.ChaleurCPU}}{{if .Lignes}}<h3 class="apercu-titre-chaleur">{{tf "%s sur 24 h" (t .Titre)}} <small class="doux">{{tf "les %d plus chargées" (len .Lignes)}}</small></h3>
 <div class="defile"><table class="table-chaleur" data-sans-tri><colgroup><col class="ch-col-nom"></colgroup>
 <thead><tr><th></th>{{range .Heures}}<th colspan="3">{{.}}</th>{{end}}<th>{{t "max"}}</th></tr></thead>

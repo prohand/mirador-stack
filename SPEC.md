@@ -24820,3 +24820,18 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : une lecture de plus toutes les 10 minutes, quatre de plus s'il y a un datastore sur S3.
 - **Menaces** : au pire, un agent qui ment cache la prévision de ses propres disques ; il pouvait déjà envoyer de fausses mesures.
 - **Tests** : `TestPrevisionSansCacheS3`, `TestPaquetsDisquesNomAvecPoint`. **À mettre à jour** : le serveur seulement.
+
+## 459. Une alerte prise en charge ne colore plus la machine (retour du 27/12) **[À valider]**
+
+- **Retour** : 19 alertes prises en charge, et presque toutes les machines restent orange dans « Le parc d'un coup d'œil ».
+- **Cause** : choix du 15/11 (§ 30), la couleur d'une machine comptait toujours ses alertes prises en charge. Le § 449 n'avait corrigé que
+  le bandeau du haut.
+- **Fait**, une seule règle pour la vue d'ensemble, la page Machines, la ruche, l'écran mural et le schéma réseau :
+  - alertes toutes prises en charge : machine en vert, « En ligne », absente du filtre « Problèmes » ;
+  - rien n'est caché : pastille grise « 2 prises en charge » sur la page Machines, nombre au survol dans la vue d'ensemble, bloc « Prises en
+    charge » inchangé.
+- **Gardé** : une alerte **critique** prise en charge laisse la machine en rouge (§ 449). Muette, mise à jour en échec, disque bientôt plein :
+  la couleur reste. Fin de la prise en charge ou « Reprendre » : la couleur revient.
+- **Coût** : une requête de plus sur le schéma réseau, seulement s'il y a des alertes ; rien ailleurs. **Menaces** : seul un administrateur
+  prend en charge une alerte, et c'est noté au journal d'audit (§ 30) ; 24 h au plus depuis l'interface, ou jusqu'à la fin de l'alerte.
+- **Tests** : `TestCouleurSansPrises`, `TestSchemaSansPrises`, `TestBandeauToutAcquitte`. **À mettre à jour** : le serveur seulement.

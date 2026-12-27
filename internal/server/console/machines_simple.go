@@ -70,6 +70,9 @@ func (t tuileMachine) Pastilles() []string {
 	if t.AValider > 0 {
 		orange = append(orange, "valider")
 	}
+	if t.M != nil && t.M.Prises > 0 && !t.Muette {
+		orange = append(orange, "prises") // grise, en dernier (SPEC § 459)
+	}
 	return append(rouges, orange...)
 }
 
