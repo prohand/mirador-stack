@@ -304,7 +304,6 @@ func fonctionsFR() template.FuncMap {
 		// ces endroits plutôt qu'au milieu d'un mot (retour du 20/11).
 		"coupeURL":   coupeURL,
 		"choixDuree": choixDuree,
-		"pluriel":    pluriel,
 		// moisAnnee : « novembre 2026 » (version de la base GéoIP).
 		"moisAnnee": moisAnnee,
 		// heure : « aujourd'hui 03:43 », « demain 03:43 » ou date (fuseau de l'interface).
@@ -343,9 +342,7 @@ func fonctionsFR() template.FuncMap {
 		"heureSecondes": func(t time.Time) string { return t.In(fuseau.Load()).Format("15:04:05") },
 		// nomCourt : nom d'une sonde sans « - machine » là où la machine est
 		// déjà affichée (retour du 12/12).
-		"nomCourt": nomCourtSonde,
-		// textePanne : panne vue par l'agent, en clair (SPEC § 98).
-		"textePanne": textePanne,
+		"nomCourt":   nomCourtSonde,
 		"dateCourte": func(t time.Time) string { return t.In(fuseau.Load()).Format("02/01") },
 		"date": func(t time.Time) string {
 			if t.IsZero() {
@@ -393,7 +390,6 @@ func fonctionsFR() template.FuncMap {
 		"taille":  tailleLisible,
 		// Sauvegardes Proxmox (SPEC § 89) : taille en octets (float), durée.
 		"tailleOctets": func(v float64) string { return tailleLisible(int64(v)) },
-		"pct":          func(v float64) string { return fmt.Sprintf("%.1f %%", v) },
 		// decimale, decimaleSigne : « 5,2 », « +1,5 » (« 5.2 » en anglais) :
 		// un nombre à lire ; printf "%.1f" reste pour les places dans un dessin.
 		"decimale":      func(v float64) string { return virgule(fmt.Sprintf("%.1f", v)) },
@@ -434,10 +430,6 @@ func fonctionsFR() template.FuncMap {
 				return n + " (" + code + ")"
 			}
 			return code
-		},
-		// titreIcone : données du morceau « titre-icone ».
-		"titreIcone": func(titre, icone, teinte string) map[string]string {
-			return map[string]string{"Titre": titre, "Icone": icone, "Teinte": teinte}
 		},
 		// choix : données du morceau « choix-liste » (liste déroulante).
 		"choix": func(nom, actuel string, valeurs []string) map[string]any {
@@ -490,7 +482,6 @@ func fonctionsFR() template.FuncMap {
 		},
 		// nombre : entier avec espace fine entre les milliers (38 214).
 		"nombre": nombreLisible,
-		"maxf":   func(a, b float64) float64 { return max(a, b) },
 		// sorte : « sonde http » → « Sonde HTTP », « conteneur » → « Conteneur »
 		// (affichage seulement ; la valeur sert aux filtres).
 		"sorte": sorteLisible,
@@ -544,19 +535,12 @@ func fonctionsFR() template.FuncMap {
 		"menu": func(href, icone, libelle, actif, cle string, compteur int) lienMenu {
 			return lienMenu{Href: href, Icone: icone, Libelle: libelle, Actif: actif == cle, Compteur: compteur}
 		},
-		// menuAValider : lien avec un compteur orange (« à valider ») au lieu
-		// du compteur rouge des alertes.
-		"menuAValider": func(href, icone, libelle, actif, cle string, compteur int, aide string) lienMenu {
-			return lienMenu{Href: href, Icone: icone, Libelle: libelle, Actif: actif == cle, Compteur: compteur,
-				ClasseCompteur: "attention", AideCompteur: aide}
-		},
 		"initiale": func(nom string) string {
 			for _, r := range nom {
 				return string(r)
 			}
 			return "?"
 		},
-		"mio": func(n int64) int64 { return n >> 20 },
 		// Colonnes que l'on peut masquer dans le tableau de la vue d'ensemble.
 		"colonnesParc": func() map[string]string {
 			return map[string]string{"courbe": "Courbe CPU", "cpu": "CPU", "memoire": "Mémoire", "disque": "Disque",

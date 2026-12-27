@@ -1005,7 +1005,7 @@ type vueToken struct {
 // adresseRefuseeDe : l'adresse envoyée par le formulaire doit être celle
 // du dernier refus « adresse non autorisée » de la machine, pas encore
 // autorisée (on n'ajoute pas n'importe quoi par ce bouton).
-func (c *Console) adresseRefuseeDe(q *req, nom, adresse string) (string, error) {
+func (c *Console) adresseRefuseeDe(q *req, adresse string) (string, error) {
 	m, trouvee := c.machine(q)
 	if !trouvee || c.opt.Ingestion == nil {
 		return "", errors.New("machine inconnue")
@@ -1581,7 +1581,7 @@ func (c *Console) postMachine(q *req) {
 		// « Autoriser cette adresse » (retour du 26/11) : seulement l'adresse
 		// du dernier refus de cette machine, ajoutée à la liste existante.
 		var adresse string
-		if adresse, err = c.adresseRefuseeDe(q, nom, f("adresse")); err == nil {
+		if adresse, err = c.adresseRefuseeDe(q, f("adresse")); err == nil {
 			m, _ := c.machine(q)
 			err = flotte.DefinirIPs(ctx, c.db, nom, m.IPsAutorisees+", "+adresse, q.qui(), q.t)
 			ok = fmt.Sprintf("%s autorisée pour le token de %s", adresse, nom)

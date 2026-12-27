@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"mirador-stack/internal/agent/config"
@@ -210,7 +211,7 @@ func configCollecteur(ctx context.Context, db *sql.DB, collecteur int64, saisie 
 		if brut, ok := m[cle]; ok {
 			var u map[string]any
 			if json.Unmarshal(brut, &u) == nil {
-				if n, _ := u["machine"].(string); !contient(noms, n) {
+				if n, _ := u["machine"].(string); !slices.Contains(noms, n) {
 					delete(m, cle)
 				}
 			}
@@ -449,15 +450,6 @@ func dechiffrerSecretsCollecteur(doc []byte, cle []byte) ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(d)
-}
-
-func contient(l []string, v string) bool {
-	for _, x := range l {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 // RelevesParCollecteur : pour chaque équipement rattaché, le nom de son

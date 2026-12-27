@@ -320,9 +320,7 @@ body.seule::before { content: ""; position: fixed; inset: 0; pointer-events: non
 .champ-code { font-size: 22px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
 .connexion-retour { margin: 18px 0 0; }
 
-
 /* --- Tableaux de bord, logs, courbes -------------------------------------------- */
-.logs td.message-log { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .82rem; white-space: pre-wrap; word-break: break-word; }
 .graphe { width: 100%; min-height: 220px; height: auto; display: block; }
 .legende { display: flex; flex-wrap: wrap; gap: .2rem .8rem; font-size: .78rem; color: var(--doux); }
 .panneaux { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); margin-bottom: 18px; }
@@ -369,7 +367,6 @@ table.barres td:first-child { width: 45%; word-break: break-word; } table.barres
   .tri-cartes:has(+ .defile > table:not(.en-cartes)), .tri-cartes:has(+ table:not(.en-cartes)) { display: none; }
 }
 .u-legend { font-size: .78rem; }
-.diff-plus { color: var(--ok); } .diff-moins { color: var(--erreur); }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 @media (max-width: 640px) {
   .appli.menu-haut .replier { display: inline-flex; }
@@ -381,7 +378,6 @@ a.bouton.secondaire { background: var(--carte); color: var(--texte); border-colo
 .entete-carte { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .entete-carte h2 { margin: 0; }
 .entete-carte a { margin-left: auto; font-size: 13px; font-weight: 600; text-decoration: none; }
-.chiffre b.titre-moyen { font-size: 1.35rem; padding: 4px 0; }
 .erreur-texte { color: var(--erreur) !important; }
 .largeur-0{width:0%}.largeur-1{width:1%}.largeur-2{width:2%}.largeur-3{width:3%}.largeur-4{width:4%}.largeur-5{width:5%}.largeur-6{width:6%}.largeur-7{width:7%}.largeur-8{width:8%}.largeur-9{width:9%}.largeur-10{width:10%}.largeur-11{width:11%}.largeur-12{width:12%}.largeur-13{width:13%}.largeur-14{width:14%}.largeur-15{width:15%}.largeur-16{width:16%}.largeur-17{width:17%}.largeur-18{width:18%}.largeur-19{width:19%}.largeur-20{width:20%}.largeur-21{width:21%}.largeur-22{width:22%}.largeur-23{width:23%}.largeur-24{width:24%}.largeur-25{width:25%}.largeur-26{width:26%}.largeur-27{width:27%}.largeur-28{width:28%}.largeur-29{width:29%}.largeur-30{width:30%}.largeur-31{width:31%}.largeur-32{width:32%}.largeur-33{width:33%}.largeur-34{width:34%}.largeur-35{width:35%}.largeur-36{width:36%}.largeur-37{width:37%}.largeur-38{width:38%}.largeur-39{width:39%}.largeur-40{width:40%}.largeur-41{width:41%}.largeur-42{width:42%}.largeur-43{width:43%}.largeur-44{width:44%}.largeur-45{width:45%}.largeur-46{width:46%}.largeur-47{width:47%}.largeur-48{width:48%}.largeur-49{width:49%}.largeur-50{width:50%}.largeur-51{width:51%}.largeur-52{width:52%}.largeur-53{width:53%}.largeur-54{width:54%}.largeur-55{width:55%}.largeur-56{width:56%}.largeur-57{width:57%}.largeur-58{width:58%}.largeur-59{width:59%}.largeur-60{width:60%}.largeur-61{width:61%}.largeur-62{width:62%}.largeur-63{width:63%}.largeur-64{width:64%}.largeur-65{width:65%}.largeur-66{width:66%}.largeur-67{width:67%}.largeur-68{width:68%}.largeur-69{width:69%}.largeur-70{width:70%}.largeur-71{width:71%}.largeur-72{width:72%}.largeur-73{width:73%}.largeur-74{width:74%}.largeur-75{width:75%}.largeur-76{width:76%}.largeur-77{width:77%}.largeur-78{width:78%}.largeur-79{width:79%}.largeur-80{width:80%}.largeur-81{width:81%}.largeur-82{width:82%}.largeur-83{width:83%}.largeur-84{width:84%}.largeur-85{width:85%}.largeur-86{width:86%}.largeur-87{width:87%}.largeur-88{width:88%}.largeur-89{width:89%}.largeur-90{width:90%}.largeur-91{width:91%}.largeur-92{width:92%}.largeur-93{width:93%}.largeur-94{width:94%}.largeur-95{width:95%}.largeur-96{width:96%}.largeur-97{width:97%}.largeur-98{width:98%}.largeur-99{width:99%}.largeur-100{width:100%}
 /* Cartes de chiffres clés de la vue d'ensemble (modèle B, validé le 10/11). */
@@ -484,20 +480,6 @@ details.assistant .ligne { margin-top: 10px; }
 .ok-texte { color: #0E7A45; }
 .puce-etiquette { padding: 1px 8px; margin: 2px 4px 2px 0; font-size: 12px; border-radius: 999px; background: var(--accent-fond); color: var(--accent-texte); border: 1px solid transparent; min-height: 0; height: auto; width: auto; }
 .unite-proposee { color: var(--doux); }
-/* Carte du monde des flux bloqués : 6 niveaux, du gris au rouge. */
-.carte-monde { width: 100%; height: auto; display: block; background: var(--fond); border-radius: 10px; }
-.carte-monde path { stroke: var(--carte); stroke-width: .5; }
-.carte-monde path:hover { stroke: var(--texte); stroke-width: 1; }
-.niveau-0 { fill: #E4E7EC; } .niveau-1 { fill: #FDE7D3; } .niveau-2 { fill: #FBC08F; }
-.niveau-3 { fill: #F79552; } .niveau-4 { fill: #E5602B; } .niveau-5 { fill: #B42318; }
-:root[data-theme="sombre"] .niveau-0 { fill: #283041; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .niveau-0 { fill: #283041; } }
-.legende-carte { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--doux); }
-.legende-carte span { display: inline-block; width: 18px; height: 12px; border-radius: 3px; }
-.legende-carte .niveau-0 { background: #E4E7EC; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .legende-carte .niveau-0 { background: #283041; } }
-:root[data-theme="sombre"] .legende-carte .niveau-0 { background: #283041; } .legende-carte .niveau-1 { background: #FDE7D3; }
-.legende-carte .niveau-3 { background: #F79552; } .legende-carte .niveau-5 { background: #B42318; }
 
 /* --- Vue d'ensemble : barres, tri, filtre, colonnes (SPEC § 19) -------------------- */
 .entete-carte .sous { margin-top: 2px; }
@@ -841,13 +823,6 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
 @media (forced-colors: active) { .csauv-piste path, .csauv-piste text { stroke: Canvas; } .csauv-piste .rond, .csauv-piste .corps { forced-color-adjust: none; } }
 
 /* --- Page d'une machine et graphiques (SPEC § 29) ---------------------------- */
-.resume-machine { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.jauge-machine { padding: 12px 14px; border: 1px solid var(--bord-doux); border-radius: 12px; background: var(--carte); }
-.jauge-machine small { display: block; color: var(--pale); }
-.jauge-machine b { display: block; font-size: 22px; color: var(--titres); line-height: 1.25; }
-.jauge-machine .jauge { height: 6px; margin-top: 8px; }
-.jauge-machine .jauge i { height: 6px; }
-.jauge-machine .detail { display: block; margin-top: 4px; font-size: 12px; color: var(--pale); }
 .sommaire-machine { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 6px; }
 .sommaire-machine > a { padding: 4px 12px; border-radius: 999px; background: var(--survol); color: var(--texte); text-decoration: none; font-size: 13px; }
 .sommaire-machine .periode { margin-left: auto; }
@@ -1070,8 +1045,6 @@ html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { disp
 .av-erreur strong, .av-erreur small { color: var(--erreur); }
 .av-afaire strong { color: var(--pale); font-weight: 500; }
 .masque-visuel { position: absolute; width: 1px !important; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-tr.ligne-detail td { border-top: 0; padding-top: 0; }
-tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer; }
 /* Page Logs (SPEC § 33). */
 .logs-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .logs-tete h1 { margin: 0 auto 0 0; }
@@ -1464,7 +1437,6 @@ tr.cet-appareil td:first-child { font-weight: 600; }
 
 /* --- Page Machines (SPEC § 36) : à approuver, filtres, blocs par site ----- */
 .doux { color: var(--pale); font-size: 13px; }
-.attente-approbation { border-left: 4px solid var(--attention-trait); }
 .table-attente td { vertical-align: middle; }
 .table-attente td small { display: block; color: var(--pale); }
 .table-attente td .pastille { margin-top: 4px; }
@@ -1497,9 +1469,8 @@ tr.sous-ligne td:first-child { padding-left: 26px; }
 .chaleur-pied:not(:has(button:not([hidden]), small)) { display: none; }
 
 /* --- Réglages plus clairs (SPEC § 38) ---------------------------------------- */
-/* Notifications : résumé, mode d'envoi, cartes de canaux, barre d'enregistrement. */
+/* Notifications : résumé, cartes de canaux, barre d'enregistrement. */
 .resume-notif { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 14px; }
-.mode-envoi .ligne { justify-content: space-between; align-items: center; }
 .grille.canaux { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .canal { display: flex; flex-direction: column; gap: 8px; }
 .canal-tete { display: flex; align-items: center; gap: 10px; }
@@ -1575,12 +1546,9 @@ summary.bouton:hover { filter: brightness(1.05); }
 .bloc-detail table.barres td:first-child { width: 42%; }
 .bloc-detail table.barres td:last-child { width: 34%; }
 body.panneau-ouvert { overflow: hidden; }
-a.jauge-machine { display: block; color: inherit; text-decoration: none; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-a.jauge-machine:hover, a.jauge-machine:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .detail-pleine-page [data-fermer-panneau] { display: none; }
 @media (max-width: 640px) { .panneau-detail { width: 100vw; max-width: 100vw; padding: 14px 16px 24px; } }
 .sans-coupure { white-space: nowrap; }
-.mesure-large > span { width: 72px; }
 .sans-test { color: var(--pale); }
 .legende-tableau { margin: 10px 0 0; font-size: 13px; }
 
@@ -1636,13 +1604,9 @@ td.nom-sonde { min-width: 140px; }
 /* --- Services (SPEC § 50) ------------------------------------------------------------ */
 .grille-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .grille-services .carte { margin: 0; }
-.service-dispo { margin: 4px 0 0; }
 .composants { list-style: none; padding: 0; margin: 10px 0; }
 .composants li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--bord-doux); }
 .composants .cle { font-size: 11px; color: var(--pale); margin-left: 6px; }
-.modifier-service summary { list-style: none; display: inline-block; cursor: pointer; }
-.modifier-service summary::-webkit-details-marker { display: none; }
-.modifier-service form { margin-top: 10px; }
 
 /* --- Ruche de la vue d'ensemble (SPEC § 51) ---------------------------------------- */
 .onglets-accueil { margin-top: 4px; }
@@ -1828,7 +1792,7 @@ table.dernieres-alertes tr.en-cours.g-info > td:first-child { box-shadow: inset 
   table.en-cartes.dernieres-alertes > tbody > tr.en-cours { border-left: 4px solid var(--erreur); }
   table.en-cartes.dernieres-alertes > tbody > tr.en-cours.g-warning { border-left-color: var(--attention-trait); }
   table.en-cartes.dernieres-alertes > tbody > tr.en-cours.g-info { border-left-color: var(--info); }
-  table.en-cartes .attendu-sonde, table.en-cartes td.col-courbe-sonde { display: none; }
+  table.en-cartes td.col-courbe-sonde { display: none; }
   /* Cible (retour du 20/11) : sur la ligne de « Cible », alignée à droite
      comme les autres valeurs ; cadenas juste avant l'adresse ; pastilles
      en dessous, à droite. */
@@ -2337,7 +2301,6 @@ form.pile.large#form-notif { max-width: none; }
 /* Sauvegardes (retour du 21/11, maquette validée). */
 form.pile.large.form-large, form.form-large { max-width: none; }
 :is(#form-notif, form.form-large) label > :is(input:not([type=checkbox], [type=radio]), select, textarea) { max-width: 920px; }   /* page large, champs lisibles */
-.sauv-plan { align-items: flex-end; }
 /* Sauvegardes simplifiée (SPEC § 263) : planification sur une ligne ;
    page /backups en 4 tuiles et onglets ; « détectées » en bandeau repliable ;
    couverture en tableau avec un bouton « Que faire ▾ ». */
@@ -2985,7 +2948,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .flux-spark { position: absolute; right: 12px; top: 16px; width: 70px; height: 22px; }
 .page-flux .flux-spark polyline { fill: none; stroke: #E5602B; stroke-width: 2; stroke-linejoin: round; }
 .page-flux .flux-onglets { margin: 4px 0 14px; } .page-flux .flux-onglets .segment a { font-size: 14px; padding: 7px 16px; }
-.page-flux .flux-duo { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .page-flux .carte { margin: 0; }
 .page-flux .flux-tete-carte { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .page-flux .flux-tete-carte h2, .page-flux .flux-tete-carte h3 { margin: 0; } .page-flux .flux-tete-carte h3 { font-size: 14px; }
@@ -2996,10 +2958,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .flux-monde .source { fill: #B42318; } .page-flux .flux-monde .halo { fill: #E5602B; opacity: .35; }
 .page-flux .flux-monde .voyageur { fill: #E5602B; }
 .page-flux .flux-monde .eteint { opacity: 0; transition: opacity 1.5s; }
-.page-flux .flux-maison { fill: var(--accent); } .page-flux .flux-maison-halo { fill: var(--accent); opacity: .25; }
-.page-flux .flux-etiq { font-size: 13px; font-weight: 600; fill: var(--accent); }
-.page-flux .legende-carte .flux-sep { width: 10px; background: none; }
-.page-flux .legende-carte .flux-pt { width: 9px; height: 9px; border-radius: 50%; background: #B42318; box-shadow: 0 0 0 3px rgba(229, 96, 43, .3); }
 .page-flux .flux-bloc-frise { margin-top: 14px; border-top: 1px solid var(--bord-doux); padding-top: 12px; }
 .page-flux .flux-frise { width: 100%; height: 70px; display: block; } .page-flux .flux-frise rect { fill: #FBC08F; } .page-flux .flux-frise rect.pic { fill: #B42318; }
 .page-flux .flux-axe { display: flex; justify-content: space-between; color: var(--pale); font-size: 11.5px; }
@@ -3014,14 +2972,11 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .flux-top .rang .nombre { grid-area: n; font-variant-numeric: tabular-nums; font-weight: 600; }
 .page-flux .flux-top .rang .mini-barre { grid-area: b; display: block; min-width: 0; } .page-flux .flux-top .rang .mini-barre i { min-width: 0; }
 .page-flux .flux-top .rang .mini-barre u { background: #F79552; } .page-flux .flux-top .rang small { color: var(--pale); }
-.page-flux .flux-pf { display: inline-block; font-size: 11px; font-weight: 600; color: #A14A06; background: #FFF4E5; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
 .page-flux .flux-defile { overflow-x: auto; }
 .page-flux .flux-sankey { width: 100%; min-width: 760px; height: auto; display: block; }
 .page-flux .flux-glisser { display: none; color: var(--pale); font-size: 12.5px; margin: 0 0 6px; }
-.page-flux .flux-note { margin: 10px 0 0; font-size: 13px; color: var(--doux); background: var(--attention-fond); border-radius: 10px; padding: 9px 12px; }
 @media (max-width: 900px) {
   .page-flux .flux-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); } .page-flux .flux-cases .flux-case:first-child { grid-column: 1 / -1; }
-  .page-flux .flux-duo { grid-template-columns: 1fr; }
   .page-flux .flux-tete nav { margin-left: 0; width: 100%; overflow-x: auto; }
   .page-flux .flux-tete-carte .aide { margin-left: 0; } .page-flux .flux-case b { font-size: 20px; }
   .page-flux .flux-glisser { display: block; }
@@ -3030,7 +2985,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 
 /* --- Bloc « Pare-feu » de la page machine (SPEC § 136) --- */
 .bloc-parefeu .pf-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.bloc-parefeu .pf-tete h2 { margin: 0; } .bloc-parefeu .pf-droite { margin-left: auto; font-size: 13px; }
+.bloc-parefeu .pf-tete h2 { margin: 0; }
 .bloc-parefeu .pf-etat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .bloc-parefeu .pf-etat > div { background: var(--entete-table); border: 1px solid var(--bord-doux); border-radius: 10px; padding: 10px 12px; min-width: 0; }
 .bloc-parefeu .pf-etat small { display: block; color: var(--pale); font-size: 12px; margin-bottom: 2px; }
@@ -3049,7 +3004,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bloc-parefeu .pf-case > input { width: auto; flex: none; margin: 3px 0 0; }
 .bloc-parefeu .pf-sens { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 4px; font-size: 14px; } .bloc-parefeu .pf-sens > span { color: var(--pale); }
 .bloc-parefeu .pf-boutons { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
-@media (max-width: 900px) { .bloc-parefeu .pf-etat { grid-template-columns: 1fr; } .bloc-parefeu .pf-droite { margin-left: 0; } }
+@media (max-width: 900px) { .bloc-parefeu .pf-etat { grid-template-columns: 1fr; } }
 .page-flux .flux-tete nav + nav { margin-left: 0; }
 .page-flux .flux-table { margin-bottom: 16px; } .page-flux .flux-locales { margin-bottom: 16px; }
 /* Carte « Liste de blocage » (SPEC § 323) : longues listes dans leur propre cadre. */
@@ -4280,7 +4235,6 @@ nav.edition .groupe-bascule :is(.fleche, .compteur) { display: none; }
 }
 .carte > p.vide.ok:only-child { margin: 0; }
 
-
 /* ---- SPEC § 226.14 : bouton « replier le menu » ---- */
 /* Icône « panneau latéral » (comme la plupart des applications) au lieu
    d'une flèche seule, sans cadre : plus légère à côté du logo. Fond au
@@ -4553,9 +4507,6 @@ details.attente-alertes:not([open]) > summary .sous { display: inline; margin: 0
 html[data-formes] .resume-alertes .tuile.zero small::before { content: none; }
 
 /* 249.8 Page Machines : affichage à droite, état des machines dessous. */
-.filtres-machines .affichage-machines { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
-.filtres-machines .saut-ligne { flex-basis: 100%; height: 0; }
-@media (max-width: 899px) { .filtres-machines .affichage-machines { margin-left: 0; } }
 
 /* 249.9 Tuile de machine en problème : fond de carte, trait rouge à gauche
    (avant : tout le fond rose) ; orange pour « à regarder ». */
@@ -6200,10 +6151,6 @@ details.cyber-bloc:not(.cyber-infos) { border-top: 1px solid var(--bord); paddin
 .onglets-cyber { margin: 4px 0 16px; }
 .onglets-cyber a { white-space: nowrap; }
 @media (min-width: 641px) and (max-width: 1199px) { .onglets-cyber a { padding-inline: 8px; font-size: 13px; } }
-@media (min-width: 1200px) {
-  .cyber-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; }
-  .cyber-deux > .carte { min-width: 0; }
-}
 #adresses td form { margin: 0; display: inline; }
 @media (max-width: 640px) {
   main .cyber-cherche-ordi, html main .defile > table td.cyber-rien { display: none; }

@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -211,7 +212,7 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 			d.Groupes = append(d.Groupes, groupeAlertes{Titre: titre, Lien: lien, Cle: cle, Ouvert: !d.Grand})
 		}
 		g := &d.Groupes[i]
-		if !contientTexte(g.Gravites, r.Gravite) {
+		if !slices.Contains(g.Gravites, r.Gravite) {
 			g.Gravites = append(g.Gravites, r.Gravite)
 		}
 		v := vueAlerte{resumeAlerte: r, Prochain: c.prochainDe(r.Regle, t)}
@@ -247,13 +248,8 @@ func titreGroupeL(l i18n.Langue, titre, cle string) string {
 	return i18n.Message(l, titre)
 }
 
-// resumeGroupe : « 271 machines · Paris 88, Lyon 71, + 12 sites » (vue par
+// resumeGroupeL : « 271 machines · Paris 88, Lyon 71, + 12 sites » (vue par
 // règle), « 48 machines » (vue par site).
-func resumeGroupe(as []vueAlerte, vue string, sites map[string]string) string {
-	return resumeGroupeL(i18n.FR, as, vue, sites)
-}
-
-// resumeGroupeL : resumeGroupe dans une langue.
 func resumeGroupeL(lg i18n.Langue, as []vueAlerte, vue string, sites map[string]string) string {
 	machines := map[string]bool{}
 	parSite := map[string]int{}
@@ -282,15 +278,6 @@ func resumeGroupeL(lg i18n.Langue, as []vueAlerte, vue string, sites map[string]
 		r += " · " + strings.Join(l, ", ")
 	}
 	return r
-}
-
-func contientTexte(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // decomposerRegle : partie gauche (la valeur suivie) et partie droite (le
@@ -370,13 +357,8 @@ func compatible(serie, alerte labels.Labels) int {
 	return n
 }
 
-// courbeAlerte : valeur suivie sur la durée (90 points environ) et seuil,
+// courbeAlerteL : valeur suivie sur la durée (90 points environ) et seuil,
 // en SVG de la taille donnée.
-func (c *Console) courbeAlerte(ctx context.Context, expr string, alerte labels.Labels, gravite string, t time.Time, duree time.Duration, largeur, hauteur float64) template.HTML {
-	return c.courbeAlerteL(ctx, i18n.FR, expr, alerte, gravite, t, duree, largeur, hauteur)
-}
-
-// courbeAlerteL : courbeAlerte dans une langue (texte pour les lecteurs d'écran).
 func (c *Console) courbeAlerteL(ctx context.Context, l i18n.Langue, expr string, alerte labels.Labels, gravite string, t time.Time, duree time.Duration, largeur, hauteur float64) template.HTML {
 	ts, vs, seuil, aSeuil, ok := c.serieAlerte(ctx, expr, alerte, t, duree, 90)
 	if !ok {
@@ -535,13 +517,8 @@ func (c *Console) serieAlerte(ctx context.Context, expr string, alerte labels.La
 	return cb.T, cb.V, seuil, aSeuil, true
 }
 
-// svgCourbe : courbe de la valeur, seuil en pointillé. Que des nombres et
+// svgCourbeL : courbe de la valeur, seuil en pointillé. Que des nombres et
 // des couleurs fixes dans le SVG.
-func svgCourbe(ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64) template.HTML {
-	return svgCourbeL(i18n.FR, ts, vs, debut, fin, seuil, aSeuil, gravite, l, h)
-}
-
-// svgCourbeL : svgCourbe dans une langue.
 func svgCourbeL(lg i18n.Langue, ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64) template.HTML {
 	return svgCourbeEchelleL(lg, ts, vs, debut, fin, seuil, aSeuil, gravite, l, h, false)
 }

@@ -463,7 +463,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	g.prep = g.sourdine.Preparer(actives) // une fois par tour (SPEC § 141)
 	g.reg = reg
 	g.suivreCourant(t) // avant les sites : la cause est connue
-	g.regrouperSites(g.sitesBas, t)
+	g.regrouperSites(g.sitesBas)
 	g.purgerDebuts(t)
 	enSourd := map[labels.Labels]string{}
 	var messages []*Message
@@ -644,7 +644,7 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 			s.notifiee = true
 		}
 	}
-	m.Dependantes = g.dependantes(m.Actives, actives, t)
+	m.Dependantes = g.dependantes(m.Actives, actives)
 	for _, a := range m.Actives { // cause racine de conteneurs en boucle (SPEC § 220)
 		if rr := g.reg.causeDe(a.Etiquettes); rr != nil {
 			if m.Causes == nil {
@@ -659,7 +659,7 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 
 // dependantes : nombre d'alertes tues parce qu'une machine du message est en
 // panne (le message le dit : « + N alertes d'équipements dépendants »).
-func (g *Aiguilleur) dependantes(dans, actives []alertes.Alerte, t time.Time) int {
+func (g *Aiguilleur) dependantes(dans, actives []alertes.Alerte) int {
 	if g.sourdine == nil {
 		return 0
 	}

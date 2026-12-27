@@ -24706,3 +24706,20 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestMenuEntreesRetirees`, `TestReglagesAcces`, `TestOngletsAlertes`, `TestAdresseInterfaceUnique`,
   `TestAdressesPriveesUneCase`, `TestModulesEquipementsRetires`, `TestSauvegardeUnSeulEndroit`, `TestRenvoisUtiles`,
   `TestCheminsDesPages`. 20 pages vérifiées dans les huit apparences à 390, 768, 1024 et 1400 px.
+
+## 453. Nettoyage du code **[À valider]**
+
+- **Demande** : « Regarde pour nettoyer et optimiser le code sans rien casser ».
+- **Règle suivie** : retirer seulement ce qui est prouvé inutile. Aucun comportement, aucun texte, aucune page ne change.
+- **Retiré** :
+  - code du serveur jamais appelé : 5 fonctions, un champ, 7 fonctions et 2 morceaux de gabarit, un calcul fait deux fois (schéma) ;
+  - 22 fonctions appelées par les tests seulement (textes en français d'office) : rangées dans `francais_test.go`, hors du serveur ;
+  - 8 recherches dans une liste écrites à la main : `slices.Contains` ; 2 fonctions recopiées sous un autre nom ;
+  - 8 paramètres jamais lus ;
+  - 58 règles de style sans élément (anciennes pages).
+- **Gardé exprès** : code Windows et FreeBSD (vu comme inutile depuis Linux), fonctions des tests d'autres paquets, petites copies entre
+  l'agent et le serveur (l'agent n'importe pas le serveur : il reste petit), traductions d'anciens textes d'alertes (historique).
+- **Coût** : rien de mesurable en RAM ni en CPU ; ce gain est au § 451. Le code est plus court d'environ 300 lignes.
+- **Menaces** : aucune surface nouvelle.
+- **Contrôles** : tous les tests ; recherche de code mort (`deadcode`) vide côté tests ; 92 pages comparées élément par élément (place,
+  taille, couleurs) avec l'ancienne et la nouvelle feuille de style, à 390 px de jour et 1400 px de nuit : aucun écart dû au changement.

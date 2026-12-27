@@ -884,14 +884,10 @@ func lireCorrespondances(texte string) (out []Correspondance, errs []error) {
 // idsRequetes : identifiants des requêtes d'un panneau (12 au plus).
 const idsRequetes = "ABCDEFGHIJKL"
 
-// appliquerModele : requête toute faite insérée dans le panneau (première
+// appliquerModeleL : requête toute faite insérée dans le panneau (première
 // ligne vide, sinon ajoutée) ; remplacer = titre, type, unité, couleurs
 // du modèle aussi.
-func appliquerModele(t *Tableau, p Panneau, id string, remplacer bool) (Panneau, error) {
-	return appliquerModeleL(i18n.FR, t, p, id, remplacer)
-}
-
-// appliquerModeleL : le même, textes de la requête toute faite (titre,
+// Textes de la requête toute faite (titre,
 // description, légende, textes des valeurs) dans la langue demandée.
 func appliquerModeleL(l i18n.Langue, t *Tableau, p Panneau, id string, remplacer bool) (Panneau, error) {
 	m, ok := modeleParID(id)

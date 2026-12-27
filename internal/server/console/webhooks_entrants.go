@@ -391,7 +391,7 @@ func (c *Console) postWebhook(q *req) {
 		if m == "*aucune" {
 			m = ""
 		}
-		if !auto && m != "" && !contientTexte(c.nomsDuParc(ctx), m) {
+		if !auto && m != "" && !slices.Contains(c.nomsDuParc(ctx), m) {
 			err = errors.New(q.Tf("machine inconnue : %s", m))
 			break
 		}

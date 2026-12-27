@@ -10,6 +10,7 @@ import (
 	"mirador-stack/internal/agent/config"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -821,7 +822,7 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 	v := q.r.URL.Query()
 	d.Probleme = v.Get("filtre") == "probleme"
 	d.Q = couperUTF8(strings.TrimSpace(v.Get("q")), 100)
-	if s := v.Get("site"); s != "" && contient(d.ChoixSites, s) {
+	if s := v.Get("site"); s != "" && slices.Contains(d.ChoixSites, s) {
 		d.Site = s
 	}
 	qmin := strings.ToLower(d.Q)

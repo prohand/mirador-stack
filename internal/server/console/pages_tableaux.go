@@ -716,7 +716,7 @@ func (c *Console) pageTableau(q *req) {
 	for i := range dt.Liens {
 		dt.Liens[i].Texte = q.V(dt.Liens[i].Texte)
 	}
-	c.courbesDansLaPage(q, t, dt.Rangees, vals, d)
+	c.courbesDansLaPage(q, dt.Rangees, vals, d)
 	c.rendre(q, "tableau", t.Titre, "tableaux", dt)
 }
 
@@ -730,7 +730,7 @@ const (
 	courbeDansLaPageTaille = 64 << 10 // au-delà : demandée à part (page légère)
 )
 
-func (c *Console) courbesDansLaPage(q *req, t *Tableau, rs []vueRangee, vals map[string]string, d time.Duration) {
+func (c *Console) courbesDansLaPage(q *req, rs []vueRangee, vals map[string]string, d time.Duration) {
 	if c.lecteur == nil || estPrecharge(q.r) {
 		return
 	}

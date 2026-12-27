@@ -31,9 +31,6 @@ type Condense struct {
 	Heure string `json:"heure"` // « 08:00 » (fuseau des messages)
 }
 
-// CondenseDefaut : désactivé, 8 h si on l'active.
-func CondenseDefaut() Condense { return Condense{Heure: "08:00"} }
-
 // Valider : heure HH:MM.
 func (c Condense) Valider() error {
 	if _, err := minutes(c.Heure); err != nil {
@@ -92,14 +89,14 @@ func (g *Aiguilleur) condense(ctx context.Context, r *Reglages, t time.Time) (*M
 		return nil, nil // rien à dire : pas de message
 	}
 	return &Message{Le: t, Groupe: "condense-infos", Gravite: alertes.Info, Type: TypeCondense,
-		Systeme: texteCondense(i18n.Lire(r.Langue), infos, loc, r.Lien, t)}, nil
+		Systeme: texteCondense(i18n.Lire(r.Langue), infos, loc, r.Lien)}, nil
 }
 
 // TypeCondense : type du message du condensé (historique des envois).
 const TypeCondense = "condense"
 
 // texteCondense : une ligne par info, en cours d'abord.
-func texteCondense(l i18n.Langue, infos []alertes.Alerte, loc *time.Location, lien string, t time.Time) string {
+func texteCondense(l i18n.Langue, infos []alertes.Alerte, loc *time.Location, lien string) string {
 	var b strings.Builder
 	titre := i18n.T(l, "Condensé des infos : 1 alerte sur 24 h")
 	if len(infos) > 1 {

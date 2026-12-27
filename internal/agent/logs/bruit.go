@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -32,7 +33,7 @@ func nouveauFiltreBruit(expr string) *filtreBruit {
 	f := &filtreBruit{re: regexp.MustCompile(expr)} // validée par la configuration
 	if arbre, err := syntax.Parse(expr, syntax.Perl); err == nil {
 		// Un texte vide correspond à toute ligne : on laisse l'expression.
-		if ts, ok := textesFixes(arbre.Simplify()); ok && len(ts) > 0 && !contientTexte(ts, "") {
+		if ts, ok := textesFixes(arbre.Simplify()); ok && len(ts) > 0 && !slices.Contains(ts, "") {
 			for _, t := range ts {
 				f.textes = append(f.textes, []byte(t))
 			}
@@ -99,10 +100,10 @@ func textesFixes(r *syntax.Regexp) ([]string, bool) {
 		}
 		var out []string
 		for _, c := range dans {
-			if unicode.IsLetter(c) && !(contient(dans, unicode.ToLower(c)) && contient(dans, unicode.ToUpper(c))) {
+			if unicode.IsLetter(c) && !(slices.Contains(dans, unicode.ToLower(c)) && slices.Contains(dans, unicode.ToUpper(c))) {
 				return nil, false
 			}
-			if s := string(unicode.ToLower(c)); !contientTexte(out, s) {
+			if s := string(unicode.ToLower(c)); !slices.Contains(out, s) {
 				out = append(out, s)
 			}
 		}
@@ -137,22 +138,4 @@ func textesFixes(r *syntax.Regexp) ([]string, bool) {
 		return out, true
 	}
 	return nil, false
-}
-
-func contient(rs []rune, c rune) bool {
-	for _, x := range rs {
-		if x == c {
-			return true
-		}
-	}
-	return false
-}
-
-func contientTexte(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

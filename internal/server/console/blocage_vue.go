@@ -90,7 +90,7 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	v.Base, v.ParAgents = c.baseBlocage(q)
 	d.Blocage = v
 	if !r.Actif {
-		v.Etapes = etapesBlocage(q, r, nil)
+		v.Etapes = etapesBlocage(r, nil)
 		return
 	}
 	l, err := c.listeBlocage(ctx, q.t)
@@ -165,11 +165,11 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 		}
 		v.Protegees = append(v.Protegees, protegeeVue{Nom: m.Nom, Adresses: texte})
 	}
-	v.Etapes = etapesBlocage(q, r, v.Lecteurs)
+	v.Etapes = etapesBlocage(r, v.Lecteurs)
 }
 
 // etapesBlocage : mise en place, montrée tant qu'il reste une étape.
-func etapesBlocage(q *req, r ReglageBlocage, lecteurs []lecteurVu) []etapeCert {
+func etapesBlocage(r ReglageBlocage, lecteurs []lecteurVu) []etapeCert {
 	if r.Actif && r.Jeton != "" && len(lecteurs) > 0 {
 		return nil
 	}

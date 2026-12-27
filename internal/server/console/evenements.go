@@ -521,10 +521,7 @@ func jourLisibleL(l i18n.Langue, t, maintenant time.Time) string {
 	return majusculeDebut(s)
 }
 
-// textePanne : « nginx.service est passé en échec », « processus tué faute de mémoire (1) ».
-func textePanne(p flotte.Panne) string { return textePanneEv(p).texte(i18n.FR) }
-
-// textePanneL : textePanne dans une langue.
+// textePanneL : « nginx.service est passé en échec », « processus tué faute de mémoire (1) », dans une langue.
 func textePanneL(l i18n.Langue, p flotte.Panne) string { return textePanneEv(p).texte(l) }
 
 // textePanneEv : modèle du texte d'une panne et ses valeurs.

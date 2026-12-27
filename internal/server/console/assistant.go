@@ -290,7 +290,7 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 			return err
 		}
 		c.oublierComptes()
-		poserCookieLangue(q.w, q.r, l)
+		poserCookieLangue(q.w, l)
 	}
 	// 2. Interface : fuseau, langue des messages, adresse d'ingestion.
 	avant := lireInterface(ctx, c.db)

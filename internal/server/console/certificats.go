@@ -98,12 +98,6 @@ func (c *Console) ecouteCollecteur(ctx context.Context, nom string, t time.Time)
 	return ouverte, finCert
 }
 
-// avancementCertificat : de la configuration à l'écoute ouverte, en
-// français (page de la machine).
-func (c *Console) avancementCertificat(ctx context.Context, nomCollecteur string, s vueSyslog, r reglagesCertificats, t time.Time) avancement {
-	return c.avancementCertificatL(ctx, i18n.FR, nomCollecteur, s, r, t)
-}
-
 // minusculeDebut : « Commande du certificat » → « commande du certificat ».
 // Par caractère, pas par octet : « État » → « état » (SPEC § 181, revue du
 // 10/12 : le premier octet d'un « É » était coupé).
@@ -115,7 +109,8 @@ func minusculeDebut(s string) string {
 	return string(unicode.ToLower(r)) + s[n:]
 }
 
-// avancementCertificatL : comme avancementCertificat, dans la langue l
+// avancementCertificatL : de la configuration à l'écoute ouverte (page de
+// la machine), dans la langue l
 // (SPEC § 159) ; le texte français sert de clé du catalogue.
 func (c *Console) avancementCertificatL(ctx context.Context, l i18n.Langue, nomCollecteur string, s vueSyslog, r reglagesCertificats, t time.Time) avancement {
 	var a avancement
@@ -264,12 +259,7 @@ type ligneDomaine struct {
 	Nom, Sous, Expire, Classe, Erreur, Verifie string
 }
 
-// lignesDomaines : 30 j : attention, 7 j : erreur ; date inconnue : grise.
-func lignesDomaines(ds []domaines.Domaine, t time.Time) []ligneDomaine {
-	return lignesDomainesL(i18n.FR, ds, t)
-}
-
-// lignesDomainesL : comme lignesDomaines, dans la langue l (SPEC § 159).
+// lignesDomainesL : 30 j : attention, 7 j : erreur ; date inconnue : grise.
 func lignesDomainesL(lg i18n.Langue, ds []domaines.Domaine, t time.Time) []ligneDomaine {
 	var out []ligneDomaine
 	for _, d := range ds {

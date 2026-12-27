@@ -81,7 +81,7 @@ func (c *Console) pageConnexionAvec(w http.ResponseWriter, r *http.Request, code
 func (c *Console) pageConnexion(w http.ResponseWriter, r *http.Request) {
 	// Lien « English / Français » du bas de la page (SPEC § 159).
 	if l := r.URL.Query().Get("lang"); i18n.Valide(l) {
-		poserCookieLangue(w, r, l)
+		poserCookieLangue(w, l)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}

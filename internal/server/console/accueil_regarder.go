@@ -88,12 +88,7 @@ type donneesRegarder struct {
 // lignesChaleurApercu : machines de la carte de chaleur réduite.
 const lignesChaleurApercu = 5
 
-// regarderAccueil : liste, bandeau, cases et aperçu, d'après d (déjà rempli).
-func (c *Console) regarderAccueil(ctx context.Context, d *donneesAccueil, majEchec map[string]string, t time.Time) donneesRegarder {
-	return c.regarderAccueilL(ctx, i18n.FR, d, majEchec, t)
-}
-
-// regarderAccueilL : regarderAccueil, textes dans la langue l (SPEC § 159).
+// regarderAccueilL : liste, bandeau, cases et aperçu, d'après d (déjà rempli).
 func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donneesAccueil, majEchec map[string]string, t time.Time) donneesRegarder {
 	// tr : texte fixe ; trf : texte avec des valeurs, « (s) » accordés.
 	tr := func(s string) string { return i18n.T(lg, s) }
@@ -419,13 +414,8 @@ func aRegarderMachines(d *donneesAccueil, majEchec map[string]string) []string {
 // la même que le sommaire de la page machine).
 type raisonMachine struct{ Nom, Raison, Lien string }
 
-// raisonsMachines : machines de aRegarderMachines avec la raison la plus
+// raisonsMachinesL : machines de aRegarderMachines avec la raison la plus
 // grave de chacune (muette, mise à jour en échec, alerte, disque).
-func raisonsMachines(d *donneesAccueil, majEchec map[string]string) []raisonMachine {
-	return raisonsMachinesL(i18n.FR, d, majEchec)
-}
-
-// raisonsMachinesL : raisonsMachines, raisons dans la langue l.
 func raisonsMachinesL(lg i18n.Langue, d *donneesAccueil, majEchec map[string]string) []raisonMachine {
 	trf := func(format string, v ...any) string { return accorderTexteL(lg, i18n.Tf(lg, format, v...)) }
 	parNom := map[string]ligneParc{}

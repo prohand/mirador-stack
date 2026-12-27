@@ -65,7 +65,8 @@ func fluxLog(champs map[string]string) string {
 	return "stderr"
 }
 
-// rangNiveau : 2 erreur, 1 avertissement, 0 autre (le plus grave d'un groupe).
+// rangNiveau : 2 erreur, 1 avertissement, 0 autre (le plus grave
+// d'un groupe, et place dans un compte de l'histogramme).
 func rangNiveau(niveau string) int {
 	switch classeNiveau(niveau) {
 	case "err":
@@ -130,14 +131,9 @@ func groupesBruts(ls []stockage.Ligne) []*motifs.Groupe {
 	return r.Groupes()
 }
 
-// regrouper : messages semblables comptés ensemble ; tri : « frequents »,
+// regrouperL : messages semblables comptés ensemble ; tri : « frequents »,
 // « rares », « erreurs » ou « nouveaux ». debut, fin : période (ms) pour la
 // petite courbe ; reg : registre (nil : pas de « vu la 1re fois »).
-func regrouper(ls []stockage.Ligne, tri string, debut, fin int64, reg *motifs.Registre, t time.Time) []groupeLogs {
-	return regrouperL(i18n.FR, ls, tri, debut, fin, reg, t)
-}
-
-// regrouperL : regrouper, textes (« vu la 1re fois », courbe) dans une langue.
 func regrouperL(lg i18n.Langue, ls []stockage.Ligne, tri string, debut, fin int64, reg *motifs.Registre, t time.Time) []groupeLogs {
 	var out []groupeLogs
 	loc := fuseau.Load()
@@ -294,10 +290,6 @@ const (
 	histoBarres  = 60
 )
 
-func calculerHistogramme(ls []stockage.Ligne, debut, fin int64, loc *time.Location) histogramme {
-	return calculerHistogrammeL(i18n.FR, ls, debut, fin, loc)
-}
-
 // calculerHistogrammeL : calculerHistogramme, textes du survol dans une langue.
 func calculerHistogrammeL(lg i18n.Langue, ls []stockage.Ligne, debut, fin int64, loc *time.Location) histogramme {
 	if fin <= debut {
@@ -310,21 +302,9 @@ func calculerHistogrammeL(lg i18n.Langue, ls []stockage.Ligne, debut, fin int64,
 		if i < 0 || i >= histoBarres {
 			continue
 		}
-		compte[i][rangGravite(l.Champs["level"])]++
+		compte[i][rangNiveau(l.Champs["level"])]++
 	}
 	return dessinerHistogramme(lg, compte, debut, fin, loc)
-}
-
-// rangGravite : place d'un niveau dans un compte (0 : autres, 1 :
-// avertissements, 2 : erreurs).
-func rangGravite(niveau string) int {
-	switch classeNiveau(niveau) {
-	case "err":
-		return 2
-	case "warn":
-		return 1
-	}
-	return 0
 }
 
 // dessinerHistogramme : barres et graduations d'un compte par tranche.

@@ -241,12 +241,7 @@ func prochaineTache(r taches.Releve, periode time.Duration) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// prochaineTexte : « dans 9 h », « prévue il y a 2 h » ("" : inconnue).
-func prochaineTexte(p, maintenant time.Time) string {
-	return prochaineTexteL(i18n.FR, p, maintenant)
-}
-
-// prochaineTexteL : prochaineTexte dans une langue (« in 9 h »).
+// prochaineTexteL : « dans 9 h », « prévue il y a 2 h » ("" : inconnue).
 func prochaineTexteL(l i18n.Langue, p, maintenant time.Time) string {
 	switch {
 	case p.IsZero():
@@ -346,14 +341,9 @@ var textesSources = map[string]string{"systemd": "Timer systemd", "docker": "Con
 	"pbs": "Proxmox Backup Server", taches.SourcePing: "Signal (curl)", taches.SourceWindows: "Journal Windows",
 	taches.SourceVeeam: "Veeam Backup & Replication", taches.SourceCommvault: "Commvault"}
 
-// descriptionTache : ce que fait une tâche, en clair, d'après sa source et son
+// descriptionTacheL : ce que fait une tâche, en clair, d'après sa source et son
 // nom (tâches Proxmox : « type [identifiant] », lues dans le journal des
 // tâches du nœud, SPEC § 80).
-func descriptionTache(source, nom string) string {
-	return descriptionTacheL(i18n.FR, source, nom)
-}
-
-// descriptionTacheL : descriptionTache dans une langue.
 func descriptionTacheL(l i18n.Langue, source, nom string) string {
 	typ, id, _ := strings.Cut(nom, " ")
 	switch source {

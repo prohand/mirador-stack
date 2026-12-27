@@ -71,13 +71,13 @@ func (c *Console) postLangue(q *req) {
 		return
 	}
 	c.oublierComptes()
-	poserCookieLangue(q.w, q.r, v)
+	poserCookieLangue(q.w, v)
 	http.Redirect(q.w, q.r, retourLocal(q.r.PostFormValue("retour")), http.StatusSeeOther)
 }
 
 // poserCookieLangue : garde la langue pour la page de connexion (1 an) ;
 // « » l'efface.
-func poserCookieLangue(w http.ResponseWriter, r *http.Request, v string) {
+func poserCookieLangue(w http.ResponseWriter, v string) {
 	ck := &http.Cookie{Name: cookieLangue, Value: v, Path: "/", MaxAge: 365 * 24 * 3600,
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode} // comme le cookie de session
 	if v == "" {

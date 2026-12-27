@@ -31,14 +31,14 @@ const (
 )
 
 type evenement struct {
-	genre                            int
-	qid                              string
-	msgid, de, vers, alias           string
-	ip, compte                       string
-	taille                           int64
-	nbDest                           int
-	statut, relais, reponse, message string
-	delai                            float64
+	genre                   int
+	qid                     string
+	msgid, de, vers, alias  string
+	ip, compte              string
+	taille                  int64
+	nbDest                  int
+	statut, relais, reponse string
+	delai                   float64
 }
 
 var (

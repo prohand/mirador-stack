@@ -518,10 +518,3 @@ func premier(l ...string) string {
 	}
 	return ""
 }
-
-func texteSi(c bool, s string) string {
-	if c {
-		return s
-	}
-	return ""
-}

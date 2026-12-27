@@ -1505,22 +1505,6 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 			}
 		}
 	}
-	basSauv := q.T("VM et LXC couvertes")
-	if len(sansSauv) > 0 {
-		basSauv = sansSauv[0]
-		if len(sansSauv) > 1 {
-			basSauv += " " + q.Tf("et %d autres", len(sansSauv)-1)
-		}
-	}
-	if nonSuivies > 0 {
-		// ESXi, Hyper-V : la plateforme ne dit rien des sauvegardes.
-		ns := accorderTexteL(q.l, q.Tf("%d VM non suivie(s)", nonSuivies))
-		if len(sansSauv) == 0 {
-			basSauv = ns
-		} else {
-			basSauv += " · " + ns
-		}
-	}
 	// Chiffres adaptés à ce qui existe (SPEC § 214.8) : une case n'est
 	// montrée que si le parc a de quoi la remplir.
 	basHotes := basPlateformes(plats, parPlat)

@@ -1209,7 +1209,7 @@ func (c *Console) arbresPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 			}
 			d.Liens = append(d.Liens, ld)
 		}
-		bas = max(bas, c.placerPhys(q, e, d, p, r, x, haut, lr, etats))
+		bas = max(bas, c.placerPhys(q, e, d, r, x, haut, lr, etats))
 		x += lr
 	}
 	return bas
@@ -1310,7 +1310,7 @@ func (p *physique) groupes(site string) []groupePhys {
 
 // placerPhys : un appareil d'infrastructure dans sa colonne (x, l), ses
 // feuilles dessous, puis ses enfants d'infrastructure ; renvoie le bas.
-func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique, a *appareilPhys, x, y, l float64, etats etatsAlertes) float64 {
+func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, a *appareilPhys, x, y, l float64, etats etatsAlertes) float64 {
 	nx := x + (l-largeurInfra)/2
 	sous := c.sousPhys(q, a)
 	classe := ""
@@ -1478,7 +1478,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 			}
 			d.Textes = append(d.Textes, texteDessin{X: xs[i] + 5, Y: yEnf - 4, Texte: etiq, Classe: cl})
 		}
-		bas = max(bas, c.placerPhys(q, e, d, p, en, cx, yEnf+6, le, etats))
+		bas = max(bas, c.placerPhys(q, e, d, en, cx, yEnf+6, le, etats))
 		cx += le
 	}
 	return bas

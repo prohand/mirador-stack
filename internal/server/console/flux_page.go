@@ -637,12 +637,7 @@ func sparkFlux(vals []int) string {
 	return strings.TrimSpace(b.String())
 }
 
-// barresFlux : frise (600 × 70), axe (début, milieu, fin) et texte du pic.
-func barresFlux(b fluxbloques.Bilan) ([]barreFlux, [3]string, string) {
-	return barresFluxL(i18n.FR, b)
-}
-
-// barresFluxL : barresFlux, textes du survol et du pic dans une langue.
+// barresFluxL : frise (600 × 70), axe (début, milieu, fin) et texte du pic.
 func barresFluxL(lg i18n.Langue, b fluxbloques.Bilan) ([]barreFlux, [3]string, string) {
 	var axe [3]string
 	if len(b.Barres) == 0 {
@@ -1038,12 +1033,7 @@ type bulleFlux struct {
 	Texte, Titre string
 }
 
-// bullesFlux : les 5 pays les plus actifs (rayon selon la racine du nombre).
-func bullesFlux(pays []fluxbloques.Compte) []bulleFlux {
-	return bullesFluxL(i18n.FR, pays)
-}
-
-// bullesFluxL : bullesFlux, texte du survol dans une langue.
+// bullesFluxL : les 5 pays les plus actifs (rayon selon la racine du nombre).
 func bullesFluxL(l i18n.Langue, pays []fluxbloques.Compte) []bulleFlux {
 	var out []bulleFlux
 	plusGros := 0

@@ -5136,6 +5136,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Une sauvegarde est montrée et comptée seulement dans Sauvegardes ; Règles › Modifications ouvre l'audit filtré ; chemins cités par les alertes corrigés.
 - **Mesures** : rien ne change (ni relevé ni calcul nouveau). **À mettre à jour** : le serveur seulement.
 
+## Nettoyage du code (SPEC § 453) **[À valider]**
+
+- Code, styles et paramètres jamais utilisés retirés, copies identiques réunies. Aucun changement visible.
+- **Mesures** : rien de mesurable. **À mettre à jour** : le serveur seulement (l'agent marche pareil).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
