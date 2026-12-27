@@ -195,7 +195,22 @@ func (c *Console) etatsAlertes() etatsAlertes {
 	if c.opt.Alertes == nil {
 		return e
 	}
-	return etatsDe(c.opt.Alertes.EnCours())
+	liste := c.opt.Alertes.EnCours()
+	if len(liste) == 0 {
+		return e
+	}
+	return etatsDe(sansPrises(liste, c.prisesEnCharge(context.Background())))
+}
+
+// sansPrises : alertes qui colorent encore leur machine (voir sansCouleur).
+func sansPrises(liste []alertes.Alerte, prises map[int64]infoPrise) []alertes.Alerte {
+	out := make([]alertes.Alerte, 0, len(liste))
+	for _, a := range liste {
+		if _, prise := prises[a.ID]; !prise || !sansCouleur(a.Gravite) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // etatsDe : états du schéma d'après les alertes en cours (à part pour être

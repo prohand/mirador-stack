@@ -75,6 +75,7 @@ const pucesMax = 4
 // puceEquipement : un équipement dans la tuile de son collecteur.
 type puceEquipement struct {
 	Nom, Point string
+	Prises     int // alertes prises en charge (infobulle de l'aperçu)
 }
 
 // pointMachine : couleur du point d'une machine.

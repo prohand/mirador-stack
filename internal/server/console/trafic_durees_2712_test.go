@@ -45,7 +45,7 @@ func TestCourbeCalme(t *testing.T) {
 	serie := func(le string, v ...float64) alertes.Courbe {
 		return alertes.Courbe{Etiquettes: labels.FromStrings("le", le), T: []int64{1000, 2000, 3000}, V: v}
 	}
-	j := jsonLatenceTW(&req{}, []int64{1000, 2000, 3000, 4000}, latenceTW([]alertes.Courbe{serie("2.5", 1, 0, 0), serie("+Inf", 1, 0, 1)}))
+	j := jsonLatenceTW(&req{}, []int64{1000, 2000, 3000, 4000}, latenceTW([]alertes.Courbe{serie("2.5", 1, 0, 0), serie("+Inf", 1, 0, 1)}), nil)
 	if !slices.Equal(j.Calme, []int{1}) || len(j.Series) != 2 || j.Series[1].V[1] != nil || j.Series[1].V[3] != nil {
 		b, _ := json.Marshal(j)
 		t.Errorf("%s", b)

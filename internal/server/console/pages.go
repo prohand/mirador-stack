@@ -192,6 +192,11 @@ func separerPrises(rs []resumeAlerte) (aTraiter, prises []resumeAlerte) {
 	return aTraiter, prises
 }
 
+// sansCouleur : une alerte prise en charge ne colore plus sa machine, sauf
+// une critique (SPEC § 459). La même règle partout : vue d'ensemble, page
+// Machines, ruche, écran mural et schéma réseau.
+func sansCouleur(gravite string) bool { return gravite != alertes.Critique }
+
 // infoPrise : prise en charge d'une alerte en cours.
 type infoPrise struct {
 	Par        string
@@ -299,7 +304,7 @@ func (c *Console) donneesAccueil(q *req) donneesAccueil {
 		}
 	}
 	d.Alertes, d.Attente = separerAttente(c.alertesEnCours(""))
-	toutes := d.Alertes // la couleur d'une machine compte aussi ses alertes prises en charge
+	toutes := d.Alertes // avec celles prises en charge : une critique garde la couleur (SPEC § 459)
 	d.Alertes, d.Prises = separerPrises(d.Alertes)
 	d.Alertes, d.Masquees = separerMasquees(d.Alertes)
 	for _, a := range d.Alertes {
@@ -2152,7 +2157,8 @@ type ligneParc struct {
 	PleinDans                     string // « plein dans 12 j » : disque le plus pressé (SPEC § 31)
 	PleinOu                       string // lequel : « /var », « Volume 1 (RAID) » (SPEC § 458)
 	PleinUrgent                   bool   // moins de 7 jours
-	Alertes                       int    // alertes actives hors sourdine
+	Alertes                       int    // alertes actives hors sourdine, sans les Prises
+	Prises                        int    // prises en charge, sans les critiques (voir sansCouleur)
 	ClasseAlertes                 string // gravité la plus forte
 	Nouveautes                    int    // éléments détectés « à valider »
 	Muette                        bool
@@ -2232,9 +2238,13 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 		return nil
 	}
 	pire := map[string]string{}
-	nombre := map[string]int{}
+	nombre, prises := map[string]int{}, map[string]int{}
 	for _, a := range actives {
 		if a.Etat != "active" || a.Sourdine != "" {
+			continue
+		}
+		if a.Acquittee && sansCouleur(a.Gravite) {
+			prises[a.Machine]++
 			continue
 		}
 		nombre[a.Machine]++
@@ -2286,7 +2296,7 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 		if d, ok := plein[m.Nom]; ok {
 			l.PleinDans, l.PleinOu, l.PleinUrgent = pleinDans(d.jours), d.ou, d.jours < 7
 		}
-		l.Alertes, l.Nouveautes = nombre[m.Nom], nouveautes[m.Nom]
+		l.Alertes, l.Prises, l.Nouveautes = nombre[m.Nom], prises[m.Nom], nouveautes[m.Nom]
 		l.Paquets, l.PaquetsSecurite = -1, 0
 		if v, ok := paquets[m.Nom]; ok {
 			l.Paquets, l.PaquetsSecurite = int(v), int(securite[m.Nom])

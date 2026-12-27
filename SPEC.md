@@ -24820,3 +24820,33 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : une lecture de plus toutes les 10 minutes, quatre de plus s'il y a un datastore sur S3.
 - **Menaces** : au pire, un agent qui ment cache la prévision de ses propres disques ; il pouvait déjà envoyer de fausses mesures.
 - **Tests** : `TestPrevisionSansCacheS3`, `TestPaquetsDisquesNomAvecPoint`. **À mettre à jour** : le serveur seulement.
+
+## 459. Une alerte prise en charge ne colore plus la machine (retour du 27/12) **[Validé le 27/12]**
+
+- **Retour** : 19 alertes prises en charge, et presque toutes les machines restent orange dans « Le parc d'un coup d'œil ».
+- **Cause** : choix du 15/11 (§ 30), la couleur d'une machine comptait toujours ses alertes prises en charge. Le § 449 n'avait corrigé que
+  le bandeau du haut.
+- **Fait**, une seule règle pour la vue d'ensemble, la page Machines, la ruche, l'écran mural et le schéma réseau :
+  - alertes toutes prises en charge : machine en vert, « En ligne », absente du filtre « Problèmes » ;
+  - rien n'est caché : pastille grise « 2 prises en charge » sur la page Machines, nombre au survol dans la vue d'ensemble, bloc « Prises en
+    charge » inchangé.
+- **Gardé** : une alerte **critique** prise en charge laisse la machine en rouge (§ 449). Muette, mise à jour en échec, disque bientôt plein :
+  la couleur reste. Fin de la prise en charge ou « Reprendre » : la couleur revient.
+- **Coût** : une requête de plus sur le schéma réseau, seulement s'il y a des alertes ; rien ailleurs. **Menaces** : seul un administrateur
+  prend en charge une alerte, et c'est noté au journal d'audit (§ 30) ; 24 h au plus depuis l'interface, ou jusqu'à la fin de l'alerte.
+- **Tests** : `TestCouleurSansPrises`, `TestSchemaSansPrises`, `TestBandeauToutAcquitte`. **À mettre à jour** : le serveur seulement.
+
+## 460. Trafic web : « aucune requête » était faux pour un journal sans durée (retour du 27/12) **[Validé le 27/12]**
+
+- **Retour** (capture) : la courbe « Temps de réponse » dit « aucune requête », alors que celle du dessus en montre 5 par minute.
+- **Cause** : la zone grise du § 456 ne regardait que les requêtes dont la durée est connue. Un journal sans durée (format « combined » de
+  nginx et Apache) compte ses requêtes, mais ne donne pas leur durée.
+- **Fait** :
+  - zone grise : « requêtes sans durée » s'il y en a eu, « aucune requête » seulement si c'est vrai ;
+  - à côté de l'heure : « durée connue : 0,7 sur 6,7 req/min » ;
+  - sous la courbe, si moins de 95 % des requêtes ont une durée : la part connue, les machines concernées et un lien vers les sources, où
+    le format à coller est donné.
+- **Corrigé au passage** : sur 24 h et 7 jours, le nombre de requêtes par minute à côté de l'heure était 600 ou 3 600 fois trop grand. La
+  courbe elle-même était juste.
+- **Coût** : une lecture de plus, seulement quand on zoome sur cette courbe. **Menaces** : aucune donnée nouvelle.
+- **Tests** : `TestCourbeSansDuree`, `TestPhraseSansDuree`, `TestNombreLonguePeriode`. **À mettre à jour** : le serveur seulement.

@@ -161,6 +161,7 @@ type donneesTW struct {
 	Kpis                []kpiTW
 	CourbeRequetes      *courbeTW
 	CourbeTemps         *courbeTW
+	SansDurees          string // part des requêtes sans durée, et leurs machines (SPEC § 460)
 	Sites               []ligneSiteTW
 	SitesCaches         int
 	Sources             []machineTW
@@ -338,6 +339,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	grille := grilleTW(debut, fin, p.Pas)
 	piles := empilerTW(m.req, grille)
 	d.CourbeRequetes, d.CourbeTemps = courbesTW(q, p, v, grille, m.req, latenceTW(m.seauxCourbe))
+	d.SansDurees = sansDureesTW(q, lignes, m.seaux)
 
 	// Cartes chiffrées.
 	var tot, c4, c5, nHTTP, env, rec float64
@@ -577,7 +579,9 @@ func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeT
 	seaux := lire(exprTWSeauxParPas)
 	m.err = nil // sans durées (ou trop de séries) : la page reste, sans p95
 	m.seaux = total(seaux)
-	m.seauxCourbe = parT(seaux, "le", 1)
+	// Par seconde, comme rate() sur les courtes périodes : latenceTW en tire
+	// des requêtes par minute (SPEC § 460).
+	m.seauxCourbe = parT(seaux, "le", 1/p.Pas.Seconds())
 	m.octets = total(lire(exprTWOctetsParPas))
 	m.err = nil
 }
@@ -632,7 +636,7 @@ func quantilePlusTW(q float64, seaux map[float64]float64) (v float64, plus bool)
 }
 
 // pointLatenceTW : médiane et p95 à un instant. calme : les durées sont bien
-// relevées, mais aucune requête n'est arrivée (SPEC § 445).
+// relevées, mais aucune n'est arrivée à cet instant (SPEC § 445).
 type pointLatenceTW struct {
 	t     int64
 	v     [2]float64 // médiane, p95

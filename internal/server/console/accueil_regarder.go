@@ -291,7 +291,7 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 			}
 		}
 		var morceaux []string
-		// Machines encore orange plus bas : dire pourquoi (SPEC § 449).
+		// Alertes prises en charge : dites ici, sans couleur (SPEC § 449).
 		titre, pris := tr("Tout va bien"), 0
 		for _, a := range d.Prises {
 			if a.Etat == "active" && a.Sourdine == "" {
@@ -318,7 +318,7 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 	// Aperçu par site.
 	parSite := map[string][]puceEquipement{}
 	for _, l := range d.Parc {
-		p := puceEquipement{Nom: l.Nom, Point: "ok"}
+		p := puceEquipement{Nom: l.Nom, Point: "ok", Prises: l.Prises}
 		switch {
 		case l.Muette || l.ClasseEtat == "erreur" || majEchec[l.Nom] != "":
 			p.Point = "erreur"
@@ -396,12 +396,12 @@ func resumeAvertissementsL(l i18n.Langue, as []resumeAlerte) string {
 }
 
 // aRegarderMachines : machines dont la pastille de l'aperçu est orange ou
-// rouge (même règle que l'aperçu plus bas), par nom. Sauf celles dont toutes
-// les alertes sont acquittées, sans alerte critique (SPEC § 449).
+// rouge (même règle que l'aperçu plus bas), par nom. Une alerte prise en
+// charge ne compte pas, sauf une critique (SPEC § 459).
 func aRegarderMachines(d *donneesAccueil, majEchec map[string]string) []string {
 	var out []string
 	for _, l := range d.Parc {
-		if l.Muette || l.ClasseEtat == "erreur" || l.ClasseEtat == "attention" && !toutPris(d, l) || l.PleinDans != "" || majEchec[l.Nom] != "" {
+		if l.Muette || l.ClasseEtat == "erreur" || l.ClasseEtat == "attention" || l.PleinDans != "" || majEchec[l.Nom] != "" {
 			out = append(out, l.Nom)
 		}
 	}
@@ -431,9 +431,10 @@ func raisonsMachinesL(lg i18n.Langue, d *donneesAccueil, majEchec map[string]str
 			x.Raison = i18n.T(lg, "plus de données depuis plus de 5 min")
 		case majEchec[nom] != "":
 			x.Raison, x.Lien = i18n.T(lg, "mise à jour de l'agent en échec"), page+"#maj"
-		case l.ClasseEtat == "erreur" || l.ClasseEtat == "attention" && !toutPris(d, l):
-			// Celles qui restent à traiter d'abord ; sinon, les acquittées.
-			n := nbPrises(d, nom)
+		case l.ClasseEtat == "erreur" || l.ClasseEtat == "attention":
+			// Celles qui restent à traiter d'abord ; sinon, les critiques
+			// prises en charge.
+			n := critiquesPrises(d, nom)
 			x.Raison, x.Lien = trf("%d alerte(s) en cours", max(l.Alertes-n, 1)), page+"#activite"
 			if n > 0 && l.Alertes <= n {
 				x.Raison = trf("%d alerte(s) prise(s) en charge", n)
@@ -446,21 +447,16 @@ func raisonsMachinesL(lg i18n.Langue, d *donneesAccueil, majEchec map[string]str
 	return out
 }
 
-// nbPrises : alertes prises en charge (acquittées) d'une machine. Celles en
-// sourdine à part : la ligne du parc ne les compte pas non plus.
-func nbPrises(d *donneesAccueil, machine string) int {
+// critiquesPrises : alertes critiques prises en charge d'une machine, encore
+// comptées par la ligne du parc. Celles en sourdine n'y sont pas non plus.
+func critiquesPrises(d *donneesAccueil, machine string) int {
 	n := 0
 	for _, a := range d.Prises {
-		if a.Machine == machine && a.Etat == "active" && a.Sourdine == "" {
+		if a.Machine == machine && a.Etat == "active" && a.Sourdine == "" && !sansCouleur(a.Gravite) {
 			n++
 		}
 	}
 	return n
-}
-
-// toutPris : toutes les alertes de la machine sont acquittées.
-func toutPris(d *donneesAccueil, l ligneParc) bool {
-	return l.Alertes > 0 && nbPrises(d, l.Nom) >= l.Alertes
 }
 
 // modeOmbreL : précision ajoutée au bandeau quand rien n'est envoyé, dans
