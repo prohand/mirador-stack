@@ -24407,7 +24407,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   site ; il lui faut une mesure d'onduleur à son nom. Aucune alerte n'est supprimée, elle est regroupée.
 - **Tests** : `courant_test.go` (coupure complète, voisins, redémarrage), `onduleur_test.go`, `coupures_test.go`, `reglages_vue_test.go`.
 
-## 437. Onduleurs avec carte réseau, relevés en SNMP (demande du 27/12) **[À valider]**
+## 437. Onduleurs avec carte réseau, relevés en SNMP (demande du 27/12) **[Validé le 27/12]**
 
 - **Demande** : idée 1. Jusqu'ici, seul un onduleur branché en USB sur un NAS Synology était suivi.
 - **Fait** : préréglage « onduleur » du collecteur. Secteur ou batterie, charge et autonomie de la batterie, température, charge, watts,
@@ -24423,7 +24423,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   sur le LAN, v3 conseillé.
 - **Tests** : `onduleur_test.go` (snmp, server, console), `collecteurs_test.go`.
 
-## 438. Page Bases de données : l'essentiel en haut (demande du 27/12) **[À valider]**
+## 438. Page Bases de données : l'essentiel en haut (demande du 27/12) **[Validé le 27/12]**
 
 - **Fait** :
   - quatre chiffres en haut (suivies, taille, exports, pas encore suivies) puis « À faire » : chaque manque dit une seule fois, avec les
@@ -24436,7 +24436,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : aucune donnée nouvelle ; droits de la page inchangés.
 - **Tests** : `bases_docker_test.go` et les autres tests de la page.
 
-## 439. Sécurité des pages avant connexion (demande du 27/12) **[À valider]**
+## 439. Sécurité des pages avant connexion (demande du 27/12) **[Validé le 27/12]**
 
 - **Résultat** : aucun moyen d'entrer sans compte, aucune fuite trouvée. Quatre façons de gêner le service, toutes corrigées :
   1. *Moyen, mémoire* : la page de connexion recopiait en entier le nom tapé et gardait jusqu'à 60 s des formulaires de 1 Mo. Mesuré
@@ -24456,7 +24456,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : quelques compteurs en mémoire, bornés.
 - **Tests** : `revue_2712_test.go`, `auth_test.go`, `secours_passkey_test.go`.
 
-## 440. Trafic web : comparer et dire quoi regarder (demande du 27/12) **[À valider]**
+## 440. Trafic web : comparer et dire quoi regarder (demande du 27/12) **[Validé le 27/12]**
 
 - **Fait** :
   - « À regarder » : site qui ne reçoit plus rien, plus de 5 % d'erreurs 5xx, trois fois plus ou moins de requêtes, réponses lentes, avec
@@ -24474,14 +24474,14 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : aucune donnée nouvelle ; noms de sites échappés.
 - **Tests** : `trafic_web_veille_test.go`, `trafic_web_mesure_test.go`.
 
-## 441. Clé publique du projet dans le README (demande du 27/12) **[À valider]**
+## 441. Clé publique du projet dans le README (demande du 27/12) **[Validé le 27/12]**
 
 - **Fait** : clé et empreinte dans `README.md`, `README.fr.md` et `docs/distribution.md` (FR et EN), où il était écrit « à publier ».
 - **Vérifié** : clé identique dans les versions 0.30.0 et 0.40.0 ; signature de l'agent 0.40.0 juste avec elle.
 - **Limite** : le README et la clé sont au même endroit. Un dépôt piraté changerait les deux : comparer aussi avec l'interface d'un
   serveur déjà installé.
 
-## 442. Trafic web : courbes interactives (demande du 27/12) **[À valider]**
+## 442. Trafic web : courbes interactives (demande du 27/12) **[Validé le 27/12]**
 
 - **Demande** : « Pour trafic web il faudrait que le graphique soit interactif ».
 - **Fait** : les deux courbes utilisent le même moteur que les tableaux et les sondes (`graphes.js`) :
@@ -24502,7 +24502,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   pas de la période et ne dépasse pas 170 points.
 - **Tests** : `trafic_web_courbes_test.go` ; essai dans un vrai navigateur (curseur, zoom, codes masqués, clavier, lien, téléphone).
 
-## 443. Bases de données : courbes interactives (demande du 27/12) **[À valider]**
+## 443. Bases de données : courbes interactives (demande du 27/12) **[Validé le 27/12]**
 
 - **Demande** : « Fais pareil pour les bases de données ».
 - **Fait** : la petite courbe dessinée par le serveur (§ 438) devient une vraie courbe, avec le même moteur que § 442 :
@@ -24520,7 +24520,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   et exporteur sont échappés ; période et nombre de points bornés.
 - **Tests** : `bases_courbes_test.go`, sur de vraies pages d'exporteurs ; essai dans un vrai navigateur.
 
-## 444. Fausse alerte « Fichier sensible exposé » avec Pangolin (retour du 27/12) **[À valider]**
+## 444. Fausse alerte « Fichier sensible exposé » avec Pangolin (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : alerte pour `/.env.production`, alors que l'adresse montre la page de connexion de Pangolin.
 - **Cause** : Pangolin répond « 200 » à cette adresse, avec sa page de connexion. L'agent la reconnaissait seulement si une autre réponse

@@ -5087,7 +5087,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - NAS éteint, batterie vide : pas de faux « courant revenu ».
 - **Mesures** : 24 µs toutes les 5 s pour 300 alertes. **À mettre à jour** : le serveur seulement.
 
-## Onduleurs réseau, bases, trafic web, sécurité avant connexion (SPEC § 437 à 444) **[À valider]**
+## Onduleurs réseau, bases, trafic web, sécurité avant connexion (SPEC § 437 à 444) **[Validé le 27/12]**
 
 - **Onduleurs** : carte réseau relevée en SNMP par le collecteur, sept alertes, consommation, coupure de courant.
 - **Bases de données** : chiffres et « À faire » en haut, courbes interactives (§ 443), cartes orange seulement pour un vrai problème.
