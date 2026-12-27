@@ -4,7 +4,6 @@ package console
 
 import (
 	"cmp"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -985,20 +984,13 @@ func (c *Console) seuilModele(ctx context.Context, s *SeuilModele, instance stri
 	return nil
 }
 
-// ecrireCourbe : JSON d'une courbe (gzip si accepté : des nombres en JSON,
-// gzip les divise par ~5 pour un téléphone ou une liaison lente).
+// ecrireCourbe : JSON d'une courbe. Compressé par avecCompression, comme les
+// pages : ses compresseurs sont réutilisés. Avant, un compresseur neuf
+// (~1 Mio) était créé pour chaque courbe demandée (SPEC § 451).
 func ecrireCourbe(q *req, donnees jsonCourbe) {
 	w := q.w
 	donnees.Erreur = q.T(donnees.Erreur) // message dans la langue de l'interface (SPEC § 159)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	if strings.Contains(q.r.Header.Get("Accept-Encoding"), "gzip") {
-		w.Header().Set("Content-Encoding", "gzip")
-		w.Header().Set("Vary", "Accept-Encoding")
-		zw, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
-		defer zw.Close()
-		_ = json.NewEncoder(zw).Encode(donnees)
-		return
-	}
 	_ = json.NewEncoder(w).Encode(donnees)
 }
 
@@ -1078,11 +1070,12 @@ func (c *Console) courbe(ctx context.Context, rs []Requete, unite string, vals m
 				break
 			}
 			s := jsonSerie{Nom: legende(rq.Legende, cb.Etiquettes.Get, nomSerie(cb.Etiquettes)), V: make([]*float64, n)}
+			valeurs := make([]float64, n) // une réservation par série, pas une par point (SPEC § 451)
 			for i, ts := range cb.T {
 				k := int((ts/1000 - out.X[0]) / int64(pas/time.Second))
 				if k >= 0 && k < n && !math.IsNaN(cb.V[i]) && !math.IsInf(cb.V[i], 0) {
-					v := cb.V[i]
-					s.V[k] = &v
+					valeurs[k] = cb.V[i]
+					s.V[k] = &valeurs[k]
 				}
 			}
 			out.Series = append(out.Series, s)

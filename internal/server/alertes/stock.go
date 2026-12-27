@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/prometheus/prometheus/model/labels"
@@ -62,7 +64,7 @@ func ListerRegles(ctx context.Context, db *sql.DB) ([]Regle, error) {
 		if err := rows.Scan(&nom, &def); err != nil {
 			return nil, err
 		}
-		r, err := lireDefinition(def)
+		r, err := definitionGardee(def)
 		if err != nil {
 			return nil, fmt.Errorf("règle %s abîmée en base : %w", nom, err)
 		}
@@ -78,6 +80,42 @@ func ListerRegles(ctx context.Context, db *sql.DB) ([]Regle, error) {
 		return out[i].Nom < out[j].Nom
 	})
 	return out, nil
+}
+
+// definitions : règles déjà décodées, par texte de définition (SPEC § 451).
+// Les pages d'alertes relisent la liste plusieurs fois par affichage ;
+// décoder les ~180 textes JSON coûtait l'essentiel. La clé est le texte
+// lui-même : une règle modifiée a un autre texte, rien ne peut être périmé.
+var definitions = struct {
+	sync.Mutex
+	par map[string]Regle
+}{par: map[string]Regle{}}
+
+// definitionsMax : au-delà, on repart de zéro (anciennes versions des règles
+// modifiées). ~1 Kio par règle : 1 Mio au plus en pratique.
+const definitionsMax = 1024
+
+// definitionGardee : comme lireDefinition, sans décoder deux fois le même
+// texte. La copie rendue est à l'appelant : ses étiquettes ne sont pas
+// partagées.
+func definitionGardee(def string) (Regle, error) {
+	definitions.Lock()
+	r, ok := definitions.par[def]
+	definitions.Unlock()
+	if !ok {
+		var err error
+		if r, err = lireDefinition(def); err != nil {
+			return r, err
+		}
+		definitions.Lock()
+		if len(definitions.par) >= definitionsMax {
+			clear(definitions.par)
+		}
+		definitions.par[def] = r
+		definitions.Unlock()
+	}
+	r.Etiquettes = maps.Clone(r.Etiquettes)
+	return r, nil
 }
 
 func lireDefinition(def string) (Regle, error) {

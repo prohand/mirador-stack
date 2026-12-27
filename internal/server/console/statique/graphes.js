@@ -235,12 +235,16 @@ var mettre = function (t) {
 
   // Âge des données (SPEC § 31) : pastille dans le titre de la carte,
   // verte « il y a 25 s », orange au-delà de 5 minutes.
+  function ageNormal(el) { // un point par heure : 40 min, c'est normal
+    var fixe = parseInt(el.getAttribute("data-rythme") || "0", 10);
+    return Math.max(300, fixe ? 2 * fixe : 2 * pasDe(el) + rythmeDe(el));
+  }
   function majAge(el) {
     var carte = cadreDe(el), titre = carte && carte.querySelector("h2, h3");
     if (!titre) { return; }
     var p = titre.querySelector(".age-donnees");
     if (!el.derniere) { if (p) { p.remove(); } return; }
-    var age = Date.now() / 1000 - el.derniere, vieux = age > Math.max(300, 2 * rythmeDe(el)); // un point par heure : 40 min, c'est normal
+    var age = Date.now() / 1000 - el.derniere, vieux = age > ageNormal(el);
     // Sans heure de la machine (tableaux), seulement si les données manquent.
     if (!vieux && !el.ageSur) { if (p) { p.remove(); } return; }
     if (!p) { p = document.createElement("span"); titre.appendChild(p); }
@@ -581,9 +585,21 @@ var mettre = function (t) {
   // Une section repliée ne charge rien tant qu'elle n'est pas ouverte.
   // data-rythme : secondes entre deux points de la courbe ; avant, le
   // serveur rendrait la même chose (SPEC § 442).
-  function rythmeDe(el) { return parseInt(el.getAttribute("data-rythme") || "0", 10); }
+  // Sans cet attribut (tableaux, fiches) : l'écart entre deux points de la
+  // courbe déjà reçue. Sur 24 h il y a un point toutes les 5 min : la
+  // redemander chaque minute refaisait cinq fois le même calcul (SPEC § 451).
+  // 5 min au plus, pour que les alertes notées sur la courbe restent à jour.
+  function pasDe(el) {
+    var x = el.donnees && el.donnees.x;
+    return x && x.length > 1 ? x[1] - x[0] : 0;
+  }
+  function rythmeDe(el) {
+    return parseInt(el.getAttribute("data-rythme") || "0", 10) || Math.min(pasDe(el), 300);
+  }
+  // 5 s de marge : le tour est fait toutes les 60 s, la courbe a été
+  // dessinée un peu après le tour d'avant.
   function aRedemander(el) {
-    return !el.dessineLe || Date.now() - el.dessineLe >= Math.max(60000, rythmeDe(el) * 1000);
+    return !el.dessineLe || Date.now() - el.dessineLe >= Math.max(60, rythmeDe(el)) * 1000 - 5000;
   }
   var proches = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (entrees) {
     entrees.forEach(function (e) {
@@ -935,7 +951,7 @@ var mettre = function (t) {
     if (el.filtre) { appliquerFiltre(el); }
   }
 
-  function tout() { regrouperVides(); document.querySelectorAll("[data-courbe]").forEach(function (el) { if (!el.hasAttribute("data-rythme") || aRedemander(el)) { dessiner(el); } }); }
+  function tout() { regrouperVides(); document.querySelectorAll("[data-courbe]").forEach(function (el) { if (aRedemander(el)) { dessiner(el); } }); }
 
   // « Comparer avec la semaine dernière » pour toutes les courbes de la
   // page, retenu par ce navigateur (SPEC § 57). Case posée à côté du choix
