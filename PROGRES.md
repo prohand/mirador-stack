@@ -5111,6 +5111,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   3 séries de plus par site ; page Trafic web, 1re ouverture : 17 → 18 ms sur 1 h, 0,85 → 1,1 s sur 7 jours.
 - **À mettre à jour** : le serveur, puis les agents.
 
+## Vue d'ensemble : alertes acquittées (SPEC § 449) **[À valider]**
+
+- Une machine dont toutes les alertes sont acquittées n'est plus « à regarder », sauf alerte critique.
+- **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
