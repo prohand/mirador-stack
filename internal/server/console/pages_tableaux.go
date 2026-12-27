@@ -856,9 +856,14 @@ type jsonCourbe struct {
 	// tôt, sur les mêmes instants (comparaison, SPEC § 31).
 	Empile    bool       `json:"empile,omitempty"`
 	Precedent []*float64 `json:"precedent,omitempty"`
-	// Calme : instants relevés mais sans aucune requête (rangs dans X) :
+	// Calme : instants relevés mais sans aucune durée mesurée (rangs dans X) :
 	// zone grise, ou pointillé s'ils sont peu nombreux, pas un trou (SPEC § 445, 456).
 	Calme []int `json:"calme,omitempty"`
+	// SansDuree : ceux de Calme où des requêtes sont arrivées, mais d'un
+	// journal qui n'écrit pas leur durée. Total : toutes les requêtes par
+	// minute, avec ou sans durée (SPEC § 460).
+	SansDuree []int     `json:"sans_duree,omitempty"`
+	Total     []float64 `json:"total,omitempty"`
 	// Fourchette : surface entre les deux courbes et point le plus haut
 	// écrit ; Nb : requêtes par minute à chaque instant (SPEC § 456).
 	Fourchette bool      `json:"fourchette,omitempty"`

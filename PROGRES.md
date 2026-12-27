@@ -5172,6 +5172,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Vue d'ensemble, page Machines, ruche, écran mural, schéma réseau : une alerte prise en charge ne colore plus la machine, sauf une critique.
 - **Mesures** : une requête de plus sur le schéma réseau, rien ailleurs. **À mettre à jour** : le serveur seulement.
 
+## Trafic web : requêtes sans durée dites comme telles (SPEC § 460) **[À valider]**
+
+- « requêtes sans durée » au lieu de « aucune requête » ; part connue et machines concernées sous la courbe. « req/min » corrigé sur 24 h et 7 j.
+- **Mesures** : une lecture de plus au zoom sur cette courbe. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -106,7 +106,7 @@ func TestCourbeTempsNombre(t *testing.T) {
 	serie := func(le string, v ...float64) alertes.Courbe {
 		return alertes.Courbe{Etiquettes: labels.FromStrings("le", le), T: []int64{1000, 2000, 3000}, V: v}
 	}
-	j := jsonLatenceTW(&req{l: i18n.FR}, []int64{1000, 2000, 3000, 4000}, latenceTW([]alertes.Courbe{serie("2.5", 0.5, 0, 0.0251), serie("+Inf", 0.5, 0, math.NaN())}))
+	j := jsonLatenceTW(&req{l: i18n.FR}, []int64{1000, 2000, 3000, 4000}, latenceTW([]alertes.Courbe{serie("2.5", 0.5, 0, 0.0251), serie("+Inf", 0.5, 0, math.NaN())}), nil)
 	if !j.Fourchette || !slices.Equal(j.Nb, []float64{30, 0, 0, 0}) || !slices.Equal(j.Calme, []int{1}) {
 		t.Errorf("%+v", j)
 	}

@@ -1121,7 +1121,8 @@ Containers: nothing to do if the access log goes to standard output.
   others larger. Zooming in 24 h or 7 days shows more points. The page link keeps the zoom. Full screen, PNG and CSV at the top right.
 - **15 min and 1 h**: figures, charts and sites reloaded every minute.
 - **Response time**: “> 30 s” = longer than the largest range measured (“> 2.5 s” until the agent is updated). Grey area
-  (or dotted line, if short): no request at that time. Gap: nothing was collected. Coloured area: between the median and the p95; the
+  (or dotted line, if short): no request at that time, or requests without duration (it says which): their log does not give it. A
+  sentence under the chart names the machines. Gap: nothing was collected. Coloured area: between the median and the p95; the
   value written is the highest. Next to the time: requests per minute (a p95 over three requests is not worth much). The duration of
   WebSockets is not counted.
 

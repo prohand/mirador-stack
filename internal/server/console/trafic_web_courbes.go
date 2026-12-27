@@ -68,11 +68,21 @@ func jsonRequetesTW(q *req, grille []int64, cs []alertes.Courbe) jsonCourbe {
 
 // jsonLatenceTW : médiane et p95 du temps de réponse, en secondes. Aucune
 // série si les journaux n'ont pas la durée. AuDela : points à écrire
-// « > 2,5 s » ; Calme : instants sans requête, en zone grise (un trou reste
-// un trou quand rien n'a été relevé) ; Nb : requêtes par minute, dites au
-// survol : un p95 sur trois requêtes ne vaut pas grand-chose (SPEC § 456).
-func jsonLatenceTW(q *req, grille []int64, ps []pointLatenceTW) jsonCourbe {
-	j := jsonCourbe{Unite: "s", X: secondesTW(grille), Fourchette: true, Nb: make([]float64, len(grille))}
+// « > 2,5 s » ; Calme : instants sans durée mesurée, en zone grise (un trou
+// reste un trou quand rien n'a été relevé) ; Nb : requêtes mesurées par
+// minute, dites au survol : un p95 sur trois requêtes ne vaut pas grand-chose
+// (SPEC § 456). parCode : toutes les requêtes, pour ne pas écrire « aucune
+// requête » quand il y en a, mais sans durée (SPEC § 460).
+func jsonLatenceTW(q *req, grille []int64, ps []pointLatenceTW, parCode []alertes.Courbe) jsonCourbe {
+	j := jsonCourbe{Unite: "s", X: secondesTW(grille), Fourchette: true, Nb: make([]float64, len(grille)), Total: make([]float64, len(grille))}
+	for _, p := range empilerTW(parCode, grille) {
+		for k, n := range p.V {
+			j.Total[k] += n
+		}
+	}
+	for k := range j.Total {
+		j.Total[k] = math.Round(j.Total[k]*10) / 10
+	}
 	series := [2]jsonSerie{{Nom: q.T("médiane"), Couleur: "--accent"}, {Nom: "p95", Couleur: "--attention"}}
 	for i := range series {
 		s := &series[i]
@@ -102,6 +112,9 @@ func jsonLatenceTW(q *req, grille []int64, ps []pointLatenceTW) jsonCourbe {
 		j.Nb[k] = math.Round(p.nb*10) / 10
 		if p.calme && len(j.Series) > 0 {
 			j.Calme = append(j.Calme, k)
+			if j.Total[k] > 0 {
+				j.SansDuree = append(j.SansDuree, k)
+			}
 		}
 	}
 	return j
@@ -137,7 +150,37 @@ func courbesTW(q *req, p periodeTW, v url.Values, grille []int64, parCode []aler
 		}
 		return out
 	}
-	return faire("requetes", jsonRequetesTW(q, grille, parCode)), faire("temps", jsonLatenceTW(q, grille, latence))
+	return faire("requetes", jsonRequetesTW(q, grille, parCode)), faire("temps", jsonLatenceTW(q, grille, latence, parCode))
+}
+
+// sansDureesTW : « Durée connue pour 14 % des requêtes. Journaux sans
+// durée : web, proxy » ; vide si presque toutes ont leur durée (les
+// WebSocket n'en ont jamais) ou si aucune n'en a (la courbe le dit déjà).
+func sansDureesTW(q *req, lignes []siteTW, seaux []alertes.Echantillon) string {
+	var toutes, avec float64
+	var machines []string // la plus chargée en premier, comme les lignes
+	for _, l := range lignes {
+		if l.TCP {
+			continue // pas des requêtes HTTP
+		}
+		toutes += l.total
+		if l.total > 0 && math.IsNaN(l.p95) && !slices.Contains(machines, l.Machine) {
+			machines = append(machines, l.Machine)
+		}
+	}
+	for _, e := range seaux {
+		if e.Etiquettes.Get("le") == "+Inf" && !math.IsNaN(e.Valeur) {
+			avec += e.Valeur
+		}
+	}
+	if toutes <= 0 || avec <= 0 || avec >= 0.95*toutes {
+		return ""
+	}
+	out := q.Tf("Durée connue pour %s %% des requêtes.", pourcentTW(avec/toutes))
+	if len(machines) > 0 {
+		out += " " + q.Tf("Sites sans durée dans leur journal : %s.", resumeNomsL(q.l, machines))
+	}
+	return out
 }
 
 const pointsZoomTW = 120
@@ -204,7 +247,7 @@ func (c *Console) donneesCourbeTW(q *req) {
 	fin := q.t.Truncate(p.Pas)
 	debut := fin.Add(-p.Duree)
 	temps := v.Get("courbe") == "temps"
-	var cs []alertes.Courbe
+	var cs, parCode []alertes.Courbe
 	d, f, pas, zoom := zoomTW(v, p, debut, fin)
 	if zoom {
 		if c.lecteur == nil {
@@ -215,8 +258,12 @@ func (c *Console) donneesCourbeTW(q *req) {
 		if temps {
 			expr = exprTWSeauxCourbe
 		}
+		fenetre := strconv.Itoa(int(max(pas, 2*time.Minute)/time.Second)) + "s"
 		var err error
-		cs, _, err = c.lecteur.Plage(ctx, fmt.Sprintf(expr, sel, strconv.Itoa(int(max(pas, 2*time.Minute)/time.Second))+"s"), d, f, pas)
+		cs, _, err = c.lecteur.Plage(ctx, fmt.Sprintf(expr, sel, fenetre), d, f, pas)
+		if temps && err == nil { // toutes les requêtes, à côté de celles mesurées
+			parCode, _, err = c.lecteur.Plage(ctx, fmt.Sprintf(exprTWCourbe, sel, fenetre), d, f, pas)
+		}
 		if err != nil {
 			ecrireCourbe(q, jsonCourbe{Erreur: err.Error()})
 			return
@@ -227,7 +274,7 @@ func (c *Console) donneesCourbeTW(q *req) {
 			ecrireCourbe(q, jsonCourbe{Erreur: m.err.Error()})
 			return
 		}
-		cs = m.req
+		cs, parCode = m.req, m.req
 		if temps {
 			cs = m.seauxCourbe
 		}
@@ -237,7 +284,7 @@ func (c *Console) donneesCourbeTW(q *req) {
 		cs, grille = nil, nil // la page garde les points qu'elle a déjà
 	}
 	if temps {
-		ecrireCourbe(q, jsonLatenceTW(q, grille, latenceTW(cs)))
+		ecrireCourbe(q, jsonLatenceTW(q, grille, latenceTW(cs), parCode))
 		return
 	}
 	ecrireCourbe(q, jsonRequetesTW(q, grille, cs))

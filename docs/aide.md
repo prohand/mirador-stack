@@ -1177,7 +1177,8 @@ standard.
   le zoom. Plein écran, PNG et CSV en haut à droite.
 - **15 min et 1 h** : chiffres, courbes et sites rechargés chaque minute.
 - **Temps de réponse** : « > 30 s » = plus long que la plus grande tranche mesurée (« > 2,5 s » tant que l'agent n'est pas à jour).
-  Zone grise (ou pointillé, si c'est court) : aucune requête à ce moment. Trou : rien n'a été relevé. Surface colorée : entre la médiane et
+  Zone grise (ou pointillé, si c'est court) : aucune requête à ce moment, ou des requêtes sans durée (c'est écrit dessus) : leur journal ne
+  la donne pas. Une phrase sous la courbe dit pour quelles machines. Trou : rien n'a été relevé. Surface colorée : entre la médiane et
   le p95 ; la valeur écrite est la plus haute. À côté de l'heure : requêtes par minute (un p95 sur trois requêtes ne vaut pas grand-chose). La durée des WebSocket n'est pas comptée.
 
 ### Voir chaque requête en direct

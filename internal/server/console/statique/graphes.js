@@ -315,7 +315,7 @@ var mettre = function (t) {
     fermer();
     ctx.restore();
   }
-  // Instants sans requête (SPEC § 445). Trois de suite ou plus : une zone
+  // Instants sans durée mesurée (SPEC § 445). Trois de suite ou plus : une zone
   // grise qui le dit (SPEC § 456) ; relier les deux bords faisait croire à
   // une lente montée. Moins : les deux points voisins reliés en pointillé.
   // Rien n'a été relevé entre les deux : le trou reste.
@@ -331,7 +331,7 @@ var mettre = function (t) {
   }
   function dessinerZonesCalmes(u, d) {
     if (!d.calme) { return; }
-    var ctx = u.ctx, x = u.data[0], r = window.devicePixelRatio || 1, demi = (x[1] - x[0]) / 2, nom = T("aucune requête");
+    var ctx = u.ctx, x = u.data[0], r = window.devicePixelRatio || 1, demi = (x[1] - x[0]) / 2, nom;
     ctx.save();
     ctx.beginPath(); // pas de débord sur les axes (zoom)
     ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
@@ -344,6 +344,8 @@ var mettre = function (t) {
       var g = Math.max(u.valToPos(x[z[0]] - demi, "x", true), u.bbox.left);
       var l = Math.min(u.valToPos(x[z[1]] + demi, "x", true), u.bbox.left + u.bbox.width) - g;
       if (l <= 0) { return; }
+      // Des requêtes sont arrivées, mais sans durée : ne pas écrire qu'il n'y en a pas (SPEC § 460).
+      nom = (d.sans_duree || []).some(function (k) { return k >= z[0] && k <= z[1]; }) ? T("requêtes sans durée") : T("aucune requête");
       ctx.globalAlpha = 0.07;
       ctx.fillRect(g, u.bbox.top, l, u.bbox.height);
       ctx.globalAlpha = 1;
@@ -639,7 +641,7 @@ var mettre = function (t) {
       indiceSeuil +
       (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "") +
       (indiceHab ? T(" · zone grise : habituel à cette heure-ci") : "") +
-      (indiceCalme ? T(" · gris ou pointillé : aucune requête") : "");
+      (indiceCalme ? T(" · gris ou pointillé : pas de durée à ce moment") : "");
   }
 
   // Courbes chargées à l'affichage (SPEC § 34.4) : une courbe n'est demandée
@@ -744,7 +746,7 @@ var mettre = function (t) {
     var seule = d.series.length === 1;
     var series = [{ label: T("Heure"), value: function (u, v, si, k) {
       if (v === null || v === undefined) { return "—"; }
-      return dateFr(v) + (d.nb && d.nb[k] ? " · " + formater(d.nb[k], "req/min") : ""); // combien de requêtes derrière ce point
+      return dateFr(v) + (d.nb && d.nb[k] ? " · " + (d.total && d.total[k] > d.nb[k] * 1.05 ? mettre(T("durée connue : %s sur %s"), formater(d.nb[k], ""), formater(d.total[k], "req/min")) : formater(d.nb[k], "req/min")) : ""); // combien de requêtes derrière ce point
     } }];
     // Aires empilées (SPEC § 31) : chaque courbe posée sur la précédente ;
     // la légende montre la valeur propre de chaque courbe.
@@ -778,7 +780,7 @@ var mettre = function (t) {
         fill: fourchette ? function () { return null; } : empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? c + "22" : undefined),
         value: function (u, x, si, k) {
           var v = k === null || k === undefined ? x : s.v[k];
-          if (v === null && d.calme && d.calme.indexOf(k) >= 0) { return T("aucune requête"); }
+          if (v === null && d.calme && d.calme.indexOf(k) >= 0) { return d.sans_duree && d.sans_duree.indexOf(k) >= 0 ? T("sans durée") : T("aucune requête"); }
           return (s.au_dela && s.au_dela.indexOf(k) >= 0 ? "> " : "") + formater(v, d.unite);
         } });
     });

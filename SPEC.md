@@ -24835,3 +24835,18 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : une requête de plus sur le schéma réseau, seulement s'il y a des alertes ; rien ailleurs. **Menaces** : seul un administrateur
   prend en charge une alerte, et c'est noté au journal d'audit (§ 30) ; 24 h au plus depuis l'interface, ou jusqu'à la fin de l'alerte.
 - **Tests** : `TestCouleurSansPrises`, `TestSchemaSansPrises`, `TestBandeauToutAcquitte`. **À mettre à jour** : le serveur seulement.
+
+## 460. Trafic web : « aucune requête » était faux pour un journal sans durée (retour du 27/12) **[À valider]**
+
+- **Retour** (capture) : la courbe « Temps de réponse » dit « aucune requête », alors que celle du dessus en montre 5 par minute.
+- **Cause** : la zone grise du § 456 ne regardait que les requêtes dont la durée est connue. Un journal sans durée (format « combined » de
+  nginx et Apache) compte ses requêtes, mais ne donne pas leur durée.
+- **Fait** :
+  - zone grise : « requêtes sans durée » s'il y en a eu, « aucune requête » seulement si c'est vrai ;
+  - à côté de l'heure : « durée connue : 0,7 sur 6,7 req/min » ;
+  - sous la courbe, si moins de 95 % des requêtes ont une durée : la part connue, les machines concernées et un lien vers les sources, où
+    le format à coller est donné.
+- **Corrigé au passage** : sur 24 h et 7 jours, le nombre de requêtes par minute à côté de l'heure était 600 ou 3 600 fois trop grand. La
+  courbe elle-même était juste.
+- **Coût** : une lecture de plus, seulement quand on zoome sur cette courbe. **Menaces** : aucune donnée nouvelle.
+- **Tests** : `TestCourbeSansDuree`, `TestPhraseSansDuree`, `TestNombreLonguePeriode`. **À mettre à jour** : le serveur seulement.
