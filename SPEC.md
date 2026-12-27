@@ -24742,7 +24742,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestConnexionDisquePlein`, `TestAdresseInterfaceUnique`.
 - **Pas essayé** : le collecteur (son code ne change pas), un vrai VPS, plusieurs jours de marche.
 
-## 455. Liste de blocage : page plus soignée (demande du 27/12) **[À valider]**
+## 455. Liste de blocage : page plus soignée (demande du 27/12) **[Fait, validé le 27/12]**
 
 - **Demande** : « améliorer la vue de liste de blocage pour que cela soit plus stylé ». Aucune règle de blocage ne change.
 - **Avant** : une seule longue carte, tout au même niveau, beaucoup de texte.
@@ -24763,7 +24763,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   contraste élevé, anglais.
 - **Tests** : `TestPageBlocage`, `TestPartsBlocage`. **À mettre à jour** : le serveur seulement.
 
-## 456. Trafic web : courbe « Temps de réponse » plus lisible (demande du 27/12) **[À valider]**
+## 456. Trafic web : courbe « Temps de réponse » plus lisible (demande du 27/12) **[Fait, validé le 27/12]**
 
 - **Retour** (capture) : peu de requêtes, donc de longues diagonales en pointillé de 5 à 440 ms. On croit à une lente montée ; il n'y avait
   en fait aucune requête.
@@ -24780,7 +24780,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   moins dans les 8 apparences.
 - **Tests** : `TestCourbeTempsNombre`, `TestCourbeCalme`. **À mettre à jour** : le serveur seulement.
 
-## 457. Même style soigné sur toutes les pages (demande du 27/12) **[À valider]**
+## 457. Même style soigné sur toutes les pages (demande du 27/12) **[Fait, validé le 27/12]**
 
 - **Demande** : « Tu peux faire plus classe ? Regarde aussi sur d'autres pages ».
 - **Constat** (30 pages regardées côte à côte) : les chiffres du haut avaient cinq styles différents, avec un trait de couleur qui suivait
@@ -24803,7 +24803,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   aucun texte des bandeaux sous 4,5:1.
 - **Tests** : `TestPageBlocage` complété. **À mettre à jour** : le serveur seulement.
 
-## 458. « Disque plein » : cache S3 du PBS ignoré, disque nommé (retour du 27/12) **[À valider]**
+## 458. « Disque plein » : cache S3 du PBS ignoré, disque nommé (retour du 27/12) **[Fait, validé le 27/12]**
 
 - **Retour** (captures) : « 1 machine à regarder : pbs : disque plein dans 28 j ». C'est le cache d'un datastore PBS sur S3, à 48 %. PBS
   remplit ce cache puis le vide lui-même. La prévision avait été retirée le 17/12, mais seulement dans Sauvegardes.

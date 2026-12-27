@@ -5147,22 +5147,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Corrigé : message de connexion quand le disque du serveur est plein ; phrase fausse de la page Connexion unique.
 - **Mesures** : serveur de 134 à 149 Mio sous charge, 132 au repos ensuite (objectif : moins de 256). **À mettre à jour** : le serveur.
 
-## Liste de blocage plus soignée (SPEC § 455) **[À valider]**
+## Liste de blocage plus soignée (SPEC § 455) **[Validé le 27/12]**
 
 - État, recherche et chiffres en haut, une carte par sujet, barres, tuiles des lecteurs, boutons qui suivent la page, le reste replié.
 - **Mesures** : page 4,8 → 5,4 ms, 75 → 102 Kio avant compression ; aucune lecture de plus. **À mettre à jour** : le serveur seulement.
 
-## Trafic web : courbe des temps de réponse (SPEC § 456) **[À valider]**
+## Trafic web : courbe des temps de réponse (SPEC § 456) **[Validé le 27/12]**
 
 - Zones grises « aucune requête » au lieu des diagonales, surface médiane-p95, valeur la plus haute écrite, requêtes par minute au survol.
 - **Mesures** : aucune lecture de plus, moins de 1 Kio par page. **À mettre à jour** : le serveur seulement.
 
-## Même style soigné sur toutes les pages (SPEC § 457) **[À valider]**
+## Même style soigné sur toutes les pages (SPEC § 457) **[Validé le 27/12]**
 
 - Un seul bandeau de chiffres avec voyants (avant : cinq styles), repère droit sur les cartes, courbe en tête de la liste de blocage, plus d'émojis dans les onglets.
 - **Mesures** : aucune lecture de plus ; style 115 → 116 Kio compressé. **À mettre à jour** : le serveur seulement.
 
-## « Disque plein » : cache S3 du PBS ignoré (SPEC § 458) **[À valider]**
+## « Disque plein » : cache S3 du PBS ignoré (SPEC § 458) **[Validé le 27/12]**
 
 - Plus de « plein dans X j » pour le cache d'un datastore PBS sur S3 (PBS le vide lui-même) ; le bandeau nomme le disque concerné.
 - **Mesures** : une lecture de plus toutes les 10 min, quatre de plus avec un PBS sur S3. **À mettre à jour** : le serveur seulement.
