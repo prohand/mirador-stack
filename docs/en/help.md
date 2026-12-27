@@ -357,6 +357,8 @@ this page.
 ## Databases
 
 - **At the top**: databases followed, total size, exports, then "To do": what is missing, said once, with the databases concerned.
+- **Charts**: choose the measure (activity, connections, memory, size) and the period (1 h to 30 days) for all databases. Drag to zoom:
+  every database shows the same moment. Double-click to go back. Red line: the limit, when the database gets close to it.
 - **Red or orange edge**: the database itself has a problem. A backup or an old version stays in "To do".
 
 PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite and DuckDB: **Databases** page (in the menu once a database is known; otherwise `/databases`).
@@ -1104,7 +1106,8 @@ Containers: nothing to do if the access log goes to standard output.
   unknown or had almost no visit.
 - **"Needs attention"**: site that no longer receives anything (its log still being read), more than 5% of 5xx errors, three times
   more or fewer requests, slow responses. These are not alerts: no message is sent.
-- **Values**: hover over a chart.
+- **Charts**: hover (or tap) to read the values; drag to zoom, double-click to go back; click a code (2xx, 5xx…) to hide it and see the
+  others larger. Zooming in 24 h or 7 days shows more points. The page link keeps the zoom. Full screen, PNG and CSV at the top right.
 - **15 min and 1 h**: figures, charts and sites reloaded every minute.
 
 ### Seeing every request live

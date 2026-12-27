@@ -5,7 +5,6 @@ package console
 import (
 	"context"
 	"fmt"
-	"html/template"
 	"math"
 	"net/url"
 	"strconv"
@@ -214,25 +213,4 @@ func quandTW(ms int64, duree time.Duration) string {
 		f = "02/01 15:04"
 	}
 	return time.UnixMilli(ms).In(fuseau.Load()).Format(f)
-}
-
-// survolTW : une bande par point, avec ses valeurs au survol (« title » :
-// aucun script).
-func survolTW(grille []int64, h float64, texte func(i int) string) string {
-	n := len(grille)
-	if n < 2 {
-		return ""
-	}
-	pas := largeurTW / float64(n-1)
-	duree := time.Duration(grille[n-1]-grille[0]) * time.Millisecond
-	var b strings.Builder
-	b.WriteString(`<g class="tw-survol">`)
-	for i, t := range grille {
-		if s := texte(i); s != "" {
-			fmt.Fprintf(&b, `<rect x="%.1f" width="%.1f" height="%.0f"><title>%s</title></rect>`, (float64(i)-0.5)*pas, pas, h,
-				template.HTMLEscapeString(quandTW(t, duree)+" · "+s))
-		}
-	}
-	b.WriteString(`</g>`)
-	return b.String()
 }

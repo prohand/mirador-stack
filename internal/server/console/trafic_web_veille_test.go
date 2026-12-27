@@ -81,11 +81,13 @@ func TestTraficWebVeille(t *testing.T) {
 		t.Errorf("7 j : %s", got)
 	}
 	_, corps, _ := b.get(cl, "/web-traffic")
-	pageContient(t, corps, []string{"À regarder", "× 5</small>", "20,0 % des réponses sont des 5xx", `<g class="tw-survol"><rect`, "/web-traffic?site=muet.exemple.fr"}, []string{"petit.exemple.fr", "parti.exemple.fr"})
+	pageContient(t, corps, []string{"À regarder", "× 5</small>", "20,0 % des réponses sont des 5xx", "/web-traffic?site=muet.exemple.fr"}, []string{"petit.exemple.fr", "parti.exemple.fr"})
 	// Rechargé en fond : les mêmes chiffres, sans la carte ni les classements.
 	pageContient(t, corps, []string{`data-rafraichir="/fragments/web-traffic" data-intervalle="60"`}, nil)
 	_, frag, _ := b.get(cl, "/fragments/web-traffic")
-	pageContient(t, frag, []string{"À regarder", "tw-courbe"}, []string{"<html", "classements"})
+	pageContient(t, frag, []string{"À regarder", "kpi-valeur"}, []string{"<html", "classements", "data-courbe", "tw-tab"})
+	_, frag, _ = b.get(cl, "/fragments/web-traffic?partie=sites")
+	pageContient(t, frag, []string{"tw-tab", "× 5</small>"}, []string{"<html", "À regarder", "data-courbe"})
 	_, corps, _ = b.get(cl, "/web-traffic?periode=24h")
 	pageContient(t, corps, nil, []string{"data-rafraichir=\"/fragments/web"})
 	// Site muet choisi : la page est vide, mais elle dit pourquoi.

@@ -92,10 +92,20 @@ func TestCoutTraficWeb(t *testing.T) {
 		d1 := time.Now()
 		b.get(cl, "/web-traffic?periode="+p)
 		chaud := time.Since(d1)
-		if code != 200 || !containsTW(corps, "site4.exemple.fr") || !containsTW(corps, "tw-latence") || !containsTW(corps, "tw-courbe") || containsTW(corps, "message erreur") {
+		if code != 200 || !containsTW(corps, "site4.exemple.fr") || !containsTW(corps, "courbe=temps") || !containsTW(corps, "courbe=requetes") || containsTW(corps, "message erreur") {
 			t.Errorf("%s : %d, page incomplète", p, code)
 		}
 		t.Logf("%-5s : 1re ouverture %4d ms (%5.1f Mo alloués), 2e %4d ms", p, froid.Milliseconds(), float64(ms.TotalAlloc-avant)/1e6, chaud.Milliseconds())
+	}
+	// Zoom : une heure, puis une demi-journée, dans la vue 7 jours (SPEC § 442).
+	for _, h := range []int64{1, 12} {
+		a := fin.Unix() - 86400
+		d0 := time.Now()
+		code, corps, _ := b.get(cl, fmt.Sprintf("/data/web-traffic?courbe=requetes&periode=7j&de=%d&a=%d", a-h*3600, a))
+		if code != 200 || !containsTW(corps, "--erreur") {
+			t.Errorf("zoom %d h : %d %.200s", h, code, corps)
+		}
+		t.Logf("zoom %2d h : %d ms, %d octets", h, time.Since(d0).Milliseconds(), len(corps))
 	}
 	// Pages rangées (SPEC § 219.15) : Sources, Réglages, et la page d'une
 	// machine avec son onglet « Trafic web » (dernière heure, filtrée).

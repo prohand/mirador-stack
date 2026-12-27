@@ -65,11 +65,21 @@ var mettre = function (t) {
       case "ms": return v.toFixed(0) + " ms";
       case "celsius": return v.toFixed(0) + " °C";
       case "lignes/min": return echelle(v, 1000, ["", "k", "M"], v < 10 ? 1 : 0) + " " + T("lignes/min");
+      case "req/min": return echelle(v, 1000, ["", "k", "M"], v > 0 && v < 10 || v >= 1000 ? 1 : 0) + " " + T("req/min");
+      case "/s": return echelle(v, 1000, ["", "k", "M"], v > 0 && v < 10 || v >= 1000 ? 1 : 0) + " /s";
+      case "nombre": return echelle(v, 1000, ["", "k", "M"], v % 1 !== 0 && v < 10 || v >= 1000 ? 1 : 0);
       default: return echelle(v, 1000, ["", "k", "M", "G", "T"], Math.abs(v) < 10 ? 2 : 1);
     }
   }
   function couleurVar(nom) {
     return getComputedStyle(document.body).getPropertyValue(nom).trim() || "#888";
+  }
+
+  // couleurDe : couleur imposée par le serveur (variable CSS : les 5xx en
+  // rouge, SPEC § 442), sinon celle de la palette.
+  function couleurDe(s, i) {
+    var c = s.couleur ? couleurVar(s.couleur) : "";
+    return /^#[0-9a-fA-F]{6}$/.test(c) ? c : couleurSerie(i);
   }
 
   // Dates en français (légende au survol, axe des temps), ou en anglais.
@@ -226,11 +236,11 @@ var mettre = function (t) {
   // Âge des données (SPEC § 31) : pastille dans le titre de la carte,
   // verte « il y a 25 s », orange au-delà de 5 minutes.
   function majAge(el) {
-    var carte = el.closest(".carte"), titre = carte && carte.querySelector("h2, h3");
+    var carte = cadreDe(el), titre = carte && carte.querySelector("h2, h3");
     if (!titre) { return; }
     var p = titre.querySelector(".age-donnees");
     if (!el.derniere) { if (p) { p.remove(); } return; }
-    var age = Date.now() / 1000 - el.derniere, vieux = age > 300;
+    var age = Date.now() / 1000 - el.derniere, vieux = age > Math.max(300, 2 * rythmeDe(el)); // un point par heure : 40 min, c'est normal
     // Sans heure de la machine (tableaux), seulement si les données manquent.
     if (!vieux && !el.ageSur) { if (p) { p.remove(); } return; }
     if (!p) { p = document.createElement("span"); titre.appendChild(p); }
@@ -351,12 +361,36 @@ var mettre = function (t) {
     ecrireAdresse(de, a);
     document.querySelectorAll("[data-courbe]").forEach(function (el) {
       if (el !== source && el.u) { el.zoom = true; el.u.setScale("x", { min: de, max: a }); }
+      affiner(el, de, a);
     });
+  }
+  // affiner : partie zoomée redemandée avec plus de points (data-fin, SPEC
+  // § 442) : 24 h ont un point toutes les 10 min, trop peu pour une heure.
+  // En attendant la réponse, ou si elle échoue, le zoom montre les points
+  // déjà là. el.large : la courbe entière, remise au double-clic.
+  function affiner(el, de, a) {
+    if (!el.u || !el.hasAttribute("data-fin") || el.partie === de + "-" + a) { return; }
+    el.partie = de + "-" + a; // le zoom passe d'une courbe à l'autre : une seule demande
+    var n = el.affine = (el.affine || 0) + 1;
+    fetch(el.getAttribute("data-courbe") + "&de=" + de + "&a=" + a + (el.comparer ? "&comparer=1" : ""), { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", signal: delaiFetch(60) })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        // Autre zoom, ou retour, pendant la demande : réponse périmée.
+        if (n !== el.affine || !el.zoom || !d || !d.series || !d.series.length) { return; }
+        el.large = el.large || el.donnees;
+        afficher(el, d);
+        el.zoom = true;
+      })
+      .catch(function () { /* le zoom reste avec les points déjà là */ });
   }
   function dezoomerTout() {
     ecrireAdresse(null);
     document.querySelectorAll("[data-courbe]").forEach(function (el) {
-      if (el.u && el.zoom) { el.zoom = false; el.u.setScale("x", { min: el.u.data[0][0], max: el.u.data[0][el.u.data[0].length - 1] }); }
+      if (!el.u || !el.zoom) { return; }
+      el.zoom = false;
+      el.affine = (el.affine || 0) + 1;
+      el.partie = "";
+      if (el.large) { var entiere = el.large; el.large = null; afficher(el, entiere); } else { el.u.setScale("x", { min: el.u.data[0][0], max: el.u.data[0][el.u.data[0].length - 1] }); }
     });
   }
 
@@ -372,8 +406,23 @@ var mettre = function (t) {
     b.addEventListener("click", action);
     return b;
   }
+  // cadreDe : ce qui porte le titre et les boutons d'une courbe : sa carte, ou
+  // une partie de la carte (data-cadre-courbe, SPEC § 443).
+  function cadreDe(el) { return el.closest("[data-cadre-courbe]") || el.closest(".carte"); }
+  // titreDe : titre pour les exports (« nextcloud-db · Connexions ouvertes »).
+  function titreDe(el) {
+    var cadre = cadreDe(el), h = cadre && cadre.querySelector("h2, h3"), nom = cadre && cadre.getAttribute("data-cadre-courbe");
+    return (nom ? nom + " · " : "") + (h ? h.firstChild.textContent.trim() : "");
+  }
+  // redemander : courbe entière relue, puis le zoom en cours remis.
+  function redemander(el) {
+    var z = el.zoom;
+    el.zoom = false; el.large = null; el.partie = "";
+    dessiner(el);
+    el.zoom = z;
+  }
   function outils(el, d) {
-    var carte = el.closest(".carte");
+    var carte = cadreDe(el);
     if (!carte || el.getAttribute("data-courbe") === "apercu") { return; }
     if (!el.barreOutils) {
       var barre = document.createElement("div");
@@ -382,7 +431,7 @@ var mettre = function (t) {
         el.comparer = !el.comparer;
         el.btnComparer.classList.toggle("actif", el.comparer);
         el.btnComparer.setAttribute("aria-pressed", el.comparer ? "true" : "false");
-        var z = el.zoom; el.zoom = false; dessiner(el); el.zoom = z;
+        redemander(el);
       });
       barre.appendChild(el.btnComparer);
       barre.appendChild(bouton("⤢", T("Agrandir (Échap pour revenir)"), function () { pleinEcran(el); }));
@@ -394,20 +443,20 @@ var mettre = function (t) {
     // Comparaison : pour une seule courbe, pas pour les aires empilées.
     el.btnComparer.hidden = !(d.series.length === 1 && !d.empile);
   }
+  function hauteurDe(el) { return el.closest("[data-regrouper-vides]") ? 200 : el.closest("[data-cadre-courbe]") ? 130 : 220; }
   function pleinEcran(el) {
-    var carte = el.closest(".carte"), ouvert = !carte.classList.contains("plein-ecran");
+    var carte = cadreDe(el), ouvert = !carte.classList.contains("plein-ecran");
     carte.classList.toggle("plein-ecran", ouvert);
     document.body.classList.toggle("avec-plein-ecran", ouvert);
-    if (el.u) { el.u.setSize({ width: Math.max(el.clientWidth, 200), height: ouvert ? Math.max(window.innerHeight - 260, 260) : (el.closest("[data-regrouper-vides]") ? 200 : 220) }); }
+    if (el.u) { el.u.setSize({ width: Math.max(el.clientWidth, 200), height: ouvert ? Math.max(window.innerHeight - 260, 260) : hauteurDe(el) }); }
   }
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") { return; }
-    var c = document.querySelector(".carte.plein-ecran [data-courbe]");
+    var c = document.querySelector(".plein-ecran [data-courbe]");
     if (c) { pleinEcran(c); }
   });
   function nomFichier(el, ext) {
-    var carte = el.closest(".carte"), h = carte && carte.querySelector("h2, h3");
-    var titre = (h ? h.firstChild.textContent : "courbe").trim().toLowerCase()
+    var titre = (titreDe(el) || "courbe").toLowerCase()
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     var t = heureDe(Date.now() / 1000); // heure de mirador, comme dans le fichier
     return (titre || "courbe") + "-" + t.an + deux(t.mois + 1) + deux(t.jour) + "-" + deux(t.h) + deux(t.mi) + "." + ext;
@@ -423,7 +472,7 @@ var mettre = function (t) {
   function exporterPNG(el) {
     if (!el.u) { return; }
     var src = el.u.ctx.canvas, c = document.createElement("canvas"), r = window.devicePixelRatio || 1;
-    var carte = el.closest(".carte"), h = carte && carte.querySelector("h2, h3"), titre = h ? h.firstChild.textContent.trim() : "";
+    var titre = titreDe(el);
     var haut = Math.round(36 * r);
     c.width = src.width; c.height = src.height + haut;
     var ctx = c.getContext("2d");
@@ -468,14 +517,16 @@ var mettre = function (t) {
   // (avant : répétée sous chacune). Texte adapté au doigt : sur un écran
   // tactile on ne glisse pas pour zoomer (le geste fait défiler la page) et
   // on ne survole pas.
-  var indicePage = null, indiceSeuil = "", indiceAn = false, indiceHab = false;
+  var indicePage = null, indiceSeuil = "", indiceAn = false, indiceHab = false, indiceMasquer = false;
   var tactile = !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
   function majIndice(el, seuil, avecAn, avecHab) {
     if (!el.parentNode) { return; }
     // Données dans la page (alerte, sonde) : seuil de la règle ou de la sonde.
-    if (seuil) { indiceSeuil = el.getAttribute("data-courbe") === "apercu" ? T(" · rouge : seuil") : T(" · rouge : seuil du modèle"); }
+    if (seuil) { indiceSeuil = el.getAttribute("data-courbe") === "apercu" ? T(" · rouge : seuil") : el.closest("[data-cadre-courbe]") ? T(" · rouge : limite") : T(" · rouge : seuil du modèle"); }
     indiceAn = indiceAn || avecAn;
     indiceHab = indiceHab || avecHab;
+    indiceMasquer = indiceMasquer || !!el.querySelector(".u-legend tr.u-series + tr.u-series + tr.u-series");
+    if (!indicePage) { indicePage = document.querySelector("[data-indice-courbes]"); } // place prévue dans la page
     if (!indicePage || !document.contains(indicePage)) {
       indicePage = document.createElement("p");
       indicePage.className = "indice-courbe";
@@ -484,6 +535,7 @@ var mettre = function (t) {
       premiere.parentNode.insertBefore(indicePage, premiere.nextSibling);
     }
     indicePage.textContent = (tactile ? T("Toucher une courbe : valeurs à cet instant") : T("Glisser : zoom · double-clic : retour")) +
+      (indiceMasquer ? T(" · clic sur un nom : masquer la courbe") : "") +
       indiceSeuil +
       (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "") +
       (indiceHab ? T(" · zone grise : habituel à cette heure-ci") : "");
@@ -494,10 +546,16 @@ var mettre = function (t) {
   // rafraîchie seulement tant qu'elle y reste. La page d'une machine a une
   // trentaine de courbes : sur téléphone on en voit une ou deux à la fois.
   // Une section repliée ne charge rien tant qu'elle n'est pas ouverte.
+  // data-rythme : secondes entre deux points de la courbe ; avant, le
+  // serveur rendrait la même chose (SPEC § 442).
+  function rythmeDe(el) { return parseInt(el.getAttribute("data-rythme") || "0", 10); }
+  function aRedemander(el) {
+    return !el.dessineLe || Date.now() - el.dessineLe >= Math.max(60000, rythmeDe(el) * 1000);
+  }
   var proches = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (entrees) {
     entrees.forEach(function (e) {
       e.target.proche = e.isIntersecting;
-      if (e.isIntersecting && (!e.target.dessineLe || Date.now() - e.target.dessineLe > 60000)) { dessiner(e.target); }
+      if (e.isIntersecting && aRedemander(e.target)) { dessiner(e.target); }
     });
   }, { rootMargin: "400px 0px" }) : null;
 
@@ -555,6 +613,8 @@ var mettre = function (t) {
         }
         el.dessineLe = Date.now();
         afficher(el, d);
+        var z = el.zoom && zoomAdresse(); // lien partagé, déjà zoomé
+        if (z) { affiner(el, z.de, z.a); }
       })
       // Une seule demande ratée n'efface pas la courbe : son âge le dit.
       .catch(function () { if (!el.u) { el.textContent = T("données indisponibles"); el.echec = true; } })
@@ -572,20 +632,31 @@ var mettre = function (t) {
     var series = [{ label: T("Heure"), value: function (u, v) { return v === null || v === undefined ? "—" : dateFr(v); } }];
     // Aires empilées (SPEC § 31) : chaque courbe posée sur la précédente ;
     // la légende montre la valeur propre de chaque courbe.
-    var empile = !!d.empile && d.series.length > 1, cumul = null, bandes = [];
-    d.series.forEach(function (s, i) {
-      var c = couleurSerie(i), v = s.v;
-      if (empile) {
-        cumul = v.map(function (x, k) {
+    var empile = !!d.empile && d.series.length > 1, bandes = [], premiere = 1;
+    var couleurs = d.series.map(couleurDe);
+    var cachees = el.cachees || {}; // noms masqués dans la légende, gardés d'un dessin à l'autre
+    // empiler : courbes et aires des séries visibles seulement. Une série
+    // masquée ne compte plus : celles du dessus redescendent (SPEC § 442).
+    function empiler(visible) {
+      var cumul = null, dessous = 0;
+      bandes = [];
+      premiere = 0;
+      return d.series.map(function (s, i) {
+        if (!visible(i)) { return s.v; }
+        cumul = s.v.map(function (x, k) {
           var bas = cumul ? cumul[k] : 0;
           return x === null ? bas : (bas === null ? 0 : bas) + x;
         });
-        v = cumul;
-        if (i > 0) { bandes.push({ series: [i + 1, i], fill: c + "55" }); }
-      }
-      donnees.push(v);
-      series.push({ label: s.nom, stroke: c, width: empile ? 1 : 1.75, spanGaps: false,
-        fill: empile ? (i === 0 ? c + "55" : undefined) : (seule ? c + "22" : undefined),
+        if (dessous) { bandes.push({ series: [i + 1, dessous], fill: couleurs[i] + "55" }); } else { premiere = i + 1; }
+        dessous = i + 1;
+        return cumul;
+      });
+    }
+    donnees = donnees.concat(empile ? empiler(function (i) { return !cachees[d.series[i].nom]; }) : d.series.map(function (s) { return s.v; }));
+    d.series.forEach(function (s, i) {
+      var c = couleurs[i];
+      series.push({ label: s.nom, stroke: c, width: empile ? 1 : 1.75, spanGaps: false, show: !cachees[s.nom],
+        fill: empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? c + "22" : undefined),
         value: function (u, x, si, k) { return formater(k === null || k === undefined ? x : s.v[k], d.unite); } });
     });
     // Semaine dernière : même période 7 jours plus tôt, en pointillé gris.
@@ -603,7 +674,7 @@ var mettre = function (t) {
     }
     var an = d.annotations || null;
     el.ageSur = !!(an && an.derniere);
-    el.derniere = el.ageSur ? an.derniere : derniereX(d);
+    el.derniere = el.ageSur ? an.derniere : derniereX(el.large || d); // zoom : la fin de la courbe entière
     majAge(el);
     var seuil = typeof d.seuil === "number" ? d.seuil : null;
     // Seuil loin au-dessus des valeurs (ex. 800 Mbit/s pour un trafic de
@@ -619,7 +690,7 @@ var mettre = function (t) {
     // valeurs, même en pourcentage (4 % sur 0-100 se lisait mal).
     var plafond = el.getAttribute("data-echelle") === "auto" ? null :
       d.unite === "percent" ? 100 : d.unite === "percentunit" ? 1 : null;
-    var hauteur = el.closest(".plein-ecran") ? Math.max(window.innerHeight - 260, 260) : el.closest("[data-regrouper-vides]") ? 200 : 220;
+    var hauteur = el.closest(".plein-ecran") ? Math.max(window.innerHeight - 260, 260) : hauteurDe(el);
     var opts = {
       // Onglet caché (largeur 0) : celle du dessin précédent.
       width: Math.max(el.clientWidth || (el.u ? el.u.width : 0), 200), height: hauteur, series: series, tzDate: tzDate,
@@ -654,6 +725,22 @@ var mettre = function (t) {
             zoomerTout(el, de, a);
           }
         }],
+        // Courbe masquée ou remontrée par la légende.
+        setSeries: [function (u, si, o) {
+          if (!o || o.show === undefined) { return; }
+          if (!el.enFiltre) {
+            el.cachees = {};
+            d.series.forEach(function (s, i) { if (!u.series[i + 1].show) { el.cachees[s.nom] = true; } });
+          }
+          etatLegende(u);
+          if (!empile) { return; }
+          var x = { min: u.scales.x.min, max: u.scales.x.max };
+          var neuves = [d.x].concat(empiler(function (i) { return u.series[i + 1].show; }));
+          u.delBand(null);
+          bandes.forEach(function (b) { u.addBand(b); });
+          u.setData(neuves, false);
+          u.setScale("x", x); // garde le zoom, recalcule la hauteur
+        }],
         setCursor: [function (u) {
           survolAnnotations(el, u, an);
           if ((u.cursor.idx === null || u.cursor.idx === undefined) && dernier >= 0) { u.setLegend({ idx: dernier }, false); }
@@ -679,6 +766,7 @@ var mettre = function (t) {
     el.textContent = "";
     el.u = new uPlot(opts, donnees, el);
     if (dernier >= 0) { el.u.setLegend({ idx: dernier }, false); }
+    legendeAuClavier(el.u);
     legendeCourte(el, d, dernier);
     if (!el.ecouteZoom) {
       el.ecouteZoom = true;
@@ -705,6 +793,30 @@ var mettre = function (t) {
       p.textContent = d.erreur;
       el.appendChild(p);
     }
+  }
+
+  // Légende au clavier (SPEC § 442) : Tab va d'un nom à l'autre, Entrée ou
+  // Espace masque la courbe, comme le clic.
+  function etatLegende(u) {
+    u.root.querySelectorAll(".u-legend tr.u-series").forEach(function (tr, i) {
+      var nom = tr.querySelector("th");
+      if (i > 0 && nom && u.series[i]) { nom.setAttribute("aria-pressed", u.series[i].show ? "true" : "false"); }
+    });
+  }
+  function legendeAuClavier(u) {
+    if (u.series.length < 3) { return; }
+    u.root.querySelectorAll(".u-legend tr.u-series").forEach(function (tr, i) {
+      var nom = tr.querySelector("th");
+      if (i === 0 || !nom) { return; }
+      nom.tabIndex = 0;
+      nom.setAttribute("role", "button");
+      nom.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") { return; }
+        e.preventDefault();
+        nom.click();
+      });
+    });
+    etatLegende(u);
   }
 
   // Légende courte (page d'un tableau, maquette du 26/11) : au-delà de 5
@@ -761,11 +873,13 @@ var mettre = function (t) {
   function appliquerFiltre(el) {
     if (!el.u) { return; }
     var mots = (el.filtre || "").toLowerCase().split(/\s+/).filter(Boolean);
+    el.enFiltre = true; // pas un choix fait dans la légende
     for (var i = 1; i < el.u.series.length; i++) {
       var nom = String(el.u.series[i].label || "").toLowerCase();
       var garde = mots.every(function (m) { return nom.indexOf(m) >= 0; });
       if (el.u.series[i].show !== garde) { el.u.setSeries(i, { show: garde }); }
     }
+    el.enFiltre = false;
   }
   function filtrer(el, nb) {
     if (!el.champFiltre && nb >= 6 && el.parentNode) {
@@ -783,7 +897,7 @@ var mettre = function (t) {
     if (el.filtre) { appliquerFiltre(el); }
   }
 
-  function tout() { regrouperVides(); document.querySelectorAll("[data-courbe]").forEach(function (el) { dessiner(el); }); }
+  function tout() { regrouperVides(); document.querySelectorAll("[data-courbe]").forEach(function (el) { if (!el.hasAttribute("data-rythme") || aRedemander(el)) { dessiner(el); } }); }
 
   // « Comparer avec la semaine dernière » pour toutes les courbes de la
   // page, retenu par ce navigateur (SPEC § 57). Case posée à côté du choix
@@ -803,7 +917,7 @@ var mettre = function (t) {
     cb.addEventListener("change", function () {
       comparerTout = cb.checked;
       try { window.localStorage.setItem(cleComparer, comparerTout ? "1" : "0"); } catch (e) { /* stockage refusé */ }
-      courbes.forEach(function (el) { el.comparer = comparerTout; var z = el.zoom; el.zoom = false; dessiner(el); el.zoom = z; });
+      courbes.forEach(function (el) { el.comparer = comparerTout; redemander(el); });
     });
     var cible = ancre.closest("label") || ancre;
     cible.insertAdjacentElement("afterend", lab);
@@ -819,7 +933,7 @@ var mettre = function (t) {
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { return; }
     document.querySelectorAll("[data-courbe]").forEach(function (el) {
-      if (!el.dessineLe || Date.now() - el.dessineLe >= 60000) { dessiner(el); }
+      if (aRedemander(el)) { dessiner(el); }
     });
   });
   // Thème changé (sélecteur du menu) : courbes redessinées aux nouvelles couleurs.

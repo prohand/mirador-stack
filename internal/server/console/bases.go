@@ -87,8 +87,8 @@ type baseSuivie struct {
 	ReponduLe   time.Time // dernière bonne réponse, si elle ne répond plus
 	SansReponse bool      // aucune bonne réponse en 7 jours
 	SansCopie   bool      // machine sans sauvegarde connue
-	Activite    string    // points de la petite courbe, 24 h
-	Pic         float64   // plus fort de ces 24 h, par seconde
+	Courbe      *courbeTW // nil : mesure pas donnée par ce moteur (SPEC § 443)
+	TitreCourbe string
 
 	Export *exportBase // SPEC § 430 ; nil : rien de trouvé
 	Langue i18n.Langue
@@ -137,6 +137,7 @@ func (b baseSuivie) Courbes() string {
 }
 
 type vueBases struct {
+	Mesures, Periodes        []lienTWChoix // des courbes (SPEC § 443)
 	Bases                    []baseSuivie
 	NbErreur, NbAttention    int
 	NbGris, NbExportables    int // sans relevé ; bases dont on attend un export
@@ -195,7 +196,9 @@ func (c *Console) pageBases(q *req) {
 		v.ASuivre = append(v.ASuivre, b)
 	}
 	c.dernieresReponses(ctx, v.Bases, q.t)
-	c.activiteBases(ctx, v.Bases, q.t)
+	mesure, p, mesures, periodes := choixBases(q.r.URL.Query())
+	v.Mesures, v.Periodes = mesures, periodes
+	c.courbesBases(ctx, q, v.Bases, mesure, p)
 	v.resumer(q.l)
 	ms, _ := c.machines(ctx)
 	for _, m := range ms {

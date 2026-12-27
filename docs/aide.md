@@ -363,6 +363,8 @@ section de cette page.
 ## Bases de données
 
 - **En haut** : bases suivies, taille totale, exports, puis « À faire » : ce qui manque, une seule fois, avec les bases concernées.
+- **Courbes** : choisir la mesure (activité, connexions, mémoire, taille) et la période (1 h à 30 jours) pour toutes les bases. Glisser
+  pour zoomer : toutes les bases montrent le même moment. Double-clic pour revenir. Trait rouge : la limite, quand la base s'en approche.
 - **Bord rouge ou orange** : la base elle-même a un problème. Une sauvegarde ou une version ancienne reste dans « À faire ».
 
 PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite et DuckDB : page **Bases de données** (menu, dès qu'une base est connue ; sinon `/databases`).
@@ -1158,7 +1160,9 @@ standard.
   ou presque sans visite.
 - **« À regarder »** : site qui ne reçoit plus rien (son journal étant toujours lu), plus de 5 % d'erreurs 5xx, trois fois plus ou trois
   fois moins de requêtes, réponses lentes. Ce ne sont pas des alertes : aucun message n'est envoyé.
-- **Valeurs** : passer la souris sur une courbe.
+- **Courbes** : passer la souris (ou toucher) pour lire les valeurs ; glisser pour zoomer, double-clic pour revenir ; cliquer un code
+  (2xx, 5xx…) pour le masquer et voir les autres en grand. Un zoom sur 24 h ou 7 jours montre plus de points. Le lien de la page garde
+  le zoom. Plein écran, PNG et CSV en haut à droite.
 - **15 min et 1 h** : chiffres, courbes et sites rechargés chaque minute.
 
 ### Voir chaque requête en direct

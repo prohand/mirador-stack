@@ -24462,7 +24462,6 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - « À regarder » : site qui ne reçoit plus rien, plus de 5 % d'erreurs 5xx, trois fois plus ou moins de requêtes, réponses lentes, avec
     le lien vers les requêtes ;
   - écart avec la veille (7 jours : la semaine d'avant), au total et par site ;
-  - valeurs au passage de la souris sur les courbes ;
   - 15 min et 1 h : page à jour toutes les minutes, sans la recharger ;
   - « 5xx 9 % » mène aux erreurs gardées 24 h, si ce réglage est coché.
 - **Corrigé** : un site muet disparaissait de la page ; la pointe sur 24 h et 7 jours n'avait pas de date ; sur téléphone, le titre était
@@ -24472,7 +24471,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Limites** : heure contre même heure la veille : un lundi se compare à un dimanche.
 - **Coût** : une lecture de plus, en cache 20 s. 50 sites, 7 jours de relevés : 23 ms sur 1 h, 256 ms sur 24 h, 1,2 s sur 7 jours à la
   première ouverture, 4 à 6 ms ensuite. Rien sur disque.
-- **Menaces** : aucune donnée nouvelle ; noms de sites échappés, y compris dans les bulles des courbes.
+- **Menaces** : aucune donnée nouvelle ; noms de sites échappés.
 - **Tests** : `trafic_web_veille_test.go`, `trafic_web_mesure_test.go`.
 
 ## 441. Clé publique du projet dans le README (demande du 27/12) **[À valider]**
@@ -24481,3 +24480,58 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Vérifié** : clé identique dans les versions 0.30.0 et 0.40.0 ; signature de l'agent 0.40.0 juste avec elle.
 - **Limite** : le README et la clé sont au même endroit. Un dépôt piraté changerait les deux : comparer aussi avec l'interface d'un
   serveur déjà installé.
+
+## 442. Trafic web : courbes interactives (demande du 27/12) **[À valider]**
+
+- **Demande** : « Pour trafic web il faudrait que le graphique soit interactif ».
+- **Fait** : les deux courbes utilisent le même moteur que les tableaux et les sondes (`graphes.js`) :
+  - valeurs sous le curseur, le même instant sur les deux courbes ;
+  - glisser pour zoomer, double-clic pour revenir ; le lien de la page garde le zoom ;
+  - 24 h et 7 jours : la partie zoomée est relue avec plus de points (jusqu'à un par minute) ;
+  - clic sur un code : masqué, les autres redescendent et l'échelle suit. Les 5xx, écrasées sous les 2xx, se voient enfin. Aussi au clavier ;
+  - plein écran, PNG, CSV.
+- **Vaut aussi pour les autres pages** : dans toutes les aires empilées, masquer une courbe recalcule les autres (avant, un trou
+  restait), et une courbe masquée le reste au rechargement.
+- **Choix** : rien de nouveau à télécharger (uPlot est déjà embarqué) ; l'ancien dessin fait par le serveur est retiré. Les courbes se
+  rechargent seules, à part du reste de la page, pour ne pas perdre un zoom ; 24 h : toutes les 10 min, 7 jours : toutes les heures.
+- **Limites** : au doigt, on lit les valeurs mais on ne zoome pas (le geste fait défiler la page) ; zoom fin seulement si les relevés
+  sont assez serrés, sinon les points déjà là restent ; « En direct » garde son dessin, refait chaque seconde ; il faut JavaScript.
+- **Coût** : aucune lecture de plus à l'ouverture (données dans la page) ; un zoom : 6 à 14 ms par courbe et 2 Ko, pour 50 sites. Rien
+  sur disque.
+- **Menaces** : `/data/web-traffic` a les droits de la page, coupée avec la fonction ; filtres échappés comme avant ; un zoom ne sort
+  pas de la période et ne dépasse pas 170 points.
+- **Tests** : `trafic_web_courbes_test.go` ; essai dans un vrai navigateur (curseur, zoom, codes masqués, clavier, lien, téléphone).
+
+## 443. Bases de données : courbes interactives (demande du 27/12) **[À valider]**
+
+- **Demande** : « Fais pareil pour les bases de données ».
+- **Fait** : la petite courbe dessinée par le serveur (§ 438) devient une vraie courbe, avec le même moteur que § 442 :
+  - un seul choix en haut, pour toutes les bases : activité, connexions, mémoire ou taille, sur 1 h, 24 h, 7 ou 30 jours ;
+  - curseur et zoom communs : toutes les bases montrent le même moment, pour voir laquelle a bougé en premier ;
+  - zoom avec plus de points, comparaison avec la semaine d'avant, plein écran, PNG, CSV ;
+  - trait rouge : maximum de connexions ou de mémoire, quand la courbe dépasse la moitié de ce maximum.
+- **Choix** : connexions sur 24 h et plus : le plus haut entre deux points, sinon une pointe de quelques minutes disparaît.
+- **Limites** : taille donnée seulement par les exporteurs PostgreSQL et MongoDB ; pas de courbe pour SQLite et DuckDB ; zoom fin
+  seulement si les relevés sont assez serrés ; il faut JavaScript.
+- **Coût** (20 PostgreSQL de 10 bases, 7 jours de relevés) : page 71 ms au plus à l'ouverture ; une courbe seule 1 à 24 ms et 3 Ko. Une
+  lecture par type de base pour 1 h et 24 h ; 7 et 30 jours : demandées une par une, à l'approche de l'écran. Rien sur disque, rien dans
+  l'agent.
+- **Menaces** : `/data/databases` a les droits de la page (fermée aux comptes limités) ; seules les mesures prévues se lisent, machine
+  et exporteur sont échappés ; période et nombre de points bornés.
+- **Tests** : `bases_courbes_test.go`, sur de vraies pages d'exporteurs ; essai dans un vrai navigateur.
+
+## 444. Fausse alerte « Fichier sensible exposé » avec Pangolin (retour du 27/12) **[À valider]**
+
+- **Retour** : alerte pour `/.env.production`, alors que l'adresse montre la page de connexion de Pangolin.
+- **Cause** : Pangolin répond « 200 » à cette adresse, avec sa page de connexion. L'agent la reconnaissait seulement si une autre réponse
+  du même envoi (une minute) avait exactement la même taille.
+- **Fait** :
+  - interface de Pangolin (routeur Traefik `next-router`, nom donné par son installation) : jamais prise pour un fichier ;
+  - tous les sites : les tailles sont retenues d'un envoi à l'autre, et quelques octets d'écart sont acceptés (3 %, pages de plus de 2 Ko) ;
+  - le texte de l'alerte dit quoi faire quand une page de connexion s'affiche.
+- **Limites** : un autre site qui répond « 200 » à tout peut encore tromper une fois, au premier fichier demandé ; un vrai fichier de plus
+  de 2 Ko, à 3 % près de la taille d'une page du site, ne serait pas signalé. Un `.env` est presque toujours plus petit.
+- **Coût** : 200 sites et 30 tailles par site au plus, environ 1 Mo au pire. Rien sur disque.
+- **Menaces** : des noms de sites inventés ne prennent pas la place des vrais ; l'agent ne va toujours pas ouvrir l'adresse lui-même.
+- **À mettre à jour** : l'agent de la machine qui a le proxy.
+- **Tests** : `TestPageDeConnexionPasUnFichier`, `TestAttaquesNotees`.

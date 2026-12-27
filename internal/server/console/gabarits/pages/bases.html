@@ -9,13 +9,16 @@
 {{if $d.ASuivre}}<div class="notif-tuile"><small>{{t "Pas encore suivies"}}</small><b>{{len $d.ASuivre}}</b><small><a href="#docker">{{t "Voir le bloc à coller"}}</a></small></div>{{end}}</div>{{end}}
 {{if $d.AFaire}}<section class="carte" id="a-faire"><h2>{{t "À faire"}}</h2><ul class="bases-afaire">{{range $d.AFaire}}<li><div><b>{{if .Classe}}<i class="puce-gravite {{.Classe}}" aria-hidden="true"></i>{{end}}{{t .Titre}}</b> <small class="doux">{{t .Aide}}{{if .Lien}} <a href="{{.Lien}}">{{t .Voir}}</a>{{end}}</small></div>
 <div class="qui">{{range .Qui}}<span><a href="{{.Lien}}">{{.Nom}}</a>{{with .Detail}} <small class="doux">{{.}}</small>{{end}}</span>{{end}}</div></li>{{end}}</ul></section>{{end}}
-{{if $d.Bases}}<div class="grille-apps">{{range $d.Bases}}
+{{if $d.Bases}}<div class="bases-choix" id="bases"><nav aria-label="{{t "Courbe"}}"><span class="segment">{{range $d.Mesures}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{t .Nom}}</a>{{end}}</span></nav>
+<nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Periodes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{t .Nom}}</a>{{end}}</span></nav>
+<p class="indice-courbe" data-indice-courbes></p></div>
+<div class="grille-apps">{{range $d.Bases}}
 <section class="carte app base{{if eq .Etat "erreur"}} panne{{else if eq .Etat "attention"}} degradee{{end}}" id="{{.Ancre}}">
 <div class="tete"><h2>{{.Titre}}</h2><span class="pastille {{if ne .Etat "gris"}}{{.Etat}}{{end}}">{{t .Texte}}</span></div>
 <p class="base-ou"><a href="{{lienMachine .Machine}}">{{.Machine}}</a> <small class="doux">{{.Moteur}}{{with .Version}} {{.}}{{end}}</small></p>
 {{range .Raisons}}<p class="cause">{{t .Texte}}{{with .Detail}} {{.}}{{end}}</p>{{end}}
 {{if .Perdue}}<p class="doux">{{if .SansReponse}}{{t "Aucune réponse depuis plus de 7 jours."}}{{else if not .ReponduLe.IsZero}}{{t "Dernière réponse"}}{{t " : "}}{{quandS .ReponduLe}}{{end}}</p>{{end}}
-{{if .Activite}}<div class="base-activite"><svg viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Activite}}"></polyline></svg><small class="doux">{{t "Activité, 24 h"}} · {{t "au plus"}} {{decimale .Pic}} /s</small></div>{{end}}
+<div class="base-courbe" data-cadre-courbe="{{.Titre}}"><h3 data-base="{{.Titre}} · ">{{.TitreCourbe}}</h3>{{with .Courbe}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Pas donnée par l'exporteur de ce moteur."}}</p>{{end}}</div>
 {{if and (not .Muette) .Max}}<dl class="base-faits">
 <div><dt>{{t "Connexions ouvertes"}}</dt><dd>{{printf "%.0f" .Connexions}} / {{printf "%.0f" .Max}} <span class="mini-barre {{if ge .Part 85.0}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .Part}}"></u></i></span></dd></div>
 <div><dt>{{if .Postgres}}{{t "Transactions"}}{{else if .Redis}}{{t "Commandes"}}{{else if .Mongo}}{{t "Opérations"}}{{else}}{{t "Requêtes"}}{{end}}</dt><dd>{{decimale .Requetes}} /s</dd></div>

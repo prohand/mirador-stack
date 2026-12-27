@@ -4,8 +4,6 @@ package console
 
 import (
 	"context"
-	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -131,57 +129,3 @@ func (c *Console) dernieresReponses(ctx context.Context, bases []baseSuivie, t t
 
 // Perdue : la base, ou ce qui la lit, ne répond plus.
 func (b baseSuivie) Perdue() bool { return b.Muette || b.injoignable }
-
-// activiteBases : petite courbe des dernières 24 h, un point par demi-heure.
-// Une requête par moteur présent.
-func (c *Console) activiteBases(ctx context.Context, bases []baseSuivie, t time.Time) {
-	if c.lecteur == nil {
-		return
-	}
-	par, moteurs := map[string]*baseSuivie{}, map[string]bool{}
-	for i := range bases {
-		b := &bases[i]
-		par[b.Machine+"\x00"+b.Job] = b
-		switch {
-		case b.Postgres():
-			moteurs["pg_stat_database_xact_commit"] = true
-		case b.Redis():
-			moteurs["redis_commands_processed_total"] = true
-		case b.Mongo():
-			moteurs["mongodb_op_counters_total"] = true
-		default:
-			moteurs["mysql_global_status_queries"] = true
-		}
-	}
-	const pas, duree = 30 * time.Minute, 24 * time.Hour
-	debut := t.Add(-duree)
-	for serie := range moteurs {
-		courbes, _, err := c.lecteur.Plage(ctx, `sum by (instance, job) (rate(`+serie+`[30m]))`, debut, t, pas)
-		if err != nil {
-			c.lectureRatee(ctx, "activité des bases", err)
-			continue
-		}
-		for _, cb := range courbes {
-			b := par[cb.Etiquettes.Get("instance")+"\x00"+cb.Etiquettes.Get("job")]
-			if b == nil {
-				continue
-			}
-			for _, x := range cb.V {
-				if !math.IsNaN(x) && !math.IsInf(x, 0) {
-					b.Pic = max(b.Pic, x)
-				}
-			}
-			if b.Pic <= 0 || len(cb.V) < 3 {
-				continue
-			}
-			var s strings.Builder
-			for i, x := range cb.V {
-				if math.IsNaN(x) || math.IsInf(x, 0) {
-					continue
-				}
-				fmt.Fprintf(&s, "%.1f,%.1f ", float64(cb.T[i]-debut.UnixMilli())/float64(duree/time.Millisecond)*200, 27-x/b.Pic*25)
-			}
-			b.Activite = strings.TrimSpace(s.String())
-		}
-	}
-}

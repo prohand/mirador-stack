@@ -1,6 +1,8 @@
 {
   " (survoler)": " (hover)",
   " · bandes : alertes · traits gris : événements": " · bands: alerts · grey lines: events",
+  " · clic sur un nom : masquer la courbe": " · click a name: hide the line",
+  " · rouge : limite": " · red: limit",
   " · rouge : seuil": " · red: threshold",
   " · rouge : seuil du modèle": " · red: template threshold",
   " · zone grise : habituel à cette heure-ci": " · grey area: usual for this time of day",
@@ -192,6 +194,7 @@
   "requête refusée": "query rejected",
   "reçu": "received",
   "reçu %s, envoyé %s": "received %s, sent %s",
+  "req/min": "req/min",
   "réduire": "show less",
   "sans nom": "no name",
   "serveur redémarré il y a peu : l'agent reprend le direct d'ici %s au plus": "server restarted recently: the agent resumes live view within %s at most",

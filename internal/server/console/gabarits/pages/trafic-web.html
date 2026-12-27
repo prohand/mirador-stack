@@ -52,7 +52,12 @@
 {{end}}{{/* Flux */}}
 </div>
 
-{{end}}{{else}}{{if $d.Auto}}<div data-rafraichir="{{$d.Fragment}}" data-intervalle="{{$d.Auto}}">{{template "tw-corps" .}}</div>{{else}}{{template "tw-corps" .}}{{end}}
+{{end}}{{else}}<div{{if $d.Auto}} data-rafraichir="{{$d.Fragment}}" data-intervalle="{{$d.Auto}}"{{end}}>{{template "tw-haut" .}}</div>
+{{if not $d.Vide}}<section class="carte"><h2>{{t "Requêtes par minute"}}</h2>
+{{with $d.CourbeRequetes}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
+<section class="carte"><h2>{{t "Temps de réponse"}}</h2>
+{{with $d.CourbeTemps}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}</section>{{end}}
+<div{{if $d.Auto}} data-rafraichir="{{$d.FragmentSites}}" data-intervalle="{{$d.Auto}}"{{end}}>{{template "tw-sites" .}}</div>
 {{end}}{{/* Direct */}}
 {{if not $d.Direct}}{{with $d.Classements}}{{$lienPays := .LienPays}}{{with .Monde}}<section class="carte tw-carte-monde" id="carte" aria-label="{{t "Carte du monde"}}"><h2>{{t "D'où viennent les requêtes"}} <span class="sous">· {{$d.Classements.Titre}} · {{tf "pays : %d" .NbPays}}</span></h2>
 <svg class="tw-monde" viewBox="0 58 1000 442" role="img" aria-label="{{t "Carte du monde des requêtes par pays"}}"><path d="{{.Bord}}" class="ocean"/><path d="{{.Grille}}" class="grille"/>

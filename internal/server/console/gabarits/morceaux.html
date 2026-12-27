@@ -721,18 +721,16 @@ page. Quatre onglets, sans script : des boutons radio et la feuille de style. */
 <td data-tri="{{.Ecriture.Unix}}">{{if .Ecriture.IsZero}}<span class="doux">—</span>{{else}}{{quandS .Ecriture.Unix}}{{end}}</td></tr>
 {{end}}</tbody></table></div>{{end}}
 
-{{/* Chiffres, courbes et sites du trafic web, rechargés toutes les minutes (SPEC § 440). */}}
-{{define "tw-corps"}}{{$d := .D}}
+{{/* Trafic web : le haut (à regarder, chiffres) et le tableau des sites, rechargés toutes les minutes (SPEC § 440) ; les courbes entre les deux (§ 442). */}}
+{{define "tw-haut"}}{{$d := .D}}
 {{if $d.ARegarder}}<section class="carte" id="a-regarder"><h2>{{t "À regarder"}}</h2><ul class="tw-regarder">{{range $d.ARegarder}}<li><span><i class="puce-gravite {{.Classe}}" aria-hidden="true"></i><b>{{.Titre}}</b></span><span><a href="{{.Lien}}">{{.Site}}</a> <small class="doux">{{.Machine}}</small></span><span>{{.Detail}}{{if .LienVoir}} · <a href="{{.LienVoir}}">{{.Voir}}</a>{{end}}</span></li>{{end}}</ul></section>{{end}}{{if $d.Vide}}<section class="carte"><p class="vide">{{t "Aucune requête reçue sur la période."}}</p>
 <p class="sous">{{t "Les agents cherchent les journaux d'accès toutes les 30 s : dossiers habituels (/var/log/nginx, apache2, httpd, caddy, traefik, haproxy), chemins de la configuration de nginx et d'Apache, volumes et sortie des conteneurs Docker, journal du système. Voir la page « Sources »."}} <a href="{{$d.Onglet.LienSources}}">{{t "Voir les sources"}} ›</a></p></section>
 {{else}}
 <div class="kpis">{{range $d.Kpis}}<div class="kpi"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur">{{.Valeur}}{{with .Unite}} <span>{{.}}</span>{{end}}</div>{{if .Bas}}<div class="kpi-bas{{if .Rouge}} rouge{{end}}">{{.Bas}}</div>{{end}}{{with .Ecart}}<div class="kpi-bas">{{.}}</div>{{end}}</div>{{end}}</div>
-<section class="carte"><header class="tw-tete"><h2>{{t "Requêtes par minute"}}</h2>
-<span class="tw-leg">{{range $d.Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}{{if $d.AutresClasses}}<span><i class="tw-ca"></i>{{t "autre (TCP…)"}}</span>{{end}}</span></header>
-{{if $d.CourbeRequetes}}{{$d.CourbeRequetes}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
-<section class="carte"><header class="tw-tete"><h2>{{t "Temps de réponse"}}</h2>
-<span class="tw-leg"><span><i class="tw-l50"></i>{{t "médiane"}}</span><span><i class="tw-l95"></i>{{t "p95"}}</span></span></header>
-{{if $d.CourbeLatence}}{{$d.CourbeLatence}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}</section>
+{{end}}
+{{end}}
+{{define "courbe-interactive"}}<div class="graphe" data-courbe="{{.Adresse}}"{{if .JSON}} data-json="{{.JSON}}"{{end}}{{if .Rythme}} data-rythme="{{.Rythme}}"{{end}}{{if .Fin}} data-fin{{end}}></div>{{end}}
+{{define "tw-sites"}}{{$d := .D}}{{if not $d.Vide}}
 <section class="carte"><h2>{{t "Sites"}} <span class="sous">· {{tf "sur %s" $d.NomPeriode}}</span></h2>
 <div class="defile"><table class="tw-tab">
 <thead><tr><th class="n">#</th><th>{{t "Site"}}</th><th class="n">{{t "Requêtes"}}</th><th>{{t "Codes"}}</th><th class="n">{{t "p95"}}</th><th class="n">{{t "Envoyé"}}</th><th class="n tw-tel-cache">{{t "Reçu"}}</th></tr></thead>

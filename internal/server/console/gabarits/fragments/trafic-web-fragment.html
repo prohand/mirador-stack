@@ -1,1 +1,1 @@
-{{define "contenu"}}{{template "tw-corps" .}}{{end}}
+{{define "contenu"}}{{if eq .D.Partie "sites"}}{{template "tw-sites" .}}{{else}}{{template "tw-haut" .}}{{end}}{{end}}
