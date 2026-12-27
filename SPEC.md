@@ -24884,7 +24884,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun, texte seulement. **Menaces** : fichier créé par l'administrateur sur sa machine ; mirador ne lance rien.
 - **Essayé** sur les modèles officiels : réglage effacé, déjà en place, modèle trop changé. En place chez l'utilisateur.
 
-## 463. Trafic web : attente des agents mirador, et ancien faux site (retour du 27/12) **[À valider]**
+## 463. Trafic web : attente des agents mirador, et ancien faux site (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** (capture après la 0.44.2) : les sites sont enfin séparés, mais « Temps de réponse p95 : > 30 s » et « − 94 % ».
 - **Cause du « > 30 s »** : un agent demande sa configuration, et le serveur garde exprès la demande ouverte 40 s (réponse 304). Quand
@@ -24898,7 +24898,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestAttenteAgentMirador`, `TestTraficWebVeille`, `TestPhraseSansDuree`. **À mettre à jour** : le serveur, et les agents des
   machines qui servent de proxy à mirador.
 
-## 464. Conteneur relancé : l'alerte se ferme tout de suite ; prochain contrôle toujours visible (retour du 27/12) **[À valider]**
+## 464. Conteneur relancé : l'alerte se ferme tout de suite ; prochain contrôle toujours visible (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : « Docker : conteneur arrêté » reste ouverte alors que le conteneur a redémarré et que le contrôle vient d'être fait ; et
   « prochain contrôle » ne s'affiche qu'au survol.
@@ -24918,7 +24918,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestConteneurDernierEtat` (ancienne règle montrée fausse), `TestRegleConteneurArrete`, `TestAllegeurEtatConteneur`.
   **À mettre à jour** : le serveur ; les agents des machines Docker pour le cas « moins de 2 min ».
 
-## 465. Messagerie : « envoi coupé » à tort (retour du 27/12) **[À valider]**
+## 465. Messagerie : « envoi coupé » à tort (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** (capture) : toutes les boîtes mailcow portent « envoi coupé » en rouge, dont une qui vient d'envoyer 113 messages.
 - **Cause** : mirador lit `smtp_access` de la boîte. Dans mailcow, ce droit ne vaut que pour le mot de passe principal ; les mots de passe
@@ -24932,7 +24932,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun, rien de plus n'est lu. **Menaces** : avant, une boîte piratée par un mot de passe d'application semblait coupée.
 - **Tests** : `TestPageMail`. **À mettre à jour** : le serveur seulement.
 
-## 466. Messagerie : protocoles de chaque boîte mailcow (demande du 27/12) **[À valider]**
+## 466. Messagerie : protocoles de chaque boîte mailcow (demande du 27/12) **[Validé le 27/12]**
 
 - **Demande** (capture d'un autre outil) : « IMAP POP3 SMTP Sieve TLS » sous chaque boîte.
 - **Fait** : point vert = ouvert, barré = fermé, pour le mot de passe principal. Une phrase sous le tableau le dit, et rappelle que les mots
