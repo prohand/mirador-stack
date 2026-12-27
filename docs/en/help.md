@@ -356,6 +356,9 @@ this page.
 <a id="exporteurs"></a>
 ## Databases
 
+- **At the top**: databases followed, total size, exports, then "To do": what is missing, said once, with the databases concerned.
+- **Red or orange edge**: the database itself has a problem. A backup or an old version stays in "To do".
+
 PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite and DuckDB: **Databases** page (in the menu once a database is known; otherwise `/databases`).
 
 - **In Docker**: nothing to set up. The machine's agent finds the databases, and the page gives **a single block to paste**
@@ -406,11 +409,12 @@ PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, SQLite and DuckDB: **Databas
 
 Menu › **Consumption**, as soon as a device reports its watts (otherwise `/energy`).
 
-- **Sources**: UPS plugged into a Synology NAS read over SNMP; a server's management card (iDRAC, iLO…); UPS monitored by
+- **Sources**: UPS plugged into a Synology NAS read over SNMP; UPS with a network card read over SNMP; a server's management card (iDRAC, iLO…); UPS monitored by
   NUT, with `nut_exporter` read by the collector.
 - **Shown**: watts right now, 24 h average, kWh and cost per month and per year, 30-day curve.
 - **Cost**: give the price per kWh in the page settings.
 - **"Power to be given"**: the UPS only tells its load in %. Give its maximum power in **watts** (not VA).
+- **Same UPS seen twice** (USB on the NAS and network card): it is counted twice. Set one to "no" in the settings.
 - **Total**: once there is a UPS, management cards are not added, so that a server behind it is not counted twice. Can be
   changed for each device.
 - **Turn the page off**: Settings › Features › "Power consumption". Nothing is computed then; the settings are kept.
@@ -466,12 +470,24 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   value is back past the threshold by this margin (avoids flapping alerts).
 - "Pace": how often the rule is evaluated (empty: 1 min).
 
-<a id="heartbeat"></a>
+<a id="onduleur-reseau"></a>
+## UPS with a network card
+
+- **Add it**: collector page, SNMP reading, "onduleur" preset; address of the card and read-only community (v3 when possible).
+- **Works with** cards that follow the UPS standard (UPS-MIB, RFC 1628, most of them) and APC cards.
+- **Read**: mains or battery, battery charge and runtime, temperature, load, watts, voltages, alarms. Read-only: mirador cannot switch
+  off or restart an outlet.
+- **Nothing shows up?** Turn SNMP on in the card and allow the collector's address.
+- **Alerts and charts** provided; the UPS also counts in "Consumption" and "Power cut".
+- **Update the collector first**: an old one refuses this preset.
+
+<a id="coupure-courant"></a>
 ## Power cut
 
 - **One alert per site**: when a UPS switches to battery, machines of the same site that go silent are added to its "Power cut" alert
   instead of sending one message each. One message when power is back, with those still off.
-- **Needed**: a UPS plugged into a Synology NAS read over SNMP, and the same **site** set on the NAS (or its collector) and on the
+- **Needed**: a UPS read over SNMP (its network card, or the Synology NAS it is plugged into), and the same **site** set on the UPS
+  or the NAS (or its collector) and on the
   machines. Without a site, nothing is gathered.
 - **NAS off, empty battery**: mirador does not say "power is back". It waits until the UPS answers again, 24 h at most.
 - **Machines going off one after the other**: one message every 15 min at most.
@@ -479,6 +495,7 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   Alerts › Mutes and maintenance › Dependencies, "Rules that mean "UPS on battery"".
 - **See**: Alerts › Outages.
 
+<a id="heartbeat"></a>
 ## Notifications: heartbeat
 
 - A simple GET to the set address, at each interval.
@@ -1080,6 +1097,15 @@ Containers: nothing to do if the access log goes to standard output.
 | **Web traffic › Sources** | every log found (one table, those to fix on top), “To fix” cards, machines (exclude), metrics pages |
 | **Settings › Web traffic** | client paths and addresses, what is kept, data erasing |
 | **Machine › Web traffic tab** | the machine's last hour: figures, sites, sources (when it has some) |
+
+### Needs attention, and comparison with the day before
+
+- **Compared with**: the same time yesterday (15 min, 1 h), the 24 h before, the 7 days before. Nothing is shown when the site was
+  unknown or had almost no visit.
+- **"Needs attention"**: site that no longer receives anything (its log still being read), more than 5% of 5xx errors, three times
+  more or fewer requests, slow responses. These are not alerts: no message is sent.
+- **Values**: hover over a chart.
+- **15 min and 1 h**: figures, charts and sites reloaded every minute.
 
 ### Seeing every request live
 

@@ -135,7 +135,7 @@ func validerUniFi(u *UniFi, connus map[string]bool) error {
 type CibleSNMP struct {
 	Machine     string `json:"machine"`                   // équipement rattaché (instance)
 	Adresse     string `json:"adresse"`                   // IP du LAN[:port] (161 par défaut)
-	Prereglage  string `json:"prereglage"`                // « synology » ou « standard »
+	Prereglage  string `json:"prereglage"`                // « synology », « onduleur » ou « standard »
 	Version     string `json:"version,omitempty"`         // "3" (défaut, vide), "2c" ou "1"
 	Communaute  string `json:"communaute,omitempty"`      // v1 et v2c (chiffrée sur le serveur)
 	Niveau      string `json:"niveau,omitempty"`          // v3 : authPriv (défaut, vide), authNoPriv, noAuthNoPriv
@@ -156,6 +156,10 @@ type CibleSNMP struct {
 // (SPEC § 214.6). Un plus ancien refuserait toute sa configuration : le
 // serveur ne lui envoie que les relevés v3 qu'il connaît, sans topologie.
 const CapaciteSNMP2 = "snmp2"
+
+// CapaciteOnduleur : annoncée par un collecteur qui connaît le préréglage
+// « onduleur » (SPEC § 437) ; un plus ancien ne reçoit pas ces relevés.
+const CapaciteOnduleur = "snmp-onduleur"
 
 // AncienAuthSNMP, AncienChiffrementSNMP : protocoles compris par un
 // collecteur sans CapaciteSNMP2.
@@ -223,7 +227,7 @@ const (
 )
 
 // Prereglages : listes d'OID connues du collecteur.
-var Prereglages = map[string]bool{"synology": true, "standard": true}
+var Prereglages = map[string]bool{"synology": true, "onduleur": true, "standard": true}
 
 // AuthSNMP, ChiffrementSNMP : protocoles v3 acceptés (tous ceux de gosnmp),
 // du plus sûr au plus ancien (ordre des listes de l'interface).
@@ -311,7 +315,7 @@ func validerSNMP(cibles []CibleSNMP, connus map[string]bool) error {
 		case vus[c.Machine]:
 			return fmt.Errorf("%s : en double", quoi)
 		case !Prereglages[c.Prereglage]:
-			return fmt.Errorf("%s : préréglage inconnu (synology, standard)", quoi)
+			return fmt.Errorf("%s : préréglage inconnu (synology, onduleur, standard)", quoi)
 		case c.Intervalle != 0 && (time.Duration(c.Intervalle) < 30*time.Second || time.Duration(c.Intervalle) > 10*time.Minute):
 			return fmt.Errorf("%s : intervalle de 30 s à 10 min", quoi)
 		}

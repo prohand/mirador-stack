@@ -5087,6 +5087,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - NAS éteint, batterie vide : pas de faux « courant revenu ».
 - **Mesures** : 24 µs toutes les 5 s pour 300 alertes. **À mettre à jour** : le serveur seulement.
 
+## Onduleurs réseau, bases, trafic web, sécurité avant connexion (SPEC § 437 à 441) **[À valider]**
+
+- **Onduleurs** : carte réseau relevée en SNMP par le collecteur, sept alertes, consommation, coupure de courant.
+- **Bases de données** : chiffres et « À faire » en haut, activité sur 24 h, cartes orange seulement pour un vrai problème.
+- **Trafic web** : « À regarder », écart avec la veille, valeurs sur les courbes, mise à jour toute seule ; affichage réparé sur téléphone.
+- **Avant connexion** : aucun moyen d'entrer ; une attaque par la mémoire et trois petites gênes corrigées.
+- **README** : clé publique du projet et son empreinte.
+- **À mettre à jour** : le serveur ; le collecteur pour les onduleurs.
+- **Mesures** : attaque de la page de connexion : 620 Mo au plus avant, 221 Mo après (programme d'attaque compris) ; Trafic web 23 ms sur 1 h,
+  1,2 s sur 7 jours à la première ouverture ; onduleur : 12 séries, rien sur disque.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

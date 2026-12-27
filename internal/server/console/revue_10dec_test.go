@@ -173,6 +173,9 @@ func TestAttentesOIDCParAdresse(t *testing.T) {
 	b.reglerSSO(i)
 	cl := b.client()
 	for n := 0; n < maxAttentes+10; n++ {
+		if n%oidcMinute == 0 {
+			b.c.hooks.nb = nil // une autre minute (SPEC § 439)
+		}
 		if code, _, h := b.get(cl, "/login/oidc"); code != http.StatusSeeOther || !strings.HasPrefix(h.Get("Location"), i.srv.URL) {
 			t.Fatalf("demande %d : %d %s", n, code, h.Get("Location"))
 		}
@@ -180,6 +183,7 @@ func TestAttentesOIDCParAdresse(t *testing.T) {
 	if n := len(b.c.oidc.attentes); n > attentesParAdresse {
 		t.Errorf("%d connexions en cours gardées pour une seule adresse", n)
 	}
+	b.c.hooks.nb = nil
 	// La dernière connexion de cette adresse aboutit toujours.
 	if code, _, loc := b.connexionSSO(cl, i, "/login/oidc", map[string]any{"sub": "u-lea", "preferred_username": "lea"}); code != http.StatusSeeOther || loc != "/" {
 		t.Errorf("connexion après la rafale : %d %s", code, loc)

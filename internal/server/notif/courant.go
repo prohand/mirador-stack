@@ -69,7 +69,7 @@ const (
 
 // ReglesCourantDefaut : règles fournies qui veulent dire « sur batterie ».
 func ReglesCourantDefaut() []string {
-	return []string{"NasOnduleurSurBatterie", "SynologyOnduleurSurBatterie"}
+	return []string{"NasOnduleurSurBatterie", "SynologyOnduleurSurBatterie", "OnduleurReseauSurBatterie"}
 }
 
 // Courantes : règles de courant en vigueur (vide en base : celles fournies).

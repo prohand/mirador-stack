@@ -1333,6 +1333,7 @@ func ajouterRangees(avant, apres []vueRangee, tableau string) []vueRangee {
 func (c *Console) tableauEquipement(ctx context.Context, nom string, t time.Time) (tableau, variable, valeur string) {
 	for _, x := range []struct{ expr, tableau, variable string }{
 		{`count(last_over_time(systemStatus{job="snmp", instance=` + strconv.Quote(nom) + `}[1d]))`, "synology", "nas"},
+		{`count(last_over_time(mirador_onduleur_source{instance=` + strconv.Quote(nom) + `}[1d]))`, "onduleur", "onduleur"},
 		{`count(last_over_time(up{job="unifi", instance=` + strconv.Quote(nom) + `}[1d]))`, "unifi", ""},
 	} {
 		if e, err := c.instant(ctx, x.expr, t); err == nil && len(e) > 0 {

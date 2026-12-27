@@ -79,6 +79,16 @@ type baseSuivie struct {
 	refuse            bool    // Redis : plein, il refuse les écritures
 	ecritureRatee     bool    // Redis : dernière écriture sur le disque ratée
 	absents           []string
+	injoignable       bool // l'exporteur répond, pas la base
+
+	// SPEC § 438.
+	Prise       float64   // octets gagnés en 7 jours
+	PriseConnue bool      // taille connue il y a 7 jours
+	ReponduLe   time.Time // dernière bonne réponse, si elle ne répond plus
+	SansReponse bool      // aucune bonne réponse en 7 jours
+	SansCopie   bool      // machine sans sauvegarde connue
+	Activite    string    // points de la petite courbe, 24 h
+	Pic         float64   // plus fort de ces 24 h, par seconde
 
 	Export *exportBase // SPEC § 430 ; nil : rien de trouvé
 	Langue i18n.Langue
@@ -104,6 +114,24 @@ func (b baseSuivie) Part() float64 {
 	return min(100, 100*b.Connexions/b.Max)
 }
 
+// Titre : de quoi reconnaître la base (SPEC § 438) : son conteneur, le nom
+// donné à son exporteur, ou son moteur si ce nom ne dit rien de plus.
+func (b baseSuivie) Titre() string {
+	if n := b.Conteneur(); n != "" {
+		return n
+	}
+	switch strings.ToLower(b.Job) {
+	case "", "postgres", "postgresql", "mysql", "mariadb", "mongodb", "mongo", "redis", "valkey":
+		return b.Moteur
+	}
+	return b.Job
+}
+
+// Ancre de la carte dans la page.
+func (b baseSuivie) Ancre() string { return ancreBase(b.Machine, b.Job) }
+
+func (b baseSuivie) PriseOctets() int64 { return int64(b.Prise) }
+
 func (b baseSuivie) Courbes() string {
 	return "/dashboards/bases-de-donnees?instance=" + url.QueryEscape(b.Machine)
 }
@@ -111,6 +139,11 @@ func (b baseSuivie) Courbes() string {
 type vueBases struct {
 	Bases                    []baseSuivie
 	NbErreur, NbAttention    int
+	NbGris, NbExportables    int // sans relevé ; bases dont on attend un export
+	NbExports                int // celles qui en ont un
+	Place, Prise             int64
+	PriseConnue              bool
+	AFaire                   []pointBase
 	Incomplet                bool
 	GarderPostgres, GarderMy string
 	GarderRedis, GarderMongo string
@@ -149,7 +182,7 @@ func (c *Console) pageBases(q *req) {
 			l[i].SansSauvegarde = sans[l[i].Machine]
 		}
 	}
-	c.completerBases(ctx, q.l, v.Bases, sans, q.t)
+	c.completerBases(ctx, v.Bases, sans, q.t)
 	if suivi {
 		c.chercherExports(q, v.Bases, trouvees, connues)
 	}
@@ -161,14 +194,9 @@ func (c *Console) pageBases(q *req) {
 		b.SansSauvegarde = sans[b.Machine]
 		v.ASuivre = append(v.ASuivre, b)
 	}
-	for _, b := range v.Bases {
-		switch b.Etat {
-		case "erreur":
-			v.NbErreur++
-		case "attention":
-			v.NbAttention++
-		}
-	}
+	c.dernieresReponses(ctx, v.Bases, q.t)
+	c.activiteBases(ctx, v.Bases, q.t)
+	v.resumer(q.l)
 	ms, _ := c.machines(ctx)
 	for _, m := range ms {
 		if m.Type == "collecteur" && m.Statut == "approuvee" {
@@ -353,6 +381,7 @@ func (b *baseSuivie) juger(l i18n.Langue, repond bool) {
 		b.Raisons = []raisonCyber{{Texte: "l'exporteur, le collecteur ou l'agent ne répond plus"}}
 		return
 	case !repond:
+		b.injoignable = true
 		b.Etat, b.Texte = "erreur", "injoignable"
 		b.Raisons = []raisonCyber{{Texte: "l'exporteur répond, pas la base : arrêtée, pleine, ou mot de passe refusé"}}
 		return

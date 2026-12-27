@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"fmt"
+	"html/template"
+	"math"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/server/alertes"
+)
+
+// Trafic web comparé à la veille, et ce qui mérite un coup d'œil (SPEC
+// § 440). Les courbes montraient tout, mais ne disaient pas quoi regarder :
+// un site qui ne reçoit plus rien disparaissait même du tableau.
+
+const (
+	minCompareTW = 50.0  // requêtes : en dessous, un écart ne veut rien dire
+	minEcartTW   = 200.0 // pour signaler une hausse ou une chute
+	foisTW       = 3.0
+)
+
+// decalageTW : à quoi comparer. Courtes périodes : la même heure hier
+// (l'heure d'avant n'a pas le même public).
+func decalageTW(p periodeTW) (time.Duration, string) {
+	switch {
+	case p.Duree < 24*time.Hour:
+		return 24 * time.Hour, "hier à la même heure"
+	case p.Duree == 24*time.Hour:
+		return p.Duree, "les 24 h d'avant"
+	}
+	return p.Duree, "les 7 jours d'avant"
+}
+
+// avantTW : requêtes de la période de comparaison (une lecture). Au-delà
+// d'une heure, une série absente au début n'est pas comparable : l'agent ne
+// lisait pas encore ce journal.
+func (c *Console) avantTW(ctx context.Context, m *mesuresLuesTW, p periodeTW, sel string, debut, fin time.Time) []alertes.Echantillon {
+	d, _ := decalageTW(p)
+	debut, fin = debut.Add(-d), fin.Add(-d)
+	if p.Duree < 24*time.Hour {
+		es, err := c.lecteur.Instant(ctx, fmt.Sprintf(exprTWSites, sel, p.Total), fin)
+		m.incomplet = m.incomplet || lecturePassagere(ctx, err)
+		return es
+	}
+	fenetre := strconv.FormatInt(int64(p.Pas/time.Second), 10) + "s"
+	cs, _, err := c.lecteur.Plage(ctx, fmt.Sprintf(exprTWReqParPas, sel, fenetre), debut, fin, p.Pas)
+	m.incomplet = m.incomplet || lecturePassagere(ctx, err)
+	var out []alertes.Echantillon
+	for _, cb := range cs {
+		if len(cb.T) == 0 || cb.T[0] > debut.Add(3*p.Pas).UnixMilli() {
+			continue
+		}
+		out = append(out, alertes.Echantillon{Etiquettes: cb.Etiquettes, Valeur: sommeApresTW(cb, debut.UnixMilli())})
+	}
+	return out
+}
+
+// sommeApresTW : somme des pas après d0 (le premier point couvre le pas
+// d'avant la période).
+func sommeApresTW(cb alertes.Courbe, d0 int64) (v float64) {
+	for i, t := range cb.T {
+		if t > d0 && i < len(cb.V) && !math.IsNaN(cb.V[i]) {
+			v += cb.V[i]
+		}
+	}
+	return v
+}
+
+// ecartTW : « + 35 % », « × 4 », « stable » ; "" si pas comparable.
+func ecartTW(q *req, avant, maintenant float64) string {
+	if avant < minCompareTW {
+		return ""
+	}
+	r := maintenant / avant
+	switch {
+	case r >= foisTW:
+		s := strconv.FormatFloat(r, 'f', 1, 64)
+		if r >= 10 {
+			s = strconv.FormatFloat(r, 'f', 0, 64)
+		}
+		return "× " + q.V(strings.TrimSuffix(s, ".0"))
+	case math.Abs(r-1) < 0.05:
+		return q.T("stable")
+	case r > 1:
+		return fmt.Sprintf("+ %.0f %%", (r-1)*100)
+	}
+	return fmt.Sprintf("− %.0f %%", (1-r)*100)
+}
+
+// regarderTW : un site à regarder.
+type regarderTW struct {
+	Classe             string // erreur, attention, info
+	Titre              string
+	Site, Lien, Detail string
+	Machine            string
+	LienVoir, Voir     string
+}
+
+// comparerTW : écarts des sites et des cartes, et liste « À regarder ».
+func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteTW, avant []alertes.Echantillon) {
+	_, quand := decalageTW(p)
+	quand = q.T(quand)
+	d.Quand = quand
+	hier := map[string]siteTW{}
+	for _, s := range rangerSitesTW(avant, nil, nil) {
+		hier[s.Machine+"\x00"+s.Site+"\x00"+s.Serveur] = s
+	}
+	presente := map[string]bool{} // machines dont un journal est encore lu
+	for _, m := range d.Sources {
+		for _, s := range m.Sources {
+			presente[m.Nom] = presente[m.Nom] || s.Etat == "lu"
+		}
+	}
+	nom := func(s string) string {
+		if s == "-" {
+			return q.T("sans nom")
+		}
+		return s
+	}
+	ajouter := func(classe, titre string, s *siteTW, detail, lien, voir string) {
+		d.ARegarder = append(d.ARegarder, regarderTW{Classe: classe, Titre: q.T(titre), Site: nom(s.Site), Machine: s.Machine,
+			Lien: lienTW(v, "site", s.Site), Detail: detail, LienVoir: lien, Voir: voir})
+	}
+	requetes := func(s *siteTW, plus ...string) string {
+		x := url.Values{"site": {s.Site}, "machine": {s.Machine}}
+		for i := 0; i+1 < len(plus); i += 2 {
+			x.Set(plus[i], plus[i+1])
+		}
+		return "/web-traffic/requests?" + x.Encode()
+	}
+	var tot, totAvant float64
+	var muets, erreurs, ecarts, lents []func()
+	for i := range lignes {
+		l := &lignes[i]
+		k := l.Machine + "\x00" + l.Site + "\x00" + l.Serveur
+		h, connu := hier[k]
+		delete(hier, k)
+		if connu {
+			tot, totAvant = tot+l.total, totAvant+h.total
+			l.Ecart = ecartTW(q, h.total, l.total)
+		}
+		if l.Site == "autres" {
+			continue
+		}
+		if e := l.parClasse["5xx"]; !l.TCP && e >= 10 && e/l.total > 0.05 {
+			lien, voir := "", ""
+			if !d.SansDetail {
+				lien, voir = requetes(l, "codes", "5xx"), q.T("les voir en direct")
+				if d.Erreurs24h {
+					lien, voir = requetes(l, "vue", "24h"), q.T("voir ces erreurs")
+				}
+			}
+			erreurs = append(erreurs, func() {
+				ajouter("erreur", "Erreurs du serveur", l, q.Tf("%s %% des réponses sont des 5xx", pourcentTW(e/l.total)), lien, voir)
+			})
+		}
+		switch {
+		case !connu:
+		case l.total >= foisTW*h.total && l.total-h.total >= minEcartTW && h.total >= minCompareTW:
+			ecarts = append(ecarts, func() {
+				ajouter("info", "Beaucoup plus de requêtes", l, q.Tf("%s requêtes, contre %s %s", nombreCourt(l.total), nombreCourt(h.total), quand), "", "")
+			})
+		case l.total*foisTW <= h.total && h.total-l.total >= minEcartTW:
+			ecarts = append(ecarts, func() {
+				ajouter("attention", "Beaucoup moins de requêtes", l, q.Tf("%s requêtes, contre %s %s", nombreCourt(l.total), nombreCourt(h.total), quand), "", "")
+			})
+		}
+		if !math.IsNaN(l.p95) && l.p95 > lentTW && l.total >= minCompareTW {
+			lien, voir := "", ""
+			if !d.SansDetail {
+				lien, voir = requetes(l, "lent", strconv.Itoa(int(lentTW*1000))), q.T("les voir en direct")
+			}
+			a, b := msTW(l.p95)
+			lents = append(lents, func() {
+				ajouter("attention", "Réponses lentes", l, q.Tf("une sur vingt dépasse %s %s", a, b), lien, voir)
+			})
+		}
+	}
+	// Restent les sites sans aucune requête cette fois (rangés, pour un
+	// ordre stable).
+	for _, s := range rangerSitesTW(avant, nil, nil) {
+		k := s.Machine + "\x00" + s.Site + "\x00" + s.Serveur
+		if h, reste := hier[k]; reste && h.total >= minCompareTW && s.Site != "autres" && presente[s.Machine] {
+			totAvant += h.total
+			muets = append(muets, func() {
+				ajouter("erreur", "Ne reçoit plus rien", &h, q.Tf("%s requêtes %s", nombreCourt(h.total), quand), "", "")
+			})
+		}
+	}
+	for _, l := range [][]func(){muets, erreurs, ecarts, lents} {
+		for _, f := range l {
+			if len(d.ARegarder) < maxRegarderTW {
+				f()
+			}
+		}
+	}
+	if e := ecartTW(q, totAvant, tot); e != "" {
+		d.Ecart = e + " · " + quand + q.T(" : ") + nombreCourt(totAvant)
+	}
+}
+
+const maxRegarderTW = 12
+
+// quandTW : heure d'un point, avec le jour si la période en couvre plusieurs.
+func quandTW(ms int64, duree time.Duration) string {
+	f := "15:04"
+	if duree >= 24*time.Hour {
+		f = "02/01 15:04"
+	}
+	return time.UnixMilli(ms).In(fuseau.Load()).Format(f)
+}
+
+// survolTW : une bande par point, avec ses valeurs au survol (« title » :
+// aucun script).
+func survolTW(grille []int64, h float64, texte func(i int) string) string {
+	n := len(grille)
+	if n < 2 {
+		return ""
+	}
+	pas := largeurTW / float64(n-1)
+	duree := time.Duration(grille[n-1]-grille[0]) * time.Millisecond
+	var b strings.Builder
+	b.WriteString(`<g class="tw-survol">`)
+	for i, t := range grille {
+		if s := texte(i); s != "" {
+			fmt.Fprintf(&b, `<rect x="%.1f" width="%.1f" height="%.0f"><title>%s</title></rect>`, (float64(i)-0.5)*pas, pas, h,
+				template.HTMLEscapeString(quandTW(t, duree)+" · "+s))
+		}
+	}
+	b.WriteString(`</g>`)
+	return b.String()
+}

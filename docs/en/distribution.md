@@ -21,7 +21,7 @@ public keys set in its interface.
    (`vX.Y.Z`); server: *Settings › Server update*, or change the version
    then `docker compose pull && docker compose up -d`.
 
-Fingerprint of the official key: *to be published by the maintainer* (shown
+Fingerprint of the official key: `b16dcfedb63fcc3b` (shown
 by the interface once pasted, and by `mirador-release cle`).
 
 ## 2a. Your GitHub fork (your own signing CI)

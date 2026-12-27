@@ -22,7 +22,7 @@ ne fait confiance qu'aux clés publiques réglées dans son interface.
    serveur* ou `docker compose pull && docker compose up -d` après avoir
    changé la version.
 
-Empreinte de la clé officielle : *à publier par le mainteneur* (affichée
+Empreinte de la clé officielle : `b16dcfedb63fcc3b` (affichée
 par l'interface après collage, et par `mirador-release cle`).
 
 ## 2a. Votre fork GitHub (CI de signature à vous)

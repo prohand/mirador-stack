@@ -39,6 +39,10 @@ import (
 //     mot de passe ou du code (debuter). Sans cela, des requêtes envoyées
 //     toutes en même temps passaient le contrôle avant que le premier échec
 //     soit compté (40 mots de passe essayés au lieu de 5, mesuré le 11/11).
+//   - les codes 2FA faux ont leur propre compteur (SPEC § 439) : avant, des
+//     mots de passe faux envoyés de trois adresses fermaient aussi l'étape
+//     du code et la passkey, qu'un inconnu ne peut pourtant pas deviner.
+//
 // Rien n'est écrit sur disque : chaque échec est écrit dans le journal du
 // serveur, qu'un outil comme CrowdSec ou fail2ban peut lire pour bannir l'adresse. La commande
 // « utilisateur-secours » lève tous les verrous (Tour).
@@ -65,6 +69,7 @@ type table map[string]*compteur
 type Verrous struct {
 	mu       sync.Mutex
 	adresses table
+	codes    table // codes 2FA faux, par compte (il faut déjà le mot de passe)
 	comptes  table // comptes qui existent (quelques-uns : jamais pleine en pratique)
 	// inconnus : noms qui ne sont pas des comptes (fautes de frappe, noms
 	// inventés par un attaquant). Table à part : la remplir ne chasse aucun
@@ -80,7 +85,7 @@ type Verrous struct {
 }
 
 func NouveauxVerrous() *Verrous {
-	return &Verrous{adresses: table{}, comptes: table{}, inconnus: table{}, debord: table{}, graine: maphash.MakeSeed(), confiance: map[string]time.Time{}, enCours: map[string]int{}}
+	return &Verrous{adresses: table{}, codes: table{}, comptes: table{}, inconnus: table{}, debord: table{}, graine: maphash.MakeSeed(), confiance: map[string]time.Time{}, enCours: map[string]int{}}
 }
 
 // debuter réserve un essai (mot de passe ou code) pour cette adresse et ce
@@ -93,23 +98,47 @@ func NouveauxVerrous() *Verrous {
 func (v *Verrous) Debuter(nom, ip string, seuil int, t time.Time) (finir func(), ok bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	return v.debuter("c|"+nom, nom, ip, seuil, v.comptes.recents(nom, t)+v.inconnus.recents(nom, t)+v.debord.recents(v.caseDebord(nom), t), t)
+}
+
+// DebuterCode : idem, à l'étape du code 2FA (compteur des codes faux).
+func (v *Verrous) DebuterCode(nom, ip string, seuil int, t time.Time) (finir func(), ok bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.debuter("k|"+nom, nom, ip, seuil, v.codes.recents(nom, t), t)
+}
+
+// DebuterPasskey : une signature ne se devine pas, seule l'adresse compte.
+func (v *Verrous) DebuterPasskey(ip string, seuil int, t time.Time) (finir func(), ok bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.debuter("", "", ip, seuil, 0, t)
+}
+
+// debuter : kc est la clé du compte dans les essais en cours ("" : aucune).
+func (v *Verrous) debuter(kc, nom, ip string, seuil, echecs int, t time.Time) (finir func(), ok bool) {
 	adr := CleAdresse(ip)
-	ka, kc := "a|"+adr, "c|"+nom
+	ka := "a|" + adr
 	if v.adresses.recents(adr, t)+v.enCours[ka] >= seuil {
 		return nil, false
 	}
 	// Compte : seuil 3 fois plus haut, et jamais pour une adresse de
 	// confiance (mêmes règles que bloqueCompte et echecCompte).
 	le, connue := v.confiance[nom+"|"+adr]
-	if !(connue && t.Sub(le) < dureeConfiance) && v.comptes.recents(nom, t)+v.inconnus.recents(nom, t)+v.debord.recents(v.caseDebord(nom), t)+v.enCours[kc] >= 3*seuil {
+	if kc != "" && !(connue && t.Sub(le) < dureeConfiance) && echecs+v.enCours[kc] >= 3*seuil {
 		return nil, false
 	}
-	v.enCours[ka]++
-	v.enCours[kc]++
+	cles := []string{ka}
+	if kc != "" {
+		cles = append(cles, kc)
+	}
+	for _, k := range cles {
+		v.enCours[k]++
+	}
 	return func() {
 		v.mu.Lock()
 		defer v.mu.Unlock()
-		for _, k := range []string{ka, kc} {
+		for _, k := range cles {
 			if v.enCours[k]--; v.enCours[k] <= 0 {
 				delete(v.enCours, k)
 			}
@@ -148,6 +177,23 @@ func (v *Verrous) BloqueCompte(nom, ip string, t time.Time) bool {
 		return false
 	}
 	return v.comptes.bloque(nom, t) || v.inconnus.bloque(nom, t) || v.debord.bloque(v.caseDebord(nom), t)
+}
+
+// BloqueCode : trop de codes 2FA faux pour ce compte ? (mêmes exceptions)
+func (v *Verrous) BloqueCode(nom, ip string, t time.Time) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if le, ok := v.confiance[nom+"|"+CleAdresse(ip)]; ok && t.Sub(le) < dureeConfiance {
+		return false
+	}
+	return v.codes.bloque(nom, t)
+}
+
+// EchecCode : un code 2FA faux.
+func (v *Verrous) EchecCode(nom string, seuil int, duree time.Duration, t time.Time) time.Duration {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.codes.echec(nom, seuil, duree, t)
 }
 
 // echecAdresse, echecCompte : un échec. Si la clé vient d'être verrouillée,
@@ -197,6 +243,7 @@ func (v *Verrous) Reussite(nom, ip string, t time.Time) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	delete(v.comptes, nom)
+	delete(v.codes, nom)
 	delete(v.inconnus, nom) // compte créé après des essais sur son nom
 	if len(v.confiance) >= confianceMax {
 		for k, le := range v.confiance {
@@ -246,7 +293,7 @@ func (v *Verrous) RelireAdresses(ctx context.Context, db *sql.DB, t time.Time) e
 func (v *Verrous) Lever() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.adresses, v.comptes, v.inconnus, v.debord = table{}, table{}, table{}, table{}
+	v.adresses, v.codes, v.comptes, v.inconnus, v.debord = table{}, table{}, table{}, table{}, table{}
 }
 
 func (tb table) bloque(cle string, t time.Time) bool {

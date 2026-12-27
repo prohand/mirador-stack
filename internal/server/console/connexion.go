@@ -3,11 +3,13 @@
 package console
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"html/template"
+	"io"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"net/http"
@@ -119,15 +121,32 @@ func nomJournal(nom string) string {
 // existe : nom est celui d'un compte de la base (les noms inconnus sont
 // comptés à part : ils ne peuvent pas chasser le compteur d'un vrai compte).
 func (c *Console) echecConnexion(ip, nom string, existe bool, raison string, t time.Time) {
+	c.echecAdresse(ip, nom, raison, t)
+	if nom == "" {
+		return
+	}
+	sec := c.securite.Load()
+	c.noterVerrou(ip, nom, c.verrous.EchecCompte(nom, existe, 3*sec.Echecs, time.Duration(sec.Verrou), t), t)
+}
+
+// echecCode : code 2FA faux, compté à part des mots de passe (SPEC § 439).
+func (c *Console) echecCode(ip, nom, raison string, t time.Time) {
+	c.echecAdresse(ip, nom, raison, t)
+	sec := c.securite.Load()
+	c.noterVerrou(ip, nom, c.verrous.EchecCode(nom, 3*sec.Echecs, time.Duration(sec.Verrou), t), t)
+}
+
+// echecAdresse : échec compté pour l'adresse seule.
+func (c *Console) echecAdresse(ip, nom, raison string, t time.Time) {
 	sec := c.securite.Load()
 	c.noterEchec(ip, nomJournal(nom), raison)
 	if d := c.verrous.EchecAdresse(ip, sec.Echecs, time.Duration(sec.Verrou), t); d > 0 {
 		c.journal.Warn("console : adresse verrouillée", "ip", ip, "duree", d.String())
 	}
-	if nom == "" {
-		return
-	}
-	if d := c.verrous.EchecCompte(nom, existe, 3*sec.Echecs, time.Duration(sec.Verrou), t); d > 0 {
+}
+
+func (c *Console) noterVerrou(ip, nom string, d time.Duration, t time.Time) {
+	if d > 0 {
 		c.journal.Warn("console : compte verrouillé", "ip", ip, "utilisateur", nomJournal(nom), "duree", d.String())
 		c.prevenirVerrou(nom, ip, d, t)
 	}
@@ -138,14 +157,38 @@ const (
 	messageSimultanes = "trop d'essais en même temps : réessayer dans un instant"
 )
 
+const (
+	corpsConnexion = 32 << 10 // une passkey tient dans 4 Kio
+	delaiConnexion = 10 * time.Second
+)
+
+// petitCorps : formulaires ouverts à tous. Lu d'un coup, petit et vite
+// (SPEC § 439) : avant, un inconnu gardait 1 Mio de mémoire par connexion
+// pendant une minute.
+func petitCorps(f http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctl := http.NewResponseController(w)
+		_ = ctl.SetReadDeadline(time.Now().Add(delaiConnexion)) // sans effet dans les essais
+		corps, err := io.ReadAll(http.MaxBytesReader(w, r.Body, corpsConnexion))
+		if err != nil {
+			http.Error(w, i18n.T(langueRequete(r), "formulaire trop gros ou coupé"), http.StatusRequestEntityTooLarge)
+			return
+		}
+		_ = ctl.SetReadDeadline(time.Time{})
+		r.Body = io.NopCloser(bytes.NewReader(corps))
+		f(w, r)
+	}
+}
+
 func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
-	nom := strings.TrimSpace(r.PostFormValue("nom"))
+	// Coupé avant d'être réaffiché (SPEC § 439), sans couper un caractère
+	// accentué (§ 181).
+	nom := couperUTF8(strings.TrimSpace(r.PostFormValue("nom")), 64)
 	mdp := r.PostFormValue("mot_de_passe")
 	suite := suiteLocale(r.PostFormValue("suite"))
 	d := donneesConnexion{Nom: nom, Suite: suite}
-	nom = couperUTF8(nom, 64) // sans couper un caractère accentué (SPEC § 181)
 	if c.verrous.BloqueAdresse(ip, t) {
 		d.Erreur = "trop d'essais depuis cette adresse : réessayer plus tard"
 		c.noterEchec(ip, nomJournal(nom), "adresse verrouillée")
@@ -276,21 +319,27 @@ func (c *Console) rendreEtapeCode(w http.ResponseWriter, r *http.Request, code i
 // debutEtapeCode : contrôles communs aux trois façons de passer l'étape 2FA
 // (code TOTP, code de secours, passkey) : session partielle, verrous, essai
 // réservé, compte relu. ok = false : la réponse est déjà envoyée.
-func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request) (s *auth.Session, u auth.Utilisateur, finir func(), ok bool) {
+// code = false (passkey) : seul le verrou de l'adresse compte.
+func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request, code bool) (s *auth.Session, u auth.Utilisateur, finir func(), ok bool) {
 	s = c.sessionEtape(w, r, auth.EtapeCode)
 	if s == nil {
 		return nil, u, nil, false
 	}
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
-	if c.verrous.BloqueAdresse(ip, t) || c.verrous.BloqueCompte(s.Nom, ip, t) {
+	if c.verrous.BloqueAdresse(ip, t) || code && c.verrous.BloqueCode(s.Nom, ip, t) {
 		c.sessions.Supprimer(s.Empreinte)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil, u, nil, false
 	}
 	// Essai réservé avant la vérification (rafale de codes, même répartie
 	// sur plusieurs sessions partielles : voir verrou.go).
-	finir, libre := c.verrous.Debuter(s.Nom, ip, c.securite.Load().Echecs, t)
+	libre := false
+	if code {
+		finir, libre = c.verrous.DebuterCode(s.Nom, ip, c.securite.Load().Echecs, t)
+	} else {
+		finir, libre = c.verrous.DebuterPasskey(ip, c.securite.Load().Echecs, t)
+	}
 	if !libre {
 		c.noterEchec(ip, s.Nom, "trop d'essais en même temps")
 		c.rendreEtapeCode(w, r, http.StatusTooManyRequests, s, messageSimultanes)
@@ -306,12 +355,18 @@ func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request) (s *aut
 	return s, u, finir, true
 }
 
+const raisonCleAcces = "passkey refusée"
+
 // echecEtapeCode : essai manqué à l'étape 2FA (compteurs, message à
 // l'administrateur, retour au début après 5 essais).
 func (c *Console) echecEtapeCode(w http.ResponseWriter, r *http.Request, s *auth.Session, u auth.Utilisateur, raison, message string) {
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
-	c.echecConnexion(ip, u.Nom, true, raison, t)
+	if raison == raisonCleAcces {
+		c.echecAdresse(ip, u.Nom, raison, t)
+	} else {
+		c.echecCode(ip, u.Nom, raison, t)
+	}
 	// Le mot de passe était bon : s'il ne s'agit pas d'une faute de
 	// frappe, quelqu'un d'autre le connaît.
 	c.prevenirSecurite("2fa|"+u.Nom, "⚠️ mirador : "+raison+" pour « "+u.Nom+" » après un mot de passe juste.\nAdresse : "+ip+
@@ -329,7 +384,7 @@ func (c *Console) echecEtapeCode(w http.ResponseWriter, r *http.Request, s *auth
 // postCode : code TOTP, ou code de secours (champ « secours ») si le
 // téléphone est perdu.
 func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
-	s, u, finir, ok := c.debutEtapeCode(w, r)
+	s, u, finir, ok := c.debutEtapeCode(w, r, true)
 	if !ok {
 		return
 	}
@@ -376,7 +431,7 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 // postPasskey : la passkey remplace le code 2FA (SPEC § 20). Le défi vient
 // de la session partielle et ne sert qu'une fois.
 func (c *Console) postPasskey(w http.ResponseWriter, r *http.Request) {
-	s, u, finir, ok := c.debutEtapeCode(w, r)
+	s, u, finir, ok := c.debutEtapeCode(w, r, false)
 	if !ok {
 		return
 	}
@@ -413,7 +468,7 @@ func (c *Console) postPasskey(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.journal.Warn("console : passkey refusée", "ip", ip, "utilisateur", u.Nom, "detail", err.Error())
-		c.echecEtapeCode(w, r, s, u, "passkey refusée", "passkey refusée : réessayer, ou utiliser le code 2FA")
+		c.echecEtapeCode(w, r, s, u, raisonCleAcces, "passkey refusée : réessayer, ou utiliser le code 2FA")
 		return
 	}
 	c.reussir(w, r, s, u.Nom, ip, t)
@@ -522,7 +577,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 	suite := suiteLocale(r.PostFormValue("suite"))
 	refuser := func(code int, nom, raison string) {
 		if raison != "" {
-			c.echecConnexion(ip, nom, nom != "", raison, t)
+			c.echecAdresse(ip, nom, raison, t)
 		}
 		c.pageConnexionAvec(w, r, code, donneesConnexion{Suite: suite, Erreur: "passkey refusée : réessayer, ou se connecter avec le mot de passe"})
 	}
@@ -558,12 +613,9 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		refuser(http.StatusUnauthorized, "", "passkey d'un compte désactivé ou sans 2FA")
 		return
 	}
-	if c.verrous.BloqueCompte(u.Nom, ip, t) {
-		c.noterEchec(ip, u.Nom, "compte verrouillé")
-		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop d'essais sur ce compte : réessayer plus tard"})
-		return
-	}
-	finir, libre := c.verrous.Debuter(u.Nom, ip, c.securite.Load().Echecs, t)
+	// Pas de verrou de compte ici (SPEC § 439) : une signature ne se devine
+	// pas, et un inconnu pouvait ainsi fermer la porte à l'administrateur.
+	finir, libre := c.verrous.DebuterPasskey(ip, c.securite.Load().Echecs, t)
 	if !libre {
 		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: messageSimultanes})
 		return
@@ -716,7 +768,7 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 	}
 	pas, ok := auth.VerifierTOTP(s.SecretPropose, r.PostFormValue("code"), t, 0)
 	if !ok {
-		c.echecConnexion(ip, s.Nom, true, "code faux à la création de la 2FA", t)
+		c.echecCode(ip, s.Nom, "code faux à la création de la 2FA", t)
 		essais := 0
 		c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.EssaisCode++; essais = x.EssaisCode })
 		if essais >= auth.EssaisCodeMax {
@@ -775,7 +827,7 @@ func (c *Console) pagePremier(w http.ResponseWriter, r *http.Request) {
 func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
-	nom := strings.TrimSpace(r.PostFormValue("nom"))
+	nom := couperUTF8(strings.TrimSpace(r.PostFormValue("nom")), 64)
 	d := donneesConnexion{Nom: nom, Premier: true}
 	if c.verrous.BloqueAdresse(ip, t) {
 		d.Erreur = "trop d'essais depuis cette adresse : réessayer plus tard"

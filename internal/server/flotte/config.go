@@ -340,7 +340,7 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 			// SNMP v1/v2c, niveaux v3 et topologie (SPEC § 214.6) : selon la
 			// capacité du collecteur et l'état du module « Schéma réseau ».
 			topo := f.opt.Topologie != nil && f.opt.Topologie()
-			if doc, etag, err = adapterSNMP(doc, etag, ACapacite(capacitesDe(r), config.CapaciteSNMP2), topo); err != nil {
+			if doc, etag, err = adapterSNMP(doc, etag, ACapacite(capacitesDe(r), config.CapaciteSNMP2), ACapacite(capacitesDe(r), config.CapaciteOnduleur), topo); err != nil {
 				return nil, "", err
 			}
 			// Collecteur d'avant les secours Leazone (SPEC § 164) : il

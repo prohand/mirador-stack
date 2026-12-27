@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -236,6 +237,20 @@ func TestSNMPInterface(t *testing.T) {
 	}
 	if _, corps, _ := b.get(c, "/machines/collecteur-lan"); !strings.Contains(corps, "non chiffré") || strings.Contains(corps, "lecture-tres-secret") {
 		t.Error("v2c : « non chiffré » absent ou communauté affichée")
+	}
+	// Préréglage « onduleur » (SPEC § 437) : refusé tant que le collecteur ne
+	// l'annonce pas (il refuserait toute sa configuration).
+	v2.Set("prereglage", "onduleur")
+	b.post(c, "/machines/collecteur-lan", v2)
+	if d, _, _ := flotte.ConfigMachine(ctx, b.c.db, idC); strings.Contains(string(d), "onduleur") {
+		t.Fatalf("onduleur accepté pour un ancien collecteur : %s", d)
+	}
+	if _, err := b.c.db.Exec(`UPDATE machines SET capacites = ? WHERE id = ?`, "snmp2,"+config.CapaciteOnduleur, idC); err != nil {
+		t.Fatal(err)
+	}
+	b.post(c, "/machines/collecteur-lan", v2)
+	if d, _, _ := flotte.ConfigMachine(ctx, b.c.db, idC); !strings.Contains(string(d), `"prereglage":"onduleur"`) {
+		t.Fatalf("onduleur refusé : %s", d)
 	}
 	// Retour en v3 : mots de passe à ressaisir (la communauté ne sert pas).
 	f.Set("mot_de_passe", "tres-secret-auth")

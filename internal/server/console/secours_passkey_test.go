@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -243,6 +244,28 @@ func TestPasskeys(t *testing.T) {
 	}
 	if code, page, _ := b.sous(c4, http.MethodGet, "/account", nil); code != http.StatusOK || !strings.Contains(page, "Mon compte") {
 		t.Fatalf("session après passkey seule : %d", code)
+	}
+	// Compte visé par des mots de passe faux venus de partout (SPEC § 439) :
+	// le mot de passe est bloqué, pas la passkey, même d'une adresse nouvelle.
+	b.c.verrous = auth.NouveauxVerrous()
+	for i := 0; i < 3*large.Echecs; i++ {
+		b.c.echecConnexion(fmt.Sprintf("203.0.113.%d", i+1), "admin", true, "mot de passe faux", b.h.maintenant())
+	}
+	if code, _, _ := b.sous(b.client(), http.MethodPost, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdp}}); code != http.StatusTooManyRequests {
+		t.Errorf("compte visé, mot de passe : %d", code)
+	}
+	c5 := b.client()
+	if code, h := seule(c5, cle, nouveauDefi(c5)); code != http.StatusSeeOther || h.Get("Location") != "/" {
+		t.Errorf("compte visé, passkey seule : %d", code)
+	}
+	// Une passkey fausse ne ferme pas le compte aux autres.
+	b.c.verrous = auth.NouveauxVerrous()
+	for i := 0; i < 3; i++ {
+		c6 := b.client()
+		seule(c6, fauxcle.Nouvelle(-7, hoteTest, origine), nouveauDefi(c6))
+	}
+	if !b.c.verrous.BloqueAdresse("203.0.113.200", b.h.maintenant()) && b.c.verrous.BloqueCompte("admin", "203.0.113.200", b.h.maintenant()) {
+		t.Error("compte verrouillé par des passkeys fausses")
 	}
 	// Le même défi ne sert pas deux fois.
 	if code, _ := seule(b.client(), cle, defi4); code != http.StatusUnauthorized {

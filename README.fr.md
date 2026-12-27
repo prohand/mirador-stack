@@ -99,6 +99,12 @@ Caddy est dans `deploy/demarrage-rapide/avec-caddy/`.
 
 Les deux sont décrites dans [docs/distribution.md](docs/distribution.md).
 
+**Clé publique du projet** (version officielle) : chaque version est signée
+avec elle. Comparer avant de la coller dans *Mises à jour des agents* :
+
+- clé : `ZJMViusTHrxsrOiJVhiPtwyddZ+ay2FO2jDuta7b51I=`
+- empreinte, telle que l'interface l'affiche : `b16dcfedb63fcc3b`
+
 ## Limites
 
 Mesurées avec des agents simulés (600 séries et ~10 lignes de logs toutes

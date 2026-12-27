@@ -715,8 +715,34 @@ page. Quatre onglets, sans script : des boutons radio et la feuille de style. */
 {{define "mail-lu"}}{{if .Lu}}{{t "lu"}} {{quandS .Lu}}{{else}}{{t "première lecture en attente"}}{{end}}{{end}}
 {{/* Bases SQLite et DuckDB (SPEC § 427). */}}{{define "bases-fichier"}}<div class="defile"><table class="table-bases-fichier" data-cartes><thead><tr><th>{{t "Base"}}</th><th>{{t "Machine"}}</th><th>{{t "Utilisée par"}}</th><th class="nombre">{{t "Taille"}}</th><th>{{t "Dernière écriture"}}</th></tr></thead><tbody>
 {{range .}}<tr><td><strong>{{.Nom}}</strong> <small class="doux">{{.Moteur}}</small><br><small class="doux chemin-base">{{.Dossier}}</small></td>
-<td><a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{if .SansSauvegarde}}<br><small class="texte-attention">{{t "sans sauvegarde connue"}}</small>{{end}}</td>
+<td><a href="{{lienMachine .Machine}}">{{.Machine}}</a></td>
 <td>{{if .Conteneur}}<a href="{{.LienConteneur}}">{{.Conteneur}}</a>{{with .Programme}}<br><small class="doux">{{.}}</small>{{end}}{{else}}{{with .Programme}}{{.}}{{else}}<span class="doux">—</span>{{end}}{{end}}{{if not .Ouverte}}<br><small class="doux">{{t "fermée en ce moment"}}</small>{{end}}</td>
 <td class="nombre" data-tri="{{.Octets}}">{{taille .Octets}}{{if .Connue}}<br><small class="doux">{{if ge .Prise 1048576}}+ {{taille .Prise}} {{t "en 7 jours"}}{{else}}{{t "stable sur 7 jours"}}{{end}}</small>{{end}}{{if .JournalGonfle}}<br><small class="texte-attention" title="{{t "Le journal n'est plus vidé dans la base : un programme garde sans doute une lecture ouverte."}}">{{t "journal"}} {{taille .Journal}}</small>{{else if .MontrerJournal}}<br><small class="doux">{{t "journal"}} {{taille .Journal}}</small>{{end}}</td>
 <td data-tri="{{.Ecriture.Unix}}">{{if .Ecriture.IsZero}}<span class="doux">—</span>{{else}}{{quandS .Ecriture.Unix}}{{end}}</td></tr>
 {{end}}</tbody></table></div>{{end}}
+
+{{/* Chiffres, courbes et sites du trafic web, rechargés toutes les minutes (SPEC § 440). */}}
+{{define "tw-corps"}}{{$d := .D}}
+{{if $d.ARegarder}}<section class="carte" id="a-regarder"><h2>{{t "À regarder"}}</h2><ul class="tw-regarder">{{range $d.ARegarder}}<li><span><i class="puce-gravite {{.Classe}}" aria-hidden="true"></i><b>{{.Titre}}</b></span><span><a href="{{.Lien}}">{{.Site}}</a> <small class="doux">{{.Machine}}</small></span><span>{{.Detail}}{{if .LienVoir}} · <a href="{{.LienVoir}}">{{.Voir}}</a>{{end}}</span></li>{{end}}</ul></section>{{end}}{{if $d.Vide}}<section class="carte"><p class="vide">{{t "Aucune requête reçue sur la période."}}</p>
+<p class="sous">{{t "Les agents cherchent les journaux d'accès toutes les 30 s : dossiers habituels (/var/log/nginx, apache2, httpd, caddy, traefik, haproxy), chemins de la configuration de nginx et d'Apache, volumes et sortie des conteneurs Docker, journal du système. Voir la page « Sources »."}} <a href="{{$d.Onglet.LienSources}}">{{t "Voir les sources"}} ›</a></p></section>
+{{else}}
+<div class="kpis">{{range $d.Kpis}}<div class="kpi"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur">{{.Valeur}}{{with .Unite}} <span>{{.}}</span>{{end}}</div>{{if .Bas}}<div class="kpi-bas{{if .Rouge}} rouge{{end}}">{{.Bas}}</div>{{end}}{{with .Ecart}}<div class="kpi-bas">{{.}}</div>{{end}}</div>{{end}}</div>
+<section class="carte"><header class="tw-tete"><h2>{{t "Requêtes par minute"}}</h2>
+<span class="tw-leg">{{range $d.Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}{{if $d.AutresClasses}}<span><i class="tw-ca"></i>{{t "autre (TCP…)"}}</span>{{end}}</span></header>
+{{if $d.CourbeRequetes}}{{$d.CourbeRequetes}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
+<section class="carte"><header class="tw-tete"><h2>{{t "Temps de réponse"}}</h2>
+<span class="tw-leg"><span><i class="tw-l50"></i>{{t "médiane"}}</span><span><i class="tw-l95"></i>{{t "p95"}}</span></span></header>
+{{if $d.CourbeLatence}}{{$d.CourbeLatence}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}</section>
+<section class="carte"><h2>{{t "Sites"}} <span class="sous">· {{tf "sur %s" $d.NomPeriode}}</span></h2>
+<div class="defile"><table class="tw-tab">
+<thead><tr><th class="n">#</th><th>{{t "Site"}}</th><th class="n">{{t "Requêtes"}}</th><th>{{t "Codes"}}</th><th class="n">{{t "p95"}}</th><th class="n">{{t "Envoyé"}}</th><th class="n tw-tel-cache">{{t "Reçu"}}</th></tr></thead>
+<tbody>{{range $s := $d.Sites}}<tr><td class="n doux">{{.Rang}}</td>
+<td>{{if .Lien}}<a href="{{.Lien}}"><strong>{{.Site}}</strong></a>{{else}}<strong>{{.Site}}</strong>{{end}}<small>{{.Serveur}} · {{.Machine}}</small></td>
+<td class="n">{{.Requetes}}{{with .Ecart}}<small title="{{t "par rapport à"}} {{$d.Quand}}">{{.}}</small>{{end}}</td>
+<td>{{if .TCP}}<span class="doux">{{t "mode TCP : pas de code"}}</span>{{else}}{{.Codes}}{{with .Erreurs}} {{if $s.LienErreurs}}<a class="tw-rouge" href="{{$s.LienErreurs}}">{{.}}</a>{{else}}<span class="tw-rouge">{{.}}</span>{{end}}{{end}}{{end}}</td>
+<td class="n">{{if .Lent}}<span class="tw-att">{{.P95}}</span>{{else}}{{.P95}}{{end}}</td>
+<td class="n">{{.Envoye}}</td><td class="n tw-tel-cache">{{.Recu}}</td></tr>{{end}}</tbody></table></div>
+{{if $d.SitesCaches}}<p class="sous">{{tf "%d lignes de plus, moins chargées, non montrées." $d.SitesCaches}}</p>{{end}}
+<p class="sous">{{t "Site = nom demandé (Host) ; sans nom : l'entrée du serveur (routeur Traefik, frontend HAProxy). Cliquer un site filtre toute la page."}}</p></section>
+{{end}}
+{{end}}

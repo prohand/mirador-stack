@@ -452,7 +452,7 @@ func sansCleCollecteur(doc []byte, cle string) ([]byte, string, error) {
 //     topologie.
 //
 // ETag recalculé seulement si le document change.
-func adapterSNMP(doc []byte, etag string, nouveau, topologie bool) ([]byte, string, error) {
+func adapterSNMP(doc []byte, etag string, nouveau, onduleur, topologie bool) ([]byte, string, error) {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(doc, &m); err != nil {
 		return nil, "", err
@@ -472,6 +472,11 @@ func adapterSNMP(doc []byte, etag string, nouveau, topologie bool) ([]byte, stri
 	change := false
 	garde := cibles[:0]
 	for _, x := range cibles {
+		// Préréglage inconnu du collecteur : il refuserait tout (SPEC § 437).
+		if x["prereglage"] == "onduleur" && !onduleur {
+			change = true
+			continue
+		}
 		if nouveau {
 			if topologie {
 				x["topologie"] = true

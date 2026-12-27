@@ -282,3 +282,39 @@ func TestComparerInconnu(t *testing.T) {
 		<-enAttente
 	}
 }
+
+// Codes 2FA et mots de passe ont chacun leur compteur (SPEC § 439).
+func TestCompteurDesCodes(t *testing.T) {
+	v, t0 := NouveauxVerrous(), time.Unix(1_800_000_000, 0)
+	for i := 0; i < 15; i++ {
+		v.EchecCompte("admin", true, 15, time.Hour, t0)
+	}
+	if !v.BloqueCompte("admin", "203.0.113.9", t0) || v.BloqueCode("admin", "203.0.113.9", t0) {
+		t.Error("mots de passe faux : l'étape du code doit rester ouverte")
+	}
+	if _, ok := v.DebuterCode("admin", "203.0.113.9", 5, t0); !ok {
+		t.Error("code refusé")
+	}
+	v = NouveauxVerrous()
+	for i := 0; i < 15; i++ {
+		v.EchecCode("admin", 15, time.Hour, t0)
+	}
+	if !v.BloqueCode("admin", "203.0.113.9", t0) || v.BloqueCompte("admin", "203.0.113.9", t0) {
+		t.Error("codes faux : seule l'étape du code se ferme")
+	}
+	// Rafale de codes en même temps : pas plus que le seuil du compte.
+	v = NouveauxVerrous()
+	n := 0
+	for i := 0; i < 40; i++ {
+		if _, ok := v.DebuterCode("admin", "198.51.100."+strconv.Itoa(i), 5, t0); ok {
+			n++
+		}
+	}
+	if n != 15 {
+		t.Errorf("%d codes en même temps", n)
+	}
+	v.Reussite("admin", "203.0.113.9", t0)
+	if v.BloqueCode("admin", "203.0.113.9", t0) {
+		t.Error("compteur gardé après une réussite")
+	}
+}

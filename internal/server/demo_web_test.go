@@ -110,7 +110,7 @@ func releveWebDemo(r *rand.Rand, machine, filtre string, t int64) *protocole.Dir
 
 // webDemo : machines, module, journaux suivis, puis un relevé par seconde
 // tant qu'une page regarde.
-func webDemo(ctx context.Context, t *testing.T, s *Serveur, now time.Time) (series []stockage.Serie) {
+func webDemo(ctx context.Context, t *testing.T, s *Serveur, now time.Time, historique []stockage.Serie) (series []stockage.Serie) {
 	if os.Getenv("DEMO_TRAFIC_WEB") == "" {
 		return nil
 	}
@@ -149,6 +149,8 @@ func webDemo(ctx context.Context, t *testing.T, s *Serveur, now time.Time) (seri
 	if err := s.met.Ecrire(ctx, series); err != nil {
 		t.Fatal(err)
 	}
+	classementsWebDemo(ctx, t, s, now)
+	series = append(series, historique...)
 	go func() {
 		r := rand.New(rand.NewPCG(3, 9))
 		for range time.Tick(time.Second) {

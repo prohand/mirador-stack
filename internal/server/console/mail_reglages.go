@@ -364,20 +364,46 @@ const (
 	attenteMail    = 15 * time.Second
 )
 
-// placesMail : personne ne prend toutes les places à lui seul.
+// placesMail : personne ne prend toutes les places à lui seul. Une adresse
+// qui a déjà signé juste a la sienne à part (SPEC § 439) : avant, des envois
+// lents sans signature valable bloquaient ceux du vrai serveur.
 type placesMail struct {
 	mu   sync.Mutex
-	pris map[string]bool
+	pris map[string]bool // vrai : place à part
+	sure map[string]bool // adresses ayant signé juste
+}
+
+func (p *placesMail) reconnaitre(adr string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.sure == nil || len(p.sure) >= 32 && !p.sure[adr] { // quelques serveurs au plus
+		p.sure = map[string]bool{}
+	}
+	p.sure[adr] = true
+}
+
+// libre : une place pour cette adresse ? (p.mu tenu)
+func (p *placesMail) libre(adr string) bool {
+	if _, deja := p.pris[adr]; deja {
+		return false
+	}
+	n := 0
+	for _, a := range p.pris {
+		if a == p.sure[adr] {
+			n++
+		}
+	}
+	return n < envoisMail
 }
 
 func (p *placesMail) prendre(ctx context.Context, adr string) (rendre func(), ok bool) {
 	for fin := time.Now().Add(attenteMail); time.Now().Before(fin); {
 		p.mu.Lock()
-		if !p.pris[adr] && len(p.pris) < envoisMail {
+		if p.libre(adr) {
 			if p.pris == nil {
 				p.pris = map[string]bool{}
 			}
-			p.pris[adr] = true
+			p.pris[adr] = p.sure[adr]
 			p.mu.Unlock()
 			return func() {
 				p.mu.Lock()
@@ -464,6 +490,7 @@ func (c *Console) servirHookMail(w http.ResponseWriter, r *http.Request) {
 		c.journal.Error("messagerie : envoi de Stalwart", "erreur", err)
 		refuser(http.StatusInternalServerError, "erreur du serveur") // il réessaiera
 	default:
+		c.placesMail.reconnaitre(cleLimite(adr))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

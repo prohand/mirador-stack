@@ -24406,3 +24406,78 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : une machine piratée pourrait faire croire à une coupure et retarder de 15 min l'annonce des pannes de son propre
   site ; il lui faut une mesure d'onduleur à son nom. Aucune alerte n'est supprimée, elle est regroupée.
 - **Tests** : `courant_test.go` (coupure complète, voisins, redémarrage), `onduleur_test.go`, `coupures_test.go`, `reglages_vue_test.go`.
+
+## 437. Onduleurs avec carte réseau, relevés en SNMP (demande du 27/12) **[À valider]**
+
+- **Demande** : idée 1. Jusqu'ici, seul un onduleur branché en USB sur un NAS Synology était suivi.
+- **Fait** : préréglage « onduleur » du collecteur. Secteur ou batterie, charge et autonomie de la batterie, température, charge, watts,
+  tensions, alarmes. Tableau de bord, sept alertes, page Consommation, « Coupure de courant » (§ 436).
+- **Choix** :
+  - norme UPS-MIB (RFC 1628), suivie par la plupart des cartes, et mesures propres aux cartes APC quand elles y sont ;
+  - un collecteur plus ancien refuse ce préréglage : l'interface le dit au lieu d'envoyer une configuration qu'il ne lit pas.
+- **Limites** : essayé contre un vrai snmpd qui répond comme un onduleur, jamais contre une vraie carte ; un onduleur vu par le NAS et
+  par sa carte est compté deux fois (à mettre sur « non »).
+- **Coût** : environ 12 séries par onduleur ; 23 valeurs et 5 petits parcours SNMP par minute ; un relevé contre snmpd : quelques
+  millisecondes. Rien sur disque.
+- **Menaces** : lecture seule, aucune commande vers l'onduleur ; textes reçus coupés à 1 Ko (§ 435) ; SNMP v1 et v2c circulent en clair
+  sur le LAN, v3 conseillé.
+- **Tests** : `onduleur_test.go` (snmp, server, console), `collecteurs_test.go`.
+
+## 438. Page Bases de données : l'essentiel en haut (demande du 27/12) **[À valider]**
+
+- **Fait** :
+  - quatre chiffres en haut (suivies, taille, exports, pas encore suivies) puis « À faire » : chaque manque dit une seule fois, avec les
+    bases concernées, au lieu d'être répété sur chaque carte ;
+  - titre de la carte : nom du conteneur, plus parlant que « PostgreSQL » trois fois ;
+  - courbe d'activité sur 24 h ; croissance sur 7 jours ; base injoignable : date de la dernière réponse.
+- **Choix** : bord rouge ou orange réservé à un problème de la base elle-même. Une sauvegarde absente ou une version ancienne va dans
+  « À faire » : avant, presque toutes les cartes étaient orange.
+- **Coût** : une lecture de plus par type de base présent (24 h, un point toutes les 30 min). Rien en base, rien dans l'agent.
+- **Menaces** : aucune donnée nouvelle ; droits de la page inchangés.
+- **Tests** : `bases_docker_test.go` et les autres tests de la page.
+
+## 439. Sécurité des pages avant connexion (demande du 27/12) **[À valider]**
+
+- **Résultat** : aucun moyen d'entrer sans compte, aucune fuite trouvée. Quatre façons de gêner le service, toutes corrigées :
+  1. *Moyen, mémoire* : la page de connexion recopiait en entier le nom tapé et gardait jusqu'à 60 s des formulaires de 1 Mo. Mesuré
+     avant : de 99 à 405 Mo avec 40 connexions, 620 Mo avec 400 envois lents (limite conseillée du conteneur : 300 Mo, donc arrêt
+     possible du serveur). Après : 221 et 219 Mo, dont l'essentiel vient du programme d'attaque, lancé dans le même processus.
+     Formulaires limités à 32 Ko et 10 s, nom coupé à 64 caractères.
+  2. *Faible, blocage d'un compte* : se tromper exprès sur le mot de passe de quelqu'un bloquait aussi sa passkey et son code 2FA. Les
+     deux ont maintenant leur propre compteur ; une passkey seule ne dépend plus du blocage.
+  3. *Faible, webhook Stalwart* : des envois faux pouvaient occuper toutes les places. Une adresse qui a déjà bien signé a les siennes.
+  4. *Faible, connexion unique (OIDC)* : chaque visite interrogeait le fournisseur. 30 par minute et par adresse, et un échec est gardé
+     15 s.
+- **Menaces restantes** :
+  - un attaquant avec beaucoup d'adresses IPv6 peut remplir la file des mots de passe : la connexion attend, les passkeys marchent ;
+  - Docker sans IPv6 derrière une adresse IPv6 : tous les visiteurs ont la même adresse, donc un seul compteur ;
+  - HTTPS direct, sans proxy : pas de nombre maximum de connexions par adresse ;
+  - essais faits sur un serveur local, pas derrière nginx, Caddy ou Pangolin.
+- **Coût** : quelques compteurs en mémoire, bornés.
+- **Tests** : `revue_2712_test.go`, `auth_test.go`, `secours_passkey_test.go`.
+
+## 440. Trafic web : comparer et dire quoi regarder (demande du 27/12) **[À valider]**
+
+- **Fait** :
+  - « À regarder » : site qui ne reçoit plus rien, plus de 5 % d'erreurs 5xx, trois fois plus ou moins de requêtes, réponses lentes, avec
+    le lien vers les requêtes ;
+  - écart avec la veille (7 jours : la semaine d'avant), au total et par site ;
+  - valeurs au passage de la souris sur les courbes ;
+  - 15 min et 1 h : page à jour toutes les minutes, sans la recharger ;
+  - « 5xx 9 % » mène aux erreurs gardées 24 h, si ce réglage est coché.
+- **Corrigé** : un site muet disparaissait de la page ; la pointe sur 24 h et 7 jours n'avait pas de date ; sur téléphone, le titre était
+  écrasé en une colonne de lettres et la page débordait.
+- **Choix** : rien sous 50 requêtes, ni sous 200 d'écart ; site muet signalé seulement si un journal de la machine est encore lu ; pas de
+  comparaison sur 24 h ou 7 jours si les relevés ne remontent pas assez loin. Ce ne sont pas des alertes (elles existent déjà, § 219).
+- **Limites** : heure contre même heure la veille : un lundi se compare à un dimanche.
+- **Coût** : une lecture de plus, en cache 20 s. 50 sites, 7 jours de relevés : 23 ms sur 1 h, 256 ms sur 24 h, 1,2 s sur 7 jours à la
+  première ouverture, 4 à 6 ms ensuite. Rien sur disque.
+- **Menaces** : aucune donnée nouvelle ; noms de sites échappés, y compris dans les bulles des courbes.
+- **Tests** : `trafic_web_veille_test.go`, `trafic_web_mesure_test.go`.
+
+## 441. Clé publique du projet dans le README (demande du 27/12) **[À valider]**
+
+- **Fait** : clé et empreinte dans `README.md`, `README.fr.md` et `docs/distribution.md` (FR et EN), où il était écrit « à publier ».
+- **Vérifié** : clé identique dans les versions 0.30.0 et 0.40.0 ; signature de l'agent 0.40.0 juste avec elle.
+- **Limite** : le README et la clé sont au même endroit. Un dépôt piraté changerait les deux : comparer aussi avec l'interface d'un
+  serveur déjà installé.

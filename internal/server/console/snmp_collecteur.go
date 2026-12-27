@@ -25,6 +25,7 @@ type vueSNMP struct {
 	Cibles      []config.CibleSNMP // mots de passe jamais affichés
 	Sondes      string             // « adresse équipement [nom] » par ligne
 	Prereglages []string
+	SansUPS     bool     // collecteur trop ancien pour le préréglage « onduleur »
 	Auths       []string // protocoles v3 (du plus sûr au plus ancien)
 	Chiffres    []string
 	UniFi       *config.UniFi // contrôleur UniFi (secrets jamais affichés)
@@ -32,7 +33,8 @@ type vueSNMP struct {
 }
 
 func (c *Console) snmpDe(ctx context.Context, m flotte.InfoMachine) vueSNMP {
-	v := vueSNMP{Prereglages: []string{"synology", "standard"}, Auths: config.AuthSNMP, Chiffres: config.ChiffrementSNMP}
+	v := vueSNMP{Prereglages: []string{"synology", "onduleur", "standard"}, Auths: config.AuthSNMP, Chiffres: config.ChiffrementSNMP,
+		SansUPS: !flotte.ACapacite(m.Capacites, config.CapaciteOnduleur)}
 	cfg, err := flotte.ConfigEffective(ctx, c.db, m.ID)
 	if err != nil || cfg.Collecteur == nil {
 		return v
@@ -99,6 +101,9 @@ func (c *Console) postSNMP(q *req, m flotte.InfoMachine, action string) (string,
 	switch action {
 	case "snmp":
 		cible := config.CibleSNMP{Machine: f("machine"), Adresse: f("adresse"), Prereglage: f("prereglage")}
+		if cible.Prereglage == "onduleur" && !flotte.ACapacite(m.Capacites, config.CapaciteOnduleur) {
+			return "", errors.New("ce collecteur ne connaît pas encore les onduleurs : le mettre à jour d'abord (bloc « Mise à jour »)")
+		}
 		// Seuls les champs de la version et du niveau choisis sont gardés
 		// (le formulaire les montre tous, sans script).
 		var secretsVoulus []string // champs secrets attendus
