@@ -24615,7 +24615,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun, données déjà lues. **Menaces** : aucune nouvelle.
 - **Tests** : `TestBandeauToutAcquitte`.
 
-## 450. Revue du 27/12 : bugs de fonctionnement, téléphone et grand écran **[À valider]**
+## 450. Revue du 27/12 : bugs de fonctionnement, téléphone et grand écran **[Validé le 27/12]**
 
 - **Méthode** : 377 pages de la démonstration ouvertes à 360, 390, 844 × 390 (téléphone à l'horizontale), 1200, 1920, 2560 et 3840 px ;
   196 choix de filtres, 1 175 menus ouverts, 322 tris de colonnes, interface anglaise.
@@ -24635,7 +24635,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun. **Menaces** : aucune nouvelle ; la période reste bornée de 5 min à 31 j.
 - **Tests** : `TestPeriodeDesAutresPages`, `TestLogsPeriodeChoisie`. Affichage et tri vérifiés dans un navigateur, pas sur un vrai iPhone.
 
-## 451. Performances : agent, serveur, collecteur, interface **[À valider]**
+## 451. Performances : agent, serveur, collecteur, interface **[Validé le 27/12]**
 
 - **Méthode** : profils CPU et mémoire de chaque programme, puis correction de ce qui coûte vraiment. Mesures sur la machine de test,
   pas sur le VPS.
@@ -24667,7 +24667,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestAlleger`, `TestRaccourcirChemin`, `TestCourbeCompresseePartagee`, `TestDefinitionGardee`, `TestLecteur`. Dans un navigateur :
   les 4 355 règles de style sont identiques avant et après, demandes de courbes comptées avec une horloge simulée.
 
-## 452. Navigation et options en double **[À valider]**
+## 452. Navigation et options en double **[Validé le 27/12]**
 
 - **Demande** : « Regarde au niveau navigation si on peut optimiser. Regarde aussi si des options ne sont pas en doublon », puis « Fais tout ».
 - **Options, une seule saisie** :
@@ -24707,7 +24707,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   `TestAdressesPriveesUneCase`, `TestModulesEquipementsRetires`, `TestSauvegardeUnSeulEndroit`, `TestRenvoisUtiles`,
   `TestCheminsDesPages`. 20 pages vérifiées dans les huit apparences à 390, 768, 1024 et 1400 px.
 
-## 453. Nettoyage du code **[À valider]**
+## 453. Nettoyage du code **[Validé le 27/12]**
 
 - **Demande** : « Regarde pour nettoyer et optimiser le code sans rien casser ».
 - **Règle suivie** : retirer seulement ce qui est prouvé inutile. Aucun comportement, aucun texte, aucune page ne change.
@@ -24724,7 +24724,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Contrôles** : tous les tests ; recherche de code mort (`deadcode`) vide côté tests ; 92 pages comparées élément par élément (place,
   taille, couleurs) avec l'ancienne et la nouvelle feuille de style, à 390 px de jour et 1400 px de nuit : aucun écart dû au changement.
 
-## 454. Contrôle de stabilité **[À valider]**
+## 454. Contrôle de stabilité **[Validé le 27/12]**
 
 - **Demande** : « Je veux que ça soit stable ». Aucune fonction ajoutée. Essais avec les vrais programmes (serveur et agent), en HTTPS.
 - **Mise à jour depuis la 0.42.1, retour en arrière, nouvelle mise à jour** : pages, menu personnalisé, connexion unique et fonctions

@@ -5116,32 +5116,32 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Une machine dont toutes les alertes sont acquittées n'est plus « à regarder », sauf alerte critique.
 - **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
 
-## Revue du 27/12 : fonctionnement, téléphone, grand écran (SPEC § 450) **[À valider]**
+## Revue du 27/12 : fonctionnement, téléphone, grand écran (SPEC § 450) **[Validé le 27/12]**
 
 - 2 bugs de fonctionnement (période « 7j » des liens vers les logs, tri des nombres « 12 k ») et 7 défauts d'affichage sur téléphone corrigés.
 - Grand écran, de 1200 à 3840 px : rien trouvé.
 - **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
 
-## Performances du 27/12 : agent, serveur, collecteur, interface (SPEC § 451) **[À valider]**
+## Performances du 27/12 : agent, serveur, collecteur, interface (SPEC § 451) **[Validé le 27/12]**
 
 - Courbes ouvertes sur 24 h ou 7 j : 5 fois moins de demandes au serveur. Première visite : 224 → 157 Ko (style et scripts).
 - Serveur : −23 % de mémoire allouée par l'interface ; CPU inchangé à navigation égale (7,2 %, test complet) ; 210 Mo au plus (< 256).
 - Agent : −20 % de calcul par cycle (0,68 ms toutes les 30 s). Collecteur : déjà léger, rien changé.
 - **À mettre à jour** : le serveur, puis les agents (gain faible sur les agents, pas urgent).
 
-## Navigation et options en double (SPEC § 452) **[À valider]**
+## Navigation et options en double (SPEC § 452) **[Validé le 27/12]**
 
 - Options : une seule adresse de l'interface, une seule case « adresses privées », cases SNMP / UniFi / Leazone retirées de Fonctions.
 - Menu : 29 → 26 entrées ; Flux bloqués ajouté ; Utilisateurs, Sécurité et Audit dans Réglages › Accès ; Alertes : 4 onglets au lieu de 7.
 - Une sauvegarde est montrée et comptée seulement dans Sauvegardes ; Règles › Modifications ouvre l'audit filtré ; chemins cités par les alertes corrigés.
 - **Mesures** : rien ne change (ni relevé ni calcul nouveau). **À mettre à jour** : le serveur seulement.
 
-## Nettoyage du code (SPEC § 453) **[À valider]**
+## Nettoyage du code (SPEC § 453) **[Validé le 27/12]**
 
 - Code, styles et paramètres jamais utilisés retirés, copies identiques réunies. Aucun changement visible.
 - **Mesures** : rien de mesurable. **À mettre à jour** : le serveur seulement (l'agent marche pareil).
 
-## Contrôle de stabilité (SPEC § 454) **[À valider]**
+## Contrôle de stabilité (SPEC § 454) **[Validé le 27/12]**
 
 - Mise à jour depuis la 0.42.1 et retour en arrière, arrêts brutaux, disque plein, charge : aucune mesure perdue, bases intactes.
 - Corrigé : message de connexion quand le disque du serveur est plein ; phrase fausse de la page Connexion unique.
