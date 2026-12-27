@@ -24536,7 +24536,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **À mettre à jour** : l'agent de la machine qui a le proxy.
 - **Tests** : `TestPageDeConnexionPasUnFichier`, `TestAttaquesNotees`.
 
-## 445. Trafic web : temps de réponse bloqué à 2,5 s, et trous dans la courbe (retour du 27/12) **[À valider]**
+## 445. Trafic web : temps de réponse bloqué à 2,5 s, et trous dans la courbe (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : le p95 reste collé à 2,5 s, et la courbe a des trous.
 - **Causes** :
@@ -24560,7 +24560,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **À mettre à jour** : le serveur, puis les agents.
 - **Tests** : `durees_longues_test.go`, `trafic_durees_2712_test.go`, `trafic_web_direct_test.go` ; essai dans un vrai navigateur.
 
-## 446. Trafic web : format collé dans mirador, et nginx de mailcow (retour du 27/12) **[À valider]**
+## 446. Trafic web : format collé dans mirador, et nginx de mailcow (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : la ligne conseillée a été collée dans « Format personnalisé », et la page demande toujours de corriger.
 - **Cause** : ce champ dit à mirador comment lire le journal, il ne change pas nginx. La page ne le disait pas.
@@ -24570,13 +24570,13 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   - mailcow : ses propres commandes à copier.
 - **Pourquoi des commandes à part** : le nginx de mailcow règle son journal dans chaque site. Un fichier `site.*.custom` de plus compte
   chaque requête deux fois (essayé). Il faut changer ses deux modèles.
-- **Limites** : essayé avec les modèles de mailcow du 27/12 et nginx 1.24, pas sur un vrai mailcow ; une mise à jour de mailcow peut
+- **Limites** : essayé avec les modèles de mailcow du 27/12 et nginx 1.24, puis appliqué sur un vrai mailcow ; une mise à jour de mailcow peut
   remettre ses modèles : refaire alors les commandes.
 - **Coût** : aucun.
 - **Menaces** : texte à copier seulement, mirador ne lance rien ; format borné à 1 000 caractères et échappé, comme avant.
 - **Tests** : `TestExtraireModele`, `TestFormatColleMailcow`.
 
-## 447. IPAM et schéma : numéro de VLAN saisi à la main (retour du 27/12) **[À valider]**
+## 447. IPAM et schéma : numéro de VLAN saisi à la main (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : sur le schéma, 192.168.35.0/24 n'a pas son numéro de VLAN.
 - **Cause probable** : le numéro vient de Leazone (§ 166). Si ses serveurs sont branchés dans ce réseau sans étiquette VLAN, il ne le
@@ -24588,7 +24588,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : nombre de 1 à 4094 seulement, sous-réseau déjà connu, jeton CSRF.
 - **Tests** : `TestVLANSaisi`.
 
-## 448. Relancer l'installation de l'agent ne donne plus d'alerte (retour du 27/12) **[À valider]**
+## 448. Relancer l'installation de l'agent ne donne plus d'alerte (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : « Tâche ou service modifié : mirador-agent-root.service » sur toutes les machines en même temps.
 - **Cause** : seul le script d'installation écrit ce fichier, et son contenu a changé au § 427. Le relancer partout donnait une alerte par
@@ -24603,7 +24603,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : un agent volé pouvait déjà mentir sur sa propre machine (§ 366) ; rien de nouveau.
 - **Tests** : `TestUnitesCommeBash` (même texte que bash), `TestUnitesMirador`.
 
-## 449. Vue d'ensemble : une machine dont tout est acquitté n'est plus « à regarder » (retour du 27/12) **[À valider]**
+## 449. Vue d'ensemble : une machine dont tout est acquitté n'est plus « à regarder » (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : alertes acquittées, et le bandeau dit encore « 18 machines à regarder ».
 - **Cause** : la couleur d'une machine compte ses alertes acquittées (§ 30), et le bandeau reprenait toutes les machines en couleur (§ 127).
