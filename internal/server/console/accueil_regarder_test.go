@@ -137,6 +137,37 @@ func TestCaseCertificatLien(t *testing.T) {
 	}
 }
 
+// SPEC § 449 : une machine dont tout est acquitté ne reste pas « à regarder » ;
+// alerte critique, alerte pas acquittée ou disque plein : si.
+func TestBandeauToutAcquitte(t *testing.T) {
+	b := nouveauBanc(t)
+	prise := func(m, g string) resumeAlerte {
+		return resumeAlerte{Machine: m, Gravite: g, Etat: "active", Acquittee: true}
+	}
+	d := &donneesAccueil{Machines: 3, SauvegardeOK: true, Canaux: []notif.EtatCanal{{}},
+		Parc:   []ligneParc{{Nom: "a", ClasseEtat: "attention", Alertes: 1}, {Nom: "b", ClasseEtat: "attention", Alertes: 1}, {Nom: "c", ClasseEtat: "ok"}},
+		Prises: []resumeAlerte{prise("a", "info"), prise("b", "warning")}}
+	voir := func(classe, titre, texte string) {
+		t.Helper()
+		r := b.c.regarderAccueil(context.Background(), d, nil, b.h.maintenant()).Bandeau
+		if r.Classe != classe || r.Titre != titre || r.Texte != texte {
+			t.Errorf("%+v", r)
+		}
+	}
+	voir("ok", "Rien à traiter", "2 alertes prises en charge")
+	d.Parc[1].Alertes = 3 // deux de plus, pas acquittées
+	voir("attention", "1 machine à regarder", "b : 2 alertes en cours")
+	d.Parc[1] = ligneParc{Nom: "b", ClasseEtat: "erreur", Alertes: 1}
+	d.Prises[1].Gravite = "critical"
+	voir("attention", "1 machine à regarder", "b : 1 alerte prise en charge")
+	d.Parc[1] = ligneParc{Nom: "b", ClasseEtat: "attention", Alertes: 1, PleinDans: "plein dans 3 j"}
+	voir("attention", "1 machine à regarder", "b : disque plein dans 3 j")
+	// En sourdine : comptée ni d'un côté ni de l'autre.
+	d.Parc[1] = ligneParc{Nom: "b", ClasseEtat: "attention", Alertes: 1}
+	d.Prises[1].Sourdine = "silence"
+	voir("attention", "1 machine à regarder", "b : 1 alerte en cours")
+}
+
 // Retour du 26/11 : raison et lien de chaque machine à regarder, de la
 // plus grave à la moins grave.
 func TestRaisonsMachines(t *testing.T) {

@@ -181,13 +181,14 @@ func TestAgentVersServeur(t *testing.T) {
 	var series []stockage.Serie
 	var lignes []stockage.Ligne
 	for ctx.Err() == nil {
-		if series, lignes = lire(); len(series) == 1 && len(lignes) == 1 {
+		// La série peut être visible un instant avant son premier point.
+		if series, lignes = lire(); len(series) == 1 && len(series[0].Points) > 0 && len(lignes) == 1 {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	annuler()
-	if len(series) != 1 || series[0].Valeur("instance") != "srv-test-mirador" || series[0].Points[0].V != 0.25 {
+	if len(series) != 1 || len(series[0].Points) == 0 || series[0].Valeur("instance") != "srv-test-mirador" || series[0].Points[0].V != 0.25 {
 		t.Errorf("séries stockées : %+v", series)
 	}
 	if len(lignes) != 1 || lignes[0].Msg != "bonjour" || lignes[0].Champs["unit"] != "ssh.service" {

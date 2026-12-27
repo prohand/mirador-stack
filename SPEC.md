@@ -24602,3 +24602,15 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : une vingtaine d'empreintes calculées une fois ; rien de plus par tour.
 - **Menaces** : un agent volé pouvait déjà mentir sur sa propre machine (§ 366) ; rien de nouveau.
 - **Tests** : `TestUnitesCommeBash` (même texte que bash), `TestUnitesMirador`.
+
+## 449. Vue d'ensemble : une machine dont tout est acquitté n'est plus « à regarder » (retour du 27/12) **[À valider]**
+
+- **Retour** : alertes acquittées, et le bandeau dit encore « 18 machines à regarder ».
+- **Cause** : la couleur d'une machine compte ses alertes acquittées (§ 30), et le bandeau reprenait toutes les machines en couleur (§ 127).
+- **Fait** :
+  - ces machines quittent le bandeau. S'il ne reste rien : « Rien à traiter », en vert, avec le nombre d'alertes prises en charge ;
+  - machine avec des alertes acquittées et d'autres non : le bandeau compte celles qui restent à traiter.
+- **Gardé** : une alerte **critique** acquittée laisse la machine dans le bandeau. La machine garde sa couleur dans les listes (§ 30). À la
+  fin de l'acquittement, l'alerte et la machine reviennent.
+- **Coût** : aucun, données déjà lues. **Menaces** : aucune nouvelle.
+- **Tests** : `TestBandeauToutAcquitte`.
