@@ -38,6 +38,7 @@ type plageProposee struct {
 	Pays   string
 	Reseau geoip.Reseau
 	Deja   int
+	Part   int // barre : part de la plus bloquée, 1 à 100 (SPEC § 455)
 }
 
 // plageDe : le réseau d'une adresse (/24 ou /64).

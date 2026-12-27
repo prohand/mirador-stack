@@ -24741,3 +24741,41 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucun. **Menaces** : l'état « disque plein » n'est dit qu'après le bon mot de passe ou une signature de passkey juste.
 - **Tests** : `TestConnexionDisquePlein`, `TestAdresseInterfaceUnique`.
 - **Pas essayé** : le collecteur (son code ne change pas), un vrai VPS, plusieurs jours de marche.
+
+## 455. Liste de blocage : page plus soignée (demande du 27/12) **[À valider]**
+
+- **Demande** : « améliorer la vue de liste de blocage pour que cela soit plus stylé ». Aucune règle de blocage ne change.
+- **Avant** : une seule longue carte, tout au même niveau, beaucoup de texte.
+- **Fait** :
+  - en haut : état (vert : publiée, orange : illisible), recherche d'une adresse, puis cinq chiffres : adresses et plages bloquées, à
+    confirmer, lecteurs à jour, paquets bloqués en 30 jours ;
+  - résultat de la recherche coloré : orange si bloquée, vert si protégée ou pas bloquée ;
+  - une carte par sujet : plages, adresses, « Qui lit la liste » (une tuile par lecteur) ;
+  - barre fine sous chaque nombre de blocages : part du plus bloqué de la liste ;
+  - groupes par hébergeur : pays, nombre d'adresses et total sur une ligne ; choix « Par hébergeur / Liste simple » en haut ;
+  - lignes cochées surlignées, nombre de cochées, et les boutons suivent la page tant qu'une case est cochée ;
+  - publiées, protégées, réglages et mode d'emploi : repliés en bas.
+- **Choix** : barres en SVG dans la page (la CSP interdit le style dans le HTML) ; aucune couleur en dur ; pas de nouvelle page.
+- **Coût** : aucune lecture de plus. Page de 120 lignes : 4,8 → 5,4 ms ; 75 → 102 Kio avant compression.
+- **Menaces** : rien de nouveau : mêmes boutons, mêmes droits. Un compte en lecture n'a ni case ni bouton. Une ligne cachée par le filtre
+  reste décochée, et le compteur le dit.
+- **Contrôles** : 8 apparences, jour et nuit, 390, 768, 1024 et 1400 px : aucun débordement, aucun texte sous 4,5:1 ; clavier, impression,
+  contraste élevé, anglais.
+- **Tests** : `TestPageBlocage`, `TestPartsBlocage`. **À mettre à jour** : le serveur seulement.
+
+## 456. Trafic web : courbe « Temps de réponse » plus lisible (demande du 27/12) **[À valider]**
+
+- **Retour** (capture) : peu de requêtes, donc de longues diagonales en pointillé de 5 à 440 ms. On croit à une lente montée ; il n'y avait
+  en fait aucune requête.
+- **Fait** :
+  - trois instants de suite sans requête, ou plus : zone grise « aucune requête », sans trait. Un ou deux : pointillé, comme avant ;
+  - une mesure seule entre deux zones reste visible (un point), aussi sur téléphone ;
+  - surface colorée entre la médiane et le p95 ;
+  - la valeur la plus haute est écrite sur la courbe (suit le zoom) ;
+  - à côté de l'heure : requêtes par minute. Un p95 sur trois requêtes ne vaut pas grand-chose, on le voit maintenant.
+- **Écarté** : regrouper les minutes peu chargées (les points ne seraient plus ceux de la courbe des requêtes, juste au-dessus).
+- **Coût** : aucune lecture de plus, le nombre vient des mêmes données ; moins de 1 Kio par page.
+- **Menaces** : aucune donnée nouvelle.
+- **Contrôles** : données de la capture rejouées, et un trafic continu ; jour et nuit, 390, 768 et 1400 px ; textes de la courbe à 4,5:1 au
+  moins dans les 8 apparences.
+- **Tests** : `TestCourbeTempsNombre`, `TestCourbeCalme`. **À mettre à jour** : le serveur seulement.

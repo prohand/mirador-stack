@@ -328,3 +328,18 @@ document.addEventListener("input", function (e) {
   if (!e.target.matches || !e.target.matches("input.filtre-tableau")) { return; }
   document.querySelectorAll("input[data-cocher]:checked").forEach(function (x) { if (x.closest("tr").hidden) { x.checked = false; } });
 });
+// Barre d'actions sous une liste à cases (data-compte-coches, SPEC § 455) :
+// combien de cochées, et la barre s'allume. À l'ouverture aussi : le
+// navigateur remet les cases cochées au retour sur la page.
+(function () {
+  function compter(barre) {
+    var n = barre.closest("form").querySelectorAll("input[data-cocher]:checked").length, texte = barre.querySelector("[data-coches]");
+    barre.classList.toggle("active", n > 0);
+    texte.hidden = n === 0;
+    texte.textContent = n + " " + (n > 1 ? T("cochées") : T("cochée"));
+  }
+  function toutes() { document.querySelectorAll("[data-compte-coches]").forEach(compter); }
+  document.addEventListener("change", function (e) { if (e.target.matches && e.target.matches("input[data-cocher], input[data-cocher-tout]")) { toutes(); } });
+  document.addEventListener("input", function (e) { if (e.target.matches && e.target.matches("input.filtre-tableau")) { toutes(); } }); // après le décochage juste au-dessus
+  window.addEventListener("pageshow", toutes);
+})();

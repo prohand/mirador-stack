@@ -5147,6 +5147,16 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Corrigé : message de connexion quand le disque du serveur est plein ; phrase fausse de la page Connexion unique.
 - **Mesures** : serveur de 134 à 149 Mio sous charge, 132 au repos ensuite (objectif : moins de 256). **À mettre à jour** : le serveur.
 
+## Liste de blocage plus soignée (SPEC § 455) **[À valider]**
+
+- État, recherche et chiffres en haut, une carte par sujet, barres, tuiles des lecteurs, boutons qui suivent la page, le reste replié.
+- **Mesures** : page 4,8 → 5,4 ms, 75 → 102 Kio avant compression ; aucune lecture de plus. **À mettre à jour** : le serveur seulement.
+
+## Trafic web : courbe des temps de réponse (SPEC § 456) **[À valider]**
+
+- Zones grises « aucune requête » au lieu des diagonales, surface médiane-p95, valeur la plus haute écrite, requêtes par minute au survol.
+- **Mesures** : aucune lecture de plus, moins de 1 Kio par page. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
