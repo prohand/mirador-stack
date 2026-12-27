@@ -24851,7 +24851,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : une lecture de plus, seulement quand on zoome sur cette courbe. **Menaces** : aucune donnée nouvelle.
 - **Tests** : `TestCourbeSansDuree`, `TestPhraseSansDuree`, `TestNombreLonguePeriode`. **À mettre à jour** : le serveur seulement.
 
-## 461. Le lieu de la machine remplaçait le nom du site web (retour du 27/12) **[À valider]**
+## 461. Le lieu de la machine remplaçait le nom du site web (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** (captures) : 80 % des requêtes sans durée, alors qu'aucun journal n'est « sans durée » ; 7 781 lignes lues en une heure sur une
   machine, mais 261 requêtes affichées ; sites nommés d'après des lieux.
