@@ -98,3 +98,20 @@ func TestExtraireModele(t *testing.T) {
 		t.Errorf("%+v %v", r, ok)
 	}
 }
+
+// SPEC § 463 : un agent mirador qui attend sa configuration (40 s, voulu)
+// n'est pas une réponse lente. Requête comptée ; ligne réelle de Traefik.
+func TestAttenteAgentMirador(t *testing.T) {
+	c := NouveauxCompteurs()
+	an := Analyseur{Serveur: "traefik"}
+	for _, chemin := range []string{"/api/agent/v1/config", "/api/agent/v1/config?attendre=40", "/mirador/api/agent/v1/config", "/api/agent/v1/metrics", "/config"} {
+		r, ok := an.Analyser(`{"DownstreamStatus":304,"Duration":40000000000,"RequestHost":"m.example.org","RequestMethod":"GET","RequestPath":"` + chemin + `"}`)
+		if !ok {
+			t.Fatal(chemin)
+		}
+		c.Ajouter(&r, "traefik")
+	}
+	if s := c.sites[[2]string{"m.example.org", "traefik"}]; s.requetes[1]+s.requetes[4] != 5 || s.nbDuree != 2 {
+		t.Errorf("%+v", s)
+	}
+}

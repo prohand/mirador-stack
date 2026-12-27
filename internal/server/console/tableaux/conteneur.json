@@ -74,7 +74,7 @@
           "unite": "short",
           "largeur": 6,
           "requetes": [
-            {"id": "A", "expr": "max(node_docker_container_running{instance=~\"$instance\", name=~\"$name\"})", "legende": "en marche"},
+            {"id": "A", "expr": "max((node_docker_container_running{state=\"running\", instance=~\"$instance\", name=~\"$name\"} unless on (instance, name) (max by (instance, name) (timestamp(node_docker_container_running{state!=\"running\"})) > max by (instance, name) (timestamp(node_docker_container_running{state=\"running\"}))) or node_docker_container_running{state!=\"running\", instance=~\"$instance\", name=~\"$name\"} unless on (instance, name) (max by (instance, name) (timestamp(node_docker_container_running{state=\"running\"})) > max by (instance, name) (timestamp(node_docker_container_running{state!=\"running\"})))))", "legende": "en marche"},
             {"id": "B", "expr": "max(node_docker_container_healthy{instance=~\"$instance\", name=~\"$name\"})", "legende": "sain"}
           ]
         }

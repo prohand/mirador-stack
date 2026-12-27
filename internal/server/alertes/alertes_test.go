@@ -192,8 +192,8 @@ func TestImportRegLesActuelles(t *testing.T) {
 	}
 	// 70 règles : Watchdog remplacée par le heartbeat, SyslogMuet importée
 	// désactivée (règle d'enregistrement), AgentMuet corrigée (SPEC § 45),
-	// les 67 autres exactes.
-	if total[Exact] != 67 || total[Impossible] != 2 || total[Approche] != 1 {
+	// ConteneurArrete aussi (SPEC § 464), les 66 autres exactes.
+	if total[Exact] != 66 || total[Impossible] != 2 || total[Approche] != 2 {
 		t.Errorf("classements : %v", total)
 	}
 	if len(tout) != 69 {

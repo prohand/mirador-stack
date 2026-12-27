@@ -697,3 +697,18 @@ func TestSansNouvelle(t *testing.T) {
 	f.ligne(t0.Unix()+1, "AAAA11: to=<alice@example.org>, relay=dovecot, delay=1, delays=1/0/0/0, dsn=2.0.0, status=sent (ok)")
 	tour(2*time.Hour+time.Minute, "livre x@example.com>alice@example.org sent [AAAA11]")
 }
+
+// SPEC § 466 : droits en texte ou en nombre ; absents ou « [] » : rien montré.
+func TestAccesBoite(t *testing.T) {
+	for in, attendu := range map[string]string{
+		`{"imap_access":"1","pop3_access":"0","smtp_access":1,"sieve_access":0,"tls_enforce_in":"1","passwd_update":"2026-12-25"}`: "[{IMAP true} {POP3 false} {SMTP true} {Sieve false}] true false",
+		`{"smtp_access":"0","tls_enforce_out":"1"}`: "[{SMTP false}] false true",
+		`[]`: "[] false false", ``: "[] false false", `null`: "[] false false",
+	} {
+		var b Boite
+		b.lireAcces(json.RawMessage(in))
+		if s := fmt.Sprint(b.Acces, b.TLSRecu, b.TLSEnvoi); s != attendu {
+			t.Errorf("%s : %s", in, s)
+		}
+	}
+}

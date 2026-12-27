@@ -5,6 +5,8 @@ package modeles
 import (
 	"strings"
 	"testing"
+
+	"mirador-stack/internal/server/alertes"
 )
 
 func TestModelesFournis(t *testing.T) {
@@ -92,5 +94,14 @@ func TestRegleSansSeuilEtEquipements(t *testing.T) {
 	m.Regles[0].Etiquettes = map[string]string{"severity": "x"}
 	if m.Valider() == nil {
 		t.Error("étiquette severity acceptée")
+	}
+}
+
+// La règle du modèle Docker et celle du code restent les mêmes (SPEC § 464).
+func TestRegleConteneurArrete(t *testing.T) {
+	for _, r := range Trouver("docker").Regles {
+		if r.Nom == "DockerConteneurArrete" && r.Expr != alertes.ExprConteneurArrete(`restart_policy=~"always|unless-stopped"`) {
+			t.Errorf("%s", r.Expr)
+		}
 	}
 }

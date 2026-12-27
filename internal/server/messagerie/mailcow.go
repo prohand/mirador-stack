@@ -309,17 +309,17 @@ func (s *Suivi) lireBoites(ctx context.Context) error {
 		POP3     nombre `json:"last_pop3_login"`
 		SSO      nombre `json:"last_sso_login"`
 		SOGo     nombre `json:"last_sogo_login"`
-		Acces    struct {
-			SMTP string `json:"smtp_access"`
-		} `json:"attributes"`
+		// Pas lu directement : PHP écrit « [] » quand il est vide.
+		Attributs json.RawMessage `json:"attributes"`
 	}
 	if err := s.client.lire(ctx, "mailbox/all", &l); err != nil {
 		return err
 	}
 	var out []Boite
 	for _, x := range l[:min(len(l), maxBoites)] {
-		b := Boite{SansEnvoi: x.Acces.SMTP == "0", Adresse: nettoyer(x.Adresse, 254), Pourcent: -1, Octets: int64(x.Pris), Messages: int(x.Messages), Active: x.Active > 0,
+		b := Boite{Adresse: nettoyer(x.Adresse, 254), Pourcent: -1, Octets: int64(x.Pris), Messages: int(x.Messages), Active: x.Active > 0,
 			DerniereCnx: int64(max(x.IMAP, x.SMTP, x.POP3, x.SSO, x.SOGo))}
+		b.lireAcces(x.Attributs)
 		if x.Quota > 0 {
 			b.Pourcent = int(float64(x.Pris) / float64(x.Quota) * 100)
 		}
@@ -330,6 +330,20 @@ func (s *Suivi) lireBoites(ctx context.Context) error {
 	})
 	s.poser(func(e *Etat) { e.Boites = out })
 	return nil
+}
+
+// lireAcces : protocoles ouverts et TLS exigé. Droit absent : pas montré.
+func (b *Boite) lireAcces(attributs json.RawMessage) {
+	var a map[string]nombre
+	if json.Unmarshal(attributs, &a) != nil {
+		return
+	}
+	for _, p := range [][2]string{{"IMAP", "imap_access"}, {"POP3", "pop3_access"}, {"SMTP", "smtp_access"}, {"Sieve", "sieve_access"}} {
+		if v, ok := a[p[1]]; ok {
+			b.Acces = append(b.Acces, Acces{Nom: p[0], Ouvert: v == 1})
+		}
+	}
+	b.TLSRecu, b.TLSEnvoi = a["tls_enforce_in"] == 1, a["tls_enforce_out"] == 1
 }
 
 func (s *Suivi) lireDomaines(ctx context.Context) error {

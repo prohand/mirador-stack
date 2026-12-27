@@ -50,7 +50,8 @@ func TestPhraseSansDuree(t *testing.T) {
 		// Deux formats dans le même journal (mailcow) : machine nommée.
 		"site mixte": {[]siteTW{site("mail", 100, 20, 0, false), site("proxy", 100, 100, 0, false)},
 			"Durée connue pour 60,0 % des requêtes. Journal sans durée sur : mail."},
-		"WebSocket": {[]siteTW{site("proxy", 100, 20, 80, false)}, ""},
+		"agents mirador": {[]siteTW{site("proxy", 100, 60, 0, false)}, ""},
+		"WebSocket":      {[]siteTW{site("proxy", 100, 20, 80, false)}, ""},
 	} {
 		if v := sansDureesTW(q, c.l); v != c.v {
 			t.Errorf("%s : %q", nom, v)

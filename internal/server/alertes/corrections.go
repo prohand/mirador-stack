@@ -353,6 +353,9 @@ func normaliserExpr(expr string) string {
 // est une de celles à corriger.
 func corrigerExpr(expr string) (string, string, bool) {
 	c, ok := correctionsExpr[normaliserExpr(expr)]
+	if m := reConteneurArrete.FindStringSubmatch(normaliserExpr(expr)); m != nil {
+		return ExprConteneurArrete(m[1]), noteConteneurArrete, true
+	}
 	return c.nouvelle, c.note, ok
 }
 

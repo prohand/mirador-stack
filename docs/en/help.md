@@ -209,6 +209,10 @@ this page.
 - **Actions**: off by default. To release a message, retry the queue, block an address or cut off sending for a
   mailbox: Settings › Actions, with a write key. The mailcow one gives nearly all rights: only turn it on if
   needed. A 2FA code each time, everything is written in the audit log.
+- **Hacked mailbox** (mailcow): "Cut off sending" only blocks its main password. Also remove its app passwords in
+  mailcow: they have their own rights.
+- **IMAP, POP3, SMTP, Sieve** under a mailcow mailbox: green dot, open; struck through, closed for the main
+  password. "TLS required": an exchange without encryption is refused.
 - **Password possibly stolen**: several failed attempts, then a successful sign-in from a network never seen. Ask
   the person; otherwise change the password and check their forwarding rules.
 - **DMARC and TLS reports**: create a mailbox used only for this, write it in the DNS (`rua=mailto:…`), then
@@ -1124,7 +1128,7 @@ Containers: nothing to do if the access log goes to standard output.
   (or dotted line, if short): no request at that time, or requests without duration (it says which): their log does not give it. A
   sentence under the chart names the machines. Gap: nothing was collected. Coloured area: between the median and the p95; the
   value written is the highest. Next to the time: requests per minute (a p95 over three requests is not worth much). The duration of
-  WebSockets is not counted.
+  WebSockets is not counted, nor that of mirador agents waiting for their configuration (40 s, on purpose).
 
 ### Seeing every request live
 

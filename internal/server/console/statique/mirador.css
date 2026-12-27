@@ -3736,15 +3736,7 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
 /* « Vérifier maintenant » et prochain contrôle sur la page Alertes (SPEC § 184). */
 .message.attention { border-color: var(--attention-trait); color: var(--attention); background: var(--attention-fond); }
 .table-alertes .prochain-controle { display: block; font-size: 11px; color: var(--doux); white-space: nowrap; margin-top: 2px; }
-/* SPEC § 224.5 : le compte à rebours sous chaque ligne faisait du bruit.
-   Ordinateur : visible au survol de la ligne ou au clavier (la place est
-   gardée : rien ne bouge). Écran tactile (pas de survol) : masqué ici, il
-   est sur la page de l'alerte (ligne « Prochain contrôle »). */
-@media (hover: hover) {
-  .table-alertes .prochain-controle { visibility: hidden; }
-  .table-alertes tr:hover .prochain-controle, .table-alertes tr:focus-within .prochain-controle { visibility: visible; }
-}
-@media (hover: none) { .table-alertes .prochain-controle { display: none; } }
+/* Toujours visible (SPEC § 464, retour du 27/12) ; avant : au survol seulement (§ 224.5). */
 /* Colonnes alignées d'une machine à l'autre (SPEC § 224.5) : largeurs fixes,
    au lieu de largeurs calculées pour chaque tableau selon son contenu. */
 @media (min-width: 900px) {
@@ -6340,6 +6332,11 @@ form:has(> .alog-champs) { max-width: none; }
 .tableau-mail td:first-child { white-space: nowrap; }
 @media (min-width: 641px) and (max-width: 899px) { .tableau-mail td.mail-adresse { min-width: 0; word-break: break-all; } }
 .mail-adresse, .mail-sujet { overflow-wrap: anywhere; }
+/* Protocoles d'une boîte (SPEC § 466) : barré = fermé, pas seulement la couleur. */
+.mail-acces { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: 12px; color: var(--doux); }
+.mail-acces > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.mail-acces .point { width: 6px; height: 6px; margin: 0; }
+.mail-acces .point.eteint { background: var(--pale); }
 .mail-fiche { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0 0 12px; }
 .mail-fiche dt { color: var(--pale); }
 .mail-fiche dd { margin: 0; overflow-wrap: anywhere; }

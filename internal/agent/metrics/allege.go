@@ -14,7 +14,7 @@ import (
 // retrouvent toujours une valeur (elles regardent 5 min en arrière).
 //
 // Jamais allégés : les compteurs (_total, _count, _sum, _bucket : rate() a
-// besoin de deux points récents), node_uname_info (compté pour l'analyse
+// besoin de deux points récents), l'état des conteneurs, node_uname_info (compté pour l'analyse
 // des coupures) et les métriques de l'agent lui-même.
 type Allegeur struct {
 	Garde      int64 // ms
@@ -40,6 +40,11 @@ func allegeable(nom string) bool {
 	switch {
 	case strings.HasSuffix(nom, "_total"), strings.HasSuffix(nom, "_count"), strings.HasSuffix(nom, "_sum"),
 		strings.HasSuffix(nom, "_bucket"), strings.HasSuffix(nom, "_created"):
+		return false
+	case nom == "node_docker_container_running":
+		// Un conteneur relancé moins de 2 min après son arrêt : son état ne
+		// repartait pas, il restait « arrêté » (SPEC § 464). Un point par
+		// conteneur et par minute.
 		return false
 	case nom == "node_uname_info", strings.HasPrefix(nom, "mirador_agent_"):
 		return false

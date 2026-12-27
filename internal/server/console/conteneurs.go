@@ -35,9 +35,9 @@ import (
 // (conteneursDuParc) : test de santé en échec sur un conteneur en marche,
 // arrêté alors qu'il doit redémarrer seul, ou tué faute de mémoire. Un
 // conteneur compte une fois, même avec deux problèmes.
-const exprConteneursProblemes = `count(count by (instance, name) (` +
-	`(node_docker_container_healthy == 0 and on (instance, name) node_docker_container_running == 1)` +
-	` or node_docker_container_running{restart_policy=~"always|unless-stopped"} == 0` +
+var exprConteneursProblemes = `count(count by (instance, name) (` +
+	`(node_docker_container_healthy == 0 and on (instance, name) ` + alertes.ExprConteneurs("") + ` == 1)` +
+	` or (` + alertes.ExprConteneurArrete(`restart_policy=~"always|unless-stopped"`) + `)` +
 	` or (node_docker_container_oom_killed == 1 and on (instance, name) node_docker_container_running)` +
 	`)) or vector(0)`
 
@@ -249,7 +249,7 @@ func (c *Console) conteneursDuParc(ctx context.Context, t time.Time) []ligneCont
 	if c.lecteur == nil {
 		return nil
 	}
-	marche := c.lireConteneurs(ctx, `node_docker_container_running`, t)
+	marche := c.lireConteneurs(ctx, alertes.ExprConteneurs(""), t) // état le plus récent (SPEC § 464)
 	sante := c.lireConteneurs(ctx, `node_docker_container_healthy`, t)
 	redem := c.lireConteneurs(ctx, `round(increase(node_docker_container_restart_count[24h]))`, t)
 	oom := c.lireConteneurs(ctx, `node_docker_container_oom_killed`, t)

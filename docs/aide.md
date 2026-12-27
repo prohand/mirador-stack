@@ -212,6 +212,10 @@ section de cette page.
 - **Actions** : éteintes au départ. Pour libérer un message, relancer la file, bloquer une adresse ou couper
   l'envoi d'une boîte : Réglages › Actions, avec une clé d'écriture. Celle de mailcow donne presque tous les
   droits : ne l'allumer que si besoin. Un code 2FA à chaque fois, tout est noté dans l'audit.
+- **Boîte piratée** (mailcow) : « Couper l'envoi » ne bloque que son mot de passe principal. Retirer aussi ses mots
+  de passe d'application dans mailcow : ils ont leurs propres droits.
+- **IMAP, POP3, SMTP, Sieve** sous une boîte mailcow : point vert, ouvert ; barré, fermé pour le mot de passe
+  principal. « TLS exigé » : un échange sans chiffrement est refusé.
 - **Mot de passe peut-être volé** : plusieurs essais ratés, puis une ouverture réussie depuis un réseau jamais vu.
   Demander à la personne ; sinon changer le mot de passe et vérifier ses règles de transfert.
 - **Rapports DMARC et TLS** : créer une boîte qui ne sert qu'à ça, l'écrire dans le DNS (`rua=mailto:…`), puis
@@ -1179,7 +1183,8 @@ standard.
 - **Temps de réponse** : « > 30 s » = plus long que la plus grande tranche mesurée (« > 2,5 s » tant que l'agent n'est pas à jour).
   Zone grise (ou pointillé, si c'est court) : aucune requête à ce moment, ou des requêtes sans durée (c'est écrit dessus) : leur journal ne
   la donne pas. Une phrase sous la courbe dit pour quelles machines. Trou : rien n'a été relevé. Surface colorée : entre la médiane et
-  le p95 ; la valeur écrite est la plus haute. À côté de l'heure : requêtes par minute (un p95 sur trois requêtes ne vaut pas grand-chose). La durée des WebSocket n'est pas comptée.
+  le p95 ; la valeur écrite est la plus haute. À côté de l'heure : requêtes par minute (un p95 sur trois requêtes ne vaut pas grand-chose). La durée des WebSocket n'est pas comptée, ni celle des agents mirador
+  qui attendent leur configuration (40 s, voulu).
 
 ### Voir chaque requête en direct
 
