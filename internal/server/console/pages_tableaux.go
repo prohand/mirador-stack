@@ -836,6 +836,9 @@ type jsonSerie struct {
 	// Couleur : variable CSS imposée (« --erreur » pour les 5xx) ; sinon la
 	// palette, dans l'ordre (SPEC § 442).
 	Couleur string `json:"couleur,omitempty"`
+	// AuDela : points (rangs dans V) dont la vraie valeur est plus grande :
+	// « > 2,5 s » (SPEC § 445).
+	AuDela []int `json:"au_dela,omitempty"`
 }
 
 type jsonCourbe struct {
@@ -854,6 +857,9 @@ type jsonCourbe struct {
 	// tôt, sur les mêmes instants (comparaison, SPEC § 31).
 	Empile    bool       `json:"empile,omitempty"`
 	Precedent []*float64 `json:"precedent,omitempty"`
+	// Calme : instants relevés mais sans aucune requête (rangs dans X) :
+	// reliés en pointillé, pas un trou (SPEC § 445).
+	Calme []int `json:"calme,omitempty"`
 	// Habitude : zone grise « habituel à cette heure-ci » (SPEC § 190).
 	Habitude *jsonHabitude `json:"habitude,omitempty"`
 	// instances : machines présentes dans les séries (repères du parc,

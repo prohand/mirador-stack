@@ -175,7 +175,7 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 			if !d.SansDetail {
 				lien, voir = requetes(l, "lent", strconv.Itoa(int(lentTW*1000))), q.T("les voir en direct")
 			}
-			a, b := msTW(l.p95)
+			a, b := plusTW(l.p95, l.p95Plus)
 			lents = append(lents, func() {
 				ajouter("attention", "Réponses lentes", l, q.Tf("une sur vingt dépasse %s %s", a, b), lien, voir)
 			})

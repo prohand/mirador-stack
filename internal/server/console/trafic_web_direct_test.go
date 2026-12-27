@@ -124,19 +124,29 @@ func TestSecondeTW(t *testing.T) {
 }
 
 func TestQuantilesTW(t *testing.T) {
-	if a, b := quantilesTW([protocole.DirectWebNbSeaux]int{}); a != -1 || b != -1 {
-		t.Errorf("sans durée : %v %v", a, b)
+	type attendu struct {
+		p50, p95 float64
+		x50, x95 bool
 	}
-	// 100 requêtes au-delà de 2,5 s : la borne du dernier seau.
-	var s [protocole.DirectWebNbSeaux]int
-	s[8] = 100
-	if _, b := quantilesTW(s); b != 2.5 {
-		t.Errorf("au-delà du dernier seau : %v", b)
-	}
-	s = [protocole.DirectWebNbSeaux]int{}
-	s[0] = 100 // toutes ≤ 10 ms
-	if a, b := quantilesTW(s); a != 0.005 || b != 0.0095 {
-		t.Errorf("premier seau : %v %v", a, b)
+	for nom, c := range map[string]struct {
+		s []protocole.DirectWebSite
+		a attendu
+	}{
+		"sans durée":      {nil, attendu{-1, -1, false, false}},
+		"premier seau":    {[]protocole.DirectWebSite{{Seaux: [9]int{0: 100}}}, attendu{0.005, 0.0095, false, false}},
+		"ancien agent":    {[]protocole.DirectWebSite{{Seaux: [9]int{8: 100}}}, attendu{2.5, 2.5, true, true}},
+		"détail":          {[]protocole.DirectWebSite{{Seaux: [9]int{8: 100}, Longs: []int{100, 0, 0}}}, attendu{3.75, 4.875, false, false}},
+		"plus de 30 s":    {[]protocole.DirectWebSite{{Seaux: [9]int{8: 100}, Longs: []int{0, 60, 0}}}, attendu{9.1667, 30, false, true}},
+		"un sur les deux": {[]protocole.DirectWebSite{{Seaux: [9]int{8: 50}, Longs: []int{50, 0, 0}}, {Seaux: [9]int{8: 50}}}, attendu{2.5, 2.5, true, true}},
+	} {
+		var s seauxFluxTW
+		for i := range c.s {
+			s.ajouter(&c.s[i])
+		}
+		var g attendu
+		if g.p50, g.p95, g.x50, g.x95 = quantilesTW(s); g != c.a {
+			t.Errorf("%s : %+v, attendu %+v", nom, g, c.a)
+		}
 	}
 }
 

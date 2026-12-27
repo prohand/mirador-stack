@@ -162,6 +162,30 @@ type rangsTW struct {
 	Codes     []rangTW `json:"codes"`
 }
 
+// seauxFluxTW : durées par seau : jusqu'à 2,5 s (8), 5, 10, 30 s, au-delà ;
+// la dernière case : au-delà de 2,5 s sans détail (agent d'avant le § 445).
+const nbBornesFluxTW = protocole.DirectWebNbSeaux - 1 + protocole.DirectWebNbLongs
+
+type seauxFluxTW [nbBornesFluxTW + 2]int
+
+// ajouter : les durées d'un site envoyées par un agent.
+func (s *seauxFluxTW) ajouter(x *protocole.DirectWebSite) {
+	const c = protocole.DirectWebNbSeaux - 1
+	for i, n := range x.Seaux[:c] {
+		s[i] += n
+	}
+	reste := x.Seaux[c]
+	if len(x.Longs) == 0 {
+		s[nbBornesFluxTW+1] += reste
+		return
+	}
+	for i, n := range x.Longs {
+		s[c+i] += n
+		reste -= n
+	}
+	s[nbBornesFluxTW] += reste
+}
+
 // siteFluxTW : un site pendant la seconde.
 type siteFluxTW struct {
 	Site    string `json:"site"`
@@ -169,9 +193,9 @@ type siteFluxTW struct {
 	Machine string `json:"machine"`
 	N       int    `json:"n"`
 	E5      int    `json:"e5"`
-	// Sx : durées de la seconde par seau (bornes protocole.DirectWebBornes) :
+	// Sx : durées de la seconde par seau (voir seauxFluxTW) :
 	// la page en tire le p95 du site sur 10 s (SPEC § 219.17).
-	Sx [protocole.DirectWebNbSeaux]int `json:"sx"`
+	Sx seauxFluxTW `json:"sx"`
 }
 
 // ligneFluxTW : une requête (page Requêtes).
@@ -191,23 +215,26 @@ type ligneFluxTW struct {
 
 // pointTW : le message d'une seconde.
 type pointTW struct {
-	T     int64                           `json:"t"`
-	N     int                             `json:"n"` // requêtes
-	C     [protocole.DirectWebClasses]int `json:"c"` // 2xx, 3xx, 4xx, 5xx, autre, tcp
-	P50   float64                         `json:"p50"`
-	P95   float64                         `json:"p95"` // -1 : durée inconnue
-	Env   int64                           `json:"env"` // octets envoyés
-	Sites []siteFluxTW                    `json:"sites,omitempty"`
-	Rangs *rangsTW                        `json:"rangs,omitempty"`
-	SansD bool                            `json:"sd,omitempty"` // un agent n'envoie pas le détail
-	SansA bool                            `json:"sa,omitempty"` // un agent ne garde pas les adresses
+	T   int64                           `json:"t"`
+	N   int                             `json:"n"` // requêtes
+	C   [protocole.DirectWebClasses]int `json:"c"` // 2xx, 3xx, 4xx, 5xx, autre, tcp
+	P50 float64                         `json:"p50"`
+	P95 float64                         `json:"p95"` // -1 : durée inconnue
+	// P50x, P95x : au-delà de la plus grande borne (« > 2,5 s »).
+	P50x  bool         `json:"p50x,omitempty"`
+	P95x  bool         `json:"p95x,omitempty"`
+	Env   int64        `json:"env"` // octets envoyés
+	Sites []siteFluxTW `json:"sites,omitempty"`
+	Rangs *rangsTW     `json:"rangs,omitempty"`
+	SansD bool         `json:"sd,omitempty"` // un agent n'envoie pas le détail
+	SansA bool         `json:"sa,omitempty"` // un agent ne garde pas les adresses
 	// Pays : requêtes de la seconde par pays (code ISO), d'après les
 	// clients les plus actifs de chaque machine (carte du monde, SPEC § 242).
-	Pays  map[string]int                  `json:"pays,omitempty"`
-	seaux [protocole.DirectWebNbSeaux]int `json:"-"`
-	sites map[[3]string]*siteFluxTW       `json:"-"`
-	rangs [5][]protocole.DirectCompte     `json:"-"`
-	pris  bool                            `json:"-"` // rangs reprises de cumulTW.libre
+	Pays  map[string]int              `json:"pays,omitempty"`
+	seaux seauxFluxTW                 `json:"-"`
+	sites map[[3]string]*siteFluxTW   `json:"-"`
+	rangs [5][]protocole.DirectCompte `json:"-"`
+	pris  bool                        `json:"-"` // rangs reprises de cumulTW.libre
 }
 
 // filtreFluxTW : filtres Serveur et Site de la page (vides : tous).
@@ -270,10 +297,8 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 			x.N += n
 		}
 		x.E5 += s.Classes[3]
-		for i, n := range s.Seaux {
-			p.seaux[i] += n
-			x.Sx[i] += n
-		}
+		p.seaux.ajouter(&s)
+		x.Sx.ajouter(&s)
 		p.Env += s.Envoye
 	}
 	// Classements : toute la machine (l'agent ne les range pas par site).
@@ -318,7 +343,7 @@ func (k *cumulTW) drapeau(client string) string {
 
 // finir : quantiles, sites triés, classements des 10 dernières secondes.
 func (k *cumulTW) finir(p *pointTW, avecRangs bool) {
-	p.P50, p.P95 = quantilesTW(p.seaux)
+	p.P50, p.P95, p.P50x, p.P95x = quantilesTW(p.seaux)
 	// Tri des fiches (pointeurs), puis copie des 20 premières seulement.
 	k.tri = k.tri[:0]
 	for _, x := range p.sites {
@@ -387,29 +412,36 @@ func (k *cumulTW) rangs() *rangsTW {
 	return &r
 }
 
-// quantilesTW : médiane et p95 d'après les seaux de la seconde ; -1 :
-// aucune durée connue.
-func quantilesTW(s [protocole.DirectWebNbSeaux]int) (float64, float64) {
+// quantilesTW : médiane et p95 d'après les seaux de la seconde, et s'ils
+// sont au-delà de la plus grande borne ; -1 : aucune durée connue.
+func quantilesTW(s seauxFluxTW) (p50, p95 float64, plus50, plus95 bool) {
+	const courtes = protocole.DirectWebNbSeaux - 1
+	sansDetail := s[nbBornesFluxTW+1]
 	cumul := map[float64]float64{}
 	n := 0
-	for i, x := range s {
+	for i, x := range s[:nbBornesFluxTW] {
 		n += x
-		le := math.Inf(1)
-		if i < len(protocole.DirectWebBornes) {
-			le = protocole.DirectWebBornes[i]
+		switch {
+		case i < courtes:
+			cumul[protocole.DirectWebBornes[i]] = float64(n)
+		case sansDetail == 0: // sinon : bornes que tous les agents comptent
+			cumul[protocole.DirectWebBornesLongues[i-courtes]] = float64(n)
 		}
-		cumul[le] = float64(n)
 	}
+	n += s[nbBornesFluxTW] + sansDetail
 	if n == 0 {
-		return -1, -1
+		return -1, -1, false, false
 	}
+	cumul[math.Inf(1)] = float64(n)
 	arrondi := func(v float64) float64 {
 		if math.IsNaN(v) {
 			return -1
 		}
 		return math.Round(v*10000) / 10000
 	}
-	return arrondi(quantileSeaux(0.5, cumul)), arrondi(quantileSeaux(0.95, cumul))
+	p50, plus50 = quantilePlusTW(0.5, cumul)
+	p95, plus95 = quantilePlusTW(0.95, cumul)
+	return arrondi(p50), arrondi(p95), plus50, plus95
 }
 
 // histoTW : les relevés déjà en mémoire, regroupés par seconde (heure du

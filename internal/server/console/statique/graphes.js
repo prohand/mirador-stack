@@ -253,6 +253,8 @@ var mettre = function (t) {
     d.series.forEach(function (s) {
       for (var i = s.v.length - 1; i >= 0; i--) { if (s.v[i] !== null) { t = Math.max(t, d.x[i]); break; } }
     });
+    // Relevé sans requête (SPEC § 445) : la donnée est bien arrivée.
+    if (d.calme) { t = Math.max(t, d.x[d.calme[d.calme.length - 1]]); }
     return t;
   }
 
@@ -307,6 +309,35 @@ var mettre = function (t) {
       bas.push([px, u.valToPos(hab.bas[i], "y", true)]);
     }
     fermer();
+    ctx.restore();
+  }
+  // Instants sans requête (SPEC § 445) : les deux points voisins reliés en
+  // pointillé. Rien n'a été relevé entre les deux : le trou reste.
+  function dessinerCalme(u, d) {
+    if (!d.calme) { return; }
+    var calme = {}, x = u.data[0], ctx = u.ctx, r = window.devicePixelRatio || 1;
+    d.calme.forEach(function (k) { calme[k] = true; });
+    ctx.save();
+    ctx.beginPath(); // pas de débord sur les axes (zoom)
+    ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
+    ctx.clip();
+    ctx.setLineDash([2 * r, 4 * r]);
+    ctx.lineWidth = 1.25 * r;
+    d.series.forEach(function (s, i) {
+      if (!u.series[i + 1].show) { return; }
+      ctx.strokeStyle = couleurDe(s, i);
+      var avant = -1, relie = true;
+      s.v.forEach(function (v, k) {
+        if (v === null) { relie = relie && !!calme[k]; return; }
+        if (avant >= 0 && k > avant + 1 && relie) {
+          ctx.beginPath();
+          ctx.moveTo(u.valToPos(x[avant], "x", true), u.valToPos(s.v[avant], "y", true));
+          ctx.lineTo(u.valToPos(x[k], "x", true), u.valToPos(v, "y", true));
+          ctx.stroke();
+        }
+        avant = k; relie = true;
+      });
+    });
     ctx.restore();
   }
   function dessinerEvenements(u, an) {
@@ -517,7 +548,7 @@ var mettre = function (t) {
   // (avant : répétée sous chacune). Texte adapté au doigt : sur un écran
   // tactile on ne glisse pas pour zoomer (le geste fait défiler la page) et
   // on ne survole pas.
-  var indicePage = null, indiceSeuil = "", indiceAn = false, indiceHab = false, indiceMasquer = false;
+  var indicePage = null, indiceSeuil = "", indiceAn = false, indiceHab = false, indiceMasquer = false, indiceCalme = false;
   var tactile = !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
   function majIndice(el, seuil, avecAn, avecHab) {
     if (!el.parentNode) { return; }
@@ -525,6 +556,7 @@ var mettre = function (t) {
     if (seuil) { indiceSeuil = el.getAttribute("data-courbe") === "apercu" ? T(" · rouge : seuil") : el.closest("[data-cadre-courbe]") ? T(" · rouge : limite") : T(" · rouge : seuil du modèle"); }
     indiceAn = indiceAn || avecAn;
     indiceHab = indiceHab || avecHab;
+    indiceCalme = indiceCalme || !!(el.donnees && el.donnees.calme);
     indiceMasquer = indiceMasquer || !!el.querySelector(".u-legend tr.u-series + tr.u-series + tr.u-series");
     if (!indicePage) { indicePage = document.querySelector("[data-indice-courbes]"); } // place prévue dans la page
     if (!indicePage || !document.contains(indicePage)) {
@@ -538,7 +570,8 @@ var mettre = function (t) {
       (indiceMasquer ? T(" · clic sur un nom : masquer la courbe") : "") +
       indiceSeuil +
       (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "") +
-      (indiceHab ? T(" · zone grise : habituel à cette heure-ci") : "");
+      (indiceHab ? T(" · zone grise : habituel à cette heure-ci") : "") +
+      (indiceCalme ? T(" · pointillé : aucune requête") : "");
   }
 
   // Courbes chargées à l'affichage (SPEC § 34.4) : une courbe n'est demandée
@@ -657,7 +690,11 @@ var mettre = function (t) {
       var c = couleurs[i];
       series.push({ label: s.nom, stroke: c, width: empile ? 1 : 1.75, spanGaps: false, show: !cachees[s.nom],
         fill: empile ? function (u, si) { return si === premiere ? c + "55" : null; } : (seule ? c + "22" : undefined),
-        value: function (u, x, si, k) { return formater(k === null || k === undefined ? x : s.v[k], d.unite); } });
+        value: function (u, x, si, k) {
+          var v = k === null || k === undefined ? x : s.v[k];
+          if (v === null && d.calme && d.calme.indexOf(k) >= 0) { return T("aucune requête"); }
+          return (s.au_dela && s.au_dela.indexOf(k) >= 0 ? "> " : "") + formater(v, d.unite);
+        } });
     });
     // Semaine dernière : même période 7 jours plus tôt, en pointillé gris.
     if (d.precedent && seule) {
@@ -748,6 +785,7 @@ var mettre = function (t) {
         drawClear: [function (u) { dessinerHabitude(u, d.habitude); dessinerBandes(u, an); }],
         draw: [function (u) {
           dessinerEvenements(u, an);
+          dessinerCalme(u, d);
           if (seuil === null) { return; }
           var y = u.valToPos(seuil, "y", true), ctx = u.ctx;
           ctx.save();

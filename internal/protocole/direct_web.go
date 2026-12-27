@@ -21,12 +21,18 @@ const (
 	DirectWebTexte   = 64  // site, client, logiciel…
 	DirectWebChemin  = 200 // chemin (sans « ? », identifiants masqués)
 	DirectWebNbSeaux = 9   // seaux de durée (mêmes bornes que les compteurs)
+	DirectWebNbLongs = 3   // seaux au-delà de 2,5 s (SPEC § 445)
 	DirectWebClasses = 6   // 2xx, 3xx, 4xx, 5xx, autre, tcp
 )
 
 // DirectWebBornes : bornes hautes des seaux de durée (secondes), les mêmes
 // que les compteurs par minute ; le 9e seau va au-delà (+Inf).
 var DirectWebBornes = [DirectWebNbSeaux - 1]float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5}
+
+// DirectWebBornesLongues : suite des bornes, au-delà de 2,5 s (SPEC § 445).
+// À part dans le direct (DirectWebSite.Longs) : un ancien agent ou un ancien
+// serveur garde le même 9e seau, sans se tromper de borne.
+var DirectWebBornesLongues = [DirectWebNbLongs]float64{5, 10, 30}
 
 // DirectWeb : trafic web d'une seconde.
 type DirectWeb struct {
@@ -62,6 +68,9 @@ type DirectWebSite struct {
 	Classes [DirectWebClasses]int `json:"classes"` // requêtes par famille de code
 	Envoye  int64                 `json:"envoye"`  // octets
 	Seaux   [DirectWebNbSeaux]int `json:"seaux"`   // durées, non cumulées ; tout à 0 : durée inconnue
+	// Longs : détail du dernier seau : de 2,5 à 5 s, de 5 à 10 s, de 10 à
+	// 30 s ; le reste est au-delà. Absent : agent d'avant le § 445.
+	Longs []int `json:"longs,omitempty"`
 }
 
 // DirectCompte : une entrée d'un classement.
@@ -111,6 +120,19 @@ func (w *DirectWeb) Valider() error {
 			if n < 0 || n > 10_000_000 {
 				return errors.New("site hors bornes")
 			}
+		}
+		if len(s.Longs) != 0 && len(s.Longs) != DirectWebNbLongs {
+			return errors.New("site hors bornes")
+		}
+		longs := 0
+		for _, n := range s.Longs {
+			if n < 0 || n > s.Seaux[DirectWebNbSeaux-1] {
+				return errors.New("site hors bornes")
+			}
+			longs += n
+		}
+		if longs > s.Seaux[DirectWebNbSeaux-1] {
+			return errors.New("site hors bornes")
 		}
 		s.Site, s.Serveur = texteDirect(s.Site), texteDirect(s.Serveur)
 	}

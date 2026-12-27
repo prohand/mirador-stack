@@ -79,6 +79,14 @@ func releveWebDemo(r *rand.Rand, machine, filtre string, t int64) *protocole.Dir
 				k++
 			}
 			s.Seaux[k]++
+			if k == len(protocole.DirectWebBornes) { // au-delà de 2,5 s : détail
+				if s.Longs == nil {
+					s.Longs = make([]int, protocole.DirectWebNbLongs)
+				}
+				if i := slices.IndexFunc(protocole.DirectWebBornesLongues[:], func(b float64) bool { return l.Duree <= b }); i >= 0 {
+					s.Longs[i]++
+				}
+			}
 			for i, nom := range []string{l.Chemin, l.Client, l.Logiciel, l.Methode, fmt.Sprint(l.Code)} {
 				c := comptes[i][nom]
 				if c == nil {
@@ -144,6 +152,9 @@ func webDemo(ctx context.Context, t *testing.T, s *Serveur, now time.Time, histo
 		un := func(int) float64 { return 1 }
 		serie("node_uname_info", un)
 		serie("mirador_web_source_info", un, "source", source, "serveur", x.serveur, "format", "json", "etat", "lu", "duree", "1", "hote", "1")
+		if x.serveur == "nginx" { // journal sans durée ni site (SPEC § 446)
+			serie("mirador_web_source_info", un, "source", "docker:mailcowdockerized-nginx-mailcow-1", "serveur", "nginx", "format", "combined", "etat", "lu", "duree", "0", "hote", "0")
+		}
 		serie("mirador_web_source_lignes_total", func(k int) float64 { return float64(k * x.poids * 60) }, "source", source, "resultat", "reconnues")
 	}
 	if err := s.met.Ecrire(ctx, series); err != nil {

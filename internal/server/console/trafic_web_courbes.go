@@ -67,24 +67,35 @@ func jsonRequetesTW(q *req, grille []int64, cs []alertes.Courbe) jsonCourbe {
 }
 
 // jsonLatenceTW : médiane et p95 du temps de réponse, en secondes. Aucune
-// série si les journaux n'ont pas la durée.
-func jsonLatenceTW(q *req, grille []int64, cs []alertes.Courbe) jsonCourbe {
+// série si les journaux n'ont pas la durée. AuDela : points à écrire
+// « > 2,5 s » ; Calme : instants sans requête, reliés en pointillé (un trou
+// reste un trou quand rien n'a été relevé).
+func jsonLatenceTW(q *req, grille []int64, ps []pointLatenceTW) jsonCourbe {
 	j := jsonCourbe{Unite: "s", X: secondesTW(grille)}
-	for _, cb := range cs {
-		s := jsonSerie{Nom: q.T("médiane"), Couleur: "--accent", V: make([]*float64, len(grille))}
-		if cb.Etiquettes.Get("q") == "0.95" {
-			s.Nom, s.Couleur = "p95", "--attention"
-		}
+	series := [2]jsonSerie{{Nom: q.T("médiane"), Couleur: "--accent"}, {Nom: "p95", Couleur: "--attention"}}
+	for i := range series {
+		s := &series[i]
+		s.V = make([]*float64, len(grille))
 		n := 0
-		for i, t := range cb.T {
-			if k, ok := slices.BinarySearch(grille, t); ok && i < len(cb.V) && !math.IsNaN(cb.V[i]) && !math.IsInf(cb.V[i], 0) {
-				v := math.Round(cb.V[i]*1e5) / 1e5
-				s.V[k] = &v
-				n++
+		for _, p := range ps {
+			k, ok := slices.BinarySearch(grille, p.t)
+			if !ok || math.IsNaN(p.v[i]) {
+				continue
 			}
+			v := math.Round(p.v[i]*1e5) / 1e5
+			s.V[k] = &v
+			if p.plus[i] {
+				s.AuDela = append(s.AuDela, k)
+			}
+			n++
 		}
 		if n > 0 {
-			j.Series = append(j.Series, s)
+			j.Series = append(j.Series, *s)
+		}
+	}
+	for _, p := range ps {
+		if k, ok := slices.BinarySearch(grille, p.t); ok && p.calme && len(j.Series) > 0 {
+			j.Calme = append(j.Calme, k)
 		}
 	}
 	return j
@@ -99,7 +110,7 @@ func secondesTW(grille []int64) []int64 {
 }
 
 // courbesTW : les deux courbes de la page ; nil s'il n'y a rien à tracer.
-func courbesTW(q *req, p periodeTW, v url.Values, grille []int64, parCode, latence []alertes.Courbe) (requetes, temps *courbeTW) {
+func courbesTW(q *req, p periodeTW, v url.Values, grille []int64, parCode []alertes.Courbe, latence []pointLatenceTW) (requetes, temps *courbeTW) {
 	faire := func(nom string, j jsonCourbe) *courbeTW {
 		if len(grille) < 2 || len(j.Series) == 0 {
 			return nil

@@ -77,7 +77,8 @@ type siteRepli struct {
 	site         string
 	requetes     [len(classes)]float64
 	envoye, recu float64
-	cumul        [len(seaux) + 1]float64 // seaux cumulés, dernier = +Inf
+	cumul        [nbBornes + 1]float64 // seaux cumulés, dernier = +Inf
+	bornes       int                   // bornes envoyées : pas au-delà de celles du serveur web
 	somme, nb    float64
 	avecDuree    bool
 }
@@ -364,7 +365,7 @@ type accumul struct {
 	// « requests_total » et « …_duration_seconds_count ». Une page a les
 	// deux ; choisirRequetes en garde une seule, à la fin de la lecture.
 	parTotal, parDuree [len(classes)]float64
-	bornes             map[float64]float64 // seaux du serveur web : borne → cumul
+	parBorne           map[float64]float64 // seaux du serveur web : borne → cumul
 }
 
 // niveauxTraefik : du plus fin au plus grossier ; le premier présent est
@@ -399,7 +400,7 @@ func lireMetriquesWeb(r io.Reader, serveur string, nommes map[string]bool) ([]si
 			if len(acc) >= 4*MaxSites*len(niveauxTraefik) {
 				continue // page démesurée : le reste est ignoré
 			}
-			a = &accumul{siteRepli: siteRepli{site: site}, bornes: map[float64]float64{}}
+			a = &accumul{siteRepli: siteRepli{site: site}, parBorne: map[float64]float64{}}
 			acc[k] = a
 		}
 		ajouterSerie(a, mesure, s)
@@ -487,23 +488,33 @@ func ajouterSerie(a *accumul, mesure string, s serieProm) {
 		code, _ := strconv.Atoi(s.etiq["code"])
 		return classeDe(&Requete{Code: code})
 	}
+	// Connexions longues (SPEC § 445) : leur durée n'est pas un temps de
+	// réponse. Traefik les reconnaît lui-même (étiquette « protocol »).
+	longue := s.etiq["code"] == "101" || s.etiq["protocol"] == "websocket" || s.etiq["protocol"] == "sse"
 	switch mesure {
 	case "requests_total":
 		a.parTotal[classe()] += s.valeur
 	case "request_duration_seconds_bucket":
+		if longue {
+			return
+		}
 		le := s.etiq["le"]
 		b, err := strconv.ParseFloat(le, 64)
 		if err != nil {
 			return
 		}
-		if _, deja := a.bornes[b]; deja || len(a.bornes) < 64 {
-			a.bornes[b] += s.valeur
+		if _, deja := a.parBorne[b]; deja || len(a.parBorne) < 64 {
+			a.parBorne[b] += s.valeur
 		}
 		a.avecDuree = true
 	case "request_duration_seconds_sum":
-		a.somme += s.valeur
+		if !longue {
+			a.somme += s.valeur
+		}
 	case "request_duration_seconds_count":
-		a.nb += s.valeur
+		if !longue {
+			a.nb += s.valeur
+		}
 		a.parDuree[classe()] += s.valeur
 	case "responses_bytes_total", "response_size_bytes_sum":
 		a.envoye += s.valeur
@@ -557,7 +568,7 @@ func finirSites(gardes map[string]*accumul, nommes map[string]bool) []siteRepli 
 	liste := make([]*accumul, 0, len(gardes))
 	for _, a := range gardes {
 		if a.avecDuree {
-			a.cumul = ramenerSeaux(a.bornes, a.nb)
+			a.cumul, a.bornes = ramenerSeaux(a.parBorne, a.nb)
 		}
 		liste = append(liste, a)
 	}
@@ -582,7 +593,7 @@ func finirSites(gardes map[string]*accumul, nommes map[string]bool) []siteRepli 
 			continue
 		}
 		if autres == nil {
-			out = append(out, siteRepli{site: SiteAutres, avecDuree: true})
+			out = append(out, siteRepli{site: SiteAutres, avecDuree: true, bornes: nbBornes})
 			autres = &out[len(out)-1]
 		}
 		for c := range autres.requetes {
@@ -593,6 +604,9 @@ func finirSites(gardes map[string]*accumul, nommes map[string]bool) []siteRepli 
 		autres.somme += a.somme
 		autres.nb += a.nb
 		autres.avecDuree = autres.avecDuree && a.avecDuree
+		if a.avecDuree {
+			autres.bornes = min(autres.bornes, a.bornes)
+		}
 		for c := range autres.cumul {
 			autres.cumul[c] += a.cumul[c]
 		}
@@ -605,9 +619,12 @@ func finirSites(gardes map[string]*accumul, nommes map[string]bool) []siteRepli 
 // interpolation linéaire (comme histogram_quantile). Au-delà de la plus
 // grande borne finie du serveur, le cumul reste celui de cette borne. Une
 // somme de compteurs à coefficients fixes : le résultat ne décroît pas
-// d'un relevé à l'autre.
-func ramenerSeaux(bornes map[float64]float64, nb float64) [len(seaux) + 1]float64 {
-	var out [len(seaux) + 1]float64
+// d'un relevé à l'autre. Second résultat : nombre de nos bornes à envoyer ;
+// au-delà de 2,5 s, seulement celles que le serveur web mesure (Traefik
+// s'arrête souvent à 5 s : dire « plus de 30 s » serait faux, SPEC § 445).
+func ramenerSeaux(bornes map[float64]float64, nb float64) ([nbBornes + 1]float64, int) {
+	var out [nbBornes + 1]float64
+	utiles := nbCourtes
 	type point struct{ b, c float64 }
 	pts := []point{{0, 0}}
 	for b, c := range bornes {
@@ -617,6 +634,9 @@ func ramenerSeaux(bornes map[float64]float64, nb float64) [len(seaux) + 1]float6
 	}
 	sort.Slice(pts, func(i, j int) bool { return pts[i].b < pts[j].b })
 	for i, x := range seaux {
+		if i >= nbCourtes && x <= pts[len(pts)-1].b {
+			utiles = i + 1
+		}
 		j := sort.Search(len(pts), func(k int) bool { return pts[k].b >= x })
 		switch {
 		case j == len(pts):
@@ -632,7 +652,7 @@ func ramenerSeaux(bornes map[float64]float64, nb float64) [len(seaux) + 1]float6
 		}
 	}
 	out[len(seaux)] = nb
-	return out
+	return out, utiles
 }
 
 // collecterReplis : trafic des pages lues, et état de chaque page.
@@ -670,6 +690,9 @@ func (l *Lecteur) collecterReplis(b *metrics.Batch) {
 				continue
 			}
 			for i, n := range s.cumul {
+				if i >= s.bornes && i < nbBornes {
+					continue
+				}
 				b.Add("mirador_web_duree_secondes_bucket", n, site, sv, metrics.L("le", textesSeaux[i]), orig)
 			}
 			b.Add("mirador_web_duree_secondes_sum", s.somme, site, sv, orig)

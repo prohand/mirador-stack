@@ -23,13 +23,13 @@ les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 {{with $d.Corrections}}<h2 class="tw-h-section">{{t "À corriger"}}</h2>
 <div class="tw-grille tw-corrections">{{range .}}<section class="carte" id="{{.Ancre}}"><h3><a href="{{.Lien}}">{{.Machine}}</a> · <code>{{.Libelle}}</code></h3>
 {{if eq .Etat "droits"}}<p class="tw-att">{{t "Pas le droit de lire ce fichier."}}</p><p>{{t "Relancer le script d'installation de l'agent avec l'option --trafic-web : il donne le droit de lecture sur les seuls dossiers des serveurs web (ACL), y compris pour les fichiers créés par la rotation."}}</p>
-{{else}}{{with .Aide}}<p class="tw-att">{{.Texte}}</p>{{if .Lignes}}<pre class="tw-code">{{range .Lignes}}{{.}}
-{{end}}</pre>{{end}}{{with .Repli}}<p class="sous">{{.}}</p>{{end}}{{end}}{{end}}
+{{else}}{{with .Aide}}<p class="tw-att">{{.Texte}}</p>{{with .Ou}}<p class="sous">{{.}}</p>{{end}}{{if .Lignes}}<pre class="tw-code">{{range .Lignes}}{{.}}
+{{end}}</pre>{{end}}{{with .Ecart}}<p class="tw-att">{{.}}</p>{{end}}{{with .Repli}}<p class="sous">{{.}}</p>{{end}}{{end}}{{end}}
 {{if .Perso}}<details{{if .Ouvert}} open{{end}}><summary>{{if .Aide}}{{t "Ou saisir son format (format personnalisé)"}}{{else}}{{t "Format personnalisé"}}{{end}}{{with .FormatPerso}} <span class="pastille">{{t "saisi"}}</span>{{end}}</summary>
 <form method="post" action="/web-traffic/format" class="tw-format"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{.MachineID}}"><input type="hidden" name="source" value="{{.Source}}">
 <label><span>{{t "log_format de nginx ou LogFormat d'Apache, copié tel quel (vide : retiré)"}}</span><input type="text" name="format" value="{{.FormatPerso}}" maxlength="1000" spellcheck="false" placeholder="{{$d.ExempleFormat}}"></label>
 <button class="secondaire petit" data-code>{{t "Enregistrer"}}</button></form>
-<p class="sous">{{t "Essayé avant les formats reconnus d'office. Seul le code de réponse est obligatoire ; durée, nom du site, adresse, chemin et logiciel sont pris s'ils y sont."}}</p></details>{{end}}
+<p class="sous">{{t "Dit seulement à mirador comment lire le journal ; la ligne entière (log_format …) est acceptée."}} {{t "Essayé avant les formats reconnus d'office. Seul le code de réponse est obligatoire ; durée, nom du site, adresse, chemin et logiciel sont pris s'ils y sont."}}</p></details>{{end}}
 </section>{{end}}</div>{{end}}
 
 {{with $d.Machines}}<section class="carte" id="machines"><h2>{{t "Machines"}}</h2>
