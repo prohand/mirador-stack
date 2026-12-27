@@ -178,7 +178,7 @@ func sansDureesTW(q *req, lignes []siteTW, seaux []alertes.Echantillon) string {
 	}
 	out := q.Tf("Durée connue pour %s %% des requêtes.", pourcentTW(avec/toutes))
 	if len(machines) > 0 {
-		out += " " + q.Tf("Sites sans durée dans leur journal : %s.", resumeNomsL(q.l, machines))
+		out += " " + q.Tf("Journal sans durée sur : %s.", resumeNomsL(q.l, machines))
 	}
 	return out
 }

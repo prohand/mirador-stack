@@ -47,7 +47,7 @@ func TestPhraseSansDuree(t *testing.T) {
 		v string
 	}{
 		"deux machines": {[]siteTW{site("web", 80, sans, false), site("web", 5, sans, false), site("mail", 15, 0.1, false)}, 15,
-			"Durée connue pour 15,0 % des requêtes. Sites sans durée dans leur journal : web."},
+			"Durée connue pour 15,0 % des requêtes. Journal sans durée sur : web."},
 		"toutes":           {[]siteTW{site("web", 100, 0.1, false)}, 98, ""},
 		"aucune":           {[]siteTW{site("web", 100, sans, false)}, 0, ""},
 		"TCP à part":       {[]siteTW{site("lb", 900, sans, true), site("web", 100, 0.1, false)}, 100, ""},

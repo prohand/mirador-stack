@@ -253,5 +253,5 @@
   "requêtes de la seconde": "requests this second",
   "d'après les 10 clients les plus actifs de chaque machine, chaque seconde": "from the 10 busiest clients of each machine, every second",
   "Durée connue pour %s %% des requêtes.": "Duration known for %s %% of requests.",
-  "Sites sans durée dans leur journal : %s.": "Sites whose log has no duration: %s."
+  "Journal sans durée sur : %s.": "Log without duration on: %s."
 }
