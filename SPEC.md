@@ -24723,3 +24723,21 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : aucune surface nouvelle.
 - **Contrôles** : tous les tests ; recherche de code mort (`deadcode`) vide côté tests ; 92 pages comparées élément par élément (place,
   taille, couleurs) avec l'ancienne et la nouvelle feuille de style, à 390 px de jour et 1400 px de nuit : aucun écart dû au changement.
+
+## 454. Contrôle de stabilité **[À valider]**
+
+- **Demande** : « Je veux que ça soit stable ». Aucune fonction ajoutée. Essais avec les vrais programmes (serveur et agent), en HTTPS.
+- **Mise à jour depuis la 0.42.1, retour en arrière, nouvelle mise à jour** : pages, menu personnalisé, connexion unique et fonctions
+  décochées d'avant repris. Aucune migration de base : le retour en arrière marche avec les mêmes données.
+- **Arrêts brutaux** : serveur tué 5 fois, dont une coupure de 33 s où l'agent est tué aussi. Aucun trou de mesure, bases intactes.
+- **Disque du serveur plein** 50 s : aucun arrêt, mesures renvoyées par l'agent, reprise sans redémarrage.
+- **Charge** : 20 000 pages en trois fois 14 s : mémoire de 134 à 149 Mio, puis 132 au repos ; aucune erreur. 3 500 demandes sur un serveur
+  compilé avec la détection des accès concurrents : aucun trouvé.
+- **Tests instables** : tous les paquets sauf `server` et `console` lancés trois fois dans le désordre : aucun échec.
+- **Corrigé** :
+  - disque plein, la connexion répondait « base indisponible » sans rien au journal. Elle dit maintenant quoi faire, et l'erreur est au
+    journal. Elle reste refusée : un code 2FA qui n'est pas noté pourrait servir deux fois ;
+  - Connexion unique qui garde une adresse d'avant : la page disait aussi, à tort, que l'adresse venait de Réglages › Interface.
+- **Coût** : aucun. **Menaces** : l'état « disque plein » n'est dit qu'après le bon mot de passe ou une signature de passkey juste.
+- **Tests** : `TestConnexionDisquePlein`, `TestAdresseInterfaceUnique`.
+- **Pas essayé** : le collecteur (son code ne change pas), un vrai VPS, plusieurs jours de marche.

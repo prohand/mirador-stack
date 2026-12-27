@@ -147,7 +147,7 @@ func TestAdresseInterfaceUnique(t *testing.T) {
 		t.Fatalf("adresse : %q", lien())
 	}
 	_, corps, _ = b.get(c, "/settings/sso")
-	pageContient(t, corps, []string{"<code>https://mirador.exemple.fr/login/oidc/callback</code>"}, []string{`name="reprendre_adresse"`})
+	pageContient(t, corps, []string{"<code>https://mirador.exemple.fr/login/oidc/callback</code>", "Elle vient de l"}, []string{`name="reprendre_adresse"`})
 
 	// Active et sur la même adresse : code frais demandé, même en mode
 	// administration ; adresse inutilisable refusée.
@@ -176,7 +176,7 @@ func TestAdresseInterfaceUnique(t *testing.T) {
 		t.Errorf("adresse d'avant perdue : %q / %q", lien(), r.Interface)
 	}
 	_, corps, _ = b.get(c, "/settings/sso")
-	pageContient(t, corps, []string{"https://ancien.exemple.fr/login/oidc/callback", `name="reprendre_adresse"`}, nil)
+	pageContient(t, corps, []string{"https://ancien.exemple.fr/login/oidc/callback", `name="reprendre_adresse"`}, []string{"Elle vient de l"})
 	// Désactivée puis « Utiliser l'adresse de Réglages › Interface ».
 	b.post(c, "/settings/sso", url.Values{"csrf": {b.csrf(c, "/settings/sso")}, "emetteur": {"https://idp.exemple.fr"}, "client_id": {"mirador"},
 		"reprendre_adresse": {"1"}, "code": {b.code(secret)}})

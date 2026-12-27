@@ -51,6 +51,13 @@ section de cette page.
   code 2FA demandés). « Valeurs par défaut » n'y touche pas.
 
 <a id="installation-agent"></a>
+## Disque du serveur mirador plein
+
+- Les agents gardent leurs mesures et les renvoient dès qu'il y a de la place. Rien à redémarrer.
+- La page de connexion est refusée : mirador doit noter le code 2FA utilisé. Une page déjà ouverte marche encore.
+- Libérer de la place sur la machine (vieilles images Docker, journaux), puis raccourcir la conservation des
+  données dans Réglages.
+
 ## Installer un agent
 
 - Adresse utilisée par le script : celle d'**ingestion** (vhost des

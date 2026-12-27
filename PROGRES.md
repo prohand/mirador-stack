@@ -5141,6 +5141,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Code, styles et paramètres jamais utilisés retirés, copies identiques réunies. Aucun changement visible.
 - **Mesures** : rien de mesurable. **À mettre à jour** : le serveur seulement (l'agent marche pareil).
 
+## Contrôle de stabilité (SPEC § 454) **[À valider]**
+
+- Mise à jour depuis la 0.42.1 et retour en arrière, arrêts brutaux, disque plein, charge : aucune mesure perdue, bases intactes.
+- Corrigé : message de connexion quand le disque du serveur est plein ; phrase fausse de la page Connexion unique.
+- **Mesures** : serveur de 134 à 149 Mio sous charge, 132 au repos ensuite (objectif : moins de 256). **À mettre à jour** : le serveur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

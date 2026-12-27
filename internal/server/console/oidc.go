@@ -412,7 +412,7 @@ func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else if err != nil {
-		http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+		c.baseEnPanne(w, r, err)
 		return
 	}
 	if u.Desactive {

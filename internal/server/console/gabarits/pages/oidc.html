@@ -6,7 +6,7 @@
 <small class="doux">{{if $r.Actif}}<span class="pastille ok">{{t "Activée"}}</span>{{else}}<span class="pastille">{{t "Désactivée"}}</span>{{end}} · {{.D.Comptes}} {{accord .D.Comptes "compte(s) lié(s)"}}</small></div>
 <p class="aide"><small class="aide">{{t "Keycloak, Authentik, Entra ID, Google, Okta… Le fournisseur remplace le mot de passe. La 2FA de mirador reste demandée aux administrateurs (actions sensibles)."}}</small></p>
 {{if .D.Retour}}<p>{{t "Adresse de retour à déclarer chez le fournisseur :"}} <code>{{.D.Retour}}</code></p>
-<p class="aide"><small class="aide">{{t "Elle vient de l'adresse de l'interface :"}} <a href="/settings/interface#adresse-interface">{{t "Réglages › Interface"}}</a>.</small></p>
+{{if not .D.Autre}}<p class="aide"><small class="aide">{{t "Elle vient de l'adresse de l'interface :"}} <a href="/settings/interface#adresse-interface">{{t "Réglages › Interface"}}</a>.</small></p>{{end}}
 {{else}}<p class="message">{{t "Il manque l'adresse de l'interface (https://nom, sans chemin), à saisir une seule fois :"}} <a href="/settings/interface#adresse-interface">{{t "Réglages › Interface"}}</a>.</p>{{end}}
 <form method="post" action="/settings/sso" class="pile">
   {{template "csrf" .CSRF}}

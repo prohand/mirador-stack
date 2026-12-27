@@ -51,6 +51,12 @@ this page.
   (confirmation and 2FA code required). "Default values" leaves it as is.
 
 <a id="installation-agent"></a>
+## mirador server disk full
+
+- Agents keep their measurements and send them again as soon as there is room. Nothing to restart.
+- Signing in is refused: mirador must record the 2FA code that was used. A page that is already open still works.
+- Free some space on the machine (old Docker images, system logs), then shorten the data retention in Settings.
+
 ## Install an agent
 
 - Address used by the script: the **ingestion** address (agents' vhost,
