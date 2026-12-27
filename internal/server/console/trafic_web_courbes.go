@@ -68,10 +68,11 @@ func jsonRequetesTW(q *req, grille []int64, cs []alertes.Courbe) jsonCourbe {
 
 // jsonLatenceTW : médiane et p95 du temps de réponse, en secondes. Aucune
 // série si les journaux n'ont pas la durée. AuDela : points à écrire
-// « > 2,5 s » ; Calme : instants sans requête, reliés en pointillé (un trou
-// reste un trou quand rien n'a été relevé).
+// « > 2,5 s » ; Calme : instants sans requête, en zone grise (un trou reste
+// un trou quand rien n'a été relevé) ; Nb : requêtes par minute, dites au
+// survol : un p95 sur trois requêtes ne vaut pas grand-chose (SPEC § 456).
 func jsonLatenceTW(q *req, grille []int64, ps []pointLatenceTW) jsonCourbe {
-	j := jsonCourbe{Unite: "s", X: secondesTW(grille)}
+	j := jsonCourbe{Unite: "s", X: secondesTW(grille), Fourchette: true, Nb: make([]float64, len(grille))}
 	series := [2]jsonSerie{{Nom: q.T("médiane"), Couleur: "--accent"}, {Nom: "p95", Couleur: "--attention"}}
 	for i := range series {
 		s := &series[i]
@@ -94,7 +95,12 @@ func jsonLatenceTW(q *req, grille []int64, ps []pointLatenceTW) jsonCourbe {
 		}
 	}
 	for _, p := range ps {
-		if k, ok := slices.BinarySearch(grille, p.t); ok && p.calme && len(j.Series) > 0 {
+		k, ok := slices.BinarySearch(grille, p.t)
+		if !ok {
+			continue
+		}
+		j.Nb[k] = math.Round(p.nb*10) / 10
+		if p.calme && len(j.Series) > 0 {
 			j.Calme = append(j.Calme, k)
 		}
 	}

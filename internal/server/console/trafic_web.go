@@ -638,6 +638,7 @@ type pointLatenceTW struct {
 	v     [2]float64 // médiane, p95
 	plus  [2]bool    // au-delà de la plus grande borne
 	calme bool
+	nb    float64 // requêtes mesurées par minute
 }
 
 // latenceTW : médiane et p95 à chaque point, d'après les seaux.
@@ -664,7 +665,7 @@ func latenceTW(cs []alertes.Courbe) []pointLatenceTW {
 			p.v[i], p.plus[i] = quantilePlusTW(q, parT[t])
 		}
 		total, connu := parT[t][math.Inf(1)]
-		p.calme = connu && total <= 0
+		p.calme, p.nb = connu && total <= 0, total*60
 		out = append(out, p)
 	}
 	return out
