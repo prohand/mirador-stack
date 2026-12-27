@@ -1120,8 +1120,10 @@ Containers: nothing to do if the access log goes to standard output.
 - **Charts**: hover (or tap) to read the values; drag to zoom, double-click to go back; click a code (2xx, 5xx…) to hide it and see the
   others larger. Zooming in 24 h or 7 days shows more points. The page link keeps the zoom. Full screen, PNG and CSV at the top right.
 - **15 min and 1 h**: figures, charts and sites reloaded every minute.
-- **Response time**: “> 30 s” = longer than the largest range measured (“> 2.5 s” until the agent is updated). Dotted: no request at that
-  time. Gap: nothing was collected. The duration of WebSockets is not counted.
+- **Response time**: “> 30 s” = longer than the largest range measured (“> 2.5 s” until the agent is updated). Grey area
+  (or dotted line, if short): no request at that time. Gap: nothing was collected. Coloured area: between the median and the p95; the
+  value written is the highest. Next to the time: requests per minute (a p95 over three requests is not worth much). The duration of
+  WebSockets is not counted.
 
 ### Seeing every request live
 
@@ -1161,7 +1163,8 @@ Containers: nothing to do if the access log goes to standard output.
   is always to be confirmed, and never suggested when it holds a protected
   address. **Duration**: 1, 7,
   30 days, always, or auto (7 days, then 30 and 90 if the address comes back).
-  The **hosting provider** is written next to each address. **Who reads the
+  The **hosting provider** is written next to each address. Figures at the top
+  of the page; bar under each number: share of the most blocked one in the list. **Who reads the
   list**: last read and packets blocked by each VPS; an alert is sent when a
   usual reader stops reading. **Is this
   address blocked?**: type it, the page says whether it is, by which range and
