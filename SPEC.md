@@ -24821,7 +24821,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : au pire, un agent qui ment cache la prévision de ses propres disques ; il pouvait déjà envoyer de fausses mesures.
 - **Tests** : `TestPrevisionSansCacheS3`, `TestPaquetsDisquesNomAvecPoint`. **À mettre à jour** : le serveur seulement.
 
-## 459. Une alerte prise en charge ne colore plus la machine (retour du 27/12) **[À valider]**
+## 459. Une alerte prise en charge ne colore plus la machine (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** : 19 alertes prises en charge, et presque toutes les machines restent orange dans « Le parc d'un coup d'œil ».
 - **Cause** : choix du 15/11 (§ 30), la couleur d'une machine comptait toujours ses alertes prises en charge. Le § 449 n'avait corrigé que
@@ -24836,7 +24836,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   prend en charge une alerte, et c'est noté au journal d'audit (§ 30) ; 24 h au plus depuis l'interface, ou jusqu'à la fin de l'alerte.
 - **Tests** : `TestCouleurSansPrises`, `TestSchemaSansPrises`, `TestBandeauToutAcquitte`. **À mettre à jour** : le serveur seulement.
 
-## 460. Trafic web : « aucune requête » était faux pour un journal sans durée (retour du 27/12) **[À valider]**
+## 460. Trafic web : « aucune requête » était faux pour un journal sans durée (retour du 27/12) **[Validé le 27/12]**
 
 - **Retour** (capture) : la courbe « Temps de réponse » dit « aucune requête », alors que celle du dessus en montre 5 par minute.
 - **Cause** : la zone grise du § 456 ne regardait que les requêtes dont la durée est connue. Un journal sans durée (format « combined » de

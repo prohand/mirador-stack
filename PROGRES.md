@@ -5167,12 +5167,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Plus de « plein dans X j » pour le cache d'un datastore PBS sur S3 (PBS le vide lui-même) ; le bandeau nomme le disque concerné.
 - **Mesures** : une lecture de plus toutes les 10 min, quatre de plus avec un PBS sur S3. **À mettre à jour** : le serveur seulement.
 
-## Alertes prises en charge : la machine repasse en vert (SPEC § 459) **[À valider]**
+## Alertes prises en charge : la machine repasse en vert (SPEC § 459) **[Validé le 27/12]**
 
 - Vue d'ensemble, page Machines, ruche, écran mural, schéma réseau : une alerte prise en charge ne colore plus la machine, sauf une critique.
 - **Mesures** : une requête de plus sur le schéma réseau, rien ailleurs. **À mettre à jour** : le serveur seulement.
 
-## Trafic web : requêtes sans durée dites comme telles (SPEC § 460) **[À valider]**
+## Trafic web : requêtes sans durée dites comme telles (SPEC § 460) **[Validé le 27/12]**
 
 - « requêtes sans durée » au lieu de « aucune requête » ; part connue et machines concernées sous la courbe. « req/min » corrigé sur 24 h et 7 j.
 - **Mesures** : une lecture de plus au zoom sur cette courbe. **À mettre à jour** : le serveur seulement.
