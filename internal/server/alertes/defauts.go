@@ -782,7 +782,8 @@ func ReglesMirador() []Regle {
 			Gravite: Avertissement,
 			Resume:  "Fichier sensible peut-être lisible depuis Internet : {{ $labels.detail }} ({{ $labels.instance }})",
 			Description: "Le serveur web a répondu « 200 » à une demande de fichier qui contient souvent des mots de passe (.env, .git, copie de " +
-				"base…). Ouvrir l'adresse dans un navigateur privé : si le contenu s'affiche, bloquer le fichier et changer les secrets qu'il contient.",
+				"base…). Ouvrir l'adresse dans un navigateur privé : si le contenu s'affiche, bloquer le fichier et changer les secrets qu'il contient. " +
+				"Si c'est une page de connexion ou d'accueil : fausse alerte, rien à faire.",
 			Note: "SPEC § 355 : sites qui répondent la même page à tout écartés"}),
 		m(Regle{Nom: "AttaquesWeb", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse) (mirador_cyber_web_attaques) >= 50`,
