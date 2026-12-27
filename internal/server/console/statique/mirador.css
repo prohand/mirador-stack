@@ -1432,7 +1432,7 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place]::before { content: none; }
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="choix"] { order: 0; flex: none; }
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="titre"] { order: 0; display: block; flex: 1 1 50%; font-size: 15px; }
-  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="etat"] { order: 0; flex: none; align-self: flex-start; max-width: 60%; margin-left: auto; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="etat"] { order: 0; flex: none; align-self: flex-start; max-width: 100%; } /* « titre » le pousse à droite ; trop long : dessous, à gauche (SPEC § 450) */
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="menu"] { order: 0; flex: none; align-self: flex-start; margin: -4px -6px -4px 0; }
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="vide"] { display: none; }
   /* Courbes : seulement « −7 j » et « agrandir » (les exports restent sur grand écran). */
@@ -2705,6 +2705,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .chiffres-sante { width: 100%; padding-left: 42px; justify-content: flex-start; }
   .chiffres-sante span { align-items: flex-start; }
   .voir-sante { margin-left: 42px; }
+  .liste-sante .l:not(:has(.chiffres-sante)) > .e { flex-basis: calc(100% - 42px); } /* sans chiffres : le lien passe dessous, il n'écrase plus le texte (SPEC § 450) */
   .entete-sante small { flex-basis: 100%; padding-left: 40px; }
   /* Téléphone : carte où tout va bien repliée ; ailleurs, seules les lignes
      à regarder restent visibles (« N autres services · voir »). */
@@ -3170,6 +3171,11 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .page-flux .flux-bas-carte { grid-template-columns: 1fr; } .page-flux .flux-bas-carte .flux-fil { border-left: 0; border-top: 1px solid var(--fc-bord); }
   .page-flux .flux-fil li.evt { grid-template-columns: 56px 18px auto auto 12px auto 1fr; } .page-flux .flux-fil li.evt .svc { display: none; }
 }
+@media (max-width: 640px) {
+  /* Une adresse IP n'est plus coupée en deux : c'est le port qui passe dessous (SPEC § 450). */
+  .page-flux .flux-fil li.evt { display: flex; flex-wrap: wrap; } .page-flux .flux-fil li.evt .h { flex: 0 0 56px; } .page-flux .flux-fil li.evt .d { flex: 0 0 18px; }
+  .page-flux .flux-fil li.evt code { overflow-wrap: break-word; max-width: 100%; } .page-flux .flux-fil li.evt small:empty { display: none; }
+}
 
 /* --- « Mon réseau » (SPEC § 138, maquette validée le 27/11) : même cadre que la carte. --- */
 .page-flux {
@@ -3366,7 +3372,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .maj-prog { display: block; height: 5px; border-radius: 3px; background: var(--survol); overflow: hidden; } .maj-prog i { display: block; height: 100%; background: var(--accent); }
 .maj-vagues-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .maj-vagues-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.maj-outils { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }
+.maj-outils { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 10px; }
 @media (max-width: 700px) { .maj-vagues { grid-auto-flow: row; } .maj-vague { border-left: 0; border-top: 1px solid var(--bord); } .maj-vague:first-child { border-top: 0; } }
 .groupe-alertes .actions-groupe { margin-left: auto; display: inline-flex; gap: 6px; }
 
@@ -5311,6 +5317,10 @@ details.detectees > section.carte { margin: 0; }
 .logs-ligne2 .logs-niveaux a { white-space: nowrap; }
 @media (max-width: 700px) {
   .logs-filtres .logs-ligne > button { flex: 1 1 100%; }
+  /* « Plus de filtres » : un nom long ne fait plus dépasser la page (SPEC § 450). */
+  .logs-ligne2 details.logs-plus { min-width: 0; max-width: 100%; }
+  .logs-plus .logs-ligne > label { min-width: 0; }
+  .logs-plus .logs-ligne > label :is(select, input) { width: 100%; min-width: 0; }
 }
 .logs-niveaux .texte-court { display: none; }
 @media (max-width: 700px) {
@@ -6468,3 +6478,15 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 .energie-prix input, .energie-source input, .energie-source select { width: 100%; }
 .energie-source { border: 0; border-radius: 0; border-top: 1px solid var(--bord); margin: 12px 0 0; padding: 10px 0 0; min-width: 0; }
 .energie-source legend { padding: 0; font-weight: 600; float: left; width: 100%; }
+
+/* Au doigt (SPEC § 450) : aucun champ sous 16 px (l'iPhone zoome dans la page à
+   la saisie), et de la place autour des petits liens. */
+@media (pointer: coarse) {
+  .tri-cartes select, .bp-site select, .grille-modeles textarea.code, .tw-format input[type=text], .page-flux select,
+  .onglets-reglages.une-ligne > .choix-groupe { font-size: 16px; }
+  .ipam-nom > summary { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; margin: -6px 0; }
+  .int-cacher-x button { min-width: 36px; min-height: 36px; padding: 0; }
+  :is(td.nombre, .valeur-carte) > a:only-child { padding: 6px 10px; margin: -6px -10px; } /* « 3 » seul : assez large pour le doigt */
+}
+/* Éléments, largeur moyenne : un lien long va à la ligne au lieu de passer sous les étiquettes (SPEC § 450). */
+@media (max-width: 1023px) { .table-elements .lien-elt { white-space: normal; overflow-wrap: anywhere; } }

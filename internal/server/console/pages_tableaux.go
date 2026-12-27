@@ -260,7 +260,7 @@ func lireFiltres(t *Tableau, v url.Values) (map[string]string, string, time.Dura
 		}
 		vals[va.Nom] = x
 	}
-	p := v.Get("periode")
+	p := periodeCourante(v.Get("periode"))
 	if p == "" {
 		p = t.Periode
 	}

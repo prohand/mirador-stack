@@ -5116,6 +5116,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Une machine dont toutes les alertes sont acquittées n'est plus « à regarder », sauf alerte critique.
 - **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
 
+## Revue du 27/12 : fonctionnement, téléphone, grand écran (SPEC § 450) **[À valider]**
+
+- 2 bugs de fonctionnement (période « 7j » des liens vers les logs, tri des nombres « 12 k ») et 7 défauts d'affichage sur téléphone corrigés.
+- Grand écran, de 1200 à 3840 px : rien trouvé.
+- **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
