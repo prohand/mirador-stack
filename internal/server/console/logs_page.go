@@ -151,6 +151,7 @@ func lireFiltresLogs(v url.Values, t time.Time) (filtresLogs, error) {
 	if f.Periode == "" {
 		f.Periode = "1h"
 	}
+	f.Periode = periodeCourante(f.Periode)
 	d, err := lirePeriode(f.Periode)
 	if err != nil {
 		return f, err

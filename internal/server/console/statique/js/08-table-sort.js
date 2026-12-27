@@ -113,6 +113,11 @@
   var EN = document.documentElement.lang === "en";
   var reNombre = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s*(%|[kKmMgGtT]?i?B|ms|s|min|h|d)?(?:\s|$|\/)/
     : /^(-?\d[\d ]*(?:[.,]\d+)?)\s*(%|[kKmMgGtT]?i?o|ms|s|min|h|j)?(?:\s|$|\/)/;
+  // Nombres raccourcis (« 12 k », « 1,2 M ») : lus avant les durées, où « m »
+  // veut dire minutes. Majuscules exprès (SPEC § 450).
+  var reCourt = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s?([kMGT])(?=\s|$|\/)/ : /^(-?\d[\d ]*(?:[.,]\d+)?)\s?([kMGT])(?=\s|$|\/)/;
+  var milliers = { k: 1e3, M: 1e6, G: 1e9, T: 1e12 };
+  function lireNombre(t) { return parseFloat(EN ? t.replace(/,/g, "") : t.replace(/ /g, "").replace(",", ".")); }
   // duree : durée écrite en toutes lettres, en secondes (null : ce n'en est
   // pas une) : « il y a 3 min », « dans 2 j », « 2 h 05 », « 1 j 3 h »,
   // « 14 min 05 s », et celles des règles : « 3d », « 1h30m ».
@@ -162,12 +167,14 @@
       var an = new Date().getFullYear(), le = Date.UTC(an, +d[2] - 1, +d[1], +(d[3] || 0), +(d[4] || 0));
       return le - Date.now() > 182 * 86400000 ? Date.UTC(an - 1, +d[2] - 1, +d[1], +(d[3] || 0), +(d[4] || 0)) : le;
     }
+    var court = t.match(reCourt);
+    if (court) { return lireNombre(court[1]) * milliers[court[2]]; }
     var s = duree(t);
     if (s === null) { s = duree(debut(td)); }
     if (s !== null) { return s; }
     var m = t.match(reNombre);
     if (m) {
-      var x = parseFloat(EN ? m[1].replace(/,/g, "") : m[1].replace(/ /g, "").replace(",", "."));
+      var x = lireNombre(m[1]);
       if (!isNaN(x)) { return x * (m[2] && unites[m[2].toLowerCase()] ? unites[m[2].toLowerCase()] : 1); }
     }
     return t.toLowerCase();

@@ -69,10 +69,11 @@ func init() {
 		}
 		// Fichiers servis sous /static/ (liens en anglais, 08/12) ; le dossier
 		// embarqué garde son nom « statique ».
-		ajouterStatique(strings.TrimPrefix(p, "statique/"), b)
+		nom := strings.TrimPrefix(p, "statique/")
+		ajouterStatique(nom, alleger(nom, b))
 		return nil
 	})
-	ajouterStatique("mirador.js", scriptMirador())
+	ajouterStatique("mirador.js", alleger("mirador.js", scriptMirador()))
 	// Textes des scripts en anglais (SPEC § 159), tirés du catalogue.
 	ajouterStatique("i18n-en.js", i18n.ScriptJS())
 	manifesteAnglais()

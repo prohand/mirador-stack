@@ -13,7 +13,7 @@ import (
 func TestProjectionCarte(t *testing.T) {
 	reNombre := regexp.MustCompile(`-?\d+(\.\d+)?`)
 	for i, p := range paysProjetes {
-		avant, apres := reNombre.FindAllString(paysCarte[i].D, -1), reNombre.FindAllString(p.D, -1)
+		avant, apres := reNombre.FindAllString(paysCarte[i].D, -1), reNombre.FindAllString(reprojeterChemin(paysCarte[i].D), -1)
 		if len(avant) != len(apres) || !strings.HasPrefix(p.D, "M") {
 			t.Fatalf("%s : %d nombres avant, %d après", p.Code, len(avant), len(apres))
 		}

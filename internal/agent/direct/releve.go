@@ -293,21 +293,28 @@ type proc struct {
 
 // scanner : tous les processus, avec leur CPU depuis le passage précédent.
 func (r *Releveur) scanner(premier bool, ecart float64) []proc {
-	entrees, err := os.ReadDir(r.Proc)
+	// Noms seulement, sans tri ni objet par entrée (SPEC § 451) : l'ordre
+	// ne sert pas, la liste est triée ensuite par CPU ou mémoire.
+	d, err := os.Open(r.Proc)
+	if err != nil {
+		return nil
+	}
+	noms, err := d.Readdirnames(-1)
+	_ = d.Close()
 	if err != nil {
 		return nil
 	}
 	vus := make(map[int]uint64, len(r.ticksProc)+16)
 	liste := make([]proc, 0, 256)
-	for _, e := range entrees {
-		if c := e.Name()[0]; c < '1' || c > '9' {
+	for _, nom := range noms {
+		if c := nom[0]; c < '1' || c > '9' {
 			continue // pas un processus (« acpi », « meminfo »…) : évite l'erreur allouée par Atoi
 		}
-		pid, err := strconv.Atoi(e.Name())
+		pid, err := strconv.Atoi(nom)
 		if err != nil || pid <= 0 {
 			continue
 		}
-		b, err := lireDans(filepath.Join(r.Proc, e.Name(), "stat"), &r.tampon)
+		b, err := lireDans(r.Proc+"/"+nom+"/stat", &r.tampon)
 		if err != nil {
 			continue // processus fini entre-temps
 		}
@@ -461,6 +468,12 @@ func lireDans(chemin string, tampon *[]byte) ([]byte, error) {
 			break // fin du fichier
 		}
 		b = b[:len(b)+n]
+		if len(b) < cap(b) {
+			// Tampon pas rempli : le noyau a tout donné (« stat » est écrit
+			// d'un bloc). La lecture de contrôle, une par processus, était
+			// un appel système sur quatre (SPEC § 451).
+			break
+		}
 	}
 	*tampon = b
 	return b, nil

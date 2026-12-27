@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"os"
 
 	"mirador-stack/internal/agent/metrics"
 )
@@ -41,11 +40,11 @@ const tailleMaxFichier = 4 << 20
 // lire renvoie le contenu du fichier. Le résultat n'est valable que jusqu'au
 // prochain appel (le tampon est réutilisé).
 func (l *lecteur) lire(chemin string) ([]byte, error) {
-	f, err := os.Open(chemin) // #nosec G304 -- chemins construits par l'agent sous /proc et /sys
+	f, err := ouvrir(chemin)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer f.fermer()
 	if cap(l.buf) == 0 {
 		l.buf = make([]byte, 0, 16<<10)
 	}
@@ -58,7 +57,7 @@ func (l *lecteur) lire(chemin string) ([]byte, error) {
 			// Agrandit le tampon (rare : seulement la première fois).
 			l.buf = append(l.buf, 0)[:len(l.buf)]
 		}
-		n, err := f.Read(l.buf[len(l.buf):cap(l.buf)])
+		n, err := f.lire(l.buf[len(l.buf):cap(l.buf)])
 		l.buf = l.buf[:len(l.buf)+n]
 		if err == io.EOF {
 			return l.buf, nil

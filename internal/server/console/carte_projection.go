@@ -4,6 +4,7 @@ package console
 
 import (
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -108,11 +109,67 @@ func reprojeterChemin(d string) string {
 	return b.String()
 }
 
+// reCommandeSVG : « M x y », « L x y » ou « Z » d'un tracé de reprojeterChemin.
+var reCommandeSVG = regexp.MustCompile(`([ML])(-?[0-9.]+) (-?[0-9.]+)|Z`)
+
+// raccourcirChemin : le même tracé, au dixième près comme avant, mais chaque
+// point donné par rapport au précédent (« l.4-.2 » au lieu de
+// « L634.9 212.8 »). La carte du monde pèse 40 % de moins dans la page
+// (SPEC § 451). Calcul en dixièmes entiers : aucun arrondi ne s'ajoute.
+func raccourcirChemin(d string) string {
+	var b strings.Builder
+	dixiemes := func(s string) int {
+		f, _ := strconv.ParseFloat(s, 64)
+		return int(math.Round(f * 10))
+	}
+	ecrire := func(v int, separe bool) {
+		if separe && v >= 0 {
+			b.WriteByte(' ') // le signe « - » sépare déjà
+		}
+		if v < 0 {
+			b.WriteByte('-')
+			v = -v
+		}
+		if v/10 > 0 || v%10 == 0 {
+			b.WriteString(strconv.Itoa(v / 10))
+		}
+		if v%10 != 0 {
+			b.WriteByte('.')
+			b.WriteByte(byte('0' + v%10))
+		}
+	}
+	var x, y, debutX, debutY int
+	suite := false // le point d'avant était déjà un « l »
+	for _, m := range reCommandeSVG.FindAllStringSubmatch(d, -1) {
+		if m[0] == "Z" {
+			b.WriteByte('Z')
+			x, y, suite = debutX, debutY, false // « Z » ramène au premier point
+			continue
+		}
+		nx, ny := dixiemes(m[2]), dixiemes(m[3])
+		if m[1] == "M" {
+			b.WriteByte('M')
+			ecrire(nx, false)
+			ecrire(ny, true)
+			debutX, debutY, suite = nx, ny, false
+		} else {
+			if !suite {
+				b.WriteByte('l')
+			}
+			ecrire(nx-x, suite)
+			ecrire(ny-y, true)
+			suite = true
+		}
+		x, y = nx, ny
+	}
+	return b.String()
+}
+
 // paysProjetes : contours reprojetés (une fois).
 var paysProjetes = func() []paysSVG {
 	out := make([]paysSVG, len(paysCarte))
 	for i, p := range paysCarte {
-		out[i] = paysSVG{Code: p.Code, Nom: p.Nom, D: reprojeterChemin(p.D)}
+		out[i] = paysSVG{Code: p.Code, Nom: p.Nom, D: raccourcirChemin(reprojeterChemin(p.D))}
 	}
 	return out
 }()

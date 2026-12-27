@@ -336,6 +336,18 @@ func requeteVariable(lv string, vals map[string]string) (string, error) {
 	return expr, nil
 }
 
+// periodeCourante : la période comme les logs et les tableaux l'écrivent. Les
+// autres pages disent « 7j » et « 15min » : leurs liens marchent aussi (SPEC § 450).
+func periodeCourante(p string) string {
+	if n, ok := strings.CutSuffix(p, "min"); ok {
+		return n + "m"
+	}
+	if n, ok := strings.CutSuffix(p, "j"); ok {
+		return n + "d"
+	}
+	return p
+}
+
 // lirePeriode : 15m, 6h, 7d, 30d…
 func lirePeriode(s string) (time.Duration, error) {
 	d, err := alertes.LireDuree(s)

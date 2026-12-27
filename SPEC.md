@@ -24614,3 +24614,55 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   fin de l'acquittement, l'alerte et la machine reviennent.
 - **Coût** : aucun, données déjà lues. **Menaces** : aucune nouvelle.
 - **Tests** : `TestBandeauToutAcquitte`.
+
+## 450. Revue du 27/12 : bugs de fonctionnement, téléphone et grand écran **[À valider]**
+
+- **Méthode** : 377 pages de la démonstration ouvertes à 360, 390, 844 × 390 (téléphone à l'horizontale), 1200, 1920, 2560 et 3840 px ;
+  196 choix de filtres, 1 175 menus ouverts, 322 tris de colonnes, interface anglaise.
+- **Fonctionnement, corrigé** :
+  - Logs ouverts depuis un mail ou depuis « Mots de passe ou clés écrits dans les logs » (Cybersécurité) : erreur « Période "7j" », et la
+    période n'était pas appliquée. Les logs et les tableaux lisent maintenant « 7j » et « 15min » comme les autres pages ;
+  - tri d'une colonne avec des nombres raccourcis (« 12 k », « 1,2 M ») : ils étaient rangés par ordre alphabétique (Trafic web).
+- **Téléphone, corrigé** :
+  - Logs › « Plus de filtres » : un nom long faisait dépasser toute la page ;
+  - Flux bloqués, en direct : adresse IP coupée sur deux lignes ;
+  - cartes : l'état qui ne tient pas à côté du nom passe dessous, à gauche, au lieu de flotter au milieu (Domaines, Coupures) ;
+  - Santé de mirador : le lien n'écrase plus le texte ;
+  - Éléments, à l'horizontale : le lien ne passe plus sous les étiquettes ;
+  - Mises à jour des agents : bouton aligné avec la liste « Site » ;
+  - six sortes de champs sous 16 px : l'iPhone zoomait dans la page à la saisie. Petits liens (« 3 », crayon de l'IPAM) plus faciles à toucher.
+- **Grand écran** : aucun défaut trouvé de 1200 à 3840 px.
+- **Coût** : aucun. **Menaces** : aucune nouvelle ; la période reste bornée de 5 min à 31 j.
+- **Tests** : `TestPeriodeDesAutresPages`, `TestLogsPeriodeChoisie`. Affichage et tri vérifiés dans un navigateur, pas sur un vrai iPhone.
+
+## 451. Performances : agent, serveur, collecteur, interface **[À valider]**
+
+- **Méthode** : profils CPU et mémoire de chaque programme, puis correction de ce qui coûte vraiment. Mesures sur la machine de test,
+  pas sur le VPS.
+- **Interface, corrigé** :
+  - une courbe n'est plus redemandée chaque minute quand elle n'a pas de nouveau point : au rythme de ses points, 5 min au plus. Quatre
+    courbes ouvertes 20 min : 16 demandes au lieu de 80 sur 24 h et 7 j, 40 au lieu de 80 sur 6 h, inchangé sur 1 h ;
+  - pastille « dernière donnée il y a… » : elle tient compte de l'écart entre deux points (sur 7 j : 33 min) ;
+  - style et scripts servis sans leurs commentaires (retirés au démarrage, le dépôt ne change pas). Première visite, compressé :
+    `mirador.css` 116 → 85 Ko, `mirador.js` 90 → 60 Ko, `graphes.js` 18 → 12 Ko. Pas un « minifieur » : le code servi reste lisible ;
+  - carte du monde : chaque point est écrit par rapport au précédent, sans perte. « Trafic web » 61 → 43 Ko, « Flux bloqués » 64 → 45 Ko.
+- **Serveur, corrigé** :
+  - réponse d'une courbe : compresseur partagé avec les pages au lieu d'un neuf (~1 Mio) à chaque fois ; une réservation par série au lieu
+    d'une par point ;
+  - liste des règles : une définition déjà décodée n'est plus décodée à chaque page (clé = son texte, donc jamais périmée ; 1 024 au plus).
+  - Mémoire allouée par l'interface, mêmes 471 requêtes : 1 045 → 809 Mo (−23 %).
+- **Agent, corrigé** : `/proc` et `/sys` lus par appels système directs, une lecture de moins par processus, liste des processus sans tri.
+  Un cycle : 0,85 → 0,68 ms (−20 %), 704 → 458 allocations.
+- **Regardé, laissé tel quel** :
+  - collecteur : 1,2 µs par ligne syslog, 0,25 µs par flux NetFlow, 1,4 ms par page Prometheus de 110 Ko, 7 ms par liste UniFi de 1 Mo ;
+  - règles d'alerte : 0,20 % d'un cœur pour 179 règles et 50 machines ;
+  - calcul des courbes par le moteur PromQL : premier poste du serveur quand on navigue (un tiers du CPU). Une réserve de résultats
+    prendrait de la mémoire et devrait tenir compte des droits de chaque compte ; demander moins souvent suffit.
+- **Coût** : serveur complet (50 agents, 471 requêtes en 3 min) : 7,2 % d'un cœur avant et après, charge et navigateur compris (ce test ne
+  laisse pas de courbes ouvertes, il ne voit donc pas le gain principal) ; mémoire relevée au plus 213 → 210 Mo. Au repos, 30 000 séries :
+  0,8 % d'un cœur (avant corrections). Disque et réseau des agents : inchangés.
+- **À savoir** : sur 24 h et plus, une alerte nouvelle peut mettre 5 min (au lieu d'une) à se marquer sur une courbe déjà ouverte. La page
+  Alertes, elle, ne change pas.
+- **Menaces** : aucune nouvelle. Rien n'est gardé d'un compte à l'autre ; la réserve des règles rend une copie, bornée.
+- **Tests** : `TestAlleger`, `TestRaccourcirChemin`, `TestCourbeCompresseePartagee`, `TestDefinitionGardee`, `TestLecteur`. Dans un navigateur :
+  les 4 355 règles de style sont identiques avant et après, demandes de courbes comptées avec une horloge simulée.

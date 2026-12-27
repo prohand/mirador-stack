@@ -61,12 +61,18 @@ func TestScriptMiradorParties(t *testing.T) {
 	if !strings.HasSuffix(noms[len(noms)-1], "-double-submit.js") {
 		t.Errorf("dernière partie : %s ; le double envoi doit rester en dernier", noms[len(noms)-1])
 	}
-	// Fichier servi = recollage ; parties non servies.
+	// Fichier servi = recollage, sans les commentaires (SPEC § 451) mais avec
+	// le repère de chaque partie ; parties non servies.
 	s := statiques["/static/mirador.js"]
-	if s == nil || string(s.brut) != string(scriptMirador()) {
+	if s == nil || string(s.brut) != string(alleger("mirador.js", scriptMirador())) {
 		t.Fatal("/static/mirador.js n'est pas le recollage des parties")
 	}
-	if !strings.HasPrefix(string(s.brut), "// SPDX-License-Identifier") || !strings.Contains(string(s.brut), "\"use strict\";") {
+	for _, n := range noms[1:] {
+		if !strings.Contains(string(s.brut), "// ===== js/"+n+" : ") {
+			t.Errorf("mirador.js : repère de %s absent", n)
+		}
+	}
+	if !strings.HasPrefix(string(s.brut), licenceServie) || !strings.Contains(string(s.brut), "\"use strict\";") {
 		t.Error("mirador.js : en-tête ou mode strict absent")
 	}
 	for k := range statiques {
