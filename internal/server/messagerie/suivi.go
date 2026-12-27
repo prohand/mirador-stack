@@ -51,10 +51,19 @@ type Banni struct {
 	Permanent      bool
 }
 
-// Boite : remplissage et dernière connexion.
+// Acces : un protocole, ouvert ou non au mot de passe principal de la boîte.
+// Les mots de passe d'application ont leurs propres droits.
+type Acces struct {
+	Nom    string
+	Ouvert bool
+}
+
+// Boite : remplissage, dernière connexion et protocoles ouverts.
 type Boite struct {
-	ID          string // pour agir dessus (Stalwart)
-	SansEnvoi   bool   // mailcow : le mot de passe principal ne peut pas envoyer ; ceux d'application, si (SPEC § 465)
+	ID          string  // pour agir dessus (Stalwart)
+	Acces       []Acces // mailcow (SPEC § 466) ; vide : pas dit
+	TLSRecu     bool    // TLS exigé pour recevoir
+	TLSEnvoi    bool    // TLS exigé pour envoyer
 	Adresse     string
 	Pourcent    int // -1 : sans limite
 	Octets      int64

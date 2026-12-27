@@ -24923,7 +24923,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Retour** (capture) : toutes les boîtes mailcow portent « envoi coupé » en rouge, dont une qui vient d'envoyer 113 messages.
 - **Cause** : mirador lit `smtp_access` de la boîte. Dans mailcow, ce droit ne vaut que pour le mot de passe principal ; les mots de passe
   d'application ont les leurs (lu dans son code : `functions.auth.inc.php`).
-- **Fait** : la pastille n'est plus rouge et dit « envoi : mots de passe d'application seulement ».
+- **Fait** : la pastille rouge est retirée ; le droit se lit dans la ligne des protocoles (§ 466).
 - **Même limite pour l'action « Couper l'envoi »** : elle ne bloque que le mot de passe principal. La confirmation, le résultat et l'aide le
   disent maintenant. L'action elle-même n'a pas changé.
 - **Écarté** : lire les mots de passe d'application par l'API, qui rend aussi leur empreinte ; mirador n'a pas à la recevoir.
@@ -24931,3 +24931,13 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   reçoit toujours.
 - **Coût** : aucun, rien de plus n'est lu. **Menaces** : avant, une boîte piratée par un mot de passe d'application semblait coupée.
 - **Tests** : `TestPageMail`. **À mettre à jour** : le serveur seulement.
+
+## 466. Messagerie : protocoles de chaque boîte mailcow (demande du 27/12) **[À valider]**
+
+- **Demande** (capture d'un autre outil) : « IMAP POP3 SMTP Sieve TLS » sous chaque boîte.
+- **Fait** : point vert = ouvert, barré = fermé, pour le mot de passe principal. Une phrase sous le tableau le dit, et rappelle que les mots
+  de passe d'application ont leurs propres droits.
+- **TLS** : « TLS exigé », « … pour recevoir » ou « … pour envoyer », seulement s'il l'est. Barré, il aurait fait croire à des échanges en clair.
+- **Stalwart** : rien, il ne donne pas ces droits.
+- **Coût** : aucune lecture de plus (déjà dans la réponse de `mailbox/all`). **Menaces** : aucune donnée secrète, rien d'écrit en base.
+- **Tests** : `TestAccesBoite`, `TestPageMail`. **À mettre à jour** : le serveur seulement.

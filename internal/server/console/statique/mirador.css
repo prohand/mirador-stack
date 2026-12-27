@@ -6332,6 +6332,11 @@ form:has(> .alog-champs) { max-width: none; }
 .tableau-mail td:first-child { white-space: nowrap; }
 @media (min-width: 641px) and (max-width: 899px) { .tableau-mail td.mail-adresse { min-width: 0; word-break: break-all; } }
 .mail-adresse, .mail-sujet { overflow-wrap: anywhere; }
+/* Protocoles d'une boîte (SPEC § 466) : barré = fermé, pas seulement la couleur. */
+.mail-acces { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: 12px; color: var(--doux); }
+.mail-acces > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.mail-acces .point { width: 6px; height: 6px; margin: 0; }
+.mail-acces .point.eteint { background: var(--pale); }
 .mail-fiche { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0 0 12px; }
 .mail-fiche dt { color: var(--pale); }
 .mail-fiche dd { margin: 0; overflow-wrap: anywhere; }

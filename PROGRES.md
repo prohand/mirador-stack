@@ -5200,8 +5200,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 
 ## Messagerie : « envoi coupé » à tort (SPEC § 465) **[À valider]**
 
-- Le droit lu ne vaut que pour le mot de passe principal. La pastille et l'action « Couper l'envoi » le disent maintenant.
+- Le droit lu ne vaut que pour le mot de passe principal. La page et l'action « Couper l'envoi » le disent maintenant.
 - **Mesures** : rien de plus n'est lu. **À mettre à jour** : le serveur.
+
+## Messagerie : protocoles de chaque boîte mailcow (SPEC § 466) **[À valider]**
+
+- IMAP, POP3, SMTP, Sieve (barré : fermé) et TLS exigé, sous chaque adresse.
+- **Mesures** : aucune lecture de plus. **À mettre à jour** : le serveur.
 
 ## Prochaine étape
 

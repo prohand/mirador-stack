@@ -214,6 +214,8 @@ section de cette page.
   droits : ne l'allumer que si besoin. Un code 2FA à chaque fois, tout est noté dans l'audit.
 - **Boîte piratée** (mailcow) : « Couper l'envoi » ne bloque que son mot de passe principal. Retirer aussi ses mots
   de passe d'application dans mailcow : ils ont leurs propres droits.
+- **IMAP, POP3, SMTP, Sieve** sous une boîte mailcow : point vert, ouvert ; barré, fermé pour le mot de passe
+  principal. « TLS exigé » : un échange sans chiffrement est refusé.
 - **Mot de passe peut-être volé** : plusieurs essais ratés, puis une ouverture réussie depuis un réseau jamais vu.
   Demander à la personne ; sinon changer le mot de passe et vérifier ses règles de transfert.
 - **Rapports DMARC et TLS** : créer une boîte qui ne sert qu'à ça, l'écrire dans le DNS (`rua=mailto:…`), puis
