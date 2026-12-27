@@ -67,11 +67,28 @@ func historiqueWebDemo(ctx context.Context, t *testing.T, s *Serveur, now time.T
 		for classe, part := range map[string]float64{"2xx": 0.86 - x.erreurs, "3xx": 0.08, "4xx": 0.06, "5xx": x.erreurs} {
 			compteur("mirador_web_requetes_total", x.machine, debit(part), append(e, "classe", classe)...)
 		}
-		for le, b := range map[string]float64{"0.05": 0.05, "0.1": 0.1, "0.25": 0.25, "0.5": 0.5, "1": 1, "2.5": 2.5, "+Inf": 99} {
+		for le, b := range map[string]float64{"0.05": 0.05, "0.1": 0.1, "0.25": 0.25, "0.5": 0.5, "1": 1, "2.5": 2.5, "5": 5, "10": 10, "30": 30, "+Inf": 99} {
 			compteur("mirador_web_duree_secondes_bucket", x.machine, debit(1-math.Exp(-3*b/x.lent)), append(e, "le", le)...)
 		}
 		compteur("mirador_web_octets_total", x.machine, debit(42000), append(e, "sens", "envoye")...)
 		compteur("mirador_web_octets_total", x.machine, debit(900), append(e, "sens", "recu")...)
+	}
+	// Site peu visité (SPEC § 445) : trois visites par heure, avec des minutes
+	// vides entre elles, et quelques réponses de plus de 30 s.
+	for le, part := range map[string]float64{"0.05": 0.3, "0.1": 0.6, "0.25": 0.7, "0.5": 0.75, "1": 0.8, "2.5": 0.82, "5": 0.85, "10": 0.88, "30": 0.9, "+Inf": 1} {
+		visite := func(q time.Time) float64 {
+			if m := q.Minute() % 20; m < 6 {
+				if m == 3 { // les réponses lentes ensemble
+					return 0.2 * part * part
+				}
+				return 0.2 * math.Min(1, part/0.8)
+			}
+			return 0
+		}
+		compteur("mirador_web_duree_secondes_bucket", "edge-01", visite, "site", "quiet.example.org", "serveur", "traefik", "le", le)
+		if le == "+Inf" {
+			compteur("mirador_web_requetes_total", "edge-01", visite, "site", "quiet.example.org", "serveur", "traefik", "classe", "2xx")
+		}
 	}
 	if err := s.met.Ecrire(ctx, out); err != nil {
 		t.Log("historique du trafic web :", err)

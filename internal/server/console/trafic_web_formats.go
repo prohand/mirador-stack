@@ -26,6 +26,8 @@ type aideTW struct {
 	Texte  string   // ce qui manque
 	Lignes []string // configuration (jamais traduite)
 	Repli  string   // page de métriques possible (texte), vide sinon
+	Ou     string   // où mettre ces lignes (SPEC § 446)
+	Ecart  string   // format saisi que les lignes reçues ne suivent pas
 }
 
 // lignesAideTW : réglage du journal par serveur. Chaque format est
@@ -59,6 +61,20 @@ var lignesAideTW = map[string][]string{
 	},
 }
 
+// lignesMailcowTW : nginx de mailcow (SPEC § 446). Son journal est réglé
+// dans chaque site : un fichier de plus compterait chaque requête deux fois,
+// et le format doit être déclaré avant les sites. Il faut donc changer ses
+// deux modèles, relus à chaque démarrage du conteneur.
+var lignesMailcowTW = []string{
+	`cd /opt/mailcow-dockerized/data/conf/nginx/templates`,
+	`grep -q 'log_format mirador' nginx.conf.j2 || sed -i '/^http {/r /dev/stdin' nginx.conf.j2 <<'FIN'`,
+	`    ` + lignesAideTW["nginx"][0],
+	`FIN`,
+	`sed -i 's|^access_log /var/log/nginx/access.log;|access_log /var/log/nginx/access.log mirador;|' sites-default.conf.j2`,
+	`cd /opt/mailcow-dockerized && docker compose restart nginx-mailcow`,
+	`docker compose exec nginx-mailcow nginx -t`,
+}
+
 // aideSourceTW : aide montrée sous une source illisible, au format refusé,
 // ou dont le journal n'a ni durée ni nom de site. nil : rien à compléter.
 func aideSourceTW(q *req, s sourceTW) *aideTW {
@@ -89,6 +105,17 @@ func aideSourceTW(q *req, s sourceTW) *aideTW {
 		lignes = nil
 	}
 	a := &aideTW{Texte: texte, Lignes: lignes}
+	switch {
+	case len(lignes) == 0:
+	case sv == "nginx" && strings.HasPrefix(s.Source, "docker:") && strings.Contains(s.Source, "nginx-mailcow"):
+		a.Lignes = lignesMailcowTW
+		a.Ou = q.T("Commandes à lancer sur la machine de mailcow (adapter le dossier s'il est ailleurs). Pour revenir en arrière : « git checkout data/conf/nginx/templates » (efface aussi vos autres changements dans ce dossier), puis redémarrer nginx-mailcow.")
+	default:
+		a.Ou = q.T("Ces lignes vont dans la configuration du serveur web, puis le recharger : mirador ne la change pas.")
+	}
+	if s.FormatPerso != "" && s.Etat == "lu" && s.Format != webtrafic.FormatPerso {
+		a.Ecart = q.T("Le format saisi ne sert pas : les lignes reçues sont encore dans l'ancien format. Le saisir ici ne change pas le journal du serveur web.")
+	}
 	switch sv {
 	case "traefik":
 		a.Repli = q.T("Sans journal lisible : page de métriques de Traefik (--metrics.prometheus=true, --metrics.prometheus.addRoutersLabels=true), à déclarer plus bas.")
@@ -166,7 +193,7 @@ func (c *Console) completerSourcesTW(ctx context.Context, q *req, reg traficweb.
 func (c *Console) postFormatTW(q *req) {
 	m, err := c.machineTWDuFormulaire(q)
 	src := q.r.PostFormValue("source")
-	format := strings.TrimSpace(q.r.PostFormValue("format"))
+	format := webtrafic.ExtraireModele(q.r.PostFormValue("format"))
 	if err == nil {
 		err = config.ValiderSourceWeb(src)
 	}

@@ -115,8 +115,17 @@ func (c *captureDirect) ajouter(r *Requete, serveur string, o *Options, maintena
 	if r.Envoye > 0 {
 		s.Envoye += r.Envoye
 	}
-	if r.Duree >= 0 {
-		s.Seaux[sort.SearchFloat64s(seaux[:], r.Duree)]++
+	if tempsReponse(r) {
+		i := sort.SearchFloat64s(seaux[:], r.Duree)
+		s.Seaux[min(i, nbCourtes)]++
+		if i >= nbCourtes {
+			if s.Longs == nil {
+				s.Longs = make([]int, protocole.DirectWebNbLongs)
+			}
+			if i < nbBornes {
+				s.Longs[i-nbCourtes]++
+			}
+		}
 	}
 	e4xx := 0
 	if cl == 2 {
@@ -213,6 +222,12 @@ func (c *captureDirect) relever(o *Options) *protocole.DirectWeb {
 			}
 			for i, n := range s.Seaux {
 				reste.Seaux[i] += n
+			}
+			if s.Longs != nil && reste.Longs == nil {
+				reste.Longs = make([]int, protocole.DirectWebNbLongs)
+			}
+			for i, n := range s.Longs {
+				reste.Longs[i] += n
 			}
 			reste.Envoye += s.Envoye
 		}

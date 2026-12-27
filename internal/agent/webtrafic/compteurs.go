@@ -17,7 +17,7 @@ import (
 //   - mirador_web_requetes_total{site, serveur, classe} : 2xx…5xx, autre, tcp ;
 //   - mirador_web_octets_total{site, serveur, sens} : envoye, recu ;
 //   - mirador_web_duree_secondes_bucket{site, serveur, le}, _sum, _count :
-//     9 seaux fixes (médiane, p95, p99 calculés par le serveur).
+//     12 seaux fixes (médiane, p95, p99 calculés par le serveur).
 // Une ligne n'est jamais envoyée telle quelle.
 
 // Bornes (protection mémoire et nombre de séries).
@@ -39,7 +39,27 @@ const SiteSansNom = "-"
 // (mesure du 13/12 : les seaux font l'essentiel des séries d'un site ;
 // 5 s et 10 s retirés, au-delà de 2,5 s tout est « lent », seuil proposé
 // 800 ms). Les mêmes pour le direct : protocole.DirectWebBornes.
-var seaux = protocole.DirectWebBornes
+//
+// 5, 10 et 30 s remis le 27/12 (SPEC § 445) : tout ce qui dépassait 2,5 s
+// s'affichait « 2,5 s », impossible de voir la vraie lenteur.
+var seaux = func() (out [nbBornes]float64) {
+	n := copy(out[:], protocole.DirectWebBornes[:])
+	copy(out[n:], protocole.DirectWebBornesLongues[:])
+	return out
+}()
+
+const (
+	nbCourtes = protocole.DirectWebNbSeaux - 1 // bornes jusqu'à 2,5 s
+	nbBornes  = nbCourtes + protocole.DirectWebNbLongs
+)
+
+// tempsReponse : la durée est-elle un temps de réponse ? Pas pour un
+// WebSocket (code 101, ou CONNECT en HTTP/2) : c'est alors la durée de toute
+// la connexion, des minutes ou des heures (SPEC § 445). La requête, elle,
+// reste comptée.
+func tempsReponse(r *Requete) bool {
+	return r.Duree >= 0 && r.Code != 101 && r.Methode != "CONNECT"
+}
 
 // textesSeaux : étiquettes « le » (format Prometheus), dernier = +Inf.
 var textesSeaux = func() []string {
@@ -73,7 +93,7 @@ func classeDe(r *Requete) int {
 type statSite struct {
 	requetes       [len(classes)]uint64
 	envoye, recu   uint64
-	duree          [len(seaux) + 1]uint64 // non cumulés (cumulés à l'envoi)
+	duree          [nbBornes + 1]uint64 // non cumulés (cumulés à l'envoi)
 	sommeDuree     float64
 	nbDuree        uint64
 	derniere       time.Time
@@ -120,7 +140,7 @@ func (c *Compteurs) Ajouter(r *Requete, serveur string) string {
 	if r.Recu > 0 {
 		s.recu += uint64(r.Recu)
 	}
-	if r.Duree >= 0 {
+	if tempsReponse(r) {
 		i := sort.SearchFloat64s(seaux[:], r.Duree)
 		s.duree[i]++
 		s.sommeDuree += r.Duree

@@ -5099,6 +5099,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : attaque de la page de connexion : 620 Mo au plus avant, 221 Mo après (programme d'attaque compris) ; Trafic web 23 ms sur 1 h,
   1,2 s sur 7 jours à la première ouverture ; onduleur : 12 séries, rien sur disque.
 
+## Trafic web : temps de réponse, mailcow ; numéro de VLAN ; alertes de l'installation (SPEC § 445 à 448) **[À valider]**
+
+- **Temps de réponse** : « > 2,5 s » au lieu d'un faux 2500 ms, mesure jusqu'à 30 s, WebSocket écartés, pointillé quand il n'y a aucune requête.
+- **mailcow** : commandes à copier pour avoir la durée et le site ; la page dit que mirador ne change pas nginx.
+- **VLAN** : numéro à saisir sur la page du sous-réseau quand Leazone ne le connaît pas ; repris par le schéma.
+- **Installation relancée** : plus d'alerte « Tâche ou service modifié » pour les services de mirador, s'ils sont identiques à l'original.
+- **Vérifié** : tous les tests ; 4 pages dans les 8 apparences, jour et nuit, 4 largeurs, sans débordement ; modèles de mailcow avec un vrai nginx
+  (pas un mailcow complet).
+- **Mesures** (agent) : une ligne de journal 1,2 µs et le direct 2,1 µs, comme avant ; page de métriques Traefik 1,2 → 1,4 ms par lecture ;
+  3 séries de plus par site ; page Trafic web, 1re ouverture : 17 → 18 ms sur 1 h, 0,85 → 1,1 s sur 7 jours.
+- **À mettre à jour** : le serveur, puis les agents.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

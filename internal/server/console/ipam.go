@@ -76,7 +76,9 @@ type ligneReseauIpam struct {
 	Inconnues, Conflits      int
 	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
 	VLAN int
-	DHCP string // « 192.168.10.100 à 192.168.10.199 »
+	// VLANTrouve, VLANSaisi : sources, et à la main (SPEC § 447).
+	VLANTrouve, VLANSaisi int
+	DHCP                  string // « 192.168.10.100 à 192.168.10.199 »
 	// Place : remplissage de cette plage (SPEC § 409) ; Total 0 : pas su.
 	Place placeDHCP
 	// Manuel : créé à la main (SPEC § 165), supprimable.
@@ -389,7 +391,7 @@ func (c *Console) sourcesIpam(q *req, reg ipam.Reglages, e ipam.Etat) []sourceIp
 func ligneReseau(lg i18n.Langue, r ipam.Reseau) ligneReseauIpam {
 	l := ligneReseauIpam{Prefixe: r.Prefixe.String(), Lien: "/ipam/subnet?p=" + url.QueryEscape(r.Prefixe.String()),
 		Nom: r.Nom, Site: r.Site, IPv6: r.Taille < 0, Pct: r.Pct, Libres: strings.Replace(r.PremieresLibres, " à ", i18n.T(lg, " à "), 1),
-		Inconnues: r.Inconnues, Conflits: r.Conflits, VLAN: r.VLAN, Manuel: r.Manuel,
+		Inconnues: r.Inconnues, Conflits: r.Conflits, VLAN: r.VLAN, VLANTrouve: r.VLANTrouve, VLANSaisi: r.VLANSaisi, Manuel: r.Manuel,
 		Genre: r.GenreEffectif(), GenreTexte: texteGenre(lg, r.GenreEffectif()), GenreAuto: texteGenre(lg, r.GenreAuto),
 		Choisi: r.Genre != "", Globale: !ipam.Privee(r.Prefixe.Addr())}
 	if r.DHCPDebut != "" {
@@ -879,6 +881,10 @@ func (c *Console) postIpamReseau(q *req) {
 		c.retour(q, "/ipam", nil, "sous-réseau supprimé")
 		return
 	}
+	if f.texte("action") == "vlan" {
+		c.postIpamVLAN(q, f)
+		return
+	}
 	if f.texte("action") == "genre" {
 		c.postIpamGenre(q, f)
 		return
@@ -966,6 +972,55 @@ func (c *Console) postIpamGenre(q *req, f champs) {
 		return
 	}
 	c.retour(q, retour, nil, "type enregistré")
+}
+
+// postIpamVLAN : numéro de VLAN d'un sous-réseau saisi à la main (SPEC
+// § 447) ; vide : celui des sources. Audité.
+func (c *Console) postIpamVLAN(q *req, f champs) {
+	ctx := q.r.Context()
+	p, err := netip.ParsePrefix(f.texte("prefixe"))
+	if err != nil || p != p.Masked() {
+		c.retour(q, "/ipam", errors.New("sous-réseau attendu"), "")
+		return
+	}
+	retour := "/ipam/subnet?p=" + url.QueryEscape(p.String())
+	vlan, err := ipam.LireVLAN(f.texte("vlan"))
+	if err != nil {
+		c.retour(q, retour, err, "")
+		return
+	}
+	var connu, avant int
+	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_reseaux WHERE prefixe = ?`, p.String()).Scan(&connu)
+	if connu == 0 && vlan != 0 {
+		c.retour(q, "/ipam", errors.New("sous-réseau inconnu de l'IPAM"), "")
+		return
+	}
+	_ = c.db.QueryRowContext(ctx, `SELECT vlan FROM ipam_vlans WHERE prefixe = ?`, p.String()).Scan(&avant)
+	if avant == vlan {
+		c.retour(q, retour, nil, "VLAN inchangé")
+		return
+	}
+	texte := func(v int) string {
+		if v == 0 {
+			return ""
+		}
+		return strconv.Itoa(v)
+	}
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err == nil {
+		err = errors.Join(ipam.EcrireVLAN(ctx, tx, p, vlan, q.qui(), q.t),
+			Auditer(ctx, tx, q.qui(), "ipam_reseau_vlan", p.String(), texte(avant), texte(vlan), q.ip.String(), q.t))
+		if err == nil {
+			err = tx.Commit()
+		} else {
+			_ = tx.Rollback()
+		}
+	}
+	if err != nil {
+		c.retour(q, retour, err, "")
+		return
+	}
+	c.retour(q, retour, nil, "VLAN enregistré")
 }
 
 // --- Réglages ---------------------------------------------------------------------------

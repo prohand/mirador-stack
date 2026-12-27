@@ -64,7 +64,7 @@ func TestRepliTraefik(t *testing.T) {
 	}
 	// Nos seaux : 0,01 → 500×0,1 = 50 ; 0,1 → 500 ; 0,25 → 500+80×0,75 = 560 ;
 	// 1 → 580+20×(0,7/0,9) ; 2,5 → 600 ; +Inf → 600.
-	if c.cumul[0] != 50 || c.cumul[3] != 500 || c.cumul[4] != 560 || c.cumul[7] != 600 || c.cumul[8] != 600 {
+	if c.cumul[0] != 50 || c.cumul[3] != 500 || c.cumul[4] != 560 || c.cumul[7] != 600 || c.cumul[8] != 600 || c.bornes != 9 {
 		t.Fatalf("seaux : %v", c.cumul)
 	}
 	for i := 1; i < len(c.cumul); i++ {

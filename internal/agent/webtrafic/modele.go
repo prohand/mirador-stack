@@ -66,11 +66,56 @@ type Modele struct {
 	avecCode bool // le code de réponse est lu (obligatoire)
 }
 
+// ExtraireModele : la ligne de configuration entière est acceptée
+// (« log_format nom '…' '…'; access_log …; » de nginx, « LogFormat "…" nom »
+// d'Apache) : seul le format entre guillemets est gardé. Autre texte :
+// inchangé (SPEC § 446).
+func ExtraireModele(s string) string {
+	s = strings.TrimSpace(s)
+	mot, reste, _ := strings.Cut(s, " ")
+	nginx := mot == "log_format"
+	if !nginx && !strings.EqualFold(mot, "LogFormat") {
+		return s
+	}
+	var out strings.Builder
+	trouve := false
+	for i := 0; i < len(reste); i++ {
+		c := reste[i]
+		if nginx && c == ';' {
+			break
+		}
+		if c != '\'' && c != '"' {
+			continue
+		}
+		// Texte jusqu'au même guillemet ; « \" » en fait partie.
+		j := i + 1
+		for j < len(reste) && reste[j] != c {
+			if reste[j] == '\\' && j+1 < len(reste) {
+				j++
+			}
+			j++
+		}
+		if j >= len(reste) {
+			return s // guillemet jamais fermé : refusé ou lu tel quel
+		}
+		out.WriteString(reste[i+1 : j])
+		trouve = true
+		if !nginx {
+			break // Apache : un seul texte, puis son nom
+		}
+		i = j
+	}
+	if !trouve {
+		return s
+	}
+	return out.String()
+}
+
 // CompilerModele : modèle nginx ou Apache → suite de morceaux. Refusé : vide,
 // trop long, sur plusieurs lignes, sans le code de réponse, deux champs
 // sans texte fixe entre eux (on ne saurait pas où couper).
 func CompilerModele(s string) (*Modele, error) {
-	s = strings.TrimSpace(s)
+	s = ExtraireModele(s)
 	switch {
 	case s == "":
 		return nil, errors.New("modèle vide")

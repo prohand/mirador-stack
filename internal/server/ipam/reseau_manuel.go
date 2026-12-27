@@ -53,10 +53,8 @@ func LireNouveauReseau(prefixe, nom, vlan, site string) (NouveauReseau, error) {
 	if n.Nom, err = NettoyerNote(nom); err != nil {
 		return n, err
 	}
-	if v := strings.TrimSpace(vlan); v != "" {
-		if _, err := fmt.Sscan(v, &n.VLAN); err != nil || n.VLAN < 1 || n.VLAN > 4094 || fmt.Sprint(n.VLAN) != v {
-			return n, errors.New("VLAN : nombre de 1 à 4094")
-		}
+	if n.VLAN, err = LireVLAN(vlan); err != nil {
+		return n, err
 	}
 	n.Site = strings.TrimSpace(site)
 	if len(n.Site) > 64 || strings.ContainsFunc(n.Site, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
@@ -108,6 +106,9 @@ func SupprimerReseau(ctx context.Context, tx *sql.Tx, p netip.Prefix) error {
 	}
 	// Type choisi à la main : retiré aussi (revue du 16/12, SPEC § 230.2 ;
 	// sinon un sous-réseau recréé plus tard en héritait).
+	if _, err = tx.ExecContext(ctx, `DELETE FROM ipam_vlans WHERE prefixe = ?`, p.String()); err != nil {
+		return err
+	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM ipam_genres WHERE prefixe = ?`, p.String())
 	return err
 }

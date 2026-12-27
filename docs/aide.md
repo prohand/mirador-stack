@@ -707,6 +707,11 @@ aucun exporteur (même règle que les sondes).
   - Clic sur un appareil : son débit et la courbe de la dernière heure.
 
 <a id="schema-export"></a>
+### Numéro de VLAN absent
+
+Le numéro vient de Leazone. S'il manque : IPAM › le sous-réseau › « Numéro de VLAN » (administrateur). Le numéro saisi passe devant
+Leazone ; vide : retour à l'automatique.
+
 ## Schéma réseau : zoom, plein écran, exports
 
 - **Zoom** : boutons − et + au-dessus du dessin, ou Ctrl + molette ;
@@ -1164,6 +1169,8 @@ standard.
   (2xx, 5xx…) pour le masquer et voir les autres en grand. Un zoom sur 24 h ou 7 jours montre plus de points. Le lien de la page garde
   le zoom. Plein écran, PNG et CSV en haut à droite.
 - **15 min et 1 h** : chiffres, courbes et sites rechargés chaque minute.
+- **Temps de réponse** : « > 30 s » = plus long que la plus grande tranche mesurée (« > 2,5 s » tant que l'agent n'est pas à jour).
+  Pointillé : aucune requête à ce moment. Trou : rien n'a été relevé. La durée des WebSocket n'est pas comptée.
 
 ### Voir chaque requête en direct
 
@@ -1254,10 +1261,32 @@ manque et les lignes à copier. Réglages conseillés, reconnus d'office :
 - **HAProxy** (dans le `frontend`) : `option httplog` et
   `http-request capture req.hdr(Host) len 64` (nom du site).
 
+### nginx de mailcow
+
+Son journal est réglé dans chaque site : ajouter un fichier `site.*.custom` compterait chaque requête deux fois. Il faut changer ses deux
+modèles, sur la machine de mailcow :
+
+```bash
+cd /opt/mailcow-dockerized/data/conf/nginx/templates
+grep -q 'log_format mirador' nginx.conf.j2 || sed -i '/^http {/r /dev/stdin' nginx.conf.j2 <<'FIN'
+    log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';
+FIN
+sed -i 's|^access_log /var/log/nginx/access.log;|access_log /var/log/nginx/access.log mirador;|' sites-default.conf.j2
+cd /opt/mailcow-dockerized && docker compose restart nginx-mailcow
+docker compose exec nginx-mailcow nginx -t
+```
+
+- Revenir en arrière : `git checkout data/conf/nginx/templates` (efface aussi vos autres changements dans ce dossier), puis redémarrer
+  `nginx-mailcow`.
+- Une mise à jour de mailcow peut remettre ses modèles : refaire alors ces commandes.
+- Vider ensuite le format personnalisé dans mirador : ce format est reconnu d'office.
+
 ### Format personnalisé
 
+Ce champ dit à mirador comment lire le journal : il ne change pas la configuration du serveur web.
+
 Un journal nginx ou Apache à un format maison : coller sa ligne
-`log_format` (la partie entre guillemets) ou `LogFormat` dans
+`log_format` ou `LogFormat` (entière, ou la partie entre guillemets) dans
 « Ou saisir son format », dans la carte « À corriger » de la source
 (page Sources, administrateurs). Le format est
 vérifié tout de suite, puis envoyé à l'agent, qui l'essaie avant les

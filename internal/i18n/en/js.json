@@ -5,6 +5,7 @@
   " · rouge : limite": " · red: limit",
   " · rouge : seuil": " · red: threshold",
   " · rouge : seuil du modèle": " · red: template threshold",
+  " · pointillé : aucune requête": " · dotted: no request",
   " · zone grise : habituel à cette heure-ci": " · grey area: usual for this time of day",
   "%d % du total suivi · %s": "%d% of tracked total · %s",
   "%d changements non enregistrés": "%d unsaved changes",

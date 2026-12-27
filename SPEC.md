@@ -24535,3 +24535,70 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Menaces** : des noms de sites inventés ne prennent pas la place des vrais ; l'agent ne va toujours pas ouvrir l'adresse lui-même.
 - **À mettre à jour** : l'agent de la machine qui a le proxy.
 - **Tests** : `TestPageDeConnexionPasUnFichier`, `TestAttaquesNotees`.
+
+## 445. Trafic web : temps de réponse bloqué à 2,5 s, et trous dans la courbe (retour du 27/12) **[À valider]**
+
+- **Retour** : le p95 reste collé à 2,5 s, et la courbe a des trous.
+- **Causes** :
+  - l'agent range les durées par tranches et la dernière était « plus de 2,5 s » : 3 s ou 10 min donnaient le même point ;
+  - un WebSocket (code 101) était compté comme une réponse, avec la durée de toute la connexion ;
+  - un trou : deux minutes sans aucune requête, donc sans temps de réponse. Rien ne le distinguait d'un agent arrêté.
+- **Fait** :
+  - agent : la durée d'un code 101 (et de CONNECT, le WebSocket en HTTP/2) n'est plus comptée ; la requête, si. Page de métriques de
+    Traefik : ses connexions « websocket » et « sse » sont écartées aussi ;
+  - trois tranches de plus : 5, 10 et 30 s ;
+  - « > 2,5 s » ou « > 30 s » quand la vraie valeur est au-delà (chiffres, tableau, courbe, direct) ;
+  - courbe : pointillé et « aucune requête » quand rien n'est arrivé ; un trou reste un trou quand rien n'a été relevé.
+- **Choix** : agents pas tous à jour : on s'arrête à « > 2,5 s », sans inventer « > 30 s ». Dans le direct, les tranches longues sont à
+  part : un ancien agent ou un ancien serveur continue de marcher.
+- **Limites** : un flux en direct ou une attente longue en code 200 reste compté, rien ne le distingue d'une page lente ; HAProxy en TCP
+  donne toujours la durée de la connexion ; un site très peu visité garde une courbe nerveuse (une requête sur quatre suffit).
+- **Coût** : 3 séries de plus par site (17 → 20, estimé à 10 Kio par jour et par site) ; tableau : p95 jusqu'à environ 165 sites au lieu de
+  220 (au-delà « — », comme avant). Aucune lecture de plus. Page mesurée (50 sites) avant → après, 1re ouverture : 1 h, 17 → 18 ms ;
+  24 h, 189 → 256 ms ; 7 jours, 0,85 → 1,1 s ; ensuite 3 à 5 ms.
+- **Menaces** : aucune donnée nouvelle ; tranches reçues des agents bornées et vérifiées.
+- **À mettre à jour** : le serveur, puis les agents.
+- **Tests** : `durees_longues_test.go`, `trafic_durees_2712_test.go`, `trafic_web_direct_test.go` ; essai dans un vrai navigateur.
+
+## 446. Trafic web : format collé dans mirador, et nginx de mailcow (retour du 27/12) **[À valider]**
+
+- **Retour** : la ligne conseillée a été collée dans « Format personnalisé », et la page demande toujours de corriger.
+- **Cause** : ce champ dit à mirador comment lire le journal, il ne change pas nginx. La page ne le disait pas.
+- **Fait** :
+  - la page dit où vont ces lignes, et prévient quand le format saisi ne sert pas ;
+  - la ligne entière (`log_format …`, `LogFormat …`) est acceptée : seul le format est gardé, aussi pour une valeur déjà enregistrée ;
+  - mailcow : ses propres commandes à copier.
+- **Pourquoi des commandes à part** : le nginx de mailcow règle son journal dans chaque site. Un fichier `site.*.custom` de plus compte
+  chaque requête deux fois (essayé). Il faut changer ses deux modèles.
+- **Limites** : essayé avec les modèles de mailcow du 27/12 et nginx 1.24, pas sur un vrai mailcow ; une mise à jour de mailcow peut
+  remettre ses modèles : refaire alors les commandes.
+- **Coût** : aucun.
+- **Menaces** : texte à copier seulement, mirador ne lance rien ; format borné à 1 000 caractères et échappé, comme avant.
+- **Tests** : `TestExtraireModele`, `TestFormatColleMailcow`.
+
+## 447. IPAM et schéma : numéro de VLAN saisi à la main (retour du 27/12) **[À valider]**
+
+- **Retour** : sur le schéma, 192.168.35.0/24 n'a pas son numéro de VLAN.
+- **Cause probable** : le numéro vient de Leazone (§ 166). Si ses serveurs sont branchés dans ce réseau sans étiquette VLAN, il ne le
+  connaît pas. Et l'IPAM n'acceptait un numéro qu'à la création d'un sous-réseau.
+- **Fait** : page du sous-réseau, champ « Numéro de VLAN » (administrateur, écrit au journal d'audit). Il passe devant Leazone ; vide :
+  retour à l'automatique. Repris par l'IPAM, le schéma, ses couleurs et ses exports.
+- **Choix** : pas deviné d'après l'adresse (« .35. » = VLAN 35) : vrai ici, faux ailleurs.
+- **Coût** : une table de quelques lignes, lue avec les sous-réseaux.
+- **Menaces** : nombre de 1 à 4094 seulement, sous-réseau déjà connu, jeton CSRF.
+- **Tests** : `TestVLANSaisi`.
+
+## 448. Relancer l'installation de l'agent ne donne plus d'alerte (retour du 27/12) **[À valider]**
+
+- **Retour** : « Tâche ou service modifié : mirador-agent-root.service » sur toutes les machines en même temps.
+- **Cause** : seul le script d'installation écrit ce fichier, et son contenu a changé au § 427. Le relancer partout donnait une alerte par
+  machine (§ 366).
+- **Fait** : le serveur a déjà ces scripts, donc le contenu exact des services de l'agent et du collecteur. Empreinte identique : pas
+  d'alerte, une ligne « Service de mirador mis à jour » dans les changements de la machine.
+- **Choix** : ces fichiers ne sont pas ignorés d'après leur nom, un intrus s'en servirait. Un caractère changé, un complément
+  (`….service.d/`) ou un fichier supprimé donnent toujours l'alerte.
+- **Limites** : version officielle = celle du serveur en marche. Un script plus ancien ou plus récent donne encore l'alerte : mettre le
+  serveur à jour d'abord. Les alertes déjà ouvertes se ferment seules 24 h après le changement.
+- **Coût** : une vingtaine d'empreintes calculées une fois ; rien de plus par tour.
+- **Menaces** : un agent volé pouvait déjà mentir sur sa propre machine (§ 366) ; rien de nouveau.
+- **Tests** : `TestUnitesCommeBash` (même texte que bash), `TestUnitesMirador`.

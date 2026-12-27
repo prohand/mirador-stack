@@ -44,9 +44,11 @@
     if (m >= 0.1 || m === 0) { return nombre(m, m >= 10 || m === 0 ? 0 : 1) + " Mbit/s"; }
     return nombre(m * 1000, m * 1000 >= 10 ? 0 : 1) + " kbit/s";
   }
-  function ms(s) {
+  // plus : la vraie valeur est au-delà (« > 2,5 s », SPEC § 445).
+  function ms(s, plus) {
     if (s < 0) { return "—"; }
-    if (s >= 1) { return nombre(s, 2) + " s"; }
+    if (plus) { return "> " + nombre(s, s % 1 ? 1 : 0) + " s"; }
+    if (s >= 1) { return nombre(s, 1) + " s"; }
     return Math.round(s * 1000) + " ms";
   }
   function nomSite(s) {
@@ -95,13 +97,13 @@
 
   // --- Chiffres du haut et sites : 10 dernières secondes. ---
   function chiffres() {
-    var der = serie.slice(-10), n = 0, c4 = 0, c5 = 0, http = 0, env = 0, pointe = 0, p95 = -1, p50 = -1;
+    var der = serie.slice(-10), n = 0, c4 = 0, c5 = 0, http = 0, env = 0, pointe = 0, p95 = -1, p50 = -1, x95 = false, x50 = false;
     der.forEach(function (p) {
       n += p.n; env += p.env; c4 += p.c[2]; c5 += p.c[3];
       http += p.c[0] + p.c[1] + p.c[2] + p.c[3] + p.c[4];
     });
     serie.forEach(function (p) { pointe = Math.max(pointe, p.n); });
-    for (var i = serie.length - 1; i >= 0 && p95 < 0; i--) { if (serie[i].p95 >= 0) { p95 = serie[i].p95; p50 = serie[i].p50; } }
+    for (var i = serie.length - 1; i >= 0 && p95 < 0; i--) { if (serie[i].p95 >= 0) { p95 = serie[i].p95; p50 = serie[i].p50; x95 = serie[i].x95; x50 = serie[i].x50; } }
     var s = der.length || 1;
     kpi("req", nombre(n / s, n / s >= 10 ? 0 : 1));
     kpi("req-bas", serie.length ? mettre(T("pointe sur 60 s : %s req/s"), nombre(pointe, 0)) : "");
@@ -109,29 +111,29 @@
     kpi("e4", http ? mettre(T("erreurs client (4xx) : %s %"), nombre(100 * c4 / http, 1)) : "");
     var k5 = bloc.querySelector('[data-twd-kpi="e5"]');
     if (k5) { k5.classList.toggle("tw-rouge", http > 0 && c5 / http > 0.05); }
-    kpi("p95", ms(p95));
-    kpi("p50", p50 >= 0 ? mettre(T("médiane %s"), ms(p50)) : T("durée absente des journaux"));
+    kpi("p95", ms(p95, x95));
+    kpi("p50", p50 >= 0 ? mettre(T("médiane %s"), ms(p50, x50)) : T("durée absente des journaux"));
     kpi("env", debit(env / s));
     sites(der, s);
   }
-  // p95 d'après les seaux de durée (mêmes bornes que protocole.DirectWebBornes,
-  // le dernier va au-delà) : interpolation dans le seau, comme
-  // histogram_quantile ; au-delà de 2,5 s : 2,5 s. -1 : aucune durée.
-  var BORNES = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5];
+  // p95 d'après les seaux de durée (seauxFluxTW, côté serveur : 11 bornes,
+  // puis au-delà de 30 s, puis au-delà de 2,5 s sans détail : ancien agent) :
+  // interpolation dans le seau, comme histogram_quantile. Rend [secondes,
+  // vrai si la valeur est au-delà] ; -1 : aucune durée.
+  var BORNES = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30], COURTES = 8;
   function p95Seaux(sx) {
     var n = 0, i;
     for (i = 0; i < sx.length; i++) { n += sx[i]; }
-    if (!n) { return -1; }
-    var rang = 0.95 * n, cumul = 0;
-    for (i = 0; i < sx.length; i++) {
+    if (!n) { return [-1, false]; }
+    var rang = 0.95 * n, cumul = 0, nb = sx[BORNES.length + 1] ? COURTES : BORNES.length;
+    for (i = 0; i < nb; i++) {
       if (cumul + sx[i] >= rang) {
-        if (i >= BORNES.length) { return BORNES[BORNES.length - 1]; }
         var bas = i ? BORNES[i - 1] : 0;
-        return bas + (BORNES[i] - bas) * (rang - cumul) / sx[i];
+        return [bas + (BORNES[i] - bas) * (rang - cumul) / sx[i], false];
       }
       cumul += sx[i];
     }
-    return BORNES[BORNES.length - 1];
+    return [BORNES[nb - 1], true];
   }
   function sites(der, s) {
     if (!corpsSites) { return; }
@@ -139,7 +141,7 @@
     der.forEach(function (p) {
       (p.sites || []).forEach(function (x) {
         var k = x.site + "\u0000" + x.serveur + "\u0000" + x.machine;
-        if (!parCle[k]) { parCle[k] = { site: x.site, serveur: x.serveur, machine: x.machine, n: 0, e5: 0, sx: [0, 0, 0, 0, 0, 0, 0, 0, 0] }; l.push(parCle[k]); }
+        if (!parCle[k]) { parCle[k] = { site: x.site, serveur: x.serveur, machine: x.machine, n: 0, e5: 0, sx: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }; l.push(parCle[k]); }
         parCle[k].n += x.n; parCle[k].e5 += x.e5;
         (x.sx || []).forEach(function (v, i) { parCle[k].sx[i] += v; });
       });
@@ -161,7 +163,7 @@
       cellule(tr, nombre(x.n / s, x.n / s >= 10 ? 0 : 1), "n");
       cellule(tr, x.n && x.e5 ? nombre(100 * x.e5 / x.n, 0) + " %" : "—", "n" + (x.n && x.e5 / x.n > 0.05 ? " tw-rouge" : ""));
       var p = p95Seaux(x.sx);
-      cellule(tr, ms(p), "n" + (p >= 0.8 ? " tw-att" : ""));
+      cellule(tr, ms(p[0], p[1]), "n" + (p[0] >= 0.8 ? " tw-att" : ""));
       corpsSites.appendChild(tr);
     });
   }
@@ -284,7 +286,7 @@
 
   // --- Flux. ---
   function ajouter(p) {
-    serie.push({ t: p.t, n: p.n || 0, c: p.c || [0, 0, 0, 0, 0, 0], p50: p.p50, p95: p.p95, env: p.env || 0, sites: p.sites, pays: p.pays });
+    serie.push({ t: p.t, n: p.n || 0, c: p.c || [0, 0, 0, 0, 0, 0], p50: p.p50, p95: p.p95, x50: !!p.p50x, x95: !!p.p95x, env: p.env || 0, sites: p.sites, pays: p.pays });
     while (serie.length > N) { serie.shift(); }
   }
   function texteEtat() {

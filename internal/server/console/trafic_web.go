@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -371,11 +372,11 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 			global[le] += e.Valeur
 		}
 	}
-	if g95 := quantileSeaux(0.95, global); !math.IsNaN(g95) {
-		k.Valeur, k.Unite = msTW(g95)
+	if g95, plus := quantilePlusTW(0.95, global); !math.IsNaN(g95) {
+		k.Valeur, k.Unite = plusTW(g95, plus)
 		k.Bas = ""
-		if g50 := quantileSeaux(0.5, global); !math.IsNaN(g50) {
-			a, b := msTW(g50)
+		if g50, plus := quantilePlusTW(0.5, global); !math.IsNaN(g50) {
+			a, b := plusTW(g50, plus)
 			k.Bas = q.Tf("médiane %s %s", a, b)
 		}
 	}
@@ -416,7 +417,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		if math.IsNaN(l.p95) {
 			l.P95, l.SansDurees = "—", true
 		} else {
-			a, b := msTW(l.p95)
+			a, b := plusTW(l.p95, l.p95Plus)
 			l.P95, l.Lent = a+" "+b, l.p95 > lentTW
 		}
 		l.Serveur = nomServeurTW(l.Serveur)
@@ -585,8 +586,19 @@ func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeT
 // → nombre), avec interpolation linéaire dans le seau, comme
 // histogram_quantile de Prometheus. NaN : aucune requête mesurée.
 func quantileSeaux(q float64, seaux map[float64]float64) float64 {
+	v, _ := quantilePlusTW(q, seaux)
+	return v
+}
+
+// borneCourteTW : dernière borne que tous les agents comptent (2,5 s) ; les
+// suivantes (5, 10, 30 s) datent du § 445.
+var borneCourteTW = protocole.DirectWebBornes[len(protocole.DirectWebBornes)-1]
+
+// quantilePlusTW : comme quantileSeaux ; plus à vrai : le quantile est
+// au-delà de la plus grande borne connue, à écrire « > 2,5 s » (SPEC § 445).
+func quantilePlusTW(q float64, seaux map[float64]float64) (v float64, plus bool) {
 	if len(seaux) < 2 {
-		return math.NaN()
+		return math.NaN(), false
 	}
 	bornes := make([]float64, 0, len(seaux))
 	for le := range seaux {
@@ -594,35 +606,48 @@ func quantileSeaux(q float64, seaux map[float64]float64) float64 {
 	}
 	slices.Sort(bornes)
 	if !math.IsInf(bornes[len(bornes)-1], 1) {
-		return math.NaN()
+		return math.NaN(), false
 	}
 	total := seaux[math.Inf(1)]
 	if total <= 0 {
-		return math.NaN()
+		return math.NaN(), false
 	}
 	rang := q * total
 	precedent, avant := 0.0, 0.0
 	for _, le := range bornes {
+		// Longues durées comptées par une partie des agents seulement (les
+		// autres pas encore à jour) : ce seau en contient alors moins que le
+		// précédent. On s'arrête à la dernière borne que tous comptent, sans
+		// inventer « > 30 s ». 2 % : arrondis d'increase.
+		if le > borneCourteTW && !math.IsInf(le, 1) && seaux[le] < avant*0.98 {
+			return precedent, true
+		}
 		n := max(seaux[le], avant) // compteurs lus à des instants voisins : jamais décroissants
 		if n >= rang {
 			if math.IsInf(le, 1) {
-				return precedent // au-delà du dernier seau : sa borne
+				return precedent, true // au-delà du dernier seau : sa borne
 			}
 			if n == avant {
-				return le
+				return le, false
 			}
-			return precedent + (le-precedent)*(rang-avant)/(n-avant)
+			return precedent + (le-precedent)*(rang-avant)/(n-avant), false
 		}
 		precedent, avant = le, n
 	}
-	return precedent
+	return precedent, true
+}
+
+// pointLatenceTW : médiane et p95 à un instant. calme : les durées sont bien
+// relevées, mais aucune requête n'est arrivée (SPEC § 445).
+type pointLatenceTW struct {
+	t     int64
+	v     [2]float64 // médiane, p95
+	plus  [2]bool    // au-delà de la plus grande borne
+	calme bool
 }
 
 // latenceTW : médiane et p95 à chaque point, d'après les seaux.
-func latenceTW(cs []alertes.Courbe) []alertes.Courbe {
-	if len(cs) == 0 {
-		return nil
-	}
+func latenceTW(cs []alertes.Courbe) []pointLatenceTW {
 	parT := map[int64]map[float64]float64{}
 	for _, cb := range cs {
 		le, err := strconv.ParseFloat(cb.Etiquettes.Get("le"), 64)
@@ -638,19 +663,15 @@ func latenceTW(cs []alertes.Courbe) []alertes.Courbe {
 			}
 		}
 	}
-	ts := make([]int64, 0, len(parT))
-	for t := range parT {
-		ts = append(ts, t)
-	}
-	slices.Sort(ts)
-	out := []alertes.Courbe{{Etiquettes: labels.FromStrings("q", "0.5")}, {Etiquettes: labels.FromStrings("q", "0.95")}}
-	for _, t := range ts {
+	out := make([]pointLatenceTW, 0, len(parT))
+	for _, t := range slices.Sorted(maps.Keys(parT)) {
+		p := pointLatenceTW{t: t}
 		for i, q := range []float64{0.5, 0.95} {
-			if v := quantileSeaux(q, parT[t]); !math.IsNaN(v) {
-				out[i].T = append(out[i].T, t)
-				out[i].V = append(out[i].V, v)
-			}
+			p.v[i], p.plus[i] = quantilePlusTW(q, parT[t])
 		}
+		total, connu := parT[t][math.Inf(1)]
+		p.calme = connu && total <= 0
+		out = append(out, p)
 	}
 	return out
 }
@@ -672,6 +693,7 @@ type siteTW struct {
 	parClasse map[string]float64
 	env, rec  float64
 	p95       float64
+	p95Plus   bool // au-delà de la plus grande borne (SPEC § 445)
 }
 
 // rangerSitesTW : une ligne par (machine, site, serveur), la plus chargée
@@ -722,7 +744,7 @@ func rangerSitesTW(sites, octets, seaux []alertes.Echantillon) []siteTW {
 	}
 	for k, sx := range parSeaux {
 		if s := par[k]; s != nil {
-			s.p95 = quantileSeaux(0.95, sx)
+			s.p95, s.p95Plus = quantilePlusTW(0.95, sx)
 		}
 	}
 	out := make([]siteTW, 0, len(par))
@@ -853,9 +875,21 @@ func pourcentTW(f float64) string {
 }
 
 // msTW : durée en secondes, montrée en ms (ou en s au-delà de 10 s).
+// plusTW : « 230 ms », ou « > 2,5 s » si la vraie valeur est au-delà.
+func plusTW(s float64, plus bool) (string, string) {
+	a, b := msTW(s)
+	if plus {
+		a = "> " + a
+	}
+	return a, b
+}
+
 func msTW(s float64) (string, string) {
 	if s >= 10 {
 		return strconv.FormatFloat(s, 'f', 0, 64), "s"
+	}
+	if s >= 1 { // « 2,5 s », comme la courbe (SPEC § 445)
+		return strings.Replace(strings.TrimSuffix(strconv.FormatFloat(s, 'f', 1, 64), ".0"), ".", ",", 1), "s"
 	}
 	ms := s * 1000
 	if ms < 10 {

@@ -50,8 +50,11 @@ type Reseau struct {
 	Site      string
 	Derniere  time.Time
 	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
-	VLAN               int
-	DHCPDebut, DHCPFin string
+	VLAN int
+	// VLANTrouve : celui des sources ; VLANSaisi : à la main, passe devant
+	// (SPEC § 447).
+	VLANTrouve, VLANSaisi int
+	DHCPDebut, DHCPFin    string
 	// Manuel : créé à la main (SPEC § 165) : jamais effacé par le ménage,
 	// supprimable par un administrateur.
 	Manuel bool
@@ -227,9 +230,9 @@ func (d *Donnees) Sites() []string {
 
 // lireReseaux : sous-réseaux en base, avec leur note.
 func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
-	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, r.manuel, COALESCE(n.note, ''), COALESCE(g.genre, '')
+	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, r.manuel, COALESCE(n.note, ''), COALESCE(g.genre, ''), COALESCE(v.vlan, 0)
 		FROM ipam_reseaux r LEFT JOIN ipam_notes n ON n.cle = 'r:' || r.prefixe
-		LEFT JOIN ipam_genres g ON g.prefixe = r.prefixe`)
+		LEFT JOIN ipam_genres g ON g.prefixe = r.prefixe LEFT JOIN ipam_vlans v ON v.prefixe = r.prefixe`)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +242,7 @@ func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
 		var r Reseau
 		var p string
 		var d int64
-		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Manuel, &r.Note, &r.Genre); err != nil {
+		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLANTrouve, &r.DHCPDebut, &r.DHCPFin, &r.Manuel, &r.Note, &r.Genre, &r.VLANSaisi); err != nil {
 			return nil, err
 		}
 		pr, err := netip.ParsePrefix(p)
@@ -247,6 +250,10 @@ func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
 			continue
 		}
 		r.Prefixe, r.Derniere = pr, time.Unix(d, 0)
+		r.VLAN = r.VLANTrouve
+		if r.VLANSaisi > 0 { // SPEC § 447
+			r.VLAN = r.VLANSaisi
+		}
 		r.Nom = r.NomTrouve
 		if r.Note != "" {
 			r.Nom = r.Note
