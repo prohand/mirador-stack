@@ -1281,13 +1281,14 @@ cd /opt/mailcow-dockerized/data/conf/nginx/templates
 grep -q 'log_format mirador' nginx.conf.j2 || sed -i '/^http {/r /dev/stdin' nginx.conf.j2 <<'FIN'
     log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';
 FIN
-sed -i 's|^access_log /var/log/nginx/access.log;|access_log /var/log/nginx/access.log mirador;|' sites-default.conf.j2
+sed -i -E 's#access_log +/var/log/nginx/access.log( +main)?;#access_log /var/log/nginx/access.log mirador;#' nginx.conf.j2 sites-default.conf.j2
 cd /opt/mailcow-dockerized && docker compose restart nginx-mailcow
 docker compose exec nginx-mailcow nginx -t
 ```
 
 - Revenir en arrière : `git checkout data/conf/nginx/templates` (efface aussi vos autres changements dans ce dossier), puis redémarrer
   `nginx-mailcow`.
+- Déjà fait avant le 28/12 : relancer ces commandes. Les serveurs internes de mailcow (ports 8081, 9081, 9082) restaient sans durée.
 - Une mise à jour de mailcow peut remettre ses modèles : refaire alors ces commandes.
 - Vider ensuite le format personnalisé dans mirador : ce format est reconnu d'office.
 

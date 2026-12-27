@@ -153,34 +153,34 @@ func courbesTW(q *req, p periodeTW, v url.Values, grille []int64, parCode []aler
 	return faire("requetes", jsonRequetesTW(q, grille, parCode)), faire("temps", jsonLatenceTW(q, grille, latence, parCode))
 }
 
-// sansDureesTW : « Durée connue pour 14 % des requêtes. Journaux sans
-// durée : web, proxy » ; vide si presque toutes ont leur durée (les
-// WebSocket n'en ont jamais) ou si aucune n'en a (la courbe le dit déjà).
-func sansDureesTW(q *req, lignes []siteTW, seaux []alertes.Echantillon) string {
+// partSansDuree : à partir de 5 % de requêtes sans durée, on le dit.
+const partSansDuree = 0.05
+
+// sansDureesTW : « Durée connue pour 14 % des requêtes. Journal sans durée
+// sur : mail » ; vide si presque toutes ont leur durée, ou si aucune n'en a
+// (la courbe le dit déjà). « autre » n'est pas compté : ce sont surtout des
+// WebSocket (code 101), qui n'ont jamais de durée. Site par site : le même
+// journal peut avoir deux formats (mailcow, SPEC § 461).
+func sansDureesTW(q *req, lignes []siteTW) string {
 	var toutes, avec float64
 	var machines []string // la plus chargée en premier, comme les lignes
 	for _, l := range lignes {
-		if l.TCP {
+		n := l.total - l.parClasse["autre"]
+		if l.TCP || n <= 0 {
 			continue // pas des requêtes HTTP
 		}
-		toutes += l.total
-		if l.total > 0 && math.IsNaN(l.p95) && !slices.Contains(machines, l.Machine) {
+		m := min(l.mesurees, n)
+		toutes += n
+		avec += m
+		if n-m > partSansDuree*n && !slices.Contains(machines, l.Machine) {
 			machines = append(machines, l.Machine)
 		}
 	}
-	for _, e := range seaux {
-		if e.Etiquettes.Get("le") == "+Inf" && !math.IsNaN(e.Valeur) {
-			avec += e.Valeur
-		}
-	}
-	if toutes <= 0 || avec <= 0 || avec >= 0.95*toutes {
+	if avec <= 0 || toutes-avec <= partSansDuree*toutes {
 		return ""
 	}
-	out := q.Tf("Durée connue pour %s %% des requêtes.", pourcentTW(avec/toutes))
-	if len(machines) > 0 {
-		out += " " + q.Tf("Journal sans durée sur : %s.", resumeNomsL(q.l, machines))
-	}
-	return out
+	return q.Tf("Durée connue pour %s %% des requêtes.", pourcentTW(avec/toutes)) +
+		" " + q.Tf("Journal sans durée sur : %s.", resumeNomsL(q.l, machines))
 }
 
 const pointsZoomTW = 120

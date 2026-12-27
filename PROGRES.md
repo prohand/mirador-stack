@@ -5177,6 +5177,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - « requêtes sans durée » au lieu de « aucune requête » ; part connue et machines concernées sous la courbe. « req/min » corrigé sur 24 h et 7 j.
 - **Mesures** : une lecture de plus au zoom sur cette courbe. **À mettre à jour** : le serveur seulement.
 
+## Lieu de la machine pris pour le site web (SPEC § 461) **[À valider]**
+
+- Trafic web : chaque site est compté à part, même si la machine a un lieu. Proxmox Backup : chaque groupe de sauvegardes aussi, même si la
+  machine a un groupe. mailcow : ses serveurs internes ont aussi la durée.
+- **Mesures** : agent inchangé ; une série par site, comme prévu au § 219. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -1079,6 +1079,17 @@ const exprTraficWebSilence = `(sum by (instance, site, serveur) (increase(mirado
 	` unless on (instance, site, serveur) sum by (instance, site, serveur) (increase(mirador_web_requetes_total[15m])) > 0.5)` +
 	` and on (instance, site, serveur) min_over_time((sum by (instance, site, serveur) ` +
 	`(increase(mirador_web_requetes_total{site!~"autres|-"}[15m])))[2h:15m] offset 23h) > 0.5` +
+	` and on (instance) max by (instance) (mirador_web_source_info)` +
+	// Avant le 28/12, le lieu de la machine prenait la place du nom du site
+	// (SPEC § 461) : ce faux site s'arrête à la mise à jour, sans alerte.
+	` unless on (instance, site) max by (instance, site) (mirador_web_source_info)`
+
+// exprTraficWebSilence460 : la même sans la dernière ligne, posée avant le
+// 28/12 (corrigée au démarrage si elle n'a pas été modifiée).
+const exprTraficWebSilence460 = `(sum by (instance, site, serveur) (increase(mirador_web_requetes_total{site!~"autres|-"}[15m] offset 1d)) > 15` +
+	` unless on (instance, site, serveur) sum by (instance, site, serveur) (increase(mirador_web_requetes_total[15m])) > 0.5)` +
+	` and on (instance, site, serveur) min_over_time((sum by (instance, site, serveur) ` +
+	`(increase(mirador_web_requetes_total{site!~"autres|-"}[15m])))[2h:15m] offset 23h) > 0.5` +
 	` and on (instance) max by (instance) (mirador_web_source_info)`
 
 const resumeTraficWebSilence = "Le site {{ $labels.site }} ({{ $labels.instance }}) ne reçoit plus de requêtes depuis 30 min"

@@ -64,13 +64,14 @@ var lignesAideTW = map[string][]string{
 // lignesMailcowTW : nginx de mailcow (SPEC § 446). Son journal est réglé
 // dans chaque site : un fichier de plus compterait chaque requête deux fois,
 // et le format doit être déclaré avant les sites. Il faut donc changer ses
-// deux modèles, relus à chaque démarrage du conteneur.
+// deux modèles, relus à chaque démarrage du conteneur. nginx.conf.j2 a aussi
+// ses propres journaux : serveurs internes 8081, 9081 et 9082 (SPEC § 461).
 var lignesMailcowTW = []string{
 	`cd /opt/mailcow-dockerized/data/conf/nginx/templates`,
 	`grep -q 'log_format mirador' nginx.conf.j2 || sed -i '/^http {/r /dev/stdin' nginx.conf.j2 <<'FIN'`,
 	`    ` + lignesAideTW["nginx"][0],
 	`FIN`,
-	`sed -i 's|^access_log /var/log/nginx/access.log;|access_log /var/log/nginx/access.log mirador;|' sites-default.conf.j2`,
+	`sed -i -E 's#access_log +/var/log/nginx/access.log( +main)?;#access_log /var/log/nginx/access.log mirador;#' nginx.conf.j2 sites-default.conf.j2`,
 	`cd /opt/mailcow-dockerized && docker compose restart nginx-mailcow`,
 	`docker compose exec nginx-mailcow nginx -t`,
 }

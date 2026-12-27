@@ -347,3 +347,21 @@ func TestCorrectionOomKiller(t *testing.T) {
 		t.Errorf("texte : %q", txt)
 	}
 }
+
+// SPEC § 461 : la règle posée avant le 28/12 est corrigée une fois.
+func TestCorrectionTraficWebSilence461(t *testing.T) {
+	ctx, db, t0 := context.Background(), baseTest(t), time.Now()
+	r := Regle{Nom: "TraficWebSilence", Groupe: "web", Intervalle: Duree(5 * time.Minute), Expr: exprTraficWebSilence460, Pour: Duree(15 * time.Minute),
+		Gravite: Avertissement, Active: true, Resume: resumeTraficWebSilence, Description: descrTraficWebSilence}
+	if _, err := Enregistrer(ctx, db, []Regle{r}, "test", t0); err != nil {
+		t.Fatal(err)
+	}
+	for _, attendu := range []int{1, 0} {
+		if n, err := CorrigerRegles(ctx, db, t0); err != nil || n != attendu {
+			t.Fatalf("corrigées : %d, attendu %d, %v", n, attendu, err)
+		}
+	}
+	if l, _ := ListerRegles(ctx, db); l[0].Expr != exprTraficWebSilence || l[0].Pour != Duree(15*time.Minute) {
+		t.Errorf("%+v", l[0])
+	}
+}

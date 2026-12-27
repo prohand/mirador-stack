@@ -24850,3 +24850,25 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   courbe elle-même était juste.
 - **Coût** : une lecture de plus, seulement quand on zoome sur cette courbe. **Menaces** : aucune donnée nouvelle.
 - **Tests** : `TestCourbeSansDuree`, `TestPhraseSansDuree`, `TestNombreLonguePeriode`. **À mettre à jour** : le serveur seulement.
+
+## 461. Le lieu de la machine remplaçait le nom du site web (retour du 27/12) **[À valider]**
+
+- **Retour** (captures) : 80 % des requêtes sans durée, alors qu'aucun journal n'est « sans durée » ; 7 781 lignes lues en une heure sur une
+  machine, mais 261 requêtes affichées ; sites nommés d'après des lieux.
+- **Cause** : à la réception, le serveur pose le lieu de la machine dans l'étiquette « site » et son groupe dans « groupe ». Il écrasait donc
+  le nom du site web. Tous les sites d'une machine devenaient une seule série : un point gardé, les autres perdus. Les requêtes venaient d'un
+  site, les durées d'un autre. Seulement si la machine a un lieu dans sa fiche.
+- **Même défaut, plus grave**, sur Proxmox Backup : si la machine PBS a un groupe, tous les groupes de sauvegardes (`vm/100`, `ct/105`…)
+  devenaient un seul. « Pas de sauvegarde depuis 36 h » pouvait donc rester muette. Et sur les processus : conteneur ou service remplacé.
+- **Fait** : ces étiquettes-là, sur ces mesures-là seulement, ne sont plus remplacées. Partout ailleurs, la fiche décide toujours (§ 319).
+- **Alerte « ne reçoit plus de requêtes »** : le faux site s'arrête à la mise à jour ; la règle l'ignore (corrigée au démarrage si elle n'a
+  pas été modifiée).
+- **Part sans durée** (§ 460) : comptée site par site, WebSocket à part ; la machine est nommée même si son journal a deux formats.
+- **mailcow** : trois serveurs internes (8081, 9081, 9082) écrivent dans le même journal, sans durée. Les commandes de l'aide les changent
+  aussi ; à relancer si elles l'ont déjà été.
+- **Historique** : les points perdus ne reviennent pas. Le faux site reste visible sur 24 h puis 7 jours.
+- **Coût** : une série par site au lieu d'une par machine, soit ce que prévoyait déjà le § 219 (50 sites par machine au plus) ; aucune mesure
+  de plus envoyée par l'agent. **Menaces** : silences, périmètres et exclusions lisent le lieu dans la fiche, pas dans l'étiquette ; une
+  machine ne choisit donc toujours pas son lieu.
+- **Tests** : `TestEtiquettesPropres`, `TestPhraseSansDuree`, `TestCorrectionTraficWebSilence461`, règles web avec un faux site.
+  **À mettre à jour** : le serveur seulement.

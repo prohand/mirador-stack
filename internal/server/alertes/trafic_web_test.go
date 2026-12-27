@@ -74,6 +74,9 @@ func TestReglesTraficWeb(t *testing.T) {
 	req("petit.example.org", "5xx", 0.05, time.Time{})
 	// muet : actif hier, plus rien depuis 40 min.
 	req("muet.example.org", "2xx", 1, maintenant.Add(-40*time.Minute))
+	// Paris : lieu de la machine, pris pour un site jusqu'à la mise à jour
+	// du serveur (SPEC § 461) : ce faux site s'arrête, sans alerte.
+	req("Paris", "2xx", 1, maintenant.Add(-40*time.Minute))
 	// rafale : site peu visité, 25 requêtes d'un coup toutes les 50 min
 	// (retour du 15/12, Pulseheberg-paris : 21,72 requêtes hier au même
 	// quart d'heure, puis 15 min sans rien). Une rafale hier 5 min avant
@@ -110,7 +113,7 @@ func TestReglesTraficWeb(t *testing.T) {
 	compte("casse.example.org", 2)
 	// Sources et balayage.
 	info := func(source, etat string) {
-		ecrirePoints(t, donnees, labels.FromStrings("__name__", "mirador_web_source_info", "instance", "web1", "source", source, "serveur", "nginx",
+		ecrirePoints(t, donnees, labels.FromStrings("__name__", "mirador_web_source_info", "instance", "web1", "site", "Paris", "source", source, "serveur", "nginx",
 			"format", "combined", "etat", etat, "duree", "1", "hote", "1"), maintenant.Add(-time.Hour), maintenant, pas, func(time.Time) float64 { return 1 })
 	}
 	info("fichier:/var/log/nginx/access.log", "lu")
