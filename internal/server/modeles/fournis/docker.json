@@ -49,7 +49,7 @@
    "remplace": "ConteneurArrete",
    "pour": "3m",
    "gravite": "critical",
-   "expr": "node_docker_container_running{restart_policy=~\"always|unless-stopped\"} == 0",
+   "expr": "node_docker_container_running{restart_policy=~\"always|unless-stopped\"} == 0 unless on (instance, name) (max by (instance, name) (timestamp(node_docker_container_running{state=\"running\"})) > max by (instance, name) (timestamp(node_docker_container_running{state!=\"running\"})))",
    "resume": "Conteneur {{ $labels.name }} arrêté sur {{ $labels.instance }}"
   },
   {

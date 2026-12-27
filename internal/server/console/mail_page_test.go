@@ -48,7 +48,7 @@ func TestPageMail(t *testing.T) {
 		"quarantine/all":      fmt.Sprintf(`[{"qid":"Q1","subject":"Colis","virus_flag":1,"score":15.4,"rcpt":"alice@example.org","sender":"s@example.com","action":"reject","created":%d}]`, T-300),
 		"status/containers":   `{"dovecot-mailcow":{"container":"dovecot-mailcow","state":"running","image":"dovecot:2"},"unbound-mailcow":{"container":"unbound-mailcow","state":"exited"}}`,
 		"status/vmail":        `{"used":"65G","total":"105G","used_percent":"66%"}`,
-		"mailbox/all":         `[{"username":"alice@example.org","active":1,"quota":1000,"quota_used":960,"messages":12}]`,
+		"mailbox/all":         `[{"username":"alice@example.org","active":1,"quota":1000,"quota_used":960,"messages":12,"attributes":{"smtp_access":"0"}}]`,
 		"domain/all":          `[{"domain_name":"example.org","active":1}]`,
 		"dkim/example.org":    `{"pubkey":"MIIB","dkim_selector":"dkim"}`,
 	}
@@ -122,7 +122,7 @@ func TestPageMail(t *testing.T) {
 	pageContient(t, page("/mail?vue=quarantaine"), []string{"Colis", "virus", srv.URL + "/quarantine"}, nil)
 	pageContient(t, page("/mail?vue=protection"), []string{`href="/address?ip=203.0.113.66"`, "Recipient address rejected: Access denied", "Liste illisible", `href="/mail?compte=alice%40example.org"`}, nil)
 	pageContient(t, page("/mail?vue=etat"), []string{"unbound-mailcow", "1 arrêté", "66%", "vérification en attente", "adresses bloquées"}, nil)
-	pageContient(t, page("/mail?vue=boites"), []string{"96 %", "alice@example.org", "Allumer les actions"}, []string{"Couper l'envoi", "boites=toutes"})
+	pageContient(t, page("/mail?vue=boites"), []string{"96 %", "envoi : mots de passe d'application seulement", "alice@example.org", "Allumer les actions"}, []string{"Couper l'envoi", "boites=toutes"})
 	pageContient(t, page("/mail?vue=boites&boite=alice%40example.org"), []string{"30 jours", "203.0.113.4", "SMTP"}, nil)
 	pageContient(t, page("/mail?etat=rejete&etat=attente"), []string{"pub@example.com", "x@example.net"}, nil)
 	jour := b.h.maintenant().In(fuseau.Load()).Format("2006-01-02")

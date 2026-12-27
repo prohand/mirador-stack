@@ -20,7 +20,12 @@ import (
 func TestTraficWebVeille(t *testing.T) {
 	b := nouveauBanc(t)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	b.machinesApprouvees(t, "web1", "web2")
+	b.machinesApprouvees(t, "web1", "web2", "web3")
+	// Lieu pris pour un site avant la 0.44.2 (SPEC § 463) : web1 n'en a plus
+	// une requête, web3 en a encore quelques-unes ; rien à signaler.
+	if _, err := b.db.Exec(`UPDATE machines SET site = 'Paris'`); err != nil {
+		t.Fatal(err)
+	}
 	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}})
 	db, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
 	if err != nil {
@@ -36,6 +41,7 @@ func TestTraficWebVeille(t *testing.T) {
 		erreurs, lent float64
 	}{{"web1", "calme.exemple.fr", 20, 20.4, 0, 0}, {"web1", "muet.exemple.fr", 10, 0, 0, 0}, {"web1", "monte.exemple.fr", 10, 50, 0, 0}, {"web1", "baisse.exemple.fr", 40, 4, 0, 0},
 		{"web1", "casse.exemple.fr", 20, 20, 0.2, 0}, {"web1", "lent.exemple.fr", 20, 20, 0, 0.5}, {"web1", "petit.exemple.fr", 0.2, 0, 0, 0},
+		{"web1", "Paris", 60, 0, 0, 0}, {"web3", "Paris", 60, 4, 0, 0},
 		{"web2", "parti.exemple.fr", 30, 0, 0, 0}} // web2 : son journal n'est plus lu
 	n := make([]float64, len(sites))
 	for ts := fin.Add(-50 * time.Hour); !ts.After(fin); ts = ts.Add(time.Minute) {

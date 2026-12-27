@@ -131,7 +131,7 @@
           "requetes": [
             {
               "id": "A",
-              "expr": "count(node_docker_container_running{instance=~\"$instance\", restart_policy=~\"always|unless-stopped\"} == 0) or vector(0)"
+              "expr": "count(node_docker_container_running{instance=~\"$instance\", restart_policy=~\"always|unless-stopped\"} == 0 unless on (instance, name) (max by (instance, name) (timestamp(node_docker_container_running{state=\"running\"})) > max by (instance, name) (timestamp(node_docker_container_running{state!=\"running\"})))) or vector(0)"
             }
           ],
           "icone": "conteneur",
@@ -817,7 +817,7 @@
           "requetes": [
             {
               "id": "A",
-              "expr": "max by (instance, name, state, restart_policy) (node_docker_container_running{instance=~\"$instance\"})"
+              "expr": "max by (instance, name, state, restart_policy) ((node_docker_container_running{state=\"running\", instance=~\"$instance\"} unless on (instance, name) (max by (instance, name) (timestamp(node_docker_container_running{state!=\"running\"})) > max by (instance, name) (timestamp(node_docker_container_running{state=\"running\"}))) or node_docker_container_running{state!=\"running\", instance=~\"$instance\"} unless on (instance, name) (max by (instance, name) (timestamp(node_docker_container_running{state=\"running\"})) > max by (instance, name) (timestamp(node_docker_container_running{state!=\"running\"})))))"
             }
           ],
           "colonnes": [

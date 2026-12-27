@@ -75,3 +75,17 @@ func TestAllegeurHorlogeReculee(t *testing.T) {
 		t.Error("jauge stable non envoyée après un recul d'horloge")
 	}
 }
+
+// SPEC § 464 : conteneur arrêté puis relancé en moins de 2 min : « en
+// marche » repart tout de suite, même s'il vient d'être envoyé.
+func TestAllegeurEtatConteneur(t *testing.T) {
+	a := NouvelAllegeur(120_000)
+	for i, etat := range []string{"running", "exited", "running"} {
+		b := &Batch{}
+		b.Reset(int64(i) * 20_000)
+		b.Add("node_docker_container_running", 1, L("name", "web"), L("state", etat))
+		if a.Filtrer(b) != 0 {
+			t.Errorf("%s non envoyé", etat)
+		}
+	}
+}

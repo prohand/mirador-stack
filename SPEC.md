@@ -24883,3 +24883,51 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Corrigé** : après une mise à jour, « revenir en arrière » demande `git checkout origin/master -- …`.
 - **Coût** : aucun, texte seulement. **Menaces** : fichier créé par l'administrateur sur sa machine ; mirador ne lance rien.
 - **Essayé** sur les modèles officiels : réglage effacé, déjà en place, modèle trop changé. En place chez l'utilisateur.
+
+## 463. Trafic web : attente des agents mirador, et ancien faux site (retour du 27/12) **[À valider]**
+
+- **Retour** (capture après la 0.44.2) : les sites sont enfin séparés, mais « Temps de réponse p95 : > 30 s » et « − 94 % ».
+- **Cause du « > 30 s »** : un agent demande sa configuration, et le serveur garde exprès la demande ouverte 40 s (réponse 304). Quand
+  mirador est derrière un proxy lu, ces attentes font plus de 5 % des requêtes : le p95 ne montre qu'elles, et l'alerte « Site web lent » sonne (seconde capture).
+- **Fait, dans l'agent** : la durée de cette adresse (`/api/agent/v1/config`) n'est plus comptée, comme un WebSocket. La requête, si.
+- **Cause du « − 94 % »** : comparaison avec le faux site d'avant la 0.44.2 (§ 461), qui portait le nom du lieu de la machine.
+- **Fait, sur le serveur** : ce faux site n'est plus comparé à la veille, ni annoncé « ne reçoit plus rien ».
+- **Part sans durée** (§ 460) : un site dont plus de la moitié des requêtes a une durée n'est plus signalé.
+- **Coût** : une comparaison de texte par ligne lue. **Menaces** : un site tiers avec la même adresse n'aurait pas de durée pour elle ; rien
+  d'autre ne change.
+- **Tests** : `TestAttenteAgentMirador`, `TestTraficWebVeille`, `TestPhraseSansDuree`. **À mettre à jour** : le serveur, et les agents des
+  machines qui servent de proxy à mirador.
+
+## 464. Conteneur relancé : l'alerte se ferme tout de suite ; prochain contrôle toujours visible (retour du 27/12) **[À valider]**
+
+- **Retour** : « Docker : conteneur arrêté » reste ouverte alors que le conteneur a redémarré et que le contrôle vient d'être fait ; et
+  « prochain contrôle » ne s'affiche qu'au survol.
+- **Cause** : l'agent met l'état dans une étiquette (`state="exited"`, puis `state="running"`). Au redémarrage, une nouvelle série
+  commence ; l'ancienne, à 0, reste lisible 5 min. « Vérifier » n'y changeait rien. Pire : la règle attend 3 min, donc un conteneur
+  relancé en 20 s pouvait donner une fausse alerte. À l'inverse, un conteneur arrêté pouvait rester « en marche » 5 min dans Applications.
+- **Fait, sur le serveur** : seul l'état le plus récent de chaque conteneur compte (`alertes.ExprConteneurArrete`, `ExprConteneurs`) : règle
+  du modèle Docker, assistant de règles, page Conteneurs, compteur du menu, Applications, tableaux livrés. Les règles déjà en base écrites
+  avec l'ancienne expression sont corrigées au démarrage ; une règle modifiée par l'utilisateur n'est pas touchée.
+- **Fait, dans l'agent** : l'état des conteneurs n'est plus allégé (SPEC § 100). Relancé moins de 2 min après son arrêt, « en marche » ne
+  repartait pas tout de suite.
+- **« Prochain contrôle »** : toujours visible sous « Depuis », au téléphone aussi (remplace le choix du § 224.5).
+- **Écarté** : retirer l'étiquette `state` (tableaux et règles des utilisateurs) ; écrire une fin de série à la réception (retards d'envoi).
+- **Pas changé** : l'alerte attend toujours 3 min avant de s'ouvrir ; un conteneur supprimé reste lisible 5 min.
+- **Coût** : la règle lit la même mesure trois fois au lieu d'une ; agent : un point par conteneur et par minute. **Menaces** : aucune entrée,
+  aucun port ni droit de plus.
+- **Tests** : `TestConteneurDernierEtat` (ancienne règle montrée fausse), `TestRegleConteneurArrete`, `TestAllegeurEtatConteneur`.
+  **À mettre à jour** : le serveur ; les agents des machines Docker pour le cas « moins de 2 min ».
+
+## 465. Messagerie : « envoi coupé » à tort (retour du 27/12) **[À valider]**
+
+- **Retour** (capture) : toutes les boîtes mailcow portent « envoi coupé » en rouge, dont une qui vient d'envoyer 113 messages.
+- **Cause** : mirador lit `smtp_access` de la boîte. Dans mailcow, ce droit ne vaut que pour le mot de passe principal ; les mots de passe
+  d'application ont les leurs (lu dans son code : `functions.auth.inc.php`).
+- **Fait** : la pastille n'est plus rouge et dit « envoi : mots de passe d'application seulement ».
+- **Même limite pour l'action « Couper l'envoi »** : elle ne bloque que le mot de passe principal. La confirmation, le résultat et l'aide le
+  disent maintenant. L'action elle-même n'a pas changé.
+- **Écarté** : lire les mots de passe d'application par l'API, qui rend aussi leur empreinte ; mirador n'a pas à la recevoir.
+- **Proposé, pas fait** : « Fermer la boîte » (mailcow : `active` = 2) bloque toute connexion, mots de passe d'application compris ; la boîte
+  reçoit toujours.
+- **Coût** : aucun, rien de plus n'est lu. **Menaces** : avant, une boîte piratée par un mot de passe d'application semblait coupée.
+- **Tests** : `TestPageMail`. **À mettre à jour** : le serveur seulement.

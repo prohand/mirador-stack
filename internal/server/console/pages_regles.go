@@ -315,7 +315,7 @@ var modelesRegles = []modeleRegle{
 	{Cle: "conteneur", Titre: "Conteneur arrêté", Aide: "conteneur Docker qui devrait tourner (always / unless-stopped)",
 		Pour: "5m", Gravite: alertes.Avertissement, Parametre: "Nom du conteneur (expression)", ParamDefaut: ".+",
 		expr: func(f, p string, _ float64) string {
-			return fmt.Sprintf(`node_docker_container_running{restart_policy=~"always|unless-stopped",name=~"%s"%s} == 0`, echapperPromQL(p), f)
+			return alertes.ExprConteneurArrete(fmt.Sprintf(`restart_policy=~"always|unless-stopped",name=~"%s"%s`, echapperPromQL(p), f))
 		},
 		resume: "Conteneur {{ $labels.name }} arrêté sur {{ $labels.instance }}"},
 	{Cle: "certificat", Titre: "Certificat bientôt expiré", Aide: "jours restants sous le seuil", Seuil: 14, Unite: "jours",

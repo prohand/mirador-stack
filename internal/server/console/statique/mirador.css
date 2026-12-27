@@ -3736,15 +3736,7 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
 /* « Vérifier maintenant » et prochain contrôle sur la page Alertes (SPEC § 184). */
 .message.attention { border-color: var(--attention-trait); color: var(--attention); background: var(--attention-fond); }
 .table-alertes .prochain-controle { display: block; font-size: 11px; color: var(--doux); white-space: nowrap; margin-top: 2px; }
-/* SPEC § 224.5 : le compte à rebours sous chaque ligne faisait du bruit.
-   Ordinateur : visible au survol de la ligne ou au clavier (la place est
-   gardée : rien ne bouge). Écran tactile (pas de survol) : masqué ici, il
-   est sur la page de l'alerte (ligne « Prochain contrôle »). */
-@media (hover: hover) {
-  .table-alertes .prochain-controle { visibility: hidden; }
-  .table-alertes tr:hover .prochain-controle, .table-alertes tr:focus-within .prochain-controle { visibility: visible; }
-}
-@media (hover: none) { .table-alertes .prochain-controle { display: none; } }
+/* Toujours visible (SPEC § 464, retour du 27/12) ; avant : au survol seulement (§ 224.5). */
 /* Colonnes alignées d'une machine à l'autre (SPEC § 224.5) : largeurs fixes,
    au lieu de largeurs calculées pour chaque tableau selon son contenu. */
 @media (min-width: 900px) {

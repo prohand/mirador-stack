@@ -5,6 +5,8 @@ package console
 import (
 	"regexp"
 	"strings"
+
+	"mirador-stack/internal/server/alertes"
 )
 
 // Requêtes toutes faites pour l'éditeur de panneau (demande du 10/11,
@@ -113,7 +115,7 @@ var modelesRequetes = []ModeleRequete{
 	{ID: "services-redemarrages", Categorie: "Services", Titre: "Services qui redémarrent (24 h)", Description: "Les 10 qui ont le plus redémarré.",
 		Type: "barres", Expr: `topk(10, increase(node_systemd_service_restart_total{FILTRES}[1d]) > 0)`, Legende: "{{instance}} {{name}}", Icone: "sauvegarde", Teinte: "orange"},
 	{ID: "conteneurs-arretes", Categorie: "Docker", Titre: "Conteneurs arrêtés", Description: "Conteneurs connus de Docker qui ne tournent pas.",
-		Type: "chiffre", Expr: `count(node_docker_container_running{FILTRES} == 0) or vector(0)`, Seuils: "ok\n1 attention", Icone: "conteneur", Teinte: "orange"},
+		Type: "chiffre", Expr: `count(` + alertes.ExprConteneurArrete("FILTRES") + `) or vector(0)`, Seuils: "ok\n1 attention", Icone: "conteneur", Teinte: "orange"},
 	{ID: "conteneurs-cpu", Categorie: "Docker", Titre: "CPU des conteneurs", Type: "courbe", Unite: "percent",
 		Expr: `100 * rate(node_docker_container_cpu_seconds_total{FILTRES}[$__rate_interval])`, Legende: "{{instance}} {{name}}", Icone: "conteneur", Teinte: "bleu"},
 	{ID: "conteneurs-memoire", Categorie: "Docker", Titre: "Mémoire des conteneurs", Type: "barres", Unite: "bytes",

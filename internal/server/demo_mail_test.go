@@ -145,7 +145,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 		"mailq/all": file, "quarantine/all": quarantaine, "status/containers": conteneurs,
 		"status/vmail": m{"used": "65G", "total": "105G", "used_percent": "62%"},
 		"fail2ban":     m{"perm_bans": []m{{"network": "203.0.113.128/28"}}, "active_bans": []m{{"network": "203.0.113.161/32", "banned_until": "00h 27m 08s"}}},
-		"mailbox/all": []m{{"username": "alice@example.org", "active": 1, "quota": 5 << 30, "quota_used": 4900 << 20, "messages": 18240, "last_imap_login": now - 300},
+		"mailbox/all": []m{{"username": "alice@example.org", "active": 1, "quota": 5 << 30, "quota_used": 4900 << 20, "messages": 18240, "last_imap_login": now - 300, "attributes": m{"smtp_access": "0"}},
 			{"username": "bob@example.org", "active": 1, "quota": 5 << 30, "quota_used": 1200 << 20, "messages": 3120, "last_imap_login": now - 8000},
 			{"username": "contact@example.org", "active": 1, "quota": 0, "quota_used": 310 << 20, "messages": 940, "last_imap_login": 0}},
 		"domain/all":       []m{{"domain_name": "example.org", "active": 1}, {"domain_name": "example.net", "active": 1}},

@@ -102,7 +102,10 @@ type regarderTW struct {
 }
 
 // comparerTW : écarts des sites et des cartes, et liste « À regarder ».
-func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteTW, avant []alertes.Echantillon) {
+// lieux : lieu de chaque machine. Avant la 0.44.2, il prenait la place du nom
+// du site (SPEC § 461) : ce faux site ne se compare à rien (SPEC § 463).
+func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteTW, avant []alertes.Echantillon, lieux map[string]string) {
+	faux := func(s *siteTW) bool { return s.Site != "" && s.Site == lieux[s.Machine] }
 	_, quand := decalageTW(p)
 	quand = q.T(quand)
 	d.Quand = quand
@@ -140,6 +143,7 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 		k := l.Machine + "\x00" + l.Site + "\x00" + l.Serveur
 		h, connu := hier[k]
 		delete(hier, k)
+		connu = connu && !faux(l)
 		if connu {
 			tot, totAvant = tot+l.total, totAvant+h.total
 			l.Ecart = ecartTW(q, h.total, l.total)
@@ -185,7 +189,7 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 	// ordre stable).
 	for _, s := range rangerSitesTW(avant, nil, nil) {
 		k := s.Machine + "\x00" + s.Site + "\x00" + s.Serveur
-		if h, reste := hier[k]; reste && h.total >= minCompareTW && s.Site != "autres" && presente[s.Machine] {
+		if h, reste := hier[k]; reste && !faux(&h) && h.total >= minCompareTW && s.Site != "autres" && presente[s.Machine] {
 			totAvant += h.total
 			muets = append(muets, func() {
 				ajouter("erreur", "Ne reçoit plus rien", &h, q.Tf("%s requêtes %s", nombreCourt(h.total), quand), "", "")

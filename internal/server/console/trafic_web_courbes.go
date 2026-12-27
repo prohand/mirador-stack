@@ -160,7 +160,9 @@ const partSansDuree = 0.05
 // sur : mail » ; vide si presque toutes ont leur durée, ou si aucune n'en a
 // (la courbe le dit déjà). « autre » n'est pas compté : ce sont surtout des
 // WebSocket (code 101), qui n'ont jamais de durée. Site par site : le même
-// journal peut avoir deux formats (mailcow, SPEC § 461).
+// journal peut avoir deux formats (mailcow, SPEC § 461). Un site dont plus
+// de la moitié des requêtes a une durée est bon : le reste, ce sont des
+// attentes voulues (agents mirador, SPEC § 463), pas un journal à corriger.
 func sansDureesTW(q *req, lignes []siteTW) string {
 	var toutes, avec float64
 	var machines []string // la plus chargée en premier, comme les lignes
@@ -170,6 +172,9 @@ func sansDureesTW(q *req, lignes []siteTW) string {
 			continue // pas des requêtes HTTP
 		}
 		m := min(l.mesurees, n)
+		if m > n/2 {
+			m = n
+		}
 		toutes += n
 		avec += m
 		if n-m > partSansDuree*n && !slices.Contains(machines, l.Machine) {

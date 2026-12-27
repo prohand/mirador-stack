@@ -54,7 +54,7 @@ type Banni struct {
 // Boite : remplissage et dernière connexion.
 type Boite struct {
 	ID          string // pour agir dessus (Stalwart)
-	SansEnvoi   bool   // envoi coupé
+	SansEnvoi   bool   // mailcow : le mot de passe principal ne peut pas envoyer ; ceux d'application, si (SPEC § 465)
 	Adresse     string
 	Pourcent    int // -1 : sans limite
 	Octets      int64

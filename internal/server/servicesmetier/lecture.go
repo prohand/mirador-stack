@@ -117,11 +117,12 @@ func (x lecteurMesures) conteneurs(m *mesures, demandes map[string][]string) {
 	for machine, noms := range demandes {
 		filtres, contenu := paquets(noms)
 		for i, f := range filtres {
-			lire := func(out map[string]float64, metrique string) bool {
-				return x.noter(out, `max by (instance, name) (`+metrique+`{instance=`+strconv.Quote(machine)+`, name=~`+f+`})`, parCt)
+			filtre := `instance=` + strconv.Quote(machine) + `, name=~` + f
+			lire := func(out map[string]float64, expr string) bool {
+				return x.noter(out, `max by (instance, name) (`+expr+`)`, parCt)
 			}
-			ok := lire(m.marche, "node_docker_container_running")
-			if ok = lire(m.sain, "node_docker_container_healthy") && ok; !ok {
+			ok := lire(m.marche, alertes.ExprConteneurs(filtre)) // état le plus récent (SPEC § 464)
+			if ok = lire(m.sain, `node_docker_container_healthy{`+filtre+`}`) && ok; !ok {
 				for _, n := range contenu[i] {
 					m.illisible[Composant{Sorte: Conteneur, Nom: machine + "/" + n}] = true
 				}

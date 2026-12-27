@@ -321,7 +321,13 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		if reg, err := traficweb.Lire(ctx, c.db); err == nil {
 			d.Erreurs24h = reg.Erreurs24h && !reg.SansDetail
 		}
-		d.comparerTW(q, p, v, lignes, m.avant)
+		lieux := map[string]string{}
+		if ms, err := c.machines(ctx); err == nil {
+			for _, x := range ms {
+				lieux[x.Nom] = x.Site
+			}
+		}
+		d.comparerTW(q, p, v, lignes, m.avant, lieux)
 		if p.Duree <= time.Hour {
 			d.Auto, d.Fragment = 60, "/fragments"+lienTW(v, "", "")
 			d.FragmentSites = d.Fragment + "?partie=sites"

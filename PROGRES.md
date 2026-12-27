@@ -5187,6 +5187,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 
 - Script `post_update_hook.sh` prêt à copier, dans l'aide en français et en anglais. **Mesures** : aucune, texte seulement.
 
+## Trafic web : attente des agents et ancien faux site (SPEC § 463) **[À valider]**
+
+- L'attente de configuration des agents mirador (40 s, voulue) n'est plus prise pour de la lenteur. L'ancien faux site n'est plus comparé.
+- **Mesures** : une comparaison de texte par ligne lue. **À mettre à jour** : le serveur, et les agents des proxys devant mirador.
+
+## Conteneur relancé, prochain contrôle visible (SPEC § 464) **[À valider]**
+
+- L'alerte « conteneur arrêté » se ferme dès le premier relevé après le redémarrage (avant : jusqu'à 5 min). « Prochain contrôle » toujours visible.
+- **Mesures** (200 conteneurs) : règle 0,2 → 0,6 ms par minute, soit 0,001 % d'un cœur ; page Conteneurs + 1 ms. Agent : un point par conteneur et par minute.
+- **À mettre à jour** : le serveur, et les agents des machines Docker.
+
+## Messagerie : « envoi coupé » à tort (SPEC § 465) **[À valider]**
+
+- Le droit lu ne vaut que pour le mot de passe principal. La pastille et l'action « Couper l'envoi » le disent maintenant.
+- **Mesures** : rien de plus n'est lu. **À mettre à jour** : le serveur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
