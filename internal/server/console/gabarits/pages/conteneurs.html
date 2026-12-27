@@ -19,12 +19,12 @@ détail en info-bulle ; lignes compactes sur téléphone. */}}<div class="titre-
 {{if .NbNonSains}}<span class="pastille erreur">{{.NbNonSains}} {{accord .NbNonSains "non sain(s)"}}</span>{{end}}{{if .NbArretes}}<span class="pastille attention">{{.NbArretes}} {{accord .NbArretes "arrêté(s)"}}</span>{{end}}{{if not .AProbleme}}<span class="pastille ok">{{t "tout va bien"}}</span>{{end}}
 {{with .Application}}<a class="pastille app" href="/applications/{{.}}">{{t "application"}} {{.}}</a>{{end}}{{with .Proposer}}<a class="pastille propose" href="{{.}}">+ {{t "créer l'application"}}</a>{{end}}
 <small class="doux">{{len .Lignes}} {{accord (len .Lignes) "conteneur(s)"}}</small></div>
-<div class="defile"><table class="tab-ct" data-cartes="serrees" data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Conteneur"}}</th><th>{{t "État"}}</th><th>{{t "Santé"}}</th><th>{{t "Processeur 24 h"}}</th><th>{{t "Mémoire / limite"}}</th><th class="nombre">{{t "Redém. 24 h"}}</th><th>{{t "Démarré"}}</th><th></th></tr></thead><tbody>
+<div class="defile"><table class="tab-ct" data-cartes="serrees" data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Conteneur"}}</th><th>{{t "État"}}</th><th>{{t "Santé"}}</th><th>{{t "Processeur 24 h"}}</th><th>{{t "Mémoire / limite"}}</th><th class="nombre">{{t "Redém. 24 h"}}</th><th class="ct-dem">{{t "Démarré"}}</th><th></th></tr></thead><tbody>
 {{range $i, $l := .Lignes}}{{template "ligne-ct" (dict "L" $l "F" $d.Filtre "Trop" (and (not $d.Filtre) (ge $i $g.Visibles)) "AvecMachine" false)}}{{end}}
 </tbody></table></div>
 {{if and .NbCaches (not $d.Filtre)}}<button type="button" class="voir-ct" data-voir-ct>+ {{.NbCaches}} {{accord .NbCaches "autre(s) conteneur(s) sain(s)"}} · {{t "voir"}}</button>{{end}}
 </section>{{end}}</div>
-{{else}}<div data-vue-ct="liste"><section class="carte"><div class="defile"><table class="tab-ct" data-cartes="serrees" data-sans-filtre><thead><tr><th>{{t "Conteneur"}}</th><th>{{t "Machine"}}</th><th>{{t "État"}}</th><th>{{t "Santé"}}</th><th>{{t "Processeur 24 h"}}</th><th>{{t "Mémoire / limite"}}</th><th class="nombre">{{t "Redém. 24 h"}}</th><th>{{t "Démarré"}}</th><th></th></tr></thead><tbody>
+{{else}}<div data-vue-ct="liste"><section class="carte"><div class="defile"><table class="tab-ct" data-cartes="serrees" data-sans-filtre><thead><tr><th>{{t "Conteneur"}}</th><th>{{t "Machine"}}</th><th>{{t "État"}}</th><th>{{t "Santé"}}</th><th>{{t "Processeur 24 h"}}</th><th>{{t "Mémoire / limite"}}</th><th class="nombre">{{t "Redém. 24 h"}}</th><th class="ct-dem">{{t "Démarré"}}</th><th></th></tr></thead><tbody>
 {{range $d.Lignes}}{{template "ligne-ct" (dict "L" . "F" $d.Filtre "Trop" false "AvecMachine" true)}}{{end}}
 </tbody></table></div></section></div>{{end}}
 <p class="vide" data-aucun-ct hidden>{{t "Aucun conteneur ne correspond."}}</p>

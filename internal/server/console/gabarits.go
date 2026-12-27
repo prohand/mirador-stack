@@ -1238,13 +1238,13 @@ func colonnesParcCachees(parc []ligneParc) string {
 	return strings.Join(c, ",")
 }
 
-// coupeURL : texte échappé, <wbr> après chaque « / . ? & : - » (voir FuncMap).
+// coupeURL : texte échappé, <wbr> après chaque « / . ? & : - @ » (voir FuncMap).
 func coupeURL(u string) template.HTML {
 	var b strings.Builder
 	for _, r := range u {
 		b.WriteString(template.HTMLEscapeString(string(r)))
 		switch r {
-		case '/', '.', '?', '&', ':', '-':
+		case '/', '.', '?', '&', ':', '-', '@':
 			b.WriteString("<wbr>")
 		}
 	}

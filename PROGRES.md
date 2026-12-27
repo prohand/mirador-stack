@@ -5208,6 +5208,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - IMAP, POP3, SMTP, Sieve (barré : fermé) et TLS exigé, sous chaque adresse.
 - **Mesures** : aucune lecture de plus. **À mettre à jour** : le serveur.
 
+## Affichage téléphone, tablette, grand écran (SPEC § 467) **[À valider]**
+
+- 435 pages mesurées de 360 à 3840 px : plus aucune ne déborde. Bas du menu, tableaux de tablette, colonnes du grand écran, impression de nuit.
+- **Mesures** : style + 2,7 ko compressés ; serveur inchangé. **Pas essayé** : vrai iPhone, vraie tablette, Safari et Firefox.
+- **À mettre à jour** : le serveur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

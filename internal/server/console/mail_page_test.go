@@ -118,7 +118,7 @@ func TestPageMail(t *testing.T) {
 	pageContient(t, page("/mail?message=2&etat=rejete"), []string{`class="mail-colonnes ouverte"`, `class="mail-titre"`, `aria-current="true"><b class="mail-de">`}, []string{"Choisir un message", "<script>gagné"})
 	pageContient(t, page("/mail?message=99"), []string{"Choisir un message"}, nil)
 	pageContient(t, page("/mail?q=rien"), []string{"Aucun message avec ces filtres"}, []string{"pub@example.com"})
-	pageContient(t, page("/mail?vue=file"), []string{"délai dépassé", "x@example.net"}, nil)
+	pageContient(t, page("/mail?vue=file"), []string{"délai dépassé", "x@<wbr>example.<wbr>net"}, nil)
 	pageContient(t, page("/mail?vue=quarantaine"), []string{"Colis", "virus", srv.URL + "/quarantine"}, nil)
 	pageContient(t, page("/mail?vue=protection"), []string{`href="/address?ip=203.0.113.66"`, "Recipient address rejected: Access denied", "Liste illisible", `href="/mail?compte=alice%40example.org"`}, nil)
 	pageContient(t, page("/mail?vue=etat"), []string{"unbound-mailcow", "1 arrêté", "66%", "vérification en attente", "adresses bloquées"}, nil)

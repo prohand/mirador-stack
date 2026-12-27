@@ -24941,3 +24941,27 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Stalwart** : rien, il ne donne pas ces droits.
 - **Coût** : aucune lecture de plus (déjà dans la réponse de `mailbox/all`). **Menaces** : aucune donnée secrète, rien d'écrit en base.
 - **Tests** : `TestAccesBoite`, `TestPageMail`. **À mettre à jour** : le serveur seulement.
+
+## 467. Affichage parfait au téléphone, à la tablette et au grand écran (demande du 27/12) **[À valider]**
+
+- **Demande** : « Je veux que tout soit parfait au niveau affichage sur mobile et sur grand écran ».
+- **Méthode** : un navigateur ouvre 435 pages de la démonstration à 360, 390, 768, 1024, 1400, 1920, 2560 et 3840 px, plus un téléphone couché
+  (844 × 390). Il mesure ce qui déborde, ce qui est coupé, les mots cassés et les champs trop petits. Pages touchées : aussi dans les huit
+  apparences (jour ou nuit), en anglais, imprimées, au clavier et en contraste élevé.
+- **Partout** : compte, aides et thème forment un seul bloc en bas du menu. Avant, « Avec aides » était rogné et « Jour / Nuit / Auto » sortait de
+  l'écran en 1366 × 768. Au clavier, le lien choisi s'arrête au-dessus du bloc. Menu en haut (réglage) : les entrées passent à la ligne au
+  lieu de sortir de l'écran.
+- **Téléphone** : plus de débordement (Disponibilité sur 90 jours, Alertes sur 7 jours) ; noms de machines entiers dans Sondes ; « Ctrl + molette »
+  caché sur écran tactile ; champ de filtre à 16 px (l'iPhone ne zoome plus) ; adresses coupées après « / », « . » ou « @ ».
+- **Tablette** : tableau « Ce que relève ce collecteur » : il défile (des colonnes étaient impossibles à atteindre) ; mots entiers dans Conteneurs,
+  Bande passante, Messagerie, Sondes et Sauvegardes ; bouton court « Vérifier » ; colonne « Démarré » des conteneurs cachée (elle reste
+  dans la fiche).
+- **Grand écran** : colonnes alignées d'un tableau à l'autre (IPAM, Conteneurs par projet) ; liste de la Messagerie plus large dès 1600 px ;
+  boutons de titre au bord droit.
+- **Ardoise** : les choix trop longs glissent (ils étaient coupés, sans moyen d'y aller). **Terminal** : plus de bouton coupé au milieu d'un mot.
+- **Impression d'une page de nuit** : pastilles, jauges et étiquettes aussi en couleurs de jour.
+- **Reste tel quel** : le tableau à 9 colonnes « Serveurs Linux » défile dans son cadre à 1400 px ; un chemin ou un jeton très long peut encore
+  passer à la ligne au milieu.
+- **Coût** : style + 2,7 ko compressés, gardés par le navigateur ; aucune requête, aucun script de plus ; RAM et CPU du serveur inchangés.
+  **Menaces** : aucune ; `coupeURL` échappe chaque caractère et n'ajoute que `<wbr>`.
+- **Tests** : `TestAffichage467`, `TestCoupeURL`, `TestPageMail`. **À mettre à jour** : le serveur seulement.
