@@ -80,7 +80,8 @@ func TestPageBlocage(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/blocked-flows?vue=blocage")
 	corps = strings.ReplaceAll(corps, "&#39;", "'")
-	for _, x := range []string{`<b>1</b><span>adresse bloquée</span>`, `<b>1</b><span>plage bloquée</span>`, `<div class="flux-case attention"><b>3</b><span>à confirmer</span>`,
+	for _, x := range []string{`<b>1</b><span>adresse bloquée</span>`, `<b>1</b><span>plage bloquée</span>`, `<div class="flux-case attention"><b>3</b><span>À confirmer</span>`,
+		`<use href="#i-globe"></use></svg>Monde</a>`, `<use href="#i-bouclier"></use></svg>Liste de blocage`, // onglets : icônes dessinées (SPEC § 457)
 		`<b>Exemple Cloud</b>`, "2 adresses", "80 SSH ratées", "Autres adresses", "Adresses publiées (2)", "Bloquer les adresses cochées", `value="45.8.8.0/24"`} {
 		if !strings.Contains(corps, x) {
 			t.Errorf("absent : %s", x)

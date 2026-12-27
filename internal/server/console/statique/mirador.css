@@ -498,8 +498,8 @@ details.colonnes > summary::-webkit-details-marker { display: none; }
 .jauge.ok i { background: var(--ok); } .jauge.attention i { background: var(--attention); } .jauge.erreur i { background: var(--erreur); }
 th[data-tri] { padding-top: 0; padding-bottom: 0; }
 th[data-tri] button { min-height: 38px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; display: inline-flex; align-items: center; gap: 6px; }
-th[data-tri] button:hover { color: var(--texte); filter: none; }
-th[data-tri] button::after { content: ""; width: 8px; height: 12px; flex: none; opacity: .45; background:
+th[data-tri] button:hover { color: var(--texte); filter: none; } th[data-tri] button:is(:hover, :focus-visible)::after { opacity: 1; }
+th[data-tri] button::after { content: ""; width: 8px; height: 12px; flex: none; opacity: .28; background:
   linear-gradient(to top right, transparent 50%, currentColor 50%) 0 0 / 4px 5px no-repeat,
   linear-gradient(to top left, transparent 50%, currentColor 50%) 4px 0 / 4px 5px no-repeat,
   linear-gradient(to bottom right, transparent 50%, currentColor 50%) 0 7px / 4px 5px no-repeat,
@@ -2947,7 +2947,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .flux-case em { font-style: normal; font-weight: 600; margin-left: 4px; } .page-flux .flux-case em.moins { color: var(--ok); } .page-flux .flux-case em.plus { color: var(--erreur); }
 .page-flux .flux-spark { position: absolute; right: 12px; top: 16px; width: 70px; height: 22px; }
 .page-flux .flux-spark polyline { fill: none; stroke: #E5602B; stroke-width: 2; stroke-linejoin: round; }
-.page-flux .flux-onglets { margin: 4px 0 14px; } .page-flux .flux-onglets .segment a { font-size: 14px; padding: 7px 16px; }
+.page-flux .flux-onglets { margin: 4px 0 14px; } .page-flux .flux-onglets:has(+ .page-blocage) { margin-top: 14px; } .page-flux .flux-onglets .segment a { font-size: 14px; padding: 7px 14px; display: inline-flex; align-items: center; gap: 7px; } .page-flux .flux-onglets .icone { width: 16px; height: 16px; flex: none; }
 .page-flux .carte { margin: 0; }
 .page-flux .flux-tete-carte { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .page-flux .flux-tete-carte h2, .page-flux .flux-tete-carte h3 { margin: 0; } .page-flux .flux-tete-carte h3 { font-size: 14px; }
@@ -3011,6 +3011,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
    haut, une carte par sujet, le reste replié. Longues listes dans leur cadre. */
 /* Une grille : l'écart entre les cartes (sinon à zéro dans .page-flux). */
 .page-blocage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.bl-panneau { padding: 0; overflow: clip; } .bl-tete { padding: 18px; }
 .bl-tete { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 340px); gap: 6px 16px; align-items: center; }
 .bl-ecusson { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; background: var(--survol); color: var(--doux); }
 .bl-ecusson .icone { width: 26px; height: 26px; }
@@ -3027,9 +3028,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bl-trouve[data-etat] :is(.aide, .doux) { color: var(--texte); }
 .bl-trouve[data-etat] .pastille { background: var(--carte); }
 .bl-trouve p { margin: 4px 0; } .bl-trouve code { overflow-wrap: anywhere; }
-.page-flux .flux-cases.bl-cases { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 0; }
-.page-flux .flux-cases.bl-cases .flux-case:first-child { grid-column: auto; }
-.page-flux .bl-cases .flux-case.attention b { color: var(--attention); }
 .bl-bloc .entete-carte { flex-wrap: wrap; gap: 8px 12px; } .bl-bloc .entete-carte h2 { margin: 0; }
 .bl-bloc > .sous, .bl-corps > .sous { margin: 4px 0 12px; max-width: 90ch; }
 .bl-rien { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--ok); } .bl-rien .icone { width: 18px; height: 18px; flex: none; }
@@ -3042,8 +3040,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bl-table code { font-size: 14px; font-weight: 600; } .bl-table .bl-qui { overflow-wrap: anywhere; }
 .bl-table .bl-c-n { min-width: 110px; }
 .bl-exemples { display: block; }
-.bl-part { display: block; width: 100%; height: 4px; margin-top: 5px; border-radius: 2px; }
-.bl-part rect { fill: var(--accent); } .bl-part rect.fond { fill: var(--bord-doux); }
+.bl-part { display: block; width: 100%; max-width: 120px; height: 3px; margin: 6px 0 0 auto; border-radius: 2px; }
+.bl-part rect { fill: color-mix(in srgb, var(--accent) 62%, var(--carte)); } .bl-part rect.fond { fill: var(--bord-doux); }
 .bl-groupes { border: 1px solid var(--bord-doux); border-radius: 12px; overflow: clip; }
 .bl-groupe + .bl-groupe { border-top: 1px solid var(--bord-doux); }
 .bl-groupe > summary { display: flex; align-items: center; gap: 10px; padding: 11px 14px; list-style: none; }
@@ -3070,10 +3068,14 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bl-lecteur-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .bl-lecteur-tete > div { flex: 1; min-width: 110px; } .bl-lecteur-tete code { display: block; font-size: 12.5px; color: var(--doux); }
 .bl-lecteur-n { margin: 0; color: var(--doux); font-size: 13px; } .bl-lecteur-n b { font-size: 20px; color: var(--texte); font-variant-numeric: tabular-nums; }
 .bl-lecteur-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: auto; } .bl-lecteur-pied form { margin: 0; }
-.bl-bilan { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--bord-doux); }
-.bl-bilan figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; }
-.bl-courbe { display: block; width: 100%; height: 90px; margin-top: 8px; } .bl-mini { width: 100%; height: 34px; }
+.bl-bilan { margin: 6px 0 0; padding: 0 18px 12px; }
+.bl-bilan figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--doux); }
+.bl-bilan figcaption b { font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: var(--texte); font-variant-numeric: tabular-nums; }
+.bl-bilan figcaption small { margin-left: auto; color: var(--pale); }
+.bl-axe { display: flex; justify-content: space-between; margin: 6px 0 0; font-size: 12px; color: var(--pale); }
+.bl-courbe { display: block; width: 100%; height: 96px; margin-top: 14px; border-bottom: 1px solid var(--bord); } .bl-mini { width: 100%; height: 34px; }
 .bl-courbe rect, .bl-mini rect { fill: var(--accent); } .bl-courbe rect.vide, .bl-mini rect.vide { fill: var(--bord-doux); }
+.bl-courbe rect { width: 5px; transform: translateX(1.5px); fill: color-mix(in srgb, var(--accent) 62%, var(--carte)); } .bl-courbe rect:is(:last-child, :hover):not(.vide) { fill: var(--accent); }
 .bl-plus { padding: 0; overflow: clip; }
 .bl-plus > details + details { border-top: 1px solid var(--bord-doux); }
 .bl-plus > details > summary { display: flex; align-items: center; gap: 12px; padding: 15px 18px; font-weight: 600; list-style: none; }
@@ -3091,7 +3093,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .bl-actions .bl-duree { width: 100%; } .bl-actions .bl-duree select { flex: 1; } .bl-actions button { flex: 1 1 100%; }
 }
 @media print { .bl-liste { max-height: none; overflow: visible; } .bl-recherche, .barre-masse.bl-actions, .bl-lecteur-pied form { display: none; } }
-@media (forced-colors: active) { .bl-part rect:not(.fond), .bl-courbe rect:not(.vide), .bl-mini rect:not(.vide) { fill: CanvasText; } .bl-table tbody tr:has(input:checked) { outline: 2px solid Highlight; outline-offset: -2px; } }
+@media (forced-colors: active) { .bl-part rect:not(.fond), .bl-courbe rect:not(.vide), .bl-mini rect:not(.vide) { fill: CanvasText !important; } .bl-table tbody tr:has(input:checked) { outline: 2px solid Highlight; outline-offset: -2px; } }
 .page-flux .flux-sources-table { width: 100%; font-size: 13.5px; } .page-flux .flux-sources-table td small { display: block; color: var(--pale); font-size: 12px; }
 .page-flux .flux-sources-table td.nombre, .page-flux .flux-sources-table th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -6491,3 +6493,70 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 }
 /* Éléments, largeur moyenne : un lien long va à la ligne au lieu de passer sous les étiquettes (SPEC § 450). */
 @media (max-width: 1023px) { .table-elements .lien-elt { white-space: normal; overflow-wrap: anywhere; } }
+
+/* === Bandeau de chiffres (SPEC § 457) ===
+   Une seule forme pour les chiffres du haut de toutes les pages : une surface,
+   des filets fins entre les cases, un voyant devant le nom. Avant : cinq
+   styles de cases, avec un trait de couleur courbé sur le côté.
+   Téléphone : rien ne change (pastilles en une ligne).
+   Bords : chaque case a un filet à droite et en bas ; celui du bord dépasse
+   d'un pixel et il est coupé par le bandeau. */
+:root { --bandeau-rayon: 14px; }
+:root[data-apparence="ardoise"] { --bandeau-rayon: 6px; }
+:root[data-apparence="sobre"] { --bandeau-rayon: 8px; }
+:root[data-apparence="editorial"] { --bandeau-rayon: 4px; }
+:root[data-apparence="terminal"] { --bandeau-rayon: 0; }
+:root[data-apparence="prune"] { --bandeau-rayon: 22px; }
+@media (min-width: 641px) {
+  :root:root main :is(.resume-alertes:not(.en-puces), .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.en-puces):not(.edition-accueil .kpis)) {
+    display: flex; flex-wrap: wrap; gap: 0; overflow: clip; background: var(--carte); border: 1px solid var(--bord-carte); border-radius: var(--bandeau-rayon); box-shadow: var(--relief-1); }
+  :root:root main :is(.resume-alertes:not(.en-puces), .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.en-puces):not(.edition-accueil .kpis)) > :is(.tuile, .case-etat, .notif-tuile, .flux-case, .t, .kpi) {
+    flex: 1 1 var(--case, 160px); margin: 0 -1px -1px 0; padding: 16px 20px; min-width: 0; background: none; border: 0 solid var(--bord); border-width: 0 1px 1px 0; border-radius: 0; box-shadow: none; transform: none; }
+  :root:root main :is(.resume-alertes:not(.en-puces), .cases-etat, .kpis:not(.en-puces):not(.edition-accueil .kpis)) > a:is(.tuile, .case-etat, .kpi):hover { background: var(--survol); }
+  main :is(.resume-alertes, .cases-etat, .kpis) > a:focus-visible { outline-offset: -3px; }
+  /* Cinq ou six cases : une seule ligne sur ordinateur, trois par ligne sur tablette (sinon les mots sont coupés). */
+  main :is(.flux-cases:not(.bl-cases), .blocs-accueil .kpis, .cases-cyber) { --case: 120px; }
+  @media (max-width: 1199px) { main :is(.flux-cases:not(.bl-cases), .blocs-accueil .kpis, .cases-cyber) { --case: 30%; } }
+  .page-flux .flux-case .flux-spark { top: auto; bottom: 18px; } /* à côté du chiffre : le nom est maintenant au-dessus */
+  /* Le nom d'abord, puis le chiffre. */
+  main .flux-cases > .flux-case > span { display: block; order: -1; margin-bottom: 4px; } main .flux-cases > .flux-case > span::first-letter { text-transform: uppercase; }
+  :root:root main :is(.resume-alertes:not(.en-puces) > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis:not(.en-puces) > .kpi > .kpi-valeur) {
+    font-size: 26px; line-height: 1.2; letter-spacing: -.025em; }
+  :root:root:not([data-apparence="editorial"]) main :is(.resume-alertes:not(.en-puces) > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis:not(.en-puces) > .kpi > .kpi-valeur) { font-weight: 600; }
+  :root:root main :is(.resume-alertes > .tuile > b.tuile-quand, .resume-vue > .tuile > b, .kpis > .kpi > .kpi-valeur.moyen) { font-size: 20px; line-height: 1.55; }
+  main :is(.resume-alertes, .cases-etat, .bases-tuiles, .maj-kpi) > * > small:first-child, main .flux-cases > .flux-case > span { font-size: 13px; color: var(--doux); }
+  /* Voyants : allumé (avec halo) s'il y a quelque chose à voir, éteint (anneau) sinon. */
+  main :is(.resume-alertes:not(.en-puces) > .tuile:is(.critique, .avert, .info, .bon, .zero) > small:first-child, .cases-etat > .case-etat:is(.erreur, .attention) > small:first-child, .flux-cases > .flux-case.attention > span, .maj-kpi > .t:is(.erreur, .attention) > small:first-child)::before {
+    content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 9px 0 3px; border-radius: 50%; vertical-align: 0; background: var(--voyant); box-shadow: 0 0 0 3px color-mix(in srgb, var(--voyant) 20%, transparent); }
+  main :is(.tuile.critique, .case-etat.erreur, .maj-kpi > .t.erreur) { --voyant: var(--erreur); }
+  main :is(.tuile.avert, .case-etat.attention, .flux-case.attention, .maj-kpi > .t.attention) { --voyant: var(--attention-trait); }
+  main .tuile.info { --voyant: var(--info); } main .tuile.bon { --voyant: var(--ok); }
+  main .resume-alertes:not(.en-puces) > .tuile.zero > small:first-child::before { background: none !important; box-shadow: inset 0 0 0 1.5px var(--bord-saisie) !important; }
+  main :is(.tuile, .case-etat, .flux-case, .t) > :is(small, span)::before { forced-color-adjust: none; print-color-adjust: exact; }
+  :root[data-apparence="editorial"] main :is(.tuile, .notif-tuile, .flux-case, .maj-kpi > .t) > b { font-family: var(--app-serif); font-weight: 400; }
+  /* Option « signes » (Mon compte) : ✕ et ▲ à la place des voyants. */
+  html[data-formes]:root:root main :is(.tuile:is(.critique, .avert), .case-etat:is(.erreur, .attention), .flux-case.attention, .maj-kpi > .t:is(.erreur, .attention)) > :is(small, span):first-of-type::before {
+    width: auto; height: auto; margin: 0 6px 0 0; background: none; box-shadow: none; }
+  html[data-formes]:root:root main :is(.tuile.critique, .case-etat.erreur, .maj-kpi > .t.erreur) > small:first-child::before { content: "✕"; color: var(--erreur); }
+  html[data-formes]:root:root main :is(.tuile.avert, .case-etat.attention, .maj-kpi > .t.attention) > small:first-child::before, html[data-formes] main .flux-case.attention > span::before { content: "▲"; color: var(--attention); }
+  /* Dans un panneau (liste de blocage) : le bandeau en est le pied. */
+  :root:root:root main .bl-panneau > .flux-cases.bl-cases { margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+}
+/* Filtres seuls : posés sur la page, sans grande carte presque vide autour. */
+@media (min-width: 641px) {
+  :root:root main .carte.tw-filtres { padding: 0; background: none; border: 0; box-shadow: none; }
+  .tw-filtres label { flex-direction: row; align-items: center; gap: 8px; }
+  .titre-court > .cyber-chercher { margin-left: auto; }
+}
+
+/* Cartes arrondies (machines, applications, bases, intégrations) : l'état est
+   un repère droit et court, à hauteur du titre. Avant : un trait qui suivait
+   l'arrondi. Les lignes de tableau gardent leur trait. */
+:root:root main :is(.tuile-machine:is(.point-erreur, .point-attention), .carte.app:is(.panne, .degradee), .int-carte:is(.etat-erreur, .etat-attention)) {
+  border-left: 1px solid var(--bord-carte); box-shadow: var(--relief-1); background: linear-gradient(var(--voyant), var(--voyant)) 0 14px / 3px 26px no-repeat var(--carte); }
+main :is(.tuile-machine.point-erreur, .carte.app.panne, .int-carte.etat-erreur) { --voyant: var(--erreur); }
+main :is(.tuile-machine.point-attention, .carte.app.degradee, .int-carte.etat-attention) { --voyant: var(--attention-trait); }
+@media (max-width: 640px) {
+  .page-flux .bl-panneau > .flux-cases.bl-cases { margin: 0; padding: 0 18px 16px; }
+  .bases-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

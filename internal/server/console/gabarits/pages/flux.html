@@ -2,7 +2,7 @@
 {{template "flux-onglets" .D}}
 {{template "liste-blocage" .}}</div>{{else}}{{template "flux-vues" .}}{{end}}{{end}}
 
-{{define "flux-onglets"}}<div class="flux-onglets"><span class="segment">{{range .Vues}}<a href="{{.Lien}}" {{if .Actif}}class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></div>{{end}}
+{{define "flux-onglets"}}<div class="flux-onglets"><span class="segment">{{range .Vues}}<a href="{{.Lien}}" {{if .Actif}}class="actif" aria-current="page"{{end}}><svg class="icone" aria-hidden="true"><use href="#i-{{.Icone}}"></use></svg>{{.Nom}}{{with .N}} <span class="pastille attention" title="{{t "à confirmer"}}">{{.}}</span>{{end}}</a>{{end}}</span></div>{{end}}
 
 {{define "flux-vues"}}{{$d := .D}}
 <div class="page-flux" {{if $d.Direct}}data-flux-direct="/blocked-flows/live{{if $d.Sortant}}?sens=sortant{{end}}"{{end}} data-flux-sens="{{$d.Sens}}">
@@ -93,18 +93,18 @@
 {{define "flux-rang"}}<a class="cc-l{{if eq .Rang 1}} premier{{end}}"{{if .Lien}} href="{{.Lien}}"{{end}}{{if .Titre}} title="{{.Titre}}"{{end}}><i class="largeur-{{.Pct}}"></i><span class="rg">{{.Rang}}</span><span class="lib">{{if .Couleur}}<span class="pt {{.Couleur}}"></span><b>{{.Nom}}</b>{{with .Outil}}<span class="outil">{{.}}</span>{{end}}{{else if .Proto}}<span class="pr {{.Proto}}">{{.Proto}}</span><code>{{.Num}}</code>{{with .Sous}}<small>{{.}}</small>{{end}}{{else}}{{with .Code}}<span class="dr">{{drapeau .}}</span>{{end}}{{if .Adresse}}<code>{{.Nom}}</code>{{else}}{{.Nom}}{{end}}{{end}}{{if ge .PareFeux 2}}<span class="multi">{{.PareFeux}} {{accord .PareFeux "pare-feu"}}</span>{{end}}</span><span class="v"><b>{{nombre .N}}</b><small>{{.Part}}</small></span></a>{{end}}
 
 {{/* Liste de blocage (SPEC § 219.17, § 303, § 323) : mise en place, à confirmer, publiées, qui lit, réglages. */}}
-{{define "liste-blocage"}}{{with .D.Blocage}}{{/* Refaite au § 455 : état et chiffres en haut, puis à confirmer, qui lit, le reste replié. */}}<div class="page-blocage" id="blocage">
-<section class="carte bl-tete{{if .Erreur}} attention{{else if .R.Actif}} ok{{end}}"><span class="bl-ecusson" aria-hidden="true"><svg class="icone"><use href="#i-bouclier"></use></svg></span>
+{{define "liste-blocage"}}{{with .D.Blocage}}{{/* Refaite au § 455 : état, courbe et chiffres dans le panneau du haut (§ 457), puis à confirmer, qui lit, le reste replié. */}}<div class="page-blocage" id="blocage">
+<section class="carte bl-panneau"><div class="bl-tete{{if .Erreur}} attention{{else if .R.Actif}} ok{{end}}"><span class="bl-ecusson" aria-hidden="true"><svg class="icone"><use href="#i-bouclier"></use></svg></span>
 <div class="bl-titre"><div class="entete-carte"><h2>{{t "Liste de blocage"}}</h2>{{if .Erreur}}<span class="pastille attention">{{t "illisible en ce moment"}}</span>{{else if .R.Actif}}<span class="pastille ok">{{t "publiée"}}</span>{{else}}<span class="pastille">{{t "désactivée"}}</span>{{end}}</div>
 <p class="sous">{{t "mirador publie les adresses insistantes ; OPNsense et vos VPS viennent la lire. mirador ne modifie aucun pare-feu."}}</p></div>
 {{if .R.Actif}}{{template "bl-recherche" $}}{{end}}
-{{if and $.Admin .Etapes}}<div class="bl-etapes">{{template "avancement-certificat" (dict "Etapes" .Etapes "EnCours" false)}}{{if and .R.Actif (not .R.Jeton)}}<form method="post" action="/blocked-flows/block" class="pile bl-jeton">{{template "csrf" $.CSRF}}<div class="ligne"><button name="action" value="jeton" data-code>{{t "Créer l'adresse de lecture"}}</button></div></form>{{end}}</div>{{end}}</section>
-{{if and .R.Actif (not .Erreur)}}<div class="flux-cases bl-cases">
+{{if and $.Admin .Etapes}}<div class="bl-etapes">{{template "avancement-certificat" (dict "Etapes" .Etapes "EnCours" false)}}{{if and .R.Actif (not .R.Jeton)}}<form method="post" action="/blocked-flows/block" class="pile bl-jeton">{{template "csrf" $.CSRF}}<div class="ligne"><button name="action" value="jeton" data-code>{{t "Créer l'adresse de lecture"}}</button></div></form>{{end}}</div>{{end}}</div>
+{{if and .R.Actif (not .Erreur)}}{{if and $.Admin .Jours}}<figure class="bl-bilan"><figcaption><b>{{nombre .JoursTotal}}</b> {{t "paquets bloqués en 30 jours"}} <small>{{nombre .JoursHaut}} {{t "au plus en un jour"}}</small></figcaption><svg class="bl-courbe" viewBox="0 0 298 100" preserveAspectRatio="none" role="img" aria-label="{{t "Paquets bloqués par jour, 30 jours"}}">{{template "bl-barres" .Jours}}</svg><p class="bl-axe" aria-hidden="true"><span>{{t "il y a 30 jours"}}</span><span>{{t "aujourd'hui"}}</span></p></figure>{{end}}
+<div class="flux-cases bl-cases">
 <div class="flux-case"><b>{{nombre .Nb}}</b><span>{{accord .Nb "adresse(s) bloquée(s)"}}</span></div>
 <div class="flux-case"><b>{{nombre .NbPlages}}</b><span>{{accord .NbPlages "plage(s) bloquée(s)"}}</span></div>
-<div class="flux-case{{if .NbAttente}} attention{{end}}"><b>{{nombre .NbAttente}}{{if .AttentePlus}}+{{end}}</b><span>{{t "à confirmer"}}</span></div>
-{{if $.Admin}}<div class="flux-case{{if .EnRetard}} attention{{end}}"><b>{{.AJour}}<small> / {{len .Lecteurs}}</small></b><span>{{t "lecteurs à jour"}}</span></div>
-{{if .Jours}}<div class="flux-case"><b>{{nombre .JoursTotal}}</b><span>{{t "paquets bloqués en 30 jours"}}</span></div>{{end}}{{end}}</div>{{end}}
+<div class="flux-case{{if .NbAttente}} attention{{end}}"><b>{{nombre .NbAttente}}{{if .AttentePlus}}+{{end}}</b><span>{{majuscule (t "à confirmer")}}</span></div>
+{{if $.Admin}}<div class="flux-case{{if .EnRetard}} attention{{end}}"><b>{{.AJour}}<small> / {{len .Lecteurs}}</small></b><span>{{t "lecteurs à jour"}}</span></div>{{end}}</div>{{end}}</section>
 {{if .Plages}}<section class="carte bl-bloc"><div class="entete-carte"><h2>{{t "Plages à confirmer"}} <span class="pastille attention">{{len .Plages}}</span></h2></div>
 <p class="sous">{{t "Au moins 3 adresses insistantes du même réseau. Une plage bloque aussi les voisins : 256 adresses en IPv4 (/24), un réseau entier en IPv6 (/64). À éviter pour un fournisseur d'accès grand public. Jamais publiée sans confirmation."}}</p>
 <form method="post" action="/blocked-flows/block">{{template "csrf" $.CSRF}}
@@ -127,8 +127,7 @@
 {{if .Anciens}}<p class="message attention">{{t "Un script est trop vieux : il ne lit pas les plages et ne dit pas ce qu'il bloque. Le mettre à jour : « Comment l'utiliser », en bas."}}</p>{{end}}
 <ul class="bl-lecteurs bl-tuiles">{{range .Lecteurs}}<li class="{{if .Retard}}retard{{else if .Essai}}essai{{else}}ajour{{end}}"><div class="bl-lecteur-tete"><span class="puce petite {{if .Retard}}orange{{else if .Essai}}gris{{else}}vert{{end}}" aria-hidden="true"><svg class="icone"><use href="#i-{{if .Script}}machines{{else}}mur{{end}}"></use></svg></span><div><b>{{if .Nom}}{{.Nom}}{{else}}{{t "machine inconnue"}}{{end}}</b> <code>{{.IP}}</code></div>{{if .Retard}}<span class="pastille attention">{{t "ne lit plus"}}</span>{{else if .Essai}}<span class="pastille">{{t "nouveau"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}{{if .Ancien}} <span class="pastille attention">{{t "ancien script"}}</span>{{end}}</div>
 {{if .Compte}}<p class="bl-lecteur-n"><b>{{nombre .Paquets}}</b> {{t "paquets bloqués en 7 jours"}}</p>{{end}}{{with .Jours}}<svg class="bl-mini" viewBox="0 0 298 100" preserveAspectRatio="none" aria-hidden="true">{{template "bl-barres" .}}</svg>{{end}}
-<div class="bl-lecteur-pied"><small class="doux">{{t "Dernière lecture"}}{{t " : "}}{{quandS .Le}}</small><form method="post" action="/blocked-flows/block">{{template "csrf" $.CSRF}}<input type="hidden" name="lecteur" value="{{.Cle}}"><button name="action" value="oublier_lecteur" class="secondaire petit">{{t "Ne plus suivre"}}</button></form></div></li>{{end}}</ul>
-{{with .Jours}}<figure class="bl-bilan"><figcaption><b>{{t "Paquets bloqués par jour, 30 jours"}}</b> <small class="doux">{{nombre $.D.Blocage.JoursTotal}} {{t "en tout"}} · {{nombre $.D.Blocage.JoursHaut}} {{t "au plus en un jour"}}</small></figcaption><svg class="bl-courbe" viewBox="0 0 298 100" preserveAspectRatio="none" role="img" aria-label="{{t "Paquets bloqués par jour, 30 jours"}}">{{template "bl-barres" .}}</svg></figure>{{end}}</section>{{end}}
+<div class="bl-lecteur-pied"><small class="doux">{{t "Dernière lecture"}}{{t " : "}}{{quandS .Le}}</small><form method="post" action="/blocked-flows/block">{{template "csrf" $.CSRF}}<input type="hidden" name="lecteur" value="{{.Cle}}"><button name="action" value="oublier_lecteur" class="secondaire petit">{{t "Ne plus suivre"}}</button></form></div></li>{{end}}</ul></section>{{end}}
 <section class="carte bl-plus">
 {{if .Publiees}}<details class="bl-publiees"><summary><svg class="icone" aria-hidden="true"><use href="#i-mur"></use></svg><span>{{t "Adresses publiées"}} ({{.NbTout}})</span></summary><div class="bl-corps">
 <p class="sous">{{t "Confirmées ici ou ajoutées depuis Trafic web › Requêtes HTTP. Pour changer la durée : retirer, puis confirmer de nouveau."}}</p>

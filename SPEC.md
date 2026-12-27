@@ -24779,3 +24779,26 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Contrôles** : données de la capture rejouées, et un trafic continu ; jour et nuit, 390, 768 et 1400 px ; textes de la courbe à 4,5:1 au
   moins dans les 8 apparences.
 - **Tests** : `TestCourbeTempsNombre`, `TestCourbeCalme`. **À mettre à jour** : le serveur seulement.
+
+## 457. Même style soigné sur toutes les pages (demande du 27/12) **[À valider]**
+
+- **Demande** : « Tu peux faire plus classe ? Regarde aussi sur d'autres pages ».
+- **Constat** (30 pages regardées côte à côte) : les chiffres du haut avaient cinq styles différents, avec un trait de couleur qui suivait
+  l'arrondi des cases ; émojis dans les onglets de Flux bloqués.
+- **Fait** :
+  - un seul **bandeau de chiffres** partout : une surface, des filets fins, le nom au-dessus du chiffre. Pages : Vue d'ensemble, Machines,
+    fiche d'une machine, Mises à jour (système, agents, serveur), Tâches, Sauvegardes, Bases, Cybersécurité, Flux bloqués, Trafic web, Bande
+    passante, sous-réseaux et applications ;
+  - un **voyant** devant le nom à la place du trait : allumé avec un halo (rouge, orange, bleu, vert), anneau vide quand il n'y a rien ;
+  - cartes de machines, d'applications, de bases et d'intégrations : un repère droit et court à hauteur du titre ;
+  - **Liste de blocage** : état, courbe des 30 jours et chiffres dans un seul panneau en haut (la courbe était en bas de page) ;
+  - onglets de Flux bloqués : icônes dessinées, nombre à confirmer en pastille ;
+  - Trafic web : filtres posés sur la page, sans grande carte vide ; flèches de tri plus discrètes ; recherche de Cybersécurité à droite.
+- **Choix** : un bloc de style commun à la fin de `mirador.css`, avec l'arrondi et la police de chaque apparence. Téléphone : les
+  pastilles sur une ligne restent ; Bases passe à deux cases par ligne.
+- **Accessibilité** : option « signes » (✕ et ▲) gardée ; voyants visibles en contraste élevé et à l'impression ; contour au clavier.
+- **Coût** : aucune lecture de plus ; feuille de style 115 → 116 Kio compressée.
+- **Menaces** : rien de nouveau (apparence seulement).
+- **Contrôles** : 15 pages dans les 8 apparences, à 390, 768, 1024, 1200 et 1400 px (720 affichages) : aucun débordement, aucun mot coupé,
+  aucun texte des bandeaux sous 4,5:1.
+- **Tests** : `TestPageBlocage` complété. **À mettre à jour** : le serveur seulement.

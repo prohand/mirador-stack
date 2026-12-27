@@ -5157,6 +5157,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Zones grises « aucune requête » au lieu des diagonales, surface médiane-p95, valeur la plus haute écrite, requêtes par minute au survol.
 - **Mesures** : aucune lecture de plus, moins de 1 Kio par page. **À mettre à jour** : le serveur seulement.
 
+## Même style soigné sur toutes les pages (SPEC § 457) **[À valider]**
+
+- Un seul bandeau de chiffres avec voyants (avant : cinq styles), repère droit sur les cartes, courbe en tête de la liste de blocage, plus d'émojis dans les onglets.
+- **Mesures** : aucune lecture de plus ; style 115 → 116 Kio compressé. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
