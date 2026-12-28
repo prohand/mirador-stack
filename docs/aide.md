@@ -340,6 +340,8 @@ prometheus:
 - **Ailleurs dans mirador** : page d'une adresse IP, Cybersécurité (Attaques, Chronologie), Flux bloqués, Santé de mirador.
 - **Alertes** : *CrowdsecIllisible* (15 min sans réponse), *CrowdsecSansAlerte* (plus rien depuis un jour, alors qu'il y en a
   d'habitude dix), *CrowdsecPic* (plus de 30 alertes en une heure et cinq fois la moyenne).
+- **Désactiver** : onglet Réglages de la page › « Désactiver CrowdSec », ou Réglages › Fonctions. Plus rien n'est lu, la page quitte le menu, aucune
+  alerte ne part. Connexion et historique restent. CrowdSec lui-même continue. Pour la remettre : Réglages › Fonctions.
 - **Gardé** : 90 jours (détail : 30 jours) dans `crowdsec.db`, pas dans les sauvegardes : mirador relit ce que CrowdSec a encore.
 - **Retirer CrowdSec Web UI** : quand la page de mirador vous convient, arrêter son conteneur, puis supprimer son compte.
   Son nom est dans `cscli machines list` :

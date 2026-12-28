@@ -649,6 +649,10 @@ func (c *Console) postCrowdsec(q *req) {
 			reglages = cheminCrowdsec
 		}
 		c.retour(q, reglages, err, accorderTexteL(q.l, q.Tf("CrowdSec enregistré : %d alerte(s) depuis hier", n)))
+	case "desactiver":
+		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, false), "CrowdSec désactivé dans mirador")
+	case "activer":
+		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, true), "CrowdSec activé : résultat dans quelques secondes")
 	case "retirer":
 		c.retour(q, reglages, c.retirerCrowdsec(q, f), "ce CrowdSec n'est plus suivi : mot de passe et alertes effacés de mirador")
 	case "recherche", "recherche-supprimer":
@@ -837,6 +841,11 @@ func (c *Console) changerCrowdsec(q *req, oui bool) []reglageChange {
 			s.Demander()
 			return nil
 		}}}
+}
+
+// basculerCrowdsec : le même interrupteur, depuis la page CrowdSec.
+func (c *Console) basculerCrowdsec(q *req, oui bool) error {
+	return c.appliquer(context.WithoutCancel(q.r.Context()), c.changerCrowdsec(q, oui)...)
 }
 
 // cartesCrowdsec : page Intégrations.

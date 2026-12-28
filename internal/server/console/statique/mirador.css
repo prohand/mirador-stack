@@ -6885,6 +6885,7 @@ form:has(select[name="duree"] option[value="libre"]:checked) .cs-libre { display
 .cs-agent h3 { margin: 18px 0 8px; } .cs-agent details { margin-top: 12px; }
 .cs-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 32px; } .cs-tables > div { min-width: 0; } .cs-tables td { overflow-wrap: anywhere; } .cs-tables :is(th, td):first-child { padding-left: 0; } .cs-tables :is(th, td):last-child { padding-right: 0; }
 .cs-outils > .ligne { align-items: center; margin: 0; } .cs-outils .cs-export .bouton { padding: 5px 12px; font-size: 13px; }
+.cs-eteint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .cs-reglage > summary { cursor: pointer; } .cs-reglage > summary h2 { display: inline; margin: 0; } .cs-reglage[open] > summary { margin-bottom: 14px; }
 @media (max-width: 760px) { .cs-bilan { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-bilan > div:nth-child(3) { border-left: 0; } .cs-bilan > div:nth-child(n+3) { border-top: 1px solid var(--bord-doux); } }
 /* Une alerte : qui, quoi, puis chaque tentative. */

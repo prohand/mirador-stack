@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}{{$e := $d.E}}
 <div class="titre-page titre-court"><h1>CrowdSec</h1>{{if $d.Pret}}<form method="post" action="/crowdsec" class="ligne cs-lu">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="relire"><span class="cs-voyant{{if $e.Erreur}} ko{{else if not $d.Lu}} attente{{end}}">{{if $e.Erreur}}{{t "ne répond pas"}}{{else if $d.Lu}}{{t "connecté"}}{{else}}{{t "première lecture en attente"}}{{end}}</span>{{if $d.Lu}}<small class="doux">{{t "lu"}} {{quandS $d.Lu}}</small>{{end}} <button class="secondaire petit">{{t "Relire maintenant"}}</button></form>{{end}}</div>
-{{if $d.Eteinte}}<p class="message attention">{{t "Fonction éteinte : rien n'est lu et aucune alerte ne part. Les réglages sont gardés."}} <a href="/settings/features#crowdsec">{{t "Allumer"}}</a></p>{{end}}
+{{if $d.Eteinte}}<form method="post" action="/crowdsec" class="message attention cs-eteint">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="activer"><span>{{t "Fonction éteinte : rien n'est lu et aucune alerte ne part. Les réglages sont gardés."}}</span> <button class="petit">{{t "Activer CrowdSec"}}</button></form>{{end}}
 {{if $d.Pret}}{{template "cs-onglets" $d}}{{end}}{{if and $d.Pret (ne $d.Vue "listes") (ne $d.Vue "reglages")}}{{template "cs-serveurs" $d}}{{end}}
 {{if eq $d.Vue ""}}
 <nav class="segment cs-periode" aria-label="{{t "Période"}}">{{range $d.Periodes}}<a href="/crowdsec?periode={{.Cle}}{{if $d.Serveur}}&amp;serveur={{$d.Serveur}}{{end}}"{{if eq .Cle $d.P.Cle}} class="actif" aria-current="true"{{end}}>{{t .Nom}}</a>{{end}}</nav>
@@ -66,6 +66,9 @@ cscli allowlists add bureau 203.0.113.7 -d "Siège"</code></pre></section>
 {{else if eq $d.Vue "mesures"}}{{template "cs-mesures" $d}}
 {{else if eq $d.Vue "reglages"}}
 {{if not $d.Forms}}<p class="sous">{{t "mirador lit les alertes et les bannissements de votre CrowdSec chaque minute, et peut bannir et débannir. Il remplace l'outil CrowdSec Web UI."}}</p>{{end}}
+{{if $d.Pret}}<section class="carte" id="interrupteur"><div class="entete-carte"><h2>{{ic "reglages"}}{{t "CrowdSec dans mirador"}}</h2><span class="pastille ok">{{t "activé"}}</span></div>
+<p class="sous">{{t "Désactivé : mirador ne lit plus CrowdSec, la page quitte le menu et plus aucune alerte ne part. Connexion et historique restent. CrowdSec, lui, continue de protéger vos machines."}}</p>
+<form method="post" action="/crowdsec">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="desactiver"><button class="secondaire">{{t "Désactiver CrowdSec"}}</button></form></section>{{end}}
 {{range $d.Forms}}<section class="carte" id="crowdsec-{{.ID}}"><details class="cs-reglage"{{if or .Erreur (not .Plusieurs)}} open{{end}}><summary><h2>{{ic "bouclier"}}{{if .Plusieurs}}{{.Titre}}{{else}}{{t "Connexion à CrowdSec"}}{{end}}</h2>{{if .Plusieurs}} <small class="doux">{{.Adresse}}</small>{{end}}{{if .Erreur}} <span class="pastille erreur">{{t "ne répond pas"}}</span>{{end}}</summary>{{template "cs-reglage" (dict "F" . "CSRF" $.CSRF)}}
 <form method="post" action="/crowdsec">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="retirer"><input type="hidden" name="serveur" value="{{.ID}}"><button class="danger petit" data-confirmer="{{t "Ne plus suivre ce CrowdSec ? Son mot de passe et ses alertes sont effacés de mirador ; rien ne change dans CrowdSec."}}">{{t "Ne plus suivre ce CrowdSec"}}</button></form></details></section>
 {{end}}

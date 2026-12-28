@@ -335,6 +335,8 @@ prometheus:
 - **Elsewhere in mirador**: page of an IP address, Cybersecurity (Attacks, Timeline), Blocked flows, mirador health.
 - **Alerts**: *CrowdsecIllisible* (15 min without an answer), *CrowdsecSansAlerte* (nothing for a day, although there are usually
   ten), *CrowdsecPic* (more than 30 alerts in one hour and five times the average).
+- **Disable**: Settings tab of the page › "Disable CrowdSec", or Settings › Features. Nothing is read any more, the page leaves the menu, no alert is
+  sent. Connection and history are kept. CrowdSec itself keeps running. To bring it back: Settings › Features.
 - **Kept**: 90 days (details: 30 days) in `crowdsec.db`, not in the backups: mirador reads again what CrowdSec still has.
 - **Removing CrowdSec Web UI**: once the mirador page suits you, stop its container, then delete its account. Its name is in
   `cscli machines list`:

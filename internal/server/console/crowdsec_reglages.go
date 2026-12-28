@@ -179,5 +179,10 @@ func (c *Console) retirerCrowdsec(q *req, f champs) error {
 	if err := c.garderCrowdsec(ctx, q, k, "crowdsec_retire", avant); err != nil {
 		return err
 	}
+	if len(k.Serveurs) == 0 { // sinon le prochain ajouté resterait éteint
+		if err := c.basculerCrowdsec(q, true); err != nil {
+			return err
+		}
+	}
 	return c.opt.Crowdsec.Retirer(ctx, id)
 }

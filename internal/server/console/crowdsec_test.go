@@ -209,6 +209,100 @@ func TestPageCrowdsec(t *testing.T) {
 	pageContient(t, page("/address?ip=203.0.113.66"), nil, []string{`id="crowdsec"`})
 }
 
+// Désactiver (SPEC § 508) : plus de menu, de lecture ni d'alerte ; connexion et
+// historique gardés, et l'historique vieillit quand même.
+func TestCrowdsecDesactive(t *testing.T) {
+	b := nouveauBanc(t)
+	b.h.avancer(time.Since(b.h.maintenant()))
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	s, faux, adresse := b.crowdsecEssai(t)
+	alerte := func(ilYA time.Duration, ip string) {
+		faux.Ajouter(fausselapi.Alerte{T: b.h.maintenant().Add(-ilYA), Scenario: "crowdsecurity/ssh-bf", Machine: "vps", Valeur: ip, Pays: "NL", N: 6})
+	}
+	alerte(3*time.Hour, "203.0.113.66")
+	envoyer := func(v url.Values) string {
+		t.Helper()
+		v.Set("csrf", b.csrf(cl, cheminCrowdsec))
+		_, _, h := b.post(cl, cheminCrowdsec, v)
+		_, corps, _ := b.get(cl, h.Get("Location"))
+		return corps
+	}
+	tour := func() {
+		t.Helper()
+		if err := s.Tour(t.Context(), b.h.maintenant()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	total := func() int {
+		t.Helper()
+		n, _, _, err := s.Total(t.Context(), crowdsec.Filtre{Simulees: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	demandes := func() int {
+		faux.Mu.Lock()
+		defer faux.Mu.Unlock()
+		return len(faux.Demandes)
+	}
+	series := func() (n int) { s.Series(func(string, float64, ...string) { n++ }); return n }
+	menu := `<a href="/crowdsec"`
+	regler := func() string {
+		return envoyer(url.Values{"action": {"enregistrer"}, "adresse": {adresse}, "compte": {fausselapi.Compte}, "mdp": {fausselapi.MotDePasse}})
+	}
+	pageContient(t, regler(), []string{menu}, nil)
+	tour()
+	_, corps, _ := b.get(cl, cheminCrowdsec+"?vue=reglages")
+	pageContient(t, corps, []string{"Désactiver CrowdSec"}, []string{"Fonction éteinte"})
+	n := total()
+	if n == 0 || series() == 0 {
+		t.Fatal("rien lu")
+	}
+
+	pageContient(t, envoyer(url.Values{"action": {"desactiver"}}), []string{"Fonction éteinte", "Activer CrowdSec", adresse}, []string{menu, "Relire maintenant", "Désactiver CrowdSec"})
+	avant := demandes()
+	tour()
+	envoyer(url.Values{"action": {"bannir"}, "ip": {"203.0.113.90"}, "duree": {"7j"}})
+	if demandes() != avant || series() != 0 || s.Active("203.0.113.90", b.h.maintenant()) != nil {
+		t.Errorf("désactivé : %d demande(s), %d série(s)", demandes()-avant, series())
+	}
+	if total() != n {
+		t.Error("historique perdu", total(), n)
+	}
+	for _, x := range []string{"/crowdsec.csv", "/crowdsec.json", "/crowdsec/alert/1"} {
+		if code, _, _ := b.get(cl, x); code != http.StatusNotFound {
+			t.Errorf("%s désactivé : %d", x, code)
+		}
+	}
+	_, corps, _ = b.get(cl, "/address?ip=203.0.113.66")
+	pageContient(t, corps, nil, []string{`id="crowdsec"`})
+
+	alerte(time.Minute, "203.0.113.67") // pendant l'arrêt
+	pageContient(t, envoyer(url.Values{"action": {"activer"}}), []string{menu, "CrowdSec activé"}, []string{"Fonction éteinte"})
+	if tour(); demandes() == avant || series() == 0 {
+		t.Error("réactivé, pas relu")
+	}
+	if total() != n+1 {
+		t.Error("alerte reçue pendant l'arrêt pas rattrapée", total())
+	}
+	if b.nbAudit("crowdsec_eteint") != 1 || b.nbAudit("crowdsec_allume") != 1 {
+		t.Error("pas dans l'audit")
+	}
+
+	// Trois mois plus tard, toujours désactivé : l'historique est effacé.
+	envoyer(url.Values{"action": {"desactiver"}})
+	if err := s.Tour(t.Context(), b.h.maintenant().Add(crowdsec.Garde+48*time.Hour)); err != nil || total() != 0 {
+		t.Error("historique gardé", total(), err)
+	}
+	// Retiré pendant l'arrêt : le prochain ajouté est lu.
+	envoyer(url.Values{"action": {"retirer"}, "serveur": {"1"}})
+	if s.Eteint() {
+		t.Error("arrêt gardé sans CrowdSec")
+	}
+	pageContient(t, regler(), []string{menu}, []string{"Fonction éteinte"})
+}
+
 // À regarder (SPEC § 505) : machine muette, adresse revenue, jamais bannie,
 // scénario nouveau ; rien sur un historique trop court.
 func TestConstatsCrowdsec(t *testing.T) {

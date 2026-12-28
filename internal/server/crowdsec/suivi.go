@@ -381,10 +381,13 @@ func (s *Suivi) Essayer(ctx context.Context, r Reglage, mdp string) (n int, err 
 // Tour : une lecture de chaque CrowdSec, en même temps : l'un en panne ne
 // retient pas les autres.
 func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
-	if err := s.Synchroniser(ctx); err != nil || !s.Regle() {
+	if err := s.Synchroniser(ctx); err != nil || !s.Configure() {
 		return err
 	}
-	l := s.liste()
+	var l []*source
+	if !s.Eteint() { // éteint : rien n'est lu, mais l'historique vieillit quand même
+		l = s.liste()
+	}
 	errs := make([]error, len(l)+1)
 	var attente sync.WaitGroup
 	for i, x := range l {

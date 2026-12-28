@@ -2309,3 +2309,16 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Menaces** : rien de nouveau ; noms d'icônes échappés, jamais tirés d'une donnée.
 - **Coût** : voir `PROGRES.md`. Agents : rien ne change.
 - **Test** : `TestIconesDesBlocs` refuse un titre de bloc sans icône, ou une icône qui n'existe pas.
+
+## 508. Désactiver CrowdSec depuis sa page (demande du 28/12) **[À valider]**
+
+- **Avant** : seulement dans Réglages › Fonctions ; rien ne le disait sur la page CrowdSec.
+- **Maintenant** : bouton « Désactiver CrowdSec » dans son onglet Réglages, et « Activer CrowdSec » sur la page désactivée. Même réglage que la case de
+  Réglages › Fonctions, noté dans l'audit.
+- **Désactivé** : aucune demande à CrowdSec, page hors du menu, plus d'alerte, ni bannir ni débannir. Connexion et historique gardés. CrowdSec lui-même
+  continue : mirador ne l'arrête pas.
+- **Réactivé** : les alertes arrivées entre-temps sont lues.
+- **Corrigé** : dernier CrowdSec retiré pendant l'arrêt, le suivant serait resté désactivé ; et l'historique ne vieillissait plus (90 jours dépassés).
+- **Pas de code 2FA**, comme pour la messagerie et les tunnels : rien ne sort de plus, et CrowdSec protège toujours.
+- **Menaces** : couper pour cacher une attaque : administrateurs seulement, audit gardé, et CrowdSec garde ses alertes.
+- **Coût** : rien. **Test** : `TestCrowdsecDesactive`.
