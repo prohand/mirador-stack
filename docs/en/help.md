@@ -546,6 +546,7 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **"To watch"**: a few replaced sectors but stable, a hot disk, or rising cable errors (change the cable first).
 - **Commands**: `smartctl -t long` starts a test lasting several hours, harmless; `smartctl -a` shows the result. mirador does not run them.
 - **Alerts** ("Physical" template): unreadable sectors, new uncorrected errors, NVMe spare below 20% (adjustable).
+- **Sleeping disk**: it is not woken up to be read. The page shows its last known values, for 7 days.
 - **Behind a RAID card**: the card often hides the disks. Look at the management card's page instead (iDRAC, iLO…).
 - **Limit**: a disk can fail without any sign. Keep backups.
 
@@ -556,7 +557,7 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **What it is**: what each VM or container was given, compared with its busiest half hour over 30 days.
 - **Sources**: Proxmox (agent and root helper on the node), ESXi, Hyper-V, libvirt.
 - **A VM's memory**: read by the agent installed inside. Without an agent it is not judged: the host also counts the cache, so the figure would be too high.
-- **"Too early"**: 7 days of measurements are needed. Better: wait 30 days.
+- **"Too early"**: 7 days of measurements at today's size are needed. After a change of size, the count starts again. Better: wait 30 days.
 - **Commands**: to copy, for Proxmox only. A VM needs a full stop then a start. mirador changes nothing.
 - **Before shrinking**: think of rare jobs (year-end closing, big update).
 - **Calculation**: kept for one hour.

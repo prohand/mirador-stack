@@ -89,6 +89,17 @@ func TestDockerPlace(t *testing.T) {
 		"mirador_docker_image_inutile_octets|id=" + idB + "|image=app:2|cree=2026-01-01": 0,
 		"mirador_docker_volume_inutile|volume=vieux|projet=site|cree=2026-01-02":         0,
 	})
+	// Image refaite : l'ancienne perd son nom, la nouvelle le prend. L'ancien
+	// couple (identifiant, nom) repasse à 0.
+	reponses["/v1.44/system/df"] = `{"Images":[{"Id":"` + idB + `","RepoTags":["app:2"],"Size":9,"Containers":0}]}`
+	d.place.lu = time.Now().Add(-pasPlace)
+	collecter(t, d)
+	reponses["/v1.44/system/df"] = `{"Images":[{"Id":"` + idB + `","RepoTags":null,"Size":9,"Containers":0},{"Id":"` + idC + `","RepoTags":["app:2"],"Size":9,"Containers":1}]}`
+	d.place.lu = time.Now().Add(-pasPlace)
+	verifier(t, collecter(t, d), map[string]float64{
+		"mirador_docker_image_inutile_octets|id=" + idB + "|image=app:2|cree=": 0,
+		"mirador_docker_image_inutile_octets|id=" + idB + "|image=|cree=":      9,
+	})
 	// Relais d'avant : tout est refusé, les conteneurs sont toujours lus.
 	delete(reponses, "/v1.44/system/df")
 	delete(reponses, "/volumes")
@@ -107,4 +118,35 @@ func TestVersionPlace(t *testing.T) {
 			t.Errorf("%q : %q, %q attendu", v, g, veut)
 		}
 	}
+}
+
+// SPEC § 503 : Docker met longtemps à répondre. La collecte n'attend pas, et
+// prend la réponse à un tour suivant.
+func TestDockerPlaceLente(t *testing.T) {
+	bloque := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/system/df"):
+			<-bloque
+			_, _ = w.Write([]byte(`{"Images":[]}`))
+		case r.URL.Path == "/version":
+			_, _ = w.Write([]byte(`{"Version":"29.1","ApiVersion":"1.52"}`))
+		case r.URL.Path == "/volumes":
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			_, _ = w.Write([]byte(`[]`))
+		}
+	}))
+	defer srv.Close()
+	d, err := NewDocker(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Now()
+	p := collecter(t, d)
+	if _, la := p["mirador_docker_place|genre=images"]; la || p["node_docker_up"] != 1 || time.Since(t0) > attentePlace+3*time.Second {
+		t.Errorf("après %s : %v", time.Since(t0), p)
+	}
+	close(bloque)
+	verifier(t, collecter(t, d), map[string]float64{"mirador_docker_place|genre=images": 0, "mirador_docker_place|genre=volumes_inutiles": 0})
 }

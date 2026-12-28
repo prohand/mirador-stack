@@ -21,7 +21,7 @@
 <li>{{t "Trop petite : plus de 85 % du processeur, ou 90 % de la mémoire, pendant plus d'une heure par jour en moyenne."}}</li>
 <li>{{t "Taille conseillée : le plus fort des 30 jours, avec 25 à 40 % de marge. Un travail fait une fois par an n'y est pas."}}</li>
 {{if $d.SansAgent}}<li>{{t "Sans agent dans la VM, sa mémoire n'est pas jugée : l'hôte compte aussi le cache, le chiffre serait faux."}}</li>{{end}}
-{{if $d.Tot}}<li>{{t "Trop tôt : il faut 7 jours de mesures."}}</li>{{end}}</ul></section>
+{{if $d.Tot}}<li>{{t "Trop tôt : il faut 7 jours de mesures depuis le dernier changement de taille."}}</li>{{end}}</ul></section>
 {{if $d.Proxmox}}<section class="carte" id="commandes"><h2>{{t "Commandes à copier"}}</h2>
 <p class="aide">{{t "À lancer sur l'hôte Proxmox. Une VM prend sa nouvelle taille après un arrêt complet puis un démarrage ; un conteneur, tout de suite."}}</p>
 {{range $i, $l := $d.Lignes}}{{if or .CommandeCPU .CommandeMem}}<div class="mail-commande"><b>{{.Nom}}</b> <small class="doux">{{.Hote}}</small> <button type="button" class="secondaire petit" data-copier="#vm-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="vm-{{$i}}">{{with .CommandeCPU}}{{.}}

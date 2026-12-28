@@ -189,6 +189,7 @@ func (c *Console) alertesSemaine(ctx context.Context, debut, fin time.Time) []al
 	rows, err := c.db.QueryContext(ctx, `SELECT regle, gravite, etiquettes, active_le, fin FROM alertes
 		WHERE active_le >= ? AND active_le < ?`, debut.UnixMilli(), fin.UnixMilli())
 	if err != nil {
+		c.lectureRatee(ctx, "alertes de la période", err)
 		return nil
 	}
 	defer rows.Close()
@@ -220,7 +221,7 @@ func (c *Console) alertesSemaine(ctx context.Context, debut, fin time.Time) []al
 		a.duree = time.Duration(f-le) * time.Millisecond
 		out = append(out, a)
 	}
-	c.lectureIncomplete(rows.Err(), "alertesSemaine")
+	c.lectureRatee(ctx, "alertesSemaine", rows.Err())
 	return out
 }
 

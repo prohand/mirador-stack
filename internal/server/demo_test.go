@@ -325,6 +325,11 @@ func TestDemoInterface(t *testing.T) {
 					return v
 				}, "device", d, "temperature_type", "current")
 			}
+			// sdc dort depuis plus de deux heures (SPEC § 503).
+			for nom, v := range map[string]float64{"smartctl_device_smart_status": 1, "smartctl_device_power_on_seconds": 9e7} {
+				mk(nom, func(int) float64 { return v }, "device", "sdc")
+				series[len(series)-1].Points = series[len(series)-1].Points[:400]
+			}
 			mk("ssl_certs_found_total", func(int) float64 { return 2 })
 			// Détail par élément (SPEC § 21).
 			mk("ssl_cert_not_after_timestamp_seconds", func(int) float64 { return float64(now.Add(54 * 24 * time.Hour).Unix()) },
@@ -1507,6 +1512,10 @@ func prolongerDemo(ctx context.Context, s *Serveur, lots []stockage.Serie) {
 	for i, sr := range lots {
 		n := len(sr.Points)
 		if n < 2 {
+			continue
+		}
+		if time.Since(time.UnixMilli(sr.Points[n-1].T)) > 2*time.Hour { // déjà arrêtée : le reste
+			lots[i].Points = nil
 			continue
 		}
 		premier, dernier := sr.Points[0], sr.Points[n-1]

@@ -44,7 +44,7 @@ func TestPagePlaceDocker(t *testing.T) {
 
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, cheminPlaceDocker)
-	pageContient(t, corps, []string{"sudo docker image prune\nsudo docker image rm app:2\nsudo docker builder prune</pre>", "sudo docker volume rm donnees " + strings.Repeat("e", 64) + "</pre>",
+	pageContient(t, corps, []string{"sudo docker image prune &amp;&amp;\nsudo docker builder prune &amp;&amp;\nsudo docker image rm app:2</pre>", "sudo docker volume rm donnees " + strings.Repeat("e", 64) + "</pre>",
 		"sudo podman image rm localhost/outil:1</pre>", "4,0 Go", "01/03/2026", "42 de plus, pas montrés", "refus : le relais Docker", "--mirador --auto-update</pre>", "agent à mettre à jour : vieux", "Rien à récupérer : propre",
 		`aria-current="page" href="/containers/space"`}, []string{"partie:1", "rm app:2 x", "rm $(", "incomplète"})
 	if i, j := strings.Index(corps, "reste d'une mise à jour"), strings.Index(corps, "app:<wbr>2"); i < 0 || j < i {

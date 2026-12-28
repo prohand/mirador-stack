@@ -69,6 +69,7 @@ func (c *Console) pageImpact(q *req) {
 		return
 	}
 	ctx, lectures := suivreLectures(q.r.Context())
+	q.r = q.r.WithContext(ctx) // relevesTaches note aussi ses lectures ratées
 	p := c.lireParcLie(ctx, q)
 	v := vueImpact{M: m, Tombent: p.tombentAvec(m.Nom), Besoins: p.hauts[m.Nom]}
 	noms := []string{m.Nom}
@@ -122,10 +123,7 @@ func (c *Console) pageImpact(q *req) {
 	c.lectureRatee(ctx, "si cette machine s'arrête", err)
 	v.Apps = appsTouchees(svcs, tombees, surTombee)
 
-	det, lus := c.relevesTaches(q)
-	if !lus {
-		noterLecture(ctx, errSansMetriques)
-	}
+	det, _ := c.relevesTaches(q)
 	v.Copies, v.NbCopies = copiesChez(c.copiesSauv(ctx, q, det), tombees)
 	mots := taches.LireMots(ctx, c.db)
 	for _, d := range det {

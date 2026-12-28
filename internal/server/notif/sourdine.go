@@ -307,6 +307,21 @@ type Dependance struct {
 	enfant         cible
 }
 
+// Vise : la dépendance vaut-elle pour cette machine entière ? Un sélecteur qui
+// regarde autre chose que la machine ne vise que certaines alertes : non.
+func (d Dependance) Vise(machine, groupe, site string) bool {
+	switch c := d.enfant; {
+	case c.machine != "":
+		return c.machine == machine
+	case c.groupe != "":
+		return c.groupe == groupe
+	case c.site != "":
+		return c.site == site
+	default:
+		return len(c.filtres) > 0 && !slices.ContainsFunc(c.filtres, func(m *labels.Matcher) bool { return m.Name != "instance" || !m.Matches(machine) })
+	}
+}
+
 // --- Sourdine : tout ce qui est chargé ---------------------------------------------
 
 // Sourdine : éléments en vigueur, relus en base quand ils changent.

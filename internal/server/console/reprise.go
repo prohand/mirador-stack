@@ -262,10 +262,7 @@ func (c *Console) donneesReprise(ctx context.Context, q *req) vueReprise {
 	for _, x := range parc {
 		inv[x.Machine] = x
 	}
-	det, lus := c.relevesTaches(q)
-	if !lus {
-		noterLecture(ctx, errSansMetriques)
-	}
+	det, _ := c.relevesTaches(q) // illisibles : noté dans ctx, dit en tête du dossier
 	copies, err := c.copiesParNom(ctx, q, det, jour)
 	c.lectureRatee(ctx, "dossier de reprise", err)
 	noms, etapes := p.ordre(choix)
@@ -323,6 +320,7 @@ func (c *Console) donneesReprise(ctx context.Context, q *req) vueReprise {
 
 func (c *Console) pageReprise(q *req) {
 	ctx, lectures := suivreLectures(q.r.Context())
+	q.r = q.r.WithContext(ctx)
 	v := c.donneesReprise(ctx, q)
 	v.Incomplet = lectures.ratee.Load()
 	if q.r.URL.Query().Get("format") == "txt" {

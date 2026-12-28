@@ -139,9 +139,8 @@ func (c *Console) lireParcLie(ctx context.Context, q *req) *parcLie {
 	deps, err := notif.ListerDependances(ctx, c.db)
 	c.lectureRatee(ctx, "dépendances du parc", err)
 	for _, d := range deps {
-		quoi, val, _ := strings.Cut(d.Enfant, ":")
 		for nom, m := range p.machines {
-			if quoi == "machine" && nom == val || quoi == "groupe" && m.Groupe == val && val != "" || quoi == "site" && m.Site == val && val != "" {
+			if d.Vise(nom, m.Groupe, m.Site) {
 				p.lier(nom, d.Parent, lienDeclare)
 			}
 		}

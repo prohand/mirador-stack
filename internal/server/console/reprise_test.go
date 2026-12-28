@@ -3,12 +3,18 @@
 package console
 
 import (
+	"context"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+	"github.com/prometheus/prometheus/storage"
+
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/servicesmetier"
@@ -30,6 +36,10 @@ func TestEcheancesPerso(t *testing.T) {
 	poster(url.Values{"action": {"ecrire"}, "ech_nom": {"Contrat fibre"}, "ech_genre": {"contrat"}, "ech_date": {dans(90)}, "ech_rappel": {"30"}})
 	pageContient(t, page("/deadlines"), []string{"Licence &lt;antivirus&gt;", "client 4242", "Contrat fibre", "Licences", "renouvelé tout seul", "20 j"}, []string{"incomplète"})
 	pageContient(t, page("/deadlines?genre=contrat"), []string{"Contrat fibre"}, []string{"antivirus&gt;"})
+	// À plus d'un an : montrée quand même, sinon impossible à corriger.
+	poster(url.Values{"action": {"ecrire"}, "ech_nom": {"Bail du local"}, "ech_genre": {"contrat"}, "ech_date": {dans(900)}, "ech_rappel": {"30"}})
+	pageContient(t, page("/deadlines"), []string{"Plus tard", "Bail du local"}, nil)
+	b.executer(t, `DELETE FROM echeances_perso WHERE date = ?`, dans(900))
 	if l := EcheancesARappeler(t.Context(), b.c.db, b.h.maintenant()); len(l) != 1 || l[0].Jours != 20 || l[0].Genre != "licence" {
 		t.Fatalf("rappels : %+v", l)
 	}
@@ -204,4 +214,60 @@ func TestRepriseCompteLimite(t *testing.T) {
 	}
 	_, s, _ := b.get(lea, "/machines/pve1")
 	pageContient(t, s, nil, []string{"/impact"})
+}
+
+// SPEC § 503 : relevés illisibles, dits sur la page et dans le dossier.
+func TestRepriseIncomplete(t *testing.T) {
+	b, serie := bancMesures(t, "nas")
+	serie(1, "__name__", "up", "instance", "nas")
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	b.h.avancer(3 * time.Minute) // au-delà du cache de lecture
+	b.c.lecteur = alertes.NouveauLecteur(stockageCasse{b.mesures, "mirador_tache_fin_timestamp_seconds"}, nil)
+	for _, u := range []string{"/machines/nas/impact", "/recovery"} {
+		_, corps, _ := b.get(c, u)
+		pageContient(t, corps, []string{"incomplète"}, nil)
+	}
+	_, texte, _ := b.get(c, "/recovery?format=txt")
+	if !strings.Contains(texte, "incomplet") {
+		t.Errorf("texte : %.400s", texte)
+	}
+}
+
+// stockageCasse : une série illisible, les autres vont bien.
+type stockageCasse struct {
+	storage.Queryable
+	serie string
+}
+
+type lectureCasse struct {
+	storage.Querier
+	serie string
+}
+
+func (s stockageCasse) Querier(d, f int64) (storage.Querier, error) {
+	q, err := s.Queryable.Querier(d, f)
+	return lectureCasse{q, s.serie}, err
+}
+
+func (l lectureCasse) Select(ctx context.Context, tri bool, h *storage.SelectHints, ms ...*labels.Matcher) storage.SeriesSet {
+	for _, m := range ms {
+		if m.Name == labels.MetricName && m.Matches(l.serie) {
+			return storage.ErrSeriesSet(errors.New("disque illisible"))
+		}
+	}
+	return l.Querier.Select(ctx, tri, h, ms...)
+}
+
+// SPEC § 503 : une dépendance écrite pour plusieurs machines d'un coup.
+func TestDependancePlusieurs(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "nas", "web", "dns", "seule")
+	for _, s := range []string{`{instance=~"web|dns"}`, `{instance="seule", alertname="DisquePlein"}`} {
+		if _, err := notif.AjouterDependance(t.Context(), b.c.db, s, "nas", "t", "", b.h.maintenant()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(c, "/machines/nas/impact")
+	pageContient(t, corps, []string{`href="/machines/web"`, `href="/machines/dns"`}, []string{`href="/machines/seule"`})
 }

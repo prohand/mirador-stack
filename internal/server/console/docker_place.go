@@ -195,13 +195,15 @@ func (p *placeMachine) preparer() {
 	if p.SansNom > 0 {
 		cmds = append(cmds, debut+"image prune")
 	}
-	if len(noms) > 0 {
-		cmds = append(cmds, debut+"image rm "+strings.Join(noms, " "))
-	}
 	if p.Cache >= 1e6 && p.Outil == "docker" {
 		cmds = append(cmds, debut+"builder prune")
 	}
-	p.CmdImages = strings.Join(cmds, "\n")
+	if len(noms) > 0 {
+		cmds = append(cmds, debut+"image rm "+strings.Join(noms, " "))
+	}
+	// Une seule commande pour le shell : sinon, collée d'un coup, la ligne
+	// suivante répondrait à la question de « prune ».
+	p.CmdImages = strings.Join(cmds, " &&\n")
 	for _, x := range p.Volumes {
 		if reVolumeDocker.MatchString(x.Nom) {
 			volumes = append(volumes, x.Nom)

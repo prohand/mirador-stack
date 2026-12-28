@@ -21,8 +21,9 @@ import (
 const (
 	cheminDisques      = "/disks"
 	fenetreDisques     = "2h"
-	tempDisqueMax      = 55 // °C, comme l'alerte fournie
-	reserveDisqueBasse = 20 // %
+	gardeDisques       = "7d" // disque en veille : dernières valeurs connues
+	tempDisqueMax      = 55   // °C, comme l'alerte fournie
+	reserveDisqueBasse = 20   // %
 	reserveDisqueFinie = 10
 )
 
@@ -87,6 +88,10 @@ type disqueParc struct {
 	Defauts  float64 // secteurs remplacés, ou défectueux (NAS)
 	Attente  float64
 	Erreurs  float64
+
+	// Dort : rien lu depuis deux heures (en veille, machine éteinte, disque
+	// retiré) ; ses dernières valeurs connues restent montrées une semaine.
+	Dort bool
 
 	santeKO, nasPanne, nasCritique, nasAvertit bool
 	hausse, cable, crc                         float64
@@ -172,7 +177,7 @@ func rangDisque(etat string) int {
 	return 3
 }
 
-// lireDisques : état des disques à l'instant t. Quatre requêtes au plus, gardées
+// lireDisques : état des disques à l'instant t. Cinq requêtes au plus, gardées
 // 20 s par le cache de la console.
 func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 	par := map[string]*disqueParc{}
@@ -199,7 +204,7 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 		}
 	}
 	const series = `smartctl_device_smart_status|smartctl_device_temperature|smartctl_device_power_on_seconds|smartctl_device_available_spare|smartctl_device_attribute`
-	lire(`last_over_time({__name__=~"`+series+`"}[`+fenetreDisques+`])`, "device", true, false, func(d *disqueParc, e alertes.Echantillon) {
+	smart := func(d *disqueParc, e alertes.Echantillon) {
 		switch v := e.Valeur; e.Etiquettes.Get("__name__") {
 		case "smartctl_device_smart_status":
 			d.santeKO = v == 0
@@ -221,6 +226,13 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 				d.Erreurs = max(d.Erreurs, v)
 			}
 		}
+	}
+	recents := `last_over_time({__name__=~"` + series + `"}[` + fenetreDisques + `])`
+	lire(recents, "device", true, false, smart)
+	// L'agent ne réveille pas un disque qui dort : plus aucune mesure.
+	lire(`last_over_time({__name__=~"`+series+`"}[`+gardeDisques+`]) unless on (instance, device) `+recents, "device", true, false, func(d *disqueParc, e alertes.Echantillon) {
+		smart(d, e)
+		d.Dort, d.Temp = true, -1 // la température d'avant ne dit plus rien
 	})
 	lire(`last_over_time({job="snmp", __name__=~"diskModel|diskStatus|diskHealthStatus|diskTemperature|diskBadSector|diskRemainLife"}[`+fenetreDisques+`])`,
 		"diskID", true, true, func(d *disqueParc, e alertes.Echantillon) {

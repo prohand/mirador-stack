@@ -101,7 +101,6 @@
   "Trop grandes": "Too large",
   "Trop petite : plus de 85 % du processeur, ou 90 % de la mémoire, pendant plus d'une heure par jour en moyenne.": "Too small: more than 85% of the CPU, or 90% of the memory, for over an hour a day on average.",
   "Trop petites": "Too small",
-  "Trop tôt : il faut 7 jours de mesures.": "Too early: 7 days of measurements are needed.",
   "Tâches et sauvegardes": "Tasks and backups",
   "Tâches et sauvegardes en échec": "Failed tasks and backups",
   "Un disque peut lâcher sans aucun signe : cette page ne remplace pas une sauvegarde.": "A disk can fail without any sign: this page does not replace a backup.",
@@ -140,5 +139,8 @@
   "À surveiller": "To watch",
   "Échéances": "Deadlines",
   "Échéances des 3 mois suivants": "Deadlines in the following 3 months",
-  "à remplacer": "to replace"
+  "à remplacer": "to replace",
+  "Trop tôt : il faut 7 jours de mesures depuis le dernier changement de taille.": "Too early: 7 days of measurements are needed since the last change of size.",
+  "en veille ou éteint : dernières valeurs connues": "asleep or off: last known values",
+  "Un disque en veille n'est pas réveillé pour être lu. Rien depuis 7 jours : il disparaît de la liste.": "A sleeping disk is not woken up to be read. Nothing for 7 days: it leaves the list."
 }

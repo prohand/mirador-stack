@@ -155,8 +155,8 @@ func changerEcheance(ctx context.Context, db *sql.DB, action, nom, apres, qui st
 
 // LireEcheancePerso : une échéance.
 func LireEcheancePerso(ctx context.Context, db *sql.DB, id int64) (EcheancePerso, error) {
-	es, err := echeancesPerso(ctx, db, `WHERE id = ?`, id)
-	if err == nil && len(es) == 0 {
+	es, err := echeancesPerso(ctx, db, id)
+	if err == nil && (id == 0 || len(es) == 0) {
 		err = errEcheanceInconnue
 	}
 	if err != nil {
@@ -167,11 +167,12 @@ func LireEcheancePerso(ctx context.Context, db *sql.DB, id int64) (EcheancePerso
 
 // EcheancesPerso : toutes, par date.
 func EcheancesPerso(ctx context.Context, db *sql.DB) ([]EcheancePerso, error) {
-	return echeancesPerso(ctx, db, ``)
+	return echeancesPerso(ctx, db, 0)
 }
 
-func echeancesPerso(ctx context.Context, db *sql.DB, ou string, args ...any) ([]EcheancePerso, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, nom, genre, date, rappel, note, auto FROM echeances_perso `+ou+` ORDER BY date, id`, args...)
+// echeancesPerso : une seule échéance, ou toutes (0).
+func echeancesPerso(ctx context.Context, db *sql.DB, id int64) ([]EcheancePerso, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, nom, genre, date, rappel, note, auto FROM echeances_perso WHERE ? = 0 OR id = ? ORDER BY date, id`, id, id)
 	if err != nil {
 		return nil, err
 	}

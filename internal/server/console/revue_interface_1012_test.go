@@ -164,6 +164,10 @@ func TestIpamAncresEtMachines(t *testing.T) {
 			t.Errorf("%s : lien du plan vers la ligne", chemin)
 		}
 	}
+	// Ligne cachée par un filtre : la case mène à la liste complète.
+	if _, corps, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24&f=libres"); strings.Contains(corps, `href="#a-192`) || !strings.Contains(corps, `/ipam/subnet?p=192.168.10.0%2F24#a-192-168-10-60"`) {
+		t.Error("filtre : la case du plan ne mène nulle part")
+	}
 }
 
 // --- Page Alertes : filtres, frise, pages, tuiles --------------------------------------

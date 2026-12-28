@@ -611,6 +611,7 @@ func (c *Console) pageIpamReseau(q *req) {
 		for i, x := range d.Libres {
 			d.Libres[i] = strings.Replace(x, " à ", q.T(" à "), 1)
 		}
+		liensPlan(d.Cellules, nil, as, d.Prefixe)
 		c.rendre(q, "ipam-reseau", premierNonVide(d.Nom, d.Prefixe), "ipam", d)
 		return
 	}
@@ -656,6 +657,7 @@ func (c *Console) pageIpamReseau(q *req) {
 		d.Lignes = append(d.Lignes, l)
 	}
 	ancresUniques(d.Lignes)
+	liensPlan(d.Cellules, d.Lignes, as, d.Prefixe)
 	if d.Page > 1 {
 		base.Set("page", strconv.Itoa(d.Page-1))
 		d.Precedente = "/ipam/subnet?" + base.Encode()
@@ -732,6 +734,30 @@ func plan(l i18n.Langue, p netip.Prefix, as []ipam.Adresse) ([]celluleIpam, stri
 		out = append(out, cl)
 	}
 	return out, ""
+}
+
+// liensPlan : une case dont la ligne n'est pas montrée (filtre, autre page de
+// la liste) mène à la page de la liste complète où elle se trouve.
+func liensPlan(cs []celluleIpam, montrees []ligneAdresseIpam, as []ipam.Adresse, prefixe string) {
+	la := make(map[string]bool, len(montrees))
+	for _, l := range montrees {
+		la["#"+l.Ancre] = true
+	}
+	page := map[string]int{}
+	for i, a := range as {
+		if k := "#" + ancreIP(a.IP.String()); page[k] == 0 {
+			page[k] = 1 + i/ipam.ParPage
+		}
+	}
+	for i := range cs {
+		if l := cs[i].Lien; l != "" && !la[l] {
+			v := url.Values{"p": {prefixe}}
+			if n := page[l]; n > 1 {
+				v.Set("page", strconv.Itoa(n))
+			}
+			cs[i].Lien = "/ipam/subnet?" + v.Encode() + l
+		}
+	}
 }
 
 // plagesLibres : plages d'adresses libres (« 192.168.10.63 à .99 (37) »),

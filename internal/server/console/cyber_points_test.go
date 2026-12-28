@@ -28,7 +28,7 @@ func bancMesures(t *testing.T, machines ...string) (b *banc, serie func(v float6
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	b.c.lecteur = alertes.NouveauLecteur(db, nil)
+	b.c.lecteur, b.mesures = alertes.NouveauLecteur(db, nil), db
 	return b, func(v float64, etq ...string) {
 		t.Helper()
 		app := db.Appender(t.Context())

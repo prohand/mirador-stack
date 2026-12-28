@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	essais "mirador-stack/internal/sondes"
 )
@@ -96,6 +97,67 @@ func TestPeripherique(t *testing.T) {
 	}
 }
 
+// SPEC § 503 : un disque qui dort n'est plus lu ; il reste dans la liste une
+// semaine, sans sa température.
+func TestDisqueEnVeille(t *testing.T) {
+	b, serie := bancMesures(t, "nas1")
+	lire := func(d string) {
+		serie(1, "__name__", "smartctl_device_smart_status", "instance", "nas1", "device", d)
+		serie(31, "__name__", "smartctl_device_temperature", "instance", "nas1", "device", d, "temperature_type", "current")
+	}
+	lire("sda")
+	b.h.avancer(5 * 24 * time.Hour)
+	lire("sdb")
+	l := b.c.lireDisques(t.Context(), b.h.maintenant())
+	if len(l) != 2 || l[0].Nom != "sda" || !l[0].Dort || l[0].Temp > 0 || l[0].Etat != "ok" || l[1].Dort || l[1].Temp != 31 {
+		t.Errorf("%+v", l)
+	}
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(c, cheminDisques)
+	pageContient(t, corps, []string{"en veille ou éteint", "Rien depuis 7 jours"}, []string{"incomplète"})
+	b.h.avancer(3 * 24 * time.Hour)
+	if l = b.c.lireDisques(t.Context(), b.h.maintenant()); len(l) != 1 {
+		t.Errorf("huit jours après : %+v", l)
+	}
+}
+
+// SPEC § 503 : une VM agrandie n'est pas jugée sur son ancienne taille ; une
+// lecture ratée avant n'est pas gardée une heure.
+func TestTailleVMChangee(t *testing.T) {
+	b, serie := bancMesures(t, "pve1")
+	secondes := 0.0
+	relever := func(d time.Duration, coeurs, usage float64) {
+		b.h.avancer(d)
+		secondes += d.Seconds() * usage
+		for n, v := range map[string]float64{"info": 1, "en_marche": 1, "coeurs": coeurs, "cpu_secondes_total": secondes, "memoire_max_octets": 4 * gio, "memoire_octets": gio} {
+			serie(v, "__name__", "mirador_pve_invite_"+n, "instance", "pve1", "id", "101", "type", "qemu", "nom", "web")
+		}
+	}
+	for range 10 * 24 * 4 {
+		relever(15*time.Minute, 2, 1.98)
+	}
+	for range 10 * 24 * 4 { // agrandie il y a dix jours
+		relever(15*time.Minute, 8, 3)
+	}
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	// Une lecture ratée : page incomplète, rien n'est gardé.
+	bon := b.c.lecteur
+	relever(15*time.Minute, 8, 3) // au-delà du cache de lecture
+	b.c.lecteur = alertes.NouveauLecteur(stockageCasse{b.mesures, "mirador_pve_invite_info"}, nil)
+	_, corps, _ := b.get(c, cheminTailleVM)
+	pageContient(t, corps, []string{"incomplète"}, nil)
+	if b.c.lecteur = bon; !b.c.tailleVM.expire.IsZero() {
+		t.Error("résultat incomplet gardé")
+	}
+	relever(15*time.Minute, 8, 3)
+	_, corps, _ = b.get(c, cheminTailleVM)
+	pageContient(t, corps, []string{"web"}, []string{"trop petite", "trop tôt", "incomplète"})
+	// Agrandie à l'instant : trop tôt, même avec le calcul gardé en mémoire.
+	relever(15*time.Minute, 12, 3)
+	_, corps, _ = b.get(c, cheminTailleVM)
+	pageContient(t, corps, []string{"trop tôt"}, []string{"trop petite", "trop grande"})
+}
+
 // SPEC § 492 : avis et tailles conseillées.
 func TestJugerTailleVM(t *testing.T) {
 	plein := joursTailleVM * 48
@@ -124,7 +186,7 @@ func TestJugerTailleVM(t *testing.T) {
 			t.Errorf("%s : %+v", x.nom, l)
 		}
 	}
-	if g := usageDe([]float64{math.NaN(), 1, 0.5, math.Inf(1), -1}); g.N != 2 || g.Pic != 1 {
+	if g := usageDe([]int64{1, 2, 3, 4, 5, 0}, []float64{math.NaN(), 1, 0.5, math.Inf(1), -1, 7}, 1); g.N != 2 || g.Pic != 1 {
 		t.Errorf("usageDe : %+v", g)
 	}
 }
@@ -273,7 +335,7 @@ func TestEcheancesEtRapport(t *testing.T) {
 	}
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, cheminEcheances)
-	pageContient(t, corps, []string{"Dépassées", "Debian 11", "Camille", "www.<wbr>example.<wbr>org", ">5 j<", "contrat 42", "15/02/2027", "nas.<wbr>pem", "1 échéance à plus d"}, []string{"loin.pem", ">40 j<", "incomplète"})
+	pageContient(t, corps, []string{"Dépassées", "Debian 11", "Camille", "www.<wbr>example.<wbr>org", ">5 j<", "contrat 42", "15/02/2027", "nas.<wbr>pem", "1 échéance à plus d"}, []string{"Plus tard", "loin.pem", ">40 j<", "incomplète"})
 	_, corps, _ = b.get(c, cheminEcheances+"?genre=garantie")
 	pageContient(t, corps, []string{"contrat 42"}, []string{"Camille", "Debian 11"})
 
@@ -293,7 +355,20 @@ func TestEcheancesEtRapport(t *testing.T) {
 	if _, trouve, _ := b.c.lireRapportParc(ctx, "2026-12"); trouve {
 		t.Fatal("écrit avant la fin du mois")
 	}
-	b.h.avancer(3 * time.Hour)
+	b.h.avancer(20 * time.Minute) // 0 h 10, heure de Paris : le mois en cours n'a encore aucune heure entière
+	suivi, lectures := suivreLectures(ctx)
+	if b.c.calculerRapportParc(suivi, "2027-01", b.h.maintenant()); lectures.ratee.Load() {
+		t.Error("premières minutes du mois : dit incomplet")
+	}
+	b.h.avancer(160 * time.Minute)
+	// Une lecture de la base ratée : rien n'est figé.
+	b.executer(t, `ALTER TABLE maintenances RENAME TO cachee`)
+	b.c.tourRapportParc(ctx, b.h.maintenant())
+	b.executer(t, `ALTER TABLE cachee RENAME TO maintenances`)
+	if _, trouve, _ := b.c.lireRapportParc(ctx, "2026-12"); trouve {
+		t.Fatal("rapport figé malgré une lecture ratée")
+	}
+	b.c.rapportParcEssai = time.Time{}
 	b.c.tourRapportParc(ctx, b.h.maintenant())
 	r, trouve, err := b.c.lireRapportParc(ctx, "2026-12")
 	if !trouve || err != nil || !r.Fini || r.Alertes != 2 || r.Critiques != 1 || r.Machines != 2 || r.Arret != 3600 || len(r.Disques) != 1 || len(r.Securite) != 1 || r.NbTaches != 1 {

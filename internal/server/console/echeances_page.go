@@ -172,13 +172,13 @@ func (c *Console) pageEcheances(q *req) {
 	ctx, lectures := suivreLectures(q.r.Context())
 	v := vueEcheances{Genre: q.r.URL.Query().Get("genre")}
 	compte := map[string]int{}
-	groupes := []groupeEcheances{{Titre: "Dépassées"}, {Titre: "Dans les 30 jours"}, {Titre: "Dans les 3 mois"}, {Titre: "Dans l'année"}}
+	groupes := []groupeEcheances{{Titre: "Dépassées"}, {Titre: "Dans les 30 jours"}, {Titre: "Dans les 3 mois"}, {Titre: "Dans l'année"}, {Titre: "Plus tard"}}
 	toutes := c.toutesEcheances(ctx, q.l, q.admin(), q.t)
 	if !slices.ContainsFunc(toutes, func(e echeance) bool { return e.Genre == v.Genre }) {
 		v.Genre = ""
 	}
 	for _, e := range toutes {
-		if e.Jours > joursEcheanceLin {
+		if e.Jours > joursEcheanceLin && e.ID == 0 { // écrite à la main : toujours là, pour la corriger
 			v.Loin += b2i(v.Genre == "" || v.Genre == e.Genre)
 			continue
 		}
@@ -194,6 +194,8 @@ func (c *Console) pageEcheances(q *req) {
 			g = 1
 		case e.Jours <= joursEcheanceProche:
 			g = 2
+		case e.Jours > joursEcheanceLin:
+			g = 4
 		}
 		e.Date = e.Jour(q.l)
 		groupes[g].Lignes = append(groupes[g].Lignes, e)

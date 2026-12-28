@@ -555,6 +555,7 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **« À surveiller »** : quelques secteurs remplacés mais stables, un disque chaud, ou des erreurs de câble en hausse (changer d'abord le câble).
 - **Commandes** : `smartctl -t long` lance un test de plusieurs heures, sans danger ; `smartctl -a` montre le résultat. mirador ne les lance pas.
 - **Alertes** (modèle « Physique ») : secteurs illisibles, nouvelles erreurs non corrigées, réserve NVMe sous 20 % (réglable).
+- **Disque en veille** : il n'est pas réveillé pour être lu. La page montre ses dernières valeurs connues, pendant 7 jours.
 - **Derrière une carte RAID** : la carte cache souvent les disques. Regarder alors la page de la carte de gestion (iDRAC, iLO…).
 - **Limite** : un disque peut lâcher sans aucun signe. Garder des sauvegardes.
 
@@ -565,7 +566,7 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **Ce que c'est** : ce que chaque VM ou conteneur a reçu, comparé à sa demi-heure la plus chargée sur 30 jours.
 - **Sources** : Proxmox (agent et assistant root sur le nœud), ESXi, Hyper-V, libvirt.
 - **Mémoire d'une VM** : lue par l'agent installé dedans. Sans agent, elle n'est pas jugée : l'hôte compte aussi le cache, le chiffre serait trop haut.
-- **« Trop tôt »** : il faut 7 jours de mesures. Mieux : attendre 30 jours.
+- **« Trop tôt »** : il faut 7 jours de mesures à la taille d'aujourd'hui. Après un changement de taille, on recommence à compter. Mieux : attendre 30 jours.
 - **Commandes** : à copier, pour Proxmox seulement. Une VM demande un arrêt complet puis un démarrage. mirador ne change rien.
 - **Avant de réduire** : penser aux travaux rares (clôture de l'année, grosse mise à jour).
 - **Calcul** : gardé une heure.

@@ -2209,3 +2209,23 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   Le contenu des consignes n'est pas dans l'audit. Noms venus des machines nettoyés dans le texte.
 - **Coût** : 7,8 ms par page, rien de gardé. Un réglage en base. Agents : rien ne change.
 - **Tests** : `TestOrdreReprise`, `TestDossierReprise`, `TestRepriseCompteLimite`.
+
+## 503. Recherche de bugs dans ce qui est nouveau depuis la 0.46.0 (demande du 28/12) **[À valider]**
+
+- **Rapport du mois** : une lecture de la base ratée empêche maintenant de figer un mois faux ; plus de faux « incomplet » les deux premières heures du mois.
+- **Place Docker** : une image refaite n'apparaît plus deux fois sous le même nom (la commande aurait pu viser la mauvaise). Commandes liées par
+  « && » : collées d'un coup, la ligne suivante ne répond plus à la question de Docker. L'agent n'attend plus un Docker lent : 2 s au plus par
+  tour, la réponse est prise plus tard ; 2 minutes au plus par lecture.
+- **Taille des VM** : une VM agrandie est jugée depuis son changement de taille, plus sur l'ancienne (changement vu à 6 heures près). Un résultat
+  calculé après une lecture ratée n'est plus gardé une heure.
+- **Disques** : un disque en veille reste dans la liste 7 jours, avec ses dernières valeurs et sans température. Avant : disparu après 2 heures.
+- **Hors du site** : une sauvegarde Proxmox vers un second stockage compte, même si la VM est aussi dans un PBS. Proxmox ne dit pas la sorte du
+  stockage : celui qui a rempli un PBS pendant la tâche est reconnu à l'heure. Dans le doute, il ne compte pas.
+- **Échéances** : une date écrite à la main à plus d'un an est montrée (« Plus tard »), donc on peut la corriger.
+- **Si elle s'arrête, Reprise** : relevés des tâches illisibles dits aussi dans le fichier texte ; dépendances écrites pour plusieurs machines d'un
+  coup comprises. Une dépendance qui ne vise que certaines alertes n'est pas prise pour toute la machine.
+- **Adresses IP** : une case du plan dont la ligne est cachée par un filtre, ou sur une autre page, mène à la liste complète.
+- **Menaces** : rien de nouveau à lire ni à écrire ; l'agent fait les mêmes lectures, une fois par heure.
+- **Coût** : voir `PROGRES.md`. Agent : une lecture en attente au plus à la fois.
+- **Tests** : un par défaut, en échec sans la correction : `TestDockerPlace`, `TestDockerPlaceLente`, `TestTailleVMChangee`, `TestDisqueEnVeille`, `TestHorsSite`,
+  `TestEcheancesEtRapport`, `TestEcheancesPerso`, `TestRepriseIncomplete`, `TestDependancePlusieurs`, `TestPagePlaceDocker`, `TestIpamAncresEtMachines`.

@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,7 +28,9 @@ import (
 
 const (
 	pasPlace      = time.Hour
-	maxPlace      = 40 // images, et volumes, nommés au plus ; les totaux comptent tout
+	delaiPlace    = 2 * time.Minute // par requête
+	attentePlace  = 2 * time.Second // de la collecte, à chaque tour
+	maxPlace      = 40              // images, et volumes, nommés au plus ; les totaux comptent tout
 	requetePlace  = "/system/df?type=image&type=build-cache"
 	volumesLibres = `/volumes?filters=%7B%22dangling%22%3A%5B%22true%22%5D%7D` // {"dangling":["true"]}
 )
@@ -51,8 +54,18 @@ type volumeDocker struct {
 
 // placeDocker : ce qui a été envoyé au dernier relevé.
 type placeDocker struct {
-	lu   time.Time
-	vues map[string]serieVue
+	lu     time.Time
+	vues   map[string]serieVue
+	arrive chan lecturePlace // lecture en cours ; nil : aucune
+}
+
+// lecturePlace : réponses de Docker, lues à part de la collecte.
+type lecturePlace struct {
+	images     []imageDocker
+	cache      int64
+	volumes    []volumeDocker
+	err        error
+	errVolumes error
 }
 
 type serieVue struct {
@@ -60,26 +73,36 @@ type serieVue struct {
 	etiquette []metrics.Label
 }
 
-// ajouterPlace : au plus une lecture par heure, même ratée.
+// ajouterPlace : au plus une lecture par heure, même ratée. Docker peut mettre
+// longtemps à mesurer des centaines d'images : la collecte attend un peu, puis
+// prend la réponse à un tour suivant.
 func (d *Docker) ajouterPlace(b *metrics.Batch, conteneurs []conteneurListe, maintenant time.Time) {
-	if !d.place.lu.IsZero() && maintenant.Sub(d.place.lu) < pasPlace {
+	if d.place.arrive == nil {
+		if !d.place.lu.IsZero() && maintenant.Sub(d.place.lu) < pasPlace {
+			return
+		}
+		d.place.lu = maintenant
+		arrive := make(chan lecturePlace, 1) // jamais bloqué, même si personne ne lit
+		d.place.arrive = arrive
+		patient := &Docker{base: d.base, client: &http.Client{Transport: d.client.Transport}, versionAPI: d.versionAPI}
+		go func() { arrive <- patient.lirePlace() }()
+	}
+	var lu lecturePlace
+	attente := time.NewTimer(attentePlace)
+	defer attente.Stop()
+	select {
+	case lu = <-d.place.arrive:
+		d.place.arrive = nil
+	case <-attente.C:
 		return
 	}
-	d.place.lu = maintenant
-	ctx, annuler := context.WithTimeout(context.Background(), d.delai)
-	defer annuler()
-
-	images, cache, err := d.lireImages(ctx)
-	if err != nil {
-		if errors.Is(err, errDockerRefuse) {
+	images, cache, errVolumes := lu.images, lu.cache, lu.errVolumes
+	if lu.err != nil {
+		if errors.Is(lu.err, errDockerRefuse) {
 			b.Add("mirador_docker_place_refusee", 1)
 		}
 		return
 	}
-	var volumes struct {
-		Volumes []volumeDocker `json:"Volumes"`
-	}
-	errVolumes := d.get(ctx, volumesLibres, &volumes)
 	b.Add("mirador_docker_place_refusee", bool01(errors.Is(errVolumes, errDockerRefuse)))
 
 	vues := map[string]serieVue{}
@@ -118,7 +141,9 @@ func (d *Docker) ajouterPlace(b *metrics.Batch, conteneurs []conteneurListe, mai
 			cree = time.Unix(i.Created, 0).UTC().Format(time.DateOnly)
 		}
 		// Au moins un octet : 0 veut dire « partie ».
-		envoyer("mirador_docker_image_inutile_octets", i.ID, float64(max(propre(i), 1)),
+		// Le nom fait partie de la clé : une image refaite prend le nom de
+		// l'ancienne, qui doit repasser à 0 sous ce nom.
+		envoyer("mirador_docker_image_inutile_octets", i.ID+"\x00"+nom, float64(max(propre(i), 1)),
 			metrics.L("id", idImage(i.ID)), metrics.L("image", nom), metrics.L("cree", cree))
 	}
 	genre := func(g string, v int64) { b.Add("mirador_docker_place", float64(v), metrics.L("genre", g)) }
@@ -130,13 +155,15 @@ func (d *Docker) ajouterPlace(b *metrics.Batch, conteneurs []conteneurListe, mai
 		genre("cache_octets", cache)
 	}
 	if errVolumes == nil {
-		vs := volumes.Volumes
+		vs := lu.volumes
 		slices.SortFunc(vs, func(a, b volumeDocker) int { return cmp.Compare(a.Name, b.Name) })
 		genre("volumes_inutiles", int64(len(vs)))
 		for _, v := range vs[:min(len(vs), maxPlace)] {
 			cree, _, _ := strings.Cut(v.CreatedAt, "T")
-			envoyer("mirador_docker_volume_inutile", v.Name, 1, metrics.L("volume", v.Name[:min(len(v.Name), 200)]),
-				metrics.L("projet", v.Labels["com.docker.compose.project"]), metrics.L("cree", cree[:min(len(cree), 10)]))
+			cree = cree[:min(len(cree), 10)]
+			projet := v.Labels["com.docker.compose.project"]
+			envoyer("mirador_docker_volume_inutile", v.Name+"\x00"+projet+"\x00"+cree, 1, metrics.L("volume", v.Name[:min(len(v.Name), 200)]),
+				metrics.L("projet", projet), metrics.L("cree", cree))
 		}
 	}
 	for cle, s := range d.place.vues {
@@ -145,6 +172,25 @@ func (d *Docker) ajouterPlace(b *metrics.Batch, conteneurs []conteneurListe, mai
 		}
 	}
 	d.place.vues = vues
+}
+
+// lirePlace : les deux lectures, chacune avec son délai.
+func (d *Docker) lirePlace() (r lecturePlace) {
+	if r.images, r.cache, r.err = d.lireImages(); r.err != nil {
+		return r
+	}
+	var v struct {
+		Volumes []volumeDocker `json:"Volumes"`
+	}
+	r.errVolumes = d.getPatient(volumesLibres, &v)
+	r.volumes = v.Volumes
+	return r
+}
+
+func (d *Docker) getPatient(chemin string, v any) error {
+	ctx, annuler := context.WithTimeout(context.Background(), delaiPlace)
+	defer annuler()
+	return d.get(ctx, chemin, v)
 }
 
 // propre : taille d'une image sans les couches partagées avec une autre.
@@ -156,7 +202,7 @@ func propre(i imageDocker) int64 {
 // inconnu). « /system/df » limité aux images et au cache : depuis l'API 1.42
 // (Docker 23). Avant, et chez Podman, Docker ignorerait la limite et
 // mesurerait aussi les volumes : la liste simple suffit.
-func (d *Docker) lireImages(ctx context.Context) (images []imageDocker, cache int64, err error) {
+func (d *Docker) lireImages() (images []imageDocker, cache int64, err error) {
 	if v := versionPlace(d.versionAPI); v != "" {
 		var df struct {
 			Images     []imageDocker `json:"Images"`
@@ -166,7 +212,7 @@ func (d *Docker) lireImages(ctx context.Context) (images []imageDocker, cache in
 				Shared bool  `json:"Shared"`
 			} `json:"BuildCache"`
 		}
-		if err = d.get(ctx, v+requetePlace, &df); err == nil {
+		if err = d.getPatient(v+requetePlace, &df); err == nil {
 			for _, c := range df.BuildCache {
 				if !c.InUse && !c.Shared {
 					cache += c.Size
@@ -175,7 +221,7 @@ func (d *Docker) lireImages(ctx context.Context) (images []imageDocker, cache in
 			return df.Images, cache, nil
 		}
 	}
-	err = d.get(ctx, "/images/json", &images)
+	err = d.getPatient("/images/json", &images)
 	return images, -1, err
 }
 
