@@ -92,6 +92,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /services/{nom}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/applications/"+url.PathEscape(r.PathValue("nom")), http.StatusMovedPermanently)
 	})
+	m.HandleFunc("GET "+cheminPlaceDocker, c.lecture(c.pagePlaceDocker)) // SPEC § 496
 	m.HandleFunc("GET /containers/{machine}/{nom}", c.lecture(c.ficheConteneur))
 	m.HandleFunc("POST /labels", c.admin(c.postEtiquettes))
 	m.HandleFunc("POST /applications", c.admin(c.postServices))
@@ -2445,7 +2446,7 @@ func (c *Console) donneesAller(q *req) {
 	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
 	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
 	// (« IPAM » existe en page et en réglage).
-	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Disques", "Page", cheminDisques}, destination{"Taille des VM", "Page", cheminTailleVM}, destination{"Connexion Internet", "Page", cheminConnexion}, destination{"Échéances", "Page", cheminEcheances}, destination{"Rapport du mois", "Page", cheminRapportParc}, destination{"Mise à l'heure (NTP)", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
+	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Disques", "Page", cheminDisques}, destination{"Taille des VM", "Page", cheminTailleVM}, destination{"Connexion Internet", "Page", cheminConnexion}, destination{"Place à récupérer", "Page", cheminPlaceDocker}, destination{"Échéances", "Page", cheminEcheances}, destination{"Rapport du mois", "Page", cheminRapportParc}, destination{"Mise à l'heure (NTP)", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
 		destination{"Écran mural", "Page", "/wall"},

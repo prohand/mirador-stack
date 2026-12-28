@@ -89,7 +89,8 @@ func TestComptePerimetre(t *testing.T) {
 	if code, _, h := b.get(cl, "/"); code != http.StatusSeeOther || h.Get("Location") != "/machines" {
 		t.Errorf("accueil d'un compte limité : %d %s", code, h.Get("Location"))
 	}
-	for _, p := range []string{"/containers", "/applications", "/dashboards", "/settings", "/rules", "/probes", "/wall", "/data/goto?q=web2", "/fragments/home", "/ipam", "/network-map", "/network-map/export?format=json"} {
+	for _, p := range []string{"/containers", "/applications", "/dashboards", "/settings", "/rules", "/probes", "/wall", "/data/goto?q=web2", "/fragments/home", "/ipam", "/network-map", "/network-map/export?format=json",
+		cheminDisques, cheminTailleVM, cheminConnexion, cheminEcheances, cheminRapportParc, "/containers/space"} {
 		if code, _, _ := b.get(cl, p); code != http.StatusForbidden {
 			t.Errorf("compte limité : GET %s → %d, 403 attendu", p, code)
 		}
@@ -98,7 +99,7 @@ func TestComptePerimetre(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(corps, "web1") || !strings.Contains(corps, "db1") || strings.Contains(corps, "web2") || strings.Contains(corps, "lyon") {
 		t.Errorf("liste des machines : %d, web1/db1 seulement attendus", code)
 	}
-	if strings.Contains(corps, `href="/containers"`) || strings.Contains(corps, `href="/settings"`) {
+	if strings.Contains(corps, `href="/containers"`) || strings.Contains(corps, `href="/settings"`) || strings.Contains(corps, `href="/disks"`) || strings.Contains(corps, `href="/deadlines"`) {
 		t.Error("menu complet montré à un compte limité")
 	}
 	if code, _, _ := b.get(cl, "/machines/web2"); code != http.StatusNotFound {

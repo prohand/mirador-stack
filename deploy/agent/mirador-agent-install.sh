@@ -1055,8 +1055,13 @@ config_relais() {
 #   /events                 conteneurs arrêtés, démarrés, malades, vus en
 #                           direct (SPEC § 185 ; l'agent ne demande que les
 #                           événements des conteneurs)
+#   /images/json, /volumes  images et volumes qui ne servent plus, une fois
+#                           par heure (SPEC § 496) ; la liste seulement
+#   /system/df              taille des images et du cache, avec exactement
+#                           « type=image&type=build-cache » : sans cela,
+#                           Docker mesurerait tous les volumes (long)
 # Tout le reste est refusé (403) : /archive, /export, /attach, /exec,
-# /images, /volumes…, et toute écriture (POST, PUT, DELETE).
+# /images/<nom>…, et toute écriture (POST, PUT, DELETE).
 global
     log stdout format raw daemon info
     maxconn 4000
@@ -1086,8 +1091,10 @@ frontend relais
     # <id> : identifiant hexadécimal du conteneur (12 à 64 caractères) ;
     # préfixe de version de l'API facultatif (/v1.47/...). Chemin exact.
     acl lecture method GET
-    acl chemin_permis path -m reg '^(/v1[.][0-9]{1,3})?/(_ping|version|events|containers/json|containers/[0-9a-f]{12,64}/(json|stats|logs))$'
-    http-request deny unless lecture chemin_permis
+    acl chemin_permis path -m reg '^(/v1[.][0-9]{1,3})?/(_ping|version|events|containers/json|containers/[0-9a-f]{12,64}/(json|stats|logs)|images/json|volumes)$'
+    acl place path -m reg '^(/v1[.][0-9]{1,3})?/system/df$'
+    acl place_permise query -m str 'type=image&type=build-cache'
+    http-request deny unless lecture chemin_permis || lecture place place_permise
     # Seuls les refus sont journalisés (docker logs mirador-docker-proxy).
     http-request set-log-level silent
     default_backend docker

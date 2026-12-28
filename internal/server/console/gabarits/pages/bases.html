@@ -63,9 +63,7 @@
 {{with $d.NonCherchees}}<details class="base-tailles" id="non-cherchees"><summary>{{tf "Pas cherchées, ou pas partout : %d machine(s)" (len .)}}</summary>
 <p>{{t "Une base de ces machines peut manquer ici. C'est l'assistant root qui regarde les fichiers ouverts."}}</p>
 <ul>{{range .}}<li><span><a href="{{lienMachine .Machine}}">{{.Machine}}</a></span><small>{{t .Raison}}{{with .Refus}} ({{tf "%d programme(s) pas regardé(s)" .}}){{end}}</small></li>{{end}}</ul>
-{{if $.Admin}}<p>{{t "À relancer sur la machine, en root. Ses réglages et sa clé sont gardés :"}}</p>
-<div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#relancer-script">{{t "Copier"}}</button><pre class="journal-tache" id="relancer-script">curl -fsSL {{with $d.Ingestion}}{{.}}{{else}}https://ADRESSE-INGESTION{{end}}/api/agent/v1/install -o mirador-agent-install.sh
-bash mirador-agent-install.sh --serveur {{with $d.Ingestion}}{{.}}{{else}}https://ADRESSE-INGESTION{{end}} --mirador --auto-update</pre></div>
+{{if $.Admin}}{{template "relancer-script" $d.Ingestion}}
 <p class="aide"><small>{{t "La base apparaît dans le quart d'heure."}}</small></p>{{end}}</details>{{end}}</section>{{end}}
 <details class="carte" id="ajouter"{{if not (or $d.Bases $d.ASuivre $d.Caches $d.Fichiers $d.Petits)}} open{{end}}><summary class="entete-carte"><h2>{{t "Suivre une base"}}</h2></summary>
 <p><b>{{t "Sous Docker"}}</b>{{t " : "}}{{t "rien à remplir ici. L'agent de la machine trouve les bases et cette page donne le bloc à coller. Elles n'apparaissent pas ? Mettre l'agent à jour, et vérifier qu'il lit Docker (page Conteneurs)."}}</p>

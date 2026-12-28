@@ -520,6 +520,21 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **Couper la page** : Réglages › Fonctions › « Consommation électrique ». Rien n'est alors calculé ; les réglages sont gardés.
 - **Précision** : un onduleur se trompe souvent de 5 à 10 %. Ce n'est pas un compteur.
 
+<a id="place-docker"></a>
+## Docker : place à récupérer
+
+- **Où** : Conteneurs › **Place à récupérer**. Images et volumes sans aucun conteneur, même arrêté, et cache de construction.
+- **À faire une fois** : relancer le script d'installation de l'agent sur la machine (la page donne la commande). Il met l'agent à
+  jour et ouvre trois lectures de plus au relais Docker, qui reste en lecture seule. Réglages et clé gardés.
+- **Relevé** : une fois par heure. Après un ménage, attendre le relevé suivant.
+- **mirador n'efface rien** : il donne les commandes à copier, avec chaque nom écrit.
+- **Images** : sans risque si elles viennent d'un registre, Docker les télécharge à nouveau. Une image faite sur place serait à refaire.
+- **Volumes** : ils contiennent des données. L'effacement est définitif : regarder dedans et sauvegarder avant.
+- **Taille des volumes** : pas relevée, Docker devrait lire tous leurs fichiers. Une commande à copier la donne.
+- **Relais à vous** (`--docker-proxy`) : permettre en plus `GET /images/json`, `/volumes` et `/system/df`
+  (relais tecnativa : `IMAGES=1`, `VOLUMES=1`, `SYSTEM=1`).
+- **Podman** : même page, commandes `podman`. Pas de cache de construction.
+
 <a id="disques"></a>
 ## Disques
 

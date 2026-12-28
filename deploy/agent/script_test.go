@@ -452,18 +452,22 @@ func TestListeBlancheRelais(t *testing.T) {
 	}
 	re := regexp.MustCompile(m[1])
 	for _, c := range []string{"/_ping", "/version", "/v1.41/version", "/events", "/v1.47/events", "/containers/json", "/containers/0123456789ab/json",
-		"/v1.47/containers/0123456789abcdef/stats", "/containers/0123456789ab/logs"} {
+		"/v1.47/containers/0123456789abcdef/stats", "/containers/0123456789ab/logs", "/images/json", "/v1.47/images/json", "/volumes"} {
 		if !re.MatchString(c) {
 			t.Errorf("%s refusé", c)
 		}
 	}
 	for _, c := range []string{"/events/x", "/eventsx", "/versionx", "/version/x", "/containers/0123456789ab/archive", "/containers/0123456789ab/export",
-		"/containers/0123456789ab/exec", "/images/json", "/volumes", "/exec/abc/start", "/containers/create"} {
+		"/containers/0123456789ab/exec", "/images/nginx/json", "/images/json/x", "/volumes/donnees", "/system/df", "/exec/abc/start", "/containers/create"} {
 		if re.MatchString(c) {
 			t.Errorf("%s permis", c)
 		}
 	}
-	if !strings.Contains(f, "acl lecture method GET") || !strings.Contains(f, "http-request deny unless lecture chemin_permis") {
+	// Taille des images et du cache seulement (SPEC § 496) : jamais les volumes.
+	if !strings.Contains(f, "acl place_permise query -m str 'type=image&type=build-cache'\n") {
+		t.Error("/system/df sans sa limite")
+	}
+	if !strings.Contains(f, "acl lecture method GET") || !strings.Contains(f, "http-request deny unless lecture chemin_permis || lecture place place_permise\n") {
 		t.Error("lecture seule (GET) absente")
 	}
 }

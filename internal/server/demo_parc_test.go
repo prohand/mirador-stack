@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,8 +16,8 @@ import (
 	"mirador-stack/internal/server/stockage/metriques"
 )
 
-// Données inventées des pages Disques, Taille des VM, Connexion Internet et
-// Échéances (SPEC § 491 à 494).
+// Données inventées des pages Disques, Taille des VM, Connexion Internet,
+// Échéances et Place à récupérer (SPEC § 491 à 496).
 
 // demoTrenteJours : un point toutes les cinq minutes sur 30 jours, jusqu'à 7 h
 // avant maintenant (la suite est écrite ailleurs) ; jusqu'à maintenant pour
@@ -87,6 +88,29 @@ func demoTrenteJours(now time.Time) [][]stockage.Serie {
 	}
 	mk("smartctl_device_available_spare", "pve1", aussi, fixe(97), avec("device", "nvme0")...)
 	mk("smartctl_device_media_errors", "pve1", aussi, fixe(0), avec("device", "nvme0")...)
+	// Docker : images et volumes qui ne servent plus ; relais trop ancien.
+	recents := func(m, nom string, v float64, etq ...string) {
+		mk(nom, m, aussi, func(_ int, t time.Time) float64 {
+			if now.Sub(t) > 2*time.Hour {
+				return math.NaN()
+			}
+			return v
+		}, avec(etq...)...)
+	}
+	for g, v := range map[string]float64{"images": 31, "images_octets": 14.2e9, "images_inutiles": 4, "images_inutiles_octets": 3.9e9, "cache_octets": 2.1e9, "volumes_inutiles": 3} {
+		recents("vm-docker", "mirador_docker_place", v, "genre", g)
+	}
+	for _, x := range []struct {
+		id, nom, cree string
+		v             float64
+	}{{"a1", "ghcr.io/exemple/photos-serveur:v1.119", "2026-08-02", 1.8e9}, {"b2", "", "2026-10-11", 1.1e9}, {"c3", "postgres:14", "2025-11-20", .7e9}, {"d4", "redis:7", "2026-02-03", .3e9}} {
+		recents("vm-docker", "mirador_docker_image_inutile_octets", x.v, "id", "sha256:"+strings.Repeat(x.id, 32), "image", x.nom, "cree", x.cree)
+	}
+	for _, x := range [][3]string{{"photos_anciennes", "photos", "2025-12-01"}, {"wiki_base", "wiki", "2026-04-18"}, {strings.Repeat("9f", 32), "", "2026-09-30"}} {
+		recents("vm-docker", "mirador_docker_volume_inutile", 1, "volume", x[0], "projet", x[1], "cree", x[2])
+	}
+	recents("vps-web", "node_docker_up", 1)
+	recents("vps-web", "mirador_docker_place_refusee", 1)
 	// Connexion Internet : pertes chaque soir, une vraie coupure, une cible en
 	// panne pendant que l'autre répond.
 	for n, cible := range map[string]string{"Internet 1": "1.1.1.1", "Internet 2": "9.9.9.9"} {
