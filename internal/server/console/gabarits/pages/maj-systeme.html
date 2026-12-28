@@ -2,7 +2,7 @@
 {{/* Onglet « Mises à jour système » (maquette validée le 17/12, SPEC § 233). */}}
 <div class="titre-page"><div><h1>{{t "Mises à jour système"}}</h1>
 <p>{{$d.Agents}} {{accord $d.Agents "machine(s) à agent"}} · {{t "relevé par les agents, en simulation (rien n'est installé)"}}</p></div></div>
-{{template "onglets-machines" (dict "Actif" "majsys" "N" $.NbMajSecurite)}}
+{{template "onglets-machines" (dict "Actif" "majsys" "N" $.NbMajSecurite "Admin" $.Admin)}}
 <p class="sous">{{t "Paquets en attente sur chaque machine, lus par l'agent (apt, dnf ou zypper, en simulation, dès qu'il y a de nouvelles listes et toutes les 6 h au plus tard). mirador n'installe jamais rien : la commande est à lancer sur la machine."}}</p>
 <div class="cases-etat">
 <a class="case-etat{{if $d.MachinesSecurite}} attention{{end}}" href="{{$d.Lien "vue" "" "filtre" "securite"}}"><small>{{t "Mises à jour de sécurité"}}</small><b>{{$d.MachinesSecurite}} <i>{{accord $d.MachinesSecurite "machine(s)"}}</i></b><span class="s">{{if $d.MachinesSecurite}}{{$d.PaquetsSecurite}} {{accord $d.PaquetsSecurite "paquet(s)"}}{{with $d.PlusAncienne}} · {{tf "le plus ancien attend depuis %s" .}}{{end}}{{else}}{{t "aucune"}}{{end}}</span></a>

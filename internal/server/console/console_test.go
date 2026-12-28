@@ -7,8 +7,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/prometheus/prometheus/storage"
 	"io"
 	"log/slog"
+
 	"mirador-stack/internal/server/auth"
 	"net/http"
 	"net/http/cookiejar"
@@ -60,7 +62,8 @@ type banc struct {
 	srv             *httptest.Server
 	h               *horloge
 	journal         *journalPartage
-	alias, domaines string // réponses du mailcow d'essai (bancBoites)
+	mesures         storage.Queryable // bancMesures
+	alias, domaines string            // réponses du mailcow d'essai (bancBoites)
 }
 
 var cleTest = bytes.Repeat([]byte{7}, 32)

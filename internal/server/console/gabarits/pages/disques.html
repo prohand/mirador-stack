@@ -1,6 +1,6 @@
-{{define "contenu"}}{{$d := .D}}
+{{define "contenu"}}{{$d := .D}}{{$dort := false}}
 <div class="titre-page titre-court"><h1>{{t "Disques"}}</h1></div>
-{{template "onglets-machines" (dict "Actif" "disques" "N" $.NbMajSecurite)}}
+{{template "onglets-machines" (dict "Actif" "disques" "N" $.NbMajSecurite "Admin" $.Admin)}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Disques}}<section class="carte"><dl class="energie-chiffres">
 <div><dt>{{t "Disques"}}</dt><dd>{{len $d.Disques}}{{if not (or $d.Panne $d.Remplacer $d.Regarder)}}<small>{{t "tout va bien"}}</small>{{end}}</dd></div>
@@ -19,7 +19,7 @@ sudo smartctl -a {{.}}</pre></div>{{end}}</li>{{end}}{{end}}</ul>
 <section class="carte"><h2>{{t "Tous les disques"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple"><thead><tr><th>{{t "Disque"}}</th><th data-etat>{{t "État"}}</th><th class="nombre">{{t "Température"}}</th><th class="nombre">{{t "En marche depuis"}}</th><th class="nombre">{{t "Secteurs remplacés"}}</th><th class="nombre">{{t "En attente"}}</th><th class="nombre">{{t "Non corrigées"}}</th><th class="nombre">{{t "Réserve SSD"}}</th></tr></thead><tbody>
 {{range $d.Disques}}<tr><td><b><a href="{{lienMachine .Machine}}">{{.Machine}}</a></b> {{.Nom}}{{with .Modele}} <small class="doux">{{.}}</small>{{end}}</td>
-<td>{{if eq .Etat "ok"}}<span class="pastille ok">{{t "bon"}}</span>{{else}}<span class="pastille {{.Etat}}">{{t .LibelleEtat}}</span><br><small class="doux">{{joindre .Textes}}</small>{{end}}</td>
+<td>{{if eq .Etat "ok"}}<span class="pastille ok">{{t "bon"}}</span>{{else}}<span class="pastille {{.Etat}}">{{t .LibelleEtat}}</span><br><small class="doux">{{joindre .Textes}}</small>{{end}}{{if .Dort}}<br><small class="doux">{{t "en veille ou éteint : dernières valeurs connues"}}</small>{{$dort = true}}{{end}}</td>
 <td class="nombre" data-tri="{{.Temp}}">{{if gt .Temp 0.0}}{{printf "%.0f" .Temp}} °C{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="nombre" data-tri="{{.Secondes}}">{{if gt .Secondes 0.0}}{{template "age-disque" .}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="nombre">{{if ge .Defauts 0.0}}{{printf "%.0f" .Defauts}}{{else}}<span class="doux">—</span>{{end}}</td>
@@ -30,6 +30,7 @@ sudo smartctl -a {{.}}</pre></div>{{end}}</li>{{end}}{{end}}</ul>
 <ul class="aide"><li>{{t "Secteurs remplacés : le disque a mis de côté des endroits abîmés. Quelques-uns, stables, ne gênent pas ; en hausse sur 28 jours, le disque est à remplacer."}}</li>
 <li>{{t "En attente et non corrigées : des données que le disque n'arrive plus à lire. C'est le signe le plus sûr d'une panne proche."}}</li>
 <li>{{t "Un disque peut lâcher sans aucun signe : cette page ne remplace pas une sauvegarde."}}</li>
+{{if $dort}}<li>{{t "Un disque en veille n'est pas réveillé pour être lu. Rien depuis 7 jours : il disparaît de la liste."}}</li>{{end}}
 {{if $d.NAS}}<li>{{t "Disques d'un NAS Synology : « Réserve SSD » est la durée de vie restante, donnée par le NAS."}}</li>{{end}}</ul></section>
 {{else}}<section class="carte"><p class="vide">{{t "Aucun disque lu pour l'instant."}}</p>
 <ul><li>{{t "Machine physique : installer smartmontools et l'assistant root de l'agent (page de la machine, « Surveillance »)."}}</li>

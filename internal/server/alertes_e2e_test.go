@@ -87,7 +87,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 293 : + MailTransfertNouveau (§ 479).
 	// 294 : + MailAttaque (§ 486).
 	// 297 : + 3 règles des disques (§ 491).
-	if code != 0 || !strings.Contains(sortie, "297 règle(s), 294 active(s)") {
+	// 298 : + EcheanceProche (§ 500).
+	if code != 0 || !strings.Contains(sortie, "298 règle(s), 295 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

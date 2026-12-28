@@ -555,6 +555,7 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **« À surveiller »** : quelques secteurs remplacés mais stables, un disque chaud, ou des erreurs de câble en hausse (changer d'abord le câble).
 - **Commandes** : `smartctl -t long` lance un test de plusieurs heures, sans danger ; `smartctl -a` montre le résultat. mirador ne les lance pas.
 - **Alertes** (modèle « Physique ») : secteurs illisibles, nouvelles erreurs non corrigées, réserve NVMe sous 20 % (réglable).
+- **Disque en veille** : il n'est pas réveillé pour être lu. La page montre ses dernières valeurs connues, pendant 7 jours.
 - **Derrière une carte RAID** : la carte cache souvent les disques. Regarder alors la page de la carte de gestion (iDRAC, iLO…).
 - **Limite** : un disque peut lâcher sans aucun signe. Garder des sauvegardes.
 
@@ -565,7 +566,7 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **Ce que c'est** : ce que chaque VM ou conteneur a reçu, comparé à sa demi-heure la plus chargée sur 30 jours.
 - **Sources** : Proxmox (agent et assistant root sur le nœud), ESXi, Hyper-V, libvirt.
 - **Mémoire d'une VM** : lue par l'agent installé dedans. Sans agent, elle n'est pas jugée : l'hôte compte aussi le cache, le chiffre serait trop haut.
-- **« Trop tôt »** : il faut 7 jours de mesures. Mieux : attendre 30 jours.
+- **« Trop tôt »** : il faut 7 jours de mesures à la taille d'aujourd'hui. Après un changement de taille, on recommence à compter. Mieux : attendre 30 jours.
 - **Commandes** : à copier, pour Proxmox seulement. Une VM demande un arrêt complet puis un démarrage. mirador ne change rien.
 - **Avant de réduire** : penser aux travaux rares (clôture de l'année, grosse mise à jour).
 - **Calcul** : gardé une heure.
@@ -590,6 +591,37 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **Couleurs** : rouge à moins de 7 jours ou dépassé, orange à moins de 30 jours (14 pour un certificat, souvent renouvelé tout seul).
 - **« Renouvelé tout seul »** : ce que vous avez noté sur la page du domaine.
 - **Une date fausse** : la corriger sur la page d'origine (lien dans la ligne).
+
+### Contrats, licences, abonnements
+
+- **Où** : en bas de la page Échéances, « Ajouter un contrat, une licence, un abonnement » (administrateurs).
+- **Alerte** : 7 à 90 jours avant, au choix (30 par défaut), ou aucune. Elle passe par vos notifications (règle `EcheanceProche`, avertissement).
+- **« Se renouvelle tout seul »** : l'alerte part quand même, pour pouvoir résilier à temps.
+- **« + 1 an »** : renouvelée, même jour l'année suivante. L'alerte se ferme toute seule.
+- **Jamais renouvelée** : l'alerte s'arrête 7 jours après la date. La ligne reste en rouge sur la page.
+- **À ne pas y mettre** : mot de passe, clé de licence. Tous les comptes qui voient la page lisent ces lignes.
+
+<a id="si-elle-s-arrete"></a>
+## Si cette machine s'arrête
+
+- **Où** : page d'une machine › **Si elle s'arrête**. À regarder avant une maintenance.
+- **Dedans** : machines et VM qui tombent avec elle, applications, conteneurs, sondes, copies de sauvegarde hors d'accès, sauvegardes prévues dans les 24 heures.
+- **D'où ça vient** : hôtes des VM, schéma réseau, dossiers partagés montés (NFS, SMB), dépendances écrites dans Silences.
+- **Applications** : « en panne » si un élément clé tombe, « dégradée » sinon.
+- **Limites** : un second câble, un cluster qui déplace les VM ou un second DNS ne sont pas connus. La page montre donc le pire cas.
+- **Il manque un lien** : l'écrire dans Silences › Dépendances.
+- Rien n'est arrêté ni commandé : mirador lit seulement.
+
+<a id="dossier-de-reprise"></a>
+## Dossier de reprise
+
+- **Où** : Machines › Inventaire › **Reprise** (administrateurs).
+- **À quoi ça sert** : tout est éteint, mirador aussi. Ce papier dit dans quel ordre rallumer, avec les adresses, les copies et vos notes.
+- **À faire** : le télécharger ou l'imprimer, et le garder ailleurs. mirador montre la date du dernier téléchargement, en orange après 90 jours.
+- **Ordre** : onduleurs et réseau, stockage, hôtes des VM, DNS et annuaire, bases de données, le reste. Une machine n'est jamais avant ce dont elle a besoin.
+- **Changer l'étape d'une machine** : le choix sur sa ligne. Ce choix passe avant ce que mirador a trouvé.
+- **Consignes** : votre texte, écrit en tête (où sont les clés, qui appeler). Pas de mot de passe.
+- **Papier sensible** : il contient les adresses et les notes de toutes les machines. Chaque téléchargement est noté dans l'audit.
 
 ## Collecteur : exporteurs Prometheus
 

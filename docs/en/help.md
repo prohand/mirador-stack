@@ -546,6 +546,7 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **"To watch"**: a few replaced sectors but stable, a hot disk, or rising cable errors (change the cable first).
 - **Commands**: `smartctl -t long` starts a test lasting several hours, harmless; `smartctl -a` shows the result. mirador does not run them.
 - **Alerts** ("Physical" template): unreadable sectors, new uncorrected errors, NVMe spare below 20% (adjustable).
+- **Sleeping disk**: it is not woken up to be read. The page shows its last known values, for 7 days.
 - **Behind a RAID card**: the card often hides the disks. Look at the management card's page instead (iDRAC, iLO…).
 - **Limit**: a disk can fail without any sign. Keep backups.
 
@@ -556,7 +557,7 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **What it is**: what each VM or container was given, compared with its busiest half hour over 30 days.
 - **Sources**: Proxmox (agent and root helper on the node), ESXi, Hyper-V, libvirt.
 - **A VM's memory**: read by the agent installed inside. Without an agent it is not judged: the host also counts the cache, so the figure would be too high.
-- **"Too early"**: 7 days of measurements are needed. Better: wait 30 days.
+- **"Too early"**: 7 days of measurements at today's size are needed. After a change of size, the count starts again. Better: wait 30 days.
 - **Commands**: to copy, for Proxmox only. A VM needs a full stop then a start. mirador changes nothing.
 - **Before shrinking**: think of rare jobs (year-end closing, big update).
 - **Calculation**: kept for one hour.
@@ -581,6 +582,37 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **Colours**: red under 7 days or overdue, orange under 30 days (14 for a certificate, often renewed by itself).
 - **"Renewed automatically"**: what you noted on the domain's page.
 - **A wrong date**: correct it on its own page (link in the row).
+
+### Contracts, licences, subscriptions
+
+- **Where**: at the bottom of the Deadlines page, "Add a contract, a licence, a subscription" (administrators).
+- **Alert**: 7 to 90 days before, your choice (30 by default), or none. It goes through your notifications (rule `EcheanceProche`, warning).
+- **"Renews by itself"**: the alert is still sent, so you can cancel in time.
+- **"+ 1 year"**: renewed, same day next year. The alert closes by itself.
+- **Never renewed**: the alert stops 7 days after the date. The line stays red on the page.
+- **Do not write there**: a password, a licence key. Every account that sees the page reads these lines.
+
+<a id="si-elle-s-arrete"></a>
+## If this machine goes down
+
+- **Where**: page of a machine › **If it goes down**. To check before maintenance.
+- **Inside**: machines and VMs that go down with it, applications, containers, probes, backup copies out of reach, backups due in the next 24 hours.
+- **Where it comes from**: VM hosts, network map, mounted shared folders (NFS, SMB), dependencies written in Silences.
+- **Applications**: "down" if a key element goes down, "degraded" otherwise.
+- **Limits**: a second cable, a cluster that moves VMs or a second DNS are not known. The page therefore shows the worst case.
+- **A link is missing**: write it in Silences › Dependencies.
+- Nothing is stopped or controlled: mirador only reads.
+
+<a id="dossier-de-reprise"></a>
+## Recovery file
+
+- **Where**: Machines › Inventory › **Recovery** (administrators).
+- **What it is for**: everything is off, mirador too. This paper says in which order to switch things back on, with addresses, copies and your notes.
+- **What to do**: download or print it, and keep it elsewhere. mirador shows the date of the last download, in orange after 90 days.
+- **Order**: UPS and network, storage, VM hosts, DNS and directory, databases, the rest. A machine never comes before what it needs.
+- **Change the step of a machine**: the choice on its line. It wins over what mirador found.
+- **Instructions**: your text, written at the top (where the keys are, who to call). No password.
+- **Sensitive paper**: it holds the addresses and notes of every machine. Each download is written in the audit.
 
 ## Collector: Prometheus exporters
 

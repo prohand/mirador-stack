@@ -182,7 +182,10 @@ func (c *Console) calculerRapportParc(ctx context.Context, mois string, t time.T
 	c.alertesRapport(ctx, &r, debut, fin)
 	c.etatRapport(ctx, &r, fin, t)
 	// Heures données par leur fin : la première finit une heure après minuit.
-	liens, _ := c.liensInternet(ctx, i18n.FR, debut.Add(time.Hour), fin.Truncate(time.Hour))
+	var liens []lienInternet
+	if h1, h2 := debut.Add(time.Hour), fin.Truncate(time.Hour); h2.After(h1) { // deux premières heures du mois : rien à lire
+		liens, _ = c.liensInternet(ctx, i18n.FR, h1, h2)
+	}
 	for _, l := range liens {
 		if l.Heures > 0 {
 			r.Internet = append(r.Internet, lienRapport{cmp.Or(l.Site, l.Instance), l.Etat, l.Perte, int64(l.Coupe.Seconds()), l.Heures})

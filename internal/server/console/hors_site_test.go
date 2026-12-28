@@ -48,6 +48,19 @@ func TestHorsSite(t *testing.T) {
 	}
 	b.executer(t, `INSERT INTO taches_executions(cle, fin, debut, code) VALUES ('web1|systemd|restic-web', ?, 0, 0)`, m.Add(-26*time.Hour).Unix())
 
+	// Deux vzdump : l'un remplit pbs1, l'autre va sur un partage à part.
+	for _, x := range [][2]string{{"vzdump", "pbs-local"}, {"vzdump-nfs", "nfs-loin"}} {
+		age := map[string]time.Duration{"vzdump": time.Hour, "vzdump-nfs": 3 * time.Hour}[x[0]]
+		tache := func(nom string, v float64, etq ...string) {
+			serie(v, append([]string{"__name__", nom, "instance", "pve1", "source", "pve", "tache", x[0]}, etq...)...)
+		}
+		tache("mirador_tache_debut_timestamp_seconds", float64(m.Add(-age-20*time.Minute).Unix()))
+		tache("mirador_tache_fin_timestamp_seconds", float64(m.Add(-age+10*time.Minute).Unix()))
+		tache("mirador_tache_code", 0)
+		tache("mirador_tache_info", 1, "stockage", x[1])
+		tache("mirador_tache_vm", 1, "vm", "101", "nom", "fichiers", "type", "qemu")
+	}
+
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	vue := func() (vueHorsSite, map[string]ligneHorsSite, string) {
 		t.Helper()
@@ -80,10 +93,15 @@ func TestHorsSite(t *testing.T) {
 	poster("pbs2|pbs|s3", "ailleurs")
 	poster("web1|systemd|restic-web", "ailleurs")
 	poster("pbs2|pbs|loin", "n'importe quoi")
+	poster("pve1|pve-stockage|nfs-loin", "ailleurs")
 	_, l, _ = vue()
 	if l["nuage"].Classe != "ok" || l["web1"].Classe != "ok" || m.Sub(l["web1"].Le).Round(time.Hour) != 26*time.Hour {
 		t.Errorf("après le choix : %+v", l)
 	}
+	if x := l["fichiers"]; x.Classe != "ok" || len(x.Ou) != 1 || !strings.Contains(x.Ou[0], "nfs-loin") || strings.Contains(corps, "pbs-local (") {
+		t.Errorf("second stockage Proxmox : %+v", x)
+	}
+	poster("pve1|pve-stockage|nfs-loin", "")
 	if s := b.c.texteRapportSauv(t.Context(), m); !strings.Contains(s, "hors du site") || !strings.Contains(s, "fichiers") {
 		t.Errorf("rapport : %s", s)
 	}

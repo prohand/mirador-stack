@@ -6757,3 +6757,22 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
   .listes-comparees { grid-template-columns: 1fr; }
   .table-comparer th, .table-comparer td, .table-comparer th:first-child, .table-comparer td:first-child { width: auto; }
 }
+
+/* Si cette machine s'arrête, dossier de reprise (SPEC § 501 et 502). */
+.noms-impact { overflow-wrap: anywhere; }
+.texte-libre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.liste-reprise { list-style: none; margin: 0; padding: 0; }
+.liste-reprise > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--bord-doux); }
+.liste-reprise > li:first-child { border-top: 0; }
+.liste-reprise p { margin: 0; overflow-wrap: anywhere; }
+.liste-reprise dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0; }
+.liste-reprise dt { color: var(--doux); } .liste-reprise dd { margin: 0; overflow-wrap: anywhere; }
+.liste-reprise .form-etape { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 100%; } .liste-reprise .form-etape select { flex: 0 1 auto; min-width: 0; width: auto; max-width: 240px; }
+#dossier-reprise .carte > h3 { margin-top: 0; }
+.case-papier { width: 14px; height: 14px; margin-top: 4px; border: 1.5px solid var(--bord-saisie); border-radius: 3px; }
+@media (max-width: 640px) { .liste-reprise > li { grid-template-columns: auto minmax(0, 1fr); } .liste-reprise .form-etape { grid-column: 2; }
+  .liste-reprise dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .liste-reprise dd { margin-bottom: 4px; } }
+@media print {
+  .sans-impression { display: none !important; }
+  #dossier-reprise .carte { break-inside: auto; } #dossier-reprise .liste-reprise > li { break-inside: avoid; } #dossier-reprise :is(h2, h3) { break-after: avoid; }
+}

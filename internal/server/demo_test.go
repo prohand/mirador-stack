@@ -325,6 +325,11 @@ func TestDemoInterface(t *testing.T) {
 					return v
 				}, "device", d, "temperature_type", "current")
 			}
+			// sdc dort depuis plus de deux heures (SPEC § 503).
+			for nom, v := range map[string]float64{"smartctl_device_smart_status": 1, "smartctl_device_power_on_seconds": 9e7} {
+				mk(nom, func(int) float64 { return v }, "device", "sdc")
+				series[len(series)-1].Points = series[len(series)-1].Points[:400]
+			}
 			mk("ssl_certs_found_total", func(int) float64 { return 2 })
 			// Détail par élément (SPEC § 21).
 			mk("ssl_cert_not_after_timestamp_seconds", func(int) float64 { return float64(now.Add(54 * 24 * time.Hour).Unix()) },
@@ -717,6 +722,21 @@ func TestDemoInterface(t *testing.T) {
 		if err := flotte.NoterIntervention(ctx, s.db, "pve1", x.texte, now.Add(-x.il), "web:admin", now); err != nil {
 			t.Error(err)
 		}
+	}
+	// Échéances à la main et dossier de reprise (SPEC § 500 et 502).
+	for _, e := range []flotte.EcheancePerso{
+		{Nom: "Contrat fibre du bureau", Genre: "contrat", Date: now.AddDate(0, 0, 21).Format(time.DateOnly), Rappel: 60, Note: "client 004217, résilier un mois avant", Auto: true},
+		{Nom: "Licence de l'antivirus", Genre: "licence", Date: now.AddDate(0, 0, 5).Format(time.DateOnly), Rappel: 30, Note: "25 postes"},
+		{Nom: "Abonnement Proxmox", Genre: "abonnement", Date: now.AddDate(0, 5, 0).Format(time.DateOnly), Rappel: 30},
+		{Nom: "Contrôle des extincteurs de la salle", Genre: "autre", Date: now.AddDate(0, 0, -3).Format(time.DateOnly), Rappel: -1}} {
+		if err := flotte.EcrireEcheancePerso(ctx, s.db, e, "web:admin", now); err != nil {
+			t.Error(err)
+		}
+	}
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('reprise', ?, ?, 'web:admin')`,
+		`{"consignes":"Clé de la salle : accueil, armoire 2.\nAttendre 5 minutes après le retour du courant.\nCoffre des mots de passe : clé USB dans l'enveloppe rouge."}`, now.Unix())
+	if err := flotte.DefinirNotes(ctx, s.db, "pve1", "Démarrer en premier. Onduleur du bas.", "web:admin", now); err != nil {
+		t.Error(err)
 	}
 	// Copie hors du site (SPEC § 497) : un second PBS à Lyon.
 	_, _ = s.db.Exec(`UPDATE machines SET site = 'lyon' WHERE nom = 'vps-web'`)
@@ -1492,6 +1512,10 @@ func prolongerDemo(ctx context.Context, s *Serveur, lots []stockage.Serie) {
 	for i, sr := range lots {
 		n := len(sr.Points)
 		if n < 2 {
+			continue
+		}
+		if time.Since(time.UnixMilli(sr.Points[n-1].T)) > 2*time.Hour { // déjà arrêtée : le reste
+			lots[i].Points = nil
 			continue
 		}
 		premier, dernier := sr.Points[0], sr.Points[n-1]

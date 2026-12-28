@@ -12,6 +12,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/domaines"
+	"mirador-stack/internal/server/flotte"
 )
 
 // Page « Échéances » (SPEC § 494) : tout ce qui a une date de fin, par ordre
@@ -28,20 +29,24 @@ const (
 // genresEcheance : dans l'ordre du choix.
 var genresEcheance = []struct{ cle, nom string }{
 	{"certificat", "Certificats"}, {"domaine", "Domaines"}, {"support", "Fins de support"},
-	{"garantie", "Garanties"}, {"base", "Bases de données"}, {"depart", "Départs"},
+	{"garantie", "Garanties"}, {"base", "Bases de données"},
+	{"contrat", "Contrats"}, {"licence", "Licences"}, {"abonnement", "Abonnements"}, {"autre", "Autres"}, {"depart", "Départs"},
 }
 
 type echeance struct {
 	dateFin
 	Genre, Nom, Machine, Detail, Lien string
 	Date                              string
-	Auto                              bool // se renouvelle tout seul, d'après vos notes
+	Auto                              bool  // se renouvelle tout seul, d'après vos notes
+	ID                                int64 // écrite à la main (SPEC § 500) ; 0 : trouvée par mirador
+	Rappel                            int
 }
 
 // NomGenre : au singulier, pour le tableau.
 func (e echeance) NomGenre() string {
 	return map[string]string{"certificat": "Certificat", "domaine": "Domaine", "support": "Fin de support",
-		"garantie": "Fin de garantie", "base": "Base de données", "depart": "Départ"}[e.Genre]
+		"garantie": "Fin de garantie", "base": "Base de données", "depart": "Départ",
+		"contrat": "Contrat", "licence": "Licence", "abonnement": "Abonnement", "autre": "Autre"}[e.Genre]
 }
 
 // Classe : couleur de la pastille « reste ». Un certificat se renouvelle
@@ -74,6 +79,8 @@ type vueEcheances struct {
 	Total     int
 	Loin      int
 	Incomplet bool
+	Forme     formeEcheance
+	Nouvelles int // écrites à la main
 }
 
 // toutesEcheances : de la plus ancienne à la plus lointaine. personnes : avec
@@ -134,6 +141,14 @@ func (c *Console) toutesEcheances(ctx context.Context, l i18n.Langue, personnes 
 	for _, x := range c.finsBases(ctx, t) {
 		ajouter("base", x.Nom, x.Machine, x.Version, cheminBases, x.Fin, false)
 	}
+	ps, err := flotte.EcheancesPerso(ctx, c.db)
+	c.lectureRatee(ctx, "échéances écrites à la main", err)
+	for _, x := range ps {
+		if d, ok := x.Jour(); ok {
+			ajouter(x.Genre, x.Nom, "", x.Note, "", nouvelleDateFin(d, t), x.Auto)
+			out[len(out)-1].ID, out[len(out)-1].Rappel = x.ID, x.Rappel
+		}
+	}
 	if personnes {
 		for _, x := range c.lirePersonnes(ctx) {
 			if d, err := time.Parse(time.DateOnly, x.Prevu); err == nil && x.Depart == 0 {
@@ -157,13 +172,13 @@ func (c *Console) pageEcheances(q *req) {
 	ctx, lectures := suivreLectures(q.r.Context())
 	v := vueEcheances{Genre: q.r.URL.Query().Get("genre")}
 	compte := map[string]int{}
-	groupes := []groupeEcheances{{Titre: "Dépassées"}, {Titre: "Dans les 30 jours"}, {Titre: "Dans les 3 mois"}, {Titre: "Dans l'année"}}
+	groupes := []groupeEcheances{{Titre: "Dépassées"}, {Titre: "Dans les 30 jours"}, {Titre: "Dans les 3 mois"}, {Titre: "Dans l'année"}, {Titre: "Plus tard"}}
 	toutes := c.toutesEcheances(ctx, q.l, q.admin(), q.t)
 	if !slices.ContainsFunc(toutes, func(e echeance) bool { return e.Genre == v.Genre }) {
 		v.Genre = ""
 	}
 	for _, e := range toutes {
-		if e.Jours > joursEcheanceLin {
+		if e.Jours > joursEcheanceLin && e.ID == 0 { // écrite à la main : toujours là, pour la corriger
 			v.Loin += b2i(v.Genre == "" || v.Genre == e.Genre)
 			continue
 		}
@@ -179,6 +194,8 @@ func (c *Console) pageEcheances(q *req) {
 			g = 1
 		case e.Jours <= joursEcheanceProche:
 			g = 2
+		case e.Jours > joursEcheanceLin:
+			g = 4
 		}
 		e.Date = e.Jour(q.l)
 		groupes[g].Lignes = append(groupes[g].Lignes, e)
@@ -193,6 +210,12 @@ func (c *Console) pageEcheances(q *req) {
 		if compte[g.cle] > 0 {
 			v.Choix = append(v.Choix, choixPersonne{Valeur: g.cle, Nom: q.T(g.nom), N: compte[g.cle], Coche: g.cle == v.Genre})
 		}
+	}
+	for _, e := range toutes {
+		v.Nouvelles += b2i(e.ID != 0)
+	}
+	if q.admin() {
+		v.Forme = c.formeEcheance(ctx, q)
 	}
 	v.Incomplet = lectures.ratee.Load()
 	c.rendre(q, "echeances", "Échéances", "machines", v)

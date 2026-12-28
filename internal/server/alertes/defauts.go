@@ -464,6 +464,15 @@ func ReglesMirador() []Regle {
 			Resume:      "Le nom de domaine {{ $labels.domaine }} expire dans {{ $value | humanize }} jours",
 			Description: "Tous les sous-domaines (sites, messagerie) s'arrêteront à l'expiration. Renouveler tout de suite.",
 			Note:        "Demande du 27/11"}),
+		// Contrats, licences, abonnements écrits à la main (SPEC § 500) : la
+		// série n'existe que du jour du rappel à 7 jours après la date.
+		m(Regle{Nom: "EcheanceProche", Groupe: "mirador", Intervalle: Duree(time.Hour),
+			Expr:    `min by (nom, genre) (last_over_time(mirador_echeance_proche_jours[10m]))`,
+			Gravite: Avertissement,
+			Resume:  "Échéance de « {{ $labels.nom }} » {{ if lt $value 1.0 }}arrivée{{ else }}dans {{ $value | humanize }} jour(s){{ end }}",
+			Description: "Contrat, licence ou abonnement écrit à la main sur la page Échéances. Une fois renouvelé, y mettre la nouvelle date : " +
+				"l'alerte se ferme toute seule.",
+			Note: "SPEC § 500"}),
 		// Événements de sécurité (jusqu'aux alertes sur les logs) : la série est
 		// écrite par le serveur pendant 24 h (ou une heure). Quand elle
 		// s'arrête, l'événement est passé : l'alerte se ferme, même si la

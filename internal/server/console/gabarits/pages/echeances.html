@@ -1,16 +1,26 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="titre-page titre-court"><h1>{{t "Échéances"}}</h1>{{if $d.Total}}<div class="actions"><button type="button" class="secondaire" data-imprimer>{{t "Imprimer"}}</button></div>{{end}}</div>
-{{template "onglets-machines" (dict "Actif" "echeances" "N" $.NbMajSecurite)}}
+{{template "onglets-machines" (dict "Actif" "echeances" "N" $.NbMajSecurite "Admin" $.Admin)}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Choix}}<p class="segment echeances-genres"><a {{if not $d.Genre}}class="actif" aria-current="true"{{end}} href="/deadlines">{{t "Toutes"}}</a>{{range $d.Choix}}<a {{if .Coche}}class="actif" aria-current="true"{{end}} href="/deadlines?genre={{.Valeur}}">{{.Nom}} <small>{{.N}}</small></a>{{end}}</p>{{end}}
 {{range $d.Groupes}}<section class="carte"><h2>{{t .Titre}} <small class="doux">{{len .Lignes}}</small></h2>
-<div class="defile"><table data-cartes="serrees" class="tableau-simple table-echeances" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Date"}}</th><th data-etat>{{t "Reste"}}</th><th>{{t "Quoi"}}</th><th>{{t "Nom"}}</th></tr></thead><tbody>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple table-echeances" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Date"}}</th><th data-etat>{{t "Reste"}}</th><th>{{t "Quoi"}}</th><th>{{t "Nom"}}</th>{{if and $.Admin $d.Nouvelles}}<th class="sans-impression"><span class="masque-visuel">{{t "Actions"}}</span></th>{{end}}</tr></thead><tbody>
 {{range .Lignes}}<tr><td data-tri="{{.Le.Unix}}" class="sans-coupure">{{.Date}}</td>
 <td data-tri="{{.Jours}}"><span class="pastille{{with .Classe}} {{.}}{{end}}">{{if .Passee}}{{tf "depuis %d j" .Depuis}}{{else if .Jours}}{{tf "%d j" .Jours}}{{else}}{{t "aujourd'hui"}}{{end}}</span>{{if .Auto}} <small class="doux">{{t "renouvelé tout seul"}}</small>{{end}}</td>
 <td>{{t .NomGenre}}</td>
-<td><a href="{{.Lien}}"><b>{{if .Machine}}{{.Machine}}{{else}}{{coupeURL .Nom}}{{end}}</b></a>{{if and .Machine .Nom}} <small class="doux">{{coupeURL .Nom}}</small>{{end}}{{with .Detail}} <small class="doux">{{.}}</small>{{end}}</td></tr>
+<td>{{if .Lien}}<a href="{{.Lien}}"><b>{{if .Machine}}{{.Machine}}{{else}}{{coupeURL .Nom}}{{end}}</b></a>{{else}}<b>{{.Nom}}</b>{{end}}{{if and .Machine .Nom}} <small class="doux">{{coupeURL .Nom}}</small>{{end}}{{with .Detail}} <small class="doux">{{.}}</small>{{end}}</td>{{if and $.Admin $d.Nouvelles}}<td class="sans-impression sans-coupure">{{if .ID}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><a class="bouton secondaire petit" href="/deadlines?modifier={{.ID}}#ecrire">{{t "Modifier"}}</a> <button class="secondaire petit" name="action" value="repousser" title="{{t "Renouvelée : même jour, un an plus tard"}}">{{t "+ 1 an"}}</button> <button class="secondaire petit" name="action" value="retirer" data-confirmer="{{t "Retirer cette échéance ?"}}">{{t "Retirer"}}</button></form>{{end}}</td>{{end}}</tr>
 {{end}}</tbody></table></div></section>
 {{else}}<section class="carte"><p class="vide">{{t "Rien n'arrive à sa fin dans l'année."}}</p></section>{{end}}
+{{if $.Admin}}{{$f := $d.Forme}}<details class="carte sans-impression" id="ecrire"{{if or $f.ID (index $.Saisie "ech_nom")}} open{{end}}><summary><h2 class="enligne">{{if $f.ID}}{{t "Modifier une échéance"}}{{else}}{{t "Ajouter un contrat, une licence, un abonnement"}}{{end}}</h2></summary>
+<form method="post" action="/deadlines" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="ecrire">{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
+<label>{{t "Nom"}} <input name="ech_nom" maxlength="100" required value="{{with index $.Saisie "ech_nom"}}{{.}}{{else}}{{$f.Nom}}{{end}}" placeholder="{{t "Licence de l'antivirus"}}"></label>
+<label>{{t "Quoi"}} <select name="ech_genre">{{range $f.Genres}}<option value="{{.Valeur}}"{{if .Coche}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+<label>{{t "Date de fin"}} <input type="date" name="ech_date" required value="{{with index $.Saisie "ech_date"}}{{.}}{{else}}{{$f.Date}}{{end}}"></label>
+<label>{{t "Alerte"}} <select name="ech_rappel">{{range $f.Rappels}}<option value="{{.Jours}}"{{if .Coche}} selected{{end}}>{{if lt .Jours 0}}{{t "aucune"}}{{else}}{{tf "%d j avant" .Jours}}{{end}}</option>{{end}}</select></label>
+<label class="grandit">{{t "Fournisseur, numéro de contrat…"}} <input name="ech_note" maxlength="300" value="{{with index $.Saisie "ech_note"}}{{.}}{{else}}{{$f.Note}}{{end}}"></label>
+<label class="coche"><input type="checkbox" name="ech_auto" value="1"{{if $f.Auto}} checked{{end}}> {{t "se renouvelle tout seul"}}</label>
+<button>{{t "Enregistrer"}}</button>{{if $f.ID}} <a class="bouton secondaire" href="/deadlines">{{t "Annuler"}}</a>{{end}}</form>
+<p class="aide">{{t "Lu par tous les comptes qui voient cette page : pas de mot de passe ni de clé de licence."}}</p></details>{{end}}
 <ul class="aide">{{if $d.Loin}}<li>{{tf "%d échéance(s) à plus d'un an, pas montrées." $d.Loin}}</li>{{end}}
 <li>{{t "Garantie : à écrire sur la page de chaque machine. Fin de support : trouvée d'après le système."}}</li>
 <li>{{t "Beaucoup de certificats se renouvellent tout seuls environ 30 jours avant : à regarder s'il reste moins de 14 jours."}}</li></ul>

@@ -114,10 +114,14 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines/{nom}/verify", c.admin(c.etatVerification)) // SPEC § 184
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
-	m.HandleFunc("GET /system-updates", c.lecture(c.pageMajSysteme))     // paquets du parc (SPEC § 233)
-	m.HandleFunc("GET "+cheminDisques, c.lecture(c.pageDisques))         // SPEC § 491
-	m.HandleFunc("GET "+cheminTailleVM, c.lecture(c.pageTailleVM))       // SPEC § 492
-	m.HandleFunc("GET "+cheminEcheances, c.lecture(c.pageEcheances))     // SPEC § 494
+	m.HandleFunc("GET /system-updates", c.lecture(c.pageMajSysteme))    // paquets du parc (SPEC § 233)
+	m.HandleFunc("GET "+cheminDisques, c.lecture(c.pageDisques))        // SPEC § 491
+	m.HandleFunc("GET "+cheminTailleVM, c.lecture(c.pageTailleVM))      // SPEC § 492
+	m.HandleFunc("GET "+cheminEcheances, c.lecture(c.pageEcheances))    // SPEC § 494
+	m.HandleFunc("POST "+cheminEcheances, c.admin(c.postEcheancePerso)) // SPEC § 500
+	m.HandleFunc("GET /machines/{nom}/impact", c.lecture(c.pageImpact)) // SPEC § 501
+	m.HandleFunc("GET "+cheminReprise, c.admin(c.pageReprise))          // SPEC § 502
+	m.HandleFunc("POST "+cheminReprise, c.admin(c.postReprise))
 	m.HandleFunc("GET "+cheminRapportParc, c.lecture(c.pageRapportParc)) // SPEC § 495
 	m.HandleFunc("GET "+cheminConnexion, c.lecture(c.pageInternet))      // SPEC § 493
 	m.HandleFunc("GET "+cheminComparer, c.limite(c.pageComparer))        // SPEC § 499
@@ -2469,6 +2473,7 @@ func (c *Console) donneesAller(q *req) {
 		out = append(out, destination{q.T(s.Titre), "Réglage", s.Href})
 	}
 	if q.admin() {
+		out = append(out, destination{"Dossier de reprise", "Page", cheminReprise})
 		out = append(out, destination{q.T("Ajouter une machine"), "Action", "/machines/add"})
 		if r := c.interfaceCourante.Load(); r != nil && r.Explorer {
 			out = append(out, destination{"Explorer", "Page", "/explorer"})

@@ -164,6 +164,7 @@ func (c *Console) pannes(ctx context.Context, regles []string, debut, fin time.T
 	rows, err := c.db.QueryContext(ctx, `SELECT regle, etiquettes, debut, fin FROM alertes
 		WHERE active_le > 0 AND debut < ? AND (fin = 0 OR fin > ?)`, fin.UnixMilli(), debut.UnixMilli())
 	if err != nil {
+		c.lectureRatee(ctx, "pannes", err)
 		return out
 	}
 	defer rows.Close()
@@ -190,7 +191,7 @@ func (c *Console) pannes(ctx context.Context, regles []string, debut, fin time.T
 			out["m:"+inst] = append(out["m:"+inst], iv)
 		}
 	}
-	c.lectureIncomplete(rows.Err(), "pannes")
+	c.lectureRatee(ctx, "pannes", rows.Err())
 	return out
 }
 
@@ -201,6 +202,7 @@ func (c *Console) maintenancesMachines(ctx context.Context, debut, fin time.Time
 	rows, err := c.db.QueryContext(ctx, `SELECT cible, debut, fin FROM maintenances WHERE recurrence = '' AND cible LIKE 'machine:%'
 		AND debut < ? AND fin > ?`, fin.Unix(), debut.Unix())
 	if err != nil {
+		c.lectureRatee(ctx, "maintenances", err)
 		return out
 	}
 	defer rows.Close()
@@ -212,7 +214,7 @@ func (c *Console) maintenancesMachines(ctx context.Context, debut, fin time.Time
 			out["m:"+nom] = append(out["m:"+nom], intervalle{d, f})
 		}
 	}
-	c.lectureIncomplete(rows.Err(), "maintenancesMachines")
+	c.lectureRatee(ctx, "maintenancesMachines", rows.Err())
 	return out
 }
 

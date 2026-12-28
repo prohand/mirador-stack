@@ -28,6 +28,7 @@ const (
 	joursTailleVM   = 30
 	pasTailleVM     = 30 * time.Minute // moyennes d'une demi-heure
 	joursMinTailleV = 7                // moins : trop tôt pour conseiller
+	pasChangement   = 6 * time.Hour
 	gardeTailleVM   = time.Hour
 	gio             = float64(1 << 30)
 
@@ -45,10 +46,11 @@ type usageVM struct {
 
 func (u usageVM) assez() bool { return u.N >= joursMinTailleV*24*2 }
 
-func usageDe(vs []float64) (u usageVM) {
+// usageDe : ts en ms ; les mesures d'avant depuis ne comptent pas.
+func usageDe(ts []int64, vs []float64, depuis int64) (u usageVM) {
 	l := make([]float64, 0, len(vs))
-	for _, v := range vs {
-		if !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 {
+	for i, v := range vs {
+		if ts[i] >= depuis && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 {
 			l = append(l, v)
 		}
 	}
@@ -60,7 +62,12 @@ func usageDe(vs []float64) (u usageVM) {
 	return u
 }
 
-type usagesVM struct{ cpu, mem map[string]usageVM } // « hôte\0id »
+// usagesVM : par « hôte\0id ». taille : cœurs et mémoire donnés au moment du
+// calcul.
+type usagesVM struct {
+	cpu, mem map[string]usageVM
+	taille   map[string][2]float64
+}
 
 type cacheTailleVM struct {
 	mu     sync.Mutex
@@ -206,21 +213,38 @@ func (c *Console) lireUsagesVM(ctx context.Context, h *hebergement, t time.Time)
 	if t.Before(c.tailleVM.expire) && t.After(c.tailleVM.expire.Add(-2*gardeTailleVM)) {
 		return c.tailleVM.v
 	}
-	u := usagesVM{cpu: map[string]usageVM{}, mem: map[string]usageVM{}}
-	complet := true
-	lire := func(expr string, poser func(instance, id string, u usageVM)) {
-		cs, _, err := c.lecteur.Plage(ctx, expr, t.Add(-joursTailleVM*unJour), t, pasTailleVM)
+	u := usagesVM{cpu: map[string]usageVM{}, mem: map[string]usageVM{}, taille: map[string][2]float64{}}
+	// Liste des VM lue à moitié : le résultat n'est pas gardé.
+	s, _ := ctx.Value(cleSuivi{}).(*suiviLectures)
+	complet := s == nil || !s.ratee.Load()
+	lire := func(expr string, pas time.Duration, poser func(instance, id string, ts []int64, vs []float64)) {
+		cs, _, err := c.lecteur.Plage(ctx, expr, t.Add(-joursTailleVM*unJour), t, pas)
 		if err != nil {
 			c.lectureRatee(ctx, "taille des VM", err)
 			complet = false
 			return
 		}
 		for _, cb := range cs {
-			poser(cb.Etiquettes.Get("instance"), cb.Etiquettes.Get("id"), usageDe(cb.V))
+			poser(cb.Etiquettes.Get("instance"), cb.Etiquettes.Get("id"), cb.T, cb.V)
 		}
 	}
-	dans := func(m map[string]usageVM) func(string, string, usageVM) {
-		return func(instance, id string, x usageVM) { m[instance+"\x00"+id] = x }
+	// Une part de l'ancienne taille ne dit rien de la nouvelle : on compte
+	// depuis le dernier changement, vu toutes les six heures.
+	depuisCPU, depuisMem := map[string]int64{}, map[string]int64{}
+	changement := func(depuis map[string]int64, k int) func(string, string, []int64, []float64) {
+		return func(instance, id string, ts []int64, vs []float64) {
+			cle := instance + "\x00" + id
+			for i, v := range vs {
+				if auj := u.taille[cle][k]; auj > 0 && v > 0 && math.Abs(v/auj-1) > 0.01 {
+					depuis[cle] = ts[i] + pasChangement.Milliseconds()
+				}
+			}
+		}
+	}
+	dans := func(m map[string]usageVM, depuis map[string]int64) func(string, string, []int64, []float64) {
+		return func(instance, id string, ts []int64, vs []float64) {
+			m[instance+"\x00"+id] = usageDe(ts, vs, depuis[instance+"\x00"+id])
+		}
 	}
 	parMachine := map[string][]string{} // machine du parc → invités
 	for _, nom := range h.ordre {
@@ -230,16 +254,22 @@ func (c *Console) lireUsagesVM(ctx context.Context, h *hebergement, t time.Time)
 				continue
 			}
 			plateformes[i.plateforme == "Proxmox"] = true
+			u.taille[nom+"\x00"+i.id] = [2]float64{i.coeurs, i.memMax}
 			if i.machine != "" && i.genre != "lxc" {
 				parMachine[i.machine] = append(parMachine[i.machine], nom+"\x00"+i.id)
 			}
 		}
+		for proxmox := range plateformes {
+			serie := map[bool]string{true: "mirador_pve_invite_", false: "mirador_invite_"}[proxmox]
+			lire(`max by (instance, id) (`+serie+`coeurs`+filtre+`)`, pasChangement, changement(depuisCPU, 0))
+			lire(`max by (instance, id) (`+serie+`memoire_max_octets`+filtre+`)`, pasChangement, changement(depuisMem, 1))
+		}
 		if plateformes[true] {
-			lire(`max by (instance, id) (rate(mirador_pve_invite_cpu_secondes_total`+filtre+`[30m])) / max by (instance, id) (mirador_pve_invite_coeurs`+filtre+`)`, dans(u.cpu))
-			lire(`max by (instance, id) (avg_over_time(mirador_pve_invite_memoire_octets{type="lxc", instance=`+strconv.Quote(nom)+`}[30m])) / max by (instance, id) (mirador_pve_invite_memoire_max_octets`+filtre+`)`, dans(u.mem))
+			lire(`max by (instance, id) (rate(mirador_pve_invite_cpu_secondes_total`+filtre+`[30m])) / max by (instance, id) (mirador_pve_invite_coeurs`+filtre+`)`, pasTailleVM, dans(u.cpu, depuisCPU))
+			lire(`max by (instance, id) (avg_over_time(mirador_pve_invite_memoire_octets{type="lxc", instance=`+strconv.Quote(nom)+`}[30m])) / max by (instance, id) (mirador_pve_invite_memoire_max_octets`+filtre+`)`, pasTailleVM, dans(u.mem, depuisMem))
 		}
 		if plateformes[false] {
-			lire(`max by (instance, id) (avg_over_time(mirador_invite_cpu_ratio`+filtre+`[30m]))`, dans(u.cpu))
+			lire(`max by (instance, id) (avg_over_time(mirador_invite_cpu_ratio`+filtre+`[30m]))`, pasTailleVM, dans(u.cpu, depuisCPU))
 		}
 	}
 	// Machines du parc qui tournent dans une VM : mémoire vue de dedans.
@@ -250,10 +280,10 @@ func (c *Console) lireUsagesVM(ctx context.Context, h *hebergement, t time.Time)
 	slices.Sort(noms)
 	for lot := range slices.Chunk(noms, 100) {
 		f := `{instance=~` + strconv.Quote(strings.Join(lot, "|")) + `}`
-		lire(`1 - max by (instance) (avg_over_time(node_memory_MemAvailable_bytes`+f+`[30m])) / max by (instance) (node_memory_MemTotal_bytes`+f+`)`,
-			func(instance, _ string, x usageVM) {
+		lire(`1 - max by (instance) (avg_over_time(node_memory_MemAvailable_bytes`+f+`[30m])) / max by (instance) (node_memory_MemTotal_bytes`+f+`)`, pasTailleVM,
+			func(instance, _ string, ts []int64, vs []float64) {
 				for _, cle := range parMachine[instance] {
-					u.mem[cle] = x
+					u.mem[cle] = usageDe(ts, vs, depuisMem[cle])
 				}
 			})
 	}
@@ -297,6 +327,13 @@ func (c *Console) remplirTailleVM(q *req, v *vueTailleVM, h *hebergement) {
 			cle := nom + "\x00" + i.id
 			l := ligneTailleVM{Hote: nom, ID: i.id, Nom: cmp.Or(i.nom, i.id), Machine: i.machine, Plateforme: i.plateforme, LXC: i.genre == "lxc",
 				Coeurs: i.coeurs, MemMax: i.memMax, CPU: u.cpu[cle], Mem: u.mem[cle]}
+			// Taille changée depuis le calcul (gardé une heure) : trop tôt.
+			if d := u.taille[cle]; d[0] > 0 && d[0] != i.coeurs {
+				l.CPU = usageVM{N: 1}
+			}
+			if d := u.taille[cle]; d[1] > 0 && d[1] != i.memMax {
+				l.Mem = usageVM{N: 1}
+			}
 			l.juger()
 			x.N++
 			x.MemDonnee += l.MemMax

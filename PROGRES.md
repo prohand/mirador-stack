@@ -249,12 +249,33 @@
 - **Pas essayé** : deux vrais serveurs de sauvegarde sur deux sites.
 - **À mettre à jour** : le serveur seulement.
 
+## Échéances à la main, « Si cette machine s'arrête », dossier de reprise (SPEC § 500 à 502) **[À valider]**
+
+- Contrats, licences et abonnements avec une alerte avant la date ; ce qui tombe avec une machine, à voir avant une maintenance ; dans quel ordre
+  tout rallumer, à imprimer d'avance.
+- **Mesures** (démonstration, 40 lectures) : Échéances 4,8 ms (4,1 avant), Si elle s'arrête 6,3, Dossier de reprise 7,8, page d'une machine 15,1
+  (15,8 avant). Mémoire du serveur : pas de hausse pendant les lectures. Disque : une ligne par échéance. Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390, 768, 1024 et 1400 px, impression, comptes limités.
+- **Pas essayé** : une vraie coupure de courant, un vrai partage NFS ou SMB.
+- **À mettre à jour** : le serveur seulement.
+
+## Recherche de bugs depuis la 0.46.0 (SPEC § 503) **[À valider]**
+
+- 13 défauts corrigés, chacun avec un test qui échoue sans la correction. Les plus gênants : rapport du mois faux possible après une lecture ratée,
+  image Docker montrée deux fois sous le même nom, disque en veille qui disparaît, second stockage Proxmox pas compté comme copie ailleurs.
+- **Mesures** (démonstration, 40 lectures) : Disques 4,6 ms (3,4 avant), Taille des VM 4,8 (3,6), Place Docker 4,2 (3,7), Rapport 25,1 (21,9),
+  Reprise 9,2 (7,8), page d'une machine 16,3 (15,1). Mémoire : même niveau, + 15 Mo pendant 40 rapports du mois d'affilée. Disque : rien de plus.
+  Agent : mêmes lectures ; la collecte attend Docker 2 s au plus, au lieu de 20.
+- **Vérifié** : 1 631 pages parcourues sans erreur ; 192 vues (8 apparences, jour et nuit, 390, 768, 1024 et 1400 px).
+- **Pas essayé** : un vrai disque en veille, un vrai Docker très lent, un vrai Proxmox avec deux stockages.
+- **À mettre à jour** : le serveur ; les agents des machines avec Docker (image refaite, Docker lent).
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 499.
+- **À valider** : SPEC § 491 à 503.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

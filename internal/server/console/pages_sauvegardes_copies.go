@@ -142,6 +142,7 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 	}
 	// Sauvegardes Proxmox VE : VM sans groupe PBS (stockage NFS, local…),
 	// et échec du dernier essai.
+	versPBS := stockagesPBS(par, noms, det)
 	for _, x := range det {
 		if x.Source != "pve" || !strings.HasPrefix(x.Nom, "vzdump") || x.Releve.Fin.IsZero() {
 			continue
@@ -165,14 +166,18 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 				}
 				continue
 			}
-			// La VM a déjà une copie dans un PBS suivi : ce vzdump va
-			// (presque toujours) vers ce PBS, la date du groupe fait foi.
-			if estPBSConnu(l.Ou) {
-				continue
-			}
 			ou := x.Machine
 			if x.Releve.Stockage != "" {
 				ou = x.Releve.Stockage + " (" + x.Machine + ")"
+			}
+			// La VM a déjà une copie dans un PBS suivi : ce vzdump va souvent
+			// vers ce PBS, la date du groupe fait foi. Vers un autre
+			// stockage, c'est un second endroit (SPEC § 497).
+			if estPBSConnu(l.Ou) {
+				if x.Releve.Stockage != "" && !versPBS[x.Releve.Stockage] {
+					l.noterLieu(cleLieuPVE(x.Machine, x.Releve.Stockage), ou, x.Machine, x.Releve.Fin)
+				}
+				continue
 			}
 			if !slices.Contains(l.Ou, ou) {
 				l.Ou = append(l.Ou, ou)
@@ -234,6 +239,39 @@ func chercherCopie(par map[string]*copieVM, groupe, nom string) *copieVM {
 		trouve.Nom = nom
 	}
 	return trouve
+}
+
+// stockagesPBS : stockages Proxmox VE qui sont en fait un PBS suivi. Proxmox ne
+// dit pas la sorte du stockage : la copie arrivée dans un PBS pendant la tâche
+// la trahit. Une tâche sans heure de début : dans le doute, un PBS.
+func stockagesPBS(par map[string]*copieVM, noms map[string]string, det map[string]*taches.Detectee) map[string]bool {
+	out := map[string]bool{}
+	const marge = 5 * time.Minute // horloges pas tout à fait pareilles
+	for _, x := range det {
+		if x.Source != "pve" || x.Releve.Stockage == "" || out[x.Releve.Stockage] {
+			continue
+		}
+		if x.Releve.Debut.IsZero() {
+			out[x.Releve.Stockage] = true
+			continue
+		}
+		for _, v := range x.Releve.VMs {
+			g := "vm/" + v.ID
+			if v.Type == "lxc" {
+				g = "ct/" + v.ID
+			}
+			l := chercherCopie(par, g, premierTexte(v.Nom, noms[g]))
+			if l == nil {
+				continue
+			}
+			for _, t := range l.parPBS {
+				if !t.Before(x.Releve.Debut.Add(-marge)) && !t.After(x.Releve.Fin.Add(marge)) {
+					out[x.Releve.Stockage] = true
+				}
+			}
+		}
+	}
+	return out
 }
 
 // estPBSConnu : la VM a déjà une copie dans un datastore PBS suivi (« hôte /

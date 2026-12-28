@@ -153,6 +153,12 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 	}
 
+	// Échéances écrites à la main, du jour du rappel à une semaine après la
+	// date (SPEC § 500).
+	for _, e := range console.EcheancesARappeler(ctx, s.db, t) {
+		ajout(flotte.MetriqueEcheance, float64(e.Jours), "nom", e.Nom, "genre", e.Genre)
+	}
+
 	// Connexions SSH depuis une adresse nouvelle (demande du 27/11) : une
 	// série par adresse, tenue 24 h ou jusqu'à « C'est moi ».
 	if l, err := flotte.SSHNouvelles(ctx, s.db, t); err == nil {
