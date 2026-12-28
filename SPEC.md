@@ -2057,7 +2057,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Tests** : `TestAliasDehors`. **Pas essayé** : un vrai mailcow. Stalwart : ses alias
   mènent à une de vos boîtes ; ses listes de diffusion ne sont pas lues.
 
-## 491. Page « Disques » : tous les disques du parc (accord du 28/12) **[À valider]**
+## 491. Page « Disques » : tous les disques du parc (accord du 28/12) **[Validé le 28/12]**
 
 - **Machines › Inventaire › Disques** (`/disks`) : santé, température, âge, secteurs remplacés, en attente, erreurs non corrigées, réserve des
   SSD NVMe. Idée de Scrutiny, sans reprendre de code. Sources déjà là : SMART de l'assistant root, NAS Synology en SNMP.
@@ -2071,7 +2071,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : 3,4 ms par page. RAM et disque : rien de gardé. Agents : rien ne change.
 - **Tests** : `TestPageDisques`, `TestPeripherique`. **Pas essayé** : un vrai disque malade, un vrai NAS.
 
-## 492. Page « Taille des VM » : trop grandes, trop petites (accord du 28/12) **[À valider]**
+## 492. Page « Taille des VM » : trop grandes, trop petites (accord du 28/12) **[Validé le 28/12]**
 
 - **Machines › Inventaire › Taille des VM** (`/vm-sizing`) : cœurs et mémoire donnés, comparés à la demi-heure la plus chargée des 30 derniers
   jours. Proxmox, ESXi, Hyper-V, libvirt. Total donné par hôte, et mémoire à récupérer.
@@ -2082,7 +2082,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : premier calcul 2,8 s pour 60 VM sur 30 jours, puis gardé une heure (3,6 ms). RAM : + 7 Mo pendant ce calcul. Agents : rien ne change.
 - **Tests** : `TestJugerTailleVM`, `TestPageTailleVM`. **Pas essayé** : un vrai hôte ESXi, Hyper-V ou libvirt.
 
-## 493. Page « Connexion Internet » (accord du 28/12) **[À valider]**
+## 493. Page « Connexion Internet » (accord du 28/12) **[Validé le 28/12]**
 
 - **Sondes › Connexion Internet** (`/internet`) : par site, paquets perdus, temps de réponse, temps sans aucune réponse, mauvaises heures de la
   semaine, dix pires heures. 7 ou 30 jours, à imprimer pour un opérateur. Idée de SmokePing, sans reprendre de code.
@@ -2095,7 +2095,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : 8,6 ms (7 jours), 23,8 ms (30 jours). RAM et disque : rien de gardé.
 - **Tests** : `TestDehors`, `TestLienInternet`, `TestPageInternet`. **Pas essayé** : une vraie ligne qui perd des paquets.
 
-## 494. Page « Échéances » (accord du 28/12) **[À valider]**
+## 494. Page « Échéances » (accord du 28/12) **[Validé le 28/12]**
 
 - **Machines › Inventaire › Échéances** (`/deadlines`) : certificats (sondes HTTPS et fichiers), domaines, fins de support, garanties, versions de
   bases de données, départs prévus. Dépassées, 30 jours, 3 mois, un an ; au-delà, seulement comptées. Filtre par genre, impression.
@@ -2105,7 +2105,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : 4,1 ms. RAM et disque : rien de gardé.
 - **Tests** : `TestEcheancesEtRapport`. **Pas essayé** : un parc avec beaucoup de certificats.
 
-## 495. Rapport du mois de tout le parc (accord du 28/12) **[À valider]**
+## 495. Rapport du mois de tout le parc (accord du 28/12) **[Validé le 28/12]**
 
 - **Alertes › Historique › Rapport du mois** (`/monthly-report`) : disponibilité et coupures (même calcul que Disponibilité), alertes, tâches et
   sauvegardes en échec, disques, mises à jour, connexion Internet, échéances des 3 mois suivants. Une page à imprimer. Idée de Checkmk.
@@ -2117,7 +2117,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : 21,9 ms par page. Disque : une ligne par mois (migration 0084). Agents : rien ne change.
 - **Tests** : `TestEcheancesEtRapport` (mois en cours, puis figé une seule fois). **Pas essayé** : un vrai changement de mois.
 
-## 496. Docker : place à récupérer (accord du 28/12) **[À valider]**
+## 496. Docker : place à récupérer (accord du 28/12) **[Validé le 28/12]**
 
 - **Conteneurs › Place à récupérer** (`/containers/space`) : par machine, images et volumes sans aucun conteneur (même arrêté), cache de
   construction, et commandes à copier. Idée de Dockhand et Portainer, aucun code repris.
@@ -2139,7 +2139,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Pas essayé** : Podman, Docker d'avant la 23, une machine avec des centaines d'images. Image à plusieurs noms : un nom retiré par relevé.
 - **Pas d'alerte** : l'alerte « disque presque plein » existe déjà.
 
-## 497. Sauvegardes : copie hors du site (accord du 28/12) **[À valider]**
+## 497. Sauvegardes : copie hors du site (accord du 28/12) **[Validé le 28/12]**
 
 - **Sauvegardes › Hors du site** : pour chaque VM ou machine, la copie la plus récente gardée ailleurs, et le nombre de copies sur place.
 - **« Ailleurs »** : dit par l'administrateur, sinon le serveur PBS est sur un autre site que le nœud ou la machine sauvegardée. Site inconnu, stockage
@@ -2151,7 +2151,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une lecture de métrique de plus par page. RAM : rien de gardé. Disque : un réglage. Agents : rien ne change.
 - **Tests** : `TestHorsSite`. **Pas essayé** : deux vrais PBS sur deux sites.
 
-## 498. Carnet d'interventions (accord du 28/12) **[À valider]**
+## 498. Carnet d'interventions (accord du 28/12) **[Validé le 28/12]**
 
 - **Page d'une machine › Activité** : ce que l'administrateur a fait, avec la date. Aussi en pointillés sur les courbes et dans « Changements avant
   l'alerte ». Les notes de machine restent pour ce qui est toujours vrai.
@@ -2162,7 +2162,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une lecture en base par page. Disque : une ligne par intervention (migration 0085). Agents : rien ne change.
 - **Tests** : `TestCarnetInterventions`, `TestApercuMachine`.
 
-## 499. Comparer deux machines (accord du 28/12) **[À valider]**
+## 499. Comparer deux machines (accord du 28/12) **[Validé le 28/12]**
 
 - **Machines › Inventaire › Comparer** (`/compare`), et un bouton sur la page d'une machine. Système, matériel, agent, mises à jour, services
   lancés au démarrage, conteneurs et leur image ; différences marquées. Usage sur 7 jours à côté, jamais compté.
@@ -2173,7 +2173,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : 5,6 ms par page. RAM et disque : rien de gardé. Agents : rien ne change. 60 noms par liste au plus.
 - **Tests** : `TestComparerMachines`, `TestComparerCompteLimite`.
 
-## 500. Échéances à la main (accord du 28/12) **[À valider]**
+## 500. Échéances à la main (accord du 28/12) **[Validé le 28/12]**
 
 - **Machines › Inventaire › Échéances** : contrats, licences, abonnements et autres, écrits par un administrateur, mélangés aux dates que mirador
   trouve seul. Boutons « + 1 an », Modifier, Retirer. Aussi dans « À regarder » et dans le résumé de la semaine.
@@ -2186,7 +2186,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : page 4,8 ms (4,1 avant). Une petite lecture de la base par minute. Une série par échéance pendant son rappel. Agents : rien ne change.
 - **Tests** : `TestEcheanceARappeler`, `TestEcheanceValider`, `TestEcheancesPerso`, `TestUnAnApres`, `TestAlertesDeBoutEnBout`.
 
-## 501. Si cette machine s'arrête (accord du 28/12) **[À valider]**
+## 501. Si cette machine s'arrête (accord du 28/12) **[Validé le 28/12]**
 
 - **Page d'une machine › Si elle s'arrête** (`/machines/{nom}/impact`) : machines et VM qui tombent avec elle et pourquoi, applications en panne ou
   dégradées, conteneurs, sondes, ce qu'un collecteur ne verra plus, copies hors d'accès, sauvegardes prévues dans les 24 heures, rôle DNS ou annuaire.
@@ -2197,7 +2197,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : 6,3 ms par page, rien de gardé, rien en base. Agents : rien ne change.
 - **Tests** : `TestPageImpact`, `TestServeurPartage`, `TestOrdreReprise`, `TestRepriseCompteLimite`.
 
-## 502. Dossier de reprise (accord du 28/12) **[À valider]**
+## 502. Dossier de reprise (accord du 28/12) **[Validé le 28/12]**
 
 - **Machines › Inventaire › Reprise** (`/recovery`, administrateurs) : par site, dans quel ordre tout rallumer, avec adresses, modèle, dépendances, VM,
   conteneurs, copies et leur date, notes. À imprimer, ou à télécharger en texte simple. Consignes de l'administrateur en tête.
@@ -2210,7 +2210,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : 7,8 ms par page, rien de gardé. Un réglage en base. Agents : rien ne change.
 - **Tests** : `TestOrdreReprise`, `TestDossierReprise`, `TestRepriseCompteLimite`.
 
-## 503. Recherche de bugs dans ce qui est nouveau depuis la 0.46.0 (demande du 28/12) **[À valider]**
+## 503. Recherche de bugs dans ce qui est nouveau depuis la 0.46.0 (demande du 28/12) **[Validé le 28/12]**
 
 - **Rapport du mois** : une lecture de la base ratée empêche maintenant de figer un mois faux ; plus de faux « incomplet » les deux premières heures du mois.
 - **Place Docker** : une image refaite n'apparaît plus deux fois sous le même nom (la commande aurait pu viser la mauvaise). Commandes liées par

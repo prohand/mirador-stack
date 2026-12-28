@@ -222,7 +222,7 @@
 - **Mesures** : tout est déjà en mémoire. À traiter 4,0 à 4,6 ms, avec ou sans ce point. Agents : rien ne change.
 - **Pas essayé** : un vrai mailcow. **À mettre à jour** : le serveur seulement.
 
-## Cinq pages : disques, taille des VM, connexion Internet, échéances, rapport du mois (SPEC § 491 à 495) **[À valider]**
+## Cinq pages : disques, taille des VM, connexion Internet, échéances, rapport du mois (SPEC § 491 à 495) **[Validé le 28/12]**
 
 - Santé de tous les disques et trois alertes de plus ; VM trop grandes ou trop petites, commandes Proxmox à copier ; pertes et mauvaises heures
   de la connexion par site ; toutes les dates de fin sur une page ; le mois du parc à imprimer. Onglets de Machines en deux niveaux.
@@ -232,14 +232,14 @@
   un vrai hôte ESXi, Hyper-V ou libvirt.
 - **À mettre à jour** : le serveur seulement.
 
-## Docker : place à récupérer (SPEC § 496) **[À valider]**
+## Docker : place à récupérer (SPEC § 496) **[Validé le 28/12]**
 
 - Nouvel onglet de Conteneurs : images et volumes qui ne servent plus, cache de construction, commandes à copier. mirador n'efface rien.
 - Agent : une lecture par heure, 33 à 52 ms avec 4 images ; 300 images et 100 volumes : 1,8 ms de calcul, 0,6 Mo. Rien sur le disque. Page : 3,7 ms. Rien en base.
 - Essayé sur un vrai Docker 29 et un vrai HAProxy, dans un conteneur de test. 128 vues contrôlées (8 apparences, jour et nuit, 4 largeurs).
 - **À mettre à jour** : le serveur, puis relancer le script d'installation des agents avec Docker (nouvelle liste du relais).
 
-## Copie hors du site, carnet d'interventions, comparer deux machines (SPEC § 497 à 499) **[À valider]**
+## Copie hors du site, carnet d'interventions, comparer deux machines (SPEC § 497 à 499) **[Validé le 28/12]**
 
 - Sauvegardes : ce qui n'a pas de copie récente ailleurs. Page d'une machine : ce que l'administrateur a fait, aussi sur les courbes et avant une
   alerte. Inventaire : deux machines côte à côte, différences marquées.
@@ -249,7 +249,7 @@
 - **Pas essayé** : deux vrais serveurs de sauvegarde sur deux sites.
 - **À mettre à jour** : le serveur seulement.
 
-## Échéances à la main, « Si cette machine s'arrête », dossier de reprise (SPEC § 500 à 502) **[À valider]**
+## Échéances à la main, « Si cette machine s'arrête », dossier de reprise (SPEC § 500 à 502) **[Validé le 28/12]**
 
 - Contrats, licences et abonnements avec une alerte avant la date ; ce qui tombe avec une machine, à voir avant une maintenance ; dans quel ordre
   tout rallumer, à imprimer d'avance.
@@ -259,7 +259,7 @@
 - **Pas essayé** : une vraie coupure de courant, un vrai partage NFS ou SMB.
 - **À mettre à jour** : le serveur seulement.
 
-## Recherche de bugs depuis la 0.46.0 (SPEC § 503) **[À valider]**
+## Recherche de bugs depuis la 0.46.0 (SPEC § 503) **[Validé le 28/12]**
 
 - 13 défauts corrigés, chacun avec un test qui échoue sans la correction. Les plus gênants : rapport du mois faux possible après une lecture ratée,
   image Docker montrée deux fois sous le même nom, disque en veille qui disparaît, second stockage Proxmox pas compté comme copie ailleurs.
@@ -274,8 +274,8 @@
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.47.0 (28/12), § 491 à 503 dedans, à valider. La 0.46.0 est validée. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 503.
+- **Publiée** : 0.47.0 (28/12), validée par l'utilisateur (§ 491 à 503). Le détail des versions est dans les Releases GitHub.
+- **À valider** : rien.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
