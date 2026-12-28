@@ -232,13 +232,19 @@
   un vrai hôte ESXi, Hyper-V ou libvirt.
 - **À mettre à jour** : le serveur seulement.
 
+## Docker : place à récupérer (SPEC § 496) **[À valider]**
+
+- Nouvel onglet de Conteneurs : images et volumes qui ne servent plus, cache de construction, commandes à copier. mirador n'efface rien.
+- Agent : une lecture par heure, 33 à 52 ms avec 4 images ; 300 images et 100 volumes : 1,8 ms de calcul, 0,6 Mo. Rien sur le disque. Page : 3,7 ms. Rien en base.
+- Essayé sur un vrai Docker 29 et un vrai HAProxy, dans un conteneur de test. 128 vues contrôlées (8 apparences, jour et nuit, 4 largeurs).
+- **À mettre à jour** : le serveur, puis relancer le script d'installation des agents avec Docker (nouvelle liste du relais).
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 495.
-- **Accordé, à faire** : § 496, Docker, place à récupérer (agents à mettre à jour).
+- **À valider** : SPEC § 491 à 496.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

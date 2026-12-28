@@ -511,6 +511,21 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **Turn the page off**: Settings › Features › "Power consumption". Nothing is computed then; the settings are kept.
 - **Accuracy**: a UPS is often off by 5 to 10%. It is not a meter.
 
+<a id="place-docker"></a>
+## Docker: space to reclaim
+
+- **Where**: Containers › **Space to reclaim**. Images and volumes without any container, even a stopped one, and the build cache.
+- **To do once**: run the agent's install script again on the machine (the page gives the command). It updates the agent and
+  opens three more reads on the Docker relay, which stays read-only. Settings and key are kept.
+- **Reading**: once an hour. After a clean-up, wait for the next reading.
+- **mirador deletes nothing**: it gives commands to copy, with every name written out.
+- **Images**: harmless if they come from a registry, Docker downloads them again. An image built locally would have to be rebuilt.
+- **Volumes**: they hold data. Deleting is permanent: look inside and back up first.
+- **Volume sizes**: not read, Docker would have to go through all their files. A command to copy gives them.
+- **Your own relay** (`--docker-proxy`): also allow `GET /images/json`, `/volumes` and `/system/df`
+  (tecnativa relay: `IMAGES=1`, `VOLUMES=1`, `SYSTEM=1`).
+- **Podman**: same page, `podman` commands. No build cache.
+
 <a id="disques"></a>
 ## Disks
 

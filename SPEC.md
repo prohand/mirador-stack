@@ -2116,3 +2116,25 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Menaces** : lu par tous les comptes, donc sans les départs. Le rapport de sécurité reste à part, pour les administrateurs.
 - **Coût** : 21,9 ms par page. Disque : une ligne par mois (migration 0084). Agents : rien ne change.
 - **Tests** : `TestEcheancesEtRapport` (mois en cours, puis figé une seule fois). **Pas essayé** : un vrai changement de mois.
+
+## 496. Docker : place à récupérer (accord du 28/12) **[À valider]**
+
+- **Conteneurs › Place à récupérer** (`/containers/space`) : par machine, images et volumes sans aucun conteneur (même arrêté), cache de
+  construction, et commandes à copier. Idée de Dockhand et Portainer, aucun code repris.
+- **mirador n'efface rien** : pas d'ordre envoyé à l'agent. Chaque image et chaque volume est nommé dans la commande : pas de
+  `prune -a`, qui prendrait aussi ce qui est arrivé depuis le relevé. Volumes à part, repliés, « définitif ».
+- **Agent** : une lecture par heure. `/system/df` limité aux images et au cache (API 1.42 et plus), sinon `/images/json`. 40 images et
+  40 volumes nommés au plus, les totaux comptent tout. Parti depuis le relevé d'avant : envoyé une fois à 0.
+- **Taille des volumes pas lue** : Docker parcourrait tous leurs fichiers. La page donne la commande.
+- **Relais** : trois lectures de plus, en GET. `/system/df` seulement avec `type=image&type=build-cache`, sinon 403. Il faut relancer le
+  script d'installation, qui met aussi l'agent à jour ; tant que ce n'est pas fait, la page le dit et le reste marche comme avant.
+- **Menaces** : un compte de l'agent volé lit en plus la liste des images et des volumes. `/volumes` peut contenir le mot de passe d'un
+  partage réseau (options du volume) : l'agent ne le lit pas et ne l'envoie pas, mais le relais ne sait pas le retirer. Noms vérifiés
+  avant d'entrer dans une commande. Comptes limités à des machines : pas d'accès à la page.
+- **Coût** : agent, 33 à 52 ms une fois par heure, contre 4 à 5 ms pour un relevé (Docker 29, 4 images) ; 300 images et 100 volumes : 1,8 ms de
+  calcul et 0,6 Mo de mémoire, rendus après. Rien sur le disque. Serveur : 3,7 ms par page, au plus
+  88 séries par machine. Pas d'écriture en base.
+- **Tests** : `TestDockerPlace`, `TestVersionPlace`, `TestPagePlaceDocker`, `TestListeBlancheRelais`. **Essayé** sur un vrai Docker 29 à travers
+  un vrai HAProxy 2.8 avec cette configuration : relevé juste, commandes bonnes, écritures et autres chemins refusés.
+- **Pas essayé** : Podman, Docker d'avant la 23, une machine avec des centaines d'images. Image à plusieurs noms : un nom retiré par relevé.
+- **Pas d'alerte** : l'alerte « disque presque plein » existe déjà.

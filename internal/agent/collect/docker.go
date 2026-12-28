@@ -35,6 +35,8 @@ import (
 //	  (absents en mode réseau « host » ou « none » : réseau de l'hôte)
 //	node_docker_container_database_info{name,project,engine,image,network,exporter}  (SPEC § 423)
 //
+// et, une fois par heure, la place à récupérer (docker_place.go, SPEC § 496).
+//
 // Accès (SPEC.md § 6.5) : uniquement par un proxy de socket Docker en lecture
 // seule (tecnativa/docker-socket-proxy, CONTAINERS=1, POST=0), jamais par
 // /var/run/docker.sock directement. Seuls les champs utiles des réponses sont
@@ -51,6 +53,8 @@ type Docker struct {
 	// relu toutes les heures par GET /version.
 	moteur, versionMoteur string
 	moteurLu              time.Time
+	versionAPI            string      // « 1.51 » ; "" : inconnue
+	place                 placeDocker // images et volumes qui ne servent plus (SPEC § 496)
 	// Bases : lecture des exporteurs de bases de données (SPEC § 423 ; nil :
 	// les bases sont signalées, pas lues).
 	Bases *BasesDocker
@@ -72,6 +76,7 @@ func (d *Docker) lireMoteur(ctx context.Context, maintenant time.Time) {
 	d.moteurLu = maintenant
 	var v struct {
 		Version    string `json:"Version"`
+		APIVersion string `json:"ApiVersion"`
 		Components []struct {
 			Name string `json:"Name"`
 		} `json:"Components"`
@@ -82,7 +87,7 @@ func (d *Docker) lireMoteur(ctx context.Context, maintenant time.Time) {
 		}
 		return
 	}
-	d.moteur, d.versionMoteur = "docker", texteSante(v.Version)
+	d.moteur, d.versionMoteur, d.versionAPI = "docker", texteSante(v.Version), v.APIVersion
 	for _, c := range v.Components {
 		if strings.Contains(strings.ToLower(c.Name), "podman") {
 			d.moteur = "podman"
@@ -381,11 +386,15 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 	if d.Bases != nil {
 		d.Bases.suivre(cibles)
 	}
+	d.ajouterPlace(b, liste, time.Now())
 	return premiereErreur
 }
 
 // tailleMaxReponse borne une réponse de l'API (protection mémoire).
 const tailleMaxReponse = 4 << 20
+
+// errDockerRefuse : le relais ne laisse pas passer ce chemin.
+var errDockerRefuse = errors.New("accès refusé")
 
 // get fait une requête GET et décode la réponse JSON dans v.
 func (d *Docker) get(ctx context.Context, chemin string, v any) error {
@@ -401,7 +410,7 @@ func (d *Docker) get(ctx context.Context, chemin string, v any) error {
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 		if resp.StatusCode == http.StatusForbidden {
-			return errors.New("proxy Docker : accès refusé (CONTAINERS=1 attendu)")
+			return fmt.Errorf("proxy Docker : %w (CONTAINERS=1 attendu)", errDockerRefuse)
 		}
 		return fmt.Errorf("API Docker %s : HTTP %d", chemin, resp.StatusCode)
 	}

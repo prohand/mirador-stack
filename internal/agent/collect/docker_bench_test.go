@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"mirador-stack/internal/agent/metrics"
 )
@@ -85,4 +86,29 @@ func BenchmarkDocker(b *testing.B) {
 		}
 	}
 	b.ReportMetric(float64(lot.Len()), "points/op")
+}
+
+// BenchmarkPlaceDocker : lecture d'une heure (SPEC § 496), 300 images et
+// 100 volumes dont aucun ne sert.
+func BenchmarkPlaceDocker(b *testing.B) {
+	images := strings.TrimSuffix(strings.Repeat(`{"Id":"`+idB+`","RepoTags":["registre.example.org/equipe/application:1.2.3"],"RepoDigests":["x@`+idB+`"],"Size":900000000,"SharedSize":2000000,"Containers":0,"Created":1767225600,"Labels":{"a":"b","c":"d"}},`, 300), ",")
+	volumes := strings.TrimSuffix(strings.Repeat(`{"Name":"donnees","Driver":"local","CreatedAt":"2026-01-02T03:04:05Z","Mountpoint":"/var/lib/docker/volumes/donnees/_data","Labels":{},"Options":null,"Scope":"local"},`, 100), ",")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/volumes") {
+			_, _ = w.Write([]byte(`{"Volumes":[` + volumes + `]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"Images":[` + images + `],"BuildCache":[]}`))
+	}))
+	defer srv.Close()
+	d, err := NewDocker(srv.URL)
+	if err != nil {
+		b.Fatal(err)
+	}
+	d.versionAPI = "1.51"
+	b.ReportAllocs()
+	for b.Loop() {
+		d.place.lu = time.Time{}
+		d.ajouterPlace(metrics.NewBatch(100, nil), nil, time.Now())
+	}
 }
