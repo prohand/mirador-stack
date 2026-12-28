@@ -1,0 +1,37 @@
+{{define "contenu"}}{{$r := .D}}{{$a := $r.AvantR}}
+<h1>{{t "Rapport du mois"}}</h1>
+{{template "onglets-alertes" "rapport"}}
+{{if $r.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
+<div class="cyber-titre rapport-choix"><form method="get" action="/monthly-report" class="ligne"><label class="masque-visuel" for="rap-mois">{{t "Mois"}}</label><select id="rap-mois" name="mois" data-envoi-auto>{{range $r.Choix}}<option value="{{.Valeur}}"{{if .Coche}} selected{{end}}>{{.Nom}}</option>{{end}}</select><noscript><button class="secondaire">{{t "Voir"}}</button></noscript></form><button type="button" class="secondaire" data-imprimer>{{t "Imprimer"}}</button></div>
+<section class="carte" id="rapport-parc"><h2>{{t "Rapport du parc"}}{{t " : "}}{{$r.Titre}}</h2>
+{{if $r.Rien}}<p class="vide">{{t "Pas de rapport pour ce mois."}}</p>{{else}}
+<p class="doux">{{if $r.EnCours}}{{t "Mois en cours, jusqu'à maintenant."}}{{else}}{{t "Mois fini : ce rapport ne change plus."}}{{end}} {{tf "%d machine(s), %d sonde(s)." $r.Machines $r.Sondes}}</p>
+<dl class="rapport-chiffres rapport-parc">
+<div><dt>{{t "Disponibilité des machines"}}</dt><dd><b>{{if $r.Machines}}{{$r.Pct $r.Dispo}}{{else}}–{{end}}</b>{{if and $r.Avant $a.Machines}}{{template "rap-mois-avant" (dict "M" $r.Avant "V" ($r.Pct $a.Dispo))}}{{end}}</dd></div>
+<div><dt>{{t "Temps d'arrêt des machines"}}</dt><dd><b>{{$r.Arrete $r.Arret}}</b>{{if and $r.Avant (not $r.EnCours)}}{{template "rap-mois-avant" (dict "M" $r.Avant "V" ($r.Arrete $a.Arret))}}{{end}}</dd></div>
+<div><dt>{{t "Alertes"}}</dt><dd><b>{{nombre $r.Alertes}}</b>{{if $r.Critiques}} <small>{{t "dont critiques"}}{{t " : "}}{{$r.Critiques}}</small>{{end}}{{if and $r.Avant (not $r.EnCours)}}{{template "rap-mois-avant" (dict "M" $r.Avant "V" (nombre $a.Alertes))}}{{end}}</dd></div>
+<div><dt>{{t "Tâches et sauvegardes en échec"}}</dt><dd><b>{{$r.NbTaches}}</b>{{if and $r.Avant (not $r.EnCours)}}{{template "rap-mois-avant" (dict "M" $r.Avant "V" (nombre $a.NbTaches))}}{{end}}</dd></div>
+<div><dt>{{t "Disques à remplacer"}}</dt><dd><b>{{len $r.Disques}}</b> <small>{{tf "sur %d" $r.NbDisques}}</small></dd></div>
+<div><dt>{{t "Mises à jour de sécurité en attente"}}</dt><dd><b>{{len $r.Securite}}</b> <small>{{tf "sur %d" $r.Machines}}</small></dd></div></dl>
+
+<h3>{{t "Coupures"}}</h3>{{if $r.Arrets}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Élément"}}</th><th class="nombre">{{t "Atteint"}}</th><th class="nombre">{{t "Arrêt"}}</th><th class="nombre">{{t "Coupures"}}</th></tr></thead><tbody>
+{{range $r.Arrets}}<tr><td><b>{{.Nom}}</b> <small class="doux">{{if .Sonde}}{{t "sonde"}}{{else}}{{t "machine"}}{{end}}</small></td><td class="nombre" data-tri="{{.Atteint}}"><span{{if .Sous}} class="texte-erreur"{{end}}>{{$r.Pct .Atteint}}</span></td><td class="nombre" data-tri="{{.Arret}}">{{$r.Arrete .Arret}}</td><td class="nombre">{{.Coupes}}</td></tr>{{end}}</tbody></table></div>
+<p class="aide">{{if gt $r.NbArrets (len $r.Arrets)}}{{tf "%d de plus, pas montrés." (sub $r.NbArrets (len $r.Arrets))}} {{end}}{{t "En rouge : sous l'objectif réglé dans Disponibilité. Les maintenances déclarées ne comptent pas."}}</p>{{else}}<p class="doux">{{t "Aucune."}}</p>{{end}}
+
+{{if $r.Regles}}<h3>{{t "Alertes"}}</h3><div class="rapport-deux"><div><h4>{{t "Les plus fréquentes"}}</h4><ul>{{range $r.Regles}}<li><b>{{nombre .N}}</b> {{nomAlerte .Nom}}</li>{{end}}</ul></div>
+<div><h4>{{t "Les plus longues"}}</h4><ul>{{range $r.Longues}}<li><b>{{$r.Arrete .Duree}}</b> {{nomAlerte .Regle}}{{with .Machine}} <small class="doux">{{.}}</small>{{end}}{{if .Grave}} <span class="pastille erreur">{{t "critique"}}</span>{{end}}</li>{{end}}</ul></div></div>{{end}}
+
+<h3>{{t "Tâches et sauvegardes"}}</h3>{{if $r.Taches}}<ul>{{range $r.Taches}}<li>{{.Nom}} <small class="doux">{{tf "%d alerte(s)" .N}}</small></li>{{end}}</ul>{{else}}<p class="doux">{{t "Aucun échec ni retard signalé."}}</p>{{end}}
+
+<h3>{{t "Disques"}}</h3>{{if or $r.Disks $r.Pleins}}<ul>{{range $r.Disks}}<li><span class="pastille {{.Etat}}">{{t .Libelle}}</span> <b>{{.Machine}}</b> · {{.Nom}} <small class="doux">{{joindre .Textes}}</small></li>{{end}}
+{{range $r.Pleins}}<li><b>{{.Machine}}</b> <code>{{.Montage}}</code>{{t " : "}}{{if .Jours}}{{tf "plein dans %d j à ce rythme" .Jours}}{{else}}{{t "plein dans moins d'un jour"}}{{end}}</li>{{end}}</ul>{{else}}<p class="doux">{{if $r.NbDisques}}{{t "Tous bons, et aucun bientôt plein."}}{{else}}{{t "Aucun bientôt plein. Aucune santé de disque lue."}}{{end}}</p>{{end}}
+
+<h3>{{t "Mises à jour"}}</h3>{{if or $r.Securite $r.Redemarrer}}<ul>{{if $r.Securite}}<li><b>{{t "Mises à jour de sécurité en attente"}}</b>{{t " : "}}{{joindre $r.Securite}}</li>{{end}}{{if $r.Redemarrer}}<li><b>{{t "Redémarrage à faire"}}</b>{{t " : "}}{{joindre $r.Redemarrer}}</li>{{end}}</ul>{{else}}<p class="doux">{{t "Rien en attente."}}</p>{{end}}
+
+{{if $r.Internet}}<h3>{{t "Connexion Internet"}}</h3><ul>{{range $r.Internet}}<li><span class="pastille {{.Etat}}">{{t ($r.TexteEtat .Etat)}}</span> <b>{{.Site}}</b>{{t " : "}}{{tf "%s perdus" ($r.Perte .Perte)}}{{if .Coupe}}, {{tf "sans réponse %s" ($r.Arrete .Coupe)}}{{end}}</li>{{end}}</ul>{{end}}
+
+<h3>{{t "Échéances des 3 mois suivants"}}</h3>{{if $r.Fins}}<ul>{{range $r.Fins}}<li><b class="sans-coupure">{{.Date}}</b> {{t .NomGenre}}{{t " : "}}{{if .Machine}}{{.Machine}}{{else}}{{coupeURL .Nom}}{{end}}{{if and .Machine .Nom}} <small class="doux">{{coupeURL .Nom}}</small>{{end}}</li>{{end}}</ul>{{else}}<p class="doux">{{t "Aucune."}}</p>{{end}}
+<p class="aide">{{if $r.EnCours}}{{t "Disques, mises à jour et échéances : état de maintenant."}}{{else}}{{t "Disques, mises à jour et échéances : état à la fin du mois."}}{{end}}</p>{{end}}</section>
+<p class="aide">{{t "Le rapport de sécurité est à part, dans Cybersécurité (administrateurs)."}} {{template "plus" "aide.md#rapport-du-mois"}}</p>
+{{end}}
+{{define "rap-mois-avant"}}<small class="rap-avant">{{.M}}{{t " : "}}{{.V}}</small>{{end}}

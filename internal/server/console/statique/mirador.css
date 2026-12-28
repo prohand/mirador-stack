@@ -899,8 +899,9 @@ body.avec-plein-ecran::before { content: ""; position: fixed; inset: 0; z-index:
 .ch-vide { background: var(--bord-doux); }
 .ch-0 { background: #DCE6FD; } .ch-1 { background: #AFC4F7; } .ch-2 { background: #7C9BF0; }
 .ch-3 { background: #F2B65A; } .ch-4 { background: #E5793A; } .ch-5 { background: #C4321F; }
-:root[data-theme="sombre"] .ch-0 { background: #1C2442; } :root[data-theme="sombre"] .ch-1 { background: #26357A; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .ch-0 { background: #1C2442; } :root:not([data-theme="clair"]) .ch-1 { background: #26357A; } }
+/* Écran seulement : sur le papier, les couleurs de jour (SPEC § 493). */
+@media screen { :root[data-theme="sombre"] .ch-0 { background: #1C2442; } :root[data-theme="sombre"] .ch-1 { background: #26357A; } }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .ch-0 { background: #1C2442; } :root:not([data-theme="clair"]) .ch-1 { background: #26357A; } }
 .legende-chaleur { margin: 8px 0 0; font-size: 12px; color: var(--pale); }
 .legende-chaleur span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin: 0 2px 0 8px; }
 /* Écran mural (SPEC § 31, § 37.3, § 235) : sans menu, thème sombre, lisible
@@ -6495,7 +6496,21 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 .energie-chiffres dt { color: var(--doux); font-size: 13px; }
 .energie-chiffres dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; color: var(--titres); font-variant-numeric: tabular-nums; }
 .energie-chiffres dd small { display: block; font-size: 14px; font-weight: 400; color: var(--doux); }
-.energie-total .courbe-grande .courbe-alerte { height: 90px; }
+.energie-total .courbe-grande .courbe-alerte, .courbe-basse .courbe-alerte { height: 90px; }
+/* Disques, taille des VM, connexion Internet, échéances (SPEC § 491 à 494) */
+.energie-chiffres dd.texte-erreur { color: var(--erreur); } .energie-chiffres dd.texte-attention { color: var(--attention); }
+.disques-faire { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }
+.disques-faire .mail-commande { margin-bottom: 0; }
+.connexion h2 .pastille { vertical-align: middle; }
+.cibles-internet { margin: 0; padding-left: 18px; }
+.echeances-genres { flex-wrap: wrap; } .echeances-genres, .onglets + .segment.periode { margin-top: 0; }
+@media (min-width: 641px) { .table-echeances { table-layout: fixed; } .table-echeances th:nth-child(1) { width: 16%; } .table-echeances th:nth-child(2) { width: 26%; } .table-echeances th:nth-child(3) { width: 19%; } }
+/* Rapport du mois du parc (SPEC § 495) */
+.rapport-parc { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.rapport-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 32px; }
+.rapport-deux h4 { margin: 0 0 6px; } #rapport-parc ul { margin: 6px 0 16px; padding-left: 20px; }
+@media print { .table-chaleur td.ch-max { white-space: nowrap !important; } }
+@media print { #rapport-parc h3, #rapport-parc h4 { break-after: avoid; } #rapport-parc li, #rapport-parc tr { break-inside: avoid; } }
 .energie-axe { display: flex; justify-content: space-between; gap: 10px; margin: 4px 0 0; color: var(--doux); }
 .energie-prix, .energie-source { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: start; }
 .energie-prix > div, .energie-source > div { flex: 0 1 190px; min-width: 0; }

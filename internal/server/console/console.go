@@ -256,6 +256,9 @@ type Console struct {
 	cache              cacheRequetes
 	annot              cacheAnnotations // alertes et événements des courbes d'une machine (SPEC § 31)
 	prevDisques        cachePrevisions  // « plein dans X j » des disques (SPEC § 31)
+	rapportParcMois    string           // mois dont le rapport précédent est figé (SPEC § 495)
+	rapportParcEssai   time.Time        // pas de nouvel essai avant
+	tailleVM           cacheTailleVM    // usage des VM sur 30 jours (SPEC § 492)
 	resumesTab         cacheResumes     // cartes de la liste des tableaux (maquette du 26/11)
 	attenteResumes     time.Duration    // attente de leurs chiffres à l'ouverture (SPEC § 331)
 	chaleur            cacheChaleur     // carte de chaleur du parc sur 24 h (SPEC § 31)
@@ -450,6 +453,7 @@ func (c *Console) Tour(ctx context.Context) {
 	c.noterBases(ctx, t)      // entrée « Bases de données » du menu (SPEC § 406)
 	c.tourResume(ctx, t)      // résumé de la semaine (27/11)
 	c.tourRapportSauv(ctx, t) // rapport des sauvegardes (SPEC § 236.10)
+	c.tourRapportParc(ctx, t) // rapport du mois fini (SPEC § 495)
 	c.appliquerConservation(ctx, t)
 	c.appliquerInterface(ctx, t)
 	c.appliquerModules(ctx)

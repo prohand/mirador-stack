@@ -414,6 +414,17 @@ section de cette page.
 - **« Lignes d'origine absentes »** : le journal est lu et compté sur la machine sans être envoyé (fichier d'un serveur web),
   ou les lignes sont déjà effacées (Réglages › Conservation).
 
+<a id="rapport-du-mois"></a>
+## Rapport du mois
+
+- **Où** : Alertes › Historique › **Rapport du mois**. Le mois de tout le parc sur une page, à imprimer ou à garder en PDF.
+- **Dedans** : disponibilité, coupures, alertes, tâches et sauvegardes en échec, disques, mises à jour, connexion Internet, échéances des 3 mois suivants.
+- **Mois en cours** : calculé à l'ouverture.
+- **Mois fini** : écrit une seule fois, le 1er du mois suivant, puis ne change plus. 24 mois gardés.
+- **Premier rapport** : le mois d'avant l'installation de cette version est écrit s'il reste ses mesures. Les suivants viennent tout seuls.
+- **Départs** : pas dans ce rapport, tous les comptes peuvent le lire.
+- **Aucun message envoyé** : la page se lit ou s'imprime.
+
 ## Alertes sur les logs
 
 - Page Logs : faire une recherche, puis « Alerter » › « Alerter sur cette recherche ».
@@ -508,6 +519,41 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
   serveur branché derrière. À changer par appareil.
 - **Couper la page** : Réglages › Fonctions › « Consommation électrique ». Rien n'est alors calculé ; les réglages sont gardés.
 - **Précision** : un onduleur se trompe souvent de 5 à 10 %. Ce n'est pas un compteur.
+
+<a id="disques"></a>
+## Disques
+
+- **Où** : Machines › Inventaire › **Disques**. Tous les disques du parc, les plus abîmés en tête.
+- **D'où ça vient** : l'assistant root de l'agent (SMART, avec `smartmontools`) sur les machines physiques ; les NAS Synology relevés en SNMP.
+- **« À remplacer »** : des secteurs que le disque n'arrive plus à lire, une hausse des secteurs remplacés sur 28 jours, ou une réserve de SSD presque finie.
+- **« À surveiller »** : quelques secteurs remplacés mais stables, un disque chaud, ou des erreurs de câble en hausse (changer d'abord le câble).
+- **Commandes** : `smartctl -t long` lance un test de plusieurs heures, sans danger ; `smartctl -a` montre le résultat. mirador ne les lance pas.
+- **Alertes** (modèle « Physique ») : secteurs illisibles, nouvelles erreurs non corrigées, réserve NVMe sous 20 % (réglable).
+- **Derrière une carte RAID** : la carte cache souvent les disques. Regarder alors la page de la carte de gestion (iDRAC, iLO…).
+- **Limite** : un disque peut lâcher sans aucun signe. Garder des sauvegardes.
+
+<a id="taille-des-vm"></a>
+## Taille des VM
+
+- **Où** : Machines › Inventaire › **Taille des VM**.
+- **Ce que c'est** : ce que chaque VM ou conteneur a reçu, comparé à sa demi-heure la plus chargée sur 30 jours.
+- **Sources** : Proxmox (agent et assistant root sur le nœud), ESXi, Hyper-V, libvirt.
+- **Mémoire d'une VM** : lue par l'agent installé dedans. Sans agent, elle n'est pas jugée : l'hôte compte aussi le cache, le chiffre serait trop haut.
+- **« Trop tôt »** : il faut 7 jours de mesures. Mieux : attendre 30 jours.
+- **Commandes** : à copier, pour Proxmox seulement. Une VM demande un arrêt complet puis un démarrage. mirador ne change rien.
+- **Avant de réduire** : penser aux travaux rares (clôture de l'année, grosse mise à jour).
+- **Calcul** : gardé une heure.
+
+<a id="echeances"></a>
+## Échéances
+
+- **Où** : Machines › Inventaire › **Échéances**. Tout ce qui a une date de fin, de la plus proche à la plus lointaine.
+- **Dedans** : certificats (sondes HTTPS et fichiers lus par l'agent), domaines, fins de support, garanties, versions de bases de données, départs prévus.
+- **Départs** : montrés aux administrateurs seulement. À régler dans Cybersécurité › Personnes.
+- **Garantie** : à écrire sur la page de la machine. Finie depuis plus de 30 jours, elle n'est plus montrée.
+- **Couleurs** : rouge à moins de 7 jours ou dépassé, orange à moins de 30 jours (14 pour un certificat, souvent renouvelé tout seul).
+- **« Renouvelé tout seul »** : ce que vous avez noté sur la page du domaine.
+- **Une date fausse** : la corriger sur la page d'origine (lien dans la ligne).
 
 ## Collecteur : exporteurs Prometheus
 
@@ -907,6 +953,18 @@ Leazone ; vide : retour à l'automatique.
     vérifier » ;
   - un agent ancien (avant 0.3.9) ne donne pas ses adresses : le ping
     reste possible en tapant l'adresse.
+
+<a id="connexion-internet"></a>
+## Connexion Internet
+
+- **Où** : Sondes › **Connexion Internet**. Une carte par site.
+- **À faire une fois** : deux sondes ping par site, faites par le collecteur du site, vers deux opérateurs différents (par exemple `1.1.1.1` et `9.9.9.9`).
+- **Deux cibles** : à chaque heure, la meilleure compte. Une cible en panne n'accuse donc pas la connexion.
+- **Paquets perdus** : moins de 0,5 %, bon ; 2 % ou plus, mauvais. Un essai sans réponse compte comme tout perdu.
+- **« Les mauvaises heures »** : une case par heure de la semaine. Une bande chaque soir : ligne pleine à ce moment-là, chez vous ou chez l'opérateur.
+- **Avant d'appeler l'opérateur** : comparer avec une sonde ping vers la box. Si la box perd aussi, le souci est chez vous (câble, Wi-Fi).
+- **Dossier à envoyer** : choisir 30 jours, puis « Imprimer ».
+- **Pas mesuré** : le débit. Un test régulier remplirait la ligne et gênerait les utilisateurs.
 
 <a id="chemin-reseau"></a>
 ## Sondes : chemin réseau

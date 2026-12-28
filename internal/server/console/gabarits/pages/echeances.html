@@ -1,0 +1,18 @@
+{{define "contenu"}}{{$d := .D}}
+<div class="titre-page titre-court"><h1>{{t "Échéances"}}</h1>{{if $d.Total}}<div class="actions"><button type="button" class="secondaire" data-imprimer>{{t "Imprimer"}}</button></div>{{end}}</div>
+{{template "onglets-machines" (dict "Actif" "echeances" "N" $.NbMajSecurite)}}
+{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
+{{if $d.Choix}}<p class="segment echeances-genres"><a {{if not $d.Genre}}class="actif" aria-current="true"{{end}} href="/deadlines">{{t "Toutes"}}</a>{{range $d.Choix}}<a {{if .Coche}}class="actif" aria-current="true"{{end}} href="/deadlines?genre={{.Valeur}}">{{.Nom}} <small>{{.N}}</small></a>{{end}}</p>{{end}}
+{{range $d.Groupes}}<section class="carte"><h2>{{t .Titre}} <small class="doux">{{len .Lignes}}</small></h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple table-echeances" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Date"}}</th><th data-etat>{{t "Reste"}}</th><th>{{t "Quoi"}}</th><th>{{t "Nom"}}</th></tr></thead><tbody>
+{{range .Lignes}}<tr><td data-tri="{{.Le.Unix}}" class="sans-coupure">{{.Date}}</td>
+<td data-tri="{{.Jours}}"><span class="pastille{{with .Classe}} {{.}}{{end}}">{{if .Passee}}{{tf "depuis %d j" .Depuis}}{{else if .Jours}}{{tf "%d j" .Jours}}{{else}}{{t "aujourd'hui"}}{{end}}</span>{{if .Auto}} <small class="doux">{{t "renouvelé tout seul"}}</small>{{end}}</td>
+<td>{{t .NomGenre}}</td>
+<td><a href="{{.Lien}}"><b>{{if .Machine}}{{.Machine}}{{else}}{{coupeURL .Nom}}{{end}}</b></a>{{if and .Machine .Nom}} <small class="doux">{{coupeURL .Nom}}</small>{{end}}{{with .Detail}} <small class="doux">{{.}}</small>{{end}}</td></tr>
+{{end}}</tbody></table></div></section>
+{{else}}<section class="carte"><p class="vide">{{t "Rien n'arrive à sa fin dans l'année."}}</p></section>{{end}}
+<ul class="aide">{{if $d.Loin}}<li>{{tf "%d échéance(s) à plus d'un an, pas montrées." $d.Loin}}</li>{{end}}
+<li>{{t "Garantie : à écrire sur la page de chaque machine. Fin de support : trouvée d'après le système."}}</li>
+<li>{{t "Beaucoup de certificats se renouvellent tout seuls environ 30 jours avant : à regarder s'il reste moins de 14 jours."}}</li></ul>
+<p class="aide">{{template "plus" "aide.md#echeances"}}</p>
+{{end}}

@@ -339,10 +339,28 @@ func (c *Console) toutesSauvegardes(q *req, dt donneesTaches, mots []string) []l
 	return append(out, c.fichiersSauv(ctx, q, parc.site)...)
 }
 
+// finBase : une base et la fin des correctifs de sa version.
+type finBase struct {
+	Machine, Nom, Version string
+	Fin                   dateFin
+}
+
 // basesFinies : bases dont la version ne reçoit plus de correctifs, ou dans
-// moins de 30 jours, pour la vue d'ensemble. Une seule requête, et seulement
-// si une base est connue.
+// moins de 30 jours, pour la vue d'ensemble.
 func (c *Console) basesFinies(ctx context.Context, t time.Time) []string {
+	var out []string
+	for _, x := range c.finsBases(ctx, t) {
+		if x.Fin.Passee() || x.Fin.dans(joursEcheanceUrgent) {
+			out = append(out, x.Nom+" ("+x.Machine+", "+x.Version+")")
+		}
+	}
+	slices.SortFunc(out, comparerNaturel)
+	return out
+}
+
+// finsBases : une seule requête, et seulement si une base est connue. Sans
+// date connue pour sa version, une base n'y est pas.
+func (c *Console) finsBases(ctx context.Context, t time.Time) []finBase {
 	if !c.basesVues.Load() {
 		return nil
 	}
@@ -375,14 +393,13 @@ func (c *Console) basesFinies(ctx context.Context, t time.Time) []string {
 		}
 		versions[cle] = [2]string{moteur, version}
 	}
-	var out []string
+	var out []finBase
 	for k, v := range versions {
-		if d := nouvelleDateFin(finsupport.Base(v[0], v[1]), t); d.Passee() || d.dans(joursEcheanceUrgent) {
+		if d := nouvelleDateFin(finsupport.Base(v[0], v[1]), t); d.Connue() {
 			machine, nom, _ := strings.Cut(k, "\x00")
-			out = append(out, strings.TrimPrefix(nom, config.PrefixeJobDocker)+" ("+machine+", "+v[0]+" "+v[1]+")")
+			out = append(out, finBase{machine, strings.TrimPrefix(nom, config.PrefixeJobDocker), v[0] + " " + v[1], d})
 		}
 	}
-	slices.SortFunc(out, comparerNaturel)
 	return out
 }
 

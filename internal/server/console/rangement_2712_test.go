@@ -90,7 +90,7 @@ func TestReglagesAcces(t *testing.T) {
 	}
 }
 
-// Alertes : 4 onglets ; les 4 pages du passé sous « Historique ».
+// Alertes : 4 onglets ; les 5 pages du passé (rapport du mois : § 495) sous « Historique ».
 func TestOngletsAlertes(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
@@ -108,9 +108,9 @@ func TestOngletsAlertes(t *testing.T) {
 			t.Errorf("%s : %s", p, x)
 		}
 	}
-	for _, p := range []string{"/events", "/incidents", "/outages", "/uptime"} {
+	for _, p := range []string{"/events", "/incidents", "/outages", "/uptime", cheminRapportParc} {
 		x := onglets(p)
-		if strings.Count(x, "<a ") != 8 || !strings.Contains(x, `<a class="actif" href="/events">Historique</a>`) || !strings.Contains(x, `<a class="actif" aria-current="page" href="`+p+`">`) {
+		if strings.Count(x, "<a ") != 9 || !strings.Contains(x, `<a class="actif" href="/events">Historique</a>`) || !strings.Contains(x, `<a class="actif" aria-current="page" href="`+p+`">`) {
 			t.Errorf("%s : %s", p, x)
 		}
 	}

@@ -113,8 +113,13 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines/{nom}/verify", c.admin(c.etatVerification)) // SPEC § 184
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
-	m.HandleFunc("GET /system-updates", c.lecture(c.pageMajSysteme)) // paquets du parc (SPEC § 233)
-	m.HandleFunc("GET /inventory", c.lecture(c.pageInventaire))      // matériel et système du parc (SPEC § 248.3)
+	m.HandleFunc("GET /system-updates", c.lecture(c.pageMajSysteme))     // paquets du parc (SPEC § 233)
+	m.HandleFunc("GET "+cheminDisques, c.lecture(c.pageDisques))         // SPEC § 491
+	m.HandleFunc("GET "+cheminTailleVM, c.lecture(c.pageTailleVM))       // SPEC § 492
+	m.HandleFunc("GET "+cheminEcheances, c.lecture(c.pageEcheances))     // SPEC § 494
+	m.HandleFunc("GET "+cheminRapportParc, c.lecture(c.pageRapportParc)) // SPEC § 495
+	m.HandleFunc("GET "+cheminConnexion, c.lecture(c.pageInternet))      // SPEC § 493
+	m.HandleFunc("GET /inventory", c.lecture(c.pageInventaire))          // matériel et système du parc (SPEC § 248.3)
 	m.HandleFunc("POST /updates", c.admin(c.postMisesAJour))
 	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
 	m.HandleFunc("GET /dashboards", c.lecture(c.pageTableaux))
@@ -2440,7 +2445,7 @@ func (c *Console) donneesAller(q *req) {
 	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
 	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
 	// (« IPAM » existe en page et en réglage).
-	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Mise à l'heure (NTP)", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
+	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Disques", "Page", cheminDisques}, destination{"Taille des VM", "Page", cheminTailleVM}, destination{"Connexion Internet", "Page", cheminConnexion}, destination{"Échéances", "Page", cheminEcheances}, destination{"Rapport du mois", "Page", cheminRapportParc}, destination{"Mise à l'heure (NTP)", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
 		destination{"Écran mural", "Page", "/wall"},

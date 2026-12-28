@@ -404,6 +404,17 @@ this page.
 - **"Original lines not in the Logs page"**: the log is read and counted on the machine without being sent (web server file),
   or the lines are already deleted (Settings › Retention).
 
+<a id="rapport-du-mois"></a>
+## Monthly report
+
+- **Where**: Alerts › History › **Monthly report**. The whole fleet's month on one page, to print or keep as PDF.
+- **Inside**: uptime, outages, alerts, failed tasks and backups, disks, updates, Internet connection, deadlines in the following 3 months.
+- **Current month**: calculated when opened.
+- **Finished month**: written once, on the 1st of the next month, then never changes. 24 months kept.
+- **First report**: the month before this version was installed is written if its measurements are still there. The next ones come by themselves.
+- **Departures**: not in this report, every account can read it.
+- **No message sent**: the page is read or printed.
+
 ## Log alerts
 
 - Logs page: do a search, then "Alert" › "Alert on this search".
@@ -499,6 +510,41 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
   changed for each device.
 - **Turn the page off**: Settings › Features › "Power consumption". Nothing is computed then; the settings are kept.
 - **Accuracy**: a UPS is often off by 5 to 10%. It is not a meter.
+
+<a id="disques"></a>
+## Disks
+
+- **Where**: Machines › Inventory › **Disks**. Every disk in the fleet, the most damaged first.
+- **Source**: the agent's root helper (SMART, with `smartmontools`) on physical machines; Synology NAS read over SNMP.
+- **"To replace"**: sectors the disk can no longer read, replaced sectors rising over 28 days, or an SSD spare almost used up.
+- **"To watch"**: a few replaced sectors but stable, a hot disk, or rising cable errors (change the cable first).
+- **Commands**: `smartctl -t long` starts a test lasting several hours, harmless; `smartctl -a` shows the result. mirador does not run them.
+- **Alerts** ("Physical" template): unreadable sectors, new uncorrected errors, NVMe spare below 20% (adjustable).
+- **Behind a RAID card**: the card often hides the disks. Look at the management card's page instead (iDRAC, iLO…).
+- **Limit**: a disk can fail without any sign. Keep backups.
+
+<a id="taille-des-vm"></a>
+## VM sizing
+
+- **Where**: Machines › Inventory › **VM sizing**.
+- **What it is**: what each VM or container was given, compared with its busiest half hour over 30 days.
+- **Sources**: Proxmox (agent and root helper on the node), ESXi, Hyper-V, libvirt.
+- **A VM's memory**: read by the agent installed inside. Without an agent it is not judged: the host also counts the cache, so the figure would be too high.
+- **"Too early"**: 7 days of measurements are needed. Better: wait 30 days.
+- **Commands**: to copy, for Proxmox only. A VM needs a full stop then a start. mirador changes nothing.
+- **Before shrinking**: think of rare jobs (year-end closing, big update).
+- **Calculation**: kept for one hour.
+
+<a id="echeances"></a>
+## Deadlines
+
+- **Where**: Machines › Inventory › **Deadlines**. Everything with an end date, nearest first.
+- **Inside**: certificates (HTTPS probes and files read by the agent), domains, end of support, warranties, database versions, planned departures.
+- **Departures**: shown to administrators only. Set them in Cybersecurity › People.
+- **Warranty**: to be entered on the machine's page. Once over for more than 30 days, it is no longer shown.
+- **Colours**: red under 7 days or overdue, orange under 30 days (14 for a certificate, often renewed by itself).
+- **"Renewed automatically"**: what you noted on the domain's page.
+- **A wrong date**: correct it on its own page (link in the row).
 
 ## Collector: Prometheus exporters
 
@@ -870,6 +916,18 @@ over Leazone; empty: back to automatic.
     the site's name and untick "Do not verify";
   - an old agent (before 0.3.9) does not give its addresses: ping is
     still possible by typing the address.
+
+<a id="connexion-internet"></a>
+## Internet connection
+
+- **Where**: Probes › **Internet connection**. One card per site.
+- **To do once**: two ping probes per site, run by the site's collector, to two different providers (for example `1.1.1.1` and `9.9.9.9`).
+- **Two targets**: for each hour, the best one counts. So a target that is down does not blame the connection.
+- **Packets lost**: less than 0.5%, good; 2% or more, bad. A try with no reply counts as all lost.
+- **"Bad hours"**: one box per hour of the week. A band every evening: the line is full at that time, at your place or at the provider's.
+- **Before calling the provider**: compare with a ping probe to your router. If the router loses packets too, the problem is on your side (cable, Wi-Fi).
+- **File to send**: choose 30 days, then "Print".
+- **Not measured**: throughput. A regular test would fill the line and get in the users' way.
 
 <a id="chemin-reseau"></a>
 ## Probes: network path

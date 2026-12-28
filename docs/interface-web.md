@@ -214,6 +214,8 @@ toutes les sessions (elles sont en mémoire).
 | Configuration des agents | onglet de Machines : par défaut → groupe → machine |
 | Mises à jour système | onglet de Machines : paquets en attente (apt, dnf, zypper), relevés par les agents ; vue par machine ou par paquet, « En attente depuis », commande à copier (mirador n'installe rien) ; pastille orange = machines avec des mises à jour de sécurité (SPEC § 233) |
 | Inventaire | onglet de Machines : fabricant, modèle, type, BIOS, système, processeur et mise à l'heure (NTP, serveur utilisé, SPEC § 426) de chaque machine, recherche, export CSV ; garantie et fin de support, module désactivable (SPEC § 280) ([aide](aide.md#inventaire)) |
+| Disques, Taille des VM, Échéances | onglets de Machines › Inventaire : santé de tous les disques, commandes `smartctl` à copier (SPEC § 491, [aide](aide.md#disques)) ; VM trop grandes ou trop petites (SPEC § 492, [aide](aide.md#taille-des-vm)) ; dates de fin de tout le parc (SPEC § 494, [aide](aide.md#echeances)) |
+| Connexion Internet, Rapport du mois | onglet de Sondes : pertes et mauvaises heures par site (SPEC § 493, [aide](aide.md#connexion-internet)) ; Alertes › Historique : le mois du parc, à imprimer (SPEC § 495, [aide](aide.md#rapport-du-mois)) |
 | Utilisateurs, Sécurité, Audit | Réglages › Accès (SPEC § 452) : comptes, sessions, verrouillage, liste d'adresses, journal d'audit (compte « lecture » : boîtes, adresses IP et comptes venus des pages réservées aux administrateurs masqués par « ••• ») |
 | Santé de mirador | ce qui fait tourner mirador : serveur, collecteurs, agents, et ce que le serveur va chercher dehors ; « à regarder » seulement si une panne dure (SPEC § 270, 335, 414 et 421) |
 
