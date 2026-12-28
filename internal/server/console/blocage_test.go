@@ -58,7 +58,7 @@ func TestListeBlocage(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
-	if _, corps, _ := b.get(cl, "/blocked-flows?vue=blocage"); !strings.Contains(corps, "<h2>Liste de blocage</h2>") || !strings.Contains(corps, "désactivée") {
+	if _, corps, _ := b.get(cl, "/blocked-flows?vue=blocage"); !strings.Contains(corps, "Liste de blocage</h2>") || !strings.Contains(corps, "désactivée") {
 		t.Fatal("carte « Liste de blocage » absente ou active par défaut")
 	}
 	reglages := func(code string) {

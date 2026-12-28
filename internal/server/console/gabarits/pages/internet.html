@@ -3,7 +3,7 @@
 {{template "onglets-sondes" "internet"}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Liens}}<p class="segment periode"><a {{if eq $d.Jours 7}}class="actif" aria-current="true"{{end}} href="/internet">{{t "7 jours"}}</a><a {{if eq $d.Jours 30}}class="actif" aria-current="true"{{end}} href="/internet?periode=30">{{t "30 jours"}}</a></p>
-{{range $l := $d.Liens}}<section class="carte connexion"><h2>{{t "Depuis"}} {{.Instance}}{{with .Site}} <small class="doux">{{.}}</small>{{end}} {{if eq .Etat "ok"}}<span class="pastille ok">{{t "bonne"}}</span>{{else if eq .Etat "attention"}}<span class="pastille attention">{{t "moyenne"}}</span>{{else if eq .Etat "erreur"}}<span class="pastille erreur">{{t "mauvaise"}}</span>{{else}}<span class="pastille">{{t "pas de mesure"}}</span>{{end}}</h2>
+{{range $l := $d.Liens}}<section class="carte connexion"><h2>{{ic "vitesse"}}{{t "Depuis"}} {{.Instance}}{{with .Site}} <small class="doux">{{.}}</small>{{end}} {{if eq .Etat "ok"}}<span class="pastille ok">{{t "bonne"}}</span>{{else if eq .Etat "attention"}}<span class="pastille attention">{{t "moyenne"}}</span>{{else if eq .Etat "erreur"}}<span class="pastille erreur">{{t "mauvaise"}}</span>{{else}}<span class="pastille">{{t "pas de mesure"}}</span>{{end}}</h2>
 {{if .Heures}}<dl class="energie-chiffres">
 <div><dt>{{t "Paquets perdus"}}</dt><dd>{{.Pct .Perte}}</dd></div>
 <div><dt>{{t "Temps de réponse"}}</dt><dd>{{.Ms .Habituel}}<small>{{tf "5 %% du temps : plus de %s" (.Ms .Lent)}}</small></dd></div>

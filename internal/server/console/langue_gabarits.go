@@ -77,6 +77,7 @@ func fonctions(l i18n.Langue) template.FuncMap {
 		}
 		return quiLisible(q)
 	}
+	f["scenarioCS"] = func(s string) string { return i18n.T(l, scenarioCS(s)) }
 	// nomPays : « DE » → « Germany (DE) ».
 	f["nomPays"] = func(code string) string {
 		if n, ok := nomsPaysEN[code]; ok {

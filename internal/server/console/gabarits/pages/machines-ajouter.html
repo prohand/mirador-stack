@@ -6,11 +6,11 @@
 {{if eq $q "equipement"}}<li{{if $fait}} class="actif" aria-current="step"{{end}}>{{t "Branchement"}}</li>
 {{else}}<li{{if $fait}} class="actif" aria-current="step"{{end}}>{{t "Commande à coller"}}</li><li>{{t "Approuver"}}</li>{{end}}</ol>
 
-<h2 class="titre-section">{{t "1. Quoi ?"}}</h2>
+<h2 class="titre-section">{{ic "loupe"}}{{t "1. Quoi ?"}}</h2>
 <nav class="grille choix-ajout" aria-label="{{t "Ce que l'on ajoute"}}">
-<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{t "Machine Linux, Windows ou FreeBSD"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe"}} <strong>mirador-agent</strong>.</p></a>
-<a class="carte lien-carte{{if eq $q "collecteur"}} choisi{{end}}"{{if eq $q "collecteur"}} aria-current="page"{{end}} href="/machines/add?quoi=collecteur"><h3>{{t "Collecteur du LAN"}}</h3><p>{{t "Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent."}}</p></a>
-<a class="carte lien-carte{{if eq $q "equipement"}} choisi{{end}}"{{if eq $q "equipement"}} aria-current="page"{{end}} href="/machines/add?quoi=equipement"><h3>{{t "Équipement sans agent"}}</h3><p>{{t "OPNsense (Telegraf), Synology, UniFi, imprimante… Rien à installer dessus."}}</p></a>
+<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{ic "machines"}}{{t "Machine Linux, Windows ou FreeBSD"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe"}} <strong>mirador-agent</strong>.</p></a>
+<a class="carte lien-carte{{if eq $q "collecteur"}} choisi{{end}}"{{if eq $q "collecteur"}} aria-current="page"{{end}} href="/machines/add?quoi=collecteur"><h3>{{ic "reseau"}}{{t "Collecteur du LAN"}}</h3><p>{{t "Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent."}}</p></a>
+<a class="carte lien-carte{{if eq $q "equipement"}} choisi{{end}}"{{if eq $q "equipement"}} aria-current="page"{{end}} href="/machines/add?quoi=equipement"><h3>{{ic "routeur"}}{{t "Équipement sans agent"}}</h3><p>{{t "OPNsense (Telegraf), Synology, UniFi, imprimante… Rien à installer dessus."}}</p></a>
 </nav>
 
 {{if not .D.Ingestion}}{{if ne $q "equipement"}}<p class="message erreur">{{t "Adresse d'ingestion pas encore renseignée :"}} <a href="/settings/interface#adresse">{{t "la renseigner dans Réglages › Interface"}}</a>.</p>{{end}}{{end}}
@@ -19,7 +19,7 @@
 {{if eq $q "equipement"}}
 {{/* --- Équipement sans agent : envoi Telegraf (token) ou relevé par un collecteur --- */}}
 {{if not .D.TokenEquipement}}<section class="carte">
-<h2>{{t "2. Réglages de l'équipement"}}</h2>
+<h2>{{ic "reglages"}}{{t "2. Réglages de l'équipement"}}</h2>
 <p>{{t "Deux cas : il envoie lui-même ses métriques au format InfluxDB v2 (OPNsense avec le plugin Telegraf : un token est créé, affiché une seule fois), ou il est"}} <strong>{{t "relevé par un collecteur du LAN"}}</strong> {{t "(pas de token). L'équipement est créé et approuvé tout de suite."}}</p>
 <form method="post" action="/machines/device" class="ligne">{{template "csrf" .CSRF}}
   <label>{{t "Nom"}} <input name="nom" required maxlength="63" size="14" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="{{t "opnsense"}}"></label>
@@ -31,7 +31,7 @@
   {{template "code2fa"}}<button>{{t "Créer l'équipement"}}</button></form>
 {{if not .D.Collecteurs}}<p class="aide"><small class="aide">{{t "Pas encore de collecteur du LAN : pour un Synology, un UniFi ou une imprimante,"}} <a href="/machines/add?quoi=collecteur">{{t "ajouter d'abord un collecteur"}}</a>.</small></p>{{end}}
 </section>{{else}}<section class="carte">
-<h2>{{tf "3. Brancher « %s »" .D.Equipement}}</h2>
+<h2>{{ic "terminal"}}{{tf "3. Brancher « %s »" .D.Equipement}}</h2>
 <p><strong>{{t "Token"}}</strong> {{t "(à copier maintenant, il ne sera plus affiché) :"}}</p>
 <pre class="commande" id="token-equipement">{{.D.TokenEquipement}}</pre>
 <p><button type="button" class="secondaire" data-copier="#token-equipement">{{t "Copier le token"}}</button></p>
@@ -45,7 +45,7 @@
 {{else}}
 {{/* --- Machine Linux (agent) ou collecteur du LAN : jeton puis commande --- */}}
 {{if not .D.Jeton}}<section class="carte">
-<h2>{{if eq $q "collecteur"}}{{t "2. Réglages du collecteur"}}{{else}}{{t "2. Réglages de la machine"}}{{end}}</h2>
+<h2>{{ic "reglages"}}{{if eq $q "collecteur"}}{{t "2. Réglages du collecteur"}}{{else}}{{t "2. Réglages de la machine"}}{{end}}</h2>
 <form method="post" action="/machines/token">{{template "csrf" .CSRF}}
 <input type="hidden" name="type_machine" value="{{if eq $q "collecteur"}}collecteur{{end}}">
 <div class="ligne">
@@ -66,7 +66,7 @@
 </form>
 <p class="aide"><small class="aide">{{t "Groupe = mêmes réglages d'agent, et étiquette"}} <code>groupe</code> {{t "des données. Listes :"}} <a href="/settings/sites">{{t "Réglages › Sites, types et groupes"}}</a>.</small></p>
 </section>{{else}}<section class="carte">
-<h2>{{if eq $q "collecteur"}}{{t "3. Sur la machine, en root, coller :"}}{{else}}{{t "3. Sur la machine Linux, en root, coller :"}}{{end}}</h2>
+<h2>{{ic "terminal"}}{{if eq $q "collecteur"}}{{t "3. Sur la machine, en root, coller :"}}{{else}}{{t "3. Sur la machine Linux, en root, coller :"}}{{end}}</h2>
 {{if eq $q "collecteur"}}<pre class="commande" id="commande-ajout">curl -fsSL{{with .D.Proxy}} -x {{.}}{{end}} {{$srv}}/api/agent/v1/install/collecteur -o mirador-collector-install.sh
  MIRADOR_JETON={{.D.Jeton}} bash mirador-collector-install.sh --serveur {{$srv}}{{if .D.OptionEnvoi}} {{.D.OptionEnvoi}}{{end}}</pre>
 {{else}}<pre class="commande" id="commande-ajout">curl -fsSL{{with .D.Proxy}} -x {{.}}{{end}} {{$srv}}/api/agent/v1/install -o mirador-agent-install.sh
@@ -97,7 +97,7 @@ env MIRADOR_JETON={{.D.Jeton}} sh mirador-agent-install-freebsd.sh --serveur {{$
 <small class="doux">{{t "FreeBSD 14 ou plus récent (amd64, arm64), curl nécessaire (pkg install curl). Pas de mise à jour automatique sous FreeBSD pour l'instant : relancer la commande."}}</small></p>{{end}}
 </section>
 <section class="carte">
-<h2>{{t "4. Approuver"}}</h2>
+<h2>{{ic "ok"}}{{t "4. Approuver"}}</h2>
 <p>{{t "La machine se présente dès que la commande a tourné. Elle apparaît alors dans"}} <a href="/machines#attente">{{t "Machines › À approuver"}}</a>{{if eq $q "collecteur"}}{{t " ; ensuite, lui rattacher des équipements (page du collecteur)"}}{{end}}.</p>
 {{if .D.EnAttente}}<p><a class="bouton" href="/machines#attente">{{tf "Voir %d machine(s) en attente" .D.EnAttente}}</a></p>{{end}}
 </section>{{end}}

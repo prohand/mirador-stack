@@ -31,7 +31,7 @@ const (
 )
 
 func (c *Console) lignesRecentes(ctx context.Context, t time.Time) []ligneSante {
-	return []ligneSante{c.ligneMessagerie(t), c.ligneRapports(ctx, t), c.lignePangolin(t), c.lignePBS(ctx, t), c.ligneBases(ctx, t), c.ligneDNS(ctx, t),
+	return []ligneSante{c.ligneMessagerie(t), c.ligneRapports(ctx, t), c.lignePangolin(t), c.ligneCrowdsec(t), c.lignePBS(ctx, t), c.ligneBases(ctx, t), c.ligneDNS(ctx, t),
 		c.lignePorts(ctx, t), c.ligneCertificatsPublics(ctx, t), c.ligneImages(ctx, t), c.ligneMalveillants(t)}
 }
 
@@ -209,6 +209,31 @@ func (c *Console) lignePangolin(t time.Time) ligneSante {
 	l.Etat, l.Sous = "ok", "état des tunnels lu par l'API"
 	lectures(&l, vus, t)
 	l.Chiffres = append(l.Chiffres, chiffreSante{strconv.Itoa(ouverts), "tunnels ouverts"})
+	return l
+}
+
+func (c *Console) ligneCrowdsec(t time.Time) ligneSante {
+	l := ligneSante{Etat: "eteint", Icone: "mur", Nom: "CrowdSec", Reserve: true, Sous: "pas réglé", Lien: cheminCrowdsec, LienTexte: "Voir"}
+	s := c.opt.Crowdsec
+	if s == nil || !s.Configure() {
+		return l
+	}
+	if s.Eteint() {
+		l.Sous = "éteint dans Réglages › Fonctions"
+		return l
+	}
+	e := s.Etat()
+	l.Etat, l.Sous = "ok", "alertes et bannissements lus par l'API"
+	var vus []lectureServeur
+	for _, x := range s.Etats() {
+		nom := "CrowdSec"
+		if len(s.Etats()) > 1 {
+			nom = x.Titre()
+		}
+		vus = append(vus, lectureServeur{nom, x.Erreur, x.Le})
+	}
+	lectures(&l, vus, t)
+	l.Chiffres = append(l.Chiffres, chiffreSante{strconv.Itoa(len(s.Actives(t)) + e.Reste), "bannissements en cours"})
 	return l
 }
 

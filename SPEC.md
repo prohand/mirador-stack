@@ -2229,3 +2229,96 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : voir `PROGRES.md`. Agent : une lecture en attente au plus à la fois.
 - **Tests** : un par défaut, en échec sans la correction : `TestDockerPlace`, `TestDockerPlaceLente`, `TestTailleVMChangee`, `TestDisqueEnVeille`, `TestHorsSite`,
   `TestEcheancesEtRapport`, `TestEcheancesPerso`, `TestRepriseIncomplete`, `TestDependancePlusieurs`, `TestPagePlaceDocker`, `TestIpamAncresEtMachines`.
+
+## 504. CrowdSec dans mirador, à la place de CrowdSec Web UI (accord du 28/12) **[À valider]**
+
+- **Page** : `/crowdsec`, menu Réseau (administrateurs), dès qu'il est réglé. Vue d'ensemble (24 h à 90 jours : courbe, adresses, scénarios, pays,
+  machines, hébergeurs), bannissements, alertes avec filtres et détail, listes blanches, réglages. Exports CSV.
+- **Bannir, débannir** : une adresse, un /24 ou un /64, de 4 h à un an ; débannir jusqu'à 100 adresses cochées. Aussi depuis la page d'une adresse IP.
+- **Croisements** : page d'une adresse, Attaques (colonne et pastille « bannie par CrowdSec »), Chronologie, Flux bloqués, Santé, Intégrations,
+  recherche. Interrupteur dans Réglages › Fonctions.
+- **Alertes** : `CrowdsecIllisible`, `CrowdsecSansAlerte` (répond, mais ne détecte plus rien depuis un jour), `CrowdsecPic`.
+- **Choix** : mirador parle à l'API locale de CrowdSec avec un compte « machine » (une clé de bouncer ne lit pas les alertes). Lecture chaque minute,
+  bannissements en cours toutes les 5 min, listes blanches chaque heure. Les pages lisent la copie locale `crowdsec.db`, jamais CrowdSec.
+  Gardé 90 jours (détail 30), 100 000 alertes au plus. Hors sauvegardes : relu depuis CrowdSec.
+- **Provenance** : CrowdSec Web UI (AGPL-3.0) a servi d'inspiration pour la liste des fonctions ; aucun code copié.
+- **Écarté** : MQTT, robots Telegram et Discord (les notifications de mirador suffisent), plages plus larges que /24 et /64. Listes communautaires pas montrées (des dizaines de milliers d'adresses). Listes blanches
+  à lire seulement : l'API ne permet pas de les changer, la page donne la commande.
+- **Menaces** :
+  - se couper l'accès : mêmes refus que la liste de blocage (machines, adresse de l'administrateur, « jamais bloquées », réseau d'un utilisateur),
+    plus les listes blanches de CrowdSec, qu'il ne regarde pas lui-même pour un ajout à la main ;
+  - compte volé : administrateurs, code 2FA et audit pour bannir, débannir et régler ;
+  - vol du mot de passe : gardé chiffré, jamais montré, jamais envoyé à une nouvelle adresse sans le ressaisir ; http seulement vers un réseau privé ;
+  - détourner le serveur : adresse interne refusée sans la case « Réseau privé », boucle locale et adresses de lien local toujours refusées, aucune redirection suivie ;
+  - textes écrits par l'attaquant (chemins, noms d'utilisateur) : échappés, raccourcis, cellules CSV protégées ;
+  - réponse énorme : lue au fil de l'eau, 128 Mio et 2 000 bannissements par alerte au plus.
+- **Coût** : voir `PROGRES.md`. Agents : rien ne change.
+- **Tests** : `TestPageCrowdsec`, `TestLectureCrowdsec`, `TestBannirCrowdsec`, `TestPannesCrowdsec`, `TestReponseCoupee`, `TestAdresseCrowdsec`,
+  `TestAdressesPermises`, `TestSilenceEtPic`, `TestPurgeCrowdsec` ; `TestCrowdsecReel` contre un vrai CrowdSec compilé ici.
+- **Pas essayé** : le CrowdSec de l'utilisateur, une version ancienne, un proxy avec connexion devant l'API, l'effet du bannissement sur un vrai bouncer.
+
+## 505. CrowdSec : nouvelle présentation et ce qui manquait (accord du 28/12) **[À valider]**
+
+- **Présentation** : grand chiffre, carte des attaques et courbe ensemble ; « À regarder » (machine muette, adresses qui reviennent ou jamais bannies,
+  scénario nouveau) ; adresses regroupées ; classements cliquables.
+- **Plusieurs CrowdSec** : dix au plus, lus en même temps, un en panne ne gêne pas les autres. Une seule base : le numéro d'une alerte porte celui de
+  son CrowdSec, jamais redonné. Les trois alertes de mirador disent lequel.
+- **Recherche écrite** : mots, `champ:valeur`, `=`, `<`, `>`, SAUF, OU, parenthèses, plages d'adresses, dates. Une faute est dite et ne montre rien
+  (montrer tout ferait croire à une réponse). Recherches gardées par utilisateur (30), table `recherches_crowdsec`, migration 0087.
+- **Effacer des alertes** : cochées (100 au plus) ou depuis leur page. Refusé si un bannissement est en cours ou fini depuis moins de deux minutes :
+  les bouncers doivent d'abord l'apprendre.
+- **Bannir** : captcha, durée libre (une minute à un an), dans tous les CrowdSec ou un seul.
+- **Mesures** : pages `/metrics` de CrowdSec, 20 au plus en tout, lues toutes les 5 min. Dit les logs plus lus et ceux jamais compris. Une heure de recul,
+  en mémoire seulement (6 relevés, 100 lignes par tableau) : rien sur disque, ce sont des chiffres pour vérifier, pas un historique.
+- **Menaces** :
+  - injection par la recherche : valeurs toujours passées en paramètres, champs pris dans une liste fermée, 500 caractères et 40 mots au plus, essai au hasard (`FuzzRecherche`) ;
+  - effacer des traces : administrateurs, code 2FA, et l'audit garde l'adresse, le scénario et la date de chaque alerte effacée ;
+  - page de mesures piégée : mêmes adresses permises que l'API, 8 Mio au plus, textes échappés et raccourcis ;
+  - recherche d'un autre utilisateur : lue et supprimée seulement avec son propre compte ; adresse gardée refaite à partir de paramètres connus.
+- **Provenance** : idées de CrowdSec Web UI (AGPL-3.0), aucun code copié.
+- **Écarté** : MQTT et Telegram (pas demandés).
+- **Coût** : voir `PROGRES.md`. Agents : rien ne change.
+- **Tests** : `TestCrowdsecComplet`, `TestDureeEcrite`, `TestPlusieursCrowdsec`, `TestMesures`, `TestRelevesGardes`, `FuzzRecherche` ; captcha, effacer et plusieurs
+  lectures vérifiés contre un vrai CrowdSec compilé ici.
+- **Pas essayé** : les mesures d'un vrai CrowdSec qui lit des logs (celui d'essai n'en lit pas : exemple écrit d'après son code) ; un captcha montré par un vrai bouncer.
+
+## 506. Fausse alerte « le disque du serveur se remplit vite » (retour du 28/12) **[À valider]**
+
+- **Vu** : alerte « plein dans moins de 3 jours » avec 17,6 Go libres sur 37,7, mirador stable à 4 Go.
+- **Cause probable** : la règle traçait une droite sur 6 h. Un seul gros fichier (environ 1 Go : image Docker, copie de sauvegarde) penche cette droite et
+  annonce un disque plein, pendant près de 6 h.
+- **Maintenant** : chacune des trois tranches de 2 h doit aussi se remplir, à la moitié de ce rythme au moins. Un saut n'est que dans une tranche.
+- **Écarté** : ajouter seulement « moins de 30 % libres », comme pour les machines : la fausse alerte resterait sous ce seuil, et un vrai
+  remplissage serait vu plus tard.
+- **Le texte** dit maintenant quoi regarder : « Autres fichiers », images Docker, journal du système.
+- **Règle déjà en place** : corrigée seule au démarrage, si elle n'a pas été modifiée.
+- **Coût** : une série relue toutes les 5 min, pas mesurable. **Menaces** : rien de nouveau.
+- **Test** : `TestServeurDisqueSeRemplitVite` (sept cas, ancienne et nouvelle règle).
+
+## 507. Une icône sur chaque bloc (accord du 28/12) **[À valider]**
+
+- **Demande** : comme dans CrowdSec Web UI, sur toutes les pages. Choix parmi les maquettes : icône sur un petit carré teinté, orange pour
+  « À regarder » et « À faire ».
+- **Partout** : devant le titre de chaque bloc, blocs repliés compris. Courbes et tableaux des tableaux de bord : icône d'après les mots du titre, en français et en
+  anglais ; celle choisie dans l'éditeur passe avant.
+- **Pas d'icône** : simples séparations entre des blocs (sites, familles de règles, rangées), tuiles à un seul chiffre, listes groupées (une ligne
+  de filtre ou un nom de machine suffit), écran mural, page de statut publique, mails.
+- **Une seule couleur**, celle de l'apparence : une couleur par sujet ferait croire à un état. L'orange veut toujours dire « à voir ».
+- **Technique** : `{{ic "nom"}}` dans le gabarit (`icones_blocs.go`), dessins du dépôt, six nouveaux. Aucun fichier de plus à charger, rien repris de CrowdSec Web UI.
+- **Lecteurs d'écran** : icônes cachées (`aria-hidden`), le titre suffit.
+- **Menaces** : rien de nouveau ; noms d'icônes échappés, jamais tirés d'une donnée.
+- **Coût** : voir `PROGRES.md`. Agents : rien ne change.
+- **Test** : `TestIconesDesBlocs` refuse un titre de bloc sans icône, ou une icône qui n'existe pas.
+
+## 508. Désactiver CrowdSec depuis sa page (demande du 28/12) **[À valider]**
+
+- **Avant** : seulement dans Réglages › Fonctions ; rien ne le disait sur la page CrowdSec.
+- **Maintenant** : bouton « Désactiver CrowdSec » dans son onglet Réglages, et « Activer CrowdSec » sur la page désactivée. Même réglage que la case de
+  Réglages › Fonctions, noté dans l'audit.
+- **Désactivé** : aucune demande à CrowdSec, page hors du menu, plus d'alerte, ni bannir ni débannir. Connexion et historique gardés. CrowdSec lui-même
+  continue : mirador ne l'arrête pas.
+- **Réactivé** : les alertes arrivées entre-temps sont lues.
+- **Corrigé** : dernier CrowdSec retiré pendant l'arrêt, le suivant serait resté désactivé ; et l'historique ne vieillissait plus (90 jours dépassés).
+- **Pas de code 2FA**, comme pour la messagerie et les tunnels : rien ne sort de plus, et CrowdSec protège toujours.
+- **Menaces** : couper pour cacher une attaque : administrateurs seulement, audit gardé, et CrowdSec garde ses alertes.
+- **Coût** : rien. **Test** : `TestCrowdsecDesactive`.

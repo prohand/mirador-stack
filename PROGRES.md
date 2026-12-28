@@ -270,12 +270,52 @@
 - **Pas essayé** : un vrai disque en veille, un vrai Docker très lent, un vrai Proxmox avec deux stockages.
 - **À mettre à jour** : le serveur ; les agents des machines avec Docker (image refaite, Docker lent).
 
+## CrowdSec dans mirador (SPEC § 504) **[À valider]**
+
+- Page CrowdSec : alertes, bannissements, listes blanches, bannir et débannir. Remplace CrowdSec Web UI. Trois alertes, et des liens avec les pages
+  Adresse IP, Attaques, Chronologie et Flux bloqués.
+- **Mesures** (9 000 alertes en 7 jours, 1 800 bannissements) : lecture d'une minute 30 ms (0,05 % d'un cœur), première lecture 1,7 s ;
+  vrai CrowdSec, 3 223 bannissements : 69 ms par minute, 3,3 s la première fois. Mémoire gardée : environ 1 Mio. Disque : 38 Mio (4 Kio par alerte).
+  Pages : vue d'ensemble 13 ms (59 sur 30 et 90 jours), bannissements 4, alertes 13, adresse 3.
+- **Vérifié** : 390, 768, 1024 et 1400 px, huit apparences jour et nuit (contraste 4,5:1 au moins), impression, contraste élevé.
+- **À faire par l'utilisateur** : créer le compte (`cscli machines add`), régler la page, comparer quelques jours, puis retirer CrowdSec Web UI
+  (`docs/aide.md`, « CrowdSec »).
+- **À mettre à jour** : le serveur seulement.
+
+## CrowdSec : ce qui manquait de CrowdSec Web UI (SPEC § 505) **[À valider]**
+
+- Nouvelle présentation, plusieurs CrowdSec, recherche écrite et enregistrée, effacer des alertes, captcha, durée libre, mesures de CrowdSec.
+- **Mesures** : recherche dans 100 000 alertes : 70 à 150 ms. Vrai CrowdSec, 5 965 bannissements : 82 ms par minute, 7 s la première fois.
+  Pages de mesures : 20 pages, 9 à 24 ms toutes les 5 min ; mémoire 2 Mio, 7 au pire. Disque : rien de plus.
+  Pages (compressées) : vue d'ensemble 40 Kio (carte comprise), alertes et bannissements 10, mesures et réglages 7.
+- **Vérifié** : 390, 768, 1024 et 1400 px, huit apparences jour et nuit, français et anglais, suite complète des tests.
+- **À faire par l'utilisateur** : pour effacer, `trusted_ips` ; pour les mesures, `prometheus: listen_addr` (`docs/aide.md`, « CrowdSec »).
+- **À mettre à jour** : le serveur seulement.
+
+## Fausse alerte « le disque du serveur se remplit vite » (SPEC § 506) **[À valider]**
+
+- Une seule grosse écriture (environ 1 Go) la déclenchait pour 6 h, avec 17 Go libres. Maintenant, le disque doit se remplir pendant toutes les 6 h.
+- Règle corrigée seule au démarrage. **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
+
+## Désactiver CrowdSec depuis sa page (SPEC § 508) **[À valider]**
+
+- Bouton dans l'onglet Réglages de la page CrowdSec. Désactivé : plus aucune demande, ni menu, ni alerte ; connexion et historique gardés.
+- **Mesures** : rien de plus en marche ; désactivé, aucune lecture par minute. **À mettre à jour** : le serveur seulement.
+
+## Une icône sur chaque bloc (SPEC § 507) **[À valider]**
+
+- Toutes les pages ; un test refuse un bloc sans icône.
+- **Mesures** : 0,3 à 0,5 Ko de plus par page compressée (fiche machine, 41 icônes : 22,9 → 23,4 Ko). Aucune requête de plus ; RAM et disque du serveur : rien de
+  mesurable. **À mettre à jour** : le serveur seulement.
+- **Vérifié** : 230 pages à 390, 768, 1024 et 1400 px sans débordement ; huit apparences jour et nuit (contraste des icônes 4,8 au moins) ; français et
+  anglais ; impression ; contraste élevé.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 503.
+- **Publiée** : 0.47.0 (28/12) ; ensuite 0.48.0 (SPEC § 504 à 508). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 508.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

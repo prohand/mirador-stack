@@ -32,6 +32,7 @@ var prefixesReserves = []string{
 	"mirador_element_",               // étiquettes libres
 	"mirador_heartbeat_",             // battement de cœur des notifications
 	"mirador_pangolin_",              // tunnels Pangolin (SPEC § 411)
+	"mirador_crowdsec_",              // CrowdSec (SPEC § 504)
 	"mirador_mail_",                  // messagerie mailcow (SPEC § 375)
 	"mirador_machine_",               // décalage d'horloge, mise à jour, modèles, dernière réception
 	"mirador_modele_",                // seuils et services attendus des modèles

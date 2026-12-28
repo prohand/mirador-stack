@@ -3,7 +3,7 @@
 {{template "onglets-alertes" "rapport"}}
 {{if $r.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 <div class="cyber-titre rapport-choix"><form method="get" action="/monthly-report" class="ligne"><label class="masque-visuel" for="rap-mois">{{t "Mois"}}</label><select id="rap-mois" name="mois" data-envoi-auto>{{range $r.Choix}}<option value="{{.Valeur}}"{{if .Coche}} selected{{end}}>{{.Nom}}</option>{{end}}</select><noscript><button class="secondaire">{{t "Voir"}}</button></noscript></form><button type="button" class="secondaire" data-imprimer>{{t "Imprimer"}}</button></div>
-<section class="carte" id="rapport-parc"><h2>{{t "Rapport du parc"}}{{t " : "}}{{$r.Titre}}</h2>
+<section class="carte" id="rapport-parc"><h2>{{ic "fichier"}}{{t "Rapport du parc"}}{{t " : "}}{{$r.Titre}}</h2>
 {{if $r.Rien}}<p class="vide">{{t "Pas de rapport pour ce mois."}}</p>{{else}}
 <p class="doux">{{if $r.EnCours}}{{t "Mois en cours, jusqu'à maintenant."}}{{else}}{{t "Mois fini : ce rapport ne change plus."}}{{end}} {{tf "%d machine(s), %d sonde(s)." $r.Machines $r.Sondes}}</p>
 <dl class="rapport-chiffres rapport-parc">

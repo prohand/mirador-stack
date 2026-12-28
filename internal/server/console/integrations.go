@@ -337,6 +337,7 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 		familleIntegration{Titre: "Sources de données", Cartes: c.cartesSources(ctx, q, collecteurs, vues)},
 		familleIntegration{Titre: "Messagerie", Cartes: c.cartesMail(q)},
 		familleIntegration{Titre: "Tunnels", Cartes: c.cartesTunnels(q)},
+		familleIntegration{Titre: "Protection", Cartes: c.cartesCrowdsec(q)},
 		familleIntegration{Titre: "Notifications", Sous: "vers vous", Cartes: c.cartesNotifications(q, r)},
 		familleIntegration{Titre: "Vers mirador", Sous: "d'autres outils envoient leurs alertes", Cartes: c.cartesEntrants(ctx, q)},
 		familleIntegration{Titre: "Connexion", Cartes: c.cartesConnexion(ctx)},

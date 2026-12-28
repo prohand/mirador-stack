@@ -214,6 +214,9 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	if s := i.s.pangolin; s != nil {
 		s.Series(ajout)
 	}
+	if s := i.s.crowdsec; s != nil {
+		s.Series(ajout)
+	}
 
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)

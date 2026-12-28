@@ -19,11 +19,11 @@
 {{if $d.R.Expr}}
 {{if $d.Erreur}}<p class="message erreur">{{majuscule $d.Erreur}}</p>
 {{else}}
-<section class="carte"><div class="entete-carte"><h2>{{t "Courbe"}}</h2>
+<section class="carte"><div class="entete-carte"><h2>{{ic "graphique"}}{{t "Courbe"}}</h2>
 <nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Periodes}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav></div>
 {{with $d.Explication}}<p class="sous">{{majuscule .}}</p>{{end}}
 <div class="graphe" data-courbe="{{$d.Courbe}}" data-echelle="auto"></div></section>
-<section class="carte"><h2>{{t "Valeurs maintenant"}} <small>{{$d.NbSeries}} {{accord $d.NbSeries "série(s)"}}</small></h2>
+<section class="carte"><h2>{{ic "activite"}}{{t "Valeurs maintenant"}} <small>{{$d.NbSeries}} {{accord $d.NbSeries "série(s)"}}</small></h2>
 {{if $d.Valeurs}}<div class="defile"><table><thead><tr><th>{{t "Série"}}</th><th class="nombre">{{t "Valeur"}}</th></tr></thead><tbody>
 {{range $d.Valeurs}}<tr><td><code>{{.Serie}}</code></td><td class="nombre">{{.Valeur}}</td></tr>{{end}}
 </tbody></table></div>{{if gt $d.NbSeries (len $d.Valeurs)}}<p class="aide"><small class="aide">{{tf "Les %d plus hautes seulement : filtrer la requête pour voir les autres." (len $d.Valeurs)}}</small></p>{{end}}

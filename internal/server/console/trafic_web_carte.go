@@ -85,6 +85,12 @@ func carteHeuresTW(l i18n.Langue, pays []traficweb.Classement, maison [2]float64
 	if len(par) == 0 {
 		return nil
 	}
+	return carteParPays(l, par, maison)
+}
+
+// carteParPays : pays colorés, bulles et traits des premiers (trafic web,
+// CrowdSec).
+func carteParPays(l i18n.Langue, par map[string]int, maison [2]float64) *carteTWVue {
 	k := &carteTWVue{Pays: carteMondeL(l, par), Bord: bordCarte, Grille: grilleCarte, Maison: maison, NbPays: len(par)}
 	// Les plus actifs : bulles chiffrées et traits vers vos serveurs.
 	tri := make([]fluxbloques.Compte, 0, len(par))

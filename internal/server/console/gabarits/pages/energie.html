@@ -9,7 +9,7 @@
 <div><dt>{{t "Par an"}}</dt><dd>{{tf "%s kWh" (printf "%.0f" $d.ParAn)}}{{if $prix}}<small>{{printf "%.0f" $d.CoutAn}} {{$devise}}</small>{{end}}</dd></div></dl>
 {{if $d.Courbe}}<div class="courbe-grande">{{$d.Courbe}}</div><p class="energie-axe"><small>{{if $d.Depuis.IsZero}}{{t "il y a 30 jours"}}{{else}}{{t "depuis le"}} {{date $d.Depuis}}{{end}}</small><small>{{tf "entre %s et %s W" (printf "%.0f" $d.Mini) (printf "%.0f" $d.Maxi)}}</small><small>{{t "maintenant"}}</small></p>{{end}}
 {{if and (not $prix) $.Admin}}<p class="aide">{{t "Pour voir le coût : donner le prix du kWh plus bas."}}</p>{{end}}</section>{{end}}
-{{if $d.Sources}}<section class="carte"><h2>{{t "Appareils"}}</h2>
+{{if $d.Sources}}<section class="carte"><h2>{{ic "eclair"}}{{t "Appareils"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Appareil"}}</th><th data-etat>{{t "Total"}}</th><th class="nombre">{{t "En ce moment"}}</th><th class="nombre">{{t "Charge"}}</th><th class="nombre">{{t "Moyenne, 24 h"}}</th><th class="nombre">{{t "Par mois"}}</th>{{if $prix}}<th class="nombre">{{t "Coût par mois"}}</th>{{end}}</tr></thead><tbody>
 {{range $d.Sources}}<tr><td><b><a href="{{lienMachine .Machine}}">{{.Machine}}</a></b> <small class="doux">{{if .Onduleur}}{{t "onduleur"}}{{with .Nom}} {{.}}{{end}}{{else}}{{t "carte de gestion"}}{{end}}</small></td>
 <td>{{if .SansNominal}}<span class="pastille attention">{{t "puissance à donner"}}</span>{{else if .Compte}}<span class="pastille ok">{{t "compté"}}{{if ge $d.NbComptes 2}} · {{printf "%.0f" .Part}} %{{end}}</span>{{else}}<span class="pastille">{{t "pas compté"}}</span>{{end}}</td>
@@ -22,7 +22,7 @@
 <ul class="aide">{{if $d.NonComptes}}<li>{{t "Un serveur branché derrière un onduleur est déjà dans le chiffre de l'onduleur : sa carte de gestion n'est pas ajoutée au total. À changer plus bas s'il est branché ailleurs."}}</li>{{end}}
 <li>{{t "Par mois : moyenne des 30 derniers jours (ou depuis la première mesure), sur un mois entier."}}</li>
 <li>{{t "Un onduleur ne donne qu'une valeur approchée, souvent à 5 ou 10 % près."}}</li></ul></section>
-{{if $.Admin}}<section class="carte" id="reglages"><h2>{{t "Réglages"}}</h2><form method="post" action="/energy">{{template "csrf" $.CSRF}}
+{{if $.Admin}}<section class="carte" id="reglages"><h2>{{ic "reglages"}}{{t "Réglages"}}</h2><form method="post" action="/energy">{{template "csrf" $.CSRF}}
 <div class="energie-prix"><div><label for="en-prix">{{t "Prix du kWh"}}</label><input id="en-prix" name="prix" inputmode="decimal" value="{{$d.PrixTexte}}" placeholder="0,25" maxlength="10" autocomplete="off"></div>
 <div><label for="en-devise">{{t "Monnaie"}}</label><input id="en-devise" name="devise" value="{{$devise}}" maxlength="4" autocomplete="off"></div></div>
 <p class="aide">{{t "Le prix d'un kWh, taxes comprises, est sur la facture d'électricité."}}</p>

@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/server/crowdsec"
+	"mirador-stack/internal/server/crowdsec/fausselapi"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/rapportsmail"
@@ -286,6 +288,9 @@ func mailDemo(t *testing.T, s *Serveur) {
 	if s.pangolin != nil {
 		tunnelsDemo(t, s, now)
 	}
+	if s.crowdsec != nil {
+		crowdsecDemo(t, s, now)
+	}
 }
 
 // tunnelsDemo : deux serveurs Pangolin inventés (SPEC § 411), un tunnel coupé.
@@ -317,6 +322,116 @@ func tunnelsDemo(t *testing.T, s *Serveur, now int64) {
 	}
 	if err := s.pangolin.Tour(t.Context(), time.Unix(now, 0)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// crowdsecDemo : un CrowdSec inventé (SPEC § 504), 90 jours d'alertes.
+func crowdsecDemo(t *testing.T, s *Serveur, now int64) {
+	faux := &fausselapi.Serveur{Blanches: map[string]string{"198.51.100.0/28": "Adresses du bureau", "2001:db8:ffff::/48": "VPN"}}
+	srv := httptest.NewTLSServer(faux)
+	t.Cleanup(srv.Close)
+	s.crowdsec.HTTP = srv.Client()
+	ici := time.Unix(now, 0)
+	scenarios := []string{"crowdsecurity/http-probing", "crowdsecurity/ssh-bf", "crowdsecurity/http-crawl-non_statics", "crowdsecurity/ssh-slow-bf", "crowdsecurity/http-sensitive-files", "crowdsecurity/http-cve-2021-41773", "crowdsecurity/postfix-spam"}
+	pays := []string{"NL", "US", "CN", "DE", "RU", "BR", "FR", "SG"}
+	reseaux := []string{"HEBERGEUR-EXEMPLE", "Nuage Exemple SARL", "Exemple Telecom", "DATACENTER EXEMPLE BV"}
+	machines := []string{"traefik", "vps-paris", "mail"}
+	for i := range 900 {
+		a := fausselapi.Alerte{T: ici.Add(-time.Duration(i*i) * 9 * time.Second), Scenario: scenarios[(i*i+i/7)%len(scenarios)], Machine: machines[i%3], Valeur: fmt.Sprintf("203.0.113.%d", 1+(i*i)%97), Pays: pays[(i*i)%97%len(pays)], AS: reseaux[(i*i)%97%len(reseaux)], N: 5 + i%40, Simulee: i%50 == 49}
+		if i%31 == 30 {
+			a.Valeur = fmt.Sprintf("2001:db8:%x::%x", i, i%9)
+		}
+		if strings.Contains(a.Scenario, "ssh") {
+			a.Evenements = []map[string]string{{"log_type": "ssh_failed-auth", "service": "ssh", "target_user": "root"}, {"log_type": "ssh_failed-auth", "service": "ssh", "target_user": "admin"}}
+		} else if strings.Contains(a.Scenario, "postfix") {
+			a.Evenements = []map[string]string{{"log_type": "postfix", "service": "smtp", "message": "554 5.7.1 Relay access denied"}}
+		} else {
+			site := []string{"www.example.org", "nuage.example.org", "photos.example.org"}[i*i%11%3]
+			a.Evenements = []map[string]string{{"http_path": "/.env", "http_status": "404", "http_verb": "GET", "http_user_agent": "Mozilla/5.0 (compatible; exemple)", "target_fqdn": site}, {"http_path": "/wp-login.php?redirect_to=https%3A%2F%2Fwww.example.org%2Fwp-admin%2F", "http_status": "404", "http_verb": "GET", "target_fqdn": site}}
+		}
+		if i%3 > 0 && !a.Simulee {
+			a.Decisions = []fausselapi.Decision{{Origine: "crowdsec", Scenario: a.Scenario, Fin: a.T.Add(4 * time.Hour)}}
+		}
+		faux.Ajouter(a)
+	}
+	for i := range 14 { // une machine qui ne dit plus rien, un scénario nouveau, une adresse jamais bannie
+		faux.Ajouter(fausselapi.Alerte{T: ici.Add(-9*24*time.Hour - time.Duration(i)*5*time.Hour), Scenario: "crowdsecurity/ssh-bf", Machine: "vps-lyon", Valeur: "203.0.113.200", Pays: "VN", AS: "Exemple Telecom", N: 6})
+		faux.Ajouter(fausselapi.Alerte{T: ici.Add(-time.Duration(i) * 97 * time.Minute), Scenario: "crowdsecurity/http-wordpress-scan", Machine: "traefik", Valeur: "192.0.2.41", Pays: "IN", AS: "Nuage Exemple SARL", N: 9 + i,
+			Evenements: []map[string]string{{"http_path": "/xmlrpc.php", "http_status": "404", "http_verb": "POST", "target_fqdn": "www.example.org"}}})
+	}
+	for i := range 9 { // déjà connue de la page Attaques
+		faux.Ajouter(fausselapi.Alerte{T: ici.Add(-time.Duration(i+1) * time.Hour), Scenario: "crowdsecurity/postfix-spam", Machine: "mail", Valeur: "45.155.205.9", Pays: "RU", AS: "HEBERGEUR-EXEMPLE", N: 12,
+			Decisions: []fausselapi.Decision{{Origine: "crowdsec", Scenario: "crowdsecurity/postfix-spam", Fin: ici.Add(20 * time.Hour)}}})
+	}
+	faux.Ajouter(fausselapi.Alerte{T: ici.Add(-26 * time.Hour), Scenario: "manual 'ban' from 'localhost'", Machine: "traefik", Valeur: "198.51.100.128/25", Portee: "Range", N: 1,
+		Decisions: []fausselapi.Decision{{Origine: "cscli", Scenario: "mirador : insiste depuis des mois", Fin: ici.Add(29 * 24 * time.Hour)}}})
+	mdp, err := crowdsec.Chiffrer(s.crowdsec.Cle, fausselapi.MotDePasse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Un deuxième, à la maison, et les mesures du premier.
+	maison := &fausselapi.Serveur{}
+	srv2 := httptest.NewTLSServer(maison)
+	t.Cleanup(srv2.Close)
+	for i := range 40 {
+		a := fausselapi.Alerte{T: ici.Add(-time.Duration(i*i) * 7 * time.Minute), Scenario: scenarios[i%4], Machine: "nas", Valeur: fmt.Sprintf("198.51.100.%d", 30+i%23), Pays: pays[i%5], AS: reseaux[i%3], N: 4 + i}
+		if i%2 == 0 {
+			a.Decisions = []fausselapi.Decision{{Fin: a.T.Add(24 * time.Hour), Genre: []string{"ban", "captcha"}[i/2%2]}}
+		}
+		maison.Ajouter(a)
+	}
+	mesures := func(k int) string {
+		var b strings.Builder
+		for _, x := range []struct {
+			source, genre     string
+			lues, ok, versees int
+		}{{"/var/log/traefik/access.log", "traefik", 48210, 48180, 9120}, {"/var/log/auth.log", "syslog", 1830, 1204, 640}, {"mailcowdockerized-postfix-mailcow-1", "docker", 7421, 6890, 410}, {"/var/log/nginx/vieux-site.log", "nginx", 912, 0, 0}} {
+			for _, y := range []struct {
+				nom string
+				n   int
+			}{{"cs_parser_hits_total", x.lues}, {"cs_parser_hits_ok_total", x.ok}, {"cs_parser_hits_ko_total", x.lues - x.ok}} {
+				fmt.Fprintf(&b, "%s{source=%q,type=%q} %d\n", y.nom, x.source, x.genre, y.n*k)
+			}
+			fmt.Fprintf(&b, "cs_bucket_poured_total{name=\"crowdsecurity/ssh-bf\",source=%q,type=%q} %d\n", x.source, x.genre, x.versees*k)
+		}
+		b.WriteString("cs_parser_hits_total{source=\"/var/log/ancien.log\",type=\"syslog\"} 310\n")
+		for i, x := range scenarios {
+			fmt.Fprintf(&b, "cs_bucket_overflowed_total{name=%q} %d\ncs_bucket_poured_total{name=%q} %d\ncs_buckets{name=%q} %d\ncs_bucket_underflowed_total{name=%q} %d\n", x, (9-i)*k, x, (900-i*97)*k, x, i%3, x, (200-i*20)*k)
+		}
+		for i, x := range []string{"crowdsecurity/traefik-logs", "crowdsecurity/sshd-logs", "crowdsecurity/postfix-logs", "crowdsecurity/geoip-enrich"} {
+			fmt.Fprintf(&b, "cs_node_hits_total{name=%q} %d\ncs_node_hits_ok_total{name=%q} %d\ncs_node_hits_ko_total{name=%q} %d\n", x, (40000>>(2*i))*k, x, (38000>>(2*i))*k, x, (2000>>(2*i))*k)
+		}
+		for i, x := range []string{"traefik-bouncer", "cs-firewall-bouncer-vps-paris", "cs-firewall-bouncer-mail"} {
+			fmt.Fprintf(&b, "cs_lapi_bouncer_requests_total{bouncer=%q,method=\"GET\",route=\"/v1/decisions/stream\"} %d\n", x, (360-i*90)*k)
+		}
+		for i, x := range []string{"traefik", "vps-paris", "mail", "vps-lyon"} {
+			fmt.Fprintf(&b, "cs_lapi_machine_requests_total{machine=%q} %d\ncs_machines_last_heartbeat_timestamp{machine=%q} %d\n", x, 60*k, x, now-int64(20+i*i*i*9000))
+		}
+		fmt.Fprintf(&b, "cs_appsec_reqs_total{appsec_engine=\"appsec\",source=\"127.0.0.1:7422\"} %d\ncs_appsec_block_total{appsec_engine=\"appsec\",source=\"127.0.0.1:7422\"} %d\n", 5210*k, 37*k)
+		fmt.Fprintf(&b, "cs_appsec_rule_hits{rule_name=\"crowdsecurity/vpatch-env-access\"} %d\n", 21*k)
+		fmt.Fprintf(&b, "cs_active_decisions{action=\"ban\",origin=\"CAPI\",reason=\"ssh:bruteforce\"} 15212\ncs_active_decisions{action=\"ban\",origin=\"crowdsec\",reason=\"crowdsecurity/ssh-bf\"} 14\ncs_capi_last_pull_timestamp %d\n", now-3100)
+		return b.String()
+	}
+	faux.Mesures = mesures(3)
+	b, _ := json.Marshal(crowdsec.Config{Dernier: 2, Serveurs: []crowdsec.Reglage{
+		{ID: 1, Nom: "bureau", Adresse: srv.URL, Compte: fausselapi.Compte, MotDePasse: mdp, Mesures: []string{srv.URL + "/metrics"}},
+		{ID: 2, Nom: "maison", Adresse: srv2.URL, Compte: fausselapi.Compte, MotDePasse: mdp}}})
+	if _, err := s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'demo')`, crowdsec.CleReglage, string(b), now); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 32 { // l'historique remonte trois jours par lecture
+		quand := ici
+		if i == 0 { // un relevé d'il y a une heure
+			quand = ici.Add(-time.Hour)
+		}
+		if i == 1 {
+			faux.Mu.Lock()
+			faux.Mesures = mesures(4)
+			faux.Mu.Unlock()
+		}
+		if err := s.crowdsec.Tour(t.Context(), quand); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

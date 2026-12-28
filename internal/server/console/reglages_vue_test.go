@@ -126,7 +126,7 @@ func TestReglagesGeneralRanges(t *testing.T) {
 
 	// Le formulaire de la page, renvoyé tel quel (seul « regrouper » change).
 	_, corps, _ := b.get(c, "/settings/notifications")
-	for _, absent := range []string{`name="lien"`, `name="fuseau"`, `name="regles_panne"`, "<h2>Général</h2>"} {
+	for _, absent := range []string{`name="lien"`, `name="fuseau"`, `name="regles_panne"`, "Général</h2>"} {
 		if strings.Contains(corps, absent) {
 			t.Errorf("encore dans Notifications : %s", absent)
 		}

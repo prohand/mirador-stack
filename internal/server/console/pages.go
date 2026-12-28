@@ -61,6 +61,11 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /mail", c.admin(c.postMail))
 	m.HandleFunc("GET "+cheminTunnels, c.admin(c.pageTunnels))
 	m.HandleFunc("POST "+cheminTunnels, c.admin(c.postTunnels))
+	m.HandleFunc("GET "+cheminCrowdsec, c.admin(c.pageCrowdsec)) // SPEC § 504
+	m.HandleFunc("GET "+cheminCrowdsec+"/alert/{id}", c.admin(c.pageAlerteCrowdsec))
+	m.HandleFunc("GET /crowdsec.csv", c.admin(c.csvCrowdsec))
+	m.HandleFunc("GET /crowdsec.json", c.admin(c.csvCrowdsec))
+	m.HandleFunc("POST "+cheminCrowdsec, c.admin(c.postCrowdsec))
 	m.HandleFunc("POST /mail/reports", c.admin(c.postRapportsFichiers))                      // rapports DMARC et TLS (SPEC § 381)
 	m.HandleFunc("GET /address", c.admin(c.pageAdresse))                                     // une adresse IP (SPEC § 349)
 	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))                              // Santé de mirador (SPEC § 121)
@@ -2430,6 +2435,9 @@ func (c *Console) donneesAller(q *req) {
 		}
 		if c.opt.Pangolin != nil && c.opt.Pangolin.Regle() {
 			out = append(out, destination{"Tunnels", "Page", cheminTunnels})
+		}
+		if c.crowdsecActif() {
+			out = append(out, destination{"CrowdSec", "Page", cheminCrowdsec}, destination{"Bannissements CrowdSec", "Page", cheminCrowdsec + "?vue=bannissements"})
 		}
 	}
 	ctx := q.r.Context()

@@ -101,6 +101,7 @@ type rechercheBlocage struct {
 	Mail             int    // mots de passe de messagerie refusés (SPEC § 485)
 	Reussie          string // connexion SSH réussie sur cette machine
 	Boite            string // ouverte avec succès depuis ce réseau
+	CS               bool   // bannie par CrowdSec (SPEC § 504)
 }
 
 func (c *Console) chercherBlocage(ctx context.Context, q *req, r ReglageBlocage, l listeCalculee, texte string) *rechercheBlocage {
@@ -115,6 +116,7 @@ func (c *Console) chercherBlocage(ctx context.Context, q *req, r ReglageBlocage,
 		return v
 	}
 	a = a.Unmap()
+	v.CS = c.crowdsecActif() && c.opt.Crowdsec.Active(a.String(), q.t) != nil
 	v.IP, v.Pays = a.String(), paysDeTexte(c, a.String())
 	if e := c.etatReseaux(); e.Prete {
 		v.Reseau = c.opt.Reseaux.NomsReseaux([]netip.Addr{a})[a]

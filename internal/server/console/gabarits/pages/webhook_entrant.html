@@ -2,9 +2,9 @@
 {{if $d.Nouveau}}
 <div class="titre-page"><div><h1>{{t "Nouveau webhook entrant"}}</h1><p class="fil"><a href="/integrations">{{t "Intégrations"}}</a> › {{t "Vers mirador"}}</p></div></div>
 <form method="post" class="carte pile int-form">{{template "csrf" .CSRF}}
-<h2>{{t "1. D'où viennent les alertes ?"}}</h2>
+<h2>{{ic "alertes"}}{{t "1. D'où viennent les alertes ?"}}</h2>
 <div class="int-choix">{{range $d.Formats}}<label class="{{if eq .Cle $w.Format}}actif{{end}}"><input type="radio" name="format" value="{{.Cle}}"{{if eq .Cle $w.Format}} checked{{end}}><b>{{.Nom}}</b><small>{{t .Aide}}</small></label>{{end}}</div>
-<h2>{{t "2. Réglages"}}</h2>
+<h2>{{ic "reglages"}}{{t "2. Réglages"}}</h2>
 <div class="int-champs">
 <label for="wh-nom">{{t "Nom"}}</label><input id="wh-nom" name="nom" value="{{$w.Nom}}" maxlength="60" required>
 <label for="wh-grav">{{t "Gravité par défaut"}}</label><select id="wh-grav" name="gravite">{{range $d.Gravites}}<option value="{{.Valeur}}"{{if eq .Valeur $w.Gravite}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>
@@ -18,7 +18,7 @@
 {{else}}
 <div class="titre-page"><div><h1>{{$w.Nom}}</h1><p class="fil"><a href="/integrations">{{t "Intégrations"}}</a> › {{t "Webhook entrant"}} · {{$d.Format.Nom}}{{if not $w.Actif}} · <span class="pastille">{{t "désactivé"}}</span>{{end}}</p></div></div>
 <div class="int-detail">
-<section class="carte"><h2>{{tf "Adresse à donner à %s" $d.Format.Nom}}</h2>
+<section class="carte"><h2>{{ic "lien"}}{{tf "Adresse à donner à %s" $d.Format.Nom}}</h2>
 {{if $d.Jeton}}<div class="message ok">{{t "Copiez cette adresse maintenant : le jeton ne sera plus montré (il est gardé haché)."}}</div>{{end}}
 <div class="int-url"><code id="url-hook">{{$d.URL}}</code>{{if $d.Jeton}}<button type="button" class="secondaire petit" data-copier="#url-hook">{{t "Copier"}}</button>{{end}}</div>
 {{if not $d.Jeton}}<p class="int-note">{{t "Le jeton n'est plus visible. Perdu ? « Nouveau jeton » en donne un autre (l'ancien est refusé aussitôt)."}}</p>{{end}}
@@ -33,7 +33,7 @@
 {{range $d.Recus}}<tr><td class="int-heure">{{.Quand}}</td><td>{{.Resume}}</td><td><span class="pastille {{.Classe}}">{{t .Effet}}</span>{{if ge .Statut 300}} <small class="doux">HTTP {{.Statut}}</small>{{end}}</td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Rien reçu pour l'instant : réglez l'outil, puis faites un essai."}}</p>{{end}}
 </section>
-<section class="carte"><h2>{{tf "Dans %s" $d.Format.Nom}}</h2>
+<section class="carte"><h2>{{ic "fichier"}}{{tf "Dans %s" $d.Format.Nom}}</h2>
 <ol class="int-etapes">
 {{if eq $w.Format "uptime-kuma"}}<li>{{t "Paramètres › Notifications › Configurer une notification, type « Webhook »."}}</li><li>{{t "URL : l'adresse ci-contre ; corps : « application/json »."}}</li><li>{{t "Cocher les sondes à envoyer (ou « Appliquer sur tous les moniteurs »), puis « Tester » : le message apparaît à gauche."}}</li>
 {{else if eq $w.Format "hetrixtools"}}<li>{{t "Contact Lists › modifier la liste › Webhook URL : l'adresse ci-contre."}}</li><li>{{t "Rattacher la liste aux moniteurs de disponibilité et aux serveurs suivis."}}</li><li>{{t "Hors ligne ouvre l'alerte, en ligne la termine ; une alerte d'usage (CPU, disque…) se termine seule."}}</li>

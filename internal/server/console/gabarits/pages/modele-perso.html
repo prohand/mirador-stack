@@ -7,7 +7,7 @@
 {{if $d.Nouveau}}<input type="hidden" name="nouveau" value="oui">{{else}}<input type="hidden" name="nom" value="{{$m.Nom}}">{{end}}
 
 <section class="carte pile">
-<h2>{{t "Description"}}</h2>
+<h2>{{ic "crayon"}}{{t "Description"}}</h2>
 <div class="ligne">
 {{if $d.Nouveau}}<label>{{t "Nom"}} <input name="nom" value="{{$m.Nom}}" required pattern="[a-z][a-z0-9\-]{0,31}" size="20" placeholder="{{t "mon-appli"}}" {{if $ro}}disabled{{end}}></label>{{else}}<p>{{t "Nom :"}} <code>{{$m.Nom}}</code></p>{{end}}
 <label>{{t "Titre"}} <input name="titre" value="{{$m.Titre}}" required maxlength="100" size="30" placeholder="{{t "Mon application"}}" {{if $ro}}disabled{{end}}></label>
@@ -20,7 +20,7 @@
 </section>
 
 <section class="carte pile">
-<h2>{{t "Listes à tester par l'agent"}}</h2>
+<h2>{{ic "loupe"}}{{t "Listes à tester par l'agent"}}</h2>
 <p class="aide"><small class="aide">{{t "Remplies par groupe ou par machine, une valeur par ligne ; chaque ligne devient un test de l'agent."}} {{template "plus" "aide.md#modele-listes"}}</small></p>
 <div class="defile"><table class="formulaire"><thead><tr><th>{{t "Nom"}}</th><th>{{t "Titre"}}</th><th>{{t "Type"}}</th><th>{{t "Exemple"}}</th><th>{{t "Aide"}}</th></tr></thead><tbody>
 {{range $m.Listes}}{{template "ligne-liste-perso" dict "L" . "D" $d "RO" $ro}}{{end}}
@@ -30,7 +30,7 @@
 </section>
 
 <section class="carte pile">
-<h2>{{t "Seuils"}}</h2>
+<h2>{{ic "jauge"}}{{t "Seuils"}}</h2>
 <p class="aide"><small class="aide">{{t "Réglables par groupe puis par machine. Dans une règle :"}} <code>&gt; $nom</code>.</small></p>
 <div class="defile"><table class="formulaire"><thead><tr><th>{{t "Nom"}}</th><th>{{t "Titre"}}</th><th>{{t "Unité"}}</th><th>{{t "Défaut"}}</th><th>{{t "Min"}}</th><th>{{t "Max"}}</th></tr></thead><tbody>
 {{range $m.Parametres}}<tr><td><input name="p_nom" aria-label="{{t "Nom du paramètre"}}" value="{{.Nom}}" size="14" {{if $ro}}disabled{{end}}></td><td><input name="p_titre" aria-label="{{t "Titre du paramètre"}}" value="{{.Titre}}" size="30" {{if $ro}}disabled{{end}}></td><td><input name="p_unite" aria-label="{{t "Unité"}}" value="{{.Unite}}" size="6" {{if $ro}}disabled{{end}}></td><td><input name="p_defaut" aria-label="{{t "Valeur par défaut"}}" value="{{seuil .Defaut}}" size="6" inputmode="decimal" {{if $ro}}disabled{{end}}></td><td><input name="p_min" aria-label="{{t "Minimum"}}" value="{{seuil .Min}}" size="6" inputmode="decimal" {{if $ro}}disabled{{end}}></td><td><input name="p_max" aria-label="{{t "Maximum"}}" value="{{seuil .Max}}" size="6" inputmode="decimal" {{if $ro}}disabled{{end}}></td></tr>{{end}}
@@ -40,7 +40,7 @@
 </section>
 
 <section class="carte pile">
-<h2>{{t "Règles d'alerte"}}</h2>
+<h2>{{ic "regles"}}{{t "Règles d'alerte"}}</h2>
 <p class="aide"><small class="aide">{{t "PromQL sur les mesures des tests ("}}<code>mirador_check_ok</code>…). {{template "plus" "aide.md#modele-regles"}}</small></p>
 {{range $m.Regles}}{{template "regle-perso" dict "R" . "D" $d "RO" $ro}}{{end}}
 {{range $d.VidesRegles}}{{template "regle-perso" dict "R" nil "D" $d "RO" $ro}}{{end}}
@@ -55,7 +55,7 @@
 </form>
 
 {{if and (not $d.Nouveau) $.Admin}}<section class="carte">
-<h2>{{t "Supprimer"}}</h2>
+<h2>{{ic "corbeille"}}{{t "Supprimer"}}</h2>
 {{if $d.Attribue}}<p>{{t "Attribué à :"}} {{range $i, $x := $d.Attribue}}{{if $i}}, {{end}}<code>{{$x}}</code>{{end}}. {{t "Le retirer d'abord (page des machines, ou tableau des groupes)."}}</p>
 {{else}}<form method="post" action="/templates/custom" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="nom" value="{{$m.Nom}}">
 <p>{{t "Le modèle et ses règles sont retirés."}}</p>{{template "code2fa"}}<button class="danger">{{t "Supprimer le modèle"}}</button></form>{{end}}

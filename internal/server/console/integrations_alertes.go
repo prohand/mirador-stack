@@ -56,6 +56,8 @@ func motsCarte(cle string) []string {
 		return []string{"mirador_tache_", "mirador_pbs_", `job="sauvegardes_api"`, "mirador_depot_"}
 	case strings.HasPrefix(cle, "pangolin"):
 		return []string{"mirador_pangolin_"}
+	case cle == "crowdsec":
+		return []string{"mirador_crowdsec_"}
 	case cle == "mail" || strings.HasPrefix(cle, "mail-"):
 		// Seulement « le serveur ne répond plus » : les autres règles de la
 		// messagerie (DMARC, envois…) ne préviennent pas s'il tombe (SPEC § 416).

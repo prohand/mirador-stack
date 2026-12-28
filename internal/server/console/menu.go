@@ -84,6 +84,8 @@ var entreesMenu = []entreeMenu{
 	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante", Groupe: 2},
 	// Flux bloqués (SPEC § 452) : n'était joignable que depuis Tableaux.
 	{Cle: "flux", Href: "/blocked-flows", Icone: "attention", Libelle: "Flux bloqués", Court: "Flux", Groupe: 2},
+	// CrowdSec (SPEC § 504) : administrateurs, s'il est réglé.
+	{Cle: "crowdsec", Href: cheminCrowdsec, Icone: "mur", Libelle: "CrowdSec", Admin: true, Option: "crowdsec", Groupe: 2},
 	// Trafic web (SPEC § 219) : module « à activer » (décoché par défaut).
 	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web", Groupe: 2},
 	// Adresses IP (IPAM, SPEC § 158) : seulement si activé.
@@ -465,6 +467,8 @@ func (p *Page) optionActive(option string) bool {
 		return p.Mail
 	case "tunnels":
 		return p.Tunnels
+	case "crowdsec":
+		return p.Crowdsec
 	case "bases":
 		return p.Bases
 	case "energie":

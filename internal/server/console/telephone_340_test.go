@@ -25,7 +25,7 @@ func TestFicheSondeCourte(t *testing.T) {
 			t.Errorf("%q absent", attendu)
 		}
 	}
-	for _, retire := range []string{"<small>sonde la machine</small>", "<small>faite depuis</small>", "<h2>Liens</h2>"} {
+	for _, retire := range []string{"<small>sonde la machine</small>", "<small>faite depuis</small>", "Liens</h2>"} {
 		if strings.Contains(corps, retire) {
 			t.Errorf("%q déjà dit en haut de la fiche", retire)
 		}

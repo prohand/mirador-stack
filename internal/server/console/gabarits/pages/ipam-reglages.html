@@ -2,7 +2,7 @@
 <h1>IPAM</h1>
 {{template "onglets-reglages" (onglet $ "ipam")}}
 {{/* IPAM (maquette validée le 08/12, SPEC § 158) : désactivé par défaut. */}}
-<section class="carte"><div class="entete-carte"><h2>{{t "IPAM (adresses IP)"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
+<section class="carte"><div class="entete-carte"><h2>{{ic "reseau"}}{{t "IPAM (adresses IP)"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p class="sous">{{t "Liste des sous-réseaux et des adresses, remplie toute seule à partir des agents et des sources cochées. Rien à saisir, sauf une note par adresse ou par sous-réseau."}}</p>
 <form method="post" class="pile large form-large">{{template "csrf" .CSRF}}
 <p class="aide">{{if $d.Actif}}{{t "Pour couper l'IPAM :"}}{{else}}{{t "Aucune adresse n'est relevée tant que l'IPAM n'est pas activé :"}}{{end}} <a href="/settings/features#ipam">{{t "Réglages › Fonctions"}}</a>.</p>

@@ -10,7 +10,7 @@
  <div class="t"><small>{{t "Fenêtre horaire"}}</small><b>{{if $d.Fenetre.Active}}{{$d.Fenetre.Debut}} – {{$d.Fenetre.Fin}}{{else}}{{t "à toute heure"}}{{end}}</b><span class="s">{{if $d.Fenetre.Active}}{{$d.Fenetre.Fuseau}}{{else}}{{t "désactivée"}}{{end}}</span></div>
 </div>
 
-<section class="carte" id="github"{{if $d.Import.EnCours}} data-recharger="5"{{end}}><div class="entete-carte"><h2>{{if and $v.Deployer (lt $v.Etape 4) (gt $v.Etape 0)}}{{tf "Déployer la version %s" $v.Deployer}}{{else}}{{t "Déployer une nouvelle version"}}{{end}}</h2><small class="doux">{{t "en 3 étapes, sans risque pour le parc"}}</small></div>
+<section class="carte" id="github"{{if $d.Import.EnCours}} data-recharger="5"{{end}}><div class="entete-carte"><h2>{{ic "envoi"}}{{if and $v.Deployer (lt $v.Etape 4) (gt $v.Etape 0)}}{{tf "Déployer la version %s" $v.Deployer}}{{else}}{{t "Déployer une nouvelle version"}}{{end}}</h2><small class="doux">{{t "en 3 étapes, sans risque pour le parc"}}</small></div>
 {{with $d.Import}}{{if .EnCours}}<p class="message">{{tf "Import de %s en cours… (la page se met à jour seule)" .Tag}}</p>{{else if .Resultat}}<p class="message {{if .Erreur}}erreur{{end}}">{{tf "Import de %s (%s) :" .Tag (date .Le)}} {{t .Resultat}}</p>{{end}}{{end}}
 {{if or (eq $v.Etape 0) (eq $v.Etape 4)}}<p class="message ok">{{if $d.Cible}}{{t "Le parc est en"}} <strong>{{$d.Cible}}</strong>{{else}}{{t "Aucune version assignée"}}{{end}}{{if $v.Derniere}}{{tf ", dernière publiée : %s" $v.Derniere}}{{end}}. {{t "Rien à déployer."}}</p>{{end}}
 <div class="maj-etapes">
@@ -38,7 +38,7 @@
 </div></section>
 
 {{/* Déploiement par vagues (SPEC § 141, maquette validée le 27/11). */}}
-<section class="carte" id="vagues"><div class="entete-carte"><h2>{{with $d.Deploiement}}{{if .Fini}}{{tf "Déploiement de %s terminé" .Version}}{{else}}{{tf "Déploiement de %s par vagues" .Version}}{{end}}{{else}}{{t "Déployer par vagues"}}{{end}}</h2>
+<section class="carte" id="vagues"><div class="entete-carte"><h2>{{ic "envoi"}}{{with $d.Deploiement}}{{if .Fini}}{{tf "Déploiement de %s terminé" .Version}}{{else}}{{tf "Déploiement de %s par vagues" .Version}}{{end}}{{else}}{{t "Déployer par vagues"}}{{end}}</h2>
 {{with $d.Deploiement}}{{if not .Fini}}<span class="pastille {{if .Pause}}attention{{else}}info{{end}}">{{if .Pause}}{{t "en pause"}}{{else}}{{t "en cours"}}{{end}}</span>{{end}}{{end}}</div>
 {{with $d.Deploiement}}<p class="sous">{{t "Chaque vague attend que la précédente soit saine : toutes ses machines dans la version, sans échec, pendant 30 min. Un échec met le déploiement en pause."}}</p>
 {{if .Pause}}<p class="message attention">{{t "En pause :"}} {{t .Raison}}.</p>{{end}}
@@ -57,7 +57,7 @@
 {{template "code2fa"}}<button name="action" value="vagues">{{t "Lancer"}}</button></form>{{end}}{{end}}
 </section>
 
-<section class="carte" id="machines"><div class="entete-carte"><h2>{{t "Machines"}}</h2></div>
+<section class="carte" id="machines"><div class="entete-carte"><h2>{{ic "machines"}}{{t "Machines"}}</h2></div>
 {{if or $d.Listes.Sites (and $.Admin $v.NomsEchecs)}}<div class="maj-outils">{{with $d.Listes.Sites}}<form method="get" action="/updates#machines" class="enligne">{{if $v.Filtre}}<input type="hidden" name="etat" value="{{$v.Filtre}}">{{end}}<label>{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .}}<option{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label></form>{{end}}
 {{if and $.Admin $v.NomsEchecs}}<form method="post" action="/updates#machines" class="enligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}<button name="action" value="reessayer_echecs" class="petit">{{if eq (len $v.NomsEchecs) 1}}{{t "Réessayer l'échec"}}{{else}}{{tf "Réessayer les %d échec(s)" (len $v.NomsEchecs)}}{{end}}</button></form>{{end}}</div>{{end}}
 <nav class="filtres-maj" aria-label="{{t "Filtrer par état"}}"><a href="/updates#machines"{{if eq $v.Filtre ""}} class="actif" aria-current="page"{{end}}>{{t "Toutes"}} <b>{{$v.Total}}</b></a><a href="/updates?etat=ajour#machines"{{if eq $v.Filtre "ajour"}} class="actif" aria-current="page"{{end}}>{{t "À jour"}} <b>{{$v.AJour}}</b></a><a href="/updates?etat=retard#machines"{{if eq $v.Filtre "retard"}} class="actif" aria-current="page"{{end}}>{{t "En retard"}} <b>{{$v.Retard}}</b></a><a href="/updates?etat=echec#machines"{{if eq $v.Filtre "echec"}} class="actif" aria-current="page"{{end}}>{{t "En échec"}} <b>{{$v.Echec}}</b></a></nav>
@@ -70,7 +70,7 @@
 </tbody></table></div>{{else}}{{template "vide" (t "Aucune machine dans cet état.")}}{{end}}
 </section>
 
-<section class="carte" id="versions"><div class="entete-carte"><h2>{{t "Versions sur le serveur"}}</h2><small class="doux">{{tf "gardées : la cible, celles en service et les %d plus récentes" $d.Garder}}</small></div>
+<section class="carte" id="versions"><div class="entete-carte"><h2>{{ic "telechargement"}}{{t "Versions sur le serveur"}}</h2><small class="doux">{{tf "gardées : la cible, celles en service et les %d plus récentes" $d.Garder}}</small></div>
 {{if $v.Cartes}}<div class="maj-versions">{{range $v.Cartes}}<div class="maj-version{{if .Parc}} parc{{end}}"><div class="tete"><b>{{.Version}}</b>{{if .Parc}}<span class="pastille info">{{t "version du parc"}}</span>{{else if .Machines}}<span class="pastille">{{t "en service"}}</span>{{else}}<span class="pastille">{{t "gardée"}}</span>{{end}}</div>
 <small>{{t "Signature vérifiée ✓"}} · {{range $i, $a := .Archs}}{{if $i}}, {{end}}{{$a}}{{end}}{{if .Collecteur}} · {{t "agent et collecteur"}}{{end}}{{if .Retour}} · {{t "retour arrière autorisé"}}{{end}}</small>
 <small>{{tf "Publiée le %s par %s" (dateS .Le) .Par}} · {{if .Machines}}{{tf "%d machine(s)" .Machines}}{{else}}{{t "aucune machine"}}{{end}}</small>
@@ -80,7 +80,7 @@
 <p class="aide"><small class="aide">{{t "Revenir à une version plus ancienne : seulement avec un manifeste signé « retour autorisé »."}}</small></p>
 </section>
 
-<h2 class="titre-plis">{{t "Réglages"}}</h2>
+<h2 class="titre-plis">{{ic "reglages"}}{{t "Réglages"}}</h2>
 <div class="plis-maj">
 <details id="cle"{{if not $d.Cles}} open{{end}}><summary>{{t "Clé publique de signature"}} <small>{{if $d.Cles}}{{tf "%d clé(s) · empreinte %s" (len $d.Cles) (index $d.Cles 0).Empreinte}}{{end}}</small>{{if $d.Cles}}<span class="pastille ok">OK</span>{{else}}<span class="pastille erreur">{{t "Aucune clé"}}</span>{{end}}</summary><div class="corps">
 {{if $d.Cles}}<p>{{range $d.Cles}}<code>{{.Valeur}}</code> — {{t "empreinte"}} <strong><code>{{.Empreinte}}</code></strong><br>{{end}}</p>

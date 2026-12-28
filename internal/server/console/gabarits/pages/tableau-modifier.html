@@ -5,7 +5,7 @@
 <div class="actions"><a class="bouton" href="/dashboards/{{$t.Nom}}">{{t "Voir le tableau"}}</a><a class="bouton secondaire" href="/dashboards/{{$t.Nom}}/export.json">{{t "Exporter"}}</a>
 {{if egal .D.Origine "modifie"}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$t.Nom}}"><button name="action" value="retablir" class="secondaire" data-confirmer="{{t "Remettre ce tableau tel que fourni ? Vos modifications seront perdues."}}">{{t "Rétablir l'original"}}</button></form>{{end}}</div></div>
 
-<section class="carte"><h2>{{t "Disposition"}}</h2>
+<section class="carte"><h2>{{ic "tableaux"}}{{t "Disposition"}}</h2>
 <p class="aide"><small class="aide">{{t "Glisser-déposer panneaux et rangées (poignée ⠿) : enregistré au lâcher."}}</small></p>
 <form method="post" id="form-ordre">{{template "csrf" .CSRF}}<input type="hidden" name="empreinte" value="{{$e}}"><input type="hidden" name="action" value="ordre"><input type="hidden" name="ordre" value=""></form>
 <div class="editeur" data-editeur>
@@ -39,7 +39,7 @@
 <label>{{t "Nouvelle rangée"}} <input name="titre" maxlength="80" placeholder="{{t "Titre"}}"></label><button name="action" value="rangee-ajouter" class="secondaire">{{t "Ajouter la rangée"}}</button></form>
 </section>
 
-<section class="carte"><h2>{{t "Propriétés"}}</h2>
+<section class="carte"><h2>{{ic "reglages"}}{{t "Propriétés"}}</h2>
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="empreinte" value="{{$e}}">
 <label>{{t "Titre"}} <input name="titre" value="{{$t.Titre}}" required maxlength="80"></label>
 <label>{{t "Description"}} <input name="description" value="{{$t.Description}}" maxlength="300"></label>

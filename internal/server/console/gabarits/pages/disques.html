@@ -9,14 +9,14 @@
 <div><dt>{{t "À surveiller"}}</dt><dd>{{$d.Regarder}}</dd></div>
 {{with $d.Chaud}}<div><dt>{{t "Le plus chaud"}}</dt><dd>{{printf "%.0f" .Temp}} °C<small>{{.Machine}} · {{.Nom}}</small></dd></div>{{end}}
 {{with $d.Vieux}}<div><dt>{{t "Le plus ancien"}}</dt><dd>{{template "age-disque" .}}<small>{{.Machine}} · {{.Nom}}</small></dd></div>{{end}}</dl></section>
-{{if or $d.Panne $d.Remplacer}}<section class="carte" id="a-faire"><h2>{{t "À faire"}}</h2><ul class="disques-faire">
+{{if or $d.Panne $d.Remplacer}}<section class="carte" id="a-faire"><h2>{{ic "attention"}}{{t "À faire"}}</h2><ul class="disques-faire">
 {{range $i, $x := $d.Disques}}{{if .Ennui}}<li><span class="pastille {{.Etat}}">{{t .LibelleEtat}}</span> <b><a href="{{lienMachine .Machine}}">{{.Machine}}</a> · {{.Nom}}</b> <span class="doux">{{joindre .Textes}}</span>
 {{with .Peripherique}}<div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#disque-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="disque-{{$i}}">sudo smartctl -t long {{.}}
 sudo smartctl -a {{.}}</pre></div>{{end}}</li>{{end}}{{end}}</ul>
 <ol class="aide"><li>{{t "Vérifier tout de suite que la sauvegarde est bonne : un disque qui perd des secteurs peut lâcher sans prévenir."}}</li>
 <li>{{t "Lancer le test long (première commande, plusieurs heures, sans danger), puis lire le résultat (seconde commande)."}}</li>
 <li>{{t "Prévoir le remplacement. Disque sous garantie : le résultat du test sert de preuve."}}</li></ol></section>{{end}}
-<section class="carte"><h2>{{t "Tous les disques"}}</h2>
+<section class="carte"><h2>{{ic "disque"}}{{t "Tous les disques"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple"><thead><tr><th>{{t "Disque"}}</th><th data-etat>{{t "État"}}</th><th class="nombre">{{t "Température"}}</th><th class="nombre">{{t "En marche depuis"}}</th><th class="nombre">{{t "Secteurs remplacés"}}</th><th class="nombre">{{t "En attente"}}</th><th class="nombre">{{t "Non corrigées"}}</th><th class="nombre">{{t "Réserve SSD"}}</th></tr></thead><tbody>
 {{range $d.Disques}}<tr><td><b><a href="{{lienMachine .Machine}}">{{.Machine}}</a></b> {{.Nom}}{{with .Modele}} <small class="doux">{{.}}</small>{{end}}</td>
 <td>{{if eq .Etat "ok"}}<span class="pastille ok">{{t "bon"}}</span>{{else}}<span class="pastille {{.Etat}}">{{t .LibelleEtat}}</span><br><small class="doux">{{joindre .Textes}}</small>{{end}}{{if .Dort}}<br><small class="doux">{{t "en veille ou éteint : dernières valeurs connues"}}</small>{{$dort = true}}{{end}}</td>

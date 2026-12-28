@@ -354,6 +354,8 @@ func fonctionsFR() template.FuncMap {
 		// pageDatee : page de mesures ou d'états, qui vieillit si elle reste
 		// ouverte (SPEC § 282, js/03-auto-refresh.js) ; pas les réglages.
 		"pageDatee": func(menu string) bool { return pagesDatees[menu] },
+		// ic / icDe : icône d'un bloc, devant son titre (SPEC § 507, icones_blocs.go).
+		"ic": iconeBloc, "icDe": iconeTitre, "icPanneau": iconePanneau,
 		// premiereLigne : début d'un texte libre (résumé des notes d'une
 		// machine, SPEC § 248.1), 80 caractères au plus.
 		"premiereLigne": premiereLigne,
@@ -424,6 +426,7 @@ func fonctionsFR() template.FuncMap {
 		"choixIcone": func(icone, teinte string, icones, teintes []string) map[string]any {
 			return map[string]any{"Icone": icone, "Teinte": teinte, "Icones": icones, "Teintes": teintes}
 		},
+		"scenarioCS": scenarioCS,
 		// nomPays : « FR » → « France (FR) » quand le nom est connu.
 		"nomPays": func(code string) string {
 			if n, ok := nomsPays[code]; ok {
@@ -1043,6 +1046,7 @@ type Page struct {
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
 	Energie      bool // une consommation est mesurée (SPEC § 433) : entrée du menu
 	Bases        bool // une base de données est suivie (SPEC § 406) : entrée du menu
+	Crowdsec     bool // CrowdSec est réglé (SPEC § 504) : entrée du menu
 	Tunnels      bool // un serveur Pangolin est réglé (SPEC § 411) : entrée du menu
 	Mail         bool // un serveur de messagerie est réglé (SPEC § 375) : entrée du menu
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
@@ -1109,6 +1113,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.Chemin = q.r.URL.RequestURI()
 	p.Mail = c.opt.Messagerie != nil && c.opt.Messagerie.Regle()
 	p.Tunnels = c.opt.Pangolin != nil && c.opt.Pangolin.Regle()
+	p.Crowdsec = c.crowdsecActif()
 	p.Bases = c.basesVues.Load()
 	p.Energie = c.energieActif() && c.energieVue.Load()
 	p.ThemeChoix = "auto"
@@ -1142,7 +1147,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if p.Limite {
 		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
 		// fonctionnement du serveur : rien hors de son périmètre.
-		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer, p.Mail, p.Tunnels, p.Bases = nil, false, false, false, false, false, false, false
+		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer, p.Mail, p.Tunnels, p.Bases, p.Crowdsec = nil, false, false, false, false, false, false, false, false
 	}
 	construireMenu(&p, q.u)
 	p.ClassesAccueil = classesAccueil(q.u)
