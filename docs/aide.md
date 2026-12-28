@@ -339,7 +339,7 @@ section de cette page.
 - **Ses mails** (sur sa fiche) : les copies envoyées dehors par une règle de tri (mailcow), et les autres adresses livrées dans
   sa boîte, à donner à quelqu'un d'autre.
 - **Transferts de mails** (mailcow) : un point par boîte qui envoie des copies dehors, jusqu'à « C'est voulu », ou 30 jours après la
-  dernière copie.
+  dernière copie. Les alias qui livrent chez un autre hébergeur sont dits aussi (« dehors » dans Messagerie › Boîtes).
 - **Compte de mirador sans 2FA** : signalé après une semaine. Le premier qui a le mot de passe la crée à sa place.
 - **mailcow pas à jour** : pour information, à traiter dès deux mois de retard. Stalwart ne dit pas sa version.
 - **Rapport du mois** : points réglés, apparus, ouverts depuis plus de 30 jours, chiffres du mois. Bouton « Imprimer »

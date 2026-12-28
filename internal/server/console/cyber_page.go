@@ -294,7 +294,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter("sauvegardes", c.sauvegardesCyber(ctx, t)...)
 	ajouter("acces", c.comptesOubliesCyber(ctx, t), c.departsPrevusCyber(ctx, t), c.miradorSans2FACyber(ctx, t), c.miradorOubliesCyber(ctx, t))
 	ajouter("domaines", c.transfertsCyber(ctx, t)...)
-	ajouter("domaines", c.boitesOublieesCyber(t))
+	ajouter("domaines", c.aliasDehorsCyber(), c.boitesOublieesCyber(t))
 	ajouter("majs", c.versionMailCyber())
 	ajouter("reseau", c.hstsCyber(ctx, t))
 	ajouter("majs", c.imagesCyber(ctx, t))

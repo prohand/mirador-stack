@@ -2044,3 +2044,15 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   de gardé. Agents : rien ne change.
 - **Tests** : `TestMiradorSans2FA`, `TestTransfertsPersonne`, `TestVersionMail`, `TestEssaiRapport`. **Pas essayé** : un vrai mailcow, un
   vrai envoi de message.
+
+## 490. Cybersécurité : alias qui envoient les mails dehors (accord du 28/12) **[À valider]**
+
+- **Alias qui envoient les mails dehors** (mailcow, information) : un point par alias et par adresse, jusqu'à « C'est voulu ». Une nouvelle
+  adresse est un nouveau point. Le § 489 ne voyait que les règles de tri d'une boîte. Alias désactivé : rien. 200 lignes au plus.
+- **Messagerie › Boîtes** : pastille « dehors » à côté de l'alias.
+- **Chez vous** : les domaines de tous les serveurs suivis, et ceux de vos boîtes et alias. Destinations de mailcow (`null@localhost`,
+  `spam@localhost`, `ham@localhost`) : pas dehors. Domaines pas encore lus : rien n'est dit.
+- **Menaces** : adresses écrites dans mailcow, échappées et coupées. Administrateurs seulement.
+- **Coût** : aucune lecture de plus, tout est déjà en mémoire. Démonstration, 100 lectures : À traiter 4,0 à 4,6 ms, avec ou sans ce point.
+- **Tests** : `TestAliasDehors`. **Pas essayé** : un vrai mailcow. Stalwart : ses alias
+  mènent à une de vos boîtes ; ses listes de diffusion ne sont pas lues.
