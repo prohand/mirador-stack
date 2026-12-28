@@ -5216,10 +5216,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 
 ## Chasse aux bugs (SPEC § 468) **[À valider]**
 
-- 28 défauts trouvés et corrigés : alertes (coupure de courant, messagerie muette), tunnels, consommation, IPAM, heure (chrony), clés SSH,
+- 31 défauts trouvés et corrigés : mise à jour du serveur, import de la configuration, alertes (coupure de courant, messagerie muette), tunnels, consommation, IPAM, heure (chrony), clés SSH,
   bases en fichier et sous Docker, secrets dans les logs, courbes, Ctrl+K, Trafic web, fiche d'un mail.
 - **Mesures** : agent : une question à chrony, comme avant ; aucune lecture réseau de plus ; une ligne en base pour les tunnels, une par messagerie.
-- **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox. **À mettre à jour** : le serveur, les agents, le collecteur.
+- **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, vrai Docker pour la mise à jour, Safari et Firefox. **À mettre à jour** : le
+  serveur, les agents, le collecteur, `mirador-maj-serveur` sur le VPS.
 
 ## Moins d'appels à mirador (SPEC § 469) **[À valider]**
 

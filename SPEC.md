@@ -24970,7 +24970,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 
 - **Demande** : « Passe aux bugs, je veux que ça soit parfait ».
 - **Méthode** : relecture du serveur, de l'agent, du collecteur et de l'interface ; 6 400 adresses de la démonstration ouvertes en français et en
-  anglais ; 435 pages et environ 2 500 clics dans un vrai navigateur ; détecteur de conflits de Go. 28 défauts trouvés et corrigés.
+  anglais ; 435 pages et environ 2 500 clics dans un vrai navigateur ; détecteur de conflits de Go. 31 défauts trouvés et corrigés.
 - **Alertes** : après une coupure de courant acquittée, l'extinction du NAS n'ouvre plus une seconde alerte ; mirador redémarré pendant une
   coupure annonce quand même le retour ; une messagerie qui ne répond plus ne ferme plus l'alerte « file d'attente » ou « boîte pleine ».
 - **Tunnels Pangolin** : leur état survit au redémarrage de mirador (gardé en base).
@@ -24994,12 +24994,18 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Réglages › Fonctions** : enregistré d'un seul coup, ou pas du tout. Avant, si la base tombait en panne au milieu, le début était gardé.
 - **Messagerie muette et mirador redémarré en même temps** : les derniers chiffres (messages en attente, boîtes à 80 % ou plus) sont gardés en
   base ; l'alerte ne se ferme plus. Pareil si seule la liste des boîtes ne répond pas.
+- **Mise à jour du serveur depuis l'interface** : abandonnée (copie de la base ratée, délai passé), elle relance le serveur dans tous les cas, avec
+  son propre délai. Avant, l'état disait « relancé » sans vérifier et mirador pouvait rester éteint. Retour arrière sans la base d'avant : dit
+  dans le message final, au lieu de « base remise ». Après un retour arrière, trois copies de la base au plus restent sur le disque.
+- **Import de la configuration** : le même fichier importé deux fois ne double plus les maintenances, inhibitions et dépendances (« déjà là »).
+  Un export dont une lecture rate est refusé, au lieu d'être incomplet sans le dire.
 - **Laissé** : l'assistant de démarrage enregistre encore étape par étape ; une panne au milieu est dite, et il suffit de recommencer.
 - **Coût** : aucune requête réseau de plus. Une ligne en base pour les tunnels et une par messagerie, écrites quand elles changent. **Menaces** : rien de plus n'est
   ouvert ; le nom réservé ferme une porte ; les valeurs qui suivent « token= », « password= »… sont toujours masquées dans les logs, seule
   l'alerte « secret dans les logs » change.
 - **Tests** : un par défaut (`revue_468_test.go`, `masque_468_test.go`, et dans les fichiers voisins). Courbes : vérifiées dans Chromium.
-  **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox. **À mettre à jour** : le serveur, les agents, le collecteur.
+  **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox ; la mise à jour du serveur avec un vrai Docker (Docker simulé).
+  **À mettre à jour** : le serveur, les agents, le collecteur, et `mirador-maj-serveur` sur le VPS.
 
 ## 469. Moins d'appels à mirador, moins de CPU et de mémoire (demande du 27/12) **[À valider]**
 

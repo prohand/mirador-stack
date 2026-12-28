@@ -157,21 +157,86 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 		_ = rows.Close() // lecture seule : une erreur de fermeture est sans effet
 	}
 	e[9] = err
-	inh, _ := notif.ListerInhibitions(ctx, c.db)
+	cf.Sourdine, e[2] = c.sourdineActuelle(ctx, t)
+	return cf, errors.Join(e[:]...)
+}
+
+// sourdineActuelle : maintenances (pas celles finies), inhibitions, dépendances.
+func (c *Console) sourdineActuelle(ctx context.Context, t time.Time) (s sourdineExport, err error) {
+	inh, e1 := notif.ListerInhibitions(ctx, c.db)
 	for _, i := range inh {
-		cf.Sourdine.Inhibitions = append(cf.Sourdine.Inhibitions, inhibitionExport{i.Source, i.Cible, i.Egales, i.Commentaire})
+		s.Inhibitions = append(s.Inhibitions, inhibitionExport{i.Source, i.Cible, i.Egales, i.Commentaire})
 	}
-	deps, _ := notif.ListerDependances(ctx, c.db)
+	deps, e2 := notif.ListerDependances(ctx, c.db)
 	for _, d := range deps {
-		cf.Sourdine.Dependances = append(cf.Sourdine.Dependances, dependanceExport{d.Enfant, d.Parent, d.Commentaire})
+		s.Dependances = append(s.Dependances, dependanceExport{d.Enfant, d.Parent, d.Commentaire})
 	}
-	mts, _ := notif.ListerMaintenances(ctx, c.db)
+	mts, e3 := notif.ListerMaintenances(ctx, c.db)
 	for _, m := range mts {
 		if m.Recurrence != nil || m.Fin.After(t) {
-			cf.Sourdine.Maintenances = append(cf.Sourdine.Maintenances, maintenanceExport{m.Cible, m.Debut, m.Fin, m.Recurrence, m.Commentaire})
+			s.Maintenances = append(s.Maintenances, maintenanceExport{m.Cible, m.Debut, m.Fin, m.Recurrence, m.Commentaire})
 		}
 	}
-	return cf, errors.Join(e[:]...)
+	return s, errors.Join(e1, e2, e3)
+}
+
+// Même contenu, même clé : un élément déjà là n'est pas ajouté une seconde fois
+// quand on importe à nouveau le même fichier (SPEC § 468).
+func (i inhibitionExport) cle() string {
+	i.Egales = append([]string{}, i.Egales...) // absente ou vide : pareil
+	return cleImport(i)
+}
+func (d dependanceExport) cle() string { return cleImport(d) }
+func (m maintenanceExport) cle() string {
+	m.Debut, m.Fin = m.Debut.UTC(), m.Fin.UTC()
+	return cleImport(m)
+}
+func cleImport(v any) string {
+	b, _ := json.Marshal(v)
+	return fmt.Sprintf("%T %s", v, b)
+}
+
+// importerSourdine ajoute ce qui manque ; note : une ligne du rapport.
+func (c *Console) importerSourdine(ctx context.Context, q *req, s sourdineExport, note func(nom string, err error), dejaLa func(nom string)) {
+	actuelle, err := c.sourdineActuelle(ctx, q.t)
+	if err != nil {
+		note(q.T("maintenances, inhibitions, dépendances"), err)
+		return
+	}
+	vus := map[string]bool{}
+	for _, i := range actuelle.Inhibitions {
+		vus[i.cle()] = true
+	}
+	for _, d := range actuelle.Dependances {
+		vus[d.cle()] = true
+	}
+	for _, m := range actuelle.Maintenances {
+		vus[m.cle()] = true
+	}
+	un := func(nom, cle string, ajouter func() (int64, error)) {
+		if vus[cle] {
+			dejaLa(nom)
+			return
+		}
+		_, err := ajouter()
+		vus[cle] = err == nil
+		note(nom, err)
+	}
+	for _, i := range s.Inhibitions {
+		un(q.Tf("inhibition %s", i.Source), i.cle(), func() (int64, error) {
+			return notif.AjouterInhibition(ctx, c.db, i.Source, i.Cible, i.Egales, q.qui(), i.Commentaire, q.t)
+		})
+	}
+	for _, d := range s.Dependances {
+		un(q.Tf("dépendance %s", d.Enfant), d.cle(), func() (int64, error) {
+			return notif.AjouterDependance(ctx, c.db, d.Enfant, d.Parent, q.qui(), d.Commentaire, q.t)
+		})
+	}
+	for _, m := range s.Maintenances {
+		un(q.Tf("maintenance %s", m.Cible), m.cle(), func() (int64, error) {
+			return notif.AjouterMaintenance(ctx, c.db, m.Cible, m.Debut, m.Fin, m.Recurrence, q.qui(), m.Commentaire, q.t)
+		})
+	}
 }
 
 // versYAML : passe par JSON pour garder les mêmes noms de champs partout.
@@ -396,18 +461,7 @@ func (c *Console) postImporterConfiguration(q *req) {
 			}
 		}
 		if parties["sourdine"] {
-			for _, i := range cf.Sourdine.Inhibitions {
-				_, err := notif.AjouterInhibition(ctx, c.db, i.Source, i.Cible, i.Egales, qui, i.Commentaire, q.t)
-				note(q.Tf("inhibition %s", i.Source), err)
-			}
-			for _, d := range cf.Sourdine.Dependances {
-				_, err := notif.AjouterDependance(ctx, c.db, d.Enfant, d.Parent, qui, d.Commentaire, q.t)
-				note(q.Tf("dépendance %s", d.Enfant), err)
-			}
-			for _, m := range cf.Sourdine.Maintenances {
-				_, err := notif.AjouterMaintenance(ctx, c.db, m.Cible, m.Debut, m.Fin, m.Recurrence, qui, m.Commentaire, q.t)
-				note(q.Tf("maintenance %s", m.Cible), err)
-			}
+			c.importerSourdine(ctx, q, cf.Sourdine, note, func(nom string) { rap = append(rap, q.Tf("%s : déjà là", nom)) })
 		}
 		if parties["interface"] {
 			// Même chemin que le formulaire : ligne d'audit, et le mode
