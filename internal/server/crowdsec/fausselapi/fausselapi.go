@@ -20,7 +20,7 @@ import (
 
 const (
 	Compte     = "mirador"
-	MotDePasse = "mot-de-passe-de-test"
+	MotDePasse = "mot-de-passe-de-test" // #nosec G101 -- identifiants inventés, pour les essais
 )
 
 type Decision struct {
