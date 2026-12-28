@@ -236,6 +236,17 @@ section de cette page.
   journaux de Dovecot, gardés 7 jours. Un transfert que la personne ne connaît pas : boîte peut-être piratée.
 - **Graphiques** : messages, indésirables et refusés, mots de passe refusés, délai de livraison, file d'attente, boîtes les
   plus pleines, principaux correspondants. Sur 24 heures, 7 ou 30 jours. Les refus faits avant l'analyse antispam n'y sont pas.
+  Sous « Mots de passe refusés » : les cinq adresses les plus insistantes, avec « Bloquer ».
+- **Bloquer plusieurs adresses** : onglet Protection, cocher les lignes, puis « Bloquer dans mailcow ». Vos adresses
+  n'ont pas de case : « à vous ». Si l'une des adresses choisies est à vous, rien n'est bloqué.
+- **Portée du blocage** : il est fait par mailcow ou Stalwart, pour ce serveur de messagerie seulement. Vos autres machines ne
+  bloquent pas l'adresse.
+- **« Bloquer dans mirador »** (Protection, « Mots de passe refusés ») : met les adresses cochées dans la liste de blocage, lue par
+  vos pare-feu et vos VPS. 7 jours, puis 30 et 90 si elles reviennent. Pas besoin de la clé d'écriture de mailcow, mais la liste
+  doit être allumée (Flux bloqués › Liste de blocage). Pour débloquer : même page.
+- **« Réseau d'un utilisateur »** : une boîte a déjà été ouverte avec succès depuis ce réseau (/24, ou /64 en IPv6). mirador refuse alors de
+  bloquer l'adresse partout. Il faut une semaine de connexions vues avant le premier blocage. Un utilisateur jamais vu, en
+  voyage par exemple, reste possible : regarder l'hébergeur et les boîtes visées avant de bloquer.
 - **Transferts vers l'extérieur** (Protection, mailcow) : chaque règle de tri qui envoie les mails d'une boîte dehors.
   Première semaine : mirador apprend, sans alerte. Ensuite, il prévient à chaque adresse jamais vue. Une redirection faite par un
   alias de mailcow n'est pas une règle de tri : elle n'apparaît pas ici.

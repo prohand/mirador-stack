@@ -6339,6 +6339,8 @@ form:has(> .alog-champs) { max-width: none; }
 @media (max-width: 1023px) { .mail-graphes { grid-template-columns: minmax(0, 1fr); } }
 .mail-rangs { list-style: none; margin: 0; padding: 0; } .mail-rangs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 7px 0; }
 .mail-rangs .d { overflow-wrap: anywhere; } .mail-rangs .n { font-variant-numeric: tabular-nums; } .mail-rangs .mini-barre, .mail-rangs small { grid-column: 1 / -1; min-width: 0; }
+.mail-insistantes { list-style: none; margin: 0; padding: 0; } .mail-insistantes li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(74px, auto); align-items: center; gap: 4px 14px; padding: 6px 0; border-top: 1px solid var(--bord-doux); }
+.mail-insistantes li:first-child { border-top: 0; } .mail-insistantes .d { overflow-wrap: anywhere; } .mail-insistantes .n { font-variant-numeric: tabular-nums; } .mail-insistantes li > :nth-child(3) { justify-self: end; }
 .mail-histo { cursor: default; } .mail-histo .h-inconnu { fill: var(--pale); }
 @media print { /* couleurs de jour, même imprimé la nuit */
   :root:root:root:root .logs-histo .h-autre { fill: #AFC4F7; }

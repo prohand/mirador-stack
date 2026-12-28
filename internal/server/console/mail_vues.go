@@ -89,8 +89,8 @@ func (c *Console) protectionMail(q *req, d *donneesMail) (err error) {
 	for _, x := range p.Refus {
 		ips = append(ips, x.IP)
 	}
-	p.Hebergeurs = c.nomsReseaux(ips)
-	return nil
+	p.Hebergeurs, d.AVous = c.nomsReseaux(ips), c.aVousMail(q)
+	return c.listeMail(q, d, ips)
 }
 
 // nomsReseaux : hébergeur de chaque adresse, s'il est connu.

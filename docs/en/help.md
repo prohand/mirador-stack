@@ -232,6 +232,17 @@ this page.
   Dovecot logs, kept for 7 days. A forwarding the person does not know about: the mailbox may be hacked.
 - **Charts**: messages, junk and rejected, rejected passwords, delivery time, queue, fullest mailboxes, main correspondents.
   Over 24 hours, 7 or 30 days. Messages rejected before the spam analysis are not included.
+  Under "Rejected passwords": the five most insistent addresses, with "Block".
+- **Block several addresses**: Protection tab, tick the rows, then "Block in mailcow". Your own addresses have
+  no box: "yours". If one of the chosen addresses is yours, nothing is blocked.
+- **Scope of the block**: it is done by mailcow or Stalwart, for this mail server only. Your other machines do not block the
+  address.
+- **"Block in mirador"** (Protection, "Rejected passwords"): puts the ticked addresses in the block list, read by your firewalls and
+  VPSes. 7 days, then 30 and 90 if they come back. The mailcow write key is not needed, but the list must be turned on (Blocked
+  flows › Block list). To unblock: same page.
+- **"A user's network"**: a mailbox has already been opened from this network (/24, or /64 in IPv6). mirador then refuses to block the
+  address everywhere. A week of sign-ins must have been seen before the first block. A user never seen before, travelling for
+  example, is still possible: look at the hosting provider and the targeted mailboxes before blocking.
 - **Forwarding to the outside** (Protection, mailcow): each filter rule that sends the emails of a mailbox outside. First
   week: mirador learns, without alerts. Then it warns for each address never seen before. A redirection made by a mailcow
   alias is not a filter rule: it does not appear here.

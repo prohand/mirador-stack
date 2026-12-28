@@ -1911,3 +1911,36 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : rien de plus en base ; calculé à l'ouverture, puis toutes les 5 minutes si la page est visible. Démonstration : 3,1 à 4,9 ms, 45 Ko.
   Pire cas (200 000 messages, 30 jours) : 0,5 s ; 7 jours : 0,15 s. RAM : rien de gardé.
 - **Tests** : `TestGraphiques`, `TestMailTiers`. **Pas essayé** : Safari, Firefox, un an de vrais relevés.
+
+## 483. Messagerie : bloquer depuis le graphique, et plusieurs à la fois (accord du 28/12) **[À valider]**
+
+- **Onglet Graphiques** : sous « Mots de passe refusés », les cinq adresses les plus insistantes de la période, avec « Bloquer ». Après, retour
+  au même onglet, sur la même période.
+- **Onglet Protection** : cases à cocher dans « Mots de passe refusés » et « Refusés dès l'entrée », et « Bloquer dans mailcow » ou « dans Stalwart » (100 au plus).
+- **Vos adresses** : « à vous » à la place du bouton. Avant : celles des machines et la vôtre étaient refusées ; en plus : celles écrites dans
+  « Vu d'Internet ». Si une seule adresse choisie est à vous, rien n'est bloqué.
+- **Portée, écrite sur la page et dans la confirmation** (demande du 28/12) : fait par mailcow ou Stalwart, pour ce serveur de messagerie
+  seulement ; vos autres machines ne bloquent pas l'adresse.
+- **Pas de blocage automatique par mirador** : mailcow le fait déjà ; un utilisateur qui se trompe de mot de passe serait enfermé dehors.
+- **Menaces** : rien de nouveau. Clé d'écriture, confirmation, code 2FA et journal d'audit comme avant. Le bouton d'une ligne a son
+  propre formulaire : les cases cochées ne partent pas avec. La période de retour vient d'une liste fixe.
+- **Coût** : une question SQL de plus à l'ouverture de Graphiques. Démonstration : Graphiques 4,2 à 5,5 ms (avant : 3,1 à 4,9), Protection 2,8 ms
+  (avant : 2,5).
+- **Tests** : `TestPageMail`. **Pas essayé** : un vrai mailcow, un vrai Stalwart.
+
+## 484. Messagerie : bloquer aussi dans mirador, jamais un utilisateur connu (demande du 28/12) **[À valider]**
+
+- **« Bloquer dans mirador »**, à côté de « Bloquer dans mailcow », pour les adresses cochées dans « Mots de passe refusés ». Elles vont dans la
+  liste de blocage du § 303, lue par les pare-feu et les VPS : 7 jours, puis 30 et 90 si elles reviennent. Débloquer : Flux bloqués.
+- **Sans clé d'écriture** de mailcow. La liste doit être allumée ; sinon, un lien le dit.
+- **Pas un de vos utilisateurs** : refusé si une boîte a été ouverte avec succès depuis le même réseau (/24, ou /64 en IPv6) dans les 30 derniers
+  jours, sur n'importe lequel de vos serveurs de messagerie. Pastille « réseau d'un utilisateur ». Une connexion juste après beaucoup d'essais ratés ne
+  compte pas : c'est peut-être le voleur.
+- **Pas encore sûr** : moins d'une semaine de connexions réussies vues, ou liste des connexions illisible : pas de bouton, et refus côté serveur.
+- **Limite** : un utilisateur jamais vu (voyage, nouveau téléphone) ne peut pas être reconnu. La décision reste à l'administrateur.
+- **Tout ou rien** : une seule adresse refusée, et aucune n'est ajoutée.
+- **Menaces** : administrateurs, confirmation, code 2FA, journal d'audit. Tout est vérifié à nouveau par le serveur. S'ajoutent les protections
+  de la liste : machines, adresses autorisées, SSH connues, « jamais bloquées ». Personne ne peut faire bloquer une adresse sans ce clic.
+- **Coût** : une lecture de la table des connexions à l'ouverture de Protection et de Graphiques. Pire cas (50 000 lignes, le maximum gardé) : 0,07 s.
+  Démonstration : Protection 3,2 ms, Graphiques 4,1 à 6,0 ms.
+- **Tests** : `TestUtilisateurs`, `TestPageMail`. **Pas essayé** : de vraies connexions, un vrai pare-feu.
