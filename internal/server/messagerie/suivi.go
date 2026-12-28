@@ -102,6 +102,40 @@ type Etat struct {
 	Limites        []Limite
 	Derniere       string    // version publiée par l'éditeur
 	DernierEnvoi   time.Time // événements reçus de Stalwart
+	suivis         *Chiffres // dernière bonne lecture, gardée en base
+}
+
+// Chiffres : ce que les alertes regardent.
+type Chiffres struct {
+	Differes int
+	Boites   []BoitePleine // les plus pleines d'abord
+}
+
+// BoitePleine : boîte active, remplie à boiteSuivie % ou plus.
+type BoitePleine struct {
+	Adresse  string
+	Pourcent int
+}
+
+const boiteSuivie = 80 // % : en dessous, pas de série
+
+// Chiffres : un serveur muet garde les derniers, même après un redémarrage de
+// mirador ; sinon « boîte pleine » et « file d'attente » étaient annoncées
+// résolues (SPEC § 468). nil : jamais lu.
+func (e Etat) Chiffres() *Chiffres {
+	if e.Le.IsZero() {
+		return e.suivis
+	}
+	c := &Chiffres{Differes: e.NbDiffere}
+	if e.Boites == nil && e.suivis != nil && slices.Contains(e.Partiels, "boîtes") {
+		c.Boites = e.suivis.Boites // liste des boîtes illisible depuis le démarrage
+	}
+	for _, b := range e.Boites {
+		if b.Active && b.Pourcent >= boiteSuivie {
+			c.Boites = append(c.Boites, BoitePleine{b.Adresse, b.Pourcent})
+		}
+	}
+	return c
 }
 
 const (
@@ -198,6 +232,32 @@ func (s *Suivi) domainesRetenus(ctx context.Context) (l map[string]CleDKIM) {
 	return l
 }
 
+// retenirChiffres : aussi sur le disque, seulement s'ils ont changé.
+func (s *Suivi) retenirChiffres(ctx context.Context) {
+	e := s.Etat()
+	c := e.Chiffres()
+	if e.suivis != nil && c.Differes == e.suivis.Differes && slices.Equal(c.Boites, e.suivis.Boites) {
+		return
+	}
+	b, err := json.Marshal(c)
+	if err == nil {
+		_, err = s.DB.ExecContext(ctx, `INSERT OR REPLACE INTO lecture(cle, valeur) VALUES ('chiffres', ?)`, string(b))
+	}
+	if err != nil {
+		s.Journal.Warn("messagerie : derniers chiffres", "erreur", err)
+		return
+	}
+	s.poser(func(e *Etat) { e.suivis = c })
+}
+
+func (s *Suivi) chiffresRetenus(ctx context.Context) (c *Chiffres) {
+	var brut string
+	if s.DB.QueryRowContext(ctx, `SELECT valeur FROM lecture WHERE cle = 'chiffres'`).Scan(&brut) == nil {
+		_ = json.Unmarshal([]byte(brut), &c) // écrit par nous
+	}
+	return c
+}
+
 // Regarder : la page est ouverte, à lire plus souvent (SPEC § 412).
 func (s *Suivi) Regarder(t time.Time) { s.vu.Store(t.Add(dureeVue).Unix()) }
 
@@ -254,8 +314,8 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO lecture(cle, valeur) VALUES ('debut', ?)`, strconv.FormatInt(t.Unix(), 10)); err != nil {
 			return err
 		}
-		d := s.domainesRetenus(ctx)
-		s.poser(func(e *Etat) { *e = Etat{Domaines: d} })
+		d, c := s.domainesRetenus(ctx), s.chiffresRetenus(ctx)
+		s.poser(func(e *Etat) { *e = Etat{Domaines: d, suivis: c} })
 	}
 	if err := s.purgerVieux(ctx, t, r.Jours); err != nil {
 		return err
@@ -291,8 +351,10 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	s.echec = time.Time{}
 	if err != nil {
 		s.echec = t
+		return err
 	}
-	return err
+	s.retenirChiffres(ctx)
+	return nil
 }
 
 func (s *Suivi) lire(ctx context.Context, t time.Time, r Reglage) error {

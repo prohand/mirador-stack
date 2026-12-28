@@ -26,7 +26,6 @@ import (
 
 const (
 	maxComptesMail = 50
-	boiteSuivie    = 80             // % : en dessous, pas de série
 	gardeFait      = 24 * time.Hour // un fait daté reste en alerte un jour
 	rythmeDMARC    = 10 * time.Minute
 )
@@ -170,17 +169,12 @@ func chiffresServeurMail(e messagerie.Etat, ajout func(nom string, v float64, et
 		joignable = 0
 	}
 	ajout("mirador_mail_joignable", joignable, "serveur", nom)
-	// Un serveur muet garde ses derniers chiffres : « boîte pleine » et « file
-	// d'attente » n'étaient pas résolues, seulement plus lues (SPEC § 468).
-	if !e.Le.IsZero() {
-		ajout("mirador_mail_file_differes", float64(e.NbDiffere), "serveur", nom)
-		for _, b := range e.Boites { // les plus pleines d'abord
-			if b.Pourcent < boiteSuivie {
-				break
-			}
-			if b.Active {
-				ajout("mirador_mail_boite_ratio", float64(b.Pourcent)/100, "boite", b.Adresse, "serveur", nom)
-			}
-		}
+	c := e.Chiffres()
+	if c == nil {
+		return // jamais lu
+	}
+	ajout("mirador_mail_file_differes", float64(c.Differes), "serveur", nom)
+	for _, b := range c.Boites {
+		ajout("mirador_mail_boite_ratio", float64(b.Pourcent)/100, "boite", b.Adresse, "serveur", nom)
 	}
 }

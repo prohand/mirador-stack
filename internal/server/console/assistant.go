@@ -134,6 +134,10 @@ func (c *Console) appliquerModules(ctx context.Context) {
 
 // ecrireModules : enregistre la liste (audit), puis l'applique.
 func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adresse string, t time.Time) error {
+	return c.appliquer(ctx, c.changerModules(ctx, r, qui, adresse, t))
+}
+
+func (c *Console) changerModules(ctx context.Context, r ReglagesModules, qui, adresse string, t time.Time) reglageChange {
 	avant := lireModules(ctx, c.db)
 	slices.Sort(r.Caches)
 	r.Caches = slices.Compact(r.Caches)
@@ -145,25 +149,25 @@ func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adr
 	r.Actifs = slices.Compact(slices.DeleteFunc(r.Actifs, func(c string) bool { return !moduleAActiver(c) }))
 	b, _ := json.Marshal(r)
 	a, _ := json.Marshal(avant)
-	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
+	ecrire := func(tx *sql.Tx) error {
 		return errors.Join(ecrireReglage(ctx, tx, cleModules, string(b), qui, t),
 			Auditer(ctx, tx, qui, "reglages_modules", cleModules, string(a), string(b), adresse, t))
-	}); err != nil {
-		return err
 	}
-	c.appliquerModules(ctx)
-	// Schéma réseau activé ou coupé : les collecteurs relisent leur
-	// configuration (relevé de la topologie, SPEC § 214.5).
-	// Trafic web coché ou décoché : les agents commencent ou arrêtent de
-	// lire les journaux d'accès (SPEC § 219.8).
-	// Sauvegardes coché ou décoché : les agents Windows lisent ou non les
-	// journaux de Windows Server Backup et de Veeam (SPEC § 236.9).
-	if slices.Contains(avant.Caches, "schema") != slices.Contains(r.Caches, "schema") ||
-		slices.Contains(avant.Actifs, traficweb.CleModule) != slices.Contains(r.Actifs, traficweb.CleModule) ||
-		slices.Contains(avant.Caches, cleModuleSauvegardes) != slices.Contains(r.Caches, cleModuleSauvegardes) {
-		flotte.SignalerConfig()
-	}
-	return nil
+	return reglageChange{ecrire, func() error {
+		c.appliquerModules(ctx)
+		// Schéma réseau activé ou coupé : les collecteurs relisent leur
+		// configuration (relevé de la topologie, SPEC § 214.5).
+		// Trafic web coché ou décoché : les agents commencent ou arrêtent de
+		// lire les journaux d'accès (SPEC § 219.8).
+		// Sauvegardes coché ou décoché : les agents Windows lisent ou non les
+		// journaux de Windows Server Backup et de Veeam (SPEC § 236.9).
+		if slices.Contains(avant.Caches, "schema") != slices.Contains(r.Caches, "schema") ||
+			slices.Contains(avant.Actifs, traficweb.CleModule) != slices.Contains(r.Actifs, traficweb.CleModule) ||
+			slices.Contains(avant.Caches, cleModuleSauvegardes) != slices.Contains(r.Caches, cleModuleSauvegardes) {
+			flotte.SignalerConfig()
+		}
+		return nil
+	}}
 }
 
 // modulesDuFormulaire : cases « module_<clé> » cochées = affichés.
@@ -363,27 +367,34 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 
 // activerIpam : active ou coupe les adresses IP (rien d'autre ne change).
 func (c *Console) activerIpam(q *req, actif bool) error {
-	ctx := q.r.Context()
-	avant, err := ipam.Lire(ctx, c.db)
+	l, err := c.changerIpam(q, actif)
 	if err != nil {
 		return err
 	}
-	if avant.Actif == actif {
-		return nil
+	return c.appliquer(q.r.Context(), l...)
+}
+
+// changerIpam : rien si l'IPAM est déjà dans cet état.
+func (c *Console) changerIpam(q *req, actif bool) ([]reglageChange, error) {
+	ctx := q.r.Context()
+	avant, err := ipam.Lire(ctx, c.db)
+	if err != nil || avant.Actif == actif {
+		return nil, err
 	}
 	r := avant
 	r.Actif = actif
 	b, _ := json.Marshal(r)
 	a, _ := json.Marshal(avant)
-	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
-		return errors.Join(ecrireReglage(ctx, tx, ipam.Cle, string(b), q.qui(), q.t),
-			Auditer(ctx, tx, q.qui(), "reglages_ipam", ipam.Cle, string(a), string(b), q.ip.String(), q.t))
-	}); err != nil {
-		return err
-	}
-	c.retenirIpam(actif)
-	flotte.SignalerConfig() // les agents envoient (ou non) préfixes et MAC
-	return nil
+	return []reglageChange{{
+		ecrire: func(tx *sql.Tx) error {
+			return errors.Join(ecrireReglage(ctx, tx, ipam.Cle, string(b), q.qui(), q.t),
+				Auditer(ctx, tx, q.qui(), "reglages_ipam", ipam.Cle, string(a), string(b), q.ip.String(), q.t))
+		},
+		suite: func() error {
+			c.retenirIpam(actif)
+			flotte.SignalerConfig() // les agents envoient (ou non) préfixes et MAC
+			return nil
+		}}}, nil
 }
 
 // apresConnexion : page après la connexion d'un administrateur, tant que

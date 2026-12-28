@@ -291,11 +291,12 @@ func (c *Console) postFonctions(q *req) {
 }
 
 // enregistrerFonctions n'écrit que ce qui change : une ligne d'audit par
-// réglage changé.
+// réglage changé. Tout est écrit d'un coup, ou rien (SPEC § 468).
 func (c *Console) enregistrerFonctions(q *req, f champs) error {
 	ctx := q.r.Context()
 	// D'abord celles qui peuvent être refusées (code 2FA, fournisseur muet).
-	if err := c.basculerPages(q, f); err != nil {
+	l, err := c.basculerPages(q, f)
+	if err != nil {
 		return err
 	}
 	avant := lireInterface(ctx, c.db)
@@ -303,26 +304,26 @@ func (c *Console) enregistrerFonctions(q *req, f champs) error {
 	r.GeoIP, r.CVE, r.Explorer, r.Malveillants = f.coche("geoip"), f.coche("cve"), f.coche("explorer"), f.coche("malveillants")
 	r.Certificats, r.ImagesDocker = f.coche("certificats"), f.coche("images_docker")
 	if r != avant {
-		if err := c.enregistrerInterface(ctx, avant, r, q.qui(), q.ip.String(), q.t); err != nil {
-			return err
-		}
-		if err := c.suivreFonctions(ctx, avant, r); err != nil {
-			return err
-		}
+		x := c.changerInterface(ctx, avant, r, q.qui(), q.ip.String(), q.t)
+		afficher := x.suite
+		x.suite = func() error { return errors.Join(afficher(), c.suivreFonctions(ctx, avant, r)) }
+		l = append(l, x)
 	}
 	// Comparés une fois rangés : l'ordre des listes ne compte pas.
 	if m := modulesDuFormulaire(f); !memesModules(m, lireModules(ctx, c.db)) {
-		if err := c.ecrireModules(ctx, m, q.qui(), q.ip.String(), q.t); err != nil {
-			return err
-		}
+		l = append(l, c.changerModules(ctx, m, q.qui(), q.ip.String(), q.t))
 	}
-	return c.activerIpam(q, f.coche("ipam"))
+	adresses, err := c.changerIpam(q, f.coche("ipam"))
+	if err != nil {
+		return err
+	}
+	return c.appliquer(ctx, append(l, adresses...)...)
 }
 
 // basculerPages : cases qui changent le réglage d'une autre page. Mêmes
 // règles que là-bas : code 2FA pour publier la page de statut, code neuf pour
-// toucher à la connexion unique.
-func (c *Console) basculerPages(q *req, f champs) error {
+// toucher à la connexion unique. Rien n'est écrit ici.
+func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error) {
 	ctx := q.r.Context()
 	change := func(cle string) bool { // case absente ou grisée : rien
 		vu := f.texte("vu_" + cle)
@@ -333,42 +334,40 @@ func (c *Console) basculerPages(q *req, f champs) error {
 	apres := avant
 	apres.Actif, st.Actif = f.coche("sso"), f.coche("statut")
 	if statut && st.Actif && !st.remplie() {
-		return errors.New("page de statut : choisir d'abord les applications à montrer")
+		return nil, errors.New("page de statut : choisir d'abord les applications à montrer")
 	}
 	if sso {
 		if err := apres.valider(); err != nil {
-			return err
+			return nil, err
 		}
 		if strings.TrimSpace(f.texte("code")) == "" { // sans JavaScript : pas un essai manqué
-			return errors.New("connexion unique : code 2FA demandé, à changer sur sa page")
+			return nil, errors.New("connexion unique : code 2FA demandé, à changer sur sa page")
 		}
 		if err := c.verifierCodeFrais(q); err != nil {
-			return err
+			return nil, err
 		}
 	} else if statut && st.Actif {
 		if err := c.verifierCode(q); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if sso {
-		if err := c.ecrireOIDC(ctx, q, avant, apres); err != nil {
-			return err
+		x, err := c.changerOIDC(ctx, q, avant, apres)
+		if err != nil {
+			return nil, err
 		}
+		l = append(l, x)
 	}
 	if statut {
-		if err := c.ecrireStatut(ctx, q, st, ""); err != nil {
-			return err
-		}
+		l = append(l, c.changerStatut(ctx, q, st, ""))
 	}
 	if c.opt.Messagerie != nil && change("mail") {
-		if err := c.allumerMail(q, f.coche("mail")); err != nil {
-			return err
-		}
+		l = append(l, c.changerMail(q, f.coche("mail"))...)
 	}
 	if c.opt.Pangolin != nil && change("tunnels") {
-		return c.allumerTunnels(q, f.coche("tunnels"))
+		l = append(l, c.changerTunnels(q, f.coche("tunnels"))...)
 	}
-	return nil
+	return l, nil
 }
 
 func memesModules(a, b ReglagesModules) bool {

@@ -1425,16 +1425,21 @@ func (c *Console) alignerFuseauMessages(ctx context.Context, fuseau, langue, qui
 // enregistrerInterface : écrit les réglages (déjà validés) avec leur ligne
 // d'audit, puis les applique. Sert au formulaire et à l'import.
 func (c *Console) enregistrerInterface(ctx context.Context, avant, r ReglagesInterface, qui, adresse string, t time.Time) error {
+	return c.appliquer(ctx, c.changerInterface(ctx, avant, r, qui, adresse, t))
+}
+
+func (c *Console) changerInterface(ctx context.Context, avant, r ReglagesInterface, qui, adresse string, t time.Time) reglageChange {
 	b, _ := json.Marshal(r)
 	a, _ := json.Marshal(avant)
-	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
-		return errors.Join(ecrireReglage(ctx, tx, "interface", string(b), qui, t),
-			Auditer(ctx, tx, qui, "reglages_interface", "interface", string(a), string(b), adresse, t))
-	}); err != nil {
-		return err
-	}
-	c.appliquerInterface(ctx, t)
-	return nil
+	return reglageChange{
+		ecrire: func(tx *sql.Tx) error {
+			return errors.Join(ecrireReglage(ctx, tx, "interface", string(b), qui, t),
+				Auditer(ctx, tx, qui, "reglages_interface", "interface", string(a), string(b), adresse, t))
+		},
+		suite: func() error {
+			c.appliquerInterface(ctx, t)
+			return nil
+		}}
 }
 
 // --- Journal d'audit ----------------------------------------------------------------------

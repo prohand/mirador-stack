@@ -24970,7 +24970,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 
 - **Demande** : « Passe aux bugs, je veux que ça soit parfait ».
 - **Méthode** : relecture du serveur, de l'agent, du collecteur et de l'interface ; 6 400 adresses de la démonstration ouvertes en français et en
-  anglais ; 435 pages et environ 2 500 clics dans un vrai navigateur ; détecteur de conflits de Go. 27 défauts trouvés, 26 corrigés.
+  anglais ; 435 pages et environ 2 500 clics dans un vrai navigateur ; détecteur de conflits de Go. 28 défauts trouvés et corrigés.
 - **Alertes** : après une coupure de courant acquittée, l'extinction du NAS n'ouvre plus une seconde alerte ; mirador redémarré pendant une
   coupure annonce quand même le retour ; une messagerie qui ne répond plus ne ferme plus l'alerte « file d'attente » ou « boîte pleine ».
 - **Tunnels Pangolin** : leur état survit au redémarrage de mirador (gardé en base).
@@ -24991,9 +24991,11 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   zoom : le double-clic revient à la période entière ; état juste pour les lecteurs d'écran.
 - **Divers** : Ctrl+K ne propose plus de page interdite ou vide ; « autres » du Trafic web ne mène plus à une liste vide ; fiche d'un mail : un
   lien sur liste noire n'accuse plus l'adresse de l'expéditeur ; `mirador_certificat_inconnu` ne peut plus être envoyé par une machine.
-- **Pas corrigé** : Réglages › Fonctions, si la base tombe en panne au milieu d'un enregistrement, une partie seulement est gardée. Messagerie
-  muette et mirador redémarré en même temps : l'alerte peut encore se fermer.
-- **Coût** : aucune requête réseau de plus. Une ligne en base pour les tunnels, écrite quand un état change. **Menaces** : rien de plus n'est
+- **Réglages › Fonctions** : enregistré d'un seul coup, ou pas du tout. Avant, si la base tombait en panne au milieu, le début était gardé.
+- **Messagerie muette et mirador redémarré en même temps** : les derniers chiffres (messages en attente, boîtes à 80 % ou plus) sont gardés en
+  base ; l'alerte ne se ferme plus. Pareil si seule la liste des boîtes ne répond pas.
+- **Laissé** : l'assistant de démarrage enregistre encore étape par étape ; une panne au milieu est dite, et il suffit de recommencer.
+- **Coût** : aucune requête réseau de plus. Une ligne en base pour les tunnels et une par messagerie, écrites quand elles changent. **Menaces** : rien de plus n'est
   ouvert ; le nom réservé ferme une porte ; les valeurs qui suivent « token= », « password= »… sont toujours masquées dans les logs, seule
   l'alerte « secret dans les logs » change.
 - **Tests** : un par défaut (`revue_468_test.go`, `masque_468_test.go`, et dans les fichiers voisins). Courbes : vérifiées dans Chromium.
