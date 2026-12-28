@@ -259,6 +259,9 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 		}
 	}
 	oublier := append(append(append(d.surplus(maj, vues), fermes...), effaces...), append(enlevees, partis...)...)
+	// Le plus grave d'abord : une grosse mise à jour (300 paquets) ne doit pas
+	// repousser un fichier SUID ou un compte dans le résumé.
+	slices.SortStableFunc(evs, func(a, b nouveau) int { return rangCyber(a.Type) - rangCyber(b.Type) })
 	err := d.ecrire(ctx, maj, plafonner(evs, t), disparus, oublier, t)
 	if err != nil {
 		for _, c := range signales { // réessayés au tour suivant
@@ -266,6 +269,18 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 		}
 	}
 	return err
+}
+
+// rangCyber : les types suivis par Cybersécurité d'abord, les fichiers en
+// dernier parmi eux (les plus nombreux).
+func rangCyber(typ string) int {
+	switch {
+	case typ == Fichier:
+		return 1
+	case slices.Contains(Cyber, typ):
+		return 0
+	}
+	return 2
 }
 
 // fichiers : empreinte d'un fichier sensible changée (SPEC § 346). La

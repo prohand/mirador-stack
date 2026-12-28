@@ -38,7 +38,11 @@ type DossierChoisi struct {
 const (
 	maxFichiersChoisis  = 200 // par dossier
 	maxFichiersChoisisM = 400 // par machine
-	maxProfondeur       = 5
+	// Longueur d'un chemin (le serveur refuse plus de 1 024), et de tous les
+	// noms ensemble une fois écrits : un compte qui n'écrit que dans un dossier
+	// suivi ne doit pas pouvoir faire déborder root.json, qui porte tout le reste.
+	maxCheminChoisi = 1000
+	maxNomsChoisis  = 256 << 10
 )
 
 // lireChoisis : chemins déjà validés (config.ValiderCheminSurveille).
@@ -48,7 +52,7 @@ func lireChoisis(racine string, chemins []string) (out []DossierChoisi) {
 	}
 	reseau := montagesReseau(racine)
 	sel := lirePetit(racine+"/etc/machine-id", 64)
-	total := 0
+	total, octets := 0, 0
 	for _, c := range chemins {
 		d := DossierChoisi{Chemin: c}
 		switch l, err := listerChoisis(racine, c, reseau); {
@@ -56,15 +60,16 @@ func lireChoisis(racine string, chemins []string) (out []DossierChoisi) {
 			d.Ecarte = "absent"
 		case errors.Is(err, errReseau):
 			d.Ecarte = "reseau"
-		case errors.Is(err, errTropGros) || total+len(l) > maxFichiersChoisisM:
+		case errors.Is(err, errTropGros) || total+len(l) > maxFichiersChoisisM || octets+tailleNoms(l) > maxNomsChoisis:
 			d.Ecarte = "trop"
 		case err != nil:
 			d.Ecarte = "refuse"
 		default:
 			total += len(l)
+			octets += tailleNoms(l)
 			for _, f := range l {
 				if e := empreinteChoisi(racine, f, sel); e != "" {
-					d.Fichiers = append(d.Fichiers, FichierSensible{f, e})
+					d.Fichiers = append(d.Fichiers, FichierSensible{f.chemin, e})
 				}
 			}
 		}
@@ -75,10 +80,23 @@ func lireChoisis(racine string, chemins []string) (out []DossierChoisi) {
 
 var errReseau = errors.New("partage réseau")
 
-// listerChoisis : fichiers ordinaires d'un chemin ; les liens ne sont pas
-// suivis, sauf si le chemin demandé en est un (il doit alors mener dans un
-// dossier permis).
-func listerChoisis(racine, chemin string, reseau []string) (out []string, err error) {
+// choisi : un fichier ordinaire, ou un lien et sa destination.
+type choisi struct{ chemin, lien string }
+
+// tailleNoms : place des chemins dans root.json (« < » y prend six octets).
+func tailleNoms(l []choisi) (n int) {
+	for _, x := range l {
+		b, _ := json.Marshal(x.chemin)
+		n += len(b)
+	}
+	return n
+}
+
+// listerChoisis : fichiers et liens d'un chemin, tous niveaux. Un lien n'est
+// pas suivi, seule sa destination compte (ajouter un lien dans
+// /etc/nginx/conf.d change le site) ; sauf si le chemin demandé en est un : il
+// doit alors mener dans un dossier permis.
+func listerChoisis(racine, chemin string, reseau []string) (out []choisi, err error) {
 	if surReseau(chemin, reseau) {
 		return nil, errReseau
 	}
@@ -93,28 +111,43 @@ func listerChoisis(racine, chemin string, reseau []string) (out []string, err er
 	if surReseau(reel, reseau) {
 		return nil, errReseau
 	}
-	n := 0
-	err = filepath.WalkDir(racine+reel, func(p string, e fs.DirEntry, err error) error {
-		if err != nil {
-			return nil //nolint:nilerr // effacé entre-temps, ou illisible
+	i, err := os.Lstat(racine + reel)
+	if err != nil {
+		return nil, err
+	}
+	if !i.IsDir() {
+		if i.Mode().IsRegular() {
+			out = append(out, choisi{chemin: chemin})
 		}
+		return out, nil
+	}
+	n := 0
+	err = parcourir(racine+reel, func(p string, e fs.DirEntry) error {
 		if n++; n > 20*maxFichiersChoisis {
 			return errTropGros
 		}
-		vu := chemin + strings.TrimPrefix(strings.TrimPrefix(p, racine), reel)
-		switch {
+		vrai := strings.TrimPrefix(p, racine) // les montages sont écrits avec les vrais chemins
+		x := choisi{chemin: chemin + strings.TrimPrefix(vrai, reel)}
+		switch t := e.Type(); {
 		case e.IsDir():
-			if strings.Count(strings.TrimPrefix(vu, chemin), "/") >= maxProfondeur || surReseau(vu, reseau) {
+			if surReseau(vrai, reseau) {
 				return fs.SkipDir
 			}
-		case e.Type().IsRegular() && !passager(e.Name()):
-			if len(out) >= maxFichiersChoisis {
-				return errTropGros
+			return nil
+		case passager(e.Name()) || !t.IsRegular() && t&fs.ModeSymlink == 0:
+			return nil
+		case t&fs.ModeSymlink != 0:
+			if x.lien, err = os.Readlink(p); err != nil {
+				return nil //nolint:nilerr // effacé entre-temps
 			}
-			out = append(out, vu)
 		}
+		if len(out) >= maxFichiersChoisis || len(strings.ToValidUTF8(x.chemin, "…")) > maxCheminChoisi {
+			return errTropGros
+		}
+		out = append(out, x)
 		return nil
 	})
+	slices.SortFunc(out, func(a, b choisi) int { return strings.Compare(a.chemin, b.chemin) })
 	return out, err
 }
 
@@ -123,21 +156,26 @@ func passager(nom string) bool {
 	return strings.HasSuffix(nom, "~") || strings.HasSuffix(nom, ".swp") || strings.HasPrefix(nom, ".#") || strings.HasSuffix(nom, ".swx")
 }
 
-func empreinteChoisi(racine, chemin, sel string) string {
-	f, err := ouvrirSur(racine+chemin, false, func(reel string) bool {
+func empreinteChoisi(racine string, x choisi, sel string) string {
+	h := sha256.New()
+	_, _ = io.WriteString(h, "mirador-choisi\x00"+sel+"\x00")
+	if x.lien != "" {
+		_, _ = io.WriteString(h, "lien\x00"+x.lien)
+		return hex.EncodeToString(h.Sum(nil)[:8])
+	}
+	f, err := ouvrirSur(racine+x.chemin, false, func(reel string) bool {
 		return config.ValiderCheminSurveille(strings.TrimPrefix(reel, racine)) == nil
 	})
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
-	h := sha256.New()
-	_, _ = io.WriteString(h, "mirador-choisi\x00"+sel+"\x00")
-	// Gros fichier : sa taille et sa date suffisent, sans le lire.
+	// Gros fichier : pas lu. Sa taille, ses dates et son numéro sur le disque ;
+	// la date de changement ne se remet pas avec « touch ».
 	if i, err := f.Stat(); err != nil {
 		return ""
 	} else if i.Size() > tailleMaxSensible {
-		_, _ = fmt.Fprintf(h, "%d %d", i.Size(), i.ModTime().UnixNano())
+		_, _ = fmt.Fprintf(h, "%d %d %d %d", i.Size(), i.ModTime().UnixNano(), dateChangement(i), identite(i).inode)
 	} else if _, err := io.Copy(h, io.LimitReader(f, tailleMaxSensible)); err != nil {
 		return ""
 	}

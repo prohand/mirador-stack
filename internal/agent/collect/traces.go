@@ -16,6 +16,7 @@ import (
 //	mirador_dossiers_lus : il sait suivre des dossiers
 //	mirador_dossier_suivi{genre,dossier} : choisi ou suid ; nombre de fichiers
 //	mirador_dossier_ecarte{dossier,raison} : demandé, mais pas suivi
+//	mirador_suid_ecarte{dossier,raison} : recherche SUID pas faite ici
 //	mirador_fichier_choisi{dossier,fichier,empreinte}
 //	mirador_fichier_suid{dossier,fichier}
 //	mirador_programme_suspect{motif,chemin,conteneur,compte}, mirador_programmes_refus
@@ -31,7 +32,12 @@ func (r *Racine) ajouterSurveillance(b *metrics.Batch, s *racine.Securite) {
 			continue
 		}
 		b.Add("mirador_dossier_suivi", float64(len(d.Fichiers)), metrics.L("genre", "choisi"), metrics.L("dossier", d.Chemin))
+		vus := map[racine.FichierSensible]bool{} // deux noms illisibles peuvent donner le même texte
 		for _, f := range d.Fichiers {
+			if vus[f] {
+				continue
+			}
+			vus[f] = true
 			b.Add("mirador_fichier_choisi", 1, metrics.L("dossier", d.Chemin), metrics.L("fichier", f.Chemin), metrics.L("empreinte", f.Empreinte))
 		}
 	}
@@ -50,6 +56,9 @@ func (r *Racine) ajouterSurveillance(b *metrics.Batch, s *racine.Securite) {
 				b.Add("mirador_fichier_suid", 1, metrics.L("dossier", d.Chemin), metrics.L("fichier", f))
 			}
 		}
+	}
+	for _, d := range t.Ecartes {
+		b.Add("mirador_suid_ecarte", 1, metrics.L("dossier", d.Chemin), metrics.L("raison", d.Raison))
 	}
 	b.Add("mirador_programmes_refus", float64(t.Refus))
 	noms, vus := map[string]string{}, map[racine.ProgrammeSuspect]bool{}

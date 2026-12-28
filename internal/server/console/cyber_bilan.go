@@ -327,10 +327,11 @@ func (c *Console) bilans(ctx context.Context, t time.Time) map[string]*bilanMach
 		}
 	}
 	for _, x := range c.sshdParMachine(ctx, t) {
-		genre, _, _ := strings.Cut(x.cle, "|")
-		noter(x.machine, "ssh-vide", genre != "ssh-vide", "PermitEmptyPasswords yes", accepte[x.cle])
-		noter(x.machine, "ssh-root", genre != "ssh-root", "PermitRootLogin yes", accepte[x.cle])
-		noter(x.machine, "ssh-mdp", genre == "", "PasswordAuthentication yes", accepte[x.cle])
+		oui := func(genre string) bool { return accepte[genre+"|"+x.machine] }
+		noter(x.machine, "ssh-vide", !x.vide, "PermitEmptyPasswords yes", oui("ssh-vide"))
+		noter(x.machine, "ssh-root", !x.root, "PermitRootLogin yes", oui("ssh-root"))
+		// Accepter un cas plus grave, c'est accepter les mots de passe.
+		noter(x.machine, "ssh-mdp", !x.mdp, "PasswordAuthentication yes", oui("ssh-mdp") || oui("ssh-vide") || oui("ssh-root"))
 	}
 	simple := func(id, expr, detail string, bon func(float64) bool) {
 		for m, v := range c.parEtiquetteParc(ctx, expr, t) {

@@ -78,7 +78,22 @@ func (c *Console) tracesCyber(ctx context.Context, t time.Time) (out []groupeCyb
 			refus.Lignes = append(refus.Lignes, ligneCyber{Cle: "trace-refus|" + m, Machine: m, Lien: "/settings/agents", Voir: "Agents"})
 		}
 	}
-	return append(out, refus)
+	return append(out, refus, c.suidPasCherches(ctx, t))
+}
+
+// suidPasCherches : endroits où la recherche de fichiers SUID n'a pas pu être
+// faite. Un partage réseau n'est pas dit : c'est au serveur du partage de le faire.
+func (c *Console) suidPasCherches(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Dossiers où les droits root ne sont pas cherchés",
+		Aide: "Plus de 300 000 fichiers, disque trop lent ou dossier illisible : un nouveau fichier qui donne les droits root n'y serait pas vu. Pour vérifier à la main : « find /home -xdev -perm -4000 -user root »."}
+	raisons := map[string]string{"trop": "trop de fichiers", "lent": "disque trop lent", "illisible": "pas lisible"}
+	for _, e := range c.lireCyber(ctx, "traces", `max by (instance, dossier, raison) (mirador_suid_ecarte{raison=~"trop|lent|illisible"})`, t) {
+		m, d := e.Etiquettes.Get("instance"), e.Etiquettes.Get("dossier")
+		if m != "" && d != "" {
+			g.Lignes = append(g.Lignes, ligneCyber{Cle: "suid-ecarte|" + m + "|" + d, Machine: m, Objet: d, Texte: raisons[e.Etiquettes.Get("raison")], Lien: lienMachine(m), Voir: "Voir la machine"})
+		}
+	}
+	return g
 }
 
 // TracesAcceptees : clés (cyber.Trace.Cle) marquées « C'est voulu », pour ne

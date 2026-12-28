@@ -4,8 +4,10 @@ package changements
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,6 +32,7 @@ func TestDossiers(t *testing.T) {
 		eDos   = `max by (instance, genre, dossier) (mirador_dossier_suivi)`
 		eCho   = `max by (instance, dossier, fichier, empreinte) (timestamp(mirador_fichier_choisi))`
 		eSuid  = `max by (instance, dossier, fichier) (mirador_fichier_suid)`
+		eEca   = `max by (instance, dossier, raison) (mirador_dossier_ecarte)`
 		eFic   = `max by (instance, fichier, empreinte) (timestamp(mirador_fichier_sensible))`
 		eSyst  = `max by (instance) (mirador_fichiers_systeme_lus)`
 		eMotif = `max by (instance) (mirador_cles_ssh_motif_lu)`
@@ -105,6 +108,38 @@ func TestDossiers(t *testing.T) {
 	l[eDos] = garde
 	l[eCho] = []alertes.Echantillon{cho(20, "/etc/nginx", "/etc/nginx/z", "ee"), cho(20, "/etc/nginx", "/etc/nginx/y", "ee")}
 	tour("dossier remis")
+	// Chemin choisi effacé : dit ; revenu : dit aussi, même avec un autre contenu.
+	l[eDos] = garde[:2]
+	delete(l, eCho)
+	l[eEca] = []alertes.Echantillon{ech(1, "instance", "web1", "dossier", "/etc/nginx", "raison", "absent")}
+	tour("dossier effacé", "Fichier supprimé : /etc/nginx/y", "Fichier supprimé : /etc/nginx/z")
+	tour("toujours absent")
+	delete(l, eEca)
+	l[eDos] = garde
+	l[eCho] = []alertes.Echantillon{cho(21, "/etc/nginx", "/etc/nginx/z", "ff")}
+	tour("revenu", "Fichier ajouté : /etc/nginx/z")
+	// Beaucoup d'un coup : une phrase, et le fichier SUID du même tour reste dit.
+	for i := range 60 {
+		l[eCho] = append(l[eCho], cho(22, "/etc/nginx", fmt.Sprintf("/etc/nginx/n%d", i), "aa"))
+	}
+	l[eSuid] = append(l[eSuid], suid("/usr/bin", "/usr/bin/porte"))
+	tour("site mis à jour", "60 fichiers changés dans /etc/nginx", "Nouveau fichier avec les droits root : /usr/bin/porte")
+	// Rempli jusqu'à dépasser la limite : dit une fois.
+	l[eDos] = garde[:2]
+	delete(l, eCho)
+	l[eEca] = []alertes.Echantillon{ech(1, "instance", "web1", "dossier", "/etc/nginx", "raison", "trop")}
+	tour("trop gros", "Dossier plus surveillé : /etc/nginx")
+	tour("toujours trop gros")
+	delete(l, eEca)
+	// Machine qui n'annonce pas suivre des dossiers : rien n'est gardé.
+	l[eDos] = append(slices.Clone(garde), ech(0, "instance", "pirate", "genre", "suid", "dossier", "/x1"))
+	l[eCho] = []alertes.Echantillon{cho(30, "/etc/nginx", "/etc/nginx/z", "ee")}
+	tour("machine inventée")
+	for k := range det.etat {
+		if strings.Contains(k, "pirate") {
+			t.Errorf("clé gardée : %s", k)
+		}
+	}
 	// Assistant mis à jour : il découvre les comptes et PAM.
 	fic := func(q float64, f, e string) alertes.Echantillon {
 		return ech(q, "instance", "web1", "fichier", f, "empreinte", e)

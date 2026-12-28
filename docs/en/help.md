@@ -484,6 +484,7 @@ For Linux machines with an up-to-date agent and its root helper. Read every 15 m
 - Running program whose file was deleted. Often just an update: restart the service.
 - Another account with root rights, library forced into every program (`/etc/ld.so.preload`).
 - New file that gives root rights (SUID). `/home`, `/opt`, `/srv`…: read again every 6 hours only.
+  More than 300,000 files or a slow disk: not searched, and “To handle” says so.
 - A program that lives a few seconds between two readings is not seen.
 - An intruder who is already root can lie to the agent: this helps, it is not a guarantee.
 
@@ -494,6 +495,8 @@ then start again from a clean backup and change passwords and keys.
 - Without doing anything: accounts (`/etc/passwd`, `group`, `shadow`), sudo, SSH, PAM, cron, services, session startup files.
 - Your choice on top: 20 files or folders, under `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib` or `/var/www`.
 - 200 files per folder, 400 per machine. Bigger: left out, and the page of the machine says so. A network share is not read.
+- File added, changed or deleted: one alert. More than 10 at once in a folder: a single alert, with the count.
+- A link is not followed, but you are told if one is added or now points elsewhere.
 - Only a fingerprint leaves the machine, never the content. File names are sent.
 - To refuse the choices made in the interface on a machine: `MIRADOR_FICHIERS_DISTANTS=non` in `/etc/mirador-agent/agent.conf`.
 

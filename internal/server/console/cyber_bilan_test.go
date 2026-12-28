@@ -137,6 +137,54 @@ func TestBilanMachines(t *testing.T) {
 	}
 }
 
+// SSH : « mot de passe vide » ne cache pas « root par mot de passe », ni dans
+// la note, ni dans « À traiter », même une fois accepté (relecture du 28/12).
+func TestBilanSSHDeuxPoints(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "web1")
+	db, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	m, app := b.h.maintenant(), db.Appender(t.Context())
+	for _, l := range []labels.Labels{labels.FromStrings("__name__", "mirador_controle", "instance", "web1", "id", "droits-tmp"),
+		labels.FromStrings("__name__", "mirador_sshd_info", "instance", "web1", "root", "yes", "mot_de_passe", "oui", "mot_de_passe_vide", "oui"),
+		labels.FromStrings("__name__", "mirador_suid_ecarte", "instance", "web1", "dossier", "/home", "raison", "trop")} {
+		if _, err := app.Append(0, l, m.Add(-time.Minute).UnixMilli(), 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := app.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	b.c.lecteur = alertes.NouveauLecteur(db, nil)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	etat := func() string {
+		s := ""
+		for _, r := range b.c.bilans(t.Context(), m)["web1"].L {
+			if !r.Bon && !r.Accepte {
+				s += r.C.ID + " "
+			}
+		}
+		for _, g := range b.c.lirePointsCyber(t.Context(), m).Groupes {
+			for _, l := range g.Lignes {
+				if l.Machine == "web1" {
+					s += "| " + l.Cle + " "
+				}
+			}
+		}
+		return s
+	}
+	if s := etat(); s != "ssh-vide ssh-root ssh-mdp | ssh-vide|web1 | ssh-root|web1 | suid-ecarte|web1|/home " {
+		t.Errorf("tout : %s", s)
+	}
+	b.post(c, "/cybersecurity", url.Values{"csrf": {b.csrf(c, "/cybersecurity")}, "action": {"accepter"}, "cle": {"ssh-vide|web1"}, "texte": {"x"}})
+	if s := etat(); s != "ssh-root | ssh-root|web1 | suid-ecarte|web1|/home " {
+		t.Errorf("« vide » accepté : %s", s)
+	}
+}
+
 func TestNoteBilan(t *testing.T) {
 	k := func(poids int, grave, bon, voulu bool) resultatBilan {
 		return resultatBilan{C: &controleBilan{Poids: poids, Grave: grave}, Bon: bon, Accepte: voulu}

@@ -3,6 +3,8 @@
 package changements
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,8 +48,23 @@ func (d *Detecteur) dossiers(lire func(string) []alertes.Echantillon, noter func
 	// Dossiers lus à ce tour ; plein : l'agent y compte au moins un fichier.
 	lus, plein, avaitChoisi, avaitSuid := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, e := range lire(`max by (instance, genre, dossier) (mirador_dossier_suivi)`) {
-		k := "dos|" + e.Etiquettes.Get("instance") + "|" + e.Etiquettes.Get("genre") + "|" + e.Etiquettes.Get("dossier")
-		lus[k], plein[k] = true, e.Valeur > 0
+		if m := e.Etiquettes.Get("instance"); machines[m] { // jamais oublié sinon
+			k := "dos|" + m + "|" + e.Etiquettes.Get("genre") + "|" + e.Etiquettes.Get("dossier")
+			lus[k], plein[k] = true, e.Valeur > 0
+		}
+	}
+	// Chemin choisi qui n'existe pas : suivi quand même, vide. L'effacer se voit
+	// donc, et le voir arriver aussi. Autre raison (trop gros…) : plus suivi.
+	ecartes := map[string]bool{}
+	for _, e := range lire(`max by (instance, dossier, raison) (mirador_dossier_ecarte)`) {
+		if m := e.Etiquettes.Get("instance"); machines[m] {
+			k := "dos|" + m + "|choisi|" + e.Etiquettes.Get("dossier")
+			if e.Etiquettes.Get("raison") == "absent" {
+				lus[k] = true
+			} else if !lus[k] {
+				ecartes[k] = true
+			}
+		}
 	}
 	cleDossier := func(k string) (dossier, machine, fichier string) { // de « cho|m|d|f » à « dos|m|choisi|d »
 		p := strings.SplitN(k, "|", 4)
@@ -71,8 +88,9 @@ func (d *Detecteur) dossiers(lire func(string) []alertes.Echantillon, noter func
 		}
 		noter(k, "1")
 	}
+	par := map[string][]string{} // dossier choisi → phrases
 	for k, x := range choisis {
-		dossier, machine, fichier := cleDossier(k)
+		dossier, _, fichier := cleDossier(k)
 		if !lus[dossier] || x.empreinte == "" {
 			continue
 		}
@@ -80,9 +98,9 @@ func (d *Detecteur) dossiers(lire func(string) []alertes.Echantillon, noter func
 		avant, _ := noter(k, x.empreinte)
 		switch {
 		case !dejaVu && d.etat[dossier] == "1":
-			evs = append(evs, nouveau{Changement: Changement{Machine: machine, Le: t, Type: Fichier, Detail: "Fichier ajouté : " + fichier}})
+			par[dossier] = append(par[dossier], "Fichier ajouté : "+fichier)
 		case dejaVu && avant != x.empreinte:
-			evs = append(evs, nouveau{Changement: Changement{Machine: machine, Le: t, Type: Fichier, Detail: "Fichier modifié : " + fichier}})
+			par[dossier] = append(par[dossier], "Fichier modifié : "+fichier)
 		}
 	}
 	for k := range suid {
@@ -107,21 +125,38 @@ func (d *Detecteur) dossiers(lire func(string) []alertes.Echantillon, noter func
 		case "dos":
 			if !lus[k] && !plein[k] {
 				oublier = append(oublier, k)
+				if ecartes[k] { // rempli exprès pour ne plus être vu ?
+					evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Dossier plus surveillé : " + strings.TrimPrefix(p[2], "choisi|")}})
+				}
 			}
 		case "cho", "sui":
-			dossier, machine, fichier := cleDossier(k)
+			dossier, _, fichier := cleDossier(k)
 			_, vu := choisis[k]
 			if vu || suid[k] || plein[dossier] && !lus[dossier] {
 				continue
 			}
 			oublier = append(oublier, k)
 			if p[0] == "cho" && lus[dossier] {
-				evs = append(evs, nouveau{Changement: Changement{Machine: machine, Le: t, Type: Fichier, Detail: "Fichier supprimé : " + fichier}})
+				par[dossier] = append(par[dossier], "Fichier supprimé : "+fichier)
 			}
+		}
+	}
+	for dossier, l := range par {
+		p := strings.SplitN(dossier, "|", 4) // « dos|machine|choisi|dossier »
+		if len(l) > maxFichiersDits {
+			l = []string{strconv.Itoa(len(l)) + " fichiers changés dans " + p[3]}
+		}
+		slices.Sort(l)
+		for _, x := range l {
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: x}})
 		}
 	}
 	return evs, oublier
 }
+
+// maxFichiersDits : au-delà, un site mis à jour ou un logiciel installé ne
+// donne qu'une phrase, et pas une alerte par fichier.
+const maxFichiersDits = 10
 
 // comptesEtMotsDePasse : fichiers qui changent à chaque compte créé ou mot de
 // passe changé, déjà signalés par les logs.

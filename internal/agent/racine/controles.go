@@ -368,13 +368,29 @@ func (b *bilan) protections(s *Securite, t *Traces) {
 func (b *bilan) partages() {
 	var exports, soucis []string
 	for _, f := range append([]string{"/etc/exports"}, b.dans("/etc/exports.d", nil)...) {
-		exports = append(exports, b.lignes(f, "#")...)
+		suite := false // « \ » en fin de ligne : la suivante continue
+		for _, l := range b.lignes(f, "#") {
+			l, encore := strings.CutSuffix(l, `\`)
+			if suite {
+				exports[len(exports)-1] += " " + l
+			} else {
+				exports = append(exports, l)
+			}
+			suite = encore
+		}
 	}
 	for _, l := range exports {
 		c := strings.Fields(l)
-		// « /partage *(rw) » ou « no_root_squash » : tout le réseau, ou root
-		// d'une autre machine qui reste root ici.
-		if strings.Contains(l, "no_root_squash") || slices.ContainsFunc(c[1:], func(x string) bool { return x == "*" || strings.HasPrefix(x, "*(") }) || len(c) == 1 {
+		if len(c) == 0 {
+			continue
+		}
+		// Ouvert à tous : « /partage *(rw) », « /partage (rw) » (un espace de
+		// trop suffit) ou aucune adresse. « no_root_squash » : root d'une autre
+		// machine reste root ici.
+		if strings.Contains(l, "no_root_squash") || len(c) == 1 || slices.ContainsFunc(c[1:], func(x string) bool {
+			hote, _, _ := strings.Cut(x, "(")
+			return hote == "" || hote == "*" || hote == "0.0.0.0/0" || hote == "::/0"
+		}) {
 			soucis = append(soucis, c[0])
 		}
 	}

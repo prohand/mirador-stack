@@ -38,7 +38,7 @@ func TestControlesBons(t *testing.T) {
 		"/etc/ssh/ssh_host_ed25519_key": "", "/etc/crontab": "", "/usr/bin/ls": "",
 		"/etc/apt/apt.conf.d/20auto-upgrades": "APT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\n",
 		"/usr/bin/unattended-upgrade":         "", "/etc/apt/sources.list.d/a.sources": "Types: deb\nSigned-By: /x\n",
-		"/var/log/syslog": "x", "/etc/exports": "# rien\n/srv/a 10.0.0.0/24(rw,sync)\n", "/etc/samba/smb.conf": "[global]\n server min protocol = SMB2\n",
+		"/var/log/syslog": "x", "/etc/exports": "# rien\n/srv/a 10.0.0.0/24(rw,sync)\n/srv/z \\\n  10.0.0.5(rw) \\\n  10.0.0.6(ro)\n", "/etc/samba/smb.conf": "[global]\n server min protocol = SMB2\n",
 		"/run/docker.sock": "",
 	})
 	for _, d := range []string{"/proc/1/root/tmp"} {
@@ -67,7 +67,7 @@ func TestControlesMauvais(t *testing.T) {
 		"/etc/apt/apt.conf.d/20auto-upgrades": "APT::Periodic::Unattended-Upgrade \"1\";\n",
 		"/etc/apt/apt.conf.d/99":              "APT::Periodic::Unattended-Upgrade \"0\";\n",
 		"/etc/apt/sources.list":               "deb [arch=amd64 trusted=yes] http://x ./\n# deb [trusted=yes] http://y ./\n",
-		"/etc/exports":                        "/srv/a *(rw)\n/srv/b 10.0.0.1(rw,no_root_squash)\n/srv/c 10.0.0.2(ro)\n",
+		"/etc/exports":                        "/srv/a *(rw)\n/srv/b 10.0.0.1(rw,no_root_squash)\n/srv/c 10.0.0.2(ro)\n/srv/d (rw)\n/srv/e 0.0.0.0/0(ro)\n/srv/f \\\n *(rw)\n",
 		"/etc/samba/smb.conf":                 "[global]\nserver  min protocol = nt1\n",
 		"/etc/systemd/journald.conf":          "#Storage=persistent\n", "/run/docker.sock": "",
 	})
@@ -80,7 +80,7 @@ func TestControlesMauvais(t *testing.T) {
 	attendu := []string{"noyau-memoire=kernel.randomize_va_space=0", "noyau-secrets=kernel.kptr_restrict=0, kernel.dmesg_restrict=0", "confinement=",
 		"reseau-usurpation=net.ipv4.conf.all.rp_filter=0", "comptes-sans-mdp=alice", "comptes-mdp-faible=root, bob", "droits-shadow=/etc/shadow",
 		"droits-comptes=/etc/passwd", "droits-programmes=/usr/local/bin/outil", "droits-personnels=/home/alice/.ssh", "maj-auto=",
-		"depots=/etc/apt/sources.list", "essais-ssh=", "logs-gardes=", "socket-docker=/run/docker.sock", "partage-nfs=/srv/a, /srv/b",
+		"depots=/etc/apt/sources.list", "essais-ssh=", "logs-gardes=", "socket-docker=/run/docker.sock", "partage-nfs=/srv/a, /srv/b, /srv/d, … (5)",
 		"partage-smb1=server min protocol = NT1"}
 	if !slices.Equal(m, attendu) {
 		t.Errorf("obtenu :\n%s", strings.Join(m, "\n"))

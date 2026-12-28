@@ -526,7 +526,8 @@ func (c *Console) ligneResumeSecurite(ctx context.Context, debut, fin time.Time,
 // --- Réglages du serveur SSH ------------------------------------------------------------------
 
 type sshdMachine struct {
-	machine, cle, court, gravite string // cle vide : clé seulement, rien à dire
+	machine, cle, court, gravite string // cle vide : clé seulement, rien à dire ; sinon le plus grave
+	mdp, vide, root              bool   // mots de passe acceptés ; et vides ; et pour root
 }
 
 // sshdParMachine : réglage du serveur SSH de chaque machine (SPEC § 347).
@@ -542,12 +543,14 @@ func (c *Console) sshdParMachine(ctx context.Context, t time.Time) []sshdMachine
 			continue
 		}
 		vus[m] = true
-		x := sshdMachine{machine: m}
+		x := sshdMachine{machine: m, mdp: e.Etiquettes.Get("mot_de_passe") == "oui"}
+		x.vide = x.mdp && e.Etiquettes.Get("mot_de_passe_vide") == "oui"
+		x.root = x.mdp && e.Etiquettes.Get("root") == "yes"
 		switch {
-		case e.Etiquettes.Get("mot_de_passe") != "oui":
-		case e.Etiquettes.Get("mot_de_passe_vide") == "oui":
+		case !x.mdp:
+		case x.vide:
 			x.cle, x.court, x.gravite = "ssh-vide|"+m, "mot de passe vide accepté", "erreur"
-		case e.Etiquettes.Get("root") == "yes":
+		case x.root:
 			x.cle, x.court, x.gravite = "ssh-root|"+m, "root par mot de passe", "erreur"
 		default:
 			x.cle, x.court, x.gravite = "ssh-mdp|"+m, "mot de passe accepté", "attention"

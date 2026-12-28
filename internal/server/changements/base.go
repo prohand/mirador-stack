@@ -108,7 +108,7 @@ func (d *Detecteur) corriger(ctx context.Context, maj map[string]string, oublier
 // plafond.
 func part(cle string) string {
 	famille, reste, _ := strings.Cut(cle, "|")
-	if !slices.Contains([]string{"pkg", "ct", "port", "fic", "tac", "cho", "sui"}, famille) {
+	if !slices.Contains([]string{"pkg", "ct", "port", "fic", "tac", "cho", "sui", "dos"}, famille) {
 		return ""
 	}
 	machine, _, _ := strings.Cut(reste, "|")

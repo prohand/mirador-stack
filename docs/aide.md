@@ -495,6 +495,7 @@ Pour les machines Linux avec l'agent à jour et son assistant root. Relevé tout
 - Programme en marche dont le fichier a été effacé. Souvent une simple mise à jour : redémarrer le service.
 - Autre compte avec les droits de root, bibliothèque forcée dans tous les programmes (`/etc/ld.so.preload`).
 - Nouveau fichier qui donne les droits de root (SUID). `/home`, `/opt`, `/srv`… : relus toutes les 6 heures seulement.
+  Plus de 300 000 fichiers ou disque trop lent : pas cherché, et c'est écrit dans « À traiter ».
 - Un programme qui ne vit que quelques secondes entre deux relevés n'est pas vu.
 - Un pirate déjà root peut mentir à l'agent : c'est une aide, pas une garantie.
 
@@ -505,6 +506,8 @@ puis repartir d'une sauvegarde saine et changer les mots de passe et les clés.
 - Sans rien faire : comptes (`/etc/passwd`, `group`, `shadow`), sudo, SSH, PAM, cron, services, démarrage des sessions.
 - En plus, au choix : 20 fichiers ou dossiers, sous `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib` ou `/var/www`.
 - 200 fichiers par dossier, 400 par machine. Plus gros : laissé de côté, et c'est écrit sur la fiche. Un partage réseau n'est pas lu.
+- Fichier ajouté, modifié ou supprimé : une alerte. Plus de 10 d'un coup dans un dossier : une seule alerte, avec le nombre.
+- Un lien n'est pas suivi, mais s'il est ajouté ou mène ailleurs, c'est dit.
 - Seule une empreinte quitte la machine, jamais le contenu. Le nom des fichiers, lui, est envoyé.
 - Refuser les choix de l'interface sur une machine : `MIRADOR_FICHIERS_DISTANTS=non` dans `/etc/mirador-agent/agent.conf`.
 

@@ -280,13 +280,16 @@ func (s *Serveur) ajoutsTraces(ctx context.Context, lire func(expr string) ([]al
 	if err != nil {
 		s.journal.Warn("traces de piratage : points acceptés", "erreur", err)
 	}
-	vus := map[[3]string]bool{}
+	// Les plus graves d'abord pour chaque machine (ordre de cyber.Traces) ; une
+	// machine bavarde ne prend pas la place des autres.
+	vus, par := map[[3]string]bool{}, map[string]int{}
 	for _, x := range l {
 		k := [3]string{x.Machine, x.Genre, x.Detail()}
-		if vus[k] || accepte(x.Cle()) || len(vus) >= maxSeriesCyber {
+		if vus[k] || accepte(x.Cle()) || par[x.Machine] >= maxSeriesMachine {
 			continue // même programme sous deux comptes : une seule série
 		}
 		vus[k] = true
+		par[x.Machine]++
 		ajout(cyber.MetriqueTrace, 1, "instance", x.Machine, "genre", x.Genre, "detail", x.Detail())
 	}
 }

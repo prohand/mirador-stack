@@ -42,6 +42,12 @@ type DossierLu struct {
 	Suid   []string `json:"suid,omitempty"`
 }
 
+// DossierEcarte : pourquoi un endroit n'est pas lu (trop, lent, reseau, illisible).
+type DossierEcarte struct {
+	Chemin string `json:"chemin"`
+	Raison string `json:"raison"`
+}
+
 // Traces : ce que l'assistant a vu.
 type Traces struct {
 	Programmes []ProgrammeSuspect `json:"programmes,omitempty"`
@@ -53,8 +59,13 @@ type Traces struct {
 	Suid     []DossierLu `json:"suid,omitempty"`
 	SuidLent []DossierLu `json:"suid_lent,omitempty"`
 	LentLe   time.Time   `json:"lent_le"`
-	Preload  []string    `json:"preload,omitempty"`
-	UID0     []string    `json:"uid0,omitempty"`
+	// ALire : endroits longs pas finis à temps, lus aux passages suivants ;
+	// leur ancien résultat est gardé en attendant.
+	ALire []string `json:"a_lire,omitempty"`
+	// Ecartes : endroits où la recherche n'a pas pu être faite.
+	Ecartes []DossierEcarte `json:"ecartes,omitempty"`
+	Preload []string        `json:"preload,omitempty"`
+	UID0    []string        `json:"uid0,omitempty"`
 
 	noms map[string]bool // programmes en marche, pour le bilan (pas envoyé)
 }
@@ -62,7 +73,7 @@ type Traces struct {
 const (
 	maxProgrammesSuspects = 20
 	maxSuid               = 200              // par machine
-	maxFichiersDossier    = 100000           // au-delà : dossier laissé de côté
+	maxFichiersDossier    = 300000           // au-delà : dossier laissé de côté, et c'est dit
 	periodeSuidLent       = 6 * time.Hour    //
 	ageMiniProgramme      = 5 * 60 * hertz   // un installateur dure moins longtemps
 	hertz                 = 100              // unité de /proc/<pid>/stat, fixe sous Linux
@@ -93,7 +104,7 @@ func lireTraces(racine string, avant *Traces, maintenant time.Time) *Traces {
 		if i, err := os.Lstat(racine + d); err != nil || !i.IsDir() { // /bin → /usr/bin
 			continue
 		}
-		t.Suid = ajouterDossier(t.Suid, racine, d, reseau, &reste, time.Time{})
+		t.Suid = t.ajouterDossier(t.Suid, racine, d, reseau, &reste, time.Time{})
 	}
 	// /tmp du système, pas celui du service. Illisible : pas dit « lu ».
 	for _, d := range dossiersDePassage {
@@ -101,20 +112,65 @@ func lireTraces(racine string, avant *Traces, maintenant time.Time) *Traces {
 		if _, err := os.Stat(base + "/etc"); err != nil {
 			break
 		}
-		t.Suid = ajouterDossier(t.Suid, base, d, reseau, &reste, time.Time{})
+		t.Suid = t.ajouterDossier(t.Suid, base, d, reseau, &reste, time.Time{})
 	}
-	if avant != nil && maintenant.Sub(avant.LentLe) < periodeSuidLent && !maintenant.Before(avant.LentLe) {
-		t.SuidLent, t.LentLe = avant.SuidLent, avant.LentLe
-	} else {
-		fin := time.Now().Add(delaiSuidLent)
-		for _, d := range suidLents {
-			t.SuidLent = ajouterDossier(t.SuidLent, racine, d, reseau, &reste, fin)
-		}
-		t.LentLe = maintenant.UTC()
-	}
+	t.lents(racine, avant, reseau, reste, maintenant)
 	t.Preload = bibliothequesForcees(racine)
 	t.UID0 = autresRoot(racine)
 	return t
+}
+
+// lents : endroits longs, tous relus toutes les six heures. Pas fini en
+// delaiSuidLent : la suite au passage suivant.
+func (t *Traces) lents(racine string, avant *Traces, reseau []string, reste int, maintenant time.Time) {
+	aLire := suidLents
+	t.LentLe = maintenant.UTC()
+	if avant != nil {
+		if maintenant.Sub(avant.LentLe) < periodeSuidLent && !maintenant.Before(avant.LentLe) {
+			aLire, t.LentLe = avant.ALire, avant.LentLe
+		}
+		for _, x := range avant.SuidLent {
+			if slices.Contains(suidLents, x.Chemin) {
+				t.SuidLent = append(t.SuidLent, x)
+				reste -= len(x.Suid)
+			}
+		}
+		for _, x := range avant.Ecartes {
+			if slices.Contains(suidLents, x.Chemin) && !slices.Contains(aLire, x.Chemin) {
+				t.Ecartes = append(t.Ecartes, x)
+			}
+		}
+	}
+	fin := time.Now().Add(delaiSuidLent)
+	for i, d := range aLire {
+		if !slices.Contains(suidLents, d) {
+			continue
+		}
+		if i > 0 && time.Now().After(fin) {
+			t.ALire = slices.Clone(aLire[i:])
+			break
+		}
+		// L'ancien résultat laisse sa place au nouveau.
+		var ancien []DossierLu
+		t.SuidLent = slices.DeleteFunc(t.SuidLent, func(x DossierLu) bool {
+			if x.Chemin == d {
+				ancien = append(ancien, x)
+				reste += len(x.Suid)
+			}
+			return x.Chemin == d
+		})
+		nb := len(t.Ecartes)
+		t.SuidLent = t.ajouterDossier(t.SuidLent, racine, d, reseau, &reste, fin)
+		if i > 0 && len(t.Ecartes) > nb && t.Ecartes[nb].Raison == "lent" {
+			// Les autres ont pris le temps : il sera premier la prochaine fois.
+			t.Ecartes, t.SuidLent = t.Ecartes[:nb], append(t.SuidLent, ancien...)
+			t.ALire = slices.Clone(aLire[i:])
+			break
+		}
+	}
+	slices.SortFunc(t.SuidLent, func(a, b DossierLu) int {
+		return cmp.Compare(slices.Index(suidLents, a.Chemin), slices.Index(suidLents, b.Chemin))
+	})
 }
 
 // programmes : parcourt /proc une fois.
@@ -154,7 +210,10 @@ func (t *Traces) programmes(racine string) {
 		if invite && !moiInvite {
 			continue // conteneur système : son propre agent s'en charge
 		}
-		x := ProgrammeSuspect{Motif: motif, Chemin: coupeTrace(texteMontrable(chemin)), Conteneur: id}
+		// Programme en mémoire sans nom : celui que montre « ps », sinon « ? ».
+		// Jamais vide : le serveur l'ignorerait.
+		nom := cmp.Or(texteMontrable(chemin), texteMontrable(strings.TrimSpace(lirePetit(dossier+"/comm", 64))), "?")
+		x := ProgrammeSuspect{Motif: motif, Chemin: coupeTrace(nom), Conteneur: id}
 		if id == "" {
 			if i, err := os.Stat(dossier); err == nil {
 				if uid, ok := proprietaire(i); ok {
@@ -242,33 +301,34 @@ func coupeTrace(s string) string {
 	return s
 }
 
-// ajouterDossier : fichiers SUID de root sous un dossier. Un dossier absent,
-// trop gros, sur un partage réseau ou lu à moitié n'est pas ajouté : on ne dit
-// pas « lu » ce qui ne l'est pas.
-func ajouterDossier(l []DossierLu, base, dossier string, reseau []string, reste *int, fin time.Time) []DossierLu {
+// ajouterDossier : fichiers SUID de root sous un dossier. Un dossier trop gros,
+// sur un partage réseau ou lu à moitié n'est pas ajouté : on ne dit pas « lu »
+// ce qui ne l'est pas, et la raison est gardée dans Ecartes.
+func (t *Traces) ajouterDossier(l []DossierLu, base, dossier string, reseau []string, reste *int, fin time.Time) []DossierLu {
+	depart, err := os.Lstat(base + dossier)
 	if surReseau(dossier, reseau) {
+		t.Ecartes = append(t.Ecartes, DossierEcarte{dossier, "reseau"})
 		return l
 	}
-	depart, err := os.Lstat(base + dossier)
 	if err != nil || !depart.IsDir() {
 		return l
 	}
 	x := DossierLu{Chemin: dossier}
-	n := 0
+	n, avant := 0, *reste
 	fsDepart := identite(depart).fs
-	err = filepath.WalkDir(base+dossier, func(chemin string, e fs.DirEntry, err error) error {
-		if n++; n > maxFichiersDossier || (n%1000 == 0 && !fin.IsZero() && time.Now().After(fin)) {
+	err = parcourir(base+dossier, func(chemin string, e fs.DirEntry) error {
+		if n++; n > maxFichiersDossier {
 			return errTropGros
 		}
-		if err != nil {
-			if e != nil && e.IsDir() {
-				return fs.SkipDir // disparu ou illisible
-			}
-			return nil
+		if n%1000 == 0 && !fin.IsZero() && time.Now().After(fin) {
+			return errTropLent
 		}
 		switch {
 		case e.IsDir():
 			// Autre disque ou partage monté dessous : pas suivi.
+			if surReseau(strings.TrimPrefix(chemin, base), reseau) {
+				return fs.SkipDir
+			}
 			if i, err := e.Info(); err != nil || identite(i).fs != fsDepart {
 				return fs.SkipDir
 			}
@@ -286,15 +346,29 @@ func ajouterDossier(l []DossierLu, base, dossier string, reseau []string, reste 
 		return nil
 	})
 	if err != nil {
+		*reste = avant
+		raison := "illisible"
+		switch {
+		case errors.Is(err, errTropLent):
+			raison = "lent"
+		case errors.Is(err, errTropGros):
+			raison = "trop"
+		}
+		t.Ecartes = append(t.Ecartes, DossierEcarte{dossier, raison})
 		return l
 	}
+	slices.Sort(x.Suid)
+	x.Suid = slices.Compact(x.Suid) // deux noms illisibles peuvent donner le même texte
 	return append(l, x)
 }
 
 // estARoot : remplacé dans les tests, qui ne tournent pas toujours en root.
 var estARoot = aRoot
 
-var errTropGros = errors.New("dossier trop gros")
+var (
+	errTropGros = errors.New("dossier trop gros")
+	errTropLent = errors.New("disque trop lent")
+)
 
 // bibliothequesForcees : /etc/ld.so.preload, chargé par tous les programmes.
 func bibliothequesForcees(racine string) (out []string) {

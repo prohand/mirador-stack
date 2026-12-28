@@ -487,7 +487,7 @@ func evenementsDemo(t *testing.T, ici time.Time) []byte {
 			t.Fatal(err)
 		}
 		if i == 0 {
-			recul = ici.Add(-time.Hour).Sub(le)
+			recul = ici.Add(-40 * time.Minute).Sub(le) // dans la dernière heure, même sur une machine lente
 		}
 		x["createdAt"] = le.Add(recul).UTC().Format(time.RFC3339)
 	}

@@ -464,17 +464,18 @@ func (c *Console) reglagesCyber(ctx context.Context, t time.Time) (acces []group
 		return l
 	}
 	for _, x := range c.sshdParMachine(ctx, t) {
-		l := ligneCyber{Cle: x.cle, Machine: x.machine, Lien: lienMachine(x.machine), Voir: "Voir la machine"}
-		switch genre, _, _ := strings.Cut(x.cle, "|"); genre {
-		case "ssh-vide":
-			l.Texte = "PermitEmptyPasswords yes"
-			vide.Lignes = append(vide.Lignes, l)
-		case "ssh-root":
-			l.Texte = "PermitRootLogin yes"
-			root.Lignes = append(root.Lignes, l)
-		case "ssh-mdp":
-			l.Texte = "PasswordAuthentication yes"
-			mdp.Lignes = append(mdp.Lignes, l)
+		ligne := func(genre, texte string) ligneCyber {
+			return ligneCyber{Cle: genre + "|" + x.machine, Machine: x.machine, Lien: lienMachine(x.machine), Voir: "Voir la machine", Texte: texte}
+		}
+		// Les deux points graves sont dits : accepter l'un ne cache pas l'autre.
+		if x.vide {
+			vide.Lignes = append(vide.Lignes, ligne("ssh-vide", "PermitEmptyPasswords yes"))
+		}
+		if x.root {
+			root.Lignes = append(root.Lignes, ligne("ssh-root", "PermitRootLogin yes"))
+		}
+		if x.mdp && !x.vide && !x.root {
+			mdp.Lignes = append(mdp.Lignes, ligne("ssh-mdp", "PasswordAuthentication yes"))
 		}
 	}
 	for _, e := range lire(`max by (instance) (last_over_time(mirador_cles_ssh_lues[1h])) == 0`) {

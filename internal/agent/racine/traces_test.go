@@ -5,7 +5,9 @@
 package racine
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,10 +69,11 @@ func TestTracesProgrammes(t *testing.T) {
 	programme(t, r, "15", "parti", "/usr/bin/parti (deleted)", "0::/", vieux)
 	programme(t, r, "16", "k", "/memfd:kworker (deleted)", "0::/system.slice/docker-"+id+".scope", vieux)
 	programme(t, r, "17", "runc", "/memfd:runc_cloned:/proc/self/exe (deleted)", "0::/", vieux)
+	programme(t, r, "20", "sh", "/memfd: (deleted)", "0::/", vieux) // sans nom : celui de « ps »
 	programme(t, r, "18", "lxc", "/tmp/dans-lxc", "0::/lxc/101/ns", vieux)
 	programme(t, r, "19", "tmpfiles", "/tmpfiles/x", "0::/", vieux)
 	x := lireTraces(r, nil, time.Now())
-	attendu := []ProgrammeSuspect{{"memoire", "kworker", "ab12ab12ab12", "", 1}, {"tmp", "/tmp/.x/xmr", "", "moi", 2}, {"efface", "/usr/bin/parti", "", "moi", 1}}
+	attendu := []ProgrammeSuspect{{"memoire", "kworker", "ab12ab12ab12", "", 1}, {"memoire", "sh", "", "moi", 1}, {"tmp", "/tmp/.x/xmr", "", "moi", 2}, {"efface", "/usr/bin/parti", "", "moi", 1}}
 	if !slices.Equal(x.Programmes, attendu) {
 		t.Errorf("programmes : %+v", x.Programmes)
 	}
@@ -137,7 +140,7 @@ func TestChoisis(t *testing.T) {
 	for i := range maxFichiersChoisis {
 		poser(t, r, map[string]string{"/srv/gros/f" + strconv.Itoa(i): "x"})
 	}
-	_ = os.Symlink("/etc/shadow", r+"/etc/nginx/lien") // jamais suivi
+	_ = os.Symlink("/etc/shadow", r+"/etc/nginx/lien") // jamais suivi, mais dit
 	_ = os.Symlink(r+"/proc", r+"/etc/dehors")
 	_ = os.Symlink("nginx", r+"/etc/web")
 	l := lireChoisis(r, []string{"/etc/nginx", "/etc/web", "/opt/seul.conf", "/opt/absent", "/srv/gros", "/srv/nfs", "/etc/dehors"})
@@ -149,7 +152,7 @@ func TestChoisis(t *testing.T) {
 		}
 		vus = append(vus, s)
 	}
-	attendu := []string{"/etc/nginx: /etc/nginx/a/b.conf /etc/nginx/nginx.conf", "/etc/web: /etc/web/a/b.conf /etc/web/nginx.conf",
+	attendu := []string{"/etc/nginx: /etc/nginx/a/b.conf /etc/nginx/lien /etc/nginx/nginx.conf", "/etc/web: /etc/web/a/b.conf /etc/web/lien /etc/web/nginx.conf",
 		"/opt/seul.conf: /opt/seul.conf", "/opt/absent:absent", "/srv/gros:trop", "/srv/nfs:reseau", "/etc/dehors:refuse"}
 	if !slices.Equal(vus, attendu) {
 		t.Errorf("obtenu :\n%s", strings.Join(vus, "\n"))
@@ -204,4 +207,108 @@ func BenchmarkTraces(b *testing.B) {
 			controler("", nil, t)
 		}
 	})
+}
+
+// Ce qu'un pirate pourrait tenter pour ne pas être vu (relecture du 28/12).
+func TestChoisisPieges(t *testing.T) {
+	r, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	poser(t, r, map[string]string{"/etc/machine-id": "0123", "/var/www/site/wp-content/uploads/2026/12/x.php": "x", "/etc/nginx/a": "a",
+		"/proc/self/mounts": "h:/x /var/www/site/nfs nfs4 rw 0 0\n", "/var/www/site/nfs/loin": "x", "/usr/local/bin/gros": strings.Repeat("a", tailleMaxSensible+1)})
+	poser(t, r, map[string]string{"/srv/x": ""})
+	if err := os.Symlink(r+"/var/www/site", r+"/srv/www"); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Symlink("/opt/bon", r+"/etc/nginx/lien")
+	lire := func() map[string]string {
+		out := map[string]string{}
+		for _, d := range lireChoisis(r, []string{"/srv/www", "/etc/nginx", "/usr/local/bin"}) {
+			if d.Ecarte != "" {
+				out[d.Chemin] = d.Ecarte
+			}
+			for _, f := range d.Fichiers {
+				out[f.Chemin] = f.Empreinte
+			}
+		}
+		return out
+	}
+	avant := lire()
+	// Tous les niveaux ; pas le partage réseau, même atteint par un lien.
+	if avant["/srv/www/wp-content/uploads/2026/12/x.php"] == "" || avant["/srv/www/nfs/loin"] != "" {
+		t.Errorf("sous-dossiers : %v", avant)
+	}
+	// Lien changé de destination ; gros fichier remplacé, même taille, même date.
+	_ = os.Remove(r + "/etc/nginx/lien")
+	_ = os.Symlink("/opt/mauvais", r+"/etc/nginx/lien")
+	gros := r + "/usr/local/bin/gros"
+	i, _ := os.Stat(gros)
+	if err := os.WriteFile(gros, []byte(strings.Repeat("b", tailleMaxSensible+1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Chtimes(gros, i.ModTime(), i.ModTime())
+	apres := lire()
+	if apres["/etc/nginx/lien"] == avant["/etc/nginx/lien"] || apres["/usr/local/bin/gros"] == avant["/usr/local/bin/gros"] || apres["/etc/nginx/a"] != avant["/etc/nginx/a"] {
+		t.Errorf("avant %v\naprès %v", avant, apres)
+	}
+	// Noms énormes : ce dossier seul est laissé de côté.
+	long := "/etc/nginx"
+	for range 3 {
+		long += "/" + strings.Repeat("<", 200)
+	}
+	for i := range 150 {
+		poser(t, r, map[string]string{long + "/" + strconv.Itoa(i): ""})
+	}
+	if x := lire(); x["/etc/nginx"] != "trop" || x["/srv/www/wp-content/uploads/2026/12/x.php"] == "" {
+		t.Errorf("noms énormes : %v", x["/etc/nginx"])
+	}
+}
+
+// Recherche SUID pas finie à temps : la suite au passage suivant, sans oublier
+// l'ancien résultat ; un endroit laissé de côté est dit.
+func TestSuidEnPlusieursFois(t *testing.T) {
+	enRoot(t)
+	r := t.TempDir()
+	poser(t, r, map[string]string{"/opt/a": "x", "/srv/b": "x", "/home/c": "x", "/proc/self/mounts": "h:/x /home nfs4 rw 0 0\n"})
+	for _, f := range []string{"/opt/a", "/srv/b"} {
+		if err := os.Chmod(r+f, 0o755|os.ModeSetuid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := time.Now()
+	x := lireTraces(r, nil, m)
+	if fmt.Sprint(x.SuidLent) != "[{/opt [/opt/a]} {/srv [/srv/b]}]" || fmt.Sprint(x.Ecartes) != "[{/home reseau}]" || len(x.ALire) != 0 {
+		t.Fatalf("complet : %+v", x)
+	}
+	// Reste /srv à lire : /opt et la raison de /home sont gardés.
+	x.ALire = []string{"/srv", "/pas/permis"}
+	_ = os.Remove(r + "/srv/b")
+	_ = os.Remove(r + "/opt/a")
+	y := lireTraces(r, x, m.Add(time.Hour))
+	if fmt.Sprint(y.SuidLent) != "[{/opt [/opt/a]} {/srv []}]" || fmt.Sprint(y.Ecartes) != "[{/home reseau}]" || len(y.ALire) != 0 || !y.LentLe.Equal(x.LentLe) {
+		t.Errorf("suite : %+v", y)
+	}
+}
+
+func TestParcourir(t *testing.T) {
+	r := t.TempDir()
+	for i := range lotParcours + 10 {
+		poser(t, r, map[string]string{"/d/" + strconv.Itoa(i): ""})
+	}
+	poser(t, r, map[string]string{"/non/x": ""})
+	_ = os.Symlink(r, r+"/d/boucle")
+	n := 0
+	if err := parcourir(r, func(p string, _ fs.DirEntry) error {
+		n++
+		if strings.HasSuffix(p, "/non") {
+			return fs.SkipDir
+		}
+		return nil
+	}); err != nil || n != lotParcours+10+3 {
+		t.Errorf("%d entrées, %v", n, err)
+	}
+	if err := parcourir(r, func(string, fs.DirEntry) error { return errTropGros }); !errors.Is(err, errTropGros) {
+		t.Errorf("arrêt : %v", err)
+	}
 }

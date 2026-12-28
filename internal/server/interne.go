@@ -66,6 +66,9 @@ const delaiServicesAttendus = 3 * time.Minute
 // maxSeriesCyber : séries de comptes, droits et fichiers au plus (SPEC § 345).
 const maxSeriesCyber = 200
 
+// maxSeriesMachine : pour une seule machine, et un seul type.
+const maxSeriesMachine = 40
+
 func (i *interne) boucle(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
@@ -189,11 +192,14 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 
 	// Comptes, droits et fichiers sensibles changés depuis moins de 24 h, et
 	// commandes sudo refusées dans l'heure (SPEC § 345 et 346).
-	nbCyber := 0
+	// Une place par type et par machine : cent fichiers changés sur un site ne
+	// doivent pas cacher un nouveau fichier SUID, ni ce qui arrive ailleurs.
 	for _, typ := range changements.Cyber {
-		if l, err := changements.ListerType(ctx, s.db, typ, t.Add(-24*time.Hour), maxSeriesCyber); err == nil {
+		if l, err := changements.ListerType(ctx, s.db, typ, t.Add(-24*time.Hour), 10*maxSeriesCyber); err == nil {
+			total, par := 0, map[string]int{}
 			for _, c := range l {
-				if nbCyber++; nbCyber <= maxSeriesCyber {
+				if par[c.Machine]++; par[c.Machine] <= maxSeriesMachine && total < maxSeriesCyber {
+					total++
 					ajout(cyber.MetriqueChangement, 1, "instance", c.Machine, "type", c.Type, "detail", c.Detail)
 				}
 			}
