@@ -6330,6 +6330,15 @@ form:has(> .alog-champs) { max-width: none; }
 .rapports-chiffres { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 640px) { .rapports-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rapports-histo { height: 110px; } .rapports-legende { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* Graphiques (SPEC § 482) : trois couleurs vérifiées, de jour et de nuit, pour
+   les personnes qui voient mal les couleurs. */
+:root { --mail-recu: #3E63DD; --mail-envoye: #C8640A; --mail-interne: #0E8F82; }
+:root[data-theme="sombre"] { --mail-recu: #6E8BF5; --mail-envoye: #D9822B; --mail-interne: #1FA99A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --mail-recu: #6E8BF5; --mail-envoye: #D9822B; --mail-interne: #1FA99A; } }
+.mail-graphes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; } .mail-graphes > .carte { margin: 0; min-width: 0; } .mail-graphes > .large { grid-column: 1 / -1; }
+@media (max-width: 1023px) { .mail-graphes { grid-template-columns: minmax(0, 1fr); } }
+.mail-rangs { list-style: none; margin: 0; padding: 0; } .mail-rangs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 7px 0; }
+.mail-rangs .d { overflow-wrap: anywhere; } .mail-rangs .n { font-variant-numeric: tabular-nums; } .mail-rangs .mini-barre, .mail-rangs small { grid-column: 1 / -1; min-width: 0; }
 .mail-histo { cursor: default; } .mail-histo .h-inconnu { fill: var(--pale); }
 @media print { /* couleurs de jour, même imprimé la nuit */
   :root:root:root:root .logs-histo .h-autre { fill: #AFC4F7; }
@@ -6389,6 +6398,8 @@ form:has(> .alog-champs) { max-width: none; }
 .mail-point.ok { background: var(--ok); } .mail-point.attention { background: var(--attention-trait); } .mail-point.erreur { background: var(--erreur); } .mail-point.info { background: var(--info); }
 .mail-groupe a[aria-current] .mail-point { background: currentColor; }
 .mail-export { margin: 0 0 0 10px; } .mail-export-tel { display: none; }
+.mail-quarantaine { align-items: flex-end; margin: 0 0 12px; } .mail-quarantaine > div:first-of-type { flex: 1 1 220px; } .mail-quarantaine label { margin-top: 0; } .mail-quarantaine input, .mail-quarantaine select { width: 100%; }
+.mail-ecartes { margin: 14px 0; } .mail-liste-ecartes { list-style: none; margin: 8px 0; padding: 0; } .mail-liste-ecartes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; } .mail-liste-ecartes span { overflow-wrap: anywhere; }
 .mail-recherche { flex-wrap: nowrap; margin: 0 0 12px; }
 .mail-recherche input[type="search"] { flex: 1; min-width: 0; width: 100%; }
 .mail-histo .h-autre, :root:root:root:root .mail-histo .h-autre { fill: var(--ok); }

@@ -1813,3 +1813,101 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   `docs/archives/`, mot pour mot (contrôle ligne à ligne : aucune perdue), avec la liste des titres. Reste : 145 Ko et 12 Ko.
 - « Prochaine étape » réécrite ; l'ancienne, du 10/12, est aux archives.
 - **Coût** : aucun, rien de tout cela n'est dans les programmes.
+
+## 475. Messagerie : vos serveurs vus d'Internet (accord du 28/12 : « Oui », cinq idées reprises de mailcow Logs Viewer) **[À valider]**
+
+- **Origine** des § 475 à 478 : les fonctions de mailcow Logs Viewer qui manquaient ici. Idées seulement, aucun code repris.
+- **Quels serveurs** : celui de l'adresse écrite dans Messagerie, et ceux que ses domaines annoncent (MX) s'ils sont à vous (même adresse, ou
+  adresse publique déclarée). Le relais d'un tiers n'est pas interrogé.
+- **Nom inverse** (PTR) de chaque adresse, IPv4 et IPv6 : absent, mène ailleurs, autre nom valable, ou le bon.
+- **Adresse web derrière un proxy** (Cloudflare, Pangolin) : si aucun port mail ne répond et qu'aucun domaine n'annonce ce nom, le nom inverse
+  n'est pas jugé. Sinon mirador alerterait sur l'adresse du proxy.
+- **Certificat** vraiment servi par les ports 25 (STARTTLS), 465 et 993 (587 : § 480) : date de fin, nom, autorité. Montre un Postfix ou un Dovecot pas
+  relancé après un renouvellement, ce que le site web ne montre pas.
+- **Port muet** : dit « pas de réponse depuis mirador », jamais une alerte (le 25 est souvent fermé en sortie chez les hébergeurs). Ce qui a
+  été lu avant reste affiché une semaine.
+- **Deux alertes** : *MailNomInverse* ; *MailCertificatExpire*, 14 jours avant la fin, ou au dernier quart pour un certificat de quelques jours.
+- **Menaces** : adresses internes refusées au moment de la connexion ; ni compte ni mail envoyé, seulement EHLO et au revoir ; certificat lu
+  sans être cru, puis vérifié ; textes du DNS et du certificat coupés à 300 signes et échappés ; dix serveurs au plus, 15 s par port.
+- **Coût** : une fois par jour et par serveur, trois connexions et quelques questions DNS ; moins de 1 Ko en base ; RAM : rien de gardé.
+  Page État (démonstration) : 1,0 → 1,2 ms, 32 → 34 Ko.
+- **Tests** : `TestServeursMail` (faux DNS, vrais échanges TLS et STARTTLS), `TestMailTiers`, règles et séries.
+- **Pas essayé** : un vrai serveur de messagerie.
+
+## 476. Rapports DMARC : adresses à ne plus compter (accord du 28/12) **[À valider]**
+
+- **Bouton « Ne plus compter »** sur une adresse qui échoue, pour un domaine : liste de diffusion ou transfert connus, que l'on ne peut pas
+  corriger. Pourcentage, messages par jour et conseils ne la comptent plus. Elle reste visible à part, avec « Compter à nouveau ».
+- **Par adresse IP**, pas par nom : le nom écrit dans un rapport peut être inventé par l'expéditeur.
+- **Jamais une de vos machines** : son échec est à corriger. Si une adresse écartée devient la vôtre, elle compte de nouveau.
+- **Rien n'est autorisé** : c'est écrit sur la page. Avec « quarantine » ou « reject », ses messages qui échouent sont arrêtés.
+- **Menaces** : administrateurs seulement, jeton de formulaire, audit ; adresse déjà vue dans un rapport ; 1 000 au plus.
+- **Coût** : une petite table dans la base des rapports, créée au démarrage. Page Rapports : 2,8 → 3,4 ms, 48 → 54 Ko.
+- **Tests** : `TestGarder`, `TestMailTiers`.
+
+## 477. Messagerie : ce que les règles de tri ont fait d'un message (accord du 28/12) **[À valider]**
+
+- **Sur la page d'un message** : « transféré à », « jeté », « refusé », « réponse d'absence envoyée à », « pas rangé » avec la raison.
+- **Défaut corrigé** : un message transféré ou jeté était dit « Livré dans la boîte ».
+- **Utile contre le piratage** : une règle de transfert ajoutée par un voleur se voit.
+- **D'où** : lignes de Dovecot (mailcow) déjà gardées 7 jours, lues à l'affichage. Rien de plus en base, aucune lecture de plus.
+- **Menaces** : seules les lignes « sieve » de Dovecot sont lues, au début du texte ; un nom de dossier piégé ne fait pas croire à un transfert.
+- **Coût** : page d'un message 1,7 → 1,9 ms.
+- **Tests** : `TestSuites`, `FuzzLireDovecot`, `TestMailTiers`.
+- **Pas essayé** : les journaux d'une vraie boîte avec des règles. « Transféré », « jeté » et « pas rangé » : textes retrouvés dans des journaux
+  publiés. « Refusé » et « réponse d'absence » : écrits de mémoire, à confirmer ; s'ils diffèrent, rien ne s'affiche.
+
+## 478. Quarantaine : recherche, domaine, tri par score (accord du 28/12) **[À valider]**
+
+- **Recherche** (adresse, sujet, numéro), **domaine**, **tri** : récents, score le plus haut, le plus bas.
+- **Filtre fait par le serveur** : « Tout cocher » n'emporte jamais une ligne cachée. Après une action, le même filtre revient.
+- **Menaces** : textes coupés et échappés ; actions inchangées (administrateurs, code 2FA, audit).
+- **Coût** : sur la liste déjà en mémoire, sans nouvelle lecture de mailcow. Page : 0,7 → 0,8 ms, 63 → 64 Ko.
+- **Tests** : `TestMailTiers`.
+
+## 479. Messagerie : alerte « nouveau transfert vers l'extérieur » (accord du 28/12 : « Fais tout ») **[À valider]**
+
+- **Pourquoi** : après un vol de mot de passe, un pirate ajoute souvent une règle qui lui envoie une copie des mails.
+- **Alerte** *MailTransfertNouveau* (avertissement, 24 h) : une boîte se met à transférer vers une adresse jamais vue, hors de vos domaines.
+- **Une semaine d'apprentissage** par serveur, sans alerte. Ensuite, chaque couple boîte et adresse n'alerte qu'une fois.
+- **Onglet Protection** : boîte, adresse, nombre, premier et dernier, pastille « nouveau », 90 jours.
+- **D'où** : lignes « forwarded to » de Dovecot, déjà lues (mailcow). Stalwart ne les donne pas.
+- **Limites** : vu au premier mail transféré, pas à la création de la règle ; un alias de mailcow vers l'extérieur n'est pas une règle de tri ; un
+  transfert ajouté pendant la première semaine ne prévient pas, mais il est dans le tableau.
+- **Menaces** : textes coupés, échappés ; une boîte qui crée des milliers de règles ne remplit pas la base (5 000 lignes au plus, 400 jours).
+- **Coût** : une petite table, une écriture par mail transféré, une question SQL par minute. Page Protection (démonstration) : 2,5 ms.
+- **Tests** : `TestTransferts`, `TestMailTiers`, règles et séries. **Pas essayé** : une vraie règle de transfert.
+
+## 480. Messagerie : port 587 et adresse qui envoie vraiment (accord du 28/12) **[À valider]**
+
+- **Port 587** : certificat vérifié comme les autres (STARTTLS). Même alerte *MailCertificatExpire*.
+- **Adresse d'envoi** : elle peut être différente de celle du nom du serveur (proxy, plusieurs adresses). mirador la prend dans les rapports DMARC
+  de la semaine, puis vérifie son nom inverse. Un nom valable suffit. Même alerte *MailNomInverse*.
+- **Seulement vos adresses** : un rapport peut être inventé, une adresse inconnue n'est ni interrogée ni affichée.
+- **Coût** : une connexion de plus par serveur et par jour ; une ou deux questions DNS par adresse et par jour, 20 adresses au plus.
+- **Tests** : `TestServeursMail`, `TestEnvoi`, `TestGarder`. **Pas essayé** : un vrai port 587, de vrais rapports.
+
+## 481. Messagerie : réglage automatique des logiciels (accord du 28/12) **[À valider]**
+
+- **`autoconfig.` et `autodiscover.`** de chaque domaine qui reçoit ses mails chez vous : en place, ailleurs ou absent, avec la ligne CNAME à copier.
+  `autodiscover` accepté aussi par une ligne SRV.
+- **Facultatif** : jamais d'alerte, pas dans « À faire ».
+- **DNS seulement** : les sites ne sont pas ouverts, le certificat de ces noms n'est pas vérifié ; la page le rappelle.
+- **Menaces** : réponses du DNS coupées et échappées ; une adresse interne est dite « pas vérifié ».
+- **Coût** : deux ou trois questions DNS par domaine et par jour. Page État (démonstration) : 1,1 ms, 36 Ko.
+- **Tests** : `TestReglageAuto`, `TestMailTiers`. **Pas essayé** : Outlook, Thunderbird, un téléphone.
+
+## 482. Messagerie : graphiques (demande du 28/12) **[À valider]**
+
+- **Onglet « Graphiques »**, sur 24 heures, 7 ou 30 jours (selon la durée gardée) : messages reçus, envoyés, internes ; indésirables et refusés ;
+  mots de passe refusés ; délai de livraison (médiane et 95 %) ; file d'attente ; boîtes les plus pleines ; principaux correspondants.
+- **Barres** pour ce qui se compte, courbes pour ce qui se mesure. Ajoutées à `graphes.js` : survol, zoom, plein écran, PNG et CSV comme ailleurs.
+- **Les mêmes nombres en tableau**, pour le lecteur d'écran et l'impression.
+- **Couleurs** : trois couleurs vérifiées par calcul, de jour et de nuit, pour les personnes qui voient mal les couleurs. Orange et rouge gardés
+  pour les indésirables et les refus.
+- **Axe des jours** : quand un jour avait deux repères, son nom était écrit deux fois ; l'heure est au second. Vaut pour toutes les courbes.
+- **Pas compté** : les refus faits avant l'analyse (onglet Protection). Après un changement d'heure, les barres d'avant sont décalées d'une heure.
+- **Menaces** : administrateurs seulement, page et données ; adresses des boîtes échappées dans la question aux métriques.
+- **Coût** : rien de plus en base ; calculé à l'ouverture, puis toutes les 5 minutes si la page est visible. Démonstration : 3,1 à 4,9 ms, 45 Ko.
+  Pire cas (200 000 messages, 30 jours) : 0,5 s ; 7 jours : 0,15 s. RAM : rien de gardé.
+- **Tests** : `TestGraphiques`, `TestMailTiers`. **Pas essayé** : Safari, Firefox, un an de vrais relevés.

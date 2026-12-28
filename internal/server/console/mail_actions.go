@@ -47,7 +47,11 @@ func (c *Console) agirMail(q *req, f champs) {
 	if strings.HasPrefix(action, "boite-") {
 		vers = "boites"
 	}
-	vers = d.LienVue(vers)
+	if vers == "quarantaine" { // le même filtre qu'avant
+		vers = quarantaineDe(q.r.PostForm, nil).lien(d)
+	} else {
+		vers = d.LienVue(vers)
+	}
 	texte, connue := faitsMail[action]
 	err := func() error {
 		if f.texte("serveur") != d.R.ID { // retiré entre-temps : pas sur un autre

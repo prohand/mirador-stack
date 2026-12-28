@@ -603,6 +603,13 @@ func ReglesMirador() []Regle {
 			Description: "{{ $value }} mots de passe refusés, puis une ouverture réussie depuis {{ $labels.adresse }}, jamais vue pour cette boîte. " +
 				"Demander à la personne ; sinon changer son mot de passe et vérifier ses règles de transfert. Détail : page Messagerie, onglet Protection.",
 			Note: "SPEC § 378 ; reste affichée 24 h"}),
+		m(Regle{Nom: "MailTransfertNouveau", Groupe: "securite",
+			Expr:    `max by (serveur, compte, vers) (mirador_mail_transfert) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.compte }} transfère maintenant ses mails à {{ $labels.vers }}",
+			Description: "Une règle de tri de cette boîte envoie une copie dehors, à une adresse jamais vue. Demander à la personne : c'est ce que fait un pirate " +
+				"après un vol de mot de passe. Sinon, changer son mot de passe et retirer la règle. Détail : page Messagerie, onglet Protection.",
+			Note: "SPEC § 479 ; reste affichée 24 h ; rien la première semaine"}),
 		m(Regle{Nom: "MailDNSChange", Groupe: "securite",
 			Expr:        exprMailDNSChange,
 			Gravite:     Info,
@@ -616,6 +623,20 @@ func ReglesMirador() []Regle {
 			Description: "D'après les rapports DMARC des trois derniers jours, ni SPF ni DKIM ne passent : ces mails finissent en indésirables ou sont refusés. " +
 				"Quelle machine : page Messagerie, onglet Rapports.",
 			Note: "SPEC § 381"}),
+		m(Regle{Nom: "MailNomInverse", Groupe: "messagerie",
+			Expr:    `max by (serveur, adresse) (mirador_mail_nom_inverse) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.adresse }} n'a pas de bon nom inverse ({{ $labels.serveur }})",
+			Description: "Gmail et d'autres refusent les mails d'une adresse sans nom inverse (PTR). À régler chez l'hébergeur de l'adresse, " +
+				"pas dans votre DNS : lui donner le nom {{ $labels.serveur }}. Ensuite : page Domaines, « Relire maintenant ». Détail : page Messagerie, onglet État.",
+			Note: "SPEC § 475"}),
+		m(Regle{Nom: "MailCertificatExpire", Groupe: "messagerie",
+			Expr:    `min by (serveur) (mirador_mail_certificat_bientot)`,
+			Gravite: Avertissement,
+			Resume:  "Certificat des ports mail de {{ $labels.serveur }} : {{ $value }} jours restants",
+			Description: "Une fois expiré, les logiciels de messagerie ne se connectent plus. Le renouveler, puis relancer Postfix et Dovecot : " +
+				"sans cela ils servent encore l'ancien. Ensuite : page Domaines, « Relire maintenant ». Quel port : page Messagerie, onglet État.",
+			Note: "SPEC § 475 ; 14 jours avant, moins pour un certificat de quelques jours"}),
 		// Tunnels Pangolin (SPEC § 411). Un serveur muet garde ses derniers
 		// tunnels connus : une alerte en cours ne se ferme pas toute seule.
 		m(Regle{Nom: "TunnelCoupe", Groupe: "reseau",

@@ -647,6 +647,7 @@ func (l *lot) dovecot(x ligneLog) {
 	if !ok {
 		return
 	}
+	l.transfert(x)
 	t, id := int64(x.T), nettoyer(r.msgid, 300)
 	boite := nettoyer(r.boite, 254)
 	pour := func(m *Message) (d *Destinataire) {
@@ -942,6 +943,8 @@ func purger(ctx context.Context, db *sql.DB, t time.Time, jours int) error {
 		{`DELETE FROM echecs WHERE id <= (SELECT coalesce(max(id), 0) FROM echecs) - ?`, maxEchecs},
 		{`DELETE FROM origines WHERE dernier < ?`, t.AddDate(0, 0, -JoursMax).Unix()}, // pour reconnaître une adresse
 		{`DELETE FROM origines WHERE (compte, ip, service) IN (SELECT compte, ip, service FROM origines ORDER BY dernier DESC LIMIT -1 OFFSET ?)`, maxOrigines},
+		{`DELETE FROM transferts WHERE dernier < ?`, t.AddDate(0, 0, -joursTransfert).Unix()},
+		{`DELETE FROM transferts WHERE (compte, vers) IN (SELECT compte, vers FROM transferts ORDER BY dernier DESC LIMIT -1 OFFSET ?)`, maxTransferts},
 		{`DELETE FROM suspects WHERE t < ?`, t.AddDate(0, 0, -JoursMax).Unix()},
 		{`DELETE FROM blocages WHERE t < ?`, t.AddDate(0, 0, -JoursMax).Unix()},
 		{`DELETE FROM blocages WHERE id <= (SELECT coalesce(max(id), 0) FROM blocages) - ?`, maxBlocages},
@@ -967,6 +970,6 @@ func oublierSujets(ctx context.Context, db *sql.DB) error {
 // vider : serveur retiré ou changé.
 func vider(ctx context.Context, db *sql.DB) error {
 	_, err := db.ExecContext(ctx, `DELETE FROM messages; DELETE FROM destinataires; DELETE FROM lignes; DELETE FROM refus; DELETE FROM lecture;
-		DELETE FROM echecs; DELETE FROM origines; DELETE FROM suspects; DELETE FROM blocages; DELETE FROM appareils; DELETE FROM freins; DELETE FROM evenements; DELETE FROM analyses`)
+		DELETE FROM echecs; DELETE FROM origines; DELETE FROM suspects; DELETE FROM transferts; DELETE FROM blocages; DELETE FROM appareils; DELETE FROM freins; DELETE FROM evenements; DELETE FROM analyses`)
 	return err
 }

@@ -223,13 +223,34 @@ section de cette page.
   Boîte réglée : « À faire » donne, pour chaque domaine, la ligne DNS qui manque, avec votre adresse. Boîte sur un autre
   domaine : il faut aussi une ligne d'accord chez lui (`DOMAINE._report._dmarc.…`), sinon rien n'arrive. Premier rapport :
   un à deux jours après.
+- **« Ne plus compter »** (Rapports) : pour une liste de diffusion ou un transfert connus, que vous ne pouvez pas
+  corriger. L'adresse reste visible à part. Elle n'est pas autorisée pour autant : avec « quarantine » ou « reject »,
+  ses messages qui échouent sont mis de côté ou refusés.
+- **Vu d'Internet** (onglet État) : nom inverse de vos adresses, et certificat servi par les ports 25, 465, 587 et 993. Lu une
+  fois par jour. Tout de suite : page Domaines, « Relire maintenant ».
+- **Nom inverse (PTR)** : se règle chez l'hébergeur de l'adresse, pas dans votre DNS. Sans lui, Gmail et d'autres refusent
+  vos mails. En IPv6 aussi.
+- **Certificat déjà renouvelé, mais l'ancien est encore servi** : relancer Postfix et Dovecot.
+- **« Pas de réponse » sur le port 25** : souvent fermé en sortie chez l'hébergeur de mirador. Pas une panne, pas d'alerte.
+- **Règles de tri** : sur la page d'un message, « transféré à », « jeté », « refusé », « réponse d'absence ». Lu dans les
+  journaux de Dovecot, gardés 7 jours. Un transfert que la personne ne connaît pas : boîte peut-être piratée.
+- **Graphiques** : messages, indésirables et refusés, mots de passe refusés, délai de livraison, file d'attente, boîtes les
+  plus pleines, principaux correspondants. Sur 24 heures, 7 ou 30 jours. Les refus faits avant l'analyse antispam n'y sont pas.
+- **Transferts vers l'extérieur** (Protection, mailcow) : chaque règle de tri qui envoie les mails d'une boîte dehors.
+  Première semaine : mirador apprend, sans alerte. Ensuite, il prévient à chaque adresse jamais vue. Une redirection faite par un
+  alias de mailcow n'est pas une règle de tri : elle n'apparaît pas ici.
+- **Adresses qui envoient vos mails** (État) : celles à vous que les rapports DMARC ont vues. Leur nom inverse est vérifié aussi.
+  Il faut des rapports DMARC.
+- **Réglage automatique des logiciels** (État) : `autoconfig` et `autodiscover` de chaque domaine, avec la ligne DNS à
+  copier. Facultatif. Le certificat du serveur doit aussi contenir ces noms.
+- **Quarantaine** : recherche, domaine et tri par score. « Tout cocher » ne prend que les lignes affichées.
 - **Réglages de cette boîte** : fréquence (15 min à 24 h), messages par lecture, lecture au démarrage, et quoi faire
   après : rien, marquer comme lus, ou effacer. Effacer est définitif (code 2FA) et ne touche que les messages dont
   tous les rapports sont dans mirador.
 - **« Interne »** : d'une de vos boîtes à une autre.
 - **Exporter (CSV)** : les messages avec les filtres choisis, 10 000 au plus.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
-  par DMARC, serveur muet.
+  par DMARC, nouveau transfert vers l'extérieur, nom inverse absent, certificat bientôt expiré, serveur muet.
 
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)

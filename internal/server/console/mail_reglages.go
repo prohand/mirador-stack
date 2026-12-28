@@ -123,7 +123,7 @@ func (c *Console) postMail(q *req) {
 		c.secretMail(q, f)
 	case "agir":
 		c.agirMail(q, f)
-	case "rapports", "sans_rapports", "lire_rapports":
+	case "rapports", "sans_rapports", "lire_rapports", "ecarter_rapport", "recompter_rapport":
 		c.postRapports(q, f)
 	default:
 		c.retour(q, ici, errors.New("action inconnue"), "")

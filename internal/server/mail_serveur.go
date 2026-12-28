@@ -57,6 +57,36 @@ func (s *Serveur) clesMail(context.Context) map[string]dnspublic.Cle {
 	return out
 }
 
+// nomsServeursMail : noms des serveurs réglés dans Messagerie (SPEC § 475).
+func (s *Serveur) nomsServeursMail(ctx context.Context) (out []string) {
+	if s.mail.Eteint() {
+		return nil
+	}
+	l, err := messagerie.LireReglages(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("serveurs de messagerie", "erreur", err)
+	}
+	for _, r := range l {
+		if n := r.Hote(); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// adressesEnvoi : celles des rapports DMARC de la semaine qui sont à vous. Un
+// rapport peut être faux : une adresse inconnue n'est jamais interrogée.
+func (s *Serveur) adressesEnvoi(ctx context.Context) []string {
+	if s.rapports == nil || s.console == nil || s.mail.Eteint() {
+		return nil
+	}
+	l, err := s.rapports.Expediteurs(ctx, time.Now().Add(-7*24*time.Hour), s.console.AdressesAVous(ctx))
+	if err != nil {
+		s.journal.Warn("rapports DMARC", "erreur", err)
+	}
+	return l
+}
+
 // domainesPrincipaux : domaines écrits sur la page Domaines et ceux des
 // serveurs de messagerie, sans sous-domaine.
 func (s *Serveur) domainesPrincipaux(ctx context.Context) (out []string, err error) {
@@ -97,6 +127,23 @@ func (i *interne) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom st
 	for a, x := range r.Adresses {
 		if n := len(x.Listes); n > 0 {
 			ajout(dnspublic.Metrique, float64(n), "adresse", a)
+		}
+	}
+	for nom, x := range r.Serveurs {
+		for a, p := range x.Adresses {
+			if p.Etat == dnspublic.Erreur || p.Etat == dnspublic.Attention {
+				ajout(dnspublic.MetriqueInverse, 1, "serveur", nom, "adresse", a)
+			}
+		}
+		for port, c := range x.Ports {
+			if c.Bientot(t) {
+				ajout(dnspublic.MetriqueCertificat, float64(c.Jours(t)), "serveur", nom, "port", port)
+			}
+		}
+	}
+	for a, p := range r.Envoi {
+		if p.Etat == dnspublic.Erreur || p.Etat == dnspublic.Attention {
+			ajout(dnspublic.MetriqueInverse, 1, "serveur", r.Principal(), "adresse", a)
 		}
 	}
 	siennes := func(string) bool { return false }
@@ -154,7 +201,8 @@ func (s *Serveur) ajoutsServeurMail(ctx context.Context, t time.Time, m *message
 	envois, err := m.Envois(ctx, t.Add(-time.Hour), maxComptesMail)
 	pics, err2 := m.Pics(ctx, t)
 	vols, err3 := m.Suspects(ctx, t.Add(-gardeFait))
-	if err := errors.Join(err, err2, err3); err != nil {
+	transferts, err4 := m.Transferts(ctx, t.Add(-gardeFait), true)
+	if err := errors.Join(err, err2, err3, err4); err != nil {
 		s.journal.Warn("messagerie : alertes", "erreur", err)
 	}
 	for _, x := range envois {
@@ -165,6 +213,9 @@ func (s *Serveur) ajoutsServeurMail(ctx context.Context, t time.Time, m *message
 	}
 	for _, x := range vols[:min(len(vols), maxComptesMail)] {
 		ajout("mirador_mail_suspect", float64(x.Essais), "compte", x.Compte, "adresse", x.IP, "serveur", nom)
+	}
+	for _, x := range transferts[:min(len(transferts), maxComptesMail)] {
+		ajout("mirador_mail_transfert", 1, "compte", x.Compte, "vers", x.Vers, "serveur", nom)
 	}
 }
 

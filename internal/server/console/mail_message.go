@@ -248,7 +248,7 @@ func memeMaison(a, b string) bool {
 
 // etapesMail : de l'arrivée à la livraison. L'heure vient de la ligne de
 // journal quand elle est encore gardée, sinon du message.
-func etapesMail(lg i18n.Langue, m *messagerie.Message, lignes []messagerie.Ligne, classement etatMail) (l []etapeMail) {
+func etapesMail(lg i18n.Langue, m *messagerie.Message, lignes []messagerie.Ligne, classement etatMail, suites map[string][]messagerie.Suite) (l []etapeMail) {
 	ligne := func(motif string) (int64, string) {
 		for _, x := range lignes {
 			if strings.Contains(x.Texte, motif) {
@@ -306,6 +306,8 @@ func etapesMail(lg i18n.Langue, m *messagerie.Message, lignes []messagerie.Ligne
 		switch {
 		case d.Statut == "sent" && d.Dossier != "":
 			x.Titre, x.Texte = i18n.Tf(lg, "Livré à %s", d.Adresse), i18n.Tf(lg, "dossier « %s »", d.Dossier)
+		case d.Statut == "sent" && ailleurs(messagerie.SuitesDe(suites, d.Adresse)):
+			x.Titre, x.Texte = i18n.Tf(lg, "Accepté pour %s", d.Adresse), d.Relais
 		case d.Statut == "sent":
 			x.Titre, x.Texte = i18n.Tf(lg, "Livré à %s", d.Adresse), d.Relais
 		case d.Statut == "deferred":
@@ -314,6 +316,9 @@ func etapesMail(lg i18n.Langue, m *messagerie.Message, lignes []messagerie.Ligne
 			x.Titre, x.Texte = i18n.Tf(lg, "Pas livré à %s", d.Adresse), d.Reponse
 		}
 		l = append(l, x)
+		for _, s := range suitesMail(lg, messagerie.SuitesDe(suites, d.Adresse)) {
+			l = append(l, etapeMail{T: d.T, Classe: s.Classe, Titre: i18n.Tf(lg, "Règle de tri : %s", s.Texte), Texte: d.Adresse})
+		}
 	}
 	return l
 }
@@ -346,7 +351,7 @@ func (c *Console) detailDe(q *req, d *donneesMail, m *messagerie.Message, lignes
 	}
 	x.AvecDetail = a != nil
 	x.Classement = classementMail(m, a)
-	x.Etapes = etapesMail(q.l, m, lignes, x.Classement)
+	x.Etapes = etapesMail(q.l, m, lignes, x.Classement, messagerie.Suites(lignes))
 	if a == nil { // effacée : il reste les règles les plus lourdes
 		a = &messagerie.Analyse{}
 		for _, s := range m.Symboles {

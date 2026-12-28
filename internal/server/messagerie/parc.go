@@ -13,6 +13,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -45,6 +47,19 @@ type Reglage struct {
 	Secret    string `json:"secret,omitempty"`     // signature des envois de Stalwart ; chiffré
 	Jours     int    `json:"jours"`
 	SansSujet bool   `json:"sans_sujet,omitempty"`
+}
+
+// Hote : nom du serveur, tiré de son adresse web ; vide si c'est une adresse IP.
+func (r Reglage) Hote() string {
+	u, err := url.Parse(r.Adresse)
+	if err != nil {
+		return ""
+	}
+	n := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if _, err := netip.ParseAddr(n); err == nil || !strings.Contains(n, ".") {
+		return ""
+	}
+	return n
 }
 
 // CleEteint : fonction éteinte (Réglages › Fonctions, SPEC § 416.5). Les

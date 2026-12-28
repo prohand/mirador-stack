@@ -4,6 +4,7 @@ package messagerie
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -145,6 +146,83 @@ var (
 	reDovecot = regexp.MustCompile(`^lmtp\(([^)]+)\).*?: msgid=<?([^>\s]+)>?: (.*)$`)
 	reDossier = regexp.MustCompile(`(?:stored mail into mailbox '(.+)'|saved mail to (.+?))$`)
 )
+
+// Suite : ce qu'une règle de tri (Sieve) a fait d'un message (SPEC § 477).
+// Tiré du journal à l'affichage, rien de plus n'est gardé.
+type Suite struct {
+	Quoi   string // transfere, jete, refuse, absence, pasrange
+	Detail string
+}
+
+// Ce que les règles de tri peuvent faire, à part ranger.
+const (
+	Transfere = "transfere"
+	Jete      = "jete"
+	Renvoye   = "refuse"
+	Absence   = "absence" // réponse automatique
+	PasRange  = "pasrange"
+)
+
+var suitesDovecot = []struct {
+	quoi string
+	re   *regexp.Regexp
+}{
+	{Transfere, regexp.MustCompile(`(?i)(?:^|action: )forwarded to <?([^<>\s]+)`)},
+	{Renvoye, regexp.MustCompile(`(?i)(?:^|action: )(?:rejected|refused) message`)},
+	{Absence, regexp.MustCompile(`(?i)(?:^|action: )sent vacation response to <?([^<>\s]+)`)},
+	{PasRange, regexp.MustCompile(`(?i)(?:^|action: )failed to store (?:mail )?into mailbox (.+)$`)},
+	{Jete, regexp.MustCompile(`(?i)(?:^|action: )marked message to be discarded`)},
+}
+
+// reLivraison : une livraison, « lmtp(boîte)<processus><session> ».
+var reLivraison = regexp.MustCompile(`^lmtp\([^)]*\)(?:<[^>]*>)*`)
+
+// Suites, par boîte (en minuscules), dans l'ordre du journal. « Jeté » ne vaut
+// que si la même livraison n'a rangé le message nulle part.
+func Suites(lignes []Ligne) map[string][]Suite {
+	type jete struct{ boite, livraison string }
+	out, ranges := map[string][]Suite{}, map[string]bool{}
+	var jetes []jete
+	for _, l := range lignes {
+		x := reDovecot.FindStringSubmatch(l.Texte)
+		if x == nil {
+			continue
+		}
+		boite, livraison := strings.ToLower(x[1]), reLivraison.FindString(l.Texte)
+		if reDossier.MatchString(x[3]) {
+			ranges[livraison] = true
+			continue
+		}
+		for _, r := range suitesDovecot {
+			y := r.re.FindStringSubmatch(x[3])
+			if y == nil {
+				continue
+			}
+			s := Suite{Quoi: r.quoi, Detail: strings.Join(y[1:], "")}
+			if r.quoi == Jete {
+				jetes = append(jetes, jete{boite, livraison})
+			} else if !slices.Contains(out[boite], s) {
+				out[boite] = append(out[boite], s)
+			}
+			break
+		}
+	}
+	for _, j := range jetes {
+		if s := (Suite{Quoi: Jete}); !ranges[j.livraison] && !slices.Contains(out[j.boite], s) {
+			out[j.boite] = append(out[j.boite], s)
+		}
+	}
+	return out
+}
+
+// SuitesDe : celles d'une adresse. « alice+achats@ » arrive chez « alice@ ».
+func SuitesDe(m map[string][]Suite, adresse string) []Suite {
+	a := strings.ToLower(adresse)
+	if l := m[a]; l != nil {
+		return l
+	}
+	return m[sansMot(a)]
+}
 
 // lireDovecot : « lmtp(boîte)<…>: sieve: msgid=<…>: fileinto action: stored
 // mail into mailbox 'INBOX' ». Dossier vide : autre chose (transféré, jeté).

@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ const (
 	// En tout : une boîte ouverte à tous ne remplit pas le disque.
 	maxRapports = 20_000
 	maxDisque   = 200 << 20
+	maxEcartes  = 1000
 )
 
 const schema = `
@@ -34,6 +36,7 @@ CREATE TABLE IF NOT EXISTS liaisons(
 	rapport INTEGER NOT NULL REFERENCES rapports(id) ON DELETE CASCADE, genre TEXT NOT NULL, mx TEXT NOT NULL,
 	reussies INTEGER NOT NULL, ratees INTEGER NOT NULL, echecs TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS liaisons_rapport ON liaisons(rapport);
+CREATE TABLE IF NOT EXISTS ecartes(domaine TEXT NOT NULL, ip TEXT NOT NULL, par TEXT NOT NULL, le INTEGER NOT NULL, PRIMARY KEY(domaine, ip)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS lecture(cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
 `
 
@@ -166,6 +169,8 @@ type Bilan struct {
 	EchecsTLS              []EchecTLS
 	PremierRapport         int64
 	VousRatez              bool // une de vos adresses a des messages recalés
+	// Ecartes : adresses que l'administrateur ne compte plus (SPEC § 476).
+	Ecartes []Provenance
 }
 
 // Taux de messages qui passent, en %.
@@ -192,6 +197,7 @@ type Provenance struct {
 	Refuses            int // mis de côté ou refusés par le destinataire
 	Signe              string
 	Dernier            int64
+	Ecartee            bool // pas comptée
 }
 
 // Etat : passe, en partie, ou pas du tout.
@@ -244,10 +250,14 @@ func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int, vous f
 	err = s.lignes(ctx, func(scan func(...any) error) error {
 		var d string
 		var p Provenance
-		if err := scan(&d, &p.IP, &p.N, &p.Bons, &p.DKIM, &p.SPF, &p.Refuses, &p.Signe, &p.Dernier); err != nil {
+		if err := scan(&d, &p.IP, &p.N, &p.Bons, &p.DKIM, &p.SPF, &p.Refuses, &p.Signe, &p.Dernier, &p.Ecartee); err != nil {
 			return err
 		}
 		b := un(d)
+		if p.Ecartee && !vous(p.IP) { // vos machines comptent toujours : à corriger
+			b.Ecartes = append(b.Ecartes, p)
+			return nil
+		}
 		b.N, b.Bons, b.NbSources = b.N+p.N, b.Bons+p.Bons, b.NbSources+1
 		if p.Bons < p.N {
 			b.NbEchecs++
@@ -258,7 +268,8 @@ func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int, vous f
 		}
 		return nil
 	}, `SELECT r.domaine, x.ip, sum(x.n) AS n, sum(CASE WHEN x.dkim OR x.spf THEN x.n ELSE 0 END), sum(CASE WHEN x.dkim THEN x.n ELSE 0 END), sum(CASE WHEN x.spf THEN x.n ELSE 0 END),
-		sum(CASE WHEN x.sort IN ('quarantine', 'reject') THEN x.n ELSE 0 END), max(x.signe), max(r.fin)
+		sum(CASE WHEN x.sort IN ('quarantine', 'reject') THEN x.n ELSE 0 END), max(x.signe), max(r.fin),
+		EXISTS (SELECT 1 FROM ecartes e WHERE e.domaine = r.domaine AND e.ip = x.ip)
 		FROM rapports r JOIN sources x ON x.rapport = r.id WHERE r.fin >= ? AND r.genre = 'dmarc' GROUP BY r.domaine, x.ip ORDER BY n DESC, x.ip`, debut.Unix())
 	if err != nil {
 		return nil, err
@@ -303,10 +314,15 @@ func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int, vous f
 }
 
 // ParJour : messages des rapports DMARC par jour (numéro du jour en temps
-// universel, comme les rapports) : ceux qui passent, ceux qui échouent.
-func (s *Suivi) ParJour(ctx context.Context, debut time.Time) (map[int64][2]int, error) {
+// universel, comme les rapports) : ceux qui passent, ceux qui échouent. Sans
+// les adresses écartées ; vous : vos adresses, toujours comptées.
+func (s *Suivi) ParJour(ctx context.Context, debut time.Time, vous []string) (map[int64][2]int, error) {
+	siennes, err := json.Marshal(append([]string{}, vous...))
+	if err != nil {
+		return nil, err
+	}
 	out := map[int64][2]int{}
-	err := s.lignes(ctx, func(scan func(...any) error) error {
+	err = s.lignes(ctx, func(scan func(...any) error) error {
 		var j int64
 		var x [2]int
 		if err := scan(&j, &x[0], &x[1]); err != nil {
@@ -315,8 +331,36 @@ func (s *Suivi) ParJour(ctx context.Context, debut time.Time) (map[int64][2]int,
 		out[j] = x
 		return nil
 	}, `SELECT r.debut / 86400, sum(CASE WHEN x.dkim OR x.spf THEN x.n ELSE 0 END), sum(CASE WHEN x.dkim OR x.spf THEN 0 ELSE x.n END)
-		FROM rapports r JOIN sources x ON x.rapport = r.id WHERE r.fin >= ? AND r.genre = 'dmarc' GROUP BY 1`, debut.Unix())
+		FROM rapports r JOIN sources x ON x.rapport = r.id WHERE r.fin >= ? AND r.genre = 'dmarc'
+		AND (x.ip IN (SELECT value FROM json_each(?)) OR NOT EXISTS (SELECT 1 FROM ecartes e WHERE e.domaine = r.domaine AND e.ip = x.ip)) GROUP BY 1`, debut.Unix(), string(siennes))
 	return out, err
+}
+
+// Ecarter : cette adresse ne compte plus dans les nombres du domaine, ou y
+// revient. Ses messages restent gardés et montrés à part.
+func (s *Suivi) Ecarter(ctx context.Context, domaine, ip, par string, oui bool, t time.Time) error {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return errors.New("adresse inconnue")
+	}
+	ip = a.String()
+	if !oui {
+		_, err := s.DB.ExecContext(ctx, `DELETE FROM ecartes WHERE domaine = ? AND ip = ?`, domaine, ip)
+		return err
+	}
+	var vue bool
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM rapports r JOIN sources x ON x.rapport = r.id WHERE r.domaine = ? AND x.ip = ?), (SELECT count(*) FROM ecartes)`, domaine, ip).Scan(&vue, &n); err != nil {
+		return err
+	}
+	switch {
+	case !vue:
+		return errors.New("adresse inconnue")
+	case n >= maxEcartes:
+		return errors.New("trop d'adresses déjà écartées")
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO ecartes(domaine, ip, par, le) VALUES (?, ?, ?, ?)`, domaine, ip, par, t.Unix())
+	return err
 }
 
 // Vide : aucun rapport gardé.
@@ -348,6 +392,28 @@ func (s *Suivi) RatesDeVosServeurs(ctx context.Context, t time.Time, adresses []
 	}, `SELECT r.domaine, sum(x.n) FROM rapports r JOIN sources x ON x.rapport = r.id
 		WHERE r.fin >= ? AND r.genre = 'dmarc' AND NOT x.dkim AND NOT x.spf AND x.ip IN (SELECT value FROM json_each(?)) GROUP BY r.domaine`, t.Add(-72*time.Hour).Unix(), string(b))
 	return out, err
+}
+
+// Expediteurs : lesquelles de ces adresses ont envoyé des mails de vos
+// domaines, d'après les rapports.
+func (s *Suivi) Expediteurs(ctx context.Context, debut time.Time, adresses []string) (l []string, err error) {
+	if len(adresses) == 0 {
+		return nil, nil
+	}
+	b, err := json.Marshal(adresses)
+	if err != nil {
+		return nil, err
+	}
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var a string
+		if err := scan(&a); err != nil {
+			return err
+		}
+		l = append(l, a)
+		return nil
+	}, `SELECT x.ip FROM rapports r JOIN sources x ON x.rapport = r.id
+		WHERE r.fin >= ? AND r.genre = 'dmarc' AND x.ip IN (SELECT value FROM json_each(?)) GROUP BY x.ip ORDER BY sum(x.n) DESC, x.ip LIMIT 20`, debut.Unix(), string(b))
+	return l, err
 }
 
 func (s *Suivi) lignes(ctx context.Context, f func(scan func(...any) error) error, question string, args ...any) error {
