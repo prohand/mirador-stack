@@ -17,6 +17,7 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/changements"
+	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
@@ -99,6 +100,8 @@ type adresseCyber struct {
 	// Mots de passe de messagerie refusés, connexions ratées à mirador,
 	// requêtes d'attaque sur un site (SPEC § 487).
 	Mail, Mirador, Web int
+	CS                 int  // alertes de CrowdSec (SPEC § 504)
+	BanCS              bool // bannie par CrowdSec en ce moment
 	Bloquee            bool
 	Blocable           bool     // bouton « Bloquer »
 	Boite              string   // ouverte avec succès depuis ce réseau (SPEC § 485)
@@ -125,17 +128,17 @@ type donneesCyber struct {
 	Cles       vueCles
 	Adresses   []adresseCyber
 	// Colonnes montrées seulement s'il y a quelque chose dedans.
-	ColMail, ColMirador, ColWeb bool
-	Connexions                  []connexionCyber
-	Refus                       []compteLieu
-	NbRefus                     int
-	ListeActive                 bool // liste de blocage activée
-	Chrono                      donneesChrono
-	Internet                    vueInternet
-	Mails                       vueMails // listes noires du mail
-	Personnes                   vuePersonnes
-	Rapport                     vueRapport
-	Incomplet                   bool // une lecture a échoué : la page le dit
+	ColMail, ColMirador, ColWeb, ColCS bool
+	Connexions                         []connexionCyber
+	Refus                              []compteLieu
+	NbRefus                            int
+	ListeActive                        bool // liste de blocage activée
+	Chrono                             donneesChrono
+	Internet                           vueInternet
+	Mails                              vueMails // listes noires du mail
+	Personnes                          vuePersonnes
+	Rapport                            vueRapport
+	Incomplet                          bool // une lecture a échoué : la page le dit
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -565,6 +568,15 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 			return nil
 		}))
 	}
+	if c.crowdsecActif() { // SPEC § 504
+		l, err := c.opt.Crowdsec.Classer(ctx, crowdsec.Filtre{Debut: debut.Unix()}, "valeur", lues)
+		c.lectureRatee(ctx, "cybersécurité : CrowdSec", err)
+		for _, x := range l {
+			if a, err := netip.ParseAddr(x.Nom); err == nil && !flotte.AdresseLocale(a) {
+				prendre(x.Nom).CS = x.N
+			}
+		}
+	}
 	c.ecrireEchecs(ctx, t)
 	compter("connexions ratées à mirador", `SELECT ip, sum(n) FROM console_echecs WHERE jour >= ? GROUP BY ip ORDER BY 2 DESC, 1 LIMIT ?`,
 		func(a *adresseCyber, n int) { a.Mirador = n })
@@ -572,9 +584,9 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 		func(a *adresseCyber, n int) { a.Web = n })
 	// Un mot de passe essayé ou une attaque web pèsent plus qu'un paquet
 	// bloqué : le pare-feu les a laissés passer.
-	poids := func(a adresseCyber) int { return a.N + 20*(a.SSH+a.Mail+a.Mirador) + 5*a.Web }
+	poids := func(a adresseCyber) int { return a.N + 20*(a.SSH+a.Mail+a.Mirador+a.CS) + 5*a.Web }
 	for _, a := range par {
-		if a.N+a.SSH+a.Web == 0 && (a.Mail+a.Mirador < fautesFrappe || adresseLocale(a.IP)) {
+		if a.N+a.SSH+a.Web+a.CS == 0 && (a.Mail+a.Mirador < fautesFrappe || adresseLocale(a.IP)) {
 			continue
 		}
 		d.Adresses = append(d.Adresses, *a)
@@ -594,7 +606,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	var ips []string
 	for _, x := range d.Adresses {
 		ips = append(ips, x.IP)
-		d.ColMail, d.ColMirador, d.ColWeb = d.ColMail || x.Mail > 0, d.ColMirador || x.Mirador > 0, d.ColWeb || x.Web > 0
+		d.ColMail, d.ColMirador, d.ColWeb, d.ColCS = d.ColMail || x.Mail > 0, d.ColMirador || x.Mirador > 0, d.ColWeb || x.Web > 0, d.ColCS || x.CS > 0
 	}
 	noms := c.reseauxDe(ips)
 	boites, err := c.reseauxUtilisateurs(ctx, ips)
@@ -603,6 +615,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 		x := &d.Adresses[i]
 		x.Reseau, x.Listes = noms[x.IP], c.malveillante(x.IP)
 		x.Bloquee = r.Actif && l.bloque(x.IP)
+		x.BanCS = c.crowdsecActif() && c.opt.Crowdsec.Active(x.IP, t) != nil
 		if garde != nil && !x.Bloquee {
 			_, err := verifierAjout(q, garde, x.IP)
 			x.Blocable, x.Boite = err == nil, boites[x.IP]
@@ -741,6 +754,7 @@ type vueAdresse struct {
 	Rien     bool
 	Listes   []string // listes publiques qui la connaissent
 	Chrono   string
+	CS       *adresseCS // CrowdSec (SPEC § 504) ; nil : pas réglé
 }
 
 // compteLieu : un nombre par pare-feu ou par machine.
@@ -863,7 +877,9 @@ func (c *Console) pageAdresse(q *req) {
 			v.Machine = m.Nom
 		}
 	}
-	v.Rien = len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus)+len(v.Attaques)+v.B.Mail == 0
+	v.CS, err = c.crowdsecAdresse(q, ip)
+	noter("CrowdSec", err)
+	v.Rien = (v.CS == nil || v.CS.Total == 0 && v.CS.Ban == nil) && len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus)+len(v.Attaques)+v.B.Mail == 0
 	c.rendre(q, "adresse", "Adresse IP", "cyber", d)
 }
 

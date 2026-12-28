@@ -32,6 +32,7 @@ import (
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/config"
 	"mirador-stack/internal/server/console"
+	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/dnspublic"
@@ -109,6 +110,7 @@ type Serveur struct {
 	domaines     *domaines.Suivi      // SPEC § 393 et 470
 	mail         *messagerie.Parc     // SPEC § 375 et 379
 	pangolin     *pangolin.Suivi      // SPEC § 411
+	crowdsec     *crowdsec.Suivi      // SPEC § 504
 	rapports     *rapportsmail.Suivi  // SPEC § 381
 	dbFlux       [2]*sql.DB           // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
 	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
@@ -292,6 +294,16 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	if err := s.pangolin.Synchroniser(ctx); err != nil {
 		journal.Warn("pangolin : serveurs", "erreur", err)
 	}
+	// CrowdSec (SPEC § 504) : base à part, hors sauvegardes.
+	dbCrowdsec, err := base.Ouvrir(s.chemin("crowdsec.db"))
+	if err != nil {
+		return echec(fmt.Errorf("base de CrowdSec (crowdsec.db) : %w", err))
+	}
+	ouverts = append(ouverts, dbCrowdsec.Close)
+	s.crowdsec = &crowdsec.Suivi{DB: dbCrowdsec, Reglages: s.db, Cle: cle, Journal: journal.With("composant", "crowdsec")}
+	if err := s.crowdsec.Ouvrir(ctx); err != nil {
+		return echec(fmt.Errorf("crowdsec : %w", err))
+	}
 	s.mail = s.ouvrirMessagerie(cle, journal)
 	ouverts = append(ouverts, s.mail.Fermer)
 	if err := s.mail.Synchroniser(ctx); err != nil {
@@ -384,7 +396,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Journal: journal.With("composant", "cve")}
 	s.images = &imagesdocker.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "images-docker"))},
 		Client: cve.ClientHTTP(), Journal: journal.With("composant", "images-docker")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Crowdsec: s.crowdsec, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
@@ -431,7 +443,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			(&paquets.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets"))},
 				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,
 			suiviCVE.Boucle,
-			func(ctx context.Context) { s.malveillants.Boucle(ctx, s.console.MalveillantsActif) }, s.ports.Boucle, s.dns.Boucle, s.mail.Boucle, s.pangolin.Boucle, s.rapports.Boucle,
+			func(ctx context.Context) { s.malveillants.Boucle(ctx, s.console.MalveillantsActif) }, s.ports.Boucle, s.dns.Boucle, s.mail.Boucle, s.pangolin.Boucle, s.crowdsec.Boucle, s.rapports.Boucle,
 			// Bande passante : adresses trop longues reçues avant leur refus,
 			// effacées une fois. En tâche de fond : le démarrage n'attend pas,
 			// quel que soit leur nombre (mirador-maj-serveur remet l'ancienne

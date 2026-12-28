@@ -202,6 +202,17 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			}
 			dehors.Lignes = append(dehors.Lignes, lt)
 		}
+		if s := c.opt.Crowdsec; s != nil {
+			lc := ligneFonction{Cle: "crowdsec", Titre: "CrowdSec", Regler: cheminCrowdsec + "?vue=reglages", Champ: "crowdsec", Page: true, Coche: s.Regle(), Vide: !s.Configure(),
+				Aide: "alertes et bannissements de votre CrowdSec ; bannir et débannir d'ici", Dehors: "lit l'API de votre CrowdSec chaque minute ; n'y change rien sans code 2FA"}
+			if s.Regle() {
+				lc.Ouvrir = cheminCrowdsec
+				if s.Etat().Erreur != "" {
+					lc.Etat = pastilleEtat{"erreur", "erreur"}
+				}
+			}
+			dehors.Lignes = append(dehors.Lignes, lc)
+		}
 	}
 	return []groupeFonctions{pages, dehors}
 }
@@ -366,6 +377,9 @@ func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error)
 	}
 	if c.opt.Pangolin != nil && change("tunnels") {
 		l = append(l, c.changerTunnels(q, f.coche("tunnels"))...)
+	}
+	if c.opt.Crowdsec != nil && change("crowdsec") {
+		l = append(l, c.changerCrowdsec(q, f.coche("crowdsec"))...)
 	}
 	return l, nil
 }

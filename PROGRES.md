@@ -270,12 +270,24 @@
 - **Pas essayé** : un vrai disque en veille, un vrai Docker très lent, un vrai Proxmox avec deux stockages.
 - **À mettre à jour** : le serveur ; les agents des machines avec Docker (image refaite, Docker lent).
 
+## CrowdSec dans mirador (SPEC § 504) **[À valider]**
+
+- Page CrowdSec : alertes, bannissements, listes blanches, bannir et débannir. Remplace CrowdSec Web UI. Trois alertes, et des liens avec les pages
+  Adresse IP, Attaques, Chronologie et Flux bloqués.
+- **Mesures** (9 000 alertes en 7 jours, 1 800 bannissements) : lecture d'une minute 30 ms (0,05 % d'un cœur), première lecture 1,7 s ;
+  vrai CrowdSec, 3 223 bannissements : 69 ms par minute, 3,3 s la première fois. Mémoire gardée : environ 1 Mio. Disque : 38 Mio (4 Kio par alerte).
+  Pages : vue d'ensemble 13 ms (59 sur 30 et 90 jours), bannissements 4, alertes 13, adresse 3.
+- **Vérifié** : 390, 768, 1024 et 1400 px, huit apparences jour et nuit (contraste 4,5:1 au moins), impression, contraste élevé.
+- **À faire par l'utilisateur** : créer le compte (`cscli machines add`), régler la page, comparer quelques jours, puis retirer CrowdSec Web UI
+  (`docs/aide.md`, « CrowdSec »).
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 503.
+- **À valider** : SPEC § 491 à 504.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

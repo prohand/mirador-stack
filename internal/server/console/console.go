@@ -36,6 +36,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/entrants"
@@ -115,6 +116,7 @@ type Options struct {
 	Messagerie *messagerie.Parc
 	Rapports   *rapportsmail.Suivi
 	Pangolin   *pangolin.Suivi // tunnels (SPEC § 411) ; peut être nil
+	Crowdsec   *crowdsec.Suivi // SPEC § 504 ; peut être nil
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
@@ -187,6 +189,7 @@ type Console struct {
 	// Stalwart lus en même temps (SPEC § 379).
 	muMail     sync.Mutex
 	muPangolin sync.Mutex // réglage des serveurs Pangolin (SPEC § 411)
+	muCrowdsec sync.Mutex // réglage de CrowdSec (SPEC § 504)
 	placesMail placesMail
 	// hooksOuvertures : alertes ouvertes par webhook (SPEC § 303).
 	hooksOuvertures *ingestion.Limiteur

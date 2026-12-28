@@ -193,6 +193,12 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 			}
 		}
 	}
+	// Alertes de CrowdSec (SPEC § 504) : du bruit, sauf pour une adresse.
+	if veut("connexions") && (d.Tout || d.IP != "") {
+		l, err := c.chronoCrowdsec(q, &d, debut)
+		noter("CrowdSec", err)
+		ls = append(ls, l...)
+	}
 	if veut("alertes") {
 		al, err := c.alertesChrono(ctx, q.l, debut, d.Machine, d.IP)
 		noter("alertes", err)

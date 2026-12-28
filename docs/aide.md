@@ -284,6 +284,39 @@ section de cette page.
 - **mirador est lui-même derrière ce Pangolin ?** Si le serveur entier tombe, mirador prévient toujours (il sort sans
   passer par lui), mais sa page n'est plus joignable de l'extérieur.
 
+<a id="crowdsec"></a>
+## CrowdSec
+
+- **Page** : menu › Réseau › CrowdSec (administrateurs), dès qu'il est réglé. Pour commencer : Réglages › Fonctions, ou Intégrations.
+  Remplace CrowdSec Web UI : vue d'ensemble, bannissements, alertes avec leur détail, listes blanches, exports CSV.
+- **Compte**, sur le serveur CrowdSec, avec un long mot de passe à vous :
+
+```bash
+cscli machines add mirador --password 'VOTRE-MOT-DE-PASSE' -f /dev/null
+```
+
+- CrowdSec dans un conteneur : même commande après `docker exec crowdsec`. Garder `-f /dev/null` : sans lui, la commande
+  écrase les identifiants du CrowdSec local. Une clé de bouncer ne suffit pas, elle ne lit pas les alertes.
+- **Adresse** : celle de l'API locale (port 8080 d'habitude). Même machine en Docker : mettre les deux conteneurs sur un même
+  réseau Docker, écrire `http://crowdsec:8080` et cocher « Réseau privé ». Autre machine : par le réseau local ou un VPN, avec la
+  même case, ou en https. Ne pas ouvrir cette API sur Internet.
+- **Bannir** : une adresse, un /24 ou un /64, de 4 heures à un an, avec le code 2FA. Aussi depuis la page d'une adresse IP.
+  Refusé pour vos machines, votre adresse, les adresses « jamais bloquées » et les listes blanches de CrowdSec.
+- **Débannir** : une ou plusieurs adresses cochées. Si elle recommence, CrowdSec la bannit de nouveau : pour l'éviter, l'ajouter
+  à une liste blanche.
+- **Listes blanches** : à lire seulement. Pour en changer, sur le serveur CrowdSec : `cscli allowlists add NOM ADRESSE`.
+- **Pas montré** : les listes communautaires. Elles bloquent, mais ce sont des dizaines de milliers d'adresses.
+- **Ailleurs dans mirador** : page d'une adresse IP, Cybersécurité (Attaques, Chronologie), Flux bloqués, Santé de mirador.
+- **Alertes** : *CrowdsecIllisible* (15 min sans réponse), *CrowdsecSansAlerte* (plus rien depuis un jour, alors qu'il y en a
+  d'habitude dix), *CrowdsecPic* (plus de 30 alertes en une heure et cinq fois la moyenne).
+- **Gardé** : 90 jours (détail : 30 jours) dans `crowdsec.db`, pas dans les sauvegardes : mirador relit ce que CrowdSec a encore.
+- **Retirer CrowdSec Web UI** : quand la page de mirador vous convient, arrêter son conteneur, puis supprimer son compte.
+  Son nom est dans `cscli machines list` :
+
+```bash
+cscli machines delete NOM-DU-COMPTE
+```
+
 ## Domaines
 
 - **Page** : menu › Réseau › Domaines. « À faire » en haut, du plus grave au moins grave, avec la ligne à écrire dans le DNS

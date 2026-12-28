@@ -2229,3 +2229,31 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : voir `PROGRES.md`. Agent : une lecture en attente au plus à la fois.
 - **Tests** : un par défaut, en échec sans la correction : `TestDockerPlace`, `TestDockerPlaceLente`, `TestTailleVMChangee`, `TestDisqueEnVeille`, `TestHorsSite`,
   `TestEcheancesEtRapport`, `TestEcheancesPerso`, `TestRepriseIncomplete`, `TestDependancePlusieurs`, `TestPagePlaceDocker`, `TestIpamAncresEtMachines`.
+
+## 504. CrowdSec dans mirador, à la place de CrowdSec Web UI (accord du 28/12) **[À valider]**
+
+- **Page** : `/crowdsec`, menu Réseau (administrateurs), dès qu'il est réglé. Vue d'ensemble (24 h à 90 jours : courbe, adresses, scénarios, pays,
+  machines, hébergeurs), bannissements, alertes avec filtres et détail, listes blanches, réglages. Exports CSV.
+- **Bannir, débannir** : une adresse, un /24 ou un /64, de 4 h à un an ; débannir jusqu'à 100 adresses cochées. Aussi depuis la page d'une adresse IP.
+- **Croisements** : page d'une adresse, Attaques (colonne et pastille « bannie par CrowdSec »), Chronologie, Flux bloqués, Santé, Intégrations,
+  recherche. Interrupteur dans Réglages › Fonctions.
+- **Alertes** : `CrowdsecIllisible`, `CrowdsecSansAlerte` (répond, mais ne détecte plus rien depuis un jour), `CrowdsecPic`.
+- **Choix** : mirador parle à l'API locale de CrowdSec avec un compte « machine » (une clé de bouncer ne lit pas les alertes). Lecture chaque minute,
+  bannissements en cours toutes les 5 min, listes blanches chaque heure. Les pages lisent la copie locale `crowdsec.db`, jamais CrowdSec.
+  Gardé 90 jours (détail 30), 100 000 alertes au plus. Hors sauvegardes : relu depuis CrowdSec.
+- **Provenance** : CrowdSec Web UI (AGPL-3.0) a servi d'inspiration pour la liste des fonctions ; aucun code copié.
+- **Écarté** : plusieurs CrowdSec, MQTT, robots Telegram et Discord (les notifications de mirador suffisent), page Metrics, effacer des alertes,
+  plages plus larges que /24 et /64, mesure « captcha ». Listes communautaires pas montrées (des dizaines de milliers d'adresses). Listes blanches
+  à lire seulement : l'API ne permet pas de les changer, la page donne la commande.
+- **Menaces** :
+  - se couper l'accès : mêmes refus que la liste de blocage (machines, adresse de l'administrateur, « jamais bloquées », réseau d'un utilisateur),
+    plus les listes blanches de CrowdSec, qu'il ne regarde pas lui-même pour un ajout à la main ;
+  - compte volé : administrateurs, code 2FA et audit pour bannir, débannir et régler ;
+  - vol du mot de passe : gardé chiffré, jamais montré, jamais envoyé à une nouvelle adresse sans le ressaisir ; http seulement vers un réseau privé ;
+  - détourner le serveur : adresse interne refusée sans la case « Réseau privé », boucle locale et adresses de lien local toujours refusées, aucune redirection suivie ;
+  - textes écrits par l'attaquant (chemins, noms d'utilisateur) : échappés, raccourcis, cellules CSV protégées ;
+  - réponse énorme : lue au fil de l'eau, 128 Mio et 2 000 bannissements par alerte au plus.
+- **Coût** : voir `PROGRES.md`. Agents : rien ne change.
+- **Tests** : `TestPageCrowdsec`, `TestLectureCrowdsec`, `TestBannirCrowdsec`, `TestPannesCrowdsec`, `TestReponseCoupee`, `TestAdresseCrowdsec`,
+  `TestAdressesPermises`, `TestSilenceEtPic`, `TestPurgeCrowdsec` ; `TestCrowdsecReel` contre un vrai CrowdSec compilé ici.
+- **Pas essayé** : le CrowdSec de l'utilisateur, une version ancienne, un proxy avec connexion devant l'API, l'effet du bannissement sur un vrai bouncer.

@@ -28,6 +28,7 @@ var auditReserve = []struct {
 }{
 	{"mail_", masquerMail},                     // boîtes, adresses IP, comptes de messagerie
 	{"pangolin_", masquerObjet},                // adresse et organisation d'un serveur Pangolin
+	{"crowdsec_", masquerObjet},                // adresses bannies, adresse et compte de l'API
 	{"rapports_", masquerObjet},                // boîte qui reçoit les rapports DMARC
 	{"cyber_", masquerCible},                   // clé d'un constat : « sudo|machine|compte », « net|adresse|port »
 	{"cle_ssh_nom", masquerObjet},              // clé SSH et nom donné (personne, appareil)
