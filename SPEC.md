@@ -24942,7 +24942,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : aucune lecture de plus (déjà dans la réponse de `mailbox/all`). **Menaces** : aucune donnée secrète, rien d'écrit en base.
 - **Tests** : `TestAccesBoite`, `TestPageMail`. **À mettre à jour** : le serveur seulement.
 
-## 467. Affichage parfait au téléphone, à la tablette et au grand écran (demande du 27/12) **[À valider]**
+## 467. Affichage parfait au téléphone, à la tablette et au grand écran (demande du 27/12) **[Validé le 28/12]**
 
 - **Demande** : « Je veux que tout soit parfait au niveau affichage sur mobile et sur grand écran ».
 - **Méthode** : un navigateur ouvre 435 pages de la démonstration à 360, 390, 768, 1024, 1400, 1920, 2560 et 3840 px, plus un téléphone couché
@@ -24966,7 +24966,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   **Menaces** : aucune ; `coupeURL` échappe chaque caractère et n'ajoute que `<wbr>`.
 - **Tests** : `TestAffichage467`, `TestCoupeURL`, `TestPageMail`. **À mettre à jour** : le serveur seulement.
 
-## 468. Chasse aux bugs (demande du 27/12) **[À valider]**
+## 468. Chasse aux bugs (demande du 27/12) **[Validé le 28/12]**
 
 - **Demande** : « Passe aux bugs, je veux que ça soit parfait ».
 - **Méthode** : relecture du serveur, de l'agent, du collecteur et de l'interface ; 6 400 adresses de la démonstration ouvertes en français et en
@@ -25007,7 +25007,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox ; la mise à jour du serveur avec un vrai Docker (Docker simulé).
   **À mettre à jour** : le serveur, les agents, le collecteur, et `mirador-maj-serveur` sur le VPS.
 
-## 469. Moins d'appels à mirador, moins de CPU et de mémoire (demande du 27/12) **[À valider]**
+## 469. Moins d'appels à mirador, moins de CPU et de mémoire (demande du 27/12) **[Validé le 28/12]**
 
 - **Demande** : « Regarde si tu peux optimiser la mémoire / le CPU et les appels à mirador sur serveur / agent / collecteur ».
 - **Méthode** : profils du serveur sous charge (50 agents et un navigateur, 3 min), puis compte des requêtes que chaque programme fait en une
@@ -25044,7 +25044,7 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   `TestRegarde` ; bancs `BenchmarkAppels`, `BenchmarkGroupe`. **Pas essayé** : derrière un vrai proxy d'entreprise, vrai UniFi, vrai Leazone.
   **À mettre à jour** : le serveur d'abord, puis les agents et le collecteur (dans l'autre ordre tout marche, sans le gain sur les logs).
 
-## 470. Page Domaines : à faire, registre, sites, fiche, notes (demande du 28/12) **[À valider]**
+## 470. Page Domaines : à faire, registre, sites, fiche, notes (demande du 28/12) **[Validé le 28/12]**
 
 - **Demande** : « Est-ce que l'on peut ajouter des choses et améliorer la page domaine ? », sept points proposés, « Fais tout ».
 - **1. Registre** : bureau d'enregistrement, verrou de transfert, date de création. Alerte critique *DomaineRegistre* (« Domaine peut-être

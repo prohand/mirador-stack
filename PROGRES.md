@@ -5208,13 +5208,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - IMAP, POP3, SMTP, Sieve (barré : fermé) et TLS exigé, sous chaque adresse.
 - **Mesures** : aucune lecture de plus. **À mettre à jour** : le serveur.
 
-## Affichage téléphone, tablette, grand écran (SPEC § 467) **[À valider]**
+## Affichage téléphone, tablette, grand écran (SPEC § 467) **[Validé le 28/12]**
 
 - 435 pages mesurées de 360 à 3840 px : plus aucune ne déborde. Bas du menu, tableaux de tablette, colonnes du grand écran, impression de nuit.
 - **Mesures** : style + 2,7 ko compressés ; serveur inchangé. **Pas essayé** : vrai iPhone, vraie tablette, Safari et Firefox.
 - **À mettre à jour** : le serveur.
 
-## Chasse aux bugs (SPEC § 468) **[À valider]**
+## Chasse aux bugs (SPEC § 468) **[Validé le 28/12]**
 
 - 31 défauts trouvés et corrigés : mise à jour du serveur, import de la configuration, alertes (coupure de courant, messagerie muette), tunnels, consommation, IPAM, heure (chrony), clés SSH,
   bases en fichier et sous Docker, secrets dans les logs, courbes, Ctrl+K, Trafic web, fiche d'un mail.
@@ -5222,7 +5222,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, vrai Docker pour la mise à jour, Safari et Firefox. **À mettre à jour** : le
   serveur, les agents, le collecteur, `mirador-maj-serveur` sur le VPS.
 
-## Moins d'appels à mirador (SPEC § 469) **[À valider]**
+## Moins d'appels à mirador (SPEC § 469) **[Validé le 28/12]**
 
 - Logs toutes les 10 s (2 s pour une erreur ou une page « en direct »), journal et Docker ensemble ; relevés du collecteur groupés ; une seule
   connexion par agent ; connexions UniFi et Leazone gardées.
@@ -5231,7 +5231,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   Serveur sous charge : 210 Mo au plus (216 avant), 7,6 % d'un cœur (7,3 avant : pareil, ce test n'envoie pas de petits lots).
 - **Pas essayé** : vrai proxy d'entreprise, vrai UniFi, vrai Leazone. **À mettre à jour** : le serveur, puis les agents et le collecteur.
 
-## Page Domaines : à faire, registre, sites, fiche, notes (SPEC § 470) **[À valider]**
+## Page Domaines : à faire, registre, sites, fiche, notes (SPEC § 470) **[Validé le 28/12]**
 
 - « À faire » avec la ligne DNS à copier ; bureau d'enregistrement et verrou de transfert ; adresse des sites et alias perdus ; une fiche par
   domaine ; « Relire maintenant » ; notes (prix, renouvellement, qui s'en occupe). Deux alertes de plus : *DomaineRegistre*, *DomaineAdresse*.
