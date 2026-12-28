@@ -334,9 +334,12 @@ section de cette page.
   reste ouvert, la commande pour fermer, et un point grave jusqu'à ce que ce soit fait. mirador ne ferme rien lui-même.
   Machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ». Boîte mail : relue chaque heure ; fermée
   si elle est désactivée, sans connexion permise (mailcow) ou supprimée.
+- **Départ prévu** : mettre son dernier jour à côté de « Noter son départ ». Un point et un message sept jours avant, puis un
+  message le lendemain avec ce qui reste ouvert. Rien n'est signalé à fermer avant.
 - **Rapport du mois** : points réglés, apparus, ouverts depuis plus de 30 jours, chiffres du mois. Bouton « Imprimer »
   (ou PDF). Un mois fini ne change plus ; gardé deux ans. En petit : le mois
-  d'avant (mois en cours : les mêmes jours).
+  d'avant (mois en cours : les mêmes jours). Un message part le 1er, avec les chiffres et le lien : Réglages ›
+  Notifications, sous « Résumé de la semaine » (coché).
 - **Mots de passe dans les logs** : quel programme en écrit, et de quel genre. mirador ne connaît jamais le secret :
   l'agent le masque et compte. Le point part deux jours après la dernière ligne.
 - **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.
@@ -357,6 +360,7 @@ section de cette page.
   par jour.
 - **Comptes oubliés** : comptes administrateurs sans connexion depuis 90 jours. Pour en bloquer un :
   `sudo usermod -L -e 1 COMPTE` ; pour revenir : `sudo usermod -U -e "" COMPTE`.
+  Aussi : les comptes de mirador, et les boîtes mail ouvertes (mailcow seulement, Stalwart ne donne pas la date).
 - **Listes noires** : vos adresses publiques sont cherchées une fois par jour dans six listes du
   mail. Une liste « qui ne répond pas » : le DNS du serveur est public ou partagé, il en faut un local.
 - **Faux mails (SPF, DKIM, DMARC)** : page [Domaines](#domaines).

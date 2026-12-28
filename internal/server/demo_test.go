@@ -870,8 +870,8 @@ func TestDemoInterface(t *testing.T) {
 	ajout("vm-docker", "mirador_cles_ssh_ailleurs", "motif", "commande")
 	_, _ = s.db.Exec(`INSERT INTO ssh_habitudes(machine, compte, jour, heures) VALUES ('vps-web', 'lea', ?1, 1), ('pve1', 'root', ?1, 1)`, now.AddDate(0, 0, -3).Year()*10000+int(now.AddDate(0, 0, -3).Month())*100+now.AddDate(0, 0, -3).Day())
 	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.personnes', ?, ?, 'admin')`,
-		fmt.Sprintf(`[{"id":"0a1b2c3d4e5f","nom":"Léa Martin","comptes":["lea"],"cles":["%s"],"mirador":"lecteur","boites":["lea@example.org"],"depart":%d},{"id":"1a1b2c3d4e5f","nom":"Bob Durand","comptes":["bob"]},{"id":"2a1b2c3d4e5f","nom":"Prestataire web","comptes":["prestataire"],"depart":%d}]`,
-			emp("k3Jd"), now.AddDate(0, 0, -2).Unix(), now.AddDate(0, 0, -40).Unix()), now.Unix())
+		fmt.Sprintf(`[{"id":"0a1b2c3d4e5f","nom":"Léa Martin","comptes":["lea"],"cles":["%s"],"mirador":"lecteur","boites":["lea@example.org"],"depart":%d},{"id":"1a1b2c3d4e5f","nom":"Bob Durand","comptes":["bob"],"boites":["bob@example.org"],"prevu":"%s"},{"id":"2a1b2c3d4e5f","nom":"Prestataire web","comptes":["prestataire"],"depart":%d}]`,
+			emp("k3Jd"), now.AddDate(0, 0, -2).Unix(), now.AddDate(0, 0, 5).Format(time.DateOnly), now.AddDate(0, 0, -40).Unix()), now.Unix())
 	// Rapport du mois fini (SPEC § 405).
 	avant := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.points_depuis', ?, 0, 'mirador')`, now.AddDate(0, -3, 0).Unix())
@@ -1209,6 +1209,7 @@ func TestDemoInterface(t *testing.T) {
 	_ = modeles.Definir(ctx, s.db, modeles.PorteeMachine(idPve), "physique", modeles.EtatActif, map[string]float64{"temp_max": 70}, nil, "demo", now)
 	_ = modeles.DefinirServices(ctx, s.db, "linux", []string{"cron.service", "ssh.service"}, "demo", now)
 	_ = auth.CreerUtilisateur(ctx, s.db, "admin", auth.RoleAdmin, "une longue phrase de passe", "demo", "", now)
+	_ = auth.CreerUtilisateur(ctx, s.db, "stage", auth.RoleLecture, "une longue phrase de passe", "demo", "", now.AddDate(0, 0, -150))
 	secret, _ := auth.NouveauSecretTOTP()
 	ch, _ := secrets.Chiffrer(s.cle, "console.totp", secret)
 	_ = auth.DefinirTOTP(ctx, s.db, "admin", ch, 0, "demo", "", now)

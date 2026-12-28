@@ -2001,3 +2001,25 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   19,6 ms (avant : 20,1), Personnes 1,6, Rapport 3,3, Chronologie 2,8, À traiter 4,5. RAM : rien de gardé. Disque : quelques octets par jour.
 - **Tests** : `TestAttaquesToutesSources`, `TestPersonneBoite`, `TestPointReporte`, `TestRapportCompare`, `TestChronoMessagerie`.
   **Pas essayé** : un vrai mailcow, un vrai Stalwart, un vrai départ.
+
+## 488. Cybersécurité : attaques web d'une adresse, oubliés, départ prévu, message du mois (accord du 28/12) **[À valider]**
+
+- **Page d'une adresse** (défaut corrigé) : elle disait « Rien d'autre » pour une adresse montrée dans Attaques pour ses attaques web. Une
+  section « Attaques web, 7 jours » : machine, genre, chemin, nombre ; « le site a répondu » en premier. Quinze lignes au plus, le total est entier.
+- **Boîtes mail pas ouvertes depuis trois mois** (information) : mailcow seulement, Stalwart ne donne pas la dernière connexion. Jamais ouverte :
+  dit seulement si mailcow donne sa date de création, sinon elle est peut-être neuve. Boîte désactivée ou « connexion interdite » : rien. Cent au plus.
+- **Comptes de mirador pas utilisés depuis trois mois** (information) : code, passkey, code de secours, connexion unique et appareils restés
+  connectés comptent. Avant, seule la connexion par code notait sa date : corrigé, la page Utilisateurs est donc juste aussi.
+- **Départ prévu** : son dernier jour, à deux ans près, à côté de « Noter son départ ». Point « attention » dès sept jours avant ; message ce
+  jour-là, puis un le lendemain avec le nombre d'accès ouverts. Le lendemain à minuit (fuseau de l'interface), elle est « partie » : ses accès ouverts
+  deviennent des points graves. mirador ne ferme rien lui-même. Le point n'entre pas dans les « réglés ».
+- **Message du mois** : le 1er, les chiffres du mois fini, ceux d'avant entre parenthèses et le lien. Coché par défaut (Réglages ›
+  Notifications). Rien si le mois n'a pas de rapport.
+- **Envoi** : canaux de l'info, sans son, à partir de l'heure du résumé de la semaine. Noté avant l'envoi : jamais deux fois. Serveur éteint
+  plus de trois jours : pas envoyé, la page le dit.
+- **Menaces** : le chemin d'une attaque est choisi par un inconnu, il est coupé et échappé ; il n'entre pas dans les messages. Le message d'un départ
+  contient le nom de la personne et passe par les canaux choisis. Prévoir un départ : administrateurs, journal d'audit.
+- **Coût** : une lecture de plus par page d'adresse, par l'index ; deux petites lectures toutes les 10 minutes. Démonstration : À traiter 4,6 ms
+  (avant : 4,5), Personnes 1,2, page d'une adresse 5,7 (avant : 6,1). RAM : rien de gardé. Disque : une date par personne. Agents : rien ne change.
+- **Tests** : `TestAdresseAttaquesWeb`, `TestBoitesOubliees`, `TestMiradorOublies`, `TestDepartPrevu`, `TestMessageRapport`.
+  **Pas essayé** : un vrai mailcow, un vrai envoi de message, un vrai changement de mois.

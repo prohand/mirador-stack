@@ -329,7 +329,7 @@ func (c *Console) postNotifications(q *req) {
 		switch action {
 		case "resume":
 			j, _ := strconv.Atoi(f.texte("jour"))
-			r := ReglageResume{Actif: f.coche("actif"), Jour: j, Heure: f.texte("heure")}
+			r := ReglageResume{Actif: f.coche("actif"), Jour: j, Heure: f.texte("heure"), SansMois: c.lireResume(ctx).SansMois}
 			if err := c.ecrireResume(ctx, r, q.qui(), q.ip.String(), q.t); err != nil {
 				return "", err
 			}
@@ -439,7 +439,7 @@ func (c *Console) postNotifications(q *req) {
 			}
 			if f.present("resume_heure") {
 				j, _ := strconv.Atoi(f.texte("resume_jour"))
-				resume = &ReglageResume{Actif: f.coche("resume_actif"), Jour: j, Heure: f.texte("resume_heure")}
+				resume = &ReglageResume{Actif: f.coche("resume_actif"), Jour: j, Heure: f.texte("resume_heure"), SansMois: !f.coche("resume_mois")}
 				if err := resume.valider(); err != nil {
 					errs = append(errs, err)
 				}

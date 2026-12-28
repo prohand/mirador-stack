@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/net/publicsuffix"
 
+	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/flotte"
 )
@@ -63,6 +64,74 @@ func (c *Console) comptesOubliesCyber(ctx context.Context, t time.Time) groupeCy
 			continue
 		}
 		g.Lignes = append(g.Lignes, l)
+	}
+	return g
+}
+
+// miradorOubliesCyber : comptes de l'interface que personne n'ouvre (SPEC
+// § 488). Toutes les façons de se connecter comptent, et les appareils restés
+// connectés.
+func (c *Console) miradorOubliesCyber(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Comptes de mirador pas utilisés depuis trois mois",
+		Aide: "Un compte oublié est une porte de plus. S'il ne sert plus : le désactiver dans la page Utilisateurs. Compte de secours : « C'est voulu »."}
+	ouvertes := map[string]bool{}
+	for _, s := range c.sessions.Lister() {
+		ouvertes[s.Nom] = true
+	}
+	avant := t.Add(-oubliApres).Unix()
+	err := c.parcourirLignes(ctx, `SELECT nom, role, max(connecte_le,
+			coalesce((SELECT max(vu_le) FROM appareils_confiance WHERE utilisateur_id = u.id), 0),
+			coalesce((SELECT max(utilise_le) FROM passkeys WHERE utilisateur_id = u.id), 0),
+			coalesce((SELECT max(vue_le) FROM adresses_connues WHERE utilisateur_id = u.id), 0)) AS vu
+		FROM utilisateurs u WHERE desactive = 0 AND cree_le < ?1 AND vu < ?1 ORDER BY nom`, []any{avant}, func(lire func(...any) error) error {
+		var nom, role string
+		var vu int64
+		if err := lire(&nom, &role, &vu); err != nil || ouvertes[nom] {
+			return err
+		}
+		r := []raisonCyber{{Texte: "jamais connecté"}}
+		if vu > 0 {
+			r = []raisonCyber{{"dernière connexion", time.Unix(vu, 0).In(fuseau.Load()).Format("02/01/2006")}}
+		}
+		if role == auth.RoleAdmin {
+			r = append(r, raisonCyber{Texte: "administrateur"})
+		}
+		g.Lignes = append(g.Lignes, ligneCyber{Objet: nom, Raisons: r, Cle: coupeCle("mirador-oubli|" + nom), Lien: "/users", Voir: "Page Utilisateurs"})
+		return nil
+	})
+	c.lectureRatee(ctx, "cybersécurité : comptes de mirador", err)
+	return g
+}
+
+const maxBoitesOubliees = 100
+
+// boitesOublieesCyber : boîtes ouvertes où personne ne se connecte. mailcow
+// seulement : Stalwart ne dit pas la dernière connexion. Jamais ouverte : dit
+// seulement si mailcow donne sa date de création, elle est peut-être neuve.
+func (c *Console) boitesOublieesCyber(t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Boîtes mail pas ouvertes depuis trois mois",
+		Aide: "Une boîte oubliée est une porte de plus, et ses mails ne sont lus par personne. Si elle ne sert plus : la désactiver dans mailcow. Boîte partagée ou de secours : « C'est voulu »."}
+	if c.opt.Messagerie == nil {
+		return g
+	}
+	avant := t.Add(-oubliApres).Unix()
+	for _, s := range c.opt.Messagerie.Liste() {
+		for _, b := range s.Etat().Boites {
+			if !b.Active || b.SansLogin || len(g.Lignes) >= maxBoitesOubliees {
+				continue
+			}
+			l := ligneCyber{Objet: b.Adresse, Cle: coupeCle("mail-oubli|" + b.Adresse), Voir: "Voir la boîte",
+				Lien: cheminMail + "?" + url.Values{"serveur": {s.ID}, "vue": {"boites"}}.Encode()}
+			switch {
+			case b.DerniereCnx > 0 && b.DerniereCnx < avant:
+				l.Raisons = []raisonCyber{{"dernière connexion", time.Unix(b.DerniereCnx, 0).In(fuseau.Load()).Format("02/01/2006")}}
+			case b.DerniereCnx == 0 && b.CreeLe > 0 && b.CreeLe < avant:
+				l.Raisons = []raisonCyber{{Texte: "jamais ouverte"}}
+			default:
+				continue
+			}
+			g.Lignes = append(g.Lignes, l)
+		}
 	}
 	return g
 }

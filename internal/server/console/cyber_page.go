@@ -292,7 +292,8 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter("domaines", c.listesNoiresCyber(ctx), c.volsCyber(ctx, t))
 	ajouter("domaines", c.domainesMailCyber(ctx, accepte)...)
 	ajouter("sauvegardes", c.sauvegardesCyber(ctx, t)...)
-	ajouter("acces", c.comptesOubliesCyber(ctx, t))
+	ajouter("acces", c.comptesOubliesCyber(ctx, t), c.departsPrevusCyber(ctx, t), c.miradorOubliesCyber(ctx, t))
+	ajouter("domaines", c.boitesOublieesCyber(t))
 	ajouter("reseau", c.hstsCyber(ctx, t))
 	ajouter("majs", c.imagesCyber(ctx, t))
 	ajouter("reglages", c.inactifsCyber(ctx))
@@ -728,6 +729,8 @@ type vueAdresse struct {
 	Rates    []compteLieu
 	Reussies []sshReussie
 	Requetes []requeteAdresse
+	Attaques []attaqueAdresse // attaques web, 7 jours (SPEC § 488)
+	NbWeb    int
 	Web      bool // module Trafic web actif
 	Logs     string
 	Retour   string
@@ -744,6 +747,37 @@ type compteLieu struct {
 	N    int
 	Le   int64  // dernier vu (s)
 	Jour string // JJ/MM/AAAA (SSH ratées : comptées par jour)
+}
+
+// attaqueAdresse : requêtes d'attaque du même genre, sur la même machine.
+type attaqueAdresse struct {
+	Machine, Texte string
+	N              int
+	Le             int64
+	Servi          bool // le site a répondu : à regarder
+}
+
+const maxAttaquesAdresse = 15
+
+func (c *Console) attaquesAdresse(q *req, ip string, debut time.Time) (l []attaqueAdresse, total int, err error) {
+	err = c.parcourirLignes(q.r.Context(), `SELECT machine, type, detail, sum(n), max(derniere) FROM cyber_evenements
+		WHERE adresse = ? AND seau >= ? AND type IN ('`+cyber.WebAttaque+`', '`+cyber.WebServi+`') GROUP BY machine, type, detail ORDER BY type DESC, 4 DESC, detail`,
+		[]any{ip, debut.Unix()}, func(lire func(...any) error) error {
+			var x attaqueAdresse
+			var typ, detail string
+			if err := lire(&x.Machine, &typ, &detail, &x.N, &x.Le); err != nil {
+				return err
+			}
+			// Une page servie est aussi comptée comme attaque.
+			if x.Servi = typ == cyber.WebServi; !x.Servi {
+				total += x.N
+			}
+			if x.Texte = texteChrono(q.l, cyber.Evenement{Type: typ, Detail: detail}); len(l) < maxAttaquesAdresse {
+				l = append(l, x)
+			}
+			return nil
+		})
+	return l, total, err
 }
 
 func (c *Console) pageAdresse(q *req) {
@@ -807,6 +841,8 @@ func (c *Console) pageAdresse(q *req) {
 	refus, _, err := c.refusConsole(ctx, q.t, ip)
 	noter("connexions ratées à mirador", err)
 	v.Refus = refus
+	v.Attaques, v.NbWeb, err = c.attaquesAdresse(q, ip, debut)
+	noter("attaques web", err)
 	if v.Web = !c.modulesCaches()["trafic_web"]; v.Web {
 		noter("requêtes HTTP", c.parcourirLignes(ctx, `SELECT m.nom, e.t, e.site, e.methode, e.chemin, e.code FROM trafic_web_erreur e
 			JOIN machines m ON m.id = e.machine_id WHERE e.client = ? ORDER BY e.t DESC LIMIT 20`,
@@ -825,7 +861,7 @@ func (c *Console) pageAdresse(q *req) {
 			v.Machine = m.Nom
 		}
 	}
-	v.Rien = len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus)+v.B.Mail == 0
+	v.Rien = len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus)+len(v.Attaques)+v.B.Mail == 0
 	c.rendre(q, "adresse", "Adresse IP", "cyber", d)
 }
 

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,6 +46,7 @@ type Personne struct {
 	Mirador string   `json:"mirador,omitempty"`
 	Boites  []string `json:"boites,omitempty"` // boîtes mail (SPEC § 487)
 	Depart  int64    `json:"depart,omitempty"` // 0 : toujours là
+	Prevu   string   `json:"prevu,omitempty"`  // dernier jour, AAAA-MM-JJ (SPEC § 488)
 }
 
 // accesPersonne : une porte encore ouverte, ou déjà fermée (Bloque).
@@ -176,7 +178,60 @@ func (l lignePersonne) ToutSes() string {
 func (c *Console) lirePersonnes(ctx context.Context) (l []Personne) {
 	_, err := lireJSONReglage(ctx, c.db, clePersonnes, &l)
 	c.lectureRatee(ctx, "cybersécurité : personnes", err)
+	t := c.maintenant()
+	for i := range l {
+		l[i].Depart = l[i].departLe(t)
+	}
 	return l
+}
+
+// finPrevue : la fin du dernier jour, dans le fuseau de l'interface.
+func (x Personne) finPrevue() (time.Time, bool) {
+	d, err := time.ParseInLocation(time.DateOnly, x.Prevu, fuseau.Load())
+	return d.AddDate(0, 0, 1), err == nil
+}
+
+// departLe : départ noté, ou dernier jour passé. 0 : toujours là.
+func (x Personne) departLe(t time.Time) int64 {
+	if fin, ok := x.finPrevue(); x.Depart == 0 && ok && !t.Before(fin) {
+		return fin.Unix()
+	}
+	return x.Depart
+}
+
+// DernierJour : « 05/01/2027 », vide si rien n'est prévu ou si c'est passé.
+func (x Personne) DernierJour() string {
+	if fin, ok := x.finPrevue(); ok && x.Depart == 0 {
+		return fin.AddDate(0, 0, -1).Format("02/01/2006")
+	}
+	return ""
+}
+
+const rappelDepart = 7 // jours avant
+
+// departProche : son dernier jour est dans la semaine.
+func (x Personne) departProche(t time.Time) bool {
+	fin, ok := x.finPrevue()
+	return ok && x.departLe(t) == 0 && !t.Before(fin.AddDate(0, 0, -1-rappelDepart))
+}
+
+// departsPrevusCyber : pour préparer un départ.
+func (c *Console) departsPrevusCyber(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "attention", Titre: "Départs dans les 7 jours",
+		Aide: "Rien à fermer avant son dernier jour. Regarder dès maintenant ce qu'elle peut ouvrir, et à qui passer ce qu'elle seule connaît."}
+	var p *accesParc
+	for _, x := range c.lirePersonnes(ctx) {
+		if !x.departProche(t) {
+			continue
+		}
+		if p == nil {
+			a := c.lireAcces(ctx, t)
+			p = &a
+		}
+		g.Lignes = append(g.Lignes, ligneCyber{Objet: x.Nom, Raisons: []raisonCyber{{"dernier jour", x.DernierJour()}, {"accès ouverts", strconv.Itoa(p.de(x).Ouverts)}},
+			Cle: "depart|" + x.ID + "|" + x.Prevu, Lien: vuePersonnesU + "&personne=" + url.QueryEscape(x.ID), Voir: "Voir la personne"})
+	}
+	return g
 }
 
 func (c *Console) lireAcces(ctx context.Context, t time.Time) accesParc {
@@ -517,7 +572,7 @@ func (c *Console) postPersonne(q *req, action string) {
 		}
 		fait = "personne enregistrée"
 		if i >= 0 {
-			x.ID, x.Depart = l[i].ID, l[i].Depart
+			x.ID, x.Depart, x.Prevu = l[i].ID, l[i].Depart, l[i].Prevu
 			l[i] = x
 			break
 		}
@@ -532,9 +587,21 @@ func (c *Console) postPersonne(q *req, action string) {
 		vers += "&personne=" + x.ID
 		i = len(l) - 1
 	case "depart":
-		l[i].Depart, fait = q.t.Unix(), "départ noté : voici ce qui reste à fermer"
+		jour := f.texte("dernier")
+		if jour == "" {
+			l[i].Depart, l[i].Prevu, fait = q.t.Unix(), "", "départ noté : voici ce qui reste à fermer"
+			break
+		}
+		l[i].Depart, l[i].Prevu = 0, jour
+		if fin, ok := l[i].finPrevue(); !ok || fin.Before(q.t.AddDate(-2, 0, 0)) || fin.After(q.t.AddDate(2, 0, 0)) {
+			c.retour(q, vers, errors.New("dernier jour : une date, à deux ans près"), "")
+			return
+		}
+		if fait = "départ noté : voici ce qui reste à fermer"; l[i].departLe(q.t) == 0 {
+			fait = "départ prévu : un message sept jours avant, puis le lendemain"
+		}
 	case "retour":
-		l[i].Depart, fait, oublier = 0, "départ annulé", true
+		l[i].Depart, l[i].Prevu, fait, oublier = 0, "", "départ annulé", true
 	case "retirer":
 		fait, oublier = "personne retirée de la liste ; ses accès n'ont pas changé", true
 		vers = vuePersonnesU

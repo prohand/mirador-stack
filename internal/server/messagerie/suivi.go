@@ -71,6 +71,7 @@ type Boite struct {
 	Active      bool
 	SansLogin   bool // mailcow : reçoit encore, mais plus personne ne s'y connecte
 	DerniereCnx int64
+	CreeLe      int64 // 0 : mailcow ne le dit pas
 }
 
 // CleDKIM d'un domaine.

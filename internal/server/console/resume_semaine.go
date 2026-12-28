@@ -36,6 +36,8 @@ type ReglageResume struct {
 	Actif bool   `json:"actif"`
 	Jour  int    `json:"jour"`
 	Heure string `json:"heure"` // « 08:00 »
+	// SansMois : pas de rapport de sécurité le 1er du mois (SPEC § 488).
+	SansMois bool `json:"sans_mois,omitempty"`
 }
 
 // Jours : noms affichés (index 1 à 7).

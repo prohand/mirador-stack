@@ -59,7 +59,7 @@ func cleDeSuivi(l ligneCyber) (machine, cle string) {
 	k := cmp.Or(l.entiere, l.Cle)
 	genre, reste, _ := strings.Cut(k, "|")
 	switch m := flotte.MachineDeCle(k); {
-	case k == "" || genre == "module":
+	case k == "" || genre == "module" || genre == "depart": // un départ à venir n'est pas un point réglé le jour venu
 		return "", ""
 	case m != "":
 		_, reste, _ = strings.Cut(reste, "|")
@@ -100,6 +100,8 @@ func (c *Console) tourPointsCyber(ctx context.Context, t time.Time) {
 	if err := c.figerRapport(ctx, t); err != nil && ctx.Err() == nil {
 		c.journal.Warn("cybersécurité : rapport du mois", "erreur", err)
 	}
+	c.direDeparts(ctx, t)
+	c.direRapport(ctx, t)
 }
 
 func (c *Console) suivrePoints(ctx context.Context, t time.Time) error {

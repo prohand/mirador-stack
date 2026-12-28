@@ -672,6 +672,9 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 	if err := auth.NoterAdresse(r.Context(), c.db, s.UtilisateurID, ip, t); err != nil {
 		c.journal.Warn("adresse de connexion non enregistrée", "erreur", err)
 	}
+	if err := auth.NoterConnexion(r.Context(), c.db, s.UtilisateurID, t); err != nil {
+		c.journal.Warn("dernière connexion non enregistrée", "erreur", err)
+	}
 	c.verrous.Reussite(nom, ip, t)
 	c.oublierComptes()
 	u, err := auth.LireUtilisateurID(r.Context(), c.db, s.UtilisateurID)
