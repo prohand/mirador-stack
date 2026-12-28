@@ -7,9 +7,11 @@ package fausselapi
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,6 +48,8 @@ type Serveur struct {
 	Panne      int               // code rendu à tout ; 0 : marche
 	SansListes bool              // version ancienne
 	Jeton      int               // en changer : les anciens sont refusés
+	Mefiant    bool              // mirador n'est pas une adresse de confiance
+	Mesures    string            // page /metrics
 	id         int64
 }
 
@@ -89,6 +93,10 @@ func (s *Serveur) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
 	s.Demandes = append(s.Demandes, r.Method+" "+r.URL.RequestURI())
+	if r.URL.Path == "/metrics" && s.Mesures != "" {
+		_, _ = io.WriteString(w, s.Mesures)
+		return
+	}
 	rendre := func(code int, v any) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(code)
@@ -120,6 +128,20 @@ func (s *Serveur) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	case reste == "alerts" && r.Method == http.MethodGet:
 		s.lister(w, r, rendre)
+	case strings.HasPrefix(reste, "alerts/"):
+		id, _ := strconv.ParseInt(strings.TrimPrefix(reste, "alerts/"), 10, 64)
+		i := slices.IndexFunc(s.Alertes, func(a Alerte) bool { return a.ID == id })
+		switch {
+		case i < 0:
+			rendre(http.StatusNotFound, m{"message": "object not found"})
+		case r.Method == http.MethodGet:
+			rendre(http.StatusOK, s.Alertes[i].json(time.Now()))
+		case s.Mefiant:
+			rendre(http.StatusForbidden, m{"message": "access forbidden from this IP (192.0.2.1)"})
+		default:
+			s.Alertes = slices.Delete(s.Alertes, i, i+1)
+			rendre(http.StatusOK, m{"nbDeleted": "1"})
+		}
 	case reste == "alerts" && r.Method == http.MethodPost:
 		s.creer(r, rendre)
 	case strings.HasPrefix(reste, "decisions") && r.Method == http.MethodDelete:

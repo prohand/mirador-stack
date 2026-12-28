@@ -282,12 +282,27 @@
   (`docs/aide.md`, « CrowdSec »).
 - **À mettre à jour** : le serveur seulement.
 
+## CrowdSec : ce qui manquait de CrowdSec Web UI (SPEC § 505) **[À valider]**
+
+- Nouvelle présentation, plusieurs CrowdSec, recherche écrite et enregistrée, effacer des alertes, captcha, durée libre, mesures de CrowdSec.
+- **Mesures** : recherche dans 100 000 alertes : 70 à 150 ms. Vrai CrowdSec, 5 965 bannissements : 82 ms par minute, 7 s la première fois.
+  Pages de mesures : 20 pages, 9 à 24 ms toutes les 5 min ; mémoire 2 Mio, 7 au pire. Disque : rien de plus.
+  Pages (compressées) : vue d'ensemble 40 Kio (carte comprise), alertes et bannissements 10, mesures et réglages 7.
+- **Vérifié** : 390, 768, 1024 et 1400 px, huit apparences jour et nuit, français et anglais, suite complète des tests.
+- **À faire par l'utilisateur** : pour effacer, `trusted_ips` ; pour les mesures, `prometheus: listen_addr` (`docs/aide.md`, « CrowdSec »).
+- **À mettre à jour** : le serveur seulement.
+
+## Fausse alerte « le disque du serveur se remplit vite » (SPEC § 506) **[À valider]**
+
+- Une seule grosse écriture (environ 1 Go) la déclenchait pour 6 h, avec 17 Go libres. Maintenant, le disque doit se remplir pendant toutes les 6 h.
+- Règle corrigée seule au démarrage. **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 504.
+- **À valider** : SPEC § 491 à 506.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

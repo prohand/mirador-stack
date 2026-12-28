@@ -224,7 +224,15 @@ func (c *Console) ligneCrowdsec(t time.Time) ligneSante {
 	}
 	e := s.Etat()
 	l.Etat, l.Sous = "ok", "alertes et bannissements lus par l'API"
-	lectures(&l, []lectureServeur{{"CrowdSec", e.Erreur, e.Le}}, t)
+	var vus []lectureServeur
+	for _, x := range s.Etats() {
+		nom := "CrowdSec"
+		if len(s.Etats()) > 1 {
+			nom = x.Titre()
+		}
+		vus = append(vus, lectureServeur{nom, x.Erreur, x.Le})
+	}
+	lectures(&l, vus, t)
 	l.Chiffres = append(l.Chiffres, chiffreSante{strconv.Itoa(len(s.Actives(t)) + e.Reste), "bannissements en cours"})
 	return l
 }

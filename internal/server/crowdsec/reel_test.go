@@ -23,10 +23,9 @@ func TestCrowdsecReel(t *testing.T) {
 	}
 	s, _ := banc(t)
 	s.HTTP = &http.Client{Timeout: delai}
-	s.cl = nil
 	regler(t, s, Reglage{Adresse: adresse, Compte: "mirador", Prive: true}, os.Getenv("CROWDSEC_MDP"))
 	t0 := time.Now()
-	c, err := s.client(func() Reglage { r, _, _ := LireReglage(t.Context(), s.Reglages); return r }())
+	c, err := s.client(t.Context(), s.liste()[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +65,7 @@ func TestCrowdsecReel(t *testing.T) {
 
 	ip, plage := netip.MustParsePrefix("192.0.2.77/32"), netip.MustParsePrefix("2001:db8:1::/48")
 	for _, x := range []netip.Prefix{ip, plage} {
-		if err := s.Bannir(t.Context(), x, "essai réel", time.Hour, time.Now()); err != nil {
+		if err := s.Bannir(t.Context(), 0, Mesure{x, "ban", "essai réel", time.Hour}, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -89,11 +88,37 @@ func TestCrowdsecReel(t *testing.T) {
 	}
 	if b := os.Getenv("CROWDSEC_BLANCHE"); b != "" {
 		var p ErrPermise
-		if err := s.Bannir(t.Context(), netip.MustParsePrefix(b+"/32"), "x", time.Hour, t0); !errors.As(err, &p) || strings.TrimSpace(p.Raison) == "" {
+		if err := s.Bannir(t.Context(), 0, Mesure{netip.MustParsePrefix(b + "/32"), "ban", "x", time.Hour}, t0); !errors.As(err, &p) || strings.TrimSpace(p.Raison) == "" {
 			t.Errorf("liste blanche : %v", err)
 		}
 		if e := s.Etat(); len(e.Listes) == 0 || len(e.Listes[0].Lignes) == 0 {
 			t.Errorf("listes : %+v %s", e.Listes, e.ListesErreur)
 		}
 	}
+	// Effacer : refusé tant qu'elle bannit, puis pour de bon dans CrowdSec.
+	l2, err := s.Alertes(t.Context(), Filtre{Valeur: "10.9.0.77"}, 0, 1)
+	if err != nil || len(l2) != 1 {
+		t.Fatal(len(l2), err)
+	}
+	id := []int64{l2[0].ID}
+	if _, err := s.Effacer(t.Context(), id, time.Now()); !errors.Is(err, errEncoreBannie) {
+		t.Errorf("encore bannie : %v", err)
+	}
+	if _, err := s.Debannir(t.Context(), "10.9.0.77"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.Effacer(t.Context(), id, time.Now().Add(3*time.Minute)); n != 1 || err != nil {
+		t.Errorf("effacer : %d %v", n, err)
+	}
+	if _, err := c.une(t.Context(), id[0]); !errors.Is(err, errAbsent) {
+		t.Errorf("encore dans CrowdSec : %v", err)
+	}
+	// Un captcha est bien une décision de ce genre dans CrowdSec.
+	if err := s.Bannir(t.Context(), 0, Mesure{netip.MustParsePrefix("10.99.9.9/32"), "captcha", "essai réel", time.Hour}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if d := s.Active("10.99.9.9", time.Now()); d == nil || d.Genre != "captcha" {
+		t.Errorf("captcha : %+v", d)
+	}
+	_, _ = s.Debannir(t.Context(), "10.99.9.9")
 }

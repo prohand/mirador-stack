@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"net/netip"
@@ -32,9 +33,10 @@ const (
 	maxCSVCS       = 20_000
 	maxDebannir    = 100
 	maxBannir      = 20
+	maxEffacer     = 100
 )
 
-var ongletsCrowdsec = []ongletCyber{{"", "Vue d'ensemble"}, {"bannissements", "Bannissements"}, {"alertes", "Alertes"}, {"listes", "Listes blanches"}, {"reglages", "Réglages"}}
+var ongletsCrowdsec = []ongletCyber{{"", "Vue d'ensemble"}, {"bannissements", "Bannissements"}, {"alertes", "Alertes"}, {"listes", "Listes blanches"}, {"mesures", "Mesures"}, {"reglages", "Réglages"}}
 
 type periodeCS struct {
 	Cle, Nom string
@@ -49,6 +51,49 @@ var dureesBan = []struct {
 	Cle, Nom string
 	D        time.Duration
 }{{"4h", "4 heures", 4 * time.Hour}, {"1j", "1 jour", unJour}, {"7j", "7 jours", 7 * unJour}, {"30j", "30 jours", 30 * unJour}, {"90j", "90 jours", 90 * unJour}, {"1a", "1 an", crowdsec.DureeMax}}
+
+// mesureCS : une mesure à prendre contre une adresse.
+type mesureCS struct{ Cle, Nom, Fait string }
+
+var mesuresCS = []mesureCS{{"ban", "Bannir", "bannie"}, {"captcha", "Demander un captcha", "soumise à un captcha"}}
+
+// choixBan : ce que proposent les formulaires de bannissement.
+type choixBan struct {
+	Durees   any
+	Mesures  []mesureCS
+	Serveurs []choixCS // un seul CrowdSec : vide
+}
+
+func (c *Console) choixBannir(pris int64) choixBan {
+	x := choixBan{Durees: dureesBan, Mesures: mesuresCS}
+	if l := c.opt.Crowdsec.Etats(); len(l) > 1 {
+		for _, e := range l {
+			x.Serveurs = append(x.Serveurs, choixCS{Nom: e.Titre(), Lien: strconv.FormatInt(e.ID, 10), Pris: e.ID == pris})
+		}
+	}
+	return x
+}
+
+// dureeEcrite : « 12h », « 3 jours », « 2 semaines », « 90 min »…
+func dureeEcrite(s string) (time.Duration, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	i := strings.IndexFunc(s, func(r rune) bool { return r < '0' || r > '9' })
+	if i > 0 && i <= 6 {
+		n, _ := strconv.Atoi(s[:i])
+		unites := map[string]time.Duration{"m": time.Minute, "min": time.Minute, "minute": time.Minute, "h": time.Hour, "heure": time.Hour, "hour": time.Hour,
+			"j": unJour, "d": unJour, "jour": unJour, "day": unJour, "sem": 7 * unJour, "w": 7 * unJour, "semaine": 7 * unJour, "week": 7 * unJour, "mois": 30 * unJour, "month": 30 * unJour,
+			"an": crowdsec.DureeMax, "y": crowdsec.DureeMax, "year": crowdsec.DureeMax}
+		u := strings.TrimSpace(s[i:])
+		x, ok := unites[u]
+		if !ok {
+			x, ok = unites[strings.TrimSuffix(u, "s")]
+		}
+		if d := time.Duration(n) * x; ok && n > 0 && d >= time.Minute && d <= crowdsec.DureeMax {
+			return d, nil
+		}
+	}
+	return 0, errors.New("durée : un nombre et une unité, d'une minute à un an (12h, 3j, 2 semaines)")
+}
 
 // finsBan : bannissements qui se terminent bientôt.
 type finBan struct {
@@ -80,6 +125,7 @@ type groupeCS struct {
 	Lien   string // ses alertes
 	PageIP bool
 	Actif  bool // bannie en ce moment
+	Mesure string
 }
 
 type banCS struct {
@@ -88,13 +134,16 @@ type banCS struct {
 	Lien    string
 	PageIP  bool
 	EnCours bool
-	Reste   int // part de la durée encore à courir, en %
+	Reste   int    // part de la durée encore à courir, en %
+	Serveur string // s'il y en a plusieurs
 }
 
 type alerteCS struct {
 	crowdsec.Alerte
-	PageIP bool
-	Actif  bool // encore bannie
+	PageIP  bool
+	Actif   bool   // encore bannie
+	Mesure  string // si ce n'est pas un bannissement : « captcha »
+	Serveur string // s'il y en a plusieurs
 }
 
 type donneesCrowdsec struct {
@@ -104,7 +153,11 @@ type donneesCrowdsec struct {
 	Vue     string
 	Onglets []ongletCyber
 	Lu      int64
-	Durees  any
+	Bannir  choixBan
+	// Plusieurs CrowdSec
+	Etats    []etatCS
+	Serveur  int64 // choisi ; 0 : tous
+	Serveurs []choixCS
 	// Vue d'ensemble
 	P                         periodeCS
 	Periodes                  []periodeCS
@@ -119,31 +172,62 @@ type donneesCrowdsec struct {
 	Dessin                    histogramme
 	Classements               []classementCS
 	// Listes
-	F        crowdsec.Filtre
-	Total    int
-	Page     int
-	Pages    int
-	Prec     string
-	Suiv     string
-	CSV      string
-	Filtres  []choixCS // choisis : un clic les retire
-	Bans     []banCS
-	Origine  string
-	Origines []choixCS
-	Alertes  []alerteCS
-	Groupes  []groupeCS // alertes rangées par adresse
-	ParIP    bool
-	LienUne  string // les deux façons de ranger
-	LienIP   string
-	JSON     string
-	FinDans  string
-	Fins     []choixCS
-	Ici      string // adresse de cette page, pour y revenir
-	Une      *alerteCS
-	Suite    []evenementCS
-	Hub      string // fiche du scénario
-	Unes     []banCS
-	ABannir  string // adresse déjà écrite dans le formulaire
+	F          crowdsec.Filtre
+	Texte      string // recherche écrite
+	ErrTexte   string
+	Recherches []raccourciLogs
+	Requete    string // adresse de la recherche affichée
+	Total      int
+	Page       int
+	Pages      int
+	Prec       string
+	Suiv       string
+	CSV        string
+	Filtres    []choixCS // choisis : un clic les retire
+	Bans       []banCS
+	Origine    string
+	Origines   []choixCS
+	Alertes    []alerteCS
+	Groupes    []groupeCS // alertes rangées par adresse
+	ParIP      bool
+	LienUne    string // les deux façons de ranger
+	LienIP     string
+	JSON       string
+	FinDans    string
+	Fins       []choixCS
+	Ici        string // adresse de cette page, pour y revenir
+	Une        *alerteCS
+	Suite      []evenementCS
+	Hub        string // fiche du scénario
+	Unes       []banCS
+	ABannir    string // adresse déjà écrite dans le formulaire
+	Mes        *vueMesuresCS
+	Forms      []formCS
+	Ajout      *formCS
+}
+
+// etatCS : un CrowdSec, dans la vue d'ensemble.
+type etatCS struct {
+	crowdsec.Etat
+	Lu              int64
+	Bannis, Alertes int
+	Lien            string
+}
+
+// Vers : une partie de la page, en gardant le CrowdSec choisi.
+func (d donneesCrowdsec) Vers(vue string) string {
+	v := url.Values{}
+	if vue != "" {
+		v.Set("vue", vue)
+	}
+	return d.lien(v)
+}
+
+func (d *donneesCrowdsec) lien(v url.Values) string {
+	if d.Serveur > 0 {
+		v.Set("serveur", strconv.FormatInt(d.Serveur, 10))
+	}
+	return lienCS(v)
 }
 
 type choixCS struct {
@@ -180,7 +264,42 @@ func (c *Console) baseCrowdsec(q *req) (d donneesCrowdsec, ok bool) {
 		http.NotFound(q.w, q.r)
 		return d, false
 	}
-	d = donneesCrowdsec{E: s.Etat(), Pret: s.Regle(), Eteinte: s.Configure() && s.Eteint(), Onglets: ongletsCrowdsec, Durees: dureesBan}
+	d = donneesCrowdsec{E: s.Etat(), Pret: s.Regle(), Eteinte: s.Configure() && s.Eteint()}
+	l := s.Etats()
+	d.Serveur, _ = strconv.ParseInt(q.r.URL.Query().Get("serveur"), 10, 64)
+	if i := slices.IndexFunc(l, func(e crowdsec.Etat) bool { return e.ID == d.Serveur }); i < 0 || len(l) == 1 {
+		d.Serveur = 0
+	} else {
+		d.E = l[i]
+	}
+	mesures := false
+	for _, e := range l {
+		x := etatCS{Etat: e, Lien: lienCS(url.Values{"serveur": {strconv.FormatInt(e.ID, 10)}})}
+		if !e.Le.IsZero() {
+			x.Lu = e.Le.Unix()
+		}
+		d.Etats, mesures = append(d.Etats, x), mesures || len(e.Mesures) > 0
+	}
+	if len(l) > 1 {
+		v := maps.Clone(q.r.URL.Query())
+		v.Del("page")
+		choix := func(nom, cle string) {
+			if v.Del("serveur"); cle != "" {
+				v.Set("serveur", cle)
+			}
+			d.Serveurs = append(d.Serveurs, choixCS{Nom: nom, Lien: lienCS(v), Pris: cle == strconv.FormatInt(d.Serveur, 10) || cle == "" && d.Serveur == 0})
+		}
+		choix(q.T("Tous"), "")
+		for _, e := range l {
+			choix(e.Titre(), strconv.FormatInt(e.ID, 10))
+		}
+	}
+	d.Bannir = c.choixBannir(d.Serveur)
+	for _, o := range ongletsCrowdsec {
+		if o.Cle != "mesures" || mesures {
+			d.Onglets = append(d.Onglets, o)
+		}
+	}
 	if !d.E.Le.IsZero() {
 		d.Lu = d.E.Le.Unix()
 	}
@@ -207,6 +326,11 @@ func (c *Console) pageCrowdsec(q *req) {
 		c.bansCrowdsec(q, &d)
 	case d.Vue == "alertes":
 		err = c.alertesCrowdsec(q, &d)
+	case d.Vue == "mesures":
+		d.Mes = c.mesuresCrowdsec(d.Serveur, len(d.Etats) > 1)
+	}
+	if err == nil && d.Vue == "reglages" {
+		err = c.formsCrowdsec(q, &d)
 	}
 	if err != nil {
 		c.erreurCrowdsec(q, err)
@@ -247,31 +371,32 @@ func (d *donneesCrowdsec) decouper(v url.Values, n int) (debut, fin int) {
 	return debut, min(n, debut+parPageCS)
 }
 
-func contientCS(texte string, l ...string) bool {
-	texte = strings.ToLower(texte)
-	return slices.ContainsFunc(l, func(s string) bool { return strings.Contains(strings.ToLower(s), texte) })
+// nomServeurCS : vide s'il n'y a qu'un CrowdSec, le dire n'apprend rien.
+func (c *Console) nomServeurCS(id int64) string {
+	l := c.opt.Crowdsec.Etats()
+	if i := slices.IndexFunc(l, func(e crowdsec.Etat) bool { return e.ID == id }); i >= 0 && len(l) > 1 {
+		return l[i].Titre()
+	}
+	return ""
 }
 
 func (c *Console) vueBan(x crowdsec.Decision) banCS {
 	t := c.maintenant().Unix()
-	return banCS{EnCours: x.Fin > t, Reste: max(1, pctDe(x.Fin-t, x.Fin-x.Debut)), Decision: x, Parti: cmp.Or(originesCS[x.Origine], x.Origine), PageIP: adressePubliqueCS(x.Valeur), Lien: cheminCrowdsec + "/alert/" + strconv.FormatInt(x.Alerte, 10)}
+	return banCS{Serveur: c.nomServeurCS(x.Serveur()), EnCours: x.Fin > t, Reste: max(1, pctDe(x.Fin-t, x.Fin-x.Debut)), Decision: x, Parti: cmp.Or(originesCS[x.Origine], x.Origine), PageIP: adressePubliqueCS(x.Valeur), Lien: cheminCrowdsec + "/alert/" + strconv.FormatInt(x.Alerte, 10)}
 }
 
 // bansChoisis : bannissements en cours, avec les filtres de la page.
 func (c *Console) bansChoisis(q *req, d *donneesCrowdsec) (l []crowdsec.Decision, par map[string]int) {
 	v := q.r.URL.Query()
-	d.F.Texte, d.Origine = raccourcirTexte(strings.TrimSpace(v.Get("q")), 100), v.Get("origine")
+	c.chercherCrowdsec(q, d, crowdsec.DansBans)
+	d.Origine = v.Get("origine")
 	par = map[string]int{}
 	avant := int64(math.MaxInt64)
 	if i := slices.IndexFunc(finsBan, func(x finBan) bool { return x.Cle == v.Get("fin") }); i >= 0 {
 		d.FinDans, avant = finsBan[i].Cle, q.t.Add(finsBan[i].D).Unix()
 	}
 	for _, x := range c.opt.Crowdsec.Actives(q.t) {
-		if x.Fin > avant {
-			continue
-		}
-		// Une adresse cherchée trouve aussi la plage qui la couvre.
-		if d.F.Texte != "" && !contientCS(d.F.Texte, x.Valeur, x.Scenario, x.Reseau, x.Machine, x.Pays) && !dansPlage(x.Valeur, d.F.Texte) {
+		if x.Fin > avant || d.ErrTexte != "" || d.Serveur > 0 && x.Serveur() != d.Serveur || !d.F.Requete.Garde(&x) {
 			continue
 		}
 		par[x.Origine]++
@@ -285,12 +410,6 @@ func (c *Console) bansChoisis(q *req, d *donneesCrowdsec) (l []crowdsec.Decision
 	return l, par
 }
 
-func dansPlage(plage, ip string) bool {
-	p, err := netip.ParsePrefix(plage)
-	a, err2 := netip.ParseAddr(ip)
-	return err == nil && err2 == nil && p.Contains(a.Unmap())
-}
-
 func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 	v := q.r.URL.Query()
 	if a, err := netip.ParseAddr(strings.TrimSpace(v.Get("bannir"))); err == nil {
@@ -298,8 +417,8 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 	}
 	l, par := c.bansChoisis(q, d)
 	w := url.Values{"vue": {"bannissements"}}
-	if d.F.Texte != "" {
-		w.Set("q", d.F.Texte)
+	if d.Texte != "" {
+		w.Set("q", d.Texte)
 	}
 	if d.FinDans != "" {
 		w.Set("fin", d.FinDans)
@@ -309,7 +428,7 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 		for _, n := range par {
 			tous += n
 		}
-		d.Origines = []choixCS{{Nom: "tous", N: tous, Lien: lienCS(w), Pris: d.Origine == ""}}
+		d.Origines = []choixCS{{Nom: "tous", N: tous, Lien: d.lien(w), Pris: d.Origine == ""}}
 		cles := make([]string, 0, len(par))
 		for o := range par {
 			cles = append(cles, o)
@@ -317,7 +436,7 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 		slices.Sort(cles)
 		for _, o := range cles {
 			w.Set("origine", o)
-			d.Origines = append(d.Origines, choixCS{cmp.Or(originesCS[o], o), par[o], lienCS(w), d.Origine == o})
+			d.Origines = append(d.Origines, choixCS{cmp.Or(originesCS[o], o), par[o], d.lien(w), d.Origine == o})
 		}
 	}
 	for _, x := range finsBan {
@@ -331,23 +450,39 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 }
 
 // filtreCrowdsec : filtres des alertes dans l'adresse de la page.
-func filtreCrowdsec(q *req, d *donneesCrowdsec) {
+func (c *Console) filtreCrowdsec(q *req, d *donneesCrowdsec) {
 	v := q.r.URL.Query()
 	lire := func(k string) string { return raccourcirTexte(strings.TrimSpace(v.Get(k)), 120) }
 	d.P, d.Periodes = periodeCrowdsec(v.Get("periode"), "7j"), periodesCrowdsec
-	d.F = crowdsec.Filtre{Debut: q.t.Add(-d.P.Duree).Unix(), Texte: lire("q"), Valeur: lire("ip"), Scenario: lire("scenario"), Machine: lire("machine"), Pays: lire("pays"), Reseau: lire("reseau"), Cible: lire("cible"), Revenues: v.Get("revenues") == "1", Simulees: v.Get("simulees") == "1"}
+	d.F = crowdsec.Filtre{Debut: q.t.Add(-d.P.Duree).Unix(), Serveur: d.Serveur, Valeur: lire("ip"), Scenario: lire("scenario"), Machine: lire("machine"), Pays: lire("pays"), Reseau: lire("reseau"), Cible: lire("cible"), Revenues: v.Get("revenues") == "1", Simulees: v.Get("simulees") == "1"}
 	if x := v.Get("bannies"); x == "oui" || x == "non" {
 		d.F.Bannies = x
 	}
+	c.chercherCrowdsec(q, d, crowdsec.DansAlertes)
+}
+
+// enCoursCS : bannie en ce moment ; mesure : dite si c'est autre chose.
+func (c *Console) enCoursCS(ip string, t time.Time) (oui bool, mesure string) {
+	d := c.opt.Crowdsec.Active(ip, t)
+	if d != nil && d.Genre != "ban" {
+		mesure = d.Genre
+	}
+	return d != nil, mesure
 }
 
 func (c *Console) vueAlerteCS(a crowdsec.Alerte, t time.Time) alerteCS {
-	return alerteCS{Alerte: a, PageIP: adressePubliqueCS(a.Valeur), Actif: c.opt.Crowdsec.Active(a.Valeur, t) != nil}
+	x := alerteCS{Alerte: a, PageIP: adressePubliqueCS(a.Valeur), Serveur: c.nomServeurCS(a.Serveur())}
+	x.Actif, x.Mesure = c.enCoursCS(a.Valeur, t)
+	return x
 }
 
 func (c *Console) alertesCrowdsec(q *req, d *donneesCrowdsec) error {
 	v := q.r.URL.Query()
-	filtreCrowdsec(q, d)
+	c.filtreCrowdsec(q, d)
+	if d.ErrTexte != "" {
+		d.decouper(v, 0)
+		return nil
+	}
 	n, nbIP, _, err := c.opt.Crowdsec.Total(q.r.Context(), d.F)
 	if err != nil {
 		return err
@@ -390,10 +525,11 @@ func (c *Console) alertesCrowdsec(q *req, d *donneesCrowdsec) error {
 	if d.ParIP {
 		debut, _ := d.decouper(v, nbIP)
 		d.Ici = lienCS(v)
-		d.Groupes, err = c.groupesCS(q, d.F, d.P, debut, parPageCS)
+		d.Groupes, err = c.groupesCS(q, d, d.F, debut, parPageCS)
 		return err
 	}
 	debut, _ := d.decouper(v, n)
+	d.Ici = lienCS(v)
 	l, err := c.opt.Crowdsec.Alertes(q.r.Context(), d.F, debut, parPageCS)
 	for _, a := range l {
 		d.Alertes = append(d.Alertes, c.vueAlerteCS(a, q.t))
@@ -441,25 +577,29 @@ func (c *Console) csvCrowdsec(q *req) {
 		return
 	}
 	var lignes [][]string
-	nom := "alertes"
+	nom, noms := "alertes", c.nomsCrowdsec()
 	quand := func(s int64) string { return time.Unix(s, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05") }
 	if q.r.URL.Query().Get("vue") == "bannissements" {
 		nom = "bannissements"
 		l, _ := c.bansChoisis(q, &d)
-		lignes = append(lignes, []string{"debut", "fin", "genre", "portee", "adresse", "pays", "hebergeur", "origine", "scenario", "machine"})
+		lignes = append(lignes, []string{"debut", "fin", "genre", "portee", "adresse", "pays", "hebergeur", "origine", "scenario", "machine", "crowdsec"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.Debut), quand(x.Fin), csvSur(x.Genre), csvSur(x.Portee), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Origine), csvSur(x.Scenario), csvSur(x.Machine)})
+			lignes = append(lignes, []string{quand(x.Debut), quand(x.Fin), csvSur(x.Genre), csvSur(x.Portee), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Origine), csvSur(x.Scenario), csvSur(x.Machine), csvSur(noms[x.Serveur()])})
 		}
 	} else {
-		filtreCrowdsec(q, &d)
+		c.filtreCrowdsec(q, &d)
+		if d.ErrTexte != "" {
+			http.Error(q.w, q.T(d.ErrTexte), http.StatusBadRequest)
+			return
+		}
 		l, err := c.opt.Crowdsec.Alertes(q.r.Context(), d.F, 0, maxCSVCS)
 		if err != nil {
 			c.erreurCrowdsec(q, err)
 			return
 		}
-		lignes = append(lignes, []string{"date", "scenario", "adresse", "pays", "hebergeur", "machine", "cible", "evenements", "bannie", "simulee", "message"})
+		lignes = append(lignes, []string{"date", "scenario", "adresse", "pays", "hebergeur", "machine", "cible", "evenements", "bannie", "simulee", "message", "crowdsec"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), csvSur(x.Cible), strconv.Itoa(x.N), strconv.FormatBool(x.Bannie), strconv.FormatBool(x.Simulee), csvSur(x.Message)})
+			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), csvSur(x.Cible), strconv.Itoa(x.N), strconv.FormatBool(x.Bannie), strconv.FormatBool(x.Simulee), csvSur(x.Message), csvSur(noms[x.Serveur()])})
 		}
 	}
 	q.w.Header().Set("Cache-Control", "no-store")
@@ -510,12 +650,24 @@ func (c *Console) postCrowdsec(q *req) {
 		}
 		c.retour(q, reglages, err, accorderTexteL(q.l, q.Tf("CrowdSec enregistré : %d alerte(s) depuis hier", n)))
 	case "retirer":
-		c.retour(q, reglages, c.retirerCrowdsec(q), "CrowdSec n'est plus suivi : mot de passe et alertes effacés de mirador")
+		c.retour(q, reglages, c.retirerCrowdsec(q, f), "ce CrowdSec n'est plus suivi : mot de passe et alertes effacés de mirador")
+	case "recherche", "recherche-supprimer":
+		vers, fait, err := c.rechercheCrowdsec(q, f)
+		c.retour(q, vers, err, fait)
+	case "effacer":
+		n, err := c.effacerCrowdsec(q)
+		if err == nil && strings.HasPrefix(vers, cheminCrowdsec+"/alert/") { // elle n'existe plus
+			vers = cheminCrowdsec + "?vue=alertes"
+		}
+		c.retour(q, vers, err, accorderTexteL(q.l, q.Tf("%d alerte(s) effacée(s) de CrowdSec et de mirador", n)))
 	case "bannir":
 		n, err := c.bannirCrowdsec(q, f)
 		fait := "adresse bannie : CrowdSec la donne à vos machines dans la minute"
 		if n > 1 {
 			fait = q.Tf("%d adresses bannies : CrowdSec les donne à vos machines dans la minute", n)
+		}
+		if f.texte("mesure") == "captcha" {
+			fait = accorderTexteL(q.l, q.Tf("captcha demandé pour %d adresse(s) : vos machines suivent dans la minute", n))
 		}
 		c.retour(q, vers, err, fait)
 	case "debannir":
@@ -552,16 +704,37 @@ func (c *Console) cibleBan(q *req, texte string) (netip.Prefix, error) {
 }
 
 func (c *Console) bannirCrowdsec(q *req, f champs) (n int, err error) {
-	i := slices.IndexFunc(dureesBan, func(x struct {
-		Cle, Nom string
-		D        time.Duration
-	}) bool {
-		return x.Cle == f.texte("duree")
-	})
-	if i < 0 {
+	var m crowdsec.Mesure
+	dit := ""
+	if x := f.texte("duree_libre"); x != "" && f.texte("duree") == "libre" {
+		if m.Duree, err = dureeEcrite(x); err != nil {
+			return 0, err
+		}
+		dit = x
+	}
+	for _, x := range dureesBan {
+		if x.Cle == f.texte("duree") {
+			m.Duree, dit = x.D, x.Nom
+		}
+	}
+	if m.Duree == 0 {
 		return 0, errors.New("durée inconnue")
 	}
-	raison := cmp.Or(f.texte("raison"), "bannie à la main")
+	m.Genre = cmp.Or(f.texte("mesure"), "ban")
+	if !slices.Contains(crowdsec.Genres, m.Genre) {
+		return 0, errors.New("mesure inconnue")
+	}
+	if m.Genre != "ban" {
+		dit = m.Genre + " · " + dit
+	}
+	var serveur int64 // 0 : tous
+	if x := f.texte("serveur"); x != "" {
+		if serveur, _ = strconv.ParseInt(x, 10, 64); c.nomsCrowdsec()[serveur] == "" {
+			return 0, errors.New("CrowdSec inconnu") //nolint:staticcheck // nom propre
+		}
+		dit += " · " + c.nomsCrowdsec()[serveur]
+	}
+	raison := cmp.Or(f.texte("raison"), map[bool]string{true: "bannie à la main", false: "captcha demandé à la main"}[m.Genre == "ban"])
 	if len([]rune(raison)) > 80 || strings.ContainsFunc(raison, func(r rune) bool { return r < ' ' }) {
 		return 0, errors.New("raison : 80 caractères au plus")
 	}
@@ -588,14 +761,16 @@ func (c *Console) bannirCrowdsec(q *req, f champs) (n int, err error) {
 	}
 	ctx, fin := context.WithTimeout(q.r.Context(), 45*time.Second)
 	defer fin()
+	m.Raison = raison
 	for _, p := range cibles {
+		m.Cible = p
 		valeur := strings.TrimSuffix(strings.TrimSuffix(p.String(), "/32"), "/128")
-		err = c.opt.Crowdsec.Bannir(ctx, p, raison, dureesBan[i].D, q.t)
+		err = c.opt.Crowdsec.Bannir(ctx, serveur, m, q.t)
 		apres := "fait"
 		if err != nil {
 			apres = err.Error()
 		}
-		if err = errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_bannir", valeur+" · "+dureesBan[i].Nom+" · "+raison, "", apres, q.ip.String(), q.t)); err != nil {
+		if err = errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_bannir", valeur+" · "+dit+" · "+raison, "", apres, q.ip.String(), q.t)); err != nil {
 			if n > 0 {
 				err = fmt.Errorf("%d bannie(s), puis %s : %w", n, valeur, err)
 			}
@@ -640,82 +815,6 @@ func (c *Console) debannirCrowdsec(q *req) (n int, err error) {
 	return n, errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_debannir", ciblesAudit(faites), "", apres, q.ip.String(), q.t))
 }
 
-func (c *Console) reglerCrowdsec(q *req, f champs) (n int, err error) {
-	c.muCrowdsec.Lock() // deux formulaires en même temps
-	defer c.muCrowdsec.Unlock()
-	ctx, s := q.r.Context(), c.opt.Crowdsec
-	avant, _, err := crowdsec.LireReglage(ctx, c.db)
-	if err != nil {
-		return 0, err
-	}
-	x := crowdsec.Reglage{Compte: f.texte("compte"), Prive: f.coche("prive")}
-	if x.Adresse, err = crowdsec.Adresse(f.texte("adresse"), x.Prive); err != nil {
-		return 0, err
-	}
-	if x.Compte == "" || len(x.Compte) > 128 || strings.ContainsFunc(x.Compte, func(r rune) bool { return r <= ' ' || r > '~' }) {
-		return 0, errors.New("compte : le nom donné à « cscli machines add », sans espace")
-	}
-	mdp := q.r.PostFormValue("mdp")
-	switch {
-	case len(mdp) > 200:
-		return 0, errors.New("mot de passe : 200 caractères au plus")
-	case mdp != "":
-	case avant.MotDePasse == "":
-		return 0, errors.New("mot de passe à saisir")
-	case x.Adresse != avant.Adresse || x.Compte != avant.Compte: // sinon il partirait chez un autre
-		return 0, errors.New("adresse ou compte changé : saisir aussi le mot de passe")
-	default:
-		if mdp, err = crowdsec.Dechiffrer(c.opt.Cle, avant.MotDePasse); err != nil {
-			return 0, errors.New("mot de passe illisible : le saisir à nouveau")
-		}
-	}
-	if err := c.verifierCode(q); err != nil {
-		return 0, err
-	}
-	essai, fin := context.WithTimeout(ctx, 30*time.Second)
-	defer fin()
-	if n, err = s.Essayer(essai, x, mdp); err != nil {
-		return 0, err
-	}
-	if x.MotDePasse, err = crowdsec.Chiffrer(c.opt.Cle, mdp); err != nil {
-		return 0, err
-	}
-	b, err := json.Marshal(x) // #nosec G117 -- mot de passe chiffré
-	if err != nil {
-		return 0, err
-	}
-	if err := c.ecrireReglageAudite(ctx, crowdsec.CleReglage, string(b), "crowdsec_regle", x.Adresse+" · "+x.Compte, q); err != nil {
-		return 0, err
-	}
-	if err := s.Synchroniser(context.WithoutCancel(ctx)); err != nil {
-		return 0, err
-	}
-	s.Demander()
-	return n, nil
-}
-
-func (c *Console) retirerCrowdsec(q *req) error {
-	c.muCrowdsec.Lock()
-	defer c.muCrowdsec.Unlock()
-	ctx := context.WithoutCancel(q.r.Context())
-	avant, ok, err := crowdsec.LireReglage(ctx, c.db)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return errors.New("CrowdSec n'est pas réglé") //nolint:staticcheck // nom propre
-	}
-	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM reglages WHERE cle IN (?, ?)`, crowdsec.CleReglage, crowdsec.CleEteint); err != nil {
-			return err
-		}
-		return Auditer(ctx, tx, q.qui(), "crowdsec_retire", avant.Adresse+" · "+avant.Compte, "", "", q.ip.String(), q.t)
-	}); err != nil {
-		return err
-	}
-	return c.opt.Crowdsec.Retirer(ctx)
-}
-
 // changerCrowdsec : interrupteur de Réglages › Fonctions.
 func (c *Console) changerCrowdsec(q *req, oui bool) []reglageChange {
 	s := c.opt.Crowdsec
@@ -752,6 +851,9 @@ func (c *Console) cartesCrowdsec(q *req) []carteIntegration {
 		return []carteIntegration{k}
 	}
 	e := s.Etat()
+	if n := len(s.Etats()); n > 1 {
+		k.Nom = q.Tf("CrowdSec (%d)", n)
+	}
 	k.Teinte, k.Etat, k.Pied = "bleu", "ok", ""
 	if e.Erreur != "" {
 		k.Etat, k.Cause = "erreur", q.T(e.Erreur)
@@ -772,7 +874,7 @@ type adresseCS struct {
 	Total   int    // alertes, 90 jours
 	Alertes []alerteCS
 	Avant   int // bannissements passés, 90 jours
-	Durees  any
+	Bannir  choixBan
 	Boite   bool   // réseau d'un utilisateur : case à cocher
 	Proteg  bool   // jamais bannie d'ici
 	Blanche string // liste blanche de CrowdSec où elle est
@@ -788,7 +890,7 @@ func (c *Console) crowdsecAdresse(q *req, ip string) (*adresseCS, error) {
 	if err != nil {
 		return nil, err
 	}
-	x := &adresseCS{Total: total, Durees: dureesBan, Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {"90j"}, "ip": {ip}, "simulees": {"1"}})}
+	x := &adresseCS{Total: total, Bannir: c.choixBannir(0), Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {"90j"}, "ip": {ip}, "simulees": {"1"}})}
 	x.Blanche = listeBlancheCS(s.Etat(), ip)
 	for _, a := range l {
 		x.Alertes = append(x.Alertes, c.vueAlerteCS(a, q.t))

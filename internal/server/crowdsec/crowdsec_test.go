@@ -54,7 +54,8 @@ func regler(t *testing.T, s *Suivi, r Reglage, mdp string) {
 	if r.MotDePasse, err = Chiffrer(s.Cle, mdp); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(r)
+	r.ID = 1
+	b, _ := json.Marshal(Config{Serveurs: []Reglage{r}, Dernier: 1})
 	if _, err := s.Reglages.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, 0, 'test')
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur`, CleReglage, string(b)); err != nil {
 		t.Fatal(err)
@@ -67,6 +68,14 @@ func tour(t *testing.T, s *Suivi, le time.Time) Etat {
 		t.Fatal(err)
 	}
 	return s.Etat()
+}
+
+func ecrire(texte string) *Requete {
+	r, err := LireRequete(texte, Contexte{Lieu: DansAlertes})
+	if err != nil {
+		panic(err)
+	}
+	return r
 }
 
 func series(s *Suivi) map[string]float64 {
@@ -112,7 +121,7 @@ func TestLectureCrowdsec(t *testing.T) {
 	for range 31 {
 		tour(t, s, t0)
 	}
-	if v, _ := s.valeur(t.Context(), "histo"); v != "fini" {
+	if v, _ := s.valeur(t.Context(), "histo.1"); v != "fini" {
 		t.Errorf("historique pas fini : %s", v)
 	}
 	if n, _, _, _ := s.Total(t.Context(), Filtre{}); n != 3 {
@@ -149,7 +158,7 @@ func TestLectureCrowdsec(t *testing.T) {
 	if err != nil || tr[5].Avec != 2 {
 		t.Errorf("tranches : %v %+v", err, tr)
 	}
-	for f, n := range map[Filtre]int{{Texte: "ssh"}: 1, {Texte: "%"}: 0, {Pays: "FR"}: 1, {Bannies: "non"}: 1, {Simulees: true}: 4, {Machine: "vps2"}: 1} {
+	for f, n := range map[Filtre]int{{Requete: ecrire("ssh")}: 1, {Requete: ecrire("%")}: 0, {Serveur: 1}: 3, {Serveur: 2}: 0, {Pays: "FR"}: 1, {Bannies: "non"}: 1, {Simulees: true}: 4, {Machine: "vps2"}: 1} {
 		if x, _, _, err := s.Total(t.Context(), f); err != nil || x != n {
 			t.Errorf("%+v : %d, %d attendu (%v)", f, x, n, err)
 		}
@@ -161,18 +170,18 @@ func TestBannirCrowdsec(t *testing.T) {
 	t0 := time.Now()
 	tour(t, s, t0)
 	ip := func(x string) netip.Prefix { p, _ := netip.ParseAddr(x); return netip.PrefixFrom(p, p.BitLen()) }
-	if err := s.Bannir(t.Context(), ip("192.0.2.50"), "essai", 4*time.Hour, t0); err != nil {
+	if err := s.Bannir(t.Context(), 0, Mesure{ip("192.0.2.50"), "ban", "essai", 4 * time.Hour}, t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Bannir(t.Context(), netip.MustParsePrefix("203.0.113.0/24"), "plage", time.Hour, t0); err != nil {
+	if err := s.Bannir(t.Context(), 0, Mesure{netip.MustParsePrefix("203.0.113.0/24"), "ban", "plage", time.Hour}, t0); err != nil {
 		t.Fatal(err)
 	}
 	var permise ErrPermise
-	if err := s.Bannir(t.Context(), ip("198.51.100.3"), "x", time.Hour, t0); !errors.As(err, &permise) || !strings.Contains(err.Error(), "bureau") {
+	if err := s.Bannir(t.Context(), 0, Mesure{ip("198.51.100.3"), "ban", "x", time.Hour}, t0); !errors.As(err, &permise) || !strings.Contains(err.Error(), "bureau") {
 		t.Errorf("liste blanche : %v", err)
 	}
 	for _, d := range []time.Duration{0, 2 * DureeMax} {
-		if s.Bannir(t.Context(), ip("192.0.2.51"), "x", d, t0) == nil {
+		if s.Bannir(t.Context(), 0, Mesure{ip("192.0.2.51"), "ban", "x", d}, t0) == nil {
 			t.Errorf("durée %s acceptée", d)
 		}
 	}
@@ -215,7 +224,7 @@ func TestBannirCrowdsec(t *testing.T) {
 	faux.Mu.Lock()
 	faux.SansListes = true
 	faux.Mu.Unlock()
-	if err := s.Bannir(t.Context(), ip("192.0.2.60"), "x", time.Hour, t0); err != nil {
+	if err := s.Bannir(t.Context(), 0, Mesure{ip("192.0.2.60"), "ban", "x", time.Hour}, t0); err != nil {
 		t.Error(err)
 	}
 	if e := tour(t, s, t0.Add(2*time.Hour)); e.Erreur != "" || !strings.Contains(e.ListesErreur, "1.6.8") {
@@ -250,7 +259,10 @@ func TestPannesCrowdsec(t *testing.T) {
 	if e := tour(t, s, t0.Add(21*time.Minute)); !strings.Contains(e.Erreur, "refuse le compte") || strings.Contains(e.Erreur, "faux-") {
 		t.Errorf("mot de passe faux : %q", e.Erreur)
 	}
-	if err := s.Retirer(t.Context()); err != nil {
+	if _, err := s.Reglages.Exec(`DELETE FROM reglages WHERE cle = ?`, CleReglage); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Retirer(t.Context(), 1); err != nil {
 		t.Fatal(err)
 	}
 	if n, _, _, _ := s.Total(t.Context(), Filtre{Simulees: true}); n != 0 || len(s.Actives(t0)) != 0 {

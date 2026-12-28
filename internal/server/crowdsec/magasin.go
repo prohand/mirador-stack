@@ -26,6 +26,21 @@ const (
 	maxEvts     = 10
 )
 
+// Un numéro d'alerte ou de décision contient celui de son CrowdSec : deux
+// CrowdSec comptent chacun depuis 1. Le premier garde ses numéros tels quels.
+const parServeur = 1 << 40
+
+// numeros : premier et dernier numéros d'un CrowdSec.
+func numeros(serveur int64) (bas, haut int64) {
+	bas = (serveur - 1) * parServeur
+	return bas, bas + parServeur - 1
+}
+
+func serveurDe(id int64) int64 { return id/parServeur + 1 }
+
+// cleDe : clé de la table « lecture ».
+func cleDe(quoi string, serveur int64) string { return quoi + "." + strconv.FormatInt(serveur, 10) }
+
 const schema = `
 CREATE TABLE IF NOT EXISTS alertes(
 	id INTEGER PRIMARY KEY, t INTEGER NOT NULL, fin INTEGER NOT NULL, scenario TEXT NOT NULL, message TEXT NOT NULL, machine TEXT NOT NULL,
@@ -57,6 +72,9 @@ type Alerte struct {
 	Decisions         []Decision
 }
 
+// Serveur : numéro du CrowdSec d'où elle vient.
+func (a Alerte) Serveur() int64 { return serveurDe(a.ID) }
+
 // Detail : ce qui a déclenché l'alerte.
 type Detail struct {
 	Contexte   []Info      `json:"c,omitempty"`
@@ -86,6 +104,9 @@ type Decision struct {
 	Pays, Reseau, Machine string
 }
 
+// Serveur : numéro du CrowdSec qui l'a prise.
+func (d Decision) Serveur() int64 { return serveurDe(d.ID) }
+
 // infosUtiles : seules gardées, dans cet ordre. Le reste répète l'alerte.
 var infosUtiles = []string{"service", "log_type", "target_fqdn", "http_verb", "http_path", "http_status", "http_user_agent", "target_user", "username", "user",
 	"method", "method_name", "uri", "target_uri", "rule_name", "rules_hit", "msg", "message", "machine", "datasource_path", "datasource_type"}
@@ -103,16 +124,18 @@ func infos(l metas) (out []Info) {
 	return out
 }
 
-// convertir : une alerte reçue, textes nettoyés. ok faux : inutilisable.
-func convertir(a *alerteLAPI, t time.Time) (x Alerte, ok bool) {
+// convertir : une alerte reçue d'un CrowdSec, textes nettoyés. ok faux :
+// inutilisable.
+func convertir(a *alerteLAPI, serveur int64, t time.Time) (x Alerte, ok bool) {
+	bas, _ := numeros(serveur)
 	debut, fin := lireDate(a.Debut), lireDate(a.Fin)
 	if debut == 0 {
 		debut = lireDate(a.Cree)
 	}
-	if a.ID <= 0 || debut == 0 {
+	if a.ID <= 0 || a.ID >= parServeur || debut == 0 {
 		return x, false
 	}
-	x = Alerte{ID: a.ID, T: min(debut, t.Unix()), Fin: max(fin, debut), Scenario: nettoyer(a.Scenario, maxTexte), Message: nettoyer(a.Message, 300), Machine: nettoyer(a.Machine, maxTexte),
+	x = Alerte{ID: bas + a.ID, T: min(debut, t.Unix()), Fin: max(fin, debut), Scenario: nettoyer(a.Scenario, maxTexte), Message: nettoyer(a.Message, 300), Machine: nettoyer(a.Machine, maxTexte),
 		Portee: nettoyer(a.Source.Portee, 40), Valeur: adresseUnie(nettoyer(a.Source.Valeur, maxTexte)), Pays: paysSur(a.Source.Pays), Reseau: nettoyer(a.Source.ASNom, maxTexte),
 		N: max(a.N, 0), Simulee: a.Simulee, Bannie: len(a.Decisions) > 0}
 	if x.Reseau == "" && a.Source.AS != "" && a.Source.AS != "0" {
@@ -129,10 +152,10 @@ func convertir(a *alerteLAPI, t time.Time) (x Alerte, ok bool) {
 	x.Cible = cibleDe(x.Detail)
 	for _, d := range a.Decisions {
 		duree, err := time.ParseDuration(d.Duree)
-		if d.ID <= 0 || err != nil {
+		if d.ID <= 0 || d.ID >= parServeur || err != nil {
 			continue
 		}
-		x.Decisions = append(x.Decisions, Decision{ID: d.ID, Alerte: a.ID, Debut: max(lireDate(a.Cree), x.T), Fin: t.Add(duree).Unix(), Genre: nettoyer(d.Type, 40), Portee: nettoyer(d.Portee, 40),
+		x.Decisions = append(x.Decisions, Decision{ID: bas + d.ID, Alerte: bas + a.ID, Debut: max(lireDate(a.Cree), x.T), Fin: t.Add(duree).Unix(), Genre: nettoyer(d.Type, 40), Portee: nettoyer(d.Portee, 40),
 			Valeur: adresseUnie(nettoyer(d.Valeur, maxTexte)), Origine: nettoyer(d.Origine, 40), Scenario: nettoyer(d.Scenario, maxTexte)})
 	}
 	return x, true
@@ -255,8 +278,9 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 
 // leverAbsentes : bannissements que CrowdSec n'a plus. sauf : alertes dont
 // toutes les décisions n'ont pas été gardées.
-func (s *Suivi) leverAbsentes(ctx context.Context, vues, sauf map[int64]bool, t time.Time) error {
-	actives, err := s.lireDecisions(ctx, `d.fin > ?1 AND d.levee = 0`, t.Unix()+90)
+func (s *Suivi) leverAbsentes(ctx context.Context, serveur int64, vues, sauf map[int64]bool, t time.Time) error {
+	bas, haut := numeros(serveur)
+	actives, err := s.lireDecisions(ctx, `d.fin > ?1 AND d.levee = 0 AND d.id BETWEEN ?2 AND ?3`, t.Unix()+90, bas, haut)
 	if err != nil {
 		return err
 	}
@@ -325,10 +349,13 @@ func (s *Suivi) poser(ctx context.Context, cle, v string) error {
 	return err
 }
 
-// Vider : CrowdSec n'est plus suivi.
-func (s *Suivi) vider(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM alertes; DELETE FROM decisions; DELETE FROM lecture;`)
-	return err
+// vider : ce CrowdSec n'est plus suivi.
+func (s *Suivi) vider(ctx context.Context, serveur int64) error {
+	bas, haut := numeros(serveur)
+	_, e1 := s.DB.ExecContext(ctx, `DELETE FROM alertes WHERE id BETWEEN ? AND ?`, bas, haut)
+	_, e2 := s.DB.ExecContext(ctx, `DELETE FROM decisions WHERE id BETWEEN ? AND ?`, bas, haut)
+	_, e3 := s.DB.ExecContext(ctx, `DELETE FROM lecture WHERE cle IN (?, ?)`, cleDe("lu", serveur), cleDe("histo", serveur))
+	return errors.Join(e1, e2, e3)
 }
 
 // --- Lectures pour les pages ---------------------------------------------------------
@@ -336,7 +363,8 @@ func (s *Suivi) vider(ctx context.Context) error {
 // Filtre des alertes. Champ vide : tout.
 type Filtre struct {
 	Debut, Fin                      int64
-	Texte                           string // dans l'adresse, le scénario, la machine, le réseau ou le message
+	Serveur                         int64    // numéro du CrowdSec ; 0 : tous
+	Requete                         *Requete // recherche écrite
 	Scenario, Machine, Pays, Reseau string
 	Valeur                          string // adresse exacte
 	Bannies                         string // "oui", "non"
@@ -359,9 +387,13 @@ func (f Filtre) ou() (string, []any) {
 			et(x[0]+" = ?", x[1])
 		}
 	}
-	if f.Texte != "" {
-		m := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(f.Texte) + "%"
-		et(`(valeur LIKE ? ESCAPE '\' OR scenario LIKE ? ESCAPE '\' OR machine LIKE ? ESCAPE '\' OR reseau LIKE ? ESCAPE '\' OR message LIKE ? ESCAPE '\')`, m, m, m, m, m)
+	if f.Serveur > 0 {
+		bas, haut := numeros(f.Serveur)
+		et("id BETWEEN ? AND ?", bas, haut)
+	}
+	if f.Requete != nil {
+		x, a := f.Requete.sql()
+		et(x, a...)
 	}
 	switch f.Bannies {
 	case "oui":
@@ -531,6 +563,8 @@ func indexer(l []Decision) *indexActif {
 }
 
 func (s *Suivi) relireActives(ctx context.Context, t time.Time) error {
+	s.muIndex.Lock() // sinon une lecture plus vieille pourrait passer après
+	defer s.muIndex.Unlock()
 	l, err := s.lireDecisions(ctx, `d.fin > ?1 AND d.levee = 0`, t.Unix())
 	if err != nil {
 		return err

@@ -296,9 +296,40 @@ cscli machines add mirador --password 'YOUR-PASSWORD' -f /dev/null
 - **Address**: the one of the local API (usually port 8080). Same machine with Docker: put both containers on the same Docker
   network, enter `http://crowdsec:8080` and tick "Private network". Another machine: through the local network or a VPN, with the
   same box, or with https. Do not open this API to the Internet.
-- **Ban**: an address, a /24 or a /64, from 4 hours to one year, with the 2FA code. Also from the page of an IP address.
+- **Several CrowdSec servers**: Settings of the page › "Follow another CrowdSec", ten at most. "All" or a single one, at the top of the page.
+  One that is down does not affect the others.
+- **Ban**: an address, a /24 or a /64, with the 2FA code, in every CrowdSec or a single one. Duration from the list, or "other…": `12h`, `3d`,
+  `2 weeks`, from one minute to one year. "Require a captcha" instead of a ban: only if your bouncer can show one. Also from the page of an IP address.
   Refused for your machines, your address, the "never blocked" addresses and the CrowdSec allowlists.
 - **Unban**: one or several ticked addresses. If it starts over, CrowdSec bans it again: to avoid that, add it to an allowlist.
+- **Search** (alerts and bans): `ssh lyon` (both words), `country:FR`, `scenario=crowdsecurity/ssh-bf` (exactly), `-machine:mail` or `NOT mail`,
+  `country:(FR OR DE)`, `ip:203.0.113.0/24`, `date>=2026-12-24`. The list of fields is under "How to search".
+- **Saved searches**: "★ Searches" button. Each user has their own, 30 at most. Same name: the new one replaces the old one.
+- **Deleting alerts**: tick boxes in "One by one", or the button on the page of the alert. Also deleted in CrowdSec, with no way back. Refused while
+  the address is banned. CrowdSec only accepts this from its trusted addresses, in its `config.yaml` (then restart it):
+
+```yaml
+api:
+  server:
+    trusted_ips:
+      - 127.0.0.1
+      - ::1
+      - MIRADOR-SERVER-ADDRESS
+```
+
+- **Metrics**: what CrowdSec reads, understands and sends. "nothing understood": this log is read for nothing, a collection is probably missing.
+  "nothing read any more": file moved, or service stopped. CrowdSec only shows this page to its own machine; to open it to the private network
+  (never to the Internet), in `config.yaml`:
+
+```yaml
+prometheus:
+  enabled: true
+  level: full
+  listen_addr: PRIVATE-ADDRESS-OF-THIS-MACHINE
+  listen_port: 6060
+```
+
+  Then, in Settings, one address per line (`http://10.0.0.5:6060/metrics`), one for each machine that reads logs, 20 at most in total.
 - **Allowlists**: read only. To change them, on the CrowdSec server: `cscli allowlists add NAME ADDRESS`.
 - **Not shown**: the community lists. They do block, but they are tens of thousands of addresses.
 - **Elsewhere in mirador**: page of an IP address, Cybersecurity (Attacks, Timeline), Blocked flows, mirador health.

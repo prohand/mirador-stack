@@ -369,12 +369,67 @@ func crowdsecDemo(t *testing.T, s *Serveur, now int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(crowdsec.Reglage{Adresse: srv.URL, Compte: fausselapi.Compte, MotDePasse: mdp})
+	// Un deuxième, à la maison, et les mesures du premier.
+	maison := &fausselapi.Serveur{}
+	srv2 := httptest.NewTLSServer(maison)
+	t.Cleanup(srv2.Close)
+	for i := range 40 {
+		a := fausselapi.Alerte{T: ici.Add(-time.Duration(i*i) * 7 * time.Minute), Scenario: scenarios[i%4], Machine: "nas", Valeur: fmt.Sprintf("198.51.100.%d", 30+i%23), Pays: pays[i%5], AS: reseaux[i%3], N: 4 + i}
+		if i%2 == 0 {
+			a.Decisions = []fausselapi.Decision{{Fin: a.T.Add(24 * time.Hour), Genre: []string{"ban", "captcha"}[i/2%2]}}
+		}
+		maison.Ajouter(a)
+	}
+	mesures := func(k int) string {
+		var b strings.Builder
+		for _, x := range []struct {
+			source, genre     string
+			lues, ok, versees int
+		}{{"/var/log/traefik/access.log", "traefik", 48210, 48180, 9120}, {"/var/log/auth.log", "syslog", 1830, 1204, 640}, {"mailcowdockerized-postfix-mailcow-1", "docker", 7421, 6890, 410}, {"/var/log/nginx/vieux-site.log", "nginx", 912, 0, 0}} {
+			for _, y := range []struct {
+				nom string
+				n   int
+			}{{"cs_parser_hits_total", x.lues}, {"cs_parser_hits_ok_total", x.ok}, {"cs_parser_hits_ko_total", x.lues - x.ok}} {
+				fmt.Fprintf(&b, "%s{source=%q,type=%q} %d\n", y.nom, x.source, x.genre, y.n*k)
+			}
+			fmt.Fprintf(&b, "cs_bucket_poured_total{name=\"crowdsecurity/ssh-bf\",source=%q,type=%q} %d\n", x.source, x.genre, x.versees*k)
+		}
+		b.WriteString("cs_parser_hits_total{source=\"/var/log/ancien.log\",type=\"syslog\"} 310\n")
+		for i, x := range scenarios {
+			fmt.Fprintf(&b, "cs_bucket_overflowed_total{name=%q} %d\ncs_bucket_poured_total{name=%q} %d\ncs_buckets{name=%q} %d\ncs_bucket_underflowed_total{name=%q} %d\n", x, (9-i)*k, x, (900-i*97)*k, x, i%3, x, (200-i*20)*k)
+		}
+		for i, x := range []string{"crowdsecurity/traefik-logs", "crowdsecurity/sshd-logs", "crowdsecurity/postfix-logs", "crowdsecurity/geoip-enrich"} {
+			fmt.Fprintf(&b, "cs_node_hits_total{name=%q} %d\ncs_node_hits_ok_total{name=%q} %d\ncs_node_hits_ko_total{name=%q} %d\n", x, (40000>>(2*i))*k, x, (38000>>(2*i))*k, x, (2000>>(2*i))*k)
+		}
+		for i, x := range []string{"traefik-bouncer", "cs-firewall-bouncer-vps-paris", "cs-firewall-bouncer-mail"} {
+			fmt.Fprintf(&b, "cs_lapi_bouncer_requests_total{bouncer=%q,method=\"GET\",route=\"/v1/decisions/stream\"} %d\n", x, (360-i*90)*k)
+		}
+		for i, x := range []string{"traefik", "vps-paris", "mail", "vps-lyon"} {
+			fmt.Fprintf(&b, "cs_lapi_machine_requests_total{machine=%q} %d\ncs_machines_last_heartbeat_timestamp{machine=%q} %d\n", x, 60*k, x, now-int64(20+i*i*i*9000))
+		}
+		fmt.Fprintf(&b, "cs_appsec_reqs_total{appsec_engine=\"appsec\",source=\"127.0.0.1:7422\"} %d\ncs_appsec_block_total{appsec_engine=\"appsec\",source=\"127.0.0.1:7422\"} %d\n", 5210*k, 37*k)
+		fmt.Fprintf(&b, "cs_appsec_rule_hits{rule_name=\"crowdsecurity/vpatch-env-access\"} %d\n", 21*k)
+		fmt.Fprintf(&b, "cs_active_decisions{action=\"ban\",origin=\"CAPI\",reason=\"ssh:bruteforce\"} 15212\ncs_active_decisions{action=\"ban\",origin=\"crowdsec\",reason=\"crowdsecurity/ssh-bf\"} 14\ncs_capi_last_pull_timestamp %d\n", now-3100)
+		return b.String()
+	}
+	faux.Mesures = mesures(3)
+	b, _ := json.Marshal(crowdsec.Config{Dernier: 2, Serveurs: []crowdsec.Reglage{
+		{ID: 1, Nom: "bureau", Adresse: srv.URL, Compte: fausselapi.Compte, MotDePasse: mdp, Mesures: []string{srv.URL + "/metrics"}},
+		{ID: 2, Nom: "maison", Adresse: srv2.URL, Compte: fausselapi.Compte, MotDePasse: mdp}}})
 	if _, err := s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'demo')`, crowdsec.CleReglage, string(b), now); err != nil {
 		t.Fatal(err)
 	}
-	for range 32 { // l'historique remonte trois jours par lecture
-		if err := s.crowdsec.Tour(t.Context(), ici); err != nil {
+	for i := range 32 { // l'historique remonte trois jours par lecture
+		quand := ici
+		if i == 0 { // un relevé d'il y a une heure
+			quand = ici.Add(-time.Hour)
+		}
+		if i == 1 {
+			faux.Mu.Lock()
+			faux.Mesures = mesures(4)
+			faux.Mu.Unlock()
+		}
+		if err := s.crowdsec.Tour(t.Context(), quand); err != nil {
 			t.Fatal(err)
 		}
 	}

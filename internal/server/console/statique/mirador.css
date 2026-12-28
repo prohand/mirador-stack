@@ -6859,9 +6859,28 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 .cs-reste { display: block; width: 84px; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--piste); } .cs-reste i { display: block; height: 3px; border-radius: 2px; background: var(--accent); }
 .cs-etat .pastille { white-space: nowrap; }
 .cs-filtres { margin: 0 0 12px; flex-wrap: wrap; }
-.cs-filtres input[type="search"] { flex: 1 1 220px; max-width: 360px; }
-.cs-export { margin-left: auto; white-space: nowrap; }
+.cs-export { white-space: nowrap; }
 .cs-bannir { align-items: flex-end; flex-wrap: wrap; }
+.cs-libre { display: none; }
+form:has(select[name="duree"] option[value="libre"]:checked) .cs-libre { display: inline-flex; }
+@supports not selector(:has(a)) { .cs-libre { display: inline-flex; } }
+.cs-serveurs { margin: 0 0 12px; flex-wrap: wrap; }
+/* Recherche : l'aide à gauche, les recherches gardées et l'export à droite. */
+.cs-filtres input[type="search"] { flex: 1 1 280px; max-width: 520px; }
+.cs-filtres input[aria-invalid="true"] { border-color: var(--erreur); }
+.cs-outils { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.cs-syntaxe { flex: 1 1 260px; min-width: 0; font-size: 14px; } .cs-syntaxe summary { cursor: pointer; color: var(--doux); }
+.cs-syntaxe dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 6px 24px; margin: 10px 0 6px; }
+.cs-syntaxe dl > div { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; } .cs-syntaxe dd { margin: 0; color: var(--doux); font-size: 13px; } .cs-syntaxe code { overflow-wrap: anywhere; }
+/* Mesures. */
+.cs-bilan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 8px; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon, 12px); }
+.cs-bilan > div { padding: 16px 20px; min-width: 0; } .cs-bilan > div + div { border-left: 1px solid var(--bord-doux); }
+.cs-bilan b { display: block; font-size: 26px; font-weight: 650; letter-spacing: -.01em; color: var(--titres); font-variant-numeric: tabular-nums; } .cs-bilan span { font-size: 13px; color: var(--doux); }
+.cs-agent h3 { margin: 18px 0 8px; } .cs-agent details { margin-top: 12px; }
+.cs-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 32px; } .cs-tables > div { min-width: 0; } .cs-tables td { overflow-wrap: anywhere; } .cs-tables :is(th, td):first-child { padding-left: 0; } .cs-tables :is(th, td):last-child { padding-right: 0; }
+.cs-outils > .ligne { align-items: center; margin: 0; } .cs-outils .cs-export .bouton { padding: 5px 12px; font-size: 13px; }
+.cs-reglage > summary { cursor: pointer; } .cs-reglage > summary h2 { display: inline; margin: 0; } .cs-reglage[open] > summary { margin-bottom: 14px; }
+@media (max-width: 760px) { .cs-bilan { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cs-bilan > div:nth-child(3) { border-left: 0; } .cs-bilan > div:nth-child(n+3) { border-top: 1px solid var(--bord-doux); } }
 /* Une alerte : qui, quoi, puis chaque tentative. */
 .cs-qui { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; } .cs-qui p { margin: 0; } .cs-drapeau { font-size: 34px; line-height: 1; }
 .cs-ip { font-size: 26px; font-weight: 650; letter-spacing: -.01em; overflow-wrap: anywhere; } .cs-ip a { color: var(--titres); text-decoration: none; } .cs-ip a:hover { text-decoration: underline; }
@@ -6874,6 +6893,6 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 .cs-suite-evts p { margin: 0; overflow-wrap: anywhere; } .cs-suite-evts .cs-date { color: var(--pale); font-size: 13px; }
 .cs-suite-evts dl { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 4px 0 0; font-size: 13px; } .cs-suite-evts dl > div { display: flex; gap: 6px; min-width: 0; }
 .cs-suite-evts dt { flex: none; color: var(--pale); } .cs-suite-evts dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
-@media (max-width: 640px) { .cs-suite-evts li { grid-template-columns: minmax(0, 1fr); } .cs-export { margin-left: 0; } .cs-faits { gap: 10px 24px; } }
-@media print { .cs-periode, .cs-filtres { display: none; } }
+@media (max-width: 640px) { .cs-suite-evts li { grid-template-columns: minmax(0, 1fr); } .cs-faits { gap: 10px 24px; } }
+@media print { .cs-periode, .cs-filtres, .cs-outils, .cs-serveurs { display: none; } }
 @media (forced-colors: active) { .cs-histo rect.cs-avec { fill: CanvasText; } .cs-histo rect.cs-sans { fill: GrayText; } .cs-cles i, .cs-maison, .cs-voyant::before, .cs-rang li i, .cs-reste i { forced-color-adjust: none; } }

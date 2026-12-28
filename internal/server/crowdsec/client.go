@@ -11,7 +11,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -146,6 +145,8 @@ func (c *client) connecter(ctx context.Context) (string, error) {
 // errAbsent : mauvaise adresse, ou fonction absente d'une version ancienne.
 var errAbsent = errors.New("rien à cette adresse : est-ce bien celle de l'API locale de CrowdSec ?")
 
+var errRefus = errors.New("CrowdSec refuse cette demande") //nolint:staticcheck // nom propre
+
 var errIllisible = errors.New("réponse illisible : est-ce bien l'adresse de l'API locale de CrowdSec ?")
 
 func errReponse(rep *http.Response) error {
@@ -155,7 +156,7 @@ func errReponse(rep *http.Response) error {
 	case rep.StatusCode == http.StatusNotFound:
 		return errAbsent
 	case rep.StatusCode == http.StatusForbidden:
-		return errors.New("CrowdSec refuse cette demande") //nolint:staticcheck // nom propre
+		return errRefus
 	}
 	return fmt.Errorf("CrowdSec : réponse %d", rep.StatusCode) //nolint:staticcheck // nom propre
 }
@@ -382,6 +383,20 @@ func parcourir(r io.Reader, f func(*alerteLAPI) error) error {
 	return nil
 }
 
+// une alerte par son numéro. errAbsent : CrowdSec ne l'a plus.
+func (c *client) une(ctx context.Context, id int64) (*alerteLAPI, error) {
+	rep, err := c.demander(ctx, http.MethodGet, "/v1/alerts/"+strconv.FormatInt(id, 10), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer rep.Body.Close()
+	var a alerteLAPI
+	if err := a.lire(json.NewDecoder(io.LimitReader(rep.Body, tailleMax))); err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
 // ilYA : durée écrite comme CrowdSec la lit.
 func ilYA(d time.Duration) string { return strconv.FormatInt(int64(max(d, 0)/time.Second), 10) + "s" }
 
@@ -415,25 +430,26 @@ func (c *client) permise(ctx context.Context, valeur string) (oui bool, raison s
 // --- Écritures -----------------------------------------------------------------------
 
 // bannir : une alerte avec sa décision, comme « cscli decisions add ».
-func (c *client) bannir(ctx context.Context, cible netip.Prefix, raison string, duree time.Duration, t time.Time) error {
+func (c *client) bannir(ctx context.Context, m Mesure, t time.Time) error {
+	cible := m.Cible
 	portee, valeur := "Range", cible.String()
 	if cible.IsSingleIP() {
 		portee, valeur = "Ip", cible.Addr().String()
 	}
-	type m = map[string]any
-	source := m{"scope": portee, "value": valeur}
+	type o = map[string]any
+	source := o{"scope": portee, "value": valeur}
 	if portee == "Range" {
 		source["range"] = valeur
 	} else {
 		source["ip"] = valeur
 	}
-	scenario := "mirador : " + raison
+	scenario := "mirador : " + m.Raison
 	le := t.UTC().Format(time.RFC3339)
 	var ids []string
-	if err := c.lireJSON(ctx, http.MethodPost, "/v1/alerts", []m{{
+	if err := c.lireJSON(ctx, http.MethodPost, "/v1/alerts", []o{{
 		"scenario": scenario, "scenario_hash": "", "scenario_version": "", "message": scenario, "capacity": 0, "leakspeed": "0", "simulated": false,
-		"events_count": 1, "events": []m{}, "start_at": le, "stop_at": le, "remediation": true, "source": source,
-		"decisions": []m{{"duration": duree.String(), "origin": "cscli", "scenario": scenario, "scope": portee, "type": "ban", "value": valeur}},
+		"events_count": 1, "events": []o{}, "start_at": le, "stop_at": le, "remediation": true, "source": source,
+		"decisions": []o{{"duration": m.Duree.String(), "origin": "cscli", "scenario": scenario, "scope": portee, "type": m.Genre, "value": valeur}},
 	}}, &ids); err != nil {
 		return err
 	}
@@ -461,4 +477,10 @@ func (c *client) lever(ctx context.Context, valeur string) (int, error) {
 
 func (c *client) leverUne(ctx context.Context, id int64) error {
 	return c.lireJSON(ctx, http.MethodDelete, "/v1/decisions/"+strconv.FormatInt(id, 10), nil, nil)
+}
+
+// effacer une alerte, ses événements et ses décisions. CrowdSec ne l'accepte que
+// depuis ses adresses de confiance.
+func (c *client) effacer(ctx context.Context, id int64) error {
+	return c.lireJSON(ctx, http.MethodDelete, "/v1/alerts/"+strconv.FormatInt(id, 10), nil, nil)
 }

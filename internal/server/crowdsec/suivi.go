@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package crowdsec lit et commande un CrowdSec par son API locale (SPEC
-// § 504), à la place de crowdsec-web-ui : alertes et bannissements chaque
+// Package crowdsec lit et commande un ou plusieurs CrowdSec par leur API locale
+// (SPEC § 504, § 505), à la place de crowdsec-web-ui : alertes et bannissements chaque
 // minute, listes blanches, bannir et débannir. Les listes communautaires de
 // CrowdSec ne sont pas lues.
 package crowdsec
@@ -13,8 +13,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,28 +41,61 @@ const (
 	maxListes     = 50
 	maxLignes     = 5000 // toutes listes blanches ensemble
 
-	DureeMax = 365 * 24 * time.Hour
+	DureeMax    = 365 * 24 * time.Hour
+	MaxServeurs = 10
 )
 
-// Reglage : un seul CrowdSec central.
+// Reglage d'un CrowdSec.
 type Reglage struct {
-	Adresse    string `json:"adresse"`
-	Compte     string `json:"compte"`
-	MotDePasse string `json:"mot_de_passe"` // chiffré
-	Prive      bool   `json:"prive"`        // adresse interne permise
+	ID         int64    `json:"id"` // à partir de 1, jamais repris par un autre
+	Nom        string   `json:"nom,omitempty"`
+	Adresse    string   `json:"adresse"`
+	Compte     string   `json:"compte"`
+	MotDePasse string   `json:"mot_de_passe"`      // chiffré
+	Prive      bool     `json:"prive"`             // adresse interne permise
+	Mesures    []string `json:"mesures,omitempty"` // pages /metrics
 }
 
-// LireReglage : ok faux si jamais réglé.
-func LireReglage(ctx context.Context, db *sql.DB) (r Reglage, ok bool, err error) {
+// Titre : le nom choisi, sinon la machine de l'adresse.
+func (r Reglage) Titre() string {
+	if r.Nom != "" {
+		return r.Nom
+	}
+	return hoteDe(r.Adresse)
+}
+
+func hoteDe(adresse string) string {
+	if u, err := url.Parse(adresse); err == nil && u.Hostname() != "" {
+		return u.Hostname()
+	}
+	return adresse
+}
+
+// Config : tous les CrowdSec suivis.
+type Config struct {
+	Serveurs []Reglage `json:"serveurs"`
+	Dernier  int64     `json:"dernier"` // dernier numéro donné
+}
+
+// Un : le réglage d'un CrowdSec ; nil : inconnu.
+func (c *Config) Un(id int64) *Reglage {
+	if i := slices.IndexFunc(c.Serveurs, func(r Reglage) bool { return r.ID == id }); i >= 0 {
+		return &c.Serveurs[i]
+	}
+	return nil
+}
+
+// LireConfig : vide si jamais réglé.
+func LireConfig(ctx context.Context, db *sql.DB) (c Config, err error) {
 	var brut string
 	err = db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, CleReglage).Scan(&brut)
 	if errors.Is(err, sql.ErrNoRows) {
-		return r, false, nil
+		return c, nil
 	}
 	if err == nil {
-		err = json.Unmarshal([]byte(brut), &r)
+		err = json.Unmarshal([]byte(brut), &c)
 	}
-	return r, err == nil && r.Adresse != "", err
+	return c, err
 }
 
 var errAdresse = errors.New("adresse attendue : https://crowdsec.example.org, ou http://10.0.0.5:8080 sur un réseau privé")
@@ -92,6 +125,7 @@ func Dechiffrer(cle []byte, x string) (string, error) { return secrets.Dechiffre
 
 // Liste blanche de CrowdSec.
 type Liste struct {
+	Serveur          string // le CrowdSec qui l'a ; vide s'il n'y en a qu'un
 	Nom, Description string
 	Console          bool // gérée dans la console en ligne de CrowdSec
 	Lignes           []LigneListe
@@ -102,7 +136,7 @@ type LigneListe struct {
 	Fin                 int64 // 0 : jamais
 }
 
-// Etat de la lecture.
+// Etat de la lecture d'un CrowdSec, ou de tous ensemble.
 type Etat struct {
 	Reglage        // sans le mot de passe
 	Regle          bool
@@ -120,7 +154,24 @@ type Etat struct {
 	DerniereAlerte int64
 }
 
-// Suivi de CrowdSec.
+// source : un CrowdSec suivi.
+type source struct {
+	id   int64
+	tout atomic.Bool // la lecture demandée relit tout
+
+	tour    sync.Mutex // une lecture à la fois
+	actLe   time.Time  // sous « tour » : dernières lectures larges
+	largeLe time.Time
+	mesLe   time.Time
+	sondes  map[string]*sonde // pages /metrics, par adresse
+
+	// Sous Suivi.mu :
+	cl      *client
+	etat    Etat
+	mesures []Mesures
+}
+
+// Suivi des CrowdSec.
 type Suivi struct {
 	DB       *sql.DB // crowdsec.db
 	Reglages *sql.DB // base de mirador
@@ -128,19 +179,16 @@ type Suivi struct {
 	Journal  *slog.Logger
 	HTTP     *http.Client // tests
 
-	tour    sync.Mutex // une lecture à la fois
-	actLe   time.Time  // sous « tour » : dernières lectures larges
-	largeLe time.Time
-	menage  time.Time
+	muMenage sync.Mutex
+	menage   time.Time
+	muIndex  sync.Mutex // une relecture des bannissements à la fois
 
 	mu      sync.RWMutex
-	cl      *client
-	etat    Etat
+	sources []*source
 	actives *indexActif
 
 	une    sync.Once
 	appel  chan struct{}
-	tout   atomic.Bool // la lecture demandée relit tout
 	regle  atomic.Bool
 	eteint atomic.Bool
 }
@@ -152,18 +200,10 @@ func (s *Suivi) Ouvrir(ctx context.Context) error {
 	if _, err := s.DB.ExecContext(ctx, schema); err != nil {
 		return err
 	}
-	lu, err := s.valeur(ctx, "lu")
-	if err != nil {
-		return err
-	}
-	if n, _ := strconv.ParseInt(lu, 10, 64); n > 0 {
-		s.etat.Le = time.Unix(n, 0)
-	}
 	if err := s.relireActives(ctx, time.Now()); err != nil {
 		return err
 	}
-	_, err = s.synchroniser(ctx)
-	return err
+	return s.Synchroniser(ctx)
 }
 
 // Regle : réglé et allumé (entrée du menu), sans lire la base.
@@ -175,78 +215,156 @@ func (s *Suivi) Configure() bool { return s.regle.Load() }
 // Eteint : fonction éteinte (Réglages › Fonctions).
 func (s *Suivi) Eteint() bool { return s.eteint.Load() }
 
-// Etat : le dernier connu. Rien n'est demandé à CrowdSec.
-func (s *Suivi) Etat() Etat {
+// liste : les CrowdSec suivis, dans l'ordre du réglage.
+func (s *Suivi) liste() []*source {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.etat
+	return slices.Clone(s.sources)
+}
+
+func (s *Suivi) suivie(x *source) bool { return slices.Contains(s.liste(), x) }
+
+// etatDe : le dernier connu.
+func (s *Suivi) etatDe(x *source) Etat {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return x.etat
+}
+
+// Etats : le dernier connu de chaque CrowdSec. Rien ne leur est demandé.
+func (s *Suivi) Etats() (l []Etat) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, x := range s.sources {
+		l = append(l, x.etat)
+	}
+	return l
+}
+
+// Etat : tous ensemble. Une seule panne, une seule lecture en retard se voit.
+func (s *Suivi) Etat() (e Etat) {
+	l := s.Etats()
+	if len(l) == 1 {
+		return l[0]
+	}
+	for i, x := range l {
+		if i == 0 || x.Le.Before(e.Le) {
+			e.Le = x.Le
+		}
+		if i == 0 || x.ListesLe.Before(e.ListesLe) {
+			e.ListesLe = x.ListesLe
+		}
+		if e.Erreur == "" {
+			e.Erreur = x.Erreur
+		}
+		if e.ListesErreur == "" {
+			e.ListesErreur = x.ListesErreur
+		}
+		for _, y := range x.Listes {
+			y.Serveur = x.Titre()
+			e.Listes = append(e.Listes, y)
+		}
+		e.Regle, e.Essaye, e.Silence = true, e.Essaye || x.Essaye, e.Silence || x.Silence
+		e.Reste, e.Heure, e.Habitude = e.Reste+x.Reste, e.Heure+x.Heure, e.Habitude+x.Habitude
+		e.Histo, e.DerniereAlerte = max(e.Histo, x.Histo), max(e.DerniereAlerte, x.DerniereAlerte)
+	}
+	return e
 }
 
 // Demander : relit tout, dans la foulée.
 func (s *Suivi) Demander() {
 	s.init()
-	s.tout.Store(true)
+	for _, x := range s.liste() {
+		x.tout.Store(true)
+	}
 	select {
 	case s.appel <- struct{}{}:
 	default:
 	}
 }
 
-// Synchroniser : après un changement du réglage.
+// Synchroniser : relit le réglage. Un CrowdSec retiré n'est plus lu ; ses
+// alertes sont effacées par Retirer.
 func (s *Suivi) Synchroniser(ctx context.Context) error {
-	_, err := s.synchroniser(ctx)
-	return err
-}
-
-func (s *Suivi) synchroniser(ctx context.Context) (Reglage, error) {
-	r, ok, err := LireReglage(ctx, s.Reglages)
+	k, err := LireConfig(ctx, s.Reglages)
 	if err != nil {
-		return r, err
+		return err
 	}
 	var eteint bool
 	if err := s.Reglages.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM reglages WHERE cle = ?)`, CleEteint).Scan(&eteint); err != nil {
-		return r, err
-	}
-	s.eteint.Store(eteint)
-	s.regle.Store(ok)
-	sans := r
-	sans.MotDePasse = ""
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.etat.Reglage != sans { // autre adresse ou autre compte
-		s.etat.Erreur, s.etat.Essaye = "", false
-	}
-	s.etat.Reglage, s.etat.Regle = sans, ok
-	return r, nil
-}
-
-// Retirer : plus rien n'est gardé.
-func (s *Suivi) Retirer(ctx context.Context) error {
-	s.tour.Lock()
-	defer s.tour.Unlock()
-	s.actLe, s.largeLe = time.Time{}, time.Time{}
-	if err := s.vider(ctx); err != nil {
 		return err
 	}
+	lus := map[int64]time.Time{}
+	for _, r := range k.Serveurs {
+		v, err := s.valeur(ctx, cleDe("lu", r.ID))
+		if err != nil {
+			return err
+		}
+		if n, _ := strconv.ParseInt(v, 10, 64); n > 0 {
+			lus[r.ID] = time.Unix(n, 0)
+		}
+	}
 	s.mu.Lock()
-	s.etat, s.actives, s.cl = Etat{}, nil, nil
-	s.mu.Unlock()
-	return s.Synchroniser(ctx)
+	defer s.mu.Unlock()
+	avant := s.sources
+	s.sources = nil
+	for _, r := range k.Serveurs {
+		r.MotDePasse = ""
+		var x *source
+		if i := slices.IndexFunc(avant, func(x *source) bool { return x.id == r.ID }); i >= 0 {
+			x = avant[i]
+		} else {
+			x = &source{id: r.ID, etat: Etat{Le: lus[r.ID]}, sondes: map[string]*sonde{}}
+		}
+		if y := x.etat; y.Adresse != r.Adresse || y.Compte != r.Compte || y.Prive != r.Prive { // autre adresse ou autre compte
+			x.etat.Erreur, x.etat.Essaye = "", false
+		}
+		x.etat.Reglage, x.etat.Regle = r, true
+		s.sources = append(s.sources, x)
+	}
+	s.eteint.Store(eteint)
+	s.regle.Store(len(k.Serveurs) > 0)
+	return nil
+}
+
+// Retirer : à appeler une fois le CrowdSec sorti du réglage. Plus rien de lui
+// n'est gardé.
+func (s *Suivi) Retirer(ctx context.Context, id int64) error {
+	l := s.liste()
+	if i := slices.IndexFunc(l, func(x *source) bool { return x.id == id }); i >= 0 {
+		l[i].tour.Lock() // la lecture en cours finit d'abord ; les suivantes voient qu'il est parti
+		defer l[i].tour.Unlock()
+	}
+	if err := s.Synchroniser(ctx); err != nil {
+		return err
+	}
+	if err := s.vider(ctx, id); err != nil {
+		return err
+	}
+	return s.relireActives(ctx, time.Now())
 }
 
 // client : le même tant que le réglage ne change pas (jeton gardé).
-func (s *Suivi) client(r Reglage) (*client, error) {
+func (s *Suivi) client(ctx context.Context, x *source) (*client, error) {
+	k, err := LireConfig(ctx, s.Reglages)
+	if err != nil {
+		return nil, err
+	}
+	r := k.Un(x.id)
+	if r == nil {
+		return nil, errors.New("CrowdSec n'est pas réglé, ou la fonction est éteinte") //nolint:staticcheck // nom propre
+	}
 	mdp, err := Dechiffrer(s.Cle, r.MotDePasse)
 	if err != nil {
 		return nil, errors.New("mot de passe illisible : le saisir à nouveau")
 	}
-	x := cible{Adresse: r.Adresse, Compte: r.Compte, MotDePasse: mdp, Prive: r.Prive}
+	y := cible{Adresse: r.Adresse, Compte: r.Compte, MotDePasse: mdp, Prive: r.Prive}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cl == nil || s.cl.cible != x {
-		s.cl = nouveauClient(x, s.HTTP)
+	if x.cl == nil || x.cl.cible != y {
+		x.cl = nouveauClient(y, s.HTTP)
 	}
-	return s.cl, nil
+	return x.cl, nil
 }
 
 // Essayer : réglage saisi, avant de l'enregistrer. Rend le nombre d'alertes du
@@ -260,69 +378,92 @@ func (s *Suivi) Essayer(ctx context.Context, r Reglage, mdp string) (n int, err 
 	return n, err
 }
 
-// Tour : une lecture.
+// Tour : une lecture de chaque CrowdSec, en même temps : l'un en panne ne
+// retient pas les autres.
 func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
-	s.tour.Lock()
-	defer s.tour.Unlock()
-	r, err := s.synchroniser(ctx)
-	if err != nil || !s.Regle() {
+	if err := s.Synchroniser(ctx); err != nil || !s.Regle() {
 		return err
 	}
-	lecture := s.lire(ctx, r, t)
+	l := s.liste()
+	errs := make([]error, len(l)+1)
+	var attente sync.WaitGroup
+	for i, x := range l {
+		attente.Go(func() { errs[i] = s.tourDe(ctx, x, t) })
+	}
+	attente.Wait()
 	if ctx.Err() != nil {
 		return nil
 	}
-	err = s.relireActives(ctx, t)
-	heure, habitude, derniere, e := s.rythmeAlertes(ctx, t)
-	err = errors.Join(err, e)
-	if lecture == nil {
-		err = errors.Join(err, s.poser(ctx, "lu", strconv.FormatInt(t.Unix(), 10)))
-	}
+	s.muMenage.Lock()
+	defer s.muMenage.Unlock()
 	if t.Sub(s.menage) >= time.Hour {
 		s.menage = t
-		err = errors.Join(err, s.purger(ctx, t))
+		errs[len(l)] = s.purger(ctx, t)
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Suivi) tourDe(ctx context.Context, x *source, t time.Time) error {
+	x.tour.Lock()
+	defer x.tour.Unlock()
+	if !s.suivie(x) { // retiré entre-temps
+		return nil
+	}
+	lecture := s.lire(ctx, x, t)
+	if ctx.Err() != nil {
+		return nil
+	}
+	err := s.relireActives(ctx, t)
+	heure, habitude, derniere, e := s.rythmeAlertes(ctx, x.id, t)
+	err = errors.Join(err, e)
+	if lecture == nil {
+		err = errors.Join(err, s.poser(ctx, cleDe("lu", x.id), strconv.FormatInt(t.Unix(), 10)))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	x := &s.etat
-	x.Essaye, x.Heure, x.Habitude, x.DerniereAlerte = true, heure, habitude, derniere
-	if x.Erreur = ""; lecture != nil {
-		x.Erreur = lecture.Error()
+	y := &x.etat
+	y.Essaye, y.Heure, y.Habitude, y.DerniereAlerte = true, heure, habitude, derniere
+	if y.Erreur = ""; lecture != nil {
+		y.Erreur = lecture.Error()
 		return err
 	}
-	x.Le = t
-	x.Silence = derniere > 0 && t.Unix()-derniere > 86400 && habitude*24 >= 10
+	y.Le = t
+	y.Silence = derniere > 0 && t.Unix()-derniere > 86400 && habitude*24 >= 10
 	return err
 }
 
-func (s *Suivi) lire(ctx context.Context, r Reglage, t time.Time) error {
-	c, err := s.client(r)
+func (s *Suivi) lire(ctx context.Context, x *source, t time.Time) error {
+	tout := x.tout.Swap(false)
+	if tout || t.Sub(x.mesLe) >= rythmeMesures {
+		x.mesLe = t
+		s.lireMesures(ctx, x, t) // même si l'API ne répond pas
+	}
+	c, err := s.client(ctx, x)
 	if err != nil {
 		return err
 	}
 	if err := c.battre(ctx); err != nil && !errors.Is(err, errAbsent) {
 		return err
 	}
-	tout := s.tout.Swap(false)
 	// Les récentes d'abord : un bannissement tout neuf est ainsi connu avant
 	// la liste de ceux en cours.
 	depuis := recouvre
-	if le := s.Etat().Le; !le.IsZero() {
+	if le := s.etatDe(x).Le; !le.IsZero() {
 		depuis += t.Sub(le)
 	}
-	large := t.Sub(s.largeLe) >= rythmeLarge
+	large := t.Sub(x.largeLe) >= rythmeLarge
 	if large {
 		depuis = max(depuis, retard)
 	}
-	if _, err := s.prendre(ctx, c, url.Values{"since": {ilYA(min(depuis, Garde))}}, t, nil); err != nil {
+	if _, err := s.prendre(ctx, x.id, c, url.Values{"since": {ilYA(min(depuis, Garde))}}, t, nil); err != nil {
 		return err
 	}
 	if large {
-		s.largeLe = t
+		x.largeLe = t
 	}
-	if tout || t.Sub(s.actLe) >= rythmeActives {
+	if tout || t.Sub(x.actLe) >= rythmeActives {
 		vues, sauf := map[int64]bool{}, map[int64]bool{}
-		reste, err := s.prendre(ctx, c, url.Values{"has_active_decision": {"true"}, "simulated": {"false"}}, t, func(a Alerte, reste int) {
+		reste, err := s.prendre(ctx, x.id, c, url.Values{"has_active_decision": {"true"}, "simulated": {"false"}}, t, func(a Alerte, reste int) {
 			for _, d := range a.Decisions {
 				vues[d.ID] = true
 			}
@@ -333,28 +474,28 @@ func (s *Suivi) lire(ctx context.Context, r Reglage, t time.Time) error {
 		if err != nil {
 			return err
 		}
-		if err := s.leverAbsentes(ctx, vues, sauf, t); err != nil {
+		if err := s.leverAbsentes(ctx, x.id, vues, sauf, t); err != nil {
 			return err
 		}
-		s.actLe = t
+		x.actLe = t
 		s.mu.Lock()
-		s.etat.Reste = reste
+		x.etat.Reste = reste
 		s.mu.Unlock()
 	}
-	if err := s.remonter(ctx, c, t); err != nil {
+	if err := s.remonter(ctx, x, c, t); err != nil {
 		return err
 	}
-	if e := s.Etat(); tout || t.Sub(e.ListesLe) >= rythmeListes {
-		s.lireListes(ctx, c, t)
+	if e := s.etatDe(x); tout || t.Sub(e.ListesLe) >= rythmeListes {
+		s.lireListes(ctx, x, c, t)
 	}
 	return nil
 }
 
 // prendre : lit et écrit par lots ; jamais toute la réponse en mémoire.
-func (s *Suivi) prendre(ctx context.Context, c *client, v url.Values, t time.Time, vue func(Alerte, int)) (reste int, err error) {
+func (s *Suivi) prendre(ctx context.Context, serveur int64, c *client, v url.Values, t time.Time, vue func(Alerte, int)) (reste int, err error) {
 	var lot []Alerte
 	err = c.alertes(ctx, v, func(a *alerteLAPI) error {
-		x, ok := convertir(a, t)
+		x, ok := convertir(a, serveur, t)
 		if !ok {
 			return nil
 		}
@@ -375,8 +516,8 @@ func (s *Suivi) prendre(ctx context.Context, c *client, v url.Values, t time.Tim
 
 // remonter : au premier branchement, ce que CrowdSec a gardé, trois jours par
 // tour, du plus récent au plus ancien.
-func (s *Suivi) remonter(ctx context.Context, c *client, t time.Time) error {
-	v, err := s.valeur(ctx, "histo")
+func (s *Suivi) remonter(ctx context.Context, x *source, c *client, t time.Time) error {
+	v, err := s.valeur(ctx, cleDe("histo", x.id))
 	if err != nil || v == "fini" {
 		return err
 	}
@@ -388,7 +529,7 @@ func (s *Suivi) remonter(ctx context.Context, c *client, t time.Time) error {
 	if debut.Before(fond) {
 		debut = fond
 	}
-	if _, err := s.prendre(ctx, c, url.Values{"since": {ilYA(t.Sub(debut))}, "until": {ilYA(t.Sub(jusqu) - time.Minute)}}, t, nil); err != nil {
+	if _, err := s.prendre(ctx, x.id, c, url.Values{"since": {ilYA(t.Sub(debut))}, "until": {ilYA(t.Sub(jusqu) - time.Minute)}}, t, nil); err != nil {
 		return err
 	}
 	v = strconv.FormatInt(debut.Unix(), 10)
@@ -396,14 +537,14 @@ func (s *Suivi) remonter(ctx context.Context, c *client, t time.Time) error {
 		v = "fini"
 	}
 	s.mu.Lock()
-	s.etat.Histo = debut.Unix()
+	x.etat.Histo = debut.Unix()
 	s.mu.Unlock()
-	return s.poser(ctx, "histo", v)
+	return s.poser(ctx, cleDe("histo", x.id), v)
 }
 
 // lireListes : une version ancienne de CrowdSec ne les a pas ; ce n'est pas
 // une panne.
-func (s *Suivi) lireListes(ctx context.Context, c *client, t time.Time) {
+func (s *Suivi) lireListes(ctx context.Context, src *source, c *client, t time.Time) {
 	l, err := c.listes(ctx)
 	var out []Liste
 	n := 0
@@ -425,24 +566,25 @@ func (s *Suivi) lireListes(ctx context.Context, c *client, t time.Time) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.etat.ListesLe, s.etat.ListesErreur = t, ""
+	src.etat.ListesLe, src.etat.ListesErreur = t, ""
 	switch {
 	case errors.Is(err, errAbsent):
-		s.etat.ListesErreur = "cette version de CrowdSec n'a pas de listes blanches (il faut la 1.6.8 ou plus récente)"
+		src.etat.ListesErreur = "cette version de CrowdSec n'a pas de listes blanches (il faut la 1.6.8 ou plus récente)"
 	case err != nil:
-		s.etat.ListesErreur = err.Error()
+		src.etat.ListesErreur = err.Error()
 	default:
-		s.etat.Listes = out
+		src.etat.Listes = out
 	}
 }
 
 // rythmeAlertes : dernière heure, moyenne par heure des 7 jours d'avant, et
 // date de la dernière.
-func (s *Suivi) rythmeAlertes(ctx context.Context, t time.Time) (heure int, habitude float64, derniere int64, err error) {
+func (s *Suivi) rythmeAlertes(ctx context.Context, serveur int64, t time.Time) (heure int, habitude float64, derniere int64, err error) {
 	var n int
 	var premiere int64
-	err = s.DB.QueryRowContext(ctx, `SELECT coalesce(sum(t > ?2), 0), coalesce(sum(t <= ?2), 0), coalesce(min(t), 0), coalesce(max(t), 0) FROM alertes WHERE t > ?1 AND simulee = 0`,
-		t.Add(-7*24*time.Hour-time.Hour).Unix(), t.Add(-time.Hour).Unix()).Scan(&heure, &n, &premiere, &derniere)
+	bas, haut := numeros(serveur)
+	err = s.DB.QueryRowContext(ctx, `SELECT coalesce(sum(t > ?2), 0), coalesce(sum(t <= ?2), 0), coalesce(min(t), 0), coalesce(max(t), 0) FROM alertes WHERE t > ?1 AND simulee = 0 AND id BETWEEN ?3 AND ?4`,
+		t.Add(-7*24*time.Hour-time.Hour).Unix(), t.Add(-time.Hour).Unix(), bas, haut).Scan(&heure, &n, &premiere, &derniere)
 	if h := float64(t.Unix()-3600-premiere) / 3600; n > 0 && h > 0 {
 		habitude = float64(n) / max(h, 24)
 	}
@@ -470,102 +612,11 @@ func (s *Suivi) Boucle(ctx context.Context) {
 	}
 }
 
-// --- Bannir et débannir ----------------------------------------------------------------
-
-// ErrPermise : l'adresse est dans une liste blanche de CrowdSec.
-type ErrPermise struct{ Raison string }
-
-func (e ErrPermise) Error() string {
-	return "dans une liste blanche de CrowdSec : pas bannie (" + e.Raison + ")"
-}
-
-func (s *Suivi) pret(ctx context.Context) (*client, error) {
-	r, err := s.synchroniser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !s.Regle() {
-		return nil, errors.New("CrowdSec n'est pas réglé, ou la fonction est éteinte") //nolint:staticcheck // nom propre
-	}
-	return s.client(r)
-}
-
-// Bannir une adresse ou une plage. L'appelant a déjà vérifié que ce n'est pas
-// une adresse à protéger.
-func (s *Suivi) Bannir(ctx context.Context, x netip.Prefix, raison string, duree time.Duration, t time.Time) error {
-	if duree < time.Minute || duree > DureeMax {
-		return errors.New("durée : d'une minute à un an")
-	}
-	c, err := s.pret(ctx)
-	if err != nil {
-		return err
-	}
-	valeur := x.String()
-	if x.IsSingleIP() {
-		valeur = x.Addr().String()
-	}
-	// CrowdSec ne regarde pas ses listes blanches pour un ajout à la main.
-	oui, pourquoi, err := c.permise(ctx, valeur)
-	if err != nil && !errors.Is(err, errAbsent) {
-		return err
-	}
-	if oui {
-		return ErrPermise{pourquoi}
-	}
-	if err := c.bannir(ctx, x, nettoyer(raison, maxTexte), duree, t); err != nil {
-		return err
-	}
-	defer s.Demander()
-	// Montré tout de suite. Une lecture est déjà en cours, ou celle-ci rate :
-	// la suivante, demandée juste au-dessus, le montrera.
-	if s.tour.TryLock() {
-		defer s.tour.Unlock()
-		if _, err := s.prendre(ctx, c, url.Values{"since": {ilYA(recouvre)}}, t, nil); err != nil {
-			s.Journal.Warn("relecture après un bannissement", "erreur", err)
-		} else if err := s.relireActives(ctx, t); err != nil {
-			s.Journal.Warn("relecture après un bannissement", "erreur", err)
-		}
-	}
-	return nil
-}
-
-// Debannir : toutes les décisions sur cette valeur exacte. Rend leur nombre.
-func (s *Suivi) Debannir(ctx context.Context, valeur string) (int, error) {
-	c, err := s.pret(ctx)
-	if err != nil {
-		return 0, err
-	}
-	n, err := c.lever(ctx, valeur)
-	if err != nil {
-		return 0, err
-	}
-	if n == 0 { // écrite autrement dans CrowdSec (IPv6 longue…) : par numéro
-		l, err := s.lireDecisions(ctx, `d.valeur = ?1 AND d.fin > ?2`, valeur, time.Now().Unix())
-		if err != nil {
-			return 0, err
-		}
-		for _, d := range l {
-			if err := c.leverUne(ctx, d.ID); err != nil && !errors.Is(err, errAbsent) {
-				return n, err
-			}
-			n++
-		}
-	}
-	// Montré tout de suite, sans attendre la lecture suivante.
-	t := time.Now()
-	if _, err := s.DB.ExecContext(ctx, `UPDATE decisions SET fin = ?1, levee = 1 WHERE valeur = ?2 AND fin > ?1`, t.Unix(), valeur); err != nil {
-		return n, err
-	}
-	s.Demander()
-	return n, s.relireActives(ctx, t)
-}
-
 // --- Séries -------------------------------------------------------------------------------
 
 // Series : pour les alertes de mirador.
 func (s *Suivi) Series(ajout func(nom string, v float64, etq ...string)) {
-	e := s.Etat()
-	if !s.Regle() || !e.Essaye {
+	if !s.Regle() {
 		return
 	}
 	un := func(b bool) float64 {
@@ -574,15 +625,25 @@ func (s *Suivi) Series(ajout func(nom string, v float64, etq ...string)) {
 		}
 		return 0
 	}
-	ajout("mirador_crowdsec_joignable", un(e.Erreur == ""))
-	if e.Erreur != "" { // chiffres d'avant la panne : rien à en dire
-		return
-	}
-	ajout("mirador_crowdsec_alertes_heure", float64(e.Heure))
-	ajout("mirador_crowdsec_alertes_habitude", e.Habitude)
-	ajout("mirador_crowdsec_silence", un(e.Silence))
+	bannis := map[int64]int{}
 	if x := s.index(); x != nil {
-		ajout("mirador_crowdsec_bannissements", float64(len(x.liste)+e.Reste))
+		for _, d := range x.liste {
+			bannis[d.Serveur()]++
+		}
+	}
+	for _, e := range s.Etats() {
+		if !e.Essaye {
+			continue
+		}
+		dire := func(nom string, v float64) { ajout(nom, v, "serveur", e.Titre()) }
+		dire("mirador_crowdsec_joignable", un(e.Erreur == ""))
+		if e.Erreur != "" { // chiffres d'avant la panne : rien à en dire
+			continue
+		}
+		dire("mirador_crowdsec_alertes_heure", float64(e.Heure))
+		dire("mirador_crowdsec_alertes_habitude", e.Habitude)
+		dire("mirador_crowdsec_silence", un(e.Silence))
+		dire("mirador_crowdsec_bannissements", float64(bannis[e.ID]+e.Reste))
 	}
 }
 

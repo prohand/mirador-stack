@@ -84,8 +84,11 @@ func TestPageCrowdsec(t *testing.T) {
 	// Autre adresse : le mot de passe gardé n'y part pas.
 	v := regler("")
 	v.Set("adresse", "https://ailleurs.example")
+	v.Set("serveur", "1")
 	pageContient(t, envoyer(v), []string{"saisir aussi le mot de passe"}, nil)
-	pageContient(t, envoyer(regler("")), []string{"CrowdSec enregistré"}, nil)
+	v = regler("")
+	v.Set("serveur", "1")
+	pageContient(t, envoyer(v), []string{"CrowdSec enregistré"}, nil)
 
 	lire := func() {
 		t.Helper()
@@ -122,8 +125,8 @@ func TestPageCrowdsec(t *testing.T) {
 	pageContient(t, page("/crowdsec.json?vue=alertes"), []string{`"adresse":"203.0.113.80"`, `"scenario":"crowdsecurity/http-probing"`}, nil)
 
 	// Croisements.
-	pageContient(t, page("/address?ip=203.0.113.66"), []string{`id="crowdsec"`, "Débannir", "ssh-bf"}, []string{"Bannir dans CrowdSec"})
-	pageContient(t, page("/address?ip=203.0.113.80"), []string{`id="crowdsec"`, "Bannir dans CrowdSec"}, nil)
+	pageContient(t, page("/address?ip=203.0.113.66"), []string{`id="crowdsec"`, "Débannir", "ssh-bf"}, []string{"Appliquer dans CrowdSec"})
+	pageContient(t, page("/address?ip=203.0.113.80"), []string{`id="crowdsec"`, "Appliquer dans CrowdSec"}, nil)
 	pageContient(t, page("/cybersecurity?vue=adresses"), []string{"bannie par CrowdSec"}, nil)
 	pageContient(t, page("/cybersecurity?vue=chronologie&ip=203.0.113.66"), []string{"crowdsecurity/ssh-bf · bannie"}, nil)
 	pageContient(t, page("/integrations"), []string{"CrowdSec", "1 bannissement en cours"}, nil)
@@ -158,7 +161,7 @@ func TestPageCrowdsec(t *testing.T) {
 	// Débannir : une partie cochée, ou rien.
 	pageContient(t, envoyer(url.Values{"action": {"debannir"}}), []string{"Rien de coché"}, nil)
 	pageContient(t, envoyer(url.Values{"action": {"debannir"}, "cible": {"203.0.113.90", "192.0.2.0/24"}}), []string{"2 bannissements retirés"}, []string{`value="203.0.113.90"`})
-	pageContient(t, envoyer(url.Values{"action": {"debannir"}, "cible": {"203.0.113.66"}, "retour": {"/address?ip=203.0.113.66"}}), []string{"1 bannissement retiré", "Bannir dans CrowdSec"}, nil)
+	pageContient(t, envoyer(url.Values{"action": {"debannir"}, "cible": {"203.0.113.66"}, "retour": {"/address?ip=203.0.113.66"}}), []string{"1 bannissement retiré", "Appliquer dans CrowdSec"}, nil)
 	// Retour : jamais ailleurs que dans mirador.
 	for _, x := range []string{"https://mauvais.example", "//mauvais.example", "/address?ip=\r\nX: y", "/logout"} {
 		w := url.Values{"csrf": {b.csrf(cl, cheminCrowdsec)}, "action": {"debannir"}, "retour": {x}}
@@ -199,7 +202,7 @@ func TestPageCrowdsec(t *testing.T) {
 	_ = s.Tour(t.Context(), b.h.maintenant())
 	pageContient(t, page(cheminCrowdsec), []string{"CrowdSec ne répond pas comme attendu"}, nil)
 	pageContient(t, page("/mirador-health"), []string{"CrowdSec"}, nil)
-	pageContient(t, envoyer(url.Values{"action": {"retirer"}}), []string{"plus suivi : mot de passe et alertes effacés", "Tester et enregistrer"}, []string{`href="/crowdsec"`})
+	pageContient(t, envoyer(url.Values{"action": {"retirer"}, "serveur": {"1"}}), []string{"plus suivi : mot de passe et alertes effacés", "Tester et enregistrer"}, []string{`href="/crowdsec"`})
 	if n, _, _, err := s.Total(t.Context(), crowdsec.Filtre{Simulees: true}); n != 0 || err != nil {
 		t.Error("alertes gardées", n, err)
 	}
@@ -259,6 +262,122 @@ func TestScenarioCS(t *testing.T) {
 	} {
 		if scenarioCS(x) != y[0] || ficheScenario(x) != y[1] {
 			t.Errorf("%s : %q %q", x, scenarioCS(x), ficheScenario(x))
+		}
+	}
+}
+
+// Plusieurs CrowdSec, recherche écrite et gardée, effacer, captcha, durée
+// libre, mesures (SPEC § 505).
+func TestCrowdsecComplet(t *testing.T) {
+	b := nouveauBanc(t)
+	b.h.avancer(time.Since(b.h.maintenant()))
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	s, un, adresse := b.crowdsecEssai(t)
+	deux := &fausselapi.Serveur{}
+	srv := httptest.NewTLSServer(deux)
+	t.Cleanup(srv.Close)
+	t0 := b.h.maintenant()
+	un.Ajouter(fausselapi.Alerte{T: t0.Add(-time.Hour), Scenario: "crowdsecurity/ssh-bf", Machine: "vps", Valeur: "203.0.113.66", Pays: "NL", N: 6})
+	un.Ajouter(fausselapi.Alerte{T: t0.Add(-time.Hour), Scenario: "crowdsecurity/http-probing", Machine: "web", Valeur: "203.0.113.67", Pays: "DE", N: 60})
+	deux.Ajouter(fausselapi.Alerte{T: t0.Add(-time.Hour), Scenario: "crowdsecurity/ssh-bf", Machine: "nas", Valeur: "203.0.113.80", Pays: "NL", N: 9,
+		Decisions: []fausselapi.Decision{{Fin: t0.Add(time.Hour)}}})
+	page := func(chemin string) string {
+		t.Helper()
+		code, corps, _ := b.get(cl, chemin)
+		if code != http.StatusOK {
+			t.Fatalf("%s : %d\n%s", chemin, code, raccourcirTexte(corps, 500))
+		}
+		return corps
+	}
+	envoyer := func(v url.Values) string {
+		t.Helper()
+		v.Set("csrf", b.csrf(cl, cheminCrowdsec))
+		_, _, h := b.post(cl, cheminCrowdsec, v)
+		return page(h.Get("Location"))
+	}
+	regler := func(id, a, nom, mesures string) url.Values {
+		return url.Values{"action": {"enregistrer"}, "serveur": {id}, "nom": {nom}, "adresse": {a}, "compte": {fausselapi.Compte}, "mdp": {fausselapi.MotDePasse}, "mesures": {mesures}}
+	}
+	un.Mu.Lock()
+	un.Mesures = "cs_parser_hits_total{source=\"/var/log/<i>auth\",type=\"syslog\"} 900\ncs_active_decisions{action=\"ban\",origin=\"CAPI\",reason=\"x\"} 15000\n"
+	un.Mu.Unlock()
+	pageContient(t, envoyer(regler("", adresse, "bureau", adresse+"/metrics")), []string{"CrowdSec enregistré"}, nil)
+	pageContient(t, envoyer(regler("", adresse, "x", "")), []string{"Ce CrowdSec est déjà suivi"}, nil)
+	pageContient(t, envoyer(regler("", srv.URL, "bureau", "")), []string{"porte déjà ce nom"}, nil)
+	pageContient(t, envoyer(regler("", srv.URL, "maison", "ftp://x")), []string{"message erreur", "mesures"}, nil)
+	pageContient(t, envoyer(regler("", srv.URL, "maison", "")), []string{"CrowdSec enregistré"}, nil)
+	pageContient(t, envoyer(regler("9", srv.URL, "z", "")), []string{"CrowdSec inconnu"}, nil)
+	if err := s.Tour(t.Context(), t0); err != nil {
+		t.Fatal(err)
+	}
+
+	pageContient(t, page(cheminCrowdsec), []string{"Vos CrowdSec", "bureau", "maison", "serveur=2"}, nil)
+	pageContient(t, page(cheminCrowdsec+"?serveur=2"), []string{"203.0.113.80"}, []string{"Vos CrowdSec", "203.0.113.66"})
+	pageContient(t, page(cheminCrowdsec+"?vue=alertes&serveur=1"), []string{"203.0.113.66", "203.0.113.67"}, []string{"203.0.113.80"})
+	pageContient(t, page(cheminCrowdsec+"?vue=bannissements&serveur=1"), []string{"Aucun bannissement en cours."}, []string{"203.0.113.80"})
+	pageContient(t, page(cheminCrowdsec+"?vue=mesures"), []string{"&lt;i&gt;auth", "15\u202f000", "900"}, []string{"<i>auth"})
+	pageContient(t, page(cheminCrowdsec+"?vue=reglages"), []string{`id="crowdsec-1"`, `id="crowdsec-2"`, "Suivre un autre CrowdSec", "trusted_ips"}, []string{fausselapi.MotDePasse})
+	pageContient(t, page("/mirador-health"), []string{"CrowdSec"}, nil)
+
+	// Recherche.
+	chercher := func(q string) string { return page(cheminCrowdsec + "?vue=alertes&q=" + url.QueryEscape(q)) }
+	pageContient(t, chercher("pays:pays-bas -machine:nas"), []string{"203.0.113.66"}, []string{"203.0.113.67", "203.0.113.80"})
+	pageContient(t, chercher("serveur:maison"), []string{"203.0.113.80"}, []string{"203.0.113.66"})
+	pageContient(t, chercher("pay:FR <b>"), []string{"champ inconnu « pay »", "&lt;b&gt;"}, []string{"203.0.113.66", "FR <b>"})
+	if code, _, _ := b.get(cl, "/crowdsec.csv?vue=alertes&q=pay:FR"); code != http.StatusBadRequest {
+		t.Error("export d'une recherche fausse", code)
+	}
+	garder := url.Values{"action": {"recherche"}, "nom": {"Pays-Bas"}, "requete": {"vue=alertes&q=pays:NL&mauvais=1"}}
+	pageContient(t, envoyer(garder), []string{"echerche enregistrée", "Pays-Bas", "q=pays%3ANL"}, []string{"mauvais=1"})
+	pageContient(t, envoyer(garder), []string{"echerche modifiée"}, nil)
+	pageContient(t, envoyer(url.Values{"action": {"recherche"}, "nom": {"x"}, "requete": {"vue=reglages"}}), []string{"echerche illisible"}, nil)
+	pageContient(t, envoyer(url.Values{"action": {"recherche-supprimer"}, "id": {"1"}, "requete": {"vue=alertes"}}), []string{"echerche supprimée"}, []string{">Pays-Bas</a>"})
+
+	// Captcha, durée libre, un seul CrowdSec.
+	bannir := func(ip, mesure, libre, serveur string) string {
+		return envoyer(url.Values{"action": {"bannir"}, "ip": {ip}, "mesure": {mesure}, "duree": {"libre"}, "duree_libre": {libre}, "serveur": {serveur}})
+	}
+	pageContient(t, bannir("203.0.113.90", "captcha", "36h", "2"), []string{"Captcha demandé pour 1 adresse", "203.0.113.90", ">captcha</span>"}, nil)
+	if d := s.Active("203.0.113.90", t0); d == nil || d.Genre != "captcha" || d.Serveur() != 2 || d.Fin-t0.Unix() < 35*3600 || d.Fin-t0.Unix() > 37*3600 {
+		t.Errorf("captcha : %+v", d)
+	}
+	pageContient(t, bannir("203.0.113.91", "ban", "3 siècles", ""), []string{"un nombre et une unité"}, nil)
+	pageContient(t, bannir("203.0.113.91", "raser", "3j", ""), []string{"Mesure inconnue"}, nil)
+	pageContient(t, bannir("203.0.113.91", "ban", "3j", "8"), []string{"CrowdSec inconnu"}, nil)
+	pageContient(t, bannir("203.0.113.91", "ban", "3j", ""), []string{"dresse bannie"}, nil)
+
+	// Effacer : jamais celle qui bannit encore.
+	numero := func(ip string) string {
+		l, err := s.Alertes(t.Context(), crowdsec.Filtre{Valeur: ip}, 0, 1)
+		if err != nil || len(l) != 1 {
+			t.Fatal(ip, len(l), err)
+		}
+		return strconv.FormatInt(l[0].ID, 10)
+	}
+	effacer := func(retour string, ids ...string) string {
+		return envoyer(url.Values{"action": {"effacer"}, "alerte": ids, "retour": {retour}})
+	}
+	pageContient(t, effacer("", numero("203.0.113.80")), []string{"annissement en cours"}, nil)
+	pageContient(t, effacer(""), []string{"Rien de coché"}, nil)
+	x := numero("203.0.113.66")
+	pageContient(t, effacer(cheminCrowdsec+"/alert/"+x, x), []string{"1 alerte effacée"}, []string{"203.0.113.66"})
+	if len(un.Alertes) != 2 || b.nbAudit("crowdsec_effacer") != 1 { // il reste l'autre, et le bannissement du .91
+		t.Errorf("dans CrowdSec : %d, audit : %d", len(un.Alertes), b.nbAudit("crowdsec_effacer"))
+	}
+
+	// L'un retiré, l'autre reste.
+	pageContient(t, envoyer(url.Values{"action": {"retirer"}, "serveur": {"2"}}), []string{"plus suivi"}, []string{`id="crowdsec-2"`})
+	pageContient(t, page(cheminCrowdsec+"?vue=alertes"), []string{"203.0.113.67"}, []string{"203.0.113.80", "Serveur CrowdSec"})
+	if n, _, _, _ := s.Total(t.Context(), crowdsec.Filtre{Serveur: 2}); n != 0 {
+		t.Error("alertes gardées", n)
+	}
+}
+
+func TestDureeEcrite(t *testing.T) {
+	for x, d := range map[string]time.Duration{"12h": 12 * time.Hour, " 3 j ": 3 * unJour, "2 semaines": 14 * unJour, "90 min": 90 * time.Minute, "1 mois": 30 * unJour, "3 Days": 3 * unJour, "1 an": crowdsec.DureeMax,
+		"2 ans": 0, "0h": 0, "h": 0, "3": 0, "-3h": 0, "30 s": 0, "9999999999 j": 0, "3 siècles": 0, "": 0} {
+		if r, err := dureeEcrite(x); r != d || (err == nil) != (d > 0) {
+			t.Errorf("%q : %s %v", x, r, err)
 		}
 	}
 }

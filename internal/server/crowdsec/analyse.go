@@ -46,9 +46,10 @@ func (s *Suivi) ParAdresse(ctx context.Context, f Filtre, saut, max int) (l []Gr
 }
 
 // Premiere : date de la plus vieille alerte gardée ; 0 : aucune.
-func (s *Suivi) Premiere(ctx context.Context) (int64, error) {
+func (s *Suivi) Premiere(ctx context.Context, f Filtre) (int64, error) {
 	var t sql.NullInt64
-	err := s.DB.QueryRowContext(ctx, `SELECT min(t) FROM alertes`).Scan(&t)
+	ou, args := f.ou()
+	err := s.DB.QueryRowContext(ctx, `SELECT min(t) FROM alertes WHERE `+ou, args...).Scan(&t) // #nosec G202 -- conditions écrites ici
 	return t.Int64, err
 }
 
@@ -58,14 +59,17 @@ type Ecart struct {
 	N, Avant int
 }
 
-// Comparer : par machine ou par scénario, les plus fréquents d'abord.
-func (s *Suivi) Comparer(ctx context.Context, par string, debut int64, duree time.Duration) (l []Ecart, err error) {
+// Comparer : par machine ou par scénario, les plus fréquents d'abord. La
+// période de f est remplacée par les deux à comparer.
+func (s *Suivi) Comparer(ctx context.Context, f Filtre, par string, debut int64, duree time.Duration) (l []Ecart, err error) {
 	if !classements[par] {
 		return nil, errClassement
 	}
 	d := int64(duree / time.Second)
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+par+`, sum(t >= ?1), sum(t < ?1) FROM alertes WHERE t >= ?2 AND t < ?3 AND simulee = 0 AND `+par+` != ''
-		GROUP BY 1 ORDER BY 2 DESC, 3 DESC, 1`, debut, debut-d, debut+d) // #nosec G202 -- colonne de la liste « classements »
+	f.Debut, f.Fin = debut-d, debut+d
+	ou, args := f.ou()
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+par+`, sum(t >= ?), sum(t < ?) FROM alertes WHERE `+ou+` AND `+par+` != ''
+		GROUP BY 1 ORDER BY 2 DESC, 3 DESC, 1`, append([]any{debut, debut}, args...)...) // #nosec G202 -- colonne de la liste « classements »
 	if err != nil {
 		return nil, err
 	}
@@ -82,9 +86,10 @@ func (s *Suivi) Comparer(ctx context.Context, par string, debut int64, duree tim
 
 // JamaisBannies : adresses vues au moins « seuil » fois sans qu'aucune de leurs
 // alertes ne bannisse.
-func (s *Suivi) JamaisBannies(ctx context.Context, debut int64, seuil, nb int) (l []Rang, err error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT valeur, count(*), max(pays), max(reseau), max(t) FROM alertes WHERE t >= ? AND simulee = 0
-		GROUP BY valeur HAVING count(*) >= ? AND sum(bannie) = 0 ORDER BY 2 DESC, 1 LIMIT ?`, debut, seuil, nb)
+func (s *Suivi) JamaisBannies(ctx context.Context, f Filtre, seuil, nb int) (l []Rang, err error) {
+	ou, args := f.ou()
+	rows, err := s.DB.QueryContext(ctx, `SELECT valeur, count(*), max(pays), max(reseau), max(t) FROM alertes WHERE `+ou+`
+		GROUP BY valeur HAVING count(*) >= ? AND sum(bannie) = 0 ORDER BY 2 DESC, 1 LIMIT ?`, append(args, seuil, nb)...) // #nosec G202 -- conditions écrites ici
 	if err != nil {
 		return nil, err
 	}

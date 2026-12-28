@@ -62,14 +62,32 @@ func (c *Console) vueCrowdsec(q *req, d *donneesCrowdsec) (err error) {
 	d.P, d.Periodes = periodeCrowdsec(q.r.URL.Query().Get("periode"), "24h"), periodesCrowdsec
 	pas := int64(d.P.Duree/time.Second) / int64(d.P.N)
 	debut := q.t.Unix() - pas*int64(d.P.N)
-	f := crowdsec.Filtre{Debut: debut}
+	f := crowdsec.Filtre{Debut: debut, Serveur: d.Serveur}
 	if d.NbAlertes, d.NbIP, d.NbBannies, err = s.Total(ctx, f); err != nil {
 		return err
 	}
-	d.NbBannis, d.Part = len(s.Actives(q.t))+d.E.Reste, pctDe(int64(d.NbBannies), int64(d.NbAlertes))
+	for _, x := range s.Actives(q.t) {
+		for i := range d.Etats {
+			if d.Etats[i].ID == x.Serveur() {
+				d.Etats[i].Bannis++
+			}
+		}
+	}
+	for i := range d.Etats {
+		x := &d.Etats[i]
+		if x.Bannis += x.Reste; d.Serveur == 0 || d.Serveur == x.ID {
+			d.NbBannis += x.Bannis
+		}
+		if d.Serveur == 0 && len(d.Etats) > 1 {
+			if x.Alertes, _, _, err = s.Total(ctx, crowdsec.Filtre{Debut: debut, Serveur: x.ID}); err != nil {
+				return err
+			}
+		}
+	}
+	d.Part = pctDe(int64(d.NbBannies), int64(d.NbAlertes))
 
 	// La période d'avant ne compte que si mirador l'a gardée en entier.
-	premiere, err := s.Premiere(ctx)
+	premiere, err := s.Premiere(ctx, crowdsec.Filtre{Serveur: d.Serveur, Simulees: true})
 	if err != nil {
 		return err
 	}
@@ -77,7 +95,7 @@ func (c *Console) vueCrowdsec(q *req, d *donneesCrowdsec) (err error) {
 	avant := debut - int64(duree/time.Second)
 	comparable := premiere > 0 && premiere <= avant
 	if comparable {
-		n, ip, _, err := s.Total(ctx, crowdsec.Filtre{Debut: avant, Fin: debut})
+		n, ip, _, err := s.Total(ctx, crowdsec.Filtre{Debut: avant, Fin: debut, Serveur: d.Serveur})
 		if err != nil {
 			return err
 		}
@@ -89,7 +107,7 @@ func (c *Console) vueCrowdsec(q *req, d *donneesCrowdsec) (err error) {
 	if err := c.classerCrowdsec(q, d, f); err != nil {
 		return err
 	}
-	if d.Groupes, err = c.groupesCS(q, f, d.P, 0, parClassement); err != nil {
+	if d.Groupes, err = c.groupesCS(q, d, f, 0, parClassement); err != nil {
 		return err
 	}
 	return c.constatsCrowdsec(q, d, debut, duree, comparable)
@@ -164,7 +182,7 @@ func (c *Console) classerCrowdsec(q *req, d *donneesCrowdsec, f crowdsec.Filtre)
 		}
 		k := classementCS{Titre: x.titre, Genre: x.genre}
 		for _, r := range l {
-			b := barreCS{Rang: r, Texte: r.Nom, Pct: max(1, pctDe(int64(r.N), int64(l[0].N))), Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {d.P.Cle}, x.cle: {r.Nom}})}
+			b := barreCS{Rang: r, Texte: r.Nom, Pct: max(1, pctDe(int64(r.N), int64(l[0].N))), Lien: d.lien(url.Values{"vue": {"alertes"}, "periode": {d.P.Cle}, x.cle: {r.Nom}})}
 			switch x.genre {
 			case "pays":
 				b.Texte = libFlux(q.l, nomPaysOuCode(r.Nom))
@@ -209,13 +227,14 @@ func carteCS(l i18n.Langue, par map[string]int, maison [2]float64) *carteTWVue {
 }
 
 // groupesCS : alertes rangées par adresse.
-func (c *Console) groupesCS(q *req, f crowdsec.Filtre, p periodeCS, saut, nb int) (out []groupeCS, err error) {
+func (c *Console) groupesCS(q *req, d *donneesCrowdsec, f crowdsec.Filtre, saut, nb int) (out []groupeCS, err error) {
 	l, err := c.opt.Crowdsec.ParAdresse(q.r.Context(), f, saut, nb)
 	for _, g := range l {
 		plus := max(0, len(g.Scenarios)-3)
 		g.Scenarios = g.Scenarios[:len(g.Scenarios)-plus]
-		out = append(out, groupeCS{Groupe: g, Plus: plus, PageIP: adressePubliqueCS(g.Valeur), Actif: c.opt.Crowdsec.Active(g.Valeur, q.t) != nil,
-			Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {p.Cle}, "ip": {g.Valeur}})})
+		x := groupeCS{Groupe: g, Plus: plus, PageIP: adressePubliqueCS(g.Valeur), Lien: d.lien(url.Values{"vue": {"alertes"}, "periode": {d.P.Cle}, "ip": {g.Valeur}})}
+		x.Actif, x.Mesure = c.enCoursCS(g.Valeur, q.t)
+		out = append(out, x)
 	}
 	return out, err
 }
@@ -229,12 +248,12 @@ func (c *Console) constatsCrowdsec(q *req, d *donneesCrowdsec, debut int64, dure
 			v.Set("periode", d.P.Cle)
 		}
 		if len(d.Constats) < maxConstats {
-			d.Constats = append(d.Constats, constatCS{accorderTexteL(q.l, texte), lienCS(v), attention})
+			d.Constats = append(d.Constats, constatCS{accorderTexteL(q.l, texte), d.lien(v), attention})
 		}
 	}
 	var hausses []crowdsec.Ecart
 	if comparable && !d.E.Silence { // tout est muet : déjà dit plus haut
-		l, err := s.Comparer(ctx, "machine", debut, duree)
+		l, err := s.Comparer(ctx, crowdsec.Filtre{Serveur: d.Serveur}, "machine", debut, duree)
 		if err != nil {
 			return err
 		}
@@ -252,14 +271,14 @@ func (c *Console) constatsCrowdsec(q *req, d *donneesCrowdsec, debut int64, dure
 			}
 		}
 	}
-	_, n, _, err := s.Total(ctx, crowdsec.Filtre{Debut: debut, Revenues: true})
+	_, n, _, err := s.Total(ctx, crowdsec.Filtre{Debut: debut, Revenues: true, Serveur: d.Serveur})
 	if err != nil {
 		return err
 	}
 	if n > 0 {
 		dire(true, url.Values{"revenues": {"1"}, "ranger": {"adresse"}}, q.Tf("Revenues après la fin d'un bannissement : %d adresse(s). Un bannissement plus long les tiendrait dehors.", n))
 	}
-	jamais, err := s.JamaisBannies(ctx, debut, seuilInsiste, 3)
+	jamais, err := s.JamaisBannies(ctx, crowdsec.Filtre{Debut: debut, Serveur: d.Serveur}, seuilInsiste, 3)
 	if err != nil {
 		return err
 	}
@@ -272,7 +291,7 @@ func (c *Console) constatsCrowdsec(q *req, d *donneesCrowdsec, debut int64, dure
 		dire(false, url.Values{"machine": {x.Nom}}, q.Tf("%s : %d alertes, contre %d sur la période d'avant.", x.Nom, x.N, x.Avant))
 	}
 	if comparable {
-		l, err := s.Comparer(ctx, "scenario", debut, duree)
+		l, err := s.Comparer(ctx, crowdsec.Filtre{Serveur: d.Serveur}, "scenario", debut, duree)
 		if err != nil {
 			return err
 		}

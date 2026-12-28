@@ -2242,8 +2242,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   bannissements en cours toutes les 5 min, listes blanches chaque heure. Les pages lisent la copie locale `crowdsec.db`, jamais CrowdSec.
   Gardé 90 jours (détail 30), 100 000 alertes au plus. Hors sauvegardes : relu depuis CrowdSec.
 - **Provenance** : CrowdSec Web UI (AGPL-3.0) a servi d'inspiration pour la liste des fonctions ; aucun code copié.
-- **Écarté** : plusieurs CrowdSec, MQTT, robots Telegram et Discord (les notifications de mirador suffisent), page Metrics, effacer des alertes,
-  plages plus larges que /24 et /64, mesure « captcha ». Listes communautaires pas montrées (des dizaines de milliers d'adresses). Listes blanches
+- **Écarté** : MQTT, robots Telegram et Discord (les notifications de mirador suffisent), plages plus larges que /24 et /64. Listes communautaires pas montrées (des dizaines de milliers d'adresses). Listes blanches
   à lire seulement : l'API ne permet pas de les changer, la page donne la commande.
 - **Menaces** :
   - se couper l'accès : mêmes refus que la liste de blocage (machines, adresse de l'administrateur, « jamais bloquées », réseau d'un utilisateur),
@@ -2257,3 +2256,41 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Tests** : `TestPageCrowdsec`, `TestLectureCrowdsec`, `TestBannirCrowdsec`, `TestPannesCrowdsec`, `TestReponseCoupee`, `TestAdresseCrowdsec`,
   `TestAdressesPermises`, `TestSilenceEtPic`, `TestPurgeCrowdsec` ; `TestCrowdsecReel` contre un vrai CrowdSec compilé ici.
 - **Pas essayé** : le CrowdSec de l'utilisateur, une version ancienne, un proxy avec connexion devant l'API, l'effet du bannissement sur un vrai bouncer.
+
+## 505. CrowdSec : nouvelle présentation et ce qui manquait (accord du 28/12) **[À valider]**
+
+- **Présentation** : grand chiffre, carte des attaques et courbe ensemble ; « À regarder » (machine muette, adresses qui reviennent ou jamais bannies,
+  scénario nouveau) ; adresses regroupées ; classements cliquables.
+- **Plusieurs CrowdSec** : dix au plus, lus en même temps, un en panne ne gêne pas les autres. Une seule base : le numéro d'une alerte porte celui de
+  son CrowdSec, jamais redonné. Les trois alertes de mirador disent lequel.
+- **Recherche écrite** : mots, `champ:valeur`, `=`, `<`, `>`, SAUF, OU, parenthèses, plages d'adresses, dates. Une faute est dite et ne montre rien
+  (montrer tout ferait croire à une réponse). Recherches gardées par utilisateur (30), table `recherches_crowdsec`, migration 0087.
+- **Effacer des alertes** : cochées (100 au plus) ou depuis leur page. Refusé si un bannissement est en cours ou fini depuis moins de deux minutes :
+  les bouncers doivent d'abord l'apprendre.
+- **Bannir** : captcha, durée libre (une minute à un an), dans tous les CrowdSec ou un seul.
+- **Mesures** : pages `/metrics` de CrowdSec, 20 au plus en tout, lues toutes les 5 min. Dit les logs plus lus et ceux jamais compris. Une heure de recul,
+  en mémoire seulement (6 relevés, 100 lignes par tableau) : rien sur disque, ce sont des chiffres pour vérifier, pas un historique.
+- **Menaces** :
+  - injection par la recherche : valeurs toujours passées en paramètres, champs pris dans une liste fermée, 500 caractères et 40 mots au plus, essai au hasard (`FuzzRecherche`) ;
+  - effacer des traces : administrateurs, code 2FA, et l'audit garde l'adresse, le scénario et la date de chaque alerte effacée ;
+  - page de mesures piégée : mêmes adresses permises que l'API, 8 Mio au plus, textes échappés et raccourcis ;
+  - recherche d'un autre utilisateur : lue et supprimée seulement avec son propre compte ; adresse gardée refaite à partir de paramètres connus.
+- **Provenance** : idées de CrowdSec Web UI (AGPL-3.0), aucun code copié.
+- **Écarté** : MQTT et Telegram (pas demandés).
+- **Coût** : voir `PROGRES.md`. Agents : rien ne change.
+- **Tests** : `TestCrowdsecComplet`, `TestDureeEcrite`, `TestPlusieursCrowdsec`, `TestMesures`, `TestRelevesGardes`, `FuzzRecherche` ; captcha, effacer et plusieurs
+  lectures vérifiés contre un vrai CrowdSec compilé ici.
+- **Pas essayé** : les mesures d'un vrai CrowdSec qui lit des logs (celui d'essai n'en lit pas : exemple écrit d'après son code) ; un captcha montré par un vrai bouncer.
+
+## 506. Fausse alerte « le disque du serveur se remplit vite » (retour du 28/12) **[À valider]**
+
+- **Vu** : alerte « plein dans moins de 3 jours » avec 17,6 Go libres sur 37,7, mirador stable à 4 Go.
+- **Cause probable** : la règle traçait une droite sur 6 h. Un seul gros fichier (environ 1 Go : image Docker, copie de sauvegarde) penche cette droite et
+  annonce un disque plein, pendant près de 6 h.
+- **Maintenant** : chacune des trois tranches de 2 h doit aussi se remplir, à la moitié de ce rythme au moins. Un saut n'est que dans une tranche.
+- **Écarté** : ajouter seulement « moins de 30 % libres », comme pour les machines : la fausse alerte resterait sous ce seuil, et un vrai
+  remplissage serait vu plus tard.
+- **Le texte** dit maintenant quoi regarder : « Autres fichiers », images Docker, journal du système.
+- **Règle déjà en place** : corrigée seule au démarrage, si elle n'a pas été modifiée.
+- **Coût** : une série relue toutes les 5 min, pas mesurable. **Menaces** : rien de nouveau.
+- **Test** : `TestServeurDisqueSeRemplitVite` (sept cas, ancienne et nouvelle règle).
