@@ -1,0 +1,43 @@
+{{define "contenu"}}{{$d := .D}}
+<div class="titre-page titre-court"><h1>{{t "Taille des VM"}}</h1></div>
+{{template "onglets-machines" (dict "Actif" "taillevm" "N" $.NbMajSecurite)}}
+{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
+{{if $d.Lignes}}<section class="carte"><dl class="energie-chiffres">
+<div><dt>{{t "En marche"}}</dt><dd>{{len $d.Lignes}}{{if $d.Arretees}}<small>{{tf "%d arrêtées, pas comptées" $d.Arretees}}</small>{{end}}</dd></div>
+<div><dt>{{t "Trop petites"}}</dt><dd{{if $d.Petits}} class="texte-attention"{{end}}>{{$d.Petits}}</dd></div>
+<div><dt>{{t "Trop grandes"}}</dt><dd>{{$d.Grands}}</dd></div>
+<div><dt>{{t "Mémoire à récupérer"}}</dt><dd>{{if $d.Recuperable}}{{tailleOctets $d.Recuperable}}{{else}}—{{end}}</dd></div></dl>
+<p class="aide">{{t "Donné à chaque VM, comparé à ce qui lui a vraiment servi sur 30 jours. mirador ne change rien : il propose."}}</p></section>
+<section class="carte"><h2>{{t "VM et conteneurs"}}</h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple"><thead><tr><th>{{t "VM"}}</th><th data-etat>{{t "Avis"}}</th><th class="nombre">{{t "Cœurs"}}</th><th>{{t "Processeur, au plus fort"}}</th><th class="nombre">{{t "Mémoire"}}</th><th>{{t "Mémoire, au plus fort"}}</th></tr></thead><tbody>
+{{range $d.Lignes}}<tr><td><b>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Nom}}</a>{{else}}{{.Nom}}{{end}}</b> <small class="doux">{{.Hote}} · {{.ID}}</small></td>
+<td>{{template "avis-vm" .}}</td>
+<td class="nombre" data-tri="{{.Coeurs}}">{{if .Coeurs}}{{printf "%.0f" .Coeurs}}{{if .CoeursMieux}} → <b>{{.CoeursMieux}}</b>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td data-tri="{{.CPUPct}}">{{if .CPU.N}}<span class="mini-barre{{if eq .EtatCPU "petit"}} attention{{end}}"><i><u class="largeur-{{.CPUPct}}"></u></i>{{.CPUPct}} %</span>{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre" data-tri="{{.MemMax}}">{{if .MemMax}}{{tailleOctets .MemMax}}{{if .MemMieux}} → <b>{{tailleOctets .MemMieux}}</b>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td data-tri="{{.MemPct}}">{{if .Mem.N}}<span class="mini-barre{{if eq .EtatMem "petit"}} attention{{end}}"><i><u class="largeur-{{.MemPct}}"></u></i>{{.MemPct}} %</span>{{else if eq .EtatMem "agent"}}<small class="doux">{{t "pas d'agent dedans"}}</small>{{else}}<span class="doux">—</span>{{end}}</td></tr>
+{{end}}</tbody></table></div>
+<ul class="aide"><li>{{t "Au plus fort : la demi-heure la plus chargée des 30 derniers jours."}}</li>
+<li>{{t "Trop petite : plus de 85 % du processeur, ou 90 % de la mémoire, pendant plus d'une heure par jour en moyenne."}}</li>
+<li>{{t "Taille conseillée : le plus fort des 30 jours, avec 25 à 40 % de marge. Un travail fait une fois par an n'y est pas."}}</li>
+{{if $d.SansAgent}}<li>{{t "Sans agent dans la VM, sa mémoire n'est pas jugée : l'hôte compte aussi le cache, le chiffre serait faux."}}</li>{{end}}
+{{if $d.Tot}}<li>{{t "Trop tôt : il faut 7 jours de mesures."}}</li>{{end}}</ul></section>
+{{if $d.Proxmox}}<section class="carte" id="commandes"><h2>{{t "Commandes à copier"}}</h2>
+<p class="aide">{{t "À lancer sur l'hôte Proxmox. Une VM prend sa nouvelle taille après un arrêt complet puis un démarrage ; un conteneur, tout de suite."}}</p>
+{{range $i, $l := $d.Lignes}}{{if or .CommandeCPU .CommandeMem}}<div class="mail-commande"><b>{{.Nom}}</b> <small class="doux">{{.Hote}}</small> <button type="button" class="secondaire petit" data-copier="#vm-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="vm-{{$i}}">{{with .CommandeCPU}}{{.}}
+{{end}}{{with .CommandeMem}}{{.}}{{end}}</pre></div>{{end}}{{end}}</section>{{end}}
+<section class="carte"><h2>{{t "Hôtes"}}</h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Hôte"}}</th><th class="nombre">{{t "VM en marche"}}</th><th class="nombre">{{t "Mémoire donnée"}}</th><th class="nombre">{{t "Mémoire de l'hôte"}}</th><th class="nombre">{{t "Cœurs donnés"}}</th><th class="nombre">{{t "Cœurs de l'hôte"}}</th><th class="nombre">{{t "À récupérer"}}</th></tr></thead><tbody>
+{{range $d.Hotes}}<tr><td><b><a href="{{lienMachine .Nom}}">{{.Nom}}</a></b></td><td class="nombre">{{.N}}</td>
+<td class="nombre">{{tailleOctets .MemDonnee}}{{if .Mem}} <small class="{{if gt .Part 100}}texte-attention{{else}}doux{{end}}">{{.Part}} %</small>{{end}}</td>
+<td class="nombre">{{if .Mem}}{{tailleOctets .Mem}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre">{{printf "%.0f" .CoeursDonn}}</td><td class="nombre">{{if .Coeurs}}{{printf "%.0f" .Coeurs}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre">{{if .Recuperable}}{{tailleOctets .Recuperable}}{{else}}<span class="doux">—</span>{{end}}</td></tr>
+{{end}}</tbody></table></div>
+<p class="aide">{{t "Plus de 100 % de mémoire donnée : si toutes les VM s'en servent en même temps, l'hôte en manquera. Donner plus de cœurs qu'il n'y en a est normal."}}</p></section>
+{{else}}<section class="carte"><p class="vide">{{t "Aucune VM en marche connue pour l'instant."}}</p>
+<ul><li>{{t "Proxmox : installer l'agent et son assistant root sur chaque nœud."}}</li>
+<li>{{t "ESXi, Hyper-V, libvirt : régler l'hôte sur la page du collecteur."}}</li></ul></section>{{end}}
+<p class="aide">{{template "plus" "aide.md#taille-des-vm"}}</p>
+{{end}}
+{{define "avis-vm"}}{{$e := .Etat}}{{if eq $e "petit"}}<span class="pastille attention">{{t "trop petite"}}</span>{{else if eq $e "grand"}}<span class="pastille info">{{t "trop grande"}}</span>{{else if eq $e "ok"}}<span class="pastille ok">{{t "bien"}}</span>{{else if or (eq .EtatCPU "tot") (eq .EtatMem "tot")}}<span class="pastille">{{t "trop tôt"}}</span>{{else}}<span class="pastille">{{t "pas mesurée"}}</span>{{end}}{{if or .Petit .Grand}}<br><small class="doux">{{if or (eq .EtatCPU "petit") (eq .EtatCPU "grand")}}{{t "processeur"}}{{end}}{{if and (or (eq .EtatCPU "petit") (eq .EtatCPU "grand")) (or (eq .EtatMem "petit") (eq .EtatMem "grand"))}}, {{end}}{{if or (eq .EtatMem "petit") (eq .EtatMem "grand")}}{{t "mémoire"}}{{end}}</small>{{end}}{{end}}

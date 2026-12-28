@@ -125,6 +125,9 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"UnifiEquipementRedemarre":             "UniFi : équipement redémarré",
 	"ConteneurMemoireSaturee":              "Mémoire du conteneur saturée",
 	"CollecteCertificatsMuette":            "Collecte des certificats muette",
+	"PhysiqueSecteursEnAttente":            "Disque : secteurs illisibles",
+	"PhysiqueErreursDisque":                "Disque : nouvelles erreurs non corrigées",
+	"PhysiqueReserveBasse":                 "SSD : réserve presque finie",
 	"DisqueSaturationPrevue":               "Disque bientôt plein (prévision)",
 	// Noms découpés illisibles ou non traduits (revue du 22/12, SPEC § 285).
 	"OnduleurReseauSurBatterie":     "Onduleur sur batterie",

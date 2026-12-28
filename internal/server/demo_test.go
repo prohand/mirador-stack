@@ -73,6 +73,7 @@ func TestDemoInterface(t *testing.T) {
 	}
 	geoDemo(t, filepath.Join(cfg.Donnees, "geoip"))
 	alertesAnciennesDemo(t, cfg.Donnees)
+	demoHistorique(t, filepath.Join(cfg.Donnees, "metriques"))
 	s, err := Demarrer(context.Background(), cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -285,11 +286,11 @@ func TestDemoInterface(t *testing.T) {
 				{"103", "lxc", "unifi", true, 2, 0.14, 1.6, 2}, {"104", "qemu", "nextcloud", false, 2, 0, 0, 4}, {"105", "qemu", "test-k8s", false, 4, 0, 0, 8}} {
 				g := g
 				mk("mirador_pve_invite_info", un, "id", g.id, "type", g.typ, "nom", g.nom)
-				mk("mirador_pve_invite_en_marche", func(int) float64 { return map[bool]float64{true: 1}[g.marche] }, "id", g.id)
-				mk("mirador_pve_invite_coeurs", func(int) float64 { return g.coeurs }, "id", g.id)
-				mk("mirador_pve_invite_memoire_max_octets", func(int) float64 { return g.memMax * (1 << 30) }, "id", g.id)
-				mk("mirador_pve_invite_memoire_octets", func(int) float64 { return g.mem * (1 << 30) }, "id", g.id)
-				mk("mirador_pve_invite_cpu_secondes_total", func(k int) float64 { return float64(k) * 30 * g.cpu }, "id", g.id)
+				mk("mirador_pve_invite_en_marche", func(int) float64 { return map[bool]float64{true: 1}[g.marche] }, "id", g.id, "type", g.typ)
+				mk("mirador_pve_invite_coeurs", func(int) float64 { return g.coeurs }, "id", g.id, "type", g.typ)
+				mk("mirador_pve_invite_memoire_max_octets", func(int) float64 { return g.memMax * (1 << 30) }, "id", g.id, "type", g.typ)
+				mk("mirador_pve_invite_memoire_octets", func(int) float64 { return g.mem * (1 << 30) }, "id", g.id, "type", g.typ)
+				mk("mirador_pve_invite_cpu_secondes_total", func(k int) float64 { return float64(k) * 30 * g.cpu }, "id", g.id, "type", g.typ)
 			}
 			// Cluster et réplications (SPEC § 408) : pve3 hors ligne, une réplication en échec.
 			mk("mirador_pve_cluster_info", un, "cluster", "maison", "noeud", "pve1")
@@ -394,6 +395,11 @@ func TestDemoInterface(t *testing.T) {
 	}
 	if err := s.alertes.Recharger(ctx); err != nil {
 		t.Fatal(err)
+	}
+	for _, heure := range demoTrenteJours(now)[29*24:] { // le dernier jour ; les autres : demoHistorique
+		if err := s.met.Ecrire(ctx, heure); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := s.met.Ecrire(ctx, series); err != nil {
 		t.Fatal(err)
@@ -705,6 +711,8 @@ func TestDemoInterface(t *testing.T) {
 		{Nom: "Home Assistant", Type: essais.HTTP, Cible: "https://ha.lan:8123/api/", Depuis: "collecteur-lan", NonVerifie: true, Machine: "vm-docker",
 			ChampJSON: "message", ValeurJSON: "API running.", Certificat: 14},
 		{Nom: "DNS interne", Type: essais.DNS, Cible: "192.168.1.2", Question: "nas.lan", Depuis: "collecteur-lan"},
+		{Nom: "Internet 1", Type: essais.Ping, Cible: "1.1.1.1", Depuis: "collecteur-lan"},
+		{Nom: "Internet 2", Type: essais.Ping, Cible: "9.9.9.9", Depuis: "collecteur-lan"},
 	}, "demo", now)
 	// Beaucoup de sondes (retour du 12/12) : une quarantaine, noms par
 	// défaut (« SSH - pve1 », « HTTPS 8006 - pve1 ») : page rangée par machine.
@@ -770,6 +778,7 @@ func TestDemoInterface(t *testing.T) {
 	}
 	_ = s.met.Ecrire(ctx, sondesDemo)
 	aProlonger = append(aProlonger, sondesDemo...)
+	demoEtatParc(ctx, s, now)
 	// Santé de mirador (SPEC § 416) : l'heure passée du serveur, pour voir tout
 	// de suite les lignes qui ont beaucoup de chiffres, comme en vrai.
 	const mioDemo = 1 << 20

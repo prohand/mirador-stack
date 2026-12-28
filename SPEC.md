@@ -2056,3 +2056,63 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : aucune lecture de plus, tout est déjà en mémoire. Démonstration, 100 lectures : À traiter 4,0 à 4,6 ms, avec ou sans ce point.
 - **Tests** : `TestAliasDehors`. **Pas essayé** : un vrai mailcow. Stalwart : ses alias
   mènent à une de vos boîtes ; ses listes de diffusion ne sont pas lues.
+
+## 491. Page « Disques » : tous les disques du parc (accord du 28/12) **[À valider]**
+
+- **Machines › Inventaire › Disques** (`/disks`) : santé, température, âge, secteurs remplacés, en attente, erreurs non corrigées, réserve des
+  SSD NVMe. Idée de Scrutiny, sans reprendre de code. Sources déjà là : SMART de l'assistant root, NAS Synology en SNMP.
+- **À remplacer** : secteurs en attente ou non corrigés, hausse des secteurs remplacés en 28 jours, réserve sous 20 %. **À surveiller** :
+  secteurs remplacés mais stables, disque chaud, erreurs de câble en hausse. La raison est toujours écrite.
+- **Trois alertes de plus** (modèle « Physique ») : secteurs illisibles, nouvelles erreurs non corrigées, réserve NVMe basse (seuil réglable).
+- **Commandes `smartctl` à copier** : mirador ne les lance pas. Un nom de disque bizarre ne donne pas de commande.
+- **Onglets de Machines en deux niveaux** : Machines, Mises à jour système, Inventaire (matériel, disques, taille des VM, échéances), Agents (mises à
+  jour, modèles, configuration). Il y en aurait eu neuf sur une ligne.
+- **Menaces** : modèle et nom de disque viennent de la machine, échappés. Tous les comptes peuvent lire, comme l'inventaire.
+- **Coût** : 3,4 ms par page. RAM et disque : rien de gardé. Agents : rien ne change.
+- **Tests** : `TestPageDisques`, `TestPeripherique`. **Pas essayé** : un vrai disque malade, un vrai NAS.
+
+## 492. Page « Taille des VM » : trop grandes, trop petites (accord du 28/12) **[À valider]**
+
+- **Machines › Inventaire › Taille des VM** (`/vm-sizing`) : cœurs et mémoire donnés, comparés à la demi-heure la plus chargée des 30 derniers
+  jours. Proxmox, ESXi, Hyper-V, libvirt. Total donné par hôte, et mémoire à récupérer.
+- **Trop petite** : plus de 85 % du processeur ou 90 % de la mémoire plus de 5 % du temps. **Trop grande** : une taille plus petite suffit, avec
+  25 à 40 % de marge. Moins de 7 jours de mesures : pas d'avis.
+- **Mémoire d'une VM** : lue par l'agent dedans. Sans agent, pas jugée : l'hôte compte aussi le cache.
+- **Commandes `qm set` et `pct set` à copier** (Proxmox). mirador ne change rien. Numéro de VM qui n'est pas un nombre : pas de commande.
+- **Coût** : premier calcul 2,8 s pour 60 VM sur 30 jours, puis gardé une heure (3,6 ms). RAM : + 7 Mo pendant ce calcul. Agents : rien ne change.
+- **Tests** : `TestJugerTailleVM`, `TestPageTailleVM`. **Pas essayé** : un vrai hôte ESXi, Hyper-V ou libvirt.
+
+## 493. Page « Connexion Internet » (accord du 28/12) **[À valider]**
+
+- **Sondes › Connexion Internet** (`/internet`) : par site, paquets perdus, temps de réponse, temps sans aucune réponse, mauvaises heures de la
+  semaine, dix pires heures. 7 ou 30 jours, à imprimer pour un opérateur. Idée de SmokePing, sans reprendre de code.
+- **Sources** : les sondes ping vers une adresse d'Internet, déjà là. Aucune sonde n'est créée toute seule : la page dit quoi ajouter.
+- **Deux cibles** : la meilleure compte à chaque heure. Une cible en panne n'accuse pas la connexion. Une seule cible : la page le dit.
+- **Essai sans réponse** : compté comme tout perdu. Son délai dépassé n'entre pas dans le temps de réponse.
+- **Impression** : les cases des « mauvaises heures » sortaient en couleurs de nuit (comme l'activité d'une machine) ; corrigé pour les deux.
+- **Écarté** : les tests de débit réguliers, qui rempliraient la ligne.
+- **Menaces** : adresses des cibles visibles de tous les comptes, comme la page Sondes. Quarante cibles au plus.
+- **Coût** : 8,6 ms (7 jours), 23,8 ms (30 jours). RAM et disque : rien de gardé.
+- **Tests** : `TestDehors`, `TestLienInternet`, `TestPageInternet`. **Pas essayé** : une vraie ligne qui perd des paquets.
+
+## 494. Page « Échéances » (accord du 28/12) **[À valider]**
+
+- **Machines › Inventaire › Échéances** (`/deadlines`) : certificats (sondes HTTPS et fichiers), domaines, fins de support, garanties, versions de
+  bases de données, départs prévus. Dépassées, 30 jours, 3 mois, un an ; au-delà, seulement comptées. Filtre par genre, impression.
+- **Rien de neuf n'est lu** : chaque date vient de sa page, avec un lien pour la corriger.
+- **Un site suivi par deux sondes** : une ligne, la date la plus proche. Garantie finie depuis plus de 30 jours : plus montrée.
+- **Menaces** : les départs contiennent des noms de personnes : administrateurs seulement.
+- **Coût** : 4,1 ms. RAM et disque : rien de gardé.
+- **Tests** : `TestEcheancesEtRapport`. **Pas essayé** : un parc avec beaucoup de certificats.
+
+## 495. Rapport du mois de tout le parc (accord du 28/12) **[À valider]**
+
+- **Alertes › Historique › Rapport du mois** (`/monthly-report`) : disponibilité et coupures (même calcul que Disponibilité), alertes, tâches et
+  sauvegardes en échec, disques, mises à jour, connexion Internet, échéances des 3 mois suivants. Une page à imprimer. Idée de Checkmk.
+- **Mois fini** : écrit une fois, une heure après la fin du mois, puis ne change plus (l'état des disques ce jour-là ne se relit pas après). 24 mois
+  gardés. Lecture ratée : nouvel essai une heure plus tard. Serveur éteint plus de 28 jours : ce mois-là manque.
+- **Chiffres du mois d'avant** à côté, sauf pour un mois en cours (un mois entier et un début de mois ne se comparent pas).
+- **Aucun message envoyé** : le résumé de la semaine et le rapport de sécurité existent déjà.
+- **Menaces** : lu par tous les comptes, donc sans les départs. Le rapport de sécurité reste à part, pour les administrateurs.
+- **Coût** : 21,9 ms par page. Disque : une ligne par mois (migration 0084). Agents : rien ne change.
+- **Tests** : `TestEcheancesEtRapport` (mois en cours, puis figé une seule fois). **Pas essayé** : un vrai changement de mois.

@@ -26,6 +26,14 @@
    "defaut": 55,
    "min": 30,
    "max": 90
+  },
+  {
+   "nom": "disque_reserve_min",
+   "titre": "Réserve d'un SSD NVMe : alerte en dessous de",
+   "unite": "%",
+   "defaut": 20,
+   "min": 1,
+   "max": 90
   }
  ],
  "regles": [
@@ -61,6 +69,29 @@
    "gravite": "warning",
    "expr": "increase(smartctl_device_attribute{attribute_name=\"Reallocated_Sector_Ct\", attribute_value_type=\"raw\"}[24h]) > 0",
    "resume": "Nouveaux secteurs réalloués sur {{ $labels.device }} ({{ $labels.instance }})"
+  },
+  {
+   "nom": "PhysiqueSecteursEnAttente",
+   "pour": "6h",
+   "gravite": "warning",
+   "expr": "smartctl_device_attribute{attribute_name=\"Current_Pending_Sector\", attribute_value_type=\"raw\"} > 0",
+   "resume": "{{ $labels.device }} sur {{ $labels.instance }} : {{ $value | humanize }} secteur(s) illisible(s) en attente",
+   "description": "Le disque n'arrive plus à lire ces secteurs. C'est un des signes les plus sûrs d'une panne proche. Que faire : vérifier la sauvegarde aujourd'hui, lancer un test long (smartctl -t long /dev/{{ $labels.device }}), prévoir le remplacement. Le nombre peut retomber à 0 après une réécriture : le disque reste à surveiller (Machines › Inventaire › Disques)."
+  },
+  {
+   "nom": "PhysiqueErreursDisque",
+   "gravite": "warning",
+   "expr": "max by (instance, device) (increase(smartctl_device_attribute{attribute_name=~\"Offline_Uncorrectable|Reported_Uncorrect\", attribute_value_type=\"raw\"}[24h])) > 0",
+   "resume": "Nouvelles erreurs non corrigées sur {{ $labels.device }} ({{ $labels.instance }})",
+   "description": "Le disque a rendu des données qu'il n'a pas pu corriger. Que faire : vérifier la sauvegarde aujourd'hui et prévoir le remplacement. Seules les nouvelles erreurs sonnent ; les anciennes sont dans Machines › Inventaire › Disques."
+  },
+  {
+   "nom": "PhysiqueReserveBasse",
+   "pour": "1h",
+   "gravite": "warning",
+   "expr": "smartctl_device_available_spare < $disque_reserve_min",
+   "resume": "{{ $labels.device }} sur {{ $labels.instance }} : réserve à {{ $value | humanize }} %",
+   "description": "Un SSD garde des cellules de réserve pour remplacer celles qui s'usent. À 0, il passe souvent en lecture seule. Que faire : prévoir son remplacement."
   }
  ]
 }

@@ -222,12 +222,23 @@
 - **Mesures** : tout est déjà en mémoire. À traiter 4,0 à 4,6 ms, avec ou sans ce point. Agents : rien ne change.
 - **Pas essayé** : un vrai mailcow. **À mettre à jour** : le serveur seulement.
 
+## Cinq pages : disques, taille des VM, connexion Internet, échéances, rapport du mois (SPEC § 491 à 495) **[À valider]**
+
+- Santé de tous les disques et trois alertes de plus ; VM trop grandes ou trop petites, commandes Proxmox à copier ; pertes et mauvaises heures
+  de la connexion par site ; toutes les dates de fin sur une page ; le mois du parc à imprimer. Onglets de Machines en deux niveaux.
+- **Mesures** (démonstration, 40 lectures) : Disques 3,4 ms, Taille des VM 3,6, Connexion Internet 8,6 (30 jours : 23,8), Échéances 4,1,
+  Rapport 21,9. Premier calcul des VM : 2,8 s pour 60 VM, puis gardé une heure, + 7 Mo pendant ce calcul. Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390, 768, 1024 et 1400 px, impression. **Pas essayé** : un vrai disque malade, un vrai changement de mois,
+  un vrai hôte ESXi, Hyper-V ou libvirt.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : rien.
+- **À valider** : SPEC § 491 à 495.
+- **Accordé, à faire** : § 496, Docker, place à récupérer (agents à mettre à jour).
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

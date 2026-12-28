@@ -1,0 +1,33 @@
+{{define "contenu"}}{{$d := .D}}
+<div class="titre-page titre-court"><h1>{{t "Connexion Internet"}}</h1>{{if $d.Liens}}<div class="actions"><button type="button" class="secondaire" data-imprimer>{{t "Imprimer"}}</button></div>{{end}}</div>
+{{template "onglets-sondes" "internet"}}
+{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
+{{if $d.Liens}}<p class="segment periode"><a {{if eq $d.Jours 7}}class="actif" aria-current="true"{{end}} href="/internet">{{t "7 jours"}}</a><a {{if eq $d.Jours 30}}class="actif" aria-current="true"{{end}} href="/internet?periode=30">{{t "30 jours"}}</a></p>
+{{range $l := $d.Liens}}<section class="carte connexion"><h2>{{t "Depuis"}} {{.Instance}}{{with .Site}} <small class="doux">{{.}}</small>{{end}} {{if eq .Etat "ok"}}<span class="pastille ok">{{t "bonne"}}</span>{{else if eq .Etat "attention"}}<span class="pastille attention">{{t "moyenne"}}</span>{{else if eq .Etat "erreur"}}<span class="pastille erreur">{{t "mauvaise"}}</span>{{else}}<span class="pastille">{{t "pas de mesure"}}</span>{{end}}</h2>
+{{if .Heures}}<dl class="energie-chiffres">
+<div><dt>{{t "Paquets perdus"}}</dt><dd>{{.Pct .Perte}}</dd></div>
+<div><dt>{{t "Temps de réponse"}}</dt><dd>{{.Ms .Habituel}}<small>{{tf "5 %% du temps : plus de %s" (.Ms .Lent)}}</small></dd></div>
+<div><dt>{{t "Sans aucune réponse"}}</dt><dd>{{.CoupeTexte}}</dd></div>
+<div><dt>{{t "Heures avec des pertes"}}</dt><dd>{{.HeuresPerte}}<small>{{tf "sur %d mesurées" .Heures}}</small></dd></div></dl>
+{{with .Creneau}}<p>{{t "Le plus mauvais moment de la semaine"}}{{t " : "}}<b>{{.}}</b> ({{tf "%s perdus" ($l.Pct $l.CreneauPerte)}}).</p>{{end}}
+<h3>{{t "Paquets perdus, heure par heure"}} <small class="doux">{{tf "au plus %s" (.Pct .PerteMax)}}</small></h3><div class="courbe-grande courbe-basse">{{.CourbePerte}}</div>
+<h3>{{t "Temps de réponse"}} <small class="doux">{{tf "au plus %s" (.Ms .TempsMax)}}</small></h3><div class="courbe-grande courbe-basse">{{.CourbeTemps}}</div>
+<p class="energie-axe"><small>{{tf "il y a %d jours" $d.Jours}}</small><small>{{t "maintenant"}}</small></p>
+<h3>{{t "Les mauvaises heures"}}</h3>
+<div class="defile"><table class="table-chaleur" data-sans-tri data-sans-filtre><colgroup><col class="ch-col-nom"></colgroup>
+<thead><tr><th></th>{{range $d.Colonnes}}<th colspan="3">{{.}}</th>{{end}}<th>{{t "max"}}</th></tr></thead>
+<tbody>{{range .Semaine}}<tr><th>{{.Nom}}</th>{{range .Cellules}}<td class="{{.Classe}}" title="{{.Titre}}"></td>{{end}}<td class="ch-max">{{.Maximum}}</td></tr>{{end}}</tbody></table></div>
+{{if .Pires}}<h3>{{t "Les pires heures"}}</h3>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Heure de début"}}</th><th class="nombre">{{t "Perdus"}}</th><th class="nombre">{{t "Temps de réponse"}}</th></tr></thead><tbody>
+{{range .Pires}}<tr><td data-tri="{{.Le.Unix}}">{{dateS .Le.Unix}}</td><td class="nombre" data-tri="{{.Perte}}">{{$l.Pct .Perte}}</td><td class="nombre" data-tri="{{.Temps.Milliseconds}}">{{if .Temps}}{{$l.Ms .Temps}}{{else}}<span class="doux">{{t "aucune réponse"}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}{{end}}
+<h3>{{t "Cibles"}}</h3><ul class="cibles-internet">{{range .Cibles}}<li><a href="/probes?sonde={{.Nom}}"><b>{{.Nom}}</b></a> <small class="doux">{{.Cible}}</small>{{if .Heures}} · {{tf "%s perdus" ($l.Pct .Perte)}} · {{$l.Ms .Temps}}{{else}} · {{t "pas de mesure"}}{{end}}</li>{{end}}</ul>
+{{if eq (len .Cibles) 1}}<p class="aide">{{t "Une seule cible : une panne de cette cible ressemble à une panne de la connexion. En ajouter une seconde, chez un autre opérateur, lève le doute."}}</p>{{end}}</section>{{end}}
+<ul class="aide"><li>{{t "Avec plusieurs cibles, la meilleure compte à chaque heure : une cible en panne n'accuse pas la connexion."}}</li>
+<li>{{t "Bonne : moins de 0,5 % de paquets perdus. Mauvaise : 2 % ou plus."}}</li>
+<li>{{t "Pour un opérateur : passer sur 30 jours, puis imprimer. Les heures sont celles de l'interface."}}</li></ul>
+{{else}}<section class="carte"><p class="vide">{{t "Aucune sonde ping vers Internet pour l'instant."}}</p>
+<ul><li>{{t "Ajouter deux sondes ping depuis le collecteur du site, vers deux adresses d'opérateurs différents (par exemple 1.1.1.1 et 9.9.9.9)."}}</li>
+<li>{{t "La page se remplit toute seule au bout de quelques heures."}}</li>{{if $d.Autres}}<li>{{t "Les sondes ping vers le réseau local ne comptent pas ici."}}</li>{{end}}</ul>
+{{if $.Admin}}<p><a class="bouton" href="/probes?quoi=ping#ajouter">{{t "Ajouter une sonde ping"}}</a></p>{{end}}</section>{{end}}
+<p class="aide">{{template "plus" "aide.md#connexion-internet"}}</p>
+{{end}}

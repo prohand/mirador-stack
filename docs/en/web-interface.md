@@ -215,6 +215,8 @@ sessions (they are in memory).
 | Agent configuration | tab in Machines: default → group → machine |
 | System updates | tab in Machines: pending packages (apt, dnf, zypper) read by the agents; by machine or by package, "Pending since", command to copy (mirador installs nothing); orange badge = machines with security updates (SPEC § 233) |
 | Inventory | tab in Machines: vendor, model, type, BIOS, OS, CPU and clock sync (NTP, server in use, SPEC § 426) of each machine, search, CSV export; warranty and end of support, module can be turned off (SPEC § 280) ([help](help.md#inventaire)) |
+| Disks, VM sizing, Deadlines | tabs in Machines › Inventory: health of every disk, `smartctl` commands to copy (SPEC § 491, [help](help.md#disques)); VMs too large or too small (SPEC § 492, [help](help.md#taille-des-vm)); every end date in the fleet (SPEC § 494, [help](help.md#echeances)) |
+| Internet connection, Monthly report | tab in Probes: losses and bad hours per site (SPEC § 493, [help](help.md#connexion-internet)); Alerts › History: the fleet's month, to print (SPEC § 495, [help](help.md#rapport-du-mois)) |
 | Users, Security, Audit | Settings › Access (SPEC § 452): accounts, sessions, lockout, address list, audit log |
 | Mirador health | what keeps mirador running: server, collectors, agents, and what the server fetches from outside; "to look at" only when a failure lasts (SPEC § 270, 335 and 414) |
 
