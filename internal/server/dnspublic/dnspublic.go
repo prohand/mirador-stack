@@ -59,6 +59,7 @@ type Resolveur interface {
 	LookupTXT(ctx context.Context, nom string) ([]string, error)
 	LookupMX(ctx context.Context, nom string) ([]*net.MX, error)
 	LookupNS(ctx context.Context, nom string) ([]*net.NS, error)
+	LookupSRV(ctx context.Context, service, proto, nom string) (string, []*net.SRV, error)
 }
 
 // Cle : clé DKIM connue par ailleurs (serveur de messagerie).
@@ -72,13 +73,16 @@ type Resultats struct {
 	Muettes  []string           `json:"muettes,omitempty"` // listes qui ne nous répondent pas
 	// Serveurs : vos serveurs de messagerie, vus d'Internet.
 	Serveurs map[string]ServeurMail `json:"serveurs,omitempty"`
+	// Envoi : nom inverse des adresses qui envoient vos mails, d'après les
+	// rapports DMARC, quand ce ne sont pas celles de Serveurs (SPEC § 480).
+	Envoi map[string]Point `json:"envoi,omitempty"`
 	// Incomplet : le DNS n'a pas tout dit, à refaire sans attendre demain.
 	Incomplet bool `json:"incomplet,omitempty"`
 	// Edition des vérifications : la précédente est refaite sans attendre.
 	Edition int `json:"edition,omitempty"`
 }
 
-const edition = 7
+const edition = 8
 
 // Suivi : la boucle.
 type Suivi struct {
@@ -97,9 +101,11 @@ type Suivi struct {
 	Noms func(context.Context) (Noms, error)
 	// Serveurs : noms des serveurs réglés dans Messagerie ; peut être nil.
 	Serveurs func(context.Context) []string
-	Inverse  Inverse        // nil : pas demandé
-	Port     Port           // nil : pas demandé
-	Racines  *x509.CertPool // nil : celles du système
+	Inverse  Inverse // nil : pas demandé
+	// Envoi : vos adresses vues dans les rapports DMARC ; peut être nil.
+	Envoi   func(context.Context) []string
+	Port    Port           // nil : pas demandé
+	Racines *x509.CertPool // nil : celles du système
 
 	mu      sync.Mutex
 	reveil  chan struct{}
@@ -227,6 +233,15 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	var muet bool
 	r.Serveurs, muet = s.serveursMail(ctx, regles, annonces, adresses, avant.Serveurs, t)
 	r.Incomplet = r.Incomplet || muet
+	if len(regles) > 0 {
+		r.Envoi, muet = s.envoi(ctx, r.Serveurs, avant.Envoi, t)
+		r.Incomplet = r.Incomplet || muet
+		for d := range cles {
+			x := r.Domaines[d]
+			x.Autoconfig, x.Autodiscover, muet = s.reglageAuto(ctx, d, x, avant.Domaines[d], r.Serveurs, t)
+			r.Domaines[d], r.Incomplet = x, r.Incomplet || muet
+		}
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

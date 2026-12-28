@@ -40,7 +40,7 @@ func certificatEssai(t *testing.T, ca *x509.Certificate, cle *ecdsa.PrivateKey, 
 func servirMail(c net.Conn, port string, cert tls.Certificate, sansTLS bool) {
 	defer c.Close()
 	cfg := &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
-	if port != "25" {
+	if port != "25" && port != "587" {
 		x := tls.Server(c, cfg)
 		_, _ = bufio.NewReader(x).ReadString('\n')
 		return
@@ -83,7 +83,7 @@ func TestServeursMail(t *testing.T) {
 	racines.AddCert(ca)
 	const mx = "mail.example.org"
 	bon := certificatEssai(t, ca, cle, mx, t0.Add(-10*jour), t0.Add(80*jour))
-	certs, muets, sansTLS := map[string]tls.Certificate{"25": bon, "465": bon, "993": bon}, map[string]bool{}, false
+	certs, muets, sansTLS := map[string]tls.Certificate{"25": bon, "465": bon, "587": bon, "993": bon}, map[string]bool{}, false
 	var joints []string
 	inverses := map[string][]string{"203.0.113.7": {mx + "."}, "2001:db8::7": {"vps7.example.net."}}
 	f := &fauxDNS{noms: map[string][]string{mx: {"203.0.113.7", "2001:db8::7"}, "vps7.example.net": {"2001:db8::7"},
@@ -121,7 +121,7 @@ func TestServeursMail(t *testing.T) {
 		}
 	}
 	m, muet := lire(0)
-	if x := m[mx]; muet || !x.Regle || len(x.Adresses) != 2 || len(x.Ports) != 3 {
+	if x := m[mx]; muet || !x.Regle || len(x.Adresses) != 2 || len(x.Ports) != len(PortsMail) {
 		t.Fatalf("%+v %v", m, muet)
 	}
 	voir("nom inverse", m[mx].Adresses["203.0.113.7"], OK, "le bon nom")
@@ -172,7 +172,7 @@ func TestServeursMail(t *testing.T) {
 
 	// Adresse web derrière un proxy : son nom inverse n'est pas jugé, sauf si un
 	// domaine reçoit ses mails là.
-	muets["25"], muets["465"], muets["993"] = true, true, true
+	muets["25"], muets["465"], muets["587"], muets["993"] = true, true, true, true
 	m, _ = lire(0)
 	voir("proxy web", m[mx].Adresses["203.0.113.7"], Inconnu, "proxy web")
 	m, _ = s.serveursMail(t.Context(), []string{mx}, []string{mx}, nil, nil, t0)

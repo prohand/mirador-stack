@@ -32,7 +32,7 @@ const (
 	maxCSVMail    = 10_000
 )
 
-var ongletsMail = []ongletCyber{{"", "Messages"}, {"file", "File d'attente"}, {"quarantaine", "Quarantaine"},
+var ongletsMail = []ongletCyber{{"", "Messages"}, {"graphiques", "Graphiques"}, {"file", "File d'attente"}, {"quarantaine", "Quarantaine"},
 	{"protection", "Protection"}, {"boites", "Boîtes"}, {"rapports", "Rapports"}, {"etat", "État"}, {"reglages", "Réglages"}}
 
 // etatMail : état d'un message, avec son nom et sa couleur.
@@ -218,6 +218,10 @@ type donneesMail struct {
 	T rapportsMail
 	Q quarantaineMail
 	V []serveurVu // onglet État (SPEC § 475)
+	// Envoi : adresses qui envoient vraiment (§ 480) ; Auto : § 481.
+	Envoi []adresseVue
+	Auto  []reglageAuto
+	H     graphiquesMail // SPEC § 482
 }
 
 type changementDNS struct {
@@ -367,6 +371,8 @@ func (c *Console) pageMail(q *req) {
 		err = c.messagesMail(q, &d)
 	case "quarantaine":
 		d.Q = quarantaineDe(q.r.URL.Query(), d.E.Quarant)
+	case "graphiques":
+		err = c.graphiquesMail(q, &d)
 	case "protection":
 		err = c.protectionMail(q, &d)
 	case "boites":
@@ -382,7 +388,7 @@ func (c *Console) pageMail(q *req) {
 			}
 		}
 		d.Domaines = c.domainesMail(ctx, d.E)
-		d.V = c.serveursVus(ctx, d, q.t)
+		c.vuInternet(ctx, &d, q.t)
 		for _, x := range d.Domaines {
 			for _, y := range x.Changements {
 				if y.Quoi == dnspublic.QuoiAdresse { // un site, pas un mail : page Domaines

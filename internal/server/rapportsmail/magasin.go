@@ -394,6 +394,28 @@ func (s *Suivi) RatesDeVosServeurs(ctx context.Context, t time.Time, adresses []
 	return out, err
 }
 
+// Expediteurs : lesquelles de ces adresses ont envoyé des mails de vos
+// domaines, d'après les rapports.
+func (s *Suivi) Expediteurs(ctx context.Context, debut time.Time, adresses []string) (l []string, err error) {
+	if len(adresses) == 0 {
+		return nil, nil
+	}
+	b, err := json.Marshal(adresses)
+	if err != nil {
+		return nil, err
+	}
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var a string
+		if err := scan(&a); err != nil {
+			return err
+		}
+		l = append(l, a)
+		return nil
+	}, `SELECT x.ip FROM rapports r JOIN sources x ON x.rapport = r.id
+		WHERE r.fin >= ? AND r.genre = 'dmarc' AND x.ip IN (SELECT value FROM json_each(?)) GROUP BY x.ip ORDER BY sum(x.n) DESC, x.ip LIMIT 20`, debut.Unix(), string(b))
+	return l, err
+}
+
 func (s *Suivi) lignes(ctx context.Context, f func(scan func(...any) error) error, question string, args ...any) error {
 	rows, err := s.DB.QueryContext(ctx, question, args...)
 	if err != nil {

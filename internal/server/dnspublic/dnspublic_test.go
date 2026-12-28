@@ -56,6 +56,14 @@ func (f *fauxDNS) LookupMX(_ context.Context, n string) (out []*net.MX, err erro
 	return out, err
 }
 
+func (f *fauxDNS) LookupSRV(_ context.Context, service, proto, n string) (_ string, out []*net.SRV, err error) {
+	l, err := f.lire("srv:_" + service + "._" + proto + "." + n)
+	for _, x := range l {
+		out = append(out, &net.SRV{Target: x, Port: 443})
+	}
+	return "", out, err
+}
+
 func (f *fauxDNS) LookupNS(_ context.Context, n string) (out []*net.NS, err error) {
 	l, err := f.lire("ns:" + n)
 	for _, x := range l {

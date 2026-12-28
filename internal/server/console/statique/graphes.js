@@ -130,6 +130,12 @@ var mettre = function (t) {
     if (EN) { return MOIS[d.mois] + " " + d.jour + " " + deux(d.h) + ":" + deux(d.mi); }
     return d.jour + " " + MOIS[d.mois] + " " + deux(d.h) + ":" + deux(d.mi);
   }
+  // trancheFr : « 8 déc. 14:00 – 15:00 » ; un jour entier : « lun 8 déc. ».
+  function trancheFr(t, duree) {
+    if (duree < 86400) { var f = heureDe(t + duree); return dateFr(t) + " – " + deux(f.h) + ":" + deux(f.mi); }
+    var d = heureDe(t + 7200); // changement d'heure : toujours le bon jour
+    return JOURS[d.js] + " " + (EN ? MOIS[d.mois] + " " + d.jour : d.jour + " " + MOIS[d.mois]);
+  }
   // isoFuseau : « 2026-12-10T14:05:00+01:00 » (ISO 8601 avec décalage).
   function isoFuseau(t) {
     var d = heureDe(t), o = Math.abs(d.decalage);
@@ -138,9 +144,14 @@ var mettre = function (t) {
   }
   function axeTemps(u, vals) {
     var ecart = (u.scales.x.max || 0) - (u.scales.x.min || 0);
+    var jour = "";
     return vals.map(function (v) {
       var d = heureDe(v);
-      if (ecart > 2 * 86400) { return JOURS[d.js] + " " + d.jour; }
+      if (ecart > 2 * 86400) {
+        var nom = JOURS[d.js] + " " + d.jour, deja = nom === jour; // deux repères le même jour : l'heure au second
+        jour = nom;
+        return deja ? deux(d.h) + ":" + deux(d.mi) : nom;
+      }
       return deux(d.h) + ":" + deux(d.mi);
     });
   }
@@ -544,7 +555,7 @@ var mettre = function (t) {
       el.barreOutils = barre;
     }
     // Comparaison : pour une seule courbe, pas pour les aires empilées.
-    el.btnComparer.hidden = !(d.series.length === 1 && !d.empile);
+    el.btnComparer.hidden = !(d.series.length === 1 && !d.empile && !d.tranche);
   }
   function hauteurDe(el) { return el.closest("[data-regrouper-vides]") ? 200 : el.closest("[data-cadre-courbe]") ? 130 : 220; }
   function pleinEcran(el) {
@@ -755,11 +766,13 @@ var mettre = function (t) {
     var seule = d.series.length === 1;
     var series = [{ label: T("Heure"), value: function (u, v, si, k) {
       if (v === null || v === undefined) { return "—"; }
+      if (d.tranche) { return trancheFr(v, d.tranche); }
       return dateFr(v) + (d.nb && d.nb[k] ? " · " + (d.total && d.total[k] > d.nb[k] * 1.05 ? mettre(T("durée connue : %s sur %s"), formater(d.nb[k], ""), formater(d.total[k], "req/min")) : formater(d.nb[k], "req/min")) : ""); // combien de requêtes derrière ce point
     } }];
     // Aires empilées (SPEC § 31) : chaque courbe posée sur la précédente ;
     // la légende montre la valeur propre de chaque courbe.
     var empile = !!d.empile && d.series.length > 1, bandes = [], premiere = 1;
+    var bas = []; // barres : le pied de chacune, posé sur la précédente
     var couleurs = d.series.map(couleurDe);
     var cachees = el.cachees || {}; // noms masqués dans la légende, gardés d'un dessin à l'autre
     // empiler : courbes et aires des séries visibles seulement. Une série
@@ -767,13 +780,16 @@ var mettre = function (t) {
     function empiler(visible) {
       var cumul = null, dessous = 0;
       bandes = [];
+      bas = [];
       premiere = 0;
       return d.series.map(function (s, i) {
         if (!visible(i)) { return s.v; }
+        var avant = cumul;
         cumul = s.v.map(function (x, k) {
-          var bas = cumul ? cumul[k] : 0;
-          return x === null ? bas : (bas === null ? 0 : bas) + x;
+          var pied = avant ? avant[k] : 0;
+          return x === null ? pied : (pied === null ? 0 : pied) + x;
         });
+        if (d.barres) { bas[i] = avant || cumul.map(function () { return 0; }); return cumul; }
         if (dessous) { bandes.push({ series: [i + 1, dessous], fill: couleurs[i] + "55" }); } else { premiere = i + 1; }
         dessous = i + 1;
         return cumul;
@@ -793,6 +809,17 @@ var mettre = function (t) {
           return (s.au_dela && s.au_dela.indexOf(k) >= 0 ? "> " : "") + formater(v, d.unite);
         } });
     });
+    if (d.barres) {
+      series.slice(1).forEach(function (s, i) {
+        s.stroke = couleurVar("--carte"); // un trait de la couleur du fond sépare les morceaux
+        s.fill = couleurs[i];
+        s.width = 1;
+        s.points = { show: false };
+        s.paths = uPlot.paths.bars({ size: [0.8, 64], align: 1, disp: {
+          y0: { unit: 1, values: function () { return bas[i] || donnees[i + 1].map(function () { return 0; }); } },
+          y1: { unit: 1, values: function (u, si) { return u.data[si]; } } } });
+      });
+    }
     // Semaine dernière : même période 7 jours plus tôt, en pointillé gris.
     if (d.precedent && seule) {
       donnees.push(d.precedent);
@@ -808,7 +835,7 @@ var mettre = function (t) {
     }
     var an = d.annotations || null;
     el.ageSur = !!(an && an.derniere);
-    el.derniere = el.ageSur ? an.derniere : derniereX(el.large || d); // zoom : la fin de la courbe entière
+    el.derniere = d.tranche ? 0 : el.ageSur ? an.derniere : derniereX(el.large || d); // zoom : la fin de la courbe entière
     majAge(el);
     var seuil = typeof d.seuil === "number" ? d.seuil : null;
     // Seuil loin au-dessus des valeurs (ex. 800 Mbit/s pour un trafic de
@@ -904,6 +931,12 @@ var mettre = function (t) {
         }]
       }
     };
+    if (d.tranche) { // le curseur désigne la tranche où il est, pas l'instant le plus proche
+      opts.cursor.dataIdx = function (u, si, idx, x) { return idx > 0 && u.data[0][idx] > x ? idx - 1 : idx; };
+    }
+    if (d.unite === "nombre" && d.tranche) { // pas de « demi-message » sur l'axe
+      opts.axes[1].incrs = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6];
+    }
     if (el.u) { el.u.destroy(); }
     el.textContent = "";
     el.u = new uPlot(opts, donnees, el);

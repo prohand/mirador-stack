@@ -864,6 +864,11 @@ type jsonCourbe struct {
 	// minute, avec ou sans durée (SPEC § 460).
 	SansDuree []int     `json:"sans_duree,omitempty"`
 	Total     []float64 `json:"total,omitempty"`
+	// Tranche : chaque valeur vaut pour les secondes qui suivent son instant
+	// (messages d'une heure, d'un jour). Barres : dessinée en barres, posées
+	// l'une sur l'autre (SPEC § 482).
+	Tranche int64 `json:"tranche,omitempty"`
+	Barres  bool  `json:"barres,omitempty"`
 	// Fourchette : surface entre les deux courbes et point le plus haut
 	// écrit ; Nb : requêtes par minute à chaque instant (SPEC § 456).
 	Fourchette bool      `json:"fourchette,omitempty"`

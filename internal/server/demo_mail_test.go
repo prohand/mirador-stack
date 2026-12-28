@@ -21,6 +21,7 @@ import (
 	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/secrets"
+	"mirador-stack/internal/server/stockage"
 )
 
 // mailDemo : un faux mailcow et un faux Stalwart, données inventées (SPEC § 375,
@@ -88,7 +89,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 		case sorte >= 2 && compte != "" && i%37 == 0:
 			ligne(q+2, "%s: to=<%s>, relay=mx.example.com[198.51.100.25]:25, delay=1.4, delays=0/0/1/0.4, dsn=5.1.1, status=bounced (host said: 550 5.1.1 User unknown)", qid, vers)
 		case sorte >= 2 && compte != "":
-			ligne(q+2, "%s: to=<%s>, relay=mx.example.com[198.51.100.25]:25, delay=1.4, delays=0/0/1/0.4, dsn=2.0.0, status=sent (250 2.0.0 Ok)", qid, vers)
+			ligne(q+2, "%s: to=<%s>, relay=mx.example.com[198.51.100.25]:25, delay=%.1f, delays=0/0/1/0.4, dsn=2.0.0, status=sent (250 2.0.0 Ok)", qid, vers, []float64{0.8, 1.4, 2.1, 1.1, 6.5, 1.7}[i%6]+float64(i%5)/10)
 		default:
 			boite, origine := vers, ""
 			if vers == "contact@example.org" {
@@ -100,7 +101,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 				dossier = "Junk"
 			}
 			if i%9 == 4 && action != "add header" { // règles de tri (SPEC § 477)
-				suite := []string{"redirect action: forwarded to <bureau@example.net>", "discard action: Marked message to be discarded if not explicitly delivered (discard action)"}[i%2]
+				suite := []string{"redirect action: forwarded to <bureau@archives.example>", "discard action: Marked message to be discarded if not explicitly delivered (discard action)"}[i%2]
 				dovecot = append(dovecot, m{"time": q + 2, "program": "dovecot", "priority": "info", "message": fmt.Sprintf("lmtp(%s)<%d><+Fux%d>: sieve: msgid=<%s>: %s", boite, 700+i, i, id, suite)})
 				ligne(q+2, "%s: removed", qid)
 				continue
@@ -201,15 +202,40 @@ func mailDemo(t *testing.T, s *Serveur) {
 	if err := s.mail.Tour(t.Context(), ici, true); err != nil {
 		t.Fatal(err)
 	}
+	// Un transfert apparu avant-hier (SPEC § 479) : la démonstration n'a pas de semaine d'apprentissage.
+	if _, err := s.mail.Un("1").DB.Exec(`UPDATE transferts SET nouveau = 1, premier = ?, n = 2 WHERE compte = 'bob@example.org'`, now-20*3600); err != nil {
+		t.Fatal(err)
+	}
+	// Ce que mirador aurait relevé (SPEC § 482).
+	passe := []stockage.Serie{}
+	serie := func(nom, cle, valeur string, f func(h int) float64) {
+		x := stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}}}
+		if cle != "" {
+			x.Labels = append(x.Labels, stockage.Label{Nom: cle, Valeur: valeur})
+		}
+		x.Labels = append(x.Labels, stockage.Label{Nom: "instance", Valeur: InstanceServeur}, stockage.Label{Nom: "job", Valeur: "mirador"}, stockage.Label{Nom: "serveur", Valeur: "mail.example.org"})
+		for h := 8 * 24 * 6; h > 0; h-- { // toutes les dix minutes
+			x.Points = append(x.Points, stockage.Point{T: ici.Add(-time.Duration(h) * 10 * time.Minute).UnixMilli(), V: f(h)})
+		}
+		passe = append(passe, x)
+	}
+	serie("mirador_mail_file_differes", "", "", func(h int) float64 { return float64(max(0, 9-(h%170))) })
+	serie("mirador_mail_boite_ratio", "boite", "alice@example.org", func(h int) float64 { return 0.957 - float64(h)/12000 })
+	serie("mirador_mail_boite_ratio", "boite", "bob@example.org", func(h int) float64 { return 0.234 - float64(h/144)/200 })
+	if s.met != nil { // nil : un test sans métriques
+		if err := s.met.Ecrire(t.Context(), passe); err != nil {
+			t.Fatal(err)
+		}
+	}
 	corps := evenementsDemo(t, ici)
 	if err := s.mail.Un("2").Recevoir(t.Context(), ici, "demo-s", messagerie.Signer("demo-s", corps), corps); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.domaines', '["example.com"]', ?1, 'demo'), ('dns_public.resultats', ?2, ?1, 'mirador')`, now,
-		fmt.Sprintf(`{"edition":7,"le":%[1]d,"serveurs":{"mail.example.org":{"adresses":{"203.0.113.7":{"etat":"ok","texte":"le bon nom","detail":"mail.example.org"},"2001:db8::7":{"etat":"erreur","texte":"aucun nom : des mails seront refusés"}},
-			"ports":{"25":{"texte":"pas de réponse depuis mirador"},"465":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[3]d},"993":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[4]d}}}},"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
-		"example.org":{"recoit":true,"hotes":{"example.org":{"adresses":["198.51.100.40"],"vu":%[1]d},"www.example.org":{"adresses":["198.51.100.40"],"vu":%[1]d},"cloud.example.org":{"adresses":["2001:db8::7","203.0.113.7"],"alias":"vps.example.net","vu":%[1]d},"nas.example.org":{"interne":true,"vu":%[1]d},"blog.example.org":{"alias":"mon-blog.pages.example","perdu":true,"vu":%[1]d}},"releve":{"MX":"mail.example.org","NS":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que sur le serveur"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »","detail":"v=DMARC1; p=none; rua=mailto:postmaster@example.org"},"mta_sts":{"etat":"ok","texte":"en place"},"tls_rpt":{"texte":"absent (facultatif)"},"dane":{"texte":"absent"},"dnssec":{"etat":"ok","texte":"signé"},"caa":{"etat":"ok","texte":"autorités limitées","detail":"letsencrypt.org","vu":%[1]d},"changements":[{"le":%[1]d,"quoi":"NS","avant":"ns1.example.net, ns2.example.net","apres":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},{"le":%[1]d,"quoi":"SPF","avant":"v=spf1 mx ~all","apres":"v=spf1 mx -all"},{"le":%[1]d,"quoi":"Adresse","avant":"203.0.113.7","apres":"198.51.100.40","hotes":["example.org","www.example.org"]}]},
-		"example.net":{"recoit":true,"releve":{"NS":"ns1.example.net, ns2.example.net"},"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »","detail":"v=spf1 mx"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}},
+		fmt.Sprintf(`{"edition":8,"le":%[1]d,"serveurs":{"mail.example.org":{"adresses":{"203.0.113.7":{"etat":"ok","texte":"le bon nom","detail":"mail.example.org"},"2001:db8::7":{"etat":"erreur","texte":"aucun nom : des mails seront refusés"}},
+			"ports":{"25":{"texte":"pas de réponse depuis mirador"},"465":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[3]d},"587":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[3]d},"993":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[4]d}}}},"envoi":{"203.0.113.8":{"etat":"ok","texte":"valable","detail":"relais.example.org"}},"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
+		"example.org":{"recoit":true,"hotes":{"example.org":{"adresses":["198.51.100.40"],"vu":%[1]d},"www.example.org":{"adresses":["198.51.100.40"],"vu":%[1]d},"cloud.example.org":{"adresses":["2001:db8::7","203.0.113.7"],"alias":"vps.example.net","vu":%[1]d},"nas.example.org":{"interne":true,"vu":%[1]d},"blog.example.org":{"alias":"mon-blog.pages.example","perdu":true,"vu":%[1]d}},"releve":{"MX":"mail.example.org","NS":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que sur le serveur"},"autoconfig":{"etat":"ok","texte":"mène à votre serveur","detail":"203.0.113.7"},"autodiscover":{"etat":"ok","texte":"écrit dans le DNS (SRV)","detail":"mail.example.org"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »","detail":"v=DMARC1; p=none; rua=mailto:postmaster@example.org"},"mta_sts":{"etat":"ok","texte":"en place"},"tls_rpt":{"texte":"absent (facultatif)"},"dane":{"texte":"absent"},"dnssec":{"etat":"ok","texte":"signé"},"caa":{"etat":"ok","texte":"autorités limitées","detail":"letsencrypt.org","vu":%[1]d},"changements":[{"le":%[1]d,"quoi":"NS","avant":"ns1.example.net, ns2.example.net","apres":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},{"le":%[1]d,"quoi":"SPF","avant":"v=spf1 mx ~all","apres":"v=spf1 mx -all"},{"le":%[1]d,"quoi":"Adresse","avant":"203.0.113.7","apres":"198.51.100.40","hotes":["example.org","www.example.org"]}]},
+		"example.net":{"recoit":true,"autoconfig":{"texte":"absent (facultatif)"},"autodiscover":{"texte":"absent (facultatif)"},"releve":{"NS":"ns1.example.net, ns2.example.net"},"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »","detail":"v=spf1 mx"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}},
 		"example.com":{"recoit":true,"tls_rpt":{"texte":"absent (facultatif)"},"releve":{"NS":"a.dns.example, b.dns.example"},"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés","detail":"v=DMARC1; p=reject"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}}}}`, now-3600, now-85*86400, now+72*86400, now+5*86400))
 	// Certificats publics et images Docker (SPEC § 395 et 400), déjà lus : la
 	// démonstration n'appelle personne dehors.

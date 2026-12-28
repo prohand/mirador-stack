@@ -35,9 +35,40 @@ type serveurVu struct {
 	Ports    []portVu
 }
 
-// serveursVus : ce serveur, et ceux que ses domaines annoncent.
-func (c *Console) serveursVus(ctx context.Context, d donneesMail, t time.Time) (out []serveurVu) {
+// reglageAuto d'un domaine (SPEC § 481).
+type reglageAuto struct {
+	Domaine                  string
+	Autoconfig, Autodiscover dnspublic.Point
+	Lignes                   []dnspublic.Ligne
+}
+
+// vuInternet : l'onglet État, d'après la dernière lecture du DNS.
+func (c *Console) vuInternet(ctx context.Context, d *donneesMail, t time.Time) {
 	r := c.lireDNSPublic(ctx)
+	d.V = serveursVus(r, *d, t)
+	if len(d.V) == 0 {
+		return
+	}
+	for a, p := range r.Envoi {
+		d.Envoi = append(d.Envoi, adresseVue{a, p})
+	}
+	rangerAdresses(d.Envoi)
+	for _, x := range d.Domaines {
+		if x.Autoconfig.Texte == "" && x.Autodiscover.Texte == "" { // pas chez vous, ou pas encore lu
+			continue
+		}
+		d.Auto = append(d.Auto, reglageAuto{x.Nom, x.Autoconfig, x.Autodiscover, x.LignesAuto(x.Nom, d.V[0].Nom)})
+	}
+}
+
+func rangerAdresses(l []adresseVue) { // IPv4 d'abord
+	slices.SortFunc(l, func(a, b adresseVue) int {
+		return cmp.Or(cmp.Compare(strings.Count(a.Adresse, ":"), strings.Count(b.Adresse, ":")), strings.Compare(a.Adresse, b.Adresse))
+	})
+}
+
+// serveursVus : ce serveur, et ceux que ses domaines annoncent.
+func serveursVus(r dnspublic.Resultats, d donneesMail, t time.Time) (out []serveurVu) {
 	hote := d.R.Hote()
 	noms := []string{}
 	if hote != "" {
@@ -56,9 +87,7 @@ func (c *Console) serveursVus(ctx context.Context, d donneesMail, t time.Time) (
 		for a, p := range x.Adresses {
 			v.Adresses = append(v.Adresses, adresseVue{a, p})
 		}
-		slices.SortFunc(v.Adresses, func(a, b adresseVue) int { // IPv4 d'abord
-			return cmp.Or(cmp.Compare(strings.Count(a.Adresse, ":"), strings.Count(b.Adresse, ":")), strings.Compare(a.Adresse, b.Adresse))
-		})
+		rangerAdresses(v.Adresses)
 		for _, p := range dnspublic.PortsMail {
 			if y, lu := x.Ports[p]; lu {
 				e := portVu{Port: p, P: y.Vue(t)}
@@ -75,7 +104,7 @@ func (c *Console) serveursVus(ctx context.Context, d donneesMail, t time.Time) (
 
 // Service d'un port, pour ceux qui ne les connaissent pas par cœur.
 func (p portVu) Service() string {
-	return map[string]string{"25": "réception", "465": "envoi", "993": "lecture (IMAP)"}[p.Port]
+	return map[string]string{"25": "réception", "465": "envoi", "587": "envoi", "993": "lecture (IMAP)"}[p.Port]
 }
 
 // --- Règles de tri d'une boîte (SPEC § 477) ---------------------------------------

@@ -155,12 +155,22 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px, clavier, impression. **Pas essayé** : vrai serveur de messagerie, vraies règles de tri.
 - **À mettre à jour** : le serveur seulement.
 
+## Messagerie : transferts, port 587, adresse d'envoi, réglage automatique, graphiques (SPEC § 479 à 482) **[À valider]**
+
+- Alerte quand une boîte se met à transférer dehors ; certificat du port 587 ; nom inverse de l'adresse qui envoie vraiment ; `autoconfig` et
+  `autodiscover` avec la ligne DNS ; onglet « Graphiques ».
+- **Mesures** (démonstration) : Graphiques 3,1 à 4,9 ms (pire cas, 200 000 messages sur 30 jours : 0,5 s), État 1,1 ms, Protection 2,5 ms. Une
+  petite table de plus ; une connexion par serveur et 2 à 3 questions DNS par domaine, par jour. Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px, clavier, impression, couleurs. **Pas essayé** : vraie règle de transfert, vrai port 587,
+  Outlook et Thunderbird, Safari et Firefox.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.45.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 471 à 478.
+- **À valider** : SPEC § 471 à 482.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

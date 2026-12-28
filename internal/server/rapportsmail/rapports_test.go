@@ -215,6 +215,9 @@ func TestGarder(t *testing.T) {
 	if m, err := s.RatesDeVosServeurs(ctx, essaiT, []string{"198.51.100.66", "203.0.113.10"}); err != nil || m["example.org"] != 7 {
 		t.Error("ratés de vos serveurs", m, err)
 	}
+	if l, err := s.Expediteurs(ctx, essaiT.Add(-60*24*time.Hour), []string{"198.51.100.66", "192.0.2.250"}); err != nil || !slices.Equal(l, []string{"198.51.100.66"}) {
+		t.Error("adresses qui envoient :", l, err)
+	}
 	if m, _ := s.RatesDeVosServeurs(ctx, essaiT, []string{"203.0.113.10"}); len(m) != 0 {
 		t.Error("rien à signaler", m)
 	}

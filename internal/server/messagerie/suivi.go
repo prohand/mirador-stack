@@ -310,9 +310,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		}
 		s.enService, s.moyen, s.lent, s.echec, s.cleClient = r.Adresse, time.Time{}, time.Time{}, time.Time{}, ""
 		s.version = time.Time{}
-		// Depuis quand : les pics d'envoi demandent deux jours d'habitude.
-		if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO lecture(cle, valeur) VALUES ('debut', ?)`, strconv.FormatInt(t.Unix(), 10)); err != nil {
-			return err
+		// Depuis quand : les pics d'envoi demandent deux jours d'habitude, les
+		// transferts une semaine.
+		for _, cle := range []string{"debut", "transferts"} {
+			if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO lecture(cle, valeur) VALUES (?, ?)`, cle, strconv.FormatInt(t.Unix(), 10)); err != nil {
+				return err
+			}
 		}
 		d, c := s.domainesRetenus(ctx), s.chiffresRetenus(ctx)
 		s.poser(func(e *Etat) { *e = Etat{Domaines: d, suivis: c} })

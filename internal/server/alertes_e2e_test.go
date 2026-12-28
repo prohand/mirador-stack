@@ -84,7 +84,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 288 : + onduleurs réseau (7, § 437).
 	// 290 : + DomaineRegistre et DomaineAdresse (§ 470).
 	// 292 : + MailNomInverse et MailCertificatExpire (§ 475).
-	if code != 0 || !strings.Contains(sortie, "292 règle(s), 289 active(s)") {
+	// 293 : + MailTransfertNouveau (§ 479).
+	if code != 0 || !strings.Contains(sortie, "293 règle(s), 290 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

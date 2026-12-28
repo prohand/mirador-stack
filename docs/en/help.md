@@ -222,14 +222,23 @@ this page.
   one to two days later.
 - **"Stop counting"** (Reports): for a known mailing list or forwarding that you cannot fix. The address is still shown
   separately. It is not allowed for all that: with "quarantine" or "reject", its failing messages are set aside or refused.
-- **Seen from the Internet** (Status tab): reverse name of your addresses, and certificate served by ports 25, 465 and
-  993. Read once a day. Right away: Domains page, "Read again now".
+- **Seen from the Internet** (Status tab): reverse name of your addresses, and certificate served by ports 25, 465, 587
+  and 993. Read once a day. Right away: Domains page, "Read again now".
 - **Reverse name (PTR)**: set at the hosting provider of the address, not in your DNS. Without it, Gmail and others refuse
   your emails. For IPv6 too.
 - **Certificate already renewed, but the old one is still served**: restart Postfix and Dovecot.
 - **"No answer" on port 25**: often closed for outgoing traffic at mirador's hosting provider. Not a failure, no alert.
 - **Sorting rules**: on the page of a message, "forwarded to", "discarded", "refused", "out-of-office reply". Read from the
   Dovecot logs, kept for 7 days. A forwarding the person does not know about: the mailbox may be hacked.
+- **Charts**: messages, junk and rejected, rejected passwords, delivery time, queue, fullest mailboxes, main correspondents.
+  Over 24 hours, 7 or 30 days. Messages rejected before the spam analysis are not included.
+- **Forwarding to the outside** (Protection, mailcow): each filter rule that sends the emails of a mailbox outside. First
+  week: mirador learns, without alerts. Then it warns for each address never seen before. A redirection made by a mailcow
+  alias is not a filter rule: it does not appear here.
+- **Addresses that send your emails** (Status): yours, as seen in the DMARC reports. Their reverse name is checked too.
+  DMARC reports are needed.
+- **Automatic setup of mail apps** (Status): `autoconfig` and `autodiscover` of each domain, with the DNS record to copy.
+  Optional. The server certificate must also contain these names.
 - **Quarantine**: search, domain and sort by score. "Select all" only takes the lines shown.
 - **Settings of this mailbox**: how often (15 min to 24 h), messages per read, reading at start, and what to do next:
   nothing, mark as read, or delete. Deleting is permanent (2FA code) and only touches messages whose reports are all
@@ -237,7 +246,7 @@ this page.
 - **"Internal"**: from one of your mailboxes to another.
 - **Export (CSV)**: the messages with the chosen filters, 10,000 at most.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
-  reverse name missing, certificate about to expire, server silent.
+  new forwarding to the outside, reverse name missing, certificate about to expire, server silent.
 
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)

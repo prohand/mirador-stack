@@ -48,6 +48,10 @@ type Domaine struct {
 	// SansAccord : domaines des boîtes de rapports DMARC qui n'ont pas donné
 	// leur accord (rapports.go).
 	SansAccord []string `json:"sans_accord,omitempty"`
+	// Autoconfig, Autodiscover : réglage automatique des logiciels de
+	// messagerie (SPEC § 481) ; vides : le domaine n'arrive pas chez vous.
+	Autoconfig   Point `json:"autoconfig,omitzero"`
+	Autodiscover Point `json:"autodiscover,omitzero"`
 	// Recoit : le domaine reçoit des mails (MX).
 	Recoit bool `json:"recoit,omitempty"`
 	// Releve : valeurs lues, pour voir un changement.

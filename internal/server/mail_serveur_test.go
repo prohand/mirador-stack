@@ -59,6 +59,9 @@ func TestSeriesMail(t *testing.T) {
 	if l := m["mirador_mail_suspect"]; len(l) != 1 || strings.Join(l[0], " ") != "compte bob@example.org adresse 192.0.2.77 serveur mail.example.org" {
 		t.Error("mot de passe volé :", l)
 	}
+	if l := m["mirador_mail_transfert"]; len(l) != 1 || strings.Join(l[0], " ") != "compte bob@example.org vers bureau@archives.example serveur mail.example.org" {
+		t.Error("nouveau transfert :", l)
+	}
 	re, vues := regexp.MustCompile(`^(?:max|min) by \(([^)]*)\) \((mirador_mail_\w+)\)`), 0
 	for _, r := range alertes.ReglesMirador() {
 		x := re.FindStringSubmatch(r.Expr)
@@ -79,7 +82,7 @@ func TestSeriesMail(t *testing.T) {
 			}
 		}
 	}
-	if vues != 10 {
+	if vues != 11 {
 		t.Error("règles de messagerie vues :", vues)
 	}
 }

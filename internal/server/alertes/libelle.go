@@ -37,6 +37,7 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"PangolinIllisible":                    "Serveur Pangolin muet",
 	"MailIllisible":                        "Serveur de messagerie muet",
 	"MailPicEnvoi":                         "Envois de mails inhabituels",
+	"MailTransfertNouveau":                 "Nouveau transfert de mails vers l'extérieur",
 	"MailMotDePasseVole":                   "Boîte mail peut-être piratée",
 	"MailDNSChange":                        "DNS d'un domaine changé",
 	"DomaineServeursDNS":                   "Serveurs DNS d'un domaine changés",

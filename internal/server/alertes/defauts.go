@@ -603,6 +603,13 @@ func ReglesMirador() []Regle {
 			Description: "{{ $value }} mots de passe refusés, puis une ouverture réussie depuis {{ $labels.adresse }}, jamais vue pour cette boîte. " +
 				"Demander à la personne ; sinon changer son mot de passe et vérifier ses règles de transfert. Détail : page Messagerie, onglet Protection.",
 			Note: "SPEC § 378 ; reste affichée 24 h"}),
+		m(Regle{Nom: "MailTransfertNouveau", Groupe: "securite",
+			Expr:    `max by (serveur, compte, vers) (mirador_mail_transfert) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.compte }} transfère maintenant ses mails à {{ $labels.vers }}",
+			Description: "Une règle de tri de cette boîte envoie une copie dehors, à une adresse jamais vue. Demander à la personne : c'est ce que fait un pirate " +
+				"après un vol de mot de passe. Sinon, changer son mot de passe et retirer la règle. Détail : page Messagerie, onglet Protection.",
+			Note: "SPEC § 479 ; reste affichée 24 h ; rien la première semaine"}),
 		m(Regle{Nom: "MailDNSChange", Groupe: "securite",
 			Expr:        exprMailDNSChange,
 			Gravite:     Info,

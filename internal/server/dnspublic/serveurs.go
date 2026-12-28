@@ -36,8 +36,8 @@ const (
 	MetriqueCertificat = "mirador_mail_certificat_bientot"
 )
 
-// PortsMail : TLS dès la connexion, sauf le 25 (STARTTLS).
-var PortsMail = []string{"25", "465", "993"}
+// PortsMail : TLS dès la connexion, sauf le 25 et le 587 (STARTTLS).
+var PortsMail = []string{"25", "465", "587", "993"}
 
 // ServeurMail : un serveur, ses adresses publiques et ses ports.
 type ServeurMail struct {
@@ -276,7 +276,7 @@ func (s *Suivi) certificat(ctx context.Context, nom, port string, t time.Time) C
 	// bas ; rien de secret n'est envoyé.
 	cfg := &tls.Config{ServerName: nom, InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
 	var etat tls.ConnectionState
-	if port == "25" {
+	if port == "25" || port == "587" {
 		m, err := smtp.NewClient(c, nom)
 		if err != nil {
 			return muet

@@ -44,6 +44,15 @@ CREATE TABLE IF NOT EXISTS suspects (           -- mot de passe peut-être volé
 	service TEXT NOT NULL,
 	essais  INTEGER NOT NULL                    -- ratés dans l'heure d'avant
 );
+CREATE TABLE IF NOT EXISTS transferts (         -- règle de tri qui envoie dehors
+	compte  TEXT NOT NULL,
+	vers    TEXT NOT NULL,
+	premier INTEGER NOT NULL,
+	dernier INTEGER NOT NULL,
+	n       INTEGER NOT NULL,
+	nouveau INTEGER NOT NULL,                   -- 1 : pas là pendant l'apprentissage
+	PRIMARY KEY (compte, vers)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS blocages (
 	id     INTEGER PRIMARY KEY,
 	t      INTEGER NOT NULL,

@@ -21,6 +21,7 @@ const (
 )
 
 type protectionMail struct {
+	Transferts []messagerie.Transfert // vers l'extérieur, 90 jours (SPEC § 479)
 	Envois     []messagerie.Envoi
 	Pics       []messagerie.Pic
 	Refus      []messagerie.Refus
@@ -53,6 +54,11 @@ func (d donneesMail) Service(s string) string {
 	return strings.Join(out, ", ")
 }
 
+// Recent : transfert apparu dans la semaine, comme les suspects.
+func (d donneesMail) Recent(x messagerie.Transfert) bool {
+	return x.Nouveau && x.Premier >= time.Now().Add(-recent).Unix()
+}
+
 func (c *Console) protectionMail(q *req, d *donneesMail) (err error) {
 	ctx, s, p := q.r.Context(), d.suivi, &d.P
 	debut := q.t.Add(-recent)
@@ -64,6 +70,7 @@ func (c *Console) protectionMail(q *req, d *donneesMail) (err error) {
 		func() (err error) { p.Envois, err = s.Envois(ctx, q.t.Add(-24*time.Hour), lignesMx); return },
 		func() (err error) { p.Pics, err = s.Pics(ctx, q.t); return },
 		func() (err error) { p.Suspects, err = s.Suspects(ctx, debut); return },
+		func() (err error) { p.Transferts, err = s.Transferts(ctx, q.t.AddDate(0, 0, -90), false); return },
 		func() (err error) { p.Echecs, p.NbEchecs, err = s.EchecsCnx(ctx, debut, lignesMx); return },
 		func() (err error) { p.Blocages, err = s.Blocages(ctx, debut, lignesMx); return },
 		func() (err error) { p.Freins, err = s.Freins(ctx, debut, lignesMx); return },

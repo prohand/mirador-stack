@@ -6330,6 +6330,15 @@ form:has(> .alog-champs) { max-width: none; }
 .rapports-chiffres { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 640px) { .rapports-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rapports-histo { height: 110px; } .rapports-legende { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* Graphiques (SPEC § 482) : trois couleurs vérifiées, de jour et de nuit, pour
+   les personnes qui voient mal les couleurs. */
+:root { --mail-recu: #3E63DD; --mail-envoye: #C8640A; --mail-interne: #0E8F82; }
+:root[data-theme="sombre"] { --mail-recu: #6E8BF5; --mail-envoye: #D9822B; --mail-interne: #1FA99A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --mail-recu: #6E8BF5; --mail-envoye: #D9822B; --mail-interne: #1FA99A; } }
+.mail-graphes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; } .mail-graphes > .carte { margin: 0; min-width: 0; } .mail-graphes > .large { grid-column: 1 / -1; }
+@media (max-width: 1023px) { .mail-graphes { grid-template-columns: minmax(0, 1fr); } }
+.mail-rangs { list-style: none; margin: 0; padding: 0; } .mail-rangs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 7px 0; }
+.mail-rangs .d { overflow-wrap: anywhere; } .mail-rangs .n { font-variant-numeric: tabular-nums; } .mail-rangs .mini-barre, .mail-rangs small { grid-column: 1 / -1; min-width: 0; }
 .mail-histo { cursor: default; } .mail-histo .h-inconnu { fill: var(--pale); }
 @media print { /* couleurs de jour, même imprimé la nuit */
   :root:root:root:root .logs-histo .h-autre { fill: #AFC4F7; }

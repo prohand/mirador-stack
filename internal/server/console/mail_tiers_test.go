@@ -3,6 +3,7 @@
 package console
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -66,20 +67,50 @@ func TestMailTiers(t *testing.T) {
 
 	// État : ce que le DNS et les ports ont dit.
 	if _, err := b.c.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.resultats', ?, 1, 'x')`,
-		fmt.Sprintf(`{"edition":7,"le":%[1]d,"domaines":{"example.org":{"releve":{"MX":"mail.example.org, relais.example.com"}}},"serveurs":{"mail.example.org":{"adresses":{"203.0.113.7":{"etat":"ok","texte":"le bon nom","detail":"mail.example.org"},"2001:db8::7":{"etat":"erreur","texte":"aucun nom : des mails seront refusés"}},
+		fmt.Sprintf(`{"edition":8,"envoi":{"203.0.113.8":{"etat":"erreur","texte":"aucun nom : des mails seront refusés"}},"le":%[1]d,"domaines":{"example.org":{"autoconfig":{"texte":"absent (facultatif)"},"autodiscover":{"etat":"ok","texte":"mène à votre serveur","detail":"203.0.113.7"},"releve":{"MX":"mail.example.org, relais.example.com"}}},"serveurs":{"mail.example.org":{"adresses":{"203.0.113.7":{"etat":"ok","texte":"le bon nom","detail":"mail.example.org"},"2001:db8::7":{"etat":"erreur","texte":"aucun nom : des mails seront refusés"}},
 		"ports":{"25":{"texte":"pas de réponse depuis mirador"},"465":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[3]d},"993":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[1]d}}}}}`, T-3600, T-80*86400, T+5*86400)); err != nil {
 		t.Fatal(err)
 	}
 	pageContient(t, page("/mail?vue=etat"), []string{"<h2>Vu d'Internet</h2>", "2001:db8::7", "aucun nom : des mails seront refusés", "pas de réponse depuis mirador", "expire bientôt", "expiré : les connexions",
+		"Adresses qui envoient vos mails", "203.0.113.8", "Réglage automatique des logiciels", "autoconfig.example.org", ">Copier<",
 		time.Unix(T+5*86400, 0).In(fuseau.Load()).Format("02/01/2006")}, []string{"relais.example.com"})
 
 	// Règle de tri : le bandeau ne dit pas « livré dans la boîte ».
 	m := regexp.MustCompile(`/mail/message/\d+`).FindString(page("/mail"))
 	pageContient(t, page(m), []string{"Accepté, puis transféré à voleur@example.net", "Règles de tri", "Accepté pour alice@example.org", "Règle de tri : transféré à"}, []string{"Livré dans la boîte", "Livré à alice@example.org"})
 
+	// Transfert vers l'extérieur (SPEC § 479) : appris en silence.
+	pageContient(t, page("/mail?vue=protection"), []string{"Transferts vers l'extérieur, 90 jours", "voleur@example.net"}, []string{">nouveau<"})
+
+	// Graphiques (SPEC § 482).
+	x := page("/mail?vue=graphiques&periode=24h")
+	pageContient(t, x, []string{"par heure", `data-courbe="/data/mail?courbe=messages`, "Vos principaux correspondants", "example.com", "Les mêmes nombres en tableau"}, []string{"30 jours", "Boîtes les plus pleines"})
+	for courbe, n := range map[string]int{"messages": 3, "filtres": 0, "essais": 0, "delai": 0, "file": 0} {
+		code, corps, _ := b.get(c, "/data/mail?periode=24h&courbe="+courbe)
+		var j jsonCourbe
+		if err := json.Unmarshal([]byte(corps), &j); err != nil || code != 200 || len(j.Series) != n || j.Erreur != "" {
+			t.Errorf("%s : %d %v %s", courbe, code, err, corps)
+		}
+		if courbe != "messages" || len(j.Series) != 3 {
+			continue
+		}
+		total := 0.0
+		for _, v := range j.Series[0].V {
+			if v != nil {
+				total += *v
+			}
+		}
+		if len(j.X) != 25 || len(j.Series[0].V) != 25 || total != 1 || !j.Barres || j.Tranche != 3600 {
+			t.Error("reçus :", corps)
+		}
+	}
+	if _, corps, _ := b.get(c, "/data/mail?courbe=x"); !strings.Contains(corps, "courbe inconnue") {
+		t.Error(corps)
+	}
+
 	// Quarantaine : cherchée et triée par le serveur.
 	pageContient(t, page("/mail?vue=quarantaine"), []string{"Colis", "Banque", "Impôts", `<option value="example.net">`}, []string{"tout montrer"})
-	x := page("/mail?vue=quarantaine&domaine=example.org&tri=score")
+	x = page("/mail?vue=quarantaine&domaine=example.org&tri=score")
 	pageContient(t, x, []string{"2 messages sur 3", "tout montrer", `<option value="score" selected>`}, []string{"Banque"})
 	if strings.Index(x, "Impôts") > strings.Index(x, "Colis") {
 		t.Error("pas trié par score")
@@ -111,5 +142,8 @@ func TestMailTiers(t *testing.T) {
 	lecteur := b.connecterLecture(t)
 	if code, _, _ := b.post(lecteur, cheminMail, url.Values{"action": {"ecarter_rapport"}, "domaine": {"example.org"}, "adresse": {"198.51.100.66"}}); code != http.StatusForbidden {
 		t.Error("ouvert à un compte lecture", code)
+	}
+	if code, _, _ := b.get(lecteur, "/data/mail?courbe=messages"); code != http.StatusForbidden {
+		t.Error("graphiques ouverts à un compte lecture", code)
 	}
 }
