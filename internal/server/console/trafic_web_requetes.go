@@ -766,7 +766,7 @@ func (c *Console) erreursRQ(q *req, r *donneesRequetesTW, e etatRQ, ms []flotte.
 		}
 		x.Taille = "—"
 		if l.Octets >= 0 {
-			x.Taille = tailleLisible(l.Octets)
+			x.Taille = q.V(tailleLisible(l.Octets))
 		}
 		x.LienMachine, x.LienSite, x.LienCode = e.lien("machine", l.Machine), e.lien("site", l.Site), e.lien("codes", strconv.Itoa(l.Code))
 		if l.Methode != "" {

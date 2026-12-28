@@ -23,6 +23,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
@@ -362,14 +363,14 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	pointe, quand := pointeTW(grille, piles)
 	bas := ""
 	if pointe > 0 {
-		bas = q.Tf("pointe : %s req/min à %s", nombreCourt(pointe), quandTW(quand, p.Duree))
+		bas = q.Tf("pointe : %s req/min à %s", q.nombreTW(pointe), q.V(quandTW(quand, p.Duree)))
 	}
 	val, unite := nombreUniteTW(tot)
-	d.Kpis = append(d.Kpis, kpiTW{Titre: q.Tf("Requêtes sur %s", d.NomPeriode), Valeur: val, Unite: unite, Bas: bas, Ecart: d.Ecart})
+	d.Kpis = append(d.Kpis, kpiTW{Titre: q.Tf("Requêtes sur %s", d.NomPeriode), Valeur: q.V(val), Unite: unite, Bas: bas, Ecart: d.Ecart})
 	k := kpiTW{Titre: q.T("Erreurs serveur (5xx)"), Valeur: "—"}
 	if nHTTP > 0 {
-		k.Valeur, k.Unite = pourcentTW(c5/nHTTP), "%"
-		k.Bas = q.Tf("erreurs client (4xx) : %s %%", pourcentTW(c4/nHTTP))
+		k.Valeur, k.Unite = q.V(pourcentTW(c5/nHTTP)), "%"
+		k.Bas = q.Tf("erreurs client (4xx) : %s %%", q.V(pourcentTW(c4/nHTTP)))
 		k.Rouge = c5/nHTTP > 0.05
 	}
 	d.Kpis = append(d.Kpis, k)
@@ -382,15 +383,16 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	}
 	if g95, plus := quantilePlusTW(0.95, global); !math.IsNaN(g95) {
 		k.Valeur, k.Unite = plusTW(g95, plus)
+		k.Valeur = q.V(k.Valeur)
 		k.Bas = ""
 		if g50, plus := quantilePlusTW(0.5, global); !math.IsNaN(g50) {
 			a, b := plusTW(g50, plus)
-			k.Bas = q.Tf("médiane %s %s", a, b)
+			k.Bas = q.Tf("médiane %s %s", q.V(a), b)
 		}
 	}
 	d.Kpis = append(d.Kpis, k)
-	ve, ue := octetsUniteTW(env)
-	d.Kpis = append(d.Kpis, kpiTW{Titre: q.T("Volume envoyé"), Valeur: ve, Unite: ue, Bas: q.Tf("reçu : %s", tailleLisible(int64(rec)))})
+	ve, ue := octetsUniteTW(q.l, env)
+	d.Kpis = append(d.Kpis, kpiTW{Titre: q.T("Volume envoyé"), Valeur: ve, Unite: ue, Bas: q.Tf("reçu : %s", q.V(tailleLisible(int64(rec))))})
 
 	// Tableau des sites.
 	if len(lignes) > sitesTWMax {
@@ -401,9 +403,9 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		l, site := &lignes[i], lignes[i].Site
 		l.Rang = i + 1
 		l.Lien = lienTW(v, "site", l.Site)
-		l.Requetes = nombreCourt(l.total)
-		l.Envoye = tailleLisible(int64(l.env))
-		l.Recu = tailleLisible(int64(l.rec))
+		l.Requetes = q.nombreTW(l.total)
+		l.Envoye = q.V(tailleLisible(int64(l.env)))
+		l.Recu = q.V(tailleLisible(int64(l.rec)))
 		if l.Site == "autres" {
 			l.Site = q.T("autres (au-delà de 50 sites)")
 			l.Lien = ""
@@ -416,7 +418,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 			l.Codes = barreCodesTW(l.parClasse, l.total)
 			if e := l.parClasse["5xx"]; l.total > 0 && e/l.total > 0.05 {
 				l.ErreursHautes = true
-				l.Erreurs = "5xx " + pourcentTW(e/l.total) + " %"
+				l.Erreurs = "5xx " + q.V(pourcentTW(e/l.total)) + " %"
 				if d.Erreurs24h {
 					l.LienErreurs = lienErreursTW(site, l.Machine)
 				}
@@ -426,7 +428,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 			l.P95, l.SansDurees = "—", true
 		} else {
 			a, b := plusTW(l.p95, l.p95Plus)
-			l.P95, l.Lent = a+" "+b, l.p95 > lentTW
+			l.P95, l.Lent = q.V(a+" "+b), l.p95 > lentTW
 		}
 		l.Serveur = nomServeurTW(l.Serveur)
 		d.Sites = append(d.Sites, l.ligneSiteTW)
@@ -863,6 +865,9 @@ func barreCodesTW(par map[string]float64, total float64) template.HTML {
 
 // --- Mise en forme ---------------------------------------------------------------------
 
+// nombreTW : « 1,2 M », ou « 1.2 M » en anglais.
+func (q *req) nombreTW(v float64) string { return q.V(virgule(nombreCourt(v))) }
+
 func nombreUniteTW(v float64) (string, string) {
 	switch {
 	case v >= 1e6:
@@ -905,8 +910,9 @@ func msTW(s float64) (string, string) {
 	return strconv.FormatFloat(ms, 'f', 0, 64), "ms"
 }
 
-func octetsUniteTW(o float64) (string, string) {
-	t := tailleLisible(int64(o))
+// octetsUniteTW : « 1,8 » et « Go », ou « 1.8 » et « GB » en anglais.
+func octetsUniteTW(l i18n.Langue, o float64) (string, string) {
+	t := i18n.Valeur(l, tailleLisible(int64(o)))
 	if i := strings.LastIndexByte(t, ' '); i > 0 {
 		return t[:i], t[i+1:]
 	}
@@ -994,9 +1000,9 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 			serveurs[e.Etiquettes.Get("serveur")] = true
 		}
 		k := nom + "\x00" + s.Source + "\x00"
-		s.Lignes = nombreCourt(compte[k+"reconnues"])
+		s.Lignes = q.nombreTW(compte[k+"reconnues"])
 		if n := compte[k+"illisibles"]; n >= 1 {
-			s.Illisibles = nombreCourt(n)
+			s.Illisibles = q.nombreTW(n)
 		}
 		m.Sources = append(m.Sources, s)
 	}

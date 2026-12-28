@@ -2322,3 +2322,15 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Pas de code 2FA**, comme pour la messagerie et les tunnels : rien ne sort de plus, et CrowdSec protège toujours.
 - **Menaces** : couper pour cacher une attaque : administrateurs seulement, audit gardé, et CrowdSec garde ses alertes.
 - **Coût** : rien. **Test** : `TestCrowdsecDesactive`.
+
+## 509. Liste de blocage : dire ce que comptent les chiffres ; oublis en anglais (accord du 28/12) **[À valider]**
+
+- **Retour** : « paquets bloqués » ne disait pas s'il s'agit de la liste ou du pare-feu en général.
+- **Paquets bloqués** (30 jours, et 7 jours par VPS) : seulement ceux jetés grâce à la liste, comptés par le script des VPS. La page le dit, et rappelle
+  qu'OPNsense ne donne pas ce chiffre.
+- **Colonne « Bloquée »** (adresses et plages à confirmer) devient « Blocages des pare-feu » : c'est le compte général, avant la liste.
+- **Anglais** : Trafic web écrivait ses valeurs à la française (« 20,8 Mo »), l'onglet « Mesures » de CrowdSec n'était pas traduit ; plus cinq petits
+  textes ou unités (audit, domaines, schéma réseau, tableaux). Trouvés en lisant 151 pages de la démo en anglais.
+- **Français** : Trafic web écrit « 1,2 M », plus « 1.2 M ».
+- **Calcul** : aucun chiffre ne change. **Menaces** : rien de nouveau. **Coût** : rien de mesurable. Agents et script des VPS : rien ne change.
+- **Tests** : `TestTraficWebValeursEnAnglais`, `TestAuditCaracteresEnAnglais`, `TestValeur` ; `TestClesTraduites` lit aussi les noms d'onglets.

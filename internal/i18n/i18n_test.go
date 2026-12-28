@@ -27,6 +27,10 @@ func TestValeur(t *testing.T) {
 		"230 Mio":           "230 MiB",
 		"08/12 11:39":       "08/12 11:39",
 		"3,7 %":             "3.7 %",
+		"0,0 o":             "0.0 B",
+		"12 o/s":            "12 B/s",
+		"1,5 ko":            "1.5 kB",
+		"2 octets":          "2 bytes",
 	} {
 		if got := Valeur(EN, fr); got != en {
 			t.Errorf("Valeur(%q) = %q, attendu %q", fr, got, en)

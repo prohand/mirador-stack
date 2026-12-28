@@ -108,7 +108,7 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 		l := listeClassTW{Titre: titre, Remarque: remarque}
 		for _, x := range cp.Listes[liste] {
 			e := ligne(x)
-			e.N = nombreCourt(float64(x.N))
+			e.N = q.nombreTW(float64(x.N))
 			l.Entrees = append(l.Entrees, e)
 		}
 		k.Listes = append(k.Listes, l)

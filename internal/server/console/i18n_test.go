@@ -45,6 +45,7 @@ var (
 	reBalise      = regexp.MustCompile(`(?s)<[^>]*>`)
 	reMot         = regexp.MustCompile(`[\p{L}][\p{L}'’.\-/_0-9]*`)
 	reCleT        = regexp.MustCompile(`(?:\{\{-?|\()\s*(?:t|tf)\s+("(?:[^"\\]|\\.)*")`)
+	reOnglet      = regexp.MustCompile(`\{"[^"]*", ("(?:[^"\\]|\\.)*")\}`)
 	reCleAccord   = regexp.MustCompile(`\baccord\s+[^"{}]+?\s+("(?:[^"\\]|\\.)*")`)
 )
 
@@ -161,6 +162,16 @@ func TestClesTraduites(t *testing.T) {
 		b, _ := os.ReadFile(p)
 		for _, m := range reGo.FindAllStringSubmatch(string(b), -1) {
 			noter(p, m[1])
+		}
+		// Onglets et filtres d'une page : écrits dans une liste, traduits
+		// par le gabarit (« Mesures » oublié dans la 0.48.0, SPEC § 509).
+		for _, ligne := range strings.Split(string(b), "\n") {
+			if !strings.Contains(ligne, "[]ongletCyber{{") {
+				continue
+			}
+			for _, m := range reOnglet.FindAllStringSubmatch(ligne, -1) {
+				noter(p, m[1])
+			}
 		}
 		return nil
 	})

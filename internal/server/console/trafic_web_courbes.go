@@ -184,7 +184,7 @@ func sansDureesTW(q *req, lignes []siteTW) string {
 	if avec <= 0 || toutes-avec <= partSansDuree*toutes {
 		return ""
 	}
-	return q.Tf("Durée connue pour %s %% des requêtes.", pourcentTW(avec/toutes)) +
+	return q.Tf("Durée connue pour %s %% des requêtes.", q.V(pourcentTW(avec/toutes))) +
 		" " + q.Tf("Journal sans durée sur : %s.", resumeNomsL(q.l, machines))
 }
 

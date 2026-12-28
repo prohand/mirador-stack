@@ -272,7 +272,7 @@ func aplatir(s string) (map[string]string, bool) {
 }
 
 // valeurAuditL : valeurs écrites par aplatir et clesChangees (« (vide) »,
-// « 3 éléments », « 2 autres ») dans la langue ; toute autre valeur (saisie
+// « 3 éléments », « 40 caractères », « 2 autres ») dans la langue ; toute autre valeur (saisie
 // par quelqu'un) reste telle quelle.
 func valeurAuditL(l i18n.Langue, s string) string {
 	if l == i18n.FR {
@@ -285,6 +285,11 @@ func valeurAuditL(l i18n.Langue, s string) string {
 	if t, ok := strings.CutSuffix(s, " éléments"); ok {
 		if n, err := strconv.Atoi(t); err == nil {
 			return i18n.Tf(l, "%d éléments", n)
+		}
+	}
+	if t, ok := strings.CutSuffix(s, " caractères"); ok { // note d'une machine
+		if n, err := strconv.Atoi(t); err == nil {
+			return i18n.Tf(l, "%d caractères", n)
 		}
 	}
 	if t, ok := strings.CutSuffix(s, " autres"); ok {
