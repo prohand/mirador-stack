@@ -81,6 +81,8 @@ var correctionsExpr = map[string]correction{
 	ExprSondeEnEchec1912:    {nouvelle: ExprSondeEnEchec, note: noteSondes1912},
 	exprSondeLente1912:      {nouvelle: ExprSondeLente, note: noteSondes1912},
 	exprSondeCertificat1912: {nouvelle: ExprSondeCertificat, note: noteSondes1912},
+	normaliserExpr(exprServeurDisque506): {nouvelle: exprServeurDisque,
+		note: "expression corrigée par mirador (SPEC § 506) : une seule grosse écriture ne fait plus d'alerte, le disque doit se remplir pendant 6 heures"},
 	exprDisqueLent0636: {
 		nouvelle: exprDisqueLent,
 		note:     "expression corrigée par mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition",
@@ -192,9 +194,10 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"AgentMuet":        {ExprAgentMuet, resumeAgentMuet, resumeAgentMuet, descrAgentMuet45, descrAgentMuet},
 	"CertificatSyslogBientotExpire": {exprCertificatSyslog, resumeCertificatSyslog, resumeCertificatSyslog,
 		descrCertificatSyslog0351, descrCertificatSyslog},
-	"MailDNSChange":        {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
-	"DomaineExpireBientot": {exprDomaineExpire, resumeDomaineExpire, resumeDomaineExpire, descrDomaineExpire470, descrDomaineExpire}, // SPEC § 472
-	"HeureNonSynchronisee": {exprHeure, resumeHeure, resumeHeure, descrHeure410, descrHeure},
+	"MailDNSChange":              {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
+	"DomaineExpireBientot":       {exprDomaineExpire, resumeDomaineExpire, resumeDomaineExpire, descrDomaineExpire470, descrDomaineExpire}, // SPEC § 472
+	"ServeurDisqueSeRemplitVite": {exprServeurDisque, resumeServeurDisque, resumeServeurDisque, descrServeurDisque506, descrServeurDisque},
+	"HeureNonSynchronisee":       {exprHeure, resumeHeure, resumeHeure, descrHeure410, descrHeure},
 	// Pages déplacées dans le menu (SPEC § 452).
 	"TacheEnEchec":          {exprTacheEchec, resumeTacheEchec, resumeTacheEchec, descrTacheEchec452, descrTacheEchec},
 	"TacheEnEchecCritique":  {exprTacheEchecCritique, resumeTacheEchec, resumeTacheEchec, descrTacheEchec452, descrTacheEchec},
@@ -202,6 +205,25 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"TacheEnRetardCritique": {exprTacheRetardCritique, resumeTacheRetard, resumeTacheRetard, descrTacheRetard452, descrTacheRetard},
 	"ReglesEnErreur":        {exprReglesEnErreur, resumeReglesEnErreur, resumeReglesEnErreur, descrReglesEnErreur452, descrReglesEnErreur},
 }
+
+// Disque du serveur (SPEC § 506). Une droite tracée sur 6 h suit un saut
+// unique : 1 Go écrit d'un coup (image Docker, copie de sauvegarde) annonçait un
+// disque plein avec 17 Go libres. Chacune des trois tranches de 2 h doit
+// donc se remplir aussi, à la moitié de ce rythme au moins : un saut n'est que
+// dans une seule, un vrai remplissage est dans les trois.
+// « 506 » : l'expression et le texte d'avant.
+const (
+	exprServeurDisque506 = `predict_linear(mirador_disque_libre_octets[6h], 3 * 24 * 3600) < 0`
+	exprServeurDisque    = exprServeurDisque506 +
+		"\n  and predict_linear(mirador_disque_libre_octets[2h], 6 * 24 * 3600) < 0" +
+		"\n  and predict_linear(mirador_disque_libre_octets[2h] offset 2h, 6 * 24 * 3600) < 0" +
+		"\n  and predict_linear(mirador_disque_libre_octets[2h] offset 4h, 6 * 24 * 3600) < 0"
+	resumeServeurDisque   = "Au rythme des 6 dernières heures, le disque du serveur sera plein dans moins de 3 jours"
+	descrServeurDisque506 = "Le disque se remplit plus vite que prévu (brief, conservation des données). Vérifier la page " +
+		"« Conservation des données » : plafonds de taille, volume de logs par jour."
+	descrServeurDisque = "Le disque se remplit sans arrêt depuis 6 heures. La page « Conservation des données » dit si c'est mirador " +
+		"ou « Autres fichiers ». Pour ces derniers, sur le serveur : docker system df (images et cache) et journalctl --disk-usage."
+)
 
 // Tâches planifiées et règles en erreur : chemin des pages d'aujourd'hui
 // (SPEC § 452) ; « 452 » : texte d'avant.

@@ -338,6 +338,7 @@
   "Le certificat du syslog de %s expire dans %s jours": "The syslog certificate of %s expires in %s days",
   "Le conteneur %s (%s) sur %s utilise %s de sa mémoire": "Container %s (%s) on %s uses %s of its memory",
   "Le conteneur %s de %s échange %sbit/s depuis 30 min": "Container %s on %s exchanges %sbit/s for 30 min",
+  "Le disque se remplit sans arrêt depuis 6 heures. La page « Conservation des données » dit si c'est mirador ou « Autres fichiers ». Pour ces derniers, sur le serveur : docker system df (images et cache) et journalctl --disk-usage.": "The disk has been filling up without a break for 6 hours. The \"Data retention\" page tells whether it is mirador or \"Other files\". For the latter, on the server: docker system df (images and cache) and journalctl --disk-usage.",
   "Le disque se remplit plus vite que prévu (brief, conservation des données). Vérifier la page « Conservation des données » : plafonds de taille, volume de logs par jour.": "The disk fills up faster than planned (brief, data retention). Check the \"Data retention\" page: size caps, log volume per day.",
   "Le dossier de sauvegarde %s de %s est vide": "Backup folder %s of %s is empty",
   "Le détail de l'erreur est dans l'historique (commande « sauvegardes »). L'alerte se termine à la prochaine sauvegarde réussie.": "The error details are in the history (\"sauvegardes\" command). The alert ends at the next successful backup.",
