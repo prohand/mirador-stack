@@ -202,8 +202,12 @@ func (s *Serveur) ajoutsServeurMail(ctx context.Context, t time.Time, m *message
 	pics, err2 := m.Pics(ctx, t)
 	vols, err3 := m.Suspects(ctx, t.Add(-gardeFait))
 	transferts, err4 := m.Transferts(ctx, t.Add(-gardeFait), true)
-	if err := errors.Join(err, err2, err3, err4); err != nil {
+	attaque, err5 := m.Attaque(ctx, t)
+	if err := errors.Join(err, err2, err3, err4, err5); err != nil {
 		s.journal.Warn("messagerie : alertes", "erreur", err)
+	}
+	if attaque > 0 {
+		ajout("mirador_mail_attaque", float64(attaque), "serveur", nom)
 	}
 	for _, x := range envois {
 		ajout("mirador_mail_envoyes_heure", float64(max(x.N, x.Dest)), "compte", x.Compte, "serveur", nom)

@@ -4,8 +4,10 @@ package console
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -261,7 +263,8 @@ func (c *Console) ligneResumeMail(ctx context.Context, debut, fin time.Time, l i
 	if c.opt.Messagerie == nil {
 		return ""
 	}
-	var recus, envoyes, refuses, echecs int
+	var recus, envoyes, refuses, echecs, mdp, pire int
+	var visee string
 	for _, s := range c.opt.Messagerie.Liste() {
 		d, f := debut.Unix(), fin.Unix()
 		n, err := s.Compter(ctx, messagerie.Filtre{Debut: d}, []int64{d}, f, max(1, f-d))
@@ -271,6 +274,19 @@ func (c *Console) ligneResumeMail(ctx context.Context, debut, fin time.Time, l i
 		}
 		recus, envoyes = recus+n.Sens[messagerie.Recu]+n.Sens[messagerie.Interne], envoyes+n.Sens[messagerie.Envoye]
 		refuses, echecs = refuses+n.Etats[messagerie.Rejete], echecs+n.Etats[messagerie.Echec]
+		_, total, err := s.EchecsCnx(ctx, debut, 0)
+		visees, err2 := s.Visees(ctx, debut, viseesMax)
+		if err := errors.Join(err, err2); err != nil {
+			c.journal.Warn("résumé de la semaine : mots de passe refusés", "erreur", err)
+		}
+		mdp += total
+		boites := s.Etat().Boites
+		for _, x := range visees { // une vraie boîte : le nom essayé est écrit par l'inconnu
+			i := slices.IndexFunc(boites, func(b messagerie.Boite) bool { return strings.EqualFold(b.Adresse, x.Compte) })
+			if i >= 0 && x.N > pire {
+				pire, visee = x.N, boites[i].Adresse
+			}
+		}
 	}
 	if recus+envoyes == 0 {
 		return ""
@@ -279,8 +295,14 @@ func (c *Console) ligneResumeMail(ctx context.Context, debut, fin time.Time, l i
 	if echecs > 0 {
 		s += i18n.Tf(l, ", %d pas livrés", echecs)
 	}
+	if mdp >= 10 { // moins : fautes de frappe
+		s += " · " + i18n.Valeur(l, nombreLisible(mdp)) + " " + accorderL(l, mdp, "mot(s) de passe refusé(s)")
+		if visee != "" {
+			s += i18n.Tf(l, ", surtout pour %s", visee)
+		}
+	}
 	if n := len(c.volsMail(ctx, debut)); n > 0 {
-		s += " · " + accorderTexteL(l, i18n.Tf(l, "%d mot(s) de passe peut-être volé(s)", n))
+		s += " · " + strconv.Itoa(n) + " " + accorderL(l, n, "mot(s) de passe peut-être volé(s)")
 	}
 	return s
 }

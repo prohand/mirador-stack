@@ -214,20 +214,21 @@ func (l *lot) origineConnue(c connexion) (connue, recul bool, err error) {
 		return false, false, err
 	}
 	defer rows.Close()
-	r := reseau(c.ip)
+	r := Reseau(c.ip)
 	for rows.Next() {
 		var ip string
 		var premier int64
 		if err := rows.Scan(&ip, &premier); err != nil {
 			return false, false, err
 		}
-		connue = connue || reseau(ip) == r
+		connue = connue || Reseau(ip) == r
 		recul = recul || premier <= c.t-reculOrigine
 	}
 	return connue, recul, rows.Err()
 }
 
-func reseau(ip string) string {
+// Reseau : le /24 ou le /64 d'une adresse.
+func Reseau(ip string) string {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
 		return ip

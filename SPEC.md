@@ -1962,3 +1962,21 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : deux lectures de plus toutes les 10 minutes, au calcul de la liste. Pire cas (50 000 essais, le maximum gardé) : 0,05 s chacune.
   Démonstration : Protection 2,9 ms, Liste de blocage 1,4, page d'une adresse 5,9, Cybersécurité 18,7.
 - **Tests** : `TestInsistantsVisees`, `TestUtilisateurs`, `TestPageMail`. **Pas essayé** : un vrai pare-feu, un vrai mailcow.
+
+## 486. Messagerie : cinq ajouts sur le blocage et l'alerte (accord du 28/12) **[À valider]**
+
+- **« Bloquer dans mailcow » n'a pas de date de fin** : écrit sous le bouton et dans la confirmation (mailcow et Stalwart). Dans mirador :
+  7 jours, puis 30 et 90.
+- **Comptes de mirador protégés** : le réseau (/24, /64) d'où quelqu'un se sert de mirador compte comme celui d'un utilisateur. Connus :
+  sessions ouvertes et appareils restés connectés. Pas connue : une session fermée, mirador ne garde pas son adresse.
+- **Déjà bloqué par erreur** : une adresse ou une plage publiée du réseau d'un utilisateur passe en tête d'« Adresses publiées », avec une
+  pastille et « Retirer » ; la liste s'ouvre toute seule et une phrase le dit. Administrateurs seulement.
+- **Alerte « Attaque sur la messagerie »** (`MailAttaque`, avertissement) : sur un jour, une heure avec 50 mots de passe refusés ou plus, et au
+  moins trois fois la plus grosse heure des 7 jours d'avant. Reste affichée 24 h, puis cette journée devient l'habitude : une par jour au plus.
+  Rien les deux premiers jours, ni si les messages ne sont gardés qu'un jour. Attaque de plus de 50 000 essais par jour : l'habitude n'est plus gardée, l'alerte reste ouverte.
+- **Résumé de la semaine** : la ligne « Mails » dit aussi les mots de passe refusés (dès 10) et la boîte la plus visée.
+- **Menaces** : le nom tapé par un inconnu n'entre ni dans l'alerte ni dans le résumé (seulement une boîte qui existe). Un voleur connecté à
+  mirador protégerait son réseau : la case « Bloquer même le réseau d'un utilisateur » passe outre.
+- **Coût** : une question de plus par minute et par serveur, 0,014 s au pire (50 000 essais). Démonstration : Protection 4 ms, Liste de
+  blocage 1,5, page d'une adresse 6,1. RAM : rien de gardé.
+- **Tests** : `TestAttaque`, `TestPageMail`. **Pas essayé** : un vrai mailcow, un vrai pare-feu, une vraie attaque.

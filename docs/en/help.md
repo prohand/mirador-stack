@@ -235,7 +235,7 @@ this page.
   Under "Rejected passwords": the five most insistent addresses, with "Block".
 - **Block several addresses**: Protection tab, tick the rows, then "Block in mailcow". Your own addresses have
   no box: "yours". If one of the chosen addresses is yours, nothing is blocked.
-- **Scope of the block**: it is done by mailcow or Stalwart, for this mail server only. Your other machines do not block the
+- **Scope of the block**: it is done by mailcow or Stalwart, for this mail server only, with no end date. Your other machines do not block the
   address.
 - **Country**: flag before the address, if "Country of addresses (GeoIP)" is on (Settings › Features).
 - **Most targeted mailboxes** (Protection): the first ten over 7 days, with the number of IP addresses. "Does not exist": neither a
@@ -259,6 +259,7 @@ this page.
   in mirador.
 - **"Internal"**: from one of your mailboxes to another.
 - **Export (CSV)**: the messages with the chosen filters, 10,000 at most.
+- **Alert "Attack on the mail server"**: 50 rejected passwords or more in one hour, and three times the usual. One a day at most.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
   new forwarding to the outside, reverse name missing, certificate about to expire, server silent.
 
@@ -1221,7 +1222,8 @@ Containers: nothing to do if the access log goes to standard output.
   is always to be confirmed, and never suggested when it holds a protected
   address.
   **Mail**: an address with 20 rejected passwords or more is suggested too (number set in the settings, 0: no). Always to be confirmed.
-  **A user's network**: a mailbox was opened from there in the last 30 days. Never published on its own; blocking by hand requires
+  **A user's network**: a mailbox was opened from there in the last 30 days, or someone uses mirador from there (open session, device kept
+  signed in). Never published on its own; already published: said above "Published addresses", with "Remove"; blocking by hand requires
   ticking "Block even a user's network".
   **Duration**: 1, 7,
   30 days, always, or auto (7 days, then 30 and 90 if the address comes back).

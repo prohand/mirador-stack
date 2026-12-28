@@ -57,3 +57,47 @@ func TestInsistantsVisees(t *testing.T) {
 		t.Error(l, err)
 	}
 }
+
+// Une attaque dépasse nettement l'habitude ; le bruit de tous les jours, non.
+func TestAttaque(t *testing.T) {
+	_, s, regler := banc(t)
+	regler(Reglage{Adresse: "essai", Cle: cleEssai, Jours: 7})
+	t0 := time.Date(2026, 12, 28, 12, 30, 0, 0, time.UTC)
+	ajouter := func(le time.Time, n int) {
+		t.Helper()
+		for range n {
+			if _, err := s.DB.Exec(`INSERT INTO echecs(t, compte, ip, service) VALUES (?, 'a@example.org', '192.0.2.7', 'imap')`, le.Unix()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	attendre := func(quoi string, le time.Time, n int) {
+		t.Helper()
+		if x, err := s.Attaque(t.Context(), le); err != nil || x != n {
+			t.Errorf("%s : %d %v (attendu %d)", quoi, x, err, n)
+		}
+	}
+	debut := func(le time.Time) {
+		t.Helper()
+		if _, err := s.DB.Exec(`INSERT OR REPLACE INTO lecture(cle, valeur) VALUES ('debut', ?)`, le.Unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ajouter(t0.Add(-10*time.Minute), 49)
+	debut(t0.Add(-time.Hour))
+	attendre("trop peu", t0, 0)
+	ajouter(t0.Add(-5*time.Minute), 11)
+	attendre("suivi depuis une heure", t0, 0)
+	debut(t0.AddDate(0, 0, -5))
+	attendre("attaque", t0, 60)
+	attendre("encore dans la journée", t0.Add(20*time.Hour), 60)
+	attendre("le lendemain", t0.Add(25*time.Hour), 0)
+	ajouter(t0.AddDate(0, 0, -3), 21)
+	attendre("habitude", t0, 0) // 60 < 3 × 21
+	ajouter(t0.Add(-4*time.Minute), 3)
+	attendre("trois fois l'habitude", t0, 63)
+	ajouter(t0.Add(time.Hour), 500)
+	attendre("rien du futur", t0, 63)
+	regler(Reglage{Adresse: "essai", Cle: cleEssai, Jours: 1})
+	attendre("rien gardé d'hier", t0, 0)
+}

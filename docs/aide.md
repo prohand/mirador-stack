@@ -239,7 +239,7 @@ section de cette page.
   Sous « Mots de passe refusés » : les cinq adresses les plus insistantes, avec « Bloquer ».
 - **Bloquer plusieurs adresses** : onglet Protection, cocher les lignes, puis « Bloquer dans mailcow ». Vos adresses
   n'ont pas de case : « à vous ». Si l'une des adresses choisies est à vous, rien n'est bloqué.
-- **Portée du blocage** : il est fait par mailcow ou Stalwart, pour ce serveur de messagerie seulement. Vos autres machines ne
+- **Portée du blocage** : il est fait par mailcow ou Stalwart, pour ce serveur de messagerie seulement, sans date de fin. Vos autres machines ne
   bloquent pas l'adresse.
 - **Pays** : drapeau devant l'adresse, si « Pays des adresses (GéoIP) » est allumé (Réglages › Fonctions).
 - **Boîtes les plus visées** (Protection) : les dix premières sur 7 jours, avec le nombre d'adresses IP. « N'existe pas » : ni boîte ni
@@ -263,6 +263,7 @@ section de cette page.
   tous les rapports sont dans mirador.
 - **« Interne »** : d'une de vos boîtes à une autre.
 - **Exporter (CSV)** : les messages avec les filtres choisis, 10 000 au plus.
+- **Alerte « Attaque sur la messagerie »** : 50 mots de passe refusés ou plus en une heure, et trois fois l'habitude. Une par jour au plus.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
   par DMARC, nouveau transfert vers l'extérieur, nom inverse absent, certificat bientôt expiré, serveur muet.
 
@@ -1281,7 +1282,8 @@ récente en haut (les 1 000 dernières restent à l'écran).
   confirmer, et jamais proposée si une adresse protégée est dedans.
   **Messagerie** : une adresse avec 20 mots de passe refusés ou plus est proposée aussi (nombre au choix dans les réglages, 0 : non).
   Toujours à confirmer.
-  **Réseau d'un utilisateur** : une boîte a été ouverte de là avec succès dans les 30 derniers jours. Jamais publiée toute seule ;
+  **Réseau d'un utilisateur** : une boîte a été ouverte de là avec succès dans les 30 derniers jours, ou quelqu'un se sert de mirador de là
+  (session ouverte, appareil resté connecté). Jamais publiée toute seule ; déjà publiée : dit en haut de « Adresses publiées », avec « Retirer » ;
   bloquer à la main demande de cocher « Bloquer même le réseau d'un utilisateur ».
   **Durée** : 1, 7, 30 jours, toujours, ou auto (7 jours, puis 30 et 90 si
   l'adresse revient). L'**hébergeur** est écrit à côté de chaque adresse.

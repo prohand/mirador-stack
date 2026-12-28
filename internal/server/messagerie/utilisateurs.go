@@ -21,7 +21,7 @@ func (s *Suivi) Utilisateurs(ctx context.Context, ips []string, t time.Time) (co
 	connues = map[string]string{}
 	voulus := map[string][]string{}
 	for _, ip := range ips {
-		r := reseau(ip)
+		r := Reseau(ip)
 		voulus[r] = append(voulus[r], ip)
 	}
 	limite := t.Add(-reculUtilisateurs).Unix()
@@ -32,7 +32,7 @@ func (s *Suivi) Utilisateurs(ctx context.Context, ips []string, t time.Time) (co
 			return err
 		}
 		sur = sur || premier <= limite
-		for _, x := range voulus[reseau(ip)] {
+		for _, x := range voulus[Reseau(ip)] {
 			connues[x] = compte
 		}
 		return nil

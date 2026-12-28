@@ -182,12 +182,21 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai pare-feu, un vrai mailcow.
 - **À mettre à jour** : le serveur seulement.
 
+## Messagerie : cinq ajouts sur le blocage et l'alerte (SPEC § 486) **[À valider]**
+
+- Blocage de mailcow dit « sans date de fin » ; comptes de mirador protégés ; adresses publiées par erreur montrées ; alerte « Attaque sur la
+  messagerie » ; mots de passe refusés dans le résumé de la semaine.
+- **Mesures** (démonstration) : Protection 4 ms, Liste de blocage 1,5, page d'une adresse 6,1. Alerte : 0,014 s par minute au pire. RAM : rien de
+  gardé. Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai pare-feu, une vraie attaque.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.45.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 471 à 485.
+- **À valider** : SPEC § 471 à 486.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
