@@ -35,12 +35,13 @@ type BaseFichier struct {
 	Ecriture  time.Time `json:"ecriture"`
 	Vue       time.Time `json:"vue"` // dernier passage où elle était ouverte
 	Ouverte   bool      `json:"ouverte,omitempty"`
+	Fichier   string    `json:"fichier,omitempty"` // système de fichiers et inode : reconnaît une base partagée
 }
 
 const (
 	maxBasesFichier  = 30     // par machine, les plus grosses
 	maxFdBases       = 200000 // fichiers ouverts regardés par passage
-	maxEssaisBases   = 500    // fichiers dont l'en-tête est lu
+	maxEssaisBases   = 500    // fichiers différents dont l'en-tête est lu
 	maxCheminBase    = 300
 	delaiBases       = 20 * time.Second // partage réseau bloqué : on n'attend pas
 	gardeBaseFermee  = 24 * time.Hour
@@ -114,13 +115,18 @@ func chercherBases(proc string, motifs []string, avant []BaseFichier, maintenant
 			r.ajouter(c, c, "", "", journalDeBase(c))
 		}
 	}
-	connues := map[string]bool{}
+	connues, fichiers := map[string]bool{}, map[string]bool{}
 	for _, b := range r.liste {
 		connues[b.Conteneur+"\x00"+b.Chemin] = true
+		fichiers[b.Fichier] = b.Fichier != ""
 	}
 	for _, b := range avant {
-		if connues[b.Conteneur+"\x00"+b.Chemin] || maintenant.Sub(b.Vue) > gardeBaseFermee || b.Conteneur != "" && !r.conteneurs[b.Conteneur] {
+		// Même fichier vu dans un autre conteneur : pas « refermée » (SPEC § 468).
+		if connues[b.Conteneur+"\x00"+b.Chemin] || fichiers[b.Fichier] || maintenant.Sub(b.Vue) > gardeBaseFermee {
 			continue
+		}
+		if b.Conteneur != "" && !r.conteneurs[b.Conteneur] && err == nil {
+			continue // conteneur disparu ; recherche incomplète : on ne sait pas
 		}
 		b.Ouverte = false
 		r.liste = append(r.liste, b)
@@ -206,6 +212,11 @@ func (r *rechercheBases) ajouter(chemin, acces, conteneur, programme, journal st
 	if !cheminMontrable(chemin) || r.essais >= maxEssaisBases {
 		return
 	}
+	// Déjà regardé par un autre programme : ne compte pas dans les essais.
+	// Avant, 90 processus sur 6 bases arrêtaient la recherche (SPEC § 468).
+	if info, err := os.Stat(acces); err != nil || r.vus[identite(info)] {
+		return
+	}
 	r.essais++
 	f, err := ouvrirSur(acces, true, nil)
 	if err != nil {
@@ -217,18 +228,18 @@ func (r *rechercheBases) ajouter(chemin, acces, conteneur, programme, journal st
 		return
 	}
 	id := identite(info)
-	if r.vus[id] {
-		return // déjà vue par un autre programme
-	}
+	r.vus[id] = id != idFichier{}
 	var tete [16]byte
 	n, _ := io.ReadFull(f, tete[:])
 	moteur := moteurFichier(tete[:n])
 	if moteur == "" {
 		return
 	}
-	r.vus[id] = true
 	b := BaseFichier{Chemin: chemin, Moteur: moteur, Programme: texteMontrable(programme), Conteneur: conteneur,
 		Octets: info.Size(), Ecriture: info.ModTime().UTC(), Vue: r.maintenant.UTC(), Ouverte: acces != chemin}
+	if id != (idFichier{}) {
+		b.Fichier = strconv.FormatUint(id.fs, 16) + ":" + strconv.FormatUint(id.inode, 16)
+	}
 	if journal != "" {
 		if j, err := os.Stat(journal); err == nil && j.Mode().IsRegular() && j.Size() > 0 {
 			b.Journal = j.Size()

@@ -5,6 +5,7 @@ package console
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -100,7 +101,7 @@ func (c *Console) postTunnels(q *req) {
 			return slices.Delete(l, i, i+1), nil
 		})
 		if err == nil && c.opt.Pangolin.Regles() == 0 { // le prochain ajouté sera lu
-			err = c.allumerTunnels(q, true)
+			err = c.appliquer(context.WithoutCancel(q.r.Context()), c.changerTunnels(q, true)...)
 		}
 		c.retour(q, cheminTunnels, err, "serveur retiré, clé effacée")
 	default:
@@ -145,7 +146,7 @@ func (c *Console) changerPangolin(q *req, action, id string, f func([]pangolin.R
 
 // allumerTunnels : interrupteur de Réglages › Fonctions. Éteints, les
 // serveurs et leur clé sont gardés, mais plus rien n'est lu.
-func (c *Console) allumerTunnels(q *req, oui bool) error {
+func (c *Console) changerTunnels(q *req, oui bool) []reglageChange {
 	if oui != c.opt.Pangolin.Eteint() {
 		return nil // déjà fait
 	}
@@ -154,14 +155,17 @@ func (c *Console) allumerTunnels(q *req, oui bool) error {
 		val, action = "", "pangolin_allume"
 	}
 	ctx := context.WithoutCancel(q.r.Context())
-	if err := ecrireReglageAudit(ctx, c.db, pangolin.CleEteint, val, q.qui(), action, "", q.t); err != nil {
-		return err
-	}
-	if err := c.opt.Pangolin.Synchroniser(ctx); err != nil {
-		return err
-	}
-	c.opt.Pangolin.Demander()
-	return nil
+	return []reglageChange{{
+		ecrire: func(tx *sql.Tx) error {
+			return ecrireReglageAuditTx(ctx, tx, pangolin.CleEteint, val, q.qui(), action, "", q.t)
+		},
+		suite: func() error {
+			if err := c.opt.Pangolin.Synchroniser(ctx); err != nil {
+				return err
+			}
+			c.opt.Pangolin.Demander()
+			return nil
+		}}}
 }
 
 func (c *Console) reglerTunnels(q *req, f champs) (sites int, err error) {

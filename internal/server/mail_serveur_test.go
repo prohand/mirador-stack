@@ -14,6 +14,7 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/base"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/rapportsmail"
 )
 
@@ -80,5 +81,24 @@ func TestSeriesMail(t *testing.T) {
 	}
 	if vues != 8 {
 		t.Error("règles de messagerie vues :", vues)
+	}
+}
+
+// Serveur de messagerie muet : ses derniers chiffres restent, sinon « boîte
+// pleine » et « file d'attente » étaient annoncées résolues (SPEC § 468).
+func TestSeriesMailServeurMuet(t *testing.T) {
+	e := messagerie.Etat{Nom: "mail", Essai: time.Now(), Le: time.Now(), Erreur: "refusé", NbDiffere: 12,
+		Boites: []messagerie.Boite{{Adresse: "a@example.org", Pourcent: 97, Active: true}}}
+	lire := func() map[string]float64 {
+		m := map[string]float64{}
+		chiffresServeurMail(e, func(nom string, v float64, _ ...string) { m[nom] = v })
+		return m
+	}
+	if m := lire(); m["mirador_mail_joignable"] != 0 || m["mirador_mail_file_differes"] != 12 || m["mirador_mail_boite_ratio"] != 0.97 {
+		t.Errorf("%v", m)
+	}
+	e.Le = time.Time{} // jamais lu : rien n'est inventé
+	if m := lire(); len(m) != 1 {
+		t.Errorf("%v", m)
 	}
 }

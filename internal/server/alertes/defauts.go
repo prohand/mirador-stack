@@ -560,6 +560,20 @@ func ReglesMirador() []Regle {
 			Description: "Qui tient les serveurs DNS tient le domaine : site, mails, certificats. Avant et maintenant : page Domaines. " +
 				"Si ce n'est pas vous : se connecter tout de suite chez le bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe et activer la double authentification.",
 			Note: "SPEC § 394 ; reste affichée 24 h"}),
+		m(Regle{Nom: "DomaineRegistre", Groupe: "securite",
+			Expr:    `max by (domaine, quoi) (mirador_domaine_registre_change) > 0`,
+			Gravite: Critique,
+			Resume:  "Registre du domaine {{ $labels.domaine }} : {{ $labels.quoi }}",
+			Description: "Un domaine transféré ailleurs est perdu : site, mails, certificats. Détail : page Domaines. " +
+				"Si ce n'est pas vous : se connecter tout de suite chez le bureau d'enregistrement, refuser le transfert, changer le mot de passe et remettre le verrou.",
+			Note: "SPEC § 470 ; reste affichée 24 h"}),
+		m(Regle{Nom: "DomaineAdresse", Groupe: "securite",
+			Expr:    `max by (domaine) (mirador_domaine_adresse_change) > 0`,
+			Gravite: Avertissement,
+			Resume:  "Un site de {{ $labels.domaine }} mène à une adresse inconnue",
+			Description: "Toutes les adresses d'un site ont changé, vers une qui n'est à aucune de vos machines. Souvent un nouvel hébergeur ou un CDN. " +
+				"Si ce n'est pas vous, les visiteurs sont peut-être envoyés vers une copie du site : vérifier le DNS et son mot de passe. Avant et maintenant : page Domaines.",
+			Note: "SPEC § 470 ; reste affichée 24 h"}),
 		m(Regle{Nom: "CertificatInconnu", Groupe: "securite",
 			Expr:    `max by (domaine, autorite) (mirador_certificat_inconnu) > 0`,
 			Gravite: Avertissement,

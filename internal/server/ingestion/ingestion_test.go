@@ -799,3 +799,16 @@ func TestSeriesEtTextesDesMachines(t *testing.T) {
 		t.Errorf("log en retard de 3 h : %d %v", l.T, l.Champs)
 	}
 }
+
+// SPEC § 469 : personne ne regarde les logs en direct, l'agent peut attendre.
+func TestLogsAttente(t *testing.T) {
+	regardes := false
+	b := nouveauBanc(t, func(o *Options) { o.LogsRegardes = func() bool { return regardes } })
+	for _, voulu := range []string{"10", ""} {
+		w := b.envoyer(protocole.CheminLogs, tokenPC, "gzip", lotLogs(1, "pc", b.heure))
+		if w.Code != http.StatusNoContent || w.Header().Get(protocole.EnteteLogsAttente) != voulu {
+			t.Errorf("regardés %v : %d %q", regardes, w.Code, w.Header().Get(protocole.EnteteLogsAttente))
+		}
+		regardes = true
+	}
+}

@@ -177,6 +177,98 @@ func TestCoupureCourantRedemarrage(t *testing.T) {
 	}
 }
 
+// SPEC § 468 : coupure acquittée, puis le NAS s'éteint et ferme son alerte ;
+// l'acquittement tient, aucun rappel.
+func TestCoupureAcquitteePuisNASEteint(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesSite(time.Minute, "nas", "maison")
+	etat := OnduleurBatterie
+	b.g.opt.Onduleur = func(context.Context, string, time.Time) EtatOnduleur { return etat }
+	ups := alerte(1, regleOnduleur, alertes.Critique, "nas", b.horloge)
+	b.debut(ups)
+	b.avancer(15 * time.Second)
+	poser := func(etatAlerte string, fin time.Time) {
+		t.Helper()
+		f := int64(0)
+		if !fin.IsZero() {
+			f = ms(fin)
+		}
+		if _, err := b.db.Exec(`INSERT OR REPLACE INTO alertes(id, regle, etiquettes, gravite, etat, debut, active_le, fin, acquittee_le, acquittee_par)
+			VALUES (1, ?, '{}', 'critical', ?, ?, ?, ?, ?, 'admin')`, regleOnduleur, etatAlerte, ms(ups.Debut), ms(ups.ActiveLe), f, ms(b.horloge)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	poser("active", time.Time{})
+	if m := b.avancer(3 * time.Hour); len(m) != 0 {
+		t.Fatalf("rappel d'une coupure acquittée : %+v", m)
+	}
+	etat = OnduleurAbsent
+	poser("resolue", b.horloge)
+	b.fin(ups)
+	if m := b.avancer(6 * time.Hour); len(m) != 0 {
+		t.Fatalf("rappel après l'arrêt du NAS : %+v", m)
+	}
+}
+
+// SPEC § 468 : redémarrage après l'arrêt du NAS et un message sur une autre
+// machine : la coupure continue. Si le retour a déjà été dit, il ne l'est pas
+// deux fois.
+func TestCoupureRedemarrageNASEteint(t *testing.T) {
+	for _, dit := range []bool{false, true} {
+		b := nouveauBanc(t)
+		b.machinesSite(time.Minute, "nas", "maison", "pve", "maison", "dns", "maison")
+		etat := OnduleurAbsent
+		b.g.opt.Onduleur = func(context.Context, string, time.Time) EtatOnduleur { return etat }
+		noter := func(texte string) {
+			t.Helper()
+			if err := NoterEnvoi(t.Context(), b.db, Envoi{Le: b.horloge, Canal: "test", Groupe: "courant:maison", Statut: "ok", Texte: texte}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ups := alerte(1, regleOnduleur, alertes.Critique, "nas", b.horloge)
+		b.debut(ups)
+		b.avancer(15 * time.Second)
+		noter("🔴 Coupure de courant : site maison")
+		b.avancer(time.Minute)
+		if _, err := b.db.Exec(`INSERT INTO alertes(id, regle, etiquettes, gravite, etat, debut, active_le, fin) VALUES (1, ?, ?, 'critical', 'resolue', ?, ?, ?)`,
+			regleOnduleur, `{"alertname":"`+regleOnduleur+`","severity":"critical","instance":"nas"}`, ms(ups.Debut), ms(ups.ActiveLe), ms(b.horloge)); err != nil {
+			t.Fatal(err)
+		}
+		b.fin(ups)
+		pve := alerte(2, "AgentMuet", alertes.Critique, "pve", b.horloge)
+		b.debut(pve)
+		b.horloge = b.horloge.Add(time.Minute)
+		if dit {
+			noter("🟠 Courant revenu : site maison")
+		} else {
+			noter("🔴 Coupure de courant : site maison (machines muettes : 1)")
+		}
+		b.horloge = b.horloge.Add(time.Minute)
+		g, err := Nouveau(t.Context(), b.g.opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.g = g
+		if m := b.avancer(time.Minute); len(m) != 0 {
+			t.Fatalf("message au redémarrage (retour dit : %v) : %+v", dit, m)
+		}
+		if dit {
+			continue
+		}
+		b.debut(alerte(3, "AgentMuet", alertes.Critique, "dns", b.horloge))
+		m := b.avancer(20 * time.Minute)
+		if len(m) != 1 || m[0].Courant == nil || m[0].Courant.Revenu || !m[0].Courant.Perdu {
+			t.Fatalf("la suite de la coupure : %+v", m)
+		}
+		etat = OnduleurSecteur
+		b.avancer(35 * time.Second)
+		m = b.avancer(6 * time.Minute) // les autres machines sont attendues
+		if len(m) != 1 || !m[0].Courant.Revenu || m[0].Courant.Depuis.IsZero() {
+			t.Fatalf("retour : %+v", m)
+		}
+	}
+}
+
 // Coût du parcours fait toutes les 5 s : 300 alertes en cours, une coupure.
 func BenchmarkSuivreCourant(b *testing.B) {
 	t0 := time.Now()

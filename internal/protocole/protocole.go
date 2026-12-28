@@ -66,6 +66,10 @@ const (
 	EnteteActualise  = "X-Mirador-Actualise"
 	EnteteAttente    = "X-Mirador-Attente"
 	EnteteActualiser = "X-Mirador-Actualiser"
+	// Logs (SPEC § 469) : le serveur répond combien de secondes l'agent peut
+	// attendre entre deux envois de lignes ordinaires, quand personne ne
+	// regarde les logs en direct. Absent (ancien serveur, page ouverte) : 2 s.
+	EnteteLogsAttente = "X-Mirador-Logs-Attente"
 	// Empreinte de la machine (32 chiffres hexadécimaux, dérivée de
 	// /etc/machine-id). Si l'admin a lié le token à la machine, le serveur
 	// refuse ce token avec une autre empreinte (token copié ailleurs).

@@ -20,7 +20,10 @@ import (
 // domaine, avant rangé dans trois pages (Certificats, Cybersécurité,
 // Messagerie). Rien n'est demandé dehors à l'ouverture de la page.
 
-const cheminDomaines = "/domains"
+const (
+	cheminDomaines = "/domains"
+	maxAFaire      = 6 // points montrés d'emblée sur la liste
+)
 
 // ligneDomainePage : un domaine, ses échéances et ses protections.
 type ligneDomainePage struct {
@@ -36,6 +39,10 @@ type ligneDomainePage struct {
 	Mails      string
 	ClasseMail string
 	Manques    []string // SPF, DKIM, DMARC à revoir
+	Registre   domaines.Registre
+	SansVerrou bool
+	Lien       string
+	Auto       bool // renouvellement automatique, d'après la note
 
 	fin time.Time
 }
@@ -58,10 +65,35 @@ type donneesDomaines struct {
 	CertAttente int   // domaines pas encore lus
 	CAA         []ligneCAA
 	Incomplet   bool
-	Urgent      int // domaines qui expirent dans moins de 30 jours
+	// SPEC § 470.
+	AFaire []aFaireDomaine
+	// AFaireSuite : les moins graves, repliés.
+	AFaireSuite []aFaireDomaine
+	Conseils    []aFaireDomaine // facultatifs, repliés
+	Notes       map[string]domaines.Note
+	Total       string // prix par an, écrit dans les notes
+	Devise      string
+
+	domaines []domaines.Domaine
+}
+
+// lienDomaine : fiche du domaine principal.
+func lienDomaine(nom string) string {
+	if p := domaines.Principal(nom); p != "" {
+		return cheminDomaines + "/" + url.PathEscape(p)
+	}
+	return cheminDomaines
 }
 
 func (c *Console) pageDomaines(q *req) {
+	d := c.lireDomaines(q)
+	if len(d.AFaire) > maxAFaire { // les domaines restent en vue
+		d.AFaire, d.AFaireSuite = d.AFaire[:maxAFaire-1], d.AFaire[maxAFaire-1:]
+	}
+	c.rendre(q, "domaines", "Domaines", "domaines", d)
+}
+
+func (c *Console) lireDomaines(q *req) donneesDomaines {
 	ctx, lectures := suivreLectures(q.r.Context())
 	q.r = q.r.WithContext(ctx)
 	t := q.t
@@ -69,19 +101,33 @@ func (c *Console) pageDomaines(q *req) {
 	par := map[string]*ligneDomainePage{}
 	ligne := func(nom string) *ligneDomainePage {
 		if par[nom] == nil {
-			par[nom] = &ligneDomainePage{Nom: nom}
+			par[nom] = &ligneDomainePage{Nom: nom, Lien: lienDomaine(nom)}
 		}
 		return par[nom]
 	}
 	ds, err := domaines.Lister(ctx, c.db)
 	c.lectureRatee(ctx, "domaines", err)
+	d.domaines = ds
+	d.Notes, err = domaines.ListerNotes(ctx, c.db)
+	c.lectureRatee(ctx, "domaines : notes", err)
+	registres := map[string]domaines.Domaine{}
+	total := int64(0)
+	for _, x := range ds {
+		registres[x.Nom] = x
+		total += d.Notes[x.Nom].Prix
+		for _, y := range x.Registre.Changements {
+			d.Changes = append(d.Changes, changementDNS{dnspublic.Changement{Le: y.Le, Quoi: y.Quoi, Avant: y.Avant, Apres: y.Apres}, x.Nom})
+		}
+	}
+	if total > 0 {
+		r, err := c.lireReglageEnergie(ctx) // la même monnaie partout
+		c.lectureRatee(ctx, "monnaie", err)
+		d.Total, d.Devise = prixTexte(q.l, total), r.Devise
+	}
 	expire := map[string]ligneDomaine{}
 	for _, x := range lignesDomainesL(q.l, ds, t) {
 		expire[x.Nom] = x
 		ligne(x.Nom)
-		if x.Classe != "" && x.Classe != "ok" {
-			d.Urgent++
-		}
 	}
 	for _, x := range d.Mails.Domaines {
 		l := ligne(x.Nom)
@@ -97,6 +143,8 @@ func (c *Console) pageDomaines(q *req) {
 	for nom, l := range par {
 		if x, ok := expire[domaines.Principal(nom)]; ok {
 			l.Expiration = &x
+			y := registres[x.Nom]
+			l.Registre, l.SansVerrou, l.Auto = y.Registre, y.SansVerrou(), d.Notes[x.Nom].Renouvellement == domaines.RenouvelleAuto
 		}
 	}
 	c.certificatsSondes(ctx, q.l, par, t)
@@ -108,8 +156,15 @@ func (c *Console) pageDomaines(q *req) {
 		c.certificatsPublics(ctx, q.l, &d)
 	}
 	d.CAA = c.autoritesPermises(ctx, d.Mails.Domaines, d.CertActifs)
+	for _, x := range c.aFaireDomaines(ctx, q.l, &d, t) {
+		if x.Gravite == "info" {
+			d.Conseils = append(d.Conseils, x)
+		} else {
+			d.AFaire = append(d.AFaire, x)
+		}
+	}
 	d.Incomplet = lectures.ratee.Load()
-	c.rendre(q, "domaines", "Domaines", "domaines", d)
+	return d
 }
 
 // bilanMails : « 3 sur 3 », et ce qui manque.
@@ -289,7 +344,7 @@ func (c *Console) caaCyber(ctx context.Context) groupeCyber {
 			continue // dit une fois, sur le domaine principal
 		}
 		g.Lignes = append(g.Lignes, ligneCyber{Objet: d, Texte: map[bool]string{true: "ligne CAA sans « issue » : ne limite rien"}[x.CAA.Etat == dnspublic.Attention],
-			Cle: coupeCle("caa|" + d), Lien: cheminDomaines + "#caa", Voir: "Voir le domaine"})
+			Cle: coupeCle("caa|" + d), Lien: lienDomaine(d) + "#caa", Voir: "Voir le domaine"})
 	}
 	return g
 }

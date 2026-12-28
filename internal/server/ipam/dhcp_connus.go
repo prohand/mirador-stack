@@ -27,14 +27,14 @@ type DHCPConnu struct {
 }
 
 const (
-	cleDHCPConnus = "ipam.dhcp_connus"
+	CleDHCPConnus = "ipam.dhcp_connus"
 	maxDHCPConnus = 200
 )
 
 // LireDHCPConnus : liste vide si aucun.
 func LireDHCPConnus(ctx context.Context, db *sql.DB) ([]DHCPConnu, error) {
 	var v string
-	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleDHCPConnus).Scan(&v)
+	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, CleDHCPConnus).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -67,6 +67,25 @@ func ChangerDHCPConnu(l []DHCPConnu, x DHCPConnu, connu bool) ([]DHCPConnu, bool
 	return append(slices.Clone(l), x), true, nil
 }
 
+// SuivreDHCPConnus : collecteur renommé, ou supprimé (nouveau vide). Sans cela
+// un serveur confirmé redevenait « inconnu » après un renommage, et un nouveau
+// collecteur du même nom héritait des confirmations (SPEC § 468).
+func SuivreDHCPConnus(l *[]DHCPConnu, ancien, nouveau string) bool {
+	if !slices.ContainsFunc(*l, func(x DHCPConnu) bool { return x.Collecteur == ancien }) {
+		return false
+	}
+	// Reste d'un vieux collecteur du nouveau nom : ce n'est pas celui-ci.
+	*l = slices.DeleteFunc(*l, func(x DHCPConnu) bool {
+		return nouveau == "" && x.Collecteur == ancien || nouveau != "" && x.Collecteur == nouveau
+	})
+	for i := range *l {
+		if (*l)[i].Collecteur == ancien {
+			(*l)[i].Collecteur = nouveau
+		}
+	}
+	return true
+}
+
 // EcrireDHCPConnus enregistre la liste (dans la transaction de l'audit).
 func EcrireDHCPConnus(ctx context.Context, tx *sql.Tx, l []DHCPConnu, qui string, t time.Time) error {
 	b, err := json.Marshal(l)
@@ -75,6 +94,6 @@ func EcrireDHCPConnus(ctx context.Context, tx *sql.Tx, l []DHCPConnu, qui string
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
-		cleDHCPConnus, string(b), t.Unix(), qui)
+		CleDHCPConnus, string(b), t.Unix(), qui)
 	return err
 }

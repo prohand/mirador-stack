@@ -289,13 +289,14 @@ type BasesDocker struct {
 
 	bonnes  map[string]string // job → adresse qui a répondu (Tourner seulement)
 	erreurs map[string]string // job → dernière erreur écrite au journal
+	perdues map[string]bool   // job → mesures perdues, déjà dit au journal
 }
 
 // NouvellesBasesDocker prépare la lecture : ni proxy, ni redirection,
 // adresses de la machine ou d'un réseau privé seulement.
 func NouvellesBasesDocker(journal *slog.Logger) *BasesDocker {
 	d := &net.Dialer{Timeout: 3 * time.Second, Control: controleBase}
-	return &BasesDocker{journal: journal, reveil: make(chan struct{}, 1), bonnes: map[string]string{}, erreurs: map[string]string{},
+	return &BasesDocker{journal: journal, reveil: make(chan struct{}, 1), bonnes: map[string]string{}, erreurs: map[string]string{}, perdues: map[string]bool{},
 		client: &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, DisableKeepAlives: true},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
@@ -352,6 +353,20 @@ func (x *BasesDocker) Tourner(ctx context.Context) {
 	}
 }
 
+// alleger fait de la place à l'étiquette « job » : le nom du serveur d'abord
+// (le même sur toute la page). Avant, la série était jetée sans rien dire, et
+// l'alerte « transaction trop longue » avec elle (SPEC § 468).
+func alleger(s *metrics.Sample) bool {
+	for i := range s.N {
+		if n := s.Labels[i].Name; n == "server" || n == "exported_server" {
+			copy(s.Labels[i:], s.Labels[i+1:s.N])
+			s.N--
+			return true
+		}
+	}
+	return false
+}
+
 // passe lit chaque exporteur, l'un après l'autre.
 func (x *BasesDocker) passe(ctx context.Context) {
 	x.mu.Lock()
@@ -382,19 +397,27 @@ func (x *BasesDocker) passe(ctx context.Context) {
 		if len(x.pret.Samples) > 2*maxSeriesBase*maxExporteursDocker {
 			x.pret.Reset(0)
 		}
+		perdues := 0
 		for _, s := range b.Samples {
-			if s.N < metrics.MaxLabels {
-				s.Labels[s.N] = metrics.L("job", c.job)
-				s.N++
-				x.pret.Samples = append(x.pret.Samples, s)
+			if s.N == metrics.MaxLabels && !alleger(&s) {
+				perdues++
+				continue
 			}
+			s.Labels[s.N] = metrics.L("job", c.job)
+			s.N++
+			x.pret.Samples = append(x.pret.Samples, s)
 		}
 		x.mu.Unlock()
+		if perdues > 0 && x.journal != nil && !x.perdues[c.job] {
+			x.perdues[c.job] = true // une fois par base
+			x.journal.Warn("base sous Docker : mesures avec trop d'étiquettes, pas gardées", "base", c.job, "mesures", perdues)
+		}
 	}
 	for job := range x.bonnes {
 		if !vus[job] {
 			delete(x.bonnes, job)
 			delete(x.erreurs, job)
+			delete(x.perdues, job)
 		}
 	}
 }

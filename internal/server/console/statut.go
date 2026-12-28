@@ -408,28 +408,18 @@ func (c *Console) postStatut(q *req) {
 	if f.texte("action") == "jeton" {
 		detail, ok = "nouvelle adresse", "nouvelle adresse : l'ancienne ne marche plus"
 	}
-	c.retour(q, "/settings/status-page", c.ecrireStatut(ctx, q, r, detail), ok)
+	c.retour(q, "/settings/status-page", c.appliquer(ctx, c.changerStatut(ctx, q, r, detail)), ok)
 }
 
 // ecrireStatut : réglages déjà vérifiés, code 2FA aussi. detail : texte de
 // l'audit, vide : ce qui est publié.
-func (c *Console) ecrireStatut(ctx context.Context, q *req, r ReglagesStatut, detail string) error {
+func (c *Console) changerStatut(ctx context.Context, q *req, r ReglagesStatut, detail string) reglageChange {
 	if detail == "" {
 		detail = fmt.Sprintf("actif=%v applications=%s", r.Actif, strings.Join(r.Applications, ","))
 	}
 	brut, _ := json.Marshal(r)
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err == nil {
-		defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-		_, err = tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
-			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
-			cleStatut, string(brut), q.t.Unix(), q.qui())
-		if err == nil {
-			err = Auditer(ctx, tx, q.qui(), "page_statut", "", "", detail, q.ip.String(), q.t)
-		}
-		if err == nil {
-			err = tx.Commit()
-		}
-	}
-	return err
+	return reglageChange{ecrire: func(tx *sql.Tx) error {
+		return errors.Join(ecrireReglage(ctx, tx, cleStatut, string(brut), q.qui(), q.t),
+			Auditer(ctx, tx, q.qui(), "page_statut", "", "", detail, q.ip.String(), q.t))
+	}}
 }

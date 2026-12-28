@@ -5208,6 +5208,37 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - IMAP, POP3, SMTP, Sieve (barré : fermé) et TLS exigé, sous chaque adresse.
 - **Mesures** : aucune lecture de plus. **À mettre à jour** : le serveur.
 
+## Affichage téléphone, tablette, grand écran (SPEC § 467) **[À valider]**
+
+- 435 pages mesurées de 360 à 3840 px : plus aucune ne déborde. Bas du menu, tableaux de tablette, colonnes du grand écran, impression de nuit.
+- **Mesures** : style + 2,7 ko compressés ; serveur inchangé. **Pas essayé** : vrai iPhone, vraie tablette, Safari et Firefox.
+- **À mettre à jour** : le serveur.
+
+## Chasse aux bugs (SPEC § 468) **[À valider]**
+
+- 31 défauts trouvés et corrigés : mise à jour du serveur, import de la configuration, alertes (coupure de courant, messagerie muette), tunnels, consommation, IPAM, heure (chrony), clés SSH,
+  bases en fichier et sous Docker, secrets dans les logs, courbes, Ctrl+K, Trafic web, fiche d'un mail.
+- **Mesures** : agent : une question à chrony, comme avant ; aucune lecture réseau de plus ; une ligne en base pour les tunnels, une par messagerie.
+- **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, vrai Docker pour la mise à jour, Safari et Firefox. **À mettre à jour** : le
+  serveur, les agents, le collecteur, `mirador-maj-serveur` sur le VPS.
+
+## Moins d'appels à mirador (SPEC § 469) **[À valider]**
+
+- Logs toutes les 10 s (2 s pour une erreur ou une page « en direct »), journal et Docker ensemble ; relevés du collecteur groupés ; une seule
+  connexion par agent ; connexions UniFi et Leazone gardées.
+- **Mesures** : agent avec Docker 3 860 → 620 requêtes par heure au plus ; collecteur (50 sondes, 20 équipements) 4 200 → 720. Traitement :
+  10 s de logs 3,6 → 0,6 ms, une minute de 50 sondes 13 → 0,7 ms.
+  Serveur sous charge : 210 Mo au plus (216 avant), 7,6 % d'un cœur (7,3 avant : pareil, ce test n'envoie pas de petits lots).
+- **Pas essayé** : vrai proxy d'entreprise, vrai UniFi, vrai Leazone. **À mettre à jour** : le serveur, puis les agents et le collecteur.
+
+## Page Domaines : à faire, registre, sites, fiche, notes (SPEC § 470) **[À valider]**
+
+- « À faire » avec la ligne DNS à copier ; bureau d'enregistrement et verrou de transfert ; adresse des sites et alias perdus ; une fiche par
+  domaine ; « Relire maintenant » ; notes (prix, renouvellement, qui s'en occupe). Deux alertes de plus : *DomaineRegistre*, *DomaineAdresse*.
+- **Mesures** : trois questions DNS par nom et par jour, aucune demande de plus aux registres. 5 domaines et 40 noms : 6 Ko en base, 0,07 ms par
+  minute. Pire cas (50 domaines, 2 000 noms) : 254 Ko, 4,8 ms par minute, 1,2 Mo le temps de la lecture, page en 11 ms.
+- **Pas essayé** : vos domaines, un vrai transfert, un vrai détournement. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -41,14 +41,19 @@ const maxFichiersCles = 500
 // fichiersCles : où sshd lit les clés de chaque compte (SPEC § 402). Motifs de
 // sshd_config : %h dossier personnel, %u compte, %U son numéro, %% ; un chemin
 // relatif part du dossier personnel. reseau : des dossiers personnels sur un
-// montage réseau sont laissés de côté.
-func fichiersCles(racine string, motifs []string) (out []fichierCles, reseau bool) {
+// montage réseau sont laissés de côté. trop : il y en a plus que les bornes.
+func fichiersCles(racine string, motifs []string) (out []fichierCles, reseau, trop bool) {
 	vus := map[string]bool{}
 	ajouter := func(chemin, compte string) {
-		if chemin = filepath.Clean(chemin); !vus[chemin] && len(chemin) <= 300 && len(out) < maxFichiersCles {
-			vus[chemin] = true
-			out = append(out, fichierCles{chemin, compte})
+		if chemin = filepath.Clean(chemin); vus[chemin] || len(chemin) > 300 {
+			return
 		}
+		if len(out) >= maxFichiersCles {
+			trop = true
+			return
+		}
+		vus[chemin] = true
+		out = append(out, fichierCles{chemin, compte})
 	}
 	montes := montagesReseau(racine)
 	passwd := strings.Split(string(lireSensible(racine, "/etc/passwd", false)), "\n")
@@ -61,7 +66,7 @@ func fichiersCles(racine string, motifs []string) (out []fichierCles, reseau boo
 			}
 		}
 	}
-	dossiers := 0
+	dossiers := map[string]bool{} // comptés une fois : les comptes du système partagent les leurs
 	for _, l := range passwd {
 		c := strings.Split(l, ":")
 		if len(c) < 7 || c[0] == "" || strings.Contains(c[0], "/") {
@@ -70,8 +75,10 @@ func fichiersCles(racine string, motifs []string) (out []fichierCles, reseau boo
 		maison := filepath.Clean(c[5])
 		avecMaison := filepath.IsAbs(maison) && maison != "/" && len(maison) <= 200
 		if avecMaison {
-			if dossiers++; dossiers > maxPersonnels {
-				avecMaison = false
+			if !dossiers[maison] && len(dossiers) >= maxPersonnels {
+				avecMaison, trop = false, true
+			} else {
+				dossiers[maison] = true
 			}
 		}
 		for _, m := range motifs {
@@ -94,11 +101,12 @@ func fichiersCles(racine string, motifs []string) (out []fichierCles, reseau boo
 			}
 		}
 	}
-	return out, reseau
+	return out, reseau, trop
 }
 
-// clesAutorisees : clés de tous les comptes locaux, sans doublon.
-func clesAutorisees(racine string, fichiers []fichierCles) (out []CleSSH) {
+// clesAutorisees : clés de tous les comptes locaux, sans doublon. trop : la
+// suite n'est pas montrée.
+func clesAutorisees(racine string, fichiers []fichierCles) (out []CleSSH, trop bool) {
 	for _, f := range fichiers {
 		for _, l := range strings.Split(string(lireSensible(racine, f.chemin, true)), "\n") {
 			k, ok := lireCleAutorisee(l)
@@ -106,15 +114,16 @@ func clesAutorisees(racine string, fichiers []fichierCles) (out []CleSSH) {
 				continue
 			}
 			k.Compte = f.compte
+			if slices.Contains(out, k) {
+				continue
+			}
 			if len(out) >= maxClesSSH {
-				return out
+				return out, true
 			}
-			if !slices.Contains(out, k) {
-				out = append(out, k)
-			}
+			out = append(out, k)
 		}
 	}
-	return out
+	return out, false
 }
 
 // lireCleAutorisee : « [options] genre base64 [commentaire] ». Les options
@@ -180,7 +189,10 @@ func champCle(b []byte) (champ, reste []byte, ok bool) {
 }
 
 func genreCle(nom string, reste []byte) (string, int) {
-	nom = strings.TrimSuffix(nom, "-cert-v01@openssh.com")
+	nom, certificat := strings.CutSuffix(nom, "-cert-v01@openssh.com")
+	if certificat { // un nombre au hasard avant la clé
+		_, reste, _ = champCle(reste)
+	}
 	taille := func(b []byte) int { return new(big.Int).SetBytes(b).BitLen() }
 	switch {
 	case nom == "ssh-rsa":

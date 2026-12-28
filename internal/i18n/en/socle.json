@@ -39,6 +39,8 @@
   "%s (décocher pour retirer)": "%s (untick to remove)",
   "%s : %s": "%s: %s",
   "%s : appliqué": "%s: applied",
+  "%s : déjà là": "%s: already there",
+  "maintenances, inhibitions, dépendances": "maintenance windows, inhibitions, dependencies",
   "%s : mise à jour en échec": "%s: update failed",
   "%s : ÉCHEC — %s": "%s: FAILED — %s",
   "%s ajoutée (%s)": "%s added (%s)",

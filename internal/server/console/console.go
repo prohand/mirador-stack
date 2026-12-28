@@ -37,6 +37,7 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/dnspublic"
+	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
@@ -103,6 +104,8 @@ type Options struct {
 	PortsInternet *portsinternet.Suivi
 	// DNSPublic : listes noires, SPF, DKIM et DMARC (SPEC § 372 et 373).
 	DNSPublic *dnspublic.Suivi
+	// Domaines : dates et bureaux d'enregistrement (SPEC § 470) ; peut être nil.
+	Domaines *domaines.Suivi
 	// Certificats : certificats publics de vos domaines (SPEC § 395) ; Images :
 	// versions plus récentes des images Docker (§ 400). Peuvent être nil.
 	Certificats *transparence.Suivi
@@ -893,7 +896,9 @@ var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom",
 	// « Jamais bloquées » (SPEC § 323) : une ligne fausse ne fait plus tout retaper.
 	"exclus",
 	// Vu d'Internet : adresses à tester et domaines à vérifier (revue du 25/12).
-	"adresses", "domaines"}
+	"adresses", "domaines",
+	// Note d'un domaine (SPEC § 470).
+	"domaine_prix", "domaine_responsable", "domaine_note"}
 
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {

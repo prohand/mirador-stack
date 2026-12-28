@@ -379,6 +379,9 @@ func (c *Console) pageMail(q *req) {
 		d.Domaines = c.domainesMail(ctx, d.E)
 		for _, x := range d.Domaines {
 			for _, y := range x.Changements {
+				if y.Quoi == dnspublic.QuoiAdresse { // un site, pas un mail : page Domaines
+					continue
+				}
 				d.Changes = append(d.Changes, changementDNS{y, x.Nom})
 			}
 		}

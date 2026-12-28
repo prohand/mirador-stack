@@ -32,6 +32,8 @@ type Lot struct {
 	// sans attendre le tour d'une seconde (relecture du 21/11 : une rafale
 	// de longues lignes faisait un lot de ~8 Mio au lieu de 0,5).
 	plein chan struct{}
+	// urgent : le lot a une ligne d'erreur, il part sans attendre (SPEC § 469).
+	urgent bool
 }
 
 // tailleMaxMessage : au-delà, le message est coupé.
@@ -82,6 +84,9 @@ func (l *Lot) Ajouter(t time.Time, msg string, champs Champs) {
 		b = ajouterChaine(b, kv[0])
 		b = append(b, ':')
 		b = ajouterChaine(b, kv[1])
+		if kv[0] == "level" && niveauUrgent(kv[1]) {
+			l.urgent = true
+		}
 	}
 	b = append(b, "}\n"...)
 	l.buf.Write(b)
@@ -96,6 +101,28 @@ func (l *Lot) Ajouter(t time.Time, msg string, champs Champs) {
 
 // SignalPlein : reçoit quand le lot atteint sa taille d'envoi.
 func (l *Lot) SignalPlein() <-chan struct{} { return l.plein }
+
+// Urgent : le lot contient une ligne d'erreur, ou plus grave.
+func (l *Lot) Urgent() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.urgent
+}
+
+// Presser : le lot doit partir au prochain tour (comptages en direct).
+func (l *Lot) Presser() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.urgent = l.lignes > 0
+}
+
+func niveauUrgent(n string) bool {
+	switch n {
+	case "emerg", "alert", "crit", "critical", "err", "error", "fatal", "panic":
+		return true
+	}
+	return false
+}
 
 // Plein dit si le lot a atteint sa taille d'envoi.
 func (l *Lot) Plein() bool {
@@ -118,7 +145,7 @@ func (l *Lot) Vider() ([]byte, int) {
 	_ = l.gz.Close()
 	n := l.lignes
 	l.buf.Reset()
-	l.lignes = 0
+	l.lignes, l.urgent = 0, false
 	out := bytes.Clone(l.sortie.Bytes())
 	// Tampons agrandis par une rafale : rendus à la mémoire au lieu d'être
 	// gardés à leur plus grande taille pour toute la vie de l'agent.

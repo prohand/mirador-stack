@@ -76,6 +76,7 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés", // fonction supprimée (SPEC § 161), gardé pour l'historique
 	"silence":                          "Silence posé (%s)",
 	"silence_annule":                   "Silence %s annulé",
+	"domaine_note":                     "Note du domaine %s modifiée",
 	"maintenance":                      "Maintenance %s créée ou modifiée",
 	"inhibition":                       "Inhibition %s créée ou modifiée",
 	"dependance":                       "Dépendance %s créée ou modifiée",

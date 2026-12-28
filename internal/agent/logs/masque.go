@@ -360,7 +360,30 @@ func ressembleSecret(v string, sur bool) bool {
 	if pareils || !lettres { // « **** », « xxxxx », un nombre
 		return false
 	}
-	return sur || chiffres && len(v) >= 8
+	return sur || chiffres && len(v) >= 8 && !reDate.MatchString(v) && !nomAvecNumero(v)
+}
+
+// reDate : « token: 2026-12-27T10:00:00Z expired ».
+var reDate = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}`)
+
+// nomAvecNumero : nom d'un objet, pas un secret (SPEC § 468) :
+// « default/tls-cert-2024 » (secret Kubernetes), « file:/etc/cles/a1.pem ».
+// Au moins deux morceaux, chacun fait de minuscules ou d'un nombre court. Un
+// identifiant aléatoire mélange lettres et chiffres dans un même morceau.
+func nomAvecNumero(v string) bool {
+	if strings.HasPrefix(v, "file:") {
+		return true
+	}
+	l := strings.FieldsFunc(v, func(c rune) bool { return strings.ContainsRune("-_/.", c) })
+	if len(l) < 2 {
+		return false
+	}
+	for _, x := range l {
+		if strings.Trim(x, "abcdefghijklmnopqrstuvwxyz") != "" && (len(x) > 4 || strings.Trim(x, "0123456789") != "") {
+			return false
+		}
+	}
+	return true
 }
 
 // empreinte : paires d'octets voisins présentes dans la ligne, rangées dans

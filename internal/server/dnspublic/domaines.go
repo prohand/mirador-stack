@@ -48,14 +48,20 @@ type Domaine struct {
 	// Recoit : le domaine reçoit des mails (MX).
 	Recoit bool `json:"recoit,omitempty"`
 	// Releve : valeurs lues, pour voir un changement.
-	Releve      map[string]string `json:"releve,omitempty"`
-	Changements []Changement      `json:"changements,omitempty"`
+	Releve map[string]string `json:"releve,omitempty"`
+	// Hotes : le domaine, ses sous-domaines, et leur adresse (SPEC § 470).
+	Hotes       map[string]Hote `json:"hotes,omitempty"`
+	EnTrop      int             `json:"en_trop,omitempty"` // noms pas lus, au-delà de la limite
+	Changements []Changement    `json:"changements,omitempty"`
 }
 
 // points : toutes les protections, avec leur nom.
 func (d *Domaine) points() []PointNomme {
 	return []PointNomme{{"SPF", &d.SPF}, {"DKIM", &d.DKIM}, {"DMARC", &d.DMARC}, {"MTA-STS", &d.MTASTS}, {"TLS-RPT", &d.TLSRPT}, {"DANE", &d.DANE}, {"DNSSEC", &d.DNSSEC}, {"CAA", &d.CAA}}
 }
+
+// Points : toutes les protections, pour la page.
+func (d Domaine) Points() []PointNomme { return d.points() }
 
 // PointNomme : une protection et son nom.
 type PointNomme struct {
@@ -96,6 +102,17 @@ func (d Domaine) garder(avant Domaine, t time.Time) (_ Domaine, muet bool) {
 var selecteursCourants = []string{"dkim", "default", "mail", "google", "selector1", "selector2", "s1", "k1", "ovhmo-selector-1", "protonmail"}
 
 const pasDeReponse = "pas de réponse du DNS"
+
+// Textes relus pour proposer une correction (proposer.go).
+const (
+	spfAbsent        = "absent : n'importe quel serveur peut envoyer en votre nom"
+	spfToutInternet  = "autorise tout Internet à envoyer en votre nom (« +all »)"
+	spfNeDemandeRien = "ne demande rien (« ?all ») : finir par « ~all » ou « -all »"
+	spfIncomplet     = "incomplet : finir par « ~all » ou « -all »"
+	dmarcAbsent      = "absent : les faux mails en votre nom ne sont pas refusés"
+	dmarcSurveille   = "surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"
+	dkimEnEssai      = "clé en mode essai (« t=y ») : les autres serveurs ignorent la signature"
+)
 
 func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t time.Time) (r Domaine) {
 	c, fin := context.WithTimeout(ctx, delaiDNS)
@@ -174,7 +191,7 @@ func (s *Suivi) spf(ctx context.Context, d string) Point {
 	l := debute(brut, "v=spf1")
 	switch len(l) {
 	case 0:
-		return Point{Etat: Attention, Texte: "absent : n'importe quel serveur peut envoyer en votre nom"}
+		return Point{Etat: Attention, Texte: spfAbsent}
 	case 1:
 	default:
 		return Point{Etat: Attention, Texte: "écrit deux fois : aucun des deux ne compte", Detail: couper(strings.Join(l, " | "), 300), valeur: strings.Join(l, " | ")}
@@ -194,11 +211,11 @@ func (s *Suivi) spf(ctx context.Context, d string) Point {
 	case err != nil:
 		return Point{Texte: pasDeReponse, Detail: p.Detail}
 	case fin == '+':
-		p.Etat, p.Texte = Erreur, "autorise tout Internet à envoyer en votre nom (« +all »)"
+		p.Etat, p.Texte = Erreur, spfToutInternet
 	case fin == '?':
-		p.Etat, p.Texte = Attention, "ne demande rien (« ?all ») : finir par « ~all » ou « -all »"
+		p.Etat, p.Texte = Attention, spfNeDemandeRien
 	case fin == 0:
-		p.Etat, p.Texte = Attention, "incomplet : finir par « ~all » ou « -all »"
+		p.Etat, p.Texte = Attention, spfIncomplet
 	}
 	return p
 }
@@ -306,8 +323,11 @@ func (s *Suivi) dmarc(ctx context.Context, d string) Point {
 			l, politique = debute(brut, "v=DMARC1"), "sp"
 		}
 	}
-	if len(l) != 1 {
-		return Point{Etat: Attention, Texte: "absent : les faux mails en votre nom ne sont pas refusés"}
+	if len(l) > 1 { // en ajouter une troisième n'arrangerait rien
+		return Point{Etat: Attention, Texte: "écrit deux fois : aucun des deux ne compte", Detail: couper(strings.Join(l, " | "), 300), valeur: strings.Join(l, " | ")}
+	}
+	if len(l) == 0 {
+		return Point{Etat: Attention, Texte: dmarcAbsent}
 	}
 	v := map[string]string{}
 	for _, m := range strings.Split(l[0], ";") {
@@ -325,7 +345,7 @@ func (s *Suivi) dmarc(ctx context.Context, d string) Point {
 	case "quarantine":
 		p.Etat, p.Texte = OK, "les faux mails vont dans les indésirables"
 	default:
-		p.Etat, p.Texte = Attention, "surveille seulement (« p=none ») : passer à « quarantine » puis « reject »"
+		p.Etat, p.Texte = Attention, dmarcSurveille
 		return p
 	}
 	switch part, err := strconv.Atoi(v["pct"]); {
@@ -367,7 +387,6 @@ func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, avant Point, recoit
 		}
 		return c, vue, nil
 	}
-	const enEssai = "clé en mode essai (« t=y ») : les autres serveurs ignorent la signature"
 	if cle.Publique != "" {
 		v, ok, err := lire(cle.Selecteur)
 		p := Point{Detail: cle.Selecteur + "._domainkey." + d, valeur: v.p}
@@ -381,7 +400,7 @@ func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, avant Point, recoit
 		case v.p != strings.Join(strings.Fields(cle.Publique), ""):
 			p.Etat, p.Texte = Erreur, "la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"
 		case v.essai:
-			p.Etat, p.Texte = Attention, enEssai
+			p.Etat, p.Texte = Attention, dkimEnEssai
 		default:
 			p.Etat, p.Texte = OK, "clé publiée, la même que sur le serveur"
 		}
@@ -403,7 +422,7 @@ func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, avant Point, recoit
 		if vue && !v.retire {
 			p := Point{Etat: OK, Texte: "clé publiée", Detail: sel + "._domainkey." + d, valeur: v.p}
 			if v.essai {
-				p.Etat, p.Texte = Attention, enEssai
+				p.Etat, p.Texte = Attention, dkimEnEssai
 			}
 			return p
 		}

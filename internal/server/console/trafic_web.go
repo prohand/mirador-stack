@@ -418,7 +418,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 				l.ErreursHautes = true
 				l.Erreurs = "5xx " + pourcentTW(e/l.total) + " %"
 				if d.Erreurs24h {
-					l.LienErreurs = "/web-traffic/requests?" + url.Values{"site": {site}, "machine": {l.Machine}, "vue": {"24h"}}.Encode()
+					l.LienErreurs = lienErreursTW(site, l.Machine)
 				}
 			}
 		}
@@ -1223,4 +1223,13 @@ func (c *Console) postEffacerTW(q *req) {
 		}
 	}
 	c.retour(q, "/settings/web-traffic", err, q.T("données du trafic web effacées"))
+}
+
+// lienErreursTW : erreurs 5xx gardées d'un site. Vide pour « autres », qui
+// regroupe des sites : aucune requête ne porte ce nom (SPEC § 468).
+func lienErreursTW(site, machine string) string {
+	if site == "autres" {
+		return ""
+	}
+	return "/web-traffic/requests?" + url.Values{"site": {site}, "machine": {machine}, "vue": {"24h"}}.Encode()
 }

@@ -65,7 +65,7 @@ func Nouveau(cfg config.Leazone) *Client {
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: controleLAN}
 	return &Client{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second,
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: tlsCfg,
-			MaxIdleConns: 2, IdleConnTimeout: time.Minute},
+			MaxIdleConns: 2, IdleConnTimeout: 31 * time.Minute}, // relevé au plus toutes les 30 min : une seule négociation TLS (SPEC § 469)
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 

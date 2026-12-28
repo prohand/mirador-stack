@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
 )
 
@@ -55,5 +56,21 @@ func TestAdressesServeur(t *testing.T) {
 		if k == serieAdresseServeur+"|serveur=0.0.0.0" || k == serieAdresseServeur+"|serveur=2001:db8::2" {
 			t.Errorf("%s en trop", k)
 		}
+	}
+}
+
+// SPEC § 468 : Leazone sans VLAN, et l'adresse que le collecteur interroge.
+func TestAdressesServeurSansVLAN(t *testing.T) {
+	b := metrics.NewBatch(16, nil)
+	b.Reset(0)
+	c := &Client{cfg: config.Leazone{Adresse: "https://192.168.1.9:8443"}}
+	AjouterVLANs(b, []VLAN{{Interfaces: InterfacesVLAN{{Adresses: AdressesVLAN{"192.168.1.251/24", "192.168.1.9/24"}}}}}, c.adresseIP())
+	p := points(b)
+	if len(p) != 2 || p[serieAdresseServeur+"|serveur=192.168.1.251"] != 1 || p[serieAdresseServeur+"|serveur=192.168.1.9"] != 1 {
+		t.Errorf("%v", p)
+	}
+	c.cfg.Adresse = "https://dhcp.maison.lan"
+	if c.adresseIP().IsValid() {
+		t.Error("un nom n'est pas une adresse")
 	}
 }

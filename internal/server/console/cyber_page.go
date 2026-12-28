@@ -365,7 +365,7 @@ func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 	infos := groupeCyber{Gravite: "info", Titre: "Alertes de sécurité, pour information", Aide: aide}
 	for _, a := range c.opt.Alertes.EnCours() {
 		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" || a.Regle == "AdresseSurListeNoire" ||
-			a.Regle == "DomaineServeursDNS" || a.Regle == "CertificatInconnu" ||
+			a.Regle == "DomaineServeursDNS" || a.Regle == "CertificatInconnu" || a.Regle == "DomaineRegistre" || a.Regle == "DomaineAdresse" ||
 			(groupes[a.Regle] != "securite" && !strings.HasPrefix(a.Regle, "ParefeuInput")) {
 			continue
 		}

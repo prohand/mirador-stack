@@ -6,7 +6,8 @@
 //     DMARC (§ 373), et si leur livraison l'est (§ 378) ;
 //   - quels serveurs DNS répondent pour eux : s'ils changent sans vous, le
 //     domaine est peut-être volé (§ 394), et quelles autorités ont le droit
-//     de créer un certificat (CAA, § 403).
+//     de créer un certificat (CAA, § 403) ;
+//   - l'adresse de chaque site (§ 470).
 //
 // Seules les adresses et les domaines écrits par un administrateur (ou
 // déclarés sur son serveur de messagerie) sont demandés. Lecture seule.
@@ -73,7 +74,7 @@ type Resultats struct {
 	Edition int `json:"edition,omitempty"`
 }
 
-const edition = 4
+const edition = 5
 
 // Suivi : la boucle.
 type Suivi struct {
@@ -86,7 +87,10 @@ type Suivi struct {
 	// être nil.
 	Messagerie func(context.Context) map[string]Cle
 	Question   Question     // nil : ni DANE ni DNSSEC
+	Alias      Alias        // nil : pas demandé
 	HTTP       *http.Client // essais
+	// Noms : sous-domaines connus par ailleurs ; peut être nil.
+	Noms func(context.Context) (Noms, error)
 
 	mu      sync.Mutex
 	reveil  chan struct{}
@@ -164,6 +168,13 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	if age >= 0 && (age < entreDeux && !nouveau && !retire || !force && !nouveau && !retire && age < rythme) {
 		return nil
 	}
+	var noms Noms
+	if s.Noms != nil {
+		if noms, err = s.Noms(ctx); err != nil {
+			return err
+		}
+	}
+	hotes := repartir(domaines, noms)
 	r := Resultats{Le: t.Unix(), Edition: edition, Domaines: map[string]Domaine{}}
 	r.Adresses, r.Muettes = s.listesNoires(ctx, adresses, avant.Adresses, t)
 	r.Incomplet = len(adresses) > 0 && len(r.Muettes) == len(ListesNoires)
@@ -174,7 +185,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		places <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-places }()
-			x, muet := s.domaine(ctx, d, cles[d], avant.Domaines[d], t).garder(avant.Domaines[d], t)
+			lu := s.domaine(ctx, d, cles[d], avant.Domaines[d], t)
+			panne := lu.SPF.Texte == pasDeReponse && lu.DMARC.Texte == pasDeReponse
+			x, muet := lu.garder(avant.Domaines[d], t)
+			var changes []Changement
+			x.Hotes, changes, x.EnTrop = s.hotes(ctx, hotes[d], avant.Domaines[d], panne, t)
+			x.Changements = borner(append(x.Changements, changes...))
 			mu.Lock()
 			defer mu.Unlock()
 			r.Domaines[d] = x

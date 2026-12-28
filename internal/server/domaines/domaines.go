@@ -41,6 +41,7 @@ const (
 	gardeAnnuaire    = 7 * 24 * time.Hour
 	relireApres      = 24 * time.Hour
 	relireErreur     = 6 * time.Hour
+	relireForce      = 10 * time.Minute
 	tailleMaxReponse = 1 << 20
 	maxDomaines      = 200
 	// Metrique : date d'expiration (s) par domaine, écrite par le serveur.
@@ -54,6 +55,9 @@ type Domaine struct {
 	Expire    time.Time
 	VerifieLe time.Time
 	Erreur    string
+	Registre  Registre // bureau d'enregistrement, verrou (SPEC § 470)
+	appris    bool     // registre déjà lu une fois
+	brut      string   // tel qu'en base
 }
 
 // Principal : « cloud.example.org » → « example.org » ; vide pour une
@@ -76,6 +80,18 @@ func Principal(hote string) string {
 		return ""
 	}
 	return d
+}
+
+// Hotes : noms d'hôte des sondes, sans les adresses IP.
+func Hotes(ss []essais.Sonde) (out []string) {
+	for _, s := range ss {
+		for _, h := range hoteDe(s) {
+			if h = strings.TrimSuffix(strings.ToLower(h), "."); Principal(h) != "" {
+				out = append(out, h)
+			}
+		}
+	}
+	return out
 }
 
 // hoteDe : nom d'hôte d'une sonde (adresse d'un site, hôte:port, hôte, nom
@@ -138,9 +154,26 @@ type Suivi struct {
 	// Autres : domaines suivis sans sonde (page Domaines, SPEC § 393). Nil : aucun.
 	Autres func(ctx context.Context) ([]string, error)
 
+	reveil1 sync.Once
+	reveil  chan bool
+
 	mu         sync.Mutex
 	serveurs   map[string]string // extension → adresse du serveur RDAP
 	annuaireLe time.Time
+}
+
+func (s *Suivi) canal() chan bool {
+	s.reveil1.Do(func() { s.reveil = make(chan bool, 1) })
+	return s.reveil
+}
+
+// Demander : passage dans la foulée. tout : relire aussi les domaines déjà
+// lus aujourd'hui (bouton « Relire maintenant »), dix minutes après au plus tôt.
+func (s *Suivi) Demander(tout bool) {
+	select {
+	case s.canal() <- tout:
+	default:
+	}
 }
 
 // Boucle : un tour 2 min après le démarrage, puis toutes les heures.
@@ -150,13 +183,15 @@ func (s *Suivi) Boucle(ctx context.Context) {
 	}
 	attente := 2 * time.Minute
 	for {
+		tout := false
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(attente):
+		case tout = <-s.canal():
 		}
 		attente = time.Hour
-		if err := s.Tour(ctx); err != nil {
+		if err := s.tour(ctx, tout); err != nil {
 			s.Journal.Warn("expiration des domaines", "erreur", err)
 		}
 	}
@@ -171,7 +206,9 @@ func (s *Suivi) maintenant() time.Time {
 
 // Tour : liste à jour, et relecture des domaines dont la date a plus d'un
 // jour (6 h après une erreur).
-func (s *Suivi) Tour(ctx context.Context) error {
+func (s *Suivi) Tour(ctx context.Context) error { return s.tour(ctx, false) }
+
+func (s *Suivi) tour(ctx context.Context, tout bool) error {
 	ss, err := s.Sondes(ctx)
 	if err != nil {
 		return err
@@ -216,6 +253,11 @@ func (s *Suivi) Tour(ctx context.Context) error {
 		delai := relireApres
 		if d.Erreur != "" {
 			delai = relireErreur
+		} else if !d.appris { // lu avant le § 470 : le bureau manque
+			delai = 0
+		}
+		if tout {
+			delai = min(delai, relireForce)
 		}
 		if connu && t.Sub(d.VerifieLe) < delai {
 			if strings.Join(d.Sous, ", ") != sous {
@@ -223,7 +265,18 @@ func (s *Suivi) Tour(ctx context.Context) error {
 			}
 			continue
 		}
-		expire, errL := s.lire(ctx, n)
+		expire, registre, errL := s.lire(ctx, n)
+		if ctx.Err() != nil {
+			return ctx.Err() // arrêt du serveur : pas une panne du registre
+		}
+		brut := d.brut
+		if registre != nil {
+			b, err := json.Marshal(registre.comparer(d.Registre, d.appris, t))
+			if err != nil {
+				return err
+			}
+			brut = string(b)
+		}
 		msg := ""
 		if errL != nil {
 			msg = errL.Error()
@@ -235,9 +288,9 @@ func (s *Suivi) Tour(ctx context.Context) error {
 		if !expire.IsZero() {
 			ex = expire.Unix()
 		}
-		if _, err := s.DB.ExecContext(ctx, `INSERT INTO domaines(nom, sous, expire, verifie_le, erreur) VALUES (?, ?, ?, ?, ?)
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO domaines(nom, sous, expire, verifie_le, erreur, registre) VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT(nom) DO UPDATE SET sous = excluded.sous, expire = excluded.expire, verifie_le = excluded.verifie_le,
-				erreur = excluded.erreur`, n, sous, ex, t.Unix(), msg); err != nil {
+				erreur = excluded.erreur, registre = excluded.registre`, n, sous, ex, t.Unix(), msg, brut); err != nil {
 			return err
 		}
 	}
@@ -246,7 +299,7 @@ func (s *Suivi) Tour(ctx context.Context) error {
 
 // Lister : domaines suivis, triés par nom.
 func Lister(ctx context.Context, db *sql.DB) ([]Domaine, error) {
-	rows, err := db.QueryContext(ctx, `SELECT nom, sous, expire, verifie_le, erreur FROM domaines ORDER BY nom`)
+	rows, err := db.QueryContext(ctx, `SELECT nom, sous, expire, verifie_le, erreur, registre FROM domaines ORDER BY nom`)
 	if err != nil {
 		return nil, err
 	}
@@ -256,8 +309,11 @@ func Lister(ctx context.Context, db *sql.DB) ([]Domaine, error) {
 		var d Domaine
 		var sous string
 		var ex, le int64
-		if err := rows.Scan(&d.Nom, &sous, &ex, &le, &d.Erreur); err != nil {
+		if err := rows.Scan(&d.Nom, &sous, &ex, &le, &d.Erreur, &d.brut); err != nil {
 			return nil, err
+		}
+		if d.brut != "" { // illisible : comme pas encore lu
+			d.appris = json.Unmarshal([]byte(d.brut), &d.Registre) == nil
 		}
 		if sous != "" {
 			d.Sous = strings.Split(sous, ", ")
@@ -273,31 +329,28 @@ func Lister(ctx context.Context, db *sql.DB) ([]Domaine, error) {
 	return out, rows.Err()
 }
 
-// lire : date d'expiration d'un domaine par RDAP.
-func (s *Suivi) lire(ctx context.Context, domaine string) (time.Time, error) {
+// lire : date d'expiration d'un domaine par RDAP, et ce que dit le registre
+// (nil : pas de réponse).
+func (s *Suivi) lire(ctx context.Context, domaine string) (time.Time, *Registre, error) {
 	base, err := s.serveur(ctx, domaine)
 	if err != nil {
-		return time.Time{}, err
+		return time.Time{}, nil, err
 	}
-	var r struct {
-		Events []struct {
-			Action string `json:"eventAction"`
-			Date   string `json:"eventDate"`
-		} `json:"events"`
-	}
+	var r reponseRDAP
 	if err := s.lireJSON(ctx, strings.TrimSuffix(base, "/")+"/domain/"+url.PathEscape(domaine), &r); err != nil {
-		return time.Time{}, err
+		return time.Time{}, nil, err
 	}
+	reg := r.registre()
 	for _, e := range r.Events {
 		if e.Action == "expiration" {
 			t, err := time.Parse(time.RFC3339, e.Date)
 			if err != nil {
-				return time.Time{}, errors.New("date d'expiration illisible")
+				return time.Time{}, &reg, errors.New("date d'expiration illisible")
 			}
-			return t, nil
+			return t, &reg, nil
 		}
 	}
-	return time.Time{}, errors.New("date d'expiration non publiée par le registre")
+	return time.Time{}, &reg, errors.New("date d'expiration non publiée par le registre")
 }
 
 // serveur : adresse du serveur RDAP de l'extension (annuaire IANA).

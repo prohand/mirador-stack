@@ -105,8 +105,11 @@ pre { background: var(--entete-table); border: 1px solid var(--bord); padding: .
    pas (« Modifier le menu » était rogné) et le pied (compte, thème, aides)
    reste collé en bas, toujours visible (revue du 27/11). */
 .barre > * { flex-shrink: 0; }
-.barre-pied { position: sticky; bottom: -18px; margin-bottom: -18px; padding-bottom: 18px; background: var(--menu); }
-.appli.menu-haut .barre-pied { position: static; background: none; }
+.barre { scroll-padding-bottom: 176px; }   /* au clavier, le lien choisi s'arrête au-dessus du bloc du bas */
+.appli.replie .barre { scroll-padding-bottom: 236px; }
+.barre-bas { position: sticky; bottom: -18px; z-index: 1; width: 100%; margin: auto 0 -18px; padding-bottom: 18px; background: var(--menu); }
+.appli.replie .barre-bas { display: flex; flex-direction: column; align-items: center; width: calc(100% + 16px); margin-inline: -8px; }
+.appli.menu-haut .barre-bas { display: contents; }
 .moi { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--menu-texte); font-weight: 600; font-size: 13px; min-width: 0; }
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: #2A3560; color: #C7D3FF; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; text-transform: uppercase; }
 .moi small { display: block; color: var(--menu-pale); font-size: 12px; font-weight: 400; }
@@ -128,7 +131,7 @@ main { width: 100%; max-width: 2400px; margin: 0 auto; padding: 28px 36px; }   /
 .compteur.attention { background: #3A2A10; color: #F5B83D; }
 .compteur.info { background: #1C2442; color: #97B0FF; } /* alertes : infos seules (SPEC § 208) */
 .appli.replie .compteur { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
-.appli.replie .barre-pied { flex-direction: column; padding: 14px 0 18px; }
+.appli.replie .barre-pied { flex-direction: column; padding: 14px 0 0; }
 .appli.replie .sortir { margin: 0; }
 
 /* Menu en haut (réglage), et toujours sur téléphone. */
@@ -152,7 +155,7 @@ main { width: 100%; max-width: 2400px; margin: 0 auto; padding: 28px 36px; }   /
   .barre nav, .barre-pied, .appli.replie .barre-pied { display: none; }
   .appli.ouvert .barre nav { display: flex; width: 100%; padding-top: 8px; align-items: stretch; }
   .appli.ouvert .barre-pied { display: flex; flex-direction: row; width: 100%; margin: 8px 0 0; padding: 10px 0 0; }
-  .barre-pied { position: static; background: none; }
+  .barre-bas, .appli.replie .barre-bas { display: contents; }
   .appli.ouvert .barre nav a, .appli.ouvert.replie .barre nav a { width: auto; height: auto; justify-content: flex-start; padding: 11px 10px; }
   .appli.ouvert .txt, .appli.ouvert .groupe { display: block; }
   .appli.ouvert .compteur { position: static; }
@@ -199,7 +202,7 @@ table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--bord-doux); vertical-align: middle; }
 thead th { background: transparent; color: var(--pale); font-weight: 500; font-size: 12px; white-space: nowrap; border-bottom: 1px solid var(--bord); }
 tbody tr:hover { background: var(--survol); }
-tbody tr:last-child td { border-bottom: 0; }
+tbody tr:last-child > :is(td, th) { border-bottom: 0; }
 td.nombre, th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
 .carte > .defile, .carte > table { margin: 0 -18px -18px; width: calc(100% + 36px); }
 .carte > .defile table th:first-child, .carte > .defile table td:first-child { padding-left: 18px; }
@@ -731,8 +734,8 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
 .frise-nom { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frise-nom small { color: var(--pale); }
 .frise-graduations { display: grid; font-size: 12px; color: var(--pale); }
-.frise-graduations.g8 { grid-template-columns: repeat(8, 1fr); }
-.frise-graduations.g7 { grid-template-columns: repeat(7, 1fr); }
+.frise-graduations.g8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.frise-graduations.g7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .frise-barres { display: block; width: 100%; height: 16px; background: var(--piste); border-radius: 4px; }
 .frise-barres .grille { stroke: var(--piste-trait); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .frise-barres rect { fill: var(--info); }
@@ -2464,7 +2467,7 @@ tr[id^="sonde-"]:target td { background: var(--accent-fond); }
 .collecte-kpi .s { font-size: 12.5px; color: var(--doux); overflow-wrap: anywhere; }
 .collecte-kpi .pastille, .collecte-f .tete .pastille, details.collecte-form > summary .pastille { white-space: normal; }
 .collecte-f .tete h2 { white-space: nowrap; }
-.collecte-cadre { border: 1px solid var(--bord); border-radius: 12px; overflow: hidden; background: var(--carte); }
+.collecte-cadre { border: 1px solid var(--bord); border-radius: 12px; overflow-x: auto; background: var(--carte); }
 table.collecte-tab { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; margin: 0; }
 table.collecte-tab th { text-align: left; color: var(--pale); font-weight: 500; font-size: 12.5px; padding: 9px 12px; background: var(--entete-table); border-bottom: 1px solid var(--bord); }
 table.collecte-tab td { padding: 10px 12px; border-bottom: 1px solid var(--bord); vertical-align: middle; }
@@ -4790,7 +4793,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="ardoise"] .onglets { background: none; padding: 0; border-radius: 0; gap: 4px 26px; border-bottom: 1px solid var(--bord); width: 100%; }
 :root[data-apparence="ardoise"] .onglets a, :root[data-apparence="ardoise"] .onglets button { padding: 10px 2px; border-radius: 0; background: none; box-shadow: none; color: var(--doux); font-weight: 500; }
 :root[data-apparence="ardoise"] .onglets a.actif, :root[data-apparence="ardoise"] .onglets button.actif { color: var(--accent-texte); background: none; box-shadow: inset 0 -2px 0 var(--accent); }
-:root[data-apparence="ardoise"] .segment { background: var(--carte); border: 1px solid var(--bord); border-radius: 6px; padding: 0; gap: 0; overflow: hidden; }
+:root[data-apparence="ardoise"] .segment { background: var(--carte); border: 1px solid var(--bord); border-radius: 6px; padding: 0; gap: 0; overflow: auto hidden; scrollbar-width: none; }   /* trop de choix : on glisse (SPEC § 467) */
 :root[data-apparence="ardoise"] .segment a, :root[data-apparence="ardoise"] .segment button { border-radius: 0; border-right: 1px solid var(--bord); }
 :root[data-apparence="ardoise"] .segment > :last-child { border-right: 0; }
 :root[data-apparence="ardoise"] .segment a.actif, :root[data-apparence="ardoise"] .segment button.actif { background: var(--accent-fond); color: var(--accent-texte); box-shadow: none; }
@@ -5859,7 +5862,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 :root[data-apparence="terminal"] body, :root[data-apparence="terminal"] button, :root[data-apparence="terminal"] input, :root[data-apparence="terminal"] select, :root[data-apparence="terminal"] textarea, :root[data-apparence="terminal"] a.bouton { font-family: var(--app-mono); }
 :root[data-apparence="terminal"] body { font-size: 13px; }
 :root[data-apparence="terminal"] h1 { font-size: 19px; font-weight: 700; letter-spacing: 0; }
-:root[data-apparence="terminal"] h1::before { content: "$ "; content: "$ " / ""; color: var(--pale); font-weight: 400; }   /* signe non lu par les lecteurs d'écran */
+:root[data-apparence="terminal"] h1::before { content: "$\a0"; content: "$\a0" / ""; color: var(--pale); font-weight: 400; }   /* signe non lu par les lecteurs d'écran */
 :root[data-apparence="terminal"] h2, :root[data-apparence="terminal"] h3, :root[data-apparence="terminal"] .logo, :root[data-apparence="terminal"] .kpi-valeur, :root[data-apparence="terminal"] .case-etat b { letter-spacing: 0; }
 /* Angles droits partout, points d'état compris ; les boutons radio restent ronds. */
 :root[data-apparence="terminal"] body *:not([type="radio"]), :root[data-apparence="terminal"] body *::before, :root[data-apparence="terminal"] body *::after { border-radius: 0 !important; }
@@ -6050,7 +6053,8 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 }
 /* Téléphone couché : tout le menu défile, au lieu de deux icônes entre l'en-tête et le pied. */
 @media (max-height: 500px) and (min-width: 641px) {
-  .barre-pied { position: static; margin-bottom: 0; }
+  .barre-bas { position: static; margin-bottom: 0; }
+  .barre, .appli.replie .barre { scroll-padding-bottom: 0; }
   .barre, .appli.replie .barre { padding-top: 8px; }
   .barre-tete, .appli.replie .barre-tete { padding-bottom: 4px; }
   .appli.replie .replier { margin-top: 0; }
@@ -6557,3 +6561,151 @@ main :is(.tuile-machine.point-attention, .carte.app.degradee, .int-carte.etat-at
   .page-flux .bl-panneau > .flux-cases.bl-cases { margin: 0; padding: 0 18px 16px; }
   .bases-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* --- Affichage : téléphone, tablette, grand écran (SPEC § 467) ------------------------ */
+/* Bouton seul à côté du titre : au bord droit, comme sur les autres pages. */
+@media (min-width: 641px) { .titre-page > :is(a.bouton, form):last-child { margin-left: auto; } }
+.titre-page h1 { overflow-wrap: break-word; }
+.recherche-machines > a { white-space: nowrap; }
+.bloc-detail > table:not([data-cartes]) td, .sans-donnees > span { overflow-wrap: break-word; }
+main :is(.bouton, button.petit, button.secondaire), a.etiq > * { overflow-wrap: break-word; }   /* jamais coupé au milieu d'un mot */
+.liste-groupes-regles > .titre-partie-regles:first-child { margin-top: 16px; }
+.legende-ruche { align-self: center; }
+.page-flux .cc-l .lib code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.seul-tablette { display: none; }   /* texte court, tablette seulement */
+/* État d'une sonde : l'étiquette a la largeur de son texte ; sur une ligne en
+   échec, le fond de l'étiquette se voit. */
+.tab-so .so-etat .pastille { min-width: 0; }
+.tab-so tr.echec .so-etat .pastille.erreur { background: var(--carte); }
+.int-tab td select { width: 100%; max-width: 100%; min-width: 0; }
+/* Collecteur : le nom de l'équipement reste lisible, le tableau défile dans son cadre. */
+table.collecte-tab :is(th, td):first-child { min-width: 170px; }
+/* Tableau posé dans la carte : 1re colonne sous le titre. */
+main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padding-left: 18px; }
+/* Dernière colonne : même marge à droite que le titre de la carte. */
+@media (min-width: 1200px) { .carte > .defile > table > * > tr > :is(th, td):last-child { padding-right: 18px; } }
+
+@media (max-width: 640px) {
+  /* Alertes : « il y a 2 min · prochain contrôle dans 56 s » sur une ligne, à
+     gauche ; pas de tiret quand il n'y a pas de courbe. */
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3):not(:has(svg)) { display: none; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3) { width: 100%; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) { width: 100%; justify-content: flex-start; text-align: left; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) .valeur-carte { flex-flow: row wrap; align-items: baseline; justify-content: flex-start; gap: 0 10px; }
+  .bloc-alertes table.table-alertes.en-cartes .prochain-controle { margin: 0; text-align: left; }
+  /* Sonde en échec : la raison, longue, commence à gauche. */
+  table.en-cartes.tab-so[data-cartes] > tbody > tr.echec > td.so-etat { margin-left: 0; }
+  .tab-so.en-cartes tr.echec .so-etat .pastille { padding: 0; background: none; text-align: left; white-space: normal; }
+  table.en-cartes.tab-so tr.echec .so-etat :is(.pile-sonde, .valeur-carte) { align-items: flex-start; justify-content: flex-start; text-align: left; }
+  .tab-so .url-texte { flex: 1 1 0; }
+  .groupe-sondes > summary > small { flex: none; }
+  .groupe-sondes > summary { flex-wrap: wrap; }   /* nom long : l'état passe dessous */
+  .groupe-sondes > summary > strong { min-width: 0; max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; }
+  .groupe-sondes > summary > .machine-liee { display: block; max-width: calc(100% - 28px); padding-inline: 8px; }
+  .groupe-sondes > summary > .machine-liee > svg { display: none; }
+  /* Heure (NTP) : l'état puis le serveur, à la suite. */
+  table.table-inventaire.en-cartes td .valeur-carte > br { display: none; }
+  /* Disponibilité sur 90 jours : les traits se serrent, « … » reste dans l'écran. */
+  table.table-dispo.en-cartes .barres-jours { min-width: 0; gap: 1px; }
+  table.table-dispo.en-cartes .barres-jours i { min-width: 1px; }
+  /* Messagerie : « lu il y a… » au-dessus du bouton, le tout à droite. */
+  .titre-page > form.ligne { margin-left: auto; justify-content: flex-end; text-align: right; }
+  .filtre-series input { min-height: 40px; font-size: 16px; }   /* moins : l'iPhone zoome à la saisie */
+  .bloc-detail table.barres td:first-child { min-width: 6em; }   /* « eth0 » entier */
+  .bloc-detail table.barres td:last-child:empty { display: none; }
+  .actions-tete-alerte { gap: 6px; }   /* « … » reste sur la ligne des autres boutons à 360 px */
+  main .carte > table:not([data-cartes]) th { padding-right: 6px; }
+  :root[data-apparence="terminal"] .titre-page:has(.actions, form, a.bouton) h1::before { display: none; }   /* « $ » : la place va au titre */
+  /* Petits liens et blocs à déplier : assez hauts pour le doigt. */
+  main .carte details > summary:not(.pastille, .bouton) { min-height: 28px; }
+  .cyber-bloc .a > a, .logs-pastilles > a, .flux-tete-carte > .flux-pause { display: inline-flex; align-items: center; min-height: 32px; }
+}
+/* Menu en haut (réglage) : les entrées passent à la ligne au lieu de sortir de l'écran. */
+@media (min-width: 641px) {
+  .appli.menu-haut .barre { row-gap: 8px; }
+  .appli.menu-haut button.aller { width: auto; flex: 0 1 260px; margin: 0; }
+  .appli.menu-haut .barre nav { flex: 1 1 100%; min-width: 0; }
+}
+/* Impression d'une page de nuit : pastilles, jauges et étiquettes aussi en couleurs de jour. */
+@media print {
+  :root:root:root:root {
+    --piste: #E4E4EA; --piste-trait: #CFCFD7; --attention-trait: #E5A000; --sur-accent: #FFFFFF; --sur-erreur: #FFFFFF; --bord-carte: #CCCCD2;
+    --c-rose: #9D174D; --c-violet: #6D28D9; --c-sarcelle: #115E59;
+    --lg-ip: #A21CAF; --lg-num: #9A4506; --lg-str: #166534; --lg-cle: #1D4ED8; --lg-pale: #5F6672; --lg-chemin: #0E7490;
+    --lg-ok: #166534; --lg-c2-fond: #DCFCE7; --lg-c2: #166534; --lg-c4-fond: #FFEDD5; --lg-c4: #9A3412; --lg-c5-fond: #FEE2E2; --lg-c5: #991B1B;
+    --src-systeme: #2563EB; --src-docker: #0E7490; --src-syslog: #7C3AED;
+  }
+  :root:root:root:root .puce.gris { background: #F2F4F7; color: #475467; } :root:root:root:root .puce.bleu { background: #EEF2FF; color: #2F5BEA; }
+  :root:root:root:root .puce.rouge { background: #FECDCA; color: #B42318; } :root:root:root:root .puce.vert { background: #E7F6EE; color: #0E7A45; }
+  :root:root:root:root .puce.orange { background: #FFF4E5; color: #B54708; } :root:root:root:root .puce.violet { background: #F3F0FF; color: #6941C6; }
+}
+/* Écran tactile : ni Ctrl ni molette. */
+@media (hover: none) { .sr-zoom > small { display: none; } }
+
+/* Tablette : une ligne pour le mode administration, des mots entiers dans les tableaux. */
+@media screen and (min-width: 641px) and (max-width: 1199px) {
+  .masque-tablette { display: none; }
+  .seul-tablette { display: inline; }
+  html main .defile > table.en-cartes:is(.int-tab, .tableau-mail) :is(.int-heure, td.mail-quand) { white-space: nowrap; }
+  html main .int-tab td > .pastille { border-radius: 12px; }
+  main .defile > table.tab-bp .bp-nom, main .tab-bpd .bpd-nom { overflow-wrap: break-word; }
+  main .tab-bp .bp-barre-c { width: 16%; min-width: 80px; }
+  html main .defile > table.tab-ct .pastille, html main .defile > table.tableau-mail .pastille { white-space: nowrap; }
+  html main .defile > table.tab-so .actions-sonde { white-space: nowrap; }
+  html main .boutons-sonde :is(button, .bouton) { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+  html main .defile > table.tableau-mail td.mail-adresse { min-width: 124px; word-break: normal; }
+  main .defile td code { overflow-wrap: break-word; }
+  /* Conteneurs : « Démarré » (écrit dans la fiche) laisse sa place au nom et à la mémoire. */
+  main .tab-ct :is(th, td).ct-dem { display: none; }
+  html main .defile > table.tab-ct .mem-ct { min-width: 112px; white-space: nowrap; }
+  html main .defile > table.tab-so .cible-sonde { min-width: 126px; }
+  html main .defile > table.tab-ct td:first-child { min-width: 128px; }
+  html main .defile > table.tab-ct td.nombre { white-space: nowrap; }
+  html main .defile > table.tab-ct .cpu-ct > span { white-space: nowrap; }
+  .defile-sondes:has(.so-machine) .so-type { display: none; }   /* l'adresse dit déjà le type */
+  html main .defile > table.tab-so td.so-etat { min-width: 104px; }
+  main .tab-so :is(.puces-tache *, .machine-liee) { overflow-wrap: break-word; }
+  main .tab-so .heures-essai { font-size: 11px; }
+  html main .defile > table.table-sauvegardes td:nth-child(3) { min-width: 102px; }   /* « il y a 6 h 05 » d'un seul tenant */
+  /* Éléments : un lien par ligne, sans point tout seul entre deux. */
+  .table-elements .lien-elt { display: block; }
+  .table-elements .lien-elt i.sep { display: none; }
+}
+@media screen and (min-width: 1000px) and (max-width: 1199px) { html main .defile > table.table-sauvegardes td:nth-child(5) { min-width: 104px; } }
+@media screen and (min-width: 641px) and (max-width: 899px) { .onglets-mail a { padding-inline: 4px; } }
+
+/* Grand écran : plusieurs tableaux du même genre l'un sous l'autre, colonnes alignées. */
+@media (min-width: 1200px) {
+  table.ipam-reseaux { table-layout: fixed; }
+  .ipam-reseaux th:nth-child(1) { width: 17%; } .ipam-reseaux th:nth-child(2) { width: 13%; }
+  .ipam-reseaux th:nth-child(3) { width: 7%; } .ipam-reseaux th:nth-child(4) { width: 19%; }
+  .ipam-reseaux th:nth-child(5) { width: 9%; } .ipam-reseaux th:nth-child(6) { width: 9%; }
+  .ipam-reseaux th:nth-child(7) { width: 14%; }
+}
+@media (min-width: 1500px) {
+  [data-vue-ct="projet"] table.tab-ct { table-layout: fixed; }
+  [data-vue-ct="projet"] .tab-ct th:nth-child(2) { width: 9%; } [data-vue-ct="projet"] .tab-ct th:nth-child(3) { width: 8%; }
+  [data-vue-ct="projet"] .tab-ct th:nth-child(4) { width: 12%; } [data-vue-ct="projet"] .tab-ct th:nth-child(5) { width: 13%; }
+  [data-vue-ct="projet"] .tab-ct th:nth-child(6) { width: 8%; } [data-vue-ct="projet"] .tab-ct th:nth-child(7) { width: 9%; }
+  [data-vue-ct="projet"] .tab-ct th:nth-child(8) { width: 6%; }
+}
+/* Messagerie : liste plus large, les sujets se lisent en entier. */
+@media (min-width: 1600px) { .mail-colonnes { grid-template-columns: 190px minmax(380px, 34%) minmax(0, 1fr); } }
+
+/* Domaines (SPEC § 470) : « À faire », lignes DNS à copier, fiche. */
+.dom-points .a { align-self: flex-start; }
+.dom-ligne { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin: 6px 0 0 17px; padding: 6px 12px; border-left: 3px solid var(--bord); font-size: 13px; }
+.dom-ligne > small { flex: 1 0 100%; }
+.dom-ligne code { overflow-wrap: anywhere; }
+.dom-aide { margin: 4px 0 0 17px; } .dom-aide > summary, .dom-conseils > summary { cursor: pointer; }
+.dom-conseils { margin-top: 12px; }
+.dom-texte { white-space: pre-line; }
+.dom-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 16px; }
+.dom-duo > .carte { margin: 0; min-width: 0; }
+.dom-note { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; max-width: none; }
+.dom-note > .large { grid-column: 1 / -1; margin: 0; }
+.dom-note label { display: block; margin: 0 0 4px; }
+.dom-note :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
+@media (max-width: 640px) { .dom-note { grid-template-columns: minmax(0, 1fr); } .dom-ligne { margin-left: 0; } .dom-aide { margin-left: 0; } }
+.dom-papier { display: none; }
+@media print { .dom-ligne button, #note form { display: none; } .dom-papier { display: grid; } }

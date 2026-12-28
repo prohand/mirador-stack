@@ -244,7 +244,18 @@ this page.
 
 ## Domains
 
-- **Page**: menu › Network › Domains. One line per name: expiry, certificate, DNS servers, email.
+- **Page**: menu › Network › Domains. "To do" at the top, most serious first, with the record to write in the DNS when mirador
+  knows it (check it before copying). Then one line per name: expiry, registrar, certificate, DNS servers, email.
+- **Domain page**: click on a name. Registry, websites and subdomains (which address and which machine), forged email,
+  encryption, allowed authorities, certificates, changes, and your notes (price, renewal, who looks after it).
+- **"Read again now"**: reads right away instead of waiting for the next day. Registries and certificates: at least ten minutes
+  between two readings.
+- **Domain possibly transferred** (critical alert): the registrar changed, the lock was removed, a transfer is in progress or
+  the domain is suspended. If it was not you: sign in to the registrar, refuse the transfer, change the password, put the lock
+  back. The lock cannot be read for country extensions (`.fr`…).
+- **Address of a website changed** (warning): a website points to an address that belongs to none of your machines. New hosting
+  provider or CDN: "This is intended" in Cybersecurity. Your other addresses are written in Cybersecurity › Seen from the Internet.
+- **Subdomain pointing to a name that is gone**: remove the alias (CNAME) from the DNS, someone else could take over that name.
 - **Where the names come from**: probes, mail servers, and the list at the bottom of the page.
 - **DNS servers changed**: critical alert. If it was not you, the domain may have been stolen: sign in to the registrar,
   put the right servers back, change the password, turn on two-factor authentication.

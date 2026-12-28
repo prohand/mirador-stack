@@ -492,6 +492,7 @@ var mettre = function (t) {
       el.affine = (el.affine || 0) + 1;
       el.partie = "";
       if (el.large) { var entiere = el.large; el.large = null; afficher(el, entiere); } else { el.u.setScale("x", { min: el.u.data[0][0], max: el.u.data[0][el.u.data[0].length - 1] }); }
+      if (el.aRefaire) { dessiner(el); }
     });
   }
 
@@ -515,12 +516,13 @@ var mettre = function (t) {
     var cadre = cadreDe(el), h = cadre && cadre.querySelector("h2, h3"), nom = cadre && cadre.getAttribute("data-cadre-courbe");
     return (nom ? nom + " · " : "") + (h ? h.firstChild.textContent.trim() : "");
   }
-  // redemander : courbe entière relue, puis le zoom en cours remis.
+  // redemander : courbe entière relue, le zoom en cours gardé. Loin de l'écran
+  // ou demande déjà partie : faite dès que possible (aRefaire). La courbe
+  // entière d'avant reste jusqu'à la réponse : le double-clic y revient
+  // (SPEC § 468).
   function redemander(el) {
-    var z = el.zoom;
-    el.zoom = false; el.large = null; el.partie = "";
+    el.aRefaire = true;
     dessiner(el);
-    el.zoom = z;
   }
   function outils(el, d) {
     var carte = cadreDe(el);
@@ -665,7 +667,7 @@ var mettre = function (t) {
   // 5 s de marge : le tour est fait toutes les 60 s, la courbe a été
   // dessinée un peu après le tour d'avant.
   function aRedemander(el) {
-    return !el.dessineLe || Date.now() - el.dessineLe >= Math.max(60, rythmeDe(el)) * 1000 - 5000;
+    return el.aRefaire || !el.dessineLe || Date.now() - el.dessineLe >= Math.max(60, rythmeDe(el)) * 1000 - 5000;
   }
   var proches = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (entrees) {
     entrees.forEach(function (e) {
@@ -679,10 +681,12 @@ var mettre = function (t) {
   function dessiner(el, force) {
     // Zoom en cours (glisser sur la courbe) : pas de rechargement qui le
     // perdrait ; double-clic pour revenir.
-    if (document.hidden || el.enCours || el.zoom) { return; }
+    if (document.hidden || el.enCours || (el.zoom && !el.aRefaire)) { return; }
     // Loin de l'écran : rien à demander (voir « proches » ci-dessus).
     if (proches && !el.proche && force !== true && !videARevoir(el)) { return; }
     el.enCours = true;
+    var refaire = el.aRefaire; // remis si la demande échoue
+    el.aRefaire = false;
     // data-courbe="apercu" : données déjà dans la page (aperçu de l'éditeur
     // de tableaux, panneau pas encore enregistré), dans data-json.
     var source = el.getAttribute("data-courbe");
@@ -709,6 +713,7 @@ var mettre = function (t) {
       .then(function (d) {
         if (!d) { return; }
         el.echec = false;
+        if (refaire && !(d.erreur && el.u)) { refaire = false; el.large = null; el.partie = ""; el.affine = (el.affine || 0) + 1; }
         if (!d.series || d.series.length === 0) {
           // Lecture ratée (délai, trop de demandes) : la courbe déjà là
           // reste ; pas « vide » pour autant, elle est redemandée.
@@ -733,7 +738,11 @@ var mettre = function (t) {
       })
       // Une seule demande ratée n'efface pas la courbe : son âge le dit.
       .catch(function () { if (!el.u) { el.textContent = T("données indisponibles"); el.echec = true; } })
-      .finally(function () { el.enCours = false; el.demande = null; });
+      .finally(function () {
+        el.enCours = false; el.demande = null;
+        if (el.aRefaire) { dessiner(el); } // choix changé pendant la demande
+        el.aRefaire = el.aRefaire || refaire;
+      });
     return el.demande;
   }
 
@@ -854,9 +863,14 @@ var mettre = function (t) {
         // Courbe masquée ou remontrée par la légende.
         setSeries: [function (u, si, o) {
           if (!o || o.show === undefined) { return; }
+          // Seulement la courbe touchée (si) : celles que le champ « Filtrer »
+          // cache en ce moment ne sont pas un choix fait ici (SPEC § 468).
           if (!el.enFiltre) {
-            el.cachees = {};
-            d.series.forEach(function (s, i) { if (!u.series[i + 1].show) { el.cachees[s.nom] = true; } });
+            el.cachees = el.cachees || {};
+            d.series.forEach(function (s, i) {
+              if (si !== null && si !== undefined && si !== i + 1) { return; }
+              if (u.series[i + 1].show) { delete el.cachees[s.nom]; } else { el.cachees[s.nom] = true; }
+            });
           }
           etatLegende(u);
           if (!empile) { return; }
@@ -925,10 +939,12 @@ var mettre = function (t) {
 
   // Légende au clavier (SPEC § 442) : Tab va d'un nom à l'autre, Entrée ou
   // Espace masque la courbe, comme le clic.
+  // data-i : rang de la courbe, posé avant que la légende courte ne trie les
+  // lignes (SPEC § 468).
   function etatLegende(u) {
-    u.root.querySelectorAll(".u-legend tr.u-series").forEach(function (tr, i) {
-      var nom = tr.querySelector("th");
-      if (i > 0 && nom && u.series[i]) { nom.setAttribute("aria-pressed", u.series[i].show ? "true" : "false"); }
+    u.root.querySelectorAll(".u-legend tr[data-i]").forEach(function (tr) {
+      var s = u.series[+tr.getAttribute("data-i")];
+      if (s) { tr.querySelector("th").setAttribute("aria-pressed", s.show ? "true" : "false"); }
     });
   }
   function legendeAuClavier(u) {
@@ -936,6 +952,7 @@ var mettre = function (t) {
     u.root.querySelectorAll(".u-legend tr.u-series").forEach(function (tr, i) {
       var nom = tr.querySelector("th");
       if (i === 0 || !nom) { return; }
+      tr.setAttribute("data-i", i);
       nom.tabIndex = 0;
       nom.setAttribute("role", "button");
       nom.addEventListener("keydown", function (e) {
@@ -1000,11 +1017,11 @@ var mettre = function (t) {
   // contient le texte tapé. Le choix est gardé d'un rechargement à l'autre.
   function appliquerFiltre(el) {
     if (!el.u) { return; }
-    var mots = (el.filtre || "").toLowerCase().split(/\s+/).filter(Boolean);
+    var mots = (el.filtre || "").toLowerCase().split(/\s+/).filter(Boolean), cachees = el.cachees || {};
     el.enFiltre = true; // pas un choix fait dans la légende
     for (var i = 1; i < el.u.series.length; i++) {
       var nom = String(el.u.series[i].label || "").toLowerCase();
-      var garde = mots.every(function (m) { return nom.indexOf(m) >= 0; });
+      var garde = !cachees[el.u.series[i].label] && mots.every(function (m) { return nom.indexOf(m) >= 0; });
       if (el.u.series[i].show !== garde) { el.u.setSeries(i, { show: garde }); }
     }
     el.enFiltre = false;

@@ -119,6 +119,9 @@ func reglagesDuNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) erro
 	if err := reecrireReglage(ctx, tx, ipam.Cle, func(r *map[string]json.RawMessage) bool { return suivreVoisinsExclus(*r, ancien, nouveau) }); err != nil {
 		return err
 	}
+	if err := reecrireReglage(ctx, tx, ipam.CleDHCPConnus, func(l *[]ipam.DHCPConnu) bool { return ipam.SuivreDHCPConnus(l, ancien, nouveau) }); err != nil {
+		return err
+	}
 	if err := depConteneursDuNom(ctx, tx, ancien, nouveau); err != nil {
 		return err
 	}

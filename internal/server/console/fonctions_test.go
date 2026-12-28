@@ -138,3 +138,32 @@ func TestPageFonctions(t *testing.T) {
 		t.Errorf("compte en lecture : envoi accepté (%d)", code)
 	}
 }
+
+// Base en panne au milieu de l'enregistrement : rien n'est changé, ni en base,
+// ni en mémoire (SPEC § 468). Avant, le début était gardé.
+func TestFonctionsToutOuRien(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := t.Context()
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	csrf := b.csrf(cl, cheminFonctions)
+	v := url.Values{"csrf": {csrf}, "action": {"fonctions"}, "geoip": {"1"}, "explorer": {"1"}, "ipam": {"1"}}
+	// L'IPAM est écrit en dernier.
+	if _, err := b.db.Exec(`CREATE TRIGGER panne BEFORE INSERT ON reglages WHEN new.cle = '` + ipam.Cle + `' BEGIN SELECT RAISE(ABORT, 'panne'); END`); err != nil {
+		t.Fatal(err)
+	}
+	modules := lireModules(ctx, b.db)
+	b.post(cl, cheminFonctions, v)
+	if lireInterface(ctx, b.db).Explorer || ipam.Actif(ctx, b.db) || !memesModules(modules, lireModules(ctx, b.db)) {
+		t.Error("une partie a été gardée")
+	}
+	if n := b.nbAudit("reglages_interface") + b.nbAudit("reglages_modules") + b.nbAudit("reglages_ipam"); n != 0 {
+		t.Errorf("%d ligne(s) d'audit pour rien", n)
+	}
+	if _, err := b.db.Exec(`DROP TRIGGER panne`); err != nil {
+		t.Fatal(err)
+	}
+	b.post(cl, cheminFonctions, v)
+	if !lireInterface(ctx, b.db).Explorer || !ipam.Actif(ctx, b.db) || memesModules(modules, lireModules(ctx, b.db)) {
+		t.Error("base revenue : pas enregistré")
+	}
+}

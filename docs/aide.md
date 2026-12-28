@@ -247,7 +247,19 @@ section de cette page.
 
 ## Domaines
 
-- **Page** : menu › Réseau › Domaines. Une ligne par nom : expiration, certificat, serveurs DNS, mails.
+- **Page** : menu › Réseau › Domaines. « À faire » en haut, du plus grave au moins grave, avec la ligne à écrire dans le DNS
+  quand mirador la connaît (à vérifier avant de la copier). Puis une ligne par nom : expiration, bureau d'enregistrement,
+  certificat, serveurs DNS, mails.
+- **Fiche** : cliquer sur un nom. Registre, sites et sous-domaines (vers quelle adresse et quelle machine), faux mails,
+  chiffrement, autorités permises, certificats, changements, et vos notes (prix, renouvellement, qui s'en occupe).
+- **« Relire maintenant »** : relit tout de suite au lieu d'attendre le lendemain. Registres et certificats : dix minutes au
+  moins entre deux lectures.
+- **Domaine peut-être transféré** (alerte critique) : le bureau d'enregistrement a changé, le verrou a été retiré, un transfert
+  est en cours ou le domaine est suspendu. Si ce n'est pas vous : se connecter chez le bureau d'enregistrement, refuser le
+  transfert, changer le mot de passe, remettre le verrou. Le verrou n'est pas lisible pour les extensions de pays (`.fr`…).
+- **Adresse d'un site changée** (avertissement) : un site mène à une adresse qui n'est à aucune de vos machines. Nouvel
+  hébergeur ou CDN : « C'est voulu » dans Cybersécurité. Vos autres adresses s'écrivent dans Cybersécurité › Vu d'Internet.
+- **Sous-domaine qui mène à un nom disparu** : retirer l'alias (CNAME) du DNS, quelqu'un d'autre pourrait reprendre ce nom.
 - **D'où viennent les noms** : des sondes, des serveurs de messagerie, et de la liste en bas de page.
 - **Serveurs DNS changés** : alerte critique. Si ce n'est pas vous, le domaine est peut-être volé : se connecter chez le
   bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe, activer la double authentification.

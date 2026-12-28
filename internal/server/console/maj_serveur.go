@@ -88,6 +88,13 @@ func ecrireReglageAudit(ctx context.Context, db *sql.DB, cle, val, qui, action, 
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	if err := ecrireReglageAuditTx(ctx, tx, cle, val, qui, action, avant, t); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func ecrireReglageAuditTx(ctx context.Context, tx *sql.Tx, cle, val, qui, action, avant string, t time.Time) (err error) {
 	if val == "" {
 		_, err = tx.ExecContext(ctx, `DELETE FROM reglages WHERE cle = ?`, cle)
 	} else {
@@ -104,7 +111,7 @@ func ecrireReglageAudit(ctx context.Context, db *sql.DB, cle, val, qui, action, 
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 // majNuit : appelée par Tour ; ne fait quelque chose qu'à l'heure réglée.

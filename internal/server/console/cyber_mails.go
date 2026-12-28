@@ -150,9 +150,8 @@ func (c *Console) domainesMailCyber(ctx context.Context) []groupeCyber {
 		if gravite == "" {
 			continue
 		}
-		p := ligneCyber{Objet: d, Texte: strings.Join(l, ", "), Lien: cheminDomaines + "#mails", Voir: "Voir le domaine", Cle: coupeCle("mail|" + d + "|" + strings.Join(l, ","))}
+		p := ligneCyber{Objet: d, Texte: strings.Join(l, ", "), Lien: lienDomaine(d) + "#mails", Voir: "Voir le domaine", Cle: coupeCle(cleMail(gravite) + d + "|" + strings.Join(l, ","))}
 		if gravite == dnspublic.Erreur {
-			p.Cle = coupeCle("mail!|" + d + "|" + strings.Join(l, ","))
 			graves.Lignes = append(graves.Lignes, p)
 		} else {
 			faibles.Lignes = append(faibles.Lignes, p)
@@ -203,6 +202,7 @@ type vueMails struct {
 	Muettes   []string
 	NbListes  int
 	DuServeur bool // au moins un domaine vient d'un serveur de messagerie
+	cles      map[string]dnspublic.Cle
 }
 
 func (c *Console) vueMails(ctx context.Context) vueMails {
@@ -215,7 +215,8 @@ func (c *Console) vueMails(ctx context.Context) vueMails {
 	v.Texte = strings.Join(ecrits, "\n")
 	r := c.lireDNSPublic(ctx)
 	v.Le, v.Muettes = r.Le, r.Muettes
-	tous, _, err := c.opt.DNSPublic.Domaines(ctx)
+	tous, cles, err := c.opt.DNSPublic.Domaines(ctx)
+	v.cles = cles
 	c.lectureRatee(ctx, "domaines", err)
 	for _, d := range tous {
 		x, connu := r.Domaines[d]
@@ -247,6 +248,10 @@ func (c *Console) postDomaines(q *req) {
 		c.retour(q, cheminDomaines, errors.New("action inconnue"), "")
 		return
 	}
+	if f := (champs{q}); f.texte("action") == "relire" {
+		c.relireDomaines(q)
+		return
+	}
 	mots := strings.FieldsFunc(champs{q}.texte("domaines"), func(r rune) bool { return strings.ContainsRune(" ,;\t\r\n", r) })
 	l, err := dnspublic.Valider(append(mots, q.r.PostForm["propose"]...))
 	if err == nil {
@@ -257,6 +262,9 @@ func (c *Console) postDomaines(q *req) {
 	}
 	if err == nil {
 		c.opt.DNSPublic.Demander()
+		if c.opt.Domaines != nil {
+			c.opt.Domaines.Demander(false)
+		}
 		if c.opt.Certificats != nil {
 			c.opt.Certificats.Demander()
 		}

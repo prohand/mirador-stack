@@ -70,6 +70,7 @@ type Racine struct {
 	// noms arrivent au passage suivant.
 	NomConteneur func(id string) string
 	attenteNoms  int
+	nomsBases    map[string]string // derniers noms connus des conteneurs qui ont une base
 	// Sys : racine de /sys, pour la température des NVMe en direct (SPEC
 	// § 296) ; vide : seulement la valeur SMART de l'assistant.
 	Sys        string

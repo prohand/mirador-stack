@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -107,7 +108,7 @@ func (c *Console) postMail(q *req) {
 			err = c.opt.Messagerie.Synchroniser(context.WithoutCancel(q.r.Context()))
 		}
 		if err == nil && c.opt.Messagerie.Regles() == 0 { // le prochain ajouté sera lu
-			err = c.allumerMail(q, true)
+			err = c.appliquer(context.WithoutCancel(q.r.Context()), c.changerMail(q, true)...)
 		}
 		c.retour(q, cheminMailReglages, err, "serveur retiré : messages gardés ici effacés")
 	case "cle_action":
@@ -131,7 +132,7 @@ func (c *Console) postMail(q *req) {
 
 // allumerMail : interrupteur de Réglages › Fonctions. Éteinte, les serveurs,
 // leurs clés et les messages déjà lus sont gardés, mais plus rien n'est lu.
-func (c *Console) allumerMail(q *req, oui bool) error {
+func (c *Console) changerMail(q *req, oui bool) []reglageChange {
 	if oui != c.opt.Messagerie.Eteint() {
 		return nil // déjà fait
 	}
@@ -140,14 +141,17 @@ func (c *Console) allumerMail(q *req, oui bool) error {
 		val, action = "", "mail_allume"
 	}
 	ctx := context.WithoutCancel(q.r.Context())
-	if err := ecrireReglageAudit(ctx, c.db, messagerie.CleEteint, val, q.qui(), action, "", q.t); err != nil {
-		return err
-	}
-	if err := c.opt.Messagerie.Synchroniser(ctx); err != nil {
-		return err
-	}
-	c.opt.Messagerie.Demander()
-	return nil
+	return []reglageChange{{
+		ecrire: func(tx *sql.Tx) error {
+			return ecrireReglageAuditTx(ctx, tx, messagerie.CleEteint, val, q.qui(), action, "", q.t)
+		},
+		suite: func() error {
+			if err := c.opt.Messagerie.Synchroniser(ctx); err != nil {
+				return err
+			}
+			c.opt.Messagerie.Demander()
+			return nil
+		}}}
 }
 
 // changerServeurs : lit la liste, change le serveur id, l'écrit. id vide :

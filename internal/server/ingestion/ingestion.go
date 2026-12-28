@@ -74,6 +74,9 @@ type Options struct {
 	// ApresLignes : lignes de logs écrites (registre des motifs, SPEC § 52) ;
 	// nil : rien. Appelé dans la requête : doit rester rapide.
 	ApresLignes func([]stockage.Ligne)
+	// LogsRegardes : une page de logs en direct est ouverte. nil : on ne sait
+	// pas, les agents gardent leur rythme court (SPEC § 469).
+	LogsRegardes func() bool
 
 	// ApresMetriques : un lot de métriques d'une machine vient d'être rangé
 	// (« Vérifier maintenant » : alertes réévaluées dès l'arrivée du
@@ -1105,8 +1108,15 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 	compterFlux()
 	g.Compteurs.Lignes.Add(uint64(len(lignes)))
 	g.compterLignes(lignes)
+	if g.opt.LogsRegardes != nil && !g.opt.LogsRegardes() {
+		w.Header().Set(protocole.EnteteLogsAttente, attenteLogs)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// attenteLogs : secondes entre deux envois de logs ordinaires quand personne ne
+// les regarde en direct (SPEC § 469).
+const attenteLogs = "10"
 
 // attenteBudgetMax : attente conseillée au plus (secondes) quand un budget
 // est vide.

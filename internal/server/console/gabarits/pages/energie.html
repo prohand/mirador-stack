@@ -3,8 +3,8 @@
 {{if $d.Desactive}}<section class="carte"><p class="message">{{t "Cette page est désactivée. Un administrateur peut l'activer dans"}} <a href="/settings/features#energie">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.NbComptes}}<section class="carte energie-total"><dl class="energie-chiffres">
-<div><dt>{{t "En ce moment"}}</dt><dd>{{printf "%.0f" $d.Total}} W</dd></div>
-<div><dt>{{t "Moyenne, 24 h"}}</dt><dd>{{printf "%.0f" $d.TotalJour}} W</dd></div>
+<div><dt>{{t "En ce moment"}}</dt><dd>{{if lt $d.Muets $d.NbComptes}}{{printf "%.0f" $d.Total}} W{{if $d.Muets}}<small>{{t "sans les appareils muets"}}</small>{{end}}{{else}}—{{end}}</dd></div>
+<div><dt>{{t "Moyenne, 24 h"}}</dt><dd>{{if lt $d.SansJour $d.NbComptes}}{{printf "%.0f" $d.TotalJour}} W{{else}}—{{end}}</dd></div>
 <div><dt>{{t "Par mois"}}</dt><dd>{{tf "%s kWh" (printf "%.0f" $d.ParMois)}}{{if $prix}}<small>{{decimale $d.CoutMois}} {{$devise}}</small>{{end}}</dd></div>
 <div><dt>{{t "Par an"}}</dt><dd>{{tf "%s kWh" (printf "%.0f" $d.ParAn)}}{{if $prix}}<small>{{printf "%.0f" $d.CoutAn}} {{$devise}}</small>{{end}}</dd></div></dl>
 {{if $d.Courbe}}<div class="courbe-grande">{{$d.Courbe}}</div><p class="energie-axe"><small>{{if $d.Depuis.IsZero}}{{t "il y a 30 jours"}}{{else}}{{t "depuis le"}} {{date $d.Depuis}}{{end}}</small><small>{{tf "entre %s et %s W" (printf "%.0f" $d.Mini) (printf "%.0f" $d.Maxi)}}</small><small>{{t "maintenant"}}</small></p>{{end}}

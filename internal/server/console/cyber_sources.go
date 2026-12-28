@@ -43,19 +43,25 @@ func (l lecteurParc) Instant(ctx context.Context, expr string, t time.Time) ([]a
 
 // --- Domaines ----------------------------------------------------------------------
 
-// domainesCyber : serveurs DNS changés et certificats inconnus.
+const titreNomsNouveaux = "Nouveaux noms dans les certificats publics"
+
+// domainesCyber : serveurs DNS changés, registre, adresse des sites et
+// certificats inconnus.
 func (c *Console) domainesCyber(ctx context.Context, t time.Time) []groupeCyber {
 	ns := groupeCyber{Gravite: "erreur", Titre: "Serveurs DNS d'un domaine changés",
 		Aide: "Qui tient les serveurs DNS tient le domaine : site, mails, certificats. Si c'est vous : « C'est voulu ». Sinon : se connecter tout de suite chez le bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe et activer la double authentification."}
-	for d, x := range c.lireDNSPublic(ctx).Domaines {
+	dns := c.lireDNSPublic(ctx).Domaines
+	for d, x := range dns {
 		if n, ok := dernierNS(x); ok {
 			ns.Lignes = append(ns.Lignes, ligneCyber{Objet: d, Texte: n.Apres, Depuis: time.Unix(n.Le, 0), Cle: coupeCle("ns|" + d + "|" + n.Apres),
-				Lien: cheminDomaines + "#changements", Voir: "Voir le domaine"})
+				Lien: lienDomaine(d) + "#changements", Voir: "Voir le domaine"})
 		}
 	}
+	registre, sansVerrou := c.registreCyber(ctx)
+	adresses, perdus := c.sitesCyber(ctx, dns)
 	grave := groupeCyber{Gravite: "attention", Titre: "Certificats créés par une autorité jamais vue",
 		Aide: "Souvent un hébergeur ou un CDN qu'on vient d'ajouter : « C'est voulu ». Sinon, quelqu'un a pu se faire passer pour votre domaine : vérifier le DNS, puis demander à l'autorité d'annuler le certificat. Un enregistrement CAA limite les autorités permises."}
-	noms := groupeCyber{Gravite: "info", Titre: "Nouveaux noms dans les certificats publics",
+	noms := groupeCyber{Gravite: "info", Titre: titreNomsNouveaux,
 		Aide: "Un certificat a été créé pour un nom jamais vu, par une autorité habituelle : presque toujours un nouveau service à vous. Tout le monde peut lire ces noms."}
 	if c.CertificatsActifs() {
 		m, err := transparence.Lire(ctx, c.db)
@@ -63,7 +69,7 @@ func (c *Console) domainesCyber(ctx context.Context, t time.Time) []groupeCyber 
 		for d, x := range m {
 			for _, y := range x.Nouveaux {
 				l := ligneCyber{Objet: d, Texte: y.Autorite + " · " + strings.Join(y.Noms, ", "), Depuis: time.Unix(y.Vu, 0), Cle: coupeCle("certif|" + d + "|" + y.ID),
-					Lien: cheminDomaines + "#certificats", Voir: "Voir les certificats"}
+					Lien: lienDomaine(d) + "#certificats", Voir: "Voir les certificats"}
 				if y.Fin < t.Unix() {
 					continue
 				}
@@ -75,7 +81,7 @@ func (c *Console) domainesCyber(ctx context.Context, t time.Time) []groupeCyber 
 			}
 		}
 	}
-	return []groupeCyber{ns, grave, noms}
+	return []groupeCyber{ns, registre, adresses, grave, perdus, noms, sansVerrou}
 }
 
 // dernierNS : dernier changement de serveurs DNS, s'il n'a pas été remis
@@ -292,7 +298,7 @@ type clesAilleurs struct {
 
 var motifsAilleurs = map[string]string{
 	"commande": "un programme donne les clés (AuthorizedKeysCommand)", "certificats": "certificats SSH acceptés (TrustedUserCAKeys)",
-	"match": "réglage à part pour certains comptes (Match)", "reseau": "dossiers personnels sur le réseau", "motif": "plus de cinq fichiers de clés",
+	"match": "réglage à part pour certains comptes (Match)", "reseau": "dossiers personnels sur le réseau", "motif": "plus de cinq fichiers de clés", "trop": "trop de comptes ou de clés pour tout lire",
 }
 
 func (c *Console) clesAilleurs(ctx context.Context, t time.Time) (out []clesAilleurs) {

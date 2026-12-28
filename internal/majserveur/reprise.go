@@ -50,6 +50,7 @@ type enCours struct {
 	ImageAvant   string `json:"image_avant"`   // MIRADOR_IMAGE d'avant (vide : absente)
 	VersionAvant string `json:"version_avant"` // MIRADOR_VERSION d'avant (vide : absente)
 	Reprises     int    `json:"reprises"`
+	SansBase     bool   `json:"sans_base,omitempty"` // retour arrière : base d'avant pas remise
 }
 
 // suivre note la mise à jour en cours sur le disque.

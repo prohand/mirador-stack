@@ -175,6 +175,7 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 
 	ctxCollecte, arreterCollecte := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer arreterCollecte()
+	envoi.PartagerConnexion() // une seule connexion vers le serveur
 	client := distant.NouveauClient()
 
 	// Premier démarrage avec un jeton d'enrôlement : on attend l'approbation

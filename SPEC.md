@@ -24941,3 +24941,137 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Stalwart** : rien, il ne donne pas ces droits.
 - **Coût** : aucune lecture de plus (déjà dans la réponse de `mailbox/all`). **Menaces** : aucune donnée secrète, rien d'écrit en base.
 - **Tests** : `TestAccesBoite`, `TestPageMail`. **À mettre à jour** : le serveur seulement.
+
+## 467. Affichage parfait au téléphone, à la tablette et au grand écran (demande du 27/12) **[À valider]**
+
+- **Demande** : « Je veux que tout soit parfait au niveau affichage sur mobile et sur grand écran ».
+- **Méthode** : un navigateur ouvre 435 pages de la démonstration à 360, 390, 768, 1024, 1400, 1920, 2560 et 3840 px, plus un téléphone couché
+  (844 × 390). Il mesure ce qui déborde, ce qui est coupé, les mots cassés et les champs trop petits. Pages touchées : aussi dans les huit
+  apparences (jour ou nuit), en anglais, imprimées, au clavier et en contraste élevé.
+- **Partout** : compte, aides et thème forment un seul bloc en bas du menu. Avant, « Avec aides » était rogné et « Jour / Nuit / Auto » sortait de
+  l'écran en 1366 × 768. Au clavier, le lien choisi s'arrête au-dessus du bloc. Menu en haut (réglage) : les entrées passent à la ligne au
+  lieu de sortir de l'écran.
+- **Téléphone** : plus de débordement (Disponibilité sur 90 jours, Alertes sur 7 jours) ; noms de machines entiers dans Sondes ; « Ctrl + molette »
+  caché sur écran tactile ; champ de filtre à 16 px (l'iPhone ne zoome plus) ; adresses coupées après « / », « . » ou « @ ».
+- **Tablette** : tableau « Ce que relève ce collecteur » : il défile (des colonnes étaient impossibles à atteindre) ; mots entiers dans Conteneurs,
+  Bande passante, Messagerie, Sondes et Sauvegardes ; bouton court « Vérifier » ; colonne « Démarré » des conteneurs cachée (elle reste
+  dans la fiche).
+- **Grand écran** : colonnes alignées d'un tableau à l'autre (IPAM, Conteneurs par projet) ; liste de la Messagerie plus large dès 1600 px ;
+  boutons de titre au bord droit.
+- **Ardoise** : les choix trop longs glissent (ils étaient coupés, sans moyen d'y aller). **Terminal** : plus de bouton coupé au milieu d'un mot.
+- **Impression d'une page de nuit** : pastilles, jauges et étiquettes aussi en couleurs de jour.
+- **Reste tel quel** : le tableau à 9 colonnes « Serveurs Linux » défile dans son cadre à 1400 px ; un chemin ou un jeton très long peut encore
+  passer à la ligne au milieu.
+- **Coût** : style + 2,7 ko compressés, gardés par le navigateur ; aucune requête, aucun script de plus ; RAM et CPU du serveur inchangés.
+  **Menaces** : aucune ; `coupeURL` échappe chaque caractère et n'ajoute que `<wbr>`.
+- **Tests** : `TestAffichage467`, `TestCoupeURL`, `TestPageMail`. **À mettre à jour** : le serveur seulement.
+
+## 468. Chasse aux bugs (demande du 27/12) **[À valider]**
+
+- **Demande** : « Passe aux bugs, je veux que ça soit parfait ».
+- **Méthode** : relecture du serveur, de l'agent, du collecteur et de l'interface ; 6 400 adresses de la démonstration ouvertes en français et en
+  anglais ; 435 pages et environ 2 500 clics dans un vrai navigateur ; détecteur de conflits de Go. 31 défauts trouvés et corrigés.
+- **Alertes** : après une coupure de courant acquittée, l'extinction du NAS n'ouvre plus une seconde alerte ; mirador redémarré pendant une
+  coupure annonce quand même le retour ; une messagerie qui ne répond plus ne ferme plus l'alerte « file d'attente » ou « boîte pleine ».
+- **Tunnels Pangolin** : leur état survit au redémarrage de mirador (gardé en base).
+- **Consommation** : un serveur éteint garde ses chiffres du mois ; un appareil lu toutes les 15 min n'est plus dit muet ; tout muet = « — »,
+  pas « 0 W » ; total partiel = « sans les appareils muets ».
+- **IPAM** : une lecture ratée est dite, et ne crée plus de faux « serveur DHCP inconnu » ; deux sites avec le même réseau ne mélangent plus leurs
+  plages ; un collecteur renommé garde ses serveurs DHCP connus. Leazone sans VLAN n'est plus pris pour un inconnu.
+- **Agent, heure** : chrony sans `rtcsync` ne passe plus pour « pas à l'heure ». Chrony dit lui-même s'il l'est (« leap status » de sa réponse).
+- **Agent, clés SSH** : les comptes du système ne prennent plus la place des vrais au-delà de 100 dossiers ; si une borne coupe, la page le dit
+  (« trop de comptes ou de clés pour tout lire »). Taille juste pour les certificats RSA.
+- **Agent, bases en fichier** : un programme à beaucoup de processus n'arrête plus la recherche ; base partagée par deux conteneurs : plus de
+  double ; conteneur recréé : son nom reste ; identifiant sans nom : plus de lien vers une fiche introuvable.
+- **Agent, bases sous Docker** : une mesure PostgreSQL à 8 étiquettes était jetée sans rien dire (l'alerte « transaction trop longue » avec elle).
+  L'étiquette `server` laisse la place ; si une mesure est quand même perdue, le journal le dit une fois.
+- **Agent, secrets dans les logs** : un nom (`default/tls-cert-2024`), une date ou un `file:…` ne sont plus signalés. UUID, base64 et jetons
+  le sont toujours.
+- **Courbes** : masquer une courbe pendant un filtre ne masque plus les autres ; une courbe masquée le reste après un filtre ; « −7 j » pendant un
+  zoom : le double-clic revient à la période entière ; état juste pour les lecteurs d'écran.
+- **Divers** : Ctrl+K ne propose plus de page interdite ou vide ; « autres » du Trafic web ne mène plus à une liste vide ; fiche d'un mail : un
+  lien sur liste noire n'accuse plus l'adresse de l'expéditeur ; `mirador_certificat_inconnu` ne peut plus être envoyé par une machine.
+- **Réglages › Fonctions** : enregistré d'un seul coup, ou pas du tout. Avant, si la base tombait en panne au milieu, le début était gardé.
+- **Messagerie muette et mirador redémarré en même temps** : les derniers chiffres (messages en attente, boîtes à 80 % ou plus) sont gardés en
+  base ; l'alerte ne se ferme plus. Pareil si seule la liste des boîtes ne répond pas.
+- **Mise à jour du serveur depuis l'interface** : abandonnée (copie de la base ratée, délai passé), elle relance le serveur dans tous les cas, avec
+  son propre délai. Avant, l'état disait « relancé » sans vérifier et mirador pouvait rester éteint. Retour arrière sans la base d'avant : dit
+  dans le message final, au lieu de « base remise ». Après un retour arrière, trois copies de la base au plus restent sur le disque.
+- **Import de la configuration** : le même fichier importé deux fois ne double plus les maintenances, inhibitions et dépendances (« déjà là »).
+  Un export dont une lecture rate est refusé, au lieu d'être incomplet sans le dire.
+- **Laissé** : l'assistant de démarrage enregistre encore étape par étape ; une panne au milieu est dite, et il suffit de recommencer.
+- **Coût** : aucune requête réseau de plus. Une ligne en base pour les tunnels et une par messagerie, écrites quand elles changent. **Menaces** : rien de plus n'est
+  ouvert ; le nom réservé ferme une porte ; les valeurs qui suivent « token= », « password= »… sont toujours masquées dans les logs, seule
+  l'alerte « secret dans les logs » change.
+- **Tests** : un par défaut (`revue_468_test.go`, `masque_468_test.go`, et dans les fichiers voisins). Courbes : vérifiées dans Chromium.
+  **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox ; la mise à jour du serveur avec un vrai Docker (Docker simulé).
+  **À mettre à jour** : le serveur, les agents, le collecteur, et `mirador-maj-serveur` sur le VPS.
+
+## 469. Moins d'appels à mirador, moins de CPU et de mémoire (demande du 27/12) **[À valider]**
+
+- **Demande** : « Regarde si tu peux optimiser la mémoire / le CPU et les appels à mirador sur serveur / agent / collecteur ».
+- **Méthode** : profils du serveur sous charge (50 agents et un navigateur, 3 min), puis compte des requêtes que chaque programme fait en une
+  heure. Les calculs avaient déjà été revus au § 451 ; ce qui restait à gagner, ce sont les requêtes.
+- **Agent, logs** : envoyés toutes les 10 s au lieu de 2, le journal et Docker dans la même requête. Toujours 2 s si une ligne du journal est une
+  erreur (ou pire), ou si une page de logs « en direct » est ouverte. C'est le serveur qui le dit, dans sa réponse à chaque envoi
+  (`X-Mirador-Logs-Attente`) ; avec un serveur plus ancien, l'agent garde 2 s.
+- **Agent et collecteur, connexion** : une seule connexion HTTPS vers le serveur au lieu de trois (métriques, logs, configuration), quatre avec
+  NetFlow. Moins de « ping » pour vérifier chaque connexion, et moins de négociations TLS après une coupure.
+- **Collecteur** : les relevés de 5 s partent ensemble. Avant, chaque sonde et chaque équipement faisait sa propre requête. Une sonde en échec, un
+  équipement injoignable ou « Vérifier maintenant » partent tout de suite.
+- **Collecteur, UniFi et Leazone** : la connexion est gardée d'un relevé à l'autre ; avant, elle était refaite dès que le rythme dépassait la
+  minute (Leazone : 5 min par défaut, donc à chaque fois).
+- **Requêtes par heure, au plus** (calcul, machine qui écrit des logs en continu) :
+
+  | | Avant | Après |
+  |---|---|---|
+  | Agent avec Docker | 3 860 | 620 |
+  | Collecteur, relevés de 50 sondes et 20 équipements à la minute | 4 200 | 720 |
+
+- **Mesures** (machine de test, client compris) : 10 s de logs d'une machine : 3,6 → 0,6 ms et 647 → 118 Ko alloués ; une minute de 50 sondes :
+  13 → 0,7 ms et 1 614 → 193 Ko. Une connexion ouverte : 67 Kio (les deux bouts), donc environ 3 Mio de moins sur le serveur pour 50 agents.
+  Regrouper un relevé : 0,15 µs. Disque : rien de plus. Serveur complet sous charge : 210 Mo au plus (216 avant), CPU pareil : ce test
+  n'envoie pas de petits lots.
+- **À savoir** : une ligne ordinaire arrive dans la page Logs en 10 s au plus au lieu de 2 ; les règles d'alerte sur les logs aussi, sauf erreurs.
+  « En direct » : les 10 premières secondes, le temps que les agents l'apprennent. Docker ne donne pas de niveau : ses erreurs suivent le rythme
+  ordinaire. Coupure de courant : l'agent relit le journal, rien ne se perd ; le collecteur peut perdre 10 s de syslog au lieu de 2.
+- **Regardé, laissé tel quel** : calcul des courbes (premier poste du serveur quand on navigue, voir § 451) ; modèles de pages (12 Mo en mémoire,
+  déjà partagés entre les pages) ; battement chaque minute (« agent muet » en dépend) ; demande de configuration gardée 45 s (au-delà, des
+  proxys coupent).
+- **Menaces** : l'attente reçue du serveur est bornée de 2 à 10 s dans l'agent : un serveur compromis ne peut pas retenir les logs. Un envoi
+  groupé reste sous 512 Kio non compressés, sauf relevé plus gros à lui seul (limite du serveur : 4 Mio). Aucun port, aucun droit de plus.
+- **Tests** : `TestGroupe`, `TestGroupeBorne`, `TestCadence`, `TestLotUrgent`, `TestLogsUneSeuleRequete`, `TestConnexionPartagee`, `TestLogsAttente`,
+  `TestRegarde` ; bancs `BenchmarkAppels`, `BenchmarkGroupe`. **Pas essayé** : derrière un vrai proxy d'entreprise, vrai UniFi, vrai Leazone.
+  **À mettre à jour** : le serveur d'abord, puis les agents et le collecteur (dans l'autre ordre tout marche, sans le gain sur les logs).
+
+## 470. Page Domaines : à faire, registre, sites, fiche, notes (demande du 28/12) **[À valider]**
+
+- **Demande** : « Est-ce que l'on peut ajouter des choses et améliorer la page domaine ? », sept points proposés, « Fais tout ».
+- **1. Registre** : bureau d'enregistrement, verrou de transfert, date de création. Alerte critique *DomaineRegistre* (« Domaine peut-être
+  transféré ») si le bureau change, si le verrou est retiré, si un transfert est en cours ou si le domaine est suspendu. Lu dans la même réponse
+  RDAP que la date d'expiration : aucune demande de plus. Les noms de personnes de la réponse ne sont ni lus ni gardés.
+- **2. Adresse des sites** (A et AAAA) : avertissement *DomaineAdresse* quand toutes les adresses d'un site changent, vers une qui n'est à aucune
+  de vos machines ni écrite dans « Vu d'Internet ». Un réseau déjà vu (/24 en IPv4, /48 en IPv6) n'est pas un changement : les CDN tournent. La
+  première lecture apprend sans rien dire ; une panne du DNS n'est jamais prise pour un changement.
+- **3. « À faire »** en haut de page, du plus grave au moins grave : ce que la page Cybersécurité dit des domaines, plus les dates. Cinq points
+  montrés, les autres et les conseils facultatifs repliés. SPF, DKIM, DMARC et CAA : la ligne à écrire (nom, type, valeur) avec « Copier », seulement
+  quand mirador la connaît. Un point accepté par « C'est voulu » n'y revient pas.
+- **4. Fiche par domaine** (`/domains/<domaine>`) : registre, notes, sites, faux mails, chiffrement, CAA, certificats, changements. Un sous-domaine
+  mène à la fiche de son domaine ; un nom inconnu : « introuvable ».
+- **5. Sites et sous-domaines** : adresse, alias, machine qui la porte, état de la sonde. Un alias vers un nom qui n'existe plus est signalé :
+  quelqu'un d'autre peut parfois reprendre ce nom. Noms pris dans les sondes et les certificats publics (si activés), 40 par domaine au plus.
+- **6. « Relire maintenant »** : DNS, registres et certificats. Dix minutes au moins entre deux lectures des registres et des certificats.
+- **7. Notes** : prix par an, renouvellement automatique ou à la main, qui s'en occupe, texte libre. Somme des prix sous la liste.
+- **Limites** : les extensions de pays (`.fr`…) ne montrent pas le verrou, donc rien n'est reproché ; `.eu`, `.de`, `.io`, `.be` n'ont pas de
+  registre RDAP public connu (déjà le cas pour l'expiration). Un alias perdu n'est vu que si son nom est dans une sonde ou un certificat.
+- **Menaces** : aucun port, aucun nouveau service extérieur. Les réponses du DNS et des registres sont bornées et affichées comme du texte. Les
+  noms internes ne sortent pas plus qu'avant : seuls les noms placés sous un domaine suivi sont demandés, au résolveur du serveur. Notes : écrites par un
+  administrateur, dans le journal d'audit sans leur contenu, lisibles par les comptes en lecture (la page le dit : pas de mot de passe). Comptes
+  limités à un site : page fermée, comme avant. La ligne proposée est à vérifier avant de l'écrire : mirador ne touche jamais au DNS.
+- **Coût** : trois questions DNS par nom et par jour. Cas ordinaire (5 domaines, 40 noms) : 6 Ko en base, relus en 0,07 ms chaque minute.
+  Pire cas permis (50 domaines, 2 000 noms) : 6 000 questions par jour, 254 Ko en base, 4,8 ms par minute (0,008 % d'un cœur) et 1,2 Mo de mémoire
+  le temps de la lecture ; page 11 ms. Disque : une écriture par relecture. Agents et collecteur : rien.
+- **Tests** : `TestRegistre`, `TestRegistreChange`, `TestRegistreEnBase`, `TestNotes`, `TestRepartir`, `TestAdressesSites`, `TestBorner`,
+  `TestHotesPanne`, `TestAlias`, `TestProposer`, `TestFicheDomaine`, `TestMesureDomaines`, `TestPageCAA`. Interface mesurée dans les huit
+  apparences, jour et nuit, à 390 et 1400 px (contraste, débordement), à 768 et 1024 px en Classique ; clavier et impression. **Pas essayé** : vos domaines, un vrai transfert, un vrai
+  détournement. **À mettre à jour** : le serveur seulement.

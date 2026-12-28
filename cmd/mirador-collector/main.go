@@ -154,6 +154,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 
 	ctx, arreter := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer arreter()
+	envoi.PartagerConnexion() // une seule connexion vers le serveur
 	client := distant.NouveauClient()
 	if distant.AEnroler(cfg) {
 		if *verifier {
@@ -204,13 +205,14 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	nf.PartagerRefus(a.RefusToken()) // même suivi du token refusé (A6)
 	// « Vérifier maintenant » (SPEC § 108) : essais demandés dans l'interface.
 	decl := &collecteur.Declencheurs{Journal: journal}
+	groupe := collecteur.NouveauGroupe(a.File(), journal)
 	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée, token renouvelé)
 	if cfg.Serveur != "" {
 		// Direct : processus lus chez le compagnon sans réseau (il voit toute
 		// la machine ; le collecteur ne voit que lui-même).
 		releveur := direct.Nouveau()
 		releveur.SourceProcessus = compagnon.NouveauLecteur().ProcessusDirect
-		lien := &distant.Lien{Direct: releveur, Sonder: decl.Declencher, Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal, CSRSyslog: csr,
+		lien := &distant.Lien{Direct: releveur, Sonder: func(noms []string) { groupe.Presser(); decl.Declencher(noms) }, Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal, CSRSyslog: csr,
 			Refus:        a.RefusToken(), // token refusé : battement espacé (revue du 29/11, A6)
 			Coupures:     a.Coupures(),   // coupures d'envoi signalées (SPEC § 195)
 			Empreinte:    config.EmpreinteMachine(""),
@@ -242,7 +244,8 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// SNMP v3 et sondes de certificats (partie 5) : lots par équipement.
 	relevesFinis := make(chan struct{})
 	go func() {
-		collecteur.TournerReleves(ctx, cfg, collecteur.Expedition(a.File(), journal), journal, decl)
+		collecteur.TournerReleves(ctx, cfg, groupe.Envoyer, journal, decl)
+		groupe.Vider() // dernier envoi avant l'arrêt
 		close(relevesFinis)
 	}()
 	a.Tourner(ctx)

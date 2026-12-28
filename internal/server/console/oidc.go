@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -666,33 +667,39 @@ func (c *Console) postOIDC(q *req) {
 		n.Secret, err = secrets.Chiffrer(c.opt.Cle, usageSecretOIDC, f("secret"))
 	}
 	if err == nil {
-		err = c.ecrireOIDC(ctx, q, avant, n)
+		var x reglageChange
+		if x, err = c.changerOIDC(ctx, q, avant, n); err == nil {
+			err = c.appliquer(ctx, x)
+		}
 	}
 	c.retour(q, "/settings/sso", err, "connexion unique enregistrée")
 }
 
 // ecrireOIDC : réglages déjà vérifiés, code 2FA aussi.
-func (c *Console) ecrireOIDC(ctx context.Context, q *req, avant, n ReglagesOIDC) (err error) {
+func (c *Console) changerOIDC(ctx context.Context, q *req, avant, n ReglagesOIDC) (reglageChange, error) {
 	if n.Actif && n.Secret == "" {
-		return errors.New("secret du client à saisir")
+		return reglageChange{}, errors.New("secret du client à saisir")
 	}
 	// Activée : le fournisseur doit répondre (adresse fausse vue tout de suite).
 	if n.Actif {
-		_, err = oidc.Decouvrir(ctx, clientOIDC, n.Emetteur)
+		if _, err := oidc.Decouvrir(ctx, clientOIDC, n.Emetteur); err != nil {
+			return reglageChange{}, err
+		}
 	}
-	if err == nil {
-		// Secret du client déjà chiffré (secrets.Chiffrer) ; ancienne valeur
-		// masquée dans l'audit (MasquerJSON).
-		b, _ := json.Marshal(n)      // #nosec G117 -- secret chiffré
-		va, _ := json.Marshal(avant) // #nosec G117 -- secret chiffré, masqué ci-dessous
-		err = ecrireReglageAudit(ctx, c.db, cleReglageOIDC, string(b), q.qui(), "reglage_oidc", secrets.MasquerJSON(string(va)), q.t)
-	}
-	if err == nil {
-		c.oidc.mu.Lock()
-		c.oidc.f, c.oidc.rate = nil, nil // redécouverte au prochain usage
-		c.oidc.mu.Unlock()
-	}
-	return err
+	// Secret du client déjà chiffré (secrets.Chiffrer) ; ancienne valeur
+	// masquée dans l'audit (MasquerJSON).
+	b, _ := json.Marshal(n)      // #nosec G117 -- secret chiffré
+	va, _ := json.Marshal(avant) // #nosec G117 -- secret chiffré, masqué ci-dessous
+	return reglageChange{
+		ecrire: func(tx *sql.Tx) error {
+			return ecrireReglageAuditTx(ctx, tx, cleReglageOIDC, string(b), q.qui(), "reglage_oidc", secrets.MasquerJSON(string(va)), q.t)
+		},
+		suite: func() error {
+			c.oidc.mu.Lock()
+			c.oidc.f, c.oidc.rate = nil, nil // redécouverte au prochain usage
+			c.oidc.mu.Unlock()
+			return nil
+		}}, nil
 }
 
 // garderSecret : secret non ressaisi. Gardé seulement pour le même

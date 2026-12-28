@@ -3,6 +3,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math"
@@ -44,7 +45,8 @@ var motifsDHCP = map[string]string{
 	"autre": "demande pas envoyée",
 }
 
-// dhcpDe : nil si aucun collecteur ne cherche (option --dhcp pas posée).
+// dhcpDe : nil si aucun collecteur ne cherche (option --dhcp pas posée), ou
+// si la lecture a raté (notée dans le suivi : la page le dit, SPEC § 468).
 func (c *Console) dhcpDe(ctx context.Context, q *req) *vueDHCP {
 	if c.lecteur == nil {
 		return nil
@@ -83,7 +85,11 @@ func (c *Console) dhcpDe(ctx context.Context, q *req) *vueDHCP {
 	if len(recherches) == 0 {
 		return nil
 	}
-	connus, _ := ipam.LireDHCPConnus(ctx, c.db)
+	connus, err := ipam.LireDHCPConnus(ctx, c.db)
+	if err != nil { // sinon un serveur confirmé passerait pour inconnu
+		c.lectureRatee(ctx, "serveurs DHCP confirmés", err)
+		return nil
+	}
 	for i := range v.Serveurs {
 		s := &v.Serveurs[i]
 		switch {
@@ -122,32 +128,35 @@ type placeDHCP struct {
 // seuilDHCP : même seuil que la règle DhcpPlagePresquePleine.
 const seuilDHCP = 90
 
-// placesDHCP : réseau → place dans sa plage DHCP (Leazone).
+// placesDHCP : réseau → place dans sa plage DHCP (Leazone). Deux sites peuvent
+// avoir le même réseau : chaque plage est calculée à part, la plus remplie est
+// montrée (SPEC § 468).
 func (c *Console) placesDHCP(ctx context.Context, t time.Time) map[string]placeDHCP {
 	out := map[string]placeDHCP{}
 	if c.lecteur == nil {
 		return out
 	}
-	ech, err := c.instant(ctx, `max by (__name__, reseau) (last_over_time({__name__=~"mirador_dhcp_etendue_(adresses|prises)"}[35m]))`, t)
+	ech, err := c.instant(ctx, `max by (__name__, instance, reseau, nom) (last_over_time({__name__=~"mirador_dhcp_etendue_(adresses|prises)"}[35m]))`, t)
 	if err != nil {
 		return out
 	}
+	type cle struct{ instance, reseau, nom string }
+	plages := map[cle]placeDHCP{}
 	for _, e := range ech {
 		if math.IsNaN(e.Valeur) || e.Valeur < 0 || e.Valeur > 1<<32 {
 			continue
 		}
-		r := e.Etiquettes.Get("reseau")
-		p := out[r]
+		k := cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("reseau"), e.Etiquettes.Get("nom")}
+		p := plages[k]
 		if e.Etiquettes.Get("__name__") == "mirador_dhcp_etendue_adresses" {
 			p.Total = int(e.Valeur)
 		} else {
 			p.Prises = int(e.Valeur)
 		}
-		out[r] = p
+		plages[k] = p
 	}
-	for r, p := range out {
+	for k, p := range plages {
 		if p.Total <= 0 {
-			delete(out, r)
 			continue
 		}
 		p.Pct = min(100*p.Prises/p.Total, 100)
@@ -157,7 +166,11 @@ func (c *Console) placesDHCP(ctx context.Context, t time.Time) map[string]placeD
 		case 100*p.Prises > seuilDHCP*p.Total:
 			p.Classe = "attention"
 		}
-		out[r] = p
+		// La plus remplie ; à égalité la plus grande (ordre de la table sans effet).
+		vu, deja := out[k.reseau]
+		if !deja || cmp.Or(cmp.Compare(int64(p.Prises)*int64(vu.Total), int64(vu.Prises)*int64(p.Total)), cmp.Compare(p.Total, vu.Total)) > 0 {
+			out[k.reseau] = p
+		}
 	}
 	return out
 }

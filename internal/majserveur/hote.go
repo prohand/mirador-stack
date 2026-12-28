@@ -352,7 +352,7 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 	h.noter("image téléchargée")
 	// 5. Arrêt, copie de la base, nouvelle image, relance.
 	if _, err := h.Docker.Lancer(ctx, "compose", "stop", h.R.Service); err != nil {
-		return h.finir(EtatRefuse, "arrêt du serveur impossible : "+err.Error())
+		return h.rendre(ctx, "arrêt du serveur impossible", err) // peut-être arrêté quand même
 	}
 	h.noter("serveur arrêté")
 	// Présence effacée une fois le serveur arrêté (revue du 28/11) : un
@@ -360,29 +360,37 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 	// le futur ») et faire passer pour réussie une version qui ne démarre
 	// pas, sans retour arrière.
 	if err := h.effacerPresence(); err != nil {
-		_, _ = h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service)
-		return h.finir(EtatEchec, "présence du serveur non effacée, serveur relancé sans changement : "+err.Error())
+		return h.rendre(ctx, "présence du serveur non effacée", err)
 	}
 	copie, err := h.copierBase(ctx, avant, debut)
 	if err != nil {
-		// Rien n'a changé : on relance tel quel.
-		_, _ = h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service)
-		return h.finir(EtatEchec, "copie de la base impossible, serveur relancé sans changement : "+err.Error())
+		return h.rendre(ctx, "copie de la base impossible", err)
 	}
 	h.noter("base copiée : %s", copie)
 	// Notée AVANT le .env : coupée entre les deux, le .env dit encore
 	// l'ancienne version et rien n'est défait.
 	h.suivi.Phase, h.suivi.Ref, h.suivi.Copie = phaseNouvelle, ref, filepath.Base(copie)
 	if err := h.suivre(*h.suivi); err != nil {
-		_, _ = h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service)
-		return h.finir(EtatEchec, "suivi de la mise à jour non écrit, serveur relancé sans changement : "+err.Error())
+		return h.rendre(ctx, "suivi de la mise à jour non écrit", err)
 	}
 	envApres := avecValeur(avecValeur(envAvant, "MIRADOR_IMAGE", ref), "MIRADOR_VERSION", d.Version)
 	if err := ecrireEnv(cheminEnv, envApres); err != nil {
-		_, _ = h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service)
-		return h.finir(EtatEchec, "écriture du .env impossible, serveur relancé sans changement : "+err.Error())
+		return h.rendre(ctx, "écriture du .env impossible", err)
 	}
 	return h.demarrerNouvelle(ctx)
+}
+
+// rendre : rien n'a changé, le serveur est relancé tel quel. Avec son propre
+// délai : le délai global a pu expirer pendant l'arrêt ou la copie. Avant, le
+// serveur restait alors éteint, et l'état disait « relancé » (SPEC § 468).
+func (h *Hote) rendre(ctx context.Context, message string, cause error) error {
+	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Minute)
+	defer fin()
+	if _, err := h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service); err != nil {
+		h.noter("%s : %v", message, cause)
+		return h.finir(EtatEchec, message+", et le serveur n'a PAS pu être relancé, intervention à la main nécessaire : "+err.Error())
+	}
+	return h.finir(EtatEchec, message+", serveur relancé sans changement : "+cause.Error())
 }
 
 // demarrerNouvelle : étapes 6 à 8, le .env désignant déjà la nouvelle image :
@@ -425,8 +433,11 @@ func (h *Hote) revenir(ctx context.Context) error {
 	if err := h.effacerPresence(); err != nil {
 		h.noter("présence du serveur non effacée : %v", err)
 	}
-	if err := h.remettreBase(ctx, copie); err != nil {
+	err := h.remettreBase(ctx, copie)
+	h.suivi.SansBase = err != nil
+	if err != nil {
 		h.noter("base NON remise (%v) : la remettre à la main depuis %s", err, copie)
+		_ = h.suivre(*h.suivi) // dit aussi après une reprise
 	} else {
 		h.noter("base d'avant remise")
 	}
@@ -448,6 +459,11 @@ func (h *Hote) relancerAncienne(ctx context.Context) error {
 	if _, err := h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service); err != nil || !h.attendre(ctx, avant, time.Unix(h.suivi.Debut, 0)) {
 		return h.finir(EtatEchec, fmt.Sprintf("la version %s n'a pas démarré ; l'ancienne (%s) non plus : intervention à la main nécessaire", version, avant))
 	}
+	if h.suivi.SansBase {
+		return h.finir(EtatEchec, fmt.Sprintf("la version %s n'a pas démarré : retour à %s fait, mais base d'avant NON remise : la remettre à la main depuis %s",
+			version, avant, filepath.Join(h.R.DossierSauvegardes, h.suivi.Copie)))
+	}
+	h.ranger() // l'ancienne tourne : seules les trois dernières copies de la base restent
 	return h.finir(EtatEchec, fmt.Sprintf("la version %s n'a pas démarré : retour à %s fait (base remise)", version, avant))
 }
 

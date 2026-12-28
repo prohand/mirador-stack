@@ -10,6 +10,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -103,6 +104,48 @@ func TestClesAilleurs(t *testing.T) {
 	}
 	if s := lireSecurite(r); len(s.ClesSSH) != 0 || len(s.Fichiers) != 1 || !slices.Equal(s.ClesAilleurs, []string{"reseau"}) {
 		t.Errorf("%+v", s)
+	}
+}
+
+// SPEC § 468 : les comptes du système, qui partagent un dossier, ne prennent
+// pas la place des vrais ; au-delà des bornes, c'est dit.
+func TestClesBeaucoupDeComptes(t *testing.T) {
+	voir := func(comptes int) *Securite {
+		r, passwd := t.TempDir(), ""
+		f := map[string]string{"/etc/ssh/sshd_config": ""}
+		for i := range 40 {
+			passwd += fmt.Sprintf("sys%d:x:%d:%d::/usr/sbin:/usr/sbin/nologin\n", i, i, i)
+		}
+		for i := range comptes {
+			passwd += fmt.Sprintf("u%d:x:%d:%d::/home/u%d:/bin/bash\n", i, 1000+i, 1000+i, i)
+			f[fmt.Sprintf("/home/u%d/.ssh/authorized_keys", i)] = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA x\n"
+		}
+		f["/etc/passwd"] = passwd
+		poser(t, r, f)
+		return lireSecurite(r)
+	}
+	if s := voir(80); len(s.ClesSSH) != 80 || len(s.ClesAilleurs) != 0 {
+		t.Errorf("%d clés, %v", len(s.ClesSSH), s.ClesAilleurs)
+	}
+	if s := voir(120); len(s.ClesSSH) != 99 || !slices.Equal(s.ClesAilleurs, []string{"trop"}) {
+		t.Errorf("%d clés, %v", len(s.ClesSSH), s.ClesAilleurs)
+	}
+}
+
+// SPEC § 468 : certificat SSH dans authorized_keys, taille de sa vraie clé.
+func TestTailleCertificatRSA(t *testing.T) {
+	k, _ := rsa.GenerateKey(rand.Reader, 2048)
+	p, err := ssh.NewPublicKey(&k.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	autorite, _ := ssh.NewSignerFromKey(k)
+	c := &ssh.Certificate{Key: p, CertType: ssh.UserCert, ValidPrincipals: []string{"alice"}, ValidBefore: ssh.CertTimeInfinity}
+	if err := c.SignCert(rand.Reader, autorite); err != nil {
+		t.Fatal(err)
+	}
+	if x, ok := lireCleAutorisee(string(ssh.MarshalAuthorizedKey(c))); !ok || x.Genre != "rsa" || x.Taille != 2048 {
+		t.Errorf("%+v %v", x, ok)
 	}
 }
 
