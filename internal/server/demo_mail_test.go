@@ -206,6 +206,12 @@ func mailDemo(t *testing.T, s *Serveur) {
 	if _, err := s.mail.Un("1").DB.Exec(`UPDATE transferts SET nouveau = 1, premier = ?, n = 2 WHERE compte = 'bob@example.org'`, now-20*3600); err != nil {
 		t.Fatal(err)
 	}
+	// Utilisateurs connus depuis plus d'une semaine, et l'un d'eux qui se trompe (SPEC § 484).
+	if _, err := s.mail.Un("1").DB.Exec(`DELETE FROM origines WHERE ip LIKE '203.0.113.%';
+		UPDATE origines SET premier = premier - 9 * 86400;
+		INSERT INTO echecs(t, compte, ip, service) VALUES (?1, 'alice@example.org', '198.51.100.22', 'imap'), (?1 + 5, 'alice@example.org', '198.51.100.22', 'imap')`, now-7200); err != nil {
+		t.Fatal(err)
+	}
 	// Ce que mirador aurait relevé (SPEC § 482).
 	passe := []stockage.Serie{}
 	serie := func(nom, cle, valeur string, f func(h int) float64) {
@@ -229,6 +235,9 @@ func mailDemo(t *testing.T, s *Serveur) {
 	}
 	corps := evenementsDemo(t, ici)
 	if err := s.mail.Un("2").Recevoir(t.Context(), ici, "demo-s", messagerie.Signer("demo-s", corps), corps); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.mail.Un("2").DB.Exec(`DELETE FROM origines WHERE ip LIKE '203.0.113.%'`); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.domaines', '["example.com"]', ?1, 'demo'), ('dns_public.resultats', ?2, ?1, 'mirador')`, now,

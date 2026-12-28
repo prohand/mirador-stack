@@ -30,6 +30,7 @@ var faitsMail = map[string]string{
 	messagerie.FTout:       "toute la file est relancée",
 	messagerie.Bloquer:     "%d adresse(s) bloquée(s)",
 	messagerie.Debloquer:   "%d adresse(s) débloquée(s) dans quelques secondes",
+	bloquerMirador:         "%d adresse(s) bloquée(s) dans mirador : vos pare-feu et vos VPS suivront à leur prochaine lecture de la liste",
 	messagerie.BoiteCouper: "envoi coupé pour %d boîte(s), avec le mot de passe principal ; retirer aussi leurs mots de passe d'application dans mailcow",
 	messagerie.BoiteRendre: "envoi rendu à %d boîte(s)",
 }
@@ -43,7 +44,7 @@ func (c *Console) agirMail(q *req, f champs) {
 	if x := f.texte("adresse_ip"); x != "" && action == messagerie.Bloquer {
 		cibles = []string{x}
 	}
-	vers := map[byte]string{'q': "quarantaine", 'f': "file", 'b': "protection", 'd': "protection"}[(action + " ")[0]]
+	vers := map[byte]string{'q': "quarantaine", 'f': "file", 'b': "protection", 'd': "protection", 'm': "protection"}[(action + " ")[0]]
 	if strings.HasPrefix(action, "boite-") {
 		vers = "boites"
 	}
@@ -51,6 +52,12 @@ func (c *Console) agirMail(q *req, f champs) {
 		vers = quarantaineDe(q.r.PostForm, nil).lien(d)
 	} else {
 		vers = d.LienVue(vers)
+	}
+	if action == messagerie.Bloquer && f.texte("retour") == "graphiques" { // parti de là, on y revient
+		v := d.valeurs()
+		v.Set("vue", "graphiques")
+		v.Set("periode", d.periodeGraph(f.texte("periode")).Cle)
+		vers = avecValeurs(cheminMail, v)
 	}
 	texte, connue := faitsMail[action]
 	err := func() error {
@@ -63,7 +70,13 @@ func (c *Console) agirMail(q *req, f champs) {
 		if err := c.verifierCode(q); err != nil {
 			return err
 		}
+		if action == bloquerMirador { // noté dans l'audit par la liste
+			return c.bloquerPartout(q, &d, cibles)
+		}
 		if action == messagerie.Bloquer {
+			if len(cibles) > 1 { // cochées pour l'autre bouton
+				cibles = slices.DeleteFunc(cibles, d.Bloquee)
+			}
 			if err := c.pasVousMail(q, cibles); err != nil {
 				return err
 			}
@@ -101,20 +114,24 @@ func ciblesAudit(l []string) string {
 	return b.String()
 }
 
-// pasVousMail : ne pas s'enfermer dehors, ni bloquer ses propres machines.
+// aVousMail : vos adresses publiques et la vôtre en ce moment, avec un nom.
+func (c *Console) aVousMail(q *req) map[string]string {
+	m := c.adressesAVous(q.r.Context())
+	m[q.ip.Unmap().String()] = q.T("votre adresse en ce moment")
+	return m
+}
+
+// pasVousMail : ne pas s'enfermer dehors, ni bloquer ses propres adresses.
 func (c *Console) pasVousMail(q *req, cibles []string) error {
-	vous := c.machinesParAdresse(q.r.Context())
+	vous := c.aVousMail(q)
 	for _, x := range cibles {
 		p, err := messagerie.ReseauABloquer(x)
 		if err != nil {
 			return err
 		}
-		if p.Contains(q.ip.Unmap()) {
-			return errors.New("c'est votre adresse : pas bloquée")
-		}
-		for a, noms := range vous {
+		for a, nom := range vous {
 			if b, err := netip.ParseAddr(a); err == nil && p.Contains(b) {
-				return fmt.Errorf("adresse d'une de vos machines : pas bloquée (%s)", nomsCourts(noms))
+				return fmt.Errorf("adresse à vous : rien n'est bloqué (%s)", nom)
 			}
 		}
 	}
@@ -123,7 +140,7 @@ func (c *Console) pasVousMail(q *req, cibles []string) error {
 
 // PeutBloquer : pas proposé pour ce qui l'est déjà.
 func (d donneesMail) PeutBloquer(ip string) bool {
-	if !d.Actions || d.Bloquee(ip) {
+	if !d.Actions || d.Bloquee(ip) || d.AVous[ip] != "" {
 		return false
 	}
 	_, err := messagerie.ReseauABloquer(ip)

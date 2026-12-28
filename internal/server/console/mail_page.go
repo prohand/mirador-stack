@@ -222,6 +222,9 @@ type donneesMail struct {
 	Envoi []adresseVue
 	Auto  []reglageAuto
 	H     graphiquesMail // SPEC § 482
+	// AVous : adresses que mirador ne propose pas de bloquer, avec leur nom (§ 483).
+	AVous map[string]string
+	L     listeMail // SPEC § 484
 }
 
 type changementDNS struct {

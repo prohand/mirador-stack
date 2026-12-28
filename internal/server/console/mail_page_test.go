@@ -44,13 +44,14 @@ func TestPageMail(t *testing.T) {
 			ligne(-100, "BBBB22: client=box[203.0.113.4], sasl_method=PLAIN, sasl_username=alice@example.org"),
 		}, ",") + "]",
 		"logs/rspamd-history": fmt.Sprintf(`[{"unix_time":%d,"score":18.5,"required_score":15,"action":"reject","ip":"203.0.113.25","user":"unknown","sender_smtp":"pub@example.com","rcpt_smtp":["alice@example.org"],"subject":"<script>gagné</script>","message-id":"m1@example.com","size":100,"sender_mime":"Banque@banque.example","symbols":{"BAYES_SPAM":{"score":5.1,"options":["100.00%%"]},"MAILCOW_INTERNAL_ALIAS":{"score":9999},"REGLE_RARE":{"score":0.2,"description":"Rare <i>rule</i>"},"R_SPF_FAIL":{"score":0,"options":["-all"]},"R_DKIM_NA":{"score":0},"RBL_SPAMHAUS_CSS":{"score":2},"DBL_SPAM":{"score":3}}}]`, T-200),
-		"mailq/all":           fmt.Sprintf(`[{"queue_name":"deferred","queue_id":"BBBB22","arrival_time":%d,"message_size":1848,"sender":"alice@example.org","recipients":["x@example.net (délai dépassé)"]}]`, T-100),
-		"quarantine/all":      fmt.Sprintf(`[{"qid":"Q1","subject":"Colis","virus_flag":1,"score":15.4,"rcpt":"alice@example.org","sender":"s@example.com","action":"reject","created":%d}]`, T-300),
-		"status/containers":   `{"dovecot-mailcow":{"container":"dovecot-mailcow","state":"running","image":"dovecot:2"},"unbound-mailcow":{"container":"unbound-mailcow","state":"exited"}}`,
-		"status/vmail":        `{"used":"65G","total":"105G","used_percent":"66%"}`,
-		"mailbox/all":         `[{"username":"alice@example.org","active":1,"quota":1000,"quota_used":960,"messages":12,"attributes":{"imap_access":"1","smtp_access":"0","tls_enforce_out":"1"}}]`,
-		"domain/all":          `[{"domain_name":"example.org","active":1}]`,
-		"dkim/example.org":    `{"pubkey":"MIIB","dkim_selector":"dkim"}`,
+		"logs/dovecot":        "[]", "logs/sogo": "[]", "logs/netfilter": "[]",
+		"mailq/all":         fmt.Sprintf(`[{"queue_name":"deferred","queue_id":"BBBB22","arrival_time":%d,"message_size":1848,"sender":"alice@example.org","recipients":["x@example.net (délai dépassé)"]}]`, T-100),
+		"quarantine/all":    fmt.Sprintf(`[{"qid":"Q1","subject":"Colis","virus_flag":1,"score":15.4,"rcpt":"alice@example.org","sender":"s@example.com","action":"reject","created":%d}]`, T-300),
+		"status/containers": `{"dovecot-mailcow":{"container":"dovecot-mailcow","state":"running","image":"dovecot:2"},"unbound-mailcow":{"container":"unbound-mailcow","state":"exited"}}`,
+		"status/vmail":      `{"used":"65G","total":"105G","used_percent":"66%"}`,
+		"mailbox/all":       `[{"username":"alice@example.org","active":1,"quota":1000,"quota_used":960,"messages":12,"attributes":{"imap_access":"1","smtp_access":"0","tls_enforce_out":"1"}}]`,
+		"domain/all":        `[{"domain_name":"example.org","active":1}]`,
+		"dkim/example.org":  `{"pubkey":"MIIB","dkim_selector":"dkim"}`,
 	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.Header.Get("X-API-Key") == cleW {
@@ -189,6 +190,69 @@ func TestPageMail(t *testing.T) {
 	pageContient(t, agir("f-effacer", "ZZZZ"), nil, []string{"effacé de la file"})
 	pageContient(t, agir("bloquer", "203.0.113.66"), []string{"1 adresse bloquée"}, nil)
 	pageContient(t, agir("bloquer", "127.0.0.1"), nil, []string{"adresse bloquée"})
+	// Plusieurs d'un coup (SPEC § 483) : une seule demande au serveur, et rien
+	// du tout si l'une d'elles est la vôtre.
+	avant := len(ecrits)
+	pageContient(t, poster(url.Values{"action": {"agir"}, "faire": {"bloquer"}, "cible": {"203.0.113.71", "203.0.113.72"}}), []string{"2 adresses bloquées"}, nil)
+	pageContient(t, poster(url.Values{"action": {"agir"}, "faire": {"bloquer"}, "cible": {"203.0.113.73", "127.0.0.1"}}), nil, []string{"adresses bloquées"})
+	pageContient(t, poster(url.Values{"action": {"agir"}, "faire": {"bloquer"}}), []string{"ien de choisi"}, nil)
+	if x := strings.Join(ecrits[avant:], "|"); x != `edit/fail2ban {"attr":{"action":"blacklist"},"items":["203.0.113.71/32","203.0.113.72/32"]}` {
+		t.Error(x)
+	}
+	ecrits = ecrits[:avant]
+	// Depuis l'onglet Graphiques : on y revient, sur la même période.
+	l, _ := messagerie.LireReglages(t.Context(), b.c.db)
+	for periode, voulu := range map[string]string{"24h": "24h", "<x>": "7j"} {
+		_, _, h := b.post(c, cheminMail, url.Values{"csrf": {b.csrf(c, cheminMailReglages)}, "serveur": {l[0].ID}, "action": {"agir"}, "faire": {"bloquer"}, "cible": {"203.0.113.74"}, "retour": {"graphiques"}, "periode": {periode}})
+		if x := h.Get("Location"); x != "/mail?periode="+voulu+"&vue=graphiques" {
+			t.Error("retour :", x)
+		}
+	}
+	ecrits = ecrits[:avant]
+	// Sous le graphique : les plus insistantes ; la vôtre n'a ni bouton ni case.
+	for ip, n := range map[string]int{"203.0.113.80": 3, "127.0.0.1": 2, "192.0.2.80": 1} {
+		for range n {
+			if _, err := s.Un("1").DB.Exec(`INSERT INTO echecs(t, compte, ip, service) VALUES (?, 'alice@example.org', ?, 'imap')`, T-60, ip); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	pageContient(t, page("/mail?vue=graphiques&periode=24h"), []string{"Adresses les plus insistantes", "Blocage fait par mailcow, pour ce serveur de messagerie seulement", "Bloquer 203.0.113.80 dans mailcow ?", `form="ml-une" name="cible" value="203.0.113.80"`, `name="periode" value="24h"`, `title="votre adresse en ce moment">à vous`}, []string{`name="cible" value="127.0.0.1"`})
+	pageContient(t, page("/mail?vue=protection"), []string{`<input type="checkbox" name="cible" value="203.0.113.80"`, `form="ml-une" name="cible" value="203.0.113.80"`, "Bloquer dans mailcow", "allumer la liste de blocage"}, []string{`name="cible" value="127.0.0.1"`})
+	// Dans mirador (SPEC § 484) : liste allumée, une semaine de recul, et jamais
+	// un utilisateur connu.
+	partout := func(ips ...string) string {
+		t.Helper()
+		return poster(url.Values{"action": {"agir"}, "faire": {"mirador"}, "cible": ips})
+	}
+	origine := func(ip string, il int64) {
+		t.Helper()
+		if _, err := s.Un("1").DB.Exec(`INSERT INTO origines(compte, ip, service, premier, dernier, n) VALUES ('alice@example.org', ?, 'imap', ?, ?, 1)`, ip, T-il, T); err != nil {
+			t.Fatal(err)
+		}
+	}
+	origine("198.51.100.4", 86400)
+	pageContient(t, partout("192.0.2.80"), []string{"as encore une semaine"}, nil)
+	origine("198.51.100.5", 9*86400)
+	pageContient(t, partout("192.0.2.80"), []string{"iste de blocage désactivée"}, nil)
+	rb := blocageDefaut()
+	rb.Actif, rb.Jeton = true, strings.Repeat("a", 64)
+	if err := b.c.ecrireBlocage(t.Context(), rb, "admin", "blocage_reglages", "127.0.0.1", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	pageContient(t, page("/mail?vue=protection"), []string{`name="faire" value="mirador"`, ">réseau d'un utilisateur<", `<input type="checkbox" name="cible" value="192.0.2.80"`}, []string{"allumer la liste de blocage"})
+	pageContient(t, partout("192.0.2.80", "198.51.100.77"), []string{"rien n&#39;est bloqué dans mirador"}, nil)
+	pageContient(t, partout("192.0.2.80", "127.0.0.1"), nil, []string{"bloquées dans mirador"})
+	pageContient(t, partout("192.0.2.80", "9.9.9.9"), []string{"protégée"}, nil)
+	pageContient(t, partout(), []string{"ien de choisi"}, nil)
+	if x := b.c.lireBlocage(t.Context()).Ajouts; len(x) != 0 {
+		t.Error("bloquées quand même :", x)
+	}
+	pageContient(t, partout("192.0.2.80"), []string{"1 adresse bloquée dans mirador"}, nil)
+	if x := b.c.lireBlocage(t.Context()).Ajouts; len(x) != 1 || x[0].IP != "192.0.2.80" || len(ecrits) != avant {
+		t.Error("ajout :", x, len(ecrits), avant)
+	}
+	pageContient(t, page("/mail?vue=protection"), []string{">bloquée dans mirador<"}, nil)
 	pageContient(t, agir("tout-casser", "1"), []string{"ction inconnue"}, nil)
 	// Page restée ouverte sur un serveur retiré depuis : rien ne part ailleurs.
 	pageContient(t, poster(url.Values{"action": {"agir"}, "serveur": {"9"}, "faire": {"f-effacer"}, "cible": {"BBBB22"}}), []string{"erveur introuvable"}, []string{"effacé de la file"})

@@ -26,6 +26,7 @@ const (
 	boitesTracees   = 4  // les plus pleines
 	domainesTraces  = 10 // correspondants
 	rythmeGraphMail = 300
+	insistantesMax  = 5
 )
 
 // periodeGraphMail : Barre : durée d'une barre ; Point : écart entre deux
@@ -57,7 +58,8 @@ type courbeMail struct {
 	*courbeTW
 	Titre, Aide string
 	Large       bool
-	Serie       bool // relevée chaque minute, pas comptée par barre
+	Serie       bool                  // relevée chaque minute, pas comptée par barre
+	Insistantes []messagerie.EchecCnx // sous « Mots de passe refusés » (§ 483)
 }
 
 type echangeMail struct {
@@ -155,6 +157,19 @@ func (c *Console) graphiquesMail(q *req, d *donneesMail) error {
 		x.JSON, x.Rythme = string(b), rythmeGraphMail
 		if x.Serie = j.Tranche == 0; x.Serie {
 			x.Rythme = max(x.Rythme, int(g.P.Point/time.Second))
+		}
+		if nom == "essais" {
+			if x.Insistantes, _, err = d.suivi.EchecsCnx(ctx, time.Unix(debut, 0), insistantesMax); err != nil {
+				return err
+			}
+			ips := make([]string, len(x.Insistantes))
+			for i, y := range x.Insistantes {
+				ips[i] = y.IP
+			}
+			d.P.Hebergeurs, d.AVous = c.nomsReseaux(ips), c.aVousMail(q)
+			if err := c.listeMail(q, d, ips); err != nil {
+				return err
+			}
 		}
 		x.Adresse = "/data/mail?" + lien("courbe", nom, "periode", g.P.Cle).Encode()
 		g.Courbes = append(g.Courbes, x)
