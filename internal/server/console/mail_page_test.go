@@ -44,7 +44,7 @@ func TestPageMail(t *testing.T) {
 			ligne(-100, "BBBB22: client=box[203.0.113.4], sasl_method=PLAIN, sasl_username=alice@example.org"),
 		}, ",") + "]",
 		"logs/rspamd-history": fmt.Sprintf(`[{"unix_time":%d,"score":18.5,"required_score":15,"action":"reject","ip":"203.0.113.25","user":"unknown","sender_smtp":"pub@example.com","rcpt_smtp":["alice@example.org"],"subject":"<script>gagné</script>","message-id":"m1@example.com","size":100,"sender_mime":"Banque@banque.example","symbols":{"BAYES_SPAM":{"score":5.1,"options":["100.00%%"]},"MAILCOW_INTERNAL_ALIAS":{"score":9999},"REGLE_RARE":{"score":0.2,"description":"Rare <i>rule</i>"},"R_SPF_FAIL":{"score":0,"options":["-all"]},"R_DKIM_NA":{"score":0},"RBL_SPAMHAUS_CSS":{"score":2},"DBL_SPAM":{"score":3}}}]`, T-200),
-		"logs/dovecot":        "[]", "logs/sogo": "[]", "logs/netfilter": "[]",
+		"alias/all":           "[]", "alias-domain/all": "[]", "logs/dovecot": "[]", "logs/sogo": "[]", "logs/netfilter": "[]",
 		"mailq/all":         fmt.Sprintf(`[{"queue_name":"deferred","queue_id":"BBBB22","arrival_time":%d,"message_size":1848,"sender":"alice@example.org","recipients":["x@example.net (délai dépassé)"]}]`, T-100),
 		"quarantine/all":    fmt.Sprintf(`[{"qid":"Q1","subject":"Colis","virus_flag":1,"score":15.4,"rcpt":"alice@example.org","sender":"s@example.com","action":"reject","created":%d}]`, T-300),
 		"status/containers": `{"dovecot-mailcow":{"container":"dovecot-mailcow","state":"running","image":"dovecot:2"},"unbound-mailcow":{"container":"unbound-mailcow","state":"exited"}}`,
@@ -253,6 +253,37 @@ func TestPageMail(t *testing.T) {
 		t.Error("ajout :", x, len(ecrits), avant)
 	}
 	pageContient(t, page("/mail?vue=protection"), []string{">bloquée dans mirador<"}, nil)
+	// Boîtes visées (SPEC § 485) : la vraie, et un nom inventé.
+	if _, err := s.Un("1").DB.Exec(`INSERT INTO echecs(t, compte, ip, service) VALUES (?, 'inventee@example.org', '192.0.2.90', 'imap')`, T-50); err != nil {
+		t.Fatal(err)
+	}
+	pageContient(t, page("/mail?vue=protection"), []string{"Boîtes les plus visées, 7 jours", `<a href="/mail?compte=alice%40example.org">alice@example.org</a></td>`, `org <span class="pastille">n'existe pas<`}, []string{`alice@example.org</a> <span`})
+	// La liste de blocage, elle, propose ces adresses et protège aussi vos
+	// utilisateurs (SPEC § 485).
+	for _, ip := range []string{"192.0.2.91", "198.51.100.9"} {
+		for range 25 {
+			if _, err := s.Un("1").DB.Exec(`INSERT INTO echecs(t, compte, ip, service) VALUES (?, 'alice@example.org', ?, 'imap')`, T-40, ip); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	b.c.blocage.oublier()
+	pageContient(t, page("/blocked-flows?vue=blocage"), []string{`name="ip" value="192.0.2.91"`, "Mots de passe refusés</th>", `name="min_mail"`}, []string{`name="ip" value="198.51.100.9"`, `name="utilisateur"`})
+	pageContient(t, page("/address?ip=198.51.100.9"), []string{"alice@example.org ouvre sa messagerie de là", `name="utilisateur" value="1" required`, "25 mots de passe de messagerie refusés"}, nil)
+	bloquer := func(action, champ, v, force string) int {
+		t.Helper()
+		b.post(c, "/blocked-flows/block", url.Values{"csrf": {b.csrf(c, cheminMailReglages)}, "action": {action}, champ: {v}, "duree": {"auto"}, "utilisateur": {force}})
+		r := b.c.lireBlocage(t.Context())
+		return len(r.Ajouts) + len(r.Plages)
+	}
+	for _, x := range []struct {
+		action, champ, v, force string
+		n                       int
+	}{{"confirmer", "ip", "198.51.100.9", "", 1}, {"ajouter", "ip", "198.51.100.9", "", 1}, {"confirmer", "plage", "198.51.100.0/24", "", 1}, {"confirmer", "ip", "198.51.100.9", "1", 2}, {"confirmer", "ip", "192.0.2.91", "", 3}} {
+		if n := bloquer(x.action, x.champ, x.v, x.force); n != x.n {
+			t.Errorf("%+v : %d", x, n)
+		}
+	}
 	pageContient(t, agir("tout-casser", "1"), []string{"ction inconnue"}, nil)
 	// Page restée ouverte sur un serveur retiré depuis : rien ne part ailleurs.
 	pageContient(t, poster(url.Values{"action": {"agir"}, "serveur": {"9"}, "faire": {"f-effacer"}, "cible": {"BBBB22"}}), []string{"erveur introuvable"}, []string{"effacé de la file"})

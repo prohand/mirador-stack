@@ -1944,3 +1944,21 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une lecture de la table des connexions à l'ouverture de Protection et de Graphiques. Pire cas (50 000 lignes, le maximum gardé) : 0,07 s.
   Démonstration : Protection 3,2 ms, Graphiques 4,1 à 6,0 ms.
 - **Tests** : `TestUtilisateurs`, `TestPageMail`. **Pas essayé** : de vraies connexions, un vrai pare-feu.
+
+## 485. Messagerie et liste de blocage : même protection partout, adresses proposées, pays, boîtes visées (accord du 28/12) **[À valider]**
+
+- **Réseau d'un utilisateur protégé partout** : page d'une adresse, Cybersécurité, Requêtes HTTP, « À confirmer », plages. Refusé, sauf si
+  l'administrateur coche « Bloquer même le réseau d'un utilisateur » (un voleur peut être chez le même opérateur). Le nom de la boîte n'est
+  montré qu'aux administrateurs.
+- **« Publier sans confirmation »** : une adresse du réseau d'un utilisateur n'est plus publiée toute seule, elle passe dans « À confirmer ».
+- **À confirmer** : adresses avec 20 mots de passe de messagerie refusés ou plus (réglage, 0 : non), avec leur colonne. Jamais publiées sans
+  confirmation. Celles du réseau d'un utilisateur, vues seulement là, ne sont pas proposées : c'est souvent un ancien mot de passe. SSH et
+  messagerie se partagent la moitié des 100 places, les pires d'abord.
+- **Pays** : drapeau dans les listes de Protection et de Graphiques. Base déjà sur le serveur, rien n'est demandé dehors.
+- **Boîtes les plus visées** : dix au plus, essais, nombre d'adresses IP, « n'existe pas » (mailcow seulement : les alias de Stalwart ne sont
+  pas lus).
+- **Menaces** : le nom de la boîte visée est choisi par l'inconnu, il est coupé et échappé. Une adresse IP de connexion ne s'invente pas (TCP).
+  Une base de messagerie illisible : la liste d'avant reste servie, rien n'est écrit.
+- **Coût** : deux lectures de plus toutes les 10 minutes, au calcul de la liste. Pire cas (50 000 essais, le maximum gardé) : 0,05 s chacune.
+  Démonstration : Protection 2,9 ms, Liste de blocage 1,4, page d'une adresse 5,9, Cybersécurité 18,7.
+- **Tests** : `TestInsistantsVisees`, `TestUtilisateurs`, `TestPageMail`. **Pas essayé** : un vrai pare-feu, un vrai mailcow.

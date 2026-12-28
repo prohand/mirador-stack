@@ -127,6 +127,9 @@ func mailDemo(t *testing.T, s *Serveur) {
 	for i := range int64(140) {
 		dov(now-3*86400+i*1700, "auth: lua(%s,203.0.113.%d): Password mismatch", boites[i%3], 200+i%9)
 	}
+	for i := range int64(26) { // un nom inventé, assez d'essais pour « À confirmer » (SPEC § 485)
+		dov(now-20*3600+i*60, "auth: lua(admin@example.org,45.155.205.9): Password mismatch")
+	}
 	for i := range int64(6) {
 		dov(now-5400+i*20, "auth: lua(bob@example.org,192.0.2.77,<s%d>): Password mismatch", i)
 	}
@@ -209,6 +212,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 	// Utilisateurs connus depuis plus d'une semaine, et l'un d'eux qui se trompe (SPEC § 484).
 	if _, err := s.mail.Un("1").DB.Exec(`DELETE FROM origines WHERE ip LIKE '203.0.113.%';
 		UPDATE origines SET premier = premier - 9 * 86400;
+		INSERT INTO origines(compte, ip, service, premier, dernier, n) VALUES ('bob@example.org', '185.220.4.30', 'imap', ?1, ?1, 1);
 		INSERT INTO echecs(t, compte, ip, service) VALUES (?1, 'alice@example.org', '198.51.100.22', 'imap'), (?1 + 5, 'alice@example.org', '198.51.100.22', 'imap')`, now-7200); err != nil {
 		t.Fatal(err)
 	}

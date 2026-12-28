@@ -63,6 +63,8 @@ type vueBlocage struct {
 	Groupes               []groupeBlocage // à confirmer, par hébergeur
 	Simple                bool            // liste simple demandée
 	SSH                   bool            // au moins une adresse vue en SSH : colonne montrée
+	Mail                  bool            // de même pour la messagerie (SPEC § 485)
+	Utilisateurs          bool            // au moins un réseau d'utilisateur : case à cocher
 	Recherche             *rechercheBlocage
 	Jours                 []barreJour
 	JoursTotal, JoursHaut int
@@ -137,6 +139,9 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	}
 	v.SSH = slices.ContainsFunc(v.Proposees, func(x adresseProposee) bool { return x.SSH > 0 }) ||
 		slices.ContainsFunc(v.Plages, func(x plageProposee) bool { return x.SSH > 0 })
+	v.Mail = slices.ContainsFunc(v.Proposees, func(x adresseProposee) bool { return x.Mail > 0 }) ||
+		slices.ContainsFunc(v.Plages, func(x plageProposee) bool { return x.Mail > 0 })
+	v.Utilisateurs = slices.ContainsFunc(v.Proposees, func(x adresseProposee) bool { return x.Boite != "" })
 	v.Simple = q.r.URL.Query().Get("liste") == "simple"
 	v.NbAttente, v.AttentePlus = len(v.Proposees)+len(v.Plages), len(v.Proposees) >= maxProposees
 	partsBlocage(v.Proposees, func(x *adresseProposee) (int, *int) { return x.N, &x.Part })

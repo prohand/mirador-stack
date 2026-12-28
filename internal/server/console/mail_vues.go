@@ -29,6 +29,7 @@ type protectionMail struct {
 	Suspects   []messagerie.Suspect
 	Echecs     []messagerie.EchecCnx
 	NbEchecs   int
+	Visees     []viseeMail // SPEC § 485
 	Blocages   []messagerie.Blocage
 	Freins     []messagerie.Frein
 	Hebergeurs map[string]string // par adresse
@@ -59,6 +60,30 @@ func (d donneesMail) Recent(x messagerie.Transfert) bool {
 	return x.Nouveau && x.Premier >= time.Now().Add(-recent).Unix()
 }
 
+// viseeMail : une boîte dont on essaie le mot de passe.
+type viseeMail struct {
+	messagerie.Visee
+	Boite   bool // elle existe
+	Inconnu bool // ni boîte ni alias : nom inventé
+}
+
+const viseesMax = 10
+
+func viseesMail(ctx context.Context, d *donneesMail, debut time.Time) ([]viseeMail, error) {
+	l, err := d.suivi.Visees(ctx, debut, viseesMax)
+	out := make([]viseeMail, len(l))
+	for i, x := range l {
+		out[i].Visee = x
+		out[i].Boite = slices.ContainsFunc(d.E.Boites, func(b messagerie.Boite) bool { return strings.EqualFold(b.Adresse, x.Compte) })
+		// Alias pas lus (Stalwart), liste illisible, nom sans domaine : rien d'affirmé.
+		out[i].Inconnu = !out[i].Boite && d.Mailcow && len(d.E.Boites) > 0 && !slices.Contains(d.E.Partiels, "boîtes") && !slices.Contains(d.E.Partiels, "alias") && strings.Contains(x.Compte, "@") &&
+			!slices.ContainsFunc(d.E.Alias, func(a messagerie.Alias) bool {
+				return strings.EqualFold(a.Adresse, x.Compte) || strings.HasPrefix(a.Adresse, "@") && strings.HasSuffix(x.Compte, strings.ToLower(a.Adresse))
+			})
+	}
+	return out, err
+}
+
 func (c *Console) protectionMail(q *req, d *donneesMail) (err error) {
 	ctx, s, p := q.r.Context(), d.suivi, &d.P
 	debut := q.t.Add(-recent)
@@ -72,6 +97,7 @@ func (c *Console) protectionMail(q *req, d *donneesMail) (err error) {
 		func() (err error) { p.Suspects, err = s.Suspects(ctx, debut); return },
 		func() (err error) { p.Transferts, err = s.Transferts(ctx, q.t.AddDate(0, 0, -90), false); return },
 		func() (err error) { p.Echecs, p.NbEchecs, err = s.EchecsCnx(ctx, debut, lignesMx); return },
+		func() (err error) { p.Visees, err = viseesMail(ctx, d, debut); return },
 		func() (err error) { p.Blocages, err = s.Blocages(ctx, debut, lignesMx); return },
 		func() (err error) { p.Freins, err = s.Freins(ctx, debut, lignesMx); return },
 	} {

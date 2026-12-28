@@ -6,8 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
-	"slices"
 	"time"
 )
 
@@ -23,6 +23,7 @@ type listeMail struct {
 	Sur          bool // assez de connexions réussies vues pour juger
 	bloquees     map[string]bool
 	Utilisateurs map[string]string // adresse → boîte ouverte de là
+	Pays         map[string]string // code du pays, s'il est connu
 }
 
 func (r ReglageBlocage) prete() bool { return r.Actif && r.Jeton != "" }
@@ -30,24 +31,76 @@ func (r ReglageBlocage) prete() bool { return r.Actif && r.Jeton != "" }
 // utilisateursMail : sur tous les serveurs de messagerie. sur : celui de la
 // page a assez de recul et ses connexions sont lisibles.
 func (c *Console) utilisateursMail(ctx context.Context, d *donneesMail, ips []string, t time.Time) (map[string]string, bool, error) {
-	out, sur := map[string]string{}, false
+	out, surs, err := c.utilisateursReseaux(ctx, ips, t)
+	return out, surs[d.R.ID] && !d.E.SansConnexions, err
+}
+
+// utilisateursReseaux : adresses (ou /24, /64) d'où une boîte a été ouverte
+// avec succès. surs : serveurs suivis depuis assez longtemps.
+func (c *Console) utilisateursReseaux(ctx context.Context, ips []string, t time.Time) (out map[string]string, surs map[string]bool, err error) {
+	out, surs = map[string]string{}, map[string]bool{}
+	if c.opt.Messagerie == nil || len(ips) == 0 {
+		return out, surs, nil
+	}
 	for _, s := range c.opt.Messagerie.Liste() {
 		m, ok, err := s.Utilisateurs(ctx, ips, t)
 		if err != nil {
-			return nil, false, err
+			return nil, nil, err
 		}
-		if s.ID == d.R.ID {
-			sur = ok && !d.E.SansConnexions
-		}
-		for ip, compte := range m {
-			out[ip] = compte
+		surs[s.ID] = ok
+		maps.Copy(out, m)
+	}
+	return out, surs, nil
+}
+
+func (c *Console) reseauxUtilisateurs(ctx context.Context, ips []string) (map[string]string, error) {
+	m, _, err := c.utilisateursReseaux(ctx, ips, c.maintenant())
+	return m, err
+}
+
+// refuserUtilisateurs : pour toute la liste de blocage (SPEC § 485). La case
+// « même le réseau d'un utilisateur » passe outre : un voleur peut être chez le
+// même opérateur qu'une personne de chez vous.
+func (c *Console) refuserUtilisateurs(q *req, ips []string) error {
+	if q.r.PostFormValue("utilisateur") == "1" {
+		return nil
+	}
+	m, err := c.reseauxUtilisateurs(q.r.Context(), ips)
+	if err != nil {
+		return err
+	}
+	for _, ip := range ips {
+		if compte := m[ip]; compte != "" {
+			return fmt.Errorf("%.45s : %s ouvre sa messagerie depuis ce réseau, rien n'est bloqué. Pour le faire quand même : « Bloquer même le réseau d'un utilisateur », sur la page de l'adresse ou dans la liste de blocage", ip, compte)
 		}
 	}
-	return out, sur, nil
+	return nil
+}
+
+// insistantsMail : mots de passe de messagerie refusés, par adresse.
+func (c *Console) insistantsMail(ctx context.Context, debut time.Time, min int) (map[string]int, error) {
+	out := map[string]int{}
+	if c.opt.Messagerie == nil || min == 0 {
+		return out, nil
+	}
+	for _, s := range c.opt.Messagerie.Liste() {
+		m, err := s.Insistants(ctx, debut, min, maxBlocage)
+		if err != nil {
+			return nil, err
+		}
+		for ip, n := range m {
+			out[ip] += n
+		}
+	}
+	return out, nil
 }
 
 func (c *Console) listeMail(q *req, d *donneesMail, ips []string) (err error) {
 	ctx, l := q.r.Context(), &d.L
+	l.Pays = map[string]string{}
+	for _, ip := range ips {
+		l.Pays[ip] = paysDeTexte(c, ip)
+	}
 	if l.Utilisateurs, l.Sur, err = c.utilisateursMail(ctx, d, ips, q.t); err != nil {
 		return err
 	}
@@ -61,12 +114,7 @@ func (c *Console) listeMail(q *req, d *donneesMail, ips []string) (err error) {
 	}
 	l.bloquees = map[string]bool{}
 	for _, x := range ips {
-		a, err := netip.ParseAddr(x)
-		if err != nil {
-			continue
-		}
-		_, dedans := slices.BinarySearch(liste.Publiees, a.Unmap().String())
-		l.bloquees[x] = dedans || slices.ContainsFunc(liste.Plages, func(p netip.Prefix) bool { return p.Contains(a.Unmap()) })
+		l.bloquees[x] = liste.bloque(x)
 	}
 	return nil
 }

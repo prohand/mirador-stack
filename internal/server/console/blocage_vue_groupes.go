@@ -22,6 +22,7 @@ import (
 type groupeBlocage struct {
 	Nom    string // vide : les autres, une seule adresse chacune
 	N, SSH int
+	Mail   int
 	Lignes []adresseProposee
 	Pays   []string // drapeaux du titre, 5 au plus (SPEC § 455)
 	Part   int      // barre : part du groupe le plus bloqué
@@ -55,7 +56,7 @@ func grouperParReseau(l []adresseProposee) []groupeBlocage {
 	})
 	if len(reste.Lignes) > 0 {
 		slices.SortFunc(reste.Lignes, func(a, b adresseProposee) int {
-			return cmp.Or(cmp.Compare(b.N+b.SSH, a.N+a.SSH), cmp.Compare(a.IP, b.IP))
+			return cmp.Or(cmp.Compare(b.N+b.SSH+b.Mail, a.N+a.SSH+a.Mail), cmp.Compare(a.IP, b.IP))
 		})
 		out = append(out, reste)
 	}
@@ -63,6 +64,7 @@ func grouperParReseau(l []adresseProposee) []groupeBlocage {
 		for _, x := range out[i].Lignes {
 			out[i].N += x.N
 			out[i].SSH += x.SSH
+			out[i].Mail += x.Mail
 			if x.Pays != "" && len(out[i].Pays) < 5 && !slices.Contains(out[i].Pays, x.Pays) {
 				out[i].Pays = append(out[i].Pays, x.Pays)
 			}
@@ -96,7 +98,9 @@ type rechercheBlocage struct {
 	Toujours         bool
 	Reseau           geoip.Reseau
 	PareFeux, N, SSH int
+	Mail             int    // mots de passe de messagerie refusés (SPEC § 485)
 	Reussie          string // connexion SSH réussie sur cette machine
+	Boite            string // ouverte avec succès depuis ce réseau
 }
 
 func (c *Console) chercherBlocage(ctx context.Context, q *req, r ReglageBlocage, l listeCalculee, texte string) *rechercheBlocage {
@@ -159,8 +163,18 @@ func (c *Console) chercherBlocage(ctx context.Context, q *req, r ReglageBlocage,
 			}
 		}
 	}
+	if c.opt.Messagerie != nil {
+		for _, s := range c.opt.Messagerie.Liste() {
+			if x, err := s.Activite(ctx, v.IP, debut); err == nil {
+				v.Mail += x.Essais
+			}
+		}
+	}
 	if q.admin() {
 		v.Reussie = c.sshReussies(ctx)[a]
+		boites, err := c.reseauxUtilisateurs(ctx, []string{v.IP})
+		c.lectureRatee(ctx, "liste de blocage : utilisateurs de la messagerie", err)
+		v.Boite = boites[v.IP]
 	}
 	return v
 }
