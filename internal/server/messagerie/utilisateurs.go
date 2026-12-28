@@ -12,7 +12,8 @@ import (
 const reculUtilisateurs = 7 * 24 * time.Hour
 
 // Utilisateurs : parmi ces adresses, celles d'où une boîte a été ouverte avec
-// succès, avec le nom de la boîte (SPEC § 484). Le même réseau suffit (/24 ou
+// succès, avec le nom de la boîte (SPEC § 484). Un /24 ou un /64 entier est
+// accepté aussi. Le même réseau suffit (/24 ou
 // /64) : un téléphone change souvent d'adresse. Une connexion après beaucoup
 // d'essais ratés ne compte pas : mot de passe peut-être volé. sur : une semaine
 // de connexions réussies a été vue ; sinon, une absence ne prouve rien.
@@ -38,4 +39,38 @@ func (s *Suivi) Utilisateurs(ctx context.Context, ips []string, t time.Time) (co
 	}, `SELECT ip, max(compte), min(premier) FROM origines o
 		WHERE NOT EXISTS (SELECT 1 FROM suspects s WHERE s.compte = o.compte AND s.ip = o.ip) GROUP BY ip`)
 	return connues, sur, err
+}
+
+// Insistants : adresses avec au moins min mots de passe refusés depuis debut,
+// les pires d'abord (SPEC § 485).
+func (s *Suivi) Insistants(ctx context.Context, debut time.Time, min, limite int) (map[string]int, error) {
+	out := map[string]int{}
+	return out, s.lignes(ctx, func(scan func(...any) error) error {
+		var ip string
+		var n int
+		err := scan(&ip, &n)
+		out[ip] = n
+		return err
+	}, `SELECT ip, count(*) FROM echecs WHERE t >= ? GROUP BY ip HAVING count(*) >= ? ORDER BY 2 DESC, 1 LIMIT ?`, debut.Unix(), min, limite)
+}
+
+// Visee : une boîte dont on essaie le mot de passe. Le nom est choisi par
+// l'inconnu : il peut ne pas exister.
+type Visee struct {
+	Compte      string
+	N, Adresses int
+	Dernier     int64
+}
+
+// Visees : les boîtes les plus visées depuis debut (SPEC § 485).
+func (s *Suivi) Visees(ctx context.Context, debut time.Time, limite int) (l []Visee, err error) {
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var x Visee
+		if err := scan(&x.Compte, &x.N, &x.Adresses, &x.Dernier); err != nil {
+			return err
+		}
+		l = append(l, x)
+		return nil
+	}, `SELECT compte, count(*), count(DISTINCT ip), max(t) FROM echecs WHERE t >= ? AND compte <> '' GROUP BY compte ORDER BY 2 DESC, 1 LIMIT ?`, debut.Unix(), limite)
+	return l, err
 }

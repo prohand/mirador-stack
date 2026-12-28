@@ -3,6 +3,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -65,6 +66,7 @@ type ReglageBlocage struct {
 	MinPareFeux int    `json:"min_pare_feux"`    // vue par N pare-feu ou plus
 	MinBlocages int    `json:"min_blocages"`     // ou bloquée N fois ou plus sur la période
 	MinSSH      int    `json:"min_ssh"`          // ou N connexions SSH ratées ou plus (0 : non, SPEC § 328)
+	MinMail     int    `json:"min_mail"`         // ou N mots de passe de messagerie refusés ou plus (0 : non, SPEC § 485)
 	Jours       int    `json:"jours"`            // période (1 à 7 : adresses gardées 7 jours)
 	Exclus      string `json:"exclus"`           // adresses ou préfixes jamais bloqués (un par ligne)
 	Hetrix      bool   `json:"hetrix,omitempty"` // sondes HetrixTools jamais bloquées (SPEC § 329)
@@ -90,7 +92,7 @@ type AjoutBlocage struct {
 const maxAjoutsBlocage = 500 // adresses confirmées ou ajoutées à la main
 
 func blocageDefaut() ReglageBlocage {
-	return ReglageBlocage{MinPareFeux: 2, MinBlocages: 500, MinSSH: 20, Jours: 7}
+	return ReglageBlocage{MinPareFeux: 2, MinBlocages: 500, MinSSH: 20, MinMail: 20, Jours: 7}
 }
 
 func (r ReglageBlocage) valider() error {
@@ -103,6 +105,9 @@ func (r ReglageBlocage) valider() error {
 	}
 	if r.MinSSH != 0 && (r.MinSSH < 5 || r.MinSSH > 1_000_000) {
 		errs = append(errs, errors.New("connexions SSH ratées : 5 au moins, ou 0 pour ne pas les compter"))
+	}
+	if r.MinMail != 0 && (r.MinMail < 5 || r.MinMail > 1_000_000) {
+		errs = append(errs, errors.New("mots de passe de messagerie refusés : 5 au moins, ou 0 pour ne pas les compter"))
 	}
 	if r.Jours < 1 || r.Jours > 7 {
 		errs = append(errs, errors.New("période : 1 à 7 jours (adresses gardées 7 jours)"))
@@ -221,6 +226,9 @@ type adresseProposee struct {
 	PareFeux int
 	N        int
 	SSH      int // connexions SSH ratées (SPEC § 328)
+	Mail     int // mots de passe de messagerie refusés (SPEC § 485)
+	// Boite : ouverte avec succès depuis ce réseau (administrateurs seulement).
+	Boite string
 	// Machine : une machine dit que cette adresse est à elle, sans que le
 	// serveur l'ait vue s'en servir. Toujours à confirmer (SPEC § 319).
 	Machine string
@@ -284,6 +292,11 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 	// confirmation : la ligne vient d'un journal.
 	debut := t.Add(-time.Duration(r.Jours) * unJour)
 	ssh := map[string]int{}
+	mail, err := c.insistantsMail(ctx, debut, r.MinMail)
+	if err != nil {
+		return listeCalculee{}, err
+	}
+	var journaux []adresseProposee // vues dans les journaux seulement
 	if c.opt.Flux != nil && c.opt.Flux.SSH != nil && r.MinSSH > 0 {
 		cs, err := c.opt.Flux.SSH.Insistantes(ctx, debut, r.MinSSH, maxBlocage, "")
 		if err != nil {
@@ -291,18 +304,27 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 		}
 		for _, x := range cs {
 			ssh[x.IP] = x.N
-			noms = append(noms, adresseProposee{IP: x.IP, SSH: x.N})
+			journaux = append(journaux, adresseProposee{IP: x.IP, SSH: x.N, Mail: mail[x.IP]})
 		}
 	}
+	for ip, n := range mail {
+		if ssh[ip] == 0 {
+			journaux = append(journaux, adresseProposee{IP: ip, Mail: n})
+		}
+	}
+	slices.SortFunc(journaux, func(a, b adresseProposee) int {
+		return cmp.Or(cmp.Compare(b.SSH+b.Mail, a.SSH+a.Mail), cmp.Compare(a.IP, b.IP))
+	})
+	noms = append(noms, journaux...)
 	if c.opt.Flux != nil && c.opt.Flux.Entrants != nil {
 		cs, err := c.opt.Flux.Entrants.Insistantes(ctx, debut, t, r.MinPareFeux, r.MinBlocages, maxBlocage+500)
 		if err != nil {
 			return listeCalculee{}, err
 		}
 		for _, x := range cs {
-			n := adresseProposee{IP: x.Nom, PareFeux: x.PareFeux, N: int(x.N), SSH: ssh[x.Nom]}
-			if n.SSH > 0 { // vue des deux côtés : une seule ligne, celle des pare-feu
-				noms = slices.DeleteFunc(noms, func(y adresseProposee) bool { return y.IP == x.Nom && y.SSH > 0 })
+			n := adresseProposee{IP: x.Nom, PareFeux: x.PareFeux, N: int(x.N), SSH: ssh[x.Nom], Mail: mail[x.Nom]}
+			if n.SSH+n.Mail > 0 { // vue des deux côtés : une seule ligne, celle des pare-feu
+				noms = slices.DeleteFunc(noms, func(y adresseProposee) bool { return y.IP == x.Nom && y.SSH+y.Mail > 0 })
 			}
 			noms = append(noms, n)
 		}
@@ -311,6 +333,14 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 		return listeCalculee{}, nil
 	}
 	garde, err := c.jamaisBloquees(ctx, r, t)
+	if err != nil {
+		return listeCalculee{}, err
+	}
+	ips := make([]string, len(noms))
+	for i, x := range noms {
+		ips[i] = x.IP
+	}
+	boites, err := c.reseauxUtilisateurs(ctx, ips)
 	if err != nil {
 		return listeCalculee{}, err
 	}
@@ -337,11 +367,15 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 		if slices.ContainsFunc(out.Plages, func(p netip.Prefix) bool { return p.Contains(a) }) {
 			continue // déjà dans une plage publiée
 		}
+		x.Boite = boites[x.IP]
+		if i >= sures && x.Boite != "" && x.N+x.SSH == 0 {
+			continue // un de vos utilisateurs se trompe de mot de passe
+		}
 		reseaux.noter(a, x)
 		x.IP, x.Machine = a.String(), garde.annoncees[a]
 		switch {
-		case i >= sures && (!r.Auto || x.Machine != "" || x.PareFeux == 0):
-			// Vues en SSH seulement : la moitié des places au plus.
+		case i >= sures && (!r.Auto || x.Machine != "" || x.Boite != "" || x.PareFeux == 0):
+			// Vues dans les journaux seulement : la moitié des places au plus.
 			if place := maxProposees; len(out.Proposees) < place && (x.PareFeux > 0 || len(out.Proposees) < place/2) {
 				out.Proposees = append(out.Proposees, x)
 			}
@@ -570,6 +604,9 @@ func (c *Console) postBlocage(q *req) {
 		if q.r.PostForm.Has("min_ssh") {
 			n.MinSSH = f.entier("min_ssh", &errs)
 		}
+		if q.r.PostForm.Has("min_mail") {
+			n.MinMail = f.entier("min_mail", &errs)
+		}
 		if len(errs) > 0 {
 			c.retour(q, vers, errors.Join(errs...), "")
 			return
@@ -620,6 +657,9 @@ func (c *Console) postBlocage(q *req) {
 			return
 		}
 		a, err := c.adresseAjoutable(q, r, q.r.PostFormValue("ip"))
+		if err == nil {
+			err = c.refuserUtilisateurs(q, []string{a.String()})
+		}
 		if err == nil {
 			err = r.bloquer(&r.Ajouts, a.String(), q.qui(), "auto", q.t, maxAjoutsBlocage)
 		}

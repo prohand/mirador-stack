@@ -32,6 +32,8 @@ type plageProposee struct {
 	Plage    string
 	Nb, N    int      // adresses insistantes, blocages en tout
 	SSH      int      // connexions SSH ratées en tout
+	Mail     int      // mots de passe de messagerie refusés en tout
+	Boite    string   // ouverte avec succès depuis ce réseau (SPEC § 485)
 	Exemples []string // 4 adresses au plus
 	Machine  string   // une machine dit avoir une adresse dedans
 	// Pour l'affichage seulement : pays (code), hébergeur, blocages passés.
@@ -91,6 +93,8 @@ func (c comptePlages) noter(a netip.Addr, x adresseProposee) {
 	v.Nb++
 	v.N += x.N
 	v.SSH += x.SSH
+	v.Mail += x.Mail
+	v.Boite = cmp.Or(v.Boite, x.Boite) // même réseau : même réponse pour toutes
 	if len(v.Exemples) < 4 {
 		v.Exemples = append(v.Exemples, a.String())
 	}
@@ -115,7 +119,7 @@ func (c comptePlages) proposees(garde *gardeBlocage) []plageProposee {
 		out = append(out, *v)
 	}
 	slices.SortFunc(out, func(a, b plageProposee) int {
-		return cmp.Or(cmp.Compare(b.N+b.SSH, a.N+a.SSH), cmp.Compare(a.Plage, b.Plage))
+		return cmp.Or(cmp.Compare(b.N+b.SSH+b.Mail, a.N+a.SSH+a.Mail), cmp.Compare(a.Plage, b.Plage))
 	})
 	return out[:min(len(out), maxPlagesVues)]
 }
@@ -144,6 +148,9 @@ func (c *Console) confirmerBlocage(ctx context.Context, q *req, r ReglageBlocage
 	}
 	garde, err := c.jamaisBloquees(ctx, r, q.t)
 	if err != nil {
+		return err
+	}
+	if err := c.refuserUtilisateurs(q, slices.Concat(ips, plages)); err != nil {
 		return err
 	}
 	for _, ip := range ips {

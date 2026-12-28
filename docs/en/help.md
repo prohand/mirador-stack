@@ -237,6 +237,9 @@ this page.
   no box: "yours". If one of the chosen addresses is yours, nothing is blocked.
 - **Scope of the block**: it is done by mailcow or Stalwart, for this mail server only. Your other machines do not block the
   address.
+- **Country**: flag before the address, if "Country of addresses (GeoIP)" is on (Settings › Features).
+- **Most targeted mailboxes** (Protection): the first ten over 7 days, with the number of IP addresses. "Does not exist": neither a
+  mailbox nor an alias (mailcow), the stranger guesses names. A single IP address: often a device still using the old password.
 - **"Block in mirador"** (Protection, "Rejected passwords"): puts the ticked addresses in the block list, read by your firewalls and
   VPSes. 7 days, then 30 and 90 if they come back. The mailcow write key is not needed, but the list must be turned on (Blocked
   flows › Block list). To unblock: same page.
@@ -1216,7 +1219,11 @@ Containers: nothing to do if the access log goes to standard output.
   **Ranges**: from 3 persistent addresses in the same network, the `/24`
   (IPv4) or `/64` (IPv6) is suggested. A range also blocks the neighbours: it
   is always to be confirmed, and never suggested when it holds a protected
-  address. **Duration**: 1, 7,
+  address.
+  **Mail**: an address with 20 rejected passwords or more is suggested too (number set in the settings, 0: no). Always to be confirmed.
+  **A user's network**: a mailbox was opened from there in the last 30 days. Never published on its own; blocking by hand requires
+  ticking "Block even a user's network".
+  **Duration**: 1, 7,
   30 days, always, or auto (7 days, then 30 and 90 if the address comes back).
   The **hosting provider** is written next to each address. Figures at the top
   of the page; bar under each number: share of the most blocked one in the list. **Who reads the

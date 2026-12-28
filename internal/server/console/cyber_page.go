@@ -97,6 +97,7 @@ type adresseCyber struct {
 	N, SSH   int
 	Bloquee  bool
 	Blocable bool     // bouton « Bloquer »
+	Boite    string   // ouverte avec succès depuis ce réseau (SPEC § 485)
 	Listes   []string // listes publiques qui la connaissent (SPEC § 356)
 }
 
@@ -546,13 +547,15 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 		ips = append(ips, x.IP)
 	}
 	noms := c.reseauxDe(ips)
+	boites, err := c.reseauxUtilisateurs(ctx, ips)
+	c.lectureRatee(ctx, "cybersécurité : utilisateurs de la messagerie", err)
 	for i := range d.Adresses {
 		x := &d.Adresses[i]
 		x.Reseau, x.Listes = noms[x.IP], c.malveillante(x.IP)
 		x.Bloquee = r.Actif && l.bloque(x.IP)
 		if garde != nil && !x.Bloquee {
 			_, err := verifierAjout(q, garde, x.IP)
-			x.Blocable = err == nil
+			x.Blocable, x.Boite = err == nil, boites[x.IP]
 		}
 	}
 }
@@ -769,7 +772,7 @@ func (c *Console) pageAdresse(q *req) {
 			v.Machine = m.Nom
 		}
 	}
-	v.Rien = len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus) == 0
+	v.Rien = len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus)+v.B.Mail == 0
 	c.rendre(q, "adresse", "Adresse IP", "cyber", d)
 }
 

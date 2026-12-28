@@ -241,6 +241,9 @@ section de cette page.
   n'ont pas de case : « à vous ». Si l'une des adresses choisies est à vous, rien n'est bloqué.
 - **Portée du blocage** : il est fait par mailcow ou Stalwart, pour ce serveur de messagerie seulement. Vos autres machines ne
   bloquent pas l'adresse.
+- **Pays** : drapeau devant l'adresse, si « Pays des adresses (GéoIP) » est allumé (Réglages › Fonctions).
+- **Boîtes les plus visées** (Protection) : les dix premières sur 7 jours, avec le nombre d'adresses IP. « N'existe pas » : ni boîte ni
+  alias (mailcow), l'inconnu devine des noms. Une seule adresse IP : souvent un appareil resté avec l'ancien mot de passe.
 - **« Bloquer dans mirador »** (Protection, « Mots de passe refusés ») : met les adresses cochées dans la liste de blocage, lue par
   vos pare-feu et vos VPS. 7 jours, puis 30 et 90 si elles reviennent. Pas besoin de la clé d'écriture de mailcow, mais la liste
   doit être allumée (Flux bloqués › Liste de blocage). Pour débloquer : même page.
@@ -1276,6 +1279,10 @@ récente en haut (les 1 000 dernières restent à l'écran).
   **Plages** : dès 3 adresses insistantes du même réseau, le `/24` (IPv4) ou
   le `/64` (IPv6) est proposé. Une plage bloque aussi les voisins : toujours à
   confirmer, et jamais proposée si une adresse protégée est dedans.
+  **Messagerie** : une adresse avec 20 mots de passe refusés ou plus est proposée aussi (nombre au choix dans les réglages, 0 : non).
+  Toujours à confirmer.
+  **Réseau d'un utilisateur** : une boîte a été ouverte de là avec succès dans les 30 derniers jours. Jamais publiée toute seule ;
+  bloquer à la main demande de cocher « Bloquer même le réseau d'un utilisateur ».
   **Durée** : 1, 7, 30 jours, toujours, ou auto (7 jours, puis 30 et 90 si
   l'adresse revient). L'**hébergeur** est écrit à côté de chaque adresse.
   Chiffres en haut de la page, barre sous chaque nombre : part du plus bloqué de la liste.

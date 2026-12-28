@@ -1,0 +1,13 @@
+{
+  "Bloquer même le réseau d'un utilisateur": "Block even a user's network",
+  "il ne pourra plus joindre vos pare-feu ni vos VPS": "they will no longer reach your firewalls or VPSes",
+  "réseau d'un utilisateur : %s ouvre sa messagerie de là": "a user's network: %s opens their mail from there",
+  "%s ouvre sa messagerie de là": "%s opens their mail from there",
+  "mots de passe refusés": "rejected passwords",
+  "mots de passe de messagerie refusés": "rejected mail passwords",
+  "ou mots de passe de messagerie refusés": "or rejected mail passwords",
+  "mots de passe de messagerie refusés : 5 au moins, ou 0 pour ne pas les compter": "rejected mail passwords: at least 5, or 0 not to count them",
+  "%.45s : %s ouvre sa messagerie depuis ce réseau, rien n'est bloqué. Pour le faire quand même : « Bloquer même le réseau d'un utilisateur », sur la page de l'adresse ou dans la liste de blocage": "%.45s: %s opens their mail from this network, nothing is blocked. To do it anyway: “Block even a user's network”, on the page of the address or in the block list",
+  "Boîtes les plus visées, 7 jours": "Most targeted mailboxes, 7 days",
+  "Beaucoup d'adresses IP sur une même boîte : attaque répartie, un mot de passe long protège mieux que le blocage. Une seule adresse : souvent un appareil resté avec l'ancien mot de passe.": "Many IP addresses on one mailbox: distributed attack, a long password protects better than blocking. A single address: often a device still using the old password."
+}
