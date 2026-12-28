@@ -5239,6 +5239,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   minute. Pire cas (50 domaines, 2 000 noms) : 254 Ko, 4,8 ms par minute, 1,2 Mo le temps de la lecture, page en 11 ms.
 - **Pas essayé** : vos domaines, un vrai transfert, un vrai détournement. **À mettre à jour** : le serveur seulement.
 
+## Domaines : certificats à vérifier, dits clairement (SPEC § 471) **[À valider]**
+
+- « Certificats à vérifier » partout ; carte vide expliquée ; la fiche d'un domaine ne montre plus la lecture ni l'erreur d'un autre.
+- **Mesures** : aucune lecture de plus, RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

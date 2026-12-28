@@ -159,7 +159,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			lm.Etat = pastilleEtat{"pas encore téléchargée", "attention"}
 		}
 	}
-	lt := ligneFonction{Cle: "certificats", Titre: "Certificats créés pour vos domaines", Champ: "certificats", Coche: ri.Certificats, Regler: "/domains#certificats",
+	lt := ligneFonction{Cle: "certificats", Titre: "Certificats à vérifier", Champ: "certificats", Coche: ri.Certificats, Regler: "/domains#certificats",
 		Aide:   "prévient si une autorité jamais vue crée un certificat pour un de vos domaines (journaux publics des certificats) ; éteint, tout ce qui a été lu est effacé",
 		Dehors: "envoie une fois par jour à api.certspotter.com le nom de vos domaines"}
 	li2 := ligneFonction{Cle: "images", Titre: "Images Docker plus récentes", Champ: "images_docker", Coche: ri.ImagesDocker,

@@ -86,14 +86,15 @@ func lienDomaine(nom string) string {
 }
 
 func (c *Console) pageDomaines(q *req) {
-	d := c.lireDomaines(q)
+	d := c.lireDomaines(q, "")
 	if len(d.AFaire) > maxAFaire { // les domaines restent en vue
 		d.AFaire, d.AFaireSuite = d.AFaire[:maxAFaire-1], d.AFaire[maxAFaire-1:]
 	}
 	c.rendre(q, "domaines", "Domaines", "domaines", d)
 }
 
-func (c *Console) lireDomaines(q *req) donneesDomaines {
+// lireDomaines : seul = domaine principal de la fiche ; vide : tous.
+func (c *Console) lireDomaines(q *req, seul string) donneesDomaines {
 	ctx, lectures := suivreLectures(q.r.Context())
 	q.r = q.r.WithContext(ctx)
 	t := q.t
@@ -153,7 +154,7 @@ func (c *Console) lireDomaines(q *req) donneesDomaines {
 	}
 	slices.SortFunc(d.Lignes, func(a, b ligneDomainePage) int { return cmp.Compare(a.Nom, b.Nom) })
 	if d.CertActifs {
-		c.certificatsPublics(ctx, q.l, &d)
+		c.certificatsPublics(ctx, q.l, &d, seul)
 	}
 	d.CAA = c.autoritesPermises(ctx, d.Mails.Domaines, d.CertActifs)
 	for _, x := range c.aFaireDomaines(ctx, q.l, &d, t) {
@@ -231,13 +232,15 @@ func (c *Console) certificatsSondes(ctx context.Context, lg i18n.Langue, par map
 }
 
 // certificatsPublics : ce que les journaux publics ont montré de nouveau.
-func (c *Console) certificatsPublics(ctx context.Context, lg i18n.Langue, d *donneesDomaines) {
+// seul : ce domaine-là (fiche) ; son état et ses 50 certificats, pas ceux des
+// autres (SPEC § 471).
+func (c *Console) certificatsPublics(ctx context.Context, lg i18n.Langue, d *donneesDomaines, seul string) {
 	m, err := transparence.Lire(ctx, c.db)
 	c.lectureRatee(ctx, "certificats publics", err)
 	vus := map[string]bool{}
 	for _, x := range d.Mails.Domaines {
 		p := domaines.Principal(x.Nom)
-		if p == "" || vus[p] {
+		if p == "" || vus[p] || seul != "" && p != seul {
 			continue
 		}
 		vus[p] = true
@@ -246,6 +249,9 @@ func (c *Console) certificatsPublics(ctx context.Context, lg i18n.Langue, d *don
 		}
 	}
 	for nom, x := range m {
+		if seul != "" && domaines.Principal(nom) != seul {
+			continue
+		}
 		if x.Erreur != "" && d.CertErreur == "" {
 			d.CertErreur = i18n.Message(lg, x.Erreur)
 		}

@@ -477,7 +477,7 @@ func (c *Console) inactifsCyber(ctx context.Context) groupeCyber {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|domaines", Texte: "Surveillance DNS de vos domaines", Lien: cheminDomaines + "#domaines-suivis", Voir: "Activer"})
 	}
 	if c.opt.Certificats != nil && !c.CertificatsActifs() {
-		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|certificats", Texte: "Certificats créés pour vos domaines", Lien: cheminFonctions, Voir: "Activer"})
+		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|certificats", Texte: "Certificats à vérifier", Lien: cheminFonctions, Voir: "Activer"})
 	}
 	if c.opt.Images != nil && !c.ImagesActives() && !c.modulesCaches()["docker"] {
 		g.Lignes = append(g.Lignes, ligneCyber{Cle: "module|images", Texte: "Images Docker plus récentes", Lien: cheminFonctions, Voir: "Activer"})

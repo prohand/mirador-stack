@@ -25075,3 +25075,15 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   `TestHotesPanne`, `TestAlias`, `TestProposer`, `TestFicheDomaine`, `TestMesureDomaines`, `TestPageCAA`. Interface mesurée dans les huit
   apparences, jour et nuit, à 390 et 1400 px (contraste, débordement), à 768 et 1024 px en Classique ; clavier et impression. **Pas essayé** : vos domaines, un vrai transfert, un vrai
   détournement. **À mettre à jour** : le serveur seulement.
+
+## 471. Domaines : certificats à vérifier, dits clairement (retour du 28/12) **[À valider]**
+
+- **Retour** : « Le texte est bizarre ici ? » : la carte « Certificats créés pour vos domaines » disait seulement « Aucun certificat inattendu ».
+  On ne savait pas si mirador en avait vu ou pas, et l'explication est cachée en « Sans aides ».
+- **Changement** : un seul nom partout, « Certificats à vérifier » (page Domaines, fiche, Réglages › Fonctions, Cybersécurité, état des
+  lectures). Carte vide : « Rien à vérifier · aucun certificat pour un nom nouveau, ni d'une autorité nouvelle. Lu il y a 2 h. »
+- **Trouvé en même temps, corrigé** : la fiche d'un domaine montrait la dernière lecture, l'erreur et l'attente de **tous** les domaines, donc
+  « rien » pour un domaine jamais lu ; la limite de 50 certificats était appliquée avant de garder ceux du domaine, un certificat à vérifier
+  pouvait manquer dans sa fiche ; « en attente de première lecture » était caché en « Sans aides ».
+- **Menaces** : rien de nouveau n'est lu ni envoyé. **Coût** : aucun, moins de lignes triées pour une fiche.
+- **Tests** : `TestCertificatsParDomaine`. **À mettre à jour** : le serveur seulement.

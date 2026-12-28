@@ -259,7 +259,7 @@ this page.
 - **Where the names come from**: probes, mail servers, and the list at the bottom of the page.
 - **DNS servers changed**: critical alert. If it was not you, the domain may have been stolen: sign in to the registrar,
   put the right servers back, change the password, turn on two-factor authentication.
-- **Certificates issued for your domains**: Settings › Features (off). Reads the public logs through
+- **Certificates to check**: Settings › Features (off). Reads the public logs through
   `api.certspotter.com`, which receives your domain names. Warns if an authority never seen before issues one.
   Not reported: a certificate from your usual authority for a name already known.
 - **Allowed authorities (CAA)**: DNS record that says who may issue a certificate. Without it, any authority can. The line

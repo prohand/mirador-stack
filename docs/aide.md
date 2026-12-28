@@ -263,7 +263,7 @@ section de cette page.
 - **D'où viennent les noms** : des sondes, des serveurs de messagerie, et de la liste en bas de page.
 - **Serveurs DNS changés** : alerte critique. Si ce n'est pas vous, le domaine est peut-être volé : se connecter chez le
   bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe, activer la double authentification.
-- **Certificats créés pour vos domaines** : Réglages › Fonctions (décoché). Lit les journaux publics par
+- **Certificats à vérifier** : Réglages › Fonctions (décoché). Lit les journaux publics par
   `api.certspotter.com`, qui reçoit le nom de vos domaines. Prévient si une autorité jamais vue en crée un.
   Pas signalé : un certificat de votre autorité habituelle pour un nom déjà connu.
 - **Autorités permises (CAA)** : enregistrement DNS qui dit qui a le droit de créer un certificat. Sans lui, toutes les

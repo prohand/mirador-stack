@@ -61,7 +61,8 @@ func (d *donneesDomaine) garder(nom string) {
 
 func (c *Console) pageDomaine(q *req) {
 	nom := strings.ToLower(q.r.PathValue("nom"))
-	d := donneesDomaine{donneesDomaines: c.lireDomaines(q), Nom: domaines.Principal(nom)}
+	d := donneesDomaine{Nom: domaines.Principal(nom)}
+	d.donneesDomaines = c.lireDomaines(q, d.Nom)
 	ctx := q.r.Context()
 	d.garder(d.Nom)
 	if d.Nom == "" || len(d.Lignes) == 0 {
