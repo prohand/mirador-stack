@@ -158,7 +158,8 @@ func mailDemo(t *testing.T, s *Serveur) {
 		"mailbox/all": []m{{"username": "alice@example.org", "active": 1, "quota": 5 << 30, "quota_used": 4900 << 20, "messages": 18240, "last_imap_login": now - 300, "attributes": m{"imap_access": "0", "pop3_access": "0", "smtp_access": "0", "sieve_access": "0", "tls_enforce_in": "1", "tls_enforce_out": "1"}},
 			{"username": "bob@example.org", "active": 1, "quota": 5 << 30, "quota_used": 1200 << 20, "messages": 3120, "last_imap_login": now - 8000, "attributes": m{"imap_access": "1", "pop3_access": "0", "smtp_access": "1", "sieve_access": "1", "tls_enforce_in": "0", "tls_enforce_out": "1"}},
 			{"username": "contact@example.org", "active": 1, "quota": 0, "quota_used": 310 << 20, "messages": 940, "last_imap_login": 0},
-			{"username": "lea@example.org", "active": 1, "quota": 5 << 30, "quota_used": 800 << 20, "messages": 2110, "last_imap_login": now - 90000}},
+			{"username": "lea@example.org", "active": 1, "quota": 5 << 30, "quota_used": 800 << 20, "messages": 2110, "last_imap_login": now - 90000},
+			{"username": "ancien-projet@example.org", "active": 1, "quota": 1 << 30, "quota_used": 40 << 20, "messages": 212, "last_imap_login": now - 200*86400}},
 		"domain/all":       []m{{"domain_name": "example.org", "active": 1}, {"domain_name": "example.net", "active": 1}},
 		"dkim/example.org": m{"pubkey": "MIIB", "dkim_selector": "dkim"}, "dkim/example.net": m{"pubkey": "MIIC", "dkim_selector": "dkim"},
 	}

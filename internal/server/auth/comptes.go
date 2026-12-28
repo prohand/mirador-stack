@@ -296,6 +296,13 @@ func SupprimerUtilisateur(ctx context.Context, db *sql.DB, nom, qui, adresse str
 	return err
 }
 
+// NoterConnexion : date de la dernière connexion, quel que soit le moyen
+// (code, passkey, code de secours, connexion unique ; SPEC § 488).
+func NoterConnexion(ctx context.Context, db *sql.DB, id int64, t time.Time) error {
+	_, err := db.ExecContext(ctx, `UPDATE utilisateurs SET connecte_le = ? WHERE id = ? AND connecte_le < ?`, t.Unix(), id, t.Unix())
+	return err
+}
+
 // NoterPasTOTP enregistre le pas d'un code accepté. La condition
 // « totp_dernier < pas » rend le rejeu impossible même avec deux requêtes
 // simultanées : une seule réussit.

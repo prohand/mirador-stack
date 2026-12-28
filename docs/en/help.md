@@ -329,8 +329,11 @@ this page.
   the command to close it, and a serious item until it is done. mirador closes nothing itself. Silent machine or stopped
   helper: the access stays "open, not rechecked". Mailbox: read again every hour; closed if disabled, not allowed to log
   in (mailcow) or deleted.
+- **Planned departure**: enter the last day next to "Record their departure". An item and a message seven days before, then
+  a message the day after with what is still open. Nothing is reported as to be closed before.
 - **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A
   finished month no longer changes; kept two years. In small: the month before (current month: the same days).
+  A message is sent on the 1st, with the figures and the link: Settings › Notifications, under "Weekly summary" (on).
 - **Passwords in the logs**: which program writes them, and of what kind. mirador never knows the secret: the agent masks
   it and counts. The item goes away two days after the last line.
 - **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.
@@ -349,6 +352,7 @@ this page.
 - **Outdated HTTPS**: sites of your probes that still accept TLS 1.0 or 1.1, tested once a day.
 - **Forgotten accounts**: administrator accounts with no login for 90 days. To lock one:
   `sudo usermod -L -e 1 ACCOUNT`; to undo: `sudo usermod -U -e "" ACCOUNT`.
+  Also: mirador accounts, and open mailboxes (mailcow only, Stalwart does not give the date).
 - **Blacklists**: your public addresses are looked up once a day in six email lists. A list "that does
   not answer": the server's DNS is public or shared, a local one is needed.
 - **Fake emails (SPF, DKIM, DMARC)**: [Domains](#domains) page.

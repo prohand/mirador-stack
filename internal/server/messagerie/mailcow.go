@@ -309,6 +309,7 @@ func (s *Suivi) lireBoites(ctx context.Context) error {
 		POP3     nombre `json:"last_pop3_login"`
 		SSO      nombre `json:"last_sso_login"`
 		SOGo     nombre `json:"last_sogo_login"`
+		Creee    any    `json:"created"` // « 2026-01-31 10:00:00 » ; absent des vieux mailcow
 		// Pas lu directement : PHP écrit « [] » quand il est vide.
 		Attributs json.RawMessage `json:"attributes"`
 	}
@@ -319,6 +320,11 @@ func (s *Suivi) lireBoites(ctx context.Context) error {
 	for _, x := range l[:min(len(l), MaxBoites)] {
 		b := Boite{Adresse: nettoyer(x.Adresse, 254), Pourcent: -1, Octets: int64(x.Pris), Messages: int(x.Messages), Active: x.Active > 0, SansLogin: x.Active == 2,
 			DerniereCnx: int64(max(x.IMAP, x.SMTP, x.POP3, x.SSO, x.SOGo))}
+		if s, ok := x.Creee.(string); ok {
+			if t, err := time.Parse(time.DateTime, s); err == nil {
+				b.CreeLe = max(t.Unix(), 0)
+			}
+		}
 		b.lireAcces(x.Attributs)
 		if x.Quota > 0 {
 			b.Pourcent = int(float64(x.Pris) / float64(x.Quota) * 100)

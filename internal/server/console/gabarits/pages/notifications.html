@@ -124,7 +124,9 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 <div class="heures-calmes" id="resume"><label class="case"><input type="checkbox" name="resume_actif" value="1"{{if .D.Resume.Actif}} checked{{end}}> {{t "Résumé de la semaine"}}</label>
 <span class="plage">{{t "chaque"}} <select name="resume_jour" aria-label="{{t "Jour"}}">{{range $i, $j := .D.Jours}}{{if $i}}<option value="{{$i}}"{{if eq $i $.D.Resume.Jour}} selected{{end}}>{{t $j}}</option>{{end}}{{end}}</select> {{t "à"}} <input type="time" name="resume_heure" value="{{.D.Resume.Heure}}" aria-label="{{t "Heure"}}" required></span>
 {{if .Admin}}<button class="secondaire petit" name="action" value="resume-essai" formnovalidate>{{t "Envoyer maintenant"}}</button>{{end}}
-<small class="aide">{{t "Un message sur les 7 derniers jours : alertes, disponibilité, disques bientôt pleins, tâches en échec, mises à jour de sécurité, flux bloqués. Une ligne n'apparaît que s'il y a quelque chose à dire. Envoyé sur les canaux de l'info, sans son."}}</small></div>
+<small class="aide">{{t "Un message sur les 7 derniers jours : alertes, disponibilité, disques bientôt pleins, tâches en échec, mises à jour de sécurité, flux bloqués. Une ligne n'apparaît que s'il y a quelque chose à dire. Envoyé sur les canaux de l'info, sans son."}}</small>
+<label class="case"><input type="checkbox" name="resume_mois" value="1"{{if not .D.Resume.SansMois}} checked{{end}}> {{t "Rapport de sécurité du mois, le 1er"}}</label>
+<small class="aide">{{t "Les chiffres du mois fini et le lien vers le rapport (Cybersécurité), à la même heure que le résumé."}}</small></div>
 </details>
 
 {{$e := index .D.EtatPar "heartbeat"}}{{$hb := $c.Heartbeat}}<section class="carte canal canal-hb{{if not $hb.Actif}} inactif{{end}}" id="canal-heartbeat">

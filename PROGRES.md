@@ -200,12 +200,20 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai Stalwart, un vrai départ.
 - **À mettre à jour** : le serveur seulement.
 
+## Cybersécurité : attaques web d'une adresse, oubliés, départ prévu, message du mois (SPEC § 488) **[À valider]**
+
+- La page d'une adresse montre ses attaques web ; boîtes mail et comptes de mirador sans connexion depuis trois mois ; dernier jour d'une
+  personne noté à l'avance, avec un rappel ; un message le 1er du mois.
+- **Mesures** (démonstration) : À traiter 4,5 → 4,6 ms, page d'une adresse 6,1 → 5,7, Personnes 1,2. RAM : rien de gardé. Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai envoi, un vrai changement de mois.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.45.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 471 à 487.
+- **À valider** : SPEC § 471 à 488.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
