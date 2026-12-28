@@ -132,12 +132,12 @@
   minute. Pire cas (50 domaines, 2 000 noms) : 254 Ko, 4,8 ms par minute, 1,2 Mo le temps de la lecture, page en 11 ms.
 - **Pas essayé** : vos domaines, un vrai transfert, un vrai détournement. **À mettre à jour** : le serveur seulement.
 
-## Domaines : certificats à vérifier, dits clairement (SPEC § 471) **[À valider]**
+## Domaines : certificats à vérifier, dits clairement (SPEC § 471) **[Validé le 28/12]**
 
 - « Certificats à vérifier » partout ; carte vide expliquée ; la fiche d'un domaine ne montre plus la lecture ni l'erreur d'un autre.
 - **Mesures** : aucune lecture de plus, RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
 
-## Domaines, onglet Rapports, archives (SPEC § 472 à 474) **[À valider]**
+## Domaines, onglet Rapports, archives (SPEC § 472 à 474) **[Validé le 28/12]**
 
 - Date d'expiration à la main, « C'est voulu » point par point, export de la liste et des notes.
 - Onglet Rapports : chiffres, « À faire » avec les lignes DNS, messages par jour, tableau par domaine.
@@ -146,7 +146,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px, clavier, impression. **Pas essayé** : une vraie boîte de rapports.
 - **À mettre à jour** : le serveur seulement (migration 0083, faite au démarrage).
 
-## Messagerie : vue d'Internet, adresses à part, règles de tri, quarantaine (SPEC § 475 à 478) **[À valider]**
+## Messagerie : vue d'Internet, adresses à part, règles de tri, quarantaine (SPEC § 475 à 478) **[Validé le 28/12]**
 
 - Nom inverse et certificat des ports 25, 465 et 993, avec deux alertes ; « Ne plus compter » dans les rapports ; « transféré », « jeté »,
   « refusé » sur la page d'un message ; recherche, domaine et tri dans la quarantaine.
@@ -155,7 +155,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px, clavier, impression. **Pas essayé** : vrai serveur de messagerie, vraies règles de tri.
 - **À mettre à jour** : le serveur seulement.
 
-## Messagerie : transferts, port 587, adresse d'envoi, réglage automatique, graphiques (SPEC § 479 à 482) **[À valider]**
+## Messagerie : transferts, port 587, adresse d'envoi, réglage automatique, graphiques (SPEC § 479 à 482) **[Validé le 28/12]**
 
 - Alerte quand une boîte se met à transférer dehors ; certificat du port 587 ; nom inverse de l'adresse qui envoie vraiment ; `autoconfig` et
   `autodiscover` avec la ligne DNS ; onglet « Graphiques ».
@@ -165,7 +165,7 @@
   Outlook et Thunderbird, Safari et Firefox.
 - **À mettre à jour** : le serveur seulement.
 
-## Messagerie : bloquer depuis le graphique, plusieurs à la fois, et dans mirador (SPEC § 483 et 484) **[À valider]**
+## Messagerie : bloquer depuis le graphique, plusieurs à la fois, et dans mirador (SPEC § 483 et 484) **[Validé le 28/12]**
 
 - Les cinq adresses les plus insistantes sous le graphique, avec « Bloquer » ; cases à cocher dans Protection ; « à vous » sur vos adresses.
 - « Bloquer dans mirador » : liste lue par les pare-feu et les VPS ; refusé pour un utilisateur connu.
@@ -173,7 +173,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px, clavier, impression. **Pas essayé** : un vrai mailcow, un vrai Stalwart.
 - **À mettre à jour** : le serveur seulement.
 
-## Messagerie et liste de blocage : même protection partout, adresses proposées, pays, boîtes visées (SPEC § 485) **[À valider]**
+## Messagerie et liste de blocage : même protection partout, adresses proposées, pays, boîtes visées (SPEC § 485) **[Validé le 28/12]**
 
 - Le réseau d'un utilisateur est protégé sur toutes les pages qui bloquent ; les adresses qui insistent sur la messagerie sont proposées dans
   « À confirmer » ; drapeau du pays ; tableau des boîtes visées.
@@ -182,7 +182,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai pare-feu, un vrai mailcow.
 - **À mettre à jour** : le serveur seulement.
 
-## Messagerie : cinq ajouts sur le blocage et l'alerte (SPEC § 486) **[À valider]**
+## Messagerie : cinq ajouts sur le blocage et l'alerte (SPEC § 486) **[Validé le 28/12]**
 
 - Blocage de mailcow dit « sans date de fin » ; comptes de mirador protégés ; adresses publiées par erreur montrées ; alerte « Attaque sur la
   messagerie » ; mots de passe refusés dans le résumé de la semaine.
@@ -191,7 +191,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai pare-feu, une vraie attaque.
 - **À mettre à jour** : le serveur seulement.
 
-## Cybersécurité : attaques de partout, boîtes mail des personnes, « Redire dans 30 jours », rapport comparé (SPEC § 487) **[À valider]**
+## Cybersécurité : attaques de partout, boîtes mail des personnes, « Redire dans 30 jours », rapport comparé (SPEC § 487) **[Validé le 28/12]**
 
 - Attaques : messagerie, mirador et sites web en plus de SSH et du pare-feu ; boîte mail d'une personne partie signalée ; point reporté de
   30 jours ; rapport avec la messagerie et le mois d'avant ; mots de passe de messagerie dans la chronologie d'une adresse.
@@ -200,7 +200,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai Stalwart, un vrai départ.
 - **À mettre à jour** : le serveur seulement.
 
-## Cybersécurité : attaques web d'une adresse, oubliés, départ prévu, message du mois (SPEC § 488) **[À valider]**
+## Cybersécurité : attaques web d'une adresse, oubliés, départ prévu, message du mois (SPEC § 488) **[Validé le 28/12]**
 
 - La page d'une adresse montre ses attaques web ; boîtes mail et comptes de mirador sans connexion depuis trois mois ; dernier jour d'une
   personne noté à l'avance, avec un rappel ; un message le 1er du mois.
@@ -208,7 +208,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai envoi, un vrai changement de mois.
 - **À mettre à jour** : le serveur seulement.
 
-## Cybersécurité : comptes sans 2FA, transferts de mails, mailcow pas à jour, essai du rapport (SPEC § 489) **[À valider]**
+## Cybersécurité : comptes sans 2FA, transferts de mails, mailcow pas à jour, essai du rapport (SPEC § 489) **[Validé le 28/12]**
 
 - Compte de mirador sans 2FA depuis une semaine ; transferts de mails jusqu'à « C'est voulu » ; transferts et alias sur la fiche d'une personne ;
   mailcow en retard ; « Envoyer maintenant » pour le rapport du mois.
@@ -216,7 +216,7 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai envoi.
 - **À mettre à jour** : le serveur seulement.
 
-## Cybersécurité : alias qui envoient les mails dehors (SPEC § 490) **[À valider]**
+## Cybersécurité : alias qui envoient les mails dehors (SPEC § 490) **[Validé le 28/12]**
 
 - Un point par alias et par adresse d'ailleurs (mailcow), jusqu'à « C'est voulu » ; pastille « dehors » dans Messagerie › Boîtes.
 - **Mesures** : tout est déjà en mémoire. À traiter 4,0 à 4,6 ms, avec ou sans ce point. Agents : rien ne change.
@@ -226,8 +226,8 @@
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.46.0 (28/12), à valider par l'utilisateur (0.45.0 : validée). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 471 à 490.
+- **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
+- **À valider** : rien.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

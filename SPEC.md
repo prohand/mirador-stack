@@ -1762,7 +1762,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   apparences, jour et nuit, à 390 et 1400 px (contraste, débordement), à 768 et 1024 px en Classique ; clavier et impression. **Pas essayé** : vos domaines, un vrai transfert, un vrai
   détournement. **À mettre à jour** : le serveur seulement.
 
-## 471. Domaines : certificats à vérifier, dits clairement (retour du 28/12) **[À valider]**
+## 471. Domaines : certificats à vérifier, dits clairement (retour du 28/12) **[Validé le 28/12]**
 
 - **Retour** : « Le texte est bizarre ici ? » : la carte « Certificats créés pour vos domaines » disait seulement « Aucun certificat inattendu ».
   On ne savait pas si mirador en avait vu ou pas, et l'explication est cachée en « Sans aides ».
@@ -1774,7 +1774,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Menaces** : rien de nouveau n'est lu ni envoyé. **Coût** : aucun, moins de lignes triées pour une fiche.
 - **Tests** : `TestCertificatsParDomaine`. **À mettre à jour** : le serveur seulement.
 
-## 472. Domaines : date à la main, « C'est voulu », export (accord du 28/12 : « Fais tout ») **[À valider]**
+## 472. Domaines : date à la main, « C'est voulu », export (accord du 28/12 : « Fais tout ») **[Validé le 28/12]**
 
 - **Date d'expiration à la main** : `.eu`, `.de`, `.io`, `.be`… ne la donnent pas, donc aucune alerte. Champ « Expire le » dans les notes,
   montré seulement si le registre ne donne rien. Celle du registre passe toujours devant ; celle des notes n'est jamais recopiée comme une
@@ -1788,7 +1788,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une jointure sur une table de quelques lignes. Page Domaines 2,0 ms avant et après ; fiche 1,7 → 2,2 ms.
 - **Tests** : `TestDomaines472`, `TestSuivi`.
 
-## 473. Messagerie, onglet Rapports : vue d'ensemble et lignes DNS (demandes du 28/12) **[À valider]**
+## 473. Messagerie, onglet Rapports : vue d'ensemble et lignes DNS (demandes du 28/12) **[Validé le 28/12]**
 
 - **Retours** : boîte lue mais page vide, sans dire pourquoi ; « reprendre des idées de mailcow Logs Viewer » (capture). Organisation
   reprise d'après la capture, aucun code.
@@ -1807,14 +1807,14 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Tests** : `TestDemanderRapports`, `TestSansAccord`, `TestDemandesRapports`, `TestPageRapports`, `TestReglagesBoiteRapports`, `TestGarder`.
 - **Pas essayé** : une vraie boîte de l'utilisateur.
 
-## 474. Documents : anciennes sections aux archives (accord du 28/12) **[À valider]**
+## 474. Documents : anciennes sections aux archives (accord du 28/12) **[Validé le 28/12]**
 
 - `SPEC.md` faisait 1,6 Mo et `PROGRES.md` 334 Ko, à relire à chaque session. § 16 à 450 et l'avancement d'avant le § 451 sont dans
   `docs/archives/`, mot pour mot (contrôle ligne à ligne : aucune perdue), avec la liste des titres. Reste : 145 Ko et 12 Ko.
 - « Prochaine étape » réécrite ; l'ancienne, du 10/12, est aux archives.
 - **Coût** : aucun, rien de tout cela n'est dans les programmes.
 
-## 475. Messagerie : vos serveurs vus d'Internet (accord du 28/12 : « Oui », cinq idées reprises de mailcow Logs Viewer) **[À valider]**
+## 475. Messagerie : vos serveurs vus d'Internet (accord du 28/12 : « Oui », cinq idées reprises de mailcow Logs Viewer) **[Validé le 28/12]**
 
 - **Origine** des § 475 à 478 : les fonctions de mailcow Logs Viewer qui manquaient ici. Idées seulement, aucun code repris.
 - **Quels serveurs** : celui de l'adresse écrite dans Messagerie, et ceux que ses domaines annoncent (MX) s'ils sont à vous (même adresse, ou
@@ -1834,7 +1834,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Tests** : `TestServeursMail` (faux DNS, vrais échanges TLS et STARTTLS), `TestMailTiers`, règles et séries.
 - **Pas essayé** : un vrai serveur de messagerie.
 
-## 476. Rapports DMARC : adresses à ne plus compter (accord du 28/12) **[À valider]**
+## 476. Rapports DMARC : adresses à ne plus compter (accord du 28/12) **[Validé le 28/12]**
 
 - **Bouton « Ne plus compter »** sur une adresse qui échoue, pour un domaine : liste de diffusion ou transfert connus, que l'on ne peut pas
   corriger. Pourcentage, messages par jour et conseils ne la comptent plus. Elle reste visible à part, avec « Compter à nouveau ».
@@ -1845,7 +1845,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une petite table dans la base des rapports, créée au démarrage. Page Rapports : 2,8 → 3,4 ms, 48 → 54 Ko.
 - **Tests** : `TestGarder`, `TestMailTiers`.
 
-## 477. Messagerie : ce que les règles de tri ont fait d'un message (accord du 28/12) **[À valider]**
+## 477. Messagerie : ce que les règles de tri ont fait d'un message (accord du 28/12) **[Validé le 28/12]**
 
 - **Sur la page d'un message** : « transféré à », « jeté », « refusé », « réponse d'absence envoyée à », « pas rangé » avec la raison.
 - **Défaut corrigé** : un message transféré ou jeté était dit « Livré dans la boîte ».
@@ -1857,7 +1857,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Pas essayé** : les journaux d'une vraie boîte avec des règles. « Transféré », « jeté » et « pas rangé » : textes retrouvés dans des journaux
   publiés. « Refusé » et « réponse d'absence » : écrits de mémoire, à confirmer ; s'ils diffèrent, rien ne s'affiche.
 
-## 478. Quarantaine : recherche, domaine, tri par score (accord du 28/12) **[À valider]**
+## 478. Quarantaine : recherche, domaine, tri par score (accord du 28/12) **[Validé le 28/12]**
 
 - **Recherche** (adresse, sujet, numéro), **domaine**, **tri** : récents, score le plus haut, le plus bas.
 - **Filtre fait par le serveur** : « Tout cocher » n'emporte jamais une ligne cachée. Après une action, le même filtre revient.
@@ -1865,7 +1865,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : sur la liste déjà en mémoire, sans nouvelle lecture de mailcow. Page : 0,7 → 0,8 ms, 63 → 64 Ko.
 - **Tests** : `TestMailTiers`.
 
-## 479. Messagerie : alerte « nouveau transfert vers l'extérieur » (accord du 28/12 : « Fais tout ») **[À valider]**
+## 479. Messagerie : alerte « nouveau transfert vers l'extérieur » (accord du 28/12 : « Fais tout ») **[Validé le 28/12]**
 
 - **Pourquoi** : après un vol de mot de passe, un pirate ajoute souvent une règle qui lui envoie une copie des mails.
 - **Alerte** *MailTransfertNouveau* (avertissement, 24 h) : une boîte se met à transférer vers une adresse jamais vue, hors de vos domaines.
@@ -1878,7 +1878,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une petite table, une écriture par mail transféré, une question SQL par minute. Page Protection (démonstration) : 2,5 ms.
 - **Tests** : `TestTransferts`, `TestMailTiers`, règles et séries. **Pas essayé** : une vraie règle de transfert.
 
-## 480. Messagerie : port 587 et adresse qui envoie vraiment (accord du 28/12) **[À valider]**
+## 480. Messagerie : port 587 et adresse qui envoie vraiment (accord du 28/12) **[Validé le 28/12]**
 
 - **Port 587** : certificat vérifié comme les autres (STARTTLS). Même alerte *MailCertificatExpire*.
 - **Adresse d'envoi** : elle peut être différente de celle du nom du serveur (proxy, plusieurs adresses). mirador la prend dans les rapports DMARC
@@ -1887,7 +1887,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une connexion de plus par serveur et par jour ; une ou deux questions DNS par adresse et par jour, 20 adresses au plus.
 - **Tests** : `TestServeursMail`, `TestEnvoi`, `TestGarder`. **Pas essayé** : un vrai port 587, de vrais rapports.
 
-## 481. Messagerie : réglage automatique des logiciels (accord du 28/12) **[À valider]**
+## 481. Messagerie : réglage automatique des logiciels (accord du 28/12) **[Validé le 28/12]**
 
 - **`autoconfig.` et `autodiscover.`** de chaque domaine qui reçoit ses mails chez vous : en place, ailleurs ou absent, avec la ligne CNAME à copier.
   `autodiscover` accepté aussi par une ligne SRV.
@@ -1897,7 +1897,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : deux ou trois questions DNS par domaine et par jour. Page État (démonstration) : 1,1 ms, 36 Ko.
 - **Tests** : `TestReglageAuto`, `TestMailTiers`. **Pas essayé** : Outlook, Thunderbird, un téléphone.
 
-## 482. Messagerie : graphiques (demande du 28/12) **[À valider]**
+## 482. Messagerie : graphiques (demande du 28/12) **[Validé le 28/12]**
 
 - **Onglet « Graphiques »**, sur 24 heures, 7 ou 30 jours (selon la durée gardée) : messages reçus, envoyés, internes ; indésirables et refusés ;
   mots de passe refusés ; délai de livraison (médiane et 95 %) ; file d'attente ; boîtes les plus pleines ; principaux correspondants.
@@ -1912,7 +1912,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   Pire cas (200 000 messages, 30 jours) : 0,5 s ; 7 jours : 0,15 s. RAM : rien de gardé.
 - **Tests** : `TestGraphiques`, `TestMailTiers`. **Pas essayé** : Safari, Firefox, un an de vrais relevés.
 
-## 483. Messagerie : bloquer depuis le graphique, et plusieurs à la fois (accord du 28/12) **[À valider]**
+## 483. Messagerie : bloquer depuis le graphique, et plusieurs à la fois (accord du 28/12) **[Validé le 28/12]**
 
 - **Onglet Graphiques** : sous « Mots de passe refusés », les cinq adresses les plus insistantes de la période, avec « Bloquer ». Après, retour
   au même onglet, sur la même période.
@@ -1928,7 +1928,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   (avant : 2,5).
 - **Tests** : `TestPageMail`. **Pas essayé** : un vrai mailcow, un vrai Stalwart.
 
-## 484. Messagerie : bloquer aussi dans mirador, jamais un utilisateur connu (demande du 28/12) **[À valider]**
+## 484. Messagerie : bloquer aussi dans mirador, jamais un utilisateur connu (demande du 28/12) **[Validé le 28/12]**
 
 - **« Bloquer dans mirador »**, à côté de « Bloquer dans mailcow », pour les adresses cochées dans « Mots de passe refusés ». Elles vont dans la
   liste de blocage du § 303, lue par les pare-feu et les VPS : 7 jours, puis 30 et 90 si elles reviennent. Débloquer : Flux bloqués.
@@ -1945,7 +1945,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   Démonstration : Protection 3,2 ms, Graphiques 4,1 à 6,0 ms.
 - **Tests** : `TestUtilisateurs`, `TestPageMail`. **Pas essayé** : de vraies connexions, un vrai pare-feu.
 
-## 485. Messagerie et liste de blocage : même protection partout, adresses proposées, pays, boîtes visées (accord du 28/12) **[À valider]**
+## 485. Messagerie et liste de blocage : même protection partout, adresses proposées, pays, boîtes visées (accord du 28/12) **[Validé le 28/12]**
 
 - **Réseau d'un utilisateur protégé partout** : page d'une adresse, Cybersécurité, Requêtes HTTP, « À confirmer », plages. Refusé, sauf si
   l'administrateur coche « Bloquer même le réseau d'un utilisateur » (un voleur peut être chez le même opérateur). Le nom de la boîte n'est
@@ -1963,7 +1963,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   Démonstration : Protection 2,9 ms, Liste de blocage 1,4, page d'une adresse 5,9, Cybersécurité 18,7.
 - **Tests** : `TestInsistantsVisees`, `TestUtilisateurs`, `TestPageMail`. **Pas essayé** : un vrai pare-feu, un vrai mailcow.
 
-## 486. Messagerie : cinq ajouts sur le blocage et l'alerte (accord du 28/12) **[À valider]**
+## 486. Messagerie : cinq ajouts sur le blocage et l'alerte (accord du 28/12) **[Validé le 28/12]**
 
 - **« Bloquer dans mailcow » n'a pas de date de fin** : écrit sous le bouton et dans la confirmation (mailcow et Stalwart). Dans mirador :
   7 jours, puis 30 et 90.
@@ -1981,7 +1981,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   blocage 1,5, page d'une adresse 6,1. RAM : rien de gardé.
 - **Tests** : `TestAttaque`, `TestPageMail`. **Pas essayé** : un vrai mailcow, un vrai pare-feu, une vraie attaque.
 
-## 487. Cybersécurité : attaques de partout, boîtes mail des personnes, « Redire dans 30 jours », rapport comparé (accord du 28/12) **[À valider]**
+## 487. Cybersécurité : attaques de partout, boîtes mail des personnes, « Redire dans 30 jours », rapport comparé (accord du 28/12) **[Validé le 28/12]**
 
 - **Attaques** : le tableau ajoute les mots de passe de messagerie refusés, les connexions ratées à mirador et les attaques web. Une colonne
   vide n'est pas montrée. Ordre : un mot de passe essayé compte 20, une attaque web 5, un paquet bloqué 1. Moins de 5 mots de passe faux
@@ -2002,7 +2002,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Tests** : `TestAttaquesToutesSources`, `TestPersonneBoite`, `TestPointReporte`, `TestRapportCompare`, `TestChronoMessagerie`.
   **Pas essayé** : un vrai mailcow, un vrai Stalwart, un vrai départ.
 
-## 488. Cybersécurité : attaques web d'une adresse, oubliés, départ prévu, message du mois (accord du 28/12) **[À valider]**
+## 488. Cybersécurité : attaques web d'une adresse, oubliés, départ prévu, message du mois (accord du 28/12) **[Validé le 28/12]**
 
 - **Page d'une adresse** (défaut corrigé) : elle disait « Rien d'autre » pour une adresse montrée dans Attaques pour ses attaques web. Une
   section « Attaques web, 7 jours » : machine, genre, chemin, nombre ; « le site a répondu » en premier. Quinze lignes au plus, le total est entier.
@@ -2024,7 +2024,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Tests** : `TestAdresseAttaquesWeb`, `TestBoitesOubliees`, `TestMiradorOublies`, `TestDepartPrevu`, `TestMessageRapport`.
   **Pas essayé** : un vrai mailcow, un vrai envoi de message, un vrai changement de mois.
 
-## 489. Cybersécurité : comptes sans 2FA, transferts de mails, mailcow pas à jour, essai du rapport (accord du 28/12) **[À valider]**
+## 489. Cybersécurité : comptes sans 2FA, transferts de mails, mailcow pas à jour, essai du rapport (accord du 28/12) **[Validé le 28/12]**
 
 - **Compte de mirador sans 2FA depuis une semaine** (attention) : le premier qui a le mot de passe crée la 2FA à sa place. La semaine
   repart quand un administrateur efface la 2FA, change le mot de passe ou réactive le compte. Pas dit pour un compte lié à la
@@ -2045,7 +2045,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Tests** : `TestMiradorSans2FA`, `TestTransfertsPersonne`, `TestVersionMail`, `TestEssaiRapport`. **Pas essayé** : un vrai mailcow, un
   vrai envoi de message.
 
-## 490. Cybersécurité : alias qui envoient les mails dehors (accord du 28/12) **[À valider]**
+## 490. Cybersécurité : alias qui envoient les mails dehors (accord du 28/12) **[Validé le 28/12]**
 
 - **Alias qui envoient les mails dehors** (mailcow, information) : un point par alias et par adresse, jusqu'à « C'est voulu ». Une nouvelle
   adresse est un nouveau point. Le § 489 ne voyait que les règles de tri d'une boîte. Alias désactivé : rien. 200 lignes au plus.
