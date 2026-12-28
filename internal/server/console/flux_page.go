@@ -134,6 +134,7 @@ type ligneFil struct {
 }
 
 type donneesFlux struct {
+	ListeActive             bool        // liste de blocage activée : dire que ses paquets sont comptés à part (SPEC § 509)
 	Blocage                 *vueBlocage // onglet « Liste de blocage » (27/11, SPEC § 323)
 	Periode, Vue            string
 	Periodes                []lienFlux
@@ -387,6 +388,7 @@ func (c *Console) pageFlux(q *req) {
 			}
 		}
 	}
+	d.ListeActive = c.lireBlocage(q.r.Context()).Actif
 	d.Table = c.tableauSources(q.r.Context(), q.t)
 	outils := map[string]string{}
 	for _, l := range d.Table {

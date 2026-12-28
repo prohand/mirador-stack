@@ -887,16 +887,20 @@ func versionCourte(v string) string {
 	return v
 }
 
+// nombreCourt : « 823 », « 1 029 », « 24 k », « 1,2 M » (écriture française ;
+// i18n.Valeur pour l'anglais).
 func nombreCourt(v float64) string {
 	switch {
 	case v >= 1e6:
-		return strconv.FormatFloat(v/1e6, 'f', 1, 64) + " M"
+		return virgule(strconv.FormatFloat(v/1e6, 'f', 1, 64)) + " M"
 	case v >= 10000:
 		return strconv.FormatFloat(v/1000, 'f', 0, 64) + " k"
+	case v >= 1000:
+		return nombreLisible(int(math.Round(v)))
 	case v >= 10 || v == math.Trunc(v):
 		return strconv.FormatFloat(v, 'f', 0, 64)
 	}
-	return strconv.FormatFloat(v, 'f', 1, 64)
+	return virgule(strconv.FormatFloat(v, 'f', 1, 64))
 }
 
 func premierTexte(a, b string) string {

@@ -2332,5 +2332,13 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Anglais** : Trafic web écrivait ses valeurs à la française (« 20,8 Mo »), l'onglet « Mesures » de CrowdSec n'était pas traduit ; plus cinq petits
   textes ou unités (audit, domaines, schéma réseau, tableaux). Trouvés en lisant 151 pages de la démo en anglais.
 - **Français** : Trafic web écrit « 1,2 M », plus « 1.2 M ».
+- **Relecture de 153 pages en français** (demande du 28/12, « d'autres trucs de ce genre ») :
+  - Cybersécurité : « Bloqués » et « Paquets bloqués » deviennent « Blocages des pare-feu » ; les tuiles disent leur période (elle n'était que dans la bulle).
+  - Flux bloqués : liste activée, la page dit que les paquets jetés par la liste sur les VPS sont comptés à part. Santé : « bloqués par la liste 7 j ».
+  - Disques : « Secteurs en attente », « Erreurs non corrigées ». Envois : « En file d'attente », « Échec », « Résumé » (« En_file », « Echec » avant).
+  - Trafic web : « le 28/12 à 13:50 », « 1 029 ».
+  - Accents oubliés dans les règles et tableaux livrés (OPNsense, UniFi, Synology, onduleur) : « Mémoire utilisée à 92 % » au lieu de « Memoire utilisee a ».
+    Règles et tableaux se mettent à jour seuls au démarrage ; un tableau modifié dans l'interface garde ses textes. Les anciennes traductions restent pour l'historique.
 - **Calcul** : aucun chiffre ne change. **Menaces** : rien de nouveau. **Coût** : rien de mesurable. Agents et script des VPS : rien ne change.
-- **Tests** : `TestTraficWebValeursEnAnglais`, `TestAuditCaracteresEnAnglais`, `TestValeur` ; `TestClesTraduites` lit aussi les noms d'onglets.
+- **Tests** : `TestTraficWebValeursEnAnglais`, `TestAuditCaracteresEnAnglais`, `TestValeur` ; `TestStatutsEnClair`, `TestNombreCourt`,
+  `TestTextesLivresAvecAccents` ; `TestClesTraduites` lit aussi les noms d'onglets.

@@ -129,10 +129,11 @@ func motTechnique(m string) string {
 		return l
 	}
 	if l, ok := map[string]string{
-		"debut": "Début", "fin": "Fin", "securite": "Sécurité", "test": "Test", // types d'envoi
+		"debut": "Début", "fin": "Fin", "securite": "Sécurité", "test": "Test", "resume": "Résumé", "ipam": "IPAM", // types d'envoi
 		"ombre": "Mode ombre (rien envoyé)", "file": "File d'attente", "telegram": "Telegram", "olvid": "Olvid", "email": "E-mail", // canaux
 		"regle": "Règle", "regle_supprimee": "Règle supprimée", "regle_desactivee": "Règle désactivée", "regle_activee": "Règle activée", "regle_sauf": "Machines exclues", // historique
 		"planifiee": "Planifiée", "manuelle": "Manuelle", "ok": "OK", "Ok": "OK", "erreur": "Erreur", "echec": "Échec", // sauvegardes
+		"demandee": "Demandée", "en_cours": "En cours", "en_file": "En file d'attente", // états d'un envoi ou d'une sauvegarde
 	}[m]; ok {
 		return l
 	}

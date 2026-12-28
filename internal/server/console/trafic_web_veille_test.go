@@ -75,7 +75,7 @@ func TestTraficWebVeille(t *testing.T) {
 		}
 		return append(l, d.Ecart)
 	}
-	if got := strings.Join(lire("1h"), " | "); got != "Ne reçoit plus rien muet | Erreurs du serveur casse | Beaucoup plus de requêtes monte | Beaucoup moins de requêtes baisse | Réponses lentes lent | stable · hier à la même heure : 7200" {
+	if got := strings.Join(lire("1h"), " | "); got != "Ne reçoit plus rien muet | Erreurs du serveur casse | Beaucoup plus de requêtes monte | Beaucoup moins de requêtes baisse | Réponses lentes lent | stable · hier à la même heure : 7\u202f200" {
 		t.Errorf("1 h : %s", got)
 	}
 	// 24 h : deux heures de silence ne suffisent pas.

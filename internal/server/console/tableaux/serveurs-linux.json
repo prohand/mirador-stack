@@ -41,7 +41,7 @@
         {
           "type": "chiffre",
           "titre": "Muettes",
-          "description": "Machines sans métrique depuis plus de 5 minutes, sur les dernières 24 heures. Au-delà, une machine arrêtée disparait du compteur.",
+          "description": "Machines sans métrique depuis plus de 5 minutes, sur les dernières 24 heures. Au-delà, une machine arrêtée disparaît du compteur.",
           "unite": "short",
           "decimales": 0,
           "seuils": [
@@ -596,7 +596,7 @@
             {
               "id": "B",
               "expr": "-sum by (instance) (rate(node_disk_written_bytes_total{instance=~\"$instance\"}[$__rate_interval]))",
-              "legende": "{{instance}} ecriture"
+              "legende": "{{instance}} écriture"
             }
           ]
         }

@@ -170,7 +170,7 @@ func texteRapportMois(l i18n.Langue, v vueRapport, base string) string {
 	ligne("Alertes de sécurité", v.Alertes, v.Avant.Alertes, false)
 	ligne("Connexions SSH ratées", v.SSH, v.Avant.SSH, false)
 	ligne("Mots de passe de messagerie refusés", v.Mail, v.Avant.Mail, false)
-	ligne("Paquets bloqués", v.Flux, v.Avant.Flux, false)
+	ligne("Blocages des pare-feu", v.Flux, v.Avant.Flux, false)
 	for _, d := range v.Departs {
 		if d.Reste > 0 {
 			b = append(b, i18n.Tf(l, "👋 %s : %d accès à fermer", d.Nom, d.Reste))

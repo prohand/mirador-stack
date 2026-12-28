@@ -129,12 +129,12 @@
             {
               "de": 2,
               "a": 10,
-              "texte": "Operation en cours",
+              "texte": "Opération en cours",
               "couleur": "attention"
             },
             {
               "valeur": "11",
-              "texte": "Degrade",
+              "texte": "Dégradé",
               "couleur": "erreur"
             },
             {
@@ -145,7 +145,7 @@
             {
               "de": 13,
               "a": 20,
-              "texte": "Operation en cours",
+              "texte": "Opération en cours",
               "couleur": "attention"
             },
             {
@@ -164,7 +164,7 @@
         {
           "type": "chiffre",
           "titre": "Santé des disques",
-          "description": "Pire état de sante parmi tous les disques (analyse SMART de DSM).",
+          "description": "Pire état de santé parmi tous les disques (analyse SMART de DSM).",
           "unite": "none",
           "decimales": 0,
           "correspondances": [
@@ -185,7 +185,7 @@
             },
             {
               "valeur": "4",
-              "texte": "Defaillant",
+              "texte": "Défaillant",
               "couleur": "erreur"
             }
           ],
@@ -237,7 +237,7 @@
             },
             {
               "valeur": "2",
-              "texte": "A jour",
+              "texte": "À jour",
               "couleur": "ok"
             },
             {
@@ -401,7 +401,7 @@
                 },
                 {
                   "valeur": "2",
-                  "texte": "A jour",
+                  "texte": "À jour",
                   "couleur": "ok"
                 },
                 {
@@ -518,12 +518,12 @@
                 {
                   "de": 2,
                   "a": 10,
-                  "texte": "Operation en cours",
+                  "texte": "Opération en cours",
                   "couleur": "attention"
                 },
                 {
                   "valeur": "11",
-                  "texte": "Degrade",
+                  "texte": "Dégradé",
                   "couleur": "erreur"
                 },
                 {
@@ -534,7 +534,7 @@
                 {
                   "de": 13,
                   "a": 20,
-                  "texte": "Operation en cours",
+                  "texte": "Opération en cours",
                   "couleur": "attention"
                 },
                 {
@@ -659,17 +659,17 @@
                 },
                 {
                   "valeur": "2",
-                  "texte": "Initialise",
+                  "texte": "Initialisé",
                   "couleur": "ok"
                 },
                 {
                   "valeur": "3",
-                  "texte": "Non initialise",
+                  "texte": "Non initialisé",
                   "couleur": "attention"
                 },
                 {
                   "valeur": "4",
-                  "texte": "Partition systeme en panne",
+                  "texte": "Partition système en panne",
                   "couleur": "erreur"
                 },
                 {
@@ -700,7 +700,7 @@
                 },
                 {
                   "valeur": "4",
-                  "texte": "Defaillant",
+                  "texte": "Défaillant",
                   "couleur": "erreur"
                 }
               ]
@@ -815,7 +815,7 @@
             {
               "id": "B",
               "expr": "-sum by (instance, storageIODevice) (rate(storageIONWrittenX{job=\"snmp\", instance=~\"$nas\"}[$__rate_interval]))",
-              "legende": "{{instance}} {{storageIODevice}} ecriture"
+              "legende": "{{instance}} {{storageIODevice}} écriture"
             }
           ]
         },
@@ -884,7 +884,7 @@
       ]
     },
     {
-      "titre": "Onduleur branche sur le NAS (vide s'il n'y en a pas)",
+      "titre": "Onduleur branché sur le NAS (vide s'il n'y en a pas)",
       "panneaux": [
         {
           "type": "chiffre",
@@ -1006,7 +1006,7 @@
     }
   ],
   "ignores": [
-    "Lignes recues : requête LogsQL : voir la page Logs",
+    "Lignes reçues : requête LogsQL : voir la page Logs",
     "Erreurs : requête LogsQL : voir la page Logs",
     "Avertissements : requête LogsQL : voir la page Logs",
     "Volume par programme : requête LogsQL : voir la page Logs",

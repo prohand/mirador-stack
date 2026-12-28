@@ -363,7 +363,12 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 	pointe, quand := pointeTW(grille, piles)
 	bas := ""
 	if pointe > 0 {
-		bas = q.Tf("pointe : %s req/min à %s", q.nombreTW(pointe), q.V(quandTW(quand, p.Duree)))
+		jour, heure, long := strings.Cut(quandTW(quand, p.Duree), " ")
+		if long { // plusieurs jours : « le 28/12 à 13:50 »
+			bas = q.Tf("pointe : %s req/min le %s à %s", q.nombreTW(pointe), jour, heure)
+		} else {
+			bas = q.Tf("pointe : %s req/min à %s", q.nombreTW(pointe), jour)
+		}
 	}
 	val, unite := nombreUniteTW(tot)
 	d.Kpis = append(d.Kpis, kpiTW{Titre: q.Tf("Requêtes sur %s", d.NomPeriode), Valeur: q.V(val), Unite: unite, Bas: bas, Ecart: d.Ecart})
@@ -866,7 +871,7 @@ func barreCodesTW(par map[string]float64, total float64) template.HTML {
 // --- Mise en forme ---------------------------------------------------------------------
 
 // nombreTW : « 1,2 M », ou « 1.2 M » en anglais.
-func (q *req) nombreTW(v float64) string { return q.V(virgule(nombreCourt(v))) }
+func (q *req) nombreTW(v float64) string { return q.V(nombreCourt(v)) }
 
 func nombreUniteTW(v float64) (string, string) {
 	switch {

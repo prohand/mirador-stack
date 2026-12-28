@@ -313,6 +313,7 @@
 ## Liste de blocage plus claire, oublis en anglais (SPEC § 509) **[À valider]**
 
 - « Paquets bloqués grâce à la liste » (comptés par les VPS) et « Blocages des pare-feu » (compte général). Trafic web et CrowdSec en anglais corrigés.
+- Relecture de tout le français : « Blocages des pare-feu » dans Cybersécurité, périodes des tuiles, états des envois, accents des règles livrées.
 - **Mesures** : des textes seulement ; RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
 
 ## Prochaine étape

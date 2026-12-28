@@ -1446,7 +1446,8 @@ Containers: nothing to do if the access log goes to standard output.
   The **hosting provider** is written next to each address. Figures at the top
   of the page; bar under each number: share of the most blocked one in the list.
   **Packets blocked by the list**: those your VPSs dropped because the address is in the list. OPNsense reads the list but does not give
-  this figure. **Firewall blocks** (addresses and ranges to confirm): all the blocks of your firewalls, without the list. **Who reads the
+  this figure. **Firewall blocks** (addresses and ranges to confirm): all the blocks of your firewalls. Same name in
+  Cybersecurity (tile, Attacks, Monthly report). Packets dropped by the list on your VPSs are not counted there. **Who reads the
   list**: last read and packets blocked by each VPS; an alert is sent when a
   usual reader stops reading. **Is this
   address blocked?**: type it, the page says whether it is, by which range and

@@ -22,7 +22,7 @@
         {
           "type": "chiffre",
           "titre": "Dernière remontée",
-          "description": "Ancienneté de la dernière métrique reçue de Telegraf. Au-delà de 5 minutes, OPNsense n'envoie plus rien (Telegraf arrêté, lien coupe, token refusé).",
+          "description": "Ancienneté de la dernière métrique reçue de Telegraf. Au-delà de 5 minutes, OPNsense n'envoie plus rien (Telegraf arrêté, lien coupé, token refusé).",
           "unite": "s",
           "decimales": 0,
           "seuils": [
@@ -226,7 +226,7 @@
             {
               "id": "B",
               "expr": "avg(cpu_usage_system{host=~\"$host\", cpu=\"cpu-total\"})",
-              "legende": "systeme"
+              "legende": "système"
             },
             {
               "id": "C",
@@ -244,7 +244,7 @@
             {
               "id": "A",
               "expr": "max(mem_used_percent{host=~\"$host\"})",
-              "legende": "memoire"
+              "legende": "mémoire"
             },
             {
               "id": "B",
@@ -277,7 +277,7 @@
             {
               "id": "D",
               "expr": "max(system_n_cpus{host=~\"$host\"})",
-              "legende": "coeurs"
+              "legende": "cœurs"
             }
           ]
         },
@@ -390,7 +390,7 @@
             {
               "id": "A",
               "expr": "max(pf_entries{host=~\"$host\"})",
-              "legende": "etats"
+              "legende": "états"
             }
           ]
         },
@@ -403,7 +403,7 @@
             {
               "id": "A",
               "expr": "sum(rate(pf_inserts{host=~\"$host\"}[$__rate_interval]))",
-              "legende": "creations"
+              "legende": "créations"
             },
             {
               "id": "B",
@@ -421,12 +421,12 @@
             {
               "id": "A",
               "expr": "sum(rate(pf_match{host=~\"$host\"}[$__rate_interval]))",
-              "legende": "paquets ayant declenche une regle"
+              "legende": "paquets ayant déclenché une règle"
             },
             {
               "id": "B",
               "expr": "sum(rate(pf_searches{host=~\"$host\"}[$__rate_interval]))",
-              "legende": "recherches dans la table d'etats"
+              "legende": "recherches dans la table d'états"
             }
           ]
         }
@@ -470,7 +470,7 @@
             {
               "id": "A",
               "expr": "sum(rate(unbound_total_num_queries{host=~\"$host\"}[$__rate_interval]))",
-              "legende": "requetes"
+              "legende": "requêtes"
             },
             {
               "id": "B",
@@ -483,7 +483,7 @@
     }
   ],
   "ignores": [
-    "Lignes recues : requête LogsQL : voir la page Logs",
+    "Lignes reçues : requête LogsQL : voir la page Logs",
     "Erreurs : requête LogsQL : voir la page Logs",
     "Avertissements : requête LogsQL : voir la page Logs",
     "Applications : requête LogsQL : voir la page Logs",

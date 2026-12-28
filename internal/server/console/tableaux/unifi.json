@@ -492,12 +492,12 @@
             {
               "id": "A",
               "expr": "sum by (name) (rate(unpoller_device_receive_bytes_total{name=~\"$device\"}[$__rate_interval])) * 8",
-              "legende": "{{name}} recu"
+              "legende": "{{name}} reçu"
             },
             {
               "id": "B",
               "expr": "-sum by (name) (rate(unpoller_device_transmit_bytes_total{name=~\"$device\"}[$__rate_interval])) * 8",
-              "legende": "{{name}} envoye"
+              "legende": "{{name}} envoyé"
             }
           ]
         },
@@ -521,8 +521,8 @@
       "panneaux": [
         {
           "type": "courbe",
-          "titre": "Trafic par port (les 10 plus charges)",
-          "description": "Ports actifs les plus charges, entrées et sorties additionnées.",
+          "titre": "Trafic par port (les 10 plus chargés)",
+          "description": "Ports actifs les plus chargés, entrées et sorties additionnées.",
           "unite": "bps",
           "requetes": [
             {
@@ -535,7 +535,7 @@
         {
           "type": "courbe",
           "titre": "PoE par port",
-          "description": "Puissance fournie par chaque port PoE (bornes, cameras...).",
+          "description": "Puissance fournie par chaque port PoE (bornes, caméras...).",
           "unite": "watt",
           "requetes": [
             {
@@ -611,13 +611,13 @@
     }
   ],
   "ignores": [
-    "Evenements : requête LogsQL : voir la page Logs",
+    "Événements : requête LogsQL : voir la page Logs",
     "Alarmes : requête LogsQL : voir la page Logs",
-    "Detections IDS/IPS : requête LogsQL : voir la page Logs",
+    "Détections IDS/IPS : requête LogsQL : voir la page Logs",
     "Anomalies : requête LogsQL : voir la page Logs",
     "Volume par type : requête LogsQL : voir la page Logs",
-    "Evenements les plus frequents : requête LogsQL : voir la page Logs",
-    "Evenements : panneau de logs : voir la page Logs"
+    "Événements les plus fréquents : requête LogsQL : voir la page Logs",
+    "Événements : panneau de logs : voir la page Logs"
   ],
   "icone": "wifi",
   "teinte": "bleu"

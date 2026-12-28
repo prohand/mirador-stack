@@ -123,7 +123,7 @@ func (c *Console) ligneScriptBlocage(ctx context.Context, t time.Time) ligneSant
 	}
 	l.Chiffres = []chiffreSante{{strconv.Itoa(len(noms)-len(retards)) + " / " + strconv.Itoa(len(noms)), "liste à jour"},
 		{dureeLisible(t.Sub(time.Unix(vieille, 0))), "lecture la plus ancienne"},
-		{nombreCourt(float64(paquets)), "paquets bloqués 7 j"}}
+		{nombreCourt(float64(paquets)), "bloqués par la liste 7 j"}}
 	return l
 }
 
