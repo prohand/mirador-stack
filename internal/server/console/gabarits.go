@@ -424,6 +424,7 @@ func fonctionsFR() template.FuncMap {
 		"choixIcone": func(icone, teinte string, icones, teintes []string) map[string]any {
 			return map[string]any{"Icone": icone, "Teinte": teinte, "Icones": icones, "Teintes": teintes}
 		},
+		"scenarioCS": scenarioCS,
 		// nomPays : « FR » → « France (FR) » quand le nom est connu.
 		"nomPays": func(code string) string {
 			if n, ok := nomsPays[code]; ok {

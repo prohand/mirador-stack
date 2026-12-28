@@ -343,13 +343,21 @@ func crowdsecDemo(t *testing.T, s *Serveur, now int64) {
 		}
 		if strings.Contains(a.Scenario, "ssh") {
 			a.Evenements = []map[string]string{{"log_type": "ssh_failed-auth", "service": "ssh", "target_user": "root"}, {"log_type": "ssh_failed-auth", "service": "ssh", "target_user": "admin"}}
+		} else if strings.Contains(a.Scenario, "postfix") {
+			a.Evenements = []map[string]string{{"log_type": "postfix", "service": "smtp", "message": "554 5.7.1 Relay access denied"}}
 		} else {
-			a.Evenements = []map[string]string{{"http_path": "/.env", "http_status": "404", "http_verb": "GET", "http_user_agent": "Mozilla/5.0 (compatible; exemple)", "target_fqdn": "www.example.org"}, {"http_path": "/wp-login.php?redirect_to=https%3A%2F%2Fwww.example.org%2Fwp-admin%2F", "http_status": "404", "http_verb": "GET", "target_fqdn": "www.example.org"}}
+			site := []string{"www.example.org", "nuage.example.org", "photos.example.org"}[i*i%11%3]
+			a.Evenements = []map[string]string{{"http_path": "/.env", "http_status": "404", "http_verb": "GET", "http_user_agent": "Mozilla/5.0 (compatible; exemple)", "target_fqdn": site}, {"http_path": "/wp-login.php?redirect_to=https%3A%2F%2Fwww.example.org%2Fwp-admin%2F", "http_status": "404", "http_verb": "GET", "target_fqdn": site}}
 		}
 		if i%3 > 0 && !a.Simulee {
 			a.Decisions = []fausselapi.Decision{{Origine: "crowdsec", Scenario: a.Scenario, Fin: a.T.Add(4 * time.Hour)}}
 		}
 		faux.Ajouter(a)
+	}
+	for i := range 14 { // une machine qui ne dit plus rien, un scénario nouveau, une adresse jamais bannie
+		faux.Ajouter(fausselapi.Alerte{T: ici.Add(-9*24*time.Hour - time.Duration(i)*5*time.Hour), Scenario: "crowdsecurity/ssh-bf", Machine: "vps-lyon", Valeur: "203.0.113.200", Pays: "VN", AS: "Exemple Telecom", N: 6})
+		faux.Ajouter(fausselapi.Alerte{T: ici.Add(-time.Duration(i) * 97 * time.Minute), Scenario: "crowdsecurity/http-wordpress-scan", Machine: "traefik", Valeur: "192.0.2.41", Pays: "IN", AS: "Nuage Exemple SARL", N: 9 + i,
+			Evenements: []map[string]string{{"http_path": "/xmlrpc.php", "http_status": "404", "http_verb": "POST", "target_fqdn": "www.example.org"}}})
 	}
 	for i := range 9 { // déjà connue de la page Attaques
 		faux.Ajouter(fausselapi.Alerte{T: ici.Add(-time.Duration(i+1) * time.Hour), Scenario: "crowdsecurity/postfix-spam", Machine: "mail", Valeur: "45.155.205.9", Pays: "RU", AS: "HEBERGEUR-EXEMPLE", N: 12,

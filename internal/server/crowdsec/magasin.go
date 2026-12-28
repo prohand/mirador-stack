@@ -30,7 +30,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS alertes(
 	id INTEGER PRIMARY KEY, t INTEGER NOT NULL, fin INTEGER NOT NULL, scenario TEXT NOT NULL, message TEXT NOT NULL, machine TEXT NOT NULL,
 	portee TEXT NOT NULL, valeur TEXT NOT NULL, pays TEXT NOT NULL, reseau TEXT NOT NULL, n INTEGER NOT NULL, simulee INTEGER NOT NULL,
-	bannie INTEGER NOT NULL, detail TEXT NOT NULL);
+	bannie INTEGER NOT NULL, detail TEXT NOT NULL, cible TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS alertes_t ON alertes(t);
 CREATE INDEX IF NOT EXISTS alertes_valeur ON alertes(valeur, t);
 CREATE TABLE IF NOT EXISTS decisions(
@@ -50,6 +50,7 @@ type Alerte struct {
 	Machine           string
 	Portee, Valeur    string // Ip, Range… et l'adresse
 	Pays, Reseau      string
+	Cible             string // site ou service visé
 	N                 int
 	Simulee, Bannie   bool // Bannie : une décision a été prise
 	Detail            Detail
@@ -125,6 +126,7 @@ func convertir(a *alerteLAPI, t time.Time) (x Alerte, ok bool) {
 	for _, e := range a.Evenements {
 		x.Detail.Evenements = append(x.Detail.Evenements, Evenement{lireDate(e.Le), infos(e.Metas)})
 	}
+	x.Cible = cibleDe(x.Detail)
 	for _, d := range a.Decisions {
 		duree, err := time.ParseDuration(d.Duree)
 		if d.ID <= 0 || err != nil {
@@ -134,6 +136,25 @@ func convertir(a *alerteLAPI, t time.Time) (x Alerte, ok bool) {
 			Valeur: adresseUnie(nettoyer(d.Valeur, maxTexte)), Origine: nettoyer(d.Origine, 40), Scenario: nettoyer(d.Scenario, maxTexte)})
 	}
 	return x, true
+}
+
+// cibleDe : le site visé, sinon le service (ssh, smtp…).
+func cibleDe(d Detail) string {
+	for _, cle := range []string{"target_fqdn", "service"} {
+		for _, e := range d.Evenements {
+			for _, x := range e.Infos {
+				if x.Cle == cle {
+					return nettoyer(x.Valeur, maxTexte)
+				}
+			}
+		}
+		for _, x := range d.Contexte {
+			if x.Cle == cle {
+				return nettoyer(strings.Trim(x.Valeur, `"`), maxTexte)
+			}
+		}
+	}
+	return ""
 }
 
 func paysSur(s string) string {
@@ -199,10 +220,10 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	al, err := tx.PrepareContext(ctx, `INSERT INTO alertes(id, t, fin, scenario, message, machine, portee, valeur, pays, reseau, n, simulee, bannie, detail)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET t = excluded.t, fin = excluded.fin, scenario = excluded.scenario, message = excluded.message,
+	al, err := tx.PrepareContext(ctx, `INSERT INTO alertes(id, t, fin, scenario, message, machine, portee, valeur, pays, reseau, n, simulee, bannie, detail, cible)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET t = excluded.t, fin = excluded.fin, scenario = excluded.scenario, message = excluded.message,
 		machine = excluded.machine, portee = excluded.portee, valeur = excluded.valeur, pays = excluded.pays, reseau = excluded.reseau, n = excluded.n,
-		simulee = excluded.simulee, bannie = excluded.bannie, detail = excluded.detail
+		simulee = excluded.simulee, bannie = excluded.bannie, detail = excluded.detail, cible = excluded.cible
 		WHERE t != excluded.t OR scenario != excluded.scenario OR valeur != excluded.valeur OR bannie < excluded.bannie`)
 	if err != nil {
 		return err
@@ -217,7 +238,7 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 	}
 	defer de.Close()
 	for _, a := range l {
-		if _, err := al.ExecContext(ctx, a.ID, a.T, a.Fin, a.Scenario, a.Message, a.Machine, a.Portee, a.Valeur, a.Pays, a.Reseau, a.N, a.Simulee, a.Bannie, detailTexte(a.Detail)); err != nil {
+		if _, err := al.ExecContext(ctx, a.ID, a.T, a.Fin, a.Scenario, a.Message, a.Machine, a.Portee, a.Valeur, a.Pays, a.Reseau, a.N, a.Simulee, a.Bannie, detailTexte(a.Detail), a.Cible); err != nil {
 			return err
 		}
 		if a.Simulee { // rien n'est banni
@@ -320,6 +341,8 @@ type Filtre struct {
 	Valeur                          string // adresse exacte
 	Bannies                         string // "oui", "non"
 	Simulees                        bool   // aussi celles qui ne bannissent pas
+	Cible                           string // site ou service visé
+	Revenues                        bool   // après la fin d'un bannissement
 }
 
 func (f Filtre) ou() (string, []any) {
@@ -331,7 +354,7 @@ func (f Filtre) ou() (string, []any) {
 	if f.Fin > 0 {
 		et("t < ?", f.Fin)
 	}
-	for _, x := range [][2]string{{"scenario", f.Scenario}, {"machine", f.Machine}, {"pays", f.Pays}, {"reseau", f.Reseau}, {"valeur", f.Valeur}} {
+	for _, x := range [][2]string{{"scenario", f.Scenario}, {"machine", f.Machine}, {"pays", f.Pays}, {"reseau", f.Reseau}, {"valeur", f.Valeur}, {"cible", f.Cible}} {
 		if x[1] != "" {
 			et(x[0]+" = ?", x[1])
 		}
@@ -346,17 +369,20 @@ func (f Filtre) ou() (string, []any) {
 	case "non":
 		et("bannie = 0")
 	}
+	if f.Revenues {
+		et(`EXISTS (SELECT 1 FROM decisions d WHERE d.valeur = alertes.valeur AND d.levee = 0 AND d.fin < alertes.t)`)
+	}
 	if !f.Simulees {
 		et("simulee = 0")
 	}
 	return strings.Join(c, " AND "), args
 }
 
-const colonnes = `id, t, fin, scenario, message, machine, portee, valeur, pays, reseau, n, simulee, bannie, detail`
+const colonnes = `id, t, fin, scenario, message, machine, portee, valeur, pays, reseau, n, simulee, bannie, detail, cible`
 
 func lireAlerte(lire func(...any) error) (a Alerte, err error) {
 	var detail string
-	if err = lire(&a.ID, &a.T, &a.Fin, &a.Scenario, &a.Message, &a.Machine, &a.Portee, &a.Valeur, &a.Pays, &a.Reseau, &a.N, &a.Simulee, &a.Bannie, &detail); err == nil && detail != "" {
+	if err = lire(&a.ID, &a.T, &a.Fin, &a.Scenario, &a.Message, &a.Machine, &a.Portee, &a.Valeur, &a.Pays, &a.Reseau, &a.N, &a.Simulee, &a.Bannie, &detail, &a.Cible); err == nil && detail != "" {
 		_ = json.Unmarshal([]byte(detail), &a.Detail) // écrit par nous
 	}
 	return a, err
@@ -409,12 +435,14 @@ type Rang struct {
 	Le     int64
 }
 
-var classements = map[string]bool{"scenario": true, "machine": true, "pays": true, "reseau": true, "valeur": true}
+var errClassement = errors.New("classement inconnu")
+
+var classements = map[string]bool{"scenario": true, "machine": true, "pays": true, "reseau": true, "valeur": true, "cible": true}
 
 // Classer : par scenario, machine, pays, reseau ou valeur (adresse).
 func (s *Suivi) Classer(ctx context.Context, f Filtre, par string, nb int) (l []Rang, err error) {
 	if !classements[par] {
-		return nil, errors.New("classement inconnu")
+		return nil, errClassement
 	}
 	ou, args := f.ou()
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+par+`, count(*), max(pays), max(reseau), max(t) FROM alertes WHERE `+ou+` AND `+par+` != ''

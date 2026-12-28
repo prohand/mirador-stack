@@ -64,6 +64,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET "+cheminCrowdsec, c.admin(c.pageCrowdsec)) // SPEC § 504
 	m.HandleFunc("GET "+cheminCrowdsec+"/alert/{id}", c.admin(c.pageAlerteCrowdsec))
 	m.HandleFunc("GET /crowdsec.csv", c.admin(c.csvCrowdsec))
+	m.HandleFunc("GET /crowdsec.json", c.admin(c.csvCrowdsec))
 	m.HandleFunc("POST "+cheminCrowdsec, c.admin(c.postCrowdsec))
 	m.HandleFunc("POST /mail/reports", c.admin(c.postRapportsFichiers))                      // rapports DMARC et TLS (SPEC § 381)
 	m.HandleFunc("GET /address", c.admin(c.pageAdresse))                                     // une adresse IP (SPEC § 349)

@@ -9,6 +9,8 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -17,7 +19,6 @@ import (
 	"strings"
 	"time"
 
-	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/crowdsec"
 )
 
@@ -30,6 +31,7 @@ const (
 	parPageCS      = 50
 	maxCSVCS       = 20_000
 	maxDebannir    = 100
+	maxBannir      = 20
 )
 
 var ongletsCrowdsec = []ongletCyber{{"", "Vue d'ensemble"}, {"bannissements", "Bannissements"}, {"alertes", "Alertes"}, {"listes", "Listes blanches"}, {"reglages", "Réglages"}}
@@ -48,19 +50,36 @@ var dureesBan = []struct {
 	D        time.Duration
 }{{"4h", "4 heures", 4 * time.Hour}, {"1j", "1 jour", unJour}, {"7j", "7 jours", 7 * unJour}, {"30j", "30 jours", 30 * unJour}, {"90j", "90 jours", 90 * unJour}, {"1a", "1 an", crowdsec.DureeMax}}
 
+// finsBan : bannissements qui se terminent bientôt.
+type finBan struct {
+	Cle, Nom string
+	D        time.Duration
+}
+
+var finsBan = []finBan{{"1h", "dans l'heure", time.Hour}, {"24h", "dans les 24 h", unJour}, {"7j", "dans les 7 jours", 7 * unJour}}
+
 // originesCS : qui a banni.
 var originesCS = map[string]string{"crowdsec": "un scénario", "cscli": "à la main", "console": "console en ligne", "cscli-import": "liste importée", "remediation_sync": "console en ligne"}
 
 type barreCS struct {
 	crowdsec.Rang
+	Texte string // nom lisible
 	Pct   int
 	Lien  string
-	Actif bool // banni en ce moment (adresses)
 }
 
 type classementCS struct {
 	Titre, Genre string
 	Lignes       []barreCS
+}
+
+// groupeCS : une adresse et toutes ses alertes.
+type groupeCS struct {
+	crowdsec.Groupe
+	Plus   int    // scénarios pas montrés
+	Lien   string // ses alertes
+	PageIP bool
+	Actif  bool // bannie en ce moment
 }
 
 type banCS struct {
@@ -69,6 +88,7 @@ type banCS struct {
 	Lien    string
 	PageIP  bool
 	EnCours bool
+	Reste   int // part de la durée encore à courir, en %
 }
 
 type alerteCS struct {
@@ -90,6 +110,12 @@ type donneesCrowdsec struct {
 	Periodes                  []periodeCS
 	NbBannis, NbAlertes, NbIP int
 	NbBannies                 int
+	Ecarts                    [3]string // alertes, adresses, part bannie : avec la période d'avant
+	Part                      int       // alertes suivies d'un bannissement, en %
+	Monde                     *carteTWVue
+	NbPays                    int
+	Pic                       string
+	Constats                  []constatCS
 	Dessin                    histogramme
 	Classements               []classementCS
 	// Listes
@@ -105,7 +131,17 @@ type donneesCrowdsec struct {
 	Origine  string
 	Origines []choixCS
 	Alertes  []alerteCS
+	Groupes  []groupeCS // alertes rangées par adresse
+	ParIP    bool
+	LienUne  string // les deux façons de ranger
+	LienIP   string
+	JSON     string
+	FinDans  string
+	Fins     []choixCS
+	Ici      string // adresse de cette page, pour y revenir
 	Une      *alerteCS
+	Suite    []evenementCS
+	Hub      string // fiche du scénario
 	Unes     []banCS
 	ABannir  string // adresse déjà écrite dans le formulaire
 }
@@ -184,54 +220,6 @@ func (c *Console) erreurCrowdsec(q *req, err error) {
 	http.Error(q.w, q.T("Erreur interne : voir les logs du serveur."), http.StatusInternalServerError)
 }
 
-func (c *Console) vueCrowdsec(q *req, d *donneesCrowdsec) (err error) {
-	ctx, s := q.r.Context(), c.opt.Crowdsec
-	d.P, d.Periodes = periodeCrowdsec(q.r.URL.Query().Get("periode"), "24h"), periodesCrowdsec
-	pas := int64(d.P.Duree/time.Second) / int64(d.P.N)
-	debut := q.t.Unix() - pas*int64(d.P.N)
-	f := crowdsec.Filtre{Debut: debut}
-	if d.NbAlertes, d.NbIP, d.NbBannies, err = s.Total(ctx, f); err != nil {
-		return err
-	}
-	d.NbBannis = len(s.Actives(q.t)) + d.E.Reste
-	tr, err := s.ParTranche(ctx, f, debut, pas, d.P.N)
-	if err != nil {
-		return err
-	}
-	compte := make([][3]int, len(tr))
-	for i, x := range tr {
-		compte[i] = [3]int{x.Avec, x.Sans, 0}
-	}
-	lg := langueRequete(q.r)
-	d.Dessin = dessinerHistogramme(lg, compte, debut*1000, (debut+pas*int64(d.P.N))*1000, fuseau.Load())
-	for i := range d.Dessin.Barres { // « ligne(s) » : mot des logs
-		b := &d.Dessin.Barres[i]
-		quand, _, _ := strings.Cut(b.Titre, deuxPointsOutils(lg))
-		b.Titre = quand + deuxPointsOutils(lg) + accorderTexteL(lg, i18n.Tf(lg, "%d alerte(s)", b.N))
-		if b.Autres > 0 {
-			b.Titre += ", " + accorderTexteL(lg, i18n.Tf(lg, "%d avec bannissement", b.Autres))
-		}
-	}
-	for _, x := range []struct{ titre, genre, cle string }{{"Adresses", "valeur", "ip"}, {"Scénarios", "scenario", "scenario"}, {"Pays", "pays", "pays"}, {"Machines qui les ont vues", "machine", "machine"}, {"Hébergeurs", "reseau", "reseau"}} {
-		l, err := s.Classer(ctx, f, x.genre, 8)
-		if err != nil {
-			return err
-		}
-		k := classementCS{Titre: x.titre, Genre: x.genre}
-		for _, r := range l {
-			b := barreCS{Rang: r, Pct: max(1, pctDe(int64(r.N), int64(l[0].N))), Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {d.P.Cle}, x.cle: {r.Nom}})}
-			if x.genre == "valeur" {
-				b.Actif = s.Active(r.Nom, q.t) != nil
-			}
-			k.Lignes = append(k.Lignes, b)
-		}
-		if len(l) > 0 {
-			d.Classements = append(d.Classements, k)
-		}
-	}
-	return nil
-}
-
 // decouper : la page demandée d'une liste de n lignes.
 func (d *donneesCrowdsec) decouper(v url.Values, n int) (debut, fin int) {
 	d.Total, d.Pages = n, max(1, (n+parPageCS-1)/parPageCS)
@@ -265,7 +253,8 @@ func contientCS(texte string, l ...string) bool {
 }
 
 func (c *Console) vueBan(x crowdsec.Decision) banCS {
-	return banCS{EnCours: x.Fin > c.maintenant().Unix(), Decision: x, Parti: cmp.Or(originesCS[x.Origine], x.Origine), PageIP: adressePubliqueCS(x.Valeur), Lien: cheminCrowdsec + "/alert/" + strconv.FormatInt(x.Alerte, 10)}
+	t := c.maintenant().Unix()
+	return banCS{EnCours: x.Fin > t, Reste: max(1, pctDe(x.Fin-t, x.Fin-x.Debut)), Decision: x, Parti: cmp.Or(originesCS[x.Origine], x.Origine), PageIP: adressePubliqueCS(x.Valeur), Lien: cheminCrowdsec + "/alert/" + strconv.FormatInt(x.Alerte, 10)}
 }
 
 // bansChoisis : bannissements en cours, avec les filtres de la page.
@@ -273,7 +262,14 @@ func (c *Console) bansChoisis(q *req, d *donneesCrowdsec) (l []crowdsec.Decision
 	v := q.r.URL.Query()
 	d.F.Texte, d.Origine = raccourcirTexte(strings.TrimSpace(v.Get("q")), 100), v.Get("origine")
 	par = map[string]int{}
+	avant := int64(math.MaxInt64)
+	if i := slices.IndexFunc(finsBan, func(x finBan) bool { return x.Cle == v.Get("fin") }); i >= 0 {
+		d.FinDans, avant = finsBan[i].Cle, q.t.Add(finsBan[i].D).Unix()
+	}
 	for _, x := range c.opt.Crowdsec.Actives(q.t) {
+		if x.Fin > avant {
+			continue
+		}
 		// Une adresse cherchée trouve aussi la plage qui la couvre.
 		if d.F.Texte != "" && !contientCS(d.F.Texte, x.Valeur, x.Scenario, x.Reseau, x.Machine, x.Pays) && !dansPlage(x.Valeur, d.F.Texte) {
 			continue
@@ -282,6 +278,9 @@ func (c *Console) bansChoisis(q *req, d *donneesCrowdsec) (l []crowdsec.Decision
 		if d.Origine == "" || d.Origine == x.Origine {
 			l = append(l, x)
 		}
+	}
+	if d.FinDans != "" { // la fin la plus proche d'abord
+		slices.SortStableFunc(l, func(a, b crowdsec.Decision) int { return cmp.Compare(a.Fin, b.Fin) })
 	}
 	return l, par
 }
@@ -302,6 +301,9 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 	if d.F.Texte != "" {
 		w.Set("q", d.F.Texte)
 	}
+	if d.FinDans != "" {
+		w.Set("fin", d.FinDans)
+	}
 	if len(par) > 1 || d.Origine != "" {
 		tous := 0
 		for _, n := range par {
@@ -318,7 +320,10 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 			d.Origines = append(d.Origines, choixCS{cmp.Or(originesCS[o], o), par[o], lienCS(w), d.Origine == o})
 		}
 	}
-	d.CSV = avecValeurs("/crowdsec.csv", v)
+	for _, x := range finsBan {
+		d.Fins = append(d.Fins, choixCS{Nom: x.Nom, Lien: x.Cle, Pris: x.Cle == d.FinDans})
+	}
+	d.CSV, d.JSON = avecValeurs("/crowdsec.csv", v), avecValeurs("/crowdsec.json", v)
 	debut, fin := d.decouper(v, len(l))
 	for _, x := range l[debut:fin] {
 		d.Bans = append(d.Bans, c.vueBan(x))
@@ -330,7 +335,7 @@ func filtreCrowdsec(q *req, d *donneesCrowdsec) {
 	v := q.r.URL.Query()
 	lire := func(k string) string { return raccourcirTexte(strings.TrimSpace(v.Get(k)), 120) }
 	d.P, d.Periodes = periodeCrowdsec(v.Get("periode"), "7j"), periodesCrowdsec
-	d.F = crowdsec.Filtre{Debut: q.t.Add(-d.P.Duree).Unix(), Texte: lire("q"), Valeur: lire("ip"), Scenario: lire("scenario"), Machine: lire("machine"), Pays: lire("pays"), Reseau: lire("reseau"), Simulees: v.Get("simulees") == "1"}
+	d.F = crowdsec.Filtre{Debut: q.t.Add(-d.P.Duree).Unix(), Texte: lire("q"), Valeur: lire("ip"), Scenario: lire("scenario"), Machine: lire("machine"), Pays: lire("pays"), Reseau: lire("reseau"), Cible: lire("cible"), Revenues: v.Get("revenues") == "1", Simulees: v.Get("simulees") == "1"}
 	if x := v.Get("bannies"); x == "oui" || x == "non" {
 		d.F.Bannies = x
 	}
@@ -348,7 +353,11 @@ func (c *Console) alertesCrowdsec(q *req, d *donneesCrowdsec) error {
 		return err
 	}
 	d.NbIP = nbIP
-	for _, x := range [][2]string{{"ip", d.F.Valeur}, {"scenario", d.F.Scenario}, {"machine", d.F.Machine}, {"pays", d.F.Pays}, {"reseau", d.F.Reseau}} {
+	revenues := ""
+	if d.F.Revenues {
+		revenues = q.T("après un bannissement")
+	}
+	for _, x := range [][2]string{{"ip", d.F.Valeur}, {"scenario", d.F.Scenario}, {"machine", d.F.Machine}, {"pays", d.F.Pays}, {"reseau", d.F.Reseau}, {"cible", d.F.Cible}, {"revenues", revenues}} {
 		if x[1] == "" {
 			continue
 		}
@@ -358,9 +367,32 @@ func (c *Console) alertesCrowdsec(q *req, d *donneesCrowdsec) error {
 				w[k] = y
 			}
 		}
-		d.Filtres = append(d.Filtres, choixCS{Nom: x[1], Lien: lienCS(w)})
+		nom := x[1]
+		switch x[0] {
+		case "pays":
+			nom = libFlux(q.l, nomPaysOuCode(nom))
+		case "scenario":
+			nom = q.T(scenarioCS(nom))
+		}
+		d.Filtres = append(d.Filtres, choixCS{Nom: nom, Lien: lienCS(w)})
 	}
-	d.CSV = avecValeurs("/crowdsec.csv", v)
+	d.CSV, d.JSON = avecValeurs("/crowdsec.csv", v), avecValeurs("/crowdsec.json", v)
+	d.ParIP = v.Get("ranger") == "adresse"
+	w := url.Values{}
+	for k, y := range v {
+		if k != "ranger" && k != "page" {
+			w[k] = y
+		}
+	}
+	d.LienUne = lienCS(w)
+	w.Set("ranger", "adresse")
+	d.LienIP = lienCS(w)
+	if d.ParIP {
+		debut, _ := d.decouper(v, nbIP)
+		d.Ici = lienCS(v)
+		d.Groupes, err = c.groupesCS(q, d.F, d.P, debut, parPageCS)
+		return err
+	}
 	debut, _ := d.decouper(v, n)
 	l, err := c.opt.Crowdsec.Alertes(q.r.Context(), d.F, debut, parPageCS)
 	for _, a := range l {
@@ -391,13 +423,14 @@ func (c *Console) pageAlerteCrowdsec(q *req) {
 	d.Vue = "alertes"
 	x := c.vueAlerteCS(*a, q.t)
 	d.Une = &x
+	d.Suite, d.Hub = suiteCS(a.Detail.Evenements), ficheScenario(a.Scenario)
 	for _, y := range a.Decisions[:min(len(a.Decisions), 200)] {
 		d.Unes = append(d.Unes, c.vueBan(y))
 	}
 	c.rendre(q, "crowdsec-alerte", "Alerte CrowdSec", "crowdsec", d)
 }
 
-// csvCrowdsec : GET /crowdsec.csv, la liste affichée avec ses filtres.
+// csvCrowdsec : GET /crowdsec.csv ou .json, la liste affichée avec ses filtres.
 func (c *Console) csvCrowdsec(q *req) {
 	d, ok := c.baseCrowdsec(q)
 	if !ok {
@@ -424,14 +457,28 @@ func (c *Console) csvCrowdsec(q *req) {
 			c.erreurCrowdsec(q, err)
 			return
 		}
-		lignes = append(lignes, []string{"date", "scenario", "adresse", "pays", "hebergeur", "machine", "evenements", "bannie", "simulee", "message"})
+		lignes = append(lignes, []string{"date", "scenario", "adresse", "pays", "hebergeur", "machine", "cible", "evenements", "bannie", "simulee", "message"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), strconv.Itoa(x.N), strconv.FormatBool(x.Bannie), strconv.FormatBool(x.Simulee), csvSur(x.Message)})
+			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), csvSur(x.Cible), strconv.Itoa(x.N), strconv.FormatBool(x.Bannie), strconv.FormatBool(x.Simulee), csvSur(x.Message)})
 		}
+	}
+	q.w.Header().Set("Cache-Control", "no-store")
+	if strings.HasSuffix(q.r.URL.Path, ".json") {
+		l := make([]map[string]string, 0, len(lignes))
+		for _, x := range lignes[1:] {
+			o := make(map[string]string, len(x))
+			for i, cle := range lignes[0] {
+				o[cle] = x[i]
+			}
+			l = append(l, o)
+		}
+		q.w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-crowdsec-`+nom+`.json"`)
+		_ = json.NewEncoder(q.w).Encode(l)
+		return
 	}
 	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-crowdsec-`+nom+`.csv"`)
-	q.w.Header().Set("Cache-Control", "no-store")
 	w := csv.NewWriter(q.w)
 	_ = w.WriteAll(lignes)
 }
@@ -465,7 +512,12 @@ func (c *Console) postCrowdsec(q *req) {
 	case "retirer":
 		c.retour(q, reglages, c.retirerCrowdsec(q), "CrowdSec n'est plus suivi : mot de passe et alertes effacés de mirador")
 	case "bannir":
-		c.retour(q, vers, c.bannirCrowdsec(q, f), "adresse bannie : CrowdSec la donne à vos machines dans la minute")
+		n, err := c.bannirCrowdsec(q, f)
+		fait := "adresse bannie : CrowdSec la donne à vos machines dans la minute"
+		if n > 1 {
+			fait = q.Tf("%d adresses bannies : CrowdSec les donne à vos machines dans la minute", n)
+		}
+		c.retour(q, vers, err, fait)
 	case "debannir":
 		n, err := c.debannirCrowdsec(q)
 		c.retour(q, vers, err, accorderTexteL(q.l, q.Tf("%d bannissement(s) retiré(s) : vos machines suivent dans la minute", n)))
@@ -499,7 +551,7 @@ func (c *Console) cibleBan(q *req, texte string) (netip.Prefix, error) {
 	return p, c.refuserUtilisateurs(q, []string{p.Addr().String()})
 }
 
-func (c *Console) bannirCrowdsec(q *req, f champs) error {
+func (c *Console) bannirCrowdsec(q *req, f champs) (n int, err error) {
 	i := slices.IndexFunc(dureesBan, func(x struct {
 		Cle, Nom string
 		D        time.Duration
@@ -507,28 +559,51 @@ func (c *Console) bannirCrowdsec(q *req, f champs) error {
 		return x.Cle == f.texte("duree")
 	})
 	if i < 0 {
-		return errors.New("durée inconnue")
+		return 0, errors.New("durée inconnue")
 	}
 	raison := cmp.Or(f.texte("raison"), "bannie à la main")
 	if len([]rune(raison)) > 80 || strings.ContainsFunc(raison, func(r rune) bool { return r < ' ' }) {
-		return errors.New("raison : 80 caractères au plus")
+		return 0, errors.New("raison : 80 caractères au plus")
 	}
 	if err := c.verifierCode(q); err != nil {
-		return err
+		return 0, err
 	}
-	p, err := c.cibleBan(q, f.texte("ip"))
-	if err != nil {
-		return err
+	// Tout est vérifié avant le premier bannissement.
+	var cibles []netip.Prefix
+	for _, x := range slices.Compact(slices.Sorted(slices.Values(q.r.PostForm["ip"]))) {
+		if len(cibles) == maxBannir {
+			return 0, errors.New("vingt adresses au plus à la fois")
+		}
+		p, err := c.cibleBan(q, x)
+		if err != nil {
+			if len(q.r.PostForm["ip"]) > 1 {
+				err = fmt.Errorf("%s : %w", raccourcirTexte(x, 50), err)
+			}
+			return 0, err
+		}
+		cibles = append(cibles, p)
 	}
-	ctx, fin := context.WithTimeout(q.r.Context(), 30*time.Second)
+	if len(cibles) == 0 {
+		return 0, errors.New("rien de coché")
+	}
+	ctx, fin := context.WithTimeout(q.r.Context(), 45*time.Second)
 	defer fin()
-	valeur := strings.TrimSuffix(strings.TrimSuffix(p.String(), "/32"), "/128")
-	err = c.opt.Crowdsec.Bannir(ctx, p, raison, dureesBan[i].D, q.t)
-	apres := "fait"
-	if err != nil {
-		apres = err.Error()
+	for _, p := range cibles {
+		valeur := strings.TrimSuffix(strings.TrimSuffix(p.String(), "/32"), "/128")
+		err = c.opt.Crowdsec.Bannir(ctx, p, raison, dureesBan[i].D, q.t)
+		apres := "fait"
+		if err != nil {
+			apres = err.Error()
+		}
+		if err = errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_bannir", valeur+" · "+dureesBan[i].Nom+" · "+raison, "", apres, q.ip.String(), q.t)); err != nil {
+			if n > 0 {
+				err = fmt.Errorf("%d bannie(s), puis %s : %w", n, valeur, err)
+			}
+			return n, err
+		}
+		n++
 	}
-	return errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_bannir", valeur+" · "+dureesBan[i].Nom+" · "+raison, "", apres, q.ip.String(), q.t))
+	return n, nil
 }
 
 func (c *Console) debannirCrowdsec(q *req) (n int, err error) {
@@ -698,8 +773,9 @@ type adresseCS struct {
 	Alertes []alerteCS
 	Avant   int // bannissements passés, 90 jours
 	Durees  any
-	Boite   bool // réseau d'un utilisateur : case à cocher
-	Proteg  bool // jamais bannie d'ici
+	Boite   bool   // réseau d'un utilisateur : case à cocher
+	Proteg  bool   // jamais bannie d'ici
+	Blanche string // liste blanche de CrowdSec où elle est
 	Lien    string
 }
 
@@ -713,6 +789,7 @@ func (c *Console) crowdsecAdresse(q *req, ip string) (*adresseCS, error) {
 		return nil, err
 	}
 	x := &adresseCS{Total: total, Durees: dureesBan, Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {"90j"}, "ip": {ip}, "simulees": {"1"}})}
+	x.Blanche = listeBlancheCS(s.Etat(), ip)
 	for _, a := range l {
 		x.Alertes = append(x.Alertes, c.vueAlerteCS(a, q.t))
 	}
