@@ -45,6 +45,8 @@ type Options struct {
 	// Coupures : périodes sans envoi réussi et leur cause (SPEC § 195).
 	// nil : pas de suivi.
 	Coupures *Coupures
+	// Reponse : en-têtes d'une réponse « reçu » (2xx). nil : pas lus.
+	Reponse func(http.Header)
 }
 
 // pauseRattrapageDefaut : au plus 2 lots par seconde pendant une reprise.
@@ -307,6 +309,9 @@ func (e *Expediteur) envoyerSuivi(ctx context.Context, lot []byte) (libre bool, 
 
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
+		if e.opt.Reponse != nil {
+			e.opt.Reponse(resp.Header)
+		}
 		return false, nil
 	case resp.StatusCode == http.StatusBadRequest, resp.StatusCode == http.StatusRequestEntityTooLarge:
 		// Lot invalide ou trop gros : le renvoyer ne changerait rien.

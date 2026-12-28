@@ -69,7 +69,7 @@ func Nouveau(cfg config.UniFi) *Client {
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: controleLAN}
 	return &Client{cfg: cfg, http: &http.Client{Timeout: 20 * time.Second, Jar: jar,
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: tlsCfg,
-			MaxIdleConns: 2, IdleConnTimeout: time.Minute},
+			MaxIdleConns: 2, IdleConnTimeout: 11 * time.Minute}, // relevé au plus toutes les 10 min : une seule négociation TLS (SPEC § 469)
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 

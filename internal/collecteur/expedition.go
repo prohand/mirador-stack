@@ -11,9 +11,7 @@ import (
 
 	interdites "mirador-stack/internal/adresses" // nom court : « adresses » est déjà un type du paquet
 	"mirador-stack/internal/agent/config"
-	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/metrics"
-	"mirador-stack/internal/agent/remotewrite"
 	"mirador-stack/internal/collecteur/bmc"
 	"mirador-stack/internal/collecteur/decouverte"
 	"mirador-stack/internal/collecteur/ipamping"
@@ -26,20 +24,6 @@ import (
 	"mirador-stack/internal/collecteur/vsphere"
 	essais "mirador-stack/internal/sondes"
 )
-
-// Expedition : un lot relevé pour un équipement (SNMP, sonde) est encodé
-// et mis dans la file d'envoi du collecteur (même remote write).
-func Expedition(file *envoi.File, journal *slog.Logger) func(*metrics.Batch) {
-	var mu sync.Mutex
-	var enc remotewrite.Encoder
-	return func(b *metrics.Batch) {
-		mu.Lock()
-		defer mu.Unlock()
-		if !file.Ajouter(enc.Encode(file.Prendre(), b)) {
-			journal.Warn("lot d'un équipement trop gros pour le tampon, abandonné", "points", b.Len())
-		}
-	}
-}
 
 // TournerReleves : SNMP (une tâche par équipement), contrôleur UniFi,
 // Leazone, exporteurs Prometheus, sondes de certificats et de services,

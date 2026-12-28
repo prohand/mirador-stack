@@ -111,7 +111,9 @@ type Moteur struct {
 	// arrivees : fermé (puis remplacé) à chaque écriture de lignes : réveille
 	// les pages de logs en direct (SPEC § 99).
 	arrivees chan struct{}
-	fin      sync.WaitGroup
+	// regardeLe : dernière demande d'Arrivees (voir Regarde).
+	regardeLe atomic.Int64
+	fin       sync.WaitGroup
 
 	// Compteurs (métriques internes, partie 7).
 	Lignes, Blocs, BlocsAbimes atomic.Uint64
@@ -505,9 +507,16 @@ func (m *Moteur) bornerTampons() {
 // Arrivees : canal fermé à la prochaine écriture de lignes (logs en direct,
 // SPEC § 99). À redemander après chaque réveil.
 func (m *Moteur) Arrivees() <-chan struct{} {
+	m.regardeLe.Store(time.Now().UnixNano())
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.arrivees
+}
+
+// Regarde : une page de logs en direct est ouverte (elle redemande Arrivees
+// toutes les 15 s au moins).
+func (m *Moteur) Regarde() bool {
+	return time.Since(time.Unix(0, m.regardeLe.Load())) < 45*time.Second
 }
 
 // partition : tampon d'une ligne (même machine, même tampon).

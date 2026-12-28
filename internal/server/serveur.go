@@ -324,6 +324,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	s.ing = ingestion.Nouvelle(ingestion.Options{DB: s.db, Metriques: s.met, Logs: s.jx, Journal: journal,
 		Series: series, MaxSimultanees: dims.Places, MaxLegeres: dims.Legeres, MaxTelechargements: dims.Telechargements,
 		RequetesIP: dims.RequetesIP, SondesDe: (&flotte.SondesCollecteurs{DB: s.db}).De,
+		LogsRegardes: s.jx.Regarde,
 		ApresLignes: func(ls []stockage.Ligne) {
 			for _, l := range ls {
 				s.motifs.Ajouter(l.Msg, l.T/1000)

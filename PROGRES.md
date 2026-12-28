@@ -5221,6 +5221,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Mesures** : agent : une question à chrony, comme avant ; aucune lecture réseau de plus ; une ligne en base pour les tunnels.
 - **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox. **À mettre à jour** : le serveur, les agents, le collecteur.
 
+## Moins d'appels à mirador (SPEC § 469) **[À valider]**
+
+- Logs toutes les 10 s (2 s pour une erreur ou une page « en direct »), journal et Docker ensemble ; relevés du collecteur groupés ; une seule
+  connexion par agent ; connexions UniFi et Leazone gardées.
+- **Mesures** : agent avec Docker 3 860 → 620 requêtes par heure au plus ; collecteur (50 sondes, 20 équipements) 4 200 → 720. Traitement :
+  10 s de logs 3,6 → 0,6 ms, une minute de 50 sondes 13 → 0,7 ms.
+  Serveur sous charge : 210 Mo au plus (216 avant), 7,6 % d'un cœur (7,3 avant : pareil, ce test n'envoie pas de petits lots).
+- **Pas essayé** : vrai proxy d'entreprise, vrai UniFi, vrai Leazone. **À mettre à jour** : le serveur, puis les agents et le collecteur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

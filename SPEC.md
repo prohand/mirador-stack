@@ -24998,3 +24998,40 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
   l'alerte « secret dans les logs » change.
 - **Tests** : un par défaut (`revue_468_test.go`, `masque_468_test.go`, et dans les fichiers voisins). Courbes : vérifiées dans Chromium.
   **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox. **À mettre à jour** : le serveur, les agents, le collecteur.
+
+## 469. Moins d'appels à mirador, moins de CPU et de mémoire (demande du 27/12) **[À valider]**
+
+- **Demande** : « Regarde si tu peux optimiser la mémoire / le CPU et les appels à mirador sur serveur / agent / collecteur ».
+- **Méthode** : profils du serveur sous charge (50 agents et un navigateur, 3 min), puis compte des requêtes que chaque programme fait en une
+  heure. Les calculs avaient déjà été revus au § 451 ; ce qui restait à gagner, ce sont les requêtes.
+- **Agent, logs** : envoyés toutes les 10 s au lieu de 2, le journal et Docker dans la même requête. Toujours 2 s si une ligne du journal est une
+  erreur (ou pire), ou si une page de logs « en direct » est ouverte. C'est le serveur qui le dit, dans sa réponse à chaque envoi
+  (`X-Mirador-Logs-Attente`) ; avec un serveur plus ancien, l'agent garde 2 s.
+- **Agent et collecteur, connexion** : une seule connexion HTTPS vers le serveur au lieu de trois (métriques, logs, configuration), quatre avec
+  NetFlow. Moins de « ping » pour vérifier chaque connexion, et moins de négociations TLS après une coupure.
+- **Collecteur** : les relevés de 5 s partent ensemble. Avant, chaque sonde et chaque équipement faisait sa propre requête. Une sonde en échec, un
+  équipement injoignable ou « Vérifier maintenant » partent tout de suite.
+- **Collecteur, UniFi et Leazone** : la connexion est gardée d'un relevé à l'autre ; avant, elle était refaite dès que le rythme dépassait la
+  minute (Leazone : 5 min par défaut, donc à chaque fois).
+- **Requêtes par heure, au plus** (calcul, machine qui écrit des logs en continu) :
+
+  | | Avant | Après |
+  |---|---|---|
+  | Agent avec Docker | 3 860 | 620 |
+  | Collecteur, relevés de 50 sondes et 20 équipements à la minute | 4 200 | 720 |
+
+- **Mesures** (machine de test, client compris) : 10 s de logs d'une machine : 3,6 → 0,6 ms et 647 → 118 Ko alloués ; une minute de 50 sondes :
+  13 → 0,7 ms et 1 614 → 193 Ko. Une connexion ouverte : 67 Kio (les deux bouts), donc environ 3 Mio de moins sur le serveur pour 50 agents.
+  Regrouper un relevé : 0,15 µs. Disque : rien de plus. Serveur complet sous charge : 210 Mo au plus (216 avant), CPU pareil : ce test
+  n'envoie pas de petits lots.
+- **À savoir** : une ligne ordinaire arrive dans la page Logs en 10 s au plus au lieu de 2 ; les règles d'alerte sur les logs aussi, sauf erreurs.
+  « En direct » : les 10 premières secondes, le temps que les agents l'apprennent. Docker ne donne pas de niveau : ses erreurs suivent le rythme
+  ordinaire. Coupure de courant : l'agent relit le journal, rien ne se perd ; le collecteur peut perdre 10 s de syslog au lieu de 2.
+- **Regardé, laissé tel quel** : calcul des courbes (premier poste du serveur quand on navigue, voir § 451) ; modèles de pages (12 Mo en mémoire,
+  déjà partagés entre les pages) ; battement chaque minute (« agent muet » en dépend) ; demande de configuration gardée 45 s (au-delà, des
+  proxys coupent).
+- **Menaces** : l'attente reçue du serveur est bornée de 2 à 10 s dans l'agent : un serveur compromis ne peut pas retenir les logs. Un envoi
+  groupé reste sous 512 Kio non compressés, sauf relevé plus gros à lui seul (limite du serveur : 4 Mio). Aucun port, aucun droit de plus.
+- **Tests** : `TestGroupe`, `TestGroupeBorne`, `TestCadence`, `TestLotUrgent`, `TestLogsUneSeuleRequete`, `TestConnexionPartagee`, `TestLogsAttente`,
+  `TestRegarde` ; bancs `BenchmarkAppels`, `BenchmarkGroupe`. **Pas essayé** : derrière un vrai proxy d'entreprise, vrai UniFi, vrai Leazone.
+  **À mettre à jour** : le serveur d'abord, puis les agents et le collecteur (dans l'autre ordre tout marche, sans le gain sur les logs).

@@ -21,9 +21,8 @@ import (
 // privée) → lot de logs (job « syslog », hôte = équipement de l'émetteur)
 // → même file et même envoi que les logs de l'agent.
 
-// Envoi d'un lot : toutes les 2 s, ou dès 512 Kio ; file de 4 Mio en mémoire.
+// Envoi d'un lot : toutes les 2 à 10 s (logs.Cadence, SPEC § 469), ou dès 512 Kio ; file de 4 Mio en mémoire.
 const (
-	attenteLotSyslog = 2 * time.Second
 	tailleLotSyslog  = 512 << 10
 	tailleFileSyslog = 4 << 20
 	tailleCanal      = 1000 // 8 Mio au pire (messages de 8 Kio), quelques centaines de Ko en vrai
@@ -47,6 +46,7 @@ type Syslog struct {
 	file     *envoi.File
 	exp      *envoi.Expediteur
 	optEnvoi envoi.Options // gardées pour PartagerRefus
+	cadence  logs.Cadence
 	// ecouter : l'écoute (nil : serveur.Tourner ; remplacée dans les tests).
 	ecouter func(context.Context) error
 }
@@ -88,7 +88,7 @@ func NouveauSyslog(cfg config.Agent, token string, journal *slog.Logger) (*Syslo
 	s.file = envoi.NewFile(tailleFileSyslog)
 	s.optEnvoi = envoi.Options{URL: urlLogs(cfg.URLLogs), Token: token,
 		Entetes: cfg.EntetesMachine(map[string]string{"Content-Type": "application/stream+json", "Content-Encoding": "gzip"}),
-		Journal: journal}
+		Journal: journal, Reponse: s.cadence.Reponse}
 	s.exp = envoi.NewExpediteur(s.file, s.optEnvoi)
 	return s, nil
 }
@@ -187,8 +187,9 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 			}
 		}
 	}()
-	t := time.NewTicker(attenteLotSyslog)
+	t := time.NewTicker(time.Second)
 	defer t.Stop()
+	dernier := time.Now()
 	tf := time.NewTicker(fenetreFlux)
 	defer tf.Stop()
 	for {
@@ -201,7 +202,10 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 				s.vider()
 			}
 		case <-t.C:
-			s.vider()
+			if time.Since(dernier) >= s.cadence.Attente(s.lot.Urgent()) {
+				s.vider()
+				dernier = time.Now()
+			}
 		case <-ctx.Done():
 			// Revue du 16/12, SPEC § 230.3 : attendre l'arrêt de l'écoute
 			// (au plus attenteArretEcoute) avant la vidange finale. Avant,
@@ -247,6 +251,7 @@ func (s *Syslog) envoyerFlux() {
 		if s.lot.Plein() {
 			s.vider()
 		}
+		s.lot.Presser() // page Flux bloqués « en direct »
 	}
 }
 

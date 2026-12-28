@@ -29,15 +29,16 @@ type chaineLogs struct {
 	journal    *slog.Logger
 	// ecoute : reçoit aussi chaque entrée du journal (trafic web, SPEC
 	// § 219 : HAProxy ou nginx qui écrivent leurs accès dans le journal).
-	ecoute func(*journal.Entree)
+	ecoute  func(*journal.Entree)
+	cadence logs.Cadence
 }
 
-// Envoi d'un lot : toutes les 2 s (logs presque en direct, demande du 12/11 ;
-// un lot vide n'envoie rien), ou dès qu'il atteint 512 Kio.
-const (
-	attenteLotLogs = 2 * time.Second
-	tailleLotLogs  = 512 << 10
-)
+// Envoi d'un lot : toutes les 2 s s'il a une erreur ou si quelqu'un regarde les
+// logs en direct (demande du 12/11), sinon toutes les 10 s (logs.Cadence, SPEC
+// § 469) ; ou dès qu'il atteint 512 Kio. Un lot vide n'envoie rien. Après une
+// coupure brutale, le journal est relu depuis sa dernière position : ces 10 s
+// ne se perdent pas.
+const tailleLotLogs = 512 << 10
 
 // nouvelleChaineLogs prépare la chaîne, ou renvoie nil si les logs sont
 // désactivés (pas d'adresse, ou MIRADOR_JOURNAL=non).
@@ -83,6 +84,7 @@ func nouvelleChaineLogs(cfg config.Agent, token string, j *slog.Logger, refus *e
 		}),
 		Journal: j,
 		Refus:   refus,
+		Reponse: c.cadence.Reponse,
 	})
 	return c
 }
@@ -149,22 +151,36 @@ func (c *chaineLogs) tourner(ctxLecture, ctxEnvoi context.Context) {
 		case <-c.lot.SignalPlein():
 		case <-pleinDocker:
 		}
-		if c.lot.Plein() || (c.lotDocker != nil && c.lotDocker.Plein()) || time.Since(dernier) >= attenteLotLogs {
+		urgent := c.lot.Urgent() || c.lotDocker != nil && c.lotDocker.Urgent()
+		if c.lot.Plein() || (c.lotDocker != nil && c.lotDocker.Plein()) || time.Since(dernier) >= c.cadence.Attente(urgent) {
 			c.vider()
 			dernier = time.Now()
 		}
 	}
 }
 
+// vider met les lots du journal et de Docker en file. Petits, ils partent dans
+// un seul envoi : deux flux gzip à la suite se lisent comme un seul (RFC 1952).
 func (c *chaineLogs) vider() {
-	for _, lot := range []*logs.Lot{c.lot, c.lotDocker} {
-		if lot == nil {
-			continue
+	donnees, n := c.lot.Vider()
+	if c.lotDocker != nil {
+		docker, nd := c.lotDocker.Vider()
+		if len(donnees)+len(docker) <= tailleGroupeLogs {
+			donnees, n = append(donnees, docker...), n+nd
+		} else {
+			c.ajouter(docker, nd)
 		}
-		donnees, n := lot.Vider()
-		if donnees != nil && !c.file.Ajouter(donnees) {
-			c.journal.Warn("lot de logs trop gros pour le tampon, abandonné", "lignes", n)
-		}
+	}
+	c.ajouter(donnees, n)
+}
+
+// tailleGroupeLogs : taille compressée ; décompressé, on reste loin de la
+// limite du serveur (4 Mio, 20 000 lignes).
+const tailleGroupeLogs = 64 << 10
+
+func (c *chaineLogs) ajouter(lot []byte, lignes int) {
+	if len(lot) > 0 && !c.file.Ajouter(lot) {
+		c.journal.Warn("lot de logs trop gros pour le tampon, abandonné", "lignes", lignes)
 	}
 }
 

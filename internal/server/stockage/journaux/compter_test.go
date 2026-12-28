@@ -105,3 +105,21 @@ func TestCompterCoupe(t *testing.T) {
 		t.Error("bornes inversées acceptées")
 	}
 }
+
+// SPEC § 469 : Regarde ne dit vrai que si une page de logs en direct attend.
+func TestRegarde(t *testing.T) {
+	m, err := Ouvrir(Options{Dossier: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = m.Fermer() }()
+	if m.Regarde() {
+		t.Error("personne ne regarde")
+	}
+	if m.Arrivees(); !m.Regarde() {
+		t.Error("page ouverte pas vue")
+	}
+	if m.regardeLe.Add(-int64(time.Minute)); m.Regarde() {
+		t.Error("page fermée depuis une minute")
+	}
+}

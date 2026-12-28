@@ -123,11 +123,35 @@ const (
 
 // TransportServeur : transport HTTPS des échanges avec mirador-server
 // (TLS 1.2 minimum, autorités du système, proxy imposé ou de l'environnement,
-// vérification des connexions HTTP/2).
+// vérification des connexions HTTP/2). Le même pour tous après
+// PartagerConnexion.
 func TransportServeur() *http.Transport {
+	if t := partage.Load(); t != nil {
+		return t
+	}
+	return nouveauTransport()
+}
+
+// partage : transport commun des échanges avec mirador-server ; nil : chacun
+// le sien (essais).
+var partage atomic.Pointer[http.Transport]
+
+// PartagerConnexion (SPEC § 469) : métriques, logs, configuration, battement et
+// NetFlow passent par la même connexion HTTP/2, au lieu d'une chacun : moins de
+// négociations TLS et de « ping », moins de mémoire sur le serveur. Derrière un
+// proxy HTTP/1.1, les connexions se réutilisent de l'un à l'autre. À appeler au
+// démarrage, après MIRADOR_CA et le proxy.
+func PartagerConnexion() {
+	if t := partage.Swap(nouveauTransport()); t != nil {
+		t.CloseIdleConnections()
+	}
+}
+
+func nouveauTransport() *http.Transport {
 	return &http.Transport{
 		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: autorites.Load()},
-		MaxIdleConns:        2,
+		MaxIdleConns:        4,
+		MaxIdleConnsPerHost: 4,
 		IdleConnTimeout:     90 * time.Second,
 		TLSHandshakeTimeout: 10 * time.Second,
 		ForceAttemptHTTP2:   true,

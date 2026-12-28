@@ -45,11 +45,17 @@ type Encoder struct {
 // se fait maintenant dans un tampon gardé ici, puis le résultat est copié.
 func (e *Encoder) Encode(dst []byte, b *metrics.Batch) []byte {
 	e.brut = AppendWriteRequest(e.brut[:0], b)
-	n := snappy.MaxEncodedLen(len(e.brut))
+	return e.Comprimer(dst, e.brut)
+}
+
+// Comprimer : un WriteRequest déjà écrit (AppendWriteRequest) → snappy, copié
+// dans dst à sa taille exacte.
+func (e *Encoder) Comprimer(dst, brut []byte) []byte {
+	n := snappy.MaxEncodedLen(len(brut))
 	if cap(e.comp) < n {
 		e.comp = make([]byte, n)
 	}
-	return append(dst[:0], snappy.Encode(e.comp[:n], e.brut)...)
+	return append(dst[:0], snappy.Encode(e.comp[:n], brut)...)
 }
 
 // AppendWriteRequest ajoute à dst le WriteRequest protobuf (non compressé).
