@@ -453,12 +453,11 @@ func ReglesMirador() []Regle {
 		// Expiration des noms de domaine (demande du 27/11) : une alerte par
 		// domaine principal, 30 jours puis 7 jours avant.
 		m(Regle{Nom: "DomaineExpireBientot", Groupe: "securite", Intervalle: Duree(time.Hour),
-			Expr:    `(max by (domaine) (last_over_time(mirador_domaine_expiration_timestamp_seconds[2h])) - time()) / 86400 < 30`,
-			Gravite: Avertissement,
-			Resume:  "Le nom de domaine {{ $labels.domaine }} expire dans {{ $value | humanize }} jours",
-			Description: "Date lue chez le registre (RDAP) une fois par jour. Renouveler le domaine chez le bureau " +
-				"d'enregistrement, ou vérifier le renouvellement automatique.",
-			Note: "Demande du 27/11"}),
+			Expr:        exprDomaineExpire,
+			Gravite:     Avertissement,
+			Resume:      resumeDomaineExpire,
+			Description: descrDomaineExpire,
+			Note:        "Demande du 27/11"}),
 		m(Regle{Nom: "DomaineExpireTresBientot", Groupe: "securite", Intervalle: Duree(time.Hour),
 			Expr:        `(max by (domaine) (last_over_time(mirador_domaine_expiration_timestamp_seconds[2h])) - time()) / 86400 < 7`,
 			Gravite:     Critique,

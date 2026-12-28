@@ -140,17 +140,27 @@ func (c *Console) listesNoiresCyber(ctx context.Context) groupeCyber {
 }
 
 // domainesMailCyber : domaines qu'un tiers peut imiter par mail.
-func (c *Console) domainesMailCyber(ctx context.Context) []groupeCyber {
+func (c *Console) domainesMailCyber(ctx context.Context, accepte map[string]bool) []groupeCyber {
 	graves := groupeCyber{Gravite: "erreur", Titre: "Mails : protection d'un domaine cassée",
 		Aide: "« +all » laisse n'importe qui écrire en votre nom ; une clé DKIM différente fait refuser vos propres mails. Détail et correction : page Domaines."}
 	faibles := groupeCyber{Gravite: "attention", Titre: "Domaines faciles à imiter par mail",
 		Aide: "SPF, DKIM et DMARC disent aux autres serveurs quels mails viennent vraiment de vous. Ce sont des lignes TXT à ajouter dans le DNS. Détail : page Domaines."}
 	for d, x := range c.lireDNSPublic(ctx).Domaines {
-		gravite, l := x.Faibles()
-		if gravite == "" {
-			continue
+		// Un point accepté seul (page Domaines) ne compte plus (SPEC § 472).
+		gravite, l := x.Faibles(func(p dnspublic.PointNomme) bool { return couvert(accepte, cleMail(p.Etat, d, p.Nom)) })
+		if gravite == "" { // tous acceptés : compté avec les acceptés
+			var tous []string
+			if gravite, tous = x.Faibles(nil); gravite == "" {
+				continue
+			}
+			l = tous[:1]
+			for _, p := range x.Points() {
+				if p.Nom == tous[0] {
+					gravite = p.Etat
+				}
+			}
 		}
-		p := ligneCyber{Objet: d, Texte: strings.Join(l, ", "), Lien: lienDomaine(d) + "#mails", Voir: "Voir le domaine", Cle: coupeCle(cleMail(gravite) + d + "|" + strings.Join(l, ","))}
+		p := ligneCyber{Objet: d, Texte: strings.Join(l, ", "), Lien: lienDomaine(d) + "#mails", Voir: "Voir le domaine", Cle: cleMail(gravite, d, strings.Join(l, ","))}
 		if gravite == dnspublic.Erreur {
 			graves.Lignes = append(graves.Lignes, p)
 		} else {
@@ -255,20 +265,7 @@ func (c *Console) postDomaines(q *req) {
 	mots := strings.FieldsFunc(champs{q}.texte("domaines"), func(r rune) bool { return strings.ContainsRune(" ,;\t\r\n", r) })
 	l, err := dnspublic.Valider(append(mots, q.r.PostForm["propose"]...))
 	if err == nil {
-		var brut []byte
-		if brut, err = json.Marshal(l); err == nil {
-			err = c.ecrireReglageAudite(q.r.Context(), dnspublic.CleReglage(), string(brut), "domaines_mail", strings.Join(l, ", "), q)
-		}
-	}
-	if err == nil {
-		c.opt.DNSPublic.Demander()
-		if c.opt.Domaines != nil {
-			c.opt.Domaines.Demander(false)
-		}
-		if c.opt.Certificats != nil {
-			c.opt.Certificats.Demander()
-		}
-		c.oublierCompteurCyber()
+		err = c.enregistrerDomaines(q, l)
 	}
 	if err != nil {
 		garderCoches(q, "domaines", "propose")
@@ -278,4 +275,26 @@ func (c *Console) postDomaines(q *req) {
 		ok = "plus aucun domaine écrit ici"
 	}
 	c.retour(q, vers, err, ok)
+}
+
+// enregistrerDomaines : liste déjà validée, puis relecture dans la foulée.
+func (c *Console) enregistrerDomaines(q *req, l []string) error {
+	brut, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	if err := c.ecrireReglageAudite(q.r.Context(), dnspublic.CleReglage(), string(brut), "domaines_mail", strings.Join(l, ", "), q); err != nil {
+		return err
+	}
+	if c.opt.DNSPublic != nil {
+		c.opt.DNSPublic.Demander()
+	}
+	if c.opt.Domaines != nil {
+		c.opt.Domaines.Demander(false)
+	}
+	if c.opt.Certificats != nil {
+		c.opt.Certificats.Demander()
+	}
+	c.oublierCompteurCyber()
+	return nil
 }

@@ -217,6 +217,9 @@ this page.
   the person; otherwise change the password and check their forwarding rules.
 - **DMARC and TLS reports**: create a mailbox used only for this, write it in the DNS (`rua=mailto:…`), then
   Reports › "Read a mailbox". It is opened read-only. Or upload the files by hand.
+  Once the mailbox is set: "To do" gives, for each domain, the missing DNS record, with your address. Mailbox on another
+  domain: it also needs a permission record there (`DOMAIN._report._dmarc.…`), otherwise nothing arrives. First report:
+  one to two days later.
 - **Settings of this mailbox**: how often (15 min to 24 h), messages per read, reading at start, and what to do next:
   nothing, mark as read, or delete. Deleting is permanent (2FA code) and only touches messages whose reports are all
   in mirador.
@@ -256,6 +259,11 @@ this page.
 - **Address of a website changed** (warning): a website points to an address that belongs to none of your machines. New hosting
   provider or CDN: "This is intended" in Cybersecurity. Your other addresses are written in Cybersecurity › Seen from the Internet.
 - **Subdomain pointing to a name that is gone**: remove the alias (CNAME) from the DNS, someone else could take over that name.
+- **"This is intended"**: on a "To do" item, it is no longer shown, here and in Cybersecurity. To bring it back:
+  Cybersecurity, "accepted items".
+- **Unknown expiry date**: some extensions (`.eu`, `.de`, `.io`, `.be`…) do not give it. Write it in the domain's notes, field
+  "Expires on": same alerts, 30 days then 7 days before. Change it after each renewal.
+- **Moving**: Settings › Export / import, "Domains" part: the list and the notes.
 - **Where the names come from**: probes, mail servers, and the list at the bottom of the page.
 - **DNS servers changed**: critical alert. If it was not you, the domain may have been stolen: sign in to the registrar,
   put the right servers back, change the password, turn on two-factor authentication.

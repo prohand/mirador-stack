@@ -307,17 +307,18 @@ func calculerHistogrammeL(lg i18n.Langue, ls []stockage.Ligne, debut, fin int64,
 	return dessinerHistogramme(lg, compte, debut, fin, loc)
 }
 
-// dessinerHistogramme : barres et graduations d'un compte par tranche.
+// dessinerHistogramme : barres et graduations d'un compte par tranche, une
+// barre par tranche.
 func dessinerHistogramme(lg i18n.Langue, compte [][3]int, debut, fin int64, loc *time.Location) histogramme {
 	h := histogramme{Debut: debut, Fin: fin}
-	pas := float64(fin-debut) / histoBarres
-	barres := make([]barreHisto, histoBarres)
+	pas := float64(fin-debut) / float64(len(compte))
+	barres := make([]barreHisto, len(compte))
 	maxN := 1
 	for i, x := range compte {
 		barres[i] = barreHisto{Autres: x[0], Avertissements: x[1], Erreurs: x[2], N: x[0] + x[1] + x[2]}
 		maxN = max(maxN, barres[i].N)
 	}
-	l := histoLargeur / histoBarres
+	l := histoLargeur / float64(len(compte))
 	for i := range barres {
 		b := &barres[i]
 		b.X, b.L = float64(i)*l+1, l-2

@@ -275,7 +275,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter("majs", c.redemarrageCyber(ctx, t))
 	ajouter("reseau", c.tlsCyber(ctx, t))
 	ajouter("domaines", c.listesNoiresCyber(ctx), c.volsCyber(ctx, t))
-	ajouter("domaines", c.domainesMailCyber(ctx)...)
+	ajouter("domaines", c.domainesMailCyber(ctx, accepte)...)
 	ajouter("sauvegardes", c.sauvegardesCyber(ctx, t)...)
 	ajouter("acces", c.comptesOubliesCyber(ctx, t))
 	ajouter("reseau", c.hstsCyber(ctx, t))
@@ -568,6 +568,13 @@ func (c *Console) postCyber(q *req) {
 	ctx, f := q.r.Context(), champs{q}
 	// Retour sur le même filtre (SPEC § 401).
 	vers := lienPoints(choixPoints(url.Values{"sujet": {f.texte("sujet")}, "par": {f.texte("par")}}))
+	ici := f.texte("retour") == "domaines" // « C'est voulu » de la page Domaines (SPEC § 472)
+	if ici {
+		if vers = cheminDomaines; f.texte("domaine") != "" {
+			vers = lienDomaine(f.texte("domaine"))
+		}
+		vers += "#a-faire"
+	}
 	if a := f.texte("action"); a == "internet" || a == "tester" {
 		c.postInternet(q, a)
 		return
@@ -604,7 +611,9 @@ func (c *Console) postCyber(q *req) {
 			return
 		}
 		l = append(l, pointAccepte{flotte.PointAccepte{Cle: cle, Texte: texte, Par: q.qui(), Le: q.t.Unix()}})
-		action, ok = "cyber_accepte", "point accepté : plus montré ici"
+		if action, ok = "cyber_accepte", "point accepté : plus montré ici"; ici {
+			ok = "point accepté. Pour le remettre : Cybersécurité, « points acceptés »"
+		}
 	case "remettre":
 	default:
 		c.retour(q, vers, errors.New("action inconnue"), "")

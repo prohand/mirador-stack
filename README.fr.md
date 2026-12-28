@@ -123,7 +123,7 @@ Les tailles conseillées gardent de la marge pour l'interface, les grosses
 requêtes et le compactage du stockage toutes les 2 h (absent de ces
 mesures de 20 min). Grand parc : volume des données sur SSD, et
 conservation réglée selon le disque (*Réglages › Conservation des
-données*). Détail : `PROGRES.md` (SPEC § 167).
+données*). Détail : `docs/archives/PROGRES-2026.md` (SPEC § 167).
 
 Agents : Linux (toute distribution avec systemd : Debian, Ubuntu, RHEL,
 Rocky, Fedora, openSUSE… ; amd64, arm64, armv7), < 30 Mio de mémoire ;

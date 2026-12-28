@@ -275,7 +275,7 @@ func (c *Console) ligneDomaines(ctx context.Context, t time.Time) ligneSante {
 	for _, d := range ds {
 		if d.Erreur == "" {
 			lus++
-		} else if !d.Expire.IsZero() {
+		} else if !d.Expire.IsZero() && !d.ALaMain {
 			dejaLus++
 			erreur = d.Erreur
 		}

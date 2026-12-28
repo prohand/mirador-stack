@@ -73,3 +73,5 @@
 - `CLAUDE.md` : ces règles (ce fichier).
 - `SPEC.md` : cahier des charges et décisions prises.
 - `PROGRES.md` : état d'avancement, mesures, prochaine étape.
+- `docs/archives/` : anciennes parties des deux (SPEC § 16 à 450), mot pour mot, avec la liste des titres.
+  Y chercher avant de changer une fonction ancienne ; ne pas les modifier.

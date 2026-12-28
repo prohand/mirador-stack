@@ -331,7 +331,7 @@ func TestPageRapports(t *testing.T) {
 		return x
 	}
 	pageContient(t, envoyer("pas un rapport"), []string{"&lt;b&gt;r0.xml", "message erreur"}, []string{"<b>r0"})
-	pageContient(t, envoyer(s, "rien"), []string{"1 rapport ajouté", "Passent DMARC", "example.org"}, nil)
+	pageContient(t, envoyer(s, "rien"), []string{"1 rapport ajouté", "Passent DMARC", "example.org", "Arrêtent les faux mails", "Messages par jour", `class="logs-histo mail-histo rapports-histo"`}, nil)
 	pageContient(t, envoyer(s), []string{"0 rapport ajouté"}, nil)
 	for _, v := range []url.Values{
 		{"hote": {"127.0.0.1"}, "port": {"993"}, "compte": {"r@example.org"}, "mdp": {"secret-essai"}},

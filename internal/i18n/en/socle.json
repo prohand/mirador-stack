@@ -847,7 +847,6 @@
   "votre adresse actuelle (%s) n'est pas dans la liste : refusé": "your current address (%s) is not in the list: refused",
   "vérification demandée : résultat dans quelques secondes": "check requested: result in a few seconds",
   "vérification déjà demandée il y a %s : une par minute au plus": "check already requested %s ago: at most one per minute",
-  "« *** » = secret actuel gardé. Inhibitions, dépendances et maintenances sont ajoutées, pas remplacées.": "\"***\" = current secret kept. Inhibitions, dependencies and maintenance windows are added, not replaced.",
   "« Garder » : une alerte ouverte reste ouverte tant que rien ne revient, avec « données absentes depuis… ». « Ouvrir » : une alerte part aussi pour une machine qui avait ces données et n'envoie plus rien depuis le délai (utile pour les équipements et les sondes). Machine supprimée du parc : l'alerte se ferme.": "\"Keep\": an open alert stays open as long as nothing comes back, with \"no data for…\". \"Open\": an alert is also sent for a machine that had this data and has sent nothing for the delay (useful for devices and probes). Machine removed from the fleet: the alert closes.",
   "» (5 minutes) :": "\" (5 minutes):",
   "À jour": "Up to date",

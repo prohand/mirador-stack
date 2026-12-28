@@ -2,7 +2,7 @@
 <p><a href="/domains">‹ {{t "Tous les domaines"}}</a></p>
 <div class="titre-page"><div><h1>{{$d.Nom}}</h1><p>{{t "Tout ce que mirador sait de ce domaine. Relu une fois par jour."}}</p></div>{{if and .Admin $m.Possible}}<div class="actions">{{template "dom-relire" (dict "CSRF" .CSRF "Domaine" $d.Nom)}}</div>{{end}}</div>
 {{if $d.Incomplet}}<p class="message erreur" role="alert">{{t "Lecture incomplète : une partie des données n'a pas pu être lue, il peut manquer des points. Recharger la page ; détail dans le journal du serveur."}}</p>{{end}}
-{{template "dom-afaire" (dict "D" $d "Admin" .Admin)}}
+{{template "dom-afaire" (dict "D" $d "Admin" .Admin "CSRF" .CSRF "Domaine" $d.Nom)}}
 {{if $d.SansDNS}}<p class="message">{{t "Le DNS de ce domaine n'est pas surveillé : ni ses serveurs, ni ses sites, ni ses mails."}}{{if .Admin}} <a href="/domains#domaines-suivis">{{t "Le surveiller"}} ›</a>{{end}}</p>{{end}}
 
 <div class="dom-duo"><section class="carte" id="registre"><h2>{{t "Chez le registre"}}</h2>
@@ -16,6 +16,7 @@
 {{if .Admin}}<form method="post" action="/domains/{{$d.Nom}}" class="dom-note">{{template "csrf" $.CSRF}}
 <div><label for="dn-prix">{{t "Prix par an"}} ({{$d.Devise}})</label><input id="dn-prix" name="domaine_prix" inputmode="decimal" maxlength="12" placeholder="12,50" autocomplete="off" value="{{with index $.Saisie "domaine_prix"}}{{.}}{{else}}{{$d.Prix}}{{end}}"></div>
 <div><label for="dn-renouv">{{t "Renouvellement"}}</label><select id="dn-renouv" name="domaine_renouvellement"><option value="">{{t "pas écrit"}}</option><option value="auto"{{if eq $n.Renouvellement "auto"}} selected{{end}}>{{t "automatique"}}</option><option value="manuel"{{if eq $n.Renouvellement "manuel"}} selected{{end}}>{{t "à la main"}}</option></select></div>
+{{if or $d.SansDate $n.Expire}}<div class="large"><label for="dn-expire">{{t "Expire le"}}</label><input id="dn-expire" name="domaine_expire" type="date" min="2000-01-01" max="2100-12-31" value="{{with index $.Saisie "domaine_expire"}}{{.}}{{else}}{{$n.Expire}}{{end}}" aria-describedby="dn-expire-aide"> <small id="dn-expire-aide" class="doux">{{if $d.SansDate}}{{t "Le registre ne donne pas cette date. Écrite ici : alertes 30 jours puis 7 jours avant."}}{{else}}{{t "Pas utilisée : le registre donne la sienne."}}{{end}}</small></div>{{end}}
 <div class="large"><label for="dn-qui">{{t "Qui s'en occupe"}}</label><input id="dn-qui" name="domaine_responsable" maxlength="100" autocomplete="off" value="{{with index $.Saisie "domaine_responsable"}}{{.}}{{else}}{{$n.Responsable}}{{end}}"></div>
 <div class="large"><label for="dn-note">{{t "Note"}}</label><textarea id="dn-note" name="domaine_note" rows="3" maxlength="1000">{{with index $.Saisie "domaine_note"}}{{.}}{{else}}{{$n.Note}}{{end}}</textarea></div>
 <p class="large"><button>{{t "Enregistrer"}}</button></p></form><p class="aide"><small>{{t "Lisible par tous les comptes qui voient cette page : pas de mot de passe ici."}}{{with $n.Par}} {{tf "Écrit par %s," .}} {{dateS $n.Le}}.{{end}}</small></p>

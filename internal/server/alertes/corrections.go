@@ -193,6 +193,7 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"CertificatSyslogBientotExpire": {exprCertificatSyslog, resumeCertificatSyslog, resumeCertificatSyslog,
 		descrCertificatSyslog0351, descrCertificatSyslog},
 	"MailDNSChange":        {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
+	"DomaineExpireBientot": {exprDomaineExpire, resumeDomaineExpire, resumeDomaineExpire, descrDomaineExpire470, descrDomaineExpire}, // SPEC § 472
 	"HeureNonSynchronisee": {exprHeure, resumeHeure, resumeHeure, descrHeure410, descrHeure},
 	// Pages déplacées dans le menu (SPEC § 452).
 	"TacheEnEchec":          {exprTacheEchec, resumeTacheEchec, resumeTacheEchec, descrTacheEchec452, descrTacheEchec},
@@ -308,6 +309,15 @@ const (
 		"La raison est sur la page Sondes. Faite depuis {{ $labels.instance }}."
 	descrSondeEnEchec = "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…) : " +
 		"la raison exacte est donnée dans le message et sur la page de l'alerte. Faite depuis {{ $labels.instance }}."
+)
+
+const (
+	exprDomaineExpire     = `(max by (domaine) (last_over_time(mirador_domaine_expiration_timestamp_seconds[2h])) - time()) / 86400 < 30`
+	resumeDomaineExpire   = "Le nom de domaine {{ $labels.domaine }} expire dans {{ $value | humanize }} jours"
+	descrDomaineExpire470 = "Date lue chez le registre (RDAP) une fois par jour. Renouveler le domaine chez le bureau " +
+		"d'enregistrement, ou vérifier le renouvellement automatique."
+	descrDomaineExpire = "Date lue une fois par jour chez le registre (RDAP), ou écrite dans les notes du domaine. Renouveler le domaine " +
+		"chez le bureau d'enregistrement, ou vérifier le renouvellement automatique."
 )
 
 // noteWebhook274 : la fin annoncée par l'outil était ignorée tant que la

@@ -160,6 +160,7 @@ type Bilan struct {
 	Dernier                int64
 	Sources                []Provenance
 	NbSources              int
+	NbEchecs               int // adresses dont au moins un message échoue
 	TLSReussies, TLSRatees int
 	RapportsTLS            int
 	EchecsTLS              []EchecTLS
@@ -168,12 +169,18 @@ type Bilan struct {
 }
 
 // Taux de messages qui passent, en %.
-func (b Bilan) Taux() int {
-	if b.N == 0 {
+func (b Bilan) Taux() int { return Taux(b.Bons, b.N) }
+
+// TauxTLS : connexions chiffrées, en %.
+func (b Bilan) TauxTLS() int { return Taux(b.TLSReussies, b.TLSReussies+b.TLSRatees) }
+
+// Taux de bons sur n, en % ; 100 : vraiment tous.
+func Taux(bons, n int) int {
+	if n == 0 {
 		return 0
 	}
-	if b.Bons < b.N {
-		return min(99, b.Bons*100/b.N) // 100 % : vraiment tous
+	if bons < n {
+		return min(99, bons*100/n)
 	}
 	return 100
 }
@@ -242,6 +249,9 @@ func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int, vous f
 		}
 		b := un(d)
 		b.N, b.Bons, b.NbSources = b.N+p.N, b.Bons+p.Bons, b.NbSources+1
+		if p.Bons < p.N {
+			b.NbEchecs++
+		}
 		b.VousRatez = b.VousRatez || p.Bons < p.N && vous(p.IP)
 		if len(b.Sources) < sources {
 			b.Sources = append(b.Sources, p)
@@ -290,6 +300,23 @@ func (s *Suivi) Bilans(ctx context.Context, debut time.Time, sources int, vous f
 	}
 	slices.SortFunc(l, func(a, b Bilan) int { return cmp.Or(b.N-a.N, strings.Compare(a.Domaine, b.Domaine)) })
 	return l, nil
+}
+
+// ParJour : messages des rapports DMARC par jour (numéro du jour en temps
+// universel, comme les rapports) : ceux qui passent, ceux qui échouent.
+func (s *Suivi) ParJour(ctx context.Context, debut time.Time) (map[int64][2]int, error) {
+	out := map[int64][2]int{}
+	err := s.lignes(ctx, func(scan func(...any) error) error {
+		var j int64
+		var x [2]int
+		if err := scan(&j, &x[0], &x[1]); err != nil {
+			return err
+		}
+		out[j] = x
+		return nil
+	}, `SELECT r.debut / 86400, sum(CASE WHEN x.dkim OR x.spf THEN x.n ELSE 0 END), sum(CASE WHEN x.dkim OR x.spf THEN 0 ELSE x.n END)
+		FROM rapports r JOIN sources x ON x.rapport = r.id WHERE r.fin >= ? AND r.genre = 'dmarc' GROUP BY 1`, debut.Unix())
+	return out, err
 }
 
 // Vide : aucun rapport gardé.

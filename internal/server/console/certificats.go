@@ -257,6 +257,7 @@ type donneesCertificats struct {
 // ligneDomaine : un domaine principal et sa date d'expiration.
 type ligneDomaine struct {
 	Nom, Sous, Expire, Classe, Erreur, Verifie string
+	ALaMain                                    bool // date de vos notes
 }
 
 // lignesDomainesL : 30 j : attention, 7 j : erreur ; date inconnue : grise.
@@ -266,6 +267,9 @@ func lignesDomainesL(lg i18n.Langue, ds []domaines.Domaine, t time.Time) []ligne
 		l := ligneDomaine{Nom: d.Nom, Sous: strings.ReplaceAll(strings.Join(d.Sous, ", "), "@", d.Nom), Erreur: d.Erreur}
 		if !d.VerifieLe.IsZero() {
 			l.Verifie = i18n.Tf(lg, "lu le %s", d.VerifieLe.In(fuseau.Load()).Format("02/01 15:04"))
+		}
+		if d.ALaMain { // le registre ne la donne pas : ce n'est plus une erreur
+			l.Erreur, l.ALaMain = "date de vos notes", true
 		}
 		if d.Expire.IsZero() {
 			l.Expire = i18n.T(lg, "inconnue")
