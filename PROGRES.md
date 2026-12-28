@@ -310,12 +310,18 @@
 - **Vérifié** : 230 pages à 390, 768, 1024 et 1400 px sans débordement ; huit apparences jour et nuit (contraste des icônes 4,8 au moins) ; français et
   anglais ; impression ; contraste élevé.
 
+## Liste de blocage plus claire, oublis en anglais (SPEC § 509) **[À valider]**
+
+- « Paquets bloqués grâce à la liste » (comptés par les VPS) et « Blocages des pare-feu » (compte général). Trafic web et CrowdSec en anglais corrigés.
+- Relecture de tout le français : « Blocages des pare-feu » dans Cybersécurité, périodes des tuiles, états des envois, accents des règles livrées.
+- **Mesures** : des textes seulement ; RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.47.0 (28/12) ; ensuite 0.48.0 (SPEC § 504 à 508). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 508.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.48.1 (SPEC § 509). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 509.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

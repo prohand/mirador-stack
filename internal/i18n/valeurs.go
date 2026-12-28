@@ -81,9 +81,9 @@ var remplacerDebut = strings.NewReplacer("aujourd'hui ", "today ", "demain ", "t
 var (
 	reMilliers = regexp.MustCompile(`(\d)[\x{202f}\x{a0}](\d{3})`)
 	reDecimale = regexp.MustCompile(`(\d),(\d)`)
-	reUnite    = regexp.MustCompile(`(\d)( ?)(Gio|Mio|Kio|Tio|Go|Mo|Ko|To|octets|octet|j|ans|an|sem\.)(/s)?\b`)
-	unites     = map[string]string{"Gio": "GiB", "Mio": "MiB", "Kio": "KiB", "Tio": "TiB", "Go": "GB", "Mo": "MB",
-		"Ko": "kB", "To": "TB", "octets": "bytes", "octet": "byte", "j": "d", "ans": "years", "an": "year", "sem.": "wk"}
+	reUnite    = regexp.MustCompile(`(\d)( ?)(Gio|Mio|Kio|Tio|Pio|Go|Mo|Ko|ko|To|Po|octets|octet|o|j|ans|an|sem\.)(/s)?\b`)
+	unites     = map[string]string{"Gio": "GiB", "Mio": "MiB", "Kio": "KiB", "Tio": "TiB", "Pio": "PiB", "Go": "GB", "Mo": "MB",
+		"Ko": "kB", "ko": "kB", "To": "TB", "Po": "PB", "o": "B", "octets": "bytes", "octet": "byte", "j": "d", "ans": "years", "an": "year", "sem.": "wk"}
 	mois = map[string]string{"janvier": "January", "février": "February", "mars": "March", "avril": "April",
 		"mai": "May", "juin": "June", "juillet": "July", "août": "August", "septembre": "September",
 		"octobre": "October", "novembre": "November", "décembre": "December"}

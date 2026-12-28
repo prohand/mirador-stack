@@ -1506,6 +1506,9 @@ récente en haut (les 1 000 dernières restent à l'écran).
   **Durée** : 1, 7, 30 jours, toujours, ou auto (7 jours, puis 30 et 90 si
   l'adresse revient). L'**hébergeur** est écrit à côté de chaque adresse.
   Chiffres en haut de la page, barre sous chaque nombre : part du plus bloqué de la liste.
+  **Paquets bloqués grâce à la liste** : ceux que vos VPS ont jetés parce que l'adresse est dans la liste. OPNsense lit la liste mais ne
+  donne pas ce chiffre. **Blocages des pare-feu** (adresses et plages à confirmer) : tous les blocages de vos pare-feu.
+  Même nom dans Cybersécurité (tuile, Attaques, Rapport du mois). Les paquets jetés par la liste sur vos VPS n'y sont pas comptés.
   **Qui lit la liste** : dernière lecture et paquets bloqués par chaque VPS ;
   une alerte part quand un lecteur habituel ne lit plus.
   **Cette adresse est-elle bloquée ?** : taper l'adresse, la page dit si elle

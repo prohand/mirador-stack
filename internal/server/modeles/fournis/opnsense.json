@@ -13,7 +13,7 @@
    "pour": "5m",
    "gravite": "warning",
    "expr": "100 - cpu_usage_idle{cpu=\"cpu-total\"} > 90",
-   "resume": "CPU d'OPNsense ({{ $labels.host }}) a {{ $value | humanize }} %"
+   "resume": "CPU d'OPNsense ({{ $labels.host }}) à {{ $value | humanize }} %"
   },
   {
    "nom": "RouteurMemoireFaible",
@@ -21,7 +21,7 @@
    "pour": "10m",
    "gravite": "warning",
    "expr": "mem_used_percent > 90",
-   "resume": "Memoire d'OPNsense ({{ $labels.host }}) utilisee a {{ $value | humanize }} %"
+   "resume": "Mémoire d'OPNsense ({{ $labels.host }}) utilisée à {{ $value | humanize }} %"
   },
   {
    "nom": "RouteurSwapUtilise",
@@ -37,7 +37,7 @@
    "pour": "15m",
    "gravite": "warning",
    "expr": "disk_used_percent > 85",
-   "resume": "Disque {{ $labels.path }} d'OPNsense rempli a {{ $value | humanize }} %"
+   "resume": "Disque {{ $labels.path }} d'OPNsense rempli à {{ $value | humanize }} %"
   },
   {
    "nom": "RouteurDisquePlein",
@@ -45,15 +45,15 @@
    "pour": "5m",
    "gravite": "critical",
    "expr": "disk_used_percent > 95",
-   "resume": "Disque {{ $labels.path }} d'OPNsense plein a {{ $value | humanize }} %",
-   "description": "Logs, rapports et mises a jour vont echouer. Nettoyer /var/log ou les rapports Insight."
+   "resume": "Disque {{ $labels.path }} d'OPNsense plein à {{ $value | humanize }} %",
+   "description": "Logs, rapports et mises à jour vont échouer. Nettoyer /var/log ou les rapports Insight."
   },
   {
    "nom": "RouteurRedemarre",
    "remplace": "OpnsenseRedemarre",
    "gravite": "warning",
    "expr": "system_uptime{object=\"\"} < 600",
-   "resume": "OPNsense ({{ $labels.host }}) a redemarre il y a {{ $value | humanizeDuration }}"
+   "resume": "OPNsense ({{ $labels.host }}) a redémarré il y a {{ $value | humanizeDuration }}"
   },
   {
    "nom": "RouteurTableEtatsPresquePleine",
@@ -61,8 +61,8 @@
    "pour": "10m",
    "gravite": "warning",
    "expr": "pf_entries / 605600 > 0.80",
-   "resume": "Table d'etats d'OPNsense pleine a {{ $value | humanizePercentage }}",
-   "description": "Au-dela de la limite, les nouvelles connexions sont refusees. Pic de trafic, scan, attaque ou limite trop basse."
+   "resume": "Table d'états d'OPNsense pleine à {{ $value | humanizePercentage }}",
+   "description": "Au-delà de la limite, les nouvelles connexions sont refusées. Pic de trafic, scan, attaque ou limite trop basse."
   },
   {
    "nom": "RouteurTableEtatsPleine",
@@ -70,8 +70,8 @@
    "pour": "2m",
    "gravite": "critical",
    "expr": "pf_entries / 605600 > 0.95",
-   "resume": "Table d'etats d'OPNsense pleine a {{ $value | humanizePercentage }}",
-   "description": "Les nouvelles connexions vont etre refusees. Verifier les plus gros emetteurs dans Firewall > Diagnostics > States."
+   "resume": "Table d'états d'OPNsense pleine à {{ $value | humanizePercentage }}",
+   "description": "Les nouvelles connexions vont être refusées. Vérifier les plus gros émetteurs dans Firewall > Diagnostics > States."
   },
   {
    "nom": "RouteurEtatsAnormaux",
@@ -79,7 +79,7 @@
    "pour": "10m",
    "gravite": "warning",
    "expr": "pf_entries > 5 * avg_over_time(pf_entries[7d]) and pf_entries > 20000",
-   "resume": "{{ $value }} etats sur OPNsense, bien au-dessus de la normale",
+   "resume": "{{ $value }} états sur OPNsense, bien au-dessus de la normale",
    "description": "Possible scan, attaque ou machine qui ouvre des milliers de connexions. Voir Firewall > Diagnostics > States."
   },
   {
@@ -105,7 +105,7 @@
    "gravite": "warning",
    "expr": "rate(net_err_in[5m]) > 1 or rate(net_err_out[5m]) > 1",
    "resume": "Erreurs sur l'interface {{ $labels.interface }} d'OPNsense ({{ $value | humanize }}/s)",
-   "description": "Cable, port de switch ou negociation de vitesse a verifier."
+   "description": "Câble, port de switch ou négociation de vitesse à vérifier."
   }
  ]
 }

@@ -682,6 +682,8 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 .resume-alertes .tuile b { display: block; font-size: 28px; line-height: 1.1; margin-top: 4px; color: var(--titres); }
 /* Page Sauvegardes (SPEC § 236) : case « Serveur mirador » en texte, pas en chiffre. */
 .resume-alertes .tuile b.tuile-quand { font-size: 20px; white-space: nowrap; }
+/* Libellé sur une ou deux lignes : les chiffres restent alignés (SPEC § 509). */
+@media (min-width: 641px) { .cases-cyber .tuile { display: flex; flex-direction: column; justify-content: space-between; } }
 .resume-alertes .tuile .tuile-note { display: block; margin-top: 4px; font-size: 12px; }
 .mots-sauvegarde textarea { font-size: .88rem; max-width: 100%; }
 .guide-sauvegardes dt { font-weight: 600; margin-top: 14px; }

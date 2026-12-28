@@ -160,18 +160,18 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 				}
 			}
 			erreurs = append(erreurs, func() {
-				ajouter("erreur", "Erreurs du serveur", l, q.Tf("%s %% des réponses sont des 5xx", pourcentTW(e/l.total)), lien, voir)
+				ajouter("erreur", "Erreurs du serveur", l, q.Tf("%s %% des réponses sont des 5xx", q.V(pourcentTW(e/l.total))), lien, voir)
 			})
 		}
 		switch {
 		case !connu:
 		case l.total >= foisTW*h.total && l.total-h.total >= minEcartTW && h.total >= minCompareTW:
 			ecarts = append(ecarts, func() {
-				ajouter("info", "Beaucoup plus de requêtes", l, q.Tf("%s requêtes, contre %s %s", nombreCourt(l.total), nombreCourt(h.total), quand), "", "")
+				ajouter("info", "Beaucoup plus de requêtes", l, q.Tf("%s requêtes, contre %s %s", q.nombreTW(l.total), q.nombreTW(h.total), quand), "", "")
 			})
 		case l.total*foisTW <= h.total && h.total-l.total >= minEcartTW:
 			ecarts = append(ecarts, func() {
-				ajouter("attention", "Beaucoup moins de requêtes", l, q.Tf("%s requêtes, contre %s %s", nombreCourt(l.total), nombreCourt(h.total), quand), "", "")
+				ajouter("attention", "Beaucoup moins de requêtes", l, q.Tf("%s requêtes, contre %s %s", q.nombreTW(l.total), q.nombreTW(h.total), quand), "", "")
 			})
 		}
 		if !math.IsNaN(l.p95) && l.p95 > lentTW && l.total >= minCompareTW {
@@ -181,7 +181,7 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 			}
 			a, b := plusTW(l.p95, l.p95Plus)
 			lents = append(lents, func() {
-				ajouter("attention", "Réponses lentes", l, q.Tf("une sur vingt dépasse %s %s", a, b), lien, voir)
+				ajouter("attention", "Réponses lentes", l, q.Tf("une sur vingt dépasse %s %s", q.V(a), b), lien, voir)
 			})
 		}
 	}
@@ -192,7 +192,7 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 		if h, reste := hier[k]; reste && !faux(&h) && h.total >= minCompareTW && s.Site != "autres" && presente[s.Machine] {
 			totAvant += h.total
 			muets = append(muets, func() {
-				ajouter("erreur", "Ne reçoit plus rien", &h, q.Tf("%s requêtes %s", nombreCourt(h.total), quand), "", "")
+				ajouter("erreur", "Ne reçoit plus rien", &h, q.Tf("%s requêtes %s", q.nombreTW(h.total), quand), "", "")
 			})
 		}
 	}
@@ -204,7 +204,7 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 		}
 	}
 	if e := ecartTW(q, totAvant, tot); e != "" {
-		d.Ecart = e + " · " + quand + q.T(" : ") + nombreCourt(totAvant)
+		d.Ecart = e + " · " + quand + q.T(" : ") + q.nombreTW(totAvant)
 	}
 }
 

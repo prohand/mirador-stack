@@ -39,7 +39,7 @@
    "gravite": "critical",
    "expr": "mirador_onduleur_batterie_etat >= 3",
    "resume": "Batterie presque vide : l'onduleur {{ $labels.instance }} va couper",
-   "description": "Eteindre proprement ce qui est branche dessus."
+   "description": "Éteindre proprement ce qui est branché dessus."
   },
   {
    "nom": "OnduleurReseauAlarme",
@@ -47,15 +47,15 @@
    "gravite": "warning",
    "expr": "mirador_onduleur_alarme{alarme!=\"surcharge\"} == 1",
    "resume": "Onduleur {{ $labels.instance }} : {{ $labels.alarme }}",
-   "description": "Alarme donnee par l'onduleur lui-meme."
+   "description": "Alarme donnée par l'onduleur lui-même."
   },
   {
    "nom": "OnduleurReseauSurcharge",
    "pour": "10m",
    "gravite": "warning",
    "expr": "mirador_onduleur_charge_pct > $charge_pct",
-   "resume": "Onduleur {{ $labels.instance }} charge a {{ $value | humanize }} %",
-   "description": "Au-dela de 100 %, il coupe tout a la premiere coupure de courant."
+   "resume": "Onduleur {{ $labels.instance }} chargé à {{ $value | humanize }} %",
+   "description": "Au-delà de 100 %, il coupe tout à la première coupure de courant."
   },
   {
    "nom": "OnduleurReseauAutonomieCourte",
@@ -63,15 +63,15 @@
    "gravite": "warning",
    "expr": "mirador_onduleur_autonomie_secondes / 60 < $autonomie_min and on (instance) mirador_onduleur_source != 5",
    "resume": "Onduleur {{ $labels.instance }} : {{ $value | humanize }} min d'autonomie en cas de coupure",
-   "description": "Batterie usee, ou trop d'appareils branches dessus."
+   "description": "Batterie usée, ou trop d'appareils branchés dessus."
   },
   {
    "nom": "OnduleurReseauSansProtection",
    "pour": "10m",
    "gravite": "warning",
    "expr": "mirador_onduleur_source == 4",
-   "resume": "Onduleur {{ $labels.instance }} en mode detourne (bypass) : appareils non proteges",
-   "description": "Le courant du secteur passe directement : une coupure eteindrait tout."
+   "resume": "Onduleur {{ $labels.instance }} en mode détourné (bypass) : appareils non protégés",
+   "description": "Le courant du secteur passe directement : une coupure éteindrait tout."
   },
   {
    "nom": "OnduleurReseauInjoignable",
@@ -79,7 +79,7 @@
    "gravite": "warning",
    "expr": "up{job=\"snmp\"} == 0",
    "resume": "Onduleur {{ $labels.instance }} injoignable en SNMP",
-   "description": "Carte reseau eteinte, SNMP arrete, mot de passe ou adresse incorrects.",
+   "description": "Carte réseau éteinte, SNMP arrêté, mot de passe ou adresse incorrects.",
    "etiquettes": {
     "via": "collecteur"
    }
