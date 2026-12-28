@@ -85,11 +85,11 @@ func FuzzCAA(f *testing.F) {
 // Un CAA incomplet ne compte pas dans les protections des mails.
 func TestCAAHorsMails(t *testing.T) {
 	d := Domaine{CAA: Point{Etat: Attention, Texte: "x"}}
-	if g, l := d.Faibles(); g != "" || len(l) > 0 {
+	if g, l := d.Faibles(nil); g != "" || len(l) > 0 {
 		t.Errorf("%q %v", g, l)
 	}
 	d.SPF = Point{Etat: Erreur, Texte: "y"}
-	if g, l := d.Faibles(); g != Erreur || len(l) != 1 {
+	if g, l := d.Faibles(nil); g != Erreur || len(l) != 1 {
 		t.Errorf("%q %v", g, l)
 	}
 }

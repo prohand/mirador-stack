@@ -101,6 +101,32 @@ func TestSuivi(t *testing.T) {
 	if ds[2].Expire.IsZero() || ds[2].Erreur != "réponse 502" {
 		t.Errorf("après une panne : %+v", ds[2])
 	}
+	// Date écrite dans les notes (SPEC § 472) : sert quand le registre ne la
+	// donne pas, jamais recopiée comme une date lue, jamais à la place de la sienne.
+	for _, n := range []string{"example.net", "example.org"} {
+		tx, err := db.BeginTx(ctx, nil)
+		if err == nil {
+			err = EcrireNote(ctx, tx, Note{Nom: n, Expire: "2027-05-31", Par: "t"}, t0)
+		}
+		if err != nil || tx.Commit() != nil {
+			t.Fatal(err)
+		}
+	}
+	maintenant = t0.Add(60 * time.Hour)
+	_ = s.Tour(ctx)
+	ds, _ = Lister(ctx, db)
+	if !ds[1].ALaMain || ds[1].Expire.Format("02/01/2006") != "31/05/2027" || ds[2].ALaMain || ds[2].Expire.Year() != 2026 {
+		t.Errorf("date des notes : %+v", ds)
+	}
+	var lue int64
+	if err := db.QueryRow(`SELECT expire FROM domaines WHERE nom = 'example.net'`).Scan(&lue); err != nil || lue != 0 {
+		t.Errorf("date des notes recopiée : %d %v", lue, err)
+	}
+	for _, x := range []string{"31/05/2027", "2027-02-30", "1999-01-01", "2101-01-01"} {
+		if (Note{Expire: x}).Valider() == nil {
+			t.Errorf("%s : acceptée", x)
+		}
+	}
 	// Sonde retirée : domaine oublié.
 	ss = ss[:1]
 	_ = s.Tour(ctx)

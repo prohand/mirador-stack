@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -19,6 +20,8 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/dnspublic"
+	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
@@ -47,6 +50,21 @@ type machineExport struct {
 	Garantie     string `json:"garantie,omitempty"`
 	GarantieNote string `json:"garantie_note,omitempty"`
 	Support      string `json:"support,omitempty"`
+}
+
+// domainesExport : domaines écrits et notes (SPEC § 472).
+type domainesExport struct {
+	Surveilles []string            `json:"surveilles"`
+	Notes      []noteDomaineExport `json:"notes"`
+}
+
+type noteDomaineExport struct {
+	Domaine        string `json:"domaine"`
+	Prix           int64  `json:"prix_centimes,omitempty"`
+	Renouvellement string `json:"renouvellement,omitempty"`
+	Responsable    string `json:"responsable,omitempty"`
+	Note           string `json:"note,omitempty"`
+	Expire         string `json:"expire,omitempty"`
 }
 
 type sourdineExport struct {
@@ -99,11 +117,12 @@ type Configuration struct {
 	ConfigAgents map[string]map[string]any `json:"config_agents"` // portée → document (machine:NOM)
 	Machines     []machineExport           `json:"machines"`
 	Sourdine     sourdineExport            `json:"sourdine"`
+	Domaines     domainesExport            `json:"domaines"` // absent des exports d'avant le 28/12
 }
 
 func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Time) (Configuration, error) {
 	cf := Configuration{Version: VersionExport, ExporteLe: t.UTC(), Serveur: c.opt.Version, ConfigAgents: map[string]map[string]any{}}
-	var e [10]error
+	var e [11]error
 	cf.Regles, e[0] = alertes.ListerRegles(ctx, c.db)
 	cf.Notifications, e[1] = notif.LireReglages(ctx, c.db)
 	cf.Securite, e[3] = LireSecurite(ctx, c.db)
@@ -158,7 +177,55 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 	}
 	e[9] = err
 	cf.Sourdine, e[2] = c.sourdineActuelle(ctx, t)
+	cf.Domaines, e[10] = c.domainesActuels(ctx)
 	return cf, errors.Join(e[:]...)
+}
+
+func (c *Console) domainesActuels(ctx context.Context) (d domainesExport, err error) {
+	var e1, e2 error
+	d.Surveilles, e1 = dnspublic.LireDomaines(ctx, c.db)
+	notes, e2 := domaines.ListerNotes(ctx, c.db)
+	for _, nom := range slices.Sorted(maps.Keys(notes)) {
+		n := notes[nom]
+		d.Notes = append(d.Notes, noteDomaineExport{nom, n.Prix, n.Renouvellement, n.Responsable, n.Note, n.Expire})
+	}
+	return d, errors.Join(e1, e2)
+}
+
+// importerDomaines : ajoute les domaines qui manquent ; une note du fichier
+// remplace celle d'ici, les autres restent.
+func (c *Console) importerDomaines(ctx context.Context, q *req, d domainesExport, note func(nom string, err error), dejaLa func(nom string)) {
+	ici, err := c.domainesActuels(ctx)
+	if err != nil {
+		note(q.T("domaines"), err)
+		return
+	}
+	l, err := dnspublic.Valider(append(slices.Clone(ici.Surveilles), d.Surveilles...))
+	switch {
+	case err == nil && len(l) == len(ici.Surveilles):
+		dejaLa(q.T("domaines surveillés"))
+	case err == nil:
+		err = c.enregistrerDomaines(q, l)
+		fallthrough
+	default:
+		note(q.T("domaines surveillés"), err)
+	}
+	for _, x := range d.Notes {
+		nom := q.Tf("note du domaine %s", x.Domaine)
+		if slices.Contains(ici.Notes, x) {
+			dejaLa(nom)
+			continue
+		}
+		n := domaines.Note{Nom: x.Domaine, Prix: x.Prix, Renouvellement: x.Renouvellement, Responsable: x.Responsable, Note: x.Note, Expire: x.Expire, Par: q.qui()}
+		err := n.Valider()
+		if err == nil && (n.Nom == "" || domaines.Principal(n.Nom) != n.Nom) {
+			err = errors.New("domaine inconnu")
+		}
+		if err == nil {
+			err = c.ecrireNote(ctx, n, q)
+		}
+		note(nom, err)
+	}
 }
 
 // sourdineActuelle : maintenances (pas celles finies), inhibitions, dépendances.
@@ -462,6 +529,9 @@ func (c *Console) postImporterConfiguration(q *req) {
 		}
 		if parties["sourdine"] {
 			c.importerSourdine(ctx, q, cf.Sourdine, note, func(nom string) { rap = append(rap, q.Tf("%s : déjà là", nom)) })
+		}
+		if parties["domaines"] {
+			c.importerDomaines(ctx, q, cf.Domaines, note, func(nom string) { rap = append(rap, q.Tf("%s : déjà là", nom)) })
 		}
 		if parties["interface"] {
 			// Même chemin que le formulaire : ligne d'audit, et le mode

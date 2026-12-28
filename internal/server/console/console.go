@@ -898,7 +898,7 @@ var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom",
 	// Vu d'Internet : adresses à tester et domaines à vérifier (revue du 25/12).
 	"adresses", "domaines",
 	// Note d'un domaine (SPEC § 470).
-	"domaine_prix", "domaine_responsable", "domaine_note"}
+	"domaine_prix", "domaine_responsable", "domaine_note", "domaine_expire"}
 
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {

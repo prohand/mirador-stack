@@ -31,7 +31,7 @@ func TestSanteServicesRecents(t *testing.T) {
 	m := b.h.maintenant()
 	b.c.opt.Debut = m.Add(-24 * time.Hour)
 	noms := []string{"Proxmox Backup Server", "Bases de données", "Messagerie (mailcow, Stalwart)", "Rapports DMARC et TLS", "Tunnels Pangolin", "DNS de vos domaines et listes noires",
-		"Ports vus d'Internet", "Certificats créés pour vos domaines", "Versions des images Docker", "Adresses malveillantes connues"}
+		"Ports vus d'Internet", "Certificats à vérifier", "Versions des images Docker", "Adresses malveillantes connues"}
 	eteints := func(quand string) {
 		t.Helper()
 		ls := b.c.lignesRecentes(t.Context(), m)
@@ -115,7 +115,7 @@ func TestSanteServicesRecents(t *testing.T) {
 	regler("images.resultats", map[string]any{"nginx:1": map[string]any{"le": il(time.Hour), "essai": tard.Unix(), "erreur": "le registre répond 500"}})
 	ls = b.c.lignesRecentes(t.Context(), tard)
 	for n, morceau := range map[string]string{"Tunnels Pangolin": "vps ne répond pas : ", "DNS de vos domaines et listes noires": "plus de vérification depuis",
-		"Ports vus d'Internet": "réseau injoignable", "Certificats créés pour vos domaines": "Cert Spotter", "Versions des images Docker": "registre"} {
+		"Ports vus d'Internet": "réseau injoignable", "Certificats à vérifier": "Cert Spotter", "Versions des images Docker": "registre"} {
 		if l := ligneNommee(t, ls, n); l.Etat != "attention" || !strings.Contains(l.Alerte, morceau) {
 			t.Errorf("en panne : %+v", l)
 		}

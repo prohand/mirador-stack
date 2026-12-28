@@ -178,6 +178,12 @@ func TestGarder(t *testing.T) {
 	if x := b[0]; x.N != 49 || x.Bons != 42 || x.Taux() != 85 || x.NbSources != 2 || len(x.Sources) != 1 || x.Sources[0].Etat() != "ok" || x.TLSReussies != 31 || x.TLSRatees != 2 || len(x.EchecsTLS) != 1 || x.Politique != "none" || !x.VousRatez {
 		t.Errorf("%+v", x)
 	}
+	if j, err := s.ParJour(ctx, essaiT.Add(-30*24*time.Hour)); err != nil || len(j) != 1 || j[un[0].Debut/86400] != [2]int{42, 7} || b[0].NbEchecs != 1 {
+		t.Error("messages par jour", j, b[0].NbEchecs, err)
+	}
+	if j, err := s.ParJour(ctx, essaiT.Add(48*time.Hour)); err != nil || len(j) != 0 {
+		t.Error("hors période", j, err)
+	}
 	if m, err := s.RatesDeVosServeurs(ctx, essaiT, []string{"198.51.100.66", "203.0.113.10"}); err != nil || m["example.org"] != 7 {
 		t.Error("ratés de vos serveurs", m, err)
 	}

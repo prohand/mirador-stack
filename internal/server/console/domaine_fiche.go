@@ -35,6 +35,7 @@ type donneesDomaine struct {
 	Prix            string
 	ExpireLe        string
 	CreeLe          string
+	SansDate        bool // le registre ne donne pas la date : à écrire dans les notes
 }
 
 // siteDomaine : un nom du domaine et vers quoi il mène.
@@ -61,7 +62,8 @@ func (d *donneesDomaine) garder(nom string) {
 
 func (c *Console) pageDomaine(q *req) {
 	nom := strings.ToLower(q.r.PathValue("nom"))
-	d := donneesDomaine{donneesDomaines: c.lireDomaines(q), Nom: domaines.Principal(nom)}
+	d := donneesDomaine{Nom: domaines.Principal(nom)}
+	d.donneesDomaines = c.lireDomaines(q, d.Nom)
 	ctx := q.r.Context()
 	d.garder(d.Nom)
 	if d.Nom == "" || len(d.Lignes) == 0 {
@@ -88,6 +90,7 @@ func (c *Console) pageDomaine(q *req) {
 		if !x.Expire.IsZero() {
 			d.ExpireLe = jour(x.Expire)
 		}
+		d.SansDate = !x.VerifieLe.IsZero() && (x.Expire.IsZero() || x.ALaMain)
 		if x.Registre.Cree > 0 {
 			d.CreeLe = jour(time.Unix(x.Registre.Cree, 0))
 		}
@@ -190,7 +193,7 @@ func (c *Console) postDomaineNote(q *req) {
 	}
 	vers := lienDomaine(nom) + "#note"
 	n := domaines.Note{Nom: nom, Renouvellement: f.texte("domaine_renouvellement"), Responsable: f.texte("domaine_responsable"),
-		Note: strings.ReplaceAll(f.texte("domaine_note"), "\r\n", "\n"), Par: q.qui()}
+		Note: strings.ReplaceAll(f.texte("domaine_note"), "\r\n", "\n"), Expire: f.texte("domaine_expire"), Par: q.qui()}
 	if n.Prix, err = centimes(f.texte("domaine_prix")); err == nil {
 		err = n.Valider()
 	}
@@ -198,7 +201,9 @@ func (c *Console) postDomaineNote(q *req) {
 		c.retour(q, vers, err, "")
 		return
 	}
-	c.retour(q, vers, c.ecrireNote(ctx, n, q), "note enregistrée")
+	err = c.ecrireNote(ctx, n, q)
+	c.oublierCompteurCyber()
+	c.retour(q, vers, err, "note enregistrée")
 }
 
 func (c *Console) ecrireNote(ctx context.Context, n domaines.Note, q *req) error {

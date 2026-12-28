@@ -45,6 +45,9 @@ type Domaine struct {
 	DNSSEC Point `json:"dnssec,omitzero"`
 	// CAA : qui peut créer un certificat (SPEC § 403), facultatif.
 	CAA Point `json:"caa,omitzero"`
+	// SansAccord : domaines des boîtes de rapports DMARC qui n'ont pas donné
+	// leur accord (rapports.go).
+	SansAccord []string `json:"sans_accord,omitempty"`
 	// Recoit : le domaine reçoit des mails (MX).
 	Recoit bool `json:"recoit,omitempty"`
 	// Releve : valeurs lues, pour voir un changement.
@@ -137,6 +140,7 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t
 		return r.comparer(avant, []releve{{"NS", ns, nsMuet}, {"MX", "", true}}, t)
 	}
 	r.DMARC = s.dmarc(ctx, d)
+	r.SansAccord = s.sansAccord(ctx, d, r.DMARC)
 	if r.DKIM = s.dkim(ctx, d, cle, avant.DKIM, r.Recoit); mxMuet && r.DKIM.Etat == Inconnu {
 		r.DKIM = Point{Texte: pasDeReponse}
 	}
@@ -438,9 +442,9 @@ func (s *Suivi) dkim(ctx context.Context, d string, cle Cle, avant Point, recoit
 }
 
 // Faibles : protections à corriger, la plus grave donne la gravité.
-func (d Domaine) Faibles() (gravite string, l []string) {
+func (d Domaine) Faibles(sauf func(PointNomme) bool) (gravite string, l []string) {
 	for _, x := range d.points() {
-		if x.Point == &d.CAA { // certificats, pas mails
+		if x.Point == &d.CAA || sauf != nil && sauf(x) { // CAA : certificats, pas mails
 			continue
 		}
 		switch x.Etat {

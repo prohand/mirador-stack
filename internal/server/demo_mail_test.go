@@ -200,10 +200,10 @@ func mailDemo(t *testing.T, s *Serveur) {
 		t.Fatal(err)
 	}
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.domaines', '["example.com"]', ?1, 'demo'), ('dns_public.resultats', ?2, ?1, 'mirador')`, now,
-		fmt.Sprintf(`{"edition":5,"le":%[1]d,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
+		fmt.Sprintf(`{"edition":6,"le":%[1]d,"adresses":{"203.0.113.7":{"listes":[{"nom":"Spamhaus","sens":"envoi de spam"},{"nom":"PSBL"}]},"203.0.113.8":{}},"muettes":["SpamCop"],"domaines":{
 		"example.org":{"recoit":true,"hotes":{"example.org":{"adresses":["198.51.100.40"],"vu":%[1]d},"www.example.org":{"adresses":["198.51.100.40"],"vu":%[1]d},"cloud.example.org":{"adresses":["2001:db8::7","203.0.113.7"],"alias":"vps.example.net","vu":%[1]d},"nas.example.org":{"interne":true,"vu":%[1]d},"blog.example.org":{"alias":"mon-blog.pages.example","perdu":true,"vu":%[1]d}},"releve":{"NS":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},"spf":{"etat":"ok","texte":"en place","detail":"v=spf1 mx -all"},"dkim":{"etat":"ok","texte":"clé publiée, la même que sur le serveur"},"dmarc":{"etat":"attention","texte":"surveille seulement (« p=none ») : passer à « quarantine » puis « reject »","detail":"v=DMARC1; p=none; rua=mailto:postmaster@example.org"},"mta_sts":{"etat":"ok","texte":"en place"},"tls_rpt":{"texte":"absent (facultatif)"},"dane":{"texte":"absent"},"dnssec":{"etat":"ok","texte":"signé"},"caa":{"etat":"ok","texte":"autorités limitées","detail":"letsencrypt.org","vu":%[1]d},"changements":[{"le":%[1]d,"quoi":"NS","avant":"ns1.example.net, ns2.example.net","apres":"ns1.autre-hebergeur.example, ns2.autre-hebergeur.example"},{"le":%[1]d,"quoi":"SPF","avant":"v=spf1 mx ~all","apres":"v=spf1 mx -all"},{"le":%[1]d,"quoi":"Adresse","avant":"203.0.113.7","apres":"198.51.100.40","hotes":["example.org","www.example.org"]}]},
 		"example.net":{"recoit":true,"releve":{"NS":"ns1.example.net, ns2.example.net"},"spf":{"etat":"attention","texte":"incomplet : finir par « ~all » ou « -all »","detail":"v=spf1 mx"},"dkim":{"etat":"erreur","texte":"la clé du DNS n'est pas celle du serveur de messagerie : signatures refusées"},"dmarc":{"etat":"attention","texte":"absent : les faux mails en votre nom ne sont pas refusés"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}},
-		"example.com":{"releve":{"NS":"a.dns.example, b.dns.example"},"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}}}}`, now-3600))
+		"example.com":{"recoit":true,"tls_rpt":{"texte":"absent (facultatif)"},"releve":{"NS":"a.dns.example, b.dns.example"},"spf":{"etat":"ok","texte":"en place"},"dkim":{"texte":"aucune clé aux noms courants : à vérifier chez votre hébergeur de mails"},"dmarc":{"etat":"ok","texte":"les faux mails sont refusés","detail":"v=DMARC1; p=reject"},"caa":{"texte":"absent : toutes les autorités peuvent","vu":%[1]d}}}}`, now-3600))
 	// Certificats publics et images Docker (SPEC § 395 et 400), déjà lus : la
 	// démonstration n'appelle personne dehors.
 	if s.certificats != nil {
@@ -222,7 +222,11 @@ func mailDemo(t *testing.T, s *Serveur) {
 		_, _ = s.db.Exec(`INSERT OR REPLACE INTO domaines(nom, sous, expire, verifie_le, erreur, registre) VALUES (?, 'www, cloud', ?, ?, '', ?)`, x, now+int64(20+150*i)*86400, now-3600, strings.ReplaceAll(registre, "%[1]d", strconv.FormatInt(now-3600, 10)))
 	}
 	_, _ = s.db.Exec(`INSERT INTO domaines_notes(nom, prix, renouvellement, responsable, note, par, le) VALUES ('example.org', 1250, 'auto', 'Léa', 'Facture au nom de l''association.', 'admin', ?1), ('example.net', 1499, 'manuel', '', '', 'admin', ?1)`, now)
+	_, _ = s.db.Exec(`UPDATE domaines SET expire = 0, erreur = 'date d''expiration non publiée par le registre' WHERE nom = 'example.com'`)
 	rapportsDemo(t, s, ici)
+	// Boîte des rapports (SPEC § 473), lue il y a une minute.
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"hote":"mail.example.org","port":993,"compte":"rapports@example.org","dossier":"INBOX","cadence":1440,"sans_demarrage":true}', ?, 'admin')`, rapportsmail.CleReglage, now)
+	_, _ = s.rapports.DB.Exec(`INSERT OR REPLACE INTO lecture(cle, valeur) VALUES ('releve', ?)`, now-60)
 	if s.pangolin != nil {
 		tunnelsDemo(t, s, now)
 	}

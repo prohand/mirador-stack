@@ -311,7 +311,7 @@ func (p passages) noter(l *ligneSante, t time.Time, legende string) {
 }
 
 func (c *Console) ligneCertificatsPublics(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "cadenas", Nom: "Certificats créés pour vos domaines", Reserve: true, Sous: "désactivé", Lien: cheminFonctions, LienTexte: "Réglages"}
+	l := ligneSante{Etat: "eteint", Icone: "cadenas", Nom: "Certificats à vérifier", Reserve: true, Sous: "désactivé", Lien: cheminFonctions, LienTexte: "Réglages"}
 	if c.opt.Certificats == nil || !c.CertificatsActifs() {
 		return l
 	}

@@ -57,6 +57,7 @@ type Domaine struct {
 	Erreur    string
 	Registre  Registre // bureau d'enregistrement, verrou (SPEC § 470)
 	appris    bool     // registre déjà lu une fois
+	ALaMain   bool     // Expire vient de vos notes, pas du registre
 	brut      string   // tel qu'en base
 }
 
@@ -280,7 +281,7 @@ func (s *Suivi) tour(ctx context.Context, tout bool) error {
 		msg := ""
 		if errL != nil {
 			msg = errL.Error()
-			if connu && !d.Expire.IsZero() {
+			if connu && !d.Expire.IsZero() && !d.ALaMain {
 				expire = d.Expire // la dernière date lue reste valable
 			}
 		}
@@ -297,9 +298,11 @@ func (s *Suivi) tour(ctx context.Context, tout bool) error {
 	return nil
 }
 
-// Lister : domaines suivis, triés par nom.
+// Lister : domaines suivis, triés par nom. La date du registre d'abord, sinon
+// celle des notes.
 func Lister(ctx context.Context, db *sql.DB) ([]Domaine, error) {
-	rows, err := db.QueryContext(ctx, `SELECT nom, sous, expire, verifie_le, erreur, registre FROM domaines ORDER BY nom`)
+	rows, err := db.QueryContext(ctx, `SELECT d.nom, d.sous, d.expire, d.verifie_le, d.erreur, d.registre, coalesce(n.expire, '')
+		FROM domaines d LEFT JOIN domaines_notes n ON n.nom = d.nom ORDER BY d.nom`)
 	if err != nil {
 		return nil, err
 	}
@@ -307,9 +310,9 @@ func Lister(ctx context.Context, db *sql.DB) ([]Domaine, error) {
 	var out []Domaine
 	for rows.Next() {
 		var d Domaine
-		var sous string
+		var sous, note string
 		var ex, le int64
-		if err := rows.Scan(&d.Nom, &sous, &ex, &le, &d.Erreur, &d.brut); err != nil {
+		if err := rows.Scan(&d.Nom, &sous, &ex, &le, &d.Erreur, &d.brut, &note); err != nil {
 			return nil, err
 		}
 		if d.brut != "" { // illisible : comme pas encore lu
@@ -320,6 +323,8 @@ func Lister(ctx context.Context, db *sql.DB) ([]Domaine, error) {
 		}
 		if ex > 0 {
 			d.Expire = time.Unix(ex, 0)
+		} else if t := dateSaisie(note); !t.IsZero() {
+			d.Expire, d.ALaMain = t, true
 		}
 		if le > 0 {
 			d.VerifieLe = time.Unix(le, 0)

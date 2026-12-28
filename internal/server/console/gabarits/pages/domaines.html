@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}{{$m := $d.Mails}}
 <div class="titre-page"><div><h1>{{t "Domaines"}}</h1><p>{{t "Date d'expiration, certificats, serveurs DNS et protection des mails de vos noms de domaine. Relu une fois par jour."}}</p></div>{{if and .Admin $m.Possible}}<div class="actions">{{template "dom-relire" (dict "CSRF" .CSRF "Domaine" "")}}<a class="bouton secondaire" href="#domaines-suivis">{{t "Choisir les domaines"}}</a></div>{{end}}</div>
 {{if $d.Incomplet}}<p class="message erreur" role="alert">{{t "Lecture incomplète : une partie des données n'a pas pu être lue, il peut manquer des points. Recharger la page ; détail dans le journal du serveur."}}</p>{{end}}
-{{if $d.Lignes}}{{template "dom-afaire" (dict "D" $d "Admin" .Admin)}}{{end}}
+{{if $d.Lignes}}{{template "dom-afaire" (dict "D" $d "Admin" .Admin "CSRF" .CSRF "Domaine" "")}}{{end}}
 <section class="carte" id="domaines"><h2>{{t "Vos domaines"}}</h2>
 {{if $d.Lignes}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Domaine"}}</th><th>{{t "Expire"}}</th><th>{{t "Bureau d'enregistrement"}}</th><th>{{t "Certificat"}}</th><th>{{t "Serveurs DNS"}}</th><th data-etat>{{t "Mails"}}</th></tr></thead><tbody>
 {{range $d.Lignes}}<tr><td><a href="{{.Lien}}"><b>{{.Nom}}</b></a>{{with .Expiration}}{{with .Sous}}<br><small class="doux">{{.}}</small>{{end}}{{end}}</td>

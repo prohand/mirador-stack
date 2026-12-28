@@ -1,0 +1,457 @@
+# Archives de mirador-stack
+
+Anciennes parties de `SPEC.md` et de `PROGRES.md`, gardées mot pour mot (SPEC § 474).
+Chercher une section : `grep -rn "^## 219\." SPEC.md docs/archives/`.
+
+| Fichier | Contenu |
+|---|---|
+| [SPEC-016-150.md](SPEC-016-150.md) | SPEC § 16 à § 150 |
+| [SPEC-151-300.md](SPEC-151-300.md) | SPEC § 151 à § 300 |
+| [SPEC-301-450.md](SPEC-301-450.md) | SPEC § 301 à § 450 |
+| [PROGRES-2026.md](PROGRES-2026.md) | avancement et mesures du 07/11 au 26/12, et anciennes « Prochaine étape » |
+
+Les § 1 à 15 et § 451 et suivants sont dans `SPEC.md`.
+
+## SPEC § 16 à § 150
+
+- 16. Étape 3 — serveur et stockage (en cours)
+- 17. Étape 4 — alertes et notifications (en cours)
+- 18. Étape 5 — interface web (10/11)
+- 19. Idées reprises de Beszel : surveillance par machine et vue d'ensemble **[Validé le 16/11 — demande du 12/11]**
+- 20. Codes de secours de la 2FA et passkeys **[Validé le 16/11 — demande du 12/11]**
+- 21. Élément par élément, signal « à valider », réglages rangés **[Validé le 16/11 — demandes du 12/11]**
+- 22. Retours du 12/11 : temps réel, paquets, certificats, filtres **[Validé le 16/11]**
+- 23. Étape 6 — sources sans agent et `mirador-collector` **[Décidé le 13/11 ; code après validation de l'étape 5]**
+- 24. Modèles de surveillance **[Décidé le 14/11 — parties A, B et C faites, validées le 16/11]**
+- 25. Design « A bis » et thème par utilisateur **[Validé le 16/11 — choix du 14/11 : « À bis les deux »]**
+- 26. Aides allégées (demande du 14/11, choix « A b d ») **[Validé le 16/11]**
+- 27. Retours du 14/11 au soir **[Validé le 16/11]**
+- 28. Pages Alertes et Audit lisibles (maquettes validées le 15/11) **[Validé le 16/11]**
+- 29. Page d'une machine et graphiques (maquette validée le 15/11) **[Validé le 16/11]**
+- 30. Acquittement : prises en charge, durée, par qui, escalade (choix du 15/11) **[Validé le 16/11]**
+- 31. Métriques et graphiques : 11 améliorations (demande du 15/11) **[Validé le 16/11]**
+- 32. Certificats : réglage général et avancement (demande du 15/11) **[Validé le 16/11]**
+- 33. Page Logs refaite (maquette validée le 16/11) **[Validé le 16/11]**
+- 34. Audit du 16/11 : sécurité, graphique, téléphone, application installable **[Validé le 16/11]**
+- 35. Notifications push et pastille de l'icône (demande du 16/11) **[Validé le 16/11]**
+- 36. Page Machines plus claire (choix du 16/11 : B + C, page à part) **[Validé le 16/11]**
+- 37. Carte du parc, liste des versions, écran mural (demandes du 16/11) **[Validé le 16/11]**
+- 38. Réglages, Utilisateurs, Sécurité plus clairs (choix du 16/11 : R, N, U, S) **[Validé le 16/11]**
+- 39. Site injoignable et page des coupures (demande du 16/11) **[Fait, en service, pas encore essayé]**
+- 40. Étape 7 préparée : guide de bascule finale (demande du 16/11) **[Validé le 18/11]**
+- 41. Derniers logs joints aux messages d'alerte (idée de Beszel, demande du 17/11) **[Validé le 18/11]**
+- 42. Conteneurs, Services, Paquets, détail au clic (idées de Beszel, demande du 17/11) **[Validé le 18/11]**
+- 43. Pages de connexion refaites (demandes du 17/11 : « plus classe », puis style « A ») **[Validé le 18/11]**
+- 44. « Réessayer la mise à jour » / « Mettre à jour maintenant » (demande du 18/11) **[Validé le 18/11]**
+- 45. AgentMuet ne se ferme plus seule après 24 h (défaut vu le 18/11) **[Validé le 18/11]**
+- 46. Si les données disparaissent (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
+- 47. Suivi des changements (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
+- 48. Sondes de services (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
+- 49. Disponibilité (idée de New Relic, demande du 18/11) **[Fait, en service, pas encore essayé]**
+- 50. Services (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
+- 51. Vue « ruche » (idée de New Relic, choix du 18/11 : onglet B) **[Fait, validé le 25/11]**
+- 52. Motifs de logs (idée de New Relic, demande du 18/11) **[Fait, en service, pas encore essayé]**
+- 53. Journal d'événements (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
+- 54. Incidents (idée de New Relic « issues », demande du 18/11) **[Fait, en service, pas encore essayé]**
+- 55. Registre des éléments (idée de New Relic « entities », demande du 18/11) **[Fait, validé le 25/11]**
+- 56. Fiches identiques (idée de New Relic « entity overview », demande du 18/11) **[Fait, validé le 25/11]**
+- 59. Étiquettes libres (idée de New Relic « tags », demande du 18/11) **[Fait, validé le 25/11]**
+- 57. Période commune (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
+- 58. Ctrl+K enrichi (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
+- 60. Sondes depuis la page machine : ping et propositions (demande du 19/11) **[Fait, validé le 25/11]**
+- 61. « Mise à jour échouée » sur une simple vérification ratée (19/11) **[Fait, validé le 25/11]**
+- 62. Adresses à pinguer données par l'agent, plusieurs pings, battement écrit tout de suite (19/11) **[Fait, validé le 25/11]**
+- 63. Bloc « Changements » compact (retour du 19/11) **[Fait, validé le 25/11]**
+- 64. Modifier et renommer une sonde (retour du 19/11) **[Fait, validé le 25/11]**
+- 65. « Services » renommés « Applications » (19/11) **[Fait, validé le 25/11]**
+- 66. Page d'une machine en onglets (retour du 19/11 : « tout est mélangé ») **[Fait, validé le 25/11]**
+- 67. Ping refusé sur le collecteur, code HTTP affiché (19/11) **[Fait, validé le 25/11]**
+- 68. Liens des fiches filtrés sur l'élément (retour du 19/11) **[Fait, validé le 25/11]**
+- 69. Ajouter une sonde depuis la page Sondes ; majuscules (retours du 19/11) **[Fait, validé le 25/11]**
+- 70. Page Sondes en couleurs (retour du 19/11) **[Fait, validé le 25/11]**
+- 71. Colonnes Site et Type dans le tableau du parc (19/11) **[Fait, validé le 25/11]**
+- 72. Dernières alertes de chaque élément ; colonne « Mises à jour » masquable (19/11) **[Fait, validé le 25/11]**
+- 73. Noms d'alertes lisibles ; CI plus rapide (19/11) **[Fait, validé le 25/11]**
+- 74. Audit d'affichage de toute l'interface (19/11) **[Fait, validé le 25/11]**
+- 75. Six améliorations d'affichage (19/11, demandées : « Tout ») **[Fait, validé le 25/11]**
+- 76. Courbe d'une alerte et températures sur la page machine (retour du 19/11) **[Fait, validé le 25/11]**
+- 77. Logs plus lisibles (retour du 20/11, maquette validée) **[Fait, validé le 25/11]**
+- 78. Appareils de confiance : connexion persistante en PWA (20/11) **[Fait, validé le 25/11]**
+- 79. Menu réorganisable, ordinateur et téléphone (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 80. Tâches planifiées (20/11, idée reprise de Checkmate, maquette validée) **[Fait, validé le 25/11]**
+- 81. Petits ajouts repris de Checkmate (20/11, maquette validée) **[Fait, en service, pas encore essayé]**
+- 82. Modèles des messages (20/11, idée reprise de nyx-stack, maquette validée) **[Fait, en service, pas encore essayé]**
+- 83. Vue d'ensemble réorganisable (20/11, idée reprise de Checkmate, maquette validée) **[Fait, validé le 25/11]**
+- 84. Page de statut publique (20/11, idée reprise de Checkmate, maquette validée) **[Fait, en service, pas encore essayé]**
+- 85. Téléphone et application installée : « Verre noir » (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 86. Téléphone : barre du haut « à la iOS » (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 87. Sondes : machine liée visible et modifiable (20/11, retour) **[Fait, validé le 25/11]**
+- 88. Tâches planifiées : description en clair, visibles sur la machine (20/11, retour) **[Fait, validé le 25/11]**
+- 89. Sondes : colonne « Cible » allégée ; tâches : nom affiché et détail des sauvegardes Proxmox (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 90. Tableaux : une requête annulée n'est plus gardée en cache (20/11, retour) **[Corrigé]**
+- 91. Courbes : la page ne bouge plus au survol (20/11, retour) **[Corrigé]**
+- 92. Tâches planifiées : prochaine exécution (20/11, retour) **[Fait, validé le 25/11]**
+- 93. Tâches planifiées : « Voir l'erreur » (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 94. Éléments sur téléphone : corrections d'affichage (20/11) **[Fait, validé le 25/11]**
+- 95. Tâches planifiées : historique, anomalies, VM oubliées, PBS, vue d'ensemble (20/11, « fais tout ») **[Fait, validé le 25/11]**
+- 96. Alertes sur téléphone : corrections d'affichage (20/11) **[Fait, validé le 25/11]**
+- 97. « En direct » sur la page d'une machine, top des processus (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 98. Pannes vues tout de suite, cause probable (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 99. Logs en direct poussés par le serveur (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 100. Tampon disque et envoi allégé (20/11, maquette validée) **[Fait, validé le 25/11]**
+- 101. CI revue et workflow de release (20/11) **[Fait, validé le 25/11]**
+- 102. Retours du 20/11 : affichage, « En ce moment » en direct, mise à jour du serveur depuis l'interface **[Fait, validé le 21/11]**
+- 103. Conservation des données : page revue (21/11, maquette validée) **[Fait, validé le 25/11]**
+- 104. Jeton de formulaire stable sur téléphone (21/11) **[Fait, validé le 25/11]**
+- 105. Réglages revus : Notifications, Sauvegardes, Certificats, Interface, Page de statut (21/11, maquettes validées) **[Fait, validé le 25/11]**
+- 106. Mise à jour du serveur : plus de page « serveur inaccessible » (21/11) **[Fait, validé le 25/11]**
+- 107. Sites, types et groupes : renommer, fusionner, ranger (21/11, maquette v2 validée) **[Fait, validé le 25/11]**
+- 108. Sondes : bouton « Vérifier maintenant » (21/11) **[Fait, validé le 25/11]**
+- 109. Mises à jour des agents : page revue (21/11, maquette validée) **[Fait, validé le 25/11]**
+- 110. Mode administration : rouvrir facilement (21/11) **[Fait, validé le 25/11]**
+- 111. Relecture de l'agent et du collecteur (21/11) **[Fait, validé le 25/11]**
+- 112. Suites de la relecture (21/11, décisions de l'utilisateur) **[Fait, validé le 25/11]**
+- 113. Relecture de l'interface (21/11) **[Fait, validé le 25/11]**
+- 114. Mise à jour du serveur : étiquettes et ménage des images (21/11) **[Fait, validé le 25/11]**
+- 115. Performances du serveur : mémoire des gabarits et des expressions (21/11) **[Fait, validé le 25/11]**
+- 116. Fuites mémoire et CPU : agent et serveur (21/11) **[Fait, validé le 25/11]**
+- 117. Collecteur : relecture du code et épreuve réelle (21/11) **[Fait, validé le 25/11]**
+- 118. Bascule du collecteur : retours du 22/11 **[Fait, validé le 25/11]**
+- 119. Page du collecteur : nouvelle présentation (22/11) **[Fait, validé le 25/11]**
+- 120. Page Machines et vue d'ensemble : nouvelle présentation (22/11) **[Fait, validé le 25/11]**
+- 121. Santé de mirador (22/11) **[Fait, validé le 25/11]**
+- 122. Applications : nouvelle présentation (23/11) **[Fait, en service, pas encore essayé]**
+- 123. Conteneurs : nouvelle présentation (23/11) **[Fait, validé le 25/11]**
+- 124. Agent et assistant root : affichage plus clair (23/11) **[Fait, validé le 25/11]**
+- 125. Agent dans un conteneur : matériel de l'hôte ignoré (24/11) **[Fait, validé le 25/11]**
+- 126. Relais Docker à adresse fixe (24/11) **[Fait, validé le 25/11]**
+- 127. Vérifier maintenant, délais réduits, bandeau « Tout va bien », paquets (25/11, maquettes validées) **[Fait, validé le 25/11]**
+- 128. Sauvegarde téléchargeable, VM exclue de « sans sauvegarde planifiée » (25/11) **[Fait, validé le 25/11]**
+- 129. Agent : connexion bloquée vers le serveur renouvelée, arrêt du direct journalisé (25/11) **[Fait, validé le 25/11]**
+- 130. « À regarder » : raison et bons liens (26/11) **[Fait, validé le 23/12]**
+- 131. « Autoriser cette adresse » après un refus d'adresse (26/11) **[Fait, validé le 23/12]**
+- 132. Courbes sur 7 et 30 jours jusqu'à maintenant ; prévision « disque plein » plus prudente (26/11) **[Fait, validé le 23/12]**
+- 133. Tableaux : nouvelle présentation (26/11, maquettes validées) **[Fait, validé le 23/12]**
+- 134. Temps de calcul du serveur par partie, mémoire propre (26/11) **[Fait, validé le 23/12]**
+- 135. Flux bloqués : carte en direct, monde et « Mon réseau » (26/11, maquette validée) **[Fait, validé le 23/12]**
+- 136. Pare-feu de chaque machine réglé depuis l'interface ; flux sortants (27/11, maquette validée) **[Fait, validé le 23/12]**
+- 137. Vue carte des flux bloqués : nouveau dessin (27/11, maquettes validées) **[Fait, validé le 23/12]**
+- 138. Vue « Mon réseau » des flux bloqués : nouveau dessin (27/11, maquette validée) **[Fait, validé le 23/12]**
+- 139. Flux bloqués : bloc « Classements » et tous les pare-feu dans « Mon réseau » (27/11, maquette C validée) **[Fait, validé le 23/12]**
+- 140. Flux bloqués : choisir une machine, grand parc par site ou groupe (27/11, maquette validée) **[Fait, validé le 23/12]**
+- 141. Grand parc : jusqu'à 1 500 machines (27/11) **[Fait, validé le 23/12]**
+- 142. Sept améliorations du 27/11 (maquettes validées le 27/11) **[Fait, validé le 23/12]**
+- 143. Revue du 27/11 : performance, bugs, interface **[Fait, validé le 23/12]**
+- 144. Revue de sécurité du 28/11 **[Fait, validé le 04/12]**
+- 145. Revue du 29/11 : données perdues en silence, robustesse, heures calmes **[Fait, validé le 04/12]**
+- 146. Bande passante : qui consomme le plus (30/11, maquettes validées) **[Fait, validation en cours]**
+- 147. Bande passante : « En direct » et période « 15 min » (30/11 au soir, maquettes validées) **[Fait, validé le 04/12]**
+- 148. Sonde supprimée : son alerte se ferme tout de suite (04/12, retour de l'utilisateur) **[Fait, validé le 04/12]**
+- 149. Explorer : une requête PromQL libre, activable (04/12, demande de l'utilisateur) **[Fait, validé le 04/12]**
+- 150. Tableaux : « tous » d'un filtre de machines = les machines de sa liste (04/12, retour de l'utilisateur) **[Fait, validé le 04/12]**
+
+## SPEC § 151 à § 300
+
+- 151. Santé de mirador : case « Agents » vide (04/12, retour de l'utilisateur) **[Fait, validé le 04/12]**
+- 152. Temps de calcul jugé hors interface ; Dependabot (04/12, décisions de l'utilisateur) **[Fait, validé le 04/12]**
+- 153. Olvid : « daemon injoignable » sur le VPS (05/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
+- 154. Fiche machine : « IPv4 » / « IPv6 » à côté de la dernière adresse vue (07/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
+- 155. Refus depuis une adresse privée : pas de bouton « Autoriser », vérifier MIRADOR_PROXY (07/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
+- 156. Machine supprimée ou renommée : ses alertes se ferment tout de suite (08/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
+- 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto ; objectif jugé sur 1 h (08/12, retour de l'utilisateur) **[Validé le 08/12]**
+- 158. Adresses IP (IPAM) pour remplacer phpIPAM — étape 1 : serveur, interface, sources déjà reçues (08/12, demande de l'utilisateur) **[Validé le 08/12]**
+- 159. Interface en anglais et en français ; liens des pages en anglais (08/12, demande de l'utilisateur) **[Validé le 08/12]**
+- 160. Machine supprimée encore dans le tableau « Serveurs Linux » (08/12, retour de l'utilisateur) **[Validé le 08/12]**
+- 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Validé le 08/12]**
+- 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Validé le 08/12]**
+- 163. IPAM étape 2 : voisins, Leazone (DHCP), scan ping, alerte « appareil inconnu » (08/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 164. IPAM : cluster Leazone (serveurs de secours), priorité des noms, nom saisi à la main (08/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 165. IPAM : sous-réseau (VLAN) créé à la main, et sa suppression (08/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 166. IPAM : VLAN lus dans Leazone, même sans étendue DHCP (08/12, retour de l'utilisateur) **[Validé le 23/12]**
+- 167. Application « impersonnelle » : défauts neutres, assistant, règles de base, installation simple, grands parcs (08/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 168. Agent Windows (09/12, demande de l'utilisateur : lot 4 de § 167) **[Validé le 23/12]**
+- 169. Application « impersonnelle », suite : toutes distributions, armv7, deux langues, autorité interne (09/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 170. Paquet MSI Windows et jeton de déploiement (09/12, demande de l'utilisateur : point 9 de § 169) **[Validé le 23/12]**
+- 171. « Accepter TLS 1.2 » réglable dans l'interface (09/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 172. « Adresse utilisée » par chaque machine et bandeau « autre adresse » (09/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 173. Revue de sécurité du 09/12 (demande de l'utilisateur) **[Validé le 23/12]**
+- 174. Proxy HTTP(S) sortant, réglable dans l'interface (09/12, demande de l'utilisateur) **[Validé le 23/12]**
+- 175. Agent FreeBSD (09/12, demande de l'utilisateur, « c sans macOS ») **[Validé le 23/12]**
+- 176. Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur, « e ») **[Validé le 23/12]**
+- 177. Connexion unique OpenID Connect (09/12, demande de l'utilisateur, « d ») **[Validé le 23/12]**
+- 178. Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur, « f ») **[Validé le 23/12]**
+- 179. Prévision « disque plein » : 3 jours d'historique au minimum (09/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
+- 180. CI plus rapide (09/12, demande de l'utilisateur) **[Fait, validé le 23/12]**
+- 181. Revue de sécurité et de bugs du 10/12 (demande de l'utilisateur) **[Fait, validé le 23/12]**
+- 182. Revue de l'interface du 10/12 (demande de l'utilisateur) **[Fait, validé le 23/12]**
+- 183. Retours du 10/12 : direct après un redémarrage du serveur, tuiles des sondes, seuils par machine, onglet Système, mises à jour de sécurité **[Publié en 0.7.7 à 0.7.9, validé le 23/12]**
+- 184. Page Alertes : « Vérifier » sur chaque ligne, résultat instantané, prochain contrôle (10/12, demande de l'utilisateur) **[Publié en 0.7.10, validé le 23/12]**
+- 185. Conteneurs Docker vus en direct par l'agent (10/12, demande de l'utilisateur) **[Publié en 0.7.10, validé le 23/12]**
+- 186. Alerte UniFi en double : ancienne règle sans machine non remplacée (11/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
+- 187. IPAM : nom UniFi des appareils hors ligne (11/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
+- 188. Repères de changements sur les tableaux à plusieurs machines (11/12, idée de Datadog) **[Fait, validé le 23/12]**
+- 189. Page d'une alerte : changements juste avant (11/12, idée de Datadog / New Relic) **[Fait, validé le 23/12]**
+- 190. « Inhabituel pour cette heure-ci » (11/12, idée de Datadog / New Relic) **[Fait, validé le 23/12]**
+- 191. Revue de l'interface du 11/12 (demande de l'utilisateur) **[Bugs corrigés ; améliorations faites au § 192, validé le 23/12]**
+- 192. Améliorations de l'interface après la revue du 11/12 (accord de l'utilisateur : « oui tout ») **[Fait, validé le 23/12]**
+- 193. Navigation : fil d'Ariane, Ctrl+K complet, titres lisibles (11/12, demande de l'utilisateur : « fais tout pour navigation ») **[Fait, validé le 23/12]**
+- 194. `-diagnostic` : pourquoi une machine n'envoie plus (11/12, demande de l'utilisateur, revue des agents point 1) **[Fait, validé le 23/12]**
+- 195. Coupures d'envoi : quand et pourquoi (11/12, demande de l'utilisateur, revue des agents point 2) **[Fait, validé le 23/12]**
+- 196. Renouvellement automatique du token (11/12, demande de l'utilisateur, revue des agents point 3) **[Fait, validé le 23/12]**
+- 197. Services trouvés sur le LAN, proposés en sondes (11/12, demande de l'utilisateur, revue des agents point 4) **[Fait, validé le 23/12]**
+- 198. Proxmox Backup Server : datastores et dernière sauvegarde par groupe (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, validé le 23/12]**
+- 199. Cartes de gestion des serveurs : iDRAC, iLO, IPMI (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, validé le 23/12]**
+- 200. Pages plus rapides : préchargement au survol (R1) et courbes dans la page (R2) (11/12, revue « rapidité des pages ») **[Fait, validé le 23/12]**
+- 201. Alerte d'office pour une sauvegarde Proxmox en échec (12/12, demande de l'utilisateur : « il y a pas moyen de faire plus simple ? ») **[Fait, validé le 23/12]**
+- 202. Machines exclues d'une règle (« sauf pour ») (12/12, demande de l'utilisateur : « est-ce qu'une règle peut être désactivée pour un seul hôte ? ») **[Fait, validé le 23/12]**
+- 203. Page Règles plus simple (12/12, demande de l'utilisateur : « regarde pour simplifier la page règle ») **[Fait, validé le 23/12]**
+- 204. Grand parc : trois listes de machines plus pratiques (12/12, « fais tout ») **[Fait, validé le 23/12]**
+- 205. Destinataires par site ou groupe (12/12, « fais tout ») **[Fait, validé le 23/12]**
+- 206. « Vérifier » de la page Alertes : 404 (retour du 12/12) **[Fait, validé le 23/12]**
+- 207. Point de couleur des groupes d'alertes (retour du 12/12) **[Fait, validé le 23/12]**
+- 208. Couleur du compteur « Alertes » du menu (retour du 12/12) **[Fait, validé le 23/12]**
+- 209. Nom par défaut des sondes proposées (retour du 12/12) **[Fait, validé le 23/12]**
+- 210. Heures du dernier essai et du prochain, page Sondes (retour du 12/12) **[Fait, validé le 23/12]**
+- 211. Page Sondes avec beaucoup de sondes (retour du 12/12) **[Fait, validé le 23/12]**
+- 212. Jusqu'à 1 000 sondes (demande du 12/12) **[Fait, validé le 23/12]**
+- 213. `mirador.js` découpé en parties (demande du 12/12) **[Fait, validé le 23/12]**
+- 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait et validé le 13/12 ; lot 5 (autres hyperviseurs) fait et validé le 13/12]**
+- 215. Silences et maintenances plus simples, modifiables après ajout (demande du 13/12) **[Fait, validé le 23/12]**
+- 216. Choisir des machines sur un grand parc, Modifier partout, inhibitions sans PromQL (demande du 13/12) **[Fait, validé le 23/12]**
+- 217. Schéma réseau : VPS, VM sous leur hôte, débits, ponts internes (retour du 13/12) **[Fait, validé le 23/12]**
+- 218. Switch UniFi sous un « Switch non géré », alertes prises en charge comptées (retour du 13/12) **[Fait, validé le 23/12]**
+- 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, validé le 23/12 (§ 219.11) ; lot 2 fait le 14/12, validé le 23/12 (§ 219.12) ; lot 3 fait le 14/12, validé le 23/12 (§ 219.13) ; lot 4 fait le 14/12, validé le 23/12 (§ 219.14) ; pages rangées le 14/12, validé le 23/12 (§ 219.15) ; page Requêtes HTTP le 14/12, validé le 23/12 (§ 219.16) ; huit améliorations le 14/12, validé le 23/12 (§ 219.17)]**
+- 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, validé le 23/12]**
+- 221. Interface plus fluide, compteurs du menu à jour (demande du 15/12) **[Fait le 15/12, validé le 23/12]**
+- 222. Règles d'alerte plus légères, coût de chaque règle (demande du 15/12) **[Fait le 15/12, validé le 23/12]**
+- 223. « Site web silencieux » sur un site peu visité (retour du 15/12) **[Fait le 15/12, validé le 23/12]**
+- 224. Design général et alertes : seize améliorations (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
+- 225. Ombres légères (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
+- 226. Design : douze retouches (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
+- 227. Navigation et cohérence (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
+- 228. Suppression d'une machine : tout nettoyer (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
+- 229. IPv6 globale d'une machine du LAN (demande du 16/12)
+- 230. Revue des bugs du 16/12 (serveur, collecteur, agent)
+- 231. Deux retours du 17/12 : « prochain contrôle dans 13 s », temps de calcul après mise à jour **[Validé le 23/12]**
+- 232. Revue des bugs du 17/12 (toutes les parties) **[Validé le 23/12]**
+- 233. Onglet « Mises à jour système » sous Machines (demande du 17/12) **[Validé le 23/12]**
+- 234. Coloration des logs (demande du 17/12) **[Validé le 23/12]**
+- 235. Écran mural amélioré (demande du 17/12) **[Validé le 23/12]**
+- 236. Page « Sauvegardes » : toutes les sauvegardes, quelle que soit la source (demande du 17/12) **[Fait le 17/12, validé le 23/12 — détail en 236.8]**
+- 237. Temps de calcul : ramasse-miettes mesuré, règles lentes relues moins souvent (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
+- 238. Sauvegardes : vérification des datastores S3, CT supprimé, sauvegardes manuelles (retours du 18/12) **[Fait le 18/12, validé le 23/12]**
+- 239. Serveur tué par manque de mémoire avec GOMEMLIMIT à 260 Mio ; « 1.315 processus » (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
+- 240. Temps de calcul mesuré sur la 0.16.1 ; phrase du ramasse-miettes (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
+- 241. Schéma physique : « switch non géré » inventé devant une VM nommée autrement (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
+- 242. Trafic web : carte du monde des requêtes par pays, historique et direct (demandes du 18/12) **[Fait le 18/12, validé le 23/12]**
+- 243. Page Sondes : tableau qui dépasse de la carte (retour du 19/12) **[Fait le 19/12, validé le 23/12]**
+- 244. Sondes : relecture du 19/12 (bugs et améliorations) **[Fait le 19/12, validé le 23/12]**
+- 245. Revue du 19/12 hors sondes : Agent muet, intervalle de collecte, « Ouvrir », redémarrage, sauvegarde, traduction **[Fait le 19/12, validé le 23/12]**
+- 246. Trafic web en direct : mémoire allouée chaque seconde (retour du 19/12) **[Fait le 19/12, validé le 23/12]**
+- 247. Logs : mieux voir ceux de Docker et du système (demande du 19/12) **[Fait le 19/12, validé le 23/12]**
+- 248. Huit améliorations visuelles et fonctionnelles (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 249. Design : douze retouches (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 250. Design : huit retouches de plus + « à valider » (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 251. Design : neuf retouches, 3e série (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 252. Design : huit retouches, 4e série (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 253. Apparences au choix : Ardoise, Sobre, Éditorial (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 254. Schéma réseau plus lisible (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 255. Schéma réseau : dix retouches de lisibilité (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
+- 256. Intégrations : catalogue et webhooks entrants **[Validé le 23/12]**
+- 257. Veeam Backup & Replication et Commvault lus par leur API **[Validé le 23/12]**
+- 258. Thèmes et page Intégrations améliorés (demande du 21/12) **[Validé le 23/12]**
+- 259. Intégrations : fonctions en plus (demande du 21/12) **[Validé le 23/12]**
+- 260. Bande passante : navigation simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 261. Fiche machine simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 262. Notifications simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 263. Sauvegardes simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 264. Ajouter une sonde, comme Ajouter une machine (demandes du 21/12) **[Validé le 21/12]**
+- 265. Page Machines simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 266. Page Tâches planifiées simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 267. Page Logs simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 268. Page Règles d'alerte simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 269. Page Alertes simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 270. Page Santé de mirador simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 271. Page Intégrations simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 272. Page Éléments simplifiée (demande du 21/12) **[Validé le 21/12]**
+- 273. Harmonisation des autres pages (demande du 21/12) **[Validé le 21/12]**
+- 274. Revue générale du 21/12 : bugs, affichage, sécurité **[Validé le 21/12]**
+- 275. Bande passante : une seule unité par écran (retour du 21/12) **[Validé le 21/12]**
+- 276. Règles sans mesure (« règles aveugles », 21/12) **[Validé le 21/12]**
+- 277. Sondes plus compactes sur téléphone (retour du 21/12) **[Validé le 21/12]**
+- 278. Aperçu avant de renommer ou de supprimer une machine (21/12) **[Validé le 22/12]**
+- 279. Essais de restauration (22/12) **[Validé le 22/12]**
+- 280. Garantie et fin de support (22/12) **[Validé le 22/12]**
+- 281. Alertes ouvertes depuis longtemps (22/12) **[Validé le 22/12]**
+- 282. Âge des données (22/12) **[Validé le 22/12]**
+- 283. Réglages › Fonctions : tout activer au même endroit (22/12) **[Validé le 22/12]**
+- 284. Graphiques vides expliqués (22/12) **[Validé le 22/12]**
+- 285. Revue complète du code du 22/12 (bugs et optimisation) **[Validé le 22/12]**
+- 286. Une seule écriture des durées (22/12) **[Validé le 22/12]**
+- 287. Tableaux sur téléphone : cartes serrées (22/12) **[Validé le 22/12]**
+- 288. Affichage sur téléphone : carte de chaleur et fiche machine (captures du 22/12) **[Validé le 23/12]**
+- 289. Lisibilité des quatre apparences (demande du 22/12) **[Validé le 23/12]**
+- 290. Trois apparences de plus : Boréal, Terminal, Prune (demande du 22/12) **[Validé le 23/12]**
+- 291. Finitions de toutes les apparences (demande du 22/12) **[Validé le 23/12]**
+- 292. Derniers défauts de l'interface (demande du 22/12) **[Validé le 23/12]**
+- 293. Impression et export en PDF, noms longs, clavier (demande du 22/12) **[Validé le 23/12]**
+- 294. Tablette, téléphone couché, contraste élevé (demande du 22/12) **[Validé le 23/12]**
+- 295. Documentation, page de statut, sondes en anglais (demandes du 22/12) **[Validé le 23/12]**
+- 296. « Disque chaud » : température d'un NVMe lue en direct (captures du 22/12) **[Validé le 23/12]**
+- 297. Équipement avec un agent : les deux séries de graphiques (captures du 22/12) **[Validé le 23/12]**
+- 298. Tâches planifiées : « Prochaine » vide pour un timer à délai (capture du 22/12) **[Validé le 23/12]**
+- 299. Sondes : « 0 ms » sur le réseau local (capture du 22/12) **[Validé le 23/12]**
+- 300. Sondes et tâches : étiquettes décalées sur ordinateur (capture du 23/12) **[Validé le 23/12]**
+
+## SPEC § 301 à § 450
+
+- 301. Fiche d'une sonde : courbe interactive (capture du 23/12) **[Validé le 23/12]**
+- 302. Entrées des agents mieux bornées (revue du 23/12) **[Validé le 23/12]**
+- 303. Budgets par machine et liste de blocage confirmée (revue du 23/12) **[Validé le 23/12]**
+- 304. Adresses des sondes montrées sans secret (revue du 23/12) **[Validé le 24/12]**
+- 305. Logs et essai du masquage : mémoire bornée (revue du 23/12) **[Validé le 24/12]**
+- 306. Lignes de pare-feu : origine et forme vérifiées (revue du 23/12) **[Validé le 24/12]**
+- 307. Tâches et applications : chaque machine a sa place (revue du 23/12) **[Validé le 24/12]**
+- 308. Alertes : nombre borné par machine (revue du 23/12) **[Validé le 24/12]**
+- 309. Entrée InfluxDB : mémoire bornée (revue du 23/12) **[Validé le 24/12]**
+- 310. Compte repris en main : connexion unique retirée (revue du 23/12) **[Validé le 24/12]**
+- 311. Textes des règles et des messages : travail borné (revue du 23/12) **[Validé le 24/12]**
+- 312. Requêtes des tableaux et des règles : étiquettes bornées (revue du 23/12) **[Validé le 24/12]**
+- 313. Secrets : ni dans l'audit, ni dans les textes gardés (revue du 24/12) **[Validé le 24/12]**
+- 314. Comptes, sessions et enrôlement (revue du 24/12) **[Validé le 24/12]**
+- 315. Code 2FA demandé sur les actions oubliées (revue du 24/12) **[Validé le 24/12]**
+- 316. Comptes limités à un site ou à un groupe (revue du 24/12) **[Validé le 24/12]**
+- 317. Places par compte et caches partagés (revue du 24/12) **[Validé le 24/12]**
+- 318. Une machine n'arrête pas le suivi du parc (revue du 24/12) **[Validé le 24/12]**
+- 319. Une machine ne parle que pour elle (revue du 24/12) **[Validé le 24/12]**
+- 320. Fichiers, messages et connexions sortantes (revue du 24/12) **[Validé le 24/12]**
+- 321. Liste de blocage : ports publiés par Docker (demande du 24/12) **[Validé le 24/12]**
+- 322. Listes d'adresses : une par ligne (retour du 24/12) **[Validé le 24/12]**
+- 323. « Liste de blocage » : son onglet, plus simple (demande du 24/12) **[Validé le 24/12]**
+- 324. Liste de blocage lue sur l'adresse des agents (demande du 24/12) **[Validé le 24/12]**
+- 325. Liste de blocage : plages proposées (demande du 24/12) **[Validé le 24/12]**
+- 326. Liste de blocage : alerte, durées, à confirmer, hébergeurs, bilan (demande du 24/12) **[Validé le 24/12]**
+- 327. Hébergeurs : téléchargement plus tôt, état écrit (demande du 24/12) **[Validé le 24/12]**
+- 328. Liste de blocage : recherche, hébergeurs, SSH, scripts, courbe (demande du 24/12) **[Validé le 24/12]**
+- 329. Liste de blocage : sondes HetrixTools jamais bloquées (demande du 24/12) **[Validé le 24/12]**
+- 330. Logs : « stderr » pas affiché sur une ligne sans gravité (demande du 24/12) **[Validé le 24/12]**
+- 331. Page Tableaux : ouverture sans attendre les calculs (retour du 24/12) **[Validé le 24/12]**
+- 332. Tableau Synology : onduleur du NAS (retour du 24/12) **[Validé le 24/12]**
+- 333. Page d'une alerte : le conteneur en cause (retour du 24/12) **[Validé le 24/12]**
+- 334. Logs : histogramme de toute la période (retour du 24/12) **[Validé le 24/12]**
+- 335. Santé de mirador : services manquants (retour du 24/12) **[Validé le 24/12]**
+- 336. Santé de mirador : script de blocage et lecture des flux bloqués (retour du 24/12) **[Validé le 24/12]**
+- 337. Logs sur téléphone : lignes coupées et texte trop gros (captures du 25/12) **[Validé le 25/12]**
+- 338. Fiche d'une sonde sur téléphone : plus compacte (retour du 25/12) **[Validé le 25/12]**
+- 339. Page Sondes : barre des 24 h et filtres (idées de Kuma Alert, 25/12) **[Validé le 25/12]**
+- 340. Fiche d'une sonde : la courbe dès le premier écran (retour du 25/12) **[Validé le 25/12]**
+- 341. Logs : exclure des mots, des textes, des messages (retour du 25/12) **[Validé le 25/12]**
+- 342. Téléphone : haut des pages plus court (retour du 25/12) **[Validé le 25/12]**
+- 343. Alerte : connexion SSH réussie après beaucoup d'échecs (retour du 25/12) **[Validé le 25/12]**
+- 344. Failles déjà exploitées en premier (retour du 25/12) **[Validé le 25/12]**
+- 345. Comptes et droits : qui a été ajouté, qui a reçu sudo (retour du 25/12) **[Validé le 25/12]**
+- 346. Fichiers sensibles modifiés (retour du 25/12) **[Validé le 25/12]**
+- 347. Réglages risqués : SSH et bases de données ouvertes (retour du 25/12) **[Validé le 25/12]**
+- 348. Page « Cybersécurité » (retour du 25/12) **[Validé le 25/12]**
+- 349. Page d'une adresse IP (retour du 25/12) **[Validé le 25/12]**
+- 350. Cybersécurité : machines, connexions, ports, compteur du menu (retour du 25/12) **[Validé le 25/12]**
+- 351. Conteneurs Docker risqués (retour du 25/12) **[Validé le 25/12]**
+- 352. Chronologie de sécurité (idées de SIEM, retour du 25/12) **[Validé le 25/12]**
+- 353. Suites d'actions suspectes (idées de SIEM) **[Validé le 25/12]**
+- 354. Alertes sur les logs (idées de SIEM) **[Validé le 25/12]**
+- 355. Attaques web (idées de SIEM) **[Validé le 25/12]**
+- 356. Listes publiques d'adresses malveillantes (idées de SIEM) **[Validé le 25/12]**
+- 357. Sorties suspectes (idées de SIEM) **[Validé le 25/12]**
+- 358. Heures inhabituelles (idées de SIEM) **[Validé le 25/12]**
+- 359. Windows : journal de sécurité (idées de SIEM) **[Validé le 25/12]**
+- 360. Suivi des incidents (idées de SIEM) **[Validé le 25/12]**
+- 361. Téléphone : mode administration dans la barre du haut (retour du 25/12) **[Validé le 25/12]**
+- 362. Téléphone : plus de place sur toutes les pages (demande du 25/12) **[Validé le 25/12]**
+- 363. Cybersécurité : « C'est voulu » sans effet sur un conteneur (retour du 25/12) **[Validé le 25/12]**
+- 364. Cybersécurité › Adresses : une phrase à la place des barres (retour du 25/12) **[Validé le 25/12]**
+- 365. Cybersécurité : « C'est voulu partout » (demande du 25/12) **[Validé le 25/12]**
+- 366. Tâches et services ajoutés (demande du 25/12) **[Validé le 25/12]**
+- 367. Ports vus d'Internet (demande du 25/12) **[Validé le 25/12]**
+- 368. sudo sans mot de passe (demande du 25/12) **[Validé le 25/12]**
+- 369. Fin de support et redémarrages sur la page Cybersécurité (demande du 25/12) **[Validé le 25/12]**
+- 370. HTTPS trop ancien (demande du 25/12) **[Validé le 25/12]**
+- 371. Comptes administrateurs oubliés (demande du 25/12) **[Validé le 25/12]**
+- 372. Vos adresses sur une liste noire (demande du 25/12) **[Validé le 25/12]**
+- 373. Faux mails en votre nom : SPF, DKIM, DMARC (demande du 25/12) **[Validé le 25/12]**
+- 374. Sites sans HSTS (demande du 25/12) **[Validé le 25/12]**
+- 375. Messagerie : serveur mailcow (demande du 25/12) **[Validé le 25/12]**
+- 376. Apparence « Encre » (demande du 25/12) **[Validé le 25/12]**
+- 377. Interrupteurs, cases à cocher et boutons ronds dessinés par mirador (demandes du 25/12) **[Validé le 25/12]**
+- 378. Messagerie : arrêter mailcow Logs Viewer, lecture (demande du 25/12) **[Validé le 25/12]**
+- 379. Messagerie : Stalwart, seul ou avec mailcow (demande du 25/12) **[Validé le 25/12]**
+- 380. Messagerie : actions (demande du 25/12) **[Validé le 25/12]**
+- 381. Messagerie : rapports DMARC et TLS (demande du 25/12) **[Validé le 25/12]**
+- 382. Alerte « Attaques web » : les requêtes faites (demande du 25/12) **[Validé le 25/12]**
+- 383. Relecture de la messagerie (25/12) **[Validé le 25/12]**
+- 384. Revue de bugs du 25/12 : toute la stack (demande du 25/12) **[Validé le 26/12]**
+- 385. Alertes et notifications (n° 2, 5, 11 à 17, 63 à 65) **[Validé le 26/12]**
+- 386. Agent et collecteur (n° 3, 7, 9, 19, 20, 27 à 32, 53 à 57) **[Validé le 26/12]**
+- 387. Scripts et mises à jour (n° 4, 6, 8, 23 à 26, 33, 34, 58 à 62) **[Validé le 26/12]**
+- 388. Serveur (n° 1, 10, 18, 35 à 38, 66 à 72) **[Validé le 26/12]**
+- 389. Interface (n° 21, 22, 39 à 52, 73 à 99) **[Validé le 26/12]**
+- 390. Audit lu par un compte « lecture » (question du 25/12) **[Validé le 26/12]**
+- 391. Les quatre bugs restants de la revue (demande du 26/12) **[Validé le 26/12]**
+- 392. Deux onglets en anglais, tests indépendants (demande du 26/12) **[Validé le 26/12]**
+- 393. Page « Domaines » (demande du 26/12) **[Validé le 26/12]**
+- 394. Vol de domaine : serveurs DNS changés (demande du 26/12) **[Validé le 26/12]**
+- 395. Certificats créés sans vous (demande du 26/12) **[Validé le 26/12]**
+- 396. Âge des points et points réglés (demande du 26/12) **[Validé le 26/12]**
+- 397. Sauvegardes dans « À traiter » (demande du 26/12) **[Validé le 26/12]**
+- 398. Clés SSH : qui ouvre quoi (demande du 26/12) **[Validé le 26/12]**
+- 399. Windows : antivirus et disque (demande du 26/12) **[Validé le 26/12]**
+- 400. Images Docker plus récentes (demande du 26/12) **[Validé le 26/12]**
+- 401. Page Cybersécurité mieux rangée (demande du 26/12) **[Validé le 26/12]**
+- 402. Clés SSH rangées ailleurs (demande du 26/12) **[Validé le 26/12]**
+- 403. Qui peut créer vos certificats : CAA (demande du 26/12) **[Validé le 26/12]**
+- 404. Personnes : départ de quelqu'un (demande du 26/12) **[Validé le 26/12]**
+- 405. Rapport de sécurité du mois (demande du 26/12) **[Validé le 26/12]**
+- 406. Bases de données : PostgreSQL, MySQL, MariaDB (demande du 26/12) **[Validé le 26/12]**
+- 407. Titre caché par « Ouvrir admin » au téléphone (capture du 26/12) **[Validé le 26/12]**
+- 408. Cluster Proxmox : quorum, nœuds, réplications (demande du 26/12) **[Validé le 26/12]**
+- 409. DHCP : plages pleines, serveur inconnu (demande du 26/12) **[Validé le 26/12]**
+- 410. Mise à l'heure des machines (demande du 26/12) **[Validé le 26/12]**
+- 411. Tunnels Pangolin (message du 26/12 : deux serveurs) **[Validé le 26/12]**
+- 412. Messagerie : un message en quatre onglets, liste qui se met à jour seule (demandes du 26/12) **[Validé le 26/12]**
+- 413. Pages en pleine largeur ; messagerie : affichage, « spam » dans la liste, suite inconnue, DNSSEC (captures du 26/12) **[Validé le 26/12]**
+- 414. Santé de mirador : services de décembre (demande du 26/12) **[Validé le 26/12]**
+- 415. Santé de mirador : comptes « lecture » ; tableau des pages complété (revue du 26/12) **[Validé le 26/12]**
+- 416. Retours sur la 0.36.0 : Santé de mirador, menu, ports vus d'Internet, carte mailcow (26/12) **[Validé le 26/12]**
+- 417. Chronologie des sauvegardes (demandes du 26/12) **[Validé le 26/12]**
+- 418. Conservation : les messages de la messagerie (demande du 26/12) **[Validé le 26/12]**
+- 419. Messagerie : réglages de la boîte des rapports DMARC (demande du 26/12) **[Validé le 26/12]**
+- 420. Conservation : la messagerie avec le reste (retour du 26/12) **[Validé le 26/12]**
+- 421. Proxmox Backup Server, bases de données et Sondes (retours du 26/12) **[Validé le 26/12]**
+- 422. Menu sur téléphone : flèche des sous-menus (retour du 26/12) **[Validé le 26/12]**
+- 423. Bases de données sous Docker, sans collecteur ni port ouvert (demande du 26/12) **[Validé le 26/12]**
+- 424. Menu de gauche en groupes à déplier (demande du 26/12) **[Validé le 26/12]**
+- 425. Alerte : lien vers les logs qui l'ont déclenchée (demande du 26/12) **[Validé le 26/12]**
+- 426. Mise à l'heure (NTP) : vue du parc, serveur utilisé, Windows (demande du 26/12) **[Validé le 26/12]**
+- 427. Bases de données : SQLite et DuckDB (demande du 26/12) **[Validé le 26/12]**
+- 428. Essayer une règle sur 7 jours avant de l'enregistrer (demande du 26/12) **[Validé le 26/12]**
+- 429. Mots de passe et clés écrits dans les logs (demande du 26/12) **[Validé le 26/12]**
+- 430. Export de chaque base (demande du 26/12) **[Validé le 26/12]**
+- 431. Bases de données : Redis, Valkey et MongoDB (demande du 26/12) **[Validé le 26/12]**
+- 432. Inventaire : matériel des machines Windows (demande du 26/12) **[Validé le 26/12]**
+- 433. Consommation électrique (demande du 26/12) **[Validé le 26/12]**
+- 434. Bases SQLite et DuckDB manquantes : dire pourquoi (retour du 26/12) **[Validé le 26/12]**
+- 435. Revue de sécurité du 26/12, dont les pages sans connexion (demande du 26/12) **[Validé le 26/12]**
+- 436. Coupure de courant : une seule alerte par site (demande du 26/12) **[Validé le 26/12]**
+- 437. Onduleurs avec carte réseau, relevés en SNMP (demande du 27/12) **[Validé le 27/12]**
+- 438. Page Bases de données : l'essentiel en haut (demande du 27/12) **[Validé le 27/12]**
+- 439. Sécurité des pages avant connexion (demande du 27/12) **[Validé le 27/12]**
+- 440. Trafic web : comparer et dire quoi regarder (demande du 27/12) **[Validé le 27/12]**
+- 441. Clé publique du projet dans le README (demande du 27/12) **[Validé le 27/12]**
+- 442. Trafic web : courbes interactives (demande du 27/12) **[Validé le 27/12]**
+- 443. Bases de données : courbes interactives (demande du 27/12) **[Validé le 27/12]**
+- 444. Fausse alerte « Fichier sensible exposé » avec Pangolin (retour du 27/12) **[Validé le 27/12]**
+- 445. Trafic web : temps de réponse bloqué à 2,5 s, et trous dans la courbe (retour du 27/12) **[Validé le 27/12]**
+- 446. Trafic web : format collé dans mirador, et nginx de mailcow (retour du 27/12) **[Validé le 27/12]**
+- 447. IPAM et schéma : numéro de VLAN saisi à la main (retour du 27/12) **[Validé le 27/12]**
+- 448. Relancer l'installation de l'agent ne donne plus d'alerte (retour du 27/12) **[Validé le 27/12]**
+- 449. Vue d'ensemble : une machine dont tout est acquitté n'est plus « à regarder » (retour du 27/12) **[Validé le 27/12]**
+- 450. Revue du 27/12 : bugs de fonctionnement, téléphone et grand écran **[Validé le 27/12]**

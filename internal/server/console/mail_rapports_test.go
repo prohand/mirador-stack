@@ -91,6 +91,12 @@ func TestReglagesBoiteRapports(t *testing.T) {
 	}
 	_, x, _ := b.get(cl, cheminRapports)
 	pageContient(t, x, []string{`<option value="180" selected>3 h`, `name="lot" type="number" min="10" max="500" required value="50"`, `data-code-si="apres=effacer"`}, []string{"secret-essai", `name="demarrage" value="1" checked`})
+	// Boîte lue mais encore vide : la page le dit (SPEC § 473).
+	if err := s.Tour(t.Context(), b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	_, x, _ = b.get(cl, cheminRapports)
+	pageContient(t, x, []string{"La boîte est bien lue, mais aucun rapport"}, []string{"Passent DMARC", "Messages par jour", "message erreur"})
 	for _, v := range [][]string{{"cadence", "7"}, {"lot", "5"}, {"lot", "501"}, {"apres", "tout"}, {"apres", rapportsmail.Effacer}} {
 		if r := regler(append(v, "hote", "example.com")...); r.Minutes() != 180 || r.ParLecture() != 50 || r.Apres != "" {
 			t.Errorf("%v accepté : %+v", v, r)

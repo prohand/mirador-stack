@@ -74,7 +74,7 @@ type Resultats struct {
 	Edition int `json:"edition,omitempty"`
 }
 
-const edition = 5
+const edition = 6
 
 // Suivi : la boucle.
 type Suivi struct {

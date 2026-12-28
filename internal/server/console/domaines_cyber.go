@@ -88,6 +88,7 @@ type aFaireDomaine struct {
 	Texte   string
 	Aide    string
 	Lien    string
+	Cle     string            // « C'est voulu » ; vide : pas de bouton
 	Lignes  []dnspublic.Ligne // à écrire dans le DNS
 	rang    int               // le même genre de point reste groupé
 }
@@ -112,6 +113,9 @@ func (c *Console) aFaireDomaines(ctx context.Context, lg i18n.Langue, d *donnees
 			if d.Notes[e.Nom].Renouvellement == domaines.RenouvelleAuto {
 				x.Aide = "Renouvellement automatique d'après votre note : vérifier que la carte de paiement est encore bonne."
 			}
+			if e.ALaMain {
+				x.Aide, x.Lien = "Date écrite dans vos notes : la changer une fois le domaine renouvelé.", lienDomaine(e.Nom)+"#note"
+			}
 			ajouter(0, x)
 		}
 		if urgent(l.ClasseCert) && !faits["cert "+l.SiteCertif] {
@@ -125,20 +129,17 @@ func (c *Console) aFaireDomaines(ctx context.Context, lg i18n.Langue, d *donnees
 		}
 		for _, l := range g.Lignes {
 			if !couvert(accepte, l.Cle) {
-				ajouter(2+i, aFaireDomaine{Gravite: g.Gravite, Domaine: l.Objet, Titre: g.Titre, Texte: l.Texte, Aide: g.Aide, Lien: l.Lien})
+				ajouter(2+i, aFaireDomaine{Gravite: g.Gravite, Domaine: l.Objet, Titre: g.Titre, Texte: l.Texte, Aide: g.Aide, Lien: l.Lien, Cle: l.Cle})
 			}
 		}
 	}
 	for _, m := range d.Mails.Domaines {
-		gravite, l := m.Faibles()
-		if gravite == "" || couvert(accepte, coupeCle(cleMail(gravite)+m.Nom+"|"+strings.Join(l, ","))) {
-			continue
-		}
 		for i, p := range m.Points() {
-			if p.Etat != dnspublic.Erreur && p.Etat != dnspublic.Attention || p.Nom == "CAA" {
+			cle := cleMail(p.Etat, m.Nom, p.Nom)
+			if p.Etat != dnspublic.Erreur && p.Etat != dnspublic.Attention || p.Nom == "CAA" || couvert(accepte, cle) {
 				continue
 			}
-			x := aFaireDomaine{Gravite: p.Etat, Domaine: m.Nom, Titre: p.Nom, Texte: p.Texte, Lien: lienDomaine(m.Nom) + "#mails"}
+			x := aFaireDomaine{Gravite: p.Etat, Domaine: m.Nom, Titre: p.Nom, Texte: p.Texte, Lien: lienDomaine(m.Nom) + "#mails", Cle: cle}
 			if y, ok := m.Proposer(m.Nom, p.Nom, d.Mails.cles[m.Nom]); ok {
 				x.Lignes = []dnspublic.Ligne{y}
 			}
@@ -153,7 +154,7 @@ func (c *Console) aFaireDomaines(ctx context.Context, lg i18n.Langue, d *donnees
 		if !l.Connu || l.Limite || couvert(accepte, coupeCle("caa|"+l.Domaine)) {
 			continue
 		}
-		x := aFaireDomaine{Gravite: "info", Domaine: l.Domaine, Titre: "Limiter qui peut créer un certificat (CAA)", Texte: l.Point.Texte, Lien: lienDomaine(l.Domaine) + "#caa"}
+		x := aFaireDomaine{Gravite: "info", Domaine: l.Domaine, Titre: "Limiter qui peut créer un certificat (CAA)", Texte: l.Point.Texte, Lien: lienDomaine(l.Domaine) + "#caa", Cle: coupeCle("caa|" + l.Domaine)}
 		if len(l.Lignes) > 0 {
 			x.Aide = "D'après les autorités déjà vues : vérifier qu'il n'en manque aucune, sinon son renouvellement sera refusé."
 		}
@@ -164,16 +165,25 @@ func (c *Console) aFaireDomaines(ctx context.Context, lg i18n.Langue, d *donnees
 		}
 		ajouter(40, x)
 	}
+	// Sans date, aucune alerte d'expiration : le dire une fois (SPEC § 472).
+	for _, x := range d.domaines {
+		if cle := coupeCle("date|" + x.Nom); x.Expire.IsZero() && !x.VerifieLe.IsZero() && !couvert(accepte, cle) {
+			ajouter(50, aFaireDomaine{Gravite: "info", Domaine: x.Nom, Titre: "Écrire la date d'expiration", Texte: "le registre ne la donne pas : aucune alerte avant la fin",
+				Aide: "Elle est sur la facture ou chez le bureau d'enregistrement. Écrite dans les notes du domaine, mirador prévient 30 jours puis 7 jours avant.", Lien: lienDomaine(x.Nom) + "#note", Cle: cle})
+		}
+	}
 	slices.SortStableFunc(out, func(a, b aFaireDomaine) int {
 		return cmp.Or(cmp.Compare(rangCyber(a.Gravite), rangCyber(b.Gravite)), cmp.Compare(a.rang, b.rang), cmp.Compare(a.Domaine, b.Domaine))
 	})
 	return out
 }
 
-// cleMail : début de la clé « C'est voulu » d'un domaine mal protégé.
-func cleMail(gravite string) string {
+// cleMail : clé « C'est voulu » d'un domaine mal protégé. quoi : « SPF », ou
+// plusieurs, « SPF,DMARC » (tout accepté d'un coup dans Cybersécurité).
+func cleMail(gravite, nom, quoi string) string {
+	genre := "mail|"
 	if gravite == dnspublic.Erreur {
-		return "mail!|"
+		genre = "mail!|"
 	}
-	return "mail|"
+	return coupeCle(genre + nom + "|" + quoi)
 }

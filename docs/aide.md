@@ -220,6 +220,9 @@ section de cette page.
   Demander à la personne ; sinon changer le mot de passe et vérifier ses règles de transfert.
 - **Rapports DMARC et TLS** : créer une boîte qui ne sert qu'à ça, l'écrire dans le DNS (`rua=mailto:…`), puis
   Rapports › « Lire une boîte mail ». Elle est ouverte en lecture seule. Ou envoyer les fichiers à la main.
+  Boîte réglée : « À faire » donne, pour chaque domaine, la ligne DNS qui manque, avec votre adresse. Boîte sur un autre
+  domaine : il faut aussi une ligne d'accord chez lui (`DOMAINE._report._dmarc.…`), sinon rien n'arrive. Premier rapport :
+  un à deux jours après.
 - **Réglages de cette boîte** : fréquence (15 min à 24 h), messages par lecture, lecture au démarrage, et quoi faire
   après : rien, marquer comme lus, ou effacer. Effacer est définitif (code 2FA) et ne touche que les messages dont
   tous les rapports sont dans mirador.
@@ -260,10 +263,15 @@ section de cette page.
 - **Adresse d'un site changée** (avertissement) : un site mène à une adresse qui n'est à aucune de vos machines. Nouvel
   hébergeur ou CDN : « C'est voulu » dans Cybersécurité. Vos autres adresses s'écrivent dans Cybersécurité › Vu d'Internet.
 - **Sous-domaine qui mène à un nom disparu** : retirer l'alias (CNAME) du DNS, quelqu'un d'autre pourrait reprendre ce nom.
+- **« C'est voulu »** : sur un point de « À faire », il n'est plus montré, ici et dans Cybersécurité. Le remettre :
+  Cybersécurité, « points acceptés ».
+- **Date d'expiration inconnue** : certaines extensions (`.eu`, `.de`, `.io`, `.be`…) ne la donnent pas. L'écrire dans les
+  notes du domaine, champ « Expire le » : mêmes alertes, 30 jours puis 7 jours avant. À changer après chaque renouvellement.
+- **Déménager** : Réglages › Export / import, partie « Domaines » : la liste et les notes.
 - **D'où viennent les noms** : des sondes, des serveurs de messagerie, et de la liste en bas de page.
 - **Serveurs DNS changés** : alerte critique. Si ce n'est pas vous, le domaine est peut-être volé : se connecter chez le
   bureau d'enregistrement, remettre les bons serveurs, changer le mot de passe, activer la double authentification.
-- **Certificats créés pour vos domaines** : Réglages › Fonctions (décoché). Lit les journaux publics par
+- **Certificats à vérifier** : Réglages › Fonctions (décoché). Lit les journaux publics par
   `api.certspotter.com`, qui reçoit le nom de vos domaines. Prévient si une autorité jamais vue en crée un.
   Pas signalé : un certificat de votre autorité habituelle pour un nom déjà connu.
 - **Autorités permises (CAA)** : enregistrement DNS qui dit qui a le droit de créer un certificat. Sans lui, toutes les

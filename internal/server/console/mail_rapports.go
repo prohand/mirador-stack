@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/net/publicsuffix"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/rapportsmail"
 	"mirador-stack/internal/server/secrets"
@@ -38,6 +39,24 @@ type rapportsMail struct {
 	ParServeur bool     // un Stalwart en donne déjà
 	Cadences   []choixCadence
 	Apres      []choixApres
+	Total      totalRapports
+	Dessin     histogramme // un jour par barre
+	// Boîte réglée (SPEC § 473) : ce que le DNS de chaque domaine demande.
+	Demandes   []demandeRapports // il reste quelque chose à faire
+	DemandesOK []string          // rien à faire
+	DNSLe      int64
+}
+
+// totalRapports : tous les domaines, sur la période (SPEC § 473).
+type totalRapports struct {
+	Domaines, Bloquent int // avec des rapports DMARC ; règle « quarantine » ou « reject »
+	N, Bons, Taux      int
+	Pic                int // messages du jour le plus chargé
+}
+
+type demandeRapports struct {
+	Nom string
+	dnspublic.Demande
 }
 
 type choixCadence struct {
@@ -63,6 +82,7 @@ type bilanRapports struct {
 	rapportsmail.Bilan
 	Sources []sourceRapport
 	Conseil string
+	Classe  string // gravité du conseil
 }
 
 type sourceRapport struct {
@@ -118,11 +138,30 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 	}
 	noms := c.nomsReseaux(ips)
 	for _, b := range l {
-		y := bilanRapports{Bilan: b, Conseil: conseilDMARC(b, q.t)}
+		y := bilanRapports{Bilan: b, Conseil: conseilDMARC(b, q.t), Classe: "info"}
+		switch {
+		case b.VousRatez:
+			y.Classe = "erreur"
+		case b.Politique == "none":
+			y.Classe = "attention"
+		}
+		if b.Rapports > 0 {
+			t.Total.Domaines++
+			t.Total.N, t.Total.Bons = t.Total.N+b.N, t.Total.Bons+b.Bons
+			if b.Politique == "quarantine" || b.Politique == "reject" {
+				t.Total.Bloquent++
+			}
+		}
 		for _, x := range b.Sources {
 			y.Sources = append(y.Sources, sourceRapport{x, vous[x.IP], noms[x.IP]})
 		}
 		t.Bilans = append(t.Bilans, y)
+	}
+	t.Total.Taux = rapportsmail.Taux(t.Total.Bons, t.Total.N)
+	if t.Total.N > 0 {
+		if err := c.joursRapports(ctx, q, t); err != nil {
+			return err
+		}
 	}
 	if s.Domaines != nil {
 		tous, err := s.Domaines(ctx)
@@ -135,7 +174,81 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 			}
 		}
 	}
+	if t.Regle && c.opt.DNSPublic != nil {
+		c.demandesRapports(ctx, t, l)
+	}
 	return nil
+}
+
+// joursRapports : une barre par jour, passés en vert, en échec en rouge.
+func (c *Console) joursRapports(ctx context.Context, q *req, t *rapportsMail) error {
+	par, err := c.opt.Rapports.ParJour(ctx, q.t.Add(-time.Duration(t.Jours)*24*time.Hour))
+	if err != nil {
+		return err
+	}
+	jour0 := q.t.Unix()/86400 - int64(t.Jours) + 1
+	compte := make([][3]int, t.Jours)
+	for j, x := range par {
+		if i := j - jour0; i >= 0 && i < int64(t.Jours) {
+			compte[i][0], compte[i][2] = x[0], x[1]
+		}
+	}
+	t.Dessin = dessinerHistogramme(q.l, compte, jour0*86400_000, (jour0+int64(t.Jours))*86400_000, time.UTC)
+	t.Dessin.Graduations = nil
+	for _, i := range []int{0, t.Jours / 2, t.Jours - 1} {
+		t.Dessin.Graduations = append(t.Dessin.Graduations, graduation{Texte: time.Unix((jour0+int64(i))*86400, 0).UTC().Format("02/01")})
+	}
+	for i := range t.Dessin.Barres {
+		b := &t.Dessin.Barres[i]
+		t.Total.Pic = max(t.Total.Pic, b.N)
+		b.Titre = time.Unix((jour0+int64(i))*86400, 0).UTC().Format("02/01") + deuxPointsOutils(q.l) + accorderTexteL(q.l, i18n.Tf(q.l, "%d message(s)", b.N))
+		if b.Erreurs > 0 {
+			b.Titre += ", " + i18n.Tf(q.l, "%d en échec", b.Erreurs)
+		}
+	}
+	return nil
+}
+
+// recus : des rapports arrivent déjà, par un alias ou un autre chemin.
+const recus = "recus"
+
+// demandesRapports : d'après le DNS déjà lu ; rien n'est demandé dehors.
+func (c *Console) demandesRapports(ctx context.Context, t *rapportsMail, l []rapportsmail.Bilan) {
+	dns := c.lireDNSPublic(ctx)
+	t.DNSLe = dns.Le
+	noms, _, err := c.opt.DNSPublic.Domaines(ctx)
+	c.lectureRatee(ctx, "domaines", err)
+	for _, nom := range noms {
+		x, connu := dns.Domaines[nom]
+		if !connu {
+			t.Demandes = append(t.Demandes, demandeRapports{nom, dnspublic.Demande{DMARC: dnspublic.RapportsInconnu}})
+			continue
+		}
+		y := demandeRapports{nom, x.DemanderRapports(nom, t.R.Compte)}
+		for _, b := range l {
+			if b.Domaine != nom {
+				continue
+			}
+			retirer := func(fin string) {
+				y.Lignes = slices.DeleteFunc(y.Lignes, func(l dnspublic.Ligne) bool { return strings.Contains("."+l.Nom, fin) })
+			}
+			if b.Rapports > 0 {
+				y.DMARC = recus
+				retirer("._dmarc.")
+			}
+			if b.RapportsTLS > 0 {
+				y.TLS = recus
+				retirer("._smtp._tls.")
+			}
+		}
+		fini := func(e string) bool { return e == "" || e == recus || e == dnspublic.RapportsIci }
+		switch {
+		case !fini(y.DMARC) || !fini(y.TLS) && y.TLS != dnspublic.RapportsInconnu:
+			t.Demandes = append(t.Demandes, y)
+		case y.DMARC != "" || y.TLS != "":
+			t.DemandesOK = append(t.DemandesOK, nom)
+		}
+	}
 }
 
 // adressesAVous : adresses publiques écrites dans mirador et celles des
@@ -182,6 +295,28 @@ func conseilDMARC(b rapportsmail.Bilan, t time.Time) string {
 // PolitiqueDMARC : en clair.
 func (d donneesMail) PolitiqueDMARC(p string) string {
 	return map[string]string{"none": "surveille seulement", "quarantine": "met de côté", "reject": "refuse"}[p]
+}
+
+// ClassePolitique : couleur de la règle en place.
+func (d donneesMail) ClassePolitique(p string) string {
+	switch p {
+	case "quarantine", "reject":
+		return "ok"
+	case "none":
+		return "attention"
+	}
+	return ""
+}
+
+// ClasseTaux : 100 % en vert, rouge sous 90 %.
+func (d donneesMail) ClasseTaux(n int) string {
+	switch {
+	case n == 100:
+		return "ok"
+	case n < 90:
+		return "erreur"
+	}
+	return "attention"
 }
 
 // RaisonTLS : en clair (RFC 8460 § 4.3).

@@ -160,7 +160,7 @@ func TestDomaine(t *testing.T) {
 			}
 		}
 	}
-	g, l := Domaine{SPF: Point{Etat: Attention}, DKIM: Point{Etat: Erreur}, DMARC: Point{Etat: OK}}.Faibles()
+	g, l := Domaine{SPF: Point{Etat: Attention}, DKIM: Point{Etat: Erreur}, DMARC: Point{Etat: OK}}.Faibles(nil)
 	if g != Erreur || strings.Join(l, ",") != "SPF,DKIM" {
 		t.Error(g, l)
 	}
