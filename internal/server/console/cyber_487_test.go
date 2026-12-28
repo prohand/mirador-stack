@@ -28,6 +28,8 @@ func bancBoites(t *testing.T) (b *banc, c *http.Client, boites *string, tour fun
 				w.WriteHeader(http.StatusInternalServerError)
 			}
 			fmt.Fprint(w, *boites)
+		case strings.HasSuffix(r.URL.Path, "/alias/all"):
+			fmt.Fprint(w, `[{"address":"compta@example.org","goto":"lea@example.org,bob@example.org","active":1},{"address":"rh@example.org","goto":"lea@example.org","active":1},{"address":"vieil-alias@example.org","goto":"lea@example.org","active":0}]`)
 		default:
 			fmt.Fprint(w, `[]`)
 		}

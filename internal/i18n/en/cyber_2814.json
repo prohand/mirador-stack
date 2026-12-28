@@ -1,0 +1,22 @@
+{
+  "Autres adresses livrées dans sa boîte": "Other addresses delivered to their mailbox",
+  "Boîtes mail partagées dont elle connaît le mot de passe.": "Shared mailboxes whose password they know.",
+  "Ces copies partaient déjà quand mirador a commencé à regarder. À vérifier une fois avec la personne, puis « C'est voulu ». Le point part 30 jours après la dernière copie.": "These copies were already being sent when mirador started looking. Check once with the person, then \"This is intended\". The item goes away 30 days after the last copy.",
+  "Comptes de mirador sans 2FA depuis une semaine": "mirador accounts without 2FA for a week",
+  "Copies envoyées dehors, 90 jours": "Copies sent outside, 90 days",
+  "Le jour de son départ : les donner à quelqu'un d'autre avant de fermer la boîte, sinon ces mails sont perdus.": "On the day they leave: give them to someone else before closing the mailbox, otherwise this mail is lost.",
+  "Le premier qui a son mot de passe crée la 2FA à sa place et entre. Demander à la personne de se connecter une fois ; sinon désactiver ou supprimer le compte.": "Whoever has the password first creates the 2FA instead of this person and gets in. Ask the person to log in once; otherwise disable or delete the account.",
+  "Les versions de mailcow corrigent souvent des failles. Lire les notes de version, faire une sauvegarde, puis dans le dossier de mailcow : « ./update.sh ».": "mailcow releases often fix vulnerabilities. Read the release notes, make a backup, then in the mailcow directory: \"./update.sh\".",
+  "Nouveaux transferts de mails vers l'extérieur": "New mail forwards to the outside",
+  "Points ouverts": "Open items",
+  "Serveur de messagerie pas à jour": "Mail server not up to date",
+  "Ses mails": "Their mail",
+  "Transferts de mails vers l'extérieur": "Mail forwards to the outside",
+  "Une règle de tri de sa boîte. « Connexion interdite » ne l'arrête pas : la boîte reçoit encore. Désactiver la boîte, ou retirer la règle.": "A filter rule of their mailbox. \"Login not allowed\" does not stop it: the mailbox still receives. Disable the mailbox, or remove the rule.",
+  "Une règle de tri envoie une copie à une adresse jamais vue : c'est ce que fait un pirate après un vol de mot de passe. Demander à la personne ; sinon changer son mot de passe et retirer la règle. Normal : « C'est voulu ». Le point part 30 jours après la dernière copie.": "A filter rule sends a copy to an address never seen before: that is what an attacker does after stealing a password. Ask the person; otherwise change the password and remove the rule. Expected: \"This is intended\". The item goes away 30 days after the last copy.",
+  "Voir le serveur": "View the server",
+  "Voir les transferts": "View the forwards",
+  "compte créé le": "account created on",
+  "encore depuis son départ": "still since they left",
+  "personne d'autre ne la reçoit": "nobody else receives it"
+}

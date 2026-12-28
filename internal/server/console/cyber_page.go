@@ -292,8 +292,10 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter("domaines", c.listesNoiresCyber(ctx), c.volsCyber(ctx, t))
 	ajouter("domaines", c.domainesMailCyber(ctx, accepte)...)
 	ajouter("sauvegardes", c.sauvegardesCyber(ctx, t)...)
-	ajouter("acces", c.comptesOubliesCyber(ctx, t), c.departsPrevusCyber(ctx, t), c.miradorOubliesCyber(ctx, t))
+	ajouter("acces", c.comptesOubliesCyber(ctx, t), c.departsPrevusCyber(ctx, t), c.miradorSans2FACyber(ctx, t), c.miradorOubliesCyber(ctx, t))
+	ajouter("domaines", c.transfertsCyber(ctx, t)...)
 	ajouter("domaines", c.boitesOublieesCyber(t))
+	ajouter("majs", c.versionMailCyber())
 	ajouter("reseau", c.hstsCyber(ctx, t))
 	ajouter("majs", c.imagesCyber(ctx, t))
 	ajouter("reglages", c.inactifsCyber(ctx))
@@ -380,7 +382,7 @@ func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 	autres := groupeCyber{Gravite: "attention", Titre: "Alertes de sécurité", Aide: aide}
 	infos := groupeCyber{Gravite: "info", Titre: "Alertes de sécurité, pour information", Aide: aide}
 	for _, a := range c.opt.Alertes.EnCours() {
-		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" || a.Regle == "AdresseSurListeNoire" ||
+		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" || a.Regle == "MailTransfertNouveau" || a.Regle == "AdresseSurListeNoire" ||
 			a.Regle == "DomaineServeursDNS" || a.Regle == "CertificatInconnu" || a.Regle == "DomaineRegistre" || a.Regle == "DomaineAdresse" ||
 			(groupes[a.Regle] != "securite" && !strings.HasPrefix(a.Regle, "ParefeuInput")) {
 			continue

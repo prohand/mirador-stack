@@ -345,6 +345,18 @@ func (c *Console) postNotifications(q *req) {
 				return "", errors.New("résumé non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
 			}
 			return "résumé envoyé (en mode ombre : noté dans l'historique des envois seulement)", nil
+		case "mois-essai":
+			if c.informer == nil {
+				return "", errors.New("service de notification absent")
+			}
+			texte, err := c.essaiRapport(ctx, q.t)
+			if err != nil {
+				return "", err
+			}
+			if !c.informer(ctx, "rapport-securite", texte) {
+				return "", errors.New("rapport non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+			}
+			return "rapport envoyé (en mode ombre : noté dans l'historique des envois seulement)", nil
 		}
 		if err := c.verifierCode(q); err != nil {
 			return "", err
