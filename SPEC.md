@@ -2172,3 +2172,40 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   hors de son périmètre répond « Machine inconnue », comme un nom qui n'existe pas.
 - **Coût** : 5,6 ms par page. RAM et disque : rien de gardé. Agents : rien ne change. 60 noms par liste au plus.
 - **Tests** : `TestComparerMachines`, `TestComparerCompteLimite`.
+
+## 500. Échéances à la main (accord du 28/12) **[À valider]**
+
+- **Machines › Inventaire › Échéances** : contrats, licences, abonnements et autres, écrits par un administrateur, mélangés aux dates que mirador
+  trouve seul. Boutons « + 1 an », Modifier, Retirer. Aussi dans « À regarder » et dans le résumé de la semaine.
+- **Alerte** : règle `EcheanceProche` (avertissement), 7 à 90 jours avant au choix, ou aucune. Elle part aussi pour ce qui se renouvelle tout seul,
+  pour pouvoir résilier à temps. Elle s'arrête 7 jours après la date ; la ligne reste rouge sur la page.
+- **Choix** : table `echeances_perso` (migration 0086), 500 lignes au plus. La série `mirador_echeance_proche_jours` n'existe que pendant le rappel.
+  Deux lignes de même nom et même genre : une seule série, la date la plus proche.
+- **Menaces** : écriture réservée aux administrateurs ; la page le dit : pas de mot de passe ni de clé de licence. La note n'est ni dans l'audit, ni
+  dans l'alerte. Comptes limités : page fermée.
+- **Coût** : page 4,8 ms (4,1 avant). Une petite lecture de la base par minute. Une série par échéance pendant son rappel. Agents : rien ne change.
+- **Tests** : `TestEcheanceARappeler`, `TestEcheanceValider`, `TestEcheancesPerso`, `TestUnAnApres`, `TestAlertesDeBoutEnBout`.
+
+## 501. Si cette machine s'arrête (accord du 28/12) **[À valider]**
+
+- **Page d'une machine › Si elle s'arrête** (`/machines/{nom}/impact`) : machines et VM qui tombent avec elle et pourquoi, applications en panne ou
+  dégradées, conteneurs, sondes, ce qu'un collecteur ne verra plus, copies hors d'accès, sauvegardes prévues dans les 24 heures, rôle DNS ou annuaire.
+  Et ce dont elle a besoin elle-même. Lien vers une maintenance.
+- **D'où viennent les liens** : hôtes des VM, dossiers partagés montés, dépendances de Silences, schéma réseau. Une seule raison par machine, la plus sûre.
+- **Pire cas** : second câble, cluster qui déplace les VM et second DNS ne sont pas connus. C'est écrit sur la page.
+- **Menaces** : lecture seule, rien n'est commandé. Page fermée aux comptes limités (elle montre des machines voisines).
+- **Coût** : 6,3 ms par page, rien de gardé, rien en base. Agents : rien ne change.
+- **Tests** : `TestPageImpact`, `TestServeurPartage`, `TestOrdreReprise`, `TestRepriseCompteLimite`.
+
+## 502. Dossier de reprise (accord du 28/12) **[À valider]**
+
+- **Machines › Inventaire › Reprise** (`/recovery`, administrateurs) : par site, dans quel ordre tout rallumer, avec adresses, modèle, dépendances, VM,
+  conteneurs, copies et leur date, notes. À imprimer, ou à télécharger en texte simple. Consignes de l'administrateur en tête.
+- **Ordre** : onduleurs et réseau, stockage, hôtes des VM, DNS et annuaire, bases, le reste. Une machine n'est jamais avant ce dont elle a besoin. Un hôte
+  passe avant sa propre VM, même si cette VM lui donne le réseau. L'étape d'une machine se change à la main ; ce choix passe avant tout.
+- **À garder ailleurs** : la page le rappelle et montre la date du dernier téléchargement, en orange après 90 jours.
+- **Choix** : colonne `reprise_etape` de `machines`, donc suivie si la machine est renommée ou supprimée.
+- **Menaces** : ce papier décrit tout le parc. Administrateurs seulement, chaque téléchargement noté dans l'audit, rappel « papier sensible ».
+  Le contenu des consignes n'est pas dans l'audit. Noms venus des machines nettoyés dans le texte.
+- **Coût** : 7,8 ms par page, rien de gardé. Un réglage en base. Agents : rien ne change.
+- **Tests** : `TestOrdreReprise`, `TestDossierReprise`, `TestRepriseCompteLimite`.

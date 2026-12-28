@@ -582,6 +582,37 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **"Renewed automatically"**: what you noted on the domain's page.
 - **A wrong date**: correct it on its own page (link in the row).
 
+### Contracts, licences, subscriptions
+
+- **Where**: at the bottom of the Deadlines page, "Add a contract, a licence, a subscription" (administrators).
+- **Alert**: 7 to 90 days before, your choice (30 by default), or none. It goes through your notifications (rule `EcheanceProche`, warning).
+- **"Renews by itself"**: the alert is still sent, so you can cancel in time.
+- **"+ 1 year"**: renewed, same day next year. The alert closes by itself.
+- **Never renewed**: the alert stops 7 days after the date. The line stays red on the page.
+- **Do not write there**: a password, a licence key. Every account that sees the page reads these lines.
+
+<a id="si-elle-s-arrete"></a>
+## If this machine goes down
+
+- **Where**: page of a machine › **If it goes down**. To check before maintenance.
+- **Inside**: machines and VMs that go down with it, applications, containers, probes, backup copies out of reach, backups due in the next 24 hours.
+- **Where it comes from**: VM hosts, network map, mounted shared folders (NFS, SMB), dependencies written in Silences.
+- **Applications**: "down" if a key element goes down, "degraded" otherwise.
+- **Limits**: a second cable, a cluster that moves VMs or a second DNS are not known. The page therefore shows the worst case.
+- **A link is missing**: write it in Silences › Dependencies.
+- Nothing is stopped or controlled: mirador only reads.
+
+<a id="dossier-de-reprise"></a>
+## Recovery file
+
+- **Where**: Machines › Inventory › **Recovery** (administrators).
+- **What it is for**: everything is off, mirador too. This paper says in which order to switch things back on, with addresses, copies and your notes.
+- **What to do**: download or print it, and keep it elsewhere. mirador shows the date of the last download, in orange after 90 days.
+- **Order**: UPS and network, storage, VM hosts, DNS and directory, databases, the rest. A machine never comes before what it needs.
+- **Change the step of a machine**: the choice on its line. It wins over what mirador found.
+- **Instructions**: your text, written at the top (where the keys are, who to call). No password.
+- **Sensitive paper**: it holds the addresses and notes of every machine. Each download is written in the audit.
+
 ## Collector: Prometheus exporters
 
 Collector page › Collection tab › **Prometheus exporters** › "+ Read an

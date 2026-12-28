@@ -249,12 +249,22 @@
 - **Pas essayé** : deux vrais serveurs de sauvegarde sur deux sites.
 - **À mettre à jour** : le serveur seulement.
 
+## Échéances à la main, « Si cette machine s'arrête », dossier de reprise (SPEC § 500 à 502) **[À valider]**
+
+- Contrats, licences et abonnements avec une alerte avant la date ; ce qui tombe avec une machine, à voir avant une maintenance ; dans quel ordre
+  tout rallumer, à imprimer d'avance.
+- **Mesures** (démonstration, 40 lectures) : Échéances 4,8 ms (4,1 avant), Si elle s'arrête 6,3, Dossier de reprise 7,8, page d'une machine 15,1
+  (15,8 avant). Mémoire du serveur : pas de hausse pendant les lectures. Disque : une ligne par échéance. Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390, 768, 1024 et 1400 px, impression, comptes limités.
+- **Pas essayé** : une vraie coupure de courant, un vrai partage NFS ou SMB.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 499.
+- **À valider** : SPEC § 491 à 502.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="titre-page titre-court"><h1>{{t "Comparer deux machines"}}</h1></div>
-{{if not .Limite}}{{template "onglets-machines" (dict "Actif" "comparer" "N" $.NbMajSecurite)}}{{end}}
+{{if not .Limite}}{{template "onglets-machines" (dict "Actif" "comparer" "N" $.NbMajSecurite "Admin" $.Admin)}}{{end}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 <section class="carte">{{if lt (len $d.Machines) 2}}<p class="vide">{{t "Il faut deux machines avec un agent."}}</p>{{else}}
 <form method="get" action="/compare" class="ligne form-comparer"><label>{{t "Machine"}} <select name="a" required><option value="">{{t "choisir"}}</option>{{range $d.Machines}}<option{{if eq . $d.A}} selected{{end}}>{{.}}</option>{{end}}</select></label>

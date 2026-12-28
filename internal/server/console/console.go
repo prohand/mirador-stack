@@ -899,6 +899,8 @@ var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom",
 	"notes",
 	// Carnet d'interventions (SPEC § 498).
 	"carnet_le", "carnet_texte",
+	// Échéances à la main et dossier de reprise (SPEC § 500 et 502).
+	"ech_nom", "ech_date", "ech_note", "reprise_consignes",
 	// « Jamais bloquées » (SPEC § 323) : une ligne fausse ne fait plus tout retaper.
 	"exclus",
 	// Vu d'Internet : adresses à tester et domaines à vérifier (revue du 25/12).

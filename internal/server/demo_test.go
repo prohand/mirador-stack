@@ -718,6 +718,21 @@ func TestDemoInterface(t *testing.T) {
 			t.Error(err)
 		}
 	}
+	// Échéances à la main et dossier de reprise (SPEC § 500 et 502).
+	for _, e := range []flotte.EcheancePerso{
+		{Nom: "Contrat fibre du bureau", Genre: "contrat", Date: now.AddDate(0, 0, 21).Format(time.DateOnly), Rappel: 60, Note: "client 004217, résilier un mois avant", Auto: true},
+		{Nom: "Licence de l'antivirus", Genre: "licence", Date: now.AddDate(0, 0, 5).Format(time.DateOnly), Rappel: 30, Note: "25 postes"},
+		{Nom: "Abonnement Proxmox", Genre: "abonnement", Date: now.AddDate(0, 5, 0).Format(time.DateOnly), Rappel: 30},
+		{Nom: "Contrôle des extincteurs de la salle", Genre: "autre", Date: now.AddDate(0, 0, -3).Format(time.DateOnly), Rappel: -1}} {
+		if err := flotte.EcrireEcheancePerso(ctx, s.db, e, "web:admin", now); err != nil {
+			t.Error(err)
+		}
+	}
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('reprise', ?, ?, 'web:admin')`,
+		`{"consignes":"Clé de la salle : accueil, armoire 2.\nAttendre 5 minutes après le retour du courant.\nCoffre des mots de passe : clé USB dans l'enveloppe rouge."}`, now.Unix())
+	if err := flotte.DefinirNotes(ctx, s.db, "pve1", "Démarrer en premier. Onduleur du bas.", "web:admin", now); err != nil {
+		t.Error(err)
+	}
 	// Copie hors du site (SPEC § 497) : un second PBS à Lyon.
 	_, _ = s.db.Exec(`UPDATE machines SET site = 'lyon' WHERE nom = 'vps-web'`)
 	_, _ = s.db.Exec(`INSERT INTO audit(le, qui, action, objet) SELECT ?, 'web:admin', 'config_agent', 'machine:' || id FROM machines WHERE nom = 'pve1'`,

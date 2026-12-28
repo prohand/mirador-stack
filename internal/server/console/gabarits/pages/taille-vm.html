@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="titre-page titre-court"><h1>{{t "Taille des VM"}}</h1></div>
-{{template "onglets-machines" (dict "Actif" "taillevm" "N" $.NbMajSecurite)}}
+{{template "onglets-machines" (dict "Actif" "taillevm" "N" $.NbMajSecurite "Admin" $.Admin)}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Lignes}}<section class="carte"><dl class="energie-chiffres">
 <div><dt>{{t "En marche"}}</dt><dd>{{len $d.Lignes}}{{if $d.Arretees}}<small>{{tf "%d arrêtées, pas comptées" $d.Arretees}}</small>{{end}}</dd></div>

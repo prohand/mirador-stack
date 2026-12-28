@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="titre-page titre-court"><h1>{{t "Disques"}}</h1></div>
-{{template "onglets-machines" (dict "Actif" "disques" "N" $.NbMajSecurite)}}
+{{template "onglets-machines" (dict "Actif" "disques" "N" $.NbMajSecurite "Admin" $.Admin)}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{if $d.Disques}}<section class="carte"><dl class="energie-chiffres">
 <div><dt>{{t "Disques"}}</dt><dd>{{len $d.Disques}}{{if not (or $d.Panne $d.Remplacer $d.Regarder)}}<small>{{t "tout va bien"}}</small>{{end}}</dd></div>

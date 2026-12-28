@@ -200,6 +200,16 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		add(aRegarder{Classe: "attention", Icone: "horloge", Puce: "orange", Court: tr("fin de support"), Titre: trf("%d machine(s) sans support, ou bientôt", n),
 			Texte: trf("%s · plus de correctifs de sécurité", noms(finis)), Lien: "/inventory#echeances", Action: tr("Voir")})
 	}
+	// Contrats, licences, abonnements : du jour du rappel jusqu'à une nouvelle
+	// date (SPEC § 500).
+	if ls := EcheancesARappeler(ctx, c.db, t); len(ls) > 0 && perimetreDe(ctx) == nil {
+		var ns []string
+		for _, e := range ls {
+			ns = append(ns, e.Nom)
+		}
+		add(aRegarder{Classe: "attention", Icone: "horloge", Puce: "orange", Court: tr("échéance proche"), Titre: trf("%d échéance(s) à renouveler", len(ls)),
+			Texte: noms(ns), Lien: cheminEcheances, Action: tr("Voir")})
+	}
 	// Bases de données dont la version n'est plus suivie (SPEC § 423).
 	if ls := c.basesFinies(ctx, t); len(ls) > 0 {
 		add(aRegarder{Classe: "attention", Icone: "base", Puce: "orange", Court: tr("base à mettre à jour"), Titre: trf("%d base(s) de données sans correctifs, ou bientôt", len(ls)),

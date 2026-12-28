@@ -591,6 +591,37 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **« Renouvelé tout seul »** : ce que vous avez noté sur la page du domaine.
 - **Une date fausse** : la corriger sur la page d'origine (lien dans la ligne).
 
+### Contrats, licences, abonnements
+
+- **Où** : en bas de la page Échéances, « Ajouter un contrat, une licence, un abonnement » (administrateurs).
+- **Alerte** : 7 à 90 jours avant, au choix (30 par défaut), ou aucune. Elle passe par vos notifications (règle `EcheanceProche`, avertissement).
+- **« Se renouvelle tout seul »** : l'alerte part quand même, pour pouvoir résilier à temps.
+- **« + 1 an »** : renouvelée, même jour l'année suivante. L'alerte se ferme toute seule.
+- **Jamais renouvelée** : l'alerte s'arrête 7 jours après la date. La ligne reste en rouge sur la page.
+- **À ne pas y mettre** : mot de passe, clé de licence. Tous les comptes qui voient la page lisent ces lignes.
+
+<a id="si-elle-s-arrete"></a>
+## Si cette machine s'arrête
+
+- **Où** : page d'une machine › **Si elle s'arrête**. À regarder avant une maintenance.
+- **Dedans** : machines et VM qui tombent avec elle, applications, conteneurs, sondes, copies de sauvegarde hors d'accès, sauvegardes prévues dans les 24 heures.
+- **D'où ça vient** : hôtes des VM, schéma réseau, dossiers partagés montés (NFS, SMB), dépendances écrites dans Silences.
+- **Applications** : « en panne » si un élément clé tombe, « dégradée » sinon.
+- **Limites** : un second câble, un cluster qui déplace les VM ou un second DNS ne sont pas connus. La page montre donc le pire cas.
+- **Il manque un lien** : l'écrire dans Silences › Dépendances.
+- Rien n'est arrêté ni commandé : mirador lit seulement.
+
+<a id="dossier-de-reprise"></a>
+## Dossier de reprise
+
+- **Où** : Machines › Inventaire › **Reprise** (administrateurs).
+- **À quoi ça sert** : tout est éteint, mirador aussi. Ce papier dit dans quel ordre rallumer, avec les adresses, les copies et vos notes.
+- **À faire** : le télécharger ou l'imprimer, et le garder ailleurs. mirador montre la date du dernier téléchargement, en orange après 90 jours.
+- **Ordre** : onduleurs et réseau, stockage, hôtes des VM, DNS et annuaire, bases de données, le reste. Une machine n'est jamais avant ce dont elle a besoin.
+- **Changer l'étape d'une machine** : le choix sur sa ligne. Ce choix passe avant ce que mirador a trouvé.
+- **Consignes** : votre texte, écrit en tête (où sont les clés, qui appeler). Pas de mot de passe.
+- **Papier sensible** : il contient les adresses et les notes de toutes les machines. Chaque téléchargement est noté dans l'audit.
+
 ## Collecteur : exporteurs Prometheus
 
 Page du collecteur › onglet Collecte › **Exporteurs Prometheus** › « + Lire

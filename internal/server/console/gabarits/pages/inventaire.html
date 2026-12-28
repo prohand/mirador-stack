@@ -4,7 +4,7 @@
 <div class="titre-page titre-court"><div><h1>{{t "Inventaire"}}</h1>
 <p>{{$d.NbAvecInfos}} {{accord $d.NbAvecInfos "machine(s) avec inventaire"}} · {{$d.Modeles}} {{accord $d.Modeles "modèle(s) différent(s)"}}</p></div>
 <div class="actions"><a class="bouton secondaire" href="/inventory?format=csv{{with $d.Recherche}}&amp;q={{.}}{{end}}{{with $d.Heure}}&amp;heure={{.}}{{end}}">{{t "Exporter (CSV)"}}</a></div></div>
-{{template "onglets-machines" (dict "Actif" "inventaire" "N" $.NbMajSecurite)}}
+{{template "onglets-machines" (dict "Actif" "inventaire" "N" $.NbMajSecurite "Admin" $.Admin)}}
 <p class="sous">{{t "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu."}} {{t "Windows : lu dans le registre, de la même façon."}}</p>
 {{with $d.Systemes}}<p class="puces-systemes">{{range .}}<span class="pastille">{{.Texte}} · {{.N}}</span> {{end}}</p>{{end}}
 {{with $d.APrevoir}}<section class="carte" id="echeances"><h2>{{t "Garantie et fin de support"}} ({{len .}})</h2>
