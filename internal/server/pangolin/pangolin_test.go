@@ -230,3 +230,41 @@ func BenchmarkSites(b *testing.B) {
 		}
 	}
 }
+
+// Redémarrage de mirador pendant qu'un tunnel est coupé et que Pangolin ne
+// répond plus : le tunnel reste coupé, son alerte n'est pas « résolue »
+// (SPEC § 468).
+func TestTunnelsApresRedemarrage(t *testing.T) {
+	panne := false
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if panne {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = io.WriteString(w, page(1, site(1, "Bureau", "newt", `"online":false,`, `"1.5.0"`)))
+	}))
+	t.Cleanup(srv.Close)
+	r := Reglage{ID: "1", Nom: "A", Adresse: srv.URL, Org: "maison"}
+	s, db := banc(t, r)
+	s.HTTP = srv.Client()
+	tour := func(s *Suivi) []string {
+		t.Helper()
+		if err := s.Tour(t.Context(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		return series(s)
+	}
+	tour(s)
+	panne = true
+	s2 := &Suivi{DB: db, Cle: s.Cle, Journal: s.Journal, HTTP: s.HTTP}
+	if l := tour(s2); !slices.Equal(l, []string{"joignable 0 serveur A", "tunnel 0 serveur A site Bureau"}) {
+		t.Errorf("tunnel oublié au redémarrage : %q", l)
+	}
+	// Autre organisation : rien de l'ancienne.
+	r.Org = "autre"
+	s3 := &Suivi{DB: db, Cle: s.Cle, Journal: s.Journal, HTTP: s.HTTP}
+	regler(t, s3, r)
+	if l := tour(s3); !slices.Equal(l, []string{"joignable 0 serveur A"}) {
+		t.Errorf("tunnels d'une autre organisation : %q", l)
+	}
+}

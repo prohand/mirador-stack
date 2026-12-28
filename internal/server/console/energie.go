@@ -79,6 +79,7 @@ type vueEnergie struct {
 	CoutMois, CoutAn float64
 	NbComptes        int
 	NonComptes       bool // une carte de gestion n'est pas ajoutée
+	Muets, SansJour  int  // comptés, mais sans valeur maintenant, ou depuis 24 h
 	Courbe           template.HTML
 	Mini, Maxi       float64
 	Depuis           time.Time // début de la courbe, si ce n'est pas 30 jours
@@ -126,6 +127,11 @@ func (c *Console) noterEnergie(ctx context.Context, t time.Time) {
 	}
 }
 
+// pointsEnergie : dernière valeur d'une série. 20 min : un appareil peut être
+// relevé toutes les 15 min (SPEC § 468), et les 5 min d'usage le faisaient
+// passer pour muet entre deux relevés.
+func pointsEnergie(serie string) string { return `last_over_time(` + serie + `[20m])` }
+
 func (c *Console) lireEnergie(ctx context.Context, r reglageEnergie, t time.Time) []sourceEnergie {
 	lire := func(expr string) []alertes.Echantillon {
 		ech, err := c.instant(ctx, expr, t)
@@ -139,6 +145,7 @@ func (c *Console) lireEnergie(ctx context.Context, r reglageEnergie, t time.Time
 	par := map[string]*sourceEnergie{}
 	anciens := c.anciensNoms()
 	noms := map[string]bool{}
+	aZero := map[string][]*sourceEnergie{} // série de watts → sources dont la dernière valeur est 0
 	for _, e := range lire(`last_over_time({__name__=~"` + seriesEnergie + "|" + seriesNominal + `"}[24h])`) {
 		cle, nom, onduleur := cleEnergie(e.Etiquettes.Get("__name__"), e.Etiquettes)
 		m, serie := e.Etiquettes.Get("instance"), e.Etiquettes.Get("__name__")
@@ -156,9 +163,22 @@ func (c *Console) lireEnergie(ctx context.Context, r reglageEnergie, t time.Time
 		case strings.Contains("|"+seriesCharge+"|", "|"+serie+"|"):
 			s.serieC = serie
 			noms[serie] = true
-		case e.Valeur > 0: // certains onduleurs répondent toujours 0 W
+		case e.Valeur > 0:
 			s.serieW = serie
 			noms[serie] = true
+		default:
+			aZero[serie] = append(aZero[serie], s)
+		}
+	}
+	// 0 W maintenant : serveur éteint (il garde son mois), ou onduleur qui
+	// répond toujours 0 (SPEC § 468). Demandé seulement dans ce cas.
+	for serie, l := range aZero {
+		for _, e := range lire(`max_over_time(` + pointsEnergie(serie) + `[30d:10m]) > 0`) {
+			cle, _, _ := cleEnergie(serie, e.Etiquettes)
+			if s := par[cle]; s != nil && s.serieW == "" && slices.Contains(l, s) {
+				s.serieW = serie
+				noms[serie] = true
+			}
 		}
 	}
 	for _, s := range par {
@@ -175,9 +195,9 @@ func (c *Console) lireEnergie(ctx context.Context, r reglageEnergie, t time.Time
 			expr string
 			dans func(s *sourceEnergie) *float64
 		}{
-			{serie, func(s *sourceEnergie) *float64 { return &s.Watts }},
-			{`avg_over_time(` + serie + `[1d:10m])`, func(s *sourceEnergie) *float64 { return &s.Jour }},
-			{`avg_over_time(` + serie + `[30d:10m])`, func(s *sourceEnergie) *float64 { return &s.Mois }},
+			{pointsEnergie(serie), func(s *sourceEnergie) *float64 { return &s.Watts }},
+			{`avg_over_time(` + pointsEnergie(serie) + `[1d:10m])`, func(s *sourceEnergie) *float64 { return &s.Jour }},
+			{`avg_over_time(` + pointsEnergie(serie) + `[30d:10m])`, func(s *sourceEnergie) *float64 { return &s.Mois }},
 		} {
 			for _, e := range lire(x.expr) {
 				cle, _, _ := cleEnergie(serie, e.Etiquettes)
@@ -185,13 +205,13 @@ func (c *Console) lireEnergie(ctx context.Context, r reglageEnergie, t time.Time
 				if s == nil {
 					continue
 				}
-				if serie == s.serieC && x.expr == serie {
+				if serie == s.serieC && x.expr == pointsEnergie(serie) {
 					s.Charge, s.Muette = e.Valeur, false
 				}
 				if w, ok := s.enWatts(serie, e.Valeur); ok {
 					*x.dans(s) = w
 				}
-				if x.expr == serie {
+				if x.expr == pointsEnergie(serie) {
 					s.Muette = false
 				}
 			}
@@ -251,6 +271,12 @@ func (c *Console) pageEnergie(q *req) {
 			continue
 		}
 		v.NbComptes++
+		if s.Watts < 0 {
+			v.Muets++
+		}
+		if s.Jour < 0 {
+			v.SansJour++
+		}
 		v.Total += max(s.Watts, 0)
 		v.TotalJour += max(s.Jour, 0)
 		v.ParMois += s.ParMois
@@ -285,7 +311,7 @@ func (c *Console) courbeEnergie(ctx context.Context, q *req, v *vueEnergie) {
 		}
 	}
 	for serie := range series {
-		cs, _, err := c.lecteur.Plage(ctx, `avg_over_time(`+serie+`[4h:10m])`, debut, q.t, pas)
+		cs, _, err := c.lecteur.Plage(ctx, `avg_over_time(`+pointsEnergie(serie)+`[4h:10m])`, debut, q.t, pas)
 		if err != nil {
 			c.lectureRatee(ctx, "consommation électrique", err)
 			return

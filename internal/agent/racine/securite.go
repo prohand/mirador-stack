@@ -91,7 +91,7 @@ func lireSecurite(racine string) *Securite {
 		}
 	}
 	conf := lireSSHD(racine)
-	fichiers, reseau := fichiersCles(racine, conf.motifs)
+	fichiers, reseau, trop := fichiersCles(racine, conf.motifs)
 	for _, f := range fichiers { // réglés dans AuthorizedKeysFile
 		if !slices.ContainsFunc(s.Fichiers, func(x FichierSensible) bool { return x.Chemin == f.chemin }) {
 			ajouter(f.chemin, true)
@@ -106,10 +106,13 @@ func lireSecurite(racine string) *Securite {
 	if reseau {
 		s.ClesAilleurs = append(s.ClesAilleurs, "reseau")
 	}
+	var coupees bool
+	if s.ClesSSH, coupees = clesAutorisees(racine, fichiers); trop || coupees {
+		s.ClesAilleurs = append(s.ClesAilleurs, "trop")
+	}
 	s.Taches, s.TachesLues = tachesLancees(racine), true
 	s.SudoSansMdp = sudoSansMdp(racine)
 	s.ComptesAdmin = comptesAdmin(racine, s.SudoSansMdp)
-	s.ClesSSH = clesAutorisees(racine, fichiers)
 	s.Comptes = comptesLocaux(racine)
 	return s
 }

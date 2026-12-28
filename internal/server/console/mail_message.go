@@ -46,6 +46,7 @@ type detailMail struct {
 	SansEffet          []regleMail
 	Controles          []controleMail
 	Listes             []regleMail // listes noires où se trouve l'adresse
+	ListesLiens        []regleMail // listes noires où se trouve un lien ou un domaine du message
 	EcritAutre         string      // expéditeur montré, d'un autre domaine que le vrai
 	Lieu               lieuMail
 	Activite           messagerie.ActiviteIP
@@ -179,6 +180,12 @@ func listeNoire(nom string) bool {
 		}
 	}
 	return false
+}
+
+// listeDeLiens : la règle vise un lien ou un domaine écrit dans le message,
+// pas l'adresse du serveur qui l'a envoyé (SPEC § 468).
+func listeDeLiens(nom string) bool {
+	return strings.HasPrefix(nom, "DBL_") || strings.Contains(nom, "SURBL") || strings.Contains(nom, "URIBL") || strings.Contains(nom, "EMAILBL") || strings.HasPrefix(nom, "MSBL_EBL")
 }
 
 // Etiquette : « spam » ou « virus » dans la liste, à côté de l'état. Vide si
@@ -357,7 +364,11 @@ func (c *Console) detailDe(q *req, d *donneesMail, m *messagerie.Message, lignes
 		}
 		x.Regles = append(x.Regles, y)
 		if r.Score > 0 && listeNoire(r.Nom) {
-			x.Listes = append(x.Listes, y)
+			if listeDeLiens(r.Nom) {
+				x.ListesLiens = append(x.ListesLiens, y)
+			} else {
+				x.Listes = append(x.Listes, y)
+			}
 		}
 	}
 	x.Controles, x.Alertes = controlesDe(a)

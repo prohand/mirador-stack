@@ -31,7 +31,9 @@ func lireHeureLinux() (releveHeure, error) {
 	if timesyncd {
 		r.Service, r.Serveur = "systemd-timesyncd", serveur
 	} else {
-		r.Service, r.Serveur = serveurDeTemps(adresseChrony, adresseNTP)
+		var suivi bool
+		r.Service, r.Serveur, suivi = serveurDeTemps(adresseChrony, adresseNTP)
+		r.OK = r.OK || suivi
 	}
 	return r, nil
 }

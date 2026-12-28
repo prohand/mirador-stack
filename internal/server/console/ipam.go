@@ -204,10 +204,11 @@ type donneesIpam struct {
 	Resultats       []ligneAdresseIpam
 	Cherche         bool
 	DHCP            *vueDHCP // serveurs DHCP qui répondent (SPEC § 409)
+	Incomplet       bool     // une lecture a raté (SPEC § 468)
 }
 
 func (c *Console) pageIpam(q *req) {
-	ctx := q.r.Context()
+	ctx, lectures := suivreLectures(q.r.Context())
 	reg, err := ipam.Lire(ctx, c.db)
 	if err != nil || !reg.Actif {
 		c.rendreCode(q, http.StatusNotFound, "ipam", "IPAM", "ipam", donneesIpam{Desactive: true})
@@ -243,6 +244,7 @@ func (c *Console) pageIpam(q *req) {
 		d.Reseaux = append(d.Reseaux, l)
 	}
 	d.DHCP = c.dhcpDe(ctx, q)
+	d.Incomplet = lectures.ratee.Load()
 	d.Groupes = groupesReseaux(d.Reseaux)
 	d.Sources = c.sourcesIpam(q, reg, d.Etat)
 	d.Hors, d.Publiques = len(donnees.HorsReseau()), len(donnees.Publiques())

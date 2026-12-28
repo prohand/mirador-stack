@@ -198,3 +198,51 @@ func TestBasesFichierRefus(t *testing.T) {
 		t.Errorf("%d programme(s) cachés (%v)", refus, err)
 	}
 }
+
+// SPEC § 468 : un programme à beaucoup de processus ne compte qu'une fois.
+func TestBasesFichierBeaucoupDeProcessus(t *testing.T) {
+	proc, d := t.TempDir(), t.TempDir()
+	var l []string
+	for i := range 6 {
+		c := filepath.Join(d, strconv.Itoa(i)+".db")
+		contenu := enteteSQLite
+		if i == 5 {
+			contenu = "pas une base du tout"
+		}
+		ecrireFichier(t, c, contenu)
+		l = append(l, c)
+	}
+	for p := range 120 {
+		fauxProcessus(t, proc, p+1, "web", "/", l...)
+	}
+	autre := filepath.Join(d, "autre.db")
+	ecrireFichier(t, autre, enteteSQLite)
+	fauxProcessus(t, proc, 900, "autre", "/", autre)
+	got, _, err := lireBasesFichier(proc, nil, nil, time.Now())
+	if err != nil || len(got) != 6 || trouver(got, autre) == nil {
+		t.Errorf("%d bases, %v", len(got), err)
+	}
+}
+
+// SPEC § 468 : base partagée par deux conteneurs, le premier redémarre.
+func TestBasePartageeSansDouble(t *testing.T) {
+	proc, d := t.TempDir(), t.TempDir()
+	c := filepath.Join(d, "a.db")
+	ecrireFichier(t, c, enteteSQLite)
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	fauxProcessus(t, proc, 10, "a", "/system.slice/docker-"+a+".scope", c)
+	fauxProcessus(t, proc, 20, "b", "/system.slice/docker-"+b+".scope", c)
+	l, _, err := lireBasesFichier(proc, nil, nil, time.Now())
+	if err != nil || len(l) != 1 || l[0].Conteneur != a[:12] {
+		t.Fatalf("%+v %v", l, err)
+	}
+	l[0].Chemin = "/data/a.db" // chaque conteneur la voit sous son chemin
+	if err := os.RemoveAll(filepath.Join(proc, "10")); err != nil {
+		t.Fatal(err)
+	}
+	fauxProcessus(t, proc, 30, "a", "/system.slice/docker-"+a+".scope", c)
+	l, _, err = lireBasesFichier(proc, nil, l, time.Now())
+	if err != nil || len(l) != 1 || !l[0].Ouverte || l[0].Conteneur != b[:12] {
+		t.Errorf("%+v %v", l, err)
+	}
+}

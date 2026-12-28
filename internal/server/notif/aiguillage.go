@@ -271,8 +271,11 @@ func (g *Aiguilleur) reprendreFins(ctx context.Context, envois map[string]time.T
 		}
 		gr := g.groupeRepris(a, envois, t)
 		d := envois[gr.note]
-		if d.Before(a.ActiveLe) || !d.Before(a.Fin) {
-			continue // début jamais annoncé, ou fin déjà dite
+		if d.Before(a.ActiveLe) {
+			continue // début jamais annoncé
+		}
+		if !d.Before(a.Fin) && !(g.sourdine.estOnduleur(&a) && strings.HasPrefix(gr.cle, prefixeCourant) && !g.retourAnnonce(ctx, gr.note, a.Fin)) {
+			continue // fin déjà dite
 		}
 		h := a.Etiquettes
 		if _, ok := gr.alertes[h]; ok {
@@ -288,6 +291,21 @@ func (g *Aiguilleur) reprendreFins(ctx context.Context, envois map[string]time.T
 			gr.dernierEnvoi = d
 		}
 	}
+}
+
+// retourAnnonce : « Courant revenu » envoyé depuis ce moment ? Pendant une
+// coupure, un message plus récent que la fin de l'alerte de l'onduleur peut ne
+// parler que d'une machine de plus (SPEC § 468). Dans le doute (lecture
+// ratée), faux : l'onduleur est relu, au pire le retour est dit deux fois.
+func (g *Aiguilleur) retourAnnonce(ctx context.Context, groupe string, depuis time.Time) bool {
+	debut := func(l i18n.Langue) string {
+		x, _, _ := strings.Cut(i18n.T(l, "Courant revenu : site %s"), "%s")
+		return x
+	}
+	var n int
+	err := g.opt.DB.QueryRowContext(ctx, `SELECT count(*) FROM envois WHERE le >= ? AND groupe = ? AND (instr(texte, ?) OR instr(texte, ?))`,
+		ms(depuis), groupe, debut(i18n.FR), debut(i18n.EN)).Scan(&n)
+	return err == nil && n > 0
 }
 
 // Recevoir : appelé par le moteur après chaque évaluation. Les alertes sont
@@ -394,7 +412,7 @@ func (g *Aiguilleur) recharger(ctx context.Context, force bool) error {
 		}
 		g.mu.Unlock()
 	}
-	ac, acPar, err := acquittees(ctx, g.opt.DB)
+	ac, acPar, err := acquittees(ctx, g.opt.DB, t)
 	if err != nil {
 		return err
 	}

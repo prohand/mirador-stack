@@ -693,6 +693,8 @@ page. Quatre onglets, sans script : des boutons radio et la feuille de style. */
 {{if not $d.Mailcow}}<p class="aide"><small>{{t "Stalwart ne signale que les contrôles ratés."}}</small></p>{{end}}
 {{else if $d.Mailcow}}<p class="vide">{{t "Contrôles pas gardés : ils sont effacés après 7 jours."}}</p>{{else}}<p class="vide">{{t "Aucun contrôle raté signalé."}}</p>{{end}}
 {{with $x.EcritAutre}}<p class="message attention">{{t "Expéditeur affiché, différent du vrai :"}} <b>{{.}}</b>. {{t "C'est courant pour une lettre d'information ; à vérifier si le message demande de l'argent ou un mot de passe."}}</p>{{end}}</section>{{end}}
+{{with $x.ListesLiens}}<section class="carte"><h3>{{t "Liens et domaines du message"}}</h3>
+<p class="message attention">{{t "Sur des listes noires :"}} {{range $i, $y := .}}{{if $i}}, {{end}}<code>{{$y.Nom}}</code>{{end}}</p></section>{{end}}
 <section class="carte"><h3>{{t "Adresse d'où il vient"}}</h3>
 {{if not $m.IP}}<p class="vide">{{t "Message créé par le serveur lui-même."}}</p>{{else}}<p class="mail-origine">{{template "mail-ip" dict "D" $d "IP" $m.IP}}{{template "mail-lieu" $x.Lieu}}{{if $x.Bloquee}} <span class="pastille erreur">{{t "bloquée"}}</span>{{end}}</p>
 {{if not $x.Dehors}}<p class="aide"><small>{{t "Adresse de votre réseau interne."}}</small></p>{{else}}
@@ -717,7 +719,7 @@ page. Quatre onglets, sans script : des boutons radio et la feuille de style. */
 {{/* Bases SQLite et DuckDB (SPEC § 427). */}}{{define "bases-fichier"}}<div class="defile"><table class="table-bases-fichier" data-cartes><thead><tr><th>{{t "Base"}}</th><th>{{t "Machine"}}</th><th>{{t "Utilisée par"}}</th><th class="nombre">{{t "Taille"}}</th><th>{{t "Dernière écriture"}}</th></tr></thead><tbody>
 {{range .}}<tr><td><strong>{{.Nom}}</strong> <small class="doux">{{.Moteur}}</small><br><small class="doux chemin-base">{{.Dossier}}</small></td>
 <td><a href="{{lienMachine .Machine}}">{{.Machine}}</a></td>
-<td>{{if .Conteneur}}<a href="{{.LienConteneur}}">{{.Conteneur}}</a>{{with .Programme}}<br><small class="doux">{{.}}</small>{{end}}{{else}}{{with .Programme}}{{.}}{{else}}<span class="doux">—</span>{{end}}{{end}}{{if not .Ouverte}}<br><small class="doux">{{t "fermée en ce moment"}}</small>{{end}}</td>
+<td>{{if .Conteneur}}{{if .LienConteneur}}<a href="{{.LienConteneur}}">{{.Conteneur}}</a>{{else}}<code>{{.Conteneur}}</code>{{end}}{{with .Programme}}<br><small class="doux">{{.}}</small>{{end}}{{else}}{{with .Programme}}{{.}}{{else}}<span class="doux">—</span>{{end}}{{end}}{{if not .Ouverte}}<br><small class="doux">{{t "fermée en ce moment"}}</small>{{end}}</td>
 <td class="nombre" data-tri="{{.Octets}}">{{taille .Octets}}{{if .Connue}}<br><small class="doux">{{if ge .Prise 1048576}}+ {{taille .Prise}} {{t "en 7 jours"}}{{else}}{{t "stable sur 7 jours"}}{{end}}</small>{{end}}{{if .JournalGonfle}}<br><small class="texte-attention" title="{{t "Le journal n'est plus vidé dans la base : un programme garde sans doute une lecture ouverte."}}">{{t "journal"}} {{taille .Journal}}</small>{{else if .MontrerJournal}}<br><small class="doux">{{t "journal"}} {{taille .Journal}}</small>{{end}}</td>
 <td data-tri="{{.Ecriture.Unix}}">{{if .Ecriture.IsZero}}<span class="doux">—</span>{{else}}{{quandS .Ecriture.Unix}}{{end}}</td></tr>
 {{end}}</tbody></table></div>{{end}}

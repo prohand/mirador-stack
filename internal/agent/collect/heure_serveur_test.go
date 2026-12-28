@@ -88,8 +88,8 @@ func TestServeurChrony(t *testing.T) {
 		{"horloge de la machine", "\x7f\x7f\x01\x01", netip.Addr{}, "", ""},
 		{"caractères de contrôle", "\x01\x02\x03\x04", v4, "ntp\x1b[31m\n", "ntp[31m"},
 	} {
-		if s, err := serveurChrony(fauxService(t, chronyFaux(c.ref, c.ip, c.nom))); err != nil || s != c.att {
-			t.Errorf("%s : %q %v, attendu %q", c.quoi, s, err, c.att)
+		if s, ok, err := serveurChrony(fauxService(t, chronyFaux(c.ref, c.ip, c.nom))); err != nil || s != c.att || !ok {
+			t.Errorf("%s : %q %v %v, attendu %q", c.quoi, s, ok, err, c.att)
 		}
 	}
 }
@@ -133,14 +133,14 @@ func TestServeurNTPD(t *testing.T) {
 func TestServeurDeTempsAbsent(t *testing.T) {
 	muet := fauxService(t, func([]byte) []byte { return nil })
 	debut := time.Now()
-	if s, v := serveurDeTemps(muet, muet); s != "" || v != "" {
+	if s, v, _ := serveurDeTemps(muet, muet); s != "" || v != "" {
 		t.Errorf("%q %q", s, v)
 	}
 	if d := time.Since(debut); d > 3*time.Second {
 		t.Errorf("attente de %s", d)
 	}
 	ntp := fauxService(t, ntpdFaux(map[uint16]string{0: "peer=0, refid=INIT"}))
-	if s, _ := serveurDeTemps(muet, ntp); s != "ntpd" {
+	if s, _, _ := serveurDeTemps(muet, ntp); s != "ntpd" {
 		t.Errorf("ntpd pas reconnu : %q", s)
 	}
 }
@@ -217,8 +217,38 @@ func BenchmarkServeurChrony(b *testing.B) {
 	adresse := fauxService(b, chronyFaux("\xc0\x00\x02\x07", netip.MustParseAddr("192.0.2.7"), "ntp.example.org"))
 	b.ReportAllocs()
 	for b.Loop() {
-		if s, err := serveurChrony(adresse); err != nil || s == "" {
+		if s, _, err := serveurChrony(adresse); err != nil || s == "" {
 			b.Fatal(s, err)
+		}
+	}
+}
+
+// SPEC § 468 : chrony dit lui-même s'il est à l'heure. Suivi réel de la
+// version 6 : référence (4), adresse (20), strate (2), « leap status » (2).
+func TestChronyALHeure(t *testing.T) {
+	v4 := netip.MustParseAddr("192.0.2.7")
+	avec := func(leap uint16, ref string, ip netip.Addr) func([]byte) []byte {
+		f := chronyFaux(ref, ip, "")
+		return func(q []byte) []byte {
+			r := f(q)
+			if binary.BigEndian.Uint16(q[4:]) == chronySuivi {
+				binary.BigEndian.PutUint16(r[enteteReponseChrony+26:], leap)
+			}
+			return r
+		}
+	}
+	for _, x := range []struct {
+		quoi string
+		f    func([]byte) []byte
+		ok   bool
+	}{
+		{"suit un serveur", avec(0, "\xc0\x00\x02\x07", v4), true},
+		{"seconde intercalaire annoncée", avec(1, "\xc0\x00\x02\x07", v4), true},
+		{"pas à l'heure", avec(chronyPasALHeure, "\xc0\x00\x02\x07", v4), false},
+		{"sa propre horloge", avec(0, "\x7f\x7f\x01\x01", netip.Addr{}), false},
+	} {
+		if s, _, ok := serveurDeTemps(fauxService(t, x.f), "127.0.0.1:1"); s != "chrony" || ok != x.ok {
+			t.Errorf("%s : %q %v", x.quoi, s, ok)
 		}
 	}
 }

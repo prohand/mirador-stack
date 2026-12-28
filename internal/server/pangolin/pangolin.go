@@ -31,6 +31,7 @@ import (
 
 const (
 	CleReglage  = "pangolin"        // table reglages
+	cleSites    = "pangolin_sites"  // derniers tunnels connus, relus au démarrage
 	CleEteint   = "pangolin_eteint" // fonction éteinte : serveurs gardés, plus rien n'est lu
 	MaxServeurs = 5
 
@@ -168,6 +169,8 @@ type Suivi struct {
 	tour  sync.Mutex // une lecture à la fois
 	mu    sync.RWMutex
 	etats []Etat
+	relu  bool   // tunnels d'avant l'arrêt relus
+	ecrit string // derniers tunnels écrits en base (sous « tour »)
 	une   sync.Once
 	http  *http.Client
 	appel chan struct{}
@@ -250,6 +253,10 @@ func (s *Suivi) synchroniser(ctx context.Context) ([]Reglage, error) {
 		return nil, err
 	}
 	s.eteint.Store(eteint)
+	var retenus map[string][]Site
+	if !s.reluFait() {
+		retenus = s.sitesRetenus(ctx)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	neufs := make([]Etat, 0, len(l))
@@ -257,12 +264,14 @@ func (s *Suivi) synchroniser(ctx context.Context) ([]Reglage, error) {
 		var e Etat
 		if i := slices.IndexFunc(s.etats, func(e Etat) bool { return e.ID == r.ID }); i >= 0 && memeCible(s.etats[i].Reglage, r) {
 			e = s.etats[i]
+		} else if !s.relu {
+			e.Sites = retenus[cleCible(r)]
 		}
 		e.Reglage = r
 		e.Reglage.Cle = ""
 		neufs = append(neufs, e)
 	}
-	s.etats = neufs
+	s.etats, s.relu = neufs, true
 	s.n.Store(int32(len(neufs))) // #nosec G115 -- cinq au plus
 	return l, nil
 }
@@ -306,7 +315,53 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		})
 	}
 	tous.Wait()
+	if ctx.Err() == nil {
+		s.retenirSites(ctx)
+	}
 	return nil
+}
+
+func cleCible(r Reglage) string { return r.ID + " " + r.Adresse + " " + r.Org }
+
+func (s *Suivi) reluFait() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.relu
+}
+
+// sitesRetenus : tunnels connus avant l'arrêt de mirador. Sans eux, un
+// Pangolin muet au redémarrage faisait annoncer « résolu » un tunnel toujours
+// coupé (SPEC § 468).
+func (s *Suivi) sitesRetenus(ctx context.Context) (l map[string][]Site) {
+	var brut string
+	if s.DB.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleSites).Scan(&brut) == nil {
+		_ = json.Unmarshal([]byte(brut), &l) // écrit par nous
+	}
+	return l
+}
+
+// retenirSites : écrit seulement si l'état d'un tunnel a changé (les octets,
+// eux, changent à chaque lecture et ne sont pas gardés).
+func (s *Suivi) retenirSites(ctx context.Context) {
+	l := map[string][]Site{}
+	for _, e := range s.Tous() {
+		for _, x := range e.Sites {
+			x.Recu, x.Envoye = 0, 0
+			l[cleCible(e.Reglage)] = append(l[cleCible(e.Reglage)], x)
+		}
+	}
+	b, err := json.Marshal(l)
+	if err == nil && string(b) != s.ecrit {
+		_, err = s.DB.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
+			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleSites, string(b), time.Now().Unix())
+	}
+	if err != nil {
+		if s.Journal != nil {
+			s.Journal.Warn("pangolin : derniers tunnels", "erreur", err)
+		}
+		return
+	}
+	s.ecrit = string(b)
 }
 
 // Boucle : chaque minute, et tout de suite après un changement.

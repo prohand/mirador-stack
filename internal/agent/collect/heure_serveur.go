@@ -30,15 +30,17 @@ const (
 )
 
 // serveurDeTemps : le service qui répond, et le serveur qu'il suit (vide si
-// aucun n'est retenu). Service vide : ni chrony ni ntpd.
-func serveurDeTemps(chrony, ntp string) (service, serveur string) {
-	if s, err := serveurChrony(chrony); err == nil {
-		return "chrony", s
+// aucun n'est retenu). Service vide : ni chrony ni ntpd. ok : chrony dit qu'il
+// est à l'heure de ce serveur. Sans « rtcsync » dans chrony.conf, il laisse le
+// drapeau du noyau « pas à l'heure », et timedated le croit (SPEC § 468).
+func serveurDeTemps(chrony, ntp string) (service, serveur string, ok bool) {
+	if s, ok, err := serveurChrony(chrony); err == nil {
+		return "chrony", s, ok && s != ""
 	}
 	if s, err := serveurNTPD(ntp); err == nil {
-		return "ntpd", s
+		return "ntpd", s, false
 	}
-	return "", ""
+	return "", "", false
 }
 
 var errReponseHeure = errors.New("réponse inattendue du service de temps")
@@ -67,6 +69,7 @@ const (
 	chronySuivi          = 33 // REQ_TRACKING, réponse 5
 	chronyNomSource      = 65 // REQ_NTP_SOURCE_NAME, réponse 19 (chrony 4)
 	tailleAdresseChrony  = 20 // adresse (16), famille (2), réserve (2)
+	chronyPasALHeure     = 3  // « leap status » du suivi : pas synchronisé
 )
 
 func demandeChrony(c net.Conn, commande, reponse uint16, corps []byte) ([]byte, error) {
@@ -88,19 +91,21 @@ func demandeChrony(c net.Conn, commande, reponse uint16, corps []byte) ([]byte, 
 
 // serveurChrony : nom écrit dans sa configuration (chrony 4), sinon
 // l'adresse, sinon le genre de source (GPS, PPS…).
-func serveurChrony(adresse string) (string, error) {
+func serveurChrony(adresse string) (serveur string, ok bool, err error) {
 	c, err := net.Dial("udp", adresse)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer c.Close()
 	s, err := demandeChrony(c, chronySuivi, 5, nil)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	if len(s) < 4+tailleAdresseChrony {
-		return "", errReponseHeure
+	if len(s) < 4+tailleAdresseChrony+4 {
+		return "", false, errReponseHeure
 	}
+	// Après l'adresse : strate (2), puis « leap status » (2).
+	ok = binary.BigEndian.Uint16(s[4+tailleAdresseChrony+2:]) != chronyPasALHeure
 	brute := s[4 : 4+tailleAdresseChrony]
 	var ip netip.Addr
 	switch binary.BigEndian.Uint16(brute[16:]) {
@@ -109,15 +114,15 @@ func serveurChrony(adresse string) (string, error) {
 	case 2:
 		ip = netip.AddrFrom16([16]byte(brute[:16]))
 	default: // pas un serveur du réseau : récepteur local, ou rien
-		return sourceLocale(s[:4]), nil
+		return sourceLocale(s[:4]), ok, nil
 	}
 	if n, err := demandeChrony(c, chronyNomSource, 19, brute); err == nil {
 		n, _, _ = bytes.Cut(n, []byte{0})
 		if nom := nettoyerTexte(string(n), maxServeurHeure); nom != "" {
-			return nom, nil
+			return nom, ok, nil
 		}
 	}
-	return ip.String(), nil
+	return ip.String(), ok, nil
 }
 
 // sourceLocale : « GPS », « PPS »… ; vide pour zéro (rien) ou 127.127.1.1

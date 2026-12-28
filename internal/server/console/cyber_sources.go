@@ -292,7 +292,7 @@ type clesAilleurs struct {
 
 var motifsAilleurs = map[string]string{
 	"commande": "un programme donne les clés (AuthorizedKeysCommand)", "certificats": "certificats SSH acceptés (TrustedUserCAKeys)",
-	"match": "réglage à part pour certains comptes (Match)", "reseau": "dossiers personnels sur le réseau", "motif": "plus de cinq fichiers de clés",
+	"match": "réglage à part pour certains comptes (Match)", "reseau": "dossiers personnels sur le réseau", "motif": "plus de cinq fichiers de clés", "trop": "trop de comptes ou de clés pour tout lire",
 }
 
 func (c *Console) clesAilleurs(ctx context.Context, t time.Time) (out []clesAilleurs) {

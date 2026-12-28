@@ -51,6 +51,7 @@ var prefixesReserves = []string{
 // mirador_processus_*, mirador_pve_invite_*).
 var nomsReservesServeur = map[string]bool{
 	"mirador_base_octets":                      true,
+	"mirador_certificat_inconnu":               true, // certificats publics
 	"mirador_dhcp_connu":                       true, // SPEC § 409
 	"mirador_ecritures_echec_total":            true, // revue du 29/11 (S3)
 	"mirador_file_notifications":               true,

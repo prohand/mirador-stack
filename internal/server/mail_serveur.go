@@ -120,20 +120,7 @@ func (s *Serveur) ajoutsServeurMail(ctx context.Context, t time.Time, m *message
 		return // pas encore lu
 	}
 	nom := e.Nom
-	if e.Erreur != "" {
-		ajout("mirador_mail_joignable", 0, "serveur", nom)
-	} else {
-		ajout("mirador_mail_joignable", 1, "serveur", nom)
-		ajout("mirador_mail_file_differes", float64(e.NbDiffere), "serveur", nom)
-		for _, b := range e.Boites { // les plus pleines d'abord
-			if b.Pourcent < boiteSuivie {
-				break
-			}
-			if b.Active {
-				ajout("mirador_mail_boite_ratio", float64(b.Pourcent)/100, "boite", b.Adresse, "serveur", nom)
-			}
-		}
-	}
+	chiffresServeurMail(e, ajout)
 	// Ce qui est déjà lu compte même si le serveur ne répond plus.
 	envois, err := m.Envois(ctx, t.Add(-time.Hour), maxComptesMail)
 	pics, err2 := m.Pics(ctx, t)
@@ -173,4 +160,27 @@ func (i *interne) echecsDMARC(ctx context.Context, t time.Time) map[string]int {
 	}
 	i.dmarc = echecsDMARC{t, l}
 	return l
+}
+
+// chiffresServeurMail : ce que dit la dernière lecture.
+func chiffresServeurMail(e messagerie.Etat, ajout func(nom string, v float64, etq ...string)) {
+	nom := e.Nom
+	joignable := 1.0
+	if e.Erreur != "" {
+		joignable = 0
+	}
+	ajout("mirador_mail_joignable", joignable, "serveur", nom)
+	// Un serveur muet garde ses derniers chiffres : « boîte pleine » et « file
+	// d'attente » n'étaient pas résolues, seulement plus lues (SPEC § 468).
+	if !e.Le.IsZero() {
+		ajout("mirador_mail_file_differes", float64(e.NbDiffere), "serveur", nom)
+		for _, b := range e.Boites { // les plus pleines d'abord
+			if b.Pourcent < boiteSuivie {
+				break
+			}
+			if b.Active {
+				ajout("mirador_mail_boite_ratio", float64(b.Pourcent)/100, "boite", b.Adresse, "serveur", nom)
+			}
+		}
+	}
 }

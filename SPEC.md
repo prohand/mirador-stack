@@ -24965,3 +24965,36 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Coût** : style + 2,7 ko compressés, gardés par le navigateur ; aucune requête, aucun script de plus ; RAM et CPU du serveur inchangés.
   **Menaces** : aucune ; `coupeURL` échappe chaque caractère et n'ajoute que `<wbr>`.
 - **Tests** : `TestAffichage467`, `TestCoupeURL`, `TestPageMail`. **À mettre à jour** : le serveur seulement.
+
+## 468. Chasse aux bugs (demande du 27/12) **[À valider]**
+
+- **Demande** : « Passe aux bugs, je veux que ça soit parfait ».
+- **Méthode** : relecture du serveur, de l'agent, du collecteur et de l'interface ; 6 400 adresses de la démonstration ouvertes en français et en
+  anglais ; 435 pages et environ 2 500 clics dans un vrai navigateur ; détecteur de conflits de Go. 27 défauts trouvés, 26 corrigés.
+- **Alertes** : après une coupure de courant acquittée, l'extinction du NAS n'ouvre plus une seconde alerte ; mirador redémarré pendant une
+  coupure annonce quand même le retour ; une messagerie qui ne répond plus ne ferme plus l'alerte « file d'attente » ou « boîte pleine ».
+- **Tunnels Pangolin** : leur état survit au redémarrage de mirador (gardé en base).
+- **Consommation** : un serveur éteint garde ses chiffres du mois ; un appareil lu toutes les 15 min n'est plus dit muet ; tout muet = « — »,
+  pas « 0 W » ; total partiel = « sans les appareils muets ».
+- **IPAM** : une lecture ratée est dite, et ne crée plus de faux « serveur DHCP inconnu » ; deux sites avec le même réseau ne mélangent plus leurs
+  plages ; un collecteur renommé garde ses serveurs DHCP connus. Leazone sans VLAN n'est plus pris pour un inconnu.
+- **Agent, heure** : chrony sans `rtcsync` ne passe plus pour « pas à l'heure ». Chrony dit lui-même s'il l'est (« leap status » de sa réponse).
+- **Agent, clés SSH** : les comptes du système ne prennent plus la place des vrais au-delà de 100 dossiers ; si une borne coupe, la page le dit
+  (« trop de comptes ou de clés pour tout lire »). Taille juste pour les certificats RSA.
+- **Agent, bases en fichier** : un programme à beaucoup de processus n'arrête plus la recherche ; base partagée par deux conteneurs : plus de
+  double ; conteneur recréé : son nom reste ; identifiant sans nom : plus de lien vers une fiche introuvable.
+- **Agent, bases sous Docker** : une mesure PostgreSQL à 8 étiquettes était jetée sans rien dire (l'alerte « transaction trop longue » avec elle).
+  L'étiquette `server` laisse la place ; si une mesure est quand même perdue, le journal le dit une fois.
+- **Agent, secrets dans les logs** : un nom (`default/tls-cert-2024`), une date ou un `file:…` ne sont plus signalés. UUID, base64 et jetons
+  le sont toujours.
+- **Courbes** : masquer une courbe pendant un filtre ne masque plus les autres ; une courbe masquée le reste après un filtre ; « −7 j » pendant un
+  zoom : le double-clic revient à la période entière ; état juste pour les lecteurs d'écran.
+- **Divers** : Ctrl+K ne propose plus de page interdite ou vide ; « autres » du Trafic web ne mène plus à une liste vide ; fiche d'un mail : un
+  lien sur liste noire n'accuse plus l'adresse de l'expéditeur ; `mirador_certificat_inconnu` ne peut plus être envoyé par une machine.
+- **Pas corrigé** : Réglages › Fonctions, si la base tombe en panne au milieu d'un enregistrement, une partie seulement est gardée. Messagerie
+  muette et mirador redémarré en même temps : l'alerte peut encore se fermer.
+- **Coût** : aucune requête réseau de plus. Une ligne en base pour les tunnels, écrite quand un état change. **Menaces** : rien de plus n'est
+  ouvert ; le nom réservé ferme une porte ; les valeurs qui suivent « token= », « password= »… sont toujours masquées dans les logs, seule
+  l'alerte « secret dans les logs » change.
+- **Tests** : un par défaut (`revue_468_test.go`, `masque_468_test.go`, et dans les fichiers voisins). Courbes : vérifiées dans Chromium.
+  **Pas essayé** : vrai chrony, vrai Leazone, vrai onduleur, Safari et Firefox. **À mettre à jour** : le serveur, les agents, le collecteur.

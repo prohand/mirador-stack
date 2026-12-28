@@ -80,7 +80,9 @@ func TestNomsEcritsParLeServeurReserves(t *testing.T) {
 	// Constantes des autres paquets, écrites par interne.go.
 	ecrits = append(ecrits, "mirador_pve_invite_exclue", "mirador_domaine_expiration_timestamp_seconds",
 		"mirador_ssh_adresse_nouvelle", "mirador_ssh_reussi_apres_echecs", "mirador_cve_exploitees",
-		"mirador_cyber_changement", "mirador_cyber_sudo_refus", "mirador_machine_derniere_metrique_timestamp_seconds")
+		"mirador_cyber_changement", "mirador_cyber_sudo_refus", "mirador_machine_derniere_metrique_timestamp_seconds",
+		"mirador_certificat_inconnu", "mirador_dhcp_connu", "mirador_webhook_alerte", "mirador_cyber_port_internet",
+		"mirador_cyber_adresse_listee", "mirador_integration_etat")
 	// Écrits aussi par l'agent (tâches détectées) : le serveur ne les écrit
 	// que pour les tâches « ping », qui n'ont pas d'agent.
 	partages := map[string]bool{"mirador_tache_fin_timestamp_seconds": true, "mirador_tache_code": true,

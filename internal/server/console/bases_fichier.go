@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/server/alertes"
@@ -43,9 +44,17 @@ type baseFichier struct {
 	SansSauvegarde  bool
 }
 
-func (b baseFichier) Nom() string           { return path.Base(b.Chemin) }
-func (b baseFichier) Dossier() string       { return path.Dir(b.Chemin) }
-func (b baseFichier) LienConteneur() string { return lienConteneur(b.Machine, b.Conteneur) }
+func (b baseFichier) Nom() string     { return path.Base(b.Chemin) }
+func (b baseFichier) Dossier() string { return path.Dir(b.Chemin) }
+
+// LienConteneur : vide si l'agent n'a que l'identifiant (il ne lit pas Docker) :
+// ce conteneur n'a pas de fiche, le lien menait à « introuvable » (SPEC § 468).
+func (b baseFichier) LienConteneur() string {
+	if len(b.Conteneur) == 12 && strings.Trim(b.Conteneur, "0123456789abcdef") == "" {
+		return ""
+	}
+	return lienConteneur(b.Machine, b.Conteneur)
+}
 
 // JournalGonfle : le journal n'est plus vidé dans la base.
 func (b baseFichier) JournalGonfle() bool {

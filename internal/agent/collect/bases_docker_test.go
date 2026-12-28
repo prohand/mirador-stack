@@ -89,7 +89,7 @@ func TestBasesDockerDeBoutEnBout(t *testing.T) {
 			w.WriteHeader(http.StatusFound)
 			return
 		}
-		fmt.Fprint(w, "pg_up 1\npg_database_size_bytes{datname=\"boutique\",job=\"x\"} 42\ngo_goroutines 9\nup 1\nmirador_faux 1\n")
+		fmt.Fprint(w, "pg_up 1\npg_database_size_bytes{datname=\"boutique\",job=\"x\"} 42\ngo_goroutines 9\npg_stat_activity_max_tx_duration{application_name=\"app\",backend_type=\"client\",datname=\"boutique\",server=\"db:5432\",state=\"idle in transaction\",usename=\"u\",wait_event=\"ClientRead\",wait_event_type=\"Client\"} 7200\nup 1\nmirador_faux 1\n")
 	}))
 	defer exp.Close()
 	port := exp.URL[strings.LastIndexByte(exp.URL, ':')+1:]
@@ -130,7 +130,9 @@ func TestBasesDockerDeBoutEnBout(t *testing.T) {
 	}
 	s := texte()
 	for _, v := range []string{"node_docker_container_database_info[{name db} {project } {engine postgres} {image postgres:16} {network app} {exporter exp}] 1",
-		"pg_up[{job docker/db}] 1", "pg_database_size_bytes[{datname boutique} {exported_job x} {job docker/db}] 42", "\nup[{job docker/db}] 1"} {
+		"pg_up[{job docker/db}] 1", "pg_database_size_bytes[{datname boutique} {exported_job x} {job docker/db}] 42", "\nup[{job docker/db}] 1",
+		// Huit étiquettes : le serveur laisse sa place à « job » (SPEC § 468).
+		"pg_stat_activity_max_tx_duration[{application_name app} {backend_type client} {datname boutique} {state idle in transaction} {usename u} {wait_event ClientRead} {wait_event_type Client} {job docker/db}] 7200"} {
 		if !strings.Contains(s, v) {
 			t.Errorf("absent : %s\n%s", v, s)
 		}

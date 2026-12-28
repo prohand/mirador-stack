@@ -324,9 +324,13 @@ func expirerAcquittements(ctx context.Context, db *sql.DB, t time.Time) ([]int64
 	return ids, err
 }
 
-// acquittees : alertes en cours acquittées (numéros).
-func acquittees(ctx context.Context, db *sql.DB) (map[int64]bool, map[int64]string, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, acquittee_par FROM alertes WHERE etat != 'resolue' AND acquittee_le > 0`) // les expirées sont levées avant
+// acquittees : alertes en cours acquittées (numéros). Celles fermées depuis
+// peu aussi : un onduleur qui ne répond plus ferme son alerte, mais la coupure
+// continue et ses rappels repartaient (SPEC § 468).
+func acquittees(ctx context.Context, db *sql.DB, t time.Time) (map[int64]bool, map[int64]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, acquittee_par FROM alertes WHERE etat != 'resolue' AND acquittee_le > 0
+		UNION ALL SELECT id, acquittee_par FROM alertes WHERE etat = 'resolue' AND fin >= ? AND acquittee_le > 0
+			AND (acquittee_jusqua = 0 OR acquittee_jusqua > ?)`, ms(t.Add(-onduleurPerduMax)), ms(t)) // les expirées en cours sont levées avant
 	if err != nil {
 		return nil, nil, err
 	}

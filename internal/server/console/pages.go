@@ -2398,7 +2398,19 @@ func (c *Console) donneesAller(q *req) {
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
 		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Bases de données", "Page", cheminBases}, {"Consommation électrique", "Page", cheminEnergie}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
-		{"Cybersécurité", "Page", "/cybersecurity"}, {"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, {"Alertes sur les logs", "Page", "/logs/alerts"}, {"Adresse IP", "Page", "/address"}, {"Coupures", "Page", "/outages"}, {"Messagerie", "Page", cheminMail}, {"Tunnels", "Page", cheminTunnels}, {"Santé de mirador", "Page", "/mirador-health"},
+		{"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
+	}
+	// Réservées aux administrateurs, ou sans rien à montrer : pas proposées
+	// (SPEC § 468), comme dans le menu.
+	if q.admin() {
+		out = append(out, destination{"Cybersécurité", "Page", "/cybersecurity"}, destination{"Chronologie", "Page", "/cybersecurity?vue=chronologie"},
+			destination{"Alertes sur les logs", "Page", "/logs/alerts"}, destination{"Adresse IP", "Page", "/address"})
+		if c.opt.Messagerie != nil && c.opt.Messagerie.Regle() {
+			out = append(out, destination{"Messagerie", "Page", cheminMail})
+		}
+		if c.opt.Pangolin != nil && c.opt.Pangolin.Regle() {
+			out = append(out, destination{"Tunnels", "Page", cheminTunnels})
+		}
 	}
 	ctx := q.r.Context()
 	// Sondes, services, conteneurs (SPEC § 58) : leurs fiches.

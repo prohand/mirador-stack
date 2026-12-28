@@ -30,7 +30,8 @@ func poserReferences(t *testing.T, b *banc) {
 			('services_metier', '[{"nom":"Site","composants":[{"sorte":"machine","nom":"pve1","cle":true},{"sorte":"conteneur","nom":"pve1/web"},{"sorte":"sonde","nom":"pve1"}]}]', 1),
 			('etiquettes_elements', '{"m:pve1":{"a":"b"},"c:pve1/web":{"a":"b"},"s:pve1":{"a":"b"},"m:pve10":{"a":"b"}}', 1),
 			('objectifs_disponibilite', '{"m:pve1":99.9}', 1),
-			('sauvegardes_couverture', '{"actif":true,"exclus":{"pve1":"labo"},"ignorees":{"pve1|pve|test":{"nom":"x"}},"manuelles":{"pve10":{"jours":30}}}', 1)`,
+			('sauvegardes_couverture', '{"actif":true,"exclus":{"pve1":"labo"},"ignorees":{"pve1|pve|test":{"nom":"x"}},"manuelles":{"pve10":{"jours":30}}}', 1),
+			('ipam.dhcp_connus', '[{"collecteur":"pve1","serveur":"192.168.1.1","qui":"a","le":1},{"collecteur":"pve10","serveur":"192.168.1.1","qui":"a","le":1},{"collecteur":"hv1","serveur":"10.0.0.1","qui":"a","le":1}]', 1)`,
 	} {
 		if _, err := b.db.Exec(q); err != nil {
 			t.Fatal(q, err)
@@ -65,7 +66,7 @@ func TestReferencesParNom(t *testing.T) {
 			}
 			l = append(l, v)
 		}
-		for _, c := range []string{"alertes.sauf", "taches.invites_exclus", "services_metier", "etiquettes_elements", "objectifs_disponibilite", "sauvegardes_couverture"} {
+		for _, c := range []string{"alertes.sauf", "taches.invites_exclus", "services_metier", "etiquettes_elements", "objectifs_disponibilite", "sauvegardes_couverture", "ipam.dhcp_connus"} {
 			l = append(l, reglage(c))
 		}
 		return strings.Join(l, "\n")
@@ -97,7 +98,8 @@ func TestReferencesParNom(t *testing.T) {
 		`[{"composants":[{"cle":true,"nom":"hv1","sorte":"machine"},{"nom":"hv1/web","sorte":"conteneur"},{"nom":"pve1","sorte":"sonde"}],"nom":"Site"}]`,
 		`{"c:hv1/web":{"a":"b"},"m:hv1":{"a":"b"},"m:pve10":{"a":"b"},"s:pve1":{"a":"b"}}`,
 		`{"m:hv1":99.9}`,
-		`{"actif":true,"exclus":{"hv1":"labo"},"ignorees":{"hv1|pve|test":{"nom":"x"}},"manuelles":{"pve10":{"jours":30}}}`)
+		`{"actif":true,"exclus":{"hv1":"labo"},"ignorees":{"hv1|pve|test":{"nom":"x"}},"manuelles":{"pve10":{"jours":30}}}`,
+		`[{"collecteur":"hv1","serveur":"192.168.1.1","qui":"a","le":1},{"collecteur":"pve10","serveur":"192.168.1.1","qui":"a","le":1}]`)
 
 	// Une machine « ping » ne touche pas aux tâches « ping|<numéro> ».
 	if err := Renommer(ctx, b.db, "ping", "pong", "admin", t0); err != nil {
@@ -115,5 +117,6 @@ func TestReferencesParNom(t *testing.T) {
 		`[{"composants":[{"cle":true,"nom":"hv1","sorte":"machine"},{"nom":"hv1/web","sorte":"conteneur"},{"nom":"pve1","sorte":"sonde"}],"nom":"Site"}]`,
 		`{"m:pve10":{"a":"b"},"s:pve1":{"a":"b"}}`,
 		`{}`,
-		`{"actif":true,"exclus":{},"ignorees":{},"manuelles":{"pve10":{"jours":30}}}`)
+		`{"actif":true,"exclus":{},"ignorees":{},"manuelles":{"pve10":{"jours":30}}}`,
+		`[{"collecteur":"pve10","serveur":"192.168.1.1","qui":"a","le":1}]`)
 }

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -180,15 +181,26 @@ func (l listePlages) ajouter(b *metrics.Batch) {
 // écartés : lien local, boucle locale, adresse seule (/32, /128). VLAN
 // hors 1 à 4094 ignoré ; nom nettoyé et coupé à 64 (vide s'il n'en a pas) ;
 // un réseau n'est envoyé qu'une fois.
-func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
+//
+// Adresses du serveur DHCP lui-même (mirador_dhcp_serveur_leazone) : celles de
+// toutes ses interfaces, VLAN ou pas, et siennes (celle que le collecteur
+// interroge). Sans VLAN, Leazone passait pour un « serveur DHCP inconnu »
+// (SPEC § 468).
+func AjouterVLANs(b *metrics.Batch, vlans []VLAN, siennes ...netip.Addr) {
 	L := metrics.L
 	vus := map[netip.Prefix]bool{}
 	serveurs := map[netip.Addr]bool{}
+	serveur := func(ip netip.Addr) {
+		if ip = ip.Unmap(); ip.Is4() && !ip.IsLoopback() && !ip.IsUnspecified() && !serveurs[ip] && len(serveurs) < maxAdressesServeur {
+			serveurs[ip] = true
+			b.Add(serieAdresseServeur, 1, L("serveur", ip.String()))
+		}
+	}
+	for _, ip := range siennes {
+		serveur(ip)
+	}
 	for _, v := range vlans {
 		numero := vlan(json.Number(strconv.Itoa(v.Numero)))
-		if numero == "" {
-			continue
-		}
 		nom := metrics.Propre(v.Nom, 64)
 		for _, it := range v.Interfaces {
 			for i, a := range it.Adresses {
@@ -200,9 +212,9 @@ func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
 					continue
 				}
 				p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits())
-				if ip := p.Addr(); ip.Is4() && !ip.IsLoopback() && !ip.IsUnspecified() && !serveurs[ip] && len(serveurs) < maxAdressesServeur {
-					serveurs[ip] = true
-					b.Add(serieAdresseServeur, 1, L("serveur", ip.String()))
+				serveur(p.Addr())
+				if numero == "" {
+					continue // pas de VLAN : rien à nommer
 				}
 				p = p.Masked()
 				ip := p.Addr()
@@ -217,6 +229,16 @@ func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
 			}
 		}
 	}
+}
+
+// adresseIP : adresse du Leazone réglée sur le collecteur, si c'est une IP.
+func (c *Client) adresseIP() netip.Addr {
+	u, err := url.Parse(c.cfg.Adresse)
+	if err != nil {
+		return netip.Addr{}
+	}
+	ip, _ := netip.ParseAddr(u.Hostname())
+	return ip
 }
 
 // Releve : une lecture complète ajoutée au lot (rien n'est ajouté si une
@@ -236,7 +258,7 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 		return err
 	}
 	Ajouter(b, etendues, baux)
-	AjouterVLANs(b, vlans)
+	AjouterVLANs(b, vlans, c.adresseIP())
 	return nil
 }
 

@@ -43,7 +43,7 @@ func TestPageMail(t *testing.T) {
 			ligne(-100, "BBBB22: message-id=<m2@example.org>"),
 			ligne(-100, "BBBB22: client=box[203.0.113.4], sasl_method=PLAIN, sasl_username=alice@example.org"),
 		}, ",") + "]",
-		"logs/rspamd-history": fmt.Sprintf(`[{"unix_time":%d,"score":18.5,"required_score":15,"action":"reject","ip":"203.0.113.25","user":"unknown","sender_smtp":"pub@example.com","rcpt_smtp":["alice@example.org"],"subject":"<script>gagné</script>","message-id":"m1@example.com","size":100,"sender_mime":"Banque@banque.example","symbols":{"BAYES_SPAM":{"score":5.1,"options":["100.00%%"]},"MAILCOW_INTERNAL_ALIAS":{"score":9999},"REGLE_RARE":{"score":0.2,"description":"Rare <i>rule</i>"},"R_SPF_FAIL":{"score":0,"options":["-all"]},"R_DKIM_NA":{"score":0},"RBL_SPAMHAUS_CSS":{"score":2}}}]`, T-200),
+		"logs/rspamd-history": fmt.Sprintf(`[{"unix_time":%d,"score":18.5,"required_score":15,"action":"reject","ip":"203.0.113.25","user":"unknown","sender_smtp":"pub@example.com","rcpt_smtp":["alice@example.org"],"subject":"<script>gagné</script>","message-id":"m1@example.com","size":100,"sender_mime":"Banque@banque.example","symbols":{"BAYES_SPAM":{"score":5.1,"options":["100.00%%"]},"MAILCOW_INTERNAL_ALIAS":{"score":9999},"REGLE_RARE":{"score":0.2,"description":"Rare <i>rule</i>"},"R_SPF_FAIL":{"score":0,"options":["-all"]},"R_DKIM_NA":{"score":0},"RBL_SPAMHAUS_CSS":{"score":2},"DBL_SPAM":{"score":3}}}]`, T-200),
 		"mailq/all":           fmt.Sprintf(`[{"queue_name":"deferred","queue_id":"BBBB22","arrival_time":%d,"message_size":1848,"sender":"alice@example.org","recipients":["x@example.net (délai dépassé)"]}]`, T-100),
 		"quarantine/all":      fmt.Sprintf(`[{"qid":"Q1","subject":"Colis","virus_flag":1,"score":15.4,"rcpt":"alice@example.org","sender":"s@example.com","action":"reject","created":%d}]`, T-300),
 		"status/containers":   `{"dovecot-mailcow":{"container":"dovecot-mailcow","state":"running","image":"dovecot:2"},"unbound-mailcow":{"container":"unbound-mailcow","state":"exited"}}`,
@@ -138,7 +138,9 @@ func TestPageMail(t *testing.T) {
 			pageContient(t, x, []string{`for="mail-p-antispam"`, `id="mail-p-securite"`, "est passé</h3>", "Reçu de", "Antispam : score 18,5, refus à partir de 15,0", // onglets (SPEC § 412)
 				"MAILCOW_INTERNAL_ALIAS", "&#43;9999,00", "Alias réservé à vos boîtes", "Rare &lt;i&gt;rule&lt;/i&gt;", "100.00%", "Règles sans effet sur le score : 2",
 				`<b>SPF</b> <span class="pastille erreur">échoué</span>`, `<b>DKIM</b> <span class="pastille ">pas signé</span>`, `<b>DMARC</b> <span class="pastille ">pas dit</span>`,
-				"Banque@banque.example", `<a class="mail-qui" href="/mail?periode=7j&amp;q=pub%40example.com"`, "Sur des listes noires"}, []string{"Aucune attaque vue", "Bloquer cette adresse", "<i>rule"})
+				"Banque@banque.example", `<a class="mail-qui" href="/mail?periode=7j&amp;q=pub%40example.com"`, "Sur des listes noires",
+				// Un lien listé n'accuse pas l'adresse (SPEC § 468).
+				"Liens et domaines du message</h3>\n<p class=\"message attention\">Sur des listes noires : <code>DBL_SPAM</code></p>", "Sur des listes noires : <code>RBL_SPAMHAUS_CSS</code></p>"}, []string{"Aucune attaque vue", "Bloquer cette adresse", "<i>rule"})
 		} else {
 			trouve++
 			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, le serveur réessaie seul", "BBBB22: client=box[203.0.113.4]"}, []string{"<b>délai"})
