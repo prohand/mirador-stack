@@ -199,6 +199,18 @@ func TestDemoInterface(t *testing.T) {
 				mk(x.nom, func(int) float64 { return v }, "modele", "sauvegarde", "type", "fichier", "nom", "base-clients", "cible", "/srv/sauvegardes/clients-*.sql.gz")
 			}
 		}
+		// Groupes gardés par deux PBS, maison et Lyon (copie hors du site, SPEC § 497).
+		for _, x := range []struct {
+			m, ds, groupe string
+			il            time.Duration
+		}{{"nas-backup", "store1", "vm/101", 5 * time.Hour}, {"nas-backup", "store1", "ct/102", 5 * time.Hour}, {"nas-backup", "store1", "ct/103", 5 * time.Hour}, {"nas-backup", "store1", "vm/104", 29 * time.Hour},
+			{"vps-web", "copie-lyon", "vm/101", 20 * time.Hour}, {"vps-web", "copie-lyon", "ct/102", 20 * time.Hour}, {"vps-web", "copie-lyon", "vm/104", 12 * 24 * time.Hour}} {
+			if x.m == m {
+				le := float64(now.Add(-x.il).Unix())
+				mk("mirador_pbs_groupe_derniere_timestamp_seconds", func(int) float64 { return le }, "datastore", x.ds, "groupe", x.groupe)
+				mk("mirador_pbs_groupe_instantanes", func(int) float64 { return 7 }, "datastore", x.ds, "groupe", x.groupe)
+			}
+		}
 		if m == "nas-backup" { // Proxmox Backup Server : nettoyage, vérification (SPEC § 95)
 			// Datastore qui se remplit lentement (page Sauvegardes › Stockage, SPEC § 236).
 			mk("mirador_pbs_datastore_octets", func(int) float64 { return 4 << 40 }, "datastore", "store1", "type", "total")
@@ -697,6 +709,17 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, fin, resume, valeur_max)
 		VALUES ('ChargeElevee', '{"alertname":"ChargeElevee","instance":"pve1","severity":"warning"}', 'warning', 'resolue', ?, ?, ?, 'Charge élevée sur pve1', 4)`,
 		now.Add(-4*time.Hour).UnixMilli(), now.Add(-4*time.Hour).UnixMilli(), now.Add(-3*time.Hour).UnixMilli())
+	// Carnet d'interventions (SPEC § 498).
+	for _, x := range []struct {
+		il    time.Duration
+		texte string
+	}{{3 * time.Hour, "Barrette de mémoire ajoutée (32 Go)"}, {50 * time.Hour, "Ventilateur du boîtier remplacé, poussière retirée"}, {40 * 24 * time.Hour, "Passage au noyau suivant, redémarrage à la main"}} {
+		if err := flotte.NoterIntervention(ctx, s.db, "pve1", x.texte, now.Add(-x.il), "web:admin", now); err != nil {
+			t.Error(err)
+		}
+	}
+	// Copie hors du site (SPEC § 497) : un second PBS à Lyon.
+	_, _ = s.db.Exec(`UPDATE machines SET site = 'lyon' WHERE nom = 'vps-web'`)
 	_, _ = s.db.Exec(`INSERT INTO audit(le, qui, action, objet) SELECT ?, 'web:admin', 'config_agent', 'machine:' || id FROM machines WHERE nom = 'pve1'`,
 		now.Add(-2*time.Hour).Unix())
 	// Mises à jour système (SPEC § 233) : dates « en attente depuis ».

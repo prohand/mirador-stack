@@ -115,15 +115,17 @@ func TestPageSauvegardes(t *testing.T) {
 	if n := strings.Count(page, `<span class="texte-erreur">environ `); n != 1 {
 		t.Errorf("prévisions de remplissage : %d, attendu 1 (local2)", n)
 	}
+	// Onglet Stockage seulement : « Hors du site » nomme aussi ces endroits.
+	_, stock, _ := strings.Cut(page, `data-panneau-onglet="stockage"`)
 	// Ligne « principal » : vérification en échec, nettoyage OK.
-	if i := strings.Index(page, "<strong>pbs1 / principal"); i < 0 || !strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille erreur">en échec</span>`) ||
-		!strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille ok">OK</span>`) {
+	if i := strings.Index(stock, "<strong>pbs1 / principal"); i < 0 || !strings.Contains(stock[i:min(len(stock), i+1500)], `<span class="pastille erreur">en échec</span>`) ||
+		!strings.Contains(stock[i:min(len(stock), i+1500)], `<span class="pastille ok">OK</span>`) {
 		t.Error("stockage : vérification et nettoyage absents de la ligne du datastore")
 	}
 	// Ligne « s3-offsite » (SPEC § 238) : nettoyage retrouvé malgré le tiret
 	// échappé, vérification jamais vue signalée.
-	if i := strings.Index(page, "<strong>pbs1 / s3-offsite"); i < 0 || !strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille ok">OK</span>`) ||
-		!strings.Contains(page[i:min(len(page), i+1500)], `>aucune vue</span>`) {
+	if i := strings.Index(stock, "<strong>pbs1 / s3-offsite"); i < 0 || !strings.Contains(stock[i:min(len(stock), i+1500)], `<span class="pastille ok">OK</span>`) ||
+		!strings.Contains(stock[i:min(len(stock), i+1500)], `>aucune vue</span>`) {
 		t.Error("stockage S3 : nettoyage non retrouvé ou vérification absente non signalée")
 	}
 	for _, absent := range []string{"garbage_collection", "verificationjob"} {

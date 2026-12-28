@@ -16,7 +16,7 @@ import (
 
 // ongletsSauv : le chiffre de chaque onglet (Réglages n'en a pas).
 type ongletsSauv struct {
-	Sauvegardes, Couverture, Copies, Stockage, Essais pastilleOnglet
+	Sauvegardes, Couverture, Copies, Stockage, Essais, HorsSite pastilleOnglet
 }
 
 // tuilesSauvL : textes des tuiles et chiffres des onglets, dans la langue l.
@@ -33,6 +33,7 @@ func tuilesSauvL(d *vueSauvegardes, l i18n.Langue) {
 	o.Couverture.ajouter(nmach, false, tf(nmach, "%d machine(s) sans sauvegarde connue"))
 	o.Couverture.ajouter(d.NbManuellesARefaire, false, tf(d.NbManuellesARefaire, "%d sauvegarde(s) manuelle(s) à refaire"))
 	o.Essais.ajouter(d.NbEssaisAFaire, false, tf(d.NbEssaisAFaire, "%d essai(s) de restauration à faire"))
+	o.HorsSite.ajouter(d.HorsSite.AVoir(), false, tf(d.HorsSite.AVoir(), "%d sans copie récente hors du site"))
 	var parts []string
 	if nvm > 0 {
 		parts = append(parts, tf(nvm, "%d VM"))

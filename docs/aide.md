@@ -535,6 +535,17 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
   (relais tecnativa : `IMAGES=1`, `VOLUMES=1`, `SYSTEM=1`).
 - **Podman** : même page, commandes `podman`. Pas de cache de construction.
 
+<a id="hors-site"></a>
+## Copie hors du site
+
+- **Où** : Sauvegardes › **Hors du site**. Chaque VM ou machine a-t-elle une copie ailleurs, et de quand date-t-elle ?
+- **Tout seul** : un endroit est « ailleurs » si le serveur PBS qui le garde est sur un autre site que la machine (site réglé sur la page de chaque machine).
+- **À dire vous-même** : stockage S3, partage réseau, restic ou borg vers un autre lieu. Choisir « ailleurs » dans le tableau du bas.
+- **En orange** : aucune copie ailleurs, ou une copie de plus de 8 jours.
+- **Rien n'est compté** tant qu'aucun endroit n'est ailleurs : la page le dit, sans pastille.
+- **Rapport des sauvegardes** : une ligne avec ce qui n'a pas de copie récente dehors. Pas d'alerte.
+- **Limite** : mirador sait qu'une copie existe, pas qu'elle se restaure. Voir l'onglet Essais.
+
 <a id="disques"></a>
 ## Disques
 
@@ -558,6 +569,16 @@ Menu › **Consommation**, dès qu'un appareil donne ses watts (sinon `/energy`)
 - **Commandes** : à copier, pour Proxmox seulement. Une VM demande un arrêt complet puis un démarrage. mirador ne change rien.
 - **Avant de réduire** : penser aux travaux rares (clôture de l'année, grosse mise à jour).
 - **Calcul** : gardé une heure.
+
+<a id="comparer"></a>
+## Comparer deux machines
+
+- **Où** : Machines › Inventaire › **Comparer**, ou le bouton « Comparer » de la page d'une machine.
+- **À quoi ça sert** : deux machines devraient être pareilles, et l'une va moins bien.
+- **Comparé** : système, noyau, matériel, agent, mises à jour, services lancés au démarrage, conteneurs et leur image. Pour les administrateurs : ports ouverts à tout le réseau et réglages de l'agent.
+- **Usage** (7 jours) : montré à côté, jamais compté comme une différence.
+- **Pas comparé** : la liste de tous les paquets installés (l'agent ne l'envoie pas), et les réglages qui peuvent contenir un secret : sondes des modèles, collecteur, masquage des logs.
+- **Il faut un agent** sur les deux machines.
 
 <a id="echeances"></a>
 ## Échéances
@@ -752,6 +773,17 @@ aucun exporteur (même règle que les sondes).
 - **Disponibilité** : calculée depuis l'historique des alertes
   « Application en panne » (une période « perturbée » compte comme
   disponible, mais colore le jour en orange).
+
+<a id="carnet"></a>
+## Carnet d'interventions
+
+- **Où** : page d'une machine › Activité › **Carnet d'interventions**.
+- **À noter** : ce que mirador ne voit pas seul : disque changé, câble déplacé, réglage du pare-feu.
+- **Où ça se voit** : en pointillés sur les courbes de la machine, et dans « Changements avant l'alerte » (24 h avant).
+- **Date** : maintenant par défaut, ou une date passée (« noté plus tard » est alors écrit).
+- **Qui** : les administrateurs écrivent et retirent. Tous les comptes qui voient la machine lisent : pas de mot de passe dedans.
+- **Limites** : 500 caractères par ligne, 2 000 lignes par machine.
+- **Gardé** : jusqu'à la suppression de la machine. Dans la sauvegarde du serveur, pas dans l'export de configuration.
 
 <a id="changements"></a>
 ## Changements

@@ -120,6 +120,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET "+cheminEcheances, c.lecture(c.pageEcheances))     // SPEC § 494
 	m.HandleFunc("GET "+cheminRapportParc, c.lecture(c.pageRapportParc)) // SPEC § 495
 	m.HandleFunc("GET "+cheminConnexion, c.lecture(c.pageInternet))      // SPEC § 493
+	m.HandleFunc("GET "+cheminComparer, c.limite(c.pageComparer))        // SPEC § 499
 	m.HandleFunc("GET /inventory", c.lecture(c.pageInventaire))          // matériel et système du parc (SPEC § 248.3)
 	m.HandleFunc("POST /updates", c.admin(c.postMisesAJour))
 	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
@@ -943,6 +944,7 @@ type donneesMachine struct {
 	Cluster       *vueCluster           // bloc « Cluster Proxmox » (SPEC § 408)
 	Materiel      *vueMateriel          // bloc « Matériel » d'une carte de gestion (SPEC § 199)
 	Changements   *vueChangements       // bloc « Changements » (SPEC § 47)
+	Carnet        *vueCarnet            // carnet d'interventions (SPEC § 498)
 	Sondes        *vueSondesMachine     // bloc « Sondes » (SPEC § 60)
 	Dernieres     *blocDernieresAlertes // « Dernières alertes » (SPEC § 72)
 	Element       *blocElementMachine   // liens et étiquettes (SPEC § 56, § 59)
@@ -1143,6 +1145,7 @@ func (c *Console) pageMachine(q *req) {
 			d.Direct = "ok"
 		}
 	}
+	d.Carnet = c.carnetMachine(ctx, m.Nom, q.t)
 	if d.Agent = m.Type == "agent" && m.Statut == "approuvee"; d.Agent {
 		// Sans agent ni mesures node_* : pas de bloc (blocEnCeMomentL rend nil).
 		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
@@ -1572,6 +1575,10 @@ func (c *Console) postMachine(q *req) {
 		err = flotte.DefinirNotes(ctx, c.db, nom, f("notes"), q.qui(), q.t)
 		ok = "notes enregistrées"
 		vers += "#notes"
+	case "carnet", "carnet_retirer":
+		// Carnet d'interventions (SPEC § 498) : comme les notes, sans code 2FA.
+		vers += "#carnet"
+		ok, err = c.postCarnet(q, nom, action)
 	case "echeances":
 		// Garantie et fin de support (SPEC § 280) : comme les notes, pas de
 		// code 2FA (rien ne change sur la machine ni dans les alertes).
@@ -2446,7 +2453,7 @@ func (c *Console) donneesAller(q *req) {
 	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
 	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
 	// (« IPAM » existe en page et en réglage).
-	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Disques", "Page", cheminDisques}, destination{"Taille des VM", "Page", cheminTailleVM}, destination{"Connexion Internet", "Page", cheminConnexion}, destination{"Place à récupérer", "Page", cheminPlaceDocker}, destination{"Échéances", "Page", cheminEcheances}, destination{"Rapport du mois", "Page", cheminRapportParc}, destination{"Mise à l'heure (NTP)", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
+	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Disques", "Page", cheminDisques}, destination{"Taille des VM", "Page", cheminTailleVM}, destination{"Connexion Internet", "Page", cheminConnexion}, destination{"Place à récupérer", "Page", cheminPlaceDocker}, destination{"Comparer deux machines", "Page", cheminComparer}, destination{"Échéances", "Page", cheminEcheances}, destination{"Rapport du mois", "Page", cheminRapportParc}, destination{"Mise à l'heure (NTP)", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
 		destination{"Écran mural", "Page", "/wall"},

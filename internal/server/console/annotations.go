@@ -161,7 +161,7 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 	// conteneurs ; redémarrages et agent sont lus ci-dessus) et maintenances :
 	// lus dans le journal d'événements (SPEC § 53).
 	for _, e := range c.journalEvenements(ctx, filtreEvenements{Debut: debut, Fin: fin, Machine: instance, SansAuto: true, Max: 4 * maxEvenements,
-		Types: map[string]bool{evReglage: true, evChangement: true, evMaintenance: true}}) {
+		Types: map[string]bool{evReglage: true, evChangement: true, evMaintenance: true, evCarnet: true}}) {
 		if e.Type == evChangement && (strings.HasPrefix(e.Texte, "Redémarrage") || strings.HasPrefix(e.Texte, "Agent")) {
 			continue
 		}

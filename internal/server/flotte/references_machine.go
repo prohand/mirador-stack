@@ -127,10 +127,10 @@ func reglagesDuNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) erro
 	}
 	// Couverture des sauvegardes : machines à ne pas surveiller, sauvegardées
 	// à la main, sauvegardes détectées ignorées (« machine|source|nom ») et
-	// essais de restauration (« machine|quoi »).
+	// essais de restauration (« machine|quoi »), endroits (« machine|… »).
 	return reecrireReglage(ctx, tx, "sauvegardes_couverture", func(r *map[string]json.RawMessage) bool {
 		change := false
-		for champ, sep := range map[string]string{"exclus": "", "manuelles": "", "ignorees": "|", "essais": "|"} {
+		for champ, sep := range map[string]string{"exclus": "", "manuelles": "", "ignorees": "|", "essais": "|", "lieux": "|"} {
 			var m map[string]json.RawMessage
 			if json.Unmarshal((*r)[champ], &m) != nil || !deplacerCles(m, ancien, sep, nouveau) {
 				continue

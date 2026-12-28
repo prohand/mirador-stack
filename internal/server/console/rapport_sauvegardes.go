@@ -94,6 +94,7 @@ func (c *Console) texteRapportSauv(ctx context.Context, t time.Time) string {
 		ligneRapport(l, "⚠️ Durée ou taille inhabituelle :", nomsSauv(d.Lignes, sauvAttention)),
 		ligneRapport(l, "🖥️ VM ou machines sans copie récente :", nomsCopies(d.Copies)),
 		ligneRapport(l, "🚫 Sans aucune sauvegarde :", nomsSans(d)),
+		ligneRapport(l, "🏠 Sans copie récente hors du site :", nomsSansHorsSite(d.HorsSite)),
 		ligneRapport(l, "✋ Sauvegarde manuelle à refaire :", nomsManuelles(d.Manuelles)),
 		ligneRapport(l, "🧪 Essai de restauration à faire :", nomsEssais(d.Essais)),
 		ligneRapport(l, "📦 Stockage à regarder :", nomsStockage(l, d.Stockages)),

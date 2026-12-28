@@ -19,6 +19,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <a href="#chronologie" data-onglet="chronologie">{{t "Chronologie"}}</a>
 <a href="#couverture" data-onglet="couverture">{{t "Couverture"}}{{template "pastille-onglet" $o.Couverture}}</a>
 {{if $d.NbCopiesVM}}<a href="#copies" data-onglet="copies">{{t "Copies par VM"}}{{template "pastille-onglet" $o.Copies}}</a>{{end}}
+{{if $d.HorsSite.Total}}<a href="#hors-site" data-onglet="hors-site">{{t "Hors du site"}}{{template "pastille-onglet" $o.HorsSite}}</a>{{end}}
 {{if $d.Stockages}}<a href="#stockage" data-onglet="stockage">{{t "Stockage"}}{{template "pastille-onglet" $o.Stockage}}</a>{{end}}
 <a href="#essais" data-onglet="essais">{{t "Essais"}}{{template "pastille-onglet" $o.Essais}}</a>
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}</a></nav>
@@ -67,6 +68,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 </tbody></table></div>{{if $d.CopiesTronque}}<p class="sous">{{tf "Les %d premières lignes : la recherche réduit la liste." (len $d.Copies)}}</p>{{end}}
 {{else}}<p class="vide">{{t "Aucune VM ne correspond."}}</p>{{end}}</section>{{end}}
 </div>{{end}}
+{{if $d.HorsSite.Total}}<div class="panneau-onglet pile" data-panneau-onglet="hors-site">{{template "hors-site" .}}</div>{{end}}
 {{if $d.Stockages}}<div class="panneau-onglet" data-panneau-onglet="stockage">
 {{if $d.Stockages}}<section class="carte"><h2>{{t "Stockage des sauvegardes"}}</h2>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th title="{{t "Dernière vérification des sauvegardes du datastore"}}">{{t "Vérification"}}</th><th title="{{t "Dernier nettoyage du datastore (garbage collection)"}}">{{t "Nettoyage"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
@@ -216,3 +218,20 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 <label>{{t "Machine liée"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{range $d.Machines}}<option>{{.}}</option>{{end}}</select></label>
 <label>{{t "Rappel tous les (jours)"}} <input type="number" name="jours" min="1" max="3650" value="180" required></label><button class="secondaire" data-code>{{t "Prévoir"}}</button></form></details>{{end}}
 </section>{{end}}
+{{/* Copie hors du site (SPEC § 497) : l'état de chaque VM ou machine, puis où est chaque endroit. */}}
+{{define "hors-site"}}{{$v := .D.HorsSite}}<section class="carte"><div class="entete-carte"><h2>{{t "Copie hors du site"}}</h2>{{if $v.Active}}<span class="pastille {{if $v.AVoir}}attention{{else}}ok{{end}}">{{$v.OK}} / {{$v.Total}}</span>{{end}}</div>
+<p class="sous">{{t "Un incendie, un vol ou un rançongiciel peut emporter la machine et sa sauvegarde si elles sont au même endroit."}} {{template "plus" "aide.md#hors-site"}}</p>
+{{if not $v.Active}}<p class="message">{{t "Aucun endroit ailleurs connu. Dire plus bas lesquels le sont : mirador montrera alors ce qui n'a pas de copie dehors."}}</p>
+{{else}}<div class="defile"><table data-cartes class="tableau-simple"><thead><tr><th>{{t "VM ou machine"}}</th><th>{{t "Copie ailleurs"}}</th><th>{{t "Où"}}</th><th class="nombre">{{t "Copies sur place"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
+{{range $v.Lignes}}<tr><td>{{with .Groupe}}<strong>{{.}}</strong> {{end}}{{if .Groupe}}{{.Nom}}{{else}}<a href="{{lienMachine .Nom}}"><strong>{{.Nom}}</strong></a>{{end}}</td>
+<td class="sans-coupure">{{if .Le.IsZero}}<span class="doux">{{t "jamais"}}</span>{{else}}{{quandS .Le.Unix}}{{end}}</td>
+<td>{{range $i, $o := .Ou}}{{if $i}}<br>{{end}}<small>{{$o}}</small>{{else}}<span class="doux">—</span>{{end}}</td><td class="nombre">{{.SurPlace}}</td>
+<td><span class="pastille {{.Classe}}">{{t .Etat}}</span></td></tr>{{end}}
+</tbody></table></div>{{if $v.Plus}}<p class="sous">{{tf "%d de plus, pas montrés." $v.Plus}}</p>{{end}}{{end}}</section>
+<section class="carte"><h2>{{t "Où sont les endroits"}}</h2>
+<p class="sous">{{t "« D'après les sites » : ailleurs si le serveur qui garde la copie est sur un autre site que la machine. Un stockage S3 ou un partage réseau : à dire vous-même."}}</p>
+<div class="defile"><table data-cartes class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Endroit"}}</th><th class="nombre">{{t "VM et machines"}}</th><th data-etat>{{t "Compté comme"}}</th>{{if .Admin}}<th>{{t "Choix"}}</th>{{end}}</tr></thead><tbody>
+{{range $v.Lieux}}<tr><td><strong>{{.Nom}}</strong>{{if .S3}} <span class="pastille">S3</span>{{end}}</td><td class="nombre">{{.Nb}}</td>
+<td>{{if not .Dehors}}<span class="pastille">{{t "sur place"}}</span>{{else if eq .Dehors .Nb}}<span class="pastille ok">{{t "ailleurs"}}</span>{{else}}<span class="pastille ok">{{tf "ailleurs pour %d sur %d" .Dehors .Nb}}</span>{{end}}</td>
+{{if $.Admin}}<td><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="lieu"><input type="hidden" name="cle" value="{{.Cle}}"><select name="lieu" aria-label="{{t "Où est cet endroit"}}"><option value="">{{t "d'après les sites"}}</option><option value="ailleurs"{{if eq .Choix "ailleurs"}} selected{{end}}>{{t "ailleurs"}}</option><option value="surplace"{{if eq .Choix "surplace"}} selected{{end}}>{{t "sur place"}}</option></select> <button class="secondaire petit">{{t "Enregistrer"}}</button></form></td>{{end}}</tr>{{end}}
+</tbody></table></div></section>{{end}}

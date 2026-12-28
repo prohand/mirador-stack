@@ -197,6 +197,7 @@ type vueSauvegardes struct {
 	NbCopiesVM    int  // avant recherche et limite
 	NbCopiesPb    int  // lignes hors OK (avant recherche)
 	CopiesTronque bool // plus de maxCopiesVue lignes
+	HorsSite      vueHorsSite
 	// Rapport de la semaine (SPEC § 236.10) : jour, heure, marche/arrêt.
 	Rapport          ReglageResume
 	Jours            []string
@@ -233,6 +234,8 @@ type reglageCouverture struct {
 	Manuelles map[string]sauvManuelle    `json:"manuelles,omitempty"`
 	// Essais de restauration (SPEC § 279), clé « machine|quoi ».
 	Essais map[string]essaiPrevu `json:"essais,omitempty"`
+	// Endroits dits « ailleurs » ou « sur place » (SPEC § 497).
+	Lieux map[string]string `json:"lieux,omitempty"`
 }
 
 // sauvManuelle : ce qui est sauvegardé à la main, le rappel, la dernière
@@ -268,11 +271,15 @@ func (c *Console) lireCouverture(ctx context.Context) reglageCouverture {
 	if r.Essais == nil {
 		r.Essais = map[string]essaiPrevu{}
 	}
+	if r.Lieux == nil {
+		r.Lieux = map[string]string{}
+	}
 	return r
 }
 
 func (c *Console) ecrireCouverture(ctx context.Context, r reglageCouverture, qui string, t time.Time) error {
-	if len(r.Exclus) > maxReglagesCouverture || len(r.Ignorees) > maxReglagesCouverture || len(r.Manuelles) > maxReglagesCouverture {
+	if len(r.Exclus) > maxReglagesCouverture || len(r.Ignorees) > maxReglagesCouverture || len(r.Manuelles) > maxReglagesCouverture ||
+		len(r.Lieux) > maxReglagesCouverture {
 		return errors.New("trop de machines ou de sauvegardes réglées")
 	}
 	b, _ := json.Marshal(r)
@@ -757,6 +764,7 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 	d.Stockages = c.stockagesSauv(ctx, q, dt.det)
 	d.Rapport, d.Jours = c.lireRapportSauv(ctx), joursResume
 	copies := c.copiesSauv(ctx, q, dt.det)
+	d.HorsSite = c.horsSite(ctx, copies, toutes, dt.hist, d.Stockages, cv, parc.site, q.t)
 	d.Serveur = c.ligneSauvegarde(ctx, q.t)
 	d.ServeurQuand, d.ServeurNote = c.tuileServeur(ctx, q)
 	// Compteurs et résumé par site (avant filtres).
@@ -1176,6 +1184,8 @@ func (c *Console) postVueSauvegardes(q *req) {
 		}
 	case "essai_prevoir", "essai_noter", "essai_retirer":
 		msg, err = c.postEssai(ctx, q, f)
+	case "lieu":
+		msg, err = c.postLieu(q, f)
 	case "rapport":
 		// Rapport de la semaine (SPEC § 236.10) : réglage sans secret.
 		j, _ := strconv.Atoi(f.Get("jour"))
@@ -1211,6 +1221,8 @@ func (c *Console) postVueSauvegardes(q *req) {
 		vers = "/backups#couverture"
 	case "essai_prevoir", "essai_noter", "essai_retirer":
 		vers = "/backups#essais"
+	case "lieu":
+		vers = "/backups#hors-site"
 	case "ignorer_proposee", "reprendre_proposee":
 		vers = "/backups#proposees"
 	}

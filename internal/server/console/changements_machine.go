@@ -11,6 +11,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/changements"
+	"mirador-stack/internal/server/flotte"
 )
 
 // Bloc « Changements » de la page d'une machine (SPEC § 47) : paquets mis
@@ -138,7 +139,16 @@ const (
 // changementsAvantAlerte : lignes à montrer sur la page d'une alerte ;
 // Ecart dit « 12 min avant » (ou « juste après »).
 func (c *Console) changementsAvantAlerte(ctx context.Context, instance string, debut time.Time, l i18n.Langue) []ligneChangement {
-	ls := regrouperChangements(c.lignesChangements(ctx, instance, debut.Add(-avantAlerte), debut.Add(apresAlerte), 4*changementsAvant, l))
+	d0, d1 := perimetreDe(ctx).depuisVisible(instance, debut.Add(-avantAlerte)), debut.Add(apresAlerte)
+	lignes := c.lignesChangements(ctx, instance, d0, d1, 4*changementsAvant, l)
+	// Carnet d'interventions (SPEC § 498).
+	is, err := flotte.Interventions(ctx, c.db, instance, d0, d1, changementsAvant)
+	c.lectureIncomplete(err, "changementsAvantAlerte")
+	for _, i := range is {
+		lignes = append(lignes, ligneChangement{Le: i.Le, Titre: i18n.T(l, "Intervention"), Classe: "info", Detail: i.Texte, Source: strings.TrimPrefix(i.Qui, "web:")})
+	}
+	sort.SliceStable(lignes, func(i, j int) bool { return lignes[i].Le.After(lignes[j].Le) })
+	ls := regrouperChangements(lignes)
 	if len(ls) > changementsAvant {
 		ls = ls[:changementsAvant]
 	}
@@ -166,7 +176,7 @@ func (c *Console) auditMachine(ctx context.Context, instance string, debut, fin 
 	}
 	porte := "machine:" + strconv.FormatInt(id, 10)
 	rows, err := c.db.QueryContext(ctx, `SELECT le, action, objet FROM audit WHERE le >= ? AND le <= ? AND (objet = ? OR objet = ? OR objet LIKE ?)
-		AND qui NOT IN ('mirador', 'auto') ORDER BY le LIMIT ?`, debut.Unix(), fin.Unix(), instance, porte, porte+" %", max)
+		AND qui NOT IN ('mirador', 'auto') AND action != 'machine_carnet' ORDER BY le LIMIT ?`, debut.Unix(), fin.Unix(), instance, porte, porte+" %", max)
 	if err != nil {
 		return nil
 	}
