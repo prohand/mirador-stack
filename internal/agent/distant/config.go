@@ -66,6 +66,10 @@ type ConfigDistante struct {
 	CertificatsAjout   *[]string `json:"certificats_ajout,omitempty"`
 	CertificatsIgnorer *[]string `json:"certificats_ignorer,omitempty"`
 
+	// Fichiers et dossiers à surveiller (SPEC § 511) : envoyés seulement aux
+	// agents qui annoncent la capacité « f ».
+	FichiersSurveilles *[]string `json:"fichiers_surveilles,omitempty"`
+
 	// Nœud Proxmox (SPEC.md § 23.7) : rythme de mesure des disques des VM
 	// par l'assistant root. Ajouté en 0.2.22 : envoyé seulement aux agents
 	// qui annoncent la capacité « proxmox ».
@@ -180,6 +184,7 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	affecter(&a.IgnorerMontages, d.IgnorerMontages)
 	affecter(&a.CertificatsAjout, d.CertificatsAjout)
 	affecter(&a.CertificatsIgnorer, d.CertificatsIgnorer)
+	affecter(&a.FichiersSurveilles, d.FichiersSurveilles)
 	affecter(&a.Metriques, d.Metriques)
 	affecter(&a.Journal, d.Journal)
 	affecter(&a.LogsDocker, d.LogsDocker)

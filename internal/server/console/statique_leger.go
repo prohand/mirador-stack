@@ -19,7 +19,7 @@ import (
 // (uPlot) n'y sont pas : leur licence est dans leurs commentaires.
 var aAlleger = map[string]bool{
 	"mirador.css": true, "mirador.js": true, "graphes.js": true,
-	"ecran-mural.js": true, "passkey.js": true, "push.js": true, "recharge-page.js": true,
+	"attaques-direct.js": true, "ecran-mural.js": true, "passkey.js": true, "push.js": true, "recharge-page.js": true,
 }
 
 // licenceServie : gardée en tête de chaque fichier allégé.

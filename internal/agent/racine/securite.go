@@ -53,11 +53,26 @@ type Securite struct {
 	ClesAilleurs []string `json:"cles_ailleurs,omitempty"`
 	// Comptes : ceux qui peuvent se connecter (SPEC § 404).
 	Comptes []CompteLocal `json:"comptes,omitempty"`
+	// SystemeLu : cet assistant suit aussi les comptes, PAM et ce qui se lance
+	// à la connexion ; Choisis : chemins demandés par l'utilisateur (SPEC § 511).
+	SystemeLu bool            `json:"systeme_lu,omitempty"`
+	Choisis   []DossierChoisi `json:"choisis,omitempty"`
+	// Traces de piratage (SPEC § 512) et bilan (§ 513).
+	Traces    *Traces    `json:"traces,omitempty"`
+	Controles []Controle `json:"controles,omitempty"`
 }
+
+// fichiersSysteme : comptes, et ce qui se lance à chaque connexion.
+var fichiersSysteme = []string{"/etc/passwd", "/etc/group", "/etc/shadow", "/etc/environment", "/etc/profile",
+	"/etc/bash.bashrc", "/etc/bashrc", "/etc/zsh/zshenv", "/root/.bashrc", "/root/.bash_profile", "/root/.profile", "/root/.zshrc"}
+
+// dossiersSysteme : PAM vérifie les mots de passe ; profile.d se lance à la
+// connexion.
+var dossiersSysteme = []string{"/etc/pam.d", "/etc/profile.d"}
 
 const (
 	tailleMaxSensible = 1 << 20
-	maxSensibles      = 200 // fichiers par machine
+	maxSensibles      = 300 // fichiers par machine
 	maxPersonnels     = 100 // dossiers personnels regardés
 	maxInclus         = 50  // fichiers lus pour le réglage de sshd
 )
@@ -90,6 +105,18 @@ func lireSecurite(racine string) *Securite {
 			ajouter(p+"/.ssh/"+d, true)
 		}
 	}
+	for _, f := range fichiersSysteme {
+		ajouter(f, false)
+	}
+	for _, d := range dossiersSysteme {
+		noms, _ := os.ReadDir(racine + d)
+		for _, n := range noms {
+			if !fichierDePassage(n.Name()) {
+				ajouter(d+"/"+n.Name(), false)
+			}
+		}
+	}
+	s.SystemeLu = true
 	conf := lireSSHD(racine)
 	fichiers, reseau, trop := fichiersCles(racine, conf.motifs)
 	for _, f := range fichiers { // réglés dans AuthorizedKeysFile

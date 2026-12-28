@@ -164,6 +164,8 @@ type Suivi struct {
 	HTTP     *http.Client // tests
 	// Publiee : dernière version d'un dépôt de GitHub ; peut être nil.
 	Publiee func(ctx context.Context, depot string) (string, error)
+	// ApresRefus : appelée pour chaque mot de passe refusé ; peut être nil.
+	ApresRefus func(MotRefuse)
 
 	mu      sync.Mutex
 	etat    Etat

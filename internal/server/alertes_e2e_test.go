@@ -89,7 +89,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 297 : + 3 règles des disques (§ 491).
 	// 298 : + EcheanceProche (§ 500).
 	// 301 : + CrowdSec (3, § 504).
-	if code != 0 || !strings.Contains(sortie, "301 règle(s), 298 active(s)") {
+	// 304 : + traces de piratage (3, § 512).
+	if code != 0 || !strings.Contains(sortie, "304 règle(s), 301 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

@@ -4,9 +4,7 @@ package racine
 
 import (
 	"crypto/x509"
-	"encoding/json"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -320,23 +318,11 @@ const tailleMaxConfigDistante = 2 << 20
 // avec les règles strictes (ValiderMotifDistant). Un motif refusé est sauté
 // et compté ; les autres restent valables.
 func MotifsDistants(chemin string) (motifs []string, refuses int, err error) {
-	f, err := os.OpenFile(chemin, drapeauxSansLien, 0) // #nosec G304 -- chemin de la configuration locale
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, 0, nil // pas encore de configuration distante
-		}
-		return nil, 0, errors.New("configuration distante gardée : ouverture refusée (lien symbolique ?)")
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > tailleMaxConfigDistante {
-		return nil, 0, errors.New("configuration distante gardée : pas un petit fichier ordinaire")
-	}
 	var doc struct {
 		CertificatsAjout []string `json:"certificats_ajout"`
 	}
-	if json.NewDecoder(io.LimitReader(f, tailleMaxConfigDistante)).Decode(&doc) != nil {
-		return nil, 0, errors.New("configuration distante gardée illisible")
+	if ok, err := lireConfigDistante(chemin, &doc); !ok {
+		return nil, 0, err
 	}
 	for i, m := range doc.CertificatsAjout {
 		if i >= config.MaxMotifsDistants || config.ValiderMotifDistant(m) != nil {

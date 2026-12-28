@@ -178,6 +178,9 @@ type Suivi struct {
 	Cle      []byte
 	Journal  *slog.Logger
 	HTTP     *http.Client // tests
+	// ApresAlertes : alertes écrites pour la première fois, ou dont la suite a
+	// changé ; peut être nil.
+	ApresAlertes func([]Alerte)
 
 	muMenage sync.Mutex
 	menage   time.Time

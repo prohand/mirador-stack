@@ -711,6 +711,8 @@ MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
 $([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
 # MIRADOR_BASES_FICHIERS=non : ne pas chercher les bases SQLite et DuckDB ouvertes sur la machine
+# MIRADOR_FICHIERS_SURVEILLES=/etc/nginx,/opt/appli : alerte si un fichier y est ajouté, changé ou effacé
+# MIRADOR_FICHIERS_DISTANTS=non : ignorer les dossiers choisis dans l'interface
 
 # Services à ne pas surveiller (« activé mais arrêté »), séparés par des virgules.
 # Reprend /etc/obs-systemd-ignore s'il existe.
@@ -762,6 +764,8 @@ MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
 $([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
 # MIRADOR_BASES_FICHIERS=non : ne pas chercher les bases SQLite et DuckDB ouvertes sur la machine
+# MIRADOR_FICHIERS_SURVEILLES=/etc/nginx,/opt/appli : alerte si un fichier y est ajouté, changé ou effacé
+# MIRADOR_FICHIERS_DISTANTS=non : ignorer les dossiers choisis dans l'interface
 
 # Services à ne pas surveiller (« activé mais arrêté »), séparés par des virgules.
 MIRADOR_SYSTEMD_IGNORER=$(ignorer_systemd)

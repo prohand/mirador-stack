@@ -179,6 +179,7 @@ func (l *lot) connexion(c connexion) {
 	}
 	if !c.ok {
 		_, l.err = l.tx.ExecContext(l.ctx, `INSERT INTO echecs(t, compte, ip, service) VALUES (?, ?, ?, ?)`, c.t, c.compte, c.ip, c.service)
+		l.refus = append(l.refus, c)
 		return
 	}
 	if c.compte == "" || !publique(c.ip) {
@@ -351,10 +352,33 @@ func (s *Suivi) ecriture(ctx context.Context, f func(*lot) error) error {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-	if err := f(&lot{ctx: ctx, tx: tx, parQid: map[string]*Message{}}); err != nil {
+	l := &lot{ctx: ctx, tx: tx, parQid: map[string]*Message{}}
+	if err := f(l); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.annoncer(l.refus)
+	return nil
+}
+
+// MotRefuse : un mot de passe refusé. Sans le nom de la boîte : il est choisi par
+// l'inconnu, et c'est parfois un mot de passe tapé au mauvais endroit.
+type MotRefuse struct {
+	Serveur, IP, Service string
+	Le                   time.Time
+}
+
+// annoncer : refus écrits, pour le direct (SPEC § 510).
+func (s *Suivi) annoncer(l []connexion) {
+	if s.ApresRefus == nil || len(l) == 0 {
+		return
+	}
+	nom := s.Etat().Nom
+	for _, c := range l {
+		s.ApresRefus(MotRefuse{nom, c.ip, c.service, time.Unix(c.t, 0)})
+	}
 }
 
 func ecrireCurseur(ctx context.Context, q executeur, cle string, c curseur) error {

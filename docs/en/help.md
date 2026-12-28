@@ -387,6 +387,11 @@ cscli machines delete ACCOUNT-NAME
 - **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
 - **Attacks**: the most persistent addresses since yesterday: SSH, mail, logins to mirador, web attacks, blocked packets.
   Fewer than 5 wrong passwords (mail and mirador): a typo, not shown.
+- **Attack map** (top of Attacks): number of addresses per country, since yesterday. Orange: some got through the firewall. Blue: all
+  stopped. Click a country or a kind to filter the map and the table.
+- **Live attacks** ("Live, big screen" button): to leave on a wall screen. Blue line: stopped at the firewall; orange line: reached a
+  service. Mail, CrowdSec and websites: up to one minute late. "Hide addresses" if visitors can see the screen. Esc to leave. An
+  administrator account is needed; when the session ends, the screen asks to reload the page.
 - **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
   helper must be up to date. Files set by `AuthorizedKeysFile` are read too. A machine where other keys may open
   (program, SSH certificates, `Match`) is listed under the table.
@@ -430,12 +435,13 @@ cscli machines delete ACCOUNT-NAME
 - **HSTS**: add `Strict-Transport-Security: max-age=31536000` once the whole site uses HTTPS.
 - **Accounts and privileges**: read from the logs of the machine (`useradd`, `usermod`, `passwd`,
   `sudo`). The journal must be sent to mirador.
-- **Sensitive files**: authorized SSH keys, `sudoers`, SSH server settings. Only a fingerprint is
-  sent, never the content. Read every 15 min.
+- **Sensitive files**: accounts, authorized SSH keys, `sudoers`, SSH, PAM, and [your own folders](#traces-et-bilan). Only a
+  fingerprint is sent, never the content. Read every 15 min.
 - **SSH keys not watched**: run the agent's install command again on the machine (the root
   service was not allowed to read home directories).
 - **Do not watch these files**: `MIRADOR_SECURITE=non` in `/etc/mirador-agent/agent.conf`.
 - **Badge in the menu**: number of serious items (in red on the page).
+- **[Check-up, signs of a break-in, watched files](#traces-et-bilan)**.
 - **Table by machine**: most exposed first; "–": nothing, or not measured.
 - **Containers with too many rights**: privileged mode, Docker socket, writable host directory.
   Needs an up-to-date agent. A container that needs them: "This is intended".
@@ -460,6 +466,43 @@ cscli machines delete ACCOUNT-NAME
   (Blocked flows page).
 - **Windows**: failed logins, locked or created accounts, remote desktop, log cleared. Run the
   agent's install command again once: it adds the right to read the security log.
+
+<a id="traces-et-bilan"></a>
+## Cybersecurity: check-up, signs of a break-in, watched files
+
+For Linux machines with an up-to-date agent and its root helper. Read every 15 minutes. mirador changes nothing on the machine.
+
+**Security check-up** (Cybersecurity › Machines, then the score)
+- One score out of 100 per machine: SSH, accounts, updates, firewall, file permissions, Docker, shares, kernel. Up to 38 checks.
+- A check that makes no sense (no Samba, LXC container…) does not count.
+- A **serious** item: the score stays at 59 at most until it is fixed.
+- "This is intended": no longer counts. "Intended everywhere": for every machine. To bring one back: "To handle", "accepted items".
+- The score helps you sort. 100 does not mean the machine cannot be broken into.
+
+**Signs of a break-in** (To handle, with an alert)
+- Program started from `/tmp`, `/var/tmp` or `/dev/shm`, or that only exists in memory.
+- Running program whose file was deleted. Often just an update: restart the service.
+- Another account with root rights, library forced into every program (`/etc/ld.so.preload`).
+- New file that gives root rights (SUID). `/home`, `/opt`, `/srv`…: read again every 6 hours only.
+  More than 300,000 files or a slow disk: not searched, and “To handle” says so.
+- A program that lives a few seconds between two readings is not seen.
+- An intruder who is already root can lie to the agent: this helps, it is not a guarantee.
+
+**What to do if it was not you**: do not power off right away. Cut the network of the machine, note what is running (`ps auxf`, `ss -tnp`),
+then start again from a clean backup and change passwords and keys.
+
+**Watched files** (page of the machine › Settings › Monitoring)
+- Without doing anything: accounts (`/etc/passwd`, `group`, `shadow`), sudo, SSH, PAM, cron, services, session startup files.
+- Your choice on top: 20 files or folders, under `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib` or `/var/www`.
+- 200 files per folder, 400 per machine. Bigger: left out, and the page of the machine says so. A network share is not read.
+- File added, changed or deleted: one alert. More than 10 at once in a folder: a single alert, with the count.
+- A link is not followed, but you are told if one is added or now points elsewhere.
+- Only a fingerprint leaves the machine, never the content. File names are sent.
+- To refuse the choices made in the interface on a machine: `MIRADOR_FICHIERS_DISTANTS=non` in `/etc/mirador-agent/agent.conf`.
+
+**"Looks like"** (alerts, notifications, timeline)
+- Which stage of an attack the event matches (way in, settling in, password theft…), with the number of the public MITRE ATT&CK® classification.
+- It looks like it, it is not proof: an SSH key you added yourself looks like it too.
 
 ## Alert: see the original logs
 

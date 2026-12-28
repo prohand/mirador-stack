@@ -288,7 +288,7 @@ func (c *Console) pointsRegles(ctx context.Context, t time.Time) (ls []pointSuiv
 // --- Rangement (SPEC § 401) ----------------------------------------------------------
 
 // sujetsCyber : filtres de l'onglet, dans l'ordre affiché.
-var sujetsCyber = []ongletCyber{{"alertes", "Alertes"}, {"acces", "Comptes et accès"}, {"majs", "Mises à jour"}, {"reseau", "Ports et sites"},
+var sujetsCyber = []ongletCyber{{"alertes", "Alertes"}, {"traces", "Traces de piratage"}, {"bilan", "Droits et réglages"}, {"acces", "Comptes et accès"}, {"majs", "Mises à jour"}, {"reseau", "Ports et sites"},
 	{"conteneurs", "Conteneurs"}, {"domaines", "Domaines et mails"}, {"windows", "Windows"}, {"sauvegardes", "Sauvegardes"}, {"reglages", "À activer"}}
 
 type sujetCyber struct {

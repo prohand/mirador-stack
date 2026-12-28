@@ -19,6 +19,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 )
@@ -185,6 +186,7 @@ var libellesEtiquettes = map[string]string{
 func libelleEtiquette(nom string) string { return libellesEtiquettes[nom] }
 
 type donneesAlerte struct {
+	Type      *cyber.TypeAttaque // à quoi elle ressemble (SPEC § 514) ; nil : à rien
 	A         alertes.Alerte
 	Procedure string // « Que faire ? » de la règle, montré replié (demande du 27/11)
 	// LienRegle : page de la règle, ou du modèle qui la gère (ModeleRegle :
@@ -378,6 +380,7 @@ func (c *Console) pageAlerte(q *req) {
 	if d.EnCours {
 		d.Prochain = c.prochainDe(a.Regle, q.t)
 	}
+	d.Type = typeAttaque(cyber.TypeDeRegle(a.Regle, a.Etiquettes.Get)) // SPEC § 514
 	if a.Regle == "VMSansSauvegarde" && a.Etiquettes.Get("instance") != "" && a.Etiquettes.Get("id") != "" {
 		d.ExclureVM = &vmSansSauvegarde{Machine: a.Etiquettes.Get("instance"), ID: a.Etiquettes.Get("id"),
 			Type: a.Etiquettes.Get("type"), Nom: a.Etiquettes.Get("nom")}

@@ -20,9 +20,10 @@
 // d'Incus / LXD, par son socket Unix, en GET, SPEC § 214.10). L'agent ne le modifie jamais :
 // c'est l'assistant lui-même qui se remplace par la version signée de l'agent,
 // après avoir revérifié la signature en root (SPEC.md § 22.5 ; refusé avec
-// MIRADOR_MAJ_RACINE=non). De la configuration distante, il ne lit qu'UNE
-// clé, les chemins de certificats ajoutés dans l'interface, avec des règles
-// strictes (SPEC.md § 21.3) ; MIRADOR_CERTIFICATS_DISTANTS=non l'en empêche.
+// MIRADOR_MAJ_RACINE=non). De la configuration distante, il ne lit que DEUX
+// clés, avec des règles strictes : les chemins de certificats ajoutés dans
+// l'interface (SPEC.md § 21.3 ; MIRADOR_CERTIFICATS_DISTANTS=non l'en
+// empêche) et les fichiers à surveiller (§ 511 ; MIRADOR_FICHIERS_DISTANTS=non).
 package racine
 
 import (
@@ -110,6 +111,12 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 	} else {
 		cfg.CertificatsAjout = nil
 	}
+	var errChemins error
+	if cfg.FichiersDistants && cfg.Serveur != "" && cfg.FichierConfigDistante != "" {
+		cfg.FichiersAjout, errChemins = CheminsDistants(cfg.FichierConfigDistante)
+	} else {
+		cfg.FichiersAjout = nil
+	}
 	r := Mesurer(cfg, maintenant, precedent, programmesReels())
 	if disques, err := lireDisquesVM(); err != nil {
 		r.Erreurs = append(r.Erreurs, "disques des VM : "+err.Error())
@@ -118,6 +125,9 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 	}
 	if errDistants != nil {
 		r.Erreurs = append(r.Erreurs, "certificats : "+errDistants.Error())
+	}
+	if errChemins != nil {
+		r.Erreurs = append(r.Erreurs, "fichiers surveillés : "+errChemins.Error())
 	}
 	// Mise à jour de l'assistant lui-même (SPEC § 22.5) : sert au passage
 	// suivant. Le résultat est dans le journal (systemd) et dans root.json.
@@ -185,6 +195,13 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 	r.InvitesHV = hv
 	if cfg.Securite {
 		r.Securite = lireSecurite("")
+		var avant *Traces
+		if precedent != nil && precedent.Securite != nil {
+			avant = precedent.Securite.Traces
+		}
+		r.Securite.Traces = lireTraces("", avant, maintenant)
+		r.Securite.Controles = controler("", r.Securite, r.Securite.Traces)
+		r.Securite.Choisis = lireChoisis("", cheminsSurveilles(cfg))
 	}
 	if cfg.BasesFichiers {
 		var avant []BaseFichier

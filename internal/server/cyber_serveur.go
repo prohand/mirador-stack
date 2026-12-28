@@ -13,9 +13,12 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/console"
+	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/portsinternet"
 )
 
@@ -126,9 +129,26 @@ func (s *Serveur) apresAttaquesWeb(machine string, l []protocole.AttaqueWeb, t t
 			x.Adresse = ip.Unmap().String()
 		}
 		s.evenements.Noter(x)
+		s.attaques.Noter(attaques.Evenement{Genre: attaques.Web, IP: x.Adresse, Lieu: a.Site, Detail: a.Genre, N: a.N, Le: t})
 		if a.Servi {
 			x.Type, x.Detail = cyber.WebServi, a.Site+a.Chemin
 			s.evenements.Noter(x)
+		}
+	}
+}
+
+// apresRefusMail : mot de passe de messagerie refusé, pour le direct (SPEC § 510).
+func (s *Serveur) apresRefusMail(r messagerie.MotRefuse) {
+	s.attaques.Noter(attaques.Evenement{Genre: attaques.Messagerie, IP: r.IP, Lieu: r.Serveur, Detail: r.Service, Le: r.Le})
+}
+
+// apresAlertesCrowdsec : alertes nouvelles, pour le direct. Un balayage de
+// ports a été arrêté par le pare-feu, un bannissement à la main n'est pas une
+// attaque.
+func (s *Serveur) apresAlertesCrowdsec(l []crowdsec.Alerte) {
+	for _, a := range l {
+		if !a.Simulee && !crowdsec.DuPareFeu(a.Scenario) && !crowdsec.ALaMain(a.Scenario) {
+			s.attaques.Noter(attaques.Evenement{Genre: attaques.CrowdSec, IP: a.Valeur, Lieu: a.Machine, Detail: a.Scenario, Banni: a.Bannie, Cle: a.ID, Le: time.Unix(a.Fin, 0)})
 		}
 	}
 }
@@ -240,5 +260,36 @@ func (s *Serveur) ajoutsPortsInternet(ctx context.Context, t time.Time, ajout fu
 				ajout(portsinternet.Metrique, 1, "adresse", a, "port", strconv.Itoa(p.Port), "service", portsinternet.ServiceDe(p.Port).Nom)
 			}
 		}
+	}
+}
+
+// ajoutsTraces : traces de piratage pas acceptées, pour les règles
+// TraceDePiratage et ProgrammeEfface (SPEC § 512).
+func (s *Serveur) ajoutsTraces(ctx context.Context, lire func(expr string) ([]alertes.Echantillon, error), ajout func(nom string, v float64, etq ...string)) {
+	l := cyber.Traces(func(expr string) []alertes.Echantillon {
+		es, err := lire(expr)
+		if err != nil {
+			s.journal.Warn("traces de piratage", "erreur", err)
+		}
+		return es
+	})
+	if len(l) == 0 {
+		return
+	}
+	accepte, err := console.TracesAcceptees(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("traces de piratage : points acceptés", "erreur", err)
+	}
+	// Les plus graves d'abord pour chaque machine (ordre de cyber.Traces) ; une
+	// machine bavarde ne prend pas la place des autres.
+	vus, par := map[[3]string]bool{}, map[string]int{}
+	for _, x := range l {
+		k := [3]string{x.Machine, x.Genre, x.Detail()}
+		if vus[k] || accepte(x.Cle()) || par[x.Machine] >= maxSeriesMachine {
+			continue // même programme sous deux comptes : une seule série
+		}
+		vus[k] = true
+		par[x.Machine]++
+		ajout(cyber.MetriqueTrace, 1, "instance", x.Machine, "genre", x.Genre, "detail", x.Detail())
 	}
 }

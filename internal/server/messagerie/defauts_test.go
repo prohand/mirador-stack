@@ -30,6 +30,8 @@ func TestVolParSMTP(t *testing.T) {
 	regler(Reglage{Adresse: "essai", Cle: cleEssai})
 	t0 := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	T := t0.Unix()
+	var refus []MotRefuse // pour le direct (SPEC § 510) : une fois chacun
+	s.ApresRefus = func(r MotRefuse) { refus = append(refus, r) }
 	f.rangement(T-3*86400, "imap-login: Login: user=<alice@example.org>, method=PLAIN, rip=203.0.113.50, session=<x>")
 	if err := s.Tour(t.Context(), t0, true); err != nil {
 		t.Fatal(err)
@@ -43,6 +45,12 @@ func TestVolParSMTP(t *testing.T) {
 	}
 	if l, err := s.Suspects(t.Context(), t0.Add(-time.Hour)); err != nil || len(l) != 1 || l[0].IP != "198.51.100.9" || l[0].Service != "smtp" {
 		t.Errorf("%+v %v", l, err)
+	}
+	if err := s.Tour(t.Context(), t0.Add(2*time.Minute), true); err != nil {
+		t.Fatal(err)
+	}
+	if len(refus) != 4 || refus[0].IP != "198.51.100.9" || refus[0].Le.Unix() != T {
+		t.Errorf("refus annoncés : %+v", refus)
 	}
 }
 

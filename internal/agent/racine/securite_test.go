@@ -55,7 +55,8 @@ func TestSecurite(t *testing.T) {
 			t.Errorf("%s : empreinte %q", f.Chemin, f.Empreinte)
 		}
 	}
-	attendu := []string{"/etc/ssh/sshd_config", "/etc/sudoers", "/etc/ssh/sshd_config.d/50.conf", "/etc/sudoers.d/alice", "/root/.ssh/authorized_keys", "/home/alice/.ssh/authorized_keys"}
+	attendu := []string{"/etc/ssh/sshd_config", "/etc/sudoers", "/etc/ssh/sshd_config.d/50.conf", "/etc/sudoers.d/alice", "/root/.ssh/authorized_keys", "/home/alice/.ssh/authorized_keys",
+		"/etc/passwd", "/etc/shadow"}
 	if len(vus) != len(attendu) {
 		t.Fatalf("fichiers : %v", vus)
 	}
@@ -76,7 +77,7 @@ func TestSecurite(t *testing.T) {
 	vide := t.TempDir()
 	poser(t, vide, map[string]string{"/etc/passwd": "root:x:0:0:root:/root:/bin/bash\n"})
 	_ = os.Mkdir(vide+"/root", 0o700)
-	if s := lireSecurite(vide); s.ClesLues || s.SSHD != nil || len(s.Fichiers) != 0 {
+	if s := lireSecurite(vide); s.ClesLues || s.SSHD != nil || len(s.Fichiers) != 1 {
 		t.Errorf("rien à lire : %+v", s)
 	}
 }

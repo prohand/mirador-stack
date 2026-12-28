@@ -27,6 +27,7 @@ import (
 
 	"mirador-stack/internal/majserveur"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/changements"
@@ -101,6 +102,7 @@ type Serveur struct {
 	cyber     *cyber.Suivi // comptes et droits lus dans les logs (SPEC § 345)
 	// Idées de SIEM (SPEC § 352 à 360).
 	evenements   *cyber.Evenements
+	attaques     *attaques.Direct
 	logAlertes   *logalertes.Suivi
 	malveillants *malveillants.Liste
 	certificats  *transparence.Suivi  // certificats publics (SPEC § 395)
@@ -283,6 +285,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		}
 	}
 	s.flux = fluxbloques.NouveauFlux(magasins[0], magasins[1])
+	s.attaques = attaques.Nouveau(nil) // grand écran « Attaques en direct » (SPEC § 510)
 	s.evenements = &cyber.Evenements{DB: s.db, Journal: journal.With("composant", "cyber")}
 	s.cyber = &cyber.Suivi{Evenements: s.evenements, Apres: s.apresBureau}
 	s.logAlertes = &logalertes.Suivi{}
@@ -301,6 +304,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	}
 	ouverts = append(ouverts, dbCrowdsec.Close)
 	s.crowdsec = &crowdsec.Suivi{DB: dbCrowdsec, Reglages: s.db, Cle: cle, Journal: journal.With("composant", "crowdsec")}
+	s.crowdsec.ApresAlertes = s.apresAlertesCrowdsec
 	if err := s.crowdsec.Ouvrir(ctx); err != nil {
 		return echec(fmt.Errorf("crowdsec : %w", err))
 	}
@@ -332,6 +336,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	}
 	s.flux.SSH.Apres = func(adresse, machine string, le time.Time) {
 		s.evenements.Noter(cyber.Evenement{Type: cyber.SSHRate, Machine: machine, Adresse: adresse, Dernier: le})
+		s.attaques.Noter(attaques.Evenement{Genre: attaques.SSH, IP: adresse, Lieu: machine, Le: le})
 	}
 	// Plafonds d'après la taille du parc prévue (SPEC § 141).
 	dims := config.DimensionsPour(config.TailleParcDefaut) // ajusté ensuite (parc.go)
@@ -396,7 +401,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Journal: journal.With("composant", "cve")}
 	s.images = &imagesdocker.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "images-docker"))},
 		Client: cve.ClientHTTP(), Journal: journal.With("composant", "images-docker")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Crowdsec: s.crowdsec, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Crowdsec: s.crowdsec, Attaques: s.attaques, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,

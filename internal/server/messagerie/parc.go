@@ -119,6 +119,8 @@ type Parc struct {
 	Journal  *slog.Logger
 	HTTP     *http.Client // tests
 	Publiee  func(ctx context.Context, depot string) (string, error)
+	// ApresRefus : voir Suivi.
+	ApresRefus func(MotRefuse)
 
 	synchro sync.Mutex // un changement de la liste à la fois
 
@@ -171,7 +173,7 @@ func (p *Parc) Synchroniser(ctx context.Context) error {
 			errs = errors.Join(errs, err)
 			continue
 		}
-		s := &Suivi{ID: r.ID, DB: db, Reglages: p.Reglages, Cle: p.Cle, Journal: p.Journal.With("serveur", r.Nom), HTTP: p.HTTP, Publiee: p.Publiee}
+		s := &Suivi{ID: r.ID, DB: db, Reglages: p.Reglages, Cle: p.Cle, Journal: p.Journal.With("serveur", r.Nom), HTTP: p.HTTP, Publiee: p.Publiee, ApresRefus: p.ApresRefus}
 		s.vie, s.retire = context.WithCancel(context.Background())
 		if err := s.Ouvrir(ctx); err != nil {
 			s.retire()

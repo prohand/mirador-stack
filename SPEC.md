@@ -2342,3 +2342,99 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Calcul** : aucun chiffre ne change. **Menaces** : rien de nouveau. **Coût** : rien de mesurable. Agents et script des VPS : rien ne change.
 - **Tests** : `TestTraficWebValeursEnAnglais`, `TestAuditCaracteresEnAnglais`, `TestValeur` ; `TestStatutsEnClair`, `TestNombreCourt`,
   `TestTextesLivresAvecAccents` ; `TestClesTraduites` lit aussi les noms d'onglets.
+
+## 510. D'où viennent les attaques : une carte, et un grand écran en direct (accord du 28/12 sur maquettes) **[À valider]**
+
+- **Demande** : dans Cybersécurité, une carte avec tous les flux. Retenu : la carte (A) et le grand écran (C).
+
+**Carte, en haut de l'onglet Attaques**
+- **On compte des adresses**, une fois chacune, depuis hier. Compter les paquets : les blocages, des milliers par jour, cacheraient tout le reste.
+- **Orange** : l'adresse a passé le pare-feu (SSH, attaque web, alerte CrowdSec, 5 mots de passe faux ou plus à la messagerie et à mirador). **Bleu** :
+  seulement arrêtées.
+- **CrowdSec** : un scénario né du pare-feu (balayage de ports) ou un bannissement à la main ne compte pas comme « passé ».
+- **Filtres** : par genre et par pays, sur la carte, le tableau et dans l'adresse de la page. Appliqués avant de couper la liste (100 adresses au plus, 10 sans filtre).
+- **Pastilles des pays** sous la carte : les petits pays d'Europe sont trop serrés pour un clic, et c'est le chemin au clavier.
+- **Limite** : les blocages gardent les 1 000 plus grosses adresses de chaque heure ; « arrêtées » est donc un minimum pendant un gros balayage.
+
+**Grand écran « Attaques en direct »** (`/cybersecurity/live`, bouton sur la carte ou recherche « Aller à »)
+- **Trait bleu** arrêté au cercle du pare-feu, **trait orange** jusqu'aux serveurs. À droite les derniers événements, en bas les chiffres de l'heure.
+- **Toujours sombre**, dans les huit apparences : fait pour être lu de loin.
+- **Chaque mot de passe refusé** y est montré dès le premier, même une faute de frappe ; la carte, elle, attend le cinquième.
+- **Heure affichée** : celle de l'attaque. Les blocages arrivent tout de suite ; messagerie, CrowdSec et sites web jusqu'à une minute après.
+- **Après un redémarrage du serveur**, les compteurs repartent de zéro : l'écran dit « depuis 22:26 » pendant la première heure.
+- **« Masquer les adresses »** : pour un écran vu par des visiteurs ; le choix reste dans ce navigateur.
+- **Session** : l'écran affiché la garde ouverte, comme l'écran mural, jusqu'à la durée maximale réglée ; ensuite il le dit.
+
+**Technique** : paquet `attaques`, en mémoire (200 derniers essais, un compteur par minute et par genre sur une heure). Rien sur le disque, aucune migration,
+aucune demande de plus aux agents, à CrowdSec ou à la messagerie : ce qui est déjà lu est aussi envoyé là. Couleurs du grand écran : calculées toutes les 5 min, une fois
+pour tous les écrans.
+
+**Menaces**
+- Page et flux : administrateurs seulement, session revérifiée toutes les 10 s, 8 écrans au plus (places partagées avec Flux bloqués).
+- Texte choisi par l'attaquant (site, scénario) : écrit en texte, jamais en HTML ; coupé à 80 octets.
+- Nom de compte essayé : jamais envoyé à l'écran ; c'est parfois un mot de passe tapé au mauvais endroit.
+- Rafale d'attaques : mémoire fixe, un envoi par seconde, un seul dessin par pays.
+- Écran laissé sans surveillance : la session d'un administrateur y reste ouverte. À mettre dans un lieu fermé.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestCarteAttaques`, `TestAdressePasse`, `TestAttaquesDirect`, `TestAttaquesDirectSources`, paquet `attaques`,
+`BenchmarkAttaquesDepuisHier`.
+
+## 511. Plus de fichiers surveillés, et des dossiers au choix (accord du 28/12 : « Fais 1 à 4 ») **[À valider]**
+
+- **D'où ça vient** : idées reprises de Wazuh (surveillance de fichiers, bilan, traces, classement des attaques). Aucun code ni règle copié.
+- **Sans rien régler**, en plus de sudo, SSH, cron et services : `/etc/passwd`, `group`, `shadow`, PAM, fichiers lus à l'ouverture d'une session.
+- **Au choix**, sur la fiche de la machine ou pour un groupe : 20 fichiers ou dossiers, sous `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib`, `/var/www`.
+- **Limites** : 200 fichiers par dossier, 400 par machine. Un dossier trop gros ou sur un partage réseau est laissé de côté en entier, et la fiche le dit.
+- **Liens** : pas suivis, mais leur destination compte (un lien dans `/etc/nginx/conf.d` change le site). **Gros fichier** (plus de 1 Mio) : pas lu ; taille,
+  dates et numéro sur le disque, dont la date de changement que `touch` ne sait pas remettre.
+- **Dossier choisi effacé** : dit. **Plus de 10 fichiers d'un coup** : une seule phrase, pour ne pas noyer le reste.
+- **Pas de fausse alerte** : choisir un dossier, le retirer ou mettre l'agent à jour ne signale rien ; un relevé manqué non plus. Compte créé ou mot de passe
+  changé : dit une seule fois (les logs le disent déjà).
+- **Menaces**
+  - serveur piraté qui choisit des chemins : liste fermée de dossiers, liens suivis puis revérifiés, `/home` et `/root` refusés ; seule une empreinte part.
+    `MIRADOR_FICHIERS_DISTANTS=non` refuse tout choix venu du serveur ;
+  - empreinte de `/etc/shadow` : celle du fichier entier, coupée à 64 bits. Chaque mot de passe y a déjà son sel au hasard : elle ne permet pas d'en essayer.
+    Fichiers choisis : empreinte salée par machine, pour qu'on ne puisse pas deviner un petit contenu ;
+  - dossier rempli exprès par un pirate : bornes ci-dessus, et le passage à « trop de fichiers » se voit sur la fiche et donne une
+    alerte (« Dossier plus surveillé »). Noms bornés à 256 Kio en tout : `root.json` (1 Mio) porte aussi tout le reste.
+- **Tests** : `TestChoisis`, `TestChoisisPieges`, `TestDossiers`, `TestValiderCheminSurveille`, paquets `racine` et `changements`, `TestSurveillanceDansLInterface`, `TestElementsSelonCapacite`.
+
+## 512. Traces de piratage (accord du 28/12) **[À valider]**
+
+- **Cherché toutes les 15 min** par l'assistant root, sans lancer de commande : programme lancé depuis un dossier temporaire ou qui n'existe qu'en mémoire,
+  programme dont le fichier a été effacé, autre compte root, bibliothèque forcée, fichier SUID nouveau. `/home`, `/opt`, `/srv`… : toutes les 6 h.
+- **Dossier de plus de 300 000 fichiers, trop lent ou illisible** : laissé de côté, et « À traiter » le dit. 40 s au plus par passage, la suite au passage suivant.
+- **Trois règles** : « Trace de piratage » (avertissement), « Programme dont le fichier a disparu » (information, souvent une mise à jour), « Nouveau fichier avec les droits root ».
+- **« C'est voulu »** : le point disparaît et l'alerte n'est plus envoyée. Un numéro qui change dans le nom du fichier ne fait pas revenir le point.
+- **Écarté** : arrêter le programme ou couper la machine tout seul (jamais de commande à distance) ; base de signatures (lourde, à tenir à jour).
+- **Menaces**
+  - pirate déjà root : il peut mentir à l'agent. C'est une aide, pas une garantie ; c'est écrit dans l'aide ;
+  - noms choisis par le pirate : raccourcis, échappés, nombre borné par machine. Un programme en mémoire sans nom est dit quand même ;
+  - alerte noyée par beaucoup d'autres : le plus grave d'abord, et 40 au plus par machine, sans prendre la place des autres machines ;
+  - un million de fichiers créés pour bloquer l'assistant : dossiers lus par morceaux de 512, jamais entiers en mémoire ;
+  - arguments des programmes : jamais lus (ils portent parfois un mot de passe).
+- **Limites** : un programme de quelques secondes entre deux relevés n'est pas vu ; Linux seulement.
+- **Tests** : `TestRacineTraces`, `TestSuidEnPlusieursFois`, `TestParcourir`, `TestTracesParMachine`, `TestBilanMachines`, paquets `racine` et `cyber`.
+
+## 513. Bilan de sécurité par machine (accord du 28/12) **[À valider]**
+
+- **38 contrôles**, dont 13 calculés par le serveur avec ce qu'il a déjà (SSH, mises à jour, pare-feu, ports, sudo, heure). Une note sur 100 : poids des
+  contrôles bons sur le total. Un point grave plafonne la note à 59.
+- **Chaque point raté** : ce qui a été vu, pourquoi, et la commande pour corriger. mirador ne la lance jamais.
+- **Sans objet = pas compté** : pas de Samba, pas de Docker, conteneur LXC (le noyau est celui de l'hôte).
+- **Un seul « C'est voulu »** : accepter un point dans « À traiter » l'accepte aussi dans la note. « Voulu partout » pour toutes les machines.
+- **SSH** : « mot de passe vide » et « root par mot de passe » sont deux points séparés ; accepter l'un ne cache pas l'autre.
+- **Points graves** : aussi dans « À traiter ». Les autres restent dans le bilan, pour ne pas noyer la liste.
+- **Écarté** : les listes officielles de 200 contrôles et plus (CIS) : trop de points sans effet réel sur un petit parc, et textes non libres.
+- **Menaces** : la page dit les points faibles de chaque machine : administrateurs seulement. Les relevés ne portent que des noms de fichiers et de réglages.
+- **Tests** : `TestBilanMachines`, `TestBilanSSHDeuxPoints`, `TestNoteBilan`, `TestTextesBilanTraduits`, `TestCommandesEnCode`, `BenchmarkBilans`, `controles_test.go`.
+
+## 514. « Ressemble à » : le type d'attaque sur chaque alerte (accord du 28/12) **[À valider]**
+
+- **Classement MITRE ATT&CK®** (public, connu des outils de sécurité) : étape en français simple et numéro, avec un lien vers la fiche.
+- **Où** : page d'une alerte, notifications, chronologie (étiquette et filtre par étape).
+- **Seulement quand ça a un sens** : une panne de disque n'a pas de type. Numéros vérifiés dans les données publiques v20.2.
+- **Marque** : ATT&CK® est cité, ses textes ne sont pas repris.
+- **Menaces** : table fixe dans le programme, aucun appel dehors ; le lien ne s'ouvre que si on clique.
+- **Coût** : une recherche dans une table. Agents : rien ne change.
+- **Tests** : `TestTypesAttaque`, `TestChronologie`, `TestMessageRessemble`.

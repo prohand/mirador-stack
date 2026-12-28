@@ -5,6 +5,7 @@ package changements
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,7 +15,7 @@ import (
 // Plafonds de l'état (revue du 23/12) : une machine compromise envoyait des
 // noms de paquets inventés, tous gardés en mémoire et en base. Une clé compte
 // pour sa taille plus fraisCle (table, index, mémoire).
-//   - partMax : une famille (« pkg| », « ct| », « port| », « fic| ») d'une machine. Une
+//   - partMax : une famille (« pkg| », « ct| », « port| », « fic| », « cho| »…) d'une machine. Une
 //     vraie machine en est loin : 200 paquets font ~30 Kio ;
 //   - etatMax : tout le parc.
 //
@@ -107,7 +108,7 @@ func (d *Detecteur) corriger(ctx context.Context, maj map[string]string, oublier
 // plafond.
 func part(cle string) string {
 	famille, reste, _ := strings.Cut(cle, "|")
-	if famille != "pkg" && famille != "ct" && famille != "port" && famille != "fic" && famille != "tac" {
+	if !slices.Contains([]string{"pkg", "ct", "port", "fic", "tac", "cho", "sui", "dos"}, famille) {
 		return ""
 	}
 	machine, _, _ := strings.Cut(reste, "|")
@@ -450,6 +451,8 @@ func Titre(typ string) string {
 		return "Fichier sensible"
 	case Tache:
 		return "Tâche ou service"
+	case Suid:
+		return "Droits root"
 	}
 	return typ
 }

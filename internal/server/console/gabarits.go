@@ -286,6 +286,7 @@ func fonctionsFR() template.FuncMap {
 		"statique":  adresseStatique,
 		"manifeste": func() string { return adresseManifeste(i18n.FR) },
 		// marqueScripts : place des scripts facultatifs (voir scriptsFacultatifs).
+		"commandes":     commandes,
 		"marqueScripts": func() template.HTML { return template.HTML(marqueScripts) }, // #nosec G203 -- texte fixe du code
 		// familleIP : « IPv4 » ou « IPv6 » (SPEC § 154), affiché à côté d'une
 		// adresse pour éviter de prendre une IPv6 dont la fin ressemble à une
@@ -310,6 +311,9 @@ func fonctionsFR() template.FuncMap {
 		// lienMachine : fiche d'une machine ; « mirador-server » (sondes et
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
 		"lienMachine": lienMachine,
+		"lienBilan":   lienBilan, // SPEC § 513
+		"nbControles": func() int { return len(catalogueBilan) },
+		"premiers":    func(l []string, n int) []string { return l[:min(len(l), n)] },
 		"heure": func(t time.Time) string {
 			loc := fuseau.Load()
 			l, n := t.In(loc), time.Now().In(loc)
@@ -740,7 +744,8 @@ func chargerGabarits(l i18n.Langue) (*gabarits, error) {
 		{"gabarits/base.html", "gabarits/pages"},
 		{"gabarits/seule.html", "gabarits/connexion"},
 		{"gabarits/fragment.html", "gabarits/fragments"},
-		{"gabarits/ecran.html", "gabarits/ecran"}, // écran mural (SPEC § 31)
+		{"gabarits/ecran.html", "gabarits/ecran"},   // écran mural (SPEC § 31)
+		{"gabarits/direct.html", "gabarits/direct"}, // grand écran des attaques (SPEC § 510)
 	} {
 		base, err := lire(cadre.base)
 		if err != nil {

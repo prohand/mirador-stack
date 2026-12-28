@@ -38,7 +38,7 @@ func adapterSysteme(a *Agent) {
 	a.Systemd, a.MisesAJour, a.Temperatures = false, false, false
 	a.DockerMetriques, a.LogsDocker = false, false
 	a.EnvoyerPareFeu, a.EnvoyerSmart, a.EnvoyerCertificats = false, false, false
-	a.Certificats, a.CertificatsDistants = nil, false
+	a.Certificats, a.CertificatsDistants, a.FichiersDistants = nil, false, false
 	a.MajRacine = false
 	// Token : écrit par l'agent lui-même à l'enrôlement, donc dans le dossier
 	// où le compte du service peut écrire (lisible par lui et les

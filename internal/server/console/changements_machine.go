@@ -22,6 +22,7 @@ type ligneChangement struct {
 	Le                    time.Time
 	Titre, Classe, Detail string
 	Source                string
+	Genre                 string // changements.Type : Cybersécurité seulement
 	Nombre                int    // changements identiques le même jour, regroupés (×N)
 	DetailCourt           string // détail coupé (le reste en dépliant)
 	Ecart                 string // page d'une alerte : « 12 min avant » (SPEC § 189)
@@ -77,7 +78,7 @@ func classeChangement(typ string) string {
 		return "info"
 	case changements.Agent:
 		return "ok"
-	case changements.Droits, changements.Fichier:
+	case changements.Droits, changements.Fichier, changements.Suid:
 		return "attention"
 	case changements.Compte, changements.Tache:
 		return "info"

@@ -94,6 +94,8 @@ func TestLectureCrowdsec(t *testing.T) {
 	faux.Ajouter(fausselapi.Alerte{T: t0.Add(-4 * time.Minute), Scenario: "crowdsecurity/http-probing", Machine: "vps2", Valeur: "192.0.2.2", Simulee: true, Decisions: []fausselapi.Decision{{Fin: t0.Add(time.Hour)}}})
 	faux.Ajouter(fausselapi.Alerte{T: t0.Add(-3 * time.Minute), Scenario: "crowdsecurity/plage", Machine: "vps2", Valeur: "203.0.113.0/24", Portee: "Range", Decisions: []fausselapi.Decision{{Fin: t0.Add(time.Hour)}}})
 
+	neuves := 0 // pour le direct (SPEC § 510) : une alerte relue n'est pas annoncée
+	s.ApresAlertes = func(l []Alerte) { neuves += len(l) }
 	e := tour(t, s, t0)
 	if e.Erreur != "" || !e.Essaye || e.Le.IsZero() || len(e.Listes) != 1 || len(e.Listes[0].Lignes) != 1 || e.Listes[0].Lignes[0].Fin != 0 {
 		t.Fatalf("état : %+v", e)
@@ -112,6 +114,11 @@ func TestLectureCrowdsec(t *testing.T) {
 		if (s.Active(ip, t0) != nil) != oui {
 			t.Errorf("%s banni : %v attendu", ip, oui)
 		}
+	}
+	une := neuves
+	tour(t, s, t0)
+	if une != neuves {
+		t.Errorf("%d alertes annoncées, puis %d", une, neuves)
 	}
 	if m := series(s); m["mirador_crowdsec_joignable"] != 1 || m["mirador_crowdsec_bannissements"] != 2 || m["mirador_crowdsec_alertes_heure"] != 2 {
 		t.Errorf("séries : %v", m)

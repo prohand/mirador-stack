@@ -511,6 +511,15 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 <p class="aide"><small class="aide">{{t "Sous"}} <code>/etc</code>, <code>/opt</code>, <code>/srv</code>, <code>/var/lib</code> {{t "ou"}} <code>/usr/local</code>{{t " ; jamais une clé privée ; 20 chemins."}} {{template "plus" "aide.md#certificats-agent"}}</small></p>{{end}}
 </details>{{end}}
 
+{{if or $s.Fichiers $s.Choisis}}<details class="surv-services" id="surv-fichiers"><summary>{{tf "Fichiers et dossiers surveillés (%d)" (len $s.Choisis)}}</summary>
+<p class="aide"><small class="aide">{{t "Alerte dès qu'un fichier est ajouté, changé ou effacé (relevé toutes les 15 minutes). Seule une empreinte quitte la machine, jamais le contenu."}} {{t "Déjà suivis, sans rien faire : comptes, sudo, SSH, PAM, cron et services."}} {{template "plus" "aide.md#traces-et-bilan"}}</small></p>
+{{if $s.Choisis}}<div class="defile"><table><thead><tr><th>{{t "Chemin"}}</th><th>{{t "Sur la machine"}}</th>{{if $.Admin}}<th>{{t "Choix"}}</th>{{end}}</tr></thead><tbody>
+{{range $s.Choisis}}<tr><td><code>{{.Motif}}</code></td><td>{{if .Classe}}<span class="pastille {{.Classe}}">{{.Resultat}}</span>{{else}}<span class="sous">{{.Resultat}}</span>{{end}}</td>{{if $.Admin}}<td><select class="petit" name="fs.{{.Motif}}" aria-label="{{.Motif}}"><option value="">{{t "Garder"}}</option><option value="retirer">{{t "Retirer"}}</option></select></td>{{end}}</tr>{{end}}
+</tbody></table></div>{{end}}
+{{if and $.Admin $s.Fichiers}}<label class="surv-ajout">{{t "Ajouter des chemins (un par ligne)"}}<textarea name="fichiers_nouveaux" rows="2" maxlength="5000" placeholder="{{"/etc/nginx"}}"></textarea></label>
+<p class="aide"><small class="aide">{{t "Un dossier (ses sous-dossiers compris) ou un fichier, sous"}} <code>/etc</code>, <code>/opt</code>, <code>/srv</code>, <code>/usr/local</code>, <code>/var/lib</code> {{t "ou"}} <code>/var/www</code>{{t " ; 20 chemins."}}</small></p>{{end}}
+</details>{{end}}
+
 {{if or $s.Ignores $s.SvcIgnores $s.Absents}}<h3 class="titre-doux">{{t "Ignoré ou absent"}}</h3>
 <div class="surv-ignores">
 {{range $s.Ignores}}<span class="pastille">{{tf "%s : ignoré" (t .Titre)}}{{if $.Admin}} <select class="petit" name="g.{{.Cle}}" aria-label="{{t .Titre}}" {{if .Bloque}}disabled{{end}}><option value="">—</option><option value="defaut">{{t "Rétablir"}}</option></select>{{end}}</span>{{end}}

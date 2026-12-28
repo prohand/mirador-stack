@@ -40,6 +40,7 @@ import (
 //	mirador_cle_ssh_info{compte,genre,taille,empreinte} (SPEC § 398)
 //	mirador_cles_ssh_motif_lu, mirador_cles_ssh_ailleurs{motif} (SPEC § 402)
 //	mirador_compte_local_info{compte,etat} (SPEC § 404)
+//	fichiers choisis, traces, bilan (SPEC § 511 à 513) : voir traces.go
 //	mirador_base_fichier_info{chemin,conteneur,moteur,programme},
 //	mirador_base_fichier_octets, _journal_octets, _ouverte,
 //	_ecriture_timestamp_seconds{chemin,conteneur} (SPEC § 427)
@@ -71,6 +72,7 @@ type Racine struct {
 	NomConteneur func(id string) string
 	attenteNoms  int
 	nomsBases    map[string]string // derniers noms connus des conteneurs qui ont une base
+	nomsTraces   map[string]string // pareil pour les programmes suspects
 	// Sys : racine de /sys, pour la température des NVMe en direct (SPEC
 	// § 296) ; vide : seulement la valeur SMART de l'assistant.
 	Sys        string
@@ -197,6 +199,7 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 			b.Add("mirador_sshd_info", 1, metrics.L("root", s.SSHD["root"]), metrics.L("mot_de_passe", s.SSHD["mot_de_passe"]),
 				metrics.L("mot_de_passe_vide", s.SSHD["mot_de_passe_vide"]))
 		}
+		r.ajouterSurveillance(b, s)
 	}
 
 	// Invités Proxmox : nom et configuration (la consommation vient de

@@ -367,6 +367,7 @@ type lot struct {
 	parQid    map[string]*Message
 	textes    map[string]string // explication des règles
 	touches   []*Message
+	refus     []connexion // mots de passe refusés, pour le direct
 	err       error
 }
 
@@ -844,8 +845,8 @@ type executeur interface {
 }
 
 // ecrire : les connexions ratées d'abord (une réussie se juge d'après elles),
-// puis Postfix, Rspamd et Dovecot.
-func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaines map[string]CleDKIM) error {
+// puis Postfix, Rspamd et Dovecot. refus : mots de passe refusés, une fois écrits.
+func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaines map[string]CleDKIM, refus func([]connexion)) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -911,7 +912,11 @@ func ecrire(ctx context.Context, db *sql.DB, lu lecture, sansSujet bool, domaine
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	refus(l.refus)
+	return nil
 }
 
 // vieillir : « en cours » depuis trop longtemps. Une ligne en retard remet

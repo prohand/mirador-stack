@@ -53,6 +53,8 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /domains/{nom}", c.admin(c.postDomaineNote))
 	m.HandleFunc("GET /cybersecurity", c.admin(c.pageCyber)) // Cybersécurité (SPEC § 348)
 	m.HandleFunc("POST /cybersecurity", c.admin(c.postCyber))
+	m.HandleFunc("GET /cybersecurity/live", c.admin(c.pageAttaquesDirect)) // grand écran (SPEC § 510)
+	m.HandleFunc("GET /cybersecurity/live/stream", c.admin(c.attaquesDirect))
 	m.HandleFunc("GET /mail", c.admin(c.pageMail)) // Messagerie (SPEC § 375 et 379)
 	m.HandleFunc("GET /mail/message/{id}", c.admin(c.pageMessage))
 	m.HandleFunc("GET "+cheminListeMail, c.admin(c.fragmentMail)) // la page ouverte s'actualise (SPEC § 412)
@@ -2428,7 +2430,7 @@ func (c *Console) donneesAller(q *req) {
 	// Réservées aux administrateurs, ou sans rien à montrer : pas proposées
 	// (SPEC § 468), comme dans le menu.
 	if q.admin() {
-		out = append(out, destination{"Cybersécurité", "Page", "/cybersecurity"}, destination{"Chronologie", "Page", "/cybersecurity?vue=chronologie"},
+		out = append(out, destination{"Cybersécurité", "Page", "/cybersecurity"}, destination{"Chronologie", "Page", "/cybersecurity?vue=chronologie"}, destination{"Attaques en direct", "Page", cheminAttaquesDirect},
 			destination{"Alertes sur les logs", "Page", "/logs/alerts"}, destination{"Adresse IP", "Page", "/address"})
 		if c.opt.Messagerie != nil && c.opt.Messagerie.Regle() {
 			out = append(out, destination{"Messagerie", "Page", cheminMail})

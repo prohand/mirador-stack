@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/geoip"
@@ -25,9 +26,11 @@ import (
 const (
 	joursCyber       = 7
 	maxAdressesCyber = 10 // les plus insistantes ; la liste de blocage a le reste
-	maxLignesCyber   = 20 // connexions montrées
-	minRatesCyber    = 10 // comme l'alerte SshReussiApresEchecs (SPEC § 343)
-	maxMachinesCyber = 50 // au-delà : « voir toutes les machines »
+	// Un pays ou un genre choisi sur la carte (SPEC § 510).
+	maxAdressesFiltre = 100
+	maxLignesCyber    = 20 // connexions montrées
+	minRatesCyber     = 10 // comme l'alerte SshReussiApresEchecs (SPEC § 343)
+	maxMachinesCyber  = 50 // au-delà : « voir toutes les machines »
 )
 
 // --- Connexions ratées à mirador -------------------------------------------------
@@ -58,6 +61,7 @@ func (c *Console) noterEchec(ip, nom, raison string) {
 		return
 	}
 	ip = a.Unmap().WithZone("").String()
+	c.opt.Attaques.Noter(attaques.Evenement{Genre: attaques.Mirador, IP: ip, Lieu: "mirador", Le: c.maintenant()})
 	c.echecs.mu.Lock()
 	defer c.echecs.mu.Unlock()
 	if c.echecs.attente == nil {
@@ -258,7 +262,8 @@ type machineCyber struct {
 	Ports         int
 	PortsConnus   bool
 	Conteneurs    int
-	Rang          int // plus grand : plus exposée
+	Bilan         *bilanMachine // nil : pas de note
+	Rang          int           // plus grand : plus exposée
 }
 
 // machinesCyber : une ligne par machine dont mirador sait quelque chose, la
@@ -424,7 +429,7 @@ func (c *Console) changementsCyber(ctx context.Context, f filtreChangements, typ
 		c.lectureRatee(ctx, "cybersécurité : changements", err)
 		total += n
 		for _, x := range cs {
-			ls = append(ls, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type), Detail: x.Detail, Source: x.Machine, Nombre: 1})
+			ls = append(ls, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type), Detail: x.Detail, Source: x.Machine, Genre: x.Type, Nombre: 1})
 		}
 	}
 	slices.SortStableFunc(ls, func(a, b ligneChangement) int { return b.Le.Compare(a.Le) })
@@ -521,7 +526,8 @@ func (c *Console) ligneResumeSecurite(ctx context.Context, debut, fin time.Time,
 // --- Réglages du serveur SSH ------------------------------------------------------------------
 
 type sshdMachine struct {
-	machine, cle, court, gravite string // cle vide : clé seulement, rien à dire
+	machine, cle, court, gravite string // cle vide : clé seulement, rien à dire ; sinon le plus grave
+	mdp, vide, root              bool   // mots de passe acceptés ; et vides ; et pour root
 }
 
 // sshdParMachine : réglage du serveur SSH de chaque machine (SPEC § 347).
@@ -537,12 +543,14 @@ func (c *Console) sshdParMachine(ctx context.Context, t time.Time) []sshdMachine
 			continue
 		}
 		vus[m] = true
-		x := sshdMachine{machine: m}
+		x := sshdMachine{machine: m, mdp: e.Etiquettes.Get("mot_de_passe") == "oui"}
+		x.vide = x.mdp && e.Etiquettes.Get("mot_de_passe_vide") == "oui"
+		x.root = x.mdp && e.Etiquettes.Get("root") == "yes"
 		switch {
-		case e.Etiquettes.Get("mot_de_passe") != "oui":
-		case e.Etiquettes.Get("mot_de_passe_vide") == "oui":
+		case !x.mdp:
+		case x.vide:
 			x.cle, x.court, x.gravite = "ssh-vide|"+m, "mot de passe vide accepté", "erreur"
-		case e.Etiquettes.Get("root") == "yes":
+		case x.root:
 			x.cle, x.court, x.gravite = "ssh-root|"+m, "root par mot de passe", "erreur"
 		default:
 			x.cle, x.court, x.gravite = "ssh-mdp|"+m, "mot de passe accepté", "attention"

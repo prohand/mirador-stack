@@ -45,7 +45,7 @@ func (s *Serveur) ouvrirMessagerie(cle []byte, journal *slog.Logger) *messagerie
 		Publiee: func(ctx context.Context, depot string) (string, error) {
 			tag, err := flotte.DernierTagGitHub(ctx, flotte.SourceGitHub{}, depot)
 			return strings.TrimPrefix(tag, "v"), err
-		}}
+		}, ApresRefus: s.apresRefusMail}
 }
 
 // clesMail : domaines des serveurs de messagerie et leur clé DKIM (SPEC § 373).

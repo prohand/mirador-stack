@@ -15,3 +15,6 @@ func identite(os.FileInfo) idFichier { return idFichier{} }
 
 // aRoot : jamais sous Windows (aucun programme n'est lancé).
 func aRoot(os.FileInfo) bool { return false }
+
+// proprietaire : inconnu sous Windows.
+func proprietaire(os.FileInfo) (uint32, bool) { return 0, false }

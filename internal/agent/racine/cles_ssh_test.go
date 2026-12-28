@@ -102,7 +102,7 @@ func TestClesAilleurs(t *testing.T) {
 	if err := os.Symlink(r+"/secret", r+"/home/alice/.cles/liste"); err != nil {
 		t.Fatal(err)
 	}
-	if s := lireSecurite(r); len(s.ClesSSH) != 0 || len(s.Fichiers) != 1 || !slices.Equal(s.ClesAilleurs, []string{"reseau"}) {
+	if s := lireSecurite(r); len(s.ClesSSH) != 0 || len(s.Fichiers) != 2 || !slices.Equal(s.ClesAilleurs, []string{"reseau"}) {
 		t.Errorf("%+v", s)
 	}
 }

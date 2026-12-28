@@ -16,6 +16,7 @@ import (
 	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/cyber"
 )
 
 // Types de message.
@@ -336,6 +337,9 @@ func Texte(m *Message, o Mise) string {
 		}
 		if a.Description != "" {
 			b.WriteString(ital(i18n.Message(l, a.Description)) + "\n")
+		}
+		if x, ok := cyber.TypeDeRegle(a.Regle, a.Etiquettes.Get); ok { // SPEC § 514
+			b.WriteString(e("🎯 "+i18n.Tf(l, "Ressemble à : %s (%s)", i18n.T(l, x.Nom), x.ID)) + "\n")
 		}
 		if !a.AbsenteDepuis.IsZero() { // SPEC § 46
 			fmt.Fprintf(&b, "%s\n", e(i18n.Tf(l, "📡 Données absentes depuis %s (%s) : la machine n'envoie plus rien",
