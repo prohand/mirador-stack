@@ -49,6 +49,8 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
 	m.HandleFunc("GET /domains", c.lecture(c.pageDomaines)) // Domaines (SPEC § 393)
 	m.HandleFunc("POST /domains", c.admin(c.postDomaines))
+	m.HandleFunc("GET /domains/{nom}", c.lecture(c.pageDomaine)) // fiche (SPEC § 470)
+	m.HandleFunc("POST /domains/{nom}", c.admin(c.postDomaineNote))
 	m.HandleFunc("GET /cybersecurity", c.admin(c.pageCyber)) // Cybersécurité (SPEC § 348)
 	m.HandleFunc("POST /cybersecurity", c.admin(c.postCyber))
 	m.HandleFunc("GET /mail", c.admin(c.pageMail)) // Messagerie (SPEC § 375 et 379)

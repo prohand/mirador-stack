@@ -1,0 +1,54 @@
+{{define "contenu"}}{{$d := .D}}{{$m := $d.Mails}}{{$l := $d.L}}
+<p><a href="/domains">‹ {{t "Tous les domaines"}}</a></p>
+<div class="titre-page"><div><h1>{{$d.Nom}}</h1><p>{{t "Tout ce que mirador sait de ce domaine. Relu une fois par jour."}}</p></div>{{if and .Admin $m.Possible}}<div class="actions">{{template "dom-relire" (dict "CSRF" .CSRF "Domaine" $d.Nom)}}</div>{{end}}</div>
+{{if $d.Incomplet}}<p class="message erreur" role="alert">{{t "Lecture incomplète : une partie des données n'a pas pu être lue, il peut manquer des points. Recharger la page ; détail dans le journal du serveur."}}</p>{{end}}
+{{template "dom-afaire" (dict "D" $d "Admin" .Admin)}}
+{{if $d.SansDNS}}<p class="message">{{t "Le DNS de ce domaine n'est pas surveillé : ni ses serveurs, ni ses sites, ni ses mails."}}{{if .Admin}} <a href="/domains#domaines-suivis">{{t "Le surveiller"}} ›</a>{{end}}</p>{{end}}
+
+<div class="dom-duo"><section class="carte" id="registre"><h2>{{t "Chez le registre"}}</h2>
+<dl class="mail-fiche"><dt>{{t "Expire"}}</dt><dd>{{with $l.Expiration}}<span class="pastille {{.Classe}}">{{.Expire}}</span>{{with $d.ExpireLe}} {{.}}{{end}}{{with .Erreur}} <small class="doux">{{t .}}</small>{{end}}{{with .Verifie}} <small class="doux">{{.}}</small>{{end}}{{else}}<span class="doux">{{t "pas encore lu"}}</span>{{end}}</dd>
+<dt>{{t "Bureau d'enregistrement"}}</dt><dd>{{with $l.Registre.Bureau}}{{.}}{{else}}<span class="doux">{{t "inconnu"}}</span>{{end}}</dd>
+<dt>{{t "Verrou de transfert"}}</dt><dd>{{if $l.Registre.Verrouille}}<span class="pastille ok">{{t "verrouillé"}}</span>{{else if $l.SansVerrou}}<span class="pastille info">{{t "sans verrou"}}</span> <small class="doux">{{t "s'active chez le bureau d'enregistrement"}}</small>{{else if $l.Registre.Etats}}<small class="doux">{{t "pas affiché pour cette extension"}}</small>{{else}}<span class="doux">{{t "inconnu"}}</span>{{end}}{{if $l.Registre.Transfert}} <span class="pastille erreur">{{t "transfert en cours"}}</span>{{end}}{{if $l.Registre.Suspendu}} <span class="pastille erreur">{{t "suspendu"}}</span>{{end}}</dd>
+{{with $d.CreeLe}}<dt>{{t "Créé le"}}</dt><dd>{{.}}</dd>{{end}}
+<dt>{{t "Serveurs DNS"}}</dt><dd>{{if $l.Serveurs}}{{$l.Serveurs}}{{if $l.NSChange}} <span class="pastille erreur">{{t "changés"}}</span>{{end}}{{else if $l.Suivi}}<span class="doux">{{t "vérification en attente"}}</span>{{else}}<span class="doux">{{t "pas surveillés"}}</span>{{end}}</dd></dl></section>
+
+<section class="carte" id="note"><h2>{{t "Vos notes"}}</h2>{{$n := $d.Note}}
+{{if .Admin}}<form method="post" action="/domains/{{$d.Nom}}" class="dom-note">{{template "csrf" $.CSRF}}
+<div><label for="dn-prix">{{t "Prix par an"}} ({{$d.Devise}})</label><input id="dn-prix" name="domaine_prix" inputmode="decimal" maxlength="12" placeholder="12,50" autocomplete="off" value="{{with index $.Saisie "domaine_prix"}}{{.}}{{else}}{{$d.Prix}}{{end}}"></div>
+<div><label for="dn-renouv">{{t "Renouvellement"}}</label><select id="dn-renouv" name="domaine_renouvellement"><option value="">{{t "pas écrit"}}</option><option value="auto"{{if eq $n.Renouvellement "auto"}} selected{{end}}>{{t "automatique"}}</option><option value="manuel"{{if eq $n.Renouvellement "manuel"}} selected{{end}}>{{t "à la main"}}</option></select></div>
+<div class="large"><label for="dn-qui">{{t "Qui s'en occupe"}}</label><input id="dn-qui" name="domaine_responsable" maxlength="100" autocomplete="off" value="{{with index $.Saisie "domaine_responsable"}}{{.}}{{else}}{{$n.Responsable}}{{end}}"></div>
+<div class="large"><label for="dn-note">{{t "Note"}}</label><textarea id="dn-note" name="domaine_note" rows="3" maxlength="1000">{{with index $.Saisie "domaine_note"}}{{.}}{{else}}{{$n.Note}}{{end}}</textarea></div>
+<p class="large"><button>{{t "Enregistrer"}}</button></p></form><p class="aide"><small>{{t "Lisible par tous les comptes qui voient cette page : pas de mot de passe ici."}}{{with $n.Par}} {{tf "Écrit par %s," .}} {{dateS $n.Le}}.{{end}}</small></p>
+{{if not $n.Vide}}{{template "dom-note" (dict "Prix" $d.Prix "Devise" $d.Devise "N" $n "Classe" "dom-papier")}}{{end}}
+{{else if $n.Vide}}<p class="vide">{{t "Rien d'écrit."}}</p>
+{{else}}{{template "dom-note" (dict "Prix" $d.Prix "Devise" $d.Devise "N" $n "Classe" "")}}{{end}}</section></div>
+
+{{if $d.Sites}}<section class="carte" id="sites"><h2>{{t "Sites et sous-domaines"}}</h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Nom"}}</th><th>{{t "Mène à"}}</th><th>{{t "Machine"}}</th><th data-etat>{{t "Sonde"}}</th></tr></thead><tbody>
+{{range $d.Sites}}<tr><td class="cyber-chemin"><b>{{.Nom}}</b></td><td class="cyber-chemin">{{with .Alias}}<small>→ {{.}}</small> {{end}}{{if .Perdu}}<span class="pastille attention">{{t "ce nom n'existe plus"}}</span>{{else if .Adresses}}<small>{{joindre .Adresses}}</small>{{else if .Interne}}<small class="doux">{{t "adresse interne (DNS local)"}}</small>{{else if .Lu}}<small class="doux">{{t "aucune adresse"}}</small>{{else}}<small class="doux">{{t "pas encore lu"}}</small>{{end}}</td>
+<td{{if not .Machines}} class="cyber-rien"{{end}}>{{with .Machines}}{{.}}{{else}}<span class="doux">–</span>{{end}}</td>
+<td{{if not .Sondes}} class="cyber-rien"{{end}}>{{range .Sondes}}<a href="/probes/{{.Nom}}" title="{{.Nom}}" class="pastille {{.Classe}}">{{t .Etat}}</a> {{else}}<span class="doux">–</span>{{end}}</td></tr>
+{{end}}</tbody></table></div>
+<p class="aide"><small>{{t "Noms trouvés dans vos sondes et dans les certificats publics (si cette lecture est activée). Une alerte part quand toutes les adresses d'un site changent vers une adresse qui n'est à aucune de vos machines."}}{{if $d.EnTrop}} {{tf "%d noms de plus ne sont pas lus." $d.EnTrop}}{{end}}</small></p></section>{{end}}
+
+{{if $m.Domaines}}<section class="carte" id="mails"><h2>{{t "Faux mails en votre nom"}}</h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Domaine"}}</th><th>{{t "SPF"}}</th><th>{{t "DKIM"}}</th><th>{{t "DMARC"}}</th></tr></thead><tbody>
+{{range $m.Domaines}}<tr><td><b>{{.Nom}}</b></td>{{if .Connu}}<td>{{template "point-dns" .SPF}}</td><td>{{template "point-dns" .DKIM}}</td><td>{{template "point-dns" .DMARC}}</td>{{else}}<td colspan="3"><span class="doux">{{t "vérification en attente"}}</span></td>{{end}}</tr>
+{{end}}</tbody></table></div>
+<details class="aide-repliee"><summary>{{t "Comment corriger"}}</summary><ul class="aide"><li><b>{{t "SPF"}}</b>{{t " : "}}{{t "quels serveurs ont le droit d'envoyer. À terminer par « -all » ou « ~all »."}}</li><li><b>{{t "DKIM"}}</b>{{t " : "}}{{t "une signature sur chaque mail. La clé est donnée par votre serveur de mails."}}</li><li><b>{{t "DMARC"}}</b>{{t " : "}}{{t "quoi faire d'un faux. Commencer par « v=DMARC1; p=none; rua=mailto:… », lire les rapports, puis passer à « p=quarantine » et « p=reject »."}}</li><li>{{t "Domaine qui n'envoie jamais de mail : « v=spf1 -all » et « v=DMARC1; p=reject »."}}</li></ul></details></section>{{end}}
+
+{{if $m.Domaines}}<section class="carte" id="livraison"><h2>{{t "Chiffrement à l'arrivée"}}</h2><div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Domaine"}}</th><th>{{t "MTA-STS"}}</th><th>{{t "TLS-RPT"}}</th><th>{{t "DANE"}}</th><th>{{t "DNSSEC"}}</th></tr></thead><tbody>
+{{range $m.Domaines}}<tr><td><b>{{.Nom}}</b></td>{{if .Connu}}{{range .Livraison}}<td>{{template "point-dns" .}}</td>{{end}}{{else}}<td colspan="4"><span class="doux">{{t "vérification en attente"}}</span></td>{{end}}</tr>
+{{end}}</tbody></table></div><details class="aide-repliee"><summary>{{t "À quoi ça sert"}}</summary><ul class="aide"><li><b>{{t "MTA-STS"}}</b>{{t " : "}}{{t "oblige les autres serveurs à chiffrer les mails qu'ils vous envoient. Facultatif."}}</li><li><b>{{t "TLS-RPT"}}</b>{{t " : "}}{{t "ils vous préviennent si le chiffrement échoue."}}</li><li><b>{{t "DANE"}}</b>{{t " : "}}{{t "votre certificat est écrit dans le DNS ; demande DNSSEC."}}</li><li><b>{{t "DNSSEC"}}</b>{{t " : "}}{{t "signe les réponses du DNS. S'active chez le bureau d'enregistrement."}}</li></ul></details></section>{{end}}
+
+{{if $d.CAA}}<section class="carte" id="caa"><h2>{{t "Autorités permises (CAA)"}}</h2>
+<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Domaine"}}</th><th>{{t "Peuvent créer un certificat"}}</th><th>{{t "À faire"}}</th></tr></thead><tbody>
+{{range $d.CAA}}<tr><td><b>{{.Domaine}}</b></td><td>{{if not .Connu}}<span class="doux">{{t "vérification en attente"}}</span>{{else if .Limite}}<span class="pastille ok">{{t "limité"}}</span> {{if .Permises}}<small>{{joindre .Permises}}</small>{{else}}<small>{{t .Point.Texte}}</small>{{end}}{{else if eq .Point.Etat "attention"}}<span class="pastille attention">{{t "à revoir"}}</span> <small>{{t .Point.Texte}}</small>{{else}}<small class="doux">{{t .Point.Texte}}</small>{{end}}</td>
+<td class="cyber-chemin{{if not (or .Lignes .Oubliees)}} cyber-rien{{end}}">{{if .Lignes}}{{range .Lignes}}<code>{{.}}</code><br>{{end}}{{else if .Oubliees}}<small>{{t "Vue sur un certificat, mais pas permise :"}} {{joindre .Oubliees}}. {{t "Encore utilisée ? L'ajouter, sinon son renouvellement sera refusé."}}</small>{{else}}<span class="doux">–</span>{{end}}</td></tr>
+{{end}}</tbody></table></div>
+<p class="aide"><small>{{t "Une ligne CAA dans le DNS dit quelles autorités ont le droit de créer un certificat pour ce domaine et ses sous-domaines. Facultatif. Ligne proposée : d'après les autorités déjà vues dans les journaux publics ; vérifier qu'il n'en manque aucune avant de l'écrire. Exemple : « example.org. CAA 0 issue \"letsencrypt.org\" »."}}</small></p></section>{{end}}
+
+{{template "dom-certificats" (dict "D" $d "Admin" .Admin)}}
+
+{{template "dom-changements" $d}}
+{{end}}

@@ -168,6 +168,18 @@ func (c *Console) machinesParAdresse(ctx context.Context) map[string][]string {
 	return out
 }
 
+// AdressesSiennes dit si une adresse est à vous : celle d'une machine du parc,
+// ou écrite dans « Vu d'Internet » (SPEC § 470). Erreur : une
+// partie manque.
+func (c *Console) AdressesSiennes(ctx context.Context) (func(string) bool, error) {
+	machines, err := c.adressesMachines(ctx)
+	ecrites, err2 := portsinternet.Lire(ctx, c.db)
+	return func(ip string) bool {
+		a, err := netip.ParseAddr(ip)
+		return err == nil && (slices.Contains(ecrites, ip) || slices.ContainsFunc(machines, func(x adresseConnue) bool { return x.Prefixe.Contains(a) }))
+	}, errors.Join(err, err2)
+}
+
 func nomsCourts(l []string) string {
 	if len(l) > 4 {
 		return strings.Join(l[:4], ", ") + "…"

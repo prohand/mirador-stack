@@ -145,6 +145,11 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 			if !d.Expire.IsZero() {
 				ajout(domaines.Metrique, float64(d.Expire.Unix()), "domaine", d.Nom)
 			}
+			for _, c := range d.Registre.Recents() {
+				if t.Sub(time.Unix(c.Le, 0)) < gardeFait {
+					ajout(domaines.MetriqueRegistre, 1, "domaine", d.Nom, "quoi", c.Quoi)
+				}
+			}
 		}
 	}
 

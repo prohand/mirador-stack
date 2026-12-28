@@ -106,6 +106,7 @@ type Serveur struct {
 	images       *imagesdocker.Suivi  // images Docker plus récentes (SPEC § 400)
 	ports        *portsinternet.Suivi // SPEC § 367
 	dns          *dnspublic.Suivi     // SPEC § 372 et 373
+	domaines     *domaines.Suivi      // SPEC § 393 et 470
 	mail         *messagerie.Parc     // SPEC § 375 et 379
 	pangolin     *pangolin.Suivi      // SPEC § 411
 	rapports     *rapportsmail.Suivi  // SPEC § 381
@@ -302,7 +303,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	}
 	ouverts = append(ouverts, dbRapports.Close)
 	s.dns = &dnspublic.Suivi{DB: s.db, Journal: journal.With("composant", "dns-public"), DNS: net.DefaultResolver,
-		Adresses: func(ctx context.Context) ([]string, error) { return portsinternet.Lire(ctx, s.db) }, Messagerie: s.clesMail, Question: dnspublic.QuestionSysteme}
+		Adresses: func(ctx context.Context) ([]string, error) { return portsinternet.Lire(ctx, s.db) }, Messagerie: s.clesMail, Question: dnspublic.QuestionSysteme, Alias: dnspublic.AliasSysteme, Noms: s.nomsConnus}
+	s.domaines = &domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
+		Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }, Autres: s.domainesPrincipaux}
 	s.rapports = &rapportsmail.Suivi{DB: dbRapports, Reglages: s.db, Cle: cle, Journal: journal.With("composant", "rapports-mail"),
 		Domaines: console.DomainesRapports(s.dns), Autres: s.mail.Rapports}
 	if err := s.rapports.Ouvrir(ctx); err != nil {
@@ -380,7 +383,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Journal: journal.With("composant", "cve")}
 	s.images = &imagesdocker.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "images-docker"))},
 		Client: cve.ClientHTTP(), Journal: journal.With("composant", "images-docker")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Messagerie: s.mail, Pangolin: s.pangolin, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
@@ -420,8 +423,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			(&ipam.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "ipam"))},
 				Journal: journal.With("composant", "ipam"), Signaler: s.postier.Signaler, Langue: s.postier.Langue}).Boucle,
 			// Expiration des noms de domaine (demande du 27/11).
-			(&domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
-				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }, Autres: s.domainesPrincipaux}).Boucle,
+			s.domaines.Boucle,
 			func(ctx context.Context) { s.certificats.Boucle(ctx, s.console.CertificatsActifs) },
 			func(ctx context.Context) { s.images.Boucle(ctx, s.console.ImagesActives) },
 			// Paquets en attente : « En attente depuis » (SPEC § 233).

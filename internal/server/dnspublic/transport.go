@@ -241,6 +241,8 @@ type Changement struct {
 	Quoi  string `json:"quoi"`
 	Avant string `json:"avant,omitempty"`
 	Apres string `json:"apres,omitempty"`
+	// Hotes : noms concernés, pour un changement d'adresse (SPEC § 470).
+	Hotes []string `json:"hotes,omitempty"`
 }
 
 const (
@@ -277,7 +279,7 @@ func (d Domaine) comparer(avant Domaine, autres []releve, t time.Time) Domaine {
 			d.Changements = append(d.Changements, Changement{Le: t.Unix(), Quoi: x.quoi, Avant: vieux, Apres: neuf})
 		}
 	}
-	d.Changements = d.Changements[max(0, len(d.Changements)-maxChangements):]
+	d.Changements = borner(d.Changements)
 	return d
 }
 
@@ -360,10 +362,20 @@ func serveursDNS(fichiers ...string) (l []string) {
 
 // demander : recursif, le serveur cherche la réponse pour nous ; sinon il doit
 // la connaître lui-même (il fait autorité).
-func demander(ctx context.Context, d *net.Dialer, srv, nom string, genre dnsmessage.Type, recursif bool) ([][]byte, error) {
+func demander(ctx context.Context, d *net.Dialer, srv, nom string, genre dnsmessage.Type, recursif bool) (l [][]byte, err error) {
+	err = poser(ctx, d, srv, nom, genre, recursif, func(b []byte, id [2]byte, n dnsmessage.Name) (coupe bool, err error) {
+		l, coupe, err = lireReponse(b, id, n, genre)
+		return coupe, err
+	})
+	return l, err
+}
+
+// poser la question en UDP, puis en TCP si la réponse est trop longue. lire
+// dit si elle est coupée.
+func poser(ctx context.Context, d *net.Dialer, srv, nom string, genre dnsmessage.Type, recursif bool, lire func(b []byte, id [2]byte, n dnsmessage.Name) (coupe bool, err error)) error {
 	n, err := dnsmessage.NewName(strings.TrimSuffix(nom, ".") + ".")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var id [2]byte
 	_, _ = rand.Read(id[:])
@@ -371,22 +383,22 @@ func demander(ctx context.Context, d *net.Dialer, srv, nom string, genre dnsmess
 		Questions: []dnsmessage.Question{{Name: n, Type: genre, Class: dnsmessage.ClassINET}}}
 	paquet, err := q.Pack()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, reseau := range []string{"udp", "tcp"} {
 		b, err := echanger(ctx, d, reseau, srv, paquet)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		l, coupe, err := lireReponse(b, id, n, genre)
+		coupe, err := lire(b, id, n)
 		if err == nil && !recursif && b[2]&4 == 0 {
-			return nil, errors.New("ce serveur DNS ne connaît pas la zone")
+			return errors.New("ce serveur DNS ne connaît pas la zone")
 		}
 		if err != nil || !coupe {
-			return l, err
+			return err
 		}
 	}
-	return nil, errors.New("réponse DNS coupée")
+	return errors.New("réponse DNS coupée")
 }
 
 func echanger(ctx context.Context, d *net.Dialer, reseau, srv string, paquet []byte) ([]byte, error) {
@@ -422,26 +434,35 @@ func echanger(ctx context.Context, d *net.Dialer, reseau, srv string, paquet []b
 	return b, err
 }
 
+var errReponse = errors.New("réponse DNS illisible")
+
+// ouvrirReponse : c'est bien la réponse à notre question. Coupée : rien
+// d'autre n'est regardé.
+func ouvrirReponse(p *dnsmessage.Parser, b []byte, id [2]byte, nom dnsmessage.Name, genre dnsmessage.Type) (dnsmessage.Header, error) {
+	h, err := p.Start(b)
+	if err != nil || !bytes.Equal(b[:2], id[:]) || !h.Response {
+		return dnsmessage.Header{}, errReponse
+	}
+	if h.Truncated {
+		return h, nil
+	}
+	if h.RCode != dnsmessage.RCodeSuccess && h.RCode != dnsmessage.RCodeNameError {
+		return h, errors.New("le DNS refuse de répondre")
+	}
+	q, err := p.AllQuestions()
+	if err != nil || len(q) != 1 || q[0].Type != genre || !strings.EqualFold(q[0].Name.String(), nom.String()) {
+		return h, errors.New("réponse DNS à une autre question")
+	}
+	return h, nil
+}
+
 // lireReponse : contenu des enregistrements du genre demandé (alias suivis par
 // le serveur DNS).
 func lireReponse(b []byte, id [2]byte, nom dnsmessage.Name, genre dnsmessage.Type) (l [][]byte, coupe bool, err error) {
 	var p dnsmessage.Parser
-	h, err := p.Start(b)
-	if err != nil || !bytes.Equal(b[:2], id[:]) || !h.Response {
-		return nil, false, errors.New("réponse DNS illisible")
-	}
-	if h.Truncated {
-		return nil, true, nil
-	}
-	if h.RCode == dnsmessage.RCodeNameError {
-		return nil, false, nil
-	}
-	if h.RCode != dnsmessage.RCodeSuccess {
-		return nil, false, errors.New("le DNS refuse de répondre")
-	}
-	q, err := p.AllQuestions()
-	if err != nil || len(q) != 1 || q[0].Type != genre || !strings.EqualFold(q[0].Name.String(), nom.String()) {
-		return nil, false, errors.New("réponse DNS à une autre question")
+	h, err := ouvrirReponse(&p, b, id, nom, genre)
+	if err != nil || h.Truncated || h.RCode == dnsmessage.RCodeNameError {
+		return nil, h.Truncated, err
 	}
 	for {
 		r, err := p.AnswerHeader()
@@ -449,17 +470,17 @@ func lireReponse(b []byte, id [2]byte, nom dnsmessage.Name, genre dnsmessage.Typ
 			return l, false, nil
 		}
 		if err != nil {
-			return nil, false, errors.New("réponse DNS illisible")
+			return nil, false, errReponse
 		}
 		if r.Type != genre {
 			if err := p.SkipAnswer(); err != nil {
-				return nil, false, errors.New("réponse DNS illisible")
+				return nil, false, errReponse
 			}
 			continue
 		}
 		x, err := p.UnknownResource()
 		if err != nil {
-			return nil, false, errors.New("réponse DNS illisible")
+			return nil, false, errReponse
 		}
 		l = append(l, x.Data)
 	}

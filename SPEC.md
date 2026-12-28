@@ -25043,3 +25043,35 @@ ceux de la liste donnée à l'utilisateur ; ils sont repris dans les commits et 
 - **Tests** : `TestGroupe`, `TestGroupeBorne`, `TestCadence`, `TestLotUrgent`, `TestLogsUneSeuleRequete`, `TestConnexionPartagee`, `TestLogsAttente`,
   `TestRegarde` ; bancs `BenchmarkAppels`, `BenchmarkGroupe`. **Pas essayé** : derrière un vrai proxy d'entreprise, vrai UniFi, vrai Leazone.
   **À mettre à jour** : le serveur d'abord, puis les agents et le collecteur (dans l'autre ordre tout marche, sans le gain sur les logs).
+
+## 470. Page Domaines : à faire, registre, sites, fiche, notes (demande du 28/12) **[À valider]**
+
+- **Demande** : « Est-ce que l'on peut ajouter des choses et améliorer la page domaine ? », sept points proposés, « Fais tout ».
+- **1. Registre** : bureau d'enregistrement, verrou de transfert, date de création. Alerte critique *DomaineRegistre* (« Domaine peut-être
+  transféré ») si le bureau change, si le verrou est retiré, si un transfert est en cours ou si le domaine est suspendu. Lu dans la même réponse
+  RDAP que la date d'expiration : aucune demande de plus. Les noms de personnes de la réponse ne sont ni lus ni gardés.
+- **2. Adresse des sites** (A et AAAA) : avertissement *DomaineAdresse* quand toutes les adresses d'un site changent, vers une qui n'est à aucune
+  de vos machines ni écrite dans « Vu d'Internet ». Un réseau déjà vu (/24 en IPv4, /48 en IPv6) n'est pas un changement : les CDN tournent. La
+  première lecture apprend sans rien dire ; une panne du DNS n'est jamais prise pour un changement.
+- **3. « À faire »** en haut de page, du plus grave au moins grave : ce que la page Cybersécurité dit des domaines, plus les dates. Cinq points
+  montrés, les autres et les conseils facultatifs repliés. SPF, DKIM, DMARC et CAA : la ligne à écrire (nom, type, valeur) avec « Copier », seulement
+  quand mirador la connaît. Un point accepté par « C'est voulu » n'y revient pas.
+- **4. Fiche par domaine** (`/domains/<domaine>`) : registre, notes, sites, faux mails, chiffrement, CAA, certificats, changements. Un sous-domaine
+  mène à la fiche de son domaine ; un nom inconnu : « introuvable ».
+- **5. Sites et sous-domaines** : adresse, alias, machine qui la porte, état de la sonde. Un alias vers un nom qui n'existe plus est signalé :
+  quelqu'un d'autre peut parfois reprendre ce nom. Noms pris dans les sondes et les certificats publics (si activés), 40 par domaine au plus.
+- **6. « Relire maintenant »** : DNS, registres et certificats. Dix minutes au moins entre deux lectures des registres et des certificats.
+- **7. Notes** : prix par an, renouvellement automatique ou à la main, qui s'en occupe, texte libre. Somme des prix sous la liste.
+- **Limites** : les extensions de pays (`.fr`…) ne montrent pas le verrou, donc rien n'est reproché ; `.eu`, `.de`, `.io`, `.be` n'ont pas de
+  registre RDAP public connu (déjà le cas pour l'expiration). Un alias perdu n'est vu que si son nom est dans une sonde ou un certificat.
+- **Menaces** : aucun port, aucun nouveau service extérieur. Les réponses du DNS et des registres sont bornées et affichées comme du texte. Les
+  noms internes ne sortent pas plus qu'avant : seuls les noms placés sous un domaine suivi sont demandés, au résolveur du serveur. Notes : écrites par un
+  administrateur, dans le journal d'audit sans leur contenu, lisibles par les comptes en lecture (la page le dit : pas de mot de passe). Comptes
+  limités à un site : page fermée, comme avant. La ligne proposée est à vérifier avant de l'écrire : mirador ne touche jamais au DNS.
+- **Coût** : trois questions DNS par nom et par jour. Cas ordinaire (5 domaines, 40 noms) : 6 Ko en base, relus en 0,07 ms chaque minute.
+  Pire cas permis (50 domaines, 2 000 noms) : 6 000 questions par jour, 254 Ko en base, 4,8 ms par minute (0,008 % d'un cœur) et 1,2 Mo de mémoire
+  le temps de la lecture ; page 11 ms. Disque : une écriture par relecture. Agents et collecteur : rien.
+- **Tests** : `TestRegistre`, `TestRegistreChange`, `TestRegistreEnBase`, `TestNotes`, `TestRepartir`, `TestAdressesSites`, `TestBorner`,
+  `TestHotesPanne`, `TestAlias`, `TestProposer`, `TestFicheDomaine`, `TestMesureDomaines`, `TestPageCAA`. Interface mesurée dans les huit
+  apparences, jour et nuit, à 390 et 1400 px (contraste, débordement), à 768 et 1024 px en Classique ; clavier et impression. **Pas essayé** : vos domaines, un vrai transfert, un vrai
+  détournement. **À mettre à jour** : le serveur seulement.

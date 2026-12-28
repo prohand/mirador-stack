@@ -6691,3 +6691,21 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 }
 /* Messagerie : liste plus large, les sujets se lisent en entier. */
 @media (min-width: 1600px) { .mail-colonnes { grid-template-columns: 190px minmax(380px, 34%) minmax(0, 1fr); } }
+
+/* Domaines (SPEC § 470) : « À faire », lignes DNS à copier, fiche. */
+.dom-points .a { align-self: flex-start; }
+.dom-ligne { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin: 6px 0 0 17px; padding: 6px 12px; border-left: 3px solid var(--bord); font-size: 13px; }
+.dom-ligne > small { flex: 1 0 100%; }
+.dom-ligne code { overflow-wrap: anywhere; }
+.dom-aide { margin: 4px 0 0 17px; } .dom-aide > summary, .dom-conseils > summary { cursor: pointer; }
+.dom-conseils { margin-top: 12px; }
+.dom-texte { white-space: pre-line; }
+.dom-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 16px; }
+.dom-duo > .carte { margin: 0; min-width: 0; }
+.dom-note { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; max-width: none; }
+.dom-note > .large { grid-column: 1 / -1; margin: 0; }
+.dom-note label { display: block; margin: 0 0 4px; }
+.dom-note :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
+@media (max-width: 640px) { .dom-note { grid-template-columns: minmax(0, 1fr); } .dom-ligne { margin-left: 0; } .dom-aide { margin-left: 0; } }
+.dom-papier { display: none; }
+@media print { .dom-ligne button, #note form { display: none; } .dom-papier { display: grid; } }

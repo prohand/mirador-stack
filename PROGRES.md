@@ -5231,6 +5231,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   Serveur sous charge : 210 Mo au plus (216 avant), 7,6 % d'un cœur (7,3 avant : pareil, ce test n'envoie pas de petits lots).
 - **Pas essayé** : vrai proxy d'entreprise, vrai UniFi, vrai Leazone. **À mettre à jour** : le serveur, puis les agents et le collecteur.
 
+## Page Domaines : à faire, registre, sites, fiche, notes (SPEC § 470) **[À valider]**
+
+- « À faire » avec la ligne DNS à copier ; bureau d'enregistrement et verrou de transfert ; adresse des sites et alias perdus ; une fiche par
+  domaine ; « Relire maintenant » ; notes (prix, renouvellement, qui s'en occupe). Deux alertes de plus : *DomaineRegistre*, *DomaineAdresse*.
+- **Mesures** : trois questions DNS par nom et par jour, aucune demande de plus aux registres. 5 domaines et 40 noms : 6 Ko en base, 0,07 ms par
+  minute. Pire cas (50 domaines, 2 000 noms) : 254 Ko, 4,8 ms par minute, 1,2 Mo le temps de la lecture, page en 11 ms.
+- **Pas essayé** : vos domaines, un vrai transfert, un vrai détournement. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -236,7 +236,11 @@ func TestPageCAA(t *testing.T) {
 	b.reglerInterface(t, `{"certificats":true}`)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, cheminDomaines)
-	pageContient(t, corps, []string{"example.org. CAA 0 issue &#34;letsencrypt.org&#34;", "mais pas permise", "Google Trust Services"}, []string{"www.example.org. CAA", "example.net. CAA"})
+	pageContient(t, corps, []string{"Limiter qui peut créer un certificat (CAA)", ">0 issue &#34;letsencrypt.org&#34;</code>", "mais pas permise (CAA)", "Google Trust Services"}, []string{"<code>www.example.org</code>", "<code>example.net</code>"})
+	_, corps, _ = b.get(c, "/domains/example.org")
+	pageContient(t, corps, []string{"example.org. CAA 0 issue &#34;letsencrypt.org&#34;"}, []string{"www.example.org. CAA", "Google Trust Services"})
+	_, corps, _ = b.get(c, "/domains/example.net")
+	pageContient(t, corps, []string{"mais pas permise", "Google Trust Services"}, []string{"example.net. CAA"})
 	var l []string
 	for _, x := range groupeDe(b.c.lirePointsCyber(t.Context(), m), "Domaines sans CAA").Lignes {
 		l = append(l, x.Objet)

@@ -69,21 +69,51 @@ func (s *Serveur) domainesPrincipaux(ctx context.Context) (out []string, err err
 	return out, err
 }
 
+// nomsConnus : sous-domaines des sondes et des certificats publics, pour
+// surveiller leur adresse (SPEC § 470).
+func (s *Serveur) nomsConnus(ctx context.Context) (n dnspublic.Noms, err error) {
+	ss, err := flotte.LireSondes(ctx, s.db)
+	if err != nil {
+		return n, err
+	}
+	n.Sondes = domaines.Hotes(ss)
+	if s.console == nil || !s.console.CertificatsActifs() {
+		return n, nil
+	}
+	m, err := transparence.Lire(ctx, s.db)
+	for _, x := range m {
+		n.Certificats = append(n.Certificats, x.Noms...)
+	}
+	return n, err
+}
+
 func (i *interne) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom string, v float64, etq ...string)) {
 	s := i.s
 	r, err := dnspublic.Lire(ctx, s.db)
 	if err != nil {
 		s.journal.Warn("listes noires", "erreur", err)
+		err = nil
 	}
 	for a, x := range r.Adresses {
 		if n := len(x.Listes); n > 0 {
 			ajout(dnspublic.Metrique, float64(n), "adresse", a)
 		}
 	}
+	siennes := func(string) bool { return false }
+	if s.console != nil {
+		siennes, err = s.console.AdressesSiennes(ctx)
+	}
+	if err != nil { // mieux vaut une alerte de trop
+		s.journal.Warn("adresses de vos machines", "erreur", err)
+	}
 	for d, x := range r.Domaines {
 		for _, c := range x.Changements {
 			switch {
 			case t.Sub(time.Unix(c.Le, 0)) >= gardeFait:
+			case c.Quoi == dnspublic.QuoiAdresse: // autre règle, sauf vers une de vos machines (SPEC § 470)
+				if len(c.Inconnues(siennes)) > 0 {
+					ajout("mirador_domaine_adresse_change", 1, "domaine", d)
+				}
 			case c.Quoi == "NS": // autre règle : le domaine entier peut être volé (SPEC § 394)
 				ajout("mirador_domaine_ns_change", 1, "domaine", d)
 			default:
