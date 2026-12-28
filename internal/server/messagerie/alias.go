@@ -18,6 +18,29 @@ type Alias struct {
 	Actif   bool
 }
 
+// Internes : vos domaines d'après ce serveur ; ceux désactivés aussi, vus par
+// une boîte ou un alias.
+func (e Etat) Internes() map[string]bool {
+	out := map[string]bool{}
+	for d := range e.Domaines {
+		out[strings.ToLower(d)] = true
+	}
+	for _, b := range e.Boites {
+		out[domaine(b.Adresse)] = true
+	}
+	for _, a := range e.Alias {
+		out[domaine(a.Adresse)] = true
+	}
+	return out
+}
+
+// Dehors : une adresse d'alias qui n'est pas chez vous. « null@localhost »,
+// « spam@localhost » et « ham@localhost » sont des destinations de mailcow.
+func Dehors(vers string, internes map[string]bool) bool {
+	d := domaine(vers)
+	return !strings.HasPrefix(vers, "@") && d != "" && d != "localhost" && !internes[d]
+}
+
 // Limite d'envoi réglée pour une boîte ou un domaine.
 type Limite struct{ Objet, Regle string }
 

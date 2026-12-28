@@ -3,6 +3,7 @@
 package console
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -29,7 +30,9 @@ func bancBoites(t *testing.T) (b *banc, c *http.Client, boites *string, tour fun
 			}
 			fmt.Fprint(w, *boites)
 		case strings.HasSuffix(r.URL.Path, "/alias/all"):
-			fmt.Fprint(w, `[{"address":"compta@example.org","goto":"lea@example.org,bob@example.org","active":1},{"address":"rh@example.org","goto":"lea@example.org","active":1},{"address":"vieil-alias@example.org","goto":"lea@example.org","active":0}]`)
+			fmt.Fprint(w, cmp.Or(b.alias, `[{"address":"compta@example.org","goto":"lea@example.org,bob@example.org","active":1},{"address":"rh@example.org","goto":"lea@example.org","active":1},{"address":"vieil-alias@example.org","goto":"lea@example.org","active":0}]`))
+		case strings.HasSuffix(r.URL.Path, "/domain/all"):
+			fmt.Fprint(w, cmp.Or(b.domaines, `[]`))
 		default:
 			fmt.Fprint(w, `[]`)
 		}

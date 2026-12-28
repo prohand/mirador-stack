@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/messagerie"
 )
 
 // Suite de la page « Cybersécurité » : comptes administrateurs oubliés (SPEC
@@ -157,6 +159,44 @@ func (c *Console) transfertsCyber(ctx context.Context, t time.Time) []groupeCybe
 		}
 	}
 	return []groupeCyber{nouveaux, anciens}
+}
+
+// maxAliasDehors : lignes montrées ; au-delà, la page Messagerie dit tout.
+const maxAliasDehors = 200
+
+// domainesInternes : ceux de tous les serveurs de messagerie suivis.
+func (c *Console) domainesInternes() map[string]bool {
+	out := map[string]bool{}
+	for _, s := range c.opt.Messagerie.Liste() {
+		maps.Copy(out, s.Etat().Internes())
+	}
+	return out
+}
+
+// aliasDehorsCyber : alias qui livrent à une adresse d'ailleurs (mailcow ;
+// SPEC § 490). Un point par destination : une nouvelle est un nouveau point.
+func (c *Console) aliasDehorsCyber() groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Alias qui envoient les mails dehors",
+		Aide: "Les mails reçus par cet alias partent chez un autre hébergeur. Vérifier que l'adresse est toujours la bonne (ancien employé, prestataire parti) ; sinon la retirer dans mailcow. Normal : « C'est voulu »."}
+	if c.opt.Messagerie == nil {
+		return g
+	}
+	nous := c.domainesInternes()
+	for _, s := range c.opt.Messagerie.Liste() {
+		e := s.Etat()
+		if len(e.Domaines) == 0 { // vos domaines pas encore lus : tout semblerait dehors
+			continue
+		}
+		for _, a := range e.Alias {
+			for _, v := range a.Vers {
+				if a.Actif && messagerie.Dehors(v, nous) && len(g.Lignes) < maxAliasDehors {
+					g.Lignes = append(g.Lignes, ligneCyber{Objet: a.Adresse, Texte: v, Cle: coupeCle("mail-alias|" + a.Adresse + "|" + v),
+						Lien: cheminMail + "?" + url.Values{"serveur": {s.ID}, "vue": {"boites"}}.Encode() + "#alias", Voir: "Voir les alias"})
+				}
+			}
+		}
+	}
+	return g
 }
 
 // versionMailCyber : mailcow en retard (Stalwart ne dit pas sa version). Une

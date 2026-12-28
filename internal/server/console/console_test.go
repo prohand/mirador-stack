@@ -54,12 +54,13 @@ func (j *journalPartage) Write(p []byte) (int, error) {
 func (j *journalPartage) String() string { j.mu.Lock(); defer j.mu.Unlock(); return j.b.String() }
 
 type banc struct {
-	t       *testing.T
-	db      *sql.DB
-	c       *Console
-	srv     *httptest.Server
-	h       *horloge
-	journal *journalPartage
+	t               *testing.T
+	db              *sql.DB
+	c               *Console
+	srv             *httptest.Server
+	h               *horloge
+	journal         *journalPartage
+	alias, domaines string // réponses du mailcow d'essai (bancBoites)
 }
 
 var cleTest = bytes.Repeat([]byte{7}, 32)

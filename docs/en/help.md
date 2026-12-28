@@ -334,7 +334,7 @@ this page.
 - **Their mail** (on the person's page): copies sent outside by a filter rule (mailcow), and the other addresses delivered to
   their mailbox, to give to someone else.
 - **Mail forwards** (mailcow): one item per mailbox that sends copies outside, until "This is intended", or 30 days after the
-  last copy.
+  last copy. Aliases that deliver to another provider are reported too ("outside" in Mail › Mailboxes).
 - **mirador account without 2FA**: reported after a week. Whoever has the password first creates it instead of the person.
 - **mailcow not up to date**: for information, to handle from two months behind. Stalwart does not give its version.
 - **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A

@@ -150,7 +150,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 	}
 	reponses := map[string]any{
 		"status/version": m{"version": "2026-11"}, "logs/sogo": sogo, "logs/netfilter": netfilter,
-		"alias/all":        []m{{"address": "contact@example.org", "goto": "alice@example.org", "active": 1}, {"address": "compta@example.org", "goto": "bob@example.org,alice@example.org", "active": 1}, {"address": "ancien@example.org", "goto": "bob@example.org", "active": 0}, {"address": "atelier@example.org", "goto": "bob@example.org", "active": 1}},
+		"alias/all":        []m{{"address": "contact@example.org", "goto": "alice@example.org", "active": 1}, {"address": "compta@example.org", "goto": "bob@example.org,alice@example.org", "active": 1}, {"address": "ancien@example.org", "goto": "bob@example.org", "active": 0}, {"address": "atelier@example.org", "goto": "bob@example.org", "active": 1}, {"address": "comptable@example.org", "goto": "alice@example.org,cabinet@comptable.example", "active": 1}},
 		"alias-domain/all": []m{{"alias_domain": "example.com", "target_domain": "example.org", "active": 1}}, "rl-domain/all": m{}, "rl-mbox/all": []m{{"mailbox": "contact@example.org", "value": "50", "frame": "h"}},
 		"mailq/all": file, "quarantine/all": quarantaine, "status/containers": conteneurs,
 		"status/vmail": m{"used": "65G", "total": "105G", "used_percent": "62%"},

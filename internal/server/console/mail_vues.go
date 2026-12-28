@@ -146,7 +146,8 @@ type boitesMail struct {
 	Origines       []messagerie.Origine
 	Appareils      []messagerie.Appareil
 	VersAlias      map[string]string
-	SansMouvement  int // alias qui n'ont rien reçu
+	Dehors         map[string]bool // alias livré ailleurs que chez vous (SPEC § 490)
+	SansMouvement  int             // alias qui n'ont rien reçu
 	Limites        []messagerie.Limite
 	LienToutes     string
 	NomsHebergeurs map[string]string
@@ -199,10 +200,15 @@ func (c *Console) boitesMail(q *req, d *donneesMail) error {
 	for _, x := range alias {
 		recus[x.Adresse] = x
 	}
-	b.VersAlias = map[string]string{}
+	b.VersAlias, b.Dehors = map[string]string{}, map[string]bool{}
+	nous := map[string]bool{}
+	if len(d.E.Domaines) > 0 {
+		nous = c.domainesInternes()
+	}
 	for _, a := range d.E.Alias {
 		x := recus[a.Adresse]
 		b.VersAlias[a.Adresse] = nomsCourts(a.Vers)
+		b.Dehors[a.Adresse] = a.Actif && len(nous) > 0 && slices.ContainsFunc(a.Vers, func(v string) bool { return messagerie.Dehors(v, nous) })
 		if x.Recus == 0 && !strings.HasPrefix(a.Adresse, "@") {
 			b.SansMouvement++
 		}

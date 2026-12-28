@@ -154,3 +154,35 @@ func TestEssaiRapport(t *testing.T) {
 		t.Error("bouton absent")
 	}
 }
+
+// Alias livré ailleurs que chez vous (SPEC § 490).
+func TestAliasDehors(t *testing.T) {
+	b, c, boites, tour := bancBoites(t)
+	*boites = `[{"username":"lea@example.org","active":1}]`
+	b.alias = `[{"address":"compta@example.org","goto":"lea@example.org,<b>x@cabinet.example","active":1},
+		{"address":"vieux@example.org","goto":"y@cabinet.example","active":0},
+		{"address":"poubelle@example.org","goto":"null@localhost","active":1},
+		{"address":"interne@example.org","goto":"z@autre.example","active":1},
+		{"address":"w@autre.example","goto":"lea@example.org","active":1}]`
+	b.domaines = `[]`
+	tour()
+	if g := b.c.aliasDehorsCyber(); len(g.Lignes) != 0 {
+		t.Fatalf("domaines pas lus : %+v", g.Lignes)
+	}
+	b.domaines = `[{"domain_name":"example.org","active":1}]`
+	for range 6 { // la session reste ouverte
+		b.h.avancer(21 * time.Minute)
+		b.get(c, cheminMail)
+	}
+	tour()
+	g := b.c.aliasDehorsCyber()
+	if objets(g) != "compta@example.org" || !strings.HasSuffix(g.Lignes[0].Texte, "x@cabinet.example") || !strings.HasPrefix(g.Lignes[0].Cle, "mail-alias|compta@example.org|") {
+		t.Fatalf("%+v", g.Lignes)
+	}
+	_, x, _ := b.get(c, "/cybersecurity")
+	pageContient(t, x, []string{"Alias qui envoient les mails dehors", "x@cabinet.example"}, []string{"<b>x@", "y@cabinet", "null@localhost"})
+	_, x, _ = b.get(c, cheminMail+"?vue=boites")
+	if strings.Count(x, ">dehors</span>") != 1 {
+		t.Error("pastille « dehors »")
+	}
+}
