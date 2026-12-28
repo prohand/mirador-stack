@@ -9,6 +9,9 @@ import (
 	"maps"
 	"net/netip"
 	"time"
+
+	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/messagerie"
 )
 
 // « Bloquer dans mirador » depuis la messagerie (SPEC § 484) : l'adresse va
@@ -36,10 +39,23 @@ func (c *Console) utilisateursMail(ctx context.Context, d *donneesMail, ips []st
 }
 
 // utilisateursReseaux : adresses (ou /24, /64) d'où une boîte a été ouverte
-// avec succès. surs : serveurs suivis depuis assez longtemps.
+// avec succès, ou d'où quelqu'un se sert de mirador (SPEC § 486). surs :
+// serveurs de messagerie suivis depuis assez longtemps.
 func (c *Console) utilisateursReseaux(ctx context.Context, ips []string, t time.Time) (out map[string]string, surs map[string]bool, err error) {
 	out, surs = map[string]string{}, map[string]bool{}
-	if c.opt.Messagerie == nil || len(ips) == 0 {
+	if len(ips) == 0 {
+		return out, surs, nil
+	}
+	comptes, err := c.reseauxMirador(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, ip := range ips {
+		if nom := comptes[messagerie.Reseau(ip)]; nom != "" {
+			out[ip] = nom
+		}
+	}
+	if c.opt.Messagerie == nil {
 		return out, surs, nil
 	}
 	for _, s := range c.opt.Messagerie.Liste() {
@@ -51,6 +67,25 @@ func (c *Console) utilisateursReseaux(ctx context.Context, ips []string, t time.
 		maps.Copy(out, m)
 	}
 	return out, surs, nil
+}
+
+// reseauxMirador : réseau → « lea (mirador) ». Sessions ouvertes et appareils
+// restés connectés ; une session fermée n'est plus connue.
+func (c *Console) reseauxMirador(ctx context.Context) (map[string]string, error) {
+	out := map[string]string{}
+	noter := func(adresse, nom string) {
+		if a, err := netip.ParseAddr(adresse); err == nil && nom != "" {
+			out[messagerie.Reseau(a.WithZone("").String())] = nom + " (mirador)"
+		}
+	}
+	appareils, err := auth.ListerConfiance(ctx, c.db)
+	for _, a := range appareils {
+		noter(a.Adresse, a.Nom)
+	}
+	for _, s := range c.sessions.Lister() {
+		noter(s.Adresse, s.Nom)
+	}
+	return out, err
 }
 
 func (c *Console) reseauxUtilisateurs(ctx context.Context, ips []string) (map[string]string, error) {
@@ -71,7 +106,7 @@ func (c *Console) refuserUtilisateurs(q *req, ips []string) error {
 	}
 	for _, ip := range ips {
 		if compte := m[ip]; compte != "" {
-			return fmt.Errorf("%.45s : %s ouvre sa messagerie depuis ce réseau, rien n'est bloqué. Pour le faire quand même : « Bloquer même le réseau d'un utilisateur », sur la page de l'adresse ou dans la liste de blocage", ip, compte)
+			return fmt.Errorf("%.45s : %s se connecte depuis ce réseau, rien n'est bloqué. Pour le faire quand même : « Bloquer même le réseau d'un utilisateur », sur la page de l'adresse ou dans la liste de blocage", ip, compte)
 		}
 	}
 	return nil

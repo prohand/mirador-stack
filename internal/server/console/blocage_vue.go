@@ -3,6 +3,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,20 +46,21 @@ func lireExclus(texte string) ([]netip.Prefix, error) {
 
 // vueBlocage : la carte.
 type vueBlocage struct {
-	R            ReglageBlocage
-	Nb, Ecartees int
-	Base         string // début de l'adresse de lecture
-	ParAgents    bool   // Base est l'adresse des agents (SPEC § 324)
-	Erreur       bool   // liste pas calculable en ce moment
-	Etapes       []etapeCert
-	Lecteurs     []lecteurVu
-	Publiees     []publieeVue
-	Proposees    []adresseProposee // à confirmer
-	Plages       []plageProposee   // à confirmer (SPEC § 325)
-	NbPlages     int               // publiées
-	NbTout       int               // adresses et plages publiées
-	Reseaux      etatReseaux       // base des hébergeurs (SPEC § 327)
-	Protegees    []protegeeVue
+	R              ReglageBlocage
+	Nb, Ecartees   int
+	Base           string // début de l'adresse de lecture
+	ParAgents      bool   // Base est l'adresse des agents (SPEC § 324)
+	Erreur         bool   // liste pas calculable en ce moment
+	Etapes         []etapeCert
+	Lecteurs       []lecteurVu
+	Publiees       []publieeVue
+	Proposees      []adresseProposee // à confirmer
+	Plages         []plageProposee   // à confirmer (SPEC § 325)
+	NbPlages       int               // publiées
+	NbUtilisateurs int               // adresses publiées, sur le réseau d'un de vos utilisateurs
+	NbTout         int               // adresses et plages publiées
+	Reseaux        etatReseaux       // base des hébergeurs (SPEC § 327)
+	Protegees      []protegeeVue
 	// SPEC § 328.
 	Groupes               []groupeBlocage // à confirmer, par hébergeur
 	Simple                bool            // liste simple demandée
@@ -79,6 +81,7 @@ type vueBlocage struct {
 // publieeVue : une adresse publiée. Par vide : publiée sans confirmation.
 type publieeVue struct {
 	IP, Pays, Par string
+	Boite         string // réseau d'un utilisateur (administrateurs, SPEC § 486)
 	Jusqu         int64
 	Toujours      bool
 	Reseau        geoip.Reseau
@@ -111,10 +114,21 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 		v.Plages = append(v.Plages, x)
 	}
 	v.NbPlages, v.NbTout = len(l.Plages), len(l.Plages)+v.Nb
+	// Bloquées par erreur ? Un de vos utilisateurs est sur ce réseau.
+	var boites map[string]string
+	if q.admin() {
+		tout := slices.Clone(l.Publiees)
+		for _, p := range l.Plages {
+			tout = append(tout, p.String())
+		}
+		boites, err = c.reseauxUtilisateurs(ctx, tout)
+		c.lectureRatee(ctx, "liste de blocage : utilisateurs", err)
+	}
+	v.NbUtilisateurs = len(boites)
 	for _, p := range l.Plages {
 		i := slices.IndexFunc(r.Plages, func(a AjoutBlocage) bool { return a.IP == p.String() })
 		if i >= 0 {
-			v.Publiees = append(v.Publiees, publieeVue{IP: p.String(), Pays: paysDeTexte(c, p.Addr().String()), Par: r.Plages[i].Par, Jusqu: r.Plages[i].Jusqu, Toujours: r.Plages[i].Jusqu >= toujoursBlocage})
+			v.Publiees = append(v.Publiees, publieeVue{IP: p.String(), Pays: paysDeTexte(c, p.Addr().String()), Boite: boites[p.String()], Par: r.Plages[i].Par, Jusqu: r.Plages[i].Jusqu, Toujours: r.Plages[i].Jusqu >= toujoursBlocage})
 		}
 	}
 	ajouts := map[string]AjoutBlocage{}
@@ -123,10 +137,14 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 			ajouts[ip.Unmap().String()] = a
 		}
 	}
-	for _, ip := range l.Publiees[:min(len(l.Publiees), maxPublieesVues)] {
+	for _, ip := range l.Publiees {
+		if len(v.Publiees) >= maxPublieesVues && boites[ip] == "" {
+			continue
+		}
 		a := ajouts[ip]
-		v.Publiees = append(v.Publiees, publieeVue{IP: ip, Pays: paysDeTexte(c, ip), Par: a.Par, Jusqu: a.Jusqu, Toujours: a.Jusqu >= toujoursBlocage})
+		v.Publiees = append(v.Publiees, publieeVue{IP: ip, Pays: paysDeTexte(c, ip), Boite: boites[ip], Par: a.Par, Jusqu: a.Jusqu, Toujours: a.Jusqu >= toujoursBlocage})
 	}
+	slices.SortStableFunc(v.Publiees, func(a, b publieeVue) int { return cmp.Compare(b2i(b.Boite != ""), b2i(a.Boite != "")) })
 	v.Recherche = c.chercherBlocage(ctx, q, r, l, q.r.URL.Query().Get("adresse"))
 	c.nommerReseaux(v)
 	if q.admin() && len(v.Proposees) > 0 {

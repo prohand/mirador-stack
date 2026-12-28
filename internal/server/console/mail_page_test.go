@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/rapportsmail"
@@ -269,7 +270,7 @@ func TestPageMail(t *testing.T) {
 	}
 	b.c.blocage.oublier()
 	pageContient(t, page("/blocked-flows?vue=blocage"), []string{`name="ip" value="192.0.2.91"`, "Mots de passe refusés</th>", `name="min_mail"`}, []string{`name="ip" value="198.51.100.9"`, `name="utilisateur"`})
-	pageContient(t, page("/address?ip=198.51.100.9"), []string{"alice@example.org ouvre sa messagerie de là", `name="utilisateur" value="1" required`, "25 mots de passe de messagerie refusés"}, nil)
+	pageContient(t, page("/address?ip=198.51.100.9"), []string{"alice@example.org se connecte de là", `name="utilisateur" value="1" required`, "25 mots de passe de messagerie refusés"}, nil)
 	bloquer := func(action, champ, v, force string) int {
 		t.Helper()
 		b.post(c, "/blocked-flows/block", url.Values{"csrf": {b.csrf(c, cheminMailReglages)}, "action": {action}, champ: {v}, "duree": {"auto"}, "utilisateur": {force}})
@@ -284,6 +285,21 @@ func TestPageMail(t *testing.T) {
 			t.Errorf("%+v : %d", x, n)
 		}
 	}
+	// Déjà publiée, et du réseau d'un utilisateur : dit en haut (SPEC § 486).
+	b.c.blocage.oublier()
+	pageContient(t, page("/blocked-flows?vue=blocage"), []string{"1 adresse publiée sur le réseau d'un de vos utilisateurs", `<details class="bl-publiees" open>`, `title="alice@example.org se connecte de là"`}, nil)
+	// Un compte de mirador est protégé comme une boîte.
+	if err := auth.EnregistrerConfiance(t.Context(), b.c.db, auth.Confiance{Empreinte: strings.Repeat("a", 64), UtilisateurID: 1, CreeLe: b.h.maintenant(), VuLe: b.h.maintenant(), Adresse: "192.0.2.200"}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := b.c.reseauxUtilisateurs(t.Context(), []string{"192.0.2.91", "192.0.2.0/24", "198.18.0.1"}); err != nil || len(m) != 2 || !strings.HasSuffix(m["192.0.2.91"], " (mirador)") {
+		t.Error("compte de mirador :", m, err)
+	}
+	// Résumé de la semaine : la vraie boîte, jamais un nom écrit par un inconnu.
+	if x := b.c.ligneResumeMail(t.Context(), b.h.maintenant().AddDate(0, 0, -7), b.h.maintenant(), i18n.FR); !strings.Contains(x, "mots de passe refusés, surtout pour alice@example.org") {
+		t.Error("résumé :", x)
+	}
+
 	pageContient(t, agir("tout-casser", "1"), []string{"ction inconnue"}, nil)
 	// Page restée ouverte sur un serveur retiré depuis : rien ne part ailleurs.
 	pageContient(t, poster(url.Values{"action": {"agir"}, "serveur": {"9"}, "faire": {"f-effacer"}, "cible": {"BBBB22"}}), []string{"erveur introuvable"}, []string{"effacé de la file"})

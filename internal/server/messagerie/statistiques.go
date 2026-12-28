@@ -91,9 +91,10 @@ type Pic struct {
 }
 
 const (
-	picMin   = 30
-	picFois  = 3
-	picRecul = 2 * 86400 // il faut connaître l'habitude
+	picMin     = 30
+	attaqueMin = 50 // mots de passe refusés en une heure
+	picFois    = 3
+	picRecul   = 2 * 86400 // il faut connaître l'habitude
 )
 
 // Pics : comptes dont la dernière heure dépasse trois fois la plus chargée de
@@ -112,6 +113,21 @@ func (s *Suivi) Pics(ctx context.Context, t time.Time) (l []Pic, err error) {
 		WHERE a.h = 0 AND a.n >= ?2 AND a.n >= ?3 * coalesce((SELECT max(b.n) FROM heures b WHERE b.compte = a.compte AND b.h > 0), 0)
 		AND min(coalesce((SELECT min(t) FROM messages), ?1), coalesce((SELECT CAST(valeur AS INTEGER) FROM lecture WHERE cle = 'debut'), ?1)) <= ?1 - ?4 ORDER BY a.n DESC LIMIT 20`, h+3600, picMin, picFois, picRecul)
 	return l, err
+}
+
+// Attaque : mots de passe refusés dans la plus grosse heure du dernier jour, si
+// elle dépasse nettement l'habitude ; sinon 0 (SPEC § 486). Heures rondes : le
+// chiffre ne bouge pas d'une minute à l'autre. La journée d'avant devient
+// l'habitude : une alerte par jour au plus.
+func (s *Suivi) Attaque(ctx context.Context, t time.Time) (n int, err error) {
+	// Rien gardé d'hier : l'habitude ne peut pas être connue.
+	if r, err := LireReglage(ctx, s.Reglages, s.ID); err != nil || r.Jours < 2 {
+		return 0, err
+	}
+	return n, s.DB.QueryRowContext(ctx, `WITH heures AS (SELECT ?1 / 3600 - t / 3600 AS h, count(*) AS n FROM echecs WHERE t > ?1 - 8 * 86400 AND t <= ?1 GROUP BY h),
+		x AS (SELECT coalesce(max(n) FILTER (WHERE h < 24), 0) AS jour, coalesce(max(n) FILTER (WHERE h >= 24), 0) AS avant FROM heures)
+		SELECT iif(jour >= ?2 AND jour >= ?3 * avant AND coalesce((SELECT CAST(valeur AS INTEGER) FROM lecture WHERE cle = 'debut'), ?1) <= ?1 - ?4, jour, 0) FROM x`,
+		t.Unix(), attaqueMin, picFois, picRecul).Scan(&n)
 }
 
 // --- Version publiée -------------------------------------------------------------

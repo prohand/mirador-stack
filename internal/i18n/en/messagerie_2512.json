@@ -375,7 +375,7 @@
   "(les autres : déjà lus, trop vieux, ou pour un domaine que mirador ne connaît pas)": "(the others: already read, too old, or for a domain mirador does not know)",
   "✉️ Mails : %d reçus, %d envoyés, %d refusés": "✉️ Emails: %d received, %d sent, %d rejected",
   ", %d pas livrés": ", %d not delivered",
-  "%d mot(s) de passe peut-être volé(s)": "%d password(s) possibly stolen",
+  "mot(s) de passe peut-être volé(s)": "password(s) possibly stolen",
   "serveur retiré : messages gardés ici effacés": "server removed: messages kept here deleted",
   "actions allumées": "actions turned on",
   "actions éteintes, clé d'écriture effacée": "actions turned off, write key deleted",

@@ -603,6 +603,13 @@ func ReglesMirador() []Regle {
 			Description: "{{ $value }} mots de passe refusés, puis une ouverture réussie depuis {{ $labels.adresse }}, jamais vue pour cette boîte. " +
 				"Demander à la personne ; sinon changer son mot de passe et vérifier ses règles de transfert. Détail : page Messagerie, onglet Protection.",
 			Note: "SPEC § 378 ; reste affichée 24 h"}),
+		m(Regle{Nom: "MailAttaque", Groupe: "securite",
+			Expr:    `max by (serveur) (mirador_mail_attaque) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.serveur }} : {{ $value }} mots de passe refusés en une heure, bien plus que d'habitude",
+			Description: "Au moins 50 en une heure, et trois fois la plus grosse heure de la semaine d'avant. " +
+				"Voir d'où ça vient, quelles boîtes sont visées, et bloquer : page Messagerie, onglet Protection.",
+			Note: "SPEC § 486 ; reste affichée 24 h ; rien les deux premiers jours"}),
 		m(Regle{Nom: "MailTransfertNouveau", Groupe: "securite",
 			Expr:    `max by (serveur, compte, vers) (mirador_mail_transfert) > 0`,
 			Gravite: Avertissement,
