@@ -98,7 +98,7 @@ func TestPageBandePassante(t *testing.T) {
 		// Barre empilée.
 		`<span class="bp-barre largeur-100"`, `<i class="recu largeur-`,
 		// Aide repliée.
-		`<details class="carte bp-aide"><summary>Comment c'est mesuré</summary>`,
+		`<details class="carte bp-aide"><summary><span class="ic-bloc" aria-hidden="true"><svg class="icone"><use href="#i-aide"></use></svg></span>Comment c'est mesuré</summary>`,
 		// Menu.
 		`href="/bandwidth"`,
 	} {

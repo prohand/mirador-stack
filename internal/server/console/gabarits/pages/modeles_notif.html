@@ -3,7 +3,7 @@
 <p class="sous">{{t "Le texte des alertes, à votre façon : par type de message, pour tous les canaux ou un seul. Sans modèle, mirador garde sa mise en forme."}} {{template "plus" "aide.md#modeles"}}</p>
 <p class="onglets">{{range $d.Types}}<a {{if eq (index . 0) $d.Type}}class="actif" aria-current="page"{{end}} href="/settings/notifications/templates?type={{index . 0}}&amp;canal={{$d.Canal}}">{{t (index . 1)}}</a>{{end}}</p>
 <div class="grille grille-modeles">
-{{$nom := ""}}{{range $d.Types}}{{if eq (index . 0) $d.Type}}{{$nom = index . 1}}{{end}}{{end}}<section class="carte"><h2>{{tf "Modèle « %s »" (t $nom)}}{{if $d.Canal}} · {{majuscule $d.Canal}}{{end}}</h2>
+{{$nom := ""}}{{range $d.Types}}{{if eq (index . 0) $d.Type}}{{$nom = index . 1}}{{end}}{{end}}<section class="carte"><h2>{{ic "envoi"}}{{tf "Modèle « %s »" (t $nom)}}{{if $d.Canal}} · {{majuscule $d.Canal}}{{end}}</h2>
 <form method="get" action="/settings/notifications/templates" class="ligne"><input type="hidden" name="type" value="{{$d.Type}}">
 <label>{{t "Canal"}} <select name="canal" data-envoi-auto><option value="">{{t "Tous les canaux"}}</option>{{range $d.Canaux}}<option value="{{.}}"{{if eq . $d.Canal}} selected{{end}}>{{majuscule .}}</option>{{end}}</select></label>
 <noscript><button class="secondaire petit">{{t "Changer"}}</button></noscript></form>
@@ -24,7 +24,7 @@
 <p>{{t "Conditions :"}} <code>{{"{{"}}if .Machine{{"}}"}} · {{"{{"}}.Machine{{"}}"}}{{"{{"}}end{{"}}"}}</code>. {{t "Émojis : tapés tels quels. Texte simple : pas de balise (Telegram met seulement le titre en gras)."}}</p>
 </div></details>
 </section>
-<section class="carte"><h2>{{t "Aperçu (alertes d'exemple)"}}</h2>
+<section class="carte"><h2>{{ic "ecran"}}{{t "Aperçu (alertes d'exemple)"}}</h2>
 <nav class="onglets" data-onglets-panneaux="apercu" aria-label="{{t "Canal de l'aperçu"}}"><a href="#apercu-telegram" data-onglet="telegram">Telegram</a><a href="#apercu-ntfy" data-onglet="ntfy">{{t "ntfy / téléphone"}}</a><a href="#apercu-email" data-onglet="email">{{t "E-mail"}}</a><a href="#apercu-olvid" data-onglet="olvid">Olvid</a><a href="#apercu-webhook" data-onglet="webhook">{{t "Webhook"}}</a></nav>
 {{range $d.Apercus}}<div class="panneau-onglet" data-panneau-onglet="{{.Cle}}" id="apercu-{{.Cle}}">
 {{if .Titre}}<p class="apercu-titre"><strong>{{.Titre}}</strong></p>{{end}}

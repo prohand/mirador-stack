@@ -22,7 +22,7 @@ func TestRuche(t *testing.T) {
 		t.Fatal("par défaut : résumé, avec l'onglet Ruche")
 	}
 	_, corps, _ = b.get(cl, "/?vue=ruche")
-	for _, attendu := range []string{`class="ruche"`, `href="/machines/web1"`, `href="/machines/nas"`, "<h2>maison", "2 éléments",
+	for _, attendu := range []string{`class="ruche"`, `href="/machines/web1"`, `href="/machines/nas"`, "</span>maison", "2 éléments",
 		`data-rafraichir="/fragments/home?vue=ruche&amp;ruche=machines"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("ruche des machines : %q absent", attendu)

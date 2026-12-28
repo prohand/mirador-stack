@@ -297,12 +297,20 @@
 - Une seule grosse écriture (environ 1 Go) la déclenchait pour 6 h, avec 17 Go libres. Maintenant, le disque doit se remplir pendant toutes les 6 h.
 - Règle corrigée seule au démarrage. **Mesures** : rien ne change. **À mettre à jour** : le serveur seulement.
 
+## Une icône sur chaque bloc (SPEC § 507) **[À valider]**
+
+- Toutes les pages ; un test refuse un bloc sans icône.
+- **Mesures** : 0,3 à 0,5 Ko de plus par page compressée (fiche machine, 41 icônes : 22,9 → 23,4 Ko). Aucune requête de plus ; RAM et disque du serveur : rien de
+  mesurable. **À mettre à jour** : le serveur seulement.
+- **Vérifié** : 230 pages à 390, 768, 1024 et 1400 px sans débordement ; huit apparences jour et nuit (contraste des icônes 4,8 au moins) ; français et
+  anglais ; impression ; contraste élevé.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 506.
+- **À valider** : SPEC § 491 à 507.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

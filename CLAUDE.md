@@ -57,6 +57,7 @@
 - Huit apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune, Encre),
   chacune de jour et de nuit : tout changement est vérifié dans les huit.
   Couleurs par variables CSS, jamais en dur dans une page.
+- Titre d'un bloc : toujours une icône devant, `<h2>{{ic "disque"}}{{t "…"}}</h2>` (SPEC § 507).
 - Contraste : 4,5:1 pour les textes, 3:1 pour le bord des champs.
 - Largeurs : téléphone jusqu'à 640 px (tableaux en cartes), tablette de 641 à
   1199 px (tableaux resserrés). Vérifier 390, 768, 1024 et 1400 px : aucune page

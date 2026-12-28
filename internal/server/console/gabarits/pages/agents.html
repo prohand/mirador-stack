@@ -6,7 +6,7 @@
 <datalist id="portees"><option value="defaut">{{t "Par défaut"}}</option>{{range .D.Groupes}}<option value="groupe:{{.Nom}}">{{end}}{{range .D.Machines}}<option value="machine:{{.ID}}">{{.Nom}}</option>{{end}}</datalist><button>{{t "Afficher"}}</button>
 {{if .D.Groupes}}<small>{{t "Groupes de configuration :"}} {{range .D.Groupes}}<a href="/settings/agents?portee=groupe:{{.Nom}}">{{.Nom}}</a> ({{if .Machines}}{{range $i, $m := .Machines}}{{if $i}}, {{end}}{{$m}}{{end}}{{else}}{{t "aucune machine"}}{{end}}) {{end}}— <a href="/settings/sites">{{t "gérer la liste"}}</a></small><br>{{end}}
 {{if .D.Portees}}<small>{{t "Portées réglées :"}} {{range $i, $p := .D.Portees}}{{if $i}} · {{end}}<a href="/settings/agents?portee={{$p.Valeur}}">{{$p.Titre}}</a>{{end}}</small>{{end}}</form>
-<section class="carte"><h2>{{.D.PorteeTitre}}</h2>
+<section class="carte"><h2>{{ic "reglages"}}{{.D.PorteeTitre}}</h2>
 <form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="portee" value="{{.D.Portee}}">
 {{range .D.Champs}}<label>{{t .Titre}}{{if .Aide}} <small class="aide">{{t .Aide}}</small>{{end}}
 {{if egal .Genre "bool"}}<select name="{{.Nom}}"><option value="">{{t "(hérité)"}}</option><option value="oui" {{if egal .Valeur "true"}}selected{{end}}>{{t "Oui"}}</option><option value="non" {{if egal .Valeur "false"}}selected{{end}}>{{t "Non"}}</option></select>
@@ -14,7 +14,7 @@
 {{else}}<input name="{{.Nom}}" value="{{.Valeur}}" maxlength="1000">{{end}}</label>{{end}}
 {{if .Admin}}{{template "code2fa"}}<div class="ligne"><button>{{t "Enregistrer"}}</button><button name="action" value="retirer" class="secondaire" data-confirmer="{{t "Retirer tous les réglages de cette portée (retour à l'héritage) ?"}}">{{t "Tout hériter (rétablir)"}}</button></div>{{end}}
 </form></section>
-<section class="carte"><h2>{{t "Tester le masquage"}}</h2>
+<section class="carte"><h2>{{ic "aide-non"}}{{t "Tester le masquage"}}</h2>
 <form method="post" action="/settings/agents/masking" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="portee" value="{{.D.Portee}}">
 <label>{{t "Ligne de log"}} <textarea name="ligne" rows="2" maxlength="4096">{{.D.Ligne}}</textarea></label>
 <fieldset><legend>{{t "Modèles"}}</legend><div class="ligne">{{range .D.Modeles}}<label class="case cocher"><input type="checkbox" name="modeles" value="{{.}}" checked> {{motTechnique .}}</label>{{end}}</div></fieldset>

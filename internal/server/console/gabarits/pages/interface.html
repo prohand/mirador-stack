@@ -2,7 +2,7 @@
 <h1>{{t "Interface"}}</h1>
 {{template "onglets-reglages" (onglet $ "interface")}}
 {{/* Retour du 21/11 (maquette validée) : réglages généraux ensemble, apparence par défaut, GéoIP détaillé, dépannage replié. La page de statut a son propre onglet. */}}
-<section class="carte" id="adresse-interface"><h2>{{t "Général"}}</h2><p class="sous">{{t "Pour tout le monde."}}</p>
+<section class="carte" id="adresse-interface"><h2>{{ic "reglages"}}{{t "Général"}}</h2><p class="sous">{{t "Pour tout le monde."}}</p>
 <form method="post" class="pile large form-large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="general">
 <div class="cons-champs haut"><label>{{t "Fuseau horaire"}} <select name="fuseau">{{range $d.Fuseaux}}<option{{if egal . $d.Fuseau}} selected{{end}}>{{.}}</option>{{end}}</select><small class="aide">{{t "heures de l'interface et des notifications"}}</small></label>
 {{/* Noms des langues : chacun dans sa propre langue, jamais traduits. */}}<label>{{t "Langue des messages"}} <select name="langue_messages"><option value=""{{if ne $d.LangueMessages "en"}} selected{{end}} lang="fr">{{"Français"}}</option><option value="en"{{if eq $d.LangueMessages "en"}} selected{{end}} lang="en">{{"English"}}</option></select><small class="aide">{{t "notifications (Telegram, e-mails…), résumé de la semaine, page de statut ; chaque compte choisit la langue de l'interface dans Mon compte"}}</small></label>
@@ -12,7 +12,7 @@
 {{if $d.SSO}}<p class="aide"><small class="aide">{{t "La connexion unique est activée : changer l'adresse de l'interface demande le code 2FA, et la nouvelle adresse de retour est à déclarer chez le fournisseur."}}</small></p>{{end}}
 {{if .Admin}}<div class="ligne">{{if $d.SSO}}{{template "code2fa-visible"}}{{else}}{{template "code2fa"}}{{end}}<button>{{t "Enregistrer"}}</button></div>{{end}}</form></section>
 
-<section class="carte"><h2>{{t "Apparence par défaut"}}</h2><p class="sous">{{t "Chaque compte peut ensuite choisir la sienne (en bas du menu)."}}</p>
+<section class="carte"><h2>{{ic "soleil"}}{{t "Apparence par défaut"}}</h2><p class="sous">{{t "Chaque compte peut ensuite choisir la sienne (en bas du menu)."}}</p>
 <form method="post" class="pile large form-large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="apparence">
 <div class="cons-champs haut"><label>{{t "Thème"}} <select name="theme">{{$t := $d.Theme}}<option value="auto" {{if egal "auto" $t}}selected{{end}}>{{t "Automatique (comme l'appareil)"}}</option><option value="clair" {{if egal "clair" $t}}selected{{end}}>{{t "Clair"}}</option><option value="sombre" {{if egal "sombre" $t}}selected{{end}}>{{t "Sombre"}}</option></select></label>
 <label>{{t "Position du menu"}} <select name="menu">{{$m := $d.Menu}}<option value="gauche" {{if egal "gauche" $m}}selected{{end}}>{{t "À gauche (repliable)"}}</option><option value="haut" {{if egal "haut" $m}}selected{{end}}>{{t "En haut"}}</option></select><small class="aide">{{t "sur téléphone : toujours en haut, replié"}}</small></label>
@@ -20,7 +20,7 @@
 <label class="case"><input type="checkbox" name="menu_replie" value="1" {{if $d.MenuReplie}}checked{{end}}> {{t "Menu replié par défaut (icônes seules)"}}</label></div>
 {{if .Admin}}<div class="ligne"><button>{{t "Enregistrer"}}</button><button name="action" value="defaut" class="secondaire" data-confirmer="{{t "Rétablir l'affichage par défaut ?"}}">{{t "Valeurs par défaut"}}</button></div>{{end}}</form></section>
 
-<details class="carte" id="depannage"{{if gt $d.DebugJusqua 0}} open{{end}}><summary><strong>{{t "Dépannage"}}</strong> <span class="doux">· {{t "journal du serveur :"}} {{if gt $d.DebugJusqua 0}}{{t "debug jusqu'au"}} {{dateS $d.DebugJusqua}}{{else}}{{t "normal (info)"}}{{end}}</span></summary>
+<details class="carte" id="depannage"{{if gt $d.DebugJusqua 0}} open{{end}}><summary>{{ic "aide"}}<strong>{{t "Dépannage"}}</strong> <span class="doux">· {{t "journal du serveur :"}} {{if gt $d.DebugJusqua 0}}{{t "debug jusqu'au"}} {{dateS $d.DebugJusqua}}{{else}}{{t "normal (info)"}}{{end}}</span></summary>
 <p>{{t "Le mode debug écrit beaucoup plus dans le journal du serveur, puis revient tout seul à « info »."}}</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="debug">
 <label>{{t "Pendant (minutes, 0 = arrêter)"}} <input type="number" name="minutes" value="30" min="0" max="240"></label><button>{{t "Appliquer"}}</button></form>{{end}}</details>

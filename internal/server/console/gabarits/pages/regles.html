@@ -17,7 +17,7 @@
 {{else}}<p class="carte doux">{{t "Aucune règle ne correspond."}} <a href="/rules">{{t "Tout voir"}}</a></p>{{end}}
 {{/* En bas (SPEC § 268) : coût des règles sur une ligne ; règles remplacées par un modèle quand aucune n'est à retirer. */}}
 {{if and .D.Couvertes (not .D.NbCouvertes)}}{{template "regles-couvertes" .}}{{end}}
-{{with .D.Cout.Lignes}}<details class="carte cout-regles-bas" id="cout-regles"><summary>{{tf "Coût des règles : %s d'un cœur (estimé)" $.D.Cout.Total}} · <span class="lien-texte">{{t "les plus coûteuses"}}</span></summary>
+{{with .D.Cout.Lignes}}<details class="carte cout-regles-bas" id="cout-regles"><summary>{{ic "cpu"}}{{tf "Coût des règles : %s d'un cœur (estimé)" $.D.Cout.Total}} · <span class="lien-texte">{{t "les plus coûteuses"}}</span></summary>
 <p class="aide"><small class="aide">{{t "Temps moyen d'une évaluation multiplié par le nombre d'évaluations par minute. Pour alléger une règle : un rythme plus lent, une fenêtre plus courte, ou moins de séries lues."}}</small></p>
 <div class="defile"><table data-cartes="serrees" data-sans-filtre class="liste-cout-regles"><thead><tr><th>{{t "Règle"}}</th><th class="nombre">{{t "Par évaluation"}}</th><th>{{t "Rythme"}}</th><th class="nombre">{{t "Part d'un cœur"}}</th><th class="nombre">{{t "Part des règles"}}</th></tr></thead><tbody>
 {{range .}}<tr><td><a href="/rules?q={{.Nom}}">{{t (nomAlerte .Nom)}}</a>{{if not (egal (nomAlerte .Nom) .Nom)}} <small class="doux">{{.Nom}}</small>{{end}}</td><td class="nombre">{{.Moyenne}}</td>

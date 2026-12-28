@@ -141,7 +141,7 @@ func TestGabaritsAvecDonnees(t *testing.T) {
 		}
 		// Classements (SPEC § 139) : protocole, outil, couleur du pare-feu, part, alerte.
 		if nom == "flux" {
-			for _, attendu := range []string{"<h2>Classements</h2>", `<span class="pr TCP">TCP</span><code>22</code><small>ssh</small>`,
+			for _, attendu := range []string{"Classements</h2>", `<span class="pr TCP">TCP</span><code>22</code><small>ssh</small>`,
 				`<span class="multi">2 pare-feu</span>`, `<small>78 %</small>`, `class="cc-alerte"`, `href="/logs?mots=45.143.203.10&amp;periode=24h"`, `class="cc-l premier"`} {
 				if !strings.Contains(corps, attendu) {
 					t.Errorf("classements : %q absent", attendu)

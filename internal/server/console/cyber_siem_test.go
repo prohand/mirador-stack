@@ -5,6 +5,7 @@ package console
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,9 @@ import (
 	"mirador-stack/internal/server/stockage"
 )
 
+// jetonHasard : jeton de session, tiré au hasard ; il peut contenir « db1 ».
+var jetonHasard = regexp.MustCompile(`(csrf(?:" value)?=")[0-9a-f]{32,}`)
+
 func pageContient(t *testing.T, corps string, oui []string, non []string) {
 	t.Helper()
 	for _, x := range oui {
@@ -22,6 +26,7 @@ func pageContient(t *testing.T, corps string, oui []string, non []string) {
 			t.Errorf("%q absent", x)
 		}
 	}
+	corps = jetonHasard.ReplaceAllString(corps, "$1")
 	for _, x := range non {
 		if strings.Contains(corps, x) {
 			t.Errorf("%q en trop", x)

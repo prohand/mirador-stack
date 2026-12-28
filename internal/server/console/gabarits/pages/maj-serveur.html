@@ -9,7 +9,7 @@
 {{if $d.ErreurDerniere}}<p class="message attention">{{tf "Dernière version illisible sur GitHub (%s) :" $d.Depot}} {{t $d.ErreurDerniere}}</p>{{end}}
 
 <section class="carte"{{if or $d.EnAttente $d.EnCours}} data-recharger="5"{{end}}>
-<div class="entete-carte"><h2>{{t "Mettre à jour"}}</h2>{{if $d.Texte}}<span class="pastille {{$d.Classe}}">{{t $d.Texte}}</span>{{end}}</div>
+<div class="entete-carte"><h2>{{ic "telechargement"}}{{t "Mettre à jour"}}</h2>{{if $d.Texte}}<span class="pastille {{$d.Classe}}">{{t $d.Texte}}</span>{{end}}</div>
 {{if not $d.Active}}<p class="vide">{{t "Désactivée dans le fichier de démarrage du serveur"}} (<code>MIRADOR_MAJ_DEMANDE=non</code>).</p>
 {{else if not $d.Installe}}<p class="message attention">{{t "Le service"}} <code>mirador-maj-serveur</code> {{t "n'est pas encore installé sur le VPS (dossier d'échange absent). Installation une seule fois :"}} <em>{{t "docs/administration-serveur.md › Mise à jour du serveur depuis l'interface"}}</em>{{t ". En attendant :"}} <code>docker pull</code> {{t "de la nouvelle image puis redémarrage du conteneur."}}</p>
 {{else if $d.EnAttente}}<p>{{t "Version"}} <strong>{{$d.DemandeVersion}}</strong> {{t "demandée : le service du VPS va la prendre en charge (cette page se recharge toute seule)."}}</p>
@@ -25,7 +25,7 @@
 {{if .Message}}<p class="message {{if eq .Etat "ok"}}ok{{else if eq .Etat "en_cours"}}attention{{else}}erreur{{end}}">{{t .Message}}</p>{{end}}
 <ol class="etapes-maj">{{range .Etapes}}<li><time>{{dateS .Le}}</time> {{t .Texte}}</li>{{end}}</ol>{{end}}
 </section>
-{{if $d.Installe}}<section class="carte"><div class="entete-carte"><h2>{{t "Service du VPS"}}</h2>{{with $d.Service}}{{if .Problemes}}<span class="pastille erreur">{{len .Problemes}} {{t "point(s) à corriger"}}</span>{{else}}<span class="pastille ok">{{t "Prêt"}}</span>{{end}}{{end}}</div>
+{{if $d.Installe}}<section class="carte"><div class="entete-carte"><h2>{{ic "machines"}}{{t "Service du VPS"}}</h2>{{with $d.Service}}{{if .Problemes}}<span class="pastille erreur">{{len .Problemes}} {{t "point(s) à corriger"}}</span>{{else}}<span class="pastille ok">{{t "Prêt"}}</span>{{end}}{{end}}</div>
 {{with $d.Service}}<div class="defile"><table class="formulaire reglages-service"><tbody>
 <tr><th>{{t "Dossier du compose"}}</th><td><code>{{.DossierCompose}}</code></td></tr>
 <tr><th>{{t "Service"}}</th><td><code>{{.Service}}</code></td></tr>
@@ -40,7 +40,7 @@
 {{else}}<p class="vide">{{t "Pas encore de réglages reçus du service : sur le VPS,"}} <code>sudo mirador-maj-serveur verifier -config /etc/mirador-maj-serveur.conf</code>.</p>{{end}}
 <p class="aide"><small class="aide">{{t "Écrits par le script d'installation dans"}} <code>/etc/mirador-maj-serveur.conf</code> {{t "(rien à remplir à la main). Volontairement pas modifiables ici : ils pilotent un service root du VPS ; si l'interface pouvait les changer, une interface piratée pourrait prendre la main sur le VPS. Seuls le bouton et la mise à jour la nuit se règlent ici."}}</small></p>
 </section>{{end}}
-{{if $d.Active}}<section class="carte"><div class="entete-carte"><h2>{{t "Mise à jour la nuit"}}</h2><span class="pastille {{if ge $d.Nuit 0}}info{{end}}">{{if ge $d.Nuit 0}}{{tf "Activée, vers %d h" $d.Nuit}}{{else}}{{t "Désactivée : au bouton seulement"}}{{end}}</span></div>
+{{if $d.Active}}<section class="carte"><div class="entete-carte"><h2>{{ic "lune"}}{{t "Mise à jour la nuit"}}</h2><span class="pastille {{if ge $d.Nuit 0}}info{{end}}">{{if ge $d.Nuit 0}}{{tf "Activée, vers %d h" $d.Nuit}}{{else}}{{t "Désactivée : au bouton seulement"}}{{end}}</span></div>
 <p class="sous">{{t "Activée, le serveur demande lui-même la dernière version publiée pendant l'heure choisie (mêmes vérifications, même retour automatique). Une version déjà essayée la nuit n'est pas redemandée : en cas d'échec, elle attend le bouton."}}</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nuit">
 <label class="case"><input type="checkbox" name="actif" value="1"{{if ge $d.Nuit 0}} checked{{end}}> {{t "Mettre à jour la nuit"}}</label>

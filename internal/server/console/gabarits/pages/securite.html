@@ -41,7 +41,7 @@
 {{template "code2fa-toujours"}}<button>{{t "Enregistrer"}}</button></div>
 </form>
 
-<section class="carte" id="ssh"><div class="entete-carte"><h2>{{t "Adresses SSH connues"}} ({{len .D.SSHConnues}})</h2></div>
+<section class="carte" id="ssh"><div class="entete-carte"><h2>{{ic "terminal"}}{{t "Adresses SSH connues"}} ({{len .D.SSHConnues}})</h2></div>
 <p class="sous">{{t "Une connexion SSH depuis ces adresses ne déclenche pas l'alerte « adresse nouvelle » (règle SshAdresseNouvelle). Une adresse ou une plage, pour toutes les machines ou une seule. Ces adresses ne sont jamais mises dans la liste de blocage."}}</p>
 {{if .D.SSHConnues}}<div class="defile"><table><thead><tr><th>{{t "Adresse ou plage"}}</th><th>{{t "Machines"}}</th><th>{{t "Note"}}</th><th>{{t "Ajoutée"}}</th><th></th></tr></thead><tbody>
 {{range .D.SSHConnues}}{{$confirmer := (tf "Retirer %s ? Une connexion depuis elle alertera de nouveau." .Prefixe)}}<tr><td><code>{{.Prefixe}}</code></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "toutes"}}{{end}}</td><td>{{.Note}}</td><td><small class="doux">{{.Par}} · {{dateCourte .Le}}</small></td>
@@ -55,7 +55,7 @@
 <div class="ligne">{{template "code2fa-toujours"}}{{if $f.ID}}<button name="action" value="modifier">{{t "Enregistrer les modifications"}}</button><a class="bouton secondaire" href="/security#ssh">{{t "Abandonner"}}</a>{{else}}<button name="action" value="ajouter">{{t "Ajouter"}}</button>{{end}}</div></form></details>
 <small class="aide">{{t "Votre adresse actuelle :"}} <code>{{.D.MonIP}}</code>. {{t "Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6)."}}</small></section>
 <section class="carte" id="sessions">
-<div class="entete-carte"><h2>{{t "Sessions ouvertes"}} ({{len .D.Sessions}})</h2>
+<div class="entete-carte"><h2>{{ic "utilisateurs"}}{{t "Sessions ouvertes"}} ({{len .D.Sessions}})</h2>
 {{if gt (len .D.Sessions) 1}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="autres">{{template "code2fa-toujours"}}<button class="secondaire petit" data-confirmer="{{t "Fermer toutes les sessions sauf celle-ci ?"}}">{{t "Fermer toutes les autres"}}</button></form>{{end}}</div>
 <div class="defile"><table data-cartes>
 <thead><tr><th>{{t "Compte"}}</th><th>{{t "Adresse"}}</th><th>{{t "Ouverte"}}</th><th>{{t "Dernière requête"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
@@ -65,7 +65,7 @@
 <p class="aide"><small class="aide">{{t "Un redémarrage du serveur ferme toutes les sessions, sauf celles des appareils de confiance."}}</small></p>
 </section>
 <section class="carte" id="appareils">
-<div class="entete-carte"><h2>{{t "Appareils de confiance"}} ({{len .D.Appareils}})</h2></div>
+<div class="entete-carte"><h2>{{ic "telephone"}}{{t "Appareils de confiance"}} ({{len .D.Appareils}})</h2></div>
 {{if .D.Appareils}}<div class="defile"><table data-cartes>
 <thead><tr><th>{{t "Compte"}}</th><th>{{t "Appareil"}}</th><th>{{t "Adresse"}}</th><th>{{t "Connecté"}}</th><th>{{t "Dernier usage"}}</th><th>{{t "Expire"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
 <tbody>{{range .D.Appareils}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cet appareil"}}</span>{{end}}</td><td>{{t .Appareil}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .CreeLe}}">{{quandS .CreeLe.Unix}}</td><td title="{{date .VuLe}}">{{quandS .VuLe.Unix}}</td><td>{{date .Expire}}</td>

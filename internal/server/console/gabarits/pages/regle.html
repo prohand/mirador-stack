@@ -1,6 +1,6 @@
 {{define "contenu"}}
 <h1>{{if .D.Nouvelle}}{{t "Nouvelle règle"}}{{else}}{{t (nomAlerte .D.R.Nom)}}{{if not (egal (nomAlerte .D.R.Nom) .D.R.Nom)}} <small class="doux">{{.D.R.Nom}}</small>{{end}}{{end}}</h1>
-{{/* Fil d'Ariane « Règles › » au lieu des onglets sans onglet actif (SPEC § 227.2). */}}{{with .D.Test}}<section class="carte"><h2>{{if eq .Jours 7}}{{t "Test sur les 7 derniers jours"}}{{else}}{{t "Test sur les dernières 24 h"}}{{end}}</h2>
+{{/* Fil d'Ariane « Règles › » au lieu des onglets sans onglet actif (SPEC § 227.2). */}}{{with .D.Test}}<section class="carte"><h2>{{ic "ok"}}{{if eq .Jours 7}}{{t "Test sur les 7 derniers jours"}}{{else}}{{t "Test sur les dernières 24 h"}}{{end}}</h2>
 {{if .Erreur}}<p class="message erreur">{{majuscule (t .Erreur)}}</p>{{else}}
 <p>{{if .Fois}}{{tf "Cette règle aurait sonné %d fois" .Fois}}{{if gt .Fois 1}} ({{len .Declenchements}} {{accord (len .Declenchements) "série(s)"}}){{end}}.{{else}}<strong>{{t "Aucune alerte"}}</strong> {{t "n'aurait été envoyée."}}{{end}}
 {{with .Avant}}{{if .Fois}}{{tf "La règle enregistrée : %d fois." .Fois}}{{else}}{{t "La règle enregistrée : jamais."}}{{end}}{{end}}</p>
@@ -9,8 +9,8 @@
 {{range .Montres}}<tr><td>{{.Serie}}</td><td class="nombre">{{.Fois}}</td><td>{{duree .Total}}</td><td>{{date .Premier}}</td><td>{{date .Dernier}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td></tr>{{end}}
 </tbody></table></div>{{end}}{{end}}</section>{{end}}
 {{template "form-regle" .}}
-{{if not .D.Nouvelle}}<section class="carte" id="sauf"><h2>{{t "Machines exclues"}}</h2>
+{{if not .D.Nouvelle}}<section class="carte" id="sauf"><h2>{{ic "machines"}}{{t "Machines exclues"}}</h2>
 <p>{{with .D.Sauf}}{{t "Pas d'alerte pour :"}} {{range $i, $n := .}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}{{else}}<span class="doux">{{t "Aucune : la règle vaut pour toutes les machines."}}</span>{{end}}</p>
 <p><a class="bouton secondaire" href="/rules/except/{{.D.R.Nom}}">{{t "Choisir les machines exclues"}}</a></p></section>{{end}}
-{{if and .Admin (not .D.Nouvelle)}}{{$conf := tf "Supprimer la règle %s ?" .D.R.Nom}}<section class="carte"><h2>{{t "Supprimer"}}</h2><form method="post" action="/rules/action" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.R.Nom}}">{{template "code2fa"}}<button name="action" value="supprimer" class="danger" data-confirmer="{{$conf}}">{{t "Supprimer"}}</button></form></section>{{end}}
+{{if and .Admin (not .D.Nouvelle)}}{{$conf := tf "Supprimer la règle %s ?" .D.R.Nom}}<section class="carte"><h2>{{ic "corbeille"}}{{t "Supprimer"}}</h2><form method="post" action="/rules/action" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.R.Nom}}">{{template "code2fa"}}<button name="action" value="supprimer" class="danger" data-confirmer="{{$conf}}">{{t "Supprimer"}}</button></form></section>{{end}}
 {{end}}

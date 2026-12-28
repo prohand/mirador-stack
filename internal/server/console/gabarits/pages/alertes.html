@@ -6,7 +6,7 @@
 <div class="message" data-verif-message role="status" hidden></div>
 <div data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}{{with .D.Vue.Gravite}}&amp;gravite={{.}}{{end}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
 {{/* Historique et alertes passées : un seul bloc replié (SPEC § 269), ouvert d'office quand on y filtre ou change de période ; sinon l'état choisi est retenu. */}}{{$f := .D.Frise}}<details class="carte historique-alertes" id="historique" data-memoire-ouvert="alertes-bloc-historique"{{if .D.HistoireOuverte}} data-ouvrir{{end}}>
-<summary><h2>{{t "Historique et alertes passées"}}</h2><span class="sous">{{if eq $f.Periode "7j"}}{{t "7 jours"}}{{else}}24 h{{end}} · {{$f.Total}} {{accord $f.Total "alerte(s)"}}{{with $f.Lignes}} · {{len .}} {{accord (len .) "machine(s)"}}{{end}}</span></summary>
+<summary><h2>{{ic "horloge"}}{{t "Historique et alertes passées"}}</h2><span class="sous">{{if eq $f.Periode "7j"}}{{t "7 jours"}}{{else}}24 h{{end}} · {{$f.Total}} {{accord $f.Total "alerte(s)"}}{{with $f.Lignes}} · {{len .}} {{accord (len .) "machine(s)"}}{{end}}</span></summary>
 <section id="frise"><div class="barre-alertes"><h3>{{t "Alertes par machine"}}</h3>
 <span class="segment"><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=24h{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=7j{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>{{t "7 jours"}}</a></span></div>
 {{if $f.Lignes}}<div class="frise-alertes">

@@ -2294,3 +2294,18 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Règle déjà en place** : corrigée seule au démarrage, si elle n'a pas été modifiée.
 - **Coût** : une série relue toutes les 5 min, pas mesurable. **Menaces** : rien de nouveau.
 - **Test** : `TestServeurDisqueSeRemplitVite` (sept cas, ancienne et nouvelle règle).
+
+## 507. Une icône sur chaque bloc (accord du 28/12) **[À valider]**
+
+- **Demande** : comme dans CrowdSec Web UI, sur toutes les pages. Choix parmi les maquettes : icône sur un petit carré teinté, orange pour
+  « À regarder » et « À faire ».
+- **Partout** : devant le titre de chaque bloc, blocs repliés compris. Courbes et tableaux des tableaux de bord : icône d'après les mots du titre, en français et en
+  anglais ; celle choisie dans l'éditeur passe avant.
+- **Pas d'icône** : simples séparations entre des blocs (sites, familles de règles, rangées), tuiles à un seul chiffre, listes groupées (une ligne
+  de filtre ou un nom de machine suffit), écran mural, page de statut publique, mails.
+- **Une seule couleur**, celle de l'apparence : une couleur par sujet ferait croire à un état. L'orange veut toujours dire « à voir ».
+- **Technique** : `{{ic "nom"}}` dans le gabarit (`icones_blocs.go`), dessins du dépôt, six nouveaux. Aucun fichier de plus à charger, rien repris de CrowdSec Web UI.
+- **Lecteurs d'écran** : icônes cachées (`aria-hidden`), le titre suffit.
+- **Menaces** : rien de nouveau ; noms d'icônes échappés, jamais tirés d'une donnée.
+- **Coût** : voir `PROGRES.md`. Agents : rien ne change.
+- **Test** : `TestIconesDesBlocs` refuse un titre de bloc sans icône, ou une icône qui n'existe pas.

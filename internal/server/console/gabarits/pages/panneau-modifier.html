@@ -3,9 +3,9 @@
 <div class="titre-page"><div><h1>{{if .D.Nouveau}}{{t "Nouveau panneau"}}{{else}}{{tf "Panneau « %s »" $p.Titre}}{{end}}</h1><p>{{tf "Tableau « %s »" $t.Titre}}</p></div>
 <div class="actions"><a class="bouton secondaire" href="/dashboards/{{$t.Nom}}/edit">{{t "Retour à la disposition"}}</a></div></div>
 {{if .D.Erreur}}<p class="message erreur">{{majuscule (t .D.Erreur)}}</p>{{end}}
-{{with .D.Apercu}}<section class="apercu"><h2>{{tf "Aperçu (toutes les machines, période %s) — pas encore enregistré" $t.Periode}}</h2>
+{{with .D.Apercu}}<section class="apercu"><h2>{{ic "ecran"}}{{tf "Aperçu (toutes les machines, période %s) — pas encore enregistré" $t.Periode}}</h2>
 <div class="panneaux douze">{{template "panneau" .}}</div></section>{{end}}
-<section class="carte"><h2>{{t "Panneau"}}</h2>
+<section class="carte"><h2>{{ic "reglages"}}{{t "Panneau"}}</h2>
 <form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="empreinte" value="{{.D.Empreinte}}"><input type="hidden" name="position" value="{{.D.Position}}">
 <div class="ligne">
 <label>{{t "Type"}} <select name="type">{{range $x := (liste "courbe" "chiffre" "barres" "tableau")}}<option value="{{$x}}" {{if egal $x $p.Type}}selected{{end}}>{{if egal $x "courbe"}}{{t "Courbe"}}{{else if egal $x "chiffre"}}{{t "Chiffre"}}{{else if egal $x "barres"}}{{t "Barres"}}{{else}}{{t "Tableau"}}{{end}}</option>{{end}}</select></label>

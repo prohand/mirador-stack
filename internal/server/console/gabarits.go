@@ -354,6 +354,8 @@ func fonctionsFR() template.FuncMap {
 		// pageDatee : page de mesures ou d'états, qui vieillit si elle reste
 		// ouverte (SPEC § 282, js/03-auto-refresh.js) ; pas les réglages.
 		"pageDatee": func(menu string) bool { return pagesDatees[menu] },
+		// ic / icDe : icône d'un bloc, devant son titre (SPEC § 507, icones_blocs.go).
+		"ic": iconeBloc, "icDe": iconeTitre, "icPanneau": iconePanneau,
 		// premiereLigne : début d'un texte libre (résumé des notes d'une
 		// machine, SPEC § 248.1), 80 caractères au plus.
 		"premiereLigne": premiereLigne,

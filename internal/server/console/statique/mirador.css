@@ -459,6 +459,11 @@ table.formulaire.requetes input { max-width: none; }
 .avec-icone > .kpi-tete h2 { margin: 0; }
 .panneau-chiffre.avec-icone > .kpi-tete h2 { font-size: 14px; color: var(--doux); font-weight: 500; }
 .panneau-chiffre.avec-icone .chiffre b { font-size: 30px; }
+/* Icône d'un bloc, devant son titre (SPEC § 507). */
+.ic-bloc { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -6px 10px -4px 0; border-radius: 8px; vertical-align: middle; background: var(--accent-fond); color: var(--accent-texte); }
+.ic-bloc.a-faire { background: var(--attention-fond); color: var(--attention); } .ic-bloc .icone { width: 16px; height: 16px; }
+@media (max-width: 640px) { .ic-bloc { width: 24px; height: 24px; margin-right: 8px; border-radius: 7px; } .ic-bloc .icone { width: 14px; height: 14px; } }
+@media (forced-colors: active) { .ic-bloc { border: 1px solid; } }
 .puce.petite { width: 24px; height: 24px; border-radius: 7px; } .puce.petite .icone { width: 14px; height: 14px; }
 fieldset.icones { border: 1px solid var(--bord); border-radius: 10px; padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
 fieldset.icones legend { padding: 0 6px; color: var(--doux); font-size: 13px; }
@@ -4555,6 +4560,7 @@ details.attente-alertes:not([open]) { background: none; border-color: transparen
 details.attente-alertes:not([open]) > summary { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--doux); }
 details.attente-alertes:not([open]) > summary strong { color: var(--texte); font-weight: 600; }
 details.attente-alertes:not([open]) > summary .sous { display: inline; margin: 0; color: var(--pale); font-size: 12.5px; }
+.prises-alertes > summary .sous { display: inline; }
 
 /* 249.7 Case à zéro : bord neutre (comme la vue d'ensemble). */
 .resume-alertes .tuile.zero { border-left-width: 1px; border-left-color: var(--bord-doux); }

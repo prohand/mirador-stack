@@ -5,7 +5,7 @@
 <section class="carte sans-impression"><p><b>{{t "À garder ailleurs que dans mirador : le jour où tout est éteint, cette page l'est aussi."}}</b></p>
 <p>{{if $d.Dernier}}<span class="pastille {{if $d.Vieux}}attention{{else}}ok{{end}}">{{tf "téléchargé %s" (depuisS $d.Dernier)}}</span>{{if $d.Vieux}} {{t "À refaire : le parc a pu changer."}}{{end}}{{else}}<span class="pastille attention">{{t "jamais téléchargé"}}</span>{{end}}</p></section>
 <div id="dossier-reprise"><p class="doux">{{tf "Écrit par mirador le %s" $d.Fait}} · {{$d.Machines}} {{accord $d.Machines "machine(s)"}}</p>
-{{with $d.Consignes}}<section class="carte"><h2>{{t "Consignes"}}</h2><p class="texte-libre">{{.}}</p></section>{{end}}
+{{with $d.Consignes}}<section class="carte"><h2>{{ic "fichier"}}{{t "Consignes"}}</h2><p class="texte-libre">{{.}}</p></section>{{end}}
 {{range $d.Sites}}{{if or .Nom (gt (len $d.Sites) 1)}}<h2 class="titre-rangee">{{if .Nom}}{{tf "Site %s" .Nom}}{{else}}{{t "Sans site"}}{{end}}</h2>{{end}}
 {{range .Etapes}}<section class="carte"><h3>{{t .Titre}}</h3><ul class="liste-reprise">
 {{range .Machines}}<li><span class="case-papier" aria-hidden="true"></span><div><p><b>{{.N}}. <a href="{{lienMachine .Nom}}">{{.Nom}}</a></b>{{with .IP}} <span>{{.}}</span>{{end}} <small class="doux">{{joindreAvec " · " .Modele .Systeme}}</small></p>
@@ -17,8 +17,8 @@
 {{$x := .}}<form method="post" action="/recovery" class="enligne form-etape">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="etape"><input type="hidden" name="machine" value="{{.Nom}}">{{$al := (tf "Étape de %s" .Nom)}}<select name="etape" aria-label="{{$al}}"><option value="0">{{t "Étape trouvée par mirador"}}</option>{{range $i, $n := $d.EtapesNoms}}<option value="{{add $i 1}}"{{if eq (add $i 1) $x.Choix}} selected{{end}}>{{$n}}</option>{{end}}</select> <button class="secondaire petit">{{t "OK"}}</button></form></li>
 {{end}}</ul></section>{{end}}{{else}}<section class="carte"><p class="vide">{{t "Aucune machine."}}</p></section>{{end}}
 {{if $d.Plus}}<p class="message attention">{{tf "%d de plus, pas montrés." $d.Plus}}</p>{{end}}
-{{with $d.Apps}}<section class="carte"><h2>{{t "À vérifier à la fin"}}</h2><ul class="liste-reprise">{{range .}}<li><span class="case-papier" aria-hidden="true"></span><div><a href="/applications/{{.Nom}}">{{.Nom}}</a></div></li>{{end}}</ul></section>{{end}}</div>
-<section class="carte sans-impression" id="consignes"><h2>{{t "Vos consignes"}}</h2><p class="sous">{{t "Écrites en tête du dossier : où sont les clés, qui appeler, où est le coffre des mots de passe."}} <b>{{t "Pas de mot de passe ici."}}</b></p>
+{{with $d.Apps}}<section class="carte"><h2>{{ic "ok"}}{{t "À vérifier à la fin"}}</h2><ul class="liste-reprise">{{range .}}<li><span class="case-papier" aria-hidden="true"></span><div><a href="/applications/{{.Nom}}">{{.Nom}}</a></div></li>{{end}}</ul></section>{{end}}</div>
+<section class="carte sans-impression" id="consignes"><h2>{{ic "fichier"}}{{t "Vos consignes"}}</h2><p class="sous">{{t "Écrites en tête du dossier : où sont les clés, qui appeler, où est le coffre des mots de passe."}} <b>{{t "Pas de mot de passe ici."}}</b></p>
 <form method="post" action="/recovery">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="consignes"><label>{{t "Texte (4000 caractères au plus)"}} <textarea name="reprise_consignes" rows="6" maxlength="4000" spellcheck="true">{{with index $.Saisie "reprise_consignes"}}{{.}}{{else}}{{$d.Consignes}}{{end}}</textarea></label><p><button>{{t "Enregistrer"}}</button></p></form></section>
 <ul class="aide"><li>{{t "L'ordre : d'après le schéma réseau, les hôtes des VM, les dossiers partagés, les dépendances de Silences et les ports ouverts. Une machine n'est jamais avant ce dont elle a besoin."}}</li>
 <li>{{t "Il contient des adresses et vos notes : le garder comme un papier sensible."}}</li></ul>

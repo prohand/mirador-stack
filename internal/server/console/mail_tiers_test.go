@@ -71,7 +71,7 @@ func TestMailTiers(t *testing.T) {
 		"ports":{"25":{"texte":"pas de réponse depuis mirador"},"465":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[3]d},"993":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[1]d}}}}}`, T-3600, T-80*86400, T+5*86400)); err != nil {
 		t.Fatal(err)
 	}
-	pageContient(t, page("/mail?vue=etat"), []string{"<h2>Vu d'Internet</h2>", "2001:db8::7", "aucun nom : des mails seront refusés", "pas de réponse depuis mirador", "expire bientôt", "expiré : les connexions",
+	pageContient(t, page("/mail?vue=etat"), []string{"Vu d'Internet</h2>", "2001:db8::7", "aucun nom : des mails seront refusés", "pas de réponse depuis mirador", "expire bientôt", "expiré : les connexions",
 		"Adresses qui envoient vos mails", "203.0.113.8", "Réglage automatique des logiciels", "autoconfig.example.org", ">Copier<",
 		time.Unix(T+5*86400, 0).In(fuseau.Load()).Format("02/01/2006")}, []string{"relais.example.com"})
 

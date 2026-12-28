@@ -47,7 +47,7 @@ func TestPageAlerte224(t *testing.T) {
 		t.Error("alerte oui/non : frise absente")
 	}
 	// Les actions du haut viennent avant le tableau « État ».
-	if i, j := strings.Index(corps, "actions-tete-alerte"), strings.Index(corps, "<h2>État</h2>"); i < 0 || j < 0 || i > j {
+	if i, j := strings.Index(corps, "actions-tete-alerte"), strings.Index(corps, "État</h2>"); i < 0 || j < 0 || i > j {
 		t.Error("actions pas sous le titre")
 	}
 	_, corps, _ = b.get(c, inserer("DisqueTest"))

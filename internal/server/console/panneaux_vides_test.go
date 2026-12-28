@@ -20,7 +20,7 @@ func TestTableauxVidesRegroupes(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/machines/web1")
 	classe := func(titre string) string {
-		m := regexp.MustCompile(`<section class="([^"]*)"[^>]*>\s*<h2>` + regexp.QuoteMeta(titre) + `</h2>`).FindStringSubmatch(corps)
+		m := regexp.MustCompile(`<section class="([^"]*)"[^>]*>\s*<h2>(?:<span class="ic-bloc.*?</span>)?` + regexp.QuoteMeta(titre) + `</h2>`).FindStringSubmatch(corps)
 		if m == nil {
 			t.Fatalf("panneau %q introuvable", titre)
 		}

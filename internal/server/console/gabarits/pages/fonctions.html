@@ -3,14 +3,14 @@
 <div class="titre-page"><div><h1>{{t "Fonctions"}}</h1><p>{{t "Tout ce qui s'active ou se coupe dans mirador. Éteindre ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché."}}</p></div></div>
 {{template "onglets-reglages" (onglet $ "fonctions")}}
 <form method="post" action="/settings/features" data-barre-enregistrer id="modules" class="form-fonctions">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="fonctions">
-{{range $d.Groupes}}<section class="carte"><h2>{{t .Titre}}</h2><div class="fonctions">
+{{range $d.Groupes}}<section class="carte"><h2>{{icDe .Titre "reglages"}}{{t .Titre}}</h2><div class="fonctions">
 {{range .Lignes}}<div class="fonction{{if .Vide}} a-remplir{{end}}" id="{{.Cle}}"><label class="case"><input type="checkbox" name="{{.Champ}}" value="1"{{if .Coche}} checked{{end}}{{if or .Vide (not $.Admin)}} disabled{{end}}{{with .Code}} data-code-case="{{.}}"{{end}}> <span><strong>{{t .Titre}}</strong>{{with .Etat}}{{if .Texte}} <span class="pastille {{.Classe}}">{{t .Texte}}</span>{{end}}{{end}}<small class="doux">{{t .Aide}}</small>{{with .Dehors}}<small class="dehors"><b>{{t "Dehors :"}}</b> {{t .}}</small>{{end}}</span></label>{{if and .Page (not .Vide)}}<input type="hidden" name="vu_{{.Champ}}" value="{{if .Coche}}1{{else}}0{{end}}">{{end}}
 {{/* Rien de réglé : l'interrupteur est grisé, un vrai bouton mène à la page à remplir (SPEC § 416.5). */}}<span class="fonction-liens">{{with .Ouvrir}}<a href="{{.}}">{{t "Ouvrir"}}</a>{{end}}{{if .Regler}}{{if and .Vide $.Admin}}<a class="bouton secondaire petit" href="{{.Regler}}">{{t "Régler d'abord"}}</a>{{else}}<a href="{{.Regler}}">{{t "Régler"}}</a>{{end}}{{end}}</span></div>
 {{end}}</div></section>
 {{end}}<p class="aide"><small class="aide">{{t "Vont aussi vers l'extérieur, réglés sur leur page :"}} <a href="/settings/notifications">{{t "Notifications"}}</a>, <a href="/settings/backups">{{t "Sauvegardes"}}</a>, <a href="/settings/certificates">{{t "Certificats"}}</a>, <a href="/settings/server">{{t "Mise à jour du serveur"}}</a>, <a href="/updates">{{t "Mises à jour des agents"}}</a>.</small></p>
 {{if .Admin}}<div class="barre-enregistrer"><span class="doux" data-barre-etat>{{t "Aucun changement"}}</span> <button data-code-cases>{{t "Enregistrer"}}</button></div>{{end}}</form>
 
-{{if $d.CVE}}<section class="carte" id="cve-detail"><div class="entete-carte"><h2>{{t "Failles corrigées par les mises à jour"}}</h2>{{if $d.CVEEtat.Erreur}}<span class="pastille attention">{{t "erreur"}}</span>{{else if $d.CVEEtat.Derniere.IsZero}}<span class="pastille attention">{{t "pas encore vérifié"}}</span>{{else}}<span class="pastille ok">{{t "activé"}}</span>{{end}}</div>
+{{if $d.CVE}}<section class="carte" id="cve-detail"><div class="entete-carte"><h2>{{ic "bouclier"}}{{t "Failles corrigées par les mises à jour"}}</h2>{{if $d.CVEEtat.Erreur}}<span class="pastille attention">{{t "erreur"}}</span>{{else if $d.CVEEtat.Derniere.IsZero}}<span class="pastille attention">{{t "pas encore vérifié"}}</span>{{else}}<span class="pastille ok">{{t "activé"}}</span>{{end}}</div>
 <div class="notif-tuiles">
 <div class="notif-tuile"><small>{{t "Mises à jour suivies"}}</small><b>{{$d.CVEEtat.MisesAJour}}</b></div>
 <div class="notif-tuile"><small>{{t "Failles connues"}}</small><b>{{$d.CVEEtat.Failles}}</b><small>{{t "gravité lue"}}</small></div>
@@ -22,13 +22,13 @@
 <button class="secondaire petit">{{t "Vérifier maintenant"}}</button></form>{{end}}
 </section>{{end}}
 
-{{with $d.Malveillants}}<section class="carte" id="malveillants-detail"><h2>{{t "Adresses malveillantes connues"}}</h2>
+{{with $d.Malveillants}}<section class="carte" id="malveillants-detail"><h2>{{ic "mur"}}{{t "Adresses malveillantes connues"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Liste"}}</th><th class="nombre">{{t "Adresses et plages"}}</th><th>{{t "Lue"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
 {{range .}}<tr><td><b>{{.Nom}}</b></td><td class="nombre">{{nombre .N}}</td><td>{{if .LueLe.IsZero}}{{t "jamais"}}{{else}}{{date .LueLe}}{{end}}</td><td>{{if .Erreur}}<span class="pastille attention">{{t "erreur"}}</span> <small class="doux">{{.Erreur}}</small>{{else if .LueLe.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 <p class="aide"><small>{{t "Lues une fois par jour. Spamhaus DROP et Feodo Tracker servent aussi à l'alerte « Connexion vers une adresse malveillante »."}}</small></p>
 {{if $.Admin}}<form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="malveillants"><button class="secondaire petit">{{t "Télécharger maintenant"}}</button></form>{{end}}</section>{{end}}
 
-{{if $d.GeoIP}}<details class="carte" id="geoip-detail"{{if or $d.Geo.Erreur $d.Geo.Fichier.IsZero $d.Geo.TestIP}} open{{end}}><summary class="entete-carte"><h2>{{t "Pays des adresses (GéoIP)"}}</h2>{{if $d.Geo.Erreur}}<span class="pastille erreur">{{t "erreur"}}</span>{{else if $d.Geo.Fichier.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</summary>
+{{if $d.GeoIP}}<details class="carte" id="geoip-detail"{{if or $d.Geo.Erreur $d.Geo.Fichier.IsZero $d.Geo.TestIP}} open{{end}}><summary class="entete-carte"><h2>{{ic "globe"}}{{t "Pays des adresses (GéoIP)"}}</h2>{{if $d.Geo.Erreur}}<span class="pastille erreur">{{t "erreur"}}</span>{{else if $d.Geo.Fichier.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</summary>
 <div class="notif-tuiles">
 <div class="notif-tuile"><small>{{t "Version"}}</small>{{if $d.Geo.Fichier.IsZero}}<b>—</b>{{else}}<b>{{moisAnnee $d.Geo.Fichier}}</b><small>{{t "DB-IP country lite"}}</small>{{end}}</div>
 <div class="notif-tuile"><small>{{t "Téléchargée"}}</small>{{if $d.Geo.Fichier.IsZero}}<b>{{t "jamais"}}</b>{{else if $d.Geo.MoisDernier}}<b>{{t "base du mois dernier"}}</b>{{else}}<b>{{date $d.Geo.Fichier}}</b>{{end}}<small>{{if $d.Geo.Demande}}{{t "téléchargement demandé : dans la minute"}}{{else if not $d.Geo.Essai.IsZero}}{{t "dernier essai"}} {{date $d.Geo.Essai}}{{else}}{{t "vérifiée toutes les 6 h"}}{{end}}</small></div>

@@ -2,7 +2,7 @@
 <div class="titre-page"><div><h1>{{t "Domaines"}}</h1><p>{{t "Date d'expiration, certificats, serveurs DNS et protection des mails de vos noms de domaine. Relu une fois par jour."}}</p></div>{{if and .Admin $m.Possible}}<div class="actions">{{template "dom-relire" (dict "CSRF" .CSRF "Domaine" "")}}<a class="bouton secondaire" href="#domaines-suivis">{{t "Choisir les domaines"}}</a></div>{{end}}</div>
 {{if $d.Incomplet}}<p class="message erreur" role="alert">{{t "Lecture incomplète : une partie des données n'a pas pu être lue, il peut manquer des points. Recharger la page ; détail dans le journal du serveur."}}</p>{{end}}
 {{if $d.Lignes}}{{template "dom-afaire" (dict "D" $d "Admin" .Admin "CSRF" .CSRF "Domaine" "")}}{{end}}
-<section class="carte" id="domaines"><h2>{{t "Vos domaines"}}</h2>
+<section class="carte" id="domaines"><h2>{{ic "globe"}}{{t "Vos domaines"}}</h2>
 {{if $d.Lignes}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Domaine"}}</th><th>{{t "Expire"}}</th><th>{{t "Bureau d'enregistrement"}}</th><th>{{t "Certificat"}}</th><th>{{t "Serveurs DNS"}}</th><th data-etat>{{t "Mails"}}</th></tr></thead><tbody>
 {{range $d.Lignes}}<tr><td><a href="{{.Lien}}"><b>{{.Nom}}</b></a>{{with .Expiration}}{{with .Sous}}<br><small class="doux">{{.}}</small>{{end}}{{end}}</td>
 <td{{if not .Expiration}} class="cyber-rien"{{end}}>{{with .Expiration}}<span class="pastille {{.Classe}}"{{with .Verifie}} title="{{.}}"{{end}}>{{.Expire}}</span>{{with .Erreur}} <small class="doux">{{t .}}</small>{{end}}{{else}}<span class="doux">–</span>{{end}}{{if .Auto}} <small class="doux">{{t "renouvelé tout seul"}}</small>{{end}}</td>
@@ -19,7 +19,7 @@
 {{if $m.Possible}}
 {{template "dom-certificats" (dict "D" $d "Admin" .Admin)}}
 
-{{if .Admin}}<section class="carte" id="domaines-suivis"><h2>{{t "Domaines à surveiller"}}</h2>
+{{if .Admin}}<section class="carte" id="domaines-suivis"><h2>{{ic "plus"}}{{t "Domaines à surveiller"}}</h2>
 <p>{{t "Leur DNS est lu une fois par jour : serveurs, SPF, DKIM, DMARC, DNSSEC, CAA. Une alerte part si les serveurs DNS changent."}}</p>
 <form method="post" action="/domains">{{template "csrf" $.CSRF}}
 <label for="net-domaines">{{t "Vos domaines, un par ligne"}}</label><textarea id="net-domaines" name="domaines" rows="4" maxlength="4000" spellcheck="false" autocomplete="off">{{with index $.Saisie "domaines"}}{{.}}{{else}}{{$m.Texte}}{{end}}</textarea>

@@ -15,12 +15,12 @@
 <div class="kpi"><div class="kpi-tete">{{t "Inconnus"}}</div><div class="kpi-valeur">{{.Inconnues}}</div></div>
 <div class="kpi"><div class="kpi-tete">{{t "Conflits"}}</div><div class="kpi-valeur">{{.Conflits}}</div></div>
 </div>{{end}}
-<section class="carte"><h2>{{t "Plan du réseau"}}</h2>
+<section class="carte"><h2>{{ic "tableaux"}}{{t "Plan du réseau"}}</h2>
 {{if $d.Cellules}}<div class="ipam-grille{{if gt (len $d.Cellules) 256}} large{{end}}">{{range $d.Cellules}}{{if .Lien}}<a href="{{.Lien}}" class="{{.Classe}}" title="{{.Titre}}"></a>{{else}}<i class="{{.Classe}}" title="{{.Titre}}"></i>{{end}}{{end}}</div>
 <div class="ipam-legende"><span><b class="m"></b>{{t "machine du parc"}}</span><span><b class="c"></b>{{t "appareil connu (nom)"}}</span><span><b class="v"></b>{{t "inconnu"}}</span><span><b class="x"></b>{{t "conflit"}}</span><span><b></b>{{t "libre"}}</span><span><b class="r"></b>{{t "réseau / diffusion"}}</span></div>
 <p class="aide"><small class="aide">{{t "Survol : adresse et nom. Clic : la ligne dans la liste."}}</small></p>
 {{else}}<p class="vide">{{$d.SansPlan}}</p>{{end}}</section>{{end}}
-<section class="carte"><div class="entete-carte"><h2>{{t "Adresses"}} <small>{{$d.Total}}</small></h2>
+<section class="carte"><div class="entete-carte"><h2>{{ic "cible"}}{{t "Adresses"}} <small>{{$d.Total}}</small></h2>
 <nav aria-label="{{t "Filtre"}}"><span class="segment">{{range $d.Filtres}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Texte}}</a>{{end}}</span></nav></div>
 {{if $d.Toutes}}<form method="get" action="/ipam/subnet" class="ligne ipam-filtres"><input type="hidden" name="p" value="toutes">{{if $d.Filtre}}<input type="hidden" name="f" value="{{$d.Filtre}}">{{end}}
 <label>{{t "Type"}} <select name="type" data-envoyer><option value="">{{t "Privées et publiques"}}</option>{{range $d.ChoixTypes}}<option value="{{.Valeur}}"{{if .Coche}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>

@@ -15,7 +15,7 @@
 </div></div>
 
 {{with $d.Autour}}
-<section class="carte"><div class="logs-ctx-tete"><h2>{{tf "Autour de %s sur %s" .Heure .Host}}</h2>
+<section class="carte"><div class="logs-ctx-tete"><h2>{{ic "logs"}}{{tf "Autour de %s sur %s" .Heure .Host}}</h2>
 <a class="bouton secondaire" href="{{.LienPlusAvant}}">{{t "20 de plus avant"}}</a><a class="bouton secondaire" href="{{.LienPlusApres}}">{{t "20 de plus après"}}</a><a class="bouton secondaire" href="{{.LienRetour}}">✕ {{t "Revenir à la recherche"}}</a></div>
 <p class="aide"><small class="aide">{{tf "Toutes les sources de la machine (journal, Docker, syslog), sans les filtres de la recherche ; %d lignes avant, %d après." .Avant .Apres}}</small></p>
 {{if .Lignes}}{{template "lignes-logs" .Lignes}}{{else}}{{template "vide" (t "Aucune ligne autour.")}}{{end}}</section>

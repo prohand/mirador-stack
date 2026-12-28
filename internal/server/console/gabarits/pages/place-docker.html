@@ -2,7 +2,7 @@
 <div class="titre-page titre-court"><h1>{{t "Place à récupérer"}}</h1></div>
 {{template "onglets-conteneurs" "place"}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
-{{with $d.Refusees}}<section class="carte" id="relais"><h2>{{t "Accès à ouvrir"}}</h2><p>{{joindre .}}{{t " : "}}{{t "le relais Docker de l'agent est trop ancien, il refuse cette lecture."}}</p>
+{{with $d.Refusees}}<section class="carte" id="relais"><h2>{{ic "cle"}}{{t "Accès à ouvrir"}}</h2><p>{{joindre .}}{{t " : "}}{{t "le relais Docker de l'agent est trop ancien, il refuse cette lecture."}}</p>
 {{if $.Admin}}{{template "relancer-script" $d.Ingestion}}{{end}}
 <p class="doux">{{t "Toujours en lecture seule. L'agent ne peut rien effacer."}}</p></section>{{end}}
 {{if $d.Machines}}<section class="carte"><dl class="energie-chiffres">
@@ -10,7 +10,7 @@
 <div><dt>{{t "Images sans conteneur"}}</dt><dd>{{$d.Images}}</dd></div>
 <div><dt>{{t "Volumes sans conteneur"}}</dt><dd>{{$d.Volumes}}</dd></div></dl>
 <p class="doux">{{t "Relevé une fois par heure. mirador n'efface rien : il donne les commandes."}}</p></section>
-{{range $i, $m := $d.Machines}}<section class="carte place-docker"><h2><a href="{{lienMachine .Machine}}">{{.Machine}}</a> <small class="doux">{{tailleOctets .Octets}}</small></h2>
+{{range $i, $m := $d.Machines}}<section class="carte place-docker"><h2>{{ic "machines"}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a> <small class="doux">{{tailleOctets .Octets}}</small></h2>
 <p class="doux">{{tf "%d image(s), %s en tout." .Images (tailleOctets .ImagesOctets)}}{{if .Cache}} {{t "Cache de construction"}}{{t " : "}}{{tailleOctets .Cache}}.{{end}}</p>
 {{if .Libres}}<h3>{{t "Images sans conteneur"}} <small class="doux">{{.ImagesInutiles}}</small></h3>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple table-place" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Image"}}</th><th>{{t "Créée le"}}</th><th class="nombre">{{t "Taille"}}</th></tr></thead><tbody>

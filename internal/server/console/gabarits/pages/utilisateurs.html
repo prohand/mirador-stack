@@ -50,7 +50,7 @@
 </tbody></table></div></section>
 
 <section class="carte" id="nouveau">
-<h2>{{t "Nouveau compte"}}</h2>
+<h2>{{ic "plus"}}{{t "Nouveau compte"}}</h2>
 <form method="post" action="/users" class="ligne">
   {{template "csrf" .CSRF}}<input type="hidden" name="action" value="creer">
   <label>{{t "Nom"}} <input name="nom" required pattern="[a-z0-9][a-z0-9._\-]{1,31}" maxlength="32" size="14"></label>

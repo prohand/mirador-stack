@@ -4,7 +4,7 @@
 <p>{{t "Un modèle dit « cette machine est une machine Linux (ou Docker, Proxmox…), donc on y surveille ceci, avec ces alertes et ces seuils ». Cocher ici les modèles de chaque groupe (toutes ses machines les reçoivent), ou sur la page d'une machine. Quand un modèle a une règle équivalente à une règle importée, celle-ci se tait pour les machines qui portent le modèle."}}</p>
 
 <section class="carte">
-<h2>{{t "Application automatique"}}</h2>
+<h2>{{ic "eclair"}}{{t "Application automatique"}}</h2>
 <form method="post" action="/templates" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="auto">
 <label class="case"><input type="checkbox" name="auto" value="oui" {{if $d.Auto}}checked{{end}} {{if not $.Admin}}disabled{{end}}> {{t "Appliquer automatiquement les modèles détectés sur les machines"}}</label>
 {{if $.Admin}}{{template "code2fa"}}<button>{{t "Enregistrer"}}</button>{{end}}</form>
@@ -12,7 +12,7 @@
 </section>
 
 {{if $d.Detectes}}<section class="carte" id="detectes">
-<h2>{{t "Modèles détectés pas encore cochés"}}</h2>
+<h2>{{ic "loupe"}}{{t "Modèles détectés pas encore cochés"}}</h2>
 <ul class="liste-simple">{{range $d.Detectes}}<li><strong>{{.Machine}}</strong>{{t " : "}}{{range $i, $t := .Modeles}}{{if $i}}, {{end}}{{$t}}{{end}}</li>{{end}}</ul>
 {{if $.Admin}}<form method="post" action="/templates" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="detectes">
 {{template "code2fa"}}<button>{{t "Les cocher sur ces machines"}}</button></form>{{end}}
@@ -20,7 +20,7 @@
 </section>{{end}}
 
 <section class="carte">
-<h2>{{t "Modèles par groupe"}}</h2>
+<h2>{{ic "dossier"}}{{t "Modèles par groupe"}}</h2>
 {{if $d.Groupes}}<form method="post" action="/templates">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="groupes">
 <div class="defile"><table class="matrice"><thead><tr><th>{{t "Modèle"}}</th>{{range $d.Groupes}}<th>{{.}}</th>{{end}}<th>{{t "Machines"}}</th></tr></thead><tbody>
 {{range $d.Catalogue}}{{$mod := .M}}<tr><td><a href="#{{$mod.Nom}}"><strong>{{$mod.Titre}}</strong></a>{{if $mod.Perso}} <small>({{t "personnel"}})</small>{{end}}</td>
@@ -32,7 +32,7 @@
 </section>
 
 <section class="carte" id="perso">
-<h2>{{t "Modèles personnels"}}</h2>
+<h2>{{ic "utilisateur"}}{{t "Modèles personnels"}}</h2>
 <p>{{t "Créer un modèle pour une application à soi (adresses, ports, processus, fichiers à tester, seuils, règles), partir d'un modèle livré (« Dupliquer », dans son détail plus bas), ou importer le JSON exporté d'un autre serveur."}}</p>
 {{if $.Admin}}<p><a class="bouton" href="/templates/new">+ {{t "Nouveau modèle"}}</a></p>
 <details><summary>{{t "Importer un modèle (JSON)"}}</summary>
@@ -42,7 +42,7 @@
 <div class="ligne">{{template "code2fa"}}<button>{{t "Importer"}}</button></div></form></details>{{end}}
 </section>
 
-<h2>{{t "Détail des modèles"}}</h2>
+<h2>{{ic "regles"}}{{t "Détail des modèles"}}</h2>
 <p class="aide"><small class="aide"><strong>{{t "Services attendus"}}</strong>{{t " : services systemd qui doivent exister et tourner sur toutes les machines du modèle (ex."}} <code>docker.service</code> {{t "pour Docker) ; alerte s'il manque ou s'arrête."}}</small></p>
 {{range $d.Catalogue}}{{$mod := .M}}<details class="carte modele" id="{{$mod.Nom}}"><summary><strong>{{$mod.Titre}}</strong>{{if $mod.Perso}} <span class="pastille">{{t "Personnel"}}</span>{{end}} <small class="sous">{{len $mod.Regles}} {{accord (len $mod.Regles) "règle(s)"}} · {{len $mod.Parametres}} {{accord (len $mod.Parametres) "seuil(s)"}} · {{len .Services}} {{accord (len .Services) "service(s)"}}{{if $mod.Listes}} · {{t "tests de l'agent"}}{{end}}</small>{{if .Suggeres}} <span class="pastille attention">★ {{len .Suggeres}} {{accord (len .Suggeres) "service(s) suggéré(s)"}}</span>{{end}}</summary>
 <p>{{$mod.Description}}</p>
