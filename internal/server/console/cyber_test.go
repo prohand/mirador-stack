@@ -233,7 +233,7 @@ func TestPageCyberSuite(t *testing.T) {
 	// ligne disparaît (SPEC § 363 : une espace en fin de clé l'en empêchait).
 	cles := func() (l []string) {
 		_, corps, _ := b.get(c, "/cybersecurity")
-		for _, x := range regexp.MustCompile(`name="action" value="accepter"><input type="hidden" name="cle" value="([^"]*)"`).FindAllStringSubmatch(corps, -1) {
+		for _, x := range regexp.MustCompile(`name="cle" value="([^"]*)"><input type="hidden" name="texte"`).FindAllStringSubmatch(corps, -1) {
 			l = append(l, html.UnescapeString(x[1]))
 		}
 		return l

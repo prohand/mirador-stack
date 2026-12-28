@@ -191,12 +191,21 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai pare-feu, une vraie attaque.
 - **À mettre à jour** : le serveur seulement.
 
+## Cybersécurité : attaques de partout, boîtes mail des personnes, « Redire dans 30 jours », rapport comparé (SPEC § 487) **[À valider]**
+
+- Attaques : messagerie, mirador et sites web en plus de SSH et du pare-feu ; boîte mail d'une personne partie signalée ; point reporté de
+  30 jours ; rapport avec la messagerie et le mois d'avant ; mots de passe de messagerie dans la chronologie d'une adresse.
+- **Mesures** (démonstration) : Attaques 20,1 → 19,6 ms, Personnes 1,6, Rapport 3,3, Chronologie 2,8. Pire cas : + 0,02 s. RAM : rien de gardé.
+  Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px. **Pas essayé** : un vrai mailcow, un vrai Stalwart, un vrai départ.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.45.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 471 à 486.
+- **À valider** : SPEC § 471 à 487.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

@@ -148,7 +148,7 @@ type vueInternet struct {
 func PortsAcceptes(ctx context.Context, db *sql.DB) (func(ip string, port int) bool, error) {
 	var l []pointAccepte
 	_, err := lireJSONReglage(ctx, db, cleCyberAcceptes, &l)
-	m := clesAcceptees(l)
+	m := clesAcceptees(encoreAcceptes(l, time.Now()))
 	return func(ip string, port int) bool { return m[cleInternet(ip, port)] }, err
 }
 

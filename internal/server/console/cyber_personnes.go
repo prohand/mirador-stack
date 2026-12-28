@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/messagerie"
 )
 
 // Page « Cybersécurité », onglet « Personnes » (SPEC § 404) : tout ce qu'une
@@ -26,6 +28,7 @@ const (
 	maxPersonnes  = 200
 	maxLiens      = 30 // comptes ou clés d'une personne
 	maxComptesNus = 60 // comptes proposés
+	maxBoitesVues = 500
 	vuePersonnesU = "/cybersecurity?vue=personnes"
 	// Un accès retiré disparaît en un quart d'heure ; une machine muette est
 	// dite « pas vérifiée », jamais « fermée ».
@@ -40,6 +43,7 @@ type Personne struct {
 	Comptes []string `json:"comptes,omitempty"` // comptes Linux à elle
 	Cles    []string `json:"cles,omitempty"`    // empreintes
 	Mirador string   `json:"mirador,omitempty"`
+	Boites  []string `json:"boites,omitempty"` // boîtes mail (SPEC § 487)
 	Depart  int64    `json:"depart,omitempty"` // 0 : toujours là
 }
 
@@ -82,8 +86,19 @@ type compteMirador struct {
 	Actif     bool
 }
 
+// boitePersonne : une boîte mail, ouverte ou non.
+type boitePersonne struct {
+	Adresse, Serveur string
+	Lien             string // page du serveur de messagerie
+	Ouverte          bool
+	Absente          bool // supprimée du serveur
+	SansLogin        bool // connexion interdite, mais la boîte reçoit encore
+	NonVerifie       bool // liste des boîtes pas lue
+}
+
 type lignePersonne struct {
 	Personne
+	Courrier  []boitePersonne
 	Acces     []accesPersonne
 	Ouverts   int // accès ouverts, mirador compris
 	Mirador1  *compteMirador
@@ -102,6 +117,7 @@ type vuePersonnes struct {
 	Une   *lignePersonne // page d'une personne
 	// Formulaire.
 	Comptes, Cles, Mirador []choixPersonne
+	Boites                 []choixPersonne
 	NbLibres               int // comptes et clés à personne
 	PasVus                 []string
 	Muettes                []string
@@ -118,6 +134,43 @@ type accesParc struct {
 	muettes  map[string]bool
 	attente  map[string][][2]string // personne partie → accès d'une machine muette
 	machines []string
+	boites   map[string]boitePersonne
+	// boitesLues : toutes les listes de boîtes sont lues, une absente est donc
+	// supprimée.
+	boitesLues bool
+}
+
+// lireBoites : les boîtes de tous les serveurs de messagerie suivis.
+func (c *Console) lireBoites() (out map[string]boitePersonne, lues bool) {
+	out = map[string]boitePersonne{}
+	if c.opt.Messagerie == nil {
+		return out, false
+	}
+	l := c.opt.Messagerie.Liste()
+	lues = len(l) > 0
+	for _, s := range l {
+		e := s.Etat()
+		if e.Le.IsZero() || e.Erreur != "" || len(e.Boites) == 0 || len(e.Boites) >= messagerie.MaxBoites || slices.Contains(e.Partiels, "boîtes") {
+			lues = false
+		}
+		lien := cheminMail + "?" + url.Values{"serveur": {s.ID}, "vue": {"boites"}}.Encode()
+		for _, b := range e.Boites {
+			k := strings.ToLower(b.Adresse)
+			if x, vu := out[k]; !vu || !x.Ouverte { // sur deux serveurs : une ouverte suffit
+				out[k] = boitePersonne{Adresse: b.Adresse, Serveur: e.Nom, Lien: lien, Ouverte: b.Active && !b.SansLogin, SansLogin: b.SansLogin}
+			}
+		}
+	}
+	return out, lues
+}
+
+// ToutSes : ses comptes, ses boîtes et mirador, en une phrase.
+func (l lignePersonne) ToutSes() string {
+	out := slices.Concat(l.Comptes, l.Boites)
+	if l.Mirador != "" {
+		out = append(out, "mirador ("+l.Mirador+")")
+	}
+	return strings.Join(out, ", ")
 }
 
 func (c *Console) lirePersonnes(ctx context.Context) (l []Personne) {
@@ -173,6 +226,7 @@ func (c *Console) lireAcces(ctx context.Context, t time.Time) accesParc {
 		return err
 	})
 	c.lectureRatee(ctx, "cybersécurité : comptes de mirador", err)
+	p.boites, p.boitesLues = c.lireBoites()
 	p.muettes, err = c.machinesMuettes(ctx, t)
 	c.lectureRatee(ctx, "cybersécurité : machines", err)
 	// Machine éteinte, ou assistant root arrêté : plus de relevé, donc rien ne
@@ -240,6 +294,16 @@ func (p accesParc) de(x Personne) lignePersonne {
 		}
 		return cmp.Or(comparerNaturel(a.Machine, b.Machine), cmp.Compare(a.Compte, b.Compte))
 	})
+	for _, a := range x.Boites {
+		b, vue := p.boites[strings.ToLower(a)]
+		if !vue { // liste pas lue : rien ne dit qu'elle est fermée
+			b = boitePersonne{Adresse: a, Lien: cheminMail, Ouverte: !p.boitesLues, NonVerifie: !p.boitesLues, Absente: p.boitesLues}
+		}
+		if b.Ouverte {
+			l.Ouverts++
+		}
+		l.Courrier = append(l.Courrier, b)
+	}
 	if m, ok := p.mirador[x.Mirador]; ok && x.Mirador != "" {
 		l.Mirador1 = &m
 		if m.Actif {
@@ -254,7 +318,7 @@ func (c *Console) vuePersonnes(ctx context.Context, id string, t time.Time) (v v
 	liste := c.lirePersonnes(ctx)
 	prises := map[string]bool{} // comptes et clés déjà à quelqu'un
 	for _, x := range liste {
-		for _, k := range append(slices.Clone(x.Comptes), x.Cles...) {
+		for _, k := range slices.Concat(x.Comptes, x.Cles, x.Boites) {
 			prises[k] = true
 		}
 		l := p.de(x)
@@ -329,6 +393,20 @@ func (c *Console) vuePersonnes(ctx context.Context, id string, t time.Time) (v v
 			v.NbLibres++
 		}
 	}
+	for _, b := range p.boites {
+		if coche := slices.Contains(une.Boites, b.Adresse); coche || b.Ouverte && !prises[b.Adresse] {
+			v.Boites = append(v.Boites, choixPersonne{Valeur: b.Adresse, Nom: b.Adresse, Coche: coche})
+		}
+	}
+	for _, a := range une.Boites { // plus sur aucun serveur : reste cochée
+		if _, vue := p.boites[strings.ToLower(a)]; !vue {
+			v.Boites = append(v.Boites, choixPersonne{Valeur: a, Nom: a, Coche: true})
+		}
+	}
+	slices.SortFunc(v.Boites, func(a, b choixPersonne) int {
+		return cmp.Or(cmp.Compare(b2i(b.Coche), b2i(a.Coche)), cmp.Compare(a.Nom, b.Nom))
+	})
+	v.Boites = v.Boites[:min(len(v.Boites), maxBoitesVues)]
 	for nom := range p.mirador {
 		v.Mirador = append(v.Mirador, choixPersonne{Valeur: nom, Nom: nom, Coche: nom == une.Mirador})
 	}
@@ -367,7 +445,7 @@ func (c *Console) dernieresSSH(ctx context.Context, l []accesPersonne) {
 // partisCyber : ce qu'une personne partie peut encore ouvrir.
 func (c *Console) partisCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "erreur", Titre: "Accès encore ouverts d'une personne partie",
-		Aide: "Fermer le compte (« sudo usermod -L -e 1 COMPTE ») et retirer la clé de authorized_keys. Le point disparaît tout seul une fois l'accès fermé. Détail : onglet Personnes."}
+		Aide: "Fermer le compte (« sudo usermod -L -e 1 COMPTE ») et retirer la clé de authorized_keys. Boîte mail : la désactiver ou la supprimer sur le serveur de messagerie. Le point disparaît tout seul une fois l'accès fermé. Détail : onglet Personnes."}
 	liste := slices.DeleteFunc(c.lirePersonnes(ctx), func(x Personne) bool { return x.Depart == 0 })
 	if len(liste) == 0 {
 		return g
@@ -388,6 +466,16 @@ func (c *Console) partisCyber(ctx context.Context, t time.Time) groupeCyber {
 				y.Raisons = append(y.Raisons, raisonCyber{"clé SSH", k})
 			}
 			if a.NonVerifie {
+				y.Raisons = append(y.Raisons, raisonCyber{Texte: "pas revérifié : plus de relevé"})
+			}
+			g.Lignes = append(g.Lignes, y)
+		}
+		for _, b := range l.Courrier {
+			if !b.Ouverte {
+				continue
+			}
+			y := ligneCyber{Objet: x.Nom, Raisons: []raisonCyber{{"boîte mail", b.Adresse}}, Cle: coupeCle("parti-boite|" + x.ID + "|" + b.Adresse), Lien: lien, Voir: "Voir la personne"}
+			if b.NonVerifie {
 				y.Raisons = append(y.Raisons, raisonCyber{Texte: "pas revérifié : plus de relevé"})
 			}
 			g.Lignes = append(g.Lignes, y)
@@ -422,7 +510,7 @@ func (c *Console) postPersonne(q *req, action string) {
 	fait, oublier := "", false // oublier : ses points ne sont pas « réglés »
 	switch action {
 	case "enregistrer":
-		x := Personne{Nom: f.texte("nom"), Comptes: valeursUniques(q.r.PostForm["compte"]), Cles: valeursUniques(q.r.PostForm["cle"]), Mirador: f.texte("mirador")}
+		x := Personne{Nom: f.texte("nom"), Comptes: valeursUniques(q.r.PostForm["compte"]), Cles: valeursUniques(q.r.PostForm["cle"]), Mirador: f.texte("mirador"), Boites: valeursUniques(q.r.PostForm["boite"])}
 		if err := x.valider(); err != nil {
 			c.retour(q, vers, err, "")
 			return
@@ -463,7 +551,7 @@ func (c *Console) postPersonne(q *req, action string) {
 		err = c.ecrireReglageAudite(ctx, clePersonnes, string(brut), "cyber_personne_"+action, nom, q)
 	}
 	if err == nil && oublier {
-		_, err = c.db.ExecContext(ctx, `DELETE FROM cyber_points WHERE cle LIKE 'parti|' || ?1 || '|%' OR cle = 'parti-mirador|' || ?1`, id)
+		_, err = c.db.ExecContext(ctx, `DELETE FROM cyber_points WHERE cle LIKE 'parti|' || ?1 || '|%' OR cle = 'parti-mirador|' || ?1 OR cle LIKE 'parti-boite|' || ?1 || '|%'`, id)
 	}
 	c.oublierCompteurCyber()
 	c.retour(q, vers, err, fait)
@@ -482,8 +570,10 @@ func (x Personne) valider() error {
 	switch {
 	case x.Nom == "" || len([]rune(x.Nom)) > 60 || strings.ContainsAny(x.Nom, "\r\n"):
 		return errors.New("nom : 1 à 60 caractères")
-	case len(x.Comptes) > maxLiens || len(x.Cles) > maxLiens:
-		return errors.New("trente comptes et trente clés au plus par personne")
+	case len(x.Comptes) > maxLiens || len(x.Cles) > maxLiens || len(x.Boites) > maxLiens:
+		return errors.New("trente comptes, trente clés et trente boîtes mail au plus par personne")
+	case slices.ContainsFunc(x.Boites, func(a string) bool { return len(a) > 254 || strings.ContainsAny(a, "|\r\n") }):
+		return errors.New("boîte mail inattendue")
 	case slices.ContainsFunc(x.Comptes, func(k string) bool { return len(k) > 100 || k == "root" || strings.ContainsAny(k, "|\r\n") }):
 		return errors.New("compte inattendu")
 	case slices.ContainsFunc(x.Cles, func(k string) bool { return !reEmpreinteSSH.MatchString(k) }):

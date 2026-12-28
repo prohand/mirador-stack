@@ -1980,3 +1980,24 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Coût** : une question de plus par minute et par serveur, 0,014 s au pire (50 000 essais). Démonstration : Protection 4 ms, Liste de
   blocage 1,5, page d'une adresse 6,1. RAM : rien de gardé.
 - **Tests** : `TestAttaque`, `TestPageMail`. **Pas essayé** : un vrai mailcow, un vrai pare-feu, une vraie attaque.
+
+## 487. Cybersécurité : attaques de partout, boîtes mail des personnes, « Redire dans 30 jours », rapport comparé (accord du 28/12) **[À valider]**
+
+- **Attaques** : le tableau ajoute les mots de passe de messagerie refusés, les connexions ratées à mirador et les attaques web. Une colonne
+  vide n'est pas montrée. Ordre : un mot de passe essayé compte 20, une attaque web 5, un paquet bloqué 1. Moins de 5 mots de passe faux
+  (messagerie et mirador ensemble) et rien d'autre : une faute de frappe, pas montrée. Adresses du réseau local : pas montrées pour ces trois sources.
+- **Personnes** : ses boîtes mail se cochent comme ses comptes. Après son départ, une boîte ouverte est un point grave. Fermée : désactivée,
+  « connexion interdite » (mailcow) ou supprimée. Liste des boîtes illisible, ou coupée à 2 000 : la boîte reste « ouverte, pas revérifiée ».
+  mirador ne ferme rien lui-même.
+- **« Redire dans 30 jours »** à côté de « C'est voulu », dans Cybersécurité et Domaines. Le point revient tout seul, avec son âge d'origine ;
+  l'alerte d'un port ouvert reprend aussi. « Remettre » le fait revenir avant. Pas pour « C'est voulu partout ».
+- **Rapport du mois** : mots de passe de messagerie refusés, et le mois d'avant en petit sous chaque chiffre. Mois en cours : seulement les
+  points ouverts et les totaux par jour, sur les mêmes jours. Rien si le mois d'avant n'est pas fini ou pas suivi en entier ; un zéro n'est pas montré.
+- **Chronologie d'une adresse** : ses mots de passe de messagerie refusés, par tranche de 10 minutes. Pas dans la chronologie générale ni
+  avec une machine choisie : trop de lignes.
+- **Menaces** : le nom de boîte tapé par un inconnu est échappé. Un inconnu ne peut pas remplir le tableau (dix lignes). Reporter un point :
+  administrateurs, journal d'audit (`cyber_reporte`). Les boîtes d'une personne ne sont vues que des administrateurs.
+- **Coût** : pire cas (50 000 essais, le maximum gardé), 0,02 s pour la chronologie, 0,02 s par heure pour le rapport. Démonstration : Attaques
+  19,6 ms (avant : 20,1), Personnes 1,6, Rapport 3,3, Chronologie 2,8, À traiter 4,5. RAM : rien de gardé. Disque : quelques octets par jour.
+- **Tests** : `TestAttaquesToutesSources`, `TestPersonneBoite`, `TestPointReporte`, `TestRapportCompare`, `TestChronoMessagerie`.
+  **Pas essayé** : un vrai mailcow, un vrai Stalwart, un vrai départ.

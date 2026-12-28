@@ -69,6 +69,7 @@ type Boite struct {
 	Octets      int64
 	Messages    int
 	Active      bool
+	SansLogin   bool // mailcow : reçoit encore, mais plus personne ne s'y connecte
 	DerniereCnx int64
 }
 
@@ -142,7 +143,7 @@ const (
 	maxFile      = 500
 	maxQuarant   = 500
 	maxBannis    = 500
-	maxBoites    = 2000
+	MaxBoites    = 2000
 	maxDomaines  = 50
 	rythme       = time.Minute
 	rythmeMoyen  = 5 * time.Minute

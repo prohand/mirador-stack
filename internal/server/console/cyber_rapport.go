@@ -48,10 +48,12 @@ type departRapport struct {
 	Reste int    `json:"reste"`
 }
 
-// jourRapport : connexions SSH ratées et paquets bloqués.
+// jourRapport : connexions SSH ratées, paquets bloqués et mots de passe de
+// messagerie refusés.
 type jourRapport struct {
 	SSH  int64 `json:"ssh"`
 	Flux int64 `json:"flux"`
+	Mail int64 `json:"mail,omitempty"`
 }
 
 type rapportMois struct {
@@ -151,9 +153,6 @@ func (c *Console) figerRapport(ctx context.Context, t time.Time) error {
 // joursRapport : totaux des jours du mois encore connus.
 func (c *Console) joursRapport(ctx context.Context, r *rapportMois, t time.Time) error {
 	f := c.opt.Flux
-	if f == nil {
-		return nil
-	}
 	if r.Jours == nil {
 		r.Jours = map[string]jourRapport{}
 	}
@@ -168,14 +167,29 @@ func (c *Console) joursRapport(ctx context.Context, r *rapportMois, t time.Time)
 		}
 	}
 	// max : le premier jour lu peut avoir perdu ses premières heures.
-	if f.SSH != nil {
+	if f != nil && f.SSH != nil {
 		l, err := f.SSH.ParJour(ctx, debut)
 		if err != nil {
 			return err
 		}
 		noter(l, func(x *jourRapport, n int64) { x.SSH = max(x.SSH, n) })
 	}
-	if f.Entrants != nil {
+	if c.opt.Messagerie != nil {
+		// Gardés plus longtemps que le reste : tout le mois, dès le premier jour.
+		mois, _, _ := bornesMois(r.Mois)
+		tous := map[string]int64{}
+		for _, s := range c.opt.Messagerie.Liste() {
+			l, err := s.EchecsParJour(ctx, mois.AddDate(0, 0, -1))
+			if err != nil {
+				return err
+			}
+			for j, n := range l {
+				tous[j] += n
+			}
+		}
+		noter(tous, func(x *jourRapport, n int64) { x.Mail = max(x.Mail, n) })
+	}
+	if f != nil && f.Entrants != nil {
 		l, err := f.Entrants.ParJour(ctx, debut, t)
 		if err != nil {
 			return err
@@ -293,6 +307,43 @@ func (c *Console) remplirRapport(ctx context.Context, r *rapportMois, t time.Tim
 
 // --- Page ------------------------------------------------------------------------
 
+// avantRapport : le mois d'avant, à côté de chaque chiffre (SPEC § 487). Un
+// zéro n'est pas montré : rien vu, ou pas encore suivi.
+type avantRapport struct {
+	Nom                                   string // vide : rien à comparer
+	Regles, Apparus, Alertes, Changements int    // mois fini seulement
+	Ouverts                               int
+	Milieu                                string
+	SSH, Flux, Mail                       int // mois en cours : les mêmes jours
+}
+
+// moisAvant : seulement un mois fini et suivi en entier.
+func (c *Console) moisAvant(ctx context.Context, l i18n.Langue, mois string, encours bool, t time.Time) (a avantRapport) {
+	debut, _, _ := bornesMois(mois)
+	m := debut.AddDate(0, -1, 0).Format("2006-01")
+	r, ecrit, err := c.lireRapport(ctx, m)
+	c.lectureRatee(ctx, "cybersécurité : rapport du mois d'avant", err)
+	if err != nil || ecrit.IsZero() || !r.Fini || r.Depuis > 0 {
+		return a
+	}
+	a.Nom, a.Ouverts = nomMois(l, m), r.Ouverts
+	dernier := "31"
+	if encours {
+		dernier = t.UTC().Format("02")
+	} else {
+		a.Regles, a.Apparus, a.Alertes, a.Changements = r.NbRegles, r.Apparus, r.Alertes, r.Changements
+		if r.Delai > 0 {
+			a.Milieu = i18n.Valeur(l, dureeLisible(time.Duration(r.Delai)*time.Second))
+		}
+	}
+	for j, x := range r.Jours {
+		if j <= m+"-"+dernier {
+			a.SSH, a.Flux, a.Mail = a.SSH+int(x.SSH), a.Flux+int(x.Flux), a.Mail+int(x.Mail)
+		}
+	}
+	return a
+}
+
 type vueRapport struct {
 	rapportMois
 	Titre       string // « décembre 2026 »
@@ -300,6 +351,9 @@ type vueRapport struct {
 	Rien        bool // aucun rapport pour ce mois
 	Choix       []choixPersonne
 	SSH, Flux   int
+	Mail        int
+	Messagerie  bool // un serveur de messagerie est suivi
+	Avant       avantRapport
 	Du, Au      time.Time
 	ResteRegles int
 	ResteVieux  int
@@ -335,7 +389,11 @@ func (c *Console) vueRapport(ctx context.Context, l i18n.Langue, mois string, t 
 		v.Au = t
 	}
 	for _, j := range r.Jours {
-		v.SSH, v.Flux = v.SSH+int(j.SSH), v.Flux+int(j.Flux)
+		v.SSH, v.Flux, v.Mail = v.SSH+int(j.SSH), v.Flux+int(j.Flux), v.Mail+int(j.Mail)
+	}
+	v.Messagerie = v.Mail > 0 || c.opt.Messagerie != nil && len(c.opt.Messagerie.Liste()) > 0
+	if !v.Rien {
+		v.Avant = c.moisAvant(ctx, l, mois, v.EnCours, t)
 	}
 	v.ResteRegles, v.ResteVieux = r.NbRegles-len(r.Regles), r.NbVieux-len(r.Vieux)
 	if r.Delai > 0 {

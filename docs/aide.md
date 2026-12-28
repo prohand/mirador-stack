@@ -325,14 +325,18 @@ section de cette page.
   grave d'abord, avec quoi faire ; filtre par sujet, ou rangé par machine.
 - **Âge** : « depuis 12 j » sur chaque point. « Depuis plus de… » : déjà là quand mirador a commencé à compter.
 - **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
+- **Attaques** : les adresses les plus insistantes depuis hier : SSH, messagerie, connexions à mirador, attaques web, paquets
+  bloqués. Moins de 5 mots de passe faux (messagerie et mirador) : une faute de frappe, pas montrée.
 - **Clés SSH** (onglet Accès) : quelle clé ouvre quelles machines. Lui donner un nom pour la reconnaître. Il faut
   l'agent et son assistant root à jour. Les fichiers choisis par `AuthorizedKeysFile` sont lus aussi. Une machine où
   d'autres clés peuvent ouvrir (programme, certificats SSH, `Match`) est dite sous le tableau.
-- **Personnes** : rattacher à chacun ses comptes, ses clés et son compte de mirador. « Noter son départ » : tout ce qui
+- **Personnes** : rattacher à chacun ses comptes, ses clés, ses boîtes mail et son compte de mirador. « Noter son départ » : tout ce qui
   reste ouvert, la commande pour fermer, et un point grave jusqu'à ce que ce soit fait. mirador ne ferme rien lui-même.
-  Machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ».
+  Machine muette ou assistant arrêté : l'accès reste « ouvert, pas revérifié ». Boîte mail : relue chaque heure ; fermée
+  si elle est désactivée, sans connexion permise (mailcow) ou supprimée.
 - **Rapport du mois** : points réglés, apparus, ouverts depuis plus de 30 jours, chiffres du mois. Bouton « Imprimer »
-  (ou PDF). Un mois fini ne change plus ; gardé deux ans.
+  (ou PDF). Un mois fini ne change plus ; gardé deux ans. En petit : le mois
+  d'avant (mois en cours : les mêmes jours).
 - **Mots de passe dans les logs** : quel programme en écrit, et de quel genre. mirador ne connaît jamais le secret :
   l'agent le masque et compte. Le point part deux jours après la dernière ligne.
 - **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.
@@ -342,6 +346,7 @@ section de cette page.
   ou fixée par `@sha256`.
 - **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
   « C'est voulu partout » : le même point sur toutes les machines.
+- **« Redire dans 30 jours »** : cache le point, puis il revient tout seul. « Remettre » pour le revoir avant.
 - **Vu d'Internet** : écrire vos adresses publiques ; le serveur essaie leurs ports une fois par
   jour (TCP). Ne pas bloquer l'adresse du serveur mirador sur ces pare-feu.
   « Aucune réponse » : souvent, tout est fermé. Un second essai, une heure après, le confirme.

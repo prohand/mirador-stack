@@ -320,14 +320,17 @@ this page.
   first, with what to do; filter by topic, or arranged by machine.
 - **Age**: "for 12 d" on each item. "For more than…": already there when mirador started counting.
 - **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
+- **Attacks**: the most persistent addresses since yesterday: SSH, mail, logins to mirador, web attacks, blocked packets.
+  Fewer than 5 wrong passwords (mail and mirador): a typo, not shown.
 - **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
   helper must be up to date. Files set by `AuthorizedKeysFile` are read too. A machine where other keys may open
   (program, SSH certificates, `Match`) is listed under the table.
-- **People**: attach accounts, keys and mirador account to each person. "Record their departure": everything still open,
+- **People**: attach accounts, keys, mailboxes and mirador account to each person. "Record their departure": everything still open,
   the command to close it, and a serious item until it is done. mirador closes nothing itself. Silent machine or stopped
-  helper: the access stays "open, not rechecked".
+  helper: the access stays "open, not rechecked". Mailbox: read again every hour; closed if disabled, not allowed to log
+  in (mailcow) or deleted.
 - **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A
-  finished month no longer changes; kept two years.
+  finished month no longer changes; kept two years. In small: the month before (current month: the same days).
 - **Passwords in the logs**: which program writes them, and of what kind. mirador never knows the secret: the agent masks
   it and counts. The item goes away two days after the last line.
 - **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.
@@ -336,6 +339,7 @@ this page.
   tag has newer content. Not compared: images from a private registry, built by you, or pinned with `@sha256`.
 - **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
   "This is intended everywhere": the same item on all machines.
+- **"Remind in 30 days"**: hides the item, then it comes back by itself. "Put back" to see it earlier.
 - **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
   (TCP). Do not block the address of the mirador server on these firewalls.
   "No answer": often, everything is closed. A second try, one hour later, confirms it.

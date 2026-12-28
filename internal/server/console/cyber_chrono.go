@@ -175,6 +175,24 @@ func (c *Console) chronoCyber(q *req) donneesChrono {
 				Texte: i18n.Valeur(q.l, nombreLisible(int(h.N))) + " " + accorderL(q.l, int(h.N), "paquet(s) bloqué(s)")})
 		}
 	}
+	if c.opt.Messagerie != nil && d.IP != "" && d.Machine == "" && veut("connexions") {
+		for _, s := range c.opt.Messagerie.Liste() {
+			es, err := s.EchecsAdresse(ctx, d.IP, debut, q.t, maxChrono+1)
+			noter("messagerie", err)
+			for _, e := range es {
+				texte := i18n.Valeur(q.l, nombreLisible(e.N)) + " " + accorderL(q.l, e.N, "essai(s) raté(s)") + " · " + e.Compte
+				if e.Comptes > 1 {
+					texte = i18n.Valeur(q.l, nombreLisible(e.N)) + " " + accorderL(q.l, e.N, "essai(s) raté(s)") + " · " + strconv.Itoa(e.Comptes) + " " + accorderL(q.l, e.Comptes, "boîte(s) visée(s)")
+				}
+				x := ligneChrono{Le: time.Unix(e.Dernier, 0), Titre: "Mot de passe refusé", Classe: "c-so", Machine: s.Etat().Nom, IP: d.IP, N: e.N, Texte: strings.TrimSuffix(texte, " · "),
+					Lien: cheminMail + "?" + url.Values{"serveur": {s.ID}, "vue": {"protection"}}.Encode() + "#echecs"}
+				if e.Dernier-e.Premier >= 60 {
+					x.Depuis = time.Unix(e.Premier, 0)
+				}
+				ls = append(ls, x)
+			}
+		}
+	}
 	if veut("alertes") {
 		al, err := c.alertesChrono(ctx, q.l, debut, d.Machine, d.IP)
 		noter("alertes", err)
