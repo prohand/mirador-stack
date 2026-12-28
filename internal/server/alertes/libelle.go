@@ -59,6 +59,8 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"MailDMARCEchec":                       "Mails recalés par DMARC",
 	"MailFileAttente":                      "Mails en attente",
 	"MailBoitePleine":                      "Boîte mail presque pleine",
+	"MailNomInverse":                       "Serveur mail sans nom inverse",
+	"MailCertificatExpire":                 "Certificat des ports mail",
 	"SuiteSuspecte":                        "Suite d'actions suspecte",
 	"SshHeureInhabituelle":                 "SSH à une heure inhabituelle",
 	"SortieSuspecte":                       "Connexion vers une adresse malveillante",

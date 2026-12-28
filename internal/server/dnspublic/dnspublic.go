@@ -7,7 +7,8 @@
 //   - quels serveurs DNS répondent pour eux : s'ils changent sans vous, le
 //     domaine est peut-être volé (§ 394), et quelles autorités ont le droit
 //     de créer un certificat (CAA, § 403) ;
-//   - l'adresse de chaque site (§ 470).
+//   - l'adresse de chaque site (§ 470) ;
+//   - vos serveurs de messagerie : nom inverse et certificats (§ 475).
 //
 // Seules les adresses et les domaines écrits par un administrateur (ou
 // déclarés sur son serveur de messagerie) sont demandés. Lecture seule.
@@ -15,6 +16,7 @@ package dnspublic
 
 import (
 	"context"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -68,13 +70,15 @@ type Resultats struct {
 	Adresses map[string]Adresse `json:"adresses,omitempty"`
 	Domaines map[string]Domaine `json:"domaines,omitempty"`
 	Muettes  []string           `json:"muettes,omitempty"` // listes qui ne nous répondent pas
+	// Serveurs : vos serveurs de messagerie, vus d'Internet.
+	Serveurs map[string]ServeurMail `json:"serveurs,omitempty"`
 	// Incomplet : le DNS n'a pas tout dit, à refaire sans attendre demain.
 	Incomplet bool `json:"incomplet,omitempty"`
 	// Edition des vérifications : la précédente est refaite sans attendre.
 	Edition int `json:"edition,omitempty"`
 }
 
-const edition = 6
+const edition = 7
 
 // Suivi : la boucle.
 type Suivi struct {
@@ -91,6 +95,11 @@ type Suivi struct {
 	HTTP       *http.Client // essais
 	// Noms : sous-domaines connus par ailleurs ; peut être nil.
 	Noms func(context.Context) (Noms, error)
+	// Serveurs : noms des serveurs réglés dans Messagerie ; peut être nil.
+	Serveurs func(context.Context) []string
+	Inverse  Inverse        // nil : pas demandé
+	Port     Port           // nil : pas demandé
+	Racines  *x509.CertPool // nil : celles du système
 
 	mu      sync.Mutex
 	reveil  chan struct{}
@@ -151,7 +160,11 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	if err != nil {
 		return err
 	}
-	if len(adresses) == 0 && len(domaines) == 0 {
+	var regles []string
+	if s.Serveurs != nil {
+		regles = s.Serveurs(ctx)
+	}
+	if len(adresses) == 0 && len(domaines) == 0 && len(regles) == 0 {
 		if avant.Le == 0 {
 			return nil
 		}
@@ -159,8 +172,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	}
 	age := t.Sub(time.Unix(avant.Le, 0))
 	nouveau := avant.Edition != edition || slices.ContainsFunc(adresses, func(a string) bool { _, vu := avant.Adresses[a]; return !vu }) ||
-		slices.ContainsFunc(domaines, func(d string) bool { _, vu := avant.Domaines[d]; return !vu })
+		slices.ContainsFunc(domaines, func(d string) bool { _, vu := avant.Domaines[d]; return !vu }) ||
+		slices.ContainsFunc(regles, func(n string) bool { return !avant.Serveurs[n].Regle })
 	retire := len(adresses) != len(avant.Adresses) || len(domaines) != len(avant.Domaines)
+	for n, x := range avant.Serveurs {
+		retire = retire || x.Regle && !slices.Contains(regles, n)
+	}
 	rythme := rythme
 	if avant.Incomplet {
 		rythme = apresSilence
@@ -198,6 +215,18 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		})
 	}
 	wg.Wait()
+	var annonces []string // serveurs de réception des domaines de la messagerie
+	for d := range cles {
+		for _, m := range strings.Split(r.Domaines[d].Releve["MX"], ", ") {
+			if m != "" && !strings.Contains(m, " ") && !slices.Contains(annonces, m) {
+				annonces = append(annonces, m)
+			}
+		}
+	}
+	slices.Sort(annonces)
+	var muet bool
+	r.Serveurs, muet = s.serveursMail(ctx, regles, annonces, adresses, avant.Serveurs, t)
+	r.Incomplet = r.Incomplet || muet
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

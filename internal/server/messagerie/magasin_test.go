@@ -89,9 +89,43 @@ func TestLireDovecot(t *testing.T) {
 	}
 }
 
+// Règles de tri (SPEC § 477) : textes de Dovecot (Pigeonhole).
+func TestSuites(t *testing.T) {
+	var l []Ligne
+	for _, x := range []string{
+		"lmtp(Alice@example.org)<1><a>: sieve: msgid=<x@y>: redirect action: forwarded to <z@example.net>",
+		"lmtp(alice@example.org)<1><b>: sieve: msgid=<x@y>: redirect action: forwarded to <z@example.net>",
+		"lmtp(alice@example.org)<1><b>: sieve: msgid=<x@y>: vacation action: sent vacation response to <s@example.com>",
+		"lmtp(bob@example.org)<1><c>: sieve: msgid=<x@y>: discard action: Marked message to be discarded if not explicitly delivered (discard action)",
+		"lmtp(eve@example.org)<1><d>: sieve: msgid=<x@y>: discard action: Marked message to be discarded if not explicitly delivered (discard action)",
+		"lmtp(eve@example.org)<1><d>: sieve: msgid=<x@y>: fileinto action: stored mail into mailbox 'Travail'",
+		"lmtp(luc@example.org)<1><e>: sieve: msgid=<x@y>: reject action: rejected message from <s@example.com> (reject)",
+		"lmtp(max@example.org)<1><f>: sieve: msgid=<x@y>: failed to store into mailbox 'INBOX': Quota exceeded (mailbox for user is full)",
+		"lmtp(eve@example.org)<1><g>: sieve: msgid=<x@y>: stored mail into mailbox 'forwarded to <z@example.net>'",
+		"lmtp(zoe@example.org)<1><h>: sieve: msgid=<x@y>: forwarded to z@example.net", // sans chevrons, vu dans de vieux journaux
+		"AAAA11: removed",
+	} {
+		l = append(l, Ligne{Texte: x})
+	}
+	m := Suites(l)
+	for a, voulu := range map[string]string{
+		"alice@example.org":        "[{transfere z@example.net} {absence s@example.com}]",
+		"Alice+achats@example.org": "[{transfere z@example.net} {absence s@example.com}]",
+		"bob@example.org":          "[{jete }]",
+		"zoe@example.org":          "[{transfere z@example.net}]",
+		"eve@example.org":          "[]",
+		"luc@example.org":          "[{refuse }]",
+		"max@example.org":          "[{pasrange 'INBOX': Quota exceeded (mailbox for user is full)}]",
+	} {
+		if got := fmt.Sprint(SuitesDe(m, a)); got != voulu {
+			t.Errorf("%s : %s", a, got)
+		}
+	}
+}
+
 func FuzzLireDovecot(f *testing.F) {
 	f.Add("lmtp(a)<1>: msgid=<x>: saved mail to B")
-	f.Fuzz(func(_ *testing.T, s string) { lireDovecot(s) })
+	f.Fuzz(func(_ *testing.T, s string) { lireDovecot(s); Suites([]Ligne{{Texte: s}}) })
 }
 
 func FuzzLirePostfix(f *testing.F) {

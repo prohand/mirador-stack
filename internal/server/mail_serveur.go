@@ -57,6 +57,23 @@ func (s *Serveur) clesMail(context.Context) map[string]dnspublic.Cle {
 	return out
 }
 
+// nomsServeursMail : noms des serveurs réglés dans Messagerie (SPEC § 475).
+func (s *Serveur) nomsServeursMail(ctx context.Context) (out []string) {
+	if s.mail.Eteint() {
+		return nil
+	}
+	l, err := messagerie.LireReglages(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("serveurs de messagerie", "erreur", err)
+	}
+	for _, r := range l {
+		if n := r.Hote(); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // domainesPrincipaux : domaines écrits sur la page Domaines et ceux des
 // serveurs de messagerie, sans sous-domaine.
 func (s *Serveur) domainesPrincipaux(ctx context.Context) (out []string, err error) {
@@ -97,6 +114,18 @@ func (i *interne) ajoutsMail(ctx context.Context, t time.Time, ajout func(nom st
 	for a, x := range r.Adresses {
 		if n := len(x.Listes); n > 0 {
 			ajout(dnspublic.Metrique, float64(n), "adresse", a)
+		}
+	}
+	for nom, x := range r.Serveurs {
+		for a, p := range x.Adresses {
+			if p.Etat == dnspublic.Erreur || p.Etat == dnspublic.Attention {
+				ajout(dnspublic.MetriqueInverse, 1, "serveur", nom, "adresse", a)
+			}
+		}
+		for port, c := range x.Ports {
+			if c.Bientot(t) {
+				ajout(dnspublic.MetriqueCertificat, float64(c.Jours(t)), "serveur", nom, "port", port)
+			}
 		}
 	}
 	siennes := func(string) bool { return false }

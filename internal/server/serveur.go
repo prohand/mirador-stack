@@ -303,7 +303,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	}
 	ouverts = append(ouverts, dbRapports.Close)
 	s.dns = &dnspublic.Suivi{DB: s.db, Journal: journal.With("composant", "dns-public"), DNS: net.DefaultResolver,
-		Adresses: func(ctx context.Context) ([]string, error) { return portsinternet.Lire(ctx, s.db) }, Messagerie: s.clesMail, Question: dnspublic.QuestionSysteme, Alias: dnspublic.AliasSysteme, Noms: s.nomsConnus}
+		Adresses: func(ctx context.Context) ([]string, error) { return portsinternet.Lire(ctx, s.db) }, Messagerie: s.clesMail, Question: dnspublic.QuestionSysteme, Alias: dnspublic.AliasSysteme, Noms: s.nomsConnus,
+		Serveurs: s.nomsServeursMail, Inverse: net.DefaultResolver.LookupAddr, Port: dnspublic.PortSysteme}
 	s.domaines = &domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
 		Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }, Autres: s.domainesPrincipaux}
 	s.rapports = &rapportsmail.Suivi{DB: dbRapports, Reglages: s.db, Cle: cle, Journal: journal.With("composant", "rapports-mail"),

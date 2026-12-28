@@ -146,12 +146,21 @@
 - **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px, clavier, impression. **Pas essayé** : une vraie boîte de rapports.
 - **À mettre à jour** : le serveur seulement (migration 0083, faite au démarrage).
 
+## Messagerie : vue d'Internet, adresses à part, règles de tri, quarantaine (SPEC § 475 à 478) **[À valider]**
+
+- Nom inverse et certificat des ports 25, 465 et 993, avec deux alertes ; « Ne plus compter » dans les rapports ; « transféré », « jeté »,
+  « refusé » sur la page d'un message ; recherche, domaine et tri dans la quarantaine.
+- **Mesures** (démonstration) : État 1,0 → 1,2 ms, Quarantaine 0,7 → 0,8 ms, Rapports 2,8 → 3,4 ms, un message 1,7 → 1,9 ms. Par jour et par
+  serveur : trois connexions et quelques questions DNS. Agents : rien ne change.
+- **Vérifié** : 8 apparences, jour et nuit, 390 à 1400 px, clavier, impression. **Pas essayé** : vrai serveur de messagerie, vraies règles de tri.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.45.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 471 à 474.
+- **À valider** : SPEC § 471 à 478.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

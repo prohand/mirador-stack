@@ -178,11 +178,39 @@ func TestGarder(t *testing.T) {
 	if x := b[0]; x.N != 49 || x.Bons != 42 || x.Taux() != 85 || x.NbSources != 2 || len(x.Sources) != 1 || x.Sources[0].Etat() != "ok" || x.TLSReussies != 31 || x.TLSRatees != 2 || len(x.EchecsTLS) != 1 || x.Politique != "none" || !x.VousRatez {
 		t.Errorf("%+v", x)
 	}
-	if j, err := s.ParJour(ctx, essaiT.Add(-30*24*time.Hour)); err != nil || len(j) != 1 || j[un[0].Debut/86400] != [2]int{42, 7} || b[0].NbEchecs != 1 {
+	if j, err := s.ParJour(ctx, essaiT.Add(-30*24*time.Hour), nil); err != nil || len(j) != 1 || j[un[0].Debut/86400] != [2]int{42, 7} || b[0].NbEchecs != 1 {
 		t.Error("messages par jour", j, b[0].NbEchecs, err)
 	}
-	if j, err := s.ParJour(ctx, essaiT.Add(48*time.Hour)); err != nil || len(j) != 0 {
+	if j, err := s.ParJour(ctx, essaiT.Add(48*time.Hour), nil); err != nil || len(j) != 0 {
 		t.Error("hors période", j, err)
+	}
+	// Adresse écartée (SPEC § 476) : plus comptée, sauf si elle est à vous.
+	ecarter := func(ip string, oui bool) error { return s.Ecarter(ctx, "example.org", ip, "admin", oui, essaiT) }
+	if ecarter("192.0.2.200", true) == nil || ecarter("x' OR 1", true) == nil {
+		t.Error("adresse jamais vue écartée")
+	}
+	if err := errors.Join(ecarter("198.51.100.66", true), ecarter("198.51.100.66", true)); err != nil {
+		t.Fatal(err)
+	}
+	bilan := func(vous ...string) Bilan {
+		l, err := s.Bilans(ctx, essaiT.Add(-30*24*time.Hour), 5, func(ip string) bool { return slices.Contains(vous, ip) })
+		if err != nil || len(l) != 1 {
+			t.Fatal(l, err)
+		}
+		j, err := s.ParJour(ctx, essaiT.Add(-30*24*time.Hour), vous)
+		if x := j[un[0].Debut/86400]; err != nil || x != [2]int{l[0].Bons, l[0].N - l[0].Bons} {
+			t.Error("par jour pas pareil", x, l[0].N, err)
+		}
+		return l[0]
+	}
+	if x := bilan(); x.N != 42 || x.Taux() != 100 || x.NbEchecs != 0 || len(x.Ecartes) != 1 || x.Ecartes[0].N != 7 {
+		t.Errorf("écartée : %+v", x)
+	}
+	if x := bilan("198.51.100.66"); x.N != 49 || !x.VousRatez || len(x.Ecartes) != 0 {
+		t.Errorf("à vous : %+v", x)
+	}
+	if err := ecarter("198.51.100.66", false); err != nil || bilan().N != 49 {
+		t.Error("pas recomptée", err)
 	}
 	if m, err := s.RatesDeVosServeurs(ctx, essaiT, []string{"198.51.100.66", "203.0.113.10"}); err != nil || m["example.org"] != 7 {
 		t.Error("ratés de vos serveurs", m, err)

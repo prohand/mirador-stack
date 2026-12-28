@@ -223,13 +223,25 @@ section de cette page.
   Boîte réglée : « À faire » donne, pour chaque domaine, la ligne DNS qui manque, avec votre adresse. Boîte sur un autre
   domaine : il faut aussi une ligne d'accord chez lui (`DOMAINE._report._dmarc.…`), sinon rien n'arrive. Premier rapport :
   un à deux jours après.
+- **« Ne plus compter »** (Rapports) : pour une liste de diffusion ou un transfert connus, que vous ne pouvez pas
+  corriger. L'adresse reste visible à part. Elle n'est pas autorisée pour autant : avec « quarantine » ou « reject »,
+  ses messages qui échouent sont mis de côté ou refusés.
+- **Vu d'Internet** (onglet État) : nom inverse de vos adresses, et certificat servi par les ports 25, 465 et 993. Lu une
+  fois par jour. Tout de suite : page Domaines, « Relire maintenant ».
+- **Nom inverse (PTR)** : se règle chez l'hébergeur de l'adresse, pas dans votre DNS. Sans lui, Gmail et d'autres refusent
+  vos mails. En IPv6 aussi.
+- **Certificat déjà renouvelé, mais l'ancien est encore servi** : relancer Postfix et Dovecot.
+- **« Pas de réponse » sur le port 25** : souvent fermé en sortie chez l'hébergeur de mirador. Pas une panne, pas d'alerte.
+- **Règles de tri** : sur la page d'un message, « transféré à », « jeté », « refusé », « réponse d'absence ». Lu dans les
+  journaux de Dovecot, gardés 7 jours. Un transfert que la personne ne connaît pas : boîte peut-être piratée.
+- **Quarantaine** : recherche, domaine et tri par score. « Tout cocher » ne prend que les lignes affichées.
 - **Réglages de cette boîte** : fréquence (15 min à 24 h), messages par lecture, lecture au démarrage, et quoi faire
   après : rien, marquer comme lus, ou effacer. Effacer est définitif (code 2FA) et ne touche que les messages dont
   tous les rapports sont dans mirador.
 - **« Interne »** : d'une de vos boîtes à une autre.
 - **Exporter (CSV)** : les messages avec les filtres choisis, 10 000 au plus.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
-  par DMARC, serveur muet.
+  par DMARC, nom inverse absent, certificat bientôt expiré, serveur muet.
 
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)

@@ -616,6 +616,20 @@ func ReglesMirador() []Regle {
 			Description: "D'après les rapports DMARC des trois derniers jours, ni SPF ni DKIM ne passent : ces mails finissent en indésirables ou sont refusés. " +
 				"Quelle machine : page Messagerie, onglet Rapports.",
 			Note: "SPEC § 381"}),
+		m(Regle{Nom: "MailNomInverse", Groupe: "messagerie",
+			Expr:    `max by (serveur, adresse) (mirador_mail_nom_inverse) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.adresse }} n'a pas de bon nom inverse ({{ $labels.serveur }})",
+			Description: "Gmail et d'autres refusent les mails d'une adresse sans nom inverse (PTR). À régler chez l'hébergeur de l'adresse, " +
+				"pas dans votre DNS : lui donner le nom {{ $labels.serveur }}. Ensuite : page Domaines, « Relire maintenant ». Détail : page Messagerie, onglet État.",
+			Note: "SPEC § 475"}),
+		m(Regle{Nom: "MailCertificatExpire", Groupe: "messagerie",
+			Expr:    `min by (serveur) (mirador_mail_certificat_bientot)`,
+			Gravite: Avertissement,
+			Resume:  "Certificat des ports mail de {{ $labels.serveur }} : {{ $value }} jours restants",
+			Description: "Une fois expiré, les logiciels de messagerie ne se connectent plus. Le renouveler, puis relancer Postfix et Dovecot : " +
+				"sans cela ils servent encore l'ancien. Ensuite : page Domaines, « Relire maintenant ». Quel port : page Messagerie, onglet État.",
+			Note: "SPEC § 475 ; 14 jours avant, moins pour un certificat de quelques jours"}),
 		// Tunnels Pangolin (SPEC § 411). Un serveur muet garde ses derniers
 		// tunnels connus : une alerte en cours ne se ferme pas toute seule.
 		m(Regle{Nom: "TunnelCoupe", Groupe: "reseau",

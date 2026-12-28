@@ -81,6 +81,8 @@ var apresLecture = []choixApres{
 type bilanRapports struct {
 	rapportsmail.Bilan
 	Sources []sourceRapport
+	Ecartes []sourceRapport // pas comptées (SPEC § 476)
+	NEcarte int             // leurs messages
 	Conseil string
 	Classe  string // gravité du conseil
 }
@@ -132,7 +134,7 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 	}
 	var ips []string
 	for _, b := range l {
-		for _, x := range b.Sources {
+		for _, x := range slices.Concat(b.Sources, b.Ecartes) {
 			ips = append(ips, x.IP)
 		}
 	}
@@ -155,11 +157,15 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 		for _, x := range b.Sources {
 			y.Sources = append(y.Sources, sourceRapport{x, vous[x.IP], noms[x.IP]})
 		}
+		for _, x := range b.Ecartes {
+			y.Ecartes = append(y.Ecartes, sourceRapport{x, "", noms[x.IP]})
+			y.NEcarte += x.N
+		}
 		t.Bilans = append(t.Bilans, y)
 	}
 	t.Total.Taux = rapportsmail.Taux(t.Total.Bons, t.Total.N)
 	if t.Total.N > 0 {
-		if err := c.joursRapports(ctx, q, t); err != nil {
+		if err := c.joursRapports(ctx, q, t, slices.Collect(maps.Keys(vous))); err != nil {
 			return err
 		}
 	}
@@ -181,8 +187,8 @@ func (c *Console) rapportsMail(q *req, d *donneesMail) error {
 }
 
 // joursRapports : une barre par jour, passés en vert, en échec en rouge.
-func (c *Console) joursRapports(ctx context.Context, q *req, t *rapportsMail) error {
-	par, err := c.opt.Rapports.ParJour(ctx, q.t.Add(-time.Duration(t.Jours)*24*time.Hour))
+func (c *Console) joursRapports(ctx context.Context, q *req, t *rapportsMail, vous []string) error {
+	par, err := c.opt.Rapports.ParJour(ctx, q.t.Add(-time.Duration(t.Jours)*24*time.Hour), vous)
 	if err != nil {
 		return err
 	}
@@ -359,6 +365,8 @@ func (c *Console) postRapports(q *req, f champs) {
 	case "lire_rapports":
 		s.Demander()
 		c.retour(q, ici, nil, "lecture demandée : résultat dans quelques secondes")
+	case "ecarter_rapport", "recompter_rapport":
+		c.ecarterRapport(q, f, ici)
 	case "sans_rapports":
 		err := c.ecrireReglageAudite(q.r.Context(), rapportsmail.CleReglage, `{}`, "rapports_retires", "", q)
 		s.Demander()
@@ -367,6 +375,34 @@ func (c *Console) postRapports(q *req, f champs) {
 		n, err := c.reglerRapports(q, f)
 		c.retour(q, ici, err, q.Tf("boîte des rapports enregistrée : %d message(s) à lire", n))
 	}
+}
+
+// ecarterRapport : une adresse que l'on ne peut pas corriger (liste de
+// diffusion, transfert) ne fausse plus les nombres. Une de vos machines : non.
+func (c *Console) ecarterRapport(q *req, f champs, ici string) {
+	ctx, ecarter := q.r.Context(), f.texte("action") == "ecarter_rapport"
+	dom, ip := f.texte("domaine"), f.texte("adresse")
+	if q.r.PostForm.Get("jours") == "90" {
+		ici += "&jours=90"
+	}
+	err := func() error {
+		if ecarter && c.adressesAVous(ctx)[ip] != "" {
+			return errors.New("c'est une de vos machines : à corriger (SPF ou DKIM), pas à écarter")
+		}
+		if err := c.opt.Rapports.Ecarter(ctx, dom, ip, q.qui(), ecarter, q.t); err != nil {
+			return err
+		}
+		action := "rapports_adresse_ecartee"
+		if !ecarter {
+			action = "rapports_adresse_comptee"
+		}
+		return Auditer(ctx, c.db, q.qui(), action, dom+" · "+ip, "", "", q.ip.String(), q.t)
+	}()
+	ok := q.Tf("%s n'est plus comptée pour %s", ip, dom)
+	if !ecarter {
+		ok = q.Tf("%s est de nouveau comptée pour %s", ip, dom)
+	}
+	c.retour(q, ici+"#par-domaine", err, ok)
 }
 
 func (c *Console) reglerRapports(q *req, f champs) (int, error) {

@@ -131,7 +131,8 @@ func bilanMailDe(lg i18n.Langue, m *messagerie.Message) (b bilanMail) {
 
 type destMail struct {
 	messagerie.Destinataire
-	E etatMail
+	E      etatMail
+	Suites []suiteMail // règles de tri de la boîte (SPEC § 477)
 }
 
 // journalMail : ligne de journal, avec son programme court (« postfix »).
@@ -215,6 +216,8 @@ type donneesMail struct {
 	B boitesMail
 	G reglagesMail
 	T rapportsMail
+	Q quarantaineMail
+	V []serveurVu // onglet État (SPEC § 475)
 }
 
 type changementDNS struct {
@@ -362,6 +365,8 @@ func (c *Console) pageMail(q *req) {
 	switch d.Vue {
 	case "":
 		err = c.messagesMail(q, &d)
+	case "quarantaine":
+		d.Q = quarantaineDe(q.r.URL.Query(), d.E.Quarant)
 	case "protection":
 		err = c.protectionMail(q, &d)
 	case "boites":
@@ -377,6 +382,7 @@ func (c *Console) pageMail(q *req) {
 			}
 		}
 		d.Domaines = c.domainesMail(ctx, d.E)
+		d.V = c.serveursVus(ctx, d, q.t)
 		for _, x := range d.Domaines {
 			for _, y := range x.Changements {
 				if y.Quoi == dnspublic.QuoiAdresse { // un site, pas un mail : page Domaines
@@ -590,12 +596,20 @@ func (c *Console) unMessage(q *req, d *donneesMail, id int64) (bool, error) {
 		return false, err
 	}
 	d.Un, d.Bilan = ligneMailDe(m), bilanMailDe(q.l, m)
+	suites := messagerie.Suites(lignes)
+	if len(m.Dest) == 1 && m.Dest[0].Dossier == "" { // sinon « Livré dans la boîte », à tort
+		d.Bilan = d.Bilan.apresTri(q.l, messagerie.SuitesDe(suites, m.Dest[0].Adresse))
+	}
 	for _, x := range m.Dest {
 		e, connu := statutsMail[x.Statut]
 		if !connu {
 			e = etatMail{Nom: x.Statut}
 		}
-		d.Dest = append(d.Dest, destMail{x, e})
+		sort := messagerie.SuitesDe(suites, x.Adresse)
+		if x.Statut == "sent" && x.Dossier == "" && ailleurs(sort) {
+			e = etatMail{Nom: "accepté"}
+		}
+		d.Dest = append(d.Dest, destMail{x, e, suitesMail(q.l, sort)})
 	}
 	for _, x := range lignes {
 		famille, _, _ := strings.Cut(x.Programme, "/")

@@ -6389,6 +6389,8 @@ form:has(> .alog-champs) { max-width: none; }
 .mail-point.ok { background: var(--ok); } .mail-point.attention { background: var(--attention-trait); } .mail-point.erreur { background: var(--erreur); } .mail-point.info { background: var(--info); }
 .mail-groupe a[aria-current] .mail-point { background: currentColor; }
 .mail-export { margin: 0 0 0 10px; } .mail-export-tel { display: none; }
+.mail-quarantaine { align-items: flex-end; margin: 0 0 12px; } .mail-quarantaine > div:first-of-type { flex: 1 1 220px; } .mail-quarantaine label { margin-top: 0; } .mail-quarantaine input, .mail-quarantaine select { width: 100%; }
+.mail-ecartes { margin: 14px 0; } .mail-liste-ecartes { list-style: none; margin: 8px 0; padding: 0; } .mail-liste-ecartes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; } .mail-liste-ecartes span { overflow-wrap: anywhere; }
 .mail-recherche { flex-wrap: nowrap; margin: 0 0 12px; }
 .mail-recherche input[type="search"] { flex: 1; min-width: 0; width: 100%; }
 .mail-histo .h-autre, :root:root:root:root .mail-histo .h-autre { fill: var(--ok); }

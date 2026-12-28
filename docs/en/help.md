@@ -220,13 +220,24 @@ this page.
   Once the mailbox is set: "To do" gives, for each domain, the missing DNS record, with your address. Mailbox on another
   domain: it also needs a permission record there (`DOMAIN._report._dmarc.…`), otherwise nothing arrives. First report:
   one to two days later.
+- **"Stop counting"** (Reports): for a known mailing list or forwarding that you cannot fix. The address is still shown
+  separately. It is not allowed for all that: with "quarantine" or "reject", its failing messages are set aside or refused.
+- **Seen from the Internet** (Status tab): reverse name of your addresses, and certificate served by ports 25, 465 and
+  993. Read once a day. Right away: Domains page, "Read again now".
+- **Reverse name (PTR)**: set at the hosting provider of the address, not in your DNS. Without it, Gmail and others refuse
+  your emails. For IPv6 too.
+- **Certificate already renewed, but the old one is still served**: restart Postfix and Dovecot.
+- **"No answer" on port 25**: often closed for outgoing traffic at mirador's hosting provider. Not a failure, no alert.
+- **Sorting rules**: on the page of a message, "forwarded to", "discarded", "refused", "out-of-office reply". Read from the
+  Dovecot logs, kept for 7 days. A forwarding the person does not know about: the mailbox may be hacked.
+- **Quarantine**: search, domain and sort by score. "Select all" only takes the lines shown.
 - **Settings of this mailbox**: how often (15 min to 24 h), messages per read, reading at start, and what to do next:
   nothing, mark as read, or delete. Deleting is permanent (2FA code) and only touches messages whose reports are all
   in mirador.
 - **"Internal"**: from one of your mailboxes to another.
 - **Export (CSV)**: the messages with the chosen filters, 10,000 at most.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
-  server silent.
+  reverse name missing, certificate about to expire, server silent.
 
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)
