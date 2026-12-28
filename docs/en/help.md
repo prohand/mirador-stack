@@ -526,6 +526,17 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
   (tecnativa relay: `IMAGES=1`, `VOLUMES=1`, `SYSTEM=1`).
 - **Podman**: same page, `podman` commands. No build cache.
 
+<a id="hors-site"></a>
+## Off-site copy
+
+- **Where**: Backups › **Off-site**. Does each VM or machine have a copy elsewhere, and how old is it?
+- **On its own**: a location is "off-site" if the PBS server keeping it is on another site than the machine (site set on each machine's page).
+- **You have to say it**: S3 storage, network share, restic or borg to another place. Choose "off-site" in the bottom table.
+- **In orange**: no off-site copy, or one older than 8 days.
+- **Nothing is counted** while no location is off-site: the page says so, with no badge.
+- **Backup report**: one line with what has no recent copy outside. No alert.
+- **Limit**: mirador knows a copy exists, not that it restores. See the Tests tab.
+
 <a id="disques"></a>
 ## Disks
 
@@ -549,6 +560,16 @@ Menu › **Consumption**, as soon as a device reports its watts (otherwise `/ene
 - **Commands**: to copy, for Proxmox only. A VM needs a full stop then a start. mirador changes nothing.
 - **Before shrinking**: think of rare jobs (year-end closing, big update).
 - **Calculation**: kept for one hour.
+
+<a id="comparer"></a>
+## Compare two machines
+
+- **Where**: Machines › Inventory › **Compare**, or the "Compare" button on a machine's page.
+- **What for**: two machines should be the same, and one is doing worse.
+- **Compared**: system, kernel, hardware, agent, updates, services started at boot, containers and their image. For administrators: ports open to the whole network and agent settings.
+- **Usage** (7 days): shown side by side, never counted as a difference.
+- **Not compared**: the list of every installed package (the agent does not send it), and settings that may hold a secret: template checks, collector, log masking.
+- **An agent is needed** on both machines.
 
 <a id="echeances"></a>
 ## Deadlines
@@ -738,6 +759,17 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   the old one unusable. Unticking "Enabled" turns the page off.
 - **Uptime**: computed from the history of "Application down" alerts
   (a "degraded" period counts as up, but colors the day orange).
+
+<a id="carnet"></a>
+## Work log
+
+- **Where**: a machine's page › Activity › **Work log**.
+- **What to note**: what mirador cannot see by itself: disk replaced, cable moved, firewall setting.
+- **Where it shows**: as dotted lines on the machine's charts, and in "Changes before the alert" (24 h before).
+- **Date**: now by default, or a past date ("noted later" is then written).
+- **Who**: administrators write and remove. Every account that sees the machine can read: no password in it.
+- **Limits**: 500 characters per entry, 2,000 entries per machine.
+- **Kept**: until the machine is deleted. In the server backup, not in the configuration export.
 
 <a id="changements"></a>
 ## Changes

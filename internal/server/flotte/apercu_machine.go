@@ -40,6 +40,7 @@ type ApercuMachine struct {
 	Applications []string // applications qui la contiennent
 	Reglages     int      // étiquettes, objectifs, couverture des sauvegardes, pare-feu, IPAM, dépendances entre conteneurs
 	Changements  int      // historique des changements
+	Carnet       int      // carnet d'interventions (SPEC § 498)
 	AnciensNoms  []string
 }
 
@@ -55,6 +56,7 @@ var comptesMachine = []struct {
 	{`SELECT COUNT(*) FROM ssh_connues WHERE machine = ?`, func(a *ApercuMachine) *int { return &a.SSHConnues }},
 	{`SELECT COUNT(*) FROM webhooks_entrants_machines WHERE machine = ?`, func(a *ApercuMachine) *int { return &a.Webhooks }},
 	{`SELECT COUNT(*) FROM changements WHERE machine = ?`, func(a *ApercuMachine) *int { return &a.Changements }},
+	{`SELECT COUNT(*) FROM interventions i JOIN machines m ON m.id = i.machine_id WHERE m.nom = ?`, func(a *ApercuMachine) *int { return &a.Carnet }},
 	{`SELECT COUNT(*) FROM equipements_collecteur e JOIN machines m ON m.id = e.collecteur_id WHERE m.nom = ?`,
 		func(a *ApercuMachine) *int { return &a.Equipements }},
 }
@@ -151,7 +153,7 @@ func (a *ApercuMachine) lireReglages(ctx context.Context, db *sql.DB, nom string
 	if err := lireReglageJSON(ctx, db, "sauvegardes_couverture", &couverture); err != nil {
 		return err
 	}
-	for champ, prefixe := range map[string]string{"exclus": "", "manuelles": "", "ignorees": nom + "|", "essais": nom + "|"} {
+	for champ, prefixe := range map[string]string{"exclus": "", "manuelles": "", "ignorees": nom + "|", "essais": nom + "|", "lieux": nom + "|"} {
 		var m map[string]json.RawMessage
 		if json.Unmarshal(couverture[champ], &m) == nil {
 			cle := nom

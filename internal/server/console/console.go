@@ -897,6 +897,8 @@ var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom",
 	"reseau_prefixe", "reseau_nom", "reseau_vlan", "reseau_site",
 	// Notes libres d'une machine (SPEC § 248.1) : jamais perdues sur un refus.
 	"notes",
+	// Carnet d'interventions (SPEC § 498).
+	"carnet_le", "carnet_texte",
 	// « Jamais bloquées » (SPEC § 323) : une ligne fausse ne fait plus tout retaper.
 	"exclus",
 	// Vu d'Internet : adresses à tester et domaines à vérifier (revue du 25/12).

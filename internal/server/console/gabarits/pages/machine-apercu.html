@@ -17,6 +17,7 @@
 {{if $d.Alertes}}<li><a href="/alerts?machine={{$n}}">{{$d.Alertes}} {{accord $d.Alertes "alerte(s) en cours"}}</a>{{t " : "}}{{if $d.Supprimer}}{{accord $d.Alertes "fermée(s), avec une notification de fin"}}{{else}}{{accord $d.Alertes "fermée(s), puis rouverte(s) sous le nouveau nom : une notification de fin et une de début"}}{{end}}</li>{{end}}
 {{if $a.Taches}}<li>{{$a.Taches}} {{accord $a.Taches "tâche(s) planifiée(s)"}}</li>{{end}}
 {{if $a.Changements}}<li>{{$a.Changements}} {{accord $a.Changements "changement(s) dans son historique"}}</li>{{end}}
+{{if $a.Carnet}}<li>{{$a.Carnet}} {{accord $a.Carnet "ligne(s) du carnet d'interventions"}}</li>{{end}}
 {{if $a.Maintenances}}<li>{{$a.Maintenances}} {{accord $a.Maintenances "maintenance(s)"}}</li>{{end}}
 {{if $a.Dependances}}<li>{{$a.Dependances}} {{accord $a.Dependances "dépendance(s)"}}</li>{{end}}
 {{if $a.Exclusions}}<li>{{$a.Exclusions}} {{accord $a.Exclusions "exclusion(s) de règle (« sauf pour »)"}}</li>{{end}}

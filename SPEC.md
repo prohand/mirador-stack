@@ -2138,3 +2138,37 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   un vrai HAProxy 2.8 avec cette configuration : relevé juste, commandes bonnes, écritures et autres chemins refusés.
 - **Pas essayé** : Podman, Docker d'avant la 23, une machine avec des centaines d'images. Image à plusieurs noms : un nom retiré par relevé.
 - **Pas d'alerte** : l'alerte « disque presque plein » existe déjà.
+
+## 497. Sauvegardes : copie hors du site (accord du 28/12) **[À valider]**
+
+- **Sauvegardes › Hors du site** : pour chaque VM ou machine, la copie la plus récente gardée ailleurs, et le nombre de copies sur place.
+- **« Ailleurs »** : dit par l'administrateur, sinon le serveur PBS est sur un autre site que le nœud ou la machine sauvegardée. Site inconnu, stockage
+  S3 ou partage réseau : sur place tant que l'administrateur ne dit rien. Se tromper dans ce sens ne donne jamais une fausse sécurité.
+- **Un numéro de VM sur deux clusters** : le nom départage ; sinon les deux sites comptent.
+- **Orange** : aucune copie ailleurs, ou plus de 8 jours. Rien n'est compté tant qu'aucun endroit n'est ailleurs. VM sans doute supprimées : écartées.
+- **Rapport des sauvegardes** : une ligne de plus. Pas d'alerte.
+- **Menaces** : lu par les comptes qui voient déjà Sauvegardes ; choix réservé aux administrateurs, noté au journal d'audit, 5 000 au plus.
+- **Coût** : une lecture de métrique de plus par page. RAM : rien de gardé. Disque : un réglage. Agents : rien ne change.
+- **Tests** : `TestHorsSite`. **Pas essayé** : deux vrais PBS sur deux sites.
+
+## 498. Carnet d'interventions (accord du 28/12) **[À valider]**
+
+- **Page d'une machine › Activité** : ce que l'administrateur a fait, avec la date. Aussi en pointillés sur les courbes et dans « Changements avant
+  l'alerte ». Les notes de machine restent pour ce qui est toujours vrai.
+- **Date passée acceptée** (« noté plus tard » est écrit), jamais dans le futur. 500 caractères, 2 000 lignes par machine.
+- **Machine renommée** : le carnet suit. Supprimée : il part avec elle, et l'aperçu de la suppression le dit.
+- **Menaces** : texte lu par tous les comptes qui voient la machine ; la page dit de ne pas y mettre de mot de passe. Le journal d'audit garde la
+  longueur, pas le texte. Pas dans l'export de configuration, mais dans la sauvegarde du serveur.
+- **Coût** : une lecture en base par page. Disque : une ligne par intervention (migration 0085). Agents : rien ne change.
+- **Tests** : `TestCarnetInterventions`, `TestApercuMachine`.
+
+## 499. Comparer deux machines (accord du 28/12) **[À valider]**
+
+- **Machines › Inventaire › Comparer** (`/compare`), et un bouton sur la page d'une machine. Système, matériel, agent, mises à jour, services
+  lancés au démarrage, conteneurs et leur image ; différences marquées. Usage sur 7 jours à côté, jamais compté.
+- **Pas comparé** : la liste de tous les paquets installés, que l'agent n'envoie pas (seulement ceux à mettre à jour, en nombre).
+- **Menaces** : ports ouverts et réglages de l'agent pour les administrateurs seulement. Les réglages qui peuvent contenir une adresse à
+  identifiant ou un motif privé (sondes des modèles, collecteur, masquage) ne sont jamais montrés. Compte limité : seulement ses machines ; un nom
+  hors de son périmètre répond « Machine inconnue », comme un nom qui n'existe pas.
+- **Coût** : 5,6 ms par page. RAM et disque : rien de gardé. Agents : rien ne change. 60 noms par liste au plus.
+- **Tests** : `TestComparerMachines`, `TestComparerCompteLimite`.

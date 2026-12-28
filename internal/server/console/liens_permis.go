@@ -20,7 +20,7 @@ import (
 // TestPagesLimite vérifie que la liste suit les routes). « * » : un nom.
 var pagesLimite = []string{"/machines", "/machines/*", "/machines/*/detail/*", "/machines/*/live", "/data/chart",
 	"/alerts", "/alerts/*", "/fragments/alerts", "/logs", "/data/log-histogram", "/logs/live", "/logs/stream", "/logs/export",
-	"/account", "/account/oidc", cheminCompteursMenu}
+	"/account", "/account/oidc", cheminComparer, cheminCompteursMenu}
 
 // pagesFermees : adresses fixes que « /machines/* » laisserait passer.
 var pagesFermees = map[string]bool{"/machines/add": true, "/machines/msi": true}

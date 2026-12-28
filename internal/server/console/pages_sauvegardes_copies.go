@@ -39,7 +39,30 @@ type copieVM struct {
 	// parPBS : copie la plus récente de chaque serveur PBS. Un serveur en
 	// retard se voit, même si un autre annonce une copie récente (§ 319).
 	parPBS map[string]time.Time
+	lieux  []lieuDate // endroits et date de leur copie (SPEC § 497)
 }
+
+// lieuDate : la copie gardée à un endroit ; le zéro : pas de copie complète.
+type lieuDate struct {
+	cle, nom, machine string // machine : celle qui garde la copie, ou qui l'envoie
+	le                time.Time
+}
+
+// noterLieu : la copie la plus récente de chaque endroit.
+func (c *copieVM) noterLieu(cle, nom, machine string, le time.Time) {
+	for i := range c.lieux {
+		if c.lieux[i].cle == cle {
+			if le.After(c.lieux[i].le) {
+				c.lieux[i].le = le
+			}
+			return
+		}
+	}
+	c.lieux = append(c.lieux, lieuDate{cle, nom, machine, le})
+}
+
+// copieAncienne : rang des lignes « ancienne (supprimée ?) ».
+const copieAncienne = 3
 
 // pbsEnRetard : un des serveurs PBS qui gardent ce groupe est en retard.
 func (c *copieVM) pbsEnRetard(t time.Time) bool {
@@ -98,11 +121,13 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 			if !slices.Contains(l.Ou, ou) {
 				l.Ou = append(l.Ou, ou)
 			}
+			l.noterLieu(cleLieuPBS(m, ds), m+" / "+ds, m, time.Time{})
 			if e.Valeur > 0 {
 				t := time.Unix(int64(e.Valeur), 0)
 				if t.After(q.t.Add(time.Hour)) {
 					continue // date dans le futur : fausse
 				}
+				l.noterLieu(cleLieuPBS(m, ds), "", m, t)
 				if t.After(l.Derniere) {
 					l.Derniere = t
 				}
@@ -152,6 +177,7 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 			if !slices.Contains(l.Ou, ou) {
 				l.Ou = append(l.Ou, ou)
 			}
+			l.noterLieu(cleLieuPVE(x.Machine, x.Releve.Stockage), ou, x.Machine, x.Releve.Fin)
 			if x.Releve.Fin.After(l.Derniere) {
 				l.Derniere = x.Releve.Fin
 			}
@@ -166,7 +192,7 @@ func (c *Console) copiesSauv(ctx context.Context, q *req, det map[string]*taches
 		case l.Derniere.IsZero():
 			l.Classe, l.Etat, l.tri = "attention", "aucune copie complète", 1
 		case age > pbsAbandonne:
-			l.Classe, l.Etat, l.tri = "", "ancienne (supprimée ?)", 3
+			l.Classe, l.Etat, l.tri = "", "ancienne (supprimée ?)", copieAncienne
 		case age > pbsRetard:
 			l.Classe, l.Etat, l.tri = "attention", "en retard", 2
 		case l.pbsEnRetard(q.t):

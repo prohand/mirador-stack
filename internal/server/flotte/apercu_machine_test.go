@@ -23,6 +23,7 @@ func TestApercuMachine(t *testing.T) {
 			('parefeu', '{"pve1":{}}', 1), ('ipam', '{"voisins_exclus":["pve1"]}', 1), ('dependances_conteneurs', 'pve1/app -> db', 1),
 			('config_agent:machine:99', '{"collecteur":{"sondes":[{"machine":"pve1"},{"machine":"pve10"}],"unifi":{"machine":"pve1"}}}', 1),
 			('maj.vagues', '{"version":"0.7.0","vagues":[{"genre":"machine","valeur":"pve1"},{"genre":"site","valeur":"pve1"}],"pause":true}', 1)`,
+		`INSERT INTO interventions(machine_id, le, texte, qui, ecrit_le) SELECT id, 1, 'disque changé', 'a', 1 FROM machines WHERE nom IN ('pve1', 'pve10')`,
 		`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le) SELECT a.id, b.id, 1 FROM machines a, machines b WHERE a.nom = 'pve10' AND b.nom = 'pve1'`,
 	} {
 		if _, err := b.db.Exec(q); err != nil {
@@ -45,7 +46,7 @@ func TestApercuMachine(t *testing.T) {
 		return a
 	}
 	attendu := ApercuMachine{Taches: 1, Pings: 1, Sondes: 2, SondesDepuis: 1, Equipements: 1, Maintenances: 1, Dependances: 2, SSHConnues: 1,
-		Webhooks: 1, Exclusions: 2, Invites: 1, Applications: []string{"Site"}, Reglages: 8, Changements: 1,
+		Webhooks: 1, Exclusions: 2, Invites: 1, Applications: []string{"Site"}, Reglages: 8, Changements: 1, Carnet: 1,
 		Releves: 2, Acceptes: 1, Vagues: 1}
 	if a := apercu("pve1"); !reflect.DeepEqual(a, attendu) {
 		t.Errorf("aperçu\nreçu    %+v\nattendu %+v", a, attendu)

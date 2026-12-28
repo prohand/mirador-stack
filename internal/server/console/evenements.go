@@ -36,14 +36,15 @@ const (
 	evReglage     = "reglage"
 	evSauvegarde  = "sauvegarde"
 	evNote        = "note"
-	evPanne       = "panne" // vue tout de suite par l'agent (SPEC § 98)
+	evCarnet      = "intervention" // carnet d'une machine (SPEC § 498)
+	evPanne       = "panne"        // vue tout de suite par l'agent (SPEC § 98)
 )
 
 // titresEvenements : libellé et couleur de la puce de chaque type.
 var titresEvenements = map[string][2]string{
 	evAlerte: {"Alerte", "c-al"}, evResolu: {"Résolu", "c-ok"}, evSonde: {"Sonde", "c-so"},
 	evChangement: {"Changement", "c-ch"}, evMaintenance: {"Maintenance", "c-ma"}, evReglage: {"Réglage", "c-av"},
-	evSauvegarde: {"Sauvegarde", "c-ok"}, evNote: {"Note", "c-lg"}, evPanne: {"Panne", "c-al"},
+	evSauvegarde: {"Sauvegarde", "c-ok"}, evNote: {"Note", "c-lg"}, evCarnet: {"Intervention", "c-lg"}, evPanne: {"Panne", "c-al"},
 }
 
 // evenement : une ligne du journal.
@@ -304,6 +305,15 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
 		_ = rows.Close()
 	}
+	// Carnet d'interventions (SPEC § 498).
+	if len(f.Types) == 0 || f.Types[evCarnet] {
+		is, err := flotte.Interventions(ctx, c.db, f.Machine, f.Debut, f.Fin, 2*f.Max)
+		c.lectureIncomplete(err, "journalEvenements")
+		for _, i := range is {
+			ajouter(evenement{Le: i.Le, Type: evCarnet, Objet: i.Machine, Lien: "/machines/" + url.PathEscape(i.Machine) + "#carnet", Machine: i.Machine}.avecTexte(
+				nouveauTexteEv("%s (%s)", donnee(i.Texte), donnee(strings.TrimPrefix(i.Qui, "web:")))))
+		}
+	}
 	// Maintenances déclarées (début).
 	if rows, err := c.db.QueryContext(ctx, `SELECT cible, debut, fin, auteur, commentaire FROM maintenances WHERE recurrence = '' AND debut BETWEEN ? AND ?`,
 		f.Debut.Unix(), f.Fin.Unix()); err == nil {
@@ -363,6 +373,7 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 	if f.SansAuto {
 		sqlAudit += ` AND qui NOT IN ('mirador', 'auto')`
 	}
+	sqlAudit += ` AND action != 'machine_carnet'` // déjà dit par l'intervention
 	sqlAudit += sqlAuditCite
 	argsAudit = append(argsAudit, argsAuditCite...)
 	if rows, err := c.db.QueryContext(ctx, `SELECT le, qui, action, objet FROM audit WHERE le BETWEEN ? AND ?`+sqlAudit+` ORDER BY le DESC LIMIT ?`, // #nosec G202 -- morceaux SQL fixes, valeurs en paramètres
@@ -497,7 +508,7 @@ func (c *Console) pageEvenements(q *req) {
 		c.lectureIncomplete(rows.Err(), "pageEvenements")
 		_ = rows.Close()
 	}
-	for _, t := range []string{evAlerte, evSonde, evPanne, evChangement, evMaintenance, evReglage, evSauvegarde, evNote} {
+	for _, t := range []string{evAlerte, evSonde, evPanne, evChangement, evMaintenance, evReglage, evSauvegarde, evCarnet, evNote} {
 		d.Types = append(d.Types, [2]string{t, titresEvenements[t][0]})
 	}
 	c.rendre(q, "evenements", "Événements", "alertes", d)

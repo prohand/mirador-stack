@@ -1,0 +1,20 @@
+{{define "contenu"}}{{$d := .D}}
+<div class="titre-page titre-court"><h1>{{t "Comparer deux machines"}}</h1></div>
+{{if not .Limite}}{{template "onglets-machines" (dict "Actif" "comparer" "N" $.NbMajSecurite)}}{{end}}
+{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
+<section class="carte">{{if lt (len $d.Machines) 2}}<p class="vide">{{t "Il faut deux machines avec un agent."}}</p>{{else}}
+<form method="get" action="/compare" class="ligne form-comparer"><label>{{t "Machine"}} <select name="a" required><option value="">{{t "choisir"}}</option>{{range $d.Machines}}<option{{if eq . $d.A}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>{{t "avec"}} <select name="b" required><option value="">{{t "choisir"}}</option>{{range $d.Machines}}<option{{if eq . $d.B}} selected{{end}}>{{.}}</option>{{end}}</select></label><button>{{t "Comparer"}}</button></form>
+{{if $d.Meme}}<p class="texte-attention">{{t "Choisir deux machines différentes."}}</p>{{else if $d.Inconnue}}<p class="texte-attention">{{t "Machine inconnue."}}</p>{{end}}
+{{if $d.Blocs}}<p>{{if $d.Differences}}<span class="pastille attention">{{$d.Differences}} {{accord $d.Differences "différence(s)"}}</span>{{else}}<span class="pastille ok">{{t "aucune différence"}}</span>{{end}} <span class="doux">{{t "usage pas compté"}}</span> · <a href="/compare?a={{$d.B | urlquery}}&amp;b={{$d.A | urlquery}}">{{t "échanger"}}</a></p>
+{{else}}<p class="sous">{{t "Utile quand deux machines devraient être pareilles et que l'une va moins bien."}}</p>{{end}}{{end}}</section>
+{{range $d.Blocs}}<section class="carte"><h2>{{t .Titre}}</h2>{{with .Note}}<p class="sous">{{t .}}</p>{{end}}
+<div class="defile"><table data-cartes class="tableau-simple table-comparer" data-sans-filtre data-sans-tri><thead><tr><th></th><th>{{$d.A}}</th><th>{{$d.B}}</th></tr></thead><tbody>
+{{range .Lignes}}<tr{{if .Different}} class="differe"{{end}}><td>{{if .Technique}}<code>{{.Nom}}</code>{{else}}{{t .Nom}}{{end}}{{if .Different}} <span class="pastille attention">{{t "différent"}}</span>{{end}}</td><td>{{with .A}}{{coupeURL .}}{{else}}<span class="doux">—</span>{{end}}</td><td>{{with .B}}{{coupeURL .}}{{else}}<span class="doux">—</span>{{end}}</td></tr>
+{{end}}</tbody></table></div></section>{{end}}
+{{range $d.Listes}}<section class="carte"><h2>{{t .Titre}}</h2>{{if .Pareil}}<p class="vide ok">{{t "Les mêmes des deux côtés."}} <span class="doux">{{.Communs}}</span></p>{{else}}
+<div class="listes-comparees"><div><h3>{{tf "Seulement sur %s" $d.A}}</h3>{{template "liste-comparee" (dict "L" .SeulA "Plus" .PlusA)}}</div><div><h3>{{tf "Seulement sur %s" $d.B}}</h3>{{template "liste-comparee" (dict "L" .SeulB "Plus" .PlusB)}}</div></div>
+<p class="doux">{{t "Des deux côtés"}}{{t " : "}}{{.Communs}}</p>{{end}}</section>{{end}}
+{{if and $d.A $d.B (not $d.Meme)}}<p><a href="{{lienMachine $d.A}}">{{$d.A}}</a> · <a href="{{lienMachine $d.B}}">{{$d.B}}</a></p>{{end}}
+{{end}}
+{{define "liste-comparee"}}{{if .L}}<ul>{{range .L}}<li>{{coupeURL .}}</li>{{end}}</ul>{{if .Plus}}<p class="doux">{{tf "%d de plus, pas montrés." .Plus}}</p>{{end}}{{else}}<p class="doux">{{t "rien"}}</p>{{end}}{{end}}

@@ -239,12 +239,22 @@
 - Essayé sur un vrai Docker 29 et un vrai HAProxy, dans un conteneur de test. 128 vues contrôlées (8 apparences, jour et nuit, 4 largeurs).
 - **À mettre à jour** : le serveur, puis relancer le script d'installation des agents avec Docker (nouvelle liste du relais).
 
+## Copie hors du site, carnet d'interventions, comparer deux machines (SPEC § 497 à 499) **[À valider]**
+
+- Sauvegardes : ce qui n'a pas de copie récente ailleurs. Page d'une machine : ce que l'administrateur a fait, aussi sur les courbes et avant une
+  alerte. Inventaire : deux machines côte à côte, différences marquées.
+- **Mesures** (démonstration, 40 lectures) : Comparer 5,6 ms ; Sauvegardes 8,4 ms (7,8 avant) ; page d'une machine 15,8 ms (14,3 avant). Mémoire du
+  serveur : pas de hausse visible. Disque : une ligne par intervention, un réglage. Agents : rien ne change.
+- **Vérifié** : 192 vues (8 apparences, jour et nuit, 390, 768, 1024 et 1400 px), comptes limités, machine renommée ou supprimée.
+- **Pas essayé** : deux vrais serveurs de sauvegarde sur deux sites.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 496.
+- **À valider** : SPEC § 491 à 499.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
