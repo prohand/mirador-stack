@@ -151,11 +151,31 @@ func (s *Suivi) serveursMail(ctx context.Context, regles, annonces, siennes []st
 			mu.Lock()
 			defer mu.Unlock()
 			x.Regle, x.Interne = out[nom].Regle, h.Interne
+			if s.Port != nil && !slices.Contains(annonces, nom) {
+				x.sansProxy()
+			}
 			out[nom], muet = x, muet || silence
 		})
 	}
 	wg.Wait()
 	return out, muet
+}
+
+// sansProxy : aucun port de messagerie ne répond et aucun domaine n'annonce ce
+// nom. C'est sans doute l'adresse d'un proxy web (Cloudflare, Pangolin), pas
+// celle qui envoie les mails : son nom inverse n'est pas à corriger.
+func (x ServeurMail) sansProxy() {
+	for _, c := range x.Ports {
+		if c.Vu > 0 {
+			return
+		}
+	}
+	for a, p := range x.Adresses {
+		if p.Etat == Erreur || p.Etat == Attention {
+			p.Etat, p.Texte = Inconnu, "pas jugé : aucun port mail ne répond ici, sans doute un proxy web"
+			x.Adresses[a] = p
+		}
+	}
 }
 
 func (s *Suivi) serveurMail(ctx context.Context, nom string, h Hote, avant ServeurMail, t time.Time) (x ServeurMail, muet bool) {

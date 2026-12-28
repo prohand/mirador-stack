@@ -10,6 +10,7 @@
   "pas de réponse depuis mirador": "no answer from mirador",
   "aucun nom : des mails seront refusés": "no name: emails will be refused",
   "le bon nom": "the right name",
+  "pas jugé : aucun port mail ne répond ici, sans doute un proxy web": "not judged: no mail port answers here, probably a web proxy",
   "un autre nom, valable : à changer si des mails sont refusés": "another name, valid: change it if emails are refused",
   "ce nom ne mène pas à cette adresse : des mails peuvent être refusés": "this name does not lead to this address: emails may be refused",
   "ne propose pas de chiffrement": "does not offer encryption",

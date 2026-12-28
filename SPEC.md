@@ -1820,6 +1820,8 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Quels serveurs** : celui de l'adresse écrite dans Messagerie, et ceux que ses domaines annoncent (MX) s'ils sont à vous (même adresse, ou
   adresse publique déclarée). Le relais d'un tiers n'est pas interrogé.
 - **Nom inverse** (PTR) de chaque adresse, IPv4 et IPv6 : absent, mène ailleurs, autre nom valable, ou le bon.
+- **Adresse web derrière un proxy** (Cloudflare, Pangolin) : si aucun port mail ne répond et qu'aucun domaine n'annonce ce nom, le nom inverse
+  n'est pas jugé. Sinon mirador alerterait sur l'adresse du proxy.
 - **Certificat** vraiment servi par les ports 25 (STARTTLS), 465 et 993 : date de fin, nom, autorité. Montre un Postfix ou un Dovecot pas
   relancé après un renouvellement, ce que le site web ne montre pas.
 - **Port muet** : dit « pas de réponse depuis mirador », jamais une alerte (le 25 est souvent fermé en sortie chez les hébergeurs). Ce qui a

@@ -170,6 +170,14 @@ func TestServeursMail(t *testing.T) {
 	m, _ = lire(0)
 	voir("fait maison", m[mx].Ports["25"].Point, Attention, "autorité")
 
+	// Adresse web derrière un proxy : son nom inverse n'est pas jugé, sauf si un
+	// domaine reçoit ses mails là.
+	muets["25"], muets["465"], muets["993"] = true, true, true
+	m, _ = lire(0)
+	voir("proxy web", m[mx].Adresses["203.0.113.7"], Inconnu, "proxy web")
+	m, _ = s.serveursMail(t.Context(), []string{mx}, []string{mx}, nil, nil, t0)
+	voir("annoncé par le DNS", m[mx].Adresses["203.0.113.7"], Erreur, "aucun nom")
+
 	// Certificat de six jours : pas « bientôt fini » à mi-vie.
 	if c := (Certificat{Debut: 0, Fin: 6 * 86400}); c.Bientot(time.Unix(3*86400, 0)) || !c.Bientot(time.Unix(5*86400, 0)) {
 		t.Error("certificat court")
