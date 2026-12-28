@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="{{langue}}" data-theme="sombre">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080D1A">
+{{template "tete-app"}}
+<title>{{t .Titre}} — mirador</title>
+<link rel="stylesheet" href="{{statique "mirador.css"}}">
+<link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
+{{/* Grand écran « Attaques en direct » (SPEC § 510) : toujours sombre. */}}<script src="{{statique "attaques-direct.js"}}" defer></script>
+</head>
+<body class="attaques-direct">
+{{template "contenu" .}}
+</body>
+</html>

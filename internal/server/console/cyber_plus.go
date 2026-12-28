@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/geoip"
@@ -25,9 +26,11 @@ import (
 const (
 	joursCyber       = 7
 	maxAdressesCyber = 10 // les plus insistantes ; la liste de blocage a le reste
-	maxLignesCyber   = 20 // connexions montrées
-	minRatesCyber    = 10 // comme l'alerte SshReussiApresEchecs (SPEC § 343)
-	maxMachinesCyber = 50 // au-delà : « voir toutes les machines »
+	// Un pays ou un genre choisi sur la carte (SPEC § 510).
+	maxAdressesFiltre = 100
+	maxLignesCyber    = 20 // connexions montrées
+	minRatesCyber     = 10 // comme l'alerte SshReussiApresEchecs (SPEC § 343)
+	maxMachinesCyber  = 50 // au-delà : « voir toutes les machines »
 )
 
 // --- Connexions ratées à mirador -------------------------------------------------
@@ -58,6 +61,7 @@ func (c *Console) noterEchec(ip, nom, raison string) {
 		return
 	}
 	ip = a.Unmap().WithZone("").String()
+	c.opt.Attaques.Noter(attaques.Evenement{Genre: attaques.Mirador, IP: ip, Lieu: "mirador", Le: c.maintenant()})
 	c.echecs.mu.Lock()
 	defer c.echecs.mu.Unlock()
 	if c.echecs.attente == nil {

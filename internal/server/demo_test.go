@@ -1276,6 +1276,7 @@ func TestDemoInterface(t *testing.T) {
 	}
 	aProlonger = append(aProlonger, webDemo(ctx, t, s, now, histoWeb)...)
 	go prolongerDemo(ctx, s, aProlonger)
+	attaquesDemo(t, s)
 	t.Logf("interface sur http://%s (admin / une longue phrase de passe)", adr)
 	time.Sleep(d)
 }

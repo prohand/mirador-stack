@@ -387,6 +387,11 @@ cscli machines delete ACCOUNT-NAME
 - **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
 - **Attacks**: the most persistent addresses since yesterday: SSH, mail, logins to mirador, web attacks, blocked packets.
   Fewer than 5 wrong passwords (mail and mirador): a typo, not shown.
+- **Attack map** (top of Attacks): number of addresses per country, since yesterday. Orange: some got through the firewall. Blue: all
+  stopped. Click a country or a kind to filter the map and the table.
+- **Live attacks** ("Live, big screen" button): to leave on a wall screen. Blue line: stopped at the firewall; orange line: reached a
+  service. Mail, CrowdSec and websites: up to one minute late. "Hide addresses" if visitors can see the screen. Esc to leave. An
+  administrator account is needed; when the session ends, the screen asks to reload the page.
 - **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
   helper must be up to date. Files set by `AuthorizedKeysFile` are read too. A machine where other keys may open
   (program, SSH certificates, `Match`) is listed under the table.

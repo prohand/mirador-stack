@@ -37,6 +37,30 @@ func (m *Magasin) Insistantes(ctx context.Context, debut, fin time.Time, minPF, 
 	return out, rows.Err()
 }
 
+// ChaqueAdresse : toutes les adresses bloquées sur [debut, fin), les plus
+// bloquées d'abord, une par une : jamais toutes en mémoire (SPEC § 510).
+func (m *Magasin) ChaqueAdresse(ctx context.Context, debut, fin time.Time, f func(ip string, n int)) error {
+	if m.opt.DB == nil {
+		return nil
+	}
+	rows, err := m.opt.DB.QueryContext(ctx, `SELECT a, sum(n) FROM heures
+		WHERE genre = 'i' AND heure >= ? AND heure < ? AND instr(a, '%') = 0 GROUP BY a ORDER BY 2 DESC, 1`,
+		debut.Unix()/3600*3600, fin.Unix())
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip string
+		var n int
+		if err := rows.Scan(&ip, &n); err != nil {
+			return err
+		}
+		f(ip, n)
+	}
+	return rows.Err()
+}
+
 // Adresse : blocages d'une seule adresse sur la période (recherche dans la
 // liste de blocage, SPEC § 328).
 func (m *Magasin) Adresse(ctx context.Context, ip string, debut, fin time.Time) (c Compte, err error) {

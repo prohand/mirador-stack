@@ -115,7 +115,7 @@ func (s *Suivi) lireMessages(ctx context.Context, sansSujet bool) error {
 	if err != nil {
 		return err
 	}
-	if err := ecrire(ctx, s.DB, lu, sansSujet, s.Etat().Domaines); err != nil {
+	if err := ecrire(ctx, s.DB, lu, sansSujet, s.Etat().Domaines, s.annoncer); err != nil {
 		return err
 	}
 	// Une seule fois : le détail des messages lus par une version plus ancienne.

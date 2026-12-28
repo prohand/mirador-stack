@@ -316,12 +316,21 @@
 - Relecture de tout le français : « Blocages des pare-feu » dans Cybersécurité, périodes des tuiles, états des envois, accents des règles livrées.
 - **Mesures** : des textes seulement ; RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
 
+## Carte des attaques et grand écran en direct (SPEC § 510) **[À valider]**
+
+- Carte en haut de Cybersécurité › Attaques (par pays et par genre, clic pour filtrer) ; page « Attaques en direct » pour un grand écran.
+- **Mesures** (démo, 1 200 adresses) : page Attaques 24 ms et 38 Ko compressée ; grand écran 34 Ko à l'ouverture, script de 9 Ko, puis 0,5 Ko/s ; CPU du
+  serveur avec un écran ouvert : moins de 1 %, pas de différence avec aucun. RAM : moins de 100 Ko en permanence. Disque : aucune écriture.
+- **Pire cas** (48 000 adresses bloquées depuis hier) : 70 ms et 10 Mo rendus aussitôt, à l'ouverture de la page, et toutes les 5 min si un grand écran est ouvert.
+- **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+- **Vérifié** : huit apparences jour et nuit (contraste 4,5 au moins), 390 à 1920 px, anglais, clavier, impression, animations réduites, coupure et fin de session.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.48.1 (SPEC § 509). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 509.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.48.1 (SPEC § 509 et 510). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 510.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

@@ -2342,3 +2342,39 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 - **Calcul** : aucun chiffre ne change. **Menaces** : rien de nouveau. **Coût** : rien de mesurable. Agents et script des VPS : rien ne change.
 - **Tests** : `TestTraficWebValeursEnAnglais`, `TestAuditCaracteresEnAnglais`, `TestValeur` ; `TestStatutsEnClair`, `TestNombreCourt`,
   `TestTextesLivresAvecAccents` ; `TestClesTraduites` lit aussi les noms d'onglets.
+
+## 510. D'où viennent les attaques : une carte, et un grand écran en direct (accord du 28/12 sur maquettes) **[À valider]**
+
+- **Demande** : dans Cybersécurité, une carte avec tous les flux. Retenu : la carte (A) et le grand écran (C).
+
+**Carte, en haut de l'onglet Attaques**
+- **On compte des adresses**, une fois chacune, depuis hier. Compter les paquets : les blocages, des milliers par jour, cacheraient tout le reste.
+- **Orange** : l'adresse a passé le pare-feu (SSH, attaque web, alerte CrowdSec, 5 mots de passe faux ou plus à la messagerie et à mirador). **Bleu** :
+  seulement arrêtées.
+- **CrowdSec** : un scénario né du pare-feu (balayage de ports) ou un bannissement à la main ne compte pas comme « passé ».
+- **Filtres** : par genre et par pays, sur la carte, le tableau et dans l'adresse de la page. Appliqués avant de couper la liste (100 adresses au plus, 10 sans filtre).
+- **Pastilles des pays** sous la carte : les petits pays d'Europe sont trop serrés pour un clic, et c'est le chemin au clavier.
+- **Limite** : les blocages gardent les 1 000 plus grosses adresses de chaque heure ; « arrêtées » est donc un minimum pendant un gros balayage.
+
+**Grand écran « Attaques en direct »** (`/cybersecurity/live`, bouton sur la carte ou recherche « Aller à »)
+- **Trait bleu** arrêté au cercle du pare-feu, **trait orange** jusqu'aux serveurs. À droite les derniers événements, en bas les chiffres de l'heure.
+- **Toujours sombre**, dans les huit apparences : fait pour être lu de loin.
+- **Chaque mot de passe refusé** y est montré dès le premier, même une faute de frappe ; la carte, elle, attend le cinquième.
+- **Heure affichée** : celle de l'attaque. Les blocages arrivent tout de suite ; messagerie, CrowdSec et sites web jusqu'à une minute après.
+- **Après un redémarrage du serveur**, les compteurs repartent de zéro : l'écran dit « depuis 22:26 » pendant la première heure.
+- **« Masquer les adresses »** : pour un écran vu par des visiteurs ; le choix reste dans ce navigateur.
+- **Session** : l'écran affiché la garde ouverte, comme l'écran mural, jusqu'à la durée maximale réglée ; ensuite il le dit.
+
+**Technique** : paquet `attaques`, en mémoire (200 derniers essais, un compteur par minute et par genre sur une heure). Rien sur le disque, aucune migration,
+aucune demande de plus aux agents, à CrowdSec ou à la messagerie : ce qui est déjà lu est aussi envoyé là. Couleurs du grand écran : calculées toutes les 5 min, une fois
+pour tous les écrans.
+
+**Menaces**
+- Page et flux : administrateurs seulement, session revérifiée toutes les 10 s, 8 écrans au plus (places partagées avec Flux bloqués).
+- Texte choisi par l'attaquant (site, scénario) : écrit en texte, jamais en HTML ; coupé à 80 octets.
+- Nom de compte essayé : jamais envoyé à l'écran ; c'est parfois un mot de passe tapé au mauvais endroit.
+- Rafale d'attaques : mémoire fixe, un envoi par seconde, un seul dessin par pays.
+- Écran laissé sans surveillance : la session d'un administrateur y reste ouverte. À mettre dans un lieu fermé.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestCarteAttaques`, `TestAdressePasse`, `TestAttaquesDirect`, `TestAttaquesDirectSources`, paquet `attaques`,
+`BenchmarkAttaquesDepuisHier`.

@@ -393,6 +393,11 @@ cscli machines delete NOM-DU-COMPTE
 - **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
 - **Attaques** : les adresses les plus insistantes depuis hier : SSH, messagerie, connexions à mirador, attaques web, paquets
   bloqués. Moins de 5 mots de passe faux (messagerie et mirador) : une faute de frappe, pas montrée.
+- **Carte des attaques** (en haut d'Attaques) : le nombre d'adresses par pays, depuis hier. Orange : des adresses ont passé le
+  pare-feu. Bleu : toutes arrêtées. Un clic sur un pays ou un genre filtre la carte et le tableau.
+- **Attaques en direct** (bouton « En direct, grand écran ») : à laisser sur un écran mural. Trait bleu : arrêtée au pare-feu ; trait
+  orange : arrivée jusqu'à un service. Messagerie, CrowdSec et sites web : jusqu'à une minute de retard. « Masquer les adresses » si des
+  visiteurs voient l'écran. Échap pour quitter. Il faut un compte administrateur ; à la fin de la session, l'écran demande de recharger la page.
 - **Clés SSH** (onglet Accès) : quelle clé ouvre quelles machines. Lui donner un nom pour la reconnaître. Il faut
   l'agent et son assistant root à jour. Les fichiers choisis par `AuthorizedKeysFile` sont lus aussi. Une machine où
   d'autres clés peuvent ouvrir (programme, certificats SSH, `Match`) est dite sous le tableau.

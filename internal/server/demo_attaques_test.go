@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package server
+
+import (
+	"context"
+	"fmt"
+	"math/rand/v2"
+	"net/netip"
+	"testing"
+	"time"
+
+	"mirador-stack/internal/server/attaques"
+	"mirador-stack/internal/server/cyber"
+)
+
+// attaquesDemo : essais inventés pour la carte des attaques et le grand écran
+// (SPEC § 510) : depuis hier, la dernière heure, puis en direct.
+func attaquesDemo(t *testing.T, s *Serveur) {
+	t.Helper()
+	r := rand.New(rand.NewPCG(51, 28))
+	now := time.Now()
+	prefixes := []string{"185.220", "185.220", "185.220", "45.143", "45.143", "89.248", "167.94", "167.94", "45.1", "177.71", "103.145", "14.162", "159.89", "61.177"}
+	ip := func() string {
+		return fmt.Sprintf("%s.%d.%d", prefixes[r.IntN(len(prefixes))], 40+r.IntN(2), r.IntN(12)+1)
+	}
+	genres := []string{"sql", "fichier", "chemin", "script"}
+	for i := range 26 {
+		le := now.Add(-time.Duration(i*50) * time.Minute)
+		_, _ = s.dbFlux[0].Exec(`INSERT OR IGNORE INTO ssh_echecs(jour, ip, machine, n) VALUES (?, ?, 'vps-web', ?)`, now.Unix()/86400*86400, ip(), 3+r.IntN(60))
+		s.evenements.Noter(cyber.Evenement{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: ip(), Detail: genres[i%4] + " · www.exemple.org/ · 404", N: 4 + r.IntN(30), Dernier: le})
+	}
+	s.evenements.Ecrire(context.Background(), now)
+	essai := func(le time.Time) attaques.Evenement {
+		e := attaques.Evenement{IP: ip(), Le: le}
+		switch x := r.IntN(10); {
+		case x < 4:
+			e.Genre, e.Lieu, e.Detail = attaques.Messagerie, "Mailcow", "smtp"
+		case x < 7:
+			e.Genre, e.Lieu = attaques.SSH, "vps-web"
+		case x < 9:
+			e.Genre, e.Lieu, e.Detail, e.N = attaques.Web, "www.exemple.org", genres[r.IntN(4)], 1+r.IntN(6)
+		default:
+			e.Genre, e.Lieu, e.Detail, e.Banni = attaques.CrowdSec, "traefik", "crowdsecurity/http-probing", true
+		}
+		return e
+	}
+	for i := 58; i > 0; i-- {
+		s.attaques.Noter(essai(now.Add(-time.Duration(i) * time.Minute)))
+	}
+	go func() {
+		for k := 0; ; k++ {
+			time.Sleep(700 * time.Millisecond)
+			pf, f := tirageFlux(r)
+			if k%9 == 0 {
+				f.IP = netip.MustParseAddr("198.51.7." + fmt.Sprint(k%40+1)) // tout près de la maison
+			}
+			s.flux.Entrants.Recevoir(pf, f, time.Now())
+			if k%6 == 0 {
+				s.attaques.Noter(essai(time.Now()))
+			}
+		}
+	}()
+}

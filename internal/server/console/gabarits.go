@@ -740,7 +740,8 @@ func chargerGabarits(l i18n.Langue) (*gabarits, error) {
 		{"gabarits/base.html", "gabarits/pages"},
 		{"gabarits/seule.html", "gabarits/connexion"},
 		{"gabarits/fragment.html", "gabarits/fragments"},
-		{"gabarits/ecran.html", "gabarits/ecran"}, // écran mural (SPEC § 31)
+		{"gabarits/ecran.html", "gabarits/ecran"},   // écran mural (SPEC § 31)
+		{"gabarits/direct.html", "gabarits/direct"}, // grand écran des attaques (SPEC § 510)
 	} {
 		base, err := lire(cadre.base)
 		if err != nil {

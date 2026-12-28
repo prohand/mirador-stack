@@ -6905,3 +6905,91 @@ form:has(select[name="duree"] option[value="libre"]:checked) .cs-libre { display
 @media (max-width: 640px) { .cs-suite-evts li { grid-template-columns: minmax(0, 1fr); } .cs-faits { gap: 10px 24px; } }
 @media print { .cs-periode, .cs-filtres, .cs-outils, .cs-serveurs { display: none; } }
 @media (forced-colors: active) { .cs-histo rect.cs-avec { fill: CanvasText; } .cs-histo rect.cs-sans { fill: GrayText; } .cs-cles i, .cs-maison, .cs-voyant::before, .cs-rang li i, .cs-reste i { forced-color-adjust: none; } }
+
+/* --- Carte des attaques (SPEC § 510) ----------------------------------------------- */
+/* Orange : a passé le pare-feu. Bleu : seulement arrêtées. */
+.carte-attaques { --ca-1: #FFE3CF; --ca-2: #FDC9A5; --ca-3: #F79A66; --ca-4: #E5693A; --ca-5: #C8402A; --ca-arret: #A9C1EC; --ca-trait: #5B7FC7; --ca-rien: #EEF2F8; }
+:root[data-theme="sombre"] .carte-attaques { --ca-1: #4A2A2A; --ca-2: #67302B; --ca-3: #8A3626; --ca-4: #B2421F; --ca-5: #E0521F; --ca-arret: #2F4E8C; --ca-trait: #6E94E0; --ca-rien: #141E33; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .carte-attaques { --ca-1: #4A2A2A; --ca-2: #67302B; --ca-3: #8A3626; --ca-4: #B2421F; --ca-5: #E0521F; --ca-arret: #2F4E8C; --ca-trait: #6E94E0; --ca-rien: #141E33; } }
+.ca-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 0 26px; }
+.ca-tete h2 { margin: 0; color: var(--fc-texte); } .ca-tete .bouton { flex: none; }
+.carte-attaques .cs-chiffres { padding-top: 14px; } .carte-attaques .cs-tenues { margin: 0; } .carte-attaques .cs-tenues b { font-size: 60px; }
+.ca-passe, .ca-arret { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; background: var(--ca-4); } .ca-arret { background: var(--ca-trait); }
+.ca-arretees { margin: 12px 0 0; font-size: 14px; color: var(--fc-pale); } .ca-arretees b { color: var(--fc-texte); font-size: 18px; margin-right: 2px; }
+.ca-genres { list-style: none; margin: 20px 0 0; padding: 0; }
+.ca-genres a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 8px 10px; margin: 0 -10px; border-radius: 9px; font-size: 14px; }
+.cs-chiffres .ca-genres a:hover { background: var(--fc-neuf); text-decoration: none; } .ca-genres a[aria-current] { background: var(--fc-port); font-weight: 600; }
+.ca-genres b { font-variant-numeric: tabular-nums; }
+.ca-genres progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 3px; border: 0; border-radius: 2px; overflow: hidden; background: var(--fc-bord); }
+.ca-genres progress::-webkit-progress-bar { background: var(--fc-bord); } .ca-genres progress::-webkit-progress-value { background: var(--ca-4); } .ca-genres progress::-moz-progress-bar { background: var(--ca-4); }
+.carte-attaques .flux-monde .n0 { fill: var(--ca-rien); } .carte-attaques .flux-monde .arret { fill: var(--ca-arret); }
+.carte-attaques .flux-monde .n1 { fill: var(--ca-1); } .carte-attaques .flux-monde .n2 { fill: var(--ca-2); } .carte-attaques .flux-monde .n3 { fill: var(--ca-3); }
+.carte-attaques .flux-monde .n4 { fill: var(--ca-4); } .carte-attaques .flux-monde .n5 { fill: var(--ca-5); }
+.carte-attaques .flux-monde .pays.choisi { stroke: var(--fc-texte); stroke-width: 1.8; }
+.carte-attaques .flux-monde .bulle { pointer-events: none; } .carte-attaques .flux-monde .bulle circle { fill: var(--fc-fond); fill-opacity: .88; stroke: var(--ca-5); } .carte-attaques .flux-monde .bulle text { fill: var(--fc-texte); font-size: 12px; }
+.carte-attaques .cs-degre i:nth-child(1) { background: var(--ca-1); } .carte-attaques .cs-degre i:nth-child(2) { background: var(--ca-2); } .carte-attaques .cs-degre i:nth-child(3) { background: var(--ca-3); }
+.carte-attaques .cs-degre i:nth-child(4) { background: var(--ca-4); } .carte-attaques .cs-degre i:nth-child(5) { background: var(--ca-5); }
+.cs-cles .ca-arret { background: var(--ca-arret); margin: 0 0 0 12px; }
+.ca-pays { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; list-style: none; margin: 8px 0 0; padding: 12px 8px 18px; border-top: 1px solid var(--fc-bord); font-size: 13.5px; }
+.ca-pays a { display: inline-flex; gap: 6px; align-items: center; padding: 5px 11px; border: 1px solid var(--fc-bord); border-radius: 999px; color: inherit; text-decoration: none; }
+.ca-pays a:hover { background: var(--fc-neuf); } .ca-pays a[aria-current] { border-color: var(--accent); background: var(--accent-fond); font-weight: 600; }
+.ca-pays b { font-variant-numeric: tabular-nums; } .ca-plus { color: var(--fc-pale); padding: 0 4px; }
+.ca-note { margin: 8px 8px 18px; font-size: 13px; color: var(--fc-pale); }
+.ca-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.ca-filtres a { padding: 4px 11px; border-radius: 999px; background: var(--accent-fond); color: var(--accent-texte); font-size: 13px; font-weight: 600; text-decoration: none; }
+.ca-filtres a:hover { text-decoration: underline; } .ca-filtres small { color: var(--doux); }
+@media (max-width: 900px) { .carte-attaques .cs-haut { grid-template-columns: minmax(0, 1fr); } .carte-attaques .cs-chiffres { padding: 14px 18px 6px; } .ca-tete { padding: 16px 18px 0; }
+  .ca-genres { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; } .ca-genres li { flex: none; }
+  .ca-genres a { display: flex; margin: 0; border: 1px solid var(--fc-bord); border-radius: 999px; white-space: nowrap; padding: 7px 12px; } .ca-genres progress { display: none; } }
+@media (max-width: 640px) { .carte-attaques .cs-tenues b { font-size: 48px; } .ca-tete .bouton { display: none; }
+  .ca-genres { flex-wrap: nowrap; overflow-x: auto; margin: 16px -18px 0; padding: 0 18px 6px; scrollbar-width: none; } }
+@media print { .ca-tete .bouton, .ca-filtres a span { display: none; } }
+
+/* --- Grand écran « Attaques en direct » (SPEC § 510) --------------------------------- */
+/* Toujours sombre, dans toutes les apparences : il a ses propres couleurs. Tailles en em
+   sur une base qui suit la largeur : lisible de loin sur un écran mural. */
+.attaques-direct { --ad-fond: #080D1A; --ad-texte: #E3EBF8; --ad-doux: #9FB0CC; --ad-bord: #1A2642; --ad-bouton: #41557F; --ad-pays: #17223B; --ad-trait-carte: #121C33;
+  --ad-passe: #FF7A3D; --ad-passe-texte: #FF9C6B; --ad-passe-fond: rgba(255, 122, 61, .13); --ad-arret: #6E94E0; --ad-arret-texte: #8FA9DC; --ad-direct: #7FD6A5; --ad-coupe: #F2B35C;
+  margin: 0; background: var(--ad-fond); color: var(--ad-texte); }
+.ad { font-size: 15px; }
+.ad :is(h1, h2, p, ul) { margin: 0; padding: 0; } .ad a { color: inherit; }
+.ad-tete { display: flex; flex-wrap: wrap; align-items: center; gap: .6em 1.1em; padding: 1em 1.2em; }
+.ad-tete h1 { font-size: 1.6em; color: inherit; }
+.ad-etat { display: inline-flex; align-items: center; gap: .5em; color: var(--ad-direct); } .ad-etat::before { content: ""; width: .6em; height: .6em; border-radius: 50%; background: currentColor; } .ad-etat.coupe { color: var(--ad-coupe); }
+.ad-heure { margin-left: auto; font-size: 2.1em; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ad-outils { display: flex; flex-wrap: wrap; gap: .6em; }
+.ad-outils :is(button, a) { display: inline-flex; align-items: center; font: inherit; line-height: 1.4; color: var(--ad-doux); background: none; border: 1px solid var(--ad-bouton); border-radius: .65em; padding: .45em .9em; cursor: pointer; text-decoration: none; }
+.ad-outils :is(button, a):hover { color: var(--ad-texte); border-color: var(--ad-doux); background: none; } .ad-outils [aria-pressed="true"] { color: var(--ad-fond); background: var(--ad-texte); border-color: var(--ad-texte); }
+.ad-outils [hidden] { display: none; }
+.ad-carte { min-width: 0; padding: 0; max-width: none; } .ad-carte svg { display: block; width: 100%; height: auto; }
+.ad-grille { fill: none; stroke: var(--ad-trait-carte); stroke-width: .6; }
+.ad-pays { fill: var(--ad-pays); stroke: var(--ad-fond); stroke-width: .5; transition: fill 1s; }
+.ad-pays.arret { fill: #22365E; } .ad-pays.n1 { fill: #4A2A2E; } .ad-pays.n2 { fill: #5C2D2B; } .ad-pays.n3 { fill: #73322A; } .ad-pays.n4 { fill: #8A3626; } .ad-pays.n5 { fill: #A33C22; }
+.ad-mur { fill: rgba(91, 140, 255, .1); stroke: #7FA6F2; stroke-width: 1.5; } .ad-maison { fill: #FFFFFF; }
+.ad-carte g g { transition: opacity 1.4s; } .ad-carte .eteint { opacity: 0; }
+.ad-carte g path { fill: none; } .ad-passe path { stroke: var(--ad-passe); stroke-width: 2.4; } .ad-passe circle { fill: var(--ad-passe); } .ad-passe .ad-halo { fill: none; stroke: var(--ad-passe); opacity: .5; }
+.ad-arret path { stroke: var(--ad-arret); stroke-width: 1.1; opacity: .8; } .ad-arret circle { fill: var(--ad-arret); } .ad-arret .ad-choc { fill: #A9C3F5; } .ad-carte .ad-voyage { fill: #FFFFFF; }
+.ad-cles { display: flex; flex-wrap: wrap; gap: .4em 1.7em; padding: .4em 1.2em .8em !important; color: var(--ad-doux); font-size: .95em; }
+.ad-cles i { display: inline-block; width: 1.7em; height: 3px; border-radius: 2px; margin-right: .6em; vertical-align: middle; background: var(--ad-arret); } .ad-cles .ad-cle-passe { height: 4px; background: var(--ad-passe); }
+.ad-cles .ad-cle-mur { width: .95em; height: .95em; border: 2px solid #7FA6F2; border-radius: 50%; background: none; } .ad-cles small { font-size: .85em; color: inherit; }
+.ad-fil { padding: .4em 1.2em 1em; min-width: 0; } .ad-fil h2 { font-size: 1.05em; font-weight: 500; color: var(--ad-doux); margin-bottom: .5em; } .ad-fil ul { list-style: none; } .ad-vide { color: var(--ad-doux); } .ad-vide[hidden] { display: none; }
+.ad-fil li { display: grid; grid-template-columns: 4.6em 1.8em minmax(0, 1fr) auto; gap: .1em .5em; align-items: baseline; padding: .62em .85em; border-radius: .75em; }
+.ad-fil li.passe { background: var(--ad-passe-fond); } .ad-fil li + li.passe, .ad-fil li.passe + li { margin-top: 2px; }
+.ad-fil time { font-size: .88em; color: var(--ad-doux); font-variant-numeric: tabular-nums; }
+.ad-fil code { font-size: 1.05em; color: var(--ad-texte); background: none; border: 0; padding: 0; overflow-wrap: anywhere; } .ad-fil em { font-style: normal; font-size: .88em; color: var(--ad-doux); max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-fil li small { grid-column: 3 / -1; font-size: .94em; color: var(--ad-arret-texte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ad-fil li.passe small { color: var(--ad-passe-texte); font-weight: 600; }
+.ad-chiffres { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; border-top: 1px solid var(--ad-bord); padding-bottom: 2.2em; overflow: hidden; }
+.ad-chiffres > div { display: grid; grid-template-rows: 1fr auto auto; gap: .3em; padding: 1em 1.2em .6em; box-shadow: -1px -1px 0 var(--ad-bord); }
+.ad-chiffres span { color: var(--ad-doux); } .ad-chiffres b { font-size: 2.6em; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .ad-chiffres .zero b { color: var(--ad-doux); }
+.ad-chiffres svg { width: 100%; height: 2em; } .ad-chiffres rect { fill: var(--ad-passe); } .ad-flux rect { fill: var(--ad-arret); }
+.ad-periode { position: absolute; right: 1.4em; bottom: .5em; color: var(--ad-doux); font-size: .9em; }
+@media (max-width: 640px) { .ad-fil li { grid-template-columns: 4.2em 1.5em minmax(0, 1fr) auto; padding: .62em .6em; } .ad-fil em { max-width: 6em; } .ad-fil li small { white-space: normal; } .ad-heure { margin-left: 0; } }
+@media (min-width: 1200px) and (min-height: 600px) {
+  .ad { font-size: max(12px, min(.83vw, 1.48vh)); display: grid; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 30em; }
+  .ad-tete { grid-column: 1 / -1; padding: 1.4em 2.2em .8em; flex-wrap: nowrap; }
+  .ad-carte { display: grid; grid-template-rows: minmax(0, 1fr) auto; padding-left: 1.4em; } .ad-carte svg { height: 100%; }
+  .ad-fil { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: .4em 2.2em 0 1em; } .ad-fil ul { overflow: hidden; min-height: 0; } .ad-fil .ad-vide { grid-row: 2; }
+  .ad-chiffres { grid-column: 1 / -1; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 1em 1.8em; } .ad-chiffres .ad-flux { min-width: 20em; } .ad-chiffres > div:first-child { box-shadow: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .ad-fil li.neuve { animation: ad-arrivee .5s ease-out; } @keyframes ad-arrivee { from { opacity: 0; } } }
+@media (forced-colors: active) { .ad-fil li.passe { border: 1px solid; } .ad-chiffres rect, .ad-cles i { forced-color-adjust: none; } }

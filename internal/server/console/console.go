@@ -36,6 +36,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/domaines"
@@ -79,6 +80,7 @@ type Options struct {
 	Debut          time.Time
 	Donnees        string // dossier des données (sauvegardes, versions)
 	Alertes        *alertes.Moteur
+	Attaques       *attaques.Direct // grand écran (SPEC § 510) ; nil : seulement les blocages
 	Aiguilleur     *notif.Aiguilleur
 	Postier        *notif.Postier
 	Metriques      *metriques.Moteur
@@ -211,7 +213,8 @@ type Console struct {
 	muPremier    sync.Mutex
 	echecs       echecsConsole // connexions ratées (SPEC § 350)
 	cyberMenu    compteurCyber
-	pointsCyber  suiviPoints // âge des points (SPEC § 396)
+	fondDirect   fondAttaques // couleurs du grand écran (SPEC § 510)
+	pointsCyber  suiviPoints  // âge des points (SPEC § 396)
 	sauvCyber    cacheSauvCyber
 	jetonPremier string // jeton de création du premier admin ('' = plus de besoin)
 

@@ -17,7 +17,6 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/changements"
-	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
@@ -101,6 +100,7 @@ type adresseCyber struct {
 	// requêtes d'attaque sur un site (SPEC § 487).
 	Mail, Mirador, Web int
 	CS                 int  // alertes de CrowdSec (SPEC § 504)
+	CSPasse            bool // dont une au moins sur autre chose qu'un refus du pare-feu (SPEC § 510)
 	BanCS              bool // bannie par CrowdSec en ce moment
 	Bloquee            bool
 	Blocable           bool     // bouton « Bloquer »
@@ -126,7 +126,9 @@ type donneesCyber struct {
 	Regles     []pointSuivi // réglés depuis 30 jours
 	NbRegles   int
 	Cles       vueCles
-	Adresses   []adresseCyber
+	Carte      *carteAttaquesVue
+	Adresses   []adresseCyber // les premières de NbAdresses
+	NbAdresses int
 	// Colonnes montrées seulement s'il y a quelque chose dedans.
 	ColMail, ColMirador, ColWeb, ColCS bool
 	Connexions                         []connexionCyber
@@ -517,82 +519,19 @@ func adresseLocale(ip string) bool {
 	return err != nil || flotte.AdresseLocale(a)
 }
 
-// adressesCyber : les adresses les plus insistantes depuis hier (jours
-// entiers, UTC : les connexions SSH ratées sont comptées par jour).
+// adressesCyber : la carte des attaques (cyber_carte.go) et le tableau des
+// adresses les plus insistantes, avec le même filtre.
 func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	ctx, t := q.r.Context(), q.t
-	f := c.opt.Flux
-	debut := time.Unix(debutJour(t.AddDate(0, 0, -1)), 0)
-	par := map[string]*adresseCyber{}
-	prendre := func(ip string) *adresseCyber {
-		if par[ip] == nil {
-			par[ip] = &adresseCyber{IP: ip, Pays: paysDeTexte(c, ip)}
-		}
-		return par[ip]
+	a := c.attaquesDepuisHier(ctx, q.r.URL.Query().Get("pays"), t)
+	d.Carte = c.carteAttaques(q, a)
+	d.Adresses = d.Carte.filtrer(a.Adresses)
+	d.NbAdresses = len(d.Adresses)
+	nb := maxAdressesCyber
+	if d.Carte.Filtre() {
+		nb = maxAdressesFiltre
 	}
-	const lues = 500
-	if f != nil && f.Entrants != nil {
-		if l, err := f.Entrants.Insistantes(ctx, debut, t, 1, 1, lues); err != nil {
-			c.lectureRatee(ctx, "cybersécurité : flux bloqués", err)
-		} else {
-			for _, x := range l {
-				prendre(x.Nom).N = int(x.N)
-			}
-		}
-	}
-	if f != nil && f.SSH != nil {
-		if l, err := f.SSH.Insistantes(ctx, debut, 1, lues, ""); err != nil {
-			c.lectureRatee(ctx, "cybersécurité : SSH", err)
-		} else {
-			for _, x := range l {
-				prendre(x.IP).SSH = x.N
-			}
-		}
-	}
-	mails, err := c.insistantsMail(ctx, debut, 1)
-	c.lectureRatee(ctx, "cybersécurité : mots de passe de messagerie", err)
-	for ip, n := range mails {
-		prendre(ip).Mail = n
-	}
-	// Une adresse locale qui se trompe de mot de passe n'est pas une attaque.
-	compter := func(quoi, sql string, poser func(*adresseCyber, int)) {
-		c.lectureRatee(ctx, "cybersécurité : "+quoi, c.parcourirLignes(ctx, sql, []any{debut.Unix(), lues}, func(lire func(...any) error) error {
-			var ip string
-			var n int
-			if err := lire(&ip, &n); err != nil {
-				return err
-			}
-			if a, err := netip.ParseAddr(ip); err == nil && !flotte.AdresseLocale(a) {
-				poser(prendre(ip), n)
-			}
-			return nil
-		}))
-	}
-	if c.crowdsecActif() { // SPEC § 504
-		l, err := c.opt.Crowdsec.Classer(ctx, crowdsec.Filtre{Debut: debut.Unix()}, "valeur", lues)
-		c.lectureRatee(ctx, "cybersécurité : CrowdSec", err)
-		for _, x := range l {
-			if a, err := netip.ParseAddr(x.Nom); err == nil && !flotte.AdresseLocale(a) {
-				prendre(x.Nom).CS = x.N
-			}
-		}
-	}
-	c.ecrireEchecs(ctx, t)
-	compter("connexions ratées à mirador", `SELECT ip, sum(n) FROM console_echecs WHERE jour >= ? GROUP BY ip ORDER BY 2 DESC, 1 LIMIT ?`,
-		func(a *adresseCyber, n int) { a.Mirador = n })
-	compter("attaques web", `SELECT adresse, sum(n) FROM cyber_evenements WHERE type = '`+cyber.WebAttaque+`' AND seau >= ? AND adresse != '' GROUP BY adresse ORDER BY 2 DESC, 1 LIMIT ?`,
-		func(a *adresseCyber, n int) { a.Web = n })
-	// Un mot de passe essayé ou une attaque web pèsent plus qu'un paquet
-	// bloqué : le pare-feu les a laissés passer.
-	poids := func(a adresseCyber) int { return a.N + 20*(a.SSH+a.Mail+a.Mirador+a.CS) + 5*a.Web }
-	for _, a := range par {
-		if a.N+a.SSH+a.Web+a.CS == 0 && (a.Mail+a.Mirador < fautesFrappe || adresseLocale(a.IP)) {
-			continue
-		}
-		d.Adresses = append(d.Adresses, *a)
-	}
-	slices.SortFunc(d.Adresses, func(a, b adresseCyber) int { return cmp.Or(cmp.Compare(poids(b), poids(a)), cmp.Compare(a.IP, b.IP)) })
-	d.Adresses = d.Adresses[:min(len(d.Adresses), maxAdressesCyber)]
+	d.Adresses = d.Adresses[:min(len(d.Adresses), nb)]
 	r := c.lireBlocage(ctx)
 	l, err := c.listeBlocage(ctx, t)
 	c.lectureRatee(ctx, "cybersécurité : liste de blocage", err)

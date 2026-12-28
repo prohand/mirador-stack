@@ -13,9 +13,12 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/console"
+	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/portsinternet"
 )
 
@@ -126,9 +129,26 @@ func (s *Serveur) apresAttaquesWeb(machine string, l []protocole.AttaqueWeb, t t
 			x.Adresse = ip.Unmap().String()
 		}
 		s.evenements.Noter(x)
+		s.attaques.Noter(attaques.Evenement{Genre: attaques.Web, IP: x.Adresse, Lieu: a.Site, Detail: a.Genre, N: a.N, Le: t})
 		if a.Servi {
 			x.Type, x.Detail = cyber.WebServi, a.Site+a.Chemin
 			s.evenements.Noter(x)
+		}
+	}
+}
+
+// apresRefusMail : mot de passe de messagerie refusé, pour le direct (SPEC § 510).
+func (s *Serveur) apresRefusMail(r messagerie.MotRefuse) {
+	s.attaques.Noter(attaques.Evenement{Genre: attaques.Messagerie, IP: r.IP, Lieu: r.Serveur, Detail: r.Service, Le: r.Le})
+}
+
+// apresAlertesCrowdsec : alertes nouvelles, pour le direct. Un balayage de
+// ports a été arrêté par le pare-feu, un bannissement à la main n'est pas une
+// attaque.
+func (s *Serveur) apresAlertesCrowdsec(l []crowdsec.Alerte) {
+	for _, a := range l {
+		if !a.Simulee && !crowdsec.DuPareFeu(a.Scenario) && !crowdsec.ALaMain(a.Scenario) {
+			s.attaques.Noter(attaques.Evenement{Genre: attaques.CrowdSec, IP: a.Valeur, Lieu: a.Machine, Detail: a.Scenario, Banni: a.Bannie, Cle: a.ID, Le: time.Unix(a.Fin, 0)})
 		}
 	}
 }

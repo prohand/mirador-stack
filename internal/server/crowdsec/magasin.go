@@ -260,9 +260,14 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 		return err
 	}
 	defer de.Close()
+	var neuves []Alerte
 	for _, a := range l {
-		if _, err := al.ExecContext(ctx, a.ID, a.T, a.Fin, a.Scenario, a.Message, a.Machine, a.Portee, a.Valeur, a.Pays, a.Reseau, a.N, a.Simulee, a.Bannie, detailTexte(a.Detail), a.Cible); err != nil {
+		r, err := al.ExecContext(ctx, a.ID, a.T, a.Fin, a.Scenario, a.Message, a.Machine, a.Portee, a.Valeur, a.Pays, a.Reseau, a.N, a.Simulee, a.Bannie, detailTexte(a.Detail), a.Cible)
+		if err != nil {
 			return err
+		}
+		if n, err := r.RowsAffected(); err == nil && n > 0 && s.ApresAlertes != nil {
+			neuves = append(neuves, a)
 		}
 		if a.Simulee { // rien n'est banni
 			continue
@@ -273,8 +278,23 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 			}
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if len(neuves) > 0 {
+		s.ApresAlertes(neuves)
+	}
+	return nil
 }
+
+// DuPareFeu : scénario qui lit les refus d'un pare-feu (balayage de ports).
+// L'adresse a donc été arrêtée, au contraire des autres scénarios.
+func DuPareFeu(scenario string) bool {
+	return strings.Contains(scenario, "scan-multi_ports") || strings.Contains(scenario, "iptables")
+}
+
+// ALaMain : bannissement décidé par quelqu'un, pas une attaque vue.
+func ALaMain(scenario string) bool { return strings.HasPrefix(scenario, "manual '") }
 
 // leverAbsentes : bannissements que CrowdSec n'a plus. sauf : alertes dont
 // toutes les décisions n'ont pas été gardées.

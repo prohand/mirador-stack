@@ -14,11 +14,14 @@ import (
 	"time"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/changements"
+	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/logalertes"
 	"mirador-stack/internal/server/malveillants"
+	"mirador-stack/internal/server/messagerie"
 )
 
 // Du signalement d'un agent aux séries des règles (SPEC § 352 à 358).
@@ -76,5 +79,23 @@ func TestSuiteCyber(t *testing.T) {
 	}
 	if m = lire(); m[cyber.MetriqueSuite] != "" {
 		t.Errorf("suite d'une adresse connue : %q", m[cyber.MetriqueSuite])
+	}
+}
+
+// Ce qui arrive au grand écran (SPEC § 510) : les essais reçus par un service,
+// pas les balayages arrêtés par le pare-feu, ni ce qu'on a fait à la main.
+func TestAttaquesDirectSources(t *testing.T) {
+	t0 := time.Now()
+	s := &Serveur{evenements: &cyber.Evenements{}, attaques: attaques.Nouveau(nil)}
+	s.apresAttaquesWeb("web", []protocole.AttaqueWeb{{Genre: "sql", Site: "x.example", Chemin: "/", Code: 403, Client: "198.51.100.9", N: 80}, {Genre: "sql", Client: "192.168.1.4", N: 3}}, t0)
+	s.apresRefusMail(messagerie.MotRefuse{Serveur: "Mailcow", IP: "198.51.100.10", Service: "smtp", Le: t0})
+	alerte := func(id int64, scenario string, simulee bool) crowdsec.Alerte {
+		return crowdsec.Alerte{ID: id, T: t0.Unix(), Fin: t0.Unix(), Scenario: scenario, Machine: "vps", Valeur: "198.51.100.11", Simulee: simulee, Bannie: true}
+	}
+	s.apresAlertesCrowdsec([]crowdsec.Alerte{alerte(1, "crowdsecurity/ssh-bf", false), alerte(2, "crowdsecurity/ssh-bf", true),
+		alerte(3, "crowdsecurity/iptables-scan-multi_ports", false), alerte(4, "manual 'ban' from 'admin'", false), alerte(1, "crowdsecurity/ssh-bf", false)})
+	l, _ := s.attaques.Depuis(0, 10)
+	if len(l) != 3 || l[0].Genre != attaques.Web || l[0].N != 80 || l[1].Genre != attaques.Messagerie || l[2].Genre != attaques.CrowdSec || !l[2].Banni {
+		t.Errorf("%+v", l)
 	}
 }
