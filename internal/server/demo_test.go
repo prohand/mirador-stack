@@ -1613,4 +1613,5 @@ func demoBilan(ajout func(machine, nom string, v float64, etq ...string)) {
 	ajout("vm-docker", "mirador_programme_suspect", 2, "motif", "efface", "chemin", "/usr/bin/containerd-shim-runc-v2", "conteneur", "", "compte", "root")
 	ajout("vps-web", "mirador_dossier_suivi", 34, "genre", "choisi", "dossier", "/etc/nginx")
 	ajout("vps-web", "mirador_dossier_ecarte", 1, "dossier", "/var/www", "raison", "trop")
+	ajout("vps-web", "mirador_suid_ecarte", 1, "dossier", "/home", "raison", "trop")
 }

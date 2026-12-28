@@ -24,6 +24,10 @@ func mesuresPassees(tb *testing.T, b *banc, jours int, machines []string, valeur
 		tb.Fatal(err)
 	}
 	tb.Cleanup(func() { _ = db.Close() })
+	// Sept jours écrits d'un coup dans une base vide : le rangement lancé en
+	// même temps par Prometheus peut le faire planter (course connue dans
+	// ChunkDiskMapper.Truncate, seulement avant le tout premier fichier).
+	db.DisableCompactions()
 	fin := b.h.maintenant()
 	for m, nom := range machines {
 		app := db.Appender(tb.Context())
