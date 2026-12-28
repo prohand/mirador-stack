@@ -175,7 +175,7 @@ func (b *bilan) comptes() {
 // trop ; root : doit appartenir à root.
 func (b *bilan) droits(chemins []string, interdits os.FileMode, root bool) (vus int, soucis []string) {
 	for _, c := range chemins {
-		i, err := os.Stat(b.racine + c)
+		i, err := os.Stat(b.racine + c) // #nosec G703 -- droits seulement, rien n'est lu ; chemins fixes, ou dossiers personnels écrits par root dans /etc/passwd
 		if err != nil {
 			continue
 		}
