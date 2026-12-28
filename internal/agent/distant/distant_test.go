@@ -80,7 +80,7 @@ func TestAppliquerSurveillance(t *testing.T) {
 func TestAppliquerElements(t *testing.T) {
 	d, err := Decoder(strings.NewReader(`{"ignorer_disques":["sdb"],"ignorer_interfaces":["ens19"],
 		"ignorer_montages":["/mnt/sauvegarde"],"certificats_ajout":["/etc/nginx/ssl/*.crt"],
-		"certificats_ignorer":["/etc/ssl/local/vieux.pem"]}`))
+		"certificats_ignorer":["/etc/ssl/local/vieux.pem"],"fichiers_surveilles":["/etc/nginx","/opt/a/b.yml"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestAppliquerElements(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(a.IgnorerDisques) != 1 || len(a.IgnorerInterfaces) != 1 || len(a.IgnorerMontages) != 1 ||
-		len(a.CertificatsAjout) != 1 || len(a.CertificatsIgnorer) != 1 {
+		len(a.CertificatsAjout) != 1 || len(a.CertificatsIgnorer) != 1 || len(a.FichiersSurveilles) != 2 {
 		t.Errorf("valeurs non appliquées : %+v", a)
 	}
 	for _, doc := range []string{
@@ -101,6 +101,11 @@ func TestAppliquerElements(t *testing.T) {
 		`{"certificats_ajout":["/etc/ssl/private/*key*.pem"]}`,
 		`{"certificats_ajout":["/etc/../root/x.pem"]}`,
 		`{"certificats_ignorer":["/etc/a\u0001b.pem"]}`,
+		`{"fichiers_surveilles":["/root/.ssh"]}`,
+		`{"fichiers_surveilles":["/home/alice"]}`,
+		`{"fichiers_surveilles":["/etc/../root"]}`,
+		`{"fichiers_surveilles":["/etc/*"]}`,
+		`{"fichiers_surveilles":["/proc/1"]}`,
 	} {
 		d, err := Decoder(strings.NewReader(doc))
 		if err != nil {

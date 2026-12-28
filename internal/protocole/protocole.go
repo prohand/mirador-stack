@@ -171,6 +171,11 @@ const CapaciteProxy = "proxy"
 // Nom court : l'en-tête des capacités reste sous 100 caractères.
 const CapaciteTraficWeb = "web"
 
+// CapaciteFichiers : l'agent connaît le réglage « fichiers_surveilles » (SPEC
+// § 511). Une seule lettre : l'en-tête arrive ainsi juste à 100 caractères,
+// la limite des serveurs d'avant la 0.7.2.
+const CapaciteFichiers = "f"
+
 // CapaciteSauvegardes : l'agent Windows connaît le réglage
 // « sans_sauvegardes » (SPEC § 236.9) : ne pas lire les journaux de Windows
 // Server Backup et de Veeam (module Sauvegardes décoché).
@@ -179,7 +184,7 @@ const CapaciteSauvegardes = "sauvegardes"
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
 // Rester sous 100 caractères : un serveur d'avant la 0.7.2 ignore un en-tête
 // plus long (il le croirait d'un très ancien agent).
-const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp + "," + CapaciteProxy + "," + CapaciteTraficWeb
+const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp + "," + CapaciteProxy + "," + CapaciteTraficWeb + "," + CapaciteFichiers
 
 // CapacitesWindows : celles de l'agent Windows (SPEC § 168). Ni Proxmox,
 // ni IPAM, ni relevé en direct, ni retrait d'éléments, ni réessai de mise

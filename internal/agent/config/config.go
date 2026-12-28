@@ -21,6 +21,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -204,6 +205,13 @@ type Agent struct {
 	//   - CertificatsIgnorer : certificats trouvés mais pas envoyés.
 	CertificatsAjout   []string `json:"certificats_ajout"`
 	CertificatsIgnorer []string `json:"certificats_ignorer"`
+	// Fichiers et dossiers à surveiller en plus (SPEC § 511) :
+	// FichiersSurveilles, choisis dans l'interface ou dans le fichier local ;
+	// FichiersAjout, ceux de l'interface relus par l'assistant root ;
+	// FichiersDistants, réglage LOCAL : non = l'assistant ignore l'interface.
+	FichiersSurveilles []string `json:"fichiers_surveilles"`
+	FichiersAjout      []string `json:"-"`
+	FichiersDistants   bool     `json:"-"`
 	// CertificatsDistants : réglage LOCAL seulement (le serveur ne peut pas
 	// le changer). Non = l'assistant root ignore les chemins venus du serveur.
 	CertificatsDistants bool `json:"-"`
@@ -307,6 +315,7 @@ func Defaut() Agent {
 		EnvoyerCertificats:    true,
 		Certificats:           certificatsDefaut(),
 		CertificatsDistants:   true,
+		FichiersDistants:      true,
 		FichierRoot:           filepath.Join(DossierExecution, "root.json"),
 		Metriques:             true,
 		Journal:               true,
@@ -508,6 +517,14 @@ func (a *Agent) Valider() error {
 	}
 	for _, e := range validerTraficWeb(a.TraficWebFormats, a.TraficWebRepli) {
 		ajoute("%s", e)
+	}
+	if len(a.FichiersSurveilles) > MaxCheminsSurveilles {
+		ajoute("fichiers_surveilles : %d chemins au plus", MaxCheminsSurveilles)
+	}
+	for _, c := range a.FichiersSurveilles {
+		if err := ValiderCheminSurveille(c); err != nil {
+			ajoute("fichiers_surveilles : %v", err)
+		}
 	}
 	if len(a.CertificatsAjout) > MaxMotifsDistants {
 		ajoute("certificats_ajout : %d chemins au plus", MaxMotifsDistants)
@@ -725,6 +742,34 @@ func ValiderMotifDistant(m string) error {
 		return fmt.Errorf("motif %q : 3 jokers au plus", m)
 	}
 	return nil
+}
+
+// MaxCheminsSurveilles : chemins à surveiller par machine.
+const MaxCheminsSurveilles = 20
+
+// Dossiers où l'assistant root accepte de surveiller un chemin demandé par le
+// serveur (SPEC § 511). Pas /home ni /root : le nom des fichiers d'une
+// personne ne regarde pas le serveur.
+var prefixesSurveilles = []string{"/etc/", "/opt/", "/srv/", "/usr/local/", "/var/lib/", "/var/www/"}
+
+// ValiderCheminSurveille : un fichier ou un dossier précis, sans joker.
+// Vérifié par l'interface, par l'agent et par l'assistant root.
+func ValiderCheminSurveille(c string) error {
+	if err := validerChemin(c); err != nil {
+		return err
+	}
+	if len(c) > 200 || strings.ContainsAny(c, "*?[]|\"'\\,") {
+		return fmt.Errorf("chemin %q : 200 caractères au plus, sans joker, guillemet, virgule ni « | »", c)
+	}
+	if path.Clean(c) != c {
+		return fmt.Errorf("chemin %q : chemin non normalisé (pas de « / » à la fin)", c)
+	}
+	for _, p := range prefixesSurveilles { // le dossier lui-même (« /var/www ») aussi
+		if strings.HasPrefix(c+"/", p) {
+			return nil
+		}
+	}
+	return fmt.Errorf("chemin %q : dossier non autorisé (%s)", c, strings.Join(prefixesSurveilles, ", "))
 }
 
 // DossierDistantAutorise : le fichier réel (liens suivis) est-il dans un
@@ -965,6 +1010,10 @@ func (a *Agent) affecter(cle, valeur string) error {
 		a.Certificats = liste(valeur)
 	case "MIRADOR_CERTIFICATS_DISTANTS":
 		a.CertificatsDistants, err = ouiNon(valeur)
+	case "MIRADOR_FICHIERS_SURVEILLES":
+		a.FichiersSurveilles = liste(valeur)
+	case "MIRADOR_FICHIERS_DISTANTS":
+		a.FichiersDistants, err = ouiNon(valeur)
 	case "MIRADOR_IGNORER_DISQUES":
 		a.IgnorerDisques = liste(valeur)
 	case "MIRADOR_IGNORER_INTERFACES":
