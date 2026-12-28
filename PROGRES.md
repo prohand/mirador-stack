@@ -274,7 +274,7 @@
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.46.0 (28/12), validée par l'utilisateur. Le détail des versions est dans les Releases GitHub.
+- **Publiée** : 0.47.0 (28/12), § 491 à 503 dedans, à valider. La 0.46.0 est validée. Le détail des versions est dans les Releases GitHub.
 - **À valider** : SPEC § 491 à 503.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
