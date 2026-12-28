@@ -68,7 +68,7 @@ func cleDeSuivi(l ligneCyber) (machine, cle string) {
 			reste, _, _ = strings.Cut(reste, "|")
 		}
 		return m, coupeCle(genre + "|" + reste)
-	case genre == "mail" || genre == "mail!" || genre == "listee":
+	case genre == "mail" || genre == "mail!" || genre == "listee" || genre == "mail-version":
 		objet, _, _ := strings.Cut(reste, "|")
 		return "", coupeCle(strings.TrimSuffix(genre, "!") + "|" + objet)
 	}

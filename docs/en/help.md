@@ -331,9 +331,15 @@ this page.
   in (mailcow) or deleted.
 - **Planned departure**: enter the last day next to "Record their departure". An item and a message seven days before, then
   a message the day after with what is still open. Nothing is reported as to be closed before.
+- **Their mail** (on the person's page): copies sent outside by a filter rule (mailcow), and the other addresses delivered to
+  their mailbox, to give to someone else.
+- **Mail forwards** (mailcow): one item per mailbox that sends copies outside, until "This is intended", or 30 days after the
+  last copy.
+- **mirador account without 2FA**: reported after a week. Whoever has the password first creates it instead of the person.
+- **mailcow not up to date**: for information, to handle from two months behind. Stalwart does not give its version.
 - **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A
   finished month no longer changes; kept two years. In small: the month before (current month: the same days).
-  A message is sent on the 1st, with the figures and the link: Settings › Notifications, under "Weekly summary" (on).
+  A message is sent on the 1st, with the figures and the link: Settings › Notifications, under "Weekly summary" (on). "Send now" to see it straight away.
 - **Passwords in the logs**: which program writes them, and of what kind. mirador never knows the secret: the agent masks
   it and counts. The item goes away two days after the last line.
 - **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.

@@ -83,7 +83,7 @@ func (c *Console) miradorOubliesCyber(ctx context.Context, t time.Time) groupeCy
 			coalesce((SELECT max(vu_le) FROM appareils_confiance WHERE utilisateur_id = u.id), 0),
 			coalesce((SELECT max(utilise_le) FROM passkeys WHERE utilisateur_id = u.id), 0),
 			coalesce((SELECT max(vue_le) FROM adresses_connues WHERE utilisateur_id = u.id), 0)) AS vu
-		FROM utilisateurs u WHERE desactive = 0 AND cree_le < ?1 AND vu < ?1 ORDER BY nom`, []any{avant}, func(lire func(...any) error) error {
+		FROM utilisateurs u WHERE desactive = 0 AND (totp != '' OR oidc_sujet != '') AND cree_le < ?1 AND vu < ?1 ORDER BY nom`, []any{avant}, func(lire func(...any) error) error {
 		var nom, role string
 		var vu int64
 		if err := lire(&nom, &role, &vu); err != nil || ouvertes[nom] {
@@ -100,6 +100,85 @@ func (c *Console) miradorOubliesCyber(ctx context.Context, t time.Time) groupeCy
 		return nil
 	})
 	c.lectureRatee(ctx, "cybersécurité : comptes de mirador", err)
+	return g
+}
+
+const attente2FA = 7 * 24 * time.Hour
+
+// miradorSans2FACyber : comptes de l'interface dont la 2FA n'a pas été créée
+// (SPEC § 489). Le premier qui a le mot de passe la crée à sa place. La
+// semaine repart quand un administrateur efface la 2FA, change le mot de
+// passe ou réactive le compte.
+func (c *Console) miradorSans2FACyber(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "attention", Titre: "Comptes de mirador sans 2FA depuis une semaine",
+		Aide: "Le premier qui a son mot de passe crée la 2FA à sa place et entre. Demander à la personne de se connecter une fois ; sinon désactiver ou supprimer le compte."}
+	err := c.parcourirLignes(ctx, `SELECT nom, role, cree_le FROM utilisateurs u WHERE desactive = 0 AND totp = '' AND oidc_sujet = '' AND cree_le < ?1
+		AND NOT EXISTS (SELECT 1 FROM audit WHERE le >= ?1 AND objet = u.nom AND action IN ('utilisateur_2fa_reinitialiser', 'utilisateur_mot_de_passe', 'utilisateur_activer'))
+		ORDER BY nom`, []any{t.Add(-attente2FA).Unix()}, func(lire func(...any) error) error {
+		var nom, role string
+		var cree int64
+		if err := lire(&nom, &role, &cree); err != nil {
+			return err
+		}
+		r := []raisonCyber{{"compte créé le", time.Unix(cree, 0).In(fuseau.Load()).Format("02/01/2006")}}
+		if role == auth.RoleAdmin {
+			r = append(r, raisonCyber{Texte: "administrateur"})
+		}
+		g.Lignes = append(g.Lignes, ligneCyber{Objet: nom, Raisons: r, Cle: coupeCle("mirador-2fa|" + nom), Lien: "/users", Voir: "Page Utilisateurs"})
+		return nil
+	})
+	c.lectureRatee(ctx, "cybersécurité : comptes sans 2FA", err)
+	return g
+}
+
+const transfertFini = 30 // jours sans copie : la règle de tri est retirée, ou la boîte est vide
+
+// transfertsCyber : règles de tri qui envoient une copie dehors (mailcow). Le
+// point reste, alors que l'alerte part après un jour (SPEC § 489).
+func (c *Console) transfertsCyber(ctx context.Context, t time.Time) []groupeCyber {
+	nouveaux := groupeCyber{Gravite: "attention", Titre: "Nouveaux transferts de mails vers l'extérieur",
+		Aide: "Une règle de tri envoie une copie à une adresse jamais vue : c'est ce que fait un pirate après un vol de mot de passe. Demander à la personne ; sinon changer son mot de passe et retirer la règle. Normal : « C'est voulu ». Le point part 30 jours après la dernière copie."}
+	anciens := groupeCyber{Gravite: "info", Titre: "Transferts de mails vers l'extérieur",
+		Aide: "Ces copies partaient déjà quand mirador a commencé à regarder. À vérifier une fois avec la personne, puis « C'est voulu ». Le point part 30 jours après la dernière copie."}
+	if c.opt.Messagerie == nil {
+		return nil
+	}
+	for _, s := range c.opt.Messagerie.Liste() {
+		l, err := s.Transferts(ctx, t.AddDate(0, 0, -transfertFini), false)
+		c.lectureRatee(ctx, "cybersécurité : transferts de mails", err)
+		for _, x := range l {
+			p := ligneCyber{Objet: x.Compte, Texte: x.Vers, Cle: coupeCle("mail-transfert|" + x.Compte + "|" + x.Vers), Depuis: time.Unix(x.Premier, 0),
+				Lien: cheminMail + "?" + url.Values{"serveur": {s.ID}, "vue": {"protection"}}.Encode() + "#transferts", Voir: "Voir les transferts"}
+			if x.Nouveau {
+				nouveaux.Lignes = append(nouveaux.Lignes, p)
+			} else {
+				anciens.Lignes = append(anciens.Lignes, p)
+			}
+		}
+	}
+	return []groupeCyber{nouveaux, anciens}
+}
+
+// versionMailCyber : mailcow en retard (Stalwart ne dit pas sa version). Une
+// version sort presque chaque mois : à faire dès deux mois de retard.
+func (c *Console) versionMailCyber() groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Serveur de messagerie pas à jour",
+		Aide: "Les versions de mailcow corrigent souvent des failles. Lire les notes de version, faire une sauvegarde, puis dans le dossier de mailcow : « ./update.sh »."}
+	if c.opt.Messagerie == nil {
+		return g
+	}
+	for _, s := range c.opt.Messagerie.Liste() {
+		e := s.Etat()
+		if !e.Retard() {
+			continue
+		}
+		if e.MoisRetard() >= 2 {
+			g.Gravite = "attention"
+		}
+		// « C'est voulu » vaut pour cette version, pas pour la suivante.
+		g.Lignes = append(g.Lignes, ligneCyber{Objet: e.Nom, Texte: e.Version + " → " + e.Derniere, Cle: coupeCle("mail-version|" + s.ID + "|" + e.Derniere),
+			Lien: cheminMail + "?" + url.Values{"serveur": {s.ID}}.Encode(), Voir: "Voir le serveur"})
+	}
 	return g
 }
 

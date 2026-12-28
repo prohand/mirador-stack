@@ -110,6 +110,21 @@ func (c *Console) direDeparts(ctx context.Context, t time.Time) {
 	}
 }
 
+// essaiRapport : « Envoyer maintenant ». Le dernier mois fini ; s'il n'a pas de
+// rapport, le mois en cours. L'envoi du 1er partira quand même.
+func (c *Console) essaiRapport(ctx context.Context, t time.Time) (string, error) {
+	r, err := notif.LireReglages(ctx, c.db)
+	if err != nil {
+		return "", err
+	}
+	l, x := i18n.Lire(r.Langue), t.In(fuseau.Load())
+	v := c.vueRapport(ctx, l, time.Date(x.Year(), x.Month(), 0, 0, 0, 0, 0, fuseau.Load()).Format("2006-01"), t)
+	if v.Rien || !v.Fini {
+		v = c.vueRapport(ctx, l, "", t)
+	}
+	return texteRapportMois(l, v, strings.TrimRight(r.Lien, "/")), nil
+}
+
 // direRapport : le rapport du mois qui vient de finir, une fois figé.
 func (c *Console) direRapport(ctx context.Context, t time.Time) {
 	x := t.In(fuseau.Load())
@@ -146,7 +161,11 @@ func texteRapportMois(l i18n.Langue, v vueRapport, base string) string {
 		b = append(b, s)
 	}
 	ligne("Points réglés", v.NbRegles, v.Avant.Regles, true)
-	ligne("Points ouverts à la fin du mois", v.Ouverts, v.Avant.Ouverts, true)
+	ouverts := "Points ouverts à la fin du mois"
+	if v.EnCours {
+		ouverts = "Points ouverts"
+	}
+	ligne(ouverts, v.Ouverts, v.Avant.Ouverts, true)
 	ligne("Points graves", v.Graves, 0, false)
 	ligne("Alertes de sécurité", v.Alertes, v.Avant.Alertes, false)
 	ligne("Connexions SSH ratées", v.SSH, v.Avant.SSH, false)

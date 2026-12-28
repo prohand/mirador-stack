@@ -2023,3 +2023,24 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
   (avant : 4,5), Personnes 1,2, page d'une adresse 5,7 (avant : 6,1). RAM : rien de gardé. Disque : une date par personne. Agents : rien ne change.
 - **Tests** : `TestAdresseAttaquesWeb`, `TestBoitesOubliees`, `TestMiradorOublies`, `TestDepartPrevu`, `TestMessageRapport`.
   **Pas essayé** : un vrai mailcow, un vrai envoi de message, un vrai changement de mois.
+
+## 489. Cybersécurité : comptes sans 2FA, transferts de mails, mailcow pas à jour, essai du rapport (accord du 28/12) **[À valider]**
+
+- **Compte de mirador sans 2FA depuis une semaine** (attention) : le premier qui a le mot de passe crée la 2FA à sa place. La semaine
+  repart quand un administrateur efface la 2FA, change le mot de passe ou réactive le compte. Pas dit pour un compte lié à la
+  connexion unique, ni une deuxième fois dans « pas utilisés depuis trois mois ». mirador ne ferme pas le compte lui-même.
+- **Transferts de mails vers l'extérieur** (mailcow) : un point par boîte et par adresse, jusqu'à « C'est voulu ». Adresse jamais vue :
+  attention. Déjà là quand mirador a commencé à regarder : information. Avant, l'alerte partait après 24 h sans rien laisser ; elle
+  part toujours, mais n'est plus répétée dans Cybersécurité. Le point part 30 jours après la dernière copie.
+- **Fiche d'une personne** : copies envoyées dehors sur 90 jours, et autres adresses livrées dans sa boîte (alias), à donner à quelqu'un
+  d'autre. « Encore depuis son départ » : « connexion interdite » n'arrête pas une règle de tri. « Ce que mirador ne voit pas » ne
+  parle plus des transferts quand toutes ses boîtes sont sur mailcow. Alias d'un domaine entier : pas montré.
+- **mailcow pas à jour** : information, attention dès deux mois de retard. « C'est voulu » vaut pour une version, pas la suivante.
+  Stalwart ne dit pas sa version.
+- **« Envoyer maintenant »** pour le rapport du mois : le dernier mois fini, sinon le mois en cours. L'envoi du 1er part quand même.
+- **Menaces** : l'adresse d'un transfert est choisie par le propriétaire de la boîte (ou un pirate) : échappée, coupée, jamais dans un
+  lien. Fiche et points : administrateurs seulement.
+- **Coût** : deux lectures de plus au calcul de la liste. Démonstration : À traiter 4,6 → 5,7 ms, fiche d'une personne 1,7. RAM et disque : rien
+  de gardé. Agents : rien ne change.
+- **Tests** : `TestMiradorSans2FA`, `TestTransfertsPersonne`, `TestVersionMail`, `TestEssaiRapport`. **Pas essayé** : un vrai mailcow, un
+  vrai envoi de message.

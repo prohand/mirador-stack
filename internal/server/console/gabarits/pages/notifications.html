@@ -126,6 +126,7 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 {{if .Admin}}<button class="secondaire petit" name="action" value="resume-essai" formnovalidate>{{t "Envoyer maintenant"}}</button>{{end}}
 <small class="aide">{{t "Un message sur les 7 derniers jours : alertes, disponibilité, disques bientôt pleins, tâches en échec, mises à jour de sécurité, flux bloqués. Une ligne n'apparaît que s'il y a quelque chose à dire. Envoyé sur les canaux de l'info, sans son."}}</small>
 <label class="case"><input type="checkbox" name="resume_mois" value="1"{{if not .D.Resume.SansMois}} checked{{end}}> {{t "Rapport de sécurité du mois, le 1er"}}</label>
+{{if .Admin}}<button class="secondaire petit" name="action" value="mois-essai" formnovalidate>{{t "Envoyer maintenant"}}</button>{{end}}
 <small class="aide">{{t "Les chiffres du mois fini et le lien vers le rapport (Cybersécurité), à la même heure que le résumé."}}</small></div>
 </details>
 

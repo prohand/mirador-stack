@@ -336,10 +336,16 @@ section de cette page.
   si elle est désactivée, sans connexion permise (mailcow) ou supprimée.
 - **Départ prévu** : mettre son dernier jour à côté de « Noter son départ ». Un point et un message sept jours avant, puis un
   message le lendemain avec ce qui reste ouvert. Rien n'est signalé à fermer avant.
+- **Ses mails** (sur sa fiche) : les copies envoyées dehors par une règle de tri (mailcow), et les autres adresses livrées dans
+  sa boîte, à donner à quelqu'un d'autre.
+- **Transferts de mails** (mailcow) : un point par boîte qui envoie des copies dehors, jusqu'à « C'est voulu », ou 30 jours après la
+  dernière copie.
+- **Compte de mirador sans 2FA** : signalé après une semaine. Le premier qui a le mot de passe la crée à sa place.
+- **mailcow pas à jour** : pour information, à traiter dès deux mois de retard. Stalwart ne dit pas sa version.
 - **Rapport du mois** : points réglés, apparus, ouverts depuis plus de 30 jours, chiffres du mois. Bouton « Imprimer »
   (ou PDF). Un mois fini ne change plus ; gardé deux ans. En petit : le mois
   d'avant (mois en cours : les mêmes jours). Un message part le 1er, avec les chiffres et le lien : Réglages ›
-  Notifications, sous « Résumé de la semaine » (coché).
+  Notifications, sous « Résumé de la semaine » (coché). « Envoyer maintenant » pour le voir tout de suite.
 - **Mots de passe dans les logs** : quel programme en écrit, et de quel genre. mirador ne connaît jamais le secret :
   l'agent le masque et compte. Le point part deux jours après la dernière ligne.
 - **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.

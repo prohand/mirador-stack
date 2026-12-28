@@ -52,7 +52,16 @@ type Transfert struct {
 
 // Transferts vus depuis debut, les plus récemment apparus d'abord. nouveaux :
 // seulement ceux apparus depuis debut, après l'apprentissage.
-func (s *Suivi) Transferts(ctx context.Context, debut time.Time, nouveaux bool) (l []Transfert, err error) {
+func (s *Suivi) Transferts(ctx context.Context, debut time.Time, nouveaux bool) ([]Transfert, error) {
+	return s.lireTransferts(ctx, `CASE WHEN ? THEN nouveau AND premier >= ? ELSE dernier >= ? END`, nouveaux, debut.Unix(), debut.Unix())
+}
+
+// TransfertsDe : ceux d'une boîte, en minuscules.
+func (s *Suivi) TransfertsDe(ctx context.Context, compte string, debut time.Time) ([]Transfert, error) {
+	return s.lireTransferts(ctx, `compte = ? AND dernier >= ?`, compte, debut.Unix())
+}
+
+func (s *Suivi) lireTransferts(ctx context.Context, ou string, args ...any) (l []Transfert, err error) {
 	err = s.lignes(ctx, func(scan func(...any) error) error {
 		var x Transfert
 		if err := scan(&x.Compte, &x.Vers, &x.Premier, &x.Dernier, &x.N, &x.Nouveau); err != nil {
@@ -61,6 +70,6 @@ func (s *Suivi) Transferts(ctx context.Context, debut time.Time, nouveaux bool) 
 		l = append(l, x)
 		return nil
 	}, `SELECT compte, vers, premier, dernier, n, nouveau FROM transferts
-		WHERE CASE WHEN ? THEN nouveau AND premier >= ? ELSE dernier >= ? END ORDER BY premier DESC, compte LIMIT 100`, nouveaux, debut.Unix(), debut.Unix())
+		WHERE `+ou+` ORDER BY premier DESC, compte LIMIT 100`, args...)
 	return l, err
 }

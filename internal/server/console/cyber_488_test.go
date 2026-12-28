@@ -78,6 +78,7 @@ func TestMiradorOublies(t *testing.T) {
 	b.executer(t, `UPDATE utilisateurs SET cree_le = ? WHERE nom != 'neuf'`, vieux)
 	b.executer(t, `UPDATE utilisateurs SET connecte_le = ? WHERE nom NOT IN ('jamais', 'neuf')`, vieux) // admin : session ouverte
 	b.executer(t, `UPDATE utilisateurs SET desactive = 1 WHERE nom = 'ferme'`)
+	b.executer(t, `UPDATE utilisateurs SET totp = 'x' WHERE totp = ''`) // sans 2FA : un autre point (SPEC § 489)
 	b.executer(t, `INSERT INTO passkeys(utilisateur_id, identifiant, cle_publique, algorithme, domaine, nom, cree_le, utilise_le) VALUES (`+id("cle")+`, x'01', x'01', -7, 'x', 'x', 1, ?)`, frais)
 	b.executer(t, `INSERT INTO appareils_confiance(empreinte, utilisateur_id, generation, cree_le, vu_le, adresse, appareil) VALUES ('e', `+id("appareil")+`, 1, 1, ?, '', '')`, frais)
 	b.executer(t, `INSERT INTO adresses_connues(utilisateur_id, adresse, vue_le) VALUES (`+id("adresse")+`, 'x', ?)`, frais)

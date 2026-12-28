@@ -106,6 +106,67 @@ type lignePersonne struct {
 	Mirador1  *compteMirador
 	NomsCles  []string
 	Partagees int // comptes partagés ouverts par ses clés
+	// Seulement sur sa page (SPEC § 489).
+	Copies        []copieMail
+	Alias         []aliasPersonne
+	TransfertsLus bool // toutes ses boîtes sont sur un mailcow
+}
+
+// copieMail : une règle de tri d'une de ses boîtes envoie dehors.
+type copieMail struct {
+	messagerie.Transfert
+	Lien   string
+	Encore bool // une copie est partie après son départ
+}
+
+// aliasPersonne : une autre adresse livrée dans une de ses boîtes.
+type aliasPersonne struct {
+	Adresse, Lien string
+	Seule         bool // personne d'autre ne la reçoit
+}
+
+// lireCourrier : ce qui sort de ses boîtes, et ce qui y arrive sous un autre
+// nom.
+func (c *Console) lireCourrier(ctx context.Context, l *lignePersonne, t time.Time) {
+	if c.opt.Messagerie == nil || len(l.Boites) == 0 {
+		return
+	}
+	reglages, err := messagerie.LireReglages(ctx, c.db)
+	c.lectureRatee(ctx, "cybersécurité : serveurs de messagerie", err)
+	mailcow := map[string]bool{}
+	for _, r := range reglages {
+		mailcow[r.ID] = r.Genre != messagerie.Stalwart
+	}
+	siennes, lues := map[string]bool{}, 0
+	for _, a := range l.Boites {
+		siennes[strings.ToLower(a)] = true
+	}
+	for _, s := range c.opt.Messagerie.Liste() {
+		e := s.Etat()
+		lien := func(vue, ancre string) string {
+			return cheminMail + "?" + url.Values{"serveur": {s.ID}, "vue": {vue}}.Encode() + ancre
+		}
+		for _, b := range e.Boites {
+			if mailcow[s.ID] && siennes[strings.ToLower(b.Adresse)] {
+				lues++
+			}
+		}
+		for a := range siennes {
+			x, err := s.TransfertsDe(ctx, a, t.AddDate(0, 0, -90))
+			c.lectureRatee(ctx, "cybersécurité : transferts de mails", err)
+			for _, y := range x {
+				l.Copies = append(l.Copies, copieMail{y, lien("protection", "#transferts"), l.Depart > 0 && y.Dernier > l.Depart})
+			}
+		}
+		for _, a := range e.Alias {
+			if a.Actif && !siennes[a.Adresse] && slices.ContainsFunc(a.Vers, func(v string) bool { return siennes[strings.ToLower(v)] }) {
+				l.Alias = append(l.Alias, aliasPersonne{a.Adresse, lien("boites", "#alias"), !slices.ContainsFunc(a.Vers, func(v string) bool { return !siennes[strings.ToLower(v)] })})
+			}
+		}
+	}
+	l.TransfertsLus = lues >= len(siennes)
+	slices.SortFunc(l.Copies, func(a, b copieMail) int { return cmp.Or(cmp.Compare(a.Compte, b.Compte), cmp.Compare(a.Vers, b.Vers)) })
+	slices.SortFunc(l.Alias, func(a, b aliasPersonne) int { return cmp.Compare(a.Adresse, b.Adresse) })
 }
 
 type choixPersonne struct {
@@ -390,6 +451,7 @@ func (c *Console) vuePersonnes(ctx context.Context, id string, t time.Time) (v v
 	if v.Une != nil {
 		une = v.Une.Personne
 		c.dernieresSSH(ctx, v.Une.Acces)
+		c.lireCourrier(ctx, v.Une, t)
 		for i, a := range v.Une.Acces {
 			for _, x := range liste {
 				if !a.Compte1 && slices.Contains(x.Comptes, a.Compte) {

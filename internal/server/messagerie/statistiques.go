@@ -159,3 +159,16 @@ var reVersion = regexp.MustCompile(`^2[0-9]{3}-[0-9]{2}[a-z]?$`)
 func (e Etat) Retard() bool {
 	return reVersion.MatchString(e.Version) && reVersion.MatchString(e.Derniere) && e.Version < e.Derniere
 }
+
+// MoisRetard : mois entre la version en place et la dernière publiée.
+func (e Etat) MoisRetard() int {
+	if !e.Retard() {
+		return 0
+	}
+	a, errA := time.Parse("2006-01", e.Version[:7])
+	b, errB := time.Parse("2006-01", e.Derniere[:7])
+	if errA != nil || errB != nil {
+		return 0
+	}
+	return (b.Year()-a.Year())*12 + int(b.Month()) - int(a.Month())
+}
