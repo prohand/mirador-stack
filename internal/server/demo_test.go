@@ -870,16 +870,20 @@ func TestDemoInterface(t *testing.T) {
 	ajout("vm-docker", "mirador_cles_ssh_ailleurs", "motif", "commande")
 	_, _ = s.db.Exec(`INSERT INTO ssh_habitudes(machine, compte, jour, heures) VALUES ('vps-web', 'lea', ?1, 1), ('pve1', 'root', ?1, 1)`, now.AddDate(0, 0, -3).Year()*10000+int(now.AddDate(0, 0, -3).Month())*100+now.AddDate(0, 0, -3).Day())
 	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.personnes', ?, ?, 'admin')`,
-		fmt.Sprintf(`[{"id":"0a1b2c3d4e5f","nom":"Léa Martin","comptes":["lea"],"cles":["%s"],"mirador":"lecteur","depart":%d},{"id":"1a1b2c3d4e5f","nom":"Bob Durand","comptes":["bob"]},{"id":"2a1b2c3d4e5f","nom":"Prestataire web","comptes":["prestataire"],"depart":%d}]`,
+		fmt.Sprintf(`[{"id":"0a1b2c3d4e5f","nom":"Léa Martin","comptes":["lea"],"cles":["%s"],"mirador":"lecteur","boites":["lea@example.org"],"depart":%d},{"id":"1a1b2c3d4e5f","nom":"Bob Durand","comptes":["bob"]},{"id":"2a1b2c3d4e5f","nom":"Prestataire web","comptes":["prestataire"],"depart":%d}]`,
 			emp("k3Jd"), now.AddDate(0, 0, -2).Unix(), now.AddDate(0, 0, -40).Unix()), now.Unix())
 	// Rapport du mois fini (SPEC § 405).
 	avant := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.points_depuis', ?, 0, 'mirador')`, now.AddDate(0, -3, 0).Unix())
 	_, _ = s.db.Exec(`INSERT INTO cyber_rapports(mois, ecrit_le, document) VALUES (?, ?, ?)`, avant.Format("2006-01"), now.Unix(),
-		fmt.Sprintf(`{"mois":%q,"fini":true,"jours":{"%s":{"ssh":18234,"flux":912345}},"nb_regles":2,"regles_graves":1,"delai":%d,"apparus":7,"ouverts":5,"graves":1,"nb_vieux":1,"alertes":12,"critiques":2,"changements":31,
+		fmt.Sprintf(`{"mois":%q,"fini":true,"jours":{"%s":{"ssh":18234,"flux":912345,"mail":1420}},"nb_regles":2,"regles_graves":1,"delai":%d,"apparus":7,"ouverts":5,"graves":1,"nb_vieux":1,"alertes":12,"critiques":2,"changements":31,
 		"regles":[{"machine":"vps-web","gravite":"erreur","titre":"Failles déjà exploitées, correction disponible","objet":"openssl","premiere":%[4]d,"regle_le":%[5]d},{"machine":"pve1","gravite":"attention","titre":"Machines à redémarrer","premiere":%[4]d,"regle_le":%[5]d}],
 		"vieux":[{"machine":"vps-web","gravite":"attention","titre":"sudo sans mot de passe","objet":"debian","premiere":%[6]d}],"departs":[{"nom":"Prestataire web","le":%[4]d,"reste":0}]}`,
 			avant.Format("2006-01"), avant.Format("2006-01-02"), int64(3*24*3600), avant.AddDate(0, 0, -12).Unix(), avant.AddDate(0, 0, -4).Unix(), avant.AddDate(0, 0, -50).Unix()))
+	avant2 := avant.AddDate(0, 0, -avant.Day()) // comparé (SPEC § 487)
+	_, _ = s.db.Exec(`INSERT INTO cyber_rapports(mois, ecrit_le, document) VALUES (?, ?, ?)`, avant2.Format("2006-01"), now.Unix(),
+		fmt.Sprintf(`{"mois":%q,"fini":true,"jours":{"%s":{"ssh":21040,"flux":804210,"mail":960}},"nb_regles":5,"delai":%d,"apparus":4,"ouverts":3,"alertes":9,"changements":18}`,
+			avant2.Format("2006-01"), avant2.Format("2006-01-02"), int64(5*24*3600)))
 	// Bases de données (SPEC § 406).
 	mesure := func(inst, job, nom string, v func(k int) float64, etq ...string) {
 		sr := stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "instance", Valeur: inst}, {Nom: "job", Valeur: job}}}

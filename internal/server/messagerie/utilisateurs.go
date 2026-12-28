@@ -74,3 +74,36 @@ func (s *Suivi) Visees(ctx context.Context, debut time.Time, limite int) (l []Vi
 	}, `SELECT compte, count(*), count(DISTINCT ip), max(t) FROM echecs WHERE t >= ? AND compte <> '' GROUP BY compte ORDER BY 2 DESC, 1 LIMIT ?`, debut.Unix(), limite)
 	return l, err
 }
+
+// EchecsParJour : mots de passe refusés par jour (AAAA-MM-JJ, UTC).
+func (s *Suivi) EchecsParJour(ctx context.Context, debut time.Time) (map[string]int64, error) {
+	out := map[string]int64{}
+	return out, s.lignes(ctx, func(scan func(...any) error) error {
+		var jour string
+		var n int64
+		err := scan(&jour, &n)
+		out[jour] = n
+		return err
+	}, `SELECT date(t, 'unixepoch'), count(*) FROM echecs WHERE t >= ? GROUP BY 1`, debut.Unix())
+}
+
+// EchecTranche : essais d'une adresse en dix minutes.
+type EchecTranche struct {
+	Premier, Dernier int64
+	N, Comptes       int
+	Compte           string // un des noms essayés, choisi par l'inconnu
+}
+
+// EchecsAdresse : pour la chronologie d'une adresse, les plus récents d'abord.
+func (s *Suivi) EchecsAdresse(ctx context.Context, ip string, debut, fin time.Time, limite int) (l []EchecTranche, err error) {
+	err = s.lignes(ctx, func(scan func(...any) error) error {
+		var x EchecTranche
+		if err := scan(&x.Premier, &x.Dernier, &x.N, &x.Comptes, &x.Compte); err != nil {
+			return err
+		}
+		l = append(l, x)
+		return nil
+	}, `SELECT min(t), max(t), count(*), count(DISTINCT nullif(compte, '')), max(compte) FROM echecs
+		WHERE ip = ? AND t >= ? AND t <= ? GROUP BY t / 600 ORDER BY 2 DESC LIMIT ?`, ip, debut.Unix(), fin.Unix(), limite)
+	return l, err
+}

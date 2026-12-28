@@ -165,7 +165,7 @@ func (s *Suivi) lireBoitesStalwart(ctx context.Context) error {
 			Nom     string `json:"name"`
 			Domaine string `json:"domainId"`
 		} `json:"aliases"`
-	}](ctx, s.jmap, "Account", []string{"emailAddress", "usedDiskQuota", "quotas", "aliases"}, maxBoites)
+	}](ctx, s.jmap, "Account", []string{"emailAddress", "usedDiskQuota", "quotas", "aliases"}, MaxBoites)
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/ipam"
@@ -169,7 +170,7 @@ func (a *ApercuMachine) lireReglages(ctx context.Context, db *sql.DB, nom string
 		lireReglageJSON(ctx, db, ipam.Cle, &voisins)); err != nil {
 		return err
 	}
-	a.Acceptes = compterAcceptes(string(acceptes), nom)
+	a.Acceptes = compterAcceptes(string(acceptes), nom, time.Now())
 	compter(pareFeu, nom, "")
 	if slices.Contains(voisins.Exclus, nom) {
 		a.Reglages++

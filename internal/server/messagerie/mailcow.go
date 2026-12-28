@@ -316,8 +316,8 @@ func (s *Suivi) lireBoites(ctx context.Context) error {
 		return err
 	}
 	var out []Boite
-	for _, x := range l[:min(len(l), maxBoites)] {
-		b := Boite{Adresse: nettoyer(x.Adresse, 254), Pourcent: -1, Octets: int64(x.Pris), Messages: int(x.Messages), Active: x.Active > 0,
+	for _, x := range l[:min(len(l), MaxBoites)] {
+		b := Boite{Adresse: nettoyer(x.Adresse, 254), Pourcent: -1, Octets: int64(x.Pris), Messages: int(x.Messages), Active: x.Active > 0, SansLogin: x.Active == 2,
 			DerniereCnx: int64(max(x.IMAP, x.SMTP, x.POP3, x.SSO, x.SOGo))}
 		b.lireAcces(x.Attributs)
 		if x.Quota > 0 {

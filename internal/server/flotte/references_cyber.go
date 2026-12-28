@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -34,6 +35,7 @@ type PointAccepte struct {
 	Texte string `json:"texte"` // en français
 	Par   string `json:"par"`
 	Le    int64  `json:"le"`
+	Jusqu int64  `json:"jusqu,omitempty"` // reporté jusque-là ; 0 : accepté pour toujours
 	// Machine, Avant : clé raccourcie (CouperCleCyber) d'une machine
 	// renommée. L'empreinte de la clé contient l'ancien nom et ne se recalcule
 	// pas : le point garde sa clé, et on note que la machine « Avant »
@@ -121,11 +123,11 @@ func suivreAcceptes(l *[]PointAccepte, ancien, nouveau string) bool {
 }
 
 // compterAcceptes : points acceptés de la machine (aperçu).
-func compterAcceptes(brut string, nom string) (n int) {
+func compterAcceptes(brut string, nom string, t time.Time) (n int) {
 	var l []PointAccepte
 	_ = json.Unmarshal([]byte(brut), &l) // abîmé : rien ne suivra non plus
 	for _, p := range l {
-		if pointDe(p, nom) {
+		if pointDe(p, nom) && (p.Jusqu == 0 || p.Jusqu > t.Unix()) {
 			n++
 		}
 	}

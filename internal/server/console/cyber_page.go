@@ -18,6 +18,7 @@ import (
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/cve"
+	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/portsinternet"
@@ -95,10 +96,13 @@ type adresseCyber struct {
 	IP, Pays string
 	Reseau   geoip.Reseau
 	N, SSH   int
-	Bloquee  bool
-	Blocable bool     // bouton « Bloquer »
-	Boite    string   // ouverte avec succès depuis ce réseau (SPEC § 485)
-	Listes   []string // listes publiques qui la connaissent (SPEC § 356)
+	// Mots de passe de messagerie refusés, connexions ratées à mirador,
+	// requêtes d'attaque sur un site (SPEC § 487).
+	Mail, Mirador, Web int
+	Bloquee            bool
+	Blocable           bool     // bouton « Bloquer »
+	Boite              string   // ouverte avec succès depuis ce réseau (SPEC § 485)
+	Listes             []string // listes publiques qui la connaissent (SPEC § 356)
 }
 
 // donneesCyber : seules les données de l'onglet ouvert sont calculées.
@@ -109,27 +113,29 @@ type donneesCyber struct {
 	// Pastille de « À traiter », visible dans tous les onglets.
 	NbOnglet, GravesOnglet int
 
-	Majs        int // mises à jour de sécurité en attente, toutes machines
-	Machines    []machineCyber
-	Reste       int // machines pas montrées
-	CourbeSSH   courbeCyber
-	CourbeFlux  courbeCyber
-	NbChange    int
-	Rangement   rangementCyber
-	Regles      []pointSuivi // réglés depuis 30 jours
-	NbRegles    int
-	Cles        vueCles
-	Adresses    []adresseCyber
-	Connexions  []connexionCyber
-	Refus       []compteLieu
-	NbRefus     int
-	ListeActive bool // liste de blocage activée
-	Chrono      donneesChrono
-	Internet    vueInternet
-	Mails       vueMails // listes noires du mail
-	Personnes   vuePersonnes
-	Rapport     vueRapport
-	Incomplet   bool // une lecture a échoué : la page le dit
+	Majs       int // mises à jour de sécurité en attente, toutes machines
+	Machines   []machineCyber
+	Reste      int // machines pas montrées
+	CourbeSSH  courbeCyber
+	CourbeFlux courbeCyber
+	NbChange   int
+	Rangement  rangementCyber
+	Regles     []pointSuivi // réglés depuis 30 jours
+	NbRegles   int
+	Cles       vueCles
+	Adresses   []adresseCyber
+	// Colonnes montrées seulement s'il y a quelque chose dedans.
+	ColMail, ColMirador, ColWeb bool
+	Connexions                  []connexionCyber
+	Refus                       []compteLieu
+	NbRefus                     int
+	ListeActive                 bool // liste de blocage activée
+	Chrono                      donneesChrono
+	Internet                    vueInternet
+	Mails                       vueMails // listes noires du mail
+	Personnes                   vuePersonnes
+	Rapport                     vueRapport
+	Incomplet                   bool // une lecture a échoué : la page le dit
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -167,8 +173,16 @@ func (c *Console) lireCyberAcceptes(ctx context.Context) []pointAccepte {
 	if _, err := lireJSONReglage(ctx, c.db, cleCyberAcceptes, &l); err != nil {
 		c.lectureRatee(ctx, "cybersécurité : points acceptés", err)
 	}
-	return l
+	return encoreAcceptes(l, c.maintenant())
 }
+
+// encoreAcceptes : sans les points reportés dont la date est passée (SPEC
+// § 487) ; ils reviennent dans « À traiter ».
+func encoreAcceptes(l []pointAccepte, t time.Time) []pointAccepte {
+	return slices.DeleteFunc(l, func(p pointAccepte) bool { return p.Jusqu > 0 && p.Jusqu <= t.Unix() })
+}
+
+const reportCyber = 30 * unJour // « Me le redire dans 30 jours »
 
 // couvert : point accepté, ou qui s'est amélioré depuis : « SPF, DMARC »
 // accepté, il ne reste que « DMARC » (relecture du 25/12).
@@ -489,14 +503,19 @@ func (c *Console) inactifsCyber(ctx context.Context) groupeCyber {
 	return g
 }
 
+// fautesFrappe : en dessous, quelqu'un s'est trompé de mot de passe.
+const fautesFrappe = 5
+
+func adresseLocale(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	return err != nil || flotte.AdresseLocale(a)
+}
+
 // adressesCyber : les adresses les plus insistantes depuis hier (jours
 // entiers, UTC : les connexions SSH ratées sont comptées par jour).
 func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	ctx, t := q.r.Context(), q.t
 	f := c.opt.Flux
-	if f == nil {
-		return
-	}
 	debut := time.Unix(debutJour(t.AddDate(0, 0, -1)), 0)
 	par := map[string]*adresseCyber{}
 	prendre := func(ip string) *adresseCyber {
@@ -506,7 +525,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 		return par[ip]
 	}
 	const lues = 500
-	if f.Entrants != nil {
+	if f != nil && f.Entrants != nil {
 		if l, err := f.Entrants.Insistantes(ctx, debut, t, 1, 1, lues); err != nil {
 			c.lectureRatee(ctx, "cybersécurité : flux bloqués", err)
 		} else {
@@ -515,7 +534,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 			}
 		}
 	}
-	if f.SSH != nil {
+	if f != nil && f.SSH != nil {
 		if l, err := f.SSH.Insistantes(ctx, debut, 1, lues, ""); err != nil {
 			c.lectureRatee(ctx, "cybersécurité : SSH", err)
 		} else {
@@ -524,10 +543,37 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 			}
 		}
 	}
-	// Une connexion SSH ratée pèse plus qu'un paquet bloqué : le pare-feu
-	// l'a laissée passer.
-	poids := func(a adresseCyber) int { return a.N + 20*a.SSH }
+	mails, err := c.insistantsMail(ctx, debut, 1)
+	c.lectureRatee(ctx, "cybersécurité : mots de passe de messagerie", err)
+	for ip, n := range mails {
+		prendre(ip).Mail = n
+	}
+	// Une adresse locale qui se trompe de mot de passe n'est pas une attaque.
+	compter := func(quoi, sql string, poser func(*adresseCyber, int)) {
+		c.lectureRatee(ctx, "cybersécurité : "+quoi, c.parcourirLignes(ctx, sql, []any{debut.Unix(), lues}, func(lire func(...any) error) error {
+			var ip string
+			var n int
+			if err := lire(&ip, &n); err != nil {
+				return err
+			}
+			if a, err := netip.ParseAddr(ip); err == nil && !flotte.AdresseLocale(a) {
+				poser(prendre(ip), n)
+			}
+			return nil
+		}))
+	}
+	c.ecrireEchecs(ctx, t)
+	compter("connexions ratées à mirador", `SELECT ip, sum(n) FROM console_echecs WHERE jour >= ? GROUP BY ip ORDER BY 2 DESC, 1 LIMIT ?`,
+		func(a *adresseCyber, n int) { a.Mirador = n })
+	compter("attaques web", `SELECT adresse, sum(n) FROM cyber_evenements WHERE type = '`+cyber.WebAttaque+`' AND seau >= ? AND adresse != '' GROUP BY adresse ORDER BY 2 DESC, 1 LIMIT ?`,
+		func(a *adresseCyber, n int) { a.Web = n })
+	// Un mot de passe essayé ou une attaque web pèsent plus qu'un paquet
+	// bloqué : le pare-feu les a laissés passer.
+	poids := func(a adresseCyber) int { return a.N + 20*(a.SSH+a.Mail+a.Mirador) + 5*a.Web }
 	for _, a := range par {
+		if a.N+a.SSH+a.Web == 0 && (a.Mail+a.Mirador < fautesFrappe || adresseLocale(a.IP)) {
+			continue
+		}
 		d.Adresses = append(d.Adresses, *a)
 	}
 	slices.SortFunc(d.Adresses, func(a, b adresseCyber) int { return cmp.Or(cmp.Compare(poids(b), poids(a)), cmp.Compare(a.IP, b.IP)) })
@@ -545,6 +591,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	var ips []string
 	for _, x := range d.Adresses {
 		ips = append(ips, x.IP)
+		d.ColMail, d.ColMirador, d.ColWeb = d.ColMail || x.Mail > 0, d.ColMirador || x.Mirador > 0, d.ColWeb || x.Web > 0
 	}
 	noms := c.reseauxDe(ips)
 	boites, err := c.reseauxUtilisateurs(ctx, ips)
@@ -600,10 +647,10 @@ func (c *Console) postCyber(q *req) {
 	}
 	// Accepter : le point d'une machine renommée depuis (même clé raccourcie,
 	// voir flotte.PointAccepte) n'est pas celui-ci, il reste.
-	l = slices.DeleteFunc(l, func(x pointAccepte) bool { return x.Cle == cle && (x.Avant == "" || f.texte("action") != "accepter") })
+	l = slices.DeleteFunc(encoreAcceptes(l, q.t), func(x pointAccepte) bool { return x.Cle == cle && (x.Avant == "" || f.texte("action") == "remettre") })
 	action, ok := "cyber_remis", "point remis dans la liste"
 	switch f.texte("action") {
-	case "accepter":
+	case "accepter", "reporter":
 		texte := f.texte("texte")
 		if cle == "" || len(cle) > 200 || len(texte) > 300 {
 			c.retour(q, vers, errors.New("point inconnu"), "")
@@ -613,7 +660,13 @@ func (c *Console) postCyber(q *req) {
 			c.retour(q, vers, errors.New("trop de points acceptés : en remettre quelques-uns"), "")
 			return
 		}
-		l = append(l, pointAccepte{flotte.PointAccepte{Cle: cle, Texte: texte, Par: q.qui(), Le: q.t.Unix()}})
+		p := pointAccepte{flotte.PointAccepte{Cle: cle, Texte: texte, Par: q.qui(), Le: q.t.Unix()}}
+		if f.texte("action") == "reporter" {
+			p.Jusqu = q.t.Add(reportCyber).Unix()
+			l, action, ok = append(l, p), "cyber_reporte", "point reporté : il revient ici dans 30 jours"
+			break
+		}
+		l = append(l, p)
 		if action, ok = "cyber_accepte", "point accepté : plus montré ici"; ici {
 			ok = "point accepté. Pour le remettre : Cybersécurité, « points acceptés »"
 		}

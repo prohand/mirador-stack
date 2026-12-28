@@ -18,7 +18,6 @@
   "Paquets bloqués, 7 jours": "Blocked packets, 7 days",
   "liste pas activée": "list not turned on",
   "SSH ratées : l'adresse a passé le pare-feu et essayé un mot de passe. Paquets bloqués : arrêtée par le pare-feu. « Bloquer » : 7 jours, puis 30 et 90 si elle revient.": "Failed SSH: the address got past the firewall and tried a password. Blocked packets: stopped by the firewall. \"Block\": 7 days, then 30 and 90 if it comes back.",
-  "Aucune adresse vue : pas de flux bloqué ni de connexion SSH ratée reçus depuis hier.": "No address seen: no blocked flow or failed SSH login received since yesterday.",
   "Dernières connexions SSH réussies depuis Internet": "Latest successful SSH logins from the Internet",
   "nouvelle adresse": "new address",
   "déjà vue": "seen before",

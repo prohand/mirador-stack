@@ -157,7 +157,8 @@ func mailDemo(t *testing.T, s *Serveur) {
 		"fail2ban":     m{"perm_bans": []m{{"network": "203.0.113.128/28"}}, "active_bans": []m{{"network": "203.0.113.161/32", "banned_until": "00h 27m 08s"}}},
 		"mailbox/all": []m{{"username": "alice@example.org", "active": 1, "quota": 5 << 30, "quota_used": 4900 << 20, "messages": 18240, "last_imap_login": now - 300, "attributes": m{"imap_access": "0", "pop3_access": "0", "smtp_access": "0", "sieve_access": "0", "tls_enforce_in": "1", "tls_enforce_out": "1"}},
 			{"username": "bob@example.org", "active": 1, "quota": 5 << 30, "quota_used": 1200 << 20, "messages": 3120, "last_imap_login": now - 8000, "attributes": m{"imap_access": "1", "pop3_access": "0", "smtp_access": "1", "sieve_access": "1", "tls_enforce_in": "0", "tls_enforce_out": "1"}},
-			{"username": "contact@example.org", "active": 1, "quota": 0, "quota_used": 310 << 20, "messages": 940, "last_imap_login": 0}},
+			{"username": "contact@example.org", "active": 1, "quota": 0, "quota_used": 310 << 20, "messages": 940, "last_imap_login": 0},
+			{"username": "lea@example.org", "active": 1, "quota": 5 << 30, "quota_used": 800 << 20, "messages": 2110, "last_imap_login": now - 90000}},
 		"domain/all":       []m{{"domain_name": "example.org", "active": 1}, {"domain_name": "example.net", "active": 1}},
 		"dkim/example.org": m{"pubkey": "MIIB", "dkim_selector": "dkim"}, "dkim/example.net": m{"pubkey": "MIIC", "dkim_selector": "dkim"},
 	}
@@ -217,6 +218,12 @@ func mailDemo(t *testing.T, s *Serveur) {
 			('bob@example.org', '45.143.203.30', 'imap', ?1, ?1, 1); -- même réseau qu'une adresse publiée
 		INSERT INTO echecs(t, compte, ip, service) VALUES (?1, 'alice@example.org', '198.51.100.22', 'imap'), (?1 + 5, 'alice@example.org', '198.51.100.22', 'imap')`, now-7200); err != nil {
 		t.Fatal(err)
+	}
+	// Une adresse qui insiste partout (SPEC § 487).
+	for i := range 64 {
+		if _, err := s.mail.Un("1").DB.Exec(`INSERT INTO echecs(t, compte, ip, service) VALUES (?, ?, '198.51.100.77', 'smtp')`, now-int64(3000+i*130), []string{"contact@example.org", "alice@example.org", "admin"}[i%3]); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// Ce que mirador aurait relevé (SPEC § 482).
 	passe := []stockage.Serie{}

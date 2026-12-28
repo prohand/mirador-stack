@@ -22,7 +22,6 @@
   "dans la liste de blocage": "in the blocklist",
   "pas dans la liste": "not in the list",
   "SSH ratées : l'adresse a passé le pare-feu et essayé un mot de passe. Paquets bloqués : arrêtée par le pare-feu.": "Failed SSH: the address got through the firewall and tried a password. Blocked packets: stopped by the firewall.",
-  "Aucune adresse vue : pas de flux bloqué ni de connexion SSH ratée reçus sur 24 h.": "No address seen: no blocked traffic and no failed SSH login received over 24 h.",
   "Les %d plus récents sur %d.": "The %d most recent of %d.",
   "Aucun compte créé, aucun droit donné, aucun fichier sensible modifié.": "No account created, no privilege granted, no sensitive file changed.",
   "Lu dans les logs (useradd, usermod, passwd) et dans l'empreinte des fichiers : clés SSH autorisées, sudoers, réglages du serveur SSH. Le contenu des fichiers ne quitte pas la machine.": "Read from the logs (useradd, usermod, passwd) and from the fingerprint of files: authorized SSH keys, sudoers, SSH server settings. The content of the files never leaves the machine.",
