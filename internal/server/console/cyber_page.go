@@ -34,8 +34,10 @@ type groupeCyber struct {
 	Sujet   string // voir sujetsCyber
 	Titre   string // en français, traduits à l'affichage
 	Aide    string
-	Lignes  []ligneCyber
-	Partout []partoutCyber // même conteneur, mêmes droits, sur plusieurs machines
+	// Corriger : quoi faire, quand l'aide dit seulement pourquoi (SPEC § 513).
+	Corriger string
+	Lignes   []ligneCyber
+	Partout  []partoutCyber // même conteneur, mêmes droits, sur plusieurs machines
 }
 
 type ligneCyber struct {
@@ -118,7 +120,8 @@ type donneesCyber struct {
 
 	Majs       int // mises à jour de sécurité en attente, toutes machines
 	Machines   []machineCyber
-	Reste      int // machines pas montrées
+	Bilan      vueBilan // notes des machines (SPEC § 513)
+	Reste      int      // machines pas montrées
 	CourbeSSH  courbeCyber
 	CourbeFlux courbeCyber
 	NbChange   int
@@ -277,6 +280,8 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 		}
 	}
 	ajouter("alertes", c.alertesCyber(ctx)...)
+	ajouter("traces", c.tracesCyber(ctx, t)...)
+	ajouter("bilan", c.bilanCyber(ctx, t)...)
 	ajouter("majs", c.faillesCyber(ctx, t))
 	acces, ports := c.reglagesCyber(ctx, t)
 	ajouter("acces", acces...)
@@ -342,7 +347,15 @@ func (c *Console) pageCyber(q *req) {
 		sujet, parMachine := choixPoints(q.r.URL.Query())
 		d.Rangement = rangerPoints(q.l, d.PointsCyber, sujet, parMachine)
 	case "machines":
+		var notes map[string]*bilanMachine
+		d.Bilan, notes = c.lireBilans(ctx, q.r.URL.Query().Get("machine"), t)
+		if d.Bilan.Choisie != "" {
+			break // le bilan d'une seule machine
+		}
 		d.Machines = c.machinesCyber(ctx, t)
+		for i := range d.Machines {
+			d.Machines[i].Bilan = notes[d.Machines[i].Nom]
+		}
 		if n := len(d.Machines); n > maxMachinesCyber && q.r.URL.Query().Get("machines") != "toutes" {
 			d.Machines, d.Reste = d.Machines[:maxMachinesCyber], n-maxMachinesCyber
 		}
@@ -371,7 +384,7 @@ func (c *Console) pageCyber(q *req) {
 func rangCyber(g string) int { return slices.Index([]string{"erreur", "attention", "info"}, g) }
 
 // alertesCyber : alertes actives du groupe « securite », et pare-feu ouvert.
-// Failles exploitées, listes noires et domaines ont leur propre bloc.
+// Failles exploitées, traces, listes noires et domaines ont leur propre bloc.
 func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 	if c.opt.Alertes == nil {
 		return nil
@@ -389,6 +402,7 @@ func (c *Console) alertesCyber(ctx context.Context) []groupeCyber {
 	for _, a := range c.opt.Alertes.EnCours() {
 		if a.ActiveLe.IsZero() || a.Regle == "FailleExploiteeACorriger" || a.Regle == "MailTransfertNouveau" || a.Regle == "AdresseSurListeNoire" ||
 			a.Regle == "DomaineServeursDNS" || a.Regle == "CertificatInconnu" || a.Regle == "DomaineRegistre" || a.Regle == "DomaineAdresse" ||
+			a.Regle == "TraceDePiratage" || a.Regle == "ProgrammeEfface" ||
 			(groupes[a.Regle] != "securite" && !strings.HasPrefix(a.Regle, "ParefeuInput")) {
 			continue
 		}
@@ -579,6 +593,9 @@ func (c *Console) postCyber(q *req) {
 			vers = lienDomaine(f.texte("domaine"))
 		}
 		vers += "#a-faire"
+	}
+	if m := f.texte("machine"); f.texte("retour") == "bilan" && m != "" && len(m) <= 200 {
+		vers = lienBilan(m) + "#bilan"
 	}
 	if a := f.texte("action"); a == "internet" || a == "tester" {
 		c.postInternet(q, a)

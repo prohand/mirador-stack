@@ -536,7 +536,7 @@ func ReglesMirador() []Regle {
 			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="fichier"}) == 1`,
 			Gravite: Avertissement,
 			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
-			Description: "Clés SSH autorisées, droits sudo ou réglages du serveur SSH. Si ce n'est ni vous ni une mise à jour : " +
+			Description: "Comptes, clés SSH autorisées, droits sudo, réglages du serveur SSH, mots de passe (PAM), ou un dossier choisi par vous. Si ce n'est ni vous ni une mise à jour : " +
 				"comparer avec une sauvegarde, et retirer ce qui n'a rien à y faire.",
 			Note: "SPEC § 346"}),
 		m(Regle{Nom: "TacheSystemeModifiee", Groupe: "securite", Absence: AbsenceFermer,
@@ -546,6 +546,29 @@ func ReglesMirador() []Regle {
 			Description: "Tâche cron, service systemd ou fichier lancé au démarrage. Un logiciel installé ou mis à jour en pose parfois. " +
 				"Si ce n'est ni vous ni une mise à jour : lire le fichier, un intrus s'en sert pour garder un accès.",
 			Note: "SPEC § 366"}),
+		// Traces de piratage (SPEC § 512) : vues par l'assistant root.
+		m(Regle{Nom: "TraceDePiratage", Groupe: "securite", Absence: AbsenceFermer,
+			Expr:    `max by (instance, genre, detail) (mirador_cyber_trace{genre!="efface"}) == 1`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Peut-être une trace de piratage. Regarder ce que c'est avant d'arrêter ou d'effacer quoi que ce soit. " +
+				"Normal chez vous : page Cybersécurité, « C'est voulu » ; l'alerte se ferme et ne revient plus.",
+			Note: "SPEC § 512"}),
+		m(Regle{Nom: "ProgrammeEfface", Groupe: "securite", Absence: AbsenceFermer,
+			Expr:    `max by (instance, genre, detail) (mirador_cyber_trace{genre="efface"}) == 1`,
+			Pour:    Duree(time.Hour),
+			Gravite: Info,
+			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Souvent une mise à jour qui a déplacé le programme : le redémarrer. " +
+				"Sinon, quelqu'un a effacé son fichier après l'avoir lancé.",
+			Note: "SPEC § 512"}),
+		m(Regle{Nom: "DroitsRootNouveau", Groupe: "securite", Absence: AbsenceFermer,
+			Expr:    `max by (instance, detail) (mirador_cyber_changement{type="suid"}) == 1`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.detail }} ({{ $labels.instance }})",
+			Description: "Celui qui lance ce fichier devient root (droit « SUID »). Un paquet installé en pose parfois. " +
+				"Si ce n'est pas le cas : « chmod u-s fichier », puis chercher qui l'a posé.",
+			Note: "SPEC § 512"}),
 		m(Regle{Nom: "PortInternetNouveau", Groupe: "securite",
 			Expr:    `max by (adresse, port, service) (mirador_cyber_port_internet) == 1`,
 			Gravite: Avertissement,

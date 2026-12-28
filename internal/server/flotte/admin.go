@@ -80,6 +80,11 @@ func (i InfoMachine) Elements() bool {
 	return ACapacite(i.Capacites, protocole.CapaciteElements)
 }
 
+// Fichiers : l'agent sait surveiller des fichiers et dossiers choisis (SPEC § 511).
+func (i InfoMachine) Fichiers() bool {
+	return ACapacite(i.Capacites, protocole.CapaciteFichiers)
+}
+
 // CreerJeton fabrique un jeton d'enrôlement à usage unique, valable duree.
 // Le jeton n'est affiché qu'une fois ; seule son empreinte est gardée.
 func CreerJeton(ctx context.Context, db *sql.DB, duree time.Duration, qui string, maintenant time.Time) (string, error) {

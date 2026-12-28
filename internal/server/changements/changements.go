@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,10 +39,11 @@ const (
 	Droits  = "droits"  // droits d'administration donnés
 	Fichier = "fichier" // fichier sensible modifié
 	Tache   = "tache"   // tâche cron, service systemd… (SPEC § 366)
+	Suid    = "suid"    // nouveau fichier qui donne les droits root (SPEC § 512)
 )
 
 // Cyber : les types montrés sur la page Cybersécurité.
-var Cyber = []string{Compte, Droits, Fichier, Tache}
+var Cyber = []string{Compte, Droits, Fichier, Tache, Suid}
 
 // Conservation : 90 jours.
 const Conservation = 90 * 24 * time.Hour
@@ -223,6 +225,8 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 	evs = append(evs, d.ports(lire, noter, t)...)
 	evs = append(evs, d.fichiers(lire, noter, t)...)
 	evs = append(evs, d.taches(lire, noter, t)...)
+	evsDossiers, partis := d.dossiers(lire, noter, t)
+	evs = append(evs, evsDossiers...)
 	d.mu.Lock()
 	signales := d.attente
 	d.attente = nil
@@ -230,6 +234,7 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 	for _, c := range signales {
 		evs = append(evs, nouveau{Changement: c})
 	}
+	evs = d.sansDoubles(ctx, evs, t)
 	disparus := d.disparus(vues, "ct|")
 	fermes := d.disparus(vues, "port|")
 	for _, k := range fermes { // « port|machine|port|adresse »
@@ -253,7 +258,7 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Tache, Detail: "Tâche ou service supprimé : " + p[2]}})
 		}
 	}
-	oublier := append(append(append(d.surplus(maj, vues), fermes...), effaces...), enlevees...)
+	oublier := append(append(append(d.surplus(maj, vues), fermes...), effaces...), append(enlevees, partis...)...)
 	err := d.ecrire(ctx, maj, plafonner(evs, t), disparus, oublier, t)
 	if err != nil {
 		for _, c := range signales { // réessayés au tour suivant
@@ -298,12 +303,20 @@ func (d *Detecteur) fichiers(lire func(string) []alertes.Echantillon, noter func
 			noter("motif|"+inst, "1")
 		}
 	}
+	systemeLu := map[string]bool{} // comptes, PAM… (SPEC § 511)
+	for _, e := range lire(`max by (instance) (mirador_fichiers_systeme_lus)`) {
+		if inst := e.Etiquettes.Get("instance"); inst != "" {
+			systemeLu[inst] = d.etat["syst|"+inst] == "1"
+			noter("syst|"+inst, "1")
+		}
+	}
 	var evs []nouveau
 	for k, x := range dernieres {
 		p := strings.SplitN(k, "|", 3)
 		_, dejaVu := d.etat[k]
 		avant, _ := noter(k, x.empreinte)
 		switch {
+		case !dejaVu && fichierSysteme(p[2]) && !systemeLu[p[1]]:
 		case !dejaVu && suivies[p[1]] && (clesLues[p[1]] || !strings.Contains(p[2], "/.ssh/")) && (motifLu[p[1]] || fichierHabituel(p[2])):
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Fichier, Detail: "Fichier ajouté : " + p[2]}})
 		case dejaVu && avant != x.empreinte:
@@ -311,6 +324,36 @@ func (d *Detecteur) fichiers(lire func(string) []alertes.Echantillon, noter func
 		}
 	}
 	return evs
+}
+
+// sansDoubles : un compte créé ou un mot de passe changé modifie /etc/passwd,
+// /etc/group ou /etc/shadow. Si les logs l'ont déjà dit dans la demi-heure
+// (l'assistant root passe toutes les 15 min), le fichier n'est pas signalé en
+// plus.
+func (d *Detecteur) sansDoubles(ctx context.Context, evs []nouveau, t time.Time) []nouveau {
+	dits := map[string]bool{}
+	for _, e := range evs { // dit à ce tour, pas encore écrit
+		if e.Type == Compte || e.Type == Droits {
+			dits[e.Machine] = true
+		}
+	}
+	return slices.DeleteFunc(evs, func(e nouveau) bool {
+		chemin, ok := strings.CutPrefix(e.Detail, "Fichier modifié : ")
+		if e.Type != Fichier || !ok || !comptesEtMotsDePasse(chemin) {
+			return false
+		}
+		dit, vu := dits[e.Machine]
+		if !vu {
+			var n int
+			if err := d.DB.QueryRowContext(ctx, `SELECT count(*) FROM changements WHERE machine = ? AND type IN (?, ?) AND le >= ?`,
+				e.Machine, Compte, Droits, t.Add(-30*time.Minute).Unix()).Scan(&n); err != nil {
+				d.Journal.Warn("suivi des changements : comptes", "erreur", err)
+			}
+			dit = n > 0
+			dits[e.Machine] = dit
+		}
+		return dit
+	})
 }
 
 // fichierHabituel : suivi par toutes les versions de l'assistant root.

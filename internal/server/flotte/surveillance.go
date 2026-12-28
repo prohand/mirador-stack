@@ -44,6 +44,10 @@ var clesElements = map[string]bool{
 	"certificats_ajout": true, "certificats_ignorer": true,
 }
 
+// clesFichiers : fichiers et dossiers à surveiller (SPEC § 511), envoyés
+// seulement aux agents qui annoncent la capacité « f ».
+var clesFichiers = map[string]bool{"fichiers_surveilles": true}
+
 // clesProxmox : réglages des nœuds Proxmox (SPEC.md § 23.7), envoyés
 // seulement aux agents qui annoncent la capacité « proxmox ».
 var clesProxmox = map[string]bool{"proxmox_disques": true}
@@ -167,6 +171,11 @@ func clesInconnues(capacites string) map[string]bool {
 	}
 	if !ACapacite(capacites, protocole.CapaciteElements) {
 		for k := range clesElements {
+			out[k] = true
+		}
+	}
+	if !ACapacite(capacites, protocole.CapaciteFichiers) {
+		for k := range clesFichiers {
 			out[k] = true
 		}
 	}

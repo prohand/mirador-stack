@@ -83,6 +83,9 @@ func (i *interne) boucle(ctx context.Context) {
 func (i *interne) tour(ctx context.Context, t time.Time) {
 	defer charge.Noter(charge.Fond, time.Now())
 	s := i.s
+	if i.lecteur == nil {
+		i.lecteur = alertes.NouveauLecteur(s.met.Requetes(), s.journal.With("composant", "services"))
+	}
 	ms := t.UnixMilli()
 	var series []stockage.Serie
 	ajout := func(nom string, v float64, etq ...string) {
@@ -210,6 +213,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// § 352 à 360).
 	s.ajoutsCyber(ctx, t, ajout)
 	s.ajoutsPortsInternet(ctx, t, ajout)
+	s.ajoutsTraces(ctx, func(expr string) ([]alertes.Echantillon, error) { return i.lecteur.InstantParc(ctx, expr, t) }, ajout)
 	i.ajoutsMail(ctx, t, ajout)
 	if s := i.s.pangolin; s != nil {
 		s.Series(ajout)
@@ -304,9 +308,6 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// Services (SPEC § 50) : état de chaque service (0 OK, 1 dégradé,
 	// 2 en panne), lu par les règles ApplicationEnPanne et ApplicationDegradee (§ 65).
 	if svcs, err := servicesmetier.Lire(ctx, s.db); err == nil && len(svcs) > 0 && s.alertes != nil {
-		if i.lecteur == nil {
-			i.lecteur = alertes.NouveauLecteur(s.met.Requetes(), s.journal.With("composant", "services"))
-		}
 		r, _ := notif.LireReglages(ctx, s.db)
 		sondes, _ := flotte.LireSondes(ctx, s.db) // erreur : toutes les séries comptent
 		etats := map[string]int{}
@@ -331,9 +332,6 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// non (l'historique est déjà là le jour où on la suit) ; les anomalies
 	// (durée, taille) des tâches suivies sont écrites pour la règle TacheAnormale.
 	if ts, err := taches.Lister(ctx, s.db); err == nil {
-		if i.lecteur == nil {
-			i.lecteur = alertes.NouveauLecteur(s.met.Requetes(), s.journal.With("composant", "services"))
-		}
 		det, errLecture := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return i.lecteur.InstantParc(ctx, expr, t) })
 		suivies := i.relevesSuivies
 		if errLecture != nil {

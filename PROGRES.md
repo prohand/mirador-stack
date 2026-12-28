@@ -325,12 +325,22 @@
 - **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
 - **Vérifié** : huit apparences jour et nuit (contraste 4,5 au moins), 390 à 1920 px, anglais, clavier, impression, animations réduites, coupure et fin de session.
 
+## Bilan, traces de piratage, fichiers surveillés, type d'attaque (SPEC § 511 à 514) **[À valider]**
+
+- Bilan : une note sur 100 par machine, 38 contrôles, quoi corriger. Traces : programmes suspects, compte root en plus, fichiers SUID. Dossiers au choix.
+- « Ressemble à » (MITRE ATT&CK) sur les alertes, les notifications et la chronologie.
+- **Mesures, machine** (assistant root, conteneur 4 cœurs, 2,1 GHz) : 0,03 s de processeur par passage de 15 min au lieu de 0,025 ; 0,7 s toutes les 6 h
+  pour chercher les fichiers SUID partout. Mémoire au plus haut : 17 Mo, comme avant (limite 100). Aucune commande lancée. L'agent lui-même : rien de mesurable.
+- **Mesures, serveur** : environ 75 séries de plus par machine (plus une par fichier choisi). Bilan de 50 machines : 16 ms à l'ouverture de la page, gardé 20 s.
+- **À mettre à jour** : le serveur et les agents. Pas de commande d'installation à relancer.
+- **Vérifié** : huit apparences jour et nuit (contraste 4,5 au moins), 390 à 1400 px, anglais, impression, contraste élevé.
+
 ## Prochaine étape
 
 Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.48.1 (SPEC § 509 et 510). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 510.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 514.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

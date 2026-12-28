@@ -444,12 +444,13 @@ cscli machines delete NOM-DU-COMPTE
 - **HSTS** : ajouter `Strict-Transport-Security: max-age=31536000` une fois tout le site en HTTPS.
 - **Comptes et droits** : lus dans les logs de la machine (`useradd`, `usermod`, `passwd`,
   `sudo`). Il faut que le journal soit envoyé à mirador.
-- **Fichiers sensibles** : clés SSH autorisées, `sudoers`, réglages du serveur SSH. Seule une
-  empreinte est envoyée, jamais le contenu. Relevé toutes les 15 min.
+- **Fichiers sensibles** : comptes, clés SSH autorisées, `sudoers`, SSH, PAM, et [vos dossiers au choix](#traces-et-bilan). Seule
+  une empreinte est envoyée, jamais le contenu. Relevé toutes les 15 min.
 - **Clés SSH pas suivies** : relancer la commande d'installation de l'agent sur la machine
   (le service root n'avait pas le droit de lire les dossiers personnels).
 - **Ne pas suivre ces fichiers** : `MIRADOR_SECURITE=non` dans `/etc/mirador-agent/agent.conf`.
 - **Pastille du menu** : nombre de points graves (en rouge sur la page).
+- **[Bilan, traces de piratage, fichiers surveillés](#traces-et-bilan)**.
 - **Tableau par machine** : la plus exposée d'abord ; « – » : rien, ou pas mesuré.
 - **Conteneurs avec trop de droits** : mode privilégié, socket Docker, dossier de la machine en
   écriture. Il faut un agent à jour. Un conteneur qui en a besoin : « C'est voulu ».
@@ -476,6 +477,40 @@ cscli machines delete NOM-DU-COMPTE
 - **Windows** : connexions ratées, comptes verrouillés ou créés, bureau à distance, journal
   effacé. Relancer la commande d'installation de l'agent une fois : elle ajoute le droit de lire
   le journal de sécurité.
+
+<a id="traces-et-bilan"></a>
+## Cybersécurité : bilan, traces de piratage, fichiers surveillés
+
+Pour les machines Linux avec l'agent à jour et son assistant root. Relevé toutes les 15 minutes. mirador ne change rien sur la machine.
+
+**Bilan de sécurité** (Cybersécurité › Machines, puis la note)
+- Une note sur 100 par machine : SSH, comptes, mises à jour, pare-feu, droits des fichiers, Docker, partages, noyau. 38 contrôles au plus.
+- Un contrôle qui n'a pas de sens (pas de Samba, conteneur LXC…) ne compte pas.
+- Un point **grave** : la note reste à 59 au plus tant qu'il est là.
+- « C'est voulu » : ne compte plus. « Voulu partout » : pour toutes les machines. À remettre dans « À traiter », « points acceptés ».
+- La note aide à trier. 100 ne veut pas dire que la machine est imprenable.
+
+**Traces de piratage** (À traiter, avec une alerte)
+- Programme lancé depuis `/tmp`, `/var/tmp` ou `/dev/shm`, ou qui n'existe qu'en mémoire.
+- Programme en marche dont le fichier a été effacé. Souvent une simple mise à jour : redémarrer le service.
+- Autre compte avec les droits de root, bibliothèque forcée dans tous les programmes (`/etc/ld.so.preload`).
+- Nouveau fichier qui donne les droits de root (SUID). `/home`, `/opt`, `/srv`… : relus toutes les 6 heures seulement.
+- Un programme qui ne vit que quelques secondes entre deux relevés n'est pas vu.
+- Un pirate déjà root peut mentir à l'agent : c'est une aide, pas une garantie.
+
+**Que faire si ce n'est pas vous** : ne pas éteindre tout de suite. Couper le réseau de la machine, noter ce qui tourne (`ps auxf`, `ss -tnp`),
+puis repartir d'une sauvegarde saine et changer les mots de passe et les clés.
+
+**Fichiers surveillés** (fiche de la machine › Réglages › Surveillance)
+- Sans rien faire : comptes (`/etc/passwd`, `group`, `shadow`), sudo, SSH, PAM, cron, services, démarrage des sessions.
+- En plus, au choix : 20 fichiers ou dossiers, sous `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib` ou `/var/www`.
+- 200 fichiers par dossier, 400 par machine. Plus gros : laissé de côté, et c'est écrit sur la fiche. Un partage réseau n'est pas lu.
+- Seule une empreinte quitte la machine, jamais le contenu. Le nom des fichiers, lui, est envoyé.
+- Refuser les choix de l'interface sur une machine : `MIRADOR_FICHIERS_DISTANTS=non` dans `/etc/mirador-agent/agent.conf`.
+
+**« Ressemble à »** (alertes, notifications, chronologie)
+- À quelle étape d'une attaque l'événement correspond (entrée, installation durable, vol de mots de passe…), avec le numéro du classement public MITRE ATT&CK®.
+- C'est une ressemblance, pas une preuve : une clé SSH ajoutée par vous y ressemble aussi.
 
 ## Alerte : voir les logs d'origine
 

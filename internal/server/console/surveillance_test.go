@@ -235,15 +235,43 @@ func TestSurveillanceDansLInterface(t *testing.T) {
 	if _, page := poster("pve1", url.Values{"certificats_nouveaux": {"/etc/shadow"}, "code": {b.code(secret)}}); !strings.Contains(page, "chemin de certificat refusé") {
 		t.Error("/etc/shadow accepté")
 	}
+	// Fichiers et dossiers à surveiller (SPEC § 511) : agent récent seulement.
+	fichiers := url.Values{"fichiers_nouveaux": {"/etc/nginx/\n\n/opt/appli/config.yml"}}
+	fichiers.Set("code", b.code(secret))
+	if _, page := poster("pve1", fichiers); !strings.Contains(page, "agent plus récent") {
+		t.Error("dossier accepté pour un agent trop ancien")
+	}
+	if _, err := b.db.Exec(`UPDATE machines SET capacites = 'surveillance,elements,f' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	fichiers.Set("code", b.code(secret))
+	if _, page := poster("pve1", fichiers); !strings.Contains(page, `name="fs./etc/nginx"`) || !strings.Contains(page, "pas lu : assistant root") {
+		t.Error("dossiers choisis pas montrés")
+	}
+	if cfg, _ = flotte.ConfigEffective(ctx, b.db, 1); cfg.FichiersSurveilles == nil || strings.Join(*cfg.FichiersSurveilles, ",") != "/etc/nginx,/opt/appli/config.yml" {
+		t.Fatalf("dossiers choisis : %+v", cfg.FichiersSurveilles)
+	}
+	poster("pve1", url.Values{"fs./etc/nginx": {"retirer"}, "code": {b.code(secret)}})
+	if cfg, _ = flotte.ConfigEffective(ctx, b.db, 1); cfg.FichiersSurveilles == nil || strings.Join(*cfg.FichiersSurveilles, ",") != "/opt/appli/config.yml" {
+		t.Fatalf("dossier retiré : %+v", cfg.FichiersSurveilles)
+	}
+	for _, x := range []string{"/root/.ssh", "/etc/../root", "/etc/*.conf", "relatif"} {
+		if _, page := poster("pve1", url.Values{"fichiers_nouveaux": {x}, "code": {b.code(secret)}}); !strings.Contains(page, "chemin à surveiller refusé") {
+			t.Errorf("%s accepté", x)
+		}
+	}
 	if _, page := poster("pve1", url.Values{"e.disque.sdb": {"supprimer"}, "code": {b.code(secret)}}); !strings.Contains(page, `class="message erreur"`) {
 		t.Error("choix d'élément inconnu accepté")
 	}
 
 	// La page « Configuration des agents » garde les choix de surveillance.
 	_, page, _ := b.get(c, "/settings/agents?portee=machine:1")
-	b.post(c, "/settings/agents", url.Values{"csrf": {trouver(t, reCSRF, page)}, "portee": {"machine:1"}, "intervalle": {"60s"}, "code": {b.code(secret)}})
+	if !strings.Contains(page, `value="/opt/appli/config.yml"`) {
+		t.Error("dossiers choisis absents de « Configuration des agents » : ils seraient effacés")
+	}
+	b.post(c, "/settings/agents", url.Values{"csrf": {trouver(t, reCSRF, page)}, "portee": {"machine:1"}, "intervalle": {"60s"}, "fichiers_surveilles": {"/opt/appli/config.yml"}, "code": {b.code(secret)}})
 	if cfg, _ := flotte.ConfigEffective(ctx, b.db, 1); cfg.ZFS == nil || cfg.Intervalle == nil || cfg.SystemdValidation == nil ||
-		cfg.CertificatsAjout == nil || cfg.IgnorerMontages == nil {
+		cfg.CertificatsAjout == nil || cfg.IgnorerMontages == nil || cfg.FichiersSurveilles == nil {
 		t.Errorf("choix perdus après « Configuration des agents » : %+v", cfg)
 	}
 	// Chaque changement est dans le journal d'audit.

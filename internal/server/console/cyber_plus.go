@@ -262,7 +262,8 @@ type machineCyber struct {
 	Ports         int
 	PortsConnus   bool
 	Conteneurs    int
-	Rang          int // plus grand : plus exposée
+	Bilan         *bilanMachine // nil : pas de note
+	Rang          int           // plus grand : plus exposée
 }
 
 // machinesCyber : une ligne par machine dont mirador sait quelque chose, la
@@ -428,7 +429,7 @@ func (c *Console) changementsCyber(ctx context.Context, f filtreChangements, typ
 		c.lectureRatee(ctx, "cybersécurité : changements", err)
 		total += n
 		for _, x := range cs {
-			ls = append(ls, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type), Detail: x.Detail, Source: x.Machine, Nombre: 1})
+			ls = append(ls, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type), Detail: x.Detail, Source: x.Machine, Genre: x.Type, Nombre: 1})
 		}
 	}
 	slices.SortStableFunc(ls, func(a, b ligneChangement) int { return b.Le.Compare(a.Le) })

@@ -63,6 +63,11 @@ func TestChronologie(t *testing.T) {
 	pageContient(t, corps, []string{"42 essais ratés", "Connexion suspecte"}, []string{"injection SQL", "groupe sudo"})
 	_, corps, _ = b.get(c, "/cybersecurity?vue=chronologie&ip=abc")
 	pageContient(t, corps, []string{"adresse IP illisible"}, []string{"Connexion suspecte"})
+	// Par moment d'une attaque (SPEC § 514).
+	_, corps, _ = b.get(c, "/cybersecurity?vue=chronologie&machine=web1&etape=TA0003")
+	pageContient(t, corps, []string{"alice ajouté au groupe sudo", "Installation durable · T1098", `aria-current="true"`}, []string{"adresse nouvelle", "en root"})
+	_, corps, _ = b.get(c, "/cybersecurity?vue=chronologie&machine=web1&etape=%3Cb%3E")
+	pageContient(t, corps, []string{"alice ajouté au groupe sudo", "adresse nouvelle"}, []string{"<b>\""})
 	_, corps, _ = b.get(c, "/address?ip=203.0.113.7")
 	pageContient(t, corps, []string{`href="/cybersecurity?ip=203.0.113.7&amp;periode=7j&amp;vue=chronologie"`}, nil)
 }

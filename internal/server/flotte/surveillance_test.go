@@ -114,6 +114,19 @@ func TestElementsSelonCapacite(t *testing.T) {
 	if !strings.Contains(recent.Body.String(), `"proxmox_disques":"2m0s"`) && !strings.Contains(recent.Body.String(), `"proxmox_disques":"2m"`) {
 		t.Errorf("agent récent : proxmox_disques absent : %s", recent.Body)
 	}
+	// Fichiers à surveiller (SPEC § 511) : seulement avec « f ».
+	if err := ModifierConfig(ctx, b.db, "machine:"+itoa(id), func(m map[string]any) { m["fichiers_surveilles"] = []string{"/etc/nginx"} }, "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if v := b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "", protocole.EnteteCapacites, "surveillance,elements"); strings.Contains(v.Body.String(), "fichiers_surveilles") {
+		t.Errorf("agent 0.48 : fichiers_surveilles envoyé : %s", v.Body)
+	}
+	if v := b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "", protocole.EnteteCapacites, protocole.Capacites); !strings.Contains(v.Body.String(), `"fichiers_surveilles":["/etc/nginx"]`) {
+		t.Errorf("agent récent : fichiers_surveilles absent : %s", v.Body)
+	}
+	if err := ModifierConfig(ctx, b.db, "machine:"+itoa(id), func(m map[string]any) { m["fichiers_surveilles"] = []string{"/root/.ssh"} }, "admin", t0); err == nil {
+		t.Error("/root/.ssh accepté")
+	}
 	// Hors bornes (agent : 1 à 15 min) : refusé dès l'enregistrement.
 	if err := ModifierConfig(ctx, b.db, "machine:"+itoa(id), func(m map[string]any) { m["proxmox_disques"] = "10s" }, "admin", t0); err == nil {
 		t.Error("proxmox_disques = 10s accepté")

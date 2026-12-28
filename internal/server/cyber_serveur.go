@@ -262,3 +262,31 @@ func (s *Serveur) ajoutsPortsInternet(ctx context.Context, t time.Time, ajout fu
 		}
 	}
 }
+
+// ajoutsTraces : traces de piratage pas acceptées, pour les règles
+// TraceDePiratage et ProgrammeEfface (SPEC § 512).
+func (s *Serveur) ajoutsTraces(ctx context.Context, lire func(expr string) ([]alertes.Echantillon, error), ajout func(nom string, v float64, etq ...string)) {
+	l := cyber.Traces(func(expr string) []alertes.Echantillon {
+		es, err := lire(expr)
+		if err != nil {
+			s.journal.Warn("traces de piratage", "erreur", err)
+		}
+		return es
+	})
+	if len(l) == 0 {
+		return
+	}
+	accepte, err := console.TracesAcceptees(ctx, s.db)
+	if err != nil {
+		s.journal.Warn("traces de piratage : points acceptés", "erreur", err)
+	}
+	vus := map[[3]string]bool{}
+	for _, x := range l {
+		k := [3]string{x.Machine, x.Genre, x.Detail()}
+		if vus[k] || accepte(x.Cle()) || len(vus) >= maxSeriesCyber {
+			continue // même programme sous deux comptes : une seule série
+		}
+		vus[k] = true
+		ajout(cyber.MetriqueTrace, 1, "instance", x.Machine, "genre", x.Genre, "detail", x.Detail())
+	}
+}

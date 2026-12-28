@@ -2378,3 +2378,55 @@ pour tous les écrans.
 
 **Coût** : voir `PROGRES.md`. **Tests** : `TestCarteAttaques`, `TestAdressePasse`, `TestAttaquesDirect`, `TestAttaquesDirectSources`, paquet `attaques`,
 `BenchmarkAttaquesDepuisHier`.
+
+## 511. Plus de fichiers surveillés, et des dossiers au choix (accord du 28/12 : « Fais 1 à 4 ») **[À valider]**
+
+- **D'où ça vient** : idées reprises de Wazuh (surveillance de fichiers, bilan, traces, classement des attaques). Aucun code ni règle copié.
+- **Sans rien régler**, en plus de sudo, SSH, cron et services : `/etc/passwd`, `group`, `shadow`, PAM, fichiers lus à l'ouverture d'une session.
+- **Au choix**, sur la fiche de la machine ou pour un groupe : 20 fichiers ou dossiers, sous `/etc`, `/opt`, `/srv`, `/usr/local`, `/var/lib`, `/var/www`.
+- **Limites** : 200 fichiers par dossier, 400 par machine. Un dossier trop gros ou sur un partage réseau est laissé de côté en entier, et la fiche le dit.
+- **Pas de fausse alerte** : choisir un dossier, le retirer ou mettre l'agent à jour ne signale rien ; un relevé manqué non plus. Compte créé ou mot de passe
+  changé : dit une seule fois (les logs le disent déjà).
+- **Menaces**
+  - serveur piraté qui choisit des chemins : liste fermée de dossiers, liens suivis puis revérifiés, `/home` et `/root` refusés ; seule une empreinte part.
+    `MIRADOR_FICHIERS_DISTANTS=non` refuse tout choix venu du serveur ;
+  - empreinte de `/etc/shadow` : celle du fichier entier, coupée à 64 bits. Chaque mot de passe y a déjà son sel au hasard : elle ne permet pas d'en essayer.
+    Fichiers choisis : empreinte salée par machine, pour qu'on ne puisse pas deviner un petit contenu ;
+  - dossier rempli exprès par un pirate : bornes ci-dessus, et le passage à « trop de fichiers » se voit sur la fiche.
+- **Tests** : `TestValiderCheminSurveille`, paquets `racine` et `changements`, `TestSurveillanceDansLInterface`, `TestElementsSelonCapacite`.
+
+## 512. Traces de piratage (accord du 28/12) **[À valider]**
+
+- **Cherché toutes les 15 min** par l'assistant root, sans lancer de commande : programme lancé depuis un dossier temporaire ou qui n'existe qu'en mémoire,
+  programme dont le fichier a été effacé, autre compte root, bibliothèque forcée, fichier SUID nouveau. `/home`, `/opt`, `/srv`… : toutes les 6 h.
+- **Trois règles** : « Trace de piratage » (avertissement), « Programme dont le fichier a disparu » (information, souvent une mise à jour), « Nouveau fichier avec les droits root ».
+- **« C'est voulu »** : le point disparaît et l'alerte n'est plus envoyée. Un numéro qui change dans le nom du fichier ne fait pas revenir le point.
+- **Écarté** : arrêter le programme ou couper la machine tout seul (jamais de commande à distance) ; base de signatures (lourde, à tenir à jour).
+- **Menaces**
+  - pirate déjà root : il peut mentir à l'agent. C'est une aide, pas une garantie ; c'est écrit dans l'aide ;
+  - noms choisis par le pirate : raccourcis, échappés, nombre borné par machine ;
+  - arguments des programmes : jamais lus (ils portent parfois un mot de passe).
+- **Limites** : un programme de quelques secondes entre deux relevés n'est pas vu ; Linux seulement.
+- **Tests** : `TestRacineTraces`, `TestBilanMachines`, paquets `racine` et `cyber`.
+
+## 513. Bilan de sécurité par machine (accord du 28/12) **[À valider]**
+
+- **38 contrôles**, dont 13 calculés par le serveur avec ce qu'il a déjà (SSH, mises à jour, pare-feu, ports, sudo, heure). Une note sur 100 : poids des
+  contrôles bons sur le total. Un point grave plafonne la note à 59.
+- **Chaque point raté** : ce qui a été vu, pourquoi, et la commande pour corriger. mirador ne la lance jamais.
+- **Sans objet = pas compté** : pas de Samba, pas de Docker, conteneur LXC (le noyau est celui de l'hôte).
+- **Un seul « C'est voulu »** : accepter un point dans « À traiter » l'accepte aussi dans la note. « Voulu partout » pour toutes les machines.
+- **Points graves** : aussi dans « À traiter ». Les autres restent dans le bilan, pour ne pas noyer la liste.
+- **Écarté** : les listes officielles de 200 contrôles et plus (CIS) : trop de points sans effet réel sur un petit parc, et textes non libres.
+- **Menaces** : la page dit les points faibles de chaque machine : administrateurs seulement. Les relevés ne portent que des noms de fichiers et de réglages.
+- **Tests** : `TestBilanMachines`, `TestNoteBilan`, `TestTextesBilanTraduits`, `TestCommandesEnCode`, `BenchmarkBilans`, `controles_test.go`.
+
+## 514. « Ressemble à » : le type d'attaque sur chaque alerte (accord du 28/12) **[À valider]**
+
+- **Classement MITRE ATT&CK®** (public, connu des outils de sécurité) : étape en français simple et numéro, avec un lien vers la fiche.
+- **Où** : page d'une alerte, notifications, chronologie (étiquette et filtre par étape).
+- **Seulement quand ça a un sens** : une panne de disque n'a pas de type. Numéros vérifiés dans les données publiques v20.2.
+- **Marque** : ATT&CK® est cité, ses textes ne sont pas repris.
+- **Menaces** : table fixe dans le programme, aucun appel dehors ; le lien ne s'ouvre que si on clique.
+- **Coût** : une recherche dans une table. Agents : rien ne change.
+- **Tests** : `TestTypesAttaque`, `TestChronologie`, `TestMessageRessemble`.

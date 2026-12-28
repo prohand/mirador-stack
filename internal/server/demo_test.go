@@ -1047,6 +1047,13 @@ func TestDemoInterface(t *testing.T) {
 	ajout("vps-web", "mirador_compte_admin_connexion_timestamp_seconds", "compte", "ancien-prestataire")
 	ajout("vm-docker", "mirador_sudo_sans_mot_de_passe", "compte", "sauvegarde", "tout", "false", "commandes", "2")
 	_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES ('vps-web', ?, 'tache', 'Tâche ou service ajouté : /etc/cron.d/nettoyage')`, now.Add(-5*time.Hour).Unix())
+	_, _ = s.db.Exec(`UPDATE machines SET capacites = capacites || ',f' WHERE nom IN ('vps-web', 'vm-docker', 'nas-backup')`)
+	idVPS, _ := flotte.IDMachine(ctx, s.db, "vps-web")
+	if err := flotte.ModifierConfig(ctx, s.db, "machine:"+fmt.Sprint(idVPS), func(m map[string]any) { m["fichiers_surveilles"] = []string{"/etc/nginx", "/var/www"} }, "admin", now); err != nil {
+		t.Error("dossiers choisis :", err)
+	}
+	demoBilan(func(m, n string, v float64, etq ...string) { mesure(m, "node", n, fixe(v), etq...) })
+	_, _ = s.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES ('vps-web', ?1, 'suid', 'Nouveau fichier avec les droits root : /usr/local/bin/outil'), ('vps-web', ?2, 'fichier', 'Fichier modifié : /etc/nginx/nginx.conf'), ('pve1', ?1, 'fichier', 'Fichier modifié : /etc/pam.d/sshd')`, now.Add(-7*time.Hour).Unix(), now.Add(-9*time.Hour).Unix())
 	_, _ = s.db.Exec(`UPDATE machines SET derniere_ip = '203.0.113.20' WHERE nom = 'vm-docker'`)
 	jour := now.Add(-3 * time.Hour).Unix()
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('ports_internet.adresses', '["203.0.113.7","203.0.113.8"]', ?1, 'admin'), ('ports_internet.resultats', ?2, ?1, 'mirador')`, jour,
@@ -1578,4 +1585,32 @@ func alertesAnciennesDemo(t *testing.T, dossier string) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// demoBilan : contrôles, traces et dossiers choisis (SPEC § 511 à 513).
+func demoBilan(ajout func(machine, nom string, v float64, etq ...string)) {
+	tous := []string{"noyau-memoire", "noyau-secrets", "noyau-liens", "noyau-copies", "noyau-bpf", "confinement", "reseau-detours", "reseau-usurpation", "reseau-saturation",
+		"comptes-sans-mdp", "comptes-mdp-faible", "droits-shadow", "droits-comptes", "droits-cles-hote", "droits-taches", "droits-programmes", "droits-personnels", "droits-tmp",
+		"maj-auto", "depots", "essais-ssh", "logs-gardes"}
+	rates := map[string]map[string]string{
+		"vps-web":    {"reseau-detours": "net.ipv4.conf.all.accept_redirects=1", "noyau-secrets": "kernel.kptr_restrict=0", "essais-ssh": ""},
+		"pve1":       {"noyau-secrets": "kernel.kptr_restrict=0, kernel.dmesg_restrict=0", "partage-nfs": "/srv/partage"},
+		"vm-docker":  {"socket-docker": "/run/docker.sock", "maj-auto": "", "droits-personnels": "/home/debian"},
+		"nas-backup": {},
+	}
+	for m, l := range rates {
+		for _, id := range tous {
+			if _, ok := l[id]; !ok && (m != "pve1" || id != "maj-auto") {
+				ajout(m, "mirador_controle", 1, "id", id, "detail", "")
+			}
+		}
+		for id, detail := range l {
+			ajout(m, "mirador_controle", 0, "id", id, "detail", detail)
+		}
+		ajout(m, "mirador_dossiers_lus", 1)
+	}
+	ajout("vps-web", "mirador_programme_suspect", 1, "motif", "tmp", "chemin", "/tmp/.X11/kworkerds", "conteneur", "", "compte", "www-data")
+	ajout("vm-docker", "mirador_programme_suspect", 2, "motif", "efface", "chemin", "/usr/bin/containerd-shim-runc-v2", "conteneur", "", "compte", "root")
+	ajout("vps-web", "mirador_dossier_suivi", 34, "genre", "choisi", "dossier", "/etc/nginx")
+	ajout("vps-web", "mirador_dossier_ecarte", 1, "dossier", "/var/www", "raison", "trop")
 }

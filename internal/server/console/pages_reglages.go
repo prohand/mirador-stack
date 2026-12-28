@@ -951,6 +951,7 @@ var champsAgent = []champAgent{
 	{Nom: "systemd", Titre: "Collecte systemd", Genre: "bool"},
 	{Nom: "systemd_ignorer", Titre: "Unités systemd ignorées", Genre: "liste", Aide: "séparées par des virgules"},
 	{Nom: "mises_a_jour", Titre: "Mises à jour en attente", Genre: "bool"},
+	{Nom: "fichiers_surveilles", Titre: "Fichiers et dossiers à surveiller", Genre: "liste", Aide: "séparés par des virgules, ex. /etc/nginx, /opt/appli ; alerte si un fichier est ajouté, changé ou effacé"},
 	{Nom: "metriques", Titre: "Métriques de la machine", Genre: "bool", Aide: "non = logs seulement (l'agent n'envoie que ses propres métriques)"},
 	{Nom: "journal", Titre: "Logs du journal", Genre: "bool", Aide: "non avec « Logs Docker » non = métriques seulement"},
 	{Nom: "logs_docker", Titre: "Logs Docker", Genre: "bool"},

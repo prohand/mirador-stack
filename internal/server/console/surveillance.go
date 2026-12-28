@@ -3,6 +3,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -91,7 +92,10 @@ type vueSurveillance struct {
 	Composants   []composantSurv
 	Certs        []certSurv
 	MotifsAjout  []motifSurv
-	NbRetires    int // composants et certificats retirés
+	// Fichiers et dossiers choisis (SPEC § 511) ; Fichiers : l'agent sait le faire.
+	Fichiers  bool
+	Choisis   []motifSurv
+	NbRetires int // composants et certificats retirés
 	// Assistant root plus ancien que l'agent : il n'est mis à jour qu'en
 	// relançant le script d'installation (jamais automatiquement).
 	VersionRacine, VersionAgent string
@@ -133,7 +137,8 @@ const metriquesSurv = metriquesHorloge + `|mirador_agent_detecte|node_hwmon_temp
 	// Assistant root (12/11) : sa version, et le compte rendu de chaque
 	// chemin de certificat ajouté dans l'interface.
 	`mirador_agent_root_info|mirador_agent_certificats_chemin_fichiers|mirador_agent_certificats_chemin_lus|` +
-	`mirador_agent_certificats_chemin_ecartes|mirador_agent_root_a_jour`
+	`mirador_agent_certificats_chemin_ecartes|mirador_agent_root_a_jour|` +
+	`mirador_dossiers_lus|mirador_dossier_suivi|mirador_dossier_ecarte`
 
 func exprSurv(machine string) string {
 	return fmt.Sprintf(`{instance=%q,__name__=~%q}`, machine, metriquesSurv)
@@ -202,12 +207,16 @@ type releve struct {
 	motifsFichiers      map[string]float64            // chemin ajouté → fichiers trouvés
 	motifsLus           map[string]float64            // chemin ajouté → certificats lus
 	motifsEcartes       map[string]map[string]float64 // chemin → raison → fichiers écartés
+	dossiersLus         bool                          // l'assistant sait suivre des dossiers
+	choisisLus          map[string]float64            // chemin → fichiers suivis
+	choisisEcartes      map[string]string             // chemin → raison
 }
 
 func lireReleve(ech []alertes.Echantillon) releve {
 	r := releve{detecte: map[string][]string{}, pools: map[string]string{}, grappes: map[string]float64{},
 		services: map[string]bool{}, montages: map[string]float64{},
-		motifsFichiers: map[string]float64{}, motifsLus: map[string]float64{}, motifsEcartes: map[string]map[string]float64{}}
+		motifsFichiers: map[string]float64{}, motifsLus: map[string]float64{}, motifsEcartes: map[string]map[string]float64{},
+		choisisLus: map[string]float64{}, choisisEcartes: map[string]string{}}
 	for i := range ech {
 		e := &ech[i]
 		v := e.Valeur
@@ -280,6 +289,14 @@ func lireReleve(ech []alertes.Echantillon) releve {
 				r.motifsEcartes[ch] = map[string]float64{}
 			}
 			r.motifsEcartes[ch][etq("raison")] = v
+		case "mirador_dossiers_lus":
+			r.dossiersLus = true
+		case "mirador_dossier_suivi":
+			if etq("genre") == "choisi" {
+				r.choisisLus[etq("dossier")] = v
+			}
+		case "mirador_dossier_ecarte":
+			r.choisisEcartes[etq("dossier")] = etq("raison")
 		case "node_disk_io_time_seconds_total":
 			r.disques = append(r.disques, etq("device"))
 		case "node_network_receive_bytes_total":
@@ -556,6 +573,35 @@ func completerElements(v *vueSurveillance, cfg *distant.ConfigDistante, r *relev
 	for _, m := range liste(cfg.CertificatsAjout) {
 		v.MotifsAjout = append(v.MotifsAjout, resultatMotif(m, r, v.RacineAncienne, l))
 	}
+	for _, m := range liste(cfg.FichiersSurveilles) {
+		v.Choisis = append(v.Choisis, resultatChoisi(m, r, l))
+	}
+}
+
+// raisonsChoisis : pourquoi un chemin n'est pas suivi (racine.DossierChoisi).
+var raisonsChoisis = map[string]string{
+	"absent": "rien à ce chemin sur la machine",
+	"trop":   "trop de fichiers (200 par dossier, 400 par machine) : choisir un dossier plus précis",
+	"reseau": "sur un partage réseau : pas suivi",
+	"refuse": "lien vers un dossier non autorisé",
+}
+
+// resultatChoisi : ce que l'assistant a fait d'un chemin choisi (SPEC § 511).
+func resultatChoisi(m string, r *releve, l i18n.Langue) motifSurv {
+	s := motifSurv{Motif: m, Classe: "attention"}
+	n, suivi := r.choisisLus[m]
+	raison, ecarte := r.choisisEcartes[m]
+	switch {
+	case suivi:
+		s.Resultat, s.Classe = compte(l, "%d fichier(s) suivi(s)", int(n)), "ok"
+	case ecarte:
+		s.Resultat = i18n.T(l, cmp.Or(raisonsChoisis[raison], "pas suivi"))
+	case !r.dossiersLus:
+		s.Resultat = i18n.T(l, "pas lu : assistant root absent, trop ancien, ou MIRADOR_SECURITE=non")
+	default:
+		s.Resultat, s.Classe = i18n.T(l, "pas encore lu (l'assistant root passe toutes les 15 min)"), ""
+	}
+	return s
 }
 
 // resultatMotif : phrase du compte rendu d'un chemin ajouté (langue l).
@@ -620,7 +666,7 @@ func (c *Console) surveillanceL(ctx context.Context, m flotte.InfoMachine, t tim
 	ech, _ := c.instant(ctx, exprSurv(m.Nom), t)
 	v := classerSurveillanceL(cfg, ech, m.Surveillance(), l)
 	v.Groupe = m.Groupe
-	v.Elements = m.Elements()
+	v.Elements, v.Fichiers = m.Elements(), m.Fichiers()
 	for i := range v.Certs {
 		if c := &v.Certs[i]; !c.Retire {
 			c.Jours = int(time.Unix(c.FinS, 0).Sub(t).Hours() / 24)
@@ -907,7 +953,7 @@ func (c *Console) postSurveillance(q *req, m flotte.InfoMachine) error {
 	if err != nil {
 		return err
 	}
-	if elements != nil && !m.Elements() {
+	if _, fichiers := elements["fichiers_surveilles"]; elements != nil && (!m.Elements() || fichiers && !m.Fichiers()) {
 		return fmt.Errorf("le choix élément par élément demande un agent plus récent sur %s : le mettre à jour d'abord", m.Nom)
 	}
 	if len(genres) == 0 && !services && elements == nil {
@@ -976,6 +1022,7 @@ func (c *Console) postSurveillance(q *req, m flotte.InfoMachine) error {
 //	c.CHEMIN (certificat) = retirer | retablir
 //	cm.MOTIF (chemin ajouté) = retirer
 //	certificats_nouveaux = chemins à ajouter, un par ligne
+//	fs.CHEMIN (fichier surveillé) = retirer ; fichiers_nouveaux = à ajouter
 //
 // Renvoie les clés à écrire (nil = liste vide, clé retirée), ou nil si rien
 // n'a changé.
@@ -995,9 +1042,11 @@ func choixElements(q *req, cfg *distant.ConfigDistante) (map[string]any, error) 
 		"ignorer_montages":    ensemble(cfg.IgnorerMontages),
 		"certificats_ignorer": ensemble(cfg.CertificatsIgnorer),
 		"certificats_ajout":   ensemble(cfg.CertificatsAjout),
+		"fichiers_surveilles": ensemble(cfg.FichiersSurveilles),
 	}
 	cleDe := map[string]string{"e.disque.": "ignorer_disques", "e.interface.": "ignorer_interfaces",
-		"e.montage.": "ignorer_montages", "c.": "certificats_ignorer", "cm.": "certificats_ajout"}
+		"e.montage.": "ignorer_montages", "c.": "certificats_ignorer", "cm.": "certificats_ajout", "fs.": "fichiers_surveilles"}
+	chemins := map[string]bool{"certificats_ajout": true, "fichiers_surveilles": true} // ajoutés par l'utilisateur
 	changees := map[string]bool{}
 	n := 0
 	for champ, valeurs := range q.r.PostForm {
@@ -1013,11 +1062,11 @@ func choixElements(q *req, cfg *distant.ConfigDistante) (map[string]any, error) 
 				return nil, errors.New("trop d'éléments dans la demande")
 			}
 			switch {
-			case valeurs[0] == "retirer" && cle == "certificats_ajout":
+			case valeurs[0] == "retirer" && chemins[cle]:
 				delete(listes[cle], nom)
 			case valeurs[0] == "retirer":
 				listes[cle][nom] = true
-			case (valeurs[0] == "retablir" || valeurs[0] == "oublier") && cle != "certificats_ajout":
+			case (valeurs[0] == "retablir" || valeurs[0] == "oublier") && !chemins[cle]:
 				// « Oublier » (fichier ou élément supprimé de la machine) : comme
 				// « Rétablir », il quitte la liste des retraits ; s'il existe
 				// encore, il est de nouveau envoyé.
@@ -1039,8 +1088,24 @@ func choixElements(q *req, cfg *distant.ConfigDistante) (map[string]any, error) 
 		listes["certificats_ajout"][ligne] = true
 		changees["certificats_ajout"] = true
 	}
+	for _, ligne := range strings.Split(q.r.PostFormValue("fichiers_nouveaux"), "\n") {
+		if ligne = strings.TrimSpace(ligne); ligne == "" {
+			continue
+		}
+		if len(ligne) > 1 {
+			ligne = strings.TrimSuffix(ligne, "/")
+		}
+		if err := config.ValiderCheminSurveille(ligne); err != nil {
+			return nil, fmt.Errorf("chemin à surveiller refusé : %v", err)
+		}
+		listes["fichiers_surveilles"][ligne] = true
+		changees["fichiers_surveilles"] = true
+	}
 	if len(changees) == 0 {
 		return nil, nil
+	}
+	if len(listes["fichiers_surveilles"]) > config.MaxCheminsSurveilles {
+		return nil, fmt.Errorf("%d fichiers ou dossiers à surveiller au plus", config.MaxCheminsSurveilles)
 	}
 	if len(listes["certificats_ajout"]) > config.MaxMotifsDistants {
 		return nil, fmt.Errorf("%d chemins de certificats ajoutés au plus", config.MaxMotifsDistants)

@@ -27,7 +27,8 @@ const CleCyberAcceptes = "cyber.acceptes"
 // qui a une machine (TestRevue2512GenresCyber le vérifie).
 var genresCyberMachine = map[string]bool{"ssh-vide": true, "ssh-root": true, "ssh-mdp": true, "cles": true, "port": true,
 	"ct": true, "ct-port": true, "sudo": true, "sudo-peu": true, "support": true, "oubli": true,
-	"cle-faible": true, "win-av": true, "win-sig": true, "win-disque": true, "img": true, "sauv": true, "parti": true, "secret-log": true}
+	"cle-faible": true, "win-av": true, "win-sig": true, "win-disque": true, "img": true, "sauv": true, "parti": true, "secret-log": true,
+	"trace": true, "trace-refus": true, "bilan": true}
 
 // PointAccepte : un point accepté.
 type PointAccepte struct {
