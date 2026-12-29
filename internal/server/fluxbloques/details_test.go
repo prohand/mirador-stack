@@ -14,6 +14,7 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/base"
+	"mirador-stack/internal/server/stockage"
 )
 
 // Ports et règles d'une adresse (SPEC § 543) : la somme est toujours celle des
@@ -63,6 +64,10 @@ func TestPortsAdresse(t *testing.T) {
 	if s := lire(10); s != "vps tcp/443 DROP_IN: 30|fw tcp/22 règle 81 11|fw tcp/22 règle 82 3|fw   7|" {
 		t.Error(s)
 	}
+	// La ligne sans port date de l'heure d'avant les détails, pas de la dernière.
+	if l, err := m.PortsAdresse(t.Context(), ip, h0.Add(-time.Hour), horloge, 10); err != nil || len(l) != 4 || l[3].Le != h0.Truncate(time.Hour).Unix() || l[1].Le != horloge.Truncate(time.Hour).Unix() {
+		t.Errorf("heures : %+v %v", l, err)
+	}
 	if s := lire(1); s != "vps tcp/443 DROP_IN: 30|fw tcp/22 règle 81 11|fw   10|" {
 		t.Error(s)
 	}
@@ -90,6 +95,26 @@ func TestPortsAdresse(t *testing.T) {
 	m.Nettoyer(t.Context())
 	if err := db.QueryRow(`SELECT count(*) FROM heures WHERE genre = 'd'`).Scan(&lignes); err != nil || lignes != 0 {
 		t.Errorf("%d lignes après 9 jours, %v", lignes, err)
+	}
+}
+
+// Un ping bloqué (pas de port) est noté « icmp » (SPEC § 547).
+func TestICMPNote(t *testing.T) {
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "flux.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	h := time.Date(2026, 12, 29, 22, 18, 0, 0, time.UTC)
+	e, _ := Nouveau(context.Background(), Options{DB: db, Detail: true, Maintenant: func() time.Time { return h }})
+	so, _ := Nouveau(context.Background(), Options{Maintenant: func() time.Time { return h }})
+	f := NouveauFlux(e, so)
+	f.Lignes(false, []stockage.Ligne{{T: h.UnixMilli(), Msg: "[12345.6] DROP_IN: IN=eth0 OUT= MAC=00 SRC=45.143.203.10 DST=1.2.3.4 LEN=84 TOS=0x00 PREC=0x00 TTL=50 ID=1 PROTO=ICMP TYPE=8 CODE=0 ID=1 SEQ=2",
+		Champs: map[string]string{"host": "proxy", "ident": "kernel"}}})
+	e.Ecrire(t.Context(), true)
+	l, err := e.PortsAdresse(t.Context(), "45.143.203.10", h, h, 10)
+	if err != nil || len(l) != 1 || l[0].Port != "icmp" {
+		t.Errorf("ICMP pas noté : %+v %v", l, err)
 	}
 }
 

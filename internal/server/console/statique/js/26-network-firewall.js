@@ -29,6 +29,70 @@
     eteindre();
   });
   svg.addEventListener('mouseleave', eteindre);
+
+  // Téléphone (SPEC § 548) : les trois colonnes tiennent dans la largeur de
+  // l'écran. Même dessin, places resserrées ; les textes passent sur les
+  // liens. Sans JavaScript : le grand dessin, à faire glisser.
+  var X = [200, 494, 800], EPAIS = 12; // places posées par le serveur (flux_page.go)
+  var zone = svg.parentElement, bloc = svg.closest('.flux-reseau');
+  var etroit = window.matchMedia('(max-width: 640px)');
+  var avant = [], largeur = 0;
+  function poser(el, nom, val) {
+    avant.push([el, nom, nom === 'data' ? el.data : el.getAttribute(nom)]);
+    if (nom === 'data') el.data = val; else el.setAttribute(nom, val);
+  }
+  function defaire() {
+    while (avant.length) {
+      var a = avant.pop();
+      if (a[1] === 'data') a[0].data = a[2]; else if (a[2] === null) a[0].removeAttribute(a[1]); else a[0].setAttribute(a[1], a[2]);
+    }
+    largeur = 0;
+    bloc.classList.remove('serre', 'petit');
+  }
+  function resserrer() {
+    if (!etroit.matches) { if (largeur) defaire(); return; }
+    var style = getComputedStyle(zone);
+    var l = Math.floor(zone.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+    if (l < 200 || l === largeur) return;
+    defaire();
+    largeur = l;
+    bloc.classList.add('serre');
+    bloc.classList.toggle('petit', l < 310); // très petit téléphone : lettres un peu plus petites
+    var e = 8, places = [0, Math.round(l * (l < 310 ? 0.37 : 0.4)), l - e];
+    // Un lien part du bord droit d'un bloc, arrive au bord gauche du suivant.
+    function chemin(d) {
+      var n = d.match(/-?[\d.]+/g).map(Number), x1 = n[0], i = Math.abs(x1 - X[0] - EPAIS) < 1 ? 0 : 1;
+      var a = places[i] + e, b = places[i + 1], rang = 0;
+      return d.replace(/-?[\d.]+/g, function (t) {
+        if (rang++ % 2) return t;
+        var x = Number(t);
+        return Math.abs(x - x1) < 1 ? a : Math.abs(x - X[i + 1]) < 1 ? b : (a + b) / 2;
+      });
+    }
+    poser(svg, 'viewBox', '0 0 ' + l + ' ' + svg.getAttribute('viewBox').split(' ')[3]);
+    rubans.forEach(function (r) { poser(r, 'd', chemin(r.getAttribute('d'))); poser(r, 'data-centre', chemin(r.getAttribute('data-centre'))); });
+    svg.querySelectorAll('text.col').forEach(function (t, i) { poser(t, 'x', i === 2 ? l : places[i]); });
+    svg.querySelectorAll('g.noeud').forEach(function (g) {
+      var bord = g.querySelector('rect.nd'), i = X.indexOf(Number(bord.getAttribute('x')));
+      if (i < 0) return;
+      poser(bord, 'x', places[i]);
+      poser(bord, 'width', e);
+      g.querySelectorAll('text').forEach(function (t) {
+        poser(t, 'x', places[i]);
+        poser(t, 'dx', i === 2 ? -7 : e + (i === 1 ? 11 : 7));
+      });
+      var fond = g.querySelector('.fond-pilule');
+      if (!fond) return;
+      var nom = g.querySelector('.lib').firstChild; // le nom seul, sans l'outil
+      if (nom.data.length > 11) poser(nom, 'data', nom.data.slice(0, 10) + '…');
+      poser(fond, 'x', places[i]);
+      poser(fond, 'transform', 'translate(' + (e + 4) + ' -18)');
+      var textes = [].map.call(g.querySelectorAll('text'), function (t) { return t.getComputedTextLength(); });
+      poser(fond, 'width', Math.ceil(Math.max.apply(null, textes)) + 14);
+    });
+  }
+  resserrer();
+  window.addEventListener('resize', resserrer);
 })();
 
 // Choix d'un pare-feu (SPEC § 140) : la pastille choisie est rendue visible

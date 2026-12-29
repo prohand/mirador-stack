@@ -5,6 +5,7 @@ package console
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/server/messagerie"
@@ -86,8 +87,13 @@ func (c *Console) portsAdresse(q *req, ip string, debut time.Time) (l []portBloq
 	for _, x := range ports {
 		total += int(x.N)
 		p := portBloque{PareFeu: x.PareFeu, Port: x.Port, Service: nomsServices[x.Port], Regle: x.Regle, N: int(x.N), Le: x.Le}
-		if p.Port == "?" {
+		switch {
+		case p.Port == "?":
 			p.Port = ""
+		case strings.HasPrefix(p.Port, "icmp"): // pas de port : le protocole (SPEC § 547)
+			p.Port = "ICMP" + p.Port[len("icmp"):]
+		case !strings.Contains(p.Port, "/"):
+			p.Port = strings.ToUpper(p.Port)
 		}
 		l = append(l, p)
 	}

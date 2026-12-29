@@ -85,8 +85,23 @@ func (m *Magasin) PortsAdresse(ctx context.Context, ip string, debut, fin time.T
 			reste.N -= p.N
 		}
 		if reste.N > 0 {
+			// L'heure du dernier blocage sans port, pas celle du dernier
+			// blocage tout court (SPEC § 547). Échec : l'heure du total.
+			if le, err := m.dernierSansPort(ctx, ip, t.Nom, debut, fin); err == nil && le > 0 {
+				reste.Le = le
+			}
 			out = append(out, reste)
 		}
 	}
 	return out, nil
+}
+
+// dernierSansPort : dernière heure où ce pare-feu a compté plus de blocages de
+// l'adresse que de ports notés (avant la 0.55.0, ou au-delà des bornes).
+func (m *Magasin) dernierSansPort(ctx context.Context, ip, pf string, debut, fin time.Time) (le int64, err error) {
+	err = m.opt.DB.QueryRowContext(ctx, `WITH RECURSIVE h(x) AS (VALUES(?) UNION ALL SELECT x + 3600 FROM h WHERE x + 3600 <= ?)
+		SELECT coalesce(max(x), 0) FROM h CROSS JOIN heures t ON t.heure = x AND t.genre = '`+gIP+`' AND t.a = ? AND t.b = ?
+		WHERE t.n > (SELECT coalesce(sum(d.n), 0) FROM heures d WHERE d.heure = x AND d.genre = '`+gDetail+`' AND d.a = t.a AND substr(d.b, 1, length(?)) = ?)`,
+		debut.Unix()/3600*3600, fin.Unix(), ip, pf, pf+SepChemin, pf+SepChemin).Scan(&le)
+	return le, err
 }

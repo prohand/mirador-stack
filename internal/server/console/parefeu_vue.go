@@ -173,6 +173,17 @@ type ligneSource struct {
 	Lien                                      string
 }
 
+// Logs d'un pare-feu dans le tableau « Sources » (SPEC § 549 ; avant :
+// « reçues » et « oui, limitée », sans dire quoi).
+const journalRecu = "reçus par mirador"
+
+func journalOuRien(bloques int) string {
+	if bloques == 0 {
+		return "aucun blocage écrit en 24 h"
+	}
+	return journalRecu
+}
+
 // tableauSources : toutes les machines dont le pare-feu est relevé ou qui
 // ont envoyé des blocages (24 h, les deux sens), les plus actives d'abord.
 func (c *Console) tableauSources(ctx context.Context, t time.Time) []ligneSource {
@@ -238,17 +249,17 @@ func (c *Console) tableauSources(ctx context.Context, t time.Time) []ligneSource
 		case r.Lecture == fluxbloques.LectureNon:
 			l.Journal, l.Classe = "lecture désactivée", ""
 		case !connu && outils[m] == "" && l.Bloques > 0:
-			l.PareFeu, l.Journal, l.Classe = "équipement (collecteur)", "reçues", "ok"
+			l.PareFeu, l.Journal, l.Classe = "équipement (collecteur)", journalRecu, "ok"
 		case !connu:
 			l.Journal, l.Classe, l.Detail = "inconnue", "", "assistant root à mettre à jour"
 		case n == 0 && l.Bloques > 0:
-			l.Journal, l.Classe, l.Detail = "reçues", "ok", "règle non vue par l'assistant root"
+			l.Journal, l.Classe, l.Detail = journalRecu, "ok", "règle non vue par l'assistant root"
 		case n == 0:
-			l.Journal, l.Classe, l.Detail = "aucune règle log", "erreur", "règle à ajouter"
+			l.Journal, l.Classe, l.Detail = "aucun", "erreur", "le pare-feu bloque sans l'écrire : règle LOG à ajouter"
 		case sansLimite[m] > 0:
-			l.Journal, l.Classe, l.Detail = "oui, sans limite", "attention", "limite conseillée"
+			l.Journal, l.Classe, l.Detail = journalOuRien(l.Bloques), "attention", "aucune limite de lignes : en mettre une est conseillé"
 		default:
-			l.Journal, l.Classe = "oui, limitée", "ok"
+			l.Journal, l.Classe, l.Detail = journalOuRien(l.Bloques), "ok", "nombre de lignes limité par la règle : il peut y avoir plus de paquets bloqués"
 		}
 		out = append(out, *l)
 	}

@@ -19,7 +19,7 @@ var (
 	vuesMachines = []string{"site", "groupe", "liste"}
 	// « paquets » : machines à mettre à jour ; « securite » : celles qui ont
 	// des paquets de sécurité (case du haut, pas de bouton, SPEC § 183.7).
-	filtresMachines = []string{"", "problemes", "agents", "collecteurs", "paquets", "securite"}
+	filtresMachines = []string{"", "problemes", "agents", "collecteurs", "paquets", "securite", "valider"}
 )
 
 // attenteVisibles : machines en attente montrées d'office ; au-delà, un
@@ -96,6 +96,7 @@ func (f filtresPage) Lien(cle, valeur string) string {
 // recherche), affiché sur les boutons.
 type compteursFiltres struct {
 	Toutes, Problemes, Agents, Collecteurs int
+	AValider                               int // machines à éléments « à valider » (pastille du menu, SPEC § 546)
 }
 
 // groupeMachines : un bloc de la page (un site, un groupe, ou la liste).
@@ -103,6 +104,8 @@ type groupeMachines struct {
 	Titre     string // vide : « sans site » / « sans groupe » ; vue liste : pas de titre
 	Machines  []vueMachine
 	Problemes int
+	Securite  int            // machines à mettre à jour (paquets de sécurité), pas un problème (SPEC § 546)
+	Lignes    []tuileMachine // les mêmes que Machines, avec leurs mesures : présentation « Tableau »
 	Tuiles    []tuileMachine // présentation en tuiles (SPEC § 120)
 	Petites   []tuileMachine // machines sans mesures : petites tuiles (SPEC § 265)
 	// Grand parc (SPEC § 141) : bloc replié (tout va bien) ou réduit aux
@@ -113,7 +116,9 @@ type groupeMachines struct {
 	LienTout string
 }
 
-// Probleme : machine muette ou dont la mise à jour a échoué.
+// Probleme : machine muette, mise à jour de l'agent en échec, alerte en cours
+// ou disque bientôt plein (problemeMachine). Un seul compte pour la case
+// « À regarder », le filtre et les blocs (SPEC § 546).
 func (v vueMachine) Probleme() bool { return v.Muette || v.MajEchec != "" || v.PointAttention }
 
 // Collecteur : machine de type collecteur du LAN.
@@ -138,6 +143,8 @@ func (f filtresPage) garde(v vueMachine) bool {
 		return v.Paquets > 0
 	case "securite":
 		return v.PaquetsSecurite > 0
+	case "valider":
+		return v.AValider > 0
 	}
 	return true
 }
@@ -183,6 +190,9 @@ func (f filtresPage) compter(ms []vueMachine) compteursFiltres {
 		c.Toutes++
 		if v.Probleme() {
 			c.Problemes++
+		}
+		if v.AValider > 0 {
+			c.AValider++
 		}
 		if v.Collecteur() || v.ReleveePar != "" {
 			c.Collecteurs++
@@ -234,6 +244,9 @@ func regrouperMachines(ms []vueMachine, f filtresPage) []groupeMachines {
 		for _, v := range g.Machines {
 			if v.Probleme() {
 				g.Problemes++
+			}
+			if v.PaquetsSecurite > 0 {
+				g.Securite++
 			}
 		}
 		out = append(out, g)

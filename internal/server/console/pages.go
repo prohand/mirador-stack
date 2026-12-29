@@ -624,7 +624,7 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		if m != nil {
 			approuvees[i].Paquets, approuvees[i].PaquetsSecurite = m.Paquets, m.PaquetsSecurite
 		}
-		approuvees[i].PointAttention = pointMachine(approuvees[i], m) != "ok"
+		approuvees[i].PointAttention = problemeMachine(approuvees[i], m)
 	}
 	d.Approuvees, d.Sites = len(approuvees), len(sites)
 	d.Compteurs = d.Filtres.compter(approuvees)
@@ -656,7 +656,8 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		}
 	}
 	for i := range d.Groupes {
-		d.Groupes[i].Tuiles, d.Groupes[i].Petites = separerPetites(tuilesDe(d.Groupes[i].Machines, mesures))
+		d.Groupes[i].Lignes = tuilesDe(d.Groupes[i].Machines, mesures)
+		d.Groupes[i].Tuiles, d.Groupes[i].Petites = separerPetites(d.Groupes[i].Lignes)
 		for _, m := range d.Groupes[i].Machines {
 			d.AvecAdresse = d.AvecAdresse || m.AdresseVue != ""
 		}
@@ -2197,6 +2198,8 @@ type ligneParc struct {
 	PleinOu                       string // lequel : « /var », « Volume 1 (RAID) » (SPEC § 458)
 	PleinUrgent                   bool   // moins de 7 jours
 	Alertes                       int    // alertes actives hors sourdine, sans les Prises
+	AlerteNom                     string // la plus grave, la première si égalité (SPEC § 546)
+	AlerteID                      int64
 	Prises                        int    // prises en charge, sans les critiques (voir sansCouleur)
 	ClasseAlertes                 string // gravité la plus forte
 	Nouveautes                    int    // éléments détectés « à valider »
@@ -2278,6 +2281,7 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 	}
 	pire := map[string]string{}
 	nombre, prises := map[string]int{}, map[string]int{}
+	premiere := map[string]resumeAlerte{}
 	for _, a := range actives {
 		if a.Etat != "active" || a.Sourdine != "" {
 			continue
@@ -2287,8 +2291,8 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 			continue
 		}
 		nombre[a.Machine]++
-		if a.Gravite == alertes.Critique || pire[a.Machine] == "" {
-			pire[a.Machine] = a.Gravite
+		if p := pire[a.Machine]; p == "" || a.Gravite == alertes.Critique && p != alertes.Critique {
+			pire[a.Machine], premiere[a.Machine] = a.Gravite, a
 		}
 	}
 	valeurs := func(expr string) map[string]float64 {
@@ -2336,6 +2340,9 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 			l.PleinDans, l.PleinOu, l.PleinUrgent = pleinDans(d.jours), d.ou, d.jours < 7
 		}
 		l.Alertes, l.Prises, l.Nouveautes = nombre[m.Nom], prises[m.Nom], nouveautes[m.Nom]
+		if a, ok := premiere[m.Nom]; ok {
+			l.AlerteNom, l.AlerteID = libelleRegle(a.Regle), a.ID
+		}
 		l.Paquets, l.PaquetsSecurite = -1, 0
 		if v, ok := paquets[m.Nom]; ok {
 			l.Paquets, l.PaquetsSecurite = int(v), int(securite[m.Nom])

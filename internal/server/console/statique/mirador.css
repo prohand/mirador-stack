@@ -2559,6 +2559,7 @@ details.bandeau-attente .defile { background: var(--carte); border-radius: 12px;
 [data-affichage-machines="tuiles"] .vue-tableau, [data-affichage-machines="tableau"] .vue-tuiles { display: none; }
 .titre-tuiles { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 18px 0 10px; }
 .titre-tuiles h2 { margin: 0; font-size: 17px; }
+.tuile-machine .pastille.raison, td.raisons .pastille { white-space: normal; overflow-wrap: anywhere; max-width: 100%; border-radius: 12px; }
 .grille-tuiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
 .tuile-machine { position: relative; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .tuile-machine:hover { border-color: var(--accent); }
@@ -3276,6 +3277,14 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .page-flux .chemin { grid-template-columns: auto 12px auto 12px auto 1fr; } .page-flux .chemin small, .page-flux .chemin .jauge { display: none; }
 }
 .page-flux .flux-reseau .flux-glisser { padding: 0 16px; }
+/* Très petit téléphone : lettres un peu plus petites, sinon les titres se touchent. */
+.page-flux .flux-reseau.petit .flux-sankey .col { font-size: 8.5px; letter-spacing: 0; }
+.page-flux .flux-reseau.serre.petit .flux-sankey .lib { font-size: 11px; } .page-flux .flux-reseau.petit .flux-sankey .val { font-size: 10.5px; }
+/* Téléphone (SPEC § 548) : les trois colonnes dans la largeur, posées par 26-network-firewall.js. */
+.page-flux .flux-reseau.serre .flux-sankey { min-width: 0; }
+.page-flux .flux-reseau.serre .flux-glisser, .page-flux .flux-reseau.serre .flux-sankey .outil, .page-flux .flux-reseau.serre .flux-sankey .col .nb { display: none; }
+.page-flux .flux-reseau.serre .flux-sankey .lib { font-size: 12.5px; } .page-flux .flux-reseau.serre .flux-sankey .fin { text-anchor: start; }
+.page-flux .flux-reseau.serre .flux-sankey .vise text, .page-flux .flux-reseau.serre .flux-sankey .col:last-of-type { text-anchor: end; }
 @media (hover: none) { .page-flux .flux-indic span:first-child { display: none; } }
 
 /* --- Classements des flux bloqués (SPEC § 139, maquette C validée le 27/11) --- */

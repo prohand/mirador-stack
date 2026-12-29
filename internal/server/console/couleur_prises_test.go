@@ -19,8 +19,10 @@ import (
 func TestCouleurSansPrises(t *testing.T) {
 	b := nouveauBanc(t)
 	b.machinesApprouvees(t, "critique", "mixte", "prise", "saine")
+	num := int64(0)
 	al := func(m, g string, prise bool) resumeAlerte {
-		return resumeAlerte{Machine: m, Gravite: g, Etat: "active", Acquittee: prise}
+		num++
+		return resumeAlerte{ID: num, Regle: "CpuEleve", Machine: m, Gravite: g, Etat: "active", Acquittee: prise}
 	}
 	q := &req{t: b.h.maintenant(), l: i18n.FR, r: httptest.NewRequest("GET", "/", nil)}
 	parc := b.c.parc(q, []resumeAlerte{
@@ -30,8 +32,8 @@ func TestCouleurSansPrises(t *testing.T) {
 	})
 	attendu := map[string]ligneParc{
 		"prise":    {ClasseEtat: "ok", Etat: "En ligne", Prises: 2},
-		"mixte":    {ClasseEtat: "attention", Etat: "Avertissement", Alertes: 1, Prises: 1},
-		"critique": {ClasseEtat: "erreur", Etat: "Critique", Alertes: 1},
+		"mixte":    {ClasseEtat: "attention", Etat: "Avertissement", Alertes: 1, Prises: 1, AlerteID: 4},
+		"critique": {ClasseEtat: "erreur", Etat: "Critique", Alertes: 1, AlerteID: 5},
 		"saine":    {ClasseEtat: "ok", Etat: "En ligne"},
 	}
 	if len(parc) != len(attendu) {
@@ -41,6 +43,10 @@ func TestCouleurSansPrises(t *testing.T) {
 		a := attendu[l.Nom]
 		if l.ClasseEtat != a.ClasseEtat || l.Etat != a.Etat || l.Alertes != a.Alertes || l.Prises != a.Prises {
 			t.Errorf("%s : %s %s, %d alertes, %d prises", l.Nom, l.ClasseEtat, l.Etat, l.Alertes, l.Prises)
+		}
+		// Page Machines : l'alerte est nommée, avec son lien (SPEC § 546).
+		if l.AlerteID != a.AlerteID || (l.AlerteNom != "") != (a.AlerteID != 0) || l.AlerteNom == "CpuEleve" {
+			t.Errorf("%s : alerte %d %q", l.Nom, l.AlerteID, l.AlerteNom)
 		}
 	}
 	// Page Machines : point vert, pastille grise en dernier.

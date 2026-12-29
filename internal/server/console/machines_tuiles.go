@@ -50,9 +50,11 @@ type machineSecurite struct {
 // machineARegarder : une machine de la case « À regarder » et sa raison.
 type machineARegarder struct {
 	nom      string
+	muette   bool
 	majEchec bool
 	disque   *ligneParc // disque bientôt plein (nom et délai)
 	alertes  int
+	alerte   string // son nom, s'il n'y en a qu'une
 }
 
 // tuileMachine : une machine (ou un collecteur avec ses équipements).
@@ -76,6 +78,13 @@ const pucesMax = 4
 type puceEquipement struct {
 	Nom, Point string
 	Prises     int // alertes prises en charge (infobulle de l'aperçu)
+}
+
+// problemeMachine : la machine a un problème à regarder. Les paquets de
+// sécurité n'en sont pas un : ils ont leur case et leur filtre (SPEC § 546 ;
+// avant, « À regarder 2 » menait à « Problèmes (13) »).
+func problemeMachine(v vueMachine, m *ligneParc) bool {
+	return v.Muette || v.VuLe == 0 || v.MajEchec != "" || m != nil && (m.Alertes > 0 || m.PleinDans != "")
 }
 
 // pointMachine : couleur du point d'une machine.
@@ -149,12 +158,14 @@ func calculerCases(ms []vueMachine, mesures map[string]*ligneParc, enAttente int
 			c.EnLigne++
 		}
 		switch {
+		case v.Muette || v.VuLe == 0:
+			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, muette: true})
 		case v.MajEchec != "":
 			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, majEchec: true})
 		case m != nil && m.PleinDans != "":
 			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, disque: m})
-		case m != nil && m.Alertes > 0 && !v.Muette:
-			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, alertes: m.Alertes})
+		case m != nil && m.Alertes > 0:
+			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, alertes: m.Alertes, alerte: m.AlerteNom})
 		}
 		if m != nil && m.Paquets > 0 {
 			c.MachinesPaquets++
@@ -191,10 +202,14 @@ func (c casesMachines) DetailRegarderL(langue string) string {
 	textes := make([]string, 0, len(c.regarder))
 	for _, r := range c.regarder {
 		switch {
+		case r.muette:
+			textes = append(textes, i18n.Tf(l, "%s : muette", r.nom))
 		case r.majEchec:
 			textes = append(textes, i18n.Tf(l, "%s : mise à jour en échec", r.nom))
 		case r.disque != nil:
 			textes = append(textes, i18n.Tf(l, "%s : disque %s", r.nom, r.disque.PleinTexte(l)))
+		case r.alertes == 1 && r.alerte != "":
+			textes = append(textes, i18n.Tf(l, "%s : %s", r.nom, i18n.T(l, r.alerte)))
 		default:
 			textes = append(textes, accorderTexteL(l, i18n.Tf(l, "%s : %d alerte(s)", r.nom, r.alertes)))
 		}

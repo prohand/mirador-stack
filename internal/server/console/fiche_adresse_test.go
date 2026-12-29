@@ -89,6 +89,12 @@ func TestFicheAdresse(t *testing.T) {
 	bloquer(5*24*time.Hour, "fw", "règle 81", 3389, 40)
 	bloquer(3*time.Hour, "fw", "règle <b>7", 22, 12)
 	bloquer(2*time.Hour, "vps", "DROP_IN:", 443, 5)
+	// Ping et GRE : pas de port, le protocole est écrit (SPEC § 547).
+	horloge = m
+	for proto, ip := range map[string]string{"icmp": "203.0.113.78", "gre": "203.0.113.79"} {
+		f.Recevoir("proxy", protocole.FluxBloque{IP: netip.MustParseAddr(ip), Proto: proto, N: 9}, m)
+	}
+	f.Ecrire(t.Context(), true)
 	horloge = m
 	so, err := fluxbloques.Nouveau(t.Context(), fluxbloques.Options{Maintenant: b.h.maintenant})
 	if err != nil {
@@ -113,6 +119,8 @@ func TestFicheAdresse(t *testing.T) {
 	pageContient(t, page("/address?ip=203.0.113.77"), []string{"7 jours <small class=\"doux\">57</small>", "tcp/3389"}, nil)
 	pageContient(t, page("/address?ip=203.0.113.77&periode=3"), []string{"3 jours <small class=\"doux\">17</small>"}, nil)
 	pageContient(t, page("/address?ip=203.0.113.77&periode=<x>"), []string{"57</small>"}, []string{"<x>"})
+	pageContient(t, page("/address?ip=203.0.113.78"), []string{"<code>ICMP</code>"}, []string{"pas notés"})
+	pageContient(t, page("/address?ip=203.0.113.79"), []string{"<code>GRE</code>"}, nil)
 	// Le tableau mène à la fiche, avec le même nombre.
 	pageContient(t, page("/cybersecurity?vue=adresses"), []string{`href="/address?ip=203.0.113.77&amp;periode=hier#pare-feu"`, ">17</a>"}, []string{"#ssh"})
 	pageContient(t, page("/cybersecurity?vue=adresses&periode=7j"), []string{`periode=7j#pare-feu"`, ">57</a>"}, nil)

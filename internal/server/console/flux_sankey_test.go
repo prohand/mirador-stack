@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"os"
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -214,5 +216,17 @@ func TestTailleParc(t *testing.T) {
 	}
 	if err := EcrireTailleParc(ctx, b.db, 99999, "admin", time.Now()); err == nil {
 		t.Error("taille hors bornes acceptée")
+	}
+}
+
+// Téléphone (SPEC § 548) : le script resserre le schéma d'après les places
+// posées par le serveur ; elles doivent être les mêmes des deux côtés.
+func TestPlacesDuSchemaTelephone(t *testing.T) {
+	js, err := os.ReadFile("statique/js/26-network-firewall.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if places := fmt.Sprintf("var X = [%.0f, %.0f, %.0f], EPAIS = %.0f;", sankeyXPays, sankeyXPF, sankeyXPorts, sankeyLargeur); !strings.Contains(string(js), places) {
+		t.Errorf("26-network-firewall.js : %q attendu", places)
 	}
 }
