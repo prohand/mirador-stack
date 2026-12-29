@@ -2583,3 +2583,11 @@ pour tous les écrans.
 - Recherche sur `preauth`, mot que sshd écrit à la fin de chaque connexion coupée avant d'avoir réussi. Pas de lignes gardées pour la machine : c'est dit, sans lien vers une page vide.
 
 **Coût** : une recherche bornée à l'ouverture de l'alerte, comme pour les autres. **Test** : `TestLogsDeLAlerte`.
+
+## 522. Lien vers un bloc : titre visible (accord du 29/12) **[À valider]**
+
+- **Défaut** : un lien vers un bloc d'une page (« Ce qui remplit le disque » depuis une alerte, par exemple) arrivait avec le titre du bloc caché sous les onglets
+  de la machine, ou sous la barre du haut sur téléphone.
+- **Correction** : le bloc s'arrête 70 px plus bas, dans toutes les pages. Une règle de style, aucun script.
+
+**Coût et menaces** : rien de nouveau. **Vérifié** à 390, 768, 1024 et 1400 px.
