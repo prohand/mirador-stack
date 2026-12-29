@@ -40,10 +40,6 @@ func barresFlux(b fluxbloques.Bilan) ([]barreFlux, [3]string, string) {
 	return barresFluxL(i18n.FR, b)
 }
 
-func bullesFlux(pays []fluxbloques.Compte) []bulleFlux {
-	return bullesFluxL(i18n.FR, pays)
-}
-
 func resumeGroupe(as []vueAlerte, vue string, sites map[string]string) string {
 	return resumeGroupeL(i18n.FR, as, vue, sites)
 }

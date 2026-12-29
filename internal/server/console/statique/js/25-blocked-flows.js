@@ -21,6 +21,9 @@
   var centres = {};
   try { centres = JSON.parse(carte ? carte.getAttribute('data-centres') : '{}') || {}; } catch (e) { centres = {}; }
   var maison = (carte ? carte.getAttribute('data-maison') : '0,0').split(',').map(Number);
+  var zoom = page.querySelector('[data-carte-zoom]');
+  var zone = zoom ? zoom.getAttribute('viewBox').split(' ').map(Number) : null;
+  function dansZone(p) { return p[0] >= zone[0] && p[0] <= zone[0] + zone[2] && p[1] >= zone[1] && p[1] <= zone[1] + zone[3]; }
   var actifs = {}; // pays → éléments dessinés (un seul jeu par pays)
   var MAX_FIL = 6, VIE = 10000;
 
@@ -30,16 +33,22 @@
     if (parent) parent.appendChild(e);
     return e;
   }
-  function voyage(parent, chemin, duree, debut) {
-    var c = el('circle', { r: 3.5, 'class': 'voyageur' }, parent);
+  function voyage(parent, chemin, duree, debut, rayon) {
+    var c = el('circle', { r: rayon || 3.5, 'class': 'voyageur' }, parent);
     var a = el('animateMotion', { dur: duree, begin: debut || 'indefinite', fill: 'freeze', path: chemin }, c);
     try { a.beginElement(); } catch (e) { /* ancien navigateur : point immobile */ }
     setTimeout(function () { c.remove(); }, 2600);
   }
   function surCarte(ev) {
     if (!carte || !traits || !ev.pays || !centres[ev.pays]) return;
-    var p = centres[ev.pays], x = p[0], y = p[1];
-    var mx = (x + maison[0]) / 2, my = Math.min(y, maison[1]) - Math.abs(x - maison[0]) * 0.25 - 12;
+    // Un pays d'Europe se montre dans le zoom ; si vos pare-feu sont ailleurs,
+    // le trait part quand même sur la grande carte (SPEC § 539).
+    var p = centres[ev.pays], dedans = zone && dansZone(p), relie = !dedans || dansZone(maison);
+    var ech = dedans && relie ? 2.3 : 1, ici = ech > 1 ? zoom : carte, couche = ech > 1 ? zoom.querySelector('[data-carte-traits]') : traits;
+    // Le pays a un rond : c'est lui qui s'allume, son chiffre reste lisible.
+    var rond = ici.querySelector('[data-rond="' + CSS.escape(ev.pays) + '"]'), c = rond && rond.querySelector('circle');
+    var x = c ? Number(c.getAttribute('cx')) : p[0], y = c ? Number(c.getAttribute('cy')) : p[1];
+    var mx = (x + maison[0]) / 2, my = Math.min(y, maison[1]) - Math.abs(x - maison[0]) * 0.25 - 12 / ech;
     // Entrant : du pays vers vos pare-feu ; sortant : de vos pare-feu vers le pays.
     var d = page.getAttribute('data-flux-sens') === 'sortant'
       ? 'M' + maison[0] + ' ' + maison[1] + ' Q' + mx + ' ' + my + ' ' + x + ' ' + y
@@ -47,15 +56,19 @@
     var deja = actifs[ev.pays];
     if (deja) { clearTimeout(deja.minuteur); deja.g.classList.remove('eteint'); }
     else {
-      var g = el('g', {}, traits);
+      var g = el('g', {}, couche);
       el('path', { d: d, 'class': 'trait' }, g);
-      el('circle', { cx: x, cy: y, r: 11, 'class': 'halo' }, g);
-      el('circle', { cx: x, cy: y, r: 4.5, 'class': 'source' }, g);
+      if (!rond) {
+        el('circle', { cx: x, cy: y, r: 11 / ech, 'class': 'halo' }, g);
+        el('circle', { cx: x, cy: y, r: 4.5 / ech, 'class': 'source' }, g);
+      }
       deja = actifs[ev.pays] = { g: g };
     }
-    voyage(deja.g, d, '1.2s');
+    if (rond) rond.classList.add('vif');
+    voyage(deja.g, d, '1.2s', '', 3.5 / ech);
     deja.minuteur = setTimeout(function () {
       deja.g.classList.add('eteint');
+      if (rond) rond.classList.remove('vif');
       setTimeout(function () { if (actifs[ev.pays] === deja) { deja.g.remove(); delete actifs[ev.pays]; } }, 1600);
     }, VIE);
   }

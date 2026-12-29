@@ -168,7 +168,7 @@ type donneesFlux struct {
 	Sortant                 bool
 	Locales                 []rangFlux // sortants : adresses locales qui essaient de sortir
 	Table                   []ligneSource
-	Bulles                  []bulleFlux
+	Ronds                   rondsPays
 	Chemins                 []cheminVue
 	TopPays                 []rangFlux
 	LienReseau              string    // onglet « Mon réseau » (encadré « Réglage à faire » de Monde)
@@ -341,13 +341,13 @@ func (c *Console) pageFlux(q *req) {
 	}
 	d.Carte = carteFlux(parPays)
 	d.Bord, d.Grille = bordCarte, grilleCarte
-	d.Bulles = bullesFluxL(q.l, b.Pays)
 	d.Centres = centresJSON
 	if centre, ok := centresPays[lireInterface(q.r.Context(), c.db).PaysCarte]; ok {
 		d.Maison = centre
 	} else {
 		d.Maison = centresPays["FR"]
 	}
+	d.Ronds = rondsDesPays(q.l, parPays, d.Maison, func(code string) string { return lienFluxAvec(v, "pays", code, false) })
 	switch {
 	case !d.GeoIP:
 		d.CarteVide = q.T("GéoIP désactivée (Réglages › Fonctions) : pays inconnus")
@@ -1029,12 +1029,18 @@ func construireSankey(b fluxbloques.Bilan, v url.Values, outils map[string]strin
 	return s
 }
 
+// centresJSON : les mêmes places que les ronds, pour les points du direct.
 var centresJSON = func() string {
-	b, _ := json.Marshal(centresPays)
+	m := make(map[string][2]float64, len(centresPays))
+	for code := range centresPays {
+		p, _ := centreRond(code)
+		m[code] = [2]float64{math.Round(p[0]*10) / 10, math.Round(p[1]*10) / 10}
+	}
+	b, _ := json.Marshal(m)
 	return string(b)
 }()
 
-// bulleFlux : cercle chiffré sur un des pays les plus actifs (SPEC § 137).
+// bulleFlux : cercle chiffré sur un des pays les plus actifs (CrowdSec).
 type bulleFlux struct {
 	X, Y, R      float64
 	Texte, Titre string
@@ -1051,7 +1057,7 @@ func bullesFluxL(l i18n.Langue, pays []fluxbloques.Compte) []bulleFlux {
 		if len(out) >= 5 {
 			break
 		}
-		c, ok := centresPays[p.Nom]
+		c, ok := centreRond(p.Nom)
 		if !ok || p.N == 0 {
 			continue
 		}

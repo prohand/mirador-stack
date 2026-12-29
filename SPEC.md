@@ -2816,3 +2816,14 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : l'adresse de lecture reste donnée à curl par l'entrée standard (invisible dans `ps`) ; contrôle des lignes et ancienne liste gardée : inchangés.
 **Tests** : `TestScriptBlocageEssais` lance le vrai script, avec de faux curl, nft et sleep.
+
+## 539. Cartes Flux bloqués et Trafic web : ronds lisibles (retour du 29/12) **[À valider]**
+
+- **Vu** : les ronds d'Europe se couvraient, leurs chiffres se mélangeaient à la couleur des pays, et le Canada était montré dans l'Arctique.
+- **Maintenant**, comme la carte de Cybersécurité (§ 515) : ronds pleins, zoom sur l'Europe, deux ronds proches se poussent. Un clic sur un rond filtre par pays.
+- **Combien** : les 5 premiers pays hors d'Europe et les 8 premiers d'Europe. La couleur des pays dit le reste.
+- **En direct** : le rond du pays s'allume, son chiffre reste lisible ; les traits passent dessous. Un pays d'Europe s'allume dans le zoom.
+- **Tablette et écran moyen** : « Top pays » passe sous la carte ; il cachait l'Asie du Sud-Est.
+- **CrowdSec et grand écran** : seulement les places corrigées (Canada, Russie…).
+
+**Menaces** : aucune nouvelle, mêmes chiffres, même échappement. **Coût** : voir `PROGRES.md`. **Tests** : `TestRondsDesPays`, `TestGabaritsAvecDonnees`.

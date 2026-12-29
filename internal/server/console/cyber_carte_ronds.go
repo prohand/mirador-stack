@@ -84,12 +84,7 @@ const (
 // rondsAttaques : les ronds du monde et ceux du zoom. par : adresses par pays ;
 // remplir complète chaque rond (titre, lien).
 func rondsAttaques(l i18n.Langue, par map[string]int, maison [2]float64, remplir func(code string, n int, r *rondCarte)) (monde, europe []rondCarte) {
-	type lieu struct {
-		code string
-		n    int
-		p    [2]float64
-	}
-	var m, e []lieu
+	var m, e []lieuRond
 	plus, somme := 1, 0
 	for code, n := range par {
 		p, ok := centreRond(code)
@@ -97,36 +92,91 @@ func rondsAttaques(l i18n.Langue, par map[string]int, maison [2]float64, remplir
 			continue
 		}
 		if dansEurope(p) {
-			e, somme = append(e, lieu{code, n, p}), somme+n
+			e, somme = append(e, lieuRond{code, n, p}), somme+n
 		} else {
-			m = append(m, lieu{code, n, p})
+			m = append(m, lieuRond{code, n, p})
 		}
 		plus = max(plus, n)
 	}
 	if somme > 0 {
-		m = append(m, lieu{"", somme, [2]float64{zoneEurope[0] + zoneEurope[2]/2, zoneEurope[1] + zoneEurope[3]/2}})
+		m = append(m, lieuRond{"", somme, [2]float64{zoneEurope[0] + zoneEurope[2]/2, zoneEurope[1] + zoneEurope[3]/2}})
 		plus = max(plus, somme)
 	}
-	poser := func(lieux []lieu, echelle float64) (out []rondCarte) {
-		slices.SortFunc(lieux, func(a, b lieu) int { return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.code, b.code)) })
-		for _, x := range lieux {
-			r := rondCarte{Code: x.code, X: x.p[0], Y: x.p[1], R: rayonMin + (rayonMax-rayonMin)*math.Sqrt(float64(x.n)/float64(plus)), Texte: i18n.Valeur(l, nombreBulle(x.n))}
-			// Le chiffre tient dans le rond, sinon il reste dans l'infobulle.
-			if f := min(policeMax, 1.75*r.R/(.62*float64(max(1, len([]rune(r.Texte)))))); f >= policeMin && r.R >= 7 {
-				r.Police = f / echelle
-			}
-			r.R /= echelle
-			remplir(x.code, x.n, &r)
-			out = append(out, r)
+	return poserRonds(l, m, plus, 1, maison, remplir), poserRonds(l, e, plus, echelleEurope, maison, remplir)
+}
+
+// lieuRond : un nombre à montrer, et où.
+type lieuRond struct {
+	code string
+	n    int
+	p    [2]float64
+}
+
+func trierLieux(l []lieuRond) {
+	slices.SortFunc(l, func(a, b lieuRond) int { return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.code, b.code)) })
+}
+
+// poserRonds : taille, chiffre et place des ronds d'un dessin. plus : le plus
+// grand nombre des deux dessins, pour des tailles comparables.
+func poserRonds(l i18n.Langue, lieux []lieuRond, plus int, echelle float64, maison [2]float64, remplir func(code string, n int, r *rondCarte)) (out []rondCarte) {
+	trierLieux(lieux)
+	for _, x := range lieux {
+		r := rondCarte{Code: x.code, X: x.p[0], Y: x.p[1], R: rayonMin + (rayonMax-rayonMin)*math.Sqrt(float64(x.n)/float64(plus)), Texte: i18n.Valeur(l, nombreBulle(x.n))}
+		// Le chiffre tient dans le rond, sinon il reste dans l'infobulle.
+		if f := min(policeMax, 1.75*r.R/(.62*float64(max(1, len([]rune(r.Texte)))))); f >= policeMin && r.R >= 7 {
+			r.Police = f / echelle
 		}
-		var fixe *[2]float64
-		if echelle != 1 || !dansEurope(maison) {
-			fixe = &maison
-		}
-		ecarter(out, echelle, fixe)
-		return out
+		r.R /= echelle
+		remplir(x.code, x.n, &r)
+		out = append(out, r)
 	}
-	return poser(m, 1), poser(e, echelleEurope)
+	var fixe *[2]float64
+	if echelle != 1 || !dansEurope(maison) {
+		fixe = &maison
+	}
+	ecarter(out, echelle, fixe)
+	return out
+}
+
+// rondsPays : les ronds des cartes où la couleur du pays dit déjà le nombre
+// (Flux bloqués, Trafic web ; SPEC § 539). Seuls les premiers pays ont un rond,
+// et l'Europe n'est chiffrée que dans son zoom.
+type rondsPays struct {
+	Monde, Europe []rondCarte
+	PaysZoom      []string
+	Zone          [4]float64
+	MaisonZoom    bool // « vos serveurs » est dans le zoom
+}
+
+const (
+	rondsMonde   = 5
+	rondsDEurope = 8
+)
+
+func rondsDesPays(l i18n.Langue, par map[string]int, maison [2]float64, lien func(code string) string) rondsPays {
+	var m, e []lieuRond
+	for code, n := range par {
+		p, ok := centreRond(code)
+		switch {
+		case n <= 0 || !ok:
+		case dansEurope(p):
+			e = append(e, lieuRond{code, n, p})
+		default:
+			m = append(m, lieuRond{code, n, p})
+		}
+	}
+	trierLieux(m)
+	trierLieux(e)
+	m, e = m[:min(len(m), rondsMonde)], e[:min(len(e), rondsDEurope)]
+	plus := 1
+	for _, x := range append(slices.Clone(m), e...) {
+		plus = max(plus, x.n)
+	}
+	remplir := func(code string, n int, r *rondCarte) {
+		r.Titre, r.Lien = nomPaysCarte(l, code)+deuxPointsOutils(l)+i18n.Valeur(l, nombreLisible(n)), lien(code)
+	}
+	return rondsPays{Monde: poserRonds(l, m, plus, 1, maison, remplir), Europe: poserRonds(l, e, plus, echelleEurope, maison, remplir),
+		PaysZoom: paysDuZoom, Zone: zoneEurope, MaisonZoom: dansEurope(maison)}
 }
 
 // ecarter : deux ronds l'un sur l'autre se poussent, sans quitter leur pays de

@@ -1536,6 +1536,7 @@ Containers: nothing to do if the access log goes to standard output.
   30 days, always, or auto (7 days, then 30 and 90 if the address comes back).
   The **hosting provider** is written next to each address. Figures at the top
   of the page; bar under each number: share of the most blocked one in the list.
+  **Map**: a circle with a number for the most active countries, Europe enlarged in a corner; clicking a circle filters the page.
   **Packets blocked by the list**: those your VPSs dropped because the address is in the list. OPNsense reads the list but does not give
   this figure. **Firewall blocks** (addresses and ranges to confirm): all the blocks of your firewalls. Same name in
   Cybersecurity (tile, Attacks, Monthly report). Packets dropped by the list on your VPSs are not counted there.

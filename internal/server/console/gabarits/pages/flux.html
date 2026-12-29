@@ -20,15 +20,15 @@
 {{template "flux-onglets" $d}}
 {{if eq $d.Vue "monde"}}
 <section class="flux-mappe" aria-label="{{t "Carte du monde"}}">
-<div class="flux-sur-carte">
+<div class="flux-sur-carte carte-teintee">
 <div class="flux-titre-carte"><h2>{{ic "globe"}}{{if $d.Sortant}}{{t "Vers où vont les flux bloqués"}}{{else}}{{t "D'où viennent les flux bloqués"}}{{end}}</h2><span>{{$d.NomPeriode}}{{if $d.Direct}} · {{t "points : dernières 10 s"}}{{end}}</span></div>
 {{if $d.CarteVide}}<p class="flux-vide-carte">{{$d.CarteVide}}.</p>{{end}}
-<svg class="flux-monde" viewBox="0 0 1000 520" role="img" aria-label="{{t "Carte du monde des flux bloqués par pays"}}" data-flux-carte data-centres="{{$d.Centres}}" data-maison="{{index $d.Maison 0}},{{index $d.Maison 1}}">
+<div class="ca-mappe"><svg class="flux-monde ca-monde" viewBox="0 0 1000 520" role="img" aria-label="{{t "Carte du monde des flux bloqués par pays"}}" data-flux-carte data-centres="{{$d.Centres}}" data-maison="{{index $d.Maison 0}},{{index $d.Maison 1}}">
 <path d="{{$d.Bord}}" class="ocean"/><path d="{{$d.Grille}}" class="grille"/>
-{{range $d.Carte}}<path d="{{.D}}" class="pays n{{.Niveau}}" data-code="{{.Code}}"><title>{{.Nom}}{{t " : "}}{{if .N}}{{nombre .N}} {{accord .N "bloqué(s)"}}{{else}}{{t "aucun"}}{{end}}</title></path>{{end}}
-<g data-flux-traits></g>
-{{range $d.Bulles}}<g class="bulle"><circle cx="{{printf "%.1f" .X}}" cy="{{printf "%.1f" .Y}}" r="{{printf "%.1f" .R}}"><title>{{.Titre}}</title></circle><text x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" dy="4">{{.Texte}}</text></g>{{end}}
-<circle cx="{{index $d.Maison 0}}" cy="{{index $d.Maison 1}}" r="16" class="maison-halo"/><circle cx="{{index $d.Maison 0}}" cy="{{index $d.Maison 1}}" r="5.5" class="maison"><title>{{t "Vos pare-feu"}}</title></circle></svg>
+{{range $d.Carte}}<path{{if .Code}} id="cp-{{.Code}}"{{end}} d="{{.D}}" class="pays n{{.Niveau}} ct{{.Niveau}}" data-code="{{.Code}}"><title>{{.Nom}}{{t " : "}}{{if .N}}{{nombre .N}} {{accord .N "bloqué(s)"}}{{else}}{{t "aucun"}}{{end}}</title></path>{{end}}
+<g data-flux-traits></g>{{template "carte-zone" $d.Ronds}}
+<circle cx="{{index $d.Maison 0}}" cy="{{index $d.Maison 1}}" r="5" class="maison"><title>{{t "Vos pare-feu"}}</title></circle></svg>
+{{template "carte-zoom" (dict "R" $d.Ronds "Maison" $d.Maison "Titre" (t "Vos pare-feu"))}}</div>
 {{with $d.TopPays}}<div class="flux-classement"><h3>{{t "Top pays"}} · {{$d.NomPeriode}}</h3><ol>{{range .}}<li>{{if .Lien}}<a href="{{.Lien}}">{{drapeau .Code}} {{.Nom}}</a>{{else}}<span>{{drapeau .Code}} {{.Nom}}</span>{{end}}<b>{{nombre .N}}</b><i class="largeur-{{.Pct}}"></i></li>{{end}}</ol></div>{{end}}
 <div class="flux-legende-carte"><span class="g1"></span>{{t "peu"}}<span class="g5"></span>{{t "beaucoup"}}<span class="sep"></span><span class="bul"></span>{{t "blocages par pays"}}{{if $d.Direct}}<span class="sep"></span><span class="pt"></span>{{t "à l'instant"}}{{end}}<span class="sep"></span><span class="mai"></span>{{t "vos pare-feu"}}</div>
 </div>

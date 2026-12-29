@@ -212,4 +212,3 @@
 {{else}}<p class="vide">{{t "Pas de bilan pour cette machine : il faut Linux, l'agent à jour et son assistant root (page Agents)."}}</p>{{end}}</section>{{end}}
 {{define "type-attaque"}} <a class="type-attaque" href="{{.Lien}}" target="_blank" rel="noopener noreferrer" title="{{t .Nom}}">{{t .NomEtape}} · {{.ID}}</a>{{end}}
 {{/* Un rond de la carte des attaques, ou de son zoom (SPEC § 515). */}}
-{{define "ca-rond"}}{{if .Lien}}<a href="{{.Lien}}" tabindex="-1" class="ca-rond{{if .Choisi}} choisi{{end}}">{{else}}<g class="ca-rond">{{end}}<title>{{.Titre}}</title><circle cx="{{printf "%.1f" .X}}" cy="{{printf "%.1f" .Y}}" r="{{printf "%.1f" .R}}"/>{{if .Police}}<text x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" font-size="{{printf "%.1f" .Police}}">{{.Texte}}</text>{{end}}{{if .Lien}}</a>{{else}}</g>{{end}}{{end}}

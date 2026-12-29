@@ -440,12 +440,18 @@
 - **Mesures** : rien de plus quand le premier essai réussit.
 - **À mettre à jour** : le serveur, puis le script une fois sur chaque serveur (Flux bloqués › Liste de blocage).
 
+## Cartes Flux bloqués et Trafic web lisibles (SPEC § 539) **[À valider]**
+
+- Ronds pleins, zoom sur l'Europe, plus de chevauchement, Canada à sa place.
+- **Mesures** : page de Flux bloqués 151 Ko au lieu de 146 (43 Ko compressée, 42 avant), rendue en 19 ms (25 avant) sur la démonstration.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521) et 0.52.0 (29/12, SPEC § 522 à 533). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 538.
+- **À valider** : SPEC § 491 à 539.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
