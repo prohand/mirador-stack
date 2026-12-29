@@ -35,9 +35,10 @@ func attaquesDemo(t *testing.T, s *Serveur) {
 	// Singapour (159.89) n'apparaît que depuis hier.
 	prefixes = prefixes[:len(prefixes)-2]
 	for jour := 1; jour < 7; jour++ {
-		if jour == 1 {
+		switch jour {
+		case 1:
 			prefixes = append(prefixes, "159.89", "61.177", "185.220")
-		} else if jour == 2 {
+		case 2:
 			prefixes = []string{"185.220", "45.143", "89.248", "167.94", "45.1", "177.71", "103.145", "14.162", "61.177"}
 		}
 		for i := range 14 + 10*(jour%2) {
@@ -55,6 +56,11 @@ func attaquesDemo(t *testing.T, s *Serveur) {
 		}
 		_, _ = s.dbFlux[0].Exec(`INSERT OR IGNORE INTO ssh_heures(heure, machine, n) VALUES (?, 'vps-web', ?)`, now.Unix()/3600*3600-int64(i)*3600, n)
 	}
+	// Réseaux bloqués depuis la carte (SPEC § 517) ; vus à l'instant : pas recomptés.
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.reseaux_bloques', ?, ?, 'demo')`, fmt.Sprintf(
+		`[{"nom":"Exemple Cloud SAS","le":%d,"ips":["198.51.100.1","198.51.100.2"]},
+		{"nom":"Hébergeur Exemple BV","le":%d,"ips":["203.0.113.1","203.0.113.2","203.0.113.3"],"vu":%d,"passees":7,"a_bloquer":5,"pays":"NL","encore":2,"machines":["nas-backup"]},
+		{"nom":"Reseau Test Ltd","le":%d,"ips":["203.0.113.40"],"vu":%[3]d}]`, now.Unix(), now.Unix()-5*86400, now.Unix(), now.Unix()-12*86400), now.Unix())
 	essai := func(le time.Time) attaques.Evenement {
 		e := attaques.Evenement{IP: ip(), Le: le}
 		switch x := r.IntN(10); {

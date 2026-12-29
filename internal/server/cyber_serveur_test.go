@@ -87,6 +87,13 @@ func TestSuiteCyber(t *testing.T) {
 	if m = lire(); m[cyber.MetriqueSSH] != "instance vps|" {
 		t.Errorf("attaque sur SSH : %q", m[cyber.MetriqueSSH])
 	}
+	if _, err := db.Exec(`WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 130)
+		INSERT INTO ssh_echecs(jour, ip, machine, n) SELECT ?, '45.1.1.' || i, 'web', 2 FROM k`, t0.Unix()/86400*86400); err != nil {
+		t.Fatal(err)
+	}
+	if m = lire(); m[cyber.MetriqueSSHLente] != "instance web|" {
+		t.Errorf("attaque lente : %q", m[cyber.MetriqueSSHLente])
+	}
 	// « C'est moi » : la suite se ferme.
 	if _, err := db.Exec(`INSERT INTO ssh_connues(prefixe, par, le) VALUES ('203.0.113.7/32', 'web:admin', 0)`); err != nil {
 		t.Fatal(err)

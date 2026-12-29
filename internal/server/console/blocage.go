@@ -677,7 +677,14 @@ func (c *Console) postBlocage(q *req) {
 			return
 		}
 		err := c.confirmerBlocage(ctx, q, r, q.r.PostForm["ip"], q.r.PostForm["plage"], f.texte("duree"))
+		if nom := f.texte("reseau"); err == nil && nom != "" { // depuis la carte des attaques (SPEC § 517)
+			if err := c.suivreReseau(q, nom, q.r.PostForm["ip"]); err != nil {
+				c.journal.Warn("suivi du réseau bloqué", "erreur", err)
+			}
+		}
 		c.retour(q, vers, err, "adresses confirmées : bloquées")
+	case "oublier_reseau":
+		c.retour(q, vers, c.oublierReseau(q, f.texte("reseau")), "réseau retiré du suivi ; ses adresses restent bloquées")
 	case "proteger":
 		err := c.protegerBlocage(ctx, q, r, append(slices.Clone(q.r.PostForm["ip"]), q.r.PostForm["plage"]...))
 		c.retour(q, vers, err, "adresses ajoutées à « jamais bloquées »")

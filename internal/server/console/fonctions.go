@@ -88,8 +88,8 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		if m.Coche {
 			l.Ouvrir = p.Ouvrir
 		}
-		switch {
-		case m.Cle == "olvid":
+		switch m.Cle {
+		case "olvid":
 			l.Dehors = "envoie les alertes choisies, chiffrées de bout en bout, une fois le canal réglé"
 			if c.olvidActive(ctx) {
 				l.Etat = pastilleEtat{"canal actif", "ok"}

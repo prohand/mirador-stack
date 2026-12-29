@@ -95,7 +95,7 @@ func TestRevue2512RelevesSuivent(t *testing.T) {
 	if err := EnregistrerSondes(ctx, b.db, []essais.Sonde{{Nom: "box", Type: essais.TCP, Cible: "192.168.1.1:443", Depuis: "col", Machine: "pare-feu"}}, "admin", t0); err != nil {
 		t.Fatal(err)
 	}
-	avant, etag = doc()
+	avant, _ = doc()
 	if err := Renommer(ctx, b.db, "col", "col-lan", "admin", t0); err != nil {
 		t.Fatal(err)
 	}

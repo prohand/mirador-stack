@@ -100,6 +100,9 @@ func (c *Console) tourPointsCyber(ctx context.Context, t time.Time) {
 	if err := c.figerRapport(ctx, t); err != nil && ctx.Err() == nil {
 		c.journal.Warn("cybersécurité : rapport du mois", "erreur", err)
 	}
+	if err := c.tourReseauxSuivis(ctx, t); err != nil && ctx.Err() == nil {
+		c.journal.Warn("cybersécurité : réseaux bloqués", "erreur", err)
+	}
 	c.direDeparts(ctx, t)
 	c.direRapport(ctx, t)
 }

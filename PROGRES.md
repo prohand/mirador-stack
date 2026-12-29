@@ -358,12 +358,19 @@
 - **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
 - **Vérifié** : huit apparences jour et nuit, 320 à 1400 px, grand écran de 390 à 1920 px, anglais, clavier, impression, contraste élevé.
 
+## Attaques : attaque SSH lente, suite d'un blocage, nettoyage du code (SPEC § 517) **[À valider]**
+
+- Alerte « Attaque lente sur SSH » (beaucoup d'adresses, peu d'essais chacune), bloc « Réseaux bloqués : la suite », `golangci-lint` à 0.
+- **Mesures** : alerte lente, 40 000 lignes (le plus gardé) : 27 ms et 3 Ko par minute, soit 0,05 % d'un cœur. Suite des blocages : une fois par heure, et rien s'il n'y a
+  pas de réseau suivi.
+- **Disque** : rien de plus pour l'alerte ; suivi : 40 Ko au plus. **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 516.
+- **À valider** : SPEC § 491 à 517.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

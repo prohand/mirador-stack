@@ -401,6 +401,11 @@ cscli machines delete NOM-DU-COMPTE
 - **Ports les plus visés** (côté arrêtées) : en paquets, pas en adresses. Un clic ouvre Flux bloqués sur ce port.
 - **Alerte « Attaque sur SSH »** (Linux, FreeBSD) : 100 connexions ratées ou plus en une heure sur une machine, et trois fois la plus grosse heure de la semaine
   d'avant. Elle reste 24 h, puis se ferme. Rien les deux premiers jours après la mise à jour.
+- **Alerte « Attaque lente sur SSH »** : 100 adresses différentes ou plus en un jour sur une machine, avec peu d'essais chacune, et trois fois
+  le plus gros jour de la semaine d'avant. Elle se ferme à la fin du lendemain. Bloquer ne suffit pas : passez SSH en clé seulement.
+- **Réseaux bloqués : la suite** (sous la carte) : après un blocage depuis la carte, dit dès le lendemain si ce réseau est revenu. « Plus rien » : le
+  blocage a servi. « Pas bloquées » : d'autres adresses du même réseau, à bloquer aussi. « Bloquées, passent encore » : la machine citée ne lit
+  sans doute pas la liste de blocage. Suivi 30 jours ; « Ne plus suivre » ne débloque rien.
 - **▲ 5** : 5 adresses de plus hier qu'avant-hier. **Nouveau** : rien de ce pays les cinq jours d'avant. Absent les premiers jours (il
   faut de quoi comparer) et sur 7 jours. Jours comptés à l'heure universelle : un jour va de 1 h à 1 h en France l'hiver, de 2 h à 2 h l'été.
 - **Attaques en direct** (bouton « En direct, grand écran ») : à laisser sur un écran mural. Ronds : adresses passées depuis hier. Trait bleu : arrêtée au pare-feu ; trait

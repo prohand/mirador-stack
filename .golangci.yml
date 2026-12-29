@@ -1,0 +1,43 @@
+# Contrôle du code : golangci-lint run
+# Ce qui est coupé l'est par choix ; tout le reste doit donner « 0 issues ».
+version: "2"
+linters:
+  settings:
+    staticcheck:
+      checks:
+        - all
+        - -ST1000 # commentaire de paquet
+        - -ST1003 # noms à l'anglaise (Id, Url)
+        - -ST1005 # erreurs qui commencent par un nom propre (OPNsense, Olvid)
+        - -ST1016
+        - -ST1020 # forme anglaise des commentaires
+        - -ST1021
+        - -ST1022
+        - -QF1001 # !(a && b) : souvent plus lisible tel quel
+    errcheck:
+      # Fermetures et affichages : aucune suite à donner à une erreur.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - os.Remove
+        - os.RemoveAll
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Rows).Close
+        - (*database/sql.Conn).Close
+        - (*database/sql.Tx).Rollback
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck]
+      - path: _test\.go
+        text: SA1019|SA4000|SA4016 # voulu dans les tests (octets du format écrits en clair, deux appels de suite)
+      - source: defer .*Close\(
+        linters: [errcheck]
+      - path: _commun\.go|journal/evenements\.go
+        linters: [unused] # sert seulement à une autre version (Windows, FreeBSD)
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

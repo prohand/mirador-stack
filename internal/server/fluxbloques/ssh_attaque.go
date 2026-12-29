@@ -17,6 +17,7 @@ const (
 	attaqueSSHFois  = 3   // et tant de fois la plus grosse heure d'avant
 	attaqueSSHRecul = 2 * secondesDuJour
 	garderSSHHeures = 9 * secondesDuJour
+	attaqueSSHIPs   = 100 // attaque lente : adresses différentes en un jour
 )
 
 // heureSSH : une heure (début, en secondes) d'une machine.
@@ -76,11 +77,16 @@ func ecrireHeuresSSH(ctx context.Context, tx *sql.Tx, lot map[heureSSH]int) erro
 // nettement la semaine d'avant. Rien les deux premiers jours : l'habitude n'est
 // pas connue.
 func (e *EchecsSSH) Attaques(ctx context.Context, t time.Time) (map[string]int, error) {
-	rows, err := e.DB.QueryContext(ctx, `SELECT machine, max(n) FILTER (WHERE heure > ?1 - 86400) AS jour FROM ssh_heures
+	return e.pics(ctx, t, t.Unix()-secondesDuJour)
+}
+
+// pics : machines dont une heure, après limite, dépasse nettement celles d'avant.
+func (e *EchecsSSH) pics(ctx context.Context, t time.Time, limite int64) (map[string]int, error) {
+	rows, err := e.DB.QueryContext(ctx, `SELECT machine, max(n) FILTER (WHERE heure > ?5) AS jour FROM ssh_heures
 		WHERE heure > ?1 - 8 * 86400 AND heure <= ?1 AND machine != ''
 			AND (SELECT min(heure) FROM ssh_heures WHERE machine = '') <= ?1 - ?4
-		GROUP BY machine HAVING jour >= ?2 AND jour >= ?3 * coalesce(max(n) FILTER (WHERE heure <= ?1 - 86400), 0)`,
-		t.Unix(), attaqueSSHMin, attaqueSSHFois, attaqueSSHRecul)
+		GROUP BY machine HAVING jour >= ?2 AND jour >= ?3 * coalesce(max(n) FILTER (WHERE heure <= ?5), 0)`,
+		t.Unix(), attaqueSSHMin, attaqueSSHFois, attaqueSSHRecul, limite)
 	if err != nil {
 		return nil, err
 	}
@@ -95,4 +101,44 @@ func (e *EchecsSSH) Attaques(ctx context.Context, t time.Time) (map[string]int, 
 		out[machine] = n
 	}
 	return out, rows.Err()
+}
+
+// AttaquesLentes : beaucoup d'adresses, peu d'essais chacune. Machine → nombre
+// d'adresses d'aujourd'hui ou d'hier (jours UTC), si un de ces jours dépasse
+// nettement ceux d'avant. Une machine déjà dite par Attaques ces deux jours-là
+// n'est pas redite.
+func (e *EchecsSSH) AttaquesLentes(ctx context.Context, t time.Time) (map[string]int, error) {
+	auj := t.Unix() / secondesDuJour * secondesDuJour
+	rows, err := e.DB.QueryContext(ctx, `SELECT machine, jour, count(*) FROM ssh_echecs WHERE jour >= ?1 - 7 * 86400 AND jour <= ?1 AND machine != ''
+			AND (SELECT min(heure) FROM ssh_heures WHERE machine = '') <= ?2
+		GROUP BY machine, jour ORDER BY machine, jour`, auj, t.Unix()-attaqueSSHRecul)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	avant, plus := "", 0 // plus : le plus gros jour déjà lu de cette machine
+	for rows.Next() {
+		var machine string
+		var jour int64
+		var n int
+		if err := rows.Scan(&machine, &jour, &n); err != nil {
+			return nil, err
+		}
+		if machine != avant {
+			avant, plus = machine, 0
+		}
+		if jour >= auj-secondesDuJour && n >= attaqueSSHIPs && n >= attaqueSSHFois*plus {
+			out[machine] = n
+		}
+		plus = max(plus, n)
+	}
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		return nil, err
+	}
+	rapides, err := e.pics(ctx, t, auj-secondesDuJour-1)
+	for machine := range rapides {
+		delete(out, machine)
+	}
+	return out, err
 }

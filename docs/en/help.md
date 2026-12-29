@@ -395,6 +395,11 @@ cscli machines delete ACCOUNT-NAME
 - **Most targeted ports** (stopped side): in packets, not addresses. A click opens Blocked flows on that port.
 - **"Attack on SSH" alert** (Linux, FreeBSD): 100 failed logins or more in one hour on a machine, and three times the busiest hour of the week before.
   It stays 24 h, then closes. Nothing during the first two days after the update.
+- **"Slow attack on SSH" alert**: 100 different addresses or more in one day on a machine, with few attempts each, and three times the busiest
+  day of the week before. It closes at the end of the next day. Blocking is not enough: switch SSH to keys only.
+- **Blocked networks: what came next** (below the map): after a block made from the map, tells from the next day whether that network came back. "Nothing more":
+  the block worked. "Not blocked": other addresses of the same network, to block too. "Blocked, still get through": the machine named
+  probably does not read the block list. Followed for 30 days; "Stop following" unblocks nothing.
 - **▲ 5**: 5 more addresses yesterday than the day before. **New**: nothing from that country in the five days before. Not shown the first
   days (there must be something to compare) nor over 7 days. Days are counted in UTC.
 - **Live attacks** ("Live, big screen" button): to leave on a wall screen. Circles: addresses that got through since yesterday. Blue line: stopped at the firewall; orange line: reached a

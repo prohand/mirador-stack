@@ -191,7 +191,7 @@ func lireModele(nom, texte string) (*gabarit.Gabarit, error) {
 	if len(t.Templates()) > 1 {
 		return nil, errors.New("define, template et block ne sont pas permis")
 	}
-	if t.Tree != nil && contientAppel(t.Tree.Root) {
+	if t.Tree != nil && contientAppel(t.Root) {
 		return nil, errors.New("define, template et block ne sont pas permis")
 	}
 	return g, nil

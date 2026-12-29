@@ -367,6 +367,7 @@ var reglesEvenement = map[string]string{
 	"FichierSensibleExpose":   "mirador_cyber_web_servi",
 	"AttaquesWeb":             "mirador_cyber_web_attaques",
 	"SshAttaque":              "mirador_cyber_ssh_attaque",
+	"SshAttaqueLente":         "mirador_cyber_ssh_lente",
 	"WindowsConnexionsRatees": "mirador_cyber_win_rates",
 	"JournalSecuriteEfface":   "mirador_cyber_win_journal_vide",
 	"AlerteLogsCritique":      "mirador_cyber_logs",

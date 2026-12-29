@@ -411,10 +411,11 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		l.Requetes = q.nombreTW(l.total)
 		l.Envoye = q.V(tailleLisible(int64(l.env)))
 		l.Recu = q.V(tailleLisible(int64(l.rec)))
-		if l.Site == "autres" {
+		switch l.Site {
+		case "autres":
 			l.Site = q.T("autres (au-delà de 50 sites)")
 			l.Lien = ""
-		} else if l.Site == "-" {
+		case "-":
 			l.Site = q.T("sans nom")
 		}
 		if l.TCP {

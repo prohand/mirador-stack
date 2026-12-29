@@ -102,11 +102,11 @@ func (c *Client) Connecter(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	switch {
-	case code == http.StatusOK:
+	switch code {
+	case http.StatusOK:
 		c.prefixe, c.csrf = "/proxy/network", entetes.Get("X-Csrf-Token")
 		return nil
-	case code == http.StatusNotFound:
+	case http.StatusNotFound:
 		code, _, err = c.poster(ctx, "/api/login", corps)
 		if err != nil {
 			return err

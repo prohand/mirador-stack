@@ -2480,7 +2480,7 @@ pour tous les écrans.
 **Honnêteté des chiffres**
 - Rapport : une adresse vue trois jours compte trois fois, la page le dit. Comparé seulement si les deux mois sont comptés depuis le 1er ; sinon la date de début est écrite.
 - Réseaux : cherchés pour 500 adresses par jour au plus. 40 pays et 20 réseaux gardés par jour : un très petit peut manquer.
-- Alerte SSH : une attaque lente (moins de 100 par heure) n'est pas vue ici ; elle reste sur la carte. Une attaque de même force dans la semaine ne la relance pas.
+- Alerte SSH : une attaque lente (moins de 100 par heure) n'est pas vue ici : voir § 517. Une attaque de même force dans la semaine ne la relance pas.
 
 **Menaces**
 - Se bloquer soi-même : mêmes contrôles que la liste de blocage, refaits à l'envoi ; administrateurs seulement, jeton du formulaire, trace dans l'audit.
@@ -2491,3 +2491,30 @@ pour tous les écrans.
 
 **Coût** : voir `PROGRES.md`. **Tests** : `TestBloquerReseau`, `TestRetourAttaques`, `TestRapportOrigines`, `TestAttaquesSSH`, `TestAttaquesSSHTropTot`, `TestPortsVises`,
 `TestSuiteCyber`, `TestAttaquesDirect`, `BenchmarkPortsEtAttaques`, `BenchmarkEvolution`.
+
+## 517. Attaques : attaque SSH lente, suite d'un blocage, nettoyage du code (accord du 29/12) **[À valider]**
+
+- **Alerte `SshAttaqueLente`** : par machine, 100 adresses différentes en un jour (UTC) et trois fois le plus gros des sept jours d'avant. Regarde aujourd'hui
+  et hier : elle se ferme à la fin du lendemain. Lue dans `ssh_echecs`, déjà gardé : rien de plus sur le disque.
+- **Pas deux alertes pour la même attaque** : si une heure de ces deux jours a déjà déclenché `SshAttaque` sur cette machine, la lente se tait.
+- **Réseaux bloqués : la suite** : un blocage depuis la carte est suivi 30 jours, 20 réseaux au plus. Compté une fois par heure, jamais à l'ouverture de la page :
+  - passées depuis : adresses de ce réseau qui ont encore passé le pare-feu ;
+  - pas bloquées : celles qui ne sont pas dans la liste, avec un lien pour les ajouter ;
+  - bloquées, passent encore : celles qu'on avait bloquées, avec trois machines au plus. Ces machines ne lisent sans doute pas la liste.
+- **Bloqué de nouveau** : le compte repart. **« Ne plus suivre »** : ne débloque rien.
+- **Nettoyage** : `golangci-lint` donnait 942 remarques, pas 14 (il en cachait la plupart). 847 sont des fermetures et des affichages sans suite à donner. Le tri est
+  écrit dans `.golangci.yml` ; ce qui comptait est corrigé, et l'outil donne maintenant 0. Aucun changement voulu dans le fonctionnement.
+- **Écarté** : les conditions que l'outil voulait retourner (`!(a && b)`) : moins lisibles, dont une dans la connexion.
+
+**Honnêteté des chiffres**
+- Le jour du blocage n'est pas compté : les adresses sont connues par jour, on ne sait pas si elles sont passées avant ou après.
+- Sur les 7 derniers jours au plus. « Plus rien » veut dire : rien vu passer, pas que le réseau a cessé d'essayer.
+- 5 000 couples adresse et machine gardés par jour : pendant une très grosse attaque, l'alerte compte au moins ce nombre.
+- Alerte lente : rien les deux premiers jours de comptage. Une machine toujours attaquée par 100 adresses par jour n'alerte pas : c'est son habitude.
+
+**Menaces**
+- Nom de réseau envoyé par la page : gardé seulement s'il est bien celui d'une des adresses bloquées ; échappé à l'affichage.
+- Suivi : administrateurs, jeton du formulaire. Taille bornée : 20 réseaux, les adresses d'un formulaire (100) par blocage.
+- Blocage pendant le compte : le réglage est relu avant d'être écrit, sous le même verrou que la liste de blocage.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestAttaquesLentes`, `TestSuiteCyber`, `TestSuiviReseau`, `BenchmarkPortsEtAttaques`.

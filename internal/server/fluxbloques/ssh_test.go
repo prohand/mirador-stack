@@ -181,6 +181,55 @@ func TestAttaquesSSH(t *testing.T) {
 	}
 }
 
+// Attaque lente (SPEC § 517) : beaucoup d'adresses, deux essais chacune.
+func TestAttaquesLentes(t *testing.T) {
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "flux.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	e, err := NouveauxEchecsSSH(t.Context(), db, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	auj := time.Now().Unix()/secondesDuJour*secondesDuJour + 5*secondesDuJour
+	poser := func(machine string, jours, n int) {
+		t.Helper()
+		if _, err := db.Exec(`WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?3)
+			INSERT INTO ssh_echecs(jour, ip, machine, n) SELECT ?1, '45.1.' || (i / 250) || '.' || (i % 250), ?2, 2 FROM k`, auj-int64(jours)*secondesDuJour, machine, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	poser("calme", 0, 99)
+	poser("neuve", 0, 150)
+	poser("hier", 1, 300)
+	poser("hier", 0, 320)     // suite de la même attaque : hier la dit déjà
+	poser("habituee", 4, 60)  // 3 × 60 = 180
+	poser("habituee", 0, 170) // pas assez
+	poser("ancienne", 3, 400) // finie depuis trois jours
+	poser("rapide", 0, 500)   // déjà dite par l'autre alerte
+	if _, err := db.Exec(`INSERT INTO ssh_heures VALUES (?, 'rapide', 900)`, auj); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Unix(auj+3600, 0)
+	l, err := e.AttaquesLentes(t.Context(), t0)
+	if err != nil || len(l) != 2 || l["neuve"] != 150 || l["hier"] != 300 {
+		t.Fatalf("%v (%v)", l, err)
+	}
+	if l, _ := e.AttaquesLentes(t.Context(), t0.AddDate(0, 0, 1)); len(l) != 1 || l["neuve"] != 150 {
+		t.Errorf("le lendemain : %v", l) // « hier » continue au même rythme : c'est devenu l'habitude
+	}
+	if l, _ := e.AttaquesLentes(t.Context(), t0.AddDate(0, 0, 2)); len(l) != 0 {
+		t.Errorf("deux jours après : %v", l)
+	}
+	if _, err := db.Exec(`UPDATE ssh_heures SET heure = ? WHERE machine = ''`, auj); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := e.AttaquesLentes(t.Context(), t0); len(l) != 0 {
+		t.Errorf("trop tôt : %v", l)
+	}
+}
+
 // Les deux premiers jours : l'habitude n'est pas connue.
 func TestAttaquesSSHTropTot(t *testing.T) {
 	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "flux.db"))
@@ -260,6 +309,18 @@ func BenchmarkPortsEtAttaques(b *testing.B) {
 		for b.Loop() {
 			if l, _ := m.PortsVises(b.Context(), t.AddDate(0, 0, -7), t, "", 6); len(l) != 6 {
 				b.Fatal(l)
+			}
+		}
+	})
+	if _, err := db.Exec(`WITH RECURSIVE k(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM k WHERE i < 39999)
+		INSERT INTO ssh_echecs(jour, ip, machine, n) SELECT ?1 - (i % 8) * 86400, '45.' || (i / 62500) || '.' || (i / 250 % 250) || '.' || (i % 250), 'm' || (i % 20), 3 FROM k`, h/86400*86400); err != nil {
+		b.Fatal(err)
+	}
+	b.Run("lentes", func(b *testing.B) { // 5 000 adresses par jour, le plus gardé
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := e.AttaquesLentes(b.Context(), t); err != nil {
+				b.Fatal(err)
 			}
 		}
 	})

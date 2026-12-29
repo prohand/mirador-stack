@@ -130,6 +130,7 @@ type donneesCyber struct {
 	NbRegles   int
 	Cles       vueCles
 	Carte      *carteAttaquesVue
+	Suivis     []ligneSuivi   // réseaux bloqués depuis la carte
 	Adresses   []adresseCyber // les premières de NbAdresses
 	NbAdresses int
 	// Colonnes montrées seulement s'il y a quelque chose dedans.
@@ -541,6 +542,7 @@ func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	f := lireFiltreAttaques(q.r.URL.Query())
 	a := c.attaquesDepuis(ctx, f.Pays, debutAttaques(f.Semaine, t), t)
 	d.Carte = c.carteAttaques(q, f, a)
+	d.Suivis = c.reseauxSuivis(ctx)
 	d.Adresses = d.Carte.filtrer(a.Adresses)
 	d.NbAdresses = len(d.Adresses)
 	nb := maxAdressesCyber

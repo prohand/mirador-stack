@@ -578,17 +578,17 @@ func questionDNS(ctx context.Context, serveur, nom string, typ dnsmessage.Type, 
 		return nil, 0, err
 	}
 	rep, err := echangeDNS(ctx, "udp", serveur, paquet, o)
-	if err == nil && rep.Header.Truncated {
+	if err == nil && rep.Truncated {
 		rep, err = echangeDNS(ctx, "tcp", serveur, paquet, o)
 	}
 	if err != nil {
 		return nil, 0, err
 	}
-	if rep.Header.ID != id || !rep.Header.Response {
+	if rep.ID != id || !rep.Response {
 		return nil, 0, errors.New("réponse DNS qui ne correspond pas à la question")
 	}
-	if rep.Header.RCode != dnsmessage.RCodeSuccess && rep.Header.RCode != dnsmessage.RCodeNameError {
-		return nil, rep.Header.RCode, fmt.Errorf("serveur DNS : %s", rep.Header.RCode)
+	if rep.RCode != dnsmessage.RCodeSuccess && rep.RCode != dnsmessage.RCodeNameError {
+		return nil, rep.RCode, fmt.Errorf("serveur DNS : %s", rep.RCode)
 	}
 	var adresses []string
 	for _, r := range rep.Answers {
@@ -599,7 +599,7 @@ func questionDNS(ctx context.Context, serveur, nom string, typ dnsmessage.Type, 
 			adresses = append(adresses, netip.AddrFrom16(b.AAAA).String())
 		}
 	}
-	return adresses, rep.Header.RCode, nil
+	return adresses, rep.RCode, nil
 }
 
 // echangeDNS : envoie la question et lit une réponse (TCP : longueur sur

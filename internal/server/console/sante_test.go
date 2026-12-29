@@ -143,7 +143,7 @@ func TestTourSante(t *testing.T) {
 	}
 	b.h.avancer(2 * time.Minute)
 	b.c.tourSante(ctx, b.h.maintenant())
-	if b.c.sante.le == premier {
+	if b.c.sante.le.Equal(premier) {
 		t.Error("pas de recalcul après 2 min")
 	}
 	// Sans sauvegarde : au moins un service à regarder.

@@ -893,6 +893,13 @@ func ReglesMirador() []Regle {
 			Description: "Au moins 100 en une heure, et trois fois la plus grosse heure de la semaine d'avant. Voir d'où ça vient et bloquer : " +
 				"page Cybersécurité, onglet Attaques. Le plus sûr : SSH par clé seulement, ou ouvert à vos adresses seulement.",
 			Note: "SPEC § 516 ; reste affichée 24 h ; rien les deux premiers jours"}),
+		m(Regle{Nom: "SshAttaqueLente", Groupe: "securite", Absence: AbsenceFermer,
+			Expr:    `max by (instance) (mirador_cyber_ssh_lente) > 0`,
+			Gravite: Avertissement,
+			Resume:  "{{ $value }} adresses différentes ont raté SSH dans la journée sur {{ $labels.instance }}, bien plus que d'habitude",
+			Description: "Peu d'essais par adresse, pour passer inaperçu : bloquer les adresses une par une ne suffit pas. Au moins 100 adresses en un jour, " +
+				"et trois fois le plus gros jour de la semaine d'avant. Le plus sûr : SSH par clé seulement, ou ouvert à vos adresses seulement.",
+			Note: "SPEC § 517 ; jours UTC ; se ferme à la fin du lendemain ; pas envoyée en plus de SshAttaque"}),
 		m(Regle{Nom: "WindowsConnexionsRatees", Groupe: "securite", Absence: AbsenceFermer,
 			Expr:    `max by (instance, adresse) (mirador_cyber_win_rates) >= 20`,
 			Gravite: Avertissement,

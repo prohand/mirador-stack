@@ -126,9 +126,9 @@ func (c *client) connecter(ctx context.Context) (string, error) {
 		return "", err
 	}
 	defer rep.Body.Close()
-	switch {
-	case rep.StatusCode == http.StatusOK:
-	case rep.StatusCode == http.StatusUnauthorized, rep.StatusCode == http.StatusForbidden:
+	switch rep.StatusCode {
+	case http.StatusOK:
+	case http.StatusUnauthorized, http.StatusForbidden:
 		return "", errors.New("CrowdSec refuse le compte : nom ou mot de passe faux, ou compte pas validé (cscli machines list)") //nolint:staticcheck // nom propre
 	default:
 		return "", errReponse(rep)
