@@ -559,6 +559,14 @@ then start again from a clean backup and change passwords and keys.
 - **"Original lines not in the Logs page"**: the log is read and counted on the machine without being sent (web server file),
   or the lines are already deleted (Settings › Retention).
 
+## "Processor taken by the hosting provider" alert
+
+- **What it is**: the hypervisor does not leave the processor to your machine ("steal"). Your programs are not the cause.
+- **When**: more than 10 % for 5 min; ends below 5 %. Adjustable in Configuration › Rules.
+- **"High CPU" and load**: the message and the alert page give the share taken by the hosting provider, from 5 %.
+- **What to do**: send the figure and the time to the hosting provider (`sar -u`, `%steal` column), ask for another physical machine.
+- **VM at home**: too many virtual processors on the hypervisor.
+
 <a id="rapport-du-mois"></a>
 ## Monthly report
 

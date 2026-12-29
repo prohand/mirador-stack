@@ -2827,3 +2827,16 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **CrowdSec et grand écran** : seulement les places corrigées (Canada, Russie…).
 
 **Menaces** : aucune nouvelle, mêmes chiffres, même échappement. **Coût** : voir `PROGRES.md`. **Tests** : `TestRondsDesPays`, `TestGabaritsAvecDonnees`.
+
+## 540. Alerte « Processeur pris par l'hébergeur » (accord du 29/12) **[À valider]**
+
+- **Vu** : « CPU élevé » sur un VPS, alors que ses programmes n'utilisaient que 4 %. L'hyperviseur lui prenait 37 à 43 % du processeur (« steal »), visible seulement dans les graphiques.
+- **Nouvelle alerte**, posée d'office : plus de 10 % pendant 5 min, avertissement, fin sous 5 %. Elle dit quoi envoyer à l'hébergeur.
+- **« CPU élevé » et charge** : ligne « Raison » avec la part prise par l'hébergeur et celle de la machine, dans le message et sur la page de l'alerte. Rien sous 5 %.
+- **Les deux peuvent sonner** : « CPU élevé » reste vrai, et sa raison dit pourquoi.
+- **Pourquoi 5 min** : l'incident du 29/12 a duré dix minutes ; un délai de dix minutes l'aurait manqué.
+- **Corrigé au passage** : la courbe d'une alerte écrite « 100 × … » (comme « CPU élevé » créée depuis le modèle) était en secondes ; elle est en %.
+- **Windows et FreeBSD** : cette mesure n'existe pas, rien ne sonne. Les raisons sont aussi traduites dans les messages en anglais.
+
+**Menaces** : aucune donnée nouvelle ; le nom de la machine est échappé dans la requête. **Coût** : une lecture de quelques compteurs par minute : 0,4 ms pour 40 machines ; la raison, 0,2 ms par message ou page ouverte. Rien de plus sur le disque ni sur les agents.
+**Tests** : `TestProcesseurPrisParHebergeur` rejoue l'incident du 29/12.

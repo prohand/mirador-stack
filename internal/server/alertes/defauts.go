@@ -984,6 +984,17 @@ func ReglesMirador() []Regle {
 			Description: "Temps moyen d'une lecture ou écriture (/proc/diskstats) au-dessus de 200 ms pendant 15 min. " +
 				"Souvent un disque qui fatigue (voir SMART), un NAS ou un stockage réseau saturé, ou une sauvegarde " +
 				"lourde. Que faire : regarder la page de la machine (onglet Disques) et smartctl -a."}),
+		// Steal (SPEC § 540) : 5 min au-dessus de 10 %, fin sous 5 %.
+		m(Regle{Nom: "ProcesseurPrisParHebergeur", Groupe: "hote", Intervalle: Duree(time.Minute),
+			Expr:        exprProcesseurPris,
+			Pour:        Duree(5 * time.Minute),
+			Gravite:     Avertissement,
+			MargeRetour: 5,
+			Resume:      "{{ $value | entier }} % du processeur de {{ $labels.instance }} pris par l'hébergeur",
+			Description: "Ce temps est retiré à la machine par l'hyperviseur (« steal ») : ses programmes n'y sont pour rien et tout ralentit. " +
+				"VPS : l'hébergeur a trop de clients sur le même serveur, ou limite votre offre. Que faire : lui envoyer ce chiffre et l'heure " +
+				"(« sar -u », colonne %steal) et demander une autre machine physique. VM chez vous : trop de processeurs virtuels sur l'hyperviseur.",
+			Note: "SPEC § 540 : réglable (seuil, délai, gravité) dans Règles"}),
 		m(Regle{Nom: "ConntrackPresquePlein", Groupe: "hote", Intervalle: Duree(time.Minute),
 			Expr:    `node_nf_conntrack_entries / node_nf_conntrack_entries_limit > 0.8`,
 			Pour:    Duree(5 * time.Minute),

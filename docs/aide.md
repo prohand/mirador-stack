@@ -570,6 +570,14 @@ puis repartir d'une sauvegarde saine et changer les mots de passe et les clés.
 - **« Lignes d'origine absentes »** : le journal est lu et compté sur la machine sans être envoyé (fichier d'un serveur web),
   ou les lignes sont déjà supprimées (Réglages › Conservation).
 
+## Alerte « Processeur pris par l'hébergeur »
+
+- **Ce que c'est** : l'hyperviseur ne laisse pas le processeur à votre machine (« steal »). Vos programmes n'y sont pour rien.
+- **Quand** : plus de 10 % pendant 5 min ; fin sous 5 %. Réglable dans Configuration › Règles.
+- **« CPU élevé » et charge** : le message et la page de l'alerte disent la part prise par l'hébergeur, dès 5 %.
+- **Que faire** : envoyer le chiffre et l'heure à l'hébergeur (`sar -u`, colonne `%steal`), demander une autre machine physique.
+- **VM chez vous** : trop de processeurs virtuels sur l'hyperviseur.
+
 <a id="rapport-du-mois"></a>
 ## Rapport du mois
 
