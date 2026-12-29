@@ -97,11 +97,18 @@
     if (!z && el.id) { z = { el: el, id: el.id, html: "", s: 0 }; blocs.push(z); }
     if (z) { z.sujets = sujets; z.attend = false; }
   });
-  // retenu : en plus de « occupe », un champ rempli, une boîte ouverte ou du
-  // texte en cours de copie.
+  // Doigt ou souris appuyés : un bloc remplacé entre l'appui et le relâché
+  // perdrait le clic (SPEC § 530). Dix secondes au plus.
+  var appui = 0;
+  document.addEventListener("pointerdown", function () { appui = Date.now(); }, true);
+  ["pointerup", "pointercancel"].forEach(function (n) {
+    document.addEventListener(n, function () { setTimeout(function () { appui = 0; }, 50); }, true);
+  });
+  // retenu : en plus de « occupe », un clic en cours, un champ rempli, une
+  // boîte ouverte ou du texte en cours de copie.
   function retenu(z) {
     var s = window.getSelection && window.getSelection();
-    return occupe(z) || saisieEnCours(z.el) || !!z.el.querySelector("dialog[open]") ||
+    return occupe(z) || Date.now() - appui < 10000 || saisieEnCours(z.el) || !!z.el.querySelector("dialog[open]") ||
       !!(s && !s.isCollapsed && s.anchorNode && z.el.contains(s.anchorNode));
   }
   // memeCourbe : le bloc est une courbe aux données dans la page (fiche d'une

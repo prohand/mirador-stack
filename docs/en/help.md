@@ -285,6 +285,8 @@ this page.
 - **Overview, Alerts, Machines, Probes, Containers, Events, Tunnels, Tasks, Backups, wall display**: what changes shows up
   within a few seconds. Nothing to reload.
 - **An alert's or an incident's own page**: keep it open during the outage. Status, chart and acknowledgement follow.
+- **A machine's, probe's, container's or application's own page**: status, alerts and values follow too. So do Applications, Certificates,
+  Deadlines, Disks, Power usage and Outages.
 - While you type, select text or tick a box, nothing moves: the update waits.
 - **Containers**: CPU and memory every second. "Live" button: pause. No button? The machine's agent is older than 0.52.0.
 - **Nothing moves by itself?** Your proxy probably holds responses back (a setting often called "buffering"): turn it off for mirador. The page

@@ -289,6 +289,8 @@ section de cette page.
 - **Vue d'ensemble, Alertes, Machines, Sondes, Conteneurs, Événements, Tunnels, Tâches, Sauvegardes, écran mural** : ce qui change
   apparaît en quelques secondes. Rien à recharger.
 - **Fiche d'une alerte ou d'un incident** : la garder ouverte pendant la panne. État, courbe et prise en charge suivent.
+- **Fiches d'une machine, d'une sonde, d'un conteneur, d'une application** : état, alertes et valeurs suivent aussi. De même pour Applications,
+  Certificats, Échéances, Disques, Consommation et Coupures.
 - Pendant une saisie, une sélection de texte ou une case cochée, rien ne bouge : la mise à jour attend.
 - **Conteneurs** : processeur et mémoire chaque seconde. Bouton « En direct » : pause. Pas de bouton ? L'agent de la machine est plus ancien que 0.52.0.
 - **Rien ne bouge tout seul ?** Votre proxy retient sans doute les réponses (réglage souvent nommé « buffering ») : le couper pour mirador. La page

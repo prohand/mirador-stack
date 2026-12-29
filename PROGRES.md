@@ -392,36 +392,32 @@
 - Panne d'une sonde : message en 90 s environ au pire, au lieu de 170 (sonde à 60 s).
 - Vue d'ensemble, Alertes, Machines, Sondes, Conteneurs, Événements et écran mural : à jour en 2 s environ. CrowdSec : 15 s, page ouverte.
 - Conteneurs : processeur et mémoire chaque seconde, page ouverte.
-- **Mesures, serveur** (50 agents simulés, 40 min rattrapées, même essai avant et après) :
+- **Mesures, serveur** (50 agents simulés, 40 min rattrapées, puis 5 min, les deux versions en même temps) :
 
-| | avant | après |
+| | avant | bibliothèques à jour |
 |---|---|---|
-| mémoire du serveur, au plus | 180,6 Mio | 148,3 Mio |
-| dont mémoire propre | 136,5 Mio | 104,7 Mio |
-| processeur | 1,16 % d'un cœur | 1,16 % |
-| écrit sur le disque | 1,47 Go par jour | 1,45 Go |
+| mémoire du serveur, au plus | 146,3 Mio | 149,6 Mio |
+| dont mémoire propre, au plus | 101,6 Mio | 104,2 Mio |
+| processeur (hors rangement) | 1,1 à 1,2 % d'un cœur | 1,1 à 1,2 % |
+| écrit sur le disque en 5 min | 9,7 Mo | 9,7 Mo |
 
-- **Mesures, agent** (4 min, conteneur) : 17,4 Mio et 0,02 % d'un cœur, comme avant ; 31 séries de moins sur 211.
-- **Mesures, conteneurs en direct** : 50 conteneurs, 0,36 ms par seconde (0,04 % d'un cœur), et rien quand la page est fermée.
-- **À mettre à jour** : le serveur ; les agents Linux avec Docker pour les conteneurs en direct (0.52.0).
-- **Vérifié** : huit apparences jour et nuit, 390 à 1400 px, anglais, clavier, impression, contraste élevé, accès simultanés, compilation de tous les systèmes.
-  Corrigé au passage : tableau des conteneurs un peu coupé à droite entre 1200 et 1240 px.
-
-## Dernières pages à jour toutes seules, essai Firefox et Safari (SPEC § 527 et 528) **[À valider]**
-
-- Fiche d'une alerte et d'un incident, Tunnels, Tâches planifiées, Sauvegardes : à jour en 2 s environ.
-- **Mesures, serveur** (démonstration) : page relue en fond en 4 à 9 ms (au milieu des essais), une fois par minute et par page ouverte. Rien sans page ouverte.
-- **Vérifié** : aucun élément ne bouge pendant une mise à jour (13 pages, 390, 768 et 1400 px) ; zoom, saisie, volets et bulles gardés.
+  2 à 3 Mio de plus, sous l'objectif. Un premier essai de 3 min montrait deux fois plus d'écritures : le rangement
+  des données tombait juste avant la fin d'un côté, juste après de l'autre. Refait plus long : égal.
+- **Mesures, pages relues en fond** : fiche d'une machine 11 à 14 ms, les autres 3 à 9 ms, une fois par minute et par page ouverte. Rien sans page ouverte.
+- **Copies distantes** : 1 Mio de mémoire en plus pendant la lecture, un téléchargement par mois et par destination.
+- **Taille** : serveur 52,7 Mo (+1,4 %), agent 10,8 Mo (+0,3 %).
+- **Vérifié** : rien ne bouge à l'écran avec ou sans les blocs à jour (19 pages, 390, 768 et 1400 px), aucune erreur de script. Corrigé au passage :
+  « Lire la suite » se refermait sur téléphone, le filtre des services se perdait, un clic pouvait se perdre si le bloc
+  changeait entre l'appui et le relâché, et une part était écrite en octets (« Redis presque plein : 0,9 o »).
+- **Essai Firefox et Safari** : l'étape « courbes » prend maintenant une alerte qui a une courbe (une règle « oui ou non » n'en a pas).
 - **À mettre à jour** : le serveur seulement.
-- **Firefox 162 et Safari (WebKit 27.2)** : 28 pages en trois largeurs, connexion 2FA, mise à jour toute seule, jour et nuit, courbes, recherche, menus :
-  aucun défaut dans mirador. Essai refait par GitHub à chaque changement de l'interface (5 min environ).
 
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518) et 0.51.0 (SPEC § 519 à 521). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 528.
+- **À valider** : SPEC § 491 à 533.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

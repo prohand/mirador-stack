@@ -195,7 +195,13 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await p.waitForTimeout(400);
   });
   await essai("courbes", async () => {
-    await p.goto(base + alerte);
+    // Une règle « oui ou non » n'a pas de courbe : la première alerte qui en a une.
+    await p.goto(base + "/alerts");
+    const alertes = await p.evaluate(() => [...new Set([...document.querySelectorAll("a[href]")].map((a) => a.pathname))].filter((x) => /^\/alerts\/\d+$/.test(x)));
+    for (const a of alertes) {
+      await p.goto(base + a);
+      if (await p.locator('#graphique [data-courbe="apercu"]').count()) { break; }
+    }
     await p.locator("#graphique").scrollIntoViewIfNeeded(); // dessinée quand elle approche de l'écran
     await p.waitForFunction(() => [...document.querySelectorAll("#graphique canvas")].some((c) => c.width > 100 && c.height > 50));
   });

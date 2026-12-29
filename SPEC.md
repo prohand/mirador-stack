@@ -2683,3 +2683,62 @@ pour tous les écrans.
 **Menaces** : paquet npm piégé. Version et empreinte figées, scripts d'installation du paquet coupés, tâche sans secret et en lecture seule.
 
 **À la main** : `node .github/navigateurs/essai.js 127.0.0.1:18080 /tmp/secret firefox webkit`, démonstration lancée (`CLAUDE.md`).
+
+## 529. Incident long lisible (accord du 29/12 : « Fais 1 à 6 ») **[À valider]**
+
+- **Défaut** : un incident de plusieurs jours montrait « 14:06 → 14:42 » sans date, et la frise perdait le début.
+- **Maintenant** : la date est écrite dès que l'incident passe minuit. La frise garde les 5 premiers événements et les 9 derniers, et dit combien manquent.
+- **Aussi** : une autre machine bavarde ne chasse plus les événements de l'incident. Chaque machine de l'incident est lue à part (5 au plus).
+- **Coût** : 9 ms par affichage. Lectures en plus seulement si l'incident dure plus d'une heure.
+
+**Menaces** : aucune donnée nouvelle ; un compte limité ne voit que ses machines, comme avant.
+**Test** : `TestIncidentLong`.
+
+## 530. Fiche d'une machine à jour toute seule (accord du 29/12) **[À valider]**
+
+- **Suivent** : état du titre, message « muette », tuiles, matériel, alertes, frise, changements, système, paquets, tâches, services, sondes, chiffres des onglets.
+- **Ne bougent pas** : formulaires, notes, onglet Réglages. Les courbes et « En ce moment » avaient déjà leur propre rythme.
+- **Gardés** : onglet, volets ouverts, filtre des services, « Lire la suite » ouvert sur téléphone.
+- **Clic en cours** : rien n'est remplacé entre l'appui et le relâché (dix secondes au plus), sur toutes les pages.
+- **Coût** : 11 à 14 ms par lecture, une fois par minute et par page ouverte, et à chaque annonce. Rien sans page ouverte.
+
+**Menaces** : les mêmes qu'au § 524.
+**Test** : `TestFicheMachineVivante`.
+
+## 531. Autres pages à jour toutes seules (accord du 29/12) **[À valider]**
+
+- **Pages** : fiches d'une sonde, d'un conteneur et d'une application ; Applications, Certificats, Échéances, Disques, Consommation, Coupures.
+- **Écartées** : Connexion Internet et Disponibilité (calculées sur des jours), mises à jour et IPAM (formulaires dans les listes), réglages.
+- **Coût** : 3 à 8 ms par lecture, page ouverte seulement.
+- `onglet-systeme.png`, qui ne servait à rien, est supprimé du dépôt.
+
+**Menaces** : les mêmes qu'au § 524.
+**Test** : `TestPagesVivantes`.
+
+## 532. Copies distantes relues chaque mois (accord du 29/12) **[À valider]**
+
+- **Avant** : seule l'archive locale était relue (§ 520). Une copie abîmée sur le NAS ou le S3 ne se voyait que le jour où on en avait besoin.
+- **Maintenant** : une fois par mois et par destination, juste après une sauvegarde, la dernière copie est téléchargée et contrôlée en entier.
+- **Copie abîmée, absente ou d'une autre taille** : alerte critique `CopieDistanteIllisible`. La copie suivante est relue aussitôt ; bonne, elle ferme l'alerte.
+- **Clé S3 qui ne peut qu'écrire** : c'est le réglage le plus sûr. Pas d'alerte ; la page Sauvegardes dit que la copie n'est pas relue.
+- **Réseau coupé ou disque du serveur plein** : ce n'est pas la faute de la copie. Nouvel essai le lendemain ; réseau : trois fois, puis le mois suivant.
+- **Coût** : un téléchargement par mois et par destination. Lecture au fil de l'eau : 1 Mio de mémoire en plus, seule la base est écrite, le temps du contrôle.
+  Une heure au plus par destination ; une sauvegarde demandée pendant ce temps attend.
+
+**Menaces**
+- Destination piratée qui envoie sans fin : la taille est comparée avant de lire, et la lecture s'arrête à la taille attendue.
+- Archive piégée : mêmes contrôles qu'une restauration (chiffrement vérifié, chemins, tailles). Rien n'est restauré.
+- Clé : aucun droit de plus n'est demandé. Le secret reste chiffré en base et n'apparaît pas dans les messages.
+- Faux serveur SFTP : l'empreinte est vérifiée, comme pour l'envoi.
+
+**Tests** : `TestRelectureDistanteSFTP`, `TestRelectureDistanteS3`, `TestCopiesDistantesAffichees`.
+
+## 533. Bibliothèques à jour (accord du 29/12) **[À valider]**
+
+- Neuf bibliothèques directes : Prometheus 3.17, common 0.75, compress 1.21, gRPC 1.86, `x/crypto` 0.62, `x/net` 0.65, `x/term` 0.49, AWS 1.51.3, go-ipmi 0.9.3.
+- **Prometheus 3.17** : calculs de requêtes plus légers, corrections du stockage. Aucun changement à faire dans mirador ; la base des métriques garde son format.
+- **Licences** : contrôlées (`make verif`), toutes compatibles GPL-3.0.
+- **Taille** : serveur +1,4 % (52,7 Mo), agent +0,3 % (10,8 Mo).
+- **Mémoire et processeur** : voir `PROGRES.md`.
+
+**Menaces** : bibliothèque piégée. Versions et empreintes figées dans `go.sum`, vérifiées par le serveur public de Go.
