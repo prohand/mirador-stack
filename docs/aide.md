@@ -64,6 +64,7 @@ section de cette page.
   n'est nommé que s'il est technique (log, archive, base, disque de VM…). Aucun contenu n'est lu.
 - **Pas lus** : partages réseau, disques en mémoire. Linux seulement.
 - **« Pris sans qu'on les retrouve »** : souvent un log supprimé qu'un programme garde ouvert. `sudo lsof +L1` donne son nom.
+- **Lecture arrêtée en route** : pas de nouvel essai avant la nuit suivante.
 - **Couper** : `MIRADOR_PLACE_DISQUE=non` dans `/etc/mirador-agent/agent.conf`.
 
 <a id="installation-agent"></a>
@@ -569,6 +570,14 @@ puis repartir d'une sauvegarde saine et changer les mots de passe et les clés.
 - **Conteneur** : « Logs du conteneur à ce moment », de 15 min avant l'alerte à 1 h après.
 - **« Lignes d'origine absentes »** : le journal est lu et compté sur la machine sans être envoyé (fichier d'un serveur web),
   ou les lignes sont déjà supprimées (Réglages › Conservation).
+
+## Alerte « Processeur pris par l'hébergeur »
+
+- **Ce que c'est** : l'hyperviseur ne laisse pas le processeur à votre machine (« steal »). Vos programmes n'y sont pour rien.
+- **Quand** : plus de 10 % pendant 5 min ; fin sous 5 %. Réglable dans Configuration › Règles.
+- **« CPU élevé » et charge** : le message et la page de l'alerte disent la part prise par l'hébergeur, dès 5 %.
+- **Que faire** : envoyer le chiffre et l'heure à l'hébergeur (`sar -u`, colonne `%steal`), demander une autre machine physique.
+- **VM chez vous** : trop de processeurs virtuels sur l'hyperviseur.
 
 <a id="rapport-du-mois"></a>
 ## Rapport du mois

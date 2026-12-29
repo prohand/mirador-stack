@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"mirador-stack/internal/agent/memfiches"
 )
 
 // racinePlace : le système tel qu'il est, pas la vue du service (son /tmp est à
@@ -26,45 +28,54 @@ func racinePlace() (base, mountinfo string) {
 	return "", "/proc/self/mountinfo"
 }
 
-// lirePlace : relit les disques si c'est le moment, sinon rend avant. Un disque
-// qui ne répond plus ne bloque pas l'assistant au-delà de delaiPlace.
-func lirePlace(avant *Place, maintenant time.Time) *Place {
+// mesurerPlaces : relit les disques si c'est le moment. L'essai est écrit avant
+// de commencer : si l'assistant est arrêté en route, il ne recommence pas un
+// quart d'heure après. Un disque qui ne répond plus ne le bloque pas au-delà de
+// delaiPlace.
+func mesurerPlaces(r *Resultat, maintenant time.Time, ecrire func() error) error {
 	base, mountinfo := racinePlace()
 	brut, err := os.ReadFile(mountinfo) // #nosec G304 -- chemin fixe
 	if err != nil {
-		return avant
+		return nil //nolint:nilerr // pas de liste des disques : rien à mesurer
 	}
 	disques, points := montagesDisque(string(brut))
-	type retour struct {
-		p   *Place
-		due bool
-	}
-	fini := make(chan retour, 1)
 	ctx, annuler := context.WithTimeout(context.Background(), delaiPlace)
 	defer annuler()
+	abandon := time.After(delaiPlace + 10*time.Second)
+
+	occupations := make(chan map[string]place, 1)
 	go func() {
-		occupe := map[string]place{}
+		o := map[string]place{}
 		for _, d := range disques {
 			if total, occ := occupation(base + d.chemin); total > 0 {
-				occupe[d.chemin] = place{total, occ}
+				o[d.chemin] = place{total, occ}
 			}
 		}
-		machine, _ := os.Hostname()
-		if !placeDue(avant, machine, occupe, maintenant) {
-			fini <- retour{}
-			return
-		}
-		fini <- retour{mesurerPlace(ctx, base, disques, points, occupe, maintenant), true}
+		occupations <- o
 	}()
+	var occupe map[string]place
 	select {
-	case r := <-fini:
-		if r.due {
-			return r.p
-		}
-		return avant
-	case <-time.After(delaiPlace + 10*time.Second):
-		return avant
+	case occupe = <-occupations:
+	case <-abandon:
+		return nil
 	}
+	machine, _ := os.Hostname()
+	if !placeDue(dernierePlace(r), machine, occupe, maintenant) {
+		return nil
+	}
+	r.PlaceEssai = maintenant.UTC()
+	if err := ecrire(); err != nil {
+		return err
+	}
+	fini := make(chan *Place, 1)
+	go func() { fini <- mesurerPlace(ctx, base, disques, points, occupe, maintenant) }()
+	select {
+	case r.Place = <-fini:
+	case <-abandon:
+		return nil
+	}
+	r.PlaceEssai = time.Time{}
+	return ecrire()
 }
 
 // occupation : taille et place prise d'une partition.
@@ -78,7 +89,7 @@ func occupation(chemin string) (total, occupe int64) {
 }
 
 func mesurerPlace(ctx context.Context, base string, disques []montageDisque, points map[string]bool, occupe map[string]place, maintenant time.Time) *Place {
-	debut := time.Now()
+	debut, mem := time.Now(), memfiches.Ouvrir()
 	p := &Place{Le: maintenant.UTC()}
 	// La plus pleine d'abord : si le temps manque, c'est elle qui compte.
 	disques = slices.DeleteFunc(slices.Clone(disques), func(d montageDisque) bool { return occupe[d.chemin].occupe < placeMini })
@@ -90,7 +101,7 @@ func mesurerPlace(ctx context.Context, base string, disques []montageDisque, poi
 		x := occupe[d.chemin].occupe
 		m := PlaceMontage{Montage: d.chemin, Occupe: x}
 		l := lecturePlace{ctx: ctx, base: base, points: points, btrfs: d.typeFS == "btrfs",
-			mini: max(placeMini, x/partMini), liens: map[idFichier]struct{}{}}
+			mini: max(placeMini, x/partMini), liens: map[idFichier]struct{}{}, mem: mem}
 		vu := l.montage(strings.TrimSuffix(d.chemin, "/"))
 		m.Lignes, m.Raison = choisirPlace(l.lignes, x), l.raison
 		if ecart := x - vu; m.Raison == "" && !l.btrfs && ecart >= max(hausseMiniPlace, x/10) {
@@ -112,6 +123,7 @@ type lecturePlace struct {
 	liens  map[idFichier]struct{}
 	lignes []PlaceDossier
 	raison string
+	mem    *memfiches.Suivi
 }
 
 // montage : chemin vide pour « / ».
@@ -132,6 +144,7 @@ func (l *lecturePlace) dossier(chemin string, attente int) (total int64) {
 	if chemin == "" && l.base != "" {
 		drapeaux = os.O_RDONLY | syscall.O_DIRECTORY // /proc/1/root est un lien
 	}
+	l.mem.Fichier()
 	f, err := os.OpenFile(l.base+cmp.Or(chemin, "/"), drapeaux, 0) // #nosec G304 -- parcours d'un disque, lien final refusé
 	if err != nil {
 		return 0 // disparu, illisible, ou remplacé par un lien
@@ -184,6 +197,7 @@ func (l *lecturePlace) dossier(chemin string, attente int) (total int64) {
 // fichier : place prise sur le disque (un fichier à trous en prend moins que sa
 // taille). Un fichier à plusieurs noms compte une fois.
 func (l *lecturePlace) fichier(dossier string, e fs.DirEntry, montre bool) int64 {
+	l.mem.Fichier()
 	i, err := e.Info()
 	if err != nil {
 		return 0

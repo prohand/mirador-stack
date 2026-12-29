@@ -64,6 +64,7 @@ this page.
   technical (log, archive, database, VM disk…). No content is read.
 - **Not read**: network shares, in-memory disks. Linux only.
 - **"Used but not found"**: often a deleted log that a program keeps open. `sudo lsof +L1` gives its name.
+- **Read stopped midway**: no new attempt before the next night.
 - **Turn off**: `MIRADOR_PLACE_DISQUE=non` in `/etc/mirador-agent/agent.conf`.
 
 <a id="installation-agent"></a>
@@ -558,6 +559,14 @@ then start again from a clean backup and change passwords and keys.
 - **Container**: "Container logs at that time", from 15 min before the alert to 1 h after.
 - **"Original lines not in the Logs page"**: the log is read and counted on the machine without being sent (web server file),
   or the lines are already deleted (Settings › Retention).
+
+## "Processor taken by the hosting provider" alert
+
+- **What it is**: the hypervisor does not leave the processor to your machine ("steal"). Your programs are not the cause.
+- **When**: more than 10 % for 5 min; ends below 5 %. Adjustable in Configuration › Rules.
+- **"High CPU" and load**: the message and the alert page give the share taken by the hosting provider, from 5 %.
+- **What to do**: send the figure and the time to the hosting provider (`sar -u`, `%steal` column), ask for another physical machine.
+- **VM at home**: too many virtual processors on the hypervisor.
 
 <a id="rapport-du-mois"></a>
 ## Monthly report

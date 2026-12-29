@@ -437,7 +437,7 @@ func uniteHistorique(expr string) string {
 	switch {
 	case strings.Contains(e, "_celsius") || strings.Contains(e, "temperature"):
 		return "°C"
-	case strings.Contains(e, "_percent"):
+	case strings.Contains(e, "_percent") || enPourCent(e):
 		return "%"
 	}
 	return ""
@@ -451,6 +451,12 @@ func valeurAvecUnite(v float64, unite string) string {
 	return valeurCourte(v) + " " + unite
 }
 
+// enPourCent : une part multipliée par 100, dans un sens ou dans l'autre
+// (« 100 * avg(rate(…_seconds_total…)) » s'affichait en secondes, SPEC § 540).
+func enPourCent(expr string) bool {
+	return strings.Contains(expr, "* 100") || strings.HasPrefix(strings.TrimLeft(expr, "( "), "100 * ")
+}
+
 func uniteDeRegle(expr string) string {
 	if lhs, _, ok := decomposerRegle(expr); ok && estPart(lhs) {
 		return "percentunit"
@@ -459,7 +465,7 @@ func uniteDeRegle(expr string) string {
 	switch {
 	case strings.Contains(e, "celsius") || strings.Contains(e, "temperature"):
 		return "celsius"
-	case strings.Contains(e, "percent") || strings.Contains(e, "_pct") || strings.Contains(e, "* 100"):
+	case strings.Contains(e, "percent") || strings.Contains(e, "_pct") || enPourCent(e):
 		return "percent"
 	case strings.Contains(e, "_bytes"):
 		return "bytes"

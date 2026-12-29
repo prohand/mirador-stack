@@ -134,6 +134,11 @@ func TestDemoInterface(t *testing.T) {
 			part := []float64{3, 1.2, 0.4}[j]
 			mk("node_cpu_seconds_total", func(k int) float64 { return float64(k)*part*(1+ph/4) + 20*math.Sin(float64(k)/40+ph+float64(j)) }, "cpu", "0", "mode", mode)
 		}
+		// Processeur pris par l'hébergeur (SPEC § 540) : 38 % depuis une heure.
+		if m == "vm-docker" {
+			mk("node_cpu_seconds_total", func(k int) float64 { return float64(k)*.3 + 11.1*max(0, float64(k-600)) }, "cpu", "0", "mode", "steal")
+			mk("node_cpu_seconds_total", func(k int) float64 { return float64(k)*.3 + 11.1*max(0, float64(k-600)) }, "cpu", "1", "mode", "steal")
+		}
 		mk("node_memory_Cached_bytes", func(k int) float64 { return float64(8<<30) * (0.25 + 0.03*math.Sin(float64(k)/120)) })
 		mk("node_memory_Buffers_bytes", func(int) float64 { return 200 << 20 })
 		mk("node_load5", func(k int) float64 { return 0.2 + 0.1*math.Sin(float64(k)/30+ph) })
@@ -547,6 +552,7 @@ func TestDemoInterface(t *testing.T) {
 		{"SondeEnEchec", "nas-backup", "critical", "Sonde nas-backup ping en échec"},
 		{"OpnsenseCpuEleve", "vm-docker", "warning", "CPU à 92 % sur le pare-feu"},
 		{"AgentMuet", "srv-test", "critical", "srv-test ne remonte plus de métriques"},
+		{"ProcesseurPrisParHebergeur", "vm-docker", "warning", "38 % du processeur de vm-docker pris par l'hébergeur"},
 	} {
 		_, _ = s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max)
 			VALUES (?, ?, ?, 'active', ?, ?, ?, 1)`, x[0], `{"alertname":"`+x[0]+`","instance":"`+x[1]+`","severity":"`+x[2]+`"}`, x[2],

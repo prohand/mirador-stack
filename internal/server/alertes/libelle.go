@@ -97,6 +97,7 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"EvaluationAlertesLente":               "Évaluation des alertes lente",
 	"ReglesEnErreur":                       "Règles d'alerte en erreur",
 	"DisqueLent":                           "Disque lent",
+	"ProcesseurPrisParHebergeur":           "Processeur pris par l'hébergeur",
 	"ConntrackPresquePlein":                "Table des connexions presque pleine",
 	"DescripteursPresqueEpuises":           "Fichiers ouverts presque épuisés",
 	"ConteneurTresBavard":                  "Conteneur très bavard (réseau)",

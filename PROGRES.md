@@ -446,12 +446,25 @@
 - **Mesures** : page de Flux bloqués 151 Ko au lieu de 146 (43 Ko compressée, 42 avant), rendue en 19 ms (25 avant) sur la démonstration.
 - **À mettre à jour** : le serveur seulement.
 
+## Alerte « Processeur pris par l'hébergeur » (SPEC § 540) **[À valider]**
+
+- Nouvelle alerte (steal au-dessus de 10 % pendant 5 min) ; « CPU élevé » et la charge disent la part prise par l'hébergeur.
+- **Mesures** : une lecture de quelques compteurs par minute : 0,4 ms pour 40 machines ; la raison, 0,2 ms par message ou page ouverte. Rien de plus sur le disque ni sur les agents.
+- **À mettre à jour** : le serveur seulement.
+
+## Agent arrêté par sa limite de mémoire (SPEC § 541) **[À valider]**
+
+- Machines avec beaucoup de fichiers (serveur de mails) : la recherche de ce qui remplit le disque n'arrête plus l'assistant root. Même défaut corrigé dans la recherche des fichiers SUID et dans la sonde « dossier ».
+- **Mesures** (machine virtuelle, noyau 6.8.0-163, 260 000 fichiers) : avant, assistant arrêté à chaque essai, et sonde arrêtée dans trois machines sur trois en six passages au plus ; après, aucun arrêt, douze passages de sonde.
+  Lecture du disque aussi longue qu'avec `MemoryHigh` (34 et 35 s). La mémoire demandée est rendue aussitôt : 33 Mio au plus pour l'assistant, 46 pour l'agent, seulement près de la limite.
+- **À mettre à jour** : les agents. Pas de script à relancer ; l'assistant se remplace seul. Retirer `MIRADOR_PLACE_DISQUE=non` là où il a été mis pour attendre.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521) et 0.52.0 (29/12, SPEC § 522 à 533). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 539.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533) et 0.53.0 (29/12, SPEC § 534 à 537). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 541.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

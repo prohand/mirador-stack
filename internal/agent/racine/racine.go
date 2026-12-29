@@ -75,6 +75,9 @@ type Resultat struct {
 	BasesRefus *int `json:"bases_refus,omitempty"`
 	// Place : ce qui remplit les disques, lu la nuit (SPEC § 519).
 	Place *Place `json:"place,omitempty"`
+	// PlaceEssai : lecture des disques commencée et jamais finie (assistant
+	// arrêté en route) : pas de nouvel essai avant la nuit suivante (SPEC § 541).
+	PlaceEssai time.Time `json:"place_essai,omitzero"`
 }
 
 // TailleMaxFichier borne la lecture du fichier par l'agent.
@@ -150,12 +153,7 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 	if !cfg.PlaceDisque || precedent == nil {
 		return nil
 	}
-	p := lirePlace(r.Place, maintenant)
-	if p == r.Place {
-		return nil
-	}
-	r.Place = p
-	return Ecrire(cfg.FichierRoot, r)
+	return mesurerPlaces(r, maintenant, func() error { return Ecrire(cfg.FichierRoot, r) })
 }
 
 // Mesurer fait les mesures avec les programmes donnés (remplacés dans les tests).
@@ -219,7 +217,7 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 		r.Securite.Choisis = lireChoisis("", cheminsSurveilles(cfg))
 	}
 	if cfg.PlaceDisque && precedent != nil {
-		r.Place = precedent.Place
+		r.Place, r.PlaceEssai = precedent.Place, precedent.PlaceEssai
 	}
 	if cfg.BasesFichiers {
 		var avant []BaseFichier

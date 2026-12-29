@@ -356,7 +356,7 @@ func Texte(m *Message, o Mise) string {
 			b.WriteString(e("🔂 "+dejaVue(l, n)) + "\n")
 		}
 		if r := m.Raisons[cle]; r != "" { // SPEC § 224.9
-			b.WriteString(e("🔎 "+i18n.Tf(l, "Raison : %s", r)) + "\n")
+			b.WriteString(e("🔎 "+i18n.Tf(l, "Raison : %s", i18n.Message(l, r))) + "\n")
 		}
 		if ch := m.Changements[cle]; ch != "" {
 			b.WriteString(e("🔧 "+ch) + "\n")

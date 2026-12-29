@@ -24,6 +24,7 @@ import (
 
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/memfiches"
 )
 
 // --- http ----------------------------------------------------------------------------
@@ -230,7 +231,9 @@ func checkFichier(ctx context.Context, c config.Check, maintenant time.Time) res
 		return r // motif refusé (configuration d'un agent plus ancien) : rien n'est lu
 	}
 	var plusRecent fs.FileInfo
+	mem := memfiches.Ouvrir()
 	garder := func(chemin string) {
+		mem.Fichier()
 		info, err := os.Stat(chemin)
 		if err != nil || !info.Mode().IsRegular() {
 			return
@@ -301,12 +304,13 @@ const maxEntreesDossier = 200000
 func checkDossier(ctx context.Context, c config.Check) resultat {
 	r := resultat{valeur: map[string]float64{}}
 	var taille, fichiers float64
-	entrees := 0
+	entrees, mem := 0, memfiches.Ouvrir()
 	err := filepath.WalkDir(c.Cible, func(_ string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // dossier illisible : ignoré
 		}
 		entrees++
+		mem.Fichier()
 		if entrees > maxEntreesDossier || ctx.Err() != nil {
 			return errArret
 		}

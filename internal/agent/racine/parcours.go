@@ -7,6 +7,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
+
+	"mirador-stack/internal/agent/memfiches"
 )
 
 // Parcours d'un dossier par morceaux (SPEC § 511 et 512). filepath.WalkDir lit
@@ -22,7 +24,7 @@ const (
 // désordre. voir rend fs.SkipDir pour ne pas entrer dans un dossier, une autre
 // erreur pour tout arrêter. Un lien n'est jamais suivi.
 func parcourir(depart string, voir func(chemin string, e fs.DirEntry) error) error {
-	attente, octets := []string{depart}, 0
+	attente, octets, mem := []string{depart}, 0, memfiches.Ouvrir()
 	for len(attente) > 0 {
 		d := attente[len(attente)-1]
 		attente = attente[:len(attente)-1]
@@ -38,6 +40,7 @@ func parcourir(depart string, voir func(chemin string, e fs.DirEntry) error) err
 			l, err := f.ReadDir(lotParcours)
 			for _, e := range l {
 				p := d + "/" + e.Name()
+				mem.Fichier()
 				if err := voir(p, e); err != nil {
 					if errors.Is(err, fs.SkipDir) {
 						continue

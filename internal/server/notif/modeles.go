@@ -142,7 +142,7 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 		cle := cleAlerte(a.Etiquettes)
 		x := AlerteModele{Icone: pastille(a.Gravite), Titre: libelleL(o.Langue, a.Regle), Regle: a.Regle, Machine: a.Machine(),
 			Gravite: a.Gravite, Resume: a.Resume, Description: a.Description, Valeur: valeur(a.Valeur),
-			Acquittee: a.AcquitteePar, Resolue: resolue, Changement: m.Changements[cle], Raison: m.Raisons[cle],
+			Acquittee: a.AcquitteePar, Resolue: resolue, Changement: m.Changements[cle], Raison: i18n.Message(o.Langue, m.Raisons[cle]),
 			Logs:  strings.Join(m.Extraits[cle], "\n"),
 			Cause: m.Causes[cle].Texte, CauseLigne: m.Causes[cle].Ligne}
 		if d := debutActif(&a); !d.IsZero() {
