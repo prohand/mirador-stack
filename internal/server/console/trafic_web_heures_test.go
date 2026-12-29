@@ -154,13 +154,13 @@ func TestTraficWebCarteMonde(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ := b.get(cl, "/web-traffic?periode=1h")
-	for _, a := range []string{`id="carte"`, "D'où viennent les requêtes", "pays : 2", `class="tw-monde"`,
+	for _, a := range []string{`id="carte"`, "D'où viennent les requêtes", "pays : 2", `class="tw-monde ca-monde"`,
 		// Pays colorés, cliquables : requêtes de ce pays (onglet Requêtes HTTP).
-		`<a href="/web-traffic/requests?pays=FR"><path d=`, `class="pays n5"><title>France : 1`, "000 requêtes · clic : ses requêtes en direct</title>",
-		`<a href="/web-traffic/requests?pays=US">`, `class="pays n0"><title>Allemagne : aucune</title>`,
-		// Bulles chiffrées, traits vers vos serveurs (France par défaut : pas
+		`<a href="/web-traffic/requests?pays=FR"><path id="cp-FR" d=`, `class="pays n5 ct5"><title>France : 1`, "000 requêtes · clic : ses requêtes en direct</title>",
+		`<a href="/web-traffic/requests?pays=US">`, `class="pays n0 ct0"><title>Allemagne : aucune</title>`,
+		// Ronds chiffrés, traits vers vos serveurs (France par défaut : pas
 		// de trait depuis la France), point « vos serveurs ».
-		`<g class="bulle">`, `class="trait"`, `<title>Vos serveurs</title>`} {
+		`data-rond="US"`, `class="trait"`, `<title>Vos serveurs</title>`} {
 		if !strings.Contains(corps, a) {
 			t.Errorf("carte : %q absent", a)
 		}
@@ -173,15 +173,15 @@ func TestTraficWebCarteMonde(t *testing.T) {
 		t.Error("carte : filtre machine absent du lien")
 	}
 	// Codes invalides et nombres nuls écartés ; rien sans pays.
-	k := carteHeuresTW(i18n.FR, []traficweb.Classement{{Nom: "FR", N: 3}, {Nom: "??", N: 5}, {Nom: "DE", N: 0}}, centresPays["FR"])
-	if k == nil || k.NbPays != 1 || len(k.Bulles) != 1 || len(k.Traits) != 0 {
+	k := carteHeuresTW(i18n.FR, []traficweb.Classement{{Nom: "FR", N: 3}, {Nom: "??", N: 5}, {Nom: "DE", N: 0}}, centresPays["FR"], func(code string) string { return "?pays=" + code })
+	if k == nil || k.NbPays != 1 || len(k.Ronds.Europe) != 1 || len(k.Ronds.Monde) != 0 || len(k.Traits) != 0 {
 		t.Errorf("carteHeuresTW : %+v", k)
 	}
-	if carteHeuresTW(i18n.FR, nil, centresPays["FR"]) != nil {
+	if carteHeuresTW(i18n.FR, nil, centresPays["FR"], func(code string) string { return "?pays=" + code }) != nil {
 		t.Error("carteHeuresTW sans pays : nil attendu")
 	}
 	// Anglais : noms des pays traduits.
-	if k := carteHeuresTW(i18n.EN, []traficweb.Classement{{Nom: "DE", N: 3}}, centresPays["FR"]); k == nil || !strings.Contains(fmt.Sprint(k.Pays), "Germany") {
+	if k := carteHeuresTW(i18n.EN, []traficweb.Classement{{Nom: "DE", N: 3}}, centresPays["FR"], func(code string) string { return "?pays=" + code }); k == nil || !strings.Contains(fmt.Sprint(k.Pays), "Germany") {
 		t.Error("carteHeuresTW : noms anglais absents")
 	}
 }

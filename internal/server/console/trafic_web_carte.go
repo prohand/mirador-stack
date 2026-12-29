@@ -28,8 +28,9 @@ type carteTWVue struct {
 	Pays         []paysVue
 	Bord, Grille string
 	Maison       [2]float64
-	Bulles       []bulleFlux
-	Traits       []string // chemins SVG des traits (pays → vos serveurs)
+	Bulles       []bulleFlux // CrowdSec
+	Ronds        rondsPays   // trafic web
+	Traits       []string    // chemins SVG des traits (pays → vos serveurs)
 	NbPays       int
 	Centres      string // direct : centre de chaque pays (JSON)
 }
@@ -75,7 +76,7 @@ func arcVers(x, y float64, m [2]float64) string {
 
 // carteHeuresTW : carte de l'historique ; nil sans pays reçu (GeoIP coupée :
 // le classement « Pays » dit comment l'activer).
-func carteHeuresTW(l i18n.Langue, pays []traficweb.Classement, maison [2]float64) *carteTWVue {
+func carteHeuresTW(l i18n.Langue, pays []traficweb.Classement, maison [2]float64, lien func(code string) string) *carteTWVue {
 	par := make(map[string]int, len(pays))
 	for _, x := range pays {
 		if codeISOValide(x.Nom) && x.N > 0 {
@@ -85,7 +86,14 @@ func carteHeuresTW(l i18n.Langue, pays []traficweb.Classement, maison [2]float64
 	if len(par) == 0 {
 		return nil
 	}
-	return carteParPays(l, par, maison)
+	k := carteParPays(l, par, maison)
+	k.Bulles, k.Traits, k.Ronds = nil, nil, rondsDesPays(l, par, maison, lien)
+	for _, r := range k.Ronds.Monde {
+		if centresPays[r.Code] != maison {
+			k.Traits = append(k.Traits, arcVers(r.X, r.Y, maison))
+		}
+	}
+	return k
 }
 
 // carteParPays : pays colorés, bulles et traits des premiers (trafic web,
@@ -108,7 +116,7 @@ func carteParPays(l i18n.Langue, par map[string]int, maison [2]float64) *carteTW
 	}
 	k.Bulles = bullesFluxL(l, tri)
 	for _, x := range tri {
-		if c, ok := centresPays[x.Nom]; ok && c != maison {
+		if c, ok := centreRond(x.Nom); ok && centresPays[x.Nom] != maison {
 			k.Traits = append(k.Traits, arcVers(c[0], c[1], maison))
 		}
 	}

@@ -2804,3 +2804,26 @@ Le comptage des logs prête aussi ses textes, mais ne garde que des nombres. SQL
 
 **Tests** : `TestValeursApresFermeture` (reproduit le plantage avec l'ancienne lecture), `TestResultatsApresFermeture` (dix sortes de requêtes
 relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y revenir).
+
+## 538. Liste de blocage : plusieurs essais avant l'échec (accord du 29/12) **[À valider]**
+
+- **Vu** : « mirador-blocage.service en échec sur mail », pour un arrêt d'une seconde du serveur. Le script avait reçu autre chose qu'une liste (sans doute une page du proxy) et l'avait refusé, à raison. Le script n'essayait qu'une fois.
+- **Maintenant** : cinq essais, après 10, 20, 40 puis 60 s, si mirador ne répond pas ou si ce qui arrive n'est pas une liste. Une mise à jour du serveur ou une petite coupure ne donne plus d'alerte.
+- **Toujours signalé** : panne de plus de deux minutes environ, contenu refusé cinq fois de suite, plus aucune lecture depuis 3 h (§ 326).
+- **À l'installation** : un seul essai, l'erreur se voit tout de suite.
+- **Script version 4**, à relancer une fois par serveur ; les versions 2 et 3 marchent encore, sans avertissement dans mirador. Ses fichiers systemd sont lisibles par tous (aucun secret dedans) : systemd ne s'en plaint plus.
+- **Coût** : rien de plus quand le premier essai réussit ; sinon quatre petites requêtes de plus par quart d'heure et par serveur.
+
+**Menaces** : l'adresse de lecture reste donnée à curl par l'entrée standard (invisible dans `ps`) ; contrôle des lignes et ancienne liste gardée : inchangés.
+**Tests** : `TestScriptBlocageEssais` lance le vrai script, avec de faux curl, nft et sleep.
+
+## 539. Cartes Flux bloqués et Trafic web : ronds lisibles (retour du 29/12) **[À valider]**
+
+- **Vu** : les ronds d'Europe se couvraient, leurs chiffres se mélangeaient à la couleur des pays, et le Canada était montré dans l'Arctique.
+- **Maintenant**, comme la carte de Cybersécurité (§ 515) : ronds pleins, zoom sur l'Europe, deux ronds proches se poussent. Un clic sur un rond filtre par pays.
+- **Combien** : les 5 premiers pays hors d'Europe et les 8 premiers d'Europe. La couleur des pays dit le reste.
+- **En direct** : le rond du pays s'allume, son chiffre reste lisible ; les traits passent dessous. Un pays d'Europe s'allume dans le zoom.
+- **Tablette et écran moyen** : « Top pays » passe sous la carte ; il cachait l'Asie du Sud-Est.
+- **CrowdSec et grand écran** : seulement les places corrigées (Canada, Russie…).
+
+**Menaces** : aucune nouvelle, mêmes chiffres, même échappement. **Coût** : voir `PROGRES.md`. **Tests** : `TestRondsDesPays`, `TestGabaritsAvecDonnees`.

@@ -135,7 +135,7 @@ func TestGabaritsAvecDonnees(t *testing.T) {
 			t.Error("page Olvid : code SAS, échappement ou QR code")
 		}
 		if nom == "flux" && (!strings.Contains(corps, "🇫🇷") || !strings.Contains(corps, "45.143.203.10") || !strings.Contains(corps, `data-code="CN"`) ||
-			!strings.Contains(corps, "38\u202f214") || !strings.Contains(corps, "−8 % / hier") || strings.Contains(corps, "Sources OPNsense") || !strings.Contains(corps, "voir Mon réseau › Sources") || !strings.Contains(corps, `class="bulle"`) || !strings.Contains(corps, ">30k<") ||
+			!strings.Contains(corps, "38\u202f214") || !strings.Contains(corps, "−8 % / hier") || strings.Contains(corps, "Sources OPNsense") || !strings.Contains(corps, "voir Mon réseau › Sources") || !strings.Contains(corps, `data-rond="CN"`) || !strings.Contains(corps, `data-rond="FR"`) || !strings.Contains(corps, `data-carte-zoom`) || !strings.Contains(corps, ">30k<") ||
 			!strings.Contains(corps, "Top pays")) {
 			t.Errorf("page flux (monde) incomplète :\n%s", corps)
 		}
@@ -241,6 +241,7 @@ func donneesFluxExemple(vue string) donneesFlux {
 	d.AlerteIP, d.AlertePF = "45.143.203.10", 2
 	d.Classement = colonnesDeVue((&Console{}).classementFlux(b, v, map[string]string{"fw": "OPNsense"}, nil, false, false), vue)
 	d.Barres, d.Axe, d.PicTexte = barresFlux(b)
-	d.Bord, d.Grille, d.Bulles, d.TopPays = bordCarte, grilleCarte, bullesFlux(b.Pays), d.Pays
+	d.Bord, d.Grille, d.TopPays = bordCarte, grilleCarte, d.Pays
+	d.Ronds = rondsDesPays(i18n.FR, map[string]int{"FR": 8214, "CN": 30000}, d.Maison, func(code string) string { return "/blocked-flows?pays=" + code })
 	return d
 }
