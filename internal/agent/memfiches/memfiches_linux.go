@@ -57,7 +57,7 @@ func ouvrir(base string) *Suivi {
 
 // nombre : 0 si le fichier manque ou n'est pas un nombre.
 func nombre(chemin string) int64 {
-	brut, err := os.ReadFile(chemin) // #nosec G304 -- fichier du noyau
+	brut, err := os.ReadFile(chemin) // #nosec G304 G703 -- fichier du noyau, chemin lu dans /proc
 	if err != nil {
 		return 0
 	}
