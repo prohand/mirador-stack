@@ -147,7 +147,7 @@ var textesMotifs = map[string]string{ // #nosec G101 -- phrases affichées (moti
 	"hors_lan":       "le nom mène à une adresse hors du LAN : refusé",
 	"certificat_nom": "certificat fait pour un autre nom : mettre dans l'adresse le nom du certificat",
 	"certificat":     "certificat non reconnu : s'il est fait maison, indiquer son empreinte",
-	"empreinte":      "certificat différent de l'empreinte épinglée (renouvelé ?)",
+	"empreinte":      "certificat différent de celui retenu (renouvelé ?)",
 	"jeton":          "jeton refusé : révoqué, expiré, ou second facteur exigé pour son compte",
 	"droits":         "droits insuffisants : compte « readonly » au moins",
 	"http":           "réponse HTTP inattendue (voir le journal du collecteur)",

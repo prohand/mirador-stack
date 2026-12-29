@@ -267,7 +267,7 @@ func cleImport(v any) string {
 func (c *Console) importerSourdine(ctx context.Context, q *req, s sourdineExport, note func(nom string, err error), dejaLa func(nom string)) {
 	actuelle, err := c.sourdineActuelle(ctx, q.t)
 	if err != nil {
-		note(q.T("maintenances, inhibitions, dépendances"), err)
+		note(q.T("maintenances, règles de silence, dépendances"), err)
 		return
 	}
 	vus := map[string]bool{}
@@ -290,7 +290,7 @@ func (c *Console) importerSourdine(ctx context.Context, q *req, s sourdineExport
 		note(nom, err)
 	}
 	for _, i := range s.Inhibitions {
-		un(q.Tf("inhibition %s", i.Source), i.cle(), func() (int64, error) {
+		un(q.Tf("règle de silence %s", i.Source), i.cle(), func() (int64, error) {
 			return notif.AjouterInhibition(ctx, c.db, i.Source, i.Cible, i.Egales, q.qui(), i.Commentaire, q.t)
 		})
 	}

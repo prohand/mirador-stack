@@ -335,7 +335,8 @@ func fonctionsFR() template.FuncMap {
 		// lienMachine : fiche d'une machine ; « mirador-server » (sondes et
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
 		"lienMachine": lienMachine,
-		"lienBilan":   lienBilan, // SPEC § 513
+		"lienBilan":   lienBilan,           // SPEC § 513
+		"noteRegle":   alertes.NoteLisible, // sans renvoi interne (SPEC § 535)
 		"nbControles": func() int { return len(catalogueBilan) },
 		"premiers":    func(l []string, n int) []string { return l[:min(len(l), n)] },
 		"heure": func(t time.Time) string {
@@ -1105,7 +1106,7 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},
 	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche", Groupe: "Inventaire"},
 	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : sources, délais, noms (désactivé par défaut)", Groupe: "Inventaire"},
-	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, effacement des données", Groupe: "Inventaire"},
+	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, suppression des données", Groupe: "Inventaire"},
 	{Cle: "utilisateurs", Icone: "utilisateurs", Teinte: "bleu", Titre: "Utilisateurs", Href: "/users", Aide: "Comptes, rôles, 2FA", Groupe: "Accès"},
 	{Cle: "securite", Icone: "bouclier", Teinte: "vert", Titre: "Sécurité", Href: "/security", Aide: "Sessions, verrouillage, liste d'adresses", Groupe: "Accès"},
 	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes", Groupe: "Accès"},
@@ -1123,7 +1124,7 @@ var reglagesAdmin = map[string]bool{"/settings/sso": true, "/settings/olvid": tr
 var pagesLieesReglages = []sectionReglages{
 	{Titre: "Configuration des agents", Href: "/settings/agents", Ou: "Machines", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
 	{Titre: "Mises à jour des agents", Href: "/updates", Ou: "Machines", Aide: "Versions signées, déploiement progressif"},
-	{Titre: "Silences et maintenances", Href: "/mute", Ou: "Alertes", Aide: "Silences, inhibitions, dépendances"},
+	{Titre: "Silences et maintenances", Href: "/mute", Ou: "Alertes", Aide: "Silences, règles de silence, dépendances"},
 	{Titre: "Éléments et étiquettes", Href: "/items", Ou: "Machines", Aide: "Machines, conteneurs, sondes et applications dans une seule liste, triés par étiquette"},
 }
 

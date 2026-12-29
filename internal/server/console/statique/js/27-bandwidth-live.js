@@ -49,7 +49,7 @@
       if (i >= 0) {
         l.splice(i, 1);
       } else if (l.length >= MAXEP) {
-        b.title = T("10 machines épinglées au plus");
+        b.title = T("10 machines marquées ☆ au plus");
         return;
       } else {
         l.push(nom);

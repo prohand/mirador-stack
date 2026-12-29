@@ -329,17 +329,18 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		return echec(fmt.Errorf("base des rapports DMARC (mail-rapports.db) : %w", err))
 	}
 	ouverts = append(ouverts, dbRapports.Close)
+	domainesLus := func() { s.annonces.Dire(annonces.Domaines, "") }
 	s.dns = &dnspublic.Suivi{DB: s.db, Journal: journal.With("composant", "dns-public"), DNS: net.DefaultResolver,
 		Adresses: func(ctx context.Context) ([]string, error) { return portsinternet.Lire(ctx, s.db) }, Messagerie: s.clesMail, Question: dnspublic.QuestionSysteme, Alias: dnspublic.AliasSysteme, Noms: s.nomsConnus,
-		Serveurs: s.nomsServeursMail, Envoi: s.adressesEnvoi, Inverse: net.DefaultResolver.LookupAddr, Port: dnspublic.PortSysteme}
+		Serveurs: s.nomsServeursMail, Envoi: s.adressesEnvoi, Inverse: net.DefaultResolver.LookupAddr, Port: dnspublic.PortSysteme, ApresChange: domainesLus}
 	s.domaines = &domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
-		Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }, Autres: s.domainesPrincipaux}
+		Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }, Autres: s.domainesPrincipaux, ApresChange: domainesLus}
 	s.rapports = &rapportsmail.Suivi{DB: dbRapports, Reglages: s.db, Cle: cle, Journal: journal.With("composant", "rapports-mail"),
 		Domaines: console.DomainesRapports(s.dns), Autres: s.mail.Rapports}
 	if err := s.rapports.Ouvrir(ctx); err != nil {
 		return echec(fmt.Errorf("rapports DMARC : %w", err))
 	}
-	s.certificats = &transparence.Suivi{DB: s.db, Client: cve.ClientHTTP(), Journal: journal.With("composant", "certificats-publics"), Domaines: s.domainesPrincipaux}
+	s.certificats = &transparence.Suivi{DB: s.db, Client: cve.ClientHTTP(), Journal: journal.With("composant", "certificats-publics"), Domaines: s.domainesPrincipaux, ApresChange: domainesLus}
 	s.malveillants = &malveillants.Liste{Dossier: cfg.Donnees, Client: cve.ClientHTTP(), Journal: journal.With("composant", "malveillants")}
 	s.flux.Sortie = s.apresSortie
 	if s.flux.SSH, err = fluxbloques.NouveauxEchecsSSH(ctx, s.dbFlux[0], journal.With("composant", "flux", "base", "ssh")); err != nil {

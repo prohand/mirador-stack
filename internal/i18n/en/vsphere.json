@@ -8,7 +8,7 @@
   "Aucun hôte VMware lu.": "No VMware host read.",
   "+ Lire un hôte VMware": "+ Read a VMware host",
   "Empreinte SHA-256 du certificat (facultatif)": "Certificate SHA-256 fingerprint (optional)",
-  "Adresse du LAN seulement. Créer sur l'hôte un compte local avec le rôle « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le certificat n'est pas vérifié : l'épingler ensuite en un clic.": "LAN address only. Create a local account on the host with the « Read-only » role, granted at the root. Password encrypted on the server, never shown again. Without a fingerprint the certificate is not verified: pin it afterwards in one click.",
+  "Adresse du LAN seulement. Créer sur l'hôte un compte local « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré, jamais réaffiché.": "LAN address only. Create a local “Read-only” account on the host, granted at the root. Password encrypted, never shown again.",
   "aucun certificat vu par le collecteur pour cet hôte (ou plusieurs) : attendre une lecture": "no certificate seen by the collector for this host (or several): wait for a reading",
   "hôte VMware introuvable": "VMware host not found",
   "hôtes VMware : adresse, utilisateur ou empreinte changé : saisir de nouveau le mot de passe": "VMware hosts: address, user or fingerprint changed: enter the password again",
@@ -19,5 +19,5 @@
   "utilisateur ou mot de passe refusé par l'hôte": "user or password refused by the host",
   "accès interdit : donner au compte le rôle « Lecture seule » (Read-only) à la racine de l'hôte": "access denied: give the account the « Read-only » role at the root of the host",
   "réponse vSphere illisible ou trop grande": "vSphere response unreadable or too large",
-  "certificat de l'hôte différent de celui épinglé": "host certificate differs from the pinned one"
+  "certificat de l'hôte différent de celui retenu": "host certificate differs from the trusted one"
 }

@@ -133,7 +133,7 @@ func (c *Console) sauvegardesCyber(ctx context.Context, t time.Time) []groupeCyb
 	vieilles := groupeCyber{Gravite: "attention", Titre: "Sauvegardes en échec ou en retard",
 		Aide: "Pas de copie récente : en cas d'incident, tout ce qui a changé depuis serait perdu."}
 	seules := groupeCyber{Gravite: "info", Titre: "Une seule copie de sauvegarde",
-		Aide: "Un rançongiciel cherche d'abord les sauvegardes. Garder une deuxième copie ailleurs (autre site, stockage qu'on ne peut pas effacer) : règle « 3-2-1 »."}
+		Aide: "Un rançongiciel cherche d'abord les sauvegardes. Garder une deuxième copie ailleurs (autre site, stockage qu'on ne peut pas supprimer) : règle « 3-2-1 »."}
 	suivi, lectures := suivreLectures(ctx)
 	hr, _ := http.NewRequestWithContext(suivi, http.MethodGet, "/backups", nil)
 	d := c.donneesVueSauvegardes(&req{r: hr, s: &auth.Session{}, t: t, l: i18n.FR})

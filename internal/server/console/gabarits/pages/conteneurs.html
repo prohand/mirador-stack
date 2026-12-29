@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Harmonisation (SPEC § 273) : phrase d'explication en info-bulle du titre ; cases en pastilles d'une ligne, leur
-détail en info-bulle ; lignes compactes sur téléphone. */}}<div class="titre-page"><h1 title="{{t "Tous les conteneurs Docker du parc, rangés par machine et par projet Compose. Problèmes en premier. Processeur : part d'un cœur (100 % = un cœur entier, comme « docker stats »), petite courbe sur 24 h."}}">{{t "Conteneurs"}}</h1></div>
+détail en info-bulle ; lignes compactes sur téléphone. */}}<div class="titre-page"><h1 title="{{t "Tous les conteneurs Docker du parc, par machine et par projet Compose. Problèmes en premier. Processeur : 100 % = un cœur entier, comme « docker stats »."}}">{{t "Conteneurs"}}</h1></div>
 {{template "onglets-conteneurs" "conteneurs"}}
 {{if $d.SansDonnees}}<section class="carte"><p class="vide">{{t "Aucun conteneur reçu : aucune machine n'envoie de données Docker (collecteur Docker de l'agent, accès au proxy de la socket)."}}</p></section>
 {{else}}

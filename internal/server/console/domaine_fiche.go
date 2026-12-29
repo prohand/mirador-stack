@@ -35,6 +35,8 @@ type donneesDomaine struct {
 	Prix            string
 	ExpireLe        string
 	CreeLe          string
+	Protections     []protectionsDomaine
+	Bilan           bilanProtections
 	SansDate        bool // le registre ne donne pas la date : à écrire dans les notes
 }
 
@@ -56,8 +58,6 @@ func (d *donneesDomaine) garder(nom string) {
 	d.Mails.Domaines = slices.DeleteFunc(d.Mails.Domaines, func(x domaineMail) bool { return !sien(x.Nom) })
 	d.Certs = slices.DeleteFunc(d.Certs, func(x certificatPage) bool { return !sien(x.Domaine) })
 	d.CAA = slices.DeleteFunc(d.CAA, func(x ligneCAA) bool { return !sien(x.Domaine) })
-	pasSien := func(x aFaireDomaine) bool { return !sien(x.Domaine) }
-	d.AFaire, d.Conseils = slices.DeleteFunc(d.AFaire, pasSien), slices.DeleteFunc(d.Conseils, pasSien)
 }
 
 func (c *Console) pageDomaine(q *req) {
@@ -81,6 +81,7 @@ func (c *Console) pageDomaine(q *req) {
 		}
 	}
 	d.SansDNS = len(d.Mails.Domaines) == 0
+	d.Protections, d.Bilan = protectionsDe(d.Mails.Domaines, d.CAA)
 	c.sitesDomaine(ctx, &d, q)
 	jour := func(t time.Time) string { return t.In(fuseau.Load()).Format("02/01/2006") }
 	for _, x := range d.domaines {
@@ -179,7 +180,7 @@ func (c *Console) relireDomaines(q *req) {
 	if d := (champs{q}).texte("domaine"); d != "" {
 		vers = lienDomaine(d)
 	}
-	c.retour(q, vers, nil, "relecture lancée : recharger la page dans une minute environ. Registres et certificats : dix minutes au moins entre deux lectures")
+	c.retour(q, vers, nil, "relecture lancée : la page se met à jour toute seule, en une minute environ. Registres et certificats : dix minutes au moins entre deux lectures")
 }
 
 // postDomaineNote : prix, renouvellement, qui s'en occupe.

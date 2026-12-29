@@ -44,7 +44,7 @@ var textesMotifsVSphere = map[string]string{ // #nosec G101 -- phrases affichée
 	"identifiants": "utilisateur ou mot de passe refusé par l'hôte",
 	"droits":       "accès interdit : donner au compte le rôle « Lecture seule » (Read-only) à la racine de l'hôte",
 	"reponse":      "réponse vSphere illisible ou trop grande",
-	"empreinte":    "certificat de l'hôte différent de celui épinglé",
+	"empreinte":    "certificat de l'hôte différent de celui retenu",
 }
 
 func texteMotifVSphere(motifs map[string]float64) string {
@@ -173,7 +173,7 @@ func (c *Console) postVSphere(q *req, m flotte.InfoMachine, action string) (stri
 			nouvelle[pos] = copie
 			return nouvelle, nil
 		})
-		return "certificat épinglé : seul celui-ci sera accepté", err
+		return "certificat retenu : seul celui-ci sera accepté", err
 	}
 	if !flotte.ACapacite(m.Capacites, config.CapaciteVSphere) {
 		return "", errors.New("hôtes VMware : ce collecteur ne les connaît pas encore : le mettre à jour d'abord")

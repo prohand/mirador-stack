@@ -118,7 +118,7 @@ func dureeFr(v any) string {
 // clair. Ce sont des libellés d'affichage, aucun secret.
 var libellesMasquages = map[string]string{ // #nosec G101 -- libellés d'affichage, pas des secrets
 	"mots_de_passe": "Mots de passe", "tokens": "Jetons", "cles_api": "Clés API",
-	"autorisation": "En-têtes Authorization et Cookie", "cartes": "Cartes bancaires", "emails": "Adresses e-mail",
+	"autorisation": "En-têtes Authorization et Cookie", "cartes": "Cartes bancaires", "emails": "Adresses mail",
 }
 
 // motTechnique : mots techniques courants montrés tels quels dans des
@@ -130,7 +130,7 @@ func motTechnique(m string) string {
 	}
 	if l, ok := map[string]string{
 		"debut": "Début", "fin": "Fin", "securite": "Sécurité", "test": "Test", "resume": "Résumé", "ipam": "IPAM", // types d'envoi
-		"ombre": "Mode ombre (rien envoyé)", "file": "File d'attente", "telegram": "Telegram", "olvid": "Olvid", "email": "E-mail", // canaux
+		"ombre": "Mode ombre (rien envoyé)", "file": "File d'attente", "telegram": "Telegram", "olvid": "Olvid", "email": "Mail", // canaux
 		"regle": "Règle", "regle_supprimee": "Règle supprimée", "regle_desactivee": "Règle désactivée", "regle_activee": "Règle activée", "regle_sauf": "Machines exclues", // historique
 		"planifiee": "Planifiée", "manuelle": "Manuelle", "ok": "OK", "Ok": "OK", "erreur": "Erreur", "echec": "Échec", // sauvegardes
 		"demandee": "Demandée", "en_cours": "En cours", "en_file": "En file d'attente", // états d'un envoi ou d'une sauvegarde

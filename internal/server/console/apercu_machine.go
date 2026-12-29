@@ -164,7 +164,7 @@ var lecturesCitations = []struct{ genre, lien, sql string }{
 	{"Silence", "/mute", `SELECT selecteur, selecteur FROM silences WHERE annule_le = 0 AND fin > ?1 ORDER BY id`},
 	{"Maintenance", "/mute", `SELECT cible, cible FROM maintenances WHERE cible LIKE '%{%' AND (recurrence != '' OR fin > ?1) ORDER BY id`},
 	{"Dépendance", "/mute", `SELECT enfant, enfant FROM dependances WHERE enfant LIKE '%{%' AND ?1 > 0 ORDER BY id`},
-	{"Inhibition", "/mute", `SELECT source || ' → ' || cible, source || ' ' || cible FROM inhibitions WHERE ?1 > 0 ORDER BY id`},
+	{"Règle de silence", "/mute", `SELECT source || ' → ' || cible, source || ' ' || cible FROM inhibitions WHERE ?1 > 0 ORDER BY id`},
 }
 
 func (c *Console) citations(ctx context.Context, d *donneesApercu, cite func(string) bool, maintenant int64) error {

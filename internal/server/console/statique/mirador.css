@@ -6795,14 +6795,45 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 .dom-conseils { margin-top: 12px; }
 .dom-texte { white-space: pre-line; }
 .dom-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 16px; }
-.dom-duo > .carte { margin: 0; min-width: 0; }
+.dom-duo .carte { margin: 0; min-width: 0; }
 .dom-note { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; max-width: none; }
 .dom-note > .large { grid-column: 1 / -1; margin: 0; }
 .dom-note label { display: block; margin: 0 0 4px; }
 .dom-note :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
 @media (max-width: 640px) { .dom-note { grid-template-columns: minmax(0, 1fr); } .dom-ligne { margin-left: 0; } .dom-aide { margin-left: 0; } }
-.dom-papier { display: none; }
-@media print { .dom-ligne button, #note form { display: none; } .dom-papier { display: grid; } }
+.dom-ecrire > summary, .dom-groupe > summary { cursor: pointer; }
+.dom-ecrire[open] > summary { margin-bottom: 12px; }
+/* Fiches et volets de Domaines (SPEC § 534). */
+.dom-groupe { border-top: 1px solid var(--bord); padding: 10px 0; }
+.dom-groupe:first-of-type { border-top: 0; }
+.dom-groupe > summary { overflow-wrap: anywhere; }
+.dom-groupe > summary .puce-gravite { margin: 0 8px 0 4px; }
+.dom-groupe > summary .dom-resume { margin-left: 8px; }
+.dom-groupe[open] > summary .dom-resume { display: none; }
+.dom-groupe > .cyber-points { margin-left: 22px; }
+.dom-mois { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.dom-mois li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 56px; padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; }
+.dom-mois li.rien { border-style: dashed; }
+.dom-mois small { color: var(--doux); }
+.dom-mois .pastille { max-width: 100%; white-space: normal; overflow-wrap: anywhere; border-radius: 8px; }
+.dom-mois .pastille span { font-weight: 400; }
+.dom-apres { margin: 12px 0 0; overflow-wrap: anywhere; }
+.dom-compte { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 4px 0 6px; }
+.dom-compte .puce-gravite { margin-right: 8px; }
+.puce-gravite.neutre { background: var(--pale); }
+.dom-protections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 4px 32px; }
+.dom-protections h4 { margin: 12px 0 2px; font-size: 13px; color: var(--doux); font-weight: 600; }
+.dom-protections ul { list-style: none; margin: 0; padding: 0; }
+.dom-protections li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--bord-doux); }
+.dom-protections li:first-child { border-top: 0; }
+.dom-protections .e { overflow-wrap: anywhere; }
+@media (max-width: 1199px) { .dom-mois { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .dom-mois { grid-template-columns: minmax(0, 1fr); }
+  .dom-mois li { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 0; } .dom-mois li.rien { display: none; }
+  .dom-mois small { min-width: 6.5em; } .dom-groupe > .cyber-points { margin-left: 0; }
+}
+@media print { .dom-ligne button, .dom-ecrire, #domaines-suivis { display: none; } }
 /* Carnet d'interventions d'une machine (SPEC § 498) : une ligne à remplir. */
 .form-carnet label:last-of-type { flex: 1 1 18rem; }
 .form-carnet label:last-of-type input { width: 100%; }

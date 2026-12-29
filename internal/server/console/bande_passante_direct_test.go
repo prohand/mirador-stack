@@ -180,11 +180,11 @@ func TestBandePassanteDirectPage(t *testing.T) {
 		"reçu (au-dessus)", "envoyé (en dessous)",
 		// Filtres : une recherche, les épinglées ; le site en haut, relié au formulaire.
 		`<select name="site" form="bpd-filtres" data-envoyer>`, `id="bpd-filtres"`,
-		`<input type="search" name="nom"`, "Seulement les épinglées (<span data-bpd-nb-epingles>0</span>)",
+		`<input type="search" name="nom"`, "Seulement celles marquées ☆ (<span data-bpd-nb-epingles>0</span>)",
 		// Agent trop ancien : moyenne de la minute.
 		`<tr data-bpd-machine="vieille" data-bpd-top class="bpd-ancien">`, "en direct : agent à mettre à jour", "50,0 Mbit/s",
 		// Type et rôle : invité Proxmox (LXC), fiche (VM).
-		`aria-pressed="false" aria-label="Épingler a12"`, `<a href="/machines/a12">a12</a><small>bureau · autre</small>`,
+		`aria-pressed="false" aria-label="Toujours suivre a12"`, `<a href="/machines/a12">a12</a><small>bureau · autre</small>`,
 		`<small>maison · VM</small>`,
 	} {
 		if !strings.Contains(corps, attendu) {
@@ -225,7 +225,7 @@ func TestBandePassanteDirectPage(t *testing.T) {
 	// Épingles : dans l'adresse des liens (période 1 h aussi, sans les
 	// filtres du direct), bouton pressé, compteur.
 	_, corps, _ = b.get(cl, "/bandwidth?periode=direct&epingles=a01,a02&type=autre&nom=a0")
-	for _, attendu := range []string{`aria-pressed="true" aria-label="Épingler a01"`, "Seulement les épinglées (<span data-bpd-nb-epingles>2</span>)",
+	for _, attendu := range []string{`aria-pressed="true" aria-label="Toujours suivre a01"`, "Seulement celles marquées ☆ (<span data-bpd-nb-epingles>2</span>)",
 		`<input type="hidden" name="epingles" value="a01,a02" data-bpd-champ-epingles>`, `href="/bandwidth?epingles=a01%2Ca02&amp;periode=1h"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("épingles : %q absent", attendu)

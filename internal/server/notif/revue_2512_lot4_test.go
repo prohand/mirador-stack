@@ -533,7 +533,7 @@ func TestEmailUneAdresseRefusee(t *testing.T) {
 	if n := b.TailleFile(context.Background()); n != 0 {
 		t.Errorf("gardé en file : il repartirait chez ceux qui l'ont reçu")
 	}
-	if n := b.compter(t, `statut = 'ok' AND erreur = 'e-mail parti, sauf pour : a@exemple.org'`); n != 1 {
+	if n := b.compter(t, `statut = 'ok' AND erreur = 'mail parti, sauf pour : a@exemple.org'`); n != 1 {
 		t.Error("adresse refusée pas dite dans l'historique")
 	}
 	e, acceptes = serveurSMTP(t, "a@exemple.org", "b@exemple.org")

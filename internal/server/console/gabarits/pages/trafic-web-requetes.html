@@ -70,7 +70,7 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 <section class="carte rq-carte"><div class="defile rq-defile"><table class="rq-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri data-rq-tab{{if not $d.SansClient}} data-rq-client{{end}}>
 <thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
 <tbody data-rq-lignes><tr class="rq-attente"><td colspan="10" class="doux">{{t "en attente des premières requêtes…"}}</td></tr></tbody></table></div></section>
-<p class="sous">{{t "Les 1 000 dernières requêtes restent à l'écran, la plus récente en haut. Cliquer une valeur (machine, site, méthode, chemin, code, client, logiciel) l'ajoute aux filtres. Chemins sans paramètres, identifiants remplacés par « … », valeurs sensibles masquées par l'agent. Rien n'est gardé."}}</p>{{end}}
+<p class="sous">{{t "Les 1 000 dernières requêtes, la plus récente en haut. Cliquer une valeur l'ajoute aux filtres. Valeurs sensibles masquées par l'agent. Rien n'est gardé."}}</p>{{end}}
 {{end}}{{/* Vue24h */}}
 </div>
 {{end}}{{end}}{{/* Direct, SansDetail */}}

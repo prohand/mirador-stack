@@ -31,7 +31,7 @@
 {{template "champs-sonde" (dict "S" .D.Nouvelle "Depuis" .D.Depuis "Toutes" .D.Toutes "Fixe" true)}}
 <div class="ligne">{{template "code2fa"}}<button data-code>{{t "Ajouter la sonde"}}</button></div>
 </form>
-<p class="aide"><small class="aide">{{t "Depuis le serveur : adresses locales et privées refusées (le serveur ne se sonde pas lui-même). Depuis un collecteur : il faut une version du collecteur qui connaît les sondes (sinon elles sont ignorées)."}}{{if eq $q "ping"}} {{t "Ping : autorisé sans droits par le réglage"}} <code>net.ipv4.ping_group_range</code> {{t "(ouvert par défaut sur Debian et Ubuntu récents)."}}{{end}} {{template "plus" "aide.md#sondes"}}</small></p>
+<p class="aide"><small class="aide">{{t "Depuis le serveur : adresses publiques seulement. Depuis un collecteur : il faut une version du collecteur qui connaît les sondes (sinon elles sont ignorées)."}}{{if eq $q "ping"}} {{t "Ping : autorisé sans droits par le réglage"}} <code>net.ipv4.ping_group_range</code> {{t "(ouvert par défaut sur Debian et Ubuntu récents)."}}{{end}} {{template "plus" "aide.md#sondes"}}</small></p>
 </section>
 {{end}}
 {{end}}

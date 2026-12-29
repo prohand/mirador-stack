@@ -225,7 +225,7 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 		if n.UniFi != nil && n.UniFi.Machine == e.Nom {
 			ce := v.UniFi
 			if n.UniFi.Empreinte != "" {
-				ce.Detail = "certificat épinglé"
+				ce.Detail = "certificat retenu"
 			}
 			l.UniFi, l.Icone = &ce, "wifi"
 		}
@@ -532,7 +532,7 @@ func (c *Console) celluleDirect(ctx context.Context, e flotte.Equipement, t time
 	if version != "" {
 		ok = "agent"
 	}
-	ce := cellule{Classe: "gris", Texte: "rien reçu", Detail: "token prêt"}
+	ce := cellule{Classe: "gris", Texte: "rien reçu", Detail: "jeton prêt"}
 	if c.opt.Ingestion == nil {
 		return ce, true
 	}

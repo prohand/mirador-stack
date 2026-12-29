@@ -1,7 +1,7 @@
 {{define "contenu"}}
 <h1>{{t "Installer Olvid"}}</h1>
 {{template "onglets-reglages" (onglet $ "olvid")}}
-<p>{{t "Le bot Olvid tourne dans son propre conteneur (le daemon officiel). mirador ne pilote jamais Docker (ce serait lui donner les droits root sur le serveur) : vous lancez le conteneur, l'assistant fait le reste."}}</p>
+<p>{{t "Le bot Olvid tourne dans son propre conteneur. mirador ne pilote jamais Docker (ce serait lui donner les droits root) : vous lancez le conteneur, l'assistant fait le reste."}}</p>
 {{if .D.Actif}}<p class="message ok">{{t "Olvid est déjà activé. Refaire l'assistant crée une nouvelle clé client (l'identité du bot est reprise si elle porte le même nom)."}}</p>{{end}}
 <section class="carte"><h2>{{ic "telechargement"}}{{t "1. Lancer le daemon Olvid"}}</h2>
 <p>{{t "Sur le serveur, dans le dossier du"}} <code>docker-compose.yml</code> {{t "de mirador, en root. D'abord, vérifier que le service Olvid est dans le compose :"}}</p>

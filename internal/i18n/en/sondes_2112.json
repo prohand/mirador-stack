@@ -15,7 +15,7 @@
   "Champ JSON (facultatif)": "JSON field (optional)",
   "Champ JSON : chemin simple (": "JSON field: simple path (",
   "Code attendu": "Expected code",
-  "Depuis le serveur : adresses locales et privées refusées (le serveur ne se sonde pas lui-même). Depuis un collecteur : il faut une version du collecteur qui connaît les sondes (sinon elles sont ignorées).": "From the server: local and private addresses are refused (the server does not probe itself). From a collector: the collector version must know probes (otherwise they are ignored).",
+  "Depuis le serveur : adresses publiques seulement. Depuis un collecteur : il faut une version du collecteur qui connaît les sondes (sinon elles sont ignorées).": "From the server: public addresses only. From a collector: its version must know probes (otherwise they are ignored).",
   "HTTP(S) : la page répond, avec le bon code et le bon texte ; certificat.": "HTTP(S): the page answers, with the right code and text; certificate.",
   "Hôte ou adresse IP": "Host or IP address",
   "La machine ou l'appareil répond.": "The machine or device answers.",

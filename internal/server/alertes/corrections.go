@@ -437,9 +437,10 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 			}
 			corrigee = true
 		}
-		// Webhooks entrants (SPEC § 274) : une seule fois (la note le dit).
+		// Webhooks entrants (SPEC § 274) : une seule fois (la note le dit, avec
+		// ou sans son renvoi au cahier des charges, SPEC § 535).
 		if strings.HasPrefix(r.Nom, "WebhookEntrant") && strings.HasPrefix(r.Expr, `mirador_webhook_alerte{`) &&
-			r.Absence == AbsenceGarder && !strings.Contains(r.Note, noteWebhook274) {
+			r.Absence == AbsenceGarder && !strings.Contains(NoteLisible(r.Note), NoteLisible(noteWebhook274)) {
 			r.Absence = AbsenceFermer
 			ajouterNote(&r, noteWebhook274)
 			corrigee = true

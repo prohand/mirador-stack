@@ -113,7 +113,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 	pages.Lignes = append(pages.Lignes, li, le)
 
 	lc := ligneFonction{Cle: "cve", Titre: "Failles corrigées par les mises à jour (CVE)", Champ: "cve", Coche: ri.CVE,
-		Aide:   "page d'une machine Debian ou Ubuntu, liste des paquets : failles corrigées par chaque mise à jour de sécurité en attente, et leur gravité ; éteint, tout ce qui a été lu est effacé",
+		Aide:   "page d'une machine Debian ou Ubuntu, liste des paquets : failles corrigées par chaque mise à jour de sécurité en attente, et leur gravité ; éteint, tout ce qui a été lu est supprimé",
 		Dehors: "envoie à api.osv.dev le nom et la version des paquets à mettre à jour, et la distribution ; jamais le nom ni l'adresse d'une machine ; télécharge chez www.cisa.gov la liste publique des failles déjà exploitées"}
 	if ri.CVE {
 		lc.Regler = "#cve-detail"
@@ -125,7 +125,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		}
 	}
 	lg := ligneFonction{Cle: "geoip", Titre: "Pays des adresses (GéoIP)", Champ: "geoip", Coche: ri.GeoIP,
-		Aide:   "pays des flux bloqués du pare-feu et des connexions à l'interface, cherché sur le serveur ; éteint, la base est effacée du disque",
+		Aide:   "pays des flux bloqués du pare-feu et des connexions à l'interface, cherché sur le serveur ; éteint, la base est supprimée du disque",
 		Dehors: "télécharge une base chaque mois chez download.db-ip.com ; aucune adresse n'est envoyée"}
 	if ri.GeoIP {
 		lg.Regler = "#geoip-detail"
@@ -141,7 +141,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		Aide:   "page publique à partager : état des applications choisies, sans détail technique",
 		Dehors: "visible sans connexion par toute personne qui a le lien"}
 	lm := ligneFonction{Cle: "malveillants", Titre: "Adresses malveillantes connues", Champ: "malveillants", Coche: ri.Malveillants,
-		Aide: "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; éteint, les listes sont effacées du disque",
+		Aide: "listes publiques d'adresses qui attaquent : repérées dans la page Cybersécurité, et alerte si une machine en appelle une (flux sortants) ; éteint, les listes sont supprimées du disque",
 		Dehors: "télécharge une fois par jour cinq listes chez www.spamhaus.org, feodotracker.abuse.ch, lists.blocklist.de, cinsscore.com et " +
 			"rules.emergingthreats.net ; aucune adresse n'est envoyée"}
 	if ri.Malveillants {
@@ -160,10 +160,10 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		}
 	}
 	lt := ligneFonction{Cle: "certificats", Titre: "Certificats à vérifier", Champ: "certificats", Coche: ri.Certificats, Regler: "/domains#certificats",
-		Aide:   "prévient si une autorité jamais vue crée un certificat pour un de vos domaines (journaux publics des certificats) ; éteint, tout ce qui a été lu est effacé",
+		Aide:   "prévient si une autorité jamais vue crée un certificat pour un de vos domaines (journaux publics des certificats) ; éteint, tout ce qui a été lu est supprimé",
 		Dehors: "envoie une fois par jour à api.certspotter.com le nom de vos domaines"}
 	li2 := ligneFonction{Cle: "images", Titre: "Images Docker plus récentes", Champ: "images_docker", Coche: ri.ImagesDocker,
-		Aide:   "dit quels conteneurs tournent avec une image dont une version plus récente est publiée sous le même nom ; rien n'est installé ; éteint, tout ce qui a été lu est effacé",
+		Aide:   "dit quels conteneurs tournent avec une image dont une version plus récente est publiée sous le même nom ; rien n'est installé ; éteint, tout ce qui a été lu est supprimé",
 		Dehors: "demande une fois par jour à chaque registre (Docker Hub, ghcr.io…) la version des images que vous utilisez, sans compte ; les registres privés ne sont pas lus"}
 	if ri.Certificats {
 		lt.Etat = c.etatCertificats(ctx)

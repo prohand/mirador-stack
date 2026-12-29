@@ -189,7 +189,7 @@ func (s *Serveur) adminAlertes(w http.ResponseWriter, _ *http.Request) {
 	for i := range as {
 		if r := s.aiguille.RaisonSourdine(&as[i]); r != "" {
 			if n == 0 {
-				fmt.Fprintln(&b, "En sourdine :")
+				fmt.Fprintln(&b, "En silence :")
 			}
 			n++
 			fmt.Fprintf(&b, "  %s %s : %s\n", as[i].Regle, vide(as[i].Machine()), r)

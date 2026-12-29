@@ -18,7 +18,7 @@
 <form method="get" action="/bandwidth" class="bpd-filtres" id="bpd-filtres" data-bpd-filtres aria-label="{{t "Filtrer les machines suivies"}}">{{range .Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}"{{if eq (index . 0) "epingles"}} data-bpd-champ-epingles{{end}}>{{end}}{{if not .Epingles}}<input type="hidden" name="epingles" value="" data-bpd-champ-epingles disabled>{{end}}
 <input type="search" name="nom" value="{{.Nom}}" placeholder="{{t "Chercher une machine (web, pve…)"}}" aria-label="{{t "Chercher une machine"}}" maxlength="64">
 <button class="secondaire">{{t "Filtrer"}}</button>
-<label class="case bpd-seules"><input type="checkbox" name="seules" value="1" data-envoyer{{if .Seules}} checked{{end}}><span>{{t "Seulement les épinglées"}} (<span data-bpd-nb-epingles>{{.NbEpingles}}</span>)</span></label></form>
+<label class="case bpd-seules"><input type="checkbox" name="seules" value="1" data-envoyer{{if .Seules}} checked{{end}}><span>{{t "Seulement celles marquées ☆"}} (<span data-bpd-nb-epingles>{{.NbEpingles}}</span>)</span></label></form>
 {{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
 <div class="kpis bp-kpis bpd-kpis">
 <div class="kpi bp-recu"><div class="kpi-tete">↓ {{t "Reçu, machines suivies"}}</div><div class="kpi-valeur bp-valeur" data-bpd-kpi="recu">—</div></div>
@@ -29,10 +29,10 @@
 <header class="bp-ct"><h2>{{ic "machines"}}{{t "Machines"}} <span class="sous">· {{t "débit, retriées chaque seconde"}}</span></h2>
 <span class="bpd-legende"><span class="bp-l"><span class="bpd-cle recu" aria-hidden="true"></span>{{t "reçu (au-dessus)"}}</span><span class="bp-l"><span class="bpd-cle envoye" aria-hidden="true"></span>{{t "envoyé (en dessous)"}}</span></span></header>
 {{if .Lignes}}<div class="defile"><table class="tab-bpd" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri>
-<thead><tr><th class="bpd-epingle"><span class="masque-visuel">{{t "Épingler"}}</span></th><th class="nombre">#</th><th>{{t "Machine"}}</th><th>{{t "60 dernières secondes"}}</th><th class="nombre">↓ {{t "Reçu"}}</th><th class="nombre">↑ {{t "Envoyé"}}</th><th class="nombre">{{t "Part"}}</th></tr></thead>
+<thead><tr><th class="bpd-epingle"><span class="masque-visuel">{{t "Toujours suivre"}}</span></th><th class="nombre">#</th><th>{{t "Machine"}}</th><th>{{t "60 dernières secondes"}}</th><th class="nombre">↓ {{t "Reçu"}}</th><th class="nombre">↑ {{t "Envoyé"}}</th><th class="nombre">{{t "Part"}}</th></tr></thead>
 <tbody data-bpd-corps>{{range .Lignes}}
 <tr data-bpd-machine="{{.Nom}}"{{if .Top}} data-bpd-top{{end}}{{if not .Direct}} class="bpd-ancien"{{end}}>
-{{$epingler := tf "Épingler %s" .Nom}}<td class="bpd-epingle"><button type="button" class="bpd-etoile" data-bpd-epingle="{{.Nom}}" aria-pressed="{{if .Epinglee}}true{{else}}false{{end}}" aria-label="{{$epingler}}" title="{{t "Épingler : toujours suivie, même hors des 10 premières"}}"><svg class="icone" aria-hidden="true"><use href="#i-etoile"></use></svg></button></td>
+{{$epingler := tf "Toujours suivre %s" .Nom}}<td class="bpd-epingle"><button type="button" class="bpd-etoile" data-bpd-epingle="{{.Nom}}" aria-pressed="{{if .Epinglee}}true{{else}}false{{end}}" aria-label="{{$epingler}}" title="{{t "Toujours suivie, même hors des 10 premières"}}"><svg class="icone" aria-hidden="true"><use href="#i-etoile"></use></svg></button></td>
 <td class="bp-rang" data-bpd-rang>{{.Rang}}</td>
 <td class="bpd-nom"><a href="{{.Lien}}">{{.Nom}}</a>{{with .Detail}}<small>{{.}}</small>{{end}}</td>
 <td class="bpd-courbe">{{if .Direct}}<span class="bpd-svg" data-bpd-svg></span>{{else}}<span class="doux">{{t "en direct : agent à mettre à jour · moyenne de la minute"}}</span>{{end}}</td>

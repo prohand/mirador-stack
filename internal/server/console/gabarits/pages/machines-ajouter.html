@@ -20,24 +20,24 @@
 {{/* --- Équipement sans agent : envoi Telegraf (token) ou relevé par un collecteur --- */}}
 {{if not .D.TokenEquipement}}<section class="carte">
 <h2>{{ic "reglages"}}{{t "2. Réglages de l'équipement"}}</h2>
-<p>{{t "Deux cas : il envoie lui-même ses métriques au format InfluxDB v2 (OPNsense avec le plugin Telegraf : un token est créé, affiché une seule fois), ou il est"}} <strong>{{t "relevé par un collecteur du LAN"}}</strong> {{t "(pas de token). L'équipement est créé et approuvé tout de suite."}}</p>
+<p>{{t "Deux cas : il envoie lui-même ses métriques au format InfluxDB v2 (OPNsense avec le plugin Telegraf : un jeton est créé, affiché une seule fois), ou il est"}} <strong>{{t "relevé par un collecteur du LAN"}}</strong> {{t "(pas de jeton). L'équipement est créé et approuvé tout de suite."}}</p>
 <form method="post" action="/machines/device" class="ligne">{{template "csrf" .CSRF}}
   <label>{{t "Nom"}} <input name="nom" required maxlength="63" size="14" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="{{t "opnsense"}}"></label>
   <label>{{t "Site"}} {{template "choix-liste" (choix "site" "" .D.Listes.Sites)}}</label>
   <label>{{t "Type"}} {{template "choix-liste" (choix "env" "" .D.Listes.Types)}}</label>
   <label>{{t "Groupe"}} {{template "choix-liste" (choix "groupe" "" .D.Listes.Groupes)}}</label>
-  {{if .D.Collecteurs}}<label title="{{t "Vide : l'appareil envoie lui-même (Telegraf). Sinon : relevé par ce collecteur, sans token."}}">{{t "Relevé par"}} <select name="collecteur"><option value="">{{t "lui-même (Telegraf)"}}</option>{{range .D.Collecteurs}}<option>{{.}}</option>{{end}}</select></label>{{end}}
+  {{if .D.Collecteurs}}<label title="{{t "Vide : l'appareil envoie lui-même (Telegraf). Sinon : relevé par ce collecteur, sans jeton."}}">{{t "Relevé par"}} <select name="collecteur"><option value="">{{t "lui-même (Telegraf)"}}</option>{{range .D.Collecteurs}}<option>{{.}}</option>{{end}}</select></label>{{end}}
   <label title="{{t "Adresse publique depuis laquelle l'appareil envoie (vide = toutes celles admises par nginx ; sans objet s'il est relevé par un collecteur)"}}">{{t "Adresses autorisées"}} <input name="ips" maxlength="500" size="22" placeholder="203.0.113.7"></label>
   {{template "code2fa"}}<button>{{t "Créer l'équipement"}}</button></form>
 {{if not .D.Collecteurs}}<p class="aide"><small class="aide">{{t "Pas encore de collecteur du LAN : pour un Synology, un UniFi ou une imprimante,"}} <a href="/machines/add?quoi=collecteur">{{t "ajouter d'abord un collecteur"}}</a>.</small></p>{{end}}
 </section>{{else}}<section class="carte">
 <h2>{{ic "terminal"}}{{tf "3. Brancher « %s »" .D.Equipement}}</h2>
-<p><strong>{{t "Token"}}</strong> {{t "(à copier maintenant, il ne sera plus affiché) :"}}</p>
+<p><strong>{{t "Jeton"}}</strong> {{t "(à copier maintenant, il ne sera plus affiché) :"}}</p>
 <pre class="commande" id="token-equipement">{{.D.TokenEquipement}}</pre>
-<p><button type="button" class="secondaire" data-copier="#token-equipement">{{t "Copier le token"}}</button></p>
+<p><button type="button" class="secondaire" data-copier="#token-equipement">{{t "Copier le jeton"}}</button></p>
 <p>{{t "Dans OPNsense : Services › Telegraf › Output, section"}} <strong>{{t "InfluxDB v2"}}</strong>{{t " :"}}</p>
 <ul><li>{{t "URL :"}} <code>{{$srv}}/api/agent/v1/influx</code> {{t "(Telegraf ajoute lui-même"}} <code>/api/v2/write</code>)</li>
-<li>{{t "Token : celui ci-dessus"}}</li><li>{{t "Organization et Bucket : au choix (ignorés)"}}</li></ul>
+<li>{{t "Jeton (Token) : celui ci-dessus"}}</li><li>{{t "Organization et Bucket : au choix (ignorés)"}}</li></ul>
 <p><small>{{t "Basculer coupe l'envoi vers l'ancienne cible InfluxDB v2."}}</small></p>
 <p><a class="bouton secondaire" href="{{lienMachine .D.Equipement}}">{{tf "Voir la page de %s" .D.Equipement}}</a> <a href="/machines/add?quoi=equipement">{{t "Ajouter un autre équipement"}}</a></p>
 </section>{{end}}

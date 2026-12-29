@@ -84,7 +84,7 @@ func ouvrirIMAP(ctx context.Context, d func(context.Context, string, string) (ne
 			return i, "", err
 		}
 		if !slices.Contains(strings.Fields(strings.ToUpper(strings.Join(l, " "))), "UIDPLUS") {
-			return i, "", errors.New("ce serveur ne sait pas effacer un seul message : choisir « marquer comme lus »")
+			return i, "", errors.New("ce serveur ne sait pas supprimer un seul message : choisir « marquer comme lus »")
 		}
 	}
 	l2, err := i.commande(ouvre, nil, dossier)
@@ -95,7 +95,7 @@ func ouvrirIMAP(ctx context.Context, d func(context.Context, string, string) (ne
 		return i, "", err
 	}
 	if apres != "" && strings.Contains(i.fin, "[READ-ONLY]") {
-		return i, "", errors.New("ce compte ne peut que lire ce dossier : ni marquer, ni effacer")
+		return i, "", errors.New("ce compte ne peut que lire ce dossier : ni marquer, ni supprimer")
 	}
 	for _, x := range l2 {
 		if _, y, ok := strings.Cut(strings.ToUpper(x), "[UIDVALIDITY "); ok {

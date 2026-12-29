@@ -68,7 +68,7 @@ func TestBmcInterface(t *testing.T) {
 	}
 	_, corps, _ = b.get(c, "/machines/collecteur-lan")
 	if !strings.Contains(corps, "<code>https://192.168.1.20</code>") || strings.Contains(corps, mdp) || strings.Contains(corps, "chiffre:v1:") ||
-		!strings.Contains(corps, "Certificat non vérifié") || !strings.Contains(corps, "Épingler ce certificat") {
+		!strings.Contains(corps, "Certificat non vérifié") || !strings.Contains(corps, "Retenir ce certificat") {
 		t.Error("page : carte absente, mot de passe affiché ou épinglage non proposé")
 	}
 	// Modification sans mot de passe, même adresse : l'ancien est gardé.
@@ -98,7 +98,7 @@ func TestBmcInterface(t *testing.T) {
 		t.Fatalf("épinglage : %q", cfg.Collecteur.Bmc[0].Empreinte)
 	}
 	_, corps, _ = b.get(c, "/machines/collecteur-lan")
-	if !strings.Contains(corps, "Certificat épinglé") {
+	if !strings.Contains(corps, "Certificat retenu") {
 		t.Error("épinglage non affiché")
 	}
 	// Bloc « Matériel » sur la page de l'équipement.

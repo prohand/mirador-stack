@@ -422,7 +422,7 @@ func Texte(m *Message, o Mise) string {
 	}
 	if m.Dependantes > 0 {
 		fmt.Fprintf(&b, "%s\n", e(accordL(l, m.Dependantes,
-			i18n.Tf(l, "(+ %d alerte(s) d'équipements dépendants en sourdine)", m.Dependantes))))
+			i18n.Tf(l, "(+ %d alerte(s) d'équipements dépendants en silence)", m.Dependantes))))
 	}
 	return finir(b.String(), o)
 }

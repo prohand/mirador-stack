@@ -136,7 +136,7 @@ func TestCollecteEnvoiDirect(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ := b.get(c, "/machines/collecteur-lan")
-	if !strings.Contains(corps, ">Envoi direct</th>") || !strings.Contains(corps, "token prêt") {
+	if !strings.Contains(corps, ">Envoi direct</th>") || !strings.Contains(corps, "jeton prêt") {
 		t.Error("envoi direct de fw absent")
 	}
 }

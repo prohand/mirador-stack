@@ -49,12 +49,12 @@ func TestMessageAnglaisAlerte(t *testing.T) {
 	o := Mise{HTML: true, Fuseau: time.UTC, Lien: "https://mirador.example.org", Langue: i18n.EN}
 	h := Texte(m, o)
 	for _, attendu := range []string{"🔁 <b>Reminder</b>: still ongoing", "<code>pc1</code> · since Nov 10 12:00 (26 h) · value 42",
-		"✔ acknowledged by alice", "(+ 2 muted alerts from dependent devices)", "https://mirador.example.org/alerts/7"} {
+		"✔ acknowledged by alice", "(+ 2 silenced alerts from dependent devices)", "https://mirador.example.org/alerts/7"} {
 		if !strings.Contains(h, attendu) {
 			t.Errorf("anglais : %q absent de :\n%s", attendu, h)
 		}
 	}
-	for _, francais := range []string{"depuis", "valeur", "Rappel", "acquittée", "sourdine"} {
+	for _, francais := range []string{"depuis", "valeur", "Rappel", "acquittée", "en silence"} {
 		if strings.Contains(h, francais) {
 			t.Errorf("anglais : %q (français) dans :\n%s", francais, h)
 		}
@@ -63,7 +63,7 @@ func TestMessageAnglaisAlerte(t *testing.T) {
 	o.Langue = ""
 	f := Texte(m, o)
 	for _, attendu := range []string{"🔁 <b>Rappel</b> : toujours en cours", "<code>pc1</code> · depuis 10/11 12:00 (26 h) · valeur 42",
-		"✔ acquittée par alice", "(+ 2 alerte(s) d&#39;équipements dépendants en sourdine)"} {
+		"✔ acquittée par alice", "(+ 2 alerte(s) d&#39;équipements dépendants en silence)"} {
 		if !strings.Contains(f, attendu) {
 			t.Errorf("français : %q absent de :\n%s", attendu, f)
 		}

@@ -1046,7 +1046,7 @@ func (c *Console) cartesNotifications(q *req, r notif.Reglages) []carteIntegrati
 		{notif.NomTelegram, "Telegram", "envoi", "bot dans un groupe, bouton « Acquitter »", "/settings/notifications", cn.Telegram != nil && cn.Telegram.Actif},
 		{notif.NomOlvid, "Olvid", "cadenas", "messagerie chiffrée de bout en bout, daemon local", "/settings/olvid", cn.Olvid != nil && cn.Olvid.Actif},
 		{notif.NomNtfy, "ntfy", "telephone", "notifications sur le téléphone, serveur ntfy", "/settings/notifications", cn.Ntfy != nil && cn.Ntfy.Actif},
-		{notif.NomEmail, q.T("E-mail"), "courrier", "SMTP avec TLS", "/settings/notifications", cn.Email != nil && cn.Email.Actif},
+		{notif.NomEmail, q.T("Mail"), "courrier", "SMTP avec TLS", "/settings/notifications", cn.Email != nil && cn.Email.Actif},
 		{notif.NomApplication, q.T("Application (push)"), "telephone", "notifications de l'application installée", "/settings/notifications", cn.Application != nil && cn.Application.Actif},
 		{notif.NomWebhook, q.T("Webhook sortant"), "web", "Discord, Teams, Slack, Mattermost, Gotify, Matrix…", "/settings/notifications", cn.Webhook != nil && cn.Webhook.Actif},
 	}

@@ -81,9 +81,9 @@ func (c *Console) postMachinesMasse(q *req) {
 			}
 		}
 		// Marques « (s) » accordées à l'affichage (flash), après traduction.
-		ok = fmt.Sprintf("%d machine(s) approuvée(s) : elles reçoivent leur token à la prochaine demande", n)
+		ok = fmt.Sprintf("%d machine(s) approuvée(s) : elles reçoivent leur jeton à la prochaine demande", n)
 		if n == 1 {
-			ok = fmt.Sprintf("%d machine(s) approuvée(s) : elle reçoit son token à la prochaine demande", n)
+			ok = fmt.Sprintf("%d machine(s) approuvée(s) : elle reçoit son jeton à la prochaine demande", n)
 		}
 	case "actualiser":
 		sel, e := choisies()

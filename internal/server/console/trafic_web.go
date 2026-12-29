@@ -1216,7 +1216,7 @@ func (c *Console) postEffacerTW(q *req) {
 	var err error
 	switch {
 	case q.r.PostFormValue("confirmer") != "1":
-		err = errors.New(q.T("cocher la case de confirmation pour effacer"))
+		err = errors.New(q.T("cocher la case de confirmation pour supprimer"))
 	default:
 		if err = c.verifierCode(q); err != nil { // SPEC § 315
 			break
@@ -1234,7 +1234,7 @@ func (c *Console) postEffacerTW(q *req) {
 			err = Auditer(q.r.Context(), c.db, q.qui(), "effacer_trafic_web", "mirador_web_*", "", "", q.ip.String(), q.t)
 		}
 	}
-	c.retour(q, "/settings/web-traffic", err, q.T("données du trafic web effacées"))
+	c.retour(q, "/settings/web-traffic", err, q.T("données du trafic web supprimées"))
 }
 
 // lienErreursTW : erreurs 5xx gardées d'un site. Vide pour « autres », qui

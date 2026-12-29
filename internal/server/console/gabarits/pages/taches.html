@@ -37,7 +37,7 @@
 <p><small class="doux">{{t "Avec le résultat de la commande (0 = réussie, autre = échec) et sa durée :"}}</small></p><pre>debut=$(date +%s); ma_tache; code=$?
 curl -fsS -m 10 "{{.URL}}/code/$code?duree=$(( $(date +%s) - debut ))"</pre>
 <p><small class="doux">{{t "Échec explicite, avec un message :"}}</small></p><pre>curl -fsS -m 10 "{{.URL}}/echec?message=disque%20plein"</pre>
-<p class="aide"><small class="aide">{{t "L'adresse ne fait qu'une chose : noter « la tâche a tourné ». Pas de connexion ni d'autre droit. Synology : Panneau de configuration › Planificateur de tâches › « Script défini par l'utilisateur », ajouter la ligne curl à la fin du script."}}</small></p></section>{{end}}
+<p class="aide"><small class="aide">{{t "L'adresse ne fait qu'une chose : noter « la tâche a tourné ». Synology : Planificateur de tâches › « Script défini par l'utilisateur », ajouter la ligne curl à la fin du script."}}</small></p></section>{{end}}
 
 {{define "table-detectees"}}<div class="defile"><table data-cartes class="table-detectees"><thead><tr><th>{{t "Tâche"}}</th><th>{{t "Machine"}}</th><th>{{t "Dernière fin"}}</th><th data-etat>{{t "Résultat"}}</th>{{if .Admin}}<th aria-label="{{t "Suivre"}}"></th>{{end}}</tr></thead><tbody>
 {{range .L}}{{template "ligne-detectee" (dict "X" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}

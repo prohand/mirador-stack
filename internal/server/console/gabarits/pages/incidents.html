@@ -2,7 +2,7 @@
 <h1>{{t "Incidents"}}</h1>
 {{template "onglets-alertes" "incidents"}}
 {{template "filtre-sur" .D.FiltreSur}}
-<p class="sous">{{t "Un incident regroupe les alertes d'un même problème : elles commencent à moins de 10 minutes les unes des autres et touchent la même machine, le même site ou une même application. Calculé à partir de l'historique des alertes (30 jours). Clic : la frise, les alertes, les logs d'erreur et les notes."}}</p>
+<p class="sous">{{t "Un incident regroupe les alertes d'un même problème : même machine, même site ou même application, à moins de 10 minutes d'écart. Sur 30 jours."}}</p>
 {{with .D.Suivis}}<nav class="puces-etiquettes rangee-defile" aria-label="{{t "Filtrer par état"}}">{{range .}}<a href="{{.Lien}}"{{if .Actif}} aria-current="true"{{end}}>{{t .Titre}} <small>{{.N}}</small></a>{{end}}</nav>{{end}}
 <section class="carte" id="liste-incidents" data-vivant="alertes">{{if .D.Incidents}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Incident"}}</th><th data-etat>{{t "État"}}</th><th>{{t "Début"}}</th><th>{{t "Durée"}}</th><th class="nombre">{{t "Alertes"}}</th><th>{{t "Machines et applications"}}</th></tr></thead><tbody>
 {{range .D.Incidents}}<tr><td>{{template "gravite" .Gravite}} <a href="/incidents/{{.ID}}"><strong>{{.Titre}}</strong></a></td>

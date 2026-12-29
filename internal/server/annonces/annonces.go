@@ -12,7 +12,7 @@ import (
 )
 
 // Sujet : ce qui a changé (plusieurs à la fois possibles).
-type Sujet uint8
+type Sujet uint16
 
 const (
 	Alertes Sujet = 1 << iota
@@ -21,13 +21,14 @@ const (
 	Conteneurs
 	Evenements
 	Crowdsec
-	Taches  // tâches planifiées et sauvegardes (SPEC § 527)
-	Tunnels // sites Pangolin (SPEC § 527)
+	Taches   // tâches planifiées et sauvegardes (SPEC § 527)
+	Tunnels  // sites Pangolin (SPEC § 527)
+	Domaines // DNS, registre et certificats publics relus (SPEC § 534)
 	// Tout : action faite dans l'interface, sans détail.
-	Tout = Alertes | Sondes | Machines | Conteneurs | Evenements | Crowdsec | Taches | Tunnels
+	Tout = Alertes | Sondes | Machines | Conteneurs | Evenements | Crowdsec | Taches | Tunnels | Domaines
 )
 
-var noms = [...]string{"alertes", "sondes", "machines", "conteneurs", "evenements", "crowdsec", "taches", "tunnels"}
+var noms = [...]string{"alertes", "sondes", "machines", "conteneurs", "evenements", "crowdsec", "taches", "tunnels", "domaines"}
 
 // String : noms lus par les pages (data-vivant), séparés par des espaces.
 func (s Sujet) String() string {

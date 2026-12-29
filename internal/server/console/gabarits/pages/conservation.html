@@ -37,7 +37,7 @@
 <div class="cons-chiffres"><span><b>{{$e.AuditLignes}}</b>{{t "lignes d'audit"}}</span><span><b>{{$e.HistoriqueLignes}}</b>{{t "alertes résolues et envois"}}</span><span><b>{{taille $e.Base}}</b>{{t "base en tout"}}</span></div>
 <div class="cons-champs"><label>{{t "Journal d'audit"}} <select name="audit" data-cons-duree="audit">{{range $d.OptAudit}}<option value="{{.Valeur}}" data-sec="{{.Secondes}}"{{if .Choisie}} selected{{end}}>{{.TexteDans langue}}</option>{{end}}</select></label>
 <label>{{t "Alertes résolues et envois"}} <select name="historique" data-cons-duree="historique">{{range $d.OptHistorique}}<option value="{{.Valeur}}" data-sec="{{.Secondes}}"{{if .Choisie}} selected{{end}}>{{.TexteDans langue}}</option>{{end}}</select></label></div>
-<p class="cons-prev">{{t "Purgés une fois par jour. Journal d'audit : 90 jours au moins (on ne peut pas effacer vite ses propres traces)."}}</p>
+<p class="cons-prev">{{t "Purgés une fois par jour. Journal d'audit : 90 jours au moins (on ne peut pas supprimer vite ses propres traces)."}}</p>
 </div>
 {{/* Messagerie (SPEC § 418 et 420) : administrateurs seulement. */}}{{range $m := $d.Mails}}<div class="cons-carte" data-cons-carte="mail" data-actuel-jours="{{.Jours}}">
 <div class="cons-tete"><h3>{{t "Messagerie"}}</h3><small>{{.Nom}} · {{.Genre}}</small></div>

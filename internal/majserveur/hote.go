@@ -360,7 +360,7 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 	// le futur ») et faire passer pour réussie une version qui ne démarre
 	// pas, sans retour arrière.
 	if err := h.effacerPresence(); err != nil {
-		return h.rendre(ctx, "présence du serveur non effacée", err)
+		return h.rendre(ctx, "présence du serveur non supprimée", err)
 	}
 	copie, err := h.copierBase(ctx, avant, debut)
 	if err != nil {
@@ -431,7 +431,7 @@ func (h *Hote) revenir(ctx context.Context) error {
 	copie := filepath.Join(h.R.DossierSauvegardes, h.suivi.Copie)
 	_, _ = h.Docker.Lancer(ctx, "compose", "stop", h.R.Service)
 	if err := h.effacerPresence(); err != nil {
-		h.noter("présence du serveur non effacée : %v", err)
+		h.noter("présence du serveur non supprimée : %v", err)
 	}
 	err := h.remettreBase(ctx, copie)
 	h.suivi.SansBase = err != nil

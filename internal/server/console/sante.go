@@ -297,7 +297,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	if c.opt.Ingestion != nil {
 		k := &c.opt.Ingestion.Compteurs
 		refus := k.Refus401.Load() + k.Refus403.Load()
-		l.Chiffres = append(l.Chiffres, chiffreSante{strconv.FormatUint(refus, 10), "tokens refusés"})
+		l.Chiffres = append(l.Chiffres, chiffreSante{strconv.FormatUint(refus, 10), "jetons refusés"})
 	}
 	srv(l)
 
@@ -814,14 +814,14 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 	k.parMachineL = func(l i18n.Langue) []ligneParMachine { return lignesParMachineL(avecAgent, rs, cible, t, l) }
 	cartes := []carteSante{k}
 
-	e := carteSante{Titre: "Envois directs des équipements", Icone: "bouclier", Sous: "sans agent : Telegraf ou autre, avec un token propre"}
+	e := carteSante{Titre: "Envois directs des équipements", Icone: "bouclier", Sous: "sans agent : Telegraf ou autre, avec un jeton propre"}
 	// Envois directs (Telegraf d'OPNsense…) : machine sans agent avec son token.
 	for _, m := range machines {
 		if m.Type != "agent" || m.Statut != "approuvee" || m.Version != "" || m.TokensActifs == 0 {
 			continue
 		}
 		l := ligneSante{Etat: "ok", Icone: "bouclier", Nom: "Envoi direct · " + m.Nom, Zone: "lan",
-			Lien: "/machines/" + url.PathEscape(m.Nom), LienTexte: "Voir", Sous: "token propre (Telegraf ou autre)"}
+			Lien: "/machines/" + url.PathEscape(m.Nom), LienTexte: "Voir", Sous: "jeton propre (Telegraf ou autre)"}
 		if m.IPsAutorisees != "" {
 			l.Sous += " · adresses autorisées " + m.IPsAutorisees
 		}
@@ -841,7 +841,7 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 				l.Etat, l.Alerte = "attention", "plus rien reçu depuis "+dureeLisible(t.Sub(time.Unix(envoi, 0)))
 			}
 		case !refus && t.Sub(c.opt.Debut) > 10*time.Minute:
-			l.Etat, l.Alerte = "attention", "rien reçu avec ce token depuis le démarrage du serveur"
+			l.Etat, l.Alerte = "attention", "rien reçu avec ce jeton depuis le démarrage du serveur"
 		}
 		e.Lignes = append(e.Lignes, l)
 	}

@@ -24,12 +24,12 @@
 
 <section class="carte"><h2>{{ic "alertes"}}{{t "4. Alertes"}}</h2>
 <label class="case"><input type="checkbox" name="modeles_auto" value="1"{{if $d.ModelesAuto}} checked{{end}}> <strong>{{t "Appliquer automatiquement les modèles de surveillance détectés"}}</strong></label>
-<p class="aide"><small class="aide">{{t "Linux (processeur, mémoire, disques, services), Docker, certificats, RAID, ZFS, Proxmox… : chaque machine reçoit les alertes de ce qui est trouvé chez elle. La règle « machine muette » est toujours active. Détail et seuils :"}} <a href="/templates">{{t "Machines › Modèles de surveillance"}}</a>.</small></p>
+<p class="aide"><small class="aide">{{t "Linux, Docker, certificats, RAID, ZFS, Proxmox… : chaque machine reçoit les alertes de ce qui est trouvé chez elle. La règle « machine muette » est toujours active. Détail et seuils :"}} <a href="/templates">{{t "Machines › Modèles de surveillance"}}</a>.</small></p>
 </section>
 
 <section class="carte"><h2>{{ic "aide"}}{{t "5. Ensuite"}}</h2>
 <div class="pile">
-<label class="case"><input type="radio" name="suite" value="notifications" checked> {{t "Choisir où recevoir les alertes (Telegram, e-mail, ntfy, Discord, Slack, Teams…)"}}</label>
+<label class="case"><input type="radio" name="suite" value="notifications" checked> {{t "Choisir où recevoir les alertes (Telegram, mail, ntfy, Discord, Slack, Teams…)"}}</label>
 <label class="case"><input type="radio" name="suite" value="machine"> {{t "Ajouter une première machine"}}</label>
 <label class="case"><input type="radio" name="suite" value="accueil"> {{t "Aller à la vue d'ensemble"}}</label>
 </div>

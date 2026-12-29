@@ -10,7 +10,7 @@
 <option value="fr"{{if eq .D.U.Langue "fr"}} selected{{end}} lang="fr">{{t "Français"}}</option>
 <option value="en"{{if eq .D.U.Langue "en"}} selected{{end}} lang="en">{{t "English"}}</option>
 </select></label><button class="secondaire">{{t "Enregistrer"}}</button></form>
-<p class="aide"><small class="aide">{{t "Les messages envoyés (Telegram, e-mails…) ont leur propre langue, réglée par un administrateur dans Réglages › Interface."}}</small></p>
+<p class="aide"><small class="aide">{{t "Les messages envoyés (Telegram, mails…) ont leur propre langue, réglée par un administrateur dans Réglages › Interface."}}</small></p>
 </section>
 
 {{/* Apparence de l'interface (SPEC § 253) : pour ce compte seulement ; Jour, Nuit et Auto restent dans le menu. */}}<section class="carte" id="apparence">
@@ -87,7 +87,7 @@
 
 <section class="carte" id="passkeys">
 <h2>{{ic "cle"}}{{t "Passkeys"}}</h2>
-<p>{{t "Une passkey (empreinte, visage, code de l'appareil, clé de sécurité ou gestionnaire de mots de passe) remplace le code 2FA à la connexion, après le mot de passe. Elle ne marche que sur ce site : une fausse page ne peut pas s'en servir."}}</p>
+<p>{{t "Une passkey (empreinte, visage, code de l'appareil, clé de sécurité) remplace le code 2FA, après le mot de passe. Une fausse page ne peut pas s'en servir."}}</p>
 {{if .D.Passkeys}}<div class="defile"><table><thead><tr><th>{{t "Nom"}}</th><th>{{t "Domaine"}}</th><th>{{t "Créée"}}</th><th>{{t "Dernier usage"}}</th><th></th></tr></thead><tbody>
 {{range .D.Passkeys}}<tr><td>{{.Nom}}</td><td><code>{{.Domaine}}</code></td><td>{{dateS .CreeLe}}</td><td>{{if .UtiliseLe}}{{quandS .UtiliseLe}}{{else}}{{t "Jamais"}}{{end}}</td>
 <td><form method="post" action="/account/passkey/delete" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}">{{template "code2fa-toujours"}}<button class="danger petit" data-confirmer="{{tf `Supprimer la passkey « %s » ?` .Nom}}">{{t "Supprimer"}}</button></form></td></tr>{{end}}

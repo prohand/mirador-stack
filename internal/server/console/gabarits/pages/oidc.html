@@ -25,9 +25,9 @@
   <h3>{{t "Comptes"}}</h3>
   <div class="ligne">
     <label>{{t "Revendication du nom"}} <input name="revendication" value="{{$r.Revendication}}" maxlength="64" placeholder="{{t "preferred_username"}}" spellcheck="false"></label>
-    <label>{{t "Domaine e-mail accepté"}} <input name="domaine" value="{{$r.Domaine}}" maxlength="253" placeholder="{{t "exemple.fr"}}" spellcheck="false"></label>
+    <label>{{t "Domaine mail accepté"}} <input name="domaine" value="{{$r.Domaine}}" maxlength="253" placeholder="{{t "exemple.fr"}}" spellcheck="false"></label>
   </div>
-  <small class="aide">{{t "Nom du compte mirador = cette revendication. Si c'est une adresse e-mail, seul le domaine indiqué est accepté et le nom est la partie avant « @ »."}}</small>
+  <small class="aide">{{t "Nom du compte mirador = cette revendication. Si c'est une adresse mail, seul le domaine indiqué est accepté et le nom est la partie avant « @ »."}}</small>
   <label class="case"><input type="checkbox" name="creer" value="1"{{if $r.Creer}} checked{{end}}> {{t "Créer le compte à la première connexion (sinon il doit déjà exister)"}}</label>
   <label class="case"><input type="checkbox" name="lier_existants" value="1"{{if $r.LierExistants}} checked{{end}}> {{t "Lier un compte « lecture » existant du même nom à la première connexion"}}</label>
   <small class="aide">{{t "Jamais un compte admin : il se lie depuis « Mon compte » après une connexion par mot de passe. Sans cette case, chacun lie son compte depuis « Mon compte »."}}</small>

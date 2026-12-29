@@ -110,7 +110,7 @@ func (c *Console) postMail(q *req) {
 		if err == nil && c.opt.Messagerie.Regles() == 0 { // le prochain ajouté sera lu
 			err = c.appliquer(context.WithoutCancel(q.r.Context()), c.changerMail(q, true)...)
 		}
-		c.retour(q, cheminMailReglages, err, "serveur retiré : messages gardés ici effacés")
+		c.retour(q, cheminMailReglages, err, "serveur retiré : messages gardés ici supprimés")
 	case "cle_action":
 		c.retour(q, ici, c.reglerActions(q, f), "actions allumées")
 	case "sans_actions":
@@ -118,7 +118,7 @@ func (c *Console) postMail(q *req) {
 			l[i].CleAction = ""
 			return l, nil
 		})
-		c.retour(q, ici, err, "actions éteintes, clé d'écriture effacée")
+		c.retour(q, ici, err, "actions éteintes, clé d'écriture supprimée")
 	case "secret":
 		c.secretMail(q, f)
 	case "agir":

@@ -80,6 +80,7 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"FichierSensibleExpose":                "Fichier sensible exposé sur le web",
 	"AttaquesWeb":                          "Attaques web",
 	"WindowsConnexionsRatees":              "Connexions Windows ratées",
+	"NouveauPortEnEcoute":                  "Nouveau port en écoute",
 	"JournalSecuriteEfface":                "Journal de sécurité effacé",
 	"AlerteLogsCritique":                   "Alerte sur les logs (critique)",
 	"AlerteLogs":                           "Alerte sur les logs",

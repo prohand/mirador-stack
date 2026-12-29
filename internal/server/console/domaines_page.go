@@ -22,7 +22,6 @@ import (
 
 const (
 	cheminDomaines = "/domains"
-	maxAFaire      = 6 // points montrés d'emblée sur la liste
 )
 
 // ligneDomainePage : un domaine, ses échéances et ses protections.
@@ -66,13 +65,13 @@ type donneesDomaines struct {
 	CAA         []ligneCAA
 	Incomplet   bool
 	// SPEC § 470.
-	AFaire []aFaireDomaine
-	// AFaireSuite : les moins graves, repliés.
-	AFaireSuite []aFaireDomaine
-	Conseils    []aFaireDomaine // facultatifs, repliés
-	Notes       map[string]domaines.Note
-	Total       string // prix par an, écrit dans les notes
-	Devise      string
+	AFaire   []groupeAFaire
+	Conseils []pointAFaire // facultatifs, repliés
+	Notes    map[string]domaines.Note
+	Total    string // prix par an, écrit dans les notes
+	Devise   string
+	Tuiles   []tuileDomaine // SPEC § 534
+	Fins     *finsDomaines
 
 	domaines []domaines.Domaine
 }
@@ -87,8 +86,9 @@ func lienDomaine(nom string) string {
 
 func (c *Console) pageDomaines(q *req) {
 	d := c.lireDomaines(q, "")
-	if len(d.AFaire) > maxAFaire { // les domaines restent en vue
-		d.AFaire, d.AFaireSuite = d.AFaire[:maxAFaire-1], d.AFaire[maxAFaire-1:]
+	if len(d.Lignes) > 0 {
+		d.Tuiles = tuilesDomaines(q.l, &d)
+		d.Fins = finsParMois(q.l, d.domaines, d.Notes, q.t)
 	}
 	c.rendre(q, "domaines", "Domaines", "domaines", d)
 }
@@ -157,13 +157,17 @@ func (c *Console) lireDomaines(q *req, seul string) donneesDomaines {
 		c.certificatsPublics(ctx, q.l, &d, seul)
 	}
 	d.CAA = c.autoritesPermises(ctx, d.Mails.Domaines, d.CertActifs)
+	var conseils, faire []aFaireDomaine
 	for _, x := range c.aFaireDomaines(ctx, q.l, &d, t) {
-		if x.Gravite == "info" {
-			d.Conseils = append(d.Conseils, x)
-		} else {
-			d.AFaire = append(d.AFaire, x)
+		switch {
+		case seul != "" && domaines.Principal(x.Domaine) != seul:
+		case x.Gravite == "info":
+			conseils = append(conseils, x)
+		default:
+			faire = append(faire, x)
 		}
 	}
+	d.AFaire, d.Conseils = grouperAFaire(q.l, faire), reunirPoints(q.l, conseils)
 	d.Incomplet = lectures.ratee.Load()
 	return d
 }

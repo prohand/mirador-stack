@@ -6,7 +6,7 @@
   "Page demandée": "Requested page",
   "Cherche": "Looking for",
   "Les %d premières pages, sur %d.": "The first %d pages, out of %d.",
-  "Aucune page gardée : elles sont effacées après 7 jours.": "No page kept: they are deleted after 7 days.",
+  "Aucune page gardée : elles sont supprimées après 7 jours.": "No page kept: they are deleted after 7 days.",
   "%s de plus, sans la page : trop de pages différentes d'un coup.": "%s more, without the page: too many different pages at once.",
   "Ce qui suit « ? » dans l'adresse n'est pas gardé : il peut contenir un mot de passe.": "What follows “?” in the address is not kept: it may contain a password.",
   "Voir cette adresse, la bloquer": "See this address, block it",

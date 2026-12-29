@@ -87,7 +87,7 @@ func TestPageTunnels(t *testing.T) {
 		}
 	}
 	pageContient(t, poster(url.Values{"action": {"retirer"}, "serveur": {"9"}}), []string{"Serveur introuvable", "serveur-1"}, nil)
-	pageContient(t, poster(url.Values{"action": {"retirer"}, "serveur": {"1"}}), []string{"clé effacée"}, []string{`id="serveur-1"`})
+	pageContient(t, poster(url.Values{"action": {"retirer"}, "serveur": {"1"}}), []string{"clé supprimée"}, []string{`id="serveur-1"`})
 	if b.nbAudit("pangolin_regle") != 2 || b.nbAudit("pangolin_retire") != 1 || s.Regle() {
 		t.Error("audit", b.nbAudit("pangolin_regle"), b.nbAudit("pangolin_retire"))
 	}
