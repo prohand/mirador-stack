@@ -2788,3 +2788,15 @@ pour tous les écrans.
 **Menaces** : accepter trop de points d'un coup cacherait un vrai problème. Il faut cocher, la barre dit combien, et tout se remet depuis « points acceptés ».
 Mêmes droits et même jeton de formulaire qu'avant ; un seul point mal formé, et rien n'est écrit. Supprimer une sonde demande toujours confirmation et code 2FA.
 **Tests** : `TestLotCyber`, `TestAccepterUnLot`, `TestPagesRangees`.
+
+## 537. Plantage du serveur : noms gardés après la lecture (29/12) **[À valider]**
+
+- **Vu** : `fatal error: fault`, code de sortie 2, version 0.49. Docker a relancé le serveur en une seconde. Même défaut jusqu'à la 0.52.0.
+- **Cause** : la base des mesures prête ses textes sans les copier. La liste des machines supprimées (§ 160) les gardait 10 s ;
+  le fichier d'où ils venaient a été effacé pendant ce temps (ménage normal de la base). Go ne peut pas rattraper cette erreur.
+- **Quand** : seulement s'il reste des mesures d'une machine supprimée, et si le ménage tombe dans ces 10 s. D'où sa rareté.
+- **Correction** : `metriques.Valeurs` copie les noms avant de fermer la lecture ; plus aucun autre code ne lit ces listes directement.
+- **Coût** : la copie d'un nom par machine toutes les 10 s au plus, quand une page lit des mesures.
+
+**Menaces** : aucune donnée exposée ; l'effet était un arrêt d'une seconde, avec jusqu'à 30 s de logs non écrits.
+**Tests** : `TestValeursApresFermeture` (reproduit le plantage avec l'ancienne lecture), `TestValeursSeulement` (interdit d'y revenir).

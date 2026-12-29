@@ -428,12 +428,18 @@
 - **Vérifié** : suite complète, accès concurrents, Gosec, golangci-lint, huit apparences de jour et de nuit (menus ouverts), 390 à 1400 px, impression, clavier, contraste élevé, menu replié et menu en haut.
 - **À mettre à jour** : le serveur seulement.
 
+## Plantage du serveur corrigé (SPEC § 537) **[À valider]**
+
+- `fatal error: fault` du 29/12 : noms de machines supprimées gardés après l'effacement du fichier d'où ils venaient. Ils sont maintenant copiés.
+- **Mesures** : un nom copié par machine toutes les 10 s au plus ; rien de plus sur le disque.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521) et 0.52.0 (29/12, SPEC § 522 à 533). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 536.
+- **À valider** : SPEC § 491 à 537.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
