@@ -1673,13 +1673,15 @@ td.nom-sonde { min-width: 140px; }
 .jour-ev { font-weight: 600; color: var(--doux); margin: 14px 0 6px; font-size: 13px; }
 .jour-ev:first-child { margin-top: 0; }
 .ev-ligne { display: grid; grid-template-columns: 56px 130px 1fr minmax(0, 200px); gap: 10px; padding: 8px 0; border-top: 1px solid var(--bord-doux); align-items: baseline; font-size: 14px; }
-.ev-ligne .t { color: var(--pale); font-variant-numeric: tabular-nums; }
+.ev-ligne.avec-jour { grid-template-columns: 84px 130px 1fr minmax(0, 200px); } /* incident de plusieurs jours : « 18/12 14:06 » */
+.ev-ligne .t { color: var(--pale); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ev-ligne > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .puce-ev { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 .c-ch { background: #7C3AED; } .c-al { background: #DC2626; } .c-av { background: #D97706; } .c-ok { background: #16A34A; }
 .c-lg { background: #6B7280; } .c-so { background: #2563EB; } .c-ma { background: #0EA5E9; }
 @media (max-width: 640px) {
   .ev-ligne { grid-template-columns: 48px 1fr; }
+  .ev-ligne.avec-jour { grid-template-columns: 84px 1fr; }
   .ev-ligne > span:nth-child(3) { grid-column: 1 / -1; }
   .ev-ligne > span:last-child { display: none; }
 }
@@ -2757,6 +2759,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .barre-ct { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
 .barre-ct input[type="search"] { flex: 1 1 240px; min-width: 0; width: auto; margin: 0; }
 .barre-ct .onglets { margin: 0; }
+.ct-direct { display: inline-flex; align-items: center; gap: 8px; }
+.ct-direct[hidden] { display: none; }
+.ct-direct .point-direct { width: 8px; height: 8px; }
+.ct-direct.recu .point-direct { background: var(--erreur); }
 .barre-ct .onglets b { font-weight: 600; margin-left: 2px; }
 .barre-ct .segment button { padding: 5px 12px; border-radius: 8px; border: 0; background: none; color: var(--doux); font: inherit; font-size: 13px; cursor: pointer; min-height: 0; box-shadow: none; }
 .barre-ct .segment button.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
@@ -2798,6 +2804,17 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .mem-ct { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
 .mem-ct .jauge { width: 100%; max-width: 140px; }
 .mem-ct small { color: var(--doux); font-size: 12.5px; }
+/* En direct (SPEC § 526) : la place des chiffres est réservée, les colonnes ne bougent pas chaque seconde. */
+.cpu-ct [data-ct-cpu] { min-width: 4.5ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mem-ct [data-ct-mem] { font-variant-numeric: tabular-nums; }
+@media (min-width: 1200px) {
+  .tab-ct .mem-ct { min-width: 128px; }
+}
+@media (min-width: 1200px) and (max-width: 1279px) { /* menu ouvert : tableau un peu plus large que son cadre */
+  .tab-ct .cpu-ct .etincelle { width: 40px; }
+  main .tab-ct td:first-child { min-width: 180px; }
+  .tab-ct :is(th, td) { padding-inline: 8px; }
+}
 .logs-ct .err b, .logs-ct .warn b { min-width: 0; }
 @media (min-width: 641px) { .tab-ct td:first-child { min-width: 220px; } }
 
@@ -5242,6 +5259,8 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 .petites-tuiles .tuile-machine { padding: 8px 12px; gap: 4px; }
 .petites-tuiles .tuile-machine .puce { transform: scale(.85); }
 .plus-pastilles { display: contents; }
+/* Bloc rechargé seul (data-vivant, SPEC § 524) : aucune boîte en plus. */
+.vivant { display: contents; }
 .plus-pastilles > summary { position: relative; z-index: 1; list-style: none; cursor: pointer; background: var(--survol); color: var(--doux); }
 .plus-pastilles > summary::-webkit-details-marker { display: none; }
 .plus-pastilles[open] > summary { display: none; }

@@ -44,7 +44,7 @@ func NouveauGroupe(file *envoi.File, journal *slog.Logger) *Groupe {
 }
 
 // Envoyer ajoute un relevé. Il part dans les 5 s, ou tout de suite s'il dit
-// une panne : une alerte n'attend pas.
+// une panne ou un retour : une alerte n'attend pas.
 func (g *Groupe) Envoyer(b *metrics.Batch) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -98,8 +98,11 @@ func (g *Groupe) partir(brut []byte, points int) {
 	}
 }
 
-// enPanne : sonde en échec ou équipement injoignable.
+// enPanne : sonde en échec ou revenue, équipement injoignable.
 func enPanne(b *metrics.Batch) bool {
+	if b.Urgent {
+		return true
+	}
 	for i := range b.Samples {
 		if s := &b.Samples[i]; s.Value == 0 && (s.Name == "up" || s.Name == "mirador_sonde_succes") {
 			return true

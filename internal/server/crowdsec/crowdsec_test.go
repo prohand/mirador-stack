@@ -374,3 +374,41 @@ func TestPurgeCrowdsec(t *testing.T) {
 		t.Errorf("%v %+v", err, r)
 	}
 }
+
+// Page ouverte (SPEC § 525) : les alertes neuves arrivent entre deux tours, et
+// un changement n'est annoncé qu'une fois.
+func TestLectureRapide(t *testing.T) {
+	s, faux := banc(t)
+	t0 := time.Now()
+	dits := 0
+	s.ApresChange = func() { dits++ }
+	if err := s.rapide(t.Context(), t0); err != nil || s.Etat().Essaye {
+		t.Fatalf("lecture rapide avant le premier tour : %v", err)
+	}
+	dits = 0
+	tour(t, s, t0)
+	if dits > 1 {
+		t.Errorf("premier tour annoncé %d fois", dits)
+	}
+	dits = 0
+	tour(t, s, t0.Add(time.Minute))
+	if err := s.rapide(t.Context(), t0.Add(75*time.Second)); err != nil || dits != 0 {
+		t.Fatalf("rien de neuf : %d annonces, %v", dits, err)
+	}
+	faux.Ajouter(fausselapi.Alerte{T: t0, Scenario: "crowdsecurity/ssh-bf", Machine: "vps1", Valeur: "192.0.2.7", N: 6, Decisions: []fausselapi.Decision{{Fin: t0.Add(4 * time.Hour)}}})
+	for range 3 {
+		if err := s.rapide(t.Context(), t0.Add(90*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if dits != 1 || s.Active("192.0.2.7", t0.Add(91*time.Second)) == nil || s.Etat().Heure != 1 {
+		t.Errorf("alerte neuve : %d annonces, état %+v", dits, s.Etat())
+	}
+	if s.regarde(t0) {
+		t.Error("page fermée, lecture rapide quand même")
+	}
+	s.Regarder(t0)
+	if !s.regarde(t0.Add(30*time.Second)) || s.regarde(t0.Add(time.Minute)) {
+		t.Error("page ouverte : durée de la lecture rapide")
+	}
+}

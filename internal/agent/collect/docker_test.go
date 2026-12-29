@@ -31,7 +31,7 @@ var reponsesDocker = map[string]string{
 	]`,
 	"/containers/aaaaaaaaaaaaaaaa/json": `{"RestartCount":2,"HostConfig":{"RestartPolicy":{"Name":"unless-stopped"},"NetworkMode":"site_default"},
 	  "Config":{"Env":["MOT_DE_PASSE=secret-ne-pas-envoyer"]},
-	  "State":{"OOMKilled":false,"StartedAt":"2026-11-10T08:15:30.123456789Z","Health":{"Status":"unhealthy","FailingStreak":4,
+	  "State":{"Pid":4321,"OOMKilled":false,"StartedAt":"2026-11-10T08:15:30.123456789Z","Health":{"Status":"unhealthy","FailingStreak":4,
 	    "Log":[{"ExitCode":0,"Output":"ok"},{"ExitCode":1,"Output":"\ncurl: (7) Failed to connect password=hunter2\nsecond"}]}}}`,
 	"/containers/bbbbbbbbbbbbbbbb/json": `{"RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":""}},"State":{"OOMKilled":false,
 	  "StartedAt":"2026-11-20T03:00:00Z","FinishedAt":"2026-11-20T03:12:00Z","ExitCode":2}}`,
@@ -77,7 +77,18 @@ func TestDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Masquer = func(s string) string { return strings.ReplaceAll(s, "hunter2", "***") }
+	if d.EnMarche() != nil {
+		t.Error("conteneurs en marche avant le premier relevé")
+	}
 	p := collecter(t, d)
+	// Direct de la page Conteneurs (SPEC § 526) : ceux en marche seulement.
+	marche := map[string]int{}
+	for _, c := range d.EnMarche() {
+		marche[c.Nom] = c.PID
+	}
+	if marche["web"] != 4321 || marche["base"] != 0 || len(marche) != 4 {
+		t.Errorf("en marche : %v", d.EnMarche())
+	}
 	verifier(t, p, map[string]float64{
 		"node_docker_up": 1,
 		// /version refusé par le proxy : Docker par défaut (SPEC § 214.10).

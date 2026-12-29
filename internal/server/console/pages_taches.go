@@ -19,6 +19,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/annonces"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/nompbs"
 	"mirador-stack/internal/server/taches"
@@ -187,6 +188,7 @@ func (c *Console) servirPing(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		http.Error(w, "base indisponible", http.StatusServiceUnavailable)
 	default:
+		c.opt.Annonces.Dire(annonces.Taches, "") // pages ouvertes (SPEC § 527)
 		_, _ = io.WriteString(w, "OK\n")
 	}
 }

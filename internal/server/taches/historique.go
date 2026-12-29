@@ -44,6 +44,10 @@ func (e Execution) Duree() time.Duration {
 // Noteur : note les nouvelles exécutions. Il retient la dernière fin notée
 // de chaque tâche : une exécution déjà vue ne coûte aucune écriture.
 type Noteur struct {
+	// Apres : une tâche suivie vient de finir (pages ouvertes, SPEC § 527).
+	// machine est vide pour un signal curl. Peut être nil.
+	Apres func(machine string)
+
 	mu       sync.Mutex
 	vues     map[string]int64
 	menageLe time.Time
@@ -83,6 +87,15 @@ func (n *Noteur) Oublier(ctx context.Context, db *sql.DB, t time.Time) error {
 // Noter : enregistre la dernière exécution d'une tâche si elle est nouvelle.
 func (n *Noteur) Noter(ctx context.Context, db *sql.DB, cle string, r Releve) error {
 	return n.NoterDe(ctx, db, cle, r, "", nil)
+}
+
+// machineDe : machine d'une clé d'agent (voir CleAgent), vide pour un signal curl.
+func machineDe(cle string) string {
+	machine, _, ok := strings.Cut(cle, "|")
+	if !ok {
+		return ""
+	}
+	return machine
 }
 
 // NoterDe : comme Noter, pour une tâche envoyée par emetteur (agent ou
@@ -129,9 +142,14 @@ func (n *Noteur) NoterDe(ctx context.Context, db *sql.DB, cle string, r Releve, 
 		b, _ := json.Marshal(vms)
 		brut = string(b)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT OR IGNORE INTO taches_executions(cle, fin, debut, code, octets, vms, emetteur) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		cle, fin, debut, r.Code, total, brut, emetteur); err != nil {
+	res, err := db.ExecContext(ctx, `INSERT OR IGNORE INTO taches_executions(cle, fin, debut, code, octets, vms, emetteur) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		cle, fin, debut, r.Code, total, brut, emetteur)
+	if err != nil {
 		return err
+	}
+	// Déjà en base (mirador vient de redémarrer) ou pas suivie : rien à annoncer.
+	if nb, _ := res.RowsAffected(); nb > 0 && n.Apres != nil && (suivie == nil || suivie(cle)) {
+		n.Apres(machineDe(cle))
 	}
 	// Au plus GardeesParTache lignes pour cette tâche.
 	if _, err := db.ExecContext(ctx, `DELETE FROM taches_executions WHERE cle = ? AND fin < (

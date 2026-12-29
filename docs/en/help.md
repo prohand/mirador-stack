@@ -279,6 +279,19 @@ this page.
 - **Alerts**: unusual sending, stolen password, emails waiting, mailbox full, DNS changed, emails failing DMARC,
   new forwarding to the outside, reverse name missing, certificate about to expire, server silent.
 
+<a id="pages-a-jour"></a>
+## Pages that update by themselves
+
+- **Overview, Alerts, Machines, Probes, Containers, Events, Tunnels, Tasks, Backups, wall display**: what changes shows up
+  within a few seconds. Nothing to reload.
+- **An alert's or an incident's own page**: keep it open during the outage. Status, chart and acknowledgement follow.
+- **A machine's, probe's, container's or application's own page**: status, alerts and values follow too. So do Applications, Certificates,
+  Deadlines, Disks, Power usage and Outages.
+- While you type, select text or tick a box, nothing moves: the update waits.
+- **Containers**: CPU and memory every second. "Live" button: pause. No button? The machine's agent is older than 0.52.0.
+- **Nothing moves by itself?** Your proxy probably holds responses back (a setting often called "buffering"): turn it off for mirador. The page
+  still reloads regularly.
+
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)
 
@@ -314,6 +327,7 @@ cscli machines add mirador --password 'YOUR-PASSWORD' -f /dev/null
   same box, or with https. Do not open this API to the Internet.
 - **Several CrowdSec servers**: Settings of the page › "Follow another CrowdSec", ten at most. "All" or a single one, at the top of the page.
   One that is down does not affect the others.
+- **Up to date**: read every 15 s while the page is open, every minute otherwise.
 - **Ban**: an address, a /24 or a /64, with the 2FA code, in every CrowdSec or a single one. Duration from the list, or "other…": `12h`, `3d`,
   `2 weeks`, from one minute to one year. "Require a captcha" instead of a ban: only if your bouncer can show one. Also from the page of an IP address.
   Refused for your machines, your address, the "never blocked" addresses and the CrowdSec allowlists.
@@ -1076,7 +1090,8 @@ over Leazone; empty: back to automatic.
   - a *collector*: LAN services (Home Assistant, NAS, internet box…);
   - the *mirador server*: view from outside (Nextcloud, public site…).
     Local and private addresses refused.
-- **Alerts provided**: *SondeEnEchec* (two failed tests in a row),
+- **Alerts provided**: *SondeEnEchec* (two failed tests in a row; the
+  second one comes 20 s after the first, whatever the interval),
   *SondeLente* (slower than the threshold for 5 min). The reason for a
   failure is on the Probes page.
 - **Ping from a collector**: the collector, without privileges, pings

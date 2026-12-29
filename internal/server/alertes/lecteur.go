@@ -60,26 +60,47 @@ func CompteDe(ctx context.Context) int64 {
 	return id
 }
 
+// moteursCommuns : un moteur PromQL par nombre de points permis, partagé par
+// tous les lecteurs (SPEC § 523). Chaque moteur garde environ 0,4 Mo de
+// statistiques internes que personne ne lit, et le serveur a une douzaine de
+// lecteurs. Un moteur ne garde rien d'une requête à l'autre : les places et
+// les données restent propres à chaque lecteur.
+var moteursCommuns struct {
+	mu sync.Mutex
+	m  map[int]*promql.Engine
+}
+
+func moteurCommun(points int, journal *slog.Logger) *promql.Engine {
+	moteursCommuns.mu.Lock()
+	defer moteursCommuns.mu.Unlock()
+	if e := moteursCommuns.m[points]; e != nil {
+		return e
+	}
+	e := promql.NewEngine(promql.EngineOpts{
+		Logger:        journal.With("composant", "promql-interface"),
+		MaxSamples:    points,
+		Timeout:       lecteurDelai,
+		LookbackDelta: 5 * time.Minute,
+		Parser:        analyseur,
+	})
+	if moteursCommuns.m == nil {
+		moteursCommuns.m = map[int]*promql.Engine{}
+	}
+	moteursCommuns.m[points] = e
+	return e
+}
+
 // NouveauLecteur : donnees choisit la base (brute ou agrégée) selon la période.
 func NouveauLecteur(donnees storage.Queryable, journal *slog.Logger) *Lecteur {
 	if journal == nil {
 		journal = slog.New(slog.DiscardHandler)
 	}
-	moteur := func(points int) *promql.Engine {
-		return promql.NewEngine(promql.EngineOpts{
-			Logger:        journal.With("composant", "promql-interface"),
-			MaxSamples:    points,
-			Timeout:       lecteurDelai,
-			LookbackDelta: 5 * time.Minute,
-			Parser:        analyseur,
-		})
-	}
 	return &Lecteur{
 		donnees: donnees,
 		jetons:  make(chan struct{}, lecteurPlaces),
 		comptes: map[int64]chan struct{}{},
-		moteur:  moteur(LecteurPointsMax),
-		compte:  moteur(lecteurComptePoints),
+		moteur:  moteurCommun(LecteurPointsMax, journal),
+		compte:  moteurCommun(lecteurComptePoints, journal),
 	}
 }
 

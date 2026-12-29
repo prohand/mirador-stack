@@ -6,13 +6,13 @@
 // Frise d'un incident (SPEC § 54) : position des points et de la bande
 // (data-x, data-l en %), posée par le script (pas de style dans la page).
 (function () {
-  document.querySelectorAll(".frise [data-x]").forEach(function (e) {
+  function poser(e) {
     var x = parseFloat(e.getAttribute("data-x"));
     if (isNaN(x)) { return; }
     e.style.left = Math.max(0, Math.min(100, x)) + "%";
     var l = parseFloat(e.getAttribute("data-l"));
     if (!isNaN(l)) { e.style.width = Math.max(0.5, Math.min(100 - x, l)) + "%"; }
-  });
+  }
   // Textes de la frise rangés en lignes, au-dessus et au-dessous de l'axe :
   // chacun va sur la première ligne où il ne touche pas son voisin, et
   // reste dans le cadre (audit du 19/11 : textes superposés et coupés).
@@ -54,7 +54,12 @@
     });
   }
   function tout() { document.querySelectorAll(".frise").forEach(ranger); }
-  tout();
+  // Frise refaite par un rechargement (SPEC § 527) : à placer de nouveau.
+  function neuves() {
+    document.querySelectorAll(".frise:not(.rangee-js)").forEach(function (f) { f.querySelectorAll("[data-x]").forEach(poser); ranger(f); });
+  }
+  neuves();
+  document.addEventListener("mirador:fragment", neuves);
   var minuteur;
   window.addEventListener("resize", function () { clearTimeout(minuteur); minuteur = setTimeout(tout, 150); });
 })();

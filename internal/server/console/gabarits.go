@@ -260,10 +260,34 @@ func cacheStatique(v, ver string) string {
 
 // --- Gabarits ----------------------------------------------------------------------
 
+// gabarits : pages d'une langue. Au démarrage, seul le plan est lu (où est
+// chaque morceau) ; une page est préparée à sa première ouverture, avec les
+// morceaux dont elle se sert (SPEC § 523).
 type gabarits struct {
-	pages map[string]*template.Template
-	l     i18n.Langue // langue de ces gabarits (SPEC § 159)
+	l    i18n.Langue        // langue de ces gabarits (SPEC § 159)
+	plan map[string]morceau // nom défini → où le lire
+	noms map[string]source  // page → ses fichiers
+
+	mu    sync.Mutex
+	prets map[string]*pagePrete
+	tour  uint64
 }
+
+type morceau struct {
+	fichier    string
+	debut, fin int
+}
+
+type source struct{ cadre, fichier string }
+
+type pagePrete struct {
+	t   *template.Template
+	vue uint64 // dernière demande (gabarits.tour)
+}
+
+// maxPagesPretes : par langue, environ 7 Mio. Au-delà, la page demandée il y
+// a le plus longtemps est oubliée ; elle sera relue (2 ms).
+const maxPagesPretes = 24
 
 // fuseau : fuseau d'affichage des dates (réglage « Interface »).
 var fuseau atomic.Pointer[time.Location]
@@ -703,7 +727,7 @@ func ecartTaille(n *int64) string {
 // les consoles du processus. Une seule console en production (rien ne
 // change) ; des centaines dans les tests, où les relire à chaque fois
 // coûtait ~16 % du temps (SPEC § 180). Ils ne bougent plus une fois lus
-// (fonctions liées à la langue seulement) et s'exécutent sans risque en
+// (fonctions liées à la langue seulement) et s'affichent sans risque en
 // parallèle.
 var gabaritsLus struct {
 	mu sync.Mutex
@@ -728,82 +752,164 @@ func gabaritsDe(l i18n.Langue) (*gabarits, error) {
 	return g, nil
 }
 
-// chargerGabarits : chaque page = un cadre (base.html, seule.html…) + son
-// propre fichier + les morceaux communs.
+// chargerGabarits lit le plan : chaque page = un cadre (base.html,
+// seule.html…) + son propre fichier + les morceaux communs dont elle se sert.
 //
-// Mesure du 21/11 (SPEC § 115) : relire base.html et morceaux.html (58 Ko)
-// pour chacune des ~70 pages gardait ~40 Mo en mémoire. Désormais un seul
-// ensemble : les morceaux sont lus une fois ; le « contenu » de chaque page
-// est renommé « contenu:dossier/page », et chaque page reçoit une copie de
-// son cadre (8 Ko) qui appelle ce nom-là.
+// Mesures : SPEC § 115 (21/11), tout relire pour chaque page gardait ~40 Mo ;
+// un seul ensemble partagé, 18 Mio par langue avec 119 pages. SPEC § 523 :
+// pages préparées à la demande, 2 à 7 Mio. TestToutesLesPages prépare les
+// 119 dans les deux langues : une faute dans un gabarit n'attend pas qu'on
+// ouvre la page.
 func chargerGabarits(l i18n.Langue) (*gabarits, error) {
-	g := &gabarits{pages: map[string]*template.Template{}, l: l}
-	lire := func(chemin string) (string, error) {
-		b, err := fs.ReadFile(fichiers, chemin)
-		return string(b), err
-	}
-	morceaux, err := lire("gabarits/morceaux.html")
-	if err != nil {
+	g := &gabarits{l: l, plan: map[string]morceau{}, noms: map[string]source{}, prets: map[string]*pagePrete{}}
+	if err := g.reperer("gabarits/morceaux.html"); err != nil {
 		return nil, err
 	}
-	ens, err := template.New("morceaux.html").Funcs(fonctions(l)).Parse(preTraduire(l, morceaux))
-	if err != nil {
-		return nil, fmt.Errorf("gabarit morceaux.html : %w", err) // i18n:non
-	}
-	definis := map[string]string{} // nom défini → fichier (doublon refusé)
-	for _, m := range reDefine.FindAllStringSubmatch(morceaux, -1) {
-		definis[m[1]] = "morceaux.html"
-	}
-	for _, cadre := range []struct{ base, dossier string }{
+	for _, x := range []struct{ base, dossier string }{
 		{"gabarits/base.html", "gabarits/pages"},
 		{"gabarits/seule.html", "gabarits/connexion"},
 		{"gabarits/fragment.html", "gabarits/fragments"},
 		{"gabarits/ecran.html", "gabarits/ecran"},   // écran mural (SPEC § 31)
 		{"gabarits/direct.html", "gabarits/direct"}, // grand écran des attaques (SPEC § 510)
 	} {
-		base, err := lire(cadre.base)
+		base, err := fs.ReadFile(fichiers, x.base)
 		if err != nil {
 			return nil, err
 		}
-		if strings.Count(base, `{{template "contenu" .}}`) != 1 {
-			return nil, fmt.Errorf("gabarit %s : un seul {{template \"contenu\" .}} attendu", cadre.base) // i18n:non
+		if bytes.Count(base, []byte(`{{template "contenu" .}}`)) != 1 {
+			return nil, fmt.Errorf("gabarit %s : un seul {{template \"contenu\" .}} attendu", x.base) // i18n:non
 		}
-		entrees, err := fs.ReadDir(fichiers, cadre.dossier)
+		entrees, err := fs.ReadDir(fichiers, x.dossier)
 		if err != nil {
 			return nil, err
 		}
 		for _, e := range entrees {
-			nom := strings.TrimSuffix(e.Name(), ".html")
-			cle := path.Base(cadre.dossier) + "/" + nom
-			texte, err := lire(cadre.dossier + "/" + e.Name())
-			if err != nil {
+			f := x.dossier + "/" + e.Name()
+			if err := g.reperer(f); err != nil {
 				return nil, err
 			}
-			if strings.Count(texte, `{{define "contenu"}}`) != 1 {
-				return nil, fmt.Errorf("gabarit %s : un seul {{define \"contenu\"}} attendu", e.Name()) // i18n:non
+			if _, ok := g.plan[contenuDe(f)]; !ok {
+				return nil, fmt.Errorf("gabarit %s : {{define \"contenu\"}} attendu", e.Name()) // i18n:non
 			}
-			texte = strings.Replace(texte, `{{define "contenu"}}`, `{{define "contenu:`+cle+`"}}`, 1)
-			// Un nom déjà défini ailleurs remplacerait l'autre sans bruit :
-			// refusé.
-			for _, m := range reDefine.FindAllStringSubmatch(texte, -1) {
-				if f, ok := definis[m[1]]; ok {
-					return nil, fmt.Errorf("gabarit %s : « %s » déjà défini dans %s", e.Name(), m[1], f) // i18n:non
-				}
-				definis[m[1]] = e.Name()
+			nom := strings.TrimSuffix(e.Name(), ".html")
+			if v, ok := g.noms[nom]; ok {
+				return nil, fmt.Errorf("gabarit %s : même nom que %s", f, v.fichier) // i18n:non
 			}
-			if _, err := ens.New("fichier:" + cle).Parse(preTraduire(l, texte)); err != nil {
-				return nil, fmt.Errorf("gabarit %s : %w", e.Name(), err) // i18n:non
-			}
-			page := strings.Replace(preTraduire(l, base), `{{template "contenu" .}}`, `{{template "contenu:`+cle+`" .}}`, 1)
-			t, err := ens.New("page:" + cle).Parse(page)
-			if err != nil {
-				return nil, fmt.Errorf("gabarit %s (%s) : %w", e.Name(), cadre.base, err) // i18n:non
-			}
-			g.pages[nom] = t
+			g.noms[nom] = source{x.base, f}
 		}
 	}
 	return g, nil
 }
+
+// contenuDe : chaque page définit « contenu » ; dans le plan, avec son fichier.
+func contenuDe(fichier string) string { return "contenu:" + fichier }
+
+// reperer note où commence et finit chaque {{define}} du fichier (ils ne
+// s'emboîtent pas : l'un finit au plus tard où l'autre commence). Un nom
+// défini deux fois remplacerait l'autre sans bruit : refusé.
+func (g *gabarits) reperer(fichier string) error {
+	b, err := fs.ReadFile(fichiers, fichier)
+	if err != nil {
+		return err
+	}
+	l := reDefine.FindAllSubmatchIndex(b, -1)
+	for i, m := range l {
+		nom, fin := string(b[m[2]:m[3]]), len(b)
+		if i+1 < len(l) {
+			fin = l[i+1][0]
+		}
+		if nom == "contenu" {
+			nom = contenuDe(fichier)
+		}
+		if v, ok := g.plan[nom]; ok {
+			return fmt.Errorf("gabarit %s : « %s » déjà défini dans %s", fichier, nom, v.fichier) // i18n:non
+		}
+		g.plan[nom] = morceau{fichier, m[0], fin}
+	}
+	return nil
+}
+
+// page : gabarit prêt ; préparé au besoin. nil : page inconnue.
+func (g *gabarits) page(nom string) (*template.Template, error) {
+	src, ok := g.noms[nom]
+	if !ok {
+		return nil, nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.tour++
+	if p := g.prets[nom]; p != nil {
+		p.vue = g.tour
+		return p.t, nil
+	}
+	t, err := g.preparer(src)
+	if err != nil {
+		return nil, fmt.Errorf("gabarit %s : %w", src.fichier, err) // i18n:non
+	}
+	if len(g.prets) >= maxPagesPretes {
+		vieille, vue := "", g.tour
+		for n, p := range g.prets {
+			if p.vue < vue {
+				vieille, vue = n, p.vue
+			}
+		}
+		delete(g.prets, vieille) // en cours d'affichage ailleurs : elle finit
+	}
+	g.prets[nom] = &pagePrete{t, g.tour}
+	return t, nil
+}
+
+func (g *gabarits) preparer(src source) (*template.Template, error) {
+	base, err := fs.ReadFile(fichiers, src.cadre)
+	if err != nil {
+		return nil, err
+	}
+	// Morceaux appelés par le cadre, par la page, puis par ces morceaux.
+	// Tout ce que la page définit est pris : certains sont appelés par le Go.
+	lus := map[string][]byte{}
+	var texte strings.Builder
+	pris := map[string]bool{}
+	aLire := appels(string(base))
+	for nom, m := range g.plan {
+		if m.fichier == src.fichier {
+			aLire = append(aLire, nom)
+		}
+	}
+	for len(aLire) > 0 {
+		nom := aLire[len(aLire)-1]
+		aLire = aLire[:len(aLire)-1]
+		if nom == "contenu" {
+			nom = contenuDe(src.fichier)
+		}
+		if pris[nom] {
+			continue
+		}
+		pris[nom] = true
+		m, ok := g.plan[nom]
+		if !ok {
+			return nil, fmt.Errorf("morceau « %s » introuvable", nom) // i18n:non
+		}
+		if lus[m.fichier] == nil {
+			if lus[m.fichier], err = fs.ReadFile(fichiers, m.fichier); err != nil {
+				return nil, err
+			}
+		}
+		s := string(lus[m.fichier][m.debut:m.fin])
+		texte.WriteString(preTraduire(g.l, s))
+		aLire = append(aLire, appels(s)...)
+	}
+	return template.New(src.fichier).Funcs(fonctions(g.l)).Parse(texte.String() + preTraduire(g.l, string(base)))
+}
+
+// appels : noms des morceaux appelés par ce texte.
+func appels(s string) (l []string) {
+	for _, m := range reAppel.FindAllStringSubmatch(s, -1) {
+		l = append(l, m[1])
+	}
+	return l
+}
+
+var reAppel = regexp.MustCompile(`\{\{-?\s*template\s+"([^"]+)"`)
 
 // reDefine : noms définis dans un fichier de gabarit.
 var reDefine = regexp.MustCompile(`\{\{-?\s*define\s+"([^"]+)"`)
@@ -811,7 +917,11 @@ var reDefine = regexp.MustCompile(`\{\{-?\s*define\s+"([^"]+)"`)
 // executer rend dans un tampon d'abord : une erreur de gabarit ne laisse
 // pas une page à moitié envoyée.
 func (g *gabarits) executer(w http.ResponseWriter, code int, nom string, donnees any) {
-	t := g.pages[nom]
+	t, err := g.page(nom)
+	if err != nil {
+		http.Error(w, "erreur d'affichage : "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 	if t == nil {
 		http.Error(w, "page inconnue", http.StatusInternalServerError)
 		return
@@ -1107,7 +1217,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	}
 	// Un préchargement ne prend pas le message « flash » : la page
 	// préchargée peut ne jamais être affichée.
-	if !estPrecharge(q.r) {
+	if !estPrecharge(q.r) && !deFond(q.r) {
 		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
 			p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
 			p.Saisie, s.Saisie = s.Saisie, nil

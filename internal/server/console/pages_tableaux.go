@@ -1049,6 +1049,14 @@ func (c *Console) courbe(ctx context.Context, rs []Requete, unite string, vals m
 	pas := pasPour(d)
 	fin := t.Truncate(pas)
 	debut := fin.Add(-d)
+	// Gardée 10 s, sauf pour un compte limité (SPEC § 523).
+	var cle string
+	if perimetreDe(ctx) == nil {
+		cle = cleCourbe(rs, unite, vals, debut, fin, pas, d)
+		if g, ok := c.courbes.lire(cle); ok {
+			return g
+		}
+	}
 	n := int(d/pas) + 1
 	out.X = make([]int64, n)
 	for i := range out.X {
@@ -1098,6 +1106,9 @@ func (c *Console) courbe(ctx context.Context, rs []Requete, unite string, vals m
 				out.instances = append(out.instances, m)
 			}
 		}
+	}
+	if cle != "" {
+		c.courbes.garder(cle, out)
 	}
 	return out
 }

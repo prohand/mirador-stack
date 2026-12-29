@@ -105,6 +105,8 @@ func TestDeuxServeurs(t *testing.T) {
 	if len(series(s)) != 0 {
 		t.Error("séries avant la première lecture")
 	}
+	changes := 0 // pages prévenues (SPEC § 527)
+	s.ApresChange = func() { changes++ }
 	attendre := func(quoi string, voulu ...string) {
 		t.Helper()
 		if err := s.Tour(context.Background(), time.Unix(1000, 0)); err != nil {
@@ -117,18 +119,27 @@ func TestDeuxServeurs(t *testing.T) {
 	communes := []string{"tunnel 1 serveur B site Bureau", "tunnel 1 serveur B site Bureau (8)"}
 	attendre("tout va bien : ni site local, ni jamais connecté, ni à approuver",
 		"joignable 1 serveur A", "joignable 1 serveur B", "tunnel 1 serveur A site Atelier", "tunnel 1 serveur A site Bureau", communes[0], communes[1])
+	prevenues := func(quoi string, n int) {
+		t.Helper()
+		if err := s.Tour(context.Background(), time.Unix(1000, 0)); err != nil || changes != n {
+			t.Errorf("%s : pages prévenues %d fois au lieu de %d (%v)", quoi, changes, n, err)
+		}
+	}
+	prevenues("première lecture, puis rien de neuf", 1)
 	enLigne = `"online":false,`
 	coupe := []string{"joignable 1 serveur A", "joignable 1 serveur B", "tunnel 0 serveur A site Bureau", "tunnel 1 serveur A site Atelier", communes[0], communes[1]}
 	attendre("tunnel coupé", coupe...)
 	if e := s.Etats()[0]; e.Coupes() != 1 || e.EnLignes() != 1 || e.Cle != "" {
 		t.Errorf("%+v", e)
 	}
+	prevenues("tunnel coupé", 2)
 	panne = true
 	coupe[0] = "joignable 0 serveur A"
 	attendre("serveur muet : le tunnel reste coupé", coupe...)
 	if e := s.Etats()[0]; !strings.Contains(e.Erreur, "502") || e.Le.Unix() != 1000 {
 		t.Errorf("%+v", e)
 	}
+	prevenues("serveur muet", 3)
 	// Une autre organisation : les tunnels d'avant sont oubliés.
 	regler(t, s, Reglage{ID: "1", Nom: "A", Adresse: a.URL, Org: "autre"})
 	if err := s.Synchroniser(context.Background()); err != nil || len(s.Etats()) != 1 || s.Etats()[0].Essaye || !s.Regle() {

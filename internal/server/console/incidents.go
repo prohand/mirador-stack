@@ -62,8 +62,9 @@ type incident struct {
 	// Pour écrire le titre et la prise en charge dans une autre langue
 	// (SPEC § 159) : le titre est recalculé, la prise en charge reprise de
 	// ses valeurs.
-	titreL           func(l i18n.Langue) string
-	prisePar, priseA string
+	titreL func(l i18n.Langue) string
+	// priseJour : « 18/12 », vide si c'est le jour du début.
+	prisePar, priseA, priseJour string
 }
 
 // traduire : titre, prise en charge et durée dans une langue (le calcul
@@ -76,9 +77,18 @@ func (i *incident) traduire(l i18n.Langue) {
 		i.Titre = i.titreL(l)
 	}
 	if i.Prise != "" {
-		i.Prise = i18n.Tf(l, "pris en charge par %s à %s", i.prisePar, i.priseA)
+		i.Prise = i.textePrise(l)
 	}
 	i.DureeTexte = i18n.Valeur(l, i.DureeTexte)
+}
+
+// textePrise : qui s'en occupe et depuis quand. Le jour n'est dit que s'il
+// n'est pas celui du début (SPEC § 529).
+func (i *incident) textePrise(l i18n.Langue) string {
+	if i.priseJour != "" {
+		return i18n.Tf(l, "pris en charge par %s le %s à %s", i.prisePar, i.priseJour, i.priseA)
+	}
+	return i18n.Tf(l, "pris en charge par %s à %s", i.prisePar, i.priseA)
 }
 
 func (i *incident) EnCours() bool { return i.Fin.IsZero() }
@@ -384,8 +394,12 @@ func (c *Console) incidentsDe(ctx context.Context, debut, fin time.Time) []*inci
 			ouverts[k] = cible
 		}
 		if par != "" && cible.Prise == "" {
-			cible.prisePar, cible.priseA = strings.TrimPrefix(par, "web:"), time.UnixMilli(ackLe).In(fuseau.Load()).Format("15:04")
-			cible.Prise = "pris en charge par " + cible.prisePar + " à " + cible.priseA
+			le := time.UnixMilli(ackLe).In(fuseau.Load())
+			cible.prisePar, cible.priseA = strings.TrimPrefix(par, "web:"), le.Format("15:04")
+			if !memeJour(le, cible.Debut) {
+				cible.priseJour = le.Format("02/01")
+			}
+			cible.Prise = cible.textePrise(i18n.FR)
 		}
 	}
 	c.lectureIncomplete(rows.Err(), "incidentsDe")
@@ -591,6 +605,25 @@ type donneesIncident struct {
 	Logs                 []ligneLogIncident
 	Notes                []noteIncident
 	DebutFrise, FinFrise string
+	// Jours : la fenêtre passe minuit, chaque heure est écrite avec son jour.
+	Jours bool
+	// Milieu : événements trop nombreux pour la frise (seulement dans la liste).
+	Milieu int
+}
+
+// Frise d'un incident (SPEC § 529) : ses premiers événements (ce qui a tout
+// déclenché) et ses derniers. Avant, seuls les derniers : le début d'une longue
+// panne n'y était plus.
+const (
+	friseDebut = 5
+	friseFin   = 9
+)
+
+// memeJour : même date dans le fuseau de l'interface.
+func memeJour(a, b time.Time) bool {
+	loc := fuseau.Load()
+	a, b = a.In(loc), b.In(loc)
+	return a.Year() == b.Year() && a.YearDay() == b.YearDay()
 }
 
 type ligneLogIncident struct {
@@ -628,7 +661,12 @@ func (c *Console) pageIncident(q *req) {
 	// 5 min après.
 	f0, f1 := inc.Debut.Add(-30*time.Minute), fin.Add(5*time.Minute)
 	loc := fuseau.Load()
-	d.DebutFrise, d.FinFrise = f0.In(loc).Format("15:04"), f1.In(loc).Format("15:04")
+	d.Jours = !memeJour(f0, f1)
+	format := "15:04"
+	if d.Jours {
+		format = "02/01 15:04"
+	}
+	d.DebutFrise, d.FinFrise = f0.In(loc).Format(format), f1.In(loc).Format(format)
 	pos := func(t time.Time) float64 { return 100 * float64(t.Sub(f0)) / float64(f1.Sub(f0)) }
 	d.BandeX, d.BandeL = pos(inc.Debut), pos(fin)-pos(inc.Debut)
 	machines := map[string]bool{}
@@ -644,33 +682,43 @@ func (c *Console) pageIncident(q *req) {
 	for _, n := range append([]int64{inc.ID}, inc.Numeros...) {
 		objets["incident "+strconv.FormatInt(n, 10)] = true
 	}
-	for _, e := range c.journalEvenements(ctx, filtreEvenements{Debut: f0, Fin: f1, SansAuto: true, Max: 300, Admin: q.admin()}) {
-		garder := ids[e.Lien] || (e.Machine != "" && machines[e.Machine] && e.Type != evReglage) || objets[e.Objet]
-		if garder {
-			d.Journal = append(d.Journal, e)
+	f := filtreEvenements{Debut: f0, Fin: f1, SansAuto: true, Max: 300, Admin: q.admin(), Garde: func(e evenement) bool {
+		return ids[e.Lien] || (e.Machine != "" && machines[e.Machine] && e.Type != evReglage) || objets[e.Objet]
+	}}
+	d.Journal = c.journalEvenements(ctx, f)
+	// Longue panne : cette lecture garde les plus récents de tout le parc, une
+	// machine bavarde y cachait les autres. Le début est donc relu à part, et
+	// chaque machine de l'incident aussi (5 au plus).
+	if debut := inc.Debut.Add(time.Hour); debut.Before(f1) {
+		lire := func(f filtreEvenements) { d.Journal = append(d.Journal, c.journalEvenements(ctx, f)...) }
+		for _, m := range inc.Machines[:min(5, len(inc.Machines))] {
+			f.Machine = m
+			lire(f)
 		}
+		f.Machine, f.Fin = "", debut
+		lire(f)
+		sort.SliceStable(d.Journal, func(i, j int) bool { return d.Journal[i].Le.After(d.Journal[j].Le) })
+		vus := map[evenement]bool{}
+		d.Journal = slices.DeleteFunc(d.Journal, func(e evenement) bool { deja := vus[e]; vus[e] = true; return deja })
 	}
 	d.Journal = traduireEvenements(q.l, d.Journal)
-	// Frise : 14 points au plus, du plus ancien au plus récent, alternés.
+	// Frise : du plus ancien au plus récent, alternés.
 	pts := append([]evenement(nil), d.Journal...)
 	sort.SliceStable(pts, func(i, j int) bool { return pts[i].Le.Before(pts[j].Le) })
-	if len(pts) > 14 {
-		pts = pts[len(pts)-14:]
+	if n := len(pts) - friseDebut - friseFin; n > 0 {
+		d.Milieu = n
+		pts = slices.Delete(pts, friseDebut, friseDebut+n)
 	}
 	for k, e := range pts {
 		// X borné à 6..94 % : sans JavaScript, les textes restent entiers près
 		// des bords (avec, mirador.js les range sans chevauchement).
 		d.Points = append(d.Points, pointFrise{X: min(94, max(6, pos(e.Le))), Haut: k%2 == 0,
-			Heure: e.Le.In(loc).Format("15:04"), Titre: q.T(e.Titre()),
+			Heure: e.Le.In(loc).Format(format), Titre: q.T(e.Titre()),
 			Txt: raccourcirTexte(e.Texte, 60), Classe: e.Classe(), Lien: e.Lien})
 	}
 	// Logs d'erreur des machines de l'incident pendant la fenêtre (20 au
 	// plus), rangés par date et pas par heure écrite : un incident passe
 	// minuit (revue du 22/12, SPEC § 285).
-	format := "15:04:05"
-	if f0.In(loc).YearDay() != f1.In(loc).YearDay() {
-		format = "02/01 15:04:05"
-	}
 	for _, m := range inc.Machines {
 		if c.opt.Logs == nil || len(d.Logs) >= 20 || len(machines) > 5 { // pas de logs (tests) ou trop de machines
 			break
@@ -681,7 +729,7 @@ func (c *Console) pageIncident(q *req) {
 			continue
 		}
 		for _, l := range res.Lignes {
-			d.Logs = append(d.Logs, ligneLogIncident{Heure: time.UnixMilli(l.T).In(loc).Format(format), Hote: m, Msg: raccourcirTexte(l.Msg, 300), t: l.T})
+			d.Logs = append(d.Logs, ligneLogIncident{Heure: time.UnixMilli(l.T).In(loc).Format(format + ":05"), Hote: m, Msg: raccourcirTexte(l.Msg, 300), t: l.T})
 		}
 	}
 	sort.SliceStable(d.Logs, func(i, j int) bool { return d.Logs[i].t < d.Logs[j].t })

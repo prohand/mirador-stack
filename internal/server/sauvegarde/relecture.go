@@ -103,6 +103,7 @@ func (p *Planificateur) relireSiDue(ctx context.Context, apresSauvegarde bool) e
 	}
 	_, err = p.Sources.DB.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleRelecture, string(brut), t.Unix())
+	p.prevenir()
 	return err
 }
 
@@ -117,6 +118,11 @@ func Relire(ctx context.Context, chemin string, cle []byte, dossier string) erro
 		return errors.Join(errTravail, err)
 	}
 	defer f.Close()
+	return relireFlux(ctx, f, cle, dossier)
+}
+
+// relireFlux : contrôle ce qui sort de f (archive locale ou copie distante).
+func relireFlux(ctx context.Context, f io.Reader, cle []byte, dossier string) error {
 	travail, err := os.MkdirTemp(dossier, prefixeVerification)
 	if err != nil {
 		return errors.Join(errTravail, err)

@@ -63,6 +63,10 @@ type Options struct {
 	// requêtes d'attaque vues par l'agent (SPEC § 352 et 355). nil : rien.
 	ApresSSH         func(ctx context.Context, machine string, e protocole.EvenementAgent, t time.Time)
 	ApresAttaquesWeb func(machine string, l []protocole.AttaqueWeb, t time.Time)
+	// ApresPanne : panne d'une machine enregistrée ; ApresDemande : machine
+	// neuve en attente d'approbation (SPEC § 524). nil : rien.
+	ApresPanne   func(machine string)
+	ApresDemande func()
 }
 
 // Flotte : points d'entrée des machines (hors métriques et logs).

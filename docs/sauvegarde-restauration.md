@@ -36,7 +36,19 @@ L'archive est **chiffrée** avec la clé des secrets du serveur
   déchiffrement, empreinte de chaque fichier, contrôle de la base.
 - Résultat dans *Sauvegardes*, bloc « État ». Archive abîmée : alerte critique « Sauvegarde de mirador illisible ».
 - L'archive suivante est relue aussitôt : si elle est bonne, l'alerte se ferme.
-- Les copies distantes (SFTP, S3) ne sont pas relues. Pour en contrôler une, la télécharger puis `verifier-sauvegarde`.
+
+<a id="relecture-des-copies-distantes"></a>
+
+## Relecture des copies distantes
+
+- Une fois par mois et par destination (SFTP, S3), juste après une sauvegarde, mirador télécharge la dernière copie et la
+  contrôle comme l'archive locale. Rien n'est gardé sur le serveur, sauf la base le temps du contrôle.
+- Trafic : un téléchargement de l'archive par mois et par destination (certains hébergeurs S3 le facturent).
+- Copie abîmée, absente ou d'une autre taille : alerte critique « Copie distante de mirador illisible ». La copie suivante
+  est relue aussitôt : si elle est bonne, l'alerte se ferme.
+- **Clé S3 qui ne peut qu'écrire** (le réglage le plus sûr) : la copie ne peut pas être relue, sans alerte. La page le dit.
+  Pour en contrôler une, la télécharger avec une autre clé, puis `verifier-sauvegarde`.
+- Réseau coupé : nouvel essai le lendemain, trois fois, puis le mois suivant. Durée : une heure au plus par destination.
 
 ## Réglages
 

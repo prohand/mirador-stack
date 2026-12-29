@@ -16,6 +16,7 @@ cle-mirador*.json
 *.test
 *.prof
 *.out
+/.github/navigateurs/node_modules/
 /internal/**/testdata/fuzz/
 
 # Fichiers de l'infrastructure de l'utilisateur (règles, tableaux Grafana,

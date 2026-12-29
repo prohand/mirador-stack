@@ -283,6 +283,19 @@ section de cette page.
 - **Alertes** : envois inhabituels, mot de passe volé, mails en attente, boîte pleine, DNS changé, mails recalés
   par DMARC, nouveau transfert vers l'extérieur, nom inverse absent, certificat bientôt expiré, serveur muet.
 
+<a id="pages-a-jour"></a>
+## Pages à jour toutes seules
+
+- **Vue d'ensemble, Alertes, Machines, Sondes, Conteneurs, Événements, Tunnels, Tâches, Sauvegardes, écran mural** : ce qui change
+  apparaît en quelques secondes. Rien à recharger.
+- **Fiche d'une alerte ou d'un incident** : la garder ouverte pendant la panne. État, courbe et prise en charge suivent.
+- **Fiches d'une machine, d'une sonde, d'un conteneur, d'une application** : état, alertes et valeurs suivent aussi. De même pour Applications,
+  Certificats, Échéances, Disques, Consommation et Coupures.
+- Pendant une saisie, une sélection de texte ou une case cochée, rien ne bouge : la mise à jour attend.
+- **Conteneurs** : processeur et mémoire chaque seconde. Bouton « En direct » : pause. Pas de bouton ? L'agent de la machine est plus ancien que 0.52.0.
+- **Rien ne bouge tout seul ?** Votre proxy retient sans doute les réponses (réglage souvent nommé « buffering ») : le couper pour mirador. La page
+  se recharge quand même régulièrement.
+
 <a id="tunnels"></a>
 ## Tunnels (Pangolin)
 
@@ -318,6 +331,7 @@ cscli machines add mirador --password 'VOTRE-MOT-DE-PASSE' -f /dev/null
   même case, ou en https. Ne pas ouvrir cette API sur Internet.
 - **Plusieurs CrowdSec** : Réglages de la page › « Suivre un autre CrowdSec », dix au plus. « Tous » ou un seul, en haut de la page.
   Un CrowdSec en panne ne gêne pas les autres.
+- **À jour** : lu toutes les 15 s tant que la page est ouverte, chaque minute sinon.
 - **Bannir** : une adresse, un /24 ou un /64, avec le code 2FA, dans tous les CrowdSec ou un seul. Durée de la liste, ou « autre… » : `12h`, `3j`,
   `2 semaines`, d'une minute à un an. « Demander un captcha » au lieu de bannir : seulement si votre bouncer sait en montrer un. Aussi depuis la page d'une adresse IP.
   Refusé pour vos machines, votre adresse, les adresses « jamais bloquées » et les listes blanches de CrowdSec.
@@ -1102,8 +1116,8 @@ Leazone ; vide : retour à l'automatique.
   - un *collecteur* : services du LAN (Home Assistant, NAS, box…) ;
   - le *serveur mirador* : vue de l'extérieur (Nextcloud, site public…).
     Adresses locales et privées refusées.
-- **Alertes fournies** : *SondeEnEchec* (deux essais ratés de suite, quel
-  que soit le rythme de la sonde), *SondeLente* (plus lente que le seuil
+- **Alertes fournies** : *SondeEnEchec* (deux essais ratés de suite ; le second
+  est fait 20 s après le premier, quel que soit le rythme de la sonde), *SondeLente* (plus lente que le seuil
   pendant 5 min). La raison d'un échec est sur la page Sondes. Une sonde
   peut être réglée jusqu'à 1 h entre deux essais : son dernier essai reste
   affiché et suivi par les alertes jusqu'au suivant (SPEC § 244).

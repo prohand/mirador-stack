@@ -13,5 +13,8 @@
   "ligne %d : machine « %s » inconnue": "line %d: unknown machine \"%s\"",
   "ligne %d : sonde « %s » inconnue (page Sondes)": "line %d: unknown probe \"%s\" (Probes page)",
   "liste des conteneurs illisible : %w": "container list unreadable: %w",
-  "regroupement: oui\nmail/cs-firewall-bouncer -> mail/crowdsec\nmail/crowdsec -> sonde:LAPI CrowdSec": "regroupement: oui\nmail/cs-firewall-bouncer -> mail/crowdsec\nmail/crowdsec -> sonde:LAPI CrowdSec"
+  "regroupement: oui\nmail/cs-firewall-bouncer -> mail/crowdsec\nmail/crowdsec -> sonde:LAPI CrowdSec": "regroupement: oui\nmail/cs-firewall-bouncer -> mail/crowdsec\nmail/crowdsec -> sonde:LAPI CrowdSec",
+  "Processeur et mémoire chaque seconde, tant que cette page est ouverte": "CPU and memory every second, while this page is open",
+  "aucune machine en direct": "no live machine",
+  "machines illisibles": "machines cannot be read"
 }

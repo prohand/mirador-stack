@@ -41,6 +41,9 @@ var crc = crc32.MakeTable(crc32.Castagnoli)
 const (
 	maxEntete = 1 << 20
 	maxBrut   = 4 << 20
+	// fenetreCompression : puissance de 2, au-dessus de la taille d'un bloc
+	// ordinaire (256 Kio) ; un bloc plus gros reste lisible.
+	fenetreCompression = 512 << 10
 )
 
 var errBloc = errors.New("bloc de logs abîmé")

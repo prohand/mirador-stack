@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"regexp"
@@ -246,6 +247,9 @@ type Planificateur struct {
 	Version    string
 	Journal    *slog.Logger
 	Maintenant func() time.Time
+	// ApresChange : sauvegarde commencée, finie ou relue (pages ouvertes,
+	// SPEC § 527). Peut être nil.
+	ApresChange func()
 
 	mu       sync.Mutex // une sauvegarde à la fois
 	pasAvant time.Time  // relecture remise à plus tard
@@ -275,6 +279,13 @@ func (p *Planificateur) Boucle(ctx context.Context) {
 			return
 		case <-t.C:
 		}
+	}
+}
+
+// prevenir : la sauvegarde commence, finit ou vient d'être relue.
+func (p *Planificateur) prevenir() {
+	if p.ApresChange != nil {
+		p.ApresChange()
 	}
 }
 
@@ -317,6 +328,7 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	if _, err := db.ExecContext(ctx, `UPDATE sauvegardes SET statut = 'en_cours', debut = ? WHERE id = ?`, maintenant.Unix(), e.ID); err != nil {
 		return err
 	}
+	p.prevenir()
 	// Durée bornée : une destination figée ne bloque pas les sauvegardes
 	// suivantes ni l'arrêt du serveur.
 	ctxS, annuler := context.WithTimeout(ctx, dureeMaxSauvegarde)
@@ -331,10 +343,11 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	}
 	_, err = db.ExecContext(ctx, `UPDATE sauvegardes SET statut = ?, fin = ?, fichier = ?, taille = ?, destinations = ?, erreur = ? WHERE id = ?`,
 		statut, p.Maintenant().Unix(), chemin, taille, destinations, msg, e.ID)
+	p.prevenir()
 	if err != nil || errS != nil && chemin == "" {
 		return err
 	}
-	return p.relireSiDue(ctx, true)
+	return errors.Join(p.relireSiDue(ctx, true), p.relireDistantes(ctx, r))
 }
 
 // executer : archive locale, copies vers les destinations distantes, rétention.
@@ -403,6 +416,8 @@ func (p *Planificateur) distantes(r Reglages) []Destination {
 type Destination interface {
 	Nom() string
 	Envoyer(ctx context.Context, chemin string, conserver int) error
+	// Ouvrir : copie déjà envoyée et sa taille (−1 : pas annoncée).
+	Ouvrir(ctx context.Context, archive string) (io.ReadCloser, int64, error)
 }
 
 func tronquer(s string, n int) string {

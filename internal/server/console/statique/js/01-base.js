@@ -96,6 +96,27 @@ var remettreDetails = function (zone, etat) {
     if (v !== undefined && d.open !== v) { d.open = v; }
   });
 };
+// saisieEnCours : la zone a un champ rempli puis quitté (autre onglet, clic à
+// côté), qu'un rechargement viderait (revue du 25/12). Seuls comptent les
+// champs touchés par la personne et différents de leur valeur de départ ;
+// sans nom (« Filtrer ce tableau »), ils ne sont pas envoyés : ignorés.
+var saisieEnCours = (function () {
+  function toucher(e) { if (e.target && e.target.name) { e.target.touche = true; } }
+  document.addEventListener("input", toucher);
+  document.addEventListener("change", toucher);
+  function modifie(c) {
+    // Cases cochées par une autre (« Tout cocher ») : pas d'événement.
+    if (c.matches("[data-masse], [data-cocher]")) { return c.checked; }
+    if (!c.touche || c.type === "submit" || c.type === "button") { return false; }
+    if (c.type === "checkbox" || c.type === "radio") { return c.checked !== c.defaultChecked; }
+    if (c.tagName === "SELECT") {
+      var o = Array.prototype.slice.call(c.options), regle = o.some(function (x) { return x.defaultSelected; });
+      return o.some(function (x, i) { return x.selected !== (regle || c.multiple ? x.defaultSelected : i === 0); });
+    }
+    return c.value !== c.defaultValue;
+  }
+  return function (zone) { return Array.prototype.some.call(zone.querySelectorAll("input, textarea, select"), modifie); };
+})();
 // Un clic ailleurs ou Échap ferme ces menus (SPEC § 274 : « ⋯ » et ★
 // restaient ouverts et bloquaient le rechargement de la page). Un menu
 // ouvert par le serveur (« Modifier « … » » des logs, data-reste) reste.

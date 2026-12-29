@@ -392,7 +392,7 @@
   "Memoire d'OPNsense (%s) utilisee a %s": "OPNsense memory (%s) used at %s",
   "Memoire de %s a %s": "Memory of %s at %s",
   "Mesures écartées par le serveur": "Metrics rejected by the server",
-  "Mis à jour toutes les 30 s": "Updated every 30 s",
+  "Mis à jour au fil de l'eau": "Updated as changes happen",
   "Mise a jour DSM disponible sur %s": "DSM update available on %s",
   "Mise a jour du firmware disponible pour %s": "Firmware update available for %s",
   "Mise à jour de l'agent échouée": "Agent update failed",

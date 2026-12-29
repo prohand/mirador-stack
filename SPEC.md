@@ -2591,3 +2591,154 @@ pour tous les écrans.
 - **Correction** : le bloc s'arrête 70 px plus bas, dans toutes les pages. Une règle de style, aucun script.
 
 **Coût et menaces** : rien de nouveau. **Vérifié** à 390, 768, 1024 et 1400 px.
+
+## 523. Pannes annoncées plus vite, et mirador plus léger (accord du 29/12 : « Fais tout au mieux ») **[À valider]**
+
+- **Sondes** : après un échec, second essai 20 s plus tard au lieu d'attendre le tour suivant (60 s d'habitude). Un troisième 8 s après, puis rythme
+  normal : un service qui redémarre en moins d'une demi-minute n'envoie rien. Il faut toujours deux échecs de suite.
+- **Alertes** : les règles sont relues dès qu'une sonde tombe ou revient, au lieu d'attendre leur tour. Le message part à la fin de l'attente, pas au tour de 5 s d'après.
+- **Mémoire du serveur** : compression des logs avec une fenêtre de 512 Kio au lieu de 8 Mio ; deux moteurs de calcul partagés au lieu de deux par lecteur ;
+  pages préparées à leur première ouverture, 24 gardées par langue (18 Mio par langue avant, 2 à 7 après, 2 ms par page préparée).
+- **Courbes des tableaux** : gardées 10 s, 200 000 points au plus (3 Mio). Plusieurs écrans sur le même tableau : un seul calcul.
+- **Agent** : durée et erreurs de chaque collecteur envoyées seulement s'il dépasse 0,5 s ou s'il a raté. Une série sur sept en moins.
+- **Développement** : tests GitHub en cinq lots, contrôle ARM 32 bits dans `make verif`.
+- **Écarté** : second essai à 10 s (fausses alertes au redémarrage) ; garder les courbes des comptes limités.
+
+**Menaces**
+- Courbe d'un autre compte montrée à un compte limité : rien n'est gardé ni repris pour lui, ses mesures sont toujours filtrées à la lecture.
+- Service en panne harcelé d'essais : deux essais rapprochés au plus par panne, puis rythme normal.
+- Faute dans une page vue seulement à l'ouverture : un test prépare les 119 pages dans les deux langues.
+
+**Tests** : `internal/sondes/rapproche_523_test.go`, `echeance_523_test.go`, `sondes_reveil_test.go`, `TestApresSonde`, `TestToutesLesPages`, `TestPagesOubliees`, `TestCourbesGardees`,
+`TestCourbesGardeesPlace`, `TestMesuresInternesUtiles`.
+
+## 524. Pages à jour au moment du changement (accord du 29/12) **[À valider]**
+
+- **Avant** : Vue d'ensemble, Alertes, Machines, Sondes, Conteneurs, Événements et écran mural se rechargeaient toutes les 30 s ou plus.
+- **Maintenant** : le serveur annonce « les alertes ont changé », et la page redemande seulement les blocs concernés, 2 s plus tard au plus. Le rechargement régulier reste, en secours.
+- **Jamais dérangé** : rien ne bouge pendant une saisie, une sélection de texte, une case cochée ou un menu ouvert ; la mise à jour attend la fin. Filtres et recherche gardés.
+- **Techniquement** : flux `GET /changes` (comme « Attaques en direct »). Il ne transporte que le nom du sujet, jamais une donnée. Coupé quand l'onglet est caché.
+- **Écarté** : WebSocket (une dépendance et un protocole de plus, sans rien apporter ici) ; envoyer les blocs tout faits (il faudrait les droits de chacun pour chaque annonce).
+
+**Menaces**
+- Compte limité : prévenu seulement pour ses machines, sinon il saurait qu'il se passe quelque chose ailleurs.
+- Beaucoup d'onglets ouverts : 64 flux au plus, deux secondes au moins entre deux annonces, fin de session revérifiée. Au-delà, la page garde son rechargement régulier.
+- Page rechargée en fond : ne compte pas comme une action, la session expire comme avant.
+
+**Tests** : `vivant_test.go`, `annonces_test.go`, `annonces_serveur_test.go`, `TestRechargementGardeLaSaisie`.
+
+## 525. CrowdSec toutes les 15 secondes, page ouverte (accord du 29/12) **[À valider]**
+
+- CrowdSec et Cybersécurité ouvertes : alertes récentes lues toutes les 15 s, au lieu d'une minute. Personne ne regarde : une fois par minute, comme avant.
+- Un bannissement fait ailleurs apparaît sans recharger la page.
+- Lecture rapide des seules alertes récentes ; la liste complète des bannissements garde son rythme.
+
+**Menaces** : CrowdSec trop sollicité : une seule lecture pour toutes les pages ouvertes, arrêtée 40 s après la dernière. Un compte limité ne peut pas la lancer.
+**Test** : `TestLectureRapide`.
+
+## 526. Conteneurs en direct (accord du 29/12) **[À valider]**
+
+- Page Conteneurs : processeur et mémoire chaque seconde, tant qu'elle est ouverte. Bouton « En direct » pour mettre en pause.
+- **Agent** : lit deux petits fichiers du noyau par conteneur (cgroup v1 ou v2). Docker n'est pas interrogé : sa réponse coûte 1 à 2 s de calcul par conteneur.
+- **Limites** : agent 0.52.0 ou plus, Linux, 200 conteneurs par machine, 20 machines par page. Les autres gardent leur relevé habituel.
+- **Rien de gardé** : ni sur le disque, ni en mémoire, à part le dernier relevé.
+
+**Menaces**
+- Agent piraté qui envoie de faux noms ou trop de lignes : 200 conteneurs et 40 Kio au plus, texte écrit sans HTML, et seuls les conteneurs déjà dans la page changent.
+- Compte limité : ses machines seulement, contrôlées à l'ouverture du flux et ensuite.
+- Aucun port ouvert, aucune commande : le serveur dit seulement « quelqu'un regarde », comme pour la bande passante.
+- Processus remplacé par un autre avec le même numéro : l'identifiant du conteneur est vérifié dans le chemin.
+
+**Tests** : `internal/agent/direct/conteneurs_test.go`, `TestHubConteneurs`, `TestBoucleDirectConteneurs`, `TestConteneursDirect`, `TestSaitDirectConteneurs`.
+
+## 527. Fiche d'une alerte et dernières pages à jour toutes seules (accord du 29/12 : « Fais 1 et 2 ») **[À valider]**
+
+- **Fiche d'une alerte** : état, valeurs, prise en charge, incident et courbe suivent la panne. À la fin de l'alerte, les boutons partent.
+- **Aussi** : fiche d'un incident, Tunnels, Tâches planifiées, Sauvegardes, et la sauvegarde de mirador (« en cours », « réussie »).
+- **Même mécanisme** que le § 524 : 2 s environ après l'annonce, sinon une fois par minute. Nouvelles annonces :
+  - une tâche **suivie** vient de finir, ou un signal curl arrive ;
+  - la sauvegarde du serveur commence, finit ou est relue ;
+  - un tunnel s'ouvre ou se coupe, un serveur Pangolin ne répond plus.
+- **Rien ne se perd** : zoom de la courbe, commentaire commencé, volets ouverts. Tant qu'on écrit dans un bloc, il attend.
+- **Pas la page Configuration des agents** : ce ne sont que des réglages, rien n'y change tout seul.
+- **Coût** : aucun sans page ouverte. Page ouverte : une lecture de 4 à 9 ms par minute, et à chaque annonce.
+  Les tâches non suivies et les octets des tunnels n'annoncent rien : ils changent sans arrêt.
+
+**Menaces** : les mêmes qu'au § 524. L'annonce ne dit que le sujet (« taches », « tunnels ») ; un compte limité n'est prévenu que pour ses machines.
+
+**Tests** : `TestFicheAlerteVivante`, `TestPagesVivantes`, `TestPingPrevient`, `TestNoteurPrevient`, `TestDeuxServeurs`, `TestPlanificateur`.
+
+## 528. Interface essayée dans Firefox et Safari (accord du 29/12) **[À valider]**
+
+- **Avant** : seul Chrome avait servi aux essais.
+- **Maintenant** : à chaque changement de l'interface, GitHub ouvre 28 pages dans Firefox et dans WebKit, le moteur de Safari, en 390, 768 et 1400 px.
+- **Contrôlé** : connexion avec le code 2FA, aucune erreur de script ni règle de sécurité refusée, aucune page qui déborde, mise à jour toute seule,
+  jour et nuit, courbes, recherche rapide, menus.
+- **Outil** : Playwright (licence Apache-2.0), figé par son verrou, dans `.github/navigateurs/`. Rien n'en va dans les binaires. Données inventées
+  (serveur de démonstration), certificat jetable créé pendant l'essai.
+- **Limite** : WebKit sous Linux n'est pas tout à fait le Safari d'un iPhone. Notifications, application installée et clavier de l'iPhone restent à essayer à la main.
+- **Premier passage (29/12)** : Firefox 162 et WebKit 27.2, aucun défaut dans mirador. Téléphone : boutons un peu plus hauts au doigt, comme voulu.
+- **Coût** : 5 minutes GitHub environ, seulement si l'interface change. Rien sur le VPS ni sur les machines.
+
+**Menaces** : paquet npm piégé. Version et empreinte figées, scripts d'installation du paquet coupés, tâche sans secret et en lecture seule.
+
+**À la main** : `node .github/navigateurs/essai.js 127.0.0.1:18080 /tmp/secret firefox webkit`, démonstration lancée (`CLAUDE.md`).
+
+## 529. Incident long lisible (accord du 29/12 : « Fais 1 à 6 ») **[À valider]**
+
+- **Défaut** : un incident de plusieurs jours montrait « 14:06 → 14:42 » sans date, et la frise perdait le début.
+- **Maintenant** : la date est écrite dès que l'incident passe minuit. La frise garde les 5 premiers événements et les 9 derniers, et dit combien manquent.
+- **Aussi** : une autre machine bavarde ne chasse plus les événements de l'incident. Chaque machine de l'incident est lue à part (5 au plus).
+- **Coût** : 9 ms par affichage. Lectures en plus seulement si l'incident dure plus d'une heure.
+
+**Menaces** : aucune donnée nouvelle ; un compte limité ne voit que ses machines, comme avant.
+**Test** : `TestIncidentLong`.
+
+## 530. Fiche d'une machine à jour toute seule (accord du 29/12) **[À valider]**
+
+- **Suivent** : état du titre, message « muette », tuiles, matériel, alertes, frise, changements, système, paquets, tâches, services, sondes, chiffres des onglets.
+- **Ne bougent pas** : formulaires, notes, onglet Réglages. Les courbes et « En ce moment » avaient déjà leur propre rythme.
+- **Gardés** : onglet, volets ouverts, filtre des services, « Lire la suite » ouvert sur téléphone.
+- **Clic en cours** : rien n'est remplacé entre l'appui et le relâché (dix secondes au plus), sur toutes les pages.
+- **Coût** : 11 à 14 ms par lecture, une fois par minute et par page ouverte, et à chaque annonce. Rien sans page ouverte.
+
+**Menaces** : les mêmes qu'au § 524.
+**Test** : `TestFicheMachineVivante`.
+
+## 531. Autres pages à jour toutes seules (accord du 29/12) **[À valider]**
+
+- **Pages** : fiches d'une sonde, d'un conteneur et d'une application ; Applications, Certificats, Échéances, Disques, Consommation, Coupures.
+- **Écartées** : Connexion Internet et Disponibilité (calculées sur des jours), mises à jour et IPAM (formulaires dans les listes), réglages.
+- **Coût** : 3 à 8 ms par lecture, page ouverte seulement.
+- `onglet-systeme.png`, qui ne servait à rien, est supprimé du dépôt.
+
+**Menaces** : les mêmes qu'au § 524.
+**Test** : `TestPagesVivantes`.
+
+## 532. Copies distantes relues chaque mois (accord du 29/12) **[À valider]**
+
+- **Avant** : seule l'archive locale était relue (§ 520). Une copie abîmée sur le NAS ou le S3 ne se voyait que le jour où on en avait besoin.
+- **Maintenant** : une fois par mois et par destination, juste après une sauvegarde, la dernière copie est téléchargée et contrôlée en entier.
+- **Copie abîmée, absente ou d'une autre taille** : alerte critique `CopieDistanteIllisible`. La copie suivante est relue aussitôt ; bonne, elle ferme l'alerte.
+- **Clé S3 qui ne peut qu'écrire** : c'est le réglage le plus sûr. Pas d'alerte ; la page Sauvegardes dit que la copie n'est pas relue.
+- **Réseau coupé ou disque du serveur plein** : ce n'est pas la faute de la copie. Nouvel essai le lendemain ; réseau : trois fois, puis le mois suivant.
+- **Coût** : un téléchargement par mois et par destination. Lecture au fil de l'eau : 1 Mio de mémoire en plus, seule la base est écrite, le temps du contrôle.
+  Une heure au plus par destination ; une sauvegarde demandée pendant ce temps attend.
+
+**Menaces**
+- Destination piratée qui envoie sans fin : la taille est comparée avant de lire, et la lecture s'arrête à la taille attendue.
+- Archive piégée : mêmes contrôles qu'une restauration (chiffrement vérifié, chemins, tailles). Rien n'est restauré.
+- Clé : aucun droit de plus n'est demandé. Le secret reste chiffré en base et n'apparaît pas dans les messages.
+- Faux serveur SFTP : l'empreinte est vérifiée, comme pour l'envoi.
+
+**Tests** : `TestRelectureDistanteSFTP`, `TestRelectureDistanteS3`, `TestCopiesDistantesAffichees`.
+
+## 533. Bibliothèques à jour (accord du 29/12) **[À valider]**
+
+- Neuf bibliothèques directes : Prometheus 3.17, common 0.75, compress 1.21, gRPC 1.86, `x/crypto` 0.62, `x/net` 0.65, `x/term` 0.49, AWS 1.51.3, go-ipmi 0.9.3.
+- **Prometheus 3.17** : calculs de requêtes plus légers, corrections du stockage. Aucun changement à faire dans mirador ; la base des métriques garde son format.
+- **Licences** : contrôlées (`make verif`), toutes compatibles GPL-3.0.
+- **Taille** : serveur +1,4 % (52,7 Mo), agent +0,3 % (10,8 Mo).
+- **Mémoire et processeur** : voir `PROGRES.md`.
+
+**Menaces** : bibliothèque piégée. Versions et empreintes figées dans `go.sum`, vérifiées par le serveur public de Go.

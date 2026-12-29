@@ -288,3 +288,53 @@ func TestHubRequetes(t *testing.T) {
 		t.Errorf("après : mode %q, %d pages", h.Mode(1), h.NbAbonnes())
 	}
 }
+
+// Page Conteneurs (SPEC § 526) : le mot s'ajoute à « reseau » ou « complet »
+// (un ancien agent l'ignore) ; seul le dernier relevé des conteneurs est gardé.
+func TestHubConteneurs(t *testing.T) {
+	h := Nouveau()
+	m := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	h.maintenant = func() time.Time { return m }
+	a, ok := h.AbonnerConteneurs([]int64{1, 2})
+	if !ok || h.Mode(1) != "reseau,conteneurs" {
+		t.Fatalf("mode : %q", h.Mode(1))
+	}
+	if reseau, web := protocole.LireModeDirect(h.Mode(1)); !reseau || web || !protocole.LireModeConteneurs(h.Mode(1)) {
+		t.Error("mode mal relu")
+	}
+	w, _ := h.AbonnerWeb([]int64{1})
+	if h.Mode(1) != "web,conteneurs" {
+		t.Errorf("avec Trafic web : %q", h.Mode(1))
+	}
+	p, _, _ := h.Abonner(1)
+	if h.Mode(1) != "complet,web,conteneurs" {
+		t.Errorf("avec la page de la machine : %q", h.Mode(1))
+	}
+	h.Desabonner(w)
+	if h.Mode(1) != "complet,conteneurs" {
+		t.Errorf("sans Trafic web : %q", h.Mode(1))
+	}
+	h.Recevoir(1, protocole.Direct{T: 1000, CPU: 5, Conteneurs: []protocole.ConteneurDirect{{Nom: "a", CPU: 3}}})
+	if d := <-p.C; d.Conteneurs != nil || d.CPU != 5 {
+		t.Errorf("page de la machine : %+v", d)
+	}
+	h.Recevoir(1, protocole.Direct{T: 2000, CPU: 5}) // agent trop ancien, ou rien à dire : le dernier reste
+	if l, le := h.Conteneurs(1); len(l) != 1 || le != 1000 {
+		t.Errorf("gardés : %+v à %d", l, le)
+	}
+	if l, _ := h.Conteneurs(9); l != nil {
+		t.Error("machine inconnue")
+	}
+	h.Desabonner(p)
+	h.Desabonner(a)
+	if h.Mode(1) != "" || h.NbAbonnes() != 0 {
+		t.Errorf("tout fermé : %q", h.Mode(1))
+	}
+	m = m.Add(20 * time.Minute)
+	h.Signal(1)
+	h.menageLe = time.Time{}
+	h.Signal(1)
+	if l, _ := h.Conteneurs(1); l != nil {
+		t.Error("conteneurs gardés après le direct")
+	}
+}

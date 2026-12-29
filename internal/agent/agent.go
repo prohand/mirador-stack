@@ -17,6 +17,7 @@ import (
 
 	"mirador-stack/internal/agent/collect"
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/direct"
 	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/journal"
 	mm "mirador-stack/internal/agent/metrics"
@@ -71,6 +72,8 @@ type Agent struct {
 		heures  heuresWeb
 		erreurs erreursWeb
 	}
+	// conteneurs : lecture en direct (SPEC § 526) ; nil : pas de Docker suivi.
+	conteneurs *direct.Conteneurs
 	// nonSauves : lots retirés de la mémoire par Sauver sans être écrits
 	// sur disque (écriture refusée) : perdus, comptés par Bilan.
 	nonSauves int
@@ -135,6 +138,9 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 			a.logs.ecoute = e.Journal
 		}
 		// Rôles du trafic web : le premier collecteur qui les tient.
+		if d, ok := c.(conteneursEnMarche); ok && a.conteneurs == nil {
+			a.conteneurs = &direct.Conteneurs{Liste: d.EnMarche}
+		}
 		if d, ok := c.(directWeb); ok && a.web.direct == nil {
 			a.web.direct = d
 		}
@@ -218,6 +224,19 @@ func (a *Agent) ReleveWeb(actif bool) *protocole.DirectWeb {
 		return nil
 	}
 	return a.web.direct.ReleverDirect(actif)
+}
+
+// conteneursEnMarche : collecteur Docker (SPEC § 526).
+type conteneursEnMarche interface{ EnMarche() []direct.Conteneur }
+
+// ReleveConteneurs : processeur et mémoire des conteneurs pendant la seconde
+// écoulée. actif faux : la page est fermée.
+func (a *Agent) ReleveConteneurs(actif bool) []protocole.ConteneurDirect {
+	if !actif {
+		a.conteneurs.Oublier()
+		return nil
+	}
+	return a.conteneurs.Relever(time.Now())
 }
 
 // filtreWeb : collecteur qui sait filtrer les lignes du direct (page
@@ -497,6 +516,9 @@ func (i *interne) init(proc string) {
 	i.page = float64(os.Getpagesize())
 }
 
+// collecteLente : au-delà, la durée d'un collecteur est envoyée.
+const collecteLente = 500 * time.Millisecond
+
 func (a *Agent) ajouterInternes() {
 	b := a.lot
 	b.Add("mirador_agent_info", 1, mm.L("version", version.Version))
@@ -539,8 +561,14 @@ func (a *Agent) ajouterInternes() {
 
 	for _, c := range a.collecteurs {
 		nom := mm.L("collector", c.Nom())
-		b.Add("mirador_agent_collect_duration_seconds", a.duree[c.Nom()].Seconds(), nom)
-		b.Add("mirador_agent_collect_errors_total", float64(a.erreurs[c.Nom()]), nom)
+		// Seulement ce qui sort de l'ordinaire (SPEC § 523) : ces deux séries
+		// par collecteur faisaient une série sur sept de chaque agent.
+		if d := a.duree[c.Nom()]; d >= collecteLente {
+			b.Add("mirador_agent_collect_duration_seconds", d.Seconds(), nom)
+		}
+		if n := a.erreurs[c.Nom()]; n > 0 {
+			b.Add("mirador_agent_collect_errors_total", float64(n), nom)
+		}
 	}
 	lots, octets, jetes := a.file.Etat()
 	b.Add("mirador_agent_queue_batches", float64(lots))

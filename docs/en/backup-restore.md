@@ -35,7 +35,19 @@ The archive is **encrypted** with the server's secrets key
   decryption, fingerprint of every file, check of the database.
 - Result in *Backups*, "Status" block. Damaged archive: critical alert "Mirador backup unreadable".
 - The next archive is read back at once: if it is good, the alert closes.
-- Remote copies (SFTP, S3) are not read back. To check one, download it then run `verifier-sauvegarde`.
+
+<a id="relecture-des-copies-distantes"></a>
+
+## Read-back of remote copies
+
+- Once a month and per destination (SFTP, S3), right after a backup, mirador downloads the last copy and checks it like the
+  local archive. Nothing is kept on the server, except the database during the check.
+- Traffic: one download of the archive per month and per destination (some S3 providers charge for it).
+- Damaged or missing copy, or wrong size: critical alert "Mirador remote copy unreadable". The next copy is read back at
+  once: if it is good, the alert closes.
+- **S3 key that can only write** (the safest setting): the copy cannot be read back, and no alert is sent. The page says so.
+  To check one, download it with another key, then run `verifier-sauvegarde`.
+- Network down: new attempt the next day, three times, then the following month. Duration: one hour at most per destination.
 
 ## Settings
 

@@ -7,7 +7,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 
 {{if and .Admin $d.Ajout}}{{template "ajout-sauvegarde" .}}{{end}}
 
-<div class="resume-alertes resume-sauvegardes">
+<div class="resume-alertes resume-sauvegardes" id="sauv-bilan" data-vivant="taches alertes">
 <a class="tuile {{if $d.NbEchec}}critique{{else if $d.NbProbleme}}avert{{else}}bon{{end}}" href="/backups?filtre=probleme#sauvegardes"><small>{{t "À regarder"}}</small><b>{{$d.NbProbleme}}</b><small class="tuile-note">{{with $d.DetailRegarder}}{{.}}{{else}}{{t "rien : tout est à jour"}}{{end}}</small></a>
 <a class="tuile {{if and $d.NbTotal (eq $d.NbOK $d.NbTotal)}}bon{{else}}info{{end}}" href="/backups#sauvegardes"><small>{{t "À jour"}}</small><b>{{$d.NbOK}} / {{$d.NbTotal}}</b><small class="tuile-note" title="{{t "Exécutions réussies terminées dans les dernières 24 h"}}">{{$d.NbReussies24}} {{accord $d.NbReussies24 "réussie(s) en 24 h"}}</small></a>
 <a class="tuile {{if $d.NbSans}}avert{{else}}bon{{end}}" href="/backups#couverture"><small title="{{t "VM et machines sans aucune sauvegarde connue"}}">{{t "Sans sauvegarde"}}</small><b>{{$d.NbSans}}</b><small class="tuile-note">{{with $d.DetailSans}}{{.}}{{else}}{{t "chaque machine en a une"}}{{end}}</small></a>
@@ -15,16 +15,16 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 </div>
 
 <nav class="onglets onglets-machine onglets-sauv" data-onglets-panneaux="sauvegardes" aria-label="{{t "Parties de la page"}}">
-<a href="#sauvegardes" data-onglet="sauvegardes">{{t "Sauvegardes"}}{{template "pastille-onglet" $o.Sauvegardes}}</a>
+<a href="#sauvegardes" data-onglet="sauvegardes">{{t "Sauvegardes"}}<span class="vivant" id="onglet-sauvegardes" data-vivant="taches alertes">{{template "pastille-onglet" $o.Sauvegardes}}</span></a>
 <a href="#chronologie" data-onglet="chronologie">{{t "Chronologie"}}</a>
-<a href="#couverture" data-onglet="couverture">{{t "Couverture"}}{{template "pastille-onglet" $o.Couverture}}</a>
-{{if $d.NbCopiesVM}}<a href="#copies" data-onglet="copies">{{t "Copies par VM"}}{{template "pastille-onglet" $o.Copies}}</a>{{end}}
-{{if $d.HorsSite.Total}}<a href="#hors-site" data-onglet="hors-site">{{t "Hors du site"}}{{template "pastille-onglet" $o.HorsSite}}</a>{{end}}
-{{if $d.Stockages}}<a href="#stockage" data-onglet="stockage">{{t "Stockage"}}{{template "pastille-onglet" $o.Stockage}}</a>{{end}}
-<a href="#essais" data-onglet="essais">{{t "Essais"}}{{template "pastille-onglet" $o.Essais}}</a>
+<a href="#couverture" data-onglet="couverture">{{t "Couverture"}}<span class="vivant" id="onglet-couverture" data-vivant="taches alertes">{{template "pastille-onglet" $o.Couverture}}</span></a>
+{{if $d.NbCopiesVM}}<a href="#copies" data-onglet="copies">{{t "Copies par VM"}}<span class="vivant" id="onglet-copies" data-vivant="taches alertes">{{template "pastille-onglet" $o.Copies}}</span></a>{{end}}
+{{if $d.HorsSite.Total}}<a href="#hors-site" data-onglet="hors-site">{{t "Hors du site"}}<span class="vivant" id="onglet-hors-site" data-vivant="taches alertes">{{template "pastille-onglet" $o.HorsSite}}</span></a>{{end}}
+{{if $d.Stockages}}<a href="#stockage" data-onglet="stockage">{{t "Stockage"}}<span class="vivant" id="onglet-stockage" data-vivant="taches alertes">{{template "pastille-onglet" $o.Stockage}}</span></a>{{end}}
+<a href="#essais" data-onglet="essais">{{t "Essais"}}<span class="vivant" id="onglet-essais" data-vivant="taches alertes">{{template "pastille-onglet" $o.Essais}}</span></a>
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}</a></nav>
 
-<div class="panneau-onglet pile" data-panneau-onglet="sauvegardes">
+<div class="panneau-onglet pile" data-panneau-onglet="sauvegardes" id="sauv-liste" data-vivant="taches alertes">
 {{with $d.Sites}}<section class="carte"><h2>{{ic "globe"}}{{t "Par site"}}</h2>
 <ul class="puces-tache sites-sauvegardes">{{range .}}<li class="puce-info {{.Classe}}{{if .Actif}} actif{{end}}"><a href="{{.Lien}}"><b>{{if .Site}}{{.Site}}{{else}}{{t "Sans site"}}{{end}}</b> · {{.Nb}} {{accord .Nb "sauvegarde(s)"}}{{if .NbEchec}} · {{tf "%d en échec" .NbEchec}}{{end}}{{if .NbRetard}} · {{tf "%d en retard" .NbRetard}}{{end}}{{if .NbAtt}} · {{tf "%d inhabituelle(s)" .NbAtt}}{{end}}{{if not (or .NbEchec .NbRetard .NbAtt)}} · {{t "tout est à jour"}}{{end}}</a></li>{{end}}
 {{if $d.Site}}<li class="puce-info"><a href="{{$d.LienTousSites}}">{{t "Tous les sites"}}</a></li>{{end}}</ul></section>{{end}}
@@ -54,9 +54,9 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 </section>
 </div>
 
-<div class="panneau-onglet" data-panneau-onglet="chronologie">{{template "chronologie-sauvegardes" (dict "V" $d.Chrono "Toutes" $d.LienToutes)}}</div>
-<div class="panneau-onglet" data-panneau-onglet="couverture">{{template "couverture-sauvegardes" .}}</div>
-{{if $d.NbCopiesVM}}<div class="panneau-onglet" data-panneau-onglet="copies">
+<div class="panneau-onglet" data-panneau-onglet="chronologie" id="sauv-chronologie" data-vivant="taches alertes">{{template "chronologie-sauvegardes" (dict "V" $d.Chrono "Toutes" $d.LienToutes)}}</div>
+<div class="panneau-onglet" data-panneau-onglet="couverture" id="sauv-couverture" data-vivant="taches alertes">{{template "couverture-sauvegardes" .}}</div>
+{{if $d.NbCopiesVM}}<div class="panneau-onglet" data-panneau-onglet="copies" id="sauv-copies" data-vivant="taches alertes">
 {{if $d.NbCopiesVM}}<section class="carte"><h2>{{ic "machines"}}{{t "Dernière copie par VM ou machine"}} ({{$d.NbCopiesVM}})</h2>
 <p class="sous">{{t "Lu dans les groupes des datastores Proxmox Backup Server et dans les sauvegardes Proxmox VE. « Copies » : nombre d'endroits qui en gardent une."}}{{if $d.NbCopiesPb}} <span class="texte-erreur">{{$d.NbCopiesPb}} {{t "à regarder"}}</span>{{end}}</p>
 {{if $d.Copies}}<div class="defile"><table data-cartes><thead><tr><th>{{t "VM ou machine"}}</th><th>{{t "Dernière copie"}}</th><th>{{t "Où"}}</th><th class="nombre">{{t "Copies"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
@@ -68,8 +68,8 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 </tbody></table></div>{{if $d.CopiesTronque}}<p class="sous">{{tf "Les %d premières lignes : la recherche réduit la liste." (len $d.Copies)}}</p>{{end}}
 {{else}}<p class="vide">{{t "Aucune VM ne correspond."}}</p>{{end}}</section>{{end}}
 </div>{{end}}
-{{if $d.HorsSite.Total}}<div class="panneau-onglet pile" data-panneau-onglet="hors-site">{{template "hors-site" .}}</div>{{end}}
-{{if $d.Stockages}}<div class="panneau-onglet" data-panneau-onglet="stockage">
+{{if $d.HorsSite.Total}}<div class="panneau-onglet pile" data-panneau-onglet="hors-site" id="sauv-hors-site" data-vivant="taches alertes">{{template "hors-site" .}}</div>{{end}}
+{{if $d.Stockages}}<div class="panneau-onglet" data-panneau-onglet="stockage" id="sauv-stockage" data-vivant="taches alertes">
 {{if $d.Stockages}}<section class="carte"><h2>{{ic "stockage"}}{{t "Stockage des sauvegardes"}}</h2>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th title="{{t "Dernière vérification des sauvegardes du datastore"}}">{{t "Vérification"}}</th><th title="{{t "Dernier nettoyage du datastore (garbage collection)"}}">{{t "Nettoyage"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
 {{range $d.Stockages}}<tr><td><strong>{{.Machine}} / {{.Nom}}</strong>{{if .S3}} <span class="pastille" title="{{t "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même"}}">{{t "cache S3"}}</span>{{end}}<br><small class="doux">{{.Outil}}</small></td>
@@ -80,7 +80,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <td>{{if .GroupesEnRetard}}<a href="{{lienMachine .Machine}}">{{.GroupesEnRetard}}</a>{{else}}<span class="doux">0</span>{{end}}</td></tr>{{end}}
 </tbody></table></div></section>{{end}}
 </div>{{end}}
-<div class="panneau-onglet" data-panneau-onglet="essais">{{template "essais-restauration" .}}</div>
+<div class="panneau-onglet" data-panneau-onglet="essais" id="sauv-essais" data-vivant="taches alertes">{{template "essais-restauration" .}}</div>
 <div class="panneau-onglet pile" data-panneau-onglet="reglages">
 <section class="carte" id="rapport"><div class="entete-carte"><h2>{{ic "fichier"}}{{t "Rapport de la semaine"}}</h2>{{if $d.Rapport.Actif}}<span class="pastille ok">{{tf "chaque %s à %s" (t $d.Rapport.NomJour) $d.Rapport.Heure}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p class="sous">{{t "Un message par semaine sur les canaux de l'info, sans son : sauvegardes en échec ou en retard, VM sans copie récente, VM et machines sans sauvegarde, stockage à regarder, base du serveur. « Rien à signaler » quand tout va bien."}}</p>

@@ -387,14 +387,39 @@
 
 - Une règle de style : aucun coût mesurable. **À mettre à jour** : le serveur seulement.
 
+## Pannes annoncées plus vite, pages à jour toutes seules, mirador plus léger (SPEC § 523 à 526) **[À valider]**
+
+- Panne d'une sonde : message en 90 s environ au pire, au lieu de 170 (sonde à 60 s).
+- Vue d'ensemble, Alertes, Machines, Sondes, Conteneurs, Événements et écran mural : à jour en 2 s environ. CrowdSec : 15 s, page ouverte.
+- Conteneurs : processeur et mémoire chaque seconde, page ouverte.
+- **Mesures, serveur** (50 agents simulés, 40 min rattrapées, puis 5 min, les deux versions en même temps) :
+
+| | avant | bibliothèques à jour |
+|---|---|---|
+| mémoire du serveur, au plus | 146,3 Mio | 149,6 Mio |
+| dont mémoire propre, au plus | 101,6 Mio | 104,2 Mio |
+| processeur (hors rangement) | 1,1 à 1,2 % d'un cœur | 1,1 à 1,2 % |
+| écrit sur le disque en 5 min | 9,7 Mo | 9,7 Mo |
+
+  2 à 3 Mio de plus, sous l'objectif. Un premier essai de 3 min montrait deux fois plus d'écritures : le rangement
+  des données tombait juste avant la fin d'un côté, juste après de l'autre. Refait plus long : égal.
+- **Mesures, pages relues en fond** : fiche d'une machine 11 à 14 ms, les autres 3 à 9 ms, une fois par minute et par page ouverte. Rien sans page ouverte.
+- **Copies distantes** : 1 Mio de mémoire en plus pendant la lecture, un téléchargement par mois et par destination.
+- **Taille** : serveur 52,7 Mo (+1,4 %), agent 10,8 Mo (+0,3 %).
+- **Vérifié** : rien ne bouge à l'écran avec ou sans les blocs à jour (19 pages, 390, 768 et 1400 px), aucune erreur de script. Corrigé au passage :
+  « Lire la suite » se refermait sur téléphone, le filtre des services se perdait, un clic pouvait se perdre si le bloc
+  changeait entre l'appui et le relâché, et une part était écrite en octets (« Redis presque plein : 0,9 o »).
+- **Essai Firefox et Safari** : l'étape « courbes » prend maintenant une alerte qui a une courbe (une règle « oui ou non » n'en a pas).
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518) et 0.51.0 (SPEC § 519 à 521). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 522.
+- **À valider** : SPEC § 491 à 533.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
-- **Jamais essayé** : Safari, Firefox, un vrai iPhone.
+- **Jamais essayé** : un vrai iPhone (Firefox et le moteur de Safari le sont sur GitHub, SPEC § 528).
 - Avancement et mesures d'avant le § 451 : `docs/archives/PROGRES-2026.md`.

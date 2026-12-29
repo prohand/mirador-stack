@@ -27,6 +27,7 @@ import (
 
 	"mirador-stack/internal/majserveur"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/annonces"
 	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/certsyslog"
@@ -72,6 +73,10 @@ var NiveauJournal slog.LevelVar
 
 // Serveur : état du serveur en marche.
 type Serveur struct {
+	sondesBasses sondesBasses // sondes en échec (réveil des alertes, sondes_reveil.go)
+	annonces     *annonces.Centre
+	revenues     revenues // machines muettes qui reviennent (annonces_serveur.go)
+
 	redim   chan struct{} // taille du parc changée dans l'interface (parc.go)
 	cfg     config.Serveur
 	cle     []byte // clé de chiffrement des secrets (jamais journalisée)
@@ -266,7 +271,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		}}); err != nil {
 		return echec(fmt.Errorf("notifications : %w", err))
 	}
-	s.alertes.DefinirRecepteur(s.aiguille)
+	s.annonces = annonces.Nouveau() // pages ouvertes prévenues (SPEC § 524)
+	s.alertes.DefinirRecepteur(s.annonceur(s.aiguille))
 
 	// Registre des motifs de logs (SPEC § 52) : toutes les lignes reçues.
 	if s.motifs, err = motifs.OuvrirRegistre(ctx, s.db, journal.With("composant", "motifs"), time.Now()); err != nil {
@@ -296,7 +302,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// demandé dehors tant que le réglage est décoché.
 	s.ports = &portsinternet.Suivi{DB: s.db, Journal: journal.With("composant", "ports-internet"), EnEcoute: s.portsEnEcoute}
 	// Messagerie (SPEC § 375, 379 et 381) : bases à part, hors sauvegardes.
-	s.pangolin = &pangolin.Suivi{DB: s.db, Cle: cle, Journal: journal.With("composant", "pangolin")}
+	s.pangolin = &pangolin.Suivi{DB: s.db, Cle: cle, Journal: journal.With("composant", "pangolin"),
+		ApresChange: func() { s.annonces.Dire(annonces.Tunnels, "") }}
 	if err := s.pangolin.Synchroniser(ctx); err != nil {
 		journal.Warn("pangolin : serveurs", "erreur", err)
 	}
@@ -308,6 +315,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	ouverts = append(ouverts, dbCrowdsec.Close)
 	s.crowdsec = &crowdsec.Suivi{DB: dbCrowdsec, Reglages: s.db, Cle: cle, Journal: journal.With("composant", "crowdsec")}
 	s.crowdsec.ApresAlertes = s.apresAlertesCrowdsec
+	s.crowdsec.ApresChange = func() { s.annonces.Dire(annonces.Crowdsec, "") }
 	if err := s.crowdsec.Ouvrir(ctx); err != nil {
 		return echec(fmt.Errorf("crowdsec : %w", err))
 	}
@@ -360,17 +368,24 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		// « Vérifier maintenant » (SPEC § 184) : le relevé demandé est
 		// arrivé, les alertes sont réévaluées tout de suite.
 		ApresMetriques: func(machine int64, t time.Time) {
-			if flotte.MetriquesRecues(machine, t) {
+			if flotte.MetriquesRecues(machine, t) { // conteneur arrêté ou lancé
 				s.alertes.Reveiller()
+				s.annonces.Dire(annonces.Conteneurs, "")
+			}
+			if s.revenues.noter(machine, t) {
+				s.annonces.Dire(annonces.Machines, "")
 			}
 		},
-		Flux: s.flux.Trier})
+		ApresSonde: s.sondeEssayee,
+		Flux:       s.flux.Trier})
 	magTrafic := &trafic.Magasin{DB: s.db}
 	s.trafic = &trafic.Recepteur{Ingestion: s.ing, Magasin: magTrafic, Journal: journal.With("composant", "trafic")}
 	hubDirect := direct.Nouveau() // direct des pages des machines (SPEC § 97)
 	s.direct = hubDirect
 	s.flotte = flotte.Nouvelle(flotte.Options{DB: s.db, Ingestion: s.ing, DossierVersions: s.chemin("versions"), Journal: journal, Cle: cle,
 		Direct: hubDirect, ReveilAlertes: s.alertes.Reveiller, ApresSSH: s.apresSSH, ApresAttaquesWeb: s.apresAttaquesWeb,
+		ApresPanne:   func(machine string) { s.annonces.Dire(annonces.Evenements, machine) },
+		ApresDemande: func() { s.annonces.Dire(annonces.Machines, "") },
 		// Topologie SNMP relevée seulement si le schéma réseau est actif
 		// (SPEC § 214.5) ; la console est créée plus bas.
 		Topologie: func() bool { return s.console != nil && s.console.SchemaActif() },
@@ -384,6 +399,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		},
 		Fuseau: console.Fuseau})
 	s.planif = &sauvegarde.Planificateur{Cle: cle, Version: version.Version, Journal: journal.With("composant", "sauvegarde"),
+		ApresChange: func() { s.annonces.Dire(annonces.Taches, "") },
 		Sources: sauvegarde.Sources{DB: s.db, Dossier: cfg.Donnees, FichierDemarrage: cfg.Fichier,
 			Metriques: s.met, Logs: segmentsLogs{s.jx}}}
 	s.redim = make(chan struct{}, 1)
@@ -404,7 +420,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Journal: journal.With("composant", "cve")}
 	s.images = &imagesdocker.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "images-docker"))},
 		Client: cve.ClientHTTP(), Journal: journal.With("composant", "images-docker")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Crowdsec: s.crowdsec, Attaques: s.attaques, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{Annonces: s.annonces, Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Crowdsec: s.crowdsec, Attaques: s.attaques, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
@@ -427,12 +443,14 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			return c.Collecteur.Syslog.NomCertificat, nil
 		},
 		Apres: flotte.SignalerConfig}
+	interne := &interne{s: s}
+	interne.executions.Apres = func(machine string) { s.annonces.Dire(annonces.Taches, machine) }
 	fond, arret := context.WithCancel(context.Background())
 	s.arretFond, s.finFond = arret, make(chan struct{})
 	go func() {
 		defer close(s.finFond)
 		taches := []func(context.Context){s.flotte.Boucle, s.planif.Boucle, s.alertes.Boucle, s.aiguille.Boucle,
-			s.postier.Boucle, (&interne{s: s}).boucle, s.console.Boucle, s.habitudes.Boucle,
+			s.postier.Boucle, interne.boucle, s.console.Boucle, s.habitudes.Boucle,
 			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
 			(&sondeur{s: s}).boucle, s.motifs.Boucle,
 			detChangements.Boucle, s.boucleCompaction,

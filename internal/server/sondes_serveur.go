@@ -177,6 +177,7 @@ func (x *sondeur) rendre(ctx context.Context, s essais.Sonde, r essais.Resultat)
 	if err := x.s.met.Ecrire(ctx, series); err != nil && ctx.Err() == nil {
 		x.s.journal.Warn("sonde du serveur : écriture", "sonde", s.Nom, "erreur", err)
 	}
+	x.s.sondeEssayee(0, s.Nom, r.EchecsSuite)
 }
 
 // rendreTrace : séries d'une trace (SPEC § 248.8), comme celles du

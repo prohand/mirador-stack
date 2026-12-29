@@ -115,6 +115,9 @@ type Aiguilleur struct {
 	// debuts : heures des débuts de la dernière heure par alerte, pour
 	// repérer les alertes instables (instable.go, SPEC § 224.12).
 	debuts map[labels.Labels][]time.Time
+	// arrivee : une alerte vient d'être reçue, l'heure du prochain tour est
+	// à revoir (Boucle).
+	arrivee chan struct{}
 }
 
 // Nouveau crée l'aiguillage. Les alertes déjà actives (redémarrage) sont
@@ -126,7 +129,7 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 	if opt.Maintenant == nil {
 		opt.Maintenant = time.Now
 	}
-	g := &Aiguilleur{opt: opt, groupes: map[string]*groupe{}, gens: map[string]int64{}, enSourd: map[labels.Labels]string{},
+	g := &Aiguilleur{opt: opt, arrivee: make(chan struct{}, 1), groupes: map[string]*groupe{}, gens: map[string]int64{}, enSourd: map[labels.Labels]string{},
 		deplacees: map[labels.Labels]string{}, escaladees: map[int64]bool{}, courants: map[string]*coupureCourant{}}
 	if err := g.recharger(ctx, true); err != nil {
 		return nil, err
@@ -312,6 +315,12 @@ func (g *Aiguilleur) retourAnnonce(ctx context.Context, groupe string, depuis ti
 // rangées tout de suite dans leur groupe (l'attente de regroupement part de
 // leur arrivée) ; l'envoi se fait au tour suivant. Rapide, ne bloque pas.
 func (g *Aiguilleur) Recevoir(evs []alertes.Evenement) {
+	defer func() {
+		select {
+		case g.arrivee <- struct{}{}:
+		default: // déjà dit
+		}
+	}()
 	t := g.opt.Maintenant()
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -358,18 +367,50 @@ func (g *Aiguilleur) Recevoir(evs []alertes.Evenement) {
 	}
 }
 
-// Boucle : un tour toutes les 5 s jusqu'à l'arrêt.
+// rythmeTour : un tour au moins toutes les 5 s.
+const rythmeTour = 5 * time.Second
+
+// Boucle : un tour toutes les 5 s jusqu'à l'arrêt, ou plus tôt, à la seconde
+// où l'attente d'un message finit (SPEC § 523) : une alerte critique part 10 s
+// après son début, au lieu de 10 à 15.
 func (g *Aiguilleur) Boucle(ctx context.Context) {
-	t := time.NewTicker(5 * time.Second)
-	defer t.Stop()
+	dernier := time.Now()
 	for {
+		minuterie := time.NewTimer(min(time.Until(dernier.Add(rythmeTour)), g.avantEnvoi()))
 		select {
 		case <-ctx.Done():
+			minuterie.Stop()
 			return
-		case <-t.C:
+		case <-g.arrivee: // alerte reçue : la prochaine échéance a pu avancer
+			minuterie.Stop()
+		case <-minuterie.C:
 			g.Tour(ctx)
+			dernier = time.Now()
 		}
 	}
+}
+
+// avantEnvoi : temps avant la fin de la plus proche attente d'un groupe qui a
+// quelque chose à dire. Une attente déjà finie ne compte pas : le message est
+// retenu pour une autre raison (sourdine, site…), revue à chaque tour.
+func (g *Aiguilleur) avantEnvoi() time.Duration {
+	t, plus := g.opt.Maintenant(), rythmeTour
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, gr := range g.groupes {
+		if !gr.dernierEnvoi.IsZero() {
+			continue // suite d'un message : des minutes, le tour ordinaire suffit
+		}
+		for _, s := range gr.alertes {
+			if s.notifiee || s.resolue {
+				continue
+			}
+			if d := gr.cree.Add(time.Duration(g.reglages.Routes[s.a.Gravite].Attente)).Sub(t); d > 0 {
+				plus = min(plus, d)
+			}
+		}
+	}
+	return plus
 }
 
 // recharger relit réglages, sourdine et acquittements si leur compteur a

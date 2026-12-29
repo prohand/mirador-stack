@@ -452,6 +452,9 @@ func valeurAvecUnite(v float64, unite string) string {
 }
 
 func uniteDeRegle(expr string) string {
+	if lhs, _, ok := decomposerRegle(expr); ok && estPart(lhs) {
+		return "percentunit"
+	}
 	e := strings.ToLower(expr)
 	switch {
 	case strings.Contains(e, "celsius") || strings.Contains(e, "temperature"):
@@ -464,6 +467,29 @@ func uniteDeRegle(expr string) string {
 		return "s"
 	}
 	return ""
+}
+
+// estPart : octets sur octets ou secondes sur secondes, donc une part de 0 à
+// 1 (« Redis presque plein : 0,9 o », vu le 29/12).
+func estPart(e parser.Expr) bool {
+	if p, ok := e.(*parser.ParenExpr); ok {
+		return estPart(p.Expr)
+	}
+	b, ok := e.(*parser.BinaryExpr)
+	if !ok {
+		return false
+	}
+	switch b.Op {
+	case parser.LAND, parser.LUNLESS: // « … and on (instance) … » : la valeur est celle de gauche
+		return estPart(b.LHS)
+	case parser.SUB: // « 1 - libre / total »
+		n, ok := b.LHS.(*parser.NumberLiteral)
+		return ok && n.Val == 1 && estPart(b.RHS)
+	case parser.DIV:
+		g, d := b.LHS.String(), b.RHS.String()
+		return strings.Contains(g, "_bytes") && strings.Contains(d, "_bytes") || strings.Contains(g, "_seconds") && strings.Contains(d, "_seconds")
+	}
+	return false
 }
 
 // serieAlerte : la série suivie par la règle pour cette alerte (n points

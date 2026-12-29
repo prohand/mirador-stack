@@ -5,6 +5,7 @@ package taches
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,49 @@ func TestHistorique(t *testing.T) {
 	}
 	if len(h["autre"]) != 0 {
 		t.Error("tâche inconnue")
+	}
+}
+
+// Pages prévenues (SPEC § 527) : une fois par exécution neuve d'une tâche
+// suivie, jamais au redémarrage de mirador.
+func TestNoteurPrevient(t *testing.T) {
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if _, err := base.Migrer(ctx, db, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	var vues []string
+	n := &Noteur{Apres: func(m string) { vues = append(vues, m) }}
+	fin := time.Now().Add(-time.Hour)
+	suivie := func(cle string) bool { return cle == "web1|systemd|sauvegarde" }
+	noter := func() {
+		t.Helper()
+		r := Releve{Fin: fin}
+		for _, err := range []error{n.NoterDe(ctx, db, "web1|systemd|sauvegarde", r, "web1", suivie),
+			n.NoterDe(ctx, db, "web1|systemd|fstrim", r, "web1", suivie), n.Noter(ctx, db, "ping:4", r)} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	noter()
+	noter()
+	if !slices.Equal(vues, []string{"web1", ""}) {
+		t.Errorf("prévenues : %q", vues)
+	}
+	n = &Noteur{Apres: n.Apres} // redémarrage
+	noter()
+	if len(vues) != 2 {
+		t.Errorf("prévenues au redémarrage : %q", vues)
+	}
+	fin = fin.Add(time.Minute)
+	noter()
+	if len(vues) != 4 {
+		t.Errorf("exécution suivante : %q", vues)
 	}
 }
 

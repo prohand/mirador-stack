@@ -40,6 +40,8 @@ verif:
 	GOOS=windows go vet $$(GOOS=windows go list -deps ./cmd/mirador-agent | grep '^mirador-stack/')
 	# Agent FreeBSD (SPEC § 175) : idem.
 	GOOS=freebsd go vet $$(GOOS=freebsd go list -deps ./cmd/mirador-agent | grep '^mirador-stack/')
+	# Processeurs 32 bits (Raspberry Pi) : les tailles de nombres y diffèrent (SPEC § 523).
+	GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go vet $$(GOOS=linux GOARCH=arm go list -deps ./cmd/mirador-agent ./cmd/mirador-collector | grep '^mirador-stack/')
 	@test -z "$$(gofmt -l .)" || (echo "gofmt à passer sur :"; gofmt -l .; exit 1)
 	@./scripts/verifier-licences.sh
 

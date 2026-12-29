@@ -56,7 +56,11 @@ func TestPhraseComparaison(t *testing.T) {
 		}
 		var b strings.Builder
 		k := courbeCyber{Total: 800, Hier: 300, Compare: true, Ecart: 200}
-		if err := g.pages["cyber"].ExecuteTemplate(&b, "cyber-compare", map[string]any{"K": k, "Titre": "Essai"}); err != nil {
+		page, err := g.page("cyber")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := page.ExecuteTemplate(&b, "cyber-compare", map[string]any{"K": k, "Titre": "Essai"}); err != nil {
 			t.Fatal(err)
 		}
 		if !strings.Contains(b.String(), voulu) {

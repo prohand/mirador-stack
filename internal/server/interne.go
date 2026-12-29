@@ -136,6 +136,20 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 		ajout("mirador_sauvegarde_illisible", abimee)
 	}
+	// Copies distantes (SPEC § 532) : pas encore relue ou pas lisible par sa
+	// clé, une destination n'a pas de mesure.
+	if l, err := sauvegarde.LireRelecturesDistantes(ctx, s.db); err == nil {
+		for nom, r := range l {
+			if r.Le == 0 {
+				continue
+			}
+			abimee := 0.0
+			if r.Erreur != "" {
+				abimee = 1
+			}
+			ajout("mirador_sauvegarde_copie_illisible", abimee, "destination", nom)
+		}
+	}
 
 	// VM et conteneurs Proxmox exclus de la règle VMSansSauvegarde (retour
 	// du 25/11) : une série par invité exclu, que la règle écarte.

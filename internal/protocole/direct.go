@@ -5,6 +5,7 @@ package protocole
 import (
 	"errors"
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -41,6 +42,18 @@ const (
 	// Un ancien agent (qui compare à « reseau ») envoie un relevé complet.
 	DirectModeWeb     = "web"
 	DirectModeComplet = "complet"
+	// DirectModeConteneurs : la page Conteneurs regarde (SPEC § 526) : le
+	// relevé porte aussi le processeur et la mémoire de chaque conteneur.
+	// Toujours envoyé avec « reseau » ou « complet » : un ancien agent ignore
+	// le mot, et n'envoie rien de plus.
+	DirectModeConteneurs = "conteneurs"
+	// DirectMaxConteneurs : conteneurs envoyés au plus par relevé.
+	DirectMaxConteneurs = 200
+	// TailleMaxDirectConteneurs : relevé avec 200 conteneurs.
+	TailleMaxDirectConteneurs = 40 << 10
+	// VersionDirectConteneurs : premier agent qui sait le faire. Pas de
+	// capacité : l'en-tête est à sa limite de 100 caractères.
+	VersionDirectConteneurs = "0.52.0"
 	// CapaciteDirect : l'agent sait faire le direct.
 	CapaciteDirect = "direct"
 	// DirectMaxProcessus : processus envoyés au plus par relevé.
@@ -60,7 +73,7 @@ func LireModeDirect(v string) (reseau, web bool) {
 	complet := false
 	for _, m := range strings.Split(v, ",") {
 		switch strings.TrimSpace(m) {
-		case DirectModeReseau:
+		case DirectModeReseau, DirectModeConteneurs:
 			reseau = true
 		case DirectModeWeb:
 			web = true
@@ -72,6 +85,18 @@ func LireModeDirect(v string) (reseau, web bool) {
 		return false, web
 	}
 	return reseau || web, web
+}
+
+// LireModeConteneurs : la page Conteneurs regarde aussi.
+func LireModeConteneurs(v string) bool {
+	return slices.ContainsFunc(strings.Split(v, ","), func(m string) bool { return strings.TrimSpace(m) == DirectModeConteneurs })
+}
+
+// ConteneurDirect : un conteneur pendant la seconde écoulée.
+type ConteneurDirect struct {
+	Nom     string  `json:"nom"`
+	CPU     float64 `json:"cpu"` // % d'un cœur (peut dépasser 100)
+	Memoire float64 `json:"mem"` // octets
 }
 
 // ProcessusDirect : un processus parmi les plus gourmands.
@@ -104,6 +129,8 @@ type Direct struct {
 	Reseau bool `json:"reseau,omitempty"`
 	// Web : trafic web de la seconde écoulée (mode « web » seulement).
 	Web *DirectWeb `json:"web,omitempty"`
+	// Conteneurs : mode « conteneurs » seulement.
+	Conteneurs []ConteneurDirect `json:"conteneurs,omitempty"`
 }
 
 // Valider : bornes d'un relevé reçu (le serveur refuse au-delà) ; les noms
@@ -115,13 +142,20 @@ func (d *Direct) Valider() error {
 			return errors.New("valeur hors bornes")
 		}
 	}
-	if d.CPU > 100 || d.Coeurs < 0 || d.Coeurs > 4096 || len(d.Processus) > DirectMaxProcessus {
+	if d.CPU > 100 || d.Coeurs < 0 || d.Coeurs > 4096 || len(d.Processus) > DirectMaxProcessus || len(d.Conteneurs) > DirectMaxConteneurs {
 		return errors.New("relevé hors bornes")
 	}
 	if d.Web != nil {
 		if err := d.Web.Valider(); err != nil {
 			return err
 		}
+	}
+	for i := range d.Conteneurs {
+		x := &d.Conteneurs[i]
+		if math.IsNaN(x.CPU) || x.CPU < 0 || x.CPU > 409600 || math.IsNaN(x.Memoire) || x.Memoire < 0 || x.Memoire > 1e15 {
+			return errors.New("conteneur hors bornes")
+		}
+		x.Nom = texteBorne(x.Nom, 128)
 	}
 	for i := range d.Processus {
 		p := &d.Processus[i]

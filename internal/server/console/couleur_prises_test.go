@@ -55,7 +55,11 @@ func TestCouleurSansPrises(t *testing.T) {
 		t.Errorf("pastilles : %v", tu.Pastilles())
 	}
 	var s strings.Builder
-	if err := b.c.pages.pages["machines"].ExecuteTemplate(&s, "pastille-tuile", map[string]any{"T": tu, "K": "prises"}); err != nil {
+	page, err := b.c.pages.page("machines")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := page.ExecuteTemplate(&s, "pastille-tuile", map[string]any{"T": tu, "K": "prises"}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(s.String(), `title="2 alertes prises en charge">2 prises en charge</a>`) || strings.Contains(s.String(), "attention") {

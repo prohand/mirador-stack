@@ -266,7 +266,7 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 		if err != nil {
 			return err
 		}
-		if n, err := r.RowsAffected(); err == nil && n > 0 && s.ApresAlertes != nil {
+		if n, err := r.RowsAffected(); err == nil && n > 0 {
 			neuves = append(neuves, a)
 		}
 		if a.Simulee { // rien n'est banni
@@ -281,7 +281,8 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	if len(neuves) > 0 {
+	s.ecrites.Add(int64(len(neuves)))
+	if len(neuves) > 0 && s.ApresAlertes != nil {
 		s.ApresAlertes(neuves)
 	}
 	return nil

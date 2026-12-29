@@ -62,18 +62,24 @@
 // de sécurité en attente) ; sinon l'état choisi est retenu par ce navigateur.
 (function () {
   "use strict";
-  document.querySelectorAll("details[data-memoire-ouvert]").forEach(function (d) {
+  // recharge : le bloc a déjà repris l'état d'avant, on ne l'ouvre pas.
+  function suivre(d, recharge) {
+    if (d.suivi) { return; }
+    d.suivi = true;
     var cle = "mirador.ouvert." + d.getAttribute("data-memoire-ouvert");
     var ouvert = false;
     try { ouvert = window.localStorage.getItem(cle) === "1"; } catch (e) { /* navigateur sans stockage */ }
-    if (d.hasAttribute("data-ouvrir") || ouvert) { d.open = true; }
+    if (!recharge && (d.hasAttribute("data-ouvrir") || ouvert)) { d.open = true; }
     // L'écoute commence après l'ouverture d'office : seul un clic est retenu.
     window.setTimeout(function () {
       d.addEventListener("toggle", function () {
         try { window.localStorage.setItem(cle, d.open ? "1" : "0"); } catch (e) { /* rien */ }
       });
     }, 0);
-  });
+  }
+  function tout(recharge) { document.querySelectorAll("details[data-memoire-ouvert]").forEach(function (d) { suivre(d, recharge); }); }
+  tout(false);
+  document.addEventListener("mirador:fragment", function () { tout(true); }); // bloc rechargé (SPEC § 527)
 })();
 
 // Blocs ouverts d'office, repliables (SPEC § 421) : <details open
@@ -85,18 +91,24 @@
   function lire() {
     try { var l = JSON.parse(window.localStorage.getItem(cle)); return Array.isArray(l) ? l : []; } catch (e) { return []; }
   }
-  var fermes = lire();
-  document.querySelectorAll("details[data-memoire-ferme]").forEach(function (d) {
-    var nom = d.getAttribute("data-memoire-ferme");
-    if (fermes.indexOf(nom) >= 0) { d.open = false; }
-    window.setTimeout(function () {
-      d.addEventListener("toggle", function () {
-        var l = lire().filter(function (x) { return x !== nom; });
-        if (!d.open) { l.push(nom); }
-        try { window.localStorage.setItem(cle, JSON.stringify(l.slice(-200))); } catch (e) { /* stockage refusé */ }
-      });
-    }, 0);
-  });
+  function tout() {
+    var fermes = lire();
+    document.querySelectorAll("details[data-memoire-ferme]").forEach(function (d) {
+      if (d.suivi) { return; }
+      d.suivi = true;
+      var nom = d.getAttribute("data-memoire-ferme");
+      if (fermes.indexOf(nom) >= 0) { d.open = false; }
+      window.setTimeout(function () {
+        d.addEventListener("toggle", function () {
+          var l = lire().filter(function (x) { return x !== nom; });
+          if (!d.open) { l.push(nom); }
+          try { window.localStorage.setItem(cle, JSON.stringify(l.slice(-200))); } catch (e) { /* stockage refusé */ }
+        });
+      }, 0);
+    });
+  }
+  tout();
+  document.addEventListener("mirador:fragment", tout); // liste rechargée (SPEC § 524)
 })();
 
 // Onglets qui filtrent les lignes d'un tableau (SPEC § 42.2) :
@@ -105,22 +117,32 @@
 // Le filtre « Filtrer ce tableau » reste indépendant (attribut à part).
 (function () {
   "use strict";
-  document.querySelectorAll("[data-onglets-lignes]").forEach(function (barre) {
-    var table = document.querySelector('table[data-lignes-filtrees="' + barre.getAttribute("data-onglets-lignes") + '"]');
+  var choix = {}; // filtre de chaque tableau : repris si le bloc est rechargé (SPEC § 529)
+  function appliquer(barre) {
+    var nom = barre.getAttribute("data-onglets-lignes"), f = choix[nom] || "";
+    var table = document.querySelector('table[data-lignes-filtrees="' + nom + '"]');
     if (!table) { return; }
-    barre.addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-filtre]");
-      if (!b) { return; }
-      var f = b.getAttribute("data-filtre");
-      barre.querySelectorAll("button[data-filtre]").forEach(function (x) {
-        x.classList.toggle("actif", x === b);
-        x.setAttribute("aria-pressed", x === b ? "true" : "false");
-      });
-      Array.prototype.forEach.call(table.tBodies[0].rows, function (l) {
-        var g = " " + (l.getAttribute("data-groupes") || "") + " ";
-        if (f === "" || g.indexOf(" " + f + " ") >= 0) { l.removeAttribute("data-onglet-cache"); }
-        else { l.setAttribute("data-onglet-cache", ""); }
-      });
+    barre.querySelectorAll("button[data-filtre]").forEach(function (x) {
+      var actif = x.getAttribute("data-filtre") === f;
+      x.classList.toggle("actif", actif);
+      x.setAttribute("aria-pressed", actif ? "true" : "false");
+    });
+    Array.prototype.forEach.call(table.tBodies[0].rows, function (l) {
+      var g = " " + (l.getAttribute("data-groupes") || "") + " ";
+      if (f === "" || g.indexOf(" " + f + " ") >= 0) { l.removeAttribute("data-onglet-cache"); }
+      else { l.setAttribute("data-onglet-cache", ""); }
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-onglets-lignes] button[data-filtre]");
+    if (!b) { return; }
+    var barre = b.closest("[data-onglets-lignes]");
+    choix[barre.getAttribute("data-onglets-lignes")] = b.getAttribute("data-filtre");
+    appliquer(barre);
+  });
+  document.addEventListener("mirador:fragment", function () {
+    document.querySelectorAll("[data-onglets-lignes]").forEach(function (barre) {
+      if (choix[barre.getAttribute("data-onglets-lignes")]) { appliquer(barre); }
     });
   });
 })();

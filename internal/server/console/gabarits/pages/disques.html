@@ -2,7 +2,7 @@
 <div class="titre-page titre-court"><h1>{{t "Disques"}}</h1></div>
 {{template "onglets-machines" (dict "Actif" "disques" "N" $.NbMajSecurite "Admin" $.Admin)}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
-{{if $d.Disques}}<section class="carte"><dl class="energie-chiffres">
+<div class="vivant" id="disques-etat" data-vivant="machines">{{if $d.Disques}}<section class="carte"><dl class="energie-chiffres">
 <div><dt>{{t "Disques"}}</dt><dd>{{len $d.Disques}}{{if not (or $d.Panne $d.Remplacer $d.Regarder)}}<small>{{t "tout va bien"}}</small>{{end}}</dd></div>
 {{if $d.Panne}}<div><dt>{{t "En panne"}}</dt><dd class="texte-erreur">{{$d.Panne}}</dd></div>{{end}}
 <div><dt>{{t "À remplacer"}}</dt><dd{{if $d.Remplacer}} class="texte-attention"{{end}}>{{$d.Remplacer}}</dd></div>
@@ -35,7 +35,7 @@ sudo smartctl -a {{.}}</pre></div>{{end}}</li>{{end}}{{end}}</ul>
 {{else}}<section class="carte"><p class="vide">{{t "Aucun disque lu pour l'instant."}}</p>
 <ul><li>{{t "Machine physique : installer smartmontools et l'assistant root de l'agent (page de la machine, « Surveillance »)."}}</li>
 <li>{{t "NAS Synology : le relever en SNMP depuis un collecteur."}}</li>
-<li>{{t "Machine virtuelle : ses disques sont ceux de l'hôte, rien à lire dedans."}}</li></ul></section>{{end}}
+<li>{{t "Machine virtuelle : ses disques sont ceux de l'hôte, rien à lire dedans."}}</li></ul></section>{{end}}</div>
 <p class="aide">{{template "plus" "aide.md#disques"}}</p>
 {{end}}
 {{define "age-disque"}}{{if ge .Annees 1.0}}{{tf "%s ans" (decimale .Annees)}}{{else}}{{tf "%d mois" .Mois}}{{end}}{{end}}

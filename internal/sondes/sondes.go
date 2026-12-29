@@ -214,6 +214,13 @@ type Resultat struct {
 	// réussi). Posé par Tourner ; sert à l'alerte SondeEnEchec (deux de
 	// suite, quel que soit le rythme de la sonde, SPEC § 244).
 	EchecsSuite int
+	// Rapproche : essai fait plus tôt que le rythme, pour confirmer un échec
+	// (SPEC § 523). Posé par Tourner. Raté, il ne compte pas dans la
+	// disponibilité : une courte panne d'une sonde lente pèserait trois fois.
+	Rapproche bool
+	// Retour : réussi après au moins deux échecs de suite. Posé par Tourner ;
+	// l'alerte en cours se ferme : le résultat part sans attendre.
+	Retour bool
 	// TLSAncien : le site accepte encore TLS 1.0 ou 1.1 (SPEC § 370) ; nil :
 	// pas essayé, ou sans réponse. Posé par Tourner, une fois par jour.
 	TLSAncien *bool
@@ -664,7 +671,10 @@ func Valeurs(s Sonde, r Resultat) map[string]float64 {
 		"mirador_sonde_succes":         bool01(r.OK),
 		"mirador_sonde_duree_secondes": r.Duree.Seconds(),
 		"mirador_sonde_lente":          bool01(r.OK && r.Duree > lente),
-		"mirador_sonde_echecs_suite":   float64(r.EchecsSuite),
+		SerieEchecsSuite:               float64(r.EchecsSuite),
+	}
+	if r.Rapproche && !r.OK {
+		delete(v, "mirador_sonde_succes") // déjà à 0 depuis l'essai d'avant
 	}
 	if s.Type == Ping && r.Ping.Envoyes > 0 {
 		v["mirador_sonde_perte_ratio"] = r.Ping.Perte()
@@ -751,8 +761,10 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 			}
 		}()
 	}
+	premier := true
 	for {
 		minuterie := time.NewTimer(attente)
+		demande := false // « Vérifier maintenant »
 	attendre:
 		select {
 		case <-ctx.Done():
@@ -761,6 +773,7 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		case <-minuterie.C:
 		case <-o.Maintenant: // demandé dans l'interface : rythme repris ensuite
 			minuterie.Stop()
+			demande = true
 		case <-o.TracerMaintenant: // trace demandée : l'essai garde son rythme
 			if o.Tracer != nil {
 				tracer()
@@ -779,12 +792,14 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 			return // essai coupé par l'arrêt : pas de faux échec (relecture du 21/11)
 		}
 		if r.OK {
+			r.Retour = echecs >= 2
 			echecs = 0
 		} else {
 			echecs++
 		}
 		o.Suites.noter(s, echecs, time.Now())
-		r.EchecsSuite = echecs
+		r.EchecsSuite, r.Rapproche = echecs, attente < intervalle && !premier && !demande
+		premier = false
 		rendre(s, r)
 		// Une fois par jour, après avoir rendu le résultat : un site qui ne
 		// répond pas aux vieilles versions fait attendre. Joint à l'essai suivant.
@@ -799,6 +814,30 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		if echecs == 2 && o.Tracer != nil && time.Since(derniereTrace) >= IntervalleTraces {
 			tracer()
 		}
-		attente = intervalle
+		attente = AttenteApres(echecs, intervalle)
 	}
+}
+
+// SerieEchecsSuite : échecs de suite d'une sonde. Lue par le serveur dès la
+// réception : les alertes sont réévaluées quand elle tombe ou revient.
+const SerieEchecsSuite = "mirador_sonde_echecs_suite"
+
+// Essais rapprochés après un échec (SPEC § 523) : une vraie panne est
+// confirmée sans attendre tout l'intervalle (une minute par défaut). Le
+// troisième essai tombe avant l'envoi du message (10 s de regroupement) : un
+// service qui redémarre en moins d'une demi-minute n'envoie rien.
+const (
+	delaiConfirmation = 20 * time.Second
+	delaiRetour       = 8 * time.Second
+)
+
+// AttenteApres : temps avant l'essai suivant, après echecs essais ratés de suite.
+func AttenteApres(echecs int, intervalle time.Duration) time.Duration {
+	switch echecs {
+	case 1:
+		return min(delaiConfirmation, intervalle)
+	case 2:
+		return min(delaiRetour, intervalle)
+	}
+	return intervalle
 }

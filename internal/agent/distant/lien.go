@@ -127,6 +127,12 @@ type Lien struct {
 	// directFiltre : filtre demandé par le serveur (nil : pas de page
 	// Requêtes) ; mis à jour par chaque réponse du serveur.
 	directFiltre atomic.Pointer[protocole.FiltreDirect]
+	// Conteneurs : processeur et mémoire des conteneurs pendant la seconde
+	// écoulée (SPEC § 526) ; actif faux : fin. nil : pas de Docker.
+	Conteneurs func(actif bool) []protocole.ConteneurDirect
+	// directConteneurs : la page Conteneurs regarde ; mis à jour par chaque
+	// réponse du serveur.
+	directConteneurs atomic.Bool
 	// HeuresWeb, HeuresWebRecues : classements horaires du trafic web à
 	// envoyer après un battement (SPEC § 219, lot 3) ; nil : rien.
 	// HeuresWebRecues reçoit les envois arrivés (ou refusés) eux-mêmes,
@@ -503,6 +509,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 			if r.Direct > 0 && !l.enDirect.Load() {
 				l.directReseau.Store(r.DirectReseau)
 				l.directWeb.Store(r.DirectWeb)
+				l.directConteneurs.Store(r.DirectConteneurs)
 				l.directFiltre.Store(r.DirectFiltre)
 				l.enDirect.Store(true)
 				go l.boucleDirect(ctx)

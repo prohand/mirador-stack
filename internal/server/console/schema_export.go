@@ -255,9 +255,9 @@ func (c *Console) ecrireSVG(w *bytes.Buffer, q *req, d *donneesSchema) error {
 	for i := range ds.Puces {
 		ds.Puces[i].Lien = ""
 	}
-	t := c.gab(q.l).pages["schema"]
-	if t == nil {
-		return fmt.Errorf("gabarit schema absent") // i18n:non
+	t, err := c.gab(q.l).page("schema")
+	if err != nil {
+		return err
 	}
 	var corps bytes.Buffer
 	if err := t.ExecuteTemplate(&corps, "schema-svg", &ds); err != nil {
