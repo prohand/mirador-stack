@@ -3,6 +3,8 @@
 package console
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"mirador-stack/internal/server/flotte"
@@ -73,4 +75,31 @@ func TestVueMajParc(t *testing.T) {
 	if len(d.Vue.Lignes) != 1 || d.Vue.Total != 5 {
 		t.Errorf("filtre : %d lignes sur %d", len(d.Vue.Lignes), d.Vue.Total)
 	}
+}
+
+// Après une restauration (SPEC § 518) : le programme manque, la page propose
+// de le reprendre s'il vient de GitHub.
+func TestVersionAbsente(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.c.opt.Donnees = t.TempDir()
+	poser := func(version, par string) {
+		b.executer(t, `INSERT INTO versions_binaires(produit, version, architecture, sha256, taille, signature, publiee_le, publiee_par)
+			VALUES ('mirador-agent', ?, 'amd64', 'x', 7, 's', 1, ?)`, version, par)
+	}
+	poser("0.8.0", flotte.ParGitHub("admin", "moi/mirador"))
+	_, corps, _ := b.get(cl, "/updates")
+	pageContient(t, corps, []string{"programme absent", "Reprendre sur GitHub", `name="tag" value="v0.8.0"`}, nil)
+	dossier := filepath.Join(b.c.opt.Donnees, "versions")
+	if err := os.MkdirAll(dossier, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dossier, "mirador-agent-0.8.0-linux-amd64"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, corps, _ = b.get(cl, "/updates")
+	pageContient(t, corps, nil, []string{"programme absent", "Reprendre sur GitHub"})
+	poser("0.8.1", "admin") // à la main : pas de bouton
+	_, corps, _ = b.get(cl, "/updates")
+	pageContient(t, corps, []string{"programme absent", "à publier de nouveau"}, []string{"Reprendre sur GitHub"})
 }

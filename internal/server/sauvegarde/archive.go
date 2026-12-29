@@ -24,7 +24,7 @@ import (
 //
 //	base/mirador.db          copie cohérente de la base (VACUUM INTO)
 //	demarrage/server.conf    fichier de démarrage (sans secret), pour mémoire
-//	versions/…               binaires de l'agent publiés
+//	versions/…               binaires de l'agent publiés à la main
 //	metriques/brut/…         instantané de la TSDB (option)
 //	metriques/agrege/…       idem, agrégats (option)
 //	logs/…                   segments de logs (option)
@@ -130,15 +130,16 @@ func (a *ecrivainArchive) ajouterFichier(nom, chemin string) error {
 	return a.ajouter(nom, info.Size(), f, info.ModTime())
 }
 
-// ajouterDossier ajoute récursivement un dossier sous le préfixe donné.
+// ajouterDossier ajoute récursivement un dossier sous le préfixe donné, sauf
+// les fichiers dont le nom est dans « sauf ».
 // Fichiers temporaires (« .…tmp-… », publication d'une version en cours ou
 // interrompue) : laissés de côté.
-func (a *ecrivainArchive) ajouterDossier(prefixe, dossier string) error {
+func (a *ecrivainArchive) ajouterDossier(prefixe, dossier string, sauf map[string]bool) error {
 	return filepath.WalkDir(dossier, func(p string, e os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if e.IsDir() || !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".") && strings.Contains(e.Name(), ".tmp-") {
+		if e.IsDir() || !e.Type().IsRegular() || sauf[e.Name()] || strings.HasPrefix(e.Name(), ".") && strings.Contains(e.Name(), ".tmp-") {
 			return nil
 		}
 		rel, err := filepath.Rel(dossier, p)

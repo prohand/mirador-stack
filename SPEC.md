@@ -2518,3 +2518,25 @@ pour tous les écrans.
 - Blocage pendant le compte : le réglage est relu avant d'être écrit, sous le même verrou que la liste de blocage.
 
 **Coût** : voir `PROGRES.md`. **Tests** : `TestAttaquesLentes`, `TestSuiteCyber`, `TestSuiviReseau`, `BenchmarkPortsEtAttaques`.
+
+## 518. Moins de place sur le disque (accord du 29/12) **[À valider]**
+
+- **Sauvegardes** : les programmes d'agent venus de GitHub n'y sont plus. Ils faisaient presque toute la taille de l'archive de chaque nuit : 18 Mo pour deux versions
+  en x86 seul, 34 Mo avec l'ARM, soit 250 à 470 Mo pour 14 archives, et autant sur chaque copie distante. Ceux publiés à la main y restent : rien d'autre ne les a.
+  - Après une restauration : « programme absent » sur la page des mises à jour, et un bouton pour le reprendre. En attendant, aucune mise à jour n'est proposée aux agents.
+  - Les anciennes archives se restaurent comme avant.
+- **Bases SQLite** : la place des lignes effacées est rendue au disque, à 4 h (fuseau des sauvegardes), si un quart de la base au moins est vide, et 16 Mo au moins.
+  Une fois par semaine au plus par base. Le journal d'une base (`-wal`) est ramené à 16 Mo ; avant, il gardait la taille de sa plus grosse écriture.
+- **Logs** : compression d'un cran au-dessus. Les anciens blocs se lisent sans rien changer.
+- **Page Conservation** : la base de CrowdSec n'était pas comptée dans « base en tout ».
+- **Écarté** : compresser les agents dans l'image (60 Mo par image, mais du code en plus à l'installation) ; bases en `auto_vacuum` (elles se fragmentent et écrivent plus à
+  chaque effacement) ; un cran de plus pour les logs (30 Mo de mémoire de plus, 5 fois plus lent, pour 0,4 point).
+
+**Menaces et pannes**
+- Disque plein pendant la compaction : refusée s'il ne reste pas deux fois la partie utile de la base, plus 512 Mo.
+- Arrêt brutal pendant la compaction : SQLite reprend la base d'avant. Deux minutes au plus, puis abandon sans dégât.
+- Mémoire : la copie de travail est écrite dans le dossier des données (`SQLITE_TMPDIR`), pas en mémoire. L'image n'a pas de `/tmp` : essayé sans, comme dans l'image.
+- Pages et réception attendent pendant la compaction d'une base (moins d'une seconde pour 50 à 120 Mo). Les agents renvoient ce qui n'est pas passé.
+- Reprise sur GitHub : même contrôle que l'import (signature, puis empreinte), code 2FA, audit.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestCompacter`, `TestCompacterPeuVide`, `TestLimiteWAL`, `TestCompacterBases`, `TestVersionsGitHubHorsArchive`, `TestVersionAbsente`.

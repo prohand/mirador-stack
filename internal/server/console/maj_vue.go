@@ -42,6 +42,8 @@ type carteVersion struct {
 	Machines    int
 	Parc        bool // version du parc
 	Supprimable bool
+	Absente     bool // un programme manque sur le disque (archive restaurée)
+	Reprenable  bool // de GitHub
 }
 
 // vueMajParc : ce qui s'ajoute aux données de la page.
@@ -197,6 +199,7 @@ func construireVueMaj(d *donneesMaj, filtre string) {
 		}
 		c.Collecteur = c.Collecteur || x.Produit == "mirador-collector"
 		c.Retour = c.Retour || x.RetourAutorise
+		c.Absente, c.Reprenable = c.Absente || d.Absents[x.Fichier()], c.Reprenable || x.Reprenable()
 	}
 	for i := range v.Cartes {
 		c := &v.Cartes[i]

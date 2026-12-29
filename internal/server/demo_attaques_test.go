@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/cyber"
+	"mirador-stack/internal/server/flotte"
 )
 
 // attaquesDemo : essais inventés pour la carte des attaques et le grand écran
@@ -56,6 +59,13 @@ func attaquesDemo(t *testing.T, s *Serveur) {
 		}
 		_, _ = s.dbFlux[0].Exec(`INSERT OR IGNORE INTO ssh_heures(heure, machine, n) VALUES (?, 'vps-web', ?)`, now.Unix()/3600*3600-int64(i)*3600, n)
 	}
+	// Versions de l'agent : la plus ancienne sans son programme (SPEC § 518).
+	for i, v := range []string{"0.48.0", "0.49.0"} {
+		_, _ = s.db.Exec(`INSERT OR IGNORE INTO versions_binaires(produit, version, architecture, sha256, taille, signature, publiee_le, publiee_par)
+			VALUES ('mirador-agent', ?, 'amd64', 'x', 7, 's', ?, ?)`, v, now.Unix()-int64(2-i)*3600, flotte.ParGitHub("admin", "prohand/mirador-stack"))
+	}
+	_ = os.MkdirAll(s.chemin("versions"), 0o700)
+	_ = os.WriteFile(filepath.Join(s.chemin("versions"), "mirador-agent-0.49.0-linux-amd64"), []byte("x"), 0o600)
 	// Réseaux bloqués depuis la carte (SPEC § 517) ; vus à l'instant : pas recomptés.
 	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('cyber.reseaux_bloques', ?, ?, 'demo')`, fmt.Sprintf(
 		`[{"nom":"Exemple Cloud SAS","le":%d,"ips":["198.51.100.1","198.51.100.2"]},

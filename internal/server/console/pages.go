@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"net/http"
 	"net/netip"
@@ -1844,6 +1845,7 @@ func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metr
 
 type donneesMaj struct {
 	Versions []flotte.VersionPubliee
+	Absents  map[string]bool // programmes manquants sur le disque (archive restaurée)
 	Cible    string
 	Fenetre  flotte.Fenetre
 	Machines []flotte.InfoMachine
@@ -1946,7 +1948,7 @@ func (c *Console) lancerImport(depot, tag, qui string, toutes bool) bool {
 			src.Architectures, _ = flotte.ArchitecturesParc(ctx, c.db)
 		}
 		archs, err := flotte.ImporterGitHub(ctx, c.db, filepath.Join(c.opt.Donnees, "versions"), src,
-			depot, tag, qui+" (GitHub "+depot+")", c.maintenant())
+			depot, tag, flotte.ParGitHub(qui, depot), c.maintenant())
 		res := ""
 		if len(archs) > 0 {
 			res = fmt.Sprintf("importée et signature vérifiée : %s", strings.Join(archs, ", "))
@@ -1972,6 +1974,12 @@ func (c *Console) pageMisesAJour(q *req) {
 	var d donneesMaj
 	var e1, e2, e3, e4 error
 	d.Versions, e1 = flotte.ListerVersions(ctx, c.db)
+	d.Absents = map[string]bool{}
+	for _, v := range d.Versions {
+		if _, err := os.Stat(filepath.Join(c.opt.Donnees, "versions", v.Fichier())); errors.Is(err, fs.ErrNotExist) { // #nosec G703 -- valeurs vérifiées à la publication
+			d.Absents[v.Fichier()] = true
+		}
+	}
 	d.Cible, e2 = flotte.CibleGlobale(ctx, c.db)
 	d.Fenetre, e3 = flotte.LireFenetre(ctx, c.db)
 	d.Machines, e4 = c.machines(ctx)

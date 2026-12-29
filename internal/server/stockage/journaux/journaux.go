@@ -254,7 +254,9 @@ func Ouvrir(opt Options) (*Moteur, error) {
 	if err := os.MkdirAll(opt.Dossier, 0o750); err != nil {
 		return nil, err
 	}
-	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault), zstd.WithEncoderConcurrency(1))
+	// Un cran de compression de plus (SPEC § 518) : 12 % de place en moins,
+	// 3 Mo de mémoire en plus. Les blocs déjà écrits se lisent pareil.
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedBetterCompression), zstd.WithEncoderConcurrency(1))
 	if err != nil {
 		return nil, err
 	}

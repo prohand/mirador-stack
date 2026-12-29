@@ -217,7 +217,7 @@ func (c *Console) cartesConservation(e EtatStockage, cons Conservation, t time.T
 
 // tailleBase : bases SQLite du serveur (avec leur journal WAL).
 func tailleBase(dossier string) int64 {
-	return tailleFichiers(dossier, "mirador.db", "flux.db", "flux-sortants.db") + tailleMail(dossier)
+	return tailleFichiers(dossier, "mirador.db", "flux.db", "flux-sortants.db", "crowdsec.db") + tailleMail(dossier)
 }
 
 // tailleMail : une base par serveur de messagerie, et celle des rapports DMARC.

@@ -365,12 +365,21 @@
   pas de réseau suivi.
 - **Disque** : rien de plus pour l'alerte ; suivi : 40 Ko au plus. **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
 
+## Moins de place sur le disque (SPEC § 518) **[À valider]**
+
+- **Mesures** :
+  - sauvegardes : 18 à 34 Mo de moins par archive ;
+  - logs : 37,3 → 35,0 Mo pour une journée simulée (6 %) ; 12 % sur des logs plus répétitifs. 4,7 µs par ligne au lieu de 2,8, soit 3 s de calcul de plus par jour ;
+    3 Mo de mémoire en plus ; recherches aussi rapides ;
+  - base de 195 Mo, vide aux trois quarts : 146 Mo rendus en 0,3 s, 15 Mo de mémoire en tout (264 Mo si la copie restait en mémoire).
+- **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 517.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514) et 0.50.0 (SPEC § 515 à 518). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 518.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

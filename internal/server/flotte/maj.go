@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"mirador-stack/internal/atomique"
 	"net/http"
 	"os"
@@ -286,6 +287,11 @@ func (f *Flotte) maj(w http.ResponseWriter, r *http.Request) {
 			erreur(w, http.StatusServiceUnavailable, "base indisponible")
 			return
 		}
+		// Programme absent après une restauration (SPEC § 518) : rien n'est
+		// proposé, l'agent ne note pas d'échec. La page le dit.
+		if _, err := os.Stat(filepath.Join(f.opt.DossierVersions, nomBinaire(ProduitDe(machine.Type), version, arch))); errors.Is(err, fs.ErrNotExist) { // #nosec G703 -- valeurs de la base, vérifiées à la publication
+			rep.Manifeste = nil
+		}
 	}
 	repondreJSON(w, http.StatusOK, rep)
 }
@@ -559,6 +565,38 @@ type VersionPubliee struct {
 	Produit, Version, Architecture, SHA256, PublieePar string
 	Taille, PublieeLe                                  int64
 	RetourAutorise                                     bool
+}
+
+// Fichier : nom du binaire dans le dossier des versions.
+func (v VersionPubliee) Fichier() string { return nomBinaire(v.Produit, v.Version, v.Architecture) }
+
+// marqueGitHub : fin de « publiée par » d'une version importée.
+const marqueGitHub = " (GitHub "
+
+// ParGitHub : « publiée par » d'une version importée du dépôt.
+func ParGitHub(qui, depot string) string { return qui + marqueGitHub + depot + ")" }
+
+// Reprenable : importée de GitHub ; elle peut l'être de nouveau.
+func (v VersionPubliee) Reprenable() bool { return strings.Contains(v.PublieePar, marqueGitHub) }
+
+// FichiersReprenables : binaires laissés hors des sauvegardes (SPEC § 518).
+func FichiersReprenables(ctx context.Context, db *sql.DB) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT produit, version, architecture, publiee_par FROM versions_binaires`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var v VersionPubliee
+		if err := rows.Scan(&v.Produit, &v.Version, &v.Architecture, &v.PublieePar); err != nil {
+			return nil, err
+		}
+		if v.Reprenable() {
+			out[v.Fichier()] = true
+		}
+	}
+	return out, rows.Err()
 }
 
 // ListerVersions : versions publiées, plus récentes d'abord.

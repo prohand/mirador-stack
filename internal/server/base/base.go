@@ -43,8 +43,9 @@ func Ouvrir(chemin string) (*sql.DB, error) {
 	// temp_store(2) : tables temporaires en mémoire. L'image Docker est en
 	// lecture seule et sans /tmp : SQLite ne doit jamais y écrire (VACUUM
 	// INTO des sauvegardes, tris). La base est petite : coût négligeable.
+	// Une exception : Compacter.
 	dsn := "file:" + chemin + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)" +
-		"&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=temp_store(2)&_txlock=immediate"
+		"&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=temp_store(2)&_pragma=journal_size_limit(" + strconv.Itoa(limiteWAL) + ")&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

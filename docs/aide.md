@@ -46,6 +46,8 @@ section de cette page.
 - Une seule durée par type de données : une durée par groupe, par machine
   ou par type de log n'est pas possible avec les moteurs de stockage
   actuels (une rétention par base, SPEC § 18.6).
+- **Bases** : la place des lignes effacées est rendue au disque la nuit, à 4 h (fuseau des sauvegardes), quand un quart de la base est
+  vide. Une fois par semaine au plus ; les pages peuvent attendre quelques secondes.
 - **Messagerie** (administrateurs) : la trace des messages se garde de 1 à 30 jours, serveur par serveur. C'est le
   même réglage que sur la page Messagerie. Le baisser efface les plus anciens dans l'heure, sans annulation (confirmation et
   code 2FA demandés). « Valeurs par défaut » n'y touche pas.

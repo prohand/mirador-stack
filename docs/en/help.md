@@ -46,6 +46,8 @@ this page.
 - Only one duration per data type: a duration per group, per machine or
   per log type is not possible with the current storage engines (one
   retention per database, SPEC § 18.6).
+- **Databases**: the space of deleted rows is given back to the disk at night, at 4 am (time zone of the backups), when a quarter of the
+  database is empty. Once a week at most; pages may wait a few seconds.
 - **Mail** (administrators): the trace of messages is kept 1 to 30 days, server by server. It is the same setting as on
   the Mail page. Lowering it deletes the oldest ones within the hour, with no way to cancel
   (confirmation and 2FA code required). "Default values" leaves it as is.
