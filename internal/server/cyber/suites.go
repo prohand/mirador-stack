@@ -22,6 +22,7 @@ const (
 	MetriqueWinRate   = "mirador_cyber_win_rates"
 	MetriqueWinVide   = "mirador_cyber_win_journal_vide"
 	MetriqueLogs      = "mirador_cyber_logs"
+	MetriqueSSH       = "mirador_cyber_ssh_attaque"
 )
 
 // --- Heures inhabituelles (SPEC § 358) ---------------------------------------------

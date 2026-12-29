@@ -19,6 +19,7 @@ import (
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cyber"
+	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/logalertes"
 	"mirador-stack/internal/server/malveillants"
 	"mirador-stack/internal/server/messagerie"
@@ -72,6 +73,19 @@ func TestSuiteCyber(t *testing.T) {
 		if m[nom] != veut {
 			t.Errorf("%s : %q, attendu %q", nom, m[nom], veut)
 		}
+	}
+	// Une attaque sur SSH (SPEC § 516).
+	ssh, err := fluxbloques.NouveauxEchecsSSH(ctx, db, muet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.flux = &fluxbloques.Flux{SSH: ssh}
+	h := t0.Unix() / 3600 * 3600
+	if _, err := db.Exec(`UPDATE ssh_heures SET heure = ?1 - 3*86400 WHERE machine = ''; INSERT INTO ssh_heures(heure, machine, n) VALUES (?1, 'vps', 300), (?1, 'web', 20)`, h); err != nil {
+		t.Fatal(err)
+	}
+	if m = lire(); m[cyber.MetriqueSSH] != "instance vps|" {
+		t.Errorf("attaque sur SSH : %q", m[cyber.MetriqueSSH])
 	}
 	// « C'est moi » : la suite se ferme.
 	if _, err := db.Exec(`INSERT INTO ssh_connues(prefixe, par, le) VALUES ('203.0.113.7/32', 'web:admin', 0)`); err != nil {

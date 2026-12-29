@@ -114,7 +114,9 @@ func TestAttaquesDirect(t *testing.T) {
 		t.Fatal("flux sans connexion")
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.geoEssai(t)
 	m := b.blocagesEssai(t, "203.0.113.1")
+	b.executer(t, `INSERT INTO console_echecs(jour, ip, n, derniere) VALUES (?, '91.9.0.90', 9, 0)`, debutJour(b.h.maintenant()))
 	b.c.noterEchec("203.0.113.90", "mot2passe-tapé-au-mauvais-endroit", "essai")
 	code, corps, h := b.get(cl, cheminAttaquesDirect)
 	if code != http.StatusOK || !strings.Contains(h.Get("Content-Security-Policy"), "script-src 'self'") {
@@ -153,6 +155,11 @@ func TestAttaquesDirect(t *testing.T) {
 	var l []ligneAttaque
 	if brut := lire("avant", &l); len(l) != 2 || strings.Contains(brut, "mot2passe") {
 		t.Fatalf("premières lignes : %s", brut)
+	}
+	// Les ronds : 91.9.0.90 a essayé un mot de passe (Allemagne).
+	var fond fondCarte
+	if brut := lire("fond", &fond); fond.Pays["DE"] != "passe" || len(fond.Monde) != 0 || len(fond.Europe) != 1 || fond.Europe[0].Texte != "1" || strings.Contains(brut, "91.9.") {
+		t.Errorf("ronds : %s", brut)
 	}
 	var c struct {
 		C map[string]compteurDirect `json:"c"`
@@ -252,8 +259,18 @@ func BenchmarkEvolution(b *testing.B) {
 		b.Fatal(err)
 	}
 	c := &Console{db: db, opt: Options{Flux: &fluxbloques.Flux{SSH: ssh}}, journal: slog.New(slog.DiscardHandler)}
-	b.ReportAllocs()
-	for b.Loop() {
-		c.evolutionAttaques(b.Context(), "", t)
-	}
+	b.Run("jours", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			c.evolutionAttaques(b.Context(), "", t)
+		}
+	})
+	b.Run("rapport", func(b *testing.B) { // chaque heure : aujourd'hui et hier (SPEC § 516)
+		b.ReportAllocs()
+		r := rapportMois{Mois: t.UTC().Format("2006-01")}
+		c.attaquesRapport(b.Context(), &r, t)
+		for b.Loop() {
+			c.attaquesRapport(b.Context(), &r, t)
+		}
+	})
 }

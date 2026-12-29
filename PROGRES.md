@@ -347,12 +347,23 @@
 - **Vérifié** : huit apparences jour et nuit, 320 à 1400 px, anglais, clavier, impression, contraste élevé, carte vide, choix faux dans l'adresse.
 - **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
 
+## Attaques : réseau à bloquer, ports visés, alerte SSH, rapport, grand écran (SPEC § 516) **[À valider]**
+
+- Six points : vos serveurs en vert, ports les plus visés, bloquer les adresses vues d'un réseau, alerte « Attaque sur SSH », origines dans le rapport du mois,
+  mêmes ronds sur le grand écran.
+- **Mesures** (démo, 1 350 adresses) : page Attaques 23 à 27 ms, 41 à 43 Ko compressée, comme avant. Rien gardé en mémoire de plus, à part les ronds du grand écran (quelques Ko).
+- **Pires cas** : ports sur 7 jours (67 000 lignes), 41 ms ; alerte SSH avec 200 machines attaquées à chaque heure, 19 ms par minute ; rapport avec 48 000 lignes,
+  56 ms et 19 Mo rendus aussitôt, une fois par heure.
+- **Disque** : une ligne par heure et par machine visée, gardée 9 jours (10 machines : moins de 100 Ko). Rapport : 2 Ko de plus par jour au plus.
+- **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+- **Vérifié** : huit apparences jour et nuit, 320 à 1400 px, grand écran de 390 à 1920 px, anglais, clavier, impression, contraste élevé.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 515.
+- **À valider** : SPEC § 491 à 516.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

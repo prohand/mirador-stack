@@ -396,9 +396,14 @@ cscli machines delete NOM-DU-COMPTE
 - **Carte des attaques** (en haut d'Attaques) : un rond par pays, plus grand s'il y a plus d'adresses ; l'Europe a son zoom. Deux cartes
   au choix : les adresses qui ont passé le pare-feu, ou celles qu'il a arrêtées. Depuis hier, ou sur 7 jours.
 - **Un clic sur un pays** : les réseaux d'où ça vient, les machines visées, et le tableau du bas ne montre plus que ce pays.
+- **Bloquer un réseau** : clic sur un pays, puis « Bloquer » à côté du réseau. Ses adresses déjà vues sont montrées, à cocher ou non ; rien
+  ne part sans votre clic. Le reste du réseau n'est pas bloqué. Il faut la liste de blocage active.
+- **Ports les plus visés** (côté arrêtées) : en paquets, pas en adresses. Un clic ouvre Flux bloqués sur ce port.
+- **Alerte « Attaque sur SSH »** (Linux, FreeBSD) : 100 connexions ratées ou plus en une heure sur une machine, et trois fois la plus grosse heure de la semaine
+  d'avant. Elle reste 24 h, puis se ferme. Rien les deux premiers jours après la mise à jour.
 - **▲ 5** : 5 adresses de plus hier qu'avant-hier. **Nouveau** : rien de ce pays les cinq jours d'avant. Absent les premiers jours (il
   faut de quoi comparer) et sur 7 jours. Jours comptés à l'heure universelle : un jour va de 1 h à 1 h en France l'hiver, de 2 h à 2 h l'été.
-- **Attaques en direct** (bouton « En direct, grand écran ») : à laisser sur un écran mural. Trait bleu : arrêtée au pare-feu ; trait
+- **Attaques en direct** (bouton « En direct, grand écran ») : à laisser sur un écran mural. Ronds : adresses passées depuis hier. Trait bleu : arrêtée au pare-feu ; trait
   orange : arrivée jusqu'à un service. Messagerie, CrowdSec et sites web : jusqu'à une minute de retard. « Masquer les adresses » si des
   visiteurs voient l'écran. Échap pour quitter. Il faut un compte administrateur ; à la fin de la session, l'écran demande de recharger la page.
 - **Clés SSH** (onglet Accès) : quelle clé ouvre quelles machines. Lui donner un nom pour la reconnaître. Il faut
@@ -420,6 +425,8 @@ cscli machines delete NOM-DU-COMPTE
   (ou PDF). Un mois fini ne change plus ; gardé deux ans. En petit : le mois
   d'avant (mois en cours : les mêmes jours). Un message part le 1er, avec les chiffres et le lien : Réglages ›
   Notifications, sous « Résumé de la semaine » (coché). « Envoyer maintenant » pour le voir tout de suite.
+  « D'où viennent les attaques » : les cinq premiers pays et réseaux. Une adresse compte une fois par jour. Comparé au mois d'avant
+  quand les deux mois ont été comptés depuis le 1er.
 - **Mots de passe dans les logs** : quel programme en écrit, et de quel genre. mirador ne connaît jamais le secret :
   l'agent le masque et compte. Le point part deux jours après la dernière ligne.
 - **Sauvegardes** : machines sans sauvegarde, en retard, ou avec une seule copie. Mêmes données que la page Sauvegardes.

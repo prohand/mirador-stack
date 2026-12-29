@@ -131,23 +131,33 @@ type evolutionAttaques struct {
 // (les adresses sont gardées 7 jours).
 const joursCompares = 7
 
-func (c *Console) evolutionAttaques(ctx context.Context, genre string, t time.Time) *evolutionAttaques {
+// adresseJour : une adresse, un jour ; jour : 0 aujourd'hui, 1 hier…
+type adresseJour struct {
+	ip   string
+	jour int8
+}
+
+// passagesParJour : aujourd'hui et les jours d'avant, joursCompares au plus.
+func (c *Console) passagesParJour(ctx context.Context, jours int, t time.Time) (par map[adresseJour]*adresseCyber, complet bool) {
 	auj := debutJour(t)
-	type cle struct {
-		ip   string
-		jour int8
-	}
-	par := map[cle]*adresseCyber{}
-	if !c.chaquePassage(ctx, time.Unix(auj-(joursCompares-1)*86400, 0), t, func(p passage) {
-		k := cle{p.IP, int8((auj - p.Jour) / 86400)}
-		if k.jour < 0 || k.jour >= joursCompares {
+	par = map[adresseJour]*adresseCyber{}
+	complet = c.chaquePassage(ctx, time.Unix(auj-int64(jours-1)*86400, 0), t, func(p passage) {
+		n := (auj - p.Jour) / 86400
+		if n < 0 || n >= int64(jours) {
 			return
 		}
+		k := adresseJour{p.IP, int8(n)} // #nosec G115 -- 0 à 6
 		if par[k] == nil {
 			par[k] = &adresseCyber{}
 		}
 		par[k].noter(p)
-	}) {
+	})
+	return par, complet
+}
+
+func (c *Console) evolutionAttaques(ctx context.Context, genre string, t time.Time) *evolutionAttaques {
+	par, complet := c.passagesParJour(ctx, joursCompares, t)
+	if !complet {
 		return nil
 	}
 	e := &evolutionAttaques{Pays: map[string]ecartPays{}}
@@ -207,8 +217,9 @@ func texteEcart(l i18n.Langue, e ecartPays) string {
 
 // compteNom : une ligne du détail d'un pays.
 type compteNom struct {
-	Nom string
-	N   int
+	Nom  string
+	N    int
+	Lien string // « Bloquer » (réseaux seulement)
 }
 
 // lignesDetail : trois lignes par colonne, quatre s'il n'en reste qu'une ; le
@@ -218,7 +229,7 @@ const lignesDetail = 3
 // premiersNoms : les plus fréquents, et combien d'autres noms.
 func premiersNoms(par map[string]int) (l []compteNom, reste int) {
 	for nom, n := range par {
-		l = append(l, compteNom{nom, n})
+		l = append(l, compteNom{Nom: nom, N: n})
 	}
 	slices.SortFunc(l, func(a, b compteNom) int { return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Nom, b.Nom)) })
 	if len(l) > lignesDetail+1 {
@@ -233,7 +244,8 @@ type detailPays struct {
 	Ecart             string
 	Reseaux, Cibles   []compteNom
 	ResteR, ResteC    int
-	Lues              int // réseaux cherchés pour ces adresses seulement ; 0 : toutes
+	Bloquer           *blocageReseau // réseau choisi
+	Lues              int            // réseaux cherchés pour ces adresses seulement ; 0 : toutes
 }
 
 // maxReseauxPays : adresses dont on cherche le réseau ; la base est un fichier
@@ -242,7 +254,8 @@ const maxReseauxPays = 500
 
 // detailler : réseaux et cibles des adresses ips (les plus insistantes
 // d'abord), toutes du pays choisi.
-func (c *Console) detailler(ctx context.Context, v *carteAttaquesVue, d *detailPays, ips []string, debut, t time.Time) {
+func (c *Console) detailler(q *req, v *carteAttaquesVue, d *detailPays, reseau string, ips []string) {
+	ctx, debut, t := q.r.Context(), debutAttaques(v.F.Semaine, q.t), q.t
 	choisies := make(map[string]bool, len(ips))
 	for _, ip := range ips {
 		choisies[ip] = true
@@ -277,10 +290,21 @@ func (c *Console) detailler(ctx context.Context, v *carteAttaquesVue, d *detailP
 		ips, d.Lues = ips[:maxReseauxPays], maxReseauxPays
 	}
 	n = map[string]int{}
-	for _, r := range c.reseauxDe(ips) {
-		if r.Nom != "" {
-			n[r.Nom]++
+	var duReseau []string // dans l'ordre : les plus insistantes d'abord
+	noms := c.reseauxDe(ips)
+	for _, ip := range ips {
+		if nom := noms[ip].Nom; nom != "" {
+			n[nom]++
+			if nom == reseau {
+				duReseau = append(duReseau, ip)
+			}
 		}
 	}
 	d.Reseaux, d.ResteR = premiersNoms(n)
+	for i := range d.Reseaux {
+		d.Reseaux[i].Lien = v.lienReseau(d.Reseaux[i].Nom)
+	}
+	if len(duReseau) > 0 {
+		d.Bloquer = c.blocageReseau(q, v, reseau, duReseau)
+	}
 }

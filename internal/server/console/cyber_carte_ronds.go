@@ -20,8 +20,9 @@ import (
 // rondCarte : position et taille dans le dessin (la carte ou le zoom).
 type rondCarte struct {
 	X, Y, R, Police float64 // Police 0 : trop petit pour un chiffre
+	Code            string  // vide : le total de l'Europe
 	Texte, Titre    string
-	Lien            string // vide : le total de l'Europe
+	Lien            string // vide : pas de détail
 	Choisi          bool
 }
 
@@ -109,7 +110,7 @@ func rondsAttaques(l i18n.Langue, par map[string]int, maison [2]float64, remplir
 	poser := func(lieux []lieu, echelle float64) (out []rondCarte) {
 		slices.SortFunc(lieux, func(a, b lieu) int { return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.code, b.code)) })
 		for _, x := range lieux {
-			r := rondCarte{X: x.p[0], Y: x.p[1], R: rayonMin + (rayonMax-rayonMin)*math.Sqrt(float64(x.n)/float64(plus)), Texte: i18n.Valeur(l, nombreBulle(x.n))}
+			r := rondCarte{Code: x.code, X: x.p[0], Y: x.p[1], R: rayonMin + (rayonMax-rayonMin)*math.Sqrt(float64(x.n)/float64(plus)), Texte: i18n.Valeur(l, nombreBulle(x.n))}
 			// Le chiffre tient dans le rond, sinon il reste dans l'infobulle.
 			if f := min(policeMax, 1.75*r.R/(.62*float64(max(1, len([]rune(r.Texte)))))); f >= policeMin && r.R >= 7 {
 				r.Police = f / echelle

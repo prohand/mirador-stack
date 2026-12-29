@@ -2,7 +2,7 @@
 // attaques-direct.js : grand écran « Attaques en direct » (SPEC § 510).
 //
 //  - Lit /cybersecurity/live/stream (text/event-stream) : « avant » (dernières
-//    lignes), « lignes » (nouvelles), « chiffres », « pays », « fin ».
+//    lignes), « lignes » (nouvelles), « chiffres », « fond », « fin ».
 //  - Trait orange jusqu'à vos serveurs : l'adresse a passé le pare-feu. Trait
 //    bleu arrêté au cercle : le pare-feu l'a bloquée.
 //  - Le flux est rouvert seul : coupure, serveur redémarré, fin des 30 minutes.
@@ -133,9 +133,22 @@
       setTimeout(function () { point.remove(); }, 1200);
     }
   }
-  function colorer(pays) {
+  // fond : depuis hier, un rond par pays selon le nombre d'adresses passées
+  // (SPEC § 516). Le trait d'un pays part de son rond.
+  function ronds(l, parent, bouge) {
+    parent.textContent = "";
+    l.forEach(function (r) {
+      dessiner("circle", { cx: r.x, cy: r.y, r: r.r }, parent);
+      if (r.t) { dessiner("text", { x: r.x, y: r.y, "font-size": r.f }, parent).textContent = r.t; }
+      if (bouge) { centres[r.c] = [r.x, r.y]; }
+    });
+  }
+  function fond(m) {
     var l = carte.querySelectorAll("[data-code]");
-    for (var i = 0; i < l.length; i++) { l[i].setAttribute("class", "ad-pays " + (pays[l[i].getAttribute("data-code")] || "")); }
+    for (var i = 0; i < l.length; i++) { l[i].setAttribute("class", "ad-pays " + (m.p[l[i].getAttribute("data-code")] || "")); }
+    ronds(m.m, un("monde"), true);
+    ronds(m.e, un("europe"), false);
+    un("zoom").hidden = m.e.length === 0;
   }
 
   // --- Chiffres --------------------------------------------------------------
@@ -191,7 +204,7 @@
       });
     });
     source.addEventListener("chiffres", function (e) { var m = lire(e); if (m) { chiffres(m); } });
-    source.addEventListener("pays", function (e) { var m = lire(e); if (m) { colorer(m); } });
+    source.addEventListener("fond", function (e) { var m = lire(e); if (m) { fond(m); } });
     source.addEventListener("fin", function (e) {
       var m = lire(e) || {};
       fermer();

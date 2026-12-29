@@ -1291,6 +1291,8 @@ func valeurCourte(v float64) string {
 }
 
 // arrondi3 : 3 chiffres significatifs.
+func arrondi1(v float64) float64 { return math.Round(v*10) / 10 }
+
 func arrondi3(v float64) float64 {
 	f, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 3, 64), 64)
 	return f

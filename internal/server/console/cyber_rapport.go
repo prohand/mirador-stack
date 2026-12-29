@@ -54,6 +54,11 @@ type jourRapport struct {
 	SSH  int64 `json:"ssh"`
 	Flux int64 `json:"flux"`
 	Mail int64 `json:"mail,omitempty"`
+	// Adresses qui ont passé le pare-feu (cyber_rapport_attaques.go).
+	Adresses int            `json:"adresses,omitempty"`
+	Pays     map[string]int `json:"pays,omitempty"`
+	Reseaux  map[string]int `json:"reseaux,omitempty"`
+	Vu       bool           `json:"vu,omitempty"` // noté, même à zéro
 }
 
 type rapportMois struct {
@@ -131,6 +136,7 @@ func (c *Console) figerRapport(ctx context.Context, t time.Time) error {
 			if err := c.remplirRapport(ctx, &avant, t); err != nil {
 				return err
 			}
+			c.attaquesRapport(ctx, &avant, t)
 			avant.Fini = true
 			if err := c.ecrireRapport(ctx, avant, t); err != nil {
 				return err
@@ -147,6 +153,7 @@ func (c *Console) figerRapport(ctx context.Context, t time.Time) error {
 	if err := c.joursRapport(ctx, &r, t); err != nil {
 		return err
 	}
+	c.attaquesRapport(ctx, &r, t)
 	return c.ecrireRapport(ctx, r, t)
 }
 
@@ -315,6 +322,7 @@ type avantRapport struct {
 	Ouverts                               int
 	Milieu                                string
 	SSH, Flux, Mail                       int // mois en cours : les mêmes jours
+	origines                              origines
 }
 
 // moisAvant : seulement un mois fini et suivi en entier.
@@ -341,6 +349,7 @@ func (c *Console) moisAvant(ctx context.Context, l i18n.Langue, mois string, enc
 			a.SSH, a.Flux, a.Mail = a.SSH+int(x.SSH), a.Flux+int(x.Flux), a.Mail+int(x.Mail)
 		}
 	}
+	a.origines = originesDe(r.Jours, m+"-"+dernier)
 	return a
 }
 
@@ -354,6 +363,7 @@ type vueRapport struct {
 	Mail        int
 	Messagerie  bool // un serveur de messagerie est suivi
 	Avant       avantRapport
+	Origines    vueOrigines
 	Du, Au      time.Time
 	ResteRegles int
 	ResteVieux  int
@@ -395,6 +405,7 @@ func (c *Console) vueRapport(ctx context.Context, l i18n.Langue, mois string, t 
 	if !v.Rien {
 		v.Avant = c.moisAvant(ctx, l, mois, v.EnCours, t)
 	}
+	v.Origines = vueDesOrigines(l, originesDe(r.Jours, mois+"-31"), v.Avant.origines)
 	v.ResteRegles, v.ResteVieux = r.NbRegles-len(r.Regles), r.NbVieux-len(r.Vieux)
 	if r.Delai > 0 {
 		v.Milieu = i18n.Valeur(l, dureeLisible(time.Duration(r.Delai)*time.Second))

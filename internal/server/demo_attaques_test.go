@@ -46,6 +46,15 @@ func attaquesDemo(t *testing.T, s *Serveur) {
 		}
 	}
 	prefixes = append(prefixes, "159.89")
+	// Une attaque sur SSH il y a trois heures (SPEC § 516).
+	_, _ = s.dbFlux[0].Exec(`UPDATE ssh_heures SET heure = ?1 WHERE machine = ''`, now.Unix()/3600*3600-6*86400)
+	for i := range 6 * 24 {
+		n := 4 + r.IntN(20)
+		if i == 3 {
+			n = 412
+		}
+		_, _ = s.dbFlux[0].Exec(`INSERT OR IGNORE INTO ssh_heures(heure, machine, n) VALUES (?, 'vps-web', ?)`, now.Unix()/3600*3600-int64(i)*3600, n)
+	}
 	essai := func(le time.Time) attaques.Evenement {
 		e := attaques.Evenement{IP: ip(), Le: le}
 		switch x := r.IntN(10); {

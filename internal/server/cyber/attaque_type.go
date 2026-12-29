@@ -83,7 +83,7 @@ var typesRegles = map[string]TypeAttaque{
 	"PortInternetNouveau": typeAcces, "NouveauPortEnEcoute": typeAcces, "FailleExploiteeACorriger": typeFaille,
 	"SortieSuspecte": typeContact, "FichierSensibleExpose": typeSecrets, "AttaquesWeb": typeFaille, "CrowdsecPic": typeRobots, "TraficWebScan": typeRobots,
 	"WindowsConnexionsRatees": typeEssais, "JournalSecuriteEfface": typeJournal,
-	"MailEnvoiInhabituel": typeCompte, "MailPicEnvoi": typeCompte, "MailMotDePasseVole": typeCompte, "MailAttaque": typeEssais, "MailTransfertNouveau": typeTransfert,
+	"MailEnvoiInhabituel": typeCompte, "MailPicEnvoi": typeCompte, "MailMotDePasseVole": typeCompte, "MailAttaque": typeEssais, "SshAttaque": typeEssais, "MailTransfertNouveau": typeTransfert,
 	"MailDNSChange": typeDNSPris, "DomaineServeursDNS": typeDNSPris, "DomaineAdresse": typeDNSPris, "DomaineRegistre": typeNomPris, "CertificatInconnu": typeCertificat,
 }
 

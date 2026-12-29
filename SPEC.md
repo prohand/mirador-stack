@@ -2464,3 +2464,30 @@ pour tous les écrans.
 
 **Coût** : voir `PROGRES.md`. **Tests** : `TestCarteAttaquesPays`, `TestRondsAttaques`, `TestEvolutionTropTot`, `TestEvolutionIncomplete`, `TestEcartPays`,
 `BenchmarkAttaquesDepuis`, `BenchmarkEvolution`.
+
+## 516. Attaques : bloquer un réseau, ports visés, alerte SSH, rapport du mois, grand écran (accord du 29/12) **[À valider]**
+
+- **« Vos serveurs » en vert** : sur la carte bleue, le point se confondait avec les ronds.
+- **Ports les plus visés** : six, côté arrêtées, du pays choisi ou de tous. Ce sont des paquets, la page le dit. Un clic ouvre Flux bloqués.
+- **Bloquer un réseau** : dans le détail d'un pays. La page montre les adresses déjà vues de ce réseau (100 au plus), cochées ; un clic les envoie à la
+  liste de blocage. Écartées d'avance, avec leur nombre : déjà bloquées, protégées, sur le réseau d'un utilisateur.
+- **Alerte `SshAttaque`** : par machine, 100 connexions ratées en une heure et trois fois la plus grosse heure des sept jours d'avant. Fermée 24 h après.
+  Une ligne par heure et par machine visée (`ssh_heures`, sans adresse), gardée 9 jours. Les logs en retard comptent à leur heure à eux.
+- **Rapport du mois** : adresses passées, cinq pays, cinq réseaux. Noté chaque heure (les adresses s'effacent après 7 jours) ; aucune adresse dans le rapport.
+- **Grand écran** : mêmes ronds et même zoom que la page ; plus de pays coloré selon le nombre. Le total de l'Europe n'y est pas : votre pare-feu est dessiné là.
+- **Écarté** : bloquer un pays entier (de vrais visiteurs, des serveurs de mails et des mises à jour en viennent) ; bloquer toute la plage d'un réseau.
+
+**Honnêteté des chiffres**
+- Rapport : une adresse vue trois jours compte trois fois, la page le dit. Comparé seulement si les deux mois sont comptés depuis le 1er ; sinon la date de début est écrite.
+- Réseaux : cherchés pour 500 adresses par jour au plus. 40 pays et 20 réseaux gardés par jour : un très petit peut manquer.
+- Alerte SSH : une attaque lente (moins de 100 par heure) n'est pas vue ici ; elle reste sur la carte. Une attaque de même force dans la semaine ne la relance pas.
+
+**Menaces**
+- Se bloquer soi-même : mêmes contrôles que la liste de blocage, refaits à l'envoi ; administrateurs seulement, jeton du formulaire, trace dans l'audit.
+- Nom de réseau dans l'adresse de la page : comparé aux réseaux du pays, sinon ignoré ; 200 caractères au plus ; échappé.
+- Adresse de retour après un blocage : réécrite avec les seuls filtres connus, elle ne peut pas mener ailleurs.
+- Faux échecs SSH écrits dans les logs : lus seulement dans le journal de `sshd`, comme avant ; 200 machines au plus.
+- Grand écran : ronds écrits par le script comme du texte, jamais comme du HTML ; aucune adresse dedans.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestBloquerReseau`, `TestRetourAttaques`, `TestRapportOrigines`, `TestAttaquesSSH`, `TestAttaquesSSHTropTot`, `TestPortsVises`,
+`TestSuiteCyber`, `TestAttaquesDirect`, `BenchmarkPortsEtAttaques`, `BenchmarkEvolution`.
