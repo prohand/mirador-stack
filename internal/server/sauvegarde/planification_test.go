@@ -15,6 +15,13 @@ func TestPlanificateur(t *testing.T) {
 	maintenant := time.Date(2026, 11, 10, 2, 0, 0, 0, time.UTC)
 	p := &Planificateur{Sources: src, Cle: cle, Version: "test", Journal: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Maintenant: func() time.Time { return maintenant }}
+	// Pages prévenues (SPEC § 527) : état de la sauvegarde à chaque annonce.
+	var annonces []string
+	p.ApresChange = func() {
+		var statut string
+		_ = src.DB.QueryRow(`SELECT statut FROM sauvegardes ORDER BY id DESC LIMIT 1`).Scan(&statut)
+		annonces = append(annonces, statut)
+	}
 	compter := func(statut string) int {
 		var n int
 		_ = src.DB.QueryRow(`SELECT count(*) FROM sauvegardes WHERE statut = ?`, statut).Scan(&n)
@@ -34,6 +41,9 @@ func TestPlanificateur(t *testing.T) {
 	}
 	if compter("ok") != 1 {
 		t.Fatalf("%d sauvegardes réussies", compter("ok"))
+	}
+	if got := strings.Join(annonces, " "); got != "en_cours ok ok" { // commencée, finie, relue
+		t.Errorf("annonces : %q", got)
 	}
 	if d, ok, _ := DerniereReussie(ctx, src.DB); !ok || d.Origine != "planifiee" || d.Destinations != "locale" {
 		t.Fatalf("%+v", d)

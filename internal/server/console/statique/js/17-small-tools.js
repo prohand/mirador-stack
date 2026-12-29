@@ -97,7 +97,9 @@ document.addEventListener("click", function (ev) {
     bords(nav);
     nav.addEventListener("scroll", function () { bords(nav); }, { passive: true });
   });
-  window.addEventListener("resize", function () { document.querySelectorAll(DEFILE).forEach(bords); });
+  function tous() { document.querySelectorAll(DEFILE).forEach(bords); }
+  window.addEventListener("resize", tous);
+  document.addEventListener("mirador:fragment", tous); // bloc rechargé : le fondu revient (SPEC § 527)
 })();
 
 // Téléphone : cartes déjà réglées repliées à l'ouverture (SPEC § 342), sauf

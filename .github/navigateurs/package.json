@@ -1,0 +1,9 @@
+{
+  "name": "mirador-essai-navigateurs",
+  "description": "Essai de l'interface dans Firefox et Safari (WebKit), SPEC § 528. Outil de test : rien n'en va dans les binaires.",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}

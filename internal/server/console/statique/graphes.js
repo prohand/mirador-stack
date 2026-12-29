@@ -1103,6 +1103,20 @@ var mettre = function (t) {
   poserComparerTout();
   tout();
   setInterval(tout, 60000);
+  // Nouveaux points donnés par la page elle-même (fiche d'une alerte, SPEC § 527).
+  document.addEventListener("mirador:courbe", function (e) {
+    e.target.dessineLe = 0;
+    dessiner(e.target);
+  });
+  // Courbe arrivée avec un bloc rechargé : dessinée, puis suivie comme les autres.
+  document.addEventListener("mirador:fragment", function () {
+    document.querySelectorAll('[data-courbe="apercu"]').forEach(function (el) {
+      if (el.connue) { return; }
+      el.connue = true;
+      if (proches) { proches.observe(el); }
+      dessiner(el, true);
+    });
+  });
   // Pastilles d'âge tenues à jour entre deux rechargements.
   setInterval(function () { document.querySelectorAll("[data-courbe]").forEach(majAge); }, 15000);
   // Retour sur l'onglet : seules les courbes dessinées il y a plus d'une
@@ -1215,5 +1229,5 @@ var mettre = function (t) {
     });
     document.querySelectorAll("[data-courbe]").forEach(function (el) { ro.observe(el); });
   }
-  if (proches) { document.querySelectorAll("[data-courbe]").forEach(function (el) { proches.observe(el); }); }
+  document.querySelectorAll("[data-courbe]").forEach(function (el) { el.connue = true; if (proches) { proches.observe(el); } });
 })();

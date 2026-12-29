@@ -104,6 +104,18 @@
     return occupe(z) || saisieEnCours(z.el) || !!z.el.querySelector("dialog[open]") ||
       !!(s && !s.isCollapsed && s.anchorNode && z.el.contains(s.anchorNode));
   }
+  // memeCourbe : le bloc est une courbe aux données dans la page (fiche d'une
+  // alerte). Elle reçoit ses nouveaux points sans être refaite : ni clignotement,
+  // ni zoom perdu (graphes.js écoute « mirador:courbe »).
+  function memeCourbe(z, neuf) {
+    var a = z.el.querySelector('[data-courbe="apercu"]'), b = neuf.querySelector('[data-courbe="apercu"]');
+    if (!a || !b) { return false; }
+    if (a.getAttribute("data-json") !== b.getAttribute("data-json")) {
+      a.setAttribute("data-json", b.getAttribute("data-json"));
+      a.dispatchEvent(new CustomEvent("mirador:courbe", { bubbles: true }));
+    }
+    return true;
+  }
   var pageEnCours = false, pageLe = Date.now();
   // relire : la page est redemandée une fois pour tous les blocs qui attendent.
   function relire() {
@@ -125,6 +137,7 @@
           var neuf = doc.getElementById(z.el.id);
           if (!neuf || neuf.innerHTML === z.html) { return; }
           if (retenu(z)) { z.attend = true; return; }
+          if (memeCourbe(z, neuf)) { return; }
           z.el.className = neuf.className;
           remplacer(z, neuf.innerHTML);
           change = true;

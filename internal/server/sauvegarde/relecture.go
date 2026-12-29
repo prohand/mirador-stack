@@ -103,6 +103,7 @@ func (p *Planificateur) relireSiDue(ctx context.Context, apresSauvegarde bool) e
 	}
 	_, err = p.Sources.DB.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleRelecture, string(brut), t.Unix())
+	p.prevenir()
 	return err
 }
 

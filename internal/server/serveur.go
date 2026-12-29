@@ -302,7 +302,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// demandé dehors tant que le réglage est décoché.
 	s.ports = &portsinternet.Suivi{DB: s.db, Journal: journal.With("composant", "ports-internet"), EnEcoute: s.portsEnEcoute}
 	// Messagerie (SPEC § 375, 379 et 381) : bases à part, hors sauvegardes.
-	s.pangolin = &pangolin.Suivi{DB: s.db, Cle: cle, Journal: journal.With("composant", "pangolin")}
+	s.pangolin = &pangolin.Suivi{DB: s.db, Cle: cle, Journal: journal.With("composant", "pangolin"),
+		ApresChange: func() { s.annonces.Dire(annonces.Tunnels, "") }}
 	if err := s.pangolin.Synchroniser(ctx); err != nil {
 		journal.Warn("pangolin : serveurs", "erreur", err)
 	}
@@ -398,6 +399,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		},
 		Fuseau: console.Fuseau})
 	s.planif = &sauvegarde.Planificateur{Cle: cle, Version: version.Version, Journal: journal.With("composant", "sauvegarde"),
+		ApresChange: func() { s.annonces.Dire(annonces.Taches, "") },
 		Sources: sauvegarde.Sources{DB: s.db, Dossier: cfg.Donnees, FichierDemarrage: cfg.Fichier,
 			Metriques: s.met, Logs: segmentsLogs{s.jx}}}
 	s.redim = make(chan struct{}, 1)
@@ -441,12 +443,14 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			return c.Collecteur.Syslog.NomCertificat, nil
 		},
 		Apres: flotte.SignalerConfig}
+	interne := &interne{s: s}
+	interne.executions.Apres = func(machine string) { s.annonces.Dire(annonces.Taches, machine) }
 	fond, arret := context.WithCancel(context.Background())
 	s.arretFond, s.finFond = arret, make(chan struct{})
 	go func() {
 		defer close(s.finFond)
 		taches := []func(context.Context){s.flotte.Boucle, s.planif.Boucle, s.alertes.Boucle, s.aiguille.Boucle,
-			s.postier.Boucle, (&interne{s: s}).boucle, s.console.Boucle, s.habitudes.Boucle,
+			s.postier.Boucle, interne.boucle, s.console.Boucle, s.habitudes.Boucle,
 			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
 			(&sondeur{s: s}).boucle, s.motifs.Boucle,
 			detChangements.Boucle, s.boucleCompaction,

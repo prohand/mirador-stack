@@ -165,6 +165,9 @@ type Suivi struct {
 	Cle     []byte
 	Journal *slog.Logger
 	HTTP    *http.Client // tests
+	// ApresChange : un tunnel s'ouvre ou se coupe, un serveur ne répond plus
+	// (pages ouvertes, SPEC § 527). Peut être nil.
+	ApresChange func()
 
 	tour  sync.Mutex // une lecture à la fois
 	mu    sync.RWMutex
@@ -287,6 +290,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if err != nil || s.eteint.Load() {
 		return err
 	}
+	avant := s.resume()
 	var tous sync.WaitGroup
 	for _, r := range l {
 		tous.Go(func() {
@@ -318,7 +322,23 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if ctx.Err() == nil {
 		s.retenirSites(ctx)
 	}
+	if s.ApresChange != nil && s.resume() != avant {
+		s.ApresChange()
+	}
 	return nil
+}
+
+// resume : ce qui mérite de prévenir les pages. Pas les octets, qui changent à
+// chaque lecture : la page les relit une fois par minute.
+func (s *Suivi) resume() string {
+	var b strings.Builder
+	for _, e := range s.Tous() {
+		fmt.Fprintf(&b, "%s|%t|%s\n", e.ID, e.Essaye, e.Erreur)
+		for _, x := range e.Sites {
+			fmt.Fprintf(&b, "%v|%t|%t|%t\n", x.ID, x.Connu, x.EnLigne, x.Attente)
+		}
+	}
+	return b.String()
 }
 
 func cleCible(r Reglage) string { return r.ID + " " + r.Adresse + " " + r.Org }

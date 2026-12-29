@@ -160,7 +160,7 @@ func TestPageDeFond(t *testing.T) {
 func TestBlocsVivants(t *testing.T) {
 	connus := strings.Fields(annonces.Tout.String())
 	re := regexp.MustCompile(`<[a-z]+[^<>]*data-vivant="([^"]*)"[^<>]*`)
-	reID := regexp.MustCompile(` id="([a-z-]+)"`)
+	reID := regexp.MustCompile(` id="([a-z-]+(?:\{\{\.ID\}\})?)"`)
 	nb := 0
 	pages, err := fs.Glob(fichiers, "gabarits/pages/*.html")
 	if err != nil {
@@ -190,7 +190,7 @@ func TestBlocsVivants(t *testing.T) {
 			vus[id[1]] = true
 		}
 	}
-	if nb < 10 {
+	if nb < 40 {
 		t.Errorf("%d blocs vivants trouvés", nb)
 	}
 }

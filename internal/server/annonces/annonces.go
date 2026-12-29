@@ -21,11 +21,13 @@ const (
 	Conteneurs
 	Evenements
 	Crowdsec
+	Taches  // tâches planifiées et sauvegardes (SPEC § 527)
+	Tunnels // sites Pangolin (SPEC § 527)
 	// Tout : action faite dans l'interface, sans détail.
-	Tout = Alertes | Sondes | Machines | Conteneurs | Evenements | Crowdsec
+	Tout = Alertes | Sondes | Machines | Conteneurs | Evenements | Crowdsec | Taches | Tunnels
 )
 
-var noms = [...]string{"alertes", "sondes", "machines", "conteneurs", "evenements", "crowdsec"}
+var noms = [...]string{"alertes", "sondes", "machines", "conteneurs", "evenements", "crowdsec", "taches", "tunnels"}
 
 // String : noms lus par les pages (data-vivant), séparés par des espaces.
 func (s Sujet) String() string {

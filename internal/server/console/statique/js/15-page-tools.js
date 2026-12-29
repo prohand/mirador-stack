@@ -62,18 +62,24 @@
 // de sécurité en attente) ; sinon l'état choisi est retenu par ce navigateur.
 (function () {
   "use strict";
-  document.querySelectorAll("details[data-memoire-ouvert]").forEach(function (d) {
+  // recharge : le bloc a déjà repris l'état d'avant, on ne l'ouvre pas.
+  function suivre(d, recharge) {
+    if (d.suivi) { return; }
+    d.suivi = true;
     var cle = "mirador.ouvert." + d.getAttribute("data-memoire-ouvert");
     var ouvert = false;
     try { ouvert = window.localStorage.getItem(cle) === "1"; } catch (e) { /* navigateur sans stockage */ }
-    if (d.hasAttribute("data-ouvrir") || ouvert) { d.open = true; }
+    if (!recharge && (d.hasAttribute("data-ouvrir") || ouvert)) { d.open = true; }
     // L'écoute commence après l'ouverture d'office : seul un clic est retenu.
     window.setTimeout(function () {
       d.addEventListener("toggle", function () {
         try { window.localStorage.setItem(cle, d.open ? "1" : "0"); } catch (e) { /* rien */ }
       });
     }, 0);
-  });
+  }
+  function tout(recharge) { document.querySelectorAll("details[data-memoire-ouvert]").forEach(function (d) { suivre(d, recharge); }); }
+  tout(false);
+  document.addEventListener("mirador:fragment", function () { tout(true); }); // bloc rechargé (SPEC § 527)
 })();
 
 // Blocs ouverts d'office, repliables (SPEC § 421) : <details open
