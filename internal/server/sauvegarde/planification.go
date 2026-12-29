@@ -247,7 +247,8 @@ type Planificateur struct {
 	Journal    *slog.Logger
 	Maintenant func() time.Time
 
-	mu sync.Mutex // une sauvegarde à la fois
+	mu       sync.Mutex // une sauvegarde à la fois
+	pasAvant time.Time  // relecture remise à plus tard
 }
 
 // RythmePlanificateur : intervalle entre deux tours (modifiable dans les tests).
@@ -308,7 +309,7 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	}
 	e, err := scanner(db.QueryRowContext(ctx, `SELECT `+colonnes+` FROM sauvegardes WHERE statut = 'demandee' ORDER BY id LIMIT 1`))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil
+		return p.relireSiDue(ctx, false)
 	}
 	if err != nil {
 		return err
@@ -330,7 +331,10 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	}
 	_, err = db.ExecContext(ctx, `UPDATE sauvegardes SET statut = ?, fin = ?, fichier = ?, taille = ?, destinations = ?, erreur = ? WHERE id = ?`,
 		statut, p.Maintenant().Unix(), chemin, taille, destinations, msg, e.ID)
-	return err
+	if err != nil || errS != nil && chemin == "" {
+		return err
+	}
+	return p.relireSiDue(ctx, true)
 }
 
 // executer : archive locale, copies vers les destinations distantes, rétention.

@@ -52,6 +52,20 @@ this page.
   the Mail page. Lowering it deletes the oldest ones within the hour, with no way to cancel
   (confirmation and 2FA code required). "Default values" leaves it as is.
 
+<a id="place-disque"></a>
+## What fills the disks
+
+- **Where**: page of a machine, System tab. The "What fills the disk" button leads there from a full disk alert.
+- **When**: one read per night, between 2 and 5 am (machine time). Read sooner, every 2 h at most, if the disk suddenly takes
+  at least 1 GB and 5% of its size.
+- **First time**: about half an hour after the agent update. "Since yesterday" fills in the next day.
+- **Shown**: folders and files of at least 100 MB and 1% of the space used, five folder levels at most.
+- **Privacy**: in `/home`, a single level under each person's folder, and no file name. Elsewhere, a file is named only if it is
+  technical (log, archive, database, VM disk…). No content is read.
+- **Not read**: network shares, in-memory disks. Linux only.
+- **"Used but not found"**: often a deleted log that a program keeps open. `sudo lsof +L1` gives its name.
+- **Turn off**: `MIRADOR_PLACE_DISQUE=non` in `/etc/mirador-agent/agent.conf`.
+
 <a id="installation-agent"></a>
 ## mirador server disk full
 

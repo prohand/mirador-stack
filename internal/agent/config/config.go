@@ -246,7 +246,9 @@ type Agent struct {
 	// seulement : le serveur ne peut ni l'activer ni donner un chemin.
 	BasesFichiers bool     `json:"-"`
 	BasesChemins  []string `json:"-"` // en plus de celles trouvées ouvertes
-	FichierRoot   string   `json:"-"` // résultat de l'assistant (dans /run)
+	// PlaceDisque : ce qui remplit les disques (SPEC § 519). Réglage LOCAL.
+	PlaceDisque bool   `json:"-"`
+	FichierRoot string `json:"-"` // résultat de l'assistant (dans /run)
 
 	// Racines de /proc et /sys : modifiables pour les tests uniquement.
 	RacineProc string `json:"-"`
@@ -311,6 +313,7 @@ func Defaut() Agent {
 		EnvoyerPareFeu:        true,
 		Securite:              true,
 		BasesFichiers:         true,
+		PlaceDisque:           true,
 		EnvoyerSmart:          true,
 		EnvoyerCertificats:    true,
 		Certificats:           certificatsDefaut(),
@@ -1004,6 +1007,8 @@ func (a *Agent) affecter(cle, valeur string) error {
 		a.Securite, err = ouiNon(valeur)
 	case "MIRADOR_BASES_FICHIERS":
 		a.BasesFichiers, err = ouiNon(valeur)
+	case "MIRADOR_PLACE_DISQUE":
+		a.PlaceDisque, err = ouiNon(valeur)
 	case "MIRADOR_BASES_CHEMINS":
 		a.BasesChemins = liste(valeur)
 	case "MIRADOR_CERTIFICATS":

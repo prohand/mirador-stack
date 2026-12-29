@@ -123,7 +123,8 @@ func (e *ecrivain) Close() error {
 type lecteur struct {
 	r       *bufio.Reader
 	aead    cipher.AEAD
-	clair   []byte
+	clair   []byte // reste à rendre
+	tampon  []byte // segment déchiffré, réutilisé
 	chiffre []byte
 	n       uint64
 	fini    bool
@@ -141,7 +142,7 @@ func NouveauLecteur(r io.Reader, cle []byte) (io.Reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &lecteur{r: br, aead: aead, chiffre: make([]byte, tailleSegment+16)}, nil
+	return &lecteur{r: br, aead: aead, tampon: make([]byte, 0, tailleSegment), chiffre: make([]byte, tailleSegment+16)}, nil
 }
 
 func (l *lecteur) Read(p []byte) (int, error) {
@@ -159,7 +160,7 @@ func (l *lecteur) Read(p []byte) (int, error) {
 		}
 		_, apres := l.r.Peek(1)
 		dernier := errors.Is(apres, io.EOF)
-		clair, e := l.aead.Open(l.clair[:0], nonce(l.n, dernier), l.chiffre[:n], nil)
+		clair, e := l.aead.Open(l.tampon[:0], nonce(l.n, dernier), l.chiffre[:n], nil)
 		if e != nil {
 			return 0, ErrArchive
 		}

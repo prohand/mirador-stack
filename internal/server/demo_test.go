@@ -82,6 +82,7 @@ func TestDemoInterface(t *testing.T) {
 	mailDemo(t, s)
 	fluxDemo(t, s)
 	ctx, now := context.Background(), time.Now()
+	historiquePlaceDemo(t, s, now)
 	histoWeb := historiqueWebDemo(ctx, t, s, now) // en premier : points de plusieurs jours
 	machines := []string{"srv-test", "pve1", "vps-web", "nas-backup", "vm-docker"}
 	// DEMO_PAREFEU : machines en plus, réparties sur trois sites (grand parc).
@@ -143,6 +144,11 @@ func TestDemoInterface(t *testing.T) {
 			}
 			return float64(now.Unix() - int64(86400*(i+1)))
 		})
+		if i == 0 {
+			placeDemo(func(nom string, v func(jour int) float64, etq ...string) {
+				mk(nom, func(int) float64 { return v(0) }, etq...)
+			})
+		}
 		mk("node_filesystem_avail_bytes", func(int) float64 { return float64(40-7*i) * (1 << 30) }, "mountpoint", "/", "fstype", "ext4", "device", "/dev/sda1")
 		mk("node_filesystem_size_bytes", func(int) float64 { return 50 << 30 }, "mountpoint", "/", "fstype", "ext4", "device", "/dev/sda1")
 		mk("node_network_receive_bytes_total", func(k int) float64 { return float64(k) * 3e6 * (1 + ph/3) }, "device", "eth0")

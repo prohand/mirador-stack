@@ -203,6 +203,7 @@ type donneesAlerte struct {
 	// LiensWeb : alerte du trafic web : pages déjà filtrées (SPEC § 219.17).
 	LiensWeb   [][2]string // libellé, adresse
 	Logs       *logsAlerte // lignes de log qui l'ont déclenchée (SPEC § 425)
+	LienPlace  string      // disque plein : ce qui le remplit (SPEC § 519)
 	Requetes   *requetesAlerte
 	Machine    string
 	Etiquettes []etiquette
@@ -273,6 +274,7 @@ func (c *Console) pageAlerte(q *req) {
 		d.Chrono = lienChrono(d.Machine, "")
 	}
 	d.Requetes = c.requetesDe(q.r.Context(), &a, q.t)
+	d.LienPlace = c.lienPlace(q.r.Context(), a.Regle, d.Machine, q.t)
 	if c.traficWebActif() {
 		d.LiensWeb = liensAlerteWeb(q, a.Regle, a.Etiquettes)
 	}

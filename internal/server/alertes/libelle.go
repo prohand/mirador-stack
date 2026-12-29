@@ -45,6 +45,7 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"MailPicEnvoi":                         "Envois de mails inhabituels",
 	"MailTransfertNouveau":                 "Nouveau transfert de mails vers l'extérieur",
 	"SshAttaqueLente":                      "Attaque lente sur SSH",
+	"SauvegardeIllisible":                  "Sauvegarde de mirador illisible",
 	"SshAttaque":                           "Attaque sur SSH",
 	"MailAttaque":                          "Attaque sur la messagerie",
 	"MailMotDePasseVole":                   "Boîte mail peut-être piratée",

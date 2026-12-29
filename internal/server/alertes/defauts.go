@@ -414,6 +414,14 @@ func ReglesMirador() []Regle {
 			Resume:  "La dernière sauvegarde a échoué",
 			Description: "Le détail de l'erreur est dans l'historique (commande « sauvegardes »). L'alerte se termine " +
 				"à la prochaine sauvegarde réussie."}),
+		m(Regle{Nom: "SauvegardeIllisible", Groupe: "mirador",
+			Expr:    `mirador_sauvegarde_illisible == 1`,
+			Gravite: Critique,
+			Resume:  "La dernière sauvegarde de mirador ne se relit pas",
+			Description: "Chaque semaine, mirador relit en entier sa dernière sauvegarde. Celle-ci est abîmée : elle ne pourrait pas être restaurée. " +
+				"Vérifier le disque du serveur (smartctl, journal du noyau), puis lancer « Sauvegarder maintenant ». La nouvelle est relue aussitôt : " +
+				"l'alerte se ferme si elle est bonne.",
+			Note: "SPEC § 520"}),
 		m(Regle{Nom: "ListeBlocagePlusLue", Groupe: "mirador",
 			Expr:    `mirador_blocage_lecture_retard == 1`,
 			Gravite: Avertissement,

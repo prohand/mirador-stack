@@ -11,12 +11,31 @@
 | Metrics (consistent snapshot) | option `metriques` | ~1 to 1.5 GB for 7 days |
 | Logs | option `logs` | ~1 GB for 30 days |
 
+**Not in the archive**, on purpose (space, and short-lived data):
+
+| Content | File | After a restore |
+|---|---|---|
+| Traffic blocked by firewalls, failed SSH logins | `flux.db`, `flux-sortants.db` | history starts from zero |
+| CrowdSec alerts and bans | `crowdsec.db` | mirador reads again what CrowdSec still has |
+| Mail trace, DMARC reports | `mail-*.db` | history starts from zero |
+| Agent binaries from GitHub | `versions/` | "Fetch from GitHub again" (see below) |
+
+The settings of these features (lists, keys, servers) are in the database: they are backed up.
+
 The archive is **encrypted** with the server's secrets key
 (`/run/secrets/mirador_cle`). The key is never in the archive.
 
 > **Keep a copy of the secrets key off the VPS** (password manager, USB
 > stick). Without it, no archive can be restored, and the secrets in the
 > database (SFTP, S3, later the notification channels) cannot be read.
+
+## Weekly read-back check
+
+- Once a week, right after a backup, mirador reads the last **local** archive back in full:
+  decryption, fingerprint of every file, check of the database.
+- Result in *Backups*, "Status" block. Damaged archive: critical alert "Mirador backup unreadable".
+- The next archive is read back at once: if it is good, the alert closes.
+- Remote copies (SFTP, S3) are not read back. To check one, download it then run `verifier-sauvegarde`.
 
 ## Settings
 

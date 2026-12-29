@@ -198,6 +198,15 @@ func nettoyer(donnees, archives string) {
 			_ = os.RemoveAll(d)
 		}
 	}
+	// Relecture coupée en route. Pas les récentes : la commande
+	// « verifier-sauvegarde » tourne peut-être en ce moment.
+	if l, err := filepath.Glob(filepath.Join(donnees, prefixeVerification+"*")); err == nil {
+		for _, d := range l {
+			if i, err := os.Lstat(d); err == nil && time.Since(i.ModTime()) > 24*time.Hour {
+				_ = os.RemoveAll(d)
+			}
+		}
+	}
 	if l, err := filepath.Glob(filepath.Join(archives, "mirador-*.sauvegarde.tmp")); err == nil {
 		for _, f := range l {
 			_ = os.Remove(f)
@@ -396,7 +405,7 @@ func Verifier(r io.Reader, cle []byte, dossierTravail string, maxTotal int64) (*
 	if err := os.MkdirAll(dossierTravail, 0o700); err != nil {
 		return nil, err
 	}
-	travail, err := os.MkdirTemp(dossierTravail, ".verification-")
+	travail, err := os.MkdirTemp(dossierTravail, prefixeVerification)
 	if err != nil {
 		return nil, err
 	}

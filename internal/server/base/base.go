@@ -240,3 +240,21 @@ func Copier(ctx context.Context, db *sql.DB, dossier, nom string) (string, error
 	}
 	return chemin, os.Chmod(chemin, 0o600)
 }
+
+// Controler vérifie une copie de base sans la modifier (relecture d'une
+// sauvegarde, SPEC § 520).
+func Controler(ctx context.Context, chemin string) error {
+	db, err := sql.Open("sqlite", "file:"+chemin+"?mode=ro&immutable=1&_pragma=temp_store(2)")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var res string
+	if err := db.QueryRowContext(ctx, `PRAGMA quick_check(1)`).Scan(&res); err != nil {
+		return fmt.Errorf("base illisible : %w", err)
+	}
+	if res != "ok" {
+		return fmt.Errorf("base abîmée : %s", res)
+	}
+	return nil
+}

@@ -92,7 +92,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 304 : + traces de piratage (3, § 512).
 	// 305 : + SshAttaque (§ 516).
 	// 306 : + SshAttaqueLente (§ 517).
-	if code != 0 || !strings.Contains(sortie, "306 règle(s), 303 active(s)") {
+	// 307 : + SauvegardeIllisible (§ 520).
+	if code != 0 || !strings.Contains(sortie, "307 règle(s), 304 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {
