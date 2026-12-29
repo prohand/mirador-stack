@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/stockage"
 )
 
@@ -79,6 +82,60 @@ func TestValeursApresFermeture(t *testing.T) {
 	}
 	if !lisible(copies) || strings.Join(copies, " ") != "partie pc" {
 		t.Error("noms perdus après la fermeture")
+	}
+}
+
+// TestResultatsApresFermeture (SPEC § 537) : séries, courbes et valeurs
+// gardées par les pages et les alertes ne dépendent plus de la base.
+func TestResultatsApresFermeture(t *testing.T) {
+	m := ouvrir(t, t.TempDir(), nouvelleHorloge(t0))
+	for i := range 12 * 60 {
+		d := time.Duration(i) * time.Minute
+		if err := m.Ecrire(ctx, []stockage.Serie{serie("a", "machine-un", pt(d, 1)), serie("a", "machine-deux", pt(d, 2))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := m.brut.Compact(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var textes []string
+	debut, fin := t0.Add(30*time.Minute), t0.Add(90*time.Minute) // dans un bloc
+	lues, err := m.Lire(ctx, debut.UnixMilli(), fin.UnixMilli(), toutLir, nom("a"))
+	if err != nil || len(lues) != 2 {
+		t.Fatal(len(lues), err)
+	}
+	for _, s := range lues {
+		for _, l := range s.Labels {
+			textes = append(textes, l.Nom, l.Valeur)
+		}
+	}
+	lect := alertes.NouveauLecteur(m.Requetes(), nil)
+	for _, expr := range []string{`a`, `rate(a[10m])`, `sum by (instance) (a)`, `topk(1, a)`, `a or on (instance) a`,
+		`label_replace(a, "b", "$1", "instance", "(.*)")`, `label_join(a, "b", "", "instance")`,
+		`count_values("v", a)`, `max_over_time(a[10m])`, `a{instance=~"machine.*"} * on (instance) group_left () a`} {
+		ech, err := lect.Instant(ctx, expr, fin)
+		if err != nil || len(ech) == 0 {
+			t.Fatal(expr, len(ech), err)
+		}
+		for _, e := range ech {
+			textes = append(textes, e.Etiquettes.String())
+			e.Etiquettes.Range(func(l labels.Label) { textes = append(textes, l.Name, l.Value) })
+		}
+		cs, _, err := lect.Plage(ctx, expr, debut, fin, time.Minute)
+		if err != nil || len(cs) == 0 {
+			t.Fatal(expr, len(cs), err)
+		}
+		for _, c := range cs {
+			c.Etiquettes.Range(func(l labels.Label) { textes = append(textes, l.Name, l.Value) })
+		}
+	}
+	if err := m.Fermer(); err != nil {
+		t.Fatal(err)
+	}
+	for i := range textes {
+		if textes[i] != "" && !lisible(textes[i:i+1]) {
+			t.Fatalf("texte n° %d perdu après la fermeture", i)
+		}
 	}
 }
 

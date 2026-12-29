@@ -2799,4 +2799,8 @@ Mêmes droits et même jeton de formulaire qu'avant ; un seul point mal formé, 
 - **Coût** : la copie d'un nom par machine toutes les 10 s au plus, quand une page lit des mesures.
 
 **Menaces** : aucune donnée exposée ; l'effet était un arrêt d'une seconde, avec jusqu'à 30 s de logs non écrits.
-**Tests** : `TestValeursApresFermeture` (reproduit le plantage avec l'ancienne lecture), `TestValeursSeulement` (interdit d'y revenir).
+**Ailleurs** (relu le 29/12) : aucun autre cas. Seule la base des mesures prête des fichiers ouverts ; ses séries et courbes sont copiées par Prometheus.
+Le comptage des logs prête aussi ses textes, mais ne garde que des nombres. SQLite, agent, collecteur, lectures Windows : textes copiés.
+
+**Tests** : `TestValeursApresFermeture` (reproduit le plantage avec l'ancienne lecture), `TestResultatsApresFermeture` (dix sortes de requêtes
+relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y revenir).
