@@ -358,9 +358,10 @@ func (c *Console) remplirPanneau(ctx context.Context, vp *vuePanneau, vals map[s
 			for _, e := range ech {
 				max = math.Max(max, e.Valeur)
 			}
-			if p.Unite == "percent" {
+			switch p.Unite {
+			case "percent":
 				max = 100
-			} else if p.Unite == "percentunit" {
+			case "percentunit":
 				max = 1
 			}
 			for _, e := range ech {

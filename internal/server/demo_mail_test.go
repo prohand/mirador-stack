@@ -53,7 +53,7 @@ func mailDemo(t *testing.T, s *Serveur) {
 		sorte := r.IntN(20)
 		switch {
 		case sorte < 6: // envoyé
-			de, vers, compte, ip = boites[min(r.IntN(8), 3)], dehors[r.IntN(4)], "x", "203.0.113.4"
+			de, vers, ip = boites[min(r.IntN(8), 3)], dehors[r.IntN(4)], "203.0.113.4"
 			compte = de
 			ligne(q, "%s: client=box[%s], sasl_method=PLAIN, sasl_username=%s", qid, ip, compte)
 			if sorte < 2 { // d'une boîte à une autre

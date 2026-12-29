@@ -2464,3 +2464,79 @@ pour tous les écrans.
 
 **Coût** : voir `PROGRES.md`. **Tests** : `TestCarteAttaquesPays`, `TestRondsAttaques`, `TestEvolutionTropTot`, `TestEvolutionIncomplete`, `TestEcartPays`,
 `BenchmarkAttaquesDepuis`, `BenchmarkEvolution`.
+
+## 516. Attaques : bloquer un réseau, ports visés, alerte SSH, rapport du mois, grand écran (accord du 29/12) **[À valider]**
+
+- **« Vos serveurs » en vert** : sur la carte bleue, le point se confondait avec les ronds.
+- **Ports les plus visés** : six, côté arrêtées, du pays choisi ou de tous. Ce sont des paquets, la page le dit. Un clic ouvre Flux bloqués.
+- **Bloquer un réseau** : dans le détail d'un pays. La page montre les adresses déjà vues de ce réseau (100 au plus), cochées ; un clic les envoie à la
+  liste de blocage. Écartées d'avance, avec leur nombre : déjà bloquées, protégées, sur le réseau d'un utilisateur.
+- **Alerte `SshAttaque`** : par machine, 100 connexions ratées en une heure et trois fois la plus grosse heure des sept jours d'avant. Fermée 24 h après.
+  Une ligne par heure et par machine visée (`ssh_heures`, sans adresse), gardée 9 jours. Les logs en retard comptent à leur heure à eux.
+- **Rapport du mois** : adresses passées, cinq pays, cinq réseaux. Noté chaque heure (les adresses s'effacent après 7 jours) ; aucune adresse dans le rapport.
+- **Grand écran** : mêmes ronds et même zoom que la page ; plus de pays coloré selon le nombre. Le total de l'Europe n'y est pas : votre pare-feu est dessiné là.
+- **Écarté** : bloquer un pays entier (de vrais visiteurs, des serveurs de mails et des mises à jour en viennent) ; bloquer toute la plage d'un réseau.
+
+**Honnêteté des chiffres**
+- Rapport : une adresse vue trois jours compte trois fois, la page le dit. Comparé seulement si les deux mois sont comptés depuis le 1er ; sinon la date de début est écrite.
+- Réseaux : cherchés pour 500 adresses par jour au plus. 40 pays et 20 réseaux gardés par jour : un très petit peut manquer.
+- Alerte SSH : une attaque lente (moins de 100 par heure) n'est pas vue ici : voir § 517. Une attaque de même force dans la semaine ne la relance pas.
+
+**Menaces**
+- Se bloquer soi-même : mêmes contrôles que la liste de blocage, refaits à l'envoi ; administrateurs seulement, jeton du formulaire, trace dans l'audit.
+- Nom de réseau dans l'adresse de la page : comparé aux réseaux du pays, sinon ignoré ; 200 caractères au plus ; échappé.
+- Adresse de retour après un blocage : réécrite avec les seuls filtres connus, elle ne peut pas mener ailleurs.
+- Faux échecs SSH écrits dans les logs : lus seulement dans le journal de `sshd`, comme avant ; 200 machines au plus.
+- Grand écran : ronds écrits par le script comme du texte, jamais comme du HTML ; aucune adresse dedans.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestBloquerReseau`, `TestRetourAttaques`, `TestRapportOrigines`, `TestAttaquesSSH`, `TestAttaquesSSHTropTot`, `TestPortsVises`,
+`TestSuiteCyber`, `TestAttaquesDirect`, `BenchmarkPortsEtAttaques`, `BenchmarkEvolution`.
+
+## 517. Attaques : attaque SSH lente, suite d'un blocage, nettoyage du code (accord du 29/12) **[À valider]**
+
+- **Alerte `SshAttaqueLente`** : par machine, 100 adresses différentes en un jour (UTC) et trois fois le plus gros des sept jours d'avant. Regarde aujourd'hui
+  et hier : elle se ferme à la fin du lendemain. Lue dans `ssh_echecs`, déjà gardé : rien de plus sur le disque.
+- **Pas deux alertes pour la même attaque** : si une heure de ces deux jours a déjà déclenché `SshAttaque` sur cette machine, la lente se tait.
+- **Réseaux bloqués : la suite** : un blocage depuis la carte est suivi 30 jours, 20 réseaux au plus. Compté une fois par heure, jamais à l'ouverture de la page :
+  - passées depuis : adresses de ce réseau qui ont encore passé le pare-feu ;
+  - pas bloquées : celles qui ne sont pas dans la liste, avec un lien pour les ajouter ;
+  - bloquées, passent encore : celles qu'on avait bloquées, avec trois machines au plus. Ces machines ne lisent sans doute pas la liste.
+- **Bloqué de nouveau** : le compte repart. **« Ne plus suivre »** : ne débloque rien.
+- **Nettoyage** : `golangci-lint` donnait 942 remarques, pas 14 (il en cachait la plupart). 847 sont des fermetures et des affichages sans suite à donner. Le tri est
+  écrit dans `.golangci.yml` ; ce qui comptait est corrigé, et l'outil donne maintenant 0. Aucun changement voulu dans le fonctionnement.
+- **Écarté** : les conditions que l'outil voulait retourner (`!(a && b)`) : moins lisibles, dont une dans la connexion.
+
+**Honnêteté des chiffres**
+- Le jour du blocage n'est pas compté : les adresses sont connues par jour, on ne sait pas si elles sont passées avant ou après.
+- Sur les 7 derniers jours au plus. « Plus rien » veut dire : rien vu passer, pas que le réseau a cessé d'essayer.
+- 5 000 couples adresse et machine gardés par jour : pendant une très grosse attaque, l'alerte compte au moins ce nombre.
+- Alerte lente : rien les deux premiers jours de comptage. Une machine toujours attaquée par 100 adresses par jour n'alerte pas : c'est son habitude.
+
+**Menaces**
+- Nom de réseau envoyé par la page : gardé seulement s'il est bien celui d'une des adresses bloquées ; échappé à l'affichage.
+- Suivi : administrateurs, jeton du formulaire. Taille bornée : 20 réseaux, les adresses d'un formulaire (100) par blocage.
+- Blocage pendant le compte : le réglage est relu avant d'être écrit, sous le même verrou que la liste de blocage.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestAttaquesLentes`, `TestSuiteCyber`, `TestSuiviReseau`, `BenchmarkPortsEtAttaques`.
+
+## 518. Moins de place sur le disque (accord du 29/12) **[À valider]**
+
+- **Sauvegardes** : les programmes d'agent venus de GitHub n'y sont plus. Ils faisaient presque toute la taille de l'archive de chaque nuit : 18 Mo pour deux versions
+  en x86 seul, 34 Mo avec l'ARM, soit 250 à 470 Mo pour 14 archives, et autant sur chaque copie distante. Ceux publiés à la main y restent : rien d'autre ne les a.
+  - Après une restauration : « programme absent » sur la page des mises à jour, et un bouton pour le reprendre. En attendant, aucune mise à jour n'est proposée aux agents.
+  - Les anciennes archives se restaurent comme avant.
+- **Bases SQLite** : la place des lignes effacées est rendue au disque, à 4 h (fuseau des sauvegardes), si un quart de la base au moins est vide, et 16 Mo au moins.
+  Une fois par semaine au plus par base. Le journal d'une base (`-wal`) est ramené à 16 Mo ; avant, il gardait la taille de sa plus grosse écriture.
+- **Logs** : compression d'un cran au-dessus. Les anciens blocs se lisent sans rien changer.
+- **Page Conservation** : la base de CrowdSec n'était pas comptée dans « base en tout ».
+- **Écarté** : compresser les agents dans l'image (60 Mo par image, mais du code en plus à l'installation) ; bases en `auto_vacuum` (elles se fragmentent et écrivent plus à
+  chaque effacement) ; un cran de plus pour les logs (30 Mo de mémoire de plus, 5 fois plus lent, pour 0,4 point).
+
+**Menaces et pannes**
+- Disque plein pendant la compaction : refusée s'il ne reste pas deux fois la partie utile de la base, plus 512 Mo.
+- Arrêt brutal pendant la compaction : SQLite reprend la base d'avant. Deux minutes au plus, puis abandon sans dégât.
+- Mémoire : la copie de travail est écrite dans le dossier des données (`SQLITE_TMPDIR`), pas en mémoire. L'image n'a pas de `/tmp` : essayé sans, comme dans l'image.
+- Pages et réception attendent pendant la compaction d'une base (moins d'une seconde pour 50 à 120 Mo). Les agents renvoient ce qui n'est pas passé.
+- Reprise sur GitHub : même contrôle que l'import (signature, puis empreinte), code 2FA, audit.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestCompacter`, `TestCompacterPeuVide`, `TestLimiteWAL`, `TestCompacterBases`, `TestVersionsGitHubHorsArchive`, `TestVersionAbsente`.

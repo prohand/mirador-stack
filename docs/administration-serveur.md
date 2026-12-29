@@ -445,8 +445,8 @@ Fiche de la machine › bloc « Mise à jour » (SPEC § 44) :
   échec : une fois, sur la machine, `sudo rm /var/lib/mirador-agent/bin/echec.json`
   (collecteur : `/var/lib/mirador-collector/bin/echec.json`), puis le bouton.
 
-Versions gardées sur le serveur (chaque version pèse ~8 Mo par
-architecture, et les sauvegardes les recopient) : la cible, les versions
+Versions gardées sur le serveur (chaque version pèse ~10 Mo par
+architecture ; celles de GitHub ne sont pas dans les sauvegardes) : la cible, les versions
 installées ou à l'essai sur une machine, les 2 plus récentes (réglage
 « Versions récentes gardées », 1 à 10) et celles
 importées depuis moins de 24 h, pour les architectures du parc seulement.

@@ -347,12 +347,39 @@
 - **Vérifié** : huit apparences jour et nuit, 320 à 1400 px, anglais, clavier, impression, contraste élevé, carte vide, choix faux dans l'adresse.
 - **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
 
+## Attaques : réseau à bloquer, ports visés, alerte SSH, rapport, grand écran (SPEC § 516) **[À valider]**
+
+- Six points : vos serveurs en vert, ports les plus visés, bloquer les adresses vues d'un réseau, alerte « Attaque sur SSH », origines dans le rapport du mois,
+  mêmes ronds sur le grand écran.
+- **Mesures** (démo, 1 350 adresses) : page Attaques 23 à 27 ms, 41 à 43 Ko compressée, comme avant. Rien gardé en mémoire de plus, à part les ronds du grand écran (quelques Ko).
+- **Pires cas** : ports sur 7 jours (67 000 lignes), 41 ms ; alerte SSH avec 200 machines attaquées à chaque heure, 19 ms par minute ; rapport avec 48 000 lignes,
+  56 ms et 19 Mo rendus aussitôt, une fois par heure.
+- **Disque** : une ligne par heure et par machine visée, gardée 9 jours (10 machines : moins de 100 Ko). Rapport : 2 Ko de plus par jour au plus.
+- **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+- **Vérifié** : huit apparences jour et nuit, 320 à 1400 px, grand écran de 390 à 1920 px, anglais, clavier, impression, contraste élevé.
+
+## Attaques : attaque SSH lente, suite d'un blocage, nettoyage du code (SPEC § 517) **[À valider]**
+
+- Alerte « Attaque lente sur SSH » (beaucoup d'adresses, peu d'essais chacune), bloc « Réseaux bloqués : la suite », `golangci-lint` à 0.
+- **Mesures** : alerte lente, 40 000 lignes (le plus gardé) : 27 ms et 3 Ko par minute, soit 0,05 % d'un cœur. Suite des blocages : une fois par heure, et rien s'il n'y a
+  pas de réseau suivi.
+- **Disque** : rien de plus pour l'alerte ; suivi : 40 Ko au plus. **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+
+## Moins de place sur le disque (SPEC § 518) **[À valider]**
+
+- **Mesures** :
+  - sauvegardes : 18 à 34 Mo de moins par archive ;
+  - logs : 37,3 → 35,0 Mo pour une journée simulée (6 %) ; 12 % sur des logs plus répétitifs. 4,7 µs par ligne au lieu de 2,8, soit 3 s de calcul de plus par jour ;
+    3 Mo de mémoire en plus ; recherches aussi rapides ;
+  - base de 195 Mo, vide aux trois quarts : 146 Mo rendus en 0,3 s, 15 Mo de mémoire en tout (264 Mo si la copie restait en mémoire).
+- **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 515.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514) et 0.50.0 (SPEC § 515 à 518). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 518.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

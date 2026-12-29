@@ -1062,10 +1062,10 @@ func (c *Console) cartesNotifications(q *req, r notif.Reglages) []carteIntegrati
 			continue
 		}
 		k.Etat, k.Detail = "ok", q.T(x.aide)
-		switch {
-		case x.cle == cn.Principal:
+		switch x.cle {
+		case cn.Principal:
 			k.Chiffre = q.T("canal principal")
-		case x.cle == cn.Secours:
+		case cn.Secours:
 			k.Chiffre = q.T("canal de secours")
 		default:
 			k.Chiffre = q.T("canal actif")

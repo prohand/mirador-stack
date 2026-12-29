@@ -150,8 +150,8 @@ func CompilerModele(s string) (*Modele, error) {
 	}
 	for i := 0; i < len(s); {
 		c := s[i]
-		switch {
-		case c == '$': // nginx : $nom ou ${nom}
+		switch c {
+		case '$': // nginx : $nom ou ${nom}
 			j := i + 1
 			var nom string
 			if j < len(s) && s[j] == '{' {
@@ -175,7 +175,7 @@ func CompilerModele(s string) (*Modele, error) {
 				return nil, err
 			}
 			i = j
-		case c == '%': // Apache : %h, %>s, %{Nom}i, %{ms}T, %%
+		case '%': // Apache : %h, %>s, %{Nom}i, %{ms}T, %%
 			champ, n, err := directiveApache(s[i:])
 			if err != nil {
 				return nil, err

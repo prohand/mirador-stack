@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/base"
+	"mirador-stack/internal/server/flotte"
 )
 
 // Instantane : copie cohérente des métriques dans un dossier (TSDB).
@@ -139,7 +140,13 @@ func Sauvegarder(ctx context.Context, src Sources, opt Options) (string, *Manife
 		}
 	}
 	if info, err := os.Stat(filepath.Join(src.Dossier, "versions")); err == nil && info.IsDir() {
-		if err := a.ajouterDossier("versions/", filepath.Join(src.Dossier, "versions")); err != nil {
+		// Ceux de GitHub se reprennent en un clic : les recopier chaque nuit
+		// faisait presque toute la taille des archives (SPEC § 518).
+		sauf, err := flotte.FichiersReprenables(ctx, src.DB)
+		if err != nil {
+			return "", nil, err
+		}
+		if err := a.ajouterDossier("versions/", filepath.Join(src.Dossier, "versions"), sauf); err != nil {
 			return "", nil, err
 		}
 	}
@@ -151,7 +158,7 @@ func Sauvegarder(ctx context.Context, src Sources, opt Options) (string, *Manife
 		if err := src.Metriques.Instantane(d); err != nil {
 			return "", nil, fmt.Errorf("instantané des métriques : %w", err)
 		}
-		if err := a.ajouterDossier("metriques/", d); err != nil {
+		if err := a.ajouterDossier("metriques/", d, nil); err != nil {
 			return "", nil, err
 		}
 	}

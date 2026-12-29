@@ -148,7 +148,7 @@ func (p *Parc) Synchroniser(ctx context.Context) error {
 	p.eteint.Store(eteint)
 	var errs error
 	var garde, retires []*Suivi
-	for _, s := range p.tous() {
+	for _, s := range p.Tous() {
 		if slices.ContainsFunc(l, func(r Reglage) bool { return r.ID == s.ID }) {
 			garde = append(garde, s)
 			continue
@@ -209,10 +209,11 @@ func (p *Parc) Liste() []*Suivi {
 	if p.eteint.Load() {
 		return nil
 	}
-	return p.tous()
+	return p.Tous()
 }
 
-func (p *Parc) tous() []*Suivi {
+// Tous : même fonction éteinte (leurs bases restent ouvertes).
+func (p *Parc) Tous() []*Suivi {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	return slices.Clone(p.suivis)
@@ -267,7 +268,7 @@ func (p *Parc) Boucle(ctx context.Context) {
 			}
 		}
 		if tous && p.eteint.Load() { // la durée de conservation tient toujours
-			for _, s := range p.tous() {
+			for _, s := range p.Tous() {
 				if err := s.purgerSeul(ctx, time.Now()); err != nil && ctx.Err() == nil {
 					s.Journal.Warn("messagerie : messages trop vieux", "erreur", err)
 				}
@@ -315,7 +316,7 @@ func (p *Parc) Fermer() error {
 // fonction : les derniers connus servent encore quand celle-ci est éteinte).
 func (p *Parc) ClesDKIM() map[string]CleDKIM {
 	out := map[string]CleDKIM{}
-	for _, s := range p.tous() {
+	for _, s := range p.Tous() {
 		for d, k := range s.Etat().Domaines {
 			if avant, vu := out[d]; !vu || avant.Publique == "" {
 				out[d] = k

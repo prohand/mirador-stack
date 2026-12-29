@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -364,6 +365,17 @@ func TestMisesAJour(t *testing.T) {
 	got := lireMaj("1.0.0")
 	if got == nil || got.Version != "1.1.0" || got.Signature != m.Signature {
 		t.Fatalf("manifeste : %+v", got)
+	}
+	// Programme absent (archive restaurée, SPEC § 518) : rien n'est proposé.
+	fichier := filepath.Join(b.f.opt.DossierVersions, VersionPubliee{Produit: protocole.ProduitAgent, Version: "1.1.0", Architecture: "amd64"}.Fichier())
+	if err := os.Rename(fichier, fichier+".cote"); err != nil {
+		t.Fatal(err)
+	}
+	if lireMaj("1.0.0") != nil {
+		t.Error("manifeste proposé sans son programme")
+	}
+	if err := os.Rename(fichier+".cote", fichier); err != nil {
+		t.Fatal(err)
 	}
 	// L'agent vérifie lui-même : la signature passe avec la clé intégrée.
 	if err := majagent.VerifierManifeste(got, "1.0.0", majagent.ClesPubliques); err != nil {

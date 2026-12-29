@@ -283,7 +283,7 @@ func etapesMail(lg i18n.Langue, m *messagerie.Message, lignes []messagerie.Ligne
 		l = append(l, etapeMail{T: l[len(l)-1].T, Classe: cmp.Or(classement.Classe, "attention"), Titre: titre, Texte: i18n.T(lg, actionMail(m.Action))})
 	}
 	if m.Raison != "" {
-		t, prog = ligne("reject: ")
+		t, _ = ligne("reject: ")
 		titre, classe := i18n.T(lg, "Refusé"), "erreur"
 		if m.Etat == messagerie.Reporte {
 			titre, classe = i18n.T(lg, "Remis à plus tard"), "attention"

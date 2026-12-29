@@ -202,12 +202,13 @@ type filtreAttaques struct {
 	Genre    string // vide : tous
 	Pays     string // code ; vide : tous
 	Semaine  bool   // 7 jours ; sinon depuis hier
+	Reseau   string // réseau à bloquer, dans le détail du pays (SPEC § 516)
 }
 
 // lien : la même page avec ces choix.
 func (f filtreAttaques) lien(ancre string) string {
 	x := url.Values{"vue": {"adresses"}}
-	for cle, v := range map[string]string{"par": f.Genre, "pays": f.Pays} {
+	for cle, v := range map[string]string{"par": f.Genre, "pays": f.Pays, "reseau": f.Reseau} {
 		if v != "" {
 			x.Set(cle, v)
 		}
@@ -230,6 +231,9 @@ func lireFiltreAttaques(par url.Values) (f filtreAttaques) {
 	if p := par.Get("pays"); codeISOValide(p) {
 		f.Pays = p
 	}
+	if r := par.Get("reseau"); f.Pays != "" && len(r) <= maxNomReseau {
+		f.Reseau = r
+	}
 	return f
 }
 
@@ -249,8 +253,9 @@ type carteAttaquesVue struct {
 	Maison            [2]float64
 	MaisonZoom        bool // « vos serveurs » est dans le zoom
 	Detail            *detailPays
-	Vide              bool // aucune adresse
-	SansPays          bool // GeoIP pas activée
+	Ports             []portVise // côté arrêtées
+	Vide              bool       // aucune adresse
+	SansPays          bool       // GeoIP pas activée
 }
 
 // Filtre : la page ne montre qu'une partie.
@@ -309,6 +314,8 @@ var nomsAttaques = map[string]string{"": "Toutes", attaques.Messagerie: "Mots de
 
 func (c *Console) carteAttaques(q *req, f filtreAttaques, b bilanAttaques) *carteAttaquesVue {
 	ctx := q.r.Context()
+	reseau := f.Reseau
+	f.Reseau = "" // les liens de la page ne le gardent pas
 	v := &carteAttaquesVue{F: f, Arretees: b.Arretees, Bord: bordCarte, Grille: grilleCarte, Maison: c.maisonCarte(ctx), PaysZoom: paysDuZoom, Zone: zoneEurope,
 		SansPays: c.opt.GeoIP == nil || !lireInterface(ctx, c.db).GeoIP}
 	v.MaisonZoom = dansEurope(v.Maison)
@@ -408,22 +415,14 @@ func (c *Console) carteAttaques(q *req, f filtreAttaques, b bilanAttaques) *cart
 				}
 			}
 		}
-		c.detailler(ctx, v, v.Detail, ips, debutAttaques(f.Semaine, q.t), q.t)
+		c.detailler(q, v, v.Detail, reseau, ips)
+	}
+	if f.Arretees {
+		v.Ports = c.portsVises(ctx, f, debutAttaques(f.Semaine, q.t), q.t)
 	}
 	return v
 }
 
-func classeAttaque(niveau, arretees int) string {
-	switch {
-	case niveau > 0:
-		return "n" + string(rune('0'+niveau))
-	case arretees > 0:
-		return "arret"
-	}
-	return "n0"
-}
-
-// titreAttaque : « 3 adresses ont passé le pare-feu, 12 arrêtées ».
 func titreAttaque(l i18n.Langue, passees, arretees int) string {
 	var s string
 	if passees > 0 {
@@ -438,33 +437,30 @@ func titreAttaque(l i18n.Langue, passees, arretees int) string {
 	return s
 }
 
-// fondAttaques : couleur de chaque pays pour le grand écran, la même que celle
-// de la carte. Calculée pour tous les écrans à la fois, toutes les 5 minutes.
+// fondAttaques : ronds et couleurs du grand écran. Calculés pour tous les
+// écrans à la fois, toutes les 5 minutes.
 type fondAttaques struct {
 	mu     sync.Mutex
 	expire time.Time
-	pays   map[string]string // code → classe ; seulement ceux qui en ont une
+	fond   *fondCarte
 }
 
-func (c *Console) couleursDirect(ctx context.Context, t time.Time) map[string]string {
+func (c *Console) fondDuDirect(ctx context.Context, t time.Time) *fondCarte {
 	f := &c.fondDirect
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if t.Before(f.expire) {
-		return f.pays
+	if f.fond != nil && t.Before(f.expire) {
+		return f.fond
 	}
 	ctx, lectures := suivreLectures(ctx)
-	b := c.attaquesDepuis(ctx, "", debutAttaques(false, t), t)
-	if ctx.Err() != nil || lectures.ratee.Load() && f.pays != nil {
-		return f.pays // le dernier fond complet
+	fond := fondDe(c.attaquesDepuis(ctx, "", debutAttaques(false, t), t), c.maisonCarte(ctx))
+	if f.fond != nil && (ctx.Err() != nil || lectures.ratee.Load()) {
+		return f.fond // le dernier complet
 	}
-	f.pays, f.expire = map[string]string{}, t.Add(dureeFondDirect)
-	for _, p := range carteCS(i18n.FR, b.parPays(""), centresPays["FR"]).Pays {
-		if x := classeAttaque(p.Niveau, b.Arrets[p.Code]); x != "n0" {
-			f.pays[p.Code] = x
-		}
+	if ctx.Err() == nil {
+		f.fond, f.expire = fond, t.Add(dureeFondDirect)
 	}
-	return f.pays
+	return fond
 }
 
 // nomPaysCarte : nom d'usage (« Chine », pas « République populaire de Chine »).

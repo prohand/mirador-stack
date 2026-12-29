@@ -107,7 +107,8 @@ type EchecsSSH struct {
 	Apres func(adresse, machine string, le time.Time)
 
 	mu      sync.Mutex
-	attente map[paire]int // adresse, machine
+	attente map[paire]int    // adresse, machine
+	heures  map[heureSSH]int // totaux pas encore écrits (ssh_attaque.go)
 	// Connexions vues récemment, en deux générations : la plus vieille est
 	// oubliée quand l'autre est pleine et à chaque écriture (5 min).
 	recentes, anciennes map[cleSSH]connexionSSH
@@ -164,6 +165,9 @@ func NouveauxEchecsSSH(ctx context.Context, db *sql.DB, journal *slog.Logger) (*
 	_, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS ssh_echecs (
 		jour INTEGER NOT NULL, ip TEXT NOT NULL, machine TEXT NOT NULL, n INTEGER NOT NULL,
 		PRIMARY KEY (jour, ip, machine)) WITHOUT ROWID`)
+	if err == nil {
+		err = creerHeuresSSH(ctx, db, time.Now())
+	}
 	return &EchecsSSH{DB: db, Journal: journal, Maintenant: time.Now, attente: map[paire]int{}}, err
 }
 
@@ -180,6 +184,7 @@ func (e *EchecsSSH) Lignes(ls []stockage.Ligne) {
 			if _, vu := e.attente[k]; vu || len(e.attente) < maxSSHAttente {
 				e.attente[k]++
 			}
+			e.noterHeure(k.b, l.T)
 			e.mu.Unlock()
 			if e.Apres != nil {
 				e.Apres(k.a, k.b, time.UnixMilli(l.T))
@@ -212,16 +217,16 @@ func (e *EchecsSSH) vieillir() { e.anciennes, e.recentes = e.recentes, nil }
 // Ecrire : ajoute les compteurs en attente à la base.
 func (e *EchecsSSH) Ecrire(ctx context.Context) {
 	e.mu.Lock()
-	lot := e.attente
-	e.attente = map[paire]int{}
+	lot, heures := e.attente, e.heures
+	e.attente, e.heures = map[paire]int{}, nil
 	e.vieillir()
 	e.mu.Unlock()
-	if len(lot) == 0 {
+	if len(lot)+len(heures) == 0 {
 		return
 	}
 	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer fin()
-	if err := e.ecrireLot(ctx, lot); err != nil {
+	if err := e.ecrireLot(ctx, lot, heures); err != nil {
 		e.Journal.Warn("connexions SSH ratées : écriture impossible", "erreur", err)
 		e.mu.Lock() // réessayées au tour suivant
 		for k, n := range lot {
@@ -229,11 +234,19 @@ func (e *EchecsSSH) Ecrire(ctx context.Context) {
 				e.attente[k] += n
 			}
 		}
+		if e.heures == nil {
+			e.heures = map[heureSSH]int{}
+		}
+		for k, n := range heures {
+			if _, vu := e.heures[k]; vu || len(e.heures) < maxSSHAttente {
+				e.heures[k] += n
+			}
+		}
 		e.mu.Unlock()
 	}
 }
 
-func (e *EchecsSSH) ecrireLot(ctx context.Context, lot map[paire]int) error {
+func (e *EchecsSSH) ecrireLot(ctx context.Context, lot map[paire]int, heures map[heureSSH]int) error {
 	tx, err := e.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -246,6 +259,9 @@ func (e *EchecsSSH) ecrireLot(ctx context.Context, lot map[paire]int) error {
 			return err
 		}
 	}
+	if err := ecrireHeuresSSH(ctx, tx, heures); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -253,6 +269,8 @@ func (e *EchecsSSH) ecrireLot(ctx context.Context, lot map[paire]int) error {
 func (e *EchecsSSH) Nettoyer(ctx context.Context) {
 	t := e.Maintenant()
 	_, err := e.DB.ExecContext(ctx, `DELETE FROM ssh_echecs WHERE jour < ?`, t.Add(-dureeIP-24*time.Hour).Unix())
+	_, e3 := e.DB.ExecContext(ctx, `DELETE FROM ssh_heures WHERE heure < ? AND machine != ''`, t.Unix()-garderSSHHeures)
+	err = errors.Join(err, e3)
 	for i := range int64(2) { // aujourd'hui et hier : les autres jours ne bougent plus
 		jour := (t.Unix()/secondesDuJour - i) * secondesDuJour
 		_, e2 := e.DB.ExecContext(ctx, `DELETE FROM ssh_echecs WHERE jour = ?1 AND (ip, machine) IN (

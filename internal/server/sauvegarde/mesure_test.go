@@ -22,7 +22,6 @@ func TestMesureDebit(t *testing.T) {
 	donnees := make([]byte, taille)
 	_, _ = rand.Read(donnees)
 	_ = os.WriteFile(filepath.Join(src.Dossier, "versions", "gros"), donnees, 0o600)
-	donnees = nil
 	cpu := func() float64 {
 		var r syscall.Rusage
 		_ = syscall.Getrusage(syscall.RUSAGE_SELF, &r)

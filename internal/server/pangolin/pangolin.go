@@ -268,7 +268,7 @@ func (s *Suivi) synchroniser(ctx context.Context) ([]Reglage, error) {
 			e.Sites = retenus[cleCible(r)]
 		}
 		e.Reglage = r
-		e.Reglage.Cle = ""
+		e.Cle = ""
 		neufs = append(neufs, e)
 	}
 	s.etats, s.relu = neufs, true

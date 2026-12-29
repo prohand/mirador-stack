@@ -121,18 +121,18 @@ func analyserJournalPBS(typ string, parties ...[]byte) DetailSauvegarde {
 			}
 			listeEchecs = false
 		}
-		switch {
-		case typ == "garbage_collection":
+		switch typ {
+		case "garbage_collection":
 			if m := reGCPBS.FindStringSubmatch(l); m != nil {
 				d.Resume = append(d.Resume, InfoTache{Nom: nomsGCPBS[m[1]], Valeur: raccourcirTexte(m[2], 60)})
 			}
-		case typ == "verify" || typ == "verificationjob":
+		case "verify", "verificationjob":
 			if m := reVerifiePBS.FindStringSubmatch(l); m != nil {
 				verifies++
 				n, _ := strconv.Atoi(m[1])
 				erreursVerif += n
 			}
-		case typ == "prune" || typ == "prunejob":
+		case "prune", "prunejob":
 			if m := reElaguePBS.FindStringSubmatch(l); m != nil {
 				if m[1] == "remove" {
 					supprimes++
@@ -140,7 +140,7 @@ func analyserJournalPBS(typ string, parties ...[]byte) DetailSauvegarde {
 					gardes++
 				}
 			}
-		case typ == "syncjob":
+		case "syncjob":
 			if reSyncPBS.MatchString(l) {
 				groupes++
 			}

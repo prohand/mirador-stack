@@ -118,7 +118,7 @@ func TestCarteAttaquesPays(t *testing.T) {
 
 	// L'autre côté du pare-feu.
 	corps = page("&cote=arretees&par=ssh")
-	pageContient(t, corps, []string{"ca-bleue", "Retirer ce filtre", "91.9.0.1", "111.0.0.1"}, []string{"ca-genres", "Hier :", "nouveau</span>"})
+	pageContient(t, corps, []string{"ca-bleue", "Retirer ce filtre", "91.9.0.1", "111.0.0.1"}, []string{"Mots de passe", "Hier :", "nouveau</span>"})
 	pageContient(t, puces(corps), []string{"Allemagne <b>2</b>", "Chine <b>1</b>"}, []string{"Singapour"})
 	_, tableau, _ := strings.Cut(corps, `id="adresses"`)
 	pageContient(t, tableau, nil, []string{"91.1.0.1<"})

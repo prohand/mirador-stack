@@ -376,7 +376,8 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 	if e.vue != "hebergement" {
 		etats.palette = nouvellePalette(donnees, c.vlansPorts(ctx, q.t))
 	}
-	if e.vue == "logique" {
+	switch e.vue {
+	case "logique":
 		if donnees == nil {
 			d.Message = q.T("La vue logique a besoin de l'IPAM, désactivé pour l'instant.")
 			if q.admin() {
@@ -385,9 +386,9 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 		} else {
 			c.vueLogique(q, e, &d, donnees, ms, etats)
 		}
-	} else if e.vue == "physique" || e.vue == "debits" {
+	case "physique", "debits":
 		c.vuePhysique(q, e, &d, ms, donnees, etats)
-	} else {
+	default:
 		c.vueHebergement(q, e, &d, ms, donnees, etats)
 	}
 	return d, e, true

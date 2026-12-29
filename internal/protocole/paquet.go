@@ -26,12 +26,12 @@ func OriginePareFeu(ident, unite, conteneur string, declare bool) bool {
 	if conteneur != "" {
 		return false
 	}
-	switch {
-	case ident == "kernel":
+	switch ident {
+	case "kernel":
 		return unite == ""
-	case ident == "ulogd" || ident == "ulogd2":
+	case "ulogd", "ulogd2":
 		return unite == "" || strings.HasPrefix(unite, "ulogd")
-	case ident == "":
+	case "":
 		return declare && unite == ""
 	}
 	return false

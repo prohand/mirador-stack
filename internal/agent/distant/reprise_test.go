@@ -35,14 +35,14 @@ func TestRepriseApresArretServeur(t *testing.T) {
 		case protocole.CheminConfig:
 			n := demandes.Add(1)
 			w.Header().Set(protocole.EnteteAttente, "1") // serveur qui garde la demande ouverte
-			switch {
-			case n == 1:
+			switch n {
+			case 1:
 				w.WriteHeader(http.StatusNotModified)
-			case n == 2:
+			case 2:
 				// Arrêt du serveur 0.7.5 et d'avant : « 200 » sans corps.
 				w.Header().Del(protocole.EnteteAttente)
 				w.WriteHeader(http.StatusOK)
-			case n == 3:
+			case 3:
 				// Serveur encore arrêté (proxy devant) : 502.
 				w.Header().Del(protocole.EnteteAttente)
 				w.WriteHeader(http.StatusBadGateway)

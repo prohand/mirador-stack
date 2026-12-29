@@ -576,8 +576,11 @@ func (c *Console) postBlocage(q *req) {
 	vers := "/blocked-flows?vue=blocage"
 	// Retour sur la page d'où l'on vient : Trafic web › Requêtes HTTP (SPEC
 	// § 219.17) page d'une adresse (SPEC § 349)
-	// ou Cybersécurité (SPEC § 350).
-	if x := q.r.PostFormValue("retour"); (strings.HasPrefix(x, "/web-traffic/requests") || strings.HasPrefix(x, "/address?") || x == "/cybersecurity?vue=adresses") && !strings.ContainsAny(x, "\\\r\n") {
+	// ou Cybersécurité (SPEC § 350, avec ses filtres).
+	if x := q.r.PostFormValue("retour"); (strings.HasPrefix(x, "/web-traffic/requests") || strings.HasPrefix(x, "/address?")) && !strings.ContainsAny(x, "\\\r\n") {
+		vers = x
+	}
+	if x, ok := retourAttaques(q.r.PostFormValue("retour")); ok { // SPEC § 516
 		vers = x
 	}
 	if f.texte("action") == "oublier_lecteur" {
@@ -674,7 +677,14 @@ func (c *Console) postBlocage(q *req) {
 			return
 		}
 		err := c.confirmerBlocage(ctx, q, r, q.r.PostForm["ip"], q.r.PostForm["plage"], f.texte("duree"))
+		if nom := f.texte("reseau"); err == nil && nom != "" { // depuis la carte des attaques (SPEC § 517)
+			if err := c.suivreReseau(q, nom, q.r.PostForm["ip"]); err != nil {
+				c.journal.Warn("suivi du réseau bloqué", "erreur", err)
+			}
+		}
 		c.retour(q, vers, err, "adresses confirmées : bloquées")
+	case "oublier_reseau":
+		c.retour(q, vers, c.oublierReseau(q, f.texte("reseau")), "réseau retiré du suivi ; ses adresses restent bloquées")
 	case "proteger":
 		err := c.protegerBlocage(ctx, q, r, append(slices.Clone(q.r.PostForm["ip"]), q.r.PostForm["plage"]...))
 		c.retour(q, vers, err, "adresses ajoutées à « jamais bloquées »")

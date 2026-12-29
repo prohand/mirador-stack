@@ -127,12 +127,12 @@ func serveurDNS(t *testing.T) string {
 				continue
 			}
 			q := m.Questions[0]
-			m.Header.Response, m.Header.Authoritative = true, true
+			m.Response, m.Authoritative = true, true
 			if q.Name.String() == "nas.lan." && q.Type == dnsmessage.TypeA {
 				m.Answers = []dnsmessage.Resource{{Header: dnsmessage.ResourceHeader{Name: q.Name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 60},
 					Body: &dnsmessage.AResource{A: [4]byte{192, 168, 1, 10}}}}
 			} else if q.Name.String() != "nas.lan." {
-				m.Header.RCode = dnsmessage.RCodeNameError
+				m.RCode = dnsmessage.RCodeNameError
 			}
 			if rep, err := m.Pack(); err == nil {
 				_, _ = pc.WriteTo(rep, adr)

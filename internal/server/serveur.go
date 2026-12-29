@@ -142,6 +142,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		return nil, err
 	}
 
+	if err := base.DossierTemporaire(cfg.Donnees); err != nil {
+		return nil, err
+	}
 	if s.db, err = base.Ouvrir(s.chemin("mirador.db")); err != nil {
 		return nil, fmt.Errorf("base : %w", err)
 	}
@@ -432,7 +435,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			s.postier.Boucle, (&interne{s: s}).boucle, s.console.Boucle, s.habitudes.Boucle,
 			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
 			(&sondeur{s: s}).boucle, s.motifs.Boucle,
-			detChangements.Boucle,
+			detChangements.Boucle, s.boucleCompaction,
 			s.console.BoucleHetrix, // sondes HetrixTools jamais bloquées (SPEC § 329)
 			func(ctx context.Context) { s.reseaux.Boucle(ctx, s.console.ReseauxActifs) },
 			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,

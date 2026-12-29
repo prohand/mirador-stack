@@ -301,12 +301,12 @@ func motSPF(m string) bool {
 		return true
 	}
 	seul, _, _ := strings.Cut(nom, "/")
-	switch {
-	case nom == "all":
+	switch nom {
+	case "all":
 		return !avec
-	case nom == "include" || nom == "exists":
+	case "include", "exists":
 		return valeur != ""
-	case nom == "ip4" || nom == "ip6":
+	case "ip4", "ip6":
 		a, err := netip.ParseAddr(valeur)
 		if p, err2 := netip.ParsePrefix(valeur); err2 == nil {
 			a, err = p.Addr(), nil

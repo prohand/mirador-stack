@@ -38,6 +38,8 @@ type donneesDirect struct {
 	Tuiles       []tuileDirect
 	Contours     []paysVue
 	Couleurs     map[string]string // code → classe
+	PaysZoom     []string
+	Zone         [4]float64
 	Bord, Grille string
 	Maison       [2]float64
 	Centres      string
@@ -50,7 +52,7 @@ var nomsTuiles = map[string]string{"flux": "Arrêtées par le pare-feu", attaque
 
 func (c *Console) pageAttaquesDirect(q *req) {
 	ctx := q.r.Context()
-	d := donneesDirect{Contours: carteMondeL(q.l, nil), Couleurs: c.couleursDirect(ctx, q.t), Bord: bordCarte, Grille: grilleCarte,
+	d := donneesDirect{Contours: carteMondeL(q.l, nil), Couleurs: c.fondDuDirect(ctx, q.t).Pays, PaysZoom: paysDuZoom, Zone: zoneEurope, Bord: bordCarte, Grille: grilleCarte,
 		Maison: c.maisonCarte(ctx), Centres: centresJSON, Barres: make([]struct{}, barresDirect)}
 	for _, g := range append([]string{"flux"}, attaques.Genres...) {
 		// Une source pas branchée n'a pas de case : un zéro ferait croire
@@ -210,7 +212,7 @@ func (c *Console) attaquesDirect(q *req) {
 		return l, s1, s2
 	}
 	debut, s1, s2 := lire(premiersDirect)
-	if !envoyer("avant", debut) || !envoyer("chiffres", c.chiffresDirect(q.l, c.maintenant())) {
+	if !envoyer("avant", debut) || !envoyer("fond", c.fondDuDirect(q.r.Context(), c.maintenant())) || !envoyer("chiffres", c.chiffresDirect(q.l, c.maintenant())) {
 		return
 	}
 	fin := time.NewTimer(dureeFluxDirect)
@@ -240,7 +242,7 @@ func (c *Console) attaquesDirect(q *req) {
 			}
 			continue
 		case <-fond.C:
-			if !envoyer("pays", c.couleursDirect(q.r.Context(), c.maintenant())) {
+			if !envoyer("fond", c.fondDuDirect(q.r.Context(), c.maintenant())) {
 				return
 			}
 			continue

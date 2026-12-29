@@ -124,10 +124,10 @@ func attendreSaut(ctx context.Context, fd int, f famille, cible net.IP, ttl int,
 			if err == nil {
 				if adr, typ, ok := lireErreurICMP(f, oob[:loob]); ok && seqEcho(tampon[:lu]) == ttl {
 					s.Adresse, s.Duree = adr.String(), time.Since(envoi)
-					switch {
-					case typ == f.delai:
+					switch typ {
+					case f.delai:
 						return s, 0
-					case typ == f.injoignable:
+					case f.injoignable:
 						if adr.Equal(cible) {
 							return s, 1 // la cible elle-même : elle est là
 						}

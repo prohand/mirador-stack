@@ -5,6 +5,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -207,6 +208,18 @@ func (s *Serveur) ajoutsCyber(ctx context.Context, t time.Time, ajout func(nom s
 				x.Adresse = "-"
 			}
 			ajout(nom, float64(x.N), "instance", x.Machine, "adresse", x.Adresse)
+		}
+	}
+	if s.flux != nil && s.flux.SSH != nil { // SPEC § 516
+		for nom, lire := range map[string]func(context.Context, time.Time) (map[string]int, error){
+			cyber.MetriqueSSH: s.flux.SSH.Attaques, cyber.MetriqueSSHLente: s.flux.SSH.AttaquesLentes} {
+			l, err := lire(ctx, t)
+			if err != nil {
+				s.journal.Warn("attaques sur SSH", "erreur", err)
+			}
+			for _, machine := range slices.Sorted(maps.Keys(l))[:min(len(l), maxSeriesCyber)] {
+				ajout(nom, float64(l[machine]), "instance", machine)
+			}
 		}
 	}
 	suites, err := cyber.Suites(ctx, s.db, t)

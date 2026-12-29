@@ -519,7 +519,7 @@ func commandeArchive(cfg config.Serveur, args []string, sortie, erreurs io.Write
 		fmt.Fprintf(erreurs, "clé des secrets : %v\n", err)
 		return 1
 	}
-	var r io.Reader = entree
+	var r = entree
 	if args[1] != "-" {
 		f, err := os.Open(args[1]) // #nosec G304 -- archive donnée par l'administrateur
 		if err != nil {

@@ -46,6 +46,8 @@ this page.
 - Only one duration per data type: a duration per group, per machine or
   per log type is not possible with the current storage engines (one
   retention per database, SPEC § 18.6).
+- **Databases**: the space of deleted rows is given back to the disk at night, at 4 am (time zone of the backups), when a quarter of the
+  database is empty. Once a week at most; pages may wait a few seconds.
 - **Mail** (administrators): the trace of messages is kept 1 to 30 days, server by server. It is the same setting as on
   the Mail page. Lowering it deletes the oldest ones within the hour, with no way to cancel
   (confirmation and 2FA code required). "Default values" leaves it as is.
@@ -390,9 +392,19 @@ cscli machines delete ACCOUNT-NAME
 - **Attack map** (top of Attacks): one circle per country, bigger when there are more addresses; Europe has its own zoom. Two maps to
   choose from: the addresses that got through the firewall, or those it stopped. Since yesterday, or over 7 days.
 - **Click a country**: the networks they come from, the machines targeted, and the table below shows only that country.
+- **Block a network**: click a country, then "Block" next to the network. Its addresses already seen are listed, to tick or not; nothing
+  is sent without your click. The rest of the network is not blocked. The block list must be on.
+- **Most targeted ports** (stopped side): in packets, not addresses. A click opens Blocked flows on that port.
+- **"Attack on SSH" alert** (Linux, FreeBSD): 100 failed logins or more in one hour on a machine, and three times the busiest hour of the week before.
+  It stays 24 h, then closes. Nothing during the first two days after the update.
+- **"Slow attack on SSH" alert**: 100 different addresses or more in one day on a machine, with few attempts each, and three times the busiest
+  day of the week before. It closes at the end of the next day. Blocking is not enough: switch SSH to keys only.
+- **Blocked networks: what came next** (below the map): after a block made from the map, tells from the next day whether that network came back. "Nothing more":
+  the block worked. "Not blocked": other addresses of the same network, to block too. "Blocked, still get through": the machine named
+  probably does not read the block list. Followed for 30 days; "Stop following" unblocks nothing.
 - **▲ 5**: 5 more addresses yesterday than the day before. **New**: nothing from that country in the five days before. Not shown the first
   days (there must be something to compare) nor over 7 days. Days are counted in UTC.
-- **Live attacks** ("Live, big screen" button): to leave on a wall screen. Blue line: stopped at the firewall; orange line: reached a
+- **Live attacks** ("Live, big screen" button): to leave on a wall screen. Circles: addresses that got through since yesterday. Blue line: stopped at the firewall; orange line: reached a
   service. Mail, CrowdSec and websites: up to one minute late. "Hide addresses" if visitors can see the screen. Esc to leave. An
   administrator account is needed; when the session ends, the screen asks to reload the page.
 - **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
@@ -413,6 +425,8 @@ cscli machines delete ACCOUNT-NAME
 - **Monthly report**: items fixed, new, open for more than 30 days, figures of the month. "Print" button (or PDF). A
   finished month no longer changes; kept two years. In small: the month before (current month: the same days).
   A message is sent on the 1st, with the figures and the link: Settings › Notifications, under "Weekly summary" (on). "Send now" to see it straight away.
+  "Where attacks come from": the top five countries and networks. An address counts once a day. Compared with the month before
+  when both months were counted from the 1st.
 - **Passwords in the logs**: which program writes them, and of what kind. mirador never knows the secret: the agent masks
   it and counts. The item goes away two days after the last line.
 - **Backups**: machines with no backup, late, or with a single copy. Same data as the Backups page.

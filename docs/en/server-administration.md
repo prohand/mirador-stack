@@ -442,8 +442,8 @@ Machine page › "Update" block (SPEC § 44):
   own: once, on the machine, `sudo rm /var/lib/mirador-agent/bin/echec.json`
   (collector: `/var/lib/mirador-collector/bin/echec.json`), then the button.
 
-Versions kept on the server (each version weighs ~8 MB per architecture,
-and backups copy them): the target, the versions installed or being
+Versions kept on the server (each version weighs ~10 MB per architecture;
+those from GitHub are not in the backups): the target, the versions installed or being
 tried on a machine, the 2 most recent (setting "Recent versions kept",
 1 to 10) and those imported less than 24 h ago, for the fleet's
 architectures only. The others are deleted at startup and then every day

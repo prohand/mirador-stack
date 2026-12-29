@@ -44,14 +44,14 @@ func (f *fauxDocker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.methode = append(f.methode, r.Method)
 	f.mu.Unlock()
-	switch {
-	case r.URL.Path == "/containers/json":
+	switch r.URL.Path {
+	case "/containers/json":
 		_, _ = w.Write([]byte(`[{"Id":"` + idWeb + `","Names":["/web"]},{"Id":"` + idTerm + `","Names":["/console"]},{"Id":"court","Names":["/invalide"]}]`))
-	case r.URL.Path == "/containers/"+idWeb+"/json":
+	case "/containers/" + idWeb + "/json":
 		_, _ = w.Write([]byte(`{"Config":{"Tty":false}}`))
-	case r.URL.Path == "/containers/"+idTerm+"/json":
+	case "/containers/" + idTerm + "/json":
 		_, _ = w.Write([]byte(`{"Config":{"Tty":true}}`))
-	case r.URL.Path == "/containers/"+idWeb+"/logs":
+	case "/containers/" + idWeb + "/logs":
 		f.mu.Lock()
 		f.since = append(f.since, r.URL.Query().Get("since"))
 		f.appels++
@@ -66,7 +66,7 @@ func (f *fauxDocker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(trame(1, "2099-01-01T10:00:02.000000000Z GET /suite 200\n"))
 		w.(http.Flusher).Flush() // le vrai Docker envoie chaque ligne aussitôt
 		<-r.Context().Done()
-	case r.URL.Path == "/containers/"+idTerm+"/logs":
+	case "/containers/" + idTerm + "/logs":
 		_, _ = w.Write([]byte("2099-01-01T10:00:00.5Z invite > commande\r\n"))
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
