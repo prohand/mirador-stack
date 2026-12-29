@@ -104,10 +104,13 @@ async function connecter(contexte, base, secret) {
   await p.close();
 }
 
+// Écrit par Firefox quand il saute l'animation d'un changement de page parce que
+// sa fenêtre est cachée (ici, plusieurs s'ouvrent ensemble). Sans effet.
+const SANS_EFFET = /Skipped ViewTransition due to document being hidden/;
 // surveiller : erreurs de script, règles de sécurité (CSP) refusées, fichiers absents.
 function surveiller(nav, p, ou) {
   p.on("pageerror", (e) => defaut(nav, ou(), "script : " + e.message));
-  p.on("console", (m) => { if (m.type() === "error") { defaut(nav, ou(), "console : " + m.text().slice(0, 300)); } });
+  p.on("console", (m) => { if (m.type() === "error" && !SANS_EFFET.test(m.text())) { defaut(nav, ou(), "console : " + m.text().slice(0, 300)); } });
   p.on("response", (r) => { if (r.status() >= 400) { defaut(nav, ou(), `${r.status()} ${new URL(r.url()).pathname}`); } });
 }
 
@@ -139,7 +142,8 @@ async function passerLesPages(nav, navigateur, etat, base, largeur, pages) {
         titre: !!document.querySelector("h1"), style: getComputedStyle(document.body).fontFamily,
         vides: [...document.querySelectorAll(".graphe .uplot canvas")].filter((c) => !c.width || !c.height).length };
     });
-    (hauteurs[ou] ||= {})[nav] = vu.haut;
+    // Au doigt (WebKit seulement), les boutons sont plus hauts : pas comparable.
+    if (largeur >= 700) { (hauteurs[ou] ||= {})[nav] = vu.haut; }
     if (vu.depasse > 0) { defaut(nav, ou, `déborde de ${vu.depasse} px (${vu.fautif})`); }
     if (!vu.titre && page !== "/wall") { // écran mural : ni menu ni titre
       defaut(nav, ou, "pas de titre");
@@ -237,11 +241,11 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await Promise.all(LARGEURS.map((l) => passerLesPages(o.nav, o.navigateur, o.etat, base, l, pages)));
     await o.navigateur.close();
   }));
-  // Même page, même police : la hauteur doit être la même à peu près. Un écart
-  // se regarde à l'œil, il ne fait pas échouer l'essai.
+  // Même page : à peu près la même hauteur, à la police des logs près (celle du
+  // système). Un écart se regarde à l'œil, il ne fait pas échouer l'essai.
   for (const [ou, h] of Object.entries(hauteurs)) {
     const l = Object.values(h), haut = Math.max(...l);
-    if (haut > Math.min(...l) * 1.05 + 20) { console.log(`à regarder, ${ou} : ${Object.entries(h).map(([n, v]) => `${n} ${v} px`).join(", ")} de haut`); }
+    if (haut > Math.min(...l) * 1.1) { console.log(`à regarder, ${ou} : ${Object.entries(h).map(([n, v]) => `${n} ${v} px`).join(", ")} de haut`); }
   }
   serveur.closeAllConnections();
   serveur.close();

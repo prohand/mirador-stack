@@ -22,7 +22,7 @@
 #   - 5 tâches au lieu de 8 (GitHub arrondit CHAQUE tâche à la minute ;
 #     le fuzzing est en 2 tâches depuis le 19/11 pour aller plus vite) ;
 #   - test de sauvegarde / restauration plus lancé deux fois ;
-#   - essai Firefox et Safari (« navigateurs », ~4 min) seulement si
+#   - essai Firefox et Safari (« navigateurs », ~5 min) seulement si
 #     l'interface change (SPEC § 528) ;
 #   - benchmarks seulement à la demande (Actions › CI › Run workflow).
 # Durée totale ~4 min (celle des tests et d'un lot de fuzzing).

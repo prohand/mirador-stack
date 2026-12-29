@@ -2650,3 +2650,36 @@ pour tous les écrans.
 - Processus remplacé par un autre avec le même numéro : l'identifiant du conteneur est vérifié dans le chemin.
 
 **Tests** : `internal/agent/direct/conteneurs_test.go`, `TestHubConteneurs`, `TestBoucleDirectConteneurs`, `TestConteneursDirect`, `TestSaitDirectConteneurs`.
+
+## 527. Fiche d'une alerte et dernières pages à jour toutes seules (accord du 29/12 : « Fais 1 et 2 ») **[À valider]**
+
+- **Fiche d'une alerte** : état, valeurs, prise en charge, incident et courbe suivent la panne. À la fin de l'alerte, les boutons partent.
+- **Aussi** : fiche d'un incident, Tunnels, Tâches planifiées, Sauvegardes, et la sauvegarde de mirador (« en cours », « réussie »).
+- **Même mécanisme** que le § 524 : 2 s environ après l'annonce, sinon une fois par minute. Nouvelles annonces :
+  - une tâche **suivie** vient de finir, ou un signal curl arrive ;
+  - la sauvegarde du serveur commence, finit ou est relue ;
+  - un tunnel s'ouvre ou se coupe, un serveur Pangolin ne répond plus.
+- **Rien ne se perd** : zoom de la courbe, commentaire commencé, volets ouverts. Tant qu'on écrit dans un bloc, il attend.
+- **Pas la page Configuration des agents** : ce ne sont que des réglages, rien n'y change tout seul.
+- **Coût** : aucun sans page ouverte. Page ouverte : une lecture de 4 à 9 ms par minute, et à chaque annonce.
+  Les tâches non suivies et les octets des tunnels n'annoncent rien : ils changent sans arrêt.
+
+**Menaces** : les mêmes qu'au § 524. L'annonce ne dit que le sujet (« taches », « tunnels ») ; un compte limité n'est prévenu que pour ses machines.
+
+**Tests** : `TestFicheAlerteVivante`, `TestPagesVivantes`, `TestPingPrevient`, `TestNoteurPrevient`, `TestDeuxServeurs`, `TestPlanificateur`.
+
+## 528. Interface essayée dans Firefox et Safari (accord du 29/12) **[À valider]**
+
+- **Avant** : seul Chrome avait servi aux essais.
+- **Maintenant** : à chaque changement de l'interface, GitHub ouvre 28 pages dans Firefox et dans WebKit, le moteur de Safari, en 390, 768 et 1400 px.
+- **Contrôlé** : connexion avec le code 2FA, aucune erreur de script ni règle de sécurité refusée, aucune page qui déborde, mise à jour toute seule,
+  jour et nuit, courbes, recherche rapide, menus.
+- **Outil** : Playwright (licence Apache-2.0), figé par son verrou, dans `.github/navigateurs/`. Rien n'en va dans les binaires. Données inventées
+  (serveur de démonstration), certificat jetable créé pendant l'essai.
+- **Limite** : WebKit sous Linux n'est pas tout à fait le Safari d'un iPhone. Notifications, application installée et clavier de l'iPhone restent à essayer à la main.
+- **Premier passage (29/12)** : Firefox 162 et WebKit 27.2, aucun défaut dans mirador. Téléphone : boutons un peu plus hauts au doigt, comme voulu.
+- **Coût** : 5 minutes GitHub environ, seulement si l'interface change. Rien sur le VPS ni sur les machines.
+
+**Menaces** : paquet npm piégé. Version et empreinte figées, scripts d'installation du paquet coupés, tâche sans secret et en lecture seule.
+
+**À la main** : `node .github/navigateurs/essai.js 127.0.0.1:18080 /tmp/secret firefox webkit`, démonstration lancée (`CLAUDE.md`).

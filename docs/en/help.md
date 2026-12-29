@@ -282,8 +282,9 @@ this page.
 <a id="pages-a-jour"></a>
 ## Pages that update by themselves
 
-- **Overview, Alerts, Machines, Probes, Containers, Events, wall display**: an alert or a machine that changes shows up within
-  a few seconds. Nothing to reload.
+- **Overview, Alerts, Machines, Probes, Containers, Events, Tunnels, Tasks, Backups, wall display**: what changes shows up
+  within a few seconds. Nothing to reload.
+- **An alert's or an incident's own page**: keep it open during the outage. Status, chart and acknowledgement follow.
 - While you type, select text or tick a box, nothing moves: the update waits.
 - **Containers**: CPU and memory every second. "Live" button: pause. No button? The machine's agent is older than 0.52.0.
 - **Nothing moves by itself?** Your proxy probably holds responses back (a setting often called "buffering"): turn it off for mirador. The page

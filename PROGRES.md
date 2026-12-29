@@ -407,14 +407,23 @@
 - **Vérifié** : huit apparences jour et nuit, 390 à 1400 px, anglais, clavier, impression, contraste élevé, accès simultanés, compilation de tous les systèmes.
   Corrigé au passage : tableau des conteneurs un peu coupé à droite entre 1200 et 1240 px.
 
+## Dernières pages à jour toutes seules, essai Firefox et Safari (SPEC § 527 et 528) **[À valider]**
+
+- Fiche d'une alerte et d'un incident, Tunnels, Tâches planifiées, Sauvegardes : à jour en 2 s environ.
+- **Mesures, serveur** (démonstration) : page relue en fond en 4 à 9 ms (au milieu des essais), une fois par minute et par page ouverte. Rien sans page ouverte.
+- **Vérifié** : aucun élément ne bouge pendant une mise à jour (13 pages, 390, 768 et 1400 px) ; zoom, saisie, volets et bulles gardés.
+- **À mettre à jour** : le serveur seulement.
+- **Firefox 162 et Safari (WebKit 27.2)** : 28 pages en trois largeurs, connexion 2FA, mise à jour toute seule, jour et nuit, courbes, recherche, menus :
+  aucun défaut dans mirador. Essai refait par GitHub à chaque changement de l'interface (5 min environ).
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518) et 0.51.0 (SPEC § 519 à 521). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 526.
+- **À valider** : SPEC § 491 à 528.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
-- **Jamais essayé** : Safari, Firefox, un vrai iPhone.
+- **Jamais essayé** : un vrai iPhone (Firefox et le moteur de Safari le sont sur GitHub, SPEC § 528).
 - Avancement et mesures d'avant le § 451 : `docs/archives/PROGRES-2026.md`.
