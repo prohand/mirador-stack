@@ -1,14 +1,14 @@
 {{define "contenu"}}{{$r := .D.R}}
 <h1>{{t "Certificats"}}</h1>
 {{template "onglets-reglages" (onglet $ "certificats")}}
-<section class="carte canaux-liste"><div class="entete-carte"><h2>{{ic "bouclier"}}{{t "Certificats des collecteurs"}}</h2><small class="doux">{{t "syslog TLS · clé privée restée sur le collecteur · renouvelés seuls 30 j avant la fin"}}</small></div>
+<div class="vivant" id="certificats-collecteurs" data-vivant="machines"><section class="carte canaux-liste"><div class="entete-carte"><h2>{{ic "bouclier"}}{{t "Certificats des collecteurs"}}</h2><small class="doux">{{t "syslog TLS · clé privée restée sur le collecteur · renouvelés seuls 30 j avant la fin"}}</small></div>
 {{range .D.Lignes}}<div class="canal cert-ligne"><div class="canal-tete"><span class="puce vert"><svg class="icone"><use href="#i-cadenas"></use></svg></span><h3><a href="/machines/{{.Collecteur}}#certificat">{{.Collecteur}}</a></h3>
 {{if .Nom}}<span class="pastille {{.Classe}}">{{.Etat}}</span>{{else}}<span class="pastille">{{t "syslog pas réglé"}}</span>{{end}}
 <p class="doux canal-desc">{{if .Nom}}<code>{{.Nom}}</code>{{if .Fin}} · {{t "fin le"}} {{dateS .Fin}}{{end}}{{else}}<a href="/machines/{{.Collecteur}}#syslog">{{t "Régler le syslog de ce collecteur ›"}}</a>{{end}}{{if .Erreur}} · <span class="erreur-texte">{{t .Erreur}}</span>{{end}}</p></div>
 {{if and $.Admin .Renouveler}}<form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="renouveler"><input type="hidden" name="collecteur" value="{{.Collecteur}}">{{template "code2fa"}}<button class="secondaire petit">{{t "Renouveler"}}</button></form>{{end}}
 {{if .Nom}}<details class="reglage-canal"><summary class="bouton secondaire petit">{{t "Détail ▾"}}</summary><div>{{template "avancement-certificat" .Avancement}}</div></details>{{end}}
 </div>{{else}}<p class="vide">{{t "Aucun collecteur approuvé."}} <a href="/machines#ajouter">{{t "Ajouter un collecteur"}}</a></p>{{end}}
-</section>
+</section></div>
 <p class="sous" id="domaines">{{t "Expiration des noms de domaine et certificats de vos sites :"}} <a href="/domains">{{t "page Domaines"}} ›</a></p>
 
 <section class="carte" id="compte-dns"><div class="entete-carte"><h2>{{ic "cle"}}{{t "Compte DNS et Let's Encrypt"}}</h2>{{if $r.Faits}}<span class="pastille ok">{{t "Réglé"}}</span>{{else}}<span class="pastille attention">{{t "À faire"}}</span>{{end}}</div>

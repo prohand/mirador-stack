@@ -1,9 +1,9 @@
 {{define "contenu"}}
 <h1>{{t "Coupures de site"}}</h1>
 {{template "onglets-alertes" "coupures"}}
-{{template "sites-injoignables" .D.Sites}}
+<div class="vivant" id="coupures-sites" data-vivant="alertes">{{template "sites-injoignables" .D.Sites}}</div>
 <p class="sous">{{t "Une coupure : au moins 2 machines d'un même site en panne (AgentMuet…) à moins de 10 min d'écart, sur les 30 derniers jours. Pendant la coupure, chaque agent garde ses données en mémoire, puis sur disque, et les renvoie au retour ; le serveur accepte jusqu'à 24 h de retard."}}</p>
-{{if .D.Choisie}}{{$c := .D.Choisie}}<section class="carte"><h2>{{ic "graphique"}}{{tf "Bilan : site %s," (t $c.Site)}} {{date $c.Debut}} → {{if $c.Fin.IsZero}}<strong>{{t "en cours"}}</strong>{{else}}{{date $c.Fin}}{{end}} ({{duree ($c.Duree .D.Le)}})</h2>
+<div class="vivant" id="coupures-liste" data-vivant="alertes">{{if .D.Choisie}}{{$c := .D.Choisie}}<section class="carte"><h2>{{ic "graphique"}}{{tf "Bilan : site %s," (t $c.Site)}} {{date $c.Debut}} → {{if $c.Fin.IsZero}}<strong>{{t "en cours"}}</strong>{{else}}{{date $c.Fin}}{{end}} ({{duree ($c.Duree .D.Le)}})</h2>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Muette"}}</th><th>{{t "Relevés reçus pour la coupure"}}</th><th>{{t "File d'attente max"}}</th><th>{{t "Lots jetés (métriques · logs)"}}</th><th>{{t "Autonomie du tampon"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
 {{range .D.Bilan}}<tr><td><a href="{{lienMachine .Machine}}">{{.Machine}}</a></td>
 <td>{{date .Muette}} → {{if .Revenue.IsZero}}<strong>{{t "encore muette"}}</strong>{{else}}{{date .Revenue}}{{end}}</td>
@@ -24,5 +24,5 @@
 {{if .D.Coupures}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Site"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Machines"}}</th><th></th></tr></thead><tbody>
 {{range .D.Coupures}}<tr><td>{{t .Site}}</td><td>{{date .Debut}}</td><td>{{if .Fin.IsZero}}<strong>{{t "en cours"}}</strong>{{else}}{{date .Fin}}{{end}}</td><td>{{duree (.Duree $.D.Le)}}</td><td>{{joindre .Machines}}</td><td><a href="{{.Lien}}">{{t "Bilan"}}</a></td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune coupure de site sur 30 jours."}}</p>{{end}}
-</section>
+</section></div>
 {{end}}

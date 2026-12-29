@@ -340,7 +340,7 @@ func (c *Console) ligneResumeDisques(ctx context.Context, t time.Time, l i18n.La
 
 // reglesTaches : règles des tâches planifiées et des sauvegardes.
 var reglesTaches = map[string]bool{"TacheEnEchec": true, "TacheEnEchecCritique": true, "TacheEnRetard": true,
-	"TacheEnRetardCritique": true, "TacheAnormale": true, "SauvegardeEnEchec": true, "SauvegardeIllisible": true, "SauvegardeTropAncienne": true}
+	"TacheEnRetardCritique": true, "TacheAnormale": true, "SauvegardeEnEchec": true, "SauvegardeIllisible": true, "CopieDistanteIllisible": true, "SauvegardeTropAncienne": true}
 
 func (c *Console) ligneResumeTaches(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {
 	vus := map[string]bool{}

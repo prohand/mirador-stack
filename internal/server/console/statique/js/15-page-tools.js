@@ -117,22 +117,32 @@
 // Le filtre « Filtrer ce tableau » reste indépendant (attribut à part).
 (function () {
   "use strict";
-  document.querySelectorAll("[data-onglets-lignes]").forEach(function (barre) {
-    var table = document.querySelector('table[data-lignes-filtrees="' + barre.getAttribute("data-onglets-lignes") + '"]');
+  var choix = {}; // filtre de chaque tableau : repris si le bloc est rechargé (SPEC § 529)
+  function appliquer(barre) {
+    var nom = barre.getAttribute("data-onglets-lignes"), f = choix[nom] || "";
+    var table = document.querySelector('table[data-lignes-filtrees="' + nom + '"]');
     if (!table) { return; }
-    barre.addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-filtre]");
-      if (!b) { return; }
-      var f = b.getAttribute("data-filtre");
-      barre.querySelectorAll("button[data-filtre]").forEach(function (x) {
-        x.classList.toggle("actif", x === b);
-        x.setAttribute("aria-pressed", x === b ? "true" : "false");
-      });
-      Array.prototype.forEach.call(table.tBodies[0].rows, function (l) {
-        var g = " " + (l.getAttribute("data-groupes") || "") + " ";
-        if (f === "" || g.indexOf(" " + f + " ") >= 0) { l.removeAttribute("data-onglet-cache"); }
-        else { l.setAttribute("data-onglet-cache", ""); }
-      });
+    barre.querySelectorAll("button[data-filtre]").forEach(function (x) {
+      var actif = x.getAttribute("data-filtre") === f;
+      x.classList.toggle("actif", actif);
+      x.setAttribute("aria-pressed", actif ? "true" : "false");
+    });
+    Array.prototype.forEach.call(table.tBodies[0].rows, function (l) {
+      var g = " " + (l.getAttribute("data-groupes") || "") + " ";
+      if (f === "" || g.indexOf(" " + f + " ") >= 0) { l.removeAttribute("data-onglet-cache"); }
+      else { l.setAttribute("data-onglet-cache", ""); }
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-onglets-lignes] button[data-filtre]");
+    if (!b) { return; }
+    var barre = b.closest("[data-onglets-lignes]");
+    choix[barre.getAttribute("data-onglets-lignes")] = b.getAttribute("data-filtre");
+    appliquer(barre);
+  });
+  document.addEventListener("mirador:fragment", function () {
+    document.querySelectorAll("[data-onglets-lignes]").forEach(function (barre) {
+      if (choix[barre.getAttribute("data-onglets-lignes")]) { appliquer(barre); }
     });
   });
 })();

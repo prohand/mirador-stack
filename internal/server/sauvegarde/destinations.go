@@ -282,18 +282,9 @@ func (d *destinationS3) Envoyer(ctx context.Context, chemin string, _ int) error
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	base, _ := url.Parse(d.r.Adresse)
-	cle := strings.TrimPrefix(d.r.Prefixe+filepath.Base(chemin), "/")
-	u := *base
-	if d.r.StyleHote {
-		u.Host = d.r.Seau + "." + base.Host
-		u.Path = "/" + cle
-	} else {
-		u.Path = "/" + d.r.Seau + "/" + cle
-	}
 	ctx, annuler := context.WithTimeout(ctx, 2*time.Hour)
 	defer annuler()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u.String(), f)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, d.adresse(filepath.Base(chemin)), f)
 	if err != nil {
 		return err
 	}

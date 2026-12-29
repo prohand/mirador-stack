@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"regexp"
@@ -346,7 +347,7 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	if err != nil || errS != nil && chemin == "" {
 		return err
 	}
-	return p.relireSiDue(ctx, true)
+	return errors.Join(p.relireSiDue(ctx, true), p.relireDistantes(ctx, r))
 }
 
 // executer : archive locale, copies vers les destinations distantes, rétention.
@@ -415,6 +416,8 @@ func (p *Planificateur) distantes(r Reglages) []Destination {
 type Destination interface {
 	Nom() string
 	Envoyer(ctx context.Context, chemin string, conserver int) error
+	// Ouvrir : copie déjà envoyée et sa taille (−1 : pas annoncée).
+	Ouvrir(ctx context.Context, archive string) (io.ReadCloser, int64, error)
 }
 
 func tronquer(s string, n int) string {

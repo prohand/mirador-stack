@@ -422,6 +422,14 @@ func ReglesMirador() []Regle {
 				"Vérifier le disque du serveur (smartctl, journal du noyau), puis lancer « Sauvegarder maintenant ». La nouvelle est relue aussitôt : " +
 				"l'alerte se ferme si elle est bonne.",
 			Note: "SPEC § 520"}),
+		m(Regle{Nom: "CopieDistanteIllisible", Groupe: "mirador",
+			Expr:    `mirador_sauvegarde_copie_illisible == 1`,
+			Gravite: Critique,
+			Resume:  "La copie de sauvegarde sur {{ $labels.destination }} ne se relit pas",
+			Description: "Une fois par mois, mirador télécharge et relit sa dernière copie distante. Celle-ci est abîmée ou absente : " +
+				"elle ne servirait à rien si le serveur était perdu. Vérifier la destination (disque, place, règle qui efface les fichiers), puis lancer " +
+				"« Sauvegarder maintenant ». La nouvelle copie est relue aussitôt : l'alerte se ferme si elle est bonne.",
+			Note: "SPEC § 532"}),
 		m(Regle{Nom: "ListeBlocagePlusLue", Groupe: "mirador",
 			Expr:    `mirador_blocage_lecture_retard == 1`,
 			Gravite: Avertissement,

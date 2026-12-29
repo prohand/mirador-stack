@@ -738,6 +738,7 @@ type donneesSauvegardes struct {
 	Heures              []string
 	HorsVPS, SFTP, S3   bool
 	Relecture           *sauvegarde.Relecture // SPEC § 520 ; nil : pas encore faite
+	Distantes           []copieDistante       // SPEC § 532
 	TailleArchives      int64
 	// ATelecharger : fichier d'une exécution → nom de l'archive encore sur
 	// le VPS (lien « Télécharger », retour du 25/11).
@@ -754,6 +755,12 @@ func heureLocale(utc string, loc *time.Location, t time.Time) string {
 	return time.Date(u.Year(), u.Month(), u.Day(), h.Hour(), h.Minute(), 0, 0, time.UTC).In(loc).Format("15:04")
 }
 
+// copieDistante : une destination et sa dernière relecture (Le = 0 : aucune).
+type copieDistante struct {
+	Nom string
+	sauvegarde.RelectureDistante
+}
+
 func (c *Console) pageSauvegardes(q *req) {
 	ctx := q.r.Context()
 	r, err := sauvegarde.LireReglages(ctx, c.db)
@@ -765,6 +772,10 @@ func (c *Console) pageSauvegardes(q *req) {
 	d.Archives, _ = sauvegarde.Lister(sauvegarde.DossierArchives(c.opt.Donnees))
 	if r, ok, err := sauvegarde.LireRelecture(ctx, c.db); err == nil && ok {
 		d.Relecture = &r
+	}
+	distantes, _ := sauvegarde.LireRelecturesDistantes(ctx, c.db)
+	for _, nom := range r.NomsDistantes() {
+		d.Distantes = append(d.Distantes, copieDistante{nom, distantes[nom]})
 	}
 	d.SFTP = d.R.SFTP != nil && d.R.SFTP.Hote != ""
 	d.S3 = d.R.S3 != nil && d.R.S3.Adresse != ""

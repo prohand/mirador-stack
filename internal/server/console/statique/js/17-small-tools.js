@@ -140,23 +140,32 @@ document.addEventListener("click", function (ev) {
     return true;
   }
   // Aides, et paragraphes d'introduction posés directement sous le titre.
-  document.querySelectorAll("main .aide, main > p.sous, main > p:not([class])").forEach(function (el) {
-    if (el.parentElement.closest(".aide") || el.closest("form, table, details") || el.textContent.trim().length <= 140) { return; }
-    if (el.hasAttribute("data-donnees")) { return; } // des données, pas une aide
-    if (derriereTitre(el)) { return; }
-    el.classList.add("aide-repliee");
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "lien lire-suite";
-    b.textContent = T("Lire la suite");
-    b.setAttribute("aria-expanded", "false");
-    b.addEventListener("click", function () {
-      var ouvert = el.classList.toggle("aide-repliee") === false;
-      b.textContent = ouvert ? T("Réduire") : T("Lire la suite");
-      b.setAttribute("aria-expanded", ouvert ? "true" : "false");
+  var depliees = {}; // aides ouvertes : le restent si le bloc est rechargé (SPEC § 531)
+  function plier() {
+    document.querySelectorAll("main .aide, main > p.sous, main > p:not([class])").forEach(function (el) {
+      if (el.aideVue) { return; }
+      el.aideVue = true;
+      if (el.parentElement.closest(".aide") || el.closest("form, table, details") || el.textContent.trim().length <= 140) { return; }
+      if (el.hasAttribute("data-donnees")) { return; } // des données, pas une aide
+      if (derriereTitre(el)) { return; }
+      var cle = el.textContent.trim(), deja = !!depliees[cle];
+      el.classList.toggle("aide-repliee", !deja);
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "lien lire-suite";
+      b.textContent = deja ? T("Réduire") : T("Lire la suite");
+      b.setAttribute("aria-expanded", deja ? "true" : "false");
+      b.addEventListener("click", function () {
+        var ouvert = el.classList.toggle("aide-repliee") === false;
+        depliees[cle] = ouvert;
+        b.textContent = ouvert ? T("Réduire") : T("Lire la suite");
+        b.setAttribute("aria-expanded", ouvert ? "true" : "false");
+      });
+      el.insertAdjacentElement("afterend", b);
     });
-    el.insertAdjacentElement("afterend", b);
-  });
+  }
+  plier();
+  document.addEventListener("mirador:fragment", plier);
 })();
 
 // Logs : lignes semblables repliées (SPEC § 77). Le serveur marque les

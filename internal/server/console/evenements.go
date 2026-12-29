@@ -189,9 +189,14 @@ type filtreEvenements struct {
 	// Admin : le contenu des actions réservées aux administrateurs est
 	// montré (audit_reserve.go). Faux par défaut : masqué.
 	Admin bool
+	// Garde : choix en plus, fait avant la limite. Peut être nil.
+	Garde func(evenement) bool
 }
 
 func (f filtreEvenements) veut(e evenement) bool {
+	if f.Garde != nil && !f.Garde(e) {
+		return false
+	}
 	if f.Machine != "" && e.Machine != f.Machine {
 		return false
 	}
