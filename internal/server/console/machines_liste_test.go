@@ -445,3 +445,45 @@ func TestRevoquerJeton(t *testing.T) {
 		t.Errorf("seconde révocation : %v", err)
 	}
 }
+
+// Retour du 29/12 (SPEC § 546) : « 13 problèmes » en haut, 2 en défilant. Un
+// seul compte partout ; les paquets de sécurité sont comptés à part ; chaque
+// machine dit son problème, aussi dans la présentation « Tableau ».
+func TestUnSeulCompteDeProblemes(t *testing.T) {
+	nouvelle := func(nom string, vu int64, muette bool, aValider int) vueMachine {
+		return vueMachine{InfoMachine: flotte.InfoMachine{Nom: nom, VuLe: vu}, Muette: muette, AValider: aValider}
+	}
+	ms := []vueMachine{nouvelle("alerte", 1, false, 0), nouvelle("deux", 1, false, 0), nouvelle("disque", 1, false, 0), nouvelle("muette", 1, true, 0),
+		nouvelle("paquets", 1, false, 0), nouvelle("valider", 1, false, 4), nouvelle("bien", 1, false, 0)}
+	mesures := map[string]*ligneParc{"alerte": {Alertes: 1, AlerteNom: "CPU élevé", AlerteID: 7}, "deux": {Alertes: 2, AlerteNom: "CPU élevé"},
+		"disque": {PleinDans: "plein dans 3 j", PaquetsSecurite: 1}, "paquets": {PaquetsSecurite: 3}}
+	for i := range ms {
+		m := mesures[ms[i].Nom]
+		if m != nil {
+			ms[i].PaquetsSecurite = m.PaquetsSecurite
+		}
+		ms[i].PointAttention = problemeMachine(ms[i], m)
+	}
+	f := lireFiltresMachines("", "", "")
+	c, n := calculerCases(ms, mesures, 0), f.compter(ms)
+	g := regrouperMachines(ms, f)
+	if c.ARegarder != 4 || n.Problemes != 4 || len(g) != 1 || g[0].Problemes != 4 || g[0].Securite != 2 || n.AValider != 1 {
+		t.Errorf("case %d, filtre %d, à valider %d, blocs %+v", c.ARegarder, n.Problemes, n.AValider, g)
+	}
+	if d := c.DetailRegarderL("fr"); d != "alerte : CPU élevé · deux : 2 alertes · disque : disque plein dans 3 j et 1 autre" {
+		t.Errorf("détail %q", d)
+	}
+	if v := lireFiltresMachines("", "valider", ""); !v.garde(ms[5]) || v.garde(ms[0]) {
+		t.Error("filtre « À valider »")
+	}
+	for _, x := range tuilesDe(ms, mesures) {
+		if x.Probleme() && len(x.Pastilles()) == 0 {
+			t.Errorf("%s : problème sans raison écrite", x.Nom)
+		}
+	}
+	x := tuileMachine{vueMachine: nouvelle("x", 1, true, 1), M: &ligneParc{Alertes: 1, PaquetsSecurite: 1}}
+	x.MajEchec = "refusée"
+	if r := strings.Join(x.Raisons(), " "); r != "alertes securite valider" {
+		t.Errorf("colonne du tableau : %q", r)
+	}
+}

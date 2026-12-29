@@ -2899,3 +2899,43 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - Le bouton était caché sous 640 px : la page était pensée pour un écran mural. Il est montré partout et s'appelle « En direct ».
 
 **Menaces, coût** : aucun ; même page, mêmes droits. **Test** : vérifié à 390, 768, 1024 et 1400 px.
+
+## 546. Machines : un seul compte des problèmes (retour du 29/12) **[À valider]**
+
+- **Vu** : « 13 problèmes » en haut de la page Machines, 2 seulement en défilant, sans dire lesquels.
+- **Cause** : trois comptes différents. La case « À regarder » laissait de côté les machines muettes et les paquets de sécurité ; le filtre « Problèmes » et les titres des blocs les comptaient ; la pastille du menu compte les machines où il reste des éléments « à valider ».
+- **Un problème** : machine muette ou jamais vue, alerte en cours, disque bientôt plein, mise à jour de l'agent en échec. Même nombre dans la case, le filtre et les blocs.
+- **Paquets de sécurité** : comptés à part, « 3 à mettre à jour » à côté du nom du bloc. Ils ont déjà leur case et leur filtre.
+- **Pastille du menu** : inchangée ; un filtre « À valider (13) » montre maintenant ces machines.
+- **La raison est écrite** : une seule alerte, son nom, et un clic l'ouvre ; plusieurs, un clic mène à leur liste. La présentation « Tableau » a une colonne « À regarder » : une alerte ou un disque plein n'y était écrit nulle part.
+
+**Menaces** : aucune donnée nouvelle, mêmes droits ; noms d'alertes échappés. **Coût** : aucune lecture de plus. **Test** : `TestUnSeulCompteDeProblemes`.
+
+## 547. Fiche d'une adresse : le protocole quand il n'y a pas de port (retour du 29/12) **[À valider]**
+
+- **Vu** : 5 529 paquets « autres, pas notés un par un », alors que c'est de l'ICMP.
+- **Cause probable** : ces paquets datent d'avant la 0.55.0, qui a commencé à garder ports et protocoles par adresse. Depuis, un ping bloqué est bien noté (vérifié avec une vraie ligne de journal).
+- **Maintenant** : sans port, la fiche écrit le protocole (« ICMP », « GRE »). Pour les anciens paquets : « protocole et port pas notés », avec un lien vers les logs.
+- **Date corrigée** : cette ligne donnait l'heure du dernier blocage tout court ; elle donne celle du dernier blocage sans détail.
+- **Écarté** : retrouver le protocole des anciens paquets dans les logs. Ces lignes disparaissent seules en 7 jours.
+- **Anglais** : la colonne « Paquets » s'affichait « Packages » ; elle dit « Paquets bloqués » (« Blocked packets »).
+
+**Menaces** : aucune donnée nouvelle ; protocole échappé. **Coût** : une petite lecture de plus par la clé, seulement s'il reste des paquets sans détail. **Tests** : `TestICMPNote`, `TestPortsAdresse`, `TestFicheAdresse`.
+
+## 548. « Mon réseau » entier au téléphone (retour du 29/12) **[À valider]**
+
+- **Vu** : au téléphone, le schéma de Flux bloqués faisait 760 px de large. On ne voyait que « d'où ça vient » ; il fallait le faire glisser.
+- **Maintenant** : jusqu'à 640 px, les trois colonnes tiennent dans l'écran. Même dessin, places resserrées par le script ; pays, pare-feu et ports restent cliquables.
+- **Pour gagner la place** : nom de pare-feu coupé après 10 lettres s'il en a plus de 11 ; type du pare-feu et nom du service non écrits (ils sont juste en dessous, dans les choix et « Chemins »).
+- **Écarté** : un deuxième dessin fait par le serveur (page plus lourde pour tout le monde) ; réduire l'image entière (textes illisibles).
+- Sans JavaScript, et de 641 à 900 px : comme avant, à faire glisser.
+
+**Menaces** : aucune. **Coût** : un calcul dans le navigateur, une fois par changement de largeur. **Test** : `TestPlacesDuSchemaTelephone`, puis vérifié à 320, 390, 430, 640, 768 et 1400 px.
+
+## 549. « Sources » des flux bloqués en clair (retour du 29/12) **[À valider]**
+
+- **Vu** : « Journalisation : reçues » et « Bloqués 24 h » ne disent pas de quoi on parle.
+- **Maintenant** : une phrase en haut du bloc (« Un pare-feu écrit dans ses logs les paquets qu'il bloque. mirador lit ces logs et compte les paquets. ») ; colonnes « Logs du pare-feu », « Paquets bloqués, 24 h » et « Dernier blocage ».
+- **États** : « reçus par mirador », « aucun blocage écrit en 24 h », « aucun » (règle LOG à ajouter), « lecture désactivée », « inconnue ». Dessous, la conséquence : si la règle limite les lignes écrites, il peut y avoir plus de paquets bloqués que le nombre affiché.
+
+**Menaces, coût** : aucun, textes seulement. **Test** : `TestEtatsSources`.

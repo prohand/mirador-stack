@@ -2,6 +2,8 @@
 
 package console
 
+import "slices"
+
 // Page Machines simplifiée (SPEC § 265, demande du 21/12) : petites tuiles
 // pour les machines sans mesures, deux pastilles au plus par tuile (les
 // plus graves), colonne « Adresse utilisée » seulement si elle sert.
@@ -74,6 +76,13 @@ func (t tuileMachine) Pastilles() []string {
 		orange = append(orange, "prises") // grise, en dernier (SPEC § 459)
 	}
 	return append(rouges, orange...)
+}
+
+// Raisons : pastilles de la présentation « Tableau » ; « muette » et « mise à
+// jour en échec » y ont déjà leur colonne (SPEC § 546 : avant, une alerte ou
+// un disque bientôt plein n'y étaient écrits nulle part).
+func (t tuileMachine) Raisons() []string {
+	return slices.DeleteFunc(t.Pastilles(), func(k string) bool { return k == "jamais" || k == "muette" || k == "maj" })
 }
 
 // PastillesVues et PastillesCachees : les premières, et le reste (« +N »).

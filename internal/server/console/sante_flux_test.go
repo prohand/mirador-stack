@@ -194,3 +194,57 @@ func TestSanteScriptBlocage(t *testing.T) {
 	}
 	t.Error("ligne absente de la page")
 }
+
+// Bloc « Sources » (SPEC § 549) : chaque état dit ce qui est reçu et ce que
+// le chiffre ne compte pas.
+func TestEtatsSources(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	fin := b.h.maintenant()
+	h := fin.Add(-2 * time.Hour)
+	mag := func(nom string) *fluxbloques.Magasin {
+		db, err := base.Ouvrir(filepath.Join(t.TempDir(), nom))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { db.Close() })
+		m, err := fluxbloques.Nouveau(ctx, fluxbloques.Options{DB: db, Maintenant: func() time.Time { return h }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	e := mag("e.db")
+	b.c.opt.Flux = fluxbloques.NouveauFlux(e, mag("s.db"))
+	for _, pf := range []string{"boitier", "limitee", "libre"} {
+		e.Recevoir(pf, protocole.FluxBloque{Sens: "entrant", IP: netip.MustParseAddr("203.0.113.5"), Port: 22, Proto: "tcp", N: 3}, h)
+	}
+	e.Ecrire(ctx, true)
+	outil := func(m string) serieTest {
+		return serieTest{[]string{"__name__", "node_firewall_input_rules", "instance", m, "tool", "nftables"}, constante(1)}
+	}
+	serie := func(nom, m string, v float64) serieTest {
+		return serieTest{[]string{"__name__", nom, "instance", m}, constante(v)}
+	}
+	b.metriquesSimulees(t, []serieTest{
+		outil("limitee"), outil("libre"), outil("calme"), outil("sansregle"),
+		serie("node_firewall_log_rules", "limitee", 2), serie("node_firewall_log_rules", "libre", 1), serie("node_firewall_log_rules_unlimited", "libre", 1),
+		serie("node_firewall_log_rules", "calme", 1), serie("node_firewall_log_rules", "sansregle", 0),
+	})
+	attendu := map[string][3]string{
+		"boitier":   {"reçus par mirador", "ok", ""},
+		"limitee":   {"reçus par mirador", "ok", "il peut y avoir plus de paquets bloqués"},
+		"libre":     {"reçus par mirador", "attention", "aucune limite de lignes"},
+		"calme":     {"aucun blocage écrit en 24 h", "ok", "nombre de lignes limité"},
+		"sansregle": {"aucun", "erreur", "règle LOG à ajouter"},
+	}
+	lignes := b.c.tableauSources(ctx, fin)
+	if len(lignes) != len(attendu) {
+		t.Fatalf("%d lignes : %+v", len(lignes), lignes)
+	}
+	for _, l := range lignes {
+		if a := attendu[l.Machine]; l.Journal != a[0] || l.Classe != a[1] || !strings.Contains(l.Detail, a[2]) {
+			t.Errorf("%s : %q %q %q", l.Machine, l.Journal, l.Classe, l.Detail)
+		}
+	}
+}

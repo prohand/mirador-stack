@@ -39,8 +39,9 @@
 {{if ne $f.Vue "site"}}<input type="hidden" name="vue" value="{{$f.Vue}}">{{end}}{{if $f.Filtre}}<input type="hidden" name="filtre" value="{{$f.Filtre}}">{{end}}
 <span class="segment filtre-etat" aria-label="{{t "Filtre"}}">
 <a href="{{$f.Lien "filtre" ""}}"{{if eq $f.Filtre ""}} class="actif" aria-current="page"{{end}}>{{tf "Toutes (%d)" .D.Compteurs.Toutes}}</a>
-<a href="{{$f.Lien "filtre" "problemes"}}"{{if eq $f.Filtre "problemes"}} class="actif" aria-current="page"{{end}} title="{{t "Machines muettes ou dont la mise à jour a échoué"}}">{{tf "Problèmes (%d)" .D.Compteurs.Problemes}}</a>
-<a href="{{$f.Lien "filtre" "agents"}}"{{if eq $f.Filtre "agents"}} class="actif" aria-current="page"{{end}}>{{tf "Agents (%d)" .D.Compteurs.Agents}}</a>
+<a href="{{$f.Lien "filtre" "problemes"}}"{{if eq $f.Filtre "problemes"}} class="actif" aria-current="page"{{end}} title="{{t "Machine muette, alerte en cours, disque bientôt plein ou mise à jour de l'agent en échec"}}">{{tf "Problèmes (%d)" .D.Compteurs.Problemes}}</a>
+{{if or .D.Compteurs.AValider (eq $f.Filtre "valider")}}<a href="{{$f.Lien "filtre" "valider"}}"{{if eq $f.Filtre "valider"}} class="actif" aria-current="page"{{end}} title="{{t "Machines où l'agent a trouvé quelque chose de nouveau à surveiller"}}">{{tf "À valider (%d)" .D.Compteurs.AValider}}</a>
+{{end}}<a href="{{$f.Lien "filtre" "agents"}}"{{if eq $f.Filtre "agents"}} class="actif" aria-current="page"{{end}}>{{tf "Agents (%d)" .D.Compteurs.Agents}}</a>
 <a href="{{$f.Lien "filtre" "collecteurs"}}"{{if eq $f.Filtre "collecteurs"}} class="actif" aria-current="page"{{end}} title="{{t "Collecteurs du LAN et équipements sans agent"}}">{{tf "Équipements (%d)" .D.Compteurs.Collecteurs}}</a>{{if eq $f.Filtre "paquets"}}<a href="{{$f.Lien "filtre" "paquets"}}" class="actif" aria-current="page">{{t "À mettre à jour"}}</a>{{else if eq $f.Filtre "securite"}}<a href="{{$f.Lien "filtre" "securite"}}" class="actif" aria-current="page">{{t "Mises à jour de sécurité"}}</a> <a href="{{$f.Lien "filtre" "paquets"}}">{{t "Toutes les mises à jour"}}</a>{{end}}</span>
 {{if or .D.ChoixSites .D.ChoixGroupes}}<details class="menu-action menu-machines"{{if or $f.Site $f.Groupe}} data-choisi{{end}}><summary class="bouton secondaire"><span>{{if or $f.Site $f.Groupe}}{{if $f.Site}}{{t "Site"}}{{t " : "}}{{$f.Site}}{{end}}{{if and $f.Site $f.Groupe}} · {{end}}{{if $f.Groupe}}{{t "Groupe"}}{{t " : "}}{{$f.Groupe}}{{end}}{{else}}{{t "Site, groupe"}}{{end}}</span><span aria-hidden="true">▾</span></summary><div class="menu-action-boite">
 {{if .D.ChoixSites}}<label>{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixSites}}<option{{if eq . $f.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
@@ -56,7 +57,7 @@
 <div class="machines-groupes" id="machines-groupes" data-vivant="machines alertes" data-affichage-machines="tuiles">
 
 {{range .D.Groupes}}<section class="vue-tuiles bloc-tuiles{{if .Replie}} bloc-replie{{end}}">
-<div class="titre-tuiles">{{if ne $f.Vue "liste"}}<h2>{{if .Titre}}{{.Titre}}{{else if eq $f.Vue "groupe"}}{{t "sans groupe"}}{{else}}{{t "sans site"}}{{end}}</h2>{{end}}<small class="doux">{{.Total}} {{accord .Total "machine(s)"}}</small>{{if .Problemes}}<span class="pastille erreur">{{.Problemes}} {{accord .Problemes "problème(s)"}}</span>{{else}}<span class="pastille ok">{{t "Tout va bien"}}</span>{{end}}{{if .Replie}} <a href="{{.LienTout}}">{{tf "Voir les %d" .Total}}</a>{{end}}</div>
+<div class="titre-tuiles">{{if ne $f.Vue "liste"}}<h2>{{if .Titre}}{{.Titre}}{{else if eq $f.Vue "groupe"}}{{t "sans groupe"}}{{else}}{{t "sans site"}}{{end}}</h2>{{end}}<small class="doux">{{.Total}} {{accord .Total "machine(s)"}}</small>{{template "etat-bloc-machines" .}}{{if .Replie}} <a href="{{.LienTout}}">{{tf "Voir les %d" .Total}}</a>{{end}}</div>
 {{if not .Replie}}{{if .Tuiles}}<div class="grille-tuiles">{{range .Tuiles}}{{template "tuile-machine" .}}{{end}}</div>{{end}}
 {{if .Petites}}<div class="grille-tuiles petites-tuiles" aria-label="{{t "Machines sans mesures"}}">{{range .Petites}}{{template "tuile-machine" .}}{{end}}</div>{{end}}
 {{if .Caches}}<p class="aide"><small>{{tf "Seules les %d machines à regarder sont montrées" (len .Machines)}} · <a href="{{.LienTout}}">{{tf "voir les %d" .Total}}</a></small></p>{{end}}{{end}}
@@ -64,10 +65,10 @@
 <div class="vue-tableau">{{if eq $f.Vue "liste"}}<section class="carte bloc-machines">{{else}}<details class="carte bloc-machines"{{if not .Replie}} open{{end}}>
 <summary><strong class="titre-bloc">{{if .Titre}}{{.Titre}}{{else if eq $f.Vue "groupe"}}{{t "sans groupe"}}{{else}}{{t "sans site"}}{{end}}</strong>
 <span class="doux">· {{.Total}} {{accord .Total "machine(s)"}}</span>
-{{if .Problemes}}<span class="pastille erreur">{{.Problemes}} {{accord .Problemes "problème(s)"}}</span>{{else}}<span class="pastille ok">{{t "Tout va bien"}}</span>{{end}}</summary>{{end}}
+{{template "etat-bloc-machines" .}}</summary>{{end}}
 {{if .Replie}}<p class="aide bloc-replie-texte"><a href="{{.LienTout}}">{{tf "Voir les %d machines" .Total}}</a></p>{{else}}
-<div class="defile"><table data-cartes><thead><tr>{{if $.Admin}}<th class="col-choix"><input type="checkbox" data-masse-tout aria-label="{{t "Tout cocher dans ce bloc"}}"></th>{{end}}<th>{{t "Nom"}}</th>{{if ne $f.Vue "site"}}<th>{{t "Site"}}</th>{{end}}<th>{{t "Type"}}</th>{{if ne $f.Vue "groupe"}}<th>{{t "Groupe"}}</th>{{end}}<th>{{t "Version"}}</th>{{if $.D.AvecAdresse}}<th title="{{t "Adresse du serveur appelée par la machine (MIRADOR_SERVEUR de son agent.conf)"}}">{{t "Adresse utilisée"}}</th>{{end}}<th>{{t "Dernière donnée"}}</th><th></th></tr></thead><tbody>
-{{range .Machines}}<tr{{if .Sous}} class="sous-ligne"{{end}}>
+<div class="defile"><table data-cartes><thead><tr>{{if $.Admin}}<th class="col-choix"><input type="checkbox" data-masse-tout aria-label="{{t "Tout cocher dans ce bloc"}}"></th>{{end}}<th>{{t "Nom"}}</th>{{if ne $f.Vue "site"}}<th>{{t "Site"}}</th>{{end}}<th>{{t "Type"}}</th>{{if ne $f.Vue "groupe"}}<th>{{t "Groupe"}}</th>{{end}}<th>{{t "Version"}}</th>{{if $.D.AvecAdresse}}<th title="{{t "Adresse du serveur appelée par la machine (MIRADOR_SERVEUR de son agent.conf)"}}">{{t "Adresse utilisée"}}</th>{{end}}<th>{{t "Dernière donnée"}}</th><th>{{t "À regarder"}}</th></tr></thead><tbody>
+{{range .Lignes}}{{$t := .}}<tr{{if .Sous}} class="sous-ligne"{{end}}>
 {{if $.Admin}}<td class="col-choix"><input type="checkbox" name="m" value="{{.Nom}}" form="masse" data-masse aria-label="{{t "Choisir"}} {{.Nom}}"></td>{{end}}
 <td>{{if .Sous}}<span class="doux" aria-hidden="true">↳ </span>{{end}}<a href="{{lienMachine .Nom}}">{{.Nom}}</a>{{if .Collecteur}} <span class="pastille info">{{t "Collecteur"}}</span>{{end}}{{if .ReleveePar}} <small class="doux">{{t "relevé par"}} {{.ReleveePar}}</small>{{end}}</td>
 {{if ne $f.Vue "site"}}<td>{{if .Site}}{{.Site}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
@@ -76,7 +77,7 @@
 <td>{{if .Version}}{{.Version}}{{else}}<span class="doux">—</span>{{end}}{{if .MajEchec}} <a class="pastille erreur" href="/machines/{{.Nom}}#maj" title="{{t .MajEchec}} — {{t "cliquer pour réessayer"}}">{{t "Mise à jour en échec"}}</a>{{end}}</td>
 {{if $.D.AvecAdresse}}<td>{{if .AdresseVue}}<code>{{.AdresseVue}}</code>{{if .AutreAdresse}} <a class="pastille attention" href="#autre-adresse" title="{{t "Différente de l'adresse d'ingestion réglée"}}">{{t "autre adresse"}}</a>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td>{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{else}}{{quandS .VuLe}}{{end}}</td>
-<td>{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance" title="{{t "Éléments trouvés par l'agent ou modèles détectés, à valider"}}">{{tf "%d à valider" .AValider}}</a>{{end}}</td>
+<td class="raisons">{{range .Raisons}}{{template "pastille-tuile" (dict "T" $t "K" .)}} {{end}}</td>
 </tr>{{end}}</tbody></table></div>
 {{if .Caches}}<p class="aide"><small>{{tf "Seules les %d machines à regarder sont listées" (len .Machines)}} · <a href="{{.LienTout}}">{{tf "voir les %d" .Total}}</a></small></p>{{end}}{{end}}
 {{if eq $f.Vue "liste"}}</section>{{else}}</details>{{end}}</div>{{else}}{{if .D.Approuvees}}{{template "vide" (t "Aucune machine ne correspond à ce choix.")}}<p><a href="/machines">{{t "Tout afficher"}}</a></p>{{else}}<section class="carte">{{template "vide" (t "Aucune machine approuvée.")}}{{if .Admin}}<p><a class="bouton" href="/machines/add">+ {{t "Ajouter une machine"}}</a></p>{{end}}</section>{{end}}{{end}}
@@ -95,3 +96,4 @@
 {{if .D.Autres}}<details class="carte"><summary><strong>{{tf "Refusées (%d)" (len .D.Autres)}}</strong></summary>
 <ul>{{range .D.Autres}}<li><a href="{{lienMachine .Nom}}">{{.Nom}}</a> — {{if eq .Statut "refusee"}}{{t "refusée"}}{{else}}{{.Statut}}{{end}}</li>{{end}}</ul></details>{{end}}
 {{end}}
+{{/* État d'un bloc : problèmes, puis machines à mettre à jour, comptées à part (SPEC § 546). */}}{{define "etat-bloc-machines"}}{{if .Problemes}}<span class="pastille erreur">{{.Problemes}} {{accord .Problemes "problème(s)"}}</span>{{else if not .Securite}}<span class="pastille ok">{{t "Tout va bien"}}</span>{{end}}{{if .Securite}} <span class="pastille attention">{{tf "%d à mettre à jour" .Securite}}</span>{{end}}{{end}}

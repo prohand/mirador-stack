@@ -94,6 +94,14 @@ section de cette page.
   machine », « Logs du journal », « Logs Docker »).
 
 <a id="machines-en-attente"></a>
+## Machines : les problèmes
+
+- **Un problème** : machine muette, alerte en cours, disque bientôt plein, ou mise à jour de l'agent en échec. Même nombre dans la case
+  « À regarder », le filtre « Problèmes » et à côté de chaque site.
+- **Lequel** : écrit sur la machine. Un clic sur une alerte l'ouvre.
+- **« À mettre à jour »** : paquets de sécurité à installer, comptés à part.
+- **« À valider »** (le chiffre orange du menu) : machines où l'agent a trouvé quelque chose de nouveau à surveiller. Ce n'est pas une panne.
+
 ## Machines en attente d'approbation
 
 - Une ligne par machine, la plus ancienne demande d'abord. Nom, site, type
@@ -425,8 +433,8 @@ cscli machines delete NOM-DU-COMPTE
 - **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
 - **Attaques** : les adresses les plus insistantes depuis hier : SSH, messagerie, connexions à mirador, attaques web, paquets
   bloqués. Moins de 5 mots de passe faux (messagerie et mirador) : une faute de frappe, pas montrée.
-- **Un chiffre du tableau s'ouvre** : la fiche de l'adresse, sur la même période. Pour les blocages : quel pare-feu, quel port, quelle règle.
-  Ports gardés 7 jours, pour les 100 adresses les plus bloquées de chaque heure ; le reste est compté dans « pas notés un par un ». Pareil dans
+- **Un chiffre du tableau s'ouvre** : la fiche de l'adresse, sur la même période. Pour les blocages : quel pare-feu, quel port (ou protocole, comme ICMP), quelle règle.
+  Ports gardés 7 jours, pour les 100 adresses les plus bloquées de chaque heure ; le reste est compté dans « protocole et port pas notés ». Pareil dans
   Flux bloqués, Messagerie, CrowdSec et les classements de Trafic web.
 - **Carte des attaques** (en haut d'Attaques) : un rond par pays, plus grand s'il y a plus d'adresses ; l'Europe a son zoom. Deux cartes
   au choix : les adresses qui ont passé le pare-feu, ou celles qu'il a arrêtées. Depuis hier, ou sur 7 jours.

@@ -93,6 +93,14 @@ this page.
   "Docker logs").
 
 <a id="machines-en-attente"></a>
+## Machines: problems
+
+- **A problem**: silent machine, ongoing alert, disk almost full, or failed agent update. Same number in the "Needs attention" box, the
+  "Problems" filter and next to each site.
+- **Which one**: written on the machine. Click an alert to open it.
+- **"To update"**: security packages to install, counted separately.
+- **"To review"** (the orange number in the menu): machines where the agent found something new to monitor. It is not a failure.
+
 ## Machines waiting for approval
 
 - One row per machine, oldest request first. Name, site, type and group
@@ -419,8 +427,8 @@ cscli machines delete ACCOUNT-NAME
 - **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
 - **Attacks**: the most persistent addresses since yesterday: SSH, mail, logins to mirador, web attacks, blocked packets.
   Fewer than 5 wrong passwords (mail and mirador): a typo, not shown.
-- **A number in the table can be opened**: the page of the address, over the same period. For blocked packets: which firewall, which port,
-  which rule. Ports are kept for 7 days, for the 100 most blocked addresses of each hour; the rest is counted in "not recorded one by one".
+- **A number in the table can be opened**: the page of the address, over the same period. For blocked packets: which firewall, which port
+  (or protocol, such as ICMP), which rule. Ports are kept for 7 days, for the 100 most blocked addresses of each hour; the rest is counted in "protocol and port not recorded".
   Same in Blocked flows, Mail, CrowdSec and the Web traffic rankings.
 - **Attack map** (top of Attacks): one circle per country, bigger when there are more addresses; Europe has its own zoom. Two maps to
   choose from: the addresses that got through the firewall, or those it stopped. Since yesterday, or over 7 days.

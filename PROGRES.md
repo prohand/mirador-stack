@@ -481,12 +481,27 @@
 
 - Bouton montré aussi au téléphone. **Mesures** : rien. **À mettre à jour** : le serveur seulement.
 
+## Machines : un seul compte des problèmes (SPEC § 546) **[À valider]**
+
+- Case, filtre et blocs donnent le même nombre ; chaque machine dit son problème ; paquets de sécurité comptés à part ; filtre « À valider ».
+- **Mesures** : aucune lecture de plus. **À mettre à jour** : le serveur seulement.
+
+## Fiche d'une adresse : protocole sans port (SPEC § 547) **[À valider]**
+
+- « ICMP » ou « GRE » quand il n'y a pas de port ; paquets d'avant la 0.55.0 dits comme tels, avec la bonne heure.
+- **Mesures** : une petite lecture par la clé, seulement s'il reste des paquets sans détail. **À mettre à jour** : le serveur seulement.
+
+## « Mon réseau » au téléphone et « Sources » en clair (SPEC § 548 et 549) **[À valider]**
+
+- Les trois colonnes du schéma tiennent dans la largeur du téléphone. Le bloc « Sources » dit ce qui est reçu et ce qui est compté.
+- **Mesures** : rien de plus côté serveur (dessin resserré par le navigateur). **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537) et 0.54.0 (29/12, SPEC § 538 à 541). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 545.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541) et 0.55.0 (29/12, SPEC § 542 à 545). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 549.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
