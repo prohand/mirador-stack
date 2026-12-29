@@ -75,12 +75,7 @@ func (c *Console) oublierRetirees() {
 }
 
 func (c *Console) lireRetirees(ctx context.Context, maintenant time.Time) []string {
-	q, _, err := c.opt.Metriques.Interroger(0, maintenant.UnixMilli())
-	if err != nil {
-		return nil
-	}
-	stockes, _, err := q.LabelValues(ctx, etiquetteNom, nil)
-	_ = q.Close()
+	stockes, err := c.opt.Metriques.Valeurs(ctx, etiquetteNom, 0, maintenant.UnixMilli())
 	if err != nil || len(stockes) == 0 {
 		return nil
 	}
@@ -111,12 +106,7 @@ func (c *Console) lireRetirees(ctx context.Context, maintenant time.Time) []stri
 	// vient d'arriver envoie déjà, mais le moteur ne la connaît pas encore).
 	partis := c.opt.Alertes.MachinesParties()
 	recents := map[string]bool{}
-	q, _, err = c.opt.Metriques.Interroger(maintenant.Add(-silenceRetiree).UnixMilli(), maintenant.UnixMilli())
-	if err != nil {
-		return nil
-	}
-	vivants, _, err := q.LabelValues(ctx, etiquetteNom, nil)
-	_ = q.Close()
+	vivants, err := c.opt.Metriques.Valeurs(ctx, etiquetteNom, maintenant.Add(-silenceRetiree).UnixMilli(), maintenant.UnixMilli())
 	if err != nil {
 		return nil
 	}

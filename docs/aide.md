@@ -396,7 +396,7 @@ cscli machines delete NOM-DU-COMPTE
 - **Adresse d'un site changée** (avertissement) : un site mène à une adresse qui n'est à aucune de vos machines. Nouvel
   hébergeur ou CDN : « C'est voulu » dans Cybersécurité. Vos autres adresses s'écrivent dans Cybersécurité › Vu d'Internet.
 - **Sous-domaine qui mène à un nom disparu** : retirer l'alias (CNAME) du DNS, quelqu'un d'autre pourrait reprendre ce nom.
-- **« C'est voulu »** : sur un point de « À faire », il n'est plus montré, ici et dans Cybersécurité. Le remettre :
+- **« C'est voulu »** : dans « ⋯ », sur un point de « À faire » ; il n'est plus montré, ici et dans Cybersécurité. Le remettre :
   Cybersécurité, « points acceptés ».
 - **Date d'expiration inconnue** : certaines extensions (`.eu`, `.de`, `.io`, `.be`…) ne la donnent pas. L'écrire dans les
   notes du domaine, champ « Expire le » : mêmes alertes, 30 jours puis 7 jours avant. À changer après chaque renouvellement.
@@ -470,7 +470,8 @@ cscli machines delete NOM-DU-COMPTE
 - **Images Docker** : Réglages › Fonctions › « Images Docker plus récentes » (décoché). mirador demande au registre, une
   fois par jour, si l'étiquette a un contenu plus récent. Pas comparé : image d'un registre privé, construite chez vous,
   ou fixée par `@sha256`.
-- **« C'est voulu »** : cache un point ; il reste dans « points acceptés » en bas de la carte.
+- **« C'est voulu »** (bouton « ⋯ » de la ligne) : cache un point ; il reste dans « points acceptés » en bas de la carte.
+  Plusieurs d'un coup : les cocher, puis choisir en bas de l'écran.
   « C'est voulu partout » : le même point sur toutes les machines.
 - **« Redire dans 30 jours »** : cache le point, puis il revient tout seul. « Remettre » pour le revoir avant.
 - **Vu d'Internet** : écrire vos adresses publiques ; le serveur essaie leurs ports une fois par
@@ -1541,7 +1542,7 @@ standard.
   fois moins de requêtes, réponses lentes. Ce ne sont pas des alertes : aucun message n'est envoyé.
 - **Courbes** : passer la souris (ou toucher) pour lire les valeurs ; glisser pour zoomer, double-clic pour revenir ; cliquer un code
   (2xx, 5xx…) pour le masquer et voir les autres en grand. Un zoom sur 24 h ou 7 jours montre plus de points. Le lien de la page garde
-  le zoom. Plein écran, PNG et CSV en haut à droite.
+  le zoom. Plein écran en haut à droite ; semaine d'avant, PNG et CSV dans « ⋯ ».
 - **15 min et 1 h** : chiffres, courbes et sites rechargés chaque minute.
 - **Temps de réponse** : « > 30 s » = plus long que la plus grande tranche mesurée (« > 2,5 s » tant que l'agent n'est pas à jour).
   Zone grise (ou pointillé, si c'est court) : aucune requête à ce moment, ou des requêtes sans durée (c'est écrit dessus) : leur journal ne

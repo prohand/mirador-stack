@@ -35,7 +35,7 @@ func TestSondesSansEssai249(t *testing.T) {
 	_, corps, _ := b.get(cl, "/probes?vue=machine")
 	for _, attendu := range []string{"<small>Pas encore essayées</small><b>1</b>", "<small>OK</small><b>1</b>",
 		`class="tuile critique zero"`, `<span class="pastille">En attente du 1er essai</span>`, `<span class="pastille ok">Tout va bien</span>`,
-		`data-envoi-frappe`, `<noscript><button class="secondaire petit">Filtrer</button></noscript>`, `class="lien-danger"`} {
+		`data-envoi-frappe`, `<noscript><button class="secondaire petit">Filtrer</button></noscript>`, `class="lien danger"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Sondes : %q absent", attendu)
 		}
@@ -77,7 +77,7 @@ func TestRetouches249(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, regle := range []string{".seul-tel { display: none; }", ".resume-alertes .tuile.zero {", ".tuile-machine.point-erreur { background: var(--carte);",
-		"details.attente-alertes:not([open]) {", "button.lien-danger { background: none;", ".titre-page .actions > .plus-actions { display: none; }"} {
+		"details.volet-alertes:not([open]) {", "button.lien-danger { background: none;", ".titre-page .actions > .plus-actions { display: none; }"} {
 		if n := strings.Count(string(css), regle); n != 1 {
 			t.Errorf("mirador.css : %q trouvé %d fois", regle, n)
 		}

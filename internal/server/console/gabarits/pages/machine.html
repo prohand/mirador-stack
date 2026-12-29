@@ -9,9 +9,9 @@
 </tbody></table></div>{{end}}
 {{define "bloc-notes"}}{{$n := .D.Notes}}<details class="carte section-surveillance bloc-notes" id="notes" data-memoire-ouvert="notes"{{if $n.Texte}} data-ouvrir{{end}}{{with index .Saisie "notes"}} open{{end}}><summary><h2>{{ic "crayon"}}{{t "Notes"}}</h2>{{if $n.Texte}} <span class="doux notes-debut">{{premiereLigne $n.Texte}}</span>{{else}} <span class="pastille">{{t "aucune"}}</span>{{end}}</summary>
 {{if $n.Texte}}<div class="notes-texte">{{$n.Texte}}</div><p class="sous">{{tf "Modifiées %s par %s." (depuisS $n.Le.Unix) $n.Par}}</p>{{else}}<p class="sous">{{t "Rôle, emplacement, contact, où trouver un mot de passe… Pas de mot de passe ici : les notes sont lisibles par tous les comptes qui voient cette machine, et copiées dans les sauvegardes."}}</p>{{end}}
-{{if .Admin}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="notes">
+{{if .Admin}}<details class="dom-ecrire notes-ecrire"{{if or (not $n.Texte) (index .Saisie "notes")}} open{{end}}><summary>{{if $n.Texte}}{{t "Modifier"}}{{else}}{{t "Écrire une note"}}{{end}}</summary><form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="notes">
 <label>{{tf "Texte (%d caractères au plus)" .D.NotesMax}} <textarea name="notes" rows="5" maxlength="{{.D.NotesMax}}" spellcheck="true">{{with index .Saisie "notes"}}{{.}}{{else}}{{$n.Texte}}{{end}}</textarea></label>
-<div class="ligne"><button class="secondaire">{{t "Enregistrer les notes"}}</button></div></form>{{end}}
+<div class="ligne"><button class="secondaire">{{t "Enregistrer les notes"}}</button></div></form></details>{{end}}
 </details>{{end}}
 {{/* Chiffre d'un onglet (SPEC § 261) : la bulle dit ce qu'il compte. */}}
 {{/* Une ligne du tableau des modèles (SPEC § 261) : C (la case), Admin, Groupe, Nom (la machine). */}}

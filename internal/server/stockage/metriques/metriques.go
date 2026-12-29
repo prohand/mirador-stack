@@ -322,6 +322,30 @@ func (m *Moteur) deuxBases(debut, coupe, fin int64) (storage.Querier, bool, erro
 	return storage.NewMergeQuerier([]storage.Querier{qa, qb}, nil, storage.ChainedSeriesMerge), true, nil
 }
 
+// Valeurs : valeurs d'une étiquette présentes sur [debut, fin] (ms), copiées.
+//
+// LabelValues rend des textes qui pointent dans les fichiers de blocs, sans
+// copie. Après Close, le bloc peut être fusionné ou effacé : lire un de ces
+// textes arrête tout le serveur (« fatal error: fault », impossible à
+// rattraper ; plantage du 29/12, SPEC § 537). Toute liste gardée après la
+// lecture passe donc par ici.
+func (m *Moteur) Valeurs(ctx context.Context, etiquette string, debut, fin int64) ([]string, error) {
+	q, _, err := m.Interroger(debut, fin)
+	if err != nil {
+		return nil, err
+	}
+	defer q.Close()
+	vs, _, err := q.LabelValues(ctx, etiquette, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = strings.Clone(v) // avant Close
+	}
+	return out, nil
+}
+
 // Requetes : base brute, pour le moteur d'alertes (lecture seule, PromQL).
 func (m *Moteur) Requetes() storage.Queryable { return m.brut }
 

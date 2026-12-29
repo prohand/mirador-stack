@@ -237,7 +237,7 @@ func TestAlertesEnAttente(t *testing.T) {
 	w := httptest.NewRecorder()
 	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{D: donneesEnCours{Vue: "machine", Attente: attente}})
 	corps := w.Body.String()
-	for _, attendu := range []string{"Aucune alerte en cours.", "En attente</strong> (1)", "MisesAJourSecuriteEnAttente", "dans 28 h 43", `data-nb-alertes="0"`} {
+	for _, attendu := range []string{"Aucune alerte en cours.", `En attente</h2> <span class="pastille">1</span>`, "MisesAJourSecuriteEnAttente", "dans 28 h 43", `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bloc en attente : %q absent", attendu)
 		}
@@ -320,7 +320,7 @@ func TestPrisesEnCharge(t *testing.T) {
 	w := httptest.NewRecorder()
 	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{Admin: true, CSRF: "j", D: donneesEnCours{Vue: "machine", Prises: prises, Retour: "/alerts"}})
 	corps := w.Body.String()
-	for _, attendu := range []string{"Prises en charge</strong> (1)", "par <strong>web:admin</strong> à 14:05", "jusqu'au 15/11 18:05", `value="reprendre"`, `data-nb-alertes="0"`} {
+	for _, attendu := range []string{"Prises en charge</h2> <span class=\"pastille\">1</span>", "par <strong>web:admin</strong> à 14:05", "jusqu'au 15/11 18:05", `value="reprendre"`, `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bloc prises en charge : %q absent", attendu)
 		}

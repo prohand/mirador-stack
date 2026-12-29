@@ -284,7 +284,7 @@ func TestSeparerMasquees(t *testing.T) {
 	w := httptest.NewRecorder()
 	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{D: donneesEnCours{Vue: "machine", Total: 1, Critiques: 1, Masquees: masquees}})
 	corps := w.Body.String()
-	for _, attendu := range []string{"Masquées par une panne</strong> (2)", "Inhibée par AgentMuet (pve1)", "Dépendance : pve1 en panne", `data-nb-alertes="1"`} {
+	for _, attendu := range []string{"Masquées par une panne</h2> <span class=\"pastille\">2</span>", "Inhibée par AgentMuet (pve1)", "Dépendance : pve1 en panne", `data-nb-alertes="1"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bloc des alertes masquées : %q absent", attendu)
 		}

@@ -508,7 +508,7 @@ var mettre = function (t) {
   }
 
   // Barre d'outils de la carte (SPEC § 31) : semaine dernière, agrandir,
-  // export PNG et CSV.
+  // export PNG et CSV (les trois derniers dans « ⋯ »).
   function bouton(texte, titre, action) {
     var b = document.createElement("button");
     b.type = "button";
@@ -541,16 +541,28 @@ var mettre = function (t) {
     if (!el.barreOutils) {
       var barre = document.createElement("div");
       barre.className = "outils-courbe";
-      el.btnComparer = bouton(T("−7 j"), T("Comparer avec la même période il y a 7 jours"), function () {
+      el.btnComparer = bouton(T("Comparer à 7 jours avant"), T("Comparer avec la même période il y a 7 jours"), function () {
         el.comparer = !el.comparer;
         el.btnComparer.classList.toggle("actif", el.comparer);
         el.btnComparer.setAttribute("aria-pressed", el.comparer ? "true" : "false");
+        el.barreOutils.classList.toggle("compare", el.comparer);
         redemander(el);
       });
-      barre.appendChild(el.btnComparer);
       barre.appendChild(bouton("⤢", T("Agrandir (Échap pour revenir)"), function () { pleinEcran(el); }));
-      barre.appendChild(bouton("PNG", T("Enregistrer l'image de la courbe"), function () { exporterPNG(el); }));
-      barre.appendChild(bouton("CSV", T("Enregistrer les valeurs (tableur)"), function () { exporterCSV(el); }));
+      // Le reste dans « ⋯ » (SPEC § 536) : quatre boutons coupaient le titre.
+      var menu = document.createElement("details"), titre = document.createElement("summary"), boite = document.createElement("div");
+      menu.className = "menu-action menu-courbe";
+      titre.className = "outil-courbe";
+      titre.textContent = "⋯";
+      titre.title = T("Comparer, enregistrer");
+      titre.setAttribute("aria-label", T("Comparer, enregistrer"));
+      boite.className = "menu-action-boite liste-actions";
+      boite.appendChild(el.btnComparer);
+      boite.appendChild(bouton(T("Enregistrer l'image (PNG)"), T("Enregistrer l'image de la courbe"), function () { menu.open = false; exporterPNG(el); }));
+      boite.appendChild(bouton(T("Enregistrer les valeurs (CSV)"), T("Enregistrer les valeurs (tableur)"), function () { menu.open = false; exporterCSV(el); }));
+      menu.appendChild(titre);
+      menu.appendChild(boite);
+      barre.appendChild(menu);
       carte.insertBefore(barre, carte.firstChild);
       el.barreOutils = barre;
     }
@@ -704,7 +716,7 @@ var mettre = function (t) {
     // Comparaison réglée pour toute la page (SPEC § 57) : reprise par chaque
     // courbe au premier dessin ; le bouton « −7 j » la change pour une seule.
     if (el.comparer === undefined) { el.comparer = comparerTout; }
-    if (el.btnComparer) { el.btnComparer.classList.toggle("actif", !!el.comparer); }
+    if (el.btnComparer) { el.btnComparer.classList.toggle("actif", !!el.comparer); el.barreOutils.classList.toggle("compare", !!el.comparer); }
     if (el.comparer && source !== "apercu") { source += "&comparer=1"; }
     // Premières courbes d'un tableau (R2, SPEC § 200) : données posées dans
     // la page, servies une fois ; les rafraîchissements les redemandent.

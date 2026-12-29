@@ -178,6 +178,7 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     // Un autre onglet change un réglage : cette page doit suivre.
     const q = await contexte.newPage();
     await q.goto(base + "/account");
+    await q.click(".menu-compte > summary"); // thème sous le nom (SPEC § 536)
     await q.click('button[name=theme][value=sombre]');
     if (!(await refait)) { throw new Error("bloc pas remplacé"); }
     await q.close();
@@ -185,6 +186,7 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   await essai("thèmes de jour et de nuit", async () => {
     const fond = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await p.goto(base + "/account");
+    await p.click(".menu-compte > summary");
     await p.click('button[name=theme][value=clair]');
     await p.waitForTimeout(400);
     const jour = await fond();

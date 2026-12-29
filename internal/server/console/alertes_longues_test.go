@@ -92,7 +92,7 @@ func TestAlertesLongues(t *testing.T) {
 	}
 	for _, page := range []string{"/alerts", "/fragments/alerts?vue=liste"} {
 		s := bloc(page)
-		for _, x := range []string{"(2)", "12 jours", "21 jours", "prise en charge par karim", "à traiter", `/rules/edit/DisqueMaison`, `/rules/except/DisqueMaison?ajouter=pve1`} {
+		for _, x := range []string{`<span class="pastille">2</span>`, "12 jours", "21 jours", "prise en charge par karim", "à traiter", `/rules/edit/DisqueMaison`, `/rules/except/DisqueMaison?ajouter=pve1`} {
 			if !strings.Contains(s, x) {
 				t.Errorf("%s : %q absent de %s", page, x, s)
 			}

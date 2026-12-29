@@ -63,7 +63,7 @@ func TestPageAlertesSimple(t *testing.T) {
 	// 5 : historique replié ; ouvert d'office avec une période ou un filtre.
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, page, _ := b.get(c, "/alerts")
-	if !strings.Contains(page, `<details class="carte historique-alertes" id="historique" data-memoire-ouvert="alertes-bloc-historique">`) {
+	if !strings.Contains(page, `<details class="carte volet-alertes historique-alertes" id="historique" data-memoire-ouvert="alertes-bloc-historique">`) {
 		t.Error("historique pas replié par défaut")
 	}
 	for _, u := range []string{"/alerts?hp=7j", "/alerts?machine=web1"} {

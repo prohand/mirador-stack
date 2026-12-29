@@ -390,7 +390,7 @@ cscli machines delete ACCOUNT-NAME
 - **Address of a website changed** (warning): a website points to an address that belongs to none of your machines. New hosting
   provider or CDN: "This is intended" in Cybersecurity. Your other addresses are written in Cybersecurity › Seen from the Internet.
 - **Subdomain pointing to a name that is gone**: remove the alias (CNAME) from the DNS, someone else could take over that name.
-- **"This is intended"**: on a "To do" item, it is no longer shown, here and in Cybersecurity. To bring it back:
+- **"This is intended"**: under "⋯", on a "To do" item; it is no longer shown, here and in Cybersecurity. To bring it back:
   Cybersecurity, "accepted items".
 - **Unknown expiry date**: some extensions (`.eu`, `.de`, `.io`, `.be`…) do not give it. Write it in the domain's notes, field
   "Expires on": same alerts, 30 days then 7 days before. Change it after each renewal.
@@ -462,7 +462,8 @@ cscli machines delete ACCOUNT-NAME
 - **Windows**: antivirus off or out of date, disk not encrypted.
 - **Docker images**: Settings › Features › "Newer Docker images" (off). Once a day mirador asks the registry whether the
   tag has newer content. Not compared: images from a private registry, built by you, or pinned with `@sha256`.
-- **"This is intended"**: hides an item; it stays under "accepted items" at the bottom of the card.
+- **"This is intended"** ("⋯" button of the line): hides an item; it stays under "accepted items" at the bottom of the card.
+  Several at once: tick them, then choose at the bottom of the screen.
   "This is intended everywhere": the same item on all machines.
 - **"Remind in 30 days"**: hides the item, then it comes back by itself. "Put back" to see it earlier.
 - **Seen from the Internet**: enter your public addresses; the server tries their ports once a day
@@ -1482,7 +1483,7 @@ Containers: nothing to do if the access log goes to standard output.
 - **"Needs attention"**: site that no longer receives anything (its log still being read), more than 5% of 5xx errors, three times
   more or fewer requests, slow responses. These are not alerts: no message is sent.
 - **Charts**: hover (or tap) to read the values; drag to zoom, double-click to go back; click a code (2xx, 5xx…) to hide it and see the
-  others larger. Zooming in 24 h or 7 days shows more points. The page link keeps the zoom. Full screen, PNG and CSV at the top right.
+  others larger. Zooming in 24 h or 7 days shows more points. The page link keeps the zoom. Full screen at the top right; the week before, PNG and CSV under "⋯".
 - **15 min and 1 h**: figures, charts and sites reloaded every minute.
 - **Response time**: “> 30 s” = longer than the largest range measured (“> 2.5 s” until the agent is updated). Grey area
   (or dotted line, if short): no request at that time, or requests without duration (it says which): their log does not give it. A

@@ -1,5 +1,5 @@
 {{define "contenu"}}
-<h1>{{t "Règles d'alerte"}}</h1>
+<div class="titre-page titre-court"><h1>{{t "Règles d'alerte"}}</h1><div class="actions"><a class="bouton" href="/rules/new"><span class="masque-tel">+ {{t "Nouvelle règle"}}</span><span class="seul-tel">+ {{t "Règle"}}</span></a></div></div>
 {{template "onglets-regles" "regles"}}
 {{/* Filtres en boutons avec leur nombre (SPEC § 268), au lieu d'une liste. */}}<form method="get" action="/rules" class="ligne filtres-regles">{{with .D.F}}<input type="hidden" name="f" value="{{.}}">{{end}}
 <input type="search" name="q" value="{{.D.Q}}" placeholder="{{t "Chercher une règle (nom, expression)"}}" aria-label="{{t "Chercher une règle"}}" maxlength="100" data-envoi-frappe>

@@ -28,7 +28,7 @@ func TestAffichage467(t *testing.T) {
 		t.Error("menu : compte, aides et thème ne sont plus dans le même bloc")
 	}
 	for quoi, regle := range map[string]string{
-		"menu au clavier : lien choisi caché par le bloc du bas": ".barre { scroll-padding-bottom: 176px; }",
+		"menu au clavier : lien choisi caché par le bloc du bas": ".barre { scroll-padding-bottom: 84px; }",
 		"menu en haut : entrées hors de l'écran":                 ".appli.menu-haut .barre nav { flex: 1 1 100%; min-width: 0; }",
 		"téléphone : nom de machine coupé dans Sondes":           ".groupe-sondes > summary { flex-wrap: wrap; }",
 		"tablette : texte long du mode administration":           ".masque-tablette { display: none; }",
