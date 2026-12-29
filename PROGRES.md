@@ -436,7 +436,7 @@
 
 ## Liste de blocage : plusieurs essais (SPEC § 538) **[À valider]**
 
-- Le script des serveurs fait cinq essais en deux minutes environ avant de se dire en échec : plus d'alerte pour une mise à jour de mirador.
+- Le script des serveurs fait cinq essais en deux minutes environ avant de se dire en échec, aussi quand le proxy rend une page web à la place de la liste : plus d'alerte pour une mise à jour de mirador.
 - **Mesures** : rien de plus quand le premier essai réussit.
 - **À mettre à jour** : le serveur, puis le script une fois sur chaque serveur (Flux bloqués › Liste de blocage).
 

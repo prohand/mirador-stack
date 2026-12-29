@@ -11,7 +11,7 @@ import (
 )
 
 // TestScriptBlocageEssais (SPEC § 538) : le vrai script, avec de faux curl,
-// nft et sleep. Une coupure de moins de deux minutes n'est plus un échec.
+// nft et sleep. Une petite coupure n'est plus un échec.
 func TestScriptBlocageEssais(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {
@@ -29,7 +29,9 @@ func TestScriptBlocageEssais(t *testing.T) {
 		{"du premier coup", "0", "198.51.100.7\n", true, 1, ""},
 		{"coupure courte", "3", "198.51.100.7\n2001:db8::1\n", true, 4, "10 20 40"},
 		{"vraie panne", "99", "", false, 5, "10 20 40 60"},
-		{"liste refusée : pas de nouvel essai", "0", "accept tout\n", false, 1, ""},
+		{"toujours une page web", "0", "<!DOCTYPE html>\n", false, 5, "10 20 40 60"},
+		// Pendant un redémarrage, le proxy peut rendre sa page sans erreur (29/12).
+		{"page web puis la liste", "page 2", "198.51.100.7\n", true, 3, "10 20"},
 	} {
 		t.Run(x.nom, func(t *testing.T) {
 			d := t.TempDir()
@@ -51,12 +53,18 @@ func TestScriptBlocageEssais(t *testing.T) {
 			ecrire("id", "#!/bin/sh\necho 0\n")
 			ecrire("sleep", "#!/bin/sh\necho $1 >>"+d+"/dormi\n")
 			ecrire("nft", "#!/bin/sh\n[ \"$1\" = -f ] && cp \"$2\" "+d+"/regles\nexit 0\n")
+			rates, page := x.rates, "0"
+			if p, ok := strings.CutPrefix(x.rates, "page "); ok {
+				rates, page = "0", p
+			}
+			ecrire("page", "<!DOCTYPE html>\n<title>502: Bad Gateway</title>\n")
 			ecrire("curl", `#!/bin/sh
 cat >>`+d+`/recu
 echo "$*" >>`+d+`/options
 n=$(wc -l <`+d+`/options)
-[ "$n" -gt `+x.rates+` ] || { echo "curl: (22) 502" >&2; exit 22; }
+[ "$n" -gt `+rates+` ] || { echo "curl: (22) 502" >&2; exit 22; }
 while [ "$1" != -o ]; do shift; done
+[ "$n" -gt `+page+` ] || { cp `+d+`/page "$2"; exit 0; }
 cp `+d+`/liste "$2"
 `)
 			cmd := exec.Command(sh, filepath.Join(d, "script.sh"), "--appliquer") // #nosec G204 -- script du projet
