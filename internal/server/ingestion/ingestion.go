@@ -28,6 +28,7 @@ import (
 	"io"
 	"log/slog"
 	"mirador-stack/internal/server/charge"
+	essais "mirador-stack/internal/sondes"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -83,6 +84,11 @@ type Options struct {
 	// relevé, SPEC § 184) ; nil : rien. Appelé dans la requête : doit
 	// rester rapide.
 	ApresMetriques func(machine int64, t time.Time)
+
+	// ApresSonde : essai d'une sonde d'un collecteur rangé, avec ses échecs de
+	// suite (alertes réévaluées dès qu'elle tombe ou revient, SPEC § 523) ;
+	// nil : rien. Même consigne : rapide.
+	ApresSonde func(machine int64, sonde string, echecs int)
 
 	// Flux : flux bloqués (SPEC § 135) lus dans les lignes reçues, avant
 	// écriture ; renvoie les lignes à ranger (les comptages du collecteur
@@ -856,6 +862,13 @@ type rangement struct {
 	vusEq                                                                 map[string]int64 // équipements pour lesquels des points sont arrivés → point le plus récent (ms)
 	dernier                                                               int64            // point le plus récent de la requête (ms)
 	adresses                                                              *string          // réglage « Adresses des clients », lu au premier besoin
+	sondes                                                                []sondeRecue     // essais des sondes de ce lot (ApresSonde)
+}
+
+// sondeRecue : échecs de suite d'une sonde de collecteur.
+type sondeRecue struct {
+	nom    string
+	echecs int
 }
 
 // adresseClient : l'adresse d'un visiteur suit le réglage du serveur, même
@@ -955,6 +968,17 @@ func (rg *rangement) lot(series []stockage.Serie) error {
 	}
 	rg.series += len(series)
 	rg.points += points
+	if rg.g.opt.ApresSonde != nil && rg.m.Type == "collecteur" {
+		for i := range series {
+			s := &series[i]
+			if s.Valeur("__name__") != essais.SerieEchecsSuite || s.Valeur("job") != "sondes" {
+				continue
+			}
+			if n := s.Points[len(s.Points)-1].V; n >= 0 && n <= 1e6 { // NaN compris : ignoré
+				rg.sondes = append(rg.sondes, sondeRecue{s.Valeur("sonde"), int(n)})
+			}
+		}
+	}
 	return nil
 }
 
@@ -994,6 +1018,9 @@ func (rg *rangement) finir() {
 		g.mu.Unlock()
 		if g.opt.ApresMetriques != nil {
 			g.opt.ApresMetriques(m.ID, maintenant)
+		}
+		for _, x := range rg.sondes {
+			g.opt.ApresSonde(m.ID, x.nom, x.echecs)
 		}
 	}
 	g.Compteurs.Series.Add(uint64(rg.series)) // #nosec G115 -- compteur ≥ 0

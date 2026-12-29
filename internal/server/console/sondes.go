@@ -212,7 +212,10 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		"perte":  derniere("mirador_sonde_perte_ratio"), // ping (SPEC § 244)
 		// Secondes depuis le dernier essai (horodatage du point, posé à la
 		// fin de l'essai : collecteur.LotSonde) ; retour du 12/12.
-		"age": `min by ` + par + ` (lag(mirador_sonde_succes[` + fenetreSondes + `]))`,
+		// Lue sur la durée, envoyée à chaque essai ; le succès manque après un
+		// essai de confirmation raté (SPEC § 523).
+		"age":    `min by ` + par + ` (lag(mirador_sonde_duree_secondes[` + fenetreSondes + `]))`,
+		"echecs": derniere(essais.SerieEchecsSuite),
 		// Fin du certificat du site (sondes HTTPS, SPEC § 89).
 		"certif": derniere("mirador_sonde_certificat_fin_timestamp_seconds"),
 	} {
@@ -297,7 +300,7 @@ func (c *Console) nbSondesEnEchec(ctx context.Context, t time.Time) int {
 		}
 	}
 	ages := map[string]float64{}
-	if es, err := c.instant(ctx, `min by (instance, sonde) (lag(mirador_sonde_succes[`+fenetreSondes+`]))`, t); err == nil {
+	if es, err := c.instant(ctx, `min by (instance, sonde) (lag(mirador_sonde_duree_secondes[`+fenetreSondes+`]))`, t); err == nil {
 		for _, e := range es {
 			ages[cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))] = e.Valeur
 		}
@@ -608,6 +611,9 @@ func heuresEssai(lues map[string]map[string]alertes.Echantillon, s essais.Sonde,
 	}
 	d := time.UnixMilli(int64(e.Valeur * 1000))
 	intervalle, _ := s.Durees()
+	if n := lues["echecs"][k].Valeur; n > 0 && n < 3 { // essai rapproché après un échec
+		intervalle = essais.AttenteApres(int(n), intervalle)
+	}
 	p := d.Add(intervalle)
 	f := Fuseau()
 	return d.In(f).Format("15:04:05"), p.In(f).Format("15:04:05"), p.Add(margeEnvoi).Before(t)

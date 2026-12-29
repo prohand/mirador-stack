@@ -256,7 +256,10 @@ func Ouvrir(opt Options) (*Moteur, error) {
 	}
 	// Un cran de compression de plus (SPEC § 518) : 12 % de place en moins,
 	// 3 Mo de mémoire en plus. Les blocs déjà écrits se lisent pareil.
-	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedBetterCompression), zstd.WithEncoderConcurrency(1))
+	// Fenêtre à la mesure des blocs (SPEC § 523) : par défaut 8 Mio, donc
+	// 16 Mio réservés pour des blocs de 256 Kio. Même place sur le disque.
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedBetterCompression), zstd.WithEncoderConcurrency(1),
+		zstd.WithWindowSize(fenetreCompression))
 	if err != nil {
 		return nil, err
 	}

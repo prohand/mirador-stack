@@ -192,6 +192,7 @@ func LotSonde(s essais.Sonde, r essais.Resultat, t time.Time) *metrics.Batch {
 	}
 	b := metrics.NewBatch(4, base)
 	b.Reset(t.UnixMilli())
+	b.Urgent = !r.OK || r.Retour
 	for nom, v := range essais.Valeurs(s, r) {
 		b.Add(nom, v)
 	}

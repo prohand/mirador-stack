@@ -72,6 +72,8 @@ var NiveauJournal slog.LevelVar
 
 // Serveur : état du serveur en marche.
 type Serveur struct {
+	sondesBasses sondesBasses // sondes en échec (réveil des alertes, sondes_reveil.go)
+
 	redim   chan struct{} // taille du parc changée dans l'interface (parc.go)
 	cfg     config.Serveur
 	cle     []byte // clé de chiffrement des secrets (jamais journalisée)
@@ -364,7 +366,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				s.alertes.Reveiller()
 			}
 		},
-		Flux: s.flux.Trier})
+		ApresSonde: s.sondeEssayee,
+		Flux:       s.flux.Trier})
 	magTrafic := &trafic.Magasin{DB: s.db}
 	s.trafic = &trafic.Recepteur{Ingestion: s.ing, Magasin: magTrafic, Journal: journal.With("composant", "trafic")}
 	hubDirect := direct.Nouveau() // direct des pages des machines (SPEC § 97)

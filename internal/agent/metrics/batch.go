@@ -42,6 +42,8 @@ type Batch struct {
 	Samples []Sample
 	// Ignored : points refusés (trop d'étiquettes), signe d'un bogue.
 	Ignored int
+	// Urgent : une alerte en dépend, le collecteur l'envoie tout de suite.
+	Urgent bool
 }
 
 // NewBatch prépare un lot avec une capacité initiale (évite les
@@ -55,6 +57,7 @@ func (b *Batch) Reset(timestampMs int64) {
 	b.TimestampMs = timestampMs
 	b.Samples = b.Samples[:0]
 	b.Ignored = 0
+	b.Urgent = false
 }
 
 // Add ajoute un point. Les étiquettes sont copiées : l'appelant peut réutiliser
