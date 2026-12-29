@@ -2444,6 +2444,8 @@ form.en-ligne { display: inline; }
 .plis-maj .corps { padding: 0 16px 14px; }
 /* « Vérifier maintenant » (retour du 21/11) : retour sur la ligne de la
    sonde, mise en avant, au lieu du haut de la page. */
+/* Lien vers un bloc : son titre s'arrête sous la barre du téléphone et les onglets collants (SPEC § 522). */
+:where(main .carte, main .maj-ligne, main .surv-services)[id] { scroll-margin-top: 70px; }
 tr[id^="sonde-"] { scroll-margin-top: 90px; }
 tr[id^="sonde-"]:target td { background: var(--accent-fond); }
 @media (max-width: 640px) { table.en-cartes tr[id^="sonde-"]:target { box-shadow: 0 0 0 2px var(--accent); } }

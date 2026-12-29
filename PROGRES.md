@@ -383,12 +383,16 @@
     Le déchiffrement ne redemande plus de mémoire à chaque bloc : 9 Mo en tout au lieu de 324, restauration comprise.
 - **À mettre à jour** : le serveur ; les agents Linux pour « Ce qui remplit les disques ».
 
+## Lien vers un bloc : titre visible (SPEC § 522) **[À valider]**
+
+- Une règle de style : aucun coût mesurable. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514) et 0.50.0 (SPEC § 515 à 518). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 521.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518) et 0.51.0 (SPEC § 519 à 521). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 522.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
