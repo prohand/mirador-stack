@@ -459,12 +459,34 @@
   Lecture du disque aussi longue qu'avec `MemoryHigh` (34 et 35 s). La mémoire demandée est rendue aussitôt : 33 Mio au plus pour l'assistant, 46 pour l'agent, seulement près de la limite.
 - **À mettre à jour** : les agents. Pas de script à relancer ; l'assistant se remplace seul. Retirer `MIRADOR_PLACE_DISQUE=non` là où il a été mis pour attendre.
 
+## Trafic web : fausses lenteurs, « Masquer » (SPEC § 542) **[À valider]**
+
+- Les pages de mirador gardées ouvertes ne comptent plus comme lentes. « Masquer » sur les lignes de « À regarder ».
+- **Mesures** : une comparaison de texte par requête web lue, une lecture de réglage par page. Rien de plus sur le disque.
+- **À mettre à jour** : le serveur, puis les agents qui lisent les journaux web.
+
+## Un chiffre ouvre ce qu'il compte (SPEC § 543) **[À valider]**
+
+- Attaques, Flux bloqués, Messagerie, CrowdSec, Trafic web. Nouveau : ports et règles qui ont bloqué une adresse.
+- **Mesures** (7 jours, 3 000 adresses et 20 000 blocages par heure, bien plus qu'un parc ordinaire) : `flux.db` 13,2 Mo au lieu de 7,9 ; 0,9 µs de plus par blocage ; 33 ms au lieu de 22 pour écrire une heure ; lecture des ports d'une adresse 6 ms. Mémoire : 10 000 détails au plus.
+- **À mettre à jour** : le serveur seulement. Les ports sont notés à partir de la mise à jour.
+
+## Chercher une adresse dans les logs (SPEC § 544) **[À valider]**
+
+- **Mesures** (1 382 400 lignes, 980 blocs, 24 h) : une adresse absente 21 ms, 21 blocs lus ; avant, un morceau de texte lisait les 980 blocs en 972 ms. Morceau de phrase : 972 → 38 ms. Logs écrits avant la mise à jour : 371 ms.
+  Écriture : 3,9 µs par ligne au lieu de 3,7. Disque : 35,8 Mo au lieu de 35,0.
+- **À mettre à jour** : le serveur seulement. Plein effet un jour après.
+
+## « En direct » au téléphone (SPEC § 545) **[À valider]**
+
+- Bouton montré aussi au téléphone. **Mesures** : rien. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533) et 0.53.0 (29/12, SPEC § 534 à 537). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 541.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537) et 0.54.0 (29/12, SPEC § 538 à 541). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 545.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

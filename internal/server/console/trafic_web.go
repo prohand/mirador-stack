@@ -171,9 +171,11 @@ type donneesTW struct {
 	Vide                bool
 	Erreur              string
 	ARegarder           []regarderTW // SPEC § 440
-	Fragment            string       // adresse rechargée en fond, toutes les Auto secondes
-	FragmentSites       string       // le tableau des sites
-	Partie              string       // fragment demandé
+	Masquees            []regarderTW // masquées par l'utilisateur (SPEC § 542)
+	masques             []masqueTW
+	Fragment            string // adresse rechargée en fond, toutes les Auto secondes
+	FragmentSites       string // le tableau des sites
+	Partie              string // fragment demandé
 	Auto                int
 	Quand               string // « hier à la même heure »…
 	Ecart               string // toutes les requêtes, par rapport à la veille
@@ -205,6 +207,7 @@ func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("POST /web-traffic/mask-history", c.admin(c.postMasquerTW))
 	c.mux.HandleFunc("POST /web-traffic/format", c.admin(c.postFormatTW))
 	c.mux.HandleFunc("POST /web-traffic/fallback", c.admin(c.postRepliTW))
+	c.mux.HandleFunc("POST /web-traffic/hide", c.admin(c.postMasqueTW))
 }
 
 // traficWebActif : module « Trafic web » coché (Réglages › Interface ›
@@ -328,6 +331,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 				lieux[x.Nom] = x.Site
 			}
 		}
+		d.masques = c.lireMasquesTW(ctx)
 		d.comparerTW(q, p, v, lignes, m.avant, lieux)
 		if p.Duree <= time.Hour {
 			d.Auto, d.Fragment = 60, "/fragments"+lienTW(v, "", "")

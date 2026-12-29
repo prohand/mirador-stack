@@ -94,7 +94,7 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 				}
 			}
 		}
-		d.Classement = c.classementFlux(b, v, outils, rangs, d.Sortant, d.GeoIP)
+		d.Classement = c.classementFlux(b, v, d.fiche, outils, rangs, d.Sortant, d.GeoIP)
 		d.Chemins = cheminsVue(b.Chemins, v)
 		d.Ariane = []lienFlux{{i18n.T(d.l, "Tous les pare-feu") + " · " + i18n.Valeur(d.l, nombreLisible(nb)), "", true}}
 		d.TitreChoix = i18n.T(d.l, map[string]string{"site": "Sites", "groupe": "Groupes"}[par])
@@ -126,7 +126,7 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 			}
 		}
 		d.Sankey = construireSankey(bs, v, outils, rs)
-		d.Classement = c.classementFlux(bs, v, outils, rs, d.Sortant, d.GeoIP)
+		d.Classement = c.classementFlux(bs, v, d.fiche, outils, rs, d.Sortant, d.GeoIP)
 		d.Chemins = cheminsVue(bs.Chemins, v)
 		d.Ariane = []lienFlux{{i18n.T(d.l, "Tous les pare-feu"), tous, false}}
 		if f.PareFeu == "" {
@@ -151,7 +151,7 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 	default:
 		// Petit parc, ou regroupement « Machine » : une machine par bloc.
 		d.Sankey = construireSankey(b, v, outils, rangs)
-		d.Classement = c.classementFlux(b, v, outils, rangs, d.Sortant, d.GeoIP)
+		d.Classement = c.classementFlux(b, v, d.fiche, outils, rangs, d.Sortant, d.GeoIP)
 		d.Chemins = cheminsVue(b.Chemins, v)
 		if nb > 1 || f.PareFeu != "" {
 			d.TitreChoix = i18n.T(d.l, "Pare-feu")

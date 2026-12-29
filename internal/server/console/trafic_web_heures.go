@@ -4,6 +4,7 @@ package console
 
 import (
 	"errors"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +20,8 @@ import (
 // entreeClassTW : une ligne d'un classement.
 type entreeClassTW struct {
 	Nom, Drapeau, N string
-	Scan            bool // client : rien que des réponses 4xx
+	Lien            string // page Requêtes HTTP, avec ce filtre (SPEC § 543)
+	Scan            bool   // client : rien que des réponses 4xx
 }
 
 // listeClassTW : un classement (chemins, clients…).
@@ -40,6 +42,10 @@ type classementsTW struct {
 	// LienPays : page Requêtes HTTP, à compléter par le code du pays.
 	LienPays string
 }
+
+// filtresClassTW : filtre de la page Requêtes HTTP qui correspond à une liste.
+var filtresClassTW = map[int]string{traficweb.ListeChemins: "chemin", traficweb.ListeClients: "client", traficweb.ListePays: "pays",
+	traficweb.ListeLogiciels: "logiciel", traficweb.ListeCodes: "codes"}
 
 // parListeTW : lignes montrées par classement.
 const parListeTW = 10
@@ -104,10 +110,17 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 		return k
 	}
 	pays := c.paysTW(ctx)
+	requetes := d.Onglet.LienRequetes + "?"
+	if strings.Contains(d.Onglet.LienRequetes, "?") {
+		requetes = d.Onglet.LienRequetes + "&"
+	}
 	ajout := func(titre string, liste int, remarque string, ligne func(x traficweb.Classement) entreeClassTW) {
 		l := listeClassTW{Titre: titre, Remarque: remarque}
 		for _, x := range cp.Listes[liste] {
 			e := ligne(x)
+			if f := filtresClassTW[liste]; f != "" && x.Nom != "" && x.Nom != "autres" && x.Nom != "?" {
+				e.Lien = requetes + f + "=" + url.QueryEscape(x.Nom)
+			}
 			e.N = q.nombreTW(float64(x.N))
 			l.Entrees = append(l.Entrees, e)
 		}
@@ -132,10 +145,7 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 	ajout(q.T("Pays"), traficweb.ListePays, remPays, func(x traficweb.Classement) entreeClassTW {
 		return entreeClassTW{Nom: x.Nom, Drapeau: drapeau(x.Nom)}
 	})
-	k.LienPays = d.Onglet.LienRequetes + "?pays="
-	if strings.Contains(d.Onglet.LienRequetes, "?") {
-		k.LienPays = d.Onglet.LienRequetes + "&pays="
-	}
+	k.LienPays = requetes + "pays="
 	k.Monde = carteHeuresTW(q.l, cp.Pays, c.maisonCarte(ctx), func(code string) string { return k.LienPays + code })
 	ajout(q.T("Logiciels"), traficweb.ListeLogiciels, "", simple)
 	ajout(q.T("Codes"), traficweb.ListeCodes, "", simple)

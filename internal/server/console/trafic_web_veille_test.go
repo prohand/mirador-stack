@@ -14,6 +14,7 @@ import (
 	"github.com/prometheus/prometheus/tsdb"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/auth"
 )
 
 // Comparaison avec la veille et liste « À regarder » (SPEC § 440).
@@ -99,4 +100,32 @@ func TestTraficWebVeille(t *testing.T) {
 	// Site muet choisi : la page est vide, mais elle dit pourquoi.
 	_, corps, _ = b.get(cl, "/web-traffic?site=muet.exemple.fr")
 	pageContient(t, corps, []string{"Aucune requête reçue sur la période", "Ne reçoit plus rien"}, nil)
+
+	// « Masquer » (SPEC § 542) : la ligne passe dans « Masqués », les autres restent.
+	action := func(a string) {
+		b.post(cl, "/web-traffic/hide", url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "action": {a}, "genre": {"lent"}, "machine": {"web1"}, "site": {"lent.exemple.fr"}, "serveur": {"nginx"}, "retour": {"/web-traffic"}})
+	}
+	action("masquer")
+	if got := strings.Join(lire("24h"), " | "); !strings.HasPrefix(got, "Erreurs du serveur casse | stable") {
+		t.Errorf("masqué : %s", got)
+	}
+	_, corps, _ = b.get(cl, "/web-traffic?periode=24h")
+	pageContient(t, corps, []string{`id="tw-masquees"`, "Remettre : Réponses lentes, lent.exemple.fr", "masqué sans date de fin", "Masquer : Erreurs du serveur, casse.exemple.fr"}, []string{"Masquer : Réponses lentes"})
+	action("remettre")
+	if got := strings.Join(lire("24h"), " | "); !strings.Contains(got, "Réponses lentes lent") {
+		t.Errorf("remis : %s", got)
+	}
+	if err := auth.CreerUtilisateur(t.Context(), b.db, "lea", auth.RoleLecture, "mot de passe de lea", "test", "", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	lea := b.client()
+	b.post(lea, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, corps, _ = b.get(lea, "/login/2fa-setup")
+	sl := strings.ReplaceAll(trouver(t, reSecret, corps), " ", "")
+	b.post(lea, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
+	_, corps, _ = b.get(lea, "/web-traffic?periode=24h")
+	pageContient(t, corps, []string{"Réponses lentes"}, []string{"/web-traffic/hide"})
+	if code, _, _ := b.post(lea, "/web-traffic/hide", url.Values{"csrf": {b.csrf(lea, "/account")}, "action": {"masquer"}, "genre": {"lent"}, "machine": {"web1"}, "site": {"x"}}); code != 403 {
+		t.Errorf("lecture : masquer → %d", code)
+	}
 }

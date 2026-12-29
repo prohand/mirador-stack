@@ -119,12 +119,12 @@ func (c *Console) ecrireLotEchecs(ctx context.Context, lot map[string]echecAdres
 // debutJour : minuit UTC, en secondes.
 func debutJour(t time.Time) int64 { return t.Unix() / 86400 * 86400 }
 
-// refusConsole : adresses refusées par l'interface sur 7 jours, et le total.
-// ip : cette adresse seulement.
-func (c *Console) refusConsole(ctx context.Context, t time.Time, ip string) (l []compteLieu, total int, err error) {
+// refusConsole : adresses refusées par l'interface depuis ce jour (UTC), et le
+// total. ip : cette adresse seulement.
+func (c *Console) refusConsole(ctx context.Context, debut, t time.Time, ip string) (l []compteLieu, total int, err error) {
 	c.ecrireEchecs(ctx, t) // l'essai d'il y a dix secondes est montré aussi
 	err = c.parcourirLignes(ctx, `SELECT ip, sum(n), max(derniere) FROM console_echecs WHERE jour >= ?1 AND (?2 = '' OR ip = ?2)
-		GROUP BY ip ORDER BY 2 DESC, 1`, []any{debutJour(t.AddDate(0, 0, 1-joursCyber)), ip}, func(lire func(...any) error) error {
+		GROUP BY ip ORDER BY 2 DESC, 1`, []any{debutJour(debut), ip}, func(lire func(...any) error) error {
 		var x compteLieu
 		err := lire(&x.Nom, &x.N, &x.Le)
 		total += x.N
@@ -514,7 +514,7 @@ func (c *Console) ligneResumeSecurite(ctx context.Context, debut, fin time.Time,
 	ajouter(nbChange, "changement(s) de comptes, droits ou fichiers sensibles")
 	ssh, _ := c.courbesCyber(ctx, fin)
 	ajouter(ssh.Total, "connexion(s) SSH ratée(s)")
-	if _, n, err := c.refusConsole(ctx, fin, ""); err == nil && n >= 10 { // moins : fautes de frappe
+	if _, n, err := c.refusConsole(ctx, debutAttaques(true, fin), fin, ""); err == nil && n >= 10 { // moins : fautes de frappe
 		ajouter(n, "connexion(s) ratée(s) à mirador")
 	}
 	if len(parts) == 0 {

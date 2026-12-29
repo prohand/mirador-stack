@@ -127,7 +127,7 @@ func TestEchecsConsole(t *testing.T) {
 	}
 	b.c.noterEchec("::ffff:203.0.113.8", "x", "essai") // même adresse
 	b.c.noterEchec("invalid IP", "x", "essai")
-	l, n, err := b.c.refusConsole(t.Context(), m, "")
+	l, n, err := b.c.refusConsole(t.Context(), debutAttaques(true, m), m, "")
 	if err != nil || n != 4 || len(l) != 1 || l[0].Nom != "203.0.113.8" || l[0].N != 4 {
 		t.Fatalf("%+v, %d, %v", l, n, err)
 	}
@@ -149,7 +149,7 @@ func TestEchecsConsole(t *testing.T) {
 	if lignes != maxEchecsJour {
 		t.Errorf("lignes : %d", lignes)
 	}
-	if l, _, _ := b.c.refusConsole(t.Context(), m, "203.0.113.8"); len(l) != 1 || l[0].N != 4 {
+	if l, _, _ := b.c.refusConsole(t.Context(), debutAttaques(true, m), m, "203.0.113.8"); len(l) != 1 || l[0].N != 4 {
 		t.Errorf("la plus insistante a été perdue : %+v", l)
 	}
 	b.c.noterEchec("203.0.113.8", "x", "essai")

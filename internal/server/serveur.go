@@ -288,7 +288,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			return echec(fmt.Errorf("base des flux bloqués (%s) : %w", nom, err))
 		}
 		ouverts = append(ouverts, s.dbFlux[i].Close)
-		if magasins[i], err = fluxbloques.Nouveau(ctx, fluxbloques.Options{DB: s.dbFlux[i], Pays: s.geo.Pays,
+		if magasins[i], err = fluxbloques.Nouveau(ctx, fluxbloques.Options{DB: s.dbFlux[i], Pays: s.geo.Pays, Detail: i == 0,
 			Journal: journal.With("composant", "flux", "base", nom)}); err != nil {
 			return echec(fmt.Errorf("flux bloqués : %w", err))
 		}
