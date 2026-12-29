@@ -6934,44 +6934,59 @@ form:has(select[name="duree"] option[value="libre"]:checked) .cs-libre { display
 @media print { .cs-periode, .cs-filtres, .cs-outils, .cs-serveurs { display: none; } }
 @media (forced-colors: active) { .cs-histo rect.cs-avec { fill: CanvasText; } .cs-histo rect.cs-sans { fill: GrayText; } .cs-cles i, .cs-maison, .cs-voyant::before, .cs-rang li i, .cs-reste i { forced-color-adjust: none; } }
 
-/* --- Carte des attaques (SPEC § 510) ----------------------------------------------- */
+/* --- Carte des attaques (SPEC § 510, 515) ----------------------------------------------- */
 /* Orange : a passé le pare-feu. Bleu : seulement arrêtées. */
-.carte-attaques { --ca-1: #FFE3CF; --ca-2: #FDC9A5; --ca-3: #F79A66; --ca-4: #E5693A; --ca-5: #C8402A; --ca-arret: #A9C1EC; --ca-trait: #5B7FC7; --ca-rien: #EEF2F8; }
-:root[data-theme="sombre"] .carte-attaques { --ca-1: #4A2A2A; --ca-2: #67302B; --ca-3: #8A3626; --ca-4: #B2421F; --ca-5: #E0521F; --ca-arret: #2F4E8C; --ca-trait: #6E94E0; --ca-rien: #141E33; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .carte-attaques { --ca-1: #4A2A2A; --ca-2: #67302B; --ca-3: #8A3626; --ca-4: #B2421F; --ca-5: #E0521F; --ca-arret: #2F4E8C; --ca-trait: #6E94E0; --ca-rien: #141E33; } }
-.ca-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 0 26px; }
-.ca-tete h2 { margin: 0; color: var(--fc-texte); } .ca-tete .bouton { flex: none; }
-.carte-attaques .cs-chiffres { padding-top: 14px; } .carte-attaques .cs-tenues { margin: 0; } .carte-attaques .cs-tenues b { font-size: 60px; }
-.ca-passe, .ca-arret { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; background: var(--ca-4); } .ca-arret { background: var(--ca-trait); }
-.ca-arretees { margin: 12px 0 0; font-size: 14px; color: var(--fc-pale); } .ca-arretees b { color: var(--fc-texte); font-size: 18px; margin-right: 2px; }
-.ca-genres { list-style: none; margin: 20px 0 0; padding: 0; }
+.carte-attaques { --ca-passe: #C8402A; --ca-arret: #3F66B3; --ca-chiffre-p: #fff; --ca-chiffre-a: #fff; --ca-rien: #EEF2F8; }
+:root[data-theme="sombre"] .carte-attaques { --ca-passe: #BE4A24; --ca-arret: #6E94E0; --ca-chiffre-a: #0A1020; --ca-rien: #141E33; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .carte-attaques { --ca-passe: #BE4A24; --ca-arret: #6E94E0; --ca-chiffre-a: #0A1020; --ca-rien: #141E33; } }
+.carte-attaques .cs-haut { --ca-vu: var(--ca-passe); --ca-chiffre: var(--ca-chiffre-p); } .ca-bleue.carte-attaques .cs-haut { --ca-vu: var(--ca-arret); --ca-chiffre: var(--ca-chiffre-a); }
+.ca-tete { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 12px; padding: 16px 18px 0 26px; }
+.ca-tete h2 { margin: 0; color: var(--fc-texte); } .ca-outils { display: flex; align-items: center; gap: 10px; } .ca-tete .bouton { flex: none; }
+.ca-passe, .ca-arret { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--ca-passe); } .ca-arret { background: var(--ca-arret); }
+.carte-attaques .cs-chiffres { padding-top: 16px; }
+.ca-cotes { display: grid; gap: 8px; }
+.cs-chiffres .ca-cotes a { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid var(--fc-bord); border-radius: 12px; color: var(--fc-texte); text-decoration: none; font-size: 14px; text-wrap: balance; }
+.cs-chiffres .ca-cotes a:hover { background: var(--fc-port); text-decoration: none; }
+.cs-chiffres .ca-passees[aria-current] { border-color: var(--ca-passe); box-shadow: inset 0 0 0 1px var(--ca-passe); } .cs-chiffres .ca-arretees[aria-current] { border-color: var(--ca-arret); box-shadow: inset 0 0 0 1px var(--ca-arret); }
+.ca-cotes b { font-size: 36px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .ca-cotes small { color: var(--fc-pale); font-size: 12.5px; }
+.ca-genres { list-style: none; margin: 18px 0 0; padding: 0; }
 .ca-genres a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 8px 10px; margin: 0 -10px; border-radius: 9px; font-size: 14px; }
-.cs-chiffres .ca-genres a:hover { background: var(--fc-neuf); text-decoration: none; } .ca-genres a[aria-current] { background: var(--fc-port); font-weight: 600; }
+.cs-chiffres .ca-genres a:hover { background: var(--fc-port); text-decoration: none; } .ca-genres a[aria-current] { background: var(--fc-port); font-weight: 600; }
 .ca-genres b { font-variant-numeric: tabular-nums; }
 .ca-genres progress { grid-column: 1 / -1; appearance: none; width: 100%; height: 3px; border: 0; border-radius: 2px; overflow: hidden; background: var(--fc-bord); }
-.ca-genres progress::-webkit-progress-bar { background: var(--fc-bord); } .ca-genres progress::-webkit-progress-value { background: var(--ca-4); } .ca-genres progress::-moz-progress-bar { background: var(--ca-4); }
-.carte-attaques .flux-monde .n0 { fill: var(--ca-rien); } .carte-attaques .flux-monde .arret { fill: var(--ca-arret); }
-.carte-attaques .flux-monde .n1 { fill: var(--ca-1); } .carte-attaques .flux-monde .n2 { fill: var(--ca-2); } .carte-attaques .flux-monde .n3 { fill: var(--ca-3); }
-.carte-attaques .flux-monde .n4 { fill: var(--ca-4); } .carte-attaques .flux-monde .n5 { fill: var(--ca-5); }
-.carte-attaques .flux-monde .pays.choisi { stroke: var(--fc-texte); stroke-width: 1.8; }
-.carte-attaques .flux-monde .bulle { pointer-events: none; } .carte-attaques .flux-monde .bulle circle { fill: var(--fc-fond); fill-opacity: .88; stroke: var(--ca-5); } .carte-attaques .flux-monde .bulle text { fill: var(--fc-texte); font-size: 12px; }
-.carte-attaques .cs-degre i:nth-child(1) { background: var(--ca-1); } .carte-attaques .cs-degre i:nth-child(2) { background: var(--ca-2); } .carte-attaques .cs-degre i:nth-child(3) { background: var(--ca-3); }
-.carte-attaques .cs-degre i:nth-child(4) { background: var(--ca-4); } .carte-attaques .cs-degre i:nth-child(5) { background: var(--ca-5); }
-.cs-cles .ca-arret { background: var(--ca-arret); margin: 0 0 0 12px; }
+.ca-genres progress::-webkit-progress-bar { background: var(--fc-bord); } .ca-genres progress::-webkit-progress-value { background: var(--ca-passe); } .ca-genres progress::-moz-progress-bar { background: var(--ca-passe); }
+.ca-mappe { position: relative; }
+/* Une classe seule : le zoom reprend ces contours par <use>, où un sélecteur « .carte-attaques .ca-p » ne s'applique pas. */
+.ca-p { fill: var(--ca-rien); stroke: var(--fc-contour); stroke-width: .5; vector-effect: non-scaling-stroke; } .ca-p.vu { fill: color-mix(in srgb, var(--ca-vu) 12%, var(--ca-rien)); }
+.ca-p.choisi { stroke: var(--fc-texte); stroke-width: 1.5; } a .ca-p:hover { opacity: .85; }
+.ca-rond circle { fill: var(--ca-vu); stroke: var(--fc-fond); stroke-width: 1.5; vector-effect: non-scaling-stroke; } .ca-rond text { text-decoration: none; fill: var(--ca-chiffre); font-weight: 700; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
+.ca-rond.choisi circle { stroke: var(--fc-texte); stroke-width: 2.2; } a.ca-rond, a.ca-rond:hover { text-decoration: none; } a.ca-rond:hover circle { opacity: .85; }
+.ca-zone { fill: none; stroke: var(--fc-pale); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.ca-zoom { position: absolute; left: 0; bottom: 5%; width: 27%; margin: 0; border: 1px solid var(--fc-bord); border-radius: 10px; overflow: hidden; background: var(--fc-fond); }
+.ca-zoom figcaption { position: absolute; top: 6px; left: 10px; font-size: 12px; font-weight: 600; color: var(--fc-pale); }
+.ca-cles i { width: 8px; height: 8px; border-radius: 50%; background: var(--ca-vu); } .ca-cles .ca-t2 { width: 14px; height: 14px; } .ca-cles .ca-t3 { width: 22px; height: 22px; } .cs-carte .ca-cles { padding-top: 6px; } .ca-cles > span { margin-right: 10px; } .ca-cles .cs-maison { margin-right: 0; }
+.ca-detail { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 14px 24px; margin: 4px 8px 12px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--fc-port); font-size: 13.5px; scroll-margin-top: 60vh; }
+.ca-detail h3 { margin: 0; font-size: 16px; } .ca-detail h4 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--fc-pale); }
+.ca-detail dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin: 0; } .ca-detail dt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ca-detail dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ca-detail p { margin: 5px 0 0; font-size: 12.5px; color: var(--fc-pale); } .ca-nom p { display: grid; justify-items: start; gap: 8px; margin-top: 10px; }
 .ca-pays { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; list-style: none; margin: 8px 0 0; padding: 12px 8px 18px; border-top: 1px solid var(--fc-bord); font-size: 13.5px; }
 .ca-pays a { display: inline-flex; gap: 6px; align-items: center; padding: 5px 11px; border: 1px solid var(--fc-bord); border-radius: 999px; color: inherit; text-decoration: none; }
-.ca-pays a:hover { background: var(--fc-neuf); } .ca-pays a[aria-current] { border-color: var(--accent); background: var(--accent-fond); font-weight: 600; }
-.ca-pays b { font-variant-numeric: tabular-nums; } .ca-plus { color: var(--fc-pale); padding: 0 4px; }
+.ca-pays a:hover { background: var(--fc-port); } .ca-pays a[aria-current] { border-color: var(--accent); background: var(--accent-fond); font-weight: 600; }
+.ca-pays b { font-variant-numeric: tabular-nums; } .ca-plus { color: var(--fc-pale); padding: 0 4px; } .ca-hausse { font-size: 12px; font-weight: 600; color: var(--ca-hausse); }
+.carte-attaques { --ca-hausse: #B23A22; } :root[data-theme="sombre"] .carte-attaques { --ca-hausse: #FF9B78; } @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .carte-attaques { --ca-hausse: #FF9B78; } }
 .ca-note { margin: 8px 8px 18px; font-size: 13px; color: var(--fc-pale); }
 .ca-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 .ca-filtres a { padding: 4px 11px; border-radius: 999px; background: var(--accent-fond); color: var(--accent-texte); font-size: 13px; font-weight: 600; text-decoration: none; }
 .ca-filtres a:hover { text-decoration: underline; } .ca-filtres small { color: var(--doux); }
+@media (max-width: 1199px) { .ca-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .carte-attaques .cs-haut { grid-template-columns: minmax(0, 1fr); } .carte-attaques .cs-chiffres { padding: 14px 18px 6px; } .ca-tete { padding: 16px 18px 0; }
-  .ca-genres { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; } .ca-genres li { flex: none; }
+  .ca-cotes, .ca-genres { grid-column: 1 / -1; } .ca-cotes { grid-template-columns: 1fr 1fr; } .ca-genres { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; } .ca-genres li { flex: none; }
   .ca-genres a { display: flex; margin: 0; border: 1px solid var(--fc-bord); border-radius: 999px; white-space: nowrap; padding: 7px 12px; } .ca-genres progress { display: none; } }
-@media (max-width: 640px) { .carte-attaques .cs-tenues b { font-size: 48px; } .ca-tete .bouton { display: none; }
-  .ca-genres { flex-wrap: nowrap; overflow-x: auto; margin: 16px -18px 0; padding: 0 18px 6px; scrollbar-width: none; } }
-@media print { .ca-tete .bouton, .ca-filtres a span { display: none; } }
+@media (max-width: 640px) { .ca-tete .bouton { display: none; } .ca-cotes b { font-size: 30px; } .cs-chiffres .ca-cotes a { padding: 10px 12px; align-content: start; }
+  .ca-genres { flex-wrap: nowrap; overflow-x: auto; margin: 12px -18px 0; padding: 0 18px 6px; scrollbar-width: none; }
+  .ca-monde .ca-rond { transform: scale(1.7); transform-box: fill-box; transform-origin: center; } .ca-zoom { position: relative; bottom: 0; width: auto; margin-top: 8px; } .ca-detail { scroll-margin-top: 80px; } }
+@media print { .ca-tete .bouton, .ca-tete .segment, .ca-filtres a span, .ca-nom p { display: none; } }
+@media (forced-colors: active) { .ca-rond circle, .ca-passe, .ca-arret, .ca-cles i, .ca-genres progress { forced-color-adjust: none; } .ca-cotes a[aria-current] { outline: 2px solid Highlight; } }
 
 /* --- Grand écran « Attaques en direct » (SPEC § 510) --------------------------------- */
 /* Toujours sombre, dans toutes les apparences : il a ses propres couleurs. Tailles en em

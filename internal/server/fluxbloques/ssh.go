@@ -325,3 +325,23 @@ func (e *EchecsSSH) Echecs(ctx context.Context, debut time.Time, ip string) (int
 	}
 	return n, err
 }
+
+// ChaqueVue : chaque adresse, une fois par jour et par machine, depuis debut
+// (jours entiers) ; max lignes au plus (SPEC § 515).
+func (e *EchecsSSH) ChaqueVue(ctx context.Context, debut time.Time, max int, f func(jour int64, ip, machine string)) error {
+	rows, err := e.DB.QueryContext(ctx, `SELECT jour, ip, machine FROM ssh_echecs WHERE jour >= ? ORDER BY jour DESC LIMIT ?`,
+		debut.Unix()/secondesDuJour*secondesDuJour, max)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var jour int64
+		var ip, machine string
+		if err := rows.Scan(&jour, &ip, &machine); err != nil {
+			return err
+		}
+		f(jour, ip, machine)
+	}
+	return rows.Err()
+}

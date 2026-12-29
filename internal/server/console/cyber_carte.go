@@ -18,7 +18,7 @@ import (
 	"mirador-stack/internal/server/flotte"
 )
 
-// Carte des attaques, en haut de Cybersécurité › Attaques (SPEC § 510).
+// Carte des attaques, en haut de Cybersécurité › Attaques (SPEC § 510, 515).
 //
 // On compte des ADRESSES, pas des paquets ni des essais : une adresse vue par
 // SSH et par CrowdSec compte une fois, et les blocages (des milliers par jour)
@@ -58,19 +58,29 @@ func (a adresseCyber) touche(genre string) bool {
 	return true
 }
 
-// bilanAttaques : les adresses vues depuis hier.
+// bilanAttaques : les adresses vues sur la période.
 type bilanAttaques struct {
 	Adresses []adresseCyber // les plus insistantes d'abord
 	Arretees int            // toutes, pas seulement celles gardées ci-dessus
 	Arrets   map[string]int // adresses arrêtées, par pays
+	DuPays   []string       // arrêtées du pays choisi, les plus bloquées d'abord
 }
 
-// attaquesDepuisHier : jours entiers, UTC (les connexions SSH ratées sont
-// comptées par jour). pays : celui choisi sur la carte, dont les adresses sont
-// gardées même peu bloquées.
-func (c *Console) attaquesDepuisHier(ctx context.Context, pays string, t time.Time) bilanAttaques {
+// debutAttaques : début de la période, en jours entiers UTC (les connexions SSH
+// ratées sont comptées par jour). 7 jours : les adresses ne sont pas gardées
+// plus longtemps.
+func debutAttaques(semaine bool, t time.Time) time.Time {
+	jours := 1
+	if semaine {
+		jours = 6
+	}
+	return time.Unix(debutJour(t.AddDate(0, 0, -jours)), 0)
+}
+
+// attaquesDepuis : voir debutAttaques. pays : celui choisi sur la carte, dont
+// les adresses sont gardées même peu bloquées.
+func (c *Console) attaquesDepuis(ctx context.Context, pays string, debut, t time.Time) bilanAttaques {
 	f := c.opt.Flux
-	debut := time.Unix(debutJour(t.AddDate(0, 0, -1)), 0)
 	par := map[string]*adresseCyber{}
 	prendre := func(ip string) *adresseCyber {
 		if par[ip] == nil {
@@ -123,7 +133,7 @@ func (c *Console) attaquesDepuisHier(ctx context.Context, pays string, t time.Ti
 	compter("attaques web", `SELECT adresse, sum(n) FROM cyber_evenements WHERE type = '`+cyber.WebAttaque+`' AND seau >= ? AND adresse != '' GROUP BY adresse ORDER BY 2 DESC, 1 LIMIT ?`,
 		func(a *adresseCyber, n int) { a.Web = n })
 	// Les blocages en dernier : on sait alors qui a passé le pare-feu.
-	b, duPays := bilanAttaques{Arrets: map[string]int{}}, 0
+	b := bilanAttaques{Arrets: map[string]int{}}
 	if f != nil && f.Entrants != nil {
 		c.lectureRatee(ctx, "cybersécurité : flux bloqués", f.Entrants.ChaqueAdresse(ctx, debut, t, func(ip string, n int) {
 			x := par[ip]
@@ -136,12 +146,12 @@ func (c *Console) attaquesDepuisHier(ctx context.Context, pays string, t time.Ti
 			b.Arretees++
 			if x == nil {
 				x = &adresseCyber{IP: ip, Pays: paysDeTexte(c, ip), N: n}
-				if pays != "" && x.Pays == pays {
-					duPays++
-				}
-				if b.Arretees <= blocagesMontres || pays != "" && x.Pays == pays && duPays <= blocagesMontres {
+				if b.Arretees <= blocagesMontres || pays != "" && x.Pays == pays && len(b.DuPays) < blocagesMontres {
 					par[ip] = x
 				}
+			}
+			if pays != "" && x.Pays == pays {
+				b.DuPays = append(b.DuPays, ip)
 			}
 			b.Arrets[x.Pays]++
 		}))
@@ -173,8 +183,7 @@ func (b bilanAttaques) parPays(genre string) map[string]int {
 // paysAttaque : un pays de la carte.
 type paysAttaque struct {
 	Code, D, Titre, Lien string
-	Classe               string // n1 à n5 : passé ; arret : seulement arrêtées ; n0
-	Choisi               bool
+	Vu, Choisi           bool // Vu : une adresse au moins, du côté montré
 }
 
 // lienAttaques : une ligne de filtre, ou un pays sous la carte.
@@ -182,25 +191,70 @@ type lienAttaques struct {
 	Nom, Lien, Code string
 	N, Pct          int
 	Choisi          bool
+	Hausse          int    // de plus hier qu'avant-hier ; 0 : rien à signaler
+	Nouveau         bool   // vu depuis hier seulement
+	Titre           string // infobulle
+}
+
+// filtreAttaques : les choix de la page, tous dans son adresse.
+type filtreAttaques struct {
+	Arretees bool   // les adresses arrêtées ; sinon celles qui sont passées
+	Genre    string // vide : tous
+	Pays     string // code ; vide : tous
+	Semaine  bool   // 7 jours ; sinon depuis hier
+}
+
+// lien : la même page avec ces choix.
+func (f filtreAttaques) lien(ancre string) string {
+	x := url.Values{"vue": {"adresses"}}
+	for cle, v := range map[string]string{"par": f.Genre, "pays": f.Pays} {
+		if v != "" {
+			x.Set(cle, v)
+		}
+	}
+	if f.Arretees {
+		x.Set("cote", "arretees")
+	}
+	if f.Semaine {
+		x.Set("periode", "7j")
+	}
+	return "/cybersecurity?" + x.Encode() + ancre
+}
+
+func lireFiltreAttaques(par url.Values) (f filtreAttaques) {
+	f.Arretees, f.Semaine = par.Get("cote") == "arretees", par.Get("periode") == "7j"
+	// Un essai reçu par un service n'a pas été arrêté : pas de genre de ce côté.
+	if g := par.Get("par"); slices.Contains(attaques.Genres, g) && !f.Arretees {
+		f.Genre = g
+	}
+	if p := par.Get("pays"); codeISOValide(p) {
+		f.Pays = p
+	}
+	return f
 }
 
 type carteAttaquesVue struct {
+	F                 filtreAttaques
 	Passees, Arretees int
-	Genre, NomGenre   string // filtre ; vide : tous
-	Pays, NomPays     string // code ; vide : tous
+	Ecart             string // hier et avant-hier ; vide : pas comparable
+	NomGenre, NomPays string
 	Genres, Puces     []lienAttaques
 	PlusPays          int // pas montrés sous la carte
 	Inconnus          int // adresses sans pays
 	Contours          []paysAttaque
 	Bord, Grille      string
-	Bulles            []bulleFlux
+	Ronds, Zoom       []rondCarte // le monde ; l'Europe
+	PaysZoom          []string    // contours repris dans le zoom
+	Zone              [4]float64
 	Maison            [2]float64
+	MaisonZoom        bool // « vos serveurs » est dans le zoom
+	Detail            *detailPays
 	Vide              bool // aucune adresse
 	SansPays          bool // GeoIP pas activée
 }
 
 // Filtre : la page ne montre qu'une partie.
-func (v *carteAttaquesVue) Filtre() bool { return v.Genre != "" || v.Pays != "" }
+func (v *carteAttaquesVue) Filtre() bool { return v.F.Genre != "" || v.F.Pays != "" || v.F.Arretees }
 
 func (v *carteAttaquesVue) filtrer(l []adresseCyber) []adresseCyber {
 	if !v.Filtre() {
@@ -208,41 +262,61 @@ func (v *carteAttaquesVue) filtrer(l []adresseCyber) []adresseCyber {
 	}
 	var out []adresseCyber
 	for _, a := range l {
-		if (v.Pays == "" || a.Pays == v.Pays) && (v.Genre == "" || a.Passe() && a.touche(v.Genre)) {
+		if (v.F.Pays == "" || a.Pays == v.F.Pays) && (v.F.Genre == "" || a.Passe() && a.touche(v.F.Genre)) && !(v.F.Arretees && a.Passe()) {
 			out = append(out, a)
 		}
 	}
 	return out
 }
 
-// lien : la même page, avec ce genre et ce pays.
-func (v *carteAttaquesVue) lien(genre, pays string) string {
-	x := url.Values{"vue": {"adresses"}}
-	if genre != "" {
-		x.Set("par", genre)
-	}
-	if pays != "" {
-		x.Set("pays", pays)
-	}
-	return "/cybersecurity?" + x.Encode()
+// Liens de la page. Un pays mène à son détail, sous la carte.
+func (v *carteAttaquesVue) SansPaysChoisi() string {
+	f := v.F
+	f.Pays = ""
+	return f.lien("")
 }
-
-// SansPaysChoisi, SansGenre : la croix de chaque filtre.
-func (v *carteAttaquesVue) SansPaysChoisi() string { return v.lien(v.Genre, "") + "#adresses" }
-func (v *carteAttaquesVue) SansGenre() string      { return v.lien("", v.Pays) + "#adresses" }
+func (v *carteAttaquesVue) SansGenre() string {
+	f := v.F
+	f.Genre = ""
+	return f.lien("#adresses")
+}
+func (v *carteAttaquesVue) Cote(arretees bool) string {
+	f := v.F
+	if f.Arretees = arretees; arretees {
+		f.Genre = ""
+	}
+	return f.lien("")
+}
+func (v *carteAttaquesVue) Periode(semaine bool) string {
+	f := v.F
+	f.Semaine = semaine
+	return f.lien("")
+}
+func (v *carteAttaquesVue) lienGenre(genre string) string {
+	f := v.F
+	f.Genre = genre
+	return f.lien("")
+}
+func (v *carteAttaquesVue) lienPays(code string) string {
+	f := v.F
+	f.Pays = code
+	return f.lien("#pays")
+}
 
 // nomsAttaques : ce qui a reçu l'essai (la carte et le grand écran).
 var nomsAttaques = map[string]string{"": "Toutes", attaques.Messagerie: "Mots de passe de messagerie", attaques.SSH: "Connexions SSH",
 	attaques.Web: "Attaques sur un site web", attaques.CrowdSec: "Alertes CrowdSec", attaques.Mirador: "Connexions à mirador"}
 
-func (c *Console) carteAttaques(q *req, b bilanAttaques) *carteAttaquesVue {
-	par := q.r.URL.Query()
-	v := &carteAttaquesVue{Arretees: b.Arretees, Bord: bordCarte, Grille: grilleCarte, Maison: c.maisonCarte(q.r.Context()), SansPays: c.opt.GeoIP == nil || !lireInterface(q.r.Context(), c.db).GeoIP}
-	if g := par.Get("par"); slices.Contains(attaques.Genres, g) {
-		v.Genre, v.NomGenre = g, q.T(nomsAttaques[g])
+func (c *Console) carteAttaques(q *req, f filtreAttaques, b bilanAttaques) *carteAttaquesVue {
+	ctx := q.r.Context()
+	v := &carteAttaquesVue{F: f, Arretees: b.Arretees, Bord: bordCarte, Grille: grilleCarte, Maison: c.maisonCarte(ctx), PaysZoom: paysDuZoom, Zone: zoneEurope,
+		SansPays: c.opt.GeoIP == nil || !lireInterface(ctx, c.db).GeoIP}
+	v.MaisonZoom = dansEurope(v.Maison)
+	if f.Genre != "" {
+		v.NomGenre = q.T(nomsAttaques[f.Genre])
 	}
-	if p := par.Get("pays"); codeISOValide(p) {
-		v.Pays, v.NomPays = p, nomPaysCarte(q.l, p)
+	if f.Pays != "" {
+		v.NomPays = nomPaysCarte(q.l, f.Pays)
 	}
 	// Les lignes de filtre, chacune avec son nombre d'adresses.
 	n := map[string]int{}
@@ -260,38 +334,81 @@ func (c *Console) carteAttaques(q *req, b bilanAttaques) *carteAttaquesVue {
 	n[""] = v.Passees
 	v.Vide = v.Passees+v.Arretees == 0
 	for _, g := range append([]string{""}, attaques.Genres...) {
-		if n[g] > 0 || g == v.Genre {
-			v.Genres = append(v.Genres, lienAttaques{Nom: q.T(nomsAttaques[g]), Lien: v.lien(g, v.Pays), N: n[g], Pct: pctDe(int64(n[g]), int64(max(v.Passees, 1))), Choisi: g == v.Genre})
+		if !f.Arretees && (n[g] > 0 || g == f.Genre) {
+			v.Genres = append(v.Genres, lienAttaques{Nom: q.T(nomsAttaques[g]), Lien: v.lienGenre(g), N: n[g], Pct: pctDe(int64(n[g]), int64(max(v.Passees, 1))), Choisi: g == f.Genre})
 		}
 	}
-	passes := b.parPays(v.Genre)
-	v.Inconnus = passes[""]
-	delete(passes, "")
-	arrets := b.Arrets
-	if v.Genre != "" { // un essai reçu par un service n'a pas été arrêté
+	passes, arrets := b.parPays(f.Genre), b.Arrets
+	if f.Genre != "" { // un essai reçu par un service n'a pas été arrêté
 		arrets = nil
 	}
-	k := carteCS(q.l, passes, v.Maison)
-	v.Bulles = k.Bulles
-	for _, p := range k.Pays {
-		x := paysAttaque{Code: p.Code, D: p.D, Choisi: p.Code == v.Pays, Classe: classeAttaque(p.Niveau, arrets[p.Code])}
-		if p.N+arrets[p.Code] > 0 {
-			x.Lien = v.lien(v.Genre, p.Code) + "#adresses"
-			x.Titre = p.Nom + deuxPointsOutils(q.l) + titreAttaque(q.l, p.N, arrets[p.Code])
+	par := passes // ce que la carte montre
+	if f.Arretees {
+		par = arrets
+	}
+	v.Inconnus = par[""]
+	delete(par, "")
+	// La comparaison : hier et avant-hier, donc pas sur 7 jours. Les blocages
+	// ne gardent que les plus grosses adresses de chaque heure : pas comparés.
+	var evol *evolutionAttaques
+	if !f.Arretees && !f.Semaine {
+		evol = c.evolutionAttaques(ctx, f.Genre, q.t)
+	}
+	if evol != nil && f.Genre == "" {
+		v.Ecart = texteEcart(q.l, evol.Total)
+	}
+	titre := func(code string) string {
+		return nomPaysCarte(q.l, code) + deuxPointsOutils(q.l) + titreAttaque(q.l, passes[code], arrets[code])
+	}
+	for _, p := range paysProjetes {
+		x := paysAttaque{Code: p.Code, D: p.D, Choisi: p.Code == f.Pays && p.Code != "", Vu: par[p.Code] > 0}
+		if p.Code != "" && passes[p.Code]+arrets[p.Code] > 0 {
+			x.Lien, x.Titre = v.lienPays(p.Code), titre(p.Code)
 		}
 		v.Contours = append(v.Contours, x)
 	}
+	v.Ronds, v.Zoom = rondsAttaques(q.l, par, v.Maison, func(code string, n int, r *rondCarte) {
+		if code == "" {
+			r.Titre = q.T("Europe, voir le zoom") + deuxPointsOutils(q.l) + i18n.Valeur(q.l, nombreLisible(n))
+			return
+		}
+		r.Titre, r.Lien, r.Choisi = titre(code), v.lienPays(code), code == f.Pays
+	})
 	// Sous la carte : les petits pays sont trop serrés pour un clic.
-	for code, x := range passes {
-		v.Puces = append(v.Puces, lienAttaques{Code: code, Nom: nomPaysCarte(q.l, code), N: x, Lien: v.lien(v.Genre, code) + "#adresses", Choisi: code == v.Pays})
+	for code, x := range par {
+		p := lienAttaques{Code: code, Nom: nomPaysCarte(q.l, code), N: x, Lien: v.lienPays(code), Choisi: code == f.Pays}
+		if evol != nil {
+			if e := evol.Pays[code]; e.Nouveau {
+				p.Nouveau, p.Titre = true, q.T("Aucune adresse de ce pays les cinq jours d'avant")
+			} else if p.Hausse = e.Hausse(); p.Hausse > 0 {
+				p.Titre = texteEcart(q.l, e)
+			}
+		}
+		v.Puces = append(v.Puces, p)
 	}
 	slices.SortFunc(v.Puces, func(a, b lienAttaques) int { return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Nom, b.Nom)) })
-	if n := len(v.Puces); n > maxPucesPays {
+	if n := len(v.Puces); n > maxPucesPays+1 { // une seule de plus : montrée
 		// Le pays choisi reste montré, même loin dans la liste.
 		if i := slices.IndexFunc(v.Puces, func(x lienAttaques) bool { return x.Choisi }); i >= maxPucesPays {
 			v.Puces[maxPucesPays-1] = v.Puces[i]
 		}
 		v.Puces, v.PlusPays = v.Puces[:maxPucesPays], n-maxPucesPays
+	}
+	if f.Pays != "" && passes[f.Pays]+arrets[f.Pays] > 0 {
+		v.Detail = &detailPays{Passees: passes[f.Pays], Arretees: arrets[f.Pays]}
+		if evol != nil {
+			v.Detail.Ecart = texteEcart(q.l, evol.Pays[f.Pays])
+		}
+		ips := b.DuPays
+		if !f.Arretees {
+			ips = nil
+			for _, a := range b.Adresses {
+				if a.Pays == f.Pays && a.Passe() && a.touche(f.Genre) {
+					ips = append(ips, a.IP)
+				}
+			}
+		}
+		c.detailler(ctx, v, v.Detail, ips, debutAttaques(f.Semaine, q.t), q.t)
 	}
 	return v
 }
@@ -337,7 +454,7 @@ func (c *Console) couleursDirect(ctx context.Context, t time.Time) map[string]st
 		return f.pays
 	}
 	ctx, lectures := suivreLectures(ctx)
-	b := c.attaquesDepuisHier(ctx, "", t)
+	b := c.attaquesDepuis(ctx, "", debutAttaques(false, t), t)
 	if ctx.Err() != nil || lectures.ratee.Load() && f.pays != nil {
 		return f.pays // le dernier fond complet
 	}

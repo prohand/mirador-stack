@@ -254,9 +254,27 @@ var centresPays = func() map[string][2]float64 {
 		x, y := projeter(xs[len(xs)/2], ys[len(ys)/2])
 		m[p.Code] = [2]float64{math.Round(x*10) / 10, math.Round(y*10) / 10}
 	}
-	for k, v := range map[string][2]float64{"FR": {507, 120}, "US": {230, 140}, "RU": {700, 70}, "CN": {760, 160}, "NO": {525, 75}, "SG": {786, 248}} {
+	for k, v := range map[string][2]float64{"FR": {507, 120}, "US": {230, 140}, "RU": {700, 70}, "CN": {760, 160}, "NO": {525, 75}} {
 		x, y := projeter(v[0], v[1])
+		m[k] = [2]float64{math.Round(x*10) / 10, math.Round(y*10) / 10}
+	}
+	// Trop petits pour avoir un contour (SPEC § 515).
+	for k, v := range lieuxPetitsPays {
+		x, y := projeterLonLat(v[0], v[1])
 		m[k] = [2]float64{math.Round(x*10) / 10, math.Round(y*10) / 10}
 	}
 	return m
 }()
+
+// lieuxPetitsPays : longitude et latitude des pays de nomsPetitsPays, sans
+// contour sur la carte mais souvent vus (hébergeurs, relais).
+var lieuxPetitsPays = map[string][2]float64{
+	"SG": {103.8, 1.3}, "HK": {114.2, 22.3}, "MO": {113.5, 22.2}, "BH": {50.5, 26}, "MT": {14.4, 35.9}, "MU": {57.6, -20.3},
+	"SC": {55.5, -4.7}, "MV": {73.4, 3.7}, "AD": {1.6, 42.5}, "MC": {7.4, 43.7}, "LI": {9.5, 47.2}, "SM": {12.5, 43.9}, "VA": {12.4, 41.9},
+	"GI": {-5.3, 36.1}, "IM": {-4.5, 54.2}, "JE": {-2.1, 49.2}, "GG": {-2.6, 49.5}, "BB": {-59.5, 13.2}, "BM": {-64.8, 32.3},
+	"KY": {-81.2, 19.3}, "VG": {-64.6, 18.4}, "CW": {-69, 12.2}, "AW": {-70, 12.5}, "SX": {-63.1, 18}, "AG": {-61.8, 17.1},
+	"KN": {-62.7, 17.3}, "LC": {-61, 13.9}, "VC": {-61.2, 13.2}, "GD": {-61.7, 12.1}, "DM": {-61.4, 15.4}, "CV": {-23.6, 15.1},
+	"KM": {43.3, -11.7}, "ST": {6.6, 0.3}, "GU": {144.8, 13.4}, "RE": {55.5, -21.1}, "GP": {-61.5, 16.2}, "MQ": {-61, 14.6},
+	"YT": {45.2, -12.8}, "PF": {-149.5, -17.6}, "FO": {-6.9, 62}, "AX": {20, 60.2}, "WS": {-172.1, -13.8}, "TO": {-175.2, -21.2},
+	"FM": {158.2, 6.9}, "MH": {171.2, 7.1}, "PW": {134.6, 7.4}, "NR": {166.9, -0.5}, "TV": {179.2, -8.5}, "KI": {173, 1.4},
+}

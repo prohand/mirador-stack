@@ -393,8 +393,11 @@ cscli machines delete NOM-DU-COMPTE
 - **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
 - **Attaques** : les adresses les plus insistantes depuis hier : SSH, messagerie, connexions à mirador, attaques web, paquets
   bloqués. Moins de 5 mots de passe faux (messagerie et mirador) : une faute de frappe, pas montrée.
-- **Carte des attaques** (en haut d'Attaques) : le nombre d'adresses par pays, depuis hier. Orange : des adresses ont passé le
-  pare-feu. Bleu : toutes arrêtées. Un clic sur un pays ou un genre filtre la carte et le tableau.
+- **Carte des attaques** (en haut d'Attaques) : un rond par pays, plus grand s'il y a plus d'adresses ; l'Europe a son zoom. Deux cartes
+  au choix : les adresses qui ont passé le pare-feu, ou celles qu'il a arrêtées. Depuis hier, ou sur 7 jours.
+- **Un clic sur un pays** : les réseaux d'où ça vient, les machines visées, et le tableau du bas ne montre plus que ce pays.
+- **▲ 5** : 5 adresses de plus hier qu'avant-hier. **Nouveau** : rien de ce pays les cinq jours d'avant. Absent les premiers jours (il
+  faut de quoi comparer) et sur 7 jours. Jours comptés à l'heure universelle : un jour va de 1 h à 1 h en France l'hiver, de 2 h à 2 h l'été.
 - **Attaques en direct** (bouton « En direct, grand écran ») : à laisser sur un écran mural. Trait bleu : arrêtée au pare-feu ; trait
   orange : arrivée jusqu'à un service. Messagerie, CrowdSec et sites web : jusqu'à une minute de retard. « Masquer les adresses » si des
   visiteurs voient l'écran. Échap pour quitter. Il faut un compte administrateur ; à la fin de la session, l'écran demande de recharger la page.

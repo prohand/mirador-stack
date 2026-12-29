@@ -152,3 +152,25 @@ func lireDetails(rows *sql.Rows, err error) ([]Detail, error) {
 	}
 	return out, rows.Err()
 }
+
+// ChaquePareFeu : chaque adresse bloquée sur [debut, fin), une fois par
+// pare-feu (SPEC § 515).
+func (m *Magasin) ChaquePareFeu(ctx context.Context, debut, fin time.Time, f func(ip, pareFeu string)) error {
+	if m.opt.DB == nil {
+		return nil
+	}
+	rows, err := m.opt.DB.QueryContext(ctx, `SELECT DISTINCT a, b FROM heures WHERE genre = 'i' AND heure >= ? AND heure < ?`,
+		debut.Unix()/3600*3600, fin.Unix())
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip, pf string
+		if err := rows.Scan(&ip, &pf); err != nil {
+			return err
+		}
+		f(ip, pf)
+	}
+	return rows.Err()
+}
