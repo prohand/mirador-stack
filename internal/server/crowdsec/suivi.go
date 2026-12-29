@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -31,7 +32,9 @@ const (
 	usageMDP   = "crowdsec.mot_de_passe"
 
 	rythme        = time.Minute
-	rythmeActives = 5 * time.Minute // tous les bannissements en cours
+	rythmeVu      = 15 * time.Second // la page est ouverte : alertes récentes seulement (SPEC § 525)
+	dureeVue      = 40 * time.Second // après la dernière demande de la page
+	rythmeActives = 5 * time.Minute  // tous les bannissements en cours
 	rythmeListes  = time.Hour
 	rythmeLarge   = 6 * time.Hour // alertes arrivées en retard
 	recouvre      = 15 * time.Minute
@@ -181,6 +184,13 @@ type Suivi struct {
 	// ApresAlertes : alertes écrites pour la première fois, ou dont la suite a
 	// changé ; peut être nil.
 	ApresAlertes func([]Alerte)
+	// ApresChange : ce que montrent les pages a changé ; peut être nil.
+	ApresChange func()
+
+	vu      atomic.Int64 // page ouverte jusqu'à (s)
+	ecrites atomic.Int64 // alertes neuves ou changées depuis le démarrage
+	muDit   sync.Mutex
+	dit     string // ce que ApresChange a déjà annoncé
 
 	muMenage sync.Mutex
 	menage   time.Time
@@ -195,6 +205,11 @@ type Suivi struct {
 	regle  atomic.Bool
 	eteint atomic.Bool
 }
+
+// Regarder : une page est ouverte, à lire plus souvent (SPEC § 525).
+func (s *Suivi) Regarder(t time.Time) { s.vu.Store(t.Add(dureeVue).Unix()) }
+
+func (s *Suivi) regarde(t time.Time) bool { return t.Unix() <= s.vu.Load() }
 
 func (s *Suivi) init() { s.une.Do(func() { s.appel = make(chan struct{}, 1) }) }
 
@@ -400,6 +415,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if ctx.Err() != nil {
 		return nil
 	}
+	s.annoncer()
 	s.muMenage.Lock()
 	defer s.muMenage.Unlock()
 	if t.Sub(s.menage) >= time.Hour {
@@ -436,6 +452,74 @@ func (s *Suivi) tourDe(ctx context.Context, x *source, t time.Time) error {
 	y.Le = t
 	y.Silence = derniere > 0 && t.Unix()-derniere > 86400 && habitude*24 >= 10
 	return err
+}
+
+// rapide : entre deux tours, page ouverte. Seulement les alertes récentes de
+// chaque CrowdSec (une petite question) ; une panne attend le tour suivant,
+// qui la dira.
+func (s *Suivi) rapide(ctx context.Context, t time.Time) error {
+	if s.Eteint() {
+		return nil
+	}
+	l := s.liste()
+	errs := make([]error, len(l))
+	var attente sync.WaitGroup
+	for i, x := range l {
+		attente.Go(func() {
+			if !x.tour.TryLock() {
+				return
+			}
+			defer x.tour.Unlock()
+			e := s.etatDe(x)
+			if !e.Essaye || e.Erreur != "" || t.Sub(e.Le) >= recouvre || !s.suivie(x) {
+				return
+			}
+			c, err := s.client(ctx, x)
+			if err != nil {
+				return
+			}
+			avant := s.ecrites.Load()
+			if _, err := s.prendre(ctx, x.id, c, url.Values{"since": {ilYA(recouvre)}}, t, nil); err != nil || s.ecrites.Load() == avant {
+				return
+			}
+			heure, habitude, derniere, err := s.rythmeAlertes(ctx, x.id, t)
+			errs[i] = errors.Join(err, s.relireActives(ctx, t))
+			if err == nil {
+				s.mu.Lock()
+				x.etat.Heure, x.etat.Habitude, x.etat.DerniereAlerte = heure, habitude, derniere
+				s.mu.Unlock()
+			}
+		})
+	}
+	attente.Wait()
+	if ctx.Err() != nil {
+		return nil
+	}
+	s.annoncer()
+	return errors.Join(errs...)
+}
+
+// annoncer : une fois par changement (alerte, bannissement, panne), pas à
+// chaque lecture.
+func (s *Suivi) annoncer() {
+	if s.ApresChange == nil {
+		return
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d", s.ecrites.Load())
+	for _, e := range s.Etats() {
+		fmt.Fprintf(&b, "|%d %q %v %d %d", e.ID, e.Erreur, e.Silence, e.Reste, len(e.Listes))
+	}
+	if x := s.index(); x != nil {
+		fmt.Fprintf(&b, "|%d", len(x.liste))
+	}
+	s.muDit.Lock()
+	change := b.String() != s.dit
+	s.dit = b.String()
+	s.muDit.Unlock()
+	if change {
+		s.ApresChange()
+	}
 }
 
 func (s *Suivi) lire(ctx context.Context, x *source, t time.Time) error {
@@ -597,19 +681,28 @@ func (s *Suivi) rythmeAlertes(ctx context.Context, serveur int64, t time.Time) (
 	return heure, habitude, derniere, err
 }
 
-// Boucle : chaque minute, et tout de suite après une demande.
+// Boucle : chaque minute, et tout de suite après une demande. Page ouverte :
+// les alertes récentes toutes les quinze secondes en plus.
 func (s *Suivi) Boucle(ctx context.Context) {
 	s.init()
-	t := time.NewTicker(rythme)
+	t := time.NewTicker(rythmeVu)
 	defer t.Stop()
 	attente := time.NewTimer(35 * time.Second) // le démarrage d'abord
 	defer attente.Stop()
-	for {
+	for n := 0; ; {
 		select {
 		case <-ctx.Done():
 			return
 		case <-attente.C:
 		case <-t.C:
+			if n = (n + 1) % int(rythme/rythmeVu); n != 0 {
+				if s.regarde(time.Now()) {
+					if err := s.rapide(ctx, time.Now()); err != nil && ctx.Err() == nil {
+						s.Journal.Warn("crowdsec", "erreur", err)
+					}
+				}
+				continue
+			}
 		case <-s.appel:
 		}
 		if err := s.Tour(ctx, time.Now()); err != nil && ctx.Err() == nil {

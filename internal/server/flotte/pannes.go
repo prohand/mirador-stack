@@ -165,6 +165,9 @@ func (f *Flotte) recevoirEvenement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.opt.Journal.Info("panne vue par l'agent", "machine", m.Nom, "type", e.Type, "objet", e.Objet)
+	if f.opt.ApresPanne != nil {
+		f.opt.ApresPanne(m.Nom)
+	}
 	if f.opt.ReveilAlertes != nil && f.pannes.reveilPermis(m.ID, t) {
 		time.AfterFunc(delaiReveil, f.opt.ReveilAlertes)
 	}

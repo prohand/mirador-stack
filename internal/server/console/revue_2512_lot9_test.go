@@ -249,9 +249,19 @@ console.log(o.map(valeur).join("|"));`
 
 // N° 92 : le rechargement automatique ne vide pas un champ rempli.
 func TestRechargementGardeLaSaisie(t *testing.T) {
+	// saisieEnCours vient de 01-base.js, la vraie est jouée ici.
+	src, err := os.ReadFile("statique/js/01-base.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, saisie, ok := strings.Cut(string(src), "var saisieEnCours = ")
+	saisie, _, ok2 := strings.Cut(saisie, "\n})();\n")
+	if !ok || !ok2 {
+		t.Fatal("saisieEnCours introuvable")
+	}
 	jouer(t, `
 var fini = false, remplaces = 0, notes = [];
-function champ(nom, dans) { return { name: nom, tagName: "INPUT", type: "text", value: "", defaultValue: "", dans: dans }; }
+function champ(nom, dans) { return { matches: function () { return false; }, name: nom, tagName: "INPUT", type: "text", value: "", defaultValue: "", dans: dans }; }
 var ancien = champ("nom", true), ailleurs = champ("cible", false), filtre = champ("", true);
 filtre.value = "web";
 function bloc() { return { getAttribute: function () { return "5"; }, querySelector: function () { return null; }, querySelectorAll: function () { return [ancien, filtre]; },
@@ -266,6 +276,8 @@ var DOMParser = function () { this.parseFromString = function () { return { quer
 var fetch = function () { demandes++; return Promise.resolve({ ok: true, text: function () { return Promise.resolve("<html>"); } }); };
 function saisir(c, v) { c.value = v; document.emettre("input", { target: c }); }
 async function passer() { avancer(5000); await tours(); }
+var saisieEnCours = `+saisie+`
+})();
 `, "js/11-step-progress.js", `
 document.emettre("input", { target: filtre });
 await passer(); exiger(remplaces === 1, "rien de saisi : le bloc avance (" + remplaces + ")");

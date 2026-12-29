@@ -11,7 +11,7 @@ sous un seul nom : `/static/mirador.js` (une requête, gardée en cache).
   écouteur « submit » passe après tous les autres).
 - **Fonctions partagées** (définies une fois, utilisables partout après) :
   - `T`, `mettre`, `dureeTexte`, `dureePrecise`, `delaiFetch`, `versConnexion`, `copieFaite`, `echapLibre`, `fermerMenus`, `MENUS_OUVERTS`,
-    `etatDetails`, `remettreDetails` : `01-base.js` ;
+    `etatDetails`, `remettreDetails`, `saisieEnCours` : `01-base.js` ;
   - `miradorMenuTri` : `05-overview.js`.
 - Chaque partie commence par l'en-tête de licence et une ligne
   `// ===== js/NN-name.js : …` : dans les outils du navigateur, chercher

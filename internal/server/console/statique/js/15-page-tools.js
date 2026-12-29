@@ -85,8 +85,11 @@
   function lire() {
     try { var l = JSON.parse(window.localStorage.getItem(cle)); return Array.isArray(l) ? l : []; } catch (e) { return []; }
   }
+  function tout() {
   var fermes = lire();
   document.querySelectorAll("details[data-memoire-ferme]").forEach(function (d) {
+    if (d.suivi) { return; }
+    d.suivi = true;
     var nom = d.getAttribute("data-memoire-ferme");
     if (fermes.indexOf(nom) >= 0) { d.open = false; }
     window.setTimeout(function () {
@@ -97,6 +100,9 @@
       });
     }, 0);
   });
+  }
+  tout();
+  document.addEventListener("mirador:fragment", tout); // liste rechargée (SPEC § 524)
 })();
 
 // Onglets qui filtrent les lignes d'un tableau (SPEC § 42.2) :

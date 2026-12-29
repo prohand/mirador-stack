@@ -467,6 +467,9 @@ func TestDemoInterface(t *testing.T) {
 	var idPve1 int64
 	_ = s.db.QueryRow(`SELECT id FROM machines WHERE nom = 'pve1'`).Scan(&idPve1)
 	autresDirect := map[int64]float64{}
+	_, _ = s.db.Exec(`UPDATE machines SET version_agent = '0.52.0' WHERE nom = 'vm-docker'`)
+	var idDocker int64
+	_ = s.db.QueryRow(`SELECT id FROM machines WHERE nom = 'vm-docker'`).Scan(&idDocker)
 	if rows, err := s.db.Query(`SELECT id FROM machines WHERE capacites LIKE '%direct%' AND nom != 'pve1'`); err == nil {
 		for i := 1.0; rows.Next(); i++ {
 			var id int64
@@ -483,7 +486,14 @@ func TestDemoInterface(t *testing.T) {
 			for id, i := range autresDirect {
 				if s.direct.Reste(id) > 0 {
 					f := float64(k) + 7*i
-					s.direct.Recevoir(id, protocole.Direct{T: time.Now().UnixMilli(), Reseau: true,
+					var cts []protocole.ConteneurDirect
+					if id == idDocker && protocole.LireModeConteneurs(s.direct.Mode(id)) {
+						for j, n := range []string{"appli", "postgres", "traefik", "immich-ml", "immich-server"} {
+							g := float64(j + 1)
+							cts = append(cts, protocole.ConteneurDirect{Nom: n, CPU: 14 + 13*math.Sin(f/(1+g)), Memoire: (600 + 250*math.Sin(f/(6+g))) * (1 << 20)})
+						}
+					}
+					s.direct.Recevoir(id, protocole.Direct{T: time.Now().UnixMilli(), Reseau: true, Conteneurs: cts,
 						NetRecu: (6 + 5*math.Sin(f/(3+i))) * 1e6 / i, NetEnvoye: (1.5 + math.Sin(f/5)) * 1e6 / i})
 				}
 			}

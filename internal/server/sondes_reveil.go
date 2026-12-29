@@ -5,6 +5,8 @@ package server
 import (
 	"strconv"
 	"sync"
+
+	"mirador-stack/internal/server/annonces"
 )
 
 // Alertes réévaluées dès qu'une sonde tombe ou revient (SPEC § 523), sans
@@ -45,7 +47,11 @@ func (b *sondesBasses) noter(machine int64, sonde string, echecs int) bool {
 
 // sondeEssayee : après chaque essai rangé dans la base.
 func (s *Serveur) sondeEssayee(machine int64, sonde string, echecs int) {
-	if s.sondesBasses.noter(machine, sonde, echecs) && s.alertes != nil {
+	if !s.sondesBasses.noter(machine, sonde, echecs) {
+		return
+	}
+	if s.alertes != nil {
 		s.alertes.Reveiller()
 	}
+	s.annonces.Dire(annonces.Sondes, "")
 }

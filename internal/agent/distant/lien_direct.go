@@ -30,6 +30,9 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 	if l.Web != nil {
 		defer l.Web(false) // fin du direct : la capture du trafic web s'arrête
 	}
+	if l.Conteneurs != nil {
+		defer l.Conteneurs(false)
+	}
 	if l.FiltreWeb != nil {
 		defer l.FiltreWeb(nil)
 	}
@@ -104,6 +107,11 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 				l.Web(false)
 			}
 		}
+		if l.Conteneurs != nil {
+			if d.Conteneurs = l.Conteneurs(l.directConteneurs.Load()); d.Conteneurs != nil {
+				taille += protocole.TailleMaxDirectConteneurs
+			}
+		}
 		corps, err := json.Marshal(d)
 		// Trop gros (ne devrait pas arriver : pire cas mesuré 24 Ko pour 50
 		// lignes) : moitié moins de lignes, puis la seconde part sans le
@@ -148,6 +156,7 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		modeReseau, modeWeb := protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
 		l.directReseau.Store(modeReseau)
 		l.directWeb.Store(modeWeb)
+		l.directConteneurs.Store(protocole.LireModeConteneurs(resp.Header.Get(protocole.EnteteDirectMode)))
 		l.directFiltre.Store(filtreRequetes(resp.Header))
 		if err != nil || reste <= 0 {
 			l.Journal.Debug("direct : fin")

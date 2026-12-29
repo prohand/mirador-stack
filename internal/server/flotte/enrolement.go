@@ -201,6 +201,9 @@ func (f *Flotte) traiter(ctx context.Context, d protocole.DemandeEnrolement, ip 
 			return rep, false, err
 		}
 		f.opt.Journal.Info("nouvelle machine en attente d'approbation", "machine", d.NomPropose, "ip", ip)
+		if f.opt.ApresDemande != nil {
+			f.opt.ApresDemande()
+		}
 		return protocole.ReponseEnrolement{Statut: protocole.EnAttente, Nom: d.NomPropose, Attente: protocole.DelaiEnrolementDef}, false, nil
 	}
 

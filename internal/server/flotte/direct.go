@@ -265,15 +265,19 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 	// Page Requêtes (SPEC § 219.16) : 200 lignes, relevé plus gros permis.
 	// Aussi pendant la seconde qui suit sa fermeture (relevé fait avec le
 	// filtre) : tant qu'une page Trafic web regarde.
-	limite := protocole.TailleMaxDirectWeb
-	if strings.Contains(f.opt.Direct.Mode(m.ID), protocole.DirectModeWeb) {
+	mode := f.opt.Direct.Mode(m.ID)
+	limite := protocole.TailleMaxDirectWeb // assez aussi pour 200 conteneurs (SPEC § 526)
+	if strings.Contains(mode, protocole.DirectModeWeb) {
 		limite = protocole.TailleMaxDirectRequetes
+	}
+	if protocole.LireModeConteneurs(mode) {
+		limite += protocole.TailleMaxDirectConteneurs
 	}
 	if err := lireJSONTaille(r, &d, limite); err != nil {
 		erreur(w, http.StatusBadRequest, "relevé illisible")
 		return
 	}
-	if d.Web == nil && r.ContentLength > protocole.TailleMaxDirect {
+	if d.Web == nil && d.Conteneurs == nil && r.ContentLength > protocole.TailleMaxDirect {
 		erreur(w, http.StatusBadRequest, "relevé trop gros")
 		return
 	}
@@ -282,8 +286,11 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	maintenant := f.opt.Maintenant().UnixMilli()
-	if d.Web != nil && !strings.Contains(f.opt.Direct.Mode(m.ID), protocole.DirectModeWeb) {
+	if d.Web != nil && !strings.Contains(mode, protocole.DirectModeWeb) {
 		d.Web = nil // aucune page Trafic web ne regarde : rien n'est gardé
+	}
+	if !protocole.LireModeConteneurs(mode) {
+		d.Conteneurs = nil
 	}
 	if d.Web != nil && d.T > 0 {
 		// Lignes du défilé : heure de l'agent remise à l'heure du serveur

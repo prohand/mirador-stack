@@ -352,3 +352,47 @@ func TestBoucleDirectRequetes(t *testing.T) {
 		t.Errorf("lignes envoyées : %v", lignes)
 	}
 }
+
+// Page Conteneurs (SPEC § 526) : relevés seulement quand le serveur le
+// demande, arrêt dit à la fin.
+func TestBoucleDirectConteneurs(t *testing.T) {
+	var mu sync.Mutex
+	var recus []int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var d protocole.Direct
+		_ = json.NewDecoder(r.Body).Decode(&d)
+		mu.Lock()
+		recus = append(recus, len(d.Conteneurs))
+		n := len(recus)
+		mu.Unlock()
+		w.Header().Set(protocole.EnteteDirectMode, map[int]string{1: "reseau,conteneurs"}[n])
+		w.Header().Set(protocole.EnteteDirect, map[bool]string{true: "0", false: "5"}[n >= 3])
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	var dernier atomic.Bool
+	nom := strings.Repeat("c", 64)
+	l := &Lien{Cfg: config.Agent{Serveur: srv.URL}, Token: "t", Client: srv.Client(), Journal: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		releveDirect: func(time.Time) protocole.Direct { return protocole.Direct{CPU: 1} },
+		releveReseau: func(time.Time) protocole.Direct { return protocole.Direct{Reseau: true} },
+		Conteneurs: func(a bool) []protocole.ConteneurDirect {
+			dernier.Store(a)
+			if !a {
+				return nil
+			}
+			out := make([]protocole.ConteneurDirect, protocole.DirectMaxConteneurs)
+			for i := range out {
+				out[i] = protocole.ConteneurDirect{Nom: nom, CPU: 1234.5, Memoire: 123456789012}
+			}
+			return out
+		}}
+	l.directReseau.Store(true)
+	l.directConteneurs.Store(true)
+	l.enDirect.Store(true)
+	l.boucleDirect(context.Background())
+	mu.Lock()
+	defer mu.Unlock()
+	if fmt.Sprint(recus) != "[200 200 0]" || dernier.Load() {
+		t.Errorf("conteneurs envoyés : %v, encore actif %v", recus, dernier.Load())
+	}
+}

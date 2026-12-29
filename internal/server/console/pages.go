@@ -44,9 +44,11 @@ import (
 func (c *Console) routesPages() {
 	m := c.mux
 	m.HandleFunc("GET /fragments/home", c.lecture(c.fragmentAccueil))
+	m.HandleFunc("GET "+cheminVivant, c.limite(c.fluxVivant)) // SPEC § 524
 	m.HandleFunc("GET /wall", c.lecture(c.pageMur))
 	m.HandleFunc("GET /machines", c.limite(c.pageMachines))
 	m.HandleFunc("GET /containers", c.lecture(c.pageConteneurs))
+	m.HandleFunc("GET "+cheminConteneursDirect, c.lecture(c.fluxConteneurs)) // SPEC § 526
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
 	m.HandleFunc("GET /domains", c.lecture(c.pageDomaines)) // Domaines (SPEC § 393)
 	m.HandleFunc("POST /domains", c.admin(c.postDomaines))

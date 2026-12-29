@@ -110,6 +110,25 @@
       })
       .finally(function () { enCours = false; afficher(); });
   }
+  // Écran mural (data-flux, SPEC § 524) : rechargé dès qu'une alerte, une
+  // sonde ou une machine change ; data-intervalle reste le filet de sécurité.
+  if (script && script.hasAttribute("data-flux") && window.EventSource) {
+    var flux = null, essais = 0;
+    var ouvrir = function () {
+      if (flux || fini) { return; }
+      flux = new EventSource("/changes");
+      flux.addEventListener("ouvert", function () { essais = 0; });
+      flux.addEventListener("change", function () { prochain = Math.min(prochain, Date.now()); });
+      flux.addEventListener("fin", function () { flux.close(); flux = null; prochain = Date.now(); });
+      flux.onerror = function () {
+        flux.close();
+        flux = null;
+        setTimeout(ouvrir, Math.min(120, Math.pow(2, Math.min(++essais, 7))) * 1000);
+      };
+    };
+    ouvrir();
+    window.addEventListener("pagehide", function () { if (flux) { flux.close(); flux = null; } });
+  }
   setInterval(function () {
     afficher();
     if (Date.now() >= prochain) { recharger(); }

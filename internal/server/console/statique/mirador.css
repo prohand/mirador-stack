@@ -2757,6 +2757,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .barre-ct { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
 .barre-ct input[type="search"] { flex: 1 1 240px; min-width: 0; width: auto; margin: 0; }
 .barre-ct .onglets { margin: 0; }
+.ct-direct { display: inline-flex; align-items: center; gap: 8px; }
+.ct-direct[hidden] { display: none; }
+.ct-direct .point-direct { width: 8px; height: 8px; }
+.ct-direct.recu .point-direct { background: var(--erreur); }
 .barre-ct .onglets b { font-weight: 600; margin-left: 2px; }
 .barre-ct .segment button { padding: 5px 12px; border-radius: 8px; border: 0; background: none; color: var(--doux); font: inherit; font-size: 13px; cursor: pointer; min-height: 0; box-shadow: none; }
 .barre-ct .segment button.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
@@ -5242,6 +5246,8 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 .petites-tuiles .tuile-machine { padding: 8px 12px; gap: 4px; }
 .petites-tuiles .tuile-machine .puce { transform: scale(.85); }
 .plus-pastilles { display: contents; }
+/* Bloc rechargé seul (data-vivant, SPEC § 524) : aucune boîte en plus. */
+.vivant { display: contents; }
 .plus-pastilles > summary { position: relative; z-index: 1; list-style: none; cursor: pointer; background: var(--survol); color: var(--doux); }
 .plus-pastilles > summary::-webkit-details-marker { display: none; }
 .plus-pastilles[open] > summary { display: none; }

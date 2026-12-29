@@ -262,6 +262,8 @@ type Recuperateur struct {
 	DirectReseau bool
 	// DirectWeb : la page Trafic web regarde (relevé du trafic web en plus).
 	DirectWeb bool
+	// DirectConteneurs : la page Conteneurs regarde (SPEC § 526).
+	DirectConteneurs bool
 	// DirectFiltre : la page Requêtes regarde, avec ce filtre (SPEC
 	// § 219.16) ; nil sinon.
 	DirectFiltre *protocole.FiltreDirect
@@ -320,6 +322,7 @@ func (r *Recuperateur) Recuperer(ctx context.Context) (*ConfigDistante, error) {
 	r.Actualiser, _ = strconv.ParseInt(resp.Header.Get(protocole.EnteteActualiser), 10, 64)
 	r.Direct, _ = strconv.Atoi(resp.Header.Get(protocole.EnteteDirect))
 	r.DirectReseau, r.DirectWeb = protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
+	r.DirectConteneurs = protocole.LireModeConteneurs(resp.Header.Get(protocole.EnteteDirectMode))
 	r.DirectFiltre = filtreRequetes(resp.Header)
 	r.Sonder, r.SonderNoms = protocole.LireSonder(resp.Header.Get(protocole.EnteteSonder))
 	r.Verifier, _ = strconv.ParseInt(resp.Header.Get(protocole.EnteteVerifier), 10, 64)

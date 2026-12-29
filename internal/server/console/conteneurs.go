@@ -16,6 +16,7 @@ import (
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/changements"
+	"mirador-stack/internal/server/direct"
 	"mirador-stack/internal/server/servicesmetier"
 )
 
@@ -48,7 +49,8 @@ type ligneConteneur struct {
 	Etat, ClasseEtat     string // En marche / Arrêté…, ok / attention / erreur
 	Sante, ClasseSante   string // Sain / Non sain / "" (pas de test)
 	CPU, Memoire, Limite string
-	PctCPU, PctMemoire   int // -1 : pas de barre
+	PctCPU, PctMemoire   int   // -1 : pas de barre
+	LimiteO              int64 // limite de mémoire (octets) ; 0 : aucune
 	ClasseCPU, ClasseMem string
 	Redemarrages         int
 	Depuis               string // « 3 j », « 18 min » ; "" si inconnu
@@ -163,14 +165,6 @@ func (l ligneConteneur) Texte() string {
 	return strings.ToLower(strings.Join([]string{l.Nom, l.Machine, l.Projet, l.Image, l.Application}, " "))
 }
 
-// TexteMemoire : « 921 Mo / 3,0 Go ».
-func (l ligneConteneur) TexteMemoire() string {
-	if l.Limite == "" {
-		return l.Memoire
-	}
-	return l.Memoire + " / " + l.Limite
-}
-
 // groupeConteneurs : conteneurs d'un projet Compose sur une machine.
 type groupeConteneurs struct {
 	Machine, Projet       string
@@ -202,6 +196,7 @@ type donneesConteneurs struct {
 	SansDonnees                                bool
 	Muettes                                    []machineMuette // machines Docker muettes : conteneurs inconnus (SPEC § 282)
 	Admin                                      bool
+	EnDirect                                   []string // machines du direct (SPEC § 526)
 	// Vue : projet (défaut) ou liste ; une seule est construite (grand
 	// parc, SPEC § 141 : avant, chaque conteneur était rendu deux fois).
 	Vue string
@@ -308,7 +303,7 @@ func (c *Console) conteneursDuParc(ctx context.Context, t time.Time) []ligneCont
 			l.Memoire = virgule(tailleLisible(int64(v.Valeur)))
 			if m, ok := lim[cle]; ok && m.Valeur > 0 {
 				p := 100 * v.Valeur / m.Valeur
-				l.Limite = virgule(tailleLisible(int64(m.Valeur)))
+				l.Limite, l.LimiteO = virgule(tailleLisible(int64(m.Valeur))), int64(m.Valeur)
 				l.PctMemoire, l.ClasseMem = pctBarre(p), classeSeuil(p, 90)
 			}
 		}
@@ -683,14 +678,15 @@ func (c *Console) pageConteneurs(q *req) {
 		d.Filtre = "sanstest"
 	}
 	toutes := c.conteneursDuParc(ctx, q.t)
-	connues := map[string]bool{}
+	connues, savent := map[string]bool{}, map[string]bool{}
 	if ms, err := c.machines(ctx); err == nil {
 		for _, m := range ms {
 			if m.Statut == "approuvee" {
-				connues[m.Nom] = true
+				connues[m.Nom], savent[m.Nom] = true, c.opt.Direct != nil && saitDirectConteneurs(m)
 			}
 		}
 	}
+	enDirect := map[string]bool{}
 	vues := map[string]bool{}
 	for _, l := range toutes {
 		if len(connues) > 0 && !connues[l.Machine] {
@@ -701,6 +697,11 @@ func (c *Console) pageConteneurs(q *req) {
 			continue
 		}
 		d.Lignes = append(d.Lignes, l)
+		// Machines du direct (SPEC § 526) : dans l'ordre de la page.
+		if l.EnMarche && savent[l.Machine] && !enDirect[l.Machine] && len(d.EnDirect) < direct.MaxMachinesReseau {
+			enDirect[l.Machine] = true
+			d.EnDirect = append(d.EnDirect, l.Machine)
+		}
 	}
 	for m := range vues {
 		d.Machines = append(d.Machines, m)

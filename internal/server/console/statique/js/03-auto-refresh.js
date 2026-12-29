@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/03-auto-refresh.js : blocs rechargés en fond (data-rafraichir), compteurs du menu à jour, « Vérifier maintenant », compte à rebours de la page Alertes.
+// ===== js/03-auto-refresh.js : blocs rechargés en fond (data-rafraichir) ou dès un changement (data-vivant), compteurs du menu à jour, « Vérifier maintenant », compte à rebours de la page Alertes.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
@@ -30,6 +30,19 @@
     return !!(actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || !!z.el.querySelector(MENUS_OUVERTS) ||
       z.el.matches(".edition-accueil") || !!z.el.querySelector(".edition-accueil");
   }
+  // remplacer : nouveau contenu d'un bloc ; menus ouverts, focus et
+  // défilement des tableaux larges sont gardés.
+  function remplacer(z, html) {
+    var ouverts = etatDetails(z.el), focus = cleFocus(z.el);
+    var defile = Array.prototype.map.call(z.el.querySelectorAll(".defile"), function (d) { return d.scrollLeft; });
+    // Le fragment vient du serveur (échappé par html/template) ; la CSP
+    // interdit de toute façon les scripts qu'il pourrait contenir.
+    z.el.innerHTML = html;
+    z.html = html;
+    remettreDetails(z.el, ouverts);
+    remettreFocus(z.el, focus);
+    z.el.querySelectorAll(".defile").forEach(function (d, i) { if (defile[i]) { d.scrollLeft = defile[i]; } });
+  }
   function recharger(z) {
     if (document.hidden || z.enCours || occupe(z)) { return; }
     z.enCours = true;
@@ -47,13 +60,7 @@
         // Menu, saisie ou « Modifier la vue » commencés pendant la requête :
         // l'ancien contenu reste (revue du 22/12 : la page se figeait).
         if (occupe(z)) { return; }
-        var ouverts = etatDetails(z.el), focus = cleFocus(z.el);
-        // Le fragment vient du serveur (échappé par html/template) ; la CSP
-        // interdit de toute façon les scripts qu'il pourrait contenir.
-        z.el.innerHTML = html;
-        z.html = html;
-        remettreDetails(z.el, ouverts);
-        remettreFocus(z.el, focus);
+        remplacer(z, html);
         document.dispatchEvent(new Event("mirador:fragment"));
       })
       .catch(function () {})
@@ -75,6 +82,118 @@
     if (document.hidden) { return; }
     zones.forEach(function (z) { if (Date.now() - z.dernier >= z.s * 1000) { recharger(z); } });
   });
+
+  // Blocs à jour au moment du changement (SPEC § 524). data-vivant="alertes
+  // sondes" : sujets qui changent ce bloc. Le serveur annonce un sujet par le
+  // flux /changes (jamais le contenu) et les blocs concernés sont redemandés :
+  // par leur fragment (data-rafraichir), sinon en relisant la page en fond et
+  // en y prenant les blocs du même id. Sans flux (proxy, trop d'onglets) : les
+  // blocs suivent leur rythme habituel. Onglet caché : flux fermé au bout de
+  // 30 s, tout est relu au retour.
+  var blocs = []; // blocs pris dans la page elle-même
+  document.querySelectorAll("[data-vivant]").forEach(function (el) {
+    var sujets = el.getAttribute("data-vivant").split(" "), z = null;
+    zones.forEach(function (x) { if (x.el === el) { z = x; } });
+    if (!z && el.id) { z = { el: el, id: el.id, html: "", s: 0 }; blocs.push(z); }
+    if (z) { z.sujets = sujets; z.attend = false; }
+  });
+  // retenu : en plus de « occupe », un champ rempli, une boîte ouverte ou du
+  // texte en cours de copie.
+  function retenu(z) {
+    var s = window.getSelection && window.getSelection();
+    return occupe(z) || saisieEnCours(z.el) || !!z.el.querySelector("dialog[open]") ||
+      !!(s && !s.isCollapsed && s.anchorNode && z.el.contains(s.anchorNode));
+  }
+  var pageEnCours = false, pageLe = Date.now();
+  // relire : la page est redemandée une fois pour tous les blocs qui attendent.
+  function relire() {
+    // Bloc repris par son id : un autre script a pu le remplacer (data-recharger).
+    blocs.forEach(function (z) { z.el = document.getElementById(z.id) || z.el; });
+    var qui = blocs.filter(function (z) { return z.attend && !retenu(z); });
+    if (document.hidden || pageEnCours || !qui.length) { return; }
+    pageEnCours = true;
+    pageLe = Date.now();
+    qui.forEach(function (z) { z.attend = false; });
+    // X-Mirador-Fond : pas une activité, la session finit à l'heure.
+    fetch(location.pathname + location.search, { headers: { "X-Requested-With": "mirador", "X-Mirador-Fond": "1" }, credentials: "same-origin", cache: "no-store", signal: delaiFetch(20) })
+      .then(function (r) { return r.ok && !r.redirected ? r.text() : null; })
+      .then(function (html) {
+        if (html === null) { return; }
+        // Lu par DOMParser : aucun script n'y est exécuté.
+        var doc = new DOMParser().parseFromString(html, "text/html"), change = false;
+        qui.forEach(function (z) {
+          var neuf = doc.getElementById(z.el.id);
+          if (!neuf || neuf.innerHTML === z.html) { return; }
+          if (retenu(z)) { z.attend = true; return; }
+          z.el.className = neuf.className;
+          remplacer(z, neuf.innerHTML);
+          change = true;
+        });
+        if (change) { document.dispatchEvent(new Event("mirador:fragment")); }
+      })
+      .catch(function () {})
+      .finally(function () { pageEnCours = false; });
+  }
+  function demander(sujets) {
+    zones.concat(blocs).forEach(function (z) {
+      if (z.sujets && (!sujets || z.sujets.some(function (s) { return sujets.indexOf(s) >= 0; }))) { z.attend = true; }
+    });
+  }
+  // servir : blocs en attente rechargés dès qu'ils sont libres.
+  function servir() {
+    if (document.hidden) { return; }
+    zones.forEach(function (z) { if (z.attend && !z.enCours && !occupe(z)) { z.attend = false; recharger(z); } });
+    relire();
+  }
+  if (blocs.length) {
+    // Ce que le serveur n'annonce pas (heures, durées) : une fois par minute.
+    setInterval(function () { if (Date.now() - pageLe >= 59000) { demander(); servir(); } }, 60000);
+  }
+  setInterval(servir, 2000);
+  if (window.EventSource && document.querySelector("nav[data-menu-principal]")) {
+    var flux = null, essais = 0, arrete = false, manque = false, minuterie = 0;
+    var ouvrirFlux = function () {
+      clearTimeout(minuterie);
+      if (flux || arrete || document.hidden) { return; }
+      // CrowdSec ouvert : le serveur le lit plus souvent (SPEC § 525).
+      flux = new EventSource("/changes" + (document.querySelector('[data-vivant~="crowdsec"]') ? "?pour=crowdsec" : ""));
+      flux.addEventListener("ouvert", function () {
+        essais = 0;
+        // Flux perdu un moment : un changement a pu passer.
+        if (manque) { manque = false; annoncer(null); }
+      });
+      flux.addEventListener("change", function (e) { annoncer(e.data.split(" ")); });
+      flux.addEventListener("fin", function () { fermerFlux(); arrete = true; }); // session finie : le menu le dit
+      flux.onerror = function () {
+        fermerFlux();
+        manque = true;
+        // 2 s, 4 s… 2 min : ni serveur assailli, ni page oubliée.
+        essais++;
+        minuterie = setTimeout(ouvrirFlux, Math.min(120, Math.pow(2, Math.min(essais, 7))) * 1000 * (1 + Math.random() / 2));
+      };
+    };
+    var fermerFlux = function () { clearTimeout(minuterie); if (flux) { flux.close(); flux = null; } };
+    // annoncer : un petit écart au hasard, pour que tous les onglets ne
+    // demandent pas la page au même instant.
+    var annoncer = function (sujets) {
+      setTimeout(function () {
+        demander(sujets);
+        servir();
+        document.dispatchEvent(new Event("mirador:annonce"));
+      }, Math.random() * 400);
+    };
+    ouvrirFlux();
+    var cachee = 0;
+    document.addEventListener("visibilitychange", function () {
+      clearTimeout(cachee);
+      if (document.hidden) { cachee = setTimeout(function () { manque = true; fermerFlux(); }, 30000); return; }
+      essais = Math.min(essais, 1);
+      ouvrirFlux();
+      servir();
+    });
+    window.addEventListener("pagehide", fermerFlux);
+    window.addEventListener("pageshow", function (e) { if (e.persisted) { manque = true; ouvrirFlux(); } });
+  }
   // « mirador:rafraichir » : zones rechargées tout de suite (résultat de
   // « Vérifier maintenant » sur la page Alertes, SPEC § 184).
   document.addEventListener("mirador:rafraichir", function () {
@@ -133,7 +252,7 @@
   //    de 10 min : ses valeurs datent de son ouverture.
   // Rien n'est rechargé d'office : une saisie en cours serait perdue.
   var OUVERTE = Date.now(), dernierOK = OUVERTE, premierEchec = 0, injoignable = false, ligne = null;
-  var datee = document.body.hasAttribute("data-page-datee") && !document.querySelector("[data-rafraichir], [data-maj-age]");
+  var datee = document.body.hasAttribute("data-page-datee") && !document.querySelector("[data-rafraichir], [data-vivant], [data-maj-age]");
   // Formulaire commencé : ne plus proposer « Recharger », il serait perdu.
   document.addEventListener("input", function (e) {
     var f = e.target.form;
@@ -197,6 +316,10 @@
   });
   document.addEventListener("mirador:fragment", function () {
     if (Date.now() - dernier >= ECART_MIN) { lire(); }
+  });
+  // Changement annoncé par le serveur (SPEC § 524).
+  document.addEventListener("mirador:annonce", function () {
+    if (Date.now() - dernier >= 2000) { lire(); }
   });
 })();
 

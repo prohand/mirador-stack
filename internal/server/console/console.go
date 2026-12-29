@@ -36,6 +36,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/annonces"
 	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/dnspublic"
@@ -89,6 +90,9 @@ type Options struct {
 	// la suppression d'une machine (SPEC § 230.2). Nil : rien.
 	OublierChangements func()
 	Ingestion          *ingestion.Ingestion
+	// Annonces : pages prévenues des changements (SPEC § 524) ; nil : les pages
+	// se rechargent seulement à leur rythme.
+	Annonces *annonces.Centre
 	// Direct : relevés « en direct » des machines (SPEC § 97) ; nil : pas de direct.
 	Direct *direct.Hub
 	Motifs *motifs.Registre  // motifs des logs : « vu la 1re fois », « nouveau » (SPEC § 52)
@@ -227,10 +231,13 @@ type Console struct {
 	placesPages *placesCompte // pages de logs : 4 par compte
 	// Recherches de logs, puis flux en direct : logs, flux bloqués, machines.
 	placesRecherche, placesFluxLogs, placesFluxDirect, placesDirect *placesCompte
-	placesExport                                                    *placesCompte // export des logs : 1 par compte
-	placesMasquage                                                  *placesCompte // essai du masquage : 1 par compte
-	exports                                                         chan struct{} // exports de logs en cours, tous comptes (3 au plus)
-	oidc                                                            etatOIDC      // connexion unique (SPEC § 177)
+	// placesVivant, nbVivant : onglets prévenus des changements (vivant.go).
+	placesVivant   *placesCompte
+	nbVivant       atomic.Int64
+	placesExport   *placesCompte // export des logs : 1 par compte
+	placesMasquage *placesCompte // essai du masquage : 1 par compte
+	exports        chan struct{} // exports de logs en cours, tous comptes (3 au plus)
+	oidc           etatOIDC      // connexion unique (SPEC § 177)
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
@@ -296,6 +303,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		placesRecherche:  nouvellesPlaces(2),
 		placesFluxLogs:   nouvellesPlaces(maxFluxLogs / 2),
 		placesFluxDirect: nouvellesPlaces(maxFluxDirect / 2),
+		placesVivant:     nouvellesPlaces(maxFluxVivant / 4),
 		placesDirect:     nouvellesPlaces(direct.MaxAbonnes / 2),
 		placesPages:      nouvellesPlaces(4),
 		placesExport:     nouvellesPlaces(1),
@@ -735,7 +743,7 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 		// Requête de fond (compteurs du menu, SPEC § 221 ; liste des mails,
 		// § 412) : pas une activité, la session expire toujours après
 		// l'inactivité réglée.
-		if r.URL.Path != cheminCompteursMenu && r.URL.Path != cheminListeMail {
+		if r.URL.Path != cheminCompteursMenu && r.URL.Path != cheminListeMail && !deFond(r) {
 			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.Vue = t })
 			c.toucherConfiance(r.Context(), q.s, t)
 		}
@@ -743,6 +751,7 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 			q.r = r.WithContext(avecMemoMachines(r.Context()))
 		}
 		f(q)
+		c.annoncerAction(r)
 	}
 }
 
@@ -810,7 +819,7 @@ func suiteLocale(v string) string {
 	if s == "/" {
 		return ""
 	}
-	for _, p := range []string{"/login", "/logout", "/first-admin", "/static/", "/fragments/", "/data/", "/sante"} {
+	for _, p := range []string{"/login", "/logout", "/first-admin", "/static/", "/fragments/", "/data/", "/sante", cheminVivant} {
 		if strings.HasPrefix(s, p) {
 			return ""
 		}

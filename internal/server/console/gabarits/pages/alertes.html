@@ -2,9 +2,9 @@
 <h1>{{t "Alertes"}}</h1>
 {{template "onglets-alertes" "alertes"}}
 <div class="barre-alertes"><span class="segment">{{range $x := (liste "machine" "regle" "site" "liste")}}<a href="/alerts?vue={{$x}}"{{if eq $x $.D.Vue.Vue}} class="actif"{{end}}>{{if eq $x "machine"}}{{t "Par machine"}}{{else if eq $x "regle"}}{{t "Par règle"}}{{else if eq $x "site"}}{{t "Par site"}}{{else}}{{t "Liste"}}{{end}}</a>{{end}}</span>
-<span class="maj">{{t "Mis à jour toutes les 30 s"}}</span></div>
+<span class="maj">{{t "Mis à jour au fil de l'eau"}}</span></div>
 <div class="message" data-verif-message role="status" hidden></div>
-<div data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}{{with .D.Vue.Gravite}}&amp;gravite={{.}}{{end}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
+<div data-vivant="alertes" data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}{{with .D.Vue.Gravite}}&amp;gravite={{.}}{{end}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
 {{/* Historique et alertes passées : un seul bloc replié (SPEC § 269), ouvert d'office quand on y filtre ou change de période ; sinon l'état choisi est retenu. */}}{{$f := .D.Frise}}<details class="carte historique-alertes" id="historique" data-memoire-ouvert="alertes-bloc-historique"{{if .D.HistoireOuverte}} data-ouvrir{{end}}>
 <summary><h2>{{ic "horloge"}}{{t "Historique et alertes passées"}}</h2><span class="sous">{{if eq $f.Periode "7j"}}{{t "7 jours"}}{{else}}24 h{{end}} · {{$f.Total}} {{accord $f.Total "alerte(s)"}}{{with $f.Lignes}} · {{len .}} {{accord (len .) "machine(s)"}}{{end}}</span></summary>
 <section id="frise"><div class="barre-alertes"><h3>{{t "Alertes par machine"}}</h3>

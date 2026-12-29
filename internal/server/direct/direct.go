@@ -56,10 +56,12 @@ type Abonne struct {
 	web      bool // page Trafic web (lot 2 du § 219) : elle lit WebDepuis
 	requetes bool // page Requêtes (§ 219.16) : web aussi, avec un filtre
 	filtre   string
+	// conteneurs : page Conteneurs (SPEC § 526) : elle lit Conteneurs.
+	conteneurs bool
 }
 
 // plusieurs : page qui regarde plusieurs machines (Bande passante, Trafic web).
-func (a *Abonne) plusieurs() bool { return a.reseau || a.web }
+func (a *Abonne) plusieurs() bool { return a.reseau || a.web || a.conteneurs }
 
 // GardesWeb : relevés web gardés par machine (60 s à une seconde : la
 // courbe de la page). DetailWeb : les plus récents gardent aussi leur
@@ -81,12 +83,15 @@ type PointWeb struct {
 const MaxMachinesReseau = 20
 
 type etat struct {
-	expire  time.Time
-	points  []protocole.Direct // du plus ancien au plus récent
-	web     []PointWeb         // trafic web (page Trafic web), du plus ancien au plus récent
-	abonnes map[*Abonne]struct{}
-	signal  chan struct{} // fermé pour réveiller l'agent
-	vu      time.Time     // dernier relevé ou dernier abonnement
+	expire time.Time
+	points []protocole.Direct // du plus ancien au plus récent
+	web    []PointWeb         // trafic web (page Trafic web), du plus ancien au plus récent
+	// Dernier relevé des conteneurs seulement : la page n'a pas de courbe.
+	conteneurs   []protocole.ConteneurDirect
+	conteneursLe int64 // ms
+	abonnes      map[*Abonne]struct{}
+	signal       chan struct{} // fermé pour réveiller l'agent
+	vu           time.Time     // dernier relevé ou dernier abonnement
 }
 
 // Hub : état du direct de toutes les machines.
@@ -133,8 +138,8 @@ func (h *Hub) oublier(t time.Time) {
 		case len(e.abonnes) > 0:
 		case t.Sub(e.vu) > oubli:
 			delete(h.machines, id)
-		case e.points != nil && t.Sub(e.expire) > oubli:
-			e.points, e.web = nil, nil
+		case (e.points != nil || e.conteneurs != nil) && t.Sub(e.expire) > oubli:
+			e.points, e.web, e.conteneurs = nil, nil, nil
 		}
 	}
 }
@@ -198,6 +203,24 @@ func (h *Hub) AbonnerRequetes(machines []int64, filtre string) (*Abonne, bool) {
 	return h.abonnerPlusieurs(machines, &Abonne{web: true, requetes: true, filtre: filtre})
 }
 
+// AbonnerConteneurs : la page Conteneurs commence à regarder ces machines (20
+// au plus) : leurs agents ajoutent leurs conteneurs au relevé « réseau
+// seulement ».
+func (h *Hub) AbonnerConteneurs(machines []int64) (*Abonne, bool) {
+	return h.abonnerPlusieurs(machines, &Abonne{conteneurs: true})
+}
+
+// Conteneurs : dernier relevé de la machine et son heure (serveur, ms). Ne
+// pas modifier.
+func (h *Hub) Conteneurs(machine int64) ([]protocole.ConteneurDirect, int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if e := h.machines[machine]; e != nil {
+		return e.conteneurs, e.conteneursLe
+	}
+	return nil, 0
+}
+
 func (h *Hub) abonnerPlusieurs(machines []int64, a *Abonne) (*Abonne, bool) {
 	vues := map[int64]bool{}
 	var ids []int64
@@ -217,7 +240,7 @@ func (h *Hub) abonnerPlusieurs(machines []int64, a *Abonne) (*Abonne, bool) {
 	}
 	t := h.maintenant()
 	h.oublier(t)
-	a.machines, a.reseau = ids, !a.web
+	a.machines, a.reseau = ids, !a.web && !a.conteneurs
 	for _, m := range ids {
 		e := h.etatDe(m)
 		e.abonnes[a] = struct{}{}
@@ -299,7 +322,7 @@ func (h *Hub) Mode(machine int64) string {
 	if e == nil || len(e.abonnes) == 0 {
 		return ""
 	}
-	complet, reseau, web, requetes := false, false, false, ""
+	complet, reseau, web, requetes, conteneurs := false, false, false, "", ""
 	for a := range e.abonnes {
 		switch {
 		case a.web:
@@ -309,21 +332,25 @@ func (h *Hub) Mode(machine int64) string {
 			}
 		case a.reseau:
 			reseau = true
+		case a.conteneurs:
+			conteneurs = "," + protocole.DirectModeConteneurs
 		default:
 			complet = true
 		}
 	}
 	switch {
 	case complet && web:
-		return protocole.DirectModeComplet + "," + protocole.DirectModeWeb + requetes
+		return protocole.DirectModeComplet + "," + protocole.DirectModeWeb + requetes + conteneurs
+	case complet && conteneurs != "":
+		return protocole.DirectModeComplet + conteneurs
 	case complet:
 		return ""
 	case reseau && web:
-		return protocole.DirectModeReseau + "," + protocole.DirectModeWeb + requetes
+		return protocole.DirectModeReseau + "," + protocole.DirectModeWeb + requetes + conteneurs
 	case web:
-		return protocole.DirectModeWeb + requetes
+		return protocole.DirectModeWeb + requetes + conteneurs
 	}
-	return protocole.DirectModeReseau
+	return protocole.DirectModeReseau + conteneurs
 }
 
 // Filtre : filtre à donner à l'agent de la machine (en-tête
@@ -442,6 +469,9 @@ func (h *Hub) Recevoir(machine int64, d protocole.Direct) int {
 		if i := len(e.web) - 1 - DetailWeb; i >= 0 {
 			e.web[i].Web = compteursSeuls(e.web[i].Web)
 		}
+	}
+	if d.Conteneurs != nil {
+		e.conteneurs, e.conteneursLe, d.Conteneurs = d.Conteneurs, d.T, nil
 	}
 	if len(e.points) >= Gardes {
 		copy(e.points, e.points[1:])

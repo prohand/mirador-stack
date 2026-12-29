@@ -234,7 +234,8 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 			// Coupures d'envoi signalées au retour de la liaison (SPEC § 195).
 			Coupures: a.Coupures(),
 			// Trafic web en direct (SPEC § 219, lot 2).
-			Web: a.ReleveWeb, FiltreWeb: a.FiltreWeb, HeuresWeb: a.HeuresWeb, HeuresWebRecues: a.HeuresWebRecues,
+			Conteneurs: a.ReleveConteneurs, // SPEC § 526
+			Web:        a.ReleveWeb, FiltreWeb: a.FiltreWeb, HeuresWeb: a.HeuresWeb, HeuresWebRecues: a.HeuresWebRecues,
 			ErreursWeb: a.ErreursWeb, GarderErreursWeb: a.GarderErreursWeb,
 			AttaquesWeb: a.AttaquesWeb, GarderAttaquesWeb: a.GarderAttaquesWeb}
 		go lien.Tourner(ctxCollecte)

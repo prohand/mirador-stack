@@ -76,7 +76,7 @@ func TestPageConteneurs(t *testing.T) {
 		// Lignes : image, image changée, erreur, processeur, mémoire, démarré, logs.
 		"postgres:16.4 · <span class=\"neuf\">image changée il y a 2 j (postgres:16.3 → postgres:16.4)</span>",
 		`<small class="err">code de sortie 137`, `<small class="err">connexion refusée (postgres:5432)</small>`,
-		"100 %", `<svg class="etincelle"`, "1,0 Go / 4,0 Go</small>", "il y a 3 j", `href="/logs?container=postgres&amp;host=web1"`,
+		"100 %", `<svg class="etincelle"`, "<span>1,0 Go</span> / 4,0 Go</small>", "il y a 3 j", `href="/logs?container=postgres&amp;host=web1"`,
 		`<span class="sans-test" title="Pas de test de santé (healthcheck) défini pour ce conteneur">—</span>`,
 		// Filtres et vue Liste.
 		`data-filtre="pb"`, "Sans test de santé <b>", `data-vue="projet"`,

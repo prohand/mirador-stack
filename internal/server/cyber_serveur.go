@@ -14,6 +14,7 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/annonces"
 	"mirador-stack/internal/server/attaques"
 	"mirador-stack/internal/server/console"
 	"mirador-stack/internal/server/crowdsec"
@@ -39,6 +40,7 @@ func (s *Serveur) apresSSH(ctx context.Context, machine string, e protocole.Even
 		s.journal.Warn("heures des connexions SSH", "erreur", err)
 	}
 	s.entree(ctx, cyber.SSHOK, machine, e.Objet, compte, methode, horaire, t)
+	s.annonces.Dire(annonces.Evenements, machine)
 }
 
 // apresBureau : bureau à distance ouvert sur un Windows.

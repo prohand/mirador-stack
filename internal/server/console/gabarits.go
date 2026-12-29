@@ -1107,7 +1107,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	}
 	// Un préchargement ne prend pas le message « flash » : la page
 	// préchargée peut ne jamais être affichée.
-	if !estPrecharge(q.r) {
+	if !estPrecharge(q.r) && !deFond(q.r) {
 		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
 			p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
 			p.Saisie, s.Saisie = s.Saisie, nil

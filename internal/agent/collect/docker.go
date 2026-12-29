@@ -14,8 +14,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"mirador-stack/internal/agent/direct"
 	"mirador-stack/internal/agent/metrics"
 )
 
@@ -60,6 +62,17 @@ type Docker struct {
 	Bases *BasesDocker
 	// noms : début de l'identifiant → nom, au dernier relevé (SPEC § 427).
 	noms map[string]string
+	// enMarche : pour le direct de la page Conteneurs (SPEC § 526), lu par
+	// une autre tâche.
+	enMarche atomic.Pointer[[]direct.Conteneur]
+}
+
+// EnMarche : conteneurs en marche au dernier relevé. Ne pas modifier.
+func (d *Docker) EnMarche() []direct.Conteneur {
+	if l := d.enMarche.Load(); l != nil {
+		return *l
+	}
+	return nil
 }
 
 // NomConteneur : nom d'un conteneur d'après les 12 premiers caractères de
@@ -181,6 +194,7 @@ type conteneurDetail struct {
 		RW     bool   `json:"RW"`
 	} `json:"Mounts"`
 	State struct {
+		Pid        int    `json:"Pid"` // premier processus, vu de la machine
 		OOMKilled  bool   `json:"OOMKilled"`
 		StartedAt  string `json:"StartedAt"`  // RFC 3339 ; « 0001-01-01… » si jamais démarré
 		FinishedAt string `json:"FinishedAt"` // RFC 3339 : dernière fin
@@ -231,6 +245,7 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 
 	var premiereErreur error
 	var bases []conteneurBase
+	var enMarche []direct.Conteneur
 	noms := make(map[string]string, len(liste))
 	d.noms = noms
 	for _, c := range liste {
@@ -328,6 +343,7 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 			}
 			continue
 		}
+		enMarche = append(enMarche, direct.Conteneur{ID: c.ID, Nom: nom, PID: det.State.Pid})
 		// Démarré depuis (colonne « Depuis » de la page Conteneurs, SPEC § 42).
 		// Texte lu à part : une date illisible ne fait jamais perdre le conteneur.
 		if debut, err := time.Parse(time.RFC3339Nano, det.State.StartedAt); err == nil && debut.Year() > 2000 {
@@ -381,6 +397,7 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 			b.Add("node_docker_container_network_transmit_bytes_total", float64(emis), base[:]...)
 		}
 	}
+	d.enMarche.Store(&enMarche)
 	cibles, exporteurs := relierBases(bases)
 	ajouterBases(b, bases, exporteurs)
 	if d.Bases != nil {
