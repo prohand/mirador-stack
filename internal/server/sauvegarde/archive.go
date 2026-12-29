@@ -185,6 +185,34 @@ func cheminSur(nom string) bool {
 // lireArchive déchiffre et extrait dans dossier, vérifie chaque empreinte
 // contre le manifeste et renvoie celui-ci. maxTotal borne la taille extraite.
 func lireArchive(r io.Reader, cle []byte, dossier string, maxTotal int64) (*Manifeste, error) {
+	return lireArchiveVers(r, cle, maxTotal, func(nom string) (io.WriteCloser, error) { return creerDans(dossier, nom) })
+}
+
+// creerDans : fichier neuf, sous le nom (déjà contrôlé) qu'il a dans l'archive.
+func creerDans(dossier, nom string) (io.WriteCloser, error) {
+	cible := filepath.Join(dossier, filepath.FromSlash(nom))
+	if err := os.MkdirAll(filepath.Dir(cible), 0o750); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(cible, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- chemin vérifié (cheminSur)
+}
+
+// ecrivainNote retient l'erreur d'écriture, à ne pas prendre pour une archive
+// abîmée.
+type ecrivainNote struct {
+	io.WriteCloser
+	err error
+}
+
+func (e *ecrivainNote) Write(p []byte) (int, error) {
+	n, err := e.WriteCloser.Write(p)
+	e.err = errors.Join(e.err, err)
+	return n, err
+}
+
+// lireArchiveVers lit et vérifie toute l'archive. creer donne où écrire un
+// fichier (nil : lu et vérifié, pas gardé).
+func lireArchiveVers(r io.Reader, cle []byte, maxTotal int64, creer func(nom string) (io.WriteCloser, error)) (*Manifeste, error) {
 	clair, err := NouveauLecteur(r, cle)
 	if err != nil {
 		return nil, err
@@ -231,18 +259,22 @@ func lireArchive(r io.Reader, cle []byte, dossier string, maxTotal int64) (*Mani
 		if _, deja := vues[h.Name]; deja {
 			return nil, fmt.Errorf("entrée en double : %q", h.Name)
 		}
-		cible := filepath.Join(dossier, filepath.FromSlash(h.Name))
-		if err := os.MkdirAll(filepath.Dir(cible), 0o750); err != nil {
-			return nil, err
-		}
-		f, err := os.OpenFile(cible, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- chemin vérifié (cheminSur)
+		f, err := creer(h.Name)
 		if err != nil {
-			return nil, err
+			return nil, errors.Join(errTravail, err)
 		}
 		hs := sha256.New()
-		_, err = io.Copy(io.MultiWriter(f, hs), tr) // #nosec G110 -- taille bornée : en-tête tar compté dans maxTotal, lecture limitée à h.Size
-		if e := f.Close(); err == nil {
-			err = e
+		var vers io.Writer = hs
+		var note *ecrivainNote
+		if f != nil {
+			note = &ecrivainNote{WriteCloser: f}
+			vers = io.MultiWriter(note, hs)
+		}
+		_, err = io.Copy(vers, tr) // #nosec G110 -- taille bornée : en-tête tar compté dans maxTotal, lecture limitée à h.Size
+		if note != nil {
+			if e := errors.Join(note.err, note.Close()); e != nil {
+				return nil, errors.Join(errTravail, e)
+			}
 		}
 		if err != nil {
 			if errors.Is(err, ErrArchive) {

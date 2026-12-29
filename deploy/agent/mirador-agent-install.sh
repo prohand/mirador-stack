@@ -711,6 +711,7 @@ MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
 $([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
 # MIRADOR_BASES_FICHIERS=non : ne pas chercher les bases SQLite et DuckDB ouvertes sur la machine
+# MIRADOR_PLACE_DISQUE=non : ne pas chercher ce qui remplit les disques (lecture chaque nuit)
 # MIRADOR_FICHIERS_SURVEILLES=/etc/nginx,/opt/appli : alerte si un fichier y est ajouté, changé ou effacé
 # MIRADOR_FICHIERS_DISTANTS=non : ignorer les dossiers choisis dans l'interface
 
@@ -764,6 +765,7 @@ MIRADOR_PAREFEU=$USE_PAREFEU
 MIRADOR_SMART=$USE_SMART
 $([ "$SECURITE" = non ] && echo "MIRADOR_SECURITE=non" || echo "# MIRADOR_SECURITE=non : ne pas suivre les fichiers sensibles (clés SSH, sudo, serveur SSH)")
 # MIRADOR_BASES_FICHIERS=non : ne pas chercher les bases SQLite et DuckDB ouvertes sur la machine
+# MIRADOR_PLACE_DISQUE=non : ne pas chercher ce qui remplit les disques (lecture chaque nuit)
 # MIRADOR_FICHIERS_SURVEILLES=/etc/nginx,/opt/appli : alerte si un fichier y est ajouté, changé ou effacé
 # MIRADOR_FICHIERS_DISTANTS=non : ignorer les dossiers choisis dans l'interface
 

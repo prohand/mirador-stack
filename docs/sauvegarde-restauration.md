@@ -11,6 +11,17 @@
 | Métriques (instantané cohérent) | option `metriques` | ~1 à 1,5 Go pour 7 jours |
 | Logs | option `logs` | ~1 Go pour 30 jours |
 
+**Pas dans l'archive**, volontairement (place, et données de passage) :
+
+| Contenu | Fichier | Après une restauration |
+|---|---|---|
+| Flux bloqués par les pare-feu, connexions SSH ratées | `flux.db`, `flux-sortants.db` | l'historique repart de zéro |
+| Alertes et bannissements CrowdSec | `crowdsec.db` | mirador relit ce que CrowdSec a encore |
+| Trace des mails, rapports DMARC | `mail-*.db` | l'historique repart de zéro |
+| Programmes d'agent venus de GitHub | `versions/` | « Reprendre sur GitHub » (voir plus bas) |
+
+Les réglages de ces fonctions (listes, clés, serveurs) sont dans la base : eux sont sauvegardés.
+
 L'archive est **chiffrée** avec la clé des secrets du serveur
 (`/run/secrets/mirador_cle`). La clé n'est jamais dans l'archive.
 
@@ -18,6 +29,14 @@ L'archive est **chiffrée** avec la clé des secrets du serveur
 > de passe, clé USB). Sans elle, aucune archive ne peut être restaurée, et les
 > secrets de la base (SFTP, S3, plus tard les canaux de notification) sont
 > illisibles.
+
+## Relecture chaque semaine
+
+- Une fois par semaine, juste après une sauvegarde, mirador relit la dernière archive **locale** en entier :
+  déchiffrement, empreinte de chaque fichier, contrôle de la base.
+- Résultat dans *Sauvegardes*, bloc « État ». Archive abîmée : alerte critique « Sauvegarde de mirador illisible ».
+- L'archive suivante est relue aussitôt : si elle est bonne, l'alerte se ferme.
+- Les copies distantes (SFTP, S3) ne sont pas relues. Pour en contrôler une, la télécharger puis `verifier-sauvegarde`.
 
 ## Réglages
 

@@ -66,6 +66,17 @@ func (c *Console) logsDeLAlerte(ctx context.Context, a *alertes.Alerte, conteneu
 		v, de = requete, a.Debut.Add(-time.Duration(minutes+2)*time.Minute)
 	case errIP == nil && regleDeJournal(a.Regle):
 		v.Set("q", `"`+ip.WithZone("").String()+`"`)
+	case a.Regle == "SshAttaque" || a.Regle == "SshAttaqueLente":
+		// « preauth » : mot écrit par sshd à la fin de chaque connexion coupée
+		// avant d'avoir réussi (SPEC § 521).
+		if v.Get("host") == "" {
+			return nil
+		}
+		texte = "Connexions SSH ratées dans les logs"
+		v.Set("q", "preauth")
+		if a.Regle == "SshAttaqueLente" { // comptée par jour, en UTC
+			de = a.Debut.UTC().Truncate(24 * time.Hour)
+		}
 	case conteneur != "" && v.Get("host") != "":
 		texte = "Logs du conteneur à ce moment"
 		v.Set("container", conteneur)

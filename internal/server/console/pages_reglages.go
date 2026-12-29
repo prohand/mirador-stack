@@ -737,6 +737,7 @@ type donneesSauvegardes struct {
 	HeureLocale, Fuseau string
 	Heures              []string
 	HorsVPS, SFTP, S3   bool
+	Relecture           *sauvegarde.Relecture // SPEC § 520 ; nil : pas encore faite
 	TailleArchives      int64
 	// ATelecharger : fichier d'une exécution → nom de l'archive encore sur
 	// le VPS (lien « Télécharger », retour du 25/11).
@@ -762,6 +763,9 @@ func (c *Console) pageSauvegardes(q *req) {
 	d := donneesSauvegardes{R: r.Masques(), Defaut: sauvegarde.ReglagesDefaut()}
 	d.Historique, _ = sauvegarde.Historique(ctx, c.db, 30)
 	d.Archives, _ = sauvegarde.Lister(sauvegarde.DossierArchives(c.opt.Donnees))
+	if r, ok, err := sauvegarde.LireRelecture(ctx, c.db); err == nil && ok {
+		d.Relecture = &r
+	}
 	d.SFTP = d.R.SFTP != nil && d.R.SFTP.Hote != ""
 	d.S3 = d.R.S3 != nil && d.R.S3.Adresse != ""
 	d.HorsVPS = d.SFTP || d.S3

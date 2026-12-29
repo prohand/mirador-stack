@@ -112,6 +112,7 @@ func fonctions(l i18n.Langue) template.FuncMap {
 			f[nom] = func(x any) string { return v(fn(x)) }
 		}
 	}
+	f["ecartTaille"] = func(n *int64) string { return v(ecartTaille(n)) }
 	f["dureeC"] = func(x any) string { return v(dureeCourte(x)) }
 	f["quandS"] = func(x int64) template.HTML { return quand(x*1000, v(depuis(x*1000)), v(dateMsFR(x*1000))) }
 	f["quandMs"] = func(x int64) template.HTML { return quand(x, v(depuis(x)), v(dateMsFR(x))) }

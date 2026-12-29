@@ -73,6 +73,8 @@ type Resultat struct {
 	// Recherche faite, et programmes que l'assistant n'a pas pu regarder
 	// (SPEC § 434) ; nil : recherche coupée, ou assistant plus ancien.
 	BasesRefus *int `json:"bases_refus,omitempty"`
+	// Place : ce qui remplit les disques, lu la nuit (SPEC § 519).
+	Place *Place `json:"place,omitempty"`
 }
 
 // TailleMaxFichier borne la lecture du fichier par l'agent.
@@ -140,6 +142,19 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 			fmt.Fprintln(os.Stderr, msg)
 		}
 	}
+	if err := Ecrire(cfg.FichierRoot, r); err != nil {
+		return err
+	}
+	// Disques en dernier (SPEC § 519) : la lecture peut durer deux minutes, le
+	// reste est déjà servi. Pas au premier passage après un démarrage.
+	if !cfg.PlaceDisque || precedent == nil {
+		return nil
+	}
+	p := lirePlace(r.Place, maintenant)
+	if p == r.Place {
+		return nil
+	}
+	r.Place = p
 	return Ecrire(cfg.FichierRoot, r)
 }
 
@@ -202,6 +217,9 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 		r.Securite.Traces = lireTraces("", avant, maintenant)
 		r.Securite.Controles = controler("", r.Securite, r.Securite.Traces)
 		r.Securite.Choisis = lireChoisis("", cheminsSurveilles(cfg))
+	}
+	if cfg.PlaceDisque && precedent != nil {
+		r.Place = precedent.Place
 	}
 	if cfg.BasesFichiers {
 		var avant []BaseFichier

@@ -129,6 +129,13 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 		ajout("mirador_sauvegarde_derniere_en_echec", echec)
 	}
+	if r, ok, err := sauvegarde.LireRelecture(ctx, s.db); err == nil && ok {
+		abimee := 0.0
+		if r.Erreur != "" {
+			abimee = 1
+		}
+		ajout("mirador_sauvegarde_illisible", abimee)
+	}
 
 	// VM et conteneurs Proxmox exclus de la règle VMSansSauvegarde (retour
 	// du 25/11) : une série par invité exclu, que la règle écarte.

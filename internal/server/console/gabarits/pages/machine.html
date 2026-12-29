@@ -49,7 +49,7 @@
 {{if .D.Rangees}}<a href="#graphiques" data-onglet="graphiques">{{t "Graphiques"}}</a>{{end}}
 {{with .D.TraficWeb}}{{if .Onglet}}<a href="#web" data-onglet="web">{{t "Trafic web"}}{{template "pastille-onglet" $o.Web}}</a>{{end}}{{end}}
 <a href="#activite" data-onglet="activite">{{t "Activité"}}{{template "pastille-onglet" $o.Activite}}</a>
-{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Cluster .D.Inventaire .D.Echeances}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
+{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Cluster .D.Place .D.Inventaire .D.Echeances}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
 {{if or .D.Sondes .D.Element .D.CollecteurNomme}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{template "pastille-onglet" $o.Liens}}</a>{{end}}
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{template "pastille-onglet" $o.Reglages}}</a>
 </nav></div>
@@ -428,6 +428,16 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{range .Groupes}}<tr{{if eq .Classe "attention"}} class="ligne-sonde lente"{{end}}><td><strong>{{.Groupe}}</strong>{{with .Nom}} <span class="doux">{{.}}</span>{{end}}{{with .NS}}<br><small class="doux">{{t "espace de noms"}} {{.}}</small>{{end}}</td><td>{{if .Derniere.IsZero}}—{{else}}{{quandS .Derniere.Unix}}{{end}}</td><td class="nombre">{{.Nombre}}</td><td><span class="pastille{{with .Classe}} {{.}}{{end}}">{{t .Etat}}</span></td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucun groupe de sauvegarde dans ce datastore."}}</p>{{end}}
 {{if .Tronque}}<p class="aide"><small class="aide">{{t "Plus de 500 groupes : les suivants ne sont pas lus."}}</small></p>{{end}}{{end}}
+</details>{{end}}
+{{with .D.Place}}<details class="carte section-surveillance" id="place" data-memoire-ouvert="place"{{if .Ouvrir}} data-ouvrir{{end}}><summary><h2>{{ic "disque"}}{{t "Ce qui remplit les disques"}}</h2>{{with .Le}} <span class="pastille">{{tf "lu %s" (depuisS .)}}</span>{{end}}</summary>
+<p class="sous">{{t "Plus gros dossiers et fichiers, lus chaque nuit par l'assistant root de l'agent, et plus tôt si le disque se remplit vite. Mirador n'efface rien."}} {{template "plus" "aide.md#place-disque"}}</p>
+{{range .Montages}}<h3><code>{{.Montage}}</code> <small class="doux">{{tf "%s pris" (taille .Occupe)}}</small></h3>
+{{with .Hausse}}<p>{{t "A le plus grossi depuis hier"}}{{t " : "}}<strong><code>{{.Chemin}}</code></strong>{{with .Conteneur}} ({{.}}){{end}}, {{ecartTaille .Jour}}</p>{{end}}
+{{if .Arret}}<p class="aide"><span class="pastille attention">{{t "lecture pas finie"}}</span> {{if egal .Arret "lent"}}{{t "Disque trop long à lire en deux minutes : les tailles sont des minimums."}}{{else if egal .Arret "gros"}}{{t "Un dossier contient trop de sous-dossiers : les tailles sont des minimums."}}{{else}}{{t "Une partie du disque n'a pas pu être lue : les tailles sont des minimums."}}{{end}}</p>{{end}}
+{{if .Lignes}}<div class="defile"><table data-cartes class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Dossier ou fichier"}}</th><th class="nombre">{{t "Taille"}}</th><th class="nombre">{{t "Part"}}</th><th class="nombre">{{t "Depuis hier"}}</th><th class="nombre">{{t "En 7 jours"}}</th></tr></thead><tbody>
+{{range .Lignes}}<tr><td class="cyber-chemin"><code title="{{.Chemin}}">{{with .Debut}}<span class="doux">{{.}}</span>{{end}}{{.Fin}}</code>{{if .Fichier}} <small class="doux">{{t "fichier"}}</small>{{end}}{{with .Conteneur}} <small class="doux">{{tf "conteneur %s" .}}</small>{{end}}</td><td class="nombre">{{taille .Octets}}</td><td class="nombre">{{.Part}} %</td><td class="nombre">{{if .Nouveau}}<span class="doux" title="{{t "Pas dans la liste hier : trop petit, ou créé depuis"}}">{{t "nouveau"}}</span>{{else}}{{ecartTaille .Jour}}{{end}}</td><td class="nombre">{{ecartTaille .Semaine}}</td></tr>{{end}}
+</tbody></table></div>{{else}}<p class="vide">{{t "Rien de gros sur cette partition."}}</p>{{end}}
+{{with .SansNom}}<p>{{tf "%s sont pris sans qu'on les retrouve dans un dossier." (taille .)}} {{t "Souvent un fichier effacé qu'un programme garde ouvert : la place revient quand il redémarre. Pour le voir, sur la machine :"}} <code>sudo lsof +L1</code></p>{{end}}{{end}}
 </details>{{end}}
 {{with .D.Services}}<details class="carte section-surveillance" id="services" data-memoire-ouvert="services"{{if .NbEchec}} data-ouvrir{{end}}><summary><h2>{{ic "couches"}}{{t "Services"}}</h2>{{if .NbEchec}} <span class="pastille erreur">{{tf "%d en échec" .NbEchec}}</span>{{end}}{{if .NbArretes}} <span class="pastille attention">{{.NbArretes}} {{accord .NbArretes "arrêté(s)"}}</span>{{end}} <span class="pastille ok">{{.NbActifs}} {{accord .NbActifs "actif(s)"}}</span>{{if .NbDemande}} <span class="pastille">{{tf "%d à la demande" .NbDemande}}</span>{{end}}</summary>
 {{with .Resultat}}{{template "resultat-verif" .}}{{end}}

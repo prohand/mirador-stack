@@ -2540,3 +2540,46 @@ pour tous les écrans.
 - Reprise sur GitHub : même contrôle que l'import (signature, puis empreinte), code 2FA, audit.
 
 **Coût** : voir `PROGRES.md`. **Tests** : `TestCompacter`, `TestCompacterPeuVide`, `TestLimiteWAL`, `TestCompacterBases`, `TestVersionsGitHubHorsArchive`, `TestVersionAbsente`.
+
+## 519. Ce qui remplit un disque (accord du 29/12) **[À valider]**
+
+- **Agent** (assistant root, format 17, facultatif) : lit les disques locaux une fois par nuit, entre 2 h et 5 h selon le nom de la machine (les VM d'un même hôte ne
+  lisent pas toutes ensemble). Relu plus tôt si une partition prend d'un coup 1 Gio et 5 % de sa taille, deux heures au moins après la lecture d'avant.
+  Priorité la plus basse (processeur et disque), deux minutes au plus par lecture.
+- **Envoyé** : 40 dossiers et 10 fichiers au plus par partition, 10 partitions, à partir de 100 Mio et de 1 % de la place prise ; cinq niveaux au plus. Un dossier dont presque tout est dans un
+  seul sous-dossier n'est pas envoyé : le sous-dossier suffit.
+- **Page d'une machine**, onglet Système : taille, part, écart avec la veille et la semaine d'avant (lus dans les métriques, rien de plus à garder). En tête, ce qui a le plus grossi.
+  Place prise sans fichier retrouvé : dite, avec la commande pour voir quel programme garde un fichier effacé.
+- **Alertes** « Disque plein » et « Disque bientôt plein » : bouton « Ce qui remplit le disque ».
+- **Écarté** : effacer depuis mirador (l'agent ne fait que lire) ; `du` (un programme de plus, et sa sortie à relire) ; `fanotify` (coûte à chaque écriture).
+
+**Menaces**
+- Noms de dossiers : ils partent vers le serveur. Dans `/home`, un seul niveau sous le dossier de chaque personne. Un fichier n'est nommé que s'il est technique (log, archive, base,
+  disque de VM). Aucun contenu lu. `MIRADOR_PLACE_DISQUE=non` coupe tout, dans le fichier de la machine seulement.
+- Lien symbolique posé pour faire sortir la lecture d'un disque : le dernier maillon du chemin est refusé s'il est un lien, et le numéro du disque est contrôlé (sauf Btrfs).
+- Disque qui ne répond plus : l'assistant écrit d'abord ses autres mesures, puis abandonne la lecture au bout de deux minutes.
+- Nom de dossier piégé : texte échappé à l'affichage.
+
+**Tests** : `TestMontagesDisque`, `TestPlaceDue`, `TestMesurerPlace`, `TestChoisirPlace`, `TestPlaceMachine`, `BenchmarkPlace`.
+
+## 520. Relecture des sauvegardes (accord du 29/12) **[À valider]**
+
+- Une fois par semaine, juste après une sauvegarde, la dernière archive locale est relue en entier : déchiffrement, empreinte de chaque fichier, contrôle de la base (`quick_check`).
+  Sauvegardes arrêtées : elle est relue quand même.
+- Archive abîmée : alerte critique « Sauvegarde de mirador illisible ». L'archive suivante est relue aussitôt, l'alerte se ferme si elle est bonne.
+- Résultat sur la page Sauvegardes. L'aide dit maintenant ce qui n'est **pas** dans l'archive : flux bloqués, CrowdSec, trace des mails et rapports DMARC.
+- **Pas fait** : relire les copies distantes. Il faudrait tout retélécharger, ce qui se paie souvent sur un stockage S3.
+
+**Menaces et pannes**
+- Disque du serveur presque plein pendant la relecture : l'archive n'est pas mise en cause, nouvel essai une heure après.
+- La base relue est écrite en clair dans le dossier des données (là où est déjà la vraie), droits réservés au serveur, puis effacée. Reste d'une relecture coupée : effacé au bout d'un jour.
+- 30 minutes au plus. Arrêt du serveur : la relecture s'arrête aussitôt.
+
+**Tests** : `TestRelecture`, `TestRelectureEmpechee`, `BenchmarkRelire`.
+
+## 521. Des alertes SSH aux logs (accord du 29/12) **[À valider]**
+
+- Alertes « Attaque SSH » et « Attaque SSH lente » : bouton vers les connexions ratées de la machine, à la bonne heure (depuis le début de la journée pour l'attaque lente).
+- Recherche sur `preauth`, mot que sshd écrit à la fin de chaque connexion coupée avant d'avoir réussi. Pas de lignes gardées pour la machine : c'est dit, sans lien vers une page vide.
+
+**Coût** : une recherche bornée à l'ouverture de l'alerte, comme pour les autres. **Test** : `TestLogsDeLAlerte`.

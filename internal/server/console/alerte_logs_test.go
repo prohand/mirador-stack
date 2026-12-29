@@ -35,6 +35,9 @@ func TestLogsDeLAlerte(t *testing.T) {
 		ligne(5*time.Hour, "web1", "nginx", `198.51.100.9 "GET /trop-vieux" 404`),
 		ligne(20*time.Minute, "web2", "nginx", `198.51.100.9 "GET /autre-machine" 404`),
 		ligne(25*time.Minute, "web1", "appli", "paiement refusé"),
+		ligne(30*time.Minute, "web1", "", "Connection closed by invalid user admin 198.51.100.7 port 4022 [preauth]"),
+		ligne(30*time.Minute, "web1", "", "Accepted publickey for root from 192.0.2.1 port 5022 ssh2"),
+		ligne(26*time.Hour, "web1", "", "Connection closed by invalid user trop-vieux 198.51.100.7 port 4022 [preauth]"),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -56,6 +59,8 @@ func TestLogsDeLAlerte(t *testing.T) {
 	for _, x := range []struct{ nom, regle, etiquettes, texte, attendu string }{
 		{"attaques web", "AttaquesWeb", `{"instance":"web1","adresse":"198.51.100.9"}`, "Logs qui ont déclenché l", "/.env"},
 		{"alerte sur les logs", "AlerteLogs", `{"instance":"web1","nom":"Paiements","duree":"5 min"}`, "Logs qui ont déclenché l", "paiement"},
+		{"attaque SSH", "SshAttaque", `{"instance":"web1"}`, "Connexions SSH ratées dans les logs", "port 4022"},
+		{"attaque SSH lente", "SshAttaqueLente", `{"instance":"web1"}`, "Connexions SSH ratées dans les logs", "port 4022"},
 	} {
 		p := page(x.regle, x.etiquettes)
 		l := reLien.FindStringSubmatch(p)
@@ -64,7 +69,7 @@ func TestLogsDeLAlerte(t *testing.T) {
 			continue
 		}
 		code, logs, _ := b.get(c, html.UnescapeString(l[1]))
-		if code != 200 || !strings.Contains(logs, x.attendu) || strings.Contains(logs, "trop-vieux") || strings.Contains(logs, "autre-machine") {
+		if code != 200 || !strings.Contains(logs, x.attendu) || strings.Contains(logs, "trop-vieux") || strings.Contains(logs, "autre-machine") || strings.Contains(logs, "Accepted publickey") {
 			t.Errorf("%s : lignes de %s", x.nom, l[1])
 		}
 		if v, _ := url.ParseQuery(strings.TrimPrefix(html.UnescapeString(l[1]), "/logs?")); v.Get("host") != "web1" {

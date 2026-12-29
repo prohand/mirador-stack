@@ -387,13 +387,14 @@ func fonctionsFR() template.FuncMap {
 		"message":  func(s string) string { return s },
 		"depuisMs": depuis,
 		// joindre : « a, b, c » (liste de noms).
-		"joindre": func(l []string) string { return strings.Join(l, ", ") },
-		"duree":   func(d time.Duration) string { return dureeLisible(d) },
-		"dureeC":  dureeCourte,
-		"enUnite": enUnite,
-		"ancre":   ancre,
-		"docs":    func(chemin string) string { return AdresseDocs + chemin },
-		"taille":  tailleLisible,
+		"joindre":     func(l []string) string { return strings.Join(l, ", ") },
+		"duree":       func(d time.Duration) string { return dureeLisible(d) },
+		"dureeC":      dureeCourte,
+		"enUnite":     enUnite,
+		"ancre":       ancre,
+		"docs":        func(chemin string) string { return AdresseDocs + chemin },
+		"taille":      tailleLisible,
+		"ecartTaille": ecartTaille,
 		// Sauvegardes Proxmox (SPEC § 89) : taille en octets (float), durée.
 		"tailleOctets": func(v float64) string { return tailleLisible(int64(v)) },
 		// decimale, decimaleSigne : « 5,2 », « +1,5 » (« 5.2 » en anglais) :
@@ -683,6 +684,19 @@ func tailleLisible(n int64) string {
 	default:
 		return fmt.Sprintf("%d octets", n)
 	}
+}
+
+// ecartTaille : « +1,2 Go », « -300,0 Mo », « = » (moins d'un Mo), « — » (inconnu).
+func ecartTaille(n *int64) string {
+	switch {
+	case n == nil:
+		return "—"
+	case *n >= 1<<20:
+		return "+" + tailleLisible(*n)
+	case *n <= -(1 << 20):
+		return "−" + tailleLisible(-*n)
+	}
+	return "="
 }
 
 // gabaritsLus : gabarits déjà préparés, par langue, partagés par toutes

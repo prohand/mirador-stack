@@ -44,6 +44,7 @@ import (
 //	mirador_base_fichier_info{chemin,conteneur,moteur,programme},
 //	mirador_base_fichier_octets, _journal_octets, _ouverte,
 //	_ecriture_timestamp_seconds{chemin,conteneur} (SPEC § 427)
+//	mirador_place_* (ce qui remplit les disques, SPEC § 519) : voir place.go
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -157,6 +158,7 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 	}
 
 	r.ajouterBases(b, res.Bases)
+	r.ajouterPlace(b, res.Place)
 	if res.BasesRefus != nil {
 		b.Add("mirador_bases_fichier_refus", float64(*res.BasesRefus))
 	}

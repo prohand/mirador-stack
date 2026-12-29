@@ -40,6 +40,8 @@ var descriptionsMetriques = map[string]string{ // #nosec G101 -- noms de métriq
 	// Disques
 	"node_filesystem_avail_bytes":            "espace libre d'une partition",
 	"node_filesystem_size_bytes":             "taille d'une partition",
+	"mirador_place_octets":                   "taille des plus gros dossiers et fichiers",
+	"mirador_place_occupe_octets":            "place prise sur une partition",
 	"node_filesystem_files":                  "inodes d'une partition",
 	"node_filesystem_files_free":             "inodes libres d'une partition",
 	"node_disk_io_time_seconds_total":        "temps où le disque travaille",

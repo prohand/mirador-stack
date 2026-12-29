@@ -52,6 +52,20 @@ section de cette page.
   même réglage que sur la page Messagerie. Le baisser efface les plus anciens dans l'heure, sans annulation (confirmation et
   code 2FA demandés). « Valeurs par défaut » n'y touche pas.
 
+<a id="place-disque"></a>
+## Ce qui remplit les disques
+
+- **Où** : page d'une machine, onglet Système. Le bouton « Ce qui remplit le disque » y mène depuis une alerte de disque plein.
+- **Quand** : une lecture par nuit, entre 2 h et 5 h (heure de la machine). Relu plus tôt, toutes les 2 h au plus, si le disque prend
+  d'un coup au moins 1 Go et 5 % de sa taille.
+- **Première fois** : environ une demi-heure après la mise à jour de l'agent. « Depuis hier » se remplit le lendemain.
+- **Montré** : dossiers et fichiers d'au moins 100 Mo et 1 % de la place prise, cinq niveaux de dossiers au plus.
+- **Vie privée** : dans `/home`, un seul niveau sous le dossier de chaque personne, et aucun nom de fichier. Ailleurs, un fichier
+  n'est nommé que s'il est technique (log, archive, base, disque de VM…). Aucun contenu n'est lu.
+- **Pas lus** : partages réseau, disques en mémoire. Linux seulement.
+- **« Pris sans qu'on les retrouve »** : souvent un log effacé qu'un programme garde ouvert. `sudo lsof +L1` donne son nom.
+- **Couper** : `MIRADOR_PLACE_DISQUE=non` dans `/etc/mirador-agent/agent.conf`.
+
 <a id="installation-agent"></a>
 ## Disque du serveur mirador plein
 
