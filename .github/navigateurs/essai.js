@@ -163,7 +163,10 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   surveiller(nav, p, () => ou);
   const essai = async (nom, f) => {
     ou = nom;
-    try { await f(); console.log(`${nav} ${nom} : bon`); } catch (e) { defaut(nav, nom, e.message.split("\n")[0]); }
+    try { await f(); console.log(`${nav} ${nom} : bon`); } catch (e) {
+      // Message entier : Playwright y dit ce qui gênait (bouton absent, caché, couvert…).
+      defaut(nav, nom, `${e.message.slice(0, 3000)}\n  page : ${p.url()}`);
+    }
   };
   await essai("mise à jour toute seule", async () => {
     const flux = p.waitForResponse((r) => new URL(r.url()).pathname === "/changes");
