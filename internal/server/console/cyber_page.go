@@ -377,7 +377,7 @@ func (c *Console) pageCyber(q *req) {
 	case "connexions":
 		d.Connexions, d.Cles = c.connexionsCyber(ctx, t), c.vueClesSSH(ctx, t)
 		var err error
-		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, t, ""); err != nil {
+		if d.Refus, d.NbRefus, err = c.refusConsole(ctx, debutAttaques(true, t), t, ""); err != nil {
 			c.lectureRatee(ctx, "cybersécurité : connexions ratées", err)
 		}
 	case "personnes":
@@ -759,13 +759,15 @@ type donneesAdresse struct {
 type vueAdresse struct {
 	B        *rechercheBlocage
 	Actif    bool // liste de blocage activée
-	Jours    int
+	P        periodeAdresse
+	Periodes []lienFlux
 	Locale   bool
-	PareFeux []compteLieu
+	PareFeux []portBloque // pare-feu, port et règle (SPEC § 543)
+	Mail     []essaisMail
 	Rates    []compteLieu
 	Reussies []sshReussie
 	Requetes []requeteAdresse
-	Attaques []attaqueAdresse // attaques web, 7 jours (SPEC § 488)
+	Attaques []attaqueAdresse // attaques web (SPEC § 488)
 	NbWeb    int
 	Web      bool // module Trafic web actif
 	Logs     string
@@ -826,7 +828,6 @@ func (c *Console) pageAdresse(q *req) {
 		return
 	}
 	r := c.lireBlocage(ctx)
-	r.Jours = 7 // comme la conservation des adresses
 	l := listeCalculee{}
 	if r.Actif {
 		var err error
@@ -834,14 +835,14 @@ func (c *Console) pageAdresse(q *req) {
 			c.journal.Warn("adresse : liste de blocage", "erreur", err)
 		}
 	}
-	v := &vueAdresse{B: c.chercherBlocage(ctx, q, r, l, texte), Actif: r.Actif, Jours: r.Jours}
+	v := &vueAdresse{B: c.chercherBlocage(ctx, q, r, l, texte), Actif: r.Actif, P: lirePeriodeAdresse(q, q.r.URL.Query().Get("periode"))}
 	d.V = v
 	if v.B.Erreur != "" {
 		c.rendre(q, "adresse", "Adresse IP", "cyber", d)
 		return
 	}
 	ip := v.B.IP
-	v.Retour = "/address?ip=" + url.QueryEscape(ip)
+	v.Retour, v.Periodes = lienAdresse(ip, v.P.Cle), v.P.choix(q, ip)
 	v.Logs = "/logs?" + url.Values{"q": {`"` + ip + `"`}, "periode": {"24h"}}.Encode()
 	a, _ := netip.ParseAddr(ip)
 	v.Locale = flotte.AdresseLocale(a)
@@ -851,19 +852,25 @@ func (c *Console) pageAdresse(q *req) {
 			c.journal.Warn("adresse : "+quoi, "erreur", err)
 		}
 	}
-	debut := q.t.Add(-7 * unJour)
+	debut := v.P.Debut
+	var err error
+	// Les totaux du haut sont ceux des tableaux, sur la même période.
+	v.B.N, v.B.PareFeux, v.B.SSH = 0, 0, 0
 	if f := c.opt.Flux; f != nil {
 		if f.Entrants != nil {
-			l, err := f.Entrants.ParPareFeu(ctx, ip, debut, q.t)
+			v.PareFeux, v.B.N, err = c.portsAdresse(q, ip, debut)
 			noter("flux bloqués", err)
-			for _, x := range l {
-				v.PareFeux = append(v.PareFeux, compteLieu{Nom: x.Nom, N: int(x.N), Le: x.Le})
+			for i, x := range v.PareFeux {
+				if i == 0 || x.PareFeu != v.PareFeux[i-1].PareFeu {
+					v.B.PareFeux++
+				}
 			}
 		}
 		if f.SSH != nil {
 			l, err := f.SSH.ParMachine(ctx, ip, debut)
 			noter("SSH ratées", err)
 			for _, x := range l {
+				v.B.SSH += int(x.N)
 				v.Rates = append(v.Rates, compteLieu{Nom: x.Nom, N: int(x.N), Jour: time.Unix(x.Le, 0).UTC().Format("02/01/2006")})
 			}
 		}
@@ -875,9 +882,14 @@ func (c *Console) pageAdresse(q *req) {
 			v.Reussies = append(v.Reussies, x)
 			return err
 		}))
-	refus, _, err := c.refusConsole(ctx, q.t, ip)
+	v.Mail, v.B.Mail, err = c.mailAdresse(q, ip, debut)
+	noter("messagerie", err)
+	depuis := debut
+	if v.P.Cle != "hier" {
+		depuis = debutAttaques(true, q.t) // comptées par jour : 7 au plus
+	}
+	v.Refus, _, err = c.refusConsole(ctx, depuis, q.t, ip)
 	noter("connexions ratées à mirador", err)
-	v.Refus = refus
 	v.Attaques, v.NbWeb, err = c.attaquesAdresse(q, ip, debut)
 	noter("attaques web", err)
 	if v.Web = !c.modulesCaches()["trafic_web"]; v.Web {
@@ -898,9 +910,9 @@ func (c *Console) pageAdresse(q *req) {
 			v.Machine = m.Nom
 		}
 	}
-	v.CS, err = c.crowdsecAdresse(q, ip)
+	v.CS, err = c.crowdsecAdresse(q, ip, v.P)
 	noter("CrowdSec", err)
-	v.Rien = (v.CS == nil || v.CS.Total == 0 && v.CS.Ban == nil) && len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus)+len(v.Attaques)+v.B.Mail == 0
+	v.Rien = (v.CS == nil || v.CS.Total == 0 && v.CS.Ban == nil) && len(v.PareFeux)+len(v.Rates)+len(v.Reussies)+len(v.Requetes)+len(v.Refus)+len(v.Attaques)+len(v.Mail) == 0
 	c.rendre(q, "adresse", "Adresse IP", "cyber", d)
 }
 

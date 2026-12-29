@@ -65,11 +65,11 @@ func TestTraficWebClassements(t *testing.T) {
 		t.Error("carte du monde montrée sans aucun pays")
 	}
 	// 24 h : les deux heures additionnées.
-	if _, corps, _ = b.get(cl, "/web-traffic?periode=24h"); !strings.Contains(corps, "/index.php</span><span class=\"twd-n\">180") {
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=24h"); !strings.Contains(corps, "/index.php</span><a class=\"twd-n\" href=\"/web-traffic/requests?chemin=%2Findex.php\" title=\"ses requêtes en direct\">180") {
 		t.Error("24 h : chemins non additionnés")
 	}
 	// 7 j : cumuls par jour, mêmes nombres.
-	if _, corps, _ = b.get(cl, "/web-traffic?periode=7j"); !strings.Contains(corps, "/index.php</span><span class=\"twd-n\">180") ||
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=7j"); !strings.Contains(corps, "/index.php</span><a class=\"twd-n\" href=\"/web-traffic/requests?chemin=%2Findex.php\" title=\"ses requêtes en direct\">180") ||
 		!strings.Contains(corps, "7 derniers jours") {
 		t.Error("7 j : cumuls par jour")
 	}

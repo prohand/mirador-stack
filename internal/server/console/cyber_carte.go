@@ -470,3 +470,12 @@ func nomPaysCarte(l i18n.Langue, code string) string {
 	}
 	return libFlux(l, nomPaysOuCode(code))
 }
+
+// PeriodeFiche : celle de la fiche d'une adresse, pour y retrouver les chiffres
+// du tableau (SPEC § 543).
+func (f filtreAttaques) PeriodeFiche() string {
+	if f.Semaine {
+		return "7j"
+	}
+	return "hier"
+}

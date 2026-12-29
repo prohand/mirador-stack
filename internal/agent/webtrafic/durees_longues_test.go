@@ -115,3 +115,27 @@ func TestAttenteAgentMirador(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 }
+
+// SPEC § 542 : une page de mirador gardée ouverte pour se mettre à jour toute
+// seule n'est pas lente ; « plus lent que » ne la montre pas en direct.
+func TestFluxMiradorPasLents(t *testing.T) {
+	c := NouveauxCompteurs()
+	an := Analyseur{Serveur: "traefik"}
+	d := &Lecteur{}
+	d.direct.suivant.Store(&protocole.FiltreDirect{LentMs: 1000})
+	d.ReleverDirect(true)
+	for _, chemin := range []string{"/changes?blocs=alertes", "/machines/web1/live", "/web-traffic/live", "/lent"} {
+		r, ok := an.Analyser(`{"DownstreamStatus":200,"Duration":600000000000,"RequestHost":"m.example.org","RequestMethod":"GET","RequestPath":"` + chemin + `"}`)
+		if !ok {
+			t.Fatal(chemin)
+		}
+		c.Ajouter(&r, "traefik")
+		d.direct.ajouter(&r, "traefik", &Options{}, time.Unix(1_700_000_000, 0))
+	}
+	if w := d.ReleverDirect(true); len(w.Lignes) != 1 || w.Lignes[0].Chemin != "/lent" {
+		t.Errorf("en direct : %+v", w.Lignes)
+	}
+	if s := c.sites[[2]string{"m.example.org", "traefik"}]; s.requetes[0] != 4 || s.nbDuree != 1 {
+		t.Errorf("%+v", s)
+	}
+}

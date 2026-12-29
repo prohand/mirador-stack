@@ -94,11 +94,13 @@ func ecartTW(q *req, avant, maintenant float64) string {
 
 // regarderTW : un site à regarder.
 type regarderTW struct {
-	Classe             string // erreur, attention, info
-	Titre              string
-	Site, Lien, Detail string
-	Machine            string
-	LienVoir, Voir     string
+	Classe              string // erreur, attention, info
+	Titre               string
+	Site, Lien, Detail  string
+	Machine             string
+	LienVoir, Voir      string
+	Genre, Nom, Serveur string // pour la masquer ; Nom : site, comme dans les mesures
+	Jusqu               int64  // masquée jusque-là ; 0 : sans fin
 }
 
 // comparerTW : écarts des sites et des cartes, et liste « À regarder ».
@@ -125,9 +127,16 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 		}
 		return s
 	}
-	ajouter := func(classe, titre string, s *siteTW, detail, lien, voir string) {
-		d.ARegarder = append(d.ARegarder, regarderTW{Classe: classe, Titre: q.T(titre), Site: nom(s.Site), Machine: s.Machine,
-			Lien: lienTW(v, "site", s.Site), Detail: detail, LienVoir: lien, Voir: voir})
+	ajouter := func(genre, classe, titre string, s *siteTW, detail, lien, voir string) {
+		x := regarderTW{Genre: genre, Nom: s.Site, Serveur: s.Serveur,
+			Classe: classe, Titre: q.T(titre), Site: nom(s.Site), Machine: s.Machine,
+			Lien: lienTW(v, "site", s.Site), Detail: detail, LienVoir: lien, Voir: voir}
+		if m := masqueDeTW(d.masques, x, q.t); m != nil {
+			x.Jusqu = m.fin()
+			d.Masquees = append(d.Masquees, x)
+		} else if len(d.ARegarder) < maxRegarderTW {
+			d.ARegarder = append(d.ARegarder, x)
+		}
 	}
 	requetes := func(s *siteTW, plus ...string) string {
 		x := url.Values{"site": {s.Site}, "machine": {s.Machine}}
@@ -160,18 +169,18 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 				}
 			}
 			erreurs = append(erreurs, func() {
-				ajouter("erreur", "Erreurs du serveur", l, q.Tf("%s %% des réponses sont des 5xx", q.V(pourcentTW(e/l.total))), lien, voir)
+				ajouter("erreurs", "erreur", "Erreurs du serveur", l, q.Tf("%s %% des réponses sont des 5xx", q.V(pourcentTW(e/l.total))), lien, voir)
 			})
 		}
 		switch {
 		case !connu:
 		case l.total >= foisTW*h.total && l.total-h.total >= minEcartTW && h.total >= minCompareTW:
 			ecarts = append(ecarts, func() {
-				ajouter("info", "Beaucoup plus de requêtes", l, q.Tf("%s requêtes, contre %s %s", q.nombreTW(l.total), q.nombreTW(h.total), quand), "", "")
+				ajouter("ecart", "info", "Beaucoup plus de requêtes", l, q.Tf("%s requêtes, contre %s %s", q.nombreTW(l.total), q.nombreTW(h.total), quand), "", "")
 			})
 		case l.total*foisTW <= h.total && h.total-l.total >= minEcartTW:
 			ecarts = append(ecarts, func() {
-				ajouter("attention", "Beaucoup moins de requêtes", l, q.Tf("%s requêtes, contre %s %s", q.nombreTW(l.total), q.nombreTW(h.total), quand), "", "")
+				ajouter("ecart", "attention", "Beaucoup moins de requêtes", l, q.Tf("%s requêtes, contre %s %s", q.nombreTW(l.total), q.nombreTW(h.total), quand), "", "")
 			})
 		}
 		if !math.IsNaN(l.p95) && l.p95 > lentTW && l.total >= minCompareTW {
@@ -181,7 +190,7 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 			}
 			a, b := plusTW(l.p95, l.p95Plus)
 			lents = append(lents, func() {
-				ajouter("attention", "Réponses lentes", l, q.Tf("une sur vingt dépasse %s %s", q.V(a), b), lien, voir)
+				ajouter("lent", "attention", "Réponses lentes", l, q.Tf("une sur vingt dépasse %s %s", q.V(a), b), lien, voir)
 			})
 		}
 	}
@@ -192,15 +201,13 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 		if h, reste := hier[k]; reste && !faux(&h) && h.total >= minCompareTW && s.Site != "autres" && presente[s.Machine] {
 			totAvant += h.total
 			muets = append(muets, func() {
-				ajouter("erreur", "Ne reçoit plus rien", &h, q.Tf("%s requêtes %s", q.nombreTW(h.total), quand), "", "")
+				ajouter("muet", "erreur", "Ne reçoit plus rien", &h, q.Tf("%s requêtes %s", q.nombreTW(h.total), quand), "", "")
 			})
 		}
 	}
 	for _, l := range [][]func(){muets, erreurs, ecarts, lents} {
 		for _, f := range l {
-			if len(d.ARegarder) < maxRegarderTW {
-				f()
-			}
+			f()
 		}
 	}
 	if e := ecartTW(q, totAvant, tot); e != "" {

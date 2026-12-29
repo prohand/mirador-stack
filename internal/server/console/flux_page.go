@@ -134,6 +134,7 @@ type ligneFil struct {
 }
 
 type donneesFlux struct {
+	fiche                   string      // période de la fiche d'une adresse (SPEC § 543)
 	ListeActive             bool        // liste de blocage activée : dire que ses paquets sont comptés à part (SPEC § 509)
 	Blocage                 *vueBlocage // onglet « Liste de blocage » (27/11, SPEC § 323)
 	Periode, Vue            string
@@ -253,6 +254,7 @@ func (c *Console) pageFlux(q *req) {
 	if d.Direct {
 		d.NomPeriode = "1 h"
 	}
+	d.fiche = d.ficheAdresse(q)
 	d.LienDirect = lienFluxAvec(v, "periode", "direct", false)
 	for _, x := range periodesFlux {
 		d.Periodes = append(d.Periodes, lienFlux{q.V(q.T(x.Nom)), lienFluxAvec(v, "periode", x.Cle, false), x.Cle == p.Cle})
@@ -1135,7 +1137,7 @@ func colonnesDeVue(cols []colonneClassement, vue string) []colonneClassement {
 
 // classementFlux : les quatre colonnes du bloc « Classements » (maquette C
 // validée le 27/11, SPEC § 139).
-func (c *Console) classementFlux(b fluxbloques.Bilan, v url.Values, outils map[string]string, rangs map[string]int, sortant, geo bool) []colonneClassement {
+func (c *Console) classementFlux(b fluxbloques.Bilan, v url.Values, fiche string, outils map[string]string, rangs map[string]int, sortant, geo bool) []colonneClassement {
 	part := func(n int) string {
 		p := n * 100 / max(b.Total, 1)
 		if p == 0 && n > 0 {
@@ -1218,6 +1220,9 @@ func (c *Console) classementFlux(b fluxbloques.Bilan, v url.Values, outils map[s
 
 	ips := colonneClassement{Titre: "Adresses insistantes", Icone: "📍", Classe: "c-ip", Nb: nombreLisible(b.NbIP), NomAutres: "adresses",
 		Aide: "clic : lignes dans Logs"}
+	if fiche != "" {
+		ips.Aide = "clic : ce qui a été bloqué"
+	}
 	if b.IPPlus {
 		ips.Nb = "+ de " + ips.Nb
 	}
@@ -1234,6 +1239,9 @@ func (c *Console) classementFlux(b fluxbloques.Bilan, v url.Values, outils map[s
 		}
 		r.Adresse = true
 		r.Lien = "/logs?mots=" + url.QueryEscape(r.Nom) + "&periode=24h"
+		if _, err := netip.ParseAddr(r.Nom); err == nil && fiche != "" {
+			r.Lien = lienAdresse(r.Nom, fiche) + "#pare-feu"
+		}
 	})
 	return []colonneClassement{pays, ports, pfs, ips}
 }

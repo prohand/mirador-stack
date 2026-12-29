@@ -239,7 +239,7 @@ func donneesFluxExemple(vue string) donneesFlux {
 		Note:    "45.143.203.10 a été bloquée par 2 pare-feu sur la période : la même adresse essaie plusieurs de vos machines."}
 	d.Pays = rangsFlux(b.Pays, 6, func(r *rangFlux) { r.Code, r.Nom = r.Nom, nomPaysOuCode(r.Nom) })
 	d.AlerteIP, d.AlertePF = "45.143.203.10", 2
-	d.Classement = colonnesDeVue((&Console{}).classementFlux(b, v, map[string]string{"fw": "OPNsense"}, nil, false, false), vue)
+	d.Classement = colonnesDeVue((&Console{}).classementFlux(b, v, "", map[string]string{"fw": "OPNsense"}, nil, false, false), vue)
 	d.Barres, d.Axe, d.PicTexte = barresFlux(b)
 	d.Bord, d.Grille, d.TopPays = bordCarte, grilleCarte, d.Pays
 	d.Ronds = rondsDesPays(i18n.FR, map[string]int{"FR": 8214, "CN": 30000}, d.Maison, func(code string) string { return "/blocked-flows?pays=" + code })

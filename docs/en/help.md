@@ -419,6 +419,9 @@ cscli machines delete ACCOUNT-NAME
 - **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
 - **Attacks**: the most persistent addresses since yesterday: SSH, mail, logins to mirador, web attacks, blocked packets.
   Fewer than 5 wrong passwords (mail and mirador): a typo, not shown.
+- **A number in the table can be opened**: the page of the address, over the same period. For blocked packets: which firewall, which port,
+  which rule. Ports are kept for 7 days, for the 100 most blocked addresses of each hour; the rest is counted in "not recorded one by one".
+  Same in Blocked flows, Mail, CrowdSec and the Web traffic rankings.
 - **Attack map** (top of Attacks): one circle per country, bigger when there are more addresses; Europe has its own zoom. Two maps to
   choose from: the addresses that got through the firewall, or those it stopped. Since yesterday, or over 7 days.
 - **Click a country**: the networks they come from, the machines targeted, and the table below shows only that country.
@@ -434,7 +437,7 @@ cscli machines delete ACCOUNT-NAME
   probably does not read the block list. Followed for 30 days; "Stop following" unblocks nothing.
 - **▲ 5**: 5 more addresses yesterday than the day before. **New**: nothing from that country in the five days before. Not shown the first
   days (there must be something to compare) nor over 7 days. Days are counted in UTC.
-- **Live attacks** ("Live, big screen" button): to leave on a wall screen. Circles: addresses that got through since yesterday. Blue line: stopped at the firewall; orange line: reached a
+- **Live attacks** ("Live" button): on a phone, or to leave on a wall screen. Circles: addresses that got through since yesterday. Blue line: stopped at the firewall; orange line: reached a
   service. Mail, CrowdSec and websites: up to one minute late. "Hide addresses" if visitors can see the screen. Esc to leave. An
   administrator account is needed; when the session ends, the screen asks to reload the page.
 - **SSH keys** (Access tab): which key opens which machines. Give it a name to recognise it. The agent and its root
@@ -1491,6 +1494,8 @@ Containers: nothing to do if the access log goes to standard output.
   unknown or had almost no visit.
 - **"Needs attention"**: site that no longer receives anything (its log still being read), more than 5% of 5xx errors, three times
   more or fewer requests, slow responses. These are not alerts: no message is sent.
+- **"Hide"** (administrators): hides this line, for this site and this reason. Silent site or unusual traffic: 14 days; errors or slowness:
+  until "Put back", in "Hidden". Useful for a site that keeps its connections open and looks slow. Alerts do not change.
 - **Charts**: hover (or tap) to read the values; drag to zoom, double-click to go back; click a code (2xx, 5xx…) to hide it and see the
   others larger. Zooming in 24 h or 7 days shows more points. The page link keeps the zoom. Full screen at the top right; the week before, PNG and CSV under "⋯".
 - **15 min and 1 h**: figures, charts and sites reloaded every minute.
@@ -1498,7 +1503,8 @@ Containers: nothing to do if the access log goes to standard output.
   (or dotted line, if short): no request at that time, or requests without duration (it says which): their log does not give it. A
   sentence under the chart names the machines. Gap: nothing was collected. Coloured area: between the median and the p95; the
   value written is the highest. Next to the time: requests per minute (a p95 over three requests is not worth much). The duration of
-  WebSockets is not counted, nor that of mirador agents waiting for their configuration (40 s, on purpose).
+  WebSockets is not counted, nor that of mirador agents waiting for their configuration (40 s, on purpose), nor that
+  of mirador pages that update by themselves.
 
 ### Seeing every request live
 

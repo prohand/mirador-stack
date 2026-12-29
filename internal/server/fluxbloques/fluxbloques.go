@@ -62,6 +62,14 @@ const garderCheminsHeure = 100
 // et ses 3 chemins principaux, pour le détail d'une machine d'un grand parc.
 const garderPortsParPF, garderCheminsParPF = 8, 3
 
+// Détail d'une adresse (pare-feu, port, règle ; SPEC § 543) : clés par heure
+// en mémoire, et par adresse ; gardés en base : les ports les plus visés des
+// adresses les plus bloquées de l'heure.
+const (
+	maxDetailHeure, maxDetailIP        = 10_000, 20
+	garderDetailAdresses, garderDetail = 100, 6
+)
+
 // Autres : nom de la clé qui regroupe ce qui dépasse les limites.
 const Autres = "autres"
 
@@ -78,6 +86,7 @@ type Evenement struct {
 type Options struct {
 	DB         *sql.DB                 // base à part (flux.db) ; nil : mémoire seulement
 	Pays       func(netip.Addr) string // GéoIP ; nil : pays inconnu
+	Detail     bool                    // garder les ports visés par chaque adresse (entrants)
 	Maintenant func() time.Time
 	Journal    *slog.Logger
 }
@@ -144,6 +153,7 @@ const (
 	gPaysPort = "x" // a = pays, b = port
 	gTronque  = "z" // a = « ip » : adresses perdues (limite)
 	gSource   = "s" // a = adresse locale (sortants), b = pare-feu
+	gDetail   = "d" // a = adresse, b = pare-feu + SepChemin + port + SepChemin + règle
 	gChemin   = "c" // a = pays + SepChemin + pare-feu, b = port (chemins les plus fréquents)
 )
 
@@ -153,15 +163,18 @@ type seau struct {
 	debut                   int64 // secondes
 	total                   map[string]int
 	pays, ports, ips, xport map[paire]int
-	sources                 map[paire]int // sortants : adresse locale × pare-feu
-	chemins                 map[paire]int // pays × pare-feu × port
+	sources                 map[paire]int  // sortants : adresse locale × pare-feu
+	chemins                 map[paire]int  // pays × pare-feu × port
+	details                 map[paire]int  // adresse × (pare-feu, port, règle)
+	parIP                   map[string]int // nombre de détails de chaque adresse
 	ipsPerdues              int
 	maxIP, maxAutres        int
 }
 
 func nouveauSeau(debut int64, maxIP, maxAutres int) *seau {
 	return &seau{debut: debut, total: map[string]int{}, pays: map[paire]int{}, ports: map[paire]int{},
-		ips: map[paire]int{}, xport: map[paire]int{}, sources: map[paire]int{}, chemins: map[paire]int{}, maxIP: maxIP, maxAutres: maxAutres}
+		ips: map[paire]int{}, xport: map[paire]int{}, sources: map[paire]int{}, chemins: map[paire]int{},
+		details: map[paire]int{}, parIP: map[string]int{}, maxIP: maxIP, maxAutres: maxAutres}
 }
 
 // ajouterBorne : compte k, ou « autres » (même premier élément) au-delà de max.
@@ -199,6 +212,18 @@ func (s *seau) ajouter(pf, pays, port, ip, source string, n int) {
 	s.ips[k] += n
 }
 
+// detailler : ce qui a été bloqué exactement. Au-delà des bornes, rien n'est
+// noté : la page montre la différence avec le total (« autres ports »).
+func (s *seau) detailler(k paire, n int) {
+	if _, vu := s.details[k]; !vu {
+		if len(s.details) >= maxDetailHeure || s.parIP[k.a] >= maxDetailIP {
+			return
+		}
+		s.parIP[k.a]++
+	}
+	s.details[k] += n
+}
+
 // reprendre : une ligne lue en base remise dans le seau.
 func (s *seau) reprendre(l ligneBase) {
 	switch l.genre {
@@ -218,6 +243,8 @@ func (s *seau) reprendre(l ligneBase) {
 		s.sources[paire{l.a, l.b}] += l.n
 	case gChemin:
 		s.chemins[paire{l.a, l.b}] += l.n
+	case gDetail:
+		s.detailler(paire{l.a, l.b}, l.n)
 	}
 }
 
@@ -226,7 +253,7 @@ func (s *seau) copie() *seau {
 	for k, v := range s.total {
 		c.total[k] = v
 	}
-	for _, p := range [][2]map[paire]int{{s.pays, c.pays}, {s.ports, c.ports}, {s.ips, c.ips}, {s.xport, c.xport}, {s.sources, c.sources}, {s.chemins, c.chemins}} {
+	for _, p := range [][2]map[paire]int{{s.pays, c.pays}, {s.ports, c.ports}, {s.ips, c.ips}, {s.xport, c.xport}, {s.sources, c.sources}, {s.chemins, c.chemins}, {s.details, c.details}} {
 		for k, v := range p[0] {
 			p[1][k] = v
 		}
@@ -286,6 +313,9 @@ func (m *Magasin) Recevoir(pf string, f protocole.FluxBloque, t time.Time) {
 		m.basculer(h)
 	}
 	m.heure.ajouter(pf, pays, port, ip, source, f.N)
+	if m.opt.Detail {
+		m.heure.detailler(paire{ip, pf + SepChemin + port + SepChemin + f.Regle}, f.N)
+	}
 	if m.derniers == nil {
 		m.derniers = map[string]time.Time{}
 	}
@@ -574,7 +604,8 @@ func (m *Magasin) ecrireHeure(ctx context.Context, s *seau) error {
 	}{{gPays, s.pays}, {gPort, garderParPareFeu(s.ports, garderPortsHeure, garderPortsParPF, true, func(k paire) string { return k.a })},
 		{gPaysPort, garderPlusGros(s.xport, garderPaysPortsHeure, true)}, {gIP, ips},
 		{gSource, garderPlusGros(s.sources, garderPortsHeure, false)},
-		{gChemin, garderParPareFeu(s.chemins, garderCheminsHeure, garderCheminsParPF, false, pareFeuDuChemin)}} {
+		{gChemin, garderParPareFeu(s.chemins, garderCheminsHeure, garderCheminsParPF, false, pareFeuDuChemin)},
+		{gDetail, garderDetails(s.ips, s.details)}} {
 		for k, n := range g.m {
 			if err := ins(g.genre, k.a, k.b, n); err != nil {
 				return err
@@ -596,7 +627,7 @@ func (m *Magasin) Nettoyer(ctx context.Context) {
 	}
 	now := m.opt.Maintenant()
 	_, err1 := m.opt.DB.ExecContext(ctx, `DELETE FROM heures WHERE heure < ?`, now.Add(-dureePays).Unix())
-	_, err2 := m.opt.DB.ExecContext(ctx, `DELETE FROM heures WHERE genre IN ('i', 'z', 's') AND heure < ?`, now.Add(-dureeIP).Unix())
+	_, err2 := m.opt.DB.ExecContext(ctx, `DELETE FROM heures WHERE genre IN ('i', 'z', 's', 'd') AND heure < ?`, now.Add(-dureeIP).Unix())
 	if err := errors.Join(err1, err2); err != nil {
 		m.opt.Journal.Warn("flux bloqués : nettoyage impossible", "erreur", err)
 	}

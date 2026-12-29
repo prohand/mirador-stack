@@ -3,11 +3,13 @@
 package journaux
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"hash/crc32"
 	"io"
 	"math"
+	"net/netip"
 	"os"
 	"slices"
 	"sort"
@@ -35,7 +37,7 @@ type Requete struct {
 	SansMots   []string
 	SansTextes []string
 	Mots       string // mots entiers, tous présents, casse ignorée (rapide : filtre de Bloom)
-	Contient   string // morceau de texte, casse ignorée (lit tous les blocs de la période)
+	Contient   string // morceau de texte, casse ignorée (peut lire tous les blocs de la période) ; adresse IPv4 : entière, rapide
 	Limite     int    // lignes renvoyées (défaut 500)
 	// Depuis : machine → lignes écrites jusqu'à cette date (ms) laissées de
 	// côté, pour cette recherche seulement (nom réutilisé, SPEC § 316).
@@ -293,6 +295,9 @@ func (m *Moteur) lireBloc(f *os.File, b bloc, filtre *filtre) (lignes []stockage
 	if err != nil || len(brut) != e.brut {
 		return nil, true, errBloc
 	}
+	if !filtre.brutPossible(brut) {
+		return nil, true, nil
+	}
 	err = decoderLignes(brut, e, func(l *stockage.Ligne) bool {
 		if filtre.garde(l) {
 			lignes = append(lignes, *l)
@@ -319,6 +324,8 @@ type filtre struct {
 	r        Requete
 	mots     []string
 	contient string
+	adresse  bool     // contient est une adresse IPv4 entière (SPEC § 544)
+	entiers  []string // mots de contient entourés d'autre chose : sûrement entiers dans la ligne
 	sansMots []string
 	sans     [][]string       // morceaux des textes exclus, dans l'ordre
 	masques  map[string]int64 // machine → lignes cachées jusqu'à (ms), SPEC § 228
@@ -327,6 +334,13 @@ type filtre struct {
 func nouveauFiltre(r Requete) *filtre {
 	f := &filtre{r: r, contient: strings.ToLower(r.Contient)}
 	mots(r.Mots, func(w string) { f.mots = append(f.mots, w) })
+	if a, err := netip.ParseAddr(f.contient); err == nil && a.Is4() {
+		f.adresse = true
+	}
+	// Les deux bouts du texte peuvent être des morceaux de mots.
+	if i, j := strings.IndexFunc(f.contient, horsMot), strings.LastIndexFunc(f.contient, horsMot); i >= 0 {
+		mots(f.contient[i:j+1], func(w string) { f.entiers = append(f.entiers, w) })
+	}
 	for _, w := range r.SansMots {
 		if w != "" {
 			f.sansMots = append(f.sansMots, strings.ToLower(w))
@@ -361,12 +375,26 @@ func (f *filtre) blocPossible(e *entete) bool {
 			return false
 		}
 	}
-	for _, w := range f.mots {
-		if !peutContenir(e.bloomK, e.bloom, w) {
-			return false
+	for _, l := range [][]string{f.mots, f.entiers} {
+		for _, w := range l {
+			if !peutContenir(e.bloomK, e.bloom, w) {
+				return false
+			}
 		}
 	}
-	return true
+	return !f.adresse || e.bloomK < bloomAdresses || peutContenir(e.bloomK, e.bloom, f.contient)
+}
+
+// brutPossible : faux si le texte cherché n'est nulle part dans le bloc
+// décompressé. Évite de découper toutes ses lignes pour rien.
+func (f *filtre) brutPossible(brut []byte) bool {
+	if f.contient == "" || strings.ContainsFunc(f.contient, func(r rune) bool { return r >= utf8.RuneSelf }) {
+		return true
+	}
+	if strings.ContainsFunc(f.contient, unicode.IsLetter) {
+		brut = bytes.ToLower(brut)
+	}
+	return bytes.Contains(brut, []byte(f.contient))
 }
 
 func (f *filtre) garde(l *stockage.Ligne) bool {
@@ -417,7 +445,11 @@ func (f *filtre) gardeBas(l *stockage.Ligne, minuscules *string) bool {
 			return false
 		}
 	}
-	if f.contient != "" && !strings.Contains(bas, f.contient) {
+	if f.adresse {
+		if !contientAdresse(bas, f.contient) {
+			return false
+		}
+	} else if f.contient != "" && !strings.Contains(bas, f.contient) {
 		return false
 	}
 	return !slices.ContainsFunc(f.sansMots, func(w string) bool { return contientMot(bas, w) }) &&
@@ -458,5 +490,7 @@ func contientMot(s, w string) bool {
 		i = debut + 1
 	}
 }
+
+func horsMot(r rune) bool { return !estLettre(r) }
 
 func estLettre(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }

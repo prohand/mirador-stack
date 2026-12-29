@@ -151,8 +151,12 @@ func (c *captureDirect) ajouter(r *Requete, serveur string, o *Options, maintena
 	if client != "" {
 		c.compter(listeClients, client, e4xx)
 	}
+	duree := r.Duree
+	if !tempsReponse(r) {
+		duree = -1 // connexion gardée ouverte : ni lente, ni rapide (« plus lent que » l'écarte)
+	}
 	l := protocole.DirectLigne{T: maintenant.UnixMilli(), Site: nom, Methode: methodeDirect(r.Methode), Chemin: chemin,
-		Code: r.Code, Duree: r.Duree, Octets: r.Envoye, Client: client, Logiciel: familleLogiciel(r.Logiciel)}
+		Code: r.Code, Duree: duree, Octets: r.Envoye, Client: client, Logiciel: familleLogiciel(r.Logiciel)}
 	// Échantillon au hasard de taille fixe (« réservoir ») : chaque requête
 	// de la seconde a la même chance d'être montrée. Page Requêtes : parmi
 	// celles qui passent le filtre seulement, 200 au plus.

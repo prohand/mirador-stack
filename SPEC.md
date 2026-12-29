@@ -2857,3 +2857,45 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : un compte sans droits pouvait arrêter l'assistant avec beaucoup de fichiers dans `/tmp`, et couper les mesures qui suivent ; ce n'est plus le cas. Aucun droit de plus, limites inchangées.
 **Coût** : voir `PROGRES.md`. **Tests** : `TestSuivi`, `TestPlaceEssaiPasFini`, et essais dans une machine virtuelle au noyau 6.8.0-163.
+
+## 542. Trafic web : pages de mirador plus comptées comme lentes, bouton « Masquer » (accord du 29/12) **[À valider]**
+
+- **Vu** : « À regarder » disait mirador lent. Ses pages gardent une connexion ouverte pour se mettre à jour toutes seules ; le proxy note sa durée (des minutes), et mirador la prenait pour un temps de réponse.
+- **Maintenant** : l'agent reconnaît ces connexions par leur chemin (`protocole.FluxConsole`). La requête reste comptée, pas sa durée. En direct, « plus lent que » ne les montre plus.
+- **Limite** : si mirador est servi sous un sous-chemin, ou si le chemin manque au journal, rien ne change. Les autres sites avec des connexions gardées ouvertes restent signalés : pour eux, « Masquer ». Rien à changer dans Traefik (choix de l'utilisateur).
+- **« Masquer »** sur chaque ligne de « À regarder », pour les administrateurs. Site muet ou trafic inhabituel : 14 jours ; erreurs ou lenteur : sans date de fin. « Masqués » les liste, avec « Remettre ».
+- **Seulement à l'écran** : les alertes ne changent pas. Une autre raison sur le même site est toujours montrée.
+
+**Menaces** : un masque peut cacher un vrai défaut : administrateurs seulement, noté dans l'audit, liste visible, 500 au plus. Retour après le clic : page de mirador seulement.
+**Coût** : une lecture de réglage par page ; une comparaison de texte par requête web lue. **Tests** : `TestFluxConsole` (toute page en direct ajoutée plus tard doit être reconnue), `TestFluxMiradorPasLents`, `TestMasquerTraficWeb`.
+
+## 543. Un chiffre ouvre ce qu'il compte (demande du 29/12) **[À valider]**
+
+- **Demande** : cliquer sur le chiffre d'une adresse pour voir exactement ce qui a été bloqué, et pareil sur les pages semblables.
+- **Cybersécurité › Attaques** : chaque chiffre ouvre la fiche de l'adresse au bon endroit, sur la même période. Le total de la fiche est celui du tableau.
+- **Fiche d'une adresse** : choix de la période (depuis hier, 1, 3 ou 7 jours) et nouveaux blocs : par quel pare-feu, vers quel port, par quelle règle ; messagerie (boîtes essayées, messages refusés).
+- **Ports par adresse** : le serveur ne les gardait pas. Il note maintenant, chaque heure, les 100 adresses les plus bloquées et 6 ports chacune, 7 jours. Le reste est compté en une ligne « pas notés un par un » : la somme est toujours juste. Les blocages d'avant la mise à jour y sont aussi.
+- **Pareil sur** : Flux bloqués (adresses insistantes), Messagerie (adresses, et « qui essaie » pour une boîte), CrowdSec (événements d'une alerte), classements de Trafic web (requêtes en direct).
+- **Laissés tels quels** : réseaux entiers, « Blocages » de la messagerie (la raison est déjà sur la ligne), origines, sources DMARC.
+
+**Menaces** : la fiche reste réservée aux administrateurs ; un compte en lecture garde des chiffres sans lien. Ports, règles et noms de boîtes viennent de l'extérieur : échappés. Un balayage de ports ne remplit rien : 20 détails par adresse et 10 000 par heure en mémoire, 600 lignes par heure sur le disque.
+**Coût** : voir `PROGRES.md`. **Tests** : `TestPortsAdresse`, `TestFicheAdresse`, `TestFicheAdresseMessagerie`.
+
+## 544. « Chercher dans les logs » d'une adresse : rapide (retour du 29/12) **[À valider]**
+
+- **Vu** : le bouton de la fiche d'une adresse est lent. Il cherche l'adresse comme un morceau de texte : le serveur relisait tous les logs des 24 h.
+- **Maintenant** : chaque bloc de logs garde aussi, dans son petit index, les adresses IPv4 entières. Le serveur saute les blocs où l'adresse n'est pas.
+- **Adresse entière** : chercher `203.0.113.7` ne montre plus `203.0.113.71`.
+- **Logs déjà là** : pas réécrits. Ils sont encore tous ouverts, mais leurs lignes ne sont plus découpées si le texte cherché n'y est pas. La pleine vitesse vient un jour après la mise à jour.
+- **Toute recherche de texte y gagne** : les mots du milieu d'une phrase passent aussi par l'index.
+- **Écarté** : chercher les quatre nombres comme des mots (trop courants) ; un index de plus sur le disque.
+
+**Retour en arrière** : une version plus ancienne lit ces blocs sans rien changer (le nombre de fonctions du filtre est écrit dans chaque bloc).
+**Menaces** : aucune donnée nouvelle ; un log rempli d'adresses agrandit un peu l'index de son bloc, comme des mots.
+**Coût** : voir `PROGRES.md`. **Tests** : `TestAdresses`, `TestChercherAdresse`, `TestAdresseBlocAncien`.
+
+## 545. « En direct » au téléphone dans Attaques (retour du 29/12) **[À valider]**
+
+- Le bouton était caché sous 640 px : la page était pensée pour un écran mural. Il est montré partout et s'appelle « En direct ».
+
+**Menaces, coût** : aucun ; même page, mêmes droits. **Test** : vérifié à 390, 768, 1024 et 1400 px.

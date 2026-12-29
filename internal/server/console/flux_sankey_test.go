@@ -99,7 +99,7 @@ func TestClassementFlux(t *testing.T) {
 		b.Pays = append(b.Pays, fluxbloques.Compte{Nom: string(rune('A'+i%26)) + string(rune('A'+i/26)), N: 100 - i})
 		b.Total += 100 - i
 	}
-	cols := (&Console{}).classementFlux(b, url.Values{}, nil, nil, false, false)
+	cols := (&Console{}).classementFlux(b, url.Values{}, "", nil, nil, false, false)
 	p := cols[0]
 	if len(p.Lignes) != 6 || len(p.Plus) != 20 || p.Autres != 24 || p.Lignes[0].Rang != 1 || p.Plus[0].Rang != 7 {
 		t.Fatalf("pays : %d lignes, %d de plus, %d autres", len(p.Lignes), len(p.Plus), p.Autres)

@@ -425,6 +425,9 @@ cscli machines delete NOM-DU-COMPTE
 - **Réglés depuis 30 jours** : ce qui a disparu depuis une heure et demie. Une machine muette ne règle rien.
 - **Attaques** : les adresses les plus insistantes depuis hier : SSH, messagerie, connexions à mirador, attaques web, paquets
   bloqués. Moins de 5 mots de passe faux (messagerie et mirador) : une faute de frappe, pas montrée.
+- **Un chiffre du tableau s'ouvre** : la fiche de l'adresse, sur la même période. Pour les blocages : quel pare-feu, quel port, quelle règle.
+  Ports gardés 7 jours, pour les 100 adresses les plus bloquées de chaque heure ; le reste est compté dans « pas notés un par un ». Pareil dans
+  Flux bloqués, Messagerie, CrowdSec et les classements de Trafic web.
 - **Carte des attaques** (en haut d'Attaques) : un rond par pays, plus grand s'il y a plus d'adresses ; l'Europe a son zoom. Deux cartes
   au choix : les adresses qui ont passé le pare-feu, ou celles qu'il a arrêtées. Depuis hier, ou sur 7 jours.
 - **Un clic sur un pays** : les réseaux d'où ça vient, les machines visées, et le tableau du bas ne montre plus que ce pays.
@@ -440,7 +443,7 @@ cscli machines delete NOM-DU-COMPTE
   sans doute pas la liste de blocage. Suivi 30 jours ; « Ne plus suivre » ne débloque rien.
 - **▲ 5** : 5 adresses de plus hier qu'avant-hier. **Nouveau** : rien de ce pays les cinq jours d'avant. Absent les premiers jours (il
   faut de quoi comparer) et sur 7 jours. Jours comptés à l'heure universelle : un jour va de 1 h à 1 h en France l'hiver, de 2 h à 2 h l'été.
-- **Attaques en direct** (bouton « En direct, grand écran ») : à laisser sur un écran mural. Ronds : adresses passées depuis hier. Trait bleu : arrêtée au pare-feu ; trait
+- **Attaques en direct** (bouton « En direct ») : au téléphone, ou à laisser sur un écran mural. Ronds : adresses passées depuis hier. Trait bleu : arrêtée au pare-feu ; trait
   orange : arrivée jusqu'à un service. Messagerie, CrowdSec et sites web : jusqu'à une minute de retard. « Masquer les adresses » si des
   visiteurs voient l'écran. Échap pour quitter. Il faut un compte administrateur ; à la fin de la session, l'écran demande de recharger la page.
 - **Clés SSH** (onglet Accès) : quelle clé ouvre quelles machines. Lui donner un nom pour la reconnaître. Il faut
@@ -1549,6 +1552,8 @@ standard.
   ou presque sans visite.
 - **« À regarder »** : site qui ne reçoit plus rien (son journal étant toujours lu), plus de 5 % d'erreurs 5xx, trois fois plus ou trois
   fois moins de requêtes, réponses lentes. Ce ne sont pas des alertes : aucun message n'est envoyé.
+- **« Masquer »** (administrateurs) : cache cette ligne, pour ce site et cette raison. Site muet ou trafic inhabituel : 14 jours ; erreurs ou
+  lenteur : jusqu'à « Remettre », dans « Masqués ». Utile pour un site qui garde ses connexions ouvertes et paraît lent. Les alertes ne changent pas.
 - **Courbes** : passer la souris (ou toucher) pour lire les valeurs ; glisser pour zoomer, double-clic pour revenir ; cliquer un code
   (2xx, 5xx…) pour le masquer et voir les autres en grand. Un zoom sur 24 h ou 7 jours montre plus de points. Le lien de la page garde
   le zoom. Plein écran en haut à droite ; semaine d'avant, PNG et CSV dans « ⋯ ».
@@ -1557,7 +1562,7 @@ standard.
   Zone grise (ou pointillé, si c'est court) : aucune requête à ce moment, ou des requêtes sans durée (c'est écrit dessus) : leur journal ne
   la donne pas. Une phrase sous la courbe dit pour quelles machines. Trou : rien n'a été relevé. Surface colorée : entre la médiane et
   le p95 ; la valeur écrite est la plus haute. À côté de l'heure : requêtes par minute (un p95 sur trois requêtes ne vaut pas grand-chose). La durée des WebSocket n'est pas comptée, ni celle des agents mirador
-  qui attendent leur configuration (40 s, voulu).
+  qui attendent leur configuration (40 s, voulu), ni celle des pages de mirador qui se mettent à jour toutes seules.
 
 ### Voir chaque requête en direct
 

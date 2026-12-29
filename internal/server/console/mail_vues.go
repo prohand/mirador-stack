@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,6 +33,8 @@ type protectionMail struct {
 	Echecs     []messagerie.EchecCnx
 	NbEchecs   int
 	Visees     []viseeMail // SPEC § 485
+	Visee      string      // boîte ouverte par un chiffre de Visees
+	Essayeurs  []messagerie.EchecCnx
 	Blocages   []messagerie.Blocage
 	Freins     []messagerie.Frein
 	Hebergeurs map[string]string // par adresse
@@ -70,6 +73,11 @@ type viseeMail struct {
 }
 
 const viseesMax = 10
+
+// LienVisee : les adresses qui essaient cette boîte (SPEC § 543).
+func (d donneesMail) LienVisee(compte string) string {
+	return d.LienVue("protection") + "&visee=" + url.QueryEscape(compte) + "#visee"
+}
 
 func viseesMail(ctx context.Context, d *donneesMail, debut time.Time) ([]viseeMail, error) {
 	l, err := d.suivi.Visees(ctx, debut, viseesMax)
@@ -110,6 +118,16 @@ func (c *Console) protectionMail(q *req, d *donneesMail) (err error) {
 	var ips []string
 	for _, x := range p.Echecs {
 		ips = append(ips, x.IP)
+	}
+	if v := q.r.URL.Query().Get("visee"); v != "" && len(v) <= 320 {
+		l, err := s.EssaisBoite(ctx, v, debut, lignesMx)
+		if err != nil {
+			return err
+		}
+		p.Visee, p.Essayeurs = v, l
+		for _, x := range l {
+			ips = append(ips, x.IP)
+		}
 	}
 	for _, x := range p.Suspects {
 		ips = append(ips, x.IP)

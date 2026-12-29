@@ -1388,7 +1388,7 @@ func fluxDemo(t *testing.T, s *Serveur) {
 	r := rand.New(rand.NewPCG(7, 26))
 	h := now.Add(-25 * time.Hour).Truncate(time.Hour)
 	horloge := h
-	histo, err := fluxbloques.Nouveau(ctx, fluxbloques.Options{DB: s.dbFlux[0], Pays: s.geo.Pays, Maintenant: func() time.Time { return horloge }})
+	histo, err := fluxbloques.Nouveau(ctx, fluxbloques.Options{DB: s.dbFlux[0], Pays: s.geo.Pays, Detail: true, Maintenant: func() time.Time { return horloge }})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,9 +58,11 @@ const (
 // WebSocket (code 101, ou CONNECT en HTTP/2) : c'est alors la durée de toute
 // la connexion, des minutes ou des heures (SPEC § 445). La requête, elle,
 // reste comptée. Ni pour un agent mirador qui demande sa configuration : le
-// serveur garde exprès sa demande ouverte 40 s (SPEC § 463).
+// serveur garde exprès sa demande ouverte 40 s (SPEC § 463). Ni pour une page
+// de mirador qui se met à jour toute seule (SPEC § 542).
 func tempsReponse(r *Requete) bool {
-	return r.Duree >= 0 && r.Code != 101 && r.Methode != "CONNECT" && !strings.HasSuffix(r.Chemin, protocole.CheminConfig)
+	return r.Duree >= 0 && r.Code != 101 && r.Methode != "CONNECT" && !strings.HasSuffix(r.Chemin, protocole.CheminConfig) &&
+		!protocole.FluxConsole(r.Chemin)
 }
 
 // textesSeaux : étiquettes « le » (format Prometheus), dernier = +Inf.

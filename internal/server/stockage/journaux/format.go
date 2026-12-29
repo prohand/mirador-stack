@@ -309,19 +309,66 @@ func hachages(mot string) (uint32, uint32) {
 	return uint32(v), uint32(v>>32) | 1 // #nosec G115 -- découpage voulu
 }
 
-// nouveauBloom : 8 bits par mot (≈ 2 % de faux positifs), 5 fonctions.
+// adresses : les adresses IPv4 entières d'un texte (SPEC § 544). Elles vont dans
+// le filtre de Bloom avec les mots : chercher une adresse ne relit plus tous
+// les blocs de la période.
+func adresses(s string, f func(string)) {
+	for i := 0; i < len(s); {
+		if !chiffre(s[i]) {
+			i++
+			continue
+		}
+		j, points := i, 0
+		for j < len(s) && (chiffre(s[j]) || s[j] == '.' && j+1 < len(s) && chiffre(s[j+1])) {
+			if s[j] == '.' {
+				points++
+			}
+			j++
+		}
+		if points == 3 && j-i <= len("255.255.255.255") {
+			f(s[i:j])
+		}
+		i = j
+	}
+}
+
+// contientAdresse : ip est dans s, entière (« 10.0.0.1 » n'est pas « 10.0.0.12 »).
+func contientAdresse(s, ip string) bool {
+	for i := 0; ; {
+		j := strings.Index(s[i:], ip)
+		if j < 0 {
+			return false
+		}
+		debut, fin := i+j, i+j+len(ip)
+		avant := debut > 0 && (chiffre(s[debut-1]) || s[debut-1] == '.' && debut > 1 && chiffre(s[debut-2]))
+		apres := fin < len(s) && (chiffre(s[fin]) || s[fin] == '.' && fin+1 < len(s) && chiffre(s[fin+1]))
+		if !avant && !apres {
+			return true
+		}
+		i = debut + 1
+	}
+}
+
+func chiffre(c byte) bool { return c >= '0' && c <= '9' }
+
+// bloomAdresses : nombre de fonctions d'un filtre qui contient aussi les
+// adresses ; les blocs écrits avant le § 544 en ont 5. Écrit dans chaque bloc : une
+// version plus ancienne de mirador les lit sans rien changer.
+const bloomAdresses = 6
+
+// nouveauBloom : 8 bits par mot (≈ 2 % de faux positifs), 6 fonctions.
 func nouveauBloom(mots map[string]struct{}) (k int, b []byte) {
 	n := max(len(mots), 1)
 	b = make([]byte, (n*8+7)/8)
 	bits := uint32(len(b) * 8) // #nosec G115 -- borné par le nombre de mots
 	for m := range mots {
 		h1, h2 := hachages(m)
-		for i := uint32(0); i < 5; i++ {
+		for i := uint32(0); i < bloomAdresses; i++ {
 			p := (h1 + i*h2) % bits
 			b[p/8] |= 1 << (p % 8)
 		}
 	}
-	return 5, b
+	return bloomAdresses, b
 }
 
 // peutContenir : faux = le mot n'est sûrement pas dans le bloc.

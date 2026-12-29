@@ -879,6 +879,7 @@ func (c *Console) cartesCrowdsec(q *req) []carteIntegration {
 
 // adresseCS : ce que CrowdSec sait d'une adresse (page « Adresse IP »).
 type adresseCS struct {
+	Periode string // des alertes
 	Ban     *banCS // en cours
 	Total   int    // alertes, 90 jours
 	Alertes []alerteCS
@@ -890,7 +891,7 @@ type adresseCS struct {
 	Lien    string
 }
 
-func (c *Console) crowdsecAdresse(q *req, ip string) (*adresseCS, error) {
+func (c *Console) crowdsecAdresse(q *req, ip string, p periodeAdresse) (*adresseCS, error) {
 	if !c.crowdsecActif() {
 		return nil, nil
 	}
@@ -899,7 +900,14 @@ func (c *Console) crowdsecAdresse(q *req, ip string) (*adresseCS, error) {
 	if err != nil {
 		return nil, err
 	}
-	x := &adresseCS{Total: total, Bannir: c.choixBannir(0), Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {"90j"}, "ip": {ip}, "simulees": {"1"}})}
+	nom := q.Tf("%d jours", 90)
+	if p.Cle != "" { // ouverte par le chiffre d'un tableau : ce qu'il compte
+		if total, l, _, err = s.Adresse(ctx, ip, p.Debut, 20); err != nil {
+			return nil, err
+		}
+		nom = p.Nom
+	}
+	x := &adresseCS{Periode: nom, Total: total, Bannir: c.choixBannir(0), Lien: lienCS(url.Values{"vue": {"alertes"}, "periode": {"90j"}, "ip": {ip}, "simulees": {"1"}})}
 	x.Blanche = listeBlancheCS(s.Etat(), ip)
 	for _, a := range l {
 		x.Alertes = append(x.Alertes, c.vueAlerteCS(a, q.t))
