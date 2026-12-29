@@ -434,12 +434,18 @@
 - **Mesures** : un nom copié par machine toutes les 10 s au plus ; rien de plus sur le disque.
 - **À mettre à jour** : le serveur seulement.
 
+## Liste de blocage : plusieurs essais (SPEC § 538) **[À valider]**
+
+- Le script des serveurs fait cinq essais en deux minutes environ avant de se dire en échec : plus d'alerte pour une mise à jour de mirador.
+- **Mesures** : rien de plus quand le premier essai réussit.
+- **À mettre à jour** : le serveur, puis le script une fois sur chaque serveur (Flux bloqués › Liste de blocage).
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521) et 0.52.0 (29/12, SPEC § 522 à 533). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 537.
+- **À valider** : SPEC § 491 à 538.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

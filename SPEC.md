@@ -2804,3 +2804,15 @@ Le comptage des logs prête aussi ses textes, mais ne garde que des nombres. SQL
 
 **Tests** : `TestValeursApresFermeture` (reproduit le plantage avec l'ancienne lecture), `TestResultatsApresFermeture` (dix sortes de requêtes
 relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y revenir).
+
+## 538. Liste de blocage : plusieurs essais avant l'échec (accord du 29/12) **[À valider]**
+
+- **Vu** : « mirador-blocage.service en échec sur mail », pour un arrêt d'une seconde du serveur. Le script n'essayait qu'une fois.
+- **Maintenant** : cinq essais, après 10, 20, 40 puis 60 s. Une mise à jour du serveur ou une petite coupure ne donne plus d'alerte.
+- **Toujours signalé** : panne de plus de deux minutes environ, liste refusée (tout de suite), plus aucune lecture depuis 3 h (§ 326).
+- **À l'installation** : un seul essai, l'erreur se voit tout de suite.
+- **Script version 4**, à relancer une fois par serveur ; les versions 2 et 3 marchent encore, sans avertissement dans mirador.
+- **Coût** : rien de plus quand le premier essai réussit ; sinon quatre petites requêtes de plus par quart d'heure et par serveur.
+
+**Menaces** : l'adresse de lecture reste donnée à curl par l'entrée standard (invisible dans `ps`) ; contrôle des lignes et ancienne liste gardée : inchangés.
+**Tests** : `TestScriptBlocageEssais` lance le vrai script, avec de faux curl, nft et sleep.

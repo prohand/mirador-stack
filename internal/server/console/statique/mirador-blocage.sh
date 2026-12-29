@@ -20,6 +20,8 @@
 #   - la liste ne contient que des adresses et des petits réseaux : toute autre ligne est refusée
 #     et l'ancienne liste reste en place ; liste illisible ou injoignable :
 #     rien ne change ;
+#   - mirador ne répond pas (mise à jour, petite coupure) : cinq essais en
+#     deux minutes environ avant de se dire en échec ;
 #   - à chaque lecture, il envoie à mirador le nom de ce serveur, la version du
 #     script et le nombre de paquets bloqués depuis la lecture précédente,
 #     rien d'autre.
@@ -30,7 +32,8 @@ FICHIER_URL=/etc/mirador-blocage.url
 BINAIRE=/usr/local/sbin/mirador-blocage
 UNITE=/etc/systemd/system/mirador-blocage
 MAX=5000
-VERSION=3 # dite à mirador, qui signale les scripts trop vieux
+ATTENTES="10 20 40 60" # secondes entre deux essais de lecture
+VERSION=4 # dite à mirador, qui signale les scripts trop vieux
 
 erreur() { echo "mirador-blocage : $*" >&2; exit 1; }
 
@@ -56,6 +59,20 @@ compter() {
 	echo "$total"
 }
 
+# lire_liste ADRESSE FICHIER : plusieurs essais (SPEC § 538). Toutes les erreurs
+# sont réessayées : pendant une mise à jour de mirador, le proxy devant lui
+# peut répondre 404 ou 502 aussi bien que ne pas répondre.
+lire_liste() {
+	for attente in $ATTENTES fin; do
+		if printf 'url = "%s"\n' "$1" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$2" --config -; then
+			return 0
+		fi
+		[ "$attente" = fin ] && return 1
+		echo "mirador-blocage : pas de réponse, nouvel essai dans $attente s" >&2
+		sleep "$attente"
+	done
+}
+
 # appliquer : lit la liste et remplace la table (une seule opération nft).
 appliquer() {
 	[ -r "$FICHIER_URL" ] || erreur "$FICHIER_URL absent : installer d'abord"
@@ -71,7 +88,7 @@ appliquer() {
 	# de ce serveur et le nombre de paquets bloqués depuis la dernière lecture
 	# sont montrés dans mirador (SPEC § 326).
 	nom=$(uname -n | tr -cd 'A-Za-z0-9._-' | cut -c1-63)
-	printf 'url = "%s?plages=1&v=%s&nom=%s&bloques=%s"\n' "$url" "$VERSION" "$nom" "$(compter)" | curl -fsS --proto =https --max-time 30 --max-filesize 1000000 -o "$tmp" --config - || erreur "liste injoignable : rien ne change"
+	lire_liste "$url?plages=1&v=$VERSION&nom=$nom&bloques=$(compter)" "$tmp" || erreur "liste injoignable : rien ne change"
 	# Que des adresses ou des réseaux, un par ligne : IPv4 (/24 au plus
 	# large) et IPv6 (/64 au plus large).
 	if grep -Evq '^([0-9]{1,3}(\.[0-9]{1,3}){3}(/(2[4-9]|3[0-2]))?|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}(/(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-8]))?)$' "$tmp"; then
@@ -158,6 +175,7 @@ WantedBy=timers.target
 EOF
 	systemctl daemon-reload
 	systemctl enable --now mirador-blocage.timer
+	ATTENTES="" # quelqu'un attend devant l'écran : une erreur se voit tout de suite
 	appliquer
 	echo "installé : relu toutes les 15 min (systemctl list-timers mirador-blocage.timer)"
 }

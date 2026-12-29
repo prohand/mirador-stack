@@ -1598,6 +1598,8 @@ récente en haut (les 1 000 dernières restent à l'écran).
   Chiffres en haut de la page, barre sous chaque nombre : part du plus bloqué de la liste.
   **Paquets bloqués grâce à la liste** : ceux que vos VPS ont jetés parce que l'adresse est dans la liste. OPNsense lit la liste mais ne
   donne pas ce chiffre. **Blocages des pare-feu** (adresses et plages à confirmer) : tous les blocages de vos pare-feu.
+  **Script des VPS** : relit la liste toutes les 15 min. mirador ne répond pas : cinq essais en deux minutes environ, puis le service
+  `mirador-blocage` se dit en échec. L'ancienne liste reste en place.
   Même nom dans Cybersécurité (tuile, Attaques, Rapport du mois). Les paquets jetés par la liste sur vos VPS n'y sont pas comptés.
   **Qui lit la liste** : dernière lecture et paquets bloqués par chaque VPS ;
   une alerte part quand un lecteur habituel ne lit plus.
