@@ -2840,3 +2840,20 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : aucune donnée nouvelle ; le nom de la machine est échappé dans la requête. **Coût** : une lecture de quelques compteurs par minute : 0,4 ms pour 40 machines ; la raison, 0,2 ms par message ou page ouverte. Rien de plus sur le disque ni sur les agents.
 **Tests** : `TestProcesseurPrisParHebergeur` rejoue l'incident du 29/12.
+
+## 541. Agent arrêté par sa propre limite de mémoire (retour du 29/12) **[À valider]**
+
+- **Vu** : « Processus tué (manque de mémoire) » sur un serveur de mails, 260 000 fichiers. Le programme tué est l'assistant root, limité à 100 Mio par systemd ; la machine ne manquait de rien.
+- **Cause** : pour connaître la taille d'un fichier, le noyau garde sa fiche en mémoire, et systemd la compte dans la limite. Sur ext4 avec le noyau 6.8 (Ubuntu 24.04), à ce moment-là, le noyau n'a pas le
+  droit de jeter les anciennes fiches : il arrête le programme. Reproduit avec ce noyau : 16 Mio pour le programme, 92 pour les fiches.
+- **Cherché ailleurs** (« Regarde si le problème n'est pas encore ailleurs »), toutes les lectures de dossiers relues. Même arrêt reproduit à deux autres endroits :
+  - assistant root : fichiers SUID des dossiers ouverts à tous (§ 512) ;
+  - **agent principal** : sonde « dossier » (200 000 fichiers, limite de 150 Mio). La sonde « fichier » avec un joker a la même forme, en plus petit : corrigée aussi.
+- **Pas concernés** : serveur (il ne regarde que ses propres fichiers), collecteur et mise à jour du serveur (aucune lecture de ce genre), certificats (10 000 noms au plus, puis le programme s'arrête).
+- **Correction**, dans `internal/agent/memfiches` : au premier fichier puis tous les 2 048, l'agent regarde sa mémoire. Aux trois quarts de la limite, il en demande un peu trop puis la rend : à cet instant, le noyau
+  peut jeter les fiches. Une demande à la fois, même si plusieurs sondes tournent.
+- **Lecture des disques arrêtée en route** : l'essai est noté avant de commencer (format 18, facultatif). Pas de nouvel essai avant la nuit suivante ; avant, il recommençait tous les quarts d'heure.
+- **Écarté** : `MemoryHigh` dans le service (marche aussi, mais il faudrait relancer le script sur chaque machine) ; une limite plus haute (il suffirait de plus de fichiers).
+
+**Menaces** : un compte sans droits pouvait arrêter l'assistant avec beaucoup de fichiers dans `/tmp`, et couper les mesures qui suivent ; ce n'est plus le cas. Aucun droit de plus, limites inchangées.
+**Coût** : voir `PROGRES.md`. **Tests** : `TestSuivi`, `TestPlaceEssaiPasFini`, et essais dans une machine virtuelle au noyau 6.8.0-163.

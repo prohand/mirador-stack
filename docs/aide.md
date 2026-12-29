@@ -64,6 +64,7 @@ section de cette page.
   n'est nommé que s'il est technique (log, archive, base, disque de VM…). Aucun contenu n'est lu.
 - **Pas lus** : partages réseau, disques en mémoire. Linux seulement.
 - **« Pris sans qu'on les retrouve »** : souvent un log supprimé qu'un programme garde ouvert. `sudo lsof +L1` donne son nom.
+- **Lecture arrêtée en route** : pas de nouvel essai avant la nuit suivante.
 - **Couper** : `MIRADOR_PLACE_DISQUE=non` dans `/etc/mirador-agent/agent.conf`.
 
 <a id="installation-agent"></a>

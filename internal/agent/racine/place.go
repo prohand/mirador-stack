@@ -99,6 +99,15 @@ func placeDue(avant *Place, machine string, occupe map[string]place, maintenant 
 	return false
 }
 
+// dernierePlace : dernière lecture, ou dernier essai s'il n'a pas abouti. Un
+// essai raté n'a pas de partitions : un disque qui se remplit ne le relance pas.
+func dernierePlace(r *Resultat) *Place {
+	if r.PlaceEssai.IsZero() {
+		return r.Place
+	}
+	return &Place{Le: r.PlaceEssai}
+}
+
 // place : partition, en octets.
 type place struct{ total, occupe int64 }
 

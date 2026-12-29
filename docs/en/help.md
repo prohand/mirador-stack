@@ -64,6 +64,7 @@ this page.
   technical (log, archive, database, VM disk…). No content is read.
 - **Not read**: network shares, in-memory disks. Linux only.
 - **"Used but not found"**: often a deleted log that a program keeps open. `sudo lsof +L1` gives its name.
+- **Read stopped midway**: no new attempt before the next night.
 - **Turn off**: `MIRADOR_PLACE_DISQUE=non` in `/etc/mirador-agent/agent.conf`.
 
 <a id="installation-agent"></a>

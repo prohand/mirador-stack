@@ -6,5 +6,5 @@ package racine
 
 import "time"
 
-// lirePlace : Linux seulement (l'assistant root n'existe pas ailleurs).
-func lirePlace(avant *Place, _ time.Time) *Place { return avant }
+// mesurerPlaces : Linux seulement (l'assistant root n'existe pas ailleurs).
+func mesurerPlaces(*Resultat, time.Time, func() error) error { return nil }

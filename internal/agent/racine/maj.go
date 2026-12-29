@@ -39,11 +39,12 @@ import (
 //	14 : cluster et réplications Proxmox (SPEC § 408) ;
 //	15 : bases en fichier, SQLite et DuckDB (SPEC § 427) ;
 //	16 : fichiers du système et choisis, traces, bilan (SPEC § 511 à 513) ;
-//	17 : ce qui remplit les disques (SPEC § 519).
-const FormatAssistant = 17
+//	17 : ce qui remplit les disques (SPEC § 519) ;
+//	18 : lecture des disques pas finie, notée (SPEC § 541).
+const FormatAssistant = 18
 
 // FormatRequis : numéro dont l'agent a besoin. Les formats 11
-// à 13 et 15 à 17 sont facultatifs ; les formats 3 à 8, 10 et 14 n'apportent rien hors Proxmox, le 9 rien sans libvirt, Incus, LXD ni
+// à 13 et 15 à 18 sont facultatifs ; les formats 3 à 8, 10 et 14 n'apportent rien hors Proxmox, le 9 rien sans libvirt, Incus, LXD ni
 // nspawn : pas d'alerte « assistant trop ancien » pour rien.
 func FormatRequis(proxmox, hyperviseurs bool) int {
 	switch {
