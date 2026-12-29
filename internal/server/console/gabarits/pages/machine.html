@@ -143,7 +143,7 @@
 <label>{{t "Clé de chiffrement"}} <input name="cle_chiffrement" type="password" size="16" autocomplete="new-password" placeholder="{{if $v.Modif}}{{t "vide = garder"}}{{end}}"></label>
 </div>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button>{{if $v.Modif}}<a class="pastille" href="/machines/{{$moi}}#snmp">{{t "Annuler"}}</a>{{end}}</div>
-<small class="aide">{{t "Équipement déjà là : relevé remplacé, mots de passe vides gardés. v1 et v2c : communauté en lecture seule. v3 : à activer sur l'équipement (Synology : Terminal et SNMP ; onduleur : page web)."}}</small><details class="aide-repliee aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Mots de passe gardés seulement si l'adresse ne change pas. Communauté v1 ou v2c : à limiter, sur l'équipement, à l'adresse du collecteur."}}</p></details>
+<small class="aide">{{t "Équipement déjà là : relevé remplacé, mots de passe vides gardés. v1 et v2c : communauté en lecture seule. v3 : à activer sur l'équipement (Synology : Terminal et SNMP ; onduleur : page web)."}}</small><details class="aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Mots de passe gardés seulement si l'adresse ne change pas. Communauté v1 ou v2c : à limiter, sur l'équipement, à l'adresse du collecteur."}}</p></details>
 </form></details>{{else if not .D.Equipements}}<p class="aide"><small class="aide">{{t "Rattacher d'abord un équipement (tableau ci-dessus)."}}</small></p>{{end}}
 </section>
 

@@ -590,7 +590,7 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <label>{{t "Empreinte SHA-256 du certificat (facultatif, Redfish)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $b}}{{$b.Empreinte}}{{end}}"></label>
 </div>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
-<small class="aide">{{t "Adresse du LAN seulement. Créer sur la carte un compte en lecture seule (iDRAC : « Read Only » ; iLO : « Login » seul ; IPMI : « User »). Mot de passe chiffré, jamais réaffiché."}} {{template "plus" "aide.md#bmc"}}</small><details class="aide-repliee aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic."}}</p></details>
+<small class="aide">{{t "Adresse du LAN seulement. Créer sur la carte un compte en lecture seule (iDRAC : « Read Only » ; iLO : « Login » seul ; IPMI : « User »). Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic."}} {{template "plus" "aide.md#bmc"}}</small>
 </form>{{end}}
 {{/* Formulaire d'un hôte VMware (SPEC § 214.8) : ajout (H nil) ou modification (H : la ligne ; équipement fixé). */}}
 {{define "form-vsphere"}}{{$h := .H}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="vsphere">
@@ -604,7 +604,7 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <label>{{t "Empreinte SHA-256 du certificat (facultatif)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $h}}{{$h.Empreinte}}{{end}}"></label>
 </div>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
-<small class="aide">{{t "Adresse du LAN seulement. Créer sur l'hôte un compte local « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré, jamais réaffiché."}} {{template "plus" "aide.md#vsphere"}}</small><details class="aide-repliee aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic."}}</p></details>
+<small class="aide">{{t "Adresse du LAN seulement. Créer sur l'hôte un compte local « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic."}} {{template "plus" "aide.md#vsphere"}}</small>
 </form>{{end}}
 {{/* Formulaire d'un serveur de sauvegarde (SPEC § 257) : ajout (S nil) ou modification (S : la ligne ; équipement et logiciel fixés). */}}
 {{define "form-sauvapi"}}{{$s := .S}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sauvapi">
@@ -619,7 +619,7 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <label>{{t "Empreinte SHA-256 du certificat (facultatif)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $s}}{{$s.Empreinte}}{{end}}"></label>
 </div>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
-<small class="aide">{{t "Adresse du LAN seulement. Veeam : port 9419, compte « Backup Viewer ». Commvault : serveur web (Command Center), compte « View ». Mot de passe chiffré, jamais réaffiché."}} {{template "plus" "aide.md#sauvegardes-api"}}</small><details class="aide-repliee aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Sans empreinte, le premier certificat vu est gardé : le retenir ensuite en un clic."}}</p></details>
+<small class="aide">{{t "Adresse du LAN seulement. Veeam : port 9419, compte « Backup Viewer ». Commvault : serveur web (Command Center), compte « View ». Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le premier certificat vu est gardé : le retenir ensuite en un clic."}} {{template "plus" "aide.md#sauvegardes-api"}}</small>
 </form>{{end}}
 {{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">
@@ -635,7 +635,7 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <label>{{t "Empreinte SHA-256 du certificat (si fait maison)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $e}}{{$e.Empreinte}}{{end}}"></label>
 </div>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
-<small class="aide">{{t "Adresse du LAN seulement (http ou https), sans redirection. Le jeton est envoyé en « Authorization: Bearer », jamais réaffiché."}} {{template "plus" "aide.md#exporteurs"}}</small><details class="aide-repliee aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Séries « up » et « mirador_… » de l'exporteur ignorées ; ses étiquettes « instance », « job », « site »… deviennent « exported_… »."}}</p></details>
+<small class="aide">{{t "Adresse du LAN seulement (http ou https), sans redirection. Le jeton est envoyé en « Authorization: Bearer », jamais réaffiché."}} {{template "plus" "aide.md#exporteurs"}}</small><details class="aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Séries « up » et « mirador_… » de l'exporteur ignorées ; ses étiquettes « instance », « job », « site »… deviennent « exported_… »."}}</p></details>
 </form>{{end}}
 {{/* Sélecteur de machines commun (SPEC § 216), pensé pour un grand parc : seules les valeurs choisies sont dans la page (puces) ; la recherche demande les autres au serveur (50 au plus). Sans script : champ « coller des noms ». . = dict Nom (champ des cases), Ajout (champ texte), Puces ([]puceMachine), Raccourcis (sites et groupes proposés), Un (une seule valeur), Vide (texte quand rien n'est choisi). */}}
 {{define "choix-machines"}}<div class="choix-m" data-choix-machines data-nom="{{.Nom}}"{{if .Raccourcis}} data-raccourcis{{end}}{{if .Un}} data-un{{end}}>

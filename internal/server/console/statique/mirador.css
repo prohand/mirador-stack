@@ -625,7 +625,11 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 /* --- Aides (SPEC § 26) : bouton « Avec aides / Sans aides » du menu ------- */
 /* « Sans aides » masque les aides (class="aide") ; les avertissements
    (sans cette classe) restent affichés. */
-.sans-aides :is(.aide, .aide-repliee) { display: none !important; }
+.sans-aides :is(.aide, .aide-repliee, .aide-suite) { display: none !important; }
+/* Suite d'une aide, repliée (SPEC § 535). */
+.aide-suite { font-size: 12px; color: var(--pale); }
+.aide-suite > summary { color: inherit; font-size: inherit; }
+.aide-suite > .aide { font-size: inherit; margin: 4px 0 0; }
 /* Aide masquée sous un tableau : sa place aussi (le tableau finit la carte). */
 @media (min-width: 641px) { .sans-aides .carte > :is(.defile, table):not(:last-child):not(:has(~ :not(.aide, .aide-repliee))) { margin-bottom: -18px; } }
 .aide-plus { margin-left: 6px; white-space: nowrap; }
