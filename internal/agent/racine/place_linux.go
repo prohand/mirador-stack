@@ -73,7 +73,8 @@ func occupation(chemin string) (total, occupe int64) {
 	if syscall.Statfs(chemin, &st) != nil || st.Bsize <= 0 || st.Blocks == 0 {
 		return 0, 0
 	}
-	return int64(st.Blocks) * st.Bsize, int64(st.Blocks-st.Bfree) * st.Bsize // #nosec G115 -- taille d'un disque
+	bloc := int64(st.Bsize)                                          //nolint:unconvert // int32 sur ARM 32 bits
+	return int64(st.Blocks) * bloc, int64(st.Blocks-st.Bfree) * bloc // #nosec G115 -- taille d'un disque
 }
 
 func mesurerPlace(ctx context.Context, base string, disques []montageDisque, points map[string]bool, occupe map[string]place, maintenant time.Time) *Place {
