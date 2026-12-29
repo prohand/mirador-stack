@@ -901,10 +901,8 @@ func (c *Console) postImporterRegles(q *req) {
 		}
 		// Notes du rapport dans la langue de la page (SPEC § 159) : une note
 		// peut en réunir plusieurs (« … ; … »), traduites une à une.
-		if q.l == i18n.EN {
-			for i := range rap.Lignes {
-				rap.Lignes[i].Note = traduireNotes(q, rap.Lignes[i].Note)
-			}
+		for i := range rap.Lignes {
+			rap.Lignes[i].Note = traduireNotes(q, rap.Lignes[i].Note)
 		}
 		c.rendre(q, "regles-import", "Rapport d'import", "regles", d)
 		return errRedirige
@@ -915,10 +913,15 @@ func (c *Console) postImporterRegles(q *req) {
 	c.retour(q, "/rules/import", err, "")
 }
 
-// traduireNotes : « note ; note » du rapport d'import, chaque note traduite.
+// traduireNotes : « note ; note » du rapport d'import, chaque note traduite et
+// sans renvoi interne (SPEC § 535).
 func traduireNotes(q *req, notes string) string {
+	notes = alertes.NoteLisible(notes)
 	if notes == "" {
 		return ""
+	}
+	if q.l != i18n.EN {
+		return notes
 	}
 	parts := strings.Split(notes, " ; ")
 	for i, n := range parts {

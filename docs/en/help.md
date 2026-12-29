@@ -286,7 +286,7 @@ this page.
   within a few seconds. Nothing to reload.
 - **An alert's or an incident's own page**: keep it open during the outage. Status, chart and acknowledgement follow.
 - **A machine's, probe's, container's or application's own page**: status, alerts and values follow too. So do Applications, Certificates,
-  Deadlines, Disks, Power usage and Outages.
+  Deadlines, Disks, Power usage, Outages and Domains.
 - While you type, select text or tick a box, nothing moves: the update waits.
 - **Containers**: CPU and memory every second. "Live" button: pause. No button? The machine's agent is older than 0.52.0.
 - **Nothing moves by itself?** Your proxy probably holds responses back (a setting often called "buffering"): turn it off for mirador. The page
@@ -377,10 +377,11 @@ cscli machines delete ACCOUNT-NAME
 
 ## Domains
 
-- **Page**: menu › Network › Domains. "To do" at the top, most serious first, with the record to write in the DNS when mirador
-  knows it (check it before copying). Then one line per name: expiry, registrar, certificate, DNS servers, email.
+- **Page**: menu › Network › Domains. Figures at the top, then "To do", grouped by domain, most serious first. "What to do"
+  gives the record to write in the DNS when mirador knows it (check it before copying). Then the domains ending in the next
+  12 months ("↻": renews by itself), and one line per name: expiry, registrar, certificate, DNS servers, email.
 - **Domain page**: click on a name. Registry, websites and subdomains (which address and which machine), forged email,
-  encryption, allowed authorities, certificates, changes, and your notes (price, renewal, who looks after it).
+  encryption, allowed authorities, certificates, changes, and your notes (price, renewal, who looks after it; "Edit" to change them).
 - **"Read again now"**: reads right away instead of waiting for the next day. Registries and certificates: at least ten minutes
   between two readings.
 - **Domain possibly transferred** (critical alert): the registrar changed, the lock was removed, a transfer is in progress or
@@ -1278,7 +1279,7 @@ management card” (SPEC § 199).
     “IPMI over LAN” must be enabled on the card. Password of 20
     characters at most.
 - **Certificate** (Redfish): the card's is often self-signed. Without a
-  fingerprint it is not checked; once the card is read, the “Pin this
+  fingerprint it is not checked; once the card is read, the “Trust this
   certificate” button fixes it: any other will be refused.
 - **Password**: encrypted on the server, never shown again. Changing the
   address, protocol or user requires entering it again.
@@ -1318,7 +1319,7 @@ collector (« Collected devices » block).
 - **Address**: `192.168.1.30` or `https://192.168.1.30:443`.
 - **Certificate**: an ESXi certificate is often self-signed. Without a
   fingerprint it is not verified; once the host has been read, the
-  « Pin this certificate » button fixes it: any other is refused.
+  “Trust this certificate” button fixes it: any other is refused.
 - **Password**: encrypted on the server, never shown again. Changing the
   address or the user requires typing it again.
 - **Session**: opened once, kept between two readings (no login every
@@ -1358,7 +1359,7 @@ collector.
 - **Results**: Veeam “Warning” counts as success (message kept); Commvault
   “Completed w/ one or more errors” counts as failed (code 2).
 - **Certificate**: without a fingerprint, the first one seen is kept;
-  “Pin this certificate” fixes it. **Password**: encrypted, never shown.
+  “Trust this certificate” fixes it. **Password**: encrypted, never shown.
 - **Interval**: 5 min by default (2 to 60 min). 10 servers at most.
 - **Alerts**: *SauvegardeAPIIllisible*, *DepotSauvegardePlein* (less than
   10 % free), *DepotSauvegardeHorsLigne*, plus the followed-task rules.

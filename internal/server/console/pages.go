@@ -748,7 +748,7 @@ func (c *Console) postEquipement(q *req) {
 	if err != nil {
 		c.flash(q, "", fmt.Sprintf("équipement créé, mais : %s", err.Error()))
 	} else {
-		c.flash(q, fmt.Sprintf("équipement « %s » créé : copier son token maintenant, il n'est affiché qu'ici", nom), "")
+		c.flash(q, fmt.Sprintf("équipement « %s » créé : copier son jeton maintenant, il n'est affiché qu'ici", nom), "")
 	}
 	c.rendre(q, "machines-ajouter", "Ajouter une machine", "machines", d)
 }
@@ -1563,7 +1563,7 @@ func (c *Console) postMachine(q *req) {
 		if err == nil {
 			err = flotte.Approuver(ctx, c.db, nom, f("avec_ip") != "", q.qui(), q.t)
 		}
-		ok = "machine approuvée : elle reçoit son token à sa prochaine demande"
+		ok = "machine approuvée : elle reçoit son jeton à sa prochaine demande"
 	case "refuser":
 		err = flotte.Refuser(ctx, c.db, nom, q.qui(), q.t)
 		ok = "machine refusée"
@@ -1572,9 +1572,9 @@ func (c *Console) postMachine(q *req) {
 	case "empreinte":
 		lier := f("lier") == "oui"
 		err = flotte.LierEmpreinte(ctx, c.db, nom, lier, q.qui(), q.t)
-		ok = "token lié à cette machine : il sera refusé s'il est présenté par une autre"
+		ok = "jeton lié à cette machine : il sera refusé s'il est présenté par une autre"
 		if !lier {
-			ok = "le token n'est plus lié à la machine"
+			ok = "le jeton n'est plus lié à la machine"
 		}
 	case "surveillance":
 		if m, trouve := c.machine(q); !trouve {
@@ -1621,15 +1621,15 @@ func (c *Console) postMachine(q *req) {
 		if adresse, err = c.adresseRefuseeDe(q, f("adresse")); err == nil {
 			m, _ := c.machine(q)
 			err = flotte.DefinirIPs(ctx, c.db, nom, m.IPsAutorisees+", "+adresse, q.qui(), q.t)
-			ok = fmt.Sprintf("%s autorisée pour le token de %s", adresse, nom)
+			ok = fmt.Sprintf("%s autorisée pour le jeton de %s", adresse, nom)
 		}
 	case "revoquer":
 		err = flotte.Revoquer(ctx, c.db, nom, q.qui(), q.t)
-		ok = "tokens révoqués : la machine ne peut plus envoyer"
+		ok = "jetons révoqués : la machine ne peut plus envoyer"
 	case "token":
 		var tok string
 		if tok, err = flotte.TokenManuel(ctx, c.db, nom, q.qui(), q.t); err == nil {
-			ok = fmt.Sprintf("nouveau token (affiché une seule fois ; l'ancien est révoqué) : %s", tok)
+			ok = fmt.Sprintf("nouveau jeton (affiché une seule fois ; l'ancien est révoqué) : %s", tok)
 		}
 	case "maj_forcer":
 		var id int64
@@ -1812,7 +1812,7 @@ func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metr
 		if err := c.opt.Metriques.Effacer(ctx, labels.MustNewMatcher(labels.MatchRegexp, "instance", strings.Join(motif, "|"))); err != nil {
 			return "", true, err
 		}
-		faits = append(faits, "métriques effacées")
+		faits = append(faits, "métriques supprimées")
 	}
 	if c.opt.Logs != nil {
 		for _, n := range noms {
@@ -1830,7 +1830,7 @@ func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metr
 		}
 		switch logs {
 		case "effacer":
-			faits = append(faits, "logs cachés, effacement du disque en cours")
+			faits = append(faits, "logs cachés, suppression sur le disque en cours")
 		case "garder":
 			faits = append(faits, "logs gardés jusqu'à la fin de leur conservation")
 		default:

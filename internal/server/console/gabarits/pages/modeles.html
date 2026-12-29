@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>{{t "Modèles de surveillance"}}</h1>
 {{template "onglets-machines" (dict "Actif" "modeles" "N" $.NbMajSecurite "Admin" $.Admin)}}
-<p>{{t "Un modèle dit « cette machine est une machine Linux (ou Docker, Proxmox…), donc on y surveille ceci, avec ces alertes et ces seuils ». Cocher ici les modèles de chaque groupe (toutes ses machines les reçoivent), ou sur la page d'une machine. Quand un modèle a une règle équivalente à une règle importée, celle-ci se tait pour les machines qui portent le modèle."}}</p>
+<p>{{t "Un modèle dit quoi surveiller sur une machine (Linux, Docker, Proxmox…), avec quelles alertes et quels seuils. À cocher ici par groupe, ou sur la page d'une machine."}}</p><details class="aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Si un modèle a la même règle qu'une règle importée, celle-ci se tait pour les machines du modèle."}}</p></details>
 
 <section class="carte">
 <h2>{{ic "eclair"}}{{t "Application automatique"}}</h2>
@@ -33,7 +33,7 @@
 
 <section class="carte" id="perso">
 <h2>{{ic "utilisateur"}}{{t "Modèles personnels"}}</h2>
-<p>{{t "Créer un modèle pour une application à soi (adresses, ports, processus, fichiers à tester, seuils, règles), partir d'un modèle livré (« Dupliquer », dans son détail plus bas), ou importer le JSON exporté d'un autre serveur."}}</p>
+<p>{{t "Pour une application à vous : adresses, ports, processus, fichiers, seuils et règles. Partir de zéro, d'un modèle livré (« Dupliquer », plus bas) ou du JSON exporté d'un autre serveur."}}</p>
 {{if $.Admin}}<p><a class="bouton" href="/templates/new">+ {{t "Nouveau modèle"}}</a></p>
 <details><summary>{{t "Importer un modèle (JSON)"}}</summary>
 <form method="post" action="/templates/custom" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="importer">

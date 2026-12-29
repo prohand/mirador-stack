@@ -59,7 +59,7 @@
   "Paquets": "Packages",
   "Pas encore de trace.": "No trace yet.",
   "Portable": "Laptop",
-  "Routeurs traversés jusqu'à la cible (comme « traceroute »), tracé par le serveur ou le collecteur quand la sonde tombe en échec, une fois par quart d'heure au plus. Le dernier routeur qui répond montre où ça coince ; « * » : routeur qui ne répond pas (souvent normal).": "Routers crossed up to the target (like “traceroute”), traced by the server or the collector when the probe starts failing, at most once every quarter of an hour. The last router that answers shows where it gets stuck; “*”: router that does not answer (often normal).",
+  "Routeurs traversés jusqu'à la cible, relevés quand la sonde tombe en échec (une fois par quart d'heure au plus). Le dernier qui répond montre où ça coince. « * » : pas de réponse, souvent normal.": "Routers crossed up to the target, traced when the probe starts failing (at most once every quarter of an hour). The last one that answers shows where it gets stuck. “*”: no answer, often normal.",
   "Rôle, emplacement, contact, où trouver un mot de passe… Pas de mot de passe ici : les notes sont lisibles par tous les comptes qui voient cette machine, et copiées dans les sauvegardes.": "Role, location, contact, where to find a password… No password here: notes can be read by every account that sees this machine, and are copied into backups.",
   "Serveur": "Server",
   "Serveur en baie": "Rack server",

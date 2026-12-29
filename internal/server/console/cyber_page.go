@@ -587,6 +587,9 @@ func (l listeCalculee) bloque(ip string) bool {
 }
 
 // postCyber : « C'est voulu » et « Remettre ».
+// maxClesCyber : points acceptés en un clic.
+const maxClesCyber = 20
+
 func (c *Console) postCyber(q *req) {
 	ctx, f := q.r.Context(), champs{q}
 	// Retour sur le même filtre (SPEC § 401).
@@ -611,7 +614,8 @@ func (c *Console) postCyber(q *req) {
 		c.postPersonne(q, strings.TrimPrefix(a, "personne-"))
 		return
 	}
-	cle := f.texte("cle")
+	// Plusieurs clés : un même événement donne plusieurs points (SPEC § 534).
+	cles := slices.Compact(slices.Sorted(slices.Values(q.r.PostForm["cle"])))
 	// Lecture puis écriture : un clic à la fois, et rien n'est écrit si la
 	// lecture a échoué (toute la liste serait perdue).
 	c.verrouCyber.Lock()
@@ -623,26 +627,33 @@ func (c *Console) postCyber(q *req) {
 	}
 	// Accepter : le point d'une machine renommée depuis (même clé raccourcie,
 	// voir flotte.PointAccepte) n'est pas celui-ci, il reste.
-	l = slices.DeleteFunc(encoreAcceptes(l, q.t), func(x pointAccepte) bool { return x.Cle == cle && (x.Avant == "" || f.texte("action") == "remettre") })
+	l = slices.DeleteFunc(encoreAcceptes(l, q.t), func(x pointAccepte) bool {
+		return slices.Contains(cles, x.Cle) && (x.Avant == "" || f.texte("action") == "remettre")
+	})
 	action, ok := "cyber_remis", "point remis dans la liste"
 	switch f.texte("action") {
 	case "accepter", "reporter":
 		texte := f.texte("texte")
-		if cle == "" || len(cle) > 200 || len(texte) > 300 {
+		if len(cles) == 0 || len(cles) > maxClesCyber || len(texte) > 300 || slices.ContainsFunc(cles, func(x string) bool { return x == "" || len(x) > 200 }) {
 			c.retour(q, vers, errors.New("point inconnu"), "")
 			return
 		}
-		if len(l) >= maxCyberAcceptes {
+		if len(l)+len(cles) > maxCyberAcceptes {
 			c.retour(q, vers, errors.New("trop de points acceptés : en remettre quelques-uns"), "")
 			return
 		}
-		p := pointAccepte{flotte.PointAccepte{Cle: cle, Texte: texte, Par: q.qui(), Le: q.t.Unix()}}
-		if f.texte("action") == "reporter" {
+		p := pointAccepte{flotte.PointAccepte{Texte: texte, Par: q.qui(), Le: q.t.Unix()}}
+		reporter := f.texte("action") == "reporter"
+		if reporter {
 			p.Jusqu = q.t.Add(reportCyber).Unix()
-			l, action, ok = append(l, p), "cyber_reporte", "point reporté : il revient ici dans 30 jours"
+		}
+		for _, p.Cle = range cles {
+			l = append(l, p)
+		}
+		if reporter {
+			action, ok = "cyber_reporte", "point reporté : il revient ici dans 30 jours"
 			break
 		}
-		l = append(l, p)
 		if action, ok = "cyber_accepte", "point accepté : plus montré ici"; ici {
 			ok = "point accepté. Pour le remettre : Cybersécurité, « points acceptés »"
 		}
@@ -653,7 +664,7 @@ func (c *Console) postCyber(q *req) {
 	}
 	brut, err := json.Marshal(l)
 	if err == nil {
-		err = c.ecrireReglageAudite(ctx, cleCyberAcceptes, string(brut), action, cle, q)
+		err = c.ecrireReglageAudite(ctx, cleCyberAcceptes, string(brut), action, strings.Join(cles, ", "), q)
 	}
 	c.oublierCompteurCyber()
 	c.retour(q, vers, err, ok)

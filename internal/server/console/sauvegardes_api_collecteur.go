@@ -48,7 +48,7 @@ var textesMotifsSauvAPI = map[string]string{ // #nosec G101 -- phrases affichée
 	"identifiants": "utilisateur ou mot de passe refusé par le serveur de sauvegarde",
 	"droits":       "accès interdit : donner au compte un rôle de lecture (Veeam : « Backup Viewer » ; Commvault : « View »)",
 	"reponse":      "réponse de l'API illisible ou trop grande",
-	"empreinte":    "certificat du serveur différent de celui épinglé",
+	"empreinte":    "certificat du serveur différent de celui retenu",
 	"api":          "API introuvable : vérifier le port (Veeam : 9419) et la version (Veeam 12 ou plus)",
 }
 
@@ -187,7 +187,7 @@ func (c *Console) postSauvAPI(q *req, m flotte.InfoMachine, action string) (stri
 			nouvelle[pos] = copie
 			return nouvelle, nil
 		})
-		return "certificat épinglé : seul celui-ci sera accepté", err
+		return "certificat retenu : seul celui-ci sera accepté", err
 	}
 	if !flotte.ACapacite(m.Capacites, config.CapaciteSauvegardesAPI) {
 		return "", errors.New("serveurs de sauvegarde : ce collecteur ne les connaît pas encore : le mettre à jour d'abord")

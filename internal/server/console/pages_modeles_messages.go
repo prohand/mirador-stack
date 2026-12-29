@@ -61,7 +61,7 @@ func apercusMsg(typ string, md *notif.Modele, canal, lien string, loc *time.Loca
 	}
 	var out []apercuModeleMsg
 	for _, c := range []struct{ cle, nom string }{
-		{notif.NomTelegram, "Telegram"}, {notif.NomNtfy, "ntfy / téléphone"}, {notif.NomEmail, "E-mail"},
+		{notif.NomTelegram, "Telegram"}, {notif.NomNtfy, "ntfy / téléphone"}, {notif.NomEmail, "Mail"},
 		{notif.NomOlvid, "Olvid"}, {notif.NomWebhook, "Webhook (Discord, Slack…)"},
 	} {
 		o := notif.Mise{Fuseau: loc, Lien: lien, Canal: c.cle, Langue: l}

@@ -25,7 +25,7 @@
 </div></details>
 </section>
 <section class="carte"><h2>{{ic "ecran"}}{{t "Aperçu (alertes d'exemple)"}}</h2>
-<nav class="onglets" data-onglets-panneaux="apercu" aria-label="{{t "Canal de l'aperçu"}}"><a href="#apercu-telegram" data-onglet="telegram">Telegram</a><a href="#apercu-ntfy" data-onglet="ntfy">{{t "ntfy / téléphone"}}</a><a href="#apercu-email" data-onglet="email">{{t "E-mail"}}</a><a href="#apercu-olvid" data-onglet="olvid">Olvid</a><a href="#apercu-webhook" data-onglet="webhook">{{t "Webhook"}}</a></nav>
+<nav class="onglets" data-onglets-panneaux="apercu" aria-label="{{t "Canal de l'aperçu"}}"><a href="#apercu-telegram" data-onglet="telegram">Telegram</a><a href="#apercu-ntfy" data-onglet="ntfy">{{t "ntfy / téléphone"}}</a><a href="#apercu-email" data-onglet="email">{{t "Mail"}}</a><a href="#apercu-olvid" data-onglet="olvid">Olvid</a><a href="#apercu-webhook" data-onglet="webhook">{{t "Webhook"}}</a></nav>
 {{range $d.Apercus}}<div class="panneau-onglet" data-panneau-onglet="{{.Cle}}" id="apercu-{{.Cle}}">
 {{if .Titre}}<p class="apercu-titre"><strong>{{.Titre}}</strong></p>{{end}}
 <div class="apercu-message{{if eq .Cle "telegram"}} sombre{{end}}">{{if .HTML}}{{.HTML}}{{else}}{{.Texte}}{{end}}</div></div>{{end}}

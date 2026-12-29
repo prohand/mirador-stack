@@ -401,7 +401,7 @@ func (c *Console) postUtilisateur(q *req) {
 			// de la personne.
 			mdp := q.r.PostFormValue("mot_de_passe")
 			if mdp == "" {
-				err = errors.New("effacer la 2FA : saisir aussi un nouveau mot de passe (provisoire, à transmettre à la personne)")
+				err = errors.New("supprimer la 2FA : saisir aussi un nouveau mot de passe (provisoire, à transmettre à la personne)")
 				break
 			}
 			if err = auth.DefinirMotDePasse(ctx, c.db, nom, mdp, q.qui(), ip, q.t); err != nil {
@@ -417,9 +417,9 @@ func (c *Console) postUtilisateur(q *req) {
 			if err = auth.ReinitialiserTOTP(ctx, c.db, nom, q.qui(), ip, q.t); err == nil {
 				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
 			}
-			ok = "mot de passe provisoire posé ; 2FA, codes de secours et passkeys effacés : la personne recrée sa 2FA à sa prochaine connexion"
+			ok = "mot de passe provisoire posé ; 2FA, codes de secours et passkeys supprimés : la personne recrée sa 2FA à sa prochaine connexion"
 			if lien {
-				ok = "mot de passe provisoire posé ; 2FA, codes de secours, passkeys et lien de connexion unique effacés : la personne recrée sa 2FA à sa prochaine connexion"
+				ok = "mot de passe provisoire posé ; 2FA, codes de secours, passkeys et lien de connexion unique supprimés : la personne recrée sa 2FA à sa prochaine connexion"
 			}
 		case "mot_de_passe":
 			err = auth.DefinirMotDePasse(ctx, c.db, nom, q.r.PostFormValue("mot_de_passe"), q.qui(), ip, q.t)
@@ -435,9 +435,9 @@ func (c *Console) postUtilisateur(q *req) {
 					break
 				}
 				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
-				ok = "mot de passe changé, passkeys et codes de secours effacés, sessions de ce compte fermées"
+				ok = "mot de passe changé, passkeys et codes de secours supprimés, sessions de ce compte fermées"
 				if lien {
-					ok = "mot de passe changé, passkeys, codes de secours et lien de connexion unique effacés, sessions de ce compte fermées"
+					ok = "mot de passe changé, passkeys, codes de secours et lien de connexion unique supprimés, sessions de ce compte fermées"
 				}
 			}
 		case "supprimer":

@@ -161,6 +161,8 @@ type Suivi struct {
 	mu         sync.Mutex
 	serveurs   map[string]string // extension → adresse du serveur RDAP
 	annuaireLe time.Time
+	// ApresChange : un domaine relu, pages ouvertes à prévenir ; nil : rien.
+	ApresChange func()
 }
 
 func (s *Suivi) canal() chan bool {
@@ -293,6 +295,9 @@ func (s *Suivi) tour(ctx context.Context, tout bool) error {
 			ON CONFLICT(nom) DO UPDATE SET sous = excluded.sous, expire = excluded.expire, verifie_le = excluded.verifie_le,
 				erreur = excluded.erreur, registre = excluded.registre`, n, sous, ex, t.Unix(), msg, brut); err != nil {
 			return err
+		}
+		if s.ApresChange != nil { // pages ouvertes à prévenir
+			s.ApresChange()
 		}
 	}
 	return nil

@@ -43,7 +43,7 @@
   "Adresses vues": "Addresses seen",
   "plage(s)": "range(s)",
   "%s dit avoir une adresse dans cette plage": "%s says it has an address in this range",
-  "Au moins 3 adresses insistantes du même réseau. Une plage bloque aussi les voisins : 256 adresses en IPv4 (/24), un réseau entier en IPv6 (/64). À éviter pour un fournisseur d'accès grand public. Jamais publiée sans confirmation.": "At least 3 persistent addresses from the same network. A range also blocks the neighbours: 256 addresses in IPv4 (/24), a whole network in IPv6 (/64). Avoid it for a consumer internet provider. Never published without confirmation.",
+  "Au moins 3 adresses insistantes du même réseau. Une plage bloque aussi les voisins : 256 adresses en IPv4, un réseau entier en IPv6. À éviter pour un fournisseur d'accès grand public.": "At least 3 persistent addresses from the same network. A range also blocks the neighbours: 256 addresses in IPv4, a whole network in IPv6. Avoid it for a consumer internet provider.",
   "plage attendue : un /24 en IPv4 ou un /64 en IPv6": "range expected: a /24 in IPv4 or a /64 in IPv6",
   "votre adresse est dans cette plage : jamais bloquée": "your address is in this range: never blocked",
   "une adresse protégée est dans cette plage : jamais bloquée": "a protected address is in this range: never blocked",

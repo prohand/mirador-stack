@@ -106,7 +106,7 @@ func TestTraficWeb(t *testing.T) {
 		}
 	}
 	// Sources et réglages : plus sur la page Trafic (SPEC § 219.15).
-	for _, a := range []string{"Sources trouvées", "conteneur traefik (sortie)", "Effacer les données du trafic web", `action="/web-traffic/format"`} {
+	for _, a := range []string{"Sources trouvées", "conteneur traefik (sortie)", "Supprimer les données du trafic web", `action="/web-traffic/format"`} {
 		if strings.Contains(corps, a) {
 			t.Errorf("page Trafic : %q encore là", a)
 		}
@@ -123,7 +123,7 @@ func TestTraficWeb(t *testing.T) {
 		t.Error("page Sources : la source à corriger n'est pas en haut")
 	}
 	_, corps, _ = b.get(cl, "/settings/web-traffic")
-	for _, a := range []string{"Effacer les données du trafic web", "Ce qui est gardé", "Adresses des clients", `href="/settings/web-traffic"`} {
+	for _, a := range []string{"Supprimer les données du trafic web", "Ce qui est gardé", "Adresses des clients", `href="/settings/web-traffic"`} {
 		if !strings.Contains(corps, a) {
 			t.Errorf("Réglages › Trafic web : %q absent", a)
 		}
@@ -306,7 +306,7 @@ func TestTraficWebPagesRangees(t *testing.T) {
 		if code != http.StatusOK {
 			t.Fatalf("%s en lecture : %d", chemin, code)
 		}
-		for _, a := range []string{`method="post"` + ` action="/web-traffic/`, "Effacer les données du trafic web"} {
+		for _, a := range []string{`method="post"` + ` action="/web-traffic/`, "Supprimer les données du trafic web"} {
 			if strings.Contains(corps, a) {
 				t.Errorf("%s en lecture : %q montré", chemin, a)
 			}

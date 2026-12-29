@@ -48,7 +48,7 @@ var textesMotifsBmc = map[string]string{ // #nosec G101 -- phrases affichées, p
 	"droits":       "accès interdit : donner au compte le rôle « lecture seule » (ReadOnly / Operator)",
 	"reponse":      "réponse Redfish illisible ou trop grande",
 	"ipmi":         "erreur IPMI (IPMI sur le réseau désactivé sur la carte ?)",
-	"empreinte":    "certificat de la carte différent de celui épinglé",
+	"empreinte":    "certificat de la carte différent de celui retenu",
 }
 
 func texteMotifBmc(motifs map[string]float64) string {
@@ -185,7 +185,7 @@ func (c *Console) postBmc(q *req, m flotte.InfoMachine, action string) (string, 
 			nouvelle := append([]any(nil), liste...)
 			mx, _ := nouvelle[pos].(map[string]any)
 			if mx["protocole"] != config.ProtocoleRedfish {
-				return nil, errors.New("épinglage en Redfish seulement")
+				return nil, errors.New("certificat à retenir : en Redfish seulement")
 			}
 			copie := map[string]any{}
 			for k, v := range mx {
@@ -195,7 +195,7 @@ func (c *Console) postBmc(q *req, m flotte.InfoMachine, action string) (string, 
 			nouvelle[pos] = copie
 			return nouvelle, nil
 		})
-		return "certificat épinglé : seul celui-ci sera accepté", err
+		return "certificat retenu : seul celui-ci sera accepté", err
 	}
 	if !flotte.ACapacite(m.Capacites, config.CapaciteBmc) {
 		return "", errors.New("cartes de gestion : ce collecteur ne les connaît pas encore : le mettre à jour d'abord")

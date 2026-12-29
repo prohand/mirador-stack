@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Adresses IP (IPAM, maquette validée le 08/12, SPEC § 158) : rempli tout seul ; seule saisie : les notes. */}}
 <div class="titre-page"><div><h1>IPAM</h1><p class="masque-tel">{{t "Rempli tout seul à partir des agents et des sources cochées dans"}} <a href="/settings/ipam">{{t "Réglages › IPAM"}}</a>.</p></div></div>
-{{if $d.Desactive}}<section class="carte"><p class="message">{{t "L'IPAM est désactivé. Un administrateur peut les activer dans"}} <a href="/settings/features#ipam">{{t "Réglages › Fonctions"}}</a>.</p></section>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "L'IPAM est désactivé. Un administrateur peut l'activer dans"}} <a href="/settings/features#ipam">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 <form method="get" action="/ipam" class="ligne ipam-filtres">
@@ -42,7 +42,7 @@ serrées sur téléphone. */}}{{with $d.Resume}}<div class="kpis kpis-serres en-
 <div class="ligne"><button>{{t "Ajouter"}}</button></div>
 <small class="aide">{{t "Pour un réseau qu'aucune source ne trouve (pas d'agent, pas d'étendue DHCP). Gardé même sans adresse vue ; il peut être coché pour le scan ping. Supprimable depuis sa page."}}</small>
 </form></details>{{end}}
-<p class="aide"><small class="aide">{{tf "Nom : l'interface d'une machine du réseau ; une note sur le sous-réseau le remplace. Une adresse est « libre » si elle n'a pas été vue depuis %d jours. Un réseau public n'est montré que s'il contient une machine du réseau local ou deux machines du parc (pas le réseau de l'hébergeur d'un VPS)." $d.Reglages.LibreJours}}</small></p></section>
+<p class="aide"><small class="aide">{{tf "« Libre » : pas vue depuis %d jours. Nom : l'interface d'une machine du réseau, ou votre note. Réseau public : montré s'il contient une machine du réseau local ou deux machines du parc." $d.Reglages.LibreJours}}</small></p></section>
 <div class="grille ipam-bas">
 <section class="carte"><h2>{{ic "attention"}}{{t "À regarder"}}</h2>
 {{if $d.Signaux}}<ul class="ipam-signaux">{{range $d.Signaux}}<li><span class="pastille {{.Classe}}">{{t .Etiquette}}</span> {{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{else}}{{.Texte}}{{end}}</li>{{end}}</ul>

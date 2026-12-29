@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>{{t "Mise à jour du serveur"}}</h1>
 {{template "onglets-reglages" (onglet $ "serveur")}}
-<p class="sous">{{t "Le serveur ne se met pas à jour lui-même : il dépose une demande que traite"}} <code>mirador-maj-serveur</code> {{t "sur le VPS. Celui-ci vérifie la signature de l'image (même clé que les agents), refuse une version plus ancienne, copie la base, bascule, puis revient tout seul à l'ancienne version (et à la copie de la base) si la nouvelle ne démarre pas en 3 minutes."}}</p>
+<p class="sous">{{t "Le serveur ne se met pas à jour lui-même : il dépose une demande que traite"}} <code>mirador-maj-serveur</code> {{t "sur le VPS. Il vérifie la signature de l'image, refuse une version plus ancienne, copie la base, et revient tout seul en arrière si la nouvelle version ne démarre pas en 3 minutes."}}</p>
 <div class="resume-alertes">
  <span class="tuile info"><small>{{t "Version installée"}}</small><b>{{$d.Actuelle}}</b></span>
  <span class="tuile{{if $d.Proposer}} avert{{else if $d.Derniere}} bon{{end}}"><small>{{t "Dernière version publiée"}}</small><b>{{if $d.Derniere}}{{$d.Derniere}}{{else}}—{{end}}</b></span>
@@ -38,10 +38,10 @@
 </tbody></table></div>
 {{if .Problemes}}<ul class="message erreur">{{range .Problemes}}<li>{{t .}}</li>{{end}}</ul>{{end}}
 {{else}}<p class="vide">{{t "Pas encore de réglages reçus du service : sur le VPS,"}} <code>sudo mirador-maj-serveur verifier -config /etc/mirador-maj-serveur.conf</code>.</p>{{end}}
-<p class="aide"><small class="aide">{{t "Écrits par le script d'installation dans"}} <code>/etc/mirador-maj-serveur.conf</code> {{t "(rien à remplir à la main). Volontairement pas modifiables ici : ils pilotent un service root du VPS ; si l'interface pouvait les changer, une interface piratée pourrait prendre la main sur le VPS. Seuls le bouton et la mise à jour la nuit se règlent ici."}}</small></p>
+<p class="aide"><small class="aide">{{t "Écrits par le script d'installation dans"}} <code>/etc/mirador-maj-serveur.conf</code> {{t "(rien à remplir à la main). Pas modifiables ici, exprès : une interface piratée pourrait sinon prendre la main sur le VPS."}}</small></p>
 </section>{{end}}
 {{if $d.Active}}<section class="carte"><div class="entete-carte"><h2>{{ic "lune"}}{{t "Mise à jour la nuit"}}</h2><span class="pastille {{if ge $d.Nuit 0}}info{{end}}">{{if ge $d.Nuit 0}}{{tf "Activée, vers %d h" $d.Nuit}}{{else}}{{t "Désactivée : au bouton seulement"}}{{end}}</span></div>
-<p class="sous">{{t "Activée, le serveur demande lui-même la dernière version publiée pendant l'heure choisie (mêmes vérifications, même retour automatique). Une version déjà essayée la nuit n'est pas redemandée : en cas d'échec, elle attend le bouton."}}</p>
+<p class="sous">{{t "Activée : le serveur demande lui-même la dernière version pendant l'heure choisie, avec les mêmes vérifications. En cas d'échec, elle n'est pas redemandée : elle attend le bouton."}}</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nuit">
 <label class="case"><input type="checkbox" name="actif" value="1"{{if ge $d.Nuit 0}} checked{{end}}> {{t "Mettre à jour la nuit"}}</label>
 <label>{{t "Vers"}} <select name="heure">{{range $d.Heures}}<option value="{{.}}"{{if or (eq . $d.Nuit) (and (lt $d.Nuit 0) (eq . 3))}} selected{{end}}>{{.}} h</option>{{end}}</select></label>

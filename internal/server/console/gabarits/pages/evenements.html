@@ -1,7 +1,7 @@
 {{define "contenu"}}
 <h1>{{t "Événements"}}</h1>
 {{template "onglets-alertes" "evenements"}}
-<p class="sous">{{t "Tout ce qui s'est passé, dans l'ordre : alertes (début et fin), sondes, pannes vues par les agents, changements des machines, maintenances, réglages, sauvegardes, notes d'incident. Lu dans les historiques existants : rien de plus n'est gardé."}}</p>
+<p class="sous">{{t "Tout ce qui s'est passé, dans l'ordre : alertes, sondes, pannes, changements des machines, maintenances, réglages, sauvegardes, notes d'incident."}}</p>
 {{template "filtre-sur" .D.FiltreSur}}
 <form method="get" action="/events" class="ligne filtres-evenements" data-filtres-tel>{{if .D.Element}}<input type="hidden" name="element" value="{{.D.Element}}">{{end}}
 <label class="masque-visuel" for="ev-machine">{{t "Machine"}}</label>{{if gt (len .D.Machines) 30}}<input id="ev-machine" name="machine" list="ev-machines" value="{{.D.Machine}}" placeholder="{{t "Toutes les machines"}}" autocomplete="off" maxlength="100"><datalist id="ev-machines">{{range .D.Machines}}<option value="{{.}}">{{end}}</datalist>{{else}}<select id="ev-machine" name="machine"><option value="">{{t "Toutes les machines"}}</option>{{range .D.Machines}}<option {{if egal . $.D.Machine}}selected{{end}}>{{.}}</option>{{end}}</select>{{end}}

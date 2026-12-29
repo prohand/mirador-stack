@@ -380,7 +380,7 @@ func (s *Suivi) lireBoite(ctx context.Context, t time.Time, r Reglage) (e Etat, 
 		return e, fmt.Errorf("lecture d'un message : %w", refus)
 	}
 	if intraites > 0 {
-		return e, errors.New("rapports gardés, mais le serveur refuse de marquer ou d'effacer des messages")
+		return e, errors.New("rapports gardés, mais le serveur refuse de marquer ou de supprimer des messages")
 	}
 	return e, nil
 }

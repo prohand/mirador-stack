@@ -58,13 +58,13 @@ func lireInhibSimple(vals url.Values) inhibSimple {
 // selecteurs : source, cible et étiquettes égales fabriquées.
 func (s inhibSimple) selecteurs() (source, cible string, egales []string, err error) {
 	if s.Source == "" {
-		return "", "", nil, errors.New("inhibition : choisir l'alerte qui fait taire les autres")
+		return "", "", nil, errors.New("règle de silence : choisir l'alerte qui fait taire les autres")
 	}
 	source = `{alertname="` + echapperPromQL(s.Source) + `"}`
 	var parts []string
 	if s.Regle != "" {
 		if s.Regle == s.Source {
-			return "", "", nil, errors.New("inhibition : une alerte ne se fait pas taire elle-même")
+			return "", "", nil, errors.New("règle de silence : une alerte ne se fait pas taire elle-même")
 		}
 		parts = append(parts, `alertname="`+echapperPromQL(s.Regle)+`"`)
 	} else {
@@ -197,7 +197,7 @@ func (c *Console) apercuInhibition(q *req, v url.Values) {
 		if err == nil {
 			switch {
 			case n == 0:
-				rep.Texte = q.T("Alerte source pas en cours : rien n'est tu pour l'instant (l'inhibition vaudra quand elle se déclenchera).")
+				rep.Texte = q.T("Alerte source pas en cours : rien n'est tu pour l'instant (la règle de silence vaudra quand elle se déclenchera).")
 			case len(tues) == 0:
 				rep.Texte = q.Tf("%d alerte(s) source en cours ; aucune alerte visée n'est tue.", n)
 			default:

@@ -180,7 +180,7 @@ type formDest struct {
 }
 
 // libellesCanauxDest : nom des canaux qui portent un destinataire.
-var libellesCanauxDest = map[string]string{notif.NomTelegram: "Telegram", notif.NomEmail: "E-mail", notif.NomNtfy: "ntfy"}
+var libellesCanauxDest = map[string]string{notif.NomTelegram: "Telegram", notif.NomEmail: "Mail", notif.NomNtfy: "ntfy"}
 
 type dernierEnvoi struct {
 	Le                           int64
@@ -301,10 +301,10 @@ func (c *Console) postNotifications(q *req) {
 		case action == "test-effacer":
 			id, _ := strconv.ParseInt(f.texte("id"), 10, 64)
 			_, err := c.db.ExecContext(ctx, `DELETE FROM tests_canaux WHERE id = ? AND fait_le > 0`, id)
-			return "test effacé", err
+			return "test supprimé", err
 		case action == "tests-effacer":
 			_, err := c.db.ExecContext(ctx, `DELETE FROM tests_canaux WHERE fait_le > 0`)
-			return "tests terminés effacés", err
+			return "tests terminés supprimés", err
 		case action == "destinataire-tester":
 			// Test d'un destinataire (SPEC § 205) : un message, sans code
 			// (comme « Tester » d'un canal).
@@ -966,7 +966,7 @@ var champsAgent = []champAgent{
 	{Nom: "systemd", Titre: "Collecte systemd", Genre: "bool"},
 	{Nom: "systemd_ignorer", Titre: "Unités systemd ignorées", Genre: "liste", Aide: "séparées par des virgules"},
 	{Nom: "mises_a_jour", Titre: "Mises à jour en attente", Genre: "bool"},
-	{Nom: "fichiers_surveilles", Titre: "Fichiers et dossiers à surveiller", Genre: "liste", Aide: "séparés par des virgules, ex. /etc/nginx, /opt/appli ; alerte si un fichier est ajouté, changé ou effacé"},
+	{Nom: "fichiers_surveilles", Titre: "Fichiers et dossiers à surveiller", Genre: "liste", Aide: "séparés par des virgules, ex. /etc/nginx, /opt/appli ; alerte si un fichier est ajouté, changé ou supprimé"},
 	{Nom: "metriques", Titre: "Métriques de la machine", Genre: "bool", Aide: "non = logs seulement (l'agent n'envoie que ses propres métriques)"},
 	{Nom: "journal", Titre: "Logs du journal", Genre: "bool", Aide: "non avec « Logs Docker » non = métriques seulement"},
 	{Nom: "logs_docker", Titre: "Logs Docker", Genre: "bool"},

@@ -107,6 +107,9 @@ type Suivi struct {
 	Port    Port           // nil : pas demandé
 	Racines *x509.CertPool // nil : celles du système
 
+	// ApresChange : résultats écrits, pages ouvertes à prévenir ; nil : rien.
+	ApresChange func()
+
 	mu      sync.Mutex
 	reveil  chan struct{}
 	reveil1 sync.Once
@@ -174,7 +177,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		if avant.Le == 0 {
 			return nil
 		}
-		return ecrire(ctx, s.DB, Resultats{}, t)
+		return s.noter(ctx, Resultats{}, t)
 	}
 	age := t.Sub(time.Unix(avant.Le, 0))
 	nouveau := avant.Edition != edition || slices.ContainsFunc(adresses, func(a string) bool { _, vu := avant.Adresses[a]; return !vu }) ||
@@ -245,7 +248,15 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	return ecrire(ctx, s.DB, r, t)
+	return s.noter(ctx, r, t)
+}
+
+func (s *Suivi) noter(ctx context.Context, r Resultats, t time.Time) error {
+	err := ecrire(ctx, s.DB, r, t)
+	if err == nil && s.ApresChange != nil {
+		s.ApresChange()
+	}
+	return err
 }
 
 // Domaines : écrits par l'administrateur, et ceux du serveur de messagerie.

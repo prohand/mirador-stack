@@ -24,7 +24,7 @@ var libellesCauses = map[string]string{
 	protocole.CauseInjoignable: "réseau injoignable",
 	protocole.CauseTLS:         "certificat refusé (TLS)",
 	protocole.CauseProxy:       "proxy sortant injoignable ou refus du proxy",
-	protocole.CauseToken:       "token refusé",
+	protocole.CauseToken:       "jeton refusé",
 	protocole.CauseAdresse:     "adresse non autorisée",
 	protocole.CauseHorloge:     "horloge de la machine trop décalée",
 	protocole.CauseLimite:      "trop de requêtes (limite du serveur)",

@@ -71,7 +71,7 @@ func TestSauvegardesAPIInterface(t *testing.T) {
 		t.Fatalf("serveur en base : %s", doc)
 	}
 	_, corps, _ = b.get(c, "/machines/collecteur-lan")
-	for _, attendu := range []string{"<code>https://192.168.1.40:9419</code>", "Veeam Backup &amp; Replication", "12.2.0.334", "2 tâches", "Épingler ce certificat"} {
+	for _, attendu := range []string{"<code>https://192.168.1.40:9419</code>", "Veeam Backup &amp; Replication", "12.2.0.334", "2 tâches", "Retenir ce certificat"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}

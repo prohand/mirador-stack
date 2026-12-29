@@ -2742,3 +2742,31 @@ pour tous les écrans.
 - **Mémoire et processeur** : voir `PROGRES.md`.
 
 **Menaces** : bibliothèque piégée. Versions et empreintes figées dans `go.sum`, vérifiées par le serveur public de Go.
+
+## 534. Domaines : par domaine, et à jour toute seule (accord du 29/12 : « Fais tout ») **[À valider]**
+
+- **À faire** : rangé par domaine, le plus grave d'abord. Seul le premier est ouvert ; les conseils facultatifs sont à part.
+- **Chiffres en tête** : prochaine fin de domaine, points à corriger, prix par an.
+- **Fins de domaine** : les 12 prochains mois. Les noms sans date connue sont écrits dessous.
+- **Fiche** : une seule liste de protections (en place, à revoir, facultatif). Notes en lecture, « Modifier » ouvre le formulaire.
+- **À jour toute seule** : après une lecture du registre, du DNS ou des certificats, ou un point accepté. Nouveau sujet `domaines` (§ 524).
+- **« C'est voulu »** : un même problème vu par deux contrôles s'accepte en un clic.
+- **Coût** : 3 à 4 ms par lecture, page ouverte seulement. Rien de plus n'est gardé.
+
+**Menaces** : l'annonce dit seulement « domaines », sans nom ni contenu. Un clic accepte 20 points au plus, avec les mêmes droits et contrôles qu'avant.
+**Tests** : `TestGrouperAFaire`, `TestFinsParMois`, `TestAccepterPlusieursPoints`, `TestDomainesVivants`.
+
+## 535. Textes plus courts, un seul mot par chose (accord du 29/12) **[À valider]**
+
+- **Longueur** : 200 caractères au plus par texte de page (le plus long en avait 484). Le détail utile passe sous « En savoir plus ».
+- **Mêmes mots** : « jeton » (plus « token »), « exporteur », « mail », « silence » (plus « sourdine »), « règle de silence » (plus « inhibition »),
+  « retenir » un certificat et « toujours suivre » une machine (plus « épingler »).
+- **Trois verbes** : « supprimer » pour de bon ; « retirer » d'une liste ; « effacer » un filtre. Windows garde « Journal effacé ».
+- **« empreinte »** reste : c'est le mot exact pour une clé ou un certificat.
+- **Notes des règles** : plus de « SPEC § … » ni de « demande du … » à l'écran, même pour les notes déjà en base (nettoyées à l'affichage).
+- **Pas changés** : la réponse « token refusé » (les agents et Ansible la lisent), les noms de fichiers, les commandes, et le texte des règles
+  d'alerte (déjà dans les bases, un texte changé pourrait passer pour une règle modifiée).
+- **Coût** : aucun.
+
+**Menaces** : un texte raccourci qui cacherait un risque. Les avertissements (données envoyées dehors, suppression définitive, mot de passe chiffré) sont gardés dans la partie visible.
+**Tests** : `TestTextesDesPages` (longueur, mots abandonnés), `TestNoteLisible`.

@@ -537,7 +537,7 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 			anc = anciens.Email.MotDePasse
 			change = !strings.EqualFold(strings.TrimSpace(anciens.Email.Serveur), strings.TrimSpace(e.Serveur))
 		}
-		e.MotDePasse = prep(e.MotDePasse, anc, usageEmail, change, "mot de passe de l'e-mail")
+		e.MotDePasse = prep(e.MotDePasse, anc, usageEmail, change, "mot de passe du serveur de mail")
 		c.Email = &e
 	}
 	if c.Heartbeat != nil {
@@ -1068,7 +1068,7 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	// coupe) ne compte pas, sinon il partait une deuxième fois.
 	_ = c.Quit()
 	if len(refusees) > 0 {
-		return &envoiPartiel{"e-mail parti, sauf pour : " + strings.Join(refusees, ", ")}
+		return &envoiPartiel{"mail parti, sauf pour : " + strings.Join(refusees, ", ")}
 	}
 	return nil
 }

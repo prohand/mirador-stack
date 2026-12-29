@@ -114,7 +114,7 @@ func (c *Console) aFaireDomaines(ctx context.Context, lg i18n.Langue, d *donnees
 				x.Aide = "Renouvellement automatique d'après votre note : vérifier que la carte de paiement est encore bonne."
 			}
 			if e.ALaMain {
-				x.Aide, x.Lien = "Date écrite dans vos notes : la changer une fois le domaine renouvelé.", lienDomaine(e.Nom)+"#note"
+				x.Aide, x.Lien = "Date écrite dans vos notes : la changer une fois le domaine renouvelé.", lienDomaine(e.Nom)+"#ecrire-note"
 			}
 			ajouter(0, x)
 		}
@@ -169,7 +169,7 @@ func (c *Console) aFaireDomaines(ctx context.Context, lg i18n.Langue, d *donnees
 	for _, x := range d.domaines {
 		if cle := coupeCle("date|" + x.Nom); x.Expire.IsZero() && !x.VerifieLe.IsZero() && !couvert(accepte, cle) {
 			ajouter(50, aFaireDomaine{Gravite: "info", Domaine: x.Nom, Titre: "Écrire la date d'expiration", Texte: "le registre ne la donne pas : aucune alerte avant la fin",
-				Aide: "Elle est sur la facture ou chez le bureau d'enregistrement. Écrite dans les notes du domaine, mirador prévient 30 jours puis 7 jours avant.", Lien: lienDomaine(x.Nom) + "#note", Cle: cle})
+				Aide: "Elle est sur la facture ou chez le bureau d'enregistrement. Écrite dans les notes du domaine, mirador prévient 30 jours puis 7 jours avant.", Lien: lienDomaine(x.Nom) + "#ecrire-note", Cle: cle})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b aFaireDomaine) int {

@@ -12,8 +12,8 @@
 {{if $d.Recherches}}<li>{{$d.Recherches}} {{accord $d.Recherches "recherche(s) de logs enregistrée(s)"}}</li>{{end}}</ul></section>
 {{else if not $d.Incomplet}}<p class="message ok">{{t "Rien à corriger à la main : ni règle, ni tableau, ni silence."}}</p>{{end}}
 <section class="carte apercu-machine"><h2>{{if $d.Supprimer}}{{ic "corbeille"}}{{t "Ce qui part"}}{{else}}{{ic "ok"}}{{t "Ce qui suit tout seul"}}{{end}}</h2><ul>
-{{if $d.Supprimer}}<li>{{t "La machine, ses tokens, sa configuration, ses seuils, ses adresses SSH"}}</li>
-{{else}}<li>{{t "Son token, sa configuration, ses seuils, ses courbes et ses logs (rattachés au nouveau nom)"}}</li>{{end}}
+{{if $d.Supprimer}}<li>{{t "La machine, ses jetons, sa configuration, ses seuils, ses adresses SSH"}}</li>
+{{else}}<li>{{t "Son jeton, sa configuration, ses seuils, ses courbes et ses logs (rattachés au nouveau nom)"}}</li>{{end}}
 {{if $d.Alertes}}<li><a href="/alerts?machine={{$n}}">{{$d.Alertes}} {{accord $d.Alertes "alerte(s) en cours"}}</a>{{t " : "}}{{if $d.Supprimer}}{{accord $d.Alertes "fermée(s), avec une notification de fin"}}{{else}}{{accord $d.Alertes "fermée(s), puis rouverte(s) sous le nouveau nom : une notification de fin et une de début"}}{{end}}</li>{{end}}
 {{if $a.Taches}}<li>{{$a.Taches}} {{accord $a.Taches "tâche(s) planifiée(s)"}}</li>{{end}}
 {{if $a.Changements}}<li>{{$a.Changements}} {{accord $a.Changements "changement(s) dans son historique"}}</li>{{end}}
@@ -32,11 +32,11 @@
 <li>{{t "Les alertes passées et le journal d'audit (qui a fait quoi)"}}</li>{{template "apercu-gardes" $d}}</ul></section>{{end}}
 {{end}}{{if $d.Refus}}<p><a class="bouton secondaire" href="/machines/{{$n}}">{{t "Annuler"}}</a></p>
 {{else if $d.Supprimer}}<section class="carte"><form method="post" action="/machines/{{$n}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer">
-  <label class="case"><input type="checkbox" name="historique" value="1" checked> {{t "Effacer aussi l'historique des métriques (courbes)"}}</label>
+  <label class="case"><input type="checkbox" name="historique" value="1" checked> {{t "Supprimer aussi l'historique des métriques (courbes)"}}</label>
   <fieldset class="choix-logs"><legend>{{t "Ses logs"}}</legend>
-  <label class="case"><input type="radio" name="logs" value="cacher" checked> {{t "Cacher tout de suite (effacés à la fin de leur conservation)"}}</label>
-  <label class="case"><input type="radio" name="logs" value="effacer"> {{t "Effacer du disque (en fond, quelques minutes)"}}</label>
-  <label class="case"><input type="radio" name="logs" value="garder"> {{t "Garder (effacés à la fin de leur conservation)"}}</label></fieldset>
+  <label class="case"><input type="radio" name="logs" value="cacher" checked> {{t "Cacher tout de suite (supprimés à la fin de leur conservation)"}}</label>
+  <label class="case"><input type="radio" name="logs" value="effacer"> {{t "Supprimer du disque (en fond, quelques minutes)"}}</label>
+  <label class="case"><input type="radio" name="logs" value="garder"> {{t "Garder (supprimés à la fin de leur conservation)"}}</label></fieldset>
   {{template "code2fa"}}<div class="ligne"><button class="danger">{{tf "Supprimer %s, c'est définitif" $n}}</button> <a class="bouton secondaire" href="/machines/{{$n}}">{{t "Annuler"}}</a></div></form></section>
 {{else}}<form method="post" action="/machines/{{$n}}" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="renommer"><input type="hidden" name="nouveau" value="{{$d.Nouveau}}">
 <button>{{tf "Renommer en %s" $d.Nouveau}}</button> <a class="bouton secondaire" href="/machines/{{$n}}">{{t "Annuler"}}</a></form>{{end}}

@@ -24,7 +24,7 @@
 <div><dt>{{if .Postgres}}{{t "Transactions"}}{{else if .Redis}}{{t "Commandes"}}{{else if .Mongo}}{{t "Opérations"}}{{else}}{{t "Requêtes"}}{{end}}</dt><dd>{{decimale .Requetes}} /s</dd></div>
 {{if and .SQL (not .Postgres)}}<div><dt>{{t "Requêtes lentes, 1 h"}}</dt><dd>{{printf "%.0f" .Lentes}}</dd></div>{{end}}
 {{if .MemOctets}}<div><dt title="{{if .Mongo}}{{t "Cache de MongoDB (WiredTiger) : il se remplit, c'est normal"}}{{else}}{{t "Sans limite (maxmemory), Redis peut prendre toute la mémoire de la machine"}}{{end}}">{{t "Mémoire"}}</dt><dd>{{taille .MemoireOctets}}{{if .MemMax}} / {{taille .MemoireMax}} <span class="mini-barre {{if and .Redis (ge .PartMemoire 90.0)}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .PartMemoire}}"></u></i></span>{{else}} <small class="doux">{{t "sans limite"}}</small>{{end}}</dd></div>{{end}}
-{{if .Redis}}<div><dt title="{{t "Clés effacées avant leur date, faute de place. Normal pour un cache ; beaucoup : lui donner plus de mémoire"}}">{{t "Clés chassées, 24 h"}}</dt><dd>{{printf "%.0f" .Chassees}}</dd></div>
+{{if .Redis}}<div><dt title="{{t "Clés supprimées avant leur date, faute de place. Normal pour un cache ; beaucoup : lui donner plus de mémoire"}}">{{t "Clés chassées, 24 h"}}</dt><dd>{{printf "%.0f" .Chassees}}</dd></div>
 {{if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures qui ont trouvé la clé (dernière heure)"}}">{{t "Trouvé dans le cache"}}</dt><dd>{{decimale .MemoirePct}} %</dd></div>{{end}}
 {{else if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures trouvées en mémoire, sans aller sur le disque (dernière heure)"}}">{{t "Lu en mémoire"}}</dt><dd>{{decimale .MemoirePct}} %{{if .MemoireBasse}} <small class="doux" title="{{t "La mémoire donnée à la base est peut-être trop petite (shared_buffers, innodb_buffer_pool_size)."}}">{{t "un peu bas"}}</small>{{end}}</dd></div>{{end}}
 {{if .Verrous}}<div><dt title="{{t "Deux transactions qui s'attendent l'une l'autre : la base en annule une"}}">{{t "Interblocages, 24 h"}}</dt><dd>{{printf "%.0f" .Verrous}}</dd></div>{{end}}
@@ -108,7 +108,7 @@ REDIS_PASSWORD=…</pre></li>
 <li>{{t "Laisser passer le port 9121 depuis le collecteur seulement."}}</li>
 <li>{{t "Page du collecteur, Collecte, « Lire un exporteur » : nom"}} <code>redis</code>{{t ", adresse"}} <code>http://192.168.1.20:9121/metrics</code>{{t ", et dans « Garder » :"}}<pre>{{$d.GarderRedis}}</pre></li></ol></div></div>
 {{if .Admin}}{{with $d.Collecteurs}}<p>{{t "Vos collecteurs"}}{{t " : "}}{{range $i, $x := .}}{{if $i}}, {{end}}<a href="/machines/{{$x}}#exporteurs">{{$x}}</a>{{end}}</p>{{end}}{{end}}
-<p class="aide"><small>{{t "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie arrêtée ou en retard, transaction oubliée, base qui grossit vite, journal jamais vidé, Redis plein ou qui n'écrit plus sur le disque, membre MongoDB perdu. Seuils : page Règles, groupe Bases de données."}}</small></p></details>
+<p class="aide"><small>{{t "Alertes déjà prêtes : base injoignable, connexions presque toutes prises, copie en retard, transaction oubliée, base qui grossit vite, Redis plein… Seuils : page Règles, groupe Bases de données."}}</small></p></details>
 {{end}}
 {{define "export-base"}}{{if .Fin.IsZero}}{{else}}{{date .Fin}} {{end}}<span class="pastille {{.Classe}}">{{.Texte}}</span> <small class="doux">{{if .Conteneur}}{{t "conteneur"}} {{end}}{{.Nom}}</small>{{end}}
 {{define "faire-export"}}{{with .CommandeExport}}<details class="base-tailles"><summary>{{t "Faire un export chaque nuit"}}</summary>

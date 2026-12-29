@@ -455,10 +455,10 @@ func (c *Console) compteNouvelleIdentite(ctx context.Context, reg ReglagesOIDC, 
 	if i := strings.IndexByte(brut, '@'); i >= 0 {
 		// Adresse e-mail : seulement le domaine choisi, et vérifiée.
 		if reg.Domaine == "" || !strings.EqualFold(brut[i+1:], reg.Domaine) {
-			return auth.Utilisateur{}, errors.New("adresse e-mail d'un autre domaine : connexion refusée")
+			return auth.Utilisateur{}, errors.New("adresse mail d'un autre domaine : connexion refusée")
 		}
 		if v, ok := rev["email_verified"].(bool); reg.revendication() == "email" && (!ok || !v) {
-			return auth.Utilisateur{}, errors.New("adresse e-mail non vérifiée par le fournisseur")
+			return auth.Utilisateur{}, errors.New("adresse mail non vérifiée par le fournisseur")
 		}
 	}
 	nom := auth.NomDepuisOIDC(brut)

@@ -77,11 +77,11 @@ func (d *Destinataire) Valider() error {
 	case NomEmail:
 		l := adressesEmail(d.Adresse)
 		if len(l) == 0 || len(l) > 10 {
-			return errors.New("destinataire e-mail : 1 à 10 adresses")
+			return errors.New("destinataire mail : 1 à 10 adresses")
 		}
 		for _, a := range l {
 			if _, err := mail.ParseAddress(a); err != nil || len(a) > 254 {
-				return fmt.Errorf("destinataire e-mail : adresse %q invalide", a)
+				return fmt.Errorf("destinataire mail : adresse %q invalide", a)
 			}
 		}
 		d.Adresse = strings.Join(l, ", ")
@@ -128,7 +128,7 @@ func canauxPour(c Canaux, d Destinataire) (*Canaux, error) {
 		out.Telegram = &t
 	case NomEmail:
 		if c.Email == nil || !c.Email.Actif {
-			return nil, errors.New("l'e-mail n'est pas réglé (Réglages › Notifications)")
+			return nil, errors.New("le mail n'est pas réglé (Réglages › Notifications)")
 		}
 		e := *c.Email
 		e.A = adressesEmail(d.Adresse)

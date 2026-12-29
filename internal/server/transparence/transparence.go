@@ -83,6 +83,9 @@ type Suivi struct {
 	URL      string // essais
 	Domaines func(context.Context) ([]string, error)
 
+	// ApresChange : résultats écrits, pages ouvertes à prévenir ; nil : rien.
+	ApresChange func()
+
 	mu       sync.Mutex // un passage à la fois
 	demandes []time.Time
 	force    bool
@@ -156,7 +159,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 	s.demandes = slices.DeleteFunc(s.demandes, func(x time.Time) bool { return t.Sub(x) >= time.Hour })
 	if d == "" || len(s.demandes) >= parHeure {
 		if retires && active() {
-			return ecrire(ctx, s.DB, tout, t)
+			return s.noter(ctx, tout, t)
 		}
 		return nil
 	}
@@ -178,7 +181,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 		return nil
 	}
 	tout[d] = x
-	return ecrire(ctx, s.DB, tout, t)
+	return s.noter(ctx, tout, t)
 }
 
 // aLire : le domaine le plus en retard ; vide : tous à jour.
@@ -337,6 +340,14 @@ func Lire(ctx context.Context, db *sql.DB) (map[string]Domaine, error) {
 		return nil, err
 	}
 	return out, json.Unmarshal([]byte(brut), &out)
+}
+
+func (s *Suivi) noter(ctx context.Context, m map[string]Domaine, t time.Time) error {
+	err := ecrire(ctx, s.DB, m, t)
+	if err == nil && s.ApresChange != nil {
+		s.ApresChange()
+	}
+	return err
 }
 
 func ecrire(ctx context.Context, db *sql.DB, m map[string]Domaine, t time.Time) error {

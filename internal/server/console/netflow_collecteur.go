@@ -112,7 +112,7 @@ func (c *Console) postNetFlow(q *req, m flotte.InfoMachine, action string) (stri
 	case "exportateur_ajouter", "exportateur_retirer":
 		adresse := f("exportateur_adresse")
 		if adresse == "" {
-			return "", errors.New("exportateur : adresse IP du pare-feu attendue")
+			return "", errors.New("exporteur : adresse IP du pare-feu attendue")
 		}
 		if action == "exportateur_retirer" {
 			err := c.modifierNetFlow(q, m, false, func(n *config.NetFlow) error {
@@ -125,7 +125,7 @@ func (c *Console) postNetFlow(q *req, m flotte.InfoMachine, action string) (stri
 				n.Exportateurs = garde
 				return nil
 			})
-			return "exportateur " + adresse + " retiré", err
+			return "exporteur " + adresse + " retiré", err
 		}
 		machine := f("machine")
 		noms, err := nomsEquipements(ctx, c, m.ID)
@@ -133,7 +133,7 @@ func (c *Console) postNetFlow(q *req, m flotte.InfoMachine, action string) (stri
 			return "", err
 		}
 		if !slices.Contains(noms, machine) {
-			return "", fmt.Errorf("exportateur : %q n'est pas un équipement rattaché à ce collecteur (le rattacher d'abord : bloc « Équipements relevés »)", machine)
+			return "", fmt.Errorf("exporteur : %q n'est pas un équipement rattaché à ce collecteur (le rattacher d'abord : bloc « Équipements relevés »)", machine)
 		}
 		err = c.modifierNetFlow(q, m, false, func(n *config.NetFlow) error {
 			// Même adresse : l'exportateur change d'équipement (pas de doublon).
@@ -146,7 +146,7 @@ func (c *Console) postNetFlow(q *req, m flotte.InfoMachine, action string) (stri
 			n.Exportateurs = append(garde, config.Exportateur{Adresse: adresse, Machine: machine})
 			return nil
 		})
-		return "exportateur " + adresse + " → " + machine + " ajouté : le collecteur l'accepte tout de suite", err
+		return "exporteur " + adresse + " → " + machine + " ajouté : le collecteur l'accepte tout de suite", err
 	case "netflow_retirer":
 		err := flotte.ModifierConfig(ctx, c.db, portee, func(doc map[string]any) {
 			if col, ok := doc["collecteur"].(map[string]any); ok {

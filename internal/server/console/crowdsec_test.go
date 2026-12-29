@@ -202,7 +202,7 @@ func TestPageCrowdsec(t *testing.T) {
 	_ = s.Tour(t.Context(), b.h.maintenant())
 	pageContient(t, page(cheminCrowdsec), []string{"CrowdSec ne répond pas comme attendu"}, nil)
 	pageContient(t, page("/mirador-health"), []string{"CrowdSec"}, nil)
-	pageContient(t, envoyer(url.Values{"action": {"retirer"}, "serveur": {"1"}}), []string{"plus suivi : mot de passe et alertes effacés", "Tester et enregistrer"}, []string{`href="/crowdsec"`})
+	pageContient(t, envoyer(url.Values{"action": {"retirer"}, "serveur": {"1"}}), []string{"plus suivi : mot de passe et alertes supprimés", "Tester et enregistrer"}, []string{`href="/crowdsec"`})
 	if n, _, _, err := s.Total(t.Context(), crowdsec.Filtre{Simulees: true}); n != 0 || err != nil {
 		t.Error("alertes gardées", n, err)
 	}
@@ -454,7 +454,7 @@ func TestCrowdsecComplet(t *testing.T) {
 	pageContient(t, effacer("", numero("203.0.113.80")), []string{"annissement en cours"}, nil)
 	pageContient(t, effacer(""), []string{"Rien de coché"}, nil)
 	x := numero("203.0.113.66")
-	pageContient(t, effacer(cheminCrowdsec+"/alert/"+x, x), []string{"1 alerte effacée"}, []string{"203.0.113.66"})
+	pageContient(t, effacer(cheminCrowdsec+"/alert/"+x, x), []string{"1 alerte supprimée"}, []string{"203.0.113.66"})
 	if len(un.Alertes) != 2 || b.nbAudit("crowdsec_effacer") != 1 { // il reste l'autre, et le bannissement du .91
 		t.Errorf("dans CrowdSec : %d, audit : %d", len(un.Alertes), b.nbAudit("crowdsec_effacer"))
 	}

@@ -3,7 +3,7 @@
 <div class="titre-page"><div><h1>{{t "Mises à jour système"}}</h1>
 <p>{{$d.Agents}} {{accord $d.Agents "machine(s) à agent"}} · {{t "relevé par les agents, en simulation (rien n'est installé)"}}</p></div></div>
 {{template "onglets-machines" (dict "Actif" "majsys" "N" $.NbMajSecurite "Admin" $.Admin)}}
-<p class="sous">{{t "Paquets en attente sur chaque machine, lus par l'agent (apt, dnf ou zypper, en simulation, dès qu'il y a de nouvelles listes et toutes les 6 h au plus tard). mirador n'installe jamais rien : la commande est à lancer sur la machine."}}</p>
+<p class="sous">{{t "Paquets en attente sur chaque machine (apt, dnf ou zypper), lus par l'agent toutes les 6 h au plus tard. mirador n'installe jamais rien : la commande est à lancer sur la machine."}}</p>
 <div class="cases-etat">
 <a class="case-etat{{if $d.MachinesSecurite}} attention{{end}}" href="{{$d.Lien "vue" "" "filtre" "securite"}}"><small>{{t "Mises à jour de sécurité"}}</small><b>{{$d.MachinesSecurite}} <i>{{accord $d.MachinesSecurite "machine(s)"}}</i></b><span class="s">{{if $d.MachinesSecurite}}{{$d.PaquetsSecurite}} {{accord $d.PaquetsSecurite "paquet(s)"}}{{with $d.PlusAncienne}} · {{tf "le plus ancien attend depuis %s" .}}{{end}}{{else}}{{t "aucune"}}{{end}}</span></a>
 <a class="case-etat" href="{{$d.Lien "vue" "" "filtre" "normales"}}"><small>{{t "Mises à jour normales"}}</small><b>{{$d.MachinesNormales}} <i>{{accord $d.MachinesNormales "machine(s)"}}</i></b><span class="s">{{if $d.PaquetsTotal}}{{tf "%d paquet(s) en tout" $d.PaquetsTotal}}{{else}}{{t "tout est à jour"}}{{end}}</span></a>
@@ -39,7 +39,7 @@
 </tbody></table></div>
 {{if $d.GroupesCaches}}<p><a href="{{$d.Lien "filtre" $d.Filtre "tout" "1"}}#paquets">{{tf "+ %d autres paquets normaux · tout afficher" $d.GroupesCaches}}</a></p>{{end}}
 {{else}}{{template "vide" (t "Aucun paquet en attente.")}}{{end}}
-<p class="aide"><small class="aide">{{t "Un paquet = un nom et une nouvelle version : si deux machines n'attendent pas la même version, deux lignes. Rangés : sécurité d'abord, puis le nombre de machines. « Attend depuis » : première fois que mirador l'a vu (le plus ancien des machines)."}}</small></p>
+<p class="aide"><small class="aide">{{t "Une ligne par paquet et par nouvelle version : sécurité d'abord, puis le nombre de machines. « Attend depuis » : première fois que mirador l'a vu."}}</small></p>
 </section>
 
 {{else}}

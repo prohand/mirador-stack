@@ -75,7 +75,7 @@ var apresLecture = []choixApres{
 	{Cle: "", Texte: "ne rien changer"},
 	{Cle: rapportsmail.MarquerRapports, Texte: "marquer les rapports comme lus"},
 	{Cle: rapportsmail.MarquerTout, Texte: "marquer tous les messages comme lus"},
-	{Cle: rapportsmail.Effacer, Texte: "effacer les rapports, pour de bon"},
+	{Cle: rapportsmail.Effacer, Texte: "supprimer les rapports, pour de bon"},
 }
 
 type bilanRapports struct {
@@ -370,7 +370,7 @@ func (c *Console) postRapports(q *req, f champs) {
 	case "sans_rapports":
 		err := c.ecrireReglageAudite(q.r.Context(), rapportsmail.CleReglage, `{}`, "rapports_retires", "", q)
 		s.Demander()
-		c.retour(q, ici, err, "boîte des rapports retirée, mot de passe effacé ; les rapports déjà lus restent")
+		c.retour(q, ici, err, "boîte des rapports retirée, mot de passe supprimé ; les rapports déjà lus restent")
 	default:
 		n, err := c.reglerRapports(q, f)
 		c.retour(q, ici, err, q.Tf("boîte des rapports enregistrée : %d message(s) à lire", n))

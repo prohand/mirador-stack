@@ -3,7 +3,7 @@
   "Vide : numéro lu dans Leazone, s'il le connaît.": "Empty: number read from Leazone, if it knows it.",
   "VLAN enregistré": "VLAN saved",
   "VLAN inchangé": "VLAN unchanged",
-  "Commandes à lancer sur la machine de mailcow (adapter le dossier s'il est ailleurs). Pour revenir en arrière : « git checkout data/conf/nginx/templates » (efface aussi vos autres changements dans ce dossier), puis redémarrer nginx-mailcow.": "Commands to run on the mailcow machine (adjust the folder if it is elsewhere). To undo: “git checkout data/conf/nginx/templates” (also discards your other changes in that folder), then restart nginx-mailcow.",
+  "Commandes à lancer sur la machine de mailcow (adapter le dossier s'il est ailleurs). Pour revenir en arrière : « git checkout data/conf/nginx/templates » (supprime aussi vos autres changements dans ce dossier), puis redémarrer nginx-mailcow.": "Commands to run on the mailcow machine (adjust the folder if it is elsewhere). To undo: “git checkout data/conf/nginx/templates” (also discards your other changes in that folder), then restart nginx-mailcow.",
   "Ces lignes vont dans la configuration du serveur web, puis le recharger : mirador ne la change pas.": "These lines go into the web server's configuration, then reload it: mirador does not change it.",
   "Le format saisi ne sert pas : les lignes reçues sont encore dans l'ancien format. Le saisir ici ne change pas le journal du serveur web.": "The format entered is not used: the lines received are still in the old format. Entering it here does not change the web server's log.",
   "Dit seulement à mirador comment lire le journal ; la ligne entière (log_format …) est acceptée.": "Only tells mirador how to read the log; the whole line (log_format …) is accepted.",

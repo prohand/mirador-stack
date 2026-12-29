@@ -11,7 +11,7 @@
 <section class="carte"><div class="defile"><table class="table-comptes" data-cartes>
 <thead><tr><th>{{t "Compte"}}</th><th>{{t "Rôle"}}</th><th>{{t "Connexion"}}</th><th>{{t "État"}}</th><th>{{t "Dernière connexion"}}</th><th aria-label="{{t "Actions"}}"></th></tr></thead>
 <tbody>
-{{range $d.Lignes}}{{$effacer := (tf "Effacer la 2FA de %s ? Le nouveau mot de passe saisi au-dessus devient son mot de passe provisoire ; il recréera sa 2FA à sa prochaine connexion." .Nom)}}{{$desactiver := (tf "Désactiver %s ? Ses sessions sont fermées." .Nom)}}{{$supprimer := (tf "Supprimer définitivement le compte %s ?" .Nom)}}<tr{{if .Desactive}} class="desactive"{{end}}>
+{{range $d.Lignes}}{{$effacer := (tf "Supprimer la 2FA de %s ? Le nouveau mot de passe saisi au-dessus devient son mot de passe provisoire ; il recréera sa 2FA à sa prochaine connexion." .Nom)}}{{$desactiver := (tf "Désactiver %s ? Ses sessions sont fermées." .Nom)}}{{$supprimer := (tf "Supprimer définitivement le compte %s ?" .Nom)}}<tr{{if .Desactive}} class="desactive"{{end}}>
   <td><span class="avatar-compte" aria-hidden="true">{{initiale .Nom}}</span><strong>{{.Nom}}</strong>{{if .Moi}} <span class="pastille">{{t "Vous"}}</span>{{end}}</td>
   <td><span class="pastille{{if egal .Role "admin"}} info{{end}}">{{if egal .Role "lecture"}}{{t "lecture"}}{{else}}{{.Role}}{{end}}</span>
     {{if .Acces.Limite}}<span class="pastille attention" title="{{t "Ne voit que les machines, alertes et logs de ce périmètre"}}">{{if egal .Acces.Sorte "site"}}{{t "site"}}{{else}}{{t "groupe"}}{{end}}{{t " : "}}{{range $i, $v := .Acces.Valeurs}}{{if $i}}, {{end}}{{$v}}{{end}}</span>{{end}}</td>
@@ -35,15 +35,15 @@
       <small class="aide">{{t "Accès : aucun choix = tout le parc ; sinon le compte ne voit que les machines, alertes et logs des sites (ou des groupes) choisis."}}</small>{{end}}
       <div class="ligne"><label>{{t "Nouveau mot de passe"}} <input type="password" name="mot_de_passe" maxlength="128" autocomplete="new-password" placeholder="{{t "12 caractères au moins"}}"></label>
       <button name="action" value="mot_de_passe" class="secondaire petit">{{t "Changer le mot de passe"}}</button></div>
-      <label class="case"><input type="checkbox" name="effacer_secours" value="1" checked> {{t "Effacer aussi ses passkeys et codes de secours"}}</label>
+      <label class="case"><input type="checkbox" name="effacer_secours" value="1" checked> {{t "Supprimer aussi ses passkeys et codes de secours"}}</label>
       {{template "code2fa-toujours"}}
       <div class="ligne">
-        <button name="action" value="reinitialiser_2fa" class="secondaire petit" data-confirmer="{{$effacer}}">{{t "Effacer la 2FA"}}</button>
+        <button name="action" value="reinitialiser_2fa" class="secondaire petit" data-confirmer="{{$effacer}}">{{t "Supprimer la 2FA"}}</button>
         {{if .Desactive}}<button name="action" value="activer" class="secondaire petit">{{t "Réactiver"}}</button>{{else}}<button name="action" value="desactiver" class="secondaire petit" data-confirmer="{{$desactiver}}">{{t "Désactiver"}}</button>{{end}}
         {{if .SujetOIDC}}<button name="action" value="delier_oidc" class="secondaire petit" data-confirmer="{{tf `Retirer le lien SSO de %s ? Sa session ouverte par SSO est fermée.` .Nom}}">{{t "Retirer le lien SSO"}}</button>{{end}}
         <button name="action" value="supprimer" class="danger petit" data-confirmer="{{$supprimer}}">{{t "Supprimer"}}</button>
       </div>
-      <small class="aide">{{t "« Effacer la 2FA » demande aussi un nouveau mot de passe (provisoire)."}}</small>
+      <small class="aide">{{t "« Supprimer la 2FA » demande aussi un nouveau mot de passe (provisoire)."}}</small>
     </form></details>
   </td>
 </tr>{{end}}

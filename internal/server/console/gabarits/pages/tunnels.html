@@ -9,7 +9,7 @@
 {{end}}</tbody></table></div>{{else if .Lu}}<p class="vide">{{t "Aucun tunnel dans cette organisation."}}</p>{{end}}
 {{if .Locaux}}<p class="aide"><small>{{tf "Sites locaux : %d. Le serveur les sert lui-même, sans tunnel." .Locaux}}</small></p>{{end}}{{end}}
 <details><summary>{{t "Régler"}}</summary>{{template "tunnels-reglage" (dict "F" .Form "CSRF" $.CSRF)}}
-<form method="post" action="/tunnels">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="retirer"><input type="hidden" name="serveur" value="{{.ID}}"><button class="danger petit" data-confirmer="{{t "Ne plus suivre ce serveur ? Sa clé est effacée de mirador ; rien ne change dans Pangolin."}}">{{t "Ne plus suivre ce serveur"}}</button></form></details></section>
+<form method="post" action="/tunnels">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="retirer"><input type="hidden" name="serveur" value="{{.ID}}"><button class="danger petit" data-confirmer="{{t "Ne plus suivre ce serveur ? Sa clé est supprimée de mirador ; rien ne change dans Pangolin."}}">{{t "Ne plus suivre ce serveur"}}</button></form></details></section>
 {{end}}
 {{if $d.Possible}}<section class="carte" id="ajouter"><h2>{{ic "plus"}}{{t "Ajouter un serveur"}}</h2>{{if $d.Serveurs}}<details><summary>{{t "Formulaire"}}</summary>{{template "tunnels-reglage" (dict "F" $d.Ajout "CSRF" .CSRF)}}{{template "tunnels-aide" .}}</details>{{else}}{{template "tunnels-reglage" (dict "F" $d.Ajout "CSRF" .CSRF)}}{{template "tunnels-aide" .}}{{end}}</section>{{end}}
 {{end}}

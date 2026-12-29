@@ -34,18 +34,18 @@
 <div class="ligne si-semaine">{{range .D.Jours}}<label class="case cocher"><input type="checkbox" name="jours" value="{{.}}"{{if index $f.Jours .}} checked{{end}}> {{t .}}</label>{{end}}</div>
 <label class="si-mois">{{t "Jour du mois"}} <select name="jour_mois">{{range .D.JoursMois}}<option value="{{.}}"{{if eq . $f.JourMois}} selected{{end}}>{{if eq . 31}}{{t "dernier jour"}}{{else}}{{.}}{{end}}</option>{{end}}</select></label>
 <div class="ligne si-repete"><label>{{t "De"}} <input type="time" name="de" value="{{$f.De}}"></label><label>{{t "à"}} <input type="time" name="a" value="{{$f.A}}"></label></div>
-<p class="si-repete"><small class="aide">{{t "Les alertes de la cible sont mises en sourdine pendant la fenêtre ; une alerte encore là à la fin part normalement. « à » plus tôt que « de » : le lendemain."}}</small></p>
+<p class="si-repete"><small class="aide">{{t "Les alertes de la cible sont mises en silence pendant la fenêtre ; une alerte encore là à la fin part normalement. « à » plus tôt que « de » : le lendemain."}}</small></p>
 <label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000" value="{{$f.Commentaire}}"></label>
 <div class="ligne"><button data-code>{{if $f.ID}}{{t "Enregistrer les modifications"}}{{else}}{{t "Enregistrer"}}{{end}}</button>{{if $f.ID}}<a class="bouton secondaire" href="/mute">{{t "Abandonner"}}</a>{{end}}</div></form></details>{{end}}
 </section>
 
 <div class="grille">
-<section class="carte"><h2>{{ic "regles"}}{{t "Inhibitions"}}</h2>
+<section class="carte"><h2>{{ic "regles"}}{{t "Règles de silence"}}</h2>
 <p class="aide"><small class="aide">{{t "Source active : les cibles avec les mêmes étiquettes sont réduites au silence."}}</small></p>
 <table>{{range .D.Inhibitions}}<tr{{if eq $.D.Modif (printf "inhibition:%d" .ID)}} class="en-modification"{{end}}><td><code>{{.Source}}</code> {{t "tue"}} <code>{{.Cible}}</code> {{t "si égales :"}} {{range .Egales}}{{.}} {{end}}<br><small>{{message .Commentaire}}</small></td>
-<td>{{if $.Admin}}<div class="actions-sourdine"><a class="bouton secondaire petit" href="/mute?modifier=inhibition:{{.ID}}#inhibition">{{t "Modifier"}}</a><form method="post" action="/mute" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="inhibitions"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire petit" data-confirmer="{{t "Supprimer cette inhibition ? Les alertes qu'elle faisait taire seront de nouveau envoyées."}}">{{t "Supprimer"}}</button></form></div>{{end}}</td></tr>{{end}}</table>
-{{if .Admin}}{{$f := .D.FI}}<details id="inhibition"{{if $f.Ouvert}} open{{end}}><summary>{{if $f.ID}}{{tf "Modifier l'inhibition n° %d" $f.ID}}{{else}}{{t "Nouvelle inhibition"}}{{end}}</summary><form method="post" action="/mute" class="pile" data-apercu="inhibition">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="{{if $f.ID}}inhibition_modifier{{else}}inhibition{{end}}">{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
-{{/* Sans PromQL (SPEC § 216) : « quand A est active, taire … de la même machine ». */}}{{$s := $f.Simple}}<fieldset class="cible-sourdine"><legend>{{t "Règle d'inhibition"}}</legend>
+<td>{{if $.Admin}}<div class="actions-sourdine"><a class="bouton secondaire petit" href="/mute?modifier=inhibition:{{.ID}}#inhibition">{{t "Modifier"}}</a><form method="post" action="/mute" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="inhibitions"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire petit" data-confirmer="{{t "Supprimer cette règle de silence ? Les alertes qu'elle faisait taire seront de nouveau envoyées."}}">{{t "Supprimer"}}</button></form></div>{{end}}</td></tr>{{end}}</table>
+{{if .Admin}}{{$f := .D.FI}}<details id="inhibition"{{if $f.Ouvert}} open{{end}}><summary>{{if $f.ID}}{{tf "Modifier la règle de silence n° %d" $f.ID}}{{else}}{{t "Nouvelle règle de silence"}}{{end}}</summary><form method="post" action="/mute" class="pile" data-apercu="inhibition">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="{{if $f.ID}}inhibition_modifier{{else}}inhibition{{end}}">{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
+{{/* Sans PromQL (SPEC § 216) : « quand A est active, taire … de la même machine ». */}}{{$s := $f.Simple}}<fieldset class="cible-sourdine"><legend>{{t "Règle de silence"}}</legend>
 <div class="ligne"><label class="case"><input type="radio" name="mode_cible" value="simple"{{if not $f.Avance}} checked{{end}}> {{t "Choisir dans les listes"}}</label>
 <label class="case"><input type="radio" name="mode_cible" value="avance"{{if $f.Avance}} checked{{end}}> {{t "Avancé (sélecteur PromQL)"}}</label></div>
 <div class="si-simple pile"><label>{{t "Quand cette alerte est en cours"}} <select name="i_source"><option value="">{{t "(choisir une alerte)"}}</option>{{range .D.Regles}}<option{{if eq . $s.Source}} selected{{end}}>{{.}}</option>{{end}}</select></label>
@@ -62,7 +62,7 @@
 <div class="ligne"><button data-code>{{if $f.ID}}{{t "Enregistrer les modifications"}}{{else}}{{t "Ajouter"}}{{end}}</button>{{if $f.ID}}<a class="bouton secondaire" href="/mute">{{t "Abandonner"}}</a>{{end}}</div></form></details>{{end}}
 </section>
 <section class="carte" id="dependances"><h2>{{ic "schema"}}{{t "Dépendances"}}</h2>
-<p class="aide"><small class="aide">{{t "Quand le parent est en panne, les alertes de l'enfant sont mises en sourdine."}}</small></p>
+<p class="aide"><small class="aide">{{t "Quand le parent est en panne, les alertes de l'enfant sont mises en silence."}}</small></p>
 <form method="post" action="/settings/notifications" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="regles_panne">
 <label class="pleine" title="{{t "Une de ces alertes sur le parent veut dire « en panne »"}}">{{t "Règles qui veulent dire « machine en panne »"}} <textarea name="regles_panne" rows="3" maxlength="1000" spellcheck="false" {{if not .Admin}}readonly{{end}}>{{range $i, $e := .D.ReglesPanne}}{{if $i}}, {{end}}{{$e}}{{end}}</textarea></label>
 <label class="pleine">{{t "Règles qui veulent dire « onduleur sur batterie »"}} <textarea name="regles_courant" rows="2" maxlength="1000" spellcheck="false" {{if not .Admin}}readonly{{end}}>{{range $i, $e := .D.ReglesCourant}}{{if $i}}, {{end}}{{$e}}{{end}}</textarea><small class="aide">{{t "Les machines du même site qui se taisent alors sont réunies en une seule alerte « Coupure de courant ». Écrire « aucune » pour s'en passer."}}</small></label>
@@ -79,7 +79,7 @@
 <div class="ligne"><button data-code>{{if $f.ID}}{{t "Enregistrer les modifications"}}{{else}}{{t "Ajouter"}}{{end}}</button>{{if $f.ID}}<a class="bouton secondaire" href="/mute">{{t "Abandonner"}}</a>{{end}}</div></form></details>{{end}}
 </section>
 <section class="carte" id="dependances-conteneurs"><h2>{{ic "conteneur"}}{{t "Dépendances des conteneurs"}}</h2>
-<p class="aide"><small class="aide">{{t "Plusieurs conteneurs en boucle à cause d'une même panne : une seule alerte, sur la cause (conteneur ou sonde). Les autres sont marqués « impactés » et ne sont pas envoyés. Une dépendance inconnue : une alerte par conteneur, comme avant."}}</small></p>
+<p class="aide"><small class="aide">{{t "Plusieurs conteneurs en boucle à cause d'une même panne : une seule alerte, sur la cause. Les autres sont marqués « impactés ». Dépendance inconnue : une alerte par conteneur."}}</small></p>
 <p class="aide"><small class="aide">{{tf "Dépendances Compose (depends_on) lues tout seules : %d conteneurs. Ajouter ici celles que Compose ne connaît pas." .D.ComposeLus}}</small></p>
 <form method="post" action="/mute#dependances-conteneurs" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="dependances_conteneurs">
 <label class="pleine">{{t "Une règle par ligne : machine/conteneur -> machine/conteneur, ou -> sonde:NOM"}}

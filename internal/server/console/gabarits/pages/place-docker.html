@@ -4,12 +4,12 @@
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 {{with $d.Refusees}}<section class="carte" id="relais"><h2>{{ic "cle"}}{{t "Accès à ouvrir"}}</h2><p>{{joindre .}}{{t " : "}}{{t "le relais Docker de l'agent est trop ancien, il refuse cette lecture."}}</p>
 {{if $.Admin}}{{template "relancer-script" $d.Ingestion}}{{end}}
-<p class="doux">{{t "Toujours en lecture seule. L'agent ne peut rien effacer."}}</p></section>{{end}}
+<p class="doux">{{t "Toujours en lecture seule. L'agent ne peut rien supprimer."}}</p></section>{{end}}
 {{if $d.Machines}}<section class="carte"><dl class="energie-chiffres">
 <div><dt>{{t "À récupérer"}}</dt><dd>{{tailleOctets $d.Octets}}<small>{{t "environ, sans les volumes"}}</small></dd></div>
 <div><dt>{{t "Images sans conteneur"}}</dt><dd>{{$d.Images}}</dd></div>
 <div><dt>{{t "Volumes sans conteneur"}}</dt><dd>{{$d.Volumes}}</dd></div></dl>
-<p class="doux">{{t "Relevé une fois par heure. mirador n'efface rien : il donne les commandes."}}</p></section>
+<p class="doux">{{t "Relevé une fois par heure. mirador ne supprime rien : il donne les commandes."}}</p></section>
 {{range $i, $m := $d.Machines}}<section class="carte place-docker"><h2>{{ic "machines"}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a> <small class="doux">{{tailleOctets .Octets}}</small></h2>
 <p class="doux">{{tf "%d image(s), %s en tout." .Images (tailleOctets .ImagesOctets)}}{{if .Cache}} {{t "Cache de construction"}}{{t " : "}}{{tailleOctets .Cache}}.{{end}}</p>
 {{if .Libres}}<h3>{{t "Images sans conteneur"}} <small class="doux">{{.ImagesInutiles}}</small></h3>
@@ -18,14 +18,14 @@
 {{end}}</tbody></table></div>{{if .ImagesPlus}}<p class="doux">{{tf "%d de plus, pas montrés." .ImagesPlus}}</p>{{end}}{{end}}
 {{with .CmdImages}}<div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#place-i-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="place-i-{{$i}}">{{.}}</pre></div>{{end}}
 {{if .Volumes}}<h3>{{t "Volumes sans conteneur"}} <small class="doux">{{.VolumesInutiles}}</small></h3>
-<p class="message attention">{{t "Un volume contient des données : une base, des fichiers envoyés. L'effacer est définitif. Regarder dedans et sauvegarder d'abord."}}</p>
+<p class="message attention">{{t "Un volume contient des données : une base, des fichiers envoyés. Le supprimer est définitif. Regarder dedans et sauvegarder d'abord."}}</p>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple table-place" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Volume"}}</th><th>{{t "Projet"}}</th><th>{{t "Créé le"}}</th></tr></thead><tbody>
 {{range .Volumes}}<tr><td>{{if .Anonyme}}<span class="doux">{{t "sans nom"}}</span> <code title="{{.Nom}}">{{printf "%.12s" .Nom}}…</code>{{else}}<b>{{coupeURL .Nom}}</b>{{end}}</td><td>{{with .Projet}}{{.}}{{else}}<span class="doux">—</span>{{end}}</td><td>{{with .Cree}}{{.}}{{else}}<span class="doux">—</span>{{end}}</td></tr>
 {{end}}</tbody></table></div>{{if .VolumesPlus}}<p class="doux">{{tf "%d de plus, pas montrés." .VolumesPlus}}</p>{{end}}
 {{with .CmdVoir}}<p>{{t "Voir leur taille"}}{{t " :"}}</p><div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#place-t-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="place-t-{{$i}}">{{.}}</pre></div>{{end}}
-{{with .CmdV}}<details><summary>{{t "Effacer ces volumes"}}</summary><p class="texte-erreur">{{t "Définitif. Retirer de la commande les volumes à garder."}}</p><pre class="journal-tache">{{.}}</pre></details>{{end}}{{end}}</section>{{end}}
+{{with .CmdV}}<details><summary>{{t "Supprimer ces volumes"}}</summary><p class="texte-erreur">{{t "Définitif. Retirer de la commande les volumes à garder."}}</p><pre class="journal-tache">{{.}}</pre></details>{{end}}{{end}}</section>{{end}}
 <ul class="aide"><li>{{t "Une image sans conteneur sert peut-être à un projet arrêté (« docker compose down ») : elle sera téléchargée à nouveau au démarrage."}}</li>
-<li>{{t "Image faite sur place, jamais envoyée ailleurs : l'effacer oblige à la refaire."}}</li>
+<li>{{t "Image faite sur place, jamais envoyée ailleurs : la supprimer oblige à la refaire."}}</li>
 <li>{{t "Tailles environ : une partie commune à plusieurs images n'est rendue que si toutes partent."}}</li></ul>
 {{else if $d.Propres}}<section class="carte"><p class="vide">{{t "Rien à récupérer : toutes les images et tous les volumes servent."}}</p></section>
 {{else if not $d.Refusees}}<section class="carte"><p class="vide">{{t "Aucun relevé pour l'instant : il faut un agent à jour sur une machine avec Docker."}}</p></section>{{end}}

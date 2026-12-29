@@ -36,7 +36,7 @@ func canauxVue(cn notif.Canaux, olvidCache bool) (liste []canalVue, nbRegles, nb
 	tous := []canalVue{
 		{Nom: notif.NomTelegram, Titre: "Telegram", Puce: "bleu", Icone: "envoi", Actif: cn.Telegram != nil && cn.Telegram.Actif},
 		{Nom: notif.NomApplication, Titre: "Application (push)", Puce: "violet", Icone: "telephone", Actif: cn.Application != nil && cn.Application.Actif},
-		{Nom: notif.NomEmail, Titre: "E-mail", Puce: "bleu", Icone: "courrier", Actif: cn.Email != nil && cn.Email.Actif},
+		{Nom: notif.NomEmail, Titre: "Mail", Puce: "bleu", Icone: "courrier", Actif: cn.Email != nil && cn.Email.Actif},
 		{Nom: notif.NomNtfy, Titre: "ntfy", Puce: "bleu", Icone: "eclair", Actif: cn.Ntfy != nil && cn.Ntfy.Actif},
 		{Nom: notif.NomWebhook, Titre: "Webhook", Puce: "violet", Icone: "envoi", Actif: cn.Webhook != nil && cn.Webhook.Actif},
 		{Nom: notif.NomOlvid, Titre: "Olvid", Puce: "vert", Icone: "cle", Actif: cn.Olvid != nil && cn.Olvid.Actif},

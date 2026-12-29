@@ -80,7 +80,7 @@ func TestInhibitionListesPage(t *testing.T) {
 	}
 	id := strconv.FormatInt(is[0].ID, 10)
 	_, corps, _ := b.get(c, "/mute?modifier=inhibition:"+id)
-	_, sec, _ := strings.Cut(corps, "Modifier l'inhibition n°")
+	_, sec, _ := strings.Cut(corps, "Modifier la règle de silence n°")
 	sec, _, _ = strings.Cut(sec, "</details>")
 	for _, attendu := range []string{`name="mode_cible" value="simple" checked`, `name="i_grav" value="warning" checked`, `name="i_grav" value="info" checked`,
 		`name="i_egales" value="instance" checked`, `<option selected>AgentMuet</option>`} {

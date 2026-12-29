@@ -110,7 +110,7 @@ func aideSourceTW(q *req, s sourceTW) *aideTW {
 	case len(lignes) == 0:
 	case sv == "nginx" && strings.HasPrefix(s.Source, "docker:") && strings.Contains(s.Source, "nginx-mailcow"):
 		a.Lignes = lignesMailcowTW
-		a.Ou = q.T("Commandes à lancer sur la machine de mailcow (adapter le dossier s'il est ailleurs). Pour revenir en arrière : « git checkout data/conf/nginx/templates » (efface aussi vos autres changements dans ce dossier), puis redémarrer nginx-mailcow.")
+		a.Ou = q.T("Commandes à lancer sur la machine de mailcow (adapter le dossier s'il est ailleurs). Pour revenir en arrière : « git checkout data/conf/nginx/templates » (supprime aussi vos autres changements dans ce dossier), puis redémarrer nginx-mailcow.")
 	default:
 		a.Ou = q.T("Ces lignes vont dans la configuration du serveur web, puis le recharger : mirador ne la change pas.")
 	}

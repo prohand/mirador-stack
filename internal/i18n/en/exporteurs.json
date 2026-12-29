@@ -22,5 +22,5 @@
   "jeton refusé par l'exporteur (401)": "token refused by the exporter (401)",
   "accès interdit par l'exporteur (403)": "access forbidden by the exporter (403)",
   "page de métriques illisible ou trop grande (8 Mio au plus)": "metrics page unreadable or too large (8 MiB at most)",
-  "Adresse du LAN seulement (http ou https), sans redirection ni proxy. Le jeton est envoyé en « Authorization: Bearer », jamais réaffiché. Séries « up » et « mirador_… » de l'exporteur ignorées ; ses étiquettes « instance », « job », « site »… deviennent « exported_… ».": "LAN address only (http or https), no redirect, no proxy. The token is sent as “Authorization: Bearer” and never shown again. The exporter's “up” and “mirador_…” series are ignored; its “instance”, “job”, “site”… labels become “exported_…”."
+  "Adresse du LAN seulement (http ou https), sans redirection. Le jeton est envoyé en « Authorization: Bearer », jamais réaffiché.": "LAN address only (http or https), no redirect. The token is sent as “Authorization: Bearer” and never shown again."
 }

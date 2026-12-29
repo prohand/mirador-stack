@@ -7,7 +7,7 @@
   "copie abîmée": "copy damaged",
   "copie bonne": "copy good",
   "relue %s, une fois par mois": "read back %s, once a month",
-  "Depuis, la lecture est refusée : droit retiré à la clé, ou copie effacée.": "Since then, reading is refused: right removed from the key, or copy deleted.",
+  "Depuis, la lecture est refusée : droit retiré à la clé, ou copie supprimée.": "Since then, reading is refused: right removed from the key, or copy deleted.",
   "Pas relue : la clé n'a que le droit d'écrire. C'est plus sûr ; de temps en temps, contrôler une copie à la main.": "Not read back: the key can only write. That is safer; check a copy by hand from time to time.",
   "Dernier essai interrompu": "Last attempt interrupted",
   "Dernier essai remis : pas assez de place sur le serveur.": "Last attempt postponed: not enough space on the server.",

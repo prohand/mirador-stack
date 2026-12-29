@@ -103,7 +103,7 @@ func (c *Console) postTunnels(q *req) {
 		if err == nil && c.opt.Pangolin.Regles() == 0 { // le prochain ajouté sera lu
 			err = c.appliquer(context.WithoutCancel(q.r.Context()), c.changerTunnels(q, true)...)
 		}
-		c.retour(q, cheminTunnels, err, "serveur retiré, clé effacée")
+		c.retour(q, cheminTunnels, err, "serveur retiré, clé supprimée")
 	default:
 		c.retour(q, cheminTunnels, errors.New("action inconnue"), "")
 	}

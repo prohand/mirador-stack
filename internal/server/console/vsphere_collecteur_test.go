@@ -58,7 +58,7 @@ func TestVSphereInterface(t *testing.T) {
 		t.Fatalf("hôte en base : %s", doc)
 	}
 	_, corps, _ = b.get(c, "/machines/collecteur-lan")
-	for _, attendu := range []string{"<code>https://192.168.1.30</code>", "Certificat non vérifié", "Épingler ce certificat", "VMware ESXi 8.0.2", "2 VM"} {
+	for _, attendu := range []string{"<code>https://192.168.1.30</code>", "Certificat non vérifié", "Retenir ce certificat", "VMware ESXi 8.0.2", "2 VM"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}

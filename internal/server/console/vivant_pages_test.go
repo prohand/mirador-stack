@@ -232,7 +232,7 @@ func TestCopiesDistantesAffichees(t *testing.T) {
 		`{"empechee":"refus"}`:        "le droit d&#39;écrire",
 		`{"empechee":"reseau"}`:       "Dernier essai interrompu",
 		`{"le":1,"erreur":"trouée"}`:  "copie abîmée",
-		`{"le":1,"empechee":"refus"}`: "copie effacée",
+		`{"le":1,"empechee":"refus"}`: "copie supprimée",
 	} {
 		if _, err := b.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('sauvegarde_relecture_distante', ?, 0, 'test')`,
 			`{"s3 copies":`+etat+`}`); err != nil {

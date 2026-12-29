@@ -64,10 +64,13 @@
   ne déborde, la colonne d'état reste visible.
 - Vérifier aussi l'impression (toujours en couleurs de jour), le clavier et le
   contraste élevé de Windows.
-- Bloc qui suit les alertes, sondes, machines, conteneurs, événements ou CrowdSec : `data-vivant="alertes machines"` avec un `id` (aussi : `taches`, `tunnels`),
+- Bloc qui suit les alertes, sondes, machines, conteneurs, événements ou CrowdSec : `data-vivant="alertes machines"` avec un `id` (aussi : `taches`, `tunnels`, `domaines`),
   il se met à jour seul au moment du changement (SPEC § 524). Rien ne doit bouger pendant une saisie.
 - Textes : `{{t "…"}}` en français, avec la traduction dans `internal/i18n/en/*.json`.
   « : » après un texte s'écrit `{{t " : "}}`.
+- Un texte de page : 200 caractères au plus, le reste dans un volet « En savoir plus » (`aide-suite`). Mots : jeton, exporteur, mail,
+  silence ; « supprimer » pour de bon, « retirer » d'une liste, « effacer » un filtre. Jamais de « SPEC § » à l'écran.
+  Le test `TestTextesDesPages` le vérifie (SPEC § 535). « token refusé », réponse du serveur aux agents, ne change pas.
 - Serveur de démonstration pour regarder l'interface (données inventées) :
   `DEMO_INTERFACE=127.0.0.1:18080 DEMO_DUREE=1h DEMO_SECRET=/tmp/secret go test ./internal/server/ -run 'TestDemoInterface$' -count=1 -timeout 2h`.
   Le relancer après un changement de page ou de script.

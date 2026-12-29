@@ -412,12 +412,21 @@
 - **Essai Firefox et Safari** : l'étape « courbes » prend maintenant une alerte qui a une courbe (une règle « oui ou non » n'en a pas).
 - **À mettre à jour** : le serveur seulement.
 
+## Domaines, textes des pages, images Docker à jour (SPEC § 534 et 535) **[À valider]**
+
+- **Domaines** : « À faire » par domaine, chiffres en tête, fins de domaine sur 12 mois, protections en une liste, notes en lecture, page à jour toute seule.
+- **Textes** : 83 textes trop longs raccourcis, 196 textes avec les mêmes mots partout, « SPEC § » retiré des notes de règles, deux fautes corrigées, un test qui le garde.
+- **Images de construction** : Caddy et Go 1.27.5 (propositions de Dependabot 286 et 287, fusionnées).
+- **Mesures** : page Domaines 3,9 ms, fiche 3,2 ms, relues seulement page ouverte et quand quelque chose change. Rien de plus en mémoire ni sur le disque.
+- **Vérifié** : suite complète, accès concurrents, Gosec, huit apparences de jour et de nuit, 390 à 1400 px, impression, clavier, contraste élevé.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518) et 0.51.0 (SPEC § 519 à 521). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 533.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521) et 0.52.0 (29/12, SPEC § 522 à 533). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 535.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

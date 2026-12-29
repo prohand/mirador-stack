@@ -4,7 +4,7 @@
   "📄 Dernière erreur de %s :": "📄 Last error of %s:",
   "Conteneurs impactés": "Impacted containers",
   "Dépendances des conteneurs": "Container dependencies",
-  "Plusieurs conteneurs en boucle à cause d'une même panne : une seule alerte, sur la cause (conteneur ou sonde). Les autres sont marqués « impactés » et ne sont pas envoyés. Une dépendance inconnue : une alerte par conteneur, comme avant.": "Several containers in a restart loop because of the same failure: a single alert, on the cause (container or probe). The others are marked \"impacted\" and are not sent. An unknown dependency: one alert per container, as before.",
+  "Plusieurs conteneurs en boucle à cause d'une même panne : une seule alerte, sur la cause. Les autres sont marqués « impactés ». Dépendance inconnue : une alerte par conteneur.": "Several containers in a restart loop because of the same failure: a single alert, on the cause. The others are marked “impacted”. Unknown dependency: one alert per container.",
   "Dépendances Compose (depends_on) lues tout seules : %d conteneurs. Ajouter ici celles que Compose ne connaît pas.": "Compose dependencies (depends_on) read automatically: %d containers. Add here the ones Compose does not know.",
   "Une règle par ligne : machine/conteneur -> machine/conteneur, ou -> sonde:NOM": "One rule per line: machine/container -> machine/container, or -> sonde:NAME",
   "Conteneur : nom complet ou service Compose. « regroupement: non » coupe tout. Lignes commençant par # : commentaires.": "Container: full name or Compose service. \"regroupement: non\" turns it all off. Lines starting with #: comments.",

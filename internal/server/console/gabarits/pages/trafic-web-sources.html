@@ -18,7 +18,7 @@ les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 <td>{{if .Ancre}}<a href="#{{.Ancre}}">{{.Action}} ↓</a>{{end}}</td>
 <td>{{if $admin}}{{if not .Exclue}}<form method="post" action="/web-traffic/source"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{.MachineID}}"><input type="hidden" name="source" value="{{.Source}}">{{if .Suivi}}<button class="secondaire petit" data-code name="suivi" value="0">{{t "Ne plus lire"}}</button>{{else}}<button class="secondaire petit" data-code name="suivi" value="1">{{t "Lire"}}</button>{{end}}</form>{{end}}{{else}}{{if .Suivi}}{{t "oui"}}{{else}}{{t "non"}}{{end}}{{end}}</td></tr>
 {{end}}</tbody></table></div>{{end}}
-<p class="sous">{{t "Trouvées toutes les 30 s par les agents : dossiers habituels, configuration de nginx et d'Apache, volumes et sortie des conteneurs Docker, journal du système. Rien à déclarer. Les sources à corriger sont en haut."}}</p></section>
+<p class="sous">{{t "Trouvées toutes les 30 s par les agents, rien à déclarer : dossiers habituels, configuration de nginx et d'Apache, conteneurs Docker, journal du système. Les sources à corriger sont en haut."}}</p></section>
 
 {{with $d.Corrections}}<h2 class="tw-h-section">{{ic "attention"}}{{t "À corriger"}}</h2>
 <div class="tw-grille tw-corrections">{{range .}}<section class="carte" id="{{.Ancre}}"><h3><a href="{{.Lien}}">{{.Machine}}</a> · <code>{{.Libelle}}</code></h3>
@@ -50,9 +50,9 @@ les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 <label><span>{{t "Serveur"}}</span><select name="serveur"><option value="traefik">{{"Traefik"}}</option><option value="caddy">{{"Caddy"}}</option><option value="nginx">{{"nginx (stub_status)"}}</option></select></label>
 <label class="tw-large"><span>{{t "Adresse"}}</span><input type="text" name="adresse" maxlength="256" spellcheck="false" placeholder="{{"http://127.0.0.1:8080/metrics"}}" required></label>
 <button class="secondaire petit" data-code>{{t "Ajouter"}}</button></form>{{end}}
-<p class="sous">{{t "Lue toutes les 30 s par l'agent, seulement quand aucun journal du même serveur n'est lu. Adresse IP de la machine (127.0.0.1) ou du LAN, en http, sans redirection. Seuls des nombres sont gardés : requêtes par code, durées, volumes (Traefik, Caddy) ; total des requêtes (stub_status)."}}</p></section>{{end}}
+<p class="sous">{{t "Lue toutes les 30 s par l'agent, seulement si aucun journal du même serveur n'est lu. Adresse de la machine (127.0.0.1) ou du LAN, en http, sans redirection. Seuls des nombres sont gardés."}}</p></section>{{end}}
 
-<p class="sous">{{t "Chemins, adresses et requêtes, effacement des données :"}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a>. {{t "Couper tout le module :"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>. {{template "plus" "aide.md#trafic-web"}}</p>
+<p class="sous">{{t "Chemins, adresses et requêtes, suppression des données :"}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a>. {{t "Couper tout le module :"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>. {{template "plus" "aide.md#trafic-web"}}</p>
 {{end}}{{/* Desactive */}}
 </div>
 {{end}}

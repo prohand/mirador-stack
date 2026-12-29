@@ -63,7 +63,7 @@ var (
 	typeSudo       = TypeAttaque{"T1548.003", "TA0004", "Droits root par sudo"}
 	typeBiblio     = TypeAttaque{"T1574.006", "TA0005", "Bibliothèque forcée dans les programmes"}
 	typeMemoire    = TypeAttaque{"T1620", "TA0005", "Programme lancé sans fichier"}
-	typeEfface     = TypeAttaque{"T1070.004", "TA0005", "Fichier effacé pour ne pas être vu"}
+	typeEfface     = TypeAttaque{"T1070.004", "TA0005", "Fichier supprimé pour ne pas être vu"}
 	typeJournal    = TypeAttaque{"T1685.005", "TA0112", "Journal effacé"}
 	typePareFeu    = TypeAttaque{"T1686", "TA0112", "Pare-feu ouvert ou arrêté"}
 	typePAM        = TypeAttaque{"T1556.003", "TA0112", "Vérification du mot de passe modifiée"}
