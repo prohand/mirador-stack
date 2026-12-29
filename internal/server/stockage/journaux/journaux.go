@@ -588,6 +588,7 @@ func (m *Moteur) encoderBloc(lignes []stockage.Ligne) (b []byte, tmin, tmax int6
 		}
 		if len(motsBloc) < 1<<16 {
 			mots(l.Msg, func(w string) { motsBloc[w] = struct{}{} })
+			adresses(l.Msg, func(ip string) { motsBloc[ip] = struct{}{} })
 		}
 	}
 	for _, nom := range champsIndexes {

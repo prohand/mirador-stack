@@ -98,6 +98,9 @@ func (m *Moteur) parcourirBloc(f *os.File, b bloc, filtre *filtre, t *tampons, v
 		return errBloc
 	}
 	t.brut = brut
+	if !filtre.brutPossible(brut) {
+		return nil
+	}
 	return parcourirLignes(brut, e, voir)
 }
 

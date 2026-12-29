@@ -76,6 +76,8 @@ func TestMesureJournee(t *testing.T) {
 		{"erreurs d'une machine, 1 h", Requete{Debut: t0.Add(11 * time.Hour).UnixMilli(), Fin: t0.Add(12 * time.Hour).UnixMilli(), Champs: map[string]string{"host": "machine07", "level": "err"}}},
 		{"mot rare, 24 h, toutes machines", Requete{Debut: debut, Fin: fin, Mots: "killed process"}},
 		{"mot rare, 24 h, une machine", Requete{Debut: debut, Fin: fin, Mots: "killed", Champs: map[string]string{"host": "machine07"}}},
+		{"adresse, 24 h", Requete{Debut: debut, Fin: fin, Contient: "159.223.185.177"}},
+		{"adresse, blocs anciens", Requete{Debut: debut, Fin: fin, Contient: "159.223.185."}},
 		{"morceau de texte, 24 h", Requete{Debut: debut, Fin: fin, Contient: "out of mem"}},
 		{"500 dernières lignes, 24 h", Requete{Debut: debut, Fin: fin}},
 	}
@@ -89,7 +91,7 @@ func TestMesureJournee(t *testing.T) {
 			c.nom, len(res.Lignes), float64(time.Since(d).Microseconds())/1000, res.BlocsLus, res.BlocsSautes, res.Tronque)
 	}
 	// Histogramme de toute la période (SPEC § 334).
-	for _, c := range cas[3:] {
+	for _, c := range cas[5:] {
 		var avant, apres runtime.MemStats
 		runtime.ReadMemStats(&avant)
 		d := time.Now()
