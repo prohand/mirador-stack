@@ -107,3 +107,18 @@ func (s *Suivi) EchecsAdresse(ctx context.Context, ip string, debut, fin time.Ti
 		WHERE ip = ? AND t >= ? AND t <= ? GROUP BY t / 600 ORDER BY 2 DESC LIMIT ?`, ip, debut.Unix(), fin.Unix(), limite)
 	return l, err
 }
+
+// ChaqueRefus : mots de passe refusés de chaque adresse, jour par jour (début
+// du jour, UTC) ; max lignes au plus (SPEC § 515).
+func (s *Suivi) ChaqueRefus(ctx context.Context, debut time.Time, max int, f func(jour int64, ip string, n int)) error {
+	return s.lignes(ctx, func(scan func(...any) error) error {
+		var jour int64
+		var ip string
+		var n int
+		if err := scan(&jour, &ip, &n); err != nil {
+			return err
+		}
+		f(jour, ip, n)
+		return nil
+	}, `SELECT t / 86400 * 86400, ip, count(*) FROM echecs WHERE t >= ? GROUP BY 1, 2 ORDER BY 1 DESC LIMIT ?`, debut.Unix(), max)
+}

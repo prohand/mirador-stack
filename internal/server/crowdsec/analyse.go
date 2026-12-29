@@ -103,3 +103,23 @@ func (s *Suivi) JamaisBannies(ctx context.Context, f Filtre, seuil, nb int) (l [
 	}
 	return l, rows.Err()
 }
+
+// ChaqueVue : chaque adresse, une fois par jour (UTC), scénario et machine,
+// depuis debut ; max lignes au plus (SPEC § 515).
+func (s *Suivi) ChaqueVue(ctx context.Context, debut int64, max int, f func(jour int64, ip, scenario, machine string)) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT t / 86400 * 86400, valeur, scenario, machine FROM alertes
+		WHERE t >= ? AND valeur != '' ORDER BY 1 DESC LIMIT ?`, debut, max)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var jour int64
+		var ip, scenario, machine string
+		if err := rows.Scan(&jour, &ip, &scenario, &machine); err != nil {
+			return err
+		}
+		f(jour, ip, scenario, machine)
+	}
+	return rows.Err()
+}

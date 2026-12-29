@@ -387,8 +387,11 @@ cscli machines delete ACCOUNT-NAME
 - **Settled in the last 30 days**: what has been gone for an hour and a half. A silent machine settles nothing.
 - **Attacks**: the most persistent addresses since yesterday: SSH, mail, logins to mirador, web attacks, blocked packets.
   Fewer than 5 wrong passwords (mail and mirador): a typo, not shown.
-- **Attack map** (top of Attacks): number of addresses per country, since yesterday. Orange: some got through the firewall. Blue: all
-  stopped. Click a country or a kind to filter the map and the table.
+- **Attack map** (top of Attacks): one circle per country, bigger when there are more addresses; Europe has its own zoom. Two maps to
+  choose from: the addresses that got through the firewall, or those it stopped. Since yesterday, or over 7 days.
+- **Click a country**: the networks they come from, the machines targeted, and the table below shows only that country.
+- **▲ 5**: 5 more addresses yesterday than the day before. **New**: nothing from that country in the five days before. Not shown the first
+  days (there must be something to compare) nor over 7 days. Days are counted in UTC.
 - **Live attacks** ("Live, big screen" button): to leave on a wall screen. Blue line: stopped at the firewall; orange line: reached a
   service. Mail, CrowdSec and websites: up to one minute late. "Hide addresses" if visitors can see the screen. Esc to leave. An
   administrator account is needed; when the session ends, the screen asks to reload the page.

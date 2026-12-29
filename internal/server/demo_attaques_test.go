@@ -31,6 +31,21 @@ func attaquesDemo(t *testing.T, s *Serveur) {
 		s.evenements.Noter(cyber.Evenement{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: ip(), Detail: genres[i%4] + " · www.exemple.org/ · 404", N: 4 + r.IntN(30), Dernier: le})
 	}
 	s.evenements.Ecrire(context.Background(), now)
+	// Les jours d'avant, pour la comparaison et la vue sur 7 jours (SPEC § 515) :
+	// Singapour (159.89) n'apparaît que depuis hier.
+	prefixes = prefixes[:len(prefixes)-2]
+	for jour := 1; jour < 7; jour++ {
+		if jour == 1 {
+			prefixes = append(prefixes, "159.89", "61.177", "185.220")
+		} else if jour == 2 {
+			prefixes = []string{"185.220", "45.143", "89.248", "167.94", "45.1", "177.71", "103.145", "14.162", "61.177"}
+		}
+		for i := range 14 + 10*(jour%2) {
+			machine := []string{"vps-web", "nas-backup", "vps-web"}[i%3]
+			_, _ = s.dbFlux[0].Exec(`INSERT OR IGNORE INTO ssh_echecs(jour, ip, machine, n) VALUES (?, ?, ?, ?)`, now.Unix()/86400*86400-int64(jour)*86400, ip(), machine, 3+r.IntN(60))
+		}
+	}
+	prefixes = append(prefixes, "159.89")
 	essai := func(le time.Time) attaques.Evenement {
 		e := attaques.Evenement{IP: ip(), Le: le}
 		switch x := r.IntN(10); {

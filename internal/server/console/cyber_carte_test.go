@@ -5,6 +5,7 @@ package console
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -65,13 +66,13 @@ func TestCarteAttaques(t *testing.T) {
 	// 12 par un site web, 1 par mirador ; 203.0.113.30, bloquée ailleurs, ne
 	// compte pas deux fois.
 	corps := page("")
-	pageContient(t, corps, []string{"<b>13</b><span>", "adresses ont passé le pare-feu", "<b>2</b> arrêtées par le pare-feu", "Attaques sur un site web", "Connexions à mirador"}, []string{"203.0.113.91", "Alertes CrowdSec"})
+	pageContient(t, corps, []string{"<b>13</b><span>", "adresses ont passé le pare-feu", "<b>2</b><span>", "arrêtées par le pare-feu", "Attaques sur un site web", "Connexions à mirador"}, []string{"203.0.113.91", "Alertes CrowdSec"})
 	if n := strings.Count(corps, `class="adresse-ip`) + strings.Count(corps, "/address?ip="); n == 0 {
 		t.Error("tableau vide")
 	}
 	// Un genre choisi : appliqué avant de couper la liste à dix.
 	corps = page("&par=mirador")
-	pageContient(t, corps, []string{"203.0.113.90", `aria-current="true"`, "Retirer ce filtre"}, []string{"203.0.113.31", "seulement arrêtées"})
+	pageContient(t, corps, []string{"203.0.113.90", `aria-current="true"`, "Retirer ce filtre"}, []string{"203.0.113.31"})
 	corps = page("&par=web")
 	for i := range 12 {
 		if !strings.Contains(corps, "203.0.113."+strconv.Itoa(30+i)) {
@@ -201,9 +202,9 @@ func TestNomsAttaquesTraduits(t *testing.T) {
 	}
 }
 
-// BenchmarkAttaquesDepuisHier : le pire cas, 48 heures pleines de 1 000
+// BenchmarkAttaquesDepuis : le pire cas, 7 jours d'heures pleines de 1 000
 // adresses toutes différentes (limite du magasin des flux bloqués).
-func BenchmarkAttaquesDepuisHier(b *testing.B) {
+func BenchmarkAttaquesDepuis(b *testing.B) {
 	db, err := base.Ouvrir(filepath.Join(b.TempDir(), "flux.db"))
 	if err != nil {
 		b.Fatal(err)
@@ -214,7 +215,7 @@ func BenchmarkAttaquesDepuisHier(b *testing.B) {
 		b.Fatal(err)
 	}
 	t := time.Now()
-	for h := range 48 {
+	for h := range 168 {
 		if _, err := db.Exec(`WITH RECURSIVE k(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM k WHERE i < 999)
 			INSERT INTO heures(heure, genre, a, b, n) SELECT ?1, 'i', '45.' || ?2 || '.' || (i / 250) || '.' || (i % 250), '', 1 + i % 50 FROM k`,
 			t.Add(-time.Duration(h)*time.Hour).Unix()/3600*3600, h); err != nil {
@@ -222,10 +223,37 @@ func BenchmarkAttaquesDepuisHier(b *testing.B) {
 		}
 	}
 	c := &Console{db: db, opt: Options{Flux: &fluxbloques.Flux{Entrants: m}}, journal: slog.New(slog.DiscardHandler)}
+	for _, semaine := range []bool{false, true} {
+		b.Run(fmt.Sprintf("semaine=%v", semaine), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if x := c.attaquesDepuis(b.Context(), "", debutAttaques(semaine, t), t); x.Arretees < 20000 {
+					b.Fatal(x.Arretees)
+				}
+			}
+		})
+	}
+}
+
+// Comparaison des jours, au plus gros : 48 000 lignes SSH sur 7 jours.
+func BenchmarkEvolution(b *testing.B) {
+	db, err := base.Ouvrir(filepath.Join(b.TempDir(), "flux.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer db.Close()
+	ssh, err := fluxbloques.NouveauxEchecsSSH(b.Context(), db, slog.New(slog.DiscardHandler))
+	if err != nil {
+		b.Fatal(err)
+	}
+	t := time.Now()
+	if _, err := db.Exec(`WITH RECURSIVE k(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM k WHERE i < 47999)
+		INSERT INTO ssh_echecs(jour, ip, machine, n) SELECT ?1 - (i % 7) * 86400, '45.1.' || (i / 250) || '.' || (i % 250), 'web1', 3 FROM k`, debutJour(t)); err != nil {
+		b.Fatal(err)
+	}
+	c := &Console{db: db, opt: Options{Flux: &fluxbloques.Flux{SSH: ssh}}, journal: slog.New(slog.DiscardHandler)}
 	b.ReportAllocs()
 	for b.Loop() {
-		if x := c.attaquesDepuisHier(b.Context(), "", t); x.Arretees < 20000 {
-			b.Fatal(x.Arretees)
-		}
+		c.evolutionAttaques(b.Context(), "", t)
 	}
 }

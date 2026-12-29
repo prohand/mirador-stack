@@ -538,8 +538,9 @@ func adresseLocale(ip string) bool {
 // adresses les plus insistantes, avec le même filtre.
 func (c *Console) adressesCyber(q *req, d *donneesCyber) {
 	ctx, t := q.r.Context(), q.t
-	a := c.attaquesDepuisHier(ctx, q.r.URL.Query().Get("pays"), t)
-	d.Carte = c.carteAttaques(q, a)
+	f := lireFiltreAttaques(q.r.URL.Query())
+	a := c.attaquesDepuis(ctx, f.Pays, debutAttaques(f.Semaine, t), t)
+	d.Carte = c.carteAttaques(q, f, a)
 	d.Adresses = d.Carte.filtrer(a.Adresses)
 	d.NbAdresses = len(d.Adresses)
 	nb := maxAdressesCyber

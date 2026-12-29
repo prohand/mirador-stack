@@ -338,12 +338,21 @@
 - **À mettre à jour** : le serveur et les agents. Pas de commande d'installation à relancer.
 - **Vérifié** : huit apparences jour et nuit (contraste 4,5 au moins), 390 à 1400 px, anglais, impression, contraste élevé.
 
+## Carte des attaques plus lisible (SPEC § 515) **[À valider]**
+
+- Un rond par pays, zoom sur l'Europe, une carte pour les adresses passées et une pour les arrêtées, détail d'un pays, comparaison avec la veille, 7 jours au choix.
+- **Mesures** (démo, 1 350 adresses) : page Attaques 28 à 34 ms (avant : 24), 41 à 43 Ko compressée (avant : 38). Aucun script, aucune écriture sur le disque,
+  rien gardé en mémoire de plus.
+- **Pires cas** : 1 000 adresses nouvelles par heure, 58 ms depuis hier ; sur 7 jours, 0,33 s et 31 Mo rendus aussitôt ; comparaison sur 48 000 lignes, 53 ms et 16 Mo rendus aussitôt.
+- **Vérifié** : huit apparences jour et nuit, 320 à 1400 px, anglais, clavier, impression, contraste élevé, carte vide, choix faux dans l'adresse.
+- **Agents** : rien ne change. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
-Mise à jour le 28/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
+Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 514.
+- **À valider** : SPEC § 491 à 515.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.

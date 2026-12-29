@@ -2377,7 +2377,7 @@ pour tous les écrans.
 - Écran laissé sans surveillance : la session d'un administrateur y reste ouverte. À mettre dans un lieu fermé.
 
 **Coût** : voir `PROGRES.md`. **Tests** : `TestCarteAttaques`, `TestAdressePasse`, `TestAttaquesDirect`, `TestAttaquesDirectSources`, paquet `attaques`,
-`BenchmarkAttaquesDepuisHier`.
+`BenchmarkAttaquesDepuis`.
 
 ## 511. Plus de fichiers surveillés, et des dossiers au choix (accord du 28/12 : « Fais 1 à 4 ») **[À valider]**
 
@@ -2438,3 +2438,29 @@ pour tous les écrans.
 - **Menaces** : table fixe dans le programme, aucun appel dehors ; le lien ne s'ouvre que si on clique.
 - **Coût** : une recherche dans une table. Agents : rien ne change.
 - **Tests** : `TestTypesAttaque`, `TestChronologie`, `TestMessageRessemble`.
+
+## 515. Carte des attaques plus lisible (accord du 29/12 sur maquettes) **[À valider]**
+
+- **Défaut corrigé** : la carte colorait les pays, donc 8 adresses en Russie se voyaient plus que 13 en Allemagne. France et Allemagne n'avaient pas de
+  chiffre, et Singapour n'était pas sur la carte.
+- **Un rond par pays**, sa surface selon le nombre d'adresses. Deux ronds l'un sur l'autre se poussent un peu.
+- **Zoom sur l'Europe**, dans un coin (en dessous sur téléphone). Sur la carte du monde, l'Europe est un seul rond : son total.
+- **Deux cartes** : adresses passées (orange), adresses arrêtées (bleu). Avant, l'orange cachait le bleu dans presque tous les pays.
+- **Un clic sur un pays** : adresses passées et arrêtées, trois premiers réseaux, trois premières machines visées (ou pare-feu, côté arrêtées).
+- **Ce qui change** : « Hier : 5 de plus qu'avant-hier », ▲ à côté d'un pays (3 adresses de plus au moins, et 20 %), « nouveau » s'il n'y avait rien les cinq jours d'avant.
+- **Depuis hier ou 7 jours** : pas plus, les adresses ne sont pas gardées plus longtemps. Tout est dans l'adresse de la page (`periode`, `cote`, `par`, `pays`).
+
+**Honnêteté des chiffres**
+- On compare deux jours entiers (UTC) : aujourd'hui n'est pas fini. Les connexions SSH ratées sont comptées par jour, pas par heure.
+- Rien n'est comparé si mirador n'a pas de données d'il y a trois jours ou plus (tout serait « nouveau »), ou si une lecture est incomplète (plus de 50 000 lignes).
+- Côté arrêtées, pas de comparaison : seules les 1 000 plus grosses adresses de chaque heure sont gardées.
+- Réseaux : cherchés pour les 500 adresses les plus insistantes du pays ; la page le dit.
+- Limite connue : le zoom cache un bout du Pacifique ; les îles qui s'y trouvent restent dans la liste sous la carte.
+
+**Menaces**
+- Choix dans l'adresse de la page : comparés à une liste fermée, ignorés sinon. Noms de réseaux et de machines : échappés.
+- Rafale d'attaques : 50 000 lignes lues au plus par source, 500 réseaux cherchés, 16 pays dans la liste.
+- Page des administrateurs seulement, comme avant. Aucune écriture, aucun appel dehors.
+
+**Coût** : voir `PROGRES.md`. **Tests** : `TestCarteAttaquesPays`, `TestRondsAttaques`, `TestEvolutionTropTot`, `TestEvolutionIncomplete`, `TestEcartPays`,
+`BenchmarkAttaquesDepuis`, `BenchmarkEvolution`.
