@@ -2591,3 +2591,62 @@ pour tous les écrans.
 - **Correction** : le bloc s'arrête 70 px plus bas, dans toutes les pages. Une règle de style, aucun script.
 
 **Coût et menaces** : rien de nouveau. **Vérifié** à 390, 768, 1024 et 1400 px.
+
+## 523. Pannes annoncées plus vite, et mirador plus léger (accord du 29/12 : « Fais tout au mieux ») **[À valider]**
+
+- **Sondes** : après un échec, second essai 20 s plus tard au lieu d'attendre le tour suivant (60 s d'habitude). Un troisième 8 s après, puis rythme
+  normal : un service qui redémarre en moins d'une demi-minute n'envoie rien. Il faut toujours deux échecs de suite.
+- **Alertes** : les règles sont relues dès qu'une sonde tombe ou revient, au lieu d'attendre leur tour. Le message part à la fin de l'attente, pas au tour de 5 s d'après.
+- **Mémoire du serveur** : compression des logs avec une fenêtre de 512 Kio au lieu de 8 Mio ; deux moteurs de calcul partagés au lieu de deux par lecteur ;
+  pages préparées à leur première ouverture, 24 gardées par langue (18 Mio par langue avant, 2 à 7 après, 2 ms par page préparée).
+- **Courbes des tableaux** : gardées 10 s, 200 000 points au plus (3 Mio). Plusieurs écrans sur le même tableau : un seul calcul.
+- **Agent** : durée et erreurs de chaque collecteur envoyées seulement s'il dépasse 0,5 s ou s'il a raté. Une série sur sept en moins.
+- **Développement** : tests GitHub en cinq lots, contrôle ARM 32 bits dans `make verif`.
+- **Écarté** : second essai à 10 s (fausses alertes au redémarrage) ; garder les courbes des comptes limités.
+
+**Menaces**
+- Courbe d'un autre compte montrée à un compte limité : rien n'est gardé ni repris pour lui, ses mesures sont toujours filtrées à la lecture.
+- Service en panne harcelé d'essais : deux essais rapprochés au plus par panne, puis rythme normal.
+- Faute dans une page vue seulement à l'ouverture : un test prépare les 119 pages dans les deux langues.
+
+**Tests** : `internal/sondes/rapproche_523_test.go`, `echeance_523_test.go`, `sondes_reveil_test.go`, `TestApresSonde`, `TestToutesLesPages`, `TestPagesOubliees`, `TestCourbesGardees`,
+`TestCourbesGardeesPlace`, `TestMesuresInternesUtiles`.
+
+## 524. Pages à jour au moment du changement (accord du 29/12) **[À valider]**
+
+- **Avant** : Vue d'ensemble, Alertes, Machines, Sondes, Conteneurs, Événements et écran mural se rechargeaient toutes les 30 s ou plus.
+- **Maintenant** : le serveur annonce « les alertes ont changé », et la page redemande seulement les blocs concernés, 2 s plus tard au plus. Le rechargement régulier reste, en secours.
+- **Jamais dérangé** : rien ne bouge pendant une saisie, une sélection de texte, une case cochée ou un menu ouvert ; la mise à jour attend la fin. Filtres et recherche gardés.
+- **Techniquement** : flux `GET /changes` (comme « Attaques en direct »). Il ne transporte que le nom du sujet, jamais une donnée. Coupé quand l'onglet est caché.
+- **Écarté** : WebSocket (une dépendance et un protocole de plus, sans rien apporter ici) ; envoyer les blocs tout faits (il faudrait les droits de chacun pour chaque annonce).
+
+**Menaces**
+- Compte limité : prévenu seulement pour ses machines, sinon il saurait qu'il se passe quelque chose ailleurs.
+- Beaucoup d'onglets ouverts : 64 flux au plus, deux secondes au moins entre deux annonces, fin de session revérifiée. Au-delà, la page garde son rechargement régulier.
+- Page rechargée en fond : ne compte pas comme une action, la session expire comme avant.
+
+**Tests** : `vivant_test.go`, `annonces_test.go`, `annonces_serveur_test.go`, `TestRechargementGardeLaSaisie`.
+
+## 525. CrowdSec toutes les 15 secondes, page ouverte (accord du 29/12) **[À valider]**
+
+- CrowdSec et Cybersécurité ouvertes : alertes récentes lues toutes les 15 s, au lieu d'une minute. Personne ne regarde : une fois par minute, comme avant.
+- Un bannissement fait ailleurs apparaît sans recharger la page.
+- Lecture rapide des seules alertes récentes ; la liste complète des bannissements garde son rythme.
+
+**Menaces** : CrowdSec trop sollicité : une seule lecture pour toutes les pages ouvertes, arrêtée 40 s après la dernière. Un compte limité ne peut pas la lancer.
+**Test** : `TestLectureRapide`.
+
+## 526. Conteneurs en direct (accord du 29/12) **[À valider]**
+
+- Page Conteneurs : processeur et mémoire chaque seconde, tant qu'elle est ouverte. Bouton « En direct » pour mettre en pause.
+- **Agent** : lit deux petits fichiers du noyau par conteneur (cgroup v1 ou v2). Docker n'est pas interrogé : sa réponse coûte 1 à 2 s de calcul par conteneur.
+- **Limites** : agent 0.52.0 ou plus, Linux, 200 conteneurs par machine, 20 machines par page. Les autres gardent leur relevé habituel.
+- **Rien de gardé** : ni sur le disque, ni en mémoire, à part le dernier relevé.
+
+**Menaces**
+- Agent piraté qui envoie de faux noms ou trop de lignes : 200 conteneurs et 40 Kio au plus, texte écrit sans HTML, et seuls les conteneurs déjà dans la page changent.
+- Compte limité : ses machines seulement, contrôlées à l'ouverture du flux et ensuite.
+- Aucun port ouvert, aucune commande : le serveur dit seulement « quelqu'un regarde », comme pour la bande passante.
+- Processus remplacé par un autre avec le même numéro : l'identifiant du conteneur est vérifié dans le chemin.
+
+**Tests** : `internal/agent/direct/conteneurs_test.go`, `TestHubConteneurs`, `TestBoucleDirectConteneurs`, `TestConteneursDirect`, `TestSaitDirectConteneurs`.

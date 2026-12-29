@@ -86,20 +86,20 @@
     try { var l = JSON.parse(window.localStorage.getItem(cle)); return Array.isArray(l) ? l : []; } catch (e) { return []; }
   }
   function tout() {
-  var fermes = lire();
-  document.querySelectorAll("details[data-memoire-ferme]").forEach(function (d) {
-    if (d.suivi) { return; }
-    d.suivi = true;
-    var nom = d.getAttribute("data-memoire-ferme");
-    if (fermes.indexOf(nom) >= 0) { d.open = false; }
-    window.setTimeout(function () {
-      d.addEventListener("toggle", function () {
-        var l = lire().filter(function (x) { return x !== nom; });
-        if (!d.open) { l.push(nom); }
-        try { window.localStorage.setItem(cle, JSON.stringify(l.slice(-200))); } catch (e) { /* stockage refusé */ }
-      });
-    }, 0);
-  });
+    var fermes = lire();
+    document.querySelectorAll("details[data-memoire-ferme]").forEach(function (d) {
+      if (d.suivi) { return; }
+      d.suivi = true;
+      var nom = d.getAttribute("data-memoire-ferme");
+      if (fermes.indexOf(nom) >= 0) { d.open = false; }
+      window.setTimeout(function () {
+        d.addEventListener("toggle", function () {
+          var l = lire().filter(function (x) { return x !== nom; });
+          if (!d.open) { l.push(nom); }
+          try { window.localStorage.setItem(cle, JSON.stringify(l.slice(-200))); } catch (e) { /* stockage refusé */ }
+        });
+      }, 0);
+    });
   }
   tout();
   document.addEventListener("mirador:fragment", tout); // liste rechargée (SPEC § 524)

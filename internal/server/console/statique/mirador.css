@@ -2802,6 +2802,17 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .mem-ct { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
 .mem-ct .jauge { width: 100%; max-width: 140px; }
 .mem-ct small { color: var(--doux); font-size: 12.5px; }
+/* En direct (SPEC § 526) : la place des chiffres est réservée, les colonnes ne bougent pas chaque seconde. */
+.cpu-ct [data-ct-cpu] { min-width: 4.5ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mem-ct [data-ct-mem] { font-variant-numeric: tabular-nums; }
+@media (min-width: 1200px) {
+  .tab-ct .mem-ct { min-width: 128px; }
+}
+@media (min-width: 1200px) and (max-width: 1279px) { /* menu ouvert : tableau un peu plus large que son cadre */
+  .tab-ct .cpu-ct .etincelle { width: 40px; }
+  main .tab-ct td:first-child { min-width: 180px; }
+  .tab-ct :is(th, td) { padding-inline: 8px; }
+}
 .logs-ct .err b, .logs-ct .warn b { min-width: 0; }
 @media (min-width: 641px) { .tab-ct td:first-child { min-width: 220px; } }
 

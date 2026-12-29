@@ -64,6 +64,8 @@
   ne déborde, la colonne d'état reste visible.
 - Vérifier aussi l'impression (toujours en couleurs de jour), le clavier et le
   contraste élevé de Windows.
+- Bloc qui suit les alertes, sondes, machines, conteneurs, événements ou CrowdSec : `data-vivant="alertes machines"` avec un `id`,
+  il se met à jour seul au moment du changement (SPEC § 524). Rien ne doit bouger pendant une saisie.
 - Textes : `{{t "…"}}` en français, avec la traduction dans `internal/i18n/en/*.json`.
   « : » après un texte s'écrit `{{t " : "}}`.
 - Serveur de démonstration pour regarder l'interface (données inventées) :

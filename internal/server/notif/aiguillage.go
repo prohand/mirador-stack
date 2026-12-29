@@ -372,7 +372,7 @@ const rythmeTour = 5 * time.Second
 
 // Boucle : un tour toutes les 5 s jusqu'à l'arrêt, ou plus tôt, à la seconde
 // où l'attente d'un message finit (SPEC § 523) : une alerte critique part 10 s
-// après son début, plus 10 à 15.
+// après son début, au lieu de 10 à 15.
 func (g *Aiguilleur) Boucle(ctx context.Context) {
 	dernier := time.Now()
 	for {

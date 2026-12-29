@@ -387,12 +387,32 @@
 
 - Une règle de style : aucun coût mesurable. **À mettre à jour** : le serveur seulement.
 
+## Pannes annoncées plus vite, pages à jour toutes seules, mirador plus léger (SPEC § 523 à 526) **[À valider]**
+
+- Panne d'une sonde : message en 90 s environ au pire, au lieu de 170 (sonde à 60 s).
+- Vue d'ensemble, Alertes, Machines, Sondes, Conteneurs, Événements et écran mural : à jour en 2 s environ. CrowdSec : 15 s, page ouverte.
+- Conteneurs : processeur et mémoire chaque seconde, page ouverte.
+- **Mesures, serveur** (50 agents simulés, 40 min rattrapées, même essai avant et après) :
+
+| | avant | après |
+|---|---|---|
+| mémoire du serveur, au plus | 180,6 Mio | 148,3 Mio |
+| dont mémoire propre | 136,5 Mio | 104,7 Mio |
+| processeur | 1,16 % d'un cœur | 1,16 % |
+| écrit sur le disque | 1,47 Go par jour | 1,45 Go |
+
+- **Mesures, agent** (4 min, conteneur) : 17,4 Mio et 0,02 % d'un cœur, comme avant ; 31 séries de moins sur 211.
+- **Mesures, conteneurs en direct** : 50 conteneurs, 0,36 ms par seconde (0,04 % d'un cœur), et rien quand la page est fermée.
+- **À mettre à jour** : le serveur ; les agents Linux avec Docker pour les conteneurs en direct (0.52.0).
+- **Vérifié** : huit apparences jour et nuit, 390 à 1400 px, anglais, clavier, impression, contraste élevé, accès simultanés, compilation de tous les systèmes.
+  Corrigé au passage : tableau des conteneurs un peu coupé à droite entre 1200 et 1240 px.
+
 ## Prochaine étape
 
 Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518) et 0.51.0 (SPEC § 519 à 521). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 522.
+- **À valider** : SPEC § 491 à 526.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
