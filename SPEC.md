@@ -2770,3 +2770,21 @@ pour tous les écrans.
 
 **Menaces** : un texte raccourci qui cacherait un risque. Les avertissements (données envoyées dehors, suppression définitive, mot de passe chiffré) sont gardés dans la partie visible.
 **Tests** : `TestTextesDesPages` (longueur, mots abandonnés), `TestNoteLisible`.
+
+## 536. Interface plus simple (accord du 29/12 : « Fais tout ») **[À valider]**
+
+- **Cybersécurité** : « C'est voulu » et « Redire dans 30 jours » dans « ⋯ » ; cases pour en traiter plusieurs d'un coup (200 au plus).
+  Menu et onglet comptent la même chose (les graves) ; la première case donne le total et les graves.
+- **Sondes** : « Vérifier » reste visible ; modifier, mettre en pause et supprimer dans « ⋯ ».
+- **Fiche d'une machine** : notes en lecture, « Modifier » ouvre le formulaire.
+- **Alertes** : rangement dans « Affichage ▾ », deux rangées d'onglets au lieu de trois ; blocs repliés tous pareils.
+- **Menu de gauche** : compte, aides et thème s'ouvrent en cliquant sur le nom ; se déconnecter reste à un clic.
+- **Courbes** : « agrandir » visible, le reste dans « ⋯ » (au téléphone aussi, où PNG et CSV manquaient).
+- **Messagerie** : premier message montré d'office sur grand écran, sans changer l'adresse de la page.
+- **Partout pareil** : « OK » et « À jour » en vert, « + Nouvelle règle » en bouton, titres sans majuscules, « Échec » sans répétition,
+  filtres des alertes à partir de 6 alertes, 24 px au moins pour ce qui se touche au téléphone.
+- **Coût** : aucun relevé en plus ; une lecture de message en plus à l'ouverture de Messagerie, sur grand écran seulement.
+
+**Menaces** : accepter trop de points d'un coup cacherait un vrai problème. Il faut cocher, la barre dit combien, et tout se remet depuis « points acceptés ».
+Mêmes droits et même jeton de formulaire qu'avant ; un seul point mal formé, et rien n'est écrit. Supprimer une sonde demande toujours confirmation et code 2FA.
+**Tests** : `TestLotCyber`, `TestAccepterUnLot`, `TestPagesRangees`.

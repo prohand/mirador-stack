@@ -44,13 +44,16 @@
     });
     miradorMenuTri(table, col ? col + ":" + (sens === 1 ? "asc" : "desc") : "", function (v) { ecrire(cleTri, v); tout(); });
     var gravite = lire(cleGravite, ""), choix = zone.querySelector("[data-filtre-gravite]");
+    // Peu d'alertes : filtres cachés, donc pas appliqués non plus (SPEC § 536).
+    var filtres = zone.querySelector(".filtres-alertes"), sansFiltre = !filtres || filtres.hidden;
+    if (sansFiltre) { gravite = ""; }
     if (choix && choix.value !== gravite) { choix.value = gravite; }
     // Champ « Filtre » remis après un rechargement du bloc (il revient vide
     // du serveur alors que le filtre s'applique encore), sauf pendant la
     // saisie : SPEC § 182 (revue de l'interface du 10/12), comme le parc.
     var champ = zone.querySelector("[data-filtre-alertes]");
     if (champ && champ.value !== (textes[n] || "") && document.activeElement !== champ) { champ.value = textes[n] || ""; }
-    var mots = (textes[n] || "").toLowerCase().split(/\s+/).filter(Boolean), visibles = 0;
+    var mots = (sansFiltre ? "" : textes[n] || "").toLowerCase().split(/\s+/).filter(Boolean), visibles = 0;
     lignes.forEach(function (l) {
       var texte = l.getAttribute("data-texte").toLowerCase();
       var garde = (gravite === "" || l.getAttribute("data-gravite") === gravite) &&

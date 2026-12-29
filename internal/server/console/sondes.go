@@ -753,6 +753,9 @@ func etatSondeLue(lues map[string]map[string]alertes.Echantillon, s essais.Sonde
 	if e, ok := lues["erreur"][k]; ok {
 		raison = e.Etiquettes.Get("erreur")
 	}
+	if raison == "échec" { // sans détail : pas « Échec : échec » (SPEC § 536)
+		return "Échec", "erreur", bilanEchec
+	}
 	return "Échec : " + raison, "erreur", bilanEchec
 }
 

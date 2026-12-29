@@ -6,7 +6,8 @@
 // Écran large (SPEC § 375) : le message choisi s'affiche dans la colonne de
 // droite, sans changer de page. Son numéro va dans l'adresse (?message=) :
 // recharger, revenir en arrière ou copier le lien le retrouvent. Écran étroit
-// ou sans JavaScript : le lien ouvre la page du message.
+// ou sans JavaScript : le lien ouvre la page du message. Rien de choisi : le
+// premier message est montré, sans changer l'adresse (SPEC § 536).
 (function () {
   var zone = document.querySelector("[data-mail]"), detail = zone && zone.querySelector("[data-mail-detail]");
   if (!detail || !window.fetch || !window.matchMedia) { return; }
@@ -19,6 +20,8 @@
     });
     zone.classList.toggle("ouverte", !!id);
   }
+  // premier : message montré d'office ; vide si l'adresse en porte un.
+  var premier = "";
   function montrer(id, apres) {
     var n = ++demande, lien = Array.prototype.find.call(zone.querySelectorAll("a[data-message]"), function (a) { return a.getAttribute("data-message") === id; });
     if (!lien) { window.location.reload(); return; } // plus dans cette liste
@@ -38,7 +41,25 @@
         colonne.scrollTop = 0;
         if (apres) { apres(); }
       })
-      .catch(function () { if (n === demande) { window.location.href = href; } });
+      .catch(function () {
+        if (n !== demande) { return; }
+        if (!premier) { window.location.href = href; return; }
+        // Montré d'office et pas lu : la colonne redevient vide, sans changer de page.
+        premier = "";
+        rien();
+      });
+  }
+  function rien() {
+    demande++;
+    marquer("");
+    detail.removeAttribute("aria-busy");
+    detail.innerHTML = vide;
+  }
+  function doffice() {
+    var a = zone.querySelector("a[data-message]");
+    if (!a || !vide || !large.matches || new URLSearchParams(window.location.search).get("message")) { return; }
+    premier = a.getAttribute("data-message");
+    montrer(premier);
   }
   zone.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a[data-message]");
@@ -47,22 +68,26 @@
     var id = a.getAttribute("data-message"), u = new URL(window.location.href);
     if (u.searchParams.get("message") === id) { return; }
     u.searchParams.set("message", id);
+    premier = "";
     window.history.pushState(null, "", u);
     // Au clavier (Entrée) : le focus suit, pour lire et faire défiler.
     montrer(id, e.detail === 0 ? function () { colonne.focus({ preventScroll: true }); } : null);
   });
   window.addEventListener("popstate", function () {
     var id = new URLSearchParams(window.location.search).get("message");
-    if (id) { montrer(id); return; }
+    if (id) { premier = ""; montrer(id); return; }
     if (!vide) { window.location.reload(); return; }
-    demande++;
-    marquer("");
-    detail.removeAttribute("aria-busy");
-    detail.innerHTML = vide;
+    rien();
+    doffice();
   });
+  // Fenêtre rétrécie : la liste revient, sinon le message d'office la cacherait.
+  large.addEventListener("change", function () {
+    if (!large.matches && premier) { premier = ""; rien(); } else { doffice(); }
+  });
+  doffice();
   // Liste rechargée (SPEC § 412) : le message ouvert reste marqué.
   document.addEventListener("mirador:fragment", function () {
-    var id = new URLSearchParams(window.location.search).get("message");
+    var id = new URLSearchParams(window.location.search).get("message") || premier;
     if (id) { marquer(id); }
   });
 })();

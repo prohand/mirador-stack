@@ -202,8 +202,9 @@ func TestPageCyberSuite(t *testing.T) {
 	var corps string
 	for _, o := range ongletsCyber {
 		_, x, _ := b.get(c, "/cybersecurity?vue="+o.Cle)
-		// La pastille « À traiter » reste la même dans tous les onglets.
-		if !strings.Contains(x, `title="Points à traiter">4</span>`) || strings.Count(x, `class="actif" aria-current="page">`+o.Nom) != 1 {
+		// La pastille « À traiter » reste la même dans tous les onglets : les
+		// graves, comme dans le menu, et le total dans l'infobulle (SPEC § 536).
+		if !strings.Contains(x, `title="1 grave / 4 points">1</span>`) || strings.Count(x, `class="actif" aria-current="page">`+o.Nom) != 1 {
 			t.Errorf("onglet %q : pastille ou onglet ouvert", o.Nom)
 		}
 		corps += x

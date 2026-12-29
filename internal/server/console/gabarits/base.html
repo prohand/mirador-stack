@@ -28,14 +28,10 @@
       {{range .MenuElements}}{{if .Titre}}<div class="groupe {{.Classe}}" data-groupe="{{.Cle}}"><button type="button" class="groupe-bascule" aria-expanded="{{.Ouvert}}"><svg class="icone" aria-hidden="true"><use href="#i-{{.Icone}}"></use></svg><span class="txt">{{t .Titre}}</span><svg class="icone fleche" aria-hidden="true"><use href="#i-chevron"></use></svg></button></div>{{else}}{{template "lien-menu-el" .}}{{end}}{{end}}
     </nav>
     <button type="button" class="modifier-menu" data-modifier-menu title="{{t "Changer l'ordre du menu, masquer des entrées"}}"><svg class="icone"><use href="#i-menu"></use></svg><span class="txt">{{t "Modifier le menu"}}</span></button>
-    {{/* Compte, aides et thème : un seul bloc collé en bas du menu (SPEC § 467). */}}<div class="barre-bas">
+    {{/* Bas du menu (SPEC § 536) : le nom ouvre « Mon compte », les aides et le thème ; se déconnecter reste à un clic. */}}<div class="barre-bas">
     <div class="barre-pied">
-      <a class="moi" href="/account" title="{{t "Mon compte"}}"><span class="avatar">{{initiale .Utilisateur}}</span><span class="txt">{{.Utilisateur}}<small>{{if .Admin}}{{t "Administrateur"}}{{else}}{{t "Lecture seule"}}{{end}}</small></span></a>
-      <form method="post" action="/logout" class="sortir">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button type="submit" aria-label="{{t "Se déconnecter"}}" title="{{t "Se déconnecter"}}"><svg class="icone"><use href="#i-sortir"></use></svg></button>
-      </form>
-    </div>
+      <details class="menu-action menu-compte"><summary class="moi" title="{{t "Compte, aides et thème"}}"><span class="avatar">{{initiale .Utilisateur}}</span><span class="txt">{{.Utilisateur}}<small>{{if .Admin}}{{t "Administrateur"}}{{else}}{{t "Lecture seule"}}{{end}}</small></span><svg class="icone fleche" aria-hidden="true"><use href="#i-chevron"></use></svg></summary><div class="menu-action-boite">
+    <a class="mc-lien" href="/account"><svg class="icone" aria-hidden="true"><use href="#i-utilisateur"></use></svg>{{t "Mon compte"}}</a>
     <form method="post" action="/account/help" class="bascule-aides" data-aides role="radiogroup" aria-label="{{t "Aides de l'interface"}}">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Chemin}}">
       <button type="submit" name="aides" value="avec" role="radio" aria-checked="{{if .SansAides}}false{{else}}true{{end}}" title="{{t "Aides affichées sous les champs"}}"><svg class="icone"><use href="#i-aide"></use></svg><span class="txt">{{t "Avec aides"}}</span></button>
@@ -47,6 +43,12 @@
       <button type="submit" name="theme" value="sombre" role="radio" aria-checked="{{if eq .ThemeChoix "sombre"}}true{{else}}false{{end}}" title="{{t "Nuit"}}"><svg class="icone"><use href="#i-lune"></use></svg><span class="txt">{{t "Nuit"}}</span></button>
       <button type="submit" name="theme" value="auto" role="radio" aria-checked="{{if eq .ThemeChoix "auto"}}true{{else}}false{{end}}" title="{{t "Auto : suit le réglage de l'ordinateur ou du téléphone"}}"><svg class="icone"><use href="#i-ecran"></use></svg><span class="txt">{{t "Auto"}}</span></button>
     </form>
+      </div></details>
+      <form method="post" action="/logout" class="sortir">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button type="submit" aria-label="{{t "Se déconnecter"}}" title="{{t "Se déconnecter"}}"><svg class="icone"><use href="#i-sortir"></use></svg></button>
+      </form>
+    </div>
     </div>
   </aside>
   {{/* Téléphone : barre du bas (4 pages + « Plus » qui ouvre tout le menu). Cachée sur grand écran. */}}

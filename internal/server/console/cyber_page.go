@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -38,6 +39,16 @@ type groupeCyber struct {
 	Corriger string
 	Lignes   []ligneCyber
 	Partout  []partoutCyber // même conteneur, mêmes droits, sur plusieurs machines
+}
+
+// Cochables : points qui s'acceptent ; « tout cocher » à partir de deux.
+func (g groupeCyber) Cochables() (n int) {
+	for _, l := range g.Lignes {
+		if l.Cle != "" {
+			n++
+		}
+	}
+	return n
 }
 
 type ligneCyber struct {
@@ -587,8 +598,29 @@ func (l listeCalculee) bloque(ip string) bool {
 }
 
 // postCyber : « C'est voulu » et « Remettre ».
-// maxClesCyber : points acceptés en un clic.
-const maxClesCyber = 20
+// maxClesCyber : clés d'un même point, acceptées en un clic ; maxLotCyber :
+// points cochés dans la page (SPEC § 536).
+const (
+	maxClesCyber = 20
+	maxLotCyber  = 200
+)
+
+// lotCyber : points cochés, « titre<tabulation>clé ». Rend le titre de chaque
+// clé, ou une erreur si un seul point est mal formé (rien n'est alors écrit).
+func lotCyber(cases []string) (map[string]string, error) {
+	if len(cases) > maxLotCyber {
+		return nil, errors.New("trop de points cochés : 200 au plus à la fois")
+	}
+	titres := make(map[string]string, len(cases))
+	for _, x := range cases {
+		titre, cle, ok := strings.Cut(x, "\t")
+		if !ok || cle == "" || len(cle) > 200 || len(titre) > 300 {
+			return nil, errors.New("point inconnu")
+		}
+		titres[cle] = titre
+	}
+	return titres, nil
+}
 
 func (c *Console) postCyber(q *req) {
 	ctx, f := q.r.Context(), champs{q}
@@ -616,6 +648,16 @@ func (c *Console) postCyber(q *req) {
 	}
 	// Plusieurs clés : un même événement donne plusieurs points (SPEC § 534).
 	cles := slices.Compact(slices.Sorted(slices.Values(q.r.PostForm["cle"])))
+	// Points cochés dans la page : chacun garde son titre (SPEC § 536).
+	lot, err := lotCyber(q.r.PostForm["lot"])
+	if err != nil {
+		c.retour(q, vers, err, "")
+		return
+	}
+	maxCles := maxClesCyber
+	if len(lot) > 0 {
+		cles, maxCles = slices.Sorted(maps.Keys(lot)), maxLotCyber
+	}
 	// Lecture puis écriture : un clic à la fois, et rien n'est écrit si la
 	// lecture a échoué (toute la liste serait perdue).
 	c.verrouCyber.Lock()
@@ -634,7 +676,7 @@ func (c *Console) postCyber(q *req) {
 	switch f.texte("action") {
 	case "accepter", "reporter":
 		texte := f.texte("texte")
-		if len(cles) == 0 || len(cles) > maxClesCyber || len(texte) > 300 || slices.ContainsFunc(cles, func(x string) bool { return x == "" || len(x) > 200 }) {
+		if len(cles) == 0 || len(cles) > maxCles || len(texte) > 300 || slices.ContainsFunc(cles, func(x string) bool { return x == "" || len(x) > 200 }) {
 			c.retour(q, vers, errors.New("point inconnu"), "")
 			return
 		}
@@ -648,14 +690,22 @@ func (c *Console) postCyber(q *req) {
 			p.Jusqu = q.t.Add(reportCyber).Unix()
 		}
 		for _, p.Cle = range cles {
+			if len(lot) > 0 {
+				p.Texte = lot[p.Cle]
+			}
 			l = append(l, p)
 		}
 		if reporter {
 			action, ok = "cyber_reporte", "point reporté : il revient ici dans 30 jours"
+			if len(cles) > 1 && len(lot) > 0 {
+				ok = "points reportés : ils reviennent ici dans 30 jours"
+			}
 			break
 		}
 		if action, ok = "cyber_accepte", "point accepté : plus montré ici"; ici {
 			ok = "point accepté. Pour le remettre : Cybersécurité, « points acceptés »"
+		} else if len(lot) > 1 {
+			ok = "points acceptés : plus montrés ici"
 		}
 	case "remettre":
 	default:

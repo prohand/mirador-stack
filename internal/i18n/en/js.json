@@ -212,7 +212,6 @@
   "Étiquettes égales :": "Equal labels:",
   "écrit": "written",
   "écrit %s": "written %s",
-  "−7 j": "−7 d",
   "%d requêtes en attente": "%d requests waiting",
   "Filtrer sur cette valeur": "Filter on this value",
   "au total": "in total",
@@ -251,5 +250,9 @@
   "C'est terminé. La page n'est pas rechargée, pour garder votre saisie : l'enregistrer, ou recharger la page pour voir le résultat.": "Finished. The page was not reloaded, to keep what you typed: save it, or reload the page to see the result.",
   "Requête pas générée (connexion ?) : réessayer, ou recharger la page.": "Query not generated (connection?): try again, or reload the page.",
   "cochée": "ticked",
-  "cochées": "ticked"
+  "cochées": "ticked",
+  "Comparer, enregistrer": "Compare, save",
+  "Comparer à 7 jours avant": "Compare with 7 days before",
+  "Enregistrer l'image (PNG)": "Save the image (PNG)",
+  "Enregistrer les valeurs (CSV)": "Save the values (CSV)"
 }

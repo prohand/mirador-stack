@@ -333,18 +333,19 @@ document.addEventListener("change", function (e) {
   var c = e.target;
   if (!c.matches || !c.matches("input[data-cocher-tout]")) { return; }
   // Par hébergeur (SPEC § 328) : la case du titre prend tout le groupe.
-  (c.closest("summary") ? c.closest("details") : c.closest("table")).querySelectorAll("input[data-cocher]").forEach(function (x) { x.checked = c.checked && !x.closest("tr").hidden; });
+  (c.closest("summary") ? c.closest("details") : c.closest("table")).querySelectorAll("input[data-cocher]").forEach(function (x) { var l = x.closest("tr"); x.checked = c.checked && !(l && l.hidden); });
 });
 document.addEventListener("input", function (e) {
   if (!e.target.matches || !e.target.matches("input.filtre-tableau")) { return; }
-  document.querySelectorAll("input[data-cocher]:checked").forEach(function (x) { if (x.closest("tr").hidden) { x.checked = false; } });
+  document.querySelectorAll("input[data-cocher]:checked").forEach(function (x) { var l = x.closest("tr"); if (l && l.hidden) { x.checked = false; } });
 });
 // Barre d'actions sous une liste à cases (data-compte-coches, SPEC § 455) :
 // combien de cochées, et la barre s'allume. À l'ouverture aussi : le
 // navigateur remet les cases cochées au retour sur la page.
 (function () {
   function compter(barre) {
-    var n = barre.closest("form").querySelectorAll("input[data-cocher]:checked").length, texte = barre.querySelector("[data-coches]");
+    // form.elements : aussi les cases posées hors du formulaire (attribut form, SPEC § 536).
+    var n = Array.prototype.filter.call(barre.closest("form").elements, function (x) { return x.checked && x.hasAttribute("data-cocher"); }).length, texte = barre.querySelector("[data-coches]");
     barre.classList.toggle("active", n > 0);
     texte.hidden = n === 0;
     texte.textContent = n + " " + (n > 1 ? T("cochées") : T("cochée"));
@@ -353,4 +354,14 @@ document.addEventListener("input", function (e) {
   document.addEventListener("change", function (e) { if (e.target.matches && e.target.matches("input[data-cocher], input[data-cocher-tout]")) { toutes(); } });
   document.addEventListener("input", function (e) { if (e.target.matches && e.target.matches("input.filtre-tableau")) { toutes(); } }); // après le décochage juste au-dessus
   window.addEventListener("pageshow", toutes);
+  document.addEventListener("mirador:fragment", toutes); // bloc remplacé : barre neuve
+  // « Tout décocher » (Cybersécurité) : aussi les cases des titres de groupe.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-tout-decocher]");
+    if (!b) { return; }
+    e.preventDefault();
+    Array.prototype.forEach.call(b.form.elements, function (x) { if (x.hasAttribute("data-cocher")) { x.checked = false; } });
+    document.querySelectorAll("input[data-cocher-tout]").forEach(function (x) { x.checked = false; });
+    toutes();
+  });
 })();

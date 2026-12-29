@@ -105,8 +105,8 @@ pre { background: var(--entete-table); border: 1px solid var(--bord); padding: .
    pas (« Modifier le menu » était rogné) et le pied (compte, thème, aides)
    reste collé en bas, toujours visible (revue du 27/11). */
 .barre > * { flex-shrink: 0; }
-.barre { scroll-padding-bottom: 176px; }   /* au clavier, le lien choisi s'arrête au-dessus du bloc du bas */
-.appli.replie .barre { scroll-padding-bottom: 236px; }
+.barre { scroll-padding-bottom: 84px; }   /* au clavier, le lien choisi s'arrête au-dessus du bloc du bas */
+.appli.replie .barre { scroll-padding-bottom: 124px; }
 .barre-bas { position: sticky; bottom: -18px; z-index: 1; width: 100%; margin: auto 0 -18px; padding-bottom: 18px; background: var(--menu); }
 .appli.replie .barre-bas { display: flex; flex-direction: column; align-items: center; width: calc(100% + 16px); margin-inline: -8px; }
 .appli.menu-haut .barre-bas { display: contents; }
@@ -612,15 +612,11 @@ fieldset.regle-perso.vide { border-style: dashed; color: inherit; font-style: no
 fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width: 100%; }
 
 /* --- Thème par utilisateur (SPEC § 25) : Jour / Nuit / Auto en bas du menu ---- */
-.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 10px 0 0; padding: 3px; border-radius: 10px; background: var(--menu-champ); }
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: var(--menu-champ); }
 .themes button { min-height: 30px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--menu-pale); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .themes button .icone { width: 14px; height: 14px; }
 .themes button:hover { color: var(--menu-texte); filter: none; }
 .themes button[aria-checked="true"] { background: var(--menu-seg); color: var(--menu-texte); }
-.appli.replie .themes { grid-template-columns: 1fr; width: 44px; }
-.appli.replie .themes button:not([aria-checked="true"]) { display: none; }
-.appli.menu-haut .themes { margin: 0; }
-@media (max-width: 640px) { .themes { display: none; } .appli.ouvert .themes { display: grid; width: 100%; } }
 
 /* --- Aides (SPEC § 26) : bouton « Avec aides / Sans aides » du menu ------- */
 /* « Sans aides » masque les aides (class="aide") ; les avertissements
@@ -633,16 +629,11 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 /* Aide masquée sous un tableau : sa place aussi (le tableau finit la carte). */
 @media (min-width: 641px) { .sans-aides .carte > :is(.defile, table):not(:last-child):not(:has(~ :not(.aide, .aide-repliee))) { margin-bottom: -18px; } }
 .aide-plus { margin-left: 6px; white-space: nowrap; }
-.bascule-aides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 10px 0 0; padding: 3px; border-radius: 10px; background: var(--menu-champ); }
+.bascule-aides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 3px; border-radius: 10px; background: var(--menu-champ); }
 .bascule-aides button { min-height: 30px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--menu-pale); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .bascule-aides button .icone { width: 14px; height: 14px; }
 .bascule-aides button:hover { color: var(--menu-texte); filter: none; }
 .bascule-aides button[aria-checked="true"] { background: var(--menu-seg); color: var(--menu-texte); }
-.bascule-aides + .themes { margin-top: 6px; }
-.appli.replie .bascule-aides { grid-template-columns: 1fr; width: 44px; }
-.appli.replie .bascule-aides button:not([aria-checked="true"]) { display: none; }
-.appli.menu-haut .bascule-aides { margin: 0; }
-@media (max-width: 640px) { .bascule-aides { display: none; } .appli.ouvert .bascule-aides { display: grid; width: 100%; } }
 
 /* --- Mode ombre : pastille discrète en haut de la page ----------------------- */
 /* Barre d'état unique (SPEC § 224.1) : mode administration à gauche, mode
@@ -866,7 +857,6 @@ details.bruyantes > summary h3 { margin: 0; }
 .indice-courbe { margin: 2px 0 0; font-size: 12px; color: var(--pale); }
 
 /* --- Prises en charge (SPEC § 30) ---------------------------------------- */
-.prises-alertes { border-style: dashed; }  /* en retrait sans transparence : texte lisible (§ 289) */
 .prises-alertes td { color: var(--doux); }
 .prises-alertes .resume, .attente-alertes .resume { display: block; font-size: 12.5px; color: var(--pale); }
 /* Âge des données et annotations des courbes (SPEC § 31). */
@@ -1270,7 +1260,7 @@ html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { disp
        boutons d'au moins 44 px ------------------------------------------------------ */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px; min-height: 44px; }
-  input[type="checkbox"], input[type="radio"] { min-height: 0; width: 22px; height: 22px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; width: 24px; height: 24px; }
   input[type="checkbox"]::before, input[type="radio"]::before { width: 14px; height: 14px; }
   :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"] { width: 42px; height: 24px; }
   :root :is(.case, .pf-case):not(.cocher) > input[type="checkbox"]::before { width: 17px; height: 17px; }
@@ -1322,7 +1312,6 @@ html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { disp
   .appli.ouvert .barre nav a, .appli.ouvert.replie .barre nav a { min-height: 48px; font-size: 15px; }
   .appli.ouvert .groupe { width: 100%; }
   .appli.ouvert .moi .txt { display: block; }
-  .appli.ouvert .themes, .appli.ouvert .bascule-aides { margin-top: 10px; }
 }
 
 /* --- Téléphone et tablette : contenu plus serré ---------------------------------- */
@@ -1423,8 +1412,6 @@ html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { disp
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="etat"] { order: 0; flex: none; align-self: flex-start; max-width: 100%; } /* « titre » le pousse à droite ; trop long : dessous, à gauche (SPEC § 450) */
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="menu"] { order: 0; flex: none; align-self: flex-start; margin: -4px -6px -4px 0; }
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="vide"] { display: none; }
-  /* Courbes : seulement « −7 j » et « agrandir » (les exports restent sur grand écran). */
-  .outils-courbe .outil-courbe:nth-child(n+3) { display: none; }
   /* Alertes : le texte de l'alerte prend toute la largeur. */
   table.table-alertes.en-cartes > tbody > tr > td:nth-child(2) { display: block; text-align: left; padding: 2px 0 6px; }
   table.table-alertes.en-cartes > tbody > tr > td:nth-child(2)::before { content: none; }
@@ -2062,7 +2049,6 @@ tr.groupe-taches > td { padding-top: 14px; font-weight: 600; background: none; b
      (avant : « 20:3 / 3 ») ;
    - « En attente (1) » : le texte d'aide passe sous le titre (sur tous les
      écrans depuis le 10/12 : avant, un « · » restait seul en bout de ligne). */
-.attente-alertes summary .sous { margin-top: 2px; }
 @media (max-width: 640px) {
   .frise-graduations { font-size: 11px; white-space: nowrap; }
   .frise-graduations span:nth-child(even) { visibility: hidden; }
@@ -2923,8 +2909,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 }
 
 /* --- Liste des tableaux en cartes (maquette validée le 26/11) ---------------------- */
-.section-tableaux { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--pale); font-weight: 600; margin: 26px 0 12px; }
-.section-tableaux small { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 6px; }
+.section-tableaux { font-size: 14.5px; color: var(--texte); font-weight: 600; margin: 26px 0 12px; }
+.section-tableaux small { font-weight: 400; color: var(--pale); margin-left: 6px; }
 .cartes-tableaux { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .carte-tableau { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; display: flex; flex-direction: column; }
 .carte-tableau:hover { border-color: var(--accent); }
@@ -4581,11 +4567,6 @@ html[data-formes] .cal-el.silence { border-left-style: dashed; }
 
 /* 249.6 « En attente » et « Masquées par une panne » repliés : une ligne
    grise, sans cadre ; dépliés : la carte habituelle. */
-details.attente-alertes:not([open]) { background: none; border-color: transparent; box-shadow: none; padding: 2px 4px; margin-bottom: 10px; }
-details.attente-alertes:not([open]) > summary { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--doux); }
-details.attente-alertes:not([open]) > summary strong { color: var(--texte); font-weight: 600; }
-details.attente-alertes:not([open]) > summary .sous { display: inline; margin: 0; color: var(--pale); font-size: 12.5px; }
-.prises-alertes > summary .sous { display: inline; }
 
 /* 249.7 Case à zéro : bord neutre (comme la vue d'ensemble). */
 .resume-alertes .tuile.zero { border-left-width: 1px; border-left-color: var(--bord-doux); }
@@ -4621,8 +4602,8 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
 
 /* 250.5 Règles : titres de partie ; groupes repliés en lignes d'une même
    liste (avant : une carte et 6 px de vide par groupe). */
-.titre-partie-regles { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); margin: 18px 0 8px; }
-.titre-partie-regles small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+.titre-partie-regles { font-size: 14.5px; font-weight: 600; color: var(--texte); margin: 18px 0 8px; }
+.titre-partie-regles small { font-weight: 400; margin-left: 6px; }
 .liste-groupes-regles > .titre-partie-regles:first-child { margin-top: 4px; }
 .liste-groupes-regles details.groupe-regles:not([open]) { margin: 0 0 -1px; border-radius: 0; box-shadow: none; border: 1px solid var(--bord-doux); }
 .liste-groupes-regles .titre-partie-regles + details.groupe-regles:not([open]) { border-top-left-radius: 12px; border-top-right-radius: 12px; }
@@ -5034,7 +5015,7 @@ fieldset.choix-apparence strong { color: var(--texte); }
 .int-cherche input { min-width: 330px; padding-left: 32px; }
 .int-section { margin-bottom: 6px; }
 .int-famille { margin: 22px 0 10px; display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
-.int-famille h2 { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--pale); font-weight: 700; }
+.int-famille h2 { margin: 0; font-size: 14.5px; color: var(--texte); font-weight: 600; }
 .int-famille small { color: var(--pale); }
 /* Comptes de la famille, à droite : seul ce qui va mal est en couleur. */
 .int-compte { margin-left: auto; display: flex; gap: 12px; font-size: 12.5px; color: var(--pale); }
@@ -5471,10 +5452,6 @@ details.autres-regles table thead { display: none; }
   .bloc-alertes table.table-alertes.en-cartes .prochain-controle { white-space: normal; text-align: right; }
 }
 /* Historique et alertes passées : un seul bloc replié (SPEC § 269). */
-details.historique-alertes > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; }
-details.historique-alertes > summary h2 { margin: 0; }
-details.historique-alertes > summary .sous { font-size: 13px; color: var(--pale); }
-details.historique-alertes[open] > summary { margin-bottom: 14px; }
 details.historique-alertes #frise .barre-alertes h3, details.liste-passees > summary h3 { margin: 0; }
 details.liste-passees { margin-top: 8px; border-top: 1px solid var(--bord); padding-top: 4px; }
 
@@ -7101,3 +7078,96 @@ form:has(select[name="duree"] option[value="libre"]:checked) .cs-libre { display
 }
 @media (prefers-reduced-motion: no-preference) { .ad-fil li.neuve { animation: ad-arrivee .5s ease-out; } @keyframes ad-arrivee { from { opacity: 0; } } }
 @media (forced-colors: active) { .ad-fil li.passe { border: 1px solid; } .ad-chiffres rect, .ad-cles i { forced-color-adjust: none; } }
+
+/* =========================================================================
+   Interface plus simple (SPEC § 536) : gestes rangés dans « ⋯ », un seul
+   style de bloc replié, compte et thème sous le nom.
+   ========================================================================= */
+/* Bas du menu : le nom ouvre une petite boîte. Fixe, elle n'est pas coupée
+   par le menu qui défile, même replié en icônes. */
+.barre-pied .menu-compte { flex: 1; min-width: 0; }
+.menu-compte > summary.moi { padding: 4px 6px; border-radius: 8px; }
+.menu-compte > summary.moi:hover, .menu-compte[open] > summary.moi { background: var(--menu-actif); }
+.menu-compte > summary.moi:hover small, .menu-compte[open] > summary.moi small { color: var(--menu-doux); }
+.menu-compte > summary .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu-compte > summary .fleche { width: 14px; height: 14px; margin-left: auto; flex: none; color: var(--menu-pale); transform: rotate(90deg); }
+.menu-compte > .menu-action-boite { position: fixed; left: 12px; right: auto; top: auto; bottom: 72px; width: 216px; min-width: 0; z-index: 40; padding: 8px;
+  display: flex; flex-direction: column; gap: 8px; background: var(--menu); color: var(--menu-texte); border-color: var(--menu-bord); }
+.menu-compte:not([open]) > .menu-action-boite { display: none; }
+.mc-lien { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--menu-texte); font-size: 13.5px; font-weight: 500; text-decoration: none; }
+.mc-lien:hover { background: var(--menu-actif); }
+.mc-lien .icone { width: 16px; height: 16px; }
+.menu-compte .menu-action-boite button .txt { display: inline; }
+.appli.replie .barre-pied .menu-compte { flex: none; }
+.appli.replie .menu-compte > summary .fleche { display: none; }
+.appli.replie .menu-compte > .menu-action-boite { bottom: 24px; left: 84px; }
+.barre:has(.menu-compte[open]) { z-index: 30; }
+@media (min-width: 641px) {
+  .appli.menu-haut .menu-compte { position: relative; }
+  .appli.menu-haut .menu-compte > summary .fleche { transform: rotate(-90deg); }
+  .appli.menu-haut .menu-compte > .menu-action-boite { position: absolute; top: calc(100% + 8px); bottom: auto; left: auto; right: 0; }
+}
+@media (max-width: 640px) {
+  .barre-pied { align-items: flex-start; }
+  .menu-compte > .menu-action-boite, .appli.replie .menu-compte > .menu-action-boite { position: static; width: auto; max-width: none; margin-top: 8px; box-shadow: none; }
+  .menu-compte > summary.moi { min-height: 44px; }
+  .mc-lien { min-height: 44px; }
+}
+/* Alertes et accueil : tous les blocs repliés ont le même titre. */
+details.volet-alertes { margin-bottom: 10px; }
+details.volet-alertes:not([open]) { padding-top: 10px; padding-bottom: 10px; }
+details.volet-alertes > summary { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; cursor: pointer; }
+details.volet-alertes[open] > summary { margin-bottom: 12px; }
+details.volet-alertes > summary h2 { margin: 0; font-size: 15px; }
+details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 12.5px; color: var(--pale); }
+/* Rangement des alertes : une entrée par ligne, la choisie marquée. */
+.menu-rangement .menu-action-boite.liste-actions { min-width: 180px; gap: 0; padding: 6px; }
+.liste-actions a.actif { background: var(--accent-fond); color: var(--accent-texte); font-weight: 600; }
+.titre-page .menu-action-boite { left: auto; right: 0; }
+/* « ⋯ » d'une ligne : bord visible, boîte à droite. */
+:is(.cyber-points, .boutons-sonde) .menu-carte > summary { border: 1px solid var(--bord-champ); line-height: 1.25; background: var(--carte); }
+:is(.cyber-points, .boutons-sonde) .menu-action-boite { left: auto; right: 0; text-align: left; }
+.liste-actions button.lien.danger { color: var(--erreur); }
+.liste-actions form.sep { border-top: 1px solid var(--bord-doux); margin-top: 4px; padding-top: 4px; }
+.boutons-sonde { flex-wrap: nowrap; max-width: none; }
+.defile-sondes:has(details.menu-action[open]) { overflow: visible; }
+/* Entre tablette et grand écran : « Vérifier » tout court, le tableau tient dans sa carte. */
+@media (min-width: 641px) and (max-width: 1399px) { .boutons-sonde .verifier-sonde .masque-tablette { display: none; } .boutons-sonde .verifier-sonde .seul-tablette { display: inline; } }
+/* Cybersécurité : cocher plusieurs points, puis agir en bas de l'écran. */
+.cyber-points li:has(> .cyber-coche) { position: relative; padding-left: 28px; }
+.cyber-points li > .cyber-coche { position: absolute; left: 2px; top: 11px; margin: 0; }
+.cyber-coche-tout { margin: 0 4px 0 2px; vertical-align: -2px; }
+.cyber-points .a .menu-action form { display: block; }
+.cyber-points .a { align-items: center; }
+.cyber-lot { position: sticky; bottom: 12px; z-index: 6; margin: 12px 0 0; }
+#points:not(:has(.cyber-coche:checked)) .cyber-lot { display: none; }
+.cyber-lot-boite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; background: var(--carte); border: 1px solid var(--accent); border-radius: 12px; box-shadow: var(--relief-3); }
+.cyber-lot-boite [data-tout-decocher] { margin-left: auto; }
+/* Notes d'une machine : lues d'abord, écrites sur demande. */
+.notes-ecrire { margin-top: 8px; }
+.notes-ecrire > summary { color: var(--accent-texte); font-size: 13px; width: fit-content; }
+/* Courbes : « agrandir » et « ⋯ ». */
+.menu-courbe > summary { list-style: none; }
+.menu-courbe .liste-actions { left: auto; right: 0; min-width: 230px; }
+.menu-courbe .liste-actions .outil-courbe { border: 0; text-align: left; padding: 7px 10px; font-size: 13.5px; line-height: 1.4; border-radius: 8px; color: var(--texte); font-weight: 400; }
+.menu-courbe .liste-actions .outil-courbe:hover { background: var(--survol); }
+.menu-courbe .liste-actions .outil-courbe.actif { background: var(--accent-fond); color: var(--accent-texte); }
+.outils-courbe.compare .menu-courbe > summary { background: var(--accent-fond); color: var(--accent-texte); border-color: var(--accent); }
+/* « OK » en vert, comme sur les autres pages. */
+.kpis.en-puces:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi.kpi-ok::before { background: var(--ok); }
+@media (max-width: 640px) {
+  .cyber-lot { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .cyber-points li:has(> .cyber-coche) { padding-left: 34px; }
+  .cyber-points li > .cyber-coche { width: 24px; height: 24px; top: 7px; }
+  .cyber-coche-tout { width: 24px; height: 24px; vertical-align: -7px; }
+  .cyber-points .a { width: 100%; justify-content: space-between; }
+  .tab-so.en-cartes .boutons-sonde > .menu-action { display: inline-block; }
+}
+/* Doigt : 24 px de haut au moins pour ce qui se touche. La marge ne pousse
+   rien dans une phrase ; « :where » laisse gagner toute règle déjà écrite. */
+@media (max-width: 640px) {
+  :where(main) :where(a:not([class])) { padding-top: 5px; padding-bottom: 5px; }
+  main a:is(.nom, .int-tuile-nom, .int-tuile-action, .int-coupees, .titre, .aide-plus), .mur-choix-site a, a.mur-sortir { padding-top: 5px; padding-bottom: 5px; }
+  main details:is(.int-regles, .que-faire, .aide-suite) > summary { padding-top: 5px; padding-bottom: 5px; }
+}
+@media print { .cyber-lot, input.cyber-coche, input.cyber-coche-tout, .menu-action, .notes-ecrire { display: none; } }
