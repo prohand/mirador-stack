@@ -171,6 +171,7 @@ type Console struct {
 	// pagesEN : gabarits anglais, préparés au premier besoin (SPEC § 159).
 	pagesEN        *gabarits
 	pagesENUneFois sync.Once
+	courbes        courbesGardees // SPEC § 523
 
 	// prevenir : envoi d'un message de sécurité par les canaux de
 	// notification (nil sans canaux ; remplaçable dans les tests).
