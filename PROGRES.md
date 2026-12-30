@@ -528,7 +528,7 @@
 - **Mesures** (agent, 70 s côte à côte avec la version d'avant) : 22,4 Mio contre 21,8 (objectif : moins de 30 Mio), même calcul (moins de 0,05 % d'un cœur), aucune écriture sur le disque entre deux démarrages. Binaire : +87 Ko. Serveur : une petite lecture de plus par passage des mesures internes.
 - **À mettre à jour** : le serveur, puis les agents et le collecteur.
 
-## Toute adresse IP publique mène à sa fiche (SPEC § 562) **[À valider]**
+## Toute adresse IP publique mène à sa fiche (SPEC § 562) **[Validé le 30/12]**
 
 - Une adresse d'Internet écrite dans une page s'ouvre d'un clic ; une icône « Fiche » là où le clic sert déjà à autre chose.
 - Comptes en lecture : rien ne change, la fiche reste réservée aux administrateurs.
@@ -536,7 +536,7 @@
 - **Mesures** : 1,5 µs par ligne de log avec une adresse, 0,5 µs sans, à l'ouverture d'une page seulement. Mémoire et disque : rien. Feuille de style : +0,3 Ko une fois compressée.
 - **À mettre à jour** : le serveur seulement.
 
-## Noms de machines et de domaines cliquables (SPEC § 563) **[À valider]**
+## Noms de machines et de domaines cliquables (SPEC § 563) **[Validé le 30/12]**
 
 - Le nom d'une machine ou d'un domaine s'ouvre d'un clic partout où il était écrit sans lien ; une icône là où le clic sert déjà.
 - Compte limité : seules ses machines ont un lien.
@@ -548,8 +548,8 @@
 
 Mise à jour le 30/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551) et 0.56.0 (30/12, SPEC § 552 à 561). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 563.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561) et 0.57.0 (30/12, SPEC § 562 et 563). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 561.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.
