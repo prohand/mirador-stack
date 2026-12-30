@@ -86,10 +86,10 @@ func TestPageSante(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 	for _, attendu := range []string{
-		">Santé de mirador</h1>", `class="calcule-sante"`,
+		">Santé de Mirador</h1>", `class="calcule-sante"`,
 		// Bandeau en liste cliquable, résumé dans l'en-tête des cartes, schéma replié (SPEC § 270).
 		`<ul class="problemes-sante"><li><b>`, `<a href="#sante-`, `class="resume-sante"`, `<details class="duo-repli">`,
-		"Serveur · mirador", "Collecteur · collecteur-lan", "Agents des machines", "Envois directs des équipements",
+		"Serveur · Mirador", "Collecteur · collecteur-lan", "Agents des machines", "Envois directs des équipements",
 		"mirador-server", "mirador-maj-serveur", "Réception des données", "Notifications", "Sauvegarde du serveur",
 		// Compagnon absent : à regarder, avec la marche à suivre.
 		"Compagnon des processus", "relancer une fois le script d&#39;installation",
@@ -123,7 +123,7 @@ func TestPageSante(t *testing.T) {
 		t.Error("pastille du menu à zéro malgré des services à regarder")
 	}
 	if _, corps, _ := b.get(c, "/"); !strings.Contains(corps, `href="/mirador-health"`) {
-		t.Error("entrée « Santé de mirador » absente du menu")
+		t.Error("entrée « Santé de Mirador » absente du menu")
 	}
 }
 

@@ -6,7 +6,7 @@
   "voir les logs": "see the logs",
   "Port ou protocole": "Port or protocol",
   "Ports et protocoles notés depuis la version 0.55.0, 7 jours, pour les 100 adresses les plus bloquées de chaque heure.": "Ports and protocols recorded since version 0.55.0, for 7 days, for the 100 most blocked addresses of each hour.",
-  "reçus par mirador": "received by mirador",
+  "reçus par Mirador": "received by Mirador",
   "aucun blocage écrit en 24 h": "no block logged in 24 h",
   "le pare-feu bloque sans l'écrire : règle LOG à ajouter": "the firewall blocks without logging: LOG rule to add",
   "aucune limite de lignes : en mettre une est conseillé": "no limit on lines: setting one is recommended",
@@ -14,5 +14,5 @@
   "Logs du pare-feu": "Firewall logs",
   "Paquets bloqués, 24 h": "Blocked packets, 24 h",
   "Dernier blocage": "Last block",
-  "Un pare-feu écrit dans ses logs les paquets qu'il bloque. mirador lit ces logs et compte les paquets.": "A firewall writes the packets it blocks to its logs. mirador reads these logs and counts the packets."
+  "Un pare-feu écrit dans ses logs les paquets qu'il bloque. Mirador lit ces logs et compte les paquets.": "A firewall writes the packets it blocks to its logs. Mirador reads these logs and counts the packets."
 }

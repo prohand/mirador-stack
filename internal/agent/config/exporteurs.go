@@ -92,7 +92,7 @@ func validerExporteurs(es []Exporteur, connus map[string]bool) error {
 		case !reNomExporteur.MatchString(e.Nom):
 			return errors.New("exporteur : nom (job) de 1 à 32 caractères : minuscules, chiffres, « _ » et « - »")
 		case jobsReserves[e.Nom]:
-			return fmt.Errorf("exporteur : le nom « %s » est réservé à mirador", e.Nom)
+			return fmt.Errorf("exporteur : le nom « %s » est réservé à Mirador", e.Nom)
 		case vus[e.Machine+"\x00"+e.Nom]:
 			return fmt.Errorf("%s : en double", quoi)
 		case e.Intervalle != 0 && (time.Duration(e.Intervalle) < 15*time.Second || time.Duration(e.Intervalle) > 10*time.Minute):

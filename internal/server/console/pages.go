@@ -2444,7 +2444,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
 		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Bases de données", "Page", cheminBases}, {"Consommation électrique", "Page", cheminEnergie}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
-		{"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
+		{"Coupures", "Page", "/outages"}, {"Santé de Mirador", "Page", "/mirador-health"},
 	}
 	// Réservées aux administrateurs, ou sans rien à montrer : pas proposées
 	// (SPEC § 468), comme dans le menu.

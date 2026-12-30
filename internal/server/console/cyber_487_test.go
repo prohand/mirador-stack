@@ -77,7 +77,7 @@ func TestAttaquesToutesSources(t *testing.T) {
 	b.echecMail(t, time.Minute, "alice@example.org", "203.0.113.21", 2)
 	b.echecMail(t, time.Minute, "alice@example.org", "192.168.1.9", 30) // un téléphone du bureau
 	x := page()
-	pageContient(t, x, []string{"203.0.113.20", ">Messagerie</th>"}, []string{"203.0.113.21", "192.168.1.9", "Attaques web", ">mirador</th>"})
+	pageContient(t, x, []string{"203.0.113.20", ">Messagerie</th>"}, []string{"203.0.113.21", "192.168.1.9", "Attaques web", ">Mirador</th>"})
 	for range 7 {
 		b.c.noterEchec("203.0.113.22", "x", "essai")
 		b.c.noterEchec("192.168.1.8", "x", "essai")
@@ -87,7 +87,7 @@ func TestAttaquesToutesSources(t *testing.T) {
 	e.Noter(cyber.Evenement{Type: cyber.WebAttaque, Machine: "web1", Adresse: "203.0.113.24", Detail: "sql · x/ · 404", N: 40, Dernier: m.Add(-72 * time.Hour)})
 	e.Ecrire(t.Context(), m)
 	x = page()
-	pageContient(t, x, []string{"203.0.113.22", "203.0.113.23", ">mirador</th>", "Attaques web"}, []string{"203.0.113.24", "192.168.1.8"})
+	pageContient(t, x, []string{"203.0.113.22", "203.0.113.23", ">Mirador</th>", "Attaques web"}, []string{"203.0.113.24", "192.168.1.8"})
 	if strings.Index(x, "203.0.113.23") > strings.Index(x, "203.0.113.22") {
 		t.Error("ordre")
 	}

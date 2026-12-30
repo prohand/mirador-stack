@@ -55,7 +55,7 @@ func TestCompteursMenu(t *testing.T) {
 		}
 	}
 	// Même chose que la page rechargée.
-	if _, corps, _ = b.get(c, "/settings"); !strings.Contains(corps, `title="Services de mirador à regarder">3</span>`) {
+	if _, corps, _ = b.get(c, "/settings"); !strings.Contains(corps, `title="Services de Mirador à regarder">3</span>`) {
 		t.Error("compteur santé absent de la page rechargée")
 	}
 

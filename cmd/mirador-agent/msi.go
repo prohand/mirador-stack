@@ -236,7 +236,7 @@ func preparerMSI(p parametresMSI, dossierConfig, dossierEtat, hote string) (plan
 	b.WriteString("# agent.conf - généré par le paquet MSI de mirador-agent (mode mirador-server)\n")
 	b.WriteString("# Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité).\n")
 	b.WriteString("# Le token est dans donnees\\token, jamais ici. Les autres réglages viennent\n")
-	b.WriteString("# de l'interface de mirador (configuration distante).\n\n")
+	b.WriteString("# de l'interface de Mirador (configuration distante).\n\n")
 	fmt.Fprintf(&b, "MIRADOR_NOM=%s\n", p.Nom)
 	if p.Site != "" {
 		fmt.Fprintf(&b, "MIRADOR_SITE=%s\n", p.Site)

@@ -21,8 +21,26 @@ import (
 // rangés par leurs deux premières lettres ; un message n'en essaie que
 // quelques-uns.
 func Message(l Langue, s string) string {
-	return message(l, s, 0)
+	v := message(l, s, 0)
+	if v == s && l == EN && strings.Contains(s, "mirador") {
+		// Texte enregistré avant la majuscule (SPEC § 551) : ancienne alerte,
+		// ancien événement, agent pas encore à jour.
+		if n := nomAvecMajuscule(s); n != s {
+			if w := message(l, n, 0); w != n {
+				return w
+			}
+		}
+	}
+	return v
 }
+
+// nomAvecMajuscule : « mirador » écrit seul, comme un nom, prend sa majuscule ;
+// mirador-agent, mirador_metrique ou une adresse ne changent pas.
+func nomAvecMajuscule(s string) string {
+	return nomSeul.ReplaceAllString(s, "${1}Mirador${2}")
+}
+
+var nomSeul = regexp.MustCompile(`(^|[\s («“’'])mirador($|[\s,;:!?)»”]|\.(?:$|\s))`)
 
 // longueurMaxModele : au-delà, un texte n'est plus comparé aux modèles. Le
 // plus long message de mirador (résumé d'alerte) fait 2 Kio au plus.

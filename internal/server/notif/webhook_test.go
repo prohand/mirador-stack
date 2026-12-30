@@ -74,7 +74,7 @@ func TestWebhook(t *testing.T) {
 	if err := json.Unmarshal([]byte(corps[0]), &j); err != nil {
 		t.Fatal(err)
 	}
-	if j.Type != "alerte" || j.Nb != 1 || j.Titre != "mirador : Disque presque plein nas" || len(j.Alertes) != 1 ||
+	if j.Type != "alerte" || j.Nb != 1 || j.Titre != "Mirador : Disque presque plein nas" || len(j.Alertes) != 1 ||
 		j.Alertes[0].Lien != "https://mirador.exemple.fr/alerts/7" || j.Alertes[0].Etiquettes["mountpoint"] != "/" || j.Alertes[0].Etat != "en_cours" {
 		t.Errorf("JSON : %s", corps[0])
 	}

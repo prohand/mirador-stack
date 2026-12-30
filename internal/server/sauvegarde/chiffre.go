@@ -136,7 +136,7 @@ func NouveauLecteur(r io.Reader, cle []byte) (io.Reader, error) {
 	br := bufio.NewReaderSize(r, tailleSegment+64)
 	tete := make([]byte, len(magie)+tailleSel)
 	if _, err := io.ReadFull(br, tete); err != nil || string(tete[:len(magie)]) != magie {
-		return nil, errors.New("ce fichier n'est pas une sauvegarde de mirador")
+		return nil, errors.New("ce fichier n'est pas une sauvegarde de Mirador")
 	}
 	aead, err := aeadPour(cle, tete[len(magie):])
 	if err != nil {

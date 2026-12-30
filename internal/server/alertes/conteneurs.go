@@ -44,4 +44,4 @@ func ExprConteneurs(filtre string) string {
 // vmalert ou créée par l'assistant).
 var reConteneurArrete = regexp.MustCompile(`^` + mesureConteneur + `\{([^{}]*)\} == 0$`)
 
-const noteConteneurArrete = "expression corrigée par mirador (retour du 27/12) : un conteneur relancé n'est plus vu arrêté pendant 5 min"
+const noteConteneurArrete = "expression corrigée par Mirador (retour du 27/12) : un conteneur relancé n'est plus vu arrêté pendant 5 min"

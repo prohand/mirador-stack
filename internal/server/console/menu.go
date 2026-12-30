@@ -104,7 +104,7 @@ var entreesMenu = []entreeMenu{
 	{Cle: "integrations", Href: "/integrations", Icone: "eclair", Libelle: "Intégrations", Groupe: 4, Admin: true},
 	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 4, Fixe: true},
 	// Santé de mirador (SPEC § 121).
-	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé", Groupe: 4},
+	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de Mirador", Court: "Santé", Groupe: 4},
 }
 
 // entreesRetirees : entrées sorties du menu (SPEC § 452) : Éléments (rangée dans
@@ -318,7 +318,7 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 	case "cyber":
 		l.Compteur, l.AideCompteur = p.NbCyber, "Points de sécurité graves à traiter"
 	case "sante":
-		l.Compteur, l.ClasseCompteur, l.AideCompteur = p.NbSante, "attention", "Services de mirador à regarder"
+		l.Compteur, l.ClasseCompteur, l.AideCompteur = p.NbSante, "attention", "Services de Mirador à regarder"
 	}
 	return l
 }

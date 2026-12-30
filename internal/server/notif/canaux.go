@@ -912,7 +912,7 @@ func (n *ntfy) Envoyer(ctx context.Context, m *Message, o Mise) error {
 		return err
 	}
 	l, dp := o.Langue, deuxPoints(o.Langue)
-	titre := "mirador"
+	titre := "Mirador"
 	if t := m.titreSite(l); t != "" {
 		titre += dp + t
 	} else if len(m.Actives) > 0 {
@@ -1037,7 +1037,7 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if len(a) == 0 {
 		return err
 	}
-	sujet := "[mirador] "
+	sujet := "[Mirador] "
 	if t := m.titreSite(o.Langue); t != "" {
 		sujet += t
 	} else if len(m.Actives) > 0 {

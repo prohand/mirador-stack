@@ -14,13 +14,13 @@ func TestModeles(t *testing.T) {
 	t0 := time.Date(2026, 11, 20, 8, 26, 0, 0, time.UTC)
 	m := MessageExemple(ModeleAlerte, t0)
 	mods := map[string]Modele{
-		ModeleAlerte: {Titre: "{{.Icone}} mirador : {{.Nb}} alerte(s)",
+		ModeleAlerte: {Titre: "{{.Icone}} Mirador : {{.Nb}} alerte(s)",
 			Corps: "{{range .Alertes}}{{.Icone}} {{.Titre}} · {{.Machine}} <{{.Valeur}}>{{if .Lien}} {{.Lien}}{{end}}\n{{end}}"},
 		CleModele(ModeleAlerte, NomNtfy): {Corps: "ntfy : {{.Nb}}"},
 	}
 	o := Mise{Fuseau: time.UTC, Lien: "https://m.fr", Modeles: mods, Canal: NomTelegram, HTML: true}
 	txt := Texte(m, o)
-	if !strings.HasPrefix(txt, "<b>🔴 mirador : 2 alerte(s)</b>\n\n🔴 Disque presque plein · nas &lt;96&gt; https://m.fr/alerts/42") {
+	if !strings.HasPrefix(txt, "<b>🔴 Mirador : 2 alerte(s)</b>\n\n🔴 Disque presque plein · nas &lt;96&gt; https://m.fr/alerts/42") {
 		t.Errorf("Telegram :\n%s", txt)
 	}
 	// Canal propre d'abord ; titre à part : pas répété.
@@ -28,7 +28,7 @@ func TestModeles(t *testing.T) {
 	if got := Texte(m, o2); got != "ntfy : 2" {
 		t.Errorf("ntfy : %q", got)
 	}
-	if got := TitreModele(m, Mise{Modeles: mods, Canal: NomEmail}); got != "🔴 mirador : 2 alerte(s)" {
+	if got := TitreModele(m, Mise{Modeles: mods, Canal: NomEmail}); got != "🔴 Mirador : 2 alerte(s)" {
 		t.Errorf("titre : %q", got)
 	}
 	// Message système : jamais de modèle.

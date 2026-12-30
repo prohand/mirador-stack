@@ -9,7 +9,7 @@
 <div><dt>{{t "À récupérer"}}</dt><dd>{{tailleOctets $d.Octets}}<small>{{t "environ, sans les volumes"}}</small></dd></div>
 <div><dt>{{t "Images sans conteneur"}}</dt><dd>{{$d.Images}}</dd></div>
 <div><dt>{{t "Volumes sans conteneur"}}</dt><dd>{{$d.Volumes}}</dd></div></dl>
-<p class="doux">{{t "Relevé une fois par heure. mirador ne supprime rien : il donne les commandes."}}</p></section>
+<p class="doux">{{t "Relevé une fois par heure. Mirador ne supprime rien : il donne les commandes."}}</p></section>
 {{range $i, $m := $d.Machines}}<section class="carte place-docker"><h2>{{ic "machines"}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a> <small class="doux">{{tailleOctets .Octets}}</small></h2>
 <p class="doux">{{tf "%d image(s), %s en tout." .Images (tailleOctets .ImagesOctets)}}{{if .Cache}} {{t "Cache de construction"}}{{t " : "}}{{tailleOctets .Cache}}.{{end}}</p>
 {{if .Libres}}<h3>{{t "Images sans conteneur"}} <small class="doux">{{.ImagesInutiles}}</small></h3>

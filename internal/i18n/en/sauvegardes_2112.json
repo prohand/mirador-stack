@@ -14,7 +14,7 @@
   "Pourquoi": "Why",
   "Que faire ▾": "What to do ▾",
   "Sauvegarde faite à la main": "Backup done by hand",
-  "Toutes les sauvegardes, quel que soit l'outil. mirador les lit ou les reçoit ; il ne lance ni ne restaure rien.": "All backups, whatever the tool. mirador reads or receives them; it never starts or restores anything.",
+  "Toutes les sauvegardes, quel que soit l'outil. Mirador les lit ou les reçoit ; il ne lance ni ne restaure rien.": "All backups, whatever the tool. Mirador reads or receives them; it never starts or restores anything.",
   "VM : aucun travail de Datacenter › Sauvegarde ne les couvre. Machines : aucune sauvegarde trouvée, ni sur la machine, ni dans un fichier contrôlé, ni dans Proxmox sous le même nom.": "VMs: no Datacenter › Backup job covers them. Machines: no backup found, neither on the machine, nor in a checked file, nor in Proxmox under the same name.",
   "Voir et suivre ▾": "View and track ▾",
   "aucune sauvegarde connue": "no known backup",

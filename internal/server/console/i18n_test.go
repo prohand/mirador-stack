@@ -23,7 +23,7 @@ import (
 var motsCommuns = map[string]bool{}
 
 func init() {
-	for _, m := range strings.Fields(`mirador mirador-stack mirador-agent mirador-server mirador-collector mirador-release
+	for _, m := range strings.Fields(`Mirador mirador-stack mirador-agent mirador-server mirador-collector mirador-release
 		mirador-maj-serveur IP IPv4 IPv6 MAC CSV JSON YAML URL API PromQL Telegram Olvid ntfy UniFi Proxmox PBS OPNsense
 		Docker SSH TLS DNS CPU RAM GeoIP OK PWA nginx systemd HTTPS HTTP TCP UDP ICMP SMART Linux Windows Debian
 		Ubuntu GitHub Gotify Discord Slack Mattermost Pushover Synology Telegraf iptables nftables CrowdSec Prometheus

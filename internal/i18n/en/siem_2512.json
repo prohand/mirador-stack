@@ -103,7 +103,7 @@
   "%s connexions Windows ratées en une heure sur %s (adresse : %s)": "%s failed Windows logins in one hour on %s (address: %s)",
   "Lu dans le journal de sécurité de Windows (événement 4625). Mot de passe essayé en boucle, ou service avec un ancien mot de passe. « - » : essai fait sur la machine elle-même.": "Read from the Windows security log (event 4625). Password tried in a loop, or service with an old password. \"-\": attempt made on the machine itself.",
   "Journal de sécurité de Windows effacé sur %s par %s": "Windows security log cleared on %s by %s",
-  "Presque jamais voulu : un attaquant l'efface pour cacher ses traces. Les événements déjà envoyés sont toujours dans mirador (Cybersécurité, onglet Chronologie).": "Almost never intended: an attacker clears it to hide their tracks. Events already sent are still in mirador (Cybersecurity, Timeline tab).",
+  "Presque jamais voulu : un attaquant l'efface pour cacher ses traces. Les événements déjà envoyés sont toujours dans Mirador (Cybersécurité, onglet Chronologie).": "Almost never intended: an attacker clears it to hide their tracks. Events already sent are still in Mirador (Cybersecurity, Timeline tab).",
   "%s : %s ligne(s) en %s sur %s": "%s: %s line(s) in %s on %s",
   "%s : %s ligne en %s sur %s": "%s: %s line in %s on %s",
   "%s : %s lignes en %s sur %s": "%s: %s lines in %s on %s",

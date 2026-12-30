@@ -16,7 +16,7 @@ const (
 		` or max by (instance, job) (mongodb_connections{state="current"}) / (max by (instance, job) (mongodb_connections{state="current"})` +
 		` + max by (instance, job) (mongodb_connections{state="available"})) >= 0.85`
 
-	noteBases431 = "expression élargie par mirador (SPEC § 431) : Redis, Valkey et MongoDB"
+	noteBases431 = "expression élargie par Mirador (SPEC § 431) : Redis, Valkey et MongoDB"
 
 	// ExprRetardMongo : secondes de retard de ce membre sur le plus avancé du
 	// groupe (page Bases de données et règle CopieMongoEnRetard).

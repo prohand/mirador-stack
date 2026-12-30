@@ -231,7 +231,7 @@ func rangDanger(p portInternet) int {
 // portsInternetCyber : ce qui ne devrait pas répondre sur Internet.
 func (c *Console) portsInternetCyber(ctx context.Context) []groupeCyber {
 	graves := groupeCyber{Gravite: "erreur", Titre: "Services dangereux joignables depuis Internet",
-		Aide: "Le serveur mirador a pu s'y connecter de l'extérieur. Bases de données, partages de fichiers, bureau à distance : à fermer sur le pare-feu ou la box, et à joindre par un VPN."}
+		Aide: "Le serveur Mirador a pu s'y connecter de l'extérieur. Bases de données, partages de fichiers, bureau à distance : à fermer sur le pare-feu ou la box, et à joindre par un VPN."}
 	pages := groupeCyber{Gravite: "attention", Titre: "Pages d'administration joignables depuis Internet",
 		Aide: "Attaquées en continu : les garder derrière un VPN, ou limiter aux adresses connues."}
 	l, m := c.lireInternet(ctx)
@@ -302,7 +302,7 @@ func (c *Console) postInternet(q *req, action string) {
 		siennes := c.adressesDuServeur(q)
 		for _, x := range l {
 			if a, _ := netip.ParseAddr(x); slices.Contains(siennes, a) {
-				err = errors.New("adresse du serveur mirador lui-même : vue d'ici, elle ne passe pas par son pare-feu : " + x)
+				err = errors.New("adresse du serveur Mirador lui-même : vue d'ici, elle ne passe pas par son pare-feu : " + x)
 			}
 		}
 	}

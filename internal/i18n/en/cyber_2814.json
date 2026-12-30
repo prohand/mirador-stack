@@ -1,8 +1,8 @@
 {
   "Autres adresses livrées dans sa boîte": "Other addresses delivered to their mailbox",
   "Boîtes mail partagées dont elle connaît le mot de passe.": "Shared mailboxes whose password they know.",
-  "Ces copies partaient déjà quand mirador a commencé à regarder. À vérifier une fois avec la personne, puis « C'est voulu ». Le point part 30 jours après la dernière copie.": "These copies were already being sent when mirador started looking. Check once with the person, then \"This is intended\". The item goes away 30 days after the last copy.",
-  "Comptes de mirador sans 2FA depuis une semaine": "mirador accounts without 2FA for a week",
+  "Ces copies partaient déjà quand Mirador a commencé à regarder. À vérifier une fois avec la personne, puis « C'est voulu ». Le point part 30 jours après la dernière copie.": "These copies were already being sent when Mirador started looking. Check once with the person, then \"This is intended\". The item goes away 30 days after the last copy.",
+  "Comptes de Mirador sans 2FA depuis une semaine": "Mirador accounts without 2FA for a week",
   "Copies envoyées dehors, 90 jours": "Copies sent outside, 90 days",
   "Le jour de son départ : les donner à quelqu'un d'autre avant de fermer la boîte, sinon ces mails sont perdus.": "On the day they leave: give them to someone else before closing the mailbox, otherwise this mail is lost.",
   "Le premier qui a son mot de passe crée la 2FA à sa place et entre. Demander à la personne de se connecter une fois ; sinon désactiver ou supprimer le compte.": "Whoever has the password first creates the 2FA instead of this person and gets in. Ask the person to log in once; otherwise disable or delete the account.",

@@ -213,7 +213,7 @@ func (p *parcLie) roles(nom string) (out []string) {
 		out = append(out, "%s tient un annuaire LDAP : les connexions qui en dépendent seront refusées.")
 	}
 	if slices.ContainsFunc(p.conteneurs[nom], func(n string) bool { return strings.Contains(strings.ToLower(n), "mirador-server") }) {
-		out = append(out, "%s fait tourner mirador : plus de surveillance ni d'alerte pendant l'arrêt.")
+		out = append(out, "%s fait tourner Mirador : plus de surveillance ni d'alerte pendant l'arrêt.")
 	}
 	return out
 }

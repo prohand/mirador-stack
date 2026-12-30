@@ -135,7 +135,7 @@ func TestEditeurTableaux(t *testing.T) {
 	if b.c.tableau(f) != nil {
 		t.Fatal("tableau fourni installé d'office")
 	}
-	if _, corps, _ := b.get(c, "/dashboards"); !strings.Contains(corps, "Proposés par mirador") || !strings.Contains(corps, titre) {
+	if _, corps, _ := b.get(c, "/dashboards"); !strings.Contains(corps, "Proposés par Mirador") || !strings.Contains(corps, titre) {
 		t.Fatal("catalogue absent")
 	}
 	if code, corps, _ := b.get(c, "/dashboards/"+f); code != http.StatusOK || !strings.Contains(corps, "Installer ce tableau") {
@@ -320,7 +320,7 @@ func TestPlusDeRaccourcisPages(t *testing.T) {
 	csrf := b.csrf(c, "/dashboards")
 	b.post(c, "/dashboards", url.Values{"csrf": {csrf}, "action": {"installer-page"}, "nom": {"logs"}})
 	if _, corps, _ := b.get(c, "/dashboards"); strings.Contains(corps, `class="carte lien-carte" href="/logs"`) || strings.Contains(corps, "installer-page") ||
-		strings.Contains(corps, "page de mirador") {
+		strings.Contains(corps, "page de Mirador") {
 		t.Error("raccourci de page encore proposé sur la page Tableaux")
 	}
 }

@@ -30,7 +30,7 @@ var faitsMail = map[string]string{
 	messagerie.FTout:       "toute la file est relancée",
 	messagerie.Bloquer:     "%d adresse(s) bloquée(s)",
 	messagerie.Debloquer:   "%d adresse(s) débloquée(s) dans quelques secondes",
-	bloquerMirador:         "%d adresse(s) bloquée(s) dans mirador : vos pare-feu et vos VPS suivront à leur prochaine lecture de la liste",
+	bloquerMirador:         "%d adresse(s) bloquée(s) dans Mirador : vos pare-feu et vos VPS suivront à leur prochaine lecture de la liste",
 	messagerie.BoiteCouper: "envoi coupé pour %d boîte(s), avec le mot de passe principal ; retirer aussi leurs mots de passe d'application dans mailcow",
 	messagerie.BoiteRendre: "envoi rendu à %d boîte(s)",
 }

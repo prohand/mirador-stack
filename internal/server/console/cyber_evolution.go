@@ -79,7 +79,7 @@ func (c *Console) chaquePassage(ctx context.Context, debut, t time.Time, f func(
 	c.ecrireEchecs(ctx, t)
 	lire("mirador", func(vu func(passage)) error {
 		return c.parcourirLignes(ctx, `SELECT jour, ip, n FROM console_echecs WHERE jour >= ? ORDER BY jour DESC LIMIT ?`, []any{debut.Unix(), vuesLues + 1}, func(lire func(...any) error) error {
-			p := passage{Genre: attaques.Mirador, Cible: "mirador"}
+			p := passage{Genre: attaques.Mirador, Cible: "Mirador"}
 			err := lire(&p.Jour, &p.IP, &p.N)
 			vu(p)
 			return err

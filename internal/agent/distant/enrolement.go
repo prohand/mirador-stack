@@ -90,7 +90,7 @@ func (e *Enrolement) Executer(ctx context.Context) error {
 		attente := e.AttenteMin
 		if err == nil && derniereErreur != "" {
 			derniereErreur = ""
-			e.journal(slog.LevelInfo, "enrôlement : serveur joint, en attente d'approbation dans mirador")
+			e.journal(slog.LevelInfo, "enrôlement : serveur joint, en attente d'approbation dans Mirador")
 		}
 		switch {
 		case err != nil: // on réessaie

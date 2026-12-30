@@ -650,11 +650,11 @@ func (c *Console) postCrowdsec(q *req) {
 		}
 		c.retour(q, reglages, err, accorderTexteL(q.l, q.Tf("CrowdSec enregistré : %d alerte(s) depuis hier", n)))
 	case "desactiver":
-		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, false), "CrowdSec désactivé dans mirador")
+		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, false), "CrowdSec désactivé dans Mirador")
 	case "activer":
 		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, true), "CrowdSec activé : résultat dans quelques secondes")
 	case "retirer":
-		c.retour(q, reglages, c.retirerCrowdsec(q, f), "ce CrowdSec n'est plus suivi : mot de passe et alertes supprimés de mirador")
+		c.retour(q, reglages, c.retirerCrowdsec(q, f), "ce CrowdSec n'est plus suivi : mot de passe et alertes supprimés de Mirador")
 	case "recherche", "recherche-supprimer":
 		vers, fait, err := c.rechercheCrowdsec(q, f)
 		c.retour(q, vers, err, fait)
@@ -663,7 +663,7 @@ func (c *Console) postCrowdsec(q *req) {
 		if err == nil && strings.HasPrefix(vers, cheminCrowdsec+"/alert/") { // elle n'existe plus
 			vers = cheminCrowdsec + "?vue=alertes"
 		}
-		c.retour(q, vers, err, accorderTexteL(q.l, q.Tf("%d alerte(s) supprimée(s) de CrowdSec et de mirador", n)))
+		c.retour(q, vers, err, accorderTexteL(q.l, q.Tf("%d alerte(s) supprimée(s) de CrowdSec et de Mirador", n)))
 	case "bannir":
 		n, err := c.bannirCrowdsec(q, f)
 		fait := "adresse bannie : CrowdSec la donne à vos machines dans la minute"

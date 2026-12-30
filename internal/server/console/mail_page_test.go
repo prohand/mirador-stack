@@ -242,18 +242,18 @@ func TestPageMail(t *testing.T) {
 		t.Fatal(err)
 	}
 	pageContient(t, page("/mail?vue=protection"), []string{`name="faire" value="mirador"`, ">réseau d'un utilisateur<", `<input type="checkbox" name="cible" value="192.0.2.80"`}, []string{"allumer la liste de blocage"})
-	pageContient(t, partout("192.0.2.80", "198.51.100.77"), []string{"rien n&#39;est bloqué dans mirador"}, nil)
-	pageContient(t, partout("192.0.2.80", "127.0.0.1"), nil, []string{"bloquées dans mirador"})
+	pageContient(t, partout("192.0.2.80", "198.51.100.77"), []string{"rien n&#39;est bloqué dans Mirador"}, nil)
+	pageContient(t, partout("192.0.2.80", "127.0.0.1"), nil, []string{"bloquées dans Mirador"})
 	pageContient(t, partout("192.0.2.80", "9.9.9.9"), []string{"protégée"}, nil)
 	pageContient(t, partout(), []string{"ien de choisi"}, nil)
 	if x := b.c.lireBlocage(t.Context()).Ajouts; len(x) != 0 {
 		t.Error("bloquées quand même :", x)
 	}
-	pageContient(t, partout("192.0.2.80"), []string{"1 adresse bloquée dans mirador"}, nil)
+	pageContient(t, partout("192.0.2.80"), []string{"1 adresse bloquée dans Mirador"}, nil)
 	if x := b.c.lireBlocage(t.Context()).Ajouts; len(x) != 1 || x[0].IP != "192.0.2.80" || len(ecrits) != avant {
 		t.Error("ajout :", x, len(ecrits), avant)
 	}
-	pageContient(t, page("/mail?vue=protection"), []string{">bloquée dans mirador<"}, nil)
+	pageContient(t, page("/mail?vue=protection"), []string{">bloquée dans Mirador<"}, nil)
 	// Boîtes visées (SPEC § 485) : la vraie, et un nom inventé.
 	if _, err := s.Un("1").DB.Exec(`INSERT INTO echecs(t, compte, ip, service) VALUES (?, 'inventee@example.org', '192.0.2.90', 'imap')`, T-50); err != nil {
 		t.Fatal(err)
@@ -292,8 +292,8 @@ func TestPageMail(t *testing.T) {
 	if err := auth.EnregistrerConfiance(t.Context(), b.c.db, auth.Confiance{Empreinte: strings.Repeat("a", 64), UtilisateurID: 1, CreeLe: b.h.maintenant(), VuLe: b.h.maintenant(), Adresse: "192.0.2.200"}); err != nil {
 		t.Fatal(err)
 	}
-	if m, err := b.c.reseauxUtilisateurs(t.Context(), []string{"192.0.2.91", "192.0.2.0/24", "198.18.0.1"}); err != nil || len(m) != 2 || !strings.HasSuffix(m["192.0.2.91"], " (mirador)") {
-		t.Error("compte de mirador :", m, err)
+	if m, err := b.c.reseauxUtilisateurs(t.Context(), []string{"192.0.2.91", "192.0.2.0/24", "198.18.0.1"}); err != nil || len(m) != 2 || !strings.HasSuffix(m["192.0.2.91"], " (Mirador)") {
+		t.Error("compte de Mirador :", m, err)
 	}
 	// Résumé de la semaine : la vraie boîte, jamais un nom écrit par un inconnu.
 	if x := b.c.ligneResumeMail(t.Context(), b.h.maintenant().AddDate(0, 0, -7), b.h.maintenant(), i18n.FR); !strings.Contains(x, "mots de passe refusés, surtout pour alice@example.org") {

@@ -686,7 +686,7 @@ func TestSchemaAdapteSitesEtParc(t *testing.T) {
 	// Volet d'une VM ESXi : système, outils à mettre à jour, sauvegarde
 	// non suivie.
 	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=g%3Aesxi-a%2F12")
-	for _, attendu := range []string{"VM 12 sur esxi-a · ESXi", "Debian", "à mettre à jour", "non suivie par mirador",
+	for _, attendu := range []string{"VM 12 sur esxi-a · ESXi", "Debian", "à mettre à jour", "non suivie par Mirador",
 		"25 %", "Instantanés", "2 · le plus ancien il y a 12 j", "à supprimer"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("volet ESXi : %q absent", attendu)

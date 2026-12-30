@@ -2950,3 +2950,15 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Règle** : un chapitre de l'aide (`##`) ajouté ou retiré se reporte dans `SUJETS`, dans `outils/construire-docs.py` du site.
 
 **Menaces, coût** : aucun, textes seulement. **Test** : `TestLiensDocs` (pages et ancres visées par l'interface), puis les liens vers la documentation dans tout le dépôt.
+
+## 551. « Mirador » avec sa majuscule et deux textes corrigés (demande du 30/12) **[À valider]**
+
+- **Vu** : le site et la documentation écrivent « Mirador », l'interface « mirador ». L'aide des machines en attente disait « une par une » alors qu'un bouton les approuve toutes. En anglais, « Pays des adresses (GéoIP) » avait deux noms.
+- **Maintenant** : « Mirador » partout où c'est le nom du produit : pages, titres, logo, application installée, notifications, mails, messages de l'agent, traductions. « Address countries (GeoIP) » partout en anglais.
+- **Reste en minuscules** : ce qui est technique, sinon des réglages déjà en place ne marcheraient plus. Commandes et services (`mirador-agent`), mesures (`mirador_…`, `job="mirador"`), comptes proposés (CrowdSec, bases de données), format de log nginx et Apache, origine des règles, nom dans l'application de codes 2FA, motif des bannissements envoyés à CrowdSec.
+- **Bases déjà en service** : au démarrage, les règles fournies prennent le nouveau texte, une seule fois. Un texte réécrit par l'utilisateur ne change pas, ni l'activation ou les seuils.
+- **Anciens messages** (alertes passées, agents pas encore à jour) : gardés comme ils sont, et toujours traduits en anglais.
+- **À savoir** : les titres des notifications et des mails changent (« [Mirador] … », « Mirador : … »). Un tri de mails sensible aux majuscules est à adapter.
+- **Écarté** : changer aussi les identifiants techniques (risque réel, rien à y gagner à l'écran).
+
+**Menaces** : aucune, textes seulement. **Coût** : au démarrage, une comparaison de textes par règle ; en anglais, un second essai seulement pour un texte sans traduction qui cite « mirador ». **Tests** : `TestMajusculeReglesEnBase`, `TestAncienTexteEnMinuscules`, et `TestTextesDesPages` refuse maintenant « mirador » en minuscules dans un texte.

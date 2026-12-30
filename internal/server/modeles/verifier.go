@@ -67,7 +67,7 @@ func (m *Modele) verifierPerso(fournies map[string]bool) error {
 	permises := remplacables()
 	for _, r := range m.Regles {
 		if r.Remplace != "" && fournies[r.Remplace] && !permises[r.Remplace] {
-			return fmt.Errorf("règle %s : elle ne peut pas remplacer %s (règle de base de mirador)", r.Nom, r.Remplace)
+			return fmt.Errorf("règle %s : elle ne peut pas remplacer %s (règle de base de Mirador)", r.Nom, r.Remplace)
 		}
 	}
 	return nil

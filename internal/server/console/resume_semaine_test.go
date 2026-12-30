@@ -43,7 +43,7 @@ func TestResumeSemaine(t *testing.T) {
 
 	txt := b.c.texteResume(context.Background(), m)
 	t.Log("\n" + txt)
-	for _, attendu := range []string{"📋 mirador · semaine du", "🔔 2 alertes (1 critique) · la plus longue : nas · ",
+	for _, attendu := range []string{"📋 Mirador · semaine du", "🔔 2 alertes (1 critique) · la plus longue : nas · ",
 		"🗄️ Tâches et sauvegardes en échec ou en retard : 1 (pve1 · vzdump)",
 		"🔒 Mises à jour de sécurité : 1 machine · redémarrage requis : 1",
 		"🔌 Intégrations en erreur : 2 (SNMP, Telegram (encore))"} {

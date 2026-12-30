@@ -84,6 +84,8 @@ func TestCatalogue(t *testing.T) {
 }
 
 func TestMessage(t *testing.T) {
+	// Le vrai catalogue est relu pour les tests suivants.
+	t.Cleanup(func() { charger, unModele, lesModeles = sync.Once{}, sync.Once{}, modeles{} })
 	anglais = map[string]string{
 		"réglages enregistrés":                 "settings saved",
 		"%d règle(s) importée(s)":              "%d rule(s) imported",

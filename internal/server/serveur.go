@@ -200,7 +200,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	if n, err := alertes.PoserDefauts(ctx, s.db, time.Now()); err != nil {
 		return echec(fmt.Errorf("règles par défaut : %w", err))
 	} else if n > 0 {
-		journal.Info("règles d'alerte mirador ajoutées", "nombre", n)
+		journal.Info("règles d'alerte Mirador ajoutées", "nombre", n)
 	}
 	// Règles au défaut connu (SPEC § 45) : expression corrigée.
 	if n, err := alertes.CorrigerRegles(ctx, s.db, time.Now()); err != nil {

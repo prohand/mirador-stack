@@ -61,7 +61,7 @@ func (c *Console) noterEchec(ip, nom, raison string) {
 		return
 	}
 	ip = a.Unmap().WithZone("").String()
-	c.opt.Attaques.Noter(attaques.Evenement{Genre: attaques.Mirador, IP: ip, Lieu: "mirador", Le: c.maintenant()})
+	c.opt.Attaques.Noter(attaques.Evenement{Genre: attaques.Mirador, IP: ip, Lieu: "Mirador", Le: c.maintenant()})
 	c.echecs.mu.Lock()
 	defer c.echecs.mu.Unlock()
 	if c.echecs.attente == nil {
@@ -515,7 +515,7 @@ func (c *Console) ligneResumeSecurite(ctx context.Context, debut, fin time.Time,
 	ssh, _ := c.courbesCyber(ctx, fin)
 	ajouter(ssh.Total, "connexion(s) SSH ratée(s)")
 	if _, n, err := c.refusConsole(ctx, debutAttaques(true, fin), fin, ""); err == nil && n >= 10 { // moins : fautes de frappe
-		ajouter(n, "connexion(s) ratée(s) à mirador")
+		ajouter(n, "connexion(s) ratée(s) à Mirador")
 	}
 	if len(parts) == 0 {
 		return ""

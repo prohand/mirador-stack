@@ -2016,7 +2016,7 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("aucune sauvegarde planifiée"), Pastille: q.T("à regarder"), Classe: "attention", Lien: c.lienSansSauvegarde()})
 	}
 	if inv.sauvegardeInconnue {
-		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("non suivie par mirador")})
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("non suivie par Mirador")})
 	}
 	if inv.machine != "" {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Machine du parc"), Valeur: inv.machine, Lien: e.lien("m:"+inv.machine, "")})

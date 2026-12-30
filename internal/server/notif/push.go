@@ -309,7 +309,7 @@ func alertesEnCours(ctx context.Context, db *sql.DB, raison func(*alertes.Alerte
 
 // chargeDe : message de mirador → notification de l'appareil.
 func chargeDe(m *Message, o Mise, pastille int) ChargePush {
-	c := ChargePush{Titre: "mirador", Lien: "/alerts", Pastille: pastille, Groupe: m.groupeMontre(), Son: m.Son && !o.SansSon}
+	c := ChargePush{Titre: "Mirador", Lien: "/alerts", Pastille: pastille, Groupe: m.groupeMontre(), Son: m.Son && !o.SansSon}
 	switch {
 	case m.Systeme != "":
 		c.Lien = "/"
@@ -476,7 +476,7 @@ func TesterPush(ctx context.Context, db *sql.DB, cle []byte, utilisateur int64, 
 	p := nouveauPush(db, cle, func() time.Time { return t }, raison)
 	ctx, annuler := context.WithTimeout(ctx, 20*time.Second)
 	defer annuler()
-	n, dernier := p.envoyerA(ctx, appareils, ChargePush{Titre: "mirador", Corps: i18n.T(l, "🧪 Notification d'essai : cet appareil reçoit bien les alertes."),
+	n, dernier := p.envoyerA(ctx, appareils, ChargePush{Titre: "Mirador", Corps: i18n.T(l, "🧪 Notification d'essai : cet appareil reçoit bien les alertes."),
 		Lien: "/account#push", Pastille: alertesEnCours(ctx, db, raison), Groupe: "test"}, true)
 	if n == 0 {
 		return 0, fmt.Errorf("aucun appareil joint (%v)", dernier)

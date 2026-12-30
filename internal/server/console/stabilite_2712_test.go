@@ -22,7 +22,7 @@ func TestConnexionDisquePlein(t *testing.T) {
 	b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}})
 	_, corps, _ := b.get(c, "/login/code")
 	code, corps, _ := b.post(c, "/login/code", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(secret)}})
-	if code != http.StatusServiceUnavailable || !strings.Contains(corps, "disque du serveur mirador plein") {
+	if code != http.StatusServiceUnavailable || !strings.Contains(corps, "disque du serveur Mirador plein") {
 		t.Errorf("disque plein : %d %q", code, corps)
 	}
 	if code, _, _ := b.get(c, "/machines"); code == http.StatusOK {

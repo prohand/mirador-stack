@@ -6,7 +6,7 @@
 {{/* Barre d'état du téléphone : couleur de la page (style iOS, SPEC § 86) ; ordinateur : sans effet. */}}{{if eq .Theme "sombre"}}<meta name="theme-color" content="#0C0D10">{{else if eq .Theme "clair"}}<meta name="theme-color" content="#F7F7F8">{{else}}<meta name="theme-color" content="#F7F7F8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C0D10" media="(prefers-color-scheme: dark)">{{end}}
 {{template "tete-app"}}
-<title>{{.Titre}} — mirador</title>
+<title>{{.Titre}} — Mirador</title>
 <link rel="preload" href="{{statique "polices/inter-400.woff2"}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{statique "mirador.css"}}">
 <link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
@@ -20,7 +20,7 @@
 <div class="appli menu-{{.Disposition}}{{if .Replie}} replie{{end}}" id="appli" data-replie-defaut="{{if .Replie}}1{{else}}0{{end}}">
   <aside class="barre">
     <div class="barre-tete">
-      <a class="logo" href="/" title="mirador"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3E63DD"></rect><path d="M7 20 L12.5 12.5 L17 18 L20.5 13.5 L25 20" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path></svg><span class="txt">mirador</span></a>
+      <a class="logo" href="/" title="Mirador"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3E63DD"></rect><path d="M7 20 L12.5 12.5 L17 18 L20.5 13.5 L25 20" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path></svg><span class="txt">Mirador</span></a>
       <button type="button" class="replier" data-replier aria-label="{{t "Replier ou déplier le menu"}}" title="{{t "Replier ou déplier le menu"}}">{{/* Icône « panneau latéral » (SPEC § 226.14) : la petite flèche se retourne quand le menu est replié (dessinée ici, pas dans le sprite, pour que le CSS l'atteigne). */}}<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="fleche" d="M16 10l-2 2 2 2"/></svg></button>
     </div>
     <button type="button" class="aller" data-aller title="{{t "Aller à une machine, un tableau ou une page (Ctrl+K)"}}"><svg class="icone"><use href="#i-loupe"></use></svg><span>{{t "Aller à…"}}</span><kbd>{{t "Ctrl K"}}</kbd></button>

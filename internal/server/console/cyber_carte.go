@@ -128,7 +128,7 @@ func (c *Console) attaquesDepuis(ctx context.Context, pays string, debut, t time
 		}
 	}
 	c.ecrireEchecs(ctx, t)
-	compter("connexions ratées à mirador", `SELECT ip, sum(n) FROM console_echecs WHERE jour >= ? GROUP BY ip ORDER BY 2 DESC, 1 LIMIT ?`,
+	compter("connexions ratées à Mirador", `SELECT ip, sum(n) FROM console_echecs WHERE jour >= ? GROUP BY ip ORDER BY 2 DESC, 1 LIMIT ?`,
 		func(a *adresseCyber, n int) { a.Mirador = n })
 	compter("attaques web", `SELECT adresse, sum(n) FROM cyber_evenements WHERE type = '`+cyber.WebAttaque+`' AND seau >= ? AND adresse != '' GROUP BY adresse ORDER BY 2 DESC, 1 LIMIT ?`,
 		func(a *adresseCyber, n int) { a.Web = n })
@@ -310,7 +310,7 @@ func (v *carteAttaquesVue) lienPays(code string) string {
 
 // nomsAttaques : ce qui a reçu l'essai (la carte et le grand écran).
 var nomsAttaques = map[string]string{"": "Toutes", attaques.Messagerie: "Mots de passe de messagerie", attaques.SSH: "Connexions SSH",
-	attaques.Web: "Attaques sur un site web", attaques.CrowdSec: "Alertes CrowdSec", attaques.Mirador: "Connexions à mirador"}
+	attaques.Web: "Attaques sur un site web", attaques.CrowdSec: "Alertes CrowdSec", attaques.Mirador: "Connexions à Mirador"}
 
 func (c *Console) carteAttaques(q *req, f filtreAttaques, b bilanAttaques) *carteAttaquesVue {
 	ctx := q.r.Context()

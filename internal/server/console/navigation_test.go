@@ -87,7 +87,7 @@ func TestNavigationPages(t *testing.T) {
 	}
 	_, corps, _ := b.get(c, "/rules/edit/AgentMuet")
 	for _, attendu := range []string{`<nav class="fil-ariane"`, `<a href="/rules">Règles</a>`,
-		`<h1>Agent muet <small class="doux">AgentMuet</small></h1>`, "<title>Agent muet — mirador</title>"} {
+		`<h1>Agent muet <small class="doux">AgentMuet</small></h1>`, "<title>Agent muet — Mirador</title>"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page d'une règle : %q absent", attendu)
 		}

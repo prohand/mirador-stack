@@ -66,7 +66,7 @@ func TestCarteAttaques(t *testing.T) {
 	// 12 par un site web, 1 par mirador ; 203.0.113.30, bloquée ailleurs, ne
 	// compte pas deux fois.
 	corps := page("")
-	pageContient(t, corps, []string{"<b>13</b><span>", "adresses ont passé le pare-feu", "<b>2</b><span>", "arrêtées par le pare-feu", "Attaques sur un site web", "Connexions à mirador"}, []string{"203.0.113.91", "Alertes CrowdSec"})
+	pageContient(t, corps, []string{"<b>13</b><span>", "adresses ont passé le pare-feu", "<b>2</b><span>", "arrêtées par le pare-feu", "Attaques sur un site web", "Connexions à Mirador"}, []string{"203.0.113.91", "Alertes CrowdSec"})
 	if n := strings.Count(corps, `class="adresse-ip`) + strings.Count(corps, "/address?ip="); n == 0 {
 		t.Error("tableau vide")
 	}
@@ -202,7 +202,7 @@ func TestCompteurDirect(t *testing.T) {
 func TestNomsAttaquesTraduits(t *testing.T) {
 	for _, m := range []map[string]string{nomsAttaques, nomsTuiles} {
 		for cle, x := range m {
-			if x != "SSH" && x != "CrowdSec" && x != "mirador" && i18n.T(i18n.EN, x) == x {
+			if x != "SSH" && x != "CrowdSec" && x != "Mirador" && i18n.T(i18n.EN, x) == x {
 				t.Errorf("%s : %q sans traduction", cle, x)
 			}
 		}

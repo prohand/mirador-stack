@@ -2,7 +2,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="{{statique "icones/icone-apple-180.png"}}">
 <link rel="icon" type="image/png" sizes="192x192" href="{{statique "icones/icone-192.png"}}">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="mirador">{{end}}
+<meta name="apple-mobile-web-app-title" content="Mirador">{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
 {{define "code2fa-toujours"}}<label class="code toujours">{{t "Code 2FA"}} <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}" pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456"></label>{{end}}
 {{/* Toujours montré, même en mode administration, mais pas obligatoire (SPEC § 452). */}}{{define "code2fa-visible"}}<label class="code toujours">{{t "Code 2FA"}} <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123456"></label>{{end}}
@@ -377,7 +377,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 <div class="ligne ligne-cert"><label class="case"><input type="checkbox" name="certificat" value="1"{{if $s.Certificat}} checked{{end}}> {{t "Alerter avant l'expiration du certificat du site"}}</label>
 <label class="case"><input name="certificat_jours" value="{{if $s.Certificat}}{{$s.Certificat}}{{else}}14{{end}}" size="3" maxlength="2" inputmode="numeric" aria-label="{{t "jours avant"}}"> {{t "jours avant"}}</label></div></div></details>
 <details class="avance"{{if or $s.Machine $s.Intervalle $s.Lente (and $s.Depuis (ne $s.Depuis "serveur"))}} open{{end}}><summary>{{t "Options : faite depuis, fréquence, lenteur, machine liée"}}</summary><div class="corps-avance">
-<div class="ligne">{{if gt (len .Depuis) 1}}<label>{{t "Faite depuis"}} <select name="depuis">{{range .Depuis}}<option value="{{.}}"{{if eq . $s.Depuis}} selected{{end}}>{{if eq . "serveur"}}{{t "Serveur mirador (extérieur)"}}{{else}}{{tf "Collecteur « %s »" .}}{{end}}</option>{{end}}</select></label>{{else}}{{range .Depuis}}<input type="hidden" name="depuis" value="{{.}}">{{end}}{{end}}
+<div class="ligne">{{if gt (len .Depuis) 1}}<label>{{t "Faite depuis"}} <select name="depuis">{{range .Depuis}}<option value="{{.}}"{{if eq . $s.Depuis}} selected{{end}}>{{if eq . "serveur"}}{{t "Serveur Mirador (extérieur)"}}{{else}}{{tf "Collecteur « %s »" .}}{{end}}</option>{{end}}</select></label>{{else}}{{range .Depuis}}<input type="hidden" name="depuis" value="{{.}}">{{end}}{{end}}
 <label>{{t "Toutes les"}} <input name="intervalle" value="{{$s.Intervalle}}" placeholder="60s" size="6" maxlength="10"></label>
 <label>{{t "Lente au-delà de"}} <input name="lente" value="{{$s.Lente}}" placeholder="1s" size="5" maxlength="10"></label></div>
 <label>{{t "Machine liée (facultatif)"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{range .Toutes}}<option{{if eq . $s.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label></div></details>
@@ -476,7 +476,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 
 {{/* mirador sur cette machine (SPEC § 124) : agent et assistant root, ou collecteur et compagnon. */}}
 {{define "bloc-mirador"}}{{$b := .B}}{{/* Replié (SPEC § 261) : versions des deux morceaux dans le titre. */}}<details class="carte bloc-mirador section-surveillance" id="mirador" data-memoire-ouvert="mirador">
-<summary class="entete-mirador"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-ecran"></use></svg></span><h2>{{t "mirador sur cette machine"}}</h2><small class="doux">{{$b.Premier.Nom}}{{with $b.Premier.Version}} {{.}}{{end}}{{if not $b.Second.Absent}} · {{$b.Second.Nom}}{{with $b.Second.Version}} {{.}}{{end}}{{end}}</small></summary>
+<summary class="entete-mirador"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-ecran"></use></svg></span><h2>{{t "Mirador sur cette machine"}}</h2><small class="doux">{{$b.Premier.Nom}}{{with $b.Premier.Version}} {{.}}{{end}}{{if not $b.Second.Absent}} · {{$b.Second.Nom}}{{with $b.Second.Version}} {{.}}{{end}}{{end}}</small></summary>
 <div class="entete-mirador"><small class="doux">{{t "deux morceaux, installés ensemble"}}</small>
 {{if and .Admin $b.Actualiser}}<form method="post" class="actualiser" title="{{t "La machine relit sa configuration et relance l'assistant root (certificats, SMART, pare-feu) : environ 1 min"}}">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="actualiser"><button class="secondaire petit">{{t "Actualiser"}}</button></form>{{end}}</div>
 <div class="duo-mirador">{{template "morceau-mirador" $b.Premier}}<div class="lien-duo" aria-hidden="true"><span>{{$b.Fleche}}</span><i>←</i></div>{{template "morceau-mirador" $b.Second}}</div>
@@ -493,7 +493,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 <div><small>{{t "Lignes filterlog"}}</small><b>{{if $p.Filterlog1h}}{{t "reçues"}}{{else}}{{t "aucune depuis 1 h"}}{{end}}</b><em>{{if $p.Filterlog1h}}{{tf "%s sur 1 h" (nombre $p.Filterlog1h)}}{{else}}{{t "application filterlog et niveau « info » dans la destination syslog d'OPNsense"}}{{end}}</em></div>
 {{else}}<div><small>{{t "Pare-feu détecté (assistant root)"}}</small><b>{{if $p.Gestion}}{{$p.Gestion}}{{else if $p.Outil}}{{$p.Outil}}{{else}}{{t "inconnu"}}{{end}}</b><em>{{if $p.Outil}}{{if eq $p.Outil "aucun"}}{{t "aucun outil de pare-feu"}}{{else}}{{tf "INPUT en %s" $p.Politique}} · {{$p.Regles}} {{accord $p.Regles "règle(s)"}}{{end}}{{else}}{{t "pas encore relevé"}}{{end}}</em></div>
 <div><small>{{t "Journalisation des blocages"}}</small>{{if not $p.JournalConnu}}<b>{{t "inconnue"}}</b><em>{{t "assistant root à mettre à jour (0.6.29 ou plus)"}}</em>{{else if eq $p.Journal 0}}<b>{{t "aucune règle"}}</b><em>{{t "le noyau jette les paquets sans rien écrire"}}</em>{{else}}<b>{{t "oui"}}{{with $p.Prefixes}} · {{range $i, $x := .}}{{if $i}}, {{end}}<code>{{$x}}</code>{{end}}{{end}}</b><em>{{if $p.SansLimite}}{{tf "%d règle(s) sans limite de débit" $p.SansLimite}}{{else}}{{t "débit limité"}}{{end}}</em>{{end}}</div>{{end}}
-<div><small>{{t "Reçu par mirador"}}</small><b>{{nombre $p.Recus24h}} {{accord $p.Recus24h "bloqué(s)"}} {{t "sur 24 h"}}</b><em>{{if $p.Dernier.IsZero}}{{t "aucun depuis le démarrage du serveur"}}{{else}}{{tf "dernier %s" (depuisMs $p.Dernier.UnixMilli)}}{{end}}{{if $p.NbIP}} · {{$p.NbIP}} {{accord $p.NbIP "adresse(s)"}} · {{tf "%d pays" $p.NbPays}}{{end}}</em></div>
+<div><small>{{t "Reçu par Mirador"}}</small><b>{{nombre $p.Recus24h}} {{accord $p.Recus24h "bloqué(s)"}} {{t "sur 24 h"}}</b><em>{{if $p.Dernier.IsZero}}{{t "aucun depuis le démarrage du serveur"}}{{else}}{{tf "dernier %s" (depuisMs $p.Dernier.UnixMilli)}}{{end}}{{if $p.NbIP}} · {{$p.NbIP}} {{accord $p.NbIP "adresse(s)"}} · {{tf "%d pays" $p.NbPays}}{{end}}</em></div>
 </div>
 {{if eq $p.Conseil "limite"}}<div class="pf-conseil attention"><b>{{t "Conseil : limiter le débit de la journalisation."}}</b> {{t "Sans limite, un balayage peut écrire des milliers de lignes par seconde dans le journal. Les paquets restent bloqués ; seule l'écriture est limitée. À copier :"}}
 {{template "pf-commandes" $p.Commandes}}</div>
@@ -512,7 +512,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 <label class="pf-case"><input type="checkbox" name="sortants" value="1" {{if $p.R.Sortants}}checked{{end}}> {{t "Sortants (vers Internet)"}}</label></div>
 {{if $p.Equipement}}<label class="pf-case"><input type="checkbox" name="garder_filterlog" value="1" {{if $p.GarderFL}}checked{{end}}> <span>{{t "Garder aussi les lignes filterlog dans Logs"}}<small>{{tf "réglage du collecteur %s (tous ses pare-feu) ; plusieurs Go par jour : à réserver au dépannage" $p.Collecteur}}</small></span></label>
 {{else}}<label class="pf-case"><input type="checkbox" name="garder_lignes" value="1" {{if $p.R.GarderLignes}}checked{{end}}> <span>{{t "Garder aussi les lignes du pare-feu dans Logs"}}<small>{{t "décoché : comptées seulement (adresse, port, règle) ; moins de logs rangés"}}</small></span></label>{{end}}
-<div class="pf-boutons">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button><small class="aide">{{t "mirador ne modifie jamais le pare-feu de la machine."}}</small></div>
+<div class="pf-boutons">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button><small class="aide">{{t "Mirador ne modifie jamais le pare-feu de la machine."}}</small></div>
 </form>{{end}}
 </details>{{end}}
 {{/* Bloc « IPv6 globale » de la page d'une machine (SPEC § 229). */}}
@@ -527,7 +527,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 {{if .Ouverte}}<div class="pf-conseil erreur"><b>{{t "Le pare-feu IPv6 de la machine laisse tout passer."}}</b> {{t "Seul le pare-feu de la box protège alors ces ports. À vérifier :"}}
 <ol><li>{{t "le pare-feu IPv6 de la box (souvent « bloquer les connexions entrantes ») ;"}}</li>
 <li>{{t "depuis une connexion extérieure (téléphone en 4G, autre réseau), avec IPv6 :"}}<pre>{{.Essai}}</pre><small class="aide">{{t "« succeeded » ou « open » : le port est joignable depuis Internet."}}</small></li>
-<li>{{t "bloquer par défaut en IPv6 sur la machine. Avec ufw : IPV6=yes dans /etc/default/ufw, puis « ufw reload »."}} {{t "Avec iptables seul : reprendre les règles dans ip6tables (en gardant l'accès SSH), puis netfilter-persistent save. mirador ne modifie jamais le pare-feu."}}</li></ol></div>
+<li>{{t "bloquer par défaut en IPv6 sur la machine. Avec ufw : IPV6=yes dans /etc/default/ufw, puis « ufw reload »."}} {{t "Avec iptables seul : reprendre les règles dans ip6tables (en gardant l'accès SSH), puis netfilter-persistent save. Mirador ne modifie jamais le pare-feu."}}</li></ol></div>
 {{else if .Inconnue}}<div class="pf-conseil attention"><b>{{t "Pare-feu IPv6 pas encore relevé."}}</b> {{t "À lancer sur la machine (« -P INPUT ACCEPT » : tout passe en IPv6) :"}}<pre>sudo ip6tables -S INPUT</pre></div>{{end}}
 </details>{{end}}
 {{define "pf-commandes"}}{{range $i, $c := .}}{{if eq $i 0}}<p class="pf-outil"><b>{{$c.Outil}}</b>{{if $c.Detecte}} <span class="pastille">{{t "détecté"}}</span>{{end}}</p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}
@@ -550,7 +550,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 {{if $d.SansNetflow}}<section class="carte bp-netflow"><h2>{{ic "reseau"}}{{tf "Aucun trafic par adresse reçu sur %s" (t $d.NomPeriode)}}</h2>
 <p>{{t "Cet onglet montre les adresses qui échangent le plus, d'après le résumé NetFlow d'OPNsense envoyé chaque minute par le collecteur du LAN. Jamais le contenu des échanges."}}</p>
 <ol>
-<li><b>{{t "Dans mirador"}}</b>{{t " : fiche du collecteur du LAN, partie NetFlow : activer la réception. OPNsense doit être rattaché à ce collecteur (Équipements de sa fiche), sous le même nom."}}</li>
+<li><b>{{t "Dans Mirador"}}</b>{{t " : fiche du collecteur du LAN, partie NetFlow : activer la réception. OPNsense doit être rattaché à ce collecteur (Équipements de sa fiche), sous le même nom."}}</li>
 <li><b>{{t "Sur OPNsense"}}</b>{{t " : Reporting › NetFlow : « Listening interfaces » = LAN et réseaux locaux (pas le WAN), « NAT interfaces » vide, version v9, destination = adresse et port du collecteur (dans sa fiche). Appliquer."}}</li>
 <li>{{t "Les premières lignes arrivent ici 2 minutes plus tard environ."}}</li>
 </ol></section>
@@ -794,7 +794,7 @@ d'un domaine, ses points seulement. */}}
 {{define "dom-protection"}}<li><b>{{t .Nom}}</b><span class="e"{{with .Detail}} title="{{.}}"{{end}}>{{if eq .Etat "ok"}}<span class="pastille ok">{{t "en place"}}</span>{{with .Permises}} <small>{{joindre .}}</small>{{end}}{{else}}{{if eq .Etat "erreur"}}<span class="pastille erreur">{{t "à corriger"}}</span>{{else if eq .Etat "attention"}}<span class="pastille attention">{{t "à revoir"}}</span>{{else if .Facultatif}}<span class="pastille">{{t "facultatif"}}</span>{{else}}<span class="pastille">{{t "à vérifier"}}</span>{{end}} <small>{{t .Texte}}</small>{{end}}{{range .DNS}}<br><code>{{.}}</code>{{end}}{{with .Oubliees}}<br><small>{{t "Vue sur un certificat, mais pas permise :"}} {{joindre .}}. {{t "Encore utilisée ? L'ajouter, sinon son renouvellement sera refusé."}}</small>{{end}}</span></li>{{end}}
 
 {{define "dom-certificats"}}{{$d := .D}}<div class="vivant" id="dom-certificats" data-vivant="domaines">{{if $d.CertPossede}}<section class="carte" id="certificats"><h2>{{ic "cle"}}{{t "Certificats à vérifier"}}</h2>
-{{if not $d.CertActifs}}<p>{{t "Un certificat créé sans vous permet de se faire passer pour votre site. mirador peut lire les journaux publics et prévenir. Éteint : vos noms de domaine seraient envoyés à api.certspotter.com."}}{{if $.Admin}} <a href="/settings/features#certificats">{{t "Activer"}} ›</a>{{end}}</p>
+{{if not $d.CertActifs}}<p>{{t "Un certificat créé sans vous permet de se faire passer pour votre site. Mirador peut lire les journaux publics et prévenir. Éteint : vos noms de domaine seraient envoyés à api.certspotter.com."}}{{if $.Admin}} <a href="/settings/features#certificats">{{t "Activer"}} ›</a>{{end}}</p>
 {{else}}{{if $d.Certs}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Vu"}}</th><th>{{t "Domaine"}}</th><th>{{t "Autorité"}}</th><th>{{t "Noms"}}</th><th data-etat>{{t "Pourquoi"}}</th></tr></thead><tbody>
 {{range $d.Certs}}<tr><td>{{quandS .Vu}}</td><td><b>{{.Domaine}}</b></td><td>{{.Autorite}}</td><td class="cyber-chemin"><small>{{joindre .Noms}}</small></td><td><span class="pastille {{if .Grave}}attention{{else}}info{{end}}">{{t .Raison}}</span></td></tr>
 {{end}}</tbody></table></div>{{else if and $d.CertLe (not $d.CertErreur)}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><span><b>{{t "Rien à vérifier"}}</b> · {{t "aucun certificat pour un nom nouveau, ni d'une autorité nouvelle."}} {{t "Lu"}} {{quandS $d.CertLe}}.</span></p>{{end}}

@@ -428,7 +428,7 @@ func (d *Detecteur) taches(lire func(string) []alertes.Echantillon, noter func(s
 		case (dejaVu && avant != x.empreinte || !dejaVu && suivies[p[1]]) && unitesOfficielles()[p[2]+"|"+x.empreinte]:
 			// Installation de mirador relancée (SPEC § 448) : gardé dans les
 			// changements de la machine, sans alerte.
-			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Agent, Detail: "Service de mirador mis à jour : " + p[2]}})
+			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Agent, Detail: "Service de Mirador mis à jour : " + p[2]}})
 		case !dejaVu && suivies[p[1]]:
 			evs = append(evs, nouveau{Changement: Changement{Machine: p[1], Le: t, Type: Tache, Detail: "Tâche ou service ajouté : " + p[2]}})
 		case dejaVu && avant != x.empreinte:

@@ -140,7 +140,7 @@ func (c *Console) graphiquesMail(q *req, d *donneesMail) error {
 		{Titre: "Mots de passe refusés", courbeTW: &courbeTW{Adresse: "essais"}},
 		{Titre: "Délai de livraison", Aide: "De l'arrivée sur votre serveur à l'acceptation par l'autre. Médiane : la moitié des messages part plus vite.", courbeTW: &courbeTW{Adresse: "delai"}},
 		{Titre: "File d'attente", Aide: "Messages que l'autre serveur n'a pas encore acceptés.", courbeTW: &courbeTW{Adresse: "file"}},
-		{Titre: "Boîtes les plus pleines", Aide: "mirador prévient à 95 %.", courbeTW: &courbeTW{Adresse: "boites"}},
+		{Titre: "Boîtes les plus pleines", Aide: "Mirador prévient à 95 %.", courbeTW: &courbeTW{Adresse: "boites"}},
 	} {
 		nom := x.Adresse
 		j, err := c.courbeMail(ctx, q, d, nom, g.P, v)

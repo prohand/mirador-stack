@@ -889,7 +889,7 @@ func (c *Console) pageAdresse(q *req) {
 		depuis = debutAttaques(true, q.t) // comptées par jour : 7 au plus
 	}
 	v.Refus, _, err = c.refusConsole(ctx, depuis, q.t, ip)
-	noter("connexions ratées à mirador", err)
+	noter("connexions ratées à Mirador", err)
 	v.Attaques, v.NbWeb, err = c.attaquesAdresse(q, ip, debut)
 	noter("attaques web", err)
 	if v.Web = !c.modulesCaches()["trafic_web"]; v.Web {

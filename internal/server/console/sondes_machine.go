@@ -117,7 +117,7 @@ func (c *Console) sondesMachineL(ctx context.Context, m flotte.InfoMachine, rele
 		v.DepuisDefaut = releveur // collecteur qui relève déjà la machine
 	}
 	v.SiteSansColl = m.Site != "" && v.DepuisDefaut == ""
-	v.Depuis = append(v.Depuis, depuisSonde{Nom: essais.ServeurLocal, Libelle: i18n.T(l, "serveur mirador (adresse publique seulement)")})
+	v.Depuis = append(v.Depuis, depuisSonde{Nom: essais.ServeurLocal, Libelle: i18n.T(l, "serveur Mirador (adresse publique seulement)")})
 
 	// Adresses et ports trouvés par l'agent.
 	type port struct {

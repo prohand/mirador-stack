@@ -309,6 +309,6 @@ func (p *Postier) TesterDestinataire(ctx context.Context, i int) error {
 	d := r.Destinataires[i]
 	loc, _ := time.LoadLocation(r.Fuseau)
 	m := &Message{Le: p.opt.Maintenant(), Groupe: "test", Gravite: alertes.Info, Type: "test",
-		Systeme: fmt.Sprintf("Test de mirador : ce destinataire recevra les alertes de %s.", d.Cible)}
+		Systeme: fmt.Sprintf("Test de Mirador : ce destinataire recevra les alertes de %s.", d.Cible)}
 	return p.envoyerDestinataire(ctx, d, m, r, loc)
 }

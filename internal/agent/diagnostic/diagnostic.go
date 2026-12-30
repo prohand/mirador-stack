@@ -417,7 +417,7 @@ func etapeErreurTLS(err error, hote string) Etape {
 		e.Conseil = "le port répond mais ne parle pas TLS : mauvais port, ou un équipement filtre le trafic"
 	default:
 		e.Detail = "poignée de main impossible : " + nettoyer(err.Error())
-		e.Conseil = "vérifier que l'adresse mène bien au reverse proxy HTTPS de mirador"
+		e.Conseil = "vérifier que l'adresse mène bien au reverse proxy HTTPS de Mirador"
 	}
 	return e
 }
@@ -433,11 +433,11 @@ func (d *diag) serveur(ctx context.Context) {
 	if err != nil {
 		if _, errJ := os.Stat(d.o.FichierJeton); d.o.FichierJeton != "" && errJ == nil {
 			d.ajouter(Etape{Nom: "Token", Etat: Attention, Detail: "pas encore de token : enrôlement en attente (jeton présent)",
-				Conseil: "démarrer le service, puis approuver la machine dans mirador (Machines)"})
+				Conseil: "démarrer le service, puis approuver la machine dans Mirador (Machines)"})
 			return
 		}
 		e := Etape{Nom: "Token", Etat: Echec, Detail: nettoyer(err.Error()),
-			Conseil: "ré-enrôler la machine (commande d'installation de mirador, page Machines › Ajouter)"}
+			Conseil: "ré-enrôler la machine (commande d'installation de Mirador, page Machines › Ajouter)"}
 		if errors.Is(err, fs.ErrPermission) {
 			e.Conseil = "lancer le diagnostic avec sudo (ou en administrateur) : le token n'est lisible que par le service"
 		}
@@ -512,13 +512,13 @@ func etapeReponse(code int, texte, temps string) Etape {
 		e.Etat, e.Detail = OK, "accepté par mirador-server"+temps
 	case code == http.StatusUnauthorized && strings.Contains(texte, "token refusé"):
 		e.Etat, e.Detail = Echec, "refusé par mirador-server (token inconnu ou révoqué, ou machine pas encore approuvée)"
-		e.Conseil = "regarder la machine dans mirador (Machines) : approuvée ? sinon, ré-enrôler avec la commande d'installation"
+		e.Conseil = "regarder la machine dans Mirador (Machines) : approuvée ? sinon, ré-enrôler avec la commande d'installation"
 	case code == http.StatusForbidden && strings.Contains(texte, "adresse non autorisée"):
 		e.Etat, e.Detail = Echec, "refusé : la machine envoie depuis une adresse non autorisée pour ce token"
-		e.Conseil = "fiche de la machine dans mirador : autoriser la nouvelle adresse (bouton proposé), ou corriger l'adresse de sortie (NAT, tunnel)"
+		e.Conseil = "fiche de la machine dans Mirador : autoriser la nouvelle adresse (bouton proposé), ou corriger l'adresse de sortie (NAT, tunnel)"
 	case code == http.StatusForbidden && strings.Contains(texte, "autre machine"):
 		e.Etat, e.Detail = Echec, "refusé : ce token est lié à une autre machine (copie du token, ou machine réinstallée)"
-		e.Conseil = "fiche de la machine dans mirador : délier le token de l'ancienne machine, ou ré-enrôler celle-ci"
+		e.Conseil = "fiche de la machine dans Mirador : délier le token de l'ancienne machine, ou ré-enrôler celle-ci"
 	case code == http.StatusTooManyRequests:
 		e.Etat, e.Detail = Attention, "le serveur limite cette adresse : « "+texte+" »"
 		e.Conseil = "attendre quelques minutes ; si cela dure, trop d'échecs viennent de cette adresse (autres agents mal réglés derrière le même NAT ?)"
@@ -535,8 +535,8 @@ func etapeReponse(code int, texte, temps string) Etape {
 		e.Etat, e.Detail = Echec, fmt.Sprintf("HTTP %d : redirection (non suivie, elle ferait perdre le token)", code)
 		e.Conseil = "mettre dans MIRADOR_SERVEUR l'adresse finale (https://, bon nom), sans redirection"
 	case code == http.StatusUnauthorized || code == http.StatusForbidden || code == http.StatusProxyAuthRequired:
-		e.Etat, e.Detail = Echec, fmt.Sprintf("HTTP %d sans le message de mirador : refusé avant mirador-server", code)
-		e.Conseil = "un équipement devant mirador (reverse proxy, tunnel, pare-feu applicatif) bloque l'agent : autoriser /api/agent/ sans authentification"
+		e.Etat, e.Detail = Echec, fmt.Sprintf("HTTP %d sans le message de Mirador : refusé avant mirador-server", code)
+		e.Conseil = "un équipement devant Mirador (reverse proxy, tunnel, pare-feu applicatif) bloque l'agent : autoriser /api/agent/ sans authentification"
 	default:
 		e.Etat, e.Detail = Echec, fmt.Sprintf("réponse inattendue HTTP %d", code)
 		if texte != "" {
@@ -675,7 +675,7 @@ func Ecrire(w io.Writer, produit string, etapes []Etape) int {
 	case attentions > 0:
 		fmt.Fprintln(w, "Verdict : l'envoi passe, avec des points à surveiller (ci-dessus).")
 	default:
-		fmt.Fprintln(w, "Verdict : tout est bon, la machine peut envoyer à mirador.")
+		fmt.Fprintln(w, "Verdict : tout est bon, la machine peut envoyer à Mirador.")
 	}
 	return 0
 }

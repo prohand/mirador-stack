@@ -241,7 +241,7 @@ func TestImportRefus(t *testing.T) {
 		"inconnu":          "a: 1\n",
 		"champ inconnu":    "groups:\n  - name: g\n    rules:\n      - alert: X\n        expr: up\n        inconnu: 1\n",
 		"version":          "version: 2\nregles: []\n",
-		"mirador invalide": "version: 1\nregles:\n  - nom: X\n    expr: 'info(up)'\n    gravite: warning\n",
+		"Mirador invalide": "version: 1\nregles:\n  - nom: X\n    expr: 'info(up)'\n    gravite: warning\n",
 	} {
 		if _, err := Importer(strings.NewReader(txt), "f.yml"); err == nil {
 			t.Errorf("%s accepté", nom)

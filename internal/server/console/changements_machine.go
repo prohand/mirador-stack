@@ -122,7 +122,7 @@ func (c *Console) lignesChangements(ctx context.Context, instance string, debut,
 		}
 	}
 	for _, e := range c.auditMachine(ctx, instance, debut, fin, max/2, l) {
-		out = append(out, ligneChangement{Le: time.Unix(e.T, 0), Titre: i18n.T(l, "Réglage"), Detail: e.Nom, Source: i18n.T(l, "audit mirador")})
+		out = append(out, ligneChangement{Le: time.Unix(e.T, 0), Titre: i18n.T(l, "Réglage"), Detail: e.Nom, Source: i18n.T(l, "audit Mirador")})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Le.After(out[j].Le) })
 	return out

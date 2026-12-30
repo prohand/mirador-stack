@@ -188,7 +188,7 @@ func (c *Console) exportSchemaPage(q *req) {
 // piedSchema : « mirador · Schéma réseau · Logique (IP, VLAN) · tous les
 // sites · 13/12/2026 15:04 ».
 func piedSchema(q *req, d *donneesSchema) string {
-	return strings.Join([]string{"mirador", q.T("Schéma réseau"), d.NomVue, d.NomSite, q.t.In(fuseau.Load()).Format("02/01/2006 15:04")}, " · ")
+	return strings.Join([]string{"Mirador", q.T("Schéma réseau"), d.NomVue, d.NomSite, q.t.In(fuseau.Load()).Format("02/01/2006 15:04")}, " · ")
 }
 
 // --- SVG ---------------------------------------------------------------------------------

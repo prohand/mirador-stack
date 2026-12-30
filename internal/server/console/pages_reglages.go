@@ -815,7 +815,7 @@ func (c *Console) pageSauvegardes(q *req) {
 			d.ATelecharger[e.Fichier] = n
 		}
 	}
-	c.rendre(q, "sauvegardes", "Sauvegarde de mirador", "reglages", d)
+	c.rendre(q, "sauvegardes", "Sauvegarde de Mirador", "reglages", d)
 }
 
 // telechargerSauvegarde : archive locale envoyée au navigateur (copie hors

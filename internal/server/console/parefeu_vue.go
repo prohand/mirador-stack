@@ -175,7 +175,7 @@ type ligneSource struct {
 
 // Logs d'un pare-feu dans le tableau « Sources » (SPEC § 549 ; avant :
 // « reçues » et « oui, limitée », sans dire quoi).
-const journalRecu = "reçus par mirador"
+const journalRecu = "reçus par Mirador"
 
 func journalOuRien(bloques int) string {
 	if bloques == 0 {

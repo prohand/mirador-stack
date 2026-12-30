@@ -231,7 +231,7 @@ func (c *Console) lireBoites() (out map[string]boitePersonne, lues bool) {
 func (l lignePersonne) ToutSes() string {
 	out := slices.Concat(l.Comptes, l.Boites)
 	if l.Mirador != "" {
-		out = append(out, "mirador ("+l.Mirador+")")
+		out = append(out, "Mirador ("+l.Mirador+")")
 	}
 	return strings.Join(out, ", ")
 }
@@ -341,7 +341,7 @@ func (c *Console) lireAcces(ctx context.Context, t time.Time) accesParc {
 		p.mirador[x.Nom] = x
 		return err
 	})
-	c.lectureRatee(ctx, "cybersécurité : comptes de mirador", err)
+	c.lectureRatee(ctx, "cybersécurité : comptes de Mirador", err)
 	p.boites, p.boitesLues = c.lireBoites()
 	p.muettes, err = c.machinesMuettes(ctx, t)
 	c.lectureRatee(ctx, "cybersécurité : machines", err)
@@ -598,7 +598,7 @@ func (c *Console) partisCyber(ctx context.Context, t time.Time) groupeCyber {
 			g.Lignes = append(g.Lignes, y)
 		}
 		if l.Mirador1 != nil && l.Mirador1.Actif {
-			g.Lignes = append(g.Lignes, ligneCyber{Objet: x.Nom, Raisons: []raisonCyber{{"compte de mirador", x.Mirador}}, Cle: coupeCle("parti-mirador|" + x.ID), Lien: lien, Voir: "Voir la personne"})
+			g.Lignes = append(g.Lignes, ligneCyber{Objet: x.Nom, Raisons: []raisonCyber{{"compte de Mirador", x.Mirador}}, Cle: coupeCle("parti-mirador|" + x.ID), Lien: lien, Voir: "Voir la personne"})
 		}
 	}
 	return g
@@ -708,7 +708,7 @@ func (x Personne) valider() error {
 	case slices.ContainsFunc(x.Cles, func(k string) bool { return !reEmpreinteSSH.MatchString(k) }):
 		return errors.New("clé inattendue")
 	case len(x.Mirador) > 100:
-		return errors.New("compte de mirador inattendu")
+		return errors.New("compte de Mirador inattendu")
 	}
 	return nil
 }

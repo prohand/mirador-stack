@@ -172,9 +172,9 @@ func TestPageSauvegardes(t *testing.T) {
 	}
 	// Rapport de la semaine (SPEC § 236.10) : contenu.
 	txt := b.c.texteRapportSauv(ctx, m)
-	for _, attendu := range []string{"💾 mirador · sauvegardes, semaine du", "❌ En échec : 1 (pve1 · vzdump)",
+	for _, attendu := range []string{"💾 Mirador · sauvegardes, semaine du", "❌ En échec : 1 (pve1 · vzdump)",
 		"🖥️ VM ou machines sans copie récente : 2 (vm/102 web2, ct/105 dns)", "🚫 Sans aucune sauvegarde : 1 (srv-07)",
-		"📦 Stockage à regarder :", "vérification en échec", "🗄️ Base du serveur mirador : la base du serveur n'est pas sauvegardée"} {
+		"📦 Stockage à regarder :", "vérification en échec", "🗄️ Base du serveur Mirador : la base du serveur n'est pas sauvegardée"} {
 		if !strings.Contains(txt, attendu) {
 			t.Errorf("rapport : %q absent\n%s", attendu, txt)
 		}

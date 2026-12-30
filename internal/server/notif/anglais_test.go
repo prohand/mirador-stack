@@ -91,7 +91,7 @@ func TestMessageAnglaisResolu(t *testing.T) {
 	if strings.Contains(txt, "Résolu") || strings.Contains(txt, "fin ") || strings.Contains(txt, "durée") {
 		t.Errorf("français dans :\n%s", txt)
 	}
-	if ti := titreCourt(m, o); !strings.HasPrefix(ti, "mirador: resolved ") {
+	if ti := titreCourt(m, o); !strings.HasPrefix(ti, "Mirador: resolved ") {
 		t.Errorf("titre : %q", ti)
 	}
 	if c := chargeDe(m, o, 0); !strings.HasPrefix(c.Titre, "Resolved: ") || !strings.HasSuffix(c.Titre, " · nas") {
@@ -119,7 +119,7 @@ func TestModeleDepartAnglais(t *testing.T) {
 	o := r.mise(time.UTC, NomNtfy)
 	o.Modeles = map[string]Modele{ModeleResolution: ModeleDepartL(i18n.EN, ModeleResolution)}
 	m := MessageExempleL(i18n.EN, ModeleResolution, t0)
-	if ti := TitreModele(m, o); ti != "✅ mirador: 1 resolved" {
+	if ti := TitreModele(m, o); ti != "✅ Mirador: 1 resolved" {
 		t.Errorf("titre : %q", ti)
 	}
 	if txt := Texte(m, o); !strings.Contains(txt, "ended Nov 10 12:00 (duration 14 min)") {

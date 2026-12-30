@@ -25,10 +25,10 @@ const AideAlertes = `
 Alertes :
   regles                             règles (groupe, gravité, active, origine)
   regles-importer [-essai] [-desactivees] FICHIER|-
-                                     importe un fichier vmalert (system.yml…) ou mirador
+                                     importe un fichier vmalert (system.yml…) ou Mirador
                                      (export) ; rapport règle par règle ; -essai : rapport
                                      seul ; -desactivees : règles importées désactivées
-  regles-exporter                    toutes les règles au format YAML mirador
+  regles-exporter                    toutes les règles au format YAML Mirador
   regle-activer NOM | regle-desactiver NOM | regle-supprimer NOM
   alertes [-limite 50]               historique des alertes (en cours et résolues)
   etat-regles                        évaluation de chaque règle (serveur en marche)

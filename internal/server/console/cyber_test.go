@@ -132,7 +132,7 @@ func TestEchecsConsole(t *testing.T) {
 		t.Fatalf("%+v, %d, %v", l, n, err)
 	}
 	for _, u := range []string{"/cybersecurity?vue=connexions", "/address?ip=203.0.113.8"} {
-		if _, corps, _ := b.get(c, u); !strings.Contains(corps, "Connexions ratées à mirador") || !strings.Contains(corps, "203.0.113.8") {
+		if _, corps, _ := b.get(c, u); !strings.Contains(corps, "Connexions ratées à Mirador") || !strings.Contains(corps, "203.0.113.8") {
 			t.Errorf("%s : connexions ratées absentes", u)
 		}
 	}
@@ -255,7 +255,7 @@ func TestPageCyberSuite(t *testing.T) {
 	for range 10 {
 		b.c.noterEchec("203.0.113.8", "x", "essai")
 	}
-	if s := b.c.ligneResumeSecurite(t.Context(), m.Add(-7*unJour), m, i18n.FR); s != "🛡️ Cybersécurité : 12 connexions ratées à mirador" {
+	if s := b.c.ligneResumeSecurite(t.Context(), m.Add(-7*unJour), m, i18n.FR); s != "🛡️ Cybersécurité : 12 connexions ratées à Mirador" {
 		t.Errorf("résumé : %q", s)
 	}
 }

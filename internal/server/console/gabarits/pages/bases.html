@@ -44,7 +44,7 @@
 {{if $b.Erreur}}<p class="cause">{{t $b.Erreur}} (<a href="{{$b.LienExporteur}}">{{$b.Exporteur}}</a>)</p>{{end}}
 {{if not $.Admin}}<p>{{t "Un administrateur voit ici le bloc à coller."}}</p>{{else if $b.Script}}<p>{{t "À coller sur"}} <b>{{$b.Machine}}</b>{{t ", avec un compte qui a droit à Docker (root) :"}}</p>
 <div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#base-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="base-{{$i}}">{{$b.Script}}</pre></div>
-<p class="aide"><small>{{t "Le mot de passe est fabriqué sur la machine : mirador ne le voit pas. Le bloc peut être relancé sans risque."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
+<p class="aide"><small>{{t "Le mot de passe est fabriqué sur la machine : Mirador ne le voit pas. Le bloc peut être relancé sans risque."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
 {{if and $d.SauvegardesSuivies (not $b.Export) $.Admin}}{{template "faire-export" $b}}{{end}}
 <p><a href="{{$b.Lien}}">{{t "Voir le conteneur"}}</a></p></details>{{end}}</div></section>{{end}}
 {{if $d.Caches}}<details class="carte" id="caches"><summary class="entete-carte"><h2>{{ic "memoire"}}{{t "Redis et Valkey, pas suivis"}} ({{len $d.Caches}})</h2></summary>
@@ -54,7 +54,7 @@
 {{if $b.Erreur}}<p class="cause">{{t $b.Erreur}} (<a href="{{$b.LienExporteur}}">{{$b.Exporteur}}</a>)</p>{{end}}
 {{if not $.Admin}}<p>{{t "Un administrateur voit ici le bloc à coller."}}</p>{{else if $b.Script}}<p>{{t "À coller sur"}} <b>{{$b.Machine}}</b>{{t ", avec un compte qui a droit à Docker (root) :"}}</p>
 <div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#cache-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="cache-{{$i}}">{{$b.Script}}</pre></div>
-<p class="aide"><small>{{t "Le mot de passe de Redis est lu sur la machine et donné à l'exporteur, à côté : mirador ne le voit pas."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
+<p class="aide"><small>{{t "Le mot de passe de Redis est lu sur la machine et donné à l'exporteur, à côté : Mirador ne le voit pas."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
 <p><a href="{{$b.Lien}}">{{t "Voir le conteneur"}}</a></p></details>{{end}}</div></details>{{end}}
 {{if or $d.Fichiers $d.Petits $d.NonCherchees}}<section class="carte" id="fichiers"><h2>{{ic "fichier"}}{{t "Bases en fichier : SQLite et DuckDB"}}</h2>
 <p class="aide"><small>{{t "Trouvées par l'agent parmi les fichiers ouverts, toutes les 15 minutes. Il lit la taille et les 16 premiers octets, jamais les données."}}</small></p>
@@ -68,7 +68,7 @@
 <details class="carte" id="ajouter"{{if not (or $d.Bases $d.ASuivre $d.Caches $d.Fichiers $d.Petits)}} open{{end}}><summary class="entete-carte"><h2>{{ic "plus"}}{{t "Suivre une base"}}</h2></summary>
 <p><b>{{t "Sous Docker"}}</b>{{t " : "}}{{t "rien à remplir ici. L'agent de la machine trouve les bases et cette page donne le bloc à coller. Elles n'apparaissent pas ? Mettre l'agent à jour, et vérifier qu'il lit Docker (page Conteneurs)."}}</p>
 <p><b>{{t "SQLite et DuckDB"}}</b>{{t " : "}}{{t "rien à faire, l'agent Linux trouve seul celles qu'un programme garde ouvertes. Pour une base ouverte seulement de temps en temps, donner son chemin dans"}} <code>/etc/mirador-agent/agent.conf</code>{{t " : "}}<code>MIRADOR_BASES_CHEMINS=/srv/app/ventes.duckdb</code></p>
-<p><b>{{t "PostgreSQL, MySQL, MariaDB, MongoDB et Redis, sans Docker"}}</b>{{t " : "}}{{t "mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
+<p><b>{{t "PostgreSQL, MySQL, MariaDB, MongoDB et Redis, sans Docker"}}</b>{{t " : "}}{{t "Mirador ne se connecte pas à la base : un petit programme, l'exporteur, la lit avec un compte sans droit sur vos données, et le collecteur lit l'exporteur."}}</p>
 {{if not $d.Collecteurs}}<p class="message attention">{{t "Il faut un collecteur sur le même réseau local. Une base sur un VPS sans collecteur n'est pas lisible pour l'instant."}}</p>{{end}}
 <div class="base-aide"><div><h3>{{t "PostgreSQL"}}</h3><ol>
 <li>{{t "Créer le compte (psql, sur le serveur principal) :"}}<pre>CREATE USER mirador CONNECTION LIMIT 5;

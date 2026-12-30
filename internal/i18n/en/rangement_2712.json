@@ -15,7 +15,7 @@
   "Que faire : ouvrir Configuration › Règles (ou la commande « regles ») pour voir quelles règles sont en erreur et le message de PromQL. Souvent une expression modifiée à la main, ou des séries en double envoyées par une machine (token volé, agent modifié) : vérifier la machine citée.": "What to do: open Configuration › Rules (or the \"regles\" command) to see which rules are in error and the PromQL message. Often an expression changed by hand, or duplicate series sent by a machine (stolen token, modified agent): check the machine named.",
   "Réglages › Interface indique %s.": "Settings › Interface says %s.",
   "Réglages › Interface n'en indique aucune.": "Settings › Interface has none.",
-  "Sauvegarde de mirador": "mirador backup",
+  "Sauvegarde de Mirador": "Mirador backup",
   "Utiliser l'adresse de Réglages › Interface (déclarer d'abord la nouvelle adresse de retour chez le fournisseur)": "Use the address from Settings › Interface (declare the new return address at the provider first)",
   "adresse de l'interface : elle se règle dans Réglages › Interface": "interface address: it is set in Settings › Interface",
   "adresse de l'interface utilisée par la connexion unique : la changer dans Réglages › Interface": "interface address used by single sign-on: change it in Settings › Interface",

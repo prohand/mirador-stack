@@ -528,7 +528,7 @@ func (c *Console) postRapportsFichiers(q *req) {
 	}()
 	ok := q.Tf("%d rapport(s) ajouté(s)", neufs)
 	if err == nil && neufs < lus {
-		ok += " " + q.T("(les autres : déjà lus, trop vieux, ou pour un domaine que mirador ne connaît pas)")
+		ok += " " + q.T("(les autres : déjà lus, trop vieux, ou pour un domaine que Mirador ne connaît pas)")
 	}
 	c.retour(q, retourRapports(q.r.PostFormValue("serveur")), err, ok)
 }

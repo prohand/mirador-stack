@@ -31,7 +31,7 @@ func TestManifesteAnglais(t *testing.T) {
 	for _, r := range m.Shortcuts {
 		noms[r.URL] = r.Name
 	}
-	if noms["/alerts"] != "Alerts" || noms["/mirador-health"] != "mirador health" {
+	if noms["/alerts"] != "Alerts" || noms["/mirador-health"] != "Mirador health" {
 		t.Errorf("raccourcis : %v", noms)
 	}
 	if adresseManifeste(i18n.EN) == adresseManifeste(i18n.FR) {

@@ -179,7 +179,7 @@ func TestMotDePasseSimple(t *testing.T) {
 			t.Errorf("%q accepté", m)
 		}
 	}
-	acceptes := []string{"une longue phrase de passe", "mot de passe de bob", "correct cheval pile agrafe", "x7#Lq9!vT2pd", "mirador veille sur mes machines",
+	acceptes := []string{"une longue phrase de passe", "mot de passe de bob", "correct cheval pile agrafe", "x7#Lq9!vT2pd", "Mirador veille sur mes machines",
 		"jean.dupont aime les longues phrases"}
 	for _, m := range acceptes {
 		if err := VerifierSimple(m, "jean.dupont"); err != nil {

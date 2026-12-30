@@ -44,7 +44,7 @@ func TestBlocMirador(t *testing.T) {
 		return corps[i:min(len(corps), i+6000)]
 	}
 	web1 := bloc("web1")
-	for _, attendu := range []string{"mirador sur cette machine", "<b>mirador-agent</b> <code>0.6.15</code>", ">sans root</span>",
+	for _, attendu := range []string{"Mirador sur cette machine", "<b>mirador-agent</b> <code>0.6.15</code>", ">sans root</span>",
 		"mirador-agent (pas root)", "vers le serveur seulement, aucun port ouvert",
 		"<b>Assistant root</b> <code>0.6.15</code>", ">root · sans réseau</span>", "il y a 4 min · prochain dans 11 min",
 		">pare-feu</span>", ">SMART · 2 disques</span>", ">certificats · 4</span>", "Pourquoi deux morceaux", `value="actualiser"`} {

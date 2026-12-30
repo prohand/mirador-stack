@@ -124,7 +124,7 @@ func TestSchemaExportHebergement(t *testing.T) {
 	xmlBienForme(t, "SVG", svg)
 	sansAttributEnDouble(t, "SVG", svg)
 	for _, attendu := range []string{`xmlns="http://www.w3.org/2000/svg"`, "<style>", "--carte:", ".sr-noeud .nom", `<symbol id="i-machines"`,
-		`xlink:href="#i-machines"`, "+ 5 autres", ">pve1<", "mirador · Schéma réseau · Hébergement · tous les sites"} {
+		`xlink:href="#i-machines"`, "+ 5 autres", ">pve1<", "Mirador · Schéma réseau · Hébergement · tous les sites"} {
 		if !strings.Contains(html.UnescapeString(svg), attendu) {
 			t.Errorf("SVG : %q absent", attendu)
 		}

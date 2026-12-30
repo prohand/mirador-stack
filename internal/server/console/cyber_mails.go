@@ -74,7 +74,7 @@ func (c *Console) comptesOubliesCyber(ctx context.Context, t time.Time) groupeCy
 // § 488). Toutes les façons de se connecter comptent, et les appareils restés
 // connectés.
 func (c *Console) miradorOubliesCyber(ctx context.Context, t time.Time) groupeCyber {
-	g := groupeCyber{Gravite: "info", Titre: "Comptes de mirador pas utilisés depuis trois mois",
+	g := groupeCyber{Gravite: "info", Titre: "Comptes de Mirador pas utilisés depuis trois mois",
 		Aide: "Un compte oublié est une porte de plus. S'il ne sert plus : le désactiver dans la page Utilisateurs. Compte de secours : « C'est voulu »."}
 	ouvertes := map[string]bool{}
 	for _, s := range c.sessions.Lister() {
@@ -101,7 +101,7 @@ func (c *Console) miradorOubliesCyber(ctx context.Context, t time.Time) groupeCy
 		g.Lignes = append(g.Lignes, ligneCyber{Objet: nom, Raisons: r, Cle: coupeCle("mirador-oubli|" + nom), Lien: "/users", Voir: "Page Utilisateurs"})
 		return nil
 	})
-	c.lectureRatee(ctx, "cybersécurité : comptes de mirador", err)
+	c.lectureRatee(ctx, "cybersécurité : comptes de Mirador", err)
 	return g
 }
 
@@ -112,7 +112,7 @@ const attente2FA = 7 * 24 * time.Hour
 // semaine repart quand un administrateur efface la 2FA, change le mot de
 // passe ou réactive le compte.
 func (c *Console) miradorSans2FACyber(ctx context.Context, t time.Time) groupeCyber {
-	g := groupeCyber{Gravite: "attention", Titre: "Comptes de mirador sans 2FA depuis une semaine",
+	g := groupeCyber{Gravite: "attention", Titre: "Comptes de Mirador sans 2FA depuis une semaine",
 		Aide: "Le premier qui a son mot de passe crée la 2FA à sa place et entre. Demander à la personne de se connecter une fois ; sinon désactiver ou supprimer le compte."}
 	err := c.parcourirLignes(ctx, `SELECT nom, role, cree_le FROM utilisateurs u WHERE desactive = 0 AND totp = '' AND oidc_sujet = '' AND cree_le < ?1
 		AND NOT EXISTS (SELECT 1 FROM audit WHERE le >= ?1 AND objet = u.nom AND action IN ('utilisateur_2fa_reinitialiser', 'utilisateur_mot_de_passe', 'utilisateur_activer'))
@@ -141,7 +141,7 @@ func (c *Console) transfertsCyber(ctx context.Context, t time.Time) []groupeCybe
 	nouveaux := groupeCyber{Gravite: "attention", Titre: "Nouveaux transferts de mails vers l'extérieur",
 		Aide: "Une règle de tri envoie une copie à une adresse jamais vue : c'est ce que fait un pirate après un vol de mot de passe. Demander à la personne ; sinon changer son mot de passe et retirer la règle. Normal : « C'est voulu ». Le point part 30 jours après la dernière copie."}
 	anciens := groupeCyber{Gravite: "info", Titre: "Transferts de mails vers l'extérieur",
-		Aide: "Ces copies partaient déjà quand mirador a commencé à regarder. À vérifier une fois avec la personne, puis « C'est voulu ». Le point part 30 jours après la dernière copie."}
+		Aide: "Ces copies partaient déjà quand Mirador a commencé à regarder. À vérifier une fois avec la personne, puis « C'est voulu ». Le point part 30 jours après la dernière copie."}
 	if c.opt.Messagerie == nil {
 		return nil
 	}

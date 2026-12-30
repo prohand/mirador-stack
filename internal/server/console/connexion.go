@@ -41,7 +41,7 @@ func (c *Console) baseEnPanne(w http.ResponseWriter, r *http.Request, err error)
 	c.journal.Error("console : connexion impossible, base en panne", "erreur", err)
 	texte := "base indisponible"
 	if err != nil && strings.Contains(err.Error(), "database or disk is full") {
-		texte = "disque du serveur mirador plein : libérer de la place sur cette machine, puis se reconnecter (pas besoin de redémarrer)"
+		texte = "disque du serveur Mirador plein : libérer de la place sur cette machine, puis se reconnecter (pas besoin de redémarrer)"
 	}
 	http.Error(w, i18n.T(langueRequete(r), texte), http.StatusServiceUnavailable)
 }
@@ -381,7 +381,7 @@ func (c *Console) echecEtapeCode(w http.ResponseWriter, r *http.Request, s *auth
 	}
 	// Le mot de passe était bon : s'il ne s'agit pas d'une faute de
 	// frappe, quelqu'un d'autre le connaît.
-	c.prevenirSecurite("2fa|"+u.Nom, "⚠️ mirador : "+raison+" pour « "+u.Nom+" » après un mot de passe juste.\nAdresse : "+ip+
+	c.prevenirSecurite("2fa|"+u.Nom, "⚠️ Mirador : "+raison+" pour « "+u.Nom+" » après un mot de passe juste.\nAdresse : "+ip+
 		"\nSi ce n'est pas vous : changer le mot de passe de ce compte.", t)
 	essais := 0
 	c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.EssaisCode++; essais = x.EssaisCode })
@@ -415,7 +415,7 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 		}
 		restants, _ := auth.CodesSecoursRestants(r.Context(), c.db, u.ID)
 		c.journal.Warn("console : connexion avec un code de secours", "ip", ip, "utilisateur", u.Nom, "restants", restants)
-		c.prevenirSecurite("secours|"+u.Nom, "🛟 mirador : « "+u.Nom+" » s'est connecté avec un code de secours.\nAdresse : "+ip+
+		c.prevenirSecurite("secours|"+u.Nom, "🛟 Mirador : « "+u.Nom+" » s'est connecté avec un code de secours.\nAdresse : "+ip+
 			"\nCodes restants : "+strconv.Itoa(restants)+".\nSi ce n'est pas vous : changer le mot de passe et recréer la 2FA.", t)
 		c.reussir(w, r, s, u.Nom, ip, t)
 		return
@@ -700,7 +700,7 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 	}
 	c.journal.Info("console : connexion", "ip", ip, "utilisateur", nom)
 	if nouvelle {
-		c.prevenirSecurite("adresse|"+nom+"|"+auth.CleAdresse(ip), "🔑 mirador : connexion de « "+nom+" » depuis une nouvelle adresse : "+ip+
+		c.prevenirSecurite("adresse|"+nom+"|"+auth.CleAdresse(ip), "🔑 Mirador : connexion de « "+nom+" » depuis une nouvelle adresse : "+ip+
 			"\nSi ce n'est pas vous : fermer la session (page Sécurité) et changer le mot de passe.", t)
 	}
 	// « Rester connecté sur cet appareil » (SPEC § 78) : cookie daté et

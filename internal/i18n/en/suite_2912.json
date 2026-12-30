@@ -1,8 +1,8 @@
 {
   "pris en charge par %s le %s à %s": "acknowledged by %s on %s at %s",
   "Le début et la fin seulement ; entre les deux, à lire plus bas : %d.": "Only the start and the end; in between, to read below: %d.",
-  "Une fois par mois, mirador télécharge et relit sa dernière copie distante. Celle-ci est abîmée ou absente : elle ne servirait à rien si le serveur était perdu. Vérifier la destination (disque, place, règle qui efface les fichiers), puis lancer « Sauvegarder maintenant ». La nouvelle copie est relue aussitôt : l'alerte se ferme si elle est bonne.": "Once a month, mirador downloads its last remote copy and reads it back. This one is damaged or missing: it would be useless if the server were lost. Check the destination (disk, space, rule that deletes files), then run \"Back up now\". The new copy is read back at once: the alert closes if it is good.",
-  "Copie distante de mirador illisible": "Mirador remote copy unreadable",
+  "Une fois par mois, Mirador télécharge et relit sa dernière copie distante. Celle-ci est abîmée ou absente : elle ne servirait à rien si le serveur était perdu. Vérifier la destination (disque, place, règle qui efface les fichiers), puis lancer « Sauvegarder maintenant ». La nouvelle copie est relue aussitôt : l'alerte se ferme si elle est bonne.": "Once a month, Mirador downloads its last remote copy and reads it back. This one is damaged or missing: it would be useless if the server were lost. Check the destination (disk, space, rule that deletes files), then run \"Back up now\". The new copy is read back at once: the alert closes if it is good.",
+  "Copie distante de Mirador illisible": "Mirador remote copy unreadable",
   "Copie %s": "Copy %s",
   "copie abîmée": "copy damaged",
   "copie bonne": "copy good",

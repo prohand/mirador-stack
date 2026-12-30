@@ -48,7 +48,7 @@ type donneesDirect struct {
 
 // nomsTuiles : plus courts que ceux de la page, lus de loin.
 var nomsTuiles = map[string]string{"flux": "Arrêtées par le pare-feu", attaques.Messagerie: "Messagerie", attaques.SSH: "SSH",
-	attaques.Web: "Sites web", attaques.CrowdSec: "CrowdSec", attaques.Mirador: "mirador"}
+	attaques.Web: "Sites web", attaques.CrowdSec: "CrowdSec", attaques.Mirador: "Mirador"}
 
 func (c *Console) pageAttaquesDirect(q *req) {
 	ctx := q.r.Context()
@@ -111,7 +111,7 @@ func (c *Console) lignePassee(l i18n.Langue, e attaques.Evenement) ligneAttaque 
 		}
 		x.Quoi += " · " + i18n.T(l, scenarioCS(e.Detail))
 	case attaques.Mirador:
-		x.Quoi = i18n.T(l, "Connexion à mirador refusée")
+		x.Quoi = i18n.T(l, "Connexion à Mirador refusée")
 	}
 	return x
 }

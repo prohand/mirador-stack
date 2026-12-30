@@ -149,7 +149,7 @@ func (c *Console) direRapport(ctx context.Context, t time.Time) {
 
 // texteRapportMois : les chiffres du mois, et ceux d'avant entre parenthèses.
 func texteRapportMois(l i18n.Langue, v vueRapport, base string) string {
-	b := []string{"🛡️ " + i18n.Tf(l, "mirador · sécurité, %s", v.Titre)}
+	b := []string{"🛡️ " + i18n.Tf(l, "Mirador · sécurité, %s", v.Titre)}
 	ligne := func(nom string, n, avant int, toujours bool) {
 		if n == 0 && !toujours {
 			return

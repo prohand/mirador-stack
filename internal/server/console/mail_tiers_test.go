@@ -68,10 +68,10 @@ func TestMailTiers(t *testing.T) {
 	// État : ce que le DNS et les ports ont dit.
 	if _, err := b.c.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.resultats', ?, 1, 'x')`,
 		fmt.Sprintf(`{"edition":8,"envoi":{"203.0.113.8":{"etat":"erreur","texte":"aucun nom : des mails seront refusés"}},"le":%[1]d,"domaines":{"example.org":{"autoconfig":{"texte":"absent (facultatif)"},"autodiscover":{"etat":"ok","texte":"mène à votre serveur","detail":"203.0.113.7"},"releve":{"MX":"mail.example.org, relais.example.com"}}},"serveurs":{"mail.example.org":{"adresses":{"203.0.113.7":{"etat":"ok","texte":"le bon nom","detail":"mail.example.org"},"2001:db8::7":{"etat":"erreur","texte":"aucun nom : des mails seront refusés"}},
-		"ports":{"25":{"texte":"pas de réponse depuis mirador"},"465":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[3]d},"993":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[1]d}}}}}`, T-3600, T-80*86400, T+5*86400)); err != nil {
+		"ports":{"25":{"texte":"pas de réponse depuis Mirador"},"465":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[3]d},"993":{"etat":"ok","texte":"valable","debut":%[2]d,"fin":%[1]d}}}}}`, T-3600, T-80*86400, T+5*86400)); err != nil {
 		t.Fatal(err)
 	}
-	pageContient(t, page("/mail?vue=etat"), []string{"Vu d'Internet</h2>", "2001:db8::7", "aucun nom : des mails seront refusés", "pas de réponse depuis mirador", "expire bientôt", "expiré : les connexions",
+	pageContient(t, page("/mail?vue=etat"), []string{"Vu d'Internet</h2>", "2001:db8::7", "aucun nom : des mails seront refusés", "pas de réponse depuis Mirador", "expire bientôt", "expiré : les connexions",
 		"Adresses qui envoient vos mails", "203.0.113.8", "Réglage automatique des logiciels", "autoconfig.example.org", ">Copier<",
 		time.Unix(T+5*86400, 0).In(fuseau.Load()).Format("02/01/2006")}, []string{"relais.example.com"})
 

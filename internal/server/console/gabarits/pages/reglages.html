@@ -9,7 +9,7 @@
 {{if $e.Pastilles}}<span class="etat-ligne">{{range $e.Pastilles}}<span class="pastille {{.Classe}}">{{t .Texte}}</span>{{end}}</span>{{end}}
 </a>
 {{end}}{{end}}</div>
-<section class="carte"><h2>{{ic "lien"}}{{t "Ailleurs dans mirador"}}</h2>
+<section class="carte"><h2>{{ic "lien"}}{{t "Ailleurs dans Mirador"}}</h2>
 <p class="sous">{{t "Ces réglages sont rangés avec ce qu'ils concernent."}}</p>
 <div class="liens-ailleurs">
 {{range pagesLieesReglages}}{{if or $.Admin (not (reserveAdmin .Href))}}{{$p := index $.D.Liees .Href}}<a href="{{.Href}}" title="{{t .Aide}}"><span>{{t .Titre}}</span><small>{{if $p.Texte}}<span class="pastille {{$p.Classe}}">{{t $p.Texte}}</span>{{else}}{{t .Ou}}{{end}} ›</small></a>

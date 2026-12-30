@@ -232,7 +232,7 @@
   "blocage de 7 jours, perdu au redémarrage": "7-day block, lost on reboot",
   "sans durée, perdu au redémarrage": "no time limit, lost on reboot",
   "commandes à copier, ou liste de blocage": "commands to copy, or blocklist",
-  "mirador ne touche à aucun pare-feu : copier la commande et la lancer vous-même sur la machine du site (ou sur le pare-feu devant).": "mirador touches no firewall: copy the command and run it yourself on the site's machine (or on the firewall in front).",
+  "Mirador ne touche à aucun pare-feu : copier la commande et la lancer vous-même sur la machine du site (ou sur le pare-feu devant).": "Mirador touches no firewall: copy the command and run it yourself on the site's machine (or on the firewall in front).",
   "lue par OPNsense et vos VPS": "read by OPNsense and your VPSs",
   "seulement si Docker est installé": "only if Docker is installed",
   "erreurs 5xx illisibles": "5xx errors unreadable",

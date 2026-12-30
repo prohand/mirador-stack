@@ -13,8 +13,8 @@
   "Raté": "Failed",
   "Retirer supprime aussi les essais notés.": "Removing also deletes the recorded tests.",
   "Réussi": "Successful",
-  "Une sauvegarde n'est sûre que si elle a déjà été restaurée. Faire l'essai soi-même, puis le noter ici : mirador rappelle le prochain (ici et dans le rapport de la semaine). Il ne restaure rien.": "A backup is only safe once it has been restored. Run the test yourself, then record it here: mirador reminds you of the next one (here and in the weekly report). It restores nothing.",
-  "VM 100, base du serveur mirador…": "VM 100, mirador server database…",
+  "Une sauvegarde n'est sûre que si elle a déjà été restaurée. Faire l'essai soi-même, puis le noter ici : Mirador rappelle le prochain (ici et dans le rapport de la semaine). Il ne restaure rien.": "A backup is only safe once it has been restored. Run the test yourself, then record it here: Mirador reminds you of the next one (here and in the weekly report). It restores nothing.",
+  "VM 100, base du serveur Mirador…": "VM 100, Mirador server database…",
   "VM restaurée en 12 min, elle démarre": "VM restored in 12 min, it boots",
   "Voir et prévoir ▾": "View and plan ▾",
   "date de l'essai dans le futur": "test date is in the future",
@@ -33,7 +33,7 @@
   "réussi": "successful",
   "sauvegarde(s) suivie(s) sans essai prévu": "monitored backup(s) with no planned test",
   "trop d'essais prévus (300 au plus)": "too many planned tests (300 at most)",
-  "une VM, une base, le serveur mirador…": "a VM, a database, the mirador server…",
+  "une VM, une base, le serveur Mirador…": "a VM, a database, the Mirador server…",
   "à faire": "to do",
   "🧪 Essai de restauration à faire :": "🧪 Restore test to do:"
 }

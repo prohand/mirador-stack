@@ -32,7 +32,7 @@
     var nouveau = document.querySelector(".contenu h1");
     if (nouveau === h1) { return; }
     h1 = nouveau;
-    titre.textContent = h1 ? texteTitre(h1) : document.title.replace(/ — mirador$/, "");
+    titre.textContent = h1 ? texteTitre(h1) : document.title.replace(/ — Mirador$/, "");
     if (obs) { obs.disconnect(); obs = null; }
     passe = false;
     if (h1 && window.IntersectionObserver) {

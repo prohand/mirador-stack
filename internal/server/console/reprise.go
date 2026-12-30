@@ -358,7 +358,7 @@ func texteReprise(q *req, v vueReprise) string {
 		ligne("    %s%s%s", q.T(titre), q.T(" : "), s)
 	}
 	ligne("%s", strings.ToUpper(q.T("Dossier de reprise")))
-	ligne("%s", q.Tf("Écrit par mirador le %s", v.Fait))
+	ligne("%s", q.Tf("Écrit par Mirador le %s", v.Fait))
 	if v.Incomplet {
 		ligne("%s", q.T("Attention : une lecture a échoué, ce dossier est peut-être incomplet."))
 	}

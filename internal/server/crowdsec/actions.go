@@ -194,7 +194,7 @@ const delaiEffacer = 2 * time.Minute
 
 var (
 	errEncoreBannie = errors.New("bannissement en cours, ou fini depuis moins de deux minutes : débannir d'abord, puis attendre que vos machines l'apprennent")
-	errPasConfiance = errors.New("CrowdSec ne supprime que pour ses adresses de confiance : ajouter celle du serveur mirador à « trusted_ips » (api, server) dans sa configuration, puis le redémarrer") //nolint:staticcheck // nom propre
+	errPasConfiance = errors.New("CrowdSec ne supprime que pour ses adresses de confiance : ajouter celle du serveur Mirador à « trusted_ips » (api, server) dans sa configuration, puis le redémarrer") //nolint:staticcheck // nom propre
 )
 
 // Effacer des alertes, dans CrowdSec et dans mirador. Rend le nombre effacé
