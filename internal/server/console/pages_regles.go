@@ -55,6 +55,9 @@ type ligneRegle struct {
 	Sans *alertes.RegleAveugle
 	// Semaine : alertes des 7 derniers jours, en cours comprises (SPEC § 564).
 	Semaine int
+	// Remplacee : la règle se tait sur les machines d'un modèle qui a la
+	// sienne (SPEC § 565) ; nil : elle vaut partout.
+	Remplacee *regleRemplacee
 }
 
 // aRegarder : alerte en cours, erreur, ou plus de mesure à lire.
@@ -192,10 +195,15 @@ func modeleDeRegle(r alertes.Regle) (*modeles.Modele, string) {
 	if m == nil {
 		return nil, ""
 	}
+	return m, lienModele(m)
+}
+
+// lienModele : page où un modèle se règle.
+func lienModele(m *modeles.Modele) string {
 	if m.Perso {
-		return m, "/templates/custom/" + url.PathEscape(m.Nom)
+		return "/templates/custom/" + url.PathEscape(m.Nom)
 	}
-	return m, "/templates#" + url.PathEscape(m.Nom)
+	return "/templates#" + url.PathEscape(m.Nom)
 }
 
 type donneesRegles struct {
@@ -239,6 +247,7 @@ func (c *Console) pageRegles(q *req) {
 	if err != nil {
 		c.opt.Journal.Warn("alertes par règle", "erreur", err) // la colonne « 7 jours » n'est pas montrée
 	}
+	remplacees := c.reglesRemplacees(q.r.Context(), q.t)
 	v := q.r.URL.Query()
 	d := donneesRegles{Modeles: modelesRegles, Q: strings.TrimSpace(v.Get("q")), F: v.Get("f"), Nb: map[string]int{}, Semaine: semaine != nil}
 	if _, ok := filtresRegles[d.F]; !ok {
@@ -249,7 +258,11 @@ func (c *Console) pageRegles(q *req) {
 	var noms []string
 	for _, r := range rs {
 		l := ligneRegle{R: r, Sante: sante[r.Nom], Sauf: textesSauf(q, sauf[r.Nom]), Semaine: semaine[r.Nom]}
-		l.Modele, l.Lien = modeleDeRegle(r)
+		if l.Modele, l.Lien = modeleDeRegle(r); l.Modele == nil {
+			if x, ok := remplacees[r.Nom]; ok {
+				l.Remplacee = &x
+			}
+		}
 		if a, ok := aveugles[r.Nom]; ok && r.Active {
 			l.Sans = &a
 		}
@@ -530,7 +543,11 @@ type donneesFormRegle struct {
 	Modeles  []modeleRegle
 	Etiq     string   // étiquettes en texte « nom=valeur » par ligne
 	Sauf     []string // machines exclues (SPEC § 202)
-	Etat     *etatRegle
+	// Type : type choisi dans « Nouvelle règle » (« perso » : formulaire
+	// complet), vide tant que rien n'est choisi ; Choisi : ce type.
+	Type   string
+	Choisi *modeleRegle
+	Etat   *etatRegle
 }
 
 // etatRegle : haut de la page d'une règle (SPEC § 564) : ce qu'elle fait en
@@ -569,6 +586,9 @@ func (c *Console) etatDeRegle(q *req, r alertes.Regle) *etatRegle {
 	if a, ok := c.reglesAveugles(ctx)[r.Nom]; ok && r.Active {
 		e.L.Sans = &a
 	}
+	if x, ok := c.reglesRemplacees(ctx, q.t)[r.Nom]; ok {
+		e.L.Remplacee = &x
+	}
 	// Page refusée aux comptes limités à certaines machines : tout le parc.
 	if n, err := alertes.CompterParRegle(ctx, c.db, q.t.AddDate(0, 0, -joursSemaine)); err == nil {
 		e.Semaine, e.L.Semaine = true, n[r.Nom]
@@ -581,12 +601,16 @@ func (c *Console) pageNouvelleRegle(q *req) {
 	r := alertes.Regle{Groupe: "perso", Gravite: alertes.Avertissement, Active: true, Origine: "interface",
 		Intervalle: alertes.Duree(time.Minute)}
 	// Machines : sélecteur commun (SPEC § 216), rien du parc dans la page.
-	d := donneesFormRegle{R: r, Nouvelle: true, Modeles: modelesRegles}
+	// Un seul formulaire à la fois (SPEC § 565) : celui du type choisi.
+	d := donneesFormRegle{R: r, Nouvelle: true, Modeles: modelesRegles, Type: q.r.URL.Query().Get("type")}
+	if d.Choisi = modele(d.Type); d.Choisi == nil && d.Type != "perso" {
+		d.Type = ""
+	}
 	// Depuis Trafic web › Requêtes HTTP (SPEC § 219.17) : formulaire complet
 	// pré-rempli d'après le filtre ; rien n'est enregistré avant « Enregistrer ».
 	if q.r.URL.Query().Get("depuis") == "requetes" {
-		d.R = regleDepuisRQ(q.r.URL.Query())
-		c.flash(q, "règle préparée d'après le filtre (formulaire complet plus bas) : régler le seuil, tester, puis enregistrer", "")
+		d.R, d.Type, d.Choisi = regleDepuisRQ(q.r.URL.Query()), "perso", nil
+		c.flash(q, "règle préparée d'après le filtre : régler le seuil, tester, puis enregistrer", "")
 	}
 	c.rendre(q, "regle-nouvelle", "Nouvelle règle", "regles", d)
 }
@@ -635,7 +659,11 @@ func (c *Console) postNouvelleRegle(q *req) {
 	if errors.Is(err, errRedirige) {
 		return
 	}
-	c.retour(q, "/rules/new", err, "")
+	vers := "/rules/new"
+	if m := modele(f("modele")); m != nil {
+		vers += "?type=" + m.Cle
+	}
+	c.retour(q, vers, err, "")
 }
 
 func (c *Console) pageModifierRegle(q *req) {

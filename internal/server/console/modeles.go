@@ -442,6 +442,10 @@ type vueCatalogue struct {
 	NbDetec  int
 }
 
+// Utilise : le modèle est porté, détecté ou coché pour un groupe ; les autres
+// passent après (SPEC § 565).
+func (v vueCatalogue) Utilise() bool { return v.NbMach > 0 || v.NbDetec > 0 || len(v.Groupes) > 0 }
+
 type vueGroupeModele struct {
 	Groupe string
 	Params []vueParam
@@ -458,6 +462,8 @@ type donneesModeles struct {
 	Catalogue []vueCatalogue
 	Auto      bool
 	Detectes  []vueDetectes // machines avec des modèles détectés pas encore cochés
+	// NbUtilises : modèles qui servent, en tête du catalogue (SPEC § 565).
+	NbUtilises int
 }
 
 // vueDetectes : modèles détectés et pas encore appliqués sur une machine.
@@ -538,6 +544,13 @@ func (c *Console) pageModeles(q *req) {
 				v.Modeles = append(v.Modeles, modeleAffiche(q.l, p).Titre)
 			}
 			d.Detectes = append(d.Detectes, v)
+		}
+	}
+	// Ceux qui servent d'abord, sinon l'ordre du catalogue.
+	sort.SliceStable(d.Catalogue, func(i, j int) bool { return d.Catalogue[i].Utilise() && !d.Catalogue[j].Utilise() })
+	for _, v := range d.Catalogue {
+		if v.Utilise() {
+			d.NbUtilises++
 		}
 	}
 	c.rendre(q, "modeles", "Modèles de surveillance", "machines", d)

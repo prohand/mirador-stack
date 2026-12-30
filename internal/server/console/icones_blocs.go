@@ -23,6 +23,9 @@ func iconeBloc(nom string) template.HTML {
 
 // iconesTitres : blocs dont le titre vient du serveur.
 var iconesTitres = map[string]string{
+	// Nouvelle règle : types proposés
+	"CPU élevé": "cpu", "Mémoire presque pleine": "memoire", "Disque presque plein": "disque", "Service systemd en échec": "reglages",
+	"Conteneur arrêté": "conteneur", "Certificat bientôt expiré": "cle", "Machine muette": "machines",
 	// CrowdSec
 	"Scénarios": "bouclier", "Cibles": "cible", "Pays": "globe", "Hébergeurs": "nuage", "Vues par": "machines",
 	// Comparer deux machines

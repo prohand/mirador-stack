@@ -12,6 +12,7 @@
 <dl class="faits-regle"><div><dt>{{t "En ce moment"}}</dt><dd>{{if not .L.R.Active}}<span class="pastille">{{t "Désactivée"}}</span>{{else if .L.Sante.Erreur}}<span class="erreur">{{t .L.Sante.Erreur}}</span>{{else if .L.Sante.EnAlerte}}<a class="pastille erreur" href="/alerts">{{tf "%d en alerte" .L.Sante.EnAlerte}}</a>{{else if .L.Sans}}{{template "sans-mesure" .L}}{{else}}<span class="pastille ok">{{t "Aucune alerte"}}</span>{{end}}</dd></div>
 {{if .Semaine}}<div><dt>{{t "7 derniers jours"}}</dt><dd>{{if .L.Semaine}}<a href="/alerts?regle={{.L.R.Nom}}&amp;jours=7#liste-historique">{{.L.Semaine}} {{accord .L.Semaine "alerte(s)"}}</a>{{else}}{{t "aucune"}}{{end}}</dd></div>{{end}}
 <div><dt>{{t "Gravité, délai"}}</dt><dd>{{template "gravite" .L.R.Gravite}} {{if .L.R.Pour}}{{tf "après %s" (dureeFr .L.R.Pour)}}{{else}}{{t "tout de suite"}}{{end}}</dd></div>
+{{with .L.Remplacee}}<div><dt>{{t "Modèle"}}</dt><dd>{{template "regle-remplacee" .}}</dd></div>{{end}}
 <div><dt>{{t "Origine"}}</dt><dd>{{t .Origine}} · <a href="{{.Historique}}">{{t "ses modifications"}}</a></dd></div></dl></section>
 {{if .Dernieres.Lignes}}{{template "dernieres-alertes" .Dernieres}}{{end}}{{end}}
 {{template "form-regle" .}}

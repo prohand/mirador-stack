@@ -55,7 +55,7 @@ func TestCoutChoixMachines(t *testing.T) {
 		b.post(cl, "/mute", url.Values{"csrf": {csrf}, "action": {"silence"}, "mode_cible": {"simple"}, "c_machines": {"site:site02"}, "duree": {"1h"}})
 		t.Logf("%d machines — silence sur un site (%d machines dépliées) : %v", n, n/20, time.Since(t0).Round(time.Microsecond))
 		for _, page := range []string{"/mute", "/mute?modifier=maintenance:1", "/settings/sites?liste=sites&machines=site03",
-			"/rules/except/" + url.PathEscape(regle), "/rules/new", "/security", "/settings/notifications",
+			"/rules/except/" + url.PathEscape(regle), "/rules/new?type=cpu", "/security", "/settings/notifications",
 			"/data/machine-search?q=", "/data/machine-search?q=srv01&site=site01", "/data/machine-search?groupe=groupe07"} {
 			const tours = 10
 			var m0, m1 runtime.MemStats

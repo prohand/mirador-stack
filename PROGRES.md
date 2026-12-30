@@ -553,12 +553,21 @@
 - **Mesures** : 1 ms de lecture à l'ouverture de la page (20 000 alertes en base). Mémoire et disque : rien. Feuille de style : +0,4 Ko une fois compressée.
 - **À mettre à jour** : le serveur seulement.
 
+## Nouvelle règle, journal d'audit, noms en double, modèles (SPEC § 565) **[À valider]**
+
+- Nouvelle règle : on choisit le type, puis un seul formulaire s'ouvre.
+- Journal d'audit en clair : noms affichés, champs et valeurs en français, plus de `\u003c`.
+- Trois noms de règles précisés ; une règle remplacée par un modèle le dit, avec le nombre de machines.
+- Modèles de surveillance : ceux qui servent d'abord, détail sur deux colonnes.
+- **Mesures** : page Règles, 4 à 5 ms de lecture en plus avec 500 machines. Mémoire et disque : rien. Feuille de style : +0,4 Ko une fois compressée.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 30/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561) et 0.57.0 (30/12, SPEC § 562 et 563). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 561, 564.
+- **À valider** : SPEC § 491 à 561, 564 et 565.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

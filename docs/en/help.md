@@ -538,6 +538,15 @@ be misspelled, or the rule comes from an older monitoring tool. Fix it or delete
 **Page of a rule.** The top of the page tells whether it is firing now, where it comes from and its latest alerts. You can
 also disable it there. A rule set by a template is changed in that template.
 
+**"Replaced by the template ZFS (2 machines)".** The template has its own rule for the same problem. On those machines only the
+template's rule fires; elsewhere, the supplied rule still applies. You are therefore not alerted twice.
+
+**New rule.** First choose what you want to monitor (CPU, memory, disk, service…), then fill in the form. "Custom" opens the
+full form, with the PromQL expression.
+
+**Changes.** This tab opens the audit log on the rules: who created, changed or disabled what, with the old and new values.
+The search accepts both the displayed name and the technical name.
+
 <a id="alert-see-the-original-logs"></a>
 ### Find the logs behind an alert
 

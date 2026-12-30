@@ -137,23 +137,23 @@ func TestAuditLisible(t *testing.T) {
 		}
 	}
 	_, corps, _ := b.get(c, "/audit")
-	for _, attendu := range []string{"Règle CpuEleve créée ou modifiée", `href="/rules/edit/CpuEleve"`, "pour : <del>5m</del> → <ins>10m</ins>",
+	for _, attendu := range []string{"Règle « CPU élevé » modifiée", `href="/rules/edit/CpuEleve"`, "Pendant au moins : <del>5m</del> → <ins>10m</ins>",
 		`cat-audit regles`, "Passkey ajoutée au compte admin", `<span class="pastille erreur">Sensible</span>`, "Aujourd&#39;hui · ", " masquée"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("audit : %q absent", attendu)
 		}
 	}
-	if strings.Contains(corps, "Règle Automatique") {
+	if strings.Contains(corps, "Règle « Automatique »") {
 		t.Error("action automatique affichée par défaut")
 	}
-	if _, corps, _ = b.get(c, "/audit?auto=1&categorie=regles"); !strings.Contains(corps, "Règle Automatique") || strings.Contains(corps, "Passkey ajoutée") {
+	if _, corps, _ = b.get(c, "/audit?auto=1&categorie=regles"); !strings.Contains(corps, "Règle « Automatique »") || strings.Contains(corps, "Passkey ajoutée") {
 		t.Error("filtres catégorie / automatiques")
 	}
-	if _, corps, _ = b.get(c, "/audit?sensibles=1"); strings.Contains(corps, "Règle CpuEleve") || !strings.Contains(corps, "Passkey ajoutée") {
+	if _, corps, _ = b.get(c, "/audit?sensibles=1"); strings.Contains(corps, "Règle « CPU élevé »") || !strings.Contains(corps, "Passkey ajoutée") {
 		t.Error("filtre sensibles")
 	}
 	code, csvTexte, ent := b.get(c, "/audit.csv?periode=tout")
-	if code != http.StatusOK || !strings.HasPrefix(ent.Get("Content-Type"), "text/csv") || !strings.Contains(csvTexte, "Règle CpuEleve créée ou modifiée") ||
+	if code != http.StatusOK || !strings.HasPrefix(ent.Get("Content-Type"), "text/csv") || !strings.Contains(csvTexte, "Règle « CPU élevé » modifiée") ||
 		!strings.Contains(csvTexte, "'=CMD()") {
 		t.Errorf("export CSV : %d %q", code, csvTexte)
 	}
