@@ -1,55 +1,59 @@
 # Version officielle ou votre propre version
 
-Deux façons d'obtenir mirador. Elles ne se mélangent pas : une installation
-ne fait confiance qu'aux clés publiques réglées dans son interface.
+Vous pouvez installer la version publiée par le projet, ou construire et signer la vôtre. Les deux ne se mélangent
+pas : une installation ne fait confiance qu'aux clés publiques réglées dans son interface.
+
+Le tableau aide à choisir. La version officielle convient à la plupart des installations.
 
 | | 1. Version officielle | 2a. Votre fork GitHub | 2b. Sans GitHub |
 |---|---|---|---|
 | Image du serveur | `ghcr.io/prohand/mirador-server:X.Y.Z` | `ghcr.io/VOUS/mirador-server:X.Y.Z` | `docker build` chez vous |
 | Agents | Releases de `prohand/mirador-stack` | Releases de votre fork | `make agent` |
-| Signature | clé du projet (CI) | **votre** clé (CI de votre fork) | **votre** clé, sur votre poste |
-| Mises à jour depuis l'interface | oui | oui (régler le dépôt) | agents : oui (publication à la main) ; serveur : à la main |
+| Signature | Clé du projet, par la CI | **Votre** clé, par la CI de votre fork | **Votre** clé, sur votre poste |
+| Mises à jour depuis l'interface | Oui | Oui, après avoir réglé le dépôt | Agents : oui, en publiant à la main. Serveur : à la main |
 
 ## 1. Version officielle
 
-1. `.env` : `MIRADOR_IMAGE=ghcr.io/prohand/mirador-server:X.Y.Z` (version
-   figée, voir la page Releases du dépôt).
-2. Clé publique du projet : fichier `mirador-cle-publique.txt` de la
-   Release. Vérifier son empreinte avec celle publiée ci-dessous, puis la
-   coller dans *Mises à jour des agents › Clé publique de signature*.
-3. Nouvelles versions : *Mises à jour des agents › Importer une version
-   signée depuis GitHub* (`vX.Y.Z`) ; serveur : *Réglages › Mise à jour du
-   serveur* ou `docker compose pull && docker compose up -d` après avoir
-   changé la version.
+Vous utilisez l'image et les agents publiés par le projet, et vous vérifiez une fois sa clé.
 
-Empreinte de la clé officielle : `b16dcfedb63fcc3b` (affichée
-par l'interface après collage, et par `mirador-release cle`).
+1. Dans `.env`, écrivez `MIRADOR_IMAGE=ghcr.io/prohand/mirador-server:X.Y.Z` avec une version figée. La page Releases
+   du dépôt donne la dernière.
+2. Récupérez la clé publique du projet, dans le fichier `mirador-cle-publique.txt` de la Release. Comparez son
+   empreinte avec celle donnée ci-dessous, puis collez la clé dans « Mises à jour des agents › Clé publique de
+   signature ».
 
-## 2a. Votre fork GitHub (CI de signature à vous)
+L'empreinte de la clé officielle est `b16dcfedb63fcc3b`. L'interface l'affiche une fois la clé collée.
 
-1. Forker le dépôt.
-2. Créer votre clé sur un poste de confiance :
-   `mirador-release cle` → `cle-mirador.json` (chiffré par une phrase) et la
-   clé **publique**. Garder une copie hors du poste : une clé perdue ne se
-   retrouve pas.
-3. Dans le fork, *Settings › Environments* : environnement `signature`
-   (tags `v*` seulement), secrets `MIRADOR_CLE_SIGNATURE` (contenu de
-   `cle-mirador.json`) et `MIRADOR_PHRASE`. Détail :
-   [administration-serveur.md › Une seule fois : la clé](administration-serveur.md#une-seule-fois--la-clé).
-4. Publier une version : *Actions › Release › Run workflow*. Image
-   `ghcr.io/VOUS/mirador-server`, binaires signés et `mirador-cle-publique.txt`
-   dans la Release.
-5. Interface : *Mises à jour des agents* › **Dépôt GitHub** = `VOUS/mirador-stack`,
-   et votre clé publique.
-6. Mise à jour du serveur depuis l'interface :
+Quand une nouvelle version sort, prenez celle des agents dans « Mises à jour des agents », carte « Importer depuis
+GitHub » (`vX.Y.Z`). Pour le serveur, passez par « Réglages › Mise à jour du serveur », ou changez la version dans
+`.env` puis lancez `docker compose pull && docker compose up -d`.
+
+<a id="2a-votre-fork-github-ci-de-signature-à-vous"></a>
+## 2a. Votre fork GitHub
+
+La CI de votre fork construit l'image et les agents, et les signe avec votre clé.
+
+1. Forkez le dépôt.
+2. Créez votre clé sur un poste de confiance avec `mirador-release cle`. Vous obtenez `cle-mirador.json`, chiffré par
+   une phrase de passe, et la commande affiche la clé **publique** et son empreinte. Gardez une copie du fichier et de
+   la phrase ailleurs que sur ce poste : une clé perdue ne se retrouve pas.
+3. Dans le fork, ouvrez « Settings › Environments » et créez l'environnement `signature`, limité aux tags `v*`.
+   Ajoutez-y deux secrets : `MIRADOR_CLE_SIGNATURE`, avec le contenu de `cle-mirador.json`, et `MIRADOR_PHRASE`, avec
+   la phrase de passe. Le détail est dans
+   [administration-serveur.md](administration-serveur.md#une-seule-fois--la-clé).
+4. Publiez une version avec « Actions › Release › Run workflow ». Vous obtenez l'image `ghcr.io/VOUS/mirador-server`
+   et, dans la Release, les programmes signés et `mirador-cle-publique.txt`.
+5. Dans l'interface de Mirador, page « Mises à jour des agents », réglez « Dépôt GitHub » sur `VOUS/mirador-stack` et
+   collez votre clé publique.
+6. Pour mettre à jour le serveur depuis l'interface, installez le service de mise à jour avec
    `installer-maj-serveur.sh --depot VOUS/mirador-stack …`.
 
-Un dépôt privé donne des images privées : `docker login ghcr.io` avec un
-jeton limité à `read:packages`.
+Si votre dépôt est privé, ses images le sont aussi. Connectez alors le serveur avec `docker login ghcr.io` et un jeton
+limité à `read:packages`.
 
 ## 2b. Sans GitHub
 
-Sur une machine avec Go et Docker, depuis une copie du dépôt :
+Vous construisez tout vous-même, sur une machine avec Go et Docker, depuis une copie du dépôt :
 
 ```bash
 # Serveur (image)
@@ -58,26 +62,26 @@ docker build -f deploy/serveur/Dockerfile --build-arg VERSION=1.2.3 -t mirador-s
 make agent release VERSION=1.2.3
 ```
 
-`.env` : `MIRADOR_IMAGE=mirador-server:1.2.3` (ou votre registre interne).
+Dans `.env`, écrivez ensuite `MIRADOR_IMAGE=mirador-server:1.2.3`, ou l'adresse de votre registre interne.
 
-Signature des agents, sur votre poste (jamais sur le serveur) :
+Signez les agents sur votre poste, jamais sur le serveur :
 
 ```bash
 dist/mirador-release-linux-amd64 cle            # une seule fois
 dist/mirador-release-linux-amd64 signer -cle cle-mirador.json -version 1.2.3 -arch amd64 dist/mirador-agent-linux-amd64
 ```
 
-Puis, dans l'interface : clé publique (*Mises à jour des agents › Clé
-publique de signature*) et *Publier une version à la main* (binaire +
-manifeste). Détail : [administration-serveur.md › Sans GitHub](administration-serveur.md#sans-github-à-la-main).
+Dans l'interface, collez votre clé publique dans « Mises à jour des agents › Clé publique de signature ». Ouvrez
+ensuite « Publier une version à la main » et envoyez le programme avec son manifeste. Le détail est dans
+[administration-serveur.md](administration-serveur.md#sans-github-à-la-main).
 
-L'image construite embarque l'agent de la même version : les nouvelles
-machines l'installent directement depuis le serveur, sans GitHub.
+L'image que vous venez de construire contient l'agent de la même version. Les nouvelles machines l'installent
+directement depuis votre serveur, sans passer par GitHub.
 
 ## Ce qui ne change pas
 
-- La clé privée ne va **jamais** sur le serveur ; le serveur vérifie
-  seulement.
-- Un agent refuse une version dont la signature ne correspond pas à une clé
-  de `/etc/mirador-agent/cles-publiques.txt` (posé par le script
-  d'installation).
+Dans les trois cas, deux règles protègent vos machines :
+
+- La clé privée ne va **jamais** sur le serveur, qui se contente de vérifier les signatures.
+- Un agent refuse toute version dont la signature ne correspond pas à l'une des clés de
+  `/etc/mirador-agent/cles-publiques.txt`. C'est le script d'installation qui écrit ce fichier.

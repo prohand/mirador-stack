@@ -1,131 +1,137 @@
 # Translation (French / English)
 
-Interface in French and in English (request of 8 Dec, SPEC § 159).
+Mirador's interface comes in French and in English. This page is for people who change the code or the texts: it
+explains how to write a text that can be translated, how to check it, and which words to use.
 
 ## Who chooses the language
 
-- **Interface**: each account, in "My account › Language". By default,
-  the browser's language (English if the browser prefers English to
-  French), otherwise French. The login page has an
-  "English / Français" link (kept in a `mirador_langue` cookie).
-- **Sent messages** (Telegram, e-mails, ntfy…), weekly summary and public
-  status page: a separate setting, "Settings › Interface › Message
-  language" (French by default).
-- The **server logs** stay in French: CrowdSec reads
-  "console : échec de connexion".
+There are two separate settings, one for the screen and one for the messages Mirador sends.
 
-## Principle
+- **The interface**: everyone picks their own language in “My account › Language”. By default, Mirador uses the
+  browser's language: English if the browser prefers it to French, French otherwise. The login page also has an
+  “English / Français” link, and remembers the choice in a `mirador_langue` cookie.
+- **The messages it sends** (Telegram, email, ntfy…), the weekly summary and the public status page follow “Settings ›
+  Interface › Message language”. This is French by default.
 
-The French text stays written as it is in the templates and the code: it
-is used as the **key**. The English catalog is in
-`internal/i18n/en/*.json` (`{"texte français": "English text"}`). A text
-without a translation stays in French (never an empty page).
+The **server log** always stays in French, because CrowdSec looks for the phrase “console : échec de connexion” in it.
+
+<a id="principle"></a>
+## How it works
+
+The French text is written as it is in the templates and in the code, and it is the **key** used to find its
+translation. The English catalog is in `internal/i18n/en/*.json`, in the form `{"texte français": "English text"}`. A
+text that has no translation is shown in French, so a page is never empty.
 
 ## Writing a text
+
+How you write it depends on where it is:
 
 | Where | How |
 |---|---|
 | Template, fixed text | `{{t "Enregistrer"}}` |
-| Template, with values | `{{tf "%d machine(s) muette(s)" .N}}` (agreement handled automatically) |
-| Template, agreement only | `{{.N}} {{accord .N "alerte(s)"}}` (the key `"alerte(s)"` is in the catalog) |
-| Template, text coming from the code | `{{t .Titre}}` (translated if the sentence is in the catalog) |
+| Template, with values | `{{tf "%d machine(s) muette(s)" .N}}`, the plural is handled for you |
+| Template, plural only | `{{.N}} {{accord .N "alerte(s)"}}`, with the key `"alerte(s)"` in the catalog |
+| Template, text coming from the code | `{{t .Titre}}`, translated if the sentence is in the catalog |
 | Template, attribute | `title="{{t "Supprimer"}}"`, `placeholder="{{t "Chercher"}}"` |
 | Go code of the interface | `q.T("texte")`, `q.Tf("%d règle(s)", n)` |
-| Feedback / error message | nothing to do: `c.retour`, `c.flash` and errors go through `i18n.Message`; the sentence (or its pattern with `%d`, `%s`, `%q`) only needs to be in the catalog |
-| Go code without a request | `i18n.T(l, "texte")`, `i18n.Tf(l, …)` with the language passed as a parameter |
-| Formatted value | `q.V(depuis(ms))` in Go; in templates, `depuisMs`, `duree`, `taille`, `nombre`… already write the English way |
-| Script (`statique/*.js`) | `T("texte")`, translation in `internal/i18n/en/js.json` |
+| Feedback or error message | Nothing to do in the code: `c.retour`, `c.flash` and errors go through `i18n.Message`. The sentence, or its pattern with `%d`, `%s`, `%q`, only needs to be in the catalog |
+| Go code without a request | `i18n.T(l, "texte")`, `i18n.Tf(l, …)`, with the language passed as a parameter |
+| Formatted value | `q.V(depuis(ms))` in Go. In templates, `depuisMs`, `duree`, `taille`, `nombre`… already write the English way |
+| Script (`statique/*.js`) | `T("texte")`, with the translation in `internal/i18n/en/js.json` |
 
-Agreement: `(s)`, `(es)`, `(x)` in the French key as in the English
-translation (`"%d adresse(s)"` → `"%d address(es)"`). In English, the
-plural starts at 0 ("0 machines").
+For plurals, write `(s)`, `(es)` or `(x)` in the French key and in the translation: `"%d adresse(s)"` →
+`"%d address(es)"`. In English, zero is plural ("0 machines").
 
-A pattern with several values can change their order in English:
-`"%s : %d adresse(s) sur %s"` → `"%[3]s: %[2]d address(es) of %[1]s"`.
+When a pattern has several values, English can put them in a different order: `"%s : %d adresse(s) sur %s"` →
+`"%[3]s: %[2]d address(es) of %[1]s"`.
 
 ## What is not translated
 
-Names of machines, rules written by the user, notes, log lines, metric
-and label names, audit codes (`reglages_ipam`), names of form fields and
-URL parameters, CSS classes, values in the database, server log messages
-(`slog`).
+Anything that comes from users or machines stays as it is: machine names, rules and notes written by the user, log
+lines, metric and label names.
+
+The same goes for what only the code uses: audit codes (`reglages_ipam`), names of form fields and URL parameters, CSS
+classes, values in the database, server log messages (`slog`).
 
 ## Checks
 
-`go test ./internal/server/console/ -run 'TestGabaritsSansTexteNonTraduit|TestClesTraduites'`:
-- no visible text in a template without `{{t}}`;
-- each key used (templates, `q.T`, `i18n.T`, feedback messages, errors,
-  `T()` in scripts) has its translation;
-- the same sentence translated in two different ways is refused.
+Run these tests after you change a text:
+`go test ./internal/server/console/ -run 'TestGabaritsSansTexteNonTraduit|TestClesTraduites'`. They check three
+things:
 
-A Go line whose text is never shown (internal error) can carry the
-comment `// i18n:non`.
+- No visible text in a template is written without `{{t}}`.
+- Every key in use has its translation, wherever it comes from: templates, `q.T`, `i18n.T`, feedback messages, errors,
+  or `T()` in scripts.
+- The same sentence isn't translated in two different ways.
 
-Diagnostic of the whole site in English (demo data, list of fragments
-that look like French):
-`I18N_RESTE=1 go test -run TestResteDuFrancais -v ./internal/server/console/`.
+If a line of Go contains a text that is never shown, such as an internal error, add the comment `// i18n:non` to it.
+
+To look for leftover French across the whole site, run
+`I18N_RESTE=1 go test -run TestResteDuFrancais -v ./internal/server/console/`. This test displays the pages in English
+with demo data, and lists the fragments that look like French.
 
 ## Good to know
 
-- A French word can have only **one** translation ("Tableau" =
-  "Table"; the dashboard in the search menu has its own key in
-  `mirador.js`). For two meanings, write two different French sentences.
-- `{{t}}`, `{{tf}}`, `{{accord}}` return a text ready for the page (only
-  `&`, `<`, `>` escaped): the apostrophe stays as it is, as before.
-  A template function that expects a string and receives `(t "…")` must
-  go through `texteBrut`.
-- `{{t "texte fixe"}}` is replaced by its translation when the templates
-  are read (`preTraduire`): same output, less memory.
-- `{{message .X}}` / `{{valeur .X}}`: like `t` / formatting, but return a
-  plain string (nothing changes in French).
-- A sentence with values is translated by pattern (`"%s : %d"`): the
-  pattern with the most fixed text wins. Avoid patterns that are too
-  vague (`"%s %s"`).
+- A given French text can have only **one** translation. “Tableau” becomes “Table”, for example. If a word has two
+  meanings, write two different French sentences. The dashboard entry in the search menu has its own key for this
+  reason, in `statique/js/06-go-to.js`.
+- `{{t}}`, `{{tf}}` and `{{accord}}` return a text that is ready for the page. Only `&`, `<` and `>` are escaped, and
+  the apostrophe stays as it is. So a template function that expects a string and receives `(t "…")` must go through
+  `texteBrut`.
+- `{{t "texte fixe"}}` is replaced by its translation as soon as the templates are read, by `preTraduire`. The output
+  is the same and it uses less memory.
+- `{{message .X}}` and `{{valeur .X}}` work like `t` and like formatting, but return a plain string. They change
+  nothing in French.
+- A sentence with values is translated through its pattern (`"%s : %d"`). If several patterns match, the one with the
+  most fixed text wins. So avoid patterns that are too vague, such as `"%s %s"`.
 
-## Glossary (to keep the same words everywhere)
+<a id="glossary-to-keep-the-same-words-everywhere"></a>
+## Glossary
+
+Use these words everywhere, so that one thing always has the same name.
 
 | French | English |
 |---|---|
-| parc | fleet |
-| machine | machine |
-| agent / collecteur | agent / collector |
-| sonde | probe |
-| alerte / règle | alert / rule |
-| gravité : critique, avertissement, info | severity: critical, warning, info |
-| silence / sourdine | silence / mute |
-| maintenance | maintenance |
-| acquitter | acknowledge |
-| à regarder | needs attention |
-| tableau (de bord) / panneau | dashboard / panel |
-| modèle | template |
-| élément | item |
-| tâche planifiée | scheduled task |
-| réglages | settings |
+| Parc | Fleet |
+| Machine | Machine |
+| Agent / collecteur | Agent / collector |
+| Sonde | Probe |
+| Alerte / règle | Alert / rule |
+| Gravité : critique, avertissement, info | Severity: critical, warning, info |
+| Silence / sourdine | Silence / mute |
+| Maintenance | Maintenance |
+| Acquitter | Acknowledge |
+| À regarder | Needs attention |
+| Tableau (de bord) / panneau | Dashboard / panel |
+| Modèle | Template |
+| Élément | Item |
+| Tâche planifiée | Scheduled task |
+| Réglages | Settings |
 | Mon compte | My account |
 | Vue d'ensemble | Overview |
 | Santé de mirador | mirador health |
-| journal d'audit | audit log |
-| sauvegarde | backup |
-| conservation (des données) | (data) retention |
-| mise à jour | update |
-| flux bloqués | blocked flows |
-| bande passante | bandwidth |
-| coupure | outage |
-| disponibilité | uptime |
-| envoi (d'un message) | delivery |
-| en attente (d'approbation) | pending (approval) |
-| approuver | approve |
-| jeton | token |
-| mode administration | admin mode |
-| mode ombre | shadow mode |
-| écran mural | wall display |
-| site / groupe / étiquette | site / group / label |
-| sous-réseau | subnet |
-| codes de secours | recovery codes |
-| double authentification (2FA) | two-factor authentication (2FA) |
-| muette (machine) | silent |
-| en ligne / hors ligne | online / offline |
+| Journal d'audit | Audit log |
+| Sauvegarde | Backup |
+| Conservation (des données) | (Data) retention |
+| Mise à jour | Update |
+| Flux bloqués | Blocked flows |
+| Bande passante | Bandwidth |
+| Coupure | Outage |
+| Disponibilité | Uptime |
+| Envoi (d'un message) | Delivery |
+| En attente (d'approbation) | Pending (approval) |
+| Approuver | Approve |
+| Jeton | Token |
+| Mode administration | Admin mode |
+| Mode ombre | Shadow mode |
+| Écran mural | Wall display |
+| Site / groupe / étiquette | Site / group / label |
+| Sous-réseau | Subnet |
+| Codes de secours | Recovery codes |
+| Double authentification (2FA) | Two-factor authentication (2FA) |
+| Muette (machine) | Silent |
+| En ligne / hors ligne | Online / offline |
 | Enregistrer / Annuler / Supprimer / Modifier / Ajouter | Save / Cancel / Delete / Edit / Add |
 
-English style: short sentences, capital letter on the first word only
-("Scheduled tasks"), no space before ":", straight quotes " ".
+In English, keep sentences short. Capitalize only the first word ("Scheduled tasks"), put no space before ":", and use
+straight quotes " ".

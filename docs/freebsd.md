@@ -1,60 +1,68 @@
 # Agent FreeBSD
 
-`mirador-agent` tourne aussi sous FreeBSD, comme service rc.d. Mêmes règles
-que sous Linux : il **n'ouvre aucun port**, **n'exécute aucun ordre** reçu
-du serveur, tourne sous un compte sans droits et envoie seulement en HTTPS.
+Sous FreeBSD, `mirador-agent` tourne comme un service rc.d, sous un compte sans droits. Il suit les mêmes règles que sous
+Linux : il **n'ouvre aucun port**, **n'exécute aucun ordre** reçu du serveur et n'envoie ses données qu'en HTTPS.
 
 ## Systèmes pris en charge
 
-- FreeBSD 14 et 15 (essayés à chaque changement de l'agent : 14.5 et 15.1,
-  dans une vraie VM de la CI) ; 13 devrait marcher, sans essai.
-- amd64 et arm64. Pas d'ARMv7 32 bits.
-- Machine physique, VM ou jail avec son propre réseau (VNET).
+- FreeBSD 14 et 15. Chaque changement de l'agent est essayé sur 14.5 et 15.1, dans de vraies VM. FreeBSD 13 devrait
+  marcher, mais n'est pas essayé.
+- Processeurs amd64 et arm64. L'ARMv7 32 bits n'est pas pris en charge.
+- Machine physique, VM, ou jail avec son propre réseau (VNET).
 
-## Installation (une commande)
+<a id="installation-une-commande"></a>
+## Installer l'agent
 
-Dans mirador : *Machines › Ajouter › Machine Linux, Windows ou FreeBSD*,
-créer la commande d'installation, puis sur la machine FreeBSD, **en root**
-(sh ou csh), coller la commande FreeBSD affichée. Elle ressemble à :
+Mirador prépare une commande, que vous collez sur la machine. Il faut d'abord `curl` (`pkg install curl`) : `fetch`,
+l'outil du système de base, ne sait pas envoyer le jeton dans un en-tête, et un jeton mis dans l'adresse finirait dans les
+journaux du serveur.
+
+1. Dans Mirador, ouvrez *Machines › Ajouter une machine*, gardez « Machine Linux, Windows ou FreeBSD » et créez la
+   commande d'installation.
+2. Sur la machine, **en root** (sh ou csh), collez la commande FreeBSD affichée.
+3. Approuvez la machine dans *Machines › À approuver*.
+
+La commande ressemble à ceci :
 
 ```sh
 curl -fsSL https://mirador.example.org:9440/api/agent/v1/install/freebsd -o mirador-agent-install-freebsd.sh
 env MIRADOR_JETON=mirador_enrol_… sh mirador-agent-install-freebsd.sh --serveur https://mirador.example.org:9440
 ```
 
-Puis approuver la machine dans *Machines › À approuver*.
+Voici ce que fait le script :
 
-`curl` est nécessaire (`pkg install curl`) : `fetch`, l'outil du système de
-base, ne sait pas envoyer le jeton dans un en-tête (le mettre dans l'adresse
-le ferait apparaître dans les journaux du serveur).
+1. Il télécharge `mirador-agent` pour votre processeur depuis votre serveur, avec le jeton dans un en-tête, et vérifie son
+   empreinte SHA-256.
+2. Il crée le compte système `mirador-agent`, sans mot de passe ni shell.
+3. Il copie le binaire dans `/usr/local/sbin/mirador-agent`. Le fichier appartient à root : l'agent ne peut pas le
+   modifier.
+4. Il écrit la configuration dans `/usr/local/etc/mirador-agent/agent.conf`, qui appartient à root et que l'agent peut
+   lire. Le jeton va dans `/var/db/mirador-agent/`, réservé à l'agent.
+5. Il vérifie la configuration sous le compte de l'agent.
+6. Il écrit le service `/usr/local/etc/rc.d/mirador_agent`, l'active (`sysrc mirador_agent_enable=YES`) et le démarre.
 
-Le script :
+Le script accepte ces options :
 
-1. télécharge `mirador-agent` (FreeBSD, amd64 ou arm64) depuis votre
-   serveur, le jeton dans un en-tête, et vérifie son empreinte SHA-256 ;
-2. crée le compte système `mirador-agent` (sans mot de passe ni shell) ;
-3. copie le binaire dans `/usr/local/sbin/mirador-agent` (root : l'agent ne
-   peut pas le modifier) ;
-4. écrit `/usr/local/etc/mirador-agent/agent.conf` (root, lisible par
-   l'agent) et le jeton dans `/var/db/mirador-agent/` (agent seulement) ;
-5. vérifie la configuration sous le compte de l'agent ;
-6. écrit le service `/usr/local/etc/rc.d/mirador_agent`, l'active
-   (`sysrc mirador_agent_enable=YES`) et le démarre.
+| Option | Effet |
+|---|---|
+| `--nom` | Donne un nom à la machine. |
+| `--site`, `--env` | Propose un site et un type. |
+| `--sans-logs`, `--sans-metriques` | N'envoie pas les journaux, ou pas les métriques. |
+| `--avec-logs`, `--avec-metriques` | Revient sur l'un de ces deux choix. |
+| `--ca FICHIER` | Accepte le certificat d'une autorité interne. |
+| `--proxy URL` | Passe par un proxy pour sortir (voir [agents.md](agents.md#proxy)). |
+| `--binaire FICHIER` | Installe un fichier que vous avez déjà téléchargé. |
+| `--sha256 EMPREINTE` | Refuse un binaire qui a une autre empreinte. |
+| `--afficher-config` | Affiche la configuration et s'arrête. |
+| `--desinstaller` | Désinstalle l'agent. |
+| `--langue fr\|en` | Choisit la langue des messages. |
 
-Options : `--nom`, `--site`, `--env`, `--sans-logs`, `--sans-metriques`,
-`--ca FICHIER` (autorité interne), `--proxy URL` (proxy sortant, voir
-[agents.md](agents.md#proxy)), `--binaire FICHIER` (installer un fichier
-déjà téléchargé), `--sha256 EMPREINTE` (refuser un binaire d'une autre
-empreinte), `--afficher-config`, `--desinstaller`, `--langue fr|en`.
-Relancer le script garde les choix en place (`--avec-logs`,
-`--avec-metriques` pour revenir en arrière) et les réglages ajoutés à la main
-dans `agent.conf`.
+Quand vous relancez le script, il garde les choix en place et les réglages ajoutés à la main dans `agent.conf`.
 
 ## Service
 
-Le service lance l'agent par `daemon(8)` : relancé 10 s après un arrêt,
-sous le compte `mirador-agent`, ses messages dans syslog (étiquette
-`mirador-agent`, donc dans `/var/log/messages`).
+Le service lance l'agent par `daemon(8)`, sous le compte `mirador-agent`. Si l'agent s'arrête, il est relancé au bout de
+10 secondes. Ses messages vont dans syslog avec l'étiquette `mirador-agent`, donc dans `/var/log/messages`.
 
 ```sh
 service mirador_agent status
@@ -66,71 +74,64 @@ grep mirador-agent /var/log/messages | tail -30
 
 ## Ce qui est relevé
 
-Mêmes noms de métriques que sous Linux : tableaux de bord et règles servent
-aux deux. Tout est lu par `sysctl`, `getfsstat` et `statfs`, sans programme externe
-ni droit root.
+Les métriques portent les mêmes noms que sous Linux, pour que les tableaux de bord et les règles servent aux deux.
+L'agent lit tout par `sysctl`, `getfsstat` et `statfs`, sans lancer de programme externe et sans droit root.
 
 | Métrique | Source |
 |---|---|
 | `node_cpu_seconds_total{cpu, mode}` (user, nice, system, irq, idle) | `kern.cp_times` |
 | `node_load1/5/15` | `vm.loadavg` |
-| `node_boot_time_seconds`, `node_time_seconds` | `kern.boottime`, horloge |
-| `node_memory_MemTotal/MemFree/MemAvailable_bytes` | `hw.physmem`, pages libres ; disponible = libres + inactives + à nettoyer (*laundry*) |
+| `node_boot_time_seconds`, `node_time_seconds` | `kern.boottime` et l'horloge |
+| `node_memory_MemTotal/MemFree/MemAvailable_bytes` | `hw.physmem` et les pages libres. La mémoire disponible compte les pages libres, inactives et à nettoyer (*laundry*). |
 | `node_memory_SwapTotal/SwapFree_bytes` | `vm.swap_info` |
-| `node_filesystem_size/free/avail_bytes`, `files`, `files_free`, `readonly` | `getfsstat` (liste) et `statfs` (chiffres du moment) ; devfs, tmpfs, nullfs, procfs… ignorés |
-| `node_network_*` (octets, paquets, erreurs, pertes, état, vitesse) | `net.link.generic.ifdata` (boucle, pflog, pfsync, enc, epair, bridge, tap, tun ignorés) |
+| `node_filesystem_size/free/avail_bytes`, `files`, `files_free`, `readonly` | `getfsstat` pour la liste, `statfs` pour les chiffres du moment. Les systèmes de fichiers devfs, tmpfs, nullfs, procfs… sont ignorés. |
+| `node_network_*` (octets, paquets, erreurs, pertes, état, vitesse) | `net.link.generic.ifdata`. Les interfaces de boucle locale, pflog, pfsync, enc, epair, bridge, tap et tun sont ignorées. |
 | `node_uname_info{sysname="FreeBSD", release, version}` | `uname` |
 
-Seuils de bruit et exclusions : réglables dans *Réglages › Configuration
-des agents*, comme sous Linux.
+Les seuils de bruit et les exclusions se règlent dans *Machines › Configuration des agents*, comme sous Linux.
 
-Pas (encore) sous FreeBSD : activité des disques, températures, SMART,
-ZFS (état des pools), pare-feu pf, services rc.d, paquets à mettre à jour,
-certificats, Docker, processus, ports ouverts, IPAM, relevé en direct,
-mises à jour automatiques, checks « processus » et « ping ».
+Certaines mesures de l'agent Linux n'existent pas encore sous FreeBSD : activité des disques, températures, SMART, état
+des pools ZFS, pare-feu pf, services rc.d, paquets à mettre à jour, certificats, Docker, processus, ports ouverts, IPAM,
+relevé en direct, mises à jour automatiques, checks « processus » et « ping ».
 
-**Logs** : `/var/log/messages` (lisible par tous avec les réglages par
-défaut de FreeBSD), lu toutes les 2 s ; la rotation par `newsyslog` est
-suivie. Format syslog BSD : `ident` = programme (ex. `sshd`), niveau
-deviné depuis le texte (*error*, *warning*…) puisque le fichier ne le note
-pas. Mêmes filtres de bruit et de masquage que sous Linux.
+**Pour les journaux**, l'agent lit `/var/log/messages` toutes les 2 secondes et suit la rotation faite par `newsyslog`.
+Avec les réglages par défaut de FreeBSD, tout le monde peut lire ce fichier. Dans chaque ligne, `ident` est le nom du
+programme, par exemple `sshd`. Comme le fichier ne note pas le niveau, l'agent le devine d'après le texte (*error*,
+*warning*…). Les filtres de bruit et de masquage sont les mêmes que sous Linux.
 
 ## Modèle de surveillance
 
-Le modèle **FreeBSD** s'applique aux machines qui envoient
-`node_uname_info{sysname="FreeBSD"}`. Règles (seuils réglables par machine
-ou par groupe) : CPU, charge par cœur, mémoire disponible, espace disque,
-inodes (UFS seulement : ZFS n'a pas de limite fixe), disque plein sous
-4 jours, erreurs réseau, redémarrage, trafic entrant.
+Le modèle **FreeBSD** s'applique tout seul aux machines qui envoient `node_uname_info{sysname="FreeBSD"}`. Il surveille le
+CPU, la charge par cœur, la mémoire disponible, l'espace disque, les inodes, un disque plein sous 4 jours, les erreurs
+réseau, les redémarrages et le trafic entrant. Les inodes ne sont suivis que sur UFS, car ZFS n'a pas de limite fixe. Les
+seuils se règlent par machine ou par groupe.
 
 ## Fichiers
 
 | Chemin | Contenu | Droits |
 |---|---|---|
-| `/usr/local/sbin/mirador-agent` | agent | root, 0755 |
-| `/usr/local/etc/mirador-agent/agent.conf` | configuration | root:mirador-agent, 0640 |
-| `/usr/local/etc/rc.d/mirador_agent` | service | root, 0555 |
-| `/var/db/mirador-agent/` | token, jeton, état, tampon, position dans le syslog | mirador-agent, 0700 |
+| `/usr/local/sbin/mirador-agent` | L'agent | root, 0755 |
+| `/usr/local/etc/mirador-agent/agent.conf` | La configuration | root:mirador-agent, 0640 |
+| `/usr/local/etc/rc.d/mirador_agent` | Le service | root, 0555 |
+| `/var/db/mirador-agent/` | Le jeton de la machine, le jeton d'enrôlement, l'état, le tampon et la position dans le syslog | mirador-agent, 0700 |
 
-## Mise à jour, désinstallation
+<a id="mise-à-jour-désinstallation"></a>
+## Mettre à jour ou désinstaller
 
-- **Mise à jour** : relancer la commande d'installation (plus besoin de
-  jeton une fois la machine enrôlée : le script utilise le token de la
-  machine). Pas de mise à jour automatique sous FreeBSD pour l'instant :
-  seules les versions Linux sont signées et publiées comme mises à jour.
-- **Désinstallation** : `sh mirador-agent-install-freebsd.sh --desinstaller`,
-  puis retirer la machine dans l'interface.
+**Pour mettre à jour**, relancez la commande d'installation. Vous n'avez pas besoin d'un nouveau jeton d'enrôlement : le
+script utilise celui de la machine. L'agent FreeBSD ne se met pas encore à jour tout seul, car seules les versions Linux
+sont signées et publiées comme mises à jour.
+
+**Pour désinstaller**, lancez `sh mirador-agent-install-freebsd.sh --desinstaller`, puis supprimez la machine dans
+l'interface.
 
 ## Sécurité
 
-- Le binaire FreeBSD **n'est pas signé** (comme sous Windows). Le script le
-  compare à l'empreinte envoyée par votre serveur dans la même connexion
-  HTTPS, et à `--sha256` s'il est donné. Contrôle le plus sûr : télécharger
-  `mirador-agent-X.Y.Z-freebsd-amd64` et `SHA256SUMS` depuis la page des
-  versions du projet, puis `--binaire` + `--sha256`.
-- Le jeton et le proxy passent par un fichier de configuration de curl
-  (dossier temporaire root 0700) : jamais sur une ligne de commande visible
-  par `ps`.
-- Les fichiers de l'agent sont posés par `install -S` (fichier temporaire
-  puis renommage) : un lien symbolique posé dans `/var/db/mirador-agent`
-  n'est jamais suivi par root.
+- Le binaire FreeBSD **n'est pas signé**, comme celui de Windows. Le script le compare à l'empreinte envoyée par votre
+  serveur dans la même connexion HTTPS, et à `--sha256` si vous l'avez donné. Pour le contrôle le plus sûr, téléchargez
+  `mirador-agent-X.Y.Z-freebsd-amd64` et `SHA256SUMS` depuis la page des versions du projet, puis utilisez `--binaire` et
+  `--sha256`.
+- Le jeton et le proxy passent par un fichier de configuration de curl, dans un dossier temporaire réservé à root (0700).
+  Ils n'apparaissent jamais sur une ligne de commande visible par `ps`.
+- Les fichiers de l'agent sont posés par `install -S`, qui écrit un fichier temporaire puis le renomme. Root ne suit donc
+  jamais un lien symbolique posé dans `/var/db/mirador-agent`.

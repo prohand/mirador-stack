@@ -1,63 +1,72 @@
 # Backing up and restoring mirador-server
 
-`MS` = `docker exec mirador-server /mirador-server -config /etc/mirador/server.conf`
-(see `docs/en/server-administration.md`).
+Mirador backs itself up every night. This page explains what an archive contains, how to send it to another machine,
+and how to start over from it. You can set almost everything in “Settings › mirador backup”; the commands are mostly
+for the day when the interface is gone.
+
+In the examples, `MS` stands for `docker exec mirador-server /mirador-server -config /etc/mirador/server.conf`. The
+other server commands are in [server-administration.md](server-administration.md).
 
 ## What is backed up
 
 | Content | When | Size |
 |---|---|---|
-| Configuration: SQLite database (machines, hashed tokens, settings, audit…), agent binaries published by hand (not those from GitHub), startup file (for reference) | always | a few MB |
-| Metrics (consistent snapshot) | option `metriques` | ~1 to 1.5 GB for 7 days |
-| Logs | option `logs` | ~1 GB for 30 days |
+| The configuration: SQLite database (machines, hashed tokens, settings, audit…), agent binaries published by hand, and the startup file for reference | Always | A few MB |
+| The metrics, in a consistent snapshot | With the `metriques` option | About 1 to 1.5 GB for 7 days |
+| The logs | With the `logs` option | About 1 GB for 30 days |
 
-**Not in the archive**, on purpose (space, and short-lived data):
+Some data is **not in the archive**, because it takes up space and is only useful for a while. Its settings (lists,
+keys, servers) are in the database, so those are backed up.
 
 | Content | File | After a restore |
 |---|---|---|
-| Traffic blocked by firewalls, failed SSH logins | `flux.db`, `flux-sortants.db` | history starts from zero |
-| CrowdSec alerts and bans | `crowdsec.db` | mirador reads again what CrowdSec still has |
-| Mail trace, DMARC reports | `mail-*.db` | history starts from zero |
-| Agent binaries from GitHub | `versions/` | "Fetch from GitHub again" (see below) |
+| Traffic blocked by firewalls, failed SSH logins | `flux.db`, `flux-sortants.db` | The history starts from zero |
+| CrowdSec alerts and bans | `crowdsec.db` | Mirador reads again what CrowdSec still has |
+| Mail trace, DMARC reports | `mail-*.db` | The history starts from zero |
+| Agent binaries from GitHub | `versions/` | One click on “Fetch from GitHub again” brings them back, see [Restore](#restore) |
 
-The settings of these features (lists, keys, servers) are in the database: they are backed up.
+The archive is **encrypted** with the server's secrets key (`/run/secrets/mirador_cle`). That key is never in the
+archive.
 
-The archive is **encrypted** with the server's secrets key
-(`/run/secrets/mirador_cle`). The key is never in the archive.
+> **Keep a copy of the secrets key off the VPS**, in a password manager or on a USB stick. Without it, no archive can be
+> restored, and the secrets in the database (SFTP, S3, notification channels) can't be read.
 
-> **Keep a copy of the secrets key off the VPS** (password manager, USB
-> stick). Without it, no archive can be restored, and the secrets in the
-> database (SFTP, S3, later the notification channels) cannot be read.
+<a id="weekly-read-back-check"></a>
+## Checking the local archive
 
-## Weekly read-back check
+Once a week, right after a backup, Mirador reads the latest **local** archive in full to make sure it can be used. It
+decrypts it, verifies the fingerprint of every file and checks the database.
 
-- Once a week, right after a backup, mirador reads the last **local** archive back in full:
-  decryption, fingerprint of every file, check of the database.
-- Result in *Backups*, "Status" block. Damaged archive: critical alert "Mirador backup unreadable".
-- The next archive is read back at once: if it is good, the alert closes.
+The result is shown in “Settings › mirador backup”, in the “Status” block. If the archive is damaged, you get the
+critical alert “Mirador backup unreadable”. The next archive is then checked as soon as it is made, and the alert
+closes if that one is good.
 
-<a id="relecture-des-copies-distantes"></a>
+<a id="relecture-des-copies-distantes"></a><a id="read-back-of-remote-copies"></a>
+## Checking the remote copies
 
-## Read-back of remote copies
+Once a month and for each destination (SFTP, S3), Mirador downloads the latest copy right after a backup and checks it
+like the local archive. Nothing stays on the server, except the database during the check. A check takes at most one
+hour per destination. This means one full download of the archive per month and per destination, which some S3
+providers charge for.
 
-- Once a month and per destination (SFTP, S3), right after a backup, mirador downloads the last copy and checks it like the
-  local archive. Nothing is kept on the server, except the database during the check.
-- Traffic: one download of the archive per month and per destination (some S3 providers charge for it).
-- Damaged or missing copy, or wrong size: critical alert "Mirador remote copy unreadable". The next copy is read back at
-  once: if it is good, the alert closes.
-- **S3 key that can only write** (the safest setting): the copy cannot be read back, and no alert is sent. The page says so.
-  To check one, download it with another key, then run `verifier-sauvegarde`.
-- Network down: new attempt the next day, three times, then the following month. Duration: one hour at most per destination.
+If the copy is damaged, missing or the wrong size, you get the critical alert “Mirador remote copy unreadable”. The
+next copy is checked at once, and the alert closes if that one is good.
+
+Two situations prevent the check without raising an alert:
+
+- **The S3 key can only write.** This is the safest setting, and the page tells you that the copy isn't checked. To
+  check one from time to time, download it with another key, then run `verifier-sauvegarde`.
+- **The network is down.** Mirador tries again the next day, three times in a row, then waits until the following
+  month.
 
 ## Settings
 
-By default: a backup of the configuration every night at 02:43 (UTC), 14
-archives kept in the volume (`/var/lib/mirador/archives`). A time chosen in
-the interface is kept in the interface's time zone: the backup runs at the
-same time in summer and winter (`fuseau` field).
+Out of the box, you get a backup of the configuration every night at 02:43 (UTC), and the last 14 archives stay in the
+volume, in `/var/lib/mirador/archives`. A time chosen in the interface follows the interface's time zone, so the
+backup runs at the same time in summer and winter. That time zone is stored in the `fuseau` field.
 
-To change this (secrets are given in clear text and encrypted when saved;
-`"***"` keeps the secret already saved):
+You can set everything from the command line. Give the secrets in clear text, they are encrypted when saved. Write
+`"***"` to keep a secret that is already saved.
 
 ```bash
 docker exec -i mirador-server /mirador-server -config /etc/mirador/server.conf sauvegarde-reglages - <<'EOF'
@@ -78,15 +87,21 @@ docker exec -i mirador-server /mirador-server -config /etc/mirador/server.conf s
 EOF
 ```
 
-- `empreinte_hote` is **required**: on the SFTP server,
-  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. A different
-  fingerprint = connection refused (fake server).
-- The SSH key: a dedicated key, without a passphrase
-  (`ssh-keygen -t ed25519 -N "" -f mirador-sauvegarde`), allowed only on
-  the backup account.
-- Mirador also keeps `conserver` archives on the SFTP server.
+### Copy over SFTP
 
-For S3 (Scaleway, OVH, AWS…), instead of `sftp` or in addition:
+- `empreinte_hote` is **required**. To get it, run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the SFTP
+  server. If the fingerprint doesn't match, Mirador refuses the connection: this is what protects it from a fake
+  server.
+- For `cle_ssh`, create a key just for this, without a passphrase
+  (`ssh-keygen -t ed25519 -N "" -f mirador-sauvegarde`), and allow it only on the backup account.
+- The number of archives to keep (`conserver`) also applies to the SFTP server.
+
+After the upload, Mirador compares the size of the file with the local archive before giving it its final name. If
+they differ, the upload counts as failed and the temporary file is deleted.
+
+### Copy to S3
+
+Scaleway, OVH, AWS and others are all set up the same way, instead of `sftp` or in addition to it:
 
 ```json
 "s3": {
@@ -100,105 +115,104 @@ For S3 (Scaleway, OVH, AWS…), instead of `sftp` or in addition:
 }
 ```
 
-- Mirador **deletes nothing** on S3: give it a key that can only
-  **write** (even a compromised server will not be able to destroy the
-  backups), and set the retention period with a **lifecycle rule** on the
-  bucket (e.g. expiry after 30 days).
-- An S3 upload is limited to 5 GiB: above that (metrics and logs
-  included over a long period), use SFTP.
+Mirador **deletes nothing** on S3. Give it a key that can only **write**: even if the server is compromised, your
+backups can't be destroyed. To limit how many you keep, set a **lifecycle rule** on the bucket, for example expiry
+after 30 days.
 
-See the settings (secrets hidden), the history and the archives:
+An S3 upload is limited to 5 GiB. If your archive is larger than that, with metrics and logs over a long period, use
+SFTP.
+
+### Keeping an eye on backups
+
+This command shows the settings (secrets hidden), the history and the archives:
 
 ```bash
 MS sauvegardes
 ```
 
-A failing remote destination makes the backup fail (the local archive is
-kept): the history shows the error, and the "backup failed or too old"
-alert (step 4) will warn you.
+If a remote copy fails, the whole backup is recorded as failed, but the local archive is kept. The history gives the
+error, and an alert warns you. Another alert is sent when the last successful backup is too old.
 
-Since 0.6.36:
-- **Free space checked before starting**: the backup is refused
-  ("place insuffisante…", not enough space) if less than the last archive
-  × 1.2 plus 10 % of the disk is left. The failed backup alert warns you.
-- **Retention before the archive**: the oldest archives are removed
-  before writing the new one (never the last one), so never more than
-  `conserver` archives on the disk, even during the backup.
-- **SFTP**: the size of the uploaded file is compared with the local
-  archive before renaming it; otherwise the upload fails and the
-  temporary file is deleted.
-- **"Before migration" copies** (`/var/lib/mirador/sauvegardes`): only
-  the 3 most recent are kept.
+### Disk space
+
+Mirador checks the free space before it starts. It needs at least 1.2 times the size of the last archive, plus 10 % of
+the disk. Otherwise the backup is refused with the message “place insuffisante…” (not enough space), and the failed
+backup alert warns you.
+
+The oldest archives are deleted before the new one is written, and the latest one is never touched. So there are never
+more than `conserver` archives on the disk, even during a backup.
+
+Before changing its database during an update, the server also keeps a copy of it in `/var/lib/mirador/sauvegardes`.
+Only the 3 most recent copies stay.
 
 ## Back up now
+
+You may want a backup right before you work on the server, for example. The second command adds the metrics and the
+logs.
 
 ```bash
 MS sauvegarder
 MS sauvegarder -metriques -logs
 ```
 
-The backup is made by the running server (consistent copy, no
-downtime). Measured throughput: ~280 MB/s, so a few seconds even with
-metrics and logs.
+The running server makes the copy, without stopping. Even with metrics and logs, it takes a few seconds.
 
-Get a local archive on the VPS (it stays encrypted):
+To get an archive out of the volume, copy it to the VPS. It stays encrypted.
 
 ```bash
 docker cp mirador-server:/var/lib/mirador/archives/mirador-20261110-024300.sauvegarde .
 ```
 
-## Check an archive (without restoring anything)
+<a id="check-an-archive-without-restoring-anything"></a>
+## Check an archive
+
+This command decrypts the whole archive and checks every fingerprint, then deletes its working copy. It doesn't
+restore anything.
 
 ```bash
 docker exec -i mirador-server /mirador-server -config /etc/mirador/server.conf verifier-sauvegarde - < mirador-20261110-024300.sauvegarde
 ```
 
-Decrypts everything, checks each fingerprint, then deletes the working
-copy.
-
 ## Restore
 
-Restoring is **always done into an empty volume**: it never replaces
-existing data.
+A restore is **always done into an empty volume**, so it can never replace existing data.
 
-On a new machine (or after losing the VPS):
+On a new machine, or after losing the VPS:
 
-1. Put back `docker-compose.yml`, `config/server.conf` and **the same
-   secrets key** (file of the `mirador_cle` secret).
+1. Put back `docker-compose.yml`, `config/server.conf` and **the same secrets key**, that is, the file of the
+   `mirador_cle` secret.
 2. Copy the archive to the machine.
-3. Restore **before** the first start (the volume is still empty).
-   The archive goes through standard input (`-T`): no folder to mount
-   and no file permissions to set:
+3. Restore **before** the first start, while the volume is still empty. With `-T`, the archive goes through standard
+   input, so you have no folder to mount and no file permissions to set.
 
    ```bash
    docker compose run --rm -T mirador-server restaurer - < mirador-20261110-024300.sauvegarde
    ```
 
-4. Start:
+4. Start the server:
 
    ```bash
    docker compose up -d
    ```
 
-On the same machine (damaged data): stop (`docker compose down`), change
-the volume name in `docker-compose.yml` (e.g. `mirador-donnees-2`: the
-old one is kept until you delete it), then steps 3 and 4.
+If you stay on the same machine because its data is damaged, stop the server with `docker compose down`. Then change
+the volume name in `docker-compose.yml`, for example to `mirador-donnees-2`, and carry on with steps 3 and 4. The old
+volume stays there until you delete it.
 
-After restoring:
+An archive made by a newer version of the server is refused: update the server first.
 
-- the agents carry on with their token (nothing to redo on the machines);
-- *Agent updates*: a version marked "program missing" comes from GitHub and was
-  not in the archive. "Fetch from GitHub again" puts it back (signature checked).
-  Agents already installed do not need it to work;
-- the original startup file is in
-  `/var/lib/mirador/restauration/server.conf`, for comparison;
-- an archive from a newer server version is refused: update the server
-  first.
+Once the server is running again:
 
-## What CI checks on each push
+- The agents carry on with their token, so there is nothing to redo on the machines.
+- In “Agent updates”, a version marked “program missing” came from GitHub and wasn't in the archive. Click “Fetch from
+  GitHub again”: Mirador downloads it again and checks its signature. Agents that are already installed don't need it
+  to work.
+- The original startup file is in `/var/lib/mirador/restauration/server.conf`, if you want to compare.
 
-Test `TestSauvegardeRestauration`: a server receives data (machine,
-token, configuration, metrics, logs); hot backup with the command; stop;
-check; restore into an empty instance; restart; the token works, the
-configuration, metrics and logs are found again; another key and a
-non-empty folder are refused.
+<a id="what-ci-checks-on-each-push"></a>
+## The automatic test
+
+Every time Mirador's code changes, the `TestSauvegardeRestauration` test goes through a complete restore. It backs up
+a running server with the command, stops it, checks the archive, restores it into an empty instance and starts again.
+A machine's token must still work, and the configuration, metrics and logs must be there. It also checks that a
+different key and a non-empty folder are refused.

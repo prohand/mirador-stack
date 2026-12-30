@@ -496,12 +496,17 @@
 - Les trois colonnes du schéma tiennent dans la largeur du téléphone. Le bloc « Sources » dit ce qui est reçu et ce qui est compté.
 - **Mesures** : rien de plus côté serveur (dessin resserré par le navigateur). **À mettre à jour** : le serveur seulement.
 
+## Documentation réécrite, aide rangée par sujet (SPEC § 550) **[À valider]**
+
+- Vingt-deux pages (français et anglais) en phrases simples ; l'aide en dix sujets ; toutes les anciennes ancres gardées.
+- **Mesures** : rien (textes seulement). **À mettre à jour** : rien, les liens « En savoir plus » lisent la version de `main`.
+
 ## Prochaine étape
 
-Mise à jour le 29/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
+Mise à jour le 30/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541) et 0.55.0 (29/12, SPEC § 542 à 545). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 549.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545) et 0.55.1 (29/12, SPEC § 546 à 549). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 550.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose.
