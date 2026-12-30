@@ -1900,7 +1900,7 @@ L'ordre proposé est le suivant, et une machine n'est jamais placée avant ce do
 5. Les bases de données.
 6. Le reste.
 
-Pour changer l'étape d'une machine, choisissez-en une autre sur sa ligne. Votre choix passe avant ce que Mirador a trouvé.
+Pour changer l'étape d'une machine, touchez « ⋯ » sur sa ligne et choisissez-en une autre. Votre choix passe avant ce que Mirador a trouvé.
 
 Vous pouvez aussi écrire vos consignes, qui sont placées en tête : où sont les clés, qui appeler. N'y mettez pas de mot de
 passe.

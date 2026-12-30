@@ -119,7 +119,7 @@ func AjouterMaintenance(ctx context.Context, db *sql.DB, c string, debut, fin ti
 		if id, err = res.LastInsertId(); err != nil {
 			return err
 		}
-		return auditer(ctx, tx, qui, "maintenance", strconv.FormatInt(id, 10), "", c+" "+recTxt+" "+commentaire, t)
+		return auditer(ctx, tx, qui, "maintenance", strconv.FormatInt(id, 10), "", texteMaintenance(c, debut, fin, recTxt, commentaire), t) // avec ses dates (SPEC § 566)
 	})
 	return id, err
 }

@@ -71,7 +71,7 @@
         {
           "type": "chiffre",
           "titre": "Moins de 21 jours",
-          "description": "Seuil de l'alerte CertificatExpireBientot. Un renouvellement Let's Encrypt automatique intervient normalement bien avant.",
+          "description": "Seuil de l'alerte « Certificat qui expire bientôt ». Un renouvellement Let's Encrypt automatique intervient normalement bien avant.",
           "unite": "short",
           "seuils": [
             {

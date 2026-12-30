@@ -37,8 +37,17 @@
 // Root, Serveur, LAN) ; sur téléphone, une carte repliée s'ouvre au toucher.
 (function () {
   "use strict";
+  // Services qui vont bien : repliés, sur tous les écrans (SPEC § 566).
+  function ouvrir(k, oui) {
+    k.classList.toggle("ouverte", oui);
+    var b = k.querySelector("[data-deplier-sante]");
+    if (b) { b.setAttribute("aria-expanded", oui ? "true" : "false"); }
+  }
   document.querySelectorAll("[data-deplier-sante]").forEach(function (b) {
-    b.addEventListener("click", function () { b.closest("[data-carte-sante]").classList.add("ouverte"); });
+    b.addEventListener("click", function () {
+      var k = b.closest("[data-carte-sante]");
+      ouvrir(k, !k.classList.contains("ouverte"));
+    });
   });
   var barre = document.querySelector("[data-filtres-sante]");
   if (!barre) { return; }
@@ -46,6 +55,12 @@
     var b = e.target.closest("button[data-filtre]");
     if (!b) { return; }
     var f = b.getAttribute("data-filtre");
+    // « Tous » déjà choisi, touché encore : tout ouvrir, ou tout replier.
+    if (f === "" && b.classList.contains("actif")) {
+      var tout = document.querySelector("[data-carte-sante]:not(.ouverte)") !== null;
+      document.querySelectorAll("[data-carte-sante]").forEach(function (k) { ouvrir(k, tout); });
+      return;
+    }
     barre.querySelectorAll("button[data-filtre]").forEach(function (x) {
       x.classList.toggle("actif", x === b);
       x.setAttribute("aria-pressed", x === b ? "true" : "false");
@@ -74,7 +89,9 @@
       if (tous) { tous.click(); }
     }
     var k = l.closest("[data-carte-sante]");
-    if (k) { k.classList.add("ouverte"); }
+    if (k) {
+      ouvrir(k, true);
+    }
     for (var d = l.parentElement; d; d = d.parentElement) { if (d.tagName === "DETAILS") { d.open = true; } }
     l.scrollIntoView({ block: "center" });
   }

@@ -24,7 +24,7 @@ services, à regarder, root) sont dans les onglets ; les quatre cases, dans l'en
 <div class="defile"><table class="tab-pm" data-cartes="serrees" data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Arrêté"}}</th><th>{{t "Durée"}}</th><th>{{t "Pourquoi"}}</th><th>{{t "Version"}}</th></tr></thead><tbody>
 {{range $d.Arrets}}<tr><td>{{quandS .Le}}</td><td>{{.Duree}}</td><td>{{if .Imprevu}}<span class="pastille attention">{{t "Imprévu"}}</span> {{end}}{{.Cause}}{{with .Detail}} <code>{{.}}</code>{{end}}</td><td>{{.Version}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}
-<button type="button" class="deplier-sante" data-deplier-sante>{{if $k.NbProblemes}}<span class="pastille ok">{{t "En marche"}}</span> {{$k.NbOK}} {{accord $k.NbOK "autre(s) service(s)"}} · {{t "voir"}}{{else}}<span class="pastille ok">{{t "Tout va bien"}}</span> {{tf "%d services" $k.NbOK}} · {{t "voir"}}{{end}} ›</button>
+<button type="button" class="deplier-sante" data-deplier-sante aria-expanded="false"><span class="ferme"><span class="pastille ok">{{if $k.NbProblemes}}{{t "En marche"}}{{else}}{{t "Tout va bien"}}{{end}}</span> {{$k.EnMarche}} {{if $k.NbProblemes}}{{accord $k.EnMarche "autre(s) service(s)"}}{{else}}{{accord $k.EnMarche "service(s)"}}{{end}}{{with $k.NbEteints}} · {{.}} {{accord . "pas utilisé(s)"}}{{end}} · {{t "voir"}} ›</span><span class="ouvert">{{t "Replier"}}</span></button>
 </section>{{end}}
 {{end}}
 {{/* Une ligne de service. Pastille d'état seulement hors « en marche » (l'icône verte le dit déjà, SPEC § 270). */}}

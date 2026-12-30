@@ -531,6 +531,9 @@ func fonctionsFR() template.FuncMap {
 		// nomAlerte : « MiseAJourAgentEchouee » → « Mise à jour de l'agent
 		// échouée » (libelle_regle.go, SPEC § 73).
 		"nomAlerte": libelleRegle,
+		// Cible ou liste de règles en mots (SPEC § 566) ; langue : langue_gabarits.go.
+		"cibleTexte":    func(c cibleClaire) string { return c.EnTexte(i18n.FR) },
+		"reglesEnClair": func(noms []string) string { return titresRegles(i18n.FR, noms) },
 		// etatAlerte : « en_attente » → « En attente », « active » → « En cours ».
 		"etatAlerte": etatAlerte,
 		// nomRegleDe : accepte aussi un texte traduit ({{nomRegleDe (t .Titre)}}).

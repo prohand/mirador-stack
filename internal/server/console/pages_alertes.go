@@ -508,12 +508,12 @@ type donneesSourdine struct {
 	FM           formMaintenance
 	FI           formInhibition
 	FD           formDependance
-	Modif        string   // élément en cours de modification (« silence:12 »)
-	Regles       []string // listes du mode simple de la cible
-	Silences     []notif.Silence
+	Modif        string        // élément en cours de modification (« silence:12 »)
+	Regles       []regleNommee // listes du mode simple de la cible
+	Silences     []ligneSilence
 	Maintenances []ligneMaintenance
-	Inhibitions  []notif.Inhibition
-	Dependances  []notif.Dependance
+	Inhibitions  []ligneInhibition
+	Dependances  []ligneDependance
 	Jours        []string
 	JoursMois    []int
 	// ReglesPanne : règles qui veulent dire « machine en panne » (réglage
@@ -534,28 +534,41 @@ func (c *Console) pageSourdine(q *req) {
 	var d donneesSourdine
 	d.FS, d.FM, d.FI, d.FD = formulairesNeufs()
 	var e [7]error
-	d.Silences, e[0] = notif.ListerSilences(ctx, c.db, false, q.t)
+	var sils []notif.Silence
+	sils, e[0] = notif.ListerSilences(ctx, c.db, false, q.t)
+	for _, x := range sils {
+		d.Silences = append(d.Silences, ligneSilence{x, lireCibleClaire(x.Selecteur)})
+	}
 	var mts []notif.Maintenance
 	mts, e[1] = notif.ListerMaintenances(ctx, c.db)
 	for _, m := range mts {
 		d.Maintenances = append(d.Maintenances, decrireMaintenanceL(q.l, m, q.t))
 	}
-	d.Cal = calendrierL(q.l, q.r.URL.Query().Get("mois"), d.Silences, mts, q.t)
-	d.Inhibitions, e[2] = notif.ListerInhibitions(ctx, c.db)
-	d.Dependances, e[3] = notif.ListerDependances(ctx, c.db)
+	d.Cal = calendrierL(q.l, q.r.URL.Query().Get("mois"), sils, mts, q.t)
+	var inhibs []notif.Inhibition
+	inhibs, e[2] = notif.ListerInhibitions(ctx, c.db)
+	for _, x := range inhibs {
+		p, _ := inhibitionClaire(q.l, x.Source, x.Cible, x.Egales)
+		d.Inhibitions = append(d.Inhibitions, ligneInhibition{x, p})
+	}
+	var deps []notif.Dependance
+	deps, e[3] = notif.ListerDependances(ctx, c.db)
+	for _, x := range deps {
+		d.Dependances = append(d.Dependances, ligneDependance{x, lireCibleClaire(x.Enfant)})
+	}
 	var rs []alertes.Regle
 	rs, e[5] = alertes.ListerRegles(ctx, c.db)
+	var regles []string
 	for _, r := range rs {
-		d.Regles = append(d.Regles, r.Nom)
+		regles = append(regles, r.Nom)
 	}
-	sort.Strings(d.Regles)
 	if q.admin() {
 		e[6] = c.preremplir(ctx, &d, q.r.URL.Query().Get, q.t)
 		// Règle d'une cible relue mais disparue depuis : gardée dans la
 		// liste (sinon elle serait perdue en enregistrant).
 		for _, r := range []string{d.FS.Simple.Regle, d.FM.Simple.Regle, d.FI.Simple.Source, d.FI.Simple.Regle} {
-			if r != "" && !slices.Contains(d.Regles, r) {
-				d.Regles = append(d.Regles, r)
+			if r != "" && !slices.Contains(regles, r) {
+				regles = append(regles, r)
 			}
 		}
 		// Machines choisies : puces du sélecteur (SPEC § 216).
@@ -569,6 +582,7 @@ func (c *Console) pageSourdine(q *req) {
 			d.FD.PucesParent = c.puces(q, []string{d.FD.Parent})
 		}
 	}
+	d.Regles = nommerRegles(q.l, regles)
 	d.Jours = []string{"lun", "mar", "mer", "jeu", "ven", "sam", "dim"}
 	for j := 1; j <= 31; j++ {
 		d.JoursMois = append(d.JoursMois, j)
@@ -590,6 +604,7 @@ func (c *Console) pageSourdine(q *req) {
 // (SPEC § 81).
 type ligneMaintenance struct {
 	notif.Maintenance
+	Quoi      cibleClaire
 	Quand     string // « chaque dim à 03:00 pendant 2h » ou « 20/11 03:00 → 05:00 »
 	Prochaine string // « dim 23/11 03:00 → 04:00 » (récurrente, à venir)
 	EnCours   string // « jusqu'à dim 23/11 04:00 »
@@ -601,7 +616,7 @@ type ligneMaintenance struct {
 // decrireMaintenanceL : dans la langue de la page (SPEC § 159).
 func decrireMaintenanceL(lg i18n.Langue, m notif.Maintenance, t time.Time) ligneMaintenance {
 	loc := fuseau.Load()
-	l := ligneMaintenance{Maintenance: m, Modifiable: maintenanceModifiable(m)}
+	l := ligneMaintenance{Maintenance: m, Quoi: lireCibleClaire(m.Cible), Modifiable: maintenanceModifiable(m)}
 	debut, fin := m.Debut, m.Fin
 	if m.Recurrence != nil {
 		l.Quand = i18n.Message(lg, m.Recurrence.Texte())

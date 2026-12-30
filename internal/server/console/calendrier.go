@@ -51,8 +51,11 @@ const (
 
 // cibleCourte : cible d'un silence ou d'une maintenance, en peu de mots
 // (machines, règle), sinon le texte brut coupé.
-func cibleCourte(texte string) string {
+func cibleCourte(l i18n.Langue, texte string) string {
 	if s, ok := decomposerCible(texte); ok {
+		if c := lireCibleClaire(texte); c.Genre == "Site" || c.Genre == "Groupe" {
+			return c.EnTexte(l)
+		}
 		m := s.Machines
 		t := strings.Join(m[:min(len(m), 2)], ", ")
 		if len(m) > 2 {
@@ -62,7 +65,7 @@ func cibleCourte(texte string) string {
 			if t != "" {
 				t += " · "
 			}
-			t += s.Regle
+			t += i18n.T(l, libelleRegle(s.Regle))
 		}
 		if t != "" {
 			return t
@@ -146,11 +149,11 @@ func calendrierL(l i18n.Langue, mois string, silences []notif.Silence, maints []
 				continue
 			}
 			c.NbMaint++
-			titre := i18n.T(l, "Maintenance") + i18n.T(l, " : ") + m.Cible + " — " + periode(f[0], f[1])
+			titre := i18n.T(l, "Maintenance") + i18n.T(l, " : ") + lireCibleClaire(m.Cible).EnTexte(l) + " — " + periode(f[0], f[1])
 			if m.Commentaire != "" {
 				titre += " — " + m.Commentaire
 			}
-			placer(f[0], f[1], elemCal{Texte: cibleCourte(m.Cible), Titre: titre, Classe: "maint",
+			placer(f[0], f[1], elemCal{Texte: cibleCourte(l, m.Cible), Titre: titre, Classe: "maint",
 				Lien: fmt.Sprintf("/mute?modifier=maintenance:%d#maintenance", m.ID)})
 		}
 	}
@@ -159,11 +162,11 @@ func calendrierL(l i18n.Langue, mois string, silences []notif.Silence, maints []
 			continue
 		}
 		c.NbSilences++
-		titre := i18n.T(l, "Silence") + i18n.T(l, " : ") + s.Selecteur + " — " + periode(s.Debut, s.Fin)
+		titre := i18n.T(l, "Silence") + i18n.T(l, " : ") + lireCibleClaire(s.Selecteur).EnTexte(l) + " — " + periode(s.Debut, s.Fin)
 		if s.Commentaire != "" {
 			titre += " — " + s.Commentaire
 		}
-		placer(s.Debut, s.Fin, elemCal{Texte: cibleCourte(s.Selecteur), Titre: titre, Classe: "silence",
+		placer(s.Debut, s.Fin, elemCal{Texte: cibleCourte(l, s.Selecteur), Titre: titre, Classe: "silence",
 			Lien: fmt.Sprintf("/mute?modifier=silence:%d#silence", s.ID)})
 	}
 	for i := 0; i < len(jours); i += 7 {
