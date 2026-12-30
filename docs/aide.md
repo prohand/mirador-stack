@@ -530,6 +530,28 @@ ferme. Sans renouvellement, l'alerte s'arrête 7 jours après la date, et la lig
 Ce chapitre a deux parties. La première aide à comprendre une alerte et à la suivre ; la seconde règle qui reçoit les
 messages, par quel canal et avec quel texte.
 
+<a id="page-regles"></a>
+### Page Règles
+
+Configuration › Règles range vos règles d'alerte en plusieurs parties.
+
+| Partie | Ce qu'elle contient |
+|---|---|
+| À regarder | Les groupes avec une alerte en cours, une erreur, ou une règle qui ne reçoit plus ses mesures |
+| Mes règles | Celles que vous avez créées ou importées |
+| Fournies par Mirador | Celles que Mirador pose tout seul |
+| Posées par les modèles | Celles des modèles de surveillance (Linux, Docker, NAS…) |
+| Rien à surveiller chez vous pour l'instant | Les groupes sans aucune mesure, par exemple les onduleurs si vous n'en avez pas |
+
+**Colonne « 7 jours ».** Elle compte les alertes des 7 derniers jours, celles encore en cours comprises. Cliquez sur le
+chiffre pour les voir. Une règle qui sonne souvent a sans doute un seuil trop bas.
+
+**« Mesure introuvable ».** Une de vos règles attend une mesure que Mirador ne reçoit pas : elle ne sonnera jamais. Le nom
+est peut-être mal écrit, ou la règle vient d'une ancienne supervision. Corrigez-la ou supprimez-la.
+
+**Page d'une règle.** Le haut de la page dit si elle sonne en ce moment, d'où elle vient et ses dernières alertes. C'est
+aussi là qu'on la désactive. Une règle posée par un modèle se règle dans ce modèle.
+
 <a id="alerte--voir-les-logs-dorigine"></a>
 ### Retrouver les logs d'une alerte
 

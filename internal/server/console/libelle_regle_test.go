@@ -23,7 +23,7 @@ func TestLibelleRegle(t *testing.T) {
 		// sigle inconnu gardé, sigle suivi d'un mot coupé
 		"NASInjoignable": "NAS injoignable",
 		// règles écrites à la main par l'utilisateur
-		"disque_plein_nas": "Disque plein nas",
+		"disque_plein_nas": "Disque plein NAS",
 		"x":                "X",
 		"":                 "",
 	}

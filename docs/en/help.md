@@ -516,6 +516,28 @@ isn't renewed, the alert stops 7 days after the date, and the row stays red on t
 This chapter has two parts. The first helps you understand an alert and follow it up; the second covers who gets the
 messages, through which channel and with what wording.
 
+<a id="rules-page"></a>
+### Rules page
+
+Configuration › Rules sorts your alert rules into several parts.
+
+| Part | What it contains |
+|---|---|
+| Needs attention | Groups with an ongoing alert, an error, or a rule that no longer gets its metrics |
+| My rules | The ones you created or imported |
+| Supplied by Mirador | The ones Mirador sets up by itself |
+| Set by the templates | The ones from monitoring templates (Linux, Docker, NAS…) |
+| Nothing to monitor here for now | Groups without any metric, such as UPS rules if you have none |
+
+**"7 days" column.** It counts the alerts of the last 7 days, including the ones still ongoing. Click the number to see
+them. A rule that fires often probably has a threshold set too low.
+
+**"Metric not found".** One of your rules waits for a metric Mirador does not receive, so it will never fire. The name may
+be misspelled, or the rule comes from an older monitoring tool. Fix it or delete it.
+
+**Page of a rule.** The top of the page tells whether it is firing now, where it comes from and its latest alerts. You can
+also disable it there. A rule set by a template is changed in that template.
+
 <a id="alert-see-the-original-logs"></a>
 ### Find the logs behind an alert
 

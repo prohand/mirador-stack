@@ -8,6 +8,12 @@
 {{if .Declenchements}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Série"}}</th><th>{{t "Fois"}}</th><th>{{t "Durée totale"}}</th><th>{{t "Première"}}</th><th>{{t "Dernière"}}</th><th>{{t "Valeur max"}}</th></tr></thead><tbody>
 {{range .Montres}}<tr><td>{{.Serie}}</td><td class="nombre">{{.Fois}}</td><td>{{duree .Total}}</td><td>{{date .Premier}}</td><td>{{date .Dernier}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td></tr>{{end}}
 </tbody></table></div>{{end}}{{end}}</section>{{end}}
+{{with .D.Etat}}<section class="carte" id="etat-regle"><div class="entete-carte"><h2>{{ic "ok"}}{{t "État"}}</h2>{{if $.Admin}}<form method="post" action="/rules/action">{{template "csrf" $.CSRF}}<input type="hidden" name="nom" value="{{.L.R.Nom}}"><input type="hidden" name="page" value="regle">{{if .L.R.Active}}<button name="action" value="desactiver" class="secondaire" data-code>{{t "Désactiver"}}</button>{{else}}<button name="action" value="activer">{{t "Activer"}}</button>{{end}}</form>{{end}}</div>
+<dl class="faits-regle"><div><dt>{{t "En ce moment"}}</dt><dd>{{if not .L.R.Active}}<span class="pastille">{{t "Désactivée"}}</span>{{else if .L.Sante.Erreur}}<span class="erreur">{{t .L.Sante.Erreur}}</span>{{else if .L.Sante.EnAlerte}}<a class="pastille erreur" href="/alerts">{{tf "%d en alerte" .L.Sante.EnAlerte}}</a>{{else if .L.Sans}}{{template "sans-mesure" .L}}{{else}}<span class="pastille ok">{{t "Aucune alerte"}}</span>{{end}}</dd></div>
+{{if .Semaine}}<div><dt>{{t "7 derniers jours"}}</dt><dd>{{if .L.Semaine}}<a href="/alerts?regle={{.L.R.Nom}}&amp;jours=7#liste-historique">{{.L.Semaine}} {{accord .L.Semaine "alerte(s)"}}</a>{{else}}{{t "aucune"}}{{end}}</dd></div>{{end}}
+<div><dt>{{t "Gravité, délai"}}</dt><dd>{{template "gravite" .L.R.Gravite}} {{if .L.R.Pour}}{{tf "après %s" (dureeFr .L.R.Pour)}}{{else}}{{t "tout de suite"}}{{end}}</dd></div>
+<div><dt>{{t "Origine"}}</dt><dd>{{t .Origine}} · <a href="{{.Historique}}">{{t "ses modifications"}}</a></dd></div></dl></section>
+{{if .Dernieres.Lignes}}{{template "dernieres-alertes" .Dernieres}}{{end}}{{end}}
 {{template "form-regle" .}}
 {{if not .D.Nouvelle}}<section class="carte" id="sauf"><h2>{{ic "machines"}}{{t "Machines exclues"}}</h2>
 <p>{{with .D.Sauf}}{{t "Pas d'alerte pour :"}} {{range $i, $n := .}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}{{else}}<span class="doux">{{t "Aucune : la règle vaut pour toutes les machines."}}</span>{{end}}</p>

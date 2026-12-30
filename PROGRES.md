@@ -544,12 +544,21 @@
 - **Mesures** : 0,2 µs par nom, à l'ouverture d'une page seulement (0,1 ms pour 500 noms). Mémoire gardée et disque : rien.
 - **À mettre à jour** : le serveur seulement.
 
+## Page Règles plus claire (SPEC § 564) **[À valider]**
+
+- Quatre parties selon l'origine des règles ; en bas, repliés, les groupes qui n'ont rien à surveiller ici.
+- Chaque groupe fermé montre ses premières règles et ses alertes de la semaine ; colonne « 7 jours » avec un lien vers ces alertes.
+- Page d'une règle : état, origine, dernières alertes et bouton Désactiver au-dessus du formulaire.
+- Une soixantaine de noms de règles corrigés, en français et en anglais.
+- **Mesures** : 1 ms de lecture à l'ouverture de la page (20 000 alertes en base). Mémoire et disque : rien. Feuille de style : +0,4 Ko une fois compressée.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 30/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561) et 0.57.0 (30/12, SPEC § 562 et 563). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 561.
+- **À valider** : SPEC § 491 à 561, 564.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

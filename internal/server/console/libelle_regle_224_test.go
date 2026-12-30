@@ -12,9 +12,6 @@ func TestGroupesLisibles(t *testing.T) {
 			t.Errorf("groupeRegle(%q) = %q, attendu %q", g, v, attendu)
 		}
 	}
-	if !groupeDeModele("modele_linux") || groupeDeModele("hote") {
-		t.Error("groupeDeModele")
-	}
 	o := ongletsReglagesDe("ipam", false, true)
 	if len(o.Groupes) != 6 || o.Groupes[5].Cle != "actif" || o.Groupes[0].Href != cheminFonctions || o.Groupes[1].Href != "/settings/notifications" {
 		t.Errorf("groupes : %+v", o.Groupes)

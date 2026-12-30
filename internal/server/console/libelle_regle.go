@@ -78,9 +78,6 @@ func groupeRegle(g string) string {
 	return majusculeDebut(strings.ReplaceAll(g, "_", " "))
 }
 
-// groupeDeModele : groupe de règles posé par un modèle (pastille « modèle »).
-func groupeDeModele(g string) bool { return strings.HasPrefix(g, "modele_") }
-
 // dureeFr : durée au format Prometheus (« 1h30m », « 3d », « 1w ») en
 // français (« 1 h 30 », « 3 j », « 1 sem. »). Texte inconnu : inchangé.
 func dureeFr(v any) string {
