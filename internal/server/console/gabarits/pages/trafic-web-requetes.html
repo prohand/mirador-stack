@@ -34,7 +34,7 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 <label><span>{{t "Plus lent que (ms)"}}</span><input type="number" class="rq-court" name="lent" min="1" max="3600000" value="{{if $d.Filtre.LentMs}}{{$d.Filtre.LentMs}}{{end}}" placeholder="800"></label>
 <span class="rq-boutons"><button class="secondaire">{{t "Filtrer"}}</button>{{if $d.Puces}}<a class="bouton secondaire" href="{{$d.LienVider}}" data-rq-lien>{{t "Tout effacer"}}</a>{{end}}</span>
 </form></details>
-{{if or $d.Puces $d.LienAlerte}}<p class="rq-puces">{{if $d.Puces}}{{t "Filtres :"}} {{range $d.Puces}}<span class="rq-puce">{{.Nom}} <b>{{.Valeur}}</b><a href="{{.Retirer}}" data-rq-lien aria-label="{{t "retirer"}}" title="{{t "retirer"}}">✕</a></span> {{end}}{{end}}
+{{if or $d.Puces $d.LienAlerte}}<p class="rq-puces">{{if $d.Puces}}{{t "Filtres :"}} {{range $d.Puces}}<span class="rq-puce" data-sans-fiche>{{.Nom}} <b>{{.Valeur}}</b>{{ficheDe .Valeur}}<a href="{{.Retirer}}" data-rq-lien aria-label="{{t "retirer"}}" title="{{t "retirer"}}">✕</a></span> {{end}}{{end}}
 {{with $d.LienAlerte}}<a class="bouton secondaire petit" href="{{.}}" title="{{if $d.Partielle}}{{t "La règle garde la machine, le site, les codes et la lenteur : les autres filtres ne sont pas dans les métriques."}}{{else}}{{t "Prépare une règle d'alerte d'après ce filtre (rien n'est enregistré avant « Enregistrer »)."}}{{end}}">{{t "Créer une alerte"}}{{if $d.Partielle}}*{{end}}</a>{{end}}</p>{{end}}
 {{with $d.Bloquer}}<details class="carte rq-bloquer"><summary><b>{{t "Bloquer"}} {{.IP}}</b> <small class="doux">{{t "commandes à copier, ou liste de blocage"}}</small></summary>
 <p class="aide"><small>{{t "Mirador ne touche à aucun pare-feu : copier la commande et la lancer vous-même sur la machine du site (ou sur le pare-feu devant)."}}</small></p>
@@ -60,7 +60,7 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 <td class="tw-tel-cache rq-me">{{if .LienMethode}}<a class="rq-f" href="{{.LienMethode}}">{{.Methode}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="rq-ch" title="{{.Chemin}}">{{if .LienChemin}}<a class="rq-f" href="{{.LienChemin}}">{{.Chemin}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="n"><a class="rq-c rq-5" href="{{.LienCode}}">{{.Code}}</a></td><td class="n{{if .Lente}} rq-lent{{end}}">{{.Duree}}</td><td class="n doux tw-tel-cache">{{.Taille}}</td>
-{{if not $d.SansClient}}<td class="tw-tel-cache rq-cl">{{if .LienPays}}<a class="rq-pays" href="{{.LienPays}}" title="{{.PaysCode}}">{{.Pays}}</a>{{end}}{{if .LienClient}}<a class="rq-f" href="{{.LienClient}}">{{.Client}}</a>{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
+{{if not $d.SansClient}}<td class="tw-tel-cache rq-cl">{{if .LienPays}}<a class="rq-pays" href="{{.LienPays}}" title="{{.PaysCode}}">{{.Pays}}</a>{{end}}{{if .LienClient}}<a class="rq-f" href="{{.LienClient}}">{{.Client}}</a>{{ficheDe .Client}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td class="tw-tel-cache">{{if .LienLog}}<a class="rq-f" href="{{.LienLog}}">{{.Logiciel}}</a>{{else}}<span class="doux">—</span>{{end}}</td></tr>
 {{end}}</tbody></table></div></section>{{end}}
 <p class="sous">{{t "Erreurs 5xx gardées 24 h (réglage « Garder les erreurs 5xx 24 h »), la plus récente en haut. Cliquer une valeur l'ajoute aux filtres."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p>

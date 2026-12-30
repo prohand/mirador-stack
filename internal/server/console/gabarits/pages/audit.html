@@ -15,7 +15,7 @@
 <tr class="ligne-audit{{if .Sensible}} sensible{{end}}"><td class="nombre h-audit">{{.Heure}}</td><td class="c-audit"><span class="cat-audit {{.Cat.Cle}}">{{t .Cat.Titre}}</span></td>
 <td class="f-audit"><span class="phrase">{{if .Lien}}<a href="{{.Lien}}">{{.Phrase}}</a>{{else}}{{.Phrase}}{{end}}</span>{{if .Sensible}} <span class="pastille erreur">{{t "Sensible"}}</span>{{end}}
 {{if .Changes}}<div class="diff-audit">{{range .Changes}}<div>{{if .Cle}}{{.Cle}}{{t " : "}}{{end}}{{if .Avant}}<del>{{.Avant}}</del>{{end}}{{if and .Avant .Apres}} → {{end}}{{if .Apres}}<ins>{{.Apres}}</ins>{{end}}</div>{{end}}</div>{{end}}</td>
-<td class="qui-audit" title="{{.Qui}}">{{quiLisible .Qui}}{{if .Adresse}} · {{.Adresse}}{{end}}</td>
+<td class="qui-audit" title="{{.Qui}}">{{quiLisible .Qui}}{{if .Adresse}} · {{avecFiches .Adresse}}{{end}}</td>
 <td class="d-audit">{{if or .Avant .Apres}}<details class="detail-audit"><summary>{{t "Détail"}}</summary>{{if .Avant}}<p><small>{{t "Avant"}}</small></p><pre>{{.Avant}}</pre>{{end}}{{if .Apres}}<p><small>{{t "Après"}}</small></p><pre>{{.Apres}}</pre>{{end}}</details>{{end}}</td></tr>{{end}}
 </tbody></table></div>
 {{if $d.Suivant}}<p><a href="/audit?avant={{$d.Suivant}}&amp;{{$d.Requete}}">{{t "Plus anciennes →"}}</a></p>{{end}}

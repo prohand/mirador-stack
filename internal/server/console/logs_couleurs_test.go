@@ -134,7 +134,7 @@ func TestPageLogsColoration(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 	for _, attendu := range []string{
-		`<span class="logs-ok">Accepted</span>`, `<span class="logs-ip">192.0.2.7</span>`, `<span class="logs-num">51022</span> &lt;b&gt;`,
+		`<span class="logs-ok">Accepted</span>`, `<span class="logs-ip"><a class="fiche-ip" href="/address?ip=192.0.2.7">192.0.2.7</a></span>`, `<span class="logs-num">51022</span> &lt;b&gt;`,
 		`<span class="logs-c5">503</span>`, `<span class="logs-str">&#34;&lt;script&gt;x&lt;/script&gt;&#34;</span>`,
 		`data-coloration-logs checked`, "Coloration",
 		`<div class="logs-json"><b>Message JSON, mis en forme</b><pre class="logs-msg">{` + "\n  " + `<span class="logs-cle">&#34;level&#34;:</span>`,
@@ -142,6 +142,11 @@ func TestPageLogsColoration(t *testing.T) {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
+	}
+	// Compte en lecture : l'adresse reste du texte, la fiche est réservée aux
+	// administrateurs (SPEC § 562).
+	if _, lu, _ := b.get(b.connecterLecture(t), "/logs?periode=1h"); !strings.Contains(lu, `<span class="logs-ip">192.0.2.7</span>`) || strings.Contains(lu, "/address") {
+		t.Error("compte en lecture : lien vers la fiche")
 	}
 	if strings.Contains(corps, "<script>x") || strings.Contains(corps, "<b>") && strings.Contains(corps, "51022</span> <b>") {
 		t.Error("contenu d'un log non échappé")

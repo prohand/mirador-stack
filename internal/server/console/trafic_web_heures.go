@@ -22,6 +22,7 @@ type entreeClassTW struct {
 	Nom, Drapeau, N string
 	Lien            string // page Requêtes HTTP, avec ce filtre (SPEC § 543)
 	Scan            bool   // client : rien que des réponses 4xx
+	Client          bool   // adresse d'un client : en lien vers sa fiche
 }
 
 // listeClassTW : un classement (chemins, clients…).
@@ -131,7 +132,7 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 	if d.Adresses != traficweb.AdressesAucune {
 		ajout(q.T("Clients"), traficweb.ListeClients, q.T("⚠ : rien que des réponses 4xx (balayage possible)."),
 			func(x traficweb.Classement) entreeClassTW {
-				e := entreeClassTW{Nom: x.Nom, Scan: x.N > 0 && x.E4xx >= x.N}
+				e := entreeClassTW{Nom: x.Nom, Client: true, Scan: x.N > 0 && x.E4xx >= x.N}
 				if pays != nil {
 					e.Drapeau = pays(x.Nom)
 				}

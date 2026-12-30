@@ -95,10 +95,11 @@
       if (classe) e.className = classe;
       e.textContent = texte;
       li.appendChild(e);
+      return e;
     }
     morceau('span', 'h', ev.heure);
     morceau('span', 'd', ev.drapeau || '');
-    morceau('code', '', ev.ip);
+    ecrireAdresse(morceau('code', '', ''), ev.ip, ev.fiche);
     morceau('small', '', ev.n > 1 ? '×' + ev.n : '');
     morceau('span', 'fl', '→');
     morceau('b', '', ev.pf);

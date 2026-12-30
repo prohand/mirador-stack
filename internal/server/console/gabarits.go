@@ -327,8 +327,11 @@ func fonctionsFR() template.FuncMap {
 		// coupeURL : adresse avec des points de coupure (<wbr>) après « / », « . »,
 		// « ? », « & » : sur téléphone, une longue adresse passe à la ligne à
 		// ces endroits plutôt qu'au milieu d'un mot (retour du 20/11).
-		"coupeURL":   coupeURL,
-		"choixDuree": choixDuree,
+		// coupeOuFiche : pareil, sauf si elle contient une adresse IP publique,
+		// alors en lien vers sa fiche.
+		"coupeURL":     coupeURL,
+		"coupeOuFiche": coupeOuFiche,
+		"choixDuree":   choixDuree,
 		// moisAnnee : « novembre 2026 » (version de la base GéoIP).
 		"moisAnnee": moisAnnee,
 		// heure : « aujourd'hui 03:43 », « demain 03:43 » ou date (fuseau de l'interface).
@@ -409,8 +412,11 @@ func fonctionsFR() template.FuncMap {
 		// message : texte venu du code qui peut mêler des données (résumé
 		// d'une alerte) : traduit s'il est au catalogue (modèles compris),
 		// échappé comme un texte ordinaire (français inchangé).
-		"message":  func(s string) string { return s },
-		"depuisMs": depuis,
+		"message": func(s string) string { return s },
+		// Adresses IP publiques en liens vers leur fiche (liens_adresses.go).
+		"avecFiches": avecFiches,
+		"ficheDe":    func(v any) template.HTML { return ficheDe(i18n.FR, v) },
+		"depuisMs":   depuis,
 		// joindre : « a, b, c » (liste de noms).
 		"joindre":     func(l []string) string { return strings.Join(l, ", ") },
 		"duree":       func(d time.Duration) string { return dureeLisible(d) },
@@ -933,7 +939,11 @@ func (g *gabarits) executer(w http.ResponseWriter, code int, nom string, donnees
 		return
 	}
 	page := b.Bytes()
-	if p, ok := donnees.(Page); ok && p.Limite {
+	p, _ := donnees.(Page)
+	if !p.Admin {
+		page = sansFiches(page)
+	}
+	if p.Limite {
 		page = fermerLiens(page)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

@@ -4608,7 +4608,7 @@ button.lien-danger:hover, button.lien-danger:focus-visible { text-decoration: un
 
 /* 249.11 Liens de données (tableaux, frises, carte du processeur) : pas
    soulignés, soulignés au survol ; les liens dans une phrase le restent. */
-main table a:not(.bouton):not(.pastille), .frise-nom a, .table-chaleur a { text-decoration: none; }
+main table a:where(:not(.fiche-ip)):not(.bouton):not(.pastille), .frise-nom a, .table-chaleur a { text-decoration: none; }
 main table a:not(.bouton):not(.pastille):hover, .frise-nom a:hover, .table-chaleur a:hover,
 main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visible, .table-chaleur a:focus-visible { text-decoration: underline; }
 
@@ -7207,3 +7207,18 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 @media print { .cyber-lot, input.cyber-coche, input.cyber-coche-tout, .menu-action, .notes-ecrire { display: none; } }
 /* Actions à part, sous un formulaire (Réglages › Domotique, SPEC § 555). */
 .ligne-suite { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--bord-doux); }
+/* Adresse IP publique : mène à sa fiche (SPEC § 562). Couleur du texte autour,
+   soulignée en pointillé ; icône seule quand le texte mène déjà ailleurs. */
+.fiche-ip { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--doux); text-underline-offset: 3px; }
+.fiche-ip:hover { color: var(--accent-texte); text-decoration: underline solid; }
+.fiche-icone { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; vertical-align: middle; border-radius: 6px; color: var(--doux); text-decoration: none; }
+.fiche-icone:hover { color: var(--accent-texte); background: var(--survol); text-decoration: none; }
+.fiche-icone .icone { width: 15px; height: 15px; }
+.page-flux .cc-avec-fiche { display: grid; grid-template-columns: minmax(0, 1fr) 24px; align-items: center; gap: 4px; }
+.page-flux .cc-avec-fiche .fiche-icone { margin: 0; }
+.cs-constats li:has(> .fiche-icone) { display: grid; grid-template-columns: minmax(0, max-content) 24px; align-items: center; gap: 4px; padding-right: 8px; }
+.cs-constats .fiche-icone { display: inline-flex; margin: 0; padding: 0; color: var(--doux); }
+@media (max-width: 640px) { main .fiche-ip:not(.fiche-icone) { padding-top: 5px; padding-bottom: 5px; } }
+@media print { .fiche-ip { text-decoration: none; } .fiche-icone { display: none; } }
+.rq-puce a.fiche-icone { margin-left: 2px; }
+.rq-puce a.fiche-icone:hover { color: var(--accent-texte); }

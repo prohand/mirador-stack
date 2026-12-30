@@ -193,6 +193,7 @@
       } else if (x.p && x.cl) {
         cl.insertBefore(document.createTextNode(x.p + " "), cl.firstChild);
       }
+      if (x.f) { cl.appendChild(iconeFiche(x.cl)); }
     }
     celluleFiltre(tr, x.l || "", "logiciel", x.l && x.l !== "-" ? x.l : "", "tw-tel-cache");
     return tr;

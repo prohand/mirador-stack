@@ -41,6 +41,32 @@ var dureePrecise = function (s) {
 // secondes. Sans lui, un serveur gelé laissait la demande en attente pour
 // toujours, donc sans « Affichage figé » ni nouvel essai (SPEC § 285).
 var delaiFetch = function (s) { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(s * 1000) : undefined; };
+// ecrireAdresse : écrit une adresse IP dans e (listes en direct), en lien vers
+// sa fiche quand le serveur en donne un (compte administrateur, adresse
+// publique : liens_adresses.go).
+var ecrireAdresse = function (e, texte, lien) {
+  if (!/^\/address\?/.test(lien || "")) { e.appendChild(document.createTextNode(texte)); return; }
+  var a = document.createElement("a");
+  a.className = "fiche-ip";
+  a.href = lien;
+  a.textContent = texte;
+  e.appendChild(a);
+};
+// iconeFiche : l'icône vers la fiche d'une adresse IP, là où l'adresse sert
+// déjà de filtre (même dessin que {{ficheDe}} côté serveur).
+var iconeFiche = function (ip) {
+  var a = document.createElement("a"), svg = "http://www.w3.org/2000/svg", s = document.createElementNS(svg, "svg"), u = document.createElementNS(svg, "use");
+  a.className = "fiche-ip fiche-icone";
+  a.href = "/address?ip=" + encodeURIComponent(ip);
+  a.title = mettre(T("Fiche de l'adresse %s"), ip);
+  a.setAttribute("aria-label", a.title);
+  s.setAttribute("class", "icone");
+  s.setAttribute("aria-hidden", "true");
+  u.setAttribute("href", "#i-cible");
+  s.appendChild(u);
+  a.appendChild(s);
+  return a;
+};
 // versConnexion : session finie pendant une action : connexion, puis retour ici.
 var versConnexion = function () { window.location = "/login?suite=" + encodeURIComponent(window.location.pathname + window.location.search); };
 // copieFaite : « Copié ✓ » 1,5 s sur un bouton, puis son texte. Le texte est

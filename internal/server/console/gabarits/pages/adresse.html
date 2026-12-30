@@ -5,7 +5,7 @@
 <nav class="segment" aria-label="{{t "Période"}}">{{range $v.Periodes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Nom}}</a>{{end}}</nav>
 <section class="carte bl-trouve"><h2>{{ic "cible"}}{{t "Cette adresse"}}</h2>
 {{if $v.Machine}}<p>{{tf "C'est l'adresse de %s, une de vos machines." $v.Machine}} <a href="{{lienMachine $v.Machine}}">{{t "Voir la machine"}} ›</a></p>{{end}}
-{{if $v.Actif}}{{template "bl-etat" (dict "V" $v.B "Admin" $.Admin "CSRF" $.CSRF "Periode" $v.P.Nom "Retour" $v.Retour)}}
+{{if $v.Actif}}{{template "bl-etat" (dict "SansFiche" true "V" $v.B "Admin" $.Admin "CSRF" $.CSRF "Periode" $v.P.Nom "Retour" $v.Retour)}}
 {{else}}<p>{{with $v.B.Pays}}{{drapeau .}} {{end}}<code>{{$v.B.IP}}</code>{{with $v.B.Reseau.Nom}} <small class="doux">{{.}}</small>{{end}}{{if $v.Locale}} <span class="pastille ok">{{t "réseau local"}}</span>{{end}}</p><p class="aide"><small>{{t "Pour pouvoir la bloquer d'ici :"}} <a href="/blocked-flows?vue=blocage">{{t "activer la liste de blocage"}}</a></small></p>{{end}}
 {{with $v.Listes}}<p><span class="pastille erreur">{{t "malveillante"}}</span> {{t "Connue des listes publiques :"}} {{joindre .}}</p>{{end}}
 <p class="ligne"><a class="bouton secondaire" href="{{$v.Chrono}}">{{t "Chronologie"}}</a> <a class="bouton secondaire" href="{{$v.Logs}}">{{t "Chercher dans les logs"}}</a></p></section>

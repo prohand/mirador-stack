@@ -20,7 +20,7 @@
 {{if .Pires}}<h3>{{t "Les pires heures"}}</h3>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Heure de début"}}</th><th class="nombre">{{t "Perdus"}}</th><th class="nombre">{{t "Temps de réponse"}}</th></tr></thead><tbody>
 {{range .Pires}}<tr><td data-tri="{{.Le.Unix}}">{{dateS .Le.Unix}}</td><td class="nombre" data-tri="{{.Perte}}">{{$l.Pct .Perte}}</td><td class="nombre" data-tri="{{.Temps.Milliseconds}}">{{if .Temps}}{{$l.Ms .Temps}}{{else}}<span class="doux">{{t "aucune réponse"}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}{{end}}
-<h3>{{t "Cibles"}}</h3><ul class="cibles-internet">{{range .Cibles}}<li><a href="/probes?sonde={{.Nom}}"><b>{{.Nom}}</b></a> <small class="doux">{{.Cible}}</small>{{if .Heures}} · {{tf "%s perdus" ($l.Pct .Perte)}} · {{$l.Ms .Temps}}{{else}} · {{t "pas de mesure"}}{{end}}</li>{{end}}</ul>
+<h3>{{t "Cibles"}}</h3><ul class="cibles-internet">{{range .Cibles}}<li><a href="/probes?sonde={{.Nom}}"><b>{{.Nom}}</b></a> <small class="doux">{{avecFiches .Cible}}</small>{{if .Heures}} · {{tf "%s perdus" ($l.Pct .Perte)}} · {{$l.Ms .Temps}}{{else}} · {{t "pas de mesure"}}{{end}}</li>{{end}}</ul>
 {{if eq (len .Cibles) 1}}<p class="aide">{{t "Une seule cible : une panne de cette cible ressemble à une panne de la connexion. En ajouter une seconde, chez un autre opérateur, lève le doute."}}</p>{{end}}</section>{{end}}
 <ul class="aide"><li>{{t "Avec plusieurs cibles, la meilleure compte à chaque heure : une cible en panne n'accuse pas la connexion."}}</li>
 <li>{{t "Bonne : moins de 0,5 % de paquets perdus. Mauvaise : 2 % ou plus."}}</li>

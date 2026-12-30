@@ -172,7 +172,7 @@
         if (!s[1] || !/^[a-z0-9]+$/.test(s[1])) { msg.appendChild(document.createTextNode(s[0])); return; }
         var sp = document.createElement("span");
         sp.className = "logs-" + s[1];
-        sp.textContent = s[0];
+        ecrireAdresse(sp, s[0], s[2]);
         msg.appendChild(sp);
       });
       corps.insertBefore(tr, avant);

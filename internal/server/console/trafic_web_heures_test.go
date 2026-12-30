@@ -46,7 +46,7 @@ func TestTraficWebClassements(t *testing.T) {
 		}
 	}
 	_, corps, _ := b.get(cl, "/web-traffic?periode=1h")
-	for _, a := range []string{`id="classements"`, "dernière heure complète", "/wp-login.php", "198.51.100.7", "203.0.113.66 ⚠", "robot zgrab",
+	for _, a := range []string{`id="classements"`, "dernière heure complète", "/wp-login.php", "198.51.100.7", string(avecFiches("203.0.113.66")) + " ⚠", "robot zgrab",
 		"Pays : activer la GeoIP", "Masquer aussi l&#39;historique"} {
 		if a == "Masquer aussi l&#39;historique" {
 			// Réglage « entières » : bouton absent (Réglages › Trafic web).

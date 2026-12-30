@@ -31,11 +31,24 @@
     if (ip.indexOf(":") >= 0) { return ip.split(":").slice(0, 2).join(":") + ":…"; }
     return ip.split(".").slice(0, 2).join(".") + ".x.x";
   }
+  // Lien vers la fiche de l'adresse ; masquée : texte seul, sinon le lien la
+  // dirait. Nouvel onglet : le grand écran reste ouvert.
+  function ecrireAdresse(code) {
+    code.textContent = "";
+    if (masque || !/^\/address\?/.test(code.fiche || "")) { code.textContent = montrer(code.adresse); return; }
+    var a = document.createElement("a");
+    a.className = "fiche-ip";
+    a.href = code.fiche;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = code.adresse;
+    code.appendChild(a);
+  }
   var boutonMasquer = un("masquer");
   function ecrireAdresses() {
     boutonMasquer.setAttribute("aria-pressed", String(masque));
     var l = fil.querySelectorAll("code");
-    for (var i = 0; i < l.length; i++) { l[i].textContent = montrer(l[i].adresse); }
+    for (var i = 0; i < l.length; i++) { ecrireAdresse(l[i]); }
   }
   boutonMasquer.addEventListener("click", function () {
     masque = !masque;
@@ -56,8 +69,10 @@
     li.className = (ev.x ? "passe" : "") + (neuve ? " neuve" : "");
     morceau(li, "time", ev.h);
     morceau(li, "span", ev.d || "");
-    var ip = morceau(li, "code", montrer(ev.ip));
+    var ip = morceau(li, "code", "");
     ip.adresse = ev.ip;
+    ip.fiche = ev.f;
+    ecrireAdresse(ip);
     morceau(li, "em", ev.l);
     morceau(li, "small", ev.q + (ev.n > 1 ? " ×" + ev.n : ""));
     fil.insertBefore(li, fil.firstChild);

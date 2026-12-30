@@ -3079,3 +3079,15 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Numéro de version à la main** (Mise à jour) : la case a maintenant un nom pour les lecteurs d'écran.
 
 **Menaces** : une dépendance de plus, axe-core (MPL-2.0), figée par empreinte, utilisée par GitHub seulement ; rien n'en va dans les programmes. **Coût** : une vingtaine de secondes de CI, aucun en service. **Test** : l'essai lui-même, qui échoue s'il suit moins de 100 pages.
+
+## 562. Toute adresse IP publique mène à sa fiche (demande du 30/12) **[À valider]**
+
+- **Vu** : dans beaucoup de pages, une adresse d'Internet était écrite sans lien. Il fallait la copier pour ouvrir sa fiche.
+- **Maintenant** : l'adresse est soulignée en pointillé et ouvre sa fiche. Logs, alertes, incidents, événements, flux bloqués, attaques en direct, chronologie, CrowdSec, trafic web, messagerie, audit, machines, sondes, domaines, IPAM.
+- **Là où le clic sert déjà** (filtre du trafic web, flux sortants vers les logs, alerte d'une ligne) : ce clic ne change pas, une petite icône « Fiche » est à côté.
+- **Laissées en texte** : cases à cocher, titres de blocs à déplier, commandes à copier, exemples, écran mural, schéma réseau, plages entières (/24), adresses privées et numéros de version.
+- **Comptes en lecture** : le texte seul, comme avant. La fiche est réservée aux administrateurs.
+- **Comment** : une seule fonction, `{{avecFiches …}}` dans les gabarits (`{{ficheDe …}}` pour l'icône). La page est nettoyée de ces liens si elle n'est pas pour un administrateur : un oubli donne du texte, jamais un lien refusé. Vues en direct : le serveur dit quelle adresse a une fiche, le navigateur ne décide de rien.
+- **Pour que ça dure** : l'essai des navigateurs signale toute adresse publique écrite sans lien (au moins 50 pages relues).
+
+**Menaces** : un texte venu d'un journal pourrait contenir du HTML ; il est échappé avant la pose du lien, et le lien est fait de l'adresse relue par Go, jamais du texte reçu. Grand écran : « masquer les adresses » retire aussi le lien, qui les dirait. **Coût** : 1,5 µs par ligne de log avec une adresse, 0,5 µs sans ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestAvecFiches`, `TestFicheDe`, `TestSansFiches`, `TestFichesDirect`, `TestFichesTraficDirect`, `TestPageLogsColoration` (compte en lecture), et l'essai des navigateurs.

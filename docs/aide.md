@@ -746,6 +746,9 @@ Cliquez sur un chiffre du tableau pour ouvrir la fiche de l'adresse sur la même
 pare-feu l'a arrêtée, sur quel port (ou quel protocole, comme ICMP) et par quelle règle. Les chiffres s'ouvrent aussi
 dans Flux bloqués, Messagerie, CrowdSec et les classements de Trafic web.
 
+Partout ailleurs, une adresse d'Internet soulignée en pointillé s'ouvre aussi : logs, alertes, chronologie, audit… Quand
+le clic sert déjà à filtrer, une petite icône à côté de l'adresse ouvre la fiche. Il faut un compte administrateur.
+
 Mirador garde les ports 7 jours, pour les 100 adresses les plus bloquées de chaque heure. Le reste est compté dans
 « protocole et port pas notés ».
 

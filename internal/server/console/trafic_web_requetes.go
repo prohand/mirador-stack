@@ -320,7 +320,7 @@ func (x *lecteurRQ) ajouter(s *secondeRQ, machine string, w *protocole.DirectWeb
 		}
 		n++
 		s.Lignes = append(s.Lignes, ligneFluxTW{T: l.T, Machine: machine, Site: l.Site, Methode: l.Methode, Chemin: l.Chemin,
-			Code: l.Code, Duree: l.Duree, Octets: l.Octets, Client: l.Client, Pays: d, Logiciel: l.Logiciel})
+			Code: l.Code, Duree: l.Duree, Octets: l.Octets, Client: l.Client, Fiche: x.k.admin && ipPubliqueTexte(l.Client), Pays: d, Logiciel: l.Logiciel})
 	}
 	parAgent := w.Requetes && w.Filtre == x.texte // filtre (sans le pays) appliqué par l'agent
 	switch {
@@ -418,7 +418,7 @@ func (c *Console) fluxRequetesTW(q *req) {
 	for _, s := range l {
 		ids = append(ids, s.id)
 	}
-	x := &lecteurRQ{f: protocole.LireFiltreDirect(v), k: cumulTW{pays: c.paysTW(ctx)}}
+	x := &lecteurRQ{f: protocole.LireFiltreDirect(v), k: cumulTW{pays: c.paysTW(ctx), admin: q.admin()}}
 	if x.k.pays != nil {
 		x.pays = lirePaysRQ(v)
 	}

@@ -2,6 +2,7 @@
 //
 // Contrôles faits une fois, dans le premier navigateur de l'essai (SPEC § 561) :
 //   - liens : tous ceux des pages mènent quelque part, ancres comprises ;
+//   - adresses IP publiques écrites sans lien vers leur fiche (SPEC § 562) ;
 //   - accessibilité (axe-core) : noms des boutons, contrastes, titres, tableaux.
 "use strict";
 const fs = require("node:fs");
@@ -19,6 +20,30 @@ const DUREE_MAX = 60000;
 const texte = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
   .replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
+// sansFiche tourne dans le navigateur : adresses IP publiques d'une page qui ne
+// sont dans aucun lien. html : page lue sans l'ouvrir ; vide : la page ouverte.
+// Laissés : titre d'un bloc repliable et case à cocher (leur clic sert déjà),
+// commandes à copier, dessins, exemples et adresse de la fiche elle-même
+// (« data-sans-fiche »). Dans un gabarit, la réponse est {{avecFiches}}.
+function sansFiche(html) {
+  const doc = html ? new DOMParser().parseFromString(html, "text/html") : document;
+  const v4 = /(?<![\w.-])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w]|[./-]\w)/g;
+  const v6 = /(?<![\w:])[23][0-9a-f]{3}:[0-9a-f:]*[0-9a-f](?![\w:]|\/\d)/gi;
+  const interne = /^(0|10|127|22[4-9]|2[3-5]\d|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./;
+  const trouves = new Map(), mots = doc.createTreeWalker(doc.body, 4);
+  while (mots.nextNode()) {
+    const e = mots.currentNode.parentElement, s = mots.currentNode.data;
+    if (!/\d[.:]/.test(s) || e.closest("a, label, summary, button, select, textarea, pre, svg, script, style, template, noscript, [data-sans-fiche]")) { continue; }
+    const ip = [...s.matchAll(v4)].map((m) => m[0]).find((x) => !interne.test(x)) || (s.match(v6) || []).find((x) => x.includes("::") || x.split(":").length === 8);
+    if (ip) {
+      const ou = e.closest("section[id], section[class], table, form") || doc.body;
+      const cle = e.tagName.toLowerCase() + (e.className ? "." + e.className : "") + ", dans " + ou.tagName.toLowerCase() + (ou.id ? "#" + ou.id : ou.className ? "." + ou.className : "");
+      if (!trouves.has(cle)) { trouves.set(cle, ip + " (" + cle + ") : " + s.replace(/\s+/g, " ").trim().slice(0, 90)); }
+    }
+  }
+  return [...trouves];
+}
+
 function decoder(s) { try { return decodeURIComponent(s); } catch { return s; } }
 
 // assez : cette sorte d'adresse a déjà été suivie assez de fois.
@@ -34,6 +59,9 @@ function assez(u, vues) {
 // liens suit les liens de page en page, à partir de departs. Sans ouvrir de
 // fenêtre : la demande porte le cookie de session du contexte.
 async function liens(contexte, base, departs, defaut) {
+  // Page vide : sert à lire le HTML reçu, sans rien charger.
+  const lecteur = await contexte.newPage(), genresLus = {}, ipDites = new Set();
+  let relues = 0;
   const file = [...departs], vus = new Map(), vues = {}, ancres = [], fin = Date.now() + DUREE_MAX;
   for (const d of departs) { vus.set(d, { depuis: "départ" }); }
   let actifs = 0;
@@ -52,6 +80,14 @@ async function liens(contexte, base, departs, defaut) {
         if (r.status() >= 400) { defaut(u, `${r.status()}, lien de ${page.depuis}`); continue; }
         if (!(r.headers()["content-type"] || "").includes("text/html")) { continue; }
         const html = await r.text();
+        // Trois pages de chaque sorte suffisent pour les adresses.
+        const [chemin, args] = u.split("?"), sorte = chemin.split("/").map((m, i) => (i > 1 ? "*" : m)).join("/") + ((/(?:vue|onglet)=\w+/.exec(args || "") || [""])[0]);
+        if ((genresLus[sorte] = (genresLus[sorte] || 0) + 1) <= 3) {
+          relues++;
+          for (const [cle, quoi] of await lecteur.evaluate(sansFiche, html)) {
+            if (!ipDites.has(cle)) { ipDites.add(cle); defaut(u, "adresse IP publique sans lien vers sa fiche : " + quoi); }
+          }
+        }
         page.ids = new Set([...html.matchAll(/\s(?:id|name|data-onglet)="([^"]*)"/g)].map((m) => texte(m[1])));
         for (const [, brut] of html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)) {
           const [adresse, ancre] = texte(brut).split("#");
@@ -68,6 +104,7 @@ async function liens(contexte, base, departs, defaut) {
     }
   };
   await Promise.all(Array.from({ length: 6 }, suivre));
+  await lecteur.close();
   const dits = new Set();
   for (const [depuis, cible, ancre] of ancres) {
     const ids = vus.get(cible)?.ids, cle = cible.split("?")[0] + "#" + ancre;
@@ -78,6 +115,8 @@ async function liens(contexte, base, departs, defaut) {
   }
   const lues = [...vus.values()].filter((x) => x.ids).length;
   if (lues < 100) { defaut("/", `${lues} pages suivies seulement`); } // contrôle devenu aveugle
+  if (relues < 50) { defaut("/", `adresses IP cherchées dans ${relues} pages seulement`); }
+  console.log(`adresses IP : ${relues} pages lues`);
   console.log(`liens : ${vus.size} adresses, ${lues} pages, ${ancres.length} ancres${file.length ? `, ${file.length} pas vues (temps écoulé)` : ""}`);
 }
 
@@ -101,6 +140,8 @@ async function accessibilite(contexte, base, pages, defaut) {
     for (let u; (u = file.shift());) {
       await p.goto(base + u, { waitUntil: "load" });
       await p.waitForTimeout(250);
+      // Listes écrites par les scripts, absentes du HTML reçu.
+      for (const [, quoi] of await p.evaluate(sansFiche, "")) { defaut(u, "adresse IP publique sans lien vers sa fiche : " + quoi); }
       await p.evaluate(axe);
       const fautes = await p.evaluate(() => window.axe.run(document, { resultTypes: ["violations"],
         runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] })
