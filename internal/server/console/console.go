@@ -20,9 +20,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/direct"
+	"mirador-stack/internal/server/marche"
 	"mirador-stack/internal/server/modeles"
 	"net/http"
 	"net/netip"
@@ -74,6 +76,8 @@ type Options struct {
 	// Redimensionner : applique tout de suite une nouvelle taille du parc
 	// (plafonds du serveur, SPEC § 141). Nil : appliquée au prochain tour.
 	Redimensionner func()
+	Gardien        *gardien.Gardien      // erreurs rattrapées (SPEC § 552) ; nil : rien à montrer
+	Arrets         func() []marche.Arret // arrêts de Mirador (SPEC § 553), le plus récent d'abord ; nil : rien
 	DB             *sql.DB
 	Cle            []byte // clé des secrets (2FA chiffrée en base)
 	Journal        *slog.Logger
@@ -192,6 +196,7 @@ type Console struct {
 	// webhook (SPEC § 256) ; hooksAudit : refus notés dans l'audit.
 	hooks      limitePing
 	hooksAudit auditRefus
+	domotique  cacheDomotique // état lu par la domotique (SPEC § 555)
 	// muMail : réglage des serveurs de messagerie ; placesMail : envois de
 	// Stalwart lus en même temps (SPEC § 379).
 	muMail     sync.Mutex
@@ -546,6 +551,10 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !c.securite.Load().AdresseAutorisee(ip) {
 		c.journal.Warn("console : adresse non autorisée", "ip", ip.String(), "chemin", r.URL.Path)
 		http.Error(w, i18n.T(langueRequete(r), "adresse non autorisée"), http.StatusForbidden)
+		return
+	}
+	if r.URL.Path == cheminEtatExterne { // domotique : jeton à part, lecture seule (SPEC § 555)
+		c.servirEtatExterne(w, r)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/static/") {

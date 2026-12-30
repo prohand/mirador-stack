@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/gardien"
 )
 
 // ListeNoire : liste publique interrogée par le DNS (RFC 5782), utilisée par
@@ -86,6 +88,7 @@ func (s *Suivi) listesNoires(ctx context.Context, adresses []string, avant map[s
 	var wg sync.WaitGroup
 	for _, l := range ListesNoires {
 		wg.Go(func() {
+			defer gardien.Rattraper("DNS public")
 			ok := s.enService(ctx, l)
 			for _, a := range adresses {
 				ip, err := netip.ParseAddr(a)

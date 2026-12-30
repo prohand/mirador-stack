@@ -43,7 +43,7 @@
 
 <section class="carte" id="ssh"><div class="entete-carte"><h2>{{ic "terminal"}}{{t "Adresses SSH connues"}} ({{len .D.SSHConnues}})</h2></div>
 <p class="sous">{{t "Une connexion SSH depuis ces adresses ne déclenche pas l'alerte « adresse nouvelle ». Pour toutes les machines ou une seule. Elles ne sont jamais mises dans la liste de blocage."}}</p>
-{{if .D.SSHConnues}}<div class="defile"><table><thead><tr><th>{{t "Adresse ou plage"}}</th><th>{{t "Machines"}}</th><th>{{t "Note"}}</th><th>{{t "Ajoutée"}}</th><th></th></tr></thead><tbody>
+{{if .D.SSHConnues}}<div class="defile"><table><thead><tr><th>{{t "Adresse ou plage"}}</th><th>{{t "Machines"}}</th><th>{{t "Note"}}</th><th>{{t "Ajoutée"}}</th><th aria-label="{{t "Actions"}}"></th></tr></thead><tbody>
 {{range .D.SSHConnues}}{{$confirmer := (tf "Retirer %s ? Une connexion depuis elle alertera de nouveau." .Prefixe)}}<tr><td><code>{{.Prefixe}}</code></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "toutes"}}{{end}}</td><td>{{.Note}}</td><td><small class="doux">{{.Par}} · {{dateCourte .Le}}</small></td>
 <td><div class="actions-sourdine"><a class="bouton secondaire petit" href="/security?modifier_ssh={{.ID}}#ssh">{{t "Modifier"}}</a><form method="post" action="/security/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="{{$confirmer}}">{{t "Retirer"}}</button></form></div></td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucune : « C'est moi » sur une alerte, ou le formulaire ci-dessous."}}</p>{{end}}

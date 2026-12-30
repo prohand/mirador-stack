@@ -138,8 +138,8 @@ func (x *sondeur) ajuster(ctx context.Context) {
 		x.signaux[s.Nom], x.traces[s.Nom] = ch, tr
 		o := essais.Options{Refuser: refuserDepuisServeur, Maintenant: ch, TracerMaintenant: tr, Suites: x.suites,
 			Tracer: func(s essais.Sonde, t essais.Trace) { x.rendreTrace(c, s, t) }}
-		go essais.Tourner(c, s, o, func(s essais.Sonde, r essais.Resultat) {
-			x.rendre(c, s, r)
+		go x.s.gardien.Tourner(c, "sondes du serveur", false, func(c context.Context) {
+			essais.Tourner(c, s, o, func(s essais.Sonde, r essais.Resultat) { x.rendre(c, s, r) })
 		})
 	}
 }

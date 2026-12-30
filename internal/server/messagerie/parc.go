@@ -21,6 +21,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"mirador-stack/internal/gardien"
 )
 
 // CleReglage : table reglages, liste des serveurs.
@@ -283,6 +285,7 @@ func (p *Parc) Boucle(ctx context.Context) {
 			}
 			p.encore.Go(func() {
 				defer s.enCours.Store(false)
+				defer gardien.Rattraper("messagerie")
 				if err := s.Tour(ctx, time.Now(), force); err != nil && ctx.Err() == nil && s.vie.Err() == nil {
 					s.Journal.Warn("messagerie", "erreur", err)
 				}

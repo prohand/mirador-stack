@@ -9,7 +9,7 @@
 <p class="sous"><span class="cal-el maint">{{t "maintenance"}}</span> <span class="cal-el silence">{{t "silence"}}</span> · {{t "« … » : commencée la veille ou avant. Silences en cours ou à venir seulement. Clic : modifier."}}</p>
 </details>{{end}}
 <section class="carte"><h2>{{ic "lune"}}{{t "Silences en cours ou à venir"}}</h2>
-{{if .D.Silences}}<div class="defile"><table><thead><tr><th>{{t "Sélecteur"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Auteur"}}</th><th>{{t "Commentaire"}}</th><th></th></tr></thead><tbody>
+{{if .D.Silences}}<div class="defile"><table><thead><tr><th>{{t "Sélecteur"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Auteur"}}</th><th>{{t "Commentaire"}}</th><th aria-label="{{t "Actions"}}"></th></tr></thead><tbody>
 {{range .D.Silences}}<tr{{if eq $.D.Modif (printf "silence:%d" .ID)}} class="en-modification"{{end}}><td><code>{{.Selecteur}}</code></td><td>{{date .Debut}}</td><td>{{date .Fin}}{{if .Long}} <span class="pastille attention" title="{{t "Un silence oublié cache des pannes : vérifier qu'il sert encore."}}">{{tf "long : %d j" .Jours}}</span>{{end}}</td><td>{{.Auteur}}</td><td>{{.Commentaire}}</td>
 <td>{{if $.Admin}}<div class="actions-sourdine"><a class="bouton secondaire petit" href="/mute?modifier=silence:{{.ID}}#silence">{{t "Modifier"}}</a><form method="post" action="/mute" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="silence_annuler"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire petit">{{t "Annuler"}}</button></form></div>{{end}}</td></tr>{{end}}
 </tbody></table></div>{{else}}{{template "vide" (t "Aucun silence.")}}{{end}}
@@ -22,7 +22,7 @@
 </section>
 
 <section class="carte"><h2>{{ic "horloge"}}{{t "Fenêtres de maintenance"}}</h2>
-{{if .D.Maintenances}}<div class="defile"><table><thead><tr><th>{{t "Cible"}}</th><th>{{t "Quand"}}</th><th>{{t "Auteur"}}</th><th>{{t "Commentaire"}}</th><th></th></tr></thead><tbody>
+{{if .D.Maintenances}}<div class="defile"><table><thead><tr><th>{{t "Cible"}}</th><th>{{t "Quand"}}</th><th>{{t "Auteur"}}</th><th>{{t "Commentaire"}}</th><th aria-label="{{t "Actions"}}"></th></tr></thead><tbody>
 {{range .D.Maintenances}}<tr class="{{if .Finie}}doux{{end}}{{if eq $.D.Modif (printf "maintenance:%d" .ID)}} en-modification{{end}}"><td><code>{{.Cible}}</code></td><td>{{.Quand}}{{if .EnCours}}<br><small><span class="pastille ok">{{t "en cours"}}</span> {{.EnCours}}</small>{{else if .Prochaine}}<br><small class="doux">{{tf "Prochaine : %s" .Prochaine}}</small>{{else if .Finie}}<br><small class="doux">{{t "finie"}}</small>{{end}}</td><td>{{.Auteur}}</td><td>{{.Commentaire}}</td>
 <td>{{if $.Admin}}<div class="actions-sourdine">{{if .Modifiable}}<a class="bouton secondaire petit" href="/mute?modifier=maintenance:{{.ID}}#maintenance">{{t "Modifier"}}</a>{{else}}<small class="doux" title="{{t "fenêtre de plus de 24 h : à modifier avec la commande « maintenance »"}}">{{t "24 h ou plus"}}</small>{{end}}<form method="post" action="/mute" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="maintenances"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire petit" data-confirmer="{{tf `Supprimer la maintenance « %s » ?` .Cible}}">{{t "Supprimer"}}</button></form></div>{{end}}</td></tr>{{end}}
 </tbody></table></div>{{else}}{{template "vide" (t "Aucune maintenance.")}}{{end}}

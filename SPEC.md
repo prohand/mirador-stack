@@ -2962,3 +2962,63 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Écarté** : changer aussi les identifiants techniques (risque réel, rien à y gagner à l'écran).
 
 **Menaces** : aucune, textes seulement. **Coût** : au démarrage, une comparaison de textes par règle ; en anglais, un second essai seulement pour un texte sans traduction qui cite « mirador ». **Tests** : `TestMajusculeReglesEnBase`, `TestAncienTexteEnMinuscules`, et `TestTextesDesPages` refuse maintenant « mirador » en minuscules dans un texte.
+
+## 552. Une erreur n'arrête plus tout le serveur (demande du 30/12) **[À valider]**
+
+- **Vu** : une erreur de programme dans une tâche de fond arrêtait tout Mirador, même pour une fonction secondaire (images Docker, HetrixTools…).
+- **Maintenant** : `internal/gardien` lance chaque tâche. En cas d'erreur, il l'écrit dans les logs avec le détail, prévient, et relance seulement cette tâche après 1 s, puis 10 s, 1 min, 5 min et 15 min si elle retombe.
+- **Tâches essentielles** (réception, alertes, regroupement, envoi) : pas relancées sur place. Un verrou ou un état à moitié écrit pourrait rester ; le serveur s'arrête proprement et Docker le relance de zéro.
+- **Travaux lancés à part** par une page ou une tâche : protégés aussi, le travail est perdu mais pas le serveur. Trois verrous rendus sûrs (motifs des logs, flux bloqués).
+- **Message** : un par tâche et par heure au plus ; ligne orange pendant 24 h dans Santé de Mirador.
+- **Limite, à dire clairement** : Go ne permet pas de rattraper un « fatal error » (deux écritures en même temps dans une table, mémoire épuisée). Le plantage de la 0.49 était de ceux-là : il aurait eu lieu quand même. C'est le § 553 qui le rend visible.
+- **Écarté** : un programme séparé par fonction (mémoire multipliée) ; le même gardien dans l'agent et le collecteur (systemd et Docker les relancent déjà, à revoir si besoin).
+
+**Menaces** : le texte d'une erreur peut contenir une donnée reçue ; seules les erreurs de Go elles-mêmes sont montrées, sinon le type. Une tâche qu'on ferait planter exprès attend de plus en plus longtemps, sans remplir les messages. **Coût** : nul tant que tout va bien. **Tests** : `TestTourner`, `TestEssentielle`, `TestRattraper`, `TestArretPendantLaPause`, `TestIncidentsBornes`, et `TestTravauxProteges` qui refuse tout nouveau travail lancé sans protection.
+
+## 553. Mirador dit quand il s'est arrêté tout seul (demande du 30/12) **[À valider]**
+
+- **Vu** : après un plantage, Docker relance Mirador en quelques secondes et rien ne le dit.
+- **Maintenant** : au retour, un message (heure, durée sans surveillance, cause) et une ligne orange pendant 24 h. Santé de Mirador garde les derniers arrêts, avec la version.
+- **Comment** : `marche.json` dans le dossier des données, dont la date est rafraîchie chaque minute. Go écrit la trace d'un plantage dans `plantage.txt` ; au démarrage suivant elle devient `plantage-dernier.txt`.
+- **Causes** : mise à jour, arrêt demandé, erreur du programme (nom de la fonction), machine redémarrée brutalement (numéro de démarrage du noyau), arrêté net (mémoire, `docker kill`).
+- **Plantage en boucle** : un message par heure, avec le nombre d'arrêts passés sous silence.
+- **Écarté** : lire les journaux de Docker (demanderait un accès au Docker de la machine) ; une table de la base (illisible si c'est elle qui est en cause).
+
+**Menaces** : la trace reste sur le serveur, lisible par son compte seulement ; l'écran montre la première ligne à l'administrateur seul. Fichier abîmé ou effacé : le serveur démarre quand même. **Coût** : une date changée par minute, quelques Kio. **Tests** : `TestPlantage` (vrais plantages dans un programme à part), `TestArrets`, `TestAnnoncer`, `TestFichierAbime`, `TestMarcheDuServeur`.
+
+## 554. Réponses venues d'Internet : essais avec des données abîmées (demande du 30/12) **[À valider]**
+
+- **Fait** : huit lecteurs essayés avec des réponses faussées au hasard : fiches de domaines (RDAP), failles (OSV et CVSS), listes d'adresses, registres d'images, certificats publics, DNS, bases de pays. Aucun ne plante.
+- **Un défaut trouvé** : dans une liste d'adresses malveillantes, une seule ligne de plus de 64 Kio faisait perdre toute la suite, sans le dire. Corrigé.
+- **Après chaque fusion et le dimanche** (pas sur les branches, pour économiser les minutes de GitHub) : un troisième lot « Internet » dans la CI. Neuf essais de ce genre existaient dans le dépôt sans jamais être lancés : ils le sont. En tout, 42 cibles.
+
+**Menaces** : c'est le sujet même. **Coût** : rien en service ; environ 7 minutes de CI par fusion. **Tests** : les onze cibles `Fuzz…` du lot, et `TestLigneDemesuree`.
+
+## 555. Domotique : accès en lecture seule (demande du 30/12) **[À valider]**
+
+- **Maintenant** : Réglages › Domotique crée un jeton ; `GET /api/v1/state` rend l'état en JSON (alertes, machines, sondes, conteneurs, tâches, sauvegardes). Exemples prêts à coller pour Home Assistant, Gladys et `curl`.
+- **Des nombres seulement** au départ ; les noms des machines et des alertes sur une case à part.
+- **Mêmes comptes que l'interface** : silences, conditions en attente et alertes prises en charge ne comptent pas.
+- **Coupé par défaut**, aussi dans Réglages › Fonctions. Le code 2FA est demandé pour ouvrir ou montrer plus, pas pour couper.
+- **Compte impossible** (stockage en panne) : réponse 503, jamais « tout va bien ».
+- **Écarté** : MQTT (un serveur de plus à régler) ; un compte par appareil ; toute action, même « prendre en charge ».
+- **Pas dans l'export de configuration** : un jeton se recrée en un clic.
+
+**Menaces** : jeton volé → il ne lit que des nombres (ou des noms si la case est cochée) et n'ouvre aucune autre page ; il se remplace en un clic. Jeton de 256 bits, gardé en empreinte SHA-256, comparé en temps constant, jamais accepté dans l'adresse (elle finirait dans les logs d'un proxy). La liste d'adresses autorisées passe avant. 60 lectures par minute et par adresse ; refus notés dans l'audit, en nombre borné. **Coût** : une réponse calculée toutes les 10 s au plus, quel que soit le nombre de lecteurs ; mesures dans `PROGRES.md`. **Tests** : `TestDomotique`, `TestDomotiqueLimites`.
+
+## 556. Clavier et lecteurs d'écran (demande du 30/12) **[À valider]**
+
+- **Contrôle** : l'outil axe-core passé sur plus de 400 pages de la démonstration. 14 sortes de défauts au départ, 3 à la fin.
+- **Corrigé** :
+  - Logs : l'heure est un vrai bouton qui ouvre le détail ; la souris clique toujours toute la ligne.
+  - Dessins avec des liens (cartes, frises, schéma réseau) : leurs liens étaient cachés aux lecteurs d'écran.
+  - Colonnes sans titre : elles ont un nom (« Actions », « Machine »…).
+  - Barre du haut et écran mural : repères de page et titre principal.
+  - Contrastes : écran mural et classements des flux bloqués. Liens au milieu d'un texte : soulignés d'un trait fin.
+  - Petites cibles (étoile des tableaux, calendrier des silences, noms de machines) : 24 px.
+- **Laissé, volontairement** :
+  - Un lien ou une case dans un titre repliable (alertes, sondes, cybersécurité) : utilisable au clavier et permis par la norme HTML ; le sortir du titre coûterait un clic à tous.
+  - Colonnes d'actions : l'outil veut un texte visible, le nom donné aux lecteurs d'écran suffit.
+  - « Modifier le menu » : signalé seulement quand le menu est à moitié défilé.
+
+**Menaces** : aucune. **Coût** : aucun, balises et couleurs seulement. **Test** : axe-core avant et après, et les contrastes dans les huit apparences, jour et nuit.

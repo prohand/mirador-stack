@@ -180,6 +180,10 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 			lo.Etat = pastilleEtat{"incomplète : bouton caché", "attention"}
 		}
 		dehors.Lignes = append(dehors.Lignes, lo)
+		ha, _ := lireDomotique(ctx, c.db)
+		dehors.Lignes = append(dehors.Lignes, ligneFonction{Cle: "domotique", Titre: "Domotique (Home Assistant, Gladys)", Regler: cheminDomotique, Champ: "domotique", Page: true,
+			Coche: ha.Actif, Vide: ha.Empreinte == "", Code: "allumer",
+			Aide: "état de Mirador à lire depuis un autre logiciel : alertes, machines, sondes, sauvegardes", Dehors: "lisible avec le jeton, depuis les adresses autorisées ; rien ne peut être changé par cet accès"})
 		if c.opt.Messagerie != nil {
 			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow, Stalwart)", Regler: cheminMailReglages, Champ: "mail", Page: true, Coche: c.opt.Messagerie.Regle(), Vide: c.opt.Messagerie.Regles() == 0,
 				Aide: "messages reçus et envoyés, file d'attente, quarantaine, rapports DMARC et adresses bloquées de vos serveurs de messagerie, avec alertes", Dehors: "lit l'API de vos serveurs de messagerie chaque minute ; n'y change rien sans clé d'écriture et code 2FA"}
@@ -340,7 +344,16 @@ func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error)
 		vu := f.texte("vu_" + cle)
 		return vu != "" && (vu == "1") != f.coche(cle)
 	}
-	statut, sso := change("statut"), change("sso")
+	statut, sso, domotique := change("statut"), change("sso"), change("domotique")
+	ha, err := lireDomotique(ctx, c.db)
+	if err != nil {
+		return nil, err
+	}
+	haApres := ha
+	haApres.Actif = f.coche("domotique")
+	if domotique && haApres.Actif && ha.Empreinte == "" {
+		return nil, errDomotiqueJeton
+	}
 	st, avant := lireStatut(ctx, c.db), c.lireOIDC(ctx)
 	apres := avant
 	apres.Actif, st.Actif = f.coche("sso"), f.coche("statut")
@@ -357,7 +370,7 @@ func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error)
 		if err := c.verifierCodeFrais(q); err != nil {
 			return nil, err
 		}
-	} else if statut && st.Actif {
+	} else if statut && st.Actif || domotique && haApres.Actif {
 		if err := c.verifierCode(q); err != nil {
 			return nil, err
 		}
@@ -371,6 +384,9 @@ func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error)
 	}
 	if statut {
 		l = append(l, c.changerStatut(ctx, q, st, ""))
+	}
+	if domotique {
+		l = append(l, c.changerDomotique(ctx, q, ha, haApres))
 	}
 	if c.opt.Messagerie != nil && change("mail") {
 		l = append(l, c.changerMail(q, f.coche("mail"))...)

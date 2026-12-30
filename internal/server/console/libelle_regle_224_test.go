@@ -28,7 +28,8 @@ func TestGroupesLisibles(t *testing.T) {
 			t.Error("Olvid affiché sans le canal")
 		}
 	}
-	if len(ongletsReglagesDe("notifications", true, true).Pages) != 3 {
+	// Notifications, Page de statut, Domotique (SPEC § 555), Olvid.
+	if len(ongletsReglagesDe("notifications", true, true).Pages) != 4 {
 		t.Error("Olvid absent avec le canal")
 	}
 	// Toutes les sections ont un groupe connu.

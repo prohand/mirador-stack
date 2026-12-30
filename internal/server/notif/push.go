@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/secrets"
@@ -424,6 +425,7 @@ func (p *push) envoyerA(ctx context.Context, appareils []AppareilPush, c ChargeP
 		go func() {
 			defer wg.Done()
 			defer func() { <-places }()
+			defer gardien.Rattraper("notifications des navigateurs")
 			err := webpush.Envoyer(ctx, p.client, &a.abonnement, clair, webpush.Options{Cle: priv, Sujet: a.origine,
 				Urgent: urgent, Groupe: groupe, Instant: p.maintenant()})
 			switch {

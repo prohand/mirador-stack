@@ -21,6 +21,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/alertes"
 	cmdv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/command/v1"
 	dtv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/datatypes/v1"
@@ -253,6 +254,7 @@ func (o *olvid) Envoyer(ctx context.Context, m *Message, mise Mise) error {
 	id := rep.GetMessage().GetId()
 	confirme := make(chan error, 1)
 	go func() {
+		defer gardien.Rattraper("Olvid") // sans réponse : le délai tranche
 		for {
 			n, err := flux.Recv()
 			if err != nil {

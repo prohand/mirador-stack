@@ -216,22 +216,7 @@ func (r *Registre) oublier() {
 // remise en place (fusionnée avec ce qui est arrivé entre-temps) au lieu
 // d'être perdue. Un motif oublié entre-temps n'est pas remis.
 func (r *Registre) Ecrire(ctx context.Context) (err error) {
-	r.mu.Lock()
-	type ligne struct {
-		e                   *entree
-		id                  int64
-		gabarit             string
-		premier, dernier, n int64
-	}
-	var lignes []ligne
-	entrees := make([]*entree, 0, len(r.sales))
-	for e := range r.sales {
-		lignes = append(lignes, ligne{e, e.id, Gabarit(e.jetons), e.premier, e.dernier, e.n})
-		entrees = append(entrees, e)
-	}
-	oublies := r.oublies
-	r.sales, r.oublies = map[*entree]bool{}, nil
-	r.mu.Unlock()
+	lignes, entrees, oublies := r.prendre()
 	if len(lignes) == 0 && len(oublies) == 0 {
 		return nil
 	}
@@ -283,6 +268,29 @@ func (r *Registre) Ecrire(ctx context.Context) (err error) {
 	}
 	r.mu.Unlock()
 	return nil
+}
+
+// ligneMotif : un motif à écrire.
+type ligneMotif struct {
+	e                   *entree
+	id                  int64
+	gabarit             string
+	premier, dernier, n int64
+}
+
+// prendre vide la liste des changements. Verrou rendu quoi qu'il arrive
+// (SPEC § 552) : la réception des logs passe par lui.
+func (r *Registre) prendre() (lignes []ligneMotif, entrees []*entree, oublies []int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entrees = make([]*entree, 0, len(r.sales))
+	for e := range r.sales {
+		lignes = append(lignes, ligneMotif{e, e.id, Gabarit(e.jetons), e.premier, e.dernier, e.n})
+		entrees = append(entrees, e)
+	}
+	oublies = r.oublies
+	r.sales, r.oublies = map[*entree]bool{}, nil
+	return lignes, entrees, oublies
 }
 
 // presents (sous verrou) : motifs encore en mémoire ; nil si pas utile.

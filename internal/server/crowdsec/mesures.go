@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/gardien"
 )
 
 // Mesures de CrowdSec (SPEC § 505), lues sur sa page /metrics : ce que montre
@@ -132,6 +134,7 @@ func (s *Suivi) lireMesures(ctx context.Context, x *source, t time.Time) {
 		attente.Go(func() {
 			place <- struct{}{}
 			defer func() { <-place }()
+			defer gardien.Rattraper("CrowdSec")
 			out[i] = y.lire(ctx, a, t)
 		})
 	}

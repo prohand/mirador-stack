@@ -40,6 +40,7 @@ var auditReserve = []struct {
 	{"reglage_oidc", masquerAdresses},          // connexion unique
 	{"utilisateur_oidc_delie", masquerValeurs}, // identifiant du compte chez le fournisseur
 	{"blocage_", masquerJamaisBloquees},        // adresses jamais bloquées et leurs notes
+	{"domotique", masquerAdresses},             // adresse qui a essayé un mauvais jeton
 	{"webhook_refuse", masquerAdresses},        // adresse de l'envoyeur refusé
 	{"webhook_entrant_", masquerAdresses},      // sources des webhooks entrants
 }

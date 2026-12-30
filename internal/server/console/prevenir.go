@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/auth"
 	"sync"
 	"time"
@@ -56,6 +57,7 @@ func (c *Console) prevenirSecurite(sujet, texte string, t time.Time) {
 	go func() {
 		ctx, annuler := context.WithTimeout(context.Background(), delaiEnvoiMessage)
 		defer annuler()
+		defer gardien.Rattraper("message de sécurité")
 		c.prevenir(ctx, "securite="+sujet, texte)
 	}()
 }

@@ -234,6 +234,11 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 	} else {
 		d.Etats["statut"] = sans(pastilleEtat{q.T("désactivée"), ""})
 	}
+	if r, _ := lireDomotique(ctx, c.db); r.Actif {
+		d.Etats["domotique"] = sans(pastilleEtat{q.T("activé"), "ok"})
+	} else {
+		d.Etats["domotique"] = sans(pastilleEtat{q.T("désactivé"), ""})
+	}
 	if ipam.Actif(ctx, c.db) {
 		d.Etats["ipam"] = sans(pastilleEtat{q.T("activé"), "ok"})
 	} else {

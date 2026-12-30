@@ -20,7 +20,7 @@
 #   - un push qui ne touche que la documentation ne lance que la tâche
 #     « changements » (les autres sont sautées, comptées comme réussies) ;
 #   - 5 tâches au lieu de 8 (GitHub arrondit CHAQUE tâche à la minute ;
-#     le fuzzing est en 2 tâches depuis le 19/11 pour aller plus vite) ;
+#     le fuzzing est en 3 tâches depuis le 30/12, SPEC § 554) ;
 #   - test de sauvegarde / restauration plus lancé deux fois ;
 #   - essai Firefox et Safari (« navigateurs », ~5 min) seulement si
 #     l'interface change (SPEC § 528) ;
@@ -709,8 +709,8 @@ jobs:
           test "$(cat resultat/statut)" = OK
 
   # Fuzzing : à chaque envoi sur une branche (pas pour un tag : le commit
-  # étiqueté est déjà passé par ici). 16 cibles × 15 s, coupées en DEUX
-  # tâches parallèles de 8 cibles (19/11) : seule, la tâche durait 6 min 15
+  # étiqueté est déjà passé par ici). 15 s par cible, coupées en TROIS
+  # tâches parallèles (deux le 19/11, « Internet » le 30/12) : seule, la tâche durait 6 min 15
   # et ralentissait toute la CI ; en deux, ~3 min 15 chacune, moins que les
   # tests (durée totale ~6 min 45 → ~4 min, pour ~1 min de forfait en plus).
   # Chaque ligne : paquet:Cible.
@@ -720,7 +720,7 @@ jobs:
     # main, dimanche, lancement à la main : pas sur les autres branches.
     if: needs.changements.outputs.code == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35 # dimanche : 16 cibles × 1 min, plus la compilation
     strategy:
       fail-fast: false
       matrix:
@@ -738,6 +738,11 @@ jobs:
               ./internal/agent/distant:FuzzDecoder
               ./internal/collecteur/syslog:FuzzSyslog
               ./internal/collecteur/dhcpvu:FuzzOffre
+              ./internal/agent/racine:FuzzSudoSansMdp
+              ./internal/agent/collect:FuzzServeurDeTemps
+              ./internal/agent/collect:FuzzBauxDHCP
+              ./internal/agent/collect:FuzzNoterBase
+              ./internal/collecteur/netflow:FuzzLire
           - lot: Serveur
             cibles: >-
               ./internal/server/ingestion:FuzzDecoderRemoteWrite
@@ -751,6 +756,24 @@ jobs:
               ./internal/server/dnspublic:FuzzCAA
               ./internal/server/pangolin:FuzzSites
               ./internal/server/messagerie:FuzzAnalyse
+              ./internal/server/auth:FuzzPasskey
+              ./internal/server/messagerie:FuzzLireDovecot
+              ./internal/server/messagerie:FuzzLirePostfix
+              ./internal/server/messagerie:FuzzRecevoir
+          # Réponses venues d'Internet (SPEC § 554).
+          - lot: Internet
+            cibles: >-
+              ./internal/server/crowdsec:FuzzRecherche
+              ./internal/server/cve:FuzzCVSS
+              ./internal/server/cve:FuzzOSV
+              ./internal/server/dnspublic:FuzzDNS
+              ./internal/server/domaines:FuzzRDAP
+              ./internal/server/geoip:FuzzBases
+              ./internal/server/imagesdocker:FuzzDecouper
+              ./internal/server/imagesdocker:FuzzRegistre
+              ./internal/server/malveillants:FuzzListe
+              ./internal/server/rapportsmail:FuzzFichier
+              ./internal/server/transparence:FuzzEmissions
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

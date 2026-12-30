@@ -629,9 +629,19 @@ func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 // qu'Informer, avec la gravité « avertissement » (canaux de
 // l'avertissement). Renvoie false si rien n'est parti.
 func (p *Postier) Signaler(ctx context.Context, groupe, texte string) bool {
+	return p.avertir(ctx, groupe, "ipam", texte)
+}
+
+// SignalerServeur : Mirador parle de lui-même (tâche relancée, arrêt
+// imprévu, SPEC § 552 et 553). Même chemin que Signaler.
+func (p *Postier) SignalerServeur(ctx context.Context, groupe, texte string) bool {
+	return p.avertir(ctx, groupe, "serveur", texte)
+}
+
+func (p *Postier) avertir(ctx context.Context, groupe, typ, texte string) bool {
 	p.recharger(ctx)
 	t := p.opt.Maintenant()
-	m := &Message{Le: t, Groupe: groupe, Gravite: alertes.Avertissement, Type: "ipam", Systeme: texte}
+	m := &Message{Le: t, Groupe: groupe, Gravite: alertes.Avertissement, Type: typ, Systeme: texte}
 	p.mu.Lock()
 	mode := p.reglages.Mode
 	p.mu.Unlock()

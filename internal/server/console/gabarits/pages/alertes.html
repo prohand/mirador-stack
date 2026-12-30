@@ -10,7 +10,7 @@
 {{if $f.Lignes}}<div class="frise-alertes">
 <div class="frise-ligne frise-tete"><span></span><div class="frise-graduations g{{len $f.Graduations}}">{{range $f.Graduations}}<span>{{.}}</span>{{end}}</div></div>
 {{range $f.Lignes}}{{$al := tf "Alertes de %s" .Machine}}<div class="frise-ligne"><span class="frise-nom" title="{{.Machine}}">{{if .Lien}}<a href="{{.Lien}}#liste-historique">{{.Machine}}</a>{{else}}{{.Machine}}{{end}} <small>{{.Nb}}</small></span>
-<svg class="frise-barres" viewBox="0 0 1000 16" preserveAspectRatio="none" role="img" aria-label="{{$al}}">{{range $f.Grille}}<line x1="{{printf "%.1f" .}}" y1="0" x2="{{printf "%.1f" .}}" y2="16" class="grille"/>{{end}}
+<svg class="frise-barres" viewBox="0 0 1000 16" preserveAspectRatio="none" role="group" aria-label="{{$al}}">{{range $f.Grille}}<line x1="{{printf "%.1f" .}}" y1="0" x2="{{printf "%.1f" .}}" y2="16" class="grille"/>{{end}}
 {{range .Barres}}<a href="/alerts/{{.ID}}"><rect x="{{printf "%.1f" .X}}" y="3" width="{{printf "%.1f" .L}}" height="10" rx="2" class="g-{{.Classe}}"><title>{{.Titre}}</title></rect></a>{{end}}</svg></div>{{end}}
 {{if $f.Coupee}}<p class="maj">{{tf "Les %d machines qui ont eu le plus d'alertes." (len $f.Lignes)}}</p>{{end}}
 </div>

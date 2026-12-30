@@ -85,6 +85,7 @@ type donneesSante struct {
 	NbRoot, NbServeur, NbLAN int
 	Problemes                []problemeSante // bandeau « à regarder », une ligne par service
 	CalculeLe                time.Time
+	Arrets                   []arretVu // administrateurs seulement (SPEC § 553)
 }
 
 // problemeSante : une ligne du bandeau « à regarder » (SPEC § 270) : le
@@ -160,7 +161,9 @@ func (c *Console) noterSante(d donneesSante) {
 func (c *Console) pageSante(q *req) {
 	d := c.calculerSante(q.r.Context(), q.t)
 	c.noterSante(d)
-	if !q.admin() {
+	if q.admin() {
+		d.Arrets = c.arretsVus(q.l)
+	} else {
 		reserverSante(&d)
 	}
 	traduireSante(q.l, &d)
@@ -277,6 +280,10 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	}
 
 	if l, ok := c.ligneMemoireConteneur(ctx, t); ok {
+		srv(l)
+	}
+	// Arrêts imprévus et tâches relancées (SPEC § 552 et 553).
+	for _, l := range c.lignesMarche(t) {
 		srv(l)
 	}
 

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/stockage"
 )
@@ -187,11 +188,11 @@ func (x *Flux) Boucle(ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, m := range []*Magasin{x.Entrants, x.Sortants} {
 		wg.Add(1)
-		go func() { defer wg.Done(); m.Boucle(ctx) }()
+		go func() { defer wg.Done(); defer gardien.Rattraper("flux bloqués"); m.Boucle(ctx) }()
 	}
 	if x.SSH != nil {
 		wg.Add(1)
-		go func() { defer wg.Done(); x.SSH.Boucle(ctx) }()
+		go func() { defer wg.Done(); defer gardien.Rattraper("connexions SSH ratées"); x.SSH.Boucle(ctx) }()
 	}
 	wg.Wait()
 }

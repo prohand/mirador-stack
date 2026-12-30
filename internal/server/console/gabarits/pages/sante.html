@@ -20,6 +20,10 @@ services, à regarder, root) sont dans les onglets ; les quatre cases, dans l'en
 <div class="defile"><table class="tab-pm" data-cartes="serrees" data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Machine"}}</th><th>{{t "Agent"}}</th><th>{{t "Assistant root"}}</th><th>{{t "Relevé root"}}</th></tr></thead><tbody>
 {{range $k.ParMachine}}<tr><td><a href="/machines/{{.Machine}}#mirador">{{.Machine}}</a></td><td><span class="pastille{{with .ClasseAgent}} {{.}}{{end}}">{{.Agent}}</span></td><td>{{if .Racine}}<span class="pastille {{.ClasseRacine}}">{{.Racine}}</span>{{else}}<span class="doux">{{t "non installé"}}</span>{{end}}</td><td{{with .ClasseReleve}} class="releve-{{.}}"{{end}}>{{.Releve}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}
+{{if and (eq $i 0) $d.Arrets}}<details class="par-machine" id="arrets"><summary>{{tf "Arrêts de Mirador (%d)" (len $d.Arrets)}}</summary>
+<div class="defile"><table class="tab-pm" data-cartes="serrees" data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Arrêté"}}</th><th>{{t "Durée"}}</th><th>{{t "Pourquoi"}}</th><th>{{t "Version"}}</th></tr></thead><tbody>
+{{range $d.Arrets}}<tr><td>{{quandS .Le}}</td><td>{{.Duree}}</td><td>{{if .Imprevu}}<span class="pastille attention">{{t "Imprévu"}}</span> {{end}}{{.Cause}}{{with .Detail}} <code>{{.}}</code>{{end}}</td><td>{{.Version}}</td></tr>{{end}}
+</tbody></table></div></details>{{end}}
 <button type="button" class="deplier-sante" data-deplier-sante>{{if $k.NbProblemes}}<span class="pastille ok">{{t "En marche"}}</span> {{$k.NbOK}} {{accord $k.NbOK "autre(s) service(s)"}} · {{t "voir"}}{{else}}<span class="pastille ok">{{t "Tout va bien"}}</span> {{tf "%d services" $k.NbOK}} · {{t "voir"}}{{end}} ›</button>
 </section>{{end}}
 {{end}}

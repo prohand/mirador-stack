@@ -23,6 +23,7 @@ import (
 	"time"
 	"unicode"
 
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -409,7 +410,10 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	errs := make([]error, len(l)+1)
 	var attente sync.WaitGroup
 	for i, x := range l {
-		attente.Go(func() { errs[i] = s.tourDe(ctx, x, t) })
+		attente.Go(func() {
+			defer gardien.RattraperErreur("CrowdSec", &errs[i])
+			errs[i] = s.tourDe(ctx, x, t)
+		})
 	}
 	attente.Wait()
 	if ctx.Err() != nil {
@@ -466,6 +470,7 @@ func (s *Suivi) rapide(ctx context.Context, t time.Time) error {
 	var attente sync.WaitGroup
 	for i, x := range l {
 		attente.Go(func() {
+			defer gardien.RattraperErreur("CrowdSec", &errs[i])
 			if !x.tour.TryLock() {
 				return
 			}

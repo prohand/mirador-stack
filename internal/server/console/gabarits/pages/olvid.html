@@ -13,7 +13,7 @@
 <label>{{t "Lien Olvid de la personne"}} <input name="lien" placeholder="{{"https://invitation.olvid.io/#…"}}" maxlength="1100" required></label><button>{{t "Inviter"}}</button></form>{{end}}</section>
 </div>
 <section class="carte"><h2>{{ic "horloge"}}{{t "2. Invitations en cours"}}</h2>
-{{if .D.Invitations}}<div class="defile"><table><thead><tr><th>{{t "Personne"}}</th><th>{{t "État"}}</th><th>{{t "Code à lui donner"}}</th><th></th></tr></thead><tbody>
+{{if .D.Invitations}}<div class="defile"><table><thead><tr><th>{{t "Personne"}}</th><th>{{t "État"}}</th><th>{{t "Code à lui donner"}}</th><th aria-label="{{t "Actions"}}"></th></tr></thead><tbody>
 {{range .D.Invitations}}<tr><td>{{.Nom}}</td><td>{{t .Etat}}</td><td>{{if .SAS}}<strong class="mono">{{.SAS}}</strong>{{end}}</td><td>
 {{if $.Admin}}<div class="ligne">
 {{if .Accepter}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="accepter">{{t "Accepter"}}</button></form>{{end}}

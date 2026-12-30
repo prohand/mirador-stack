@@ -1,0 +1,26 @@
+{{define "contenu"}}{{$d := .D}}
+<h1>{{t "Domotique"}}</h1>
+{{template "onglets-reglages" (onglet $ "domotique")}}
+<section class="carte"><div class="entete-carte"><h2>{{ic "maison"}}{{t "Accès en lecture seule"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
+<p class="sous">{{t "Home Assistant, Gladys ou un script peuvent lire l'état de Mirador : alertes, machines, sondes, sauvegardes. Rien ne peut être changé par cet accès."}} {{template "plus" "aide.md#domotique"}}</p>
+{{if $d.Jeton}}<p>{{t "Jeton à copier maintenant : il ne sera plus montré."}}</p>
+<div class="lien-ping"><code id="jeton-domotique">{{$d.Jeton}}</code><button type="button" class="secondaire petit" data-copier="#jeton-domotique">{{t "Copier"}}</button></div>{{end}}
+{{if $d.Empreinte}}<div class="lien-ping"><code id="url-domotique">{{$d.URL}}</code><button type="button" class="secondaire petit" data-copier="#url-domotique">{{t "Copier l'adresse"}}</button></div>
+<p class="aide"><small>{{if $d.LueLe}}{{tf "%d lecture(s) depuis le démarrage, la dernière" $d.Lectures}} {{quandS $d.LueLe}} {{tf "par %s" $d.LuePar}}.{{else}}{{t "Pas encore lu depuis le démarrage de Mirador."}}{{end}} {{t "Jeton créé"}} {{quandS $d.CreeLe}}.</small></p>
+<form method="post" action="/settings/home-automation" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="enregistrer">
+<label class="case"><input type="checkbox" name="actif" value="1"{{if $d.Actif}} checked{{end}}> {{t "Activé"}}</label>
+<label class="case"><input type="checkbox" name="noms" value="1"{{if $d.Noms}} checked{{end}}> <span>{{t "Donner aussi les noms des machines et des alertes"}} <small class="doux">{{t "Sans la case : des nombres seulement."}}</small></span></label>
+<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div></form>
+<div class="ligne ligne-suite"><form method="post" action="/settings/home-automation">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="jeton"><button class="secondaire petit" data-code data-confirmer="{{t "Nouveau jeton ? L'ancien ne marchera plus."}}">{{t "Nouveau jeton"}}</button></form>
+<form method="post" action="/settings/home-automation">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer"><button class="danger petit" data-confirmer="{{t "Supprimer le jeton ? L'accès est coupé tout de suite."}}">{{t "Supprimer le jeton"}}</button></form></div>
+{{else}}<form method="post" action="/settings/home-automation">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="jeton"><div class="ligne"><button data-code>{{t "Créer un jeton et activer"}}</button></div></form>{{end}}
+</section>
+{{if $d.Empreinte}}<section class="carte"><h2>{{ic "fichier"}}{{t "Exemples"}}</h2>
+<h3>{{t "Home Assistant (configuration.yaml)"}}</h3>
+<pre class="int-code" tabindex="0">{{$d.HA}}</pre>
+<h3>{{t "Gladys"}}</h3>
+<p>{{t "Dans une scène, action « Faire une requête HTTP » : méthode GET, l'adresse ci-dessus, et un en-tête « Authorization » avec la valeur « Bearer » suivie du jeton."}}</p>
+<h3>{{t "Essai depuis une machine"}}</h3>
+<pre class="int-code" tabindex="0">{{$d.Curl}}</pre>
+</section>{{end}}
+{{end}}

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -294,6 +295,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	var tous sync.WaitGroup
 	for _, r := range l {
 		tous.Go(func() {
+			defer gardien.Rattraper("tunnels Pangolin")
 			cle, err := secrets.Dechiffrer(s.Cle, UsageCle(r.ID), r.Cle)
 			var sites []Site
 			if err != nil {

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/gardien"
 )
 
 // Vos serveurs de messagerie, vus d'Internet (SPEC § 475) :
@@ -147,6 +148,7 @@ func (s *Suivi) serveursMail(ctx context.Context, regles, annonces, siennes []st
 	var wg sync.WaitGroup
 	for nom, h := range lus {
 		wg.Go(func() {
+			defer gardien.Rattraper("DNS public")
 			x, silence := s.serveurMail(ctx, nom, h, avant[nom], t)
 			mu.Lock()
 			defer mu.Unlock()
@@ -203,6 +205,7 @@ func (s *Suivi) serveurMail(ctx context.Context, nom string, h Hote, avant Serve
 		var wg sync.WaitGroup
 		for _, port := range PortsMail {
 			wg.Go(func() {
+				defer gardien.Rattraper("DNS public")
 				c := s.certificat(ctx, nom, port, t)
 				// Muet aujourd'hui : la date de fin lue avant reste vraie une semaine.
 				if v := avant.Ports[port]; c.Texte == portMuet && t.Sub(time.Unix(v.Vu, 0)) < gardeReponse {
