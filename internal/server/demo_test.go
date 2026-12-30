@@ -86,7 +86,7 @@ func TestDemoInterface(t *testing.T) {
 	ctx, now := context.Background(), time.Now()
 	historiquePlaceDemo(t, s, now)
 	histoWeb := historiqueWebDemo(ctx, t, s, now) // en premier : points de plusieurs jours
-	machines := []string{"srv-test", "pve1", "vps-web", "nas-backup", "vm-docker"}
+	machines := machinesDemo
 	// DEMO_PAREFEU : machines en plus, réparties sur trois sites (grand parc).
 	if n, _ := strconv.Atoi(os.Getenv("DEMO_PAREFEU")); n > 4 {
 		for k := 5; k <= n; k++ {
@@ -97,8 +97,6 @@ func TestDemoInterface(t *testing.T) {
 	}
 	var series []stockage.Serie
 	for i, m := range machines {
-		_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, cree_le, vu_le, site, env, groupe, version_agent, architecture, derniere_ip)
-			VALUES (?, 'approuvee', ?, ?, 'maison', 'vm', 'lan', '0.5.0', 'amd64', '192.0.2.1')`, m, now.Unix()-86400, now.Unix()-int64(i*100))
 		mk := func(nom string, f func(k int) float64, etq ...string) {
 			sr := stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "instance", Valeur: m},
 				{Nom: "job", Valeur: "integrations/unix"}, {Nom: "site", Valeur: "maison"}, {Nom: "env", Valeur: "vm"}}}
@@ -1617,6 +1615,9 @@ func marcheDemo(t *testing.T, dossier string) {
 	}
 }
 
+// machinesDemo : les machines suivies par un agent.
+var machinesDemo = []string{"srv-test", "pve1", "vps-web", "nas-backup", "vm-docker"}
+
 // alertesAnciennesDemo : alertes ouvertes depuis longtemps (SPEC § 281),
 // écrites avant le démarrage : le moteur les relit comme après un
 // redémarrage.
@@ -1633,8 +1634,19 @@ func alertesAnciennesDemo(t *testing.T, dossier string) {
 		t.Fatal(err)
 	}
 	if _, err := alertes.Enregistrer(ctx, db, []alertes.Regle{{Nom: "PartitionSauvegardes", Groupe: "perso", Expr: `node_load5{instance=~"pve1|vps-web"} > -1`,
-		Gravite: alertes.Avertissement, Active: true, Origine: "interface", Intervalle: alertes.Duree(time.Minute)}}, "demo", now); err != nil {
+		Gravite: alertes.Avertissement, Active: true, Origine: "interface", Intervalle: alertes.Duree(time.Minute),
+		// Les mesures sont écrites après le démarrage. La règle passe à la 39e
+		// seconde de chaque minute : sans « garder », l'alerte se terminait si la
+		// démonstration démarrait juste avant (raté de l'essai GitHub du 30/12).
+		Garder: alertes.Duree(5 * time.Minute)}}, "demo", now); err != nil {
 		t.Fatal(err)
+	}
+	// Dès maintenant : l'alerte d'une machine inconnue se termine au premier contrôle.
+	for i, m := range machinesDemo {
+		if _, err := db.Exec(`INSERT INTO machines(nom, statut, cree_le, vu_le, site, env, groupe, version_agent, architecture, derniere_ip)
+			VALUES (?, 'approuvee', ?, ?, 'maison', 'vm', 'lan', '0.5.0', 'amd64', '192.0.2.1')`, m, now.Unix()-86400, now.Unix()-int64(i*100)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for i, m := range []string{"pve1", "vps-web"} {
 		debut, par, le := now.AddDate(0, 0, -12-9*i).UnixMilli(), "", int64(0)

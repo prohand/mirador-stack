@@ -188,17 +188,21 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await p.goto(base + alerte);
     if ((await flux).status() !== 200) { throw new Error("flux refusé"); }
     await p.waitForTimeout(500);
-    const refait = p.evaluate(() => new Promise((ok, non) => {
-      document.querySelector("#alerte-suivi").firstElementChild.temoin = true;
-      document.addEventListener("mirador:fragment", () => ok(!document.querySelector("#alerte-suivi").firstElementChild.temoin), { once: true });
-      setTimeout(() => non(new Error("rien en 12 s")), 12000);
-    }));
-    // Un autre onglet change un réglage : cette page doit suivre.
+    await p.evaluate(() => { document.querySelector("#alerte-suivi").firstElementChild.temoin = true; });
+    // Un autre onglet acquitte l'alerte : cette page doit suivre. Un changement
+    // qui se voit dans le bloc, sinon il n'y a rien à remplacer.
     const q = await contexte.newPage();
-    await q.goto(base + "/account");
-    await q.click(".menu-compte > summary"); // thème sous le nom (SPEC § 536)
-    await q.click('button[name=theme][value=sombre]');
-    if (!(await refait)) { throw new Error("bloc pas remplacé"); }
+    const suivi = (acquittee) => p.waitForFunction((a) => {
+      const b = document.querySelector("#alerte-suivi");
+      return !b.firstElementChild.temoin && !!b.querySelector('input[value="reprendre"]') === a;
+    }, acquittee, { timeout: 12000 });
+    await q.goto(base + alerte);
+    await q.click(".actions-tete-alerte details.menu-silence summary");
+    await q.click('.actions-tete-alerte button[name=duree_ack][value="4h"]');
+    await suivi(true);
+    await q.goto(base + alerte);
+    await q.click('#alerte-suivi form:has(input[value="reprendre"]) button');
+    await suivi(false);
     await q.close();
   });
   await essai("thèmes de jour et de nuit", async () => {
@@ -267,8 +271,9 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   await controles.liens(cx, base, toutes, (u, quoi) => defaut("lien", u, quoi));
   await controles.accessibilite(cx, base, toutes, (u, quoi) => defaut(o1.nav, u, quoi));
   await cx.close();
+  // Gestes : un navigateur après l'autre, ils changent la même alerte et le même compte.
+  for (const o of ouverts) { await gestes(o.nav, o.navigateur, o.etat, base, o.alerte); }
   await Promise.all(ouverts.map(async (o) => {
-    await gestes(o.nav, o.navigateur, o.etat, base, o.alerte);
     const pages = [...PAGES, o.alerte, o.incident];
     await Promise.all(LARGEURS.map((l) => passerLesPages(o.nav, o.navigateur, o.etat, base, l, pages)));
     await o.navigateur.close();

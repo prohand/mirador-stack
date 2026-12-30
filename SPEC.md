@@ -3074,6 +3074,8 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
   - « Équipement absent » : va au bon formulaire.
   - Frise d'un incident : ses liens étaient cachés aux lecteurs d'écran.
 - **Exceptions** : les trois du § 556, écrites dans `controles.js` avec leur raison.
-- **Essai Firefox raté une fois le 30/12** (menu d'une alerte) : pas reproduit en 14 000 ouvertures, cause non prouvée. En cas de nouveau raté, l'essai écrit l'état de la page pour qu'on puisse l'expliquer.
+- **Essai Firefox raté deux fois le 30/12** (menu d'une alerte) : expliqué. L'alerte d'exemple se terminait quand la démonstration démarrait juste avant la 39e seconde de la minute, moment où sa règle est évaluée : sa machine n'était pas encore inscrite. Elle l'est maintenant avant le démarrage. Retard forcé de 62 s : raté avant, bon après. Mirador n'est pas en cause.
+- **« Mise à jour toute seule »** (Safari) : Firefox et Safari agissaient en même temps sur le même compte. Ils passent l'un après l'autre, et l'essai acquitte vraiment l'alerte depuis un autre onglet.
+- **Numéro de version à la main** (Mise à jour) : la case a maintenant un nom pour les lecteurs d'écran.
 
 **Menaces** : une dépendance de plus, axe-core (MPL-2.0), figée par empreinte, utilisée par GitHub seulement ; rien n'en va dans les programmes. **Coût** : une vingtaine de secondes de CI, aucun en service. **Test** : l'essai lui-même, qui échoue s'il suit moins de 100 pages.
