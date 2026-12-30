@@ -456,6 +456,21 @@ func (m *Magasin) Boucle(ctx context.Context) {
 	}
 }
 
+// prendre : ce qui est à écrire. Verrou rendu quoi qu'il arrive (SPEC § 552).
+func (m *Magasin) prendre(maintenant time.Time, force bool) (finies []*seau, enCours *seau) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	h := maintenant.Unix() / 3600 * 3600
+	if m.heure != nil && m.heure.debut < h {
+		m.basculer(h)
+	}
+	finies, m.finies = m.finies, nil
+	if m.heure != nil && (force || maintenant.Sub(m.ecritLe) >= ecritureHeure) {
+		enCours = m.heure.copie()
+	}
+	return finies, enCours
+}
+
 // Ecrire : heures terminées, et l'heure en cours si 5 min sont passées
 // (ou si force).
 func (m *Magasin) Ecrire(ctx context.Context, force bool) {
@@ -463,18 +478,7 @@ func (m *Magasin) Ecrire(ctx context.Context, force bool) {
 		return
 	}
 	maintenant := m.opt.Maintenant()
-	m.mu.Lock()
-	h := maintenant.Unix() / 3600 * 3600
-	if m.heure != nil && m.heure.debut < h {
-		m.basculer(h)
-	}
-	finies := m.finies
-	m.finies = nil
-	var enCours *seau
-	if m.heure != nil && (force || maintenant.Sub(m.ecritLe) >= ecritureHeure) {
-		enCours = m.heure.copie()
-	}
-	m.mu.Unlock()
+	finies, enCours := m.prendre(maintenant, force)
 	if enCours != nil {
 		finies = append(finies, enCours)
 	}

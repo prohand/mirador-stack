@@ -30,6 +30,7 @@ import (
 
 	"mirador-stack/internal/server"
 	"mirador-stack/internal/server/config"
+	"mirador-stack/internal/server/marche"
 	"mirador-stack/internal/version"
 )
 
@@ -89,6 +90,10 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	journal := slog.New(slog.NewJSONHandler(erreurs, &slog.HandlerOptions{Level: &server.NiveauJournal}))
 	ctx, arreter := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer arreter()
+	// Un plantage laisse sa trace dans le dossier des données (SPEC § 553).
+	if err := marche.NoterPlantages(cfg.Donnees); err != nil {
+		journal.Warn("suivi des arrêts : trace d'un plantage non gardée", "erreur", err)
+	}
 	s, err := server.Demarrer(ctx, cfg, journal)
 	if err != nil {
 		journal.Error("démarrage impossible", "erreur", err)

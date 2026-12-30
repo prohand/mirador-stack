@@ -19,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/stockage"
 )
 
@@ -141,6 +142,7 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 			sem <- struct{}{}
 			go func() {
 				defer func() { <-sem; wg.Done() }()
+				defer gardien.RattraperErreur("recherche dans les logs", &erreurs[i])
 				resultats[i], lus[i], erreurs[i] = m.lireBloc(f, c.b, filtre)
 			}()
 		}

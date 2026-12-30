@@ -30,6 +30,8 @@ import (
 
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
+
+	"mirador-stack/internal/gardien"
 )
 
 const (
@@ -211,6 +213,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, force bool) error {
 		places <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-places }()
+			defer gardien.Rattraper("DNS public")
 			lu := s.domaine(ctx, d, cles[d], avant.Domaines[d], t)
 			panne := lu.SPF.Texte == pasDeReponse && lu.DMARC.Texte == pasDeReponse
 			x, muet := lu.garder(avant.Domaines[d], t)

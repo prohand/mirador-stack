@@ -29,6 +29,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/majagent"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
@@ -1952,8 +1953,13 @@ func (c *Console) lancerImport(depot, tag, qui string, toutes bool) bool {
 		if !toutes {
 			src.Architectures, _ = flotte.ArchitecturesParc(ctx, c.db)
 		}
-		archs, err := flotte.ImporterGitHub(ctx, c.db, filepath.Join(c.opt.Donnees, "versions"), src,
-			depot, tag, flotte.ParGitHub(qui, depot), c.maintenant())
+		var archs []string
+		var err error
+		func() {
+			defer gardien.RattraperErreur("import d'une version", &err)
+			archs, err = flotte.ImporterGitHub(ctx, c.db, filepath.Join(c.opt.Donnees, "versions"), src,
+				depot, tag, flotte.ParGitHub(qui, depot), c.maintenant())
+		}()
 		res := ""
 		if len(archs) > 0 {
 			res = fmt.Sprintf("importée et signature vérifiée : %s", strings.Join(archs, ", "))

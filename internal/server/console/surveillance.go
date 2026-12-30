@@ -16,6 +16,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/distant"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
@@ -746,7 +747,17 @@ func (c *Console) aValiderParc(ctx context.Context, t time.Time) map[string]int 
 			c.cacheValider.enCours = true
 			version := c.cacheValider.version
 			go func() {
+				defer gardien.Rattraper("éléments à valider")
+				fait := false
+				defer func() { // sinon plus aucun calcul ne serait relancé
+					if !fait {
+						c.cacheValider.mu.Lock()
+						c.cacheValider.enCours, c.cacheValider.expire = false, t.Add(time.Minute)
+						c.cacheValider.mu.Unlock()
+					}
+				}()
 				out, n := c.calculerAValider(context.WithoutCancel(ctx), t)
+				fait = true
 				c.garderAValider(out, n, t, version)
 			}()
 		}

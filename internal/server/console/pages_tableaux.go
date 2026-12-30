@@ -22,6 +22,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/modeles"
@@ -758,6 +759,7 @@ func (c *Console) courbesDansLaPage(q *req, rs []vueRangee, vals map[string]stri
 		g.Add(1)
 		go func() {
 			defer g.Done()
+			defer gardien.Rattraper("courbes des tableaux")
 			u, err := url.Parse(vp.Courbe)
 			if err != nil {
 				return

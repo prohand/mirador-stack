@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"mirador-stack/internal/durees"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/charge"
 	"mirador-stack/internal/server/direct"
 	"net"
@@ -48,6 +49,7 @@ import (
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/logalertes"
 	"mirador-stack/internal/server/malveillants"
+	"mirador-stack/internal/server/marche"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/motifs"
@@ -122,7 +124,10 @@ type Serveur struct {
 	dbFlux       [2]*sql.DB           // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
 	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
 	// demande du 30/11), rangée dans la base principale.
-	trafic *trafic.Recepteur
+	trafic  *trafic.Recepteur
+	gardien *gardien.Gardien // tâches relancées après une erreur (SPEC § 552)
+	marche  *marche.Suivi    // arrêts de Mirador (SPEC § 553)
+	arret   *marche.Arret    // celui qui vient de finir
 }
 
 // Chemins dans le dossier des données.
@@ -271,6 +276,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		}}); err != nil {
 		return echec(fmt.Errorf("notifications : %w", err))
 	}
+	s.gardien = &gardien.Gardien{Journal: journal.With("composant", "gardien"), Prevenir: s.prevenirIncident}
+	s.gardien.Installer()
 	s.annonces = annonces.Nouveau() // pages ouvertes prévenues (SPEC § 524)
 	s.alertes.DefinirRecepteur(s.annonceur(s.aiguille))
 
@@ -421,7 +428,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Journal: journal.With("composant", "cve")}
 	s.images = &imagesdocker.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "images-docker"))},
 		Client: cve.ClientHTTP(), Journal: journal.With("composant", "images-docker")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{Annonces: s.annonces, Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Crowdsec: s.crowdsec, Attaques: s.attaques, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	if s.console, err = console.Nouvelle(ctx, console.Options{Gardien: s.gardien, Arrets: s.arrets, Annonces: s.annonces, Certificats: s.certificats, Images: s.images, CVEDemander: suiviCVE.Demander, Malveillants: s.malveillants, PortsInternet: s.ports, DNSPublic: s.dns, Domaines: s.domaines, Messagerie: s.mail, Pangolin: s.pangolin, Crowdsec: s.crowdsec, Attaques: s.attaques, Rapports: s.rapports, LogAlertes: s.logAlertes, Redimensionner: s.redimensionner, GeoIP: s.geo, Reseaux: s.reseaux, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
@@ -444,38 +451,58 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			return c.Collecteur.Syslog.NomCertificat, nil
 		},
 		Apres: flotte.SignalerConfig}
+	// Arrêts (SPEC § 553) : noté juste avant les tâches de fond. Un démarrage
+	// qui échoue ensuite (port pris…) est un arrêt propre, pas un plantage.
+	if s.marche, s.arret, err = marche.Ouvrir(cfg.Donnees, version.Version, time.Now()); err != nil {
+		journal.Warn("suivi des arrêts : fichier non écrit", "erreur", err)
+	}
+	ouverts = append(ouverts, func() error { return s.marche.Arreter(time.Now()) })
 	interne := &interne{s: s}
 	interne.executions.Apres = func(machine string) { s.annonces.Dire(annonces.Taches, machine) }
 	fond, arret := context.WithCancel(context.Background())
 	s.arretFond, s.finFond = arret, make(chan struct{})
 	go func() {
 		defer close(s.finFond)
-		taches := []func(context.Context){s.flotte.Boucle, s.planif.Boucle, s.alertes.Boucle, s.aiguille.Boucle,
-			s.postier.Boucle, interne.boucle, s.console.Boucle, s.habitudes.Boucle,
-			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
-			(&sondeur{s: s}).boucle, s.motifs.Boucle,
-			detChangements.Boucle, s.boucleCompaction,
-			s.console.BoucleHetrix, // sondes HetrixTools jamais bloquées (SPEC § 329)
-			func(ctx context.Context) { s.reseaux.Boucle(ctx, s.console.ReseauxActifs) },
-			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,
+		// Une erreur imprévue dans une tâche ne l'arrête plus qu'elle (SPEC
+		// § 552) ; les essentielles, elles, font repartir tout le serveur.
+		type tache struct {
+			nom         string
+			essentielle bool
+			f           func(context.Context)
+		}
+		taches := []tache{
+			{"alertes", true, s.alertes.Boucle}, {"regroupement des alertes", true, s.aiguille.Boucle}, {"envoi des messages", true, s.postier.Boucle},
+			{"réception des données", true, s.ing.Boucle},
+			{"machines", false, s.flotte.Boucle}, {"sauvegarde de Mirador", false, s.planif.Boucle}, {"mesures de Mirador", false, interne.boucle},
+			{"interface", false, s.console.Boucle}, {"habitudes", false, s.habitudes.Boucle},
+			{"bande passante", false, s.console.BoucleBandePassante}, // précalcul par heure de la page Bande passante
+			{"sondes du serveur", false, (&sondeur{s: s}).boucle}, {"motifs des logs", false, s.motifs.Boucle},
+			{"changements", false, detChangements.Boucle}, {"rangement des bases", false, s.boucleCompaction},
+			{"HetrixTools", false, s.console.BoucleHetrix}, // sondes HetrixTools jamais bloquées (SPEC § 329)
+			{"hébergeurs des adresses", false, func(ctx context.Context) { s.reseaux.Boucle(ctx, s.console.ReseauxActifs) }},
+			{"pays des adresses", false, func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }},
+			{"certificats des collecteurs", false, gestCerts.Tourner}, {"flux bloqués", false, s.flux.Boucle}, {"taille du parc", false, s.boucleParc},
 			// Adresses IP (IPAM, SPEC § 158) : rien tant qu'il est désactivé.
 			// Étape 2 : alerte « appareil inconnu » par le canal habituel.
-			(&ipam.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "ipam"))},
-				Journal: journal.With("composant", "ipam"), Signaler: s.postier.Signaler, Langue: s.postier.Langue}).Boucle,
+			{"IPAM", false, (&ipam.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "ipam"))},
+				Journal: journal.With("composant", "ipam"), Signaler: s.postier.Signaler, Langue: s.postier.Langue}).Boucle},
 			// Expiration des noms de domaine (demande du 27/11).
-			s.domaines.Boucle,
-			func(ctx context.Context) { s.certificats.Boucle(ctx, s.console.CertificatsActifs) },
-			func(ctx context.Context) { s.images.Boucle(ctx, s.console.ImagesActives) },
+			{"domaines", false, s.domaines.Boucle},
+			{"certificats publics", false, func(ctx context.Context) { s.certificats.Boucle(ctx, s.console.CertificatsActifs) }},
+			{"images Docker", false, func(ctx context.Context) { s.images.Boucle(ctx, s.console.ImagesActives) }},
 			// Paquets en attente : « En attente depuis » (SPEC § 233).
-			(&paquets.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets"))},
-				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,
-			suiviCVE.Boucle,
-			func(ctx context.Context) { s.malveillants.Boucle(ctx, s.console.MalveillantsActif) }, s.ports.Boucle, s.dns.Boucle, s.mail.Boucle, s.pangolin.Boucle, s.crowdsec.Boucle, s.rapports.Boucle,
+			{"paquets en attente", false, (&paquets.Suivi{DB: s.db, Lecteur: alertes.Parc{L: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets"))},
+				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle},
+			{"failles (CVE)", false, suiviCVE.Boucle},
+			{"adresses malveillantes", false, func(ctx context.Context) { s.malveillants.Boucle(ctx, s.console.MalveillantsActif) }},
+			{"ports vus d'Internet", false, s.ports.Boucle}, {"DNS public", false, s.dns.Boucle}, {"messagerie", false, s.mail.Boucle},
+			{"tunnels Pangolin", false, s.pangolin.Boucle}, {"CrowdSec", false, s.crowdsec.Boucle}, {"rapports DMARC", false, s.rapports.Boucle},
+			{"arrêts de Mirador", false, s.boucleMarche},
 			// Bande passante : adresses trop longues reçues avant leur refus,
 			// effacées une fois. En tâche de fond : le démarrage n'attend pas,
 			// quel que soit leur nombre (mirador-maj-serveur remet l'ancienne
 			// version si la nouvelle n'est pas prête en 3 min).
-			func(ctx context.Context) {
+			{"nettoyage de la bande passante", false, func(ctx context.Context) {
 				n, err := magTrafic.RetirerAdressesLongues(ctx)
 				if n > 0 {
 					journal.Info("bande passante : lignes à l'adresse trop longue retirées", "nombre", n)
@@ -483,12 +510,11 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				if err != nil && ctx.Err() == nil {
 					journal.Warn("bande passante : retrait des adresses trop longues", "erreur", err)
 				}
-			}}
+			}}}
 		fini := make(chan struct{}, len(taches))
-		for _, f := range taches {
-			go func() { f(fond); fini <- struct{}{} }()
+		for _, x := range taches {
+			go func() { s.gardien.Tourner(fond, x.nom, x.essentielle, x.f); fini <- struct{}{} }()
 		}
-		s.ing.Boucle(fond)
 		for range taches {
 			<-fini
 		}
@@ -573,6 +599,9 @@ func (s *Serveur) Arreter() {
 	}
 	if err := errors.Join(s.mail.Fermer(), s.rapports.DB.Close()); err != nil {
 		s.journal.Error("fermeture des bases de la messagerie", "erreur", err)
+	}
+	if err := s.marche.Arreter(time.Now()); err != nil {
+		s.journal.Warn("suivi des arrêts", "erreur", err)
 	}
 }
 

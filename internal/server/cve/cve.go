@@ -41,6 +41,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/paquets"
 )
@@ -564,20 +565,25 @@ func (s *Suivi) lireGravites(ctx context.Context, t time.Time) error {
 		go func() {
 			defer wg.Done()
 			for id := range file {
-				var d detailOSV
-				err := s.lire(ctx, "/v1/vulns/"+id, &d)
-				g, sc := graviteDe(d)
-				res <- lu{id, g, sc, err}
+				l := lu{id: id}
+				func() { // une réponse mal lue n'arrête ni les autres ni le serveur
+					defer gardien.RattraperErreur("failles (CVE)", &l.err)
+					var d detailOSV
+					l.err = s.lire(ctx, "/v1/vulns/"+id, &d)
+					l.gravite, l.score = graviteDe(d)
+				}()
+				res <- l
 			}
 		}()
 	}
 	go func() {
+		defer gardien.Rattraper("failles (CVE)")
+		defer close(res) // la lecture ci-dessous s'arrête quoi qu'il arrive
 		for _, id := range aLire {
 			file <- id
 		}
 		close(file)
 		wg.Wait()
-		close(res)
 	}()
 	var premiere error
 	for r := range res {

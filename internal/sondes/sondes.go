@@ -32,6 +32,7 @@ import (
 
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/durees"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/motif"
 )
 
@@ -742,6 +743,13 @@ func decalage(nom string, intervalle time.Duration) time.Duration {
 // d'un coup ; une sonde qui attend sa place est faite un peu plus tard.
 var places = make(chan struct{}, EssaisSimultanes)
 
+// essayerPlace : un essai, puis sa place rendue quoi qu'il arrive (une place
+// perdue à chaque erreur finirait par arrêter toutes les sondes, SPEC § 552).
+func essayerPlace(ctx context.Context, s Sonde, o Options) Resultat {
+	defer func() { <-places }()
+	return Essayer(ctx, s, o)
+}
+
 // Tourner : essais d'une sonde à son rythme jusqu'à l'arrêt de ctx ;
 // chaque résultat est passé à rendre. Premier essai décalé d'après le nom
 // pour étaler les sondes : sur l'intervalle, une minute au plus (avant le
@@ -756,6 +764,7 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 	tracer := func() {
 		derniereTrace = time.Now()
 		go func() {
+			defer gardien.Rattraper("trace d'une sonde")
 			if tr := Tracer(ctx, s, o); ctx.Err() == nil {
 				o.Tracer(s, tr)
 			}
@@ -785,9 +794,8 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		case <-ctx.Done():
 			return
 		}
-		r := Essayer(ctx, s, o)
+		r := essayerPlace(ctx, s, o)
 		r.TLSAncien = tlsAncien
-		<-places
 		if !r.OK && ctx.Err() != nil {
 			return // essai coupé par l'arrêt : pas de faux échec (relecture du 21/11)
 		}

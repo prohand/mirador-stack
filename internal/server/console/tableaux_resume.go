@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/fluxbloques"
@@ -158,7 +159,11 @@ func (c *Console) preparerResumes(ctx context.Context, tableaux []*Tableau, t ti
 		c.resumesTab.enCours = fin
 		// Contexte à part : une page quittée n'arrête pas le calcul des autres,
 		// et il ne prend pas les places de lecture du compte.
-		go c.calculerResumes(alertes.PourCompte(sansPerimetre(context.WithoutCancel(ctx)), 0), aFaire, flux, t, fin)
+		ctx := alertes.PourCompte(sansPerimetre(context.WithoutCancel(ctx)), 0)
+		go func() {
+			defer gardien.Rattraper("résumés des tableaux")
+			c.calculerResumes(ctx, aFaire, flux, t, fin)
+		}()
 	}
 	c.resumesTab.mu.Unlock()
 	attente := time.NewTimer(c.attenteResumes)

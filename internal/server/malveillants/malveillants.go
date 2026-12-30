@@ -6,7 +6,6 @@
 package malveillants
 
 import (
-	"bufio"
 	"bytes"
 	"cmp"
 	"context"
@@ -21,7 +20,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 )
@@ -343,9 +341,16 @@ func (l *Liste) lire(ctx context.Context, u string) ([]byte, error) {
 // analyser : adresses et plages publiques d'une liste ; le reste est laissé.
 func analyser(b []byte, enJSON bool) []netip.Prefix {
 	var out []netip.Prefix
-	sc := bufio.NewScanner(bytes.NewReader(b))
-	for sc.Scan() && len(out) < lignesMax {
-		s := strings.TrimSpace(sc.Text())
+	// Pas de bufio.Scanner : une ligne de plus de 64 Kio l'arrêtait sans rien
+	// dire, et le reste de la liste était perdu (SPEC § 554).
+	for ligne := range bytes.Lines(b) {
+		if len(out) >= lignesMax {
+			break
+		}
+		if len(ligne) > 1024 { // ni une adresse, ni un objet JSON d'une plage
+			continue
+		}
+		s := string(bytes.TrimSpace(ligne))
 		if enJSON {
 			var x struct {
 				CIDR string `json:"cidr"`

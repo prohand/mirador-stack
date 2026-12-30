@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/gardien"
 )
 
 const (
@@ -242,6 +243,7 @@ func (s *Suivi) examiner(ctx context.Context, adresse string, ports []int, avant
 			places <- struct{}{}
 			wg.Go(func() {
 				defer func() { <-places }()
+				defer gardien.Rattraper("ports vus d'Internet")
 				err := s.connecter(ctx, net.JoinHostPort(a.String(), strconv.Itoa(p)))
 				mu.Lock()
 				defer mu.Unlock()
