@@ -667,7 +667,7 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 .diff-audit del { background: var(--erreur-fond); color: var(--erreur); padding: 0 3px; border-radius: 3px; }
 .diff-audit ins { background: var(--ok-fond); color: var(--ok); text-decoration: none; padding: 0 3px; border-radius: 3px; }
 .qui-audit { font-size: 12.5px; color: var(--pale); white-space: nowrap; }
-.detail-audit pre { max-width: 520px; max-height: 300px; overflow: auto; font-size: 12px; }
+.detail-audit pre { max-width: 520px; max-height: 300px; overflow: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bas-audit { font-size: 12.5px; color: var(--pale); }
 
 /* --- Alertes (SPEC § 28) ---------------------------------------------------- */
@@ -6693,6 +6693,30 @@ form.filtres-regles { align-items: center; }
 @media (max-width: 640px) {
   .faits-regle { grid-template-columns: 1fr 1fr; }
 }
+/* Nouvelle règle : le type d'abord, en tuiles ; une fois choisi, les types
+   restent en petits boutons au-dessus du seul formulaire (SPEC § 565). */
+.types-regle { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 12px; margin: 12px 0 18px; }
+.types-regle > a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--bord-doux); border-radius: var(--rayon); background: var(--carte); color: var(--texte); text-decoration: none; }
+.types-regle > a:hover { background: var(--survol); }
+.types-regle > a.actif { border-color: var(--accent); background: var(--accent-fond); color: var(--accent-texte); }
+.types-regle > a > span:last-child { min-width: 0; }
+.types-regle .ic-bloc { flex: none; margin: 0; }
+@media (min-width: 641px) { #type-regle form > button { justify-self: start; align-self: flex-start; } }
+.types-regle strong { display: block; font-weight: 600; }
+.types-regle small { display: block; margin-top: 2px; }
+@media (forced-colors: active) { .types-regle > a.actif { outline: 2px solid Highlight; } }
+.types-regle.choisi { display: flex; flex-wrap: wrap; gap: 8px; }
+.types-regle.choisi > a { padding: 6px 12px; gap: 6px; }
+.types-regle.choisi :is(small, .ic-bloc) { display: none; }
+@media (max-width: 640px) { .types-regle:not(.choisi) { gap: 8px; } .types-regle:not(.choisi) > a { padding: 11px 14px; } }
+/* Modèles de surveillance : détail sur deux colonnes, un modèle ouvert prend
+   la largeur ; ceux qui servent d'abord (SPEC § 565). */
+.liste-modeles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.liste-modeles > details.modele { margin: 0; min-width: 0; }
+.liste-modeles > details[open] { grid-column: 1 / -1; }
+.titre-modeles { margin: 18px 0 8px; }
+@media (max-width: 899px) { .liste-modeles { grid-template-columns: minmax(0, 1fr); } }
+.aide-suite + section.carte { margin-top: 12px; }
 .legende-ruche { align-self: center; }
 .page-flux .cc-l .lib code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .seul-tablette { display: none; }   /* texte court, tablette seulement */

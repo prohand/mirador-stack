@@ -552,6 +552,15 @@ est peut-être mal écrit, ou la règle vient d'une ancienne supervision. Corrig
 **Page d'une règle.** Le haut de la page dit si elle sonne en ce moment, d'où elle vient et ses dernières alertes. C'est
 aussi là qu'on la désactive. Une règle posée par un modèle se règle dans ce modèle.
 
+**« Remplacée par le modèle ZFS (2 machines) ».** Le modèle a sa propre règle pour le même problème. Sur ces machines, seule
+celle du modèle sonne ; ailleurs, la règle fournie sert encore. Vous n'êtes donc pas alerté deux fois.
+
+**Nouvelle règle.** Choisissez d'abord ce que vous voulez surveiller (CPU, mémoire, disque, service…), puis remplissez le
+formulaire. « Personnalisée » ouvre le formulaire complet, avec l'expression PromQL.
+
+**Modifications.** Cet onglet ouvre le journal d'audit sur les règles : qui a créé, modifié ou désactivé quoi, avec
+l'ancienne et la nouvelle valeur. La recherche accepte le nom affiché et le nom technique.
+
 <a id="alerte--voir-les-logs-dorigine"></a>
 ### Retrouver les logs d'une alerte
 

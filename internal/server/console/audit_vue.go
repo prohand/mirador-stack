@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -70,9 +71,13 @@ func estSensible(action string) bool {
 
 // phrasesAudit : phrase en français de chaque code connu ; %s = l'objet.
 var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« token_remis »…), aucun secret
-	"regle":                            "Règle %s créée ou modifiée",
-	"regle_supprimee":                  "Règle %s supprimée",
-	"regle_sauf":                       "Machines exclues de la règle %s changées",
+	"regle":                            "Règle « %s » créée ou modifiée",
+	"regle_creee":                      "Règle « %s » créée", // ces quatre-là : voir actionPrecise
+	"regle_modifiee":                   "Règle « %s » modifiée",
+	"regle_activee":                    "Règle « %s » activée",
+	"regle_desactivee":                 "Règle « %s » désactivée",
+	"regle_supprimee":                  "Règle « %s » supprimée",
+	"regle_sauf":                       "Machines exclues de la règle « %s » changées",
 	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés", // fonction supprimée (SPEC § 161), gardé pour l'historique
 	"silence":                          "Silence posé (%s)",
 	"silence_annule":                   "Silence %s annulé",
@@ -149,6 +154,9 @@ func phraseAuditL(l i18n.Langue, action, objet string) string {
 	if p, ok := phrasesAudit[action]; ok {
 		p = i18n.T(l, p)
 		if strings.Contains(p, "%s") {
+			if strings.HasPrefix(action, "regle") && objet != "" {
+				objet = i18n.T(l, libelleRegle(objet)) // nom en clair (SPEC § 565)
+			}
 			if objet == "" {
 				return strings.TrimSpace(strings.NewReplacer(" %s", "", "(%s)", "", " : %s", "", ": %s", "").Replace(p))
 			}
@@ -168,8 +176,8 @@ func phraseAuditL(l i18n.Langue, action, objet string) string {
 type changement struct{ Cle, Avant, Apres string }
 
 // clesChangees : clés changées entre deux documents JSON (aplatis), sinon
-// les deux textes ; 8 au plus.
-func clesChangees(avant, apres string) []changement {
+// les deux textes ; 8 au plus. tus : clés laissées de côté.
+func clesChangees(avant, apres string, tus ...string) []changement {
 	ja, okA := aplatir(avant)
 	jb, okB := aplatir(apres)
 	var out []changement
@@ -184,7 +192,7 @@ func clesChangees(avant, apres string) []changement {
 		}
 		var tri []string
 		for k := range cles {
-			if ja[k] != jb[k] {
+			if ja[k] != jb[k] && !slices.Contains(tus, k) {
 				tri = append(tri, k)
 			}
 		}
@@ -244,6 +252,13 @@ func aplatir(s string) (map[string]string, bool) {
 				marcher(k, y)
 			}
 		case nil:
+		case string:
+			out[p] = t
+		case bool:
+			out[p] = "non"
+			if t {
+				out[p] = "oui"
+			}
 		case []any:
 			// Liste : textes à la suite ; objets comptés (au lieu du JSON brut).
 			var mots []string
@@ -264,7 +279,7 @@ func aplatir(s string) (map[string]string, bool) {
 			}
 		default:
 			b, _ := json.Marshal(t)
-			out[p] = strings.Trim(string(b), `"`)
+			out[p] = string(b)
 		}
 	}
 	marcher("", v)
@@ -279,7 +294,7 @@ func valeurAuditL(l i18n.Langue, s string) string {
 		return s
 	}
 	switch s {
-	case "(vide)", "1 élément", "nouvelle 2FA":
+	case "(vide)", "1 élément", "nouvelle 2FA", "oui", "non":
 		return i18n.T(l, s)
 	}
 	if t, ok := strings.CutSuffix(s, " éléments"); ok {
@@ -314,6 +329,7 @@ type ligneAuditVue struct {
 	Heure, Jour string // Jour : rempli sur la première ligne du jour
 	Cat         categorieAudit
 	Phrase      string
+	Technique   string // nom technique d'une règle, quand la phrase le donne en clair
 	Lien        string // page de l'objet
 	Sensible    bool
 	Changes     []changement
@@ -357,6 +373,9 @@ type filtreAudit struct {
 	// Reserve : compte « lecture » ; la recherche ne regarde pas le contenu
 	// des actions réservées aux administrateurs (audit_reserve.go).
 	Reserve bool
+	// Regles : règles dont le nom affiché contient la recherche (la base ne
+	// connaît que leur nom technique).
+	Regles []string
 }
 
 var periodesAudit = map[string]time.Duration{"24h": 24 * time.Hour, "7j": 7 * 24 * time.Hour, "30j": 30 * 24 * time.Hour, "tout": 0}
@@ -423,11 +442,18 @@ func (f filtreAudit) condition(t time.Time, avecAuto bool) (string, []any) {
 		// l'action mode_admin.
 		r := "%" + echapperLike(f.Recherche) + "%"
 		contenu := `(objet LIKE ? ESCAPE '\' OR apres LIKE ? ESCAPE '\')`
+		args = append(args, r, r)
+		if n := len(f.Regles); n > 0 {
+			contenu = "(" + contenu + " OR action LIKE 'regle%' AND objet IN (?" + strings.Repeat(", ?", n-1) + "))"
+			for _, x := range f.Regles {
+				args = append(args, x)
+			}
+		}
 		if f.Reserve {
 			contenu = "(NOT " + condAuditReserve + " AND " + contenu + ")"
 		}
 		cond = append(cond, "("+contenu+` OR action LIKE ? ESCAPE '\' OR qui LIKE ? ESCAPE '\')`)
-		args = append(args, r, r, r, r)
+		args = append(args, r, r)
 	}
 	if !f.Auto && !avecAuto {
 		cond = append(cond, "NOT "+condAuto)
@@ -442,6 +468,7 @@ func (f filtreAudit) condition(t time.Time, avecAuto bool) (string, []any) {
 func (c *Console) pageAudit(q *req) {
 	f := lireFiltreAudit(q.r.URL.Query())
 	f.Reserve = !q.admin()
+	f.Regles = c.reglesNommees(q, f.Recherche)
 	d := donneesAudit{Categories: categoriesAudit, F: f, Requete: template.URL(f.requete())} // #nosec G203 -- url.Values.Encode
 	cond, args := f.condition(q.t, false)
 	ls, err := c.lireAuditID(q, cond, args, 200)
@@ -452,12 +479,18 @@ func (c *Console) pageAudit(q *req) {
 	noms := c.nomsMachinesParID(q.r.Context())
 	for _, l := range ls {
 		t := time.Unix(l.Le, 0).In(fuseau.Load())
-		v := ligneAuditVue{ligneAudit: l, Heure: t.Format("15:04"), Cat: categorieDe(l.Action), Phrase: remplacerPortees(phraseAuditL(q.l, l.Action, l.Objet), noms),
-			Lien: lienAudit(l.Action, l.Objet), Sensible: estSensible(l.Action), Changes: clesChangees(l.Avant, l.Apres)}
-		for i := range v.Changes { // « machine:2 » → nom, aussi dans les valeurs
-			ch := &v.Changes[i]
-			ch.Avant, ch.Apres = remplacerPortees(valeurAuditL(q.l, ch.Avant), noms), remplacerPortees(valeurAuditL(q.l, ch.Apres), noms)
+		v := ligneAuditVue{ligneAudit: l, Heure: t.Format("15:04"), Cat: categorieDe(l.Action), Phrase: remplacerPortees(phraseAuditL(q.l, actionPrecise(l), l.Objet), noms),
+			Lien: lienAudit(l.Action, l.Objet), Sensible: estSensible(l.Action)}
+		if l.Action == "regle" && libelleRegle(l.Objet) != l.Objet {
+			v.Technique = l.Objet
 		}
+		for _, ch := range clesChangees(l.Avant, l.Apres, champsTus(l)...) {
+			// « machine:2 » → nom, aussi dans les valeurs
+			ch.Avant, ch.Apres = remplacerPortees(valeurChampL(q.l, ch.Cle, ch.Avant), noms), remplacerPortees(valeurChampL(q.l, ch.Cle, ch.Apres), noms)
+			ch.Cle = champAuditL(q.l, ch.Cle)
+			v.Changes = append(v.Changes, ch)
+		}
+		v.Avant, v.Apres = jsonEtale(l.Avant), jsonEtale(l.Apres)
 		if j := libelleJourL(q.l, t, q.t); j != jour {
 			v.Jour, jour = j, j
 		}
@@ -504,6 +537,7 @@ func libelleJourL(l i18n.Langue, t, maintenant time.Time) string {
 func (c *Console) csvAudit(q *req) {
 	f := lireFiltreAudit(q.r.URL.Query())
 	f.Reserve = !q.admin()
+	f.Regles = c.reglesNommees(q, f.Recherche)
 	cond, args := f.condition(q.t, false)
 	ls, err := c.lireAuditID(q, cond, args, 10000)
 	if err != nil {
@@ -516,7 +550,7 @@ func (c *Console) csvAudit(q *req) {
 	_ = w.Write([]string{"date", "qui", "adresse", "categorie", "action", "objet", "phrase", "avant", "apres"})
 	for _, l := range ls {
 		_ = w.Write([]string{time.Unix(l.Le, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05"), l.Qui, l.Adresse, q.T(categorieDe(l.Action).Titre),
-			l.Action, csvSur(l.Objet), csvSur(phraseAuditL(q.l, l.Action, l.Objet)), csvSur(l.Avant), csvSur(l.Apres)})
+			l.Action, csvSur(l.Objet), csvSur(phraseAuditL(q.l, actionPrecise(l), l.Objet)), csvSur(jsonLisible(l.Avant)), csvSur(jsonLisible(l.Apres))})
 	}
 	w.Flush()
 }

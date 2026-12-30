@@ -44,10 +44,11 @@
 
 <h2>{{ic "regles"}}{{t "Détail des modèles"}}</h2>
 <p class="aide"><small class="aide"><strong>{{t "Services attendus"}}</strong>{{t " : services systemd qui doivent exister et tourner sur toutes les machines du modèle (ex."}} <code>docker.service</code> {{t "pour Docker) ; alerte s'il manque ou s'arrête."}}</small></p>
-{{range $d.Catalogue}}{{$mod := .M}}<details class="carte modele" id="{{$mod.Nom}}"><summary><strong>{{$mod.Titre}}</strong>{{if $mod.Perso}} <span class="pastille">{{t "Personnel"}}</span>{{end}} <small class="sous">{{len $mod.Regles}} {{accord (len $mod.Regles) "règle(s)"}} · {{len $mod.Parametres}} {{accord (len $mod.Parametres) "seuil(s)"}} · {{len .Services}} {{accord (len .Services) "service(s)"}}{{if $mod.Listes}} · {{t "tests de l'agent"}}{{end}}</small>{{if .Suggeres}} <span class="pastille attention">★ {{len .Suggeres}} {{accord (len .Suggeres) "service(s) suggéré(s)"}}</span>{{end}}</summary>
+{{range $partie := (liste "utilises" "autres")}}{{$util := eq $partie "utilises"}}{{if and $util $d.NbUtilises}}<h3 class="titre-modeles">{{t "Utilisés ou détectés chez vous"}}</h3>{{end}}{{if and (not $util) $d.NbUtilises (lt $d.NbUtilises (len $d.Catalogue))}}<h3 class="titre-modeles">{{t "Autres modèles"}}</h3>{{end}}
+<div class="liste-modeles">{{range $d.Catalogue}}{{if eq .Utilise $util}}{{$mod := .M}}<details class="carte modele" id="{{$mod.Nom}}"><summary><strong>{{$mod.Titre}}</strong>{{if $mod.Perso}} <span class="pastille">{{t "Personnel"}}</span>{{end}} <small class="sous">{{len $mod.Regles}} {{accord (len $mod.Regles) "règle(s)"}}{{with $mod.Parametres}} · {{len .}} {{accord (len .) "seuil(s)"}}{{end}}{{with .Services}} · {{len .}} {{accord (len .) "service(s)"}}{{end}}{{if $mod.Listes}} · {{t "tests de l'agent"}}{{end}}</small>{{if .Suggeres}} <span class="pastille attention">★ {{len .Suggeres}} {{accord (len .Suggeres) "service(s) suggéré(s)"}}</span>{{end}}</summary>
 <p>{{$mod.Description}}</p>
 <p class="ligne">{{if $mod.Perso}}{{if $.Admin}}<a class="bouton" href="/templates/custom/{{$mod.Nom}}">{{t "Modifier"}}</a>{{else}}<a href="/templates/custom/{{$mod.Nom}}">{{t "Voir le modèle"}}</a>{{end}}{{end}}{{if $.Admin}} <a class="bouton secondaire" href="/templates/new?depuis={{$mod.Nom}}">{{t "Dupliquer"}}</a>{{end}} <a href="/templates/export/{{$mod.Nom}}">{{t "Exporter en JSON"}}</a></p>
-{{if $mod.Regles}}<h3>{{t "Règles"}}</h3><ul>{{range $mod.Regles}}<li><strong>{{.Nom}}</strong> ({{.Gravite}}{{if .Pour}}, {{t "pendant"}} {{.Pour}}{{end}}){{if .Remplace}} — {{t "remplace"}} <code>{{.Remplace}}</code>{{end}}<br><code>{{.Expr}}</code></li>{{end}}</ul>{{end}}
+{{if $mod.Regles}}<h3>{{t "Règles"}}</h3><ul>{{range $mod.Regles}}<li><strong title="{{.Nom}}">{{nomAlerte .Nom}}</strong> {{template "gravite" .Gravite}}{{if .Pour}} <small class="doux">{{t "pendant"}} {{.Pour}}</small>{{end}}{{if .Remplace}} <small class="doux">· {{t "remplace"}} <span title="{{.Remplace}}">{{nomAlerte .Remplace}}</span></small>{{end}}<br><code>{{.Expr}}</code></li>{{end}}</ul>{{end}}
 <h3>{{t "Services attendus"}}</h3>
 {{if .Suggeres}}<form method="post" action="/templates" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="action" value="services_ajouter">
 <p>★ {{t "Actifs sur toutes les machines du modèle et sur aucune autre : cocher ceux à attendre."}}</p>
@@ -63,5 +64,5 @@
 <div class="ligne">{{range .Params}}<label>{{.Titre}}{{if .Unite}} ({{.Unite}}){{end}} <input name="p.{{.Nom}}" {{if .Surcharge}}value="{{seuil .Valeur}}"{{end}} placeholder="{{seuil .Valeur}}" size="6" inputmode="decimal" {{if not $.Admin}}disabled{{end}}></label>{{end}}</div>
 {{if $.Admin}}<div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
 </form>{{end}}{{end}}
-</details>{{end}}
+</details>{{end}}{{end}}</div>{{end}}
 {{end}}

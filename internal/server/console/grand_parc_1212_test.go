@@ -24,7 +24,7 @@ func TestGrandParcListes1212(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	// Nouvelle règle : sélecteur commun (SPEC § 216), rien du parc dans
 	// la page (sites et groupes viennent de la recherche).
-	_, corps, _ := b.get(cl, "/rules/new")
+	_, corps, _ := b.get(cl, "/rules/new?type=cpu")
 	if !strings.Contains(corps, `data-nom="cible" data-raccourcis`) || strings.Contains(corps, "web17") || strings.Contains(corps, `value="site:lyon"`) {
 		t.Error("nouvelle règle : pas de sélecteur, ou liste du parc")
 	}
