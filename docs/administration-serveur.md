@@ -1,182 +1,208 @@
 # Administration de mirador-server en ligne de commande
 
-Toutes les commandes se lancent dans le conteneur (rien à installer) :
+Cette page sert de référence pour les commandes du serveur, et pour les réglages qui demandent un passage par le
+terminal : collecteur, OPNsense, clé de signature, mises à jour. L'interface web fait presque tout le reste.
+
+Il n'y a rien à installer. Les commandes se lancent dans le conteneur, et `aide` en donne la liste complète :
 
 ```bash
 docker exec mirador-server /mirador-server -config /etc/mirador/server.conf aide
 ```
 
 Dans la suite, `MS` remplace `docker exec mirador-server /mirador-server -config /etc/mirador/server.conf`.
-Les options se placent **avant** le nom de la machine. Chaque action est notée
-dans le journal d'audit (jamais les tokens ni les jetons).
+Placez toujours les options **avant** le nom de la machine. Chaque action est notée dans le journal d'audit, sans jamais
+y écrire un jeton.
 
-## Taille du parc (SPEC.md § 141)
+<a id="taille-du-parc-specmd--141"></a>
+## Taille du parc
 
-Rien à régler : mirador compte les machines approuvées, prend 20 % de marge
-et ajuste seul ses plafonds, sans redémarrage (toutes les 5 minutes). Pour
-une trentaine de machines, ce sont les plafonds de toujours.
+Mirador s'adapte seul au nombre de machines. Il compte les machines approuvées, ajoute 20 % de marge et ajuste ses
+plafonds toutes les 5 minutes, sans redémarrage. Pour une trentaine de machines, vous n'avez rien à régler.
 
-- **Réglages › Conservation des données › Taille du parc** : nombre de
-  machines vues, taille retenue, plafonds, mémoire du conteneur et disque
-  conseillés (avertissement si la limite mémoire du conteneur est trop
-  juste). Champ facultatif « Prévoir plus de machines » avant une grosse
-  arrivée (vide = automatique).
-- Ce qui en découle :
+La page Réglages › Conservation des données, bloc « Taille du parc », montre le nombre de machines vues, la taille
+retenue, les plafonds, ainsi que la mémoire et le disque conseillés. Elle vous avertit si la limite mémoire du conteneur
+est trop juste. Avant une grosse arrivée de machines, remplissez « Prévoir plus de machines » ; laissé vide, le calcul
+reste automatique.
+
+Voici ce que Mirador retient selon la taille, marge comprise :
 
 | Machines | Séries au plus | Mémoire visée (GOMEMLIMIT) | Requêtes décodées / petites / binaires | Tampons de logs |
 |---|---|---|---|---|
-| jusqu'à 33 | 40 000 | 230 Mio | 4 / 16 / 2 | 1 |
+| Jusqu'à 33 | 40 000 | 230 Mio | 4 / 16 / 2 | 1 |
 | 50 | 60 000 | 255 Mio | 4 / 16 / 2 | 1 |
 | 200 | 240 000 | 780 Mio | 4 / 20 / 2 | 5 |
 | 500 | 600 000 | 1,8 Gio | 10 / 50 / 2 | 11 |
 | 1 500 | 1 800 000 | 5,2 Gio | 30 / 150 / 5 | 32 |
 
-- Mémoire du conteneur : **1,5 fois** la mémoire visée (limite dure de
-  Docker, `mem_limit` du compose), soit ~345 Mio conseillés pour un petit parc (300 Mio suffisent : alerte
-  seulement sous 1,25 fois la mémoire visée), ~380 Mio
-  pour 50 machines, ~8 Go
-  pour 1 500. Si `GOMEMLIMIT` est donné au conteneur, mirador le garde.
-- **Garder au moins 64 Mio entre `mem_limit` et `GOMEMLIMIT`** : Go ne
-  compte pas les fichiers de la base de mesures chargés en mémoire (~50 Mio
-  vus), Docker si. Sans cette place, le noyau tue le serveur (vu avec
-  260 Mio sous 300m). Avec 300m : `GOMEMLIMIT` à 230 Mio au plus. La page
-  Santé avertit sinon (ligne « Ramasse-miettes »), et mirador ne règle
-  jamais lui-même son plafond plus haut.
-- Disque (estimation, à vérifier par la mesure) : ~73 Mo par machine avec
-  les durées par défaut. 50 machines ≈ 4 Go ; 500 ≈ 37 Go ; 1 500 ≈ 110 Go.
-  Relever les plafonds de taille sur la même page.
+### Mémoire du conteneur
+
+Donnez au conteneur **1,5 fois** la mémoire visée. C'est la limite dure de Docker, `mem_limit` dans le fichier compose.
+Cela fait environ 345 Mio pour un petit parc, 380 Mio pour 50 machines et 8 Go pour 1 500. Un petit parc se contente de
+300 Mio : l'avertissement n'apparaît que sous 1,25 fois la mémoire visée.
+
+Si `GOMEMLIMIT` est donné au conteneur, Mirador garde votre valeur. C'est le cas du compose fourni (230 Mio, sous une
+limite de 300 Mio) : quand le parc grandit, relevez les deux.
+
+**Gardez au moins 64 Mio entre `mem_limit` et `GOMEMLIMIT`.** Docker compte les fichiers de la base de mesures chargés en
+mémoire (environ 50 Mio), Go ne les compte pas. Sans cette place, le noyau finit par tuer le serveur. Avec une limite de
+`300m`, ne dépassez donc pas 230 Mio pour `GOMEMLIMIT`. Si l'écart est trop faible, la page Santé le signale à la ligne
+« Ramasse-miettes ». Quand c'est Mirador qui choisit son plafond, il respecte toujours cet écart.
+
+### Espace disque
+
+Comptez environ 73 Mo par machine avec les durées de conservation par défaut, soit à peu près 4 Go pour 50 machines,
+37 Go pour 500 et 110 Go pour 1 500. Ce sont des estimations : vérifiez-les avec l'occupation réelle. Les plafonds de
+taille se relèvent sur la même page.
 
 ## Machines
+
+Ces commandes couvrent la vie d'une machine, de son enrôlement à la coupure de son accès. Une machine utilise deux sortes
+de jetons : le jeton d'enrôlement, qui sert une fois à se présenter, puis son propre jeton, avec lequel elle envoie ses
+données.
 
 | Besoin | Commande |
 |---|---|
 | Voir les machines (statut, version, dernière réception, adresses) | `MS machines` |
-| Jeton d'enrôlement (usage unique, 24 h par défaut) | `MS jeton` ou `MS jeton -duree 2h` |
-| Jetons encore utilisables, révoquer un jeton fuité | `MS jetons` puis `MS revoquer-jeton NUMÉRO` |
-| Approuver une machine en attente | `MS approuver NOM` (token limité à l'adresse de la demande) ou `MS approuver -sans-ip NOM` |
+| Créer un jeton d'enrôlement (usage unique, valable 24 h par défaut) | `MS jeton` ou `MS jeton -duree 2h` |
+| Voir les jetons d'enrôlement encore utilisables, puis révoquer un jeton fuité | `MS jetons` puis `MS revoquer-jeton NUMÉRO` |
+| Approuver une machine en attente | `MS approuver NOM` (son jeton ne marche que depuis l'adresse de la demande) ou `MS approuver -sans-ip NOM` |
 | Refuser une machine | `MS refuser NOM` |
 | Couper l'accès d'une machine | `MS revoquer NOM` (effet en 60 s au plus) |
-| Token sans enrôlement (installation manuelle) | `MS token NOM` (affiché une seule fois ; les anciens sont révoqués) |
-| Adresses autorisées pour le token | `MS ips NOM "203.0.113.7, 2001:db8:1:2::/64"` ; `MS ips NOM ""` = toutes |
-| Site, environnement, groupe | `MS etiquettes -site bureau -env vm -groupe dns NOM` |
+| Créer le jeton d'une machine sans enrôlement (installation manuelle) | `MS token NOM` (affiché une seule fois ; les anciens sont révoqués) |
+| Choisir les adresses autorisées pour ce jeton | `MS ips NOM "203.0.113.7, 2001:db8:1:2::/64"` ; `MS ips NOM ""` les autorise toutes |
+| Changer le site, l'environnement ou le groupe | `MS etiquettes -site bureau -env vm -groupe dns NOM` |
 
-Une machine qui change d'adresse reçoit des 403 : elle garde ses données et
-réessaie. `MS machines` montre sa nouvelle adresse (« DERNIÈRE IP ») ; il
-suffit de corriger la liste avec `MS ips`.
+Une machine qui change d'adresse reçoit des erreurs 403. Elle ne perd rien : elle garde ses données et réessaie. Lisez sa
+nouvelle adresse dans la colonne « DERNIÈRE IP » de `MS machines`, puis corrigez la liste avec `MS ips`.
 
 ## Collecteur du LAN (mirador-collector)
 
-Le collecteur relève les équipements sans agent (Synology, UniFi,
-imprimante…) depuis le LAN (SPEC.md § 23.13). Partie 3 de l'étape 6 : il
-s'installe, s'enrôle, reçoit sa configuration et ses mises à jour ; les
-relevés (syslog, SNMP, sondes, UniFi) arrivent avec les parties 4 à 6.
+Le collecteur s'installe sur une machine de votre réseau local et relève les équipements qui n'ont pas d'agent :
+Synology, UniFi, imprimante, pare-feu… Un conteneur LXC lui suffit.
 
-1. Machines › **+ Ajouter une machine** › **Collecteur du LAN**, nom
-   (ex. `collecteur-lan`), « Créer la commande d'installation ».
-2. Sur une machine Debian/Ubuntu du LAN (un LXC suffit), en root : coller
-   la commande affichée (`…/install/collecteur`, puis
-   `MIRADOR_JETON=… bash mirador-collector-install.sh --serveur …`).
-3. L'approuver dans Machines › À approuver (badge « Collecteur » ensuite).
-4. Page du collecteur › **Équipements relevés** : rattacher les
-   équipements, ou les créer depuis Machines › + Ajouter une machine ›
-   Équipement sans agent › *Relevé par*. Le collecteur n'a le droit d'envoyer que pour eux.
+### Installer le collecteur
 
-Serveur injoignable (0.6.36) : comme l'agent, le collecteur garde ce qui ne
-tient plus en mémoire sur disque (`/var/lib/mirador-collector/tampon`,
-20 Mio au plus, `MIRADOR_TAMPON_DISQUE` pour changer), y compris le syslog,
-et le renvoie après un redémarrage. Les sondes de certificats passent 8 par
-8 (un réseau éteint ne retarde plus les autres).
+1. Ouvrez Machines › « + Ajouter une machine » › « Collecteur du LAN ». Donnez-lui un nom, par exemple
+   `collecteur-lan`, puis cliquez sur « Créer la commande d'installation ».
+2. Sur une machine Debian ou Ubuntu du LAN, en root, collez la commande affichée. Elle télécharge le script
+   (`…/install/collecteur`), puis lance `MIRADOR_JETON=… bash mirador-collector-install.sh --serveur …`.
+3. Approuvez le collecteur dans la page Machines. Il porte ensuite la pastille « Collecteur ».
+4. Sur la page du collecteur, bloc « Ce que relève ce collecteur », rattachez vos équipements. S'ils n'existent pas
+   encore, créez-les depuis Machines › « + Ajouter une machine » › « Équipement sans agent », en choisissant le
+   collecteur dans « Relevé par ».
 
-Syslog TLS (partie 4) :
+Le collecteur ne peut envoyer des données que pour les équipements qui lui sont rattachés.
 
-1. **Réglages › Certificats** › *Compte DNS et Let's Encrypt* (une fois
-   pour tous les collecteurs) :
-   fournisseur DNS (deSEC, Cloudflare, OVHcloud, Gandi, Infomaniak ou CSC), zone
-   (ex. `exemple.org`) et identifiants de l'API, limités au plus juste :
-   - deSEC : jeton avec une règle sur `_acme-challenge.<nom du certificat>` ;
-   - Cloudflare : jeton « Zone › DNS › Modifier » sur cette zone seulement ;
-   - OVHcloud : clés créées sur la page `createToken` de l'API, droits
-     GET/POST/DELETE sur `/domain/zone/<zone>/*` ;
-   - Gandi : jeton d'accès personnel limité au domaine ;
-   - Infomaniak : jeton `domain:read` et `dns:write` ;
-   - CSC (Domain Manager) : clé d'API et jeton Bearer, droits GET `/zones`
-     et POST `/zones/edits` sur la zone ; sans approbation manuelle des
-     modifications. Publication lente : compter jusqu'à 20 min.
-   Premier essai conseillé avec l'annuaire *staging* de Let's Encrypt.
-   *Attente maximale de la publication DNS* : le serveur vérifie lui-même
-   que l'enregistrement est publié (serveurs DNS de la zone, port 53
-   sortant) et n'attend que le temps nécessaire ; ce réglage n'est qu'un
-   maximum.
-2. Page du collecteur › *Syslog TLS* : adresse privée d'écoute du collecteur (ex.
-   `192.168.1.10:6514`), nom du certificat (ex. `syslog.lan.exemple.org`,
-   qui doit pointer vers cette adresse : DNS du LAN ou enregistrement A),
-   émetteurs « adresse équipement ».
-3. Le collecteur envoie sa demande, le serveur obtient le certificat (1 à
-   5 min), le collecteur ouvre l'écoute. L'**avancement pas à pas** (compte
-   DNS, demande reçue, étape Let's Encrypt en cours, certificat obtenu,
-   écoute ouverte) s'affiche sur la page du collecteur et dans Réglages ›
-   Certificats ; la page se recharge seule tant qu'une étape avance. Sur chaque équipement : syslog en
-   TCP + TLS vers le nom du certificat et le port choisi.
+Pour suivre ce qu'il fait, lancez `journalctl -u mirador-collector -f` sur sa machine. Pour le désinstaller, lancez
+`bash mirador-collector-install.sh --desinstaller`.
 
-SNMP v3 et sondes (partie 5), sur la page du collecteur : choisir
-l'équipement (rattaché), son adresse, le préréglage (*synology* ou
-*standard*), l'utilisateur SNMP v3 et ses deux mots de passe (DSM :
-Panneau de configuration › Terminal et SNMP › SNMP v3, authentification
-SHA et chiffrement AES). Sondes : une ligne « adresse:port équipement »
-par service HTTPS du LAN.
+### Si le serveur ne répond plus
 
-Suivi sur le collecteur : `journalctl -u mirador-collector -f`.
-Désinstallation : `bash mirador-collector-install.sh --desinstaller`.
+Comme l'agent, le collecteur garde ses données et les renvoie plus tard, syslog compris. Ce qui ne tient plus en mémoire
+va sur disque, dans `/var/lib/mirador-collector/tampon`, et survit à un redémarrage. Ce tampon est limité à 20 Mio ;
+`MIRADOR_TAMPON_DISQUE` change cette taille.
 
-Signature vérifiée à la réinstallation (revue du 28/11) : si une clé
-publique est déjà connue (`--cle-publique`, ou
-`/etc/mirador-collector/cles-publiques.txt` d'une installation précédente),
-le script vérifie avec `openssl` 3, **avant de lancer le binaire**, le
-manifeste signé envoyé avec lui (signature, produit, architecture,
-empreinte, taille), puis lance `-version` sous le compte
-`mirador-collector` (jamais en root). Refus si : signature fausse, binaire
-« embarqué » non signé (publier la version signée du collecteur d'abord),
-openssl absent ou < 3.0, version plus ancienne que celle en place (sauf
-`--accepter-version-ancienne`). `--sans-verification-signature` passe
-outre (déconseillé).
+### Recevoir le syslog en TLS
 
-Écoute réseau limitée par systemd (revue du 28/11) : le collecteur ne peut
-écouter qu'en TCP sur un port de 1024 à 65535 (le port syslog choisi dans
-l'interface) ; toute écoute UDP ou sur un port < 1024 est refusée par le
-noyau (`SocketBindDeny`, systemd 249 ou plus ; ignoré sinon). Vérifier :
-`systemctl show mirador-collector -p SocketBindDeny`.
+Le collecteur peut recevoir les journaux de vos équipements, chiffrés. Il lui faut pour cela un certificat, que le
+serveur demande à Let's Encrypt en passant par votre DNS.
 
-Compagnon des processus (0.6.13 et suivantes) : le service
-`mirador-collector-processus` relève les processus de la machine du
-collecteur (nom, CPU, mémoire, compte ; jamais les lignes de commande) pour
-la page « Machine » et la « cause probable » des alertes. Il n'a aucun
-réseau, tourne sous le compte `mirador-processus` et s'exécute depuis
-`/usr/local/libexec/mirador-collector-processus`, posé par root : le
-collecteur, qui écoute sur le LAN, ne peut ni le remplacer ni le piloter.
-Il est installé (et remis à jour) par le script d'installation : le
-relancer une fois après la mise à jour du collecteur en 0.6.13.
-Vérifier : `systemctl status mirador-collector-processus`.
+**1. Réglez le compte DNS**, une seule fois pour tous les collecteurs, dans Réglages › Certificats, bloc « Compte DNS et
+Let's Encrypt ». Donnez le fournisseur, la zone (par exemple `exemple.org`) et des identifiants d'API limités au plus
+juste :
 
-Recherche de serveurs DHCP (facultative) : relancer le script d'installation du
-collecteur avec `--dhcp`. Un service à part, `mirador-collector-dhcp`, tourne
-quelques secondes toutes les 15 min sous le compte `mirador-dhcp`, avec le seul
-droit d'écouter sur le port UDP 68. Le collecteur lui-même n'y gagne aucun
-droit. Le pare-feu de la machine doit laisser entrer ce port. Pour l'arrêter :
-relancer avec `--sans-dhcp`. Il est mis à jour par le script d'installation.
-Vérifier : `systemctl list-timers mirador-collector-dhcp.timer`.
+| Fournisseur | Droits à donner |
+|---|---|
+| deSEC | Un jeton avec une règle sur `_acme-challenge.<nom du certificat>` |
+| Cloudflare | Un jeton « Zone › DNS › Modifier », sur cette zone seulement |
+| OVHcloud | Des clés créées sur la page `createToken` de l'API, avec les droits GET, POST et DELETE sur `/domain/zone/<zone>/*` |
+| Gandi | Un jeton d'accès personnel limité au domaine |
+| Infomaniak | Un jeton `domain:read` et `dns:write` |
+| CSC (Domain Manager) | Une clé d'API et un jeton Bearer, avec les droits GET `/zones` et POST `/zones/edits` sur la zone, sans approbation manuelle des modifications. La publication est lente : comptez jusqu'à 20 min |
 
-## OPNsense (Telegraf) vers mirador
+Faites le premier essai avec l'annuaire *staging* de Let's Encrypt. Le serveur vérifie lui-même que l'enregistrement est
+publié, en interrogeant les serveurs DNS de la zone (port 53 en sortie). Il n'attend que le temps nécessaire : « Attente
+maximale de la publication DNS » est seulement un maximum.
 
-OPNsense n'a pas d'agent : il envoie ses métriques avec Telegraf (plugin
-`os-telegraf`), au format InfluxDB v2. mirador les reçoit directement
-(SPEC.md § 23.9), sous les mêmes noms qu'aujourd'hui (`cpu_usage_idle`,
-`pf_entries`…, étiquette `host`) : le tableau « OPNsense » et les règles
-importées marchent tels quels.
+**2. Ouvrez l'écoute** sur la page du collecteur, bloc « Syslog TLS ». Choisissez l'adresse privée et le port d'écoute
+(par exemple `192.168.1.10:6514`), puis le nom du certificat (par exemple `syslog.lan.exemple.org`). Ce nom doit mener à
+cette adresse, par le DNS du LAN ou un enregistrement A.
 
-1. Une machine et son token (affiché une seule fois). Dans l'interface :
-   Machines › + Ajouter une machine › « Équipement sans agent » (nom, site,
-   type, groupe, adresse autorisée, code 2FA) ; la page affiche ensuite le
-   token et les réglages de Telegraf. Ou en ligne de commande :
+Le collecteur envoie sa demande, le serveur obtient le certificat en 1 à 5 min, puis l'écoute s'ouvre. L'avancement
+s'affiche étape par étape sur la page du collecteur et dans Réglages › Certificats. La page se recharge seule tant
+qu'une étape avance.
+
+**3. Ajoutez les émetteurs** dans le même bloc : l'adresse de chacun, et l'équipement auquel elle correspond. Tout autre
+émetteur est refusé.
+
+**4. Réglez chaque équipement** pour qu'il envoie son syslog en TCP + TLS, vers le nom du certificat et le port choisi.
+
+### Relever en SNMP et surveiller les certificats
+
+Sur la page du collecteur, bloc « SNMP », choisissez un équipement rattaché, son adresse, le préréglage qui lui convient
+(*synology*, *onduleur* ou *standard*), puis l'utilisateur SNMP v3 et ses deux mots de passe. Sur un Synology, activez
+d'abord SNMP v3 dans DSM : Panneau de configuration › Terminal et SNMP › SNMP v3, avec une authentification SHA et un
+chiffrement AES.
+
+Le bloc « Sondes de certificats » surveille l'échéance des certificats HTTPS du LAN. Ajoutez une sonde par service : son
+`adresse:port` et l'équipement concerné. Les sondes passent 8 par 8 ; un réseau éteint ne bloque donc pas les autres.
+
+### Vérification de la signature
+
+Quand vous relancez le script sur une machine qui connaît déjà une clé publique, il contrôle le binaire **avant de le
+lancer**. La clé vient de `--cle-publique` ou de l'installation précédente
+(`/etc/mirador-collector/cles-publiques.txt`). Avec `openssl` 3, il vérifie le manifeste signé : signature, produit,
+architecture, empreinte et taille. Il lance ensuite `-version` sous le compte `mirador-collector`, jamais en root.
+
+L'installation est refusée dans ces cas :
+
+- La signature est fausse.
+- Le binaire est celui embarqué dans le serveur, qui n'est pas signé. Publiez d'abord la version signée du collecteur.
+- `openssl` est absent, ou plus ancien que la version 3.0.
+- La version est plus ancienne que celle en place, sauf avec `--accepter-version-ancienne`.
+
+L'option `--sans-verification-signature` passe outre. Elle est déconseillée.
+
+### Ports ouverts sur le LAN
+
+Contrairement à l'agent, le collecteur écoute sur le réseau. systemd limite ce qu'il peut ouvrir : en TCP, un port de 1024
+à 65535 (celui du syslog, choisi dans l'interface) ; en UDP, le seul port 2055, pour NetFlow. Le noyau refuse le reste. Cette
+protection (`SocketBindDeny`) demande systemd 249 ou plus récent ; les versions plus anciennes l'ignorent.
+
+Pour la vérifier : `systemctl show mirador-collector -p SocketBindDeny`.
+
+### Processus de la machine du collecteur
+
+Un service à part, `mirador-collector-processus`, relève les processus de la machine du collecteur : nom, CPU, mémoire et
+compte, jamais les lignes de commande. Ces mesures alimentent la page de la machine et la « cause probable » des alertes.
+
+Ce service n'a aucun accès au réseau et tourne sous son propre compte, `mirador-processus`. Son programme,
+`/usr/local/libexec/mirador-collector-processus`, appartient à root : le collecteur, exposé au LAN, ne peut ni le
+remplacer ni le piloter. Seul le script d'installation le pose et le met à jour. Relancez donc le script une fois si votre
+collecteur date d'avant la version 0.6.13.
+
+Pour vérifier son état : `systemctl status mirador-collector-processus`.
+
+### Chercher les serveurs DHCP inconnus
+
+Cette recherche est facultative. Pour l'activer, relancez le script d'installation du collecteur avec `--dhcp` ; pour
+l'arrêter, avec `--sans-dhcp`.
+
+Un service à part, `mirador-collector-dhcp`, tourne alors quelques secondes toutes les 15 min. Il utilise le compte
+`mirador-dhcp`, dont le seul droit est d'écouter sur le port UDP 68 ; le collecteur lui-même ne gagne aucun droit. Le
+pare-feu de la machine doit laisser entrer ce port. Ce service aussi est mis à jour par le script d'installation.
+
+Pour vérifier qu'il est programmé : `systemctl list-timers mirador-collector-dhcp.timer`.
+
+## OPNsense (Telegraf) vers Mirador
+
+OPNsense n'a pas d'agent. Il envoie ses métriques lui-même, avec Telegraf (plugin `os-telegraf`), au format InfluxDB v2.
+Mirador les reçoit directement et garde les noms de Telegraf (`cpu_usage_idle`, `pf_entries`…, étiquette `host`). Le
+tableau « OPNsense » et vos règles importées marchent donc tels quels.
+
+1. Créez l'équipement et son jeton, qui ne s'affiche qu'une seule fois. Dans l'interface, ouvrez Machines › « + Ajouter
+   une machine » › « Équipement sans agent », puis donnez le nom, le site, le type, le groupe et l'adresse autorisée. La
+   page affiche ensuite le jeton et les réglages de Telegraf. En ligne de commande :
 
    ```bash
    MS token opnsense
@@ -184,134 +210,147 @@ importées marchent tels quels.
    MS etiquettes -site bureau -env firewall opnsense
    ```
 
-   Équipement déjà créé (par exemple rattaché à un collecteur pour son
-   syslog et son certificat) : page de la machine › Réglages › *Modifier la
-   machine* › *Token* › **Nouveau token** (affiché une seule fois). Les deux
-   marchent ensemble : Telegraf envoie avec ce token, le collecteur garde le
-   syslog et la sonde de certificat.
+   Si l'équipement existe déjà, par exemple parce qu'un collecteur reçoit son syslog, ouvrez l'onglet Réglages de sa page,
+   puis « Modifier la machine », et cliquez sur « Nouveau jeton ». Les deux marchent ensemble : Telegraf envoie avec ce
+   jeton, et le collecteur garde le syslog et la sonde de certificat.
 
-2. Dans OPNsense, Services › Telegraf › Output, sortie **InfluxDB v2** :
-   - URL : `https://ADRESSE-INGESTION/api/agent/v1/influx` (Telegraf ajoute
-     lui-même `/api/v2/write`) ;
-   - Token : celui de l'étape 1 ;
-   - Organisation et Bucket : au choix (ignorés par mirador).
+2. Dans OPNsense, ouvrez Services › Telegraf › Output et remplissez la sortie **InfluxDB v2** :
+   - URL : `https://ADRESSE-INGESTION/api/agent/v1/influx` (Telegraf ajoute lui-même `/api/v2/write`).
+   - Token : le jeton de l'étape 1.
+   - Organisation et Bucket : ce que vous voulez, Mirador les ignore.
 
-3. Vérifier : `MS machines` (dernière réception de `opnsense`), puis le
-   tableau « OPNsense ». La page de la machine montre aussi ce tableau,
-   filtré sur l'étiquette `host` envoyée par Telegraf (0.6.11 et suivantes).
+3. Vérifiez la dernière réception de `opnsense` avec `MS machines`, puis ouvrez le tableau « OPNsense ». La page de la
+   machine montre le même tableau, limité à ce pare-feu.
 
-Le nom de la machine (`instance`) est imposé par le token ; l'étiquette `host`
-envoyée par Telegraf est gardée. Lignes invalides ignorées et comptées ;
-corps compressé (gzip) accepté ; 4 Mio au plus après décompression.
-Pendant la période en parallèle, une seule sortie InfluxDB v2 est possible
-dans l'interface d'OPNsense : basculer vers mirador coupe l'envoi vers
-VictoriaMetrics (règle `OpnsenseMuet` de l'ancienne pile).
+L'interface d'OPNsense n'accepte qu'une seule sortie InfluxDB v2. Si vous envoyiez déjà vos métriques ailleurs, par exemple
+vers VictoriaMetrics, cet envoi s'arrête.
 
-## Flux bloqués : carte en direct (SPEC.md § 135)
+Le nom de la machine (`instance`) est imposé par le jeton, et l'étiquette `host` de Telegraf est gardée. Les envois
+compressés (gzip) sont acceptés, jusqu'à 4 Mio après décompression. Les lignes invalides sont ignorées et comptées.
 
-Menu Réseau › *Flux bloqués* : flux entrants venus d'Internet et bloqués
-par les pare-feu, en direct, sur une carte du monde et sur « Mon réseau »
-(pays → pare-feu → ports), sur 1 h à 30 jours.
+<a id="flux-bloqués--carte-en-direct-specmd--135"></a>
+## Flux bloqués : carte en direct
 
-Deux sources, rien à installer de plus :
+La page Réseau › Flux bloqués montre en direct ce que vos pare-feu bloquent en provenance d'Internet. Vous y trouvez une
+carte du monde et le schéma « Mon réseau » (pays, pare-feu, ports), sur une période de 1 h à 30 jours.
 
-- **iptables des machines** : lignes du noyau (`IN=… OUT= SRC=… DPT=…`)
-  déjà lues par l'agent dans le journal. Il suffit que la règle de blocage
-  journalise (cible `LOG` avec un préfixe, ex. `DROP_IN: `). Gardées aussi
-  dans les logs.
-- **OPNsense** : le collecteur lit les lignes `filterlog` reçues en syslog,
-  garde seulement les blocages entrants venus d'une adresse publique et
-  envoie des comptages toutes les 10 s. Les lignes elles-mêmes ne sont pas
-  gardées (sauf « Garder filterlog » coché dans le réglage syslog).
+Deux sources l'alimentent, sans rien installer de plus :
 
-À vérifier dans OPNsense (une fois) :
+- **Les machines, avec iptables.** L'agent lit déjà les lignes du noyau (`IN=… OUT= SRC=… DPT=…`) dans le journal. Il suffit
+  que la règle de blocage journalise, avec la cible `LOG` et un préfixe, par exemple `DROP_IN: `.
+- **OPNsense.** Le collecteur lit les lignes `filterlog` reçues en syslog. Il ne retient que les blocages entrants venus
+  d'une adresse publique et envoie des comptages toutes les 10 s. Les lignes elles-mêmes ne sont pas gardées, sauf si vous
+  le demandez dans le bloc « Syslog TLS » du collecteur.
 
-1. Système › Paramètres › Journalisation › **Distant**, destination syslog
-   vers le collecteur :
-   - **Applications** : l'entrée de `filterlog` (« filter ») ; « firewall »
-     seul n'envoie que le journal du service (alias, rechargements) ;
-   - **Levels** : avec **info** (les blocages sont au niveau info ; à partir
-     de « notice », rien n'arrive) ;
-   - Save, puis **Apply**.
-   Relevé du 27/11 : sans ces deux réglages, aucune ligne `filterlog`
-   n'arrivait (compteur `refus` « filterlog » à 0).
-2. Pare-feu › Règles › WAN : la règle de blocage (ou le blocage par défaut :
-   Pare-feu › Paramètres › Journalisation, « Journaliser les paquets bloqués
-   par la règle par défaut ») a la **journalisation cochée**.
-3. Après 1 minute : page Flux bloqués, « Bloqué par » doit montrer
-   l'équipement du pare-feu. Sur la page du collecteur, la série
-   `mirador_collecteur_flux_bloques_total` augmente.
+### Préparer OPNsense
 
-Réglage de chaque machine (SPEC.md § 136) : page de la machine › Réglages ›
-**Pare-feu** : lecture automatique ou seulement certains préfixes (ou pas de
-lecture), entrants et sortants, lignes gardées ou non dans Logs (non par
-défaut). Le bloc montre ce que l'assistant root a trouvé (iptables, nftables,
-ufw, firewalld ; règles de journalisation et leur limite de débit) et, s'il
-manque une règle, la commande à copier. mirador ne modifie jamais le
-pare-feu. Vue d'ensemble : tableau « Sources » en bas de la page Flux bloqués.
+À faire une fois :
 
-Pays : base GéoIP (Réglages › Fonctions). « Pays de vos pare-feu » (même
-endroit, FR par défaut) place le point d'arrivée des traits sur la carte.
-Conservation : 30 jours (adresses : 7 jours), dans `flux.db` à côté de la
-base principale (pas dans les sauvegardes : ce ne sont que des compteurs).
+1. Dans Système › Paramètres › Journalisation › **Distant**, réglez la destination syslog vers le collecteur, faites Save,
+   puis **Apply**. Les deux réglages suivants comptent ; sans eux, aucune ligne `filterlog` n'arrive :
+   - **Applications** : choisissez l'entrée de `filterlog` (« filter »). L'entrée « firewall » n'envoie que le journal du
+     service (alias, rechargements).
+   - **Levels** : incluez **info**, le niveau des blocages. À partir de « notice », rien n'arrive.
+2. Dans Pare-feu › Règles › WAN, cochez la **journalisation** de la règle de blocage. Pour le blocage par défaut, la case se
+   trouve dans Pare-feu › Paramètres › Journalisation : « Journaliser les paquets bloqués par la règle par défaut ».
+3. Attendez une minute, puis ouvrez la page Flux bloqués : « Bloqué par » doit montrer votre pare-feu. Sur la page du
+   collecteur, la série `mirador_collecteur_flux_bloques_total` augmente.
+
+### Régler chaque machine
+
+Sur la page d'une machine, onglet Réglages, le bloc « Pare-feu » décide de ce que l'agent lit : toutes les lignes de
+blocage, seulement certains préfixes, ou rien. Vous choisissez aussi le sens (entrant, sortant) et si les lignes sont
+gardées dans Logs, ce qui n'est pas le cas par défaut.
+
+Le bloc montre ce que l'assistant root a trouvé : iptables, nftables, ufw ou firewalld, les règles de journalisation et
+leur limite de débit. S'il manque une règle, il donne la commande à copier. Mirador ne modifie jamais le pare-feu.
+
+Le tableau « Sources », en bas de la page Flux bloqués, résume toutes les machines.
+
+### Pays et conservation
+
+Les pays viennent de la base GéoIP, à activer dans Réglages › Fonctions. Au même endroit, « Pays de vos pare-feu » (FR par
+défaut) fixe le point d'arrivée des traits sur la carte.
+
+Les comptages sont gardés 30 jours, et les adresses 7 jours. Ils sont dans `flux.db`, à côté de la base principale. Ce
+fichier n'est pas sauvegardé, car il ne contient que des compteurs.
 
 ## Modèles de surveillance
 
-Un modèle (Linux, Machine physique, Docker, Proxmox VE, Certificats, ZFS,
-RAID logiciel, Serveur web, Sauvegarde, Ports TCP, Processus, Joignabilité) applique d'un coup ce qu'il faut surveiller, avec ses alertes
-et ses seuils (SPEC.md § 24).
+Un modèle applique d'un coup ce qu'il faut surveiller, avec les alertes et leurs seuils. Il en existe pour Linux, Machine
+physique, Docker, Proxmox VE, Certificats, ZFS, RAID logiciel, Serveur web, Sauvegarde, Ports TCP, Processus et
+Joignabilité, entre autres.
 
-- Page d'une machine, bloc « Modèles de surveillance » : une case par
-  modèle (« ★ détecté » = trouvé par l'agent), un seul « Enregistrer » ;
-  « Réglages… » règle les seuils de cette machine (champ vide = valeur du
-  groupe ou du modèle) et ses listes.
-- Listes (Serveur web, Sauvegarde, Ports TCP, Processus, Joignabilité) :
-  une valeur par ligne (adresse, hôte:port, fichier, nom…), chacune testée
-  par l'agent de la machine chaque minute. Par groupe dans Machines ›
-  Modèles, par machine dans « Réglages… » (la liste de la machine remplace
-  celle du groupe). Pastille « à remplir » si rien n'est à tester. Pour une
-  adresse : `non-verifie` (certificat maison) et `contient=texte` après
-  l'adresse. Pas de secret dans les listes : elles apparaissent dans les
-  mesures. Refus sur une machine : `MIRADOR_CHECKS=non` dans
-  `/etc/mirador-agent/agent.conf`. Refus des seuls `contient=` :
-  `MIRADOR_CHECKS_CONTIENT=non`. Un `contient=` nouveau ou changé n'est pris
-  qu'une fois par heure au plus (l'ancien reste en service en attendant).
-  Les adresses de lien local (169.254.x.x, fe80::, métadonnées d'hébergeur)
-  sont toujours refusées.
-- Masquage des secrets dans les logs : « mots de passe », « tokens »,
-  « clés d'API » et « Authorization / Cookie » restent toujours actifs, même
-  si le serveur envoie une liste vide. Seul `MIRADOR_MASQUAGE_PLANCHER=non`
-  dans `agent.conf` les rend facultatifs.
-- Collecteur : `MIRADOR_SONDES=non` dans `/etc/mirador-collector/collector.conf`
-  refuse toutes les sondes demandées par le serveur (découverte des services
-  du LAN comprise). La boucle locale
-  (127.0.0.1, ::1) et le lien local sont refusés aux sondes du collecteur ;
-  SNMP, UniFi et certificats ne joignent que des adresses privées (vérifié
-  à la connexion, même pour un nom DNS).
-- Machines › Modèles : tableau modèles × groupes (toutes les machines d'un
-  groupe reçoivent ses modèles), application automatique des modèles
-  détectés (désactivée par défaut), services attendus et seuils par groupe.
-- Mode administration : après un code 2FA juste, plus de code pendant
-  10 min (bandeau en haut, « Quitter » pour le fermer), sauf pour la
-  sécurité des comptes.
-- Quand un modèle a une règle équivalente à une règle importée (ex.
-  `LinuxDisqueFaible` et `DisqueFaible`), la règle importée se tait pour les
-  machines qui portent le modèle et continue pour les autres.
-- Un réglage fait à la main (Configuration des agents, ou « À surveiller »
-  sur la machine) l'emporte toujours sur un modèle.
-- Modèles personnels (Machines › Modèles, « Modèles personnels ») :
-  « Nouveau modèle », « Dupliquer » un modèle livré (règles renommées
-  « …Perso »), « Exporter en JSON » / « Importer » pour passer un modèle
-  d'un serveur à l'autre. Un modèle livré ne se modifie pas : le dupliquer.
-  Ne pas porter un modèle et sa copie sur les mêmes machines (alertes en
-  double). Suppression possible une fois retiré de toutes les machines et
-  de tous les groupes.
+### Choisir les modèles
+
+Sur la page d'une machine, bloc « Modèles de surveillance », cochez les modèles voulus puis enregistrez. Ceux que l'agent a
+reconnus sont déjà cochés et portent la pastille « ★ Détecté · à enregistrer ». Le lien « Réglages… » change les seuils pour cette machine ; un champ vide
+reprend la valeur du groupe ou du modèle.
+
+Pour plusieurs machines à la fois, ouvrez Machines › Modèles. Le tableau croise les modèles et les groupes. Toutes les
+machines d'un groupe reçoivent ses modèles. Vous y réglez aussi les services attendus et les seuils par groupe, ainsi que
+l'application automatique des modèles détectés, désactivée par défaut.
+
+Un réglage fait à la main l'emporte toujours sur un modèle, qu'il vienne de la « Configuration des agents » ou du bloc
+« À surveiller sur cette machine ». Quand un modèle contient l'équivalent d'une règle importée (par exemple
+`LinuxDisqueFaible` et `DisqueFaible`), la règle importée se tait pour les machines du modèle et continue pour les autres.
+
+### Listes à tester
+
+Les modèles Serveur web, Sauvegarde, Ports TCP, Processus et Joignabilité ont besoin d'une liste : une valeur par ligne
+(adresse, hôte:port, fichier, nom…). L'agent de la machine teste chaque valeur toutes les minutes. La pastille
+« À remplir » indique une liste vide.
+
+La liste se remplit par groupe dans Machines › Modèles, ou par machine dans « Réglages… ». Celle de la machine remplace
+celle du groupe.
+
+Après une adresse, vous pouvez ajouter deux options :
+
+- `non-verifie` accepte un certificat fait maison.
+- `contient=texte` vérifie que la page contient ce texte. Un `contient=` nouveau ou modifié n'est pris en compte qu'une fois
+  par heure au plus ; l'ancien sert en attendant.
+
+Ne mettez pas de secret dans ces listes : elles apparaissent dans les mesures.
+
+### Ce qu'une machine peut refuser
+
+Ces réglages se font sur la machine. Le serveur ne peut pas les changer.
+
+| Réglage | Fichier | Effet |
+|---|---|---|
+| `MIRADOR_CHECKS=non` | `/etc/mirador-agent/agent.conf` | L'agent refuse tous les tests des listes |
+| `MIRADOR_CHECKS_CONTIENT=non` | `/etc/mirador-agent/agent.conf` | L'agent refuse seulement les `contient=` |
+| `MIRADOR_MASQUAGE_PLANCHER=non` | `/etc/mirador-agent/agent.conf` | Les masquages de base des logs deviennent facultatifs |
+| `MIRADOR_SONDES=non` | `/etc/mirador-collector/collector.conf` | Le collecteur refuse toutes les sondes demandées par le serveur, y compris la découverte des services du LAN |
+
+Certaines protections s'appliquent sans réglage :
+
+- L'agent refuse toujours les adresses de lien local (169.254.x.x, fe80::), où se trouvent les métadonnées des hébergeurs.
+- Dans les logs, le masquage des mots de passe, des jetons, des clés d'API et des en-têtes Authorization et Cookie reste
+  actif, même si le serveur envoie une liste vide.
+- Les sondes du collecteur ne visent ni sa propre machine (127.0.0.1, ::1), ni le lien local. Ses relevés SNMP, UniFi et de
+  certificats ne joignent que des adresses privées. Ce contrôle se fait à la connexion, même pour un nom DNS.
+
+### Modèles personnels
+
+Dans Machines › Modèles, bloc « Modèles personnels », le bouton « Nouveau modèle » part de zéro. Un modèle livré ne se
+modifie pas, mais « Dupliquer » en fait une copie à vous, dont les règles prennent un nom en « …Perso ». Ne mettez pas un
+modèle et sa copie sur les mêmes machines : vous recevriez chaque alerte en double.
+
+« Exporter en JSON » et « Importer » font passer un modèle d'un serveur à l'autre. Pour supprimer un modèle personnel,
+retirez-le d'abord de toutes les machines et de tous les groupes.
+
+### Mode administration
+
+Ces changements demandent un code 2FA. Après un code juste, le mode administration s'ouvre et l'interface n'en demande plus
+pendant 10 min (durée par défaut), sauf pour la sécurité des comptes. Un bandeau le rappelle en haut de la page ;
+« Quitter » le ferme.
 
 ## Configuration des agents
 
-Document JSON avec seulement les réglages à changer (mêmes noms que la
-configuration distante de l'agent, SPEC § 6.7). Portées : `defaut`,
-`groupe:NOM`, `machine:NOM` ; la plus précise l'emporte, réglage par réglage.
+Vous pouvez changer les réglages des agents depuis le serveur, sans toucher aux machines. Écrivez un document JSON avec
+seulement les réglages à changer, puis donnez sa portée : `defaut` pour tout le parc, `groupe:NOM` ou `machine:NOM`. La
+portée la plus précise l'emporte, réglage par réglage. Un document vide (`{}`) efface les réglages de cette portée.
 
 ```bash
 echo '{"intervalle":"60s","logs_debit":100}' | docker exec -i mirador-server /mirador-server -config /etc/mirador/server.conf config defaut -
@@ -319,35 +358,35 @@ MS voir-config srv-test-mirador
 echo '{}' | docker exec -i mirador-server /mirador-server -config /etc/mirador/server.conf config defaut -
 ```
 
-Un réglage inconnu ou hors bornes est refusé tout de suite. L'agent récupère
-sa configuration toutes les 5 min et redémarre proprement pour l'appliquer.
+Le serveur refuse tout de suite un réglage inconnu ou hors bornes. Les agents relisent leur configuration toutes les 5 min
+et redémarrent proprement pour l'appliquer.
 
 ## Mises à jour signées de l'agent
 
-Les versions sont **signées par la CI de GitHub** à chaque tag `vX.Y.Z`
-(SPEC § 18.26) et importées depuis l'interface. Le serveur n'a jamais la
-clé privée : il vérifie seulement la signature.
+Chaque version de l'agent est signée, et le serveur vérifie cette signature avant de la proposer aux machines. Il n'a
+jamais la clé privée.
+
+Avec les versions officielles, la clé existe déjà : la page [Version officielle ou votre propre version](distribution.md)
+dit où la prendre. Les sections sur la clé et la publication vous concernent si vous publiez vos propres versions. La CI
+de GitHub les signe alors à chaque tag `vX.Y.Z`.
 
 ### Une seule fois : la clé
 
-1. Sur le PC Windows (ou tout poste de confiance) :
-   `mirador-release-windows-amd64.exe cle` → crée `cle-mirador.json`
-   (chiffré par une phrase de passe) et affiche la clé **publique** et son
-   empreinte. Garder une copie de `cle-mirador.json` et de la phrase hors du
-   PC : une clé perdue ne se retrouve pas.
-2. GitHub, dépôt › **Settings › Environments › New environment** :
-   `signature`.
-   - **Deployment branches and tags** → *Selected branches and tags* →
-     **Add deployment branch or tag rule** → *Tag* → `v*`.
-   - **Environment secrets** :
-     - `MIRADOR_CLE_SIGNATURE` = tout le contenu de `cle-mirador.json` ;
-     - `MIRADOR_PHRASE` = la phrase de passe.
-3. Interface : **Mises à jour des agents › Clé publique de signature** :
-   coller la clé publique (code 2FA) ; vérifier l'empreinte.
+1. Sur un poste de confiance, par exemple un PC Windows, lancez `mirador-release-windows-amd64.exe cle`. La commande crée
+   `cle-mirador.json`, chiffré par une phrase de passe, et affiche la clé **publique** avec son empreinte. Gardez une copie
+   du fichier et de la phrase ailleurs que sur ce poste : une clé perdue ne se retrouve pas.
+2. Sur GitHub, dans votre dépôt, ouvrez **Settings › Environments › New environment** et créez l'environnement
+   `signature` :
+   - Dans **Deployment branches and tags**, choisissez *Selected branches and tags*, puis **Add deployment branch or tag
+     rule**, *Tag*, `v*`.
+   - Dans **Environment secrets**, créez `MIRADOR_CLE_SIGNATURE` avec tout le contenu de `cle-mirador.json`, et
+     `MIRADOR_PHRASE` avec la phrase de passe.
+3. Dans Mirador, ouvrez Machines › Mises à jour des agents, puis « Clé publique de signature ». Collez la clé publique et
+   comparez l'empreinte affichée avec celle de l'étape 1.
 
-Les machines installées ensuite reçoivent la clé (fichier root
-`/etc/mirador-agent/cles-publiques.txt`). Celles installées **avant** :
-relancer le script une fois (il reprend tout le reste) :
+Les machines installées ensuite reçoivent la clé, dans un fichier qui appartient à root
+(`/etc/mirador-agent/cles-publiques.txt`). Sur celles installées **avant**, relancez une fois le script. Il garde tout le
+reste :
 
 ```bash
 sudo bash mirador-agent-install.sh --serveur https://VOTRE-VHOST-INGESTION --mirador \
@@ -356,42 +395,38 @@ sudo bash mirador-agent-install.sh --serveur https://VOTRE-VHOST-INGESTION --mir
 
 ### À chaque version
 
-1. Publier la version, au choix :
-   - **bouton** : GitHub › *Actions* › *Release* › *Run workflow* (branche
-     `main`), saisir la version (ex. `0.6.0`) ; le workflow vérifie qu'elle
-     est plus récente que la dernière et pose le tag `v0.6.0` ;
-   - **tag** : poser le tag `vX.Y.Z` sur `main` (GitHub › Releases › Draft a
-     new release).
+**1. Publiez la version**, de l'une de ces deux façons :
 
-   Le workflow *Release* vérifie que la CI a réussi sur ce commit (sans la
-   relancer ; commit de documentation seule : lancer d'abord *Actions* ›
-   *CI* › *Run workflow* sur `main`), puis publie l'image
-   du serveur (`:X.Y.Z` et `:latest`) **et** la Release GitHub : agent et
-   collecteur signés (`.manifeste.json`), serveur sans Docker, outil de
-   signature, `SHA256SUMS`, et des notes rédigées depuis les pull requests.
+- **Avec le bouton.** Sur GitHub, ouvrez *Actions* › *Release* › *Run workflow*, branche `main`, et saisissez la version
+  (par exemple `0.6.0`). Le workflow vérifie qu'elle est plus récente que la dernière et pose le tag `v0.6.0`. La première
+  fois, ajoutez la branche `main` dans *Settings* › *Environments* › *signature* › *Deployment branches and tags*, en plus
+  des tags `v*`. Sans cela, la signature est refusée.
+- **Avec un tag.** Posez le tag `vX.Y.Z` sur `main` (GitHub › Releases › Draft a new release).
 
-   Une fois, pour le bouton : *Settings* › *Environments* › *signature* ›
-   *Deployment branches and tags* : ajouter la branche `main` (en plus des
-   tags `v*`), sinon la signature est refusée quand la release part du bouton.
-2. Interface : **Mises à jour des agents › Importer une version signée
-   depuis GitHub** : saisir `vX.Y.Z`, code 2FA, **Importer**. Le serveur
-   télécharge, vérifie la signature et l'empreinte, puis publie.
-3. Assigner la version, d'abord à une machine pour essayer, puis à toutes
-   (voir ci-dessous).
+Le workflow *Release* contrôle que la CI a réussi sur ce commit, sans la relancer. Si le commit ne change que la
+documentation, lancez d'abord *Actions* › *CI* › *Run workflow* sur `main`. Il publie ensuite :
 
-Fork : régler son propre dépôt (« Changer de dépôt ») et sa propre clé ;
-sans les secrets, sa CI publie l'agent sans signature.
+- L'image du serveur, sous `:X.Y.Z` et `:latest`.
+- La Release GitHub : l'agent et le collecteur signés (`.manifeste.json`), le serveur sans Docker, l'outil de signature,
+  `SHA256SUMS` et des notes tirées des pull requests.
+
+**2. Importez-la** dans Machines › Mises à jour des agents, étape « Importer depuis GitHub » : choisissez la version et
+cliquez sur « Importer ». Le serveur la télécharge et vérifie sa signature et son empreinte avant de la garder.
+
+**3. Assignez-la**, d'abord à une machine d'essai, puis à toutes. La section « Assigner une version » donne les détails.
+
+Si vous travaillez sur un fork, réglez votre dépôt (« Dépôt GitHub », sur la même page) et votre propre clé. Sans les
+secrets, sa CI publie un agent non signé.
 
 ### Sans GitHub (à la main)
 
-1. Signer sur le PC :
+1. Signez le binaire sur votre poste :
 
    ```bash
    mirador-release-windows-amd64.exe signer -cle cle-mirador.json -version 1.2.0 -arch amd64 mirador-agent-linux-amd64
    ```
 
-2. Publier le binaire et son manifeste dans l'interface (Publier une version
-   à la main), ou sur le VPS :
+2. Publiez le binaire et son manifeste dans l'interface, avec « Publier une version à la main », ou depuis le VPS :
 
    ```bash
    docker exec -i mirador-server /mirador-server -config /etc/mirador/server.conf \
@@ -400,225 +435,232 @@ sans les secrets, sa CI publie l'agent sans signature.
 
 ### Assistant root
 
-L'assistant root (certificats, SMART, pare-feu) se met à jour **tout seul**
-depuis la version signée et confirmée de l'agent, quand les mises à jour
-automatiques sont activées : il revérifie lui-même la signature avec la clé
-de `/etc/mirador-agent/cles-publiques.txt` (SPEC § 22.5). Pour l'interdire
-sur une machine : `MIRADOR_MAJ_RACINE=non` dans `/etc/mirador-agent/agent.conf`
-(ou `--sans-maj-racine` à l'installation) ; il ne change alors qu'en
-relançant le script d'installation.
+L'assistant root lit ce que l'agent ne peut pas lire lui-même : certificats, SMART, pare-feu. Quand les mises à jour
+automatiques sont activées, il se met à jour seul à partir de la version signée et confirmée de l'agent. Il revérifie
+lui-même la signature avec la clé de `/etc/mirador-agent/cles-publiques.txt`.
+
+Pour l'interdire sur une machine, mettez `MIRADOR_MAJ_RACINE=non` dans `/etc/mirador-agent/agent.conf`, ou installez avec
+`--sans-maj-racine`. Il ne change alors que si vous relancez le script d'installation.
 
 ### Changer de clé
 
-Régler les **deux** clés dans l'interface (l'actuelle et la nouvelle),
-relancer le script avec `--cle-publique ANCIENNE,NOUVELLE` sur chaque
-machine, remplacer les secrets GitHub par la nouvelle clé, puis retirer
-l'ancienne. Une clé posée sur une machine ne change jamais sans cette
-option : même un serveur piraté ne peut pas y mettre la sienne.
+1. Réglez les **deux** clés dans l'interface, l'actuelle et la nouvelle.
+2. Relancez le script sur chaque machine avec `--cle-publique ANCIENNE,NOUVELLE`.
+3. Remplacez les secrets GitHub par la nouvelle clé.
+4. Retirez l'ancienne clé de l'interface.
+
+Une clé posée sur une machine ne change jamais sans cette option. Même un serveur piraté ne peut pas y mettre la sienne.
 
 ### Assigner une version
 
-D'abord à une machine pour essayer (fiche de la machine › Version de
-l'agent), puis à toutes (Mises à jour des agents › Version de toutes les
-machines). En ligne de commande :
+Commencez par une machine d'essai, puis passez à tout le parc. Dans l'interface, ce sont les étapes « Essayer sur une
+machine » et « Déployer sur tout le parc » de la page Mises à jour des agents. En ligne de commande :
 
 ```bash
 MS cible -machine srv-test-mirador 1.2.0
 MS cible 1.2.0
 ```
 
-Seuls les agents installés avec `--auto-update` se mettent à jour. Chacun
-vérifie la signature, l'empreinte, et refuse une version plus ancienne (sauf
-manifeste signé avec `-retour-autorise`, valable 7 jours après la signature :
-passé ce délai, le signer de nouveau). Il teste la nouvelle version
-(`-self-test`) avant de basculer. S'il ne joint pas le serveur dans les
-10 minutes, il revient à l'ancienne version et ne retente pas celle-ci ;
-`MS machines` affiche l'échec.
+Seuls les agents installés avec `--auto-update` se mettent à jour. Chacun vérifie la signature et l'empreinte, puis teste la
+nouvelle version (`-self-test`) avant de basculer. S'il ne joint pas le serveur dans les 10 minutes, il revient à
+l'ancienne et ne retente pas celle-ci. `MS machines` affiche l'échec.
 
-Fiche de la machine › bloc « Mise à jour » (SPEC § 44) :
-- **Réessayer la mise à jour** (après un échec) ou **Mettre à jour
-  maintenant** (version assignée pas encore installée) : l'agent vérifie
-  tout de suite, sans attendre la fenêtre horaire (ignorée 24 h pour cette
-  machine), avec les mêmes contrôles (signature, self-test, retour
-  automatique). Code 2FA ou mode administration ; noté dans l'audit.
-- Un agent plus ancien que cette fonction ne retente pas seul une version en
-  échec : une fois, sur la machine, `sudo rm /var/lib/mirador-agent/bin/echec.json`
-  (collecteur : `/var/lib/mirador-collector/bin/echec.json`), puis le bouton.
+Un agent refuse une version plus ancienne que la sienne, sauf si son manifeste est signé avec `-retour-autorise`. Cette
+autorisation dure 7 jours après la signature ; passé ce délai, signez de nouveau.
 
-Versions gardées sur le serveur (chaque version pèse ~10 Mo par
-architecture ; celles de GitHub ne sont pas dans les sauvegardes) : la cible, les versions
-installées ou à l'essai sur une machine, les 2 plus récentes (réglage
-« Versions récentes gardées », 1 à 10) et celles
-importées depuis moins de 24 h, pour les architectures du parc seulement.
-Les autres sont supprimées au démarrage puis chaque jour (journal :
-« versions de l'agent supprimées ») ; elles se réimportent depuis GitHub.
-L'import ne prend que les architectures du parc (case « toutes les
-architectures » pour le reste). Bouton « Supprimer » : refusé pour une
-version en service.
+### Relancer une mise à jour
+
+Le bloc « Mise à jour » de la page d'une machine propose « Réessayer la mise à jour » après un échec, ou « Mettre à jour
+maintenant » si la version assignée n'est pas encore installée. L'agent s'en occupe tout de suite, avec les mêmes contrôles
+et le même retour automatique. La fenêtre horaire est ignorée pendant 24 h pour cette machine. L'action demande un code 2FA
+ou le mode administration, et elle est notée dans l'audit.
+
+Les agents très anciens ne retentent pas une version en échec, même avec ce bouton. Sur la machine, lancez une fois
+`sudo rm /var/lib/mirador-agent/bin/echec.json` (pour un collecteur, `/var/lib/mirador-collector/bin/echec.json`), puis
+cliquez de nouveau.
+
+### Versions gardées sur le serveur
+
+Une version pèse environ 10 Mo par architecture. Le serveur garde, pour les architectures du parc seulement :
+
+- La version cible.
+- Les versions installées ou à l'essai sur une machine.
+- Les 2 plus récentes. Le réglage « Versions récentes gardées » va de 1 à 10.
+- Celles importées depuis moins de 24 h.
+
+Il supprime les autres au démarrage, puis chaque jour, et l'écrit dans son journal (« versions de l'agent supprimées »).
+Une version venue de GitHub se réimporte à tout moment ; elle n'est donc pas dans les sauvegardes. Le bouton « Supprimer »
+refuse une version en service.
+
+L'import ne prend que les architectures du parc. Cochez « toutes les architectures » pour avoir le reste.
 
 ## Mise à jour du serveur depuis l'interface
 
-*Réglages › Mise à jour du serveur* (SPEC § 102). Le serveur ne change pas
-sa propre image : il dépose une demande que traite `mirador-maj-serveur`, un
-petit service du VPS (root, hors Docker, sans port ouvert). Celui-ci :
+La page Réglages › Mise à jour du serveur met à jour Mirador lui-même. Le serveur ne change pas sa propre image : il dépose
+une demande, traitée par `mirador-maj-serveur`, un petit service installé sur le VPS. Ce service tourne en root, hors de
+Docker, et n'ouvre aucun port.
 
-- refuse une version mal formée ou pas plus récente que celle installée ;
-- vérifie la signature de l'image (même clé que les agents) et la
-  télécharge par son empreinte signée ;
-- arrête le serveur, copie sa base dans `/var/lib/mirador-maj-serveur/`
-  (3 copies gardées), change l'image dans le `.env` du compose, relance ;
-- revient tout seul à l'ancienne image et à la copie de la base si la
-  nouvelle version n'a pas démarré en 3 minutes ;
-- après un succès, range les images : étiquette `:X.Y.Z` sur la nouvelle
-  image et sur la précédente (gardée pour un retour à la main), retrait de
-  l'étiquette `:latest` et des images plus anciennes (jamais une image
-  utilisée par un conteneur). Un outil qui surveille les images (Arcane,
-  Watchtower…) voit alors la vraie version au lieu d'annoncer une mise à
-  jour déjà faite.
+L'interface est coupée une à deux minutes, et le déroulé s'affiche sur la page. Un code 2FA est toujours demandé, même en
+mode administration, et la demande est notée dans l'audit.
 
-Ce que la mise à jour ne change **jamais** : le `docker-compose.yml`.
-Un service ajouté plus tard au compose de référence
-(`deploy/serveur/docker-compose.yml`, par exemple `mirador-olvid`) est à
-recopier à la main dans celui du VPS ; le contrôle :
+Voici ce que fait le service :
+
+1. Il refuse une version mal formée, ou qui n'est pas plus récente que celle installée.
+2. Il vérifie la signature de l'image, avec la même clé que les agents, et la télécharge par son empreinte signée.
+3. Il arrête le serveur, copie sa base dans `/var/lib/mirador-maj-serveur/` (3 copies gardées), change l'image dans le
+   `.env` du compose, puis relance.
+4. Si la nouvelle version n'a pas démarré en 3 minutes, il remet l'ancienne image et la copie de la base.
+5. Si tout va bien, il range les images. La nouvelle et la précédente portent leur étiquette `:X.Y.Z`, la précédente restant
+   là pour un retour à la main. L'étiquette `:latest` et les images plus anciennes sont retirées, sauf celles qu'un
+   conteneur utilise. Un outil qui surveille les images (Arcane, Watchtower…) voit ainsi la vraie version.
+
+La mise à jour ne touche **jamais** au `docker-compose.yml`. Si un service s'ajoute au compose de référence
+(`deploy/serveur/docker-compose.yml`), comme `mirador-olvid`, recopiez-le à la main dans celui du VPS. Pour contrôler :
 `docker compose --profile olvid config --services`.
 
-L'interface est coupée une à deux minutes. Le déroulé s'affiche sur la page
-(et la demande est notée dans l'audit). Code 2FA demandé, même en mode
-administration.
+### Mise à jour la nuit
 
-Par défaut, au bouton seulement. Bloc « Mise à jour la nuit » : à activer
-si on veut, avec l'heure (fuseau de l'interface). Le serveur demande alors
-lui-même la dernière version pendant cette heure ; une version déjà essayée
-la nuit n'est pas redemandée (en cas d'échec, elle attend le bouton).
+Par défaut, rien ne part sans votre clic. Le bloc « Mise à jour la nuit » permet au serveur de demander lui-même la dernière
+version, pendant l'heure que vous choisissez (fuseau de l'interface). Une version déjà essayée la nuit n'est pas redemandée :
+si elle a échoué, elle attend le bouton.
 
 ### Installation (une fois)
 
-La toute première version qui contient ce service (0.6.0) s'installe encore
-à la main (`docker pull` puis redémarrage). Ensuite, sur le VPS, dans le
-dossier du `docker-compose.yml` (pas dans `/home`, `/root` ni `/tmp`, cachés
-au service : le script le refuse ; `/opt/mirador` par exemple) :
+Il vous faut un serveur en version 0.6.0 ou plus récente. Travaillez sur le VPS, dans le dossier du `docker-compose.yml`. Ce
+dossier ne doit pas être dans `/home`, `/root` ni `/tmp`, que le service ne voit pas ; le script le refuse. `/opt/mirador`
+convient.
 
-1. Dans `docker-compose.yml`, service `mirador-server` : la ligne
-   `image: ${MIRADOR_IMAGE}` et les deux volumes
-   `./maj:/var/lib/mirador-maj` et `./maj-etat:/var/lib/mirador-maj-etat:ro`
-   (voir `deploy/serveur/docker-compose.yml`).
-2. Le script, avec la version en service et la clé publique (*Mises à jour
-   des agents › Clé publique*). L'adresse exacte du script, épinglée sur le
-   commit de la version (`…/mirador-stack/<commit>/deploy/…`), est dans les
-   notes de la Release ; l'adresse par tag ci-dessous marche aussi, mais un
-   tag peut être déplacé. Le script est court : le lire avant de le lancer.
+1. Dans `docker-compose.yml`, vérifiez que le service `mirador-server` contient la ligne `image: ${MIRADOR_IMAGE}` et les
+   deux volumes `./maj:/var/lib/mirador-maj` et `./maj-etat:/var/lib/mirador-maj-etat:ro`. Le fichier
+   `deploy/serveur/docker-compose.yml` sert de modèle.
+2. Téléchargez le script et lisez-le : il est court. L'adresse ci-dessous utilise le tag de la version, et un tag peut être
+   déplacé. Les notes de la Release donnent l'adresse exacte, épinglée sur le commit
+   (`…/mirador-stack/<commit>/deploy/…`).
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/prohand/mirador-stack/v0.6.0/deploy/serveur/installer-maj-serveur.sh
    ```
 
+   Lancez-le avec la version en service et la clé publique (Mises à jour des agents › « Clé publique de signature ») :
+
    ```bash
    sudo sh installer-maj-serveur.sh --version 0.6.0 --cle-publique 'CLE_PUBLIQUE'
    ```
 
-   Il installe le binaire après avoir vérifié son empreinte **et sa
-   signature** (manifeste `mirador-maj-serveur-X.Y.Z-linux-ARCH.manifeste.json` de la
-   Release, clé `--cle-publique`, OpenSSL 3 requis : Debian 12, Ubuntu
-   22.04 ou plus récents), crée `maj/` (pour le serveur, propriétaire
-   65532) et `maj-etat/` (root), écrit `/etc/mirador-maj-serveur.conf`,
-   ajoute `MIRADOR_VERSION` et `MIRADOR_IMAGE` au `.env`, écrit lui-même
-   les unités systemd (rien n'est téléchargé pour elles), active
-   `mirador-maj-serveur.path`, puis contrôle tout.
-
-   Signature absente ou fausse : rien n'est installé. Les versions publiées
-   avant la signature de mirador-maj-serveur n'ont pas de manifeste : mettre
-   d'abord le serveur à jour à la main (`docker pull`), ou ajouter
-   `--sans-signature` (déconseillé : seule l'empreinte, prise dans la même
-   Release, est alors vérifiée).
-3. Relancer le serveur pour qu'il voie les dossiers :
+3. Relancez le serveur pour qu'il voie les nouveaux dossiers :
 
    ```bash
    docker compose up -d
    ```
 
-4. Contrôle (à refaire après un changement) :
+4. Contrôlez l'installation. Refaites ce contrôle après chaque changement :
 
    ```bash
    sudo mirador-maj-serveur verifier -config /etc/mirador-maj-serveur.conf
    ```
 
-Les réglages du service (dossier, image, dépôt, empreinte de la clé) et les
-points à corriger s'affichent dans *Réglages › Mise à jour du serveur*. Ils
-ne se changent que sur le VPS (`/etc/mirador-maj-serveur.conf`, écrit par
-le script), volontairement : ils pilotent un service root.
+Le script vérifie l'empreinte du binaire **et sa signature** avant de l'installer. Il lit pour cela le manifeste
+`mirador-maj-serveur-X.Y.Z-linux-ARCH.manifeste.json` de la Release, avec la clé donnée par `--cle-publique`. OpenSSL 3 est
+nécessaire (Debian 12, Ubuntu 22.04 ou plus récents). Ensuite, il :
 
-En cas de souci : `journalctl -u mirador-maj-serveur` (déroulé complet) ;
-la base d'avant chaque mise à jour reste dans
-`/var/lib/mirador-maj-serveur/avant-VERSION-DATE/`.
+- Crée `maj/` (écrit par le serveur, propriétaire 65532) et `maj-etat/` (à root).
+- Écrit `/etc/mirador-maj-serveur.conf` et ajoute `MIRADOR_VERSION` et `MIRADOR_IMAGE` au `.env`.
+- Écrit lui-même les unités systemd, sans rien télécharger pour elles, et active `mirador-maj-serveur.path`.
+- Contrôle le tout.
 
-VPS redémarré pendant une mise à jour : elle est reprise au démarrage (la
-nouvelle version est gardée si elle démarre, sinon retour à l'ancienne).
-Service installé avant cette fonction : relancer `installer-maj-serveur.sh`
-une fois.
+Si la signature est absente ou fausse, rien n'est installé. Les versions les plus anciennes n'ont pas de manifeste pour ce
+service : mettez alors d'abord le serveur à jour à la main (`docker pull`, puis redémarrage). L'option `--sans-signature`
+existe, mais elle est déconseillée, car seule l'empreinte, prise dans la même Release, est alors vérifiée.
 
-Désactiver : `MIRADOR_MAJ_DEMANDE=non` dans `server.conf`, ou
+### Réglages, pannes et arrêt du service
+
+Les réglages du service (dossier, image, dépôt, empreinte de la clé) et les points à corriger s'affichent dans Réglages ›
+Mise à jour du serveur. Ils ne se changent que sur le VPS, dans `/etc/mirador-maj-serveur.conf`. C'est voulu : ils pilotent
+un service root, qu'une interface piratée ne doit pas pouvoir détourner.
+
+Si une mise à jour se passe mal, `journalctl -u mirador-maj-serveur` donne le déroulé complet. La base d'avant chaque mise à
+jour reste dans `/var/lib/mirador-maj-serveur/avant-VERSION-DATE/`.
+
+Si le VPS redémarre en pleine mise à jour, le service la reprend au démarrage. Il garde la nouvelle version si elle démarre,
+sinon il revient à l'ancienne. Si votre service est trop ancien pour cela, relancez `installer-maj-serveur.sh` une fois.
+
+Pour désactiver cette fonction, mettez `MIRADOR_MAJ_DEMANDE=non` dans `server.conf`, ou lancez
 `systemctl disable --now mirador-maj-serveur.path`.
 
 ## Sauvegardes
 
-Voir `docs/sauvegarde-restauration.md` (réglages, SFTP, S3, restauration).
+Les réglages, les copies distantes (SFTP, S3) et la restauration ont leur page :
+[Sauvegarde et restauration](sauvegarde-restauration.md).
 
+<a id="comparaison-avec-vmalert"></a>
 ## Alertes
 
-Les règles sont en base et relues par le serveur en 10 s au plus après une
-modification. Les règles mirador (OOM, sauvegardes, horloge, disque du
-serveur…) sont posées au premier démarrage.
+Les règles d'alerte sont dans la base. Au premier démarrage, Mirador pose les siennes (mémoire saturée, sauvegardes,
+horloge, disque du serveur…). Vous pouvez y ajouter les vôtres, par exemple celles d'un vmalert existant. Une modification
+est prise en compte en 10 s au plus.
 
-1. Importer les règles actuelles de vmalert, par l'entrée standard
-   (`MSI` = `docker exec -i mirador-server /mirador-server -config
-   /etc/mirador/server.conf`, avec `-i`) — essai d'abord :
+Le langage est PromQL, comme dans vmalert, avec `lag()` en plus.
 
-   ```bash
-   MSI regles-importer -essai - < /opt/obs/rules/system.yml
-   MSI regles-importer - < /opt/obs/rules/system.yml
-   MSI regles-importer - < /opt/obs/rules/equipements.yml
-   ```
+Certaines commandes lisent un fichier sur l'entrée standard et ont besoin de `-i`. Dans la suite, `MSI` remplace
+`docker exec -i mirador-server /mirador-server -config /etc/mirador/server.conf`.
 
-   Le rapport classe chaque règle : `exact` (même expression), `approché`
-   (adaptée, voir la note), `impossible` (non importée, ou importée
-   désactivée). `-desactivees` importe tout en désactivé.
+### Importer des règles vmalert
 
-2. Consulter :
+Commencez par un essai, qui affiche le rapport sans rien enregistrer :
 
-   ```bash
-   MS regles                  # liste, gravité, active ou non
-   MS etat-regles             # durée, résultats et erreurs de chaque règle
-   MS alertes-en-cours        # actives et en attente
-   MS alertes -limite 100     # historique
-   ```
+```bash
+MSI regles-importer -essai - < /opt/obs/rules/system.yml
+MSI regles-importer - < /opt/obs/rules/system.yml
+MSI regles-importer - < /opt/obs/rules/equipements.yml
+```
 
-3. Modifier : exporter, éditer le YAML, réimporter (seules les règles
-   changées sont enregistrées, avec une ligne d'audit) :
+Le rapport classe chaque règle :
 
-   ```bash
-   MS regles-exporter > regles.yml
-   MSI regles-importer - < regles.yml
-   MS regle-desactiver TemperatureElevee
-   MS regle-activer TemperatureElevee
-   MS regle-supprimer TemperatureElevee
-   ```
+| Résultat | Ce que ça veut dire |
+|---|---|
+| `exact` | La règle garde la même expression |
+| `approché` | La règle a été adaptée ; lisez la note |
+| `impossible` | La règle n'est pas importée, ou elle l'est mais désactivée |
 
-Une règle supprimée qui était une règle mirador ne revient pas au
-redémarrage. Le langage est PromQL (celui de vmalert), avec `lag()` en plus ;
-détails et limites : SPEC.md § 17.1.
+Avec `-desactivees`, toutes les règles arrivent désactivées.
+
+### Consulter les règles et les alertes
+
+```bash
+MS regles                  # liste, gravité, active ou non
+MS etat-regles             # durée, résultats et erreurs de chaque règle
+MS alertes-en-cours        # actives et en attente
+MS alertes -limite 100     # historique
+```
+
+### Modifier des règles
+
+Exportez-les, modifiez le YAML, puis réimportez-le. Seules les règles changées sont enregistrées, avec une ligne d'audit.
+
+```bash
+MS regles-exporter > regles.yml
+MSI regles-importer - < regles.yml
+MS regle-desactiver TemperatureElevee
+MS regle-activer TemperatureElevee
+MS regle-supprimer TemperatureElevee
+```
+
+Si vous supprimez une règle posée par Mirador, elle ne revient pas au redémarrage.
 
 ## Sourdine et notifications
 
-Par défaut, mirador est en **mode ombre** : il calcule tout et note dans
-l'historique ce qu'il aurait envoyé, sans rien envoyer.
+Au départ, Mirador est en **mode ombre**. Il calcule tout et note dans l'historique ce qu'il aurait envoyé, sans rien
+envoyer. Regardez d'abord ce qui serait parti, puis passez en mode actif une fois un canal réglé :
 
 ```bash
 MS envois                       # ce qui est parti (ou serait parti en mode ombre)
-MS mode actif                   # envoyer pour de bon (canaux : partie 3)
+MS mode actif                   # envoyer pour de bon (canaux de notification)
 MS mode ombre
 ```
 
-Silences (sélecteur d'étiquettes, comme dans les règles) :
+### Silences
+
+Un silence coupe les notifications des alertes qui correspondent à un sélecteur d'étiquettes, écrit comme dans les règles :
 
 ```bash
 MS silence -pendant 3h -commentaire "migration" '{instance="pve1"}'
@@ -627,7 +669,9 @@ MS silences
 MS silence-annuler 4
 ```
 
-Maintenances (machine, groupe ou sélecteur ; ponctuelles ou récurrentes) :
+### Maintenances
+
+Une maintenance vise une machine, un groupe ou un sélecteur. Elle a lieu une fois ou se répète :
 
 ```bash
 MS maintenance -debut "2026-11-12 22:00" -pendant 2h machine:pve1
@@ -636,8 +680,10 @@ MS maintenances
 MS maintenance-supprimer 2
 ```
 
-Inhibitions et dépendances (déjà posées : celles d'alertmanager.yml, et
-« équipements via=collecteur → miradorcollector ») :
+### Inhibitions et dépendances
+
+Elles évitent de recevoir plusieurs alertes pour une même panne. Mirador en pose déjà quelques-unes. Par exemple, les
+équipements relevés par un collecteur (`via=collecteur`) dépendent de `miradorcollector`. Pour les voir et en ajouter :
 
 ```bash
 MS inhibitions
@@ -646,10 +692,11 @@ MS dependance groupe:vms pve1                 # les VM dépendent de Proxmox
 MS dependance-supprimer 1
 ```
 
-Conteneurs en boucle d'une même panne (SPEC § 220) : une seule alerte, sur
-la cause. Les dépendances Compose (`depends_on`) sont lues toutes seules ;
-les autres s'écrivent dans *Alertes › Silences et dépendances ›
-Dépendances des conteneurs*, une par ligne :
+### Conteneurs en boucle d'une même panne
+
+Quand plusieurs conteneurs redémarrent en boucle pour la même raison, vous recevez une seule alerte, sur la cause. Mirador
+lit seul les dépendances Compose (`depends_on`). Écrivez les autres dans Alertes › Silences et dépendances, bloc
+« Dépendances des conteneurs », une par ligne :
 
 ```text
 regroupement: oui
@@ -657,56 +704,68 @@ mail/cs-firewall-bouncer -> mail/crowdsec
 mail/crowdsec -> sonde:LAPI CrowdSec
 ```
 
-- Conteneur : nom complet ou service Compose ; sonde : nom de la page
-  Sondes (pour une API qui répond 401 quand tout va bien, régler son code
-  attendu à 401).
-- Les conteneurs impactés restent dans la liste des alertes, marqués
-  « impactée par … », sans notification. Le message de la cause dit par
-  exemple « LAPI CrowdSec injoignable → crowdsec et cs-firewall-bouncer en
-  boucle », avec la dernière ligne « fatal » ou « error » du conteneur.
-- Une dépendance inconnue ou illisible : une alerte par conteneur, comme
-  avant. `regroupement: non` coupe tout.
+Un conteneur se désigne par son nom complet ou son service Compose, une sonde par son nom sur la page Sondes. Si une API
+répond 401 quand tout va bien, réglez à 401 le code attendu de sa sonde.
 
-Accusé de réception (arrête les rappels ; le numéro est dans `MS alertes`) :
+Les conteneurs touchés restent dans la liste des alertes, marqués « impactée par … », sans notification. Le message de la
+cause les nomme, par exemple « LAPI CrowdSec injoignable → crowdsec et cs-firewall-bouncer en boucle », avec la dernière
+ligne « fatal » ou « error » du conteneur.
+
+Si une dépendance est inconnue ou illisible, vous recevez une alerte par conteneur. `regroupement: non` désactive tout.
+
+### Prendre en charge une alerte
+
+Acquitter une alerte arrête ses rappels. Son numéro est donné par `MS alertes` :
 
 ```bash
 MS acquitter -commentaire "je regarde" 12
 ```
 
-Réglages (regroupement, attentes, rappels, lien vers l'interface, fuseau) :
+### Réglages des notifications
+
+Regroupement, attentes, rappels, lien vers l'interface, fuseau : tout tient dans un fichier JSON, à exporter, modifier et
+renvoyer :
 
 ```bash
 MS notif > notif.json                         # modifier puis :
 MSI notif-reglages - < notif.json
 ```
 
-**Heures calmes** (0.6.36) : de 22 h à 7 h par défaut, les avertissements
-et les infos partent **sans son** ; les critiques sonnent toujours. Rien
-n'est retardé. Sur ntfy, Gotify et Pushover, où la priorité décide du son,
-elle est baissée pendant ces heures (la fin d'une alerte critique aussi).
-Réglages › Notifications › « Quand prévenir », ou dans le JSON : `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`
-(heure du fuseau des messages). Revenir à une version plus ancienne du
-serveur : retirer d'abord cette clé (l'ancien serveur refuse un champ
-qu'il ne connaît pas).
+### Heures calmes
 
-**Disque du serveur en panne** (0.6.36) : si les écritures des métriques ou
-des logs échouent sans interruption depuis 3 min (disque plein, système de
-fichiers en lecture seule…), `/sante` répond 503 avec la raison et le
-**heartbeat s'arrête** : le service externe (HetrixTools…) prévient alors.
-Les agents gardent leurs données (réponse 503) et les renvoient après la
-réparation. Séries : `mirador_ecritures_echec_total{base}`,
-`mirador_logs_lignes_perdues_total`, `mirador_logs_blocs_abimes_total`.
+De 22 h à 7 h par défaut, les avertissements et les infos partent **sans son**. Les alertes critiques sonnent toujours, et
+rien n'est retardé. Sur ntfy, Gotify et Pushover, où la priorité décide du son, Mirador la baisse pendant ces heures, y
+compris pour la fin d'une alerte critique.
+
+Changez les heures dans Réglages › Notifications, bloc « Quand prévenir », ou dans le JSON, à l'heure du fuseau des
+messages : `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`.
+
+Si vous revenez à un serveur antérieur à la version 0.6.36, retirez d'abord cette clé : il refuse un champ qu'il ne connaît
+pas.
+
+### Si le disque du serveur ne répond plus
+
+Un disque plein ou un système de fichiers passé en lecture seule empêche Mirador d'enregistrer. Quand les écritures des
+métriques ou des logs échouent sans interruption depuis 3 min, `/sante` répond 503 avec la raison et le **heartbeat
+s'arrête**. Le service externe qui l'attend (HetrixTools ou autre) vous prévient alors.
+
+Les agents reçoivent eux aussi un 503. Ils gardent leurs données et les renvoient après la réparation. Trois séries suivent
+ces pannes : `mirador_ecritures_echec_total{base}`, `mirador_logs_lignes_perdues_total` et
+`mirador_logs_blocs_abimes_total`.
 
 ## Canaux de notification
 
-1. Afficher les réglages, les enregistrer dans un fichier, ajouter le canal :
+Un canal est l'endroit où partent les messages : Telegram, ntfy, mail… Tout se règle dans Réglages › Notifications. En
+ligne de commande, l'exemple ci-dessous met en place Telegram et le heartbeat.
+
+1. Enregistrez les réglages actuels dans un fichier :
 
    ```bash
    MS notif > notif.json
    ```
 
-   Dans `"canaux"`, ajouter par exemple (le jeton est celui du bot actuel,
-   le `chat` celui du groupe Telegram) :
+   Dans `"canaux"`, ajoutez le jeton de votre bot et le `chat`, c'est-à-dire l'identifiant numérique du groupe Telegram
+   (`-100…`). Pour le heartbeat, créez un moniteur réservé à Mirador dans HetrixTools ou un service équivalent.
 
    ```json
    "telegram": {"actif": true, "jeton": "123456789:ABC…", "chat": "-100…",
@@ -714,18 +773,17 @@ réparation. Séries : `mirador_ecritures_echec_total{base}`,
    "heartbeat": {"actif": true, "url": "https://…hetrixtools…", "intervalle": "1m"}
    ```
 
-   Pour le heartbeat, créer un **nouveau** moniteur HetrixTools pour mirador
-   (celui d'Alertmanager reste pour l'ancienne stack).
-
-2. Enregistrer (les secrets sont chiffrés ; ensuite `notif` affiche `***`,
-   et on peut renvoyer le fichier avec `***` pour garder un secret) :
+2. Renvoyez le fichier, puis supprimez-le :
 
    ```bash
    MSI notif-reglages - < notif.json
    rm notif.json        # il contenait les secrets en clair
    ```
 
-3. Tester, puis consulter l'état :
+   Les secrets sont chiffrés sur le serveur. Ensuite, `notif` affiche `***` à leur place ; laissez `***` dans le fichier
+   pour garder un secret tel quel.
+
+3. Envoyez un message de test, puis regardez l'état :
 
    ```bash
    MS notif-tester telegram
@@ -733,35 +791,33 @@ réparation. Séries : `mirador_ecritures_echec_total{base}`,
    MS envois               # historique
    ```
 
-Bouton « Acquitter » : avec `"acquitter": true`, chaque alerte Telegram
-porte un bouton ; un appui arrête les rappels (noté « telegram:ID » dans
-l'historique). `"acquitteurs": [123456789]` limite le bouton à ces comptes
-Telegram (vide = tout membre du groupe). Le bot ne lit que les appuis sur
-ses boutons, jamais les messages du groupe. Le chat doit être l'identifiant
-numérique du groupe (`-100…`).
+Rien ne part tant que vous n'avez pas lancé `MS mode actif`. Cette commande est refusée si le canal principal n'est pas
+configuré.
 
-Secours et inversion : `"principal": "telegram", "secours": "ntfy"` ;
-pour inverser, échanger les deux valeurs et renvoyer le fichier.
-`"tous": ["critical"]` envoie les critiques sur tous les canaux actifs.
-Un ntfy ou un serveur SMTP du réseau local demande `"reseau_prive": true`.
-Même ainsi, la machine du serveur (127.0.0.1, ::1) et le lien local
-(169.254.x, dont les métadonnées du cloud) restent refusés (SPEC § 181).
+### Le bouton « Acquitter » de Telegram
 
-Le mode reste **ombre** tant que `MS mode actif` n'a pas été lancé (refusé
-si le canal principal n'est pas configuré).
+Avec `"acquitter": true`, chaque alerte Telegram porte un bouton. Un appui arrête les rappels et laisse « telegram:ID » dans
+l'historique. `"acquitteurs": [123456789]` réserve le bouton à ces comptes Telegram ; une liste vide l'ouvre à tout le
+groupe. Le bot ne lit que les appuis sur ses boutons, jamais les messages du groupe.
 
-## Comparaison avec vmalert
+### Canal de secours
 
-Supprimée le 08/12 (SPEC § 161) : l'ancienne supervision est arrêtée depuis
-le 24/11. Les commandes `vmalert-reglages` et `comparer-vmalert` n'existent
-plus ; la table des écarts et le réglage sont effacés à la mise à jour.
+`"principal": "telegram", "secours": "ntfy"` fait partir les alertes sur ntfy quand Telegram est en panne. Pour inverser,
+échangez les deux valeurs et renvoyez le fichier. `"tous": ["critical"]` envoie les alertes critiques sur tous les canaux
+actifs.
+
+### Serveur ntfy ou SMTP local
+
+Un ntfy ou un serveur SMTP de votre réseau local demande `"reseau_prive": true`. Même avec ce réglage, Mirador refuse la
+machine du serveur (127.0.0.1, ::1) et le lien local (169.254.x, où se trouvent les métadonnées du cloud).
 
 ## Interface web (secours)
 
-L'interface remplace la plupart de ces commandes (`docs/interface-web.md`).
-Si on ne peut plus y entrer :
+L'interface remplace la plupart de ces commandes ; elle est décrite dans [Interface web](interface-web.md). Si vous ne
+pouvez plus y entrer, passez par ces commandes, toujours après `MS` :
 
-- `utilisateurs` : liste des comptes ;
-- `utilisateur-secours NOM` : mot de passe provisoire (affiché une fois), 2FA
-  et lien de connexion unique effacés, compte réactivé ;
-- `console-ips-vider` : vide la liste d'adresses autorisées de l'interface.
+| Commande | Effet |
+|---|---|
+| `utilisateurs` | Affiche la liste des comptes |
+| `utilisateur-secours NOM` | Donne un mot de passe provisoire (affiché une fois), efface la 2FA et le lien de connexion unique, réactive le compte et ferme ses sessions |
+| `console-ips-vider` | Vide la liste d'adresses autorisées de l'interface |

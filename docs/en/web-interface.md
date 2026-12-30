@@ -1,37 +1,39 @@
 # mirador-server web interface
 
-Reference: SPEC § 18. Nothing here is applied automatically: you run the
-commands yourself.
+The web interface is where you watch your machines and set up Mirador day to day. This page explains how to open it
+for the first time, protect it, get back in if you're locked out, and what each page of the menu holds.
 
-## 1. First administrator
+<a id="1-first-administrator"></a>
+## First administrator
 
-- No account exists at the start. At startup, the server writes a
-  **single-use token** to its log:
+There's no account to begin with. At startup, the server writes a single-use token to its log, and you use it to
+create the first administrator.
 
-  ```bash
-  docker logs mirador-server 2>&1 | grep mirador_premier_
-  ```
+1. Read the token in the log:
 
-- Open `https://CONSOLE/first-admin`, paste the token, choose a name and
-  a password (at least 12 characters).
-- Log in: **2FA is mandatory**; scan the QR code with an app (Aegis,
-  FreeOTP…) and enter a code.
-- The token works only once; it changes at each restart as long as no
-  account exists.
+   ```bash
+   docker logs mirador-server 2>&1 | grep mirador_premier_
+   ```
 
-## 2. nginx (console vhost)
+2. Open `https://CONSOLE/first-admin`, paste the token, then choose a name and a password of at least 12 characters.
+3. Log in. Two-factor authentication (2FA) is mandatory: scan the QR code with an app such as Aegis or FreeOTP, then
+   enter the code it shows.
 
-A vhost **dedicated** to the interface (port 9441). The agents stay on the
-ingestion vhost (`location /api/agent/` → 9440): do not put `/api/agent/`
-here.
+The token works only once. As long as there's no account, it changes every time the server restarts.
 
-`/etc/nginx/conf.d/02-mirador.conf` (`http` context):
+<a id="2-nginx-console-vhost"></a>
+## Configure nginx
+
+The interface listens on port 9441 and needs its own vhost. The agents keep theirs, the ingestion vhost
+(`location /api/agent/` → 9440): don't put `/api/agent/` in the interface vhost.
+
+Start with the login rate limit, in `/etc/nginx/conf.d/02-mirador.conf` (`http` context):
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=mirador_connexion:1m rate=10r/m;
 ```
 
-`/etc/nginx/sites-available/CONSOLE` (replace CONSOLE with the chosen name):
+Then create `/etc/nginx/sites-available/CONSOLE`, replacing CONSOLE with the name you chose:
 
 ```nginx
 server {
@@ -74,98 +76,97 @@ server {
 }
 ```
 
-- `Host $host` is **required**: without it, forms may be refused
-  ("request refused (origin)") on an old browser.
-- `MIRADOR_PROXY` (startup file) = gateway of the `obs` network
-  (`docker network inspect obs --format '{{(index .IPAM.Config 0).Gateway}}'`);
-  otherwise all clients seem to come from nginx (lockout shared by all).
-- With `MIRADOR_PROXY` (and without TLS done by mirador), the interface
-  only answers nginx and the machine itself (healthcheck): another
-  container on the `obs` network gets "403 accès direct refusé" (direct
-  access refused). If the whole interface answers 403, `MIRADOR_PROXY` is
-  wrong: the server log gives the address seen ("connexion directe
-  refusée", ip=…).
+Two settings deserve attention:
 
-Check:
+- **The `Host $host` header is required.** Without it, an old browser may have its forms rejected with the message
+  “request refused (origin)”.
+- **`MIRADOR_PROXY`**, in the startup file, must hold the gateway of the `obs` network. This command prints it:
+  `docker network inspect obs --format '{{(index .IPAM.Config 0).Gateway}}'`. Without this setting, every client seems
+  to come from nginx, so locking out one of them locks out everybody.
+
+When `MIRADOR_PROXY` is set and Mirador doesn't handle TLS itself, the interface only answers nginx and the machine it
+runs on (for the healthcheck). Another container on the `obs` network gets “403 accès direct refusé”. If the whole
+interface answers 403, the value of `MIRADOR_PROXY` is wrong: look for “connexion directe refusée” in the server log,
+where the `ip=` field gives the address it saw.
+
+To check the result:
 
 ```bash
-curl -sI https://CONSOLE/connexion | grep -iE '^HTTP|content-security|x-frame|strict-transport'
+curl -sI https://CONSOLE/login | grep -iE '^HTTP|content-security|x-frame|strict-transport'
 curl -s https://CONSOLE/sante     # {"etat":"ok"}
 ```
 
-## 3. Roles and sensitive actions
+<a id="3-roles-and-sensitive-actions"></a>
+## Roles and sensitive actions
 
-- **admin**: everything; **read-only**: viewing only.
-- **Limited access** (read-only accounts only): Users › “Modify” ›
-  **Access**, select one or more **sites**, or one or more **groups**
-  (not both). Nothing selected = the whole fleet.
-  - The account only sees **Machines**, **Alerts** and **Logs**, filtered
-    to the machines of those sites (or groups), and “My account”.
-  - Charts, alerts, logs and lists show nothing else, even when the page
-    address is changed by hand.
-  - Other pages (overview, dashboards, settings…) are refused; the home
-    page opens Machines.
-  - A machine moved to another site leaves the access right away.
-  - Making the account “admin” removes the limit.
-- The **2FA code is asked for again** for: accounts, security, enrolment
-  tokens and tokens, deleting machines or rules, agent updates, reducing
-  retention, notification and backup settings, configuration import.
-  Since 16 Nov, also for: ingestion address, rules (edit, disable,
-  import), maintenance windows, inhibitions, dependencies, silences
-  longer than 24 h, export with encrypted secrets.
-  Since 28 Nov, also for: scheduled tasks (create a task to report, "New
-  address", "Stop tracking", "Do not monitor" a VM), public status page
-  (enabling it or saving it while enabled, "New address"; disabling it
-  does not ask).
-  Since 12 Dec, also for: excluded machines of a rule.
-  Since 24 Dec, also for: approving a machine, its site and group,
-  renaming a site, "Back up now", extending the delay of a task, message
-  templates, web traffic (sources and settings), disabling an incoming
-  webhook.
-- **Always a code entered again**, even in admin mode: accounts
-  ("Users", password, 2FA, passkeys, recovery codes), security settings,
-  import of the "securite" part, "Close all others" (sessions), adding a
-  known SSH address (Settings › Security; "It's me" on an alert follows
-  admin mode).
-- **Admin mode**: after a correct code, no more code for a few minutes
-  (except the "always" list above). If the mode is closed, a dialog asks
-  for the code when sending; you can also open it in "My account".
-- **Users** (admin): "Clear 2FA" also asks for a new password (temporary,
-  to give to the person), like `utilisateur-secours`. "Change password"
-  also clears the account's passkeys and recovery codes (box ticked by
-  default).
-- Changing a channel's address (ntfy, e-mail, Olvid, UniFi, SNMP) requires
-  **entering its secret again**.
-- Changing the **address list** or **your own role**: must be confirmed
-  within 2 minutes (red banner at the top), otherwise the old value comes
-  back.
+An account has one of two roles: **admin**, which can do everything, or **read-only**, which looks but changes
+nothing. Even an administrator has to give a new 2FA code for actions that affect security.
 
-## 4. CrowdSec
+### Limit an account to part of the fleet
 
-Each failure is written to the server log, in a fixed format:
+A read-only account can be limited to certain machines. In Users, open “Edit”, then under “Access” choose one or more
+sites, or one or more groups (one or the other, not both). With nothing selected, the account sees the whole fleet.
+
+- The account only has the **Machines**, **Alerts** and **Logs** pages, filtered to those machines, and “My account”.
+  The home page opens Machines.
+- The other pages (overview, dashboards, settings…) are refused. Charts, alerts, logs and lists show nothing else,
+  even if the person edits the page address by hand.
+- A machine that moves to another site leaves the account's view right away.
+- If you make the account an admin, the limit goes away.
+
+### Actions that ask for the 2FA code again
+
+| Subject | Actions concerned |
+|---|---|
+| Accounts and security | Accounts, security settings, install tokens and machine tokens |
+| Machines | Approve, delete, change the site or group, rename a site |
+| Agents | Updates, ingestion address |
+| Alert rules | Edit, disable, delete, import, exclude machines |
+| Silences and maintenance | Maintenance windows, inhibitions, dependencies, silences longer than 24 h |
+| Notifications | Settings, message templates, disabling an incoming webhook |
+| Scheduled tasks | Create a task that reports in, “New address”, “Stop tracking”, extend a task's allowed delay, “Do not monitor” a VM |
+| Mirador's own data | Shorten retention, backup settings, “Back up now”, import a configuration, export with encrypted secrets |
+| Public status page | Turn it on, save it while it's on, “New address” (turning it off doesn't ask for a code) |
+| Web traffic | Sources and settings |
+
+### Admin mode
+
+After a correct code, **admin mode** opens: you don't have to enter the code again for a few minutes
+([duration and setting](help.md#securite-mode-admin)). If it's closed, a dialog asks for the code when you submit. You
+can also open it yourself in “My account”.
+
+A few actions always ask for a code, even in this mode:
+
+- Accounts: the Users page, password, 2FA, passkeys, recovery codes;
+- Security settings, and importing the “securite” part;
+- “Close all others” for sessions;
+- Adding a known SSH address in Settings › Security. The “It's me” button on an alert does follow admin mode.
+
+### Other safeguards
+
+- **Clearing an account's 2FA**: “Clear 2FA” on the Users page also asks for a new, temporary password, which you pass
+  on to the person. The `utilisateur-secours` command does the same thing.
+- **Changing an account's password**: its passkeys and recovery codes are deleted at the same time, unless you untick
+  the box.
+- **Changing a channel's address** (ntfy, email, Olvid, UniFi, SNMP): you have to enter its secret again.
+- **Changing the list of allowed addresses or your own role**: confirm within 2 minutes, in the red banner at the top
+  of the page. Otherwise the old value comes back, so you can't lock yourself out by mistake.
+
+<a id="4-crowdsec"></a>
+## Block failed logins with CrowdSec
+
+Mirador writes every failed login to the interface in the server log, always in the same format. CrowdSec can
+therefore read it and ban the addresses that keep trying:
 
 ```json
 {"level":"WARN","msg":"console : échec de connexion","ip":"203.0.113.9","utilisateur":"admin","raison":"mot de passe faux"}
 ```
 
-Text entered in the "Name" field that does not look like an account name
-is written as `"utilisateur":"(invalide)"` (a password typed in the wrong
-place does not go into the log).
+If the text entered in the “Name” field doesn't look like an account name, the log contains
+`"utilisateur":"(invalide)"`. A password typed in the wrong place doesn't end up there.
 
-Security messages (main notification channel, at most 1 per hour and per
-subject):
-
-- wrong 2FA code after a correct password;
-- account locked;
-- successful login from a new address (also at the first login after a
-  server restart).
-
-Progressive lockout: each new lock of the same address or the same
-account lasts twice as long (15 min, 30 min, 1 h… 24 h at most).
-Lift everything: `utilisateur-secours` (§ 5).
-
-Ready-made files (to review and adapt): `deploy/crowdsec/mirador-logs.yaml`
-(parser) and `deploy/crowdsec/mirador-bf.yaml` (scenario). Acquisition:
+The files to give CrowdSec are ready for you to review and adapt: the parser `deploy/crowdsec/mirador-logs.yaml` and
+the scenario `deploy/crowdsec/mirador-bf.yaml`. All that's left is to declare the source:
 
 ```yaml
 # /etc/crowdsec/acquis.d/mirador.yaml
@@ -176,7 +177,24 @@ labels:
   type: mirador
 ```
 
-## 5. Recovery (you can no longer log in)
+### Security messages
+
+Mirador also warns you itself, on the main notification channel, at most once an hour per subject:
+
+- A wrong 2FA code after a correct password;
+- A locked account;
+- A successful login from a new address. The first login after a server restart counts as one.
+
+### Lockout
+
+After too many failures, the address or the account is locked, for 15 minutes by default. Each new lock of the same
+address or account lasts twice as long: 30 minutes, 1 hour, and so on up to 24 hours. To lift everything, use
+`utilisateur-secours`, described [below](#get-back-in).
+
+<a id="5-recovery-you-can-no-longer-log-in"></a>
+## Get back in
+
+Run these commands on the server when the 2FA is lost, the password forgotten or the address list wrong:
 
 ```bash
 # 2FA lost or password forgotten: temporary password, 2FA erased
@@ -187,289 +205,555 @@ docker exec mirador-server /mirador-server -config /etc/mirador/server.conf cons
 docker exec mirador-server /mirador-server -config /etc/mirador/server.conf utilisateurs
 ```
 
-Takes effect within 10 s, without a restart. A server restart closes all
-sessions (they are in memory).
+They take effect within 10 seconds, without a restart. Restarting the server closes every session, except those of
+trusted devices.
 
-## 6. Pages
+<a id="6-pages"></a>
+## The pages of the menu
 
-| Page | Content |
+The pages are listed here in menu order: four that are always visible, then four groups you can unfold. Some only
+appear once you've turned on the feature or set up the server they need, and others are for administrators only; it's
+stated when that's the case. Everyone can [rearrange their own menu](help.md#left-menu).
+
+### Always visible
+
+#### Overview
+
+This is the home page: machines, silent machines, current alerts, notification channels, backup, storage and the state
+of the fleet. It refreshes every minute, and pauses when the tab is hidden.
+
+The machine table adapts to what you're looking for:
+
+- **Sort**: click a column title. A second click reverses the order, a third goes back to the order by severity.
+- **“Show”** keeps only the machines that need attention (critical, silent or warning), a single severity, or those
+  with items [to review](#choose-what-is-monitored-on-each-machine).
+- **“Filter”** searches the name, site, type and group.
+- **“Columns”** hides columns.
+
+Sorting and columns are remembered in the browser.
+
+#### Alerts
+
+The page shows current alerts, with those open for 7 days or more kept apart. From an alert, you can acknowledge it to
+say you're on it, set a silence in one click, or open a prefilled form for another duration or a recurring maintenance
+window.
+
+The **Silences and maintenance** tab groups silences, maintenance windows, inhibitions and dependencies. You pick the
+target from lists (alert, machines, label), for a duration or until a date, and a preview shows the alerts affected.
+Everything can be edited later. A calendar shows the month's silences and maintenance windows. An inhibition is
+written without PromQL: “while this alert is ongoing, mute … on the same machine”.
+
+The **Deliveries** tab lists the messages sent. The **History** tab brings together events, incidents, uptime, the
+[monthly report](help.md#rapport-du-mois) to print, and site outages, with a summary of the data caught up afterwards.
+When all the machines of a site go silent at once, you get a single message, “Site X unreachable”, and a banner
+appears.
+
+#### Logs
+
+This is where you search the logs of the whole fleet. Tabs separate the sources (“All”, “System”, “Docker”,
+“Devices”), and the “Unit” or “Container” filter is brought forward depending on the tab. Each line shows its source
+and program.
+
+- **Search**: it returns the 2,000 most recent lines. The chart counts over the whole period.
+- **Reading**: repeats are folded, a top list shows the most frequent messages, and a JSON message is formatted in the
+  details. Addresses, numbers, keys, HTTP codes and errors are coloured; untick “Colors” for plain text.
+- **Docker**: the level of a line is guessed from the message (`level=error`, `[warn]`, `ERROR`…). The “stderr” mark
+  doesn't appear on an info, notice or debug line.
+
+#### Cybersecurity
+
+This page, for administrators only, opens on “To handle”: what needs action, sorted by severity, topic or machine,
+with the age of each item and what has been settled. The other tabs give each machine's security check-up with its
+score out of 100, SSH keys and logins, who has access to what and departures, attacks, what can be seen from the
+Internet, the timeline, and a monthly report to print. [Help](help.md#cybersecurity)
+
+### Infrastructure
+
+#### Machines
+
+This is the list of your machines, and where you add new ones. The install command contains a token, which you can tie
+to a name, a site, a type and a group. The new machine then waits for [your approval](help.md#machines-en-attente);
+you can still correct its name at that point.
+
+A machine's page gathers everything Mirador knows about it:
+
+- **Right now**: click a tile for details (CPU per core, memory, disks, network). Your
+  [free-text notes](help.md#notes-machine) are shown above the tabs.
+- **Packages and Services**: these foldable blocks open by themselves when there's a problem.
+- **Activity tab**: a timeline of the last 7 days shows alerts, outages, sending gaps and changes. The
+  [work log](help.md#carnet) keeps a record of what you've done on the machine.
+- **System tab**: summary, inventory, and the [vulnerabilities fixed](help.md#failles-cve) by each security package if
+  you've turned that feature on.
+- **Machine settings**: labels, addresses, token, target agent version, deletion. If you rename the machine, the
+  history of the old name follows it in graphs and logs.
+- **“If it goes down”**: this button shows [what would go down with it](help.md#si-elle-s-arrete).
+
+The other tabs of the Machines page cover the whole fleet.
+
+**System updates** shows pending packages (apt, dnf, zypper) read by the agents, by machine or by package, and how
+long they've been pending. The orange badge counts the machines that have security updates. Mirador installs nothing:
+it gives you the command to copy.
+
+**Inventory** opens on “Hardware and system”: vendor, model, type, BIOS, operating system, CPU and clock sync (NTP) of
+each machine, with search and CSV export. Warranty and end of support are there too, unless you turn that feature off.
+[Help](help.md#inventaire)
+
+| Inventory page | What it shows |
 |---|---|
-| Overview | machines, silent machines, alerts, channels, backup, storage, fleet status (refreshed every minute, paused if the tab is hidden); machine table with bars, sorting, filter, hideable columns, alerts and items "to review" (§ 10) |
-| Machines | enrolment token (optional name, site, type, group), approval (name can be fixed), labels, renaming (history of the old name attached to the new one in graphs and logs), addresses, token, target version, deletion; machine graphs; foldable Packages and Services blocks (open by default if there is a problem); details on click on the "Right now" tiles (CPU per core, memory, disks, network); **free-text notes** above the tabs; **7-day timeline** at the top of the Activity tab (alerts, outages, sending gaps, changes); System tab: summary tiles, Inventory block, "Fixed vulnerabilities" column for security packages (when enabled, [help](help.md#failles-cve)); probe page: "Network path" ([help](help.md#chemin-reseau)) |
-| Updates | published versions, global version, time window, publishing (signed manifest + binary) |
-| Containers | all Docker containers of the fleet, problems first (counter in the menu); CPU and memory every second while the page is open (SPEC § 526); machine and status filters; "Logs" button; "Since" and the package list need an up-to-date agent (SPEC § 42) |
-| Databases | PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Valkey read through their exporter: state, connections, memory, replicas, last export (SPEC § 430 and 431); graphs; SQLite and DuckDB found by the agent: size, growth, last write (SPEC § 427); help to monitor a database. In the menu as soon as there is one (SPEC § 406, [help](help.md#databases)) |
-| Power consumption | watts from UPSes and management cards, kWh and cost per month, 30-day curve; price per kWh and UPS power to be set. In the menu as soon as a device reports its consumption (SPEC § 433, [help](help.md#consommation)) |
-| Backups | every backup, only here (no longer on the Scheduled tasks page, SPEC § 452), whatever the source: Proxmox VE and Backup Server, systemd timers and containers (restic, borg, pg_dump…, recognised by name), ping URL (Healthchecks.io and Uptime Kuma format: `/start`, `/fail`, `/<code>`, size `octets=` and file count `fichiers=`), checked files, Windows Server Backup and Veeam Agent (Windows agent). "With problems" filter, per site, timeline (one dot per run over 24 h, 7 or 30 days: successful, failed, late, and those of the coming days; SPEC § 417), detected backups to follow, machines with no backup at all ("Do not monitor"), PBS datastore space (S3 cache recognised) with their latest verification and cleanup, latest copy per VM or machine (when, where, how many copies), restore tests to record, with a reminder (SPEC § 279), weekly report that can be turned off, "Add a backup" guide per tool. "Backup" setting (automatic / yes / no) in each task's settings. Module can be turned off (Settings › Features). mirador never starts nor restores anything (SPEC § 236) |
-| Domains | under Probes: "To do" with the DNS record to copy; expiry, registrar and lock, certificate, DNS servers, email of each name; changes over 30 days (DNS, registry, website addresses); certificates to check (off by default); "Read again now". One page per domain (`/domains/<domain>`): websites and subdomains, SPF / DKIM / DMARC, encryption, allowed authorities (CAA), notes (SPEC § 393 to 395, 403 and 470, [help](help.md#domains)) |
-| CrowdSec | administrators, once a CrowdSec is set: attacks seen, bans, alerts, search, metrics (SPEC § 504 and 505, [help](help.md#crowdsec)) |
-| Tunnels | administrators, once a Pangolin server is set: tunnel state of each site, Newt version, traffic (SPEC § 411, [help](help.md#tunnels)) |
-| CrowdSec | administrators, once it is set up: alerts and bans of your CrowdSec, banning and unbanning, allowlists (SPEC § 504, [help](help.md#crowdsec)) |
-| Mail | administrators, once a mailcow or Stalwart server is set: messages (overview, logs, antispam and security of each one), queue, quarantine, protection, mailboxes, DMARC reports, status; never the content of a message (SPEC § 375 to 413, [help](help.md#messagerie)) |
-| Cybersecurity | administrators; "To handle" by severity, topic or machine, with the age of each item and what was settled; Machines (security check-up, score out of 100), Access (SSH keys, logins), People (who opens what, departures), Attacks, Seen from the Internet, Timeline, Monthly report to print (SPEC § 396 to 405, 511 to 514, [help](help.md#cybersecurity)) |
-| Alerts | current, open for 7 days or more shown apart (SPEC § 281), history, details, acknowledgement, one-click silence (or prefilled "Other duration…", "Recurring maintenance…"); silences, maintenance windows, inhibitions, dependencies, editable after adding, target picked from lists (alert, machines, one label) with a preview of the affected alerts, duration or end date (SPEC § 215); sent messages; site outages (summary of data catch-up, SPEC § 39). When all machines of a site go silent at the same time: a single "Site X unreachable" message and a banner. Silences and maintenance page: **monthly calendar** (recurring maintenance windows unfolded, silences) |
-| Rules | list by group (collapsed, except those with an alert or an error), search and filters (alerting, disabled, in error, with excluded machines); templates, form, test over 24 h or 7 days, compared with the saved rule (SPEC § 428); **excluded machines** of a rule, or a whole group / site that follows the fleet ("Exclude…" button, or "Stop alerting for this machine" on an alert: no end date, also for template rules); YAML Import / export and Changes tabs (audit log filtered on the rules) |
-| Logs | source tabs (All · System · Docker · Devices; Unit or Container filter shown first), source badge and program on each line, container « stderr » (not shown on an info, notice or debug line), level of Docker lines guessed from the message (level=error, [warn], ERROR…); bounded search (2,000 most recent lines), chart counted over the whole period, repeats folded, top list; colours (addresses, numbers, keys, HTTP codes, errors…), a « Colors » box for plain text, JSON messages formatted in the details; blocked flows |
-| Dashboards | Linux servers, Proxmox, OPNsense, Synology, UniFi, Certificates (converted from Grafana dashboards), and those created here; all editable (§ 9) |
-| Blocked flows | in the menu, under Network (SPEC § 452): flows blocked by the firewalls, live, on a world map and on "My network"; block list ([details](server-administration.md)) |
-| Wall display | `/wall` (menu, under Dashboards): for a wall display, same banner as the overview, machines to look at first, gauges, alert text in the tiles, Full screen button; fits the screen even with hundreds of machines; `/wall?site=…` for a single site (SPEC § 235) |
-| Settings | features (everything that can be turned on or off: modules, IPAM, GeoIP, vulnerabilities of updates, Explorer, status page, single sign-on, mail, tunnels; what leaves the server is stated), notifications, (Olvid), retention, mirador backup, sites / types / configuration groups, access (users, security, single sign-on, audit: SPEC § 452), interface (time zone, language, addresses, appearance), export / import; same names and same order in the tabs and the cards. At the bottom, "Elsewhere in mirador": the settings stored with what they relate to (agent configuration and updates in Machines, silences in Alerts, users, security, audit) |
-| Agent configuration | tab in Machines: default → group → machine |
-| System updates | tab in Machines: pending packages (apt, dnf, zypper) read by the agents; by machine or by package, "Pending since", command to copy (mirador installs nothing); orange badge = machines with security updates (SPEC § 233) |
-| Inventory | tab in Machines: vendor, model, type, BIOS, OS, CPU and clock sync (NTP, server in use, SPEC § 426) of each machine, search, CSV export; warranty and end of support, module can be turned off (SPEC § 280) ([help](help.md#inventaire)) |
-| Disks, VM sizing, Deadlines | tabs in Machines › Inventory: health of every disk, `smartctl` commands to copy (SPEC § 491, [help](help.md#disques)); VMs too large or too small (SPEC § 492, [help](help.md#taille-des-vm)); every end date in the fleet (SPEC § 494, [help](help.md#echeances)) |
-| Compare, Off-site, Work log | tab in Machines › Inventory: two machines side by side (SPEC § 499, [help](help.md#comparer)); tab in Backups: what has no copy elsewhere (SPEC § 497, [help](help.md#hors-site)); a machine's page › Activity: what you did on it (SPEC § 498, [help](help.md#carnet)) |
-| Contracts and licences, If it goes down, Recovery | bottom of the Deadlines page: what you write by hand, with an alert before the date (SPEC § 500, [help](help.md#echeances)); button on a machine's page: what goes down with it (SPEC § 501, [help](help.md#si-elle-s-arrete)); tab in Machines › Inventory, administrators: in which order to switch everything back on, to download beforehand (SPEC § 502, [help](help.md#dossier-de-reprise)) |
-| Space to reclaim | tab in Containers: Docker images and volumes without a container, build cache, commands to copy (SPEC § 496, [help](help.md#place-docker)) |
-| Internet connection, Monthly report | tab in Probes: losses and bad hours per site (SPEC § 493, [help](help.md#connexion-internet)); Alerts › History: the fleet's month, to print (SPEC § 495, [help](help.md#rapport-du-mois)) |
-| Users, Security, Audit | Settings › Access (SPEC § 452): accounts, sessions, lockout, address list, audit log |
-| Mirador health | what keeps mirador running: server, collectors, agents, and what the server fetches from outside; "to look at" only when a failure lasts (SPEC § 270, 335 and 414) |
+| Disks | The health of every disk, and `smartctl` commands to copy. [Help](help.md#disques) |
+| VM sizing | VMs that are too large or too small. [Help](help.md#taille-des-vm) |
+| Deadlines | Every end date in the fleet. At the bottom, your contracts, licences and subscriptions, with an alert before the date. [Help](help.md#echeances) |
+| Compare | Two machines side by side. [Help](help.md#comparer) |
+| Recovery | For administrators, the order in which to switch everything back on, to download beforehand. [Help](help.md#dossier-de-reprise) |
 
-**Picking machines** (SPEC § 216): the same picker everywhere (silences,
-maintenance windows, dependencies, Sites and groups, Excluded machines,
-Known SSH addresses, New rule). Type part of the name, filter by site or
-group, check; "Check all" takes the displayed results (50 at most);
-"+ whole site X" / "+ whole group Y" takes the whole site or group. Chosen
-machines are checked boxes: uncheck to remove. Without JavaScript, paste
-the names in the field provided. **Edit** also exists for recipients per
-site or group, known SSH addresses and saved log searches (✎).
-Inhibitions: "while this alert is ongoing, mute … on the same machine",
-without PromQL, with a preview.
+**Agents** is about the agents themselves. “Agent updates” lists the published versions and sets the fleet version and
+the time window; you can also publish a version there (signed manifest and binary). “Agent configuration” applies in
+layers: the defaults, then the group's values, then the machine's.
 
-Colours and shapes: in **My account**, the "Colours and shapes" box adds
-a sign to the state colours (✓ good, ▲ warning, ✕ error, ● info), useful
-when red and green are hard to tell apart. Kept in the account. All text
-colours have a contrast of at least 4.5:1, in light and dark themes.
+#### Containers
 
-Theme: **Day / Night / Auto** at the bottom of the menu (Auto follows the
-computer or the phone). The choice is kept in each user's account; the
-theme in Settings › Interface is used for accounts that have chosen
-nothing.
+All the containers of the fleet are here, those with a problem first; the menu shows how many there are. CPU and
+memory update every second while the page is open. You can filter by machine and by state, and the “Logs” button opens
+the container's logs. The “Since” column and the package list need an up-to-date agent.
 
-Help: **With help / Without help**, just above (kept in the account).
-"Without help" hides the help texts under the fields; warnings stay.
-The detailed help is in [`help.md`](help.md) ("Learn more" links).
+The **Space to reclaim** tab shows Docker images and volumes without a container and the build cache, with the
+commands to copy. [Help](help.md#place-docker)
 
-## 7. Olvid from the interface
+#### Applications
 
-1. Settings › Notifications › Olvid › **setup assistant**
-   ([olvid.md](../olvid.md) § 0, French): start the daemon (`olvid`
-   profile of the compose file), paste its admin key; mirador creates the
-   bot and turns Olvid on. The "Olvid" tab only appears once Olvid is
-   turned on.
-2. Settings › Olvid: in the Olvid app on the phone, *add a contact* and
-   scan the bot's QR code.
-3. The request appears in "Pending invitations": **Accept**, then
-   exchange the 4-digit codes (the one shown here, to enter on the phone;
-   the one on the phone, to enter here).
-4. Choose the discussion that receives the alerts (2FA code), then "Test
-   Olvid" in Settings › Notifications.
+An application groups what keeps one service running: machines, containers, probes. You see its state at a glance:
+down if an item marked as key has a problem, degraded if it's another one. Mirador suggests some based on your
+containers; you can also build your own.
 
-## 8. GeoIP
+#### Databases
 
-- Automatic: the server downloads the DB-IP database every month (first
-  try 5 min after startup). It must be able to reach
-  `https://download.db-ip.com` outbound.
-- Status and disabling: Settings › Features.
+The page appears as soon as Mirador monitors a database. PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Valkey are
+read through their exporter: state, connections, memory, replicas, last export and graphs. The agent finds SQLite and
+DuckDB files by itself, and gives their size, growth and last write. [Help](help.md#databases)
 
-## 9. Editing dashboards (admins)
+#### Scheduled tasks
 
-- **Dashboards** › "Manage dashboards": create, duplicate, export (JSON),
-  import (Grafana export or mirador dashboard), delete (2FA code).
-- The 6 **built-in** dashboards are offered (at the bottom of the
-  Dashboards page): "Preview" then "Install". Once installed, they can be
-  edited and deleted like the others; "Restore the original" puts back
-  the shipped version; a deleted built-in dashboard is offered again.
-- In a dashboard, "Edit this dashboard":
-  - **drag and drop** the panels (also from one row to another) and the
-    rows by their ⠿ handle; saved on drop;
-  - **width** of each panel: auto, ¼, ⅓, ½, ⅔, ¾, full;
-  - rows: add, rename, fold, delete;
-  - queries: **ready-made query** (list by theme, including
-    temperatures), **assistant without PromQL** (metric, calculation,
-    grouping, filter), and under each query a **live check** (error,
-    explanation in plain language, clickable labels for the legend,
-    suggested unit);
-  - panel: type (line, number, bars, table), PromQL queries, unit, color
-    thresholds, texts instead of values, columns; **Preview** button
-    before saving;
-  - properties: title, description, period, filters.
-- Every change is checked (restricted PromQL language) and written to the
-  audit log. Two tabs open: the second change is refused ("the dashboard
-  changed in the meantime").
-- On a phone, drag and drop is not guaranteed: use a computer for the
-  layout.
+Crons, timers and scheduled containers: the page checks that each task runs on time and succeeds. You track the ones
+the agents have detected, or add one that tells Mirador about each run by calling an address. Backups have their own
+page.
 
-## 10. Choosing what is monitored on each machine
+#### Backups
 
-On a machine's page, "To monitor on this machine" block (SPEC § 19).
+Every backup is gathered here, whatever the tool. Mirador reads or receives them; it never starts or restores any. It
+knows these sources:
 
-- **Detected, to review**: what the agent found and is not monitored yet
-  (fans, ZFS pools, software RAID, new services). Choose "Monitor",
-  "Ignore" or leave "Later".
-- **Monitored**: what the machine sends. A red dot flags a problem.
-  "Remove" stops sending (and so the related alerts); the history stays.
-- **Ignored or not present**: "Restore" puts back the default value.
-- Type the **2FA code**, then "Save choices" (or "Monitor all" /
-  "Ignore all"). The machine applies the choice at its next request
-  (5 min at most); the agent restarts by itself.
-- "Apply to: the whole group" saves the choice for all machines of the
-  configuration group. Services stay per machine.
-- **systemd services**: by default, all services started at boot are
-  tracked automatically. With "New services: suggest them to me before
-  monitoring them", those tracked today stay tracked, and each new
-  service appears in "to review".
-- An agent that is too old shows a message: the new settings are greyed
-  out until it is updated; the rest works.
-- Removing "SMART disks", "Firewall" or "Certificates" stops sending, not
-  the machine's root helper. To stop it too: `MIRADOR_SMART=non`
-  (or `MIRADOR_PAREFEU=non`) in `/etc/mirador-agent/agent.conf`.
-- **Item by item** (SPEC § 21, recent agent):
-  - "System: disks, interfaces, mounts": keep or remove a specific disk,
-    network interface or mount point; "Restore" puts it back;
-  - "Certificates": the list of certificates found, with the days left;
-    keep or remove each one. "Add paths": one per line, for example
-    `/etc/nginx/ssl/*.crt`. Rules: under `/etc`, `/opt`, `/srv`,
-    `/var/lib` or `/usr/local`, name ending in `.pem`, `.crt`, `.cer` or
-    `.cert`, never a private key, 3 wildcards at most, 20 paths.
-    Read at the next run of the root helper (15 min at most);
-  - a machine can refuse the paths coming from the interface:
-    `MIRADOR_CERTIFICATS_DISTANTS=non` in its local file.
-- **"To review" signal**: orange counter on "Machines" in the menu
-  (number of machines concerned), "To review" column in the machine list
-  and the overview, badge next to the machine name.
+- Proxmox VE and Proxmox Backup Server;
+- systemd timers and containers whose name points to a backup (restic, borg, pg_dump…);
+- A signal sent to an address, in Healthchecks.io or Uptime Kuma format: `/start`, `/fail`, `/<code>`, with the size
+  (`octets=`) and the number of files (`fichiers=`);
+- A backup file or folder whose date and size Mirador checks;
+- Windows Server Backup and Veeam Agent, read by the Windows agent.
 
-Overview:
+The “Add a backup” button guides you tool by tool. If a task is recognised wrongly, its “Backup” setting (automatic,
+yes or no) corrects it.
 
-- a click on "Machine", "Status", "CPU", "Memory", "Disk", "Alerts",
-  "To review" or "Seen" sorts; a second click reverses; a third goes back
-  to the order by severity;
-- "Show" keeps only the machines that need attention (critical, silent
-  or warning), a single severity, or those that have items to review;
-- "Filter" searches in the name, site, type and group;
-- "Columns" hides columns; sorting and columns are kept in the browser.
+You can filter the list by site or on “With problems”. The tabs then give you:
 
-## 11. Recovery codes and passkeys ("My account")
+- **Timeline**: one dot per run over 24 hours, 7 or 30 days (successful, failed, late), and those of the coming days.
+- **Coverage**: the machines with no backup at all. “Do not monitor” sets aside those that don't need one.
+- **Copies per VM**: the latest copy of each VM or machine, where it is, and how many there are.
+- **Off-site**: what has no copy elsewhere. [Help](help.md#hors-site)
+- **Storage**: the space on Proxmox Backup Server datastores, their latest verification and latest cleanup. An S3
+  cache is recognised.
+- **Restore tests**: the restores you've tried, with a reminder to do it again.
 
-SPEC § 20.
+A report goes out every week, and you can turn it off. To turn off the whole page: Settings › Features.
 
-**Recovery codes** (2FA phone lost):
+#### Consumption
 
-- "My account" › "Recovery codes" › 2FA code › "Create 10 new codes".
-  They are shown **only once**: store them in the password manager or on
-  paper.
-- At login, after the password: "Lost phone? Use a recovery code". A code
-  works only once.
-- Once logged in: "Two-factor authentication" › "Lost phone" to set up a
-  new 2FA with another recovery code.
-- Each use sends a message on the notification channel.
-- No code left, no phone: `utilisateur-secours NOM` on the server
-  (`docs/en/server-administration.md`).
+The page appears as soon as a UPS or a management card reports its watts. It shows power, kWh and cost per month, and
+a 30-day curve. Give it the price per kWh and, if needed, the UPS's power rating. [Help](help.md#consommation)
 
-**Passkeys**:
+### Network
 
-- "My account" › "Passkeys" › name + 2FA code › "Continue", then
-  "Create the passkey on this device".
-- At login, two ways:
-  - password, then "Use a passkey" instead of the code;
-  - "Log in with a passkey", without a password: the device then asks for
-    its PIN code, fingerprint or face.
-- To forbid passkey-only login: "Security" › untick "Allow login with a
-  passkey alone".
-- You must open the interface by its **domain name over HTTPS** (not by
-  an IP address). nginx must pass the `Host` header (already the case
-  with the configuration in § 2).
-- A passkey only works under the domain where it was created: if the
-  interface domain changes, you must create it again.
+#### Probes
+
+A probe regularly tries a service the way a user would: web page, port, ping or DNS. You choose whether the test runs
+from the server or from a collector on your network. When it fails, the probe's page shows the
+[network path](help.md#chemin-reseau) to the target. [Help](help.md#sondes)
+
+The **Internet connection** tab gives losses and bad hours, site by site. [Help](help.md#connexion-internet)
+
+#### Domains
+
+For each of your domain names, the page follows the expiry date, the registrar and its lock, the certificate, the DNS
+servers and email protection. “To do” lists what's missing, with the DNS record to copy. Further down are the changes
+of the last 30 days (DNS, registry, website addresses). “Read again now” saves you waiting for the next day's reading.
+
+Each domain has its own page (`/domains/<domain>`): websites and subdomains, SPF, DKIM and DMARC, encryption, allowed
+authorities (CAA) and your notes. The “Certificates to check” feature is off by default. [Help](help.md#domains)
+
+#### Mail
+
+This page is for administrators, once a mailcow or Stalwart server is set up. You follow each message's journey
+(overview, log, antispam, security), the queue, quarantine, protection, mailboxes, DMARC reports and the server's
+state. Mirador never reads the content of an email. [Help](help.md#messagerie)
+
+#### Tunnels
+
+Once a Pangolin server is set up, administrators see here the tunnel state of each site, the Newt version and the
+traffic. [Help](help.md#tunnels)
+
+#### Bandwidth
+
+The page shows which machines are using the most network right now, with one value per second when live, or over a
+past period. Star a machine to follow it even when it isn't among the top ones.
+
+#### Blocked flows
+
+These are the packets stopped by your firewalls: live, on a world map, and on “My network”, which shows where they
+come from, what blocks them and what they're aimed at. The [block list](server-administration.md) is managed in the
+same place.
+
+#### CrowdSec
+
+Once your CrowdSec is set up, administrators see its attacks, alerts, bans, metrics and allowlists, with a search. You
+can also ban and unban an address from this page. [Help](help.md#crowdsec)
+
+#### Web traffic
+
+This page requires turning the feature on in Settings › Features. The agent then reads the access logs of your web
+servers, and you see requests, errors, response times and volumes per site. [Help](help.md#trafic-web)
+
+#### IPAM
+
+Once IPAM is turned on, your subnets and their addresses fill in by themselves from the agents and the sources chosen
+in Settings › IPAM. The page points out unknown devices, conflicts and subnets that are nearly full.
+[Help](help.md#ipam)
+
+#### Network map
+
+Mirador draws your network from what it already knows: subnets, machines, hypervisors, containers and switch ports.
+Click an item for its details. [Help](help.md#schema-reseau)
+
+### Analysis
+
+#### Dashboards
+
+Graphs are arranged by topic, and each dashboard can be filtered by site, machine and period. Mirador ships dashboards
+for Linux servers, Proxmox, OPNsense, Synology, UniFi, certificates, databases, containers and UPSes. You can
+[edit them and create your own](#edit-dashboards).
+
+#### Explorer
+
+For administrators, when the feature is on: plot any PromQL query without creating a dashboard.
+
+#### Wall display
+
+`/wall` is made for a screen on the wall: the overview's banner, the machines that need attention first, gauges, and
+alert text in the tiles. Everything fits on the screen, even with hundreds of machines. A button switches to full
+screen, and `/wall?site=…` shows a single site.
+
+### Configuration
+
+#### Rules
+
+Rules decide when an alert fires. They're arranged by group; only the groups with an alert or an error are open.
+Search and filters find the ones that are alerting, disabled, failing or have excluded machines.
+
+- **Write a rule**: start from a template or the form, then test it over 24 hours or 7 days. The result is compared
+  with the saved rule.
+- **Exclude machines**: the rule stops firing for them, with no end date. You can also exclude a whole group or site,
+  which then follows changes in the fleet. Use “Exclude machines…” on the rule, or “Stop alerting for…” on an alert.
+  This works for template rules too.
+- **Tabs**: “Import / export” in YAML, and “Changes”, the audit log filtered on the rules.
+
+#### Integrations
+
+Administrators find here everything Mirador reads and every channel it uses to notify you. An integration that is
+failing turns red. It's also a good starting point for adding a device or a service.
+
+#### Settings
+
+- **Features**: everything that can be turned on or off, including the optional pages, the status page, single
+  sign-on, mail, tunnels and CrowdSec. For each feature, the page states what leaves the server.
+- **Alerts and sending**: notifications, status page, and Olvid if it's turned on.
+- **Data**: retention, Mirador's own backup, configuration export and import.
+- **Server**: server update, certificates, and the interface itself (time zone, language, addresses, appearance).
+- **Access**: users, security (sessions, lockout, address list), single sign-on, audit log. For a read-only account,
+  the audit log replaces with “•••” the mailboxes, IP addresses and accounts that come from administrator-only pages.
+- **Inventory**: sites, types and configuration groups, IPAM, web traffic.
+
+At the bottom, “Elsewhere in mirador” leads to the settings kept with what they relate to: agent configuration and
+updates in Machines, silences in Alerts, items and labels.
+
+#### Mirador health
+
+This page watches Mirador itself: the server, the collectors, the agents, and what the server fetches from outside. A
+service is only marked as needing attention if the failure lasts.
+
+### Pick machines in a form
+
+Silences, maintenance windows, dependencies, sites and groups, excluded machines, known SSH addresses, new rule: the
+same picker is used everywhere to choose machines. Type part of the name, filter by site or group, then tick.
+
+- “Select all” takes the results shown, 50 at most.
+- “+ whole site X” and “+ whole group Y” take the entire site or group.
+- The chosen machines stay visible as ticked boxes: untick one to remove it.
+- If JavaScript is off in the browser, paste the names in the field provided.
+
+Recipients per site or group, known SSH addresses and saved log searches (✎) can also be edited later.
+
+### Theme, colours and help
+
+These choices are kept in your account and follow you from one device to another.
+
+- **“Day”, “Night” or “Auto”**, at the bottom of the menu. “Auto” follows the computer or the phone. The theme in
+  Settings › Interface is used for accounts that haven't chosen anything.
+- **“With help” or “Without help”**, just above. “Without help” hides the texts under the fields, but warnings stay.
+  The details are in the [interface help](help.md), where the “Learn more” links lead.
+- **“Colours and shapes”**, in “My account”, adds a sign to the state colours (✓ good, ▲ warning, ✕ error, ● info). It
+  helps if you find red and green hard to tell apart.
+
+All text colours have a contrast of at least 4.5:1, by day and by night.
+
+<a id="7-olvid-from-the-interface"></a>
+## Install Olvid from the interface
+
+Olvid is an encrypted messaging app where Mirador can send your alerts, through a bot. You install it from the
+interface, except for one step: starting the daemon on the server. The details are in [olvid.md](../olvid.md) (in
+French).
+
+1. In Settings › Notifications › Olvid, open the setup wizard. Start the daemon (`olvid` profile of the compose file),
+   then paste its admin key. Mirador creates the bot and turns Olvid on; the “Olvid” tab only appears in the settings
+   from then on.
+2. Open Settings › Olvid. On your phone, in the Olvid app, choose *add a contact* and scan the bot's QR code.
+3. The request appears in “Pending invitations”. Click “Accept”, then exchange the 4-digit codes: enter the page's
+   code on the phone, and the phone's code on the page.
+4. Choose the discussion that receives the alerts (a 2FA code is asked for), then click “Test Olvid” in
+   Settings › Notifications.
+
+<a id="8-geoip"></a>
+## Address countries (GeoIP)
+
+Mirador can show the country of an IP address. To do that, it downloads the DB-IP database every month, with a first
+try 5 minutes after startup. The server must be able to reach `https://download.db-ip.com` outbound.
+
+You can see the state of the database and turn the feature off in Settings › Features.
+
+<a id="9-editing-dashboards-admins"></a>
+## Edit dashboards
+
+Administrators can change any dashboard, including those shipped with Mirador, and create new ones.
+
+The **Dashboards** page is where you create, duplicate, export as JSON, import and delete a dashboard (deleting asks
+for a 2FA code). You can import a Grafana export or a Mirador dashboard.
+
+The built-in dashboards are offered at the bottom of that page: click “Preview”, then “Install”. Once installed, they
+can be edited and deleted like the others. “Restore the original” puts back the shipped version, and a built-in
+dashboard you've deleted is offered again.
+
+### Change the layout
+
+Open a dashboard, then “Edit”. You can then:
+
+- Drag and drop the panels, even from one row to another, and the rows by their ⠿ handle. It's saved when you drop.
+- Choose the width of each panel: auto, ¼, ⅓, ½, ⅔, ¾ or full.
+- Add, rename, fold or delete a row.
+- Change the dashboard's properties: title, description, period and filters.
+
+Use a computer for the layout: drag and drop isn't guaranteed to work on a phone.
+
+### Edit a panel
+
+A panel can be a line, a number, bars or a table. You set its PromQL queries, unit, colour thresholds, the texts to
+show instead of values, and its columns. The “Preview” button shows the result before you save.
+
+You don't need to know PromQL. “Ready-made query” offers some by topic, including temperatures. An assistant builds
+one from a metric, a calculation, a grouping and a filter. Under each query, a live check gives the error if there is
+one, an explanation in plain language, clickable labels for the legend and a suggested unit.
+
+Every change is checked (only part of the PromQL language is allowed) and written to the audit log. If the same
+dashboard is open in two tabs, the second change is refused: “the dashboard changed in the meantime”.
+
+<a id="10-choosing-what-is-monitored-on-each-machine"></a>
+## Choose what is monitored on each machine
+
+The agent discovers what a machine contains, and you decide what deserves monitoring. It all happens on the machine's
+page, in the “To monitor on this machine” block.
+
+- **“Detected, to review”**: what the agent found and isn't monitored yet, such as fans, ZFS pools, software RAID or
+  new services. Choose “Monitor”, “Ignore” or “Later”.
+- **“Monitored”**: what the machine sends. A red dot flags a problem. “Remove” stops the sending, and so the related
+  alerts too; the history stays.
+- **“Ignored or not present”**: “Restore” puts back the default value.
+
+To finish, type your 2FA code and click “Save choices” (or “Monitor all”, or “Ignore all”). The machine applies the
+choice at its next request, 5 minutes later at most, and the agent restarts by itself.
+
+An orange number on “Machines”, in the menu, counts the machines that have something to review. You'll find them in
+the “To review” column of the machine list and the overview, and by a badge next to their name.
+
+### Apply to a whole group
+
+With “Apply to”, choose the whole group: the choice then holds for every machine in the configuration group. Services
+are the exception, they're set machine by machine.
+
+### systemd services
+
+By default, all the services started when the machine boots are monitored automatically. To stay in control, set “New
+services” to “Suggest them to me before monitoring them”. Those already monitored stay so, and each new service first
+goes through “to review”.
+
+### Disks, interfaces and mounts
+
+Under “System: disks, interfaces, mounts”, you keep or remove a specific disk, network interface or mount point.
+“Restore” puts it back.
+
+### Certificates
+
+Under “Certificates”, the list shows the certificates found and the days left; you keep or remove each one. To look
+for some elsewhere, use “Add paths”, one per line, for example `/etc/nginx/ssl/*.crt`. A path must follow these rules:
+
+- It's under `/etc`, `/opt`, `/srv`, `/var/lib` or `/usr/local`;
+- The name ends in `.pem`, `.crt`, `.cer` or `.cert`, and never points to a private key;
+- It has 3 wildcards at most, and the machine has 20 paths at most.
+
+New paths are read at the root helper's next run, within 15 minutes. A machine can refuse those coming from the
+interface, with `MIRADOR_CERTIFICATS_DISTANTS=non` in its local file.
+
+### Outdated agent, root helper
+
+If the agent is too old, a message says so and the settings it doesn't know are greyed out until it's updated. The
+rest works.
+
+Removing “SMART disks”, “Firewall” or “Certificates” stops the sending, but the machine's root helper keeps taking its
+readings. To stop it too, put `MIRADOR_SMART=non` (or `MIRADOR_PAREFEU=non`) in `/etc/mirador-agent/agent.conf`.
+
+<a id="11-recovery-codes-and-passkeys-my-account"></a>
+## Recovery codes and passkeys
+
+A recovery code gets you in when the phone with your 2FA is lost. A passkey replaces the 2FA code, or even the
+password, with a device's fingerprint, face or PIN code. You create both in “My account”.
+
+### Recovery codes
+
+Prepare them before you need them: “My account” › “Recovery codes”, enter a 2FA code, then “Create 10 new codes”.
+They're shown only once. Keep them in your password manager or on paper.
+
+The day the phone is lost:
+
+1. Log in with your password, then click “Lost phone? Use a recovery code”. A code works only once.
+2. In “Two-factor authentication”, open “Lost phone” and set up a new 2FA with another recovery code.
+
+Each use sends a message on the notification channel. If you have no code and no phone left, run
+`utilisateur-secours NOM` on the server ([server administration](server-administration.md)).
+
+### Passkeys
+
+To create one, go to “My account” › “Passkeys”, give a name and a 2FA code, click “Continue”, then “Create the passkey
+on this device”.
+
+When logging in, there are two ways to use it:
+
+- Enter your password, then “Use a passkey” instead of the code;
+- Or click “Log in with a passkey”, without a password. The device then asks for its PIN code, fingerprint or face. To
+  forbid this second way, untick “Login with a passkey alone (no password)” in Settings › Security.
+
+A few limits to know about:
+
+- Open the interface by its domain name over HTTPS, not by an IP address. nginx must pass the `Host` header, which
+  [the configuration above](#configure-nginx) already does.
+- A passkey only works under the domain where it was created. If the interface changes domain, create it again.
 - The 2FA code is still asked for sensitive actions.
 
-## 12. Shortcuts and binding the token to the machine
+<a id="12-shortcuts-and-binding-the-token-to-the-machine"></a>
+## Shortcuts, and binding the token to the machine
 
-- **Ctrl+K** (or "Go to…" in the menu): go to a machine, a dashboard or a
-  page by typing a few letters.
-- **Series filter**: on a graph with 6 series or more, the "Filter
-  series…" field keeps only those whose name contains the text.
-- **Bind the token to the machine** (machine page › "Edit the
-  machine"): the token is then refused if it is copied to another
-  machine. Unbind it before reinstalling or cloning the machine, or going
-  back to an older agent. If a bound machine goes silent after a
-  reinstall: "Unbind", wait a minute, "Bind".
+**Ctrl+K**, or “Go to…” in the menu, takes you to a machine, a dashboard or a page in a few letters.
 
+On a graph with 6 series or more, the “Filter series…” field keeps only those whose name contains your text.
 
-## 13. On a phone, and as an app
+### Bind the token to the machine
 
-Install mirador on the home screen (nothing to install on the server):
+A token bound to its machine is refused if it's copied to another one. Turn this protection on from the machine's
+page, in “Edit the machine”.
 
-- **iPhone / iPad** (Safari): Share › "Add to Home Screen".
-- **Android** (Chrome): menu ⋮ › "Install app".
+Unbind the token before reinstalling or cloning the machine, or going back to an older agent. If a bound machine goes
+silent after a reinstall, click “Unbind”, wait a minute, then “Bind”.
 
-A long press on the icon offers Alerts, Machines and Logs (Android).
+<a id="13-on-a-phone-and-as-an-app"></a>
+## On a phone, and as an app
 
-On a phone:
+The interface adapts to phones, and you can install it on the home screen like an app. There's nothing to install on
+the server.
 
-- bottom bar: Home, Alerts, Machines, Logs, and "More" for the whole
-  menu; the magnifier at the top opens "Go to…";
-- tables become cards; on a machine's page, only the first section is
-  open on the first visit (what you open is remembered);
-- touching a graph shows the values at that moment; the period is chosen
-  with the 1 h, 6 h, 24 h… buttons; PNG and CSV exports stay on large
-  screens.
+- **iPhone and iPad** (Safari): Share › “Add to Home Screen”.
+- **Android** (Chrome): menu ⋮ › “Install app”. A long press on the icon then offers Alerts, Machines and Logs.
 
-Login:
+### What changes on a small screen
 
-- the **passkey** is offered first (one gesture);
-- a link received by Telegram or e-mail opens the right page directly; if
-  the session has ended, you get there after logging in.
+- The bottom bar has Home, Alerts, Machines, Logs, and “More” for the whole menu. The magnifier at the top opens “Go
+  to…”.
+- Tables become cards. On a machine's page, only the first section is open on the first visit; what you open after
+  that is remembered.
+- Touch a graph to read the values at that moment. You choose the period with the 1 h, 6 h, 24 h… buttons. PNG and CSV
+  exports stay on large screens.
 
-Sessions stay short (30 min without activity by default, Settings ›
-Security). There is no offline mode.
+### Log in
 
+The passkey is offered first: one gesture is enough. A link received by Telegram or email opens the right page
+directly, after login if your session has ended.
+
+By default, a session closes after 30 minutes without activity (Settings › Security). To avoid logging in every time
+you open the app, tick “Stay logged in on this device”. There's no offline mode.
+
+<a id="notifications-and-icon-badge"></a>
 ### Notifications and icon badge
 
-1. An administrator turns on the channel in Settings › Notifications ›
-   **Application** ("Also receive alerts as notifications on the
-   devices, in addition to Telegram" box ticked: the devices also receive
-   what Telegram receives).
-2. Each person, on their phone: "My account" › **Notifications on this
-   device** › Enable, then "Send a test notification".
+The app can show alerts as notifications, and their number on its icon.
 
-On iPhone: only from the app installed on the home screen. Touching a
-notification opens the alert. Details, firewall and troubleshooting:
-`docs/en/help.md` ("Notifications: app").
+1. An administrator turns on the **Application** channel in Settings › Notifications. If they tick “Also receive
+   alerts as notifications on the devices, in addition…”, the devices also receive what the main channel receives,
+   Telegram for example.
+2. Each person, on their phone, goes to “My account” › “Notifications on this device” and turns notifications on, then
+   clicks “Send a test notification”.
 
-## 14. Single sign-on (OpenID Connect)
+On iPhone, this only works from the app installed on the home screen. Touching a notification opens the alert. For the
+details, the firewall and troubleshooting, see the [notifications help](help.md#application).
 
-Keycloak, Authentik, Entra ID, Google, Okta… replace the password.
-Everything is set in **Settings › Single sign-on** (2FA code asked).
+<a id="14-single-sign-on-openid-connect"></a>
+## Single sign-on (OpenID Connect)
 
-1. At the provider: create a "confidential" client (authorization code),
-   with the **redirect URI** shown on the page
+Your users can log in with their Keycloak, Authentik, Entra ID, Google or Okta account instead of a Mirador password.
+Everything is set in **Settings › Single sign-on**, with a 2FA code. Password login stays available, for the day the
+provider is down.
+
+### Set it up
+
+1. At the provider, create a “confidential” client (authorization code) with the redirect URI shown on the page
    (`https://YOUR-CONSOLE/login/oidc/callback`).
-2. In mirador: provider address (issuer, e.g.
-   `https://idp.example.com/realms/home`), client ID and secret, tick
-   "Enable". The interface address is entered only once, in Settings ›
-   Interface (SPEC § 452): changing it asks for the 2FA code and changes the
-   return address to declare.
+2. In Mirador, enter the provider's address (the issuer, for example `https://idp.example.com/realms/home`), the
+   client ID and the client secret, then tick the box that enables single sign-on.
 3. A button appears on the login page.
 
-Accounts:
-- **Account name** = `preferred_username` claim (configurable). An e-mail
-  address is only accepted from the given domain; the name is the part
-  before "@".
-- Each account is **linked to one provider identity** at its first login;
-  another identity can no longer open it. Remove the link: Users › Modify ›
-  "Remove SSO link".
-- **Recovered account** (`utilisateur-secours`, 2FA erased, or password
-  changed with the box that also clears passkeys and codes): the link is
-  removed and that identity does not come back by itself. The person logs in
-  with the password, then links it again from "My account".
-- **Existing account**: everyone links it from **My account › Link my
-  account** (after a password login). Option: link a read-only account with
-  the same name automatically. Never an admin account automatically.
-- **New account** ("Create the account" option): read-only role, or admin
-  if the person is in the **administrators group**.
-- **Required group** (option): only its members get in.
-- **2FA**: mirador's is always asked of admins (sensitive actions); for
-  read-only accounts only if the option is ticked (otherwise, enable
-  two-factor authentication at the provider).
-- Password login stays available (fallback if the provider is down).
+The redirect URI comes from the interface address, which you enter only once, in Settings › Interface. If you change
+it, a 2FA code is asked for and you have to declare the new redirect URI at the provider.
+
+### Link between an account and an identity
+
+The Mirador account name comes from the `preferred_username` claim, which you can change. If it's an email address,
+only the domain you specify is accepted, and the name is the part before “@”.
+
+At the first login, the account is linked to one identity at the provider, and no other can open it any more. To undo
+the link: Users › “Edit” › “Remove SSO link”.
+
+- **Existing account**: each person links it from “My account” › “Link my account”, after a password login. An option
+  automatically links a read-only account with the same name, but never an admin account.
+- **New account**: with the “Create the account at first login” option, the person gets the read-only role, or admin
+  if they're in the administrators group.
+- **Recovered account**: after `utilisateur-secours`, after the 2FA is cleared, or after a password change with the
+  box that deletes passkeys and recovery codes, the link is removed and the identity doesn't come back by itself. The
+  person logs in with their password, then links their account again.
+
+### Who can get in, and 2FA
+
+With the “Required group” option, only the members of that group at the provider get in.
+
+Mirador's 2FA is always asked of administrators, for sensitive actions. Read-only accounts are only asked for it if
+you tick the option. Otherwise, turn on two-factor authentication at the provider.

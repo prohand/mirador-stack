@@ -1,34 +1,40 @@
 # mirador-server derrière un proxy inverse
 
-Le proxy fait le HTTPS ; mirador écoute en clair sur le réseau Docker, sans
-port publié. Deux noms (ou deux ports) **séparés** :
+Si vous avez déjà un proxy inverse, c'est lui qui s'occupe du HTTPS. Mirador écoute alors en clair sur le réseau
+Docker, et aucun de ses ports n'est publié. Il vous faut deux noms **séparés** (ou deux ports), un pour l'interface et
+un pour les agents :
 
-| Usage | Exemple | Vers | Contenu |
+| Usage | Exemple | Vers | Ce qui passe |
 |---|---|---|---|
-| Interface | `mirador.example.org` | `mirador-server:9441` | tout |
-| Agents | `agents.mirador.example.org` | `mirador-server:9440` | seulement `/api/agent/` et `/sante` |
+| Interface | `mirador.example.org` | `mirador-server:9441` | Tout |
+| Agents | `agents.mirador.example.org` | `mirador-server:9440` | Seulement `/api/agent/` et `/sante` |
 
-Règles communes :
+Quel que soit le proxy, le point à ne pas rater est `MIRADOR_PROXY`, dans `server.conf`. Écrivez-y **l'adresse du
+proxy vue depuis le conteneur**, ou un petit réseau qui ne contient que lui. Mirador ne croit l'en-tête
+`X-Forwarded-For` que s'il vient de là, et son interface refuse tout accès direct avec une erreur 403 « accès direct
+refusé ».
 
-- `MIRADOR_PROXY` (fichier `server.conf`) = **adresse du proxy vue depuis
-  le conteneur** (ou un petit réseau qui ne contient que lui). mirador ne
-  croit `X-Forwarded-For` que venant de là ; l'interface refuse tout accès
-  direct (403 « accès direct refusé »). Si toute l'interface répond 403, la
-  valeur est fausse : le journal donne l'adresse vue (`connexion directe
-  refusée`, `ip=…`).
-- L'écoute des agents (9440) suit la même règle : seulement le proxy et la
-  machine elle-même (403 sinon). Pour des agents qui la joignent en direct
-  sans passer par le proxy : `MIRADOR_AGENTS_SEULEMENT_PROXY=non`.
-- Le proxy doit transmettre `Host` (contrôle d'origine des formulaires) et
-  poser `X-Forwarded-For` avec l'adresse réelle du client.
-- Taille des requêtes : 8 Mo pour les agents, 32 Mo pour
-  `/updates/publish` (interface), 2 Mo ailleurs suffisent.
-- Délai de lecture : 600 s pour les agents (téléchargement des mises à jour).
+> **Toute l'interface répond 403 ?**
+>
+> La valeur de `MIRADOR_PROXY` est fausse. Cherchez `connexion directe refusée` dans le journal du serveur : l'adresse
+> qu'il a vue est écrite juste à côté, dans `ip=…`.
+
+L'écoute des agents, sur le port 9440, suit la même règle : seuls le proxy et la machine elle-même sont acceptés, les
+autres reçoivent un 403. Si vos agents la joignent en direct, sans passer par le proxy, réglez
+`MIRADOR_AGENTS_SEULEMENT_PROXY=non`.
+
+Le proxy doit aussi respecter ces quelques points :
+
+- Il transmet `Host`, qui sert à contrôler l'origine des formulaires, et met dans `X-Forwarded-For` l'adresse réelle
+  du client.
+- Il accepte des requêtes de 8 Mo pour les agents et de 32 Mo pour `/updates/publish`, dans l'interface. 2 Mo
+  suffisent partout ailleurs.
+- Il attend jusqu'à 600 s en lecture pour les agents, le temps qu'ils téléchargent leurs mises à jour.
 
 ## Caddy
 
-Prêt à l'emploi : `deploy/demarrage-rapide/avec-caddy/` (compose, Caddyfile,
-server.conf). Caddy obtient les certificats seul (ports 80 et 443).
+Le dossier `deploy/demarrage-rapide/avec-caddy/` contient tout ce qu'il faut : le compose, le `Caddyfile` et le
+`server.conf`. Caddy obtient les certificats tout seul, avec les ports 80 et 443.
 
 ```bash
 cd deploy/demarrage-rapide/avec-caddy
@@ -39,18 +45,18 @@ sudo chmod 0400 secrets/mirador_cle server.conf
 docker compose up -d
 ```
 
-Le sous-réseau `172.31.250.0/29` doit être libre ; sinon le changer dans
-`docker-compose.yml` **et** `MIRADOR_PROXY`.
+Le sous-réseau `172.31.250.0/29` doit être libre chez vous. S'il ne l'est pas, changez-le dans `docker-compose.yml`
+**et** dans `MIRADOR_PROXY`.
 
-Caddy déjà en place ailleurs : reprendre les deux blocs du `Caddyfile`, et
-mettre son adresse dans `MIRADOR_PROXY`.
+Si vous avez déjà un Caddy ailleurs, reprenez les deux blocs du `Caddyfile` et mettez l'adresse de ce Caddy dans
+`MIRADOR_PROXY`.
 
 ## Traefik
 
-mirador et Traefik sur un réseau Docker dédié (ex. `proxy`, sous-réseau
-`172.31.251.0/29`, Traefik en `172.31.251.2`) ; `MIRADOR_PROXY=172.31.251.2`.
+Mettez Mirador et Traefik sur un réseau Docker dédié. Dans cet exemple, il s'appelle `proxy`, son sous-réseau est
+`172.31.251.0/29` et Traefik y a l'adresse `172.31.251.2`, ce qui donne `MIRADOR_PROXY=172.31.251.2`.
 
-Étiquettes du service `mirador-server` (à ajouter au compose) :
+Ajoutez ces étiquettes au service `mirador-server` de votre compose :
 
 ```yaml
     labels:
@@ -69,13 +75,13 @@ mirador et Traefik sur un réseau Docker dédié (ex. `proxy`, sous-réseau
       traefik.http.services.mirador-agents.loadbalancer.server.port: "9440"
 ```
 
-- `certresolver` : le nom du résolveur ACME de **votre** Traefik.
-- Traefik transmet `Host` et `X-Forwarded-For` par défaut.
+Dans `certresolver`, écrivez le nom du résolveur ACME de **votre** Traefik. Pour `Host` et `X-Forwarded-For`, il n'y a
+rien à régler : Traefik les transmet par défaut.
 
 ## nginx
 
-Vhost de l'interface : [interface-web.md § 2](interface-web.md#2-nginx-vhost-de-la-console).
-Vhost des agents (exemple, remplacer `INGESTION` par le nom choisi) :
+Le vhost de l'interface est dans [interface-web.md](interface-web.md#2-nginx-vhost-de-la-console). Voici celui des
+agents, où vous remplacez `INGESTION` par le nom que vous avez choisi :
 
 ```nginx
 # Contexte http (ex. /etc/nginx/conf.d/mirador.conf) : limite de débit.
@@ -110,30 +116,31 @@ server {
 }
 ```
 
-Dans ces exemples, mirador est joint par son adresse fixe (`172.30.0.20`)
-et `MIRADOR_PROXY` est la passerelle du réseau Docker (nginx sur l'hôte).
+Dans ces exemples, nginx est installé sur l'hôte. Il joint Mirador par son adresse fixe, `172.30.0.20`, et
+`MIRADOR_PROXY` est la passerelle du réseau Docker.
 
-## Pangolin (tunnel, sans port ouvert chez vous)
+<a id="pangolin-tunnel-sans-port-ouvert-chez-vous"></a>
+## Pangolin
 
-Guide complet : [pangolin.md](pangolin.md).
+Pangolin passe par un tunnel : vous n'ouvrez aucun port chez vous. L'installation a son propre guide,
+[pangolin.md](pangolin.md).
 
 ## CrowdSec AppSec : exclure l'API des agents
 
-Depuis CrowdSec 1.8.3, l'AppSec écrit « unable to decompress request body
-(snappy) » à chaque envoi de métriques : il ne connaît pas ce format. Rien n'est
-bloqué, mais ses logs se remplissent. La liste blanche et les hooks de CrowdSec
-n'y changent rien (le message part avant) : exclure l'API des agents **dans le
-proxy**.
+Si l'AppSec de CrowdSec inspecte le trafic de vos agents, ses logs se remplissent de messages « unable to decompress
+request body (snappy) ». Depuis sa version 1.8.3, il en écrit un à chaque envoi de métriques, parce qu'il ne connaît
+pas ce format. Rien n'est bloqué. La liste blanche et les hooks de CrowdSec n'y changent rien, car le message part
+avant eux : il faut exclure l'API des agents **dans le proxy**.
 
-- **Traefik** : plugin `crowdsec-bouncer-traefik-plugin` 1.8.2 ou plus ; dans le
-  middleware CrowdSec, au même niveau que `crowdsecAppsecEnabled` :
+- **Traefik** : il faut le plugin `crowdsec-bouncer-traefik-plugin` en version 1.8.2 ou plus. Dans le middleware
+  CrowdSec, au même niveau que `crowdsecAppsecEnabled`, écrivez :
 
   ```yaml
   crowdsecAppsecExcludedLocations:
     - agents.mirador.example.org/api/agent/
   ```
 
-- **nginx** : dans le vhost des agents seulement :
+- **nginx** : dans le vhost des agents, et seulement là, écrivez :
 
   ```nginx
   location /api/agent/ {
@@ -142,10 +149,13 @@ proxy**.
   }
   ```
 
-- **Ne jamais exclure l'interface.** Les bannissements d'adresses restent actifs
-  (sauf Traefik avec `crowdsecMode: appsec`, qui ne les lit jamais).
+**N'excluez jamais l'interface.** Les bannissements d'adresses restent actifs malgré l'exclusion, sauf avec Traefik en
+`crowdsecMode: appsec`, qui ne les lit jamais.
 
 ## Vérifier
+
+Trois requêtes suffisent pour savoir si tout est branché comme il faut. La réponse attendue est écrite au bout de
+chaque ligne.
 
 ```bash
 curl -s https://mirador.example.org/sante                       # {"etat":"ok"}
@@ -153,5 +163,5 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://agents.mirador.example.
 curl -s -o /dev/null -w '%{http_code}\n' https://agents.mirador.example.org/login                         # 404
 ```
 
-401 sans token : la requête atteint bien mirador. 404 sur `/login` côté
-agents : l'interface n'y est pas exposée.
+Le 401 est normal : la requête n'a pas de jeton, mais elle a bien atteint Mirador. Le 404 sur `/login` montre que
+l'interface n'est pas exposée sur le nom des agents.

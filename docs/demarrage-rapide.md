@@ -1,25 +1,27 @@
 # Démarrage rapide
 
-mirador-server seul, avec **HTTPS intégré** (Let's Encrypt). Environ 10
-minutes. Fichiers : `deploy/demarrage-rapide/`.
+Cette page installe le serveur Mirador avec Docker, sans rien devant lui : il s'occupe lui-même du **HTTPS**, avec un
+certificat Let's Encrypt. Comptez une dizaine de minutes. Les fichiers sont dans `deploy/demarrage-rapide/`.
 
-Autres installations :
+Pour une autre situation :
 
-- derrière Caddy, Traefik, nginx ou Pangolin : [proxy-inverse.md](proxy-inverse.md) ;
-- votre propre version et votre clé de signature : [distribution.md](distribution.md) ;
-- réseau local seulement, sans nom public : votre certificat (PKI
-  d'entreprise) ou une autorité ACME interne, voir [§ 6](#6-réseau-local-seulement-ou-pki-dentreprise).
+- Vous avez déjà Caddy, Traefik, nginx ou Pangolin : [proxy-inverse.md](proxy-inverse.md).
+- Vous voulez construire votre propre version et la signer avec votre clé : [distribution.md](distribution.md).
+- Le serveur reste sur le réseau local, sans nom public : voyez la
+  [partie 6](#6-réseau-local-seulement-ou-pki-dentreprise).
 
 ## 1. Ce qu'il faut
 
-- Une machine Linux avec Docker et Docker Compose (x86-64 ou arm64).
-- Un nom DNS qui pointe dessus, ex. `mirador.example.org`.
-- Ports ouverts depuis les machines et depuis votre poste :
-  - **443** : interface web, et vérification du certificat par Let's Encrypt ;
-  - **9440** : agents.
-- Mémoire : 300 Mo jusqu'à ~50 machines ; au-delà, voir le README (Limites).
+- Une machine Linux avec Docker et Docker Compose, en x86-64 ou en arm64.
+- Un nom DNS qui pointe sur cette machine, par exemple `mirador.example.org`.
+- Deux ports joignables depuis vos machines et depuis votre poste : le **443** pour l'interface web, et le **9440**
+  pour les agents. Let's Encrypt passe aussi par le 443 pour vérifier le certificat.
+- 300 Mo de mémoire jusqu'à 50 machines environ. Au-delà, le README donne les tailles conseillées dans sa partie
+  « Limites ».
 
 ## 2. Fichiers
+
+Récupérez le dépôt, puis ouvrez les deux fichiers à adapter.
 
 ```bash
 git clone https://github.com/prohand/mirador-stack.git
@@ -29,15 +31,18 @@ nano .env
 nano server.conf
 ```
 
-Dans `.env` :
+Dans `.env`, réglez deux valeurs :
 
-- `MIRADOR_IMAGE` : l'image du serveur avec une **version figée**, ex.
-  `ghcr.io/prohand/mirador-server:1.2.3` (voir la page Releases) ;
-- `TZ` : votre fuseau, ex. `Europe/Paris`.
+- `MIRADOR_IMAGE` est l'image du serveur. Indiquez une **version figée**, par exemple
+  `ghcr.io/prohand/mirador-server:1.2.3`. La page Releases du dépôt donne la dernière.
+- `TZ` est votre fuseau horaire, par exemple `Europe/Paris`.
 
-Dans `server.conf` : `MIRADOR_TLS_AUTO=` votre nom DNS.
+Dans `server.conf`, écrivez votre nom DNS après `MIRADOR_TLS_AUTO=`.
 
 ## 3. Clé secrète
+
+Cette clé chiffre les secrets enregistrés dans Mirador et les sauvegardes. Le serveur ne tourne pas en root, il
+utilise le compte 65532 : c'est pourquoi les deux fichiers doivent lui appartenir.
 
 ```bash
 mkdir -p secrets && openssl rand -base64 32 > secrets/mirador_cle
@@ -45,91 +50,90 @@ sudo chown 65532:65532 secrets/mirador_cle server.conf
 sudo chmod 0400 secrets/mirador_cle server.conf
 ```
 
-Le serveur tourne en utilisateur 65532 (pas root) : il doit pouvoir lire
-les deux fichiers.
-
-> **Copiez tout de suite `secrets/mirador_cle` en lieu sûr** (gestionnaire
-> de mots de passe). Elle chiffre les secrets enregistrés et les
-> sauvegardes : sans elle, aucune sauvegarde ne se restaure.
+> **Copiez tout de suite `secrets/mirador_cle` en lieu sûr**, par exemple dans votre gestionnaire de mots de passe.
+> Sans cette clé, aucune sauvegarde ne peut être restaurée.
 
 ## 4. Démarrage
+
+Au premier démarrage, le serveur va chercher son certificat. Cela prend quelques secondes.
 
 ```bash
 docker compose up -d
 sleep 30 && docker compose ps
 ```
 
-Attendu : `healthy`. Le premier démarrage obtient le certificat (quelques
-secondes). Sinon :
+Vous devez lire `healthy` dans la colonne d'état. Sinon, regardez le journal :
 
 ```bash
 docker compose logs --tail 30 mirador-server
 ```
 
-- `certificat TLS automatique indisponible` : le nom DNS ne pointe pas ici,
-  ou le port 443 n'est pas joignable depuis Internet.
-- `permission denied` sur `server.conf` ou `mirador_cle` : refaire l'étape 3.
+Les deux causes les plus courantes :
+
+| Message | Ce qui se passe |
+|---|---|
+| `certificat TLS automatique indisponible` | Le nom DNS ne pointe pas sur cette machine, ou le port 443 n'est pas joignable depuis Internet. |
+| `permission denied` sur `server.conf` ou `mirador_cle` | Le serveur ne peut pas lire le fichier : refaites l'étape 3. |
 
 ## 5. Premier compte et assistant
+
+Le serveur a écrit dans son journal un jeton qui permet de créer le premier compte.
 
 ```bash
 docker logs mirador-server 2>&1 | grep mirador_premier_
 ```
 
-Ouvrir `https://mirador.example.org/first-admin`, coller le jeton, choisir
-un nom et un mot de passe (12 caractères au moins), puis régler la 2FA avec
-une application (Aegis, FreeOTP, 1Password…).
+Ouvrez `https://mirador.example.org/first-admin` et collez le jeton. Choisissez un nom et un mot de passe d'au moins
+12 caractères, puis réglez la double authentification (2FA) avec une application comme Aegis, FreeOTP ou 1Password.
 
-L'**assistant de premier démarrage** s'ouvre :
+Un **assistant** s'ouvre ensuite. Il vous demande, dans l'ordre :
 
-1. langue et fuseau ;
-2. adresses : l'interface (`https://mirador.example.org`) et les agents
-   (`https://mirador.example.org:9440`) ;
-3. ce que vous utilisez (Docker, SNMP, UniFi, bande passante, adresses
-   IP…) : le reste est masqué des menus, et peut être réaffiché
-   (*Réglages › Fonctions*) ;
-4. alertes prêtes à l'emploi (conseillé) ;
-5. la suite : ajouter une machine, ou régler les notifications.
+1. La langue et le fuseau horaire.
+2. Les adresses de l'interface (`https://mirador.example.org`) et des agents (`https://mirador.example.org:9440`).
+3. Ce que vous utilisez : Docker, SNMP, UniFi, bande passante, adresses IP… Le reste disparaît des menus, et vous
+   pourrez le remettre dans « Réglages › Fonctions ».
+4. Si vous voulez les alertes prêtes à l'emploi. C'est conseillé.
+5. Ce que vous faites ensuite : ajouter une machine, ou régler les notifications.
 
-Les alertes démarrent en **mode ombre** : elles sont calculées et listées,
-rien n'est envoyé. À couper une fois un canal de notification vérifié
-(*Réglages › Notifications*).
+Au départ, les alertes sont en **mode ombre** : Mirador les calcule et les affiche, mais n'envoie aucun message. Quand
+un canal de notification fonctionne, activez l'envoi dans « Réglages › Notifications ».
 
 ## 6. Réseau local seulement, ou PKI d'entreprise
 
-Les agents n'acceptent que du HTTPS avec un certificat de confiance
-(magasin du système).
+Les agents ne parlent au serveur qu'en HTTPS, et seulement si la machine fait confiance au certificat, c'est-à-dire si
+l'autorité qui l'a signé est dans le magasin du système. Sans nom public, vous avez deux solutions :
 
-- **Autorité ACME interne** (step-ca, Smallstep…) : garder
-  `MIRADOR_TLS_AUTO` et ajouter `MIRADOR_TLS_AUTO_ACME=https://…/directory`.
-- **Fichiers de certificat** : retirer `MIRADOR_TLS_AUTO`, régler
-  `MIRADOR_TLS_CERTIFICAT` et `MIRADOR_TLS_CLE`, et monter les fichiers en
-  lecture seule dans `docker-compose.yml` (lisibles par l'utilisateur 65532).
-- **Anciens Windows** (Server 2016/2019, Windows 10) : le serveur n'accepte
-  que TLS 1.3 ; cocher Sécurité › Accès › Accepter TLS 1.2 dans l'interface
-  (ou `MIRADOR_TLS_12=oui` dans `server.conf`) pour accepter aussi TLS 1.2
-  (suites sûres seulement), voir [windows.md](windows.md).
-- Autorité interne : installer son certificat sur chaque machine avant
-  l'agent (`/usr/local/share/ca-certificates/` puis
-  `update-ca-certificates` sur Debian / Ubuntu).
+- **Une autorité ACME interne** (step-ca, Smallstep…). Gardez `MIRADOR_TLS_AUTO` et ajoutez
+  `MIRADOR_TLS_AUTO_ACME=https://…/directory`.
+- **Vos propres fichiers de certificat.** Retirez `MIRADOR_TLS_AUTO`, réglez `MIRADOR_TLS_CERTIFICAT` et
+  `MIRADOR_TLS_CLE`, puis montez les deux fichiers en lecture seule dans `docker-compose.yml`. Le compte 65532 doit
+  pouvoir les lire.
+
+Si votre autorité est interne, installez son certificat sur chaque machine avant d'y mettre l'agent. Sur Debian et
+Ubuntu, copiez-le dans `/usr/local/share/ca-certificates/`, puis lancez `update-ca-certificates`.
+
+Par défaut, le serveur n'accepte que TLS 1.3. Les **Windows plus anciens** (Server 2016 et 2019, Windows 10)
+n'arrivent alors pas à télécharger l'agent. Pour eux, cochez « Accepter TLS 1.2 » dans « Sécurité › Accès », ou
+écrivez `MIRADOR_TLS_12=oui` dans `server.conf`. Seules les suites sûres de TLS 1.2 sont alors acceptées. La page
+[windows.md](windows.md) en dit plus.
 
 ## 7. Ajouter des machines
 
-*Machines › Ajouter une machine* : la page donne deux lignes à coller en
-root sur la machine. L'agent se télécharge depuis le serveur, vérifie son
-empreinte, puis demande à être approuvé : *Machines › À approuver*
-(bouton **Approuver**).
+Dans « Machines › Ajouter une machine », Mirador vous donne deux lignes à coller en root sur la machine. L'agent se
+télécharge depuis votre serveur, le script vérifie son empreinte, puis la machine demande à entrer. Il vous reste à
+cliquer sur « Approuver » dans « Machines › À approuver ».
 
-Beaucoup de machines (jeton de déploiement, MSI par GPO ou Intune, Ansible) :
-[agents.md](agents.md#installation-en-masse).
+Pour installer beaucoup de machines d'un coup, avec un jeton de déploiement, un MSI par GPO ou Intune, ou Ansible,
+voyez [agents.md](agents.md#installation-en-masse).
 
 ## 8. Mises à jour et sauvegardes
 
-- Serveur : changer la version dans `.env`, puis `docker compose up -d`. Ou
-  depuis l'interface, avec le petit service `mirador-maj-serveur` sur l'hôte
-  (*Réglages › Mise à jour du serveur*, voir
-  [administration-serveur.md](administration-serveur.md)).
-- Agents : *Mises à jour des agents* dans l'interface (versions signées).
-- Sauvegardes : quotidiennes, chiffrées, dans le volume des données. Les
-  copier hors de la machine (*Réglages › Sauvegarde de mirador* ;
-  [sauvegarde-restauration.md](sauvegarde-restauration.md)).
+**Le serveur** se met à jour en changeant la version dans `.env`, puis avec `docker compose up -d`. Vous pouvez aussi
+le faire depuis l'interface, dans « Réglages › Mise à jour du serveur », si vous installez sur l'hôte le petit service
+`mirador-maj-serveur`. Son installation est décrite dans [administration-serveur.md](administration-serveur.md).
+
+**Les agents** se mettent à jour depuis la page « Mises à jour des agents », avec des versions signées.
+
+**Les sauvegardes** se font seules, chaque jour. Elles sont chiffrées, mais restent dans le volume des données. Réglez
+une copie vers un autre endroit dans « Réglages › Sauvegarde de mirador ». La suite est dans
+[sauvegarde-restauration.md](sauvegarde-restauration.md).

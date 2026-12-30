@@ -1,134 +1,144 @@
 # Windows agent
 
-`mirador-agent` also runs on Windows, as a service. Same rules as on Linux:
-it **opens no port**, **runs no command** received from the server, and only
-sends over HTTPS.
+On Windows, `mirador-agent` runs as a service. It follows the same rules as on Linux: it **opens no port**, **runs no
+command** received from the server and only sends its data over HTTPS.
 
 ## Supported systems
 
-- Windows Server 2016, 2019, 2022, 2025; Windows 10 and 11.
+- Windows Server 2016, 2019, 2022 and 2025, Windows 10 and 11.
 - 64-bit only: amd64 (x64) or arm64.
-- One processor group (up to 64 logical processors).
+- A single processor group, so 64 logical processors at most.
 
-## Install (one command)
+<a id="install-one-command"></a>
+## Installing the agent
 
-In mirador: *Machines › Add › Linux, Windows or FreeBSD machine*, create the install
-command, then on the Windows machine, in **PowerShell as administrator**,
-paste the Windows command shown. It looks like:
+Mirador writes a command, which you paste into PowerShell.
+
+1. In Mirador, open *Machines › Add a machine*, keep “Linux, Windows or FreeBSD machine” and create the install command.
+2. On the machine, open **PowerShell as administrator** and paste the Windows command shown.
+3. Approve the machine in *Machines › To approve*.
+
+The command looks like this:
 
 ```powershell
 $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing https://mirador.example.org:9440/api/agent/v1/install/windows -OutFile mirador-agent-install.ps1
 $env:MIRADOR_JETON='mirador_enrol_…'; powershell -ExecutionPolicy Bypass -File .\mirador-agent-install.ps1 -Serveur https://mirador.example.org:9440
 ```
 
-Then approve the machine in *Machines › To approve*.
+Here's what the script does:
 
-The script:
+1. It downloads `mirador-agent.exe` from your server and checks its SHA-256 hash. The one-time token goes in a header,
+   never in the address.
+2. It copies the program to `C:\Program Files\mirador-agent\`, which only administrators can change.
+3. It creates the `mirador-agent` service, with a delayed automatic start and a restart after a failure. The service runs
+   as the **virtual account** `NT SERVICE\mirador-agent`, with no password and no administrator rights.
+4. It writes the configuration to `C:\ProgramData\mirador-agent\agent.conf`, which the service can only read. The token
+   goes in `C:\ProgramData\mirador-agent\donnees\`, reserved for the service and the administrators.
+5. It checks the configuration and starts the service.
 
-1. downloads `mirador-agent.exe` from your server (the one-time token goes in
-   a header, never in the address) and checks its SHA-256;
-2. copies it to `C:\Program Files\mirador-agent\` (writable by
-   administrators only);
-3. creates the `mirador-agent` service: automatic (delayed) start, restarted
-   after a failure, running as the **virtual account**
-   `NT SERVICE\mirador-agent` (no password, no administrator rights);
-4. writes `C:\ProgramData\mirador-agent\agent.conf` (read-only for the
-   service) and the token in `C:\ProgramData\mirador-agent\donnees\`
-   (service and administrators only);
-5. checks the configuration, starts the service.
+The script accepts these options:
 
-Options: `-Nom` (machine name, default: computer name in lower case),
-`-Site`, `-Environnement`, `-SansLogs`, `-SansMetriques`, `-Binaire FILE`
-(install a file already downloaded), `-Sha256 HASH` (refuse a binary with
-another hash). Running the script again keeps the current choices
-(`-AvecLogs`, `-AvecMetriques` to undo them) and the settings added by hand
-in `agent.conf`.
+| Option | Effect |
+|---|---|
+| `-Nom` | Names the machine. The default is the computer name, in lower case. |
+| `-Site`, `-Environnement` | Suggests a site and a type. |
+| `-SansLogs`, `-SansMetriques` | Doesn't send the logs, or doesn't send the metrics. |
+| `-AvecLogs`, `-AvecMetriques` | Undoes one of those two choices. |
+| `-Binaire FILE` | Installs a file you've already downloaded. |
+| `-Sha256 HASH` | Refuses a binary with a different hash. |
+
+When you run the script again, it keeps the current choices and the settings you added by hand in `agent.conf`.
 
 <a id="tls12"></a>
-### Old Windows and TLS 1.3
+<a id="old-windows-and-tls-13"></a>
+### The download fails on an old Windows
 
-When mirador-server handles HTTPS itself, it accepts **TLS 1.3 only** by
-default. PowerShell on Windows Server 2016/2019 and Windows 10 cannot use
-TLS 1.3, so the download fails. Solutions:
+When mirador-server handles HTTPS itself, it accepts **TLS 1.3 only** by default. PowerShell can't use it on Windows
+Server 2016, Windows Server 2019 and Windows 10, so the download fails. The agent itself always speaks TLS 1.3 and isn't
+affected.
 
-- **simplest**: tick **Security › Access › Accept TLS 1.2** in the interface
-  (applied at once, no restart), or add `MIRADOR_TLS_12=oui` to
-  `server.conf` and restart the server (the box is then ticked and greyed
-  out): TLS 1.2 is then also accepted, with strong suites only (ECDHE
-  key exchange, AES-GCM or ChaCha20); TLS 1.3 stays preferred for every
-  client that has it. Applies to both listeners (agents and interface);
-- or put mirador behind a reverse proxy that also accepts TLS 1.2 (see
-  [reverse-proxy.md](reverse-proxy.md)); or
-- download `mirador-agent-X.Y.Z-windows-amd64.exe` and `SHA256SUMS` from the
-  project's Releases page, and run the script with
+You have three ways out:
+
+- **Accept TLS 1.2 on the server**, which is the simplest. In *Settings › Security*, “Access” block, tick “Accept TLS 1.2
+  (older Windows)”: it applies at once, with no restart. You can also add `MIRADOR_TLS_12=oui` to `server.conf` and
+  restart the server; the box is then ticked and greyed out. The setting covers both listeners, agents and interface. Only
+  strong suites are accepted (ECDHE key exchange, AES-GCM or ChaCha20), and any client that knows TLS 1.3 keeps using it.
+- **Put Mirador behind a reverse proxy** that also accepts TLS 1.2 (see [reverse-proxy.md](reverse-proxy.md)).
+- **Download the agent yourself**. Get `mirador-agent-X.Y.Z-windows-amd64.exe` and `SHA256SUMS` from the project's Releases
+  page, then run the script with
   `-Binaire .\mirador-agent-X.Y.Z-windows-amd64.exe -Sha256 <hash from SHA256SUMS>`.
 
-The agent itself (written in Go) always speaks TLS 1.3: only the download
-by PowerShell is affected.
+<a id="many-computers-msi-package"></a>
+## Installing on many computers
 
-## Many computers: MSI package
-
-For a GPO, Intune or `msiexec /qn`: MSI package and **deployment token**
-(one token for N machines), see
-[agents.md](agents.md#windows-msi-package). The MSI does the same work as
-the script (service, rights, configuration); amd64 only.
+For a GPO, Intune or `msiexec /qn`, use the MSI package with a **deployment token**, which works for several machines. The
+steps are in [agents.md](agents.md#windows-msi-package). The MSI does the same work as the script (service, rights,
+configuration), on amd64 only.
 
 ## What is collected
 
-Same metric names as on Linux, so dashboards and rules work for both:
+The metrics have the same names as on Linux, so that dashboards and rules work for both.
 
 | Metric | Source |
 |---|---|
-| `node_cpu_seconds_total{cpu, mode}` (idle, user, system, irq, softirq = DPC) | processor times |
-| `node_boot_time_seconds`, `node_time_seconds` | uptime, clock |
-| `node_memory_MemTotal_bytes`, `node_memory_MemAvailable_bytes` | memory status |
-| `windows_memory_commit_bytes`, `windows_memory_commit_limit_bytes` | committed memory (RAM + page file) |
-| `node_filesystem_size/free/avail_bytes`, `node_filesystem_readonly` (`mountpoint="C:"`) | fixed volumes |
-| `node_disk_*` (reads, writes, bytes, time) | volume counters |
-| `node_network_*` (bytes, packets, errors, drops, up, speed) | network adapters (filters and loopback ignored) |
-| `node_uname_info{sysname="Windows", release, version}` | version (e.g. *Windows Server 2022 Standard 21H2 (20348.2849)*) |
-| `windows_service_running{name, start_mode}` | 1 if running, 0 if not, for each service |
-| `mirador_windows_antivirus_ok`, `mirador_windows_antivirus_signatures_timestamp_seconds` | Security Center (Defender service on a server), signature date |
-| `mirador_heure_synchronisee`, `mirador_heure_source_info{serveur, service}` | clock sync and time server, every hour |
-| `node_dmi_info`, `node_cpu_info` | vendor, model, BIOS, CPU: registry, every hour |
+| `node_cpu_seconds_total{cpu, mode}` (idle, user, system, irq, softirq = DPC) | Processor times |
+| `node_boot_time_seconds`, `node_time_seconds` | Uptime and clock |
+| `node_memory_MemTotal_bytes`, `node_memory_MemAvailable_bytes` | Memory status |
+| `windows_memory_commit_bytes`, `windows_memory_commit_limit_bytes` | Committed memory (RAM and page file) |
+| `node_filesystem_size/free/avail_bytes`, `node_filesystem_readonly` (`mountpoint="C:"`) | Fixed volumes |
+| `node_disk_*` (reads, writes, bytes, time) | Volume counters |
+| `node_network_*` (bytes, packets, errors, drops, up, speed) | Network adapters, without filters or loopback |
+| `node_uname_info{sysname="Windows", release, version}` | Version, for example *Windows Server 2022 Standard 21H2 (20348.2849)* |
+| `windows_service_running{name, start_mode}` | State of each service: 1 if running, 0 if stopped |
+| `mirador_windows_antivirus_ok`, `mirador_windows_antivirus_signatures_timestamp_seconds` | Security Center (Defender service on a server) and signature date |
+| `mirador_heure_synchronisee`, `mirador_heure_source_info{serveur, service}` | Clock synchronization and time server, every hour |
+| `node_dmi_info`, `node_cpu_info` | Vendor, model, BIOS and CPU, read from the registry every hour |
 | `mirador_windows_disque_chiffre` | BitLocker on the system drive |
 
-Not on Windows (yet): load average, swap, temperatures, SMART, firewall,
-certificates, Docker, processes, open ports, Proxmox, IP address
-management, live view, automatic updates.
+The agent also follows Windows Server Backup and Veeam Agent backups through their event logs. On a Hyper-V host, it
+collects the VMs if you add its account to the local "Hyper-V Administrators" group.
 
-**Logs**: *System* and *Application* event logs (levels critical, error,
-warning, information), sent like journald lines: `unit` = event source,
-`ident` = log name, `level` = crit/err/warning/info, message starting with
-the event ID (`[7036] …`). The *Security* log is not read.
+Some of the Linux agent's features don't exist on Windows yet: load average, swap, temperatures, SMART, firewall,
+certificates, Docker, processes, open ports, Proxmox, IP address management, live view and automatic updates.
+
+**For logs**, the agent reads the *System* and *Application* event logs, at the critical, error, warning and information
+levels. It sends them in the same form as journald lines:
+
+- `unit` is the event source.
+- `ident` is the log name.
+- `level` is crit, err, warning or info.
+- The message starts with the event ID (`[7036] …`).
+
+The *Security* log isn't sent in full. The agent only takes the few events that matter for cybersecurity: failed logons,
+Remote Desktop logons, accounts created, deleted or locked out, passwords changed, members added to a group, and the log
+being cleared.
 
 ## Monitoring template
 
-The **Windows** template is applied to machines that send
-`node_uname_info{sysname="Windows"}`. Rules (thresholds adjustable per
-machine or group): CPU, available memory, committed memory, disk space,
-disk full within 4 days, automatic service stopped, network errors,
-reboot, incoming traffic.
+The **Windows** template applies automatically to machines that send `node_uname_info{sysname="Windows"}`. It watches CPU,
+available memory, committed memory, disk space, a disk that will be full within 4 days, stopped automatic services, network
+errors, reboots and incoming traffic. You can adjust the thresholds per machine or per group.
 
-"Automatic service stopped" ignores services that stop on their own
-(update services, `sppsvc`, `RemoteRegistry`, `BITS`…); delayed and
-trigger-start services are not checked.
+The automatic services rule ignores the ones that stop on their own (update services, `sppsvc`, `RemoteRegistry`,
+`BITS`…). Delayed and trigger-start services aren't checked.
 
-Checks from other templates that work on Windows: HTTP(S), TCP port and DNS.
-Process, ping, file and folder checks are not sent to the agent (the
-machine's thresholds page says so).
+With other templates, only HTTP(S), TCP port and DNS checks work on Windows. Process, ping, file and folder checks aren't
+sent to the agent, and the machine's thresholds page says so.
 
 ## Files
 
 | Path | Content | Rights |
 |---|---|---|
-| `C:\Program Files\mirador-agent\mirador-agent.exe` | agent | administrators write, everyone read |
-| `C:\ProgramData\mirador-agent\agent.conf` | configuration | SYSTEM + administrators full, service read |
-| `C:\ProgramData\mirador-agent\donnees\` | token, state, buffer, `agent.log` | SYSTEM + administrators full, service modify |
+| `C:\Program Files\mirador-agent\mirador-agent.exe` | The agent | Write for administrators, read for everyone |
+| `C:\ProgramData\mirador-agent\agent.conf` | The configuration | Full for SYSTEM and administrators, read for the service |
+| `C:\ProgramData\mirador-agent\donnees\` | The token, state, buffer and `agent.log` | Full for SYSTEM and administrators, modify for the service |
 
-`agent.log` (4 MiB, then `agent.log.1`) holds the agent's own messages.
+`agent.log` holds the agent's own messages. At 4 MiB, it becomes `agent.log.1` and a new file starts.
 
-## Useful commands (PowerShell as administrator)
+<a id="useful-commands-powershell-as-administrator"></a>
+## Useful commands
+
+Run these in PowerShell, opened as administrator:
 
 ```powershell
 Get-Service mirador-agent                                   # state
@@ -138,21 +148,21 @@ Get-Content C:\ProgramData\mirador-agent\donnees\agent.log -Tail 30
 & 'C:\Program Files\mirador-agent\mirador-agent.exe' -diagnostic -config C:\ProgramData\mirador-agent\agent.conf  # link to the server
 ```
 
-## Update, uninstall
+<a id="update-uninstall"></a>
+## Updating or uninstalling
 
-- **Update**: run the install command again (a new one-time token is not
-  needed once the machine is enrolled: the script uses the machine token).
-  Automatic updates are not available on Windows yet.
-- **Uninstall**: `.\mirador-agent-install.ps1 -Desinstaller` (add `-Purger`
-  to also delete configuration, token and state), then remove the machine in
-  the interface.
+**To update**, run the install command again. You don't need a new enrolment token: the script uses the machine's own. The
+Windows agent can't update itself yet.
 
-## Security notes
+**To uninstall**, run `.\mirador-agent-install.ps1 -Desinstaller`, then delete the machine in the interface. Add `-Purger`
+to delete the configuration, the token and the state as well.
 
-- The binary is **not signed** for Windows (no Ed25519 check in PowerShell
-  5.1, no Authenticode certificate). The script compares it with the hash
-  sent by your server over the same HTTPS connection, and with `-Sha256` if
-  given. For the strongest check, use `-Binaire` + `-Sha256` with the
-  official `SHA256SUMS`.
-- The service account has no administrator rights; it reads the event logs
-  through the default rights of the *System* and *Application* logs.
+<a id="security-notes"></a>
+## Security
+
+The Windows binary **isn't signed**: it has no Authenticode certificate, and PowerShell 5.1 can't check an Ed25519
+signature. The script compares the file with the hash sent by your server over the same HTTPS connection, and with `-Sha256`
+if you gave one. For the strongest check, use `-Binaire` and `-Sha256` with the official `SHA256SUMS`.
+
+The service account has no administrator rights. It reads the *System* and *Application* logs through their default rights.
+For the *Security* log, the installation adds it to the "Event Log Readers" group.

@@ -2939,3 +2939,14 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **États** : « reçus par mirador », « aucun blocage écrit en 24 h », « aucun » (règle LOG à ajouter), « lecture désactivée », « inconnue ». Dessous, la conséquence : si la règle limite les lignes écrites, il peut y avoir plus de paquets bloqués que le nombre affiché.
 
 **Menaces, coût** : aucun, textes seulement. **Test** : `TestEtatsSources`.
+
+## 550. Documentation réécrite et aide rangée par sujet (demande du 30/12) **[À valider]**
+
+- **Vu** : l'aide faisait 68 sections à la suite, dans l'ordre où les fonctions sont arrivées ; les pages étaient des listes serrées, pleines de renvois à ce cahier des charges.
+- **Maintenant** : `docs/aide.md` et `docs/en/help.md` sont rangés en dix sujets (interface, machines, alertes, cybersécurité, messagerie et domaines, VM et bases, sauvegardes, réseau et sondes, équipements, trafic web). Toutes les pages publiées de `docs/` sont réécrites en phrases simples, dans les deux langues.
+- **Gardé** : toutes les ancres, donc les liens « En savoir plus » des versions déjà installées ; les commandes. Trois ancres étaient posées devant la mauvaise section (`conservation-plafonds`, `installation-agent`, `machines-en-attente`), une devant un sous-titre (`schema-export`) : remises à leur place.
+- **Corrigé d'après le code** : l'agent Windows lit quelques événements du journal Sécurité ; plusieurs machines en attente s'approuvent d'un coup ; le collecteur peut aussi écouter en UDP 2055 ; noms de boutons qui avaient changé.
+- **Écarté** : un fichier par sujet dans le dépôt (les liens des versions installées visent `aide.md#…`). Le site, lui, en fait dix pages.
+- **Règle** : un chapitre de l'aide (`##`) ajouté ou retiré se reporte dans `SUJETS`, dans `outils/construire-docs.py` du site.
+
+**Menaces, coût** : aucun, textes seulement. **Test** : `TestLiensDocs` (pages et ancres visées par l'interface), puis les liens vers la documentation dans tout le dépôt.
