@@ -12,6 +12,10 @@
 //
 // La cause vient d'un second fichier (plantage.txt) où Go écrit lui-même sa
 // trace avant de s'arrêter, même pour les erreurs qui ne se rattrapent pas.
+//
+// L'agent et le collecteur s'en servent aussi (SPEC § 557), par OuvrirAgent :
+// ils n'avancent pas l'heure chaque minute (rien n'est écrit entre deux
+// démarrages), et l'heure d'un arrêt sans trace est celle du retour.
 package marche
 
 import (
@@ -110,6 +114,15 @@ func NoterPlantages(dossier string) error {
 // Ouvrir note le démarrage. arret : l'arrêt qui vient de finir (nil au tout
 // premier démarrage, ou après une restauration sans ce fichier).
 func Ouvrir(dossier, version string, t time.Time) (*Suivi, *Arret, error) {
+	return ouvrir(dossier, version, t, true)
+}
+
+// OuvrirAgent : comme Ouvrir, pour un programme qui n'appelle pas Vivant.
+func OuvrirAgent(dossier, version string, t time.Time) (*Suivi, *Arret, error) {
+	return ouvrir(dossier, version, t, false)
+}
+
+func ouvrir(dossier, version string, t time.Time, vivant bool) (*Suivi, *Arret, error) {
 	s := &Suivi{dossier: dossier}
 	f := filepath.Join(dossier, nomEtat)
 	var avant etat
@@ -129,8 +142,15 @@ func Ouvrir(dossier, version string, t time.Time) (*Suivi, *Arret, error) {
 		case avant.Arrete == 0:
 			// L'heure du fichier peut être fausse (restauration, horloge) :
 			// jamais avant le démarrage, ni dans le futur.
+			var trace time.Time
+			a.Cause, a.Detail, trace = cause(dossier, avant, s.e.Machine)
+			switch {
+			case !trace.IsZero():
+				vu = trace // l'heure exacte du plantage
+			case !vivant:
+				vu = t
+			}
 			a.Le = min(max(vu.Unix(), avant.Demarre), t.Unix())
-			a.Cause, a.Detail = cause(dossier, avant, s.e.Machine)
 		}
 		arret = &a
 		s.e.Arrets = append(s.e.Arrets, a)
@@ -141,21 +161,21 @@ func Ouvrir(dossier, version string, t time.Time) (*Suivi, *Arret, error) {
 	return s, arret, s.ecrire()
 }
 
-// cause d'un arrêt imprévu.
-func cause(dossier string, avant etat, machine string) (string, string) {
+// cause d'un arrêt imprévu, et l'heure de sa trace s'il y en a une.
+func cause(dossier string, avant etat, machine string) (string, string, time.Time) {
 	f := filepath.Join(dossier, nomPrecedent)
 	if i, err := os.Stat(f); err == nil && i.ModTime().Unix() >= avant.Demarre {
 		if h, err := os.Open(f); err == nil { // #nosec G304 -- dossier des données
 			defer func() { _ = h.Close() }()
 			if d := premiereErreur(io.LimitReader(h, taillePiste)); d != "" {
-				return Erreur, d
+				return Erreur, d, i.ModTime()
 			}
 		}
 	}
 	if avant.Machine != "" && machine != "" && avant.Machine != machine {
-		return Machine, ""
+		return Machine, "", time.Time{}
 	}
-	return Inconnu, ""
+	return Inconnu, "", time.Time{}
 }
 
 // premiereErreur : la ligne « panic: … » de la trace et la première fonction
@@ -259,4 +279,33 @@ func (s *Suivi) Arrets() []Arret {
 		out = append(out, s.e.Arrets[i])
 	}
 	return out
+}
+
+// Pauses d'un programme qui plante en boucle (SPEC § 558) : systemd ne le
+// relance plus après 5 démarrages en 5 minutes. Au 3e arrêt imprévu en
+// 5 minutes, il attend donc 5 minutes de lui-même avant de reprendre.
+const (
+	fenetrePause = 5 * time.Minute
+	arretsPause  = 3
+	DureePause   = 5 * time.Minute
+)
+
+// Pause : attente avant de reprendre (0 : aucune). Une panne de la machine ne
+// compte pas : le programme n'y est pour rien.
+func (s *Suivi) Pause(t time.Time) time.Duration {
+	if s == nil {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, a := range s.e.Arrets {
+		if d := t.Sub(time.Unix(a.Repris, 0)); a.Imprevu() && a.Cause != Machine && d >= 0 && d < fenetrePause {
+			n++
+		}
+	}
+	if n < arretsPause {
+		return 0
+	}
+	return DureePause
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 )
 
 // MisesAJour produit :
@@ -182,6 +183,12 @@ func (m *MisesAJour) Collecter(b *metrics.Batch) error {
 
 // mesurer lance la simulation puis range le résultat.
 func (m *MisesAJour) mesurer() {
+	defer func() { // même après une erreur imprévue : refait à la période suivante
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.enCours = false
+	}()
+	defer gardien.Rattraper("relevé : mises à jour")
 	ctx, annuler := context.WithTimeout(context.Background(), m.delai)
 	defer annuler()
 	sortie, err := m.lancer(ctx)
@@ -195,7 +202,6 @@ func (m *MisesAJour) mesurer() {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.enCours = false
 	m.erreur = err
 	if err == nil {
 		m.ok, m.total, m.securite, m.nouveaux, m.paquets = true, total, securite, nouveaux, paquets

@@ -26,6 +26,7 @@ import (
 	"github.com/godbus/dbus/v5"
 
 	"mirador-stack/internal/agent/collect"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 )
 
@@ -81,10 +82,10 @@ func (v *Veilleur) Tourner(ctx context.Context) {
 		v.Sys = "/sys"
 	}
 	if v.Systemd {
-		go v.ecouterSystemd(ctx)
+		go gardien.Lancer(ctx, "pannes des services", v.ecouterSystemd)
 	}
 	if v.Docker != "" {
-		go v.ecouterDocker(ctx)
+		go gardien.Lancer(ctx, "pannes des conteneurs", v.ecouterDocker)
 	}
 	v.surveillerOOM(ctx)
 }

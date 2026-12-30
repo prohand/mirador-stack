@@ -95,7 +95,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 307 : + SauvegardeIllisible (§ 520).
 	// 308 : + CopieDistanteIllisible (§ 532).
 	// 309 : + ProcesseurPrisParHebergeur (§ 540).
-	if code != 0 || !strings.Contains(sortie, "309 règle(s), 306 active(s)") {
+	// 310 : + AgentPlanteEnBoucle (§ 559).
+	if code != 0 || !strings.Contains(sortie, "310 règle(s), 307 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

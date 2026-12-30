@@ -1,0 +1,7 @@
+{{define "contenu"}}<h1>{{.D.Nom}}</h1>
+<section class="carte"><h2>{{ic "conteneur"}}{{t "Ce conteneur n'est plus là"}}</h2>
+<p>{{tf "Vu pour la dernière fois sur %s le %s, il y a %s." .D.Machine (date .D.Vu) .D.Depuis}}</p>
+{{if .D.MachineMuette}}<p>{{tf "%s n'envoie plus rien non plus : le conteneur tourne peut-être encore." .D.Machine}}</p>
+{{else}}<p>{{t "Il a été supprimé ou renommé. S'il existe toujours, l'agent ne lit plus Docker sur cette machine."}}</p>{{end}}
+<p class="introuvable-suite"><a class="bouton" href="{{.D.LienConteneurs}}">{{tf "Conteneurs de %s" .D.Machine}}</a><a class="bouton secondaire" href="{{lienMachine .D.Machine}}">{{t "Voir la machine"}}</a><a class="bouton secondaire" href="{{.D.LienLogs}}">{{t "Ses derniers logs"}}</a></p>
+</section>{{end}}

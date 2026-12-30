@@ -659,7 +659,7 @@ func (c *Console) carteCollecteurSante(ctx context.Context, m flotte.InfoMachine
 
 	lan(c.ligneFluxCollecteur(ctx, m, t))
 
-	l = ligneSante{Etat: "eteint", Icone: "stockage", Nom: "SNMP v3", Sous: "aucun relevé SNMP", Lien: page + "#sondes", LienTexte: "Voir"}
+	l = ligneSante{Etat: "eteint", Icone: "stockage", Nom: "SNMP v3", Sous: "aucun relevé SNMP", Lien: page + "#snmp", LienTexte: "Voir"}
 	if v.SNMPActifs > 0 {
 		l.Etat, l.Sous = "ok", "relevé en lecture seule, authentifié et chiffré"
 		ko := 0

@@ -992,12 +992,13 @@ type donneesMachine struct {
 	// CollecteurNomme : nom du collecteur montré (vide s'il est hors du
 	// périmètre d'un compte limité, SPEC § 274).
 	CollecteurNomme string
-	Syslog          vueSyslog    // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
-	SNMP            vueSNMP      // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
-	Collecte        vueCollecte  // onglet « Collecte » : tableau et cartes (SPEC § 119)
-	Token           vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
-	Coupures        *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
-	Notes           flotte.Notes // notes libres (SPEC § 248.1)
+	Syslog          vueSyslog        // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
+	SNMP            vueSNMP          // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
+	Collecte        vueCollecte      // onglet « Collecte » : tableau et cartes (SPEC § 119)
+	Token           vueToken         // bloc « Token » : actif ou non, dernier envoi, dernier refus
+	Coupures        *vueCoupures     // coupures d'envoi signalées par l'agent (SPEC § 195)
+	ErreursAgent    *vueErreursAgent // arrêts imprévus et tâches relancées (SPEC § 559)
+	Notes           flotte.Notes     // notes libres (SPEC § 248.1)
 	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
 	ResumeSysteme []tuileSysteme
 	// Onglets : un chiffre par onglet, avec sa bulle ; ResumeVue : tuiles en
@@ -1261,6 +1262,7 @@ func (c *Console) pageMachine(q *req) {
 	d.Echeances = c.echeances(ctx, q.l, m.Nom, q.t)[m.Nom]
 	if m.Type == "agent" || m.Type == "collecteur" {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
+		d.ErreursAgent = c.erreursAgentDe(ctx, q, m)
 	}
 	d.Frise = c.friseMachineL(ctx, m.Nom, d.Coupures, q.t, q.l)
 	d.PareFeu = c.pareFeuDe(ctx, q.l, m, d.RelevePar, q.t)
@@ -1354,6 +1356,9 @@ func ajouterRangees(avant, apres []vueRangee, tableau string) []vueRangee {
 	}
 	for _, r := range apres {
 		if pris[r.Titre] {
+			if r.francais != "" {
+				r.francais += " (" + tableau + ")"
+			}
 			r.Titre += " (" + tableau + ")"
 		}
 		avant = append(avant, r)

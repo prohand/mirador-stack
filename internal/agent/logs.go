@@ -15,6 +15,7 @@ import (
 	"mirador-stack/internal/agent/journal"
 	"mirador-stack/internal/agent/logs"
 	mm "mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 )
 
 // chaineLogs relie : lecture du journal → traitement → lot → file → envoi.
@@ -68,7 +69,7 @@ func nouvelleChaineLogs(cfg config.Agent, token string, j *slog.Logger, refus *e
 		c.lecteur = journal.NewLecteur(journal.Options{FichierCurseur: cfg.FichierCurseur, Journal: j})
 	}
 	if dockerActif {
-		s, err := dockerlogs.NewSuiveur(cfg.Docker, c.traitement.TraiterDocker, j)
+		s, err := dockerlogs.NewSuiveur(cfg.Docker, c.traiterDocker, j)
 		if err != nil {
 			j.Error("logs Docker désactivés", "erreur", err)
 		} else {
@@ -122,12 +123,7 @@ func (c *chaineLogs) tourner(ctxLecture, ctxEnvoi context.Context) {
 	var lecteurs sync.WaitGroup
 	if c.lecteur != nil {
 		lecteurs.Add(1)
-		traiter := c.traitement.Traiter
-		if ecoute := c.ecoute; ecoute != nil {
-			// L'écoute lit l'entrée avant le masquage et ne la garde pas.
-			traiter = func(e *journal.Entree) { ecoute(e); c.traitement.Traiter(e) }
-		}
-		go func() { defer lecteurs.Done(); c.lecteur.Tourner(ctxLecture, traiter) }()
+		go func() { defer lecteurs.Done(); c.lecteur.Tourner(ctxLecture, c.traiterJournal) }()
 	}
 	if c.suiveur != nil {
 		lecteurs.Add(1)
@@ -157,6 +153,21 @@ func (c *chaineLogs) tourner(ctxLecture, ctxEnvoi context.Context) {
 			dernier = time.Now()
 		}
 	}
+}
+
+// traiterJournal, traiterDocker : une ligne. Celle qui fait échouer le
+// traitement est perdue seule, la lecture continue (SPEC § 557).
+func (c *chaineLogs) traiterJournal(e *journal.Entree) {
+	defer gardien.Rattraper("logs du système")
+	if c.ecoute != nil {
+		c.ecoute(e) // lit l'entrée avant le masquage et ne la garde pas
+	}
+	c.traitement.Traiter(e)
+}
+
+func (c *chaineLogs) traiterDocker(t time.Time, msg, conteneur, flux string) {
+	defer gardien.Rattraper("logs des conteneurs")
+	c.traitement.TraiterDocker(t, msg, conteneur, flux)
 }
 
 // vider met les lots du journal et de Docker en file. Petits, ils partent dans

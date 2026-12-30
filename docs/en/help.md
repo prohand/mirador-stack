@@ -187,6 +187,10 @@ cause. The Mirador health page keeps the latest stops, under “Mirador stops”
 
 The time of an unexpected stop is accurate to within a minute.
 
+**An agent or the collector hits an error.** Only the reading at fault stops, then it resumes. If the whole program
+stops three times in 5 minutes, it waits 5 minutes before resuming. Everything is written on the machine page, Activity
+tab, under “Agent errors”. An alert goes out after three unexpected stops in one hour.
+
 ## Machines
 
 This chapter follows a machine through its life in Mirador: installing the agent, letting it in, knowing what it

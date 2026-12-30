@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 )
 
@@ -202,7 +203,9 @@ func (s *Serveur) Tourner(ctx context.Context) error {
 
 // recevoir : un paquet reçu de ip (source, taille, débit, décodage, puis
 // agrégation). flux : tampon réutilisé, rendu pour le paquet suivant.
-func (s *Serveur) recevoir(ip netip.Addr, p []byte, flux []Flux) []Flux {
+func (s *Serveur) recevoir(ip netip.Addr, p []byte, flux []Flux) (rendu []Flux) {
+	rendu = flux[:0]
+	defer gardien.Rattraper("NetFlow") // un paquet mal lu : lui seul est perdu
 	e := s.exportateurs[ip]
 	if e == nil {
 		// Source inconnue : rien d'autre n'est fait (pas même le décodage).

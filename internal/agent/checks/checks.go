@@ -27,6 +27,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 )
 
 // Résultat d'un check.
@@ -234,11 +235,15 @@ func (m *Moteur) faireDansDelai(ctx context.Context, i int, c config.Check) resu
 	rendu := make(chan resultat, 1)
 	go func() {
 		defer fin()
-		r := m.faire(ctxC, c)
-		m.mu.Lock()
-		delete(m.bloques, i)
-		m.mu.Unlock()
-		rendu <- r
+		var r resultat // erreur imprévue : check en échec
+		defer func() {
+			m.mu.Lock()
+			delete(m.bloques, i)
+			m.mu.Unlock()
+			rendu <- r
+		}()
+		defer gardien.Rattraper("check : " + c.Type)
+		r = m.faire(ctxC, c)
 	}()
 	select {
 	case r := <-rendu:

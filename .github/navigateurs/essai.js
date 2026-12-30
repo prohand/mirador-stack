@@ -19,6 +19,7 @@ const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
 const playwright = require("playwright");
+const controles = require("./controles.js");
 
 const [adresse, fichierSecret, ...navigateurs] = process.argv.slice(2);
 const captures = process.env.CAPTURES || "";
@@ -154,6 +155,14 @@ async function passerLesPages(nav, navigateur, etat, base, largeur, pages) {
   await contexte.close();
 }
 
+// etatPage : de quoi comprendre un geste raté.
+async function etatPage(p, reponse) {
+  const vu = await p.evaluate(() => ({ chargement: document.readyState, visible: document.visibilityState, titre: document.querySelector("h1")?.innerText,
+    fenetre: document.querySelector("dialog[open]")?.id, menus: [...document.querySelectorAll("details.menu-silence")].map((e) => e.outerHTML.slice(0, 200)),
+    alerte: document.querySelector("#alerte-suivi")?.innerText.slice(0, 300), haut: document.documentElement.outerHTML.length }));
+  return `réponse du serveur : ${reponse() || "aucune"} ; ${JSON.stringify(vu)}`;
+}
+
 // gestes : ce qu'une simple ouverture ne montre pas.
 async function gestes(nav, navigateur, etat, base, alerte) {
   const contexte = await navigateur.newContext({ storageState: etat, ignoreHTTPSErrors: true, locale: "fr-FR", viewport: { width: 1400, height: 850 } });
@@ -161,11 +170,17 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   p.setDefaultTimeout(15000);
   let ou = "gestes";
   surveiller(nav, p, () => ou);
+  let derniere = ""; // dernière page rendue par le serveur
+  p.on("response", (x) => { if (x.request().isNavigationRequest()) { derniere = `${x.status()} ${new URL(x.url()).pathname}`; } });
+  const r = () => derniere;
   const essai = async (nom, f) => {
     ou = nom;
     try { await f(); console.log(`${nav} ${nom} : bon`); } catch (e) {
       // Message entier : Playwright y dit ce qui gênait (bouton absent, caché, couvert…).
-      defaut(nav, nom, `${e.message.slice(0, 3000)}\n  page : ${p.url()}`);
+      // Puis ce que la page contenait : sans ça, un raté qu'on ne revoit pas
+      // chez soi (Firefox, le 30/12) ne s'explique jamais.
+      const vu = await etatPage(p, r).catch((x) => "illisible : " + x.message);
+      defaut(nav, nom, `${e.message.slice(0, 3000)}\n  page : ${p.url()}\n  ${vu}`);
     }
   };
   await essai("mise à jour toute seule", async () => {
@@ -246,6 +261,12 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     ouverts.push({ nav, navigateur, alerte, incident, etat: await contexte.storageState() });
     console.log(`${nav} ${navigateur.version()} : connecté`);
   }
+  // Liens et accessibilité (SPEC § 561) : une fois, avant les autres pages.
+  const o1 = ouverts[0], toutes = [...PAGES, o1.alerte, o1.incident];
+  const cx = await o1.navigateur.newContext({ storageState: o1.etat, ignoreHTTPSErrors: true, bypassCSP: true, locale: "fr-FR", viewport: { width: 1400, height: 900 } });
+  await controles.liens(cx, base, toutes, (u, quoi) => defaut("lien", u, quoi));
+  await controles.accessibilite(cx, base, toutes, (u, quoi) => defaut(o1.nav, u, quoi));
+  await cx.close();
   await Promise.all(ouverts.map(async (o) => {
     await gestes(o.nav, o.navigateur, o.etat, base, o.alerte);
     const pages = [...PAGES, o.alerte, o.incident];

@@ -565,9 +565,9 @@ func (c *Console) cartesReseau(q *req, cols []flotte.InfoMachine, vues []vueColl
 		k = sansCollecteur(k, q.T("switchs, NAS, onduleurs : SNMP v3 en lecture seule"))
 	case n == 0:
 		k.Etat, k.Teinte, k.Detail, k.Lien, k.Pied = "vide", "gris", q.T("switchs, NAS, onduleurs : SNMP v3 en lecture seule"),
-			"/machines/"+url.PathEscape(cols[0].Nom)+"#sondes", q.T("aucun équipement")
+			"/machines/"+url.PathEscape(cols[0].Nom)+"#snmp", q.T("aucun équipement")
 	default:
-		k.Etat, k.Chiffre, k.Lien = "ok", q.Tf("%d équipement(s)", n), "/machines/"+url.PathEscape(cols[0].Nom)+"#sondes"
+		k.Etat, k.Chiffre, k.Lien = "ok", q.Tf("%d équipement(s)", n), "/machines/"+url.PathEscape(cols[0].Nom)+"#snmp"
 		k.Detail = q.Tf("par %s", strings.Join(noms(func(v vueCollecte) bool { return v.SNMPActifs > 0 }), ", "))
 		if ko > 0 {
 			k.Etat, k.Cause = "attention", q.Tf("%d équipement(s) sans réponse", ko)

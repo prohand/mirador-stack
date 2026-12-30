@@ -84,7 +84,7 @@
      et « Quand » (période, comparaison), comme la page Bande passante. */}}
 {{if .D.Rangees}}<div class="panneau-onglet" data-panneau-onglet="graphiques">
 <div class="bp-nav graph-nav">
-<div class="bp-ligne"><span class="bp-lbl">{{t "Quoi"}}</span><nav class="bp-sources" data-sections-graph aria-label="{{t "Sections de graphiques"}}">{{range .D.Rangees}}<a href="#{{ancre .Titre}}" data-section="{{ancre .Titre}}">{{if .Titre}}{{t .Titre}}{{else}}{{t "Général"}}{{end}}</a>{{end}}<a href="#courbes" data-section="">{{t "Tout"}}</a></nav></div>
+<div class="bp-ligne"><span class="bp-lbl">{{t "Quoi"}}</span><nav class="bp-sources" data-sections-graph aria-label="{{t "Sections de graphiques"}}">{{range .D.Rangees}}<a href="#{{.ID}}" data-section="{{.ID}}">{{if .Titre}}{{t .Titre}}{{else}}{{t "Général"}}{{end}}</a>{{end}}<a href="#courbes" data-section="">{{t "Tout"}}</a></nav></div>
 <div class="bp-ligne"><span class="bp-lbl">{{t "Quand"}}</span><nav class="graph-quand" aria-label="{{t "Période"}}"><span class="segment periode">{{$p := .D.Periode}}{{range .D.Periodes}}<a href="/machines/{{$m.Nom}}?periode={{.}}#graphiques"{{if egal . $p}} class="actif"{{end}}>{{dureeFr .}}</a>{{end}}</span></nav></div>
 </div>
 <div id="courbes" data-regrouper-vides>{{template "rangees" .D.Rangees}}</div>
@@ -111,10 +111,10 @@
 {{if $.Admin}}<td class="collecte-action"><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="detacher"><input type="hidden" name="equipement" value="{{.Nom}}">{{$tf9 := (tf "Détacher %s de ce collecteur ? Ses mesures seront refusées." .Nom)}}<button class="secondaire petit" data-code data-confirmer="{{$tf9}}">{{t "Détacher"}}</button></form></td>{{end}}
 </tr>{{end}}
 </tbody></table>
-{{if and $.Admin .D.Candidats}}<form method="post" class="collecte-ajout">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="rattacher"><label>{{t "Rattacher"}} <select name="equipement">{{range .D.Candidats}}<option>{{.}}</option>{{end}}</select></label><button class="petit" data-code>{{t "Rattacher"}}</button><small class="doux">{{t "Absent ? le créer dans"}} <a href="/machines#equipement">{{t "Machines › Équipement sans agent"}}</a>.</small></form>{{end}}
+{{if and $.Admin .D.Candidats}}<form method="post" class="collecte-ajout">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="rattacher"><label>{{t "Rattacher"}} <select name="equipement">{{range .D.Candidats}}<option>{{.}}</option>{{end}}</select></label><button class="petit" data-code>{{t "Rattacher"}}</button><small class="doux">{{t "Absent ? le créer dans"}} <a href="/machines/add?quoi=equipement">{{t "Machines › Équipement sans agent"}}</a>.</small></form>{{end}}
 </div>{{else}}<p class="vide">{{t "Aucun équipement rattaché : le collecteur n'envoie que ses propres mesures."}}</p>
 {{if and $.Admin .D.Candidats}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="rattacher"><label>{{t "Rattacher"}} <select name="equipement">{{range .D.Candidats}}<option>{{.}}</option>{{end}}</select></label><button data-code>{{t "Rattacher"}}</button></form>{{end}}
-<p class="aide"><small class="aide">{{t "Équipement absent : le créer dans"}} <a href="/machines#equipement">{{t "Machines › Équipement sans agent"}}</a>.</small></p>{{end}}
+<p class="aide"><small class="aide">{{t "Équipement absent : le créer dans"}} <a href="/machines/add?quoi=equipement">{{t "Machines › Équipement sans agent"}}</a>.</small></p>{{end}}
 {{if and .Admin $v.Lignes}}<p class="aide"><small class="aide">{{t "Un « + » ouvre la carte de la méthode, l'équipement déjà choisi."}}</small></p>{{end}}
 </section>
 
@@ -368,6 +368,11 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{range .Anciennes}}{{template "ligne-changement" .}}{{end}}
 </tbody></table></div></details>{{end}}{{else}}<p class="vide">{{t "Aucun changement repéré depuis 7 jours."}}</p>{{end}}
 </details>{{end}}
+{{with .D.ErreursAgent}}<details class="carte section-surveillance" id="erreurs-agent"{{if .NbRecents}} open{{end}}><summary><h2>{{ic "attention"}}{{if .Collecteur}}{{t "Erreurs du collecteur"}}{{else}}{{t "Erreurs de l'agent"}}{{end}}</h2> <span class="pastille{{if .NbRecents}} attention{{end}}">{{tf "%d en 30 jours" (len .Lignes)}}</span></summary>
+<p class="sous">{{t "Arrêts que personne n'a demandés, et tâches relancées seules après une erreur. Une fois de temps en temps, il n'y a rien à faire ; si ça revient, le détail aide à corriger."}}</p>
+<div class="defile"><table data-cartes data-sans-filtre><thead><tr><th>{{t "Quand"}}</th><th>{{t "Quoi"}}</th><th>{{t "Cause"}}</th><th>{{t "Durée"}}</th><th>{{t "Détail"}}</th></tr></thead><tbody>
+{{range .Lignes}}<tr><td class="sans-coupure">{{date .Le}}</td><td>{{if .Arret}}<span class="pastille attention">{{.Quoi}}</span>{{else}}{{.Quoi}}{{end}}</td><td>{{.Cause}}</td><td>{{with .Duree}}{{.}}{{else}}<span class="doux">—</span>{{end}}</td><td>{{with .Detail}}<code>{{.}}</code>{{end}}{{with .Version}} <small class="doux">{{.}}</small>{{end}}</td></tr>{{end}}
+</tbody></table></div></details>{{end}}
 {{with .D.Coupures}}<details class="carte section-surveillance" id="coupures"{{if .Recente}} open{{end}}><summary><h2>{{ic "eclair"}}{{t "Coupures d'envoi"}}</h2> <span class="pastille{{if .Recente}} attention{{end}}">{{tf "%d en 30 jours" (len .Lignes)}}</span></summary>
 <p class="sous">{{t "Périodes où l'agent n'a pas pu envoyer ses données, avec la cause qu'il a vue. Signalées quand la liaison revient ; les données gardées sur son disque sont envoyées ensuite."}} {{template "plus" "agents.md#problemes-courants"}}</p>
 <div class="defile"><table data-cartes data-sans-filtre><thead><tr><th>{{t "Coupé"}}</th><th>{{t "Durée"}}</th><th>{{t "Cause"}}</th><th class="nombre">{{t "Essais ratés"}}</th></tr></thead><tbody>

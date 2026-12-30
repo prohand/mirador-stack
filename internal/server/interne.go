@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/charge"
 	"os"
 	"strconv"
@@ -252,13 +253,17 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// Machines : décalage d'horloge, mise à jour en échec.
 	var noms []string // noms du parc (machine des alertes reçues par webhook)
 	if ms, err := flotte.ListerMachines(ctx, s.db); err == nil {
-		s.vus.remplacer(ms)                                  // vu_le relu chaque minute (SPEC § 46)
-		releves, _ := flotte.RelevesParCollecteur(ctx, s.db) // équipements (nom → collecteur)
+		s.vus.remplacer(ms)                                             // vu_le relu chaque minute (SPEC § 46)
+		releves, _ := flotte.RelevesParCollecteur(ctx, s.db)            // équipements (nom → collecteur)
+		arrets, _ := flotte.ArretsRecents(ctx, s.db, t.Add(-time.Hour)) // SPEC § 559
 		for _, m := range ms {
 			if m.Statut != "approuvee" {
 				continue
 			}
 			noms = append(noms, m.Nom)
+			if n := arrets[m.ID]; n > 0 { // rien sur une machine sans problème
+				ajout("mirador_machine_agent_arrets_heure", float64(n), "instance", m.Nom, "programme", programmeDe(m.Type))
+			}
 			// Dernières métriques reçues (règle AgentMuet au-delà de 24 h,
 			// SPEC § 45). Avant toute réception depuis le démarrage : vu_le
 			// (dernière requête, enregistrée en base). Pas pour les
@@ -635,4 +640,12 @@ func memoireProcessus() (total, anon int64) {
 		}
 	}
 	return total, anon
+}
+
+// programmeDe : programme installé sur une machine de ce type.
+func programmeDe(genre string) string {
+	if genre == "collecteur" {
+		return protocole.ProduitCollecteur
+	}
+	return protocole.ProduitAgent
 }

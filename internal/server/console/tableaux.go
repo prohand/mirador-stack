@@ -67,6 +67,9 @@ type Rangee struct {
 	Panneaux  []Panneau `json:"panneaux"`
 	Enroulee  bool      `json:"enroulee,omitempty"`
 	Seulement string    `json:"seulement,omitempty"`
+	// francais : titre avant traduction, dont vient l'ancre de la rangée (les
+	// liens « …#r-reseau » marchent alors dans les deux langues, SPEC § 561).
+	francais string
 }
 
 // Panneau : chiffre, tableau, barres ou courbe.
@@ -543,6 +546,7 @@ func traduireTableau(l i18n.Langue, t *Tableau) *Tableau {
 	}
 	for ri := range c.Rangees {
 		r := &c.Rangees[ri]
+		r.francais = r.Titre
 		r.Titre = tr(r.Titre)
 		for pi := range r.Panneaux {
 			p := &r.Panneaux[pi]

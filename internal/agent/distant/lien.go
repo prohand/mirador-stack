@@ -72,6 +72,8 @@ type Lien struct {
 	// Coupures : coupures d'envoi des métriques à signaler au serveur
 	// (SPEC § 195). nil : rien n'est signalé.
 	Coupures *envoi.Coupures
+	// Marche : arrêts imprévus et erreurs à signaler (SPEC § 559). nil : rien.
+	Marche *Marche
 
 	demarrage time.Time
 	mu        sync.Mutex
@@ -368,6 +370,7 @@ func (l *Lien) battre(ctx context.Context) error {
 	l.unSucces.Do(func() { close(l.confirme) })
 	// Liaison revenue : coupures d'envoi signalées (SPEC § 195).
 	l.envoyerCoupures(ctx)
+	l.envoyerMarche(ctx)
 	l.envoyerHeuresWeb(ctx)
 	l.envoyerErreursWeb(ctx)
 	l.envoyerAttaquesWeb(ctx)

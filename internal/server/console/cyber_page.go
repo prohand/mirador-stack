@@ -453,7 +453,7 @@ func (c *Console) faillesCyber(ctx context.Context, _ time.Time) groupeCyber {
 		}
 		place[k] = len(g.Lignes)
 		g.Lignes = append(g.Lignes, ligneCyber{Machine: x.Machine, Texte: x.Paquet + " : " + x.CVE, Rancon: x.Rancon, Suivi: "faille|" + x.Paquet,
-			Lien: lienMachine(x.Machine) + "#maj", Voir: "Mises à jour"})
+			Lien: lienMachine(x.Machine) + "#paquets", Voir: "Mises à jour"})
 	}
 	return g
 }

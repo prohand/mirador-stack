@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -52,6 +53,7 @@ import (
 	"mirador-stack/internal/agent/racine"
 	"mirador-stack/internal/agent/remotewrite"
 	"mirador-stack/internal/agent/veille"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/relance"
 	"mirador-stack/internal/version"
@@ -204,6 +206,15 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 		return 0
 	}
 
+	// Pourquoi l'agent s'était arrêté, et pause s'il plante en boucle (SPEC
+	// § 557 à 559). Seulement ici : -verifier ou -une-fois, lancés à la main,
+	// ne touchent pas au suivi de l'agent en marche.
+	suivi := distant.OuvrirMarche(filepath.Dir(*dossierBin), journal)
+	defer suivi.Arreter()
+	if !suivi.Patienter(ctxCollecte, lienPourDire(cfg, locale, token, client, journal), enEssai(installateur(*dossierBin, *chemin))) {
+		return 0
+	}
+
 	journal.Info("démarrage", "version", version.Complete(), "machine", cfg.Nom,
 		"destination", cfg.URLMetriques, "intervalle", cfg.Intervalle.String())
 
@@ -229,6 +240,7 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 				arreterCollecte() // arrêt propre ; systemd relance l'agent
 			},
 			Verifier: a.VerifierMaintenant,
+			Marche:   suivi,
 			// Token refusé : battement espacé lui aussi (revue du 29/11, A6).
 			Refus: a.RefusToken(),
 			// Coupures d'envoi signalées au retour de la liaison (SPEC § 195).
@@ -253,7 +265,7 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 		}
 	}
 	if runtime.GOOS != "windows" { // /proc et systemd : rien à surveiller sous Windows
-		go veilleur.Tourner(ctxCollecte)
+		go gardien.Lancer(ctxCollecte, "pannes vues en direct", veilleur.Tourner)
 	}
 	ctxEnvoi, arreterEnvoi := context.WithCancel(context.Background())
 	defer arreterEnvoi()
@@ -292,6 +304,25 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 		return relance.Code
 	}
 	return 0
+}
+
+// lienPourDire : de quoi envoyer un message au serveur avant le vrai
+// démarrage (nil : agent sans mirador-server).
+func lienPourDire(cfg, locale config.Agent, token string, client *http.Client, journal *slog.Logger) *distant.Lien {
+	if cfg.Serveur == "" {
+		return nil
+	}
+	return &distant.Lien{Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal}
+}
+
+// enEssai : une nouvelle version vient d'être installée et n'est pas encore
+// confirmée.
+func enEssai(i *majagent.Installateur) bool {
+	if i == nil {
+		return false
+	}
+	e, _ := i.EnEssai()
+	return e != nil
 }
 
 // collecteDeControle fait une collecte sans envoi. Avec afficher, elle écrit

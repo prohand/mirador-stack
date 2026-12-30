@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 )
 
 // Ecoutes : adresses IP de la machine et ports TCP ouverts (SPEC § 60),
@@ -199,6 +200,12 @@ func (e *Ecoutes) lancerDetection() {
 	}
 	e.enCours = true
 	go func() {
+		defer func() {
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			e.enCours = false
+		}()
+		defer gardien.Rattraper("relevé : ports ouverts")
 		for _, a := range nouveaux {
 			proto := e.essayer(a)
 			e.mu.Lock()
@@ -207,9 +214,6 @@ func (e *Ecoutes) lancerDetection() {
 			}
 			e.mu.Unlock()
 		}
-		e.mu.Lock()
-		e.enCours = false
-		e.mu.Unlock()
 	}()
 }
 

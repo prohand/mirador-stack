@@ -170,3 +170,25 @@ func TestServeurSyslog(t *testing.T) {
 		t.Errorf("émetteur inconnu non compté : %+v", s.Etat().Refus)
 	}
 }
+
+// Un message qui fait tomber la lecture sur une erreur (SPEC § 557) : perdu,
+// le suivant passe.
+func TestMessageFatal(t *testing.T) {
+	n := 0
+	s, err := Nouveau(Options{Ecoute: "192.168.1.10:6514", Emetteurs: []config.Emetteur{{Adresse: "192.168.1.1", Machine: "fw"}}, Debit: 10, Rafale: 10,
+		Certificat: (&Certificats{}).Obtenir, Sortie: func(Ligne) bool {
+			if n++; n == 1 {
+				panic("illisible")
+			}
+			return true
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		s.recevoir("fw", netip.MustParseAddr("192.168.1.1"), []byte("<13>Dec 30 12:00:00 fw test: bonjour"))
+	}
+	if n != 2 {
+		t.Errorf("%d messages", n)
+	}
+}

@@ -426,6 +426,12 @@ func TestDemoInterface(t *testing.T) {
 	if err := s.alertes.Recharger(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Conteneur supprimé hier (SPEC § 560) : écrit en premier, la base refuse
+	// ensuite ce qui est trop ancien.
+	if err := s.met.Ecrire(ctx, []stockage.Serie{{Labels: []stockage.Label{{Nom: "__name__", Valeur: "node_docker_container_running"}, {Nom: "instance", Valeur: "vm-docker"}, {Nom: "job", Valeur: "node"}, {Nom: "name", Valeur: "ancien-blog"}},
+		Points: []stockage.Point{{T: now.Add(-23 * time.Hour).UnixMilli(), V: 1}}}}); err != nil {
+		t.Fatal(err)
+	}
 	for _, heure := range demoTrenteJours(now)[29*24:] { // le dernier jour ; les autres : demoHistorique
 		if err := s.met.Ecrire(ctx, heure); err != nil {
 			t.Fatal(err)
@@ -1039,6 +1045,21 @@ func TestDemoInterface(t *testing.T) {
 	for _, x := range [][]string{{"nextcloud-db", "nextcloud", "mariadb", "mariadb:10.6", "nextcloud_default", "mirador-nextcloud-db"},
 		{"immich-postgres", "immich", "postgres", "tensorchord/pgvecto-rs:pg16", "immich_default", ""}, {"vieille-base", "", "postgres", "postgres:13.9", "bridge", ""}} {
 		mesure("vm-docker", "node", "node_docker_container_database_info", fixe(1), "name", x[0], "project", x[1], "engine", x[2], "image", x[3], "network", x[4], "exporter", x[5])
+	}
+	for _, x := range [][]string{{"vm-docker", "nextcloud-db", "nextcloud"}, {"vm-docker", "vieille-base", ""}, {"vm-docker", "redis", "outils"},
+		{"vm-docker", "mongodb", "outils"}, {"vm-docker", "maison", "domotique"}, {"vm-docker", "tableau-bord", "outils"}, {"vps-web", "kuma", ""}} {
+		mesure(x[0], "node", "node_docker_container_running", fixe(1), "name", x[1], "project", x[2], "state", "running", "restart_policy", "unless-stopped")
+	}
+	// Erreurs de l'agent et du collecteur (SPEC § 559).
+	for m, l := range map[string][]protocole.Incident{
+		"vps-web": {{Cause: protocole.IncidentErreur, Le: now.Add(-50 * time.Minute).Unix(), Repris: now.Add(-50*time.Minute + 10*time.Second).Unix(), Version: "0.55.2",
+			Detail: "panic: runtime error: index out of range [3] with length 3 (agent/exemple.lire)"}},
+		"collecteur-lan": {{Cause: protocole.IncidentTache, Le: now.Add(-3 * time.Hour).Unix(), Tache: "SNMP : switch-bureau", Version: "0.55.2",
+			Detail: "runtime error: index out of range [3] with length 3"},
+			{Cause: protocole.IncidentInconnu, Le: now.Add(-5 * 24 * time.Hour).Unix(), Repris: now.Add(-5*24*time.Hour + 12*time.Second).Unix(), Version: "0.55.1"}}} {
+		if id, err := flotte.IDMachine(ctx, s.db, m); err == nil {
+			_, _ = flotte.NoterIncidents(ctx, s.db, id, l, now)
+		}
 	}
 	// Secrets dans les logs (SPEC § 429).
 	mesure("vps-web", "node", "mirador_logs_secrets_total", compteur(0.02), "source", "journal", "name", "cron.service", "kind", "mots_de_passe")

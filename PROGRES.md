@@ -518,12 +518,22 @@
 - **Mesures** (démonstration, 18 machines) : domotique, 5 ms par calcul, une fois toutes les 10 s au plus, 2 ms sinon (réponse de 273 octets) ; soit moins de 0,01 % d'un cœur à une lecture par minute. Suivi des arrêts : une date de fichier changée par minute. Gardien : rien tant qu'aucune tâche ne tombe. Mémoire : quelques Kio.
 - **À mettre à jour** : le serveur seulement.
 
+## Agent et collecteur plus solides, liens contrôlés (SPEC § 557 à 561) **[À valider]**
+
+- Une erreur dans un relevé (UniFi, SNMP, NetFlow, un disque…) n'arrête plus que lui, sur l'agent comme sur le collecteur.
+- Trois plantages en 5 minutes : pause de 5 minutes puis reprise, au lieu de rester arrêté. Pas besoin de relancer le script d'installation.
+- Fiche d'une machine : bloc « Erreurs de l'agent » avec la cause ; alerte à trois arrêts imprévus en une heure.
+- Conteneur supprimé : la page dit quand il a été vu, au lieu de « Page introuvable ».
+- GitHub suit les liens et contrôle l'accessibilité à chaque changement d'interface : cinq sortes de liens mal placés trouvées et corrigées.
+- **Mesures** (agent, 70 s côte à côte avec la version d'avant) : 22,4 Mio contre 21,8 (objectif : moins de 30 Mio), même calcul (moins de 0,05 % d'un cœur), aucune écriture sur le disque entre deux démarrages. Binaire : +87 Ko. Serveur : une petite lecture de plus par passage des mesures internes.
+- **À mettre à jour** : le serveur, puis les agents et le collecteur.
+
 ## Prochaine étape
 
 Mise à jour le 30/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549) et 0.55.2 (30/12, SPEC § 550 et 551). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 556.
+- **À valider** : SPEC § 491 à 561.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

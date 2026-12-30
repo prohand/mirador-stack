@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 )
 
 // Heure : la machine reçoit-elle encore l'heure exacte, et de qui ?
@@ -79,10 +80,15 @@ func (h *Heure) Collecter(b *metrics.Batch) error {
 }
 
 func (h *Heure) demander(t time.Time) {
+	defer func() { // même après une erreur imprévue : redemandé au tour suivant
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.enCours = false
+	}()
+	defer gardien.Rattraper("relevé : heure")
 	r, err := h.lire()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.enCours = false
 	if err == nil { // pas de systemd, pas de D-Bus : silence voulu
 		h.r, h.lu = r, t
 	}

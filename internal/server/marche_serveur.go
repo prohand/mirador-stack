@@ -8,8 +8,8 @@ import (
 
 	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/marche"
 	"mirador-stack/internal/server/console"
-	"mirador-stack/internal/server/marche"
 )
 
 // prevenirIncident : une tâche de fond s'est arrêtée sur une erreur et a été

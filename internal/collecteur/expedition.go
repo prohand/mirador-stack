@@ -22,6 +22,7 @@ import (
 	"mirador-stack/internal/collecteur/sondes"
 	"mirador-stack/internal/collecteur/unifi"
 	"mirador-stack/internal/collecteur/vsphere"
+	"mirador-stack/internal/gardien"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -31,23 +32,26 @@ import (
 // jusqu'à l'arrêt de ctx.
 func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics.Batch), journal *slog.Logger, decl *Declencheurs) {
 	var wg sync.WaitGroup
-	for _, c := range cfg.Collecteur.SNMP {
-		r := &snmp.Releveur{Cible: c, Envoyer: envoyer, Journal: journal}
+	// lancer : chaque relevé a son gardien (SPEC § 557). Une réponse mal lue
+	// (UniFi, un onduleur…) n'arrête plus que ce relevé, relancé seul.
+	lancer := func(tache string, f func(context.Context)) {
 		wg.Add(1)
-		go func() { defer wg.Done(); r.Tourner(ctx) }()
+		go func() { defer wg.Done(); gardien.Lancer(ctx, tache, f) }()
+	}
+	for _, c := range cfg.Collecteur.SNMP {
+		lancer("SNMP : "+c.Machine, func(ctx context.Context) {
+			(&snmp.Releveur{Cible: c, Envoyer: envoyer, Journal: journal}).Tourner(ctx)
+		})
 	}
 	if u := cfg.Collecteur.UniFi; u != nil {
-		wg.Add(1)
-		go func() { defer wg.Done(); unifi.Tourner(ctx, *u, envoyer, journal) }()
+		lancer("UniFi", func(ctx context.Context) { unifi.Tourner(ctx, *u, envoyer, journal) })
 	}
 	// Leazone (SPEC § 163) : étendues et baux DHCP, sous le nom de
 	// l'équipement rattaché, job="leazone".
 	if l := cfg.Collecteur.Leazone; l != nil {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		lancer("Leazone", func(ctx context.Context) {
 			leazone.Tourner(ctx, *l, repeter(ctx, rythme(l.Intervalle, config.IntervalleLeazoneDefaut), repetitionTous, envoyer), journal)
-		}()
+		})
 	}
 	// Veto local (revue du 28/11, M4) : « MIRADOR_SONDES=non » dans le
 	// fichier local du collecteur (fichier de root, le serveur ne peut pas
@@ -67,16 +71,14 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 		if !cfg.SondesActives {
 			break
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		lancer("exporteur : "+e.Nom, func(ctx context.Context) {
 			select {
 			case <-ctx.Done():
 				return
 			case <-time.After(time.Duration(i) * 2 * time.Second):
 			}
 			prom.Tourner(ctx, e, envoyer, journal)
-		}()
+		})
 	}
 	// Cartes de gestion (iDRAC, iLO, Redfish, IPMI ; SPEC § 199) : même veto
 	// que les exporteurs (adresse choisie par le serveur) ; départs étalés.
@@ -84,16 +86,14 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 		if !cfg.SondesActives {
 			break
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		lancer("carte de gestion : "+c.Machine, func(ctx context.Context) {
 			select {
 			case <-ctx.Done():
 				return
 			case <-time.After(time.Duration(i) * 3 * time.Second):
 			}
 			bmc.Tourner(ctx, c, repeter(ctx, rythme(c.Intervalle, config.IntervalleBmcDefaut), repetitionTous, envoyer), journal)
-		}()
+		})
 	}
 	// Hôtes VMware ESXi / vCenter (API vSphere, SPEC § 214.8) : même veto
 	// (adresse choisie par le serveur) ; départs étalés.
@@ -101,16 +101,14 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 		if !cfg.SondesActives {
 			break
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		lancer("VMware : "+v.Machine, func(ctx context.Context) {
 			select {
 			case <-ctx.Done():
 				return
 			case <-time.After(time.Duration(i)*3*time.Second + time.Second):
 			}
 			vsphere.Tourner(ctx, v, repeter(ctx, rythme(v.Intervalle, config.IntervalleVSphereDefaut), repetitionTous, envoyer), journal)
-		}()
+		})
 	}
 	// Serveurs Veeam et Commvault (API REST, SPEC § 257) : même veto ;
 	// départs étalés.
@@ -118,32 +116,27 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 		if !cfg.SondesActives {
 			break
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		lancer("sauvegardes : "+sv.Machine, func(ctx context.Context) {
 			select {
 			case <-ctx.Done():
 				return
 			case <-time.After(time.Duration(i)*3*time.Second + 2*time.Second):
 			}
 			sauvapi.Tourner(ctx, sv, repeter(ctx, rythme(sv.Intervalle, config.IntervalleSauvegardesAPIDefaut), repetitionTous, envoyer), journal)
-		}()
+		})
 	}
 	// Scan ping de l'IPAM (SPEC § 163) : refusé par le même veto ; séries
 	// sous le nom du collecteur (instance posée par le serveur).
 	if p := cfg.Collecteur.PingIPAM; cfg.SondesActives && p != nil {
-		wg.Add(1)
-		go func() { defer wg.Done(); ipamping.Tourner(ctx, *p, envoyer, journal) }()
+		lancer("scan ping", func(ctx context.Context) { ipamping.Tourner(ctx, *p, envoyer, journal) })
 	}
 	// Découverte des services du LAN (SPEC § 197) : même veto ; ports et
 	// adresses jamais choisis par le serveur (liste fixe, table ARP).
 	if d := cfg.Collecteur.Decouverte; cfg.SondesActives && d != nil {
-		wg.Add(1)
-		go func() { defer wg.Done(); decouverte.Tourner(ctx, *d, cfg.RacineProc, envoyer, journal) }()
+		lancer("découverte des services", func(ctx context.Context) { decouverte.Tourner(ctx, *d, cfg.RacineProc, envoyer, journal) })
 	}
 	if cfg.SondesActives && len(cfg.Collecteur.Sondes) > 0 {
-		wg.Add(1)
-		go func() { defer wg.Done(); sondes.Tourner(ctx, cfg.Collecteur.Sondes, envoyer, journal) }()
+		lancer("sondes de certificats", func(ctx context.Context) { sondes.Tourner(ctx, cfg.Collecteur.Sondes, envoyer, journal) })
 	}
 	// Sondes de services (SPEC § 48) : une tâche par sonde, séries sous le
 	// nom du collecteur (instance posée par le serveur), job="sondes".
@@ -154,8 +147,7 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 		if g.Fichier != "" {
 			g.Dossier = filepath.Dir(g.Fichier)
 		}
-		wg.Add(1)
-		go func() { defer wg.Done(); tournerServices(ctx, cfg.Collecteur.Services, g, envoyer, decl) }()
+		lancer("sondes", func(ctx context.Context) { tournerServices(ctx, cfg.Collecteur.Services, g, envoyer, decl) })
 	}
 	wg.Wait()
 }

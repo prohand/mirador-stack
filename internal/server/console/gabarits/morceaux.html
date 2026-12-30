@@ -43,7 +43,7 @@
 <tbody>{{range .Lignes}}<tr>{{range .}}<td class="{{if .Couleur}}cellule-{{.Couleur}}{{end}}">{{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{else if .Barre}}<span class="mini-barre {{.Couleur}}"><i><u class="largeur-{{printf "%.0f" .Pct}}"></u></i>{{.Texte}}</span>{{else}}{{.Texte}}{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{else}}{{template "panneau-sans-donnees" .}}{{end}}
 {{end}}
 </section>{{end}}
-{{define "rangees"}}{{range .}}<details class="rangee" id="{{ancre .Titre}}" {{if not .Enroulee}}open{{end}}><summary><h2 class="titre-rangee">{{if .Titre}}{{.Titre}}{{else}}{{t "Général"}}{{end}}</h2></summary>
+{{define "rangees"}}{{range .}}<details class="rangee" id="{{.ID}}" {{if not .Enroulee}}open{{end}}><summary><h2 class="titre-rangee">{{if .Titre}}{{.Titre}}{{else}}{{t "Général"}}{{end}}</h2></summary>
 <div class="panneaux{{if .Douze}} douze{{end}}">{{range .Panneaux}}{{template "panneau" .}}{{end}}</div></details>{{end}}{{end}}
 {{define "gravite-texte"}}{{if egal . "critical"}}{{t "critique"}}{{else if egal . "warning"}}{{t "avertissement"}}{{else if egal . "info"}}{{t "info"}}{{else}}{{.}}{{end}}{{end}}
 {{define "gravite"}}<span class="pastille {{.}}">{{if egal . "critical"}}{{t "Critique"}}{{else if egal . "warning"}}{{t "Avertissement"}}{{else if egal . "info"}}{{t "Info"}}{{else}}{{.}}{{end}}</span>{{end}}

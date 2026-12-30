@@ -27,6 +27,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/majserveur"
+	"mirador-stack/internal/marche"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/annonces"
 	"mirador-stack/internal/server/attaques"
@@ -49,7 +50,6 @@ import (
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/logalertes"
 	"mirador-stack/internal/server/malveillants"
-	"mirador-stack/internal/server/marche"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/motifs"

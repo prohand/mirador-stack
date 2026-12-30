@@ -2971,7 +2971,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Travaux lancés à part** par une page ou une tâche : protégés aussi, le travail est perdu mais pas le serveur. Trois verrous rendus sûrs (motifs des logs, flux bloqués).
 - **Message** : un par tâche et par heure au plus ; ligne orange pendant 24 h dans Santé de Mirador.
 - **Limite, à dire clairement** : Go ne permet pas de rattraper un « fatal error » (deux écritures en même temps dans une table, mémoire épuisée). Le plantage de la 0.49 était de ceux-là : il aurait eu lieu quand même. C'est le § 553 qui le rend visible.
-- **Écarté** : un programme séparé par fonction (mémoire multipliée) ; le même gardien dans l'agent et le collecteur (systemd et Docker les relancent déjà, à revoir si besoin).
+- **Écarté** : un programme séparé par fonction (mémoire multipliée) . Le même gardien dans l'agent et le collecteur, écarté ici, a été ajouté ensuite (§ 557).
 
 **Menaces** : le texte d'une erreur peut contenir une donnée reçue ; seules les erreurs de Go elles-mêmes sont montrées, sinon le type. Une tâche qu'on ferait planter exprès attend de plus en plus longtemps, sans remplir les messages. **Coût** : nul tant que tout va bien. **Tests** : `TestTourner`, `TestEssentielle`, `TestRattraper`, `TestArretPendantLaPause`, `TestIncidentsBornes`, et `TestTravauxProteges` qui refuse tout nouveau travail lancé sans protection.
 
@@ -3022,3 +3022,58 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
   - « Modifier le menu » : signalé seulement quand le menu est à moitié défilé.
 
 **Menaces** : aucune. **Coût** : aucun, balises et couleurs seulement. **Test** : axe-core avant et après, et les contrastes dans les huit apparences, jour et nuit.
+
+## 557. Une erreur n'arrête plus tout l'agent ni tout le collecteur (demande du 30/12) **[À valider]**
+
+- **Vu** : le § 552 protégeait le serveur seulement. Dans le collecteur, une réponse mal lue d'UniFi ou d'un paquet NetFlow arrêtait aussi SNMP, syslog et les sondes.
+- **Collecteur** : chaque relevé a son gardien (un par équipement SNMP, UniFi, Leazone, chaque exporteur, carte de gestion, VMware, sauvegardes, scan, découverte, sondes). Un message syslog ou un paquet NetFlow illisible : lui seul est perdu.
+- **Agent** : un relevé en erreur est mis de côté 1 min, puis 5 min, 15 min et 1 h ; les autres mesures partent. Logs, pannes en direct, trafic web, vérifications : protégés aussi.
+- **Relance propre** : ce qu'une tâche avait lancé s'arrête avant qu'elle reparte, rien ne tourne en double.
+- **Erreurs à la chaîne** : une trace par minute et par tâche dans les logs, les autres sont comptées.
+- **Reste essentiel** (le programme redémarre) : la liaison avec le serveur, les envois et la boucle principale. Et un « fatal error » de Go ne se rattrape toujours pas (§ 552).
+
+**Menaces** : un équipement du réseau qui envoie exprès un message piégé ne coupe plus la surveillance des autres et ne remplit pas les logs. **Coût** : voir `PROGRES.md`. **Tests** : `TestLancer`, `TestErreursRepetees`, `TestReleveEnErreur`, `TestPaquetFatal`, `TestMessageFatal`.
+
+## 558. L'agent ne reste plus arrêté après plusieurs plantages (demande du 30/12) **[À valider]**
+
+- **Vu** : systemd abandonne après 5 démarrages en 5 minutes. L'agent restait alors arrêté jusqu'à une intervention à la main.
+- **Maintenant** : au troisième arrêt imprévu en 5 minutes, l'agent (ou le collecteur) dit pourquoi au serveur, attend 5 minutes, puis reprend. Il n'atteint plus la limite de systemd.
+- **Pas compté** : mise à jour, changement de configuration, arrêt demandé, coupure de la machine.
+- **Pas pendant l'essai d'une nouvelle version** : ce sont ces 5 démarrages ratés qui remettent la précédente.
+- **Fait dans le programme**, pas dans le service : une mise à jour de l'agent suffit, le script d'installation n'est pas à relancer. Vaut aussi pour FreeBSD et Windows.
+- **Limite** : un programme qui plante avant même de lire son jeton ne peut pas faire cette pause.
+- **Écarté** : relever la limite de systemd (à refaire sur chaque machine, et boucle sans fin en cas de vrai défaut).
+
+**Menaces** : quelqu'un qui peut faire planter l'agent gagne 5 minutes sans surveillance ; la machine passe en muette et l'alerte du § 559 part. **Coût** : un petit fichier (`marche.json`) écrit au démarrage et à l'arrêt, rien entre les deux. **Tests** : `TestAgentEnBoucle`, `TestMarche`, et un vrai agent arrêté net trois fois.
+
+## 559. Voir les erreurs d'un agent (demande du 30/12) **[À valider]**
+
+- **Fiche d'une machine, onglet Activité** : bloc « Erreurs de l'agent » (ou « du collecteur ») avec l'heure, la durée, la cause, le détail et la version. Ouvert pendant un jour, puis replié ; absent s'il n'y a rien.
+- **Règle fournie** `AgentPlanteEnBoucle` : trois arrêts imprévus en une heure, avertissement.
+- **Comment** : l'agent envoie ces erreurs après un battement (`POST /api/agent/v1/marche`), et les redit à chaque démarrage pendant 24 h si la réponse s'est perdue ; le serveur ignore les doublons.
+- **Chemin à part**, pas un champ de plus dans le battement : un serveur plus ancien refuserait tout le battement. Il répond 404, l'agent n'insiste pas.
+- **Garde** : 30 jours, 100 lignes par machine (table `incidents_agent`), effacées avec la machine.
+
+**Menaces** : une machine compromise peut inventer des erreurs, sur sa propre fiche seulement ; causes en liste fermée, textes d'une ligne, 300 caractères, échappés à l'écran, 20 par envoi. Le détail ne contient jamais une donnée lue : seulement le texte de Go et le nom de la fonction. **Coût** : une lecture d'une table presque vide à chaque passage des mesures internes. **Tests** : `TestIncidentsAgent`, `TestIncidentValider`, `TestRegleAgentEnBoucle`, `TestErreursAgentFiche`.
+
+## 560. Page d'un conteneur supprimé (demande du 30/12) **[À valider]**
+
+- **Vu** : un ancien lien vers un conteneur supprimé (bases de données, alerte, favori) menait à « Page introuvable ».
+- **Maintenant** : la page dit sur quelle machine et quand il a été vu, avec ses derniers logs, la machine et ses autres conteneurs. Si la machine aussi est muette, elle dit que le conteneur tourne peut-être encore.
+- **Jamais vu en 30 jours** : toujours « Page introuvable ».
+
+**Menaces** : un compte limité ne voit que ses machines, les autres restent « introuvables » ; les noms de l'adresse sont mis entre guillemets avant la lecture. **Coût** : une lecture d'une série sur 30 jours, à l'ouverture de cette page seulement. **Test** : `TestConteneurDisparu`.
+
+## 561. Liens et accessibilité contrôlés à chaque changement d'interface (demande du 30/12) **[À valider]**
+
+- **Maintenant** : l'essai des navigateurs sur GitHub (§ 528) suit aussi les liens de la démonstration (environ 870 adresses, ancres comprises) et passe axe-core sur les pages principales. Un lien cassé ou un bouton sans nom bloque la pull request.
+- **Trouvé dès le premier passage, et corrigé** : des liens ouvraient la bonne page au mauvais endroit.
+  - Bande passante › Courbe : va aux courbes du réseau, dans les deux langues.
+  - Cybersécurité, failles et machines à redémarrer : vont aux paquets de la machine.
+  - Santé de Mirador et Intégrations, SNMP : vont au bloc SNMP du collecteur.
+  - « Équipement absent » : va au bon formulaire.
+  - Frise d'un incident : ses liens étaient cachés aux lecteurs d'écran.
+- **Exceptions** : les trois du § 556, écrites dans `controles.js` avec leur raison.
+- **Essai Firefox raté une fois le 30/12** (menu d'une alerte) : pas reproduit en 14 000 ouvertures, cause non prouvée. En cas de nouveau raté, l'essai écrit l'état de la page pour qu'on puisse l'expliquer.
+
+**Menaces** : une dépendance de plus, axe-core (MPL-2.0), figée par empreinte, utilisée par GitHub seulement ; rien n'en va dans les programmes. **Coût** : une vingtaine de secondes de CI, aucun en service. **Test** : l'essai lui-même, qui échoue s'il suit moins de 100 pages.

@@ -77,6 +77,9 @@ func (c *Console) ficheElement(q *req, cle string) {
 		}
 	}
 	if e == nil {
+		if strings.HasPrefix(cle, "c:") && c.conteneurDisparu(q, q.r.PathValue("machine"), q.r.PathValue("nom")) {
+			return
+		}
 		c.rendreCode(q, 404, "introuvable", "Élément introuvable", "machines", nil)
 		return
 	}

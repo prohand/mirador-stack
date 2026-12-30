@@ -20,6 +20,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -67,7 +68,7 @@ func Scanner(ctx context.Context, adresses []netip.Addr) ([]netip.Addr, error) {
 			defer wg.Done()
 			for i := range travail {
 				ctxP, fin := context.WithTimeout(ctxS, Attente)
-				err := pinger(ctxP, net.IP(adresses[i].AsSlice()))
+				err := essai(ctxP, adresses[i])
 				fin()
 				if err == nil {
 					repond[i] = true // une case par adresse : pas de partage
@@ -160,4 +161,10 @@ func Tourner(ctx context.Context, cfg config.PingIPAM, envoyer func(*metrics.Bat
 		case <-t.C:
 		}
 	}
+}
+
+// essai : une adresse ; une erreur imprévue ne compte que pour elle.
+func essai(ctx context.Context, a netip.Addr) (err error) {
+	defer gardien.RattraperErreur("scan ping", &err)
+	return pinger(ctx, net.IP(a.AsSlice()))
 }
