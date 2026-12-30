@@ -7,7 +7,7 @@ import "testing"
 // SPEC § 224.7 et § 224.8 : noms de groupes de règles lisibles, onglets des
 // réglages en deux niveaux.
 func TestGroupesLisibles(t *testing.T) {
-	for g, attendu := range map[string]string{"modele_linux": "Linux", "hebergement": "Hébergement", "hote": "Hôte", "perso": "Perso", "modele_inconnu_x": "Inconnu x"} {
+	for g, attendu := range map[string]string{"modele_linux": "Linux", "hebergement": "Hébergement", "hote": "Hôte", "perso": "Perso", "sources_muettes": "Sources muettes", "mes_regles": "Mes regles", "unifi": "UniFi", "entrants": "Alertes reçues", "modele_inconnu_x": "Inconnu x"} {
 		if v := groupeRegle(g); v != attendu {
 			t.Errorf("groupeRegle(%q) = %q, attendu %q", g, v, attendu)
 		}

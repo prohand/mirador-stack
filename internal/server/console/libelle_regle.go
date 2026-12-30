@@ -61,7 +61,8 @@ func groupeRegle(g string) string {
 	if l, ok := map[string]string{"hote": "Hôte", "materiel": "Matériel", "taches": "Tâches planifiées", "modeles": "Modèles",
 		"services": "Applications", "mirador": "Mirador", "hebergement": "Hébergement", "securite": "Sécurité",
 		"equipements": "Équipements", "reseau": "Réseau", "systeme": "Système", "disques": "Disques", "sondes": "Sondes",
-		"web": "Web", "collecteurs": "Collecteurs", "postes": "Postes", "charge": "Charge", "messagerie": "Messagerie", "bases": "Bases de données"}[g]; ok {
+		"web": "Web", "collecteurs": "Collecteurs", "postes": "Postes", "charge": "Charge", "messagerie": "Messagerie", "bases": "Bases de données",
+		"entrants": "Alertes reçues", "opnsense": "OPNsense", "unifi": "UniFi"}[g]; ok {
 		return l
 	}
 	if nom, ok := strings.CutPrefix(g, "modele_"); ok && nom != "" {
@@ -73,7 +74,8 @@ func groupeRegle(g string) string {
 		}
 		return majusculeDebut(strings.ReplaceAll(nom, "_", " "))
 	}
-	return majusculeDebut(g)
+	// Nom technique d'un groupe importé ou à soi (« mes_regles ») : en clair.
+	return majusculeDebut(strings.ReplaceAll(g, "_", " "))
 }
 
 // groupeDeModele : groupe de règles posé par un modèle (pastille « modèle »).
