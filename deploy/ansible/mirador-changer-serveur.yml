@@ -113,13 +113,13 @@
       check_mode: false
       register: reponses
 
-    - name: Vérifier que c'est bien mirador qui répond
+    - name: Vérifier que c'est bien Mirador qui répond
       ansible.builtin.assert:
         that:
           - item.status == 401
           - "'token refusé' in (item.content | default(''))"
         fail_msg: >-
-          {{ nouveau }} ne répond pas comme mirador depuis cette machine
+          {{ nouveau }} ne répond pas comme Mirador depuis cette machine
           (HTTP {{ item.status }} : {{ item.msg | default('') }}).
           Vérifier le DNS et la route du proxy pour ce nom ; adresse inchangée.
         quiet: true
@@ -207,13 +207,13 @@
       check_mode: false
       register: reponse_win
 
-    - name: Vérifier que c'est bien mirador qui répond
+    - name: Vérifier que c'est bien Mirador qui répond
       ansible.builtin.assert:
         that:
           - reponse_win.status_code | default(0) == 401
           - "'token refusé' in (reponse_win.content | default(''))"
         fail_msg: >-
-          {{ nouveau }} ne répond pas comme mirador depuis cette machine
+          {{ nouveau }} ne répond pas comme Mirador depuis cette machine
           (HTTP {{ reponse_win.status_code | default('?') }} : {{ reponse_win.msg | default('') }}).
           Vérifier le DNS et la route du proxy pour ce nom ; adresse inchangée.
         quiet: true

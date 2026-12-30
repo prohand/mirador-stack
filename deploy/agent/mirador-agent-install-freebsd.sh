@@ -3,7 +3,7 @@
 #
 # mirador-agent-install-freebsd.sh — installation de mirador-agent sous FreeBSD
 #
-# FreeBSD 13 et 14 (amd64, arm64), en sh POSIX (pas de bash) :
+# FreeBSD 14 et 15 (amd64, arm64), en sh POSIX (pas de bash) :
 #   - utilisateur système « mirador-agent » (sans droits root) ;
 #   - binaire dans /usr/local/sbin/mirador-agent (root, non modifiable par l'agent) ;
 #   - configuration dans /usr/local/etc/mirador-agent ;
@@ -120,7 +120,7 @@ if [ "$MODE" = desinstaller ]; then
   rmdir "$ETC" 2>/dev/null || true
   rm -rf -- "$VARDB" /var/run/mirador-agent
   pw userdel "$UTILISATEUR" 2>/dev/null || true
-  echo "$(m "mirador-agent supprimé. Pensez à supprimer la machine dans l'interface de mirador." "mirador-agent removed. Remember to delete the machine in the mirador web interface.")"
+  echo "$(m "mirador-agent supprimé. Pensez à supprimer la machine dans l'interface de Mirador." "mirador-agent removed. Remember to delete the machine in the Mirador web interface.")"
   exit 0
 fi
 
@@ -292,7 +292,7 @@ config_agent_script() {
   echo "# $ETC/agent.conf — généré par mirador-agent-install-freebsd.sh"
   echo "# Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité)."
   echo "# Le token est dans $VARDB/token, jamais ici. Les autres réglages viennent"
-  echo "# de l'interface de mirador (configuration distante)."
+  echo "# de l'interface de Mirador (configuration distante)."
   echo
   echo "MIRADOR_NOM=$NOM"
   [ -z "$SITE" ] || echo "MIRADOR_SITE=$SITE"
@@ -425,7 +425,7 @@ echo "$(m " mirador-agent $VERSION installé sur $NOM (FreeBSD)" " mirador-agent
 echo "================================================================"
 echo
 if [ -n "$(secret_agent "$VARDB/jeton")" ]; then
-  echo "$(m " L'agent attend son approbation : dans l'interface de mirador, page Machines," " The agent is waiting for approval: in the mirador web interface, Machines page,")"
+  echo "$(m " L'agent attend son approbation : dans l'interface de Mirador, page Machines," " The agent is waiting for approval: in the Mirador web interface, Machines page,")"
   echo "$(m " approuver « $NOM »." " approve '$NOM'.")"
 fi
 echo "$(m " Suivi : grep mirador-agent /var/log/messages | tail" " Follow the logs: grep mirador-agent /var/log/messages | tail")"

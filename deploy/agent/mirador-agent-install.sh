@@ -434,7 +434,7 @@ if [ "$MODE" = desinstaller ]; then
     semanage fcontext -d "$BIN_DIR(/.*)?" 2>/dev/null || true
     semanage fcontext -d "$ROOT_DIR(/.*)?" 2>/dev/null || true
   fi
-  echo "$(m "mirador-agent supprimé. Pensez à supprimer la machine dans l'interface de mirador" "mirador-agent removed. Remember to delete the machine in the mirador web interface")"
+  echo "$(m "mirador-agent supprimé. Pensez à supprimer la machine dans l'interface de Mirador" "mirador-agent removed. Remember to delete the machine in the Mirador web interface")"
   echo "$(m "(ou, en mode direct, à retirer son token du proxy)." "(or, in direct mode, to remove its token from the proxy).")"
   exit 0
 fi
@@ -741,10 +741,10 @@ config_agent_mirador() {
 # /etc/mirador-agent/agent.conf — généré par mirador-agent-install.sh (mode mirador-server)
 # Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité).
 # Le token est dans $VARLIB/token, jamais ici. Les autres réglages viennent de
-# l'interface de mirador (configuration distante).
+# l'interface de Mirador (configuration distante).
 
 MIRADOR_NOM=$NOM
-$([ -n "$SITE" ] && echo "MIRADOR_SITE=$SITE" || echo "# Site et env : choisis dans l'interface de mirador (fiche de la machine).")
+$([ -n "$SITE" ] && echo "MIRADOR_SITE=$SITE" || echo "# Site et env : choisis dans l'interface de Mirador (fiche de la machine).")
 $([ -n "$ENV_" ] && echo "MIRADOR_ENV=$ENV_" || true)
 MIRADOR_SERVEUR=$SERVEUR
 $([ -n "$CA" ] && echo "MIRADOR_CA=$ETC/ca.pem" || true)
@@ -1754,7 +1754,7 @@ if [ "$MIRADOR" = oui ]; then
   echo "================================================================"
   echo
   if [ -n "$(secret_agent "$VARLIB/jeton")" ]; then
-    echo "$(m " L'agent attend son approbation : dans l'interface de mirador, page Machines," " The agent is waiting for approval: in the mirador web interface, Machines page,")"
+    echo "$(m " L'agent attend son approbation : dans l'interface de Mirador, page Machines," " The agent is waiting for approval: in the Mirador web interface, Machines page,")"
     echo "$(m " approuver « $NOM »." " approve '$NOM'.")"
   fi
   echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $([ "$MAJ_AUTO" = oui ] && echo yes || echo no)")"

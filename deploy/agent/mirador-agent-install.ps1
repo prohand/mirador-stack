@@ -325,7 +325,7 @@ try {
         '# agent.conf - généré par mirador-agent-install.ps1 (mode mirador-server)',
         '# Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité).',
         '# Le token est dans donnees\token, jamais ici. Les autres réglages viennent',
-        '# de l''interface de mirador (configuration distante).',
+        '# de l''interface de Mirador (configuration distante).',
         '',
         "MIRADOR_NOM=$Nom"
     )
