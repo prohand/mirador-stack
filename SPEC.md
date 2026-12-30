@@ -2954,7 +2954,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 ## 551. « Mirador » avec sa majuscule et deux textes corrigés (demande du 30/12) **[À valider]**
 
 - **Vu** : le site et la documentation écrivent « Mirador », l'interface « mirador ». L'aide des machines en attente disait « une par une » alors qu'un bouton les approuve toutes. En anglais, « Pays des adresses (GéoIP) » avait deux noms.
-- **Maintenant** : « Mirador » partout où c'est le nom du produit : pages, titres, logo, application installée, notifications, mails, messages de l'agent, traductions. « Address countries (GeoIP) » partout en anglais.
+- **Maintenant** : « Mirador » partout où c'est le nom du produit : pages, titres, logo, application installée, notifications, mails, messages de l'agent, traductions ; puis, après la 0.55.2, les scripts d'installation et le playbook Ansible. « Address countries (GeoIP) » partout en anglais.
 - **Reste en minuscules** : ce qui est technique, sinon des réglages déjà en place ne marcheraient plus. Commandes et services (`mirador-agent`), mesures (`mirador_…`, `job="mirador"`), comptes proposés (CrowdSec, bases de données), format de log nginx et Apache, origine des règles, nom dans l'application de codes 2FA, motif des bannissements envoyés à CrowdSec.
 - **Bases déjà en service** : au démarrage, les règles fournies prennent le nouveau texte, une seule fois. Un texte réécrit par l'utilisateur ne change pas, ni l'activation ou les seuils.
 - **Anciens messages** (alertes passées, agents pas encore à jour) : gardés comme ils sont, et toujours traduits en anglais.

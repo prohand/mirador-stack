@@ -246,7 +246,7 @@ config_collecteur_script() {
 # /etc/mirador-collector/collector.conf — généré par mirador-collector-install.sh
 # Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité).
 # Le token est dans $VARLIB/token, jamais ici. Les réglages (équipements,
-# syslog, SNMP…) viennent de l'interface de mirador.
+# syslog, SNMP…) viennent de l'interface de Mirador.
 
 MIRADOR_NOM=$NOM
 MIRADOR_SERVEUR=$SERVEUR
@@ -954,7 +954,7 @@ if [ -n "$ORIGINE" ]; then
   else
     [ "$(echo "$CLES" | wc -l)" -le 2 ] || die "deux clés publiques au plus" "two public keys at most"
     for k in $CLES; do cle_valide "$k" || die "clé publique invalide : $k" "invalid public key: $k"; done
-    { echo "# Clés PUBLIQUES de signature des versions de mirador ($ORIGINE)"; echo "$CLES"; } > "$FICHIER_CLES.tmp"
+    { echo "# Clés PUBLIQUES de signature des versions de Mirador ($ORIGINE)"; echo "$CLES"; } > "$FICHIER_CLES.tmp"
     chown root:root "$FICHIER_CLES.tmp"; chmod 0644 "$FICHIER_CLES.tmp"
     mv -f "$FICHIER_CLES.tmp" "$FICHIER_CLES"
     info "Clé de signature posée ($ORIGINE)" "Signing key installed ($ORIGINE)"
