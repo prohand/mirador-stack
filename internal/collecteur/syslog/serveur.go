@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/gardien"
 )
 
 // Ligne : un message reçu, prêt à envoyer. Hote est l'équipement de
@@ -248,6 +249,7 @@ func (s *Serveur) Tourner(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			defer s.rendrePlace(ip, machine)
+			defer gardien.Rattraper("syslog : " + machine) // cette connexion seulement
 			s.servir(ctx, tls.Server(conn, cfgTLS), machine, ip)
 		}()
 	}
@@ -347,6 +349,7 @@ func (s *Serveur) prendreDebit(machine string, ip netip.Addr, maintenant time.Ti
 // recevoir : un message lu (débit, filterlog, format, heure). ip : adresse
 // de l'émetteur (connexion TCP).
 func (s *Serveur) recevoir(machine string, ip netip.Addr, trame []byte) {
+	defer gardien.Rattraper("syslog") // un message mal lu : lui seul est perdu
 	maintenant := s.opt.Maintenant()
 	m, ok := Analyser(trame)
 	if !ok {

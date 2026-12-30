@@ -18,7 +18,7 @@
   <p>{{t "Version signée par la CI (amd64, arm64, armv7). Le serveur vérifie la signature avant de la garder."}}</p>
   {{if .Admin}}<form method="post" action="/updates#github" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="importer">
   {{if $d.Proposees}}<select name="tag" class="petit" aria-label="{{t "Version"}}">{{$choisie := false}}{{range $d.Proposees}}<option value="{{.Tag}}"{{if and (not .Importee) (not $choisie)}} selected{{$choisie = true}}{{end}}>{{.Tag}}{{if .Date}} — {{.Date}}{{end}}{{if .Importee}} {{t "(déjà importée)"}}{{end}}</option>{{end}}</select>
-  <input name="tag_autre" maxlength="20" size="7" placeholder="{{t "autre"}}" title="{{t "Une version plus ancienne que les 5 dernières"}}" pattern="v?[0-9]+\.[0-9]+\.[0-9]+" class="petit">
+  <input name="tag_autre" maxlength="20" size="7" placeholder="{{t "autre"}}" aria-label="{{t "Une autre version"}}" title="{{t "Une version plus ancienne que les 5 dernières"}}" pattern="v?[0-9]+\.[0-9]+\.[0-9]+" class="petit">
   {{else}}<input name="tag" required maxlength="20" size="9" placeholder="{{t "v0.6.3"}}" pattern="v?[0-9]+\.[0-9]+\.[0-9]+" aria-label="{{t "Version"}}">{{end}}
   {{template "code2fa"}}<button class="petit{{if ne $v.Etape 1}} secondaire{{end}}">{{t "Importer"}}</button>
   <label class="case" title="{{t "Par défaut, seulement les architectures des machines du parc"}}"><input type="checkbox" name="toutes"> <small>{{t "toutes les architectures"}}</small></label></form>

@@ -68,6 +68,9 @@ func ongletsMachineL(d *donneesMachine, l i18n.Langue) ongletsMachine {
 	if c := d.Coupures; c != nil {
 		o.Activite.ajouter(c.NbRecentes, false, tf(c.NbRecentes, "%d coupure(s) d'envoi en 24 h"))
 	}
+	if i := d.ErreursAgent; i != nil {
+		o.Activite.ajouter(i.NbRecents, false, tf(i.NbRecents, "%d erreur(s) de l'agent en 24 h"))
+	}
 	if s := d.Services; s != nil {
 		o.Systeme.ajouter(s.NbEchec, true, tf(s.NbEchec, "%d service(s) en échec"))
 	}

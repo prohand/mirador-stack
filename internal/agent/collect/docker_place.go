@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 )
 
 // Place prise par Docker pour rien (SPEC § 496), lue une fois par heure :
@@ -85,7 +86,12 @@ func (d *Docker) ajouterPlace(b *metrics.Batch, conteneurs []conteneurListe, mai
 		arrive := make(chan lecturePlace, 1) // jamais bloqué, même si personne ne lit
 		d.place.arrive = arrive
 		patient := &Docker{base: d.base, client: &http.Client{Transport: d.client.Transport}, versionAPI: d.versionAPI}
-		go func() { arrive <- patient.lirePlace() }()
+		go func() {
+			lu := lecturePlace{err: errors.New("erreur imprévue")} // rendue même en cas d'erreur
+			defer func() { arrive <- lu }()
+			defer gardien.Rattraper("relevé : place de Docker")
+			lu = patient.lirePlace()
+		}()
 	}
 	var lu lecturePlace
 	attente := time.NewTimer(attentePlace)

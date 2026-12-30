@@ -88,6 +88,7 @@ var libellesRegles = map[string]string{ // #nosec G101 -- « MailMotDePasseVole 
 	"AgentMuet":                            "Agent muet",
 	"ListeBlocagePlusLue":                  "Liste de blocage plus lue",
 	"MiseAJourAgentEchouee":                "Mise à jour de l'agent échouée",
+	"AgentPlanteEnBoucle":                  "Agent qui s'arrête sans cesse",
 	"MisesAJourSecuriteEnAttente":          "Mises à jour de sécurité en attente",
 	"OomKiller":                            "Processus tué (manque de mémoire)",
 	"ConteneurTueParOOM":                   "Conteneur tué (manque de mémoire)",

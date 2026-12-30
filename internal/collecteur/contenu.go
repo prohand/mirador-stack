@@ -16,6 +16,7 @@ import (
 
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/anciens"
+	"mirador-stack/internal/gardien"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -282,12 +283,14 @@ func tournerServices(ctx context.Context, recues []essais.Sonde, g GardeContenu,
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				o := OptionsSonde(decl.Canal(s.Nom))
-				o.Suites = suites
-				// Chemin réseau tracé quand la sonde tombe en échec (SPEC § 248.8).
-				o.Tracer = func(s essais.Sonde, tr essais.Trace) { envoyer(LotTrace(s, tr, time.Now())) }
-				essais.Tourner(ctxS, s, o, func(s essais.Sonde, r essais.Resultat) {
-					envoyer(LotSonde(s, r, time.Now()))
+				gardien.Lancer(ctxS, "sonde : "+s.Nom, func(ctxS context.Context) {
+					o := OptionsSonde(decl.Canal(s.Nom))
+					o.Suites = suites
+					// Chemin réseau tracé quand la sonde tombe en échec (SPEC § 248.8).
+					o.Tracer = func(s essais.Sonde, tr essais.Trace) { envoyer(LotTrace(s, tr, time.Now())) }
+					essais.Tourner(ctxS, s, o, func(s essais.Sonde, r essais.Resultat) {
+						envoyer(LotSonde(s, r, time.Now()))
+					})
 				})
 			}()
 		}

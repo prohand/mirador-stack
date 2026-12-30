@@ -91,7 +91,7 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 		"Retard : machines et VM ~30 s, conteneurs et appareils UniFi ~1 min, adresses IP 1 à 2 min.",
 		// Onglets des sources, sur 15 min.
 		">VM Proxmox <b>", ">Appareils UniFi <b>", ">Conteneurs <b>", `<a href="/machines/web1">web1</a>`,
-		`href="/machines/web1?periode=15m#reseau">Courbe ›</a>`,
+		`href="/machines/web1?periode=15m#r-reseau">Courbe ›</a>`,
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("15 min : %q absent", attendu)

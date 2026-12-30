@@ -3,6 +3,8 @@
 package collect
 
 import (
+	"errors"
+	"mirador-stack/internal/gardien"
 	"sync"
 	"time"
 )
@@ -36,11 +38,15 @@ func (l *lectureBornee[T]) lire(montage string, delai time.Duration, f func() (T
 	}
 	fini := make(chan rendu, 1)
 	go func() {
-		r, err := f()
-		l.mu.Lock()
-		delete(l.enCours, montage)
-		l.mu.Unlock()
-		fini <- rendu{r, err}
+		lu := rendu{err: errors.New("erreur imprévue")}
+		defer func() {
+			l.mu.Lock()
+			delete(l.enCours, montage)
+			l.mu.Unlock()
+			fini <- lu
+		}()
+		defer gardien.Rattraper("relevé : partages")
+		lu.v, lu.err = f()
 	}()
 	t := time.NewTimer(delai)
 	defer t.Stop()

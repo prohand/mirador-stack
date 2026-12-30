@@ -193,6 +193,10 @@ La page Santé de Mirador garde les derniers arrêts, dans « Arrêts de Mirador
 
 L'heure d'un arrêt imprévu est juste à une minute près.
 
+**Un agent ou le collecteur rencontre une erreur.** Seul le relevé en cause s'arrête, puis il reprend. Si le programme
+entier s'arrête trois fois en 5 minutes, il attend 5 minutes avant de reprendre. Tout est écrit sur la fiche de la
+machine, onglet Activité, dans « Erreurs de l'agent ». Une alerte part après trois arrêts imprévus en une heure.
+
 ## Les machines
 
 Ce chapitre suit la vie d'une machine dans Mirador : installer l'agent, l'accepter, savoir ce qu'il relève, puis lire

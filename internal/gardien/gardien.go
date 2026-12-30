@@ -16,6 +16,8 @@
 //   - les erreurs que Go refuse de rattraper (« fatal error »).
 //
 // Dans ces deux cas, le paquet marche garde la cause et prévient au retour.
+//
+// Le même gardien sert dans l'agent et le collecteur (SPEC § 557).
 package gardien
 
 import (
@@ -38,7 +40,11 @@ const (
 	incidentsMax   = 50        // gardés en mémoire
 	taillePile     = 8 << 10   // trace écrite dans le journal
 	silenceMessage = time.Hour // un message par tâche et par heure
-	tachesMax      = 200       // messages suivis (borne mémoire)
+	// delaiRepetee : travail lancé à part (Rattraper) en erreur plusieurs fois
+	// dans la minute, une ligne illisible après l'autre : comptée, sans
+	// remplir le journal.
+	delaiRepetee = time.Minute
+	tachesMax    = 200 // messages suivis (borne mémoire)
 )
 
 // Incident : une erreur imprévue rattrapée.
@@ -62,6 +68,7 @@ type Gardien struct {
 	incidents []Incident
 	total     int
 	prevenu   map[string]time.Time
+	ecrit     map[string]time.Time                      // dernière erreur écrite, par tâche
 	attendre  func(context.Context, time.Duration) bool // essais
 	heure     func() time.Time                          // essais
 }
@@ -122,10 +129,14 @@ func (g *Gardien) Tourner(ctx context.Context, tache string, essentielle bool, f
 	}
 }
 
-// essayer : un passage de f ; vrai si f s'est arrêtée sur une erreur.
+// essayer : un passage de f ; vrai si f s'est arrêtée sur une erreur. Ce
+// qu'elle avait lancé avec son contexte s'arrête alors aussi : la relance ne
+// le fait pas en double.
 func (g *Gardien) essayer(ctx context.Context, tache string, f func(context.Context)) (rate bool) {
+	ctx, arreter := context.WithCancel(ctx)
 	defer func() {
 		if p := recover(); p != nil {
+			arreter()
 			rate = true
 			g.noter(tache, p, debug.Stack())
 		}
@@ -195,6 +206,16 @@ func (g *Gardien) Etat() (incidents []Incident, total int) {
 	return incidents, g.total
 }
 
+// Lancer : Tourner avec le gardien installé, pour les paquets qui ne le
+// reçoivent pas (collecteur, agent).
+func Lancer(ctx context.Context, tache string, f func(context.Context)) {
+	g := courant.Load()
+	if g == nil {
+		g = &Gardien{Journal: slog.Default()}
+	}
+	g.Tourner(ctx, tache, false, f)
+}
+
 // Rattraper : pour un travail lancé à part (« go func ») par une tâche ou une
 // page. S'écrit en premier : « defer gardien.Rattraper("crowdsec") ». Le
 // travail est perdu, le serveur continue.
@@ -212,10 +233,33 @@ func RattraperErreur(tache string, err *error) {
 	}
 }
 
+// Signaler : erreur rattrapée par l'appelant lui-même (p : ce que rend
+// recover), quand il a autre chose à faire que continuer.
+func Signaler(tache string, p any) { signaler(tache, p) }
+
+// repetee : même tâche déjà en erreur dans la minute.
+func (g *Gardien) repetee(tache string) bool {
+	t := g.maintenant()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.ecrit == nil || len(g.ecrit) >= tachesMax {
+		g.ecrit = map[string]time.Time{}
+	}
+	if d := t.Sub(g.ecrit[tache]); d >= 0 && d < delaiRepetee {
+		g.total++
+		return true
+	}
+	g.ecrit[tache] = t
+	return false
+}
+
 func signaler(tache string, p any) {
 	g := courant.Load()
 	if g == nil {
 		g = &Gardien{Journal: slog.Default()}
+	}
+	if g.repetee(tache) {
+		return
 	}
 	g.noter(tache, p, debug.Stack())
 }

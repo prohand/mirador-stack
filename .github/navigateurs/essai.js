@@ -19,6 +19,7 @@ const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
 const playwright = require("playwright");
+const controles = require("./controles.js");
 
 const [adresse, fichierSecret, ...navigateurs] = process.argv.slice(2);
 const captures = process.env.CAPTURES || "";
@@ -154,6 +155,14 @@ async function passerLesPages(nav, navigateur, etat, base, largeur, pages) {
   await contexte.close();
 }
 
+// etatPage : de quoi comprendre un geste raté.
+async function etatPage(p, reponse) {
+  const vu = await p.evaluate(() => ({ chargement: document.readyState, visible: document.visibilityState, titre: document.querySelector("h1")?.innerText,
+    fenetre: document.querySelector("dialog[open]")?.id, menus: [...document.querySelectorAll("details.menu-silence")].map((e) => e.outerHTML.slice(0, 200)),
+    alerte: document.querySelector("#alerte-suivi")?.innerText.slice(0, 300), haut: document.documentElement.outerHTML.length }));
+  return `réponse du serveur : ${reponse() || "aucune"} ; ${JSON.stringify(vu)}`;
+}
+
 // gestes : ce qu'une simple ouverture ne montre pas.
 async function gestes(nav, navigateur, etat, base, alerte) {
   const contexte = await navigateur.newContext({ storageState: etat, ignoreHTTPSErrors: true, locale: "fr-FR", viewport: { width: 1400, height: 850 } });
@@ -161,11 +170,17 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   p.setDefaultTimeout(15000);
   let ou = "gestes";
   surveiller(nav, p, () => ou);
+  let derniere = ""; // dernière page rendue par le serveur
+  p.on("response", (x) => { if (x.request().isNavigationRequest()) { derniere = `${x.status()} ${new URL(x.url()).pathname}`; } });
+  const r = () => derniere;
   const essai = async (nom, f) => {
     ou = nom;
     try { await f(); console.log(`${nav} ${nom} : bon`); } catch (e) {
       // Message entier : Playwright y dit ce qui gênait (bouton absent, caché, couvert…).
-      defaut(nav, nom, `${e.message.slice(0, 3000)}\n  page : ${p.url()}`);
+      // Puis ce que la page contenait : sans ça, un raté qu'on ne revoit pas
+      // chez soi (Firefox, le 30/12) ne s'explique jamais.
+      const vu = await etatPage(p, r).catch((x) => "illisible : " + x.message);
+      defaut(nav, nom, `${e.message.slice(0, 3000)}\n  page : ${p.url()}\n  ${vu}`);
     }
   };
   await essai("mise à jour toute seule", async () => {
@@ -173,17 +188,21 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await p.goto(base + alerte);
     if ((await flux).status() !== 200) { throw new Error("flux refusé"); }
     await p.waitForTimeout(500);
-    const refait = p.evaluate(() => new Promise((ok, non) => {
-      document.querySelector("#alerte-suivi").firstElementChild.temoin = true;
-      document.addEventListener("mirador:fragment", () => ok(!document.querySelector("#alerte-suivi").firstElementChild.temoin), { once: true });
-      setTimeout(() => non(new Error("rien en 12 s")), 12000);
-    }));
-    // Un autre onglet change un réglage : cette page doit suivre.
+    await p.evaluate(() => { document.querySelector("#alerte-suivi").firstElementChild.temoin = true; });
+    // Un autre onglet acquitte l'alerte : cette page doit suivre. Un changement
+    // qui se voit dans le bloc, sinon il n'y a rien à remplacer.
     const q = await contexte.newPage();
-    await q.goto(base + "/account");
-    await q.click(".menu-compte > summary"); // thème sous le nom (SPEC § 536)
-    await q.click('button[name=theme][value=sombre]');
-    if (!(await refait)) { throw new Error("bloc pas remplacé"); }
+    const suivi = (acquittee) => p.waitForFunction((a) => {
+      const b = document.querySelector("#alerte-suivi");
+      return !b.firstElementChild.temoin && !!b.querySelector('input[value="reprendre"]') === a;
+    }, acquittee, { timeout: 12000 });
+    await q.goto(base + alerte);
+    await q.click(".actions-tete-alerte details.menu-silence summary");
+    await q.click('.actions-tete-alerte button[name=duree_ack][value="4h"]');
+    await suivi(true);
+    await q.goto(base + alerte);
+    await q.click('#alerte-suivi form:has(input[value="reprendre"]) button');
+    await suivi(false);
     await q.close();
   });
   await essai("thèmes de jour et de nuit", async () => {
@@ -246,8 +265,15 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     ouverts.push({ nav, navigateur, alerte, incident, etat: await contexte.storageState() });
     console.log(`${nav} ${navigateur.version()} : connecté`);
   }
+  // Liens et accessibilité (SPEC § 561) : une fois, avant les autres pages.
+  const o1 = ouverts[0], toutes = [...PAGES, o1.alerte, o1.incident];
+  const cx = await o1.navigateur.newContext({ storageState: o1.etat, ignoreHTTPSErrors: true, bypassCSP: true, locale: "fr-FR", viewport: { width: 1400, height: 900 } });
+  await controles.liens(cx, base, toutes, (u, quoi) => defaut("lien", u, quoi));
+  await controles.accessibilite(cx, base, toutes, (u, quoi) => defaut(o1.nav, u, quoi));
+  await cx.close();
+  // Gestes : un navigateur après l'autre, ils changent la même alerte et le même compte.
+  for (const o of ouverts) { await gestes(o.nav, o.navigateur, o.etat, base, o.alerte); }
   await Promise.all(ouverts.map(async (o) => {
-    await gestes(o.nav, o.navigateur, o.etat, base, o.alerte);
     const pages = [...PAGES, o.alerte, o.incident];
     await Promise.all(LARGEURS.map((l) => passerLesPages(o.nav, o.navigateur, o.etat, base, l, pages)));
     await o.navigateur.close();

@@ -465,6 +465,14 @@ func ReglesMirador() []Regle {
 			Resume:  "La mise à jour de l'agent a échoué sur {{ $labels.instance }} (version {{ $labels.version }})",
 			Description: "L'agent est revenu à sa version précédente. Cette version ne sera pas retentée sur cette " +
 				"machine."}),
+		// Agent ou collecteur qui s'arrête tout seul (SPEC § 559) : la série
+		// n'existe que sur les machines touchées.
+		m(Regle{Nom: "AgentPlanteEnBoucle", Groupe: "mirador",
+			Expr:        `mirador_machine_agent_arrets_heure >= 3`,
+			Gravite:     Avertissement,
+			Resume:      "{{ $labels.programme }} s'arrête sans cesse sur {{ $labels.instance }} ({{ $value | humanize }} fois en 1 h)",
+			Description: "Personne ne l'a demandé. Il attend 5 minutes avant chaque nouvel essai : pendant ce temps, la machine n'est plus surveillée. La cause est sur la fiche de la machine, onglet Activité.",
+			Note:        "SPEC § 559"}),
 		// Expiration des noms de domaine (demande du 27/11) : une alerte par
 		// domaine principal, 30 jours puis 7 jours avant.
 		m(Regle{Nom: "DomaineExpireBientot", Groupe: "securite", Intervalle: Duree(time.Hour),

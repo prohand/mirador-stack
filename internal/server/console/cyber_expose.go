@@ -95,7 +95,7 @@ func (c *Console) redemarrageCyber(ctx context.Context, t time.Time) groupeCyber
 		Aide: "Une mise à jour (noyau, bibliothèque) ne protège qu'après le redémarrage : en attendant, l'ancienne version tourne encore."}
 	for _, e := range c.lireCyber(ctx, "redémarrages", exprRedemarrage+" == 1", t) {
 		if m := e.Etiquettes.Get("instance"); m != "" {
-			g.Lignes = append(g.Lignes, ligneCyber{Machine: m, Suivi: "redemarrer", Lien: lienMachine(m) + "#maj", Voir: "Mises à jour"})
+			g.Lignes = append(g.Lignes, ligneCyber{Machine: m, Suivi: "redemarrer", Lien: lienMachine(m) + "#paquets", Voir: "Mises à jour"})
 		}
 	}
 	return g

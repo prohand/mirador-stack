@@ -16,6 +16,7 @@ import (
 	"mirador-stack/internal/agent/dockerlogs"
 	"mirador-stack/internal/agent/journal"
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 )
 
@@ -155,11 +156,11 @@ func (l *Lecteur) Tourner(ctx context.Context) {
 		} else {
 			s.Garder = l.garderConteneur
 			l.docker = s
-			go s.Tourner(ctx)
+			go gardien.Lancer(ctx, "trafic web", s.Tourner)
 		}
 	}
 	if len(l.replis) > 0 {
-		go l.tournerReplis(ctx)
+		go gardien.Lancer(ctx, "trafic web", l.tournerReplis)
 	}
 	l.rechercher(ctx)
 	recherche := time.NewTicker(periodeRecherche)
@@ -300,19 +301,16 @@ func (l *Lecteur) sourceVerrou(id, serveur, genre string) *source {
 	return s
 }
 
-// traiter : une ligne d'une source. fichierAcces : la source n'écrit que
-// des accès (une ligne non reconnue compte comme illisible) ; sinon
-// (sortie d'un conteneur, journal du système) les autres lignes sont des
-// messages du programme, ignorés.
-func (l *Lecteur) traiter(s *source, ligne string, fichierAcces bool) {
+// lire : la requête écrite dans une ligne, et le serveur de la source. Le
+// verrou est rendu même si l'analyse échoue sur une erreur imprévue.
+func (s *source) lire(ligne string, fichierAcces bool) (r Requete, serveur string, ok bool) {
 	s.mu.Lock()
-	r, ok := s.an.Analyser(ligne)
-	if !ok {
+	defer s.mu.Unlock()
+	if r, ok = s.an.Analyser(ligne); !ok {
 		if fichierAcces && strings.TrimSpace(ligne) != "" {
 			s.illisibles++
 		}
-		s.mu.Unlock()
-		return
+		return r, "", false
 	}
 	s.reconnues++
 	if r.Duree >= 0 {
@@ -321,8 +319,19 @@ func (l *Lecteur) traiter(s *source, ligne string, fichierAcces bool) {
 	if r.Hote != "" || r.Routeur != "" {
 		s.avecHote = true
 	}
-	serveur := s.serveur
-	s.mu.Unlock()
+	return r, s.serveur, true
+}
+
+// traiter : une ligne d'une source. fichierAcces : la source n'écrit que
+// des accès (une ligne non reconnue compte comme illisible) ; sinon
+// (sortie d'un conteneur, journal du système) les autres lignes sont des
+// messages du programme, ignorés.
+func (l *Lecteur) traiter(s *source, ligne string, fichierAcces bool) {
+	defer gardien.Rattraper("trafic web") // une ligne mal lue est perdue seule (SPEC § 557)
+	r, serveur, ok := s.lire(ligne, fichierAcces)
+	if !ok {
+		return
+	}
 	site := l.cpt.Ajouter(&r, serveur)
 	if !l.opt.SansDetail { // classements horaires (lot 3) : coupés avec le détail
 		l.cls.Ajouter(&r, site, serveur, &l.opt)

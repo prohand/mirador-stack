@@ -246,3 +246,22 @@ func suivre(s *Serveur, n uint64) {
 		time.Sleep(10 * time.Microsecond)
 	}
 }
+
+// Un paquet qui fait tomber le décodeur sur une erreur (SPEC § 557) : perdu,
+// le suivant est compté.
+func TestPaquetFatal(t *testing.T) {
+	s, err := Nouveau(Options{Ecoute: "192.168.1.10:2055", Exportateurs: []config.Exportateur{{Adresse: "192.168.1.1", Machine: "fw"}, {Adresse: "192.168.1.2", Machine: "fw2"}},
+		Debit: 10, Rafale: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.exportateurs[ip("192.168.1.2")].dec = nil
+	tampon := make([]Flux, 0, 8)
+	if r := s.recevoir(ip("192.168.1.2"), paquetTest(), tampon); cap(r) != 8 || len(r) != 0 {
+		t.Errorf("tampon perdu : %d/%d", len(r), cap(r))
+	}
+	s.recevoir(ip("192.168.1.1"), paquetTest(), tampon)
+	if e := s.Etat(); e.Paquets["fw"] != 1 {
+		t.Errorf("suivant : %+v", e.Paquets)
+	}
+}

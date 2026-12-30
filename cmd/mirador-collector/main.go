@@ -27,6 +27,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"sync/atomic"
 	"syscall"
@@ -179,6 +180,20 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		return 0
 	}
 
+	// Pourquoi le collecteur s'était arrêté, et pause s'il plante en boucle
+	// (SPEC § 557 à 559).
+	installateur := majagent.NewInstallateur(*dossierBin, *chemin)
+	suivi := distant.OuvrirMarche(filepath.Dir(*dossierBin), journal)
+	defer suivi.Arreter()
+	var dire *distant.Lien
+	if cfg.Serveur != "" {
+		dire = &distant.Lien{Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal}
+	}
+	essai, _ := installateur.EnEssai()
+	if !suivi.Patienter(ctx, dire, essai != nil) {
+		return 0
+	}
+
 	journal.Info("démarrage", "version", version.Complete(), "collecteur", cfg.Nom,
 		"destination", cfg.URLMetriques, "equipements", len(cfg.Collecteur.Equipements))
 	// Syslog TLS (partie 4) : clé locale, demande de certificat jointe au
@@ -216,7 +231,8 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 			Refus:        a.RefusToken(), // token refusé : battement espacé (revue du 29/11, A6)
 			Coupures:     a.Coupures(),   // coupures d'envoi signalées (SPEC § 195)
 			Empreinte:    config.EmpreinteMachine(""),
-			Installateur: majagent.NewInstallateur(*dossierBin, *chemin),
+			Installateur: installateur,
+			Marche:       suivi,
 			Redemarrer: func(raison string) {
 				journal.Info("redémarrage demandé", "raison", raison)
 				surPlace.Store(distant.SurPlace(raison))

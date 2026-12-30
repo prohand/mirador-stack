@@ -8,6 +8,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -23,6 +24,7 @@ import (
 	mm "mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/racine"
 	"mirador-stack/internal/agent/remotewrite"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/version"
 )
@@ -41,6 +43,9 @@ type Agent struct {
 	// Statistiques par collecteur (métriques internes).
 	duree   map[string]time.Duration
 	erreurs map[string]uint64
+	// repos : collecteurs tombés sur une erreur imprévue, laissés de côté un
+	// moment (SPEC § 557).
+	repos map[string]*repos
 
 	cycle   uint64
 	interne interne
@@ -324,7 +329,7 @@ type tacheFond interface{ Tourner(context.Context) }
 func (a *Agent) Tourner(ctx context.Context) {
 	for _, c := range a.collecteurs {
 		if t, ok := c.(tacheFond); ok {
-			go t.Tourner(ctx)
+			go gardien.Lancer(ctx, "relevé : "+c.Nom(), t.Tourner)
 		}
 	}
 	// Un collecteur « lent » tourne une fois tous les n cycles.
@@ -486,7 +491,10 @@ func (a *Agent) remplir(maintenant time.Time, garder func(collect.Collecteur) bo
 			continue
 		}
 		debut := time.Now()
-		if err := c.Collecter(a.lot); err != nil {
+		if r := a.repos[c.Nom()]; r != nil && debut.Before(r.fin) {
+			continue
+		}
+		if err := a.collecter(c, debut); err != nil {
 			a.erreurs[c.Nom()]++
 			a.journal.Debug("collecteur en erreur", "collecteur", c.Nom(), "erreur", err)
 		}
@@ -494,6 +502,37 @@ func (a *Agent) remplir(maintenant time.Time, garder func(collect.Collecteur) bo
 	}
 	a.ajouterInternes()
 	return a.lot
+}
+
+// repos : attente avant de réessayer un collecteur, de plus en plus longue.
+type repos struct {
+	fin  time.Time
+	fois int
+}
+
+var attentesRepos = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
+
+// collecter : un collecteur. S'il tombe sur une erreur imprévue, les autres
+// mesures partent quand même et lui se repose (SPEC § 557). Ce qu'il avait
+// déjà ajouté au lot est gardé.
+func (a *Agent) collecter(c collect.Collecteur, t time.Time) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			gardien.Signaler("relevé : "+c.Nom(), p)
+			if a.repos == nil {
+				a.repos = map[string]*repos{}
+			}
+			r := a.repos[c.Nom()]
+			if r == nil {
+				r = &repos{}
+				a.repos[c.Nom()] = r
+			}
+			r.fin = t.Add(attentesRepos[min(r.fois, len(attentesRepos)-1)])
+			r.fois++
+			err = errors.New("erreur imprévue")
+		}
+	}()
+	return c.Collecter(a.lot)
 }
 
 // --- Métriques internes de l'agent (supervision de la supervision) ------------

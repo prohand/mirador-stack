@@ -14,6 +14,7 @@ import (
 	"mirador-stack/internal/agent/logs"
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/collecteur/syslog"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/protocole"
 )
 
@@ -197,7 +198,7 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 		case <-tf.C:
 			s.envoyerFlux()
 		case l := <-s.canal:
-			s.lot.Ajouter(l.Heure, s.masque.Masquer(l.Texte), champsLigne(l))
+			s.ajouterLigne(l)
 			if s.lot.Plein() {
 				s.vider()
 			}
@@ -220,7 +221,7 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 			for {
 				select {
 				case l := <-s.canal:
-					s.lot.Ajouter(l.Heure, s.masque.Masquer(l.Texte), champsLigne(l))
+					s.ajouterLigne(l)
 					continue
 				default:
 				}
@@ -231,6 +232,13 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 			return
 		}
 	}
+}
+
+// ajouterLigne : masquée puis mise dans le lot. Une ligne qui fait échouer le
+// masquage est perdue seule (SPEC § 557).
+func (s *Syslog) ajouterLigne(l syslog.Ligne) {
+	defer gardien.Rattraper("syslog")
+	s.lot.Ajouter(l.Heure, s.masque.Masquer(l.Texte), champsLigne(l))
 }
 
 // champsLigne : champs d'une ligne reçue. SPEC § 181 (revue du 10/12) :

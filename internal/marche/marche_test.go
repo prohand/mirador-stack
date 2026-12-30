@@ -52,9 +52,9 @@ func planter(t *testing.T, dossier, comment string) {
 // Un vrai plantage : la cause est retrouvée au démarrage suivant.
 func TestPlantage(t *testing.T) {
 	for comment, voulu := range map[string]string{
-		"index": "panic: runtime error: index out of range [2] with length 0 (server/marche.TestMain)",
-		"texte": "panic (server/marche.TestMain)", // le texte, qui peut contenir une donnée, n'est pas repris
-		"fatal": "fatal error (server/marche.TestMain)",
+		"index": "panic: runtime error: index out of range [2] with length 0 (marche.TestMain)",
+		"texte": "panic (marche.TestMain)", // le texte, qui peut contenir une donnée, n'est pas repris
+		"fatal": "fatal error (marche.TestMain)",
 	} {
 		d := t.TempDir()
 		planter(t, d, comment)
@@ -78,7 +78,7 @@ func TestPlantage(t *testing.T) {
 	}
 }
 
-func ouvrir(t *testing.T, d, version string, le time.Time) (*Suivi, *Arret) {
+func lancerSuivi(t *testing.T, d, version string, le time.Time) (*Suivi, *Arret) {
 	t.Helper()
 	s, a, err := Ouvrir(d, version, le)
 	if err != nil {
@@ -98,31 +98,31 @@ func TestArrets(t *testing.T) {
 	defer func(f string) { fichierBoot = f }(fichierBoot)
 	fichierBoot = boot
 	ecrire("a")
-	s, a := ouvrir(t, d, "1", t0)
+	s, a := lancerSuivi(t, d, "1", t0)
 	if a != nil {
 		t.Fatalf("premier démarrage : %+v", a)
 	}
 	_ = s.Arreter(t0.Add(time.Hour))
-	s, a = ouvrir(t, d, "2", t0.Add(time.Hour+30*time.Second))
+	s, a = lancerSuivi(t, d, "2", t0.Add(time.Hour+30*time.Second))
 	if a == nil || a.Cause != Maj || a.Duree() != 30*time.Second || a.Version != "1" || a.Imprevu() {
 		t.Fatalf("mise à jour : %+v", a)
 	}
 	// Arrêté net : l'heure est la dernière minute notée.
 	_ = s.Vivant(t0.Add(3 * time.Hour))
-	s, a = ouvrir(t, d, "2", t0.Add(3*time.Hour+5*time.Minute))
+	s, a = lancerSuivi(t, d, "2", t0.Add(3*time.Hour+5*time.Minute))
 	if a.Cause != Inconnu || a.Duree() != 5*time.Minute || !a.Imprevu() {
 		t.Fatalf("arrêt net : %+v", a)
 	}
 	// La machine a redémarré sans prévenir.
 	_ = s.Vivant(t0.Add(4 * time.Hour))
 	ecrire("b")
-	s, a = ouvrir(t, d, "2", t0.Add(4*time.Hour+time.Minute))
+	s, a = lancerSuivi(t, d, "2", t0.Add(4*time.Hour+time.Minute))
 	if a.Cause != Machine {
 		t.Fatalf("machine : %+v", a)
 	}
 	// Horloge ou fichier faux : jamais avant le démarrage, ni dans le futur.
 	_ = s.Vivant(t0.Add(900 * time.Hour))
-	s, a = ouvrir(t, d, "2", t0.Add(5*time.Hour))
+	s, a = lancerSuivi(t, d, "2", t0.Add(5*time.Hour))
 	if a.Duree() != 0 {
 		t.Fatalf("horloge : %+v", a)
 	}
@@ -134,11 +134,11 @@ func TestArrets(t *testing.T) {
 // Un serveur qui plante en boucle : un message par heure.
 func TestAnnoncer(t *testing.T) {
 	d := t.TempDir()
-	s, _ := ouvrir(t, d, "1", t0)
+	s, _ := lancerSuivi(t, d, "1", t0)
 	messages, tus := 0, 0
 	for i := range 40 {
 		le := t0.Add(time.Duration(i) * 2 * time.Minute)
-		s, _ = ouvrir(t, d, "1", le)
+		s, _ = lancerSuivi(t, d, "1", le)
 		if oui, n := s.Annoncer(le); oui {
 			messages, tus = messages+1, n
 		}
@@ -156,7 +156,7 @@ func TestFichierAbime(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d, nomEtat), []byte(`{"demarre":`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s, a := ouvrir(t, d, "1", t0); a != nil || len(s.Arrets()) != 0 {
+	if s, a := lancerSuivi(t, d, "1", t0); a != nil || len(s.Arrets()) != 0 {
 		t.Errorf("fichier abîmé : %+v", a)
 	}
 	var nul *Suivi // écriture impossible au démarrage

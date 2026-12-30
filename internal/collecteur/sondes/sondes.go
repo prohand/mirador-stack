@@ -19,6 +19,7 @@ import (
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/gardien"
 )
 
 // Rythme et délai ; tailleMaxNom : sujet et émetteur gardés au plus.
@@ -156,6 +157,7 @@ func (p *passage) passer(ctx context.Context, sondes []config.Sonde) {
 		wg.Add(1)
 		go func(s config.Sonde) {
 			defer func() { <-place; wg.Done() }()
+			defer gardien.Rattraper("sondes de certificats")
 			r, err := sonder(ctx, s)
 			// Arrêt pendant l'essai (redémarrage du collecteur) : rien
 			// envoyé, sinon un faux échec (relecture du 21/11).

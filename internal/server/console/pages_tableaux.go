@@ -189,9 +189,18 @@ type vuePanneau struct {
 
 type vueRangee struct {
 	Titre    string
+	francais string // voir Rangee.francais
 	Enroulee bool
 	Douze    bool // une largeur est choisie : grille de 12 colonnes
 	Panneaux []vuePanneau
+}
+
+// ID : ancre de la rangée, la même dans les deux langues.
+func (r vueRangee) ID() string {
+	if r.francais != "" {
+		return ancre(r.francais)
+	}
+	return ancre(r.Titre)
 }
 
 // NbProblemes : chiffres de la rangée en attention ou en erreur (sommaire
@@ -298,7 +307,7 @@ func (c *Console) evaluerTableau(ctx context.Context, t *Tableau, vals map[strin
 		if seulement != nil && !seulement[r.Titre] {
 			continue
 		}
-		vr := vueRangee{Titre: r.Titre, Enroulee: r.Enroulee, Douze: largeurChoisie(r)}
+		vr := vueRangee{Titre: r.Titre, francais: r.francais, Enroulee: r.Enroulee, Douze: largeurChoisie(r)}
 		for pi := range r.Panneaux {
 			p := &r.Panneaux[pi]
 			vp := vuePanneau{P: p}

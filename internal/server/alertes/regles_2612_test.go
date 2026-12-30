@@ -112,3 +112,9 @@ func TestReglesPangolin(t *testing.T) {
 	attendreVus(t, "coupé", valeursRegle(t, "TunnelCoupe", []string{"serveur", "site"}, series...), "a bureau")
 	attendreVus(t, "muet", valeursRegle(t, "PangolinIllisible", []string{"serveur"}, series...), "b")
 }
+
+// SPEC § 559 : trois arrêts imprévus en une heure.
+func TestRegleAgentEnBoucle(t *testing.T) {
+	const m = "mirador_machine_agent_arrets_heure programme mirador-agent instance "
+	attendreVus(t, "boucle", valeursRegle(t, "AgentPlanteEnBoucle", []string{"instance"}, serieFixe{m + "a", 2}, serieFixe{m + "b", 3}, serieFixe{m + "c", 9}), "b", "c")
+}

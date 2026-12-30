@@ -714,7 +714,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 		case genreMachineBP:
 			fi := fiches[inst]
 			y = conso{Nom: inst, Instance: inst, Detail: joindreBP(fi.Site, fi.Env), Lien: "/machines/" + url.PathEscape(inst),
-				Courbe: "/machines/" + url.PathEscape(inst) + "?periode=" + pq + "#reseau"}
+				Courbe: "/machines/" + url.PathEscape(inst) + "?periode=" + pq + "#r-reseau"}
 		case genreInviteBP:
 			id := k.Cle
 			nt := v.noms[k]
@@ -729,7 +729,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 				nom = typ + " " + id
 			}
 			y = conso{Nom: nom, Instance: inst, Detail: typ + " " + id + " · " + inst,
-				Courbe: "/dashboards/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
+				Courbe: "/dashboards/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#r-machines-virtuelles-et-conteneurs"}
 			// Fiche : la machine mirador du même nom (agent dans la VM),
 			// sinon celle du nœud.
 			if _, ok := fiches[nom]; ok {
@@ -738,7 +738,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 				y.Lien = "/machines/" + url.PathEscape(inst)
 			}
 		case genreUnifiBP:
-			y = conso{Nom: k.Cle, Instance: inst, Detail: details[inst+"|"+k.Cle], Courbe: "/dashboards/unifi?periode=" + pq + "#trafic"}
+			y = conso{Nom: k.Cle, Instance: inst, Detail: details[inst+"|"+k.Cle], Courbe: "/dashboards/unifi?periode=" + pq + "#r-trafic"}
 			if y.Detail == "" {
 				y.Detail = "déconnecté"
 			}
@@ -747,7 +747,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 			avecReseau[inst] = true
 			y = conso{Nom: nom, Instance: inst, Detail: joindreBP(inst, v.detail[k]),
 				Lien:   "/containers/" + url.PathEscape(inst) + "/" + url.PathEscape(nom),
-				Courbe: "/dashboards/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#reseau"}
+				Courbe: "/dashboards/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#r-reseau"}
 		default:
 			continue
 		}

@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mirador-stack/internal/gardien"
 	"net"
 	"net/http"
 	"net/url"
@@ -236,6 +237,7 @@ func (s *Suiveur) toutArreter() {
 // suivre lit le flux d'un conteneur et le rouvre s'il se coupe. nouveau :
 // conteneur apparu depuis la passe précédente (lu depuis son démarrage).
 func (s *Suiveur) suivre(ctx context.Context, id, nom string, nouveau bool) {
+	defer gardien.Rattraper("logs des conteneurs") // rouvert à la prochaine passe
 	defer func() {
 		s.mu.Lock()
 		if arret := s.actifs[id]; arret != nil && ctx.Err() == nil {

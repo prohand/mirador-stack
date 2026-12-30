@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
-	"mirador-stack/internal/server/marche"
+	"mirador-stack/internal/marche"
 )
 
 // Santé de Mirador : arrêts imprévus et tâches relancées après une erreur

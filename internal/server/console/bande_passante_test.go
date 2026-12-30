@@ -93,7 +93,7 @@ func TestPageBandePassante(t *testing.T) {
 		// Machines : vmbr0 et lo écartés (web1 reçoit 1 Mbit/s = 450 Mo en 1 h,
 		// pas 2 ni 82) ; débit moyen en info-bulle du total.
 		`<a href="/machines/web1">web1</a>`, "maison · prod", "450,0 Mo", "4,5 Go", `title="débit moyen : 1,5 Mbit/s"><b>675,0 Mo</b>`,
-		`href="/machines/nas?periode=1h#reseau">Courbe ›</a>`,
+		`href="/machines/nas?periode=1h#r-reseau">Courbe ›</a>`,
 		"Voir tout (12)",
 		// Barre empilée.
 		`<span class="bp-barre largeur-100"`, `<i class="recu largeur-`,
@@ -121,7 +121,7 @@ func TestPageBandePassante(t *testing.T) {
 	// Onglet VM : nom de l'invité, sinon « LXC 202 » ; cartes de la source.
 	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=vm")
 	for _, attendu := range []string{`aria-current="page">VM Proxmox <b>2</b></a>`, "Reçu par les VM et LXC", `<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202",
-		`href="/dashboards/proxmox?node=pve1&amp;periode=1h#machines-virtuelles-et-conteneurs"`} {
+		`href="/dashboards/proxmox?node=pve1&amp;periode=1h#r-machines-virtuelles-et-conteneurs"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("onglet VM : %q absent", attendu)
 		}
@@ -165,7 +165,7 @@ func TestPageBandePassante(t *testing.T) {
 		t.Error("24 h : volume en octets attendu")
 	}
 	// Lien « Courbe » : période des tableaux (pas la sous-requête « 24h:15m »).
-	if !strings.Contains(corps, `periode=24h#reseau">Courbe ›</a>`) || strings.Contains(corps, "24h:15m") { // « 15min » est une période désormais : seule la sous-requête est cherchée
+	if !strings.Contains(corps, `periode=24h#r-reseau">Courbe ›</a>`) || strings.Contains(corps, "24h:15m") { // « 15min » est une période désormais : seule la sous-requête est cherchée
 		t.Error("lien Courbe : période 24h attendue")
 	}
 	// Période inconnue : celle par défaut (24 h).

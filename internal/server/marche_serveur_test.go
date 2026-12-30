@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"mirador-stack/internal/marche"
 	"mirador-stack/internal/server/config"
-	"mirador-stack/internal/server/marche"
 )
 
 // Un arrêt propre est noté ; un arrêt net se voit au démarrage suivant

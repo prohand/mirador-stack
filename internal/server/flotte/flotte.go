@@ -123,6 +123,7 @@ func (f *Flotte) Routes(m *http.ServeMux) {
 	m.HandleFunc("POST "+protocole.CheminDirect, f.recevoirDirect)
 	m.HandleFunc("POST "+protocole.CheminEvenement, f.recevoirEvenement)
 	m.HandleFunc("POST "+protocole.CheminCoupures, f.recevoirCoupures)
+	m.HandleFunc("POST "+protocole.CheminMarche, f.recevoirMarche)
 	m.HandleFunc("POST "+protocole.CheminTraficWebHeure, f.recevoirHeuresWeb)
 	m.HandleFunc("POST "+protocole.CheminAttaquesWeb, f.recevoirAttaquesWeb)     // requêtes d'attaque (SPEC § 355)
 	m.HandleFunc("POST "+protocole.CheminTraficWebErreurs, f.recevoirErreursWeb) // 5xx gardées 24 h (SPEC § 219.17)
