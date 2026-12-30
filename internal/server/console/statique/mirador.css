@@ -1607,6 +1607,11 @@ td.nom-sonde { min-width: 140px; }
 .texte-erreur { color: var(--erreur); }
 .objectif-dispo input { width: 4.5em; text-align: right; padding: 4px 6px; }
 .objectif-dispo button { margin-left: 4px; }
+.objectif-lu { display: inline-flex; align-items: center; gap: 4px; }
+.objectif-lu .menu-action > summary { min-width: 28px; min-height: 28px; display: inline-flex; align-items: center; justify-content: center; }
+.objectif-lu .menu-action-boite { left: 0; right: auto; min-width: 170px; }
+.defile:has(> .table-dispo details.menu-action[open]) { overflow: visible; }
+details.dispo-calmes { margin-top: 12px; } details.dispo-calmes > summary { cursor: pointer; padding: 6px 0; }
 
 /* --- Services (SPEC § 50) ------------------------------------------------------------ */
 .grille-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
@@ -2674,6 +2679,15 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .voir-sante { font-size: 13px; white-space: nowrap; text-decoration: none; }
 .deplier-sante { display: none; }
 .carte-sante[data-vide] { display: none; }
+/* Carte où tout va bien repliée ; ailleurs, seules les lignes à regarder restent visibles (« N autres services · voir »),
+   sur tous les écrans (SPEC § 566). Sans script ou sur papier, tout est montré. */
+@media screen and (scripting: enabled) {
+  .carte-sante:not(.ouverte, .filtree) .liste-sante :is(.l.ok, .l.eteint, .eteints-sante), .carte-sante:not(.ouverte, .filtree) .liste-sante > .eteints-sante { display: none; }
+  .carte-sante.toute-ok:not(.ouverte, .filtree) .liste-sante { display: none; }
+  .carte-sante:not(.filtree) .deplier-sante { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; background: none; border: 0; padding: 4px 2px; color: var(--doux); font: inherit; font-size: 13.5px; text-align: left; min-height: 32px; box-shadow: none; }
+  .carte-sante.toute-ok:not(.ouverte) .deplier-sante { margin-top: 0; }
+  .carte-sante.ouverte .deplier-sante .ferme, .carte-sante:not(.ouverte) .deplier-sante .ouvert { display: none; }
+}
 @media (max-width: 700px) {
   .liste-sante .l { flex-wrap: wrap; }
   .liste-sante .e { min-width: 0; }
@@ -2682,14 +2696,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .voir-sante { margin-left: 42px; }
   .liste-sante .l:not(:has(.chiffres-sante)) > .e { flex-basis: calc(100% - 42px); } /* sans chiffres : le lien passe dessous, il n'écrase plus le texte (SPEC § 450) */
   .entete-sante small { flex-basis: 100%; padding-left: 40px; }
-  /* Téléphone : carte où tout va bien repliée ; ailleurs, seules les lignes
-     à regarder restent visibles (« N autres services · voir »). */
-  .carte-sante:not(.ouverte) .liste-sante .l.ok, .carte-sante:not(.ouverte) .liste-sante .l.eteint { display: none; }
-  .carte-sante.toute-ok:not(.ouverte) .liste-sante { display: none; }
-  .carte-sante:not(.ouverte) .deplier-sante { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; background: none; border: 0; padding: 4px 2px; color: var(--doux); font: inherit; font-size: 13.5px; text-align: left; min-height: 44px; box-shadow: none; }
-  .carte-sante.toute-ok:not(.ouverte) .deplier-sante { margin-top: 0; }
-  .carte-sante.filtree:not(.ouverte) .liste-sante, .carte-sante.filtree:not(.ouverte) .liste-sante .l:not([data-onglet-cache]) { display: flex; }
-  .carte-sante.filtree .deplier-sante { display: none; }
 }
 
 /* Applications (SPEC § 122) : cartes, frise des 30 jours, éditeur. */
@@ -3733,9 +3739,7 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
   main :is(i, .jauge, .budget, .point, .bp-cle, .ruche .h, .ipam-grille > *, .ipam-legende b, .table-chaleur td),
   main ::before, main ::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* Valeur réglable (objectif de disponibilité, note) : écrite comme un simple texte. */
-  form.objectif-dispo { display: inline !important; }
-  .objectif-dispo input, .ipam-note input { border: 0; background: none; padding: 0; min-height: 0; font: inherit; color: inherit; }
-  .objectif-dispo input { width: 3.2em; text-align: right; }
+  .ipam-note input { border: 0; background: none; padding: 0; min-height: 0; font: inherit; color: inherit; }
   input::placeholder { color: transparent; }
   .carte { box-shadow: none; }
   :is(.carte, .base-courbe).plein-ecran { position: static; inset: auto; }
@@ -5489,7 +5493,7 @@ details.duo-repli > summary { cursor: pointer; font-size: 13.5px; color: var(--a
 details.duo-repli[open] > summary { margin-bottom: 10px; }
 @media (max-width: 700px) {
   .entete-sante .resume-sante { flex-basis: 100%; padding-left: 40px; text-align: left; }
-  .carte-sante:not(.ouverte) details.eteints-sante { display: none; }
+  .carte-sante .deplier-sante { min-height: 44px; }
 }
 
 /* --- Intégrations simplifiées (SPEC § 271) -------------------------------------
@@ -6716,7 +6720,7 @@ form.filtres-regles { align-items: center; }
 .liste-modeles > details[open] { grid-column: 1 / -1; }
 .titre-modeles { margin: 18px 0 8px; }
 @media (max-width: 899px) { .liste-modeles { grid-template-columns: minmax(0, 1fr); } }
-.aide-suite + section.carte { margin-top: 12px; }
+.aide-suite + :is(section.carte, .filtre-tableau, .onglets, .segment) { margin-top: 12px; }
 .legende-ruche { align-self: center; }
 .page-flux .cc-l .lib code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .seul-tablette { display: none; }   /* texte court, tablette seulement */
@@ -6910,10 +6914,10 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 .liste-reprise p { margin: 0; overflow-wrap: anywhere; }
 .liste-reprise dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0; }
 .liste-reprise dt { color: var(--doux); } .liste-reprise dd { margin: 0; overflow-wrap: anywhere; }
-.liste-reprise .form-etape { display: inline-flex; gap: 6px; align-items: center; min-width: 0; max-width: 100%; } .liste-reprise .form-etape select { flex: 0 1 auto; min-width: 0; width: auto; max-width: 240px; }
+.liste-reprise .form-etape { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; } .liste-reprise .form-etape :is(label, select) { max-width: 100%; }
 #dossier-reprise .carte > h3 { margin-top: 0; }
 .case-papier { width: 14px; height: 14px; margin-top: 4px; border: 1.5px solid var(--bord-saisie); border-radius: 3px; }
-@media (max-width: 640px) { .liste-reprise > li { grid-template-columns: auto minmax(0, 1fr); } .liste-reprise .form-etape { grid-column: 2; }
+@media (max-width: 640px) { .liste-reprise .menu-action-boite { left: auto; right: 0; }
   .liste-reprise dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .liste-reprise dd { margin-bottom: 4px; } }
 @media print {
   .sans-impression { display: none !important; }

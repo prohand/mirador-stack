@@ -66,7 +66,7 @@ func TestPageSondes(t *testing.T) {
 	for chemin, garde := range map[string]string{"/probes?q=PASS.exemple": "Vaultwarden", "/probes?filtre=probleme": "Nextcloud"} {
 		_, c, _ := b.get(cl, chemin)
 		autre := map[string]string{"Vaultwarden": "Nextcloud", "Nextcloud": "Vaultwarden"}[garde]
-		if !strings.Contains(c, garde+"</strong>") || strings.Contains(c, autre+"</strong>") || !strings.Contains(c, "1 sonde(s) masquée(s)") {
+		if !strings.Contains(c, garde+"</strong>") || strings.Contains(c, autre+"</strong>") || !strings.Contains(c, "1 sonde masquée") {
 			t.Errorf("%s : filtre mal appliqué", chemin)
 		}
 	}

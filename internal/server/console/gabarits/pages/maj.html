@@ -88,7 +88,7 @@
 {{else}}<p class="message erreur">{{t "Aucune clé : les agents installés n'accepteront aucune mise à jour, et aucune version ne peut être publiée."}}</p>{{end}}
 <p><small>{{t "Clé"}} <strong>{{t "publique"}}</strong> (<code>mirador-release cle</code>). {{t "La changer ne touche"}} <strong>{{t "pas"}}</strong> {{t "les machines installées : relancer le script avec"}} <code>--cle-publique</code>. {{template "plus" "aide.md#cle-publique"}}</small></p>
 {{if .Admin}}<form method="post" action="/updates#cle" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cles">
-<label>{{t "Clé(s) publique(s), une par ligne"}} <textarea name="cles" rows="2" maxlength="200" spellcheck="false">{{range $i, $k := $d.Cles}}{{if $i}}
+<label>{{t "Clés publiques, une par ligne"}} <textarea name="cles" rows="2" maxlength="200" spellcheck="false">{{range $i, $k := $d.Cles}}{{if $i}}
 {{end}}{{$k.Valeur}}{{end}}</textarea></label>
 {{template "code2fa"}}<div class="ligne"><button data-confirmer="{{t "Changer la clé publique de signature ?"}}">{{t "Enregistrer"}}</button></div></form>{{end}}
 </div></details>

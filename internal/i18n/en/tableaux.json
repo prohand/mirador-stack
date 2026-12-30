@@ -688,7 +688,6 @@
   "Services systemd": "systemd services",
   "Services systemd attendus (facultatif)": "Expected systemd services (optional)",
   "Sessions ouvertes par service (partages SMB, NFS, AFP, FTP...).": "Open sessions per service (SMB, NFS, AFP, FTP shares...).",
-  "Seuil de l'alerte CertificatExpireBientot. Un renouvellement Let's Encrypt automatique intervient normalement bien avant.": "Threshold of the CertificatExpireBientot alert. An automatic Let's Encrypt renewal normally happens well before.",
   "Seuils": "Thresholds",
   "Seuils de couleur (un par ligne)": "Colour thresholds (one per line)",
   "Seulement si ZFS est validé pour la machine (page de la machine, « À surveiller »).": "Only if ZFS is approved for the machine (machine page, \"To monitor\").",

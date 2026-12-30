@@ -2,16 +2,20 @@
 <h1>{{t "Disponibilité"}}</h1>
 {{template "onglets-alertes" "disponibilite"}}
 {{template "filtre-sur" .D.FiltreSur}}
-<p class="sous">{{tf "Part du temps où chaque élément a marché, comparée à son objectif. « Marge restante » : arrêt encore possible avant de passer dessous. Alertes comptées : %s et SondeEnEchec, hors maintenances." .D.ReglesPanne}}</p>
+<p class="sous">{{t "Part du temps où chaque élément a marché, comparée à son objectif. « Marge restante » : arrêt encore possible avant de passer dessous."}}</p>
+<details class="aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{tf "Alertes comptées, hors maintenances : %s." .D.ReglesPanne}}</p></details>
 {{/* Période : forme « segment », comme les autres choix de période (SPEC § 227.11). */}}<p class="segment periode periode-dispo"><a {{if eq .D.Periode "30"}}class="actif" aria-current="true"{{end}} href="/uptime?periode=30">{{t "30 jours"}}</a><a {{if eq .D.Periode "90"}}class="actif" aria-current="true"{{end}} href="/uptime?periode=90">{{t "90 jours"}}</a><a {{if eq .D.Periode "mois"}}class="actif" aria-current="true"{{end}} href="/uptime?periode=mois">{{t "Ce mois-ci"}}</a></p>
-<section class="carte">{{if .D.Lignes}}<div class="defile"><table class="table-dispo" data-cartes><thead><tr><th>{{t "Élément"}}</th><th class="nombre">{{t "Objectif"}}</th><th class="nombre" data-etat>{{t "Atteint"}}</th><th>{{tf "%d derniers jours (un carré par jour)" .D.NbJours}}</th><th>{{t "Arrêt / permis"}}</th><th>{{t "Marge restante"}}</th></tr></thead><tbody>
-{{range .D.Lignes}}{{$aria := tf "Objectif de %s (%%)" .Nom}}<tr><td><a href="{{.Lien}}"><strong>{{.Nom}}</strong></a><br><small class="doux">{{t (sorte .Sorte)}}</small></td>
-<td class="nombre sans-coupure dispo-objectif">{{if $.Admin}}<form method="post" class="enligne objectif-dispo">{{template "csrf" $.CSRF}}<input type="hidden" name="cle" value="{{.Cle}}"><input name="objectif" value="{{.Objectif}}" size="5" maxlength="6" aria-label="{{$aria}}"> %<button class="secondaire petit" data-code title="{{t "Enregistrer l'objectif"}}">OK</button></form>{{else}}{{.Objectif}} %{{end}}</td>
-<td class="nombre"><strong{{if .Sous}} class="texte-erreur"{{end}}>{{.Atteint}} %</strong></td>
-<td><span class="barres-jours{{if gt $.D.NbJours 40}} serrees{{end}}">{{range .Jours}}<i class="{{.Classe}}" title="{{.Titre}}"></i>{{end}}</span></td>
-<td class="sans-coupure dispo-arret">{{.Arret}} / {{.Permis}}</td>
-<td class="sans-coupure dispo-marge{{if and (not .Depasse) (egal .Marge 100)}} pleine{{end}}"><span class="budget"><i class="{{.ClasseMarge}} largeur-{{.Marge}}"></i></span>{{if .Depasse}}<span class="pastille erreur">{{.Depasse}}</span>{{else}}{{.Marge}} %{{end}}</td></tr>{{end}}
-</tbody></table></div>
+<section class="carte">{{if or .D.Lignes .D.SansArret}}{{if .D.Lignes}}{{template "table-dispo" (dict "R" $ "Lignes" .D.Lignes)}}{{else}}<p class="message ok">{{t "Aucun arrêt sur la période."}}</p>{{end}}
+{{with .D.SansArret}}<details class="dispo-calmes" data-memoire-ouvert="dispo-sans-arret"><summary>{{len .}} {{accord (len .) "élément(s) sans arrêt"}}</summary>{{template "table-dispo" (dict "R" $ "Lignes" .)}}</details>{{end}}
 <p class="sous legende-tableau">{{t "Vert : aucun arrêt ce jour-là · orange : moins d'une heure · rouge : une heure ou plus · gris : pas encore suivi. Survol d'un carré : le détail."}} {{t "Objectif par défaut :"}} {{.D.ObjectifDefaut}}&#160;%.</p>
 {{else}}<p class="vide">{{t "Aucune machine ni sonde à suivre."}}</p>{{end}}</section>
 {{end}}
+{{/* Un tableau de lignes (SPEC § 566) : celles qui ont eu un arrêt, puis les autres, repliées. . = dict R (la page), Lignes. */}}
+{{define "table-dispo"}}<div class="defile"><table class="table-dispo" data-cartes><thead><tr><th>{{t "Élément"}}</th><th class="nombre">{{t "Objectif"}}</th><th class="nombre" data-etat>{{t "Atteint"}}</th><th>{{tf "%d derniers jours (un carré par jour)" .R.D.NbJours}}</th><th>{{t "Arrêt / permis"}}</th><th>{{t "Marge restante"}}</th></tr></thead><tbody>
+{{$r := .R}}{{range .Lignes}}{{$aria := tf "Objectif de %s (%%)" .Nom}}<tr><td><a href="{{.Lien}}"><strong>{{.Nom}}</strong></a><br><small class="doux">{{t (sorte .Sorte)}}</small></td>
+<td class="nombre sans-coupure dispo-objectif"><div class="objectif-lu">{{.Objectif}}&#160;%{{if $r.Admin}}<details class="menu-action"><summary aria-label="{{$aria}}" title="{{t "Changer l'objectif"}}">⋯</summary><div class="menu-action-boite"><form method="post" action="/uptime" class="enligne objectif-dispo">{{template "csrf" $r.CSRF}}<input type="hidden" name="cle" value="{{.Cle}}"><input name="objectif" value="{{.Objectif}}" size="5" maxlength="6" aria-label="{{$aria}}"> %<button class="secondaire petit" data-code title="{{t "Enregistrer l'objectif"}}">OK</button></form></div></details>{{end}}</div></td>
+<td class="nombre"><strong{{if .Sous}} class="texte-erreur"{{end}}>{{.Atteint}} %</strong></td>
+<td><span class="barres-jours{{if gt $r.D.NbJours 40}} serrees{{end}}">{{range .Jours}}<i class="{{.Classe}}" title="{{.Titre}}"></i>{{end}}</span></td>
+<td class="sans-coupure dispo-arret">{{.Arret}} / {{.Permis}}</td>
+<td class="sans-coupure dispo-marge{{if and (not .Depasse) (egal .Marge 100)}} pleine{{end}}"><span class="budget"><i class="{{.ClasseMarge}} largeur-{{.Marge}}"></i></span>{{if .Depasse}}<span class="pastille erreur">{{.Depasse}}</span>{{else}}{{.Marge}} %{{end}}</td></tr>{{end}}
+</tbody></table></div>{{end}}

@@ -83,7 +83,7 @@ func TestInhibitionListesPage(t *testing.T) {
 	_, sec, _ := strings.Cut(corps, "Modifier la règle de silence n°")
 	sec, _, _ = strings.Cut(sec, "</details>")
 	for _, attendu := range []string{`name="mode_cible" value="simple" checked`, `name="i_grav" value="warning" checked`, `name="i_grav" value="info" checked`,
-		`name="i_egales" value="instance" checked`, `<option selected>AgentMuet</option>`} {
+		`name="i_egales" value="instance" checked`, `<option value="AgentMuet" selected>Agent muet</option>`} {
 		if !strings.Contains(sec, attendu) {
 			t.Errorf("modification : %q absent", attendu)
 		}

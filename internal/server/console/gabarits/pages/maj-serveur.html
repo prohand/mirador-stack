@@ -25,13 +25,13 @@
 {{if .Message}}<p class="message {{if eq .Etat "ok"}}ok{{else if eq .Etat "en_cours"}}attention{{else}}erreur{{end}}">{{t .Message}}</p>{{end}}
 <ol class="etapes-maj">{{range .Etapes}}<li><time>{{dateS .Le}}</time> {{t .Texte}}</li>{{end}}</ol>{{end}}
 </section>
-{{if $d.Installe}}<section class="carte"><div class="entete-carte"><h2>{{ic "machines"}}{{t "Service du VPS"}}</h2>{{with $d.Service}}{{if .Problemes}}<span class="pastille erreur">{{len .Problemes}} {{t "point(s) à corriger"}}</span>{{else}}<span class="pastille ok">{{t "Prêt"}}</span>{{end}}{{end}}</div>
+{{if $d.Installe}}<section class="carte"><div class="entete-carte"><h2>{{ic "machines"}}{{t "Service du VPS"}}</h2>{{with $d.Service}}{{if .Problemes}}<span class="pastille erreur">{{len .Problemes}} {{accord (len .Problemes) "point(s) à corriger"}}</span>{{else}}<span class="pastille ok">{{t "Prêt"}}</span>{{end}}{{end}}</div>
 {{with $d.Service}}<div class="defile"><table class="formulaire reglages-service"><tbody>
 <tr><th>{{t "Dossier du compose"}}</th><td><code>{{.DossierCompose}}</code></td></tr>
 <tr><th>{{t "Service"}}</th><td><code>{{.Service}}</code></td></tr>
 <tr><th>{{t "Image"}}</th><td><code>{{.Image}}</code></td></tr>
 <tr><th>{{t "Dépôt des versions"}}</th><td><code>{{.Depot}}</code></td></tr>
-<tr><th>{{t "Clé(s) de signature"}}</th><td>{{range $i, $k := .Cles}}{{if $i}} · {{end}}<code>{{$k}}</code>{{end}} <small class="doux">{{t "(empreintes : comparer avec Mises à jour des agents)"}}</small></td></tr>
+<tr><th>{{t "Clés de signature"}}</th><td>{{range $i, $k := .Cles}}{{if $i}} · {{end}}<code>{{$k}}</code>{{end}} <small class="doux">{{t "(empreintes : comparer avec Mises à jour des agents)"}}</small></td></tr>
 <tr><th>{{t "Attente du démarrage"}}</th><td>{{tf "%s avant le retour automatique" (t .Delai)}}</td></tr>
 <tr><th>{{t "Version notée par le service"}}</th><td>{{if .Installee}}{{.Installee}}{{else}}—{{end}}</td></tr>
 <tr><th>mirador-maj-serveur</th><td>{{.Version}} · {{t "contrôlé"}} {{quandS .Le}}</td></tr>

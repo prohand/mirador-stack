@@ -79,13 +79,13 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"regle_supprimee":                  "Règle « %s » supprimée",
 	"regle_sauf":                       "Machines exclues de la règle « %s » changées",
 	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés", // fonction supprimée (SPEC § 161), gardé pour l'historique
-	"silence":                          "Silence posé (%s)",
-	"silence_annule":                   "Silence %s annulé",
+	"silence":                          "Silence n° %s posé",
+	"silence_annule":                   "Silence n° %s annulé",
 	"domaine_note":                     "Note du domaine %s modifiée",
-	"maintenance":                      "Maintenance %s créée ou modifiée",
-	"inhibition":                       "Règle de silence %s créée ou modifiée",
-	"dependance":                       "Dépendance %s créée ou modifiée",
-	"acquittement":                     "Alerte %s acquittée",
+	"maintenance":                      "Maintenance n° %s créée",
+	"inhibition":                       "Règle de silence n° %s créée",
+	"dependance":                       "Dépendance n° %s créée",
+	"acquittement":                     "Alerte n° %s prise en charge",
 	"utilisateur_creer":                "Compte %s créé",
 	"utilisateur_2fa":                  "Double authentification du compte %s créée ou changée",
 	"utilisateur_codes_secours":        "Codes de secours du compte %s recréés",
@@ -127,9 +127,9 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"modele_perso":                     "Modèle personnel %s enregistré",
 	"modele_perso_supprime":            "Modèle personnel %s supprimé",
 	"modele_services":                  "Services attendus du modèle %s changés",
-	"modele_actif":                     "Modèle appliqué (%s)",
-	"modele_ignore":                    "Modèle laissé de côté (%s)",
-	"modele_retire":                    "Modèle retiré (%s)",
+	"modele_actif":                     "Modèle appliqué : %s",
+	"modele_ignore":                    "Modèle laissé de côté : %s",
+	"modele_retire":                    "Modèle retiré : %s",
 	"modeles_auto":                     "Application automatique des modèles changée",
 	"approuvee":                        "Machine %s approuvée",
 	"machine_notes":                    "Notes de la machine %s modifiées",
@@ -143,6 +143,147 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"machine_carnet_retire":            "Ligne retirée du carnet de %s",
 	"tache_modifiee":                   "Tâche %s modifiée",
 	"en_attente":                       "Machine %s remise en attente",
+	// Suite (SPEC § 566) : ces codes étaient montrés tels quels.
+	"silence_modifie":                 "Silence n° %s modifié",
+	"maintenance_modifiee":            "Maintenance n° %s modifiée",
+	"maintenances_supprime":           "Maintenance n° %s supprimée",
+	"inhibition_modifiee":             "Règle de silence n° %s modifiée",
+	"inhibitions_supprime":            "Règle de silence n° %s supprimée",
+	"dependance_modifiee":             "Dépendance n° %s modifiée",
+	"dependances_supprime":            "Dépendance n° %s supprimée",
+	"dependances_conteneurs":          "Dépendances des conteneurs changées",
+	"acquittement_repris":             "Alerte n° %s de nouveau à traiter",
+	"acquittement_expire":             "Prise en charge de l'alerte n° %s terminée",
+	"sondes":                          "Sondes changées",
+	"services":                        "Applications changées",
+	"etiquettes":                      "Étiquettes de %s changées",
+	"objectif_disponibilite":          "Objectif de disponibilité de %s changé",
+	"machine_echeances":               "Échéances de la machine %s changées",
+	"machine_empreinte":               "Empreinte de la machine %s changée",
+	"approuver":                       "Machine %s approuvée",
+	"refuser":                         "Machine %s refusée",
+	"revoquer":                        "Jetons de la machine %s révoqués",
+	"renommer":                        "Machine %s renommée",
+	"jeton_revoque":                   "Jeton d'enrôlement révoqué",
+	"utilisateur_supprimer":           "Compte %s supprimé",
+	"utilisateur_activer":             "Compte %s activé",
+	"utilisateur_desactiver":          "Compte %s désactivé",
+	"utilisateur_role":                "Rôle du compte %s changé",
+	"utilisateur_mot_de_passe":        "Mot de passe du compte %s changé",
+	"utilisateur_perimetre":           "Machines vues par le compte %s changées",
+	"utilisateur_2fa_reinitialiser":   "Double authentification du compte %s réinitialisée",
+	"utilisateur_oidc_lie":            "Compte %s relié à la connexion unique",
+	"utilisateur_oidc_delie":          "Compte %s détaché de la connexion unique",
+	"mode_admin_ouvert":               "Mode administration ouvert",
+	"sessions_fermees":                "Sessions fermées",
+	"appareil_oublie":                 "Appareil de confiance oublié",
+	"ssh_adresse_connue":              "Adresse SSH connue ajoutée : %s",
+	"ssh_adresse_modifiee":            "Adresse SSH connue modifiée : %s",
+	"ssh_adresse_retiree":             "Adresse SSH connue retirée : %s",
+	"tache_creee":                     "Tâche %s créée",
+	"tache_suivie":                    "Tâche %s suivie",
+	"tache_retiree":                   "Tâche %s retirée du suivi",
+	"tache_jeton":                     "Nouveau jeton pour la tâche %s",
+	"sauvegarde_demandee":             "Sauvegarde de Mirador demandée",
+	"sauvegarde_telechargee":          "Sauvegarde téléchargée (%s)",
+	"sauvegarde_manuelle":             "Sauvegarde notée à la main : %s",
+	"sauvegarde_ignoree":              "Sauvegarde proposée ignorée : %s",
+	"sauvegarde_exclure":              "Machine %s plus signalée sans sauvegarde",
+	"sauvegardes_mots":                "Mots qui reconnaissent une sauvegarde changés",
+	"sauvegardes_rapport":             "Rapport des sauvegardes réglé",
+	"resume_semaine":                  "Résumé de la semaine réglé",
+	"essai_restauration_prevu":        "Essai de restauration prévu : %s",
+	"essai_restauration_retire":       "Essai de restauration retiré : %s",
+	"reglages_modules":                "Fonctions activées ou coupées",
+	"reglages_ipam":                   "Réglages des adresses IP (IPAM) changés",
+	"reglages_trafic_web":             "Réglages du trafic web changés",
+	"reglage_oidc":                    "Réglages de la connexion unique changés",
+	"conservation":                    "Durées de conservation changées",
+	"conservation_reduction_demandee": "Réduction de la conservation demandée",
+	"taille_parc":                     "Taille du parc changée",
+	"energie_reglee":                  "Prix de l'électricité réglé : %s",
+	"page_statut":                     "Page de statut changée",
+	"domotique":                       "Réglages de la domotique changés",
+	"domotique_refuse":                "Accès domotique refusé",
+	"ipam_reseau_cree":                "Sous-réseau %s créé",
+	"ipam_reseau_supprime":            "Sous-réseau %s supprimé",
+	"ipam_reseau_type":                "Type du sous-réseau %s changé",
+	"ipam_reseau_vlan":                "VLAN du sous-réseau %s changé",
+	"ipam_dhcp_connu":                 "Serveur DHCP confirmé : %s",
+	"ipam_dhcp_oublie":                "Serveur DHCP plus confirmé : %s",
+	"crowdsec_bannir":                 "Bannissement demandé à CrowdSec : %s",
+	"crowdsec_debannir":               "Bannissement levé dans CrowdSec : %s",
+	"crowdsec_effacer":                "Alertes CrowdSec supprimées : %s",
+	"crowdsec_allume":                 "CrowdSec activé dans Mirador",
+	"crowdsec_eteint":                 "CrowdSec coupé dans Mirador",
+	"mail_allume":                     "Messagerie activée dans Mirador",
+	"mail_eteint":                     "Messagerie coupée dans Mirador",
+	"mail_conservation":               "Conservation de la messagerie changée",
+	"mail_envoi_refuse":               "Envoi depuis la messagerie refusé",
+	"pangolin_regle":                  "Serveur Pangolin réglé : %s",
+	"pangolin_retire":                 "Serveur Pangolin retiré : %s",
+	"pangolin_allume":                 "Tunnels Pangolin activés dans Mirador",
+	"pangolin_eteint":                 "Tunnels Pangolin coupés dans Mirador",
+	"rapports_regles":                 "Boîte des rapports DMARC réglée",
+	"rapports_retires":                "Boîte des rapports DMARC retirée",
+	"domaines_mail":                   "Domaines à surveiller changés",
+	"ports_internet":                  "Adresses testées depuis Internet changées",
+	"maj_serveur_nuit":                "Mise à jour du serveur la nuit : réglage changé",
+	"maj_serveur_demandee":            "Mise à jour du serveur demandée",
+	"vagues_pause":                    "Mise à jour par vagues mise en pause",
+	"vagues_reprise":                  "Mise à jour par vagues reprise",
+	"webhook_entrant_cree":            "Webhook entrant %s créé",
+	"webhook_entrant_modifie":         "Webhook entrant %s modifié",
+	"webhook_entrant_supprime":        "Webhook entrant %s supprimé",
+	"webhook_entrant_jeton":           "Nouveau jeton pour le webhook entrant %s",
+	"webhook_entrant_machine":         "Machine d'une source reçue choisie (%s)",
+	"webhook_entrant_termine":         "Alerte reçue terminée à la main (%s)",
+	"webhook_refuse":                  "Webhook entrant refusé",
+	"push_abonner":                    "Notifications activées sur un appareil",
+	"push_retirer":                    "Notifications retirées d'un appareil",
+	"cyber_accepte":                   "Point de cybersécurité accepté : %s",
+	"cyber_reporte":                   "Point de cybersécurité reporté : %s",
+	"cyber_remis":                     "Point de cybersécurité remis dans la liste : %s",
+	"cle_ssh_nom":                     "Clé SSH nommée : %s",
+	"effacer_trafic_web":              "Historique du trafic web supprimé",
+	"masquer_historique_trafic_web":   "Adresses masquées dans l'historique du trafic web",
+	"rapports_adresse_ecartee":        "Adresse écartée des rapports DMARC : %s",
+	"rapports_adresse_comptee":        "Adresse de nouveau comptée dans les rapports DMARC : %s",
+	"ipam_note":                       "Note de l'adresse %s changée",
+	"ipam_nom":                        "Nom de l'adresse %s changé",
+	"integration_testee":              "Intégration testée : %s",
+	"crowdsec_regle":                  "Serveur CrowdSec réglé : %s",
+	"crowdsec_retire":                 "Serveur CrowdSec retiré : %s",
+	"essai_restauration_note":         "Essai de restauration noté : %s",
+	"vagues_lancees":                  "Mise à jour par vagues lancée",
+	"vagues_suivante":                 "Mise à jour par vagues : vague suivante",
+	"vagues_fini":                     "Mise à jour par vagues terminée",
+	"vagues_arret":                    "Mise à jour par vagues arrêtée",
+	"tableau_creer":                   "Tableau de bord %s créé",
+	"tableau_dupliquer":               "Tableau de bord %s copié",
+	"tableau_importer":                "Tableau de bord %s importé",
+	"tableau_modifier":                "Tableau de bord %s modifié",
+	"tableau_supprimer":               "Tableau de bord %s supprimé",
+	"tableau_installer":               "Tableau de bord %s installé",
+	"tableau_retablir":                "Tableau de bord %s remis comme à l'origine",
+	"renommer_site":                   "Site %s renommé",
+	"renommer_type":                   "Type de machine %s renommé",
+	"renommer_groupe":                 "Groupe %s renommé",
+	"fusionner_site":                  "Site %s regroupé avec un autre",
+	"fusionner_type":                  "Type de machine %s regroupé avec un autre",
+	"fusionner_groupe":                "Groupe %s regroupé avec un autre",
+	"cyber_personne_depart":           "Départ d'une personne : %s",
+	"cyber_personne_retour":           "Retour d'une personne : %s",
+	"cyber_personne_retirer":          "Personne retirée de la liste des départs : %s",
+	"alerte_logs_ajouter":             "Alerte sur les logs %s ajoutée",
+	"alerte_logs_basculer":            "Alerte sur les logs %s mise en pause ou reprise",
+	"alerte_logs_modifier":            "Alerte sur les logs %s modifiée",
+	"alerte_logs_supprimer":           "Alerte sur les logs %s supprimée",
+	"olvid_accepter":                  "Invitation Olvid acceptée",
+	"olvid_refuser":                   "Invitation Olvid refusée",
+	"olvid_supprimer":                 "Invitation Olvid supprimée",
+	"olvid_sas":                       "Code de vérification Olvid envoyé",
+	"olvid_inviter":                   "Invitation Olvid envoyée",
 }
 
 // phraseAudit : phrase lisible ; code inconnu : code « humanisé ».
@@ -154,15 +295,16 @@ func phraseAuditL(l i18n.Langue, action, objet string) string {
 	if p, ok := phrasesAudit[action]; ok {
 		p = i18n.T(l, p)
 		if strings.Contains(p, "%s") {
-			if strings.HasPrefix(action, "regle") && objet != "" {
-				objet = i18n.T(l, libelleRegle(objet)) // nom en clair (SPEC § 565)
-			}
+			objet = objetAuditL(l, action, objet) // nom en clair (SPEC § 565 et 566)
 			if objet == "" {
 				return strings.TrimSpace(strings.NewReplacer(" %s", "", "(%s)", "", " : %s", "", ": %s", "").Replace(p))
 			}
 			return fmt.Sprintf(p, objet)
 		}
 		return p
+	}
+	if nom, ok := strings.CutPrefix(action, "parefeu "); ok { // « parefeu pve1 »
+		return i18n.Tf(l, "Pare-feu de %s : réglage changé", nom)
 	}
 	t := majusculeDebut(strings.ReplaceAll(action, "_", " "))
 	t = i18n.T(l, t) // « Sondes » → « Probes » s'il est au catalogue
@@ -315,10 +457,12 @@ func valeurAuditL(l i18n.Langue, s string) string {
 	return s
 }
 
-func court(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > 80 {
-		return string(r[:80]) + "…"
+func court(s string) string { return couperAudit(strings.Join(strings.Fields(s), " "), 80) }
+
+// couperAudit : n caractères au plus.
+func couperAudit(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
 	}
 	return s
 }
@@ -484,10 +628,9 @@ func (c *Console) pageAudit(q *req) {
 		if l.Action == "regle" && libelleRegle(l.Objet) != l.Objet {
 			v.Technique = l.Objet
 		}
-		for _, ch := range clesChangees(l.Avant, l.Apres, champsTus(l)...) {
+		for _, ch := range changementsAudit(q.l, l) {
 			// « machine:2 » → nom, aussi dans les valeurs
-			ch.Avant, ch.Apres = remplacerPortees(valeurChampL(q.l, ch.Cle, ch.Avant), noms), remplacerPortees(valeurChampL(q.l, ch.Cle, ch.Apres), noms)
-			ch.Cle = champAuditL(q.l, ch.Cle)
+			ch.Avant, ch.Apres = remplacerPortees(ch.Avant, noms), remplacerPortees(ch.Apres, noms)
 			v.Changes = append(v.Changes, ch)
 		}
 		v.Avant, v.Apres = jsonEtale(l.Avant), jsonEtale(l.Apres)

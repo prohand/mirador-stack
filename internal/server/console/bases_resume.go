@@ -100,7 +100,7 @@ func (v *vueBases) resumer(l i18n.Langue) {
 	}
 	var machines []lienBase
 	for m, n := range sansCopie {
-		machines = append(machines, lienBase{m, lienMachine(m), i18n.Tf(l, "%d base(s)", n)})
+		machines = append(machines, lienBase{m, lienMachine(m), accorderTexteL(l, i18n.Tf(l, "%d base(s)", n))})
 	}
 	slices.SortFunc(machines, func(a, b lienBase) int { return comparerNaturel(a.Nom, b.Nom) })
 	ajouter(pointBase{Classe: "attention", Titre: "Machines sans sauvegarde connue", Aide: "Si la machine est perdue, ses bases aussi.", Lien: "/backups", Voir: "Sauvegardes"}, machines)

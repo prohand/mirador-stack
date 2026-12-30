@@ -110,7 +110,7 @@ func TestSourdineModifier(t *testing.T) {
 
 	// Formulaire de modification prérempli.
 	_, corps, _ := b.get(c, "/mute?modifier=silence:"+sid)
-	for _, attendu := range []string{"Modifier le silence n° " + sid, `value="silence_modifier"`, `<option selected>Inhabituel</option>`,
+	for _, attendu := range []string{"Modifier le silence n° " + sid, `value="silence_modifier"`, `<option value="Inhabituel" selected>Inhabituel pour cette heure-ci</option>`,
 		`name="c_machines" value="pbs" checked`, `name="c_machines" value="proxmoxbackup" checked`, `name="c_val" maxlength="200" value="réseau"`,
 		`class="en-modification"`, "Enregistrer les modifications"} {
 		if !strings.Contains(corps, attendu) {
@@ -232,7 +232,7 @@ func TestSourdineModifier(t *testing.T) {
 		t.Fatalf("formulaire de maintenance pas ouvert :\n%s", extrait(corps, "Nouvelle maintenance"))
 	}
 	f := corps[i:]
-	for _, attendu := range []string{`<option selected>Inhabituel</option>`, `name="c_machines" value="proxmoxbackup" checked`,
+	for _, attendu := range []string{`<option value="Inhabituel" selected>Inhabituel pour cette heure-ci</option>`, `name="c_machines" value="proxmoxbackup" checked`,
 		`name="c_etq" maxlength="100" value="mesure"`, `<option value="semaine" selected>`, `name="mode_cible" value="simple" checked`} {
 		if !strings.Contains(f, attendu) {
 			t.Errorf("maintenance depuis l'alerte : %q absent", attendu)

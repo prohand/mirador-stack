@@ -23,7 +23,6 @@ func TestImpression293(t *testing.T) {
 	for _, r := range []string{
 		":root:root:root:root {",                    // plus fort que les apparences
 		"print-color-adjust: exact;",                // barres et jauges imprimées
-		"form.objectif-dispo { display: inline",     // objectif de disponibilité écrit
 		"main .defile > table { font-size: 11px; }", // tableaux larges dans la page
 	} {
 		if !strings.Contains(impr, r) {

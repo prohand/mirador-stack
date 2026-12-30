@@ -3127,3 +3127,17 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Écarté** : lire les modèles de chaque machine dans la base (une à deux requêtes par machine) ; garder la saisie après une erreur (la page est redemandée, comme avant).
 
 **Menaces** : le type vient de l'adresse et n'est comparé qu'aux types connus ; un autre ramène au choix. Valeurs de l'audit échappées par le gabarit. Compte « lecture » : les valeurs réservées restent masquées, et la recherche par nom affiché ne porte que sur les règles, déjà visibles pour lui. **Coût** : page Règles, deux lectures de séries en plus, 4 à 5 ms avec 500 machines, gardées avec les autres lectures de la page ; feuille de style +0,4 Ko compressée ; rien sur le disque. **Tests** : `TestTypeDeNouvelleRegle`, `TestAuditEnClair`, `TestJSONLisible`, `TestNomsDeReglesUniques`, `TestRegleRemplaceeParUnModele`, `TestModelesUtilisesDAbord`.
+
+## 566. Silences, audit, disponibilité, santé et reprise plus clairs (demande du 30/12) **[À valider]**
+
+- **Silences et maintenances** : une règle de silence est une phrase (« Quand « Agent muet » est en cours, Mirador fait taire les avertissements et les infos de la même machine. ») ; `site:maison` devient « Site maison », et le nom d'une machine ouvre sa fiche. Le texte enregistré reste dans l'info-bulle. Une cible écrite à la main, sans équivalent sûr en mots, reste telle quelle. Listes de choix et calendrier : noms affichés des règles.
+- **Journal d'audit** : chaque action a sa phrase (une centaine étaient montrées avec leur code, « ipam reseau vlan »). Un test lit le code et refuse une action sans phrase. Maintenances, silences, dépendances, échéances, rôles, étapes, tâches : découpés en champs. Sondes et applications : les noms ajoutés, supprimés ou modifiés, au lieu de « 5 éléments → 44 éléments ». Seuils des modèles et réglages des agents : leurs titres, avec l'unité.
+- **Une maintenance d'une seule fois** est notée au journal avec ses dates dès sa création (avant : seulement quand on la modifiait).
+- **Disponibilité** : au-dessus de 10 éléments, ceux qui ont eu un arrêt ou qui sont sous l'objectif restent visibles, les autres sont repliés avec leur nombre (5 047 → 900 px, au téléphone 5 924 → 931). L'objectif se change par « ⋯ ».
+- **Santé de Mirador** : les services qui vont bien sont repliés sur tous les écrans, plus seulement au téléphone (3 939 → 1 611 px). « Tous », touché deux fois, ouvre tout.
+- **Dossier de reprise** : l'étape se change par « ⋯ » ; « étape choisie » signale une étape changée à la main.
+- **Textes** : plus de « 4 base(s) » ni « Clé(s) publique(s) ».
+- **Imprimé, ou sans script** : tout est montré, rien n'est replié.
+- **Écarté** : réécrire les anciennes lignes du journal. L'affichage seulement change ; l'export CSV garde ce qui a été enregistré.
+
+**Menaces** : cibles, commentaires et noms viennent de saisies ou d'équipements ; ils sont échappés par le gabarit, et aucun HTML n'est fabriqué à la main. Compte « lecture » : les valeurs réservées sont masquées avant d'être relues, donc jamais découpées. Un texte d'une forme inconnue est montré tel quel : rien n'est perdu ni deviné. **Coût** : 2 à 4 µs par ligne du journal ; aucune lecture de plus ; feuille de style +0,15 Ko compressée ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestCibleEnClair`, `TestAuditTextesEnClair`, `TestAuditListesEnClair`, `TestActionsAuditOntUnePhrase`, `TestPageSourdineEnClair`, `TestPlusDePlurielsEntreParentheses`.

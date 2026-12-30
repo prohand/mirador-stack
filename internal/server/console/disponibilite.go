@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,8 +51,11 @@ type ligneDispo struct {
 }
 
 type donneesDispo struct {
-	Periode     string // 30, 90, mois
-	Lignes      []ligneDispo
+	Periode string // 30, 90, mois
+	Lignes  []ligneDispo
+	// SansArret : lignes sans aucun arrêt, repliées quand la page est longue
+	// (SPEC § 566).
+	SansArret   []ligneDispo
 	NbJours     int
 	ReglesPanne string
 	FiltreSur   filtreSur
@@ -59,6 +63,9 @@ type donneesDispo struct {
 	// ObjectifDefaut : objectif par défaut écrit dans la langue (« 99,5 »).
 	ObjectifDefaut string
 }
+
+// lignesDispoVisibles : jusque-là, tout est montré sans rien replier.
+const lignesDispoVisibles = 10
 
 // intervalle : [debut, fin) en secondes Unix.
 type intervalle struct{ d, f int64 }
@@ -244,7 +251,7 @@ func (c *Console) pageDisponibilite(q *req) {
 	d.NbJours = len(jours)
 
 	r, _ := notif.LireReglages(ctx, c.db)
-	d.ReglesPanne = strings.Join(r.ReglesPanne, ", ")
+	d.ReglesPanne = titresRegles(q.l, append(slices.Clone(r.ReglesPanne), "SondeEnEchec"))
 	pannes := c.pannes(ctx, r.ReglesPanne, debut, fin)
 	maint := c.maintenancesMachines(ctx, debut, fin)
 	objectifs := c.lireObjectifs(ctx)
@@ -344,6 +351,12 @@ func (c *Console) pageDisponibilite(q *req) {
 		}
 		return d.Lignes[i].atteint < d.Lignes[j].atteint
 	})
+	if len(d.Lignes) > lignesDispoVisibles {
+		// Rangées par taux : celles sans arrêt sont à la suite, à la fin.
+		if i := slices.IndexFunc(d.Lignes, func(l ligneDispo) bool { return !l.Sous && l.atteint == 100 }); i >= 0 {
+			d.Lignes, d.SansArret = d.Lignes[:i], d.Lignes[i:]
+		}
+	}
 	c.rendre(q, "disponibilite", "Disponibilité", "alertes", d)
 }
 

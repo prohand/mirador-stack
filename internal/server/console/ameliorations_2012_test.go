@@ -199,7 +199,7 @@ func TestCalendrier(t *testing.T) {
 	var vuMaint, vuSilence bool
 	for _, e := range dim.Elements {
 		vuMaint = vuMaint || (e.Classe == "maint" && e.Heure == "23:00" && e.Texte == "nas")
-		vuSilence = vuSilence || (e.Classe == "silence" && e.EnCours && e.Texte == "web1 · CpuEleve")
+		vuSilence = vuSilence || (e.Classe == "silence" && e.EnCours && e.Texte == "web1 · CPU élevé")
 	}
 	if !vuMaint || !vuSilence {
 		t.Errorf("dimanche 20 : %+v", dim.Elements)

@@ -1847,7 +1847,7 @@ This is the order it suggests, and a machine never comes before what it needs:
 5. Databases.
 6. The rest.
 
-To change a machine's step, choose another one on its line. Your choice wins over what Mirador found.
+To change a machine's step, press “⋯” on its line and choose another one. Your choice wins over what Mirador found.
 
 You can also write your own instructions, which are placed at the top: where the keys are, who to call. Don't put a password
 in them.
