@@ -2990,9 +2990,9 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 - **Fait** : huit lecteurs essayés avec des réponses faussées au hasard : fiches de domaines (RDAP), failles (OSV et CVSS), listes d'adresses, registres d'images, certificats publics, DNS, bases de pays. Aucun ne plante.
 - **Un défaut trouvé** : dans une liste d'adresses malveillantes, une seule ligne de plus de 64 Kio faisait perdre toute la suite, sans le dire. Corrigé.
-- **À chaque pull request** : un troisième lot « Internet » dans la CI. Neuf essais de ce genre existaient dans le dépôt sans jamais être lancés : ils le sont.
+- **Après chaque fusion et le dimanche** (pas sur les branches, pour économiser les minutes de GitHub) : un troisième lot « Internet » dans la CI. Neuf essais de ce genre existaient dans le dépôt sans jamais être lancés : ils le sont. En tout, 42 cibles.
 
-**Menaces** : c'est le sujet même. **Coût** : rien en service ; quelques minutes de CI. **Tests** : les onze cibles `Fuzz…` du lot, et `TestLigneDemesuree`.
+**Menaces** : c'est le sujet même. **Coût** : rien en service ; environ 7 minutes de CI par fusion. **Tests** : les onze cibles `Fuzz…` du lot, et `TestLigneDemesuree`.
 
 ## 555. Domotique : accès en lecture seule (demande du 30/12) **[À valider]**
 

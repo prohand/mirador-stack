@@ -20,7 +20,7 @@
 #   - un push qui ne touche que la documentation ne lance que la tâche
 #     « changements » (les autres sont sautées, comptées comme réussies) ;
 #   - 5 tâches au lieu de 8 (GitHub arrondit CHAQUE tâche à la minute ;
-#     le fuzzing est en 2 tâches depuis le 19/11 pour aller plus vite) ;
+#     le fuzzing est en 3 tâches depuis le 30/12, SPEC § 554) ;
 #   - test de sauvegarde / restauration plus lancé deux fois ;
 #   - essai Firefox et Safari (« navigateurs », ~5 min) seulement si
 #     l'interface change (SPEC § 528) ;
@@ -720,7 +720,7 @@ jobs:
     # main, dimanche, lancement à la main : pas sur les autres branches.
     if: needs.changements.outputs.code == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35 # dimanche : 16 cibles × 1 min, plus la compilation
     strategy:
       fail-fast: false
       matrix:
