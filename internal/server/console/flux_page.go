@@ -84,7 +84,8 @@ type rangFlux struct {
 	Rang                    int
 	Part, Proto, Num, Outil string
 	Couleur, Titre          string
-	Adresse                 bool // adresse IP : écrite en police fixe
+	Adresse                 bool   // adresse IP : écrite en police fixe
+	Fiche                   string // cette adresse, quand la ligne mène ailleurs que sur sa fiche
 }
 
 // choixPF : une pastille de la barre de choix d'un pare-feu.
@@ -712,6 +713,7 @@ type evenementDirect struct {
 	Port    string `json:"port"`
 	Service string `json:"service"`
 	N       int    `json:"n"`
+	Fiche   string `json:"fiche,omitempty"` // lien ; absent si le compte ne peut pas l'ouvrir
 }
 
 // fluxBloquesDirect : blocages poussés à la page (text/event-stream), regroupés
@@ -776,7 +778,7 @@ func (c *Console) fluxBloquesDirect(q *req) {
 			for _, e := range ev {
 				l := ligneFilDe(e)
 				out = append(out, evenementDirect{ID: e.ID, Heure: l.Heure, Pays: e.Pays, Drapeau: drapeau(e.Pays), IP: e.IP,
-					PareFeu: e.PareFeu, Port: e.Port, Service: l.Service, N: e.N})
+					PareFeu: e.PareFeu, Port: e.Port, Service: l.Service, N: e.N, Fiche: lienFiche(q.admin(), e.IP)})
 			}
 			b, _ := json.Marshal(out)
 			if !ecrire("id: " + strconv.FormatInt(depuis, 10) + "\nevent: flux\ndata: " + string(b) + "\n\n") {
@@ -1241,6 +1243,8 @@ func (c *Console) classementFlux(b fluxbloques.Bilan, v url.Values, fiche string
 		r.Lien = "/logs?mots=" + url.QueryEscape(r.Nom) + "&periode=24h"
 		if _, err := netip.ParseAddr(r.Nom); err == nil && fiche != "" {
 			r.Lien = lienAdresse(r.Nom, fiche) + "#pare-feu"
+		} else if ipPubliqueTexte(r.Nom) {
+			r.Fiche = r.Nom
 		}
 	})
 	return []colonneClassement{pays, ports, pfs, ips}

@@ -119,6 +119,7 @@ func TestPageMajSysteme(t *testing.T) {
 
 	// Vue Par paquet : curl réunit web1 et db1 ; la date la plus ancienne.
 	_, corps, _ = b.get(cl, "/system-updates?vue=paquets")
+	corps = sansNoms(corps)
 	for _, attendu := range []string{`Tous <b>5</b>`, `Sécurité <b>1</b>`, `Normaux <b>4</b>`, // dont le nouveau paquet
 		`<b>2</b> <small class="doux">db1, web1</small>`, `aria-current="page">Par paquet`} {
 		if !strings.Contains(corps, attendu) {

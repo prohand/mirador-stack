@@ -35,7 +35,7 @@ func TestIpamIPv6Globale(t *testing.T) {
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 
 	ligne := func(corps, ip string) string {
-		i := strings.Index(corps, "<code class=\"sans-coupure\">"+ip+"</code>")
+		i := strings.Index(corps, "<code class=\"sans-coupure\">"+string(avecFiches(ip))+"</code>")
 		if i < 0 {
 			return ""
 		}

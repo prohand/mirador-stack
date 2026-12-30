@@ -31,6 +31,7 @@ func TestLogsFlux(t *testing.T) {
 		{T: m.Add(-2 * time.Minute).UnixMilli(), Msg: "ancienne ligne", Champs: map[string]string{"host": "web1", "unit": "nginx.service"}},
 		{T: m.Add(-2 * time.Minute).UnixMilli(), Msg: "autre machine", Champs: map[string]string{"host": "web2", "unit": "nginx.service"}},
 	})
+	b.machinesApprouvees(t, "web1")
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	depuis := strconv.FormatInt(m.Add(-10*time.Minute).UnixMilli(), 10)
 	resp, err := c.Get(b.srv.URL + "/logs/stream?host=web1&periode=1h&depuis=" + depuis)
@@ -65,7 +66,8 @@ func TestLogsFlux(t *testing.T) {
 			return ""
 		}
 	}
-	if l := lire(); !strings.Contains(l, "ancienne ligne") || strings.Contains(l, "autre machine") {
+	// La machine a une fiche : son lien est donné avec la ligne (SPEC § 563).
+	if l := lire(); !strings.Contains(l, "ancienne ligne") || strings.Contains(l, "autre machine") || !strings.Contains(l, `"fiche":"/machines/web1"`) {
 		t.Fatalf("premier envoi : %s", l)
 	}
 	_ = jx.Ecrire(context.Background(), []stockage.Ligne{{T: m.UnixMilli(), Msg: "toute nouvelle", Champs: map[string]string{"host": "web1", "unit": "nginx.service"}}})

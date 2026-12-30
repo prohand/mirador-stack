@@ -80,6 +80,7 @@ func TestPageBandePassante(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
+	corps = sansNoms(corps)
 	for _, attendu := range []string{"<h1>Bande passante</h1>",
 		// « Quoi » : un onglet par source, avec son nombre (SPEC § 260).
 		`class="actif" aria-current="page">Machines <b>12</b></a>`, `href="/bandwidth?periode=1h&amp;vue=vm" class="">VM Proxmox <b>2</b></a>`,
@@ -253,7 +254,7 @@ func TestBandePassanteAdresses(t *testing.T) {
 	b.c.cacheBP = cacheBP{} // oublie l'onglet vide gardé en cache
 	_, corps, _ = b.get(cl, "/bandwidth?vue=adresses&periode=24h")
 	for _, attendu := range []string{`aria-current="page">Adresses IP <b>2</b></a>`, "Adresses du LAN", "Destinations Internet", "Services",
-		"<code>192.168.1.20</code>", `<a href="/machines/web1">web1</a>`, "<code>93.184.216.34</code>", "depuis <code>192.168.1.20</code> (web1)",
+		"<code>192.168.1.20</code>", `<a href="/machines/web1">web1</a>`, "<code>" + string(avecFiches("93.184.216.34")) + "</code>", "depuis <code>192.168.1.20</code> (web1)",
 		"<code>tcp/443</code>", "https", "Reçu d'Internet", "Plus grosse adresse du LAN",
 		// 3 fenêtres de 30 Mo reçus : 90 Mo.
 		"90,0 Mo",

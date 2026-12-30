@@ -84,7 +84,7 @@ func TestBlocIPv6(t *testing.T) {
 		t.Fatal("bloc IPv6 absent")
 	}
 	bloc := corps[i:min(len(corps), i+5000)]
-	for _, attendu := range []string{"joignable depuis Internet ?", "<code>2a01:db8:d6f:7842::3</code>", "<b>22, 443</b>",
+	for _, attendu := range []string{"joignable depuis Internet ?", `<code><a class="fiche-ip" href="/address?ip=2a01%3Adb8%3Ad6f%3A7842%3A%3A3">2a01:db8:d6f:7842::3</a></code>`, "<b>22, 443</b>",
 		"<b>ip6tables</b>", "INPUT en ACCEPT", "nc -6 -zv -w 3 2a01:db8:d6f:7842::3 22"} {
 		if !strings.Contains(bloc, attendu) {
 			t.Errorf("bloc IPv6 : %q absent", attendu)

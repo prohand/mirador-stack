@@ -147,10 +147,11 @@ func (c *Console) vueDirectTW(q *req, d *donneesTW, v url.Values) {
 
 // rangTW : une entrée d'un classement envoyée à la page.
 type rangTW struct {
-	Nom  string `json:"nom"`
-	N    int    `json:"n"`
-	Pays string `json:"pays,omitempty"` // clients : drapeau (GeoIP du serveur)
-	Q4   bool   `json:"q4,omitempty"`   // clients : rien que des 4xx (balayage ?)
+	Nom   string `json:"nom"`
+	N     int    `json:"n"`
+	Pays  string `json:"pays,omitempty"`  // clients : drapeau (GeoIP du serveur)
+	Fiche string `json:"fiche,omitempty"` // clients : lien vers la fiche de l'adresse
+	Q4    bool   `json:"q4,omitempty"`    // clients : rien que des 4xx (balayage ?)
 }
 
 // rangsTW : classements des 10 dernières secondes.
@@ -209,6 +210,7 @@ type ligneFluxTW struct {
 	Duree    float64 `json:"d"` // secondes ; -1 : inconnue
 	Octets   int64   `json:"o"`
 	Client   string  `json:"cl,omitempty"`
+	Fiche    bool    `json:"f,omitempty"` // le client a une fiche que ce compte peut ouvrir
 	Pays     string  `json:"p,omitempty"`
 	Logiciel string  `json:"l,omitempty"`
 }
@@ -243,6 +245,7 @@ type filtreFluxTW struct{ serveur, site string }
 // cumulTW : ce qui est additionné d'une seconde à l'autre.
 type cumulTW struct {
 	f      filtreFluxTW
+	admin  bool                // les clients mènent à leur fiche
 	pays   func(string) string // client → drapeau ("" : inconnu, ou GeoIP coupée)
 	fen    [][5][]protocole.DirectCompte
 	paysDe map[string]string
@@ -404,7 +407,7 @@ func (k *cumulTW) rangs() *rangsTW {
 		}
 		if i == 1 {
 			for j := range out {
-				out[j].Pays = k.drapeau(out[j].Nom)
+				out[j].Pays, out[j].Fiche = k.drapeau(out[j].Nom), lienFiche(k.admin, out[j].Nom)
 			}
 		}
 		*l = out
@@ -544,7 +547,7 @@ func (c *Console) fluxDirectTW(q *req) {
 		return
 	}
 	defer c.opt.Direct.Desabonner(a)
-	k := &cumulTW{f: filtreFluxTW{serveur: filtreTW(v, "serveur"), site: filtreTW(v, "site")}, pays: c.paysTW(ctx)}
+	k := &cumulTW{f: filtreFluxTW{serveur: filtreTW(v, "serveur"), site: filtreTW(v, "site")}, pays: c.paysTW(ctx), admin: q.admin()}
 
 	ecrire, envoyer := ouvrirFluxTW(q)
 	maintenant := c.maintenant()

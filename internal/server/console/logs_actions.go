@@ -31,9 +31,11 @@ const (
 )
 
 type ligneDirect struct {
-	T       int64  `json:"t"`
-	Heure   string `json:"heure"`
-	Host    string `json:"host"`
+	T     int64  `json:"t"`
+	Heure string `json:"heure"`
+	Host  string `json:"host"`
+	// Lien de la machine ; vide si elle n'a pas de fiche (équipement).
+	Fiche   string `json:"fiche,omitempty"`
 	Job     string `json:"job"`
 	Niveau  string `json:"niveau"`
 	Origine string `json:"origine"`
@@ -43,21 +45,22 @@ type ligneDirect struct {
 	ClasseSource string `json:"classe_source,omitempty"`
 	Flux         string `json:"flux,omitempty"` // « stderr » d'un conteneur (fluxLog)
 	Msg          string `json:"msg"`
-	// Morceaux colorés ([texte, genre]) ; absent : message sans couleur.
+	// Morceaux colorés ([texte, genre], et pour une adresse le lien vers sa
+	// fiche) ; absent : message sans couleur.
 	// Le navigateur les pose avec textContent, comme le message.
-	Segs [][2]string `json:"segs,omitempty"`
+	Segs [][]string `json:"segs,omitempty"`
 }
 
 // segmentsDirect : morceaux colorés d'un message pour le mode direct (nil
 // si rien n'est coloré : le message seul suffit).
-func segmentsDirect(msg string) [][2]string {
+func segmentsDirect(msg string) [][]string {
 	segs := colorer([]segment{{Texte: msg}})
 	if len(segs) == 1 && segs[0].Genre == "" {
 		return nil
 	}
-	out := make([][2]string, len(segs))
+	out := make([][]string, len(segs))
 	for i, s := range segs {
-		out[i] = [2]string{s.Texte, s.Genre}
+		out[i] = []string{s.Texte, s.Genre}
 	}
 	return out
 }
@@ -111,7 +114,8 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 		return out, err
 	}
 	loc := fuseau.Load()
-	jusquAuxVues := false // la plus ancienne ligne relue était déjà affichée
+	var connues map[string]bool // lue à la première ligne nouvelle
+	jusquAuxVues := false       // la plus ancienne ligne relue était déjà affichée
 	for _, l := range res.Lignes {
 		host := l.Champs["host"]
 		if vus != nil {
@@ -125,6 +129,12 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 			Job: l.Champs["job"], Niveau: l.Champs["level"], Origine: origineLog(l.Champs), Classe: classeNiveau(l.Champs["level"]), Msg: l.Msg, Segs: segmentsDirect(l.Msg)}
 		x.Source, x.ClasseSource = sourceLog(x.Job)
 		x.Flux = fluxLog(l.Champs)
+		if connues == nil {
+			connues = c.machinesConnues(ctx)
+		}
+		if connues[host] {
+			x.Fiche = lienMachine(host)
+		}
 		out.Lignes = append(out.Lignes, x)
 		if l.T > out.Fin {
 			out.Fin = l.T
@@ -150,8 +160,21 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 }
 
 // traduireDirect : la ligne d'avertissement « Rafale » écrite par le serveur
-// dans la langue de la page (les lignes des machines ne changent pas).
-func traduireDirect(l i18n.Langue, out *reponseDirect) {
+// dans la langue de la page (les lignes des machines ne changent pas) ;
+// ajoute les liens vers la fiche des adresses.
+func traduireDirect(q *req, out *reponseDirect) {
+	l := q.l
+	// Adresses publiques : lien vers leur fiche, si ce compte peut l'ouvrir.
+	for _, x := range out.Lignes {
+		for i, s := range x.Segs {
+			if s[1] != "ip" {
+				continue
+			}
+			if lien := lienFiche(q.admin(), s[0]); lien != "" {
+				x.Segs[i] = append(s, lien)
+			}
+		}
+	}
 	if l == i18n.FR {
 		return
 	}
@@ -184,7 +207,7 @@ func (c *Console) logsDirect(q *req) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"erreur": q.T(err.Error())})
 		return
 	}
-	traduireDirect(q.l, &out)
+	traduireDirect(q, &out)
 	_ = json.NewEncoder(w).Encode(out)
 }
 
@@ -268,7 +291,7 @@ func (c *Console) logsFlux(q *req) {
 		out, err := c.lignesDepuis(q.r.Context(), f, depuis, c.maintenant(), suivi)
 		if err == nil && len(out.Lignes) > 0 {
 			depuis = out.Fin
-			traduireDirect(q.l, &out)
+			traduireDirect(q, &out)
 			b, _ := json.Marshal(out)
 			if !ecrire("id: " + strconv.FormatInt(out.Fin, 10) + "\nevent: lignes\ndata: " + string(b) + "\n\n") {
 				return

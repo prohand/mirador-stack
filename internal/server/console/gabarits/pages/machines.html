@@ -9,7 +9,7 @@
 </div>{{end}}{{end}}
 
 {{with .D.AutresAdresses}}<div class="bandeau-accueil attention" id="autre-adresse"><span class="puce orange" aria-hidden="true"><svg class="icone"><use href="#i-attention"></use></svg></span><div class="d"><h2>{{if eq (len .) 1}}{{tf "Une machine appelle une autre adresse que %s" $.D.HoteIngestion}}{{else}}{{tf "%d machines appellent une autre adresse que %s" (len .) $.D.HoteIngestion}}{{end}}</h2>
-<p>{{range $i, $m := .}}{{if lt $i 10}}{{if $i}} · {{end}}<a href="{{lienMachine $m.Nom}}"><b>{{$m.Nom}}</b></a> → <code>{{$m.AdresseVue}}</code>{{end}}{{end}}{{if gt (len .) 10}} · {{tf "et %d autres" (sub (len .) 10)}}{{end}}</p>
+<p>{{range $i, $m := .}}{{if lt $i 10}}{{if $i}} · {{end}}<a href="{{lienMachine $m.Nom}}"><b>{{$m.Nom}}</b></a> → <code>{{avecFiches $m.AdresseVue}}</code>{{end}}{{end}}{{if gt (len .) 10}} · {{tf "et %d autres" (sub (len .) 10)}}{{end}}</p>
 <p><small>{{t "Ancienne adresse encore dans leur agent.conf ? À changer sur chaque machine, ou à ignorer si ce nom est voulu (adresse interne au réseau local)."}} {{template "plus" "agents.md#changer-adresse"}}</small></p></div>{{if $.Admin}}<a class="bouton secondaire" href="/settings/interface#adresse">{{t "Adresse réglée"}}</a>{{end}}</div>{{end}}
 <div class="vivant" id="machines-attente" data-vivant="machines">{{if .D.EnAttente}}<details class="bandeau-attente" id="attente"{{if .D.ToutesAttente}} open{{end}}>
 <summary><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-machines"></use></svg></span><span class="t">{{with index .D.EnAttente 0}}<b>{{if eq $.D.TotalAttente 1}}{{tf "%s demande à entrer" .Nom}}{{else}}{{tf "%d machines demandent à entrer" $.D.TotalAttente}}{{end}}</b>
@@ -19,7 +19,7 @@
 <td>{{if $.Admin}}<input form="{{$id}}" name="nouveau_nom" value="{{.Nom}}" required maxlength="63" size="13" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" aria-label="{{t "Nom de la machine"}}">{{else}}<strong>{{.Nom}}</strong>{{end}}
 <small>{{if .NomDuJeton}}{{t "nom choisi au jeton"}}{{else}}{{t "proposé par la machine"}}{{end}}{{if .ParDeploiement}} · {{t "jeton de déploiement"}}{{end}}</small>
 {{if .NomBanal}}{{$banal := (tf "Nom d'hôte trop courant : une alerte « %s ne répond plus » ne dira pas de quelle machine il s'agit. Le changer avant d'approuver." .Nom)}}<span class="pastille attention" title="{{$banal}}">{{t "Nom à changer ?"}}</span>{{end}}</td>
-<td><code>{{.IPEnrolement}}</code><small>{{quandS .CreeLe}}</small>
+<td><code>{{avecFiches .IPEnrolement}}</code><small>{{quandS .CreeLe}}</small>
 {{if .AdresseInconnue}}<span class="pastille attention" title="{{t "Aucune machine approuvée n'a été vue sur ce réseau. Normal pour un nouvel hébergeur ; si vous n'attendiez pas de machine, refusez (jeton peut-être fuité)."}}">{{t "Adresse inconnue"}}</span>{{end}}</td>
 {{if $.Admin}}<td>{{template "choix-liste-form" (dict "Nom" "site" "Actuel" .Site "Valeurs" $.D.Listes.Sites "Form" $id)}}</td>
 <td>{{template "choix-liste-form" (dict "Nom" "env" "Actuel" .Env "Valeurs" $.D.Listes.Types "Form" $id)}}</td>
@@ -75,7 +75,7 @@
 <td>{{if .Env}}{{.Env}}{{else}}<span class="doux">—</span>{{end}}</td>
 {{if ne $f.Vue "groupe"}}<td>{{if .Groupe}}{{.Groupe}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td>{{if .Version}}{{.Version}}{{else}}<span class="doux">—</span>{{end}}{{if .MajEchec}} <a class="pastille erreur" href="/machines/{{.Nom}}#maj" title="{{t .MajEchec}} — {{t "cliquer pour réessayer"}}">{{t "Mise à jour en échec"}}</a>{{end}}</td>
-{{if $.D.AvecAdresse}}<td>{{if .AdresseVue}}<code>{{.AdresseVue}}</code>{{if .AutreAdresse}} <a class="pastille attention" href="#autre-adresse" title="{{t "Différente de l'adresse d'ingestion réglée"}}">{{t "autre adresse"}}</a>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
+{{if $.D.AvecAdresse}}<td>{{if .AdresseVue}}<code>{{avecFiches .AdresseVue}}</code>{{if .AutreAdresse}} <a class="pastille attention" href="#autre-adresse" title="{{t "Différente de l'adresse d'ingestion réglée"}}">{{t "autre adresse"}}</a>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td>{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{else}}{{quandS .VuLe}}{{end}}</td>
 <td class="raisons">{{range .Raisons}}{{template "pastille-tuile" (dict "T" $t "K" .)}} {{end}}</td>
 </tr>{{end}}</tbody></table></div>

@@ -55,7 +55,7 @@ func TestAffichage467(t *testing.T) {
 	if got := string(coupeURL("bob@example.org")); got != "bob@<wbr>example.<wbr>org" {
 		t.Errorf("coupeURL : %q", got)
 	}
-	for f, champ := range map[string]string{"mail": "{{coupeURL .Dest}}", "services": "<small>{{coupeURL .}}</small>", "fiche": "<small>{{coupeURL .}}</small>"} {
+	for f, champ := range map[string]string{"mail": "{{coupeURL .Dest}}", "services": "<small>{{coupeOuFiche .}}</small>", "fiche": "<small>{{coupeOuFiche .}}</small>"} {
 		if !strings.Contains(lire("gabarits/pages/"+f+".html"), champ) {
 			t.Errorf("%s : adresse coupée n'importe où", f)
 		}

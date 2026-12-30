@@ -8,7 +8,7 @@
 {{with $d.Consignes}}<section class="carte"><h2>{{ic "fichier"}}{{t "Consignes"}}</h2><p class="texte-libre">{{.}}</p></section>{{end}}
 {{range $d.Sites}}{{if or .Nom (gt (len $d.Sites) 1)}}<h2 class="titre-rangee">{{if .Nom}}{{tf "Site %s" .Nom}}{{else}}{{t "Sans site"}}{{end}}</h2>{{end}}
 {{range .Etapes}}<section class="carte"><h3>{{t .Titre}}</h3><ul class="liste-reprise">
-{{range .Machines}}<li><span class="case-papier" aria-hidden="true"></span><div><p><b>{{.N}}. <a href="{{lienMachine .Nom}}">{{.Nom}}</a></b>{{with .IP}} <span>{{.}}</span>{{end}} <small class="doux">{{joindreAvec " · " .Modele .Systeme}}</small></p>
+{{range .Machines}}<li><span class="case-papier" aria-hidden="true"></span><div><p><b>{{.N}}. <a href="{{lienMachine .Nom}}">{{.Nom}}</a></b>{{with .IP}} <span>{{avecFiches .}}</span>{{end}} <small class="doux">{{joindreAvec " · " .Modele .Systeme}}</small></p>
 <dl>{{with .Besoins}}<dt>{{t "Dépend de"}}</dt><dd>{{range $i, $b := .}}{{if $i}}, {{end}}{{tf .Texte .Avec}}{{end}}</dd>{{end}}
 {{with .Invites}}{{if .Noms}}<dt>{{t "VM"}}</dt><dd>{{joindre .Noms}}{{if .Plus}} {{tf "et %d de plus" .Plus}}{{end}}</dd>{{end}}{{end}}
 {{with .Conteneurs}}{{if .Noms}}<dt>{{t "Conteneurs"}}</dt><dd>{{joindre .Noms}}{{if .Plus}} {{tf "et %d de plus" .Plus}}{{end}}</dd>{{end}}{{end}}

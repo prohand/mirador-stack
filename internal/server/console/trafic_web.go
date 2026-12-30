@@ -234,7 +234,7 @@ func (c *Console) fragmentTraficWeb(q *req) {
 	}
 	d := c.donneesTraficWebV(q, q.r.URL.Query(), true)
 	d.Partie = q.r.URL.Query().Get("partie")
-	c.gab(q.l).executer(q.w, http.StatusOK, "trafic-web-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
+	c.afficher(q, http.StatusOK, "trafic-web-fragment", Page{CSRF: q.s.CSRF, D: d})
 }
 
 // filtreTW : valeur d'un filtre de l'adresse (bornée ; échappée à l'usage).

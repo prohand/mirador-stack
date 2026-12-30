@@ -107,7 +107,7 @@ func TestPageConteneurs(t *testing.T) {
 		t.Error("compteur du menu absent ou faux")
 	}
 	// Lien depuis une page machine : ?machine=.
-	if _, corps, _ = b.get(cl, "/containers?machine=nas"); !strings.Contains(corps, "sur nas") || strings.Contains(corps, "<strong>postgres</strong>") {
+	if _, corps, _ = b.get(cl, "/containers?machine=nas"); !strings.Contains(sansNoms(corps), "sur nas") || strings.Contains(corps, "<strong>postgres</strong>") {
 		t.Error("filtre par machine")
 	}
 	// ?etat=problemes : filtre « Problèmes » choisi, lignes saines cachées d'office.

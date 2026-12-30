@@ -27,7 +27,7 @@
 <div class="pile">
 <label>{{t "Adresses autorisées"}} <textarea name="ips" rows="3" maxlength="4096" placeholder="{{t "vide = toutes ; ex. 203.0.113.0/24, 2001:db8::/48"}}">{{$s.IPs}}</textarea>
 <small class="aide">{{t "Virgules ; préfixes acceptés."}}</small>
-<small>{{t "Votre adresse :"}} <code>{{.D.MonIP}}</code>. <strong>{{t "À confirmer sous 2 min"}}</strong>{{t ", sinon l'ancienne liste revient."}}</small></label>
+<small>{{t "Votre adresse :"}} <code>{{avecFiches .D.MonIP}}</code>. <strong>{{t "À confirmer sous 2 min"}}</strong>{{t ", sinon l'ancienne liste revient."}}</small></label>
 <label class="case"><input type="checkbox" name="filtre_proxy" value="1" {{if $s.FiltreProxy}}checked{{end}}> {{t "Adresses déjà filtrées par le proxy (Pangolin, nginx…)"}}</label>
 <small class="aide">{{t "Seulement pour le bilan : Mirador ne vérifie pas ce filtrage. La liste ci-dessus reste possible en plus."}}</small>
 <label class="case"><input type="checkbox" name="passkey_seule" value="1" {{if not $s.SansPasskeySeule}}checked{{end}}> {{t "Connexion par passkey seule (sans mot de passe)"}}</label>
@@ -53,13 +53,13 @@
 {{/* Grand parc : sélecteur commun (SPEC § 216) ; une seule machine en modification. */}}<div class="pile"><span>{{t "Machines"}}</span>{{template "choix-machines" (dict "Nom" "machine" "Ajout" "machine_texte" "Puces" $f.Puces "Raccourcis" false "Un" (ne $f.ID 0) "Vide" (t "Aucune : toutes les machines."))}}</div>
 <label>{{t "Note"}} <input name="note" maxlength="100" value="{{$f.Note}}" placeholder="{{t "box de la maison"}}"></label>
 <div class="ligne">{{template "code2fa-toujours"}}{{if $f.ID}}<button name="action" value="modifier">{{t "Enregistrer les modifications"}}</button><a class="bouton secondaire" href="/security#ssh">{{t "Abandonner"}}</a>{{else}}<button name="action" value="ajouter">{{t "Ajouter"}}</button>{{end}}</div></form></details>
-<small class="aide">{{t "Votre adresse actuelle :"}} <code>{{.D.MonIP}}</code>. {{t "Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6)."}}</small></section>
+<small class="aide">{{t "Votre adresse actuelle :"}} <code>{{avecFiches .D.MonIP}}</code>. {{t "Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6)."}}</small></section>
 <section class="carte" id="sessions">
 <div class="entete-carte"><h2>{{ic "utilisateurs"}}{{t "Sessions ouvertes"}} ({{len .D.Sessions}})</h2>
 {{if gt (len .D.Sessions) 1}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="autres">{{template "code2fa-toujours"}}<button class="secondaire petit" data-confirmer="{{t "Fermer toutes les sessions sauf celle-ci ?"}}">{{t "Fermer toutes les autres"}}</button></form>{{end}}</div>
 <div class="defile"><table data-cartes>
 <thead><tr><th>{{t "Compte"}}</th><th>{{t "Adresse"}}</th><th>{{t "Ouverte"}}</th><th>{{t "Dernière requête"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
-<tbody>{{range .D.Sessions}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cette session"}}</span>{{end}}{{if .Confiance}} <span class="pastille info">{{t "Appareil de confiance"}}</span>{{end}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .Creee}}">{{quandS .Creee.Unix}}</td><td title="{{date .Vue}}">{{quandS .Vue.Unix}}</td>
+<tbody>{{range .D.Sessions}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cette session"}}</span>{{end}}{{if .Confiance}} <span class="pastille info">{{t "Appareil de confiance"}}</span>{{end}}</td><td><code>{{avecFiches .Adresse}}</code></td><td title="{{date .Creee}}">{{quandS .Creee.Unix}}</td><td title="{{date .Vue}}">{{quandS .Vue.Unix}}</td>
 <td>{{if ne .Ref $.D.MaSession}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}">{{template "code2fa-toujours"}}<button class="secondaire petit">{{t "Fermer"}}</button></form>{{end}}</td></tr>{{end}}</tbody>
 </table></div>
 <p class="aide"><small class="aide">{{t "Un redémarrage du serveur ferme toutes les sessions, sauf celles des appareils de confiance."}}</small></p>
@@ -68,7 +68,7 @@
 <div class="entete-carte"><h2>{{ic "telephone"}}{{t "Appareils de confiance"}} ({{len .D.Appareils}})</h2></div>
 {{if .D.Appareils}}<div class="defile"><table data-cartes>
 <thead><tr><th>{{t "Compte"}}</th><th>{{t "Appareil"}}</th><th>{{t "Adresse"}}</th><th>{{t "Connecté"}}</th><th>{{t "Dernier usage"}}</th><th>{{t "Expire"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
-<tbody>{{range .D.Appareils}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cet appareil"}}</span>{{end}}</td><td>{{t .Appareil}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .CreeLe}}">{{quandS .CreeLe.Unix}}</td><td title="{{date .VuLe}}">{{quandS .VuLe.Unix}}</td><td>{{date .Expire}}</td>
+<tbody>{{range .D.Appareils}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cet appareil"}}</span>{{end}}</td><td>{{t .Appareil}}</td><td><code>{{avecFiches .Adresse}}</code></td><td title="{{date .CreeLe}}">{{quandS .CreeLe.Unix}}</td><td title="{{date .VuLe}}">{{quandS .VuLe.Unix}}</td><td>{{date .Expire}}</td>
 <td><form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}">{{if ne .Ref $.D.MaSession}}{{template "code2fa-toujours"}}{{end}}<button class="secondaire petit" data-confirmer="{{t "Oublier cet appareil ? Il devra se reconnecter."}}">{{t "Oublier"}}</button></form></td></tr>{{end}}</tbody>
 </table></div>{{else}}<p class="vide">{{t "Aucun. À la connexion, cocher « Rester connecté sur cet appareil » (coché d'office dans l'application installée)."}}</p>{{end}}
 <p class="aide"><small class="aide">{{tf "Un appareil de confiance reste connecté %s au plus, et se déconnecte après %s sans usage." (dureeC .D.S.ConfianceMaxVue) (dureeC .D.S.ConfianceInactiviteVue)}} {{t "Changer le mot de passe les oublie tous ; les actions sensibles demandent toujours le code 2FA."}}</small></p>

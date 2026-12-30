@@ -80,6 +80,7 @@ type ligneAttaque struct {
 	Lieu    string `json:"l"`
 	Passe   bool   `json:"x"` // a passé le pare-feu
 	N       int    `json:"n"`
+	Fiche   string `json:"f,omitempty"` // lien vers la fiche de l'adresse
 	le      time.Time
 }
 
@@ -89,12 +90,12 @@ func ligneBlocage(l i18n.Langue, e fluxbloques.Evenement) ligneAttaque {
 	if x.Service != "" {
 		quoi += " (" + i18n.T(l, x.Service) + ")"
 	}
-	return ligneAttaque{Heure: x.Heure, Pays: e.Pays, Drapeau: drapeau(e.Pays), IP: e.IP, Quoi: quoi, Lieu: e.PareFeu, N: e.N, le: time.UnixMilli(e.T)}
+	return ligneAttaque{Heure: x.Heure, Pays: e.Pays, Drapeau: drapeau(e.Pays), IP: e.IP, Fiche: lienFiche(true, e.IP), Quoi: quoi, Lieu: e.PareFeu, N: e.N, le: time.UnixMilli(e.T)}
 }
 
 func (c *Console) lignePassee(l i18n.Langue, e attaques.Evenement) ligneAttaque {
 	pays := paysDeTexte(c, e.IP)
-	x := ligneAttaque{Heure: e.Le.In(fuseau.Load()).Format("15:04:05"), Pays: pays, Drapeau: drapeau(pays), IP: e.IP, Lieu: e.Lieu, Passe: true, N: e.N, le: e.Le}
+	x := ligneAttaque{Heure: e.Le.In(fuseau.Load()).Format("15:04:05"), Pays: pays, Drapeau: drapeau(pays), IP: e.IP, Fiche: lienFiche(true, e.IP), Lieu: e.Lieu, Passe: true, N: e.N, le: e.Le}
 	switch e.Genre {
 	case attaques.Messagerie:
 		x.Quoi = i18n.T(l, "Mot de passe de messagerie refusé")

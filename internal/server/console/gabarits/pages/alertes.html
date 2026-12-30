@@ -9,7 +9,7 @@
 <span class="segment"><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=24h{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=7j{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>{{t "7 jours"}}</a></span></div>
 {{if $f.Lignes}}<div class="frise-alertes">
 <div class="frise-ligne frise-tete"><span></span><div class="frise-graduations g{{len $f.Graduations}}">{{range $f.Graduations}}<span>{{.}}</span>{{end}}</div></div>
-{{range $f.Lignes}}{{$al := tf "Alertes de %s" .Machine}}<div class="frise-ligne"><span class="frise-nom" title="{{.Machine}}">{{if .Lien}}<a href="{{.Lien}}#liste-historique">{{.Machine}}</a>{{else}}{{.Machine}}{{end}} <small>{{.Nb}}</small></span>
+{{range $f.Lignes}}{{$al := tf "Alertes de %s" .Machine}}<div class="frise-ligne"><span class="frise-nom" title="{{.Machine}}">{{if .Lien}}<a href="{{.Lien}}#liste-historique">{{.Machine}}</a>{{else}}{{nomMachine .Machine}}{{end}} <small>{{.Nb}}</small></span>
 <svg class="frise-barres" viewBox="0 0 1000 16" preserveAspectRatio="none" role="group" aria-label="{{$al}}">{{range $f.Grille}}<line x1="{{printf "%.1f" .}}" y1="0" x2="{{printf "%.1f" .}}" y2="16" class="grille"/>{{end}}
 {{range .Barres}}<a href="/alerts/{{.ID}}"><rect x="{{printf "%.1f" .X}}" y="3" width="{{printf "%.1f" .L}}" height="10" rx="2" class="g-{{.Classe}}"><title>{{.Titre}}</title></rect></a>{{end}}</svg></div>{{end}}
 {{if $f.Coupee}}<p class="maj">{{tf "Les %d machines qui ont eu le plus d'alertes." (len $f.Lignes)}}</p>{{end}}
@@ -30,7 +30,7 @@
   <button class="secondaire">{{t "Filtrer"}}</button>
 </form>
 {{if .D.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Alerte"}}</th><th data-etat>{{t "Gravité"}}</th><th>{{t "Machine"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Valeur max"}}</th><th>{{t "Acquittée par"}}</th></tr></thead><tbody>
-{{range .D.Historique}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="/alerts/{{.ID}}" title="{{$tr}}"><strong>{{t (nomAlerte .Regle)}}</strong></a> <small class="doux">{{t "n°"}} {{.ID}}</small></td><td>{{template "gravite" .Gravite}}</td><td>{{.Machine}}</td>
+{{range .D.Historique}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="/alerts/{{.ID}}" title="{{$tr}}"><strong>{{t (nomAlerte .Regle)}}</strong></a> <small class="doux">{{t "n°"}} {{.ID}}</small></td><td>{{template "gravite" .Gravite}}</td><td>{{nomMachine .Machine}}</td>
 <td>{{date .Debut}}</td><td>{{if egal .Etat "resolue"}}{{date .Fin}}{{else}}<span class="pastille {{if egal .Etat "en_attente"}}info{{else}}erreur{{end}}">{{t (etatAlerte .Etat)}}</span>{{end}}</td>
 <td>{{if egal .Etat "resolue"}}{{duree (ecart .Debut .Fin)}}{{end}}</td><td class="nombre">{{valeur .ValeurTexte}}</td><td>{{.AcquitteePar}}</td></tr>{{end}}
 </tbody></table></div>

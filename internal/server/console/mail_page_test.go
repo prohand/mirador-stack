@@ -145,7 +145,7 @@ func TestPageMail(t *testing.T) {
 				"Liens et domaines du message</h3>\n<p class=\"message attention\">Sur des listes noires : <code>DBL_SPAM</code></p>", "Sur des listes noires : <code>RBL_SPAMHAUS_CSS</code></p>"}, []string{"Aucune attaque vue", "Bloquer cette adresse", "<i>rule"})
 		} else {
 			trouve++
-			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, le serveur réessaie seul", "BBBB22: client=box[203.0.113.4]"}, []string{"<b>délai"})
+			pageContient(t, x, []string{"&lt;b&gt;délai", "BBBB22", "Envoyé par la boîte", "En attente, le serveur réessaie seul", `BBBB22: client=box[<a class="fiche-ip" href="/address?ip=203.0.113.4">203.0.113.4</a>]`}, []string{"<b>délai"})
 		}
 	}
 	r, _ := http.NewRequest(http.MethodGet, b.srv.URL+"/mail/message/2", nil)

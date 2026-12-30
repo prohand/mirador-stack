@@ -186,7 +186,9 @@
       l.forEach(function (x) {
         var li = document.createElement("li"), nom = document.createElement("span"), n = document.createElement("span");
         nom.className = "twd-nom";
-        nom.textContent = (x.pays ? x.pays + " " : "") + x.nom + (x.q4 ? " ⚠" : "");
+        if (x.pays) { nom.appendChild(document.createTextNode(x.pays + " ")); }
+        ecrireAdresse(nom, x.nom, x.fiche);
+        if (x.q4) { nom.appendChild(document.createTextNode(" ⚠")); }
         nom.title = x.nom;
         if (x.q4) { nom.classList.add("tw-att"); }
         n.className = "twd-n";

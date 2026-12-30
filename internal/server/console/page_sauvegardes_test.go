@@ -155,7 +155,7 @@ func TestPageSauvegardes(t *testing.T) {
 		t.Error("section « Dernière copie par VM ou machine » absente")
 	} else {
 		bloc := page[i:]
-		bloc = bloc[:strings.Index(bloc, "</section>")]
+		bloc = sansNoms(bloc[:strings.Index(bloc, "</section>")])
 		w, d, v := strings.Index(bloc, "vm/102</strong> web2"), strings.Index(bloc, "ct/105</strong> dns"), strings.Index(bloc, "vm/101</strong> base")
 		if w < 0 || d < 0 || v < 0 || !(w < d && d < v) {
 			t.Errorf("copies : ordre ou noms faux (%d %d %d)", w, d, v)
