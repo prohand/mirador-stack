@@ -294,6 +294,9 @@ type Filtre struct {
 	// Coupures : nom → date (ms) ; alertes commencées avant laissées de côté
 	// (machine supprimée dont le nom a resservi, SPEC § 316).
 	Coupures map[string]int64
+	// Depuis : en alerte à un moment depuis cette date, même commencée avant
+	// (chiffre « 7 jours » de la page Règles, SPEC § 564) ; zéro : toutes.
+	Depuis time.Time
 }
 
 // exprMachine : la machine d'une alerte en SQL, même règle que Alerte.Machine().
@@ -349,6 +352,10 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 	}
 	if f.Activees {
 		q += ` AND active_le > 0`
+	}
+	if !f.Depuis.IsZero() {
+		q += ` AND active_le > 0 AND (etat != 'resolue' OR fin > ?)`
+		args = append(args, f.Depuis.UnixMilli())
 	}
 	if f.Gravite != "" {
 		q += ` AND gravite = ?`
@@ -459,4 +466,30 @@ func CompterRecentes(ctx context.Context, db *sql.DB, regle, machine string, dep
 	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alertes WHERE active_le > ? AND regle = ? AND id != ? AND `+exprMachine+` = ?`,
 		depuis.UnixMilli(), regle, sauf, machine).Scan(&n)
 	return n, err
+}
+
+// CompterParRegle : alertes de chaque règle en cours à un moment depuis
+// « depuis » (SPEC § 564 : quelles règles sonnent souvent), celles
+// commencées avant et encore ouvertes comprises. Deux lectures par index
+// (alertes_en_cours, alertes_fin) : coût borné par les alertes de la période.
+// « +active_le » : sans le +, SQLite prend l'index sur active_le et relit
+// tout l'historique.
+func CompterParRegle(ctx context.Context, db *sql.DB, depuis time.Time) (map[string]int, error) {
+	rows, err := db.QueryContext(ctx, `SELECT regle, COUNT(*) FROM (
+		SELECT regle FROM alertes WHERE etat != 'resolue' AND +active_le > 0
+		UNION ALL SELECT regle FROM alertes WHERE etat = 'resolue' AND fin > ? AND +active_le > 0) GROUP BY regle`, depuis.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var regle string
+		var n int
+		if err := rows.Scan(&regle, &n); err != nil {
+			return nil, err
+		}
+		out[regle] = n
+	}
+	return out, rows.Err()
 }

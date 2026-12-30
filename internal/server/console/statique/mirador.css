@@ -3827,10 +3827,8 @@ details.etiquettes-brutes summary { cursor: pointer; color: var(--doux); }
    en grisé ; page « Machines exclues » (SPEC § 202) : cases en colonnes. */
 .filtres-regles { margin-bottom: 8px; flex-wrap: wrap; }
 .filtres-regles input[type="search"] { flex: 1 1 260px; max-width: 420px; }
-.groupe-regles > summary .pastille { margin-left: 4px; }
 /* Groupes repliés (SPEC § 224.7) : une ligne serrée chacun, comme une
    liste, au lieu de grandes cartes de 60 px. */
-details.groupe-regles:not([open]) { padding: 10px 16px; margin-bottom: 6px; }
 details.groupe-regles:not([open]) > summary strong { font-weight: 600; }
 .liste-regles tr.desactivee td:first-child > a:first-child { color: var(--pale); }
 .liste-regles td:last-child form.enligne { margin-right: 4px; }
@@ -4626,11 +4624,6 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
 .titre-partie-regles { font-size: 14.5px; font-weight: 600; color: var(--texte); margin: 18px 0 8px; }
 .titre-partie-regles small { font-weight: 400; margin-left: 6px; }
 .liste-groupes-regles > .titre-partie-regles:first-child { margin-top: 4px; }
-.liste-groupes-regles details.groupe-regles:not([open]) { margin: 0 0 -1px; border-radius: 0; box-shadow: none; border: 1px solid var(--bord-doux); }
-.liste-groupes-regles .titre-partie-regles + details.groupe-regles:not([open]) { border-top-left-radius: 12px; border-top-right-radius: 12px; }
-.liste-groupes-regles details.groupe-regles:not([open]):has(+ .titre-partie-regles, + details[open]),
-.liste-groupes-regles details.groupe-regles:not([open]):last-child { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; margin-bottom: 0; }
-.liste-groupes-regles details.groupe-regles:not([open]) + details[open] { margin-top: 12px; }
 .liste-groupes-regles details.groupe-regles:not([open]):hover { background: var(--survol); }
 
 /* 250.8 Bandeaux : noms en lien (conteneurs, machines) en gras, soulignés au survol. */
@@ -6666,6 +6659,40 @@ main :is(.tuile-machine.point-attention, .carte.app.degradee, .int-carte.etat-at
 .bloc-detail > table:not([data-cartes]) td, .sans-donnees > span { overflow-wrap: break-word; }
 main :is(.bouton, button.petit, button.secondaire), a.etiq > * { overflow-wrap: break-word; }   /* jamais coupé au milieu d'un mot */
 .liste-groupes-regles > .titre-partie-regles:first-child { margin-top: 16px; }
+
+/* Page Règles (SPEC § 564) : groupes sur deux colonnes, premières règles et
+   alertes de la semaine sous le titre ; un groupe ouvert prend la largeur. */
+.groupes-regles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.groupes-regles > details.groupe-regles { margin: 0; min-width: 0; }
+.groupes-regles > details[open] { grid-column: 1 / -1; }
+.groupes-regles > details:not([open]) { padding: 0; box-shadow: none; border: 1px solid var(--bord-doux); }
+.groupe-regles > summary { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-height: 24px; }
+.groupe-regles > summary::before { margin-right: 2px; }
+.groupe-regles:not([open]) > summary { padding: 11px 16px; }
+.semaine-regles { margin-left: auto; color: var(--pale); white-space: nowrap; font-size: 12.5px; }
+.apercu-regles { flex: 1 1 100%; padding-left: 26px; margin-top: 2px; color: var(--pale); font-size: 12.5px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.groupe-regles[open] > summary .apercu-regles { display: none; }
+details.regles-sans-objet { margin: 18px 0 0; }
+.regles-sans-objet > summary { cursor: pointer; }
+.regles-sans-objet > p { margin: 8px 0 12px; }
+form.filtres-regles { align-items: center; }
+.liste-regles td:first-child small { overflow-wrap: anywhere; }   /* nom de mesure long : pas sur la colonne voisine */
+.filtres-regles .tout-voir { white-space: nowrap; }
+.faits-regle { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 24px; margin: 4px 0 0; }
+#etat-regle .entete-carte > form { margin-left: auto; }
+.faits-regle dt { color: var(--pale); font-size: 12.5px; margin-bottom: 3px; }
+.faits-regle dd { margin: 0; }
+@media (max-width: 1199px) {
+  .groupes-regles { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .groupes-regles > details:not([open]) { border-radius: 0; margin-top: -1px; }
+  .groupes-regles > details:first-child:not([open]), .groupes-regles > details[open] + details:not([open]) { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+  .groupes-regles > details:last-child:not([open]), .groupes-regles > details:not([open]):has(+ details[open]) { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
+  .groupes-regles > details[open] { margin: 12px 0; }
+  .groupes-regles > details[open]:first-child { margin-top: 0; }
+}
+@media (max-width: 640px) {
+  .faits-regle { grid-template-columns: 1fr 1fr; }
+}
 .legende-ruche { align-self: center; }
 .page-flux .cc-l .lib code { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .seul-tablette { display: none; }   /* texte court, tablette seulement */

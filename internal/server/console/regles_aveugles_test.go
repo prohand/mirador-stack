@@ -51,11 +51,16 @@ func TestReglesSansMesure(t *testing.T) {
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/rules")
-	for _, x := range []string{"sans mesure depuis 2 j</span>", `title="perdue"`, "2 règles sans mesure</span>", "Sans mesure <b>2</b>",
+	for _, x := range []string{"sans mesure depuis 2 j</span>", `title="perdue"`, "Sans mesure <b>2</b>",
 		`<span class="pastille attention">aucune mesure en 7 jours`, `<span class="pastille">aucune mesure en 7 jours`, "À regarder"} {
 		if !strings.Contains(corps, x) {
 			t.Errorf("page Règles : %q absent", x)
 		}
+	}
+	// Règle à soi et règle fournie : deux groupes « Perso », chacun avec la
+	// sienne (SPEC § 564).
+	if n := strings.Count(corps, "1 règle sans mesure</span>"); n != 2 {
+		t.Errorf("groupes avec une règle sans mesure : %d, attendu 2", n)
 	}
 	_, corps, _ = b.get(cl, "/rules?f=mesure")
 	if !strings.Contains(corps, "ReglePerdue") || !strings.Contains(corps, "RegleMalEcrite") ||

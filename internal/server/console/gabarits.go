@@ -404,8 +404,7 @@ func fonctionsFR() template.FuncMap {
 		// nomFichier : dernier morceau d'un chemin (« /etc/ssl/a/b.crt » →
 		// « b.crt »), pour une tuile étroite (SPEC § 224.3) ; le chemin
 		// complet reste dans l'infobulle.
-		"nomFichier":     nomFichier,
-		"groupeDeModele": groupeDeModele,
+		"nomFichier": nomFichier,
 		// groupeModele : groupe des règles d'un modèle (même forme que
 		// modeles.regle) ; la pastille « Modèle … » n'est montrée que hors
 		// de ce groupe (SPEC § 268).

@@ -53,6 +53,8 @@ type ligneRegle struct {
 	Sauf []string
 	// Sans : mesures qui n'arrivent pas (SPEC § 276), nil : la règle voit.
 	Sans *alertes.RegleAveugle
+	// Semaine : alertes des 7 derniers jours, en cours comprises (SPEC § 564).
+	Semaine int
 }
 
 // aRegarder : alerte en cours, erreur, ou plus de mesure à lire.
@@ -70,15 +72,101 @@ func (l ligneRegle) SansMesure() bool {
 // groupeRegles : un groupe de la liste (SPEC § 203) : replié sauf s'il a
 // une alerte en cours ou une erreur (ou si un filtre est posé).
 type groupeRegles struct {
-	Nom                            string
+	Nom string
+	// Partie de la page (SPEC § 564) : à qui sont les règles du groupe.
+	Partie                         string
 	Lignes                         []ligneRegle
 	EnAlerte, Desactivees, Erreurs int
 	SansMesure                     int
+	Semaine                        int // alertes des 7 derniers jours
 	Ouvert                         bool
 	// Calmes : dans un groupe « à regarder » (sans recherche ni filtre),
 	// ses règles sans alerte ni erreur, repliées sous « + N autres
 	// règles » (SPEC § 268) ; Lignes ne garde alors que les autres.
 	Calmes []ligneRegle
+	Apercu string // premiers noms de règles, sous le titre du groupe fermé
+}
+
+// Parties de la page Règles (SPEC § 564), dans leur ordre. Avant, « Mes
+// règles » contenait surtout des règles fournies par Mirador.
+const (
+	partieRegarder = "regarder" // alerte, erreur ou mesure perdue
+	partieMes      = "mes"      // créées ici ou importées
+	partieFournies = "fournies" // posées par Mirador
+	partieModeles  = "modeles"  // posées par les modèles de surveillance
+	partieRien     = "rien"     // fournies, mais aucune mesure à lire ici
+)
+
+var ordreParties = []string{partieRegarder, partieMes, partieFournies, partieModeles, partieRien}
+
+// partieDeRegle : à qui est une règle, d'après son origine.
+func partieDeRegle(r alertes.Regle) string {
+	switch {
+	case strings.HasPrefix(r.Origine, "modele:"):
+		return partieModeles
+	case r.Origine == "mirador":
+		return partieFournies
+	}
+	return partieMes
+}
+
+// rienASurveiller : toutes les règles actives du groupe attendent une mesure
+// jamais reçue (pas de NAS, pas d'onduleur…) et aucune n'a sonné cette
+// semaine. Pas les règles à soi : là, c'est une erreur à regarder.
+func (g *groupeRegles) rienASurveiller() bool {
+	actives := 0
+	for _, l := range g.Lignes {
+		if !l.R.Active {
+			continue
+		}
+		if actives++; l.Sans == nil || l.Sans.Jours > 0 {
+			return false
+		}
+	}
+	return actives > 0 && g.Semaine == 0 && g.Partie != partieMes
+}
+
+// apercuNoms : noms de règles montrés sous le titre d'un groupe fermé.
+const apercuNoms = 5
+
+// apercu : premiers noms de règles du groupe, sans répéter son titre
+// (« Linux : CPU élevé » → « CPU élevé » dans le groupe « Linux »).
+func (g *groupeRegles) apercu(l i18n.Langue) string {
+	titre, vus := i18n.T(l, groupeRegle(g.Nom)), map[string]bool{}
+	var noms []string
+	for _, x := range g.Lignes {
+		n := i18n.T(l, libelleRegle(x.R.Nom))
+		for _, sep := range []string{" : ", ": "} {
+			if court, ok := strings.CutPrefix(n, titre+sep); ok {
+				n = majusculeDebut(court)
+				break
+			}
+		}
+		if vus[n] {
+			continue
+		}
+		vus[n] = true
+		if len(noms) == apercuNoms {
+			return strings.Join(noms, ", ") + "…"
+		}
+		noms = append(noms, n)
+	}
+	return strings.Join(noms, ", ")
+}
+
+// partieRegles : une partie de la page et ses groupes.
+type partieRegles struct {
+	Cle     string
+	Groupes []groupeRegles
+}
+
+// NbRegles : règles de la partie.
+func (p partieRegles) NbRegles() int {
+	n := 0
+	for _, g := range p.Groupes {
+		n += len(g.Lignes) + len(g.Calmes)
+	}
+	return n
 }
 
 // separerCalmes : règles en alerte ou en erreur d'un côté, les autres de
@@ -111,10 +199,7 @@ func modeleDeRegle(r alertes.Regle) (*modeles.Modele, string) {
 }
 
 type donneesRegles struct {
-	Groupes []groupeRegles
-	Total   int
-	Actives int
-	Erreurs int
+	Parties []partieRegles
 	// Recherche et filtre (SPEC § 203) ; Nb : nombre de règles par filtre
 	// (pour les libellés) ; Montrees : règles affichées.
 	Q, F     string
@@ -128,6 +213,8 @@ type donneesRegles struct {
 	NbCouvertes int
 	// Cout : règles les plus coûteuses (SPEC § 222).
 	Cout blocCoutRegles
+	// Semaine : colonne « 7 jours » montrée (non si la lecture a échoué).
+	Semaine bool
 }
 
 func (c *Console) pageRegles(q *req) {
@@ -148,8 +235,12 @@ func (c *Console) pageRegles(q *req) {
 		c.flash(q, "", err.Error())
 	}
 	aveugles := c.reglesAveugles(q.r.Context())
+	semaine, err := alertes.CompterParRegle(q.r.Context(), c.db, q.t.AddDate(0, 0, -joursSemaine))
+	if err != nil {
+		c.opt.Journal.Warn("alertes par règle", "erreur", err) // la colonne « 7 jours » n'est pas montrée
+	}
 	v := q.r.URL.Query()
-	d := donneesRegles{Modeles: modelesRegles, Q: strings.TrimSpace(v.Get("q")), F: v.Get("f"), Nb: map[string]int{}}
+	d := donneesRegles{Modeles: modelesRegles, Q: strings.TrimSpace(v.Get("q")), F: v.Get("f"), Nb: map[string]int{}, Semaine: semaine != nil}
 	if _, ok := filtresRegles[d.F]; !ok {
 		d.F = ""
 	}
@@ -157,39 +248,38 @@ func (c *Console) pageRegles(q *req) {
 	groupes := map[string]*groupeRegles{}
 	var noms []string
 	for _, r := range rs {
-		l := ligneRegle{R: r, Sante: sante[r.Nom], Sauf: textesSauf(q, sauf[r.Nom])}
+		l := ligneRegle{R: r, Sante: sante[r.Nom], Sauf: textesSauf(q, sauf[r.Nom]), Semaine: semaine[r.Nom]}
 		l.Modele, l.Lien = modeleDeRegle(r)
 		if a, ok := aveugles[r.Nom]; ok && r.Active {
 			l.Sans = &a
-		}
-		d.Total++
-		if r.Active {
-			d.Actives++
-		}
-		if l.Sante.Erreur != "" {
-			d.Erreurs++
-		}
-		for f, garde := range filtresRegles {
-			if garde(&l) {
-				d.Nb[f]++
-			}
 		}
 		// Recherche : nom technique, nom lisible (dans la langue de la
 		// page), groupe et expression.
 		if cherche != "" && !strings.Contains(strings.ToLower(r.Nom+"\x00"+q.T(libelleRegle(r.Nom))+"\x00"+r.Groupe+"\x00"+r.Expr), cherche) {
 			continue
 		}
+		// Nombres des filtres : parmi les règles trouvées (SPEC § 564).
+		for f, garde := range filtresRegles {
+			if garde(&l) {
+				d.Nb[f]++
+			}
+		}
 		if !filtresRegles[d.F](&l) {
 			continue
 		}
-		g := groupes[r.Groupe]
+		// Un même nom de groupe peut servir à des règles à soi et à des
+		// règles fournies : deux groupes, chacun dans sa partie.
+		partie := partieDeRegle(r)
+		cle := partie + " " + r.Groupe
+		g := groupes[cle]
 		if g == nil {
-			g = &groupeRegles{Nom: r.Groupe}
-			groupes[r.Groupe] = g
-			noms = append(noms, r.Groupe)
+			g = &groupeRegles{Nom: r.Groupe, Partie: partie}
+			groupes[cle] = g
+			noms = append(noms, cle)
 		}
 		g.Lignes = append(g.Lignes, l)
 		g.EnAlerte += l.Sante.EnAlerte
+		g.Semaine += l.Semaine
 		if !r.Active {
 			g.Desactivees++
 		}
@@ -208,26 +298,33 @@ func (c *Console) pageRegles(q *req) {
 		definis[r.Nom] = time.Duration(r.Intervalle)
 	}
 	d.Cout = coutRegles(q.l, etats, definis)
-	// Ordre (SPEC § 224.7) : groupes en alerte ou en erreur d'abord, puis
-	// les groupes de règles par leur titre affiché, puis ceux des modèles.
+	// Ordre (SPEC § 564) : les parties, puis les groupes par titre affiché.
 	probleme := func(g *groupeRegles) bool { return g.EnAlerte > 0 || g.Erreurs > 0 || g.SansMesure > 0 }
 	sort.SliceStable(noms, func(i, j int) bool {
 		a, b := groupes[noms[i]], groupes[noms[j]]
-		if probleme(a) != probleme(b) {
-			return probleme(a)
-		}
-		if groupeDeModele(a.Nom) != groupeDeModele(b.Nom) {
-			return !groupeDeModele(a.Nom)
-		}
 		return strings.ToLower(q.T(groupeRegle(a.Nom))) < strings.ToLower(q.T(groupeRegle(b.Nom)))
 	})
+	parties := map[string][]groupeRegles{}
 	for _, n := range noms {
 		g := groupes[n]
+		g.Apercu = g.apercu(q.l)
 		g.Ouvert = probleme(g) || d.Q != "" || d.F != ""
 		if probleme(g) && d.Q == "" && d.F == "" {
 			g.Lignes, g.Calmes = separerCalmes(g.Lignes)
 		}
-		d.Groupes = append(d.Groupes, *g)
+		partie := g.Partie
+		switch {
+		case probleme(g):
+			partie = partieRegarder
+		case d.Q == "" && d.F == "" && g.rienASurveiller():
+			partie = partieRien
+		}
+		parties[partie] = append(parties[partie], *g)
+	}
+	for _, p := range ordreParties {
+		if len(parties[p]) > 0 {
+			d.Parties = append(d.Parties, partieRegles{Cle: p, Groupes: parties[p]})
+		}
 	}
 	if c.lecteur != nil {
 		d.Couvertes, _ = c.reglesCouvertes(q.r.Context(), q.t)
@@ -253,6 +350,9 @@ func (c *Console) reglesAveugles(ctx context.Context) map[string]alertes.RegleAv
 	}
 	return res
 }
+
+// joursSemaine : période du chiffre « 7 jours » (page Règles, page Alertes).
+const joursSemaine = 7
 
 // filtresRegles : filtres de la liste (SPEC § 203), « » = toutes.
 var filtresRegles = map[string]func(*ligneRegle) bool{
@@ -430,6 +530,51 @@ type donneesFormRegle struct {
 	Modeles  []modeleRegle
 	Etiq     string   // étiquettes en texte « nom=valeur » par ligne
 	Sauf     []string // machines exclues (SPEC § 202)
+	Etat     *etatRegle
+}
+
+// etatRegle : haut de la page d'une règle (SPEC § 564) : ce qu'elle fait en
+// ce moment, avant le formulaire. nil : nouvelle règle ou essai en cours.
+type etatRegle struct {
+	L          ligneRegle // santé, mesures perdues
+	Origine    string     // d'où vient la règle, en clair
+	Semaine    bool       // chiffre « 7 jours » connu
+	Dernieres  *blocDernieresAlertes
+	Historique string // lien vers ses modifications
+}
+
+// texteOrigine : d'où vient une règle, en clair.
+func texteOrigine(origine string) string {
+	switch {
+	case origine == "mirador":
+		return "Fournie par Mirador"
+	case strings.HasPrefix(origine, "vmalert:"):
+		return "Importée d'une autre supervision"
+	}
+	return "Créée ici"
+}
+
+// etatDeRegle : lectures de l'état d'une règle (santé en mémoire, deux
+// lectures bornées de la table des alertes).
+func (c *Console) etatDeRegle(q *req, r alertes.Regle) *etatRegle {
+	ctx := q.r.Context()
+	e := &etatRegle{L: ligneRegle{R: r}, Origine: texteOrigine(r.Origine), Historique: lienHistoriqueRegles(r.Nom)}
+	if c.opt.Alertes != nil {
+		for _, s := range c.opt.Alertes.Sante() {
+			if s.Nom == r.Nom {
+				e.L.Sante = s
+			}
+		}
+	}
+	if a, ok := c.reglesAveugles(ctx)[r.Nom]; ok && r.Active {
+		e.L.Sans = &a
+	}
+	// Page refusée aux comptes limités à certaines machines : tout le parc.
+	if n, err := alertes.CompterParRegle(ctx, c.db, q.t.AddDate(0, 0, -joursSemaine)); err == nil {
+		e.Semaine, e.L.Semaine = true, n[r.Nom]
+	}
+	e.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Regle: r.Nom}, "/alerts?regle="+url.QueryEscape(r.Nom)+"#liste-historique", q.t).enLangue(q.l)
+	return e
 }
 
 func (c *Console) pageNouvelleRegle(q *req) {
@@ -506,7 +651,7 @@ func (c *Console) pageModifierRegle(q *req) {
 				return
 			}
 			sauf, _ := alertes.LireSauf(q.r.Context(), c.db)
-			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes), Sauf: textesSauf(q, sauf[r.Nom])})
+			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes), Sauf: textesSauf(q, sauf[r.Nom]), Etat: c.etatDeRegle(q, r)})
 			return
 		}
 	}
@@ -682,6 +827,11 @@ func (c *Console) postActionRegle(q *req) {
 		}
 	default:
 		err = errors.New("action inconnue")
+	}
+	// Activer ou désactiver depuis la page de la règle : on y reste.
+	if a := q.r.PostFormValue("action"); q.r.PostFormValue("page") == "regle" && (a == "activer" || a == "desactiver") {
+		c.retour(q, "/rules/edit/"+url.PathEscape(nom), err, ok)
+		return
 	}
 	c.retour(q, "/rules", err, ok)
 }

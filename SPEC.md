@@ -3080,7 +3080,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : une dépendance de plus, axe-core (MPL-2.0), figée par empreinte, utilisée par GitHub seulement ; rien n'en va dans les programmes. **Coût** : une vingtaine de secondes de CI, aucun en service. **Test** : l'essai lui-même, qui échoue s'il suit moins de 100 pages.
 
-## 562. Toute adresse IP publique mène à sa fiche (demande du 30/12) **[À valider]**
+## 562. Toute adresse IP publique mène à sa fiche (demande du 30/12) **[Validé le 30/12]**
 
 - **Vu** : dans beaucoup de pages, une adresse d'Internet était écrite sans lien. Il fallait la copier pour ouvrir sa fiche.
 - **Maintenant** : l'adresse est soulignée en pointillé et ouvre sa fiche. Logs, alertes, incidents, événements, flux bloqués, attaques en direct, chronologie, CrowdSec, trafic web, messagerie, audit, machines, sondes, domaines, IPAM.
@@ -3092,7 +3092,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : un texte venu d'un journal pourrait contenir du HTML ; il est échappé avant la pose du lien, et le lien est fait de l'adresse relue par Go, jamais du texte reçu. Grand écran : « masquer les adresses » retire aussi le lien, qui les dirait. **Coût** : 1,5 µs par ligne de log avec une adresse, 0,5 µs sans ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestAvecFiches`, `TestFicheDe`, `TestSansFiches`, `TestFichesDirect`, `TestFichesTraficDirect`, `TestPageLogsColoration` (compte en lecture), et l'essai des navigateurs.
 
-## 563. Les noms de machines et de domaines mènent à leur fiche (demande du 30/12) **[À valider]**
+## 563. Les noms de machines et de domaines mènent à leur fiche (demande du 30/12) **[Validé le 30/12]**
 
 - **Vu** (relevé de 4 532 pages) : le nom d'une machine ou d'un domaine était souvent écrit sans lien. Il fallait passer par le menu.
 - **Maintenant** : le nom est souligné en pointillé, comme une adresse IP (§ 562). Alertes passées, événements, incidents, logs (en direct aussi), flux bloqués, attaques, sauvegardes, bases, mises à jour, sondes, cluster Proxmox, IPAM, échéances, rapport du mois, messagerie, domaines. Une base de données sous Docker ouvre son conteneur.
@@ -3102,3 +3102,17 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Pour que ça dure** : l'essai des navigateurs signale tout nom connu écrit sans lien. Il a trouvé un oubli dès son premier passage.
 
 **Menaces** : un nom peut venir d'un journal ou d'un équipement ; nom et lien sont échappés. Compte limité à certaines machines : seules les siennes ont un lien, un nom ne dit rien de plus qu'avant. **Coût** : 0,2 µs par nom ; la liste des machines est lue une fois par page, seulement s'il y a un nom ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestNomsEnLien`, `TestGarderNoms`, `TestFicheMachine` (compte limité), `TestNomsDansLesPages`, et l'essai des navigateurs.
+
+## 564. Page Règles plus claire (demande du 30/12) **[À valider]**
+
+- **Vu** : « Mes règles » contenait surtout des règles fournies par Mirador ; une longue liste de groupes fermés ne disait pas ce qu'ils surveillent ; rien ne montrait quelles règles sonnent souvent ; une soixantaine de noms étaient mal écrits (« Cert expire bientôt », « Port ferme », « Linux redémarre »).
+- **Parties** : À regarder, Mes règles (créées ou importées), Fournies par Mirador, Posées par les modèles. La partie vient de l'origine de chaque règle : un même groupe (« Hôte ») peut être dans deux parties.
+- **Rien à surveiller chez vous pour l'instant** : groupes fournis dont toutes les règles actives attendent une mesure jamais reçue (§ 276), et sans alerte cette semaine ; repliés en bas. Une recherche ou un filtre les montre à leur place habituelle.
+- **Groupe fermé** : ses premières règles et ses alertes de la semaine, sur deux colonnes à partir de 1200 px.
+- **« 7 jours »** : alertes en cours à un moment des 7 derniers jours, même commencées avant (sinon une alerte ouverte depuis 20 jours donnait « 1 en alerte, 0 en 7 jours »). Le lien ouvre la même liste (`/alerts?regle=…&jours=7`).
+- **Page d'une règle** : état, alertes de la semaine, gravité, origine, bouton Désactiver et 10 dernières alertes, au-dessus du formulaire. Une règle de modèle s'ouvre toujours dans son modèle.
+- **Noms** : corrigés partout (pages, messages), en français et en anglais ; groupes sans tiret bas (« Sources muettes »). Les noms techniques ne changent pas : liens, exports et silences restent bons.
+- **Recherche** : les nombres des filtres comptent les règles trouvées.
+- **Écarté** : signaler qu'une règle importée est remplacée par une règle fournie. Un seul cas connu (`ProxmoxMuet`), supprimé par l'utilisateur.
+
+**Menaces** : page refusée aux comptes limités à certaines machines, comme avant ; le lien « 7 jours » passe par la page Alertes, qui ne montre que leurs machines. Désactiver depuis la page d'une règle demande le même code 2FA que dans la liste ; l'adresse de retour est fabriquée par le serveur. **Coût** : une lecture de la base par ouverture de la page, 1 ms avec 2 000 alertes dans la semaine et 20 000 en tout ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestPartiesDesRegles`, `TestAlertesDeLaSemaine`, `TestEtatDeLaRegle`, `TestReglesCompteLimite`, `TestApercuDuGroupe`, `TestGroupesLisibles`.

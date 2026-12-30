@@ -91,6 +91,12 @@ func (c *Console) pageAlertes(q *req) {
 	v := q.r.URL.Query()
 	f := alertes.Filtre{Regle: v.Get("regle"), Machine: v.Get("machine"), Gravite: v.Get("gravite"), Limite: 100,
 		Sonde: v.Get("sonde"), Application: v.Get("application"), Conteneur: v.Get("conteneur")}
+	// Chiffre « 7 jours » de la page Règles (SPEC § 564) : la liste ouverte
+	// montre les mêmes alertes.
+	jours := 0
+	if v.Get("jours") == strconv.Itoa(joursSemaine) && f.Regle != "" {
+		jours, f.Depuis = joursSemaine, q.t.AddDate(0, 0, -joursSemaine)
+	}
 	f.Avant, _ = strconv.ParseInt(v.Get("avant"), 10, 64)
 	if f.Avant <= 0 { // « ← Plus récentes » (SPEC § 182)
 		f.Apres, _ = strconv.ParseInt(v.Get("apres"), 10, 64)
@@ -148,6 +154,9 @@ func (c *Console) pageAlertes(q *req) {
 			qs.Set(k, x)
 		}
 	}
+	if f.Regle != "" && jours > 0 {
+		qs.Set("jours", strconv.Itoa(jours))
+	}
 	d.RequeteFiltres = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
 	// La gravité seule filtre aussi les tuiles du haut : elle n'ouvre pas la liste.
 	d.HistoriqueOuvert = f.Regle != "" || f.Machine != "" || f.Sonde != "" || f.Application != "" || f.Conteneur != "" ||
@@ -157,6 +166,8 @@ func (c *Console) pageAlertes(q *req) {
 	qs.Set("hp", d.Frise.Periode)
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
 	switch {
+	case jours > 0:
+		d.FiltreSur = filtreSur{q.Tf("la règle « %s », sur %d jours", q.T(libelleRegle(f.Regle)), jours), "/alerts?regle=" + url.QueryEscape(f.Regle) + "#liste-historique"}
 	case f.Sonde != "":
 		d.FiltreSur = filtreSur{q.Tf("la sonde « %s »", f.Sonde), "/alerts"}
 	case f.Application != "":
