@@ -70,6 +70,7 @@
   « : » après un texte s'écrit `{{t " : "}}`.
 - Un texte de page : 200 caractères au plus, le reste dans un volet « En savoir plus » (`aide-suite`). Mots : jeton, exporteur, mail,
   silence ; « supprimer » pour de bon, « retirer » d'une liste, « effacer » un filtre. Jamais de « SPEC § » à l'écran.
+  « Mirador » avec sa majuscule pour le produit ; minuscules pour ce qui est technique (SPEC § 551).
   Actions d'une ligne : une seule visible au plus, le reste dans « ⋯ » (`menu-action menu-carte`) ; blocs repliés des alertes : `volet-alertes` ;
   ce qui se touche au téléphone : 24 px de haut au moins (SPEC § 536).
   Le test `TestTextesDesPages` le vérifie (SPEC § 535). « token refusé », réponse du serveur aux agents, ne change pas.

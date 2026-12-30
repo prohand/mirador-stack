@@ -281,7 +281,7 @@ func TestClePush(t *testing.T) {
 
 func TestChargeDe(t *testing.T) {
 	o := Mise{Fuseau: time.UTC, Lien: "https://mirador.exemple.fr"}
-	if c := chargeDe(&Message{Systeme: "🔑 connexion depuis une nouvelle adresse", Groupe: "s"}, o, 0); c.Lien != "/" || c.Titre != "mirador" ||
+	if c := chargeDe(&Message{Systeme: "🔑 connexion depuis une nouvelle adresse", Groupe: "s"}, o, 0); c.Lien != "/" || c.Titre != "Mirador" ||
 		!strings.Contains(c.Corps, "nouvelle adresse") {
 		t.Errorf("message système : %+v", c)
 	}

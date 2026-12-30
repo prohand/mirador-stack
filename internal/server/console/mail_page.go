@@ -122,7 +122,7 @@ func bilanMailDe(lg i18n.Langue, m *messagerie.Message) (b bilanMail) {
 	case messagerie.Reporte:
 		b.Titre, b.Raison = i18n.T(lg, "Remis à plus tard : l'expéditeur doit réessayer"), m.Raison
 	case messagerie.Inconnu:
-		b.Titre, b.Raison = i18n.T(lg, "Suite inconnue"), i18n.T(lg, "Le journal du serveur ne dit rien de plus : ce mail date sans doute d'avant la première lecture de mirador.")
+		b.Titre, b.Raison = i18n.T(lg, "Suite inconnue"), i18n.T(lg, "Le journal du serveur ne dit rien de plus : ce mail date sans doute d'avant la première lecture de Mirador.")
 	default:
 		b.Titre = i18n.T(lg, "En cours")
 	}

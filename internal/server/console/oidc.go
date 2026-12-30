@@ -396,7 +396,7 @@ func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if reg.GroupeRequis != "" && !slices.Contains(rev.Liste(reg.groupes()), reg.GroupeRequis) {
-		echec("", "hors du groupe requis", "votre compte du fournisseur n'a pas accès à mirador (groupe requis)")
+		echec("", "hors du groupe requis", "votre compte du fournisseur n'a pas accès à Mirador (groupe requis)")
 		return
 	}
 	sujet := rev.Sujet()
@@ -474,7 +474,7 @@ func (c *Console) compteNouvelleIdentite(ctx context.Context, reg ReglagesOIDC, 
 	switch {
 	case err == nil:
 		if !reg.LierExistants || u.Role != auth.RoleLecture {
-			return auth.Utilisateur{}, errors.New("ce compte existe déjà dans mirador : le lier depuis « Mon compte » après une connexion par mot de passe")
+			return auth.Utilisateur{}, errors.New("ce compte existe déjà dans Mirador : le lier depuis « Mon compte » après une connexion par mot de passe")
 		}
 		if err := auth.LierOIDC(ctx, c.db, nom, sujet, ip, t); err != nil {
 			return auth.Utilisateur{}, err
@@ -482,7 +482,7 @@ func (c *Console) compteNouvelleIdentite(ctx context.Context, reg ReglagesOIDC, 
 		c.prevenirLienOIDC(nom, ip, t)
 	case errors.Is(err, auth.ErrUtilisateurInconnu):
 		if !reg.Creer {
-			return auth.Utilisateur{}, errors.New("aucun compte de ce nom dans mirador : demander à un administrateur")
+			return auth.Utilisateur{}, errors.New("aucun compte de ce nom dans Mirador : demander à un administrateur")
 		}
 		role := auth.RoleLecture
 		if reg.GroupeAdmin != "" && slices.Contains(rev.Liste(reg.groupes()), reg.GroupeAdmin) {
@@ -539,7 +539,7 @@ func (c *Console) finirLiaison(w http.ResponseWriter, r *http.Request, compte in
 // fournisseur (nouveau moyen d'entrer) ; l'administrateur est prévenu par
 // les canaux de notification (revue du 10/12, SPEC § 181).
 func (c *Console) prevenirLienOIDC(nom, ip string, t time.Time) {
-	c.prevenirSecurite("oidc|"+nom, "🔗 mirador : le compte « "+nom+" » a été lié à une identité de connexion unique.\nAdresse : "+ip+
+	c.prevenirSecurite("oidc|"+nom, "🔗 Mirador : le compte « "+nom+" » a été lié à une identité de connexion unique.\nAdresse : "+ip+
 		"\nSi ce n'est pas vous : retirer le lien (page Utilisateurs) et changer le mot de passe.", t)
 }
 

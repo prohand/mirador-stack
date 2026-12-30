@@ -871,7 +871,7 @@ func TestDemoInterface(t *testing.T) {
 		santeDemo = append(santeDemo, sr)
 	}
 	if err := s.met.Ecrire(ctx, santeDemo); err != nil {
-		t.Logf("santé de mirador, heure passée : %v", err)
+		t.Logf("santé de Mirador, heure passée : %v", err)
 	}
 	// Barre des 24 h (SPEC § 339) : un point toutes les 10 min, avec une
 	// coupure de deux heures et une heure un peu touchée ; et des étiquettes.

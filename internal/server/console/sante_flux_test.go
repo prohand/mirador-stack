@@ -232,9 +232,9 @@ func TestEtatsSources(t *testing.T) {
 		serie("node_firewall_log_rules", "calme", 1), serie("node_firewall_log_rules", "sansregle", 0),
 	})
 	attendu := map[string][3]string{
-		"boitier":   {"reçus par mirador", "ok", ""},
-		"limitee":   {"reçus par mirador", "ok", "il peut y avoir plus de paquets bloqués"},
-		"libre":     {"reçus par mirador", "attention", "aucune limite de lignes"},
+		"boitier":   {"reçus par Mirador", "ok", ""},
+		"limitee":   {"reçus par Mirador", "ok", "il peut y avoir plus de paquets bloqués"},
+		"libre":     {"reçus par Mirador", "attention", "aucune limite de lignes"},
 		"calme":     {"aucun blocage écrit en 24 h", "ok", "nombre de lignes limité"},
 		"sansregle": {"aucun", "erreur", "règle LOG à ajouter"},
 	}

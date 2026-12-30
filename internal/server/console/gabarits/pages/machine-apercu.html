@@ -7,7 +7,7 @@
 {{if $d.Refus}}<p class="message erreur">{{majuscule $d.Refus}}</p>{{end}}
 {{/* Nom refusé : rien d'autre à montrer. */}}{{if or $d.Supprimer (not $d.Refus)}}{{if $d.Incomplet}}<p class="message erreur">{{t "Une lecture a échoué : cette liste peut être incomplète (voir le journal du serveur)."}}</p>{{end}}
 {{if or $d.Citations $d.Recherches}}<section class="carte apercu-machine a-corriger"><h2>{{ic "attention"}}{{t "À corriger à la main"}}</h2>
-<p class="sous">{{if $d.Supprimer}}{{t "Ces réglages écrivent le nom de la machine. Ils restent, mais ne trouveront plus rien."}}{{else}}{{t "Ces réglages écrivent l'ancien nom. mirador ne les change pas : ils ne viseront plus cette machine."}}{{end}}</p>
+<p class="sous">{{if $d.Supprimer}}{{t "Ces réglages écrivent le nom de la machine. Ils restent, mais ne trouveront plus rien."}}{{else}}{{t "Ces réglages écrivent l'ancien nom. Mirador ne les change pas : ils ne viseront plus cette machine."}}{{end}}</p>
 <ul>{{range $d.Citations}}<li><span class="pastille attention">{{t .Genre}}</span> <a href="{{.Lien}}">{{.Nom}}</a></li>{{end}}
 {{if $d.Recherches}}<li>{{$d.Recherches}} {{accord $d.Recherches "recherche(s) de logs enregistrée(s)"}}</li>{{end}}</ul></section>
 {{else if not $d.Incomplet}}<p class="message ok">{{t "Rien à corriger à la main : ni règle, ni tableau, ni silence."}}</p>{{end}}

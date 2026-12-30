@@ -198,7 +198,7 @@ func (c *Console) postTableaux(q *req) {
 			ok, vers = "tableau installé", "/dashboards/"+nom
 		}
 	case "retablir":
-		err, ok = c.RetablirTableau(ctx, nom, q.qui(), q.ip.String(), q.t), "tableau rétabli tel que fourni avec mirador"
+		err, ok = c.RetablirTableau(ctx, nom, q.qui(), q.ip.String(), q.t), "tableau rétabli tel que fourni avec Mirador"
 	default:
 		err = errors.New("action inconnue")
 	}
@@ -237,7 +237,7 @@ func (c *Console) importerTableau(q *req) {
 			Panels  []any  `json:"panels"`
 		}
 		if err := json.Unmarshal(brut, &essai); err != nil {
-			return errors.New("fichier JSON attendu (export Grafana ou tableau mirador)")
+			return errors.New("fichier JSON attendu (export Grafana ou tableau Mirador)")
 		}
 		var t *Tableau
 		if essai.Panels != nil {

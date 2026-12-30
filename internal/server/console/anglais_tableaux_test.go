@@ -20,8 +20,8 @@ func TestTableauxEnAnglais(t *testing.T) {
 	}
 	pages := map[string]struct{ oui, non []string }{
 		"/dashboards": {
-			oui: []string{"<h1>Dashboards</h1>", "New dashboard", "Import", "Suggested by mirador", "Linux servers"},
-			non: []string{"Tableaux</h1>", "Nouveau tableau", "Proposés par mirador", "Serveurs Linux"},
+			oui: []string{"<h1>Dashboards</h1>", "New dashboard", "Import", "Suggested by Mirador", "Linux servers"},
+			non: []string{"Tableaux</h1>", "Nouveau tableau", "Proposés par Mirador", "Serveurs Linux"},
 		},
 		"/templates": {
 			oui: []string{"<h1>Monitoring templates</h1>", "Physical machine", "Custom templates", "New template"},

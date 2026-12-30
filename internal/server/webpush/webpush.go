@@ -87,7 +87,7 @@ func (a *Abonnement) Valider() error {
 		return fmt.Errorf("%w : adresse https attendue", ErrAbonnement)
 	}
 	if !HoteConnu(u.Hostname()) {
-		return fmt.Errorf("%w : service de push « %s » inconnu de mirador", ErrAbonnement, u.Hostname())
+		return fmt.Errorf("%w : service de push « %s » inconnu de Mirador", ErrAbonnement, u.Hostname())
 	}
 	if len(a.P256dh) != tailleCleAppareil || len(a.Auth) != tailleAuth {
 		return fmt.Errorf("%w : clés de l'appareil mal formées", ErrAbonnement)

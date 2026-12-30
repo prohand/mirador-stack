@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}{{$r := $d.R}}
-<h1>{{t "Sauvegarde de mirador"}}</h1>
+<h1>{{t "Sauvegarde de Mirador"}}</h1>
 {{template "onglets-reglages" (onglet $ "sauvegardes")}}
 {{/* Retour du 21/11 (maquette validée) : résumé, destinations en cartes, heure dans le fuseau de l'interface. */}}
 <section class="carte" id="sauv-etat" data-vivant="taches"><div class="entete-carte"><h2>{{ic "activite"}}{{t "État"}}</h2>{{with $d.Derniere}}{{if egal .Statut "ok"}}<span class="pastille ok">{{t "Dernière sauvegarde réussie"}}</span>{{else if egal .Statut "echec"}}<span class="pastille erreur">{{t "Dernière sauvegarde en échec"}}</span>{{else}}<span class="pastille info">{{t (motTechnique .Statut)}}</span>{{end}}{{else}}<span class="pastille">{{t "Aucune sauvegarde"}}</span>{{end}}</div>

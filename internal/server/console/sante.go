@@ -164,7 +164,7 @@ func (c *Console) pageSante(q *req) {
 		reserverSante(&d)
 	}
 	traduireSante(q.l, &d)
-	c.rendre(q, "sante", "Santé de mirador", "sante", d)
+	c.rendre(q, "sante", "Santé de Mirador", "sante", d)
 }
 
 const detailReserve = "en panne : le détail est réservé aux administrateurs"
@@ -197,7 +197,7 @@ func (c *Console) calculerSante(ctx context.Context, t time.Time) donneesSante {
 	sondes, _ := flotte.LireSondes(ctx, c.db)
 	lues := c.sondesLues(ctx, t)
 
-	serveur := carteSante{Titre: "Serveur · mirador", Icone: "base", Sous: c.adresseInterface(ctx)}
+	serveur := carteSante{Titre: "Serveur · Mirador", Icone: "base", Sous: c.adresseInterface(ctx)}
 	serveur.Lignes = c.lignesServeur(ctx, t, sondes, lues)
 	d.Cartes = append(d.Cartes, serveur)
 
@@ -505,7 +505,7 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 }
 
 func (c *Console) ligneSauvegarde(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/settings/backups", LienTexte: "Sauvegarde de mirador"}
+	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/settings/backups", LienTexte: "Sauvegarde de Mirador"}
 	r, _ := sauvegarde.LireReglages(ctx, c.db)
 	der, trouvee, _ := sauvegarde.DerniereReussie(ctx, c.db)
 	switch {

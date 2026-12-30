@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0A0E1A">
 <meta name="color-scheme" content="dark">
 {{template "tete-app"}}
-<title>{{.Titre}} — mirador</title>
+<title>{{.Titre}} — Mirador</title>
 <link rel="stylesheet" href="{{statique "mirador.css"}}">
 <link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
 {{if eq langue "en"}}<script src="{{statique "i18n-en.js"}}" defer></script>{{end}}
@@ -19,7 +19,7 @@
 <div class="connexion-halo" aria-hidden="true"></div>
 <main class="connexion-formulaire">
   <div class="carte-seule">
-    <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3E63DD"></rect><path d="M7 20 L12.5 12.5 L17 18 L20.5 13.5 L25 20" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path></svg><span>mirador</span></div>
+    <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3E63DD"></rect><path d="M7 20 L12.5 12.5 L17 18 L20.5 13.5 L25 20" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path></svg><span>Mirador</span></div>
     {{/* Page de connexion : pas de titre visible (demande du 17/11), un titre
          caché reste pour les lecteurs d'écran. */}}{{if eq .Titre (t "Connexion")}}<h1 class="masque-visuel">{{.Titre}}</h1>{{else}}<h1 class="connexion-titre">{{.Titre}}</h1>{{end}}
     {{if .D.Erreur}}<p class="message erreur" role="alert">{{majuscule (t .D.Erreur)}}</p>{{end}}

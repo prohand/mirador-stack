@@ -6,7 +6,7 @@
 <div class="titre-page tete-tableau"><div>{{if $d.T.Icone}}<div class="titre-icone grand"><span class="puce {{if $d.T.Teinte}}{{$d.T.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{$d.T.Icone}}"></use></svg></span><h1>{{$d.T.Titre}}</h1></div>{{else}}<h1>{{$d.T.Titre}}</h1>{{end}}{{if $d.T.Description}}<p>{{$d.T.Description}}</p>{{end}}</div>
 <div class="actions">{{if .Admin}}{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/edit">{{t "Modifier"}}</a>{{else}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$d.T.Nom}}"><button name="action" value="installer" class="petit">{{t "Installer ce tableau"}}</button></form>{{end}}{{end}}
 {{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/export.json" title="{{t "Exporter ce tableau (JSON, réimportable)"}}">{{t "Exporter"}}</a>{{end}}</div></div>
-{{if not $d.Installe}}<p class="message ok">{{t "Aperçu d'un tableau proposé par mirador : il n'est pas encore dans vos tableaux."}}</p>{{end}}
+{{if not $d.Installe}}<p class="message ok">{{t "Aperçu d'un tableau proposé par Mirador : il n'est pas encore dans vos tableaux."}}</p>{{end}}
 <form method="get" class="barre-filtres" data-filtres-tel>
   {{range $d.Variables}}<label class="choix">{{.Titre}} <select name="{{.Nom}}" data-envoi-auto><option value="">{{t "tous"}}</option>{{$v := .Valeur}}{{range .Choix}}<option {{if egal . $v}}selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
   <input type="hidden" name="periode" value="{{$d.Periode}}">

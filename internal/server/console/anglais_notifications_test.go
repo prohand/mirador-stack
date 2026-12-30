@@ -52,7 +52,7 @@ func TestAnglaisNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, page, _ = b.get(cl, "/settings/notifications/templates")
-	for _, attendu := range []string{"mirador: {{.Nb}} alert(s)", "since ", "/volume1: 96% used"} {
+	for _, attendu := range []string{"Mirador: {{.Nb}} alert(s)", "since ", "/volume1: 96% used"} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("Modèles (messages en anglais) : %q absent", attendu)
 		}

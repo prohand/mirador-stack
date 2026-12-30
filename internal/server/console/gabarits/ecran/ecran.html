@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Écran mural (SPEC § 31, § 37.3, § 235). Lisible de loin : tailles en « em » sur une base qui suit la largeur de l'écran ; ecran-mural.js serre la page par étapes si tout ne tient pas sans défiler (SPEC § 235.4, § 235.7). */}}
-<header class="mur-tete"><span class="mur-logo">mirador</span>{{if $d.Site}}<span class="mur-titre-site">{{$d.Site}}</span>{{end}}<span class="mur-heure"><b>{{$d.Heure}}</b> {{$d.Jour}}</span>
+<header class="mur-tete"><span class="mur-logo">Mirador</span>{{if $d.Site}}<span class="mur-titre-site">{{$d.Site}}</span>{{end}}<span class="mur-heure"><b>{{$d.Heure}}</b> {{$d.Jour}}</span>
 <span class="mur-outils">{{/* Choix du site (SPEC § 235.8) : un écran par site, ou tous. */}}{{if gt (len $d.ChoixSites) 1}}<nav class="mur-choix-site" aria-label="{{t "Site"}}"><a href="/wall"{{if not $d.Site}} class="actif" aria-current="page"{{end}}>{{t "Tous les sites"}}</a>{{range $d.ChoixSites}}<a href="/wall?site={{.}}"{{if eq . $d.Site}} class="actif" aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>{{end}}<button type="button" class="mur-bouton" data-plein-ecran hidden>{{t "Plein écran"}}</button><a class="mur-sortir" href="/">{{t "Quitter l'écran mural"}}</a></span></header>
 {{/* Compteurs : « muettes » rangé dans la case Machines ; Sondes et Certificats comme sur la vue d'ensemble (SPEC § 235.2). */}}
 <section class="mur-compteurs">

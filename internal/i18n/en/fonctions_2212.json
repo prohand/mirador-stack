@@ -6,7 +6,7 @@
   "Pour couper l'IPAM :": "To turn IPAM off:",
   "Aucune adresse n'est relevée tant que l'IPAM n'est pas activé :": "No address is collected until IPAM is turned on:",
   "Réglages › Fonctions": "Settings › Features",
-  "Tout ce qui s'active ou se coupe dans mirador. Éteindre ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché.": "Everything that can be turned on or off in mirador. Turning off does not delete history unless stated; a device or channel already in use stays visible.",
+  "Tout ce qui s'active ou se coupe dans Mirador. Éteindre ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché.": "Everything that can be turned on or off in Mirador. Turning off does not delete history unless stated; a device or channel already in use stays visible.",
   "fonctions enregistrées": "features saved",
   "pays de vos pare-feu enregistré": "country of your firewalls saved",
   "requête invalide": "invalid request",

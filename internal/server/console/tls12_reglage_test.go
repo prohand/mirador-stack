@@ -51,7 +51,7 @@ func TestReglageTLS12(t *testing.T) {
 	// TLS fait par mirador : la case compte, appliquée tout de suite.
 	b.c.opt.TLSInterne = true
 	if _, corps, _ = b.get(c, "/security"); strings.Contains(corps, `name="tls12" value="1"  disabled`) {
-		t.Error("case TLS 1.2 grisée alors que mirador fait le TLS")
+		t.Error("case TLS 1.2 grisée alors que Mirador fait le TLS")
 	}
 	envoyer(true)
 	if !lire() || !b.c.TLS12Reglage() {

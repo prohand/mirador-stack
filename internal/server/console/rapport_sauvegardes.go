@@ -85,7 +85,7 @@ func (c *Console) texteRapportSauv(ctx context.Context, t time.Time) string {
 		jour = "Jan 2"
 	}
 	var b strings.Builder
-	b.WriteString(i18n.Tf(l, "💾 mirador · sauvegardes, semaine du %s au %s",
+	b.WriteString(i18n.Tf(l, "💾 Mirador · sauvegardes, semaine du %s au %s",
 		t.Add(-7*24*time.Hour).In(loc).Format(jour), t.Add(-time.Minute).In(loc).Format(jour)) + "\n")
 	lignes := []string{
 		i18n.Tf(l, "✅ %d %s · réussies sur 24 h : %d", len(d.Lignes), accorderL(l, len(d.Lignes), "sauvegarde(s)"), d.NbReussies24),
@@ -116,7 +116,7 @@ func (c *Console) texteRapportSauv(ctx context.Context, t time.Time) string {
 	// Base du serveur mirador : seulement si elle pose question.
 	if d.ServeurQuand == "" || len(d.ServeurNote) > 1 && d.ServeurNote[1] != "chaque jour" {
 		tout = false
-		s := i18n.T(l, "🗄️ Base du serveur mirador :") + " "
+		s := i18n.T(l, "🗄️ Base du serveur Mirador :") + " "
 		if d.ServeurQuand == "" {
 			s += i18n.T(l, "la base du serveur n'est pas sauvegardée")
 		} else {

@@ -187,7 +187,7 @@ func TestPageIntegrations(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
-	for _, m := range []string{"Agents", "Hyperviseurs", "Sauvegardes", "Vers mirador", "HetrixTools prod", "Nouveau webhook entrant", "Proxmox Backup Server", "Veeam"} {
+	for _, m := range []string{"Agents", "Hyperviseurs", "Sauvegardes", "Vers Mirador", "HetrixTools prod", "Nouveau webhook entrant", "Proxmox Backup Server", "Veeam"} {
 		if !strings.Contains(p, m) {
 			t.Errorf("« %s » absent", m)
 		}

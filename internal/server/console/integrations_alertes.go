@@ -74,7 +74,7 @@ func noteAlerteCarte(q *req, cle string) string {
 	case strings.HasPrefix(cle, "canal-"):
 		return q.T("si ce canal tombe, le canal de secours prend le relais")
 	case cle == "battement":
-		return q.T("c'est le service extérieur qui prévient si mirador s'arrête")
+		return q.T("c'est le service extérieur qui prévient si Mirador s'arrête")
 	case cle == "ipam":
 		return q.T("notification « appareil inconnu » à régler dans Réglages › IPAM")
 	}

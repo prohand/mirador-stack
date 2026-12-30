@@ -31,7 +31,7 @@
 </tr>{{end}}</tbody></table></div>
 {{if .D.AttenteCachees}}<p><a href="/machines?attente=toutes#attente">{{tf "Voir les %d autres" .D.AttenteCachees}}</a></p>{{end}}
 {{if and .Admin (gt (len .D.EnAttente) 1)}}<form method="post" action="/machines/bulk" class="approuver-tout">{{template "csrf" .CSRF}}<input type="hidden" name="jusqua" value="{{.D.AttenteMaxID}}">{{$tout := (tf "Approuver les %d machines en attente, avec leur site, type et groupe actuels ?" (len .D.EnAttente))}}<button name="action" value="approuver_tout" data-code data-confirmer="{{$tout}}">{{tf "Approuver les %d (site, type et groupe gardés)" (len .D.EnAttente)}}</button></form>{{end}}
-<p class="aide"><small class="aide">{{t "Une par une : approuver donne un jeton à la machine. Les pastilles orange sont des indices, rien n'est bloqué."}} {{template "plus" "aide.md#machines-en-attente"}}</small></p>
+<p class="aide"><small class="aide">{{t "Approuver donne un jeton à la machine. Quand plusieurs attendent, un bouton les approuve toutes. Les pastilles orange sont des indices, rien n'est bloqué."}} {{template "plus" "aide.md#machines-en-attente"}}</small></p>
 </details>{{end}}</div>
 
 {{/* Une seule barre (SPEC § 265) : recherche, état, « Site, groupe ▾ » et « Affichage ▾ » repliés (avant : quatre groupes de réglages sur deux lignes). */}}<form method="get" action="/machines" class="filtres-machines">

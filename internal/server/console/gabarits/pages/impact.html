@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}{{$m := $d.M}}
 <div class="titre-page"><h1>{{tf "Si %s s'arrête" $m.Nom}}</h1><div class="actions">{{if $.Admin}}<a class="bouton secondaire" href="/mute?maintenance={{printf "machine:%s" $m.Nom | urlquery}}#maintenance">{{t "Prévoir une maintenance"}}</a>{{end}}<a class="bouton secondaire" href="{{lienMachine $m.Nom}}">{{t "Page de la machine"}}</a></div></div>
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
-{{if $d.Rien}}<section class="carte"><p class="vide ok">{{t "D'après ce que mirador connaît, rien d'autre ne tombe avec elle."}}</p></section>{{end}}
+{{if $d.Rien}}<section class="carte"><p class="vide ok">{{t "D'après ce que Mirador connaît, rien d'autre ne tombe avec elle."}}</p></section>{{end}}
 {{with $d.Roles}}<section class="carte"><h2>{{ic "attention"}}{{t "À savoir avant"}}</h2><ul>{{range .}}<li class="texte-attention">{{.}}</li>{{end}}</ul></section>{{end}}
 {{if or $d.Tombent $d.Invites}}<section class="carte"><h2>{{ic "machines"}}{{t "Machines et VM"}} <small class="doux">{{add (add (len $d.Tombent) $d.Plus) $d.NbInvites}}</small></h2>
 {{if $d.Tombent}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Machine"}}</th><th>{{t "Pourquoi"}}</th></tr></thead><tbody>
@@ -18,7 +18,7 @@
 {{if $d.Taches}}<p>{{t "Prévues dans les 24 heures, manquées si l'arrêt dure :"}}</p><ul>{{range $d.Taches}}<li><b>{{.Nom}}</b> <span class="doux">{{.Machine}}</span> {{dateS .Quand.Unix}}</li>{{end}}</ul>{{if $d.PlusTaches}}<p class="doux">{{tf "%d de plus, pas montrées." $d.PlusTaches}}</p>{{end}}{{end}}</section>{{end}}
 {{with $d.Besoins}}<section class="carte"><h2>{{ic "schema"}}{{tf "Ce dont %s a besoin" $m.Nom}}</h2><p class="sous">{{t "À avoir en marche pour qu'elle redémarre bien."}}</p><ul>{{range .}}<li><a href="{{lienMachine .Avec}}">{{tf .Texte .Avec}}</a></li>{{end}}</ul></section>{{end}}
 <ul class="aide"><li>{{t "Trouvé d'après les hôtes des VM, le schéma réseau, les dossiers partagés montés et les dépendances écrites dans Silences."}}</li>
-<li>{{t "Un lien que mirador ne connaît pas n'est pas ici : l'ajouter dans Silences › Dépendances."}}</li>
+<li>{{t "Un lien que Mirador ne connaît pas n'est pas ici : l'ajouter dans Silences › Dépendances."}}</li>
 <li>{{t "Branchée derrière : elle peut rester allumée, mais plus personne ne la joint. Un second câble n'est pas compté."}}</li></ul>
 <p class="aide">{{template "plus" "aide.md#si-elle-s-arrete"}}</p>
 {{end}}

@@ -34,7 +34,7 @@ var correctionsExpr = map[string]correction{
 	// jours comme avant pour Let's Encrypt (90 jours).
 	"(mirador_collecteur_certificat_fin_timestamp_seconds - time()) / 86400 < 14": {
 		nouvelle: exprCertificatSyslog,
-		note:     "expression corrigée par mirador (SPEC § 391) : limite adaptée à la durée du certificat",
+		note:     "expression corrigée par Mirador (SPEC § 391) : limite adaptée à la durée du certificat",
 	},
 	// AgentMuet (défaut vu le 18/11, coupure du 16/11) : lag() ne voit que
 	// les points des dernières 24 h. Après 24 h sans aucune donnée, la série
@@ -49,7 +49,7 @@ var correctionsExpr = map[string]correction{
 	// Coût : une série par machine, un point par minute ; rien à relire sur 24 h.
 	"min by (instance) (lag(node_uname_info[1d])) > 60": {
 		nouvelle: ExprAgentMuet,
-		note:     "expression corrigée par mirador (SPEC § 45, § 245) : l'alerte ne se ferme plus seule après 24 h sans données, seuil adapté au rythme d'envoi",
+		note:     "expression corrigée par Mirador (SPEC § 45, § 245) : l'alerte ne se ferme plus seule après 24 h sans données, seuil adapté au rythme d'envoi",
 	},
 	normaliserExpr(exprBaseInjoignable406): {nouvelle: exprBaseInjoignable, note: noteBases431},
 	normaliserExpr(exprBaseConnexions406):  {nouvelle: exprBaseConnexions, note: noteBases431},
@@ -76,16 +76,16 @@ var correctionsExpr = map[string]correction{
 		note:     noteTraficWebSilence,
 	},
 	normaliserExpr(exprTraficWebSilence460): {nouvelle: exprTraficWebSilence,
-		note: "expression corrigée par mirador (retour du 27/12) : le lieu de la machine n'est plus pris pour un site web"},
+		note: "expression corrigée par Mirador (retour du 27/12) : le lieu de la machine n'est plus pris pour un site web"},
 	// Sondes (retour du 19/12, SPEC § 244) : voir ExprSondeEnEchec.
 	ExprSondeEnEchec1912:    {nouvelle: ExprSondeEnEchec, note: noteSondes1912},
 	exprSondeLente1912:      {nouvelle: ExprSondeLente, note: noteSondes1912},
 	exprSondeCertificat1912: {nouvelle: ExprSondeCertificat, note: noteSondes1912},
 	normaliserExpr(exprServeurDisque506): {nouvelle: exprServeurDisque,
-		note: "expression corrigée par mirador (SPEC § 506) : une seule grosse écriture ne fait plus d'alerte, le disque doit se remplir pendant 6 heures"},
+		note: "expression corrigée par Mirador (SPEC § 506) : une seule grosse écriture ne fait plus d'alerte, le disque doit se remplir pendant 6 heures"},
 	exprDisqueLent0636: {
 		nouvelle: exprDisqueLent,
-		note:     "expression corrigée par mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition",
+		note:     "expression corrigée par Mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition",
 	},
 }
 
@@ -112,7 +112,7 @@ const exprDisqueLent0636 = `(rate(node_disk_read_time_seconds_total[5m]) + rate(
 	` > 0.2 and (rate(node_disk_reads_completed_total[5m]) + rate(node_disk_writes_completed_total[5m])) > 1`
 
 // noteDoublons : note des règles corrigées le 28/11 (revue de sécurité, H1).
-const noteDoublons = "expression corrigée par mirador (revue du 28/11) : une série en double envoyée par une machine ne met plus la règle en erreur"
+const noteDoublons = "expression corrigée par Mirador (revue du 28/11) : une série en double envoyée par une machine ne met plus la règle en erreur"
 
 // correctionsPour : règles mirador posées sans durée « pendant » alors
 // qu'il en faut une (expression d'origine → durée et note). Appliqué
@@ -127,7 +127,7 @@ var correctionsPour = map[string]struct {
 	// 30 min : une coupure courte ne fait plus d'alerte ; un vrai échec
 	// (retour arrière) dure, lui, jusqu'à la version suivante.
 	"mirador_machine_maj_echec == 1": {Duree(30 * time.Minute),
-		"durée « pendant » ajoutée par mirador (SPEC § 61) : une vérification ratée une fois ne fait plus d'alerte"},
+		"durée « pendant » ajoutée par Mirador (SPEC § 61) : une vérification ratée une fois ne fait plus d'alerte"},
 	// TraficWebSilence (SPEC § 223) : clé = expression déjà corrigée
 	// (correctionsExpr passe avant) ; note déjà posée avec l'expression.
 	normaliserExpr(exprTraficWebSilence): {Duree(15 * time.Minute), ""},
@@ -144,7 +144,7 @@ var correctionsPourRemplacee = map[string]struct{ avant, apres Duree }{
 }
 
 // noteTraficWebSilence : note de la correction du 15/12 (SPEC § 223).
-const noteTraficWebSilence = "règle corrigée par mirador (retour du 15/12) : plus d'alerte pour un site peu visité ; " +
+const noteTraficWebSilence = "règle corrigée par Mirador (retour du 15/12) : plus d'alerte pour un site peu visité ; " +
 	"silence de 30 min, seulement si le trafic d'hier était continu"
 
 // AgentMuet (revue du 19/12, SPEC § 245) : le seuil fixe de 60 s faisait
@@ -175,7 +175,7 @@ const (
 		"min by (instance) (lag(node_uname_info[1d])) > 840\n" +
 		"or on (instance)\n" +
 		"max by (instance) (time() - " + MetriqueDerniereReception + ") > 82800"
-	noteAgentMuet245 = "expression corrigée par mirador (SPEC § 245) : seuil de deux relevés manqués, d'après le rythme d'envoi de la machine"
+	noteAgentMuet245 = "expression corrigée par Mirador (SPEC § 245) : seuil de deux relevés manqués, d'après le rythme d'envoi de la machine"
 	descrAgentMuet45 = "Aucune donnée depuis plus d'une minute : agent arrêté, machine éteinte ou lien coupé. " +
 		"Les alertes moins graves de la machine sont mises en sourdine pendant ce temps."
 	descrAgentMuet = "Aucune donnée depuis deux relevés (1 minute au moins) : agent arrêté, machine éteinte ou lien coupé. " +
@@ -221,7 +221,7 @@ const (
 	resumeServeurDisque   = "Au rythme des 6 dernières heures, le disque du serveur sera plein dans moins de 3 jours"
 	descrServeurDisque506 = "Le disque se remplit plus vite que prévu (brief, conservation des données). Vérifier la page " +
 		"« Conservation des données » : plafonds de taille, volume de logs par jour."
-	descrServeurDisque = "Le disque se remplit sans arrêt depuis 6 heures. La page « Conservation des données » dit si c'est mirador " +
+	descrServeurDisque = "Le disque se remplit sans arrêt depuis 6 heures. La page « Conservation des données » dit si c'est Mirador " +
 		"ou « Autres fichiers ». Pour ces derniers, sur le serveur : docker system df (images et cache) et journalctl --disk-usage."
 )
 
@@ -321,7 +321,7 @@ const (
 		` < max by (instance, sonde, cible) (last_over_time(mirador_sonde_certificat_alerte_jours[65m]))`
 	exprSondeCertificat1912 = `(max by (instance, sonde, cible) (mirador_sonde_certificat_fin_timestamp_seconds) - time()) / 86400` +
 		` < max by (instance, sonde, cible) (mirador_sonde_certificat_alerte_jours)`
-	noteSondes1912 = "expression corrigée par mirador (retour du 19/12, SPEC § 244) : sondes réglées à plus de 5 min entre deux essais"
+	noteSondes1912 = "expression corrigée par Mirador (retour du 19/12, SPEC § 244) : sondes réglées à plus de 5 min entre deux essais"
 )
 
 const (
@@ -344,7 +344,7 @@ const (
 
 // noteWebhook274 : la fin annoncée par l'outil était ignorée tant que la
 // machine rattachée ne répondait pas (réglage « garder » par défaut).
-const noteWebhook274 = "corrigée par mirador (SPEC § 274) : la fin annoncée par l'outil ferme l'alerte même si la machine est muette"
+const noteWebhook274 = "corrigée par Mirador (SPEC § 274) : la fin annoncée par l'outil ferme l'alerte même si la machine est muette"
 
 // reglesEvenement : règles sur une série écrite par le serveur pour un
 // événement passé → mesure lue. Avec le réglage « garder », l'alerte d'une
@@ -379,7 +379,7 @@ var reglesEvenement = map[string]string{
 // choisi ensuite par l'utilisateur est respecté.
 const cleEvenements = "alertes_evenements_fermer"
 
-const noteEvenement = "corrigée par mirador (revue du 25/12) : l'alerte se ferme quand l'événement est passé, même si la machine est muette"
+const noteEvenement = "corrigée par Mirador (revue du 25/12) : l'alerte se ferme quand l'événement est passé, même si la machine est muette"
 
 // normaliserExpr : espaces et retours à la ligne réduits à un espace.
 func normaliserExpr(expr string) string {
@@ -416,8 +416,9 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 			r.Note += " ; " + note
 		}
 	}
+	majuscules := textesAvantMajuscule()
 	for _, r := range regles {
-		corrigee := false
+		corrigee := majusculeRegle(&r, majuscules) // d'abord : les notes sont comparées plus bas
 		if nouvelle, note, ok := corrigerExpr(r.Expr); ok {
 			r.Expr = nouvelle
 			ajouterNote(&r, note)
@@ -529,7 +530,7 @@ func RenommerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 		if r.Description == x.descriptionAvant {
 			r.Description = textesApplication[x.nouveau][1]
 		}
-		note := "renommée par mirador (SPEC § 65) : ancien nom " + x.ancien
+		note := "renommée par Mirador (SPEC § 65) : ancien nom " + x.ancien
 		if r.Note == "" {
 			r.Note = note
 		} else {

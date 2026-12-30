@@ -71,7 +71,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
 
   if (!possible) {
     if (bouton) { bouton.disabled = true; }
-    dire(T("Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad : installer d'abord mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvrir cette page depuis l'application."));
+    dire(T("Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad : installer d'abord Mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvrir cette page depuis l'application."));
     return;
   }
 

@@ -36,7 +36,7 @@ var (
 	errDroits       = errors.New("accès interdit : le compte n'a pas le droit de lecture")
 	errEmpreinte    = errors.New("certificat du serveur différent de l'empreinte épinglée")
 	errReponse      = errors.New("réponse illisible ou trop grande")
-	errSecret       = errors.New("mot de passe non déchiffré par le serveur mirador")
+	errSecret       = errors.New("mot de passe non déchiffré par le serveur Mirador")
 	errAPI          = errors.New("API introuvable à cette adresse (port ou version)")
 )
 

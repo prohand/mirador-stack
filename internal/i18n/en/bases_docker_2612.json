@@ -8,7 +8,7 @@
   "Un administrateur voit ici le bloc à coller.": "An administrator sees the block to paste here.",
   "À coller sur": "To paste on",
   ", avec un compte qui a droit à Docker (root) :": ", with an account allowed to use Docker (root):",
-  "Le mot de passe est fabriqué sur la machine : mirador ne le voit pas. Le bloc peut être relancé sans risque.": "The password is made on the machine: mirador never sees it. The block can safely be run again.",
+  "Le mot de passe est fabriqué sur la machine : Mirador ne le voit pas. Le bloc peut être relancé sans risque.": "The password is made on the machine: Mirador never sees it. The block can safely be run again.",
   "Sous Docker": "In Docker",
   "rien à remplir ici. L'agent de la machine trouve les bases et cette page donne le bloc à coller. Elles n'apparaissent pas ? Mettre l'agent à jour, et vérifier qu'il lit Docker (page Conteneurs).": "nothing to fill in here. The machine's agent finds the databases and this page gives the block to paste. Not showing up? Update the agent, and check that it reads Docker (Containers page).",
   "Taille de chaque base": "Size of each database",

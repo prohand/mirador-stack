@@ -18,7 +18,7 @@ func TestPageModelesMessages(t *testing.T) {
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	ctx := context.Background()
 	_, corps, _ := b.get(c, "/settings/notifications/templates?type=alerte")
-	for _, attendu := range []string{"Modèle par défaut de mirador", `name="corps"`, "Aperçu (alertes d", `data-onglet="ntfy"`, "<b>Disque presque plein</b>", "Résolution"} {
+	for _, attendu := range []string{"Modèle par défaut de Mirador", `name="corps"`, "Aperçu (alertes d", `data-onglet="ntfy"`, "<b>Disque presque plein</b>", "Résolution"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}

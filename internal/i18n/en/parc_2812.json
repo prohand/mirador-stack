@@ -42,7 +42,7 @@
   "Disques à remplacer": "Disks to replace",
   "Disques, mises à jour et échéances : état de maintenant.": "Disks, updates and deadlines: state right now.",
   "Disques, mises à jour et échéances : état à la fin du mois.": "Disks, updates and deadlines: state at the end of the month.",
-  "Donné à chaque VM, comparé à ce qui lui a vraiment servi sur 30 jours. mirador ne change rien : il propose.": "What each VM is given, compared with what it really used over 30 days. mirador changes nothing: it only suggests.",
+  "Donné à chaque VM, comparé à ce qui lui a vraiment servi sur 30 jours. Mirador ne change rien : il propose.": "What each VM is given, compared with what it really used over 30 days. Mirador changes nothing: it only suggests.",
   "Départ": "Departure",
   "Dépassées": "Overdue",
   "ESXi, Hyper-V, libvirt : régler l'hôte sur la page du collecteur.": "ESXi, Hyper-V, libvirt: set up the host on the collector's page.",

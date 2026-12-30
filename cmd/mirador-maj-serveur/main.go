@@ -30,7 +30,7 @@ import (
 	"mirador-stack/internal/version"
 )
 
-const aide = `mirador-maj-serveur : mise à jour du serveur mirador depuis l'interface
+const aide = `mirador-maj-serveur : mise à jour du serveur Mirador depuis l'interface
 
   appliquer [-config FICHIER]   traite la demande déposée par le serveur
   verifier  [-config FICHIER]   contrôle l'installation, sans rien changer

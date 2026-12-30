@@ -417,8 +417,8 @@ func ReglesMirador() []Regle {
 		m(Regle{Nom: "SauvegardeIllisible", Groupe: "mirador",
 			Expr:    `mirador_sauvegarde_illisible == 1`,
 			Gravite: Critique,
-			Resume:  "La dernière sauvegarde de mirador ne se relit pas",
-			Description: "Chaque semaine, mirador relit en entier sa dernière sauvegarde. Celle-ci est abîmée : elle ne pourrait pas être restaurée. " +
+			Resume:  "La dernière sauvegarde de Mirador ne se relit pas",
+			Description: "Chaque semaine, Mirador relit en entier sa dernière sauvegarde. Celle-ci est abîmée : elle ne pourrait pas être restaurée. " +
 				"Vérifier le disque du serveur (smartctl, journal du noyau), puis lancer « Sauvegarder maintenant ». La nouvelle est relue aussitôt : " +
 				"l'alerte se ferme si elle est bonne.",
 			Note: "SPEC § 520"}),
@@ -426,7 +426,7 @@ func ReglesMirador() []Regle {
 			Expr:    `mirador_sauvegarde_copie_illisible == 1`,
 			Gravite: Critique,
 			Resume:  "La copie de sauvegarde sur {{ $labels.destination }} ne se relit pas",
-			Description: "Une fois par mois, mirador télécharge et relit sa dernière copie distante. Celle-ci est abîmée ou absente : " +
+			Description: "Une fois par mois, Mirador télécharge et relit sa dernière copie distante. Celle-ci est abîmée ou absente : " +
 				"elle ne servirait à rien si le serveur était perdu. Vérifier la destination (disque, place, règle qui efface les fichiers), puis lancer " +
 				"« Sauvegarder maintenant ». La nouvelle copie est relue aussitôt : l'alerte se ferme si elle est bonne.",
 			Note: "SPEC § 532"}),
@@ -589,7 +589,7 @@ func ReglesMirador() []Regle {
 			Expr:    `max by (adresse, port, service) (mirador_cyber_port_internet) == 1`,
 			Gravite: Avertissement,
 			Resume:  "Nouveau port joignable depuis Internet : {{ $labels.adresse }}, tcp/{{ $labels.port }} {{ $labels.service }}",
-			Description: "Le serveur mirador a pu s'y connecter, alors que ce port n'était pas ouvert au test d'avant. " +
+			Description: "Le serveur Mirador a pu s'y connecter, alors que ce port n'était pas ouvert au test d'avant. " +
 				"Si ce n'est pas voulu : le fermer sur le pare-feu ou la box. Détail : page Cybersécurité, onglet Vu d'Internet.",
 			Note: "SPEC § 367"}),
 		m(Regle{Nom: "AdresseSurListeNoire", Groupe: "securite",
@@ -703,14 +703,14 @@ func ReglesMirador() []Regle {
 		m(Regle{Nom: "PangolinIllisible", Groupe: "reseau",
 			Expr: `max by (serveur) (mirador_pangolin_joignable) == 0`, Pour: Duree(15 * time.Minute),
 			Gravite:     Avertissement,
-			Resume:      "Le serveur Pangolin {{ $labels.serveur }} ne répond plus à mirador",
+			Resume:      "Le serveur Pangolin {{ $labels.serveur }} ne répond plus à Mirador",
 			Description: "L'état de ses tunnels n'est plus connu. Raison exacte : page Tunnels. Serveur arrêté, API éteinte, ou clé retirée.",
 			Note:        "SPEC § 411"}),
 		// CrowdSec (SPEC § 504).
 		m(Regle{Nom: "CrowdsecIllisible", Groupe: "securite",
 			Expr: `max by (serveur) (mirador_crowdsec_joignable) == 0`, Pour: Duree(15 * time.Minute),
 			Gravite: Avertissement,
-			Resume:  "CrowdSec {{ $labels.serveur }} ne répond plus à mirador",
+			Resume:  "CrowdSec {{ $labels.serveur }} ne répond plus à Mirador",
 			Description: "Ses alertes et ses bannissements ne sont plus à jour ici, et un CrowdSec arrêté ne détecte plus rien. " +
 				"Raison exacte : page CrowdSec. Service arrêté, compte supprimé, ou adresse changée.",
 			Note: "SPEC § 504"}),
@@ -731,8 +731,8 @@ func ReglesMirador() []Regle {
 		m(Regle{Nom: "MailIllisible", Groupe: "messagerie",
 			Expr: `max by (serveur) (mirador_mail_joignable) == 0`, Pour: Duree(15 * time.Minute),
 			Gravite:     Avertissement,
-			Resume:      "Le serveur de messagerie {{ $labels.serveur }} ne répond plus à mirador",
-			Description: "Raison exacte : page Messagerie. Clé de l'API retirée, adresse du serveur mirador plus autorisée, ou serveur arrêté.",
+			Resume:      "Le serveur de messagerie {{ $labels.serveur }} ne répond plus à Mirador",
+			Description: "Raison exacte : page Messagerie. Clé de l'API retirée, adresse du serveur Mirador plus autorisée, ou serveur arrêté.",
 			Note:        "SPEC § 375"}),
 		m(Regle{Nom: "MailFileAttente", Groupe: "messagerie",
 			Expr: `max by (serveur) (mirador_mail_file_differes) > 20`, Pour: Duree(30 * time.Minute),
@@ -927,7 +927,7 @@ func ReglesMirador() []Regle {
 			Expr:    `max by (instance, utilisateur) (mirador_cyber_win_journal_vide) == 1`,
 			Gravite: Critique,
 			Resume:  "Journal de sécurité de Windows effacé sur {{ $labels.instance }} par {{ $labels.utilisateur }}",
-			Description: "Presque jamais voulu : un attaquant l'efface pour cacher ses traces. Les événements déjà envoyés sont toujours dans mirador " +
+			Description: "Presque jamais voulu : un attaquant l'efface pour cacher ses traces. Les événements déjà envoyés sont toujours dans Mirador " +
 				"(Cybersécurité, onglet Chronologie).",
 			Note: "SPEC § 359"}),
 		// Alertes sur les logs, écrites dans l'interface (SPEC § 354) : une

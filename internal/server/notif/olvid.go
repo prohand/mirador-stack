@@ -213,7 +213,7 @@ func causeInjoignable(msg string) string {
 	switch {
 	case strings.Contains(m, "no such host"), strings.Contains(m, "server misbehaving"),
 		strings.Contains(m, "name resolution"):
-		return " (nom introuvable : conteneur absent, ou pas sur le même réseau Docker que mirador)"
+		return " (nom introuvable : conteneur absent, ou pas sur le même réseau Docker que Mirador)"
 	case strings.Contains(m, "connection refused"):
 		return " (port fermé : daemon arrêté, ou encore en démarrage)"
 	case strings.Contains(m, "no route to host"), strings.Contains(m, "network is unreachable"),

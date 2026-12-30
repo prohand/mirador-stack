@@ -140,7 +140,7 @@ func (c *Console) sauvegardesCyber(ctx context.Context, t time.Time) []groupeCyb
 	const page, voir = "/backups", "Sauvegardes"
 	// Aucune sauvegarde lue nulle part : un seul point, pas un par machine.
 	aucune := groupeCyber{Gravite: "attention", Titre: "Aucune sauvegarde connue",
-		Aide: "mirador reconnaît Proxmox Backup Server, vzdump, Veeam, restic, borg et les tâches qui ont « sauvegarde » dans leur nom. Déjà en place autrement : le dire sur la page Sauvegardes."}
+		Aide: "Mirador reconnaît Proxmox Backup Server, vzdump, Veeam, restic, borg et les tâches qui ont « sauvegarde » dans leur nom. Déjà en place autrement : le dire sur la page Sauvegardes."}
 	if len(d.MachinesSans) > 0 && d.NbSuivies == 0 && len(d.Copies) == 0 && len(d.SansSauvegarde) == 0 && len(d.Manuelles) == 0 {
 		aucune.Lignes = []ligneCyber{{Texte: "machines sans sauvegarde visible", Cle: "sauv-rien|parc", Lien: page, Voir: voir}}
 		d.MachinesSans = nil

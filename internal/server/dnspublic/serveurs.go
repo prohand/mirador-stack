@@ -85,7 +85,7 @@ func (c Certificat) Vue(t time.Time) Point {
 }
 
 const (
-	portMuet    = "pas de réponse depuis mirador"
+	portMuet    = "pas de réponse depuis Mirador"
 	sansInverse = "aucun nom : des mails seront refusés"
 )
 

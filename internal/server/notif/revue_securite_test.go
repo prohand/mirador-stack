@@ -29,8 +29,8 @@ func messageAvecLogs(lignes ...string) *Message {
 // Revue du 28/11 (M5) : ni mention ni faux lien venus des logs, sur les
 // formats de messagerie du webhook.
 func TestWebhookSansMentions(t *testing.T) {
-	m := messageAvecLogs("Invalid user @everyone from 203.0.113.9", "<!channel> [Connexion mirador](https://piege.example/) ``` fin",
-		"<https://piege.example/|Connexion mirador> & co")
+	m := messageAvecLogs("Invalid user @everyone from 203.0.113.9", "<!channel> [Connexion Mirador](https://piege.example/) ``` fin",
+		"<https://piege.example/|Connexion Mirador> & co")
 	o := Mise{Lien: "https://mirador.example.org"}
 
 	// Discord : aucune mention permise, logs en bloc de code fermé.
@@ -70,7 +70,7 @@ func TestWebhookSansMentions(t *testing.T) {
 			t.Errorf("slack : %q présent :\n%s", interdit, s.Text)
 		}
 	}
-	for _, attendu := range []string{"&lt;!channel&gt;", "&lt;https://piege.example/|Connexion mirador&gt; &amp; co", "@\u200beveryone"} {
+	for _, attendu := range []string{"&lt;!channel&gt;", "&lt;https://piege.example/|Connexion Mirador&gt; &amp; co", "@\u200beveryone"} {
 		if !strings.Contains(s.Text, attendu) {
 			t.Errorf("slack : %q absent :\n%s", attendu, s.Text)
 		}

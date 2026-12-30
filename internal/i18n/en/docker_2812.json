@@ -11,7 +11,7 @@
   "Pas de relevé, agent à mettre à jour": "No reading, agent to update",
   "Place à récupérer": "Space to reclaim",
   "Projet": "Project",
-  "Relevé une fois par heure. mirador ne supprime rien : il donne les commandes.": "Read once an hour. mirador deletes nothing: it gives you the commands.",
+  "Relevé une fois par heure. Mirador ne supprime rien : il donne les commandes.": "Read once an hour. Mirador deletes nothing: it gives you the commands.",
   "Rien à récupérer": "Nothing to reclaim",
   "Rien à récupérer : toutes les images et tous les volumes servent.": "Nothing to reclaim: every image and every volume is in use.",
   "Tailles environ : une partie commune à plusieurs images n'est rendue que si toutes partent.": "Approximate sizes: a part shared by several images is only freed if they all go.",

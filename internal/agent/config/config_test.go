@@ -150,7 +150,7 @@ func TestSiteEnvFacultatifsAvecMirador(t *testing.T) {
 	avec := "MIRADOR_NOM=srv-test\nMIRADOR_SERVEUR=https://ingest.example.org\nMIRADOR_FICHIER_TOKEN=/var/lib/mirador-agent/token\n"
 	a, err := Lire(strings.NewReader(avec))
 	if err != nil || a.Site != "" || a.Env != "" {
-		t.Fatalf("mode mirador sans site ni env : %v", err)
+		t.Fatalf("mode Mirador sans site ni env : %v", err)
 	}
 	if _, err := Lire(strings.NewReader("MIRADOR_NOM=srv-test\nMIRADOR_URL_METRIQUES=https://ingest.example.org/api/v1/write\n")); err == nil {
 		t.Error("site et env vides acceptés sans mirador-server")

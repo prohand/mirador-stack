@@ -21,8 +21,8 @@
   "fichier": "file",
   "lecture pas finie": "reading not finished",
   "relue %s, une fois par semaine": "read back %s, once a week",
-  "Sauvegarde de mirador illisible": "Mirador backup unreadable",
-  "La dernière sauvegarde de mirador ne se relit pas": "The last mirador backup cannot be read back",
-  "Chaque semaine, mirador relit en entier sa dernière sauvegarde. Celle-ci est abîmée : elle ne pourrait pas être restaurée. Vérifier le disque du serveur (smartctl, journal du noyau), puis lancer « Sauvegarder maintenant ». La nouvelle est relue aussitôt : l'alerte se ferme si elle est bonne.": "Every week, mirador reads its last backup back in full. This one is damaged: it could not be restored. Check the server's disk (smartctl, kernel log), then run \"Back up now\". The new one is read back at once: the alert closes if it is good.",
+  "Sauvegarde de Mirador illisible": "Mirador backup unreadable",
+  "La dernière sauvegarde de Mirador ne se relit pas": "The last Mirador backup cannot be read back",
+  "Chaque semaine, Mirador relit en entier sa dernière sauvegarde. Celle-ci est abîmée : elle ne pourrait pas être restaurée. Vérifier le disque du serveur (smartctl, journal du noyau), puis lancer « Sauvegarder maintenant ». La nouvelle est relue aussitôt : l'alerte se ferme si elle est bonne.": "Every week, Mirador reads its last backup back in full. This one is damaged: it could not be restored. Check the server's disk (smartctl, kernel log), then run \"Back up now\". The new one is read back at once: the alert closes if it is good.",
   "Connexions SSH ratées dans les logs": "Failed SSH logins in the logs"
 }

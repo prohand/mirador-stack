@@ -75,7 +75,7 @@ func (c *Console) reseauxMirador(ctx context.Context) (map[string]string, error)
 	out := map[string]string{}
 	noter := func(adresse, nom string) {
 		if a, err := netip.ParseAddr(adresse); err == nil && nom != "" {
-			out[messagerie.Reseau(a.WithZone("").String())] = nom + " (mirador)"
+			out[messagerie.Reseau(a.WithZone("").String())] = nom + " (Mirador)"
 		}
 	}
 	appareils, err := auth.ListerConfiance(ctx, c.db)
@@ -183,11 +183,11 @@ func (c *Console) bloquerPartout(q *req, d *donneesMail, cibles []string) error 
 		return err
 	}
 	if !sur {
-		return errors.New("pas encore une semaine de connexions réussies vues : mirador ne peut pas dire si c'est un de vos utilisateurs")
+		return errors.New("pas encore une semaine de connexions réussies vues : Mirador ne peut pas dire si c'est un de vos utilisateurs")
 	}
 	for _, ip := range cibles {
 		if compte := connues[ip]; compte != "" {
-			return fmt.Errorf("%s : %s s'est déjà connecté depuis ce réseau, rien n'est bloqué dans mirador", ip, compte)
+			return fmt.Errorf("%s : %s s'est déjà connecté depuis ce réseau, rien n'est bloqué dans Mirador", ip, compte)
 		}
 	}
 	c.verrouBlocage.Lock()

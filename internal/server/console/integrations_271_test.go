@@ -16,12 +16,12 @@ func TestPageIntegrationsSimple(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, p, _ := b.get(c, "/integrations")
-	for _, absent := range []string{`class="kpis kpis-integ"`, `<p class="sous">Tout ce que mirador relève`, `class="int-cacher" title=`} {
+	for _, absent := range []string{`class="kpis kpis-integ"`, `<p class="sous">Tout ce que Mirador relève`, `class="int-cacher" title=`} {
 		if strings.Contains(p, absent) {
 			t.Errorf("%q encore présent", absent)
 		}
 	}
-	for _, attendu := range []string{`<h1 title="Tout ce que mirador relève`, `<details class="int-a-ajouter"><summary><b>+ `} {
+	for _, attendu := range []string{`<h1 title="Tout ce que Mirador relève`, `<details class="int-a-ajouter"><summary><b>+ `} {
 		if !strings.Contains(p, attendu) {
 			t.Errorf("%q absent", attendu)
 		}

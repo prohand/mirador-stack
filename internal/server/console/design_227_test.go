@@ -30,13 +30,13 @@ func TestNavigation227(t *testing.T) {
 		t.Error("dernière machine : pas de suivante attendue, web2 en précédente")
 	}
 	for chemin, titre := range map[string]string{
-		"/mute":            "<title>Silences et maintenances — mirador</title>",
-		"/security":        "<title>Sécurité de l&#39;interface · Réglages — mirador</title>",
-		"/settings/ipam":   "<title>IPAM · Réglages — mirador</title>",
-		"/ipam":            "<title>IPAM — mirador</title>",
+		"/mute":            "<title>Silences et maintenances — Mirador</title>",
+		"/security":        "<title>Sécurité de l&#39;interface · Réglages — Mirador</title>",
+		"/settings/ipam":   "<title>IPAM · Réglages — Mirador</title>",
+		"/ipam":            "<title>IPAM — Mirador</title>",
 		"/templates":       `href="/templates">Modèles de surveillance</a>`,
 		"/web-traffic":     "",
-		"/settings/server": "· Réglages — mirador</title>",
+		"/settings/server": "· Réglages — Mirador</title>",
 	} {
 		code, corps, _ := b.get(c, chemin)
 		if code != 200 || titre == "" {

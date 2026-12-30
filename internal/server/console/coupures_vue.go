@@ -29,7 +29,7 @@ var libellesCauses = map[string]string{
 	protocole.CauseHorloge:     "horloge de la machine trop décalée",
 	protocole.CauseLimite:      "trop de requêtes (limite du serveur)",
 	protocole.CauseOccupe:      "serveur occupé",
-	protocole.CausePasserelle:  "reverse proxy sans réponse de mirador",
+	protocole.CausePasserelle:  "reverse proxy sans réponse de Mirador",
 	protocole.CauseHTTP:        "réponse inattendue du serveur",
 	protocole.CauseReseau:      "erreur réseau",
 }

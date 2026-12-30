@@ -47,7 +47,7 @@ const (
 
 // FormatsWebhook : formats proposés dans l'interface (code, nom).
 var FormatsWebhook = [][2]string{
-	{FormatJSON, "JSON mirador (alertes, gravité, liens)"},
+	{FormatJSON, "JSON Mirador (alertes, gravité, liens)"},
 	{FormatDiscord, "Discord"},
 	{FormatGotify, "Gotify"},
 	{FormatMatrix, "Matrix"},
@@ -280,7 +280,7 @@ func titreCourt(m *Message, o Mise) string {
 		return t
 	}
 	l, dp := o.Langue, deuxPoints(o.Langue)
-	titre := "mirador"
+	titre := "Mirador"
 	switch {
 	case m.Systeme != "":
 	case m.titreSite(l) != "":

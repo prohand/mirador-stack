@@ -371,21 +371,21 @@ func ModeleDepartL(l i18n.Langue, typ string) Modele {
 	depuis := i18n.T(l, "depuis {{.Depuis}} ({{.Duree}})")
 	switch typ {
 	case ModeleResolution:
-		return Modele{Titre: "✅ mirador" + dp + i18n.T(l, "{{.Nb}} résolue(s)"),
+		return Modele{Titre: "✅ Mirador" + dp + i18n.T(l, "{{.Nb}} résolue(s)"),
 			Corps: "{{range .Resolues}}✅ {{.Titre}}{{if .Machine}} · {{.Machine}}{{end}}\n" +
 				i18n.T(l, "fin {{.Fin}} (durée {{.Duree}})") + "\n\n{{end}}"}
 	case ModeleRappel:
-		return Modele{Titre: "🔁 mirador" + dp + i18n.T(l, "toujours en cours"),
+		return Modele{Titre: "🔁 Mirador" + dp + i18n.T(l, "toujours en cours"),
 			Corps: "{{range .Actives}}" + ligne + depuis + "{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
 	case ModeleEscalade:
-		return Modele{Titre: "⏫ mirador" + dp + i18n.T(l, "pas prise en charge à temps"),
+		return Modele{Titre: "⏫ Mirador" + dp + i18n.T(l, "pas prise en charge à temps"),
 			Corps: "{{range .Actives}}" + ligne + depuis + "{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
 	case ModeleSite:
 		return Modele{Titre: "{{.Icone}} " + i18n.T(l, "Site {{.Site}}{{if .Actives}} injoignable{{else}} de nouveau joignable{{end}}"),
 			Corps: "{{if .Actives}}" + i18n.T(l, "Machines muettes :") + " {{range $i, $a := .Actives}}{{if $i}}, {{end}}{{$a.Machine}}{{end}}" +
 				"{{else}}" + i18n.T(l, "Toutes les machines sont revenues.") + "{{end}}{{if .Lien}}\n{{.Lien}}/outages?site={{.Site}}{{end}}"}
 	}
-	return Modele{Titre: "{{.Icone}} mirador" + dp + i18n.T(l, "{{.Nb}} alerte(s)"),
+	return Modele{Titre: "{{.Icone}} Mirador" + dp + i18n.T(l, "{{.Nb}} alerte(s)"),
 		Corps: "{{range .Alertes}}" + ligne + "{{if .Resolue}}" + i18n.T(l, "fin {{.Fin}}") + "{{else}}" + depuis +
 			"{{end}}{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
 }

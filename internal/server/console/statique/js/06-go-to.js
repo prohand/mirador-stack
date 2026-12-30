@@ -52,7 +52,7 @@
       var reste = q.toString();
       return chemin + (reste ? "?" + reste : "");
     }
-    var titre = document.title.replace(/ — mirador$/, ""), lien = sansPeriode(window.location.pathname + window.location.search), vus = {};
+    var titre = document.title.replace(/ — Mirador$/, ""), lien = sansPeriode(window.location.pathname + window.location.search), vus = {};
     vus[lien] = true;
     // Anciennes lignes (notées avec leur période) ramenées à la même clé :
     // les doublons disparaissent.

@@ -37,7 +37,7 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 {{if or $d.Puces $d.LienAlerte}}<p class="rq-puces">{{if $d.Puces}}{{t "Filtres :"}} {{range $d.Puces}}<span class="rq-puce">{{.Nom}} <b>{{.Valeur}}</b><a href="{{.Retirer}}" data-rq-lien aria-label="{{t "retirer"}}" title="{{t "retirer"}}">✕</a></span> {{end}}{{end}}
 {{with $d.LienAlerte}}<a class="bouton secondaire petit" href="{{.}}" title="{{if $d.Partielle}}{{t "La règle garde la machine, le site, les codes et la lenteur : les autres filtres ne sont pas dans les métriques."}}{{else}}{{t "Prépare une règle d'alerte d'après ce filtre (rien n'est enregistré avant « Enregistrer »)."}}{{end}}">{{t "Créer une alerte"}}{{if $d.Partielle}}*{{end}}</a>{{end}}</p>{{end}}
 {{with $d.Bloquer}}<details class="carte rq-bloquer"><summary><b>{{t "Bloquer"}} {{.IP}}</b> <small class="doux">{{t "commandes à copier, ou liste de blocage"}}</small></summary>
-<p class="aide"><small>{{t "mirador ne touche à aucun pare-feu : copier la commande et la lancer vous-même sur la machine du site (ou sur le pare-feu devant)."}}</small></p>
+<p class="aide"><small>{{t "Mirador ne touche à aucun pare-feu : copier la commande et la lancer vous-même sur la machine du site (ou sur le pare-feu devant)."}}</small></p>
 <div class="rq-cmd"><b>nftables</b> <small class="doux">{{t "blocage de 7 jours, perdu au redémarrage"}}</small>
 <pre id="rq-nft">{{.Nft}}</pre><button type="button" class="secondaire petit" data-copier="#rq-nft">{{t "Copier"}}</button>
 <details><summary>{{t "Une seule fois par machine : créer la table « mirador_manuel »"}}</summary><pre id="rq-nft-prep">{{.NftPrep}}</pre><button type="button" class="secondaire petit" data-copier="#rq-nft-prep">{{t "Copier"}}</button></details>

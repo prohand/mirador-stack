@@ -24,7 +24,7 @@
   "Mots de passe gardés seulement si l'adresse ne change pas. Communauté v1 ou v2c : à limiter, sur l'équipement, à l'adresse du collecteur.": "Passwords are kept only if the address does not change. v1 or v2c community: restrict it, on the device, to the collector's address.",
   "Sans empreinte, le premier certificat vu est gardé : le retenir ensuite en un clic.": "Without a fingerprint, the first certificate seen is kept: trust it afterwards in one click.",
   "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic.": "Without a fingerprint, the certificate is not checked: trust it afterwards in one click.",
-  "Avec iptables seul : reprendre les règles dans ip6tables (en gardant l'accès SSH), puis netfilter-persistent save. mirador ne modifie jamais le pare-feu.": "With plain iptables: copy the rules into ip6tables (keeping SSH access), then netfilter-persistent save. mirador never changes the firewall.",
+  "Avec iptables seul : reprendre les règles dans ip6tables (en gardant l'accès SSH), puis netfilter-persistent save. Mirador ne modifie jamais le pare-feu.": "With plain iptables: copy the rules into ip6tables (keeping SSH access), then netfilter-persistent save. Mirador never changes the firewall.",
   "Séries « up » et « mirador_… » de l'exporteur ignorées ; ses étiquettes « instance », « job », « site »… deviennent « exported_… ».": "The exporter's “up” and “mirador_…” series are ignored; its “instance”, “job”, “site”… labels become “exported_…”.",
   "exporteur %s retiré": "exporter %s removed",
   "exporteur %s → %s ajouté : le collecteur l'accepte tout de suite": "exporter %s → %s added: the collector accepts it right away",
@@ -34,5 +34,5 @@
   "métriques supprimées, logs gardés jusqu'à la fin de leur conservation": "metrics erased, logs kept until the end of their retention",
   "présence du serveur non supprimée, et le serveur n'a PAS pu être relancé, intervention à la main nécessaire : %s": "server presence not cleared, and the server could NOT be restarted, manual intervention needed: %s",
   "présence du serveur non supprimée, serveur relancé sans changement : %s": "server presence not cleared, server restarted unchanged: %s",
-  "CrowdSec n'est plus suivi : mot de passe et alertes supprimés de mirador": "CrowdSec is no longer followed: password and alerts erased from mirador"
+  "CrowdSec n'est plus suivi : mot de passe et alertes supprimés de Mirador": "CrowdSec is no longer followed: password and alerts erased from Mirador"
 }

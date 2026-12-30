@@ -112,7 +112,7 @@ func aideSourceTW(q *req, s sourceTW) *aideTW {
 		a.Lignes = lignesMailcowTW
 		a.Ou = q.T("Commandes à lancer sur la machine de mailcow (adapter le dossier s'il est ailleurs). Pour revenir en arrière : « git checkout data/conf/nginx/templates » (supprime aussi vos autres changements dans ce dossier), puis redémarrer nginx-mailcow.")
 	default:
-		a.Ou = q.T("Ces lignes vont dans la configuration du serveur web, puis le recharger : mirador ne la change pas.")
+		a.Ou = q.T("Ces lignes vont dans la configuration du serveur web, puis le recharger : Mirador ne la change pas.")
 	}
 	if s.FormatPerso != "" && s.Etat == "lu" && s.Format != webtrafic.FormatPerso {
 		a.Ecart = q.T("Le format saisi ne sert pas : les lignes reçues sont encore dans l'ancien format. Le saisir ici ne change pas le journal du serveur web.")

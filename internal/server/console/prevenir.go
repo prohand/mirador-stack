@@ -69,6 +69,6 @@ func (c *Console) prevenirVerrou(nom, ip string, duree time.Duration, t time.Tim
 	if _, err := auth.LireUtilisateur(context.Background(), c.db, nom); err != nil {
 		return
 	}
-	c.prevenirSecurite("verrou|"+nom, "🔒 mirador : compte « "+nom+" » verrouillé pour "+duree.String()+" après trop d'échecs de connexion.\nDernière adresse : "+ip+
+	c.prevenirSecurite("verrou|"+nom, "🔒 Mirador : compte « "+nom+" » verrouillé pour "+duree.String()+" après trop d'échecs de connexion.\nDernière adresse : "+ip+
 		"\nSi ce n'est pas vous : vérifier le journal et la page Sécurité.", t)
 }

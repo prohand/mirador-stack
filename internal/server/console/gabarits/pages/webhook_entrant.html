@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}{{$w := $d.W}}
 {{if $d.Nouveau}}
-<div class="titre-page"><div><h1>{{t "Nouveau webhook entrant"}}</h1><p class="fil"><a href="/integrations">{{t "Intégrations"}}</a> › {{t "Vers mirador"}}</p></div></div>
+<div class="titre-page"><div><h1>{{t "Nouveau webhook entrant"}}</h1><p class="fil"><a href="/integrations">{{t "Intégrations"}}</a> › {{t "Vers Mirador"}}</p></div></div>
 <form method="post" class="carte pile int-form">{{template "csrf" .CSRF}}
 <h2>{{ic "alertes"}}{{t "1. D'où viennent les alertes ?"}}</h2>
 <div class="int-choix">{{range $d.Formats}}<label class="{{if eq .Cle $w.Format}}actif{{end}}"><input type="radio" name="format" value="{{.Cle}}"{{if eq .Cle $w.Format}} checked{{end}}><b>{{.Nom}}</b><small>{{t .Aide}}</small></label>{{end}}</div>
@@ -12,7 +12,7 @@
 <span>{{t "Limites"}}</span><span>{{t "300 messages par minute, 64 Ko par message, 500 alertes ouvertes (au-delà : refusé)"}}</span>
 </div>
 <p class="int-note">{{t "Gravité par défaut : quand le message n'en dit rien. Fin automatique : pour une alerte dont l'outil n'annoncera pas la fin (usage d'un serveur HetrixTools, JSON sans état)."}}</p>
-<p class="int-note">{{t "À l'enregistrement, mirador donne l'adresse à copier : elle contient un jeton secret, montré une seule fois. Un message ne peut qu'ouvrir ou fermer une alerte de ce webhook, rien d'autre."}}</p>
+<p class="int-note">{{t "À l'enregistrement, Mirador donne l'adresse à copier : elle contient un jeton secret, montré une seule fois. Un message ne peut qu'ouvrir ou fermer une alerte de ce webhook, rien d'autre."}}</p>
 <p><button type="submit" data-code>{{t "Créer le webhook"}}</button> <a class="bouton secondaire" href="/integrations">{{t "Annuler"}}</a></p>
 </form>
 {{else}}
@@ -37,7 +37,7 @@
 <ol class="int-etapes">
 {{if eq $w.Format "uptime-kuma"}}<li>{{t "Paramètres › Notifications › Configurer une notification, type « Webhook »."}}</li><li>{{t "URL : l'adresse ci-contre ; corps : « application/json »."}}</li><li>{{t "Cocher les sondes à envoyer (ou « Appliquer sur tous les moniteurs »), puis « Tester » : le message apparaît à gauche."}}</li>
 {{else if eq $w.Format "hetrixtools"}}<li>{{t "Contact Lists › modifier la liste › Webhook URL : l'adresse ci-contre."}}</li><li>{{t "Rattacher la liste aux moniteurs de disponibilité et aux serveurs suivis."}}</li><li>{{t "Hors ligne ouvre l'alerte, en ligne la termine ; une alerte d'usage (CPU, disque…) se termine seule."}}</li>
-{{else if eq $w.Format "alertmanager"}}<li>{{t "Ajouter un récepteur dans alertmanager.yml (ou un point de contact « Webhook » dans Grafana) :"}}</li><li><pre class="int-code">{{$d.Exemple}}</pre></li><li>{{t "Une alerte « resolved » termine celle de mirador."}}</li>
+{{else if eq $w.Format "alertmanager"}}<li>{{t "Ajouter un récepteur dans alertmanager.yml (ou un point de contact « Webhook » dans Grafana) :"}}</li><li><pre class="int-code">{{$d.Exemple}}</pre></li><li>{{t "Une alerte « resolved » termine celle de Mirador."}}</li>
 {{else}}<li>{{t "Envoyer en POST un objet JSON (ou une liste d'objets) :"}}</li><li><pre class="int-code">{{$d.Exemple}}</pre></li><li>{{t "Champs reconnus en français ou en anglais (title, status, severity, host, key, message)."}}</li>{{end}}
 </ol>
 <h3>{{t "Essai depuis une machine"}}</h3>

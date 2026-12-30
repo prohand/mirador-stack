@@ -6,7 +6,7 @@
 <details class="menu-action"><summary class="bouton secondaire">{{t "Importer"}}</summary><div class="menu-action-boite">
 <form method="post" action="/dashboards" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
 <label>{{t "Fichier JSON"}} <input type="file" name="fichier" accept=".json,application/json" required></label>
-<small class="aide">{{t "Export Grafana ou mirador ; toujours ajouté comme nouveau tableau."}}</small>
+<small class="aide">{{t "Export Grafana ou Mirador ; toujours ajouté comme nouveau tableau."}}</small>
 <div><button>{{t "Importer"}}</button></div></form></div></details>
 <details class="menu-action"><summary class="bouton">+ {{t "Nouveau tableau"}}</summary><div class="menu-action-boite">
 <form method="post" action="/dashboards" class="pile">{{template "csrf" .CSRF}}
@@ -23,7 +23,7 @@
 <div><b>{{t "Flux bloqués"}}</b><small>{{t "carte en direct · pare-feu"}}</small></div></div>
 <div class="ct-chiffres"><div><b>{{nombre .Total}}</b><small>{{t "Bloqués sur 24 h"}}</small></div><div><b>{{.Pays}}</b><small>{{t "Pays"}}</small></div><div><b>{{if .Port}}{{.Port}}{{else}}—{{end}}</b><small>{{t "Port le plus visé"}}</small></div></div>
 </a>
-<div class="ct-pied">{{if .Total}}<span class="pastille ok">{{t "en direct"}}</span>{{else}}<span class="pastille">{{t "rien reçu"}}</span>{{end}}<span class="doux">{{t "fourni avec mirador"}}</span>
+<div class="ct-pied">{{if .Total}}<span class="pastille ok">{{t "en direct"}}</span>{{else}}<span class="pastille">{{t "rien reçu"}}</span>{{end}}<span class="doux">{{t "fourni avec Mirador"}}</span>
 <button type="button" class="etoile-tableau" data-etoile title="{{t "Favori : en tête de la liste (sur ce navigateur)"}}" aria-pressed="false" aria-label="{{t "Favori"}}">★</button></div>
 </article>{{end}}
 {{range $d.Lignes}}<article class="carte-tableau" data-tableau="{{.T.Nom}}">
@@ -32,7 +32,7 @@
 <div><b>{{.T.Titre}}</b><small>{{with .R.Couvre}}{{.}} · {{end}}{{.Nb}} {{accord .Nb "panneau(x)"}}</small></div></div>
 {{with .R.Chiffres}}<div class="ct-chiffres">{{range .}}<div class="{{.Couleur}}"><b>{{.Texte}}</b><small>{{.Titre}}</small></div>{{end}}</div>{{end}}
 </a>
-<div class="ct-pied">{{if .R.Etat}}<span class="pastille {{.R.ClasseEtat}}">{{.R.Etat}}</span>{{end}}<span class="doux">{{if egal .Origine "modifie"}}{{t "fourni, modifié"}}{{else if egal .Origine "perso"}}{{t "créé ici"}}{{else}}{{t "fourni avec mirador"}}{{end}}</span>
+<div class="ct-pied">{{if .R.Etat}}<span class="pastille {{.R.ClasseEtat}}">{{.R.Etat}}</span>{{end}}<span class="doux">{{if egal .Origine "modifie"}}{{t "fourni, modifié"}}{{else if egal .Origine "perso"}}{{t "créé ici"}}{{else}}{{t "fourni avec Mirador"}}{{end}}</span>
 <button type="button" class="etoile-tableau" data-etoile title="{{t "Favori : en tête de la liste (sur ce navigateur)"}}" aria-pressed="false" aria-label="{{t "Favori"}}">★</button>
 {{if $.Admin}}<details class="menu-action menu-carte"><summary aria-label="{{tf `Actions sur %s` .T.Titre}}">⋯</summary><div class="menu-action-boite liste-actions">
 <a href="/dashboards/{{.T.Nom}}/edit">{{t "Modifier"}}</a>
@@ -44,7 +44,7 @@
 </article>{{end}}
 </div>{{else}}<p class="vide">{{t "Aucun tableau installé."}}{{if .Admin}} {{t "Installer un tableau proposé ci-dessous, ou en créer un."}}{{end}}</p>{{end}}
 
-{{if or $d.Catalogue $d.SansDonnees}}<h2 class="section-tableaux">{{ic "ampoule"}}{{t "Proposés par mirador"}} <small>{{t "d'après les données reçues"}}</small></h2>
+{{if or $d.Catalogue $d.SansDonnees}}<h2 class="section-tableaux">{{ic "ampoule"}}{{t "Proposés par Mirador"}} <small>{{t "d'après les données reçues"}}</small></h2>
 {{if $d.Catalogue}}<div class="cartes-proposees">{{range $d.Catalogue}}{{template "carte-proposee" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}</div>
 {{else if not $d.EnCours}}<p class="vide">{{t "Rien de neuf : les tableaux proposés qui correspondent à vos données sont déjà installés."}}</p>{{end}}
 {{with $d.SansDonnees}}<details class="sans-donnees-tableaux"><summary>{{t "Sans données chez vous"}} ({{len .}})</summary>

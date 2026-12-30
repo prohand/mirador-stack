@@ -3,7 +3,7 @@
 {{/* Page simplifiée (SPEC § 263) : 4 tuiles, puis des onglets avec un seul chiffre chacun (celui des problèmes).
 Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <div class="titre-page titre-court"><h1>{{t "Sauvegardes"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/backups?ajout=1#ajouter"><span class="masque-tel">+ {{t "Ajouter une sauvegarde"}}</span><span class="seul-tel">+ {{t "Ajouter"}}</span></a></div>{{end}}</div>
-<p class="sous">{{t "Toutes les sauvegardes, quel que soit l'outil. mirador les lit ou les reçoit ; il ne lance ni ne restaure rien."}}</p>
+<p class="sous">{{t "Toutes les sauvegardes, quel que soit l'outil. Mirador les lit ou les reçoit ; il ne lance ni ne restaure rien."}}</p>
 
 {{if and .Admin $d.Ajout}}{{template "ajout-sauvegarde" .}}{{end}}
 
@@ -11,7 +11,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <a class="tuile {{if $d.NbEchec}}critique{{else if $d.NbProbleme}}avert{{else}}bon{{end}}" href="/backups?filtre=probleme#sauvegardes"><small>{{t "À regarder"}}</small><b>{{$d.NbProbleme}}</b><small class="tuile-note">{{with $d.DetailRegarder}}{{.}}{{else}}{{t "rien : tout est à jour"}}{{end}}</small></a>
 <a class="tuile {{if $d.NbOK}}bon{{else}}zero{{end}}" href="/backups#sauvegardes"><small>{{t "À jour"}}</small><b>{{$d.NbOK}} / {{$d.NbTotal}}</b><small class="tuile-note" title="{{t "Exécutions réussies terminées dans les dernières 24 h"}}">{{$d.NbReussies24}} {{accord $d.NbReussies24 "réussie(s) en 24 h"}}</small></a>
 <a class="tuile {{if $d.NbSans}}avert{{else}}bon{{end}}" href="/backups#couverture"><small title="{{t "VM et machines sans aucune sauvegarde connue"}}">{{t "Sans sauvegarde"}}</small><b>{{$d.NbSans}}</b><small class="tuile-note">{{with $d.DetailSans}}{{.}}{{else}}{{t "chaque machine en a une"}}{{end}}</small></a>
-{{with $d.Serveur}}<a class="tuile {{if eq .Etat "ok"}}bon{{else if eq .Etat "erreur"}}critique{{else}}avert{{end}}" href="/settings/backups"><small>{{t "Serveur mirador"}}</small><b class="tuile-quand">{{with $d.ServeurQuand}}{{.}}{{else}}{{t "aucune"}}{{end}}</b><small class="tuile-note">{{range $i, $m := $d.ServeurNote}}{{if $i}} · {{end}}{{t $m}}{{end}}</small></a>{{end}}
+{{with $d.Serveur}}<a class="tuile {{if eq .Etat "ok"}}bon{{else if eq .Etat "erreur"}}critique{{else}}avert{{end}}" href="/settings/backups"><small>{{t "Serveur Mirador"}}</small><b class="tuile-quand">{{with $d.ServeurQuand}}{{.}}{{else}}{{t "aucune"}}{{end}}</b><small class="tuile-note">{{range $i, $m := $d.ServeurNote}}{{if $i}} · {{end}}{{t $m}}{{end}}</small></a>{{end}}
 </div>
 
 <nav class="onglets onglets-machine onglets-sauv" data-onglets-panneaux="sauvegardes" aria-label="{{t "Parties de la page"}}">
@@ -197,7 +197,7 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 
 {{/* Onglet « Essais » (SPEC § 279) : l'utilisateur restaure lui-même, note le résultat ; mirador rappelle le prochain. */}}
 {{define "essais-restauration"}}{{$d := .D}}<section class="carte"><div class="entete-carte"><h2>{{ic "ok"}}{{t "Essais de restauration"}}</h2>{{if $d.NbEssaisAFaire}}<span class="pastille attention">{{$d.NbEssaisAFaire}} {{t "à faire"}}</span>{{end}}</div>
-<p class="sous">{{t "Une sauvegarde n'est sûre que si elle a déjà été restaurée. Faire l'essai soi-même, puis le noter ici : mirador rappelle le prochain (ici et dans le rapport de la semaine). Il ne restaure rien."}}</p>
+<p class="sous">{{t "Une sauvegarde n'est sûre que si elle a déjà été restaurée. Faire l'essai soi-même, puis le noter ici : Mirador rappelle le prochain (ici et dans le rapport de la semaine). Il ne restaure rien."}}</p>
 {{if $d.Essais}}<div class="defile"><table data-cartes class="table-couverture"><thead><tr><th>{{t "Sauvegarde"}}</th><th>{{t "Dernier essai"}}</th><th>{{t "Prochain"}}</th><th data-etat>{{t "État"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
 {{range $d.Essais}}<tr><td><strong>{{.Quoi}}</strong>{{with .Machine}}<br><small><a href="{{lienMachine .}}">{{.}}</a></small>{{end}}</td>
 <td>{{with .Dernier}}{{quandS .Le}}{{with .Note}}<br><small class="note-essai">{{.}}</small>{{end}}{{else}}<span class="doux">{{t "jamais essayée"}}</span>{{end}}{{if gt (len .Essais) 1}}<details class="essais-passes"><summary><small class="doux">{{t "essais notés"}} ({{len .Essais}})</small></summary><ul>{{range .Essais}}<li><span class="pastille {{if .OK}}ok{{else}}erreur{{end}}">{{if .OK}}{{t "réussi"}}{{else}}{{t "raté"}}{{end}}</span> {{quandS .Le}}{{with .Qui}} · {{.}}{{end}}{{with .Note}}<br><small class="note-essai">{{.}}</small>{{end}}</li>{{end}}</ul></details>{{end}}</td>
@@ -213,15 +213,15 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucun essai prévu pour l'instant."}}</p>{{end}}
 {{if .Admin}}{{with $d.SansEssai}}<details class="detectees" data-memoire-ouvert="sauv-sans-essai"><summary><b>{{len .}} {{accord (len .) "sauvegarde(s) suivie(s) sans essai prévu"}}</b><span class="bouton secondaire petit">{{t "Voir et prévoir ▾"}}</span></summary>
 <ul class="liste-sans-essai">{{range .}}<li><span><strong>{{.Quoi}}</strong>{{with .Machine}} <small class="doux">{{.}}</small>{{end}}</span><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_prevoir"><input type="hidden" name="machine" value="{{.Machine}}"><input type="hidden" name="quoi" value="{{.Quoi}}"><input type="hidden" name="jours" value="180"><button class="secondaire petit" data-code title="{{t "Rappel tous les 180 jours, modifiable ensuite"}}">{{t "Prévoir"}}</button></form></li>{{end}}</ul></details>{{end}}
-<details class="detectees"><summary><b>{{t "Prévoir un autre essai"}}</b> <span class="doux">{{t "une VM, une base, le serveur mirador…"}}</span></summary>
-<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="essai_prevoir"><label>{{t "Quoi"}} <input name="quoi" required maxlength="200" placeholder="{{t "VM 100, base du serveur mirador…"}}"></label>
+<details class="detectees"><summary><b>{{t "Prévoir un autre essai"}}</b> <span class="doux">{{t "une VM, une base, le serveur Mirador…"}}</span></summary>
+<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="essai_prevoir"><label>{{t "Quoi"}} <input name="quoi" required maxlength="200" placeholder="{{t "VM 100, base du serveur Mirador…"}}"></label>
 <label>{{t "Machine liée"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{range $d.Machines}}<option>{{.}}</option>{{end}}</select></label>
 <label>{{t "Rappel tous les (jours)"}} <input type="number" name="jours" min="1" max="3650" value="180" required></label><button class="secondaire" data-code>{{t "Prévoir"}}</button></form></details>{{end}}
 </section>{{end}}
 {{/* Copie hors du site (SPEC § 497) : l'état de chaque VM ou machine, puis où est chaque endroit. */}}
 {{define "hors-site"}}{{$v := .D.HorsSite}}<section class="carte"><div class="entete-carte"><h2>{{ic "nuage"}}{{t "Copie hors du site"}}</h2>{{if $v.Active}}<span class="pastille {{if $v.AVoir}}attention{{else}}ok{{end}}">{{$v.OK}} / {{$v.Total}}</span>{{end}}</div>
 <p class="sous">{{t "Un incendie, un vol ou un rançongiciel peut emporter la machine et sa sauvegarde si elles sont au même endroit."}} {{template "plus" "aide.md#hors-site"}}</p>
-{{if not $v.Active}}<p class="message">{{t "Aucun endroit ailleurs connu. Dire plus bas lesquels le sont : mirador montrera alors ce qui n'a pas de copie dehors."}}</p>
+{{if not $v.Active}}<p class="message">{{t "Aucun endroit ailleurs connu. Dire plus bas lesquels le sont : Mirador montrera alors ce qui n'a pas de copie dehors."}}</p>
 {{else}}<div class="defile"><table data-cartes class="tableau-simple"><thead><tr><th>{{t "VM ou machine"}}</th><th>{{t "Copie ailleurs"}}</th><th>{{t "Où"}}</th><th class="nombre">{{t "Copies sur place"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
 {{range $v.Lignes}}<tr><td>{{with .Groupe}}<strong>{{.}}</strong> {{end}}{{if .Groupe}}{{.Nom}}{{else}}<a href="{{lienMachine .Nom}}"><strong>{{.Nom}}</strong></a>{{end}}</td>
 <td class="sans-coupure">{{if .Le.IsZero}}<span class="doux">{{t "jamais"}}</span>{{else}}{{quandS .Le.Unix}}{{end}}</td>

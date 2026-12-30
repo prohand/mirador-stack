@@ -108,7 +108,7 @@ func (c *Client) lire(ctx context.Context, chemin string, v any) error {
 	}
 	switch {
 	case rep.StatusCode == http.StatusUnauthorized, rep.StatusCode == http.StatusForbidden:
-		return errors.New("mailcow refuse la clé, ou l'adresse du serveur mirador n'est pas dans la liste autorisée de l'API")
+		return errors.New("mailcow refuse la clé, ou l'adresse du serveur Mirador n'est pas dans la liste autorisée de l'API")
 	case rep.StatusCode != http.StatusOK:
 		return fmt.Errorf("mailcow : réponse %d", rep.StatusCode)
 	case string(brut) == "{}" || string(brut) == "null":

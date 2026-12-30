@@ -134,7 +134,7 @@ func Importer(r io.Reader, nomFichier string) (*Rapport, error) {
 	case tete.Groups != nil:
 		return importerVmalert(brut, nomFichier)
 	}
-	return nil, errors.New("format inconnu : ni « version: » (mirador) ni « groups: » (vmalert)")
+	return nil, errors.New("format inconnu : ni « version: » (Mirador) ni « groups: » (vmalert)")
 }
 
 func importerMirador(brut []byte) (*Rapport, error) {
@@ -142,7 +142,7 @@ func importerMirador(brut []byte) (*Rapport, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(brut))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil {
-		return nil, fmt.Errorf("YAML mirador : %w", err)
+		return nil, fmt.Errorf("YAML Mirador : %w", err)
 	}
 	if f.Version != VersionFormat {
 		return nil, fmt.Errorf("version %d du format non gérée (attendue : %d)", f.Version, VersionFormat)
@@ -223,7 +223,7 @@ func importerVmalert(brut []byte, nomFichier string) (*Rapport, error) {
 				// Règles sur les logs (vmalert-logs, LogsQL) : langage non géré
 				// par mirador ; le rapport le dit, rien n'est importé.
 				ligne := LigneRapport{Nom: v.Alert, Groupe: groupe, Classement: Impossible,
-					Note: "règle « " + texte.Ligne(g.Type, 40) + " » (LogsQL, sur les logs) : langage non géré par mirador"}
+					Note: "règle « " + texte.Ligne(g.Type, 40) + " » (LogsQL, sur les logs) : langage non géré par Mirador"}
 				if v.Record != "" {
 					ligne.Nom = v.Record
 				}
@@ -254,7 +254,7 @@ func importerVmalert(brut []byte, nomFichier string) (*Rapport, error) {
 func convertir(v regleVmalert, groupe string, iv Duree, fichier string) (LigneRapport, *Regle) {
 	l := LigneRapport{Nom: v.Alert, Groupe: groupe, Classement: Exact}
 	if v.Record != "" {
-		l.Nom, l.Classement, l.Note = v.Record, Impossible, "règle d'enregistrement : non gérée (calcul fait par mirador quand c'est utile)"
+		l.Nom, l.Classement, l.Note = v.Record, Impossible, "règle d'enregistrement : non gérée (calcul fait par Mirador quand c'est utile)"
 		return l, nil
 	}
 	if v.Alert == "Watchdog" {
@@ -332,7 +332,7 @@ func convertir(v regleVmalert, groupe string, iv Duree, fichier string) (LigneRa
 		notes = append(notes, "source sans agent : données attendues à l'étape 6")
 	}
 	if strings.Contains(r.Expr, "lag(") {
-		notes = append(notes, "lag() : fonction MetricsQL reprise par mirador")
+		notes = append(notes, "lag() : fonction MetricsQL reprise par Mirador")
 	}
 	l.Note = strings.Join(notes, " ; ")
 	l.Importee, l.Active = true, true

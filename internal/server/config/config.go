@@ -206,7 +206,7 @@ func (s *Serveur) Valider() error {
 	}
 	errs = append(errs, s.validerTLSAuto()...)
 	if s.TLS12 && !s.TLSActif() {
-		errs = append(errs, errors.New("MIRADOR_TLS_12 demande le TLS fait par mirador (MIRADOR_TLS_AUTO ou MIRADOR_TLS_CERTIFICAT) ; derrière un proxy, c'est le proxy qui choisit les versions"))
+		errs = append(errs, errors.New("MIRADOR_TLS_12 demande le TLS fait par Mirador (MIRADOR_TLS_AUTO ou MIRADOR_TLS_CERTIFICAT) ; derrière un proxy, c'est le proxy qui choisit les versions"))
 	}
 	if !strings.HasPrefix(s.Donnees, "/") {
 		errs = append(errs, errors.New("MIRADOR_DONNEES doit être un chemin absolu"))

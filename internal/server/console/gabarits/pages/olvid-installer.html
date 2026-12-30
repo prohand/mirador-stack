@@ -1,10 +1,10 @@
 {{define "contenu"}}
 <h1>{{t "Installer Olvid"}}</h1>
 {{template "onglets-reglages" (onglet $ "olvid")}}
-<p>{{t "Le bot Olvid tourne dans son propre conteneur. mirador ne pilote jamais Docker (ce serait lui donner les droits root) : vous lancez le conteneur, l'assistant fait le reste."}}</p>
+<p>{{t "Le bot Olvid tourne dans son propre conteneur. Mirador ne pilote jamais Docker (ce serait lui donner les droits root) : vous lancez le conteneur, l'assistant fait le reste."}}</p>
 {{if .D.Actif}}<p class="message ok">{{t "Olvid est déjà activé. Refaire l'assistant crée une nouvelle clé client (l'identité du bot est reprise si elle porte le même nom)."}}</p>{{end}}
 <section class="carte"><h2>{{ic "telechargement"}}{{t "1. Lancer le daemon Olvid"}}</h2>
-<p>{{t "Sur le serveur, dans le dossier du"}} <code>docker-compose.yml</code> {{t "de mirador, en root. D'abord, vérifier que le service Olvid est dans le compose :"}}</p>
+<p>{{t "Sur le serveur, dans le dossier du"}} <code>docker-compose.yml</code> {{t "de Mirador, en root. D'abord, vérifier que le service Olvid est dans le compose :"}}</p>
 <pre>docker compose --profile olvid config --services</pre>
 <p class="aide"><small class="aide"><code>mirador-olvid</code>{{t " absent de la liste : le "}}<code>docker-compose.yml</code>{{t " est plus ancien que le service Olvid (la mise à jour depuis l'interface ne change jamais ce fichier). Y copier le service "}}<code>mirador-olvid</code>{{t " et ses deux volumes "}}<code>olvid-donnees</code> {{t "et"}} <code>olvid-sauvegardes</code>{{t " depuis "}}<a href="https://github.com/prohand/mirador-stack/blob/main/deploy/serveur/docker-compose.yml" rel="noopener noreferrer" target="_blank">{{"deploy/serveur/docker-compose.yml"}}</a>{{t ", avec le même réseau que "}}<code>mirador-server</code>.</small></p>
 <p>{{t "Puis lancer le daemon :"}}</p>
@@ -14,7 +14,7 @@ docker compose --profile olvid up -d
 grep OLVID_ADMIN_CLIENT_KEY_CLI .env</pre>
 <p class="aide"><small class="aide">{{t "La dernière ligne affiche la clé admin, à coller à l'étape 2. Le daemon (Java) met environ une minute à démarrer :"}} <code>docker logs mirador-olvid | grep 50051</code> {{t "affiche « listening on port 50051 » quand il est prêt."}}</small></p>
 </section>
-<section class="carte"><h2>{{ic "lien"}}{{t "2. Connecter mirador au daemon"}}</h2>
+<section class="carte"><h2>{{ic "lien"}}{{t "2. Connecter Mirador au daemon"}}</h2>
 <form method="post" class="pile">{{template "csrf" .CSRF}}
 <div class="ligne"><label>{{t "Adresse du daemon"}} <input name="adresse" value="{{.D.Adresse}}" required maxlength="100" size="30"></label>
 <button name="action" value="ping" class="secondaire" formnovalidate>{{t "Vérifier que le daemon répond"}}</button></div>

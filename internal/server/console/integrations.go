@@ -281,7 +281,7 @@ func (c *Console) testerIntegration(q *req, cle string) (string, error) {
 		if err != nil {
 			return "", errIntegrationInconnue
 		}
-		if err := entrants.Essai(ctx, c.db, w, q.T("Essai depuis mirador : tout va bien, rien à faire"), q.t); err != nil {
+		if err := entrants.Essai(ctx, c.db, w, q.T("Essai depuis Mirador : tout va bien, rien à faire"), q.t); err != nil {
 			return "", err
 		}
 		c.ecrireAlertesEntrantes(ctx, nil, q.t)
@@ -339,7 +339,7 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 		familleIntegration{Titre: "Tunnels", Cartes: c.cartesTunnels(q)},
 		familleIntegration{Titre: "Protection", Cartes: c.cartesCrowdsec(q)},
 		familleIntegration{Titre: "Notifications", Sous: "vers vous", Cartes: c.cartesNotifications(q, r)},
-		familleIntegration{Titre: "Vers mirador", Sous: "d'autres outils envoient leurs alertes", Cartes: c.cartesEntrants(ctx, q)},
+		familleIntegration{Titre: "Vers Mirador", Sous: "d'autres outils envoient leurs alertes", Cartes: c.cartesEntrants(ctx, q)},
 		familleIntegration{Titre: "Connexion", Cartes: c.cartesConnexion(ctx)},
 	)
 	for _, f := range d.Familles {
@@ -1086,7 +1086,7 @@ func (c *Console) cartesNotifications(q *req, r notif.Reglages) []carteIntegrati
 	// Battement vers un service extérieur (HetrixTools, Healthchecks.io…).
 	k := carteIntegration{Cle: "battement", Nom: q.T("Battement de vie"), Icone: "activite", Teinte: "rouge", Lien: "/settings/notifications"}
 	if hb := cn.Heartbeat; hb != nil && hb.Actif {
-		k.Etat, k.Chiffre, k.Detail = "ok", hb.NomService(), q.T("prévient si mirador lui-même s'arrête")
+		k.Etat, k.Chiffre, k.Detail = "ok", hb.NomService(), q.T("prévient si Mirador lui-même s'arrête")
 		if hbErr != "" {
 			k.Etat, k.Cause = "erreur", hbErr
 		}
@@ -1094,7 +1094,7 @@ func (c *Console) cartesNotifications(q *req, r notif.Reglages) []carteIntegrati
 			k.Pied = q.Tf("dernier envoi %s", depuisLisible(q, hbOK, q.t))
 		}
 	} else {
-		k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T("HetrixTools, Healthchecks.io, Uptime Kuma… préviennent si mirador s'arrête"), q.T("pas réglé")
+		k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T("HetrixTools, Healthchecks.io, Uptime Kuma… préviennent si Mirador s'arrête"), q.T("pas réglé")
 	}
 	out = append(out, k)
 	return out

@@ -1014,7 +1014,7 @@ func (g *gabarits) rendreSeuleCode(w http.ResponseWriter, code int, nom, titre s
 // reste là si le navigateur ne suit pas le rechargement.
 var gabaritRelais = template.Must(template.New("relais").Parse(`<!doctype html>
 <html lang="{{.Langue}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0;url={{.Vers}}"><title>mirador</title></head>
+<meta http-equiv="refresh" content="0;url={{.Vers}}"><title>Mirador</title></head>
 <body><p><a href="{{.Vers}}">{{.Texte}}</a></p></body></html>
 `))
 
@@ -1100,7 +1100,7 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat", Groupe: "Alertes et envois"},
 	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts", Groupe: "Alertes et envois"},
 	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation", Groupe: "Données"},
-	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegarde de mirador", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate", Groupe: "Données"},
+	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegarde de Mirador", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate", Groupe: "Données"},
 	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)", Groupe: "Serveur"},
 	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur"},
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},

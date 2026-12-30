@@ -20,7 +20,7 @@ var genresSecrets = map[string]string{ // #nosec G101 -- noms de genres, pas des
 
 func (c *Console) secretsLogsCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "attention", Titre: "Mots de passe ou clés écrits dans les logs",
-		Aide: "mirador les masque avant l'envoi : il ne les a jamais vus. Mais ils restent en clair dans les logs de la machine et dans leurs sauvegardes. Baisser le niveau de détail du programme, ou lui donner le secret par un fichier plutôt que sur la ligne de commande, puis changer ce secret. Le point part deux jours après la dernière ligne."}
+		Aide: "Mirador les masque avant l'envoi : il ne les a jamais vus. Mais ils restent en clair dans les logs de la machine et dans leurs sauvegardes. Baisser le niveau de détail du programme, ou lui donner le secret par un fichier plutôt que sur la ligne de commande, puis changer ce secret. Le point part deux jours après la dernière ligne."}
 	for _, e := range c.lireCyber(ctx, "secrets dans les logs", `sum by (instance, source, name, kind) (increase(mirador_logs_secrets_total[2d])) > 0`, t) {
 		m, nom, source := e.Etiquettes.Get("instance"), e.Etiquettes.Get("name"), e.Etiquettes.Get("source")
 		genre := genresSecrets[e.Etiquettes.Get("kind")]

@@ -210,7 +210,7 @@ func (c *Console) InstallerTableau(ctx context.Context, nom, qui, adresse string
 // avec mirador.
 func (c *Console) RetablirTableau(ctx context.Context, nom, qui, adresse string, t time.Time) error {
 	if tableauxDepart[nom] == nil || c.tableau(nom) == nil {
-		return errors.New("seul un tableau fourni avec mirador, et installé, peut être rétabli")
+		return errors.New("seul un tableau fourni avec Mirador, et installé, peut être rétabli")
 	}
 	return c.ecrireTableau(ctx, nom, "", false, "tableau_retablir", qui, adresse, t)
 }

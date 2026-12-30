@@ -37,7 +37,7 @@ func TestEvenements(t *testing.T) {
 			t.Errorf("page : %q absent", attendu)
 		}
 	}
-	if strings.Count(corps, `class="ev-ligne"`) < 5 || strings.Contains(corps, "(mirador)") {
+	if strings.Count(corps, `class="ev-ligne"`) < 5 || strings.Contains(corps, "(Mirador)") {
 		t.Error("réglage automatique affiché, ou lignes manquantes")
 	}
 	// Ordre : le plus récent d'abord (maintenance avant les alertes).

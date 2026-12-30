@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}{{$m := $d.Mails}}{{$l := $d.L}}
 <p><a href="/domains">‹ {{t "Tous les domaines"}}</a></p>
-<div class="titre-page"><div><h1>{{$d.Nom}}</h1><p>{{t "Tout ce que mirador sait de ce domaine. Relu une fois par jour."}}</p></div>{{if and .Admin $m.Possible}}<div class="actions">{{template "dom-relire" (dict "CSRF" .CSRF "Domaine" $d.Nom)}}</div>{{end}}</div>
+<div class="titre-page"><div><h1>{{$d.Nom}}</h1><p>{{t "Tout ce que Mirador sait de ce domaine. Relu une fois par jour."}}</p></div>{{if and .Admin $m.Possible}}<div class="actions">{{template "dom-relire" (dict "CSRF" .CSRF "Domaine" $d.Nom)}}</div>{{end}}</div>
 {{if $d.Incomplet}}<p class="message erreur" role="alert">{{t "Lecture incomplète : une partie des données n'a pas pu être lue, il peut manquer des points. Recharger la page ; détail dans le journal du serveur."}}</p>{{end}}
 {{template "dom-afaire" (dict "D" $d "Admin" .Admin "CSRF" .CSRF "Domaine" $d.Nom)}}
 {{if $d.SansDNS}}<p class="message">{{t "Le DNS de ce domaine n'est pas surveillé : ni ses serveurs, ni ses sites, ni ses mails."}}{{if .Admin}} <a href="/domains#domaines-suivis">{{t "Le surveiller"}} ›</a>{{end}}</p>{{end}}

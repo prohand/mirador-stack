@@ -7,7 +7,7 @@
   "Fermer le compte (« sudo usermod -L -e 1 COMPTE ») et retirer la clé de authorized_keys. Boîte mail : la désactiver ou la supprimer sur le serveur de messagerie. Le point disparaît tout seul une fois l'accès fermé. Détail : onglet Personnes.": "Close the account (\"sudo usermod -L -e 1 ACCOUNT\") and remove the key from authorized_keys. Mailbox: disable or delete it on the mail server. The item goes away by itself once the access is closed. Details: People tab.",
   "La désactiver ou la supprimer sur le serveur de messagerie": "Disable or delete it on the mail server",
   "Me le redire dans 30 jours": "Tell me again in 30 days",
-  "Messagerie et mirador : mots de passe refusés.": "Mail and mirador: refused passwords.",
+  "Messagerie et Mirador : mots de passe refusés.": "Mail and Mirador: refused passwords.",
   "Mot de passe refusé": "Password refused",
   "Mots de passe de messagerie refusés": "Refused mail passwords",
   "Pour une adresse : aussi ses mots de passe de messagerie refusés.": "For an address: also its refused mail passwords.",

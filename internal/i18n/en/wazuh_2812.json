@@ -166,7 +166,7 @@
   "Redis, MongoDB ou Elasticsearch ouverts sont vidés ou chiffrés en quelques heures.": "An open Redis, MongoDB or Elasticsearch is emptied or encrypted within hours.",
   "Redémarrage en attente": "Reboot pending",
   "Redémarrer la machine à un moment calme.": "Reboot the machine at a quiet time.",
-  "Relu toutes les 15 minutes : une correction se voit au prochain passage. mirador ne change rien sur la machine.": "Read again every 15 minutes: a fix shows at the next pass. mirador changes nothing on the machine.",
+  "Relu toutes les 15 minutes : une correction se voit au prochain passage. Mirador ne change rien sur la machine.": "Read again every 15 minutes: a fix shows at the next pass. Mirador changes nothing on the machine.",
   "Repérage": "Scouting",
   "Ressemble à": "Looks like",
   "Ressemble à : %s (%s)": "Looks like: %s (%s)",

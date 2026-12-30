@@ -16,9 +16,9 @@ func TestNoteLisible(t *testing.T) {
 		"SPEC § 479 ; reste affichée 24 h ; rien la première semaine": "reste affichée 24 h ; rien la première semaine",
 		"Demande du 27/11": "",
 		"Demande du 27/11 : adresses du LAN ignorées":                            "adresses du LAN ignorées",
-		"expression corrigée par mirador (SPEC § 45, § 245) : seuil adapté":      "expression corrigée par mirador : seuil adapté",
-		"expression corrigée par mirador (retour du 19/12, SPEC § 244) : sondes": "expression corrigée par mirador : sondes",
-		"SPEC § 19 ; renommée par mirador (SPEC § 65) : ancien nom X":            "renommée par mirador : ancien nom X",
+		"expression corrigée par Mirador (SPEC § 45, § 245) : seuil adapté":      "expression corrigée par Mirador : seuil adapté",
+		"expression corrigée par Mirador (retour du 19/12, SPEC § 244) : sondes": "expression corrigée par Mirador : sondes",
+		"SPEC § 19 ; renommée par Mirador (SPEC § 65) : ancien nom X":            "renommée par Mirador : ancien nom X",
 		"vu avec Paul du support (rappeler lundi) ; seuil monté":                 "vu avec Paul du support (rappeler lundi) ; seuil monté",
 		"": "",
 	} {

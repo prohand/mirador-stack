@@ -1,7 +1,7 @@
 {{define "contenu"}}
 {{$t := .D.T}}{{$e := .D.Empreinte}}
 <div class="titre-page"><div><h1>{{tf "Modifier « %s »" $t.Titre}}</h1>
-<p>{{if egal .D.Origine "fourni"}}{{t "Tableau fourni avec mirador : une modification le remplace, « Rétablir l'original » le remet."}}{{else if egal .D.Origine "modifie"}}{{t "Tableau fourni, modifié."}}{{else}}{{t "Tableau créé ici."}}{{end}}</p></div>
+<p>{{if egal .D.Origine "fourni"}}{{t "Tableau fourni avec Mirador : une modification le remplace, « Rétablir l'original » le remet."}}{{else if egal .D.Origine "modifie"}}{{t "Tableau fourni, modifié."}}{{else}}{{t "Tableau créé ici."}}{{end}}</p></div>
 <div class="actions"><a class="bouton" href="/dashboards/{{$t.Nom}}">{{t "Voir le tableau"}}</a><a class="bouton secondaire" href="/dashboards/{{$t.Nom}}/export.json">{{t "Exporter"}}</a>
 {{if egal .D.Origine "modifie"}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$t.Nom}}"><button name="action" value="retablir" class="secondaire" data-confirmer="{{t "Remettre ce tableau tel que fourni ? Vos modifications seront perdues."}}">{{t "Rétablir l'original"}}</button></form>{{end}}</div></div>
 

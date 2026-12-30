@@ -773,7 +773,7 @@ func (c *Console) appliquerAuto(ctx context.Context, t time.Time) {
 				continue
 			}
 			c.journal.Info("modèle appliqué automatiquement", "machine", m.Nom, "modele", mod.Nom)
-			c.prevenirSecurite("modele-auto|"+m.Nom+"|"+mod.Nom, "🧩 mirador : modèle « "+mod.Titre+" » appliqué automatiquement à "+m.Nom+
+			c.prevenirSecurite("modele-auto|"+m.Nom+"|"+mod.Nom, "🧩 Mirador : modèle « "+mod.Titre+" » appliqué automatiquement à "+m.Nom+
 				" (détecté sur la machine).\nPour le retirer : page de la machine, bloc « Modèles ».", t)
 			c.oublierAValider()
 		}

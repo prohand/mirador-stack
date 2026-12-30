@@ -31,6 +31,7 @@ var motsAbandonnes = []struct {
 	{regexp.MustCompile(`(?i)\binhibitions?\b`), "règle de silence"},
 	{regexp.MustCompile(`(?i)épingl`), "« retenir » (certificat) ou « toujours suivre » (machine)"},
 	{regexp.MustCompile(`(?i)\beffac`), "« supprimer » (pour de bon) ou « retirer » (d'une liste)"},
+	{regexp.MustCompile(`(?:^|[\s(«])mirador(?:$|[\s,;:!?)»]|\.(?:$|\s))`), "Mirador, avec sa majuscule (SPEC § 551)"},
 	{regexp.MustCompile(`SPEC §`), "rien : c'est pour le code"},
 }
 

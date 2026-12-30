@@ -139,7 +139,7 @@ func TestCyberInternet(t *testing.T) {
 		t.Fatal(err)
 	}
 	pageContient(t, page(), []string{`name="proposee" value="203.0.113.7"`, "web1"}, []string{"Tester maintenant"})
-	for _, x := range [][2]string{{"192.168.1.1", "dresse publique seulement"}, {"exemple", "as une adresse IP"}, {"198.51.100.1", "serveur mirador lui-même"}} {
+	for _, x := range [][2]string{{"192.168.1.1", "dresse publique seulement"}, {"exemple", "as une adresse IP"}, {"198.51.100.1", "serveur Mirador lui-même"}} {
 		pageContient(t, poster(url.Values{"action": {"internet"}, "adresses": {x[0]}}), []string{x[1]}, []string{"Tester maintenant"})
 	}
 	poster(url.Values{"action": {"internet"}, "proposee": {"203.0.113.7"}})
