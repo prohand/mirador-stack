@@ -243,7 +243,7 @@ func TestModelesDetectesExistants(t *testing.T) {
 		t.Error("modèle détecté pas coché d'office sur la page de la machine")
 	}
 	_, corps, _ = b.get(c, "/templates")
-	if !strings.Contains(corps, `id="detectes"`) || !strings.Contains(corps, "<strong>web1</strong> : Docker") {
+	if !strings.Contains(corps, `id="detectes"`) || !strings.Contains(sansNoms(corps), "<strong>web1</strong> : Docker") {
 		t.Fatal("liste des modèles détectés absente")
 	}
 	// Mode administration ouvert à la connexion : pas de code à saisir.

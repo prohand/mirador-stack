@@ -432,7 +432,7 @@ func (c *Console) fragmentMail(q *req) {
 		return
 	}
 	q.w.Header().Set("Cache-Control", "no-store")
-	c.gab(q.l).executer(q.w, http.StatusOK, "mail-liste-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
+	c.afficher(q, http.StatusOK, "mail-liste-fragment", Page{CSRF: q.s.CSRF, D: d})
 }
 
 // LienFragment : la même liste, pour l'actualisation. Vide sur les pages plus

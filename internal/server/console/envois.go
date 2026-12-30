@@ -198,7 +198,7 @@ func (c *Console) pageEnvoi(q *req) {
 	e.Le = time.UnixMilli(le)
 	if q.r.Header.Get("X-Requested-With") == "mirador" {
 		q.w.Header().Set("Cache-Control", "no-store")
-		c.gab(q.l).executer(q.w, http.StatusOK, "envoi-fragment", Page{Admin: q.admin(), D: e})
+		c.afficher(q, http.StatusOK, "envoi-fragment", Page{D: e})
 		return
 	}
 	c.rendre(q, "envoi-page", "Envoi n° "+strconv.FormatInt(e.ID, 10), "alertes", e) // traduit par rendre (modèle « Envoi n° %d »)

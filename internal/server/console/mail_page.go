@@ -659,7 +659,7 @@ func (c *Console) pageMessage(q *req) {
 	if q.r.Header.Get("X-Requested-With") == "mirador" {
 		d.Panneau = true
 		q.w.Header().Set("Cache-Control", "no-store")
-		c.gab(q.l).executer(q.w, http.StatusOK, "mail-message-fragment", Page{Admin: q.admin(), D: d})
+		c.afficher(q, http.StatusOK, "mail-message-fragment", Page{D: d})
 		return
 	}
 	c.rendre(q, "mail-message", "Message", "mail", d)

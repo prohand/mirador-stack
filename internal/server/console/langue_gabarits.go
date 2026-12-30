@@ -69,6 +69,7 @@ func fonctions(l i18n.Langue) template.FuncMap {
 	// reste tel quel (pas au catalogue).
 	f["nomAlerte"] = func(nom string) string { return i18n.T(l, libelleRegle(nom)) }
 	f["ficheDe"] = func(v any) template.HTML { return ficheDe(l, v) }
+	f["ficheMachine"] = func(nom string) template.HTML { return ficheMachine(l, nom) }
 	f["message"] = func(s string) string { return i18n.Message(l, s) }
 	// motTechnique : modèles de masquage, sortes de sauvegarde, canaux…
 	f["motTechnique"] = func(m string) string { return i18n.T(l, motTechnique(m)) }

@@ -194,25 +194,7 @@ func ficheDe(l i18n.Langue, v any) template.HTML {
 // sansFiches : la page d'un compte qui ne peut pas ouvrir la fiche. Le lien
 // redevient du texte, l'icône disparaît. Coût : une recherche dans la page.
 func sansFiches(page []byte) []byte {
-	marque, fin := []byte(classeFiche), []byte("</a>")
-	if !bytes.Contains(page, marque) {
-		return page
-	}
-	out := make([]byte, 0, len(page))
-	for {
-		i := bytes.Index(page, marque)
-		if i < 0 {
-			return append(out, page...)
-		}
-		out = append(out, page[:i]...)
-		page = page[i:]
-		j, k := bytes.IndexByte(page, '>'), bytes.Index(page, fin)
-		if j < 0 || k < j {
-			return append(out, page...)
-		}
-		if !bytes.HasPrefix(page[len(marque):], []byte(" fiche-icone")) {
-			out = append(out, page[j+1:k]...)
-		}
-		page = page[k+len(fin):]
-	}
+	return retirerLiens(page, classeFiche, func(balise []byte) (lien, texte bool) {
+		return false, !bytes.HasPrefix(balise[len(classeFiche):], []byte(" fiche-icone"))
+	})
 }

@@ -52,20 +52,27 @@ var ecrireAdresse = function (e, texte, lien) {
   a.textContent = texte;
   e.appendChild(a);
 };
-// iconeFiche : l'icône vers la fiche d'une adresse IP, là où l'adresse sert
-// déjà de filtre (même dessin que {{ficheDe}} côté serveur).
-var iconeFiche = function (ip) {
+// iconeFiche, iconeMachine : l'icône vers la fiche d'une adresse IP ou d'une
+// machine, là où le texte sert déjà de filtre (mêmes dessins que {{ficheDe}} et
+// {{ficheMachine}} côté serveur).
+var iconeLien = function (classe, lien, dessin, titre) {
   var a = document.createElement("a"), svg = "http://www.w3.org/2000/svg", s = document.createElementNS(svg, "svg"), u = document.createElementNS(svg, "use");
-  a.className = "fiche-ip fiche-icone";
-  a.href = "/address?ip=" + encodeURIComponent(ip);
-  a.title = mettre(T("Fiche de l'adresse %s"), ip);
-  a.setAttribute("aria-label", a.title);
+  a.className = classe + " fiche-icone";
+  a.href = lien;
+  a.title = titre;
+  a.setAttribute("aria-label", titre);
   s.setAttribute("class", "icone");
   s.setAttribute("aria-hidden", "true");
-  u.setAttribute("href", "#i-cible");
+  u.setAttribute("href", dessin);
   s.appendChild(u);
   a.appendChild(s);
   return a;
+};
+var iconeFiche = function (ip) {
+  return iconeLien("fiche-ip", "/address?ip=" + encodeURIComponent(ip), "#i-cible", mettre(T("Fiche de l'adresse %s"), ip));
+};
+var iconeMachine = function (nom) {
+  return iconeLien("lien-nom", "/machines/" + encodeURIComponent(nom), "#i-machines", mettre(T("Fiche de la machine %s"), nom));
 };
 // versConnexion : session finie pendant une action : connexion, puis retour ici.
 var versConnexion = function () { window.location = "/login?suite=" + encodeURIComponent(window.location.pathname + window.location.search); };

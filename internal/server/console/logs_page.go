@@ -852,7 +852,7 @@ func (c *Console) histogrammeLogs(q *req) {
 		ns = append(ns, t)
 	}
 	d.Niveaux = strings.Join(ns, "|")
-	c.gab(q.l).executer(q.w, http.StatusOK, "logs-histo-fragment", Page{D: d})
+	c.afficher(q, http.StatusOK, "logs-histo-fragment", Page{D: d})
 }
 
 // pageDeLogs : limite lignes au plus, sans couper au milieu d'un horodatage.

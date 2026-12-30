@@ -150,7 +150,15 @@
       // Machine en gras, origine à côté ; pastille seulement pour
       // avertissement et erreur (même forme que les lignes de la page).
       var qui = cellule(tr, "", "logs-qui"), b = document.createElement("b"), o = document.createElement("small");
-      b.textContent = l.host || "";
+      if (l.fiche) {
+        var fm = document.createElement("a");
+        fm.className = "lien-nom";
+        fm.href = l.fiche;
+        fm.textContent = l.host;
+        b.appendChild(fm);
+      } else {
+        b.textContent = l.host || "";
+      }
       // Pastille de la source (SPEC § 247) : classe limitée à src-<lettres>.
       if (l.source) {
         var src = document.createElement("span");

@@ -31,9 +31,11 @@ const (
 )
 
 type ligneDirect struct {
-	T       int64  `json:"t"`
-	Heure   string `json:"heure"`
-	Host    string `json:"host"`
+	T     int64  `json:"t"`
+	Heure string `json:"heure"`
+	Host  string `json:"host"`
+	// Lien de la machine ; vide si elle n'a pas de fiche (équipement).
+	Fiche   string `json:"fiche,omitempty"`
 	Job     string `json:"job"`
 	Niveau  string `json:"niveau"`
 	Origine string `json:"origine"`
@@ -112,7 +114,8 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 		return out, err
 	}
 	loc := fuseau.Load()
-	jusquAuxVues := false // la plus ancienne ligne relue était déjà affichée
+	var connues map[string]bool // lue à la première ligne nouvelle
+	jusquAuxVues := false       // la plus ancienne ligne relue était déjà affichée
 	for _, l := range res.Lignes {
 		host := l.Champs["host"]
 		if vus != nil {
@@ -126,6 +129,12 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 			Job: l.Champs["job"], Niveau: l.Champs["level"], Origine: origineLog(l.Champs), Classe: classeNiveau(l.Champs["level"]), Msg: l.Msg, Segs: segmentsDirect(l.Msg)}
 		x.Source, x.ClasseSource = sourceLog(x.Job)
 		x.Flux = fluxLog(l.Champs)
+		if connues == nil {
+			connues = c.machinesConnues(ctx)
+		}
+		if connues[host] {
+			x.Fiche = lienMachine(host)
+		}
 		out.Lignes = append(out.Lignes, x)
 		if l.T > out.Fin {
 			out.Fin = l.T

@@ -25,7 +25,7 @@
 <div class="vivant" id="dom-sites" data-vivant="domaines sondes">{{if $d.Sites}}<section class="carte" id="sites"><h2>{{ic "web"}}{{t "Sites et sous-domaines"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Nom"}}</th><th>{{t "Mène à"}}</th><th>{{t "Machine"}}</th><th data-etat>{{t "Sonde"}}</th></tr></thead><tbody>
 {{range $d.Sites}}<tr><td class="cyber-chemin"><b>{{.Nom}}</b></td><td class="cyber-chemin">{{with .Alias}}<small>→ {{.}}</small> {{end}}{{if .Perdu}}<span class="pastille attention">{{t "ce nom n'existe plus"}}</span>{{else if .Adresses}}<small>{{avecFiches (joindre .Adresses)}}</small>{{else if .Interne}}<small class="doux">{{t "adresse interne (DNS local)"}}</small>{{else if .Lu}}<small class="doux">{{t "aucune adresse"}}</small>{{else}}<small class="doux">{{t "pas encore lu"}}</small>{{end}}</td>
-<td{{if not .Machines}} class="cyber-rien"{{end}}>{{with .Machines}}{{.}}{{else}}<span class="doux">–</span>{{end}}</td>
+<td{{if not .Machines}} class="cyber-rien"{{end}}>{{with .Machines}}{{motsMachines .}}{{else}}<span class="doux">–</span>{{end}}</td>
 <td{{if not .Sondes}} class="cyber-rien"{{end}}>{{range .Sondes}}<a href="/probes/{{.Nom}}" title="{{.Nom}}" class="pastille {{.Classe}}">{{t .Etat}}</a> {{else}}<span class="doux">–</span>{{end}}</td></tr>
 {{end}}</tbody></table></div>
 <p class="aide"><small>{{t "Noms trouvés dans vos sondes et dans les certificats publics. Une alerte part quand toutes les adresses d'un site changent vers une adresse qui n'est à aucune de vos machines."}}{{if $d.EnTrop}} {{tf "%d noms de plus ne sont pas lus." $d.EnTrop}}{{end}}</small></p></section>{{end}}</div>

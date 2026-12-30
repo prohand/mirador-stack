@@ -56,7 +56,7 @@ func TestLeazoneInterface(t *testing.T) {
 		t.Error("enregistrement non audité, ou jeton dans l'audit")
 	}
 	_, corps, _ = b.get(c, "/machines/collecteur-lan")
-	if !strings.Contains(corps, "<b>dhcp1</b> · <code>https://192.168.1.53</code>") || strings.Contains(corps, "jetondetest") ||
+	if !strings.Contains(sansNoms(corps), "<b>dhcp1</b> · <code>https://192.168.1.53</code>") || strings.Contains(corps, "jetondetest") ||
 		strings.Contains(corps, "chiffre:v1:") {
 		t.Error("page : relevé Leazone absent ou jeton affiché")
 	}

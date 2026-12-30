@@ -60,6 +60,8 @@
 - Titre d'un bloc : toujours une icône devant, `<h2>{{ic "disque"}}{{t "…"}}</h2>` (SPEC § 507).
 - Adresse IP publique affichée : `{{avecFiches …}}` (lien vers sa fiche), ou `{{ficheDe …}}` à côté si le clic
   sert déjà. Direct : lien donné par le serveur, `ecrireAdresse` ou `iconeFiche` dans le script (SPEC § 562).
+- Nom de machine ou de domaine affiché : `{{nomMachine …}}`, `{{motsMachines …}}` (liste), `{{nomDomaine …}}`, ou `{{ficheMachine …}}` à côté
+  si le clic sert déjà ; un nom sans fiche redevient du texte. Page envoyée par `c.afficher`, sinon pas de lien (SPEC § 563).
 - Contraste : 4,5:1 pour les textes, 3:1 pour le bord des champs.
 - Largeurs : téléphone jusqu'à 640 px (tableaux en cartes), tablette de 641 à
   1199 px (tableaux resserrés). Vérifier 390, 768, 1024 et 1400 px : aucune page

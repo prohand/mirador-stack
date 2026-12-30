@@ -56,7 +56,7 @@ func TestExporteursInterface(t *testing.T) {
 		t.Error("enregistrement non audité, ou jeton dans l'audit")
 	}
 	_, corps, _ = b.get(c, "/machines/collecteur-lan")
-	if !strings.Contains(corps, "<b>nas</b> · node · <code>https://192.168.1.20:9100/metrics</code>") || strings.Contains(corps, jeton) ||
+	if !strings.Contains(sansNoms(corps), "<b>nas</b> · node · <code>https://192.168.1.20:9100/metrics</code>") || strings.Contains(corps, jeton) ||
 		strings.Contains(corps, "chiffre:v1:") {
 		t.Error("page : exporteur absent ou jeton affiché")
 	}

@@ -229,6 +229,7 @@ func TestPanneauDetail(t *testing.T) {
 	if code != 200 || strings.Contains(f, "<html") {
 		t.Fatalf("fragment CPU : code %d, page complète ? %s", code, f)
 	}
+	f = sansNoms(f)
 	for _, attendu := range []string{"Processeur · web1", "4 cœurs", "Cœur 0", "25,0 %", "75,0 %", "Attente des disques (iowait)", "charge 2"} {
 		if !strings.Contains(f, attendu) {
 			t.Errorf("fragment CPU : %q absent", attendu)

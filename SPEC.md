@@ -3091,3 +3091,14 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Pour que ça dure** : l'essai des navigateurs signale toute adresse publique écrite sans lien (au moins 50 pages relues).
 
 **Menaces** : un texte venu d'un journal pourrait contenir du HTML ; il est échappé avant la pose du lien, et le lien est fait de l'adresse relue par Go, jamais du texte reçu. Grand écran : « masquer les adresses » retire aussi le lien, qui les dirait. **Coût** : 1,5 µs par ligne de log avec une adresse, 0,5 µs sans ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestAvecFiches`, `TestFicheDe`, `TestSansFiches`, `TestFichesDirect`, `TestFichesTraficDirect`, `TestPageLogsColoration` (compte en lecture), et l'essai des navigateurs.
+
+## 563. Les noms de machines et de domaines mènent à leur fiche (demande du 30/12) **[À valider]**
+
+- **Vu** (relevé de 4 532 pages) : le nom d'une machine ou d'un domaine était souvent écrit sans lien. Il fallait passer par le menu.
+- **Maintenant** : le nom est souligné en pointillé, comme une adresse IP (§ 562). Alertes passées, événements, incidents, logs (en direct aussi), flux bloqués, attaques, sauvegardes, bases, mises à jour, sondes, cluster Proxmox, IPAM, échéances, rapport du mois, messagerie, domaines. Une base de données sous Docker ouvre son conteneur.
+- **Là où le clic sert déjà** (filtre du trafic web, bilan de sécurité, échéances, classement CrowdSec) : il ne change pas, une petite icône de machine est à côté.
+- **Laissés en texte** : schéma réseau (dessin), écran mural, réglages, exemples, commandes à copier, titres à déplier.
+- **Comment** : le gabarit écrit toujours le lien (`{{nomMachine …}}`, `{{nomDomaine …}}`). Avant l'envoi, un nom sans fiche (équipement, machine supprimée, domaine pas suivi) redevient du texte. Écarté : vérifier chaque nom dans chaque page, trop facile à oublier.
+- **Pour que ça dure** : l'essai des navigateurs signale tout nom connu écrit sans lien. Il a trouvé un oubli dès son premier passage.
+
+**Menaces** : un nom peut venir d'un journal ou d'un équipement ; nom et lien sont échappés. Compte limité à certaines machines : seules les siennes ont un lien, un nom ne dit rien de plus qu'avant. **Coût** : 0,2 µs par nom ; la liste des machines est lue une fois par page, seulement s'il y a un nom ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestNomsEnLien`, `TestGarderNoms`, `TestFicheMachine` (compte limité), `TestNomsDansLesPages`, et l'essai des navigateurs.

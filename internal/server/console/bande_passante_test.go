@@ -80,6 +80,7 @@ func TestPageBandePassante(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
+	corps = sansNoms(corps)
 	for _, attendu := range []string{"<h1>Bande passante</h1>",
 		// « Quoi » : un onglet par source, avec son nombre (SPEC § 260).
 		`class="actif" aria-current="page">Machines <b>12</b></a>`, `href="/bandwidth?periode=1h&amp;vue=vm" class="">VM Proxmox <b>2</b></a>`,

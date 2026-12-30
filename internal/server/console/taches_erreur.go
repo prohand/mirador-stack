@@ -143,7 +143,7 @@ func (c *Console) pageErreurTache(q *req) {
 		}
 	}
 	if q.r.Header.Get("X-Requested-With") == "mirador" {
-		c.gab(q.l).executer(q.w, http.StatusOK, "erreur-tache-fragment", Page{Admin: q.admin(), D: d})
+		c.afficher(q, http.StatusOK, "erreur-tache-fragment", Page{D: d})
 		return
 	}
 	c.rendre(q, "erreur-tache-page", q.Tf("Erreur · %s", d.Titre), "taches", d)

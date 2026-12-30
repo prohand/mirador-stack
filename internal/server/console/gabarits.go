@@ -338,10 +338,14 @@ func fonctionsFR() template.FuncMap {
 		// lienMachine : fiche d'une machine ; « mirador-server » (sondes et
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
 		"lienMachine": lienMachine,
-		"lienBilan":   lienBilan,           // SPEC § 513
-		"noteRegle":   alertes.NoteLisible, // sans renvoi interne (SPEC § 535)
-		"nbControles": func() int { return len(catalogueBilan) },
-		"premiers":    func(l []string, n int) []string { return l[:min(len(l), n)] },
+		// Noms en lien vers leur fiche, si elle existe (SPEC § 563).
+		"nomMachine":   nomMachine,
+		"motsMachines": motsMachines,
+		"nomDomaine":   nomDomaine,
+		"lienBilan":    lienBilan,           // SPEC § 513
+		"noteRegle":    alertes.NoteLisible, // sans renvoi interne (SPEC § 535)
+		"nbControles":  func() int { return len(catalogueBilan) },
+		"premiers":     func(l []string, n int) []string { return l[:min(len(l), n)] },
 		"heure": func(t time.Time) string {
 			loc := fuseau.Load()
 			l, n := t.In(loc), time.Now().In(loc)
@@ -414,9 +418,10 @@ func fonctionsFR() template.FuncMap {
 		// échappé comme un texte ordinaire (français inchangé).
 		"message": func(s string) string { return s },
 		// Adresses IP publiques en liens vers leur fiche (liens_adresses.go).
-		"avecFiches": avecFiches,
-		"ficheDe":    func(v any) template.HTML { return ficheDe(i18n.FR, v) },
-		"depuisMs":   depuis,
+		"avecFiches":   avecFiches,
+		"ficheDe":      func(v any) template.HTML { return ficheDe(i18n.FR, v) },
+		"ficheMachine": func(nom string) template.HTML { return ficheMachine(i18n.FR, nom) },
+		"depuisMs":     depuis,
 		// joindre : « a, b, c » (liste de noms).
 		"joindre":     func(l []string) string { return strings.Join(l, ", ") },
 		"duree":       func(d time.Duration) string { return dureeLisible(d) },
@@ -943,6 +948,7 @@ func (g *gabarits) executer(w http.ResponseWriter, code int, nom string, donnees
 	if !p.Admin {
 		page = sansFiches(page)
 	}
+	page = garderNoms(page, p.fiches)
 	if p.Limite {
 		page = fermerLiens(page)
 	}
@@ -1199,7 +1205,10 @@ type Page struct {
 	Limite bool
 	// Fil : fil d'Ariane des pages de détail (SPEC § 193).
 	Fil []lienFil
-	D   any
+	// fiches : adresses des fiches de machines ou de domaines (liens_noms.go) ;
+	// remplie par afficher.
+	fiches func(domaine bool) map[string]bool
+	D      any
 }
 
 // rendre affiche une page avec le menu (message « flash » consommé).
@@ -1299,7 +1308,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if !q.debut.IsZero() {
 		q.w.Header().Set("Server-Timing", "page;desc=\"calcul\";dur="+strconv.FormatFloat(float64(time.Since(q.debut).Microseconds())/1000, 'f', 1, 64))
 	}
-	c.gab(q.l).executer(q.w, code, nom, p)
+	c.afficher(q, code, nom, p)
 }
 
 // remplirCompteurs : compteurs du menu (alertes, machines à valider,

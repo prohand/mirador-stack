@@ -2,7 +2,8 @@
 //
 // Contrôles faits une fois, dans le premier navigateur de l'essai (SPEC § 561) :
 //   - liens : tous ceux des pages mènent quelque part, ancres comprises ;
-//   - adresses IP publiques écrites sans lien vers leur fiche (SPEC § 562) ;
+//   - adresses IP publiques écrites sans lien vers leur fiche (SPEC § 562),
+//     noms de machines et de domaines (SPEC § 563) ;
 //   - accessibilité (axe-core) : noms des boutons, contrastes, titres, tableaux.
 "use strict";
 const fs = require("node:fs");
@@ -44,6 +45,40 @@ function sansFiche(html) {
   return [...trouves];
 }
 
+// sansLien, pareil pour les noms : une machine ou un domaine écrit seul (c'est
+// tout le texte de sa balise), sans lien sur sa ligne. noms : nom → sa fiche.
+// Laissés en plus : la page qui parle déjà de lui (dans son adresse), les
+// réglages et le grand écran. Réponse : {{nomMachine}}, {{nomDomaine}}, ou
+// {{ficheMachine}} si le clic sert déjà.
+function sansLien([html, noms, adresse]) {
+  if (/^\/(settings|wall)\b/.test(adresse)) { return []; }
+  const doc = html ? new DOMParser().parseFromString(html, "text/html") : document;
+  const trouves = new Map(), mots = doc.createTreeWalker(doc.querySelector("main") || doc.body, 4), ici = decodeURIComponent(adresse).split(/[/?&=:#]/);
+  while (mots.nextNode()) {
+    const e = mots.currentNode.parentElement, nom = mots.currentNode.data.trim();
+    if (!Object.hasOwn(noms, nom) || ici.includes(nom) || e.closest("a, h1, label, summary, button, select, textarea, pre, svg, script, style, template, noscript, [data-sans-fiche]")) { continue; }
+    const ligne = e.closest("tr, li, h2, h3, p");
+    if (ligne && [...ligne.querySelectorAll("a")].some((a) => (a.getAttribute("href") || "").split(/[?#]/)[0] === noms[nom])) { continue; }
+    const ou = e.closest("section[id], section[class], table, form") || doc.body;
+    const cle = e.tagName.toLowerCase() + (e.className ? "." + e.className : "") + ", dans " + ou.tagName.toLowerCase() + (ou.id ? "#" + ou.id : ou.className ? "." + ou.className : "");
+    if (!trouves.has(cle)) { trouves.set(cle, nom + " (" + cle + ")"); }
+  }
+  return [...trouves];
+}
+
+// nomsConnus : les machines et les domaines des deux listes de Mirador.
+async function nomsConnus(contexte, base, defaut) {
+  const noms = {};
+  for (const liste of ["/machines", "/domains"]) {
+    const html = await (await contexte.request.get(base + liste)).text(), avant = Object.keys(noms).length;
+    for (const [, lien] of html.matchAll(/<a\s[^>]*?href="(\/(?:machines|domains)\/[^"/?#]+)["?#]/g)) {
+      if (lien.startsWith(liste)) { noms[decoder(texte(lien.slice(liste.length + 1)))] = texte(lien); }
+    }
+    if (Object.keys(noms).length === avant) { defaut(liste, "aucun nom trouvé : le contrôle des noms sans lien ne voit plus rien"); }
+  }
+  return noms;
+}
+
 function decoder(s) { try { return decodeURIComponent(s); } catch { return s; } }
 
 // assez : cette sorte d'adresse a déjà été suivie assez de fois.
@@ -60,7 +95,7 @@ function assez(u, vues) {
 // fenêtre : la demande porte le cookie de session du contexte.
 async function liens(contexte, base, departs, defaut) {
   // Page vide : sert à lire le HTML reçu, sans rien charger.
-  const lecteur = await contexte.newPage(), genresLus = {}, ipDites = new Set();
+  const lecteur = await contexte.newPage(), genresLus = {}, ipDites = new Set(), noms = await nomsConnus(contexte, base, defaut);
   let relues = 0;
   const file = [...departs], vus = new Map(), vues = {}, ancres = [], fin = Date.now() + DUREE_MAX;
   for (const d of departs) { vus.set(d, { depuis: "départ" }); }
@@ -80,12 +115,15 @@ async function liens(contexte, base, departs, defaut) {
         if (r.status() >= 400) { defaut(u, `${r.status()}, lien de ${page.depuis}`); continue; }
         if (!(r.headers()["content-type"] || "").includes("text/html")) { continue; }
         const html = await r.text();
-        // Trois pages de chaque sorte suffisent pour les adresses.
+        // Trois pages de chaque sorte suffisent pour les adresses et les noms.
         const [chemin, args] = u.split("?"), sorte = chemin.split("/").map((m, i) => (i > 1 ? "*" : m)).join("/") + ((/(?:vue|onglet)=\w+/.exec(args || "") || [""])[0]);
         if ((genresLus[sorte] = (genresLus[sorte] || 0) + 1) <= 3) {
           relues++;
           for (const [cle, quoi] of await lecteur.evaluate(sansFiche, html)) {
             if (!ipDites.has(cle)) { ipDites.add(cle); defaut(u, "adresse IP publique sans lien vers sa fiche : " + quoi); }
+          }
+          for (const [cle, quoi] of await lecteur.evaluate(sansLien, [html, noms, u])) {
+            if (!ipDites.has("nom " + cle)) { ipDites.add("nom " + cle); defaut(u, "nom sans lien vers sa fiche : " + quoi); }
           }
         }
         page.ids = new Set([...html.matchAll(/\s(?:id|name|data-onglet)="([^"]*)"/g)].map((m) => texte(m[1])));
@@ -116,7 +154,7 @@ async function liens(contexte, base, departs, defaut) {
   const lues = [...vus.values()].filter((x) => x.ids).length;
   if (lues < 100) { defaut("/", `${lues} pages suivies seulement`); } // contrôle devenu aveugle
   if (relues < 50) { defaut("/", `adresses IP cherchées dans ${relues} pages seulement`); }
-  console.log(`adresses IP : ${relues} pages lues`);
+  console.log(`adresses IP et noms (${Object.keys(noms).length} connus) : ${relues} pages lues`);
   console.log(`liens : ${vus.size} adresses, ${lues} pages, ${ancres.length} ancres${file.length ? `, ${file.length} pas vues (temps écoulé)` : ""}`);
 }
 
@@ -134,7 +172,7 @@ const VOULU = [
 // « bypassCSP » : la page interdit les scripts ajoutés, ce qui est le but.
 async function accessibilite(contexte, base, pages, defaut) {
   const axe = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
-  const file = [...pages], dits = {};
+  const file = [...pages], dits = {}, noms = await nomsConnus(contexte, base, defaut);
   await Promise.all(Array.from({ length: 3 }, async () => {
     const p = await contexte.newPage();
     for (let u; (u = file.shift());) {
@@ -142,6 +180,7 @@ async function accessibilite(contexte, base, pages, defaut) {
       await p.waitForTimeout(250);
       // Listes écrites par les scripts, absentes du HTML reçu.
       for (const [, quoi] of await p.evaluate(sansFiche, "")) { defaut(u, "adresse IP publique sans lien vers sa fiche : " + quoi); }
+      for (const [, quoi] of await p.evaluate(sansLien, ["", noms, u])) { defaut(u, "nom sans lien vers sa fiche : " + quoi); }
       await p.evaluate(axe);
       const fautes = await p.evaluate(() => window.axe.run(document, { resultTypes: ["violations"],
         runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] })

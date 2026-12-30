@@ -160,7 +160,8 @@
     sm.className = "doux";
     sm.textContent = "." + trois(d.getMilliseconds());
     h.appendChild(sm);
-    celluleFiltre(tr, x.m, "machine", x.m, "rq-col-m");
+    var qui = celluleFiltre(tr, x.m, "machine", x.m, "rq-col-m");
+    if (x.m) { qui.appendChild(iconeMachine(x.m)); }
     celluleFiltre(tr, nomSite(x.s), "site", x.s);
     celluleFiltre(tr, x.me || "", "methode", x.me, "tw-tel-cache rq-me");
     var ch = celluleFiltre(tr, x.ch || "", "chemin", x.ch, "rq-ch");

@@ -7,7 +7,7 @@ les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 {{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 {{template "onglets-trafic-web" $d.Onglet}}
-{{with $d.Machine}}<p class="tw-site">{{t "Machine"}}{{t " : "}}<strong>{{.}}</strong> <a href="/web-traffic/sources">{{t "toutes les machines"}}</a></p>{{end}}
+{{with $d.Machine}}<p class="tw-site">{{t "Machine"}}{{t " : "}}<strong>{{nomMachine .}}</strong> <a href="/web-traffic/sources">{{t "toutes les machines"}}</a></p>{{end}}
 
 <section class="carte" id="sources"><h2>{{ic "logs"}}{{t "Sources trouvées"}}{{with $d.Lignes}} <span class="sous">· {{tf "%d source(s)" (len .)}}</span>{{end}}</h2>
 {{if not $d.Lignes}}<p class="vide">{{t "Aucun journal d'accès trouvé pour l'instant."}}</p>
@@ -42,7 +42,7 @@ les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 
 {{if or $d.Replis (and $admin $d.Agents)}}<section class="carte" id="metriques"><h2>{{ic "graphique"}}{{t "Pages de métriques"}} <span class="sous">· {{t "si aucun journal n'est lisible"}}</span></h2>
 {{with $d.Replis}}<div class="defile"><table class="tw-tab" data-sans-filtre><thead><tr><th>{{t "Machine"}}</th><th>{{t "Serveur"}}</th><th>{{t "Adresse"}}</th><th>{{t "État"}}</th>{{if $admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
-{{range .}}<tr><td>{{.Machine}}</td><td>{{.NomServeur}}</td><td><code>{{avecFiches .Adresse}}</code></td><td>{{if eq .Etat "lu"}}<span class="tw-ok">{{.Texte}}</span>{{else if or (eq .Etat "injoignable") (eq .Etat "illisible") (eq .Etat "trop_grand")}}<span class="tw-att">{{.Texte}}</span>{{else}}<span class="doux">{{.Texte}}</span>{{end}}</td>
+{{range .}}<tr><td>{{nomMachine .Machine}}</td><td>{{.NomServeur}}</td><td><code>{{avecFiches .Adresse}}</code></td><td>{{if eq .Etat "lu"}}<span class="tw-ok">{{.Texte}}</span>{{else if or (eq .Etat "injoignable") (eq .Etat "illisible") (eq .Etat "trop_grand")}}<span class="tw-att">{{.Texte}}</span>{{else}}<span class="doux">{{.Texte}}</span>{{end}}</td>
 {{if $admin}}<td><form method="post" action="/web-traffic/fallback"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{.MachineID}}"><input type="hidden" name="adresse" value="{{.Adresse}}"><button class="secondaire petit" data-code name="retirer" value="1">{{t "Retirer"}}</button></form></td>{{end}}</tr>{{end}}
 </tbody></table></div>{{end}}
 {{if and $admin $d.Agents}}<form method="post" action="/web-traffic/fallback" class="tw-format"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}">

@@ -725,6 +725,11 @@ Click a number in the table to open the page of the address over the same period
 stopped it, on which port (or protocol, such as ICMP) and by which rule. Numbers can also be opened in Blocked flows,
 Mail, CrowdSec and the Web traffic rankings.
 
+Everywhere else, an internet address with a dotted underline opens too: logs, alerts, timeline, audit… Where the click
+already filters, a small icon next to the address opens its page. You need an administrator account.
+
+Machine and domain names open the same way, with any account.
+
 Mirador keeps the ports for 7 days, for the 100 most blocked addresses of each hour. The rest is counted under “protocol
 and port not recorded”.
 

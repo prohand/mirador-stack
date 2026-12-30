@@ -214,6 +214,7 @@
   "écrit %s": "written %s",
   "%d requêtes en attente": "%d requests waiting",
   "Fiche de l'adresse %s": "Details of address %s",
+  "Fiche de la machine %s": "Page of machine %s",
   "Filtrer sur cette valeur": "Filter on this value",
   "au total": "in total",
   "correspondent sur %s": "match out of %s",
