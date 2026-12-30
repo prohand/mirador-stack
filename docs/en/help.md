@@ -136,6 +136,57 @@ working. To turn the page off, untick “Enabled”.
 **How uptime is worked out.** It comes from the history of “Application down” alerts. A degraded period counts as up,
 but the day shows in orange.
 
+<a id="domotique"></a>
+### Home automation: read Mirador's status
+
+Home Assistant, Gladys or a script can ask Mirador how many alerts are active, how many machines are offline, and
+whether a probe or a backup is failing. It is read-only: nothing can be changed through this access. It is off to begin
+with.
+
+1. Open Settings › Home automation, then “Create a token and enable”. The 2FA code is required.
+2. Copy the token right away: it is only shown once. Mirador keeps nothing but a fingerprint of it.
+3. The page gives you examples to paste, already filled in with your address.
+
+The answer contains numbers. To get machine and alert names as well, tick “Also give machine and alert names”: only do
+so if you trust the device that reads them.
+
+| Field | What it is |
+|---|---|
+| `status` | `ok`, `warning` (a warning is active) or `critical` (a critical alert is active) |
+| `alerts.total` | Alerts to deal with. Acknowledged ones are kept apart, in `alerts.acknowledged` |
+| `machines.online`, `machines.offline` | Machines that answer, silent machines |
+| `probes.failing`, `containers.failing` | Failing probes, containers with a problem |
+| `tasks.failing`, `backups.failing` | Tasks and backups with a problem |
+
+**Who can read.** It takes the token **and** an address allowed in Settings › Security, if you set up a list there. Add
+the address of your home automation box if needed.
+
+**How often.** One read a minute is enough. Mirador keeps its answer for 10 seconds and refuses more than 60 reads a
+minute from the same address.
+
+**What refusals mean.** 404: access is off. 401: wrong token. 403: address not allowed. 429: too many reads. 503:
+Mirador could not work out the numbers; it says so rather than claiming everything is fine.
+
+**With Gladys.** In a scene, add the “Make an HTTP request” action as a GET, with the `Authorization` header. Run a test:
+the fields of the answer are then offered in the following actions.
+
+<a id="arrets"></a>
+### If Mirador stops or hits an error
+
+**A part of Mirador hits an error.** It restarts on its own and everything else keeps running. The Mirador health page
+shows it for a day, and a message goes out on your channels (one per hour at most for the same part).
+
+**Mirador stops on its own.** When it comes back, it tells you: the time, how long there was no monitoring, and the
+cause. The Mirador health page keeps the latest stops, under “Mirador stops”:
+
+- **Update**, **requested stop**: nothing to do.
+- **Program error**: the name of the function is written next to it. The full details are in the `plantage-dernier.txt`
+  file of the data folder; attach it to your report.
+- **The machine restarted abruptly**: a power cut, or a forced restart.
+- **Killed**: often a lack of memory, or a `docker kill`.
+
+The time of an unexpected stop is accurate to within a minute.
+
 ## Machines
 
 This chapter follows a machine through its life in Mirador: installing the agent, letting it in, knowing what it

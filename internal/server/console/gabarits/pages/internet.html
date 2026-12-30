@@ -15,7 +15,7 @@
 <p class="energie-axe"><small>{{tf "il y a %d jours" $d.Jours}}</small><small>{{t "maintenant"}}</small></p>
 <h3>{{t "Les mauvaises heures"}}</h3>
 <div class="defile"><table class="table-chaleur" data-sans-tri data-sans-filtre><colgroup><col class="ch-col-nom"></colgroup>
-<thead><tr><th></th>{{range $d.Colonnes}}<th colspan="3">{{.}}</th>{{end}}<th>{{t "max"}}</th></tr></thead>
+<thead><tr><th aria-label="{{t "Cible"}}"></th>{{range $d.Colonnes}}<th colspan="3">{{.}}</th>{{end}}<th>{{t "max"}}</th></tr></thead>
 <tbody>{{range .Semaine}}<tr><th>{{.Nom}}</th>{{range .Cellules}}<td class="{{.Classe}}" title="{{.Titre}}"></td>{{end}}<td class="ch-max">{{.Maximum}}</td></tr>{{end}}</tbody></table></div>
 {{if .Pires}}<h3>{{t "Les pires heures"}}</h3>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Heure de début"}}</th><th class="nombre">{{t "Perdus"}}</th><th class="nombre">{{t "Temps de réponse"}}</th></tr></thead><tbody>

@@ -1104,6 +1104,7 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)", Groupe: "Serveur"},
 	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur"},
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},
+	{Cle: "domotique", Icone: "maison", Teinte: "violet", Titre: "Domotique", Href: cheminDomotique, Aide: "État de Mirador pour Home Assistant, Gladys ou un script : lecture seule, avec un jeton", Groupe: "Alertes et envois"},
 	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche", Groupe: "Inventaire"},
 	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : sources, délais, noms (désactivé par défaut)", Groupe: "Inventaire"},
 	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, suppression des données", Groupe: "Inventaire"},
@@ -1117,7 +1118,7 @@ var sectionsReglages = []sectionReglages{
 
 // reglagesAdmin : pages de Réglages fermées au rôle lecture ; ni carte ni
 // onglet pour lui (revue du 22/12, SPEC § 285 : ils menaient à un refus).
-var reglagesAdmin = map[string]bool{"/settings/sso": true, "/settings/olvid": true, "/users": true, "/security": true}
+var reglagesAdmin = map[string]bool{"/settings/sso": true, "/settings/olvid": true, cheminDomotique: true, "/users": true, "/security": true}
 
 // pagesLieesReglages : réglages rangés ailleurs dans le menu (à leur place
 // logique), rappelés sur la page d'accueil des réglages.

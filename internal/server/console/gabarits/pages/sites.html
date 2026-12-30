@@ -8,7 +8,7 @@
 {{if .Admin}}{{$exemple := "vm"}}{{if egal $l.Cle "sites"}}{{$exemple = (t "maison")}}{{else if egal $l.Cle "groupes"}}{{$exemple = "dns"}}{{end}}<details class="ajout-valeur"><summary class="bouton petit">{{tf "+ Nouveau %s" (t $l.Un)}}</summary>
 <form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="action" value="ajouter">
 <label>{{t "Nom"}} <input name="valeur" required maxlength="63" size="16" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="{{$exemple}}"></label><button class="petit">{{t "Ajouter"}}</button></form></details>{{end}}</div>
-{{if $d.Lignes}}<div class="defile"><table class="liste-valeurs"><thead><tr><th>{{t "Nom"}}</th><th>{{t "Machines"}}</th><th>{{t "Aussi utilisé par"}}</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>
+{{if $d.Lignes}}<div class="defile"><table class="liste-valeurs"><thead><tr><th>{{t "Nom"}}</th><th>{{t "Machines"}}</th><th>{{t "Aussi utilisé par"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
 {{range $d.Lignes}}{{$confirmer := (tf "Supprimer « %s » de la liste ?" .Valeur)}}<tr{{if and $d.Renommer (egal $d.Renommer.Ancien .Valeur)}} class="ouvert"{{end}}><td><strong>{{.Valeur}}</strong></td>
 <td>{{if .Machines}}{{range .Noms}}<a class="pastille" href="{{lienMachine .}}">{{.}}</a> {{end}}{{if .Plus}}<a href="{{.Lien}}">+{{.Plus}}</a>{{end}}{{else}}<span class="doux">{{t "aucune"}}</span>{{end}}</td>
 <td><small>{{if .Aussi}}{{range $i, $a := .Aussi}}{{if $i}} · {{end}}<a href="{{$a.Lien}}">{{$a.Texte}}</a>{{end}}{{else}}—{{end}}</small></td>

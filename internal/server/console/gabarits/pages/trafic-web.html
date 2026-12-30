@@ -60,7 +60,7 @@
 <div{{if $d.Auto}} data-rafraichir="{{$d.FragmentSites}}" data-intervalle="{{$d.Auto}}"{{end}}>{{template "tw-sites" .}}</div>
 {{end}}{{/* Direct */}}
 {{if not $d.Direct}}{{with $d.Classements}}{{$lienPays := .LienPays}}{{with .Monde}}<section class="carte tw-carte-monde carte-teintee" id="carte" aria-label="{{t "Carte du monde"}}"><h2>{{ic "globe"}}{{t "D'où viennent les requêtes"}} <span class="sous">· {{$d.Classements.Titre}} · {{tf "pays : %d" .NbPays}}</span></h2>
-<div class="ca-mappe"><svg class="tw-monde ca-monde" viewBox="0 58 1000 442" role="img" aria-label="{{t "Carte du monde des requêtes par pays"}}"><path d="{{.Bord}}" class="ocean"/><path d="{{.Grille}}" class="grille"/>
+<div class="ca-mappe"><svg class="tw-monde ca-monde" viewBox="0 58 1000 442" role="group" aria-label="{{t "Carte du monde des requêtes par pays"}}"><path d="{{.Bord}}" class="ocean"/><path d="{{.Grille}}" class="grille"/>
 {{range .Pays}}{{if .N}}<a href="{{$lienPays}}{{.Code}}"><path id="cp-{{.Code}}" d="{{.D}}" class="pays n{{.Niveau}} ct{{.Niveau}}"><title>{{.Nom}}{{t " : "}}{{nombre .N}} {{accord .N "requête(s)"}} · {{t "clic : ses requêtes en direct"}}</title></path></a>{{else}}<path{{if .Code}} id="cp-{{.Code}}"{{end}} d="{{.D}}" class="pays n0 ct0"><title>{{.Nom}}{{t " : "}}{{t "aucune"}}</title></path>{{end}}{{end}}
 {{range .Traits}}<path d="{{.}}" class="trait"/>{{end}}
 {{template "carte-zone" .Ronds}}

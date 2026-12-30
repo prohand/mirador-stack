@@ -196,6 +196,7 @@ type Console struct {
 	// webhook (SPEC § 256) ; hooksAudit : refus notés dans l'audit.
 	hooks      limitePing
 	hooksAudit auditRefus
+	domotique  cacheDomotique // état lu par la domotique (SPEC § 555)
 	// muMail : réglage des serveurs de messagerie ; placesMail : envois de
 	// Stalwart lus en même temps (SPEC § 379).
 	muMail     sync.Mutex
@@ -550,6 +551,10 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !c.securite.Load().AdresseAutorisee(ip) {
 		c.journal.Warn("console : adresse non autorisée", "ip", ip.String(), "chemin", r.URL.Path)
 		http.Error(w, i18n.T(langueRequete(r), "adresse non autorisée"), http.StatusForbidden)
+		return
+	}
+	if r.URL.Path == cheminEtatExterne { // domotique : jeton à part, lecture seule (SPEC § 555)
+		c.servirEtatExterne(w, r)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/static/") {

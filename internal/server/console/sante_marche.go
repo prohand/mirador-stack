@@ -74,7 +74,7 @@ func (c *Console) lignesMarche(t time.Time) []ligneSante {
 			out = append(out, ligneSante{Etat: "attention", Icone: "attention", Nom: "Arrêt imprévu de Mirador", Reserve: true,
 				Alerte:   CauseArret(dernier),
 				Sous:     "il y a " + dureeLisible(t.Sub(time.Unix(dernier.Repris, 0))),
-				Chiffres: []chiffreSante{{strconv.Itoa(n), "arrêts en 24 h"}}, Lien: "#arrets", LienTexte: "Historique"})
+				Chiffres: []chiffreSante{{strconv.Itoa(n), accordSimple(n, "arrêt en 24 h", "arrêts en 24 h")}}, Lien: "#arrets", LienTexte: "Historique"})
 		}
 	}
 	if l, _ := c.opt.Gardien.Etat(); len(l) > 0 && t.Sub(l[0].Le) < alerteMarche {
@@ -86,7 +86,7 @@ func (c *Console) lignesMarche(t time.Time) []ligneSante {
 		}
 		out = append(out, ligneSante{Etat: "attention", Icone: "attention", Nom: "Tâche relancée après une erreur", Reserve: true,
 			Alerte: l[0].Tache, Sous: "repartie toute seule · il y a " + dureeLisible(t.Sub(l[0].Le)),
-			Chiffres: []chiffreSante{{strconv.Itoa(n), "erreurs en 24 h"}}, Lien: "/logs?q=erreur+imprévue", LienTexte: "Logs"})
+			Chiffres: []chiffreSante{{strconv.Itoa(n), accordSimple(n, "erreur en 24 h", "erreurs en 24 h")}}, Lien: "/logs?q=erreur+imprévue", LienTexte: "Logs"})
 	}
 	return out
 }

@@ -508,14 +508,24 @@
 - Aide des machines en attente et nom anglais du réglage GéoIP corrigés.
 - **Mesures** : rien ne change (ni relevé ni calcul nouveau). **À mettre à jour** : le serveur ; les agents quand vous voulez.
 
+## Stabilité, domotique, accessibilité (SPEC § 552 à 556) **[À valider]**
+
+- Une erreur dans une tâche ne coupe plus tout Mirador : cette tâche repart seule, un message le dit.
+- Arrêt imprévu : heure, durée et cause au redémarrage, historique dans Santé de Mirador.
+- Réponses d'Internet essayées avec des données abîmées : un défaut trouvé et corrigé (ligne trop longue dans une liste d'adresses) ; un lot de plus dans la CI.
+- Réglages › Domotique : l'état de Mirador en JSON pour Home Assistant, Gladys ou un script, lecture seule, coupé par défaut.
+- Clavier et lecteurs d'écran : 14 sortes de défauts relevées, 11 corrigées, 3 laissées volontairement.
+- **Mesures** (démonstration, 18 machines) : domotique, 5 ms par calcul, une fois toutes les 10 s au plus, 2 ms sinon (réponse de 273 octets) ; soit moins de 0,01 % d'un cœur à une lecture par minute. Suivi des arrêts : une date de fichier changée par minute. Gardien : rien tant qu'aucune tâche ne tombe. Mémoire : quelques Kio.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 30/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549) et 0.55.2 (30/12, SPEC § 550 et 551). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 551.
+- **À valider** : SPEC § 491 à 556.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
-  § 122 applications d'après Docker Compose.
+  § 122 applications d'après Docker Compose, § 555 domotique.
 - **Jamais essayé** : un vrai iPhone (Firefox et le moteur de Safari le sont sur GitHub, SPEC § 528).
 - Avancement et mesures d'avant le § 451 : `docs/archives/PROGRES-2026.md`.

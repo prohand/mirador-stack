@@ -9,7 +9,7 @@
 {{if $d.Blocs}}<p>{{if $d.Differences}}<span class="pastille attention">{{$d.Differences}} {{accord $d.Differences "différence(s)"}}</span>{{else}}<span class="pastille ok">{{t "aucune différence"}}</span>{{end}} <span class="doux">{{t "usage pas compté"}}</span> · <a href="/compare?a={{$d.B | urlquery}}&amp;b={{$d.A | urlquery}}">{{t "échanger"}}</a></p>
 {{else}}<p class="sous">{{t "Utile quand deux machines devraient être pareilles et que l'une va moins bien."}}</p>{{end}}{{end}}</section>
 {{range $d.Blocs}}<section class="carte"><h2>{{icDe .Titre "machines"}}{{t .Titre}}</h2>{{with .Note}}<p class="sous">{{t .}}</p>{{end}}
-<div class="defile"><table data-cartes class="tableau-simple table-comparer" data-sans-filtre data-sans-tri><thead><tr><th></th><th>{{$d.A}}</th><th>{{$d.B}}</th></tr></thead><tbody>
+<div class="defile"><table data-cartes class="tableau-simple table-comparer" data-sans-filtre data-sans-tri><thead><tr><th aria-label="{{t "Mesure"}}"></th><th>{{$d.A}}</th><th>{{$d.B}}</th></tr></thead><tbody>
 {{range .Lignes}}<tr{{if .Different}} class="differe"{{end}}><td>{{if .Technique}}<code>{{.Nom}}</code>{{else}}{{t .Nom}}{{end}}{{if .Different}} <span class="pastille attention">{{t "différent"}}</span>{{end}}</td><td>{{with .A}}{{coupeURL .}}{{else}}<span class="doux">—</span>{{end}}</td><td>{{with .B}}{{coupeURL .}}{{else}}<span class="doux">—</span>{{end}}</td></tr>
 {{end}}</tbody></table></div></section>{{end}}
 {{range $d.Listes}}<section class="carte"><h2>{{icDe .Titre "machines"}}{{t .Titre}}</h2>{{if .Pareil}}<p class="vide ok">{{t "Les mêmes des deux côtés."}} <span class="doux">{{.Communs}}</span></p>{{else}}

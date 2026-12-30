@@ -11,16 +11,17 @@
     var d = tr.nextElementSibling;
     if (!d || !d.classList.contains("logs-detail")) { return; }
     d.hidden = !d.hidden;
-    tr.setAttribute("aria-expanded", d.hidden ? "false" : "true");
+    var b = tr.querySelector(".logs-bascule");
+    if (b) { b.setAttribute("aria-expanded", d.hidden ? "false" : "true"); }
     tr.classList.toggle("ouvert", !d.hidden);
   }
   document.addEventListener("click", function (e) {
     var tr = e.target.closest && e.target.closest("[data-logs-ouvrir]");
-    if (tr && !e.target.closest("a, button") && !(window.getSelection && String(window.getSelection()))) { basculer(tr); }
-  });
-  document.addEventListener("keydown", function (e) {
-    var tr = e.target.closest && e.target.closest("[data-logs-ouvrir]");
-    if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); basculer(tr); }
+    if (!tr) { return; }
+    // L'heure est un vrai bouton (SPEC § 556) : le clavier et les lecteurs
+    // d'écran passent par lui, la souris peut cliquer toute la ligne.
+    if (e.target.closest(".logs-bascule")) { basculer(tr); return; }
+    if (!e.target.closest("a, button") && !(window.getSelection && String(window.getSelection()))) { basculer(tr); }
   });
   function copier(texte, bouton) {
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texte).then(function () { copieFaite(bouton); }, function () {}); }

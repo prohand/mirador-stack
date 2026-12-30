@@ -10,7 +10,7 @@
 <label class="case"><input type="checkbox" name="sensibles" value="1" data-envoi-auto{{if $d.F.Sensibles}} checked{{end}}> {{t "Sensibles seulement"}}</label>
 {{/* Filtres appliqués dès le choix ou la frappe (SPEC § 250.6) ; bouton sans JavaScript. */}}<noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript>
 </form></section>
-{{if $d.Lignes}}<div class="defile"><table class="table-audit" data-cartes><thead><tr><th>{{t "Heure"}}</th><th>{{t "Catégorie"}}</th><th>{{t "Ce qui a été fait"}}</th><th>{{t "Qui"}}</th><th></th></tr></thead><tbody>
+{{if $d.Lignes}}<div class="defile"><table class="table-audit" data-cartes><thead><tr><th>{{t "Heure"}}</th><th>{{t "Catégorie"}}</th><th>{{t "Ce qui a été fait"}}</th><th>{{t "Qui"}}</th><th aria-label="{{t "Actions"}}"></th></tr></thead><tbody>
 {{range $d.Lignes}}{{if .Jour}}<tr class="jour-audit"><th colspan="5">{{.Jour}}</th></tr>{{end}}
 <tr class="ligne-audit{{if .Sensible}} sensible{{end}}"><td class="nombre h-audit">{{.Heure}}</td><td class="c-audit"><span class="cat-audit {{.Cat.Cle}}">{{t .Cat.Titre}}</span></td>
 <td class="f-audit"><span class="phrase">{{if .Lien}}<a href="{{.Lien}}">{{.Phrase}}</a>{{else}}{{.Phrase}}{{end}}</span>{{if .Sensible}} <span class="pastille erreur">{{t "Sensible"}}</span>{{end}}

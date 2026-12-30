@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/majserveur"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/auth"
@@ -73,6 +74,7 @@ func TestDemoInterface(t *testing.T) {
 	}
 	geoDemo(t, filepath.Join(cfg.Donnees, "geoip"))
 	alertesAnciennesDemo(t, cfg.Donnees)
+	marcheDemo(t, cfg.Donnees)
 	demoHistorique(t, filepath.Join(cfg.Donnees, "metriques"))
 	s, err := Demarrer(context.Background(), cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -432,6 +434,12 @@ func TestDemoInterface(t *testing.T) {
 	if err := s.met.Ecrire(ctx, series); err != nil {
 		t.Fatal(err)
 	}
+	// Tâche tombée sur une erreur, repartie toute seule (SPEC § 552).
+	func() {
+		defer gardien.Rattraper("CrowdSec")
+		var m map[string]int
+		m["x"] = 1
+	}()
 	// aProlonger : séries prolongées pendant toute la démo (voir prolongerDemo).
 	aProlonger := append([]stockage.Serie(nil), series...)
 	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, cree_le, ip_enrolement) VALUES ('nouvelle-vm', 'en_attente', ?, '198.51.100.20')`, now.Unix())
@@ -1573,6 +1581,18 @@ func prolongerDemo(ctx context.Context, s *Serveur, lots []stockage.Serie) {
 			neufs = append(neufs, stockage.Serie{Labels: sr.Labels, Points: []stockage.Point{p}})
 		}
 		_ = s.met.Ecrire(ctx, neufs)
+	}
+}
+
+// marcheDemo : une mise à jour et un plantage inventés (SPEC § 553).
+func marcheDemo(t *testing.T, dossier string) {
+	n := time.Now().Unix()
+	_ = os.MkdirAll(dossier, 0o700)
+	if err := os.WriteFile(filepath.Join(dossier, "marche.json"), fmt.Appendf(nil, `{"demarre":%d,"arrete":%d,"version":"0.55.2","arrets":[
+		{"le":%d,"repris":%d,"cause":"maj","version":"0.55.2"},
+		{"le":%d,"repris":%d,"cause":"erreur","detail":"panic: runtime error: index out of range [3] with length 3 (server/exemple.f)","version":"0.55.2"}]}`,
+		n-6*3600, n-20, n-3*86400, n-3*86400+25, n-6*3600-70, n-6*3600), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

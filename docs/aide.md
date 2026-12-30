@@ -142,6 +142,57 @@ couper la page, décochez « Activée ».
 **Calcul de la disponibilité.** Il se fait à partir de l'historique des alertes « Application en panne ». Une période
 perturbée compte comme disponible, mais le jour apparaît en orange.
 
+<a id="domotique"></a>
+### Domotique : lire l'état de Mirador
+
+Home Assistant, Gladys ou un script peuvent demander à Mirador combien d'alertes sont en cours, combien de machines
+sont hors ligne, et si une sonde ou une sauvegarde est en échec. C'est de la lecture seule : rien ne peut être changé
+par cet accès. Il est coupé au départ.
+
+1. Ouvrez Réglages › Domotique, puis « Créer un jeton et activer ». Le code 2FA est demandé.
+2. Copiez le jeton tout de suite : il n'est montré qu'une fois. Mirador n'en garde qu'une empreinte.
+3. La page donne les exemples à coller, déjà remplis avec votre adresse.
+
+La réponse contient des nombres. Pour avoir aussi les noms des machines et des alertes, cochez « Donner aussi les noms
+des machines et des alertes » : ne le faites que si vous faites confiance à l'appareil qui lit.
+
+| Champ | Ce que c'est |
+|---|---|
+| `status` | `ok`, `warning` (un avertissement en cours) ou `critical` (une alerte critique en cours) |
+| `alerts.total` | Alertes à traiter. Les prises en charge sont à part, dans `alerts.acknowledged` |
+| `machines.online`, `machines.offline` | Machines qui répondent, machines muettes |
+| `probes.failing`, `containers.failing` | Sondes en échec, conteneurs en problème |
+| `tasks.failing`, `backups.failing` | Tâches et sauvegardes en problème |
+
+**Qui peut lire.** Il faut le jeton **et** une adresse autorisée dans Réglages › Sécurité, si vous y avez mis une liste.
+Ajoutez-y l'adresse de votre box domotique si besoin.
+
+**À quel rythme.** Une lecture par minute suffit. Mirador garde sa réponse 10 secondes et refuse au-delà de 60 lectures
+par minute depuis la même adresse.
+
+**Ce que répondent les refus.** 404 : l'accès est coupé. 401 : mauvais jeton. 403 : adresse pas autorisée. 429 : trop
+de lectures. 503 : Mirador n'a pas pu faire le compte ; il le dit plutôt que d'annoncer que tout va bien.
+
+**Avec Gladys.** Dans une scène, ajoutez l'action « Faire une requête HTTP » en GET, avec l'en-tête `Authorization`. Lancez
+un essai : les champs de la réponse sont ensuite proposés dans les actions suivantes.
+
+<a id="arrets"></a>
+### Si Mirador s'arrête ou rencontre une erreur
+
+**Une partie de Mirador tombe en erreur.** Elle repart toute seule, le reste continue. La page Santé de Mirador le
+montre pendant un jour, et un message part sur vos canaux (un par heure au plus pour la même partie).
+
+**Mirador s'arrête tout seul.** À son retour, il vous prévient : l'heure, la durée sans surveillance et la cause.
+La page Santé de Mirador garde les derniers arrêts, dans « Arrêts de Mirador » :
+
+- **Mise à jour**, **arrêt demandé** : rien à faire.
+- **Erreur du programme** : le nom de la fonction est écrit à côté. Le détail complet est dans le fichier
+  `plantage-dernier.txt` du dossier des données ; joignez-le à votre signalement.
+- **La machine a redémarré brutalement** : coupure de courant, ou redémarrage forcé.
+- **Arrêté net** : souvent un manque de mémoire, ou un `docker kill`.
+
+L'heure d'un arrêt imprévu est juste à une minute près.
+
 ## Les machines
 
 Ce chapitre suit la vie d'une machine dans Mirador : installer l'agent, l'accepter, savoir ce qu'il relève, puis lire
@@ -970,7 +1021,7 @@ exports CSV. Une fois le branchement fait, elle est dans le menu › Réseau ›
 
 Les données sont relues toutes les 15 s tant que la page est ouverte, et chaque minute le reste du temps. Vous retrouvez
 CrowdSec sur la page d'une adresse IP, dans Cybersécurité (Attaques et Chronologie), dans Flux bloqués et dans la page
-« Santé de mirador ».
+« Santé de Mirador ».
 
 #### Brancher CrowdSec
 
