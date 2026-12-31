@@ -294,36 +294,41 @@ process.exit(0);
 `)
 }
 
-// N° 93 : lettres tapées pendant que la page de résultats arrive : remises
-// dans le champ, puis cherchées.
-func TestRechercheGardeLaFrappe(t *testing.T) {
+// N° 93 : aucune lettre perdue pendant une recherche. Depuis SPEC § 574, la
+// page ne se recharge plus : seules les zones marquées sont remplacées, et la
+// réponse à une recherche dépassée est jetée.
+func TestRechercheSansRecharger(t *testing.T) {
 	jouer(t, `
-var memoire = JSON.parse(process.argv[2] || "{}"), envois = [];
-var sessionStorage = { getItem: function (k) { return memoire[k] || null; }, setItem: function (k, v) { memoire[k] = v; }, removeItem: function (k) { delete memoire[k]; } };
-window.localStorage = { getItem: function () { return null; }, setItem: function () {} };
-function page(valeur) {
-  return { name: "q", value: valeur, defaultValue: valeur, focus: function () {}, setSelectionRange: function () {}, hasAttribute: function (a) { return a === "data-envoi-frappe"; },
-    matches: function () { return false; }, form: { submit: function () { envois.push(champ.value); } } };
-}
-var champ = page("");
-document.querySelector = function (s) { return /data-envoi-frappe/.test(s) ? champ : null; };
-document.querySelectorAll = function () { return []; };
-document.getElementById = function () { return null; };
+var demandes = [], adresses = [], pages = 0, evenements = 0;
+location.pathname = "/rules"; location.href = "http://x/rules";
+var form = { getAttribute: function () { return "/rules"; }, submit: function () { pages++; } };
+var champ = { name: "q", value: "", form: form, matches: function (s) { return /data-envoi-frappe/.test(s); } };
+var zone = { nom: "liste", className: "", innerHTML: "tout", getAttribute: function () { return this.nom; } };
+var FormData = function () { this.forEach = function (f) { f("", "f"); f(champ.value, "q"); }; };
+var DOMParser = function () { this.parseFromString = function (html) { return { querySelector: function (s) { return html !== "autre page" && /liste/.test(s) ? { className: "neuve", innerHTML: html } : null; } }; }; };
+var history = { state: null, replaceState: function (a, b, u) { adresses.push(u); } }, Event = function (n) { this.nom = n; };
+window.history = history; window.DOMParser = DOMParser;
+var delaiFetch = function () {}, fetch = window.fetch = function (u, o) { return new Promise(function (ok) { demandes.push({ u: u, repondre: function (html, code) { ok({ ok: !code, redirected: false, text: function () { return Promise.resolve(html); } }); } }); }); };
+document.querySelectorAll = function (s) { return /data-zone-recherche/.test(s) ? [zone] : []; };
+document.querySelector = function () { return { appendChild: function () {} }; };
+document.createElement = function () { return { setAttribute: function () {} }; };
+document.dispatchEvent = function () { evenements++; };
 function taper(v) { champ.value = v; document.emettre("input", { target: champ }); }
-`, "js/17-small-tools.js", `
-taper("par"); avancer(700);
-exiger(envois.join() === "par", "recherche envoyée après 0,6 s : " + envois);
-avancer(200); taper("pare-f"); // la page suivante n'est pas encore là
-// Page suivante : même mémoire, champ rempli par le serveur avec « par ».
-var fs = require("fs"), moi = fs.readFileSync(__filename, "utf8");
-var suite = moi.replace('champ = page("")', 'champ = page("par")').replace(/\(async function[\s\S]*$/, '') +
-  'exiger(champ.value === "pare-f", "suite tapée remise : " + champ.value); avancer(700); exiger(envois.join() === "pare-f", "puis cherchée : " + envois);';
-fs.writeFileSync(__filename + ".2.js", suite);
-require("child_process").execFileSync(process.execPath, [__filename + ".2.js", JSON.stringify(memoire)], { stdio: "inherit" });
-// Sans frappe en plus : rien n'est relancé, l'espace de fin est gardé.
-memoire["mirador-frappe"] = JSON.stringify({ nom: "q", texte: "par ", envoye: "par " });
-fs.writeFileSync(__filename + ".3.js", suite.replace(/exiger\(champ\.value[\s\S]*$/, 'exiger(champ.value === "par ", "espace gardé"); avancer(5000); exiger(envois.length === 0, "rien de relancé");'));
-require("child_process").execFileSync(process.execPath, [__filename + ".3.js", JSON.stringify(memoire)], { stdio: "inherit" });
+`, "js/40-live-search.js", `
+taper("p"); avancer(200); taper("pare"); avancer(400);
+exiger(demandes.length === 1 && demandes[0].u === "/rules?q=pare", "une demande après la pause, sans champ vide : " + demandes.map(function (d) { return d.u; }));
+taper("pare feu"); demandes[0].repondre("lignes pare"); await tours();
+exiger(zone.innerHTML === "tout", "réponse dépassée jetée"); exiger(champ.value === "pare feu", "champ jamais touché");
+avancer(400); demandes[1].repondre("lignes pare feu"); await tours();
+exiger(zone.innerHTML === "lignes pare feu" && zone.className === "neuve" && evenements === 1, "zone remplacée, scripts prévenus");
+exiger(adresses.join() === "/rules?q=pare+feu", "adresse : " + adresses);
+taper("pare feu "); avancer(400); taper("pare feu"); avancer(400);
+// Entrée : tout de suite, sans envoyer le formulaire.
+champ.value = "dns"; var e = document.emettre("keydown", { key: "Enter", target: champ });
+var n = demandes.length; exiger(e.defaultPrevented && demandes[n - 1].u === "/rules?q=dns" && pages === 0, "Entrée");
+// Session finie ou page sans ses zones : la page entière.
+demandes[n - 1].repondre("", 401); await tours(); exiger(pages === 1, "session finie : page entière");
+taper("x"); avancer(400); demandes[demandes.length - 1].repondre("autre page"); await tours(); exiger(pages === 2, "zones absentes : page entière");
 process.exit(0);
 `)
 }
@@ -340,6 +345,7 @@ var zone = { liste: [], insertBefore: function (n, a) { this.liste = this.liste.
 function ordre() { return zone.liste.map(function (p) { return p.id; }).join(""); }
 ed.querySelectorAll = function () { return [{ querySelectorAll: function () { return zone.liste; }, getAttribute: function () { return "r"; } }]; };
 var form = { elements: { ordre: {} }, submit: function () { envois++; } };
+var noterPlace = function () {}, attentePage = { partir: function () {}, arreter: function () {} };
 // Assistant « sans PromQL ».
 var champs = {}; ["metrique", "calcul", "combiner", "par", "filtre_etiquette", "filtre_valeur", "generer", "erreur", "filtres_tableau"].forEach(function (n) { champs[n] = new Cible(); champs[n].value = ""; champs[n].hidden = true; });
 var assistant = { getAttribute: function () { return "t"; }, querySelector: function (s) { return champs[s.slice(9, -2)]; } };

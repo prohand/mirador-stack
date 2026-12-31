@@ -80,6 +80,8 @@ document.addEventListener("change", function (e) {
       blocs.push(r.getAttribute("data-rangee") + ":" + ids.join(","));
     });
     form.elements.ordre.value = blocs.join("|");
+    noterPlace(ed);
+    attentePage.partir();
     form.submit();
   }
   // Lâché à côté de l'éditeur mais dans la page : l'ordre affiché est gardé.

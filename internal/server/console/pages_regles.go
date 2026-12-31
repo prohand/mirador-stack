@@ -861,7 +861,12 @@ func (c *Console) postActionRegle(q *req) {
 		c.retour(q, "/rules/edit/"+url.PathEscape(nom), err, ok)
 		return
 	}
-	c.retour(q, "/rules", err, ok)
+	// Liste filtrée ou cherchée : on retrouve les mêmes règles (SPEC § 574).
+	vers := "/rules"
+	if u, e := url.Parse(refererLocal(q.r)); e == nil && u.Path == "/rules" && u.RawQuery != "" {
+		vers += "?" + u.RawQuery
+	}
+	c.retour(q, vers, err, ok)
 }
 
 // --- « Tester la règle » : déclenchements sur 24 h ou 7 jours --------------------

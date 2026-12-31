@@ -57,7 +57,7 @@
 {{with $d.CourbeRequetes}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
 <section class="carte"><h2>{{ic "horloge"}}{{t "Temps de réponse"}}</h2>
 {{with $d.CourbeTemps}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}{{with $d.SansDurees}}<p class="sous tw-sans-duree">{{.}} <a href="/web-traffic/sources">{{t "Voir les sources"}} ›</a></p>{{end}}</section>{{end}}
-<div{{if $d.Auto}} data-rafraichir="{{$d.FragmentSites}}" data-intervalle="{{$d.Auto}}"{{end}}>{{template "tw-sites" .}}</div>
+<div data-garder-place{{if $d.Auto}} data-rafraichir="{{$d.FragmentSites}}" data-intervalle="{{$d.Auto}}"{{end}}>{{template "tw-sites" .}}</div>
 {{end}}{{/* Direct */}}
 {{if not $d.Direct}}{{with $d.Classements}}{{$lienPays := .LienPays}}{{with .Monde}}<section class="carte tw-carte-monde carte-teintee" id="carte" aria-label="{{t "Carte du monde"}}"><h2>{{ic "globe"}}{{t "D'où viennent les requêtes"}} <span class="sous">· {{$d.Classements.Titre}} · {{tf "pays : %d" .NbPays}}</span></h2>
 <div class="ca-mappe"><svg class="tw-monde ca-monde" viewBox="0 58 1000 442" role="group" aria-label="{{t "Carte du monde des requêtes par pays"}}"><path d="{{.Bord}}" class="ocean"/><path d="{{.Grille}}" class="grille"/>
@@ -67,7 +67,7 @@
 <circle cx="{{index .Maison 0}}" cy="{{index .Maison 1}}" r="5" class="maison"><title>{{t "Vos serveurs"}}</title></circle></svg>
 {{template "carte-zoom" (dict "R" .Ronds "Maison" .Maison "Titre" (t "Vos serveurs"))}}</div>
 <p class="tw-legende-monde"><span class="g1"></span>{{t "peu"}}<span class="g5"></span>{{t "beaucoup"}}<span class="sep"></span><span class="mai"></span>{{t "vos serveurs"}}<span class="sep"></span>{{t "clic sur un pays : ses requêtes en direct"}}<span class="sep"></span>{{t "adresses privées non comptées ; nombres minimums, comme les classements"}}</p></section>{{end}}
-<section class="carte" id="classements"><h2>{{ic "graphique"}}{{t "Classements"}} <span class="sous">· {{.Titre}}</span></h2>
+<section class="carte" id="classements" data-garder-place><h2>{{ic "graphique"}}{{t "Classements"}} <span class="sous">· {{.Titre}}</span></h2>
 {{with .Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{else}}{{if .Vide}}<p class="vide">{{t "Aucun classement reçu pour ces heures : les agents envoient ceux d'une heure une fois finie."}}</p>
 {{else}}<div class="tw-grille twd-grille">{{range .Listes}}<div><h3>{{.Titre}}</h3><ol class="twd-rang">{{range .Entrees}}<li><span class="twd-nom{{if .Scan}} tw-att{{end}}" title="{{.Nom}}">{{with .Drapeau}}{{.}} {{end}}{{if .Client}}{{avecFiches .Nom}}{{else}}{{.Nom}}{{end}}{{if .Scan}} ⚠{{end}}</span>{{if .Lien}}<a class="twd-n" href="{{.Lien}}" title="{{t "ses requêtes en direct"}}">{{.N}}</a>{{else}}<span class="twd-n">{{.N}}</span>{{end}}</li>{{else}}<li class="doux">—</li>{{end}}</ol>{{with .Remarque}}<p class="sous">{{.}}</p>{{end}}</div>{{end}}</div>
 <p class="sous">{{t "Chaque agent envoie, par heure, les 20 premiers de chaque liste. Sur plusieurs heures, les nombres sont donc des minimums."}}</p>{{end}}{{end}}</section>{{end}}{{end}}
