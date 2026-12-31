@@ -2,7 +2,7 @@
 <h1>{{t "Conservation des données"}}</h1>
 {{template "onglets-reglages" (onglet $ "conservation")}}
 {{with $d.Attente}}<section class="carte message-carte attention"><h2>{{ic "horloge"}}{{t "Réduction programmée"}}</h2>
-<p>{{t $d.AttenteTexte}}. {{t "Appliquée le"}} <strong>{{dateS .Le}}</strong> {{tf "(demandée par %s) : les données au-delà seront alors supprimées." .Par}}</p>
+<p>{{t $d.AttenteTexte}}. {{t "Appliquée le"}} <strong>{{dateS .Le}}</strong> {{tf "(demandée par %s) : les données au-delà seront alors supprimées." (quiLisible .Par)}}</p>
 {{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<button name="action" value="annuler">{{t "Annuler la réduction"}}</button></form>{{end}}</section>{{end}}
 
 {{with $d.Disque}}<section class="carte" data-cons-disque data-total="{{.Total}}" data-libre="{{.Libre}}" data-mirador="{{.Mirador}}" data-base="{{.Base}}">

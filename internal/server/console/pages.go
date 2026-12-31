@@ -920,6 +920,9 @@ func (c *Console) definirEtiquettes(q *req, nom string, f func(string) string) e
 	if err := l.verifierChoix(site, env, groupe, m.Site, m.Env, m.Groupe); err != nil {
 		return err
 	}
+	// Site ou type proposé par la machine, déjà dans la liste à une majuscule
+	// près : celui de la liste est pris (SPEC § 570).
+	site, env = premierTexte(dejaEcrit(l.Sites, site), site), premierTexte(dejaEcrit(l.Types, env), env)
 	if err := flotte.DefinirEtiquettes(ctx, c.db, nom, site, env, groupe, q.qui(), q.t); err != nil {
 		return err
 	}
@@ -1576,6 +1579,7 @@ func (c *Console) postMachine(q *req) {
 		ok = "machine refusée"
 	case "etiquettes":
 		err = c.definirEtiquettes(q, nom, f)
+		ok = "site, type et groupe enregistrés"
 	case "empreinte":
 		lier := f("lier") == "oui"
 		err = flotte.LierEmpreinte(ctx, c.db, nom, lier, q.qui(), q.t)
@@ -1658,6 +1662,10 @@ func (c *Console) postMachine(q *req) {
 					break
 				}
 				ok = fmt.Sprintf("mises à jour bloquées sur cette machine (version %s gardée)", v)
+			} else if v == "" {
+				ok = "version propre retirée : la machine suit celle du parc"
+			} else {
+				ok = fmt.Sprintf("version %s assignée à cette machine", v)
 			}
 			err = flotte.DefinirCible(ctx, c.db, id, v, q.qui(), q.t)
 		}
@@ -2133,6 +2141,7 @@ func (c *Console) postMisesAJour(q *req) {
 			fe := flotte.Fenetre{Active: q.r.PostFormValue("active") != "", Debut: q.r.PostFormValue("debut"),
 				Fin: q.r.PostFormValue("fin"), Fuseau: q.r.PostFormValue("fuseau")}
 			err = flotte.EcrireFenetre(ctx, c.db, fe, q.qui(), q.t)
+			ok = "fenêtre de mise à jour enregistrée"
 		default:
 			err = errors.New("action inconnue")
 		}

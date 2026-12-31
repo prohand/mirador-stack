@@ -876,19 +876,27 @@ func (c *Console) oublierComptes() {
 func (c *Console) flash(q *req, ok, erreur string) {
 	// Messages écrits par le serveur : traduits (SPEC § 159), puis
 	// « 1 règle(s) » → « 1 règle ».
-	ok, erreur = texteRetour(q, ok), texteRetour(q, erreur)
+	// Le nom d'une machine en tête garde son écriture (SPEC § 570).
+	var noms []string
+	if ms, err := c.machines(q.r.Context()); err == nil {
+		for _, m := range ms {
+			noms = append(noms, m.Nom)
+		}
+	}
+	ok, erreur = texteRetour(q, ok, noms...), texteRetour(q, erreur, noms...)
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.Flash, s.Alerte = ok, erreur })
 }
 
 // texteRetour : message de retour traduit. Plusieurs erreurs réunies
-// (errors.Join : une par ligne) sont traduites une à une.
-func texteRetour(q *req, s string) string {
+// (errors.Join : une par ligne) sont traduites une à une. noms : machines
+// dont le nom ne prend pas de majuscule en tête.
+func texteRetour(q *req, s string, noms ...string) string {
 	if s == "" {
 		return s
 	}
 	lignes := strings.Split(s, "\n")
 	for i, l := range lignes {
-		lignes[i] = majusculeDebut(champEnClair(q.l, accorderTexteL(q.l, q.T(l))))
+		lignes[i] = majusculeMessage(champEnClair(q.l, accorderTexteL(q.l, q.T(l))), noms)
 	}
 	return strings.Join(lignes, "\n")
 }

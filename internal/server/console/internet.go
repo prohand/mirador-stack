@@ -44,9 +44,10 @@ type cibleInternet struct {
 }
 
 type heureInternet struct {
-	Le    time.Time
-	Perte float64
-	Temps time.Duration // 0 : aucune réponse
+	Le     time.Time
+	Perte  float64
+	Temps  time.Duration // 0 : trop d'essais ratés pour le dire
+	Muette bool          // aucun essai réussi de toute l'heure
 }
 
 type lienInternet struct {
@@ -255,7 +256,7 @@ func lienDe(lg i18n.Langue, inst, site string, ss []essais.Sonde, mesures map[st
 		l.Coupe += time.Duration(coupe * float64(time.Hour))
 		l.PerteMax = max(l.PerteMax, perte)
 		ts, pertes, reponses = append(ts, h.UnixMilli()), append(pertes, 100*perte), append(reponses, 1000*temps)
-		x := heureInternet{Le: h.Add(-time.Hour), Perte: perte}
+		x := heureInternet{Le: h.Add(-time.Hour), Perte: perte, Muette: coupe >= 1}
 		if !math.IsNaN(temps) {
 			tries = append(tries, temps)
 			x.Temps = enTemps(temps)

@@ -5,6 +5,7 @@ package console
 import (
 	"cmp"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +25,9 @@ type groupeNoms struct {
 	Noms    []string
 	Plus    int
 }
+
+// aveugle : ce qui n'est plus surveillé, avec sa page.
+type aveugle struct{ Nom, Lien string }
 
 type appTouchee struct {
 	Nom    string
@@ -47,7 +51,7 @@ type vueImpact struct {
 	Apps       []appTouchee
 	Sondes     []string // de ces machines : passeront en échec
 	PlusSondes int
-	Aveugles   []string // relevés ou sondes faits par un collecteur arrêté
+	Aveugles   []aveugle // relevés ou sondes faits par un collecteur arrêté
 	PlusAveu   int
 	Copies     []string // endroits de sauvegarde arrêtés
 	NbCopies   int      // VM et machines qui y ont une copie
@@ -98,7 +102,7 @@ func (c *Console) pageImpact(q *req) {
 		switch {
 		case s.Pause:
 		case tombees[s.Depuis]:
-			v.Aveugles = append(v.Aveugles, q.Tf("sonde %s", s.Nom))
+			v.Aveugles = append(v.Aveugles, aveugle{q.Tf("sonde %s", s.Nom), "/probes?sonde=" + url.QueryEscape(s.Nom)})
 		case tombees[s.Machine]:
 			surTombee[s.Nom] = true
 			v.Sondes = append(v.Sondes, s.Nom)
@@ -110,13 +114,13 @@ func (c *Console) pageImpact(q *req) {
 			c.lectureRatee(ctx, "si cette machine s'arrête", err)
 			for _, e := range es {
 				if !tombees[e.Nom] {
-					v.Aveugles = append(v.Aveugles, e.Nom)
+					v.Aveugles = append(v.Aveugles, aveugle{e.Nom, lienMachine(e.Nom)})
 				}
 			}
 		}
 	}
 	slices.SortFunc(v.Sondes, comparerNaturel)
-	slices.SortFunc(v.Aveugles, comparerNaturel)
+	slices.SortFunc(v.Aveugles, func(a, b aveugle) int { return comparerNaturel(a.Nom, b.Nom) })
 	v.Sondes, v.PlusSondes = borner(v.Sondes, impactListeMax)
 	v.Aveugles, v.PlusAveu = borner(v.Aveugles, impactListeMax)
 	svcs, err := servicesmetier.Lire(ctx, c.db)

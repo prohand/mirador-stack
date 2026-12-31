@@ -65,7 +65,7 @@
     {{if .ModeOmbre}}<div class="etat-ombre"><a href="/settings/notifications" title="{{t "Les alertes sont calculées mais aucune notification ne part. Cliquer pour changer."}}"><span><span class="masque-tel">{{t "Mode ombre"}}</span><span class="seul-tel">{{t "Ombre"}}</span><span class="masque-tel">{{t " : aucune notification"}}</span></span></a></div>{{end}}
     </div>{{end}}
     {{range .AConfirmer}}<div class="bandeau aconfirmer" role="region" aria-label="{{t "Changement à confirmer"}}">
-      <span>{{tf "Changement « %s » fait par %s :" .Quoi .Par}} <strong>{{tf "à confirmer avant %s" (dateS .ExpireLe)}}</strong>{{t ", sinon l'ancienne valeur revient."}}</span>
+      <span>{{tf "Changement « %s » fait par %s :" .Quoi (quiLisible .Par)}} <strong>{{tf "à confirmer avant %s" (dateS .ExpireLe)}}</strong>{{t ", sinon l'ancienne valeur revient."}}</span>
       <form method="post" action="/confirm" class="enligne"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>{{t "Confirmer"}}</button></form>
     </div>{{end}}
     <main>

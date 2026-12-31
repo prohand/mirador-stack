@@ -226,8 +226,8 @@ func (c *Console) postSites(q *req) {
 			if !reValeurListe.MatchString(v) {
 				return erreurListe(nom, " %q : lettres, chiffres, . _ - (63 au plus, sans espace)", v)
 			}
-			if slices.Contains(*cible, v) {
-				return erreurListe(nom, " %q existe déjà", v)
+			if x := dejaEcrit(*cible, v); x != "" {
+				return erreurListe(nom, " %q existe déjà", x)
 			}
 			if len(*cible) >= 100 {
 				return errors.New("100 valeurs au plus")
@@ -248,6 +248,11 @@ func (c *Console) postSites(q *req) {
 			*cible = slices.Delete(*cible, i, i+1)
 		case "renommer":
 			nouveau := strings.TrimSpace(f.texte("nouveau"))
+			// Même mot à une majuscule près : c'est le nom existant (SPEC § 570).
+			// Le sien (« cave » → « Cave ») peut changer de majuscules.
+			if x := dejaEcrit(slices.DeleteFunc(slices.Clone(*cible), func(x string) bool { return x == v }), nouveau); x != "" && nouveau != v {
+				nouveau = x
+			}
 			// Nom déjà pris et fusion pas encore confirmée : on revient au
 			// panneau, qui demande la confirmation.
 			if nouveau != v && slices.Contains(*cible, nouveau) && !f.coche("fusionner") {
@@ -283,6 +288,18 @@ func (c *Console) postSites(q *req) {
 		return c.ecrireListes(ctx, l, q)
 	}()
 	c.retour(q, retour, err, message)
+}
+
+// dejaEcrit : nom de la liste égal à v, majuscules mises à part ; l'écriture
+// exacte d'abord. Vide : aucun. « Cave » et « cave » sont le même site.
+func dejaEcrit(liste []string, v string) string {
+	if slices.Contains(liste, v) {
+		return v
+	}
+	if i := slices.IndexFunc(liste, func(x string) bool { return strings.EqualFold(x, v) }); i >= 0 {
+		return liste[i]
+	}
+	return ""
 }
 
 // erreurListe : erreur sur une valeur d'une liste, le mot de la liste en
