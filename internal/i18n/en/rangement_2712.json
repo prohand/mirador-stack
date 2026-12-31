@@ -1,5 +1,4 @@
 {
-  "%d sauvegarde(s) en échec, en retard ou inhabituelle(s)": "%d backup(s) failed, late or unusual",
   ", dans « État », en haut de cette page.": ", in “Status”, at the top of this page.",
   "Autoriser les adresses privées pour tous les canaux : webhook (http:// compris), ntfy, mail, heartbeat (sinon refusé : protection SSRF)": "Allow private addresses for every channel: webhook (http:// included), ntfy, e-mail, heartbeat (refused otherwise: SSRF protection)",
   "Crons, timers, conteneurs : chaque tâche doit tourner à temps et réussir.": "Crons, timers, containers: each task must run on time and succeed.",

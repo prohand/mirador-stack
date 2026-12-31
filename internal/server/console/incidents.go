@@ -609,7 +609,13 @@ type donneesIncident struct {
 	Jours bool
 	// Milieu : événements trop nombreux pour la frise (seulement dans la liste).
 	Milieu int
+	// Liste : plus d'un jour ; les points s'entasseraient d'un côté de la
+	// frise, qui devient une liste comme au téléphone (SPEC § 568).
+	Liste bool
 }
+
+// ApresDebut : place du « … » entre le début et la fin, dans la liste.
+func (d donneesIncident) ApresDebut(k int) bool { return d.Liste && d.Milieu > 0 && k == friseDebut }
 
 // Frise d'un incident (SPEC § 529) : ses premiers événements (ce qui a tout
 // déclenché) et ses derniers. Avant, seuls les derniers : le début d'une longue
@@ -662,6 +668,7 @@ func (c *Console) pageIncident(q *req) {
 	f0, f1 := inc.Debut.Add(-30*time.Minute), fin.Add(5*time.Minute)
 	loc := fuseau.Load()
 	d.Jours = !memeJour(f0, f1)
+	d.Liste = f1.Sub(f0) > 24*time.Hour
 	format := "15:04"
 	if d.Jours {
 		format = "02/01 15:04"

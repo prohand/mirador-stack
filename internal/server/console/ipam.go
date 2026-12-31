@@ -78,7 +78,7 @@ type ligneReseauIpam struct {
 	VLAN int
 	// VLANTrouve, VLANSaisi : sources, et à la main (SPEC § 447).
 	VLANTrouve, VLANSaisi int
-	DHCP                  string // « 192.168.10.100 à 192.168.10.199 »
+	DHCP                  string // « 192.168.10.100 à .199 »
 	// Place : remplissage de cette plage (SPEC § 409) ; Total 0 : pas su.
 	Place placeDHCP
 	// Manuel : créé à la main (SPEC § 165), supprimable.
@@ -397,7 +397,7 @@ func ligneReseau(lg i18n.Langue, r ipam.Reseau) ligneReseauIpam {
 		Genre: r.GenreEffectif(), GenreTexte: texteGenre(lg, r.GenreEffectif()), GenreAuto: texteGenre(lg, r.GenreAuto),
 		Choisi: r.Genre != "", Globale: !ipam.Privee(r.Prefixe.Addr())}
 	if r.DHCPDebut != "" {
-		l.DHCP = r.DHCPDebut + i18n.T(lg, " à ") + r.DHCPFin
+		l.DHCP = r.DHCPDebut + i18n.T(lg, " à ") + finCourte(r.DHCPDebut, r.DHCPFin)
 	}
 	switch {
 	case r.Taille < 0:
@@ -414,6 +414,16 @@ func ligneReseau(lg i18n.Langue, r ipam.Reseau) ligneReseauIpam {
 		l.Classe = "ok"
 	}
 	return l
+}
+
+// finCourte : fin d'une plage, réduite à « .199 » quand elle est dans le même
+// /24 que le début, comme les premières adresses libres (SPEC § 568).
+func finCourte(debut, fin string) string {
+	i := strings.LastIndexByte(debut, '.')
+	if i > 0 && strings.HasPrefix(fin, debut[:i+1]) && !strings.Contains(fin[i+1:], ".") {
+		return fin[i:]
+	}
+	return fin
 }
 
 // vuePar : sources d'une adresse, en clair (langue l).

@@ -207,8 +207,8 @@ ajouté aux commandes affichées, téléchargement compris : `--proxy` sous Linu
 PowerShell, `PROXY=` avec le MSI, `MIRADOR_PROXY=` dans le fichier de la GPO. Il est ensuite gardé dans `agent.conf`
 (`MIRADOR_PROXY`).
 
-**Plus tard**, changez-le dans *Machines › Configuration des agents*, champ « Proxy HTTP(S) vers ce serveur », pour toutes
-les machines, un groupe ou une seule machine. Une faute de frappe ne coupe jamais une machine : si le serveur reste
+**Plus tard**, changez-le dans *Machines › Configuration des agents*, « Envoi au serveur », champ « Proxy HTTP(S) vers ce
+serveur », pour toutes les machines, un groupe ou une seule machine. Une faute de frappe ne coupe jamais une machine : si le serveur reste
 injoignable par ce proxy pendant 5 minutes, l'agent revient à son réglage local et l'écrit dans son journal.
 
 | Valeur | Effet |

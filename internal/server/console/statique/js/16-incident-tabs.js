@@ -53,10 +53,10 @@
       f.appendChild(p);
     });
   }
-  function tout() { document.querySelectorAll(".frise").forEach(ranger); }
+  function tout() { document.querySelectorAll(".frise:not(.frise-liste)").forEach(ranger); }
   // Frise refaite par un rechargement (SPEC § 527) : à placer de nouveau.
   function neuves() {
-    document.querySelectorAll(".frise:not(.rangee-js)").forEach(function (f) { f.querySelectorAll("[data-x]").forEach(poser); ranger(f); });
+    document.querySelectorAll(".frise:not(.rangee-js):not(.frise-liste)").forEach(function (f) { f.querySelectorAll("[data-x]").forEach(poser); ranger(f); });
   }
   neuves();
   document.addEventListener("mirador:fragment", neuves);

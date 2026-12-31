@@ -22,7 +22,7 @@
 <ul class="aide">{{if $d.NonComptes}}<li>{{t "Un serveur branché derrière un onduleur est déjà dans le chiffre de l'onduleur : sa carte de gestion n'est pas ajoutée au total. À changer plus bas s'il est branché ailleurs."}}</li>{{end}}
 <li>{{t "Par mois : moyenne des 30 derniers jours (ou depuis la première mesure), sur un mois entier."}}</li>
 <li>{{t "Un onduleur ne donne qu'une valeur approchée, souvent à 5 ou 10 % près."}}</li></ul></section></div>
-{{if $.Admin}}<section class="carte" id="reglages"><h2>{{ic "reglages"}}{{t "Réglages"}}</h2><form method="post" action="/energy">{{template "csrf" $.CSRF}}
+{{if $.Admin}}<details class="carte" id="reglages"{{if or (not $prix) $d.PuissanceAbsente}} open{{end}}><summary><h2 class="enligne">{{ic "reglages"}}{{t "Réglages"}}</h2></summary><form method="post" action="/energy">{{template "csrf" $.CSRF}}
 <div class="energie-prix"><div><label for="en-prix">{{t "Prix du kWh"}}</label><input id="en-prix" name="prix" inputmode="decimal" value="{{$d.PrixTexte}}" placeholder="0,25" maxlength="10" autocomplete="off"></div>
 <div><label for="en-devise">{{t "Monnaie"}}</label><input id="en-devise" name="devise" value="{{$devise}}" maxlength="4" autocomplete="off"></div></div>
 <p class="aide">{{t "Le prix d'un kWh, taxes comprises, est sur la facture d'électricité."}}</p>
@@ -30,7 +30,7 @@
 {{if .Onduleur}}<div><label for="en-n{{$i}}">{{t "Puissance maximale (W)"}}</label><input id="en-n{{$i}}" name="nominal:{{.Cle}}" inputmode="decimal" value="{{with .Reglage.Nominal}}{{printf "%.0f" .}}{{end}}" maxlength="8" autocomplete="off">{{if .NominalLu}}<small class="doux">{{tf "vide = %s, lue sur l'onduleur" (printf "%.0f" .NominalLu)}}</small>{{end}}</div>{{end}}
 <div><label for="en-c{{$i}}">{{t "Ajouter au total"}}</label><select id="en-c{{$i}}" name="compte:{{.Cle}}"><option value="">{{t "au mieux"}}</option><option value="oui"{{if eq .Reglage.Compte "oui"}} selected{{end}}>{{t "oui"}}</option><option value="non"{{if eq .Reglage.Compte "non"}} selected{{end}}>{{t "non"}}</option></select></div></fieldset>{{end}}
 <p class="aide">{{t "Puissance maximale : en watts (W), pas en VA, sur l'étiquette de l'onduleur ou sa fiche. Beaucoup d'onduleurs ne donnent que leur charge en % : Mirador en déduit les watts."}}</p>
-<p><button>{{t "Enregistrer"}}</button></p></form></section>{{end}}
+<p><button>{{t "Enregistrer"}}</button></p></form></details>{{end}}
 {{else}}<section class="carte"><p class="vide">{{t "Rien ne donne sa consommation pour l'instant."}}</p>
 <ul><li>{{t "NAS Synology relevé en SNMP, avec un onduleur branché dessus : rien à faire, il apparaît ici."}}</li>
 <li>{{t "Onduleur avec carte réseau : page du collecteur, relevé SNMP, préréglage « onduleur »."}}</li>

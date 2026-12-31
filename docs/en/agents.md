@@ -199,7 +199,7 @@ This setting is for machines that can only reach the Internet through a company 
 commands shown, download included: `--proxy` on Linux and for the collector, `-Proxy` with PowerShell, `PROXY=` with the
 MSI, `MIRADOR_PROXY=` in the GPO file. It's then kept in `agent.conf` (`MIRADOR_PROXY`).
 
-**Later on**, change it in *Machines › Agent configuration*, field “HTTP(S) proxy to this server”, for all machines, a
+**Later on**, change it in *Machines › Agent configuration*, “Sending to the server”, field “HTTP(S) proxy to this server”, for all machines, a
 group or a single machine. A typo never cuts a machine off: if the server stays unreachable through this proxy for
 5 minutes, the agent goes back to its local setting and writes it to its log.
 

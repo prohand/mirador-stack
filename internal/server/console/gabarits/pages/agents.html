@@ -1,17 +1,19 @@
 {{define "contenu"}}
 <h1>{{t "Configuration des agents"}}</h1>
 {{template "onglets-machines" (dict "Actif" "agents" "N" $.NbMajSecurite "Admin" $.Admin)}}
-<p>{{t "Trois niveaux :"}} <strong>{{t "défaut"}}</strong> → <strong>{{t "groupe"}}</strong> → <strong>{{t "machine"}}</strong>. {{t "Un champ vide hérite du niveau au-dessus. Valeurs typées et vérifiées avec le code de l'agent : jamais de commande ni de chemin d'exécutable."}}</p>
-<form method="get" class="ligne filtres"><label>{{t "Portée"}} <input name="portee" value="{{.D.Portee}}" list="portees" maxlength="80"></label>
-<datalist id="portees"><option value="defaut">{{t "Par défaut"}}</option>{{range .D.Groupes}}<option value="groupe:{{.Nom}}">{{end}}{{range .D.Machines}}<option value="machine:{{.ID}}">{{.Nom}}</option>{{end}}</datalist><button>{{t "Afficher"}}</button>
+<p>{{t "Trois niveaux :"}} <strong>{{t "défaut"}}</strong> → <strong>{{t "groupe"}}</strong> → <strong>{{t "machine"}}</strong>. {{t "Un champ vide prend la valeur écrite en gris, celle du niveau au-dessus."}}</p>
+<form method="get" class="ligne filtres"><label>{{t "Portée"}} <select name="portee">{{range .D.Choix}}{{if and .Rang .Debut}}<optgroup label="{{if eq .Rang 1}}{{t "Groupes"}}{{else}}{{t "Machines"}}{{end}}">{{end}}<option value="{{.Valeur}}"{{if .Actif}} selected{{end}}>{{.Nom}}{{if .Reglee}} · {{t "réglée"}}{{end}}</option>{{if and .Rang .FinRang}}</optgroup>{{end}}{{end}}</select></label><button>{{t "Afficher"}}</button>
 {{if .D.Groupes}}<small>{{t "Groupes de configuration :"}} {{range .D.Groupes}}<a href="/settings/agents?portee=groupe:{{.Nom}}">{{.Nom}}</a> ({{if .Machines}}{{range $i, $m := .Machines}}{{if $i}}, {{end}}{{$m}}{{end}}{{else}}{{t "aucune machine"}}{{end}}) {{end}}— <a href="/settings/sites">{{t "gérer la liste"}}</a></small><br>{{end}}
 {{if .D.Portees}}<small>{{t "Portées réglées :"}} {{range $i, $p := .D.Portees}}{{if $i}} · {{end}}<a href="/settings/agents?portee={{$p.Valeur}}">{{$p.Titre}}</a>{{end}}</small>{{end}}</form>
 <section class="carte"><h2>{{ic "reglages"}}{{.D.PorteeTitre}}</h2>
 <form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="portee" value="{{.D.Portee}}">
-{{range .D.Champs}}<label>{{t .Titre}}{{if .Aide}} <small class="aide">{{t .Aide}}</small>{{end}}
-{{if egal .Genre "bool"}}<select name="{{.Nom}}"><option value="">{{t "(hérité)"}}</option><option value="oui" {{if egal .Valeur "true"}}selected{{end}}>{{t "Oui"}}</option><option value="non" {{if egal .Valeur "false"}}selected{{end}}>{{t "Non"}}</option></select>
-{{else if egal .Nom "masquage_perso"}}<textarea name="{{.Nom}}" rows="3" maxlength="3000">{{.Valeur}}</textarea>
-{{else}}<input name="{{.Nom}}" value="{{.Valeur}}" maxlength="1000">{{end}}</label>{{end}}
+{{$saisie := .Saisie}}{{range $i, $g := .D.Champs}}<details class="groupe-agent" data-cle="agent-{{$i}}"{{if or .Regles $saisie (not $i)}} open{{end}}><summary><h3>{{ic .Icone}}{{t .Titre}}</h3>{{if .Regles}}<span class="pastille info">{{.Regles}} {{accord .Regles "réglé(s) ici"}}</span>{{end}}<small class="doux">{{t .Aide}}</small></summary>
+<div class="champs-agent">{{range .Champs}}{{$v := .Valeur}}{{with index $saisie .Nom}}{{$v = .}}{{end}}<div class="champ-agent"><label for="ag-{{.Nom}}">{{t .Titre}}</label>{{if .Aide}}<small class="aide">{{t .Aide}}</small>{{end}}
+{{if egal .Genre "bool"}}<select id="ag-{{.Nom}}" name="{{.Nom}}"><option value="">{{tf "%s (hérité)" .Herite}}</option><option value="oui"{{if egal $v "oui"}} selected{{end}}>{{t "Oui"}}</option><option value="non"{{if egal $v "non"}} selected{{end}}>{{t "Non"}}</option></select>
+{{else if egal .Nom "masquage_perso"}}<textarea id="ag-{{.Nom}}" name="{{.Nom}}" rows="3" maxlength="3000" placeholder="{{.Herite}}">{{$v}}</textarea>
+{{else}}<input id="ag-{{.Nom}}" name="{{.Nom}}" value="{{$v}}" maxlength="1000" placeholder="{{.Herite}}">{{end}}
+{{if .Valeur}}<small class="regle-ici">{{t "réglé ici ; vider pour hériter"}}</small>{{else}}<small class="doux">{{.Source}}</small>{{if .Longue}}<details class="valeur-longue" data-cle="long-{{.Nom}}"><summary><small>{{t "Voir la valeur entière"}}</small></summary><code>{{.Herite}}</code></details>{{end}}{{end}}</div>{{end}}</div></details>{{end}}
+<p class="aide"><small>{{t "Défaut de l'agent : sauf si agent.conf dit autre chose sur la machine. Valeurs vérifiées avec le code de l'agent : jamais de commande ni de chemin de programme."}}</small></p>
 {{if .Admin}}{{template "code2fa"}}<div class="ligne"><button>{{t "Enregistrer"}}</button><button name="action" value="retirer" class="secondaire" data-confirmer="{{t "Retirer tous les réglages de cette portée (retour à l'héritage) ?"}}">{{t "Tout hériter (rétablir)"}}</button></div>{{end}}
 </form></section>
 <section class="carte"><h2>{{ic "aide-non"}}{{t "Tester le masquage"}}</h2>
