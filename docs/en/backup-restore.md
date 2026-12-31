@@ -89,11 +89,11 @@ EOF
 
 ### Copy over SFTP
 
-- `empreinte_hote` is **required**. To get it, run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the SFTP
+- `empreinte_hote` is **required**. To get it, run `ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub` on the SFTP
   server. If the fingerprint doesn't match, Mirador refuses the connection: this is what protects it from a fake
   server.
 - For `cle_ssh`, create a key just for this, without a passphrase
-  (`ssh-keygen -t ed25519 -N "" -f mirador-sauvegarde`), and allow it only on the backup account.
+  (`ssh-keygen -t ecdsa -b 384 -N "" -f mirador-sauvegarde`), and allow it only on the backup account.
 - The number of archives to keep (`conserver`) also applies to the SFTP server.
 
 After the upload, Mirador compares the size of the file with the local archive before giving it its final name. If

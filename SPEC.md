@@ -3274,3 +3274,43 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 **Reste en 256 bits**, à traiter à part (NIST, 30/12/2026 : courbes de moins de 384 bits dépréciées, interdites après fin 2027) : la signature des mises à jour (Ed25519), les clés des certificats demandés par Mirador (P-256). Clés d'accès et notifications du navigateur : fixés par leurs normes.
 
 **Menaces** : aucun droit, aucune route ni port de plus. L'en-tête est déclaratif : un agent piraté peut mentir sur sa propre liaison, sans autre effet que l'affichage. Le serveur ne garde qu'un nom d'une liste fermée, jamais le texte reçu. **Coût** : agent, un battement de plus par démarrage et environ 35 octets par battement (une fois par minute) ; serveur, une colonne d'une quinzaine d'octets par machine, écrite avec le battement ; une série de plus par sonde HTTPS, presque toujours la même valeur. **Tests** : `TestLiaisonPostQuantique`, `TestRienNeRetireLePostQuantique`, `TestDestinationSFTP`, `TestEchange`, `TestSondePostQuantique`, `TestBattementEchange`, `TestEchangeAuBattement`, `TestLiaisonAgents`, `TestPucePostQuantique`, `TestFicheSondePostQuantique`.
+
+## 576. Clés de 384 bits : certificats, conseils SSH et point de Cybersécurité (demande du 31/12) **[À valider]**
+
+- **Pourquoi** : le NIST (30/12/2026) déclare dépréciées les courbes de moins de 384 bits, P-256 et Ed25519 compris, et les interdit après fin 2027. Aucune attaque réelle connue.
+- **Certificat du syslog (collecteur)** : une nouvelle clé est en P-384. Un collecteur déjà installé prépare sa nouvelle clé à côté (`syslog.key.suivante`), demande un certificat pour elle et garde l'ancienne en service jusqu'à sa réception. Aucune coupure ; un échec de l'autorité laisse tout en l'état.
+- **Compte ACME (serveur)** : une clé P-256 est remplacée par une clé P-384 sur le même compte (RFC 8555, § 7.3.5), juste après un certificat obtenu. Le compte ne change pas, un enregistrement CAA qui le cite reste bon. Refus de l'autorité : l'ancienne clé reste, nouvel essai au certificat suivant. Borné à 30 s, sinon la bibliothèque réessaie sans fin sur une erreur 5xx et retient le certificat.
+- **Cybersécurité** : point « Clés SSH à remplacer avant fin 2027 », pour information, une ligne par clé avec les machines qu'elle ouvre. « C'est voulu » possible. Le tableau « qui ouvre quoi » le dit aussi.
+- **Conseils** : `ssh-keygen -t ecdsa -b 384` à la place d'Ed25519 (interface, aide, sauvegarde SFTP). La documentation SFTP donnait l'empreinte de la clé Ed25519 du serveur ; Mirador demande d'abord sa clé ECDSA, c'est donc cette empreinte qu'il faut.
+- **Écarté** : une ligne par compte et par machine (la même clé ouvre souvent tout le parc) ; la gravité « à traiter » (pas de danger immédiat) ; signaler les clés RSA (échéance fin 2028 et après).
+
+**Limites** : le certificat automatique du serveur (`MIRADOR_TLS_AUTO`) reste en P-256, la bibliothèque `autocert` ne laisse pas le choix ; derrière un proxy, ce mode ne sert pas. Clés d'accès et notifications du navigateur : fixés par leurs normes. Une clé sur support physique (FIDO) est signalée aussi : « C'est voulu » si aucun modèle P-384 n'existe.
+
+**Menaces** : aucun droit ni port de plus. La clé préparée a les mêmes droits (0600) que l'ancienne et ne quitte pas le collecteur. **Coût** : un fichier de 288 octets le temps du passage, un certificat de plus par collecteur, une requête ACME de plus une seule fois ; aucune lecture de plus dans Cybersécurité qu'une requête déjà faite pour les clés faibles. **Tests** : `TestPassageCleP384`, `TestCompteP384`, `TestSourcesCyber`.
+
+## 577. Double signature des mises à jour (plan, rien n'est codé) **[À valider]**
+
+**But** : qu'une mise à jour reste sûre après fin 2027, puis face à un ordinateur quantique, sans relancer l'installation sur chaque machine.
+
+**Choix proposé** : remplacer Ed25519 par deux signatures, **ECDSA P-384 et ML-DSA-65**.
+- ML-DSA-65 est post-quantique et fourni par Go. Mais OpenSSL ne le vérifie qu'à partir de la version 3.5 : les scripts d'installation ne pourraient plus rien vérifier sur Debian 12 ou Ubuntu 24.04.
+- P-384 se vérifie partout. Les scripts vérifient P-384 (et ML-DSA si OpenSSL le permet) ; les programmes Mirador exigent les deux.
+- Garder Ed25519 à côté de ML-DSA (idée de départ) laisserait les scripts sans signature valable après 2027.
+
+**Ce qui bloque un changement direct** (vérifié dans le code) :
+- La clé publique est un fichier root posé à l'installation ; le serveur ne peut pas la changer, exprès (SPEC § 18.25).
+- Agents, collecteurs, serveur et assistant refusent un manifeste avec un champ inconnu, et une clé qui ne fait pas 32 octets.
+- Les scripts refusent un en-tête de manifeste de plus de 4 000 caractères ; une signature ML-DSA-65 en fait 4 412 en base64.
+
+**Étapes**
+1. **Préparer (début 2027)**. `mirador-release` crée la nouvelle clé (un fichier, une phrase de passe, les deux clés dedans). Les programmes apprennent à lire les nouvelles signatures, dans un fichier à part (`.signatures.json`) : les anciennes versions ne le voient pas. Version encore signée en Ed25519 seul.
+2. **Transmettre la clé**. Un document « nouvelle clé », signé par l'ancienne clé Ed25519, part avec les mises à jour. L'assistant root le vérifie avec le fichier root, puis y ajoute la nouvelle clé. Le serveur ne fait que transporter : piraté, il ne peut pas en fabriquer un.
+3. **Signer des deux façons**. Chaque version porte l'ancienne signature et les deux nouvelles. Une machine qui a reçu la nouvelle clé exige aussitôt P-384 et ML-DSA, et n'accepte plus de document « nouvelle clé » signé en Ed25519.
+4. **Suivre**. La page Mises à jour montre les machines qui n'ont pas la nouvelle clé.
+5. **Arrêter Ed25519 (automne 2027)**, une fois toutes les machines passées.
+
+**À faire par l'utilisateur** : créer la nouvelle clé sur son poste et la garder hors ligne comme l'actuelle ; la déposer dans les secrets GitHub de la signature ; coller la clé publique dans l'interface ; relancer une commande sur le serveur pour `mirador-maj-serveur`, et sur les machines sans assistant root ou sans mise à jour automatique.
+
+**Risques** : clé perdue pendant le passage (l'ancienne reste valable jusqu'à l'étape 5) ; machine éteinte toute l'année 2027 (relancer l'installation) ; Ed25519 cassé avant la fin (chaque machine passée est déjà protégée, d'où l'intérêt de commencer tôt). Agents Windows et FreeBSD : pas signés aujourd'hui, comparés par empreinte, donc pas concernés.
+
+**Coût attendu** : environ 5 Ko de plus par version et par architecture ; vérification 0,14 ms pour ML-DSA (mesuré), une fois par mise à jour ; aucune mémoire en marche normale.

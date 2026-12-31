@@ -1,0 +1,5 @@
+{
+  "Clé Ed25519 ou ECDSA de 256 bits : pas d'attaque connue, mais à ne plus utiliser après 2027 (avis du NIST). En créer une neuve (« ssh-keygen -t ecdsa -b 384 »), l'ajouter, l'essayer, puis retirer l'ancienne.": "Ed25519 or 256-bit ECDSA key: no known attack, but not to be used after 2027 (NIST advice). Create a new one (\"ssh-keygen -t ecdsa -b 384\"), add it, try it, then remove the old one.",
+  "Clés SSH à remplacer avant fin 2027": "SSH keys to replace before the end of 2027",
+  "à remplacer avant fin 2027": "to replace before the end of 2027"
+}

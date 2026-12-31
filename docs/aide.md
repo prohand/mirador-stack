@@ -885,7 +885,9 @@ Les **connexions ratées à Mirador** sont rangées par adresse, sur 7 jours. Le
 #### Surveiller les comptes et les clés SSH
 
 Dans l'onglet Accès, un tableau montre quelle **clé SSH** ouvre quelles machines. Donnez un nom à chaque clé pour la
-reconnaître. Il faut l'agent et son assistant root à jour. Mirador lit aussi les fichiers choisis par
+reconnaître. « À remplacer avant fin 2027 » : clé Ed25519 ou ECDSA de 256 bits, que le
+[NIST](https://csrc.nist.gov/projects/crypto-transitions) demande de ne plus utiliser après cette date. Pour une clé
+neuve : `ssh-keygen -t ecdsa -b 384`. Il faut l'agent et son assistant root à jour. Mirador lit aussi les fichiers choisis par
 `AuthorizedKeysFile`. Si d'autres clés peuvent ouvrir une machine (programme, certificats SSH, `Match`), elle est citée
 sous le tableau.
 
