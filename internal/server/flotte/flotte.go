@@ -120,6 +120,7 @@ func (f *Flotte) Routes(m *http.ServeMux) {
 	m.HandleFunc("GET "+protocole.CheminInstallationWindows, f.scriptInstallationWindows)
 	m.HandleFunc("GET "+protocole.CheminInstallationFreeBSD, f.scriptInstallationFreeBSD)
 	m.HandleFunc("GET "+protocole.CheminInstallationBinaire, f.binaireAInstaller)
+	m.HandleFunc("GET "+protocole.CheminInstallationSignatures, f.signaturesAInstaller)
 	m.HandleFunc("GET "+protocole.CheminCles, f.cles)
 	m.HandleFunc("POST "+protocole.CheminDirect, f.recevoirDirect)
 	m.HandleFunc("POST "+protocole.CheminEvenement, f.recevoirEvenement)

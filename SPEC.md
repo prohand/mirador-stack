@@ -3288,7 +3288,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : aucun droit ni port de plus. La clé préparée a les mêmes droits (0600) que l'ancienne et ne quitte pas le collecteur. **Coût** : un fichier de 288 octets le temps du passage, un certificat de plus par collecteur, une requête ACME de plus une seule fois ; aucune lecture de plus dans Cybersécurité qu'une requête déjà faite pour les clés faibles. **Tests** : `TestPassageCleP384`, `TestCompteP384`, `TestSourcesCyber`.
 
-## 577. Double signature des mises à jour (plan) **[Validé le 31/12 ; étape 1 codée, § 578 ; étape 2 codée, § 579 ; étapes 3 à 5 pas encore demandées]**
+## 577. Double signature des mises à jour (plan) **[Validé le 31/12 ; étape 1 codée, § 578 ; étape 2 codée, § 579 ; étape 3 codée, § 580 ; étapes 4 et 5 pas encore demandées]**
 
 **But** : qu'une mise à jour reste sûre après fin 2027, puis face à un ordinateur quantique, sans relancer l'installation sur chaque machine.
 
@@ -3349,3 +3349,20 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 **Tant que l'étape 3 n'est pas faite** : aucune version ne porte les nouvelles signatures, donc aucune machine ne change de clé, même si le document est collé.
 
 **Menaces** : un serveur piraté ne peut pas fabriquer de document, seulement le cacher : la machine reste à Ed25519, comme aujourd'hui. Document signé pour une autre clé ou modifié : ignoré. Document gardé abîmé : mise à jour refusée, jamais Ed25519 seul ; le serveur peut le renvoyer. Un agent piraté peut effacer son document, mais pas le fichier de root. Une signature de version ne peut pas servir de document, les textes signés diffèrent. Aucun port ni droit de plus. **Coût** : 2,9 Ko en base et dans la réponse de mise à jour, un petit fichier par machine ; une vérification de plus par mise à jour (moins de 1 ms) ; rien en marche normale. **Tests** : `TestAnnonce`, `TestAdopterNouvelleCle`, `TestAssistantPrendLaNouvelleCle`, `TestNouvellesSignatures`, `TestParcoursCleDouble`, `TestPageNouvelleCle`.
+
+## 580. Double signature, étape 3 : signer des deux façons (demande du 31/12) **[À valider]**
+
+- **GitHub** : avec deux secrets de plus (`MIRADOR_CLE_DOUBLE`, `MIRADOR_PHRASE_DOUBLE`), chaque version porte aussi les signatures P-384 et ML-DSA (`.signatures.json`), image du serveur comprise, et le document `mirador-nouvelle-cle.json`. Sans ces secrets, rien ne change. Un seul des deux : la publication s'arrête. Chaque signature est vérifiée avant l'envoi (`.github/signature-double.sh`).
+- **Scripts de l'agent et du collecteur** : mêmes règles que l'agent. Ils prennent la nouvelle clé avec une version signée par elle, l'écrivent dans un fichier de root, puis l'exigent. Un serveur qui cache les nouvelles signatures est refusé.
+- **Collecteur** : il lit maintenant ce fichier de root (`/etc/mirador-collector/cles-publiques-v2.txt`), en plus du document qu'il garde.
+- **`installer-maj-serveur.sh`** : relancé une fois, il trouve la nouvelle clé dans la version, la vérifie avec l'actuelle et l'ajoute aux réglages. Les mises à jour du serveur l'exigent ensuite.
+- **Publier à la main** : un champ de plus, facultatif, pour `.signatures.json` (et un troisième argument à la commande `publier`).
+- **Route** `GET /api/agent/v1/install/signatures` : les signatures et le document pour le script, avec le même jeton et les mêmes limites que le binaire.
+
+**Choix** : une route à part plutôt que des en-têtes (10 Ko d'en-têtes : nginx et d'autres proxys répondraient 502). ML-DSA vérifiée par les scripts seulement avec OpenSSL 3.5 ou plus (Debian 13) ; avant, P-384 seule, et l'agent installé exige les deux à la mise à jour suivante. Le document n'est pas importé tout seul depuis GitHub : changer de clé reste une décision de l'administrateur.
+
+**Ordre** : les secrets peuvent être ajoutés quand on veut. Un agent trop ancien pour lire la nouvelle signature se met à jour avec Ed25519, puis prend la clé à la version suivante.
+
+**Limites** : agents Windows et FreeBSD pas signés, comme avant. `--cle-publique` n'accepte que la clé actuelle : à compléter avant l'arrêt d'Ed25519 (étape 5). Une première installation sans `--cle-publique` ne vérifie rien, comme avant : l'agent prendra la clé à sa première mise à jour.
+
+**Menaces** : la nouvelle clé privée est au même endroit que l'actuelle (secrets GitHub, environnement `signature`, votre accord à chaque publication) ; un vol de ces secrets reste le plus gros risque. Document gardé par un agent piraté : lu sous le compte de l'agent, jamais par root, et cru seulement avec la signature de la clé actuelle. Quelqu'un qui modifie une Release sans les clés peut seulement retirer les nouveaux fichiers : une machine qui a la clé refuse, les autres restent à Ed25519. Aucun port ni droit de plus. **Coût** : une requête et 7,5 Ko par lancement du script, si la version est signée des deux façons ; 4,7 Ko par fichier signé dans la Release ; rien en marche normale. **Tests** : `TestVerifierNouvelleSignature` (avec OpenSSL 3.0 et 3.5), `TestScriptMajServeurNouvelleCle`, `TestParcoursCleDouble` (script de la CI compris), `TestNouvellesSignatures` (route), `TestPublierAvecSignatures`, `TestCommandes`. Les deux scripts d'installation ont aussi été lancés en entier contre un serveur d'essai : clé posée, puis version sans nouvelle signature refusée, puis sortie avec `--cle-publique`.

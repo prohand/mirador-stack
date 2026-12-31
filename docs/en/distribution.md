@@ -75,20 +75,41 @@ manually” and upload the binary with its manifest.
 The image you just built contains the agent of the same version. New machines install it straight from your server,
 without going through GitHub.
 
+<a id="nouvelle-cle"></a>
 ## 2c. The new signing key
 
 During 2027, the current key (Ed25519) will be replaced by a double key, ECDSA P-384 and ML-DSA, which also resists a
-future quantum computer. Mirador can already create it and read its signatures:
+future quantum computer. With the official versions, you have nothing to create: follow [the help](help.md#nouvelle-cle).
+If you sign your own versions, first create the key on your workstation:
 
 ```bash
 dist/mirador-release-linux-amd64 cle-double
 ```
 
 You get `cle-mirador-double.json`, encrypted with a passphrase, and `cle-mirador-double.publique.txt`, the public key.
-Keep the first one offline, with a copy somewhere else.
+Keep a copy of the first one and of the passphrase somewhere other than that workstation.
 
-Machines receive it through a document signed with the current key: see [the help](help.md#nouvelle-cle). The CI doesn't
-sign with the new key yet: don't put it on a machine by hand, it would refuse every version.
+**With GitHub**, add two secrets to the `signature` environment, next to the first two:
+
+- `MIRADOR_CLE_DOUBLE`, with the whole content of `cle-mirador-double.json`.
+- `MIRADOR_PHRASE_DOUBLE`, with its passphrase.
+
+From the next version on, the CI signs both ways and adds `mirador-nouvelle-cle.json` to the Release. Without these
+secrets, nothing changes.
+
+**Without GitHub**, add the new signatures after `signer`, then have the current key announce the new one, once:
+
+```bash
+dist/mirador-release-linux-amd64 signer-double -cle cle-mirador-double.json \
+  dist/mirador-agent-linux-amd64.manifeste.json dist/mirador-agent-linux-amd64
+```
+
+```bash
+dist/mirador-release-linux-amd64 annoncer-cle -cle cle-mirador.json cle-mirador-double.publique.txt
+```
+
+Then paste `mirador-nouvelle-cle.json` in the interface. Once your machines have this key, always sign both ways: they
+refuse a version signed with the old key only.
 
 ## What never changes
 

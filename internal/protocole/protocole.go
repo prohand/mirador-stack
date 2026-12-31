@@ -36,6 +36,9 @@ const (
 	// Installation (jeton d'enrôlement dans « Authorization: Bearer ») :
 	CheminInstallation        = "/api/agent/v1/install"        // GET : script d'installation
 	CheminInstallationBinaire = "/api/agent/v1/install/binary" // GET : binaire (?arch=amd64|arm64|arm[&produit=mirador-collector])
+	// CheminInstallationSignatures : nouvelles signatures d'un binaire servi au
+	// script (SPEC § 580). À part : en en-têtes, un proxy inverse les refuserait.
+	CheminInstallationSignatures = "/api/agent/v1/install/signatures" // GET : ?arch=…&produit=…&sha256=…
 	// CheminInstallationCollecteur : script d'installation de mirador-collector.
 	CheminInstallationCollecteur = "/api/agent/v1/install/collecteur"
 	// CheminInstallationWindows : script PowerShell de l'agent Windows (SPEC § 168).
@@ -283,6 +286,13 @@ type ReponseMaj struct {
 	// NouvelleCle : document « nouvelle clé » (SPEC § 579), seulement avec une
 	// version signée par elle et si l'agent envoie EnteteSignatures.
 	NouvelleCle *signature.Annonce `json:"nouvelle_cle,omitempty"`
+}
+
+// ReponseSignatures : réponse à CheminInstallationSignatures. Lue en shell, sur
+// une ligne : les noms des champs ne doivent pas se répéter.
+type ReponseSignatures struct {
+	Signatures  *signature.Signatures `json:"signatures"`
+	NouvelleCle *signature.Annonce    `json:"nouvelle_cle,omitempty"`
 }
 
 // Produits signés (SPEC § 23.13) : le nom du produit fait partie du message

@@ -25,6 +25,7 @@ import (
 	"mirador-stack/internal/server/config"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/sauvegarde"
+	"mirador-stack/internal/signature"
 )
 
 // AideCommandes : commandes d'administration, en attendant l'interface web
@@ -48,9 +49,10 @@ const AideCommandes = `Commandes (les options se placent AVANT le nom de la mach
   config PORTEE FICHIER|-            configuration des agents (defaut, groupe:NOM, machine:NOM) ;
                                      fichier vide ou {} = retirer
   voir-config NOM                    configuration envoyée à une machine
-  publier MANIFESTE BINAIRE|-        publie une version signée par mirador-release
-                                     (MANIFESTE : fichier ou texte JSON ; « - » : binaire lu
-                                     sur l'entrée standard)
+  publier MANIFESTE BINAIRE|- [SIGNATURES]
+                                     publie une version signée par mirador-release
+                                     (MANIFESTE et SIGNATURES : fichier ou texte JSON ;
+                                     « - » : binaire lu sur l'entrée standard)
   cible [-machine NOM] VERSION       version assignée (« aucune » pour retirer)
 
 Consultation (serveur en marche) :
@@ -206,8 +208,11 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 			}
 		}
 	case "publier":
-		if err = besoin(2); err == nil {
-			err = publier(ctx, db, filepath.Join(cfg.Donnees, "versions"), pos[0], pos[1], maintenant)
+		if len(pos) != 3 { // avec les nouvelles signatures
+			err = besoin(2)
+		}
+		if err == nil {
+			err = publier(ctx, db, filepath.Join(cfg.Donnees, "versions"), pos, maintenant)
 		}
 	case "cible":
 		if err = besoin(1); err == nil {
@@ -357,15 +362,23 @@ func definirConfig(ctx context.Context, db *sql.DB, fichierCle, portee, fichier 
 	return flotte.DefinirConfig(ctx, db, portee, doc, qui, maintenant)
 }
 
-func publier(ctx context.Context, db *sql.DB, dossier, manifeste, cheminBinaire string, maintenant time.Time) error {
-	// Le manifeste peut être donné en texte : pratique avec « docker exec »,
-	// sans copier de fichier dans le conteneur (système en lecture seule).
-	brut := []byte(manifeste)
-	if !strings.HasPrefix(strings.TrimSpace(manifeste), "{") {
-		var err error
-		if brut, err = os.ReadFile(manifeste); err != nil { // #nosec G304 -- fichier donné par l'administrateur
-			return err
-		}
+// texteOuFichier : un manifeste peut être donné en texte, pratique avec
+// « docker exec », sans copier de fichier dans le conteneur (système en
+// lecture seule).
+func texteOuFichier(s string) ([]byte, error) {
+	if strings.HasPrefix(strings.TrimSpace(s), "{") {
+		return []byte(s), nil
+	}
+	return os.ReadFile(s) // #nosec G304 -- fichier donné par l'administrateur
+}
+
+// publier : pos = manifeste, binaire (« - » : entrée standard), et les
+// nouvelles signatures s'il y en a (SPEC § 580).
+func publier(ctx context.Context, db *sql.DB, dossier string, pos []string, maintenant time.Time) error {
+	cheminBinaire := pos[1]
+	brut, err := texteOuFichier(pos[0])
+	if err != nil {
+		return err
 	}
 	var m protocole.Manifeste
 	dec := json.NewDecoder(bytes.NewReader(brut))
@@ -373,8 +386,15 @@ func publier(ctx context.Context, db *sql.DB, dossier, manifeste, cheminBinaire 
 	if err := dec.Decode(&m); err != nil {
 		return fmt.Errorf("manifeste illisible : %w", err)
 	}
+	if len(pos) > 2 {
+		if brut, err = texteOuFichier(pos[2]); err != nil {
+			return err
+		}
+		if m.Signatures, err = signature.Lire(brut); err != nil {
+			return err
+		}
+	}
 	var binaire []byte
-	var err error
 	if cheminBinaire == "-" {
 		binaire, err = io.ReadAll(io.LimitReader(entree, majagent.TailleMax+1))
 	} else {

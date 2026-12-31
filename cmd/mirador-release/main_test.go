@@ -6,12 +6,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"mirador-stack/internal/agent/majagent"
+	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/release"
 	"mirador-stack/internal/signature"
 )
@@ -133,5 +135,59 @@ func TestParcoursCleDouble(t *testing.T) {
 	}
 	if code, s := faire("verifier", "-publique", publique, man, binaire); code != 0 || !strings.Contains(s, "OK") {
 		t.Fatal(s)
+	}
+	// Script de la CI (SPEC § 580), avec le vrai outil : mêmes fichiers.
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 nécessaire")
+	}
+	outil := filepath.Join(dir, "outil")
+	if s, err := exec.Command("go", "build", "-o", outil, ".").CombinedOutput(); err != nil { // #nosec G204 -- essai local
+		t.Fatalf("%v %s", err, s)
+	}
+	dist := filepath.Join(dir, "dist")
+	_ = os.Mkdir(dist, 0o700)
+	signe := filepath.Join(dist, filepath.Base(binaire))
+	_ = os.WriteFile(signe, contenu, 0o755)
+	brutMan, _ := os.ReadFile(man)
+	_ = os.WriteFile(signe+".manifeste.json", brutMan, 0o600)
+	image := filepath.Join(dist, "mirador-server-image-1.2.3")
+	if code, s := faire("signer-image", "-cle", cle, "-version", "1.2.3", "-empreinte", "sha256:"+strings.Repeat("a", 64), "-sortie", image+".manifeste.json"); code != 0 {
+		t.Fatal(s)
+	}
+	brutCle2, _ := os.ReadFile(cle2)
+	script := func(env ...string) (string, error) {
+		c := exec.Command("bash", "../../.github/signature-double.sh", outil, dist, cle) // #nosec G204 -- script du dépôt
+		c.Env = append(os.Environ(), env...)
+		s, err := c.CombinedOutput()
+		return string(s), err
+	}
+	if s, err := script(); err != nil || !strings.Contains(s, "Ed25519 seulement") {
+		t.Errorf("sans secret : %v %s", err, s)
+	}
+	if s, err := script("MIRADOR_PHRASE_DOUBLE=" + mot); err == nil {
+		t.Errorf("un secret oublié : %s", s)
+	}
+	if _, err := os.Stat(signe + signature.Suffixe); err == nil {
+		t.Error("signé sans les secrets")
+	}
+	if s, err := script("MIRADOR_CLE_DOUBLE="+string(brutCle2), "MIRADOR_PHRASE_DOUBLE="+mot, "MIRADOR_PHRASE="+mot); err != nil {
+		t.Fatalf("%v %s", err, s)
+	}
+	if code, s := faire("verifier", "-publique", publique, signe+".manifeste.json", signe); code != 0 {
+		t.Error(s)
+	}
+	var m protocole.Manifeste
+	brut, _ = os.ReadFile(image + ".manifeste.json")
+	_ = json.Unmarshal(brut, &m)
+	brut, _ = os.ReadFile(image + signature.Suffixe)
+	if m.Signatures, err = signature.Lire(brut); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := release.VerifierImage(&m, "1.2.3", []string{publique}); err != nil {
+		t.Errorf("image : %v", err)
+	}
+	brut, _ = os.ReadFile(filepath.Join(dist, "mirador-nouvelle-cle.json"))
+	if a, err := signature.LireAnnonce(brut); err != nil || majagent.VerifierAnnonce(a, f.Publique) != nil {
+		t.Errorf("document joint à la version : %v", err)
 	}
 }
