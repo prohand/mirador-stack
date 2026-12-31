@@ -23,6 +23,9 @@ traduction. Le catalogue anglais est dans `internal/i18n/en/*.json`, sous la for
 `{"texte français": "English text"}`. Un texte qui n'a pas de traduction s'affiche en français : la page n'est jamais
 vide.
 
+Il y a un fichier par sujet : `alertes.json`, `machines.json`, `messagerie.json`… Un texte utilisé à plusieurs endroits va
+dans `commun.json`. Chaque texte n'est écrit que dans un seul fichier, sauf ceux des scripts (`js.json`).
+
 ## Écrire un texte
 
 La façon d'écrire dépend de l'endroit :

@@ -1,6 +1,0 @@
-{
-  "Alias qui envoient les mails dehors": "Aliases that send mail outside",
-  "Les mails reçus par cet alias partent chez un autre hébergeur. Vérifier que l'adresse est toujours la bonne (ancien employé, prestataire parti) ; sinon la retirer dans mailcow. Normal : « C'est voulu ».": "Mail received by this alias goes to another provider. Check that the address is still the right one (former employee, contractor who left); otherwise remove it in mailcow. Expected: \"This is intended\".",
-  "Voir les alias": "View the aliases",
-  "dehors": "outside"
-}
