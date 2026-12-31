@@ -15,6 +15,8 @@ package protocole
 import (
 	"strconv"
 	"time"
+
+	"mirador-stack/internal/signature"
 )
 
 // Version du protocole agent → serveur.
@@ -74,6 +76,11 @@ const (
 	// /etc/machine-id). Si l'admin a lié le token à la machine, le serveur
 	// refuse ce token avec une autre empreinte (token copié ailleurs).
 	EnteteEmpreinte = "X-Mirador-Empreinte"
+	// Avec la demande de version (CheminMaj) : l'agent comprend les signatures
+	// P-384 et ML-DSA (SPEC § 578). Pas une capacité : leur liste est déjà au
+	// bord des 100 caractères. Un agent d'avant n'en reçoit pas, il refuserait
+	// toute la réponse.
+	EnteteSignatures = "X-Mirador-Signatures"
 )
 
 // CapaciteSurveillance : l'agent connaît les réglages de surveillance choisis
@@ -270,6 +277,9 @@ type ReponseMaj struct {
 	// demandé dans l'interface. Seulement pour un agent qui annonce
 	// CapaciteReessai.
 	Reessai int64 `json:"reessai,omitempty"`
+	// Signatures P-384 et ML-DSA du manifeste (SPEC § 578), si la version en a
+	// et si l'agent envoie EnteteSignatures.
+	Signatures *signature.Signatures `json:"signatures,omitempty"`
 }
 
 // Produits signés (SPEC § 23.13) : le nom du produit fait partie du message
@@ -305,6 +315,10 @@ type Manifeste struct {
 	// 0 : pas de date (manifeste ancien) : retour refusé par les agents.
 	RetourJusqua int64  `json:"retour_jusqua,omitempty"`
 	Signature    string `json:"signature"` // Ed25519, base64, sur MessageSigne()
+	// Signatures P-384 et ML-DSA du même message (SPEC § 578), rangées à côté
+	// (signature.Suffixe) et jamais dans ce JSON : les versions d'avant
+	// refuseraient tout le manifeste.
+	Signatures *signature.Signatures `json:"-"`
 }
 
 // ProduitEffectif : produit du manifeste (mirador-agent si vide).

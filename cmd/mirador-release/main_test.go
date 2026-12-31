@@ -64,3 +64,58 @@ func TestParcoursComplet(t *testing.T) {
 		t.Error("phrases différentes acceptées")
 	}
 }
+
+// Nouvelle clé (SPEC § 578) : création, signature d'un manifeste déjà fait,
+// vérification.
+func TestParcoursCleDouble(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("binaire ELF requis")
+	}
+	dir := t.TempDir()
+	cle, cle2 := filepath.Join(dir, "cle.json"), filepath.Join(dir, "double.json")
+	const mot = "phrase de passe de test"
+	faire := func(args ...string) (int, string) {
+		t.Helper()
+		var so, se bytes.Buffer
+		code := lancer(args, &so, &se, phraseFixe(mot))
+		return code, so.String() + se.String()
+	}
+	for _, a := range [][]string{{"cle", "-sortie", cle}, {"cle-double", "-sortie", cle2}} {
+		if code, s := faire(a...); code != 0 {
+			t.Fatalf("%v : %s", a, s)
+		}
+	}
+	if info, _ := os.Stat(cle2); info.Mode().Perm() != 0o600 {
+		t.Errorf("droits du fichier de clé : %v", info.Mode().Perm())
+	}
+	if code, _ := faire("cle-double", "-sortie", cle2); code == 0 {
+		t.Fatal("clé écrasée")
+	}
+	pub, err := os.ReadFile(filepath.Join(dir, "double.publique.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, _ := os.Executable()
+	contenu, _ := os.ReadFile(exe)
+	binaire := filepath.Join(dir, "mirador-agent-linux-"+runtime.GOARCH)
+	_ = os.WriteFile(binaire, contenu, 0o755)
+	man := binaire + ".manifeste.json"
+	if code, s := faire("signer", "-cle", cle, "-version", "1.2.3", "-arch", runtime.GOARCH, binaire); code != 0 {
+		t.Fatal(s)
+	}
+	publique := strings.TrimSpace(string(pub))
+	if code, _ := faire("verifier", "-publique", publique, man, binaire); code == 0 {
+		t.Error("vérifié sans fichier de signatures")
+	}
+	for nom, a := range map[string][]string{"ancienne clé": {"-cle", cle, man, binaire}, "sans binaire": {"-cle", cle2, man}, "pas un manifeste": {"-cle", cle2, binaire, binaire}} {
+		if code, _ := faire(append([]string{"signer-double"}, a...)...); code == 0 {
+			t.Errorf("%s : signé", nom)
+		}
+	}
+	if code, s := faire("signer-double", "-cle", cle2, man, binaire); code != 0 {
+		t.Fatal(s)
+	}
+	if code, s := faire("verifier", "-publique", publique, man, binaire); code != 0 || !strings.Contains(s, "OK") {
+		t.Fatal(s)
+	}
+}

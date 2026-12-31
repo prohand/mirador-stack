@@ -748,7 +748,7 @@ func (l *Lien) mettreAJour(ctx context.Context) error {
 	if e, _ := l.Installateur.EnEssai(); e != nil {
 		return nil // un essai est déjà en cours
 	}
-	resp, brut, err := l.requete(ctx, http.MethodGet, protocole.CheminMaj, nil, nil, 16<<10)
+	resp, brut, err := l.requete(ctx, http.MethodGet, protocole.CheminMaj, nil, map[string]string{protocole.EnteteSignatures: "1"}, 16<<10)
 	if err != nil {
 		return &errVerification{err}
 	}
@@ -768,6 +768,7 @@ func (l *Lien) mettreAJour(ctx context.Context) error {
 	if m == nil || m.Version == version.Version {
 		return nil
 	}
+	m.Signatures = rep.Signatures
 	if v, _ := l.Installateur.DernierEchec(); v == m.Version {
 		// Déjà essayée sans succès : attendre une autre version, sauf si
 		// l'interface demande de réessayer après cet échec (SPEC § 44).

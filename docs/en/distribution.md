@@ -75,6 +75,21 @@ manually” and upload the binary with its manifest.
 The image you just built contains the agent of the same version. New machines install it straight from your server,
 without going through GitHub.
 
+## 2c. The new signing key
+
+During 2027, the current key (Ed25519) will be replaced by a double key, ECDSA P-384 and ML-DSA, which also resists a
+future quantum computer. Mirador can already create it and read its signatures:
+
+```bash
+dist/mirador-release-linux-amd64 cle-double
+```
+
+You get `cle-mirador-double.json`, encrypted with a passphrase, and `cle-mirador-double.publique.txt`, the public key.
+Keep the first one offline, with a copy somewhere else.
+
+Don't put this public key on a machine yet: it would refuse every version, since they are signed with the current key
+only.
+
 ## What never changes
 
 In all three cases, two rules protect your machines:

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/signature"
 )
 
 // Installateur gère le dossier des binaires (SPEC.md § 6.8) :
@@ -120,6 +121,14 @@ func (i *Installateur) Installer(ctx context.Context, m *protocole.Manifeste, bi
 	// (la signature est revérifiée par root avec sa propre clé).
 	if brut, err := json.Marshal(m); err == nil {
 		_ = os.WriteFile(final+suffixeManifeste, brut, 0o644) // #nosec G306 -- manifeste public
+	}
+	// Les nouvelles signatures à part (SPEC § 578) ; jamais celles d'avant à
+	// côté d'un binaire remplacé.
+	_ = os.Remove(final + signature.Suffixe)
+	if m.Signatures != nil {
+		if brut, err := json.Marshal(m.Signatures); err == nil {
+			_ = os.WriteFile(final+signature.Suffixe, brut, 0o644) // #nosec G306 -- signatures publiques
+		}
 	}
 
 	precedent, _ := os.Readlink(filepath.Join(i.Dossier, "current"))
@@ -321,6 +330,7 @@ func (i *Installateur) nettoyer(garder ...string) {
 		}
 		ok[g] = true
 		ok[g+suffixeManifeste] = true
+		ok[g+signature.Suffixe] = true
 	}
 	for _, e := range entrees {
 		if strings.HasPrefix(e.Name(), ProduitCourant+"-") && !ok[e.Name()] {

@@ -18,6 +18,7 @@ import (
 
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/signature"
 )
 
 // Versions signées par la CI de GitHub (choix du 11/11, SPEC § 18.26) : à
@@ -191,6 +192,15 @@ func importerUn(ctx context.Context, db *sql.DB, dossier string, src SourceGitHu
 	}
 	if err := majagent.VerifierSignature(&man, cles); err != nil {
 		return false, fmt.Errorf("%s : %w (version signée par une autre clé ?)", quoi, err)
+	}
+	// Nouvelles signatures (SPEC § 578), si la version en a : gardées pour les
+	// machines qui connaissent la nouvelle clé, ce sont elles qui les vérifient.
+	brutS, err := telechargerGitHub(ctx, src.Client, base+nom+signature.Suffixe, signature.TailleMaxFichier)
+	if err == nil {
+		man.Signatures, err = signature.Lire(brutS)
+	}
+	if err != nil && !errors.Is(err, errAbsent) {
+		return false, fmt.Errorf("%s : signatures : %w", quoi, err)
 	}
 	bin, err := telechargerGitHub(ctx, src.Client, base+nom, majagent.TailleMax)
 	if err != nil {

@@ -10,6 +10,11 @@
 //	    affiche la clé PUBLIQUE à coller dans l'interface (Mises à jour des agents)
 //	mirador-release signer -cle cle-mirador.json -version 1.2.3 -arch amd64 [-retour-autorise] BINAIRE
 //	    écrit BINAIRE.manifeste.json (à publier avec le binaire sur le serveur)
+//	mirador-release cle-double [-sortie cle-mirador-double.json]
+//	    crée la nouvelle clé (P-384 et ML-DSA, SPEC § 578) et, à côté, le fichier
+//	    .publique.txt de sa clé publique
+//	mirador-release signer-double -cle cle-mirador-double.json MANIFESTE [BINAIRE]
+//	    ajoute les nouvelles signatures : écrit le fichier .signatures.json
 //	mirador-release verifier -publique CLE_PUBLIQUE MANIFESTE BINAIRE
 //	mirador-release -version
 //
@@ -25,12 +30,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"golang.org/x/term"
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/release"
+	"mirador-stack/internal/signature"
 	"mirador-stack/internal/version"
 )
 
@@ -75,6 +82,8 @@ const aide = `mirador-release : signature des versions de mirador-agent
   signer -cle FICHIER -version X.Y.Z -arch amd64|arm64|arm [-produit mirador-collector|mirador-maj-serveur] [-retour-autorise] BINAIRE
   signer-image -cle FICHIER -version X.Y.Z -empreinte sha256:… [-sortie MANIFESTE]
                                                           signer l'image Docker du serveur (SPEC § 102)
+  cle-double [-sortie FICHIER]                            créer la nouvelle clé (P-384 et ML-DSA)
+  signer-double -cle FICHIER MANIFESTE [BINAIRE]          ajouter les nouvelles signatures (sans binaire : image Docker)
   verifier -publique CLE MANIFESTE BINAIRE
   -version`
 
@@ -104,6 +113,18 @@ func lancer(args []string, sortie, erreurs io.Writer, phrase lirePhrase) int {
 	switch args[0] {
 	case "cle":
 		err = creerCle(*sortieCle, sortie, phrase)
+	case "cle-double":
+		dest := *sortieCle
+		if dest == "cle-mirador.json" {
+			dest = "cle-mirador-double.json"
+		}
+		err = creerCleDouble(dest, sortie, phrase)
+	case "signer-double":
+		if fs.NArg() != 1 && fs.NArg() != 2 {
+			err = errors.New("un manifeste attendu, puis son binaire")
+			break
+		}
+		err = signerDouble(*fichierCle, fs.Arg(0), fs.Arg(1), sortie, phrase)
 	case "signer":
 		if fs.NArg() != 1 {
 			err = errors.New("un binaire attendu")
@@ -133,43 +154,125 @@ func lancer(args []string, sortie, erreurs io.Writer, phrase lirePhrase) int {
 }
 
 func creerCle(chemin string, sortie io.Writer, phrase lirePhrase) error {
-	if _, err := os.Stat(chemin); err == nil { // #nosec G703 -- chemin tapé par l'utilisateur sur son propre poste
-		return fmt.Errorf("%s existe déjà : jamais écrasé (une clé perdue ne se retrouve pas)", chemin)
-	}
-	p1, err := phrase("Phrase de passe (12 caractères minimum) : ")
+	f, err := ecrireCle(chemin, phrase, release.NouvelleCle)
 	if err != nil {
-		return err
-	}
-	p2, err := phrase("La même, encore une fois : ")
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(p1, p2) {
-		return errors.New("les deux phrases sont différentes")
-	}
-	f, err := release.NouvelleCle(p1)
-	if err != nil {
-		return err
-	}
-	brut, err := json.MarshalIndent(f, "", "  ")
-	if err != nil {
-		return err
-	}
-	// O_EXCL : jamais d'écrasement, même en cas de course.
-	fd, err := os.OpenFile(chemin, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 G703 -- chemin choisi par l'utilisateur
-	if err != nil {
-		return err
-	}
-	if _, err := fd.Write(append(brut, '\n')); err != nil {
-		return errors.Join(err, fd.Close())
-	}
-	if err := fd.Close(); err != nil {
 		return err
 	}
 	fmt.Fprintf(sortie, "Clé créée : %s (chiffrée ; gardez-en une copie hors de ce PC, avec la phrase de passe à part).\n", chemin)
 	fmt.Fprintf(sortie, "Clé PUBLIQUE (pas un secret), à coller dans l'interface : Mises à jour des agents › Clé publique :\n%s\n", f.Publique)
 	fmt.Fprintf(sortie, "Empreinte : %s (la même s'affiche dans l'interface et à l'installation de l'agent)\n", release.EmpreintePublique(f.Publique))
 	return nil
+}
+
+// creerCleDouble : la clé publique (2 700 caractères) est aussi écrite dans un
+// fichier, plus facile à copier qu'à l'écran.
+func creerCleDouble(chemin string, sortie io.Writer, phrase lirePhrase) error {
+	f, err := ecrireCle(chemin, phrase, release.NouvelleCleDouble)
+	if err != nil {
+		return err
+	}
+	pub := strings.TrimSuffix(chemin, ".json") + ".publique.txt"
+	if err := os.WriteFile(pub, []byte(f.Publique+"\n"), 0o644); err != nil { // #nosec G306 G703 -- clé publique, chemin choisi par l'utilisateur
+		return fmt.Errorf("clé créée (%s), mais clé publique pas écrite : %w", chemin, err)
+	}
+	fmt.Fprintf(sortie, "Clé créée : %s (chiffrée ; gardez-en une copie hors de ce PC, avec la phrase de passe à part).\n", chemin)
+	fmt.Fprintf(sortie, "Clé PUBLIQUE (pas un secret) : %s\n", pub)
+	fmt.Fprintf(sortie, "Empreinte : %s\n", release.EmpreintePublique(f.Publique))
+	return nil
+}
+
+// signerDouble : nouvelles signatures d'un manifeste, écrites à côté.
+func signerDouble(cheminCle, cheminManifeste, cheminBinaire string, sortie io.Writer, phrase lirePhrase) error {
+	base, ok := strings.CutSuffix(cheminManifeste, ".manifeste.json")
+	if !ok {
+		return errors.New("fichier .manifeste.json attendu")
+	}
+	brutCle, err := os.ReadFile(cheminCle) // #nosec G304 G703 -- chemin choisi par l'utilisateur
+	if err != nil {
+		return err
+	}
+	m, err := lireManifeste(cheminManifeste)
+	if err != nil {
+		return err
+	}
+	var binaire []byte
+	if cheminBinaire != "" {
+		if binaire, err = os.ReadFile(cheminBinaire); err != nil { // #nosec G304 G703 -- chemin choisi par l'utilisateur
+			return err
+		}
+	}
+	p, err := phrase("Phrase de passe de la clé : ")
+	if err != nil {
+		return err
+	}
+	k, err := release.LireCleDouble(brutCle, p)
+	if err != nil {
+		return err
+	}
+	if err := release.SignerDouble(k, m, binaire); err != nil {
+		return err
+	}
+	brut, err := json.MarshalIndent(m.Signatures, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(base+signature.Suffixe, append(brut, '\n'), 0o644); err != nil { // #nosec G306 G703 -- signatures publiques
+		return err
+	}
+	fmt.Fprintf(sortie, "Signatures écrites : %s\n  %s, version %s, %s\n", base+signature.Suffixe, m.ProduitEffectif(), m.Version, m.Architecture)
+	return nil
+}
+
+func lireManifeste(chemin string) (*protocole.Manifeste, error) {
+	brut, err := os.ReadFile(chemin) // #nosec G304 G703 -- chemin choisi par l'utilisateur
+	if err != nil {
+		return nil, err
+	}
+	var m protocole.Manifeste
+	dec := json.NewDecoder(bytes.NewReader(brut))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&m); err != nil {
+		return nil, fmt.Errorf("manifeste illisible : %w", err)
+	}
+	return &m, nil
+}
+
+// ecrireCle : phrase demandée deux fois, clé créée et écrite.
+func ecrireCle(chemin string, phrase lirePhrase, nouvelle func([]byte) (*release.FichierCle, error)) (*release.FichierCle, error) {
+	if _, err := os.Stat(chemin); err == nil { // #nosec G703 -- chemin tapé par l'utilisateur sur son propre poste
+		return nil, fmt.Errorf("%s existe déjà : jamais écrasé (une clé perdue ne se retrouve pas)", chemin)
+	}
+	p1, err := phrase("Phrase de passe (12 caractères minimum) : ")
+	if err != nil {
+		return nil, err
+	}
+	p2, err := phrase("La même, encore une fois : ")
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(p1, p2) {
+		return nil, errors.New("les deux phrases sont différentes")
+	}
+	f, err := nouvelle(p1)
+	if err != nil {
+		return nil, err
+	}
+	brut, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	// O_EXCL : jamais d'écrasement, même en cas de course.
+	fd, err := os.OpenFile(chemin, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 G703 -- chemin choisi par l'utilisateur
+	if err != nil {
+		return nil, err
+	}
+	if _, err := fd.Write(append(brut, '\n')); err != nil {
+		return nil, errors.Join(err, fd.Close())
+	}
+	if err := fd.Close(); err != nil {
+		return nil, err
+	}
+	return f, nil
 }
 
 func signer(cheminCle, cheminBinaire, produit, ver, arch string, retour bool, sortie io.Writer, phrase lirePhrase) error {
@@ -251,21 +354,24 @@ func signerImage(cheminCle, empreinte, ver, dest string, sortie io.Writer, phras
 }
 
 func verifier(cheminManifeste, cheminBinaire, publique string, sortie io.Writer) error {
-	brut, err := os.ReadFile(cheminManifeste) // #nosec G304 G703 -- chemin choisi par l'utilisateur
+	m, err := lireManifeste(cheminManifeste)
 	if err != nil {
 		return err
 	}
-	var m protocole.Manifeste
-	dec := json.NewDecoder(bytes.NewReader(brut))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&m); err != nil {
-		return fmt.Errorf("manifeste illisible : %w", err)
+	if signature.EstDouble(publique) {
+		brut, err := os.ReadFile(strings.TrimSuffix(cheminManifeste, ".manifeste.json") + signature.Suffixe) // #nosec G304 G703 -- chemin choisi par l'utilisateur
+		if err != nil {
+			return err
+		}
+		if m.Signatures, err = signature.Lire(brut); err != nil {
+			return err
+		}
 	}
 	binaire, err := os.ReadFile(cheminBinaire) // #nosec G304 G703 -- chemin choisi par l'utilisateur
 	if err != nil {
 		return err
 	}
-	if err := release.Verifier(&m, binaire, publique); err != nil {
+	if err := release.Verifier(m, binaire, publique); err != nil {
 		return err
 	}
 	fmt.Fprintf(sortie, "OK : %s version %s (%s) signée par cette clé.\n", m.ProduitEffectif(), m.Version, m.Architecture)

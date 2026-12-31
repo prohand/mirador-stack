@@ -30,6 +30,7 @@ import (
 	"golang.org/x/crypto/argon2"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/signature"
 )
 
 // FormatCle : version du format du fichier de clé.
@@ -76,8 +77,12 @@ func NouvelleCle(phrase []byte) (*FichierCle, error) {
 	graine := priv.Seed()
 	defer effacer(graine)
 	defer effacer(priv)
-	f := &FichierCle{Format: FormatCle, KDF: "argon2id", Temps: argonTemps, MemoireKio: argonMemoire, Fils: argonFils,
-		Publique: base64.StdEncoding.EncodeToString(pub)}
+	return chiffrerCle(FormatCle, phrase, graine, base64.StdEncoding.EncodeToString(pub))
+}
+
+// chiffrerCle : fichier de clé, secret chiffré par la phrase de passe.
+func chiffrerCle(format string, phrase, secret []byte, publique string) (*FichierCle, error) {
+	f := &FichierCle{Format: format, KDF: "argon2id", Temps: argonTemps, MemoireKio: argonMemoire, Fils: argonFils, Publique: publique}
 	sel := make([]byte, 16)
 	nonce := make([]byte, 12)
 	if _, err := rand.Read(sel); err != nil {
@@ -92,7 +97,7 @@ func NouvelleCle(phrase []byte) (*FichierCle, error) {
 	}
 	f.Sel = base64.StdEncoding.EncodeToString(sel)
 	f.Nonce = base64.StdEncoding.EncodeToString(nonce)
-	f.Chiffre = base64.StdEncoding.EncodeToString(aead.Seal(nil, nonce, graine, f.donneesAssociees()))
+	f.Chiffre = base64.StdEncoding.EncodeToString(aead.Seal(nil, nonce, secret, f.donneesAssociees()))
 	return f, nil
 }
 
@@ -115,33 +120,13 @@ func chiffreur(phrase, sel []byte, temps, memoire uint32, fils uint8) (cipher.AE
 // LireCle déchiffre le fichier. La clé privée renvoyée doit être effacée par
 // l'appelant (Effacer) dès la signature faite.
 func LireCle(brut, phrase []byte) (ed25519.PrivateKey, error) {
-	var f FichierCle
-	dec := json.NewDecoder(bytes.NewReader(brut))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&f); err != nil {
-		return nil, fmt.Errorf("fichier de clé illisible : %w", err)
-	}
-	if f.Format != FormatCle || f.KDF != "argon2id" {
-		return nil, errors.New("format de fichier de clé inconnu")
-	}
-	// Bornes : un fichier modifié ne doit pas faire consommer 100 Go de mémoire.
-	if f.Temps < 1 || f.Temps > 20 || f.MemoireKio < 64*1024 || f.MemoireKio > 4*1024*1024 || f.Fils < 1 || f.Fils > 16 {
-		return nil, errors.New("paramètres Argon2id hors bornes")
-	}
-	sel, err1 := base64.StdEncoding.DecodeString(f.Sel)
-	nonce, err2 := base64.StdEncoding.DecodeString(f.Nonce)
-	chiffre, err3 := base64.StdEncoding.DecodeString(f.Chiffre)
-	pub, err4 := base64.StdEncoding.DecodeString(f.Publique)
-	if err := errors.Join(err1, err2, err3, err4); err != nil || len(sel) != 16 || len(nonce) != 12 || len(pub) != ed25519.PublicKeySize {
-		return nil, errors.New("fichier de clé abîmé")
-	}
-	aead, err := chiffreur(phrase, sel, f.Temps, f.MemoireKio, f.Fils)
+	graine, publique, err := dechiffrerCle(FormatCle, brut, phrase)
 	if err != nil {
 		return nil, err
 	}
-	graine, err := aead.Open(nil, nonce, chiffre, f.donneesAssociees())
-	if err != nil || len(graine) != ed25519.SeedSize {
-		return nil, ErrPhrase
+	pub, err := base64.StdEncoding.DecodeString(publique)
+	if err != nil || len(pub) != ed25519.PublicKeySize || len(graine) != ed25519.SeedSize {
+		return nil, errors.New("fichier de clé abîmé")
 	}
 	defer effacer(graine)
 	priv := ed25519.NewKeyFromSeed(graine)
@@ -150,6 +135,43 @@ func LireCle(brut, phrase []byte) (ed25519.PrivateKey, error) {
 		return nil, ErrPhrase
 	}
 	return priv, nil
+}
+
+// dechiffrerCle : secret et clé publique d'un fichier de ce format.
+func dechiffrerCle(format string, brut, phrase []byte) (secret []byte, publique string, err error) {
+	var f FichierCle
+	dec := json.NewDecoder(bytes.NewReader(brut))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&f); err != nil {
+		return nil, "", fmt.Errorf("fichier de clé illisible : %w", err)
+	}
+	switch {
+	case f.Format == format && f.KDF == "argon2id":
+	case f.Format == FormatCleDouble:
+		return nil, "", errors.New("c'est une clé double : commande « signer-double »")
+	case f.Format == FormatCle:
+		return nil, "", errors.New("c'est l'ancienne clé (Ed25519) : commande « signer »")
+	default:
+		return nil, "", errors.New("format de fichier de clé inconnu")
+	}
+	// Bornes : un fichier modifié ne doit pas faire consommer 100 Go de mémoire.
+	if f.Temps < 1 || f.Temps > 20 || f.MemoireKio < 64*1024 || f.MemoireKio > 4*1024*1024 || f.Fils < 1 || f.Fils > 16 {
+		return nil, "", errors.New("paramètres Argon2id hors bornes")
+	}
+	sel, err1 := base64.StdEncoding.DecodeString(f.Sel)
+	nonce, err2 := base64.StdEncoding.DecodeString(f.Nonce)
+	chiffre, err3 := base64.StdEncoding.DecodeString(f.Chiffre)
+	if err := errors.Join(err1, err2, err3); err != nil || len(sel) != 16 || len(nonce) != 12 {
+		return nil, "", errors.New("fichier de clé abîmé")
+	}
+	aead, err := chiffreur(phrase, sel, f.Temps, f.MemoireKio, f.Fils)
+	if err != nil {
+		return nil, "", err
+	}
+	if secret, err = aead.Open(nil, nonce, chiffre, f.donneesAssociees()); err != nil {
+		return nil, "", ErrPhrase
+	}
+	return secret, f.Publique, nil
 }
 
 // Effacer met la clé privée à zéro (au mieux : Go peut en avoir copié des
@@ -254,29 +276,57 @@ func VerifierImage(m *protocole.Manifeste, version string, publiques []string) (
 	if !formatEmpreinteImage.MatchString(empreinte) {
 		return "", errors.New("empreinte d'image invalide")
 	}
+	if err := verifierUneCle(m, publiques); err != nil {
+		return "", err
+	}
+	return empreinte, nil
+}
+
+// verifierUneCle : manifeste signé par une de ces clés. Comme l'agent, une clé
+// double connue exige ses deux signatures (SPEC § 578).
+func verifierUneCle(m *protocole.Manifeste, publiques []string) error {
+	faux := errors.New("signature invalide (aucune clé publique réglée ne correspond)")
+	double := false
+	for _, p := range publiques {
+		if !signature.EstDouble(p) {
+			continue
+		}
+		double = true
+		k, err := signature.LirePublique(p)
+		if err == nil {
+			err = k.Verifier(m.MessageSigne(), m.Signatures)
+		}
+		if err == nil {
+			return nil
+		}
+		faux = err
+	}
+	if double {
+		return faux
+	}
 	sig, err := base64.StdEncoding.DecodeString(m.Signature)
 	if err != nil {
-		return "", errors.New("signature invalide")
+		return errors.New("signature invalide")
 	}
 	for _, p := range publiques {
 		pub, err := base64.StdEncoding.DecodeString(p)
 		if err == nil && len(pub) == ed25519.PublicKeySize && ed25519.Verify(pub, m.MessageSigne(), sig) {
-			return empreinte, nil
+			return nil
 		}
 	}
-	return "", errors.New("signature invalide (aucune clé publique réglée ne correspond)")
+	return faux
 }
 
 // Verifier contrôle un manifeste et son binaire avec une clé publique.
 func Verifier(m *protocole.Manifeste, binaire []byte, publique string) error {
-	pub, err := base64.StdEncoding.DecodeString(publique)
-	if err != nil || len(pub) != ed25519.PublicKeySize {
-		return errors.New("clé publique invalide")
+	if err := verifierUneCle(m, []string{publique}); err != nil {
+		return err
 	}
-	sig, err := base64.StdEncoding.DecodeString(m.Signature)
-	if err != nil || !ed25519.Verify(pub, m.MessageSigne(), sig) {
-		return errors.New("signature invalide")
-	}
+	return memeBinaire(m, binaire)
+}
+
+// memeBinaire : le binaire est bien celui du manifeste.
+func memeBinaire(m *protocole.Manifeste, binaire []byte) error {
 	h := sha256.Sum256(binaire)
 	if hex.EncodeToString(h[:]) != m.SHA256 || int64(len(binaire)) != m.Taille {
 		return errors.New("le binaire ne correspond pas au manifeste")
@@ -288,7 +338,7 @@ func Verifier(m *protocole.Manifeste, binaire []byte, publique string) error {
 // clé publique (octets bruts) ; même calcul que l'interface et le script
 // d'installation, pour comparer d'un coup d'œil.
 func EmpreintePublique(b64 string) string {
-	k, err := base64.StdEncoding.DecodeString(b64)
+	k, err := signature.Octets(b64)
 	if err != nil {
 		return "?"
 	}

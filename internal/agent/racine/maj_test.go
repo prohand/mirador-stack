@@ -19,6 +19,7 @@ import (
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/signature"
 	"mirador-stack/internal/version"
 )
 
@@ -95,6 +96,33 @@ func TestMettreAJourAssistant(t *testing.T) {
 	if msg, err := MettreAJourAssistant(cfg, cible); msg != "" || err != nil || contenu() != "assistant 1.0.0" {
 		t.Fatalf("retour arrière : %q %v", msg, err)
 	}
+	// Nouvelle clé connue de root (SPEC § 578) : Ed25519 seul ne suffit plus,
+	// et un fichier de signatures abîmé est refusé.
+	k, _ := signature.NouvellePrivee()
+	cleDouble, _ := k.Publique()
+	ancienne := majagent.ClesPubliques
+	majagent.ClesPubliques = ancienne + "," + cleDouble
+	poser("1.1.0", priv, "assistant 1.1.0")
+	if _, err := MettreAJourAssistant(cfg, cible); !errors.Is(err, signature.ErrAbsente) || contenu() != "assistant 1.0.0" {
+		t.Fatalf("Ed25519 seul malgré la nouvelle clé : %v", err)
+	}
+	fichierS := filepath.Join(bin, "mirador-agent-1.1.0"+signature.Suffixe)
+	_ = os.WriteFile(fichierS, []byte("{}"), 0o644)
+	if _, err := MettreAJourAssistant(cfg, cible); !errors.Is(err, signature.ErrFichier) || contenu() != "assistant 1.0.0" {
+		t.Fatalf("signatures abîmées : %v", err)
+	}
+	var m protocole.Manifeste
+	brutM, _ := os.ReadFile(filepath.Join(bin, "mirador-agent-1.1.0.manifeste.json"))
+	_ = json.Unmarshal(brutM, &m)
+	sig, _ := k.Signer(m.MessageSigne())
+	brutS, _ := json.Marshal(sig)
+	_ = os.WriteFile(fichierS, brutS, 0o644)
+	if _, err := MettreAJourAssistant(cfg, cible); err != nil || contenu() != "assistant 1.1.0" {
+		t.Fatalf("deux signatures refusées : %v", err)
+	}
+	_ = os.Remove(fichierS)
+	_ = os.WriteFile(cible, []byte("assistant 1.0.0"), 0o755)
+	majagent.ClesPubliques = ancienne
 	// Manifeste absent (bug du 13/11) : rien d'installé, mais signalé.
 	poser("1.1.0", priv, "assistant 1.1.0")
 	_ = os.Remove(filepath.Join(bin, "mirador-agent-1.1.0.manifeste.json"))
