@@ -147,3 +147,72 @@ func TestMettreAJourAssistant(t *testing.T) {
 		t.Error("ancienne version non gardée")
 	}
 }
+
+// Nouvelle clé de signature (SPEC § 579) : root la prend lui-même dans le
+// document gardé par l'agent, une seule fois, jamais sans les deux signatures.
+func TestAssistantPrendLaNouvelleCle(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	_, inconnue, _ := ed25519.GenerateKey(rand.Reader)
+	ancienneCle, ancienneVersion, ancienDossier, ancienFormat := majagent.ClesPubliques, version.Version, dossierAssistant, verifierFormat
+	t.Cleanup(func() {
+		majagent.ClesPubliques, version.Version, dossierAssistant, verifierFormat = ancienneCle, ancienneVersion, ancienDossier, ancienFormat
+	})
+	verifierFormat = func([]byte) error { return nil }
+	majagent.ClesPubliques = base64.StdEncoding.EncodeToString(pub)
+	version.Version = "1.1.0" // déjà à la version de l'agent : seule la clé est à prendre
+	racineDir, bin := t.TempDir(), t.TempDir()
+	dossierAssistant = racineDir + "/"
+	cible := filepath.Join(racineDir, "mirador-agent")
+	doubles := filepath.Join(racineDir, "cles-publiques-v2.txt")
+	cfg := config.Agent{MajAuto: true, MajRacine: true, DossierBin: bin, FichierClesDoubles: doubles}
+
+	k, _ := signature.NouvellePrivee()
+	cle, _ := k.Publique()
+	man := protocole.Manifeste{Version: "1.1.0", Architecture: runtime.GOARCH, SHA256: strings.Repeat("a", 64), Taille: 3}
+	man.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, man.MessageSigne()))
+	ecrire := func(nom string, v any) {
+		b, _ := json.Marshal(v)
+		_ = os.WriteFile(filepath.Join(bin, nom), b, 0o644)
+	}
+	_ = os.Symlink("mirador-agent-1.1.0", filepath.Join(bin, "current"))
+	ecrire("mirador-agent-1.1.0.manifeste.json", man)
+	pasPrise := func(quoi string) {
+		t.Helper()
+		msg, err := MettreAJourAssistant(cfg, cible)
+		if _, e := os.Stat(doubles); msg != "" || err != nil || !errors.Is(e, os.ErrNotExist) {
+			t.Fatalf("%s : %q %v", quoi, msg, err)
+		}
+	}
+	pasPrise("sans document")
+	bonne, _ := signature.SignerAnnonce(priv, cle)
+	ecrire(majagent.NomAnnonce, bonne)
+	pasPrise("version signée en Ed25519 seul")
+	sig, _ := k.Signer(man.MessageSigne())
+	ecrire("mirador-agent-1.1.0"+signature.Suffixe, sig)
+	fausse, _ := signature.SignerAnnonce(inconnue, cle)
+	ecrire(majagent.NomAnnonce, fausse)
+	pasPrise("document signé par une clé inconnue")
+
+	ecrire(majagent.NomAnnonce, bonne)
+	if msg, err := MettreAJourAssistant(cfg, cible); err != nil || !strings.Contains(msg, majagent.EmpreinteCle(cle)) {
+		t.Fatalf("clé pas prise : %q %v", msg, err)
+	}
+	brut, err := os.ReadFile(doubles)
+	if err != nil || !strings.Contains(string(brut), cle) {
+		t.Fatalf("fichier root : %v", err)
+	}
+	if info, _ := os.Stat(doubles); info.Mode().Perm() != 0o644 {
+		t.Errorf("droits : %v", info.Mode().Perm())
+	}
+	// Déjà prise : un autre document signé en Ed25519 ne change plus rien.
+	k2, _ := signature.NouvellePrivee()
+	cle2, _ := k2.Publique()
+	autre, _ := signature.SignerAnnonce(priv, cle2)
+	ecrire(majagent.NomAnnonce, autre)
+	if msg, err := MettreAJourAssistant(cfg, cible); msg != "" || err != nil {
+		t.Errorf("second passage : %q %v", msg, err)
+	}
+	if b, _ := os.ReadFile(doubles); string(b) != string(brut) {
+		t.Error("clé remplacée par un second document")
+	}
+}

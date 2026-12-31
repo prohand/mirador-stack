@@ -1,0 +1,13 @@
+{
+  "Annoncée": "Announced",
+  "Aucune. Le document est créé sur votre poste par": "None. The document is created on your workstation by",
+  "Chaque machine la prend avec la première version signée par elle.": "Each machine takes it with the first version signed by it.",
+  "Contenu de": "Content of",
+  "Nouvelle clé de signature changée": "New signing key changed",
+  "Nouvelle clé, pour remplacer l'actuelle": "New key, to replace the current one",
+  "Retirer la nouvelle clé ? Les machines qui l'ont déjà la gardent.": "Remove the new key? Machines that already have it keep it.",
+  "document de nouvelle clé illisible, ou signé par une clé inconnue": "new key document unreadable, or signed by an unknown key",
+  "document vide": "empty document",
+  "nouvelle clé enregistrée : les machines la prendront avec la première version signée par elle": "new key saved: machines will take it with the first version signed by it",
+  "nouvelle clé retirée : les machines qui l'ont déjà la gardent": "new key removed: machines that already have it keep it"
+}

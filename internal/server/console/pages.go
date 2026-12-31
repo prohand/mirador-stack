@@ -1863,16 +1863,17 @@ func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metr
 // --- Mises à jour des agents --------------------------------------------------------
 
 type donneesMaj struct {
-	Versions []flotte.VersionPubliee
-	Absents  map[string]bool // programmes manquants sur le disque (archive restaurée)
-	Cible    string
-	Fenetre  flotte.Fenetre
-	Machines []flotte.InfoMachine
-	Cles     []cleVue // clés publiques de signature (posées sur les machines à l'installation)
-	Depot    string   // dépôt GitHub des versions signées
-	Choix    []string // versions publiées, sans doublon (une ligne par architecture dans Versions)
-	Import   vueImport
-	Garder   int // versions récentes gardées (réglage, 1 à 10)
+	Versions    []flotte.VersionPubliee
+	Absents     map[string]bool // programmes manquants sur le disque (archive restaurée)
+	Cible       string
+	Fenetre     flotte.Fenetre
+	Machines    []flotte.InfoMachine
+	Cles        []cleVue // clés publiques de signature (posées sur les machines à l'installation)
+	NouvelleCle string   // empreinte de la clé qui remplacera l'actuelle (SPEC § 579)
+	Depot       string   // dépôt GitHub des versions signées
+	Choix       []string // versions publiées, sans doublon (une ligne par architecture dans Versions)
+	Import      vueImport
+	Garder      int // versions récentes gardées (réglage, 1 à 10)
 	// Dernières versions publiées sur GitHub (SPEC § 37), proposées dans
 	// une liste ; ListeGitHub : message si la liste n'a pas pu être lue.
 	Proposees   []versionProposee
@@ -2023,7 +2024,11 @@ func (c *Console) pageMisesAJour(q *req) {
 	for _, k := range cles {
 		d.Cles = append(d.Cles, cleVue{k, majagent.EmpreinteCle(k)})
 	}
-	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7); err != nil {
+	nouvelle, e8 := flotte.LireNouvelleCle(ctx, c.db)
+	if nouvelle != nil {
+		d.NouvelleCle = majagent.EmpreinteCle(nouvelle.Cle)
+	}
+	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7, e8); err != nil {
 		c.flash(q, "", err.Error())
 	}
 	// Liste des versions de GitHub : seulement pour les admins (eux seuls
@@ -2137,6 +2142,16 @@ func (c *Console) postMisesAJour(q *req) {
 		case "cles":
 			err = flotte.DefinirClesPubliques(ctx, c.db, q.r.PostFormValue("cles"), q.qui(), q.t)
 			ok = "clé publique enregistrée : elle sera posée sur les machines installées à partir de maintenant"
+		case "nouvelle_cle":
+			if strings.TrimSpace(q.r.PostFormValue("document")) == "" {
+				err = errors.New("document vide")
+				break
+			}
+			err = flotte.DefinirNouvelleCle(ctx, c.db, q.r.PostFormValue("document"), q.qui(), q.t)
+			ok = "nouvelle clé enregistrée : les machines la prendront avec la première version signée par elle"
+		case "nouvelle_cle_retirer":
+			err = flotte.DefinirNouvelleCle(ctx, c.db, "", q.qui(), q.t)
+			ok = "nouvelle clé retirée : les machines qui l'ont déjà la gardent"
 		case "fenetre":
 			fe := flotte.Fenetre{Active: q.r.PostFormValue("active") != "", Debut: q.r.PostFormValue("debut"),
 				Fin: q.r.PostFormValue("fin"), Fuseau: q.r.PostFormValue("fuseau")}

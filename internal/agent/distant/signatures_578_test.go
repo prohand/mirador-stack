@@ -3,12 +3,15 @@
 package distant
 
 import (
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -63,4 +66,67 @@ func TestNouvellesSignaturesAgent(t *testing.T) {
 	if err := l.mettreAJour(t.Context()); err == nil || strings.Contains(err.Error(), "refusée") || !telecharge {
 		t.Fatalf("avec signatures : %v (téléchargement : %v)", err, telecharge)
 	}
+}
+
+// Passage à la nouvelle clé (SPEC § 579) : pris avec une version signée des deux
+// façons, puis Ed25519 seul est refusé et aucun autre document n'est accepté.
+func TestAdopterNouvelleCle(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	ancienne, ancienneVersion := majagent.ClesPubliques, version.Version
+	defer func() { majagent.ClesPubliques, version.Version = ancienne, ancienneVersion }()
+	majagent.ClesPubliques, version.Version = base64.StdEncoding.EncodeToString(pub), "1.0.0"
+	k, _ := signature.NouvellePrivee()
+	cle, _ := k.Publique()
+	k2, _ := signature.NouvellePrivee()
+	cle2, _ := k2.Publique()
+
+	m := &protocole.Manifeste{Version: "99.0.0", Architecture: runtime.GOARCH, SHA256: strings.Repeat("a", 64), Taille: 10}
+	m.Signature = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, m.MessageSigne()))
+	var rep protocole.ReponseMaj
+	telecharge := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != protocole.CheminMaj {
+			telecharge = true
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(rep)
+	}))
+	defer srv.Close()
+	dossier := t.TempDir()
+	garde := filepath.Join(dossier, majagent.NomAnnonce)
+	l := &Lien{Cfg: config.Agent{Serveur: srv.URL}, Client: srv.Client(), Journal: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Installateur: majagent.NewInstallateur(dossier, "")}
+	essai := func(quoi string, s *signature.Signatures, a *signature.Annonce, accepte, adopte bool) {
+		t.Helper()
+		rep, telecharge = protocole.ReponseMaj{Manifeste: m, Signatures: s, NouvelleCle: a}, false
+		err := l.mettreAJour(t.Context())
+		if telecharge != accepte {
+			t.Fatalf("%s : version acceptée = %v (%v)", quoi, telecharge, err)
+		}
+		if _, e := os.Stat(garde); (e == nil) != adopte {
+			t.Fatalf("%s : clé adoptée = %v", quoi, e == nil)
+		}
+	}
+	bonne, _ := signature.SignerAnnonce(priv, cle)
+	autre, _ := signature.SignerAnnonce(priv, cle2)
+	_, inconnue, _ := ed25519.GenerateKey(nil)
+	fausse, _ := signature.SignerAnnonce(inconnue, cle)
+	s, _ := k.Signer(m.MessageSigne())
+	s2, _ := k2.Signer(m.MessageSigne())
+
+	essai("sans rien", nil, nil, true, false)
+	essai("document trop tôt", nil, bonne, true, false)
+	essai("document d'une clé inconnue", s, fausse, true, false)
+	essai("version signée par une autre clé", s2, bonne, true, false)
+	essai("bon document", s, bonne, true, true)
+	essai("ensuite, sans le document", s, nil, true, true)
+	essai("ensuite, Ed25519 seul", nil, nil, false, true)
+	essai("ensuite, un autre document", s2, autre, false, true)
+	// Document gardé abîmé : refus, jamais Ed25519 seul ; le bon document répare.
+	if err := os.WriteFile(garde, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	essai("document gardé abîmé", s, nil, false, true)
+	essai("document renvoyé", s, bonne, true, true)
 }

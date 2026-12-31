@@ -87,8 +87,8 @@ dist/mirador-release-linux-amd64 cle-double
 You get `cle-mirador-double.json`, encrypted with a passphrase, and `cle-mirador-double.publique.txt`, the public key.
 Keep the first one offline, with a copy somewhere else.
 
-Don't put this public key on a machine yet: it would refuse every version, since they are signed with the current key
-only.
+Machines receive it through a document signed with the current key: see [the help](help.md#nouvelle-cle). The CI doesn't
+sign with the new key yet: don't put it on a machine by hand, it would refuse every version.
 
 ## What never changes
 

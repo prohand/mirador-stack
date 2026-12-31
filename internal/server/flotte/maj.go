@@ -270,6 +270,24 @@ func (f *Flotte) manifeste(ctx context.Context, produit, version, arch string) (
 	return m, err
 }
 
+// nouvelleCle : document à joindre à cette version (SPEC § 579), seulement si
+// elle est signée par la clé annoncée : plus tôt, il ne servirait à rien.
+func (f *Flotte) nouvelleCle(ctx context.Context, m *protocole.Manifeste) *signature.Annonce {
+	if m.Signatures == nil {
+		return nil
+	}
+	a, err := LireNouvelleCle(ctx, f.opt.DB)
+	if err != nil {
+		f.opt.Journal.Warn("nouvelle clé de signature pas transmise", "erreur", err)
+		return nil
+	}
+	cles, err := clesVerification(ctx, f.opt.DB)
+	if err != nil || !majagent.AnnonceUtile(m, a, cles) {
+		return nil
+	}
+	return a
+}
+
 // maj : version assignée. Rien (manifeste nul) si aucune version n'est
 // assignée, si l'agent l'a déjà, ou si elle n'existe pas pour son architecture.
 func (f *Flotte) maj(w http.ResponseWriter, r *http.Request) {
@@ -307,6 +325,7 @@ func (f *Flotte) maj(w http.ResponseWriter, r *http.Request) {
 		}
 		if rep.Manifeste != nil && r.Header.Get(protocole.EnteteSignatures) != "" {
 			rep.Signatures = rep.Manifeste.Signatures
+			rep.NouvelleCle = f.nouvelleCle(r.Context(), rep.Manifeste)
 		}
 	}
 	repondreJSON(w, http.StatusOK, rep)

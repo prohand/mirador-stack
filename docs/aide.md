@@ -111,6 +111,23 @@ Changer la clé dans l'interface **ne change donc rien** sur les machines déjà
 script avec `--cle-publique`. Vous pouvez enregistrer deux clés au plus, l'actuelle et la suivante, ce qui permet de
 passer de l'une à l'autre.
 
+<a id="nouvelle-cle"></a>
+### Nouvelle clé de signature
+
+La clé actuelle (Ed25519) sera remplacée courant 2027 par une clé double, ECDSA P-384 et ML-DSA. Les machines y passent
+seules, sans relancer le script :
+
+1. Sur votre poste, créez la nouvelle clé avec `mirador-release cle-double`.
+2. Signez-la avec la clé actuelle : `mirador-release annoncer-cle -cle cle-mirador.json cle-mirador-double.publique.txt`.
+   Vous obtenez `mirador-nouvelle-cle.json`, qui n'est pas un secret.
+3. Collez son contenu ici. Le serveur vérifie qu'il est signé par la clé actuelle, et ne peut pas en fabriquer un.
+
+Rien ne change avant la première version signée des deux façons. Chaque machine prend alors la nouvelle clé avec cette
+version. Ensuite, elle exige les deux nouvelles signatures et refuse une version signée avec l'ancienne clé seulement.
+
+« Retirer » arrête la transmission. Les machines qui ont déjà la nouvelle clé la gardent. Pour revenir à une autre clé
+sur une machine, relancez le script avec `--cle-publique`.
+
 <a id="panneau-requetes"></a><a id="tableaux--requêtes-dun-panneau"></a>
 ### Requêtes d'un panneau
 

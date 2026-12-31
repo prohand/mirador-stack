@@ -77,7 +77,7 @@ const (
 	// refuse ce token avec une autre empreinte (token copié ailleurs).
 	EnteteEmpreinte = "X-Mirador-Empreinte"
 	// Avec la demande de version (CheminMaj) : l'agent comprend les signatures
-	// P-384 et ML-DSA (SPEC § 578). Pas une capacité : leur liste est déjà au
+	// P-384 et ML-DSA (SPEC § 578) et le document « nouvelle clé ». Pas une capacité : leur liste est déjà au
 	// bord des 100 caractères. Un agent d'avant n'en reçoit pas, il refuserait
 	// toute la réponse.
 	EnteteSignatures = "X-Mirador-Signatures"
@@ -280,6 +280,9 @@ type ReponseMaj struct {
 	// Signatures P-384 et ML-DSA du manifeste (SPEC § 578), si la version en a
 	// et si l'agent envoie EnteteSignatures.
 	Signatures *signature.Signatures `json:"signatures,omitempty"`
+	// NouvelleCle : document « nouvelle clé » (SPEC § 579), seulement avec une
+	// version signée par elle et si l'agent envoie EnteteSignatures.
+	NouvelleCle *signature.Annonce `json:"nouvelle_cle,omitempty"`
 }
 
 // Produits signés (SPEC § 23.13) : le nom du produit fait partie du message

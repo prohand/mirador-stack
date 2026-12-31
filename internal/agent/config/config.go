@@ -51,6 +51,11 @@ type Agent struct {
 	// FichierCles : clés publiques de signature des versions, posées à
 	// l'installation (root, 0644 : l'agent les lit sans pouvoir les changer).
 	FichierCles string `json:"-"`
+	// FichierClesDoubles : clés P-384 et ML-DSA (SPEC § 579), écrites par
+	// l'assistant root dans son dossier : il ne peut rien écrire dans /etc.
+	// Chemin fixe. À part de l'autre fichier : après un retour arrière, une
+	// version d'avant le refuserait en entier.
+	FichierClesDoubles string `json:"-"`
 
 	// Serveur : adresse de mirador-server (https://…). Renseignée, elle active
 	// le protocole v1 : enrôlement, configuration distante, battement, et les
@@ -331,6 +336,7 @@ func Defaut() Agent {
 		LogsDocker:            true,
 		FichierToken:          filepath.Join(DossierConfig, "token"), // #nosec G101 -- chemin du fichier, pas un secret
 		FichierCles:           filepath.Join(DossierConfig, "cles-publiques.txt"),
+		FichierClesDoubles:    "/usr/local/lib/mirador-agent/cles-publiques-v2.txt",
 		FichierJeton:          filepath.Join(DossierEtat, "jeton"),
 		FichierConfigDistante: filepath.Join(DossierEtat, "config-distante.json"),
 		FichierActualiser:     filepath.Join(DossierEtat, "actualiser-racine"),

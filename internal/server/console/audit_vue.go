@@ -38,7 +38,7 @@ var categoriesAudit = []categorieAudit{
 	{"regles", "Règles", []string{"regle", "reglages_vmalert"}}, // reglages_vmalert : anciennes lignes (SPEC § 161)
 	{"alertes", "Alertes", []string{"silence", "maintenance", "inhibition", "dependance", "acquittement"}},
 	{"notif", "Notifications", []string{"reglages_notifications", "olvid", "canal", "notif"}},
-	{"maj", "Mises à jour", []string{"cles_publiques", "depot_versions", "version", "maj_"}},
+	{"maj", "Mises à jour", []string{"cles_publiques", "nouvelle_cle", "depot_versions", "version", "maj_"}},
 	{"reglages", "Réglages", []string{"reglages", "conservation", "sites_types", "sauvegarde", "interface", "export", "import", "audit_purge", "geoip"}},
 }
 
@@ -57,7 +57,7 @@ func categorieDe(action string) categorieAudit {
 
 // actionsSensibles : codes d'action (début) signalés « sensible ».
 var actionsSensibles = []string{"reglages_securite", "confirmer", "annuler_non_confirme", "mode_admin", "utilisateur", "passkey",
-	"code_secours", "cles_publiques", "depot_versions", "token_manuel", "export_configuration", "audit_purge"}
+	"code_secours", "cles_publiques", "nouvelle_cle", "depot_versions", "token_manuel", "export_configuration", "audit_purge"}
 
 func estSensible(action string) bool {
 	for _, p := range actionsSensibles {
@@ -105,6 +105,7 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"export_schema":                    "Schéma réseau exporté (%s)",
 	"audit_purge":                      "Ancien journal d'audit purgé",
 	"cles_publiques":                   "Clés publiques de signature changées",
+	"nouvelle_cle":                     "Nouvelle clé de signature changée",
 	"depot_versions":                   "Dépôt des versions changé",
 	"version_cible":                    "Version cible des agents : %s",
 	"version_publiee":                  "Version %s publiée",
