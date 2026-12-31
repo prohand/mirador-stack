@@ -103,7 +103,9 @@ func TestNouvellesSignatures(t *testing.T) {
 	}
 	k3, _ := signature.NouvellePrivee()
 	pub3, _ := k3.Publique()
-	for cle, attendu := range map[string]bool{pub3: false, pub2: true} {
+	// Ordre fixe : la suite du test attend le document de pub2, posé en dernier.
+	for _, cle := range []string{pub3, pub2} {
+		attendu := cle == pub2
 		if err := DefinirNouvelleCle(ctx, b.db, document(priv, cle)+"\n", "admin", t0); err != nil {
 			t.Fatal(err)
 		}
