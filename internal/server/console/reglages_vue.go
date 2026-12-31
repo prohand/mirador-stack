@@ -56,35 +56,92 @@ type pastilleEtat struct {
 	Texte, Classe string
 }
 
-// etatCarte : état d'une page de Réglages, montré sur sa carte.
+// etatCarte : état d'une page de Réglages, montré à côté de son lien.
 type etatCarte struct {
 	Pastilles []pastilleEtat
 	Jauge     int    // 0 à 100, -1 = pas de jauge
-	Texte     string // sous la jauge
+	Texte     string // place prise
 }
 
 // donneesReglages : page d'accueil des Réglages.
 type donneesReglages struct {
-	Etats map[string]etatCarte // par clé de section (notifications, conservation…)
-	// Pages liées : un petit texte à droite du lien (« 3 comptes »…).
-	Liees map[string]pastilleEtat
+	Etats  map[string]etatCarte // par clé de section (notifications, conservation…)
+	Cartes []carteReglages
+}
+
+// carteReglages : une carte par groupe d'onglets, avec toutes ses pages
+// (SPEC § 584 ; avant : une carte par page, 17 en tout).
+type carteReglages struct {
+	Titre, Icone, Teinte string
+	Lignes               []ligneReglages
+}
+
+// ligneReglages : une page, et le plus important de son état.
+type ligneReglages struct {
+	Titre, Href, Aide string
+	Texte, Classe     string // Classe vide : texte simple, sans pastille
+	Detail            string // l'état en entier (au survol)
 }
 
 func (c *Console) pageReglages(q *req) {
 	d := c.donneesReglages(q)
-	// Carte sans état : pas de jauge (revue du 11/12 : l'état vide donnait
-	// une jauge à 0, une barre grise sans rien dessus).
-	for _, s := range sectionsReglages {
-		if _, ok := d.Etats[s.Cle]; !ok {
-			d.Etats[s.Cle] = etatCarte{Jauge: -1}
+	d.Cartes = cartesReglages(q, d.Etats, c.olvidActive(q.r.Context()), q.admin())
+	c.rendre(q, "reglages", "Réglages", "reglages", d)
+}
+
+// cartesReglages range les pages par groupe, dans l'ordre des onglets.
+func cartesReglages(q *req, etats map[string]etatCarte, olvid, admin bool) (out []carteReglages) {
+	for _, g := range groupesReglages {
+		k := carteReglages{Titre: q.T(g), Icone: iconesReglages[g][0], Teinte: iconesReglages[g][1]}
+		for _, s := range slices.Concat(sectionsReglages, pagesLieesReglages) {
+			if s.Groupe != g || (s.Cle == "olvid" && !olvid) || (!admin && reglagesAdmin[s.Href]) {
+				continue
+			}
+			l := ligneReglages{Titre: q.T(s.Titre), Href: s.Href, Aide: q.T(s.Aide)}
+			if s.Titre == g { // « Fonctions » dans la carte « Fonctions »
+				l.Titre = q.T("Toutes les fonctions")
+			}
+			l.Texte, l.Classe, l.Detail = etats[s.Cle].resume()
+			k.Lignes = append(k.Lignes, l)
+		}
+		if len(k.Lignes) > 0 {
+			out = append(out, k)
 		}
 	}
-	c.rendre(q, "reglages", "Réglages", "reglages", d)
+	return out
+}
+
+// resume : la pastille la plus grave ; sinon la première verte ; sinon tous les
+// textes. detail : tout, s'il y a plus à dire.
+func (e etatCarte) resume() (texte, classe, detail string) {
+	var tous []string
+	if e.Texte != "" {
+		tous = append(tous, e.Texte)
+	}
+	for _, p := range e.Pastilles {
+		tous = append(tous, p.Texte)
+	}
+	detail = strings.Join(tous, " · ")
+	switch {
+	case e.Jauge >= 90:
+		return e.Texte, "erreur", detail
+	case e.Jauge >= 75:
+		return e.Texte, "attention", detail
+	}
+	for _, cl := range []string{"erreur", "attention", "ok"} {
+		if i := slices.IndexFunc(e.Pastilles, func(p pastilleEtat) bool { return p.Classe == cl }); i >= 0 {
+			return e.Pastilles[i].Texte, cl, detail
+		}
+	}
+	if e.Texte != "" {
+		return e.Texte, "", detail
+	}
+	return detail, "", detail
 }
 
 func (c *Console) donneesReglages(q *req) donneesReglages {
 	ctx := q.r.Context()
-	d := donneesReglages{Etats: map[string]etatCarte{}, Liees: map[string]pastilleEtat{}}
+	d := donneesReglages{Etats: map[string]etatCarte{}}
 	sans := func(p ...pastilleEtat) etatCarte { return etatCarte{Pastilles: p, Jauge: -1} }
 
 	// Notifications : principal (et son état), secours, mode.
@@ -137,7 +194,7 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		// toute la place prise contre les seuls plafonds posés).
 		if plafond := cons.MaxBrut + cons.MaxAgrege + cons.MaxLogs; cons.MaxBrut > 0 && cons.MaxAgrege > 0 && cons.MaxLogs > 0 {
 			e.Jauge = min(100, int(math.Round(100*float64(pris)/float64(plafond))))
-			e.Texte = q.Tf("%s sur %s · %d %%", q.V(tailleLisible(pris)), q.V(tailleLisible(plafond)), e.Jauge)
+			e.Texte = q.Tf("%s pris sur %s", q.V(tailleLisible(pris)), q.V(tailleLisible(plafond)))
 		} else {
 			e.Texte = q.Tf("%s (sans plafond)", q.V(tailleLisible(pris)))
 		}

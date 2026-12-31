@@ -2,9 +2,11 @@
 {{/* Explorer (demande du 04/12, SPEC § 149) : une requête PromQL libre,
      courbe sur la période choisie et valeurs du moment. Admin seulement,
      activée dans Réglages › Interface. */}}
-<div class="titre-page"><div><h1>{{t "Explorer"}}</h1><p>{{t "Tracer une requête PromQL sans créer de tableau."}}</p></div></div>
+<div class="titre-page titre-court"><h1>{{t "Logs"}}</h1></div>
+{{template "onglets-logs" .}}
 {{if $d.Desactive}}<section class="carte"><p class="message">{{t "L'explorateur est désactivé. Un administrateur peut l'activer dans"}} <a href="/settings/features#explorer">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
+{{with $d.Choix}}<nav class="segment pages-reglages" aria-label="{{t "Requêtes de la courbe"}}">{{range .}}<a href="{{.Href}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Titre}}</a>{{end}}</nav>{{end}}
 <form method="get" action="/explorer" class="carte pile large form-large">
 <label>{{t "Requête (PromQL)"}} <textarea name="expr" rows="3" maxlength="4096" required placeholder="{{t "ex. node_load5"}}" spellcheck="false" autocapitalize="off">{{$d.R.Expr}}</textarea></label>
 <div class="cons-champs haut">

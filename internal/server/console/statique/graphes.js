@@ -560,6 +560,16 @@ var mettre = function (t) {
       boite.appendChild(el.btnComparer);
       boite.appendChild(bouton(T("Enregistrer l'image (PNG)"), T("Enregistrer l'image de la courbe"), function () { menu.open = false; exporterPNG(el); }));
       boite.appendChild(bouton(T("Enregistrer les valeurs (CSV)"), T("Enregistrer les valeurs (tableur)"), function () { menu.open = false; exporterCSV(el); }));
+      // Courbe d'un tableau : la même requête dans Explorer (SPEC § 584).
+      var adresse = el.getAttribute("data-courbe") || "";
+      if (document.body.hasAttribute("data-explorer") && adresse.indexOf("/data/chart?") === 0) {
+        var lien = document.createElement("a");
+        lien.className = "outil-courbe";
+        lien.href = "/explorer?" + adresse.slice("/data/chart?".length);
+        lien.textContent = T("Ouvrir dans Explorer");
+        lien.title = T("La requête de cette courbe, à changer sans toucher au tableau");
+        boite.appendChild(lien);
+      }
       menu.appendChild(titre);
       menu.appendChild(boite);
       barre.appendChild(menu);

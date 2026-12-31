@@ -30,8 +30,7 @@ type entreeMenu struct {
 	// trop long pour y tenir sur une ligne (retour du 20/11).
 	Court string
 	// Option : entrée montrée seulement si l'option est activée dans les
-	// réglages (« explorer » : Réglages › Interface, SPEC § 149 ; « ipam » :
-	// Réglages › IPAM, SPEC § 158).
+	// réglages (« ipam » : Réglages › IPAM, SPEC § 158).
 	Option string
 }
 
@@ -47,7 +46,7 @@ var groupesMenu = []groupeMenu{
 	{},
 	{Titre: "Infrastructure", Icone: "couches", Ouvert: true},
 	{Titre: "Réseau", Icone: "globe"},
-	{Titre: "Analyse", Icone: "graphique"},
+	{}, // Analyse, réduit à Tableaux (SPEC § 584) : place gardée, les navigateurs retiennent les replis par rang
 	{Titre: "Configuration", Icone: "reglages"},
 }
 
@@ -60,8 +59,10 @@ var entreesMenu = []entreeMenu{
 	{Cle: "accueil", Href: "/", Icone: "ensemble", Libelle: "Vue d'ensemble", Court: "Accueil"},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
-	// Cybersécurité (SPEC § 348) : administrateurs (comptes, clés, adresses).
-	{Cle: "cyber", Href: "/cybersecurity", Icone: "bouclier", Libelle: "Cybersécurité", Court: "Cyber", Admin: true},
+	// Cybersécurité (SPEC § 348) : administrateurs (comptes, clés, adresses) ;
+	// un compte « Lecture seule » y trouve Flux bloqués (lienDe, SPEC § 584).
+	{Cle: "cyber", Href: "/cybersecurity", Icone: "bouclier", Libelle: "Cybersécurité", Court: "Cyber"},
+	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},
 
 	{Cle: "machines", Href: "/machines", Icone: "machines", Libelle: "Machines", Groupe: 1},
 	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Groupe: 1},
@@ -82,22 +83,12 @@ var entreesMenu = []entreeMenu{
 	// Tunnels Pangolin (SPEC § 411) : administrateurs, si un serveur est réglé.
 	{Cle: "tunnels", Href: cheminTunnels, Icone: "routeur", Libelle: "Tunnels", Admin: true, Option: "tunnels", Groupe: 2},
 	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante", Groupe: 2},
-	// Flux bloqués (SPEC § 452) : n'était joignable que depuis Tableaux.
-	{Cle: "flux", Href: "/blocked-flows", Icone: "attention", Libelle: "Flux bloqués", Court: "Flux", Groupe: 2},
-	// CrowdSec (SPEC § 504) : administrateurs, s'il est réglé.
-	{Cle: "crowdsec", Href: cheminCrowdsec, Icone: "mur", Libelle: "CrowdSec", Admin: true, Option: "crowdsec", Groupe: 2},
 	// Trafic web (SPEC § 219) : module « à activer » (décoché par défaut).
 	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web", Groupe: 2},
 	// Adresses IP (IPAM, SPEC § 158) : seulement si activé.
 	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam", Groupe: 2},
 	// Schéma réseau (SPEC § 214) : module masquable (affiché d'office).
 	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema", Groupe: 2},
-
-	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux", Groupe: 3},
-	// Explorer (SPEC § 149) : admin, et seulement si activé.
-	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer", Groupe: 3},
-	// Écran mural (retour du 17/12) : sa seule porte d'entrée est le menu.
-	{Cle: "mur", Href: "/wall", Icone: "mur", Libelle: "Écran mural", Court: "Mural", Groupe: 3},
 
 	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 4},
 	// Intégrations (SPEC § 256) : tout ce que mirador relève ou prévient.
@@ -108,9 +99,52 @@ var entreesMenu = []entreeMenu{
 }
 
 // entreesRetirees : entrées sorties du menu (SPEC § 452) : Éléments (rangée dans
-// Machines), Utilisateurs, Sécurité et Journal d'audit (Réglages › Accès).
+// Machines), Utilisateurs, Sécurité et Journal d'audit (Réglages › Accès) ;
+// puis (SPEC § 584) celles de menuParents et l'écran mural (bouton de Tableaux).
 // Encore présentes dans les menus personnalisés : ignorées, jamais refusées.
-var entreesRetirees = []string{"elements", "utilisateurs", "securite", "audit"}
+var entreesRetirees = []string{"elements", "utilisateurs", "securite", "audit", "flux", "crowdsec", "explorer", "mur"}
+
+// menuParents : pages devenues un onglet d'une autre entrée (SPEC § 584) ;
+// c'est elle qui est marquée dans le menu.
+var menuParents = map[string]string{"flux": "cyber", "crowdsec": "cyber", "explorer": "logs"}
+
+// menuDe : entrée du menu marquée pour cette page.
+func (p *Page) menuDe() string {
+	if m := menuParents[p.Menu]; m != "" {
+		return m
+	}
+	return p.Menu
+}
+
+// ongletPage : un onglet qui mène à une autre page.
+type ongletPage struct {
+	Titre, Href string
+	Actif       bool
+	Graves      int // points de sécurité graves : pastille
+}
+
+// OngletsSecurite : Points de sécurité, Flux bloqués et CrowdSec, réunis sous
+// Cybersécurité. Compte « Lecture seule » : Flux bloqués seulement, sans onglet.
+func (p Page) OngletsSecurite() []ongletPage {
+	if !p.Admin {
+		return nil
+	}
+	l := []ongletPage{{Titre: "Points de sécurité", Href: "/cybersecurity", Actif: p.Menu == "cyber", Graves: p.NbCyber},
+		{Titre: "Flux bloqués", Href: "/blocked-flows", Actif: p.Menu == "flux"}}
+	if p.Crowdsec || p.Menu == "crowdsec" {
+		l = append(l, ongletPage{Titre: "CrowdSec", Href: cheminCrowdsec, Actif: p.Menu == "crowdsec"})
+	}
+	return l
+}
+
+// OngletsLogs : les lignes de logs et Explorer (administrateurs, si activé).
+func (p Page) OngletsLogs() []ongletPage {
+	if !p.Admin || !p.Explorer {
+		return nil
+	}
+	return []ongletPage{{Titre: "Lignes de logs", Href: "/logs", Actif: p.Menu == "logs"},
+		{Titre: "Explorer les mesures", Href: "/explorer", Actif: p.Menu == "explorer"}}
+}
 
 // sansRetirees : la liste sans les entrées sorties du menu.
 func sansRetirees(l []string) []string {
@@ -238,7 +272,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 			if e.Fixe {
 				cl += " fixe"
 			}
-			enCours = enCours || p.Menu == e.Cle
+			enCours = enCours || p.menuDe() == e.Cle
 			liens = append(liens, elementMenu{Lien: p.lienDe(e), Classe: cl, Cle: e.Cle})
 		}
 		if !direct {
@@ -298,7 +332,11 @@ func fmtOrdre(o, t int) string { return "o-" + strconv.Itoa(o) + " t-" + strconv
 
 // lienDe : lien du menu avec son compteur.
 func (p *Page) lienDe(e entreeMenu) lienMenu {
-	l := lienMenu{Href: e.Href, Icone: e.Icone, Libelle: e.Libelle, Cle: e.Cle, Court: e.Libelle, Actif: p.Menu == e.Cle}
+	l := lienMenu{Href: e.Href, Icone: e.Icone, Libelle: e.Libelle, Cle: e.Cle, Court: e.Libelle, Actif: p.menuDe() == e.Cle}
+	if e.Cle == "cyber" && !p.Admin { // la seule des trois pages ouverte à ce compte
+		l.Href, l.Icone, l.Libelle, l.Court = "/blocked-flows", "attention", "Flux bloqués", "Flux"
+		return l
+	}
 	if e.Court != "" {
 		l.Court = e.Court
 	}
@@ -349,7 +387,7 @@ type compteurMenu struct {
 // Mêmes calculs que la page (remplirCompteurs, lienDe). Compte limité :
 // seulement « alertes » (les autres entrées ne sont pas dans son menu).
 func (c *Console) compteursMenu(q *req) {
-	var p Page
+	p := Page{Admin: q.admin()}
 	c.remplirCompteurs(q, &p)
 	out := make(map[string]compteurMenu, len(clesCompteurs))
 	for _, cle := range clesCompteurs {
@@ -459,16 +497,12 @@ func (m prefMode) vide() bool { return len(m.Ordre) == 0 && len(m.Caches) == 0 &
 // optionActive : entrée sans option, ou option activée dans les réglages.
 func (p *Page) optionActive(option string) bool {
 	switch option {
-	case "explorer":
-		return p.Explorer
 	case "ipam":
 		return p.Ipam
 	case "mail":
 		return p.Mail
 	case "tunnels":
 		return p.Tunnels
-	case "crowdsec":
-		return p.Crowdsec
 	case "bases":
 		return p.Bases
 	case "energie":

@@ -1,4 +1,6 @@
-{{define "contenu"}}{{if .D.Blocage}}<div class="page-flux"><div class="flux-tete"><h1>{{t "Flux bloqués"}}</h1></div>
+{{define "contenu"}}{{if .Admin}}<div class="titre-page titre-court"><h1>{{t "Cybersécurité"}}</h1></div>
+{{template "onglets-securite" .}}{{end}}
+{{if .D.Blocage}}<div class="page-flux">{{if not .Admin}}<div class="flux-tete"><h1>{{t "Flux bloqués"}}</h1></div>{{end}}
 {{template "flux-onglets" .D}}
 {{template "liste-blocage" .}}</div>{{else}}{{template "flux-vues" .}}{{end}}{{end}}
 
@@ -6,7 +8,7 @@
 
 {{define "flux-vues"}}{{$d := .D}}
 <div class="page-flux" {{if $d.Direct}}data-flux-direct="/blocked-flows/live{{if $d.Sortant}}?sens=sortant{{end}}"{{end}} data-flux-sens="{{$d.Sens}}">
-<div class="flux-tete"><h1>{{t "Flux bloqués"}}</h1>{{if $d.Direct}}<span class="flux-direct" data-flux-etat><i></i>{{t "En direct"}}</span>{{end}}
+<div class="flux-tete">{{if not .Admin}}<h1>{{t "Flux bloqués"}}</h1>{{end}}{{if $d.Direct}}<span class="flux-direct" data-flux-etat><i></i>{{t "En direct"}}</span>{{end}}
 <nav aria-label="{{t "Sens"}}"><span class="segment">{{range $d.Sensz}}<a href="{{.Lien}}" {{if .Actif}}class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav>
 <nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Periodes}}<a href="{{.Lien}}" {{if .Actif}}class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav></div>
 <p class="sous">{{if $d.Sortant}}{{t "Flux sortants vers Internet bloqués par vos pare-feu : ce que vos machines ont essayé de joindre."}}{{else}}{{t "Flux entrants depuis Internet bloqués par vos pare-feu : OPNsense (par le collecteur) et iptables de vos machines."}}{{if $d.ListeActive}} {{t "Les paquets que vos VPS jettent grâce à la liste de blocage n'y sont pas : voir l'onglet Liste de blocage."}}{{end}}{{end}}{{if $d.FiltreTexte}} <span class="pastille">{{t "Filtre :"}} {{$d.FiltreTexte}}</span> <a href="{{$d.SansFiltre}}">{{t "tout afficher"}}</a>{{end}}</p>

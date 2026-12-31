@@ -25,7 +25,7 @@ import (
 // Doublons et navigation (SPEC § 452).
 
 // Menu personnalisé d'avant : les entrées retirées sont ignorées, le reste
-// garde sa place ; « Flux bloqués » arrive derrière Bande passante.
+// garde sa place.
 func TestMenuEntreesRetirees(t *testing.T) {
 	p := &Page{Admin: true}
 	construireMenu(p, auth.Utilisateur{Menu: `{"ordi":{"ordre":["securite","sante","audit","regles"],"caches":["elements","audit"]},"tel":{"bas":["audit","logs"]}}`})
@@ -37,9 +37,6 @@ func TestMenuEntreesRetirees(t *testing.T) {
 		if _, ok := rang[c]; ok {
 			t.Errorf("%s encore au menu", c)
 		}
-	}
-	if _, ok := rang["flux"]; !ok {
-		t.Error("Flux bloqués absent du menu")
 	}
 	if len(p.MenuBas) != 1 || p.MenuBas[0].Cle != "logs" {
 		t.Errorf("barre du bas : %+v", p.MenuBas)
@@ -53,10 +50,6 @@ func TestMenuEntreesRetirees(t *testing.T) {
 	m, err := verifierMenu(demandeMenu{Mode: "tel", Ordre: []string{"audit", "logs"}, Caches: []string{"securite", "regles"}, Bas: []string{"audit", "logs"}})
 	if err != nil || !slices.Equal(m.Ordre, []string{"logs"}) || !slices.Equal(m.Caches, []string{"regles"}) || !slices.Equal(m.Bas, []string{"logs"}) {
 		t.Errorf("menu d'avant : %+v %v", m, err)
-	}
-	r := prefMode{Ordre: []string{"sondes", "bande-passante", "ipam"}}.rangs()
-	if r["flux"] != r["bande-passante"]+1 {
-		t.Errorf("Flux bloqués loin de Bande passante : %v", r)
 	}
 }
 

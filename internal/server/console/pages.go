@@ -2539,6 +2539,7 @@ func (c *Console) donneesAller(q *req) {
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
 		destination{"Écran mural", "Page", "/wall"},
+		destination{"Flux bloqués", "Page", "/blocked-flows"},
 		destination{"Réglages", "Page", "/settings"})
 	if c.ipamActif(ctx) {
 		out = append(out, destination{"IPAM", "Page", "/ipam"})
@@ -2555,6 +2556,9 @@ func (c *Console) donneesAller(q *req) {
 		out = append(out, destination{q.T("Ajouter une machine"), "Action", "/machines/add"})
 		if r := c.interfaceCourante.Load(); r != nil && r.Explorer {
 			out = append(out, destination{"Explorer", "Page", "/explorer"})
+		}
+		if c.crowdsecActif() { // onglet de Cybersécurité (SPEC § 584)
+			out = append(out, destination{"CrowdSec", "Page", cheminCrowdsec})
 		}
 	}
 	// Règles d'alerte, par leur libellé (« Agent muet ») : le nom technique

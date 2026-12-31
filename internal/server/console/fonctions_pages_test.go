@@ -56,8 +56,8 @@ func TestFonctionsAutresPages(t *testing.T) {
 	b.c.opt.Messagerie, b.c.opt.Pangolin = parc, tunnels
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	page := func(p string) string { _, corps, _ := b.get(cl, p); return corps }
-	pageContient(t, page(cheminFonctions), []string{`name="mail" value="1" checked`, `name="vu_mail" value="1"`, `name="tunnels" value="1" checked`, `name="statut" value="1" data-code-case="allumer"`,
-		`name="sso" value="1" disabled`}, nil)
+	pageContient(t, page(cheminFonctions), []string{`name="statut" value="1" data-code-case="allumer"`,
+		`name="sso" value="1" disabled`, `href="/integrations"`}, []string{`name="mail"`, `name="tunnels"`, `name="crowdsec"`})
 	envoyer := func(plus url.Values) string {
 		v := url.Values{"csrf": {b.csrf(cl, cheminFonctions)}, "action": {"fonctions"}, "geoip": {"1"}}
 		for _, m := range casesModules(lireModules(ctx, b.db), false) {
@@ -78,8 +78,17 @@ func TestFonctionsAutresPages(t *testing.T) {
 		t.Fatal("coupé par une case absente")
 	}
 	// Éteints : ni menu, ni lecture, ni alerte ; serveurs et clés gardés.
-	corps := envoyer(url.Values{"vu_mail": {"1"}, "vu_tunnels": {"1"}})
-	pageContient(t, corps, []string{`name="vu_mail" value="0"`, `name="vu_tunnels" value="0"`}, []string{`href="/tunnels">Ouvrir`})
+	service := func(p, action, cle string) {
+		t.Helper()
+		if code, _, _ := b.post(cl, p, url.Values{"csrf": {b.csrf(cl, p)}, "action": {action}, "cle": {cle}}); code != http.StatusSeeOther {
+			t.Fatalf("%s sur %s : %d", action, p, code)
+		}
+	}
+	pageContient(t, page("/integrations"), []string{`href="/tunnels#regler-1">Régler`, `vue=reglages&amp;serveur=1">Régler`}, []string{`value="allumer"`})
+	pageContient(t, page(cheminMailReglages), []string{`id="interrupteur"`, `value="eteindre"`}, nil)
+	pageContient(t, page(cheminTunnels), []string{`id="interrupteur"`, `value="eteindre"`, `id="regler-1"`}, nil)
+	service(cheminMail, "eteindre", "")
+	service(cheminTunnels, "eteindre", "")
 	if parc.Regle() || len(parc.Liste()) != 0 || parc.Regles() != 1 || tunnels.Regle() || len(tunnels.Etats()) != 0 || tunnels.Regles() != 1 || efface {
 		t.Errorf("éteints : %v %v, effacé %v", parc.Regles(), tunnels.Regles(), efface)
 	}
@@ -90,14 +99,16 @@ func TestFonctionsAutresPages(t *testing.T) {
 	tunnels.Series(func(nom string, _ float64, _ ...string) { t.Error("éteint, série", nom) })
 	pageContient(t, page(cheminMail), []string{"Fonction éteinte", "courrier"}, []string{"Relire maintenant"})
 	pageContient(t, page(cheminTunnels), []string{"Fonction éteinte", "serveur-1", "désactivé"}, []string{"Relire maintenant"})
-	pageContient(t, page("/integrations"), []string{`href="/tunnels">Pangolin <span class="int-eteint">désactivée`}, nil)
+	pageContient(t, page("/integrations"), []string{`>Pangolin</a><span class="pastille">éteinte`, `value="allumer"`, "réglages gardés"}, []string{`class="int-tuile" data-carte="pangolin"`})
+	pageContient(t, page(cheminMail), []string{`value="allumer"`}, nil)
 	// Rallumés.
-	envoyer(url.Values{"vu_mail": {"0"}, "vu_tunnels": {"0"}, "mail": {"1"}, "tunnels": {"1"}})
+	service("/integrations", "allumer", "mail")
+	service("/integrations", "allumer", "pangolin")
 	if !parc.Regle() || !tunnels.Regle() || len(parc.Liste()) != 1 || b.nbAudit("mail_eteint") != 1 || b.nbAudit("pangolin_allume") != 1 {
 		t.Error("pas rallumés, ou pas dans l'audit")
 	}
 	// Dernier serveur retiré pendant l'arrêt : le prochain ajouté sera lu.
-	envoyer(url.Values{"vu_tunnels": {"1"}})
+	service(cheminTunnels, "eteindre", "")
 	b.post(cl, cheminTunnels, url.Values{"csrf": {b.csrf(cl, cheminTunnels)}, "action": {"retirer"}, "serveur": {"1"}})
 	if tunnels.Eteint() || tunnels.Regles() != 0 {
 		t.Error("arrêt gardé sans serveur")

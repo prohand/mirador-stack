@@ -10,8 +10,14 @@ sécurité, durée de conservation, clé de signature, page de statut.
 
 ### Menu de gauche
 
-Quatre pages restent toujours visibles : Vue d'ensemble, Alertes, Logs et Cybersécurité. Les autres sont rangées dans
-quatre groupes à déplier : Infrastructure, Réseau, Analyse et Configuration.
+Cinq pages restent toujours visibles : Vue d'ensemble, Alertes, Logs, Cybersécurité et Tableaux. Les autres sont rangées dans
+trois groupes à déplier : Infrastructure, Réseau et Configuration.
+
+Certaines pages sont des onglets d'une autre :
+
+- **Cybersécurité** réunit les points de sécurité, les flux bloqués et CrowdSec.
+- **Logs** contient aussi « Explorer les mesures », si vous avez activé Explorer dans Réglages › Fonctions.
+- **Tableaux** a un bouton « Écran mural ». Sur une courbe d'un tableau, le menu « ⋯ » propose « Ouvrir dans Explorer ».
 
 Un clic sur le nom d'un groupe l'ouvre ou le ferme, et ce choix est gardé dans votre navigateur. Le groupe de la page
 que vous regardez s'ouvre tout seul. Quand un groupe est fermé, sa pastille additionne les compteurs de ses pages ;
@@ -1097,7 +1103,7 @@ Mirador n'envoie aucun message pour ce rapport.
 
 Si vous utilisez CrowdSec, Mirador affiche ses alertes et ses bannissements, et vous laisse bannir ou débannir une
 adresse. La page remplace CrowdSec Web UI : vue d'ensemble, bannissements, détail des alertes, listes blanches et
-exports CSV. Une fois le branchement fait, elle est dans le menu › Réseau › CrowdSec, pour les administrateurs.
+exports CSV. Une fois le branchement fait, elle est dans Cybersécurité › CrowdSec, pour les administrateurs.
 
 Les données sont relues toutes les 15 s tant que la page est ouverte, et chaque minute le reste du temps. Vous retrouvez
 CrowdSec sur la page d'une adresse IP, dans Cybersécurité (Attaques et Chronologie), dans Flux bloqués et dans la page
@@ -1115,7 +1121,7 @@ Gardez bien `-f /dev/null` : sans lui, la commande écrase les identifiants du C
 conteneur, mettez `docker exec crowdsec` devant la même commande. Une clé de bouncer ne suffit pas, car elle ne lit pas
 les alertes.
 
-Ouvrez ensuite Réglages › Fonctions, ou Intégrations, et écrivez l'adresse de l'API locale de CrowdSec (port 8080
+Ouvrez ensuite Intégrations › CrowdSec et écrivez l'adresse de l'API locale de CrowdSec (port 8080
 d'habitude) :
 
 - **Même machine, avec Docker** : mettez les deux conteneurs sur un même réseau Docker, écrivez `http://crowdsec:8080` et
@@ -1218,9 +1224,9 @@ d'adresses.
 Mirador garde les alertes 90 jours, et leur détail 30 jours, dans `crowdsec.db`. Ce fichier n'est pas dans les
 sauvegardes : après une restauration, Mirador relit ce que CrowdSec a encore.
 
-Pour ne plus suivre CrowdSec, cliquez sur « Désactiver CrowdSec » dans l'onglet Réglages de la page, ou passez par
-Réglages › Fonctions. Mirador ne lit plus rien, n'envoie plus d'alerte, et la page quitte le menu. La connexion et
-l'historique sont gardés, et CrowdSec lui-même continue de tourner. Pour le réactiver, allez dans Réglages › Fonctions.
+Pour ne plus suivre CrowdSec, cliquez sur « Éteindre » dans l'onglet Réglages de la page (Intégrations › CrowdSec ›
+« Régler »). Mirador ne lit plus rien, n'envoie plus d'alerte, et l'onglet disparaît. La connexion et l'historique sont
+gardés, et CrowdSec lui-même continue de tourner. Pour le rallumer, cliquez sur « Allumer » dans Intégrations.
 
 #### Retirer CrowdSec Web UI
 
@@ -2309,8 +2315,8 @@ au plus.
 
 #### Ajouter un serveur
 
-La page n'apparaît dans le menu qu'une fois un serveur réglé. Pour le premier, passez par **Réglages › Fonctions**
-ou par **Intégrations**.
+La page n'apparaît dans le menu qu'une fois un serveur réglé. Pour le premier, passez par
+**Intégrations › Pangolin**.
 
 1. Si Pangolin est hébergé chez vous, allumez son API d'intégration dans `config.yml` :
    `flags: enable_integration_api: true`.
@@ -2331,8 +2337,9 @@ messages sortent sans passer par Pangolin. En revanche, sa page n'est plus joign
 
 #### Éteindre la fonction
 
-Décochez-la dans **Réglages › Fonctions**, comme pour la messagerie. Plus rien n'est lu, aucune alerte ne part et la
-page quitte le menu. Vos réglages sont gardés.
+Cliquez sur « Éteindre » en bas de la page. Plus rien n'est lu, aucune alerte ne part et la page quitte le menu. Vos
+réglages sont gardés. Pour la rallumer, cliquez sur « Allumer » dans **Intégrations**. La messagerie s'éteint de la même
+façon, dans Messagerie › Réglages.
 
 ## Les équipements sans agent et le courant
 

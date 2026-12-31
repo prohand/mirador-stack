@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -104,9 +105,10 @@ type donneesExplorer struct {
 	UniteAuto   bool // unité devinée d'après la requête (aucune choisie)
 	Valeurs     []valeurExplorer
 	NbSeries    int
-	Metriques   []string // noms proposés pendant la saisie
-	Exemples    []string // adresses des exemples
-	Titres      []string // titres des exemples (même ordre)
+	Choix       []ongletPage // requêtes de la courbe d'où l'on vient, s'il y en a plusieurs
+	Metriques   []string     // noms proposés pendant la saisie
+	Exemples    []string     // adresses des exemples
+	Titres      []string     // titres des exemples (même ordre)
 }
 
 func (c *Console) pageExplorer(q *req) {
@@ -115,8 +117,9 @@ func (c *Console) pageExplorer(q *req) {
 		return
 	}
 	ctx := q.r.Context()
-	r := lireRequeteExplorer(q.r.URL.Query())
-	d := donneesExplorer{R: r}
+	v, choix := c.requeteDeCourbe(q)
+	r := lireRequeteExplorer(v)
+	d := donneesExplorer{R: r, Choix: choix}
 	// Noms des unités : traduits sur une copie (la liste est partagée).
 	for _, u := range unitesProposees {
 		d.Unites = append(d.Unites, uniteProposee{Code: u.Code, Nom: q.T(u.Nom)})
@@ -136,6 +139,41 @@ func (c *Console) pageExplorer(q *req) {
 		c.remplirExplorer(ctx, &d, q.t, q.l)
 	}
 	c.rendre(q, "explorer", "Explorer", "explorer", d)
+}
+
+// requeteDeCourbe : « Ouvrir dans Explorer » d'une courbe (SPEC § 584).
+// L'adresse est celle de la courbe (?tableau=&panneau=&filtres) ; elle devient
+// une requête, filtres remplacés. Sinon : l'adresse telle quelle.
+func (c *Console) requeteDeCourbe(q *req) (url.Values, []ongletPage) {
+	v := q.r.URL.Query()
+	if v.Get("tableau") == "" || v.Get("expr") != "" {
+		return v, nil
+	}
+	p, vals, periode, _, err := c.courbeDemandee(q)
+	if err != nil || len(p.Requetes) == 0 {
+		return url.Values{}, nil
+	}
+	i, _ := strconv.Atoi(v.Get("requete"))
+	if i < 0 || i >= len(p.Requetes) {
+		i = 0
+	}
+	var choix []ongletPage
+	if len(p.Requetes) > 1 {
+		for j, x := range p.Requetes {
+			w := url.Values{}
+			for k := range v {
+				w.Set(k, v.Get(k))
+			}
+			w.Set("requete", strconv.Itoa(j))
+			nom := x.Legende
+			if nom == "" || strings.Contains(nom, "{{") {
+				nom = q.Tf("Requête %s", x.ID)
+			}
+			choix = append(choix, ongletPage{Titre: nom, Href: "/explorer?" + w.Encode(), Actif: j == i})
+		}
+	}
+	x := p.Requetes[i]
+	return url.Values{"expr": {remplacerFiltres(x.Expr, vals)}, "legende": {x.Legende}, "unite": {p.Unite}, "periode": {periode}}, choix
 }
 
 // remplirExplorer : vérification (erreur), explication, unité devinée,

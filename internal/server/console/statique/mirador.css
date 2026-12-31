@@ -1506,16 +1506,17 @@ tr.sous-ligne td:first-child { padding-left: 26px; }
 button.lien-discret { background: none; border: 0; color: var(--doux); text-decoration: underline; font-weight: 400; padding: 0 4px; min-height: 0; }
 button.lien-discret:hover { color: var(--texte); filter: none; }
 @media (max-width: 640px) { .barre-enregistrer { position: static; } }
-/* Accueil des Réglages : état sur chaque carte. */
-.carte-reglage { display: flex; flex-direction: column; gap: 6px; }
-.carte-reglage .titre-icone h2 { margin: 0; }
-.carte-reglage .etat-ligne { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.carte-reglage .etat-texte { color: var(--doux); }
-meter.mini-jauge { width: 100%; height: 8px; margin-top: 8px; }
-.liens-ailleurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 0 28px; }
-.liens-ailleurs a { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--bord); color: var(--texte); text-decoration: none; }
-.liens-ailleurs a:hover span:first-child { color: var(--accent); }
-.liens-ailleurs small { color: var(--pale); white-space: nowrap; }
+/* Accueil des Réglages : une carte par groupe, une ligne par page (SPEC § 584). */
+.cartes-reglages { align-items: stretch; }
+.carte-reglages .titre-icone { margin-bottom: 8px; }
+.carte-reglages .titre-icone h2 { margin: 0; }
+.carte-reglages ul { list-style: none; margin: 0; padding: 0; }
+.carte-reglages li { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--bord-doux); }
+.carte-reglages li a { max-width: 100%; color: var(--texte); font-weight: 600; text-decoration: none; }
+.carte-reglages li a::after { content: ""; position: absolute; inset: 0; }
+.carte-reglages li:hover a { color: var(--accent-texte); text-decoration: underline; }
+.carte-reglages li > :not(a) { margin-left: auto; } /* trop long : passe dessous, à droite */
+.carte-reglages li small { color: var(--doux); text-align: right; overflow-wrap: anywhere; }
 /* Utilisateurs (SPEC § 38). */
 .avatar-compte { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; margin-right: 8px;
   background: var(--info-fond); color: var(--info); font-weight: 700; font-size: 13px; vertical-align: middle; }
@@ -2945,6 +2946,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .etoile-tableau[aria-pressed="true"] { color: var(--attention); }
 .menu-action { position: relative; display: inline-block; }
 .menu-action > summary { list-style: none; cursor: pointer; }
+.titre-page .actions > .menu-action > summary.bouton { min-height: 36px; display: flex; align-items: center; justify-content: center; } /* même hauteur que les boutons voisins */
 .menu-action > summary::-webkit-details-marker { display: none; }
 .menu-action-boite { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px; min-width: 260px; box-shadow: var(--relief-3); }
 .menu-carte > summary { padding: 2px 8px; border-radius: 8px; color: var(--doux); font-size: 16px; }
@@ -6275,6 +6277,11 @@ details.cyber-bloc:not(.cyber-infos) { border-top: 1px solid var(--bord); paddin
 }
 .cyber-bilan { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 12px; }
 .onglets-cyber { margin: 4px 0 16px; }
+/* Cybersécurité et Logs : pages réunies sous une entrée du menu (SPEC § 584). */
+.onglets-pages { margin: 0 0 12px; }
+.pages-reglages.onglets-cyber { display: flex; width: fit-content; margin: 0 0 16px; }
+.onglets-pages + .page-flux .flux-tete { margin-bottom: 8px; }
+a.outil-courbe { text-decoration: none; }
 .onglets-cyber a { white-space: nowrap; }
 @media (min-width: 641px) and (max-width: 1199px) { .onglets-cyber a { padding-inline: 8px; font-size: 13px; } }
 #adresses td form { margin: 0; display: inline; }

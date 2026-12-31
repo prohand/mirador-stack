@@ -7,15 +7,12 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
-	"slices"
 	"strings"
 	"time"
 
 	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/malveillants"
-	"mirador-stack/internal/server/messagerie"
-	"mirador-stack/internal/server/pangolin"
 	"mirador-stack/internal/server/traficweb"
 	"mirador-stack/internal/server/transparence"
 )
@@ -28,6 +25,7 @@ import (
 // existant (clés « modules », « interface », « ipam »), avec son audit.
 // Page de statut et connexion unique : à remplir avant d'être activées,
 // elles s'activent sur leur page ; leur état est montré ici.
+// Messagerie, Tunnels et CrowdSec : page Intégrations (SPEC § 584).
 
 // cheminFonctions : adresse de la page.
 const cheminFonctions = "/settings/features"
@@ -38,7 +36,7 @@ type ligneFonction struct {
 	Champ            string // nom de la case
 	Coche            bool
 	// Page : la case change un réglage d'une autre page (statut, connexion
-	// unique, messagerie, tunnels, SPEC § 416.5). L'état montré part avec le
+	// unique, domotique, SPEC § 416.5). L'état montré part avec le
 	// formulaire : seul un vrai clic change quelque chose.
 	Page           bool
 	Vide           bool   // rien de réglé sur cette page : case grisée
@@ -184,39 +182,6 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		dehors.Lignes = append(dehors.Lignes, ligneFonction{Cle: "domotique", Titre: "Domotique (Home Assistant, Gladys)", Regler: cheminDomotique, Champ: "domotique", Page: true,
 			Coche: ha.Actif, Vide: ha.Empreinte == "", Code: "allumer",
 			Aide: "état de Mirador à lire depuis un autre logiciel : alertes, machines, sondes, sauvegardes", Dehors: "lisible avec le jeton, depuis les adresses autorisées ; rien ne peut être changé par cet accès"})
-		if c.opt.Messagerie != nil {
-			lb := ligneFonction{Cle: "mail", Titre: "Messagerie (mailcow, Stalwart)", Regler: cheminMailReglages, Champ: "mail", Page: true, Coche: c.opt.Messagerie.Regle(), Vide: c.opt.Messagerie.Regles() == 0,
-				Aide: "messages reçus et envoyés, file d'attente, quarantaine, rapports DMARC et adresses bloquées de vos serveurs de messagerie, avec alertes", Dehors: "lit l'API de vos serveurs de messagerie chaque minute ; n'y change rien sans clé d'écriture et code 2FA"}
-			if l := c.opt.Messagerie.Liste(); len(l) > 0 {
-				lb.Ouvrir = cheminMail
-				if slices.ContainsFunc(l, func(s *messagerie.Suivi) bool { return s.Etat().Erreur != "" }) {
-					lb.Etat = pastilleEtat{"erreur", "erreur"}
-				}
-			}
-			dehors.Lignes = append(dehors.Lignes, lb)
-		}
-		if c.opt.Pangolin != nil {
-			lt := ligneFonction{Cle: "tunnels", Titre: "Tunnels (Pangolin)", Regler: cheminTunnels, Champ: "tunnels", Page: true, Coche: c.opt.Pangolin.Regle(), Vide: c.opt.Pangolin.Regles() == 0,
-				Aide: "état des tunnels vers vos sites, avec une alerte quand l'un est coupé", Dehors: "lit l'API de vos serveurs Pangolin chaque minute ; n'y change rien"}
-			if l := c.opt.Pangolin.Etats(); len(l) > 0 {
-				lt.Ouvrir = cheminTunnels
-				if slices.ContainsFunc(l, func(e pangolin.Etat) bool { return e.Erreur != "" }) {
-					lt.Etat = pastilleEtat{"erreur", "erreur"}
-				}
-			}
-			dehors.Lignes = append(dehors.Lignes, lt)
-		}
-		if s := c.opt.Crowdsec; s != nil {
-			lc := ligneFonction{Cle: "crowdsec", Titre: "CrowdSec", Regler: cheminCrowdsec + "?vue=reglages", Champ: "crowdsec", Page: true, Coche: s.Regle(), Vide: !s.Configure(),
-				Aide: "alertes et bannissements de votre CrowdSec ; bannir et débannir d'ici", Dehors: "lit l'API de votre CrowdSec chaque minute ; n'y change rien sans code 2FA"}
-			if s.Regle() {
-				lc.Ouvrir = cheminCrowdsec
-				if s.Etat().Erreur != "" {
-					lc.Etat = pastilleEtat{"erreur", "erreur"}
-				}
-			}
-			dehors.Lignes = append(dehors.Lignes, lc)
-		}
 	}
 	return []groupeFonctions{pages, dehors}
 }
@@ -387,15 +352,6 @@ func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error)
 	}
 	if domotique {
 		l = append(l, c.changerDomotique(ctx, q, ha, haApres))
-	}
-	if c.opt.Messagerie != nil && change("mail") {
-		l = append(l, c.changerMail(q, f.coche("mail"))...)
-	}
-	if c.opt.Pangolin != nil && change("tunnels") {
-		l = append(l, c.changerTunnels(q, f.coche("tunnels"))...)
-	}
-	if c.opt.Crowdsec != nil && change("crowdsec") {
-		l = append(l, c.changerCrowdsec(q, f.coche("crowdsec"))...)
 	}
 	return l, nil
 }

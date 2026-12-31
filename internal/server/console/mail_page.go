@@ -176,7 +176,7 @@ type donneesMail struct {
 	Vue      string
 	Onglets  []ongletCyber
 	Pret     bool // un serveur est réglé
-	Eteinte  bool // éteinte dans Réglages › Fonctions
+	Eteinte  bool // éteinte par son interrupteur
 	R        messagerie.Reglage
 	E        messagerie.Etat
 	Lu       int64 // dernière lecture réussie

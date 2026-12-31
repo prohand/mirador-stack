@@ -70,13 +70,14 @@ func TestPageCrowdsec(t *testing.T) {
 	}
 
 	// Pas réglé : seulement la connexion.
-	pageContient(t, page(cheminCrowdsec), []string{"cscli machines add mirador", "Tester et enregistrer"}, []string{`href="/crowdsec"`, "Bannissements en cours"})
+	pageContient(t, page(cheminCrowdsec), []string{"cscli machines add mirador", "Tester et enregistrer"}, []string{"Bannissements en cours"})
 	regler := func(mdp string) url.Values {
 		return url.Values{"action": {"enregistrer"}, "adresse": {adresse + "/v1/"}, "compte": {fausselapi.Compte}, "mdp": {mdp}}
 	}
-	pageContient(t, envoyer(regler("faux")), []string{"message erreur"}, []string{`href="/crowdsec"`})
+	pageContient(t, envoyer(regler("faux")), []string{"message erreur"}, nil)
 	pageContient(t, envoyer(regler("")), []string{"Mot de passe à saisir"}, nil)
-	pageContient(t, envoyer(regler(fausselapi.MotDePasse)), []string{"CrowdSec enregistré : 2 alertes depuis hier", `href="/crowdsec"`}, []string{fausselapi.MotDePasse})
+	pageContient(t, page("/cybersecurity"), nil, []string{ongletCrowdsec}) // pas réglé : pas d'onglet
+	pageContient(t, envoyer(regler(fausselapi.MotDePasse)), []string{"CrowdSec enregistré : 2 alertes depuis hier", menuCrowdsec}, []string{fausselapi.MotDePasse})
 	var brut string
 	if err := b.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = ?`, crowdsec.CleReglage).Scan(&brut); err != nil || strings.Contains(brut, fausselapi.MotDePasse) {
 		t.Errorf("mot de passe en clair ? %v %s", err, brut)
@@ -204,7 +205,7 @@ func TestPageCrowdsec(t *testing.T) {
 	_ = s.Tour(t.Context(), b.h.maintenant())
 	pageContient(t, page(cheminCrowdsec), []string{"CrowdSec ne répond pas comme attendu"}, nil)
 	pageContient(t, page("/mirador-health"), []string{"CrowdSec"}, nil)
-	pageContient(t, envoyer(url.Values{"action": {"retirer"}, "serveur": {"1"}}), []string{"plus suivi : mot de passe et alertes supprimés", "Tester et enregistrer"}, []string{`href="/crowdsec"`})
+	pageContient(t, envoyer(url.Values{"action": {"retirer"}, "serveur": {"1"}}), []string{"plus suivi : mot de passe et alertes supprimés", "Tester et enregistrer"}, nil)
 	if n, _, _, err := s.Total(t.Context(), crowdsec.Filtre{Simulees: true}); n != 0 || err != nil {
 		t.Error("alertes gardées", n, err)
 	}
@@ -249,20 +250,21 @@ func TestCrowdsecDesactive(t *testing.T) {
 		return len(faux.Demandes)
 	}
 	series := func() (n int) { s.Series(func(string, float64, ...string) { n++ }); return n }
-	menu := `<a href="/crowdsec"`
+	menu := menuCrowdsec
 	regler := func() string {
 		return envoyer(url.Values{"action": {"enregistrer"}, "adresse": {adresse}, "compte": {fausselapi.Compte}, "mdp": {fausselapi.MotDePasse}})
 	}
 	pageContient(t, regler(), []string{menu}, nil)
 	tour()
 	_, corps, _ := b.get(cl, cheminCrowdsec+"?vue=reglages")
-	pageContient(t, corps, []string{"Désactiver CrowdSec"}, []string{"Fonction éteinte"})
+	pageContient(t, corps, []string{`value="desactiver"`}, []string{"Fonction éteinte"})
 	n := total()
 	if n == 0 || series() == 0 {
 		t.Fatal("rien lu")
 	}
 
-	pageContient(t, envoyer(url.Values{"action": {"desactiver"}}), []string{"Fonction éteinte", "Activer CrowdSec", adresse}, []string{menu, "Relire maintenant", "Désactiver CrowdSec"})
+	pageContient(t, envoyer(url.Values{"action": {"desactiver"}}), []string{"Fonction éteinte", `value="activer"`, adresse}, []string{"Relire maintenant", `value="desactiver"`})
+	pageContient(t, func() string { _, x, _ := b.get(cl, "/cybersecurity"); return x }(), nil, []string{ongletCrowdsec})
 	avant := demandes()
 	tour()
 	envoyer(url.Values{"action": {"bannir"}, "ip": {"203.0.113.90"}, "duree": {"7j"}})
@@ -281,7 +283,7 @@ func TestCrowdsecDesactive(t *testing.T) {
 	pageContient(t, corps, nil, []string{`id="crowdsec"`})
 
 	alerte(time.Minute, "203.0.113.67") // pendant l'arrêt
-	pageContient(t, envoyer(url.Values{"action": {"activer"}}), []string{menu, "CrowdSec activé"}, []string{"Fonction éteinte"})
+	pageContient(t, envoyer(url.Values{"action": {"activer"}}), []string{menu, "Service allumé"}, []string{"Fonction éteinte"})
 	if tour(); demandes() == avant || series() == 0 {
 		t.Error("réactivé, pas relu")
 	}

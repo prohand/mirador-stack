@@ -284,7 +284,20 @@ var reVariable = regexp.MustCompile(`(=~|!~|=|!=)"\$\{?([a-zA-Z_][a-zA-Z0-9_]*)\
 //     exacte, pas d'expression régulière fournie par l'utilisateur) ;
 //   - $__rate_interval, $__interval, $__range : calculés depuis le pas.
 func substituer(expr string, vals map[string]string, pas, periode time.Duration) string {
-	expr = reVariable.ReplaceAllStringFunc(expr, func(m string) string {
+	expr = remplacerFiltres(expr, vals)
+	ri := 4 * pas
+	if ri < 2*time.Minute {
+		ri = 2 * time.Minute
+	}
+	r := strings.NewReplacer("$__rate_interval", secondes(ri), "${__rate_interval}", secondes(ri),
+		"$__interval", secondes(pas), "${__interval}", secondes(pas), "$__range", secondes(periode))
+	return r.Replace(expr)
+}
+
+// remplacerFiltres : la même chose pour les filtres du tableau seulement ;
+// $__rate_interval et les autres restent (Explorer, SPEC § 584).
+func remplacerFiltres(expr string, vals map[string]string) string {
+	return reVariable.ReplaceAllStringFunc(expr, func(m string) string {
 		s := reVariable.FindStringSubmatch(m)
 		op, nom := s[1], s[2]
 		v, connue := vals[nom]
@@ -312,13 +325,6 @@ func substituer(expr string, vals map[string]string, pas, periode time.Duration)
 			return `!="` + v + `"`
 		}
 	})
-	ri := 4 * pas
-	if ri < 2*time.Minute {
-		ri = 2 * time.Minute
-	}
-	r := strings.NewReplacer("$__rate_interval", secondes(ri), "${__rate_interval}", secondes(ri),
-		"$__interval", secondes(pas), "${__interval}", secondes(pas), "$__range", secondes(periode))
-	return r.Replace(expr)
 }
 
 func secondes(d time.Duration) string { return strconv.Itoa(int(d.Seconds())) + "s" }

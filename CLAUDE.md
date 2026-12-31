@@ -68,6 +68,8 @@
 - Erreur montrée dans une page : `{{t .Erreur}}`, jamais `{{.Erreur}}` ; `TestErreursPasseesParLaTraduction` le vérifie (SPEC § 583).
 - Formulaire qui remplace une fiche existante : `data-garde` sur `<form>` (modification à deux). Création ou action : le compter dans `sansGarde`,
   `TestFormulairesGardes` le vérifie (SPEC § 572).
+- Page réunie sous une entrée du menu (Cybersécurité, Logs) : `menuParents` et `onglets-securite` / `onglets-logs`. Service qu'on allume et règle
+  (Messagerie, Tunnels, CrowdSec) : interrupteur dans sa page de réglage (`interrupteur-service`), jamais dans Fonctions ni dans la liste (SPEC § 584).
 - Élément inconnu : `c.introuvable` (page avec le menu et un retour), jamais `http.NotFound`. Export CSV : `csvTableur` (« ; », accents, titres traduits).
   `TestExportsTableur` vérifie les deux (SPEC § 573).
 - Champ `data-envoi-frappe` : marquer `data-zone-recherche="nom"` ce qui dépend de la recherche, présent même vide (`TestZonesDeRecherche`).
