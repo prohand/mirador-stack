@@ -198,3 +198,94 @@ func TestReglesSurDonnees(t *testing.T) {
 		t.Errorf("règle importée remplacée : %v", ech)
 	}
 }
+
+// Seuil réglé depuis une alerte (SPEC § 585) : machine > groupe > parc >
+// défaut ; une ligne de seuils n'applique le modèle à personne.
+func TestReglerSeuil(t *testing.T) {
+	ctx := context.Background()
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := base.Migrer(ctx, db, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	// 1 et 2 dans « web » (modèle du groupe), 3 dans « base » (modèle posé sur
+	// la machine), 4 sans modèle, 5 pas encore approuvée.
+	for i, x := range [][2]string{{"web", "approuvee"}, {"web", "approuvee"}, {"base", "approuvee"}, {"", "approuvee"}, {"web", "en_attente"}} {
+		if _, err := db.ExecContext(ctx, `INSERT INTO machines(id, nom, groupe, statut, cree_le) VALUES (?, ?, ?, ?, 0)`, i+1, "m"+string(rune('1'+i)), x[0], x[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{PorteeGroupe("web"), PorteeMachine(3)} {
+		if err := Definir(ctx, db, p, "linux", EtatActif, map[string]float64{"cpu_pct": 80}, nil, "admin", t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const p = "disque_libre_pct"
+	groupes := map[int64]string{1: "web", 2: "web", 3: "base", 4: ""}
+	verifier := func(quand string, id int64, v float64, origine string) {
+		t.Helper()
+		if x, o, ok, err := SeuilDe(ctx, db, "linux", p, id, groupes[id]); err != nil || !ok || x != v || o != origine {
+			t.Errorf("%s, machine %d : %v %q %v %v, attendu %v %q", quand, id, x, o, ok, err, v, origine)
+		}
+	}
+	regler := func(portee string, v float64) {
+		t.Helper()
+		if err := ReglerSeuil(ctx, db, portee, "linux", p, &v, "admin", t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := Trouver("linux")
+	defaut, _ := m.Defaut(p)
+	verifier("départ", 1, defaut, "")
+	regler(PorteeParc, 12)
+	regler(PorteeGroupe("base"), 9) // groupe sans le modèle
+	regler(PorteeMachine(1), 7)     // modèle venu du groupe
+	verifier("réglé", 1, 7, "machine")
+	verifier("réglé", 2, 12, "parc")
+	verifier("réglé", 3, 9, "groupe")
+	if _, _, ok, _ := SeuilDe(ctx, db, "linux", p, 4, ""); ok {
+		t.Error("modèle appliqué par un seuil du parc")
+	}
+	if e, _ := Effectifs(ctx, db, 1, "web"); len(e) != 1 || e[0].Parametres["cpu_pct"] != 80 {
+		t.Errorf("machine 1 : %+v", e)
+	}
+	if e, err := EtendueSeuil(ctx, db, "linux", p, 1, "web"); err != nil || e != (Etendue{Groupe: 2, Parc: 3, ParcPropres: 1}) {
+		t.Errorf("étendue vue de 1 : %+v %v", e, err)
+	}
+	if e, _ := EtendueSeuil(ctx, db, "linux", p, 2, "web"); e != (Etendue{Groupe: 2, Parc: 3, GroupePropres: 1, ParcPropres: 2}) {
+		t.Errorf("étendue vue de 2 : %+v", e)
+	}
+	// Le reste de la ligne est gardé ; vide, une ligne de seuils disparaît.
+	regler(PorteeGroupe("web"), 11)
+	if as, _ := Lister(ctx, db, PorteeGroupe("web")); len(as) != 1 || as[0].Etat != EtatActif || as[0].Parametres["cpu_pct"] != 80 {
+		t.Errorf("groupe web : %+v", as)
+	}
+	for _, portee := range []string{PorteeMachine(1), PorteeGroupe("base"), PorteeParc, PorteeGroupe("web")} {
+		if err := ReglerSeuil(ctx, db, portee, "linux", p, nil, "admin", t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	verifier("retiré", 1, defaut, "")
+	verifier("retiré", 3, defaut, "")
+	var n int
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM modeles_attribues`).Scan(&n)
+	if n != 2 {
+		t.Errorf("%d lignes, 2 attendues", n)
+	}
+	// Une ligne « seuils » sur une machine serait lue « retiré » par une
+	// version plus ancienne : refusée.
+	if Definir(ctx, db, PorteeMachine(1), "linux", EtatSeuils, map[string]float64{p: 7}, nil, "admin", t0) == nil {
+		t.Error("ligne de seuils acceptée sur une machine")
+	}
+	// Refus : hors bornes ; modèle attribué à tout le parc.
+	trop := 1000.0
+	if ReglerSeuil(ctx, db, PorteeParc, "linux", p, &trop, "admin", t0) == nil {
+		t.Error("seuil hors bornes accepté")
+	}
+	if Definir(ctx, db, PorteeParc, "linux", EtatActif, nil, nil, "admin", t0) == nil {
+		t.Error("modèle appliqué à tout le parc")
+	}
+}

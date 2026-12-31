@@ -209,9 +209,10 @@ type donneesAlerte struct {
 	// LienSauf : « Ne plus alerter pour cette machine » (SPEC § 202), vide
 	// sans étiquette instance.
 	LienSauf  string
-	Jours     int    // ouverte depuis 7 jours ou plus (SPEC § 281), 0 sinon
-	SSHConnue bool   // bouton « C'est moi » (connexion SSH, 27/11)
-	Chrono    string // alerte de sécurité : chronologie de la machine (SPEC § 352)
+	Regler    *reglageAlerte // menu « Régler » (SPEC § 585)
+	Jours     int            // ouverte depuis 7 jours ou plus (SPEC § 281), 0 sinon
+	SSHConnue bool           // bouton « C'est moi » (connexion SSH, 27/11)
+	Chrono    string         // alerte de sécurité : chronologie de la machine (SPEC § 352)
 	// LiensWeb : alerte du trafic web : pages déjà filtrées (SPEC § 219.17).
 	LiensWeb   [][2]string // libellé, adresse
 	Logs       *logsAlerte // lignes de log qui l'ont déclenchée (SPEC § 425)
@@ -341,6 +342,9 @@ func (c *Console) pageAlerte(q *req) {
 				}
 				if m, lien := modeleDeRegle(r); m != nil {
 					d.LienRegle, d.ModeleRegle = lien, m.Titre
+				}
+				if q.admin() && d.EnCours {
+					d.Regler = c.reglageDeAlerte(q.r.Context(), &a, r)
 				}
 				if c.lecteur != nil {
 					fin := q.t
@@ -503,6 +507,8 @@ func (c *Console) postAlerte(q *req) {
 	case "reprendre":
 		err = notif.Reprendre(ctx, c.db, id, q.qui(), q.t)
 		ok = "alerte de nouveau à traiter"
+	case "regler":
+		ok, err = c.reglerAlerte(q, id)
 	case "silence":
 		var a alertes.Alerte
 		if a, err = alertes.LireAlerte(ctx, c.db, id); err == nil {

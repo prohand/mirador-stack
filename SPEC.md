@@ -3409,3 +3409,20 @@ Points 2 à 5 de la simplification, comme sur les maquettes.
 - **Rien ne casse** : mêmes adresses, donc les favoris marchent. Un menu personnalisé garde son ordre ; les entrées retirées sont ignorées. « Aller à… » trouve toujours les pages déplacées.
 
 **Menaces** : aucun droit ne change. Points de sécurité, CrowdSec et Explorer restent réservés aux administrateurs, vérifié par le serveur et pas seulement par le menu. La requête reprise d'une courbe passe les mêmes contrôles qu'une requête tapée à la main. Éteindre un service passe par les mêmes droits et le même journal d'audit. **Coût** : rien de plus en mémoire ni sur le disque. **Tests** : `TestOngletsSecurite`, `TestBoutonEcranMural`, `TestExplorerDepuisUneCourbe`, `TestFonctionsAutresPages`, `TestReglagesUtilisateursSecurite`.
+
+## 585. Régler le seuil depuis l'alerte (demande du 31/12) **[À valider]**
+
+Point 1 de la simplification, comme sur la maquette. Avant, changer un seuil demandait de trouver la règle, puis son modèle, puis la bonne case.
+
+- **Bouton « Régler »** sur la page d'une alerte en cours, à côté d'Acquitter et de Silence : le seuil, sa valeur d'aujourd'hui et d'où elle vient, puis « Pour qui ? » : la machine, son groupe ou tout le parc, avec le nombre de machines touchées.
+- **Tout le parc** : nouveau. Une valeur pour toutes les machines qui ont le modèle. Ordre : machine, puis groupe, puis parc, puis valeur d'origine. Elle n'applique le modèle à aucune machine de plus.
+- **Le réglage s'applique toujours à la machine de l'alerte** : si elle (ou son groupe, quand on choisit le parc) avait sa propre valeur, elle est retirée. Les autres machines et groupes gardent la leur ; leur nombre est écrit.
+- **« Revenir à la valeur d'origine »** : seulement si un réglage existe, pour ce que l'on a choisi.
+- **Règle sans seuil, ou règle à vous** : « Régler » ouvre la règle ou le modèle.
+- **Page Modèles** : les seuils du parc se voient et se changent au-dessus de ceux des groupes. Les cases vides montrent la valeur reçue, parc compris.
+
+**Choix** : une ligne de plus dans la table des modèles attribués (portée `parc`, état `seuils`), donc aucune migration. Sur une machine, le seuil s'écrit comme dans sa page de seuils, lisible par les versions d'avant. Un modèle sans seuil dans la règle n'a rien à régler ici : pas de formulaire vide. Écarté : changer la règle elle-même (elle est réécrite à chaque version).
+
+**Limites** : retour à une version plus ancienne : les seuils du parc y sont ignorés, le reste marche pareil. L'alerte ne se ferme pas à l'instant : le nouveau seuil est lu dans la minute.
+
+**Menaces** : réservé aux administrateurs, avec le code 2FA ou le mode administration, comme les pages de réglage. La règle, le seuil et la machine viennent de l'alerte gardée par le serveur, pas du formulaire. Valeur hors des limites du modèle : refusée. Tout est dans l'audit. Un seuil trop large pour tout le parc rendrait Mirador muet : le nombre de machines est écrit avant d'enregistrer. **Coût** : une lecture de la base au lieu de deux par machine et par minute ; trois petites lectures à l'ouverture d'une alerte en cours. **Tests** : `TestReglerSeuil`, `TestReglerDepuisAlerte`.
