@@ -10,6 +10,15 @@
  <div class="t"><small>{{t "Fenêtre horaire"}}</small><b>{{if $d.Fenetre.Active}}{{$d.Fenetre.Debut}} – {{$d.Fenetre.Fin}}{{else}}{{t "à toute heure"}}{{end}}</b><span class="s">{{if $d.Fenetre.Active}}{{$d.Fenetre.Fuseau}}{{else}}{{t "désactivée"}}{{end}}</span></div>
 </div>
 
+<section class="carte" id="machines"><div class="entete-carte"><h2>{{ic "machines"}}{{t "Machines"}}</h2></div>
+{{if or $d.Listes.Sites (and $.Admin $v.NomsEchecs)}}<div class="maj-outils">{{with $d.Listes.Sites}}<form method="get" action="/updates#machines" class="enligne">{{if $v.Filtre}}<input type="hidden" name="etat" value="{{$v.Filtre}}">{{end}}<label>{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .}}<option{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label></form>{{end}}
+{{if and $.Admin $v.NomsEchecs}}<form method="post" action="/updates#machines" class="enligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}<button name="action" value="reessayer_echecs" class="petit">{{if eq (len $v.NomsEchecs) 1}}{{t "Réessayer l'échec"}}{{else}}{{tf "Réessayer les %d échec(s)" (len $v.NomsEchecs)}}{{end}}</button></form>{{end}}</div>{{end}}
+<nav class="filtres-maj" aria-label="{{t "Filtrer par état"}}"><a href="/updates#machines"{{if eq $v.Filtre ""}} class="actif" aria-current="page"{{end}}>{{t "Toutes"}} <b>{{$v.Total}}</b></a><a href="/updates?etat=ajour#machines"{{if eq $v.Filtre "ajour"}} class="actif" aria-current="page"{{end}}>{{t "À jour"}} <b>{{$v.AJour}}</b></a><a href="/updates?etat=retard#machines"{{if eq $v.Filtre "retard"}} class="actif" aria-current="page"{{end}}>{{t "En retard"}} <b>{{$v.Retard}}</b></a><a href="/updates?etat=echec#machines"{{if eq $v.Filtre "echec"}} class="actif" aria-current="page"{{end}}>{{t "En échec"}} <b>{{$v.Echec}}</b></a></nav>
+{{/* Sans filtre : celles à regarder, puis celles à jour repliées (SPEC § 567). */}}{{if $v.Filtre}}{{if $v.Lignes}}{{template "table-maj" (dict "L" $v.Lignes "Admin" .Admin "CSRF" .CSRF)}}{{else}}{{template "vide" (t "Aucune machine dans cet état.")}}{{end}}
+{{else if $v.Lignes}}{{with $v.ARegarder}}{{template "table-maj" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
+{{with $v.LignesAJour}}<details class="maj-ajour" id="machines-a-jour"><summary>{{ic "ok"}}<b>{{len .}} {{accord (len .) "machine(s) à jour"}}</b></summary>{{template "table-maj" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}</details>{{end}}{{else}}{{template "vide" (t "Aucune machine dans cet état.")}}{{end}}
+</section>
+
 <section class="carte" id="github"{{if $d.Import.EnCours}} data-recharger="5"{{end}}><div class="entete-carte"><h2>{{ic "envoi"}}{{if and $v.Deployer (lt $v.Etape 4) (gt $v.Etape 0)}}{{tf "Déployer la version %s" $v.Deployer}}{{else}}{{t "Déployer une nouvelle version"}}{{end}}</h2><small class="doux">{{t "en 3 étapes, sans risque pour le parc"}}</small></div>
 {{with $d.Import}}{{if .EnCours}}<p class="message">{{tf "Import de %s en cours… (la page se met à jour seule)" .Tag}}</p>{{else if .Resultat}}<p class="message {{if .Erreur}}erreur{{end}}">{{tf "Import de %s (%s) :" .Tag (date .Le)}} {{t .Resultat}}</p>{{end}}{{end}}
 {{if or (eq $v.Etape 0) (eq $v.Etape 4)}}<p class="message ok">{{if $d.Cible}}{{t "Le parc est en"}} <strong>{{$d.Cible}}</strong>{{else}}{{t "Aucune version assignée"}}{{end}}{{if $v.Derniere}}{{tf ", dernière publiée : %s" $v.Derniere}}{{end}}. {{t "Rien à déployer."}}</p>{{end}}
@@ -38,37 +47,9 @@
 </div></section>
 
 {{/* Déploiement par vagues (SPEC § 141, maquette validée le 27/11). */}}
-<section class="carte" id="vagues"><div class="entete-carte"><h2>{{ic "envoi"}}{{with $d.Deploiement}}{{if .Fini}}{{tf "Déploiement de %s terminé" .Version}}{{else}}{{tf "Déploiement de %s par vagues" .Version}}{{end}}{{else}}{{t "Déployer par vagues"}}{{end}}</h2>
+{{/* Repliées tant que rien n'est lancé (SPEC § 567). */}}{{if $d.Deploiement}}<section class="carte" id="vagues"><div class="entete-carte"><h2>{{ic "envoi"}}{{with $d.Deploiement}}{{if .Fini}}{{tf "Déploiement de %s terminé" .Version}}{{else}}{{tf "Déploiement de %s par vagues" .Version}}{{end}}{{end}}</h2>
 {{with $d.Deploiement}}{{if not .Fini}}<span class="pastille {{if .Pause}}attention{{else}}info{{end}}">{{if .Pause}}{{t "en pause"}}{{else}}{{t "en cours"}}{{end}}</span>{{end}}{{end}}</div>
-{{with $d.Deploiement}}<p class="sous">{{t "Chaque vague attend que la précédente soit saine : toutes ses machines dans la version, sans échec, pendant 30 min. Un échec met le déploiement en pause."}}</p>
-{{if .Pause}}<p class="message attention">{{t "En pause :"}} {{t .Raison}}.</p>{{end}}
-<div class="maj-vagues">{{range $d.Vagues}}<div class="maj-vague{{if .Saine}} faite{{else if .Lancee}} encours{{end}}"><b>{{t .Titre}}</b>
-<small>{{if .Lancee}}{{tf "%d / %d à jour" .AJour .Total}}{{if .Echecs}} · <span class="erreur">{{.Echecs}} {{accord .Echecs "échec(s)"}}</span>{{end}}{{if .Muettes}} · {{.Muettes}} {{accord .Muettes "muette(s)"}}{{end}}{{if .Saine}} · {{t "saine ✓"}}{{end}}{{else}}{{tf "%d en attente" .Total}}{{end}}</small>
-{{if and .Lancee (not .Saine)}}<span class="maj-prog"><i class="largeur-{{.Pct}}"></i></span>{{end}}</div>{{end}}</div>
-{{if $.Admin}}<div class="ligne">{{if not .Fini}}<form method="post" action="/updates#vagues" class="enligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}{{if .Pause}}<button name="action" value="vagues_reprise" class="petit">{{t "Reprendre"}}</button>{{else}}<button name="action" value="vagues_pause" class="petit secondaire">{{t "Mettre en pause"}}</button>{{end}}</form>{{end}}
-<form method="post" action="/updates#vagues" class="enligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}<button name="action" value="vagues_arret" class="petit secondaire" data-confirmer="{{if .Fini}}{{t "Supprimer ce déploiement terminé ?"}}{{else}}{{t "Arrêter le déploiement ? Les versions déjà assignées restent."}}{{end}}">{{if .Fini}}{{t "Supprimer"}}{{else}}{{t "Arrêter"}}{{end}}</button></form></div>{{end}}
-{{else}}<p class="sous">{{t "Pour un grand parc : une machine d'essai, puis un groupe, un site, tout le parc. Chaque vague attend que la précédente soit saine (30 min sans échec) ; un échec met tout en pause."}}</p>
-{{if and $.Admin $d.Choix}}<form method="post" action="/updates#vagues" class="maj-vagues-form">{{template "csrf" $.CSRF}}
-<label>{{t "Version"}} <select name="version">{{range $d.Choix}}<option>{{.}}</option>{{end}}</select></label>
-<label>{{t "1 · Machine d'essai"}} <select name="essai"><option value="">{{t "(aucune)"}}</option>{{range $v.Candidates}}<option>{{.}}</option>{{end}}</select></label>
-<label>{{t "2 · Groupe"}} <select name="groupe"><option value="">{{t "(aucun)"}}</option>{{range $d.Listes.Groupes}}<option>{{.}}</option>{{end}}</select></label>
-<label>{{t "3 · Site"}} <select name="site"><option value="">{{t "(aucun)"}}</option>{{range $d.Listes.Sites}}<option>{{.}}</option>{{end}}</select></label>
-<span class="doux">{{t "puis tout le parc"}}</span>
-{{template "code2fa"}}<button name="action" value="vagues">{{t "Lancer"}}</button></form>{{end}}{{end}}
-</section>
-
-<section class="carte" id="machines"><div class="entete-carte"><h2>{{ic "machines"}}{{t "Machines"}}</h2></div>
-{{if or $d.Listes.Sites (and $.Admin $v.NomsEchecs)}}<div class="maj-outils">{{with $d.Listes.Sites}}<form method="get" action="/updates#machines" class="enligne">{{if $v.Filtre}}<input type="hidden" name="etat" value="{{$v.Filtre}}">{{end}}<label>{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .}}<option{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label></form>{{end}}
-{{if and $.Admin $v.NomsEchecs}}<form method="post" action="/updates#machines" class="enligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}<button name="action" value="reessayer_echecs" class="petit">{{if eq (len $v.NomsEchecs) 1}}{{t "Réessayer l'échec"}}{{else}}{{tf "Réessayer les %d échec(s)" (len $v.NomsEchecs)}}{{end}}</button></form>{{end}}</div>{{end}}
-<nav class="filtres-maj" aria-label="{{t "Filtrer par état"}}"><a href="/updates#machines"{{if eq $v.Filtre ""}} class="actif" aria-current="page"{{end}}>{{t "Toutes"}} <b>{{$v.Total}}</b></a><a href="/updates?etat=ajour#machines"{{if eq $v.Filtre "ajour"}} class="actif" aria-current="page"{{end}}>{{t "À jour"}} <b>{{$v.AJour}}</b></a><a href="/updates?etat=retard#machines"{{if eq $v.Filtre "retard"}} class="actif" aria-current="page"{{end}}>{{t "En retard"}} <b>{{$v.Retard}}</b></a><a href="/updates?etat=echec#machines"{{if eq $v.Filtre "echec"}} class="actif" aria-current="page"{{end}}>{{t "En échec"}} <b>{{$v.Echec}}</b></a></nav>
-{{if $v.Lignes}}<div class="defile"><table class="table-maj" data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Version"}}</th><th>{{t "Cible"}}</th><th>{{t "Dernier contact"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
-{{range $v.Lignes}}<tr class="{{.Etat}}"><td><a class="maj-machine" href="{{lienMachine .Nom}}"><span class="ic"><svg class="icone"><use href="#i-{{if egal .Type "collecteur"}}routeur{{else}}machines{{end}}"></use></svg></span><span><b>{{.Nom}}</b><small>{{if egal .Type "collecteur"}}{{t "collecteur"}}{{else}}{{t "agent"}}{{end}}{{if .Architecture}} · {{.Architecture}}{{end}}{{if .Essai}} · {{t "machine d'essai"}}{{end}}</small></span></a></td>
-<td><span class="ver {{if eq .Etat "ajour"}}ok{{else}}vieux{{end}}">{{.Version}}</span></td>
-<td>{{if eq .Etat "ajour"}}{{if .CiblePropre}}<span class="ver">{{.Cible}}</span> <small class="doux">{{t "propre"}}</small>{{else}}<small class="doux">{{if .Cible}}{{t "celle du parc"}}{{else}}{{t "aucune"}}{{end}}</small>{{end}}{{else}}<span class="ver{{if eq .Etat "echec"}} err{{end}}">{{.Cible}}</span>{{if .CiblePropre}} <small class="doux">{{t "propre"}}</small>{{end}}{{if .MajEchec}}<div class="maj-err">{{.MajEchec}}</div>{{else if eq .Etat "encours"}}<div class="doux"><small>{{t "téléchargement / redémarrage en cours"}}</small></div>{{end}}{{end}}</td>
-<td>{{quandS .BattementLe}}</td>
-{{if $.Admin}}<td class="sans-coupure">{{if or (eq .Etat "echec") (eq .Etat "retard")}}<form method="post" action="/updates#machines" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="forcer"><input type="hidden" name="machine" value="{{.Nom}}">{{template "code2fa"}}<button class="secondaire petit">{{if eq .Etat "echec"}}{{t "Réessayer"}}{{else}}{{t "Mettre à jour maintenant"}}{{end}}</button></form>{{end}}</td>{{end}}</tr>{{end}}
-</tbody></table></div>{{else}}{{template "vide" (t "Aucune machine dans cet état.")}}{{end}}
-</section>
+{{template "maj-vagues" .}}</section>{{else}}<details class="carte" id="vagues"><summary class="entete-carte"><h2>{{ic "envoi"}}{{t "Déployer par vagues"}}</h2><small class="doux">{{t "pour un grand parc"}}</small></summary>{{template "maj-vagues" .}}</details>{{end}}
 
 <section class="carte" id="versions"><div class="entete-carte"><h2>{{ic "telechargement"}}{{t "Versions sur le serveur"}}</h2><small class="doux">{{tf "gardées : la cible, celles en service et les %d plus récentes" $d.Garder}}</small></div>
 {{if $v.Cartes}}<div class="maj-versions">{{range $v.Cartes}}<div class="maj-version{{if .Parc}} parc{{end}}"><div class="tete"><b>{{.Version}}</b>{{if .Absente}}<span class="pastille attention">{{t "programme absent"}}</span>{{end}}{{if .Parc}}<span class="pastille info">{{t "version du parc"}}</span>{{else if .Machines}}<span class="pastille">{{t "en service"}}</span>{{else}}<span class="pastille">{{t "gardée"}}</span>{{end}}</div>
@@ -119,3 +100,26 @@
 </div></details>{{end}}
 </div>
 {{end}}
+{{define "maj-vagues"}}{{$d := .D}}{{$v := $d.Vue}}{{with $d.Deploiement}}<p class="sous">{{t "Chaque vague attend que la précédente soit saine : toutes ses machines dans la version, sans échec, pendant 30 min. Un échec met le déploiement en pause."}}</p>
+{{if .Pause}}<p class="message attention">{{t "En pause :"}} {{t .Raison}}.</p>{{end}}
+<div class="maj-vagues">{{range $d.Vagues}}<div class="maj-vague{{if .Saine}} faite{{else if .Lancee}} encours{{end}}"><b>{{t .Titre}}</b>
+<small>{{if .Lancee}}{{tf "%d / %d à jour" .AJour .Total}}{{if .Echecs}} · <span class="erreur">{{.Echecs}} {{accord .Echecs "échec(s)"}}</span>{{end}}{{if .Muettes}} · {{.Muettes}} {{accord .Muettes "muette(s)"}}{{end}}{{if .Saine}} · {{t "saine ✓"}}{{end}}{{else}}{{tf "%d en attente" .Total}}{{end}}</small>
+{{if and .Lancee (not .Saine)}}<span class="maj-prog"><i class="largeur-{{.Pct}}"></i></span>{{end}}</div>{{end}}</div>
+{{if $.Admin}}<div class="ligne">{{if not .Fini}}<form method="post" action="/updates#vagues" class="enligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}{{if .Pause}}<button name="action" value="vagues_reprise" class="petit">{{t "Reprendre"}}</button>{{else}}<button name="action" value="vagues_pause" class="petit secondaire">{{t "Mettre en pause"}}</button>{{end}}</form>{{end}}
+<form method="post" action="/updates#vagues" class="enligne">{{template "csrf" $.CSRF}}{{template "code2fa"}}<button name="action" value="vagues_arret" class="petit secondaire" data-confirmer="{{if .Fini}}{{t "Supprimer ce déploiement terminé ?"}}{{else}}{{t "Arrêter le déploiement ? Les versions déjà assignées restent."}}{{end}}">{{if .Fini}}{{t "Supprimer"}}{{else}}{{t "Arrêter"}}{{end}}</button></form></div>{{end}}
+{{else}}<p class="sous">{{t "Pour un grand parc : une machine d'essai, puis un groupe, un site, tout le parc. Chaque vague attend que la précédente soit saine (30 min sans échec) ; un échec met tout en pause."}}</p>
+{{if and $.Admin $d.Choix}}<form method="post" action="/updates#vagues" class="maj-vagues-form">{{template "csrf" $.CSRF}}
+<label>{{t "Version"}} <select name="version">{{range $d.Choix}}<option>{{.}}</option>{{end}}</select></label>
+<label>{{t "1 · Machine d'essai"}} <select name="essai"><option value="">{{t "(aucune)"}}</option>{{range $v.Candidates}}<option>{{.}}</option>{{end}}</select></label>
+<label>{{t "2 · Groupe"}} <select name="groupe"><option value="">{{t "(aucun)"}}</option>{{range $d.Listes.Groupes}}<option>{{.}}</option>{{end}}</select></label>
+<label>{{t "3 · Site"}} <select name="site"><option value="">{{t "(aucun)"}}</option>{{range $d.Listes.Sites}}<option>{{.}}</option>{{end}}</select></label>
+<span class="doux">{{t "puis tout le parc"}}</span>
+{{template "code2fa"}}<button name="action" value="vagues">{{t "Lancer"}}</button></form>{{end}}{{end}}
+{{end}}
+{{define "table-maj"}}<div class="defile"><table class="table-maj" data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Version"}}</th><th>{{t "Cible"}}</th><th>{{t "Dernier contact"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
+{{range .L}}<tr class="{{.Etat}}"><td><a class="maj-machine" href="{{lienMachine .Nom}}"><span class="ic"><svg class="icone"><use href="#i-{{if egal .Type "collecteur"}}routeur{{else}}machines{{end}}"></use></svg></span><span><b>{{.Nom}}</b><small>{{if egal .Type "collecteur"}}{{t "collecteur"}}{{else}}{{t "agent"}}{{end}}{{if .Architecture}} · {{.Architecture}}{{end}}{{if .Essai}} · {{t "machine d'essai"}}{{end}}</small></span></a></td>
+<td><span class="ver {{if eq .Etat "ajour"}}ok{{else}}vieux{{end}}">{{.Version}}</span></td>
+<td>{{if eq .Etat "ajour"}}{{if .CiblePropre}}<span class="ver">{{.Cible}}</span> <small class="doux">{{t "propre"}}</small>{{else}}<small class="doux">{{if .Cible}}{{t "celle du parc"}}{{else}}{{t "aucune"}}{{end}}</small>{{end}}{{else}}<span class="ver{{if eq .Etat "echec"}} err{{end}}">{{.Cible}}</span>{{if .CiblePropre}} <small class="doux">{{t "propre"}}</small>{{end}}{{if .MajEchec}}<div class="maj-err">{{.MajEchec}}</div>{{else if eq .Etat "encours"}}<div class="doux"><small>{{t "téléchargement / redémarrage en cours"}}</small></div>{{end}}{{end}}</td>
+<td>{{quandS .BattementLe}}</td>
+{{if $.Admin}}<td class="sans-coupure">{{if or (eq .Etat "echec") (eq .Etat "retard")}}<form method="post" action="/updates#machines" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="forcer"><input type="hidden" name="machine" value="{{.Nom}}">{{template "code2fa"}}<button class="secondaire petit">{{if eq .Etat "echec"}}{{t "Réessayer"}}{{else}}{{t "Mettre à jour maintenant"}}{{end}}</button></form>{{end}}</td>{{end}}</tr>{{end}}
+</tbody></table></div>{{end}}

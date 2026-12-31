@@ -68,6 +68,20 @@ type vueMajParc struct {
 	Cartes     []carteVersion
 }
 
+// ARegarder, LignesAJour : machines en échec ou en retard ; les autres.
+func (v vueMajParc) ARegarder() []ligneMaj   { return v.parEtat(false) }
+func (v vueMajParc) LignesAJour() []ligneMaj { return v.parEtat(true) }
+
+func (v vueMajParc) parEtat(ajour bool) []ligneMaj {
+	var l []ligneMaj
+	for _, x := range v.Lignes {
+		if (x.Etat == majAJour) == ajour {
+			l = append(l, x)
+		}
+	}
+	return l
+}
+
 // etatMaj : état d'une machine (cible effective cible).
 func etatMaj(m flotte.InfoMachine, cible string) string {
 	switch {

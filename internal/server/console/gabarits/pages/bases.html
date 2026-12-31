@@ -12,31 +12,15 @@
 {{if $d.Bases}}<div class="bases-choix" id="bases"><nav aria-label="{{t "Courbe"}}"><span class="segment">{{range $d.Mesures}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{t .Nom}}</a>{{end}}</span></nav>
 <nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Periodes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{t .Nom}}</a>{{end}}</span></nav>
 <p class="indice-courbe" data-indice-courbes></p></div>
-<div class="grille-apps">{{range $d.Bases}}
+{{/* Grandes cartes : les bases à regarder. Les autres, une ligne à déplier (SPEC § 567). */}}{{with $d.Grandes}}<div class="grille-apps">{{range .}}
 <section class="carte app base{{if eq .Etat "erreur"}} panne{{else if eq .Etat "attention"}} degradee{{end}}" id="{{.Ancre}}">
 <div class="tete"><h2>{{ic "base"}}{{if .Conteneur}}<a href="{{.LienConteneur}}" class="lien-nom">{{.Titre}}</a>{{else}}{{.Titre}}{{end}}</h2><span class="pastille {{if ne .Etat "gris"}}{{.Etat}}{{end}}">{{t .Texte}}</span></div>
 <p class="base-ou"><a href="{{lienMachine .Machine}}">{{.Machine}}</a> <small class="doux">{{.Moteur}}{{with .Version}} {{.}}{{end}}</small></p>
-{{range .Raisons}}<p class="cause">{{t .Texte}}{{with .Detail}} {{.}}{{end}}</p>{{end}}
-{{if .Perdue}}<p class="doux">{{if .SansReponse}}{{t "Aucune réponse depuis plus de 7 jours."}}{{else if not .ReponduLe.IsZero}}{{t "Dernière réponse"}}{{t " : "}}{{quandS .ReponduLe}}{{end}}</p>{{end}}
-<div class="base-courbe" data-cadre-courbe="{{.Titre}}"><h3 data-base="{{.Titre}} · ">{{.TitreCourbe}}</h3>{{with .Courbe}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Pas donnée par l'exporteur de ce moteur."}}</p>{{end}}</div>
-{{if and (not .Muette) .Max}}<dl class="base-faits">
-<div><dt>{{t "Connexions ouvertes"}}</dt><dd>{{printf "%.0f" .Connexions}} / {{printf "%.0f" .Max}} <span class="mini-barre {{if ge .Part 85.0}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .Part}}"></u></i></span></dd></div>
-<div><dt>{{if .Postgres}}{{t "Transactions"}}{{else if .Redis}}{{t "Commandes"}}{{else if .Mongo}}{{t "Opérations"}}{{else}}{{t "Requêtes"}}{{end}}</dt><dd>{{decimale .Requetes}} /s</dd></div>
-{{if and .SQL (not .Postgres)}}<div><dt>{{t "Requêtes lentes, 1 h"}}</dt><dd>{{printf "%.0f" .Lentes}}</dd></div>{{end}}
-{{if .MemOctets}}<div><dt title="{{if .Mongo}}{{t "Cache de MongoDB (WiredTiger) : il se remplit, c'est normal"}}{{else}}{{t "Sans limite (maxmemory), Redis peut prendre toute la mémoire de la machine"}}{{end}}">{{t "Mémoire"}}</dt><dd>{{taille .MemoireOctets}}{{if .MemMax}} / {{taille .MemoireMax}} <span class="mini-barre {{if and .Redis (ge .PartMemoire 90.0)}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .PartMemoire}}"></u></i></span>{{else}} <small class="doux">{{t "sans limite"}}</small>{{end}}</dd></div>{{end}}
-{{if .Redis}}<div><dt title="{{t "Clés supprimées avant leur date, faute de place. Normal pour un cache ; beaucoup : lui donner plus de mémoire"}}">{{t "Clés chassées, 24 h"}}</dt><dd>{{printf "%.0f" .Chassees}}</dd></div>
-{{if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures qui ont trouvé la clé (dernière heure)"}}">{{t "Trouvé dans le cache"}}</dt><dd>{{decimale .MemoirePct}} %</dd></div>{{end}}
-{{else if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures trouvées en mémoire, sans aller sur le disque (dernière heure)"}}">{{t "Lu en mémoire"}}</dt><dd>{{decimale .MemoirePct}} %{{if .MemoireBasse}} <small class="doux" title="{{t "La mémoire donnée à la base est peut-être trop petite (shared_buffers, innodb_buffer_pool_size)."}}">{{t "un peu bas"}}</small>{{end}}</dd></div>{{end}}
-{{if .Verrous}}<div><dt title="{{t "Deux transactions qui s'attendent l'une l'autre : la base en annule une"}}">{{t "Interblocages, 24 h"}}</dt><dd>{{printf "%.0f" .Verrous}}</dd></div>{{end}}
-{{if .Taille}}<div><dt>{{t "Taille"}}</dt><dd>{{taille .Octets}}{{if and .PriseConnue (ge .PriseOctets 1048576)}} <small class="doux">+ {{taille .PriseOctets}} {{t "en 7 jours"}}</small>{{end}}</dd></div>{{end}}
-{{if .Copies}}<div><dt>{{t "Copies branchées"}}</dt><dd>{{.Copies}}</dd></div>{{end}}
-{{range .Replication}}<div><dt>{{t "Copie de"}} {{with .Source}}{{.}}{{else}}{{t "la base principale"}}{{end}}</dt><dd>{{if .Arretee}}<span class="pastille erreur">{{t "arrêtée"}}</span>{{else if lt .Retard 0.0}}<span class="doux">–</span>{{else if lt .Retard 1.0}}{{t "à jour"}}{{else}}{{t "retard"}} {{duree .Duree}}{{end}}</dd></div>{{end}}
-{{if and $d.SauvegardesSuivies .ExportAttendu}}<div><dt title="{{t "Sauvegarde faite pour la base elle-même (pg_dump, mysqldump, mongodump…), en plus de la copie de la machine"}}">{{t "Export de la base"}}</dt><dd>{{with .Export}}{{template "export-base" .}}{{else}}<span class="doux">{{t "aucun connu"}}</span>{{end}}</dd></div>{{end}}
-</dl>{{end}}
-{{if and $d.SauvegardesSuivies .ExportAttendu (not .Export) .Conteneur $.Admin}}{{template "faire-export" .}}{{end}}
-{{if .MontrerTailles}}<details class="base-tailles"><summary>{{t "Taille de chaque base"}}</summary><ul>{{range .Tailles}}<li><span>{{.Nom}}</span><b>{{taille .Octets}}</b>{{if .Connue}}<small class="doux">{{if ge .Prise 1048576}}+ {{taille .Prise}} {{t "en 7 jours"}}{{else}}{{t "stable sur 7 jours"}}{{end}}</small>{{end}}</li>{{end}}</ul>{{if .TaillesDePlus}}<small class="doux">{{tf "et %d autre(s)" .TaillesDePlus}}</small>{{end}}</details>{{end}}
-<div class="pied-app"><a href="{{.Courbes}}">{{t "Courbes"}}</a>{{if .Conteneur}}<a href="{{.LienConteneur}}">{{t "Conteneur"}}</a><a href="{{.LienLogs}}">{{t "Logs"}}</a>{{end}}<a href="/alerts?machine={{.Machine}}">{{t "Alertes"}}</a></div>
+{{template "corps-base" (dict "B" . "D" $d "Admin" $.Admin)}}
 </section>{{end}}</div>{{end}}
+{{with $d.Repliees}}<section class="carte bases-calmes" id="bases-calmes"><h2>{{ic "ok"}}{{tf "%d bases qui vont bien" (len .)}}</h2>
+{{range .}}<details class="base-calme" id="{{.Ancre}}"><summary><b>{{.Titre}}</b> <small class="doux">{{.Machine}} · {{.Moteur}}{{with .Version}} {{.}}{{end}}</small><span class="faits">{{if .Max}}<small class="doux">{{t "Connexions ouvertes"}}</small> {{printf "%.0f" .Connexions}} / {{printf "%.0f" .Max}}{{end}}</span><span class="faits">{{if .Taille}}<small class="doux">{{t "Taille"}}</small> {{taille .Octets}}{{end}}</span></summary>
+<div class="app base">{{template "corps-base" (dict "B" . "D" $d "Admin" $.Admin)}}</div></details>{{end}}</section>{{end}}{{end}}
 {{if $d.ASuivre}}<section class="carte" id="docker"><h2>{{ic "conteneur"}}{{t "Trouvées sous Docker, pas encore suivies"}} ({{len $d.ASuivre}})</h2>
 <p>{{t "Un seul bloc à coller sur la machine. Ni port à ouvrir, ni collecteur : la base apparaît plus haut dans les deux minutes."}}</p>
 <div class="bases-docker">{{range $i, $b := $d.ASuivre}}<details><summary><b>{{$b.Nom}}</b> <span class="doux">{{$b.Machine}} · {{$b.Moteur}}{{with $b.Version}} {{.}}{{end}}</span>
@@ -115,3 +99,23 @@ REDIS_PASSWORD=…</pre></li>
 <p>{{t "La copie de la machine prend la base en pleine écriture. Un export est toujours cohérent, et permet de reprendre une seule base. À enregistrer dans"}} <code>/etc/cron.daily/export-{{$.NomExport}}</code>{{t ", puis chmod 700 :"}}</p>
 <pre class="journal-tache">{{.}}</pre>
 <p class="aide"><small>{{t "Ensuite, pour être prévenu s'il s'arrête : modèle « Sauvegarde » de la machine, fichier"}} <code>{{$.FichierExport}}</code>{{t ". Il doit aussi partir ailleurs : la copie de la machine suffit."}}</small></p></details>{{end}}{{end}}
+{{define "corps-base"}}{{with .B}}{{range .Raisons}}<p class="cause">{{t .Texte}}{{with .Detail}} {{.}}{{end}}</p>{{end}}
+{{if .Perdue}}<p class="doux">{{if .SansReponse}}{{t "Aucune réponse depuis plus de 7 jours."}}{{else if not .ReponduLe.IsZero}}{{t "Dernière réponse"}}{{t " : "}}{{quandS .ReponduLe}}{{end}}</p>{{end}}
+<div class="base-courbe" data-cadre-courbe="{{.Titre}}"><h3 data-base="{{.Titre}} · ">{{.TitreCourbe}}</h3>{{with .Courbe}}{{template "courbe-interactive" .}}{{else}}<p class="vide">{{t "Pas donnée par l'exporteur de ce moteur."}}</p>{{end}}</div>
+{{if and (not .Muette) .Max}}<dl class="base-faits">
+<div><dt>{{t "Connexions ouvertes"}}</dt><dd>{{printf "%.0f" .Connexions}} / {{printf "%.0f" .Max}} <span class="mini-barre {{if ge .Part 85.0}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .Part}}"></u></i></span></dd></div>
+<div><dt>{{if .Postgres}}{{t "Transactions"}}{{else if .Redis}}{{t "Commandes"}}{{else if .Mongo}}{{t "Opérations"}}{{else}}{{t "Requêtes"}}{{end}}</dt><dd>{{decimale .Requetes}} /s</dd></div>
+{{if and .SQL (not .Postgres)}}<div><dt>{{t "Requêtes lentes, 1 h"}}</dt><dd>{{printf "%.0f" .Lentes}}</dd></div>{{end}}
+{{if .MemOctets}}<div><dt title="{{if .Mongo}}{{t "Cache de MongoDB (WiredTiger) : il se remplit, c'est normal"}}{{else}}{{t "Sans limite (maxmemory), Redis peut prendre toute la mémoire de la machine"}}{{end}}">{{t "Mémoire"}}</dt><dd>{{taille .MemoireOctets}}{{if .MemMax}} / {{taille .MemoireMax}} <span class="mini-barre {{if and .Redis (ge .PartMemoire 90.0)}}attention{{end}}"><i><u class="largeur-{{printf "%.0f" .PartMemoire}}"></u></i></span>{{else}} <small class="doux">{{t "sans limite"}}</small>{{end}}</dd></div>{{end}}
+{{if .Redis}}<div><dt title="{{t "Clés supprimées avant leur date, faute de place. Normal pour un cache ; beaucoup : lui donner plus de mémoire"}}">{{t "Clés chassées, 24 h"}}</dt><dd>{{printf "%.0f" .Chassees}}</dd></div>
+{{if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures qui ont trouvé la clé (dernière heure)"}}">{{t "Trouvé dans le cache"}}</dt><dd>{{decimale .MemoirePct}} %</dd></div>{{end}}
+{{else if ge .Memoire 0.0}}<div><dt title="{{t "Part des lectures trouvées en mémoire, sans aller sur le disque (dernière heure)"}}">{{t "Lu en mémoire"}}</dt><dd>{{decimale .MemoirePct}} %{{if .MemoireBasse}} <small class="doux" title="{{t "La mémoire donnée à la base est peut-être trop petite (shared_buffers, innodb_buffer_pool_size)."}}">{{t "un peu bas"}}</small>{{end}}</dd></div>{{end}}
+{{if .Verrous}}<div><dt title="{{t "Deux transactions qui s'attendent l'une l'autre : la base en annule une"}}">{{t "Interblocages, 24 h"}}</dt><dd>{{printf "%.0f" .Verrous}}</dd></div>{{end}}
+{{if .Taille}}<div><dt>{{t "Taille"}}</dt><dd>{{taille .Octets}}{{if and .PriseConnue (ge .PriseOctets 1048576)}} <small class="doux">+ {{taille .PriseOctets}} {{t "en 7 jours"}}</small>{{end}}</dd></div>{{end}}
+{{if .Copies}}<div><dt>{{t "Copies branchées"}}</dt><dd>{{.Copies}}</dd></div>{{end}}
+{{range .Replication}}<div><dt>{{t "Copie de"}} {{with .Source}}{{.}}{{else}}{{t "la base principale"}}{{end}}</dt><dd>{{if .Arretee}}<span class="pastille erreur">{{t "arrêtée"}}</span>{{else if lt .Retard 0.0}}<span class="doux">–</span>{{else if lt .Retard 1.0}}{{t "à jour"}}{{else}}{{t "retard"}} {{duree .Duree}}{{end}}</dd></div>{{end}}
+{{if and $.D.SauvegardesSuivies .ExportAttendu}}<div><dt title="{{t "Sauvegarde faite pour la base elle-même (pg_dump, mysqldump, mongodump…), en plus de la copie de la machine"}}">{{t "Export de la base"}}</dt><dd>{{with .Export}}{{template "export-base" .}}{{else}}<span class="doux">{{t "aucun connu"}}</span>{{end}}</dd></div>{{end}}
+</dl>{{end}}
+{{if and $.D.SauvegardesSuivies .ExportAttendu (not .Export) .Conteneur $.Admin}}{{template "faire-export" .}}{{end}}
+{{if .MontrerTailles}}<details class="base-tailles"><summary>{{t "Taille de chaque base"}}</summary><ul>{{range .Tailles}}<li><span>{{.Nom}}</span><b>{{taille .Octets}}</b>{{if .Connue}}<small class="doux">{{if ge .Prise 1048576}}+ {{taille .Prise}} {{t "en 7 jours"}}{{else}}{{t "stable sur 7 jours"}}{{end}}</small>{{end}}</li>{{end}}</ul>{{if .TaillesDePlus}}<small class="doux">{{tf "et %d autre(s)" .TaillesDePlus}}</small>{{end}}</details>{{end}}
+<div class="pied-app">{{if eq .Etat "ok"}}<a href="{{lienMachine .Machine}}">{{t "Machine"}}</a>{{end}}<a href="{{.Courbes}}">{{t "Courbes"}}</a>{{if .Conteneur}}<a href="{{.LienConteneur}}">{{t "Conteneur"}}</a><a href="{{.LienLogs}}">{{t "Logs"}}</a>{{end}}<a href="/alerts?machine={{.Machine}}">{{t "Alertes"}}</a></div>{{end}}{{end}}

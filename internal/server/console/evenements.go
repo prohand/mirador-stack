@@ -10,6 +10,7 @@ import (
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/flotte"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,8 +56,30 @@ type evenement struct {
 	Texte, Objet, Lien string
 	Machine            string // pour le filtre (vide : général)
 	Auto               bool   // réglage fait par mirador lui-même
+	Qui                string // auteur d'un réglage
 	// tr : de quoi réécrire Texte dans une autre langue (SPEC § 159).
 	tr texteEv
+}
+
+// Ou : colonne de droite de la page. Un réglage dit déjà son objet dans sa
+// phrase, une maintenance sa cible : seule leur machine est montrée, jamais
+// « machine:2 », « site:maison » ni un numéro (SPEC § 567).
+func (e evenement) Ou() string {
+	if e.Machine != "" || e.Type == evReglage || e.Type == evMaintenance {
+		return e.Machine
+	}
+	return e.Objet
+}
+
+// cibleEnMots : « machine:nas » devient « nas », « site:maison » « site maison ».
+func cibleEnMots(cible string) string {
+	if s, ok := strings.CutPrefix(cible, "machine:"); ok {
+		return s
+	}
+	if s, ok := strings.CutPrefix(cible, "site:"); ok {
+		return "site " + s
+	}
+	return cible
 }
 
 // Titre et Classe : pour l'affichage.
@@ -333,9 +356,9 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 				machine = ""
 			}
 			jusqua := time.Unix(fi, 0).In(fuseau.Load()).Format("02/01 15:04")
-			texte := nouveauTexteEv("Maintenance de %s jusqu'à %s (%s)", donnee(cible), donnee(jusqua), donnee(auteur))
+			texte := nouveauTexteEv("Maintenance de %s jusqu'à %s (%s)", donnee(cibleEnMots(cible)), donnee(jusqua), donnee(auteur))
 			if com != "" {
-				texte = nouveauTexteEv("Maintenance de %s jusqu'à %s (%s) : %s", donnee(cible), donnee(jusqua), donnee(auteur), donnee(com))
+				texte = nouveauTexteEv("Maintenance de %s jusqu'à %s (%s) : %s", donnee(cibleEnMots(cible)), donnee(jusqua), donnee(auteur), donnee(com))
 			}
 			ajouter(evenement{Le: time.Unix(d, 0), Type: evMaintenance, Objet: cible, Lien: "/mute", Machine: machine}.avecTexte(texte))
 		}
@@ -396,12 +419,13 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			}
 			machine := noms[strings.SplitN(objet, " ", 2)[0]]
 			phrase := phraseAuditEv(remplacerPortees(phraseAudit(action, objet), noms), action, remplacerPortees(objet, noms))
-			texte := nouveauTexteEv("%s", phrase)
+			texte, auto := nouveauTexteEv("%s", phrase), qui == "mirador" || qui == "auto"
+			qui = strings.TrimPrefix(qui, "web:")
 			if qui != "" {
-				texte = nouveauTexteEv("%s (%s)", phrase, donnee(strings.TrimPrefix(qui, "web:")))
+				texte = nouveauTexteEv("%s (%s)", phrase, donnee(qui))
 			}
 			ajouter(evenement{Le: time.Unix(le, 0), Type: evReglage, Objet: objet, Lien: "/audit", Machine: machine,
-				Auto: qui == "mirador" || qui == "auto"}.avecTexte(texte))
+				Auto: auto, Qui: qui}.avecTexte(texte))
 		}
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
 		_ = rows.Close()
@@ -444,7 +468,51 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 
 type jourEvenements struct {
 	Titre  string
-	Lignes []evenement
+	Lignes []ligneEvenement
+}
+
+// ligneEvenement : un événement, ou des réglages qui se suivent réunis en une
+// ligne à déplier (SPEC § 567), le plus récent d'abord.
+type ligneEvenement struct {
+	evenement
+	Groupe []evenement
+}
+
+// reglagesReunis : à partir de ce nombre, les réglages qui se suivent sont
+// réunis : une séance de réglages cachait les pannes du jour.
+const reglagesReunis = 3
+
+// reunirReglages : les lignes d'un jour, réglages voisins réunis.
+func reunirReglages(evs []evenement) []ligneEvenement {
+	var out []ligneEvenement
+	for i := 0; i < len(evs); {
+		j := i
+		for j < len(evs) && evs[j].Type == evReglage {
+			j++
+		}
+		if j-i >= reglagesReunis {
+			out = append(out, ligneEvenement{evenement: evs[i], Groupe: evs[i:j]})
+			i = j
+			continue
+		}
+		out = append(out, ligneEvenement{evenement: evs[i]})
+		i++
+	}
+	return out
+}
+
+// Premier : le plus ancien réglage du groupe.
+func (l ligneEvenement) Premier() evenement { return l.Groupe[len(l.Groupe)-1] }
+
+// Auteurs : qui a fait les réglages du groupe, sans doublon.
+func (l ligneEvenement) Auteurs() string {
+	var noms []string
+	for _, e := range l.Groupe {
+		if e.Qui != "" && !slices.Contains(noms, e.Qui) {
+			noms = append(noms, e.Qui)
+		}
+	}
+	return strings.Join(noms, ", ")
 }
 
 type donneesEvenements struct {
@@ -496,12 +564,23 @@ func (c *Console) pageEvenements(q *req) {
 	}
 	d.Total = len(evs)
 	loc := fuseau.Load()
-	for _, e := range evs {
-		titre := jourLisibleL(q.l, e.Le.In(loc), q.t.In(loc))
-		if n := len(d.Jours); n == 0 || d.Jours[n-1].Titre != titre {
-			d.Jours = append(d.Jours, jourEvenements{Titre: titre})
+	// Réglages demandés (type choisi) ou élément précis : rien n'est réuni.
+	reunir := d.Type != evReglage && d.Element == ""
+	for i := 0; i < len(evs); {
+		titre, j := jourLisibleL(q.l, evs[i].Le.In(loc), q.t.In(loc)), i+1
+		for j < len(evs) && jourLisibleL(q.l, evs[j].Le.In(loc), q.t.In(loc)) == titre {
+			j++
 		}
-		d.Jours[len(d.Jours)-1].Lignes = append(d.Jours[len(d.Jours)-1].Lignes, e)
+		jour := jourEvenements{Titre: titre}
+		if reunir {
+			jour.Lignes = reunirReglages(evs[i:j])
+		} else {
+			for _, e := range evs[i:j] {
+				jour.Lignes = append(jour.Lignes, ligneEvenement{evenement: e})
+			}
+		}
+		d.Jours = append(d.Jours, jour)
+		i = j
 	}
 	if rows, err := c.db.QueryContext(ctx, `SELECT nom FROM machines WHERE statut = 'approuvee' ORDER BY nom`); err == nil {
 		for rows.Next() {

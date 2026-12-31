@@ -297,7 +297,7 @@ func pucesTacheL(l i18n.Langue, r taches.Releve) []puceTache {
 		out = append(out, puceTache{i18n.Tf(l, "planning Proxmox : %s", r.Planning), ""})
 	}
 	if r.Commentaire != "" {
-		out = append(out, puceTache{"« " + r.Commentaire + " »", ""})
+		out = append(out, puceTache{entreGuillemets(l, r.Commentaire), ""})
 	}
 	return out
 }

@@ -16,10 +16,10 @@
 <p class="aide"><small>{{t "Certificat : celui de vos sondes HTTPS qui finit en premier. « – » : pas mesuré. Alerte 30 jours puis 7 jours avant la fin d'un domaine."}}</small></p>
 {{else}}<p class="vide">{{t "Aucun domaine pour l'instant : ils viennent des sondes (adresse d'un site), des serveurs de messagerie, et de la liste ci-dessous."}}</p>{{end}}</section></div>
 
-{{template "dom-changements" $d}}
+{{template "dom-changements" (dict "D" $d "Seul" false)}}
 
 {{if $m.Possible}}
-{{template "dom-certificats" (dict "D" $d "Admin" .Admin)}}
+{{template "dom-certificats" (dict "D" $d "Admin" .Admin "Seul" false)}}
 
 {{if .Admin}}<details class="carte" id="domaines-suivis"{{if or (not $d.Lignes) (index $.Saisie "domaines")}} open{{end}}><summary><h2 class="enligne">{{ic "plus"}}{{t "Domaines à surveiller"}}</h2></summary>
 <p>{{t "Leur DNS est lu une fois par jour : serveurs, SPF, DKIM, DMARC, DNSSEC, CAA. Une alerte part si les serveurs DNS changent."}}</p>

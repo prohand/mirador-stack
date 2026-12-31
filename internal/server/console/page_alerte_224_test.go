@@ -40,7 +40,7 @@ func TestPageAlerte224(t *testing.T) {
 			t.Errorf("alerte oui/non : %q absent", attendu)
 		}
 	}
-	if strings.Contains(corps, "Valeur au début / max / dernière") {
+	if strings.Contains(corps, "<th>Valeur</th>") {
 		t.Error("alerte oui/non : valeurs 0 / 0 / 0 affichées")
 	}
 	if b.c.lecteur != nil && !strings.Contains(corps, "En alerte sur 24 h") {
@@ -51,7 +51,7 @@ func TestPageAlerte224(t *testing.T) {
 		t.Error("actions pas sous le titre")
 	}
 	_, corps, _ = b.get(c, inserer("DisqueTest"))
-	if !strings.Contains(corps, "Valeur au début / max / dernière") {
+	if !strings.Contains(corps, "<th>Valeur</th>") {
 		t.Error("alerte à seuil : valeur absente")
 	}
 	if strings.Contains(corps, "En alerte sur 24 h") {

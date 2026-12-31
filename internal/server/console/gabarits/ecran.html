@@ -12,7 +12,7 @@
 <script src="{{statique "recharge-page.js"}}" data-intervalle="30" data-flux defer></script>
 {{/* Ajustement à l'écran, plein écran, curseur caché (SPEC § 235). */}}<script src="{{statique "ecran-mural.js"}}" defer></script>
 </head>
-<body class="ecran-mural">
+{{/* Rien à cliquer sur un grand écran : adresses et noms en texte (SPEC § 562). */}}<body class="ecran-mural" data-sans-fiche>
 {{template "contenu" .}}
 </body>
 </html>

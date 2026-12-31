@@ -3141,3 +3141,18 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Écarté** : réécrire les anciennes lignes du journal. L'affichage seulement change ; l'export CSV garde ce qui a été enregistré.
 
 **Menaces** : cibles, commentaires et noms viennent de saisies ou d'équipements ; ils sont échappés par le gabarit, et aucun HTML n'est fabriqué à la main. Compte « lecture » : les valeurs réservées sont masquées avant d'être relues, donc jamais découpées. Un texte d'une forme inconnue est montré tel quel : rien n'est perdu ni deviné. **Coût** : 2 à 4 µs par ligne du journal ; aucune lecture de plus ; feuille de style +0,15 Ko compressée ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestCibleEnClair`, `TestAuditTextesEnClair`, `TestAuditListesEnClair`, `TestActionsAuditOntUnePhrase`, `TestPageSourdineEnClair`, `TestPlusDePlurielsEntreParentheses`.
+
+## 567. Alerte, événements, bases, conteneur, domaine et mises à jour des agents plus clairs (demande du 31/12) **[À valider]**
+
+- **Page d'une alerte** : « Acquitter » et « Silence » n'y sont plus qu'une fois, en haut, avec le commentaire, « 7 jours » et les liens vers une autre durée. Bloc État : plus de lignes vides ou répétées ; valeurs dites avec leur moment (« au début 80 · plus haut 95 · maintenant 82 »). Le sélecteur passe dans « Étiquettes brutes ».
+- **Événements** : à partir de trois réglages qui se suivent le même jour, une seule ligne à déplier, avec le nombre et les auteurs. Rien n'est réuni quand on choisit le type « Réglage » ou un élément précis. Colonne de droite : la machine, ou rien (avant : « machine:2 physique », « 2 »).
+- **Bases de données** : grandes cartes pour celles à regarder. Au-dessus de deux qui vont bien, celles-ci tiennent en une ligne chacune (connexions, taille), à déplier. Un lien vers une base ouvre sa ligne.
+- **Conteneur** : les changements de sa machine sont à part, sous « Sur sa machine ». « Alertes en cours » n'est montré que s'il y en a une ; « Dernières alertes » dit le reste.
+- **Domaine** : plus de colonne « Domaine » quand toutes les lignes parlent du même.
+- **Mises à jour des agents** : les machines en premier, celles en échec ou en retard d'abord ; celles à jour sont repliées avec leur nombre, sauf si un filtre est choisi. « Déployer par vagues » est replié tant que rien n'est lancé.
+- **Textes** : « 3 machine(s) » et « 5 invité(s) » accordés sur Intégrations ; en anglais, six noms de règles traduits et guillemets anglais. Un test refuse une règle fournie sans nom anglais.
+- **Imprimé** : réglages réunis et machines à jour sont montrés en entier.
+- **Adresses** : celle du sélecteur d'une alerte ouvre sa fiche ; l'écran mural, laissé en texte (SPEC § 562), porte la marque qui le dit à l'essai des navigateurs.
+- **Écarté** : réunir les réglages par auteur. Deux personnes qui règlent en même temps donneraient des lignes entremêlées ; les noms sont dits sur la ligne.
+
+**Menaces** : aucune action nouvelle. Le silence de 7 jours demande toujours le code 2FA, vérifié par le serveur. Commentaires, auteurs et noms sont échappés par le gabarit. Compte « lecture » : aucun bouton de plus, valeurs réservées toujours masquées. **Coût** : aucune lecture de plus dans la base ; les courbes des bases repliées ne sont demandées qu'à l'ouverture ; feuille de style +0,75 Ko compressée ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestValeursAlerte`, `TestPageAlerteSansDoublon`, `TestReunirReglages`, `TestPageEvenementsReglages`, `TestBasesRepliees`, `TestFicheConteneurEvenementsMachine`, `TestDomaineUnSeulNom`, `TestMajARegarder`, `TestNomsDeReglesEnAnglais`.

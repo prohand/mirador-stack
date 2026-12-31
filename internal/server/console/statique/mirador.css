@@ -7279,3 +7279,50 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 @media print { .fiche-ip, .lien-nom { text-decoration: none; } .fiche-icone { display: none; } }
 .rq-puce a.fiche-icone { margin-left: 2px; }
 .rq-puce a.fiche-icone:hover { color: var(--accent-texte); }
+
+/* Six pages plus claires (SPEC § 567). */
+/* Page d'une alerte : commentaire et durées dans le menu du bouton. */
+.actions-tete-alerte .menu-silence { position: relative; }
+.actions-tete-alerte .menu-silence .menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; margin: 0; width: 320px; padding: 14px; gap: 10px;
+  background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; box-shadow: var(--relief-3); }
+.actions-tete-alerte .menu-silence .menu > :is(label, .durees, small) { flex: 1 0 100%; }
+.actions-tete-alerte .menu-silence .menu input { width: 100%; box-sizing: border-box; }
+.actions-tete-alerte .menu-silence .durees { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions-tete-alerte .menu-silence .menu button { padding: 5px 10px; font-size: 13px; }
+.actions-tete-alerte .menu-silence .menu a { padding: 3px 0; font-size: 13px; }
+/* Réglages qui se suivent : une ligne à déplier. */
+.ev-groupe > summary { cursor: pointer; list-style: none; }
+.ev-groupe > summary::-webkit-details-marker { display: none; }
+.ev-groupe > summary b::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--doux); }
+.ev-groupe[open] > summary b::before { content: "▾"; }
+.ev-groupe > summary:hover { background: var(--survol); }
+.ev-groupe > div.ev-ligne { padding-left: 12px; box-shadow: inset 2px 0 0 var(--bord); }
+.ev-machine { margin: 18px 0 6px; font-size: 14px; }
+/* Bases qui vont bien : une ligne chacune. */
+.bases-calmes { padding-bottom: 6px; }
+.base-calme { border-top: 1px solid var(--bord-doux); scroll-margin-top: 70px; }
+.base-calme > summary { display: grid; grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 4px 14px; align-items: baseline; padding: 11px 0; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.base-calme > summary::-webkit-details-marker { display: none; }
+.base-calme > summary::before { content: "▸"; color: var(--doux); }
+.base-calme[open] > summary::before { content: "▾"; }
+.base-calme > summary:hover { background: var(--survol); }
+.base-calme .faits { font-variant-numeric: tabular-nums; }
+.base-calme > .app { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 14px 30px; max-width: 760px; }
+/* Mises à jour des agents : machines à jour repliées. */
+.maj-ajour > summary { display: flex; align-items: center; gap: 8px; padding: 10px 0; cursor: pointer; list-style: none; }
+.maj-ajour > summary::-webkit-details-marker { display: none; }
+.maj-ajour > summary::before { content: "▸"; color: var(--doux); }
+.maj-ajour[open] > summary::before { content: "▾"; }
+.table-maj + .maj-ajour, .defile + .maj-ajour { margin-top: 6px; }
+@media (max-width: 640px) {
+  .actions-tete-alerte { position: relative; }   /* le menu prend la largeur de la barre, quel que soit son bouton */
+  .actions-tete-alerte .menu-silence { position: static; }
+  .actions-tete-alerte .menu-silence .menu { width: auto; right: 0; }
+  .actions-tete-alerte .menu-silence .menu button { min-height: 40px; }
+  .actions-tete-alerte .menu-silence .menu a { padding: 8px 0; }
+  .base-calme > summary { grid-template-columns: 16px minmax(0, 1fr); }
+  .base-calme > summary > :nth-child(n+2) { grid-column: 2; }
+  .base-calme > .app { padding-left: 0; }
+}
+/* Imprimé : ce qui est replié est montré (sauf le détail des bases qui vont bien : la ligne suffit). */
+@media print { :is(.ev-groupe, .maj-ajour)::details-content { content-visibility: visible; display: contents; } .actions-tete-alerte { display: none; } }

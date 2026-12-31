@@ -962,7 +962,7 @@ func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alert
 		}
 		if s.ChampJSON != "" {
 			if s.ValeurJSON != "" {
-				p = append(p, puceTache{"JSON " + s.ChampJSON + " = « " + s.ValeurJSON + " »", ""})
+				p = append(p, puceTache{"JSON " + s.ChampJSON + " = " + entreGuillemets(l, s.ValeurJSON), ""})
 			} else {
 				p = append(p, puceTache{"JSON " + s.ChampJSON, ""})
 			}
