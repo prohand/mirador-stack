@@ -5,9 +5,9 @@ package console
 import (
 	"math"
 	"net/url"
-	"strconv"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -81,11 +81,11 @@ func (h horlogeMachine) Classe() string {
 	return "attention"
 }
 
-func (h horlogeMachine) csvEcart() string {
+func (h horlogeMachine) csvEcart(l i18n.Langue) string {
 	if !h.EcartConnu {
 		return ""
 	}
-	return strconv.FormatFloat(h.Ecart.Seconds(), 'f', 1, 64)
+	return nombreTableur(l, h.Ecart.Seconds(), 1)
 }
 
 // filtreHeure : un état et son nombre de machines.

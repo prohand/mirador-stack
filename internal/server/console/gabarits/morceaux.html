@@ -23,7 +23,7 @@
 </div>{{end}}
 {{/* Une pastille de tuile machine : T la tuile, K le problème (voir tuileMachine.Pastilles). */}}{{define "pastille-tuile"}}{{$t := .T}}{{$m := .T.M}}{{if eq .K "jamais"}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>
 {{else if eq .K "muette"}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS $t.VuLe))}}</span>
-{{else if eq .K "maj"}}<a class="pastille erreur" href="/machines/{{$t.Nom}}#maj" title="{{$t.MajEchec}}">{{t "Mise à jour en échec"}}</a>
+{{else if eq .K "maj"}}<a class="pastille erreur" href="/machines/{{$t.Nom}}#maj" title="{{t $t.MajEchec}}">{{t "Mise à jour en échec"}}</a>
 {{else if eq .K "alertes"}}{{if and (eq $m.Alertes 1) $m.AlerteNom}}<a class="pastille raison {{$m.ClasseAlertes}}" href="/alerts/{{$m.AlerteID}}">{{t $m.AlerteNom}}</a>{{else}}<a class="pastille {{$m.ClasseAlertes}}" href="/alerts?machine={{$t.Nom}}">{{$m.Alertes}} {{accord $m.Alertes "alerte(s)"}}</a>{{end}}
 {{else if eq .K "prises"}}<a class="pastille" href="{{lienMachine $t.Nom}}" title="{{tf `%d alerte(s) prise(s) en charge` $m.Prises}}">{{tf "%d prise(s) en charge" $m.Prises}}</a>
 {{else if eq .K "disque"}}<span class="pastille {{if $m.PleinUrgent}}erreur{{else}}attention{{end}}"{{with $m.PleinOu}} title="{{.}}"{{end}}>{{t "Disque"}} {{t $m.PleinDans}}</span>

@@ -1177,7 +1177,7 @@ type Page struct {
 	Admin         bool
 	CSRF          string
 	Flash, Alerte string
-	ParEnvoi      bool              // page rendue par un envoi (38-changed-meanwhile.js)
+	ParEnvoi      bool              // page rendue par un envoi (39-changed-meanwhile.js)
 	Saisie        map[string]string // texte d'un formulaire refusé, réaffiché une fois
 	ModeOmbre     bool
 	ModeAdmin     string // heure de fin du mode administration (vide : fermé)

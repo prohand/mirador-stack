@@ -3,6 +3,7 @@
 package console
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html/template"
@@ -67,7 +68,7 @@ func (c *Console) pageServices(q *req) {
 	if q.r.URL.Query().Get("nom") != "" {
 		toutes, _ = servicesmetier.Lire(ctx, c.db)
 	}
-	etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, c.sondesReglees(ctx), svcs, q.t)
+	etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, c.sondesReglees(ctx), c.machinesEnregistrees(ctx), svcs, q.t)
 	infos := c.infosAppsL(ctx, q.l, etats, q.t)
 	debut := q.t.Add(-30 * 24 * time.Hour)
 	pannes := c.pannes(ctx, r.ReglesPanne, debut, q.t)
@@ -181,6 +182,21 @@ func (c *Console) postServices(q *req) {
 // l'apostrophe (html/template l'écrirait &#39;).
 func texteSansEchapperApostrophe(s string) template.HTML {
 	return template.HTML(strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;").Replace(s)) // #nosec G203 -- &, <, > et " échappés juste avant
+}
+
+// machinesEnregistrees : toutes les machines, même pour un compte limité à un
+// site (sinon une machine d'un autre site passerait pour supprimée). Seuls les
+// éléments déjà montrés s'en servent. nil : liste illisible.
+func (c *Console) machinesEnregistrees(ctx context.Context) map[string]bool {
+	ms, err := c.machines(sansPerimetre(ctx))
+	if err != nil {
+		return nil
+	}
+	out := make(map[string]bool, len(ms))
+	for _, m := range ms {
+		out[m.Nom] = true
+	}
+	return out
 }
 
 // lecteurServices : lecteur des métriques pour servicesmetier.Calculer, ou

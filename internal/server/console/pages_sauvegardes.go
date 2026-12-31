@@ -1050,7 +1050,7 @@ func retourSauvegardes(r string) bool {
 //   - essai_… : essais de restauration (essais_restauration.go).
 func (c *Console) postVueSauvegardes(q *req) {
 	if !c.sauvegardesActif() {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "sauvegardes")
 		return
 	}
 	ctx := q.r.Context()

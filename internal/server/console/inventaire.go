@@ -4,8 +4,6 @@ package console
 
 import (
 	"context"
-	"encoding/csv"
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -277,20 +275,17 @@ func (c *Console) pageInventaire(q *req) {
 // inventaireCSV : une ligne par machine (valeurs venues des machines :
 // protégées contre les formules des tableurs, comme l'audit).
 func (c *Console) inventaireCSV(q *req, lignes []inventaireMachine, es map[string]*echeanceMachine) {
-	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	q.w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="mirador-inventaire-%s.csv"`, q.t.Format("2006-01-02")))
-	w := csv.NewWriter(q.w)
-	titres := []string{q.T("Machine"), q.T("Site"), q.T("Fabricant"), q.T("Modèle matériel"), q.T("Type"), q.T("Carte mère"), q.T("BIOS"),
-		q.T("Date du BIOS"), q.T("Processeur"), q.T("Cœurs"), q.T("Mémoire (octets)"), q.T("Système"), q.T("Noyau"), q.T("Architecture"),
-		q.T("Mise à l'heure (NTP)"), q.T("Serveur de temps"), q.T("Écart d'heure (secondes)")}
+	titres := []string{"Machine", "Site", "Fabricant", "Modèle matériel", "Type", "Carte mère", "BIOS",
+		"Date du BIOS", "Processeur", "Cœurs", "Mémoire (octets)", "Système", "Noyau", "Architecture",
+		"Mise à l'heure (NTP)", "Serveur de temps", "Écart d'heure (secondes)"}
 	if es != nil { // module « Garantie et fin de support » coché
-		titres = append(titres, q.T("Fin de support"), q.T("Fin de garantie"), q.T("Note de garantie"))
+		titres = append(titres, "Fin de support", "Fin de garantie", "Note de garantie")
 	}
-	_ = w.Write(titres)
+	w := csvTableur(q, "mirador-inventaire-"+q.t.Format("2006-01-02")+".csv", titres...)
 	for _, x := range lignes {
 		ligne := []string{csvSur(x.Machine), csvSur(x.Site), csvSur(x.Fabricant), csvSur(x.Modele), csvSur(x.Type), csvSur(x.CarteMere),
 			csvSur(x.BIOS), csvSur(x.BIOSDate), csvSur(x.Processeur), strconv.Itoa(x.Coeurs), strconv.FormatFloat(x.memoireOctets, 'f', 0, 64),
-			csvSur(x.Systeme), csvSur(x.Noyau), csvSur(x.Architecture), q.T(x.Horloge.Libelle()), csvSur(x.Horloge.Serveur), x.Horloge.csvEcart()}
+			csvSur(x.Systeme), csvSur(x.Noyau), csvSur(x.Architecture), q.T(x.Horloge.Libelle()), csvSur(x.Horloge.Serveur), x.Horloge.csvEcart(q.l)}
 		if es != nil {
 			var support, garantie, note string
 			if e := es[x.Machine]; e != nil {

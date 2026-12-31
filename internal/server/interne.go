@@ -251,8 +251,13 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	}
 
 	// Machines : décalage d'horloge, mise à jour en échec.
-	var noms []string // noms du parc (machine des alertes reçues par webhook)
+	var noms []string                // noms du parc (machine des alertes reçues par webhook)
+	var enregistrees map[string]bool // nil : liste illisible (applications, SPEC § 573)
 	if ms, err := flotte.ListerMachines(ctx, s.db); err == nil {
+		enregistrees = make(map[string]bool, len(ms))
+		for _, m := range ms {
+			enregistrees[m.Nom] = true
+		}
 		s.vus.remplacer(ms)                                             // vu_le relu chaque minute (SPEC § 46)
 		releves, _ := flotte.RelevesParCollecteur(ctx, s.db)            // équipements (nom → collecteur)
 		arrets, _ := flotte.ArretsRecents(ctx, s.db, t.Add(-time.Hour)) // SPEC § 559
@@ -343,7 +348,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		r, _ := notif.LireReglages(ctx, s.db)
 		sondes, _ := flotte.LireSondes(ctx, s.db) // erreur : toutes les séries comptent
 		etats := map[string]int{}
-		for _, e := range servicesmetier.Calculer(ctx, i.lecteur, s.alertes.EnCours(), r.ReglesPanne, sondes, svcs, t) {
+		for _, e := range servicesmetier.Calculer(ctx, i.lecteur, s.alertes.EnCours(), r.ReglesPanne, sondes, enregistrees, svcs, t) {
 			// Lecture en échec : le dernier état connu est gardé (SPEC § 307) ;
 			// rien d'écrit s'il n'y en a pas (serveur qui vient de démarrer).
 			dernier, connu := i.etatsApps[e.Nom]

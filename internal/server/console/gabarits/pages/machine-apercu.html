@@ -49,4 +49,4 @@
 {{if $a.Pings}}<li>{{$a.Pings}} {{accord $a.Pings "tâche(s) « ping »"}}{{if $s}}{{t " : "}}{{accord $a.Pings "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
 {{if $a.Equipements}}<li>{{$a.Equipements}} {{accord $a.Equipements "équipement(s) relevé(s) par ce collecteur"}}{{if $s}}{{t " : "}}{{accord $a.Equipements "gardé(s), mais plus relevé(s)"}}{{end}}</li>{{end}}
 {{if $a.Vagues}}<li>{{$a.Vagues}} {{accord $a.Vagues "vague(s) du déploiement en cours"}}{{if $s}}{{t " : "}}{{t "sans machine, elle met le déploiement en pause"}}{{end}}</li>{{end}}
-{{if $a.Applications}}<li>{{len $a.Applications}} {{accord (len $a.Applications) "application(s)"}}{{t " : "}}{{range $i, $x := $a.Applications}}{{if $i}}, {{end}}{{$x}}{{end}}{{if $s}} ({{t "la machine y reste écrite : à retirer"}}){{end}}</li>{{end}}{{end}}
+{{if $a.Applications}}<li>{{len $a.Applications}} {{accord (len $a.Applications) "application(s)"}}{{t " : "}}{{range $i, $x := $a.Applications}}{{if $i}}, {{end}}{{$x}}{{end}}{{if $s}} ({{t "la machine y reste écrite : à retirer, sinon elle passe en « Dégradée »"}}){{end}}</li>{{end}}{{end}}

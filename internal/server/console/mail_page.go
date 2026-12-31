@@ -5,7 +5,6 @@ package console
 import (
 	"cmp"
 	"context"
-	"encoding/csv"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -303,7 +302,7 @@ var periodesMail = []struct {
 // baseMail : le serveur choisi (« ?serveur= »), sinon le premier.
 func (c *Console) baseMail(q *req) (d donneesMail, ok bool) {
 	if c.opt.Messagerie == nil {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "mail")
 		return d, false
 	}
 	l, err := messagerie.LireReglages(q.r.Context(), c.db)
@@ -644,7 +643,7 @@ func (c *Console) pageMessage(q *req) {
 		return
 	}
 	if !d.Pret {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "mail")
 		return
 	}
 	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
@@ -653,7 +652,7 @@ func (c *Console) pageMessage(q *req) {
 		c.journal.Error("messagerie", "erreur", err)
 	}
 	if !trouve {
-		http.NotFound(q.w, q.r)
+		c.introuvable(q, "Message introuvable", "mail", "Ce message n'est plus gardé par Mirador, ou l'adresse est fausse.", lienAide{cheminMail, "Messagerie"})
 		return
 	}
 	if q.r.Header.Get("X-Requested-With") == "mirador" {
@@ -672,7 +671,7 @@ func (c *Console) csvMail(q *req) {
 		return
 	}
 	if !d.Pret {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "mail")
 		return
 	}
 	f, _, _ := c.filtreMail(q, &d)
@@ -682,11 +681,7 @@ func (c *Console) csvMail(q *req) {
 		c.erreurMail(q, err)
 		return
 	}
-	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-messages.csv"`)
-	q.w.Header().Set("Cache-Control", "no-store")
-	w := csv.NewWriter(q.w)
-	_ = w.Write([]string{"date", "sens", "de", "a", "boites", "sujet", "etat", "score", "taille", "ip", "dossiers", "numero", "message_id"})
+	w := csvTableur(q, "mirador-messages.csv", "Date", "Sens", "De", "À", "Boîtes", "Sujet", "État", "Score", "Taille (octets)", "Adresse IP", "Dossiers", "Numéro", "Message-ID")
 	for _, m := range l {
 		x := ligneMailDe(m)
 		var vers, boites, dossiers []string
@@ -697,7 +692,7 @@ func (c *Console) csvMail(q *req) {
 			}
 		}
 		_ = w.Write([]string{time.Unix(m.T, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05"), q.T(x.S.Nom), csvSur(m.Expediteur), csvSur(strings.Join(vers, " ")), csvSur(strings.Join(boites, " ")),
-			csvSur(m.Sujet), q.T(x.E.Nom), strconv.FormatFloat(m.Score, 'f', 1, 64), strconv.FormatInt(m.Taille, 10), m.IP, csvSur(strings.Join(dossiers, " | ")), m.Qid, csvSur(m.MsgID)})
+			csvSur(m.Sujet), q.T(x.E.Nom), nombreTableur(q.l, m.Score, 1), strconv.FormatInt(m.Taille, 10), m.IP, csvSur(strings.Join(dossiers, " | ")), m.Qid, csvSur(m.MsgID)})
 	}
 	w.Flush()
 }

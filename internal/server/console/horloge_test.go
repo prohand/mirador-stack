@@ -44,7 +44,7 @@ func TestHeureDuParc(t *testing.T) {
 	_, page, _ = b.get(adm, "/inventory?q=ntp.example&heure=nimporte")
 	pageContient(t, page, []string{`>bonne<`}, []string{`>arretee<`})
 	_, csv, _ := b.get(adm, "/inventory?format=csv&heure=bonne")
-	if !strings.Contains(csv, "à l'heure,ntp.example.org,0.3") || strings.Contains(csv, "decalee") || strings.Count(csv, "\n") != 3 {
+	if !strings.Contains(csv, "à l'heure;ntp.example.org;0,3") || strings.Contains(csv, "decalee") || strings.Count(csv, "\n") != 3 {
 		t.Errorf("CSV : %s", csv)
 	}
 	_, page, _ = b.get(adm, "/machines/bonne")

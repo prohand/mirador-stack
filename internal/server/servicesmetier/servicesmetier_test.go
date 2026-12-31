@@ -105,7 +105,7 @@ func TestCalculer(t *testing.T) {
 		{Nom: "Réseau", Composants: []Composant{{Sorte: Machine, Nom: "opnsense", Cle: true}, {Sorte: Conteneur, Nom: "docker01/inconnu"}}},
 	}
 	got := map[string]EtatService{}
-	for _, x := range Calculer(context.Background(), l, []alertes.Alerte{muet, disque}, []string{"AgentMuet"}, nil, services, time.Now()) {
+	for _, x := range Calculer(context.Background(), l, []alertes.Alerte{muet, disque}, []string{"AgentMuet"}, nil, nil, services, time.Now()) {
 		got[x.Nom] = x
 	}
 	attendus := map[string]int{"Domotique": Degrade, "Nextcloud": Panne, "Sauvegardes": Degrade, "Stockage": Panne, "Réseau": OK}
@@ -131,7 +131,7 @@ func TestCalculerSondesActives(t *testing.T) {
 		{Nom: "P", Composants: []Composant{{Sorte: Sonde, Nom: "Pause", Cle: true}}},
 		{Nom: "C", Composants: []Composant{{Sorte: Sonde, Nom: "Changee", Cle: true}}},
 	}
-	x := Calculer(context.Background(), l, nil, nil, sondes, services, time.Now())
+	x := Calculer(context.Background(), l, nil, nil, sondes, nil, services, time.Now())
 	if x[0].Etat != OK || x[0].Composants[0].Classe != "info" {
 		t.Errorf("sonde en pause : %+v", x[0])
 	}
@@ -161,7 +161,7 @@ func TestCalculerParCollecteur(t *testing.T) {
 		services = append(services, Service{Nom: x.Nom, Composants: []Composant{{Sorte: Sonde, Nom: x.Nom, Cle: true}}})
 	}
 	etats := func(l faux) (out []int) {
-		for _, x := range Calculer(context.Background(), l, nil, nil, sondes, services, time.Now()) {
+		for _, x := range Calculer(context.Background(), l, nil, nil, sondes, nil, services, time.Now()) {
 			out = append(out, x.Etat)
 		}
 		return out
@@ -171,7 +171,7 @@ func TestCalculerParCollecteur(t *testing.T) {
 	}
 	// Lecture de col1 en échec : seule A est incertaine, et garde son état.
 	l.echec = `instance="col1"`
-	r := Calculer(context.Background(), l, nil, nil, sondes, services, time.Now())
+	r := Calculer(context.Background(), l, nil, nil, sondes, nil, services, time.Now())
 	if r[0].Incertain != Panne || r[0].Etat != OK || r[0].Texte != "État inconnu" || r[0].AvecDernier(Panne) != Panne || r[0].AvecDernier(OK) != OK {
 		t.Errorf("A : %+v", r[0])
 	}
@@ -180,7 +180,7 @@ func TestCalculerParCollecteur(t *testing.T) {
 	}
 	// Élément secondaire illisible : « Dégradée » au plus.
 	services = []Service{{Nom: "X", Composants: []Composant{{Sorte: Sonde, Nom: "A"}, {Sorte: Sonde, Nom: "B", Cle: true}}}}
-	if x := Calculer(context.Background(), l, nil, nil, sondes, services, time.Now())[0]; x.AvecDernier(Panne) != Degrade {
+	if x := Calculer(context.Background(), l, nil, nil, sondes, nil, services, time.Now())[0]; x.AvecDernier(Panne) != Degrade {
 		t.Errorf("secondaire : %+v", x)
 	}
 }
@@ -195,7 +195,7 @@ func TestLectureParPaquets(t *testing.T) {
 		l.series["mirador_sonde_succes"] = append(l.series["mirador_sonde_succes"], e(1, "sonde", nom))
 		cs = append(cs, Composant{Sorte: Sonde, Nom: nom, Cle: true})
 	}
-	if x := Calculer(context.Background(), l, nil, nil, nil, []Service{{Nom: "X", Composants: cs}}, time.Now())[0]; x.Etat != OK || x.Incertain != OK {
+	if x := Calculer(context.Background(), l, nil, nil, nil, nil, []Service{{Nom: "X", Composants: cs}}, time.Now())[0]; x.Etat != OK || x.Incertain != OK {
 		t.Errorf("état %d, incertain %d", x.Etat, x.Incertain)
 	}
 	if len(lues) < 6 {
@@ -208,7 +208,7 @@ func TestLectureParPaquets(t *testing.T) {
 func TestCalculerSansEssai(t *testing.T) {
 	l := faux{series: map[string][]alertes.Echantillon{"mirador_sonde_succes": {e(0, "sonde", "HS")}}}
 	neuve := Composant{Sorte: Sonde, Nom: "Neuve", Cle: true}
-	for _, x := range Calculer(context.Background(), l, nil, nil, nil, []Service{
+	for _, x := range Calculer(context.Background(), l, nil, nil, nil, nil, []Service{
 		{Nom: "neuve", Composants: []Composant{neuve}},
 		{Nom: "panne", Composants: []Composant{neuve, {Sorte: Sonde, Nom: "HS", Cle: true}}},
 		{Nom: "conteneur", Composants: []Composant{neuve, {Sorte: Conteneur, Nom: "docker01/parti", Cle: true}}},
@@ -216,6 +216,34 @@ func TestCalculerSansEssai(t *testing.T) {
 		seule := x.Nom == "neuve"
 		if x.Etat != Panne || x.SansEssai != seule || (x.Texte == "État inconnu") != seule {
 			t.Errorf("%s : %d %q sans essai %v", x.Nom, x.Etat, x.Texte, x.SansEssai)
+		}
+	}
+}
+
+// Machine supprimée (SPEC § 573) : plus jamais « OK » faute d'alerte.
+func TestCalculerMachineSupprimee(t *testing.T) {
+	cas := []struct {
+		c      Composant
+		etat   int
+		classe string
+	}{
+		{Composant{Sorte: Machine, Nom: "nas", Cle: true}, OK, "ok"},
+		{Composant{Sorte: Machine, Nom: "vieux", Cle: true}, Degrade, "attention"},
+		{Composant{Sorte: Machine, Nom: "vieux"}, Degrade, "attention"},
+		{Composant{Sorte: Conteneur, Nom: "vieux/app"}, Degrade, "attention"},
+		{Composant{Sorte: Conteneur, Nom: "vieux/app", Cle: true}, Panne, "erreur"}, // comme avant
+		{Composant{Sorte: Conteneur, Nom: "nas/app"}, OK, ""},                       // « Inconnu », comme avant
+	}
+	for _, x := range cas {
+		s := []Service{{Nom: "X", Composants: []Composant{x.c}}}
+		r := Calculer(context.Background(), nil, nil, nil, nil, map[string]bool{"nas": true}, s, time.Now())[0]
+		supprimee := strings.HasPrefix(x.c.Nom, "vieux")
+		if c := r.Composants[0]; r.Etat != x.etat || c.Classe != x.classe || c.Supprimee != supprimee || (c.Texte == "Machine supprimée") != supprimee {
+			t.Errorf("%+v : %d %+v", x.c, r.Etat, c)
+		}
+		// Liste des machines illisible : rien n'est dit supprimé.
+		if r := Calculer(context.Background(), nil, nil, nil, nil, nil, s, time.Now())[0]; r.Composants[0].Supprimee {
+			t.Errorf("%+v : supprimée sans liste", x.c)
 		}
 	}
 }

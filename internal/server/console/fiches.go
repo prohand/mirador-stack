@@ -265,7 +265,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 				if c.opt.Alertes != nil {
 					enCours = c.opt.Alertes.EnCours()
 				}
-				etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, c.sondesReglees(ctx), []servicesmetier.Service{s}, q.t)
+				etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, c.sondesReglees(ctx), c.machinesEnregistrees(ctx), []servicesmetier.Service{s}, q.t)
 				if len(etats) == 1 {
 					d.App = &ficheApp{EtatService: etats[0], infoApp: c.infosAppsL(ctx, q.l, etats, q.t)[s.Nom]}
 					if q.admin() {

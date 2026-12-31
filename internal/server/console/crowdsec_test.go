@@ -116,11 +116,13 @@ func TestPageCrowdsec(t *testing.T) {
 	}
 	detail := cheminCrowdsec + "/alert/" + strconv.FormatInt(l[0].ID, 10)
 	pageContient(t, page(detail), []string{"<code>&lt;i&gt;root</code>", "Type de log", "en cours", "https://app.crowdsec.net/hub/author/crowdsecurity/scenarios/ssh-bf"}, []string{"<i>root"})
-	if code, _, _ := b.get(cl, cheminCrowdsec+"/alert/999999"); code != http.StatusNotFound {
+	if code, corps, _ := b.get(cl, cheminCrowdsec+"/alert/999999"); code != http.StatusNotFound {
 		t.Error("alerte inconnue", code)
+	} else { // page normale, avec un retour (SPEC § 573)
+		pageContient(t, corps, []string{"<h1 data-page-introuvable>", `<a href="/crowdsec?vue=alertes">Alertes CrowdSec</a>`}, []string{"404 page not found"})
 	}
-	pageContient(t, page("/crowdsec.csv?vue=alertes"), []string{"date,scenario,adresse", "crowdsecurity/http-probing,203.0.113.80,US"}, nil)
-	pageContient(t, page("/crowdsec.csv?vue=bannissements"), []string{"debut,fin,genre", "203.0.113.66"}, []string{"203.0.113.80"})
+	pageContient(t, page("/crowdsec.csv?vue=alertes"), []string{"\ufeffDate;Scénario;Adresse", "crowdsecurity/http-probing;203.0.113.80;US", ";non;non;"}, nil)
+	pageContient(t, page("/crowdsec.csv?vue=bannissements"), []string{"\ufeffDébut;Fin;Genre", "203.0.113.66"}, []string{"203.0.113.80"})
 
 	pageContient(t, page("/crowdsec.json?vue=alertes"), []string{`"adresse":"203.0.113.80"`, `"scenario":"crowdsecurity/http-probing"`}, nil)
 

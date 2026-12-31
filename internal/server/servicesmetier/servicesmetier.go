@@ -193,6 +193,8 @@ type EtatComposant struct {
 	// Illisible : lecture en échec (serveur occupé, délai), à ne pas prendre
 	// pour « rien reçu ».
 	Illisible bool
+	// Supprimee : la machine (ou celle du conteneur) n'est plus dans Mirador.
+	Supprimee bool
 }
 
 // EtatService : état d'un service.
@@ -221,7 +223,9 @@ func (e EtatService) AvecDernier(dernier int) int {
 // Calculer : état de chaque service à l'instant t. sondes : sondes réglées.
 // Une sonde en pause ne dit rien : elle ne met pas l'application en panne ;
 // les essais d'avant un changement de cible ne comptent plus (SPEC § 274).
-func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPanne []string, sondes []essais.Sonde, services []Service, t time.Time) []EtatService {
+// machines : toutes les machines enregistrées, jamais une liste réduite au
+// périmètre d'un compte (nil : liste illisible, rien n'est dit « supprimé »).
+func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPanne []string, sondes []essais.Sonde, machines map[string]bool, services []Service, t time.Time) []EtatService {
 	panne := map[string]bool{}
 	for _, r := range reglesPanne {
 		panne[r] = true
@@ -272,10 +276,16 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 				e.Composants = append(e.Composants, ec)
 				continue
 			}
+			ec.Supprimee = Supprimee(c, machines)
 			switch c.Sorte {
 			case Machine:
 				r := parMachine[c.Nom]
 				switch {
+				// Avant : « OK », faute d'alerte sur une machine qui n'existe
+				// plus (SPEC § 573). À retirer de l'application : dégradée, pas
+				// en panne, la suppression est voulue.
+				case ec.Supprimee:
+					ec.Texte, ec.Classe = "Machine supprimée", "attention"
 				case r != nil && r.panne:
 					ec.Texte, ec.Classe = "Muette ou en panne", "erreur"
 				case r != nil && r.critiques > 0:
@@ -288,6 +298,11 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 			case Conteneur:
 				v, ok := m.marche[c.Nom]
 				switch {
+				case ec.Supprimee: // clé : en panne, comme « Inconnu » avant ; sinon, à retirer
+					ec.Texte, ec.Classe = "Machine supprimée", "attention"
+					if c.Cle {
+						ec.Classe = "erreur"
+					}
 				case !ok:
 					ec.Texte = "Inconnu"
 				case v == 0:
@@ -335,6 +350,18 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 		out = append(out, e)
 	}
 	return out
+}
+
+// Supprimee : la machine de cet élément n'est plus enregistrée.
+func Supprimee(c Composant, machines map[string]bool) bool {
+	if machines == nil || c.Sorte == Sonde {
+		return false
+	}
+	nom := c.Nom
+	if c.Sorte == Conteneur {
+		nom, _, _ = strings.Cut(c.Nom, "/")
+	}
+	return !machines[nom]
 }
 
 func hasKey(m map[string]float64, k string) bool { _, ok := m[k]; return ok }

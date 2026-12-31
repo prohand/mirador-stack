@@ -34,7 +34,7 @@
   "fermée(s), puis rouverte(s) sous le nouveau nom : une notification de fin et une de début": "closed, then reopened under the new name: one end notification and one start notification",
   "gardé(s), mais plus relevé(s)": "kept, but no longer polled",
   "gardée(s), détachée(s) de la machine": "kept, detached from the machine",
-  "la machine y reste écrite : à retirer": "the machine is still listed there: remove it",
+  "la machine y reste écrite : à retirer, sinon elle passe en « Dégradée »": "the machine is still listed there: remove it, or it turns “Degraded”",
   "recherche(s) de logs enregistrée(s)": "saved log search(es)",
   "sonde(s) faite(s) depuis ce collecteur": "probe(s) run from this collector",
   "sonde(s) rattachée(s)": "linked probe(s)",

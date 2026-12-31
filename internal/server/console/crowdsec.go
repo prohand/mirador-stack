@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -261,7 +260,7 @@ func lienCS(v url.Values) string { return avecValeurs(cheminCrowdsec, v) }
 func (c *Console) baseCrowdsec(q *req) (d donneesCrowdsec, ok bool) {
 	s := c.opt.Crowdsec
 	if s == nil {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "crowdsec")
 		return d, false
 	}
 	d = donneesCrowdsec{E: s.Etat(), Pret: s.Regle(), Eteinte: s.Configure() && s.Eteint()}
@@ -553,7 +552,8 @@ func (c *Console) pageAlerteCrowdsec(q *req) {
 		}
 	}
 	if a == nil {
-		http.NotFound(q.w, q.r)
+		c.introuvable(q, "Alerte introuvable", "crowdsec", "Cette alerte CrowdSec n'est plus gardée par Mirador, ou l'adresse est fausse.",
+			lienAide{cheminCrowdsec + "?vue=alertes", "Alertes CrowdSec"})
 		return
 	}
 	d.Vue = "alertes"
@@ -573,15 +573,24 @@ func (c *Console) csvCrowdsec(q *req) {
 		return
 	}
 	if !d.Pret {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "crowdsec")
 		return
 	}
-	var lignes [][]string
+	var lignes [][]string // la première : les noms des champs du JSON
+	var titres []string   // ceux du CSV, traduits
+	enJSON := strings.HasSuffix(q.r.URL.Path, ".json")
+	vrai := func(b bool) string {
+		if enJSON {
+			return strconv.FormatBool(b)
+		}
+		return ouiNon(q, b)
+	}
 	nom, noms := "alertes", c.nomsCrowdsec()
 	quand := func(s int64) string { return time.Unix(s, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05") }
 	if q.r.URL.Query().Get("vue") == "bannissements" {
 		nom = "bannissements"
 		l, _ := c.bansChoisis(q, &d)
+		titres = []string{"Début", "Fin", "Genre", "Portée", "Adresse", "Pays", "Hébergeur", "Origine", "Scénario", "Machine", "CrowdSec"}
 		lignes = append(lignes, []string{"debut", "fin", "genre", "portee", "adresse", "pays", "hebergeur", "origine", "scenario", "machine", "crowdsec"})
 		for _, x := range l {
 			lignes = append(lignes, []string{quand(x.Debut), quand(x.Fin), csvSur(x.Genre), csvSur(x.Portee), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Origine), csvSur(x.Scenario), csvSur(x.Machine), csvSur(noms[x.Serveur()])})
@@ -597,13 +606,14 @@ func (c *Console) csvCrowdsec(q *req) {
 			c.erreurCrowdsec(q, err)
 			return
 		}
+		titres = []string{"Date", "Scénario", "Adresse", "Pays", "Hébergeur", "Machine", "Cible", "Événements", "Bannie", "Simulée", "Message", "CrowdSec"}
 		lignes = append(lignes, []string{"date", "scenario", "adresse", "pays", "hebergeur", "machine", "cible", "evenements", "bannie", "simulee", "message", "crowdsec"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), csvSur(x.Cible), strconv.Itoa(x.N), strconv.FormatBool(x.Bannie), strconv.FormatBool(x.Simulee), csvSur(x.Message), csvSur(noms[x.Serveur()])})
+			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), csvSur(x.Cible), strconv.Itoa(x.N), vrai(x.Bannie), vrai(x.Simulee), csvSur(x.Message), csvSur(noms[x.Serveur()])})
 		}
 	}
 	q.w.Header().Set("Cache-Control", "no-store")
-	if strings.HasSuffix(q.r.URL.Path, ".json") {
+	if enJSON {
 		l := make([]map[string]string, 0, len(lignes))
 		for _, x := range lignes[1:] {
 			o := make(map[string]string, len(x))
@@ -617,10 +627,7 @@ func (c *Console) csvCrowdsec(q *req) {
 		_ = json.NewEncoder(q.w).Encode(l)
 		return
 	}
-	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-crowdsec-`+nom+`.csv"`)
-	w := csv.NewWriter(q.w)
-	_ = w.WriteAll(lignes)
+	_ = csvTableur(q, "mirador-crowdsec-"+nom+".csv", titres...).WriteAll(lignes[1:])
 }
 
 // --- Actions -----------------------------------------------------------------------------
@@ -629,7 +636,7 @@ func (c *Console) csvCrowdsec(q *req) {
 func (c *Console) postCrowdsec(q *req) {
 	s := c.opt.Crowdsec
 	if s == nil {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "crowdsec")
 		return
 	}
 	f := champs{q}

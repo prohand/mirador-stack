@@ -97,7 +97,7 @@ var reNomFichier = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 // exportSchemaPage : GET /network-map/export.
 func (c *Console) exportSchemaPage(q *req) {
 	if !c.schemaActif() {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "schema")
 		return
 	}
 	// Préchargement du navigateur (survol d'un lien) : refusé, sinon une

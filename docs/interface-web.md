@@ -332,7 +332,8 @@ avec les commandes à copier. [Aide](aide.md#place-docker)
 
 Une application regroupe ce qui fait marcher un même service : machines, conteneurs, sondes. Vous voyez son état d'un
 coup d'œil : en panne si un élément marqué « clé » a un problème, dégradée si c'en est un autre. Mirador en propose à
-partir de vos conteneurs ; vous pouvez aussi composer les vôtres.
+partir de vos conteneurs ; vous pouvez aussi composer les vôtres. Une machine supprimée de Mirador rend l'application
+dégradée tant que vous ne l'en retirez pas, avec « Modifier ».
 
 #### Bases de données
 

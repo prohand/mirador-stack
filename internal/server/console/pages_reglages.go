@@ -826,24 +826,28 @@ func (c *Console) pageSauvegardes(q *req) {
 	c.rendre(q, "sauvegardes", "Sauvegarde de Mirador", "reglages", d)
 }
 
+func (c *Console) sauvegardeIntrouvable(q *req) {
+	c.introuvable(q, "Sauvegarde introuvable", "reglages", "Cette sauvegarde n'est plus sur le serveur, ou l'adresse est fausse.", lienAide{"/settings/backup", "Sauvegarde de Mirador"})
+}
+
 // telechargerSauvegarde : archive locale envoyée au navigateur (copie hors
 // du VPS à la main, retour du 25/11). Elle est chiffrée avec la clé des
 // secrets (illisible sans elle) ; réservé aux admins, noté dans l'audit.
 func (c *Console) telechargerSauvegarde(q *req) {
 	nom := q.r.PathValue("nom")
 	if !sauvegarde.NomValide(nom) {
-		http.NotFound(q.w, q.r)
+		c.sauvegardeIntrouvable(q)
 		return
 	}
 	f, err := os.Open(filepath.Join(sauvegarde.DossierArchives(c.opt.Donnees), nom)) // #nosec G304 -- nom vérifié (motif strict, sans dossier)
 	if err != nil {
-		http.NotFound(q.w, q.r)
+		c.sauvegardeIntrouvable(q)
 		return
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		http.NotFound(q.w, q.r)
+		c.sauvegardeIntrouvable(q)
 		return
 	}
 	// Pas de ligne d'audit, pas de téléchargement (SPEC § 181, revue du

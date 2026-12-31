@@ -423,7 +423,7 @@ func (c *Console) fragmentMail(q *req) {
 		return
 	}
 	if !d.Pret {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "mail")
 		return
 	}
 	d.Fragment = true

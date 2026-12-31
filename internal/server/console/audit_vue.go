@@ -3,7 +3,6 @@
 package console
 
 import (
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -687,10 +686,7 @@ func (c *Console) csvAudit(q *req) {
 		c.retour(q, "/audit", err, "")
 		return
 	}
-	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-audit.csv"`)
-	w := csv.NewWriter(q.w)
-	_ = w.Write([]string{"date", "qui", "adresse", "categorie", "action", "objet", "phrase", "avant", "apres"})
+	w := csvTableur(q, "mirador-audit.csv", "Date", "Qui", "Adresse IP", "Catégorie", "Action", "Objet", "Phrase", "Avant", "Après")
 	for _, l := range ls {
 		_ = w.Write([]string{time.Unix(l.Le, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05"), l.Qui, l.Adresse, q.T(categorieDe(l.Action).Titre),
 			l.Action, csvSur(l.Objet), csvSur(phraseAuditL(q.l, actionPrecise(l), l.Objet)), csvSur(jsonLisible(l.Avant)), csvSur(jsonLisible(l.Apres))})

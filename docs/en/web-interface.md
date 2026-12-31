@@ -323,7 +323,8 @@ commands to copy. [Help](help.md#place-docker)
 
 An application groups what keeps one service running: machines, containers, probes. You see its state at a glance:
 down if an item marked as key has a problem, degraded if it's another one. Mirador suggests some based on your
-containers; you can also build your own.
+containers; you can also build your own. A machine deleted from Mirador
+makes the application degraded until you remove it from there, with “Edit”.
 
 #### Databases
 

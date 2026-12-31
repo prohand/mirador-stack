@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -481,7 +480,7 @@ func (c *Console) reglerRapports(q *req, f champs) (int, error) {
 // postRapportsFichiers : POST /mail/reports, fichiers envoyés à la main.
 func (c *Console) postRapportsFichiers(q *req) {
 	if c.opt.Rapports == nil {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "mail")
 		return
 	}
 	neufs, lus, err := func() (neufs, lus int, err error) {

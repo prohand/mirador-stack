@@ -236,6 +236,11 @@ func elementsApp(l i18n.Langue, e servicesmetier.EtatService, machines map[strin
 	for _, x := range e.Composants {
 		el := elementApp{EtatComposant: x}
 		el.Texte = texteComposant(l, x.Texte) // « Lente · 41 ms », « 2 alertes critiques »
+		if x.Supprimee {                      // plus de fiche à ouvrir (SPEC § 573)
+			el.Icone, el.Detail = map[bool]string{true: "ecran", false: "conteneur"}[x.Sorte == servicesmetier.Machine], i18n.T(l, "à retirer de l'application")
+			out = append(out, el)
+			continue
+		}
 		switch x.Sorte {
 		case servicesmetier.Machine:
 			el.Icone, el.Lien = "ecran", "/machines/"+url.PathEscape(x.Nom)
@@ -392,8 +397,13 @@ func (c *Console) editeurDe(ctx context.Context, q *req, svcs []servicesmetier.S
 			}
 		}
 	}
+	enregistrees := c.machinesEnregistrees(ctx)
 	choisir := func(sorte, nom string, cle bool) {
-		i := ajouter(candidat{Sorte: sorte, Nom: nom, Detail: q.T("plus vu")})
+		detail := q.T("plus vu")
+		if servicesmetier.Supprimee(servicesmetier.Composant{Sorte: sorte, Nom: nom}, enregistrees) {
+			detail = q.T("machine supprimée : à décocher")
+		}
+		i := ajouter(candidat{Sorte: sorte, Nom: nom, Detail: detail})
 		ed.Candidats[i].Choisi = true
 		ed.Candidats[i].Cle = ed.Candidats[i].Cle || cle
 	}
