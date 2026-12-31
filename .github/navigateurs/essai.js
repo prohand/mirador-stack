@@ -293,6 +293,36 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     if (await p.inputValue(texte) !== saisie) { throw new Error("saisie pas enregistrée"); }
     coupureVoulue = false;
   });
+  // Recherche sans recharger (SPEC § 574) : même page, champ gardé.
+  await essai("recherche sans recharger la page", async () => {
+    await p.goto(base + "/rules");
+    await p.evaluate(() => { window.memePage = true; });
+    await p.click("input[data-envoi-frappe]");
+    await p.keyboard.type("zfs", { delay: 60 });
+    await p.waitForFunction(() => location.search === "?q=zfs");
+    const r = await p.evaluate(() => [window.memePage, document.activeElement.value, document.querySelectorAll("[data-zone-recherche=liste] .liste-regles tbody tr").length]);
+    if (r[0] !== true || r[1] !== "zfs" || !r[2]) { throw new Error("page rechargée, champ perdu ou liste vide : " + r); }
+  });
+  // Action en bas de page (SPEC § 574) : on y reste, le résultat est à l'écran.
+  await essai("même endroit après une action", async () => {
+    const action = async (valeur) => {
+      await p.goto(base + "/rules");
+      const avant = await p.evaluate((v) => {
+        const b = [...document.querySelectorAll(`form[action="/rules/action"] button[value="${v}"]`)].pop();
+        for (let d = b.closest("details"); d; d = d.parentElement.closest("details")) { d.open = true; }
+        window.scrollTo(0, b.closest("tr").getBoundingClientRect().top + window.scrollY - 300);
+        b.id = "essai-place";
+        return window.scrollY;
+      }, valeur);
+      if (avant < 300) { throw new Error("page trop courte pour cet essai : " + avant); }
+      await Promise.all([p.waitForEvent("load"), p.click("#essai-place")]);
+      await p.waitForSelector(".avis-bas");
+      const apres = await p.evaluate(() => window.scrollY);
+      if (Math.abs(apres - avant) > 200) { throw new Error(`place perdue : ${avant} puis ${apres}`); }
+    };
+    await action("desactiver");
+    await action("activer");
+  });
   await contexte.close();
 }
 

@@ -69,6 +69,8 @@
   `TestFormulairesGardes` le vérifie (SPEC § 572).
 - Élément inconnu : `c.introuvable` (page avec le menu et un retour), jamais `http.NotFound`. Export CSV : `csvTableur` (« ; », accents, titres traduits).
   `TestExportsTableur` vérifie les deux (SPEC § 573).
+- Champ `data-envoi-frappe` : marquer `data-zone-recherche="nom"` ce qui dépend de la recherche, présent même vide (`TestZonesDeRecherche`).
+  Filtres au milieu d'une page : `data-garder-place` sur leur bloc. `form.submit()` dans un script : `attentePage.partir()` avant (SPEC § 574).
 - Contraste : 4,5:1 pour les textes, 3:1 pour le bord des champs.
 - Largeurs : téléphone jusqu'à 640 px (tableaux en cartes), tablette de 641 à
   1199 px (tableaux resserrés). Vérifier 390, 768, 1024 et 1400 px : aucune page

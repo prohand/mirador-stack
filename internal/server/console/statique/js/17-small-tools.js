@@ -7,76 +7,13 @@
 // bouton reste pour un navigateur sans JavaScript.
 document.addEventListener("change", function (ev) {
   var c = ev.target;
-  if (c && c.hasAttribute && c.hasAttribute("data-envoi-auto") && c.form && (c.value || !c.required)) { c.form.submit(); }
+  if (c && c.hasAttribute && c.hasAttribute("data-envoi-auto") && c.form && (c.value || !c.required)) { attentePage.partir(); c.form.submit(); }
 });
 
 // Bouton « Imprimer » (rapport du mois, SPEC § 405) : comme Ctrl+P.
 document.addEventListener("click", function (ev) {
   if (ev.target.closest && ev.target.closest("[data-imprimer]")) { window.print(); }
 });
-
-// Recherche qui agit dès la frappe (data-envoi-frappe, SPEC § 249.8) : le
-// formulaire part après 0,6 s sans frappe. Après le rechargement, le champ
-// reprend le focus, curseur en fin de texte (on continue d'écrire). Entrée
-// envoie tout de suite ; sans JavaScript, le bouton « Filtrer » reste.
-(function () {
-  var cle = "mirador-frappe";
-  function reprendre() {
-    var nom = null, brut = "", envoye = "";
-    try {
-      var memo = JSON.parse(sessionStorage.getItem(cle) || "null");
-      sessionStorage.removeItem(cle);
-      if (memo) { nom = memo.nom; brut = memo.texte; envoye = memo.envoye; }
-    } catch (e) { return; }
-    if (!nom) { return; }
-    var c = document.querySelector("input[data-envoi-frappe][name='" + nom.replace(/[^a-z0-9_-]/gi, "") + "']");
-    if (!c) { return; }
-    c.focus();
-    // Texte tel qu'il était tapé : le serveur enlève l'espace de fin, et la
-    // suite se collait au mot (« pare feu » → « parefeu », SPEC § 274).
-    if (brut && brut.trim() === c.value.trim()) { c.value = brut; }
-    // Suite tapée pendant que la page arrivait : remise, puis cherchée.
-    // Avant, ces lettres étaient perdues (revue du 25/12).
-    else if (typeof envoye === "string" && envoye.trim() === c.value.trim()) { c.value = brut; planifier(c); }
-    var n = c.value.length;
-    try { c.setSelectionRange(n, n); } catch (e) { /* type search : sans effet sur certains navigateurs */ }
-  }
-  var parti = null; // { champ, texte envoyé } : la page suivante arrive
-  function noter(c) {
-    try { sessionStorage.setItem(cle, JSON.stringify({ nom: c.name, texte: c.value, envoye: parti ? parti.texte : c.value })); } catch (e) { /* stockage refusé : pas de reprise du focus */ }
-  }
-  function envoyer(c) {
-    parti = { champ: c, texte: c.value };
-    noter(c);
-    c.form.submit();
-  }
-  var minuterie = 0;
-  function planifier(c) {
-    clearTimeout(minuterie);
-    minuterie = setTimeout(function () {
-      if (c.value.trim() === (parti ? parti.texte : c.defaultValue).trim()) { return; }
-      envoyer(c);
-    }, 600);
-  }
-  document.addEventListener("input", function (ev) {
-    var c = ev.target;
-    if (!c || !c.hasAttribute || !c.hasAttribute("data-envoi-frappe") || !c.form) { return; }
-    if (parti && parti.champ === c) { noter(c); }
-    planifier(c);
-  });
-  // Retour arrière (page gardée en mémoire) : plus rien en route.
-  window.addEventListener("pageshow", function (ev) { if (ev.persisted) { parti = null; } });
-  // Entrée : envoi tout de suite (utile quand le formulaire a deux champs
-  // de texte : sans bouton, le navigateur n'envoie pas seul).
-  document.addEventListener("keydown", function (ev) {
-    var c = ev.target;
-    if (ev.key !== "Enter" || !c || !c.hasAttribute || !c.hasAttribute("data-envoi-frappe") || !c.form) { return; }
-    ev.preventDefault();
-    clearTimeout(minuterie);
-    envoyer(c);
-  });
-  reprendre();
-})();
 
 // Téléphone : l'onglet actif d'une ligne d'onglets qui défile de côté est
 // amené dans l'écran (audit du 19/11 : onglets sur une seule ligne).

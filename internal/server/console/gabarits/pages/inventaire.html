@@ -15,7 +15,7 @@
 <form method="get" action="/inventory" class="filtres-machines">
 <span class="recherche-machines"><input type="search" name="q" value="{{$d.Recherche}}" placeholder="{{t "Chercher une machine, un modèle, un système…"}}" maxlength="63" aria-label="{{t "Chercher dans l'inventaire"}}"><button class="secondaire">{{t "Filtrer"}}</button>{{if $d.Recherche}} <a href="/inventory">{{t "Effacer"}}</a>{{end}}</span>
 </form>
-{{with $d.Heures}}<nav class="puces-etiquettes rangee-defile" id="heure" aria-label="{{t "Mise à l'heure (NTP)"}}"><span class="doux">{{t "Mise à l'heure (NTP)"}}{{t " : "}}</span>{{range .}}<a href="{{.Lien}}"{{if .Actif}} aria-current="true"{{end}}>{{t .Libelle}} · {{.N}}</a>{{end}}</nav>{{end}}
+{{with $d.Heures}}<nav class="puces-etiquettes rangee-defile" id="heure" data-garder-place aria-label="{{t "Mise à l'heure (NTP)"}}"><span class="doux">{{t "Mise à l'heure (NTP)"}}{{t " : "}}</span>{{range .}}<a href="{{.Lien}}"{{if .Actif}} aria-current="true"{{end}}>{{t .Libelle}} · {{.N}}</a>{{end}}</nav>{{end}}
 <section class="carte">
 {{if $d.Lignes}}<div class="defile"><table class="table-inventaire" data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Fabricant et modèle"}}</th><th>{{t "BIOS"}}</th><th>{{t "Processeur"}}</th><th class="nombre">{{t "Cœurs"}}</th><th class="nombre">{{t "Mémoire"}}</th><th>{{t "Système"}}</th><th>{{t "Noyau"}}</th><th>{{t "Heure (NTP)"}}</th></tr></thead><tbody>
 {{range $d.Lignes}}<tr><td><a href="{{lienMachine .Machine}}#inventaire"><strong>{{.Machine}}</strong></a>{{with .Site}}<br><small class="doux">{{.}}</small>{{end}}</td>

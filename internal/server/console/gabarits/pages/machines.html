@@ -35,9 +35,9 @@
 </details>{{end}}</div>
 
 {{/* Une seule barre (SPEC § 265) : recherche, état, « Site, groupe ▾ » et « Affichage ▾ » repliés (avant : quatre groupes de réglages sur deux lignes). */}}<form method="get" action="/machines" class="filtres-machines">
-<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}" data-envoi-frappe><noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript>{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span>
+<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}" data-envoi-frappe><noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript><span data-zone-recherche="tout">{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span></span>
 {{if ne $f.Vue "site"}}<input type="hidden" name="vue" value="{{$f.Vue}}">{{end}}{{if $f.Filtre}}<input type="hidden" name="filtre" value="{{$f.Filtre}}">{{end}}
-<span class="segment filtre-etat" aria-label="{{t "Filtre"}}">
+<span class="segment filtre-etat" data-zone-recherche="etat" aria-label="{{t "Filtre"}}">
 <a href="{{$f.Lien "filtre" ""}}"{{if eq $f.Filtre ""}} class="actif" aria-current="page"{{end}}>{{tf "Toutes (%d)" .D.Compteurs.Toutes}}</a>
 <a href="{{$f.Lien "filtre" "problemes"}}"{{if eq $f.Filtre "problemes"}} class="actif" aria-current="page"{{end}} title="{{t "Machine muette, alerte en cours, disque bientôt plein ou mise à jour de l'agent en échec"}}">{{tf "Problèmes (%d)" .D.Compteurs.Problemes}}</a>
 {{if or .D.Compteurs.AValider (eq $f.Filtre "valider")}}<a href="{{$f.Lien "filtre" "valider"}}"{{if eq $f.Filtre "valider"}} class="actif" aria-current="page"{{end}} title="{{t "Machines où l'agent a trouvé quelque chose de nouveau à surveiller"}}">{{tf "À valider (%d)" .D.Compteurs.AValider}}</a>
@@ -48,13 +48,13 @@
 {{if .D.ChoixGroupes}}<label>{{t "Groupe"}} <select name="groupe" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixGroupes}}<option{{if eq . $f.Groupe}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 <noscript><button class="secondaire petit">{{t "Filtrer"}}</button></noscript>{{if or $f.Site $f.Groupe}}<a href="{{$f.Lien "site" ""}}" data-sans-groupe>{{t "Tous les sites et groupes"}}</a>{{end}}</div></details>{{end}}
 <details class="menu-action menu-machines menu-affichage"><summary class="bouton secondaire"><span>{{t "Affichage"}}{{t " : "}}{{if eq $f.Vue "groupe"}}{{t "par groupe"}}{{else if eq $f.Vue "liste"}}{{t "liste"}}{{else}}{{t "par site"}}{{end}}<span data-affichage-texte></span></span><span aria-hidden="true">▾</span></summary><div class="menu-action-boite">
-<small class="doux">{{t "Ranger"}}</small><span class="segment" aria-label="{{t "Regroupement"}}">
+<small class="doux">{{t "Ranger"}}</small><span class="segment" data-zone-recherche="ranger" aria-label="{{t "Regroupement"}}">
 <a href="{{$f.Lien "vue" "site"}}"{{if eq $f.Vue "site"}} class="actif" aria-current="page"{{end}}>{{t "Par site"}}</a>
 <a href="{{$f.Lien "vue" "groupe"}}"{{if eq $f.Vue "groupe"}} class="actif" aria-current="page"{{end}}>{{t "Par groupe"}}</a>
 <a href="{{$f.Lien "vue" "liste"}}"{{if eq $f.Vue "liste"}} class="actif" aria-current="page"{{end}}>{{t "Liste"}}</a></span>
 <span data-bascule-machines hidden><small class="doux">{{t "Présentation"}}</small><span class="segment" aria-label="{{t "Présentation"}}"><button type="button" data-affichage="tuiles" class="actif" aria-pressed="true">{{t "Tuiles"}}</button><button type="button" data-affichage="tableau" aria-pressed="false">{{t "Tableau"}}</button></span></span></div></details>
 </form>
-<div class="machines-groupes" id="machines-groupes" data-vivant="machines alertes" data-affichage-machines="tuiles">
+<div class="machines-groupes" id="machines-groupes" data-zone-recherche="liste" data-vivant="machines alertes" data-affichage-machines="tuiles">
 
 {{range .D.Groupes}}<section class="vue-tuiles bloc-tuiles{{if .Replie}} bloc-replie{{end}}">
 <div class="titre-tuiles">{{if ne $f.Vue "liste"}}<h2>{{if .Titre}}{{.Titre}}{{else if eq $f.Vue "groupe"}}{{t "sans groupe"}}{{else}}{{t "sans site"}}{{end}}</h2>{{end}}<small class="doux">{{.Total}} {{accord .Total "machine(s)"}}</small>{{template "etat-bloc-machines" .}}{{if .Replie}} <a href="{{.LienTout}}">{{tf "Voir les %d" .Total}}</a>{{end}}</div>

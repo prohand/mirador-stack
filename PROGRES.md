@@ -616,13 +616,19 @@
 - Mirador coupé à l'enregistrement : la page et la saisie restent, avec « Réessayer ». Confirmation avant les valeurs par défaut de l'IPAM.
 - **Mesures** : une demande de moins de 1 ms par envoi ; rien de gardé en mémoire ni sur le disque ; script +0,8 Ko compressé. **À mettre à jour** : le serveur seulement.
 
+## Fluidité : même endroit après une action, barre d'attente, recherche sans recharger (SPEC § 574) **[À valider]**
+
+- Après une action ou un filtre, la page reste où elle était, volets ouverts compris ; le résultat s'affiche en bas de l'écran. Avant : retour en haut pour 40 actions sur 53.
+- Fine barre en haut si la page suivante met plus de 0,2 s. Recherche de six pages sans recharger : aucune lettre perdue.
+- **Mesures** : aucune demande de plus au serveur ; rien de gardé en mémoire ni sur le disque ; scripts +1,7 Ko compressés. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563) et 0.58.0 (30/12, SPEC § 564 à 566). Le détail des versions est dans les Releases GitHub.
-- **À publier** : 0.59.0 (SPEC § 568 à 573).
-- **À valider** : SPEC § 491 à 561, 564 à 573.
+- **À publier** : 0.59.0 (SPEC § 568 à 574).
+- **À valider** : SPEC § 491 à 561, 564 à 574.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

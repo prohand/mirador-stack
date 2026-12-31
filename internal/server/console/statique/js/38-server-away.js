@@ -85,8 +85,10 @@
     e.stopImmediatePropagation();
     if (enCours.get(f)) { return; } // second clic
     enCours.set(f, "essai");
+    attentePage.partir();
     joignable().then(function (la) {
       enCours.delete(f);
+      attentePage.arreter();
       if (!la) { prevenir(f, b); return; }
       enCours.set(f, "bon");
       f.requestSubmit(b);
