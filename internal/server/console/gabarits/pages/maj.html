@@ -76,7 +76,7 @@
 {{if $d.NouvelleCle}}<p>{{t "Annoncée"}} — {{t "empreinte"}} <strong><code>{{$d.NouvelleCle}}</code></strong>. {{t "Chaque machine la prend avec la première version signée par elle."}} {{template "plus" "aide.md#nouvelle-cle"}}</p>
 {{if .Admin}}<form method="post" action="/updates#cle" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nouvelle_cle_retirer">
 {{template "code2fa"}}<div class="ligne"><button class="secondaire" data-confirmer="{{t "Retirer la nouvelle clé ? Les machines qui l'ont déjà la gardent."}}">{{t "Retirer"}}</button></div></form>{{end}}
-{{else}}<p><small>{{t "Aucune. Le document est créé sur votre poste par"}} <code>mirador-release annoncer-cle</code>. {{template "plus" "aide.md#nouvelle-cle"}}</small></p>
+{{else}}<p><small>{{t "Aucune. Le document est joint à la version sur GitHub, ou créé par"}} <code>mirador-release annoncer-cle</code>. {{template "plus" "aide.md#nouvelle-cle"}}</small></p>
 {{if .Admin}}<form method="post" action="/updates#cle" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nouvelle_cle">
 <label><span>{{t "Contenu de"}} <code>mirador-nouvelle-cle.json</code></span> <textarea name="document" rows="3" maxlength="4096" spellcheck="false" required></textarea></label>
 {{template "code2fa"}}<div class="ligne"><button>{{t "Enregistrer"}}</button></div></form>{{end}}{{end}}
@@ -97,6 +97,7 @@
 <form method="post" action="/updates/publish" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
 <label>{{t "Manifeste signé (.json, fait par mirador-release)"}} <input type="file" name="manifeste" accept=".json,application/json" required></label>
 <label>{{t "Binaire (mirador-agent-…-linux-amd64, 30 Mo au plus)"}} <input type="file" name="binaire" required></label>
+<label>{{t "Nouvelles signatures (.signatures.json, facultatif)"}} <input type="file" name="signatures" accept=".json,application/json"></label>
 {{template "code2fa"}}<div class="ligne"><button>{{t "Publier"}}</button></div></form>
 </div></details>
 <details id="depot"><summary>{{t "Dépôt GitHub"}} <small>{{$d.Depot}}</small></summary><div class="corps">

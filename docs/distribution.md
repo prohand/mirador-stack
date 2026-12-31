@@ -78,21 +78,42 @@ ensuite « Publier une version à la main » et envoyez le programme avec son ma
 L'image que vous venez de construire contient l'agent de la même version. Les nouvelles machines l'installent
 directement depuis votre serveur, sans passer par GitHub.
 
+<a id="nouvelle-cle"></a>
 ## 2c. La nouvelle clé de signature
 
 La clé actuelle (Ed25519) sera remplacée courant 2027 par une clé double, ECDSA P-384 et ML-DSA, qui résiste aussi à
-un futur ordinateur quantique. Mirador sait déjà la créer et lire ses signatures :
+un futur ordinateur quantique. Avec les versions officielles, vous n'avez rien à créer : suivez
+[l'aide](aide.md#nouvelle-cle). Si vous signez vous-même vos versions, créez d'abord la clé sur votre poste :
 
 ```bash
 dist/mirador-release-linux-amd64 cle-double
 ```
 
 Vous obtenez `cle-mirador-double.json`, chiffré par une phrase de passe, et `cle-mirador-double.publique.txt`, la clé
-publique. Gardez le premier hors ligne, avec une copie ailleurs.
+publique. Gardez une copie du premier et de la phrase ailleurs que sur ce poste.
 
-Les machines la reçoivent par un document signé avec la clé actuelle : voir
-[l'aide](aide.md#nouvelle-cle). La CI ne signe pas encore avec la nouvelle clé : ne la posez pas à la main sur une
-machine, elle refuserait toutes les versions.
+**Avec GitHub**, ajoutez deux secrets à l'environnement `signature`, à côté des deux premiers :
+
+- `MIRADOR_CLE_DOUBLE`, avec tout le contenu de `cle-mirador-double.json`.
+- `MIRADOR_PHRASE_DOUBLE`, avec sa phrase de passe.
+
+Dès la version suivante, la CI signe des deux façons et joint `mirador-nouvelle-cle.json` à la Release. Sans ces
+secrets, rien ne change.
+
+**Sans GitHub**, ajoutez les nouvelles signatures après `signer`, puis faites annoncer la nouvelle clé par l'actuelle,
+une seule fois :
+
+```bash
+dist/mirador-release-linux-amd64 signer-double -cle cle-mirador-double.json \
+  dist/mirador-agent-linux-amd64.manifeste.json dist/mirador-agent-linux-amd64
+```
+
+```bash
+dist/mirador-release-linux-amd64 annoncer-cle -cle cle-mirador.json cle-mirador-double.publique.txt
+```
+
+Collez ensuite `mirador-nouvelle-cle.json` dans l'interface. Une fois cette clé sur vos machines, signez toujours des
+deux façons : elles refusent une version signée avec l'ancienne clé seulement.
 
 ## Ce qui ne change pas
 

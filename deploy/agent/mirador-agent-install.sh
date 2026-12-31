@@ -1225,7 +1225,7 @@ telecharger() { # URL FICHIER ENTETES
 # serveur avec lui (en-tête X-Mirador-Manifeste). Un serveur piraté ne peut
 # donc plus faire installer, en root, un binaire qui n'a pas été signé sur le
 # poste de l'administrateur. Vérification faite par openssl (3.0 ou plus).
-# Ces cinq fonctions sont les mêmes dans mirador-agent-install.sh et
+# Ces fonctions sont les mêmes dans mirador-agent-install.sh et
 # mirador-collector-install.sh (vérifié par deploy/agent/script_test.go).
 
 # valeur_entete FICHIER NOM : valeur du dernier en-tête NOM (en minuscules)
@@ -1250,7 +1250,77 @@ openssl_recent() {
   [ "${v%%.*}" -ge 3 ] 2>/dev/null
 }
 
-# verifier_manifeste ENTETES BINAIRE PRODUIT ARCH CLES : vérifie, SANS lancer
+# --- nouvelle signature, P-384 et ML-DSA (SPEC § 577 et 580)
+# cle_double_valide CLE : « mirador2: » puis 2 049 octets en base64.
+cle_double_valide() {
+  local k=${1#mirador2:}
+  [ "$k" != "$1" ] && [ "${#k}" -eq 2732 ] && printf '%s' "$k" | grep -Eq '^[A-Za-z0-9+/]+$'
+}
+
+# openssl_mldsa : cet openssl sait-il vérifier ML-DSA ? (3.5 ou plus)
+openssl_mldsa() { openssl list -public-key-algorithms 2>/dev/null | grep -i 'ML-DSA-65' >/dev/null; }
+
+# verifier_ed25519 MESSAGE SIGNATURE CLES : le fichier MESSAGE est-il signé
+# (SIGNATURE en base64) par une des clés Ed25519 (une par ligne, en base64) ?
+verifier_ed25519() {
+  local dir k ok=1
+  printf '%s' "$2" | grep -Eq '^[A-Za-z0-9+/]{86}==$' || return 1
+  dir=$(mktemp -d)
+  printf '%s' "$2" | base64 -d > "$dir/signature" 2>/dev/null || true
+  for k in $3; do
+    # Clé publique brute (32 octets) -> format DER lu par openssl : en-tête
+    # fixe des clés Ed25519 (RFC 8410), puis la clé.
+    { printf '\060\052\060\005\006\003\053\145\160\003\041\000'; printf '%s' "$k" | base64 -d 2>/dev/null; } > "$dir/cle.der" || true
+    if openssl pkeyutl -verify -pubin -keyform DER -inkey "$dir/cle.der" -rawin \
+         -in "$1" -sigfile "$dir/signature" >/dev/null 2>&1; then
+      ok=0
+      break
+    fi
+  done
+  rm -rf -- "$dir"
+  return "$ok"
+}
+
+# verifier_double MESSAGE SUPPLEMENT CLE : les deux signatures du fichier
+# MESSAGE (champs p384 et mldsa65 de SUPPLEMENT) sont-elles bonnes ? Avant
+# openssl 3.5, seule P-384 peut être vérifiée ici ; l'agent installé, lui,
+# exige toujours les deux.
+verifier_double() {
+  local dir p q ok=1
+  cle_double_valide "$3" || return 1
+  p=$(champ_json "$2" p384); q=$(champ_json "$2" mldsa65)
+  [ -n "$p" ] && [ -n "$q" ] || return 1
+  dir=$(mktemp -d)
+  printf '%s' "${3#mirador2:}" | base64 -d > "$dir/cle" 2>/dev/null || true
+  printf '%s' "$p" | base64 -d > "$dir/p384" 2>/dev/null || true
+  printf '%s' "$q" | base64 -d > "$dir/mldsa" 2>/dev/null || true
+  # En-têtes DER fixes des clés publiques P-384 (RFC 5480) et ML-DSA-65
+  # (RFC 9881), puis les octets de chaque clé.
+  { printf '\060\166\060\020\006\007\052\206\110\316\075\002\001\006\005\053\201\004\000\042\003\142\000'; head -c 97 "$dir/cle"; } > "$dir/p384.der"
+  { printf '\060\202\007\262\060\013\006\011\140\206\110\001\145\003\004\003\022\003\202\007\241\000'; tail -c +98 "$dir/cle"; } > "$dir/mldsa.der"
+  if openssl dgst -sha384 -verify "$dir/p384.der" -keyform DER -signature "$dir/p384" "$1" >/dev/null 2>&1; then
+    if ! openssl_mldsa || openssl pkeyutl -verify -pubin -keyform DER -inkey "$dir/mldsa.der" -rawin \
+         -in "$1" -sigfile "$dir/mldsa" >/dev/null 2>&1; then
+      ok=0
+    fi
+  fi
+  rm -rf -- "$dir"
+  return "$ok"
+}
+
+# cle_annoncee DOCUMENT CLES : clé double du document « nouvelle clé », s'il
+# est signé par une des clés Ed25519 connues (SPEC § 579). Vide sinon.
+cle_annoncee() {
+  local k f
+  k=$(champ_json "$1" cle)
+  cle_double_valide "$k" || return 0
+  f=$(mktemp)
+  printf 'mirador-nouvelle-cle-v1\n%s\n' "$k" > "$f"
+  if verifier_ed25519 "$f" "$(champ_json "$1" signature)" "$2"; then printf '%s\n' "$k"; fi
+  rm -f -- "$f"
+}
+
+# verifier_manifeste ENTETES BINAIRE PRODUIT ARCH CLES [SUPPLEMENT [GARDE [FICHIER]]] : vérifie, SANS lancer
 # le binaire :
 #   1. la signature du manifeste, avec une des clés publiques (CLES : une
 #      par ligne, en base64) ;
@@ -1260,11 +1330,18 @@ openssl_recent() {
 # internal/protocole/protocole.go) : une ligne par champ, dans cet ordre :
 #   produit, version, architecture, sha256, taille, oui|non (retour
 #   autorisé), puis la date de fin du retour arrière si elle existe.
-# Résultat : VERSION_SIGNEE (version du manifeste), RETOUR_SIGNE (oui|non)
-# et RETOUR_JUSQUA (date Unix, 0 sans date). Arrêt du script sinon.
+# Nouvelle signature (SPEC § 580), comme l'agent : dès qu'une clé double est
+# connue, elle est exigée et Ed25519 ne suffit plus. Elle vient de FICHIER
+# (posé par root), sinon du document gardé par le programme (GARDE), sinon de
+# celui que le serveur joint à cette version (SUPPLEMENT, avec les deux
+# signatures) ; un document n'est cru que s'il est signé par une des CLES.
+# Résultat : VERSION_SIGNEE (version du manifeste), RETOUR_SIGNE (oui|non),
+# RETOUR_JUSQUA (date Unix, 0 sans date) et CLE_DOUBLE (clé double à écrire
+# par root, vide sinon). Arrêt du script sinon.
 verifier_manifeste() {
-  local entetes=$1 binaire=$2 produit=$3 arch=$4 cles=$5
-  local brut json p v a s t r j sig k dir ok=non
+  local entetes=$1 binaire=$2 produit=$3 arch=$4 cles=$5 supplement=${6:-} garde=${7:-} fichier=${8:-}
+  local brut json p v a s t r j sig k dir doubles="" ok=non
+  CLE_DOUBLE=""
   brut=$(valeur_entete "$entetes" x-mirador-manifeste)
   if [ -z "$brut" ]; then
     if [ "$(valeur_entete "$entetes" x-mirador-signe)" = non ]; then
@@ -1285,26 +1362,42 @@ verifier_manifeste() {
   echo "$v" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$' || die "manifeste : version invalide « $v »" "manifest: invalid version '$v'"
   echo "$s" | grep -Eq '^[0-9a-f]{64}$' || die "manifeste : empreinte invalide" "manifest: invalid fingerprint"
   echo "$t" | grep -Eq '^[0-9]{1,9}$' || die "manifeste : taille invalide" "manifest: invalid size"
-  echo "$sig" | grep -Eq '^[A-Za-z0-9+/]{86}==$' || die "manifeste : signature mal formée" "manifest: malformed signature"
   case "$r" in true) r=oui ;; false) r=non ;; *) die "manifeste : champ retour_autorise invalide" "manifest: invalid retour_autorise field" ;; esac
   [ -n "$j" ] || j=0
   echo "$j" | grep -Eq '^[0-9]{1,12}$' || die "manifeste : date de retour invalide" "manifest: invalid rollback date"
-  # Octets signés, puis vérification avec chaque clé connue.
+  # Octets signés, puis vérification avec les clés connues.
   dir=$(mktemp -d)
   printf '%s\n' "$p" "$v" "$a" "$s" "$t" "$r" > "$dir/message"
   [ "$j" = 0 ] || printf '%s\n' "$j" >> "$dir/message"
-  printf '%s' "$sig" | base64 -d > "$dir/signature" 2>/dev/null || true
-  for k in $cles; do
-    # Clé publique brute (32 octets) -> format DER lu par openssl : en-tête
-    # fixe des clés Ed25519 (RFC 8410), puis la clé.
-    { printf '\060\052\060\005\006\003\053\145\160\003\041\000'; printf '%s' "$k" | base64 -d 2>/dev/null; } > "$dir/cle.der" || true
-    if openssl pkeyutl -verify -pubin -keyform DER -inkey "$dir/cle.der" -rawin \
-         -in "$dir/message" -sigfile "$dir/signature" >/dev/null 2>&1; then
-      ok=oui
-      break
+  if [ -n "$fichier" ] && [ -s "$fichier" ]; then
+    doubles=$(grep -v '^#' "$fichier" | sed '/^$/d' || true)
+    for k in $doubles; do cle_double_valide "$k" || die "fichier de clés abîmé : $fichier (le remplacer : --cle-publique)" "damaged key file: $fichier (to replace it: --cle-publique)"; done
+  fi
+  if [ -z "$doubles" ] && [ -n "$garde" ]; then
+    doubles=$(cle_annoncee "$garde" "$cles"); CLE_DOUBLE=$doubles
+  fi
+  if [ -z "$doubles" ]; then
+    k=$(cle_annoncee "$supplement" "$cles")
+    if [ -n "$k" ] && verifier_double "$dir/message" "$supplement" "$k"; then doubles=$k; CLE_DOUBLE=$k; fi
+  fi
+  if [ -z "$doubles" ] && [ -n "$garde" ]; then
+    rm -rf -- "$dir"
+    die "nouvelle clé de signature gardée sur cette machine, mais illisible : relancer avec --cle-publique" "new signing key kept on this machine, but unreadable: run again with --cle-publique"
+  fi
+  if [ -n "$doubles" ]; then
+    for k in $doubles; do
+      if verifier_double "$dir/message" "$supplement" "$k"; then ok=oui; break; fi
+    done
+    if [ "$ok" = oui ] && ! openssl_mldsa; then
+      echo "$(m "    (openssl 3.5 ou plus absent : signature P-384 vérifiée, ML-DSA vérifiée plus tard par le programme)" "    (openssl 3.5 or later missing: P-384 signature verified, ML-DSA checked later by the program)")"
     fi
-  done
+  elif verifier_ed25519 "$dir/message" "$sig" "$cles"; then
+    ok=oui
+  fi
   rm -rf -- "$dir"
+  if [ "$ok" = non ] && [ -n "$doubles" ]; then
+    die "SIGNATURE INVALIDE : cette machine connaît la nouvelle clé, et la version envoyée n'est pas signée avec elle (P-384 et ML-DSA). Rien n'a été installé. (Serveur trop ancien ou piraté, ou clé changée : voir --cle-publique.)" "INVALID SIGNATURE: this machine knows the new key, and the version sent is not signed with it (P-384 and ML-DSA). Nothing was installed. (Server too old or compromised, or key changed: see --cle-publique.)"
+  fi
   [ "$ok" = oui ] || die "SIGNATURE INVALIDE : le binaire envoyé par le serveur n'est signé par aucune clé connue de cette machine. Rien n'a été installé. (Serveur piraté, ou clé changée : voir --cle-publique.)" "INVALID SIGNATURE: the binary sent by the server is not signed by any key known to this machine. Nothing was installed. (Server compromised, or key changed: see --cle-publique.)"
   # Le manifeste (authentique) décrit-il bien le fichier reçu ?
   [ "$p" = "$produit" ] || die "manifeste signé d'un autre produit ($p, attendu $produit)" "signed manifest of another product ($p, expected $produit)"
@@ -1312,6 +1405,14 @@ verifier_manifeste() {
   [ "$(sha256sum "$binaire" | awk '{print $1}')" = "$s" ] || die "le binaire reçu ne correspond pas au manifeste signé (empreinte)" "the received binary does not match the signed manifest (fingerprint)"
   [ "$(stat -c %s "$binaire")" = "$t" ] || die "le binaire reçu ne correspond pas au manifeste signé (taille)" "the received binary does not match the signed manifest (size)"
   VERSION_SIGNEE=$v; RETOUR_SIGNE=$r; RETOUR_JUSQUA=$j
+}
+
+# supplement_signatures PRODUIT SHA256 : signatures P-384 et ML-DSA de ce
+# binaire et document « nouvelle clé », si le serveur en a (SPEC § 580).
+supplement_signatures() {
+  [ "$(valeur_entete "$TELE/entetes" x-mirador-signatures)" = oui ] || return 0
+  telecharger "$SERVEUR/api/agent/v1/install/signatures?arch=$ARCH&produit=$1&sha256=$2" "$TELE/signatures" "$TELE/entetes-signatures" || return 1
+  head -c 16384 "$TELE/signatures" | tr -d '\n'
 }
 
 # version_plus_ancienne A B : A est-elle strictement plus ancienne que B ?
@@ -1339,6 +1440,7 @@ plus_recente() {
 # installation sans --cle-publique, la clé vient du serveur lui-même : elle
 # ne prouverait rien sur son binaire, la vérification n'a donc pas lieu.)
 FICHIER_CLES="$ETC/cles-publiques.txt"
+FICHIER_DOUBLES="$ROOT_DIR/cles-publiques-v2.txt" # aussi écrit par l'assistant root (SPEC § 579)
 cle_valide() { # CLE : base64 de 32 octets
   echo "$1" | grep -Eq '^[A-Za-z0-9+/]{43}=$' && [ "$(printf '%s' "$1" | base64 -d 2>/dev/null | wc -c)" -eq 32 ]
 }
@@ -1349,7 +1451,7 @@ if [ -n "$CLE_PUBLIQUE" ]; then
 elif [ -s "$FICHIER_CLES" ]; then
   CLES_CONNUES=$(grep -v '^#' "$FICHIER_CLES" | sed '/^$/d' || true)
 fi
-SIGNATURE_VERIFIEE=non; VERSION_SIGNEE=""; RETOUR_SIGNE=non; RETOUR_JUSQUA=0
+SIGNATURE_VERIFIEE=non; VERSION_SIGNEE=""; RETOUR_SIGNE=non; RETOUR_JUSQUA=0; CLE_DOUBLE=""
 
 # Jeton d'enrôlement, sinon token de la machine (--token, ou celui déjà en place).
 AUTH="$JETON"
@@ -1372,7 +1474,14 @@ if [ -z "$BINAIRE" ] && [ -n "$AUTH" ]; then
   # Signature : vérifiée AVANT tout lancement du binaire.
   if [ -n "$CLES_CONNUES" ] && [ "$VERIF_SIGNATURE" = oui ]; then
     openssl_recent || die "openssl 3.0 ou plus est nécessaire pour vérifier la signature du binaire (ici : $(openssl version 2>/dev/null || echo 'openssl absent')). Installer openssl 3 (Debian 12, Ubuntu 22.04 ou plus récents), ou, en connaissance de cause, --sans-verification-signature (déconseillé)" "openssl 3.0 or later is required to check the binary signature (here: $(openssl version 2>/dev/null || echo 'openssl missing')). Install openssl 3 (Debian 12, Ubuntu 22.04 or later), or, knowing the risk, --sans-verification-signature (not recommended)"
-    verifier_manifeste "$TELE/entetes" "$TELE/mirador-agent" mirador-agent "$ARCH" "$CLES_CONNUES"
+    SUPPLEMENT=$(supplement_signatures mirador-agent "$OBTENU") || die "signatures de cette version pas reçues : relancer le script" "signatures of this version not received: run the script again"
+    GARDE=""; FICHIER_CONNU=""
+    if [ -z "$CLE_PUBLIQUE" ]; then # --cle-publique : la clé d'avant ne compte plus
+      FICHIER_CONNU=$FICHIER_DOUBLES
+      # Fichier du programme : lu sous son identité, jamais par root.
+      GARDE=$(sous_compte head -c 4096 -- "$BIN_DIR/nouvelle-cle.json" 2>/dev/null | tr -d '\n' || true)
+    fi
+    verifier_manifeste "$TELE/entetes" "$TELE/mirador-agent" mirador-agent "$ARCH" "$CLES_CONNUES" "$SUPPLEMENT" "$GARDE" "$FICHIER_CONNU"
     SIGNATURE_VERIFIEE=oui
     info "Signature du binaire vérifiée (version $VERSION_SIGNEE)" "Binary signature verified (version $VERSION_SIGNEE)"
   elif [ -n "$CLES_CONNUES" ]; then
@@ -1539,6 +1648,14 @@ fi
 # par l'administrateur). Une clé publique n'est pas un secret.
 # (FICHIER_CLES et cle_valide : définis plus haut, section « binaire ».)
 empreinte_cle() { printf '%s' "$1" | base64 -d | sha256sum | cut -c1-16; }
+# poser_cle_double : nouvelle clé vérifiée plus haut, dans un fichier de root.
+poser_cle_double() {
+  [ -n "$CLE_DOUBLE" ] || return 0
+  { echo "# Clé PUBLIQUE de signature (P-384 et ML-DSA), vérifiée par root (SPEC § 579)"; echo "$CLE_DOUBLE"; } > "$FICHIER_DOUBLES.tmp"
+  chown root:root "$FICHIER_DOUBLES.tmp"; chmod 0644 "$FICHIER_DOUBLES.tmp"
+  mv -f "$FICHIER_DOUBLES.tmp" "$FICHIER_DOUBLES"
+  info "Nouvelle clé de signature posée (P-384 et ML-DSA), empreinte $(empreinte_cle "${CLE_DOUBLE#mirador2:}")" "New signing key installed (P-384 and ML-DSA), fingerprint $(empreinte_cle "${CLE_DOUBLE#mirador2:}")"
+}
 recuperer_cles() { # adresse publique, sans jeton ; 1 Kio au plus
   if command -v curl >/dev/null 2>&1; then
     proxy_curl
@@ -1576,11 +1693,12 @@ if [ "$MIRADOR" = oui ]; then
       mv -f "$FICHIER_CLES.tmp" "$FICHIER_CLES"
       # Clé changée à la main : la clé double annoncée par l'ancienne ne vaut
       # plus (SPEC § 579), sinon l'agent refuserait toutes les versions.
-      rm -f "$ROOT_DIR/cles-publiques-v2.txt"
+      rm -f "$FICHIER_DOUBLES"
       sous_compte rm -f -- "$BIN_DIR/nouvelle-cle.json"
       info "Clé de signature posée ($ORIGINE)" "Signing key installed ($ORIGINE)"
     fi
   fi
+  poser_cle_double
   if [ -s "$FICHIER_CLES" ]; then
     for k in $(grep -v '^#' "$FICHIER_CLES"); do
       echo "$(m "    empreinte $(empreinte_cle "$k") : à comparer avec l'interface (Mises à jour des agents)" "    fingerprint $(empreinte_cle "$k"): compare it with the web interface (Agent updates)")"

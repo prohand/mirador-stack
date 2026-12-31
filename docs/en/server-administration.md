@@ -422,6 +422,9 @@ secrets, its CI publishes an unsigned agent.
      publier "$(cat mirador-agent-linux-amd64.manifeste.json)" - < mirador-agent-linux-amd64
    ```
 
+   With the new key, add the `.signatures.json` file: in the interface, in its own field; in the command,
+   `"$(cat mirador-agent-linux-amd64.signatures.json)"` after the dash.
+
 ### Root helper
 
 The root helper reads what the agent can't read by itself: certificates, SMART, firewall. When automatic updates are on, it
@@ -568,6 +571,10 @@ in `/var/lib/mirador-maj-serveur/avant-VERSION-DATE/`.
 
 If the VPS restarts in the middle of an update, the service picks it up at startup. It keeps the new version if it starts,
 otherwise it goes back to the old one. If your service is too old for this, run `installer-maj-serveur.sh` again once.
+
+When a version is signed with the [new key](help.md#nouvelle-cle), run `installer-maj-serveur.sh` again once, with the
+version in service and the current public key. The script finds the new key in the version, checks that the current key
+announces it, then adds it to `/etc/mirador-maj-serveur.conf`. Later server updates must be signed with it.
 
 To turn this feature off, put `MIRADOR_MAJ_DEMANDE=non` in `server.conf`, or run
 `systemctl disable --now mirador-maj-serveur.path`.

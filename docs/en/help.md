@@ -112,16 +112,19 @@ move from one to the other.
 During 2027, the current key (Ed25519) will be replaced by a double key, ECDSA P-384 and ML-DSA. Machines switch to it by
 themselves, without running the script again:
 
-1. On your workstation, create the new key with `mirador-release cle-double`.
-2. Sign it with the current key: `mirador-release annoncer-cle -cle cle-mirador.json cle-mirador-double.publique.txt`.
-   You get `mirador-nouvelle-cle.json`, which is not a secret.
-3. Paste its content here. The server checks that it is signed by the current key, and can't make one itself.
+1. Get the `mirador-nouvelle-cle.json` file from the version on GitHub. It is there as soon as that version is signed both
+   ways, and it is not a secret. If you sign your own versions,
+   [Official build or your own build](distribution.md#nouvelle-cle) explains how to create it.
+2. Paste its content here. The server checks that it is signed by the current key, and can't make one itself.
 
 Nothing changes before the first version signed both ways. Each machine then takes the new key with that version. From
 then on, it requires both new signatures and refuses a version signed with the old key only.
 
-“Remove” stops sending the key. Machines that already have the new key keep it. To switch a machine to another key, run
-the script again with `--cle-publique`.
+The installation script follows the same rules: run again on a machine without automatic updates, it installs the new key.
+It checks the P-384 signature; it needs OpenSSL 3.5 to check ML-DSA as well.
+
+“Remove” stops sending the key. Machines that already have the new key keep it. To make a machine forget it, remove the key
+here first, then run the script on the machine again with `--cle-publique`.
 
 <a id="panneau-requetes"></a><a id="dashboards-panel-queries"></a>
 ### Panel queries

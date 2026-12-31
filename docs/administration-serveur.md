@@ -433,6 +433,9 @@ secrets, sa CI publie un agent non signé.
      publier "$(cat mirador-agent-linux-amd64.manifeste.json)" - < mirador-agent-linux-amd64
    ```
 
+   Avec la nouvelle clé, ajoutez le fichier `.signatures.json` : dans l'interface, son propre champ ; dans la commande,
+   `"$(cat mirador-agent-linux-amd64.signatures.json)"` après le tiret.
+
 ### Assistant root
 
 L'assistant root lit ce que l'agent ne peut pas lire lui-même : certificats, SMART, pare-feu. Quand les mises à jour
@@ -583,6 +586,11 @@ jour reste dans `/var/lib/mirador-maj-serveur/avant-VERSION-DATE/`.
 
 Si le VPS redémarre en pleine mise à jour, le service la reprend au démarrage. Il garde la nouvelle version si elle démarre,
 sinon il revient à l'ancienne. Si votre service est trop ancien pour cela, relancez `installer-maj-serveur.sh` une fois.
+
+Quand une version est signée avec la [nouvelle clé](aide.md#nouvelle-cle), relancez `installer-maj-serveur.sh` une fois,
+avec la version en service et la clé publique actuelle. Le script trouve la nouvelle clé dans la version, vérifie que la
+clé actuelle l'annonce, puis l'ajoute à `/etc/mirador-maj-serveur.conf`. Les mises à jour suivantes du serveur devront
+être signées avec elle.
 
 Pour désactiver cette fonction, mettez `MIRADOR_MAJ_DEMANDE=non` dans `server.conf`, ou lancez
 `systemctl disable --now mirador-maj-serveur.path`.

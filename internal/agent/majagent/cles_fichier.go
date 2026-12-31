@@ -61,8 +61,7 @@ func ValiderCles(brut string) ([]string, error) {
 // séparées par des virgules (format attendu par VerifierManifeste). Fichier
 // absent : clés intégrées seules (vide = aucune mise à jour possible).
 //
-// doubles : fichier root des clés doubles (SPEC § 579), "" s'il n'y en a pas
-// (collecteur).
+// doubles : fichier root des clés doubles (SPEC § 579), "" s'il n'y en a pas.
 func ClesInstallees(chemin, doubles string) (string, error) {
 	tout := []string{}
 	if ClesPubliques != "" {

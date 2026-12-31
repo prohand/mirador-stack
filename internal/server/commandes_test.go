@@ -20,6 +20,7 @@ import (
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/config"
+	"mirador-stack/internal/signature"
 )
 
 func TestCommandes(t *testing.T) {
@@ -119,6 +120,16 @@ func TestCommandes(t *testing.T) {
 	entree = bytes.NewReader(binaire)
 	if code, _, se := lancer("publier", string(brutM), "-"); code != 0 {
 		t.Fatalf("publier : %s", se)
+	}
+	// Avec les nouvelles signatures (SPEC § 580), en texte aussi.
+	k, _ := signature.NouvellePrivee()
+	s, _ := k.Signer(m.MessageSigne())
+	brutS, _ := json.Marshal(s)
+	for texte, bon := range map[string]bool{string(brutS): true, `{"p384":"x"}`: false} {
+		entree = bytes.NewReader(binaire)
+		if code, _, se := lancer("publier", string(brutM), "-", texte); (code == 0) != bon {
+			t.Errorf("publier avec signatures : %d %s", code, se)
+		}
 	}
 	entree = bytes.NewReader([]byte("autre contenu"))
 	if code, _, _ := lancer("publier", string(brutM), "-"); code == 0 {

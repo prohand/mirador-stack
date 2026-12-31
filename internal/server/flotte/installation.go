@@ -346,6 +346,22 @@ func enteteManifeste(m *protocole.Manifeste) (string, error) {
 	return base64.StdEncoding.EncodeToString(brut), nil
 }
 
+// signaturesAInstaller : signatures P-384 et ML-DSA du binaire que le script
+// vient de recevoir (retrouvé par son empreinte), et document « nouvelle clé »
+// s'il est utile (SPEC § 580). Rien de secret, mais même jeton et mêmes limites.
+func (f *Flotte) signaturesAInstaller(w http.ResponseWriter, r *http.Request) {
+	if _, ok := f.accueillirInstallation(w, r); !ok {
+		return
+	}
+	q := r.URL.Query()
+	m := f.manifesteParEmpreinte(r.Context(), produitConnu(q.Get(protocole.ParametreProduit)), archConnue(q.Get(protocole.ParametreArchitecture)), q.Get("sha256"))
+	if m == nil || m.Signatures == nil {
+		erreur(w, http.StatusNotFound, "pas de nouvelles signatures pour ce binaire")
+		return
+	}
+	repondreJSON(w, http.StatusOK, protocole.ReponseSignatures{Signatures: m.Signatures, NouvelleCle: f.nouvelleCle(r.Context(), m)})
+}
+
 func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 	cle, ok := f.accueillirInstallation(w, r)
 	if !ok {
@@ -434,6 +450,9 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 		if v, err := enteteManifeste(manifeste); err == nil {
 			w.Header().Set(EnteteManifeste, v)
 			w.Header().Set(EnteteSigne, "oui")
+			if manifeste.Signatures != nil { // à demander à signaturesAInstaller
+				w.Header().Set(protocole.EnteteSignatures, "oui")
+			}
 		}
 	}
 	if err := envoyerBinaire(w, fd); err != nil {

@@ -89,7 +89,7 @@ func TestPlageRelais(t *testing.T) {
 
 // fonctionsSignature : fonctions de vérification du manifeste, communes aux
 // scripts de l'agent et du collecteur.
-var fonctionsSignature = []string{"valeur_entete", "champ_json", "openssl_recent", "verifier_manifeste", "version_plus_ancienne", "plus_recente"}
+var fonctionsSignature = []string{"valeur_entete", "champ_json", "openssl_recent", "cle_double_valide", "verifier_ed25519", "verifier_double", "cle_annoncee", "verifier_manifeste", "version_plus_ancienne", "plus_recente"}
 
 // TestFonctionsSignatureIdentiques : les deux scripts vérifient la signature
 // de la même façon (fonctions recopiées à l'identique).

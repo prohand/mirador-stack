@@ -38,6 +38,7 @@ import (
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
 	"mirador-stack/internal/server/servicesmetier"
+	"mirador-stack/internal/signature"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -2208,6 +2209,16 @@ func (c *Console) postPublier(q *req) {
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&m); err != nil {
 			return fmt.Errorf("manifeste illisible : %w", err)
+		}
+		// Nouvelles signatures (SPEC § 580) : facultatives.
+		if q.r.MultipartForm.File["signatures"] != nil {
+			brutS, err := lire("signatures", signature.TailleMaxFichier)
+			if err != nil {
+				return err
+			}
+			if m.Signatures, err = signature.Lire(brutS); err != nil {
+				return err
+			}
 		}
 		return flotte.Publier(q.r.Context(), c.db, filepath.Join(c.opt.Donnees, "versions"), &m, bin, q.qui(), q.t)
 	}()

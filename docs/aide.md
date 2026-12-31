@@ -117,16 +117,19 @@ passer de l'une à l'autre.
 La clé actuelle (Ed25519) sera remplacée courant 2027 par une clé double, ECDSA P-384 et ML-DSA. Les machines y passent
 seules, sans relancer le script :
 
-1. Sur votre poste, créez la nouvelle clé avec `mirador-release cle-double`.
-2. Signez-la avec la clé actuelle : `mirador-release annoncer-cle -cle cle-mirador.json cle-mirador-double.publique.txt`.
-   Vous obtenez `mirador-nouvelle-cle.json`, qui n'est pas un secret.
-3. Collez son contenu ici. Le serveur vérifie qu'il est signé par la clé actuelle, et ne peut pas en fabriquer un.
+1. Prenez le fichier `mirador-nouvelle-cle.json` dans la version sur GitHub. Il y est dès que cette version est signée des
+   deux façons, et ce n'est pas un secret. Si vous signez vous-même vos versions, la page
+   [Version officielle ou votre propre version](distribution.md#nouvelle-cle) dit comment le créer.
+2. Collez son contenu ici. Le serveur vérifie qu'il est signé par la clé actuelle, et ne peut pas en fabriquer un.
 
 Rien ne change avant la première version signée des deux façons. Chaque machine prend alors la nouvelle clé avec cette
 version. Ensuite, elle exige les deux nouvelles signatures et refuse une version signée avec l'ancienne clé seulement.
 
-« Retirer » arrête la transmission. Les machines qui ont déjà la nouvelle clé la gardent. Pour revenir à une autre clé
-sur une machine, relancez le script avec `--cle-publique`.
+Le script d'installation suit les mêmes règles : relancé sur une machine sans mise à jour automatique, il pose la nouvelle
+clé. Il vérifie la signature P-384 ; il lui faut OpenSSL 3.5 pour vérifier aussi ML-DSA.
+
+« Retirer » arrête la transmission. Les machines qui ont déjà la nouvelle clé la gardent. Pour qu'une machine l'oublie,
+retirez d'abord la clé ici, puis relancez le script sur la machine avec `--cle-publique`.
 
 <a id="panneau-requetes"></a><a id="tableaux--requêtes-dun-panneau"></a>
 ### Requêtes d'un panneau

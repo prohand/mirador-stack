@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
@@ -116,6 +117,31 @@ func TestNouvellesSignatures(t *testing.T) {
 		if len(brut) > 16<<10 {
 			t.Errorf("réponse de %d octets : refusée par l'agent", len(brut))
 		}
+	}
+	// Script d'installation (SPEC § 580) : mêmes signatures et même document,
+	// sur une ligne, avec le même jeton que le binaire.
+	jeton, err := CreerJeton(ctx, b.db, time.Hour, "admin", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=amd64", jeton, nil, "")
+	if w.Code != http.StatusOK || w.Header().Get(protocole.EnteteSignatures) != "oui" {
+		t.Fatalf("binaire : %d %q", w.Code, w.Header())
+	}
+	adresse := protocole.CheminInstallationSignatures + "?arch=amd64&produit=mirador-agent&sha256="
+	if w := b.requete(http.MethodGet, adresse+m.SHA256, "", nil, "198.51.100.41"); w.Code != http.StatusUnauthorized {
+		t.Errorf("signatures sans jeton : %d", w.Code)
+	}
+	if w := b.requete(http.MethodGet, adresse+strings.Repeat("0", 64), jeton, nil, ""); w.Code != http.StatusNotFound {
+		t.Errorf("signatures d'un binaire inconnu : %d", w.Code)
+	}
+	w = b.requete(http.MethodGet, adresse+m.SHA256, jeton, nil, "")
+	var inst protocole.ReponseSignatures
+	if err := json.Unmarshal(w.Body.Bytes(), &inst); err != nil || inst.Signatures == nil || *inst.Signatures != *s || inst.NouvelleCle == nil {
+		t.Fatalf("signatures pour le script : %d %.200s", w.Code, w.Body)
+	}
+	if strings.Contains(strings.TrimSpace(w.Body.String()), "\n") || strings.Contains(w.Body.String(), ": ") || w.Body.Len() > 16<<10 {
+		t.Error("réponse illisible par le script")
 	}
 	if err := DefinirNouvelleCle(ctx, b.db, "", "admin", t0); err != nil {
 		t.Fatal(err)
