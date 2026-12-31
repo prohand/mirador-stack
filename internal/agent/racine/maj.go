@@ -65,9 +65,9 @@ func FormatRequis(proxmox, hyperviseurs bool) int {
 //   - seulement la version en service de l'agent, une fois CONFIRMÉE (plus
 //     d'essai en cours) : elle a déjà été vérifiée, testée et a tourné ;
 //   - jamais une version plus ancienne ou égale ;
-//   - signature Ed25519 revérifiée par root avec la clé du fichier root
+//   - signature revérifiée par root avec la clé du fichier root
 //     /etc/mirador-agent/cles-publiques.txt (ni l'agent ni le serveur ne
-//     peuvent la changer) ;
+//     peuvent la changer), puis avec la clé qui la remplace (SPEC § 579) ;
 //   - fichiers du dossier de l'agent ouverts sans suivre de lien, taille
 //     bornée ; empreinte et taille vérifiées sur les octets LUS, et ce sont
 //     ces octets-là qui sont écrits (pas de relecture du fichier) ;
@@ -109,10 +109,17 @@ func MettreAJourAssistant(cfg config.Agent, cible string) (string, error) {
 		return "", fmt.Errorf("lien « current » inattendu : %q", lien)
 	}
 	cmp, err := majagent.ComparerVersions(m[1], version.Version)
-	if err != nil || cmp <= 0 {
-		return "", err // même version, ou plus ancienne : jamais de retour arrière en root
+	if err != nil || cmp < 0 {
+		return "", err // plus ancienne : jamais de retour arrière en root
+	}
+	recue := lireAnnonce(cfg)
+	if cmp == 0 && recue == nil {
+		return "", nil // même version, et pas de nouvelle clé à prendre
 	}
 	brutM, err := lireSansLien(filepath.Join(bin, nom+".manifeste.json"), 64<<10)
+	if errors.Is(err, os.ErrNotExist) && cmp == 0 {
+		return "", nil
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		// Version posée sans son manifeste (agent d'avant le 13/11) : rien
 		// à vérifier, donc rien à installer. Signalé pour qu'on le voie.
@@ -138,9 +145,22 @@ func MettreAJourAssistant(cfg config.Agent, cible string) (string, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Errorf("signatures : %w", err)
 	}
-	cles, err := majagent.ClesInstallees(cfg.FichierCles)
+	cles, err := majagent.ClesInstallees(cfg.FichierCles, cfg.FichierClesDoubles)
 	if err != nil {
 		return "", fmt.Errorf("clés de signature : %w", err)
+	}
+	// Nouvelle clé (SPEC § 579) : root la vérifie lui-même, puis l'écrit chez
+	// lui. Elle vaut tout de suite pour cette version.
+	pris := ""
+	if majagent.AnnonceUtile(&man, recue, cles) {
+		if err := majagent.EcrireCleDouble(cfg.FichierClesDoubles, recue.Cle); err != nil {
+			return "", err
+		}
+		cles += "," + recue.Cle
+		pris = "nouvelle clé de signature adoptée par root, empreinte " + majagent.EmpreinteCle(recue.Cle)
+	}
+	if cmp == 0 {
+		return pris, nil
 	}
 	if err := majagent.VerifierManifeste(&man, version.Version, cles); err != nil {
 		return "", fmt.Errorf("version %s refusée : %w", man.Version, err)
@@ -160,7 +180,31 @@ func MettreAJourAssistant(cfg config.Agent, cible string) (string, error) {
 	if err := remplacer(binaire); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("assistant root mis à jour : %s → %s (signature vérifiée)", version.Version, man.Version), nil
+	msg := fmt.Sprintf("assistant root mis à jour : %s → %s (signature vérifiée)", version.Version, man.Version)
+	if pris != "" {
+		msg = pris + " ; " + msg
+	}
+	return msg, nil
+}
+
+// lireAnnonce : document « nouvelle clé » gardé par l'agent, si root n'a pas
+// déjà pris une clé double. Illisible : ignoré, l'agent le dit de son côté.
+func lireAnnonce(cfg config.Agent) *signature.Annonce {
+	if cfg.FichierClesDoubles == "" {
+		return nil
+	}
+	if _, err := os.Lstat(cfg.FichierClesDoubles); !errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	brut, err := lireSansLien(filepath.Join(cfg.DossierBin, majagent.NomAnnonce), signature.TailleMaxAnnonce)
+	if err != nil {
+		return nil
+	}
+	a, err := signature.LireAnnonce(brut)
+	if err != nil {
+		return nil
+	}
+	return a
 }
 
 // lireSansLien : fichier ordinaire, sans suivre de lien, sans bloquer, borné.

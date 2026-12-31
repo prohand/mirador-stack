@@ -3,6 +3,7 @@
 package signature
 
 import (
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -121,5 +122,41 @@ func BenchmarkVerifier(b *testing.B) {
 		if err != nil || p.Verifier([]byte("m"), s) != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestAnnonce(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	autre, _, _ := ed25519.GenerateKey(nil)
+	_, _, cle := cleTest(t)
+	_, _, cle2 := cleTest(t)
+	a, err := SignerAnnonce(priv, cle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	brut, _ := json.Marshal(a)
+	lue, err := LireAnnonce(append(brut, '\n'))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lue.Verifier([]ed25519.PublicKey{autre, pub}); err != nil {
+		t.Errorf("bon document refusé : %v", err)
+	}
+	for nom, f := range map[string]func() error{
+		"autre clé":     func() error { _, err := a.Verifier([]ed25519.PublicKey{autre}); return err },
+		"aucune clé":    func() error { _, err := a.Verifier(nil); return err },
+		"clé remplacée": func() error { _, err := (&Annonce{cle2, a.Signature}).Verifier([]ed25519.PublicKey{pub}); return err },
+		"clé invalide":  func() error { _, err := SignerAnnonce(priv, "mirador2:AAAA"); return err },
+		"vide":          func() error { _, err := LireAnnonce(nil); return err },
+		"champ inconnu": func() error { _, err := LireAnnonce([]byte(`{"cle":"x","autre":1}`)); return err },
+		"suite":         func() error { _, err := LireAnnonce(append(brut, brut...)); return err },
+	} {
+		if f() == nil {
+			t.Errorf("%s : accepté", nom)
+		}
+	}
+	// Une signature de manifeste ne vaut pas pour une clé : messages différents.
+	if strings.HasPrefix(string(messageAnnonce(cle)), "mirador-agent") {
+		t.Error("message d'un manifeste")
 	}
 }

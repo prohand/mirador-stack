@@ -69,8 +69,8 @@ func TestFichierClesDoubles(t *testing.T) {
 	proprietaireCles = uint32(os.Getuid())
 	dir := t.TempDir()
 	chemin, chemin2 := filepath.Join(dir, "cles-publiques.txt"), filepath.Join(dir, "cles-publiques-v2.txt")
-	if FichierClesDoubles(chemin) != chemin2 {
-		t.Fatalf("nom : %s", FichierClesDoubles(chemin))
+	if c, err := ClesInstallees(chemin, chemin2); err != nil || c != "" {
+		t.Fatalf("fichiers absents : %q %v", c, err)
 	}
 	ecrire := func(c, s string) {
 		if err := os.WriteFile(c, []byte(s), 0o644); err != nil {
@@ -83,19 +83,19 @@ func TestFichierClesDoubles(t *testing.T) {
 	d3, _ := cleDouble(t)
 	ecrire(chemin, a+"\n")
 	ecrire(chemin2, "# actuelle et suivante\n"+d1+"\n"+d2+"\n")
-	if c, err := ClesInstallees(chemin); err != nil || c != a+","+d1+","+d2 {
+	if c, err := ClesInstallees(chemin, chemin2); err != nil || c != a+","+d1+","+d2 {
 		t.Fatalf("clés : %d caractères, %v", len(c), err)
 	}
 	// Fichier abîmé : erreur, jamais un retour silencieux à Ed25519 seul.
 	for nom, s := range map[string]string{"clé coupée": d1[:500], "trois clés": d1 + "\n" + d2 + "\n" + d3, "Ed25519": a, "trop gros": strings.Repeat("#", 17<<10)} {
 		ecrire(chemin2, s)
-		if _, err := ClesInstallees(chemin); err == nil {
+		if _, err := ClesInstallees(chemin, chemin2); err == nil {
 			t.Errorf("%s : accepté", nom)
 		}
 	}
 	ecrire(chemin2, d1)
 	_ = os.Chmod(chemin2, 0o666)
-	if _, err := ClesInstallees(chemin); !errors.Is(err, ErrDroitsCles) {
+	if _, err := ClesInstallees(chemin, chemin2); !errors.Is(err, ErrDroitsCles) {
 		t.Errorf("modifiable par tous : %v", err)
 	}
 	// Une clé double ne va pas dans l'ancien fichier, ni dans l'interface.

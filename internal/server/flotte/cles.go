@@ -21,7 +21,8 @@ import (
 // d'installation qui les écrit dans un fichier root sur la machine. Le
 // serveur s'en sert aussi pour vérifier une version au moment de la publier.
 // Changer la clé ici ne touche PAS les agents déjà installés (leur fichier
-// ne change que si l'administrateur relance le script avec --cle-publique).
+// ne change que si l'administrateur relance le script avec --cle-publique, ou par la nouvelle clé que l'ancienne
+// signe, SPEC § 579).
 
 const cleClesPubliques = "maj.cles_publiques"
 

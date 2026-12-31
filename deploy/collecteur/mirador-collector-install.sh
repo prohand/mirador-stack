@@ -957,6 +957,9 @@ if [ -n "$ORIGINE" ]; then
     { echo "# Clés PUBLIQUES de signature des versions de Mirador ($ORIGINE)"; echo "$CLES"; } > "$FICHIER_CLES.tmp"
     chown root:root "$FICHIER_CLES.tmp"; chmod 0644 "$FICHIER_CLES.tmp"
     mv -f "$FICHIER_CLES.tmp" "$FICHIER_CLES"
+    # Clé changée à la main : la clé double annoncée par l'ancienne ne vaut plus
+    # (SPEC § 579), sinon le collecteur refuserait toutes les versions.
+    sous_compte rm -f -- "$BIN_DIR/nouvelle-cle.json"
     info "Clé de signature posée ($ORIGINE)" "Signing key installed ($ORIGINE)"
   fi
 fi

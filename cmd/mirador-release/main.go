@@ -15,6 +15,9 @@
 //	    .publique.txt de sa clé publique
 //	mirador-release signer-double -cle cle-mirador-double.json MANIFESTE [BINAIRE]
 //	    ajoute les nouvelles signatures : écrit le fichier .signatures.json
+//	mirador-release annoncer-cle -cle cle-mirador.json cle-mirador-double.publique.txt
+//	    signe la nouvelle clé publique avec l'actuelle (SPEC § 579) : écrit
+//	    mirador-nouvelle-cle.json, à coller dans l'interface
 //	mirador-release verifier -publique CLE_PUBLIQUE MANIFESTE BINAIRE
 //	mirador-release -version
 //
@@ -84,6 +87,8 @@ const aide = `mirador-release : signature des versions de mirador-agent
                                                           signer l'image Docker du serveur (SPEC § 102)
   cle-double [-sortie FICHIER]                            créer la nouvelle clé (P-384 et ML-DSA)
   signer-double -cle FICHIER MANIFESTE [BINAIRE]          ajouter les nouvelles signatures (sans binaire : image Docker)
+  annoncer-cle -cle FICHIER [-sortie DOCUMENT] CLE_PUBLIQUE.txt
+                                                          signer la nouvelle clé publique avec l'actuelle
   verifier -publique CLE MANIFESTE BINAIRE
   -version`
 
@@ -119,6 +124,16 @@ func lancer(args []string, sortie, erreurs io.Writer, phrase lirePhrase) int {
 			dest = "cle-mirador-double.json"
 		}
 		err = creerCleDouble(dest, sortie, phrase)
+	case "annoncer-cle":
+		if fs.NArg() != 1 {
+			err = errors.New("le fichier .publique.txt de la nouvelle clé attendu")
+			break
+		}
+		dest := *sortieCle
+		if dest == "cle-mirador.json" {
+			dest = "mirador-nouvelle-cle.json"
+		}
+		err = annoncerCle(*fichierCle, fs.Arg(0), dest, sortie, phrase)
 	case "signer-double":
 		if fs.NArg() != 1 && fs.NArg() != 2 {
 			err = errors.New("un manifeste attendu, puis son binaire")
@@ -178,6 +193,45 @@ func creerCleDouble(chemin string, sortie io.Writer, phrase lirePhrase) error {
 	fmt.Fprintf(sortie, "Clé créée : %s (chiffrée ; gardez-en une copie hors de ce PC, avec la phrase de passe à part).\n", chemin)
 	fmt.Fprintf(sortie, "Clé PUBLIQUE (pas un secret) : %s\n", pub)
 	fmt.Fprintf(sortie, "Empreinte : %s\n", release.EmpreintePublique(f.Publique))
+	return nil
+}
+
+// annoncerCle : document « nouvelle clé », signé par la clé actuelle.
+func annoncerCle(cheminCle, cheminPublique, dest string, sortie io.Writer, phrase lirePhrase) error {
+	brutCle, err := os.ReadFile(cheminCle) // #nosec G304 G703 -- chemin choisi par l'utilisateur
+	if err != nil {
+		return err
+	}
+	pub, err := os.ReadFile(cheminPublique) // #nosec G304 G703 -- chemin choisi par l'utilisateur
+	if err != nil {
+		return err
+	}
+	cle := strings.TrimSpace(string(pub))
+	if _, err := signature.LirePublique(cle); err != nil {
+		return fmt.Errorf("%s : %w (fichier .publique.txt attendu)", cheminPublique, err)
+	}
+	p, err := phrase("Phrase de passe de la clé ACTUELLE : ")
+	if err != nil {
+		return err
+	}
+	priv, err := release.LireCle(brutCle, p)
+	if err != nil {
+		return err
+	}
+	a, err := signature.SignerAnnonce(priv, cle)
+	release.Effacer(priv)
+	if err != nil {
+		return err
+	}
+	brut, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(dest, append(brut, '\n'), 0o644); err != nil { // #nosec G306 G703 -- document public
+		return err
+	}
+	fmt.Fprintf(sortie, "Document écrit : %s (pas un secret), à coller dans l'interface : Mises à jour des agents › Clé publique.\n", dest)
+	fmt.Fprintf(sortie, "Empreinte de la nouvelle clé : %s (la même s'affiche dans l'interface)\n", release.EmpreintePublique(cle))
 	return nil
 }
 

@@ -60,7 +60,10 @@ func ValiderCles(brut string) ([]string, error) {
 // ClesInstallees : clés intégrées + clés du fichier posé à l'installation,
 // séparées par des virgules (format attendu par VerifierManifeste). Fichier
 // absent : clés intégrées seules (vide = aucune mise à jour possible).
-func ClesInstallees(chemin string) (string, error) {
+//
+// doubles : fichier root des clés doubles (SPEC § 579), "" s'il n'y en a pas
+// (collecteur).
+func ClesInstallees(chemin, doubles string) (string, error) {
 	tout := []string{}
 	if ClesPubliques != "" {
 		tout = append(tout, strings.Split(ClesPubliques, ",")...)
@@ -74,29 +77,24 @@ func ClesInstallees(chemin string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("%s : %w", chemin, err)
 		}
-		chemin2 := FichierClesDoubles(chemin)
-		brut, err = lireFichierCles(chemin2, 16<<10)
-		if err != nil {
-			return "", err
-		}
-		doubles, err := validerDoubles(string(brut))
-		if err != nil {
-			return "", fmt.Errorf("%s : %w", chemin2, err)
-		}
-		for _, c := range append(ls, doubles...) {
+		for _, c := range ls {
 			if !slices.Contains(tout, c) {
 				tout = append(tout, c)
 			}
 		}
 	}
+	if doubles != "" {
+		brut, err := lireFichierCles(doubles, 16<<10)
+		if err != nil {
+			return "", err
+		}
+		ls, err := validerDoubles(string(brut))
+		if err != nil {
+			return "", fmt.Errorf("%s : %w", doubles, err)
+		}
+		tout = append(tout, ls...)
+	}
 	return strings.Join(tout, ","), nil
-}
-
-// FichierClesDoubles : fichier des clés doubles, à côté de l'autre (SPEC §
-// 578). À part : après un retour arrière, une version d'avant refuserait tout
-// le fichier et ne se mettrait plus jamais à jour.
-func FichierClesDoubles(chemin string) string {
-	return strings.TrimSuffix(chemin, ".txt") + "-v2.txt"
 }
 
 // validerDoubles : une clé par ligne (lignes « # » ignorées).

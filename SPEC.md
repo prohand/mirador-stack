@@ -3288,7 +3288,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : aucun droit ni port de plus. La clé préparée a les mêmes droits (0600) que l'ancienne et ne quitte pas le collecteur. **Coût** : un fichier de 288 octets le temps du passage, un certificat de plus par collecteur, une requête ACME de plus une seule fois ; aucune lecture de plus dans Cybersécurité qu'une requête déjà faite pour les clés faibles. **Tests** : `TestPassageCleP384`, `TestCompteP384`, `TestSourcesCyber`.
 
-## 577. Double signature des mises à jour (plan) **[Validé le 31/12 ; étape 1 codée, § 578 ; étapes 2 à 5 pas encore demandées]**
+## 577. Double signature des mises à jour (plan) **[Validé le 31/12 ; étape 1 codée, § 578 ; étape 2 codée, § 579 ; étapes 3 à 5 pas encore demandées]**
 
 **But** : qu'une mise à jour reste sûre après fin 2027, puis face à un ordinateur quantique, sans relancer l'installation sur chaque machine.
 
@@ -3320,7 +3320,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **`mirador-release cle-double`** : crée une clé P-384 et une clé ML-DSA-65 dans un seul fichier, une seule phrase de passe, chiffré comme l'actuelle (Argon2id, AES-256-GCM). La clé publique, d'environ 2 700 caractères, est écrite dans un fichier `.publique.txt`.
 - **`mirador-release signer-double`** : relit un manifeste déjà signé, vérifie que c'est bien celui du binaire, puis écrit `.signatures.json` à côté. `verifier` accepte la nouvelle clé.
 - **Serveur** : importe `.signatures.json` si la version en a un, le garde en base et le donne aux agents qui l'annoncent par un en-tête. Il en contrôle la forme ; ce sont les machines qui vérifient les signatures. La publication à la main ne prend pas encore ce fichier.
-- **Agent, collecteur et assistant root** : ils cherchent la nouvelle clé dans `cles-publiques-v2.txt`, un fichier root à côté de l'actuel. Présente : P-384 **et** ML-DSA exigées, Ed25519 ne suffit plus. Absente (toutes les machines aujourd'hui) : rien ne change.
+- **Agent, collecteur et assistant root** : ils cherchent la nouvelle clé dans `cles-publiques-v2.txt`, un fichier root (place changée au § 579). Présente : P-384 **et** ML-DSA exigées, Ed25519 ne suffit plus. Absente (toutes les machines aujourd'hui) : rien ne change.
 - **`mirador-maj-serveur`** : même règle pour l'image du serveur, si une clé double est dans `CLES_PUBLIQUES`.
 - **Rien de visible** : les versions restent signées en Ed25519 seul, l'interface et les scripts d'installation ne changent pas. Aucune machine ne reçoit la nouvelle clé avant l'étape 2.
 - **Écarté** : la clé double dans `cles-publiques.txt` (après un retour arrière, une version plus ancienne refuserait tout le fichier et ne se mettrait plus à jour) ; un champ dans le manifeste (les versions d'avant le refusent) ; une capacité de plus (leur liste est au bord des 100 caractères qu'un vieux serveur accepte) ; accepter une seule des deux signatures.
@@ -3328,3 +3328,24 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 **À ne pas faire avant l'étape 3** : poser à la main une clé double sur une machine. Elle refuserait toutes les versions, encore signées en Ed25519 seul.
 
 **Menaces** : aucun droit, aucune route ni port de plus. Un serveur piraté peut cacher les nouvelles signatures : la machine qui a la nouvelle clé refuse alors la version. Fichier de clés abîmé, trop gros ou modifiable par un autre que root : refus, jamais un retour silencieux à Ed25519. Signatures abîmées : refus. La clé publique est liée au fichier chiffré, la remplacer se voit. **Coût** : vérification 0,64 ms et 10 Ko de mémoire (mesuré, lecture de la clé comprise), une fois par mise à jour ; un petit fichier de plus lu à ce moment ; environ 4,6 Ko par version et par architecture quand les signatures existeront ; agent +20 Ko sur le disque ; aucune mémoire en marche normale. **Tests** : `TestDeuxSignaturesExigees`, `TestLireFichier`, `TestCleEcrite`, `TestCleDouble`, `TestFichierClesDoubles`, `TestInstallerGardeLesSignatures`, `TestMettreAJourAssistant`, `TestCleDoubleChiffree`, `TestSignerDouble`, `TestParcoursCleDouble`, `TestNouvellesSignatures`, `TestNouvellesSignaturesAgent`, `TestEmpreinteCleDouble`.
+
+## 579. Double signature, étape 2 : transmettre la nouvelle clé (demande du 31/12) **[À valider]**
+
+- **`mirador-release annoncer-cle`** : la clé actuelle signe la nouvelle clé publique. Le document `mirador-nouvelle-cle.json` n'est pas un secret.
+- **Interface** (Mises à jour des agents › Clé publique de signature, code 2FA, audit) : on y colle ce document. Le serveur le refuse s'il n'est pas signé par une clé actuelle.
+- **Transport** : le serveur joint le document à une mise à jour, seulement si cette version est signée par la nouvelle clé et si l'agent sait le lire.
+- **Machine** : elle vérifie le document avec la clé posée à l'installation, puis que la version reçue porte bien les deux nouvelles signatures. Alors seulement elle prend la clé. Un document arrivé trop tôt ne peut donc pas bloquer les mises à jour.
+- **Ensuite** : Ed25519 seul est refusé, et aucun autre document n'est accepté.
+- **Assistant root** : il vérifie tout lui-même, puis écrit `/usr/local/lib/mirador-agent/cles-publiques-v2.txt`. Un assistant déjà à jour prend la clé au passage suivant ; un assistant trop ancien, à la version d'après.
+- **Collecteur, et agent sans assistant root** : ils gardent le document dans leur dossier et le revérifient à chaque mise à jour. Aucune commande à lancer, contrairement au plan du § 577.
+- **Script avec `--cle-publique`** : il retire la clé double. C'est la sortie de secours.
+
+**Changé par rapport au plan** : le fichier root n'est pas dans `/etc/mirador-agent`. L'unité systemd de l'assistant interdit d'y écrire, et la changer aurait demandé de relancer le script partout. Son propre dossier est déjà ouvert à l'écriture et appartient à root.
+
+**Écarté** : le document envoyé dès qu'il est collé (les machines refuseraient les versions encore signées en Ed25519 seul) ; signer le document aussi avec la nouvelle clé (une version signée par elle le prouve déjà) ; la clé posée par les scripts d'installation (étape 3).
+
+**Limites** : une machine sans mise à jour automatique ne reçoit rien, elle passera par le script (étape 3). Le script vérifie encore Ed25519 seul. `mirador-maj-serveur` ne lit pas le document : une commande sur le serveur à l'étape 3. Une machine passée à la nouvelle clé refuse les anciennes versions proposées par le serveur ; le retour arrière automatique après un essai raté marche toujours, il ne télécharge rien.
+
+**Tant que l'étape 3 n'est pas faite** : aucune version ne porte les nouvelles signatures, donc aucune machine ne change de clé, même si le document est collé.
+
+**Menaces** : un serveur piraté ne peut pas fabriquer de document, seulement le cacher : la machine reste à Ed25519, comme aujourd'hui. Document signé pour une autre clé ou modifié : ignoré. Document gardé abîmé : mise à jour refusée, jamais Ed25519 seul ; le serveur peut le renvoyer. Un agent piraté peut effacer son document, mais pas le fichier de root. Une signature de version ne peut pas servir de document, les textes signés diffèrent. Aucun port ni droit de plus. **Coût** : 2,9 Ko en base et dans la réponse de mise à jour, un petit fichier par machine ; une vérification de plus par mise à jour (moins de 1 ms) ; rien en marche normale. **Tests** : `TestAnnonce`, `TestAdopterNouvelleCle`, `TestAssistantPrendLaNouvelleCle`, `TestNouvellesSignatures`, `TestParcoursCleDouble`, `TestPageNouvelleCle`.

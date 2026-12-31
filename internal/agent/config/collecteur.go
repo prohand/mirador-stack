@@ -615,6 +615,7 @@ func DefautCollecteur() Agent {
 	a.FichierCurseur = "/var/lib/mirador-collector/journal.cursor"
 	a.FichierToken = "/var/lib/mirador-collector/token" // #nosec G101 -- chemin du fichier (écrit par le collecteur à l'enrôlement), pas un secret
 	a.FichierCles = "/etc/mirador-collector/cles-publiques.txt"
+	a.FichierClesDoubles = "" // pas d'assistant root pour l'écrire (SPEC § 579)
 	a.FichierJeton = "/var/lib/mirador-collector/jeton"
 	a.FichierConfigDistante = "/var/lib/mirador-collector/config-distante.json"
 	a.FichierActualiser = ""

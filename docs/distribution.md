@@ -90,8 +90,9 @@ dist/mirador-release-linux-amd64 cle-double
 Vous obtenez `cle-mirador-double.json`, chiffré par une phrase de passe, et `cle-mirador-double.publique.txt`, la clé
 publique. Gardez le premier hors ligne, avec une copie ailleurs.
 
-Ne posez pas encore cette clé publique sur une machine : elle refuserait toutes les versions, signées aujourd'hui avec
-la clé actuelle seulement.
+Les machines la reçoivent par un document signé avec la clé actuelle : voir
+[l'aide](aide.md#nouvelle-cle). La CI ne signe pas encore avec la nouvelle clé : ne la posez pas à la main sur une
+machine, elle refuserait toutes les versions.
 
 ## Ce qui ne change pas
 

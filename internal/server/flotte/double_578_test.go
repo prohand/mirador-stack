@@ -86,6 +86,47 @@ func TestNouvellesSignatures(t *testing.T) {
 	if err := majagent.VerifierSignature(rep.Manifeste, pub2); err != nil {
 		t.Errorf("refusé par une machine qui a la nouvelle clé : %v", err)
 	}
+	// Document « nouvelle clé » (SPEC § 579) : signé par la clé actuelle
+	// seulement, joint à cette version, jamais à un ancien agent.
+	_, inconnue, _ := ed25519.GenerateKey(rand.Reader)
+	document := func(priv ed25519.PrivateKey, cle string) string {
+		a, err := signature.SignerAnnonce(priv, cle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		brut, _ := json.Marshal(a)
+		return string(brut)
+	}
+	if err := DefinirNouvelleCle(ctx, b.db, document(inconnue, pub2), "admin", t0); err == nil {
+		t.Error("document signé par une clé inconnue accepté")
+	}
+	k3, _ := signature.NouvellePrivee()
+	pub3, _ := k3.Publique()
+	for cle, attendu := range map[string]bool{pub3: false, pub2: true} {
+		if err := DefinirNouvelleCle(ctx, b.db, document(priv, cle)+"\n", "admin", t0); err != nil {
+			t.Fatal(err)
+		}
+		if _, brut := lire(); strings.Contains(brut, "nouvelle_cle") {
+			t.Error("document envoyé à un ancien agent")
+		}
+		rep, brut := lire(protocole.EnteteSignatures, "1")
+		if (rep.NouvelleCle != nil) != attendu {
+			t.Errorf("document joint : %v, attendu %v", rep.NouvelleCle != nil, attendu)
+		}
+		if len(brut) > 16<<10 {
+			t.Errorf("réponse de %d octets : refusée par l'agent", len(brut))
+		}
+	}
+	if err := DefinirNouvelleCle(ctx, b.db, "", "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if rep, _ := lire(protocole.EnteteSignatures, "1"); rep.NouvelleCle != nil {
+		t.Error("document retiré, mais envoyé")
+	}
+	var n int
+	if _ = b.db.QueryRow(`SELECT COUNT(*) FROM audit WHERE action = 'nouvelle_cle'`).Scan(&n); n != 3 {
+		t.Errorf("audit : %d lignes", n)
+	}
 	// Fichier abîmé : import refusé.
 	fichiers[base+signature.Suffixe] = []byte(`{"p384":"x"}`)
 	if err := importer(); err == nil {

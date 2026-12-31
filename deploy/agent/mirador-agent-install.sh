@@ -418,7 +418,7 @@ if [ "$MODE" = desinstaller ]; then
   rmdir "$ETC" 2>/dev/null || true
   # Copie root de l'assistant, sa version précédente et un reste de mise à
   # jour (internal/agent/racine/maj.go).
-  rm -f "$ROOT_DIR/mirador-agent" "$ROOT_DIR/mirador-agent.precedent" "$ROOT_DIR/mirador-agent.nouveau"
+  rm -f "$ROOT_DIR/mirador-agent" "$ROOT_DIR/mirador-agent.precedent" "$ROOT_DIR/mirador-agent.nouveau" "$ROOT_DIR/cles-publiques-v2.txt"
   rmdir "$ROOT_DIR" 2>/dev/null || true
   # bin appartient à l'agent : supprimé d'un bloc. « rm -rf » sur le dossier
   # lui-même ne suit aucun lien (un lien bin -> /etc/systemd/system est retiré,
@@ -1574,6 +1574,10 @@ if [ "$MIRADOR" = oui ]; then
         echo "$CLES"; } > "$FICHIER_CLES.tmp"
       chown root:root "$FICHIER_CLES.tmp"; chmod 0644 "$FICHIER_CLES.tmp"
       mv -f "$FICHIER_CLES.tmp" "$FICHIER_CLES"
+      # Clé changée à la main : la clé double annoncée par l'ancienne ne vaut
+      # plus (SPEC § 579), sinon l'agent refuserait toutes les versions.
+      rm -f "$ROOT_DIR/cles-publiques-v2.txt"
+      sous_compte rm -f -- "$BIN_DIR/nouvelle-cle.json"
       info "Clé de signature posée ($ORIGINE)" "Signing key installed ($ORIGINE)"
     fi
   fi

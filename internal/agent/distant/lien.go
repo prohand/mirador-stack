@@ -780,12 +780,24 @@ func (l *Lien) mettreAJour(ctx context.Context) error {
 	// Signature, cohérence et anti-retour arrière vérifiés AVANT de télécharger,
 	// avec les clés posées à l'installation (fichier root, relu à chaque fois :
 	// une rotation faite par l'administrateur est vue sans redémarrage).
-	cles, err := majagent.ClesInstallees(l.Locale.FichierCles)
+	cles, err := majagent.ClesInstallees(l.Locale.FichierCles, l.Locale.FichierClesDoubles)
 	if err != nil {
 		return fmt.Errorf("version %s refusée : clés de signature : %w", m.Version, err)
 	}
+	// Nouvelle clé de signature (SPEC § 579) : déjà adoptée, ou reçue avec
+	// cette version.
+	cles, adoptee, err := majagent.AvecNouvelleCle(l.Installateur.Dossier, cles, m, rep.NouvelleCle)
+	if err != nil {
+		return fmt.Errorf("version %s refusée : %w", m.Version, err)
+	}
 	if err := majagent.VerifierManifeste(m, version.Version, cles); err != nil {
 		return fmt.Errorf("version %s refusée : %w", m.Version, err)
+	}
+	if adoptee != nil {
+		if err := majagent.GarderAnnonce(l.Installateur.Dossier, adoptee); err != nil {
+			return fmt.Errorf("version %s : nouvelle clé de signature pas gardée : %w", m.Version, err)
+		}
+		l.Journal.Info("nouvelle clé de signature adoptée : les deux signatures sont exigées", "empreinte", majagent.EmpreinteCle(adoptee.Cle))
 	}
 	q := url.Values{protocole.ParametreVersion: {m.Version}, protocole.ParametreArchitecture: {m.Architecture}}
 	resp, binaire, err := l.requete(ctx, http.MethodGet, protocole.CheminBinaire+"?"+q.Encode(), nil, nil, majagent.TailleMax)

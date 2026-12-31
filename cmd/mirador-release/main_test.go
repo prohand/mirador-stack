@@ -11,7 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/release"
+	"mirador-stack/internal/signature"
 )
 
 func phraseFixe(p string) lirePhrase {
@@ -114,6 +116,20 @@ func TestParcoursCleDouble(t *testing.T) {
 	}
 	if code, s := faire("signer-double", "-cle", cle2, man, binaire); code != 0 {
 		t.Fatal(s)
+	}
+	doc := filepath.Join(dir, "annonce.json")
+	if code, _ := faire("annoncer-cle", "-cle", cle2, "-sortie", doc, filepath.Join(dir, "double.publique.txt")); code == 0 {
+		t.Error("nouvelle clé annoncée par elle-même")
+	}
+	if code, s := faire("annoncer-cle", "-cle", cle, "-sortie", doc, filepath.Join(dir, "double.publique.txt")); code != 0 {
+		t.Fatal(s)
+	}
+	var f release.FichierCle
+	brut, _ := os.ReadFile(cle)
+	_ = json.Unmarshal(brut, &f)
+	brut, _ = os.ReadFile(doc)
+	if a, err := signature.LireAnnonce(brut); err != nil || majagent.VerifierAnnonce(a, f.Publique) != nil || a.Cle != publique {
+		t.Errorf("document refusé par le serveur : %v", err)
 	}
 	if code, s := faire("verifier", "-publique", publique, man, binaire); code != 0 || !strings.Contains(s, "OK") {
 		t.Fatal(s)
