@@ -12,7 +12,7 @@
 {{end}}</tbody></table></div></section>
 {{else}}<section class="carte"><p class="vide">{{t "Rien n'arrive à sa fin dans l'année."}}</p></section>{{end}}</div>
 {{if $.Admin}}{{$f := $d.Forme}}<details class="carte sans-impression" id="ecrire"{{if or $f.ID (index $.Saisie "ech_nom")}} open{{end}}><summary><h2 class="enligne">{{ic "crayon"}}{{if $f.ID}}{{t "Modifier une échéance"}}{{else}}{{t "Ajouter un contrat, une licence, un abonnement"}}{{end}}</h2></summary>
-<form method="post" action="/deadlines" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="ecrire">{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
+<form method="post" action="/deadlines"{{if $f.ID}} data-garde{{end}} class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="ecrire">{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
 <label>{{t "Nom"}} <input name="ech_nom" maxlength="100" required value="{{with index $.Saisie "ech_nom"}}{{.}}{{else}}{{$f.Nom}}{{end}}" placeholder="{{t "Licence de l'antivirus"}}"></label>
 <label>{{t "Quoi"}} <select name="ech_genre">{{range $f.Genres}}<option value="{{.Valeur}}"{{if .Coche}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 <label>{{t "Date de fin"}} <input type="date" name="ech_date" required value="{{with index $.Saisie "ech_date"}}{{.}}{{else}}{{$f.Date}}{{end}}"></label>

@@ -21,7 +21,7 @@
 </section>{{end}}</div>
 {{else}}<section class="carte"><p class="vide">{{t "Aucune application pour l'instant."}}{{if .Admin}} <a href="/applications?nouvelle=1#editeur">{{t "En créer une"}}</a>{{if $d.Propositions}}{{t ", ou partir d'une proposition ci-dessus"}}{{end}}.{{end}}</p></section>{{end}}</div>
 {{if .Admin}}{{with $d.Editeur}}<details class="carte editeur-app" id="editeur"{{if .Ouvert}} open{{end}}><summary><h2>{{ic "crayon"}}{{if .Ancien}}{{tf "Modifier « %s »" .Ancien}}{{else}}{{t "Nouvelle application"}}{{end}}</h2><small class="doux">{{t "on coche ; « clé » : indispensable"}}</small></summary>
-<form method="post" action="/applications" data-editeur-app>{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="enregistrer"><input type="hidden" name="ancien" value="{{.Ancien}}"><input type="hidden" name="statut_present" value="1">
+<form method="post" action="/applications" data-garde data-editeur-app>{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="enregistrer"><input type="hidden" name="ancien" value="{{.Ancien}}"><input type="hidden" name="statut_present" value="1">
 <div class="edit-app">
 <div><label>{{t "Nom"}} <input name="nom" value="{{.Nom}}" required maxlength="48" placeholder="Nextcloud"></label>
 <label>{{t "Chercher un élément"}} <input type="search" data-chercher-app placeholder="{{t "machine, conteneur, projet, sonde…"}}" autocomplete="off"></label>

@@ -5,7 +5,7 @@
 
 <section class="carte">
 <h2>{{ic "eclair"}}{{t "Application automatique"}}</h2>
-<form method="post" action="/templates" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="auto">
+<form method="post" action="/templates" data-garde class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="auto">
 <label class="case"><input type="checkbox" name="auto" value="oui" {{if $d.Auto}}checked{{end}} {{if not $.Admin}}disabled{{end}}> {{t "Appliquer automatiquement les modèles détectés sur les machines"}}</label>
 {{if $.Admin}}{{template "code2fa"}}<button>{{t "Enregistrer"}}</button>{{end}}</form>
 <p class="aide"><small class="aide">{{t "Modèle appliqué : signalé et marqué « auto » (décocher pour le retirer). Désactivé : seulement proposé."}}</small></p>
@@ -21,7 +21,7 @@
 
 <section class="carte">
 <h2>{{ic "dossier"}}{{t "Modèles par groupe"}}</h2>
-{{if $d.Groupes}}<form method="post" action="/templates">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="groupes">
+{{if $d.Groupes}}<form method="post" action="/templates" data-garde>{{template "csrf" .CSRF}}<input type="hidden" name="action" value="groupes">
 <div class="defile"><table class="matrice"><thead><tr><th>{{t "Modèle"}}</th>{{range $d.Groupes}}<th>{{.}}</th>{{end}}<th>{{t "Machines"}}</th></tr></thead><tbody>
 {{range $d.Catalogue}}{{$mod := .M}}<tr><td><a href="#{{$mod.Nom}}"><strong>{{$mod.Titre}}</strong></a>{{if $mod.Perso}} <small>({{t "personnel"}})</small>{{end}}</td>
 {{range .Cases}}<td><input type="checkbox" name="a" value="{{.Groupe}}|{{$mod.Nom}}" aria-label="{{tf `%s pour le groupe %s` $mod.Titre .Groupe}}" {{if .Coche}}checked{{end}} {{if not $.Admin}}disabled{{end}}></td>{{end}}
@@ -54,11 +54,11 @@
 <p>★ {{t "Actifs sur toutes les machines du modèle et sur aucune autre : cocher ceux à attendre."}}</p>
 <ul class="liste-simple">{{range .Suggeres}}<li><label class="case cocher"><input type="checkbox" name="s" value="{{.}}"> <code>{{.}}</code></label></li>{{end}}</ul>
 {{if $.Admin}}{{template "code2fa"}}<button class="secondaire">{{t "Ajouter à la liste"}}</button>{{end}}</form>{{end}}
-<form method="post" action="/templates" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="action" value="services">
+<form method="post" action="/templates" data-garde class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="action" value="services">
 <label>{{t "Services (séparés par des virgules)"}} <input name="services" value="{{range $i, $x := .Services}}{{if $i}}, {{end}}{{$x}}{{end}}" size="60" maxlength="4000" placeholder="{{t "nginx.service, php8.2-fpm.service"}}" {{if not $.Admin}}disabled{{end}}></label>
 {{if $.Admin}}{{template "code2fa"}}<button>{{t "Enregistrer"}}</button>{{end}}</form>
 {{if $mod.Listes}}<p class="aide"><small class="aide">{{t "À tester :"}} {{range $i, $l := $mod.Listes}}{{if $i}} ; {{end}}{{$l.Titre}}{{end}}. {{t "Listes remplies par groupe ou par machine."}}</small></p>{{end}}
-{{if and .Groupes (or $mod.Parametres $mod.Listes)}}<h3>{{t "Réglages par groupe"}}</h3>{{range .Groupes}}{{$g := .Groupe}}<form method="post" action="/templates" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="groupe" value="{{$g}}"><input type="hidden" name="action" value="parametres">
+{{if and .Groupes (or $mod.Parametres $mod.Listes)}}<h3>{{t "Réglages par groupe"}}</h3>{{range .Groupes}}{{$g := .Groupe}}<form method="post" action="/templates" data-garde class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="groupe" value="{{$g}}"><input type="hidden" name="action" value="parametres">
 <p><strong>{{$g}}</strong></p>
 {{range .Listes}}{{template "liste-modele" dict "L" . "Admin" $.Admin "Machine" false}}{{end}}
 <div class="ligne">{{range .Params}}<label>{{.Titre}}{{if .Unite}} ({{.Unite}}){{end}} <input name="p.{{.Nom}}" {{if .Surcharge}}value="{{seuil .Valeur}}"{{end}} placeholder="{{seuil .Valeur}}" size="6" inputmode="decimal" {{if not $.Admin}}disabled{{end}}></label>{{end}}</div>

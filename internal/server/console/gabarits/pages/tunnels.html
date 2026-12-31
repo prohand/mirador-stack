@@ -13,7 +13,7 @@
 {{end}}
 {{if $d.Possible}}<section class="carte" id="ajouter"><h2>{{ic "plus"}}{{t "Ajouter un serveur"}}</h2>{{if $d.Serveurs}}<details><summary>{{t "Formulaire"}}</summary>{{template "tunnels-reglage" (dict "F" $d.Ajout "CSRF" .CSRF)}}{{template "tunnels-aide" .}}</details>{{else}}{{template "tunnels-reglage" (dict "F" $d.Ajout "CSRF" .CSRF)}}{{template "tunnels-aide" .}}{{end}}</section>{{end}}
 {{end}}
-{{define "tunnels-reglage"}}{{$f := .F}}<form method="post" action="/tunnels" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="enregistrer">{{if $f.ID}}<input type="hidden" name="serveur" value="{{$f.ID}}">{{end}}
+{{define "tunnels-reglage"}}{{$f := .F}}<form method="post" action="/tunnels" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="enregistrer">{{if $f.ID}}<input type="hidden" name="serveur" value="{{$f.ID}}">{{end}}
 <label for="tn-adresse-{{$f.Suite}}">{{t "Adresse de l'API"}}</label><input id="tn-adresse-{{$f.Suite}}" name="adresse" type="url" required value="{{$f.Adresse}}" placeholder="{{"https://api.example.org"}}" maxlength="200" autocomplete="off" spellcheck="false">
 <label for="tn-org-{{$f.Suite}}">{{t "Organisation (son identifiant)"}}</label><input id="tn-org-{{$f.Suite}}" name="org" required value="{{$f.Org}}" maxlength="64" autocomplete="off" spellcheck="false">
 <label for="tn-nom-{{$f.Suite}}">{{t "Nom affiché"}}</label><input id="tn-nom-{{$f.Suite}}" name="nom" value="{{$f.Nom}}" placeholder="{{t "vide = l'adresse"}}" maxlength="60" autocomplete="off">

@@ -37,7 +37,7 @@
 {{if .P.Description}}<p><small>{{.P.Description}}</small></p>{{end}}
 {{if .Erreur}}<p class="message erreur">{{majuscule .Erreur}}</p>
 {{else if .Courbe}}<div class="graphe" data-courbe="{{.Courbe}}"{{if .CourbeJSON}} data-json="{{.CourbeJSON}}"{{end}}></div>
-{{else if egal .P.Type "chiffre"}}{{if .Chiffres}}<div class="chiffres-panneau">{{range .Chiffres}}<div class="chiffre {{.Couleur}}"><b>{{.Texte}}</b>{{if .Legende}}<span>{{.Legende}}</span>{{end}}</div>{{end}}</div>{{else}}{{template "panneau-sans-donnees" .}}{{end}}
+{{else if egal .P.Type "chiffre"}}{{if .Chiffres}}<div class="chiffres-panneau">{{range .Chiffres}}<div class="chiffre {{.Couleur}}"><b>{{.Texte}}</b>{{if .Legende}}<span>{{.Legende}}</span>{{end}}</div>{{end}}</div>{{else}}<div class="chiffres-panneau"><div class="chiffre sans-valeur" title="{{t "Aucune donnée"}}{{with .Vide}}{{t " : "}}{{.}}{{end}}"><b aria-hidden="true">—</b><span class="masque-visuel">{{t "Aucune donnée"}}{{with .Vide}}{{t " : "}}{{.}}{{end}}</span></div></div>{{end}}
 {{else if egal .P.Type "barres"}}{{if .Barres}}<table class="barres">{{range .Barres}}<tr><td>{{.Nom}}</td><td class="nombre {{.Couleur}}">{{.Texte}}</td><td><meter min="0" max="{{.Max}}" value="{{.Valeur}}"></meter>{{if .Prevision}}<span class="plein-dans{{if .Urgent}} plein-urgent{{end}}" title="{{t "D'après la pente des 7 derniers jours"}}">{{.Prevision}}</span>{{end}}</td></tr>{{end}}</table>{{with .Note}}<p class="aide"><small>{{.}}</small></p>{{end}}{{else}}{{template "panneau-sans-donnees" .}}{{end}}
 {{else if egal .P.Type "tableau"}}{{if .Lignes}}<div class="defile"><table><thead><tr>{{range .Entetes}}<th>{{.}}</th>{{end}}</tr></thead>
 <tbody>{{range .Lignes}}<tr>{{range .}}<td class="{{if .Couleur}}cellule-{{.Couleur}}{{end}}">{{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{else if .Barre}}<span class="mini-barre {{.Couleur}}"><i><u class="largeur-{{printf "%.0f" .Pct}}"></u></i>{{.Texte}}</span>{{else}}{{.Texte}}{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{else}}{{template "panneau-sans-donnees" .}}{{end}}
@@ -70,7 +70,7 @@
 <div class="kpis {{index $.ClassesAccueil "tuiles"}}" data-bloc="tuiles" data-titre="{{t "Tuiles du haut"}}">
   {{/* Couleur des tuiles cohérente (SPEC § 224.3) : bord rouge dès qu'il y a un problème, comme Sondes et Certificats. */}}<a class="kpi {{index $.ClassesAccueil "machines"}}{{if .D.Muettes}} kpi-erreur{{end}}" data-bloc="machines" data-titre="{{t "Machines"}}" href="/machines"><div class="kpi-tete"><span class="puce bleu"><svg class="icone"><use href="#i-machines"></use></svg></span>{{t "Machines"}}</div>
     <div class="kpi-valeur">{{sub .D.Machines .D.Muettes}}<span> / {{.D.Machines}}</span></div>
-    <div class="kpi-bas {{if .D.Muettes}}rouge{{else}}vert{{end}}">{{if .D.Muettes}}<span title="{{t "Aucune donnée reçue depuis plus de 5 min"}}">{{tf "%d muette(s)" .D.Muettes}}</span>{{else}}{{t "Toutes répondent"}}{{end}}</div></a>
+    <div class="kpi-bas {{if .D.Muettes}}rouge{{else if .D.Machines}}vert{{end}}">{{if .D.Muettes}}<span title="{{t "Aucune donnée reçue depuis plus de 5 min"}}">{{tf "%d muette(s)" .D.Muettes}}</span>{{else if .D.Machines}}{{t "Toutes répondent"}}{{else}}{{t "Aucune machine pour l'instant"}}{{end}}</div></a>
   <a class="kpi {{index $.ClassesAccueil "alertes"}}{{if .D.Critiques}} kpi-erreur{{else if .D.Avertissements}} kpi-attention{{end}}" data-bloc="alertes" data-titre="{{t "Alertes"}}" href="/alerts"><div class="kpi-tete"><span class="puce rouge"><svg class="icone"><use href="#i-alertes"></use></svg></span>{{t "Alertes"}}</div>
     <div class="kpi-valeur">{{.D.Actives}}</div>
     <div class="kpi-bas{{if .D.Critiques}} rouge{{end}}">{{.D.Critiques}} {{accord .D.Critiques "critique(s)"}} · {{.D.Avertissements}} {{accord .D.Avertissements "avertissement(s)"}}</div></a>
@@ -163,7 +163,7 @@
 {{/* Règle qui se tait sur les machines d'un modèle (SPEC § 565). */}}
 {{define "regle-remplacee"}}{{$r := .}}{{t "Remplacée par le modèle"}} {{range $i, $m := .Modeles}}{{if $i}}, {{end}}<a href="{{$r.Lien $m}}">{{t $m.Titre}}</a>{{end}} ({{.Machines}} {{accord .Machines "machine(s)"}}){{end}}
 {{define "form-regle"}}<section class="carte"><h2>{{ic "regles"}}{{t "Définition"}}</h2>
-<form method="post" action="/rules/save" class="pile large">{{template "csrf" .CSRF}}{{if .D.Nouvelle}}<input type="hidden" name="nouvelle" value="1">{{end}}
+<form method="post" action="/rules/save" data-garde class="pile large">{{template "csrf" .CSRF}}{{if .D.Nouvelle}}<input type="hidden" name="nouvelle" value="1">{{end}}
 <label>{{t "Nom"}} <input name="nom" value="{{.D.R.Nom}}" required pattern="[A-Za-z][A-Za-z0-9_]{0,63}" maxlength="64" {{if not .D.Nouvelle}}readonly{{end}}></label>
 <label>{{t "Groupe"}} <input name="groupe" value="{{.D.R.Groupe}}" required pattern="[A-Za-z][A-Za-z0-9_]{0,63}" maxlength="64"></label>
 <label>{{t "Expression (PromQL)"}} <textarea name="expr" rows="4" required maxlength="4096">{{.D.R.Expr}}</textarea></label>
@@ -403,7 +403,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 <span class="legende-ruche"><span class="l-ok">OK</span><span class="l-av">{{t "Avertissement"}}</span><span class="l-cr">{{t "Critique"}}</span><span class="l-mu">{{t "Muette ou inconnue"}}</span><span class="l-ma">{{t "Maintenance"}}</span></span></div>
 {{range .Groupes}}<section class="carte"><h2>{{ic "machines"}}{{.Titre}} <span class="doux resume-ruche">· {{.Resume}}</span></h2>
 <div class="ruche"><div class="ruche-cases">{{range .Cases}}<a class="h {{.Classe}}" href="{{.Lien}}" title="{{.Titre}}">{{.Nom}}{{if .Sous}}<small>{{.Sous}}</small>{{end}}</a>{{end}}</div></div>
-</section>{{else}}<section class="carte"><p class="vide">{{t "Rien à montrer ici."}}</p></section>{{end}}
+</section>{{else}}<section class="carte"><p class="vide">{{if eq .Filtre "sondes"}}{{t "Aucune sonde pour l'instant."}}{{else if eq .Filtre "conteneurs"}}{{t "Aucun conteneur pour l'instant."}}{{else}}{{t "Aucune machine pour l'instant."}}{{end}}</p></section>{{end}}
 <p class="sous">{{t "Une case par élément, couleur = pire état en cours ; survol : le détail ; clic : la fiche. Le choix Résumé / Ruche est retenu par ce navigateur."}}</p>
 {{end}}
 {{/* Une ligne du bloc « Changements » de la page machine (SPEC § 47, § 63). */}}
@@ -414,7 +414,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
      page machine et page Sondes (§ 69). dict : S (vueSondesMachine), CSRF, Retour. */}}
 {{define "form-sondes-machine"}}{{with .S}}{{if .AgentAncien}}<p class="message">{{t "L'agent de cette machine ne donne pas encore ses adresses (version 0.3.9 ou plus) :"}} <a href="/updates">{{t "le mettre à jour"}}</a> {{t "; sans adresse, pas de sondes proposées. Le ping reste possible en tapant l'adresse."}}</p>{{end}}
 {{if .SiteSansColl}}<p class="message">{{tf "Aucun collecteur sur le site « %s » : choisir un collecteur d'un autre site qui peut joindre la machine." .Site}}</p>{{else if .SansSite}}<p class="message">{{t "Machine sans site : choisir depuis quel site (quel collecteur) faire les sondes. On peut aussi lui donner un site dans « Modifier la machine »."}}</p>{{end}}
-<form method="post" action="/machines/{{$.S.Machine}}/probes" class="sondes-machine">{{template "csrf" $.CSRF}}{{if $.Retour}}<input type="hidden" name="retour" value="{{$.Retour}}">{{end}}
+<form method="post" action="/machines/{{$.S.Machine}}/probes" data-garde class="sondes-machine">{{template "csrf" $.CSRF}}{{if $.Retour}}<input type="hidden" name="retour" value="{{$.Retour}}">{{end}}
 <div class="ligne"><label>{{t "Faite depuis"}} <select name="depuis" required>{{if not .DepuisDefaut}}<option value="">{{t "— choisir le site —"}}</option>{{end}}{{range .Depuis}}<option value="{{.Nom}}"{{if eq .Nom $.S.DepuisDefaut}} selected{{end}}>{{.Libelle}}</option>{{end}}</select></label></div>
 <fieldset class="adresses-ping"><legend>{{t "Ping"}}</legend>
 {{if .Adresses}}<p class="sous">{{t "Adresses données par l'agent : cocher celles à pinguer (un ping par adresse) ; décocher un ping existant le retire."}}</p>
@@ -505,7 +505,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 {{template "pf-commandes" $p.Commandes}}</div>
 {{else if eq $p.Conseil "ajouter"}}<div class="pf-conseil erreur"><b>{{tf "Pour voir %s sur la carte : ajouter une règle de journalisation" $p.Nom}}</b>{{t ", juste avant le blocage (avec limite de débit). À copier :"}}
 {{template "pf-commandes" $p.Commandes}}</div>{{end}}
-{{if .Admin}}<form method="post" class="pf-form">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="parefeu">
+{{if .Admin}}<form method="post" data-garde class="pf-form">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="parefeu">
 {{if $p.Equipement}}<input type="hidden" name="filterlog_present" value="1">
 <label class="pf-case"><input type="checkbox" name="lecture" value="auto" {{if ne $p.R.Lecture "non"}}checked{{end}}> <span>{{t "Compter les blocages (filterlog)"}}</span></label>
 <input type="hidden" name="lecture" value="non">
@@ -584,7 +584,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 
 {{/* Formulaire d'un exporteur Prometheus (SPEC § 178) : ajout (E nil) ou
 modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteur). */}}
-{{define "form-bmc"}}{{$b := .B}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="bmc">
+{{define "form-bmc"}}{{$b := .B}}<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="bmc">
 <div class="ligne">
 {{if $b}}<input type="hidden" name="machine" value="{{$b.Machine}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>{{end}}
 <label>{{t "Protocole"}} <select name="protocole"><option value="redfish"{{if and $b (eq $b.Protocole "redfish")}} selected{{end}}>{{t "Redfish (HTTPS, cartes récentes)"}}</option><option value="ipmi"{{if and $b (eq $b.Protocole "ipmi")}} selected{{end}}>{{t "IPMI 2.0 (UDP 623, anciennes cartes)"}}</option></select></label>
@@ -599,7 +599,7 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <small class="aide">{{t "Adresse du LAN seulement. Créer sur la carte un compte en lecture seule (iDRAC : « Read Only » ; iLO : « Login » seul ; IPMI : « User »). Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic."}} {{template "plus" "aide.md#bmc"}}</small>
 </form>{{end}}
 {{/* Formulaire d'un hôte VMware (SPEC § 214.8) : ajout (H nil) ou modification (H : la ligne ; équipement fixé). */}}
-{{define "form-vsphere"}}{{$h := .H}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="vsphere">
+{{define "form-vsphere"}}{{$h := .H}}<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="vsphere">
 <div class="ligne">
 {{if $h}}<input type="hidden" name="machine" value="{{$h.Machine}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>{{end}}
 <label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"192.168.1.30"}}" spellcheck="false" value="{{if $h}}{{$h.Adresse}}{{end}}"></label>
@@ -613,7 +613,7 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <small class="aide">{{t "Adresse du LAN seulement. Créer sur l'hôte un compte local « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic."}} {{template "plus" "aide.md#vsphere"}}</small>
 </form>{{end}}
 {{/* Formulaire d'un serveur de sauvegarde (SPEC § 257) : ajout (S nil) ou modification (S : la ligne ; équipement et logiciel fixés). */}}
-{{define "form-sauvapi"}}{{$s := .S}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sauvapi">
+{{define "form-sauvapi"}}{{$s := .S}}<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sauvapi">
 <div class="ligne">
 {{if $s}}<input type="hidden" name="machine" value="{{$s.Machine}}"><input type="hidden" name="logiciel" value="{{$s.Logiciel}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 <label>{{t "Logiciel"}} <select name="logiciel"><option value="veeam">{{"Veeam Backup & Replication"}}</option><option value="commvault">{{"Commvault"}}</option></select></label>{{end}}
@@ -627,7 +627,7 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Adresse du LAN seulement. Veeam : port 9419, compte « Backup Viewer ». Commvault : serveur web (Command Center), compte « View ». Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le premier certificat vu est gardé : le retenir ensuite en un clic."}} {{template "plus" "aide.md#sauvegardes-api"}}</small>
 </form>{{end}}
-{{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
+{{define "form-exporteur"}}{{$e := .E}}<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">
 {{if $e}}<input type="hidden" name="machine" value="{{$e.Machine}}"><input type="hidden" name="nom" value="{{$e.Nom}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 <label>{{t "Nom (job)"}} <input name="nom" required size="12" maxlength="32" pattern="[a-z][a-z0-9_\-]{0,31}" placeholder="{{"node"}}" spellcheck="false"></label>{{end}}

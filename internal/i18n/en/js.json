@@ -256,5 +256,14 @@
   "Comparer, enregistrer": "Compare, save",
   "Comparer à 7 jours avant": "Compare with 7 days before",
   "Enregistrer l'image (PNG)": "Save the image (PNG)",
-  "Enregistrer les valeurs (CSV)": "Save the values (CSV)"
+  "Enregistrer les valeurs (CSV)": "Save the values (CSV)",
+  "Rien n'a été enregistré : cette fiche a changé depuis l'ouverture de la page. Votre saisie est toujours là. Valeurs actuelles :": "Nothing was saved: this entry has changed since the page was opened. Your input is still there. Current values:",
+  "Prendre ces valeurs": "Use these values",
+  "Enregistrer ma saisie": "Save my input",
+  "Recharger la page": "Reload the page",
+  "coché": "checked",
+  "décoché": "unchecked",
+  "vide": "empty",
+  "supprimé": "deleted",
+  "et %d de plus": "and %d more"
 }

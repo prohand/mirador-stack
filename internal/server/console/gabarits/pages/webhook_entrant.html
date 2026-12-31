@@ -45,12 +45,12 @@
 <h3>{{t "Machines"}}</h3>
 <p class="int-note">{{t "Une source (sonde, hôte) est rattachée à la machine du même nom (« nas · HTTPS » → nas). Sinon, choisissez-la ici."}}</p>
 {{if $d.Sources}}<table class="int-tab"><thead><tr><th>{{t "Source"}}</th><th>{{t "Machine"}}</th></tr></thead><tbody>
-{{range $d.Sources}}<tr><td>{{.Nom}}</td><td><form method="post" action="/integrations/webhooks/{{$w.ID}}" class="int-ligne-form">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="machine"><input type="hidden" name="source" value="{{.Nom}}">
+{{range $d.Sources}}<tr><td>{{.Nom}}</td><td><form method="post" action="/integrations/webhooks/{{$w.ID}}" data-garde class="int-ligne-form">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="machine"><input type="hidden" name="source" value="{{.Nom}}">
 <select name="machine" aria-label="{{t "Machine"}}"><option value="*auto"{{if not .Choisie}} selected{{end}}>{{if and (not .Choisie) .Machine}}{{tf "d'après le nom (%s)" .Machine}}{{else}}{{t "d'après le nom (aucune)"}}{{end}}</option><option value="*aucune"{{if and .Choisie (not .Machine)}} selected{{end}}>{{t "aucune machine"}}</option>{{$m := .Machine}}{{$ch := .Choisie}}{{range $d.Machines}}<option value="{{.}}"{{if and $ch (eq . $m)}} selected{{end}}>{{.}}</option>{{end}}</select> <button type="submit" class="secondaire petit">{{t "Enregistrer"}}</button></form></td></tr>{{end}}
 </tbody></table>{{else}}<p class="vide">{{t "Aucune source vue pour l'instant."}}</p>{{end}}
 </section></div>
 <details class="carte int-reglages"><summary>{{t "Réglages, jeton, suppression"}}</summary>
-<form method="post" action="/integrations/webhooks/{{$w.ID}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="modifier">
+<form method="post" action="/integrations/webhooks/{{$w.ID}}" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="modifier">
 <div class="int-champs">
 <label for="wh-nom">{{t "Nom"}}</label><input id="wh-nom" name="nom" value="{{$w.Nom}}" maxlength="60" required>
 <label for="wh-grav">{{t "Gravité par défaut"}}</label><select id="wh-grav" name="gravite">{{range $d.Gravites}}<option value="{{.Valeur}}"{{if eq .Valeur $w.Gravite}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>

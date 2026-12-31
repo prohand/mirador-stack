@@ -1560,6 +1560,9 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 	}
 	if len(h.ordre) == 0 && len(h.seules) == 0 {
 		d.Message = q.T("Rien à montrer : aucune machine dans ce site.")
+		if !slices.ContainsFunc(ms, func(m flotte.InfoMachine) bool { return m.Statut == "approuvee" }) {
+			d.Message = q.T("Aucune machine pour l'instant.")
+		}
 		return
 	}
 	if e.export == "graphe" { // export complet : tous les hôtes

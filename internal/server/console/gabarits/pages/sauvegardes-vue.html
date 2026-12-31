@@ -8,9 +8,9 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 {{if and .Admin $d.Ajout}}{{template "ajout-sauvegarde" .}}{{end}}
 
 <div class="resume-alertes resume-sauvegardes" id="sauv-bilan" data-vivant="taches alertes">
-<a class="tuile {{if $d.NbEchec}}critique{{else if $d.NbProbleme}}avert{{else}}bon{{end}}" href="/backups?filtre=probleme#sauvegardes"><small>{{t "À regarder"}}</small><b>{{$d.NbProbleme}}</b><small class="tuile-note">{{with $d.DetailRegarder}}{{.}}{{else}}{{t "rien : tout est à jour"}}{{end}}</small></a>
+<a class="tuile {{if $d.NbEchec}}critique{{else if $d.NbProbleme}}avert{{else}}bon{{end}}" href="/backups?filtre=probleme#sauvegardes"><small>{{t "À regarder"}}</small><b>{{$d.NbProbleme}}</b><small class="tuile-note">{{with $d.DetailRegarder}}{{.}}{{else}}{{if $d.NbTotal}}{{t "rien : tout est à jour"}}{{else}}{{t "aucune sauvegarde suivie"}}{{end}}{{end}}</small></a>
 <a class="tuile {{if $d.NbOK}}bon{{else}}zero{{end}}" href="/backups#sauvegardes"><small>{{t "À jour"}}</small><b>{{$d.NbOK}} / {{$d.NbTotal}}</b><small class="tuile-note" title="{{t "Exécutions réussies terminées dans les dernières 24 h"}}">{{$d.NbReussies24}} {{accord $d.NbReussies24 "réussie(s) en 24 h"}}</small></a>
-<a class="tuile {{if $d.NbSans}}avert{{else}}bon{{end}}" href="/backups#couverture"><small title="{{t "VM et machines sans aucune sauvegarde connue"}}">{{t "Sans sauvegarde"}}</small><b>{{$d.NbSans}}</b><small class="tuile-note">{{with $d.DetailSans}}{{.}}{{else}}{{t "chaque machine en a une"}}{{end}}</small></a>
+<a class="tuile {{if $d.NbSans}}avert{{else}}bon{{end}}" href="/backups#couverture"><small title="{{t "VM et machines sans aucune sauvegarde connue"}}">{{t "Sans sauvegarde"}}</small><b>{{$d.NbSans}}</b><small class="tuile-note">{{with $d.DetailSans}}{{.}}{{else}}{{if or $d.NbTotal $d.MachinesExclues}}{{t "chaque machine en a une"}}{{else}}{{t "aucune machine pour l'instant"}}{{end}}{{end}}</small></a>
 {{with $d.Serveur}}<a class="tuile {{if eq .Etat "ok"}}bon{{else if eq .Etat "erreur"}}critique{{else}}avert{{end}}" href="/settings/backups"><small>{{t "Serveur Mirador"}}</small><b class="tuile-quand">{{with $d.ServeurQuand}}{{.}}{{else}}{{t "aucune"}}{{end}}</b><small class="tuile-note">{{range $i, $m := $d.ServeurNote}}{{if $i}} · {{end}}{{t $m}}{{end}}</small></a>{{end}}
 </div>
 
@@ -84,7 +84,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <div class="panneau-onglet pile" data-panneau-onglet="reglages">
 <section class="carte" id="rapport"><div class="entete-carte"><h2>{{ic "fichier"}}{{t "Rapport de la semaine"}}</h2>{{if $d.Rapport.Actif}}<span class="pastille ok">{{tf "chaque %s à %s" (t $d.Rapport.NomJour) $d.Rapport.Heure}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p class="sous">{{t "Un message par semaine, sans son : sauvegardes en échec ou en retard, VM et machines sans sauvegarde, stockage à regarder, base du serveur. « Rien à signaler » quand tout va bien."}}</p>
-{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}
+{{if .Admin}}<form method="post" data-garde class="ligne">{{template "csrf" .CSRF}}
 <label class="case"><input type="checkbox" name="actif" value="1"{{if $d.Rapport.Actif}} checked{{end}}> {{t "Envoyer le rapport"}}</label>
 <label>{{t "Jour"}} <select name="jour">{{range $i, $j := $d.Jours}}{{if $i}}<option value="{{$i}}"{{if eq $i $d.Rapport.Jour}} selected{{end}}>{{t $j}}</option>{{end}}{{end}}</select></label>
 <label>{{t "Heure"}} <input type="time" name="heure" value="{{$d.Rapport.Heure}}" required></label>
@@ -94,7 +94,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 {{if .Admin}}<form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="couverture"><input type="hidden" name="actif" value="{{if $d.Couverture}}0{{else}}1{{end}}"><button class="secondaire petit">{{if $d.Couverture}}{{t "Ne plus chercher les machines sans sauvegarde"}}{{else}}{{t "Chercher les machines sans sauvegarde"}}{{end}}</button></form>{{end}}</section>
 {{if .Admin}}<section class="carte mots-sauvegarde" id="mots"><h2>{{ic "loupe"}}{{t "Mots qui désignent une sauvegarde"}}</h2>
 <p class="sous">{{t "Une tâche dont le nom contient un de ces mots est une sauvegarde. Un mot par ligne ; liste vide : celle d'origine revient. Pour une seule tâche : « Modifier » › Sauvegarde : oui ou non."}}</p>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="mots"><textarea name="mots" rows="8" cols="40" spellcheck="false">{{$d.Mots}}</textarea><button>{{t "Enregistrer"}}</button></form></section>{{end}}
+<form method="post" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="mots"><textarea name="mots" rows="8" cols="40" spellcheck="false">{{$d.Mots}}</textarea><button>{{t "Enregistrer"}}</button></form></section>{{end}}
 </div>
 {{end}}{{end}}
 
@@ -208,7 +208,7 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 <div class="ligne"><label class="case"><input type="radio" name="resultat" value="ok" required> {{t "Réussi"}}</label><label class="case"><input type="radio" name="resultat" value="rate"> {{t "Raté"}}</label></div>
 <label>{{t "Note (facultatif)"}} <input name="note" maxlength="300" placeholder="{{t "VM restaurée en 12 min, elle démarre"}}"></label><button class="petit">{{t "Enregistrer"}}</button></form></details>
 <details class="modifier-tache que-faire"><summary class="pastille">{{t "Modifier"}}</summary>
-<form method="post" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_prevoir"><input type="hidden" name="machine" value="{{.Machine}}"><input type="hidden" name="quoi" value="{{.Quoi}}"><label>{{t "Rappel tous les (jours)"}} <input type="number" name="jours" min="1" max="3650" value="{{.Jours}}" required></label><button class="secondaire petit" data-code>{{t "Enregistrer"}}</button></form>
+<form method="post" data-garde class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_prevoir"><input type="hidden" name="machine" value="{{.Machine}}"><input type="hidden" name="quoi" value="{{.Quoi}}"><label>{{t "Rappel tous les (jours)"}} <input type="number" name="jours" min="1" max="3650" value="{{.Jours}}" required></label><button class="secondaire petit" data-code>{{t "Enregistrer"}}</button></form>
 <form method="post" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_retirer"><input type="hidden" name="cle" value="{{.Cle}}"><small class="doux">{{t "Retirer supprime aussi les essais notés."}}</small><button class="secondaire petit" data-code>{{t "Retirer"}}</button></form></details></td>{{end}}</tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucun essai prévu pour l'instant."}}</p>{{end}}
 {{if .Admin}}{{with $d.SansEssai}}<details class="detectees" data-memoire-ouvert="sauv-sans-essai"><summary><b>{{len .}} {{accord (len .) "sauvegarde(s) suivie(s) sans essai prévu"}}</b><span class="bouton secondaire petit">{{t "Voir et prévoir ▾"}}</span></summary>
@@ -233,5 +233,5 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 <div class="defile"><table data-cartes class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Endroit"}}</th><th class="nombre">{{t "VM et machines"}}</th><th data-etat>{{t "Compté comme"}}</th>{{if .Admin}}<th>{{t "Choix"}}</th>{{end}}</tr></thead><tbody>
 {{range $v.Lieux}}<tr><td><strong>{{.Nom}}</strong>{{if .S3}} <span class="pastille">S3</span>{{end}}</td><td class="nombre">{{.Nb}}</td>
 <td>{{if not .Dehors}}<span class="pastille">{{t "sur place"}}</span>{{else if eq .Dehors .Nb}}<span class="pastille ok">{{t "ailleurs"}}</span>{{else}}<span class="pastille ok">{{tf "ailleurs pour %d sur %d" .Dehors .Nb}}</span>{{end}}</td>
-{{if $.Admin}}<td><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="lieu"><input type="hidden" name="cle" value="{{.Cle}}"><select name="lieu" aria-label="{{t "Où est cet endroit"}}"><option value="">{{t "d'après les sites"}}</option><option value="ailleurs"{{if eq .Choix "ailleurs"}} selected{{end}}>{{t "ailleurs"}}</option><option value="surplace"{{if eq .Choix "surplace"}} selected{{end}}>{{t "sur place"}}</option></select> <button class="secondaire petit">{{t "Enregistrer"}}</button></form></td>{{end}}</tr>{{end}}
+{{if $.Admin}}<td><form method="post" data-garde class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="lieu"><input type="hidden" name="cle" value="{{.Cle}}"><select name="lieu" aria-label="{{t "Où est cet endroit"}}"><option value="">{{t "d'après les sites"}}</option><option value="ailleurs"{{if eq .Choix "ailleurs"}} selected{{end}}>{{t "ailleurs"}}</option><option value="surplace"{{if eq .Choix "surplace"}} selected{{end}}>{{t "sur place"}}</option></select> <button class="secondaire petit">{{t "Enregistrer"}}</button></form></td>{{end}}</tr>{{end}}
 </tbody></table></div></section>{{end}}

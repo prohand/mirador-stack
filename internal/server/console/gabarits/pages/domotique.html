@@ -7,7 +7,7 @@
 <div class="lien-ping"><code id="jeton-domotique">{{$d.Jeton}}</code><button type="button" class="secondaire petit" data-copier="#jeton-domotique">{{t "Copier"}}</button></div>{{end}}
 {{if $d.Empreinte}}<div class="lien-ping"><code id="url-domotique">{{$d.URL}}</code><button type="button" class="secondaire petit" data-copier="#url-domotique">{{t "Copier l'adresse"}}</button></div>
 <p class="aide"><small>{{if $d.LueLe}}{{tf "%d lecture(s) depuis le démarrage, la dernière" $d.Lectures}} {{quandS $d.LueLe}} {{tf "par %s" $d.LuePar}}.{{else}}{{t "Pas encore lu depuis le démarrage de Mirador."}}{{end}} {{t "Jeton créé"}} {{quandS $d.CreeLe}}.</small></p>
-<form method="post" action="/settings/home-automation" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="enregistrer">
+<form method="post" action="/settings/home-automation" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="enregistrer">
 <label class="case"><input type="checkbox" name="actif" value="1"{{if $d.Actif}} checked{{end}}> {{t "Activé"}}</label>
 <label class="case"><input type="checkbox" name="noms" value="1"{{if $d.Noms}} checked{{end}}> <span>{{t "Donner aussi les noms des machines et des alertes"}} <small class="doux">{{t "Sans la case : des nombres seulement."}}</small></span></label>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div></form>

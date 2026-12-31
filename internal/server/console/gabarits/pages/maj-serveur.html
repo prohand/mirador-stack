@@ -42,7 +42,7 @@
 </section>{{end}}
 {{if $d.Active}}<section class="carte"><div class="entete-carte"><h2>{{ic "lune"}}{{t "Mise à jour la nuit"}}</h2><span class="pastille {{if ge $d.Nuit 0}}info{{end}}">{{if ge $d.Nuit 0}}{{tf "Activée, vers %d h" $d.Nuit}}{{else}}{{t "Désactivée : au bouton seulement"}}{{end}}</span></div>
 <p class="sous">{{t "Activée : le serveur demande lui-même la dernière version pendant l'heure choisie, avec les mêmes vérifications. En cas d'échec, elle n'est pas redemandée : elle attend le bouton."}}</p>
-{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nuit">
+{{if .Admin}}<form method="post" data-garde class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nuit">
 <label class="case"><input type="checkbox" name="actif" value="1"{{if ge $d.Nuit 0}} checked{{end}}> {{t "Mettre à jour la nuit"}}</label>
 <label>{{t "Vers"}} <select name="heure">{{range $d.Heures}}<option value="{{.}}"{{if or (eq . $d.Nuit) (and (lt $d.Nuit 0) (eq . 3))}} selected{{end}}>{{.}} h</option>{{end}}</select></label>
 {{template "code2fa-toujours"}}

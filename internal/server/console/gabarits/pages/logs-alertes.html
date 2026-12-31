@@ -2,7 +2,7 @@
 <div class="titre-page titre-court"><h1>{{t "Alertes sur les logs"}}</h1></div>
 <p class="sous">{{t "Prévenir quand trop de lignes de logs répondent à une recherche. Les lignes sont comptées dès leur arrivée, machine par machine : rien n'est relu ensuite."}} <a href="/logs">{{t "Retour aux logs"}}</a></p>
 {{with $d.Modif}}<section class="carte" id="modifier"><h2>{{ic "crayon"}}{{if .ID}}{{tf "Modifier « %s »" .Nom}}{{else}}{{t "Nouvelle alerte"}}{{end}}</h2>
-<form method="post" action="/logs/alerts" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="{{if .ID}}modifier{{else}}ajouter{{end}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="requete" value="{{.Requete}}">
+<form method="post" action="/logs/alerts"{{if .ID}} data-garde{{end}} class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="{{if .ID}}modifier{{else}}ajouter{{end}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="requete" value="{{.Requete}}">
 <p>{{t "Recherche :"}} {{range .Filtres}}<code>{{.}}</code> {{end}}<a href="/logs?{{.Requete}}">{{t "Voir ces lignes"}} ›</a></p>
 <div class="ligne alog-champs"><label>{{t "Nom"}} <input name="nom" required maxlength="60" value="{{.Nom}}" placeholder="{{t "Connexions refusées"}}"></label>
 <label>{{t "Lignes, au moins"}} <input name="seuil" type="number" min="1" max="1000000" required value="{{.Seuil}}"></label>

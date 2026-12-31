@@ -5,7 +5,7 @@
 comme prévu au § 219.8. */}}
 <div class="tw-grille">
 <section class="carte" id="detail"><h2>{{ic "web"}}{{t "Chemins, adresses et requêtes"}}</h2>
-{{if $admin}}<form method="post" action="/web-traffic/detail" class="twd-reglages"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="/settings/web-traffic">
+{{if $admin}}<form method="post" action="/web-traffic/detail" data-garde class="twd-reglages"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="/settings/web-traffic">
 <label class="case"><input type="checkbox" name="detail" value="1"{{if not $d.SansDetail}} checked{{end}}><span>{{t "Lire les chemins et les adresses des clients : page Requêtes en direct et classements horaires (gardés 30 jours)"}}</span></label>
 <label class="case"><input type="checkbox" name="erreurs_24h" value="1"{{if $d.Erreurs24h}} checked{{end}}><span>{{t "Garder les erreurs 5xx 24 h, une par une (chemin, adresse, logiciel) : page Requêtes HTTP, « Erreurs 5xx (24 h) ». Décoché : supprimées tout de suite."}}</span></label>
 <label><span>{{t "Adresses des clients"}}</span><select name="adresses">{{range $d.ChoixAdresses}}<option value="{{index . 0}}"{{if eq (index . 0) $d.Adresses}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
