@@ -664,7 +664,7 @@
 ## Verrou de connexion et raison en anglais (SPEC § 582) **[À valider]**
 
 - Des requêtes de connexion envoyées en même temps ne passent plus juste au moment où le blocage se pose (mot de passe, code 2FA, passkey).
-- Mises à jour des agents, en anglais : la raison d'un échec est traduite.
+- Mises à jour des agents et mises à jour système, en anglais : la raison d'un échec est traduite.
 - **Mesures** : deux lectures en mémoire par essai de connexion ; RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
 
 ## Prochaine étape

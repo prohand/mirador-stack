@@ -21,3 +21,31 @@ func TestEchecMajTraduit(t *testing.T) {
 	_, anglais := b.getAvec(c, "/updates", "Cookie", "mirador_langue=en")
 	pageContient(t, string(anglais), []string{essai + en, `<div class="maj-err">` + en}, []string{fr})
 }
+
+// Même chose pour un relevé des paquets en échec : Mises à jour système et
+// fiche de la machine.
+func TestEchecPaquetsTraduit(t *testing.T) {
+	b := nouveauBanc(t)
+	raisons := map[string][2]string{
+		"web1": {"apt-get : code de sortie 100", "apt-get: exit code 100"},
+		"web2": {"apt-get : pas de réponse en 2 min", "apt-get: no answer in 2 min"},
+		"web3": {"apt-get arrêté (signal: killed)", "apt-get stopped (signal: killed)"},
+	}
+	var series []serieTest
+	for nom, r := range raisons {
+		b.machinesApprouvees(t, nom)
+		series = append(series, serieTest{[]string{"__name__", "apt_upgrades_pending", "instance", nom}, constante(4)},
+			serieTest{[]string{"__name__", "apt_upgrades_calcule_le", "instance", nom}, constante(1)},
+			serieTest{[]string{"__name__", "mirador_agent_mises_a_jour_echec", "instance", nom, "raison", r[0]}, constante(1)})
+	}
+	b.metriquesSimulees(t, series)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, francais, _ := b.get(c, "/system-updates")
+	_, anglais := b.getAvec(c, "/system-updates", "Cookie", "mirador_langue=en")
+	for nom, r := range raisons {
+		pageContient(t, francais, []string{"« " + r[0] + " »"}, nil)
+		pageContient(t, string(anglais), []string{r[1]}, []string{r[0]})
+		_, fiche := b.getAvec(c, "/machines/"+nom, "Cookie", "mirador_langue=en")
+		pageContient(t, blocDetails(string(fiche), `id="paquets"`), []string{r[1]}, []string{r[0]})
+	}
+}

@@ -50,7 +50,7 @@
 <td>{{if .Securite}}<span class="pastille attention">{{.Securite}}</span>{{else if .Total}}<span class="doux">0</span>{{else if .Releve}}<span class="pastille ok">✓ {{t "À jour"}}</span>{{else}}<span class="doux">—</span>{{end}}</td>
 <td>{{if .Total}}{{.Normaux}}{{else}}<span class="doux">—</span>{{end}}{{if .Nouveau}} <small class="doux" title="{{t "nouveaux paquets que la mise à jour installerait aussi"}}">+{{.Nouveau}}</small>{{end}}</td>
 <td>{{if .Redemarrage}}<span class="pastille attention">{{t "Nécessaire"}}</span>{{else}}<span class="doux">—</span>{{end}}</td>
-<td>{{if .Echec}}<span class="pastille erreur">{{t "Échec"}}</span><div class="maj-err">« {{.Echec}} »{{if .CalculeLe}} · {{tf "chiffres du dernier relevé réussi (%s)" (depuisS .CalculeLe)}}{{end}}</div>{{else if .CalculeLe}}{{quandS .CalculeLe}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td>{{if .Echec}}<span class="pastille erreur">{{t "Échec"}}</span><div class="maj-err">« {{t .Echec}} »{{if .CalculeLe}} · {{tf "chiffres du dernier relevé réussi (%s)" (depuisS .CalculeLe)}}{{end}}</div>{{else if .CalculeLe}}{{quandS .CalculeLe}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="sans-coupure">{{if or .Total .Nouveau}}<a class="bouton secondaire petit" href="{{.LienOuvrir}}"{{if .Ouverte}} aria-expanded="true"{{end}}>{{if .Ouverte}}{{t "Masquer"}} ▴{{else}}{{t "Voir les paquets"}} ▾{{end}}</a>{{end}}</td></tr>
 {{if .Ouverte}}<tr class="majsys-ouverte majsys-suite"><td colspan="6"><div class="majsys-detail">
 {{if .Paquets}}<table data-sans-tri data-cartes><thead><tr><th>{{t "Paquet"}}</th><th>{{t "Installée"}}</th><th>{{t "Nouvelle"}}</th><th>{{t "Type"}}</th><th>{{t "En attente depuis"}}</th></tr></thead><tbody>
