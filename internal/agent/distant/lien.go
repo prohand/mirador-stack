@@ -82,6 +82,9 @@ type Lien struct {
 	majMaintenant chan struct{}
 	confirme      chan struct{}
 	unSucces      sync.Once
+	// echange : échange de clés de la dernière réponse ; echangeDit : dernier
+	// annoncé au serveur (SPEC § 575). Sous mu.
+	echange, echangeDit string
 
 	// Rythmes (modifiables dans les tests).
 	rythmeBattement, rythmeConfig, rythmeMaj, delaiEssai, premierDelai time.Duration
@@ -306,6 +309,9 @@ func (l *Lien) requete(ctx context.Context, methode, chemin string, corps []byte
 		return nil, nil, err
 	}
 	defer resp.Body.Close()
+	l.mu.Lock()
+	l.echange = protocole.NomEchange(resp.TLS)
+	l.mu.Unlock()
 	brut, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
 	if err != nil {
 		return resp, nil, err
@@ -322,11 +328,21 @@ func (l *Lien) boucleBattement(ctx context.Context) {
 	for {
 		if err := l.battre(ctx); err != nil {
 			l.Journal.Debug("battement en échec", "erreur", err)
+		} else if l.echangeADire() {
+			continue // premier battement : la liaison n'était pas encore connue
 		}
 		if !attendre(ctx, l.prochainBattement()) {
 			return
 		}
 	}
+}
+
+// echangeADire : échange de clés connu, et aucun encore annoncé. Faux dès le
+// battement suivant : un seul battement de plus par démarrage.
+func (l *Lien) echangeADire() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.echange != "" && l.echangeDit == ""
 }
 
 // prochainBattement : attente avant le battement suivant ; 5 min au moins
@@ -353,19 +369,25 @@ func (l *Lien) battre(ctx context.Context) error {
 	if l.echecMaj != "" {
 		b.MajEchec = tronquer(l.echecMaj, 200)
 	}
+	echange := l.echange
 	l.mu.Unlock()
 	corps, err := json.Marshal(b)
 	if err != nil {
 		return err
 	}
 	resp, _, err := l.requete(ctx, http.MethodPost, protocole.CheminBattement, corps,
-		map[string]string{"Content-Type": "application/json"}, 4<<10)
+		map[string]string{"Content-Type": "application/json", protocole.EnteteEchange: echange}, 4<<10)
 	if err != nil {
 		return err
 	}
 	l.Refus.Noter(resp.StatusCode)
 	if resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	if echange != "" {
+		l.mu.Lock()
+		l.echangeDit = echange
+		l.mu.Unlock()
 	}
 	l.unSucces.Do(func() { close(l.confirme) })
 	// Liaison revenue : coupures d'envoi signalées (SPEC § 195).

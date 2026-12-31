@@ -736,12 +736,19 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 	}
 	l := ligneSante{Etat: "ok", Icone: "machines", Nom: "Agents", Lien: "/updates", LienTexte: "Mises à jour", Zone: "lan"}
 	enLigne, aJour, retard, echec := 0, 0, 0, 0
+	echanges, postQuantiques := 0, 0 // liaisons connues (SPEC § 575)
 	var muettes, enEchec []string
 	for _, m := range avecAgent {
 		if t.Sub(time.Unix(m.VuLe, 0)) <= delaiMuette {
 			enLigne++
 		} else {
 			muettes = append(muettes, m.Nom)
+		}
+		if m.Echange != "" {
+			echanges++
+			if m.PostQuantique() {
+				postQuantiques++
+			}
 		}
 		cm := cible
 		if m.VersionCible != "" {
@@ -773,6 +780,9 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 	}
 	total := strconv.Itoa(len(avecAgent))
 	l.Chiffres = []chiffreSante{{strconv.Itoa(enLigne) + " / " + total, "en ligne"}, {strconv.Itoa(aJour) + " / " + total, "à jour"}}
+	if echanges > 0 { // un agent plus ancien ne le dit pas : pas compté
+		l.Chiffres = append(l.Chiffres, chiffreSante{strconv.Itoa(postQuantiques) + " / " + strconv.Itoa(echanges), "post-quantique"})
+	}
 
 	k.Lignes = append(k.Lignes, l)
 

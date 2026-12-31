@@ -576,6 +576,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 <tr><th>{{t "Site / type / groupe"}}</th><td>{{$m.Site}} / {{$m.Env}} / {{$m.Groupe}}</td></tr>
 <tr><th>{{t "Dernière donnée"}}</th><td>{{quandS $m.VuLe}} ({{dateS $m.VuLe}})</td></tr>
 <tr><th>{{t "Dernier battement"}}</th><td>{{quandS $m.BattementLe}}</td></tr>
+{{if $m.Version}}<tr><th>{{t "Liaison avec le serveur"}}</th><td>{{template "liaison-agent" $m}} {{template "plus" "aide.md#post-quantique"}}</td></tr>{{end}}
 <tr><th>{{t "Version de l'agent"}}</th><td>{{$m.Version}} {{$m.Architecture}}{{if $m.VersionCible}} → {{tf "cible %s" $m.VersionCible}}{{end}}</td></tr>
 {{if $m.MajEssai}}<tr><th>{{t "Mise à jour en cours"}}</th><td>{{$m.MajEssai}}</td></tr>{{end}}
 {{if $m.MajEchec}}<tr><th>{{t "Mise à jour en échec"}}</th><td class="erreur">{{t $m.MajEchec}}</td></tr>{{end}}

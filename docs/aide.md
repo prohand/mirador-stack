@@ -2003,6 +2003,23 @@ ni OK ni en échec. Regardez l'état du collecteur : il est peut-être arrêté,
 Sur la courbe « Temps de réponse » de la fiche, survolez pour lire une valeur, glissez pour zoomer, double-cliquez
 pour revenir. Le seuil de lenteur est écrit sous le titre, et tracé en rouge s'il est proche des mesures.
 
+<a id="post-quantique"></a>
+#### Liaison post-quantique : oui ou non
+
+Quelqu'un peut enregistrer aujourd'hui un échange chiffré, et le lire dans plusieurs années avec un ordinateur
+quantique. Un échange de clés **post-quantique** (`X25519MLKEM768`) l'empêche. Mirador dit où il est en place :
+
+- **sites suivis par une sonde HTTPS** : « post-quantique : oui » ou « non », page Sondes et fiche de la sonde ;
+- **agents et collecteurs** : fiche de la machine, « Détails de la machine » ;
+- **tous les agents d'un coup** : page Santé de Mirador, compteur « post-quantique » et colonne « Liaison ».
+
+Rien n'est à activer dans Mirador : l'agent et le serveur le choisissent d'eux-mêmes. « Classique » ou « non » n'est
+pas une panne, l'échange reste chiffré. Cela veut dire que le serveur web ou le proxy en face est trop ancien, ou que
+sa liste d'échanges de clés a été réduite à la main. « Inconnue » : l'agent est à mettre à jour.
+
+À corriger avant fin 2027 : le [NIST](https://csrc.nist.gov/projects/crypto-transitions) demande de quitter d'ici là les
+courbes elliptiques de moins de 384 bits, celles de la plupart des échanges classiques.
+
 #### Suivre beaucoup de sondes
 
 Mirador accepte 1 000 sondes au plus. Au-delà de 30, la page Sondes les range par machine, ou par adresse visée pour
