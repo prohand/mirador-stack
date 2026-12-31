@@ -569,12 +569,19 @@
 - **Mesures** : hauteur des pages, Disponibilité 5 047 → 900 px, Santé 3 939 → 1 611 px (données de démonstration). Journal d'audit : 2 à 4 µs par ligne. Mémoire et disque : rien. Feuille de style : +0,15 Ko une fois compressée.
 - **À mettre à jour** : le serveur seulement.
 
+## Alerte, événements, bases, conteneur, domaine et mises à jour des agents plus clairs (SPEC § 567) **[À valider]**
+
+- Alerte : « Acquitter » et « Silence » une seule fois, avec commentaire. Événements : les réglages qui se suivent sont réunis.
+- Bases et mises à jour des agents : ce qui va bien est replié. Conteneur : changements de sa machine à part. Domaine : nom non répété.
+- **Mesures** : hauteur des pages au téléphone, Événements 5 480 → 3 960 px, Bases 6 657 → 4 950 px, Mises à jour des agents 4 738 → 3 235 px, alerte 2 634 → 1 724 px (données de démonstration). Mémoire et disque : rien. Feuille de style : +0,75 Ko une fois compressée.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
-Mise à jour le 30/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
+Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561) et 0.57.0 (30/12, SPEC § 562 et 563). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 561, 564 à 566.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563) et 0.58.0 (30/12, SPEC § 564 à 566). Le détail des versions est dans les Releases GitHub.
+- **À valider** : SPEC § 491 à 561, 564 à 567.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

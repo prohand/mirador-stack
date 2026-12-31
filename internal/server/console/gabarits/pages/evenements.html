@@ -10,7 +10,10 @@
 <label class="case"><input type="checkbox" name="auto" value="1" {{if not .D.SansAuto}}checked{{end}}> {{t "Montrer les réglages automatiques"}}</label>
 <button class="secondaire">{{t "Filtrer"}}</button></form>
 <section class="carte" id="liste-evenements" data-vivant="alertes evenements sondes machines">{{if .D.Jours}}{{range .D.Jours}}<div class="jour-ev">{{.Titre}}</div>
-{{range .Lignes}}<div class="ev-ligne"><span class="t">{{heureCourte .Le}}</span><span class="sans-coupure"><span class="puce-ev {{.Classe}}"></span>{{t .Titre}}</span><span>{{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{ficheDe .Texte}}{{else}}{{avecFiches .Texte}}{{end}}</span><span class="doux">{{nomMachine (t .Objet)}}</span></div>{{end}}{{end}}
+{{range .Lignes}}{{if .Groupe}}<details class="ev-groupe" data-cle="{{.Premier.Le.Unix}}"><summary class="ev-ligne"><span class="t">{{heureCourte .Le}}</span><span class="sans-coupure"><span class="puce-ev {{.Classe}}"></span>{{t .Titre}}</span><span><b>{{tf "%d réglages de suite" (len .Groupe)}}</b> <small class="doux">{{if ne (heureCourte .Premier.Le) (heureCourte .Le)}}{{tf "de %s à %s" (heureCourte .Premier.Le) (heureCourte .Le)}} · {{end}}{{.Auteurs}}</small></span><span></span></summary>
+{{range .Groupe}}{{template "ligne-evenement" .}}{{end}}</details>{{else}}{{template "ligne-evenement" .}}{{end}}{{end}}{{end}}
 <p class="sous legende-tableau">{{.D.Total}} {{accord .D.Total "événement(s)"}}{{if .D.Coupe}} {{t "(les plus récents : choisir une machine, un type ou une période plus courte pour voir le reste)"}}{{end}}</p>
 {{else}}<p class="vide">{{t "Aucun événement pour ce filtre."}}</p>{{end}}</section>
 {{end}}
+
+{{define "ligne-evenement"}}<div class="ev-ligne"><span class="t">{{heureCourte .Le}}</span><span class="sans-coupure"><span class="puce-ev {{.Classe}}"></span>{{t .Titre}}</span><span>{{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{ficheDe .Texte}}{{else}}{{avecFiches .Texte}}{{end}}</span><span class="doux">{{nomMachine (t .Ou)}}</span></div>{{end}}

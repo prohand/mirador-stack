@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -265,6 +266,31 @@ type donneesAlerte struct {
 	// NotesMachine : notes libres de la machine de l'alerte (SPEC § 248.1),
 	// montrées repliées sous « Que faire ? ».
 	NotesMachine string
+}
+
+// valeurAlerte : une valeur de la mesure et son moment (« au début »).
+type valeurAlerte struct{ Quand, Valeur string }
+
+// Valeurs : valeurs utiles de la mesure (SPEC § 567). Une seule si elle n'a
+// pas bougé ; la plus haute seulement si elle diffère des deux autres.
+func (d donneesAlerte) Valeurs() []valeurAlerte {
+	if d.OuiNon {
+		return nil
+	}
+	n := func(v float64) string { return fmt.Sprintf("%.4g", v) }
+	debut, haut, fin := n(d.A.ValeurDebut), n(d.A.ValeurMax), n(d.A.Valeur)
+	if debut == haut && haut == fin {
+		return []valeurAlerte{{"", fin}}
+	}
+	l := []valeurAlerte{{"au début", debut}}
+	if haut != debut && haut != fin {
+		l = append(l, valeurAlerte{"plus haut", haut})
+	}
+	quand := "à la fin"
+	if d.EnCours {
+		quand = "maintenant"
+	}
+	return append(l, valeurAlerte{quand, fin})
 }
 
 type processusCause struct{ Nom, Groupe, Valeur string }

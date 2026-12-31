@@ -1606,6 +1606,9 @@ For the charts, choose the measure (activity, connections, memory or size) and t
 choice applies to every database. Drag to zoom: every chart moves to the same moment. Double-click to go back. A red line marks the limit
 when a database gets close to it.
 
+Databases to look at get a large card. Beyond two, the healthy ones take one line each: tap a line to see its chart and
+figures.
+
 A red or orange edge means the database itself has a problem. A missing backup or an old version stays in “To do”.
 
 Two states look alike:

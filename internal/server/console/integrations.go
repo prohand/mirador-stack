@@ -693,7 +693,7 @@ func (c *Console) cartesHyperviseurs(ctx context.Context, q *req, cols []flotte.
 		k.Detail, k.Pied = q.T("VM et conteneurs : l'agent sur l'hôte suffit, sans jeton d'API"), q.T("aucun hôte")
 	} else {
 		k.Etat, k.Chiffre, k.Lien = "ok", strings.Join(h, ", "), "/dashboards/proxmox"
-		k.Detail = q.Tf("%d invité(s)", n)
+		k.Detail = accorderTexteL(q.l, q.Tf("%d invité(s)", n))
 	}
 	out = append(out, accorderCarte(q, k))
 
@@ -1014,7 +1014,7 @@ func (c *Console) cartesSources(ctx context.Context, q *req, cols []flotte.InfoM
 		if len(srcs) == 0 {
 			k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T("nginx, Apache, Caddy, Traefik : journaux d'accès lus par l'agent"), q.T("aucun journal lu")
 		} else {
-			k.Etat, k.Chiffre, k.Detail = "ok", q.Tf("%d source(s)", len(srcs)), q.Tf("%d machine(s)", len(hotes))
+			k.Etat, k.Chiffre, k.Detail = "ok", q.Tf("%d source(s)", len(srcs)), accorderTexteL(q.l, q.Tf("%d machine(s)", len(hotes)))
 			if illisibles > 0 {
 				k.Etat, k.Cause = "attention", q.Tf("%d source(s) illisible(s)", illisibles)
 				k.Couverte = true // JournalAccesIllisible prévient

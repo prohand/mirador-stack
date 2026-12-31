@@ -1653,6 +1653,9 @@ Pour les courbes, choisissez la mesure (activité, connexions, mémoire ou taill
 choix vaut pour toutes les bases. Glissez pour zoomer : toutes les courbes passent au même moment. Un double-clic revient en
 arrière. Un trait rouge marque la limite quand une base s'en approche.
 
+Les bases à regarder ont une grande carte. Au-dessus de deux, celles qui vont bien tiennent en une ligne chacune : touchez
+la ligne pour voir sa courbe et ses chiffres.
+
 Un bord rouge ou orange signale un problème de la base elle-même. Une sauvegarde manquante ou une version ancienne reste
 dans « À faire ».
 

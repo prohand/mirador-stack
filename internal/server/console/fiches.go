@@ -43,7 +43,8 @@ type donneesFiche struct {
 	SeuilLente string
 	Alertes    []resumeAlerte
 	Evenements []evenement
-	Etiquettes string // formulaire
+	EvMachine  []evenement // conteneur : changements de sa machine, à part (SPEC § 567)
+	Etiquettes string      // formulaire
 	Retour     string
 	// Sonde : formulaire « Modifier la sonde » (retour du 19/11).
 	Sonde *essais.Sonde
@@ -295,7 +296,12 @@ func (c *Console) ficheElement(q *req, cle string) {
 		// Conteneur : aussi les changements de sa machine.
 		chgt := periode
 		chgt.Machine, chgt.Types = e.Groupe, map[string]bool{evChangement: true}
-		d.Evenements = fusionnerEvenements(d.Evenements, c.journalEvenements(ctx, chgt), 15)
+		deja := map[evenement]bool{}
+		for _, x := range d.Evenements {
+			deja[x] = true
+		}
+		d.EvMachine = slices.DeleteFunc(c.journalEvenements(ctx, chgt), func(x evenement) bool { return deja[x] })
+		d.EvMachine = traduireEvenements(q.l, d.EvMachine[:min(len(d.EvMachine), 10)])
 	}
 	d.Evenements = traduireEvenements(q.l, d.Evenements)
 	// Lien du menu en surbrillance : la liste de cette sorte d'élément.

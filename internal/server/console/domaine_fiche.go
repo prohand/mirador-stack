@@ -51,6 +51,13 @@ type siteDomaine struct {
 
 type sondeSite struct{ Nom, Etat, Classe string }
 
+// UnSeulNom : toutes les lignes parlent du domaine de la page ; la colonne
+// « Domaine » ne dirait rien (SPEC § 567). Un sous-domaine suivi à part la garde.
+func (d donneesDomaine) UnSeulNom() bool {
+	return !slices.ContainsFunc(d.Changes, func(x changementDNS) bool { return x.Domaine != d.Nom }) &&
+		!slices.ContainsFunc(d.Certs, func(x certificatPage) bool { return x.Domaine != d.Nom })
+}
+
 func (d *donneesDomaine) garder(nom string) {
 	sien := func(x string) bool { return domaines.Principal(x) == nom }
 	d.Lignes = slices.DeleteFunc(d.Lignes, func(x ligneDomainePage) bool { return !sien(x.Nom) })

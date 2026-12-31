@@ -73,7 +73,7 @@ func (c cibleClaire) EnTexte(l i18n.Langue) string {
 	}
 	var mots []string
 	if c.Regle != "" {
-		mots = append(mots, "« "+i18n.T(l, libelleRegle(c.Regle))+" »")
+		mots = append(mots, entreGuillemets(l, i18n.T(l, libelleRegle(c.Regle))))
 	}
 	if c.Genre != "" {
 		m := i18n.T(l, c.Genre) + " " + c.Noms
@@ -83,6 +83,14 @@ func (c cibleClaire) EnTexte(l i18n.Langue) string {
 		mots = append(mots, m)
 	}
 	return strings.Join(append(mots, c.Etq...), " · ")
+}
+
+// entreGuillemets : « nom » en français, “nom” en anglais.
+func entreGuillemets(l i18n.Langue, s string) string {
+	if l == i18n.EN {
+		return "“" + s + "”"
+	}
+	return "« " + s + " »"
 }
 
 // inhibitionClaire : une règle de silence en phrase (« Quand « Agent muet »
@@ -126,7 +134,7 @@ func alertesTues(l i18n.Langue, s inhibSimple) string {
 		}
 	}
 	if s.Regle != "" {
-		n := "« " + i18n.T(l, libelleRegle(s.Regle)) + " »"
+		n := entreGuillemets(l, i18n.T(l, libelleRegle(s.Regle)))
 		if len(g) == 0 {
 			return n
 		}

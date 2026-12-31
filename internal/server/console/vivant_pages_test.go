@@ -92,7 +92,7 @@ func TestFicheAlerteVivante(t *testing.T) {
 		return l
 	}
 	avant := lire()
-	for bloc, voulu := range map[string]string{"alerte-titre": "Silence ▾", "alerte-suivi": "Condition vraie depuis", "alerte-actions": `name="duree_ack"`} {
+	for bloc, voulu := range map[string]string{"alerte-titre": `name="duree_ack"`, "alerte-suivi": "Condition vraie depuis"} {
 		if !strings.Contains(avant[bloc], voulu) {
 			t.Errorf("%s : %q absent", bloc, voulu)
 		}

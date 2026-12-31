@@ -39,6 +39,36 @@ func ancreBase(machine, job string) string {
 }
 
 // resumer : chiffres du haut de page et liste « À faire ».
+// basesRepliees : au-dessus de ce nombre de bases qui vont bien, elles passent
+// en lignes à déplier (SPEC § 567) : la page était la plus longue au téléphone.
+const basesRepliees = 2
+
+// parEtat : bases qui vont bien (true) ou les autres.
+func (v vueBases) parEtat(bien bool) []baseSuivie {
+	var l []baseSuivie
+	for _, b := range v.Bases {
+		if (b.Etat == "ok") == bien {
+			l = append(l, b)
+		}
+	}
+	return l
+}
+
+// Repliees : bases montrées en une ligne. Grandes : celles en carte.
+func (v vueBases) Repliees() []baseSuivie {
+	if l := v.parEtat(true); len(l) > basesRepliees {
+		return l
+	}
+	return nil
+}
+
+func (v vueBases) Grandes() []baseSuivie {
+	if v.Repliees() == nil {
+		return v.Bases
+	}
+	return v.parEtat(false)
+}
+
 func (v *vueBases) resumer(l i18n.Langue) {
 	sansCopie, versions := map[string]int{}, []lienBase{}
 	var exports, journaux []lienBase

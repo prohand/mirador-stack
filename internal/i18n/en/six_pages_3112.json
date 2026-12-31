@@ -1,0 +1,19 @@
+{
+  "%d bases qui vont bien": "%d healthy databases",
+  "%d réglages de suite": "%d settings in a row",
+  "OPNsense muet": "OPNsense silent",
+  "Prise en charge ▾": "Acknowledged ▾",
+  "Proxmox : conteneur mémoire saturée": "Proxmox: container memory full",
+  "Proxmox : invité CPU saturé": "Proxmox: guest CPU saturated",
+  "Proxmox muet": "Proxmox silent",
+  "Sauvegarde Proxmox en échec": "Proxmox backup failed",
+  "Sur sa machine, %s": "On its machine, %s",
+  "UniFi muet": "UniFi silent",
+  "au début": "at the start",
+  "de %s à %s": "from %s to %s",
+  "machine(s) à jour": "machine(s) up to date",
+  "maintenant": "now",
+  "plus haut": "highest",
+  "pour un grand parc": "for a large fleet",
+  "à la fin": "at the end"
+}
