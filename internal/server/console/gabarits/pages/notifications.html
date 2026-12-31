@@ -70,7 +70,7 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 {{$r := .D.R}}{{$c := $r.Canaux}}
 <h1>{{t "Notifications"}}</h1>
 {{template "onglets-reglages" (onglet $ "notifications")}}
-<form method="post" class="pile large" data-barre-enregistrer id="form-notif">{{template "csrf" .CSRF}}
+<form method="post" data-garde class="pile large" data-barre-enregistrer id="form-notif">{{template "csrf" .CSRF}}
 <section class="carte notif-etat" id="mode"><div class="entete-carte"><h2>{{ic "activite"}}{{t "État"}}</h2>{{if egal $r.Mode "actif"}}<span class="pastille ok">{{t "Envoi actif : les messages partent"}}</span>{{else}}<span class="pastille attention">{{t "Mode ombre : tout est calculé, rien n'est envoyé"}}</span>{{end}}
 {{if .Admin}}{{if egal $r.Mode "actif"}}<button name="action" value="mode:ombre" class="secondaire petit notif-mode" formnovalidate data-confirmer="{{t "Passer en mode ombre ? Plus aucun message ne partira."}}">{{t "Passer en ombre"}}</button>{{else}}<button name="action" value="mode:actif" class="petit notif-mode" formnovalidate>{{t "Activer l'envoi"}}</button>{{end}}{{end}}</div>
 <div class="notif-tuiles">
@@ -154,7 +154,7 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 <td class="sans-coupure">{{if $.Admin}}<a class="bouton secondaire petit" href="/settings/notifications?modifier_dest={{$i}}#destinataires">{{t "Modifier"}}</a> <form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="index" value="{{$i}}"><button name="action" value="destinataire-tester" class="secondaire petit">{{t "Tester"}}</button>
 <button name="action" value="destinataire-retirer" class="secondaire petit" data-code data-confirmer="{{t "Retirer ce destinataire ?"}}">{{t "Retirer"}}</button></form>{{end}}</td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucun : tout part vers les canaux ci-dessus."}}</p>{{end}}
-{{if .Admin}}{{if .D.CanauxDest}}<details{{if or (not .D.Dest) $modif}} open{{end}}><summary>{{if $modif}}{{t "Modifier le destinataire"}}{{else}}{{t "Ajouter un destinataire"}}{{end}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}{{if $modif}}<input type="hidden" name="index" value="{{$f.Index}}">{{end}}
+{{if .Admin}}{{if .D.CanauxDest}}<details{{if or (not .D.Dest) $modif}} open{{end}}><summary>{{if $modif}}{{t "Modifier le destinataire"}}{{else}}{{t "Ajouter un destinataire"}}{{end}}</summary><form method="post"{{if $modif}} data-garde{{end}} class="pile">{{template "csrf" .CSRF}}{{if $modif}}<input type="hidden" name="index" value="{{$f.Index}}">{{end}}
 <div class="ligne"><label>{{t "Pour"}} <input name="cible" list="cibles-dest" required maxlength="70" autocomplete="off" value="{{$f.Cible}}" placeholder="{{t "site:lyon ou groupe:web"}}"></label><datalist id="cibles-dest">{{range .D.CiblesDest}}<option value="{{.Valeur}}" label="{{.Texte}}">{{end}}</datalist>
 <label>{{t "Canal"}} <select name="canal">{{range .D.CanauxDest}}<option value="{{index . 0}}"{{if eq (index . 0) $f.Canal}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label></div>
 <label>{{t "Destination"}} <input name="adresse" required maxlength="1000" value="{{$f.Adresse}}" placeholder="{{t "Telegram : -100… ou @canal · mail : une ou plusieurs adresses · ntfy : nom du sujet"}}"></label>

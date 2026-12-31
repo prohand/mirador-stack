@@ -7,12 +7,13 @@ sous un seul nom : `/static/mirador.js` (une requête, gardée en cache).
 ## Règles
 
 - **L'ordre compte** : les parties s'exécutent l'une après l'autre, comme
-  avant le découpage. `38-double-submit.js` doit rester la dernière (son
+  avant le découpage. `39-double-submit.js` doit rester la dernière (son
   écouteur « submit » passe après tous les autres).
 - **Fonctions partagées** (définies une fois, utilisables partout après) :
   - `T`, `mettre`, `dureeTexte`, `dureePrecise`, `delaiFetch`, `ecrireAdresse`, `iconeFiche`, `versConnexion`, `copieFaite`, `echapLibre`, `fermerMenus`, `MENUS_OUVERTS`,
     `etatDetails`, `remettreDetails`, `saisieEnCours` : `01-base.js` ;
-  - `miradorMenuTri` : `05-overview.js`.
+  - `miradorMenuTri` : `05-overview.js` ;
+  - `saisieForm` (lire, remplir et reconnaître un formulaire) : `37-refused-form.js`.
 - Chaque partie commence par l'en-tête de licence et une ligne
   `// ===== js/NN-name.js : …` : dans les outils du navigateur, chercher
   cette ligne dans `mirador.js` pour savoir de quel fichier vient le code.

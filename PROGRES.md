@@ -604,12 +604,19 @@
 - Compte « Lecture seule » : plus de lien vers un refus, plus de « Mode administration », champs bloqués avec la mention « Lecture seule ». Journal d'audit sans renvoi interne.
 - **Mesures** : administrateur, rien de plus ; autre compte, environ 0,2 ms par page. Rien de gardé en mémoire ni sur le disque ; style et script +0,3 Ko compressés. **À mettre à jour** : le serveur seulement.
 
+## Fiche modifiée à deux, tableaux sans données, compte limité (SPEC § 572) **[À valider]**
+
+- Même fiche ouverte deux fois : le second enregistrement est arrêté, la saisie reste, les valeurs actuelles sont montrées et on choisit. Vaut pour 85 formulaires.
+- Tableaux : « données reçues » seulement si c'est vrai ; « — » au lieu d'une case blanche. Compte limité : menu, vue d'ensemble et recherches enregistrables. Serveur sans machine : plus de phrase rassurante à tort.
+- **Mesures** : une page relue à chaque enregistrement (4 à 15 ms, 8 à 26 Ko). Rien de gardé en mémoire ni sur le disque ; style et script +3,1 Ko compressés. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563) et 0.58.0 (30/12, SPEC § 564 à 566). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 561, 564 à 571.
+- **À publier** : 0.59.0 (SPEC § 568 à 572).
+- **À valider** : SPEC § 491 à 561, 564 à 572.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

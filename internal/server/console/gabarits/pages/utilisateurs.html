@@ -23,7 +23,7 @@
   <td>{{if .ConnecteLe}}{{quandS .ConnecteLe}}{{else}}<span class="doux">{{t "jamais"}}</span>{{end}}</td>
   <td>
     <details class="actions-compte"><summary class="bouton secondaire petit">{{t "Modifier ▾"}}</summary>
-    <form method="post" action="/users" class="pile">
+    <form method="post" action="/users" data-garde class="pile">
       {{template "csrf" $.CSRF}}<input type="hidden" name="nom" value="{{.Nom}}">
       <div class="ligne"><label>{{t "Rôle"}} <select name="role"><option value="lecture" {{if egal .Role "lecture"}}selected{{end}}>{{t "Lecture"}}</option><option value="admin" {{if egal .Role "admin"}}selected{{end}}>{{t "Admin"}}</option></select></label>
       <button name="action" value="role" class="secondaire petit">{{t "Changer le rôle"}}</button></div>

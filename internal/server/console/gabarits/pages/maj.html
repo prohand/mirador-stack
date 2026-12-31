@@ -68,20 +68,20 @@
 {{if $d.Cles}}<p>{{range $d.Cles}}<code>{{.Valeur}}</code> — {{t "empreinte"}} <strong><code>{{.Empreinte}}</code></strong><br>{{end}}</p>
 {{else}}<p class="message erreur">{{t "Aucune clé : les agents installés n'accepteront aucune mise à jour, et aucune version ne peut être publiée."}}</p>{{end}}
 <p><small>{{t "Clé"}} <strong>{{t "publique"}}</strong> (<code>mirador-release cle</code>). {{t "La changer ne touche"}} <strong>{{t "pas"}}</strong> {{t "les machines installées : relancer le script avec"}} <code>--cle-publique</code>. {{template "plus" "aide.md#cle-publique"}}</small></p>
-{{if .Admin}}<form method="post" action="/updates#cle" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cles">
+{{if .Admin}}<form method="post" action="/updates#cle" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cles">
 <label>{{t "Clés publiques, une par ligne"}} <textarea name="cles" rows="2" maxlength="200" spellcheck="false">{{range $i, $k := $d.Cles}}{{if $i}}
 {{end}}{{$k.Valeur}}{{end}}</textarea></label>
 {{template "code2fa"}}<div class="ligne"><button data-confirmer="{{t "Changer la clé publique de signature ?"}}">{{t "Enregistrer"}}</button></div></form>{{end}}
 </div></details>
 <details id="fenetre"><summary>{{t "Fenêtre horaire"}} <small>{{if $d.Fenetre.Active}}{{$d.Fenetre.Debut}} – {{$d.Fenetre.Fin}}, {{$d.Fenetre.Fuseau}}{{else}}{{t "à toute heure"}}{{end}}</small>{{if $d.Fenetre.Active}}<span class="pastille info">{{t "Activée"}}</span>{{else}}<span class="pastille">{{t "Désactivée"}}</span>{{end}}</summary><div class="corps">
-{{if .Admin}}<form method="post" action="/updates#fenetre" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="fenetre">
+{{if .Admin}}<form method="post" action="/updates#fenetre" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="fenetre">
 <label class="case"><input type="checkbox" name="active" value="1" {{if $d.Fenetre.Active}}checked{{end}}> {{t "Mettre à jour seulement dans cette fenêtre"}}</label>
 <div class="ligne"><label>{{t "De"}} <input type="time" name="debut" value="{{$d.Fenetre.Debut}}" required></label><label>{{t "À"}} <input type="time" name="fin" value="{{$d.Fenetre.Fin}}" required></label><label>{{t "Fuseau"}} <input name="fuseau" value="{{$d.Fenetre.Fuseau}}" required maxlength="64" size="16"></label></div>
 {{template "code2fa"}}<div class="ligne"><button>{{t "Enregistrer"}}</button></div></form>{{else}}<p class="doux">{{t "Réglée par un administrateur."}}</p>{{end}}
 </div></details>
 <details id="gardees"><summary>{{t "Versions gardées"}} <small>{{tf "les %d plus récentes + la cible + celles en service" $d.Garder}}</small></summary><div class="corps">
 <p class="aide"><small class="aide">{{t "Les autres sont supprimées chaque jour (réimportables depuis GitHub)."}}</small></p>
-{{if .Admin}}<form method="post" action="/updates#gardees" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="versions_gardees">
+{{if .Admin}}<form method="post" action="/updates#gardees" data-garde class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="versions_gardees">
 <label>{{t "Versions récentes gardées"}} <input type="number" name="nombre" min="1" max="10" value="{{$d.Garder}}" required></label>
 {{template "code2fa"}}<button>{{t "Enregistrer"}}</button></form>{{end}}
 </div></details>
@@ -93,7 +93,7 @@
 </div></details>
 <details id="depot"><summary>{{t "Dépôt GitHub"}} <small>{{$d.Depot}}</small></summary><div class="corps">
 <p>{{t "À chaque tag"}} <code>vX.Y.Z</code>{{t ", la CI de"}} <a href="https://github.com/{{$d.Depot}}/releases" rel="noopener noreferrer" target="_blank"><code>{{$d.Depot}}</code></a> {{t "compile et signe l'agent et le collecteur (amd64, arm64)."}}</p>
-<form method="post" action="/updates#depot" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="depot">
+<form method="post" action="/updates#depot" data-garde class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="depot">
 <label>{{t "Dépôt (fork)"}} <input name="depot" value="{{$d.Depot}}" required maxlength="140" size="28" placeholder="{{t "propriétaire/nom"}}"></label>
 {{template "code2fa"}}<button>{{t "Enregistrer"}}</button></form>
 <p class="aide"><small class="aide">{{t "Seules les versions signées par ces clés sont acceptées, quel que soit le dépôt."}}</small></p>

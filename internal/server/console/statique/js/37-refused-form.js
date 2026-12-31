@@ -9,6 +9,8 @@
 // (data-refus), le même formulaire est rempli de nouveau, rien n'est envoyé.
 // Jamais notés : mots de passe, codes, jetons, clés, champs « data-secret » et
 // adresses qui contiennent un mot de passe.
+// saisieForm : ce que 38-changed-meanwhile.js reprend d'ici.
+var saisieForm = { note: null, refusee: false, base: null };
 (function () {
   // Session finie pendant la saisie (SPEC § 571) : la page de connexion ne lit
   // pas la note, elle sert donc au retour ; pour le même compte seulement.
@@ -30,8 +32,8 @@
     }).map(function (c) { return c.name + "=" + c.value; });
     return (f.getAttribute("action") || location.pathname).replace(/[?#].*/, "") + " " + caches.sort().join("&");
   }
-  function semblables(sig) {
-    return Array.prototype.filter.call(document.querySelectorAll("main form"), function (f) {
+  function semblables(sig, doc) {
+    return Array.prototype.filter.call((doc || document).querySelectorAll("main form"), function (f) {
       return (f.getAttribute("method") || "").toLowerCase() === "post" && signature(f) === sig;
     });
   }
@@ -93,7 +95,17 @@
     sessionStorage.removeItem(CLE);
   } catch (e) { note = null; /* stockage refusé : pas de reprise */ }
   var refus = document.querySelector("main > .message.erreur[data-refus]");
-  if (note && refus && note.qui === QUI && Date.now() - note.le < DUREE) { remettre(note, refus); }
+  if (note && note.qui === QUI && Date.now() - note.le < DUREE) {
+    saisieForm.note = note;
+    saisieForm.refusee = !!refus;
+    if (refus) { remettre(note, refus); }
+  }
+  saisieForm.permis = permis;
+  saisieForm.aCocher = aCocher;
+  saisieForm.valeur = valeur;
+  saisieForm.poser = poser;
+  saisieForm.signature = signature;
+  saisieForm.semblables = semblables;
   // Écouté sur la fenêtre, donc après tous les autres : un envoi arrêté
   // (confirmation, boîte du code 2FA) n'est pas noté.
   window.addEventListener("submit", function (e) {
@@ -108,6 +120,6 @@
     });
     if (!n) { return; }
     var sig = signature(f);
-    try { sessionStorage.setItem(CLE, JSON.stringify({ le: Date.now(), qui: QUI, sig: sig, rang: semblables(sig).indexOf(f), champs: out })); } catch (err) { /* trop gros ou refusé : pas de reprise */ }
+    try { sessionStorage.setItem(CLE, JSON.stringify({ le: Date.now(), qui: QUI, sig: sig, rang: semblables(sig).indexOf(f), champs: out, depart: saisieForm.base && saisieForm.base(f) })); } catch (err) { /* trop gros ou refusé : pas de reprise */ }
   });
 })();

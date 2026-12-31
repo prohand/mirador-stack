@@ -22,7 +22,7 @@
 <ul class="aide">{{if $d.NonComptes}}<li>{{t "Un serveur branché derrière un onduleur est déjà dans le chiffre de l'onduleur : sa carte de gestion n'est pas ajoutée au total. À changer plus bas s'il est branché ailleurs."}}</li>{{end}}
 <li>{{t "Par mois : moyenne des 30 derniers jours (ou depuis la première mesure), sur un mois entier."}}</li>
 <li>{{t "Un onduleur ne donne qu'une valeur approchée, souvent à 5 ou 10 % près."}}</li></ul></section></div>
-{{if $.Admin}}<details class="carte" id="reglages"{{if or (not $prix) $d.PuissanceAbsente}} open{{end}}><summary><h2 class="enligne">{{ic "reglages"}}{{t "Réglages"}}</h2></summary><form method="post" action="/energy">{{template "csrf" $.CSRF}}
+{{if $.Admin}}<details class="carte" id="reglages"{{if or (not $prix) $d.PuissanceAbsente}} open{{end}}><summary><h2 class="enligne">{{ic "reglages"}}{{t "Réglages"}}</h2></summary><form method="post" action="/energy" data-garde>{{template "csrf" $.CSRF}}
 <div class="energie-prix"><div><label for="en-prix">{{t "Prix du kWh"}}</label><input id="en-prix" name="prix" inputmode="decimal" value="{{$d.PrixTexte}}" placeholder="0,25" maxlength="10" autocomplete="off"></div>
 <div><label for="en-devise">{{t "Monnaie"}}</label><input id="en-devise" name="devise" value="{{$devise}}" maxlength="4" autocomplete="off"></div></div>
 <p class="aide">{{t "Le prix d'un kWh, taxes comprises, est sur la facture d'électricité."}}</p>

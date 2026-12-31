@@ -2886,7 +2886,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .corps-tableau .panneaux:not(.douze):has(> .panneau-chiffre) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .corps-tableau .panneaux:has(> .panneau-chiffre) > .panneau-courbe, .corps-tableau .panneaux:has(> .panneau-chiffre) > .panneau-barres { grid-column: 1 / -1; }
 .corps-tableau .panneau-chiffre { padding: 12px 14px; position: relative; overflow: hidden; }
-.corps-tableau .panneau-chiffre > p { display: none; }
+.corps-tableau .panneau-chiffre > p:not(.message) { display: none; }
 .corps-tableau .panneau-chiffre .kpi-tete { gap: 7px; }
 .corps-tableau .panneau-chiffre .kpi-tete .puce { width: 24px; height: 24px; border-radius: 7px; }
 .corps-tableau .panneau-chiffre .kpi-tete .icone { width: 14px; height: 14px; }
@@ -7406,3 +7406,14 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 /* Trafic web › Sources : une correction prend toute la largeur ; ses commandes passent à la ligne. */
 .tw-grille.tw-corrections { grid-template-columns: minmax(0, 1fr); }
 .tw-corrections pre.tw-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Six points (SPEC § 572). */
+/* Fiche changée entre-temps : dans le formulaire, sur toute la largeur. */
+.garde-saisie { flex: 1 0 100%; grid-column: 1 / -1; width: 100%; box-sizing: border-box; margin: 12px 0 0; color: var(--texte); }
+.garde-saisie > p { margin: 0; }
+.garde-saisie > ul { margin: 8px 0; padding-left: 20px; overflow-wrap: anywhere; }
+.garde-saisie > .ligne { gap: 8px; }
+form[data-garde][aria-busy] { cursor: progress; }
+/* Chiffre sans mesure, et ligne « Pas de données » : jamais une case blanche ni une colonne étroite. */
+.panneau-chiffre .chiffre.sans-valeur b { color: var(--doux); font-weight: 500; }
+.panneaux > .sans-donnees { grid-column: 1 / -1; }

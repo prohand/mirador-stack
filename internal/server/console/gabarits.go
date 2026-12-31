@@ -1177,6 +1177,7 @@ type Page struct {
 	Admin         bool
 	CSRF          string
 	Flash, Alerte string
+	ParEnvoi      bool              // page rendue par un envoi (38-changed-meanwhile.js)
 	Saisie        map[string]string // texte d'un formulaire refusé, réaffiché une fois
 	ModeOmbre     bool
 	ModeAdmin     string // heure de fin du mode administration (vide : fermé)
@@ -1254,7 +1255,7 @@ func estPrecharge(r *http.Request) bool {
 
 func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p := Page{Titre: q.T(titre), Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
-		Version: c.opt.Version, D: d}
+		Version: c.opt.Version, D: d, ParEnvoi: q.r.Method == http.MethodPost}
 	// Onglet du navigateur (SPEC § 227.3) : les pages de Réglages
 	// portent « · Réglages », pour ne pas confondre « IPAM » (réglages)
 	// avec la page IPAM, ou « Trafic web » avec la page Trafic web.

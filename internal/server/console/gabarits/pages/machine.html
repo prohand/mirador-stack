@@ -9,7 +9,7 @@
 </tbody></table></div>{{end}}
 {{define "bloc-notes"}}{{$n := .D.Notes}}<details class="carte section-surveillance bloc-notes" id="notes" data-memoire-ouvert="notes"{{if $n.Texte}} data-ouvrir{{end}}{{with index .Saisie "notes"}} open{{end}}><summary><h2>{{ic "crayon"}}{{t "Notes"}}</h2>{{if $n.Texte}} <span class="doux notes-debut">{{premiereLigne $n.Texte}}</span>{{else}} <span class="pastille">{{t "aucune"}}</span>{{end}}</summary>
 {{if $n.Texte}}<div class="notes-texte">{{$n.Texte}}</div><p class="sous">{{tf "Modifiées %s par %s." (depuisS $n.Le.Unix) (quiLisible $n.Par)}}</p>{{else}}<p class="sous">{{t "Rôle, emplacement, contact, où trouver un mot de passe… Pas de mot de passe ici : les notes sont lisibles par tous les comptes qui voient cette machine, et copiées dans les sauvegardes."}}</p>{{end}}
-{{if .Admin}}<details class="dom-ecrire notes-ecrire"{{if or (not $n.Texte) (index .Saisie "notes")}} open{{end}}><summary>{{if $n.Texte}}{{t "Modifier"}}{{else}}{{t "Écrire une note"}}{{end}}</summary><form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="notes">
+{{if .Admin}}<details class="dom-ecrire notes-ecrire"{{if or (not $n.Texte) (index .Saisie "notes")}} open{{end}}><summary>{{if $n.Texte}}{{t "Modifier"}}{{else}}{{t "Écrire une note"}}{{end}}</summary><form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="notes">
 <label>{{tf "Texte (%d caractères au plus)" .D.NotesMax}} <textarea name="notes" rows="5" maxlength="{{.D.NotesMax}}" spellcheck="true">{{with index .Saisie "notes"}}{{.}}{{else}}{{$n.Texte}}{{end}}</textarea></label>
 <div class="ligne"><button class="secondaire">{{t "Enregistrer les notes"}}</button></div></form></details>{{end}}
 </details>{{end}}
@@ -23,7 +23,7 @@
 <table class="inventaire-machine"><tbody>
 <tr><th>{{t "Fin de support"}}</th><td>{{template "date-support" $e}}{{if $e.Support.Connue}}<br><small class="doux">{{if $e.SupportSaisi}}{{t "date saisie"}}{{else}}{{t "d'après le système :"}} {{$e.Systeme}}{{end}}</small>{{end}}</td></tr>
 <tr><th>{{t "Fin de garantie"}}</th><td>{{template "date-garantie" $e}}{{with $e.GarantieNote}}<br><small class="doux">{{.}}</small>{{end}}</td></tr></tbody></table>
-{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="echeances">
+{{if .Admin}}<form method="post" data-garde class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="echeances">
 <label>{{t "Fin de garantie"}} <input type="date" name="garantie" min="1990-01-01" max="2100-12-31" value="{{if $e.Garantie.Connue}}{{$e.Garantie.ISO}}{{end}}"></label>
 <label>{{t "Vendeur, numéro de contrat…"}} <input name="garantie_note" maxlength="200" value="{{$e.GarantieNote}}"></label>
 <label title="{{t "Vide : d'après le système, s'il est connu. À remplir pour un équipement, ou un support payant plus long."}}">{{t "Fin de support (vide : automatique)"}} <input type="date" name="support" min="1990-01-01" max="2100-12-31" value="{{if $e.SupportSaisi}}{{$e.Support.ISO}}{{end}}"></label>
@@ -125,7 +125,7 @@
 {{if $.Admin}}<a class="pastille" href="/machines/{{$moi}}?snmp={{.Machine}}#snmp">{{t "Modifier"}}</a><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="snmp_retirer"><input type="hidden" name="machine" value="{{.Machine}}">{{$tf10 := (tf "Arrêter le relevé SNMP de « %s » ?" .Machine)}}{{$tf11 := (tf "Retirer le relevé SNMP de %s" .Machine)}}<button class="collecte-x" data-code data-confirmer="{{$tf10}}" title="{{t "Retirer"}}" aria-label="{{$tf11}}">✕</button></form>{{end}}</div>{{end}}</div>
 {{else}}<p class="vide">{{t "Aucun relevé SNMP."}}</p>{{end}}
 {{if and .Admin .D.Equipements}}<details class="collecte-form"{{if or $v.Modif (egal $v.Ajout "snmp")}} open{{end}}><summary>{{with $v.Modif}}{{tf "Modifier le relevé de %s" .Machine}}{{else}}{{t "+ Ajouter un relevé SNMP"}}{{end}}</summary>
-<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="snmp">
+<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="snmp">
 <div class="ligne">
 <label>{{t "Équipement"}} <select name="machine">{{range .D.Equipements}}<option{{if or (and $v.Modif (egal $v.Modif.Machine .Nom)) (and (not $v.Modif) (egal $v.Pour .Nom))}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 <label>{{t "Adresse"}} <input name="adresse" required size="16" placeholder="192.168.1.20" value="{{with $v.Modif}}{{.Adresse}}{{end}}"></label>
@@ -154,7 +154,7 @@
 {{if $v.EmpreinteCourte}}<p class="aide"><small class="aide">{{t "Certificat retenu (SHA-256"}} <code>{{$v.EmpreinteCourte}}</code>{{t ") : seul ce certificat est accepté."}}</small></p>{{end}}
 {{else}}<p class="vide">{{t "Aucun contrôleur relevé."}}</p>{{end}}
 {{if and .Admin .D.Equipements}}<details class="collecte-form"{{if egal $v.Ajout "unifi"}} open{{end}}><summary>{{if $n.UniFi}}{{t "Modifier"}}{{else}}{{t "+ Relever un contrôleur UniFi"}}{{end}}</summary>
-<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="unifi">
+<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="unifi">
 <div class="ligne">
 <label>{{t "Équipement"}} <select name="machine">{{range .D.Equipements}}<option{{if or (and $n.UniFi (egal $n.UniFi.Machine .Nom)) (and (not $n.UniFi) (egal $v.Pour .Nom))}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 <label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"https://192.168.1.5"}}" value="{{if $n.UniFi}}{{$n.UniFi.Adresse}}{{end}}"></label>
@@ -183,7 +183,7 @@
 {{if $lz.EmpreinteCourte}}<p class="aide"><small class="aide">{{t "Certificat retenu (SHA-256"}} <code>{{$lz.EmpreinteCourte}}</code>{{t ") : seul ce certificat est accepté."}}</small></p>{{end}}
 {{else}}<p class="vide">{{t "Aucun serveur Leazone relevé."}}</p>{{end}}
 {{if and .Admin .D.Equipements $lz.Capable}}<details class="collecte-form"{{if egal $v.Ajout "leazone"}} open{{end}}><summary>{{if $lz.Regle}}{{t "Modifier"}}{{else}}{{t "+ Relever un serveur Leazone"}}{{end}}</summary>
-<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="leazone">
+<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="leazone">
 <div class="ligne">
 <label>{{t "Équipement"}} <select name="machine">{{range .D.Equipements}}<option{{if or (and $lz.Regle (egal $lz.Regle.Machine .Nom)) (and (not $lz.Regle) (egal $v.Pour .Nom))}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 <label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"https://192.168.1.53"}}" value="{{if $lz.Regle}}{{$lz.Regle.Adresse}}{{end}}"></label>
@@ -265,7 +265,7 @@
 
 <section class="collecte-f" id="syslog"><div class="tete"><span class="puce orange" aria-hidden="true"><svg class="icone"><use href="#i-logs"></use></svg></span><h2>{{t "Syslog TLS"}}</h2><span class="pastille{{if $v.SyslogClasse}} {{$v.SyslogClasse}}{{end}}">{{t $v.SyslogEtat}}</span></div>
 <p class="d">{{t "Journaux des équipements reçus sur le LAN, en TLS, des seuls émetteurs listés. Le « filterlog » d'un pare-feu OPNsense (une ligne par paquet) est jeté et compté, sauf choix contraire."}}</p>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="syslog">
+<form method="post" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="syslog">
 <div class="ligne">
 {{if $s.Adresses}}<label>{{t "Port"}} <input name="ecoute_port" value="{{$s.Port}}" required inputmode="numeric" pattern="[0-9]{4,5}" size="6" {{if not .Admin}}disabled{{end}}></label>
 {{else}}<label>{{t "Écoute (adresse privée : port)"}} <input name="ecoute" value="{{$s.Ecoute}}" required size="22" placeholder="192.168.1.10:6514" {{if not .Admin}}disabled{{end}}></label>{{end}}
@@ -297,7 +297,7 @@
 {{$nf := $v.NetFlow}}{{if or ($.Module "bande_passante") $nf.Regle}}<section class="collecte-f" id="netflow"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-vitesse"></use></svg></span><h2>{{t "NetFlow (bande passante)"}}</h2><span class="pastille{{if $nf.Classe}} {{$nf.Classe}}{{end}}">{{t $nf.Etat}}</span></div>
 <p class="d">{{tf "Octets échangés avec Internet par adresse, vus par le pare-feu (NetFlow v9 ou v5, en UDP sur le LAN, port %d). Seuls les exporteurs listés sont acceptés ; jamais le contenu des échanges." $nf.Port}} {{t $nf.Detail}}{{if $nf.Refus24h}} · <span class="texte-attention">{{tf "%d paquets refusés en 24 h" $nf.Refus24h}}</span>{{end}}</p>
 {{if not $nf.Capable}}<p class="message attention">{{t "Ce collecteur ne connaît pas encore le NetFlow : le mettre à jour d'abord (bloc « Mise à jour »)."}}</p>{{end}}
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="netflow">
+<form method="post" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="netflow">
 {{if $nf.Adresses}}<fieldset class="choix-ecoute"><legend>{{tf "Écouter sur (UDP %d)" $nf.Port}}</legend>{{range $nf.Adresses}}<label class="case"><input type="radio" name="ecoute_ip" value="{{.IP}}" {{if .Cochee}}checked{{end}} required {{if not $.Admin}}disabled{{end}}> <span><b>{{.Interface}}</b> <small class="doux">{{.IP}}{{if .Principale}} · {{t "principale"}}{{end}}</small></span></label>{{end}}</fieldset>
 {{else}}<div class="ligne"><label>{{t "Écoute (adresse privée du collecteur)"}} <input name="ecoute" value="{{$nf.Ecoute}}" required size="22" placeholder="192.168.1.10" {{if not .Admin}}disabled{{end}}></label></div>{{end}}
 {{if and .Admin $nf.Capable}}<div class="ligne"><button data-code>{{if $nf.Regle}}{{t "Enregistrer"}}{{else}}{{t "Ouvrir l'écoute"}}{{end}}</button></div>{{end}}
@@ -463,7 +463,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 </details>{{end}}
 {{with .D.Element}}<section class="carte" id="etiquettes"><div class="grille-deux"><div><h2>{{ic "lien"}}{{t "Liens"}}</h2>{{if .Liens}}<div class="relations">{{range .Liens}}<a href="{{.Lien}}"><small>{{t .Quoi}}</small>{{.Nom}}</a>{{end}}</div>{{else}}<p class="vide">{{t "Aucune application ni collecteur."}}</p>{{end}}</div>
 <div><h2>{{ic "etiquette"}}{{t "Étiquettes"}}</h2><p>{{range $k, $v := .Etiquettes}}<a class="etiq" href="/items?etiquette={{$k}}={{$v}}"><b>{{$k}}</b><span>{{$v}}</span></a>{{else}}<span class="vide">{{t "Aucune."}}</span>{{end}}</p>
-{{if $.Admin}}<form method="post" action="/labels" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="element" value="{{.Cle}}"><input type="hidden" name="retour" value="{{.Retour}}"><label class="masque-visuel" for="etq-machine">{{t "Étiquettes"}}</label><input id="etq-machine" name="etiquettes" value="{{.Texte}}" maxlength="1200" placeholder="{{t "critique=oui, role=dns"}}"><button class="secondaire">{{t "Enregistrer"}}</button></form>{{end}}</div></div></section>{{end}}
+{{if $.Admin}}<form method="post" action="/labels" data-garde class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="element" value="{{.Cle}}"><input type="hidden" name="retour" value="{{.Retour}}"><label class="masque-visuel" for="etq-machine">{{t "Étiquettes"}}</label><input id="etq-machine" name="etiquettes" value="{{.Texte}}" maxlength="1200" placeholder="{{t "critique=oui, role=dns"}}"><button class="secondaire">{{t "Enregistrer"}}</button></form>{{end}}</div></div></section>{{end}}
 {{if .D.CollecteurNomme}}<section class="carte" id="equipements"><p>{{t "Relevé par le collecteur"}} <a href="{{lienMachine .D.CollecteurNomme}}">{{.D.CollecteurNomme}}</a>.</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="detacher">{{template "code2fa"}}<button class="secondaire" data-confirmer="{{tf `Détacher cette machine du collecteur %s ? Il ne relèvera plus ses données.` .D.CollecteurNomme}}">{{t "Détacher de ce collecteur"}}</button></form>{{end}}</section>{{end}}
 </div>{{end}}
@@ -478,7 +478,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 <pre class="commande">curl -fsSL {{if .D.Ingestion}}{{.D.Ingestion}}{{else}}https://ADRESSE-INGESTION{{end}}/api/agent/v1/install -o mirador-agent-install.sh
 bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{else}}https://ADRESSE-INGESTION{{end}} --mirador --auto-update</pre></div>{{end}}
 {{if not $s.Capable}}<p class="message">{{t "L'agent de cette machine ne connaît pas encore tous les réglages (ventilateurs, ZFS, RAID logiciel, services, retrait de certaines mesures)."}} <a href="/updates">{{t "Le mettre à jour"}}</a> {{t "pour les utiliser ; le reste fonctionne déjà."}}</p>{{end}}
-<form method="post" class="surv">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="surveillance">
+<form method="post" data-garde class="surv">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="surveillance">
 {{if or $s.AValider $s.SvcAValider}}<h3 class="titre-attention">{{t "Détecté, à valider"}}</h3>
 <div class="surv-liste a-valider">
 {{range $s.AValider}}<div class="surv-ligne"><div class="surv-quoi"><b>{{t .Titre}}</b><span class="sous">{{t .Detail}}</span></div>
@@ -598,7 +598,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
   <h3>{{t "Renommer"}}</h3><label>{{t "Nouveau nom"}} <input name="nouveau" required maxlength="63"></label>
   <small>{{t "L'historique de l'ancien nom reste rattaché à la machine."}}{{if .D.NomsAnciens}} {{t "Anciens noms :"}} {{range $i, $n := .D.NomsAnciens}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}.{{end}}</small>
   <button>{{t "Voir ce qui change…"}}</button></form>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ips">
+<form method="post" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ips">
   <h3>{{t "Adresses autorisées pour le jeton"}}</h3>
   <label>{{t "Adresses ou préfixes, séparés par des virgules (vide = toutes)"}} <input name="ips" value="{{$m.IPsAutorisees}}" maxlength="2000"></label>
   {{if $m.DerniereIP}}<small>{{t "Dernière adresse vue :"}} <code>{{avecFiches $m.DerniereIP}}</code>{{with familleIP $m.DerniereIP}} ({{.}}){{end}}</small>{{end}}
@@ -611,7 +611,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
   <small>{{t "À délier avant de réinstaller, de cloner ou de revenir à un agent plus ancien : sinon elle sera refusée."}}</small>
   <input type="hidden" name="lier" value="oui">{{template "code2fa"}}<button>{{t "Lier"}}</button>
   {{else}}<p><small>{{t "Cette machine n'a pas encore envoyé d'empreinte (agent trop ancien, ou"}} <code>/etc/machine-id</code> {{t "absent)."}}</small></p>{{end}}</form>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cible">
+<form method="post" data-garde class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cible">
   <h3>{{t "Version de l'agent"}}</h3>
   <label>{{t "Version assignée à cette machine"}} <select name="version"><option value="">{{t "Celle de toutes les machines"}}</option><option value="bloquer">{{t "Bloquer sur la version actuelle"}}</option>{{range .D.Versions}}<option {{if egal . $m.VersionCible}}selected{{end}}>{{.}}</option>{{end}}</select></label>
   {{template "code2fa"}}<button>{{t "Assigner"}}</button></form>

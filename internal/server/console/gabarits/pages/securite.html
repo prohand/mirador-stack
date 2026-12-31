@@ -5,7 +5,7 @@
 <ul class="bilan">{{range .D.Bilan}}<li class="{{if .OK}}ok{{else}}attention{{end}}"><span class="signe" aria-hidden="true">{{if .OK}}✓{{else}}!{{end}}</span><span>{{t .Texte}}{{if .Lien}} — <a href="{{.Lien}}">{{if egal .Lien "#acces"}}{{t "voir"}}{{else}}{{t "ouvrir"}}{{end}}</a>{{end}}</span></li>{{end}}</ul>
 </section>
 
-<form method="post" action="/security" data-barre-enregistrer>
+<form method="post" action="/security" data-garde data-barre-enregistrer>
 {{template "csrf" .CSRF}}
 <div class="grille reglages-securite">
 <section class="carte"><div class="titre-icone"><span class="puce bleu"><svg class="icone"><use href="#i-horloge"></use></svg></span><h2>{{t "Sessions"}}</h2></div>
@@ -48,7 +48,7 @@
 <td><div class="actions-sourdine"><a class="bouton secondaire petit" href="/security?modifier_ssh={{.ID}}#ssh">{{t "Modifier"}}</a><form method="post" action="/security/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="{{$confirmer}}">{{t "Retirer"}}</button></form></div></td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucune : « C'est moi » sur une alerte, ou le formulaire ci-dessous."}}</p>{{end}}
 {{$f := .D.SSHForm}}<details{{if $f.ID}} open{{end}}><summary>{{if $f.ID}}{{tf "Modifier l'adresse connue n° %d" $f.ID}}{{else}}{{t "Ajouter une adresse connue"}}{{end}}</summary>
-<form method="post" action="/security/ssh" class="pile">{{template "csrf" .CSRF}}{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
+<form method="post" action="/security/ssh"{{if $f.ID}} data-garde{{end}} class="pile">{{template "csrf" .CSRF}}{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
 <label>{{t "Adresse ou plage"}} <input name="plage" required maxlength="50" value="{{$f.Plage}}" placeholder="{{t "203.0.113.7 ou 203.0.113.0/24"}}"></label>
 {{/* Grand parc : sélecteur commun (SPEC § 216) ; une seule machine en modification. */}}<div class="pile"><span>{{t "Machines"}}</span>{{template "choix-machines" (dict "Nom" "machine" "Ajout" "machine_texte" "Puces" $f.Puces "Raccourcis" false "Un" (ne $f.ID 0) "Vide" (t "Aucune : toutes les machines."))}}</div>
 <label>{{t "Note"}} <input name="note" maxlength="100" value="{{$f.Note}}" placeholder="{{t "box de la maison"}}"></label>

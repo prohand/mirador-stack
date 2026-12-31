@@ -2,7 +2,7 @@
 <h1>{{if $d.Nouveau}}{{t "Nouveau modèle"}}{{else}}{{tf "Modèle personnel « %s »" $m.Titre}}{{end}}</h1>
 {{if not $d.Nouveau}}<p><a href="/templates/export/{{$m.Nom}}">{{t "Exporter en JSON"}}</a></p>{{end}}
 {{if $d.Depuis}}<p><small>{{tf "Copie de « %s » (règles suffixées « Perso »). Pas les deux modèles sur les mêmes machines : alertes en double." $d.Depuis}}</small></p>{{end}}
-<form method="post" action="/templates/custom" class="pile modele-perso">{{template "csrf" .CSRF}}
+<form method="post" action="/templates/custom" data-garde class="pile modele-perso">{{template "csrf" .CSRF}}
 <input type="hidden" name="action" value="enregistrer"><input type="hidden" name="depuis" value="{{$d.Depuis}}"><input type="hidden" name="icone" value="{{$m.Icone}}">
 {{if $d.Nouveau}}<input type="hidden" name="nouveau" value="oui">{{else}}<input type="hidden" name="nom" value="{{$m.Nom}}">{{end}}
 

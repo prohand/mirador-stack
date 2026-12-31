@@ -181,10 +181,11 @@ func (c *Console) ligneWebhooks(ctx context.Context, t time.Time) ligneSante {
 }
 
 func (c *Console) ligneIpam(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "reseau", Nom: "Adresses IP (IPAM)", Sous: "désactivé", Lien: "/ipam", LienTexte: "Voir"}
+	l := ligneSante{Etat: "eteint", Icone: "reseau", Nom: "Adresses IP (IPAM)", Sous: "désactivé", Lien: cheminFonctions, LienTexte: "Réglages"}
 	if !ipam.Actif(ctx, c.db) {
-		return l
+		return l // la page répondrait seulement « désactivé »
 	}
+	l.Lien, l.LienTexte = "/ipam", "Voir"
 	// Index sur « derniere » : lecture immédiate.
 	var derniere, vues int64
 	if err := c.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT MAX(derniere) FROM ipam_adresses), 0),

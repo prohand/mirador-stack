@@ -8,7 +8,7 @@
 {{if .D.Retour}}<p>{{t "Adresse de retour à déclarer chez le fournisseur :"}} <code>{{.D.Retour}}</code></p>
 {{if not .D.Autre}}<p class="aide"><small class="aide">{{t "Elle vient de l'adresse de l'interface :"}} <a href="/settings/interface#adresse-interface">{{t "Réglages › Interface"}}</a>.</small></p>{{end}}
 {{else}}<p class="message">{{t "Il manque l'adresse de l'interface (https://nom, sans chemin), à saisir une seule fois :"}} <a href="/settings/interface#adresse-interface">{{t "Réglages › Interface"}}</a>.</p>{{end}}
-<form method="post" action="/settings/sso" class="pile">
+<form method="post" action="/settings/sso" data-garde class="pile">
   {{template "csrf" .CSRF}}
   <label class="case"><input type="checkbox" name="actif" value="1"{{if $r.Actif}} checked{{end}}> {{t "Activer la connexion unique (bouton sur la page de connexion)"}}</label>
   <label>{{t "Adresse du fournisseur (émetteur)"}} <input name="emetteur" value="{{$r.Emetteur}}" maxlength="300" placeholder="{{t "https://idp.exemple.fr/realms/maison"}}" spellcheck="false"></label>

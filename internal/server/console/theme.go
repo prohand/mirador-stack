@@ -18,9 +18,9 @@ import (
 
 func (c *Console) routesTheme() {
 	c.mux.HandleFunc("POST /account/theme", c.limite(c.postTheme))
-	c.mux.HandleFunc("POST /account/menu", c.lecture(c.postMenu))           // menu réorganisé (SPEC § 79)
+	c.mux.HandleFunc("POST /account/menu", c.limite(c.postMenu))            // menu réorganisé (SPEC § 79)
 	c.mux.HandleFunc("GET "+cheminCompteursMenu, c.limite(c.compteursMenu)) // compteurs du menu à jour (SPEC § 221)
-	c.mux.HandleFunc("POST /account/home", c.lecture(c.postAccueil))        // vue d'ensemble réorganisée (SPEC § 83)
+	c.mux.HandleFunc("POST /account/home", c.limite(c.postAccueil))         // vue d'ensemble réorganisée (SPEC § 83)
 	c.mux.HandleFunc("POST /account/help", c.limite(c.postAides))
 	c.mux.HandleFunc("POST /account/shapes", c.limite(c.postFormes))        // formes en plus des couleurs (SPEC § 248.6)
 	c.mux.HandleFunc("POST /account/appearance", c.limite(c.postApparence)) // apparence de l'interface (SPEC § 253)

@@ -301,8 +301,8 @@ func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant tim
 						titre = v.Legende
 					}
 					r.Chiffres = append(r.Chiffres, chiffreCarte{Titre: titre, Texte: v.Texte, Couleur: v.Couleur})
-					r.AvecDonnees = true
 				}
+				r.AvecDonnees = r.AvecDonnees || (v.Texte != "" && !v.zeroCalcule)
 				switch v.Couleur {
 				case "erreur":
 					pb++
@@ -320,7 +320,7 @@ func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant tim
 		if grave {
 			r.ClasseEtat = "erreur"
 		}
-	case nbChiffres > 0 && complet && ctx.Err() == nil:
+	case r.AvecDonnees && nbChiffres > 0 && complet && ctx.Err() == nil:
 		r.Etat, r.ClasseEtat = "tout va bien", "ok"
 	}
 	return r, complet && ctx.Err() == nil

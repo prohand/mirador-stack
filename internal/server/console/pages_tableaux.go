@@ -160,6 +160,9 @@ type vueValeur struct {
 	// mesure : valeur mise en forme (pas une étiquette) ; écrite à
 	// l'anglaise quand l'interface est en anglais.
 	mesure bool
+	// zeroCalcule : 0 donné par « or vector(0) » quand rien n'est reçu ; ce
+	// n'est pas une donnée (SPEC § 572).
+	zeroCalcule bool
 }
 
 type vueBarre struct {
@@ -379,6 +382,7 @@ func (c *Console) remplirPanneau(ctx context.Context, vp *vuePanneau, vals map[s
 				v := valeurVue(e.Valeur, p.Unite, p.Decimales, p.Seuils, p.Correspondances)
 				if p.Type == PanneauChiffre {
 					v.Legende = nom
+					v.zeroCalcule = e.Valeur == 0 && e.Etiquettes.IsEmpty() && strings.Contains(rq.Expr, "vector(0)")
 					vp.Chiffres = append(vp.Chiffres, v)
 				} else {
 					b := vueBarre{Nom: nom, Texte: v.Texte, Couleur: v.Couleur, Valeur: math.Max(0, e.Valeur), Max: max}

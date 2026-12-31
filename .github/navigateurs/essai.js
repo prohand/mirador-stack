@@ -247,6 +247,28 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await p.keyboard.press("Escape");
     await p.waitForFunction(() => !document.querySelector("details.menu-silence[open]"));
   });
+  // Une fiche ouverte dans deux onglets (SPEC § 572) : le second envoi est
+  // arrêté, la saisie reste, « Prendre ces valeurs » met celle du serveur.
+  await essai("fiche modifiée dans deux onglets", async () => {
+    const forme = 'main form:has(input[name=action][value="notes"])', texte = forme + " textarea", envoyer = forme + " button:not([type=button])";
+    const ouvrir = async (x) => {
+      await x.goto(base + "/machines/pve1");
+      await x.evaluate((s) => { for (let d = document.querySelector(s).closest("details"); d; d = d.parentElement.closest("details")) { d.open = true; } }, texte);
+    };
+    const q = await contexte.newPage();
+    await ouvrir(p);
+    await ouvrir(q);
+    await p.fill(texte, `Premier onglet ${nav}`);
+    await p.click(envoyer);
+    await p.waitForSelector("main > .message:not(.erreur)");
+    await q.fill(texte, "Second onglet");
+    await q.click(envoyer);
+    await q.waitForSelector(forme + " .garde-saisie");
+    if (await q.inputValue(texte) !== "Second onglet") { throw new Error("saisie perdue"); }
+    await q.click(forme + " .garde-saisie button"); // Prendre ces valeurs
+    if (await q.inputValue(texte) !== `Premier onglet ${nav}`) { throw new Error("valeur du serveur pas prise"); }
+    await q.close();
+  });
   await contexte.close();
 }
 

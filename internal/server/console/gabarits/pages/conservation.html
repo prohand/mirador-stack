@@ -12,7 +12,7 @@
 <p class="sous cons-resume">{{t "Mirador occupe"}} <b>{{taille .Mirador}}</b> {{t "aujourd'hui ; avec les réglages ci-dessous, au plus"}} <b data-cons-prevu-total>{{taille .Prevu}}</b> {{t "(plafonds compris)."}}</p>
 </section>{{end}}
 
-{{with $d.Parc}}<form method="post" class="carte cons-parc">{{template "csrf" $.CSRF}}
+{{with $d.Parc}}<form method="post" data-garde class="carte cons-parc">{{template "csrf" $.CSRF}}
 <div class="entete-carte"><h2>{{ic "machines"}}{{t "Taille du parc"}}</h2><span class="pastille {{if .T.Prevue}}info{{else}}ok{{end}}">{{if .T.Prevue}}{{tf "prévue : %d machines" .T.Prevue}}{{else}}{{t "automatique"}}{{end}}</span></div>
 <p>{{nombre .T.Approuvees}} {{accord .T.Approuvees "machine(s) approuvée(s)"}} {{t "; Mirador se prépare pour"}} <b>{{nombre .T.Retenue}}</b>{{if not .T.Prevue}} {{t "(20 % de marge)"}}{{end}} {{t "et règle seul ses plafonds, sans redémarrage. Rien à faire pour un petit parc."}}</p>
 <div class="cons-parc-chiffres"><span><b>{{nombre .D.Series}}</b>{{t "séries au plus"}}</span><span><b>{{taille .D.Memoire}}</b>{{t "mémoire visée"}}{{if .MemoireFixee}} {{t "(GOMEMLIMIT du conteneur : gardé)"}}{{end}}</span><span><b>{{taille .ConteneurConseille}}</b>{{t "mémoire du conteneur conseillée"}}{{if .Conteneur}} · {{t "actuelle"}} {{taille .Conteneur}}{{end}}</span><span><b>~ {{taille .DisqueConseille}}</b>{{t "disque avec les durées par défaut"}}</span></div>
@@ -21,7 +21,7 @@
 <button name="action" value="taille_parc">{{t "Enregistrer"}}</button></div>{{end}}
 </form>{{end}}
 
-<form method="post" class="carte cons-form" data-cons>{{template "csrf" .CSRF}}
+<form method="post" data-garde class="carte cons-form" data-cons>{{template "csrf" .CSRF}}
 <h2>{{ic "sauvegarde"}}{{t "Durées et plafonds"}}</h2>
 <div class="cons-grille">
 {{range $d.Cartes}}<div class="cons-carte" data-cons-carte="{{.Cle}}" data-par-jour="{{printf "%.0f" .ParJour}}" data-occupe="{{.Occupe}}" data-actuel-sec="{{dureeSec .Duree}}" data-actuel-plafond="{{.Plafond}}">
