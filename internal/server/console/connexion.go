@@ -101,7 +101,11 @@ func (c *Console) pageConnexion(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/first-admin", http.StatusSeeOther)
 		return
 	}
-	c.pageConnexionAvec(w, r, http.StatusOK, donneesConnexion{Suite: suiteLocale(r.URL.Query().Get("suite"))})
+	d := donneesConnexion{Suite: suiteLocale(r.URL.Query().Get("suite"))}
+	if repriseDemandee(r) {
+		d.Erreur = "Session expirée : rien n'a été enregistré. La saisie revient après la connexion."
+	}
+	c.pageConnexionAvec(w, r, http.StatusOK, d)
 }
 
 // premierAFaire : vrai tant qu'aucun compte n'existe. Un compte créé
@@ -689,8 +693,9 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 		// Le second facteur vient d'être donné : le mode administration
 		// s'ouvre (comme après un code juste sur une action sensible).
 		// Jamais pour une connexion unique sans 2FA (ParOIDC) : aucun
-		// second facteur n'a été donné (revue du 10/12, SPEC § 181).
-		if d := c.dureeModeAdmin(); d > 0 && !x.ParOIDC {
+		// second facteur n'a été donné (revue du 10/12, SPEC § 181), ni pour
+		// un compte lecture : il n'a rien à administrer (SPEC § 571).
+		if d := c.dureeModeAdmin(); d > 0 && !x.ParOIDC && u.Role == auth.RoleAdmin {
 			x.AdminJusqua = t.Add(d)
 		}
 	})
@@ -711,6 +716,13 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 	if !s.Confiance || c.securite.Load().SansConfiance || !c.noterConfiance(w, r, id, s.UtilisateurID, u.Generation, ip, t) {
 		c.sessions.Modifier(auth.EmpreinteDe(id), func(x *auth.Session) { x.Confiance = false })
 		auth.PoserCookie(w, id)
+	}
+	// Formulaire envoyé après la fin de la session : la page le dit, et le
+	// script remet la saisie (SPEC § 571).
+	if repriseDemandee(r) {
+		poserCookieReprise(w, "", -1)
+		texte := i18n.T(langueCompte(u, r), "La session avait expiré : rien n'a été enregistré.")
+		c.sessions.Modifier(auth.EmpreinteDe(id), func(x *auth.Session) { x.Alerte = texte })
 	}
 	// Page demandée avant la connexion (lien d'une notification), sinon l'accueil.
 	// Revérifiée ici, juste avant de s'en servir : toujours un chemin de ce

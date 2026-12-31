@@ -792,7 +792,7 @@
   "règles (%d changée(s))": "rules (%d changed)",
   "réglage du collecteur %s (tous ses pare-feu) ; plusieurs Go par jour : à réserver au dépannage": "setting of collector %s (all its firewalls); several GB per day: keep it for troubleshooting",
   "réglages de sécurité enregistrés": "security settings saved",
-  "réservé au rôle admin": "admin role only",
+  "réservé aux administrateurs": "administrators only",
   "résumé NetFlow": "NetFlow summary",
   "rôle changé : confirmer dans les 2 minutes (bandeau en haut), sinon il revient": "role changed: confirm within 2 minutes (banner at the top), otherwise it reverts",
   "sans site": "no site",

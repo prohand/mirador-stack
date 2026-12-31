@@ -1,0 +1,2 @@
+{{define "contenu"}}<h1>{{t "Page non autorisée"}}</h1><p>{{majuscule (t .D.Texte)}}. {{t "Demander l'accès à un administrateur de Mirador."}}</p>
+<p class="introuvable-suite">{{with .D.Retour}}<a class="bouton" href="{{.}}">{{t "Revenir à la page précédente"}}</a>{{end}}<a class="bouton{{if .D.Retour}} secondaire{{end}}" href="{{if .Limite}}/machines{{else}}/{{end}}">{{if .Limite}}{{t "Voir les machines"}}{{else}}{{t "Retour à la vue d'ensemble"}}{{end}}</a></p>{{end}}

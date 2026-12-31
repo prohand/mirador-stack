@@ -311,6 +311,7 @@ func fonctionsFR() template.FuncMap {
 		"manifeste": func() string { return adresseManifeste(i18n.FR) },
 		// marqueScripts : place des scripts facultatifs (voir scriptsFacultatifs).
 		"commandes":     commandes,
+		"marqueLecture": func() template.HTML { return template.HTML(marqueLecture) }, // #nosec G203 -- texte fixe du code
 		"marqueScripts": func() template.HTML { return template.HTML(marqueScripts) }, // #nosec G203 -- texte fixe du code
 		// familleIP : « IPv4 » ou « IPv6 » (SPEC § 154), affiché à côté d'une
 		// adresse pour éviter de prendre une IPv6 dont la fin ressemble à une
@@ -966,7 +967,15 @@ func (g *gabarits) executer(w http.ResponseWriter, code int, nom string, donnees
 	}
 	page = garderNoms(page, p.fiches)
 	if p.Limite {
-		page = fermerLiens(page)
+		page = fermerLiens(page, ouverteLimite)
+	}
+	if !p.Admin && p.fiches != nil { // compte lecture ou limité (SPEC § 571) ; page de connexion : fiches vide
+		if !p.Limite {
+			page = fermerLiens(page, ouverteLecture)
+		}
+		var bloque bool
+		page, bloque = bloquerFormulaires(page)
+		page = poserLecture(page, g.l, bloque)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
@@ -1264,7 +1273,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if c.opt.Aiguilleur != nil {
 		p.ModeOmbre = c.opt.Aiguilleur.Mode() == "ombre"
 	}
-	if q.t.Before(q.s.AdminJusqua) {
+	if p.Admin && q.t.Before(q.s.AdminJusqua) {
 		p.ModeAdmin = q.s.AdminJusqua.In(fuseau.Load()).Format("15:04")
 		p.ModeAdminReste = int(q.s.AdminJusqua.Sub(q.t).Seconds())
 	}

@@ -30,6 +30,7 @@ func changementsAudit(l i18n.Langue, x ligneAudit) []changement {
 	if x.Avant == masqueAudit || x.Apres == masqueAudit {
 		return clesChangees(x.Avant, x.Apres)
 	}
+	x.Avant, x.Apres = notesLisibles(x.Avant), notesLisibles(x.Apres)
 	if ch, ok := listesChangees(l, x.Avant, x.Apres); ok {
 		return ch
 	}
