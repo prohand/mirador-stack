@@ -484,7 +484,9 @@ func TestAuditMasquePourLecture(t *testing.T) {
 	// Recherche : le nombre de lignes ne laisse pas deviner la valeur.
 	lignes := func(cl *http.Client, q string) int {
 		t.Helper()
-		l, err := csv.NewReader(strings.NewReader(page(cl, "/audit.csv?q="+url.QueryEscape(q)))).ReadAll()
+		r := csv.NewReader(strings.NewReader(page(cl, "/audit.csv?q="+url.QueryEscape(q))))
+		r.Comma = ';'
+		l, err := r.ReadAll()
 		if err != nil {
 			t.Fatal(err)
 		}

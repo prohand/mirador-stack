@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/38-changed-meanwhile.js : fiche changée par quelqu'un d'autre pendant la saisie.
+// ===== js/39-changed-meanwhile.js : fiche changée par quelqu'un d'autre pendant la saisie.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
@@ -12,8 +12,8 @@
 //  - celle qui va partir.
 // Un champ changé sur le serveur, et que l'envoi remettrait à une autre valeur :
 // rien n'est envoyé, la saisie reste, un message montre les champs et laisse
-// choisir. Page illisible (réseau, session finie) : l'envoi part comme avant,
-// le serveur répond lui-même.
+// choisir. Page illisible (session finie, fiche supprimée) : l'envoi part comme
+// avant, le serveur répond lui-même. Serveur absent : 38-server-away.js.
 (function () {
   if (!window.fetch || !window.DOMParser || !window.WeakMap || !HTMLFormElement.prototype.requestSubmit) { return; }
   var outils = saisieForm, departs = new WeakMap(), enCours = new WeakMap(), MONTRES = 5;
@@ -161,8 +161,12 @@
     retirer(f);
     f.setAttribute("aria-busy", "true");
     relire(f, d).catch(function () { return null; }).then(function (maintenant) {
+      // Page pas relue : est-ce le serveur qui ne répond pas (SPEC § 573) ?
+      return maintenant || !outils.joignable ? maintenant : outils.joignable().then(function (la) { return la ? null : false; });
+    }).then(function (maintenant) {
       f.removeAttribute("aria-busy");
       enCours.delete(f);
+      if (maintenant === false) { outils.prevenirAbsent(f, b); return; }
       if (maintenant) {
         var saisie = lire(f, outils.valeur), cles = changes(d, maintenant, saisie);
         if (cles.length) { prevenir(f, b, cles, maintenant, saisie, d.url); return; }

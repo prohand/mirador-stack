@@ -42,6 +42,9 @@ function defaut(nav, ou, quoi) {
 
 // En https comme chez soi : sans lui, Safari ne garde pas le cookie de session
 // (« Secure »). Certificat jetable, écrit dans un dossier effacé tout de suite.
+// coupure : le relais répond 502 à tout, comme un proxy quand Mirador redémarre.
+// coupureVoulue : pendant cet essai, un 502 n'est pas un défaut.
+let coupure = false, coupureVoulue = false;
 function ouvrirHTTPS() {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "essai-"));
   const cle = path.join(dossier, "cle.pem"), cert = path.join(dossier, "cert.pem");
@@ -50,6 +53,7 @@ function ouvrirHTTPS() {
   const options = { key: fs.readFileSync(cle), cert: fs.readFileSync(cert) };
   fs.rmSync(dossier, { recursive: true });
   const serveur = https.createServer(options, (q, r) => {
+    if (coupure) { q.resume(); r.writeHead(502, { "Content-Type": "text/plain" }); r.end("Bad Gateway"); return; }
     const suite = http.request({ host: hote, port, method: q.method, path: q.url, headers: q.headers }, (s) => {
       r.writeHead(s.statusCode, s.headers);
       s.pipe(r);
@@ -111,8 +115,8 @@ const SANS_EFFET = /Skipped ViewTransition due to document being hidden/;
 // surveiller : erreurs de script, règles de sécurité (CSP) refusées, fichiers absents.
 function surveiller(nav, p, ou) {
   p.on("pageerror", (e) => defaut(nav, ou(), "script : " + e.message));
-  p.on("console", (m) => { if (m.type() === "error" && !SANS_EFFET.test(m.text())) { defaut(nav, ou(), "console : " + m.text().slice(0, 300)); } });
-  p.on("response", (r) => { if (r.status() >= 400) { defaut(nav, ou(), `${r.status()} ${new URL(r.url()).pathname}`); } });
+  p.on("console", (m) => { if (coupureVoulue && /status of 502/.test(m.text())) { return; } if (m.type() === "error" && !SANS_EFFET.test(m.text())) { defaut(nav, ou(), "console : " + m.text().slice(0, 300)); } });
+  p.on("response", (r) => { if (r.status() >= 400 && !(coupureVoulue && r.status() === 502)) { defaut(nav, ou(), `${r.status()} ${new URL(r.url()).pathname}`); } });
 }
 
 async function numero(p, base, liste, motif) {
@@ -268,6 +272,26 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await q.click(forme + " .garde-saisie button"); // Prendre ces valeurs
     if (await q.inputValue(texte) !== `Premier onglet ${nav}`) { throw new Error("valeur du serveur pas prise"); }
     await q.close();
+  });
+  // Mirador coupé au moment d'enregistrer (SPEC § 573) : la page et la saisie
+  // restent, « Réessayer » envoie quand il répond de nouveau.
+  await essai("serveur coupé à l'enregistrement", async () => {
+    const forme = 'main form:has(input[name=action][value="notes"])', texte = forme + " textarea", boite = "dialog.serveur-absent[open]", saisie = `Après la coupure ${nav}`;
+    await p.goto(base + "/machines/pve1");
+    await p.evaluate((s) => { for (let d = document.querySelector(s).closest("details"); d; d = d.parentElement.closest("details")) { d.open = true; } }, texte);
+    await p.fill(texte, saisie);
+    try {
+      coupure = coupureVoulue = true;
+      await p.click(forme + " button:not([type=button])");
+      await p.waitForSelector(boite);
+      if (await p.inputValue(texte) !== saisie) { throw new Error("saisie perdue"); }
+      await p.click(boite + " button:not(.secondaire)");
+      await p.waitForFunction((s) => /Toujours pas/.test(document.querySelector(s).innerText), boite);
+    } finally { coupure = false; }
+    await p.click(boite + " button:not(.secondaire)");
+    await p.waitForSelector("main > .message:not(.erreur)");
+    if (await p.inputValue(texte) !== saisie) { throw new Error("saisie pas enregistrée"); }
+    coupureVoulue = false;
   });
   await contexte.close();
 }

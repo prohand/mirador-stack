@@ -91,18 +91,18 @@ func TestFormulairesGardes(t *testing.T) {
 // La relecture passe avant la demande de code et le double envoi, et ne garde
 // aucun secret dans l'onglet.
 func TestScriptGarde(t *testing.T) {
-	b, err := fs.ReadFile(fichiers, dossierPartiesJS+"/38-changed-meanwhile.js")
+	b, err := fs.ReadFile(fichiers, dossierPartiesJS+"/39-changed-meanwhile.js")
 	if err != nil {
 		t.Fatal(err)
 	}
 	js := string(b)
 	for _, x := range []string{"e.stopImmediatePropagation();", "}, true);", `"X-Mirador-Fond": "1"`, "outils.permis(x.c)", "password|file"} {
 		if !strings.Contains(js, x) {
-			t.Errorf("38-changed-meanwhile.js : %q absent", x)
+			t.Errorf("39-changed-meanwhile.js : %q absent", x)
 		}
 	}
 	if strings.Contains(js, "innerHTML") || strings.Contains(js, "localStorage") {
-		t.Error("38-changed-meanwhile.js : valeur d'une fiche écrite en HTML, ou gardée")
+		t.Error("39-changed-meanwhile.js : valeur d'une fiche écrite en HTML, ou gardée")
 	}
 }
 

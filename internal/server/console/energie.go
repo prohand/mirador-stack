@@ -357,7 +357,7 @@ func (c *Console) courbeEnergie(ctx context.Context, q *req, v *vueEnergie) {
 
 func (c *Console) postEnergie(q *req) {
 	if !c.energieActif() {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "energie")
 		return
 	}
 	f := champs{q}

@@ -8,7 +8,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -59,7 +58,7 @@ func rangTunnel(s pangolin.Site) int {
 
 func (c *Console) pageTunnels(q *req) {
 	if c.opt.Pangolin == nil {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "tunnels")
 		return
 	}
 	etats := c.opt.Pangolin.Tous()
@@ -85,7 +84,7 @@ func (c *Console) pageTunnels(q *req) {
 // postTunnels : POST /tunnels.
 func (c *Console) postTunnels(q *req) {
 	if c.opt.Pangolin == nil {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "tunnels")
 		return
 	}
 	f := champs{q}

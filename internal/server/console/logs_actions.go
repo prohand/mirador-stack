@@ -4,7 +4,6 @@ package console
 
 import (
 	"context"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"hash/fnv"
@@ -368,12 +367,7 @@ func (c *Console) logsExport(q *req) {
 		}
 		return
 	}
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+nom+`.csv"`)
-	_, _ = w.Write([]byte("\ufeff")) // BOM : accents lus par le tableur
-	cw := csv.NewWriter(w)
-	cw.Comma = ';'
-	_ = cw.Write([]string{q.T("Heure"), q.T("Machine"), q.T("Source"), q.T("Niveau"), q.T("Unité / conteneur"), q.T("Message")})
+	cw := csvTableur(q, nom+".csv", "Heure", "Machine", "Source", "Niveau", "Unité / conteneur", "Message")
 	for _, l := range ls {
 		o := origineLog(l.Champs)
 		_ = cw.Write([]string{time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05"), celluleCSV(l.Champs["host"]), celluleCSV(l.Champs["job"]),

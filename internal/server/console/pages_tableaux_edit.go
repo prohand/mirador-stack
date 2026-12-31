@@ -281,7 +281,7 @@ func (c *Console) pageSupprimerTableau(q *req) {
 func (c *Console) exporterTableau(q *req) {
 	t, _ := c.tableauOuCatalogue(q.r.PathValue("nom"))
 	if t == nil {
-		http.NotFound(q.w, q.r)
+		c.introuvable(q, "Tableau introuvable", "tableaux", "")
 		return
 	}
 	q.w.Header().Set("Content-Type", "application/json; charset=utf-8")

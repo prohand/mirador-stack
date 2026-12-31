@@ -76,7 +76,7 @@ func (d donneesMail) LienAjout(genre string) string {
 // postMail : POST /mail.
 func (c *Console) postMail(q *req) {
 	if c.opt.Messagerie == nil {
-		http.NotFound(q.w, q.r)
+		c.fonctionAbsente(q, "mail")
 		return
 	}
 	f := champs{q}

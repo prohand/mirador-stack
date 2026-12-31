@@ -1249,7 +1249,7 @@ souvent un mail d'avant la première lecture : mailcow n'avait déjà plus ses l
 Avec mailcow, des messages en double ou sans sujet n'ont pas de Message-ID. Dans mailcow, écrivez
 `always_add_missing_headers = yes` dans `data/conf/postfix/extra.cf`, puis redémarrez Postfix.
 
-« Exporter (CSV) » donne les messages avec les filtres choisis, 10 000 au plus.
+« Exporter (CSV) » donne les messages avec les filtres choisis, 10 000 au plus (séparateur « ; »).
 
 #### Lire les graphiques
 

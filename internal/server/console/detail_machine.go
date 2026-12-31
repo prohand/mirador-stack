@@ -6,6 +6,7 @@ import (
 	"context"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -67,7 +68,12 @@ func (c *Console) detailMachine(q *req) {
 	// § 182 (revue de l'interface du 10/12) : les tuiles « En ce moment »
 	// d'un collecteur menaient à une page 404).
 	if !ok || !valide || (m.Type != "agent" && m.Type != "collecteur") || !reValeurVariable.MatchString(m.Nom) {
-		http.NotFound(q.w, q.r)
+		if ok { // machine connue, détail qui n'existe pas (ou plus)
+			c.introuvable(q, "Détail introuvable", "machines", "Ce détail n'existe pas pour cette machine, ou l'adresse est fausse.",
+				lienAide{"/machines/" + url.PathEscape(m.Nom), "Retour à la machine"})
+			return
+		}
+		c.introuvable(q, "Machine introuvable", "machines", "")
 		return
 	}
 	d := c.vueDetailMachine(q.r.Context(), m, quoi, q.t, q.l)

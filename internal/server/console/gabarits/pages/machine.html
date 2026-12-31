@@ -59,7 +59,7 @@
 <div class="panneau-onglet" data-panneau-onglet="vue">
 <div class="vivant" id="vue-resume" data-vivant="machines alertes taches">{{with .D.Maj}}{{if .Afficher}}<section class="maj-ligne{{if .Echec}} echec{{end}}" id="maj">
 <b>{{if .Echec}}{{t "Mise à jour en échec"}}{{else}}{{t "Mise à jour en attente"}}{{end}}</b>
-<span class="maj-detail">{{if .Echec}}{{.Echec}}{{else}}{{t "Version actuelle"}} <strong>{{.Actuelle}}</strong>{{if .Cible}} · {{t "version assignée"}} <strong>{{.Cible}}</strong>{{end}}{{end}}{{if .DemandeRecente}} <small class="doux">{{tf "Demandée %s : fenêtre horaire ignorée pendant 24 h." (depuisS .DemandeeLe)}}</small>{{end}}</span>
+<span class="maj-detail">{{if .Echec}}{{t .Echec}}{{else}}{{t "Version actuelle"}} <strong>{{.Actuelle}}</strong>{{if .Cible}} · {{t "version assignée"}} <strong>{{.Cible}}</strong>{{end}}{{end}}{{if .DemandeRecente}} <small class="doux">{{tf "Demandée %s : fenêtre horaire ignorée pendant 24 h." (depuisS .DemandeeLe)}}</small>{{end}}</span>
 {{if $.Admin}}<form method="post" class="enligne" title="{{t "L'agent installe la version assignée tout de suite, sans attendre la fenêtre horaire : même vérification de la signature, retour automatique à la version actuelle si la nouvelle ne répond pas."}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="maj_forcer">{{template "code2fa"}}<button>{{if .Echec}}{{t "Réessayer la mise à jour"}}{{else}}{{t "Mettre à jour maintenant"}}{{end}}</button></form>{{end}}
 {{if and .Echec (not .Capable)}}<p class="sous">{{tf "Cet agent (%s) ne sait pas encore retenter une version déjà en échec. Une fois, sur la machine :" .Actuelle}} <code>sudo rm {{.FichierEchec}}</code>{{t ", puis le bouton ci-dessous. Les agents à jour le font tout seuls."}}</p>{{end}}
 </section>{{end}}{{end}}
@@ -578,7 +578,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 <tr><th>{{t "Dernier battement"}}</th><td>{{quandS $m.BattementLe}}</td></tr>
 <tr><th>{{t "Version de l'agent"}}</th><td>{{$m.Version}} {{$m.Architecture}}{{if $m.VersionCible}} → {{tf "cible %s" $m.VersionCible}}{{end}}</td></tr>
 {{if $m.MajEssai}}<tr><th>{{t "Mise à jour en cours"}}</th><td>{{$m.MajEssai}}</td></tr>{{end}}
-{{if $m.MajEchec}}<tr><th>{{t "Mise à jour en échec"}}</th><td class="erreur">{{$m.MajEchec}}</td></tr>{{end}}
+{{if $m.MajEchec}}<tr><th>{{t "Mise à jour en échec"}}</th><td class="erreur">{{t $m.MajEchec}}</td></tr>{{end}}
 <tr><th>{{t "Jeton"}}</th><td>{{template "etat-token" .}}</td></tr>
 <tr><th>{{t "Adresses autorisées"}}</th><td><code>{{if $m.IPsAutorisees}}{{$m.IPsAutorisees}}{{else}}{{t "Toutes"}}{{end}}</code></td></tr>
 <tr><th>{{t "Dernière adresse vue"}}</th><td><code>{{avecFiches $m.DerniereIP}}</code>{{with familleIP $m.DerniereIP}} ({{.}}){{end}}</td></tr>

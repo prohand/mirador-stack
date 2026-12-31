@@ -188,11 +188,7 @@ func (c *Console) pageEnvoi(q *req) {
 			Scan(&e.ID, &le, &e.Canal, &e.Type, &e.Texte)
 	}
 	if err != nil {
-		if q.r.Header.Get("X-Requested-With") == "mirador" {
-			http.NotFound(q.w, q.r)
-			return
-		}
-		c.rendreCode(q, http.StatusNotFound, "introuvable", "Envoi introuvable", "alertes", nil)
+		c.introuvable(q, "Envoi introuvable", "alertes", "")
 		return
 	}
 	e.Le = time.UnixMilli(le)

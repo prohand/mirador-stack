@@ -1214,7 +1214,7 @@ the first read: mailcow no longer had its log lines.
 With mailcow, duplicate messages or messages without a subject have no Message-ID. In mailcow, write
 `always_add_missing_headers = yes` in `data/conf/postfix/extra.cf`, then restart Postfix.
 
-“Export (CSV)” gives you the messages that match the chosen filters, 10,000 at most.
+“Export (CSV)” gives you the messages that match the chosen filters, 10,000 at most (“;” separator).
 
 #### Read the charts
 

@@ -9,7 +9,7 @@
 // (data-refus), le même formulaire est rempli de nouveau, rien n'est envoyé.
 // Jamais notés : mots de passe, codes, jetons, clés, champs « data-secret » et
 // adresses qui contiennent un mot de passe.
-// saisieForm : ce que 38-changed-meanwhile.js reprend d'ici.
+// saisieForm : ce que 39-changed-meanwhile.js reprend d'ici.
 var saisieForm = { note: null, refusee: false, base: null };
 (function () {
   // Session finie pendant la saisie (SPEC § 571) : la page de connexion ne lit
