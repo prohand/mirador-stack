@@ -23,7 +23,7 @@ import (
 // certificat (CSR) au serveur, qui fait la démarche ACME et renvoie le
 // certificat dans la configuration.
 
-// ChargerOuCreerCle : clé ECDSA P-256 du fichier (0600), créée si absente.
+// ChargerOuCreerCle : clé ECDSA P-384 du fichier (0600), créée si absente.
 func ChargerOuCreerCle(chemin string) (*ecdsa.PrivateKey, error) {
 	if brut, err := os.ReadFile(chemin); err == nil && len(bytes.TrimSpace(brut)) > 0 { // #nosec G304 -- chemin de la configuration locale
 		bloc, _ := pem.Decode(brut)
@@ -38,7 +38,7 @@ func ChargerOuCreerCle(chemin string) (*ecdsa.PrivateKey, error) {
 	// relecture du 21/11, le syslog restait coupé pour toujours) : créée.
 	// La clé ne sert qu'au certificat du syslog : une nouvelle clé donne
 	// une nouvelle demande de certificat au serveur.
-	cle, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	cle, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +62,51 @@ func ChargerOuCreerCle(chemin string) (*ecdsa.PrivateKey, error) {
 		return nil, err
 	}
 	return cle, os.Rename(tmp, chemin)
+}
+
+// Cles : clé en service, et celle de la demande de certificat. Ce sont les
+// mêmes, sauf pendant le passage d'une clé P-256 (avant la version 0.59) à une
+// clé P-384 (SPEC § 576) : l'ancienne sert jusqu'à l'arrivée du certificat de
+// la nouvelle, le syslog n'est jamais coupé.
+type Cles struct {
+	EnService, Demandee *ecdsa.PrivateKey
+	chemin              string
+}
+
+const suffixeSuivante = ".suivante"
+
+// ChargerCles : clé du fichier ; trop courte (moins de 384 bits), une
+// nouvelle est préparée à côté.
+func ChargerCles(chemin string) (Cles, error) {
+	c := Cles{chemin: chemin}
+	var err error
+	if c.EnService, err = ChargerOuCreerCle(chemin); err != nil {
+		return c, err
+	}
+	c.Demandee = c.EnService
+	if c.EnService.Curve.Params().BitSize < 384 {
+		c.Demandee, err = ChargerOuCreerCle(chemin + suffixeSuivante)
+	}
+	return c, err
+}
+
+// Recevoir : le certificat est pour la nouvelle clé, elle remplace l'ancienne.
+// Fichier pas remplacé : la nouvelle clé sert quand même, nouvel essai au
+// prochain démarrage.
+func (c *Cles) Recevoir(chainePEM string) error {
+	if c.Demandee == c.EnService {
+		return nil
+	}
+	bloc, _ := pem.Decode([]byte(chainePEM))
+	if bloc == nil {
+		return nil
+	}
+	feuille, err := x509.ParseCertificate(bloc.Bytes)
+	if err != nil || !c.Demandee.PublicKey.Equal(feuille.PublicKey) {
+		return nil // certificat de l'ancienne clé, ou illisible (dit par Definir)
+	}
+	c.EnService = c.Demandee
+	return os.Rename(c.chemin+suffixeSuivante, c.chemin)
 }
 
 // DemandeCertificat : CSR (PEM) pour ce nom DNS.

@@ -628,13 +628,20 @@
 - Un test échoue si un changement retire cette protection, entre l'agent et le serveur ou vers une sauvegarde SSH.
 - **Mesures** : aucune connexion de plus pour les sondes ; un en-tête d'environ 35 octets par minute et par agent ; une série par sonde HTTPS ; une quinzaine d'octets par machine en base. **À mettre à jour** : le serveur, puis les agents et les collecteurs.
 
+## Clés de 384 bits (SPEC § 576) et plan de la double signature (§ 577) **[À valider]**
+
+- Clé du certificat syslog et clé du compte ACME en P-384 ; les installations existantes y passent seules, sans coupure.
+- Cybersécurité : « Clés SSH à remplacer avant fin 2027 », une ligne par clé. Conseils SSH en ECDSA P-384.
+- Double signature des mises à jour : plan écrit, rien n'est codé.
+- **Mesures** : un certificat de plus par collecteur, une seule fois ; aucune mémoire de plus. **À mettre à jour** : le serveur et les collecteurs.
+
 ## Prochaine étape
 
 Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563) et 0.58.0 (30/12, SPEC § 564 à 566). Le détail des versions est dans les Releases GitHub.
-- **À publier** : 0.59.0 (SPEC § 568 à 575).
-- **À valider** : SPEC § 491 à 561, 564 à 575.
+- **À publier** : 0.59.0 (SPEC § 568 à 576).
+- **À valider** : SPEC § 491 à 561, 564 à 577.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

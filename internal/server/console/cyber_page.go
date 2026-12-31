@@ -297,7 +297,7 @@ func (c *Console) lirePointsCyber(ctx context.Context, t time.Time) (d PointsCyb
 	ajouter("majs", c.faillesCyber(ctx, t))
 	acces, ports := c.reglagesCyber(ctx, t)
 	ajouter("acces", acces...)
-	ajouter("acces", c.clesSSHCyber(ctx, t))
+	ajouter("acces", c.clesSSHCyber(ctx, t), c.clesCourtesCyber(ctx, t))
 	ajouter("reseau", ports)
 	droits, bases, ouverts := c.conteneursCyber(ctx, t)
 	ajouter("conteneurs", droits, bases, ouverts)

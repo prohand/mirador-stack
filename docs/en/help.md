@@ -860,8 +860,10 @@ it from a security alert, the page of a machine or the page of an address.
 
 #### Watch accounts and SSH keys
 
-In the Access tab, a table shows which **SSH key** opens which machines. Give each key a name so you recognise it. The
-agent and its root helper must be up to date. Mirador also reads the files set by `AuthorizedKeysFile`. If other keys may
+In the Access tab, a table shows which **SSH key** opens which machines. Give each key a name so you recognise it.
+“To replace before the end of 2027”: Ed25519 or 256-bit ECDSA key, which
+[NIST](https://csrc.nist.gov/projects/crypto-transitions) asks everyone to stop using after that date. For a new key:
+`ssh-keygen -t ecdsa -b 384`. The agent and its root helper must be up to date. Mirador also reads the files set by `AuthorizedKeysFile`. If other keys may
 open a machine (program, SSH certificates, `Match`), it's listed below the table.
 
 If the keys of a machine aren't watched, the root service isn't allowed to read the home directories. Run the agent's

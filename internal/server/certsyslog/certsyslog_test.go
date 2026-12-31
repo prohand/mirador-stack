@@ -67,6 +67,8 @@ type fauxACME struct {
 	caCle   *ecdsa.PrivateKey
 	txt     func() string // valeur posée chez le faux deSEC
 	refus   bool          // le défi échoue
+	cles    int           // changements de clé de compte
+	clesNon bool          // l'autorité refuse le changement de clé
 }
 
 func nouveauFauxACME(t *testing.T, txt func() string) *fauxACME {
@@ -142,6 +144,13 @@ func (f *fauxACME) servir(w http.ResponseWriter, r *http.Request) {
 		json(200, map[string]string{"type": "dns-01", "url": b + "/chal/1", "token": "jeton-du-defi", "status": "valid"})
 	case "/order/1":
 		json(200, commande())
+	case "/kc":
+		if f.clesNon {
+			w.WriteHeader(500)
+			return
+		}
+		f.cles++
+		json(200, map[string]string{"status": "valid"})
 	case "/finalize/1":
 		var p struct{ CSR string }
 		_ = jsonDecode(charge(r), &p)

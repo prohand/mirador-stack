@@ -262,6 +262,9 @@ func TestSourcesCyber(t *testing.T) {
 	b, serie := bancMesures(t, "web1", "web2", "pc1")
 	m := b.h.maintenant()
 	const cle, faible = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "SHA256:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+	for taille, x := range map[string]string{"256": "C", "384": "D"} { // § 576 : seule la 256 est à remplacer
+		serie(1, "__name__", "mirador_cle_ssh_info", "instance", "web1", "compte", "eve", "genre", "ecdsa", "taille", taille, "empreinte", "SHA256:"+strings.Repeat(x, 43))
+	}
 	for _, x := range [][4]string{{"web1", "root", "ed25519", cle}, {"web2", "alice", "ed25519", cle}, {"web1", "bob", "rsa", faible}} {
 		serie(1, "__name__", "mirador_cle_ssh_info", "instance", x[0], "compte", x[1], "genre", x[2], "taille", map[string]string{"rsa": "1024", "ed25519": "256"}[x[2]], "empreinte", x[3])
 	}
@@ -286,7 +289,7 @@ func TestSourcesCyber(t *testing.T) {
 	}
 	b.reglerInterface(t, `{"images_docker":true}`)
 	b.c.opt.Images = &imagesdocker.Suivi{DB: b.c.db}
-	for titre, voulu := range map[string]string{"Clés SSH trop faibles": "web1 bob", "Windows : antivirus arrêté": "pc1 ", "Windows : disque pas chiffré": "pc1 ",
+	for titre, voulu := range map[string]string{"Clés SSH trop faibles": "web1 bob", "Clés SSH à remplacer avant fin 2027": " AAAAAAAAAAAA,  CCCCCCCCCCCC", "Windows : antivirus arrêté": "pc1 ", "Windows : disque pas chiffré": "pc1 ",
 		"Windows : antivirus pas à jour depuis une semaine": "", // déjà dit : arrêté
 		img: "web1 site"} {
 		if x := points(titre); x != voulu {
@@ -296,7 +299,7 @@ func TestSourcesCyber(t *testing.T) {
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	const acces = "/cybersecurity?vue=connexions"
 	_, corps, _ := b.get(c, acces)
-	pageContient(t, corps, []string{"AAAAAAAAAAAA", "RSA 1024", "trop faible", "(alice)", "Donner un nom"}, nil)
+	pageContient(t, corps, []string{"AAAAAAAAAAAA", "RSA 1024", "trop faible", "Ed25519 <small class=\"doux\">à remplacer avant fin 2027", "ECDSA 384</td>", "(alice)", "Donner un nom"}, nil)
 	nommer := func(emp, nom string) {
 		b.post(c, "/cybersecurity", url.Values{"csrf": {b.csrf(c, acces)}, "action": {"cle"}, "empreinte": {emp}, "nom": {nom}})
 	}

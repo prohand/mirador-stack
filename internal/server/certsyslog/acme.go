@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -51,6 +52,7 @@ type ACME struct {
 	// de la zone interrogés directement), Pas : entre deux vérifications.
 	VerifDNS VerifDNS
 	Pas      time.Duration
+	Journal  *slog.Logger // facultatif
 }
 
 // Obtenir : compte (créé au premier usage), commande, défi DNS-01, CSR,
@@ -149,7 +151,54 @@ func (a *ACME) Obtenir(ctx context.Context, nom string, csrDER []byte) (string, 
 	for _, d := range ders {
 		_ = pem.Encode(&sortie, &pem.Block{Type: "CERTIFICATE", Bytes: d})
 	}
+	// Après le certificat : un échec ici ne le fait pas perdre.
+	if err := a.renouvelerCompte(ctx, c, compte, r.CompteChiffre); err != nil && a.Journal != nil {
+		a.Journal.Warn("compte ACME : clé pas encore remplacée, nouvel essai au prochain certificat", "erreur", err)
+	}
 	return sortie.String(), nil
+}
+
+// attenteCompte : temps laissé au changement de clé du compte.
+var attenteCompte = 30 * time.Second
+
+// renouvelerCompte : clé de compte de moins de 384 bits (P-256, avant la
+// version 0.59) remplacée par une clé P-384, sur le même compte (SPEC § 576).
+func (a *ACME) renouvelerCompte(ctx context.Context, c *acme.Client, ancienne *ecdsa.PrivateKey, ancienChiffre string) error {
+	if ancienne.Curve.Params().BitSize >= 384 {
+		return nil
+	}
+	cle, chiffre, err := a.nouvelleCle()
+	if err != nil {
+		return err
+	}
+	// Bornée : la bibliothèque réessaie sans fin sur une erreur 5xx, et le
+	// certificat déjà obtenu attend.
+	ctxA, fin := context.WithTimeout(ctx, attenteCompte)
+	defer fin()
+	if err := c.AccountKeyRollover(ctxA, cle); err != nil {
+		return err
+	}
+	// Réglages relus : la démarche dure jusqu'à 30 min, ils ont pu changer.
+	r, err := LireReglages(ctx, a.DB)
+	if err != nil || r.CompteChiffre != ancienChiffre {
+		return err
+	}
+	r.CompteChiffre = chiffre
+	return ecrireReglages(ctx, a.DB, r, "", time.Now())
+}
+
+// nouvelleCle : clé de compte P-384, et sa forme chiffrée pour la base.
+func (a *ACME) nouvelleCle() (*ecdsa.PrivateKey, string, error) {
+	cle, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		return nil, "", err
+	}
+	der, err := x509.MarshalECPrivateKey(cle)
+	if err != nil {
+		return nil, "", err
+	}
+	chiffre, err := secrets.Chiffrer(a.Cle, UsageCompte, string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})))
+	return cle, chiffre, err
 }
 
 // compte : clé du compte ACME (créée et enregistrée chiffrée au premier usage).
@@ -165,17 +214,11 @@ func (a *ACME) compte(ctx context.Context, r *Reglages) (*ecdsa.PrivateKey, erro
 		}
 		return x509.ParseECPrivateKey(bloc.Bytes)
 	}
-	cle, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	cle, chiffre, err := a.nouvelleCle()
 	if err != nil {
 		return nil, err
 	}
-	der, err := x509.MarshalECPrivateKey(cle)
-	if err != nil {
-		return nil, err
-	}
-	if r.CompteChiffre, err = secrets.Chiffrer(a.Cle, UsageCompte, string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}))); err != nil {
-		return nil, err
-	}
+	r.CompteChiffre = chiffre
 	return cle, ecrireReglages(ctx, a.DB, *r, "", time.Now())
 }
 

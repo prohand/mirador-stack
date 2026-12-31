@@ -442,7 +442,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// Certificats du syslog des collecteurs (SPEC § 23.14) : démarche ACME
 	// faite par le serveur, nom lu dans la configuration de chaque collecteur.
 	gestCerts := &certsyslog.Gestionnaire{DB: s.db, Journal: journal.With("composant", "certificats"),
-		Emetteur: &certsyslog.ACME{DB: s.db, Cle: cle},
+		Emetteur: &certsyslog.ACME{DB: s.db, Cle: cle, Journal: journal.With("composant", "certificats")},
 		NomDe: func(ctx context.Context, machine int64) (string, error) {
 			c, err := flotte.ConfigEffective(ctx, s.db, machine)
 			if err != nil || c.Collecteur == nil || c.Collecteur.Syslog == nil {

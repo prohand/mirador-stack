@@ -191,6 +191,7 @@ type cleSSH struct {
 	Taille           int
 	Nom              string
 	Faible           bool
+	Courte           bool // à remplacer avant fin 2027 (SPEC § 576)
 	Acces            []accesCle
 	NbMachines       int
 	Reste            int // accès pas montrés
@@ -225,10 +226,41 @@ func cleFaible(genre string, taille int) bool {
 	return genre == "dsa" || genre == "rsa" && taille > 0 && taille < rsaFaible
 }
 
+// cleCourte : courbe de moins de 384 bits (Ed25519, ECDSA 256), à ne plus
+// utiliser après 2027 (avis du NIST du 30/12/2026, SPEC § 576).
+func cleCourte(genre string, taille int) bool {
+	return genre == "ed25519" || genre == "ecdsa" && taille > 0 && taille < 384
+}
+
+// clesCourtesCyber : une ligne par clé, pas par compte : la même clé ouvre
+// souvent tout le parc, et c'est elle qu'on remplace.
+func (c *Console) clesCourtesCyber(ctx context.Context, t time.Time) groupeCyber {
+	g := groupeCyber{Gravite: "info", Titre: "Clés SSH à remplacer avant fin 2027",
+		Aide: "Clé Ed25519 ou ECDSA de 256 bits : pas d'attaque connue, mais à ne plus utiliser après 2027 (avis du NIST). En créer une neuve (« ssh-keygen -t ecdsa -b 384 »), l'ajouter, l'essayer, puis retirer l'ancienne."}
+	for _, k := range c.toutesClesSSH(ctx, t) {
+		if !k.Courte {
+			continue
+		}
+		var ou []string
+		for _, a := range k.Acces {
+			if n := len(ou); n == 0 || ou[n-1] != a.Machine {
+				ou = append(ou, a.Machine)
+			}
+		}
+		texte := k.Type() + " · " + strings.Join(ou[:min(len(ou), 3)], ", ")
+		if len(ou) > 3 {
+			texte += " (+" + strconv.Itoa(len(ou)-3) + ")"
+		}
+		g.Lignes = append(g.Lignes, ligneCyber{Objet: premierTexte(k.Nom, k.Court()), Texte: texte, Cle: "cle-courte|" + k.Empreinte,
+			Lien: "/cybersecurity?vue=connexions#cles", Voir: "Voir les clés"})
+	}
+	return g
+}
+
 // clesSSHCyber : clés trop faibles, une ligne par compte.
 func (c *Console) clesSSHCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "attention", Titre: "Clés SSH trop faibles",
-		Aide: "Clé DSA, ou RSA de moins de 2048 bits : elle peut être cassée. En créer une neuve (« ssh-keygen -t ed25519 »), l'ajouter, l'essayer, puis retirer l'ancienne de ~/.ssh/authorized_keys."}
+		Aide: "Clé DSA, ou RSA de moins de 2048 bits : elle peut être cassée. En créer une neuve (« ssh-keygen -t ecdsa -b 384 »), l'ajouter, l'essayer, puis retirer l'ancienne de ~/.ssh/authorized_keys."}
 	for _, e := range c.lireCyber(ctx, "clés SSH", exprClesSSH, t) {
 		m, compte, genre, emp := e.Etiquettes.Get("instance"), e.Etiquettes.Get("compte"), e.Etiquettes.Get("genre"), e.Etiquettes.Get("empreinte")
 		taille, _ := strconv.Atoi(e.Etiquettes.Get("taille"))
@@ -242,12 +274,12 @@ func (c *Console) clesSSHCyber(ctx context.Context, t time.Time) groupeCyber {
 	return g
 }
 
-// vueClesSSH : quelle clé ouvre quoi, la plus répandue d'abord.
-func (c *Console) vueClesSSH(ctx context.Context, t time.Time) (v vueCles) {
+// toutesClesSSH : chaque clé et ce qu'elle ouvre, la plus répandue d'abord.
+func (c *Console) toutesClesSSH(ctx context.Context, t time.Time) (out []cleSSH) {
 	noms := map[string]string{}
 	_, err := lireJSONReglage(ctx, c.db, cleNomsCles, &noms)
 	c.lectureRatee(ctx, "cybersécurité : noms des clés", err)
-	par, machines := map[string]*cleSSH{}, map[string]bool{}
+	par := map[string]*cleSSH{}
 	for _, e := range c.lireCyber(ctx, "clés SSH", exprClesSSH, t) {
 		emp, m := e.Etiquettes.Get("empreinte"), e.Etiquettes.Get("instance")
 		if emp == "" || m == "" || c.anciensNoms()[m] != "" {
@@ -257,11 +289,10 @@ func (c *Console) vueClesSSH(ctx context.Context, t time.Time) (v vueCles) {
 		if k == nil {
 			taille, _ := strconv.Atoi(e.Etiquettes.Get("taille"))
 			k = &cleSSH{Empreinte: emp, Genre: e.Etiquettes.Get("genre"), Taille: taille, Nom: noms[emp]}
-			k.Faible = cleFaible(k.Genre, k.Taille)
+			k.Faible, k.Courte = cleFaible(k.Genre, k.Taille), cleCourte(k.Genre, k.Taille)
 			par[emp] = k
 		}
 		k.Acces = append(k.Acces, accesCle{m, e.Etiquettes.Get("compte")})
-		machines[m] = true
 	}
 	for _, k := range par {
 		slices.SortFunc(k.Acces, func(a, b accesCle) int {
@@ -272,17 +303,30 @@ func (c *Console) vueClesSSH(ctx context.Context, t time.Time) (v vueCles) {
 			vues[a.Machine] = true
 		}
 		k.NbMachines = len(vues)
-		if n := len(k.Acces); n > 12 {
-			k.Acces, k.Reste = k.Acces[:12], n-12
-		}
-		v.Cles = append(v.Cles, *k)
+		out = append(out, *k)
 	}
-	slices.SortFunc(v.Cles, func(a, b cleSSH) int {
+	slices.SortFunc(out, func(a, b cleSSH) int {
 		if a.Faible != b.Faible {
 			return map[bool]int{true: -1, false: 1}[a.Faible]
 		}
 		return cmp.Or(cmp.Compare(b.NbMachines, a.NbMachines), cmp.Compare(a.Nom, b.Nom), cmp.Compare(a.Empreinte, b.Empreinte))
 	})
+	return out
+}
+
+// vueClesSSH : le tableau « qui ouvre quoi ».
+func (c *Console) vueClesSSH(ctx context.Context, t time.Time) (v vueCles) {
+	v.Cles = c.toutesClesSSH(ctx, t)
+	machines := map[string]bool{}
+	for i := range v.Cles {
+		k := &v.Cles[i]
+		for _, a := range k.Acces {
+			machines[a.Machine] = true
+		}
+		if n := len(k.Acces); n > 12 {
+			k.Acces, k.Reste = k.Acces[:12], n-12
+		}
+	}
 	v.Total, v.Machines = len(v.Cles), len(machines)
 	v.Cles = v.Cles[:min(len(v.Cles), maxClesMontrees)]
 	v.Ailleurs = c.clesAilleurs(ctx, t)

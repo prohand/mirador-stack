@@ -90,10 +90,10 @@ EOF
 ### Copie par SFTP
 
 - `empreinte_hote` est **obligatoire**. Pour l'obtenir, lancez sur le serveur SFTP
-  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Si l'empreinte ne correspond pas, Mirador refuse la connexion :
+  `ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub`. Si l'empreinte ne correspond pas, Mirador refuse la connexion :
   c'est ce qui le protège d'un faux serveur.
 - Pour `cle_ssh`, créez une clé réservée à cet usage, sans phrase de passe
-  (`ssh-keygen -t ed25519 -N "" -f mirador-sauvegarde`), et ne l'autorisez que sur le compte de sauvegarde.
+  (`ssh-keygen -t ecdsa -b 384 -N "" -f mirador-sauvegarde`), et ne l'autorisez que sur le compte de sauvegarde.
 - Le nombre d'archives gardées (`conserver`) vaut aussi pour le serveur SFTP.
 
 Après l'envoi, Mirador compare la taille du fichier avec celle de l'archive locale avant de lui donner son nom

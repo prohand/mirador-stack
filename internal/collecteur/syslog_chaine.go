@@ -62,16 +62,19 @@ func NouveauSyslog(cfg config.Agent, token string, journal *slog.Logger) (*Syslo
 		return nil, nil
 	}
 	s := &Syslog{cfg: cfg, journal: journal, canal: make(chan syslog.Ligne, tailleCanal)}
-	cle, err := syslog.ChargerOuCreerCle(filepath.Join(filepath.Dir(cfg.FichierConfigDistante), "syslog.key"))
+	cles, err := syslog.ChargerCles(filepath.Join(filepath.Dir(cfg.FichierConfigDistante), "syslog.key"))
 	if err != nil {
 		return nil, err
 	}
-	if s.CSR, err = syslog.DemandeCertificat(cle, sc.NomCertificat); err != nil {
+	if s.CSR, err = syslog.DemandeCertificat(cles.Demandee, sc.NomCertificat); err != nil {
 		return nil, err
+	}
+	if err := cles.Recevoir(sc.Certificat); err != nil {
+		journal.Warn("syslog : nouvelle clé pas encore rangée, nouvel essai au prochain démarrage", "erreur", err)
 	}
 	if sc.Certificat == "" {
 		journal.Info("syslog : en attente du certificat (demande envoyée au serveur)", "nom", sc.NomCertificat)
-	} else if err := s.certs.Definir(sc.Certificat, cle, sc.NomCertificat, time.Now()); err != nil {
+	} else if err := s.certs.Definir(sc.Certificat, cles.EnService, sc.NomCertificat, time.Now()); err != nil {
 		journal.Warn("syslog : certificat reçu inutilisable, nouvelle demande envoyée au serveur", "erreur", err)
 	}
 	if s.certs.Fin().IsZero() {
