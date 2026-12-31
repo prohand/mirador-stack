@@ -9,8 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"mirador-stack/internal/agent/config"
@@ -30,6 +28,11 @@ func TestBattementCleDouble(t *testing.T) {
 	defer srv.Close()
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	_, autre, _ := ed25519.GenerateKey(nil)
+	// Clé intégrée : un fichier de clés n'est lu que s'il appartient à root, et
+	// ce test tourne aussi sans root.
+	ancienne := majagent.ClesPubliques
+	defer func() { majagent.ClesPubliques = ancienne }()
+	majagent.ClesPubliques = base64.StdEncoding.EncodeToString(pub)
 	k, _ := signature.NouvellePrivee()
 	cle, _ := k.Publique()
 	for _, x := range []struct {
@@ -46,14 +49,10 @@ func TestBattementCleDouble(t *testing.T) {
 		{"document d'une autre clé", true, false, autre, protocole.CleDoubleAucune},
 	} {
 		dir := t.TempDir()
-		fichier := filepath.Join(dir, "cles.txt")
-		if err := os.WriteFile(fichier, []byte(base64.StdEncoding.EncodeToString(pub)+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		l := &Lien{Cfg: config.Agent{Serveur: srv.URL, MajAuto: x.auto}, Locale: config.Agent{FichierCles: fichier}, Token: "t", Client: srv.Client(),
+		l := &Lien{Cfg: config.Agent{Serveur: srv.URL, MajAuto: x.auto}, Token: "t", Client: srv.Client(),
 			Journal: slog.New(slog.NewTextHandler(io.Discard, nil)), confirme: make(chan struct{})}
 		if !x.sansMaj {
-			l.Installateur = majagent.NewInstallateur(dir, fichier)
+			l.Installateur = majagent.NewInstallateur(dir, "")
 		}
 		if err := l.battre(t.Context()); err != nil {
 			t.Fatal(x.nom, err)
