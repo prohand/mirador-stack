@@ -17,14 +17,14 @@
 <div class="notif-tuile"><small>{{t "Failles déjà exploitées"}}</small><b>{{if $d.CVEEtat.Exploitees}}{{$d.CVEEtat.Exploitees}}{{else}}—{{end}}</b><small>{{if $d.CVEEtat.ExploiteesLe.IsZero}}{{t "liste pas encore lue"}}{{else}}{{t "liste de la CISA, lue le"}} {{date $d.CVEEtat.ExploiteesLe}}{{end}}</small></div>
 <div class="notif-tuile"><small>{{t "Dernière vérification"}}</small>{{if $d.CVEEtat.Derniere.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.CVEEtat.Derniere}}</b>{{end}}<small>{{t "toutes les heures"}}</small></div>
 </div>
-{{with $d.CVEEtat.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{.}}</p>{{end}}
+{{with $d.CVEEtat.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{t .}}</p>{{end}}
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cve">
 <button class="secondaire petit">{{t "Vérifier maintenant"}}</button></form>{{end}}
 </section>{{end}}
 
 {{with $d.Malveillants}}<section class="carte" id="malveillants-detail"><h2>{{ic "mur"}}{{t "Adresses malveillantes connues"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Liste"}}</th><th class="nombre">{{t "Adresses et plages"}}</th><th>{{t "Lue"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
-{{range .}}<tr><td><b>{{.Nom}}</b></td><td class="nombre">{{nombre .N}}</td><td>{{if .LueLe.IsZero}}{{t "jamais"}}{{else}}{{date .LueLe}}{{end}}</td><td>{{if .Erreur}}<span class="pastille attention">{{t "erreur"}}</span> <small class="doux">{{.Erreur}}</small>{{else if .LueLe.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
+{{range .}}<tr><td><b>{{.Nom}}</b></td><td class="nombre">{{nombre .N}}</td><td>{{if .LueLe.IsZero}}{{t "jamais"}}{{else}}{{date .LueLe}}{{end}}</td><td>{{if .Erreur}}<span class="pastille attention">{{t "erreur"}}</span> <small class="doux">{{t .Erreur}}</small>{{else if .LueLe.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>
 <p class="aide"><small>{{t "Lues une fois par jour. Spamhaus DROP et Feodo Tracker servent aussi à l'alerte « Connexion vers une adresse malveillante »."}}</small></p>
 {{if $.Admin}}<form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="malveillants"><button class="secondaire petit">{{t "Télécharger maintenant"}}</button></form>{{end}}</section>{{end}}
 
@@ -35,7 +35,7 @@
 <div class="notif-tuile"><small>{{t "Sur le disque"}}</small><b>{{if $d.Geo.Taille}}{{taille $d.Geo.Taille}}{{else}}—{{end}}</b><small>{{t "compressée, dossier des données"}}</small></div>
 <div class="notif-tuile"><small>{{t "En mémoire"}}</small><b>{{if $d.Geo.EnMemoire}}{{t "oui"}}{{else}}{{t "non"}}{{end}}</b><small>{{t "~6 Mo pendant l'usage (gardée tant que des flux bloqués arrivent), libérée après 10 min"}}</small></div>
 </div>
-{{if $d.Geo.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{$d.Geo.Erreur}} {{t "(nouvel essai dans 30 min)"}}</p>{{end}}
+{{if $d.Geo.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{t $d.Geo.Erreur}} {{t "(nouvel essai dans 30 min)"}}</p>{{end}}
 <form method="get" action="/settings/features#geoip-detail" class="ligne geoip-test"><label>{{t "Tester une adresse"}} <input name="ip" value="{{$d.Geo.TestIP}}" placeholder="{{t "ex. 185.199.108.153"}}" size="22" maxlength="45" inputmode="decimal"></label><button class="secondaire petit">{{t "Tester"}}</button>
 {{if $d.Geo.TestIP}}<span>→ {{if $d.Geo.TestPays}}<strong>{{drapeau $d.Geo.TestPays}} {{nomPays $d.Geo.TestPays}} ({{$d.Geo.TestPays}})</strong>{{else}}<span class="doux">{{t $d.Geo.TestErreur}}</span>{{end}}</span>{{end}}</form>
 {{if .Admin}}<form method="post" data-garde class="ligne geoip-auto">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="geoip_pays">

@@ -3388,3 +3388,11 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 **Écarté** : ne pas remettre le compteur à zéro quand le verrou se pose (il fermerait l'adresse au premier échec après la fin du blocage, dans la même fenêtre de 15 minutes) ; retirer le premier contrôle (il donne le bon message, avant tout calcul).
 
 **Menaces** : avant, au plus 5 essais de plus par blocage, seulement avec des requêtes simultanées, et chaque blocage suivant durait deux fois plus longtemps. Une adresse déjà connue d'un compte garde son passage quand c'est le compte qui est bloqué : un inconnu ne peut toujours pas fermer la porte à l'administrateur. La réponse ne dit toujours pas si un nom existe. **Coût** : deux lectures en mémoire par essai de connexion, rien d'autre. **Tests** : `TestVerrouPoseEntreLesDeuxControles` (échoue à coup sûr sans la correction), `TestRafaleMotsDePasse`, `TestRafaleCodes`, `TestEchecMajTraduit`, `TestEchecPaquetsTraduit`.
+
+## 583. Test qui échouait au hasard et erreurs traduites (demande du 31/12) **[À valider]**
+
+- **`TestNouvellesSignatures`** : le test posait deux documents « nouvelle clé » dans l'ordre d'une table Go, qui change à chaque lancement. Si le mauvais passait en dernier, le serveur ne le joignait pas, à raison, et le test échouait : 27 fois sur 180. L'ordre est fixe. Rien ne change dans Mirador.
+- **Interface en anglais** : neuf messages d'erreur restaient en français. Fonctions (base des pays, listes d'adresses malveillantes, failles), Flux bloqués (hébergeurs, sondes HetrixTools), Notifications (canal en panne), paquets d'une machine, chemin réseau d'une sonde, cartes d'Intégrations. Ils passent par la traduction, et les textes qui manquaient sont ajoutés.
+- **Règle** : une erreur montrée dans une page s'écrit `{{t .Erreur}}`. Un test relit toutes les pages et refuse l'oubli.
+
+**Menaces** : rien de nouveau, le texte reste échappé par la page. **Coût** : une recherche dans la table des traductions, seulement en anglais et quand il y a une erreur. **Tests** : `TestNouvellesSignatures` (180 essais de suite sans échec), `TestErreursPasseesParLaTraduction`, `TestErreursTraduites`.

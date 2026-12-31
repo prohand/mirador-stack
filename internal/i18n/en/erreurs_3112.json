@@ -1,0 +1,16 @@
+{
+  "base GéoIP trop grosse": "GeoIP database too large",
+  "base GéoIP trop petite ou illisible": "GeoIP database too small or unreadable",
+  "base supprimée pendant le téléchargement": "database deleted during the download",
+  "base des réseaux trop petite ou illisible": "networks database too small or unreadable",
+  "listes coupées pendant le téléchargement": "lists turned off during the download",
+  "liste trop courte (%d adresses) : l'ancienne est gardée": "list too short (%d addresses): the previous one is kept",
+  "failles exploitées (CISA) : %w": "exploited vulnerabilities (CISA): %w",
+  "réponse d'OSV : %d résultats pour %d questions": "answer from OSV: %d results for %d questions",
+  "redirection refusée": "redirection refused",
+  "adresse non https": "address is not https",
+  "trace possible sous Linux seulement": "trace possible on Linux only",
+  "trace : ouverture du socket : %w": "trace: opening the socket: %w",
+  "trace : erreurs ICMP : %w": "trace: ICMP errors: %w",
+  "trace : envoi : %w": "trace: sending: %w"
+}

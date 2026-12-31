@@ -65,6 +65,7 @@
 - Auteur affiché : `{{quiLisible …}}` (« admin », jamais « web:admin ») ; « jusqu'au » est suivi d'une date (`dateS`), pas d'une durée (SPEC § 570).
 - Compte « Lecture seule » : champs bloqués et liens fermés tout seuls à l'envoi de la page (`compte_lecture.go`). Nouvelle page `c.admin` en GET ou
   nouvel envoi `c.lecture` / `c.limite` : l'ajouter à ses listes, `TestPagesAdmin` le vérifie (SPEC § 571).
+- Erreur montrée dans une page : `{{t .Erreur}}`, jamais `{{.Erreur}}` ; `TestErreursPasseesParLaTraduction` le vérifie (SPEC § 583).
 - Formulaire qui remplace une fiche existante : `data-garde` sur `<form>` (modification à deux). Création ou action : le compter dans `sansGarde`,
   `TestFormulairesGardes` le vérifie (SPEC § 572).
 - Élément inconnu : `c.introuvable` (page avec le menu et un retour), jamais `http.NotFound`. Export CSV : `csvTableur` (« ; », accents, titres traduits).
