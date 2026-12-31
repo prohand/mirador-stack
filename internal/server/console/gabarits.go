@@ -339,13 +339,14 @@ func fonctionsFR() template.FuncMap {
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
 		"lienMachine": lienMachine,
 		// Noms en lien vers leur fiche, si elle existe (SPEC § 563).
-		"nomMachine":   nomMachine,
-		"motsMachines": motsMachines,
-		"nomDomaine":   nomDomaine,
-		"lienBilan":    lienBilan,           // SPEC § 513
-		"noteRegle":    alertes.NoteLisible, // sans renvoi interne (SPEC § 535)
-		"nbControles":  func() int { return len(catalogueBilan) },
-		"premiers":     func(l []string, n int) []string { return l[:min(len(l), n)] },
+		"nomMachine":    nomMachine,
+		"motsMachines":  motsMachines,
+		"lienConteneur": lienConteneur,
+		"nomDomaine":    nomDomaine,
+		"lienBilan":     lienBilan,           // SPEC § 513
+		"noteRegle":     alertes.NoteLisible, // sans renvoi interne (SPEC § 535)
+		"nbControles":   func() int { return len(catalogueBilan) },
+		"premiers":      func(l []string, n int) []string { return l[:min(len(l), n)] },
 		"heure": func(t time.Time) string {
 			loc := fuseau.Load()
 			l, n := t.In(loc), time.Now().In(loc)
@@ -703,6 +704,19 @@ func majusculeDebut(s string) string {
 		return s
 	}
 	return string(unicode.ToUpper(r)) + s[n:]
+}
+
+// majusculeMessage : majusculeDebut pour un message, sauf s'il commence par
+// un nom : « dhcp1 : sauvegarde manuelle » reste tel quel (SPEC § 570). Un
+// nom : une machine connue, ou un mot avec un chiffre, un point, « / », « _ »
+// ou « @ » (sonde, domaine, adresse), qu'aucun mot français ne contient.
+func majusculeMessage(s string, noms []string) string {
+	mot, _, _ := strings.Cut(s, " ")
+	mot = strings.TrimRight(mot, ".,:;!?…")
+	if slices.Contains(noms, mot) || strings.ContainsAny(mot, "0123456789./_@") {
+		return s
+	}
+	return majusculeDebut(s)
 }
 
 // virgule : « 20.5 Go » devient « 20,5 Go » (écriture française).
@@ -1247,7 +1261,6 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 		})
 	}
 	q.w.Header().Set("Speculation-Rules", `"`+adresseStatique(fichierPrecharge)+`"`)
-	p.Flash, p.Alerte = majusculeDebut(p.Flash), majusculeDebut(p.Alerte)
 	if c.opt.Aiguilleur != nil {
 		p.ModeOmbre = c.opt.Aiguilleur.Mode() == "ombre"
 	}

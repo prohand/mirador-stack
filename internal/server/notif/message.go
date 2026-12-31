@@ -384,7 +384,7 @@ func Texte(m *Message, o Mise) string {
 				dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)), valeur(a.Valeur))))
 		}
 		if a.AcquitteePar != "" {
-			fmt.Fprintf(&b, "✔ %s\n", e(i18n.Tf(l, "acquittée par %s", a.AcquitteePar)))
+			fmt.Fprintf(&b, "✔ %s\n", e(i18n.Tf(l, "acquittée par %s", auteurLisible(a.AcquitteePar))))
 		}
 		if o.Lien != "" && a.ID > 0 {
 			fmt.Fprintf(&b, "%s/alerts/%d\n", e(o.Lien), a.ID)
@@ -584,3 +584,6 @@ func dejaVue(l i18n.Langue, n int) string {
 	}
 	return i18n.Tf(l, "Déjà vue %d fois ces 7 derniers jours", n)
 }
+
+// auteurLisible : « web:admin » → « admin » dans un message.
+func auteurLisible(qui string) string { return strings.TrimPrefix(qui, "web:") }

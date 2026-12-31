@@ -527,9 +527,9 @@ func (c *Console) finirLiaison(w http.ResponseWriter, r *http.Request, compte in
 	}
 	c.sessions.Modifier(s.Empreinte, func(x *auth.Session) {
 		if err != nil {
-			x.Alerte = err.Error()
+			x.Alerte = majusculeDebut(err.Error())
 		} else {
-			x.Flash = msg
+			x.Flash = majusculeDebut(msg)
 		}
 	})
 	http.Redirect(w, r, "/account#oidc", http.StatusSeeOther)

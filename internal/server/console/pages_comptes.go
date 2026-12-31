@@ -373,6 +373,7 @@ func (c *Console) postUtilisateur(q *req) {
 				}
 			} else {
 				err = auth.DefinirRole(ctx, c.db, nom, role, q.qui(), ip, q.t)
+				ok = "rôle du compte changé"
 			}
 		case "perimetre":
 			// Compte limité à des sites ou à des groupes (SPEC § 176) :
@@ -394,6 +395,10 @@ func (c *Console) postUtilisateur(q *req) {
 				break
 			}
 			err = auth.DefinirDesactive(ctx, c.db, nom, action == "desactiver", q.qui(), ip, q.t)
+			ok = "compte réactivé"
+			if action == "desactiver" {
+				ok = "compte désactivé, ses sessions sont fermées"
+			}
 		case "reinitialiser_2fa":
 			// Revue du 28/11 : nouveau mot de passe obligatoire, comme la
 			// commande utilisateur-secours. Sans lui, qui connaît (ou a
@@ -446,6 +451,7 @@ func (c *Console) postUtilisateur(q *req) {
 				break
 			}
 			err = auth.SupprimerUtilisateur(ctx, c.db, nom, q.qui(), ip, q.t)
+			ok = "compte supprimé"
 		default:
 			err = errors.New("action inconnue")
 		}

@@ -1,0 +1,14 @@
+{
+  "Trop d'essais ratés cette heure-là pour donner un temps juste.": "Too many failed tries in that hour to give a reliable time.",
+  "pas mesuré": "not measured",
+  "site, type et groupe enregistrés": "site, type and group saved",
+  "version propre retirée : la machine suit celle du parc": "own version removed: the machine follows the fleet's version",
+  "version %s assignée à cette machine": "version %s assigned to this machine",
+  "fenêtre de mise à jour enregistrée": "update window saved",
+  "règle de silence enregistrée": "mute rule saved",
+  "dépendance enregistrée": "dependency saved",
+  "rôle du compte changé": "account role changed",
+  "compte réactivé": "account enabled again",
+  "compte désactivé, ses sessions sont fermées": "account disabled, its sessions are closed",
+  "compte supprimé": "account deleted"
+}

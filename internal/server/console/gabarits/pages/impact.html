@@ -7,13 +7,13 @@
 {{if $d.Tombent}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Machine"}}</th><th>{{t "Pourquoi"}}</th></tr></thead><tbody>
 {{range $d.Tombent}}<tr><td><a href="{{lienMachine .Nom}}"><b>{{.Nom}}</b></a></td><td>{{tf .Par.Texte .Par.Avec}}</td></tr>
 {{end}}</tbody></table></div>{{if $d.Plus}}<p class="doux">{{tf "%d de plus, pas montrés." $d.Plus}}</p>{{end}}{{end}}
-{{range $d.Invites}}<h3>{{tf "VM sans agent sur %s" .Machine}}</h3>{{template "noms-impact" .}}{{end}}</section>{{end}}
+{{range $d.Invites}}<h3>{{tf "VM sans agent sur %s" .Machine}}</h3><ul class="noms-impact">{{range .Noms}}<li>{{.}}</li>{{end}}</ul>{{template "plus-impact" .Plus}}{{end}}</section>{{end}}
 {{with $d.Apps}}<section class="carte"><h2>{{ic "couches"}}{{t "Applications"}} <small class="doux">{{len .}}</small></h2><div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Application"}}</th><th data-etat>{{t "État"}}</th><th>{{t "À cause de"}}</th></tr></thead><tbody>
 {{range .}}<tr><td><a href="/applications/{{.Nom}}"><b>{{.Nom}}</b></a></td><td>{{if .Panne}}<span class="pastille erreur">{{t "En panne"}}</span>{{else}}<span class="pastille attention">{{t "Dégradée"}}</span>{{end}}</td><td>{{motsMachines .Causes}}</td></tr>
 {{end}}</tbody></table></div></section>{{end}}
-{{if $d.Conteneurs}}<section class="carte"><h2>{{ic "conteneur"}}{{t "Conteneurs"}} <small class="doux">{{$d.NbCts}}</small></h2>{{range $d.Conteneurs}}{{if gt (len $d.Conteneurs) 1}}<h3>{{nomMachine .Machine}}</h3>{{end}}{{template "noms-impact" .}}{{end}}</section>{{end}}
-{{if $d.Sondes}}<section class="carte"><h2>{{ic "jauge"}}{{t "Sondes qui passeront en échec"}}</h2><p class="noms-impact">{{joindre $d.Sondes}}{{if $d.PlusSondes}} {{tf "et %d de plus" $d.PlusSondes}}{{end}}</p></section>{{end}}
-{{if $d.Aveugles}}<section class="carte"><h2>{{ic "aide-non"}}{{t "Plus surveillés pendant l'arrêt"}}</h2><p class="sous">{{t "Un collecteur s'arrête aussi : ce qu'il relève n'est plus vu."}}</p><p class="noms-impact">{{motsMachines $d.Aveugles}}{{if $d.PlusAveu}} {{tf "et %d de plus" $d.PlusAveu}}{{end}}</p></section>{{end}}
+{{if $d.Conteneurs}}<section class="carte"><h2>{{ic "conteneur"}}{{t "Conteneurs"}} <small class="doux">{{$d.NbCts}}</small></h2>{{range $d.Conteneurs}}{{if gt (len $d.Conteneurs) 1}}<h3>{{nomMachine .Machine}}</h3>{{end}}<ul class="noms-impact">{{$m := .Machine}}{{range .Noms}}<li><a href="{{lienConteneur $m .}}">{{.}}</a></li>{{end}}</ul>{{template "plus-impact" .Plus}}{{end}}</section>{{end}}
+{{if $d.Sondes}}<section class="carte"><h2>{{ic "jauge"}}{{t "Sondes qui passeront en échec"}}</h2><ul class="noms-impact">{{range $d.Sondes}}<li><a href="/probes?sonde={{.}}">{{.}}</a></li>{{end}}</ul>{{template "plus-impact" $d.PlusSondes}}</section>{{end}}
+{{if $d.Aveugles}}<section class="carte"><h2>{{ic "aide-non"}}{{t "Plus surveillés pendant l'arrêt"}}</h2><p class="sous">{{t "Un collecteur s'arrête aussi : ce qu'il relève n'est plus vu."}}</p><ul class="noms-impact">{{range $d.Aveugles}}<li><a href="{{.Lien}}">{{.Nom}}</a></li>{{end}}</ul>{{template "plus-impact" $d.PlusAveu}}</section>{{end}}
 {{if or $d.Copies $d.Taches}}<section class="carte"><h2>{{ic "sauvegarde"}}{{t "Sauvegardes"}}</h2>{{if $d.Copies}}<p>{{tf "Copies hors d'accès : %s (%d machines ou VM)." (joindre $d.Copies) $d.NbCopies}}</p>{{end}}
 {{if $d.Taches}}<p>{{t "Prévues dans les 24 heures, manquées si l'arrêt dure :"}}</p><ul>{{range $d.Taches}}<li><b>{{.Nom}}</b> <span class="doux">{{nomMachine .Machine}}</span> {{dateS .Quand.Unix}}</li>{{end}}</ul>{{if $d.PlusTaches}}<p class="doux">{{tf "%d de plus, pas montrées." $d.PlusTaches}}</p>{{end}}{{end}}</section>{{end}}
 {{with $d.Besoins}}<section class="carte"><h2>{{ic "schema"}}{{tf "Ce dont %s a besoin" $m.Nom}}</h2><p class="sous">{{t "À avoir en marche pour qu'elle redémarre bien."}}</p><ul>{{range .}}<li><a href="{{lienMachine .Avec}}">{{tf .Texte .Avec}}</a></li>{{end}}</ul></section>{{end}}
@@ -22,4 +22,4 @@
 <li>{{t "Branchée derrière : elle peut rester allumée, mais plus personne ne la joint. Un second câble n'est pas compté."}}</li></ul>
 <p class="aide">{{template "plus" "aide.md#si-elle-s-arrete"}}</p>
 {{end}}
-{{define "noms-impact"}}<p class="noms-impact">{{joindre .Noms}}{{if .Plus}} {{tf "et %d de plus" .Plus}}{{end}}</p>{{end}}
+{{define "plus-impact"}}{{if .}}<p class="doux">{{tf "et %d de plus" .}}</p>{{end}}{{end}}

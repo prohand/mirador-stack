@@ -785,6 +785,7 @@ func (c *Console) postSourdine(q *req) {
 		default:
 			_, err = notif.AjouterInhibition(ctx, c.db, source, cible, egales, q.qui(), f("commentaire"), q.t)
 		}
+		ok = "règle de silence enregistrée"
 	case "dependance", "dependance_modifier":
 		enfant, parent, e := c.lireDependance(ctx, q.r.PostForm)
 		switch {
@@ -795,6 +796,7 @@ func (c *Console) postSourdine(q *req) {
 		default:
 			_, err = notif.AjouterDependance(ctx, c.db, enfant, parent, q.qui(), f("commentaire"), q.t)
 		}
+		ok = "dépendance enregistrée"
 	case "dependances_conteneurs": // SPEC § 220
 		vers = "/mute#dependances-conteneurs"
 		err = notif.EcrireDepConteneurs(ctx, c.db, q.r.PostFormValue("dep_conteneurs"), c.verifierCiblesConteneurs, q.qui(), q.t)

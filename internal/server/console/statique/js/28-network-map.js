@@ -18,7 +18,9 @@
 (function () {
   var ecran = document.querySelector("[data-sr-ecran]");
   if (!ecran) { return; }
-  var zoom = 1; // 1 : dessin à la largeur de la carte
+  var zoom = 1; // 1 : dessin à la largeur de la carte (640 px au moins)
+  var LARGEUR_MIN = 640; // comme .sr-svg dans mirador.css
+  var ajuste = true; // tout le dessin est montré tant que le zoom n'est pas touché
   var MIN = 0.25, MAX = 4;
   var defilX = 0, defilY = 0; // dernier défilement du dessin (gardé au rechargement)
 
@@ -36,6 +38,10 @@
     }
   }
 
+  // largeur100 : largeur du dessin à 100 % ; plus large que la carte sur un
+  // téléphone (SPEC § 570).
+  function largeur100(d) { return Math.max(d.clientWidth, LARGEUR_MIN); }
+
   // appliquer : largeur du dessin selon le zoom.
   function appliquer() {
     var d = defile(), s = dessin();
@@ -48,7 +54,7 @@
     } else {
       d.classList.add("sr-zoome");
       s.style.minWidth = "0";
-      s.style.width = Math.round(d.clientWidth * zoom) + "px";
+      s.style.width = Math.floor(largeur100(d) * zoom) + "px";
     }
     var p = ecran.querySelector("[data-sr-pct]");
     if (p) { p.textContent = Math.round(zoom * 100) + " %"; }
@@ -60,6 +66,7 @@
     var d = defile(), s = dessin();
     if (!d || !s) { return; }
     z = Math.min(MAX, Math.max(MIN, z));
+    ajuste = false;
     var r = d.getBoundingClientRect();
     if (cx === undefined) { cx = r.left + d.clientWidth / 2; cy = r.top + Math.min(d.clientHeight, window.innerHeight) / 2; }
     var avant = s.getBoundingClientRect();
@@ -72,16 +79,17 @@
   }
 
   // ajuster : tout le dessin visible (en plein écran : largeur et hauteur ;
-  // sinon : la largeur de la carte).
+  // sinon : la largeur de la carte, même sur un téléphone).
   function ajuster() {
     var d = defile(), s = dessin();
-    if (!d || !s) { return; }
-    zoom = 1;
+    if (!d || !s || !d.clientWidth) { return; }
+    ajuste = true;
+    var large = d.clientWidth;
     if (estPlein() && s.viewBox && s.viewBox.baseVal && s.viewBox.baseVal.width > 0) {
       var vb = s.viewBox.baseVal;
-      var hauteur = d.clientWidth * vb.height / vb.width;
-      if (hauteur > d.clientHeight) { zoom = Math.max(MIN, d.clientHeight / hauteur); }
+      large = Math.min(large, d.clientHeight * vb.width / vb.height);
     }
+    zoom = Math.max(MIN, Math.min(1, large / largeur100(d)));
     appliquer();
     d.scrollLeft = 0;
     d.scrollTop = 0;
@@ -89,7 +97,7 @@
 
   // --- Plein écran ---------------------------------------------------------
   function entrer() { ecran.classList.add("sr-plein"); montrer(); appliquer(); }
-  function sortir() { ecran.classList.remove("sr-plein"); montrer(); appliquer(); }
+  function sortir() { ecran.classList.remove("sr-plein"); montrer(); if (ajuste) { ajuster(); } else { appliquer(); } }
   function basculer() {
     if (estPlein()) {
       if (document.fullscreenElement) { document.exitFullscreen().catch(sortir); } else { sortir(); }
@@ -272,7 +280,11 @@
   });
 
   // Fenêtre redimensionnée : la largeur suit (zoom en % de la carte).
-  window.addEventListener("resize", function () { if (zoom !== 1) { appliquer(); } });
+  // Pas encore touchée : tout le dessin reste montré.
+  window.addEventListener("resize", function () {
+    if (ajuste && !estPlein()) { ajuster(); } else if (zoom !== 1) { appliquer(); }
+  });
 
   montrer();
+  ajuster(); // téléphone : tout le dessin d'abord, « + » pour voir de près
 })();

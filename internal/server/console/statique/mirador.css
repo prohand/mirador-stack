@@ -5494,6 +5494,7 @@ details.duo-repli[open] > summary { margin-bottom: 10px; }
 @media (max-width: 700px) {
   .entete-sante .resume-sante { flex-basis: 100%; padding-left: 40px; text-align: left; }
   .carte-sante .deplier-sante { min-height: 44px; }
+  .deplier-sante .ferme { min-width: 0; white-space: normal; } /* trop longue : la suite passe dessous (SPEC § 570) */
 }
 
 /* --- Intégrations simplifiées (SPEC § 271) -------------------------------------
@@ -6560,6 +6561,9 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 .disques-faire { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 14px; }
 .disques-faire .mail-commande { margin-bottom: 0; }
 .connexion h2 .pastille { vertical-align: middle; }
+/* « max » : même marge à droite que les autres tableaux de la carte (SPEC § 570). */
+.connexion .table-chaleur thead th:last-child { width: 58px; padding-right: 16px; }
+.connexion .table-chaleur td.ch-max { padding-right: 16px; }
 .cibles-internet { margin: 0; padding-left: 18px; }
 .echeances-genres { flex-wrap: wrap; } .echeances-genres, .onglets + .segment.periode { margin-top: 0; }
 @media (min-width: 641px) { .table-echeances { table-layout: fixed; } .table-echeances th:nth-child(1) { width: 14%; } .table-echeances th:nth-child(2) { width: 22%; } .table-echeances th:nth-child(3) { width: 15%; } .table-echeances th:nth-child(5) { width: 150px; } }
@@ -6908,7 +6912,11 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 }
 
 /* Si cette machine s'arrête, dossier de reprise (SPEC § 501 et 502). */
-.noms-impact { overflow-wrap: anywhere; }
+/* Un nom par ligne, en colonnes selon la place (SPEC § 570). */
+.noms-impact { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 2px 18px; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .noms-impact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); } }
+.noms-impact > li { min-width: 0; padding: 3px 0; }
+.noms-impact > li > a { display: inline-block; min-height: 24px; line-height: 24px; }
 .texte-libre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .liste-reprise { list-style: none; margin: 0; padding: 0; }
 .liste-reprise > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--bord-doux); }

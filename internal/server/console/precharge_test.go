@@ -35,7 +35,7 @@ func TestPrechargement(t *testing.T) {
 		}
 	}
 	// Flash : un préchargement ne le prend pas ; la visite l'affiche.
-	b.c.sessions.Modifier(b.sessionDuClient(c).Empreinte, func(s *auth.Session) { s.Flash = "réglage enregistré" })
+	b.c.sessions.Modifier(b.sessionDuClient(c).Empreinte, func(s *auth.Session) { s.Flash = "Réglage enregistré" }) // majuscule mise par flash (SPEC § 570)
 	_, pre := b.getAvec(c, "/machines", "Sec-Purpose", "prefetch")
 	if strings.Contains(string(pre), "églage enregistré") {
 		t.Error("flash affiché dans une page préchargée")
