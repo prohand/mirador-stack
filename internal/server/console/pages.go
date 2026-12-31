@@ -1869,10 +1869,11 @@ type donneesMaj struct {
 	Cible       string
 	Fenetre     flotte.Fenetre
 	Machines    []flotte.InfoMachine
-	Cles        []cleVue // clés publiques de signature (posées sur les machines à l'installation)
-	NouvelleCle string   // empreinte de la clé qui remplacera l'actuelle (SPEC § 579)
-	Depot       string   // dépôt GitHub des versions signées
-	Choix       []string // versions publiées, sans doublon (une ligne par architecture dans Versions)
+	Cles        []cleVue  // clés publiques de signature (posées sur les machines à l'installation)
+	NouvelleCle string    // empreinte de la clé qui remplacera l'actuelle (SPEC § 579)
+	Suivi       *suiviCle // qui l'a déjà (SPEC § 581) ; nil : pas de nouvelle clé
+	Depot       string    // dépôt GitHub des versions signées
+	Choix       []string  // versions publiées, sans doublon (une ligne par architecture dans Versions)
 	Import      vueImport
 	Garder      int // versions récentes gardées (réglage, 1 à 10)
 	// Dernières versions publiées sur GitHub (SPEC § 37), proposées dans
@@ -2028,6 +2029,8 @@ func (c *Console) pageMisesAJour(q *req) {
 	nouvelle, e8 := flotte.LireNouvelleCle(ctx, c.db)
 	if nouvelle != nil {
 		d.NouvelleCle = majagent.EmpreinteCle(nouvelle.Cle)
+		d.Suivi = construireSuiviCle(d.Machines, d.NouvelleCle, q.t)
+		d.Suivi.Serveur = c.serveurSansCle(d.NouvelleCle)
 	}
 	if err := errors.Join(e1, e2, e3, e4, e5, e6, e7, e8); err != nil {
 		c.flash(q, "", err.Error())

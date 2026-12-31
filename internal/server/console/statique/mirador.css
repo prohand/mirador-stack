@@ -439,6 +439,7 @@ table.formulaire { width: auto; } table.formulaire td { vertical-align: middle; 
 table.requetes textarea { width: 100%; min-width: 280px; font-family: ui-monospace, monospace; font-size: 13px; }
 .apercu { margin-bottom: 18px; }
 .liste-simple li { margin: 6px 0; }
+.suivi-cle ul { list-style: none; padding: 0; }
 details.enligne { display: inline-block; }
 details.enligne > summary { list-style: none; cursor: pointer; }
 details.enligne > summary::-webkit-details-marker { display: none; }

@@ -87,6 +87,7 @@ type battement struct {
 	b         protocole.Battement
 	capacites string // en-tête X-Mirador-Capacites (vide : ancien agent)
 	echange   string // en-tête X-Mirador-Echange (vide : ancien agent, ou sans HTTPS)
+	cleDouble string // en-tête X-Mirador-Cle-Double (vide : ancien agent)
 }
 
 // Nouvelle prépare la flotte.

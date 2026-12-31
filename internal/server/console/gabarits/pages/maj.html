@@ -64,7 +64,7 @@
 
 <h2 class="titre-plis">{{ic "reglages"}}{{t "Réglages"}}</h2>
 <div class="plis-maj">
-<details id="cle"{{if not $d.Cles}} open{{end}}><summary>{{t "Clé publique de signature"}} <small>{{if $d.Cles}}{{tf "%d clé(s) · empreinte %s" (len $d.Cles) (index $d.Cles 0).Empreinte}}{{end}}</small>{{if $d.Cles}}<span class="pastille ok">OK</span>{{else}}<span class="pastille erreur">{{t "Aucune clé"}}</span>{{end}}</summary><div class="corps">
+<details id="cle"{{if not $d.Cles}} open{{end}}><summary>{{t "Clé publique de signature"}} <small>{{if $d.Cles}}{{tf "%d clé(s) · empreinte %s" (len $d.Cles) (index $d.Cles 0).Empreinte}}{{end}}{{with $d.Suivi}} · {{tf "nouvelle clé : %d / %d machines" .Passees .Total}}{{end}}</small>{{if $d.Cles}}<span class="pastille ok">OK</span>{{else}}<span class="pastille erreur">{{t "Aucune clé"}}</span>{{end}}</summary><div class="corps">
 {{if $d.Cles}}<p>{{range $d.Cles}}<code>{{.Valeur}}</code> — {{t "empreinte"}} <strong><code>{{.Empreinte}}</code></strong><br>{{end}}</p>
 {{else}}<p class="message erreur">{{t "Aucune clé : les agents installés n'accepteront aucune mise à jour, et aucune version ne peut être publiée."}}</p>{{end}}
 <p><small>{{t "Clé"}} <strong>{{t "publique"}}</strong> (<code>mirador-release cle</code>). {{t "La changer ne touche"}} <strong>{{t "pas"}}</strong> {{t "les machines installées : relancer le script avec"}} <code>--cle-publique</code>. {{template "plus" "aide.md#cle-publique"}}</small></p>
@@ -74,6 +74,11 @@
 {{template "code2fa"}}<div class="ligne"><button data-confirmer="{{t "Changer la clé publique de signature ?"}}">{{t "Enregistrer"}}</button></div></form>{{end}}
 <h3>{{t "Nouvelle clé, pour remplacer l'actuelle"}}</h3>
 {{if $d.NouvelleCle}}<p>{{t "Annoncée"}} — {{t "empreinte"}} <strong><code>{{$d.NouvelleCle}}</code></strong>. {{t "Chaque machine la prend avec la première version signée par elle."}} {{template "plus" "aide.md#nouvelle-cle"}}</p>
+{{with $d.Suivi}}<div class="vivant suivi-cle" id="cle-machines" data-vivant="machines">
+<p>{{if .Complet}}<span class="pastille ok">{{tf "%d / %d machines" .Passees .Total}}</span> {{t "Toutes les machines ont la nouvelle clé."}}{{else}}<span class="pastille info">{{tf "%d / %d machines" .Passees .Total}}</span> {{t "ont la nouvelle clé."}}{{end}}</p>
+{{if or .Groupes .Serveur}}<ul class="liste-simple">{{range .Groupes}}<li><span class="pastille {{.Classe}}">{{len .Machines}}</span> <strong>{{t .Titre}}</strong>{{t " : "}}{{motsMachines .Machines}}<br><small class="doux">{{t .Aide}}</small></li>{{end}}
+{{if .Serveur}}<li><span class="pastille attention">1</span> <strong>{{t "Mise à jour du serveur"}}</strong><br><small class="doux">{{t "Relancez installer-maj-serveur.sh sur le serveur, une fois une version signée par la nouvelle clé publiée."}}</small></li>{{end}}</ul>{{end}}
+{{if .NonConcernees}}<p><small class="doux">{{.NonConcernees}} {{accord .NonConcernees "agent(s) Windows ou FreeBSD"}}{{t " : "}}{{t "versions pas signées, rien à faire."}}</small></p>{{end}}</div>{{end}}
 {{if .Admin}}<form method="post" action="/updates#cle" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nouvelle_cle_retirer">
 {{template "code2fa"}}<div class="ligne"><button class="secondaire" data-confirmer="{{t "Retirer la nouvelle clé ? Les machines qui l'ont déjà la gardent."}}">{{t "Retirer"}}</button></div></form>{{end}}
 {{else}}<p><small>{{t "Aucune. Le document est joint à la version sur GitHub, ou créé par"}} <code>mirador-release annoncer-cle</code>. {{template "plus" "aide.md#nouvelle-cle"}}</small></p>

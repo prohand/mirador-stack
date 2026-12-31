@@ -119,7 +119,14 @@ func TestAdopterNouvelleCle(t *testing.T) {
 	essai("document trop tôt", nil, bonne, true, false)
 	essai("document d'une clé inconnue", s, fausse, true, false)
 	essai("version signée par une autre clé", s2, bonne, true, false)
+	if v := l.cleDoubleADire(); v != protocole.CleDoubleManuelle {
+		t.Errorf("avant l'adoption, annonce %q", v)
+	}
 	essai("bon document", s, bonne, true, true)
+	// Dit au serveur aussitôt, même si l'installation échoue (SPEC § 581).
+	if v := l.cleDoubleADire(); v != majagent.EmpreinteCle(cle) {
+		t.Errorf("après l'adoption, annonce %q", v)
+	}
 	essai("ensuite, sans le document", s, nil, true, true)
 	essai("ensuite, Ed25519 seul", nil, nil, false, true)
 	essai("ensuite, un autre document", s2, autre, false, true)

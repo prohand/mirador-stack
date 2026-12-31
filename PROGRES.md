@@ -653,15 +653,21 @@
 - « Publier une version à la main » accepte aussi le fichier `.signatures.json`.
 - **Mesures** : une requête et 7,5 Ko par lancement du script, 4,7 Ko par fichier signé dans la Release, rien en marche normale. **À mettre à jour** : le serveur, puis les agents et les collecteurs.
 - **À faire par l'utilisateur** : créer la clé sur son poste, déposer les deux secrets, coller `mirador-nouvelle-cle.json`, relancer `installer-maj-serveur.sh` une fois.
-- **Suite, à demander** : étape 4 (page qui montre les machines sans la nouvelle clé), puis étape 5 (arrêt d'Ed25519, automne 2027).
+
+## Double signature des mises à jour, étape 4 (SPEC § 581) **[À valider]**
+
+- Mises à jour des agents › Clé publique de signature : combien de machines ont la nouvelle clé, et les autres rangées par raison, avec ce qu'il faut faire. Le service de mise à jour du serveur est compris.
+- Chaque agent et collecteur annonce avec son battement la nouvelle clé qu'il a.
+- **Mesures** : 40 octets par minute et par agent, 16 octets par machine en base, rien d'autre en marche normale. **À mettre à jour** : le serveur, puis les agents et les collecteurs.
+- **Suite, à demander** : étape 5 (arrêt d'Ed25519, automne 2027, une fois toutes les machines passées).
 
 ## Prochaine étape
 
 Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563) et 0.58.0 (30/12, SPEC § 564 à 566). Le détail des versions est dans les Releases GitHub.
-- **À publier** : 0.59.0 (SPEC § 568 à 580).
-- **À valider** : SPEC § 491 à 561, 564 à 576, 578 à 580.
+- **À publier** : 0.59.0 (SPEC § 568 à 581).
+- **À valider** : SPEC § 491 à 561, 564 à 576, 578 à 581.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

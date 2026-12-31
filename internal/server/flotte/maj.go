@@ -409,6 +409,9 @@ func (f *Flotte) battre(w http.ResponseWriter, r *http.Request) {
 			x.echange = e
 		}
 	}
+	if e := r.Header.Get(protocole.EnteteCleDouble); formatCleDouble.MatchString(e) {
+		x.cleDouble = e
+	}
 	f.mu.Lock()
 	nouveau := f.connus[m.ID] != x.etat()
 	if nouveau {
@@ -434,7 +437,7 @@ func (f *Flotte) battre(w http.ResponseWriter, r *http.Request) {
 // change (l'heure seule, non).
 func (x battement) etat() string {
 	return strings.Join([]string{x.b.Version, x.b.Architecture, strconv.FormatInt(x.b.Demarrage.Unix(), 10),
-		x.b.MajEssai, x.b.MajEchec, x.capacites, x.echange}, "\x00")
+		x.b.MajEssai, x.b.MajEchec, x.capacites, x.echange, x.cleDouble}, "\x00")
 }
 
 // execution : base ou transaction.
@@ -450,8 +453,8 @@ func (f *Flotte) ecrireBattement(ctx context.Context, db execution, id int64, x 
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE machines SET battement_le = ?, version_agent = ?,
 		architecture = CASE WHEN ? = '' THEN architecture ELSE ? END,
-		demarrage_le = ?, maj_essai = ?, maj_echec = ?, capacites = ?, echange_tls = ? WHERE id = ?`,
-		x.le, x.b.Version, x.b.Architecture, x.b.Architecture, demarrage, x.b.MajEssai, x.b.MajEchec, x.capacites, x.echange, id); err != nil {
+		demarrage_le = ?, maj_essai = ?, maj_echec = ?, capacites = ?, echange_tls = ?, cle_double = ? WHERE id = ?`,
+		x.le, x.b.Version, x.b.Architecture, x.b.Architecture, demarrage, x.b.MajEssai, x.b.MajEchec, x.capacites, x.echange, x.cleDouble, id); err != nil {
 		return err
 	}
 	f.mu.Lock()

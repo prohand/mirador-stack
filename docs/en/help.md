@@ -123,6 +123,20 @@ then on, it requires both new signatures and refuses a version signed with the o
 The installation script follows the same rules: run again on a machine without automatic updates, it installs the new key.
 It checks the P-384 signature; it needs OpenSSL 3.5 to check ML-DSA as well.
 
+The page shows how many machines have the new key. The others are grouped by reason:
+
+| Reason | What to do |
+|---|---|
+| Update failed | Read the reason in the list of machines, fix it, then “Retry”. |
+| Another new key | Run the installation script on the machine again with `--cle-publique`. |
+| No contact for more than 24 h | Turn the machine back on: the key then comes with an update. |
+| Automatic updates turned off | Run the installation script on the machine again. |
+| Agent too old | Nothing, if it updates by itself: it takes the key with the next version. Otherwise, run the script again. |
+| Pending | Nothing: the key comes with the next version signed by it. |
+| Server update | Run `installer-maj-serveur.sh` on the server again, once a version signed by the new key is published. |
+
+Windows and FreeBSD agents aren't affected: their versions aren't signed.
+
 “Remove” stops sending the key. Machines that already have the new key keep it. To make a machine forget it, remove the key
 here first, then run the script on the machine again with `--cle-publique`.
 
