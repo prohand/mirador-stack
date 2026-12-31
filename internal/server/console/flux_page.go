@@ -1048,6 +1048,7 @@ var centresJSON = func() string {
 type bulleFlux struct {
 	X, Y, R      float64
 	Texte, Titre string
+	Serree       bool // trop près d'une autre pour une petite carte (CrowdSec)
 }
 
 // bullesFluxL : les 5 pays les plus actifs (rayon selon la racine du nombre).

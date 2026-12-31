@@ -209,7 +209,7 @@ func (c *Console) alertesSemaine(ctx context.Context, debut, fin time.Time) []al
 				break
 			}
 		}
-		for _, k := range []string{"nom", "tache", "name", "id"} {
+		for _, k := range []string{"nom", "vm", "groupe", "tache", "cible", "name", "id"} {
 			if m[k] != "" {
 				a.objet = m[k]
 				break
@@ -340,7 +340,11 @@ func (c *Console) ligneResumeDisques(ctx context.Context, t time.Time, l i18n.La
 
 // reglesTaches : règles des tâches planifiées et des sauvegardes.
 var reglesTaches = map[string]bool{"TacheEnEchec": true, "TacheEnEchecCritique": true, "TacheEnRetard": true,
-	"TacheEnRetardCritique": true, "TacheAnormale": true, "SauvegardeEnEchec": true, "SauvegardeIllisible": true, "CopieDistanteIllisible": true, "SauvegardeTropAncienne": true}
+	"TacheEnRetardCritique": true, "TacheAnormale": true, "SauvegardeEnEchec": true, "SauvegardeIllisible": true, "CopieDistanteIllisible": true, "SauvegardeTropAncienne": true,
+	// Proxmox, PBS, Veeam et Commvault, modèle « Sauvegarde » : oubliées
+	// jusqu'au 31/12 (SPEC § 569), le rapport disait « Aucun échec ».
+	"SauvegardeProxmoxEnEchec": true, "SauvegardePBSAncienne": true, "SauvegardeAPIIllisible": true, "DepotSauvegardeHorsLigne": true,
+	"SauvegardeIntrouvable": true, "SauvegardeAncienne": true, "SauvegardeTropPetite": true}
 
 func (c *Console) ligneResumeTaches(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {
 	vus := map[string]bool{}

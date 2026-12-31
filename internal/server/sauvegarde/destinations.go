@@ -241,7 +241,7 @@ func (s *S3) valider() error {
 		errs = append(errs, errors.New("s3 : région, compartiment et clé d'accès obligatoires"))
 	}
 	if strings.Contains(s.Prefixe, "..") || strings.HasPrefix(s.Prefixe, "/") {
-		errs = append(errs, errors.New("s3.prefixe invalide"))
+		errs = append(errs, errors.New("s3.prefixe : sans « .. » et sans « / » au début"))
 	}
 	if !secrets.EstChiffre(s.Secret) {
 		errs = append(errs, errors.New("s3.secret : doit être chiffré avant enregistrement"))

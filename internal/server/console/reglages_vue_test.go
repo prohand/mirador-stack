@@ -223,6 +223,7 @@ func TestReglagesGeneralRanges(t *testing.T) {
 	if strings.Join(r.Courantes(), ",") != "NasOnduleurSurBatterie,SynologyOnduleurSurBatterie,OnduleurReseauSurBatterie" {
 		t.Errorf("règles de courant : %v", r.Courantes())
 	}
+	b.executer(t, `INSERT INTO regles(nom, definition, modifie_le) VALUES ('MonOnduleur', '{"nom":"MonOnduleur","expr":"onduleur == 1"}', 1)`) // un nom inconnu est refusé (SPEC § 569)
 	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"regles_panne"}, "regles_panne": {"AgentMuet, ProxmoxMuet"}, "regles_courant": {"MonOnduleur"}})
 	if r, _ = notif.LireReglages(ctx, b.db); strings.Join(r.Courantes(), ",") != "MonOnduleur" {
 		t.Errorf("règles de courant : %v", r.Courantes())
