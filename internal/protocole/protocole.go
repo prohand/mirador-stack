@@ -84,6 +84,15 @@ const (
 	// bord des 100 caractères. Un agent d'avant n'en reçoit pas, il refuserait
 	// toute la réponse.
 	EnteteSignatures = "X-Mirador-Signatures"
+
+	// EnteteCleDouble : clés doubles que la machine a déjà (SPEC § 581), jointes
+	// au battement : empreintes séparées par une virgule, sinon CleDoubleAucune
+	// ou CleDoubleManuelle. Un en-tête : un serveur plus ancien l'ignore.
+	EnteteCleDouble = "X-Mirador-Cle-Double"
+	// CleDoubleAucune : la machine prendra la clé avec une mise à jour.
+	CleDoubleAucune = "aucune"
+	// CleDoubleManuelle : pas de mise à jour automatique, donc jamais seule.
+	CleDoubleManuelle = "manuelle"
 )
 
 // CapaciteSurveillance : l'agent connaît les réglages de surveillance choisis

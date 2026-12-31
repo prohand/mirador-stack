@@ -85,6 +85,9 @@ type Lien struct {
 	// echange : échange de clés de la dernière réponse ; echangeDit : dernier
 	// annoncé au serveur (SPEC § 575). Sous mu.
 	echange, echangeDit string
+	// cleDouble : clés de signature que la machine a (SPEC § 581), relues au
+	// démarrage et après une adoption ; "" : à relire. Sous mu.
+	cleDouble string
 
 	// Rythmes (modifiables dans les tests).
 	rythmeBattement, rythmeConfig, rythmeMaj, delaiEssai, premierDelai time.Duration
@@ -355,6 +358,30 @@ func (l *Lien) prochainBattement() time.Duration {
 	return d
 }
 
+// cleDoubleADire : clés doubles de la machine, pour la page Mises à jour du
+// serveur (SPEC § 581). Lues une fois : le script d'installation redémarre
+// l'agent, et une adoption efface la valeur.
+func (l *Lien) cleDoubleADire() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.cleDouble != "" {
+		return l.cleDouble
+	}
+	l.cleDouble = protocole.CleDoubleAucune
+	if l.Installateur == nil || !l.Cfg.MajAuto {
+		l.cleDouble = protocole.CleDoubleManuelle
+	}
+	if l.Installateur != nil {
+		// Fichier illisible : la mise à jour échouera et le dira.
+		if cles, err := majagent.ClesInstallees(l.Locale.FichierCles, l.Locale.FichierClesDoubles); err == nil {
+			if e := majagent.EmpreintesDoubles(l.Installateur.Dossier, cles); len(e) > 0 {
+				l.cleDouble = strings.Join(e, ",")
+			}
+		}
+	}
+	return l.cleDouble
+}
+
 func (l *Lien) battre(ctx context.Context) error {
 	b := protocole.Battement{Version: version.Version, Architecture: runtime.GOARCH, Demarrage: l.demarrage, CSRSyslog: l.CSRSyslog}
 	if l.Installateur != nil {
@@ -371,12 +398,13 @@ func (l *Lien) battre(ctx context.Context) error {
 	}
 	echange := l.echange
 	l.mu.Unlock()
+	cleDouble := l.cleDoubleADire()
 	corps, err := json.Marshal(b)
 	if err != nil {
 		return err
 	}
 	resp, _, err := l.requete(ctx, http.MethodPost, protocole.CheminBattement, corps,
-		map[string]string{"Content-Type": "application/json", protocole.EnteteEchange: echange}, 4<<10)
+		map[string]string{"Content-Type": "application/json", protocole.EnteteEchange: echange, protocole.EnteteCleDouble: cleDouble}, 4<<10)
 	if err != nil {
 		return err
 	}
@@ -797,6 +825,9 @@ func (l *Lien) mettreAJour(ctx context.Context) error {
 		if err := majagent.GarderAnnonce(l.Installateur.Dossier, adoptee); err != nil {
 			return fmt.Errorf("version %s : nouvelle clé de signature pas gardée : %w", m.Version, err)
 		}
+		l.mu.Lock()
+		l.cleDouble = "" // à relire : l'installation qui suit peut échouer
+		l.mu.Unlock()
 		l.Journal.Info("nouvelle clé de signature adoptée : les deux signatures sont exigées", "empreinte", majagent.EmpreinteCle(adoptee.Cle))
 	}
 	q := url.Values{protocole.ParametreVersion: {m.Version}, protocole.ParametreArchitecture: {m.Architecture}}

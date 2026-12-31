@@ -59,6 +59,9 @@ type InfoMachine struct {
 	// Echange : échange de clés de la liaison de l'agent (« X25519MLKEM768 » ;
 	// vide : agent plus ancien ou sans HTTPS, SPEC § 575).
 	Echange string
+	// CleDouble : nouvelle clé de signature de la machine (SPEC § 581) :
+	// empreintes, « aucune », « manuelle » ; vide : agent trop ancien.
+	CleDouble string
 }
 
 // PostQuantique : la liaison de l'agent résiste à un ordinateur quantique.
@@ -234,7 +237,7 @@ func ListerMachines(ctx context.Context, db *sql.DB) ([]InfoMachine, error) {
 		(SELECT count(*) FROM tokens t WHERE t.machine_id = m.id AND t.revoque_le = 0 AND t.remplace_id = 0 AND t.expire_le = 0),
 		EXISTS(SELECT 1 FROM jetons_enrolement j WHERE j.machine_id = m.id AND j.nom != ''),
 		EXISTS(SELECT 1 FROM jetons_enrolement j WHERE j.machine_id = m.id AND j.parent_id != 0),
-		m.capacites, m.demarrage_le, m.empreinte_vue, m.empreinte_liee, m.adresse_vue, m.echange_tls
+		m.capacites, m.demarrage_le, m.empreinte_vue, m.empreinte_liee, m.adresse_vue, m.echange_tls, m.cle_double
 		FROM machines m ORDER BY m.nom`)
 	if err != nil {
 		return nil, err
@@ -246,7 +249,7 @@ func ListerMachines(ctx context.Context, db *sql.DB) ([]InfoMachine, error) {
 		if err := rows.Scan(&i.ID, &i.Nom, &i.Type, &i.Statut, &i.Site, &i.Env, &i.Groupe, &i.Version, &i.Architecture,
 			&i.VersionCible, &i.IPEnrolement, &i.IPsAutorisees, &i.DerniereIP, &i.MajEssai, &i.MajEchec, &i.VuLe, &i.BattementLe,
 			&i.CreeLe, &i.TokensActifs, &i.NomDuJeton, &i.ParDeploiement, &i.Capacites, &i.DemarrageLe,
-			&i.EmpreinteVue, &i.EmpreinteLiee, &i.AdresseVue, &i.Echange); err != nil {
+			&i.EmpreinteVue, &i.EmpreinteLiee, &i.AdresseVue, &i.Echange, &i.CleDouble); err != nil {
 			return nil, err
 		}
 		out = append(out, i)

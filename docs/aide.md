@@ -128,6 +128,20 @@ version. Ensuite, elle exige les deux nouvelles signatures et refuse une version
 Le script d'installation suit les mêmes règles : relancé sur une machine sans mise à jour automatique, il pose la nouvelle
 clé. Il vérifie la signature P-384 ; il lui faut OpenSSL 3.5 pour vérifier aussi ML-DSA.
 
+La page montre combien de machines ont la nouvelle clé. Les autres sont rangées par raison :
+
+| Raison | Que faire |
+|---|---|
+| Mise à jour en échec | Lisez la raison dans la liste des machines, corrigez, puis « Réessayer ». |
+| Autre nouvelle clé | Relancez le script d'installation sur la machine avec `--cle-publique`. |
+| Sans contact depuis plus de 24 h | Remettez la machine en marche : la clé arrive ensuite avec une mise à jour. |
+| Mises à jour automatiques coupées | Relancez le script d'installation sur la machine. |
+| Agent trop ancien | Rien, s'il se met à jour seul : il prend la clé à la version suivante. Sinon, relancez le script. |
+| En attente | Rien : la clé arrive avec la prochaine version signée par elle. |
+| Mise à jour du serveur | Relancez `installer-maj-serveur.sh` sur le serveur, une fois une version signée par la nouvelle clé publiée. |
+
+Les agents Windows et FreeBSD ne sont pas concernés : leurs versions ne sont pas signées.
+
 « Retirer » arrête la transmission. Les machines qui ont déjà la nouvelle clé la gardent. Pour qu'une machine l'oublie,
 retirez d'abord la clé ici, puis relancez le script sur la machine avec `--cle-publique`.
 

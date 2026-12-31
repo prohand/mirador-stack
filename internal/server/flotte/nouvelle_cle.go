@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -19,6 +20,10 @@ import (
 // versions signées par cette clé ; chaque machine le vérifie elle-même.
 
 const cleNouvelleCle = "maj.nouvelle_cle"
+
+// formatCleDouble : ce qu'une machine peut annoncer (EnteteCleDouble), montré
+// dans l'interface.
+var formatCleDouble = regexp.MustCompile(`^(aucune|manuelle|[0-9a-f]{16}(,[0-9a-f]{16}){0,3})$`)
 
 // LireNouvelleCle : document gardé (nil s'il n'y en a pas). Revérifié à chaque
 // lecture : il ne vaut plus rien si les clés actuelles ont changé depuis.

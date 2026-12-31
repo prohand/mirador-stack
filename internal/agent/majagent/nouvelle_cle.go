@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"mirador-stack/internal/atomique"
 	"mirador-stack/internal/protocole"
@@ -116,4 +118,18 @@ func EcrireCleDouble(chemin, cle string) error {
 		return fmt.Errorf("nouvelle clé : %w", err)
 	}
 	return nil
+}
+
+// EmpreintesDoubles : clés doubles que cette machine exige (SPEC § 581) : celles
+// du fichier root, sinon celle du document adopté.
+func EmpreintesDoubles(dossier, connues string) (out []string) {
+	if gardee, _ := lireAnnonceGardee(dossier); gardee != nil && VerifierAnnonce(gardee, connues) == nil {
+		connues += "," + gardee.Cle
+	}
+	for _, k := range strings.Split(connues, ",") {
+		if e := EmpreinteCle(k); signature.EstDouble(k) && e != "" && !slices.Contains(out, e) {
+			out = append(out, e)
+		}
+	}
+	return out
 }

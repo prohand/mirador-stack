@@ -414,6 +414,7 @@ func TestDemoInterface(t *testing.T) {
 	// Agents récents (capacité « surveillance ») ; pve1 valide ses services un par un.
 	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'surveillance,elements,verifier'`)
 	_, _ = s.db.Exec(`UPDATE machines SET echange_tls = CASE WHEN nom = 'nas-backup' THEN '' WHEN nom = 'vps-web' THEN 'X25519' ELSE 'X25519MLKEM768' END`)
+	cleDoubleDemo(ctx, t, s, now)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par)
 		SELECT 'config_agent:machine:' || id, '{"systemd_ignorer":["fwupd-refresh.service"],"systemd_surveiller":["cron.service","nginx.service","ssh.service"],"systemd_validation":true,"ignorer_interfaces":["ens19"],"certificats_ajout":["/etc/nginx/ssl/*.crt"]}', ?, 'demo'
 		FROM machines WHERE nom = 'pve1'`, now.Unix())
