@@ -27,6 +27,7 @@ import (
 	"mirador-stack/internal/motif"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/certsyslog"
+	"mirador-stack/internal/signature"
 )
 
 // formatVersionPubliee : versions « 1.2.3 » seulement (comme l'agent).
@@ -89,15 +90,23 @@ func Publier(ctx context.Context, db *sql.DB, dossier string, m *protocole.Manif
 	if m.RetourAutorise {
 		retour = 1
 	}
+	signatures := ""
+	if m.Signatures != nil {
+		b, err := json.Marshal(m.Signatures)
+		if err != nil {
+			return err
+		}
+		signatures = string(b)
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-	if _, err := tx.ExecContext(ctx, `INSERT INTO versions_binaires(produit, version, architecture, sha256, taille, retour_autorise, retour_jusqua, signature, publiee_le, publiee_par)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(produit, version, architecture) DO UPDATE SET sha256 = excluded.sha256, taille = excluded.taille,
-		retour_autorise = excluded.retour_autorise, retour_jusqua = excluded.retour_jusqua, signature = excluded.signature, publiee_le = excluded.publiee_le, publiee_par = excluded.publiee_par`,
-		m.ProduitEffectif(), m.Version, m.Architecture, m.SHA256, m.Taille, retour, m.RetourJusqua, m.Signature, maintenant.Unix(), qui); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO versions_binaires(produit, version, architecture, sha256, taille, retour_autorise, retour_jusqua, signature, signatures, publiee_le, publiee_par)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(produit, version, architecture) DO UPDATE SET sha256 = excluded.sha256, taille = excluded.taille,
+		retour_autorise = excluded.retour_autorise, retour_jusqua = excluded.retour_jusqua, signature = excluded.signature, signatures = excluded.signatures, publiee_le = excluded.publiee_le, publiee_par = excluded.publiee_par`,
+		m.ProduitEffectif(), m.Version, m.Architecture, m.SHA256, m.Taille, retour, m.RetourJusqua, m.Signature, signatures, maintenant.Unix(), qui); err != nil {
 		return err
 	}
 	objet := m.Version + "/" + m.Architecture
@@ -248,12 +257,16 @@ func (f *Flotte) manifeste(ctx context.Context, produit, version, arch string) (
 		m.Produit = produit
 	}
 	var retour int
-	err := f.opt.DB.QueryRowContext(ctx, `SELECT sha256, taille, retour_autorise, retour_jusqua, signature FROM versions_binaires WHERE produit = ? AND version = ? AND architecture = ?`,
-		produit, version, arch).Scan(&m.SHA256, &m.Taille, &retour, &m.RetourJusqua, &m.Signature)
+	var signatures string
+	err := f.opt.DB.QueryRowContext(ctx, `SELECT sha256, taille, retour_autorise, retour_jusqua, signature, signatures FROM versions_binaires WHERE produit = ? AND version = ? AND architecture = ?`,
+		produit, version, arch).Scan(&m.SHA256, &m.Taille, &retour, &m.RetourJusqua, &m.Signature, &signatures)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	m.RetourAutorise = retour == 1
+	if err == nil && signatures != "" {
+		m.Signatures, err = signature.Lire([]byte(signatures))
+	}
 	return m, err
 }
 
@@ -291,6 +304,9 @@ func (f *Flotte) maj(w http.ResponseWriter, r *http.Request) {
 		// proposé, l'agent ne note pas d'échec. La page le dit.
 		if _, err := os.Stat(filepath.Join(f.opt.DossierVersions, nomBinaire(ProduitDe(machine.Type), version, arch))); errors.Is(err, fs.ErrNotExist) { // #nosec G703 -- valeurs de la base, vérifiées à la publication
 			rep.Manifeste = nil
+		}
+		if rep.Manifeste != nil && r.Header.Get(protocole.EnteteSignatures) != "" {
+			rep.Signatures = rep.Manifeste.Signatures
 		}
 	}
 	repondreJSON(w, http.StatusOK, rep)

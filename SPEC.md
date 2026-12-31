@@ -3288,7 +3288,7 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 
 **Menaces** : aucun droit ni port de plus. La clé préparée a les mêmes droits (0600) que l'ancienne et ne quitte pas le collecteur. **Coût** : un fichier de 288 octets le temps du passage, un certificat de plus par collecteur, une requête ACME de plus une seule fois ; aucune lecture de plus dans Cybersécurité qu'une requête déjà faite pour les clés faibles. **Tests** : `TestPassageCleP384`, `TestCompteP384`, `TestSourcesCyber`.
 
-## 577. Double signature des mises à jour (plan, rien n'est codé) **[À valider]**
+## 577. Double signature des mises à jour (plan) **[Validé le 31/12 ; étape 1 codée, § 578 ; étapes 2 à 5 pas encore demandées]**
 
 **But** : qu'une mise à jour reste sûre après fin 2027, puis face à un ordinateur quantique, sans relancer l'installation sur chaque machine.
 
@@ -3314,3 +3314,17 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 **Risques** : clé perdue pendant le passage (l'ancienne reste valable jusqu'à l'étape 5) ; machine éteinte toute l'année 2027 (relancer l'installation) ; Ed25519 cassé avant la fin (chaque machine passée est déjà protégée, d'où l'intérêt de commencer tôt). Agents Windows et FreeBSD : pas signés aujourd'hui, comparés par empreinte, donc pas concernés.
 
 **Coût attendu** : environ 5 Ko de plus par version et par architecture ; vérification 0,14 ms pour ML-DSA (mesuré), une fois par mise à jour ; aucune mémoire en marche normale.
+
+## 578. Double signature, étape 1 : nouvelle clé et lecture des signatures (demande du 31/12) **[À valider]**
+
+- **`mirador-release cle-double`** : crée une clé P-384 et une clé ML-DSA-65 dans un seul fichier, une seule phrase de passe, chiffré comme l'actuelle (Argon2id, AES-256-GCM). La clé publique, d'environ 2 700 caractères, est écrite dans un fichier `.publique.txt`.
+- **`mirador-release signer-double`** : relit un manifeste déjà signé, vérifie que c'est bien celui du binaire, puis écrit `.signatures.json` à côté. `verifier` accepte la nouvelle clé.
+- **Serveur** : importe `.signatures.json` si la version en a un, le garde en base et le donne aux agents qui l'annoncent par un en-tête. Il en contrôle la forme ; ce sont les machines qui vérifient les signatures. La publication à la main ne prend pas encore ce fichier.
+- **Agent, collecteur et assistant root** : ils cherchent la nouvelle clé dans `cles-publiques-v2.txt`, un fichier root à côté de l'actuel. Présente : P-384 **et** ML-DSA exigées, Ed25519 ne suffit plus. Absente (toutes les machines aujourd'hui) : rien ne change.
+- **`mirador-maj-serveur`** : même règle pour l'image du serveur, si une clé double est dans `CLES_PUBLIQUES`.
+- **Rien de visible** : les versions restent signées en Ed25519 seul, l'interface et les scripts d'installation ne changent pas. Aucune machine ne reçoit la nouvelle clé avant l'étape 2.
+- **Écarté** : la clé double dans `cles-publiques.txt` (après un retour arrière, une version plus ancienne refuserait tout le fichier et ne se mettrait plus à jour) ; un champ dans le manifeste (les versions d'avant le refusent) ; une capacité de plus (leur liste est au bord des 100 caractères qu'un vieux serveur accepte) ; accepter une seule des deux signatures.
+
+**À ne pas faire avant l'étape 3** : poser à la main une clé double sur une machine. Elle refuserait toutes les versions, encore signées en Ed25519 seul.
+
+**Menaces** : aucun droit, aucune route ni port de plus. Un serveur piraté peut cacher les nouvelles signatures : la machine qui a la nouvelle clé refuse alors la version. Fichier de clés abîmé, trop gros ou modifiable par un autre que root : refus, jamais un retour silencieux à Ed25519. Signatures abîmées : refus. La clé publique est liée au fichier chiffré, la remplacer se voit. **Coût** : vérification 0,64 ms et 10 Ko de mémoire (mesuré, lecture de la clé comprise), une fois par mise à jour ; un petit fichier de plus lu à ce moment ; environ 4,6 Ko par version et par architecture quand les signatures existeront ; agent +20 Ko sur le disque ; aucune mémoire en marche normale. **Tests** : `TestDeuxSignaturesExigees`, `TestLireFichier`, `TestCleEcrite`, `TestCleDouble`, `TestFichierClesDoubles`, `TestInstallerGardeLesSignatures`, `TestMettreAJourAssistant`, `TestCleDoubleChiffree`, `TestSignerDouble`, `TestParcoursCleDouble`, `TestNouvellesSignatures`, `TestNouvellesSignaturesAgent`, `TestEmpreinteCleDouble`.

@@ -6,10 +6,11 @@
 // --auto-update à l'installation). Le code est prêt et testé.
 //
 // Règles de sécurité :
-//   - aucun binaire n'est installé sans signature Ed25519 valide d'une des
-//     clés publiques posées à l'installation (fichier root) ou intégrées au
-//     binaire (la clé privée reste chez l'utilisateur, jamais sur le serveur
-//     ni dans le dépôt) ;
+//   - aucun binaire n'est installé sans signature valide d'une des clés
+//     publiques posées à l'installation (fichier root) ou intégrées au binaire
+//     (la clé privée reste chez l'utilisateur, jamais sur le serveur ni dans
+//     le dépôt) : Ed25519, ou P-384 et ML-DSA ensemble si la machine connaît
+//     la nouvelle clé (SPEC § 578) ;
 //   - empreinte SHA-256 et taille vérifiées ;
 //   - jamais de version plus ancienne, sauf instruction signée explicite ;
 //   - le nouveau binaire passe son -self-test avant d'être activé ;
@@ -31,6 +32,7 @@ import (
 
 	clesdepot "mirador-stack/cles"
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/signature"
 )
 
 // ClesPubliques : clés publiques Ed25519 (base64, séparées par des virgules)
@@ -52,24 +54,31 @@ var (
 	ErrArchitecture  = errors.New("architecture différente")
 )
 
-// cles décode les clés publiques intégrées.
-func cles(brut string) ([]ed25519.PublicKey, error) {
-	var out []ed25519.PublicKey
+// cles décode les clés publiques : anciennes (Ed25519) et doubles (SPEC § 578).
+func cles(brut string) (out []ed25519.PublicKey, doubles []*signature.Publique, err error) {
 	for _, c := range strings.Split(brut, ",") {
 		c = strings.TrimSpace(c)
 		if c == "" {
 			continue
 		}
+		if signature.EstDouble(c) {
+			d, err := signature.LirePublique(c)
+			if err != nil {
+				return nil, nil, err
+			}
+			doubles = append(doubles, d)
+			continue
+		}
 		k, err := base64.StdEncoding.DecodeString(c)
 		if err != nil || len(k) != ed25519.PublicKeySize {
-			return nil, fmt.Errorf("clé publique intégrée invalide %q", c)
+			return nil, nil, fmt.Errorf("clé publique intégrée invalide %q", c)
 		}
 		out = append(out, ed25519.PublicKey(k))
 	}
-	if len(out) == 0 {
-		return nil, ErrSansCle
+	if len(out)+len(doubles) == 0 {
+		return nil, nil, ErrSansCle
 	}
-	return out, nil
+	return out, doubles, nil
 }
 
 // ProduitCourant : produit de ce binaire (mirador-agent ; mirador-collector
@@ -118,23 +127,8 @@ var maintenant = time.Now
 // (taille, empreinte), sans regarder l'architecture ni la version : sert au
 // serveur, qui publie des versions pour toutes les architectures.
 func VerifierSignature(m *protocole.Manifeste, clesIntegrees string) error {
-	pub, err := cles(clesIntegrees)
-	if err != nil {
+	if err := signeManifeste(m, clesIntegrees); err != nil {
 		return err
-	}
-	sig, err := base64.StdEncoding.DecodeString(m.Signature)
-	if err != nil {
-		return ErrSignature
-	}
-	signe := false
-	for _, k := range pub {
-		if ed25519.Verify(k, m.MessageSigne(), sig) {
-			signe = true
-			break
-		}
-	}
-	if !signe {
-		return ErrSignature
 	}
 	if m.Taille <= 0 || m.Taille > TailleMax {
 		return fmt.Errorf("taille annoncée invalide : %d", m.Taille)
@@ -143,6 +137,34 @@ func VerifierSignature(m *protocole.Manifeste, clesIntegrees string) error {
 		return errors.New("empreinte annoncée invalide")
 	}
 	return nil
+}
+
+// signeManifeste : bonne signature d'une des clés. Une clé double connue exige
+// ses deux signatures, et Ed25519 ne suffit plus : sinon, casser Ed25519
+// suffirait encore à tromper une machine déjà passée à la nouvelle clé.
+func signeManifeste(m *protocole.Manifeste, connues string) error {
+	pub, doubles, err := cles(connues)
+	if err != nil {
+		return err
+	}
+	if len(doubles) > 0 {
+		for _, d := range doubles {
+			if err = d.Verifier(m.MessageSigne(), m.Signatures); err == nil {
+				return nil
+			}
+		}
+		return fmt.Errorf("%w : %w", ErrSignature, err)
+	}
+	sig, err := base64.StdEncoding.DecodeString(m.Signature)
+	if err != nil {
+		return ErrSignature
+	}
+	for _, k := range pub {
+		if ed25519.Verify(k, m.MessageSigne(), sig) {
+			return nil
+		}
+	}
+	return ErrSignature
 }
 
 // VerifierBinaire contrôle le binaire téléchargé contre le manifeste signé.

@@ -78,6 +78,21 @@ ensuite « Publier une version à la main » et envoyez le programme avec son ma
 L'image que vous venez de construire contient l'agent de la même version. Les nouvelles machines l'installent
 directement depuis votre serveur, sans passer par GitHub.
 
+## 2c. La nouvelle clé de signature
+
+La clé actuelle (Ed25519) sera remplacée courant 2027 par une clé double, ECDSA P-384 et ML-DSA, qui résiste aussi à
+un futur ordinateur quantique. Mirador sait déjà la créer et lire ses signatures :
+
+```bash
+dist/mirador-release-linux-amd64 cle-double
+```
+
+Vous obtenez `cle-mirador-double.json`, chiffré par une phrase de passe, et `cle-mirador-double.publique.txt`, la clé
+publique. Gardez le premier hors ligne, avec une copie ailleurs.
+
+Ne posez pas encore cette clé publique sur une machine : elle refuserait toutes les versions, signées aujourd'hui avec
+la clé actuelle seulement.
+
 ## Ce qui ne change pas
 
 Dans les trois cas, deux règles protègent vos machines :

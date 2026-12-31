@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -20,6 +21,7 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/release"
+	"mirador-stack/internal/signature"
 )
 
 // Côté VPS : mirador-maj-serveur (root, lancé par systemd quand une demande
@@ -499,6 +501,16 @@ func (h *Hote) empreinteSignee(ctx context.Context, version string) (string, err
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
 		return "", errors.New("manifeste illisible")
+	}
+	// Nouvelles signatures (SPEC § 578) : lues seulement si la nouvelle clé est réglée.
+	if slices.ContainsFunc(h.R.ClesPubliques, signature.EstDouble) {
+		adresse = strings.TrimSuffix(adresse, ".manifeste.json") + signature.Suffixe
+		if brut, err = tel(ctx, adresse, signature.TailleMaxFichier); err != nil {
+			return "", fmt.Errorf("signatures introuvables (%v)", err)
+		}
+		if m.Signatures, err = signature.Lire(brut); err != nil {
+			return "", err
+		}
 	}
 	return release.VerifierImage(&m, version, h.R.ClesPubliques)
 }

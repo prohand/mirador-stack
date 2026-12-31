@@ -15,6 +15,7 @@ import (
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/signature"
 	"mirador-stack/internal/version"
 )
 
@@ -128,6 +129,14 @@ func MettreAJourAssistant(cfg config.Agent, cible string) (string, error) {
 	}
 	if man.Version != m[1] {
 		return "", fmt.Errorf("manifeste pour %s, binaire %s", man.Version, m[1])
+	}
+	// Nouvelles signatures (SPEC § 578), si la version en a.
+	brutS, err := lireSansLien(filepath.Join(bin, nom+signature.Suffixe), signature.TailleMaxFichier)
+	if err == nil {
+		man.Signatures, err = signature.Lire(brutS)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("signatures : %w", err)
 	}
 	cles, err := majagent.ClesInstallees(cfg.FichierCles)
 	if err != nil {
