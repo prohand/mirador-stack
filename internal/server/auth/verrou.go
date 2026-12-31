@@ -98,34 +98,39 @@ func NouveauxVerrous() *Verrous {
 func (v *Verrous) Debuter(nom, ip string, seuil int, t time.Time) (finir func(), ok bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.debuter("c|"+nom, nom, ip, seuil, v.comptes.recents(nom, t)+v.inconnus.recents(nom, t)+v.debord.recents(v.caseDebord(nom), t), t)
+	echecs := v.comptes.recents(nom, t) + v.inconnus.recents(nom, t) + v.debord.recents(v.caseDebord(nom), t)
+	return v.debuter("c|"+nom, nom, ip, seuil, echecs, v.compteBloque(nom, t), t)
 }
 
 // DebuterCode : idem, à l'étape du code 2FA (compteur des codes faux).
 func (v *Verrous) DebuterCode(nom, ip string, seuil int, t time.Time) (finir func(), ok bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.debuter("k|"+nom, nom, ip, seuil, v.codes.recents(nom, t), t)
+	return v.debuter("k|"+nom, nom, ip, seuil, v.codes.recents(nom, t), v.codes.bloque(nom, t), t)
 }
 
 // DebuterPasskey : une signature ne se devine pas, seule l'adresse compte.
 func (v *Verrous) DebuterPasskey(ip string, seuil int, t time.Time) (finir func(), ok bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.debuter("", "", ip, seuil, 0, t)
+	return v.debuter("", "", ip, seuil, 0, false, t)
 }
 
-// debuter : kc est la clé du compte dans les essais en cours ("" : aucune).
-func (v *Verrous) debuter(kc, nom, ip string, seuil, echecs int, t time.Time) (finir func(), ok bool) {
+// debuter : kc est la clé du compte dans les essais en cours ("" : aucune) ;
+// bloque : ce compte est verrouillé. Les verrous sont regardés ici aussi, et
+// pas seulement avant l'appel : le verrou remet le compteur d'échecs à zéro,
+// et une requête arrivée juste entre les deux obtenait un essai de plus
+// (SPEC § 582).
+func (v *Verrous) debuter(kc, nom, ip string, seuil, echecs int, bloque bool, t time.Time) (finir func(), ok bool) {
 	adr := CleAdresse(ip)
 	ka := "a|" + adr
-	if v.adresses.recents(adr, t)+v.enCours[ka] >= seuil {
+	if v.adresses.bloque(adr, t) || v.adresses.recents(adr, t)+v.enCours[ka] >= seuil {
 		return nil, false
 	}
 	// Compte : seuil 3 fois plus haut, et jamais pour une adresse de
 	// confiance (mêmes règles que bloqueCompte et echecCompte).
 	le, connue := v.confiance[nom+"|"+adr]
-	if kc != "" && !(connue && t.Sub(le) < dureeConfiance) && echecs+v.enCours[kc] >= 3*seuil {
+	if kc != "" && !(connue && t.Sub(le) < dureeConfiance) && (bloque || echecs+v.enCours[kc] >= 3*seuil) {
 		return nil, false
 	}
 	cles := []string{ka}
@@ -176,6 +181,11 @@ func (v *Verrous) BloqueCompte(nom, ip string, t time.Time) bool {
 	if le, ok := v.confiance[nom+"|"+CleAdresse(ip)]; ok && t.Sub(le) < dureeConfiance {
 		return false
 	}
+	return v.compteBloque(nom, t)
+}
+
+// compteBloque : verrou de ce nom, compte réel ou inconnu (appelé sous mu).
+func (v *Verrous) compteBloque(nom string, t time.Time) bool {
 	return v.comptes.bloque(nom, t) || v.inconnus.bloque(nom, t) || v.debord.bloque(v.caseDebord(nom), t)
 }
 
