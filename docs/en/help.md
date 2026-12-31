@@ -255,7 +255,7 @@ Two other counters don't mean something is broken:
 
 You choose what the agent sends. “System” always includes CPU and memory. Virtual disks (loop, ram, dm-…), internal
 interfaces (docker, veth, lo…) and system mounts don't appear in the list; you set these exclusions in Machines ›
-Agents › Agent configuration.
+Agents › Agent configuration, “Disks and network left out”.
 
 “Remove” stops a metric from being sent, and with it the alerts that depend on it. The history already received stays.
 
@@ -593,6 +593,9 @@ An incident's page lets you say where you stand: “I'm on it”, “Close” or
 
 Closing an incident doesn't stop the alert. If the problem goes on, the alert stays on the Alerts page. And if a new
 alert lands in a closed incident, the incident reopens.
+
+After a day, the timeline turns into a list: the first events, then the last ones. The rest is further down, under
+“Everything that happened”.
 
 <a id="application"></a><a id="notifications-app-push"></a>
 ### Phone and browser notifications

@@ -86,6 +86,12 @@ type vueEnergie struct {
 	Incomplet        bool
 }
 
+// PuissanceAbsente : un onduleur attend sa puissance ; les réglages, repliés
+// d'office, restent ouverts (SPEC § 568).
+func (v vueEnergie) PuissanceAbsente() bool {
+	return slices.ContainsFunc(v.Sources, func(s sourceEnergie) bool { return s.SansNominal })
+}
+
 func cleEnergie(serie string, et labels.Labels) (cle, nom string, onduleur bool) {
 	m := et.Get("instance")
 	switch {

@@ -12,6 +12,14 @@
   if (!barre) { return; }
   var champ = barre.querySelector("[data-chercher-ct]");
   var filtre = barre.getAttribute("data-filtre-depart") || "";
+  // Projets repliés (SPEC § 568) : ouverts tant qu'on cherche ou filtre, puis
+  // remis comme avant.
+  function ouvrirReplies(actif) {
+    document.querySelectorAll("details[data-groupe-ct]").forEach(function (g) {
+      if (actif && !g.hasAttribute("data-avant")) { g.setAttribute("data-avant", g.open ? "1" : "0"); g.open = true; }
+      else if (!actif && g.hasAttribute("data-avant")) { g.open = g.getAttribute("data-avant") === "1"; g.removeAttribute("data-avant"); }
+    });
+  }
   function appliquer() {
     var mots = (champ.value || "").toLowerCase().trim();
     var actif = filtre !== "" || mots !== "";
@@ -32,6 +40,7 @@
       var v = g.querySelector("[data-voir-ct]");
       if (v) { v.hidden = actif || g.classList.contains("deplie"); }
     });
+    ouvrirReplies(actif);
     var aucun = document.querySelector("[data-aucun-ct]");
     if (aucun) { aucun.hidden = vus > 0; }
   }

@@ -173,6 +173,23 @@ type groupeConteneurs struct {
 	Visibles              int    // lignes montrées d'office (le reste derrière « voir »)
 	Application           string // application qui reprend ce projet
 	Proposer              string // lien « + créer l'application » (admin, projet sans application)
+	Replie                bool   // tout va bien : une ligne à déplier (SPEC § 568)
+}
+
+// projetsMontres : jusqu'à ce nombre de projets sans problème, rien n'est replié.
+const projetsMontres = 2
+
+// Apercu : noms des premiers conteneurs, sur la ligne repliée.
+func (g groupeConteneurs) Apercu() string {
+	var l []string
+	for i, x := range g.Lignes {
+		if i == 4 {
+			l = append(l, "…")
+			break
+		}
+		l = append(l, x.Nom)
+	}
+	return strings.Join(l, ", ")
 }
 
 // NbCaches : conteneurs sains repliés.
@@ -581,6 +598,19 @@ func regrouperConteneurs(ls []ligneConteneur, admin bool) []groupeConteneurs {
 		}
 		return a.Projet < b.Projet
 	})
+	calmes := 0
+	for _, g := range out {
+		if !g.AProbleme() {
+			calmes++
+		}
+	}
+	if calmes > projetsMontres {
+		for i := range out {
+			if !out[i].AProbleme() {
+				out[i].Replie, out[i].Visibles = true, len(out[i].Lignes)
+			}
+		}
+	}
 	return out
 }
 

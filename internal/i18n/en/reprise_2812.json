@@ -6,7 +6,6 @@
   "%s répond aux demandes DNS : sans un autre DNS, plus aucun nom ne marche.": "%s answers DNS requests: without another DNS, no name works any more.",
   "%s tient l'annuaire Active Directory : sans un autre contrôleur, plus d'ouverture de session.": "%s holds the Active Directory: without another controller, nobody can sign in.",
   "%s tient un annuaire LDAP : les connexions qui en dépendent seront refusées.": "%s holds an LDAP directory: sign-ins that rely on it will be refused.",
-  "+ 1 an": "+ 1 year",
   "Ajouter un contrat, une licence, un abonnement": "Add a contract, a licence, a subscription",
   "Attention : une lecture a échoué, ce dossier est peut-être incomplet.": "Warning: a read failed, this file may be incomplete.",
   "Branchée derrière : elle peut rester allumée, mais plus personne ne la joint. Un second câble n'est pas compté.": "Plugged in behind: it may stay on, but nobody can reach it. A second cable is not taken into account.",

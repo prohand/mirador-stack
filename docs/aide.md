@@ -223,7 +223,8 @@ reste dans l'historique de bash.
 | Vous préférez mettre à jour vous-même | Relancez le script pour changer de version |
 
 Les mesures et les logs se règlent ensuite pour une machine, un groupe ou tout le parc, dans Machines › Agents ›
-Configuration des agents. Cherchez « Métriques de la machine », « Logs du journal » et « Logs Docker ».
+Configuration des agents. « Métriques de la machine » est dans « Ce qui est relevé », « Logs du journal » et « Logs
+Docker » sont dans « Logs ». Un champ vide montre en gris la valeur utilisée et, dessous, d'où elle vient.
 
 <a id="machines-en-attente"></a>
 ### Machines en attente d'approbation
@@ -263,7 +264,7 @@ Deux autres compteurs ne signalent pas une panne :
 
 Vous choisissez ce que l'agent envoie. « Système » comprend toujours le processeur et la mémoire. Les disques virtuels
 (loop, ram, dm-…), les interfaces internes (docker, veth, lo…) et les montages système n'apparaissent pas dans la
-liste ; ces exclusions se règlent dans Machines › Agents › Configuration des agents.
+liste ; ces exclusions se règlent dans Machines › Agents › Configuration des agents, « Disques et réseau laissés de côté ».
 
 « Retirer » arrête l'envoi d'une mesure, et donc les alertes qui en dépendent. L'historique déjà reçu reste.
 
@@ -610,6 +611,9 @@ besoin.
 
 Clore un incident n'arrête pas l'alerte. Si le problème dure, elle reste dans la page Alertes. Et si une nouvelle
 alerte arrive dans un incident clos, il se rouvre.
+
+Au-delà d'un jour, la frise devient une liste : ses premiers événements, puis ses derniers. Le reste est plus bas, dans
+« Tout ce qui s'est passé ».
 
 <a id="application"></a><a id="notifications--application-push"></a>
 ### Notifications sur téléphone et navigateur

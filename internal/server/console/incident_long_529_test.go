@@ -42,7 +42,7 @@ func TestIncidentLong(t *testing.T) {
 	lien := "/incidents/" + strconv.FormatInt(id, 10)
 	b.post(c, lien, url.Values{"csrf": {b.csrf(c, lien)}, "note": {"disque commandé"}})
 	_, corps, _ := b.get(c, lien)
-	_, frise, _ := strings.Cut(corps, `class="frise"`)
+	_, frise, _ := strings.Cut(corps, `class="frise frise-liste"`)
 	frise, _, _ = strings.Cut(frise, "</section>")
 	loc := fuseau.Load()
 	jour := debut.In(loc).Format("02/01 15:04")

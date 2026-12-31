@@ -63,6 +63,9 @@ func (i InfoMachine) Surveillance() bool {
 	return ACapacite(i.Capacites, protocole.CapaciteSurveillance)
 }
 
+// Systeme : « linux », « windows » ou « freebsd », d'après ce que l'agent annonce.
+func (i InfoMachine) Systeme() string { return systemeAgent(i.Capacites) }
+
 // Checks : l'agent fait les checks des modèles (SPEC § 24.10).
 func (i InfoMachine) Checks() bool {
 	return ACapacite(i.Capacites, protocole.CapaciteChecks)

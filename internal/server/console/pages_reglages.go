@@ -950,26 +950,29 @@ func (c *Console) postSauvegardes(q *req) {
 // avec le code de l'agent avant d'être enregistré.
 
 type champAgent struct {
-	Nom, Titre, Genre, Aide string // genre : duree, entier, reel, texte, bool, liste
-	Valeur                  string
+	Nom, Titre, Genre, Aide string // genre : duree, entier, reel, mio, texte, bool, liste
+	Valeur                  string // réglée ici ; vide = héritée
+	Herite, Source          string // valeur utilisée quand le champ est vide, et d'où elle vient (SPEC § 568)
 }
 
+// Longue : valeur héritée trop longue pour tenir dans le champ.
+func (ch champAgent) Longue() bool { return len([]rune(ch.Herite)) > 60 }
+
+// champsAgent : dans l'ordre de la page ; groupesAgent les range par sujet.
 var champsAgent = []champAgent{
 	{Nom: "intervalle", Titre: "Intervalle de collecte", Genre: "duree", Aide: "10s à 1m (défaut 30s)"},
 	{Nom: "intervalle_lent", Titre: "Intervalle des données lentes", Genre: "duree", Aide: "SMART, mises à jour, certificats"},
 	{Nom: "proxmox_disques", Titre: "Disques des VM Proxmox", Genre: "duree", Aide: "nœuds Proxmox : mesure par l'assistant root, 1m à 15m (défaut 5m)"},
-	{Nom: "recuperation", Titre: "Récupération de la configuration", Genre: "duree", Aide: "toutes les 1 à 60 min"},
-	{Nom: "tampon_metriques", Titre: "Tampon des métriques (Mio)", Genre: "entier"},
-	{Nom: "tampon_logs", Titre: "Tampon des logs (Mio)", Genre: "entier"},
-	{Nom: "exclure_montages", Titre: "Montages exclus (expression)", Genre: "texte"},
-	{Nom: "exclure_types_fs", Titre: "Types de systèmes de fichiers exclus (expression)", Genre: "texte"},
-	{Nom: "exclure_disques", Titre: "Disques exclus (expression)", Genre: "texte"},
-	{Nom: "exclure_interfaces", Titre: "Interfaces réseau exclues (expression)", Genre: "texte"},
+	{Nom: "recuperation", Titre: "Récupération de la configuration", Genre: "duree", Aide: "toutes les 5 à 60 min"},
+	{Nom: "metriques", Titre: "Métriques de la machine", Genre: "bool", Aide: "non = logs seulement (l'agent n'envoie que ses propres métriques)"},
 	{Nom: "systemd", Titre: "Collecte systemd", Genre: "bool"},
 	{Nom: "systemd_ignorer", Titre: "Unités systemd ignorées", Genre: "liste", Aide: "séparées par des virgules"},
 	{Nom: "mises_a_jour", Titre: "Mises à jour en attente", Genre: "bool"},
 	{Nom: "fichiers_surveilles", Titre: "Fichiers et dossiers à surveiller", Genre: "liste", Aide: "séparés par des virgules, ex. /etc/nginx, /opt/appli ; alerte si un fichier est ajouté, changé ou supprimé"},
-	{Nom: "metriques", Titre: "Métriques de la machine", Genre: "bool", Aide: "non = logs seulement (l'agent n'envoie que ses propres métriques)"},
+	{Nom: "exclure_montages", Titre: "Montages exclus (expression)", Genre: "texte"},
+	{Nom: "exclure_types_fs", Titre: "Types de systèmes de fichiers exclus (expression)", Genre: "texte"},
+	{Nom: "exclure_disques", Titre: "Disques exclus (expression)", Genre: "texte"},
+	{Nom: "exclure_interfaces", Titre: "Interfaces réseau exclues (expression)", Genre: "texte"},
 	{Nom: "journal", Titre: "Logs du journal", Genre: "bool", Aide: "non avec « Logs Docker » non = métriques seulement"},
 	{Nom: "logs_docker", Titre: "Logs Docker", Genre: "bool"},
 	{Nom: "logs_debit", Titre: "Débit de logs (lignes/s)", Genre: "reel"},
@@ -977,8 +980,10 @@ var champsAgent = []champAgent{
 	{Nom: "logs_bruit", Titre: "Lignes de bruit écartées (expression)", Genre: "texte"},
 	{Nom: "masquage", Titre: "Modèles de masquage", Genre: "liste", Aide: "parmi : " + strings.Join(logs.ModelesDisponibles(), ", ")},
 	{Nom: "masquage_perso", Titre: "Masquages personnalisés (expressions, 10 au plus)", Genre: "liste", Aide: "une par ligne"},
-	{Nom: "niveau_log", Titre: "Niveau du journal de l'agent", Genre: "texte", Aide: "debug, info, warn, error"},
+	{Nom: "tampon_metriques", Titre: "Tampon des métriques (Mio)", Genre: "mio", Aide: "1 à 64"},
+	{Nom: "tampon_logs", Titre: "Tampon des logs (Mio)", Genre: "mio", Aide: "1 à 64"},
 	{Nom: "proxy", Titre: "Proxy HTTP(S) vers ce serveur", Genre: "texte", Aide: "http://hôte:port, https://, socks5:// ou « direct » ; vide = réglage local (MIRADOR_PROXY ou HTTPS_PROXY). Sans identifiant (agent.conf pour un proxy avec mot de passe). Serveur injoignable par ce proxy pendant 5 min : l'agent revient à son réglage local."},
+	{Nom: "niveau_log", Titre: "Niveau du journal de l'agent", Genre: "texte", Aide: "debug, info, warn, error"},
 }
 
 type donneesAgents struct {
@@ -986,11 +991,12 @@ type donneesAgents struct {
 	PorteeTitre  string        // « Machine pve1 » au lieu de « machine:2 »
 	Portees      []porteeAgent // portées déjà réglées
 	nomsMachines map[string]string
-	Champs       []champAgent
+	Champs       []groupeChamps
 	Machines     []flotte.InfoMachine
 	Modeles      []string
 	Ligne, Masq  string
 	Groupes      []groupeAgents // groupes de configuration et leurs machines
+	Choix        []choixPortee  // liste « Portée » : par défaut, groupes, machines
 }
 
 type porteeAgent struct{ Valeur, Titre string }
@@ -1016,26 +1022,6 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 	d := donneesAgents{Portee: portee, Modeles: logs.ModelesDisponibles()}
 	d.nomsMachines = c.nomsMachinesParID(ctx)
 	d.PorteeTitre = porteeLisibleL(q.l, portee, d.nomsMachines)
-	vals := c.lirePortee(ctx, portee)
-	for _, ch := range champsAgent {
-		if v, ok := vals[ch.Nom]; ok {
-			switch x := v.(type) {
-			case []any:
-				var s []string
-				for _, e := range x {
-					s = append(s, fmt.Sprint(e))
-				}
-				sep := ", "
-				if ch.Nom == "masquage_perso" {
-					sep = "\n"
-				}
-				ch.Valeur = strings.Join(s, sep)
-			default:
-				ch.Valeur = fmt.Sprint(x)
-			}
-		}
-		d.Champs = append(d.Champs, ch)
-	}
 	rows, err := c.db.QueryContext(ctx, `SELECT substr(cle, 14) FROM reglages WHERE cle LIKE 'config\_agent:%' ESCAPE '\' ORDER BY cle`)
 	if err == nil {
 		for rows.Next() {
@@ -1057,6 +1043,8 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 		}
 		d.Groupes = append(d.Groupes, ga)
 	}
+	d.Choix = choixPortees(q.l, d)
+	d.Champs = c.champsDe(q, portee, d.Machines)
 	return d
 }
 
@@ -1105,6 +1093,13 @@ func (c *Console) postAgents(q *req) {
 						return fmt.Errorf("%s : nombre entier", ch.Titre)
 					}
 					doc[ch.Nom] = n
+				case "mio":
+					// L'agent compte en octets : « 16 » était refusé (SPEC § 568).
+					x, err := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
+					if err != nil || x < 1 || x > 64 {
+						return fmt.Errorf("%s : de 1 à 64", ch.Titre)
+					}
+					doc[ch.Nom] = int(x * (1 << 20))
 				case "reel":
 					x, err := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
 					if err != nil {

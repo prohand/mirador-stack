@@ -6562,7 +6562,7 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 .connexion h2 .pastille { vertical-align: middle; }
 .cibles-internet { margin: 0; padding-left: 18px; }
 .echeances-genres { flex-wrap: wrap; } .echeances-genres, .onglets + .segment.periode { margin-top: 0; }
-@media (min-width: 641px) { .table-echeances { table-layout: fixed; } .table-echeances th:nth-child(1) { width: 16%; } .table-echeances th:nth-child(2) { width: 26%; } .table-echeances th:nth-child(3) { width: 19%; } }
+@media (min-width: 641px) { .table-echeances { table-layout: fixed; } .table-echeances th:nth-child(1) { width: 14%; } .table-echeances th:nth-child(2) { width: 22%; } .table-echeances th:nth-child(3) { width: 15%; } .table-echeances th:nth-child(5) { width: 150px; } }
 /* Rapport du mois du parc (SPEC § 495) */
 .rapport-parc { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
 .rapport-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 32px; }
@@ -6828,10 +6828,12 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
 /* Grand écran : plusieurs tableaux du même genre l'un sous l'autre, colonnes alignées. */
 @media (min-width: 1200px) {
   table.ipam-reseaux { table-layout: fixed; }
-  .ipam-reseaux th:nth-child(1) { width: 17%; } .ipam-reseaux th:nth-child(2) { width: 13%; }
-  .ipam-reseaux th:nth-child(3) { width: 7%; } .ipam-reseaux th:nth-child(4) { width: 19%; }
+  .ipam-reseaux th:nth-child(1) { width: 20%; } .ipam-reseaux th:nth-child(2) { width: 12%; }
+  .ipam-reseaux th:nth-child(3) { width: 7%; } .ipam-reseaux th:nth-child(4) { width: 14%; }
   .ipam-reseaux th:nth-child(5) { width: 9%; } .ipam-reseaux th:nth-child(6) { width: 9%; }
-  .ipam-reseaux th:nth-child(7) { width: 14%; }
+  .ipam-reseaux th:nth-child(7) { width: 16%; }
+  .ipam-reseaux td small.sans-coupure { white-space: normal; }
+  .ipam-reseaux td:first-child code { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (min-width: 1500px) {
   [data-vue-ct="projet"] table.tab-ct { table-layout: fixed; }
@@ -7215,7 +7217,7 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 .liste-actions a.actif { background: var(--accent-fond); color: var(--accent-texte); font-weight: 600; }
 .titre-page .menu-action-boite { left: auto; right: 0; }
 /* « ⋯ » d'une ligne : bord visible, boîte à droite. */
-:is(.cyber-points, .boutons-sonde) .menu-carte > summary { border: 1px solid var(--bord-champ); line-height: 1.25; background: var(--carte); }
+:is(.cyber-points, .boutons-sonde, .table-echeances) .menu-carte > summary { border: 1px solid var(--bord-champ); line-height: 1.25; background: var(--carte); }
 :is(.cyber-points, .boutons-sonde) .menu-action-boite { left: auto; right: 0; text-align: left; }
 .liste-actions button.lien.danger { color: var(--erreur); }
 .liste-actions form.sep { border-top: 1px solid var(--bord-doux); margin-top: 4px; padding-top: 4px; }
@@ -7326,3 +7328,49 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 }
 /* Imprimé : ce qui est replié est montré (sauf le détail des bases qui vont bien : la ligne suffit). */
 @media print { :is(.ev-groupe, .maj-ajour)::details-content { content-visibility: visible; display: contents; } .actions-tete-alerte { display: none; } }
+
+/* Sept points (SPEC § 568). */
+/* Configuration des agents : un sujet par bloc, champs en colonnes. */
+.groupe-agent { border-top: 1px solid var(--bord-doux); }
+.groupe-agent > summary, .ct-replie > summary { cursor: pointer; list-style: none; }
+.groupe-agent > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 0; }
+.groupe-agent > summary h3 { margin: 0; font-size: 15px; }
+:is(.groupe-agent, .ct-replie) > summary::-webkit-details-marker { display: none; }
+.groupe-agent > summary::before { content: "▸"; color: var(--doux); width: 12px; flex: none; }
+.groupe-agent[open] > summary::before { content: "▾"; }
+.champs-agent { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px 22px; padding: 4px 0 18px 22px; }
+.champ-agent { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.champ-agent > label { font-weight: 600; font-size: 13.5px; }
+.champ-agent > :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
+.champ-agent > small.aide { margin: 0; }
+.champ-agent ::placeholder { color: var(--doux); opacity: 1; }   /* la valeur utilisée : à lire */
+.champ-agent > .regle-ici { color: var(--accent-texte); }
+.valeur-longue > summary { cursor: pointer; } .valeur-longue code { display: block; margin-top: 4px; white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
+/* Conteneurs : un projet qui va bien sur une ligne. */
+.ct-replie { padding-top: 10px; padding-bottom: 10px; } .ct-replie:not([open]) > .tete-ct { margin-bottom: 0; }
+.ct-replie > .tete-ct > .ct-noms { margin-left: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-replie > .tete-ct > .ct-nb { margin-left: auto; } .ct-replie[open] .ct-noms, .ct-replie:not([open]) .propose { display: none; }
+/* Incident de plus d'un jour : la frise est une liste. */
+.carte .frise.frise-liste { height: auto; margin: 0; border: 0; overflow: visible; }
+.frise-liste > :is(.axe, .bande) { display: none; }
+.carte .frise-liste .ev { position: static; display: flex; flex-direction: row; align-items: baseline; gap: 10px; width: auto; padding: 6px 0; transform: none; text-align: left; font-size: 13.5px; line-height: 1.4; border-bottom: 1px solid var(--bord-doux); }
+.carte .frise-liste .ev > i { flex: none; width: 10px; height: 10px; margin: 0; border: 0; box-shadow: none; }
+.frise-liste .ev br { display: none; } .frise-liste .ev b { margin: 0 4px 0 8px; }
+.frise-liste .ev:hover { background: var(--survol); }
+.frise-liste .milieu-frise { margin: 0; padding: 6px 0 6px 20px; border-bottom: 1px solid var(--bord-doux); }
+/* Cybersécurité : explications à la demande. */
+.cyber-faire { margin: 4px 0 6px; } .cyber-faire > summary { cursor: pointer; }
+.energie-prix { margin-top: 12px; }
+@media (max-width: 640px) {
+  .champs-agent { padding-left: 0; }
+  .groupe-agent > summary { min-height: 44px; }
+  .ct-replie > .tete-ct > .ct-noms { flex-basis: 100%; order: 5; }
+  .cyber-faire > summary { padding: 4px 0; }
+  main table.table-echeances.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="menu"] { order: 9; flex: 1 0 100%; margin: 2px 0 0; }
+  main table.table-echeances.en-cartes[data-cartes="serrees"] td[data-place="menu"] .menu-action-boite { left: 0; right: auto; }
+}
+@media print {
+  :is(.ct-replie, .cyber-faire, .groupe-agent)::details-content { content-visibility: visible; display: contents; }
+  .ct-replie { padding-bottom: 16px; }
+  .champ-agent :is(input, textarea)::placeholder { color: var(--doux); }
+}

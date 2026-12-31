@@ -3156,3 +3156,19 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Écarté** : réunir les réglages par auteur. Deux personnes qui règlent en même temps donneraient des lignes entremêlées ; les noms sont dits sur la ligne.
 
 **Menaces** : aucune action nouvelle. Le silence de 7 jours demande toujours le code 2FA, vérifié par le serveur. Commentaires, auteurs et noms sont échappés par le gabarit. Compte « lecture » : aucun bouton de plus, valeurs réservées toujours masquées. **Coût** : aucune lecture de plus dans la base ; les courbes des bases repliées ne sont demandées qu'à l'ouverture ; feuille de style +0,75 Ko compressée ; rien de gardé en mémoire, rien sur le disque. **Tests** : `TestValeursAlerte`, `TestPageAlerteSansDoublon`, `TestReunirReglages`, `TestPageEvenementsReglages`, `TestBasesRepliees`, `TestFicheConteneurEvenementsMachine`, `TestDomaineUnSeulNom`, `TestMajARegarder`, `TestNomsDeReglesEnAnglais`.
+
+## 568. IPAM, configuration des agents, incident, conteneurs, cybersécurité, échéances et consommation plus clairs (demande du 31/12) **[À valider]**
+
+- **IPAM** : la plage DHCP est écrite « 192.168.1.100 à .199 », comme « Premières libres », et les colonnes sont mieux réparties. Avant, sur grand écran, elle passait par-dessus la colonne voisine.
+- **Vue d'ensemble** : « 3 sauvegardes à regarder », le reste dessous (avant : « 3 sauvegardes en échec, en retard ou inhabituelle(s) »).
+- **Configuration des agents** : six sujets à déplier, avec le nombre de réglages faits ici ; ouverts si l'un d'eux est réglé. Un champ vide montre la valeur utilisée et d'où elle vient : groupe, modèle de surveillance, « Par défaut » ou défaut de l'agent (le code de l'agent lui-même, avec les différences de Windows, de FreeBSD et du collecteur). La portée se choisit dans une liste. Une valeur refusée ne fait plus tout retaper ; le proxy n'est pas gardé (il est refusé justement quand il contient un mot de passe).
+- **Défaut corrigé** : les deux tampons sont demandés en Mio mais étaient enregistrés en octets. « 16 » était donc toujours refusé. Une valeur déjà enregistrée est relue en Mio.
+- **Texte corrigé** : récupération de la configuration « toutes les 5 à 60 min » (avant : 1 à 60, que l'agent refuse).
+- **Incident de plus d'un jour** : la frise est la liste simple du téléphone, avec le nombre d'événements non montrés à leur place. Un incident court garde sa frise.
+- **Conteneurs** : à partir de trois projets sans problème, chacun tient sur une ligne avec les noms de ses conteneurs. Chercher ou filtrer les ouvre, puis les remet comme avant. Un projet à problème reste ouvert.
+- **Cybersécurité** : les explications d'un sujet sont sous « Que faire », comme sur la page d'un domaine.
+- **Échéances** : « Modifier » reste visible, « + 1 an » et « Retirer » sont dans « ⋯ ». **Consommation** : réglages repliés, sauf s'il manque le prix ou une puissance.
+- **Imprimé** : ce qui est replié est montré, avec les valeurs héritées.
+- **Écarté** : ouvrir d'office la page sur la machine d'où l'on vient. Le lien de chaque machine le fait déjà.
+
+**Menaces** : aucune action nouvelle ; enregistrer demande toujours le code 2FA et la valeur est revérifiée avec le code de l'agent. Les valeurs héritées montrées étaient déjà lisibles, avec le même compte, en choisissant la portée au-dessus. Noms de groupe et de machine échappés par le gabarit. **Coût** : page Configuration des agents, trois petites lectures de plus dans la base (groupe, modèles, défaut) ; valeurs de l'agent calculées une fois (moins de 10 Ko) ; feuille de style +0,8 Ko compressée ; rien sur le disque. **Tests** : `TestFinCourte`, `TestGroupesAgentComplets`, `TestGroupesAgentEnAnglais`, `TestConfigAgentsHeritage`, `TestProjetsReplies`, `TestPuissanceAbsente`, `TestSauvegardesARegarderAccord`, `TestIncidentLong`.

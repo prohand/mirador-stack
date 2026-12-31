@@ -936,7 +936,11 @@ var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom",
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {
 	saisie := map[string]string{}
-	for _, nom := range champsGardes {
+	noms := champsGardes
+	if q.r.URL.Path == "/settings/agents" { // SPEC § 568 : une valeur fausse ne fait plus tout retaper
+		noms = nomsChampsAgent()
+	}
+	for _, nom := range noms {
 		if v := q.r.PostFormValue(nom); v != "" && len(v) <= 20000 {
 			saisie[nom] = v
 		}
