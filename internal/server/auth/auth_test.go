@@ -127,6 +127,61 @@ func TestEssaisRendus(t *testing.T) {
 	f2()
 }
 
+// Le 5e échec pose le verrou et remet le compteur à zéro : une requête déjà
+// en route, passée devant BloqueAdresse ou BloqueCompte juste avant, ne doit
+// pas obtenir un essai de plus (SPEC § 582).
+func TestVerrouPoseEntreLesDeuxControles(t *testing.T) {
+	t0 := time.Unix(1_800_000_000, 0)
+	const ici, autre = "203.0.113.9", "198.51.100.7"
+	essais := map[string]func(v *Verrous, ip string, t time.Time) bool{
+		"mot de passe": func(v *Verrous, ip string, t time.Time) bool { _, ok := v.Debuter("admin", ip, 5, t); return ok },
+		"code 2FA":     func(v *Verrous, ip string, t time.Time) bool { _, ok := v.DebuterCode("admin", ip, 5, t); return ok },
+		"passkey":      func(v *Verrous, ip string, t time.Time) bool { _, ok := v.DebuterPasskey(ip, 5, t); return ok },
+	}
+	for nom, essai := range essais {
+		v := NouveauxVerrous()
+		for range 5 {
+			v.EchecAdresse(ici, 5, 15*time.Minute, t0)
+		}
+		if essai(v, ici, t0) {
+			t.Errorf("%s : essai accordé à une adresse verrouillée", nom)
+		}
+		if !essai(v, autre, t0) {
+			t.Errorf("%s : une autre adresse est refusée", nom)
+		}
+		if !essai(v, ici, t0.Add(16*time.Minute)) {
+			t.Errorf("%s : refusé après la fin du verrou", nom)
+		}
+	}
+	// Même chose quand c'est le compte qui se verrouille ; une adresse déjà
+	// connue du compte garde son passage.
+	comptes := map[string]func(v *Verrous){
+		"mot de passe": func(v *Verrous) { v.EchecCompte("admin", true, 15, 15*time.Minute, t0) },
+		"code 2FA":     func(v *Verrous) { v.EchecCode("admin", 15, 15*time.Minute, t0) },
+	}
+	for nom, echec := range comptes {
+		v := NouveauxVerrous()
+		v.Connaitre("admin", ici, t0)
+		for range 15 {
+			echec(v)
+		}
+		if essais[nom](v, autre, t0) {
+			t.Errorf("%s : essai accordé sur un compte verrouillé", nom)
+		}
+		if !essais[nom](v, ici, t0) {
+			t.Errorf("%s : adresse de confiance refusée", nom)
+		}
+	}
+	// Nom qui n'est pas un compte : même réponse que pour un vrai compte.
+	v := NouveauxVerrous()
+	for range 15 {
+		v.EchecCompte("admin", false, 15, 15*time.Minute, t0)
+	}
+	if essais["mot de passe"](v, autre, t0) {
+		t.Error("nom inconnu : essai accordé malgré le verrou")
+	}
+}
+
 // Verrou progressif : 15 min, 30 min, 1 h… 24 h au plus ; la série repart
 // de zéro après 24 h sans verrou.
 func TestVerrouProgressif(t *testing.T) {
