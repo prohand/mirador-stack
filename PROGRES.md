@@ -584,12 +584,20 @@
 - **Mesures** : hauteur des pages à 1400 px, avant puis après : configuration des agents 3046 → 1619 px, conteneurs 2000 → 1292, incident 2356 → 1780, cybersécurité 3617 → 3297, échéances 1998 → 1810 ; au téléphone, configuration des agents 3717 → 2338, conteneurs 3179 → 2157 (données de démonstration). Mémoire : moins de 10 Ko ; disque : rien. Feuille de style : +0,8 Ko une fois compressée.
 - **À mettre à jour** : le serveur seulement.
 
+## Sauvegardes, rapports, règles « machine en panne », formulaires refusés, applications, cartes (SPEC § 569) **[À valider]**
+
+- Défauts corrigés : « Modifier » depuis la page Sauvegardes ; sauvegardes en échec oubliées par le rapport du mois et le résumé de la semaine.
+- Un nom de règle inconnu est refusé, avec une proposition. Une valeur refusée ne fait plus retaper le formulaire. Les messages nomment le champ comme à l'écran.
+- Application dont la sonde n'a pas encore d'essai : « État inconnu ». Carte CrowdSec et corrections du trafic web lisibles.
+- **Mesures** : processeur, mémoire et disque du serveur : rien de plus. Script : +1,8 Ko, feuille de style : +0,3 Ko une fois compressés.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563) et 0.58.0 (30/12, SPEC § 564 à 566). Le détail des versions est dans les Releases GitHub.
-- **À valider** : SPEC § 491 à 561, 564 à 568.
+- **À valider** : SPEC § 491 à 561, 564 à 569.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

@@ -71,7 +71,7 @@
     <main>
       {{with .Fil}}<nav class="fil-ariane" aria-label="{{t "Fil d'Ariane"}}">{{range .}}<a href="{{.Lien}}">{{.Titre}}</a><span aria-hidden="true">›</span>{{end}}</nav>{{end}}
       {{if .Flash}}<p class="message ok" role="status" data-message-unique>{{.Flash}}</p>{{end}}
-      {{if .Alerte}}<p class="message erreur" role="alert" data-message-unique>{{.Alerte}}</p>{{end}}
+      {{if .Alerte}}<p class="message erreur" role="alert" data-message-unique data-refus="{{t "Votre saisie est remise dans le formulaire, sauf les mots de passe et les clés."}}" data-refus-lien="{{t "Aller au champ"}}">{{.Alerte}}</p>{{end}}
       {{template "contenu" .}}
     </main>
     <footer class="pied">mirador-stack {{.Version}} — GPL-3.0-or-later</footer>

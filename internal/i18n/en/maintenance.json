@@ -615,7 +615,6 @@
   "sftp.cle_ssh : doit être chiffrée avant enregistrement": "sftp.cle_ssh: must be encrypted before saving",
   "s3.adresse : https://hôte attendu": "s3.adresse: https://host expected",
   "s3 : région, compartiment et clé d'accès obligatoires": "s3: region, bucket and access key required",
-  "s3.prefixe invalide": "invalid s3.prefixe",
   "s3.secret : doit être chiffré avant enregistrement": "s3.secret: must be encrypted before saving",
   "heure %q invalide (HH:MM, UTC)": "invalid time %q (HH:MM, UTC)",
   "conserver : entre 1 et 365 archives": "keep: between 1 and 365 archives",

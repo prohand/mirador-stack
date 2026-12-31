@@ -386,11 +386,17 @@ func (c *Console) postNotifications(q *req) {
 			return "", errors.New("adresse de l'interface : elle se règle dans Réglages › Interface")
 		case "regles_panne":
 			// Dépendances, réglées dans Alertes › Silences et maintenances (SPEC § 38).
-			r.ReglesPanne = f.liste("regles_panne")
+			vers = "/mute#dependances" // un refus aussi revient au formulaire
+			panne, courant := f.liste("regles_panne"), r.Courantes()
 			if f.present("regles_courant") { // SPEC § 436
-				r.PoserCourantes(f.liste("regles_courant"))
+				courant = f.liste("regles_courant")
 			}
-			ok, vers = "règles « machine en panne » enregistrées", "/mute#dependances"
+			if err := c.verifierNomsRegles(ctx, append(slices.Clone(panne), courant...), append(slices.Clone(r.ReglesPanne), r.Courantes()...)); err != nil {
+				return "", err
+			}
+			r.ReglesPanne = panne
+			r.PoserCourantes(courant)
+			ok = "règles « machine en panne » enregistrées"
 		case "defaut":
 			d := notif.ReglagesDefaut()
 			d.Canaux = r.Canaux               // les canaux décrits et leurs secrets restent

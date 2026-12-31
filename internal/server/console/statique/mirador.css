@@ -7374,3 +7374,20 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
   .ct-replie { padding-bottom: 16px; }
   .champ-agent :is(input, textarea)::placeholder { color: var(--doux); }
 }
+
+/* Huit points (SPEC § 569). */
+/* Formulaire refusé : la saisie est remise, dit sous le message d'erreur. */
+.saisie-remise { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--texte); }
+.saisie-remise button.lien { min-height: 24px; }
+/* Carte de CrowdSec : nombres lisibles, sur un rond plein. */
+.flux-monde .bulle { transform-box: fill-box; transform-origin: center; }
+.cs-carte .flux-monde .bulle { pointer-events: none; }
+.page-flux .cs-carte .flux-monde .bulle circle { fill: var(--carte); stroke: var(--fc-bulle-bord); }
+.page-flux .cs-carte .flux-monde .bulle text { fill: var(--texte); font-size: 17px; }
+/* La carte rétrécit avec la page, pas ses nombres. */
+.cs-carte { container-type: inline-size; }
+@container (max-width: 700px) { .flux-monde .bulle { transform: scale(1.35); } .flux-monde .bulle.serree { display: none; } }
+@container (max-width: 500px) { .flux-monde .bulle { transform: scale(1.9); } }
+/* Trafic web › Sources : une correction prend toute la largeur ; ses commandes passent à la ligne. */
+.tw-grille.tw-corrections { grid-template-columns: minmax(0, 1fr); }
+.tw-corrections pre.tw-code { white-space: pre-wrap; overflow-wrap: anywhere; }

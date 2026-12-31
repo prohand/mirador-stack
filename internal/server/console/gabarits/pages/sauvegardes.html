@@ -27,7 +27,7 @@
 <div class="ligne"><label>{{t "Hôte:port"}} <input name="sftp_hote" value="{{$r.SFTP.Hote}}" maxlength="200"></label><label>{{t "Utilisateur"}} <input name="sftp_utilisateur" value="{{$r.SFTP.Utilisateur}}" maxlength="100"></label></div>
 <label>{{t "Dossier distant"}} <input name="sftp_dossier" value="{{$r.SFTP.Dossier}}" maxlength="300"></label>
 <label>{{t "Empreinte de l'hôte (SHA256:…, obligatoire)"}} <input name="sftp_empreinte" value="{{$r.SFTP.EmpreinteHote}}" maxlength="60"></label>
-<label>{{t "Clé privée SSH"}} {{if $r.SFTP.CleSSH}}<small>{{t "(enregistrée)"}}</small>{{end}} <textarea name="sftp_cle" rows="3" placeholder="{{t "(inchangée)"}}" maxlength="10000"></textarea></label>
+<label>{{t "Clé privée SSH"}} {{if $r.SFTP.CleSSH}}<small>{{t "(enregistrée)"}}</small>{{end}} <textarea name="sftp_cle" data-secret rows="3" placeholder="{{t "(inchangée)"}}" maxlength="10000"></textarea></label>
 <small class="aide">{{t "Vider « Hôte:port » retire la destination."}}</small></div></details></div>
 <div class="cons-carte"><div class="cons-tete"><h3>S3</h3>{{if $d.S3}}<span class="pastille ok">{{t "configuré"}}</span>{{else}}<span class="pastille">{{t "non configuré"}}</span>{{end}}</div>
 <small class="doux">{{if $d.S3}}{{$r.S3.Seau}} · {{$r.S3.Adresse}}{{else}}{{t "Scaleway, OVH, Backblaze… conseil : clé en écriture seule"}}{{end}}</small>

@@ -95,7 +95,11 @@ func (c *Console) pageServices(q *req) {
 		dispo := 100 * (1 - float64(dureeDans(reunir(iv), debut.Unix(), q.t.Unix()))/float64(total))
 		d.Cartes = append(d.Cartes, carteService{EtatService: e, infoApp: infos[e.Nom], Dispo: q.V(pct(dispo) + " %")})
 		somme += dispo
-		switch e.Etat {
+		etat := e.Etat
+		if e.SansEssai {
+			etat = servicesmetier.Degrade // pas encore essayée : à regarder, pas en panne
+		}
+		switch etat {
 		case servicesmetier.Panne:
 			d.NbPanne++
 			panne = append(panne, e.Nom)

@@ -883,12 +883,12 @@ func (c *Console) flash(q *req, ok, erreur string) {
 // texteRetour : message de retour traduit. Plusieurs erreurs réunies
 // (errors.Join : une par ligne) sont traduites une à une.
 func texteRetour(q *req, s string) string {
-	if q.l == i18n.FR || !strings.Contains(s, "\n") {
-		return accorderTexteL(q.l, q.T(s))
+	if s == "" {
+		return s
 	}
 	lignes := strings.Split(s, "\n")
 	for i, l := range lignes {
-		lignes[i] = accorderTexteL(q.l, q.T(l))
+		lignes[i] = majusculeDebut(champEnClair(q.l, accorderTexteL(q.l, q.T(l))))
 	}
 	return strings.Join(lignes, "\n")
 }

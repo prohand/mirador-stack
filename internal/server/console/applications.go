@@ -157,6 +157,9 @@ func friseApp(l i18n.Langue, iv []intervalleEtat, t time.Time) []jourApp {
 
 // depuisApp : depuis quand l'application est dans son état.
 func depuisApp(l i18n.Langue, e servicesmetier.EtatService, iv []intervalleEtat, t time.Time) string {
+	if e.SansEssai {
+		return ""
+	}
 	if e.Etat != servicesmetier.OK {
 		var debut int64
 		for _, x := range iv {
@@ -184,14 +187,31 @@ func causeApp(l i18n.Langue, e servicesmetier.EtatService) string {
 	if e.Etat == servicesmetier.OK {
 		return ""
 	}
-	for _, cle := range []bool{true, false} {
-		for _, x := range e.Composants {
-			if x.Cle == cle && (x.Classe == "erreur" || x.Classe == "attention") {
-				return i18n.T(l, libelleSorte(x.Sorte)) + x.Nom + i18n.T(l, " : ") + texteComposant(l, x.Texte)
-			}
+	// Dans l'ordre : ce qui explique l'état. Un élément clé sans nouvelles
+	// passe avant l'avertissement d'un autre (SPEC § 569).
+	rang := func(x servicesmetier.EtatComposant) int {
+		switch {
+		case x.Cle && x.Classe == "erreur":
+			return 1
+		case x.Cle && x.Classe == "" && !x.Illisible:
+			return 2
+		case x.Classe != "erreur" && x.Classe != "attention":
+			return 0 // rien à en dire
+		case x.Cle:
+			return 3
+		}
+		return 4
+	}
+	var choisi *servicesmetier.EtatComposant
+	for i := range e.Composants {
+		if r := rang(e.Composants[i]); r > 0 && (choisi == nil || r < rang(*choisi)) {
+			choisi = &e.Composants[i]
 		}
 	}
-	return ""
+	if choisi == nil {
+		return ""
+	}
+	return i18n.T(l, libelleSorte(choisi.Sorte)) + choisi.Nom + i18n.T(l, " : ") + texteComposant(l, choisi.Texte)
 }
 
 func libelleSorte(s string) string {

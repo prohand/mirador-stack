@@ -547,6 +547,8 @@ type donneesSourdine struct {
 	ReglesPanne []string
 	// ReglesCourant : règles qui veulent dire « onduleur sur batterie » (SPEC § 436).
 	ReglesCourant []string
+	// ReglesAbsentes : noms des deux listes sans règle ici (SPEC § 569).
+	ReglesAbsentes []string
 	// DepConteneurs : texte des dépendances des conteneurs (SPEC § 220) ;
 	// ComposeLus : conteneurs dont les dépendances Compose sont connues.
 	DepConteneurs string
@@ -615,6 +617,7 @@ func (c *Console) pageSourdine(q *req) {
 	}
 	if rn, err := notif.LireReglages(ctx, c.db); err == nil {
 		d.ReglesPanne, d.ReglesCourant = rn.ReglesPanne, rn.Courantes()
+		d.ReglesAbsentes = reglesAbsentes(regles, append(slices.Clone(d.ReglesPanne), d.ReglesCourant...))
 	}
 	d.DepConteneurs, _, e[4] = notif.LireDepConteneurs(ctx, c.db)
 	if ech, err := c.instant(ctx, `count(last_over_time(node_docker_container_compose_info[10m]))`, q.t); err == nil && len(ech) > 0 {

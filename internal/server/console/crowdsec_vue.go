@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/crowdsec"
@@ -214,9 +215,12 @@ func carteCS(l i18n.Langue, par map[string]int, maison [2]float64) *carteTWVue {
 	}
 	var gardees []bulleFlux
 	for _, b := range k.Bulles { // la plus grosse d'abord
+		b.R = max(b.R, 5+4.8*float64(utf8.RuneCountInString(b.Texte))) // le nombre tient dedans (SPEC § 569)
 		libre := math.Hypot(b.X-maison[0], b.Y-maison[1]) > b.R+6
 		for _, g := range gardees {
-			libre = libre && math.Hypot(b.X-g.X, b.Y-g.Y) > b.R+g.R
+			d := math.Hypot(b.X-g.X, b.Y-g.Y)
+			libre = libre && d > b.R+g.R
+			b.Serree = b.Serree || d < 1.9*(b.R+g.R) // ronds agrandis sur une petite carte
 		}
 		if libre {
 			gardees = append(gardees, b)

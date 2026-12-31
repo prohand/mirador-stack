@@ -205,6 +205,10 @@ type EtatService struct {
 	// Incertain : pire état possible à cause d'éléments illisibles (OK :
 	// tout a été lu). Voir AvecDernier.
 	Incertain int
+	// SansEssai : « en panne » seulement parce qu'une sonde clé n'a pas encore
+	// d'essai (sonde neuve, cible changée). L'alerte part toujours si cela
+	// dure ; à l'écran, « État inconnu » (SPEC § 569).
+	SansEssai bool
 }
 
 // AvecDernier : état à garder quand des éléments sont illisibles. Le dernier
@@ -256,6 +260,7 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 	out := make([]EtatService, 0, len(services))
 	for _, s := range services {
 		e := EtatService{Service: s}
+		constatee := false // une vraie panne d'un élément clé
 		for _, c := range s.Composants {
 			ec := EtatComposant{Composant: c, Illisible: m.illisible[Composant{Sorte: c.Sorte, Nom: c.Nom}]}
 			if ec.Illisible {
@@ -314,14 +319,18 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 			switch {
 			case probleme && c.Cle && ec.Classe != "attention":
 				e.Etat = Panne
+				constatee = constatee || ec.Classe != "" || c.Sorte != Sonde
 			case probleme && e.Etat < Degrade:
 				e.Etat = Degrade
 			}
 			e.Composants = append(e.Composants, ec)
 		}
 		e.Texte, e.Classe = Texte(e.Etat)
+		e.SansEssai = e.Etat == Panne && !constatee
 		if e.Etat == OK && e.Incertain != OK {
 			e.Texte, e.Classe = "État inconnu", ""
+		} else if e.SansEssai {
+			e.Texte, e.Classe = "État inconnu", "attention"
 		}
 		out = append(out, e)
 	}

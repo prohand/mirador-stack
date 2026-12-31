@@ -202,3 +202,20 @@ func TestLectureParPaquets(t *testing.T) {
 		t.Errorf("%d requêtes", len(lues))
 	}
 }
+
+// Sonde clé sans essai (SPEC § 569) : l'alerte garde « en panne », l'écran dit
+// « État inconnu » ; une vraie panne à côté reste « En panne ».
+func TestCalculerSansEssai(t *testing.T) {
+	l := faux{series: map[string][]alertes.Echantillon{"mirador_sonde_succes": {e(0, "sonde", "HS")}}}
+	neuve := Composant{Sorte: Sonde, Nom: "Neuve", Cle: true}
+	for _, x := range Calculer(context.Background(), l, nil, nil, nil, []Service{
+		{Nom: "neuve", Composants: []Composant{neuve}},
+		{Nom: "panne", Composants: []Composant{neuve, {Sorte: Sonde, Nom: "HS", Cle: true}}},
+		{Nom: "conteneur", Composants: []Composant{neuve, {Sorte: Conteneur, Nom: "docker01/parti", Cle: true}}},
+	}, time.Now()) {
+		seule := x.Nom == "neuve"
+		if x.Etat != Panne || x.SansEssai != seule || (x.Texte == "État inconnu") != seule {
+			t.Errorf("%s : %d %q sans essai %v", x.Nom, x.Etat, x.Texte, x.SansEssai)
+		}
+	}
+}
