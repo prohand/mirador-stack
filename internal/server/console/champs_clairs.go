@@ -13,7 +13,7 @@ import (
 // « max_brut_go : nombre de Go » devient « Métriques brutes, plafond : nombre
 // de Go ». Fait au moment d'afficher : le journal, la ligne de commande
 // et les traductions gardent le nom technique.
-var titresChamps = map[string]string{
+var titresChamps = map[string]string{ // #nosec G101 -- libellés affichés, aucun secret
 	// Réglages › Conservation.
 	"brut": "Métriques brutes, durée", "agrege": "Métriques agrégées, durée", "logs": "Logs, durée", "audit": "Journal d'audit", "historique": "Alertes résolues et envois",
 	"max_brut_go": "Métriques brutes, plafond", "max_agrege_go": "Métriques agrégées, plafond", "max_logs_go": "Logs, plafond",
