@@ -7296,7 +7296,7 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 .ev-groupe > summary b::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--doux); }
 .ev-groupe[open] > summary b::before { content: "▾"; }
 .ev-groupe > summary:hover { background: var(--survol); }
-.ev-groupe > .ev-ligne { padding-left: 12px; box-shadow: inset 2px 0 0 var(--bord); }
+.ev-groupe > div.ev-ligne { padding-left: 12px; box-shadow: inset 2px 0 0 var(--bord); }
 .ev-machine { margin: 18px 0 6px; font-size: 14px; }
 /* Bases qui vont bien : une ligne chacune. */
 .bases-calmes { padding-bottom: 6px; }
