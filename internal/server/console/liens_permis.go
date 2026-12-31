@@ -35,28 +35,14 @@ func ouverteLimite(adresse string) bool {
 	if pagesFermees[u.Path] {
 		return false
 	}
-	morceaux := strings.Split(u.EscapedPath(), "/")
-	for _, p := range pagesLimite {
-		ps := strings.Split(p, "/")
-		if len(ps) != len(morceaux) {
-			continue
-		}
-		pareil := true
-		for i := range ps {
-			pareil = pareil && (ps[i] == morceaux[i] || ps[i] == "*" && morceaux[i] != "")
-		}
-		if pareil {
-			return true
-		}
-	}
-	return false
+	return correspond(u.EscapedPath(), pagesLimite)
 }
 
-// fermerLiens : dans une page rendue pour un compte limité, un lien vers une
-// page refusée devient du texte (onglets et boutons : cachés par la feuille
+// fermerLiens : dans une page rendue pour un compte limité ou un compte
+// lecture (SPEC § 571), un lien vers une page refusée devient du texte (onglets et boutons : cachés par la feuille
 // de style). Un seul endroit, plutôt qu'une condition par lien dans les
 // gabarits. Coût : une lecture de la page, pour ces comptes seulement.
-func fermerLiens(page []byte) []byte {
+func fermerLiens(page []byte, ouverte func(adresse string) bool) []byte {
 	const debut = `href="`
 	out := make([]byte, 0, len(page))
 	for {
@@ -72,7 +58,7 @@ func fermerLiens(page []byte) []byte {
 		// Seulement les liens <a> : ni feuille de style ni icône.
 		balise := page[max(0, bytes.LastIndexByte(page[:i], '<')):i]
 		lien := bytes.HasPrefix(balise, []byte("<a ")) || bytes.HasPrefix(balise, []byte("<a\n"))
-		if lien && !ouverteLimite(strings.ReplaceAll(string(page[i+len(debut):fin]), "&amp;", "&")) {
+		if lien && !ouverte(strings.ReplaceAll(string(page[i+len(debut):fin]), "&amp;", "&")) {
 			out = append(append(out, page[:i]...), "data-ferme"...)
 		} else {
 			out = append(out, page[:fin+1]...)

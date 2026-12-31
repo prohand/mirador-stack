@@ -63,6 +63,8 @@
 - Nom de machine ou de domaine affiché : `{{nomMachine …}}`, `{{motsMachines …}}` (liste), `{{nomDomaine …}}`, ou `{{ficheMachine …}}` à côté
   si le clic sert déjà ; un nom sans fiche redevient du texte. Page envoyée par `c.afficher`, sinon pas de lien (SPEC § 563).
 - Auteur affiché : `{{quiLisible …}}` (« admin », jamais « web:admin ») ; « jusqu'au » est suivi d'une date (`dateS`), pas d'une durée (SPEC § 570).
+- Compte « Lecture seule » : champs bloqués et liens fermés tout seuls à l'envoi de la page (`compte_lecture.go`). Nouvelle page `c.admin` en GET ou
+  nouvel envoi `c.lecture` / `c.limite` : l'ajouter à ses listes, `TestPagesAdmin` le vérifie (SPEC § 571).
 - Contraste : 4,5:1 pour les textes, 3:1 pour le bord des champs.
 - Largeurs : téléphone jusqu'à 640 px (tableaux en cartes), tablette de 641 à
   1199 px (tableaux resserrés). Vérifier 390, 768, 1024 et 1400 px : aucune page

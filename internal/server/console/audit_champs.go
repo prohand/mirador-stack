@@ -5,6 +5,7 @@ package console
 import (
 	"bytes"
 	"encoding/json"
+	"regexp"
 	"strings"
 
 	"mirador-stack/internal/i18n"
@@ -196,11 +197,28 @@ func actionPrecise(l ligneAudit) string {
 
 // jsonEtale : jsonLisible, un champ par ligne (« Détail » du journal).
 func jsonEtale(s string) string {
+	s = notesLisibles(s)
 	var b bytes.Buffer
 	if json.Indent(&b, []byte(s), "", "  ") != nil {
 		return jsonLisible(s)
 	}
 	return jsonLisible(b.String())
+}
+
+// noteJSON : le champ « note » d'une règle dans un texte JSON.
+var noteJSON = regexp.MustCompile(`"note": ?"(?:[^"\\]|\\.)*"`)
+
+// notesLisibles : les notes de règles sans leurs renvois internes (« SPEC § »),
+// comme sur la page de la règle (SPEC § 571). Affichage seulement : la base et
+// l'export CSV gardent le texte enregistré.
+func notesLisibles(s string) string {
+	if !strings.Contains(s, `"note"`) {
+		return s
+	}
+	return noteJSON.ReplaceAllStringFunc(s, func(m string) string {
+		i := strings.IndexByte(m[len(`"note"`):], '"') + len(`"note"`) + 1
+		return m[:i] + alertes.NoteLisible(m[i:len(m)-1]) + `"`
+	})
 }
 
 // jsonLisible : texte JSON où « < », « > » et « & » ne sont plus écrits en

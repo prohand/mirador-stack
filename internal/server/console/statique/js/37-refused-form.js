@@ -10,7 +10,9 @@
 // Jamais notés : mots de passe, codes, jetons, clés, champs « data-secret » et
 // adresses qui contiennent un mot de passe.
 (function () {
-  var CLE = "mirador-saisie", DUREE = 600000;
+  // Session finie pendant la saisie (SPEC § 571) : la page de connexion ne lit
+  // pas la note, elle sert donc au retour ; pour le même compte seulement.
+  var CLE = "mirador-saisie", DUREE = 600000, QUI = document.body.getAttribute("data-utilisateur");
   var SECRET = /(^|_)(code|jeton|token|cle|secret|mdp|passe|communaute|proxy)(_|$)/i, ADRESSE_SECRETE = /:\/\/[^\s/@]*:[^\s/@]*@/;
   var TEXTE = /^(text|search|url|email|tel|number|date|time|datetime-local|month|week|color|range)$/;
   function aCocher(c) { return c.type === "checkbox" || c.type === "radio"; }
@@ -91,7 +93,7 @@
     sessionStorage.removeItem(CLE);
   } catch (e) { note = null; /* stockage refusé : pas de reprise */ }
   var refus = document.querySelector("main > .message.erreur[data-refus]");
-  if (note && refus && Date.now() - note.le < DUREE) { remettre(note, refus); }
+  if (note && refus && note.qui === QUI && Date.now() - note.le < DUREE) { remettre(note, refus); }
   // Écouté sur la fenêtre, donc après tous les autres : un envoi arrêté
   // (confirmation, boîte du code 2FA) n'est pas noté.
   window.addEventListener("submit", function (e) {
@@ -106,6 +108,6 @@
     });
     if (!n) { return; }
     var sig = signature(f);
-    try { sessionStorage.setItem(CLE, JSON.stringify({ le: Date.now(), sig: sig, rang: semblables(sig).indexOf(f), champs: out })); } catch (err) { /* trop gros ou refusé : pas de reprise */ }
+    try { sessionStorage.setItem(CLE, JSON.stringify({ le: Date.now(), qui: QUI, sig: sig, rang: semblables(sig).indexOf(f), champs: out })); } catch (err) { /* trop gros ou refusé : pas de reprise */ }
   });
 })();

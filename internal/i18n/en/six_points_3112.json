@@ -1,0 +1,8 @@
+{
+  "Demander l'accès à un administrateur de Mirador.": "Ask a Mirador administrator for access.",
+  "La session avait expiré : rien n'a été enregistré.": "The session had expired: nothing was saved.",
+  "Lecture seule : seul un administrateur peut faire des changements ici.": "Read only: only an administrator can make changes here.",
+  "Page non autorisée": "Page not allowed",
+  "Revenir à la page précédente": "Back to the previous page",
+  "Session expirée : rien n'a été enregistré. La saisie revient après la connexion.": "Session expired: nothing was saved. Your input comes back after you sign in."
+}

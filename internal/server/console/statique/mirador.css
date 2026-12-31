@@ -3775,6 +3775,13 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
 
 /* « Vérifier maintenant » et prochain contrôle sur la page Alertes (SPEC § 184). */
 .message.attention { border-color: var(--attention-trait); color: var(--attention); background: var(--attention-fond); }
+/* Compte lecture (SPEC § 571) : mention en haut de la page, et champs bloqués
+   qui restent faciles à lire. */
+.message.lecture-seule { display: flex; align-items: center; gap: 8px; color: var(--texte); background: var(--carte); }
+.message.lecture-seule > .icone { flex: none; color: var(--doux); }
+:is(input, select, textarea):disabled { opacity: 1; color: var(--texte); -webkit-text-fill-color: var(--texte); background-color: var(--fond); cursor: not-allowed; }
+:is(input[type="checkbox"], input[type="radio"]):disabled { opacity: .65; }
+:is(input, textarea):disabled::placeholder { color: var(--pale); -webkit-text-fill-color: var(--pale); }
 .table-alertes .prochain-controle { display: block; font-size: 11px; color: var(--doux); white-space: nowrap; margin-top: 2px; }
 /* Toujours visible (SPEC § 464, retour du 27/12) ; avant : au survol seulement (§ 224.5). */
 /* Colonnes alignées d'une machine à l'autre (SPEC § 224.5) : largeurs fixes,
@@ -5721,7 +5728,7 @@ p.vide > .raison-vide { margin-top: 4px; }
 /* Compte limité (SPEC § 285) : lien vers une page refusée = simple texte ;
    onglet ou bouton = caché. */
 a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
-.onglets a[data-ferme], .segment a[data-ferme], a.bouton[data-ferme], .menu-actions a[data-ferme] { display: none; }
+.onglets a[data-ferme], .segment a[data-ferme], a.bouton[data-ferme], .menu-actions a[data-ferme], .voir-sante[data-ferme] { display: none; }
 
 /* Menus qui sortaient de l'écran du téléphone (SPEC § 285) : « Exporter » du
    schéma, « Affichage » des logs, « Importer » des tableaux. */

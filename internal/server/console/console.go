@@ -707,7 +707,7 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 		// version). Un compte lecture est refusé sans que rien ne soit lu
 		// (audit du 16/11, SPEC § 34).
 		if role == auth.RoleAdmin && u.Role != auth.RoleAdmin {
-			http.Error(w, q.T("réservé au rôle admin"), http.StatusForbidden)
+			c.refuser(q, "réservé aux administrateurs")
 			return
 		}
 		// Compte limité à un site ou à un groupe (SPEC § 176) : seulement les
@@ -718,7 +718,7 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 					http.Redirect(w, r, "/machines", http.StatusSeeOther)
 					return
 				}
-				http.Error(w, q.T("page non disponible pour un compte limité à un site ou à un groupe"), http.StatusForbidden)
+				c.refuser(q, "page non disponible pour un compte limité à un site ou à un groupe")
 				return
 			}
 			pr, err := c.perimetreDuCompte(r.Context(), p)
@@ -802,6 +802,17 @@ func (c *Console) versConnexion(w http.ResponseWriter, r *http.Request) {
 		}
 		vers := "/login"
 		if suite != "" {
+			vers += "?suite=" + url.QueryEscape(suite)
+		}
+		http.Redirect(w, r, vers, http.StatusSeeOther)
+		return
+	}
+	// Formulaire envoyé depuis une page (SPEC § 571) : rien n'est fait, on se
+	// connecte, puis la même page revient avec la saisie remise.
+	if pageVoulue(r) {
+		poserCookieReprise(w, "1", dureeReprise)
+		vers := "/login"
+		if suite := suiteLocale(pageDOrigine(r)); suite != "" {
 			vers += "?suite=" + url.QueryEscape(suite)
 		}
 		http.Redirect(w, r, vers, http.StatusSeeOther)
@@ -1020,7 +1031,7 @@ func (c *Console) dureeModeAdmin() time.Duration {
 // (10 min après le dernier code juste, comme le « sudo » de GitHub).
 func (c *Console) verifierCode(q *req) error {
 	if strings.TrimSpace(q.r.PostFormValue("code")) == "" {
-		if q.t.Before(q.s.AdminJusqua) && c.dureeModeAdmin() > 0 {
+		if q.admin() && q.t.Before(q.s.AdminJusqua) && c.dureeModeAdmin() > 0 {
 			return nil
 		}
 		// Aucun code saisi et mode fermé : message clair, et ce n'est pas
@@ -1030,7 +1041,7 @@ func (c *Console) verifierCode(q *req) error {
 	if err := c.verifierCodeFrais(q); err != nil {
 		return err
 	}
-	if d := c.dureeModeAdmin(); d > 0 {
+	if d := c.dureeModeAdmin(); d > 0 && q.admin() {
 		jusqua := q.t.Add(d)
 		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.AdminJusqua = jusqua })
 		q.s.AdminJusqua = jusqua

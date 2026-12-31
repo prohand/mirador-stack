@@ -212,7 +212,7 @@ func TestRoleAvantCorps(t *testing.T) {
 	b.post(cl, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
 	// Sans jeton CSRF : la réponse est celle du rôle, pas celle du jeton.
 	code, corps, _ := b.post(cl, "/updates/publish", url.Values{"x": {strings.Repeat("a", 4096)}})
-	if code != http.StatusForbidden || !strings.Contains(corps, "rôle admin") {
+	if code != http.StatusForbidden || !strings.Contains(corps, "réservé aux administrateurs") {
 		t.Fatalf("compte lecture : %d %q (rôle attendu avant le jeton)", code, corps)
 	}
 	// Rôle lecture : le sujet ntfy n'est pas montré.
