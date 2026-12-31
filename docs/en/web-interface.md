@@ -486,7 +486,8 @@ updates in Machines, silences in Alerts, items and labels.
 #### Mirador health
 
 This page watches Mirador itself: the server, the collectors, the agents, and what the server fetches from outside. A
-service is only marked as needing attention if the failure lasts.
+service is only marked as needing attention if the failure lasts. “Per machine” also says whether each agent's connection
+is [post-quantum](help.md#post-quantique).
 
 ### Pick machines in a form
 

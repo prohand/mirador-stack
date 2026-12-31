@@ -3,6 +3,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="{{statique "icones/icone-192.png"}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mirador">{{end}}
+{{/* Chiffrement de la liaison d'un agent (SPEC § 575) : .Echange et .PostQuantique. */}}{{define "liaison-agent"}}{{if not .Echange}}<span class="doux">{{t "inconnue"}}</span>{{else}}<span class="pastille{{if .PostQuantique}} ok{{else}} attention{{end}}">{{if .PostQuantique}}{{t "post-quantique"}}{{else}}{{t "classique"}}{{end}}</span> <small class="doux">{{.Echange}}</small>{{end}}{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
 {{define "code2fa-toujours"}}<label class="code toujours">{{t "Code 2FA"}} <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}" pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456"></label>{{end}}
 {{/* Toujours montré, même en mode administration, mais pas obligatoire (SPEC § 452). */}}{{define "code2fa-visible"}}<label class="code toujours">{{t "Code 2FA"}} <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123456"></label>{{end}}

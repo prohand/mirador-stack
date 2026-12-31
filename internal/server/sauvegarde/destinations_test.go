@@ -37,6 +37,9 @@ func serveurSFTP(t *testing.T, cleClient ssh.PublicKey) (string, string) {
 		}
 		return nil, nil
 	}}
+	// Seul échange accepté : l'envoi échoue si le client ne propose plus le
+	// post-quantique (SPEC § 575).
+	conf.KeyExchanges = []string{ssh.KeyExchangeMLKEM768X25519}
 	conf.AddHostKey(hote)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

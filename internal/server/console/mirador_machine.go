@@ -246,6 +246,8 @@ type ligneParMachine struct {
 	Agent, ClasseAgent   string // « 0.6.15 », « 0.6.14 · échec », « muette »
 	Racine, ClasseRacine string // « 0.6.15 », "" (non installé)
 	Releve, ClasseReleve string // « il y a 4 min · pare-feu, SMART »
+	Echange              string // liaison : « X25519MLKEM768 » ; "" inconnu (SPEC § 575)
+	PostQuantique        bool
 }
 
 // lignesParMachine : une ligne par machine avec agent, par nom.
@@ -258,7 +260,7 @@ func lignesParMachineL(avecAgent []flotte.InfoMachine, rs map[string]etatRacine,
 	T := func(s string) string { return i18n.T(lg, s) }
 	var out []ligneParMachine
 	for _, m := range avecAgent {
-		l := ligneParMachine{Machine: m.Nom, Agent: versionCourte(m.Version), ClasseAgent: "ok"}
+		l := ligneParMachine{Machine: m.Nom, Agent: versionCourte(m.Version), ClasseAgent: "ok", Echange: m.Echange, PostQuantique: m.PostQuantique()}
 		cm := cible
 		if m.VersionCible != "" {
 			cm = m.VersionCible

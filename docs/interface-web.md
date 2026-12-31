@@ -504,7 +504,8 @@ En bas de page, « Ailleurs dans mirador » mène aux réglages rangés avec ce 
 #### Santé de Mirador
 
 Cette page surveille Mirador lui-même : le serveur, les collecteurs, les agents, et ce que le serveur va chercher
-dehors. Un service n'y est marqué à regarder que si la panne dure.
+dehors. Un service n'y est marqué à regarder que si la panne dure. « Par machine » dit aussi si la liaison de chaque agent
+est [post-quantique](aide.md#post-quantique).
 
 ### Choisir des machines dans un formulaire
 

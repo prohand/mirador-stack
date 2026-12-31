@@ -216,6 +216,8 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		"echecs": derniere(essais.SerieEchecsSuite),
 		// Fin du certificat du site (sondes HTTPS, SPEC § 89).
 		"certif": derniere("mirador_sonde_certificat_fin_timestamp_seconds"),
+		// Échange de clés post-quantique (sondes HTTPS, SPEC § 575).
+		"pq": derniere("mirador_sonde_post_quantique"),
 	} {
 		ech, err := c.instant(ctx, expr, t)
 		if err != nil {
@@ -939,6 +941,14 @@ func (c *Console) nomsMachines(ctx context.Context) []string {
 	return out
 }
 
+// textePostQuantique : échange de clés d'un site HTTPS (SPEC § 575).
+func textePostQuantique(l i18n.Langue, oui bool) string {
+	if oui {
+		return i18n.T(l, "post-quantique : oui")
+	}
+	return i18n.T(l, "post-quantique : non")
+}
+
 // pucesSondeL : adresse courte et pastilles de la colonne « Cible » : ce qui
 // diffère des réglages par défaut, et les infos utiles lues pendant l'essai
 // (jours restants du certificat). Textes dans la langue l.
@@ -983,6 +993,9 @@ func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alert
 			}
 		} else if s.Certificat > 0 {
 			p = append(p, puceTache{i18n.Tf(l, "alerte certificat %d j", s.Certificat), ""})
+		}
+		if e, ok := lues["pq"][k]; ok && !math.IsNaN(e.Valeur) {
+			p = append(p, puceTache{textePostQuantique(l, e.Valeur == 1), ""})
 		}
 	case essais.DNS:
 		q := i18n.Tf(l, "demande %s", s.Question)

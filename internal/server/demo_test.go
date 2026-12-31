@@ -413,6 +413,7 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`UPDATE machines SET version_cible = '0.5.1', maj_echec = '0.5.1 : serveur injoignable après la mise à jour' WHERE nom = 'pve1'`)
 	// Agents récents (capacité « surveillance ») ; pve1 valide ses services un par un.
 	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'surveillance,elements,verifier'`)
+	_, _ = s.db.Exec(`UPDATE machines SET echange_tls = CASE WHEN nom = 'nas-backup' THEN '' WHEN nom = 'vps-web' THEN 'X25519' ELSE 'X25519MLKEM768' END`)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par)
 		SELECT 'config_agent:machine:' || id, '{"systemd_ignorer":["fwupd-refresh.service"],"systemd_surveiller":["cron.service","nginx.service","ssh.service"],"systemd_validation":true,"ignorer_interfaces":["ens19"],"certificats_ajout":["/etc/nginx/ssl/*.crt"]}', ?, 'demo'
 		FROM machines WHERE nom = 'pve1'`, now.Unix())
@@ -830,6 +831,7 @@ func TestDemoInterface(t *testing.T) {
 			vals := map[string]float64{"mirador_sonde_succes": 1, "mirador_sonde_duree_secondes": x.duree, "mirador_sonde_lente": 0, "mirador_sonde_code_http": 200}
 			if x.nom == "Home Assistant" {
 				vals["mirador_sonde_tls_ancien"], vals["mirador_sonde_hsts"] = 1, 0
+				vals["mirador_sonde_post_quantique"] = 1
 				vals["mirador_sonde_certificat_fin_timestamp_seconds"] = float64(now.Add(62*24*time.Hour + time.Hour).Unix())
 			}
 			for nom, v := range vals {

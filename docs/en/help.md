@@ -1948,6 +1948,23 @@ the state of the collector: it may be stopped, or cut off from the network.
 On the “Response time” chart of the probe's page, hover to read a value, drag to zoom, double-click to go back. The
 slow threshold is written under the title, and drawn in red when it's close to the measurements.
 
+<a id="post-quantique"></a>
+#### Post-quantum connection: yes or no
+
+Someone can record an encrypted exchange today and read it years from now with a quantum computer. A **post-quantum**
+key exchange (`X25519MLKEM768`) prevents this. Mirador shows where it is in place:
+
+- **sites followed by an HTTPS probe**: “post-quantum: yes” or “no”, on the Probes page and on the page of the probe;
+- **agents and collectors**: on the machine page, under “Machine details”;
+- **all the agents at once**: on the Mirador health page, “post-quantum” counter and “Connection” column.
+
+There is nothing to turn on in Mirador: the agent and the server choose it by themselves. “Classical” or “no” is not a
+failure, the exchange is still encrypted. It means that the web server or proxy on the other side is too old, or that its
+list of key exchanges was shortened by hand. “Unknown”: the agent needs an update.
+
+Fix it before the end of 2027: [NIST](https://csrc.nist.gov/projects/crypto-transitions) asks everyone to leave elliptic
+curves smaller than 384 bits by then, the ones most classical exchanges use.
+
 #### Follow a lot of probes
 
 Mirador accepts 1,000 probes at most. Above 30, the Probes page groups them by machine, or by target address for

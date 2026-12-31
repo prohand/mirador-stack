@@ -134,8 +134,10 @@ type LimitesSeries struct {
 }
 
 // SeriesParSonde : séries d'une sonde au plus, en pratique (succès,
-// durée, lente, code HTTP, certificat, erreur(s) récentes).
-const SeriesParSonde = 8
+// durée, lente, échecs de suite, code HTTP, certificat et son seuil, vieux TLS,
+// HSTS, post-quantique, erreur(s) récentes). 8 avant le SPEC § 575 : 1 000
+// sondes HTTPS dépassaient déjà le total permis.
+const SeriesParSonde = 12
 
 // LimitesSeriesDefaut : un agent produit ~600 à 1 000 séries ; 40 000 au
 // total tiennent dans le budget mémoire mesuré (~100 Mo pour 30 000, § 16.1).

@@ -48,6 +48,9 @@ type donneesFiche struct {
 	Retour     string
 	// Sonde : formulaire « Modifier la sonde » (retour du 19/11).
 	Sonde *essais.Sonde
+	// PostQuantique : « post-quantique : oui », « non » ; vide : pas lu ou pas
+	// un site HTTPS (SPEC § 575).
+	PostQuantique string
 	// « Vérifier maintenant » (SPEC § 108) : possible, sinon pourquoi ;
 	// EnEssai : page ouverte juste après une demande (mise à jour seule).
 	Verifiable    bool
@@ -202,6 +205,12 @@ func (c *Console) ficheElement(q *req, cle string) {
 			// suivante, sinon des points isolés, sans trait entre eux.
 			if intervalle >= 4*time.Minute {
 				mesures = fmt.Sprintf("last_over_time(%s[%ds])", mesures, int((intervalle + 2*time.Minute).Seconds()))
+			}
+			if d.Sonde.Type == essais.HTTP && strings.HasPrefix(d.Sonde.Cible, "https://") {
+				if v, ok := instant(`max(last_over_time(mirador_sonde_post_quantique{sonde="` + echapperPromQL(e.Nom) + `",instance="` +
+					echapperPromQL(instanceDe(*d.Sonde)) + `",cible="` + echapperPromQL(d.Sonde.Cible) + `"}[` + fenetreSondes + `]))`); ok {
+					d.PostQuantique = textePostQuantique(q.l, v == 1)
+				}
 			}
 		}
 		d.SeuilLente = q.V(durees.Mesure(lente.Seconds()))
