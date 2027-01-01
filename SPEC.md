@@ -2039,7 +2039,7 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 ## 605. Relecture du trafic web avant la fusion (demande du 01/01) **[À valider]**
 
 - **Part de l'application** : avec un journal qui ne donne jamais son temps (Traefik en texte, Nginx Proxy Manager), un refus rendu par le proxy seul faisait écrire « 0 % du temps, pas à cause de l'application ». Sans ce temps, la part n'est plus dite, ni dans la page ni par l'agent.
-- **Longue liste « tout sauf »** : au-delà de 600 octets, l'agent ignorait tout le filtre et envoyait des requêtes au hasard. La limite passe à 2 000 octets ; au-delà, les listes les plus longues restent au serveur, qui fait ce tri ; le compte peut alors être une estimation (« ~ »).
+- **Longue liste « tout sauf »** : au-delà de 600 octets, l'agent ignorait tout le filtre et envoyait des requêtes au hasard. La limite passe à 2 000 octets ; au-delà, les listes les plus longues restent au serveur, qui fait ce tri ; le compte peut alors être une estimation (« ≈ »).
 - **Résumé des requêtes** : sur un site calme, il restait caché ou en retard sur le tableau. Il se met à jour 5 s après au plus tard, et dès que la souris ou le clavier quitte le bloc.
 - **nginx, format personnalisé sans guillemets** : avec deux serveurs essayés (« 502, 200 »), un code ou une taille était pris pour un temps, et une grande valeur faisait refuser tout le relevé. La liste est lue en entier ; un temps impossible est ignoré.
 
