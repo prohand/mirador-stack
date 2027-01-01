@@ -61,6 +61,56 @@ func (c *Console) vuInternet(ctx context.Context, d *donneesMail, t time.Time) {
 	}
 }
 
+// lireEtatMail : ce que montre l'onglet État.
+func (c *Console) lireEtatMail(ctx context.Context, d *donneesMail, t time.Time) {
+	for _, x := range d.E.Conteneurs {
+		if x.Etat != "running" {
+			d.Arretes++
+		}
+	}
+	d.Domaines = c.domainesMail(ctx, d.E)
+	c.vuInternet(ctx, d, t)
+}
+
+// pastilleEtatMail : le chiffre de l'onglet État. Conteneurs arrêtés, noms
+// inverses et certificats d'abord ; la mise à jour seule reste en bleu (SPEC § 596).
+func pastilleEtatMail(d donneesMail, l i18n.Langue) (p pastilleOnglet) {
+	corriger, revoir := 0, 0
+	compter := func(x dnspublic.Point) {
+		switch x.Etat {
+		case dnspublic.Erreur:
+			corriger++
+		case dnspublic.Attention:
+			revoir++
+		}
+	}
+	for _, s := range d.V {
+		if !s.Attente && !s.Interne && len(s.Adresses) == 0 {
+			revoir++ // aucune adresse dans le DNS
+		}
+		for _, a := range s.Adresses {
+			compter(a.P)
+		}
+		for _, x := range s.Ports {
+			compter(x.P)
+		}
+	}
+	for _, a := range d.Envoi {
+		compter(a.P)
+	}
+	p.ajouter(d.Arretes, true, accorderTexteL(l, i18n.Tf(l, "%d conteneur(s) arrêté(s)", d.Arretes)))
+	p.ajouter(corriger, true, i18n.Tf(l, "%d à corriger", corriger))
+	p.ajouter(revoir, false, i18n.Tf(l, "%d à revoir", revoir))
+	if d.E.Retard() {
+		seule := p.N == 0
+		p.ajouter(1, false, i18n.T(l, "Mise à jour disponible"))
+		if seule {
+			p.Classe = "info"
+		}
+	}
+	return p
+}
+
 func rangerAdresses(l []adresseVue) { // IPv4 d'abord
 	slices.SortFunc(l, func(a, b adresseVue) int {
 		return cmp.Or(cmp.Compare(strings.Count(a.Adresse, ":"), strings.Count(b.Adresse, ":")), strings.Compare(a.Adresse, b.Adresse))

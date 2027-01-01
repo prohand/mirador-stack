@@ -123,7 +123,7 @@ func TestPageMail(t *testing.T) {
 	pageContient(t, page("/mail?vue=file"), []string{"délai dépassé", "x@<wbr>example.<wbr>net"}, nil)
 	pageContient(t, page("/mail?vue=quarantaine"), []string{"Colis", "virus", srv.URL + "/quarantine"}, nil)
 	pageContient(t, page("/mail?vue=protection"), []string{`href="/address?ip=203.0.113.66"`, "Recipient address rejected: Access denied", "Liste illisible", `href="/mail?compte=alice%40example.org"`}, nil)
-	pageContient(t, page("/mail?vue=etat"), []string{"unbound-mailcow", "1 arrêté", "66%", "vérification en attente", "adresses bloquées"}, nil)
+	pageContient(t, page("/mail?vue=etat"), []string{"unbound-mailcow", "1 arrêté", "66 %", "vérification en attente", "adresses bloquées"}, nil)
 	pageContient(t, page("/mail?vue=boites"), []string{"96 %", "<s>SMTP</s>", "</span>IMAP</span>", "TLS exigé pour envoyer", "Protocole barré", "alice@example.org", "Allumer les actions"}, []string{"Couper l'envoi", "boites=toutes"})
 	pageContient(t, page("/mail?vue=boites&boite=alice%40example.org"), []string{"30 jours", "203.0.113.4", "SMTP"}, nil)
 	pageContient(t, page("/mail?etat=rejete&etat=attente"), []string{"pub@example.com", "x@example.net"}, nil)

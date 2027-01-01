@@ -1933,3 +1933,15 @@ Les pages qui faisaient encore autrement que les autres.
 - **Fiche d'un domaine** : chemin « Domaines › » en haut, comme les autres fiches.
 
 **Menaces** : aucune nouvelle entrée, mêmes lectures et mêmes droits. **Coût** : aucun sur le serveur ; `graphes.js` prend 0,4 Ko de plus compressé. **Tests** : `TestPresentation595`, `TestPlacePrevueNonMesuree`, `TestFormater`.
+
+## 596. Problèmes cachés et retouches (demande du 01/01) **[À valider]**
+
+- **Schéma réseau** : les sous-réseaux IPv6 ne sont pas dessinés, mais leurs conflits et leurs appareils inconnus sont comptés (« dont 1 en IPv6 »). Avant, le schéma disait 0 conflit et l'IPAM 1.
+- **Messagerie, onglet État** : la pastille compte les conteneurs arrêtés, les noms inverses et les certificats à corriger (rouge) ou à revoir (orange), en plus de la mise à jour (bleu si elle est seule). Le détail est dans la bulle. Un nom pas encore vérifié, ou qui donne une adresse privée, ne compte pas.
+- **Fiche d'une machine** : « 1 en échec » sur le bloc Sondes replié ; « 1 ping » n'est plus en vert.
+- **Quarantaine** : la liste change dès qu'on choisit le domaine ou le tri.
+- **Onglet Système au téléphone** : une rangée qui défile, les problèmes d'abord ; « 3 » au lieu de « 3 tâches » sous « Tâches planifiées ».
+- **Textes** : « 65 Go / 105 Go », « 62 % », « 6 604 kWh », et « Stalwart » écrit une fois.
+- **Apparence Sobre** : la rangée de chiffres ne fait plus déborder le Schéma réseau au téléphone (défaut plus ancien, trouvé pendant les contrôles).
+
+**Menaces** : aucune nouvelle entrée, mêmes droits. **Coût** : une lecture de plus du dernier relevé DNS, déjà en base, à l'ouverture de Messagerie (page entière en 2,5 ms sur la démonstration). **Tests** : `TestSchemaConflitIPv6`, `TestPastilleEtatMail`, `TestTailleDF`, `TestPucesSobreDefilent`, `TestMailTiers`.

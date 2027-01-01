@@ -2,7 +2,11 @@
 
 package console
 
-import "mirador-stack/internal/i18n"
+import (
+	"strconv"
+
+	"mirador-stack/internal/i18n"
+)
 
 // Résumé de l'onglet « Système » d'une machine (demande du 20/12, SPEC
 // § 248.2) : une tuile par bloc (paquets, services, tâches, PBS), le
@@ -97,7 +101,7 @@ func tuileTachesL(ta *donneesTaches, l i18n.Langue) (tuileSysteme, bool) {
 	}
 	n := len(ta.Suivies) + len(ta.Detectees)
 	t := tuileSysteme{Titre: i18n.T(l, "Tâches planifiées"), Ancre: "taches",
-		Valeur: i18n.Pluriel(l, float64(n), i18n.Tf(l, "%d tâche(s)", n))}
+		Valeur: strconv.Itoa(n)} // le titre dit déjà « tâches »
 	if ta.NbProbleme > 0 {
 		t.Note, t.Classe = i18n.Tf(l, "%d à regarder", ta.NbProbleme), "critique"
 	}

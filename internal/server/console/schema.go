@@ -471,10 +471,10 @@ type cadreLogique struct {
 func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ipam.Donnees, ms []flotte.InfoMachine, etats etatsAlertes) {
 	var cadres []cadreLogique
 	index := map[netip.Prefix]int{}
-	nbIPv6 := 0
+	ipv6 := map[netip.Prefix]bool{} // pas dessinés, mais leurs problèmes comptent (SPEC § 596)
 	for _, r := range reseauxDuSite(donnees, e.site, ms) {
 		if !r.Prefixe.Addr().Is4() {
-			nbIPv6++
+			ipv6[r.Prefixe] = true
 			continue
 		}
 		index[r.Prefixe] = len(cadres)
@@ -489,9 +489,20 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 	publiques := map[string]*cadreLogique{}
 	var sitesPub []string
 	vues := map[netip.Addr]bool{}
-	nbVues, nbInconnues, nbConflits := 0, 0, 0
+	nbVues, nbInconnues, nbConflits, conflitsIPv6 := 0, 0, 0, 0
 	for _, a := range donnees.Toutes() { // triées par adresse, la plus récente d'abord
 		if a.Libre || vues[a.IP] {
+			continue
+		}
+		if r, ok := donnees.ReseauDe(a.IP); ok && ipv6[r.Prefixe] {
+			vues[a.IP] = true
+			if a.Inconnue() {
+				nbInconnues++
+			}
+			if a.Conflit {
+				nbConflits++
+				conflitsIPv6++
+			}
 			continue
 		}
 		if !ipam.Privee(a.IP) {
@@ -534,14 +545,18 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 	}
 	// Chiffres du haut.
 	bas := q.T("IPv4 dans l'IPAM")
-	if nbIPv6 > 0 {
-		bas = accorderTexteL(q.l, q.Tf("+ %d en IPv6 (voir l'IPAM)", nbIPv6))
+	if len(ipv6) > 0 {
+		bas = accorderTexteL(q.l, q.Tf("+ %d en IPv6 (voir l'IPAM)", len(ipv6)))
+	}
+	basConflits := q.T("même adresse, plusieurs MAC")
+	if conflitsIPv6 > 0 {
+		basConflits = q.Tf("dont %d en IPv6 (voir l'IPAM)", conflitsIPv6)
 	}
 	d.Chiffres = []chiffreSchema{
 		{Titre: q.T("Sous-réseaux"), Valeur: strconv.Itoa(len(index)), Bas: bas, Lien: "/ipam"},
 		{Titre: q.T("Adresses vues"), Valeur: strconv.Itoa(nbVues), Bas: q.T("dans ces sous-réseaux"), Lien: "/ipam/subnet?p=toutes"},
 		{Titre: q.T("Appareils inconnus"), Valeur: strconv.Itoa(nbInconnues), Bas: q.T("ni machine du parc, ni nom"), Lien: "/ipam/subnet?p=toutes&f=inconnues"},
-		{Titre: q.T("Conflits"), Valeur: strconv.Itoa(nbConflits), Bas: q.T("même adresse, plusieurs MAC"), Lien: "/ipam/subnet?p=toutes&f=conflits"},
+		{Titre: q.T("Conflits"), Valeur: strconv.Itoa(nbConflits), Bas: basConflits, Lien: "/ipam/subnet?p=toutes&f=conflits"},
 	}
 	if nbInconnues > 0 {
 		d.Chiffres[2].Classe = "attention"

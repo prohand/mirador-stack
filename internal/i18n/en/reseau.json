@@ -180,6 +180,7 @@
   "Dit seulement à Mirador comment lire le journal ; la ligne entière (log_format …) est acceptée.": "Only tells Mirador how to read the log; the whole line (log_format …) is accepted.",
   "DNS donné": "DNS given",
   "donner le nom « %s » à son adresse côté LAN dans l'IPAM (ou en alias dans UniFi) pour le relier à son switch": "give the name “%s” to its LAN-side address in the IPAM (or as an alias in UniFi) to link it to its switch",
+  "dont %d en IPv6 (voir l'IPAM)": "including %d in IPv6 (see the IPAM)",
   "dossier partagé de %s": "shared folder of %s",
   "Débit": "Throughput",
   "Débit de la dernière heure": "Throughput over the last hour",

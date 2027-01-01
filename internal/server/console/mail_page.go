@@ -217,6 +217,8 @@ type donneesMail struct {
 	T rapportsMail
 	Q quarantaineMail
 	V []serveurVu // onglet État (SPEC § 475)
+	// OngletEtat : ce qui est à corriger dans l'onglet État (SPEC § 596).
+	OngletEtat pastilleOnglet
 	// Envoi : adresses qui envoient vraiment (§ 480) ; Auto : § 481.
 	Envoi []adresseVue
 	Auto  []reglageAuto
@@ -384,13 +386,7 @@ func (c *Console) pageMail(q *req) {
 	case "reglages":
 		err = c.reglagesMail(q, &d)
 	case "etat":
-		for _, x := range d.E.Conteneurs {
-			if x.Etat != "running" {
-				d.Arretes++
-			}
-		}
-		d.Domaines = c.domainesMail(ctx, d.E)
-		c.vuInternet(ctx, &d, q.t)
+		c.lireEtatMail(ctx, &d, q.t)
 		for _, x := range d.Domaines {
 			for _, y := range x.Changements {
 				if y.Quoi == dnspublic.QuoiAdresse { // un site, pas un mail : page Domaines
@@ -404,6 +400,13 @@ func (c *Console) pageMail(q *req) {
 	if err != nil {
 		c.erreurMail(q, err)
 		return
+	}
+	if d.Pret {
+		x := d // les autres onglets ne montrent que le nombre
+		if d.Vue != "etat" {
+			c.lireEtatMail(ctx, &x, q.t)
+		}
+		d.OngletEtat = pastilleEtatMail(x, q.l)
 	}
 	c.rendre(q, "mail", "Messagerie", "mail", d)
 }
