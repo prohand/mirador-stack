@@ -580,6 +580,7 @@
   "Domotique": "Home automation",
   "données": "data",
   "Données absentes depuis %s": "No data for %s",
+  "dont %d": "including %d",
   "dont %d en root": "%d of them as root",
   "dont critiques": "critical",
   "Dossiers de sauvegarde": "Backup folders",

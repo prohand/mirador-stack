@@ -1890,3 +1890,20 @@ Suite des § 304 et 590. Une adresse à tester peut porter un jeton (`https://h�
 **Limites** : un jeton dans le chemin (`/hook/abc123`) n'est pas reconnu. Une requête écrite par un administrateur, et la liste des étiquettes qui l'aide, gardent l'adresse entière. Les lignes déjà écrites dans les logs par le collecteur restent jusqu'à la fin de leur durée de garde : si une adresse d'exporteur porte une clé, la changer.
 
 **Menaces** : un compte en lecture, ou une personne qui reçoit un fichier de modèle, n'apprend plus le jeton. **Coût** : une recherche de texte par étiquette affichée, aucune copie s'il n'y a rien à couper ; un nettoyage de l'audit, une seule fois. **Tests** : `TestCourbesSansJeton`, `TestModeleExporteSansJeton`, `TestPagesModelesSansJeton`, `TestNettoyerAuditModeles`, `TestErreurSansCle`.
+
+## 593. Huit retouches de présentation (demande du 01/01) **[À valider]**
+
+- **Conteneurs au téléphone** : le nom à gauche, l'état à droite, sur chaque carte. Avant, la pastille d'état décalait le nom.
+- **Cybersécurité** : les six chiffres sont sur la même ligne. « 18 graves » est écrit en toutes lettres sur l'onglet et « dont 18 graves » sous les 60 points : le 18 du menu se comprend.
+- **Sondes** : une sonde qui va bien tient sur une ligne. Ses heures d'essai sont en info-bulle et dans « ⋯ », avec « Vérifier maintenant ». Les sondes en échec, lentes, muettes, en retard ou jamais essayées gardent les heures et le bouton. Recherche et choix de la vue sur une seule ligne.
+- **Tableaux** : « Installer » en blanc, « Aperçu » en lien. Le bleu reste pour « Nouveau tableau ».
+- **Machines** : cartes de même largeur, et les sites de une à cinq machines se suivent sur la même ligne. L'ordre du clavier ne change pas. Un collecteur sans équipement ni mesure prend une petite carte.
+- **Deuxième rangée d'onglets** : texte souligné (Cybersécurité, Historique, Agents, Réglages…). Ardoise, Sobre et Éditorial soulignent déjà la première : la deuxième y reste en cases.
+- **Chiffres en haut de page** : le même bandeau partout sur ordinateur, avec un voyant ; les pastilles restent au téléphone.
+- **Blocs à déplier** : le même chevron partout, à la place du triangle noir.
+
+**Choix** : une place par nombre de tuiles, calculée par le serveur (`Colonnes`), et la grille de la page fait le reste, sans script. Écarté : deux lignes de chiffres par sonde, ou les heures retirées tout à fait.
+
+**Limites** : un site peut monter à côté d'un plus petit s'il tient dans la place libre : l'ordre à l'écran n'est alors plus tout à fait alphabétique. Un ancien Safari peut garder son triangle.
+
+**Menaces** : aucune nouvelle entrée ; « Vérifier maintenant » envoie le même formulaire, avec les mêmes droits. **Coût** : deux images de 200 octets, gardées par le navigateur ; aucune requête ni calcul de plus sur le serveur. **Tests** : `TestSondesSobres`, `TestColonnesDesSites`, `TestPresentation593`.

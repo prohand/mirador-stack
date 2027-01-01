@@ -47,6 +47,7 @@ type ligneSonde struct {
 	// Couleurs (retour du 19/11, SPEC § 70) : trait de la ligne (ok, lente,
 	// echec), pastille du type, disponibilité (ok, attention, erreur).
 	ClasseLigne string
+	EnVue       bool // heures et bouton « Vérifier » sur la ligne : sonde à regarder ou pas encore essayée
 	DispoClasse string
 	// Frise : les 24 dernières heures, une case par heure (SPEC § 339).
 	Frise template.HTML
@@ -449,6 +450,7 @@ func (c *Console) pageSondes(q *req) {
 			continue
 		}
 		l.ClasseLigne = map[int]string{bilanOK: "ok", bilanLente: "lente", bilanEchec: "echec", bilanMuette: "muette", bilanPause: "pause"}[bilan]
+		l.EnVue = bilan != bilanOK && bilan != bilanPause
 		l.TriEtat = strconv.Itoa(map[int]int{bilanEchec: 0, bilanMuette: 1, bilanLente: 2, bilanSansEssai: 3, bilanOK: 4, bilanPause: 5}[bilan])
 		if bilan == bilanOK || bilan == bilanLente {
 			l.TriDuree = strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 1, 64)
@@ -463,6 +465,7 @@ func (c *Console) pageSondes(q *req) {
 				l.Prochain = ""
 			case passe: // collecteur en retard (marge d'envoi passée)
 				l.Prochain = q.Tf("En retard (prévu vers %s)", prochain)
+				l.EnVue = true // dernier essai bon, mais plus rien depuis : à voir
 			}
 		}
 		if v, ok := lues["dispo"][k]; ok && !math.IsNaN(v.Valeur) {
