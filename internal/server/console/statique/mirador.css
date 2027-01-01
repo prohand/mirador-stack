@@ -6633,6 +6633,9 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
   /* Cinq ou six cases : une seule ligne sur ordinateur, trois par ligne sur tablette (sinon les mots sont coupés). */
   main :is(.flux-cases:not(.bl-cases), .blocs-accueil .kpis, .cases-cyber) { --case: 120px; }
   @media (max-width: 1199px) { main :is(.flux-cases:not(.bl-cases), .blocs-accueil .kpis, .cases-cyber) { --case: 30%; } }
+  /* Une case de plus par moments (Sondes : « En problème », « Pas encore essayées ») : elle ne passe pas seule à la ligne (SPEC § 598). */
+  main :is(.resume-alertes, .kpis):has(> :nth-child(6)) { --case: 120px; }
+  @media (max-width: 1199px) { main :is(.resume-alertes, .kpis):has(> :nth-child(6)) { --case: 30%; } }
   .page-flux .flux-case .flux-spark { top: auto; bottom: 18px; } /* à côté du chiffre : le nom est maintenant au-dessus */
   /* Le nom d'abord, puis le chiffre. */
   main .flux-cases > .flux-case > span { display: block; order: -1; margin-bottom: 4px; } main .flux-cases > .flux-case > span::first-letter { text-transform: uppercase; }
