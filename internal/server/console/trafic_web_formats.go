@@ -34,7 +34,7 @@ type aideTW struct {
 // reconnu d'office par l'agent : rien à saisir dans « Format » ensuite.
 var lignesAideTW = map[string][]string{
 	"nginx": {
-		`log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';`,
+		`log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host app="$upstream_response_time" entete="$upstream_header_time"';`,
 		`access_log /var/log/nginx/access.log mirador;`,
 	},
 	"apache": {

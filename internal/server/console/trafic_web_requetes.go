@@ -21,7 +21,6 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 
 	"mirador-stack/internal/durees"
-	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/direct"
@@ -57,8 +56,12 @@ const (
 // methodesRQ : méthodes proposées dans le filtre.
 var methodesRQ = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "PROPFIND"}
 
-// pucesRQ : un filtre actif, avec le lien qui le retire.
-type puceRQ struct{ Nom, Valeur, Retirer string }
+// puceRQ : un filtre actif, avec le lien qui le retire, et celui qui
+// l'inverse (« seulement » ou « tout sauf », SPEC § 602 ; vide : sans objet).
+type puceRQ struct {
+	Nom, Valeur, Retirer, Inverser string
+	Sauf                           bool
+}
 
 // donneesRequetesTW : la page Requêtes.
 type donneesRequetesTW struct {
@@ -93,6 +96,14 @@ type donneesRequetesTW struct {
 	Erreurs             []ligneErreurRQ
 	Perdues             int
 	ErreursMax          bool // 500 lignes montrées : il y en a peut-être d'autres
+	// SPEC § 602 : champs cachés du formulaire (« sauf », « qui »), raccourcis
+	// (sans les robots, sans mon adresse), et recherches enregistrées.
+	Caches      [][2]string
+	Raccourcis  []lienFlux
+	Requete     string
+	Filtree     bool // filtre ou pays : toutes les requêtes ne passent pas
+	Recherches  []raccourciLogs
+	AvecOrigine bool // au moins une ligne dit qui a répondu (vue « 24 h »)
 }
 
 // ligneErreurRQ : une 5xx gardée, prête pour la page.
@@ -100,6 +111,11 @@ type ligneErreurRQ struct {
 	Heure, Machine, Site, Methode, Chemin, Duree, Taille, Client, Pays, PaysCode, Logiciel  string
 	Code                                                                                    int
 	LienMachine, LienSite, LienMethode, LienChemin, LienCode, LienClient, LienPays, LienLog string
+	Reponse, LienQui, App                                                                   string // SPEC § 599
+	T                                                                                       int64
+	Secondes, SecondesApp                                                                   float64
+	Origine                                                                                 int
+	SiteBrut                                                                                string
 	Lente                                                                                   bool
 }
 
@@ -116,45 +132,6 @@ type bloquerRQ struct {
 	Deja               bool   // déjà ajoutée à la main
 	Protegee           string // raison pour laquelle elle ne sera jamais bloquée
 	Retour             string // page à rouvrir après l'ajout
-}
-
-// etatRQ : les filtres de la page : ceux des agents, plus la machine et le
-// pays (appliqué par le serveur seul, SPEC § 219.17).
-type etatRQ struct {
-	machine, pays string
-	vue24h        bool // vue « Erreurs 5xx (24 h) »
-	f             protocole.FiltreDirect
-}
-
-// valeurs : les filtres sous forme d'adresse.
-func (e etatRQ) valeurs() url.Values {
-	v := e.f.Valeurs()
-	if e.machine != "" {
-		v.Set("machine", e.machine)
-	}
-	if e.pays != "" {
-		v.Set("pays", e.pays)
-	}
-	if e.vue24h {
-		v.Set("vue", "24h")
-	}
-	return v
-}
-
-// lien : adresse de la page avec un filtre changé (val "" : retiré).
-func (e etatRQ) lien(cle, val string) string {
-	v := e.valeurs()
-	if cle != "" {
-		if val == "" {
-			v.Del(cle)
-		} else {
-			v.Set(cle, val)
-		}
-	}
-	if len(v) == 0 {
-		return "/web-traffic/requests"
-	}
-	return "/web-traffic/requests?" + v.Encode()
 }
 
 // pageRequetesTW : GET /web-traffic/requests.
@@ -174,14 +151,15 @@ func (c *Console) pageRequetesTW(q *req) {
 	}
 	pays := c.paysTW(ctx)
 	r.GeoIP = pays != nil
-	if r.GeoIP {
-		r.Pays = lirePaysRQ(v)
+	reg, err := traficweb.Lire(ctx, c.db)
+	r.Erreurs24h = err == nil && reg.Erreurs24h && !reg.SansDetail
+	e := lireEtatRQ(v)
+	e.machine = r.Machine
+	if !r.GeoIP {
+		e.pays, e.saufPays = "", ""
 	}
-	if reg, err := traficweb.Lire(ctx, c.db); err == nil {
-		r.Erreurs24h = reg.Erreurs24h && !reg.SansDetail
-	}
-	r.Vue24h = r.Erreurs24h && v.Get("vue") == "24h"
-	e := etatRQ{machine: r.Machine, pays: r.Pays, f: r.Filtre, vue24h: r.Vue24h}
+	e.vue24h = e.vue24h && r.Erreurs24h
+	r.Pays, r.Vue24h = e.pays, e.vue24h
 	r.Onglet = ongletsTW{Actif: "requetes", LienTrafic: "/web-traffic?periode=direct", LienRequetes: e.lien("", ""),
 		LienSources: "/web-traffic/sources", ACorriger: d.Resume.ACorriger}
 	if r.Machine != "" {
@@ -210,35 +188,16 @@ func (c *Console) pageRequetesTW(q *req) {
 		r.Logiciels = append(r.Logiciels, [2]string{l, l})
 	}
 	// Puces : les filtres actifs, chacun avec son ✕.
-	vals := e.valeurs()
-	for _, x := range [][2]string{{"machine", q.T("machine")}, {"site", q.T("site")}, {"codes", q.T("codes")}, {"methode", q.T("méthode")},
-		{"chemin", q.T("chemin")}, {"client", q.T("client")}, {"pays", q.T("Pays")}, {"logiciel", q.T("logiciel")}, {"lent", q.T("plus lent que")}} {
-		val := vals.Get(x[0])
-		if val == "" {
-			continue
-		}
-		switch x[0] {
-		case "codes":
-			if val == "err" {
-				val = q.T("erreurs (4xx, 5xx)")
-			}
-		case "lent":
-			val += " ms"
-		case "pays":
-			val = drapeau(val) + " " + val
-		case "logiciel":
-			for _, l := range r.Logiciels {
-				if l[0] == val {
-					val = l[1]
-				}
-			}
-		}
-		r.Puces = append(r.Puces, puceRQ{x[1], val, e.lien(x[0], "")})
+	r.Puces = e.puces(q, r.Logiciels)
+	r.Filtree = !f.Vide() || e.pays != "" || e.saufPays != ""
+	r.preparerSauf(q, e, traficweb.ClientSelon(reg.Adresses, q.ip.Unmap().String()))
+	if r.Recherches, err = c.recherchesWeb(ctx, q.u.ID); err != nil {
+		c.journal.Error("recherches de la page Requêtes HTTP", "erreur", err)
 	}
 	if q.admin() && len(r.Puces) > 0 { // sans filtre : rien à surveiller de précis
 		r.LienAlerte = "/rules/new?" + lienRegleRQ(e).Encode() + "#perso"
 		r.Partielle = f.Methode != "" || f.Chemin != "" || f.Client != "" || f.Logiciel != "" || r.Pays != "" ||
-			(f.Code != "" && f.Code != "err" && !strings.HasSuffix(f.Code, "xx"))
+			f.Qui != "" || e.sauf() || (f.Code != "" && f.Code != "err" && !strings.HasSuffix(f.Code, "xx"))
 	}
 	if a, err := netip.ParseAddr(f.Client); err == nil && !r.SansClient {
 		r.Bloquer = c.bloquerRQ(q, a.Unmap(), e.lien("", ""))
@@ -291,6 +250,7 @@ type lecteurRQ struct {
 	f     protocole.FiltreDirect
 	texte string // f.Texte()
 	pays  string // code du pays (« FR ») ; "" : tous
+	sauf  string // pays écartés (SPEC § 602)
 	k     cumulTW
 	// tampon : lignes de la seconde, réutilisées d'une seconde à l'autre
 	// (retour du 19/12, SPEC § 246 : ~3 Mo alloués chaque seconde au pire
@@ -315,23 +275,25 @@ func (x *lecteurRQ) ajouter(s *secondeRQ, machine string, w *protocole.DirectWeb
 		// Pays (SPEC § 219.17) : filtré ici seulement (l'agent n'a pas la
 		// base GeoIP).
 		d := x.k.drapeau(l.Client)
-		if x.pays != "" && codeDrapeau(d) != x.pays {
+		if !paysVoulu(codeDrapeau(d), x.pays, x.sauf) {
 			continue
 		}
 		n++
 		s.Lignes = append(s.Lignes, ligneFluxTW{T: l.T, Machine: machine, Site: l.Site, Methode: l.Methode, Chemin: l.Chemin,
-			Code: l.Code, Duree: l.Duree, Octets: l.Octets, Client: l.Client, Fiche: x.k.admin && ipPubliqueTexte(l.Client), Pays: d, Logiciel: l.Logiciel})
+			Code: l.Code, Duree: l.Duree, Octets: l.Octets, Client: l.Client, Fiche: x.k.admin && ipPubliqueTexte(l.Client), Pays: d, Logiciel: l.Logiciel,
+			Qui: l.Origine, App: l.DureeApp})
 	}
+	tousPays := x.pays == "" && x.sauf == ""
 	parAgent := w.Requetes && w.Filtre == x.texte // filtre (sans le pays) appliqué par l'agent
 	switch {
 	case w.SansDetail:
 		// Rien de détaillé : on ne sait pas combien passent le filtre.
-		vide := x.f.Vide() && x.pays == ""
+		vide := x.f.Vide() && tousPays
 		s.Approx = s.Approx || !vide
 		if vide {
 			s.N += w.Vues
 		}
-	case parAgent && x.pays == "":
+	case parAgent && tousPays:
 		// Filtre appliqué par l'agent : compte exact.
 		s.N += w.Retenues
 		s.Ech = s.Ech || w.Retenues > len(w.Lignes)
@@ -420,7 +382,8 @@ func (c *Console) fluxRequetesTW(q *req) {
 	}
 	x := &lecteurRQ{f: protocole.LireFiltreDirect(v), k: cumulTW{pays: c.paysTW(ctx), admin: q.admin()}}
 	if x.k.pays != nil {
-		x.pays = lirePaysRQ(v)
+		e := lireEtatRQ(v)
+		x.pays, x.sauf = e.pays, e.saufPays
 	}
 	x.texte = x.f.Texte()
 	liberer, ok := placeFlux(q, c.placesDirect)
@@ -741,7 +704,7 @@ func (c *Console) erreursRQ(q *req, r *donneesRequetesTW, e etatRQ, ms []flotte.
 		if !e.f.Accepte(&l.DirectLigne) {
 			return false
 		}
-		return e.pays == "" || codeDrapeau(k.drapeau(l.Client)) == e.pays
+		return e.pays == "" && e.saufPays == "" || paysVoulu(codeDrapeau(k.drapeau(l.Client)), e.pays, e.saufPays)
 	}
 	ls, perdues, err := traficweb.ListerErreurs(q.r.Context(), c.db, id, e.f.Site, q.t, maxErreursRQ,
 		func(nom string) bool { return permises[nom] }, garde)
@@ -752,18 +715,16 @@ func (c *Console) erreursRQ(q *req, r *donneesRequetesTW, e etatRQ, ms []flotte.
 	r.Perdues, r.ErreursMax = perdues, len(ls) >= maxErreursRQ
 	for _, l := range ls {
 		x := ligneErreurRQ{Heure: time.UnixMilli(l.T).In(fuseau.Load()).Format("02/01 15:04:05"), Machine: l.Machine, Site: l.Site,
-			Methode: l.Methode, Chemin: l.Chemin, Code: l.Code, Client: l.Client, Logiciel: l.Logiciel, Lente: l.Duree >= 1}
-		switch {
-		case l.Duree < 0:
-			x.Duree = "—"
-		case l.Duree >= 1:
-			x.Duree = strconv.FormatFloat(l.Duree, 'f', 2, 64) + " s"
-			if q.l == i18n.FR {
-				x.Duree = strings.Replace(x.Duree, ".", ",", 1)
-			}
-		default:
-			x.Duree = strconv.Itoa(int(math.Round(l.Duree*1000))) + " ms"
+			Methode: l.Methode, Chemin: l.Chemin, Code: l.Code, Client: l.Client, Logiciel: l.Logiciel, Lente: l.Duree >= 1, T: l.T, Secondes: l.Duree,
+			SecondesApp: l.DureeApp, Origine: l.Origine, SiteBrut: l.Site}
+		if l.Origine > 0 && l.Origine < protocole.NbOrigines {
+			r.AvecOrigine = true
+			x.Reponse, x.LienQui = q.T(nomsQuiRQ[l.Origine]), e.lien("qui", protocole.NomsOrigines[l.Origine])
 		}
+		if l.DureeApp > 0 {
+			x.App = q.Tf("dont application : %s", dureeRQ(q, l.DureeApp))
+		}
+		x.Duree = dureeRQ(q, l.Duree)
 		x.Taille = "—"
 		if l.Octets >= 0 {
 			x.Taille = q.V(tailleLisible(l.Octets))

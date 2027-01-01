@@ -309,7 +309,8 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 // regarde la machine (demande du 30/11) ; sinon rien (relevé complet, comme
 // avant). Un ancien agent ignore l'en-tête : son relevé complet est accepté.
 func ecrireModeDirect(w http.ResponseWriter, h *direct.Hub, machine int64) {
-	if m := h.Mode(machine); m != "" { // réseau, trafic web (SPEC § 219, lot 2)
+	w.Header().Set(protocole.EnteteWebOrigine, "1") // toujours : ce que ce serveur comprend (SPEC § 599)
+	if m := h.Mode(machine); m != "" {              // réseau, trafic web (SPEC § 219, lot 2)
 		w.Header().Set(protocole.EnteteDirectMode, m)
 		if f := h.Filtre(machine); f != "" && strings.Contains(m, protocole.DirectModeRequetes) {
 			w.Header().Set(protocole.EnteteDirectFiltre, f) // page Requêtes (SPEC § 219.16)

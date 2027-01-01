@@ -75,10 +75,11 @@ type periodeTW struct {
 var periodesTW = []periodeTW{
 	{"15min", "15 min", 15 * time.Minute, 30 * time.Second, "2m", "15m"},
 	{"1h", "1 h", time.Hour, time.Minute, "2m", "1h"},
-	// 24 h et 7 j : lus pas par pas (lireParPasTW) ; Fenetre et Total
+	// 24 h et plus : lus pas par pas (lireParPasTW) ; Fenetre et Total
 	// ne servent pas.
 	{"24h", "24 h", 24 * time.Hour, 10 * time.Minute, "10m", "24h"},
 	{"7j", "7 j", 7 * 24 * time.Hour, time.Hour, "1h", "7d"},
+	{"30j", "30 j", 30 * 24 * time.Hour, time.Hour, "1h", "30d"}, // SPEC § 603
 }
 
 const (
@@ -113,6 +114,8 @@ type kpiTW struct {
 	Titre, Valeur, Unite, Bas string
 	Rouge                     bool
 	Ecart                     string // par rapport à la veille (SPEC § 440)
+	Plus                      string // qui est en cause (SPEC § 599)
+	Lien                      string // les requêtes de ce chiffre (SPEC § 600)
 }
 
 // ligneSiteTW : une ligne du tableau des sites.
@@ -124,6 +127,7 @@ type ligneSiteTW struct {
 	TCP, Lent, ErreursHautes, SansDurees bool
 	Ecart                                string // par rapport à la veille (SPEC § 440)
 	LienErreurs                          string
+	PartApp, Muettes                     string // temps pris par l'application, et 5xx sans réponse d'elle (SPEC § 599)
 	total                                float64
 }
 
@@ -198,6 +202,7 @@ func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("GET /web-traffic/sources", c.lecture(c.pageSourcesTW))
 	c.mux.HandleFunc("GET /web-traffic/requests", c.lecture(c.pageRequetesTW))
 	c.mux.HandleFunc("GET /web-traffic/requests/live", c.lecture(c.fluxRequetesTW))
+	c.mux.HandleFunc("POST /web-traffic/requests/searches", c.limite(c.postRechercheWeb))
 	c.mux.HandleFunc("GET /settings/web-traffic", c.lecture(c.pageReglagesTW))
 	c.mux.HandleFunc("POST /web-traffic/source", c.admin(c.postSourceTW))
 	c.mux.HandleFunc("POST /web-traffic/machine", c.admin(c.postMachineTW))
@@ -316,6 +321,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		return d
 	}
 	lignes := rangerSitesTW(m.sites, m.octets, m.seaux)
+	poserOriginesTW(lignes, m.app, m.e5xx)
 	// Classements horaires (gardés 30 jours : montrés même sans compteurs
 	// récents).
 	if avecClassements {
@@ -375,15 +381,20 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		}
 	}
 	val, unite := nombreUniteTW(tot)
-	d.Kpis = append(d.Kpis, kpiTW{Titre: q.Tf("Requêtes sur %s", d.NomPeriode), Valeur: q.V(val), Unite: unite, Bas: bas, Ecart: d.Ecart})
-	k := kpiTW{Titre: q.T("Erreurs serveur (5xx)"), Valeur: "—"}
+	liens := d.liensKpiTW()
+	tous := originesTW(lignes)
+	d.Kpis = append(d.Kpis, kpiTW{Titre: q.Tf("Requêtes sur %s", d.NomPeriode), Valeur: q.V(val), Unite: unite, Bas: bas, Ecart: d.Ecart, Lien: liens.Toutes})
+	k := kpiTW{Titre: q.T("Erreurs serveur (5xx)"), Valeur: "—", Lien: liens.Erreurs, Plus: tous.causeErreurs(q, c5)}
 	if nHTTP > 0 {
 		k.Valeur, k.Unite = q.V(pourcentTW(c5/nHTTP)), "%"
 		k.Bas = q.Tf("erreurs client (4xx) : %s %%", q.V(pourcentTW(c4/nHTTP)))
 		k.Rouge = c5/nHTTP > 0.05
 	}
 	d.Kpis = append(d.Kpis, k)
-	k = kpiTW{Titre: q.T("Temps de réponse p95"), Valeur: "—", Bas: q.T("durée absente des journaux")}
+	k = kpiTW{Titre: q.T("Temps de réponse p95"), Valeur: "—", Bas: q.T("durée absente des journaux"), Lien: liens.Lentes}
+	if p := tous.partApp(); p >= 0 {
+		k.Plus = q.Tf("application : %s %% du temps", partTexte(p))
+	}
 	global := map[float64]float64{}
 	for _, e := range m.seaux {
 		if le, err := strconv.ParseFloat(e.Etiquettes.Get("le"), 64); err == nil && !math.IsNaN(e.Valeur) {
@@ -433,12 +444,18 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 					l.LienErreurs = lienErreursTW(site, l.Machine)
 				}
 			}
+			if n := math.Round(l.e5xx[protocole.OrigineMuette]); n >= 1 {
+				l.Muettes = q.Tf("%s sans réponse de l'application", q.nombreTW(n))
+			}
 		}
 		if math.IsNaN(l.p95) {
 			l.P95, l.SansDurees = "—", true
 		} else {
 			a, b := plusTW(l.p95, l.p95Plus)
 			l.P95, l.Lent = q.V(a+" "+b), l.p95 > lentTW
+			if p := l.partApp(); p >= 0 {
+				l.PartApp = partTexte(p) + " %"
+			}
 		}
 		l.Serveur = nomServeurTW(l.Serveur)
 		d.Sites = append(d.Sites, l.ligneSiteTW)
@@ -451,6 +468,7 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 type mesuresLuesTW struct {
 	sites, octets, seaux []alertes.Echantillon
 	avant                []alertes.Echantillon // période de comparaison
+	app, e5xx            []alertes.Echantillon // qui a répondu (SPEC § 599)
 	req, seauxCourbe     []alertes.Courbe
 	err                  error
 	incomplet            bool // une lecture n'a pas été faite (page quittée, serveur occupé)
@@ -505,6 +523,8 @@ func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut,
 	if m.err == nil && p.Duree < 24*time.Hour {
 		m.octets = instant(fmt.Sprintf(exprTWOctets, sel, p.Total))
 		m.seaux = instant(fmt.Sprintf(exprTWSeaux, sel, p.Total))
+		m.app = instant(fmt.Sprintf(exprTWApp, sel, p.Total))
+		m.e5xx = instant(fmt.Sprintf(exprTW5xx, sel, p.Total))
 		m.req = plage(fmt.Sprintf(exprTWCourbe, sel, p.Fenetre))
 		m.seauxCourbe = plage(fmt.Sprintf(exprTWSeauxCourbe, sel, p.Fenetre))
 	}
@@ -528,7 +548,7 @@ func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut,
 	return m
 }
 
-// Longues périodes (24 h, 7 j) : une lecture par famille, un point par pas
+// Longues périodes (24 h et plus) : une lecture par famille, un point par pas
 // (increase sur des fenêtres qui ne se chevauchent pas : chaque point brut
 // est lu une fois). Totaux = somme des pas ; courbes = somme des sites.
 // Mesure du 13/12 (10 machines × 5 sites, 7 j) : 4,6 s et 1,8 Go alloués
@@ -601,6 +621,7 @@ func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeT
 	// des requêtes par minute (SPEC § 460).
 	m.seauxCourbe = parT(seaux, "le", 1/p.Pas.Seconds())
 	m.octets = total(lire(exprTWOctetsParPas))
+	m.app, m.e5xx = total(lire(exprTWApp)), total(lire(exprTW5xx))
 	m.err = nil
 }
 
@@ -712,6 +733,7 @@ type siteTW struct {
 	p95       float64
 	p95Plus   bool    // au-delà de la plus grande borne (SPEC § 445)
 	mesurees  float64 // requêtes dont la durée est connue
+	origineTW
 }
 
 // rangerSitesTW : une ligne par (machine, site, serveur), la plus chargée

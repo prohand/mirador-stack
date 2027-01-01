@@ -1972,3 +1972,58 @@ Deux petits défauts vus en refaisant les captures du site pour la 0.60.0.
 - **Sondes** : quand des sondes ne donnent plus de nouvelles, la case « En problème » s'ajoute en haut. Sur un écran de 1240 px, la dernière case passait seule à la ligne. Six cases tiennent maintenant sur une ligne sur ordinateur, et en deux rangées de trois sur tablette. Le téléphone ne change pas.
 
 **Choix** : corriger le bouton plutôt que l'aide, car « Settings » est déjà le nom de la page Réglages. **Menaces** : aucune nouvelle entrée, mêmes droits. **Coût** : deux règles de style, rien de plus en mémoire ni sur le disque. **Tests** : `TestReglerMemeNomQueLAide`, `TestSixiemeCaseSurLaLigne`.
+
+## 599. Lent ou en panne : l'application ou le proxy (demande du 01/01) **[À valider]**
+
+Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seulement, aucun code repris. Les § 599 à 603 forment un seul lot.
+
+- **Agent** : chaque ligne du journal dit, si possible, qui a répondu (application, proxy seul, pas de réponse) et le temps pris par l'application.
+
+| Serveur | D'où vient l'information |
+|---|---|
+| Traefik (JSON) | `OriginStatus`, `OriginDuration`, `Overhead` : déjà dans son journal |
+| nginx | `$upstream_response_time` et `$upstream_header_time`, ajoutés au réglage conseillé |
+| HAProxy | minuteur `Tr` et état de fin |
+| Nginx Proxy Manager | code rendu derrière, sans le temps |
+| Apache, Caddy | rien : la page ne montre rien de plus |
+
+- **Pages** : part de l'application sous le p95, 5xx sans réponse de l'application, cause écrite dans « À regarder », colonne « Réponse de » dans Requêtes HTTP.
+- **Cause écrite seulement si elle est sûre** : plus de la moitié des 5xx de même origine ; 70 % du temps ou plus (« à cause de »), 30 % ou moins (« pas à cause de »), la part seule entre les deux.
+- **Traefik et les 502** : son journal dit « 502 rendu par le service » même quand l'application est injoignable. Seule la taille de sa réponse le distingue (« Bad Gateway », 11 octets). Sans cette taille : « inconnu ».
+- **Ancien serveur, nouvel agent** : il refuserait ces champs. L'agent ne les envoie qu'après avoir lu l'en-tête `X-Mirador-Web-Origine`, et les retire au premier refus.
+
+**Choix** : des compteurs par site plutôt qu'un histogramme de l'application (5 séries au lieu de 14). **Limites** : Traefik compte la réponse jusqu'au dernier octet, donc un visiteur lent monte la part de l'application ; nginx sans `$request_time` ne donne pas la part. **Menaces** : deux nombres de plus par requête, vérifiés par le serveur (valeur connue, durée finie et positive) ; aucune adresse ni aucun chemin de plus. **Coût** : 5 séries par site dont le journal le dit, 50 sites au plus par machine ; aucune lecture de fichier en plus. **Tests** : `TestOrigineReponse`, `TestOrigineSansDureeTotale`, `TestChampsAmontSansEffet`, `TestCompteursOrigine`, `TestOrigineSelonServeur`, `TestOrigineServeurRevenuEnArriere`, `TestLigneOrigine`, `TestTraficWebOrigine`.
+
+## 600. Chiffres du trafic web cliquables (demande du 01/01) **[À valider]**
+
+- **Requêtes** ouvre Requêtes HTTP, **Erreurs 5xx** les erreurs gardées 24 h (ou le direct filtré si l'option n'est pas cochée), **p95** les requêtes de plus de 800 ms. Les filtres machine et site suivent.
+- « Chemins, adresses et requêtes » coupé : pas de lien, il n'y a rien à montrer. « Volume » reste sans lien.
+
+**Menaces** : aucune nouvelle entrée. **Coût** : aucun. **Tests** : `TestTraficWebOrigine`.
+
+## 601. Résumé des requêtes affichées (demande du 01/01) **[À valider]**
+
+- Au-dessus du tableau, en direct comme dans la vue 24 h : nombre, part d'erreurs, médiane, p95, part de l'application.
+- **Nuage de points** : l'heure et la durée de chaque requête (échelle logarithmique), les erreurs par-dessus et plus grosses. Le point le plus proche de la souris est décrit en dessous ; un clic montre sa ligne, ou dit qu'elle est déjà sortie du tableau. « Pause » arrête les deux au même endroit.
+- **Affiner** : les cinq sites, chemins et codes les plus présents, pour filtrer ou écarter (≠).
+- Calcul dans le navigateur, sur les 1 000 lignes gardées au plus, toutes les 5 s au plus. Rien ne bouge sous la souris ni sous le clavier. Replié au téléphone ; ailleurs, le choix est gardé dans le navigateur.
+- Corrigé au passage : le tableau de cette page était coupé à gauche, et son message « en attente » ne se voyait presque pas. Les codes et les noms de sites sont plus faciles à toucher (24 px).
+- Trafic web et Requêtes HTTP sont ajoutés à l'essai des navigateurs sur GitHub.
+
+**Choix** : quatre tracés SVG, un par famille de codes, plutôt que 1 000 éléments. **Menaces** : tout est posé en texte, jamais en HTML. **Coût** : rien sur le serveur ni sur l'agent. **Limite** : le résumé parle des lignes affichées, pas de tout le trafic ; le titre le dit. **Tests** : `TestRequetesSauf`, `TestScriptMiradorParties`, essai dans les navigateurs (CI).
+
+## 602. « Tout sauf » et recherches enregistrées (demande du 01/01) **[À valider]**
+
+- **Tout sauf** : ⇄ sur une puce inverse le filtre. Site, codes, méthode, chemin, client, pays et logiciel ; 10 valeurs par champ.
+- **Raccourcis** : « Sans les robots » et « Sans mon adresse » (masquée comme les autres si le réglage le demande, absente si les adresses ne sont pas gardées).
+- **Recherches** : 30 par compte, comme pour les logs et CrowdSec. Même nom : la nouvelle remplace l'ancienne.
+- Le filtre part aux agents. Un agent plus ancien l'ignore : le serveur refait alors le tri, et le nombre de requêtes devient une estimation.
+
+**Choix** : des paramètres à part (`sauf_client=…`) ; un agent plus ancien prendrait `client=!…` pour une vraie valeur. **Limite** : une valeur avec une virgule ne peut pas être écartée. **Menaces** : valeurs bornées et revérifiées à chaque lecture ; chaque compte ne voit et ne supprime que ses recherches. **Coût** : table `recherches_web`, une lecture à l'ouverture de la page. **Tests** : `TestFiltreSauf`, `TestRequetesSauf`.
+
+## 603. Trafic web sur 30 jours (demande du 01/01) **[À valider]**
+
+- Courbes, chiffres, sites et classements des 30 derniers jours, un point par heure.
+- Pas de comparaison avec les 30 jours d'avant : ils ne sont plus gardés.
+
+**Choix** : un point par heure plutôt que toutes les 3 heures : 8 % plus long à ouvrir, mais la courbe va jusqu'à la dernière heure. **Menaces** : aucune nouvelle entrée. **Coût** (10 machines, 50 sites, 1 160 séries, 31 millions de points) : 2,2 s à la première ouverture, 5 ms ensuite. **Tests** : `TestTraficWebOrigine`, mesure `TestCoutTraficWeb`.

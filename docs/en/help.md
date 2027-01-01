@@ -2571,6 +2571,29 @@ Some durations aren't counted, because they're long by nature: those of WebSocke
 their configuration (40 s), and of Mirador pages that update by themselves.
 
 <a id="seeing-every-request-live"></a>
+#### Know whether it's the application or the proxy
+
+When the log allows it, Mirador says where a slowdown or a failure comes from:
+
+- **Under the response time**, the share of the time spent in the application. High: look at the application. Low:
+  look at the proxy or the visitor's connection.
+- **Under the 5xx errors**, how many got no answer from the application: it's stopped, or too slow.
+- **In HTTP requests**, the “Answered by” column: application, proxy alone, or no answer.
+
+| Server | What it tells |
+|---|---|
+| Traefik in JSON | Everything, with nothing to set up |
+| nginx | Everything, with the `app` and `entete` fields of the recommended setting below |
+| HAProxy with `option httplog` | Everything, with nothing to set up |
+| Nginx Proxy Manager | Who answered, without the time |
+| Apache, Caddy | Nothing: their log doesn't contain it |
+
+Traefik counts the answer up to its last byte. A visitor on a slow connection, or a large file, therefore raises the
+application's share.
+
+**30 days.** This period shows the curves and rankings of the month. It isn't compared with the month before, which is
+no longer kept.
+
 #### See every request live
 
 The **HTTP requests** tab shows requests one by one, newest at the top. The last 1,000 stay on screen. The live view
@@ -2587,7 +2610,17 @@ stops by itself after 15 min, or 30 s after you leave the page, and nothing is k
 - The country, if GeoIP is on: a two-letter code (`FR`), or a click on a flag.
 
 Clicking a value in the table adds it to the filters, and the ✕ on a chip removes it. The page doesn't reload: lines
-already on screen that match the filter stay. On a phone, the bar is folded under the **Filters (n)** button.
+already on screen that match the filter stay. On a phone, the bar is folded under the **Filters (n)** button. The
+figures at the top of **Traffic** also open this page, already filtered.
+
+**Everything except.** The ⇄ button on a chip reverses the filter: everything except this value. Two shortcuts are
+ready: “Without bots” and “Without my address”. You can exclude 10 values per field.
+
+**Keep a search.** In the “★ Searches” menu, give the current filter a name. It is yours only, and you can keep 30.
+
+**The summary.** Above the table, a block sums up the lines shown: errors, response times, and one dot per request by
+time and duration. Click a dot to see its line. Below, the most frequent sites, paths and codes are there to filter, or
+to exclude with ≠.
 
 The filter goes to the agents, which send every matching request, up to 200 per second and per machine. On a very
 busy site with no filter, you only see a sample; an orange message says so.
@@ -2687,9 +2720,12 @@ Here are the recommended settings. Mirador recognises them with nothing more to 
 - **nginx**, inside `http { }`:
 
   ```nginx
-  log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';
+  log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host app="$upstream_response_time" entete="$upstream_header_time"';
   access_log /var/log/nginx/access.log mirador;
   ```
+
+  The last two fields say who answered: the application, or nginx alone. A log already set up without them is still
+  understood, it just doesn't give this information.
 
 - **Apache**:
 
@@ -2721,7 +2757,7 @@ to change its two templates, on the mailcow machine:
 ```bash
 cd /opt/mailcow-dockerized/data/conf/nginx/templates
 grep -q 'log_format mirador' nginx.conf.j2 || sed -i '/^http {/r /dev/stdin' nginx.conf.j2 <<'FIN'
-    log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';
+    log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host app="$upstream_response_time" entete="$upstream_header_time"';
 FIN
 sed -i -E 's#access_log +/var/log/nginx/access.log( +main)?;#access_log /var/log/nginx/access.log mirador;#' nginx.conf.j2 sites-default.conf.j2
 cd /opt/mailcow-dockerized && docker compose restart nginx-mailcow
@@ -2732,6 +2768,15 @@ Then clear the custom format in Mirador, if you had entered one: this format is 
 
 mailcow's internal servers (ports 8081, 9081, 9082) are covered. If they still have no duration after an older
 setup, run these commands again.
+
+Set up before version 0.61? It still works. To also know who answered, the application or nginx, add the last two
+fields to it:
+
+```bash
+cd /opt/mailcow-dockerized/data/conf/nginx/templates
+sed -i "s#request_time \$host';#request_time \$host app=\"\$upstream_response_time\" entete=\"\$upstream_header_time\"';#" nginx.conf.j2
+cd /opt/mailcow-dockerized && docker compose restart nginx-mailcow
+```
 
 **Keep this setting after a mailcow update.** `update.sh` keeps your changes, unless mailcow changed the same lines.
 For that case, mailcow runs `post_update_hook.sh` at the end of every update, if the file exists.
@@ -2751,7 +2796,7 @@ cat > /opt/mailcow-dockerized/post_update_hook.sh <<'HOOK'
 cd "$(dirname "$0")/data/conf/nginx/templates" || exit 0
 avant=$(cat nginx.conf.j2 sites-default.conf.j2 | sha256sum)
 grep -q 'log_format mirador' nginx.conf.j2 || sed -i '/^http {/r /dev/stdin' nginx.conf.j2 <<'FIN'
-    log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';
+    log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host app="$upstream_response_time" entete="$upstream_header_time"';
 FIN
 # Format missing: change nothing, otherwise nginx would no longer start.
 grep -q 'log_format mirador' nginx.conf.j2 || exit 0

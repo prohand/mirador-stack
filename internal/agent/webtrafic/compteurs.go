@@ -18,7 +18,11 @@ import (
 //   - mirador_web_requetes_total{site, serveur, classe} : 2xx…5xx, autre, tcp ;
 //   - mirador_web_octets_total{site, serveur, sens} : envoye, recu ;
 //   - mirador_web_duree_secondes_bucket{site, serveur, le}, _sum, _count :
-//     12 seaux fixes (médiane, p95, p99 calculés par le serveur).
+//     12 seaux fixes (médiane, p95, p99 calculés par le serveur) ;
+//   - si le journal dit qui a répondu (SPEC § 599) :
+//     mirador_web_app_secondes_total{part} : temps pris par l'application, et
+//     temps total des mêmes requêtes ; mirador_web_5xx_total{origine} :
+//     rendues par l'application, par le proxy seul, ou application muette.
 // Une ligne n'est jamais envoyée telle quelle.
 
 // Bornes (protection mémoire et nombre de séries).
@@ -100,6 +104,9 @@ type statSite struct {
 	duree          [nbBornes + 1]uint64 // non cumulés (cumulés à l'envoi)
 	sommeDuree     float64
 	nbDuree        uint64
+	origine        bool                         // le journal dit qui a répondu
+	app, mesure    float64                      // secondes : application, et total des mêmes requêtes
+	e5xx           [protocole.NbOrigines]uint64 // 5xx par origine
 	derniere       time.Time
 	cleSite, cleSv string
 }
@@ -149,6 +156,16 @@ func (c *Compteurs) Ajouter(r *Requete, serveur string) string {
 		s.duree[i]++
 		s.sommeDuree += r.Duree
 		s.nbDuree++
+		if r.tempsAppConnu() { // « proxy seul » compris : rien dans l'application
+			s.app += min(r.DureeApp, r.Duree)
+			s.mesure += r.Duree
+		}
+	}
+	if r.Origine != protocole.OrigineInconnue || r.DureeApp > 0 {
+		s.origine = true
+	}
+	if cl == 3 {
+		s.e5xx[r.Origine]++
 	}
 	s.derniere = c.maintenant()
 	return s.cleSite
@@ -216,6 +233,13 @@ func (c *Compteurs) Collecter(b *metrics.Batch) {
 		}
 		b.Add("mirador_web_octets_total", float64(s.envoye), site, sv, metrics.L("sens", "envoye"))
 		b.Add("mirador_web_octets_total", float64(s.recu), site, sv, metrics.L("sens", "recu"))
+		if s.origine {
+			// Toujours les trois : un compteur qui apparaît à 1 ne se voit pas
+			// augmenter.
+			for o := protocole.OrigineApp; o < protocole.NbOrigines; o++ {
+				b.Add("mirador_web_5xx_total", float64(s.e5xx[o]), site, sv, metrics.L("origine", protocole.NomsOrigines[o]))
+			}
+		}
 		if s.nbDuree == 0 {
 			continue // format sans durée : pas d'histogramme
 		}
@@ -226,6 +250,10 @@ func (c *Compteurs) Collecter(b *metrics.Batch) {
 		}
 		b.Add("mirador_web_duree_secondes_sum", s.sommeDuree, site, sv)
 		b.Add("mirador_web_duree_secondes_count", float64(s.nbDuree), site, sv)
+		if s.origine {
+			b.Add("mirador_web_app_secondes_total", s.app, site, sv, metrics.L("part", "application"))
+			b.Add("mirador_web_app_secondes_total", s.mesure, site, sv, metrics.L("part", "total"))
+		}
 	}
 }
 

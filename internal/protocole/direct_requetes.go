@@ -4,6 +4,7 @@ package protocole
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -65,7 +66,21 @@ type FiltreDirect struct {
 	// exacte (« Firefox », « robot Googlebot »).
 	Logiciel string
 	LentMs   int // durée au moins égale (ms) ; 0 : pas de filtre
+	// Qui : qui a répondu (NomsOrigines : application, proxy, muette).
+	Qui  string
+	Sauf SaufDirect
 }
+
+// SaufDirect : ce qu'on ne veut pas voir (SPEC § 602), avec les mêmes formes
+// que le filtre, plusieurs valeurs séparées par des virgules. Clés à part
+// dans l'adresse (« sauf_client ») : un ancien agent les ignore, et le texte
+// de son filtre, différent, dit au serveur qu'il reste à filtrer.
+type SaufDirect struct {
+	Site, Code, Methode, Chemin, Client, Logiciel string
+}
+
+// SaufMax : valeurs écartées au plus, par champ.
+const SaufMax = 10
 
 // Familles de logiciels du filtre.
 const (
@@ -92,6 +107,15 @@ func (f FiltreDirect) Valeurs() url.Values {
 	if f.LentMs > 0 {
 		v.Set("lent", strconv.Itoa(f.LentMs))
 	}
+	if f.Qui != "" {
+		v.Set("qui", f.Qui)
+	}
+	for _, c := range [][2]string{{"site", f.Sauf.Site}, {"codes", f.Sauf.Code}, {"methode", f.Sauf.Methode},
+		{"chemin", f.Sauf.Chemin}, {"client", f.Sauf.Client}, {"logiciel", f.Sauf.Logiciel}} {
+		if c[1] != "" {
+			v.Set("sauf_"+c[0], c[1])
+		}
+	}
 	return v
 }
 
@@ -106,15 +130,49 @@ func LireFiltreDirect(v url.Values) FiltreDirect {
 	val := func(cle string, n int) string { return texteBorne(v.Get(cle), n) }
 	f := FiltreDirect{Site: val("site", DirectWebTexte), Methode: strings.ToUpper(val("methode", 16)),
 		Chemin: val("chemin", DirectWebChemin), Client: val("client", DirectWebTexte), Logiciel: val("logiciel", DirectWebTexte)}
-	if c := strings.ToLower(val("codes", 8)); c == "err" || (len(c) == 3 && c[1:] == "xx" && c[0] >= '1' && c[0] <= '5') {
-		f.Code = c
-	} else if n, err := strconv.Atoi(c); err == nil && n >= 100 && n <= 999 {
-		f.Code = c
-	}
+	f.Code = lireCodeFiltre(val("codes", 8))
 	if n, err := strconv.Atoi(val("lent", 8)); err == nil && n > 0 && n <= 3_600_000 {
 		f.LentMs = n
 	}
+	if q := val("qui", 16); q != "" && slices.Contains(NomsOrigines[:], q) {
+		f.Qui = q
+	}
+	sauf := func(cle string, n int) string { return LireSauf(v["sauf_"+cle], n) }
+	f.Sauf = SaufDirect{Site: sauf("site", DirectWebTexte), Methode: strings.ToUpper(sauf("methode", 16)),
+		Chemin: sauf("chemin", DirectWebChemin), Client: sauf("client", DirectWebTexte), Logiciel: sauf("logiciel", DirectWebTexte)}
+	var codes []string
+	for c := range strings.SplitSeq(sauf("codes", 8), ",") {
+		if c = lireCodeFiltre(c); c != "" {
+			codes = append(codes, c)
+		}
+	}
+	f.Sauf.Code = strings.Join(codes, ",")
 	return f
+}
+
+// LireSauf : valeurs à écarter (champ répété, ou virgules), sans doublon,
+// SaufMax au plus.
+func LireSauf(l []string, n int) string {
+	var out []string
+	for _, x := range l {
+		for v := range strings.SplitSeq(x, ",") {
+			if v = strings.TrimSpace(texteBorne(v, n)); v != "" && len(out) < SaufMax && !slices.Contains(out, v) {
+				out = append(out, v)
+			}
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+func lireCodeFiltre(c string) string {
+	c = strings.ToLower(c)
+	if c == "err" || (len(c) == 3 && c[1:] == "xx" && c[0] >= '1' && c[0] <= '5') {
+		return c
+	}
+	if n, err := strconv.Atoi(c); err == nil && n >= 100 && n <= 999 {
+		return c
+	}
+	return ""
 }
 
 // LireEnteteFiltre : filtre reçu dans l'en-tête EnteteDirectFiltre.
@@ -150,18 +208,11 @@ func (f FiltreDirect) Accepte(l *DirectLigne) bool {
 	if f.Code != "" && !codeAccepte(f.Code, l.Code) {
 		return false
 	}
-	if f.Chemin != "" && !strings.Contains(strings.ToLower(l.Chemin), strings.ToLower(f.Chemin)) {
+	if f.Chemin != "" && !cheminAccepte(f.Chemin, l.Chemin) {
 		return false
 	}
-	if f.Client != "" {
-		debut, etoile := strings.CutSuffix(f.Client, "*")
-		if etoile || strings.HasSuffix(debut, ".") || strings.HasSuffix(debut, ":") {
-			if !strings.HasPrefix(l.Client, debut) {
-				return false
-			}
-		} else if l.Client != debut {
-			return false
-		}
+	if f.Client != "" && !clientAccepte(f.Client, l.Client) {
+		return false
 	}
 	if f.Logiciel != "" && !logicielAccepte(f.Logiciel, l.Logiciel) {
 		return false
@@ -169,7 +220,40 @@ func (f FiltreDirect) Accepte(l *DirectLigne) bool {
 	if f.LentMs > 0 && (l.Duree < 0 || l.Duree*1000 < float64(f.LentMs)) {
 		return false
 	}
-	return true
+	if f.Qui != "" && (l.Origine <= OrigineInconnue || l.Origine >= NbOrigines || NomsOrigines[l.Origine] != f.Qui) {
+		return false
+	}
+	return f.Sauf == SaufDirect{} || !f.Sauf.ecarte(l)
+}
+
+// ecarte : la ligne a une des valeurs à écarter.
+func (s SaufDirect) ecarte(l *DirectLigne) bool {
+	une := func(liste string, pareil func(string) bool) bool {
+		for v := range strings.SplitSeq(liste, ",") {
+			if v != "" && pareil(v) {
+				return true
+			}
+		}
+		return false
+	}
+	return une(s.Site, func(v string) bool { return l.Site == v }) ||
+		une(s.Code, func(v string) bool { return codeAccepte(v, l.Code) }) ||
+		une(s.Methode, func(v string) bool { return l.Methode == v }) ||
+		une(s.Chemin, func(v string) bool { return cheminAccepte(v, l.Chemin) }) ||
+		une(s.Client, func(v string) bool { return clientAccepte(v, l.Client) }) ||
+		une(s.Logiciel, func(v string) bool { return logicielAccepte(v, l.Logiciel) })
+}
+
+func cheminAccepte(f, chemin string) bool {
+	return strings.Contains(strings.ToLower(chemin), strings.ToLower(f))
+}
+
+func clientAccepte(f, client string) bool {
+	debut, etoile := strings.CutSuffix(f, "*")
+	if etoile || strings.HasSuffix(debut, ".") || strings.HasSuffix(debut, ":") {
+		return strings.HasPrefix(client, debut)
+	}
+	return client == debut
 }
 
 func codeAccepte(f string, code int) bool {

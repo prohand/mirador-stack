@@ -42,7 +42,7 @@ func (e *TraficWebErreurs) Valider() error {
 	}
 	for i := range e.Lignes {
 		l := &e.Lignes[i]
-		if l.Code < 500 || l.Code > 599 || l.T <= 0 || math.IsNaN(l.Duree) || l.Duree < -1 || l.Duree > 1e6 || l.Octets < -1 || l.Octets > 1e15 {
+		if l.Code < 500 || l.Code > 599 || l.T <= 0 || math.IsNaN(l.Duree) || l.Duree < -1 || l.Duree > 1e6 || l.Octets < -1 || l.Octets > 1e15 || !l.origineValide() {
 			return errors.New("ligne hors bornes")
 		}
 		l.Site, l.Methode, l.Client, l.Logiciel = texteDirect(l.Site), texteDirect(l.Methode), texteDirect(l.Client), texteDirect(l.Logiciel)

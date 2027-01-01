@@ -28,7 +28,7 @@ const [hote, port] = adresse.split(":");
 // Pages principales. S'y ajoutent la fiche d'une alerte et celle d'un incident,
 // dont le numéro est lu dans la liste.
 const PAGES = ["/", "/alerts", "/incidents", "/machines", "/machines/pve1", "/containers", "/probes", "/applications", "/logs", "/events",
-  "/cybersecurity", "/crowdsec", "/blocked-flows", "/network-map", "/tunnels", "/tasks", "/backups", "/updates", "/bandwidth", "/dashboards",
+  "/cybersecurity", "/crowdsec", "/blocked-flows", "/network-map", "/tunnels", "/tasks", "/backups", "/updates", "/bandwidth", "/web-traffic", "/web-traffic/requests", "/dashboards",
   "/rules", "/wall", "/settings", "/settings/backups", "/settings/notifications", "/account"];
 // Téléphone (comme un iPhone pour WebKit), tablette, ordinateur.
 const LARGEURS = [390, 768, 1400];

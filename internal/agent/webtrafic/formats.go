@@ -11,10 +11,13 @@
 package webtrafic
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/netip"
 	"strconv"
 	"strings"
+
+	"mirador-stack/internal/protocole"
 )
 
 // Requete : ce qu'une ligne du journal d'accès apprend. Les champs inconnus
@@ -32,6 +35,8 @@ type Requete struct {
 	Logiciel string  // User-Agent
 	TCP      bool    // HAProxy en mode TCP : ni code ni chemin
 	Attaque  string  // genre d'attaque reconnu dans l'adresse complète (attaques.go)
+	Origine  int     // qui a répondu (protocole.OrigineApp…) ; 0 : inconnu (origine.go)
+	DureeApp float64 // temps pris par l'application, en secondes ; 0 : inconnu
 }
 
 // Formats reconnus.
@@ -255,12 +260,17 @@ func lireCombined(j []jeton, serveur string, variante int) (Requete, bool) {
 		if ms, err := strconv.ParseFloat(strings.TrimSuffix(plus[3].texte, "ms"), 64); err == nil && ms >= 0 {
 			r.Duree = ms / 1000
 		}
+		if plus[2].texte == "-" { // aucun service appelé : Traefik a répondu seul
+			r.poserOrigine(protocole.OrigineProxy, 0)
+		}
 		return r, true
 	}
 	if len(plus) >= 4 && plus[0].genre == ' ' && plus[1].genre == '"' && plus[2].genre == '"' && strings.HasSuffix(plus[3].texte, "ms") {
 		return r, false // ligne de Traefik : le format Traefik la lira
 	}
+	plus, amont := champsAmont(plus)
 	champsEnPlus(&r, plus, serveur)
+	origineNginx(&r, amont)
 	return r, true
 }
 
@@ -319,6 +329,7 @@ func lireNPM(j []jeton) (Requete, bool) {
 			r.Logiciel = x.texte
 		}
 	}
+	origineNginx(&r, amont{code: j[2].texte, vu: true})
 	return r, true
 }
 
@@ -381,6 +392,9 @@ func lireHAProxy(j []jeton, tcp bool) (Requete, bool) {
 		case '"':
 			r.lireLigneRequete(x.texte)
 		}
+	}
+	if len(minuteurs) == 5 {
+		origineHAProxy(&r, minuteurs[3], j[3].texte, j[9].texte)
 	}
 	return r, true
 }
@@ -458,7 +472,26 @@ func lireJSON(ligne string) (Requete, bool) {
 		r.Logiciel = texteCles(m, clesLogiciel...)
 	}
 	r.Duree = dureeJSON(m, req != nil)
+	origineTraefik(&r, m)
+	origineNginx(&r, amontJSON(m))
 	return r, true
+}
+
+// amontJSON : champs de nginx (un texte, ou un nombre écrit sans guillemets).
+func amontJSON(m map[string]json.RawMessage) (a amont) {
+	for cle, vers := range map[string]*string{"upstream_response_time": &a.temps, "upstream_header_time": &a.entete, "upstream_status": &a.code} {
+		brut, ok := m[cle]
+		if !ok || len(brut) == 0 || brut[0] == 'n' { // null
+			continue
+		}
+		a.vu = true
+		if s, ok := texteJSON(brut); ok {
+			*vers = cmp.Or(s, "-") // escape=json : vide au lieu de « - »
+		} else {
+			*vers = string(brut)
+		}
+	}
+	return a
 }
 
 // dureeJSON : Traefik « Duration » en nanosecondes ; Caddy « duration » en

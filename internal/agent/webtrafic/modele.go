@@ -43,6 +43,8 @@ const (
 	champDureeUS    // microsecondes (Apache %D, %{us}T)
 	champDureeAmont // nginx $upstream_response_time : pris si $request_time manque
 	champLogiciel
+	champEnteteAmont // nginx $upstream_header_time (SPEC § 599)
+	champCodeAmont   // nginx $upstream_status
 )
 
 // variablesNginx : variables de log_format utiles.
@@ -52,6 +54,7 @@ var variablesNginx = map[string]int{
 	"request": champRequete, "request_method": champMethode, "request_uri": champChemin, "uri": champChemin, "document_uri": champChemin,
 	"status": champCode, "body_bytes_sent": champEnvoye, "bytes_sent": champEnvoye, "request_length": champRecu,
 	"request_time": champDureeS, "upstream_response_time": champDureeAmont, "http_user_agent": champLogiciel,
+	"upstream_header_time": champEnteteAmont, "upstream_status": champCodeAmont,
 }
 
 // morceau : texte fixe (champ < 0) ou champ.
@@ -283,6 +286,7 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 	r := Requete{Envoye: -1, Recu: -1, Duree: -1}
 	pos := 0
 	dureeAmont := -1.0 // $upstream_response_time, pris si rien d'autre
+	var derriere amont
 	for i, x := range m.morceaux {
 		if x.champ < 0 {
 			if !strings.HasPrefix(ligne[pos:], x.texte) {
@@ -329,6 +333,9 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 				r.Recu = o
 			}
 		case champDureeS, champDureeMS, champDureeUS, champDureeAmont:
+			if x.champ == champDureeAmont {
+				derriere.temps, derriere.vu = v, true
+			}
 			// nginx : « 0.012, 0.004 » quand plusieurs amonts : le premier.
 			t, _, _ := strings.Cut(v, ",")
 			d, err := strconv.ParseFloat(strings.TrimSpace(t), 64)
@@ -350,10 +357,17 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 			}
 		case champLogiciel:
 			r.Logiciel = v
+		case champEnteteAmont:
+			derriere.entete, derriere.vu = v, true
+		case champCodeAmont:
+			derriere.code, derriere.vu = v, true
 		}
 	}
+	origineNginx(&r, derriere)
 	if r.Duree < 0 {
-		r.Duree = dureeAmont
+		// Pas de durée totale : celle de l'application en tient lieu, sans
+		// dire sa part (elle ferait toujours 100 %).
+		r.Duree, r.DureeApp = dureeAmont, 0
 	}
 	return r, pos == len(ligne)
 }

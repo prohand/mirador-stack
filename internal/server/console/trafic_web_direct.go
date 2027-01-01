@@ -213,6 +213,10 @@ type ligneFluxTW struct {
 	Fiche    bool    `json:"f,omitempty"` // le client a une fiche que ce compte peut ouvrir
 	Pays     string  `json:"p,omitempty"`
 	Logiciel string  `json:"l,omitempty"`
+	// Qui a répondu (protocole.OrigineApp…), et temps de l'application
+	// (SPEC § 599) ; 0 : inconnu.
+	Qui int     `json:"q,omitempty"`
+	App float64 `json:"a,omitempty"`
 }
 
 // pointTW : le message d'une seconde.

@@ -93,11 +93,11 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 	case p.Duree <= time.Hour:
 		k.Titre = q.Tf("dernière heure complète : %s–%s", debut.In(loc).Format("15:04"), fin.In(loc).Format("15:04"))
 	case p.Duree > 24*time.Hour:
-		// 7 j : cumuls par jour (7 lignes par entrée au lieu de 168).
+		// 7 et 30 j : cumuls par jour (7 lignes par entrée au lieu de 168).
 		t := q.t.In(loc)
-		debut = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, -6)
+		debut = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1-int(p.Duree/unJour))
 		lire = traficweb.LireJours
-		k.Titre = q.T("7 derniers jours, aujourd'hui compris")
+		k.Titre = q.Tf("%d derniers jours, aujourd'hui compris", int(p.Duree/unJour))
 	default:
 		k.Titre = q.Tf("sur %s", q.V(p.Nom))
 	}

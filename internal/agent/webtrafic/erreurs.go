@@ -34,7 +34,7 @@ func (e *erreurs5xx) ajouter(r *Requete, o *Options, t time.Time) {
 	}
 	e.lignes = append(e.lignes, protocole.DirectLigne{T: t.UnixMilli(), Site: siteDe(r), Methode: methodeDirect(r.Methode),
 		Chemin: cheminDirect(r.Chemin, o.Masquer), Code: r.Code, Duree: r.Duree, Octets: r.Envoye,
-		Client: adresseClient(r.IP, o.Adresses), Logiciel: familleLogiciel(r.Logiciel)})
+		Client: adresseClient(r.IP, o.Adresses), Logiciel: familleLogiciel(r.Logiciel), Origine: r.Origine, DureeApp: r.DureeApp})
 }
 
 // GarderErreurs : réponse du serveur (« garder les 5xx » ou non). Coupé :

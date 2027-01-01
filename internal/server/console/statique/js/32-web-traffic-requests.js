@@ -79,6 +79,12 @@
     f.codes = f.codes.toLowerCase();
     f.pays = f.pays.toUpperCase();
     f.lent = parseInt(p.get("lent"), 10) || 0;
+    f.qui = ["application", "proxy", "muette"].indexOf(p.get("qui")) + 1;
+    // Ce qu'on écarte (SPEC § 602) : listes séparées par des virgules.
+    f.sauf = {};
+    ["site", "codes", "methode", "chemin", "client", "logiciel", "pays"].forEach(function (k) {
+      f.sauf[k] = (p.get("sauf_" + k) || "").split(",").filter(function (v) { return v; });
+    });
     return f;
   }
   var NAV = { Firefox: 1, Chrome: 1, Safari: 1, Edge: 1, Opera: 1 };
@@ -107,31 +113,33 @@
     }
     return out;
   }
+  function clientOk(f, cl) {
+    var etoile = f.slice(-1) === "*";
+    if (etoile) { f = f.slice(0, -1); }
+    return etoile || /[.:]$/.test(f) ? cl.indexOf(f) === 0 : cl === f;
+  }
+  function cheminOk(f, ch) { return ch.toLowerCase().indexOf(f.toLowerCase()) >= 0; }
   function accepte(f, x) {
     if (f.machine && x.m !== f.machine) { return false; }
     if (f.site && x.s !== f.site) { return false; }
     if (f.methode && x.me !== f.methode) { return false; }
     if (f.codes && !codeOk(f.codes, x.c || 0)) { return false; }
-    if (f.chemin && (x.ch || "").toLowerCase().indexOf(f.chemin.toLowerCase()) < 0) { return false; }
-    if (f.client) {
-      var d = f.client, etoile = d.slice(-1) === "*", cl = x.cl || "";
-      if (etoile) { d = d.slice(0, -1); }
-      if (etoile || /[.:]$/.test(d)) {
-        if (cl.indexOf(d) !== 0) { return false; }
-      } else if (cl !== d) { return false; }
-    }
+    if (f.chemin && !cheminOk(f.chemin, x.ch || "")) { return false; }
+    if (f.client && !clientOk(f.client, x.cl || "")) { return false; }
     if (f.logiciel && !logicielOk(f.logiciel, x.l || "")) { return false; }
     if (f.lent && (x.d < 0 || x.d * 1000 < f.lent)) { return false; }
     if (f.pays && codeDrapeau(x.p) !== f.pays) { return false; }
-    return true;
+    if (f.qui && x.q !== f.qui) { return false; }
+    return !(f.sauf.site.indexOf(x.s) >= 0 || f.sauf.methode.indexOf(x.me || "") >= 0 ||
+      f.sauf.codes.some(function (v) { return codeOk(v, x.c || 0); }) ||
+      f.sauf.chemin.some(function (v) { return cheminOk(v, x.ch || ""); }) ||
+      f.sauf.client.some(function (v) { return clientOk(v, x.cl || ""); }) ||
+      f.sauf.logiciel.some(function (v) { return logicielOk(v, x.l || ""); }) ||
+      f.sauf.pays.indexOf(codeDrapeau(x.p)) >= 0);
   }
 
   // Lien « ajouter ce filtre » : la page avec ce paramètre en plus.
-  function lienFiltre(cle, val) {
-    var p = new URLSearchParams(window.location.search);
-    p.set(cle, val);
-    return window.location.pathname + "?" + p.toString();
-  }
+  function lienFiltre(cle, val) { return filtreRequete(cle, val); }
   function cellule(tr, texte, classe) {
     var td = document.createElement("td");
     if (classe) { td.className = classe; }
@@ -178,7 +186,12 @@
       code.textContent = "tcp";
       code.classList.add("doux");
     }
-    cellule(tr, ms(x.d), "n" + (x.d >= 1 ? " rq-lent" : ""));
+    // Qui a répondu (SPEC § 599) : colonne montrée dès qu'un journal le dit.
+    if (x.q && tab) { tab.classList.add("rq-avec-origine"); }
+    celluleFiltre(tr, [null, T("application"), T("proxy seul"), T("pas de réponse")][x.q || 0], "qui", ["", "application", "proxy", "muette"][x.q || 0],
+      "rq-col-q tw-tel-cache" + (x.q === 3 ? " rq-muette" : ""));
+    var du = cellule(tr, ms(x.d), "n" + (x.d >= 1 ? " rq-lent" : ""));
+    if (x.a) { du.title = mettre(T("dont application : %s"), ms(x.a)); }
     cellule(tr, taille(x.o), "n doux tw-tel-cache");
     if (avecClient) {
       var cl = celluleFiltre(tr, x.cl || "", "client", x.cl, "tw-tel-cache rq-cl");
@@ -237,6 +250,17 @@
     }
     garder(ls);
     montrer(ls);
+    resumer();
+  }
+  // Résumé des lignes affichées (SPEC § 601) : toutes les 5 s au plus.
+  var resume = resumeRequetes(bloc, function (x) {
+    var i = gardees.indexOf(x);
+    return i >= 0 && !!corps && viserLigne(corps.children[gardees.length - 1 - i]);
+  }), resumeLe = 0;
+  function resumer(force) {
+    if (!resume || (!force && Date.now() - resumeLe < 5000)) { return; }
+    resumeLe = Date.now();
+    resume(gardees.slice(), force);
   }
   function videEcran(texte) {
     if (!corps) { return; }
@@ -244,7 +268,7 @@
     var tr = document.createElement("tr");
     tr.className = "rq-attente";
     var td = cellule(tr, texte, "doux");
-    td.colSpan = 10;
+    td.colSpan = 11;
     corps.appendChild(tr);
   }
 
@@ -296,6 +320,7 @@
       if (taux) { taux.textContent = T("en attente du premier relevé"); }
       if (avisEch) { avisEch.hidden = true; }
       redessiner();
+      resumer(true);
       if (src) { src.close(); src = null; }
       arret = "";
       refaire = true;
@@ -356,10 +381,10 @@
   }
   function exporter() {
     var l = gardees.concat(attente);
-    var lignes = [["heure", "machine", "site", "methode", "chemin", "code", "duree_ms", "octets", "client", "pays", "logiciel"].join(",")];
+    var lignes = [["heure", "machine", "site", "methode", "chemin", "code", "duree_ms", "octets", "client", "pays", "logiciel", "reponse_de", "duree_application_ms"].join(",")];
     l.forEach(function (x) {
       lignes.push([new Date(x.t).toISOString(), x.m, x.s, x.me, x.ch, x.c || "tcp", x.d >= 0 ? Math.round(x.d * 1000) : "",
-        x.o >= 0 ? x.o : "", x.cl, x.p, x.l].map(champCSV).join(","));
+        x.o >= 0 ? x.o : "", x.cl, x.p, x.l, ["", "application", "proxy", "aucune"][x.q || 0], x.a ? Math.round(x.a * 1000) : ""].map(champCSV).join(","));
     });
     var c = chiffres(new Date()), nom = "requetes-" + c.slice(0, 3).join("") + "-" + c.slice(3).join("") + ".csv";
     var blob = new Blob(["﻿" + lignes.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
@@ -406,6 +431,7 @@
           garder(ls);
           gardees.sort(function (a, b) { return a.t - b.t; });
           redessiner();
+          resumer(true);
           ls = [];
         }
       } else {
@@ -439,7 +465,7 @@
     // Onglet caché pendant une pause : la pause est gardée au retour (SPEC § 274).
     if (!arret && enPause) { return; }
     enPause = false;
-    if (attente.length) { garder(attente); montrer(attente); attente = []; }
+    if (attente.length) { garder(attente); montrer(attente); attente = []; resumer(true); }
     if (bandeau) { bandeau.classList.remove("recu"); bandeau.classList.add("arrete"); }
     if (arret && etat) {
       if (titre) { titre.textContent = T("Arrêté"); }
@@ -461,6 +487,7 @@
   bPause.addEventListener("click", function () {
     enPause = true;
     if (bandeau) { bandeau.classList.add("arrete"); }
+    resumer(true); // résumé et tableau arrêtés au même endroit
     bPause.hidden = true; bReprendre.hidden = false;
     bReprendre.textContent = T("Reprendre");
     bReprendre.focus();
@@ -472,7 +499,7 @@
       if (bandeau) { bandeau.classList.remove("arrete"); }
       var a = attente;
       attente = [];
-      garder(a); montrer(a);
+      garder(a); montrer(a); resumer(true);
       bPause.hidden = false; bReprendre.hidden = true;
       texteEtat();
       return;
@@ -482,6 +509,7 @@
   if (bVider) {
     bVider.addEventListener("click", function () {
       gardees = []; attente = [];
+      resumer(true);
       videEcran(T("écran vidé : les nouvelles requêtes s'affichent ici"));
       texteEtat();
     });

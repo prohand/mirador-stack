@@ -48,14 +48,14 @@ func EnregistrerErreurs(ctx context.Context, db *sql.DB, machine int64, lignes [
 		lignes = lignes[:place]
 	}
 	if len(lignes) > 0 {
-		st, err := tx.PrepareContext(ctx, `INSERT INTO trafic_web_erreur(machine_id, t, site, methode, chemin, code, duree, octets, client, logiciel)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+		st, err := tx.PrepareContext(ctx, `INSERT INTO trafic_web_erreur(machine_id, t, site, methode, chemin, code, duree, octets, client, logiciel, origine, duree_app)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 		if err != nil {
 			return err
 		}
 		defer st.Close()
 		for _, l := range lignes {
-			if _, err := st.ExecContext(ctx, machine, l.T, l.Site, l.Methode, l.Chemin, l.Code, l.Duree, l.Octets, l.Client, l.Logiciel); err != nil {
+			if _, err := st.ExecContext(ctx, machine, l.T, l.Site, l.Methode, l.Chemin, l.Code, l.Duree, l.Octets, l.Client, l.Logiciel, l.Origine, l.DureeApp); err != nil {
 				return err
 			}
 		}
@@ -82,7 +82,7 @@ type LigneErreur struct {
 func ListerErreurs(ctx context.Context, db *sql.DB, machine int64, site string, t time.Time, limite int,
 	permise func(string) bool, garde func(*LigneErreur) bool) (out []LigneErreur, perdues int, err error) {
 	depuis := t.Add(-GardeErreurs)
-	q := `SELECT m.nom, e.t, e.site, e.methode, e.chemin, e.code, e.duree, e.octets, e.client, e.logiciel
+	q := `SELECT m.nom, e.t, e.site, e.methode, e.chemin, e.code, e.duree, e.octets, e.client, e.logiciel, e.origine, e.duree_app
 		FROM trafic_web_erreur e JOIN machines m ON m.id = e.machine_id WHERE e.t >= ?`
 	args := []any{depuis.UnixMilli()}
 	if machine > 0 {
@@ -97,7 +97,7 @@ func ListerErreurs(ctx context.Context, db *sql.DB, machine int64, site string, 
 	args = append(args, lectureMaxErreurs)
 	if err := parcourir(ctx, db, q, args, func(rows *sql.Rows) (bool, error) {
 		var l LigneErreur
-		if err := rows.Scan(&l.Machine, &l.T, &l.Site, &l.Methode, &l.Chemin, &l.Code, &l.Duree, &l.Octets, &l.Client, &l.Logiciel); err != nil {
+		if err := rows.Scan(&l.Machine, &l.T, &l.Site, &l.Methode, &l.Chemin, &l.Code, &l.Duree, &l.Octets, &l.Client, &l.Logiciel, &l.Origine, &l.DureeApp); err != nil {
 			return false, err
 		}
 		if (permise != nil && !permise(l.Machine)) || (garde != nil && !garde(&l)) {

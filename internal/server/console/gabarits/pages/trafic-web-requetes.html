@@ -10,7 +10,7 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 {{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
 {{if $d.SansDetail}}<section class="carte"><p class="message">{{t "Chemins, adresses et requêtes coupés (réglage « Chemins, adresses et requêtes ») : les agents n'envoient pas les requêtes une à une."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p></section>
 {{else}}{{with $d.Direct}}
-<div class="rq" data-rq="{{.Flux}}" data-max="{{.DureeMax}}" data-rq-filtre="{{if not $d.Filtre.Vide}}1{{end}}">
+<div class="rq" data-rq="{{.Flux}}" data-max="{{.DureeMax}}" data-rq-filtre="{{if $d.Filtree}}1{{end}}">
 {{if $d.Erreurs24h}}<p class="segment rq-vues"><a href="{{$d.LienDirect}}"{{if not $d.Vue24h}} class="actif" aria-current="page"{{end}}>{{t "En direct"}}</a><a href="{{$d.Lien24h}}"{{if $d.Vue24h}} class="actif" aria-current="page"{{end}}>{{t "Erreurs 5xx (24 h)"}}</a></p>{{end}}
 {{if $d.Vue24h}}
 {{else if .Flux}}<div class="bpd-bandeau direct" role="status"><span class="bpd-etat-l"><span class="point-direct" aria-hidden="true"></span><strong data-rq-titre>{{t "En direct"}}</strong><span data-rq-etat> · {{len .Machines}} {{accord (len .Machines) "machine(s) suivie(s)"}} · {{t "s'arrête dans"}} {{.Reste}}</span></span>
@@ -22,7 +22,7 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 <div data-rq-filtres>
 <details class="rq-plier" data-rq-plier open><summary class="bouton secondaire">{{t "Filtres"}}{{with $d.Puces}} ({{len .}}){{end}}</summary>
 <form method="get" action="/web-traffic/requests" class="carte rq-barre" data-rq-barre>
-{{if $d.Vue24h}}<input type="hidden" name="vue" value="24h">{{end}}
+{{if $d.Vue24h}}<input type="hidden" name="vue" value="24h">{{end}}{{range $d.Caches}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}
 <label><span>{{t "Machine"}}</span><select name="machine" data-envoyer><option value="">{{t "Toutes"}}</option>{{range $d.Machines}}<option value="{{.}}"{{if eq . $d.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label><span>{{t "Site"}}</span><input type="text" name="site" value="{{$d.Filtre.Site}}" list="rq-sites" autocomplete="off" placeholder="{{t "nom exact"}}"><datalist id="rq-sites" data-rq-sites></datalist></label>
 <div class="rq-champ"><span>{{t "Codes"}}</span><span class="segment">{{range $d.Codes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Nom}}</a>{{end}}</span>{{with $d.Filtre.Code}}<input type="hidden" name="codes" value="{{.}}">{{end}}</div>
@@ -34,8 +34,12 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 <label><span>{{t "Plus lent que (ms)"}}</span><input type="number" class="rq-court" name="lent" min="1" max="3600000" value="{{if $d.Filtre.LentMs}}{{$d.Filtre.LentMs}}{{end}}" placeholder="800"></label>
 <span class="rq-boutons"><button class="secondaire">{{t "Filtrer"}}</button>{{if $d.Puces}}<a class="bouton secondaire" href="{{$d.LienVider}}" data-rq-lien>{{t "Tout effacer"}}</a>{{end}}</span>
 </form></details>
-{{if or $d.Puces $d.LienAlerte}}<p class="rq-puces">{{if $d.Puces}}{{t "Filtres :"}} {{range $d.Puces}}<span class="rq-puce" data-sans-fiche>{{.Nom}} <b>{{.Valeur}}</b>{{ficheDe .Valeur}}{{ficheMachine .Valeur}}<a href="{{.Retirer}}" data-rq-lien aria-label="{{t "retirer"}}" title="{{t "retirer"}}">✕</a></span> {{end}}{{end}}
-{{with $d.LienAlerte}}<a class="bouton secondaire petit" href="{{.}}" title="{{if $d.Partielle}}{{t "La règle garde la machine, le site, les codes et la lenteur : les autres filtres ne sont pas dans les métriques."}}{{else}}{{t "Prépare une règle d'alerte d'après ce filtre (rien n'est enregistré avant « Enregistrer »)."}}{{end}}">{{t "Créer une alerte"}}{{if $d.Partielle}}*{{end}}</a>{{end}}</p>{{end}}
+<div class="rq-puces">{{if $d.Puces}}<span>{{t "Filtres :"}}</span> {{range $d.Puces}}<span class="rq-puce{{if .Sauf}} rq-sans{{end}}" data-sans-fiche>{{if .Sauf}}{{t "sauf"}} {{end}}{{.Nom}} <b>{{.Valeur}}</b>{{ficheDe .Valeur}}{{ficheMachine .Valeur}}{{$inv := t "tout sauf cette valeur"}}{{if .Sauf}}{{$inv = t "seulement cette valeur"}}{{end}}{{with .Inverser}}<a href="{{.}}" data-rq-lien aria-label="{{$inv}}" title="{{$inv}}">⇄</a>{{end}}<a href="{{.Retirer}}" data-rq-lien aria-label="{{t "retirer"}}" title="{{t "retirer"}}">✕</a></span> {{end}}{{end}}
+{{range $d.Raccourcis}}<a class="bouton secondaire petit" href="{{.Lien}}" data-rq-lien>{{.Nom}}</a>{{end}}
+{{with $d.LienAlerte}}<a class="bouton secondaire petit" href="{{.}}" title="{{if $d.Partielle}}{{t "La règle garde la machine, le site, les codes et la lenteur : les autres filtres ne sont pas dans les métriques."}}{{else}}{{t "Prépare une règle d'alerte d'après ce filtre (rien n'est enregistré avant « Enregistrer »)."}}{{end}}">{{t "Créer une alerte"}}{{if $d.Partielle}}*{{end}}</a>{{end}}
+<details class="logs-menu logs-recherches"><summary>★ {{t "Recherches"}} <span aria-hidden="true">▾</span></summary><div class="logs-menu-boite">{{if $d.Recherches}}<ul class="logs-recherches-liste">{{range $d.Recherches}}<li><a class="perso" href="{{.Lien}}" data-rq-lien>{{.Nom}}</a>{{$suppr := tf "Supprimer « %s »" .Nom}}<button form="rq-suppr" name="id" value="{{.ID}}" class="logs-suppr" title="{{$suppr}}" aria-label="{{$suppr}}">✕</button></li>{{end}}</ul>{{end}}
+{{if $d.Requete}}<form method="post" action="/web-traffic/requests/searches" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="requete" value="{{$d.Requete}}"><label>{{t "Nom"}} <input name="nom" required maxlength="60" placeholder="{{t "Erreurs du site"}}"></label><button>{{t "Garder la recherche affichée"}}</button></form>{{else}}<small class="doux">{{t "Poser un filtre, puis le garder ici sous un nom."}}</small>{{end}}</div></details></div>
+<form method="post" action="/web-traffic/requests/searches" id="rq-suppr">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="requete" value="{{$d.Requete}}"></form>
 {{with $d.Bloquer}}<details class="carte rq-bloquer"><summary><b>{{t "Bloquer"}} {{.IP}}</b> <small class="doux">{{t "commandes à copier, ou liste de blocage"}}</small></summary>
 <p class="aide"><small>{{t "Mirador ne touche à aucun pare-feu : copier la commande et la lancer vous-même sur la machine du site (ou sur le pare-feu devant)."}}</small></p>
 <div class="rq-cmd"><b>nftables</b> <small class="doux">{{t "blocage de 7 jours, perdu au redémarrage"}}</small>
@@ -54,12 +58,13 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 </div>
 {{if $d.Vue24h}}
 <p class="sous">{{if $d.Erreurs}}{{len $d.Erreurs}} {{accord (len $d.Erreurs) "erreur(s) 5xx"}}{{if $d.ErreursMax}} {{t "(les 500 plus récentes ; un filtre plus précis montre les autres)"}}{{end}}{{else}}{{t "Aucune erreur 5xx gardée pour ce filtre sur les dernières 24 h."}}{{end}}{{if $d.Perdues}} · {{tf "%d autres non gardées (5 000 par machine au plus sur 24 h, 200 par envoi)" $d.Perdues}}{{end}}</p>
-{{with $d.Erreurs}}<section class="carte rq-carte"><div class="defile rq-defile"><table class="rq-tab{{if $d.Machine}} rq-une-machine{{end}}" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri>
-<thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
-<tbody>{{range .}}<tr class="rq-err"><td class="rq-h">{{.Heure}}</td><td class="rq-col-m"><a class="rq-f" href="{{.LienMachine}}">{{.Machine}}</a>{{ficheMachine .Machine}}</td><td><a class="rq-f" href="{{.LienSite}}">{{.Site}}</a></td>
+{{template "rq-resume"}}
+{{with $d.Erreurs}}<section class="carte rq-carte"><div class="defile rq-defile"><table class="rq-tab{{if $d.Machine}} rq-une-machine{{end}}{{if $d.AvecOrigine}} rq-avec-origine{{end}}" data-rq-fixe data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri>
+<thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="rq-col-q tw-tel-cache">{{t "Réponse de"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
+<tbody>{{range .}}<tr class="rq-err" data-t="{{.T}}" data-d="{{.Secondes}}" data-a="{{.SecondesApp}}" data-q="{{.Origine}}" data-c="{{.Code}}" data-s="{{.SiteBrut}}" data-me="{{.Methode}}" data-ch="{{.Chemin}}"><td class="rq-h">{{.Heure}}</td><td class="rq-col-m"><a class="rq-f" href="{{.LienMachine}}">{{.Machine}}</a>{{ficheMachine .Machine}}</td><td><a class="rq-f" href="{{.LienSite}}">{{.Site}}</a></td>
 <td class="tw-tel-cache rq-me">{{if .LienMethode}}<a class="rq-f" href="{{.LienMethode}}">{{.Methode}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="rq-ch" title="{{.Chemin}}">{{if .LienChemin}}<a class="rq-f" href="{{.LienChemin}}">{{.Chemin}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
-<td class="n"><a class="rq-c rq-5" href="{{.LienCode}}">{{.Code}}</a></td><td class="n{{if .Lente}} rq-lent{{end}}">{{.Duree}}</td><td class="n doux tw-tel-cache">{{.Taille}}</td>
+<td class="n"><a class="rq-c rq-5" href="{{.LienCode}}">{{.Code}}</a></td><td class="rq-col-q tw-tel-cache{{if eq .Origine 3}} rq-muette{{end}}">{{if .LienQui}}<a class="rq-f" href="{{.LienQui}}">{{.Reponse}}</a>{{else}}<span class="doux">—</span>{{end}}</td><td class="n{{if .Lente}} rq-lent{{end}}"{{with .App}} title="{{.}}"{{end}}>{{.Duree}}</td><td class="n doux tw-tel-cache">{{.Taille}}</td>
 {{if not $d.SansClient}}<td class="tw-tel-cache rq-cl">{{if .LienPays}}<a class="rq-pays" href="{{.LienPays}}" title="{{.PaysCode}}">{{.Pays}}</a>{{end}}{{if .LienClient}}<a class="rq-f" href="{{.LienClient}}">{{.Client}}</a>{{ficheDe .Client}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td class="tw-tel-cache">{{if .LienLog}}<a class="rq-f" href="{{.LienLog}}">{{.Logiciel}}</a>{{else}}<span class="doux">—</span>{{end}}</td></tr>
 {{end}}</tbody></table></div></section>{{end}}
@@ -67,9 +72,10 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 {{else}}
 <p class="sous rq-taux" data-rq-taux>{{if .Flux}}{{t "en attente du premier relevé"}}{{end}}</p>
 {{if .Flux}}<p class="message attention" data-rq-ech hidden>{{t "Trafic élevé : toutes les requêtes ne sont pas montrées (200 par seconde et par machine au plus, tirées au hasard). Un filtre plus précis les montre toutes."}}</p>
+{{template "rq-resume"}}
 <section class="carte rq-carte"><div class="defile rq-defile"><table class="rq-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri data-rq-tab{{if not $d.SansClient}} data-rq-client{{end}}>
-<thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
-<tbody data-rq-lignes><tr class="rq-attente"><td colspan="10" class="doux">{{t "en attente des premières requêtes…"}}</td></tr></tbody></table></div></section>
+<thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="rq-col-q tw-tel-cache">{{t "Réponse de"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
+<tbody data-rq-lignes><tr class="rq-attente"><td colspan="11" class="doux">{{t "en attente des premières requêtes…"}}</td></tr></tbody></table></div></section>
 <p class="sous">{{t "Les 1 000 dernières requêtes, la plus récente en haut. Cliquer une valeur l'ajoute aux filtres. Valeurs sensibles masquées par l'agent. Rien n'est gardé."}}</p>{{end}}
 {{end}}{{/* Vue24h */}}
 </div>
@@ -77,3 +83,8 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 {{end}}{{/* Desactive */}}
 </div>
 {{end}}
+{{/* Résumé des lignes affichées (SPEC § 601) : rempli par js/43-web-traffic-summary.js. */}}
+{{define "rq-resume"}}<details class="carte rq-resume" data-rq-resume open hidden><summary><h2>{{ic "graphique"}}{{t "Résumé des requêtes affichées"}}</h2></summary>
+<div class="rq-chiffres" data-rq-chiffres></div>
+<div class="rq-nuage" data-rq-nuage></div><p class="sous rq-point" data-rq-point>{{t "Un point par requête : plus il est haut, plus elle est lente. Cliquer un point montre sa ligne."}}</p>
+<div class="rq-affiner" data-rq-affiner hidden></div></details>{{end}}
