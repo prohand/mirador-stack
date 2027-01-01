@@ -74,6 +74,7 @@
   d'onglets : `segment pages-reglages` (texte souligné). Chevron des `<details>` : donné par la feuille de style, ne rien dessiner. Bouton répété sur chaque ligne : seulement là où il y a un problème (SPEC § 593).
   Filtre choisi : entouré, jamais en couleur pleine. « Relire maintenant » : `{{template "texte-relire"}}` dans un bouton `secondaire` (SPEC § 594).
   Octets : Ko, Mo, Go (1024), jamais Kio, Mio, Gio. Liste ou case d'un filtre : `data-envoi-auto`, « Filtrer » en `<noscript>` (SPEC § 595).
+- Fiche d'un élément : chemin en haut donné par `filAriane` (`navigation.go`), jamais écrit dans la page ; son nom en titre (SPEC § 597).
 - Élément inconnu : `c.introuvable` (page avec le menu et un retour), jamais `http.NotFound`. Export CSV : `csvTableur` (« ; », accents, titres traduits).
   `TestExportsTableur` vérifie les deux (SPEC § 573).
 - Champ `data-envoi-frappe` : marquer `data-zone-recherche="nom"` ce qui dépend de la recherche, présent même vide (`TestZonesDeRecherche`).

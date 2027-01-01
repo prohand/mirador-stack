@@ -352,6 +352,7 @@ func (m *Magasin) bilanBase(ctx context.Context, b *Bilan, debut, fin time.Time,
 		requete := `SELECT a, count(DISTINCT b), sum(n)` + plage + `'i'` + filtre + ` GROUP BY a ORDER BY 3 DESC`
 		if f.Pays == "" {
 			requete += ` LIMIT ` + strconv.Itoa(maxIPBilan)
+			// #nosec G202 -- mêmes morceaux constants que ci-dessus
 			if err := m.opt.DB.QueryRowContext(ctx, `SELECT count(DISTINCT a)`+plage+`'i'`+filtre, append([]any{h0, h1}, args...)...).Scan(&b.NbIP); err != nil {
 				return err
 			}

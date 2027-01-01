@@ -190,11 +190,12 @@ func barresMail(debut, fin, pas int64, series ...jsonSerie) jsonCourbe {
 	}
 	rien := true
 	for i := range series {
-		for _, v := range series[i].V {
+		s := &series[i]
+		for _, v := range s.V {
 			rien = rien && (v == nil || *v == 0)
 		}
-		for len(series[i].V) < len(j.X) {
-			series[i].V = append(series[i].V, nil)
+		for len(s.V) < len(j.X) {
+			s.V = append(s.V, nil)
 		}
 	}
 	if !rien {

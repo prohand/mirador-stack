@@ -19,7 +19,6 @@
   "Aucun arrêt sur la période.": "No downtime over the period.",
   "Aucune machine avec agent pour l'instant : choisir un autre type ci-dessus, ou": "No machine with an agent yet: choose another type above, or",
   "Aucune sonde ping vers Internet pour l'instant.": "No ping probe to the Internet yet.",
-  "Autonomie : tampon de l'agent (8 Mo en mémoire, plus 14 Mo sur disque s'il en a un) divisé par ce qu'il envoyait dans l'heure d'avant. Lots jetés : lus jusqu'à 1 h après le retour.": "Autonomy: agent buffer (8 MB in memory, plus 14 MB on disk if it has one) divided by what it sent in the hour before. Dropped batches: read up to 1 h after the return.",
   "Avec plusieurs cibles, la meilleure compte à chaque heure : une cible en panne n'accuse pas la connexion.": "With several targets, the best one counts for each hour: a target that is down does not blame the connection.",
   "Bienvenue": "Welcome",
   "Bonne : moins de 0,5 % de paquets perdus. Mauvaise : 2 % ou plus.": "Good: less than 0.5% packets lost. Bad: 2% or more.",

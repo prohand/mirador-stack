@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}{{$w := $d.W}}
 {{if $d.Nouveau}}
-<div class="titre-page"><div><h1>{{t "Nouveau webhook entrant"}}</h1><p class="fil"><a href="/integrations">{{t "Intégrations"}}</a> › {{t "Vers Mirador"}}</p></div></div>
+<div class="titre-page"><h1>{{t "Nouveau webhook entrant"}}</h1></div>
 <form method="post" class="carte pile int-form">{{template "csrf" .CSRF}}
 <h2>{{ic "alertes"}}{{t "1. D'où viennent les alertes ?"}}</h2>
 <div class="int-choix">{{range $d.Formats}}<label class="{{if eq .Cle $w.Format}}actif{{end}}"><input type="radio" name="format" value="{{.Cle}}"{{if eq .Cle $w.Format}} checked{{end}}><b>{{.Nom}}</b><small>{{t .Aide}}</small></label>{{end}}</div>
@@ -16,7 +16,7 @@
 <p><button type="submit" data-code>{{t "Créer le webhook"}}</button> <a class="bouton secondaire" href="/integrations">{{t "Annuler"}}</a></p>
 </form>
 {{else}}
-<div class="titre-page"><div><h1>{{$w.Nom}}</h1><p class="fil"><a href="/integrations">{{t "Intégrations"}}</a> › {{t "Webhook entrant"}} · {{$d.Format.Nom}}{{if not $w.Actif}} · <span class="pastille">{{t "désactivé"}}</span>{{end}}</p></div></div>
+<div class="titre-page"><div><h1>{{$w.Nom}}</h1><p>{{t "Webhook entrant"}} · {{$d.Format.Nom}}{{if not $w.Actif}} · <span class="pastille">{{t "désactivé"}}</span>{{end}}</p></div></div>
 <div class="int-detail">
 <section class="carte"><h2>{{ic "lien"}}{{tf "Adresse à donner à %s" $d.Format.Nom}}</h2>
 {{if $d.Jeton}}<div class="message ok">{{t "Copiez cette adresse maintenant : le jeton ne sera plus montré (il est gardé haché)."}}</div>{{end}}

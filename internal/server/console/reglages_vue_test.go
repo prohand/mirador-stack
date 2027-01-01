@@ -269,7 +269,8 @@ func TestReglagesUtilisateursSecurite(t *testing.T) {
 	}
 	_, corps, _ := b.get(c, "/settings")
 	for _, attendu := range []string{"pas de secours", "adresse d&#39;ingestion vide", "dernier export : jamais",
-		"2 comptes", "2 points à regarder", `<a href="/settings/notifications"`, `<a href="/mute"`, `<a href="/settings/agents"`,
+		"2 comptes", "3 points à regarder", `<a href="/settings/notifications"`, `<a href="/mute"`, `<a href="/settings/agents"`,
+		// 3 points : 2FA de lea, adresses, aucun code de secours (SPEC § 597).
 		// États des cartes Serveur, Page de statut, IPAM et SSO (SPEC § 192).
 		"version " + version.Version, "désactivée", "désactivé<"} {
 		if !strings.Contains(corps, attendu) {

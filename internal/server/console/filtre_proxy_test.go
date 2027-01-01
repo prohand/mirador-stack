@@ -12,7 +12,7 @@ import (
 func TestBilanFiltreProxy(t *testing.T) {
 	cherche := func(s Securite) pointBilan {
 		t.Helper()
-		for _, p := range bilanSecurite(s, nil) {
+		for _, p := range bilanSecurite(s, nil, -1) {
 			if p.Lien == "#acces" || strings.Contains(p.Texte, "adresses autorisées") {
 				return p
 			}

@@ -3,6 +3,7 @@
 package console
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"net/http"
@@ -338,7 +339,7 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		d.Etats["utilisateurs"] = sans(pastilleEtat{nombre(len(us), "%d compte(s)"), ""})
 		if s, err := LireSecurite(ctx, c.db); err == nil {
 			n := 0
-			for _, p := range bilanSecurite(s, us) {
+			for _, p := range bilanSecurite(s, us, c.codesSeulAdmin(ctx, us)) {
 				if !p.OK {
 					n++
 				}
@@ -361,9 +362,35 @@ type pointBilan struct {
 	Texte, Lien string
 }
 
+// codesSeulAdmin : codes de secours qui restent au seul administrateur actif
+// (SPEC § 597). -1 : plusieurs administrateurs, 2FA pas encore créée (déjà dit
+// sur sa propre ligne), ou lecture impossible.
+func (c *Console) codesSeulAdmin(ctx context.Context, us []auth.Utilisateur) int {
+	var seul *auth.Utilisateur
+	for i := range us {
+		if us[i].Desactive || us[i].Role != auth.RoleAdmin {
+			continue
+		}
+		if seul != nil {
+			return -1
+		}
+		seul = &us[i]
+	}
+	if seul == nil || seul.TOTP == "" {
+		return -1
+	}
+	n, err := auth.CodesSecoursRestants(ctx, c.db, seul.ID)
+	if err != nil {
+		c.lectureRatee(ctx, "sécurité : codes de secours", err)
+		return -1
+	}
+	return n
+}
+
 // bilanSecurite : ce qui va bien et ce qui est à regarder, d'après les
-// réglages et les comptes. Seulement des faits déjà en base.
-func bilanSecurite(s Securite, us []auth.Utilisateur) []pointBilan {
+// réglages et les comptes. Seulement des faits déjà en base. codes : ceux qui
+// restent au seul administrateur (codesSeulAdmin).
+func bilanSecurite(s Securite, us []auth.Utilisateur, codes int) []pointBilan {
 	out := []pointBilan{{OK: true, Texte: "2FA obligatoire pour tous les comptes"}}
 	var sans2FA []string
 	admins := 0
@@ -382,7 +409,10 @@ func bilanSecurite(s Securite, us []auth.Utilisateur) []pointBilan {
 		out = append(out, pointBilan{Texte: fmt.Sprintf("%d %s pas encore créé sa 2FA (%s) : à faire à la première connexion",
 			len(sans2FA), accorderVerbe(len(sans2FA), "compte(s) n'a(ont)"), strings.Join(sans2FA, ", ")), Lien: "/users"})
 	}
-	if admins == 1 {
+	switch {
+	case admins == 1 && codes == 0:
+		out = append(out, pointBilan{Texte: "Un seul administrateur, et aucun code de secours : sans son téléphone, il ne peut plus entrer. En créer dans « Mon compte »", Lien: "/account#secours"})
+	case admins == 1:
 		out = append(out, pointBilan{OK: true, Texte: "Un seul administrateur : garder ses codes de secours à l'abri (« Mon compte »)", Lien: "/account"})
 	}
 	switch {

@@ -111,9 +111,12 @@ type donneesCoupures struct {
 	Coupures []coupureSite
 	Choisie  *coupureSite
 	Bilan    []ligneBilan
-	Site     string
-	Sites    []notif.SiteInjoignable // sites injoignables en ce moment
-	Le       time.Time
+	// Colonnes du bilan montrées seulement si une machine y a une mesure
+	// (SPEC § 597).
+	ColFile, ColJetes, ColAutonomie bool
+	Site                            string
+	Sites                           []notif.SiteInjoignable // sites injoignables en ce moment
+	Le                              time.Time
 }
 
 // trouverCoupures : coupures des 30 derniers jours, plus récentes d'abord.
@@ -279,6 +282,9 @@ func (c *Console) pageCoupures(q *req) {
 		// page (SPEC § 159) ; l'état est traduit par le gabarit.
 		for i := range d.Bilan {
 			b := &d.Bilan[i]
+			d.ColFile = d.ColFile || b.FilePct >= 0
+			d.ColJetes = d.ColJetes || b.Jetes >= 0 || b.LogsJetes >= 0
+			d.ColAutonomie = d.ColAutonomie || !b.Limite.IsZero()
 			b.FileMax, b.Autonomie, b.Tampon = q.V(b.FileMax), q.V(b.Autonomie), q.V(b.Tampon)
 		}
 	}

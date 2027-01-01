@@ -88,6 +88,7 @@ func (c chercheur) surInterface(ctx context.Context, i net.Interface) ([]Serveur
 		}
 		return err
 	}}
+	// #nosec G102 -- limité à une seule carte par BindToDevice (ci-dessus) ; une diffusion n'a pas d'adresse à elle
 	pc, err := ecoute.ListenPacket(ctx, "udp4", ":"+strconv.Itoa(c.client))
 	if err != nil {
 		return nil, err

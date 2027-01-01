@@ -156,6 +156,9 @@ type donneesCyber struct {
 	Personnes                          vuePersonnes
 	Rapport                            vueRapport
 	Incomplet                          bool // une lecture a échoué : la page le dit
+	// Fiche d'une seule machine ou personne : son nom sert de titre, et le fil
+	// ramène à la liste (SPEC § 597).
+	Fiche string
 }
 
 // PointsCyber : les points à traiter (page, compteur du menu, résumé).
@@ -361,7 +364,7 @@ func (c *Console) pageCyber(q *req) {
 	case "machines":
 		var notes map[string]*bilanMachine
 		d.Bilan, notes = c.lireBilans(ctx, q.r.URL.Query().Get("machine"), t)
-		if d.Bilan.Choisie != "" {
+		if d.Fiche = d.Bilan.Choisie; d.Fiche != "" {
 			break // le bilan d'une seule machine
 		}
 		d.Machines = c.machinesCyber(ctx, t)
@@ -381,7 +384,15 @@ func (c *Console) pageCyber(q *req) {
 			c.lectureRatee(ctx, "cybersécurité : connexions ratées", err)
 		}
 	case "personnes":
-		d.Personnes = c.vuePersonnes(ctx, q.r.URL.Query().Get("personne"), t)
+		id := q.r.URL.Query().Get("personne")
+		d.Personnes = c.vuePersonnes(ctx, id, t)
+		if d.Personnes.Une != nil {
+			d.Fiche = d.Personnes.Une.Nom
+		} else if id != "" && !lectures.ratee.Load() { // retirée de la liste, ou adresse fausse
+			c.introuvable(q, "Personne introuvable", "cyber", "Cette personne n'est plus dans la liste, ou l'adresse est fausse.",
+				lienAide{"/cybersecurity?vue=personnes", "Toutes les personnes"})
+			return
+		}
 	case "rapport":
 		d.Rapport = c.vueRapport(ctx, q.l, q.r.URL.Query().Get("mois"), t)
 	case "internet":
@@ -390,7 +401,7 @@ func (c *Console) pageCyber(q *req) {
 		d.Chrono = c.chronoCyber(q)
 	}
 	d.Incomplet = lectures.ratee.Load()
-	c.rendre(q, "cyber", "Cybersécurité", "cyber", d)
+	c.rendre(q, "cyber", cmp.Or(d.Fiche, "Cybersécurité"), "cyber", d)
 }
 
 func rangCyber(g string) int { return slices.Index([]string{"erreur", "attention", "info"}, g) }

@@ -441,7 +441,7 @@ func PlusAncienneSecurite(ctx context.Context, db *sql.DB, machines []string) (A
 	q := `SELECT premier_vu, au_moins FROM paquets_attente WHERE securite = 1`
 	var args []any
 	if len(machines) > 0 {
-		q += ` AND machine IN (?` + strings.Repeat(`, ?`, len(machines)-1) + `)`
+		q += ` AND machine IN (?` + strings.Repeat(`, ?`, len(machines)-1) + `)` // #nosec G202 -- que des « ? » ; noms passés en paramètres
 		for _, m := range machines {
 			args = append(args, m)
 		}

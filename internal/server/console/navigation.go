@@ -46,6 +46,16 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 	if q.r.URL.Path == "/address" { // page d'une adresse IP (SPEC § 349)
 		return []lienFil{{q.T("Cybersécurité"), "/cybersecurity"}}
 	}
+	// Une machine ou une personne de Cybersécurité (SPEC § 597).
+	if v := q.r.URL.Query(); q.r.URL.Path == "/cybersecurity" {
+		switch vue := v.Get("vue"); {
+		case vue == "machines" && v.Get("machine") != "":
+			return []lienFil{{q.T("Cybersécurité"), "/cybersecurity"}, {q.T("Machines"), "/cybersecurity?vue=machines"}}
+		case vue == "personnes" && v.Get("personne") != "":
+			return []lienFil{{q.T("Cybersécurité"), "/cybersecurity"}, {q.T("Personnes"), "/cybersecurity?vue=personnes"}}
+		}
+		return nil
+	}
 	// « Ajouter une sonde » (/probes?ajout=1, ou réaffichée après un refus
 	// de POST /probes) : fil « Sondes › », comme « Machines › » au-dessus
 	// de « Ajouter une machine » (SPEC § 264).
@@ -116,6 +126,8 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 		}
 	case "templates":
 		fil = []lienFil{l("Machines", "/machines"), l("Modèles de surveillance", "/templates")}
+	case "integrations": // webhooks entrants (SPEC § 597)
+		fil = []lienFil{l("Intégrations", "/integrations")}
 	case "mail":
 		fil = []lienFil{l("Messagerie", cheminMail)}
 	case "ipam":

@@ -4,16 +4,16 @@
 <div class="vivant" id="coupures-sites" data-vivant="alertes">{{template "sites-injoignables" .D.Sites}}</div>
 <p class="sous">{{t "Une coupure : au moins 2 machines d'un même site en panne à moins de 10 min d'écart, sur 30 jours. Les agents gardent leurs données et les renvoient au retour (24 h au plus)."}}</p>
 <div class="vivant" id="coupures-liste" data-vivant="alertes">{{if .D.Choisie}}{{$c := .D.Choisie}}<section class="carte"><h2>{{ic "graphique"}}{{tf "Bilan : site %s," (t $c.Site)}} {{date $c.Debut}} → {{if $c.Fin.IsZero}}<strong>{{t "en cours"}}</strong>{{else}}{{date $c.Fin}}{{end}} ({{duree ($c.Duree .D.Le)}})</h2>
-<div class="defile"><table data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Muette"}}</th><th>{{t "Relevés reçus pour la coupure"}}</th><th>{{t "File d'attente max"}}</th><th>{{t "Lots jetés (métriques · logs)"}}</th><th>{{t "Autonomie du tampon"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Muette"}}</th><th>{{t "Relevés reçus pour la coupure"}}</th>{{if .D.ColFile}}<th>{{t "File d'attente max"}}</th>{{end}}{{if .D.ColJetes}}<th>{{t "Lots jetés (métriques · logs)"}}</th>{{end}}{{if .D.ColAutonomie}}<th>{{t "Autonomie du tampon"}}</th>{{end}}<th data-etat>{{t "État"}}</th></tr></thead><tbody>
 {{range .D.Bilan}}<tr><td><a href="{{lienMachine .Machine}}">{{.Machine}}</a></td>
 <td>{{date .Muette}} → {{if .Revenue.IsZero}}<strong>{{t "encore muette"}}</strong>{{else}}{{date .Revenue}}{{end}}</td>
 <td>{{if ge .Couverture 0}}{{.Couverture}} %{{else}}—{{end}}</td>
-<td>{{.FileMax}}{{if ge .FilePct 0}} <small class="pale">({{tf "%d %% de 8 Mo" .FilePct}})</small>{{end}}</td>
-<td>{{if ge .Jetes 0}}{{.Jetes}}{{else}}—{{end}} · {{if ge .LogsJetes 0}}{{.LogsJetes}}{{else}}—{{end}}</td>
-<td>{{.Autonomie}}{{if not .Limite.IsZero}} <small class="pale">({{tf "%s, jusqu'au %s" .Tampon (date .Limite)}})</small>{{end}}</td>
+{{if $.D.ColFile}}<td>{{.FileMax}}{{if ge .FilePct 0}} <small class="pale">({{tf "%d %% de 8 Mo" .FilePct}})</small>{{end}}</td>{{end}}
+{{if $.D.ColJetes}}<td>{{if ge .Jetes 0}}{{.Jetes}}{{else}}—{{end}} · {{if ge .LogsJetes 0}}{{.LogsJetes}}{{else}}—{{end}}</td>{{end}}
+{{if $.D.ColAutonomie}}<td>{{.Autonomie}}{{if not .Limite.IsZero}} <small class="pale">({{tf "%s, jusqu'au %s" .Tampon (date .Limite)}})</small>{{end}}</td>{{end}}
 <td>{{if .Classe}}<span class="pastille {{.Classe}}">{{t .Etat}}</span>{{else}}{{t .Etat}}{{end}}</td></tr>{{end}}
 </tbody></table></div>
-<p class="sous">{{t "Relevés reçus : comparés à l'heure d'avant la coupure (0 % tant que la machine est muette, environ 100 % une fois rattrapée). Autonomie : ce que l'agent peut garder avant de jeter le plus ancien."}}</p><details class="aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{t "Autonomie : tampon de l'agent (8 Mo en mémoire, plus 14 Mo sur disque s'il en a un) divisé par ce qu'il envoyait dans l'heure d'avant. Lots jetés : lus jusqu'à 1 h après le retour."}}</p></details>
+<p class="sous">{{t "Relevés reçus : comparés à l'heure d'avant la coupure (0 % tant que la machine est muette, environ 100 % une fois rattrapée)."}}{{if .D.ColAutonomie}} {{t "Autonomie : ce que l'agent peut garder avant de jeter le plus ancien."}}{{end}}</p>{{if or .D.ColAutonomie .D.ColJetes}}<details class="aide-suite"><summary>{{t "En savoir plus"}}</summary>{{if .D.ColAutonomie}}<p class="aide">{{t "Autonomie : tampon de l'agent (8 Mo en mémoire, plus 14 Mo sur disque s'il en a un) divisé par ce qu'il envoyait dans l'heure d'avant."}}</p>{{end}}{{if .D.ColJetes}}<p class="aide">{{t "Lots jetés : lus jusqu'à 1 h après le retour."}}</p>{{end}}</details>{{end}}
 </section>{{else if .D.Site}}<p class="vide">{{tf "Aucune coupure trouvée pour le site %s sur 30 jours." .D.Site}}</p>{{end}}
 {{if .D.Courant}}<section class="carte" id="courant"><h2>{{ic "eclair"}}{{tf "Coupures de courant (%d)" (len .D.Courant)}}</h2>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Site"}}</th><th>{{t "Onduleur"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Machines muettes"}}</th></tr></thead><tbody>
