@@ -18,7 +18,7 @@ func TestThemes289(t *testing.T) {
 	}
 	css := string(brut)
 	for _, r := range []string{
-		`.bp-sources a.actif b { background: var(--accent); color: var(--sur-accent); }`,
+		`.bp-sources a.actif b { color: var(--accent-texte); }`,
 		`.table-taches > tbody > tr > td:first-child { min-width: 22em; }`,
 		`.filtre-regles a.vide { color: var(--pale); }`,
 		`.liste-sante .l.eteint { color: var(--doux); }`,

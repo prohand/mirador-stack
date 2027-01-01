@@ -4,7 +4,7 @@
 <p>{{$d.Agents}} {{accord $d.Agents "machine(s) à agent"}} · {{t "relevé par les agents, en simulation (rien n'est installé)"}}</p></div></div>
 {{template "onglets-machines" (dict "Actif" "majsys" "N" $.NbMajSecurite "Admin" $.Admin)}}
 <p class="sous">{{t "Paquets en attente sur chaque machine (apt, dnf ou zypper), lus par l'agent toutes les 6 h au plus tard. Mirador n'installe jamais rien : la commande est à lancer sur la machine."}}</p>
-<div class="cases-etat">
+<div class="cases-etat" data-zone-recherche="cases">
 <a class="case-etat{{if $d.MachinesSecurite}} attention{{end}}" href="{{$d.Lien "vue" "" "filtre" "securite"}}"><small>{{t "Mises à jour de sécurité"}}</small><b>{{$d.MachinesSecurite}} <i>{{accord $d.MachinesSecurite "machine(s)"}}</i></b><span class="s">{{if $d.MachinesSecurite}}{{$d.PaquetsSecurite}} {{accord $d.PaquetsSecurite "paquet(s)"}}{{with $d.PlusAncienne}} · {{tf "le plus ancien attend depuis %s" .}}{{end}}{{else}}{{t "aucune"}}{{end}}</span></a>
 <a class="case-etat" href="{{$d.Lien "vue" "" "filtre" "normales"}}"><small>{{t "Mises à jour normales"}}</small><b>{{$d.MachinesNormales}} <i>{{accord $d.MachinesNormales "machine(s)"}}</i></b><span class="s">{{if $d.PaquetsTotal}}{{tf "%d paquet(s) en tout" $d.PaquetsTotal}}{{else}}{{t "tout est à jour"}}{{end}}</span></a>
 <a class="case-etat{{if $d.Redemarrages}} attention{{end}}" href="{{$d.Lien "vue" "" "filtre" "redemarrage"}}"><small>{{t "Redémarrage nécessaire"}}</small><b>{{$d.Redemarrages}}</b><span class="s">{{if $d.Redemarrages}}{{$d.NomsRedemarrages}}{{else}}{{t "aucun"}}{{end}}</span></a>
@@ -12,15 +12,15 @@
 </div>
 
 <form method="get" action="/system-updates" class="filtres-machines">
-<span class="recherche-machines"><input type="search" name="q" value="{{$d.Recherche}}" placeholder="{{t "Chercher une machine ou un paquet…"}}" maxlength="63" aria-label="{{t "Chercher une machine ou un paquet"}}"><button class="secondaire">{{t "Filtrer"}}</button>{{if $d.Recherche}} <a href="{{$d.Lien "q" ""}}">{{t "Effacer"}}</a>{{end}}</span>
+<span class="recherche-machines"><input type="search" name="q" value="{{$d.Recherche}}" placeholder="{{t "machine ou paquet…"}}" maxlength="63" aria-label="{{t "Chercher une machine ou un paquet"}}" data-envoi-frappe><noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript><span data-zone-recherche="tout">{{if $d.Recherche}} <a href="{{$d.Lien "q" ""}}">{{t "Effacer"}}</a>{{end}}</span></span>
 {{if $d.Listes.Sites}}<label class="liste-filtre">{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range $d.Listes.Sites}}<option{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 {{if $d.Listes.Groupes}}<label class="liste-filtre">{{t "Groupe"}} <select name="groupe" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range $d.Listes.Groupes}}<option{{if eq . $d.Groupe}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 {{if $d.Vue}}<input type="hidden" name="vue" value="{{$d.Vue}}">{{end}}{{if $d.Filtre}}<input type="hidden" name="filtre" value="{{$d.Filtre}}">{{end}}
 <span class="majsys-espace"></span>
-<span class="segment" aria-label="{{t "Vue"}}"><a href="{{$d.Lien "vue" ""}}"{{if eq $d.Vue ""}} class="actif" aria-current="page"{{end}}>{{t "Par machine"}}</a><a href="{{$d.Lien "vue" "paquets"}}"{{if eq $d.Vue "paquets"}} class="actif" aria-current="page"{{end}}>{{t "Par paquet"}}</a></span>
+<span class="segment" data-zone-recherche="vue" aria-label="{{t "Vue"}}"><a href="{{$d.Lien "vue" ""}}"{{if eq $d.Vue ""}} class="actif" aria-current="page"{{end}}>{{t "Par machine"}}</a><a href="{{$d.Lien "vue" "paquets"}}"{{if eq $d.Vue "paquets"}} class="actif" aria-current="page"{{end}}>{{t "Par paquet"}}</a></span>
 </form>
 
-{{if eq $d.Vue "paquets"}}
+<div data-zone-recherche="liste">{{if eq $d.Vue "paquets"}}
 <section class="carte" id="paquets">
 <nav class="filtres-maj" aria-label="{{t "Filtrer par type"}}"><a href="{{$d.Lien}}"{{if eq $d.Filtre ""}} class="actif" aria-current="page"{{end}}>{{t "Tous"}} <b>{{$d.NbGroupes}}</b></a><a href="{{$d.Lien "filtre" "securite"}}"{{if eq $d.Filtre "securite"}} class="actif" aria-current="page"{{end}}>{{t "Sécurité"}} <b>{{$d.NbGroupesSecu}}</b></a><a href="{{$d.Lien "filtre" "normales"}}"{{if eq $d.Filtre "normales"}} class="actif" aria-current="page"{{end}}>{{t "Normaux"}} <b>{{sub $d.NbGroupes $d.NbGroupesSecu}}</b></a></nav>
 {{if $d.Groupes}}<div class="defile"><table class="table-majsys" data-sans-tri><thead><tr><th>{{t "Paquet"}}</th><th>{{t "Nouvelle version"}}</th><th>{{t "Type"}}</th><th>{{t "Machines"}}</th><th>{{t "Attend depuis"}}</th><th aria-label="{{t "Actions"}}"></th></tr></thead><tbody>
@@ -65,5 +65,5 @@
 {{else}}{{template "vide" (t "Aucune machine dans cet état.")}}{{end}}
 <p class="aide"><small class="aide">{{t "Rangées : sécurité d'abord, puis redémarrage, puis le nombre de paquets. Collecteurs et équipements relevés par un collecteur : non listés."}}{{if $d.SansReleve}} {{tf "%d machine(s) à agent sans relevé des paquets (système non pris en charge, ou agent ancien)." $d.SansReleve}}{{end}}</small></p>
 </section>
-{{end}}
+{{end}}</div>
 {{end}}

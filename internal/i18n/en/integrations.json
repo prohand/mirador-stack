@@ -197,7 +197,6 @@
   "fausse alerte ouverte sur « %s » : elle passe par les notifications et se ferme seule dans 3 min": "fake alert opened on “%s”: it goes through notifications and closes by itself within 3 min",
   "Fin automatique": "Automatic end",
   "fin automatique : de 5 min à 7 jours, ou jamais": "automatic end: from 5 min to 7 days, or never",
-  "Formulaire": "Form",
   "Garder (expression régulière sur le nom, facultatif)": "Keep (regular expression on the name, optional)",
   "Garder :": "Keep:",
   "Gladys": "Gladys",

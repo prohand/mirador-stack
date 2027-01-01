@@ -32,7 +32,7 @@ func TestTableauxEnAnglais(t *testing.T) {
 			non: []string{"Ajouter une sonde", "Depuis une machine", "Page web", "Port TCP"},
 		},
 		"/items": {
-			oui: []string{`">Items</h1>`, "Collectors", "Filter", "Search: name, state"},
+			oui: []string{`">Items</h1>`, "Collectors", "Filter", "name, state, machine…"},
 			non: []string{`">Éléments</h1>`, "Collecteurs", "Filtrer"},
 		},
 	}

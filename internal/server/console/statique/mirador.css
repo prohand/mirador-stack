@@ -2407,7 +2407,7 @@ form.en-ligne { display: inline; }
 }
 .filtres-maj { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
 .filtres-maj a { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--bord); text-decoration: none; color: var(--texte); font-size: 13.5px; background: var(--carte); }
-.filtres-maj a.actif { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+.filtres-maj a.actif { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--titres); font-weight: 600; }
 .filtres-maj a b { margin-left: 4px; }
 .maj-machine { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
 .maj-machine .ic { width: 30px; height: 30px; border-radius: 8px; background: var(--survol); display: grid; place-items: center; flex: none; }
@@ -3483,7 +3483,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bp-sources a:hover { background: var(--survol); }
 .bp-sources a b { min-width: 1.6em; padding: 1px 7px; box-sizing: border-box; border-radius: 999px; background: var(--survol); color: var(--doux); font-size: 12.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .bp-sources a.actif { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-texte); }
-.bp-sources a.actif b { background: var(--accent); color: var(--sur-accent); }
+.bp-sources a.actif b { color: var(--accent-texte); }
 .bp-sources a.bp-vide { border-style: dashed; color: var(--pale); font-weight: 400; }
 .bp-sources a.bp-vide.actif { border-style: solid; color: var(--accent-texte); }
 .segment .bp-p-direct.grise { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-size: 13px; color: var(--pale); cursor: not-allowed; white-space: nowrap; }
@@ -4082,7 +4082,7 @@ rect.sr-nb { fill: var(--doux); stroke: none; } rect.sr-nb.err { fill: var(--err
 .tw-regarder li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.7fr); gap: 2px 20px; padding: 9px 0; border-top: 1px solid var(--bord); overflow-wrap: anywhere; }
 .tw-regarder li.avec-bouton { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.7fr) auto; align-items: center; } .tw-regarder form { margin: 0; justify-self: end; }
 .tw-regarder li:first-child { border-top: 0; } .tw-regarder .puce-gravite { margin-right: 8px; }
-@media (min-width: 641px) and (max-width: 1199px) { .page-tw .kpis, .bases-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } }
+@media (min-width: 641px) and (max-width: 1199px) { .page-tw .kpis, .kpis-bases { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } }
 @media (forced-colors: active) { .tw-leg i { forced-color-adjust: none; } }
 @media (max-width: 640px) { .tw-regarder li { grid-template-columns: 1fr; } .tw-regarder li.avec-bouton { grid-template-columns: minmax(0, 1fr) auto; } .tw-regarder li.avec-bouton > span { grid-column: 1; } .tw-regarder li.avec-bouton > form { grid-column: 2; grid-row: 1 / 4; } }
 .tw-codes { display: inline-block; width: 120px; height: 10px; border-radius: 5px; vertical-align: middle; background: var(--survol); }
@@ -4710,23 +4710,23 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
    dans la page ; pas en mode édition de la vue d'ensemble. */
 @media (max-width: 640px) {
   /* Une seule ligne, qui défile au doigt (SPEC § 342). */
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis), .cases-etat { display: flex; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; gap: 6px; margin: 0 0 12px; }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis)::-webkit-scrollbar, .cases-etat::-webkit-scrollbar { display: none; }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > *, .cases-etat > * { flex: none; }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, .cases-etat > a.case-etat {
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis), .cases-etat { display: flex; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; gap: 6px; margin: 0 0 12px; }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis)::-webkit-scrollbar, .cases-etat::-webkit-scrollbar { display: none; }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > *, .cases-etat > * { flex: none; }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi, .cases-etat > a.case-etat {
     display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; min-height: 0;
     border-radius: 999px; border: 1px solid var(--bord-doux); box-shadow: none; background: var(--carte); }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi::before, .cases-etat > a.case-etat::before {
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi::before, .cases-etat > a.case-etat::before {
     content: ""; order: -3; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--bord); flex: none; }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi.kpi-erreur::before, .cases-etat > a.case-etat.erreur::before { background: var(--erreur); }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi.kpi-attention::before, .cases-etat > a.case-etat.attention::before { background: var(--attention-trait); }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-valeur,
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-valeur.moyen { order: -2; margin: 0; font-size: 15px; font-weight: 700; }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-valeur span { font-size: 12px; }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-tete { order: -1; gap: 0; font-size: 12.5px; color: var(--doux); margin: 0; }
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-tete .puce,
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-bas,
-  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .jauge { display: none; }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi.kpi-erreur::before, .cases-etat > a.case-etat.erreur::before { background: var(--erreur); }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi.kpi-attention::before, .cases-etat > a.case-etat.attention::before { background: var(--attention-trait); }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi .kpi-valeur,
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi .kpi-valeur.moyen { order: -2; margin: 0; font-size: 15px; font-weight: 700; }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi .kpi-valeur span { font-size: 12px; }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi .kpi-tete { order: -1; gap: 0; font-size: 12.5px; color: var(--doux); margin: 0; }
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi .kpi-tete .puce,
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi .kpi-bas,
+  .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi .jauge { display: none; }
   .cases-etat > a.case-etat b { order: -2; font-size: 15px; }
   .cases-etat > a.case-etat b i { font-size: 12px; }
   .cases-etat > a.case-etat small { order: -1; font-size: 12.5px; color: var(--doux); }
@@ -4854,7 +4854,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 }
 @media (max-width: 640px) {
   /* Pastilles du téléphone (§ 252.1) : point de couleur, bord teinté, sans trait. */
-  :root[data-apparence="ardoise"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="ardoise"] .cases-etat > a.case-etat { box-shadow: none; }
+  :root[data-apparence="ardoise"] .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="ardoise"] .cases-etat > a.case-etat { box-shadow: none; }
   :root[data-apparence="ardoise"] .nav-bas { background: rgba(15, 23, 42, .94); border-color: #1E293B; border-radius: 14px; }
   :root[data-apparence="ardoise"] .nav-bas a.actif, :root[data-apparence="ardoise"] .nav-bas button.actif { background: #2563EB; border-radius: 10px; }
   :root[data-apparence="ardoise"] .nav-bas .compteur { background: #DC2626; color: #FFFFFF; }
@@ -4959,7 +4959,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 @media (max-width: 640px) {
   /* Pastilles du téléphone (§ 252.1) : pas de bande, pas de point en double. */
   :root[data-apparence="sobre"] .kpis, :root[data-apparence="sobre"] .cases-etat { gap: 8px; background: none; border: 0; overflow: auto hidden; }
-  :root[data-apparence="sobre"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="sobre"] .cases-etat > a.case-etat { border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); box-shadow: none; }
+  :root[data-apparence="sobre"] .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="sobre"] .cases-etat > a.case-etat { border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); box-shadow: none; }
   :root[data-apparence="sobre"] .kpi.kpi-erreur .kpi-tete::before, :root[data-apparence="sobre"] .kpi.kpi-attention .kpi-tete::before, :root[data-apparence="sobre"] a.case-etat:is(.erreur, .attention) small::before { display: none; }
   :root[data-apparence="sobre"] .nav-bas { background: color-mix(in srgb, var(--fond) 88%, transparent); border: 1px solid var(--bord); box-shadow: 0 4px 20px rgba(0, 0, 0, .06); }
   :root[data-apparence="sobre"] .nav-bas a, :root[data-apparence="sobre"] .nav-bas button { color: var(--pale); background: transparent; }
@@ -5022,7 +5022,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="editorial"] .onglets a, :root[data-apparence="editorial"] .onglets button, :root[data-apparence="editorial"] .segment a { border-radius: 3px; }
 :root[data-apparence="editorial"] .tuile-machine { border-radius: 4px; }
 @media (max-width: 640px) {
-  :root[data-apparence="editorial"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="editorial"] .cases-etat > a.case-etat { border-top: 1px solid var(--bord); border-radius: 999px; }
+  :root[data-apparence="editorial"] .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="editorial"] .cases-etat > a.case-etat { border-top: 1px solid var(--bord); border-radius: 999px; }
   :root[data-apparence="editorial"] .kpi-valeur { font-size: inherit; }
   :root[data-apparence="editorial"] .nav-bas { background: rgba(31, 29, 26, .92); }
   :root[data-apparence="editorial"] .nav-bas a.actif, :root[data-apparence="editorial"] .nav-bas button.actif { background: #1F3A5F; }
@@ -5939,7 +5939,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 }
 @media (max-width: 640px) {
   :root[data-apparence="terminal"] main :is(button, a.bouton, .pastille) { white-space: normal; }   /* textes longs : à la ligne plutôt que hors de l'écran */
-  :root[data-apparence="terminal"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="terminal"] .cases-etat > a.case-etat { border-radius: 0; }
+  :root[data-apparence="terminal"] .kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="terminal"] .cases-etat > a.case-etat { border-radius: 0; }
   :root[data-apparence="terminal"] .kpi-valeur, :root[data-apparence="terminal"] .kpi-valeur.moyen, :root[data-apparence="terminal"] .kpi-valeur.moyen span { font-size: inherit; }
   :root[data-apparence="terminal"] .nav-bas { background: var(--fond); border: 1px solid var(--texte); }
   :root[data-apparence="terminal"] .nav-bas a, :root[data-apparence="terminal"] .nav-bas button { color: var(--doux); font-size: 11px; }
@@ -6137,10 +6137,6 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .ipam-filtres label { min-width: 0; }
   .ipam-filtres label:has(input) { flex: 1 1 0; }
   .ipam-filtres input, .ipam-filtres select { width: 100%; min-width: 0; }
-  .bp-kpis:not(.bpd-kpis) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .bp-kpis:not(.bpd-kpis) > :nth-child(n+3) { grid-column: 1 / -1; }
-  .bp-kpis:not(.bpd-kpis) > .kpi { min-width: 0; padding: 10px 12px; }
-  .bp-kpis:not(.bpd-kpis) > .kpi:nth-child(-n+2) .kpi-bas { display: none; }
   .page-bp .bp-tete { flex-wrap: nowrap; }
   .page-tw .bp-tete { flex-wrap: wrap; } /* pas de choix du site ici : les périodes passent dessous (SPEC § 440) */
   .page-bp .bp-tete .bp-site, .page-bp .bp-tete .bp-site select { width: auto; min-width: 0; max-width: 46vw; }
@@ -6216,9 +6212,6 @@ details.cyber-bloc:not(.cyber-infos) { border-top: 1px solid var(--bord); paddin
 .cyber-age { white-space: nowrap; }
 .cyber-age::before { content: "· "; }
 /* Page Bases de données : chiffres, liste « À faire », petite courbe (SPEC § 438). */
-.bases-tuiles { margin: 0 0 16px; }
-.bases-tuiles .notif-tuile { background: var(--carte); }
-.bases-tuiles .pastille + .pastille { margin-top: 2px; }
 .bases-afaire { list-style: none; margin: 0; padding: 0; }
 .bases-afaire li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; padding: 10px 0; border-top: 1px solid var(--bord); }
 .bases-afaire li:first-child { border-top: 0; }
@@ -6476,13 +6469,12 @@ form:has(> .alog-champs) { max-width: none; }
 .mail-groupe ul, .mail-lignes, .mail-dest, .mail-journal-lignes { margin: 0; padding: 0; list-style: none; }
 .mail-groupe a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; color: var(--texte); text-decoration: none; font-size: 13.5px; }
 .mail-groupe a:hover { background: var(--survol); }
-.mail-groupe a[aria-current] { background: var(--accent); color: var(--sur-accent); font-weight: 600; }
+.mail-groupe a[aria-current] { box-shadow: inset 0 0 0 2px var(--accent); background: var(--carte); color: var(--titres); font-weight: 600; }
 .mail-groupe a span::first-letter { text-transform: uppercase; }
 .mail-groupe a span { display: inline-block; flex: 1; }
 .mail-groupe a b { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .mail-point { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--pale); }
 .mail-point.ok { background: var(--ok); } .mail-point.attention { background: var(--attention-trait); } .mail-point.erreur { background: var(--erreur); } .mail-point.info { background: var(--info); }
-.mail-groupe a[aria-current] .mail-point { background: currentColor; }
 .mail-export { margin: 0 0 0 10px; } .mail-export-tel { display: none; }
 .mail-quarantaine { align-items: flex-end; margin: 0 0 12px; } .mail-quarantaine > div:first-of-type { flex: 1 1 220px; } .mail-quarantaine label { margin-top: 0; } .mail-quarantaine input, .mail-quarantaine select { width: 100%; }
 .mail-ecartes { margin: 14px 0; } .mail-liste-ecartes { list-style: none; margin: 8px 0; padding: 0; } .mail-liste-ecartes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; } .mail-liste-ecartes span { overflow-wrap: anywhere; }
@@ -6626,9 +6618,9 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 :root[data-apparence="terminal"] { --bandeau-rayon: 0; }
 :root[data-apparence="prune"] { --bandeau-rayon: 22px; }
 @media (min-width: 641px) {
-  :root:root main :is(.resume-alertes, .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.edition-accueil .kpis)) {
+  :root:root main :is(.resume-alertes, .cases-etat, .flux-cases, .maj-kpi, .kpis:not(.edition-accueil .kpis)) {
     display: flex; flex-wrap: wrap; gap: 0; overflow: clip; background: var(--carte); border: 1px solid var(--bord-carte); border-radius: var(--bandeau-rayon); box-shadow: var(--relief-1); }
-  :root:root main :is(.resume-alertes, .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.edition-accueil .kpis)) > :is(.tuile, .case-etat, .notif-tuile, .flux-case, .t, .kpi) {
+  :root:root main :is(.resume-alertes, .cases-etat, .flux-cases, .maj-kpi, .kpis:not(.edition-accueil .kpis)) > :is(.tuile, .case-etat, .flux-case, .t, .kpi) {
     flex: 1 1 var(--case, 160px); margin: 0 -1px -1px 0; padding: 16px 20px; min-width: 0; background: none; border: 0 solid var(--bord); border-width: 0 1px 1px 0; border-radius: 0; box-shadow: none; transform: none; }
   :root:root main :is(.resume-alertes, .cases-etat, .kpis:not(.edition-accueil .kpis)) > a:is(.tuile, .case-etat, .kpi):hover { background: var(--survol); }
   main :is(.resume-alertes, .cases-etat, .kpis) > a:focus-visible { outline-offset: -3px; }
@@ -6638,11 +6630,11 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
   .page-flux .flux-case .flux-spark { top: auto; bottom: 18px; } /* à côté du chiffre : le nom est maintenant au-dessus */
   /* Le nom d'abord, puis le chiffre. */
   main .flux-cases > .flux-case > span { display: block; order: -1; margin-bottom: 4px; } main .flux-cases > .flux-case > span::first-letter { text-transform: uppercase; }
-  :root:root main :is(.resume-alertes > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis > .kpi > .kpi-valeur) {
+  :root:root main :is(.resume-alertes > .tuile > b, .cases-etat > .case-etat > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis > .kpi > .kpi-valeur) {
     font-size: 26px; line-height: 1.2; letter-spacing: -.025em; }
-  :root:root:not([data-apparence="editorial"]) main :is(.resume-alertes > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis > .kpi > .kpi-valeur) { font-weight: 600; }
+  :root:root:not([data-apparence="editorial"]) main :is(.resume-alertes > .tuile > b, .cases-etat > .case-etat > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis > .kpi > .kpi-valeur) { font-weight: 600; }
   :root:root main :is(.resume-alertes > .tuile > b.tuile-quand, .resume-vue > .tuile > b, .kpis > .kpi > .kpi-valeur.moyen) { font-size: 20px; line-height: 1.55; }
-  main :is(.resume-alertes, .cases-etat, .bases-tuiles, .maj-kpi) > * > small:first-child, main .flux-cases > .flux-case > span { font-size: 13px; color: var(--doux); }
+  main :is(.resume-alertes, .cases-etat, .maj-kpi) > * > small:first-child, main .flux-cases > .flux-case > span { font-size: 13px; color: var(--doux); }
   /* Voyants : allumé (avec halo) s'il y a quelque chose à voir, éteint (anneau) sinon. */
   main :is(.resume-alertes > .tuile:is(.critique, .avert, .info, .bon, .zero) > small:first-child, .cases-etat > .case-etat:is(.erreur, .attention) > small:first-child, .flux-cases > .flux-case.attention > span, .maj-kpi > .t:is(.erreur, .attention) > small:first-child)::before {
     content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 9px 0 3px; border-radius: 50%; vertical-align: 0; background: var(--voyant); box-shadow: 0 0 0 3px color-mix(in srgb, var(--voyant) 20%, transparent); }
@@ -6651,7 +6643,7 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
   main .tuile.info { --voyant: var(--info); } main .tuile.bon { --voyant: var(--ok); }
   main .resume-alertes > .tuile.zero > small:first-child::before { background: none !important; box-shadow: inset 0 0 0 1.5px var(--bord-saisie) !important; }
   main :is(.tuile, .case-etat, .flux-case, .t) > :is(small, span)::before { forced-color-adjust: none; print-color-adjust: exact; }
-  :root[data-apparence="editorial"] main :is(.tuile, .notif-tuile, .flux-case, .maj-kpi > .t) > b { font-family: var(--app-serif); font-weight: 400; }
+  :root[data-apparence="editorial"] main :is(.tuile, .flux-case, .maj-kpi > .t) > b { font-family: var(--app-serif); font-weight: 400; }
   /* Option « signes » (Mon compte) : ✕ et ▲ à la place des voyants. */
   html[data-formes]:root:root main :is(.tuile:is(.critique, .avert), .case-etat:is(.erreur, .attention), .flux-case.attention, .maj-kpi > .t:is(.erreur, .attention)) > :is(small, span):first-of-type::before {
     width: auto; height: auto; margin: 0 6px 0 0; background: none; box-shadow: none; }
@@ -6676,7 +6668,6 @@ main :is(.tuile-machine.point-erreur, .carte.app.panne, .int-carte.etat-erreur) 
 main :is(.tuile-machine.point-attention, .carte.app.degradee, .int-carte.etat-attention) { --voyant: var(--attention-trait); }
 @media (max-width: 640px) {
   .page-flux .bl-panneau > .flux-cases.bl-cases { margin: 0; padding: 0 18px 16px; }
-  .bases-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* --- Affichage : téléphone, tablette, grand écran (SPEC § 467) ------------------------ */
@@ -7274,7 +7265,7 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 .menu-courbe .liste-actions .outil-courbe.actif { background: var(--accent-fond); color: var(--accent-texte); }
 .outils-courbe.compare .menu-courbe > summary { background: var(--accent-fond); color: var(--accent-texte); border-color: var(--accent); }
 /* « OK » en vert, comme sur les autres pages. */
-.kpis.en-puces:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi.kpi-ok::before { background: var(--ok); }
+.kpis.en-puces:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi.kpi-ok::before { background: var(--ok); }
 @media (max-width: 640px) {
   .cyber-lot { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .cyber-points li:has(> .cyber-coche) { padding-left: 34px; }
@@ -7533,3 +7524,16 @@ form[data-garde][aria-busy] { cursor: progress; }
    navigateur. Un vieux Safari garde son triangle. */
 :where(details) > :where(summary) { list-style: inside url("/static/chevron.svg"); }
 :where(details[open]) > :where(summary) { list-style-image: url("/static/chevron-bas.svg"); }
+
+/* Six retouches de présentation, suite (SPEC § 594). */
+.recherche-machines a { white-space: nowrap; }
+.titre-page > form.ligne { align-items: center; }
+.kpi-bas.lien-texte { color: var(--accent-texte); }
+details.carte:not([open]) > summary.entete-carte { margin-bottom: 0; }
+@media (max-width: 640px) {
+  /* Bande passante : reçu et envoyé gardent leur couleur, sur la pastille. */
+  .bp-kpis:not(.bpd-kpis) > .kpi > .kpi-tete::before { content: none; }
+  main .bp-kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi.bp-recu::before { background: var(--accent); }
+  main .bp-kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi.bp-envoye::before { background: var(--attention-trait); }
+}
+@media (forced-colors: active) { .filtres-maj a.actif { outline: 2px solid Highlight; outline-offset: -2px; } }
