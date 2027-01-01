@@ -254,7 +254,7 @@ func Ecrire(chemin string, r *Resultat) error {
 	if _, err := tmp.Write(donnees); err != nil {
 		return errors.Join(err, tmp.Close())
 	}
-	if err := tmp.Chmod(0o640); err != nil {
+	if err := tmp.Chmod(0o640); err != nil { // #nosec G302 -- lu par l'agent, par son groupe
 		return errors.Join(err, tmp.Close())
 	}
 	if err := tmp.Close(); err != nil {
