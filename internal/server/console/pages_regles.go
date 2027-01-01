@@ -95,8 +95,8 @@ type groupeRegles struct {
 const (
 	partieRegarder = "regarder" // alerte, erreur ou mesure perdue
 	partieMes      = "mes"      // créées ici ou importées
-	partieFournies = "fournies" // posées par Mirador
-	partieModeles  = "modeles"  // posées par les modèles de surveillance
+	partieFournies = "fournies" // posées par Mirador, pour tout le parc (« Générales »)
+	partieModeles  = "modeles"  // posées par les modèles de surveillance (« Par type de machine »)
 	partieRien     = "rien"     // fournies, mais aucune mesure à lire ici
 )
 

@@ -92,6 +92,7 @@ var SansType = map[string]string{
 	"DomaineExpireBientot":     "échéance",
 	"DomaineExpireTresBientot": "échéance",
 	"AdresseSurListeNoire":     "conséquence, pas une attaque",
+	"BlocageInefficace":        "blocage à vérifier",
 	"CrowdsecIllisible":        "panne de lecture",
 	"CrowdsecSansAlerte":       "panne de lecture",
 }

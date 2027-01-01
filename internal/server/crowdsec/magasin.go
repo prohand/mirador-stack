@@ -642,3 +642,26 @@ func (s *Suivi) Active(ip string, t time.Time) *Decision {
 	}
 	return r
 }
+
+// BannieDepuis : début du plus ancien bannissement en cours sur cette adresse,
+// seule ou par une plage (0 : aucun). Un captcha n'arrête pas l'adresse : il
+// ne compte pas.
+func (s *Suivi) BannieDepuis(a netip.Addr, t time.Time) (debut int64) {
+	x := s.index()
+	if x == nil || s.eteint.Load() || s.Active(a.String(), t) == nil {
+		return 0
+	}
+	texte := a.String()
+	plages := map[string]bool{}
+	for _, p := range x.plages {
+		if p.p.Contains(a) {
+			plages[x.liste[p.i].Valeur] = true
+		}
+	}
+	for _, d := range x.liste {
+		if d.Genre == "ban" && d.Fin > t.Unix() && (d.Valeur == texte || plages[d.Valeur]) && (debut == 0 || d.Debut < debut) {
+			debut = d.Debut
+		}
+	}
+	return debut
+}

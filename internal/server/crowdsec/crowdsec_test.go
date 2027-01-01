@@ -200,6 +200,10 @@ func TestBannirCrowdsec(t *testing.T) {
 	if x := s.Active("203.0.113.9", t0); x == nil || x.Genre != "ban" {
 		t.Errorf("plage : %+v", x)
 	}
+	depuis := func(x string) int64 { return s.BannieDepuis(netip.MustParseAddr(x), t0) }
+	if depuis("192.0.2.50") != d.Debut || depuis("203.0.113.9") == 0 || depuis("192.0.2.99") != 0 {
+		t.Errorf("bannie depuis : %d (attendu %d), plage %d", depuis("192.0.2.50"), d.Debut, depuis("203.0.113.9"))
+	}
 	if n, err := s.Debannir(t.Context(), "192.0.2.50"); err != nil || n != 1 {
 		t.Fatalf("débanni : %d %v", n, err)
 	}

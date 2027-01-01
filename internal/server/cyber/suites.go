@@ -14,16 +14,17 @@ import (
 
 // Séries des nouvelles règles, écrites par le serveur (interne.go).
 const (
-	MetriqueSuite     = "mirador_cyber_suite"
-	MetriqueHoraire   = "mirador_cyber_horaire"
-	MetriqueSortie    = "mirador_cyber_sortie"
-	MetriqueWebServi  = "mirador_cyber_web_servi"
-	MetriqueWebRafale = "mirador_cyber_web_attaques"
-	MetriqueWinRate   = "mirador_cyber_win_rates"
-	MetriqueWinVide   = "mirador_cyber_win_journal_vide"
-	MetriqueLogs      = "mirador_cyber_logs"
-	MetriqueSSH       = "mirador_cyber_ssh_attaque"
-	MetriqueSSHLente  = "mirador_cyber_ssh_lente"
+	MetriqueSuite      = "mirador_cyber_suite"
+	MetriqueHoraire    = "mirador_cyber_horaire"
+	MetriqueSortie     = "mirador_cyber_sortie"
+	MetriqueWebServi   = "mirador_cyber_web_servi"
+	MetriqueWebRafale  = "mirador_cyber_web_attaques"
+	MetriqueWinRate    = "mirador_cyber_win_rates"
+	MetriqueInefficace = "mirador_cyber_blocage_inefficace"
+	MetriqueWinVide    = "mirador_cyber_win_journal_vide"
+	MetriqueLogs       = "mirador_cyber_logs"
+	MetriqueSSH        = "mirador_cyber_ssh_attaque"
+	MetriqueSSHLente   = "mirador_cyber_ssh_lente"
 )
 
 // --- Heures inhabituelles (SPEC § 358) ---------------------------------------------
@@ -184,6 +185,35 @@ func Somme(ctx context.Context, db *sql.DB, typ string, debut time.Time, mini, m
 		out = append(out, x)
 	}
 	return out, rows.Err()
+}
+
+// DelaiBlocage : temps laissé aux machines pour relire la liste de blocage
+// (toutes les 15 min) avant de dire que l'adresse passe encore.
+const DelaiBlocage = 20 * time.Minute
+
+// ApresBlocage : ce que l'adresse a encore fait sur la machine dans l'heure,
+// une fois ce temps passé (SPEC § 609). Bannie par CrowdSec : les requêtes web
+// refusées (403) sont celles que le proxy arrête, elles ne comptent pas ; une
+// réponse inconnue non plus.
+func ApresBlocage(ctx context.Context, db *sql.DB, typ, machine, adresse string, depuis, t time.Time, crowdsec bool) (n int, err error) {
+	debut := depuis.Add(DelaiBlocage)
+	if h := t.Add(-time.Hour); debut.Before(h) {
+		debut = h
+	}
+	if debut.After(t) {
+		return 0, nil
+	}
+	l, err := Details(ctx, db, typ, machine, adresse, debut, t, 1000)
+	for _, x := range l {
+		if crowdsec && typ == WebAttaque {
+			code, err := strconv.Atoi(x.Detail[strings.LastIndex(x.Detail, " ")+1:])
+			if err != nil || code == 0 || code == 403 {
+				continue
+			}
+		}
+		n += x.N
+	}
+	return n, err
 }
 
 // Details : ce qu'une adresse a fait sur une machine, par détail, les plus

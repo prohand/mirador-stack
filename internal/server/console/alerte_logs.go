@@ -96,7 +96,7 @@ func (c *Console) logsDeLAlerte(ctx context.Context, a *alertes.Alerte, conteneu
 // autres viennent du réseau : port ouvert, adresse sur une liste…).
 func regleDeJournal(regle string) bool {
 	switch regle {
-	case "AttaquesWeb", "TraficWebScan", "WindowsConnexionsRatees", "MailMotDePasseVole":
+	case "AttaquesWeb", "BlocageInefficace", "TraficWebScan", "WindowsConnexionsRatees", "MailMotDePasseVole":
 		return true
 	}
 	return regleSSH(regle)

@@ -183,3 +183,28 @@ func TestLireSudoEtWindows(t *testing.T) {
 		t.Error("« logger -t Security » accepté")
 	}
 }
+
+// Après un blocage (SPEC § 609) : 20 min de marge, une heure au plus, et les
+// 403 d'un proxy branché sur CrowdSec ne comptent pas.
+func TestApresBlocage(t *testing.T) {
+	e, ctx := ouvrir(t), context.Background()
+	t0 := time.Unix(1_800_000_000, 0)
+	for _, x := range []struct {
+		code string
+		n    int
+		il   time.Duration
+	}{{"404", 1, 90 * time.Minute}, {"404", 10, 50 * time.Minute}, {"403", 100, 20 * time.Minute}, {"404", 1000, 20 * time.Minute}, {"0", 10000, 20 * time.Minute}} {
+		e.Noter(Evenement{Type: WebAttaque, Machine: "web", Adresse: "198.51.100.9", Detail: "sql · x.example/ · " + x.code, N: x.n, Dernier: t0.Add(-x.il)})
+	}
+	e.Ecrire(ctx, t0)
+	for _, x := range []struct {
+		il       time.Duration
+		crowdsec bool
+		veut     int
+	}{{5 * time.Hour, false, 11110}, {5 * time.Hour, true, 1010}, {50 * time.Minute, false, 11100}, {30 * time.Minute, false, 0}, {5 * time.Minute, false, 0}} {
+		n, err := ApresBlocage(ctx, e.DB, WebAttaque, "web", "198.51.100.9", t0.Add(-x.il), t0, x.crowdsec)
+		if err != nil || n != x.veut {
+			t.Errorf("bloquée depuis %s (CrowdSec %v) : %d %v, attendu %d", x.il, x.crowdsec, n, err, x.veut)
+		}
+	}
+}

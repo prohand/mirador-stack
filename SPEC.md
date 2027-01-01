@@ -2057,7 +2057,7 @@ Constat : un incident clos gardait à l'écran « Compte créé, supprimé ou mo
 
 **Choix** : la marque est posée sur la ligne du changement plutôt que dans une table à part : elle suit la machine renommée ou supprimée, et part avec elle au bout de 90 jours. L'alerte se ferme à l'instant ; sa série reste lisible 5 min, le moteur l'ignore donc 6 min. **Limites** : si le même changement revient dans ces 6 minutes, l'alerte part à la fin du délai. Un redémarrage de Mirador juste après le clic peut rouvrir l'alerte quelques minutes. Les connexions SSH gardent leur « C'est moi » à elles, qui retient l'adresse : « Clore » ne les ferme pas. **Menaces** : une session volée pourrait cacher une trace. Pas de code demandé pour autant : elle peut déjà poser un silence d'un jour, l'alerte a été envoyée, le nom et l'heure restent dans l'historique et le journal d'audit, et le clic ne vaut que pour ce changement. Administrateurs seulement. **Coût** : une colonne ; 2,3 ms de lecture à l'affichage (450 000 changements, 50 machines), seulement s'il y a une telle alerte ; 10 à 20 ms par clic ; rien sur les agents. **Tests** : `TestReconnaitre`, `TestFermerALaMain`, `TestChangementReconnuPlusEcrit`, `TestCestMoiEvenement`, `TestCloreFermeEvenements`, `TestTexteSeFerme`.
 
-## 607. Sites que Chrome refusera le 15 mars 2027, publication et nouvelle clé (accord du 01/01) **[À valider]**
+## 607. Sites que Chrome refusera le 15 mars 2027, publication et nouvelle clé (accord du 01/01) **[Validé le 01/01]**
 
 Constat : Google l'annonce, Chrome n'accepte plus à partir du 15 mars 2027 les autorités de certification qui ont une clé P-256 ; Edge ferait de même. Un site peut donc tomber en erreur avec un certificat encore valable.
 
@@ -2068,10 +2068,20 @@ Constat : Google l'annonce, Chrome n'accepte plus à partir du 15 mars 2027 les 
 
 **Choix** : autorité publique reconnue à la preuve d'inscription dans les registres publics (SCT), que Chrome exige d'elles et qu'une autorité privée n'a pas ; pas de liste d'autorités à tenir à jour. Pas d'alerte envoyée : rien n'est en panne avant le 15 mars, la page Cybersécurité suffit. La série n'existe que pour les sites concernés : la limite de 12 séries par sonde, et la réserve de rattrapage qui en dépend, ne bougent pas. **Limites** : chemins calculés avec les autorités connues du système de Mirador (ou du collecteur), pas avec la liste de Chrome ; sonde « certificat non vérifié » : rien. Après un changement de certificat, la ligne part en 65 min au plus. Le collecteur doit être à jour pour ses propres sondes. **Menaces** : rien de nouveau n'est demandé au site, tout vient du certificat déjà reçu ; l'adresse est montrée sans son chemin. Le message de publication ne montre jamais ce qui a été collé. **Coût** : 25 ns par essai, aucune mémoire ; une série par site concerné ; deux lectures de plus par page. **Tests** : `TestAutoriteP256` (vrais certificats, dont un croisé), `TestPastilleRefusChrome`, `TestCyberExpose`, `TestParcoursCleDouble`.
 
-## 608. « Acquitter » dans le menu « ⋯ » (demande du 01/01) **[À valider]**
+## 608. « Acquitter » dans le menu « ⋯ » (demande du 01/01) **[Validé le 01/01]**
 
 - **Liste des alertes** : « Acquitter » (4 h, 24 h, jusqu'à la fin) passe en tête du menu « ⋯ », au-dessus de « Silence ». Il ne reste qu'un bouton par ligne, au lieu de deux.
 - **Page d'une alerte** : rien ne change, la place ne manque pas. « Acquitter les N » d'un groupe reste visible.
 - Au téléphone, les boutons de durée du menu font 36 px de haut au lieu de 27.
 
 **Menaces et coût** : aucun changement, même formulaire et mêmes droits. **Tests** : `TestPageAlertesSimple`.
+
+## 609. Alerte d'une adresse bloquée, et titres de la page Règles (demande du 01/01) **[À valider]**
+
+Constat : « Attaques web » compte les requêtes de l'heure écoulée. L'alerte restait donc affichée une heure après le blocage de l'adresse.
+
+- **Adresse bloquée** (liste de blocage ou CrowdSec) : ses alertes « Attaques web » et « Connexions Windows ratées » se ferment. Tout de suite si le blocage est fait dans Mirador, en deux minutes environ si CrowdSec bannit seul.
+- **Nouvelle règle « Adresse bloquée qui passe encore »** : 20 essais ou plus en une heure, comptés à partir de 20 min après le blocage (les machines relisent la liste toutes les 15 min). Elle signale une machine qui ne lit pas la liste, ou un site derrière Cloudflare ou un tunnel.
+- **Page Règles** : « Fournies par Mirador » devient « Générales » (pour tout le parc), « Posées par les modèles » devient « Par type de machine » (elles se règlent dans le modèle). Les deux venaient de Mirador, les anciens titres ne disaient pas la différence.
+
+**Choix** : la série d'une adresse bloquée est écrite à 0 plutôt que retirée, sinon sa dernière valeur resterait lisible 5 min. Bannie par CrowdSec : les réponses 403 ne comptent pas, ce sont celles que le proxy arrête et écrit quand même dans son journal. Un captcha n'est pas un blocage. **Limites** : une adresse bloquée avant cette version n'a pas de date de début, son alerte garde l'ancien comportement ; de même pour une adresse publiée sans confirmation juste avant un redémarrage. Adresse masquée par le réglage du trafic web : rien à reconnaître. Débloquée dans l'heure, son alerte peut revenir. **Menaces** : une adresse bloquée par erreur ne cache rien, ce qui passe encore a sa propre alerte, plus grave que la première (avertissement au lieu d'information). Aucune nouvelle entrée, mêmes droits. **Coût** : une lecture du réglage par minute, seulement s'il y a des attaques ; 1,5 ms pour 500 adresses bloquées et 100 attaquants ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Une date par blocage dans le réglage. Rien sur les agents. **Tests** : `TestBlocagesPourAlertes`, `TestSuivreAuto`, `TestBloquerFermeAlerte`, `TestApresBlocage`, `TestAttaquesAdresseBloquee`, `TestPartiesDesRegles`.

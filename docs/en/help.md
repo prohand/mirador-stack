@@ -592,8 +592,8 @@ Configuration › Rules sorts your alert rules into several parts.
 |---|---|
 | Needs attention | Groups with an ongoing alert, an error, or a rule that no longer gets its metrics |
 | My rules | The ones you created or imported |
-| Supplied by Mirador | The ones Mirador sets up by itself |
-| Set by the templates | The ones from monitoring templates (Linux, Docker, NAS…) |
+| General | Mirador's own rules for all machines, such as “Web attacks”. Set them in the rule |
+| By type of machine | The ones from monitoring templates (Linux, Windows, Docker, NAS…), for machines that use the template. Set them in the template |
 | Nothing to monitor here for now | Groups without any metric, such as UPS rules if you have none |
 
 **"7 days" column.** It counts the alerts of the last 7 days, including the ones still ongoing. Click the number to see
@@ -932,6 +932,14 @@ the agent's install command again once: it gives the agent the right to read the
 For **web attacks**, turn on “Web traffic” (Settings › Features) and use an up-to-date agent. Only the requested path is
 sent to Mirador, never the parameters. The alert page shows the requested pages and the site's answer. “To check” means
 that a page did answer.
+
+**Blocked address.** As soon as an address is blocked, by the blocklist or by CrowdSec, its “Web attacks” and “Failed
+Windows logins” alerts close. Mirador no longer counts what it did before.
+
+If it still gets in 20 min later, another alert is sent: “Blocked address still getting through”. Then check:
+
+- whether the machine reads the blocklist (Blocked flows › Blocklist), or whether CrowdSec has a “bouncer” there;
+- whether the site is behind Cloudflare or a tunnel. The firewall does not see the real address: block it there.
 
 **Known malicious addresses** are turned on in Settings › Features. The server then downloads public lists once a day. It
 sends no address. Allow it to reach:

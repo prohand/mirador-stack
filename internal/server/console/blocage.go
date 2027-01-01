@@ -87,6 +87,9 @@ type AjoutBlocage struct {
 	IP    string `json:"ip"`
 	Jusqu int64  `json:"jusqu"` // fin (Unix)
 	Par   string `json:"par"`   // compte qui l'a ajoutée
+	// Depuis : début du blocage (Unix), pour les alertes (SPEC § 609). 0 :
+	// bloquée avant la 0.64.0, début inconnu.
+	Depuis int64 `json:"depuis,omitempty"`
 }
 
 const maxAjoutsBlocage = 500 // adresses confirmées ou ajoutées à la main
@@ -207,6 +210,9 @@ type cacheBlocage struct {
 	expire time.Time
 	liste  listeCalculee
 	bonne  bool // liste calculée avec les réglages actuels
+	// auto : adresses publiées sans confirmation → première fois vue dans la
+	// liste (Unix ; 0 : déjà là au démarrage). Voir blocage_alertes.go.
+	auto map[string]int64
 }
 
 // listeCalculee : adresses publiées (triées), écartées (jamais bloquées) et
@@ -266,6 +272,9 @@ func (c *Console) listeBlocage(ctx context.Context, t time.Time) (listeCalculee,
 	var l listeCalculee
 	if err == nil {
 		l, err = c.calculerBlocage(ctx, r, t)
+	}
+	if err == nil {
+		c.blocage.suivreAuto(r, l, t)
 	}
 	if err != nil {
 		c.journal.Warn("liste de blocage", "erreur", err)
@@ -669,6 +678,9 @@ func (c *Console) postBlocage(q *req) {
 		if err == nil {
 			err = c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
 		}
+		if err == nil {
+			c.fermerBloquees(ctx, q.t)
+		}
 		c.retour(q, vers, err, "adresse ajoutée à la liste de blocage (lue par OPNsense et les VPS à leur prochain passage)")
 	case "confirmer":
 		// Adresses proposées, cochées sur la carte (SPEC § 303).
@@ -677,6 +689,9 @@ func (c *Console) postBlocage(q *req) {
 			return
 		}
 		err := c.confirmerBlocage(ctx, q, r, q.r.PostForm["ip"], q.r.PostForm["plage"], f.texte("duree"))
+		if err == nil {
+			c.fermerBloquees(ctx, q.t)
+		}
 		if nom := f.texte("reseau"); err == nil && nom != "" { // depuis la carte des attaques (SPEC § 517)
 			if err := c.suivreReseau(q, nom, q.r.PostForm["ip"]); err != nil {
 				c.journal.Warn("suivi du réseau bloqué", "erreur", err)
