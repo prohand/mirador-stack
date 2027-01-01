@@ -22,6 +22,9 @@ The French text is written as it is in the templates and in the code, and it is 
 translation. The English catalog is in `internal/i18n/en/*.json`, in the form `{"texte français": "English text"}`. A
 text that has no translation is shown in French, so a page is never empty.
 
+There is one file per subject: `alertes.json`, `machines.json`, `messagerie.json`… A text used in several places goes in
+`commun.json`. Each text is written in one file only, except those of the scripts (`js.json`).
+
 ## Writing a text
 
 How you write it depends on where it is:

@@ -83,7 +83,8 @@
   contraste élevé de Windows.
 - Bloc qui suit les alertes, sondes, machines, conteneurs, événements ou CrowdSec : `data-vivant="alertes machines"` avec un `id` (aussi : `taches`, `tunnels`, `domaines`),
   il se met à jour seul au moment du changement (SPEC § 524). Rien ne doit bouger pendant une saisie.
-- Textes : `{{t "…"}}` en français, avec la traduction dans `internal/i18n/en/*.json`.
+- Textes : `{{t "…"}}` en français, avec la traduction dans `internal/i18n/en/*.json` : un fichier par sujet, `commun.json` si le
+  texte sert à plusieurs, jamais un fichier par demande (SPEC § 586).
   « : » après un texte s'écrit `{{t " : "}}`.
 - Un texte de page : 200 caractères au plus, le reste dans un volet « En savoir plus » (`aide-suite`). Mots : jeton, exporteur, mail,
   silence ; « supprimer » pour de bon, « retirer » d'une liste, « effacer » un filtre. Jamais de « SPEC § » à l'écran.
@@ -101,5 +102,5 @@
 - `CLAUDE.md` : ces règles (ce fichier).
 - `SPEC.md` : cahier des charges et décisions prises.
 - `PROGRES.md` : état d'avancement, mesures, prochaine étape.
-- `docs/archives/` : anciennes parties des deux (SPEC § 16 à 450), mot pour mot, avec la liste des titres.
+- `docs/archives/` : anciennes parties des deux (SPEC § 16 à 550), mot pour mot, avec la liste des titres.
   Y chercher avant de changer une fonction ancienne ; ne pas les modifier.

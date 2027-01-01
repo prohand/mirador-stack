@@ -1,6 +1,6 @@
 # Archives de mirador-stack
 
-Anciennes parties de `SPEC.md` et de `PROGRES.md`, gardées mot pour mot (SPEC § 474).
+Anciennes parties de `SPEC.md` et de `PROGRES.md`, gardées mot pour mot (SPEC § 474 et 586).
 Chercher une section : `grep -rn "^## 219\." SPEC.md docs/archives/`.
 
 | Fichier | Contenu |
@@ -8,9 +8,11 @@ Chercher une section : `grep -rn "^## 219\." SPEC.md docs/archives/`.
 | [SPEC-016-150.md](SPEC-016-150.md) | SPEC § 16 à § 150 |
 | [SPEC-151-300.md](SPEC-151-300.md) | SPEC § 151 à § 300 |
 | [SPEC-301-450.md](SPEC-301-450.md) | SPEC § 301 à § 450 |
+| [SPEC-451-550.md](SPEC-451-550.md) | SPEC § 451 à § 550 |
 | [PROGRES-2026.md](PROGRES-2026.md) | avancement et mesures du 07/11 au 26/12, et anciennes « Prochaine étape » |
+| [PROGRES-451-550.md](PROGRES-451-550.md) | avancement et mesures des SPEC § 451 à § 550 (27/12 au 30/12) |
 
-Les § 1 à 15 et § 451 et suivants sont dans `SPEC.md`.
+Les § 1 à 15 et § 551 et suivants sont dans `SPEC.md`.
 
 ## SPEC § 16 à § 150
 
@@ -455,3 +457,106 @@ Les § 1 à 15 et § 451 et suivants sont dans `SPEC.md`.
 - 448. Relancer l'installation de l'agent ne donne plus d'alerte (retour du 27/12) **[Validé le 27/12]**
 - 449. Vue d'ensemble : une machine dont tout est acquitté n'est plus « à regarder » (retour du 27/12) **[Validé le 27/12]**
 - 450. Revue du 27/12 : bugs de fonctionnement, téléphone et grand écran **[Validé le 27/12]**
+
+## SPEC § 451 à § 550
+
+- 451. Performances : agent, serveur, collecteur, interface **[Validé le 27/12]**
+- 452. Navigation et options en double **[Validé le 27/12]**
+- 453. Nettoyage du code **[Validé le 27/12]**
+- 454. Contrôle de stabilité **[Validé le 27/12]**
+- 455. Liste de blocage : page plus soignée (demande du 27/12) **[Fait, validé le 27/12]**
+- 456. Trafic web : courbe « Temps de réponse » plus lisible (demande du 27/12) **[Fait, validé le 27/12]**
+- 457. Même style soigné sur toutes les pages (demande du 27/12) **[Fait, validé le 27/12]**
+- 458. « Disque plein » : cache S3 du PBS ignoré, disque nommé (retour du 27/12) **[Fait, validé le 27/12]**
+- 459. Une alerte prise en charge ne colore plus la machine (retour du 27/12) **[Validé le 27/12]**
+- 460. Trafic web : « aucune requête » était faux pour un journal sans durée (retour du 27/12) **[Validé le 27/12]**
+- 461. Le lieu de la machine remplaçait le nom du site web (retour du 27/12) **[Validé le 27/12]**
+- 462. Aide mailcow : garder le réglage après une mise à jour (demande du 27/12) **[Validé le 27/12]**
+- 463. Trafic web : attente des agents mirador, et ancien faux site (retour du 27/12) **[Validé le 27/12]**
+- 464. Conteneur relancé : l'alerte se ferme tout de suite ; prochain contrôle toujours visible (retour du 27/12) **[Validé le 27/12]**
+- 465. Messagerie : « envoi coupé » à tort (retour du 27/12) **[Validé le 27/12]**
+- 466. Messagerie : protocoles de chaque boîte mailcow (demande du 27/12) **[Validé le 27/12]**
+- 467. Affichage parfait au téléphone, à la tablette et au grand écran (demande du 27/12) **[Validé le 28/12]**
+- 468. Chasse aux bugs (demande du 27/12) **[Validé le 28/12]**
+- 469. Moins d'appels à mirador, moins de CPU et de mémoire (demande du 27/12) **[Validé le 28/12]**
+- 470. Page Domaines : à faire, registre, sites, fiche, notes (demande du 28/12) **[Validé le 28/12]**
+- 471. Domaines : certificats à vérifier, dits clairement (retour du 28/12) **[Validé le 28/12]**
+- 472. Domaines : date à la main, « C'est voulu », export (accord du 28/12 : « Fais tout ») **[Validé le 28/12]**
+- 473. Messagerie, onglet Rapports : vue d'ensemble et lignes DNS (demandes du 28/12) **[Validé le 28/12]**
+- 474. Documents : anciennes sections aux archives (accord du 28/12) **[Validé le 28/12]**
+- 475. Messagerie : vos serveurs vus d'Internet (accord du 28/12 : « Oui », cinq idées reprises de mailcow Logs Viewer) **[Validé le 28/12]**
+- 476. Rapports DMARC : adresses à ne plus compter (accord du 28/12) **[Validé le 28/12]**
+- 477. Messagerie : ce que les règles de tri ont fait d'un message (accord du 28/12) **[Validé le 28/12]**
+- 478. Quarantaine : recherche, domaine, tri par score (accord du 28/12) **[Validé le 28/12]**
+- 479. Messagerie : alerte « nouveau transfert vers l'extérieur » (accord du 28/12 : « Fais tout ») **[Validé le 28/12]**
+- 480. Messagerie : port 587 et adresse qui envoie vraiment (accord du 28/12) **[Validé le 28/12]**
+- 481. Messagerie : réglage automatique des logiciels (accord du 28/12) **[Validé le 28/12]**
+- 482. Messagerie : graphiques (demande du 28/12) **[Validé le 28/12]**
+- 483. Messagerie : bloquer depuis le graphique, et plusieurs à la fois (accord du 28/12) **[Validé le 28/12]**
+- 484. Messagerie : bloquer aussi dans mirador, jamais un utilisateur connu (demande du 28/12) **[Validé le 28/12]**
+- 485. Messagerie et liste de blocage : même protection partout, adresses proposées, pays, boîtes visées (accord du 28/12) **[Validé le 28/12]**
+- 486. Messagerie : cinq ajouts sur le blocage et l'alerte (accord du 28/12) **[Validé le 28/12]**
+- 487. Cybersécurité : attaques de partout, boîtes mail des personnes, « Redire dans 30 jours », rapport comparé (accord du 28/12) **[Validé le 28/12]**
+- 488. Cybersécurité : attaques web d'une adresse, oubliés, départ prévu, message du mois (accord du 28/12) **[Validé le 28/12]**
+- 489. Cybersécurité : comptes sans 2FA, transferts de mails, mailcow pas à jour, essai du rapport (accord du 28/12) **[Validé le 28/12]**
+- 490. Cybersécurité : alias qui envoient les mails dehors (accord du 28/12) **[Validé le 28/12]**
+- 491. Page « Disques » : tous les disques du parc (accord du 28/12) **[Validé le 31/12]**
+- 492. Page « Taille des VM » : trop grandes, trop petites (accord du 28/12) **[Validé le 31/12]**
+- 493. Page « Connexion Internet » (accord du 28/12) **[Validé le 31/12]**
+- 494. Page « Échéances » (accord du 28/12) **[Validé le 31/12]**
+- 495. Rapport du mois de tout le parc (accord du 28/12) **[Validé le 31/12]**
+- 496. Docker : place à récupérer (accord du 28/12) **[Validé le 31/12]**
+- 497. Sauvegardes : copie hors du site (accord du 28/12) **[Validé le 31/12]**
+- 498. Carnet d'interventions (accord du 28/12) **[Validé le 31/12]**
+- 499. Comparer deux machines (accord du 28/12) **[Validé le 31/12]**
+- 500. Échéances à la main (accord du 28/12) **[Validé le 31/12]**
+- 501. Si cette machine s'arrête (accord du 28/12) **[Validé le 31/12]**
+- 502. Dossier de reprise (accord du 28/12) **[Validé le 31/12]**
+- 503. Recherche de bugs dans ce qui est nouveau depuis la 0.46.0 (demande du 28/12) **[Validé le 31/12]**
+- 504. CrowdSec dans mirador, à la place de CrowdSec Web UI (accord du 28/12) **[Validé le 31/12]**
+- 505. CrowdSec : nouvelle présentation et ce qui manquait (accord du 28/12) **[Validé le 31/12]**
+- 506. Fausse alerte « le disque du serveur se remplit vite » (retour du 28/12) **[Validé le 31/12]**
+- 507. Une icône sur chaque bloc (accord du 28/12) **[Validé le 31/12]**
+- 508. Désactiver CrowdSec depuis sa page (demande du 28/12) **[Validé le 31/12]**
+- 509. Liste de blocage : dire ce que comptent les chiffres ; oublis en anglais (accord du 28/12) **[Validé le 31/12]**
+- 510. D'où viennent les attaques : une carte, et un grand écran en direct (accord du 28/12 sur maquettes) **[Validé le 31/12]**
+- 511. Plus de fichiers surveillés, et des dossiers au choix (accord du 28/12 : « Fais 1 à 4 ») **[Validé le 31/12]**
+- 512. Traces de piratage (accord du 28/12) **[Validé le 31/12]**
+- 513. Bilan de sécurité par machine (accord du 28/12) **[Validé le 31/12]**
+- 514. « Ressemble à » : le type d'attaque sur chaque alerte (accord du 28/12) **[Validé le 31/12]**
+- 515. Carte des attaques plus lisible (accord du 29/12 sur maquettes) **[Validé le 31/12]**
+- 516. Attaques : bloquer un réseau, ports visés, alerte SSH, rapport du mois, grand écran (accord du 29/12) **[Validé le 31/12]**
+- 517. Attaques : attaque SSH lente, suite d'un blocage, nettoyage du code (accord du 29/12) **[Validé le 31/12]**
+- 518. Moins de place sur le disque (accord du 29/12) **[Validé le 31/12]**
+- 519. Ce qui remplit un disque (accord du 29/12) **[Validé le 31/12]**
+- 520. Relecture des sauvegardes (accord du 29/12) **[Validé le 31/12]**
+- 521. Des alertes SSH aux logs (accord du 29/12) **[Validé le 31/12]**
+- 522. Lien vers un bloc : titre visible (accord du 29/12) **[Validé le 31/12]**
+- 523. Pannes annoncées plus vite, et mirador plus léger (accord du 29/12 : « Fais tout au mieux ») **[Validé le 31/12]**
+- 524. Pages à jour au moment du changement (accord du 29/12) **[Validé le 31/12]**
+- 525. CrowdSec toutes les 15 secondes, page ouverte (accord du 29/12) **[Validé le 31/12]**
+- 526. Conteneurs en direct (accord du 29/12) **[Validé le 31/12]**
+- 527. Fiche d'une alerte et dernières pages à jour toutes seules (accord du 29/12 : « Fais 1 et 2 ») **[Validé le 31/12]**
+- 528. Interface essayée dans Firefox et Safari (accord du 29/12) **[Validé le 31/12]**
+- 529. Incident long lisible (accord du 29/12 : « Fais 1 à 6 ») **[Validé le 31/12]**
+- 530. Fiche d'une machine à jour toute seule (accord du 29/12) **[Validé le 31/12]**
+- 531. Autres pages à jour toutes seules (accord du 29/12) **[Validé le 31/12]**
+- 532. Copies distantes relues chaque mois (accord du 29/12) **[Validé le 31/12]**
+- 533. Bibliothèques à jour (accord du 29/12) **[Validé le 31/12]**
+- 534. Domaines : par domaine, et à jour toute seule (accord du 29/12 : « Fais tout ») **[Validé le 31/12]**
+- 535. Textes plus courts, un seul mot par chose (accord du 29/12) **[Validé le 31/12]**
+- 536. Interface plus simple (accord du 29/12 : « Fais tout ») **[Validé le 31/12]**
+- 537. Plantage du serveur : noms gardés après la lecture (29/12) **[Validé le 31/12]**
+- 538. Liste de blocage : plusieurs essais avant l'échec (accord du 29/12) **[Validé le 31/12]**
+- 539. Cartes Flux bloqués et Trafic web : ronds lisibles (retour du 29/12) **[Validé le 31/12]**
+- 540. Alerte « Processeur pris par l'hébergeur » (accord du 29/12) **[Validé le 31/12]**
+- 541. Agent arrêté par sa propre limite de mémoire (retour du 29/12) **[Validé le 31/12]**
+- 542. Trafic web : pages de mirador plus comptées comme lentes, bouton « Masquer » (accord du 29/12) **[Validé le 31/12]**
+- 543. Un chiffre ouvre ce qu'il compte (demande du 29/12) **[Validé le 31/12]**
+- 544. « Chercher dans les logs » d'une adresse : rapide (retour du 29/12) **[Validé le 31/12]**
+- 545. « En direct » au téléphone dans Attaques (retour du 29/12) **[Validé le 31/12]**
+- 546. Machines : un seul compte des problèmes (retour du 29/12) **[Validé le 31/12]**
+- 547. Fiche d'une adresse : le protocole quand il n'y a pas de port (retour du 29/12) **[Validé le 31/12]**
+- 548. « Mon réseau » entier au téléphone (retour du 29/12) **[Validé le 31/12]**
+- 549. « Sources » des flux bloqués en clair (retour du 29/12) **[Validé le 31/12]**
+- 550. Documentation réécrite et aide rangée par sujet (demande du 30/12) **[Validé le 31/12]**
