@@ -237,8 +237,8 @@ var o = fr ? [
 ] : [ td(["TIME", "3 min ago"], ["BR"], ["SMALL", "x"]), td(["#text", "in 28 h 43 "], ["SMALL", "if it lasts"]), td(["#text", "due 2 h ago"], ["BR"], ["SMALL", "x"]), td(["#text", "20.5 GB"]) ];
 console.log(o.map(valeur).join("|"));`
 	for langue, attendu := range map[string]string{
-		"fr": "180|36000|172800|103380|0|-7200|240|20500000000|1234.5||web1il y a 3 h",
-		"en": "180|103380|-7200|20500000000",
+		"fr": "180|36000|172800|103380|0|-7200|240|22011707392|1234.5||web1il y a 3 h",
+		"en": "180|103380|-7200|22011707392",
 	} {
 		out, err := exec.Command(node, "-e", script, langue).CombinedOutput() // #nosec G204 -- test
 		if g := strings.TrimSpace(string(out)); err != nil || g != attendu {

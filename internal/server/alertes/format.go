@@ -115,7 +115,7 @@ func Importer(r io.Reader, nomFichier string) (*Rapport, error) {
 		return nil, err
 	}
 	if len(brut) > TailleMaxFichier {
-		return nil, fmt.Errorf("fichier trop gros (%d Mio au plus)", TailleMaxFichier>>20)
+		return nil, fmt.Errorf("fichier trop gros (%d Mo au plus)", TailleMaxFichier>>20)
 	}
 	// Ni alias ni texte géant : le rapport recopie les textes du fichier.
 	if err := texte.VerifierYAML(brut, TailleMaxTexteImport); err != nil {

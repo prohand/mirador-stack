@@ -24,10 +24,10 @@
 <details class="bruyantes section-surveillance liste-passees" id="liste-historique" data-memoire-ouvert="alertes-historique"{{if .D.HistoriqueOuvert}} data-ouvrir{{end}}><summary><h3>{{t "Toutes les alertes passées"}}</h3>{{if .D.Historique}} <span class="pastille">{{if .D.Suivant}}{{tf "%d et plus" (len .D.Historique)}}{{else}}{{len .D.Historique}}{{end}}</span>{{end}}</summary>
 {{template "filtre-sur" .D.FiltreSur}}
 <form method="get" action="/alerts#liste-historique" class="ligne filtres"><input type="hidden" name="vue" value="{{.D.Vue.Vue}}"><input type="hidden" name="hp" value="{{$f.Periode}}">{{with .D.Filtre}}{{if .Sonde}}<input type="hidden" name="sonde" value="{{.Sonde}}">{{end}}{{if .Application}}<input type="hidden" name="application" value="{{.Application}}">{{end}}{{if .Conteneur}}<input type="hidden" name="conteneur" value="{{.Conteneur}}">{{end}}{{end}}
-  <label>{{t "Règle"}} <input name="regle" value="{{.D.Filtre.Regle}}" maxlength="64"></label>
-  <label>{{t "Machine"}} <input name="machine" value="{{.D.Filtre.Machine}}" maxlength="128"></label>
-  <label>{{t "Gravité"}} <select name="gravite"><option value="">{{t "Toutes"}}</option>{{$g := .D.Filtre.Gravite}}{{range $x := (liste "critical" "warning" "info")}}<option {{if egal $x $g}}selected{{end}}>{{$x}}</option>{{end}}</select></label>
-  <button class="secondaire">{{t "Filtrer"}}</button>
+  <label>{{t "Règle"}} <input name="regle" data-envoi-auto value="{{.D.Filtre.Regle}}" maxlength="64"></label>
+  <label>{{t "Machine"}} <input name="machine" data-envoi-auto value="{{.D.Filtre.Machine}}" maxlength="128"></label>
+  <label>{{t "Gravité"}} <select name="gravite" data-envoi-auto><option value="">{{t "Toutes"}}</option>{{$g := .D.Filtre.Gravite}}{{range $x := (liste "critical" "warning" "info")}}<option {{if egal $x $g}}selected{{end}}>{{$x}}</option>{{end}}</select></label>
+  <noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript>
 </form>
 {{if .D.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Alerte"}}</th><th data-etat>{{t "Gravité"}}</th><th>{{t "Machine"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Valeur max"}}</th><th>{{t "Acquittée par"}}</th></tr></thead><tbody>
 {{range .D.Historique}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="/alerts/{{.ID}}" title="{{$tr}}"><strong>{{t (nomAlerte .Regle)}}</strong></a> <small class="doux">{{t "n°"}} {{.ID}}</small></td><td>{{template "gravite" .Gravite}}</td><td>{{nomMachine .Machine}}</td>

@@ -308,7 +308,7 @@
   "Ouvertes": "Open",
   "ouvre ou ferme des alertes, rien d'autre": "opens or closes alerts, nothing else",
   "Ouvrir une fausse alerte sur ce webhook ? Elle passe par les notifications comme une vraie, puis se ferme seule dans 3 min.": "Open a fake alert on this webhook? It goes through notifications like a real one, then closes by itself within 3 min.",
-  "page de métriques illisible ou trop grande (8 Mio au plus)": "metrics page unreadable or too large (8 MiB at most)",
+  "page de métriques illisible ou trop grande (8 Mo au plus)": "metrics page unreadable or too large (8 MB at most)",
   "Pages /metrics d'exporteurs du LAN (node_exporter, onduleur, imprimante, application…), lues par le collecteur et rangées sous le nom d'un équipement rattaché. 2000 séries au plus par exporteur.": "/metrics pages of LAN exporters (node_exporter, UPS, printer, application…), read by the collector and stored under the name of an attached device. At most 2000 series per exporter.",
   "Pangolin": "Pangolin",
   "Pangolin : lecture coupée": "Pangolin: read interrupted",

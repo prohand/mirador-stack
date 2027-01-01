@@ -131,7 +131,7 @@ func (r ReglageBlocage) valider() error {
 		}
 	}
 	if len(r.Exclus) > 4096 {
-		errs = append(errs, errors.New("adresses jamais bloquées : 4 Kio au plus"))
+		errs = append(errs, errors.New("adresses jamais bloquées : 4 Ko au plus"))
 	} else if _, err := lireExclus(r.Exclus); err != nil {
 		errs = append(errs, err)
 	}

@@ -856,7 +856,7 @@
   "tableau inconnu": "unknown dashboard",
   "tableau inconnu dans le catalogue": "dashboard not in the catalogue",
   "Tableau introuvable": "Dashboard not found",
-  "tableau trop gros (%d Kio, 512 au plus)": "dashboard too large (%d KiB, 512 at most)",
+  "tableau trop gros (%d Ko, 512 au plus)": "dashboard too large (%d kB, 512 at most)",
   "Tableau « %s »": "Dashboard \"%s\"",
   "teinte %q inconnue": "unknown colour %q",
   "Temps de calcul du serveur, par partie": "Server compute time, by part",

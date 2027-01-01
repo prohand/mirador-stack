@@ -272,7 +272,7 @@ func (d *destinationS3) Envoyer(ctx context.Context, chemin string, _ int) error
 		return err
 	}
 	if info.Size() > TailleMaxS3 {
-		return errors.New("archive de plus de 5 Gio : trop grosse pour un envoi S3 (utiliser SFTP, ou ne pas inclure métriques et logs)")
+		return errors.New("archive de plus de 5 Go : trop grosse pour un envoi S3 (utiliser SFTP, ou ne pas inclure métriques et logs)")
 	}
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {

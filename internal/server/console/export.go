@@ -372,7 +372,7 @@ func LireConfiguration(r io.Reader) (Configuration, error) {
 		return cf, err
 	}
 	if len(brut) > 4<<20 {
-		return cf, errors.New("fichier trop gros (4 Mio au plus)")
+		return cf, errors.New("fichier trop gros (4 Mo au plus)")
 	}
 	// L'export n'écrit jamais d'alias (SPEC § 320).
 	if err := texte.VerifierYAML(brut, 0); err != nil {
@@ -403,7 +403,7 @@ func (c *Console) postImporterConfiguration(q *req) {
 	ctx := q.r.Context()
 	rapport, err := func() ([]string, error) {
 		if err := q.r.ParseMultipartForm(4 << 20); err != nil {
-			return nil, errors.New("fichier illisible (4 Mio au plus)")
+			return nil, errors.New("fichier illisible (4 Mo au plus)")
 		}
 		defer q.r.MultipartForm.RemoveAll() //nolint:errcheck // en mémoire sous 4 Mio
 		// Partie « securite » : nouveau code 2FA, toujours, comme la page

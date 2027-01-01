@@ -181,7 +181,7 @@ func (c *Console) EnregistrerTableau(ctx context.Context, t *Tableau, action, qu
 		return err
 	}
 	if len(b) > tailleTableauMax {
-		return fmt.Errorf("tableau trop gros (%d Kio, 512 au plus)", len(b)>>10)
+		return fmt.Errorf("tableau trop gros (%d Ko, 512 au plus)", len(b)>>10)
 	}
 	return c.ecrireTableau(ctx, t.Nom, string(b), false, action, qui, adresse, quand)
 }

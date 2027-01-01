@@ -30,7 +30,7 @@ var mettre = function (t) {
   }
 
   // Interface en anglais (SPEC § 159) : point décimal, unités anglaises
-  // (Kio → KiB, j → d), dates en anglais.
+  // (Ko → kB, j → d), dates en anglais.
   var EN = document.documentElement.lang === "en";
   // dec : nombre écrit avec la virgule décimale (le point en anglais).
   function dec(t) { return EN ? t : t.replace(".", ","); }
@@ -56,8 +56,8 @@ var mettre = function (t) {
     switch (u) {
       case "percent": return dec(v.toFixed(1)) + " %";
       case "percentunit": return dec((v * 100).toFixed(1)) + " %";
-      case "bytes": case "decbytes": return echelle(v, 1024, EN ? ["B", "KiB", "MiB", "GiB", "TiB"] : ["o", "Kio", "Mio", "Gio", "Tio"], 1);
-      case "Bps": case "binBps": return echelle(v, 1024, EN ? ["B/s", "KiB/s", "MiB/s", "GiB/s"] : ["o/s", "Kio/s", "Mio/s", "Gio/s"], 1);
+      case "bytes": case "decbytes": return echelle(v, 1024, EN ? ["B", "kB", "MB", "GB", "TB", "PB"] : ["o", "Ko", "Mo", "Go", "To", "Po"], 1);
+      case "Bps": case "binBps": return echelle(v, 1024, EN ? ["B/s", "kB/s", "MB/s", "GB/s", "TB/s"] : ["o/s", "Ko/s", "Mo/s", "Go/s", "To/s"], 1);
       case "bps": return echelle(v, 1000, ["bit/s", "kbit/s", "Mbit/s", "Gbit/s"], 1);
       case "pps": return echelle(v, 1000, ["p/s", "kp/s", "Mp/s"], 1);
       case "s": case "dtdurations":
@@ -70,6 +70,21 @@ var mettre = function (t) {
       case "nombre": return echelle(v, 1000, ["", "k", "M"], v % 1 !== 0 && v < 10 || v >= 1000 ? 1 : 0);
       default: return echelle(v, 1000, ["", "k", "M", "G", "T"], Math.abs(v) < 10 ? 2 : 1);
     }
+  }
+  // Axe en octets (SPEC § 595) : pas ronds en base 1024 (« 1 Go », « 1,5 Go »)
+  // au lieu de « 953,7 », et zéros inutiles retirés.
+  function enOctets(u) { return u === "bytes" || u === "decbytes" || u === "Bps" || u === "binBps"; }
+  var PAS_OCTETS = [];
+  for (var puissance = 1; puissance < Math.pow(1024, 6); puissance *= 1024) {
+    [1, 2, 5, 10, 20, 50, 128, 256, 512].forEach(function (n) { PAS_OCTETS.push(n * puissance); });
+  }
+  function formaterAxe(v, u) {
+    if (!enOctets(u)) { return formater(v, u); }
+    if (!v) { return "0"; }
+    var n = 0, x = Math.abs(v);
+    while (x >= 1024 && n < 5) { x /= 1024; n++; }
+    // Même unité que formater, deux décimales au plus (« 1,25 Go »).
+    return dec(String(Math.round((v < 0 ? -x : x) * 100) / 100)) + formater(v, u).replace(/^[^ ]+/, "");
   }
   function couleurVar(nom) {
     return getComputedStyle(document.body).getPropertyValue(nom).trim() || "#888";
@@ -899,7 +914,7 @@ var mettre = function (t) {
             (vals || []).forEach(function (v) { n = Math.max(n, String(v).length); });
             return Math.max(48, n * 7 + 18);
           },
-          values: function (u, vals) { return vals.map(function (v) { return formater(v, d.unite); }); } }
+          values: function (u, vals) { return vals.map(function (v) { return formaterAxe(v, d.unite); }); } }
       ],
       hooks: {
         setSelect: [function (u) {
@@ -956,6 +971,7 @@ var mettre = function (t) {
     if (d.tranche) { // le curseur désigne la tranche où il est, pas l'instant le plus proche
       opts.cursor.dataIdx = function (u, si, idx, x) { return idx > 0 && u.data[0][idx] > x ? idx - 1 : idx; };
     }
+    if (enOctets(d.unite)) { opts.axes[1].incrs = PAS_OCTETS; }
     if (d.unite === "nombre" && d.tranche) { // pas de « demi-message » sur l'axe
       opts.axes[1].incrs = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6];
     }

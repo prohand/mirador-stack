@@ -93,7 +93,7 @@ func TestPageBandePassante(t *testing.T) {
 		`class="bp-cle recu"`,
 		// Machines : vmbr0 et lo écartés (web1 reçoit 1 Mbit/s = 450 Mo en 1 h,
 		// pas 2 ni 82) ; débit moyen en info-bulle du total.
-		`<a href="/machines/web1">web1</a>`, "maison · prod", "450,0 Mo", "4,5 Go", `title="débit moyen : 1,5 Mbit/s"><b>675,0 Mo</b>`,
+		`<a href="/machines/web1">web1</a>`, "maison · prod", "429,2 Mo", "4,2 Go", `title="débit moyen : 1,5 Mbit/s"><b>643,7 Mo</b>`,
 		`href="/machines/nas?periode=1h#r-reseau">Courbe ›</a>`,
 		"Voir tout (12)",
 		// Barre empilée.
@@ -109,15 +109,15 @@ func TestPageBandePassante(t *testing.T) {
 	}
 	// Un seul classement : ni VM, ni appareils, ni conteneurs ici ; plus de
 	// bouton Débit / Volume ; m1 hors des 10 premières lignes.
-	for _, absent := range []string{"jellyfin", "iphone-lea", "nginx</a>", ">Débit moyen</a>", ">Volume</a>", "36,9 Go", "bit/s</td>", "bit/s</b>", "bit/s</div>", "m1</a>"} {
+	for _, absent := range []string{"jellyfin", "iphone-lea", "nginx</a>", ">Débit moyen</a>", ">Volume</a>", "34,4 Go", "bit/s</td>", "bit/s</b>", "bit/s</div>", "m1</a>"} {
 		if strings.Contains(corps, absent) {
 			t.Errorf("page : %q présent", absent)
 		}
 	}
 	// web1 : la ligne de la machine a bien 1 Mbit/s reçu, 450 Mo (pas 900 avec vmbr0).
 	i := strings.Index(corps, `<a href="/machines/web1">web1</a>`)
-	if i < 0 || !strings.Contains(corps[i:i+800], `<td class="nombre bp-recu">450,0 Mo</td>`) {
-		t.Error("web1 : reçu attendu 450,0 Mo (pont vmbr0 écarté)")
+	if i < 0 || !strings.Contains(corps[i:i+800], `<td class="nombre bp-recu">429,2 Mo</td>`) {
+		t.Error("web1 : reçu attendu 429,2 Mo (pont vmbr0 écarté)")
 	}
 	// Onglet VM : nom de l'invité, sinon « LXC 202 » ; cartes de la source.
 	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=vm")
@@ -132,14 +132,14 @@ func TestPageBandePassante(t *testing.T) {
 	}
 	// Onglet UniFi : reçu = transmit (2 Mbit/s = 900 Mo en 1 h).
 	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=lan")
-	for _, attendu := range []string{"iphone-lea", "Wi-Fi · ap-salon", `<td class="nombre bp-recu">900,0 Mo</td>`, "Reçu par les appareils UniFi"} {
+	for _, attendu := range []string{"iphone-lea", "Wi-Fi · ap-salon", `<td class="nombre bp-recu">858,3 Mo</td>`, "Reçu par les appareils UniFi"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("onglet UniFi : %q absent", attendu)
 		}
 	}
 	// Onglet Conteneurs : lien vers la fiche, note pour la machine à l'agent ancien.
 	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=docker")
-	for _, attendu := range []string{`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", "360,0 Mo",
+	for _, attendu := range []string{`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", "343,3 Mo",
 		"1 machine Docker n'envoie pas encore le trafic de ses conteneurs (nécessite l'agent 0.6.37) : vieux."} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("onglet Conteneurs : %q absent", attendu)
@@ -257,7 +257,7 @@ func TestBandePassanteAdresses(t *testing.T) {
 		"<code>192.168.1.20</code>", `<a href="/machines/web1">web1</a>`, "<code>" + string(avecFiches("93.184.216.34")) + "</code>", "depuis <code>192.168.1.20</code> (web1)",
 		"<code>tcp/443</code>", "https", "Reçu d'Internet", "Plus grosse adresse du LAN",
 		// 3 fenêtres de 30 Mo reçus : 90 Mo.
-		"90,0 Mo",
+		"85,8 Mo",
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("par adresse : %q absent", attendu)

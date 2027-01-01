@@ -2,12 +2,12 @@
 <div class="titre-page titre-court"><h1>{{t "Taille des VM"}}</h1></div>
 {{template "onglets-machines" (dict "Actif" "taillevm" "N" $.NbMajSecurite "Admin" $.Admin)}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
-{{if $d.Lignes}}<section class="carte"><dl class="energie-chiffres">
-<div><dt>{{t "En marche"}}</dt><dd>{{len $d.Lignes}}{{if $d.Arretees}}<small>{{tf "%d arrêtées, pas comptées" $d.Arretees}}</small>{{end}}</dd></div>
-<div><dt>{{t "Trop petites"}}</dt><dd{{if $d.Petits}} class="texte-attention"{{end}}>{{$d.Petits}}</dd></div>
-<div><dt>{{t "Trop grandes"}}</dt><dd>{{$d.Grands}}</dd></div>
-<div><dt>{{t "Mémoire à récupérer"}}</dt><dd>{{if $d.Recuperable}}{{tailleOctets $d.Recuperable}}{{else}}—{{end}}</dd></div></dl>
-<p class="aide">{{t "Donné à chaque VM, comparé à ce qui lui a vraiment servi sur 30 jours. Mirador ne change rien : il propose."}}</p></section>
+{{if $d.Lignes}}<p class="sous">{{t "Donné à chaque VM, comparé à ce qui lui a vraiment servi sur 30 jours. Mirador ne change rien : il propose."}}</p>
+{{/* Bandeau commun, pastilles au téléphone (SPEC § 595). */}}<div class="kpis kpis-vm">
+<div class="kpi"><div class="kpi-tete">{{t "En marche"}}</div><div class="kpi-valeur">{{len $d.Lignes}}</div>{{if $d.Arretees}}<div class="kpi-bas">{{tf "%d arrêtées, pas comptées" $d.Arretees}}</div>{{end}}</div>
+<div class="kpi{{if $d.Petits}} kpi-attention{{end}}"><div class="kpi-tete">{{t "Trop petites"}}</div><div class="kpi-valeur">{{$d.Petits}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Trop grandes"}}</div><div class="kpi-valeur">{{$d.Grands}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Mémoire à récupérer"}}</div><div class="kpi-valeur">{{if $d.Recuperable}}{{tailleOctets $d.Recuperable}}{{else}}—{{end}}</div></div></div>
 <section class="carte"><h2>{{ic "ecran"}}{{t "VM et conteneurs"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple"><thead><tr><th>{{t "VM"}}</th><th data-etat>{{t "Avis"}}</th><th class="nombre">{{t "Cœurs"}}</th><th>{{t "Processeur, au plus fort"}}</th><th class="nombre">{{t "Mémoire"}}</th><th>{{t "Mémoire, au plus fort"}}</th></tr></thead><tbody>
 {{range $d.Lignes}}<tr><td><b>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Nom}}</a>{{else}}{{.Nom}}{{end}}</b> <small class="doux">{{nomMachine .Hote}} · {{.ID}}</small></td>

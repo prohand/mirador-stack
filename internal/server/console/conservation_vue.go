@@ -66,7 +66,8 @@ type carteConservation struct {
 // vueDisque : barre « Place sur le disque ».
 type vueDisque struct {
 	Total, Libre, Mirador, Base, Autres int64
-	Prevu                               int64 // mirador au plus, avec les réglages (plafonds compris)
+	NonMesures                          []string // pas encore mesurés : hors de Prevu
+	Prevu                               int64    // mirador au plus, avec les réglages (plafonds compris)
 	PctBrut, PctAgrege, PctLogs         float64
 	PctBase, PctAutres                  float64
 	Classe, Texte                       string // pastille
@@ -193,6 +194,9 @@ func (c *Console) cartesConservation(e EtatStockage, cons Conservation, t time.T
 		k.PlafondGo = goTexte(k.Plafond)
 		k.PctPlafond = pctDe(k.Occupe, k.Plafond)
 		k.Prevu, k.TextePrevu = prevision(k.ParJour, k.Duree, k.Plafond)
+		if k.ParJour <= 0 { // moins d'une heure de données : rien à prévoir encore
+			d.NonMesures = append(d.NonMesures, k.Titre)
+		}
 		d.Mirador += k.Occupe
 		d.Prevu += max(k.Prevu, k.Occupe)
 	}

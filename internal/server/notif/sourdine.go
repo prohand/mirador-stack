@@ -42,7 +42,7 @@ const TailleMaxSelecteur = 16384
 // LireSelecteur vérifie et lit un sélecteur d'étiquettes ({nom="valeur",…}).
 func LireSelecteur(s string) ([]*labels.Matcher, error) {
 	if len(s) > TailleMaxSelecteur {
-		return nil, errors.New("sélecteur trop long (16 Kio au plus) : choisir un site ou un groupe plutôt que des centaines de machines")
+		return nil, errors.New("sélecteur trop long (16 Ko au plus) : choisir un site ou un groupe plutôt que des centaines de machines")
 	}
 	if !strings.HasPrefix(strings.TrimSpace(s), "{") {
 		return nil, fmt.Errorf("sélecteur %q : attendu {nom=\"valeur\", …}", s)

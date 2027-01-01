@@ -565,7 +565,7 @@ type donneesConservation struct {
 func (f champs) mio(k string, errs *[]error) int64 {
 	n, err := strconv.ParseInt(f.texte(k), 10, 64)
 	if err != nil || n < 0 {
-		*errs = append(*errs, fmt.Errorf("%s : nombre de Mio (0 = sans plafond)", k))
+		*errs = append(*errs, fmt.Errorf("%s : nombre de Mo (0 = sans plafond)", k))
 	}
 	return n << 20
 }
@@ -990,8 +990,8 @@ var champsAgent = []champAgent{
 	{Nom: "logs_bruit", Titre: "Lignes de bruit écartées (expression)", Genre: "texte"},
 	{Nom: "masquage", Titre: "Modèles de masquage", Genre: "liste", Aide: "parmi : " + strings.Join(logs.ModelesDisponibles(), ", ")},
 	{Nom: "masquage_perso", Titre: "Masquages personnalisés (expressions, 10 au plus)", Genre: "liste", Aide: "une par ligne"},
-	{Nom: "tampon_metriques", Titre: "Tampon des métriques (Mio)", Genre: "mio", Aide: "1 à 64"},
-	{Nom: "tampon_logs", Titre: "Tampon des logs (Mio)", Genre: "mio", Aide: "1 à 64"},
+	{Nom: "tampon_metriques", Titre: "Tampon des métriques (Mo)", Genre: "mio", Aide: "1 à 64"},
+	{Nom: "tampon_logs", Titre: "Tampon des logs (Mo)", Genre: "mio", Aide: "1 à 64"},
 	{Nom: "proxy", Titre: "Proxy HTTP(S) vers ce serveur", Genre: "texte", Aide: "http://hôte:port, https://, socks5:// ou « direct » ; vide = réglage local (MIRADOR_PROXY ou HTTPS_PROXY). Sans identifiant (agent.conf pour un proxy avec mot de passe). Serveur injoignable par ce proxy pendant 5 min : l'agent revient à son réglage local."},
 	{Nom: "niveau_log", Titre: "Niveau du journal de l'agent", Genre: "texte", Aide: "debug, info, warn, error"},
 }

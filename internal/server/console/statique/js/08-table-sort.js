@@ -108,10 +108,10 @@
 // tableaux d'édition (class « formulaire », l'ordre y compte), tableaux
 // marqués data-sans-tri, lignes fusionnées (colspan).
 (function () {
-  var unites = { o: 1, ko: 1e3, mo: 1e6, go: 1e9, to: 1e12, kio: 1024, mio: 1048576, gio: 1073741824, tio: 1099511627776,
+  var unites = { o: 1, ko: 1024, mo: 1048576, go: 1073741824, to: 1099511627776, kio: 1024, mio: 1048576, gio: 1073741824, tio: 1099511627776,
     ms: 0.001, s: 1, min: 60, h: 3600, j: 86400,
     // Interface en anglais (SPEC § 159) : « 20.5 GB », « 2 d ».
-    b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1048576, gib: 1073741824, tib: 1099511627776, d: 86400 };
+    b: 1, kb: 1024, mb: 1048576, gb: 1073741824, tb: 1099511627776, kib: 1024, mib: 1048576, gib: 1073741824, tib: 1099511627776, d: 86400 };
   // En anglais : virgule des milliers (« 38,214 »), point décimal.
   var EN = document.documentElement.lang === "en";
   var reNombre = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s*(%|[kKmMgGtT]?i?B|ms|s|min|h|d)?(?:\s|$|\/)/

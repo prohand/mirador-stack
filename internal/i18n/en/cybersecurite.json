@@ -89,7 +89,7 @@
   "Adresses imitées acceptées": "Spoofed addresses accepted",
   "Adresses imitées refusées": "Spoofed addresses refused",
   "Adresses insistantes": "Persistent addresses",
-  "adresses jamais bloquées : 4 Kio au plus": "never-blocked addresses: 4 KiB at most",
+  "adresses jamais bloquées : 4 Ko au plus": "never-blocked addresses: 4 kB at most",
   "adresses jamais bloquées, lignes à corriger : %s": "never blocked addresses, lines to fix: %s",
   "adresses jamais bloquées, lignes à corriger : %s… (%d en tout)": "never blocked addresses, lines to fix: %s… (%d in total)",
   "Adresses les plus insistantes, 24 h": "Most persistent addresses, 24 h",

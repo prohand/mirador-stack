@@ -51,7 +51,7 @@ type ligneExporteur struct {
 var textesMotifsExporteur = map[string]string{ // #nosec G101 -- phrases affichées, pas des secrets
 	"jeton":   "jeton refusé par l'exporteur (401)",
 	"droits":  "accès interdit par l'exporteur (403)",
-	"reponse": "page de métriques illisible ou trop grande (8 Mio au plus)",
+	"reponse": "page de métriques illisible ou trop grande (8 Mo au plus)",
 }
 
 // texteMotifExporteur : phrase du motif le plus récent.

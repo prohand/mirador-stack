@@ -43,7 +43,7 @@ const (
 
 var (
 	errBudget = errors.New("modèle trop long à calculer")
-	errTexte  = fmt.Errorf("texte trop long (%d Kio au plus par fonction)", maxTexte>>10)
+	errTexte  = fmt.Errorf("texte trop long (%d Ko au plus par fonction)", maxTexte>>10)
 )
 
 // Gabarit : modèle analysé. Peut servir plusieurs fois, un rendu à la fois.

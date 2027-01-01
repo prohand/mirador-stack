@@ -716,12 +716,18 @@ func (c *Console) pageIncident(q *req) {
 		d.Milieu = n
 		pts = slices.Delete(pts, friseDebut, friseDebut+n)
 	}
+	// Liste : une ligne entière par événement, le texte y tient (SPEC § 595) ;
+	// sur l'axe, 130 px par texte.
+	longueur := 60
+	if d.Liste {
+		longueur = 300
+	}
 	for k, e := range pts {
 		// X borné à 6..94 % : sans JavaScript, les textes restent entiers près
 		// des bords (avec, mirador.js les range sans chevauchement).
 		d.Points = append(d.Points, pointFrise{X: min(94, max(6, pos(e.Le))), Haut: k%2 == 0,
 			Heure: e.Le.In(loc).Format(format), Titre: q.T(e.Titre()),
-			Txt: raccourcirTexte(e.Texte, 60), Classe: e.Classe(), Lien: e.Lien})
+			Txt: raccourcirTexte(e.Texte, longueur), Classe: e.Classe(), Lien: e.Lien})
 	}
 	// Logs d'erreur des machines de l'incident pendant la fenêtre (20 au
 	// plus), rangés par date et pas par heure écrite : un incident passe
