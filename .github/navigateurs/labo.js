@@ -376,35 +376,47 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   const dors = (ms) => new Promise((r) => setTimeout(r, ms));
   const o = ouverts[0], T0 = Date.now(), dire = (...x) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...x);
   const css = (c) => (p) => p.addInitScript((c) => { addEventListener("DOMContentLoaded", () => { const f = new CSSStyleSheet(); f.replaceSync(c); document.adoptedStyleSheets = [f]; }); }, c);
-  const variantes = [["normale", null], ["normale, ordinateur", null, 1400], ["sans flux", (p) => p.route("**/live*", (r) => r.abort())], ["sans animation", css("*{animation:none!important}")],
-    ["sans résumé", css("[data-rq-resume]{display:none!important}")], ["sans tableau", css(".rq-carte{display:none!important}")], ["normale, encore", null]];
-  dire(sh("nproc; free -m | head -2; uptime"));
-  let traces = 0;
-  for (const [nom, prep, L] of variantes) {
-    const cx = await o.navigateur.newContext({ storageState: o.etat, ignoreHTTPSErrors: true, bypassCSP: true, locale: "fr-FR", viewport: { width: L || 390, height: 850 }, ...(L ? {} : { isMobile: true, hasTouch: true }) });
+
+  const ouvre = async (chemin, prep) => {
+    const cx = await o.navigateur.newContext({ storageState: o.etat, ignoreHTTPSErrors: true, bypassCSP: true, locale: "fr-FR", viewport: { width: 1400, height: 850 } });
     const p = await cx.newPage();
-    p.on("console", (m) => { if (/^LAB/.test(m.text())) { dire("  ", nom, m.text()); } });
-    p.on("pageerror", (e) => dire("  ERREUR", e.message));
-    await p.addInitScript(() => {
-      const t0 = performance.now(), A = EventSource.prototype.addEventListener;
-      let n = 0;
-      EventSource.prototype.addEventListener = function (k, f, o) { return A.call(this, k, function (e) { const a = performance.now(); if (n++ < 6) { console.log("LAB début " + k + " " + Math.round(a - t0) + " " + e.data.length); } f.call(this, e); const d = performance.now() - a; if (n < 7 || d > 200) { console.log("LAB fin " + k + " en " + Math.round(d) + " ms"); } }, o); };
-    });
+    p.on("console", (m) => { if (/^LAB/.test(m.text())) { dire("    ", m.text()); } });
     if (prep) { await prep(p); }
-    try { await p.goto(base + "/web-traffic/requests", { waitUntil: "load", timeout: 20000 }); dire(nom, ": chargée"); } catch (e) { dire(nom, ": goto", e.message.split("\n")[0]); }
-    let fige = 0, pire = 0;
-    for (let i = 0; i < 16 && !fige; i++) {
-      const a = Date.now(), r = await Promise.race([p.evaluate(() => [document.documentElement.scrollWidth, document.querySelectorAll(".rq-tab tbody tr").length].join("/")), dors(5000).then(() => "FIGÉE")]);
-      pire = Math.max(pire, Date.now() - a);
-      if (r === "FIGÉE") { fige = i + 1; } else if (i % 5 === 0) { dire("  ", nom, i, r, Date.now() - a, "ms"); }
-      await dors(500);
+    await p.goto(base + chemin, { waitUntil: "load", timeout: 20000 });
+    return [cx, p];
+  };
+  const borne = (x, n) => Promise.race([x, dors(n).then(() => "TROP LONG")]);
+  dire(sh("fc-list | wc -l; fc-match sans-serif; fc-match emoji; fc-match ':lang=zh'; ls /etc/fonts/conf.d | wc -l"));
+  // 1. Ingrédients, sur une page sans direct.
+  {
+    const [cx, p] = await ouvre("/rules");
+    await p.evaluate(() => { window.lab = (html, n, style) => { const t = document.createElement("table"); t.className = "rq-tab"; const b = document.createElement("tbody"); t.appendChild(b); document.body.appendChild(t);
+      if (style) { t.setAttribute("style", style); } const a = performance.now(); for (let i = 0; i < n; i++) { const r = document.createElement("tr"); r.innerHTML = "<td>" + html.replace(/#N/g, i) + "</td>"; b.appendChild(r); } t.offsetHeight; const d = performance.now() - a; t.remove(); return Math.round(d); }; });
+    const ico = '<a class="fiche-icone" href="/x"><svg class="icone"><use href="#i-cible"></use></svg></a>';
+    for (const [n, h, st] of [["lettres", "198.51.100.#N"], ["lettres, police système", "198.51.100.#N", "font-family:sans-serif"], ["lettres, sans chiffres alignés", "198.51.100.#N", "font-variant-numeric:normal"],
+      ["drapeau", "🇫🇷"], ["émoji simple", "😀"], ["icône svg", ico], ["tiret long", "—"], ["points …", "/v1/…#N"], ["lien pointillé", '<a class="rq-f" href="/x">abc#N</a>'], ["pastille", '<a class="rq-c rq-2" href="/x">200</a>'], ["gras", "<b>abc#N</b>"]]) {
+      dire(n.padEnd(32), "100 lignes :", await borne(p.evaluate(([h, st]) => lab(h, 100, st), [h, st]), 30000), "ms, puis", await borne(p.evaluate(([h, st]) => lab(h, 100, st), [h, st]), 30000), "ms");
     }
-    dire(nom, fige ? ": FIGÉE au tour " + fige : ": bon", "pire", pire, "ms");
-    if (fige && traces++ < 2) {
-      dire(sh("ps -eo pid,comm,pcpu,cputimes,rss,stat --sort=-pcpu | head -8"));
-      dire(sh("for p in $(pgrep -f WebProcess); do echo \"== $p $(ps -o pcpu=,cputimes= -p $p)\"; for i in 1 2 3; do sudo timeout 12 gdb -p $p -batch -ex 'bt 25' 2>/dev/null | grep '^#' | cut -c1-170; echo --; sleep .5; done; done").slice(0, 14000));
-    }
-    await Promise.race([cx.close(), dors(5000)]);
+    await borne(cx.close(), 5000);
+  }
+  // 2. La vraie page : quelle instruction attend, et avec quoi en moins.
+  const espion = (p) => p.addInitScript(() => {
+    const suivre = (o, k) => { const d = Object.getOwnPropertyDescriptor(o, k); if (!d) { return; } const g = d.get ? "get" : "value", f = d[g];
+      d[g] = function (...x) { const a = performance.now(), r = f.apply(this, x), t = performance.now() - a; if (t > 40) { console.log("LAB lent : " + k + " " + Math.round(t) + " ms sur " + (this.className || this.nodeName) + " " + String(new Error().stack).split("\n").slice(1, 4).join(" < ").slice(0, 200)); } return r; }; Object.defineProperty(o, k, d); };
+    for (const k of ["insertBefore", "appendChild", "removeChild", "contains", "textContent"]) { suivre(Node.prototype, k); }
+    for (const k of ["clientWidth", "scrollWidth", "getBoundingClientRect", "remove", "append", "setAttribute", "className", "querySelector"]) { suivre(Element.prototype, k); }
+    for (const k of ["offsetHeight", "offsetWidth", "innerText", "hidden", "title", "focus"]) { suivre(HTMLElement.prototype, k); }
+    suivre(Document.prototype, "activeElement"); suivre(Document.prototype, "createElement"); suivre(Document.prototype, "importNode");
+    const A = EventSource.prototype.addEventListener; let n = 0;
+    EventSource.prototype.addEventListener = function (k, f, o) { return A.call(this, k, function (e) { const a = performance.now(); f.call(this, e); const d = performance.now() - a; if (n++ < 8) { console.log("LAB " + k + " en " + Math.round(d) + " ms"); } }, o); };
+  });
+  for (const [nom, c] of [["page normale", ""], ["sans icônes", ".rq-tab svg{display:none!important}"], ["sans drapeaux", ".rq-pays{display:none!important}"], ["sans client", ".rq-cl{display:none!important}"],
+    ["police système", "*{font-family:sans-serif!important}"], ["sans chiffres alignés", "*{font-variant-numeric:normal!important}"], ["sans en-tête collé", ".rq-tab th{position:static!important}"], ["sans pointillés", ".rq-tab a{border:0!important}"]]) {
+    dire("==", nom);
+    const [cx, p] = await ouvre("/web-traffic/requests", async (p) => { await espion(p); if (c) { await css(c)(p); } });
+    await dors(4000);
+    dire("  lignes :", await borne(p.evaluate(() => document.querySelectorAll(".rq-tab tbody tr").length), 8000));
+    await borne(cx.close(), 5000);
   }
   process.exit(1);
 // Liens et accessibilité (SPEC § 561) : une fois, avant les autres pages.
