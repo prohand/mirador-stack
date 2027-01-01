@@ -248,10 +248,12 @@ type secondeRQ struct {
 // lecteurRQ : ce qui sert d'une seconde à l'autre.
 type lecteurRQ struct {
 	f     protocole.FiltreDirect
-	texte string // f.Texte()
-	pays  string // code du pays (« FR ») ; "" : tous
-	sauf  string // pays écartés (SPEC § 602)
-	k     cumulTW
+	texte string // filtre envoyé aux agents
+	// partiel : trop long pour eux, il en manque une partie (SPEC § 602).
+	partiel bool
+	pays    string // code du pays (« FR ») ; "" : tous
+	sauf    string // pays écartés (SPEC § 602)
+	k       cumulTW
 	// tampon : lignes de la seconde, réutilisées d'une seconde à l'autre
 	// (retour du 19/12, SPEC § 246 : ~3 Mo alloués chaque seconde au pire
 	// cas, toute la page ouverte). Le message est encodé avant la seconde
@@ -285,6 +287,7 @@ func (x *lecteurRQ) ajouter(s *secondeRQ, machine string, w *protocole.DirectWeb
 	}
 	tousPays := x.pays == "" && x.sauf == ""
 	parAgent := w.Requetes && w.Filtre == x.texte // filtre (sans le pays) appliqué par l'agent
+	complet := tousPays && !x.partiel
 	switch {
 	case w.SansDetail:
 		// Rien de détaillé : on ne sait pas combien passent le filtre.
@@ -293,7 +296,7 @@ func (x *lecteurRQ) ajouter(s *secondeRQ, machine string, w *protocole.DirectWeb
 		if vide {
 			s.N += w.Vues
 		}
-	case parAgent && tousPays:
+	case parAgent && complet:
 		// Filtre appliqué par l'agent : compte exact.
 		s.N += w.Retenues
 		s.Ech = s.Ech || w.Retenues > len(w.Lignes)
@@ -385,7 +388,9 @@ func (c *Console) fluxRequetesTW(q *req) {
 		e := lireEtatRQ(v)
 		x.pays, x.sauf = e.pays, e.saufPays
 	}
-	x.texte = x.f.Texte()
+	entier := false
+	x.texte, entier = x.f.PourAgents()
+	x.partiel = !entier
 	liberer, ok := placeFlux(q, c.placesDirect)
 	if !ok {
 		return

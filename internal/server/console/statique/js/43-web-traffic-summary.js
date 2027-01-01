@@ -70,12 +70,16 @@ function resumeRequetes(page, aller) {
 
   // --- Chiffres. ---
   function chiffres() {
-    var e5 = 0, e4 = 0, app = 0, tout = 0, muettes = 0, ds = [];
+    var e5 = 0, e4 = 0, app = 0, tout = 0, muettes = 0, ds = [], avecApp = {};
+    // « Proxy seul » compte pour 0, mais seulement là où le journal donne
+    // aussi le temps de l'application (comme l'agent, SPEC § 599).
+    function cle(x) { return (x.m || "") + "|" + x.s; }
+    liste.forEach(function (x) { if (x.a > 0) { avecApp[cle(x)] = true; } });
     liste.forEach(function (x) {
       if (x.c >= 500) { e5++; if (x.q === 3) { muettes++; } } else if (x.c >= 400) { e4++; }
       if (x.d < 0 || x.c === 101) { return; } // 101 : WebSocket, ce n'est pas un temps de réponse
       ds.push(x.d);
-      if (x.q === 2 || x.a > 0) { app += Math.min(x.a || 0, x.d); tout += x.d; }
+      if (x.a > 0 || (x.q === 2 && avecApp[cle(x)])) { app += Math.min(x.a || 0, x.d); tout += x.d; }
     });
     ds.sort(function (a, b) { return a - b; });
     function rang(q) { return ds[Math.min(ds.length - 1, Math.ceil(q * ds.length) - 1)]; }
@@ -204,7 +208,16 @@ function resumeRequetes(page, aller) {
   // Rien ne bouge sous la souris, ni sous le clavier (SPEC § 524).
   // Au doigt, rien ne dit qu'on est parti : seule la souris compte.
   bloc.addEventListener("pointerenter", function (e) { dedans = e.pointerType === "mouse"; });
-  bloc.addEventListener("pointerleave", function () { dedans = false; });
+  // Ce qui est arrivé pendant ce temps est dessiné en partant.
+  var retard = null;
+  function occupe() { return dedans || bloc.contains(document.activeElement) && document.activeElement !== bloc.querySelector("summary"); }
+  function rattraper() {
+    if (!retard || occupe()) { return; }
+    liste = retard; retard = null;
+    dessiner();
+  }
+  bloc.addEventListener("pointerleave", function () { dedans = false; rattraper(); });
+  bloc.addEventListener("focusout", function () { setTimeout(rattraper, 0); }); // le nouvel élément n'a pas encore la main
   // Replié au téléphone ; ailleurs, comme on l'a laissé la dernière fois.
   var etroit = !!(window.matchMedia && window.matchMedia("(max-width: 700px)").matches), choix = "";
   try { choix = localStorage.getItem("rq-resume") || ""; } catch (e) { choix = ""; }
@@ -219,8 +232,8 @@ function resumeRequetes(page, aller) {
   });
   // force : filtre changé, écran vidé : tout de suite.
   return function (l, force) {
-    if (!force && !bloc.hidden && (dedans || bloc.contains(document.activeElement) && document.activeElement !== bloc.querySelector("summary"))) { return; }
-    liste = l;
+    if (!force && !bloc.hidden && occupe()) { retard = l; return; }
+    liste = l; retard = null;
     dessiner();
   };
 }

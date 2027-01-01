@@ -256,9 +256,17 @@
   var resume = resumeRequetes(bloc, function (x) {
     var i = gardees.indexOf(x);
     return i >= 0 && !!corps && viserLigne(corps.children[gardees.length - 1 - i]);
-  }), resumeLe = 0;
+  }), resumeLe = 0, resumePrevu = 0;
   function resumer(force) {
-    if (!resume || (!force && Date.now() - resumeLe < 5000)) { return; }
+    if (!resume) { return; }
+    var reste = Math.min(5000, resumeLe + 5000 - Date.now());
+    if (!force && reste > 0) {
+      // Trop tôt : plus tard, même si plus rien n'arrive d'ici là.
+      if (!resumePrevu) { resumePrevu = setTimeout(function () { resumePrevu = 0; resumer(); }, reste); }
+      return;
+    }
+    clearTimeout(resumePrevu);
+    resumePrevu = 0;
     resumeLe = Date.now();
     resume(gardees.slice(), force);
   }

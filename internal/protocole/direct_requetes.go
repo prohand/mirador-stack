@@ -37,8 +37,10 @@ const (
 	DirectRequetesLignes = 200
 	// TailleMaxDirectRequetes : relevé du mode « requetes » (200 lignes).
 	TailleMaxDirectRequetes = 128 << 10
-	// tailleMaxFiltre : longueur de l'en-tête du filtre.
-	tailleMaxFiltre = 600
+	// tailleMaxFiltre : longueur de l'en-tête du filtre (600 avant les listes
+	// « sauf », SPEC § 602). Pas plus : un proxy comme nginx refuse une réponse
+	// dont les en-têtes dépassent 4 Ko.
+	tailleMaxFiltre = 2000
 )
 
 // LireModeRequetes : le mode demande les requêtes (page Requêtes).
@@ -122,6 +124,28 @@ func (f FiltreDirect) Valeurs() url.Values {
 // Texte : forme de l'en-tête (clés triées : deux filtres égaux ont le
 // même texte).
 func (f FiltreDirect) Texte() string { return f.Valeurs().Encode() }
+
+// PourAgents : le texte envoyé aux agents. Trop long, ils l'ignoreraient en
+// entier : les listes « sauf » les plus longues sont retirées, et le serveur
+// fait ce tri lui-même (entier : faux).
+func (f FiltreDirect) PourAgents() (texte string, entier bool) {
+	texte, entier = f.Texte(), true
+	for len(texte) > tailleMaxFiltre {
+		long := &f.Sauf.Site
+		for _, l := range []*string{&f.Sauf.Code, &f.Sauf.Methode, &f.Sauf.Chemin, &f.Sauf.Client, &f.Sauf.Logiciel} {
+			if len(url.QueryEscape(*l)) > len(url.QueryEscape(*long)) {
+				long = l
+			}
+		}
+		entier = false
+		if *long == "" {
+			return "", false // trop long même sans elles : le serveur trie tout
+		}
+		*long = ""
+		texte = f.Texte()
+	}
+	return texte, entier
+}
 
 // LireFiltreDirect : filtre d'après une adresse ou l'en-tête. Les valeurs
 // impossibles sont ignorées (filtre plus large, jamais d'erreur) ; texte

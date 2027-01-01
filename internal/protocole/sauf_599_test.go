@@ -4,8 +4,10 @@ package protocole
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -59,5 +61,28 @@ func TestLigneOrigine(t *testing.T) {
 	SansOrigine(ls)
 	if b, _ := json.Marshal(ls); strings.Contains(string(b), "origine") || strings.Contains(string(b), "duree_app") {
 		t.Errorf("envoyé quand même : %s", b)
+	}
+}
+
+// Filtre trop long pour un en-tête : les agents en reçoivent une partie, jamais
+// rien (ils enverraient des requêtes au hasard).
+func TestFiltrePourAgents(t *testing.T) {
+	var ips, chemins []string
+	for i := range SaufMax {
+		ips = append(ips, fmt.Sprintf("2001:db8:1234:5678:9abc:def0:1234:%04x", i))
+		chemins = append(chemins, "/"+strings.Repeat("é", 100)+strconv.Itoa(i))
+	}
+	v := url.Values{"site": {"a.example.org"}, "sauf_client": {strings.Join(ips, ",")}, "sauf_logiciel": {"robots"}, "sauf_site": {"b.example.org"}}
+	f := LireFiltreDirect(v)
+	if s, entier := f.PourAgents(); !entier || LireEnteteFiltre(s) != f {
+		t.Errorf("dix adresses IPv6 : entier %v, %d octets", entier, len(s))
+	}
+	v.Set("sauf_chemin", strings.Join(chemins, ","))
+	s, entier := LireFiltreDirect(v).PourAgents()
+	if g := LireEnteteFiltre(s); entier || g != f {
+		t.Errorf("trop long : entier %v, %+v", entier, g)
+	}
+	if s, entier := LireFiltreDirect(url.Values{"chemin": {strings.Repeat("😀", 200)}}).PourAgents(); entier || s != "" {
+		t.Errorf("trop long sans liste : entier %v, %d octets", entier, len(s))
 	}
 }

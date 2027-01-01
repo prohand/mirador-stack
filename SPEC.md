@@ -2035,3 +2035,12 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 - **Correction** : la même règle écrite avec un seul sélecteur CSS. Chrome et Edge préchargent toujours au survol, avec les mêmes exclusions ; les ancres d'une même page ne sont plus visées.
 
 **Choix** : garder la règle plutôt que de la retirer pour Safari (pas de tri par navigateur). **Limite** : mesuré dans le WebKit de Playwright, pas dans un vrai Safari. **Menaces** : mêmes adresses exclues (déconnexion, exports, flux, téléchargements), comparées sur 3 492 liens de 20 pages. **Coût** (400 liens ajoutés, WebKit sur GitHub) : 517 ms avant ; 26 ms avec un sélecteur court ; 14 ms sans aucune règle. Rien de plus sur le serveur ni sur l'agent. **Tests** : `TestPrechargement` refuse le retour d'un motif d'adresse ; essai des navigateurs.
+
+## 605. Relecture du trafic web avant la fusion (demande du 01/01) **[À valider]**
+
+- **Part de l'application** : avec un journal qui ne donne jamais son temps (Traefik en texte, Nginx Proxy Manager), un refus rendu par le proxy seul faisait écrire « 0 % du temps, pas à cause de l'application ». Sans ce temps, la part n'est plus dite, ni dans la page ni par l'agent.
+- **Longue liste « tout sauf »** : au-delà de 600 octets, l'agent ignorait tout le filtre et envoyait des requêtes au hasard. La limite passe à 2 000 octets ; au-delà, les listes les plus longues restent au serveur, qui fait ce tri ; le compte peut alors être une estimation (« ~ »).
+- **Résumé des requêtes** : sur un site calme, il restait caché ou en retard sur le tableau. Il se met à jour 5 s après au plus tard, et dès que la souris ou le clavier quitte le bloc.
+- **nginx, format personnalisé sans guillemets** : avec deux serveurs essayés (« 502, 200 »), un code ou une taille était pris pour un temps, et une grande valeur faisait refuser tout le relevé. La liste est lue en entier ; un temps impossible est ignoré.
+
+**Choix** : 2 000 octets et pas plus, car un proxy comme nginx refuse une réponse dont les en-têtes dépassent 4 Ko. **Limite** : un agent pas encore à jour ignore un filtre de plus de 600 octets ; le serveur trie, le compte devient une estimation. **Menaces** : aucune nouvelle entrée, mêmes bornes vérifiées des deux côtés. **Coût** : un octet par site dans l'agent. **Tests** : `TestPartInconnue`, `TestFiltrePourAgents`, `TestOrigineReponse`, `TestLecteurRQ` ; résumé essayé dans le navigateur.

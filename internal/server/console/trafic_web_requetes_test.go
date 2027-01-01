@@ -49,6 +49,13 @@ func TestLecteurRQ(t *testing.T) {
 	if s.N != 250+5 || !s.Ech || !s.Approx || len(s.Lignes) != 2 || s.Vues != 1010 {
 		t.Fatalf("échantillon : %+v", s)
 	}
+	// Filtre trop long pour les agents : ils en ont appliqué une partie, le
+	// compte vient des lignes que le serveur garde.
+	s = secondeRQ{}
+	(&lecteurRQ{f: f, texte: "site=a", partiel: true}).ajouter(&s, "vps", &protocole.DirectWeb{Vues: 9, Requetes: true, Filtre: "site=a", Retenues: 2, Lignes: []protocole.DirectLigne{ok, ko}})
+	if s.N != 1 || s.Ech || s.Approx || len(s.Lignes) != 1 {
+		t.Fatalf("filtre partiel : %+v", s)
+	}
 	// Bornes d'un message : 400 lignes, réparties, dans l'ordre.
 	s = secondeRQ{}
 	for i := 0; i < 1000; i++ {

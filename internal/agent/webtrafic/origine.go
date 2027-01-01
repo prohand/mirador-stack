@@ -21,11 +21,15 @@ import (
 //   - Nginx Proxy Manager : code rendu derrière, sans le temps.
 // Ce que le journal ne dit pas reste « inconnu » : rien n'est deviné.
 
+// tempsAppMax : au-delà (11 jours), ce n'est pas un temps ; le serveur le
+// refuserait, avec tout le relevé.
+const tempsAppMax = 1e6
+
 // poserOrigine : qui a répondu, et le temps pris par l'application (s ;
 // négatif : inconnu). Un temps connu, même nul, n'est jamais 0 (= inconnu).
 func (r *Requete) poserOrigine(qui int, temps float64) {
 	r.Origine, r.DureeApp = qui, 0
-	if qui != protocole.OrigineProxy && temps >= 0 {
+	if qui != protocole.OrigineProxy && temps >= 0 && temps <= tempsAppMax {
 		r.DureeApp = max(temps, protocole.DureeAppMin)
 	}
 }
@@ -112,7 +116,9 @@ func origineNginx(r *Requete, a amont) {
 		r.poserOrigine(protocole.OrigineProxy, 0)
 		return
 	}
-	if !connu {
+	// L'application ne peut pas durer plus que la requête (1 s de marge) : le
+	// champ lu n'est pas le bon.
+	if !connu || r.Duree >= 0 && somme > r.Duree+1 {
 		somme = -1
 	}
 	qui := protocole.OrigineApp

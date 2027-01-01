@@ -280,6 +280,29 @@ func directiveApache(s string) (int, int, error) {
 	return champIgnore, n, nil
 }
 
+// finListeAmont : fin d'un champ $upstream_… de nginx. Plusieurs serveurs
+// essayés : « 502, 200 » ou « 502 : 200 ». Dans un format sans guillemets, le
+// texte qui suit le champ (une espace) est aussi dans la liste.
+func finListeAmont(ligne string, pos, fin int, suite string) int {
+	for fin > pos {
+		saut := 0
+		switch {
+		case ligne[fin-1] == ',' && strings.HasPrefix(ligne[fin:], " "):
+			saut = 1
+		case strings.HasPrefix(ligne[fin:], " : "):
+			saut = 3
+		default:
+			return fin
+		}
+		k := strings.Index(ligne[fin+saut:], suite)
+		if k < 0 {
+			return fin
+		}
+		fin += saut + k
+	}
+	return fin
+}
+
 // Lire : une ligne selon le modèle. Chaque champ va jusqu'au texte fixe
 // qui le suit (le dernier, jusqu'à la fin de la ligne).
 func (m *Modele) Lire(ligne string) (Requete, bool) {
@@ -302,6 +325,9 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 				return r, false
 			}
 			fin = pos + k
+			if x.champ == champDureeAmont || x.champ == champEnteteAmont || x.champ == champCodeAmont {
+				fin = finListeAmont(ligne, pos, fin, m.morceaux[i+1].texte)
+			}
 		}
 		v := ligne[pos:fin]
 		pos = fin

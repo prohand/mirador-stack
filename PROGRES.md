@@ -273,13 +273,14 @@
 - Site mis à jour pour la 0.60.0 (nouveautés, documentation, captures).
 - **Mesures** : un mot et deux règles de style changés, RAM, calcul et disque inchangés. **À mettre à jour** : le serveur seulement.
 
-## Trafic web : application ou proxy, filtres et 30 jours (SPEC § 599 à 604) **[À valider]**
+## Trafic web : application ou proxy, filtres et 30 jours (SPEC § 599 à 605) **[À valider]**
 
 - Mirador dit si une lenteur ou une panne vient de l'application ou du proxy (Traefik, nginx, HAProxy ; Nginx Proxy Manager sans le temps).
 - Les chiffres du haut ouvrent leurs requêtes.
 - Requêtes HTTP : résumé, nuage de points, « tout sauf », recherches enregistrées.
 - Trafic web sur 30 jours.
 - Requêtes HTTP se figeait dans le moteur de Safari : la règle de préchargement des liens y coûtait 1,3 ms par lien. Réécrite, mêmes exclusions (SPEC § 604).
+- Relecture avant la fusion : quatre défauts corrigés (part de l'application inconnue, longue liste « tout sauf », résumé en retard, nginx avec deux serveurs essayés) (SPEC § 605).
 - **Mesures, serveur** (10 machines, 50 sites, 7 jours de points, avant puis après) : première ouverture 240 puis 304 ms sur 24 h, 1 067 puis 1 483 ms sur 7 j, et 118 puis 146 Mo alloués, pour 27 % de séries en plus. 2e ouverture : 5 ms. 30 jours : 2,2 s, puis 5 ms.
 - **Mesures, agent** : 0,1 à 0,3 µs de plus par ligne de journal (1,2 à 1,3 µs pour nginx, 4,3 à 4,6 µs pour Traefik en JSON) ; 5 compteurs de plus par site ; rien de plus sur le disque.
 - **À mettre à jour** : le serveur, puis les agents des serveurs web. Pour nginx, ajouter les deux champs à son journal (aide, « Trafic web »).
@@ -289,8 +290,8 @@
 Mise à jour le 01/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581) 0.60.0 (01/01, SPEC § 582 à 597) et 0.60.1 (01/01, SPEC § 598). Le détail des versions est dans les Releases GitHub.
-- **À publier** : SPEC § 599 à 604 (le serveur, puis les agents des serveurs web).
-- **À valider** : SPEC § 582 à 604. Le reste, § 491 à 581, est validé le 31/12.
+- **À publier** : SPEC § 599 à 605 (le serveur, puis les agents des serveurs web).
+- **À valider** : SPEC § 582 à 605. Le reste, § 491 à 581, est validé le 31/12.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

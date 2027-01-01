@@ -22,6 +22,10 @@ func TestOrigineReponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	espaces, err := CompilerModele(`$remote_addr "$request" $status $request_time $host $upstream_status $upstream_response_time`)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for nom, c := range map[string]struct {
 		ligne   string
 		serveur string
@@ -53,6 +57,10 @@ func TestOrigineReponse(t *testing.T) {
 		"nginx json, nombre":             {ligne: `{"host":"www.example.org","status":200,"request_time":1.5,"upstream_response_time":1.4,"upstream_status":200}`, origine: protocole.OrigineApp, app: 1.4},
 		"caddy":                          {ligne: `{"request":{"host":"www.example.org","method":"GET","uri":"/a"},"status":502,"duration":0.01}`},
 		"format perso":                   {ligne: `192.0.2.10 "GET /a HTTP/1.1" 502 1.500 www.example.org up=1.400/-/502`, modele: perso, origine: protocole.OrigineMuette, app: 1.4},
+		"perso sans guillemets":          {ligne: `192.0.2.10 "GET /a HTTP/1.1" 200 0.300 www.example.org 200 0.200`, modele: espaces, origine: protocole.OrigineApp, app: 0.2},
+		"perso, deux serveurs":           {ligne: `192.0.2.10 "GET /a HTTP/1.1" 200 0.300 www.example.org 502, 200 0.100, 0.200`, modele: espaces, origine: protocole.OrigineApp, app: 0.3},
+		"perso, redirection interne":     {ligne: `192.0.2.10 "GET /a HTTP/1.1" 200 0.300 www.example.org 502 : 200 0.100 : 0.200`, modele: espaces, origine: protocole.OrigineApp, app: 0.3},
+		"perso, temps impossible":        {ligne: `192.0.2.10 "GET /a HTTP/1.1" 200 0.300 www.example.org 200 1500000`, modele: espaces, origine: protocole.OrigineApp},
 		"haproxy, application":           {ligne: fmt.Sprintf(hap, "app/s1", "0/0/1/1400/1500", 200, "----"), origine: protocole.OrigineApp, app: 1.4},
 		"haproxy, trop long":             {ligne: fmt.Sprintf(hap, "app/s1", "0/0/1/-1/1500", 504, "sH--"), origine: protocole.OrigineMuette, app: 1.5},
 		"haproxy, aucun serveur":         {ligne: fmt.Sprintf(hap, "app/<NOSRV>", "0/-1/-1/-1/0", 503, "SC--"), origine: protocole.OrigineMuette, app: protocole.DureeAppMin},
@@ -137,5 +145,21 @@ func TestCompteursOrigine(t *testing.T) {
 		if x, ok := v[cle]; !ok || math.Abs(x-veut) > 1e-9 {
 			t.Errorf("%s = %g (%v), voulu %g", cle, x, ok, veut)
 		}
+	}
+}
+
+// Un journal qui ne donne jamais le temps de l'application (Traefik en texte,
+// NPM) n'en dit pas la part, même quand le proxy répond parfois seul.
+func TestPartInconnue(t *testing.T) {
+	c := NouveauxCompteurs()
+	lot := func() map[string]float64 {
+		b := &metrics.Batch{}
+		c.Collecter(b)
+		return valeurs(b)
+	}
+	c.Ajouter(&Requete{Hote: "a.example.org", Code: 200, Duree: 3}, "traefik")
+	c.Ajouter(&Requete{Hote: "a.example.org", Code: 401, Duree: 0.5, Origine: protocole.OrigineProxy}, "traefik")
+	if v := lot()["mirador_web_app_secondes_total/total"]; v != 0 {
+		t.Errorf("part donnée sans la connaître : total %g s", v)
 	}
 }

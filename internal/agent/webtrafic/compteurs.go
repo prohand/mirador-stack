@@ -105,6 +105,7 @@ type statSite struct {
 	sommeDuree     float64
 	nbDuree        uint64
 	origine        bool                         // le journal dit qui a répondu
+	appVue         bool                         // le journal donne le temps de l'application
 	app, mesure    float64                      // secondes : application, et total des mêmes requêtes
 	e5xx           [protocole.NbOrigines]uint64 // 5xx par origine
 	derniere       time.Time
@@ -156,7 +157,11 @@ func (c *Compteurs) Ajouter(r *Requete, serveur string) string {
 		s.duree[i]++
 		s.sommeDuree += r.Duree
 		s.nbDuree++
-		if r.tempsAppConnu() { // « proxy seul » compris : rien dans l'application
+		// « Proxy seul » compris (rien dans l'application), mais seulement si
+		// ce journal donne aussi le temps de l'application : sinon sa part
+		// serait toujours de 0 %.
+		s.appVue = s.appVue || r.DureeApp > 0
+		if s.appVue && r.tempsAppConnu() {
 			s.app += min(r.DureeApp, r.Duree)
 			s.mesure += r.Duree
 		}
