@@ -21,6 +21,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -30,6 +31,7 @@ import (
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/collecteur/epingle"
+	essais "mirador-stack/internal/sondes"
 )
 
 // tailleMax : page lue au plus (un exporteur de 2 000 séries fait ~200 Kio).
@@ -94,7 +96,11 @@ func (l *Lecteur) Lire(ctx context.Context, b *metrics.Batch) (Bilan, error) {
 	}
 	resp, err := l.http.Do(r)
 	if err != nil {
-		return Bilan{}, err
+		var u *url.Error // sans l'adresse complète : elle peut porter une clé (SPEC § 592)
+		if errors.As(err, &u) {
+			err = u.Err
+		}
+		return Bilan{}, fmt.Errorf("exporteur %s : %w", essais.CibleSansSecret(l.cfg.Adresse), err)
 	}
 	defer resp.Body.Close()
 	switch {
@@ -103,7 +109,7 @@ func (l *Lecteur) Lire(ctx context.Context, b *metrics.Batch) (Bilan, error) {
 	case resp.StatusCode == http.StatusForbidden:
 		return Bilan{}, errDroits
 	case resp.StatusCode != http.StatusOK:
-		return Bilan{}, fmt.Errorf("exporteur %s → HTTP %d", l.cfg.Adresse, resp.StatusCode)
+		return Bilan{}, fmt.Errorf("exporteur %s → HTTP %d", essais.CibleSansSecret(l.cfg.Adresse), resp.StatusCode)
 	}
 	return Analyser(io.LimitReader(resp.Body, tailleMax+1), b, l.garder, config.MaxSeriesExporteur)
 }

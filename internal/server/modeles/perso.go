@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Modèles personnels (partie C, SPEC § 24.11) : créés, copiés ou importés
@@ -209,7 +210,7 @@ func EnregistrerPerso(ctx context.Context, db *sql.DB, m *Modele, qui string, ma
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO audit(le, qui, action, objet, avant, apres, adresse) VALUES (?, ?, 'modele_perso', ?, ?, ?, '')`,
-		maintenant.Unix(), qui, m.Nom, avant, string(brut)); err != nil {
+		maintenant.Unix(), qui, m.Nom, essais.JSONSansSecret(avant), essais.JSONSansSecret(string(brut))); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -284,7 +285,7 @@ func SupprimerPerso(ctx context.Context, db *sql.DB, nom, qui string, maintenant
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO audit(le, qui, action, objet, avant, apres, adresse) VALUES (?, ?, 'modele_perso_supprime', ?, ?, '', '')`,
-		maintenant.Unix(), qui, nom, avant); err != nil {
+		maintenant.Unix(), qui, nom, essais.JSONSansSecret(avant)); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/modeles"
+	essais "mirador-stack/internal/sondes"
 )
 
 // modeleAffiche : un modèle livré avec ses textes (titre, description,
@@ -41,6 +43,28 @@ func modeleAffiche(l i18n.Langue, mod *modeles.Modele) *modeles.Modele {
 		c.Listes[i] = x
 	}
 	return &c
+}
+
+// modeleSansSecret : copie dont les adresses à tester et les exemples sont
+// coupés avant leur jeton (SPEC § 592). Les liens des règles (procédure…)
+// restent entiers : ce ne sont pas des adresses à tester.
+func modeleSansSecret(mod *modeles.Modele) *modeles.Modele {
+	c := *mod
+	c.Config = json.RawMessage(essais.JSONSansSecret(string(mod.Config)))
+	c.Listes = slices.Clone(mod.Listes)
+	for i := range c.Listes {
+		c.Listes[i].Exemple = essais.TexteSansSecret(c.Listes[i].Exemple)
+	}
+	return &c
+}
+
+// modeleMontre : entier pour un administrateur, qui le modifie ; sans secret
+// pour un compte en lecture.
+func modeleMontre(q *req, mod *modeles.Modele) *modeles.Modele {
+	if q.admin() {
+		return mod
+	}
+	return modeleSansSecret(mod)
 }
 
 // Modèles de surveillance dans l'interface (SPEC § 24, version simplifiée du
@@ -75,11 +99,16 @@ type vueListe struct {
 }
 
 // vuesListes : listes d'un modèle avec leurs lignes.
-func vuesListes(mod *modeles.Modele, valeurs map[string][]string, propres map[string]bool) []vueListe {
+// entier faux : adresses coupées avant leur jeton (compte en lecture).
+func vuesListes(mod *modeles.Modele, valeurs map[string][]string, propres map[string]bool, entier bool) []vueListe {
 	var out []vueListe
 	for _, l := range mod.Listes {
 		v := valeurs[l.Nom]
-		out = append(out, vueListe{ListeParam: l, Texte: strings.Join(v, "\n"), Nb: len(v), Propre: propres[l.Nom]})
+		texte := strings.Join(v, "\n")
+		if !entier {
+			texte = essais.TexteSansSecret(texte)
+		}
+		out = append(out, vueListe{ListeParam: l, Texte: texte, Nb: len(v), Propre: propres[l.Nom]})
 	}
 	return out
 }
@@ -368,9 +397,9 @@ func (c *Console) pageSeuilsMachine(q *req) {
 	if !ok {
 		return
 	}
-	mod = modeleAffiche(q.l, mod) // textes dans la langue de l'interface
+	mod = modeleMontre(q, modeleAffiche(q.l, mod)) // textes dans la langue de l'interface
 	d := donneesSeuils{Machine: m.Nom, M: mod, Services: e.Services, DuGroupe: e.DuGroupe, Groupe: m.Groupe,
-		Listes: vuesListes(mod, e.Listes, e.ListesMach)}
+		Listes: vuesListes(mod, e.Listes, e.ListesMach, q.admin())}
 	for _, p := range mod.Parametres {
 		d.Params = append(d.Params, vueParam{Parametre: p, Valeur: e.Parametres[p.Nom], Surcharge: e.Surcharges[p.Nom]})
 	}
@@ -511,7 +540,7 @@ func (c *Console) pageModeles(q *req) {
 	}
 	servicesVus := c.servicesParMachine(ctx, q.t)
 	for _, mod := range modeles.Tous() {
-		vc := vueCatalogue{M: modeleAffiche(q.l, mod)} // textes dans la langue de l'interface
+		vc := vueCatalogue{M: modeleMontre(q, modeleAffiche(q.l, mod))} // textes dans la langue de l'interface
 		vc.Services, _ = modeles.Services(ctx, c.db, mod)
 		vc.Suggeres = suggererServices(mod.Nom, vc.Services, ms, effsParMachine, servicesVus)
 		// Seuils : tout le parc d'abord, puis chaque groupe réglé (SPEC § 585).
@@ -522,7 +551,7 @@ func (c *Console) pageModeles(q *req) {
 		vue := func(g string, a modeles.Attribution, dessus map[string]float64) vueGroupeModele {
 			vg := vueGroupeModele{Groupe: g}
 			if a.Etat == modeles.EtatActif {
-				vg.Listes = vuesListes(vc.M, a.Listes, nil)
+				vg.Listes = vuesListes(vc.M, a.Listes, nil, q.admin())
 			}
 			for _, p := range vc.M.Parametres {
 				v, sur := p.Defaut, false

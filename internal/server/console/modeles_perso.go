@@ -69,6 +69,7 @@ func typesCheck() []string {
 // formulaireModele affiche le formulaire ; configBrute : JSON saisi à
 // réafficher tel quel après une erreur (sinon celui du modèle).
 func (c *Console) formulaireModele(q *req, m *modeles.Modele, nouveau bool, depuis, configBrute string) {
+	m = modeleMontre(q, m)
 	d := donneesModelePerso{M: m, Nouveau: nouveau, Depuis: depuis, Services: strings.Join(m.Services, ", "),
 		Vides: make([]int, lignesVides), VidesRegles: make([]int, 1), TypesCheck: typesCheck(), Gravites: []string{"critical", "warning", "info"}}
 	if configBrute != "" {
@@ -155,7 +156,7 @@ func (c *Console) postModelePerso(q *req) {
 		c.oublierAValider()
 		c.retour(q, "/templates", nil, fmt.Sprintf("modèle « %s » supprimé (et ses règles)", nom))
 	case "importer":
-		m, err := modeles.DecoderModele([]byte(f("json")))
+		m, err := lireModeleExporte([]byte(f("json")))
 		if err == nil {
 			if ancien := modeles.Trouver(m.Nom); ancien != nil && !ancien.Perso {
 				err = fmt.Errorf("« %s » est un modèle livré : changer le « nom » dans le JSON", m.Nom)
@@ -282,7 +283,9 @@ func (c *Console) exporterModele(q *req) {
 		c.rendreCode(q, http.StatusNotFound, "introuvable", "Introuvable", "machines", nil)
 		return
 	}
-	b, err := json.MarshalIndent(m, "", " ")
+	// Une adresse à tester est coupée avant son jeton (SPEC § 592) : ce fichier
+	// est fait pour être donné, et un compte « Lecture seule » peut le lire.
+	b, err := json.MarshalIndent(modeleSansSecret(m), "", " ")
 	if err != nil {
 		http.Error(q.w, err.Error(), http.StatusInternalServerError)
 		return

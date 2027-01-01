@@ -3,11 +3,13 @@
 package console
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
 	"regexp"
 	"slices"
 
+	"mirador-stack/internal/server/modeles"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -92,4 +94,33 @@ func reprendreAdresses(doc, actuel any) error {
 	i := -1
 	textes(doc, func(string) string { i++; return rendues[i] })
 	return nil
+}
+
+// lireModeleExporte : modèle personnel lu dans un fichier. Ses adresses
+// coupées reprennent celles du modèle du même nom, s'il est déjà ici.
+func lireModeleExporte(brut []byte) (*modeles.Modele, error) {
+	m, err := modeles.DecoderModele(brut)
+	if err != nil || !adresseMasquee.Match(brut) {
+		return m, err
+	}
+	var doc, ici any
+	if err := json.Unmarshal(brut, &doc); err != nil {
+		return nil, err
+	}
+	if ancien := modeles.Trouver(m.Nom); ancien != nil && ancien.Perso {
+		b, err := json.Marshal(ancien)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(b, &ici); err != nil {
+			return nil, err
+		}
+	}
+	if err := reprendreAdresses(doc, ici); err != nil {
+		return nil, err
+	}
+	if brut, err = json.Marshal(doc); err != nil {
+		return nil, err
+	}
+	return modeles.DecoderModele(brut)
 }

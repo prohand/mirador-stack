@@ -105,3 +105,33 @@ func TestNettoyerAudit(t *testing.T) {
 		t.Errorf("audit : %s", tout)
 	}
 }
+
+// Modèles personnels écrits entiers dans l'audit jusqu'à la 0.59 (SPEC § 592) :
+// nettoyés même si les deux premiers nettoyages sont déjà faits.
+func TestNettoyerAuditModeles(t *testing.T) {
+	ctx := context.Background()
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := base.Migrer(ctx, db, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := nettoyerAdresses(ctx, db, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []string{`DELETE FROM reglages WHERE cle = '` + cleModelesNettoyes + `'`,
+		`INSERT INTO audit(le, qui, action, avant, apres) VALUES (1, 'admin', 'modele_perso', '{"cible":"https://h/x?t=SECRET"}', '{"cible":"https://h/y?t=SECRET"}')`} {
+		if _, err := db.Exec(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := nettoyerAdresses(ctx, db, time.Now()); err != nil || n != 1 {
+		t.Fatalf("%d ligne(s) changée(s) (%v), attendu 1", n, err)
+	}
+	var s string
+	if err := db.QueryRow(`SELECT avant || apres FROM audit`).Scan(&s); err != nil || s != `{"cible":"https://h/x…"}{"cible":"https://h/y…"}` {
+		t.Errorf("audit : %s (%v)", s, err)
+	}
+}

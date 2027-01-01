@@ -29,7 +29,8 @@ import (
 
 const (
 	cleAdressesNettoyees = "adresses_nettoyees"
-	cleAuditNettoye      = "audit_nettoye" // SPEC § 313
+	cleAuditNettoye      = "audit_nettoye"         // SPEC § 313
+	cleModelesNettoyes   = "audit_modeles_nettoye" // SPEC § 592
 	paquetAdresses       = 500
 )
 
@@ -89,7 +90,7 @@ var tablesAdresses = []tableAdresses{
 	},
 }
 
-// nettoyerAdresses : les deux nettoyages, chacun une seule fois. Renvoie le
+// nettoyerAdresses : les trois nettoyages, chacun une seule fois. Renvoie le
 // nombre de lignes changées.
 func nettoyerAdresses(ctx context.Context, db *sql.DB, maintenant time.Time) (int, error) {
 	n, err := nettoyerUneFois(ctx, db, cleAdressesNettoyees, tablesAdresses, maintenant)
@@ -97,7 +98,13 @@ func nettoyerAdresses(ctx context.Context, db *sql.DB, maintenant time.Time) (in
 		return n, err
 	}
 	m, err := nettoyerUneFois(ctx, db, cleAuditNettoye, tablesAudit, maintenant)
-	return n + m, err
+	if err != nil {
+		return n + m, err
+	}
+	// Journal d'audit, encore : les modèles personnels y écrivaient leurs
+	// adresses entières jusqu'à la 0.59 (SPEC § 592).
+	k, err := nettoyerUneFois(ctx, db, cleModelesNettoyes, tablesAdresses[:1], maintenant)
+	return n + m + k, err
 }
 
 func nettoyerUneFois(ctx context.Context, db *sql.DB, marque string, tables []tableAdresses, maintenant time.Time) (int, error) {

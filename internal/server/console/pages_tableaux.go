@@ -26,6 +26,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/modeles"
+	essais "mirador-stack/internal/sondes"
 )
 
 // --- Cache des requêtes ----------------------------------------------------------
@@ -340,6 +341,7 @@ func valeurVue(v float64, unite string, dec *int, seuils []Seuil, cs []Correspon
 }
 
 func nomSerie(e labels.Labels) string {
+	e = etiquettesSansSecret(e)
 	var parts []string
 	e.Range(func(l labels.Label) {
 		if l.Name != "__name__" {
@@ -350,6 +352,26 @@ func nomSerie(e labels.Labels) string {
 		return e.Get("__name__")
 	}
 	return strings.Join(parts, ", ")
+}
+
+// etiquettesSansSecret : étiquettes d'une série telles qu'on les montre
+// (SPEC § 592). Une adresse testée y est coupée avant son jeton ; la mesure,
+// elle, garde l'adresse entière. Rien à cacher : les mêmes, sans copie.
+func etiquettesSansSecret(e labels.Labels) labels.Labels {
+	e = alertes.EtiquettesMontrees(e)
+	var b *labels.Builder
+	e.Range(func(l labels.Label) {
+		if propre := essais.TexteSansSecret(l.Value); propre != l.Value {
+			if b == nil {
+				b = labels.NewBuilder(e)
+			}
+			b.Set(l.Name, propre)
+		}
+	})
+	if b == nil {
+		return e
+	}
+	return b.Labels()
 }
 
 // remplirPanneau : chiffre, barres ou tableau (requêtes instantanées).
@@ -378,7 +400,7 @@ func (c *Console) remplirPanneau(ctx context.Context, vp *vuePanneau, vals map[s
 				max = 1
 			}
 			for _, e := range ech {
-				nom := legende(rq.Legende, e.Etiquettes.Get, nomSerie(e.Etiquettes))
+				nom := legende(rq.Legende, etiquettesSansSecret(e.Etiquettes).Get, nomSerie(e.Etiquettes))
 				v := valeurVue(e.Valeur, p.Unite, p.Decimales, p.Seuils, p.Correspondances)
 				if p.Type == PanneauChiffre {
 					v.Legende = nom
@@ -539,10 +561,11 @@ func (c *Console) remplirTableau(ctx context.Context, vp *vuePanneau, vals map[s
 		for _, e := range ech {
 			etq := map[string]string{}
 			var cle []string
+			montrees := etiquettesSansSecret(e.Etiquettes)
 			e.Etiquettes.Range(func(l labels.Label) {
 				if !masque[l.Name] {
-					etq[l.Name] = l.Value
-					cle = append(cle, l.Name+"="+l.Value)
+					etq[l.Name] = montrees.Get(l.Name)
+					cle = append(cle, l.Name+"="+l.Value) // entière : deux jetons, deux lignes
 					etiquettes[l.Name] = true
 				}
 			})
@@ -654,7 +677,7 @@ func (c *Console) choixVariable(ctx context.Context, v Variable, vals map[string
 	nomEtq := reLabelValues.FindStringSubmatch(v.Requete)[2]
 	var choix []string
 	for _, e := range ech {
-		if x := e.Etiquettes.Get(nomEtq); x != "" && reValeurVariable.MatchString(x) {
+		if x := e.Etiquettes.Get(nomEtq); x != "" && reValeurVariable.MatchString(x) && essais.TexteSansSecret(x) == x {
 			choix = append(choix, x)
 		}
 	}
@@ -1120,7 +1143,7 @@ func (c *Console) courbe(ctx context.Context, rs []Requete, unite string, vals m
 				out.Erreur = fmt.Sprintf("%d séries au plus affichées : filtrer", seriesParCourbeMax)
 				break
 			}
-			s := jsonSerie{Nom: legende(rq.Legende, cb.Etiquettes.Get, nomSerie(cb.Etiquettes)), V: make([]*float64, n)}
+			s := jsonSerie{Nom: legende(rq.Legende, etiquettesSansSecret(cb.Etiquettes).Get, nomSerie(cb.Etiquettes)), V: make([]*float64, n)}
 			valeurs := make([]float64, n) // une réservation par série, pas une par point (SPEC § 451)
 			for i, ts := range cb.T {
 				k := int((ts/1000 - out.X[0]) / int64(pas/time.Second))
