@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -41,7 +42,7 @@ func TestExplorer(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("activé : %d", code)
 	}
-	for _, attendu := range []string{"<h1>Explorer</h1>", `href="/explorer"`, `data-courbe="/explorer/data?`, `data-echelle="auto"`, "instance=web2", "2,25",
+	for _, attendu := range []string{"<h1>Logs</h1>", "Explorer les mesures", `href="/explorer"`, `data-courbe="/explorer/data?`, `data-echelle="auto"`, "instance=web2", "2,25",
 		"2 séries", `class="actif" aria-current="true">24 h`, "Métriques reçues"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
@@ -75,7 +76,7 @@ func TestExplorer(t *testing.T) {
 	_, c2fa, _ := b.get(lea, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, c2fa), " ", "")
 	b.post(lea, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
-	if code, c, _ := b.get(lea, "/explorer?expr=node_load5"); code == http.StatusOK && strings.Contains(c, "<h1>Explorer</h1>") {
+	if code, c, _ := b.get(lea, "/explorer?expr=node_load5"); code == http.StatusOK && strings.Contains(c, "Explorer les mesures") {
 		t.Error("compte en lecture : explorateur ouvert")
 	}
 	if code, _, _ := b.get(lea, "/explorer/data?expr=node_load5"); code == http.StatusOK {
@@ -89,5 +90,53 @@ func TestExplorer(t *testing.T) {
 	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}})
 	if code, _, _ := b.get(cl, "/explorer?expr=node_load5"); code != http.StatusNotFound {
 		t.Errorf("désactivé à nouveau : %d", code)
+	}
+}
+
+// « Ouvrir dans Explorer » sur une courbe d'un tableau (SPEC § 584) : sa
+// requête arrive avec les filtres remplacés, $__rate_interval gardé.
+func TestExplorerDepuisUneCourbe(t *testing.T) {
+	b := nouveauBanc(t)
+	b.metriquesSimulees(t, nil)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	if _, corps, _ := b.get(cl, "/dashboards"); strings.Contains(corps, "data-explorer") {
+		t.Error("lien proposé alors qu'Explorer est coupé")
+	}
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "explorer": {"1"}})
+	if _, corps, _ := b.get(cl, "/dashboards"); !strings.Contains(corps, " data-explorer") {
+		t.Error("lien absent")
+	}
+	tab := tableauxDepart["serveurs-linux"]
+	seule, plusieurs := "", ""
+	for i, r := range tab.Rangees {
+		for j, p := range r.Panneaux {
+			if ref := fmt.Sprintf("%d.%d", i, j); p.Type != PanneauCourbe {
+				continue
+			} else if len(p.Requetes) > 1 {
+				plusieurs = ref
+			} else if strings.Contains(p.Requetes[0].Expr, "$instance") && strings.Contains(p.Requetes[0].Expr, "$__rate_interval") {
+				seule = ref
+			}
+		}
+	}
+	if seule == "" || plusieurs == "" {
+		t.Fatalf("panneaux d'essai absents : %q %q", seule, plusieurs)
+	}
+	base := "/explorer?tableau=serveurs-linux&instance=web1&periode=24h&panneau="
+	code, corps, _ := b.get(cl, base+seule)
+	if code != http.StatusOK || strings.Contains(corps, "$instance") {
+		t.Fatalf("courbe : %d, filtre pas remplacé", code)
+	}
+	pageContient(t, corps, []string{"web1", "[$__rate_interval]", `name="periode" value="24h"`}, []string{"Requêtes de la courbe"})
+	_, corps, _ = b.get(cl, base+plusieurs+"&requete=1")
+	pageContient(t, corps, []string{"Requêtes de la courbe", "requete=0", `requete=1&amp;tableau=serveurs-linux" class="actif"`}, nil)
+	// Panneau ou numéro inconnu : page vide, pas d'erreur du serveur.
+	for _, x := range []string{base + "99.0", base + plusieurs + "&requete=99", "/explorer?tableau=inconnu&panneau=0.0"} {
+		if code, _, _ := b.get(cl, x); code != http.StatusOK {
+			t.Errorf("%s : %d", x, code)
+		}
+	}
+	if code, _, _ := b.get(b.connecterLecture(t), base+seule); code != http.StatusForbidden {
+		t.Errorf("compte en lecture : %d", code)
 	}
 }

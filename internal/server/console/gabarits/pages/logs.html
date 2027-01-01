@@ -13,7 +13,7 @@
 <details class="logs-menu"><summary>{{t "Exporter"}} ▾</summary>
 <p class="pile"><a href="/logs/export?format=csv&amp;{{$d.Requete}}">{{t "CSV (tableur)"}}</a><a href="/logs/export?format=txt&amp;{{$d.Requete}}">{{t "Texte brut"}}</a><small class="aide">{{t "10 000 lignes ou 16 Mio au plus."}}</small></p></details>{{end}}
 </div></div>
-
+{{template "onglets-logs" .}}
 {{with $d.Autour}}
 <section class="carte"><div class="logs-ctx-tete"><h2>{{ic "logs"}}{{tf "Autour de %s sur %s" .Heure .Host}}</h2>
 <a class="bouton secondaire" href="{{.LienPlusAvant}}">{{t "20 de plus avant"}}</a><a class="bouton secondaire" href="{{.LienPlusApres}}">{{t "20 de plus après"}}</a><a class="bouton secondaire" href="{{.LienRetour}}">✕ {{t "Revenir à la recherche"}}</a></div>

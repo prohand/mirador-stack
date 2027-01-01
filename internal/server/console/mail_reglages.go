@@ -113,6 +113,9 @@ func (c *Console) postMail(q *req) {
 		c.retour(q, cheminMailReglages, err, "serveur retiré : messages gardés ici supprimés")
 	case "cle_action":
 		c.retour(q, ici, c.reglerActions(q, f), "actions allumées")
+	case "eteindre", "allumer": // interrupteur de l'onglet Réglages (SPEC § 584)
+		oui := f.texte("action") == "allumer"
+		c.retour(q, cheminMailReglages, c.appliquer(context.WithoutCancel(q.r.Context()), c.changerMail(q, oui)...), texteService(oui))
 	case "sans_actions":
 		err := c.changerServeurs(q, "mail_actions_eteintes", f.texte("serveur"), func(l []messagerie.Reglage, i int) ([]messagerie.Reglage, error) {
 			l[i].CleAction = ""
@@ -130,7 +133,7 @@ func (c *Console) postMail(q *req) {
 	}
 }
 
-// allumerMail : interrupteur de Réglages › Fonctions. Éteinte, les serveurs,
+// changerMail : interrupteur de la messagerie. Éteinte, les serveurs,
 // leurs clés et les messages déjà lus sont gardés, mais plus rien n'est lu.
 func (c *Console) changerMail(q *req, oui bool) []reglageChange {
 	if oui != c.opt.Messagerie.Eteint() {

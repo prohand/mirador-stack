@@ -270,5 +270,7 @@
   "Rien n'a été envoyé. La page reste ouverte avec votre saisie. Mirador est peut-être en train de redémarrer, ou la connexion est coupée.": "Nothing was sent. The page stays open with what you typed. Mirador may be restarting, or the connection is down.",
   "Essai en cours…": "Trying…",
   "Toujours pas de réponse.": "Still no response.",
-  "Liste à jour": "List up to date"
+  "Liste à jour": "List up to date",
+  "La requête de cette courbe, à changer sans toucher au tableau": "The query of this chart, to change without touching the dashboard",
+  "Ouvrir dans Explorer": "Open in Explorer"
 }

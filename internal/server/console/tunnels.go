@@ -24,7 +24,7 @@ const cheminTunnels = "/tunnels"
 type donneesTunnels struct {
 	Serveurs []serveurTunnels
 	Possible bool // encore de la place
-	Eteinte  bool // éteinte dans Réglages › Fonctions
+	Eteinte  bool // éteinte par son interrupteur
 	Ajout    formulaireTunnels
 }
 
@@ -95,6 +95,9 @@ func (c *Console) postTunnels(q *req) {
 	case "enregistrer":
 		n, err := c.reglerTunnels(q, f)
 		c.retour(q, cheminTunnels, err, q.Tf("serveur Pangolin enregistré : %d site(s)", n))
+	case "eteindre", "allumer": // interrupteur en bas de la page (SPEC § 584)
+		oui := f.texte("action") == "allumer"
+		c.retour(q, cheminTunnels, c.appliquer(context.WithoutCancel(q.r.Context()), c.changerTunnels(q, oui)...), texteService(oui))
 	case "retirer":
 		err := c.changerPangolin(q, "pangolin_retire", f.texte("serveur"), func(l []pangolin.Reglage, i int) ([]pangolin.Reglage, error) {
 			return slices.Delete(l, i, i+1), nil
@@ -143,7 +146,7 @@ func (c *Console) changerPangolin(q *req, action, id string, f func([]pangolin.R
 	return c.opt.Pangolin.Synchroniser(context.WithoutCancel(ctx))
 }
 
-// allumerTunnels : interrupteur de Réglages › Fonctions. Éteints, les
+// changerTunnels : interrupteur des tunnels. Éteints, les
 // serveurs et leur clé sont gardés, mais plus rien n'est lu.
 func (c *Console) changerTunnels(q *req, oui bool) []reglageChange {
 	if oui != c.opt.Pangolin.Eteint() {
@@ -262,11 +265,11 @@ func (c *Console) cartesTunnels(q *req) (l []carteIntegration) {
 	}
 	etats := c.opt.Pangolin.Etats()
 	if len(etats) == 0 {
-		return []carteIntegration{{Cle: "pangolin", Nom: "Pangolin", Icone: "globe", Teinte: "gris", Lien: cheminTunnels, Couverte: true, Etat: pasSuivi(c.opt.Pangolin.Eteint()),
-			Detail: q.T("état des tunnels vers vos sites"), Pied: q.T("pas réglé")}}
+		return []carteIntegration{carteEteinte(q, carteIntegration{Cle: "pangolin", Nom: "Pangolin", Icone: "globe", Teinte: "gris", Lien: cheminTunnels, Couverte: true,
+			Detail: q.T("état des tunnels vers vos sites")}, c.opt.Pangolin.Eteint(), cheminTunnels)}
 	}
 	for i, e := range etats {
-		k := carteIntegration{Cle: "pangolin", Nom: "Pangolin", Icone: "globe", Teinte: "bleu", Lien: cheminTunnels + "#serveur-" + e.ID, Couverte: true, Etat: "ok"}
+		k := carteIntegration{Cle: "pangolin", Nom: "Pangolin", Icone: "globe", Teinte: "bleu", Lien: cheminTunnels + "#serveur-" + e.ID, Regler: cheminTunnels + "#regler-" + e.ID, Couverte: true, Etat: "ok"}
 		if i > 0 {
 			k.Cle += "-" + e.ID
 		}

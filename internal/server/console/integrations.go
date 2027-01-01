@@ -51,6 +51,8 @@ type carteIntegration struct {
 	Cause   string // ce qui ne va pas
 	Pied    string // « dernière donnée il y a 12 s »
 	Lien    string
+	Regler  string // page de réglage, si « Ouvrir » mène ailleurs (SPEC § 584)
+	Allumer bool   // service réglé puis éteint : la carte reste, avec « Allumer »
 	Neuf    bool
 	// Couverte : une autre règle prévient déjà (AgentMuet, SondeEnEchec,
 	// règles des sauvegardes…) : pas d'IntegrationEnErreur en double.
@@ -73,6 +75,9 @@ func (k carteIntegration) TexteEtat() string {
 	case "vide":
 		return "à configurer"
 	case "eteint":
+		if k.Allumer {
+			return "éteinte"
+		}
 		return "désactivée"
 	}
 	return "active"
@@ -178,6 +183,7 @@ func (c *Console) pageIntegrations(q *req) {
 					f.NbErreur++
 				case "attention":
 					f.NbAttention++
+				case "eteint":
 				default:
 					f.NbOk++
 				}
@@ -198,6 +204,10 @@ func (c *Console) postIntegrations(q *req) {
 	if f.Get("action") == "tester" {
 		msg, err := c.testerIntegration(q, cle)
 		c.retour(q, "/integrations", err, msg)
+		return
+	}
+	if f.Get("action") == "allumer" {
+		c.retour(q, "/integrations", c.allumerService(q, cle), texteService(true))
 		return
 	}
 	masq := c.integrationsMasquees(ctx, q.s.UtilisateurID)
@@ -385,12 +395,12 @@ func avisFamille(q *req, f familleIntegration) string {
 
 // rangerCartes : d'abord ce qui demande d'agir (erreur, puis à regarder),
 // puis les actives ; l'ordre du catalogue est gardé à rang égal. Les cartes
-// à configurer ou désactivées vont à part (tuiles courtes en bas de la
+// à configurer ou désactivées (sauf un service éteint) vont à part (tuiles courtes en bas de la
 // famille) : elles ne repoussent plus les cartes utiles vers le bas.
 func rangerCartes(l []carteIntegration) (utiles, proposees []carteIntegration) {
-	rang := map[string]int{"erreur": 0, "attention": 1, "ok": 2}
+	rang := map[string]int{"erreur": 0, "attention": 1, "ok": 2, "eteint": 3}
 	for _, k := range l {
-		if k.Etat == "vide" || k.Etat == "eteint" {
+		if k.Etat == "vide" || k.Etat == "eteint" && !k.Allumer {
 			proposees = append(proposees, k)
 		} else {
 			utiles = append(utiles, k)
@@ -1217,13 +1227,38 @@ func seriesIntegrations(d donneesIntegrations, t time.Time) []stockage.Serie {
 
 // --- Messagerie (SPEC § 375) ----------------------------------------------------------------
 
-// pasSuivi : carte sans serveur lu, éteinte dans Réglages › Fonctions ou
-// jamais réglée.
-func pasSuivi(eteint bool) string {
+// carteEteinte : carte d'un service sans serveur lu. Jamais réglé : « à
+// configurer ». Réglé puis éteint : la carte reste, avec « Allumer ».
+func carteEteinte(q *req, k carteIntegration, eteint bool, regler string) carteIntegration {
+	k.Etat, k.Pied = "vide", q.T("pas réglé")
 	if eteint {
-		return "eteint"
+		k.Etat, k.Allumer, k.Regler, k.Pied = "eteint", true, regler, q.T("réglages gardés")
 	}
-	return "vide"
+	return k
+}
+
+// texteService : message après l'interrupteur d'un service.
+func texteService(oui bool) string {
+	if oui {
+		return "service allumé : résultat dans quelques secondes"
+	}
+	return "service éteint dans Mirador, réglages gardés"
+}
+
+// allumerService : « Allumer » d'une carte de la page Intégrations.
+func (c *Console) allumerService(q *req, cle string) error {
+	var l []reglageChange
+	switch {
+	case cle == "mail" && c.opt.Messagerie != nil:
+		l = c.changerMail(q, true)
+	case cle == "pangolin" && c.opt.Pangolin != nil:
+		l = c.changerTunnels(q, true)
+	case cle == "crowdsec" && c.opt.Crowdsec != nil:
+		l = c.changerCrowdsec(q, true)
+	default:
+		return errIntegrationInconnue
+	}
+	return c.appliquer(context.WithoutCancel(q.r.Context()), l...)
 }
 
 func (c *Console) cartesMail(q *req) (l []carteIntegration) {
@@ -1232,15 +1267,15 @@ func (c *Console) cartesMail(q *req) (l []carteIntegration) {
 	}
 	suivis := c.opt.Messagerie.Liste()
 	if len(suivis) == 0 {
-		return []carteIntegration{{Cle: "mail", Nom: "mailcow, Stalwart", Icone: "courrier", Teinte: "gris", Lien: cheminMail, Couverte: true, Etat: pasSuivi(c.opt.Messagerie.Eteint()),
-			Detail: q.T("messages, file d'attente, quarantaine et blocages"), Pied: q.T("pas réglé")}}
+		return []carteIntegration{carteEteinte(q, carteIntegration{Cle: "mail", Nom: "mailcow, Stalwart", Icone: "courrier", Teinte: "gris", Lien: cheminMail, Couverte: true,
+			Detail: q.T("messages, file d'attente, quarantaine et blocages")}, c.opt.Messagerie.Eteint(), cheminMailReglages)}
 	}
 	reglages, err := messagerie.LireReglages(q.r.Context(), c.db)
 	if err != nil {
 		c.journal.Warn("messagerie : réglage", "erreur", err)
 	}
 	for i, s := range suivis {
-		k := carteIntegration{Cle: "mail", Nom: "mailcow", Icone: "courrier", Teinte: "bleu", Lien: cheminMail + "?serveur=" + s.ID, Couverte: true}
+		k := carteIntegration{Cle: "mail", Nom: "mailcow", Icone: "courrier", Teinte: "bleu", Lien: cheminMail + "?serveur=" + s.ID, Regler: cheminMailReglages + "&serveur=" + s.ID, Couverte: true}
 		if i > 0 {
 			k.Cle += "-" + s.ID
 		}

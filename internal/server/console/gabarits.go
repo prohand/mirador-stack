@@ -499,20 +499,7 @@ func fonctionsFR() template.FuncMap {
 			}
 			return o
 		},
-		// sectionsReglages : onglets et cartes des réglages (Olvid seulement
-		// si le canal est activé).
-		"sectionsReglages": func(olvid bool) []sectionReglages {
-			out := make([]sectionReglages, 0, len(sectionsReglages))
-			for _, x := range sectionsReglages {
-				if x.Cle != "olvid" || olvid {
-					out = append(out, x)
-				}
-			}
-			return out
-		},
-		"pagesLieesReglages": func() []sectionReglages { return pagesLieesReglages },
-		"ongletsReglages":    ongletsReglagesDe,
-		"reserveAdmin":       func(href string) bool { return reglagesAdmin[href] },
+		"ongletsReglages": ongletsReglagesDe,
 		// accord : « alerte(s) » → « alerte » ou « alertes » selon le nombre.
 		"accord": accorder,
 		// joindreAvec : textes non vides séparés par sep (« maison · vm ») ; vide
@@ -1084,16 +1071,17 @@ type ongletsReglages struct {
 }
 
 // sectionReglages : une page de Réglages. La MÊME liste sert aux onglets et
-// aux cartes de la page d'accueil des réglages : mêmes noms, même ordre.
+// à la page d'accueil des réglages : mêmes noms, même ordre.
 type sectionReglages struct {
 	Cle, Titre, Href, Aide string
-	Icone, Teinte          string // carte de la page d'accueil des réglages (SPEC § 38)
-	Ou                     string // pages liées : où la page se trouve dans le menu
-	// Groupe : rangée du haut des onglets (SPEC § 224.8) : 12 onglets sur
-	// deux lignes devenaient illisibles ; 4 groupes, puis les pages du
-	// groupe ouvert.
+	// Groupe : rangée du haut des onglets (SPEC § 224.8), et carte de la page
+	// d'accueil des réglages (SPEC § 584).
 	Groupe string
 }
+
+// iconesReglages : icône et teinte de la carte de chaque groupe.
+var iconesReglages = map[string][2]string{"Fonctions": {"eclair", "bleu"}, "Alertes et envois": {"alertes", "bleu"}, "Données": {"stockage", "violet"},
+	"Serveur": {"reglages", "vert"}, "Accès": {"bouclier", "vert"}, "Inventaire": {"machines", "bleu"}}
 
 // groupesReglages : ordre et titre des groupes d'onglets des réglages.
 var groupesReglages = []string{"Fonctions", "Alertes et envois", "Données", "Serveur", "Accès", "Inventaire"}
@@ -1137,24 +1125,24 @@ func ongletsReglagesDe(actif string, olvid, admin bool) ongletsReglagesVue {
 
 // sectionsReglages : pages rangées sous /settings (onglets).
 var sectionsReglages = []sectionReglages{
-	{Cle: "fonctions", Icone: "eclair", Teinte: "bleu", Titre: "Fonctions", Href: cheminFonctions, Aide: "Tout ce qui s'active ou se coupe : modules, IPAM, failles, pays des adresses, Explorer…", Groupe: "Fonctions"},
-	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat", Groupe: "Alertes et envois"},
-	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts", Groupe: "Alertes et envois"},
-	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation", Groupe: "Données"},
-	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegarde de Mirador", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate", Groupe: "Données"},
-	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)", Groupe: "Serveur"},
-	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur"},
-	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},
-	{Cle: "domotique", Icone: "maison", Teinte: "violet", Titre: "Domotique", Href: cheminDomotique, Aide: "État de Mirador pour Home Assistant, Gladys ou un script : lecture seule, avec un jeton", Groupe: "Alertes et envois"},
-	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche", Groupe: "Inventaire"},
-	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : sources, délais, noms (désactivé par défaut)", Groupe: "Inventaire"},
-	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, suppression des données", Groupe: "Inventaire"},
-	{Cle: "utilisateurs", Icone: "utilisateurs", Teinte: "bleu", Titre: "Utilisateurs", Href: "/users", Aide: "Comptes, rôles, 2FA", Groupe: "Accès"},
-	{Cle: "securite", Icone: "bouclier", Teinte: "vert", Titre: "Sécurité", Href: "/security", Aide: "Sessions, verrouillage, liste d'adresses", Groupe: "Accès"},
-	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes", Groupe: "Accès"},
-	{Cle: "audit", Icone: "audit", Teinte: "bleu", Titre: "Journal d'audit", Href: "/audit", Aide: "Qui, quand, avant / après", Groupe: "Accès"},
-	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, langue, thème, menu, adresses, debug", Groupe: "Serveur"},
-	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés", Groupe: "Données"},
+	{Cle: "fonctions", Titre: "Fonctions", Href: cheminFonctions, Aide: "Tout ce qui s'active ou se coupe : modules, IPAM, failles, pays des adresses, Explorer…", Groupe: "Fonctions"},
+	{Cle: "notifications", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat", Groupe: "Alertes et envois"},
+	{Cle: "olvid", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts", Groupe: "Alertes et envois"},
+	{Cle: "conservation", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation", Groupe: "Données"},
+	{Cle: "sauvegardes", Titre: "Sauvegarde de Mirador", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate", Groupe: "Données"},
+	{Cle: "serveur", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)", Groupe: "Serveur"},
+	{Cle: "certificats", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur"},
+	{Cle: "statut", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},
+	{Cle: "domotique", Titre: "Domotique", Href: cheminDomotique, Aide: "État de Mirador pour Home Assistant, Gladys ou un script : lecture seule, avec un jeton", Groupe: "Alertes et envois"},
+	{Cle: "sites", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche", Groupe: "Inventaire"},
+	{Cle: "ipam", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : sources, délais, noms (désactivé par défaut)", Groupe: "Fonctions"},
+	{Cle: "trafic-web", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, suppression des données", Groupe: "Fonctions"},
+	{Cle: "utilisateurs", Titre: "Utilisateurs", Href: "/users", Aide: "Comptes, rôles, 2FA", Groupe: "Accès"},
+	{Cle: "securite", Titre: "Sécurité", Href: "/security", Aide: "Sessions, verrouillage, liste d'adresses", Groupe: "Accès"},
+	{Cle: "sso", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes", Groupe: "Accès"},
+	{Cle: "audit", Titre: "Journal d'audit", Href: "/audit", Aide: "Qui, quand, avant / après", Groupe: "Accès"},
+	{Cle: "interface", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, langue, thème, menu, adresses, debug", Groupe: "Serveur"},
+	{Cle: "export", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés", Groupe: "Données"},
 }
 
 // reglagesAdmin : pages de Réglages fermées au rôle lecture ; ni carte ni
@@ -1162,12 +1150,12 @@ var sectionsReglages = []sectionReglages{
 var reglagesAdmin = map[string]bool{"/settings/sso": true, "/settings/olvid": true, cheminDomotique: true, "/users": true, "/security": true}
 
 // pagesLieesReglages : réglages rangés ailleurs dans le menu (à leur place
-// logique), rappelés sur la page d'accueil des réglages.
+// logique), rappelés sur la carte de leur groupe (SPEC § 584).
 var pagesLieesReglages = []sectionReglages{
-	{Titre: "Configuration des agents", Href: "/settings/agents", Ou: "Machines", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
-	{Titre: "Mises à jour des agents", Href: "/updates", Ou: "Machines", Aide: "Versions signées, déploiement progressif"},
-	{Titre: "Silences et maintenances", Href: "/mute", Ou: "Alertes", Aide: "Silences, règles de silence, dépendances"},
-	{Titre: "Éléments et étiquettes", Href: "/items", Ou: "Machines", Aide: "Machines, conteneurs, sondes et applications dans une seule liste, triés par étiquette"},
+	{Titre: "Silences et maintenances", Href: "/mute", Groupe: "Alertes et envois", Aide: "Silences, règles de silence, dépendances"},
+	{Titre: "Éléments et étiquettes", Href: "/items", Groupe: "Inventaire", Aide: "Machines, conteneurs, sondes et applications dans une seule liste, triés par étiquette"},
+	{Titre: "Configuration des agents", Href: "/settings/agents", Groupe: "Inventaire", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
+	{Titre: "Mises à jour des agents", Href: "/updates", Groupe: "Inventaire", Aide: "Versions signées, déploiement progressif"},
 }
 
 // Page : données communes de toutes les pages de l'interface.

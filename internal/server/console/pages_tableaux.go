@@ -907,29 +907,42 @@ type jsonHabitude struct {
 func (c *Console) donneesCourbe(q *req) {
 	w := q.w
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	t, _ := c.tableauOuCatalogue(q.r.URL.Query().Get("tableau"))
+	p, vals, _, d, err := c.courbeDemandee(q)
+	if p == nil || err != nil {
+		code := http.StatusBadRequest
+		if p == nil {
+			code = http.StatusNotFound
+		}
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: q.T(err.Error())})
+		return
+	}
+	ecrireCourbe(q, c.calculerCourbe(q.r.Context(), q, p, vals, d, q.r.URL.Query()))
+}
+
+// courbeDemandee : panneau « courbe » d'un tableau (?tableau=&panneau=),
+// valeurs de ses filtres et période. Sert aussi à Explorer. Panneau inconnu :
+// nil et une erreur.
+func (c *Console) courbeDemandee(q *req) (*Panneau, map[string]string, string, time.Duration, error) {
+	v := q.r.URL.Query()
+	t, _ := c.tableauOuCatalogue(v.Get("tableau"))
 	t = c.traduireSi(q.l, t) // légendes des courbes (SPEC § 159)
 	var p *Panneau
 	if t != nil {
 		var ri, pi int
-		if _, err := fmt.Sscanf(q.r.URL.Query().Get("panneau"), "%d.%d", &ri, &pi); err == nil &&
+		if _, err := fmt.Sscanf(v.Get("panneau"), "%d.%d", &ri, &pi); err == nil &&
 			ri >= 0 && ri < len(t.Rangees) && pi >= 0 && pi < len(t.Rangees[ri].Panneaux) {
 			p = &t.Rangees[ri].Panneaux[pi]
 		}
 	}
 	if p == nil || p.Type != PanneauCourbe {
-		w.WriteHeader(http.StatusNotFound)
-		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: q.T("panneau inconnu")})
-		return
+		return nil, nil, "", 0, errors.New("panneau inconnu")
 	}
-	vals, _, d, err := lireFiltres(t, q.r.URL.Query())
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: q.T(err.Error())})
-		return
+	vals, periode, d, err := lireFiltres(t, v)
+	if err == nil {
+		c.completerTous(q.r.Context(), t, vals, q.t)
 	}
-	c.completerTous(q.r.Context(), t, vals, q.t)
-	ecrireCourbe(q, c.calculerCourbe(q.r.Context(), q, p, vals, d, q.r.URL.Query()))
+	return p, vals, periode, d, err
 }
 
 // calculerCourbe : données d'une courbe de tableau, comme graphes.js les

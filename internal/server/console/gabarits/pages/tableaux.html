@@ -2,17 +2,18 @@
 {{/* Liste des tableaux en cartes (maquette validée le 26/11). */}}
 <div class="page-tableaux">
 <div class="titre-page"><div><h1>{{t "Tableaux"}}</h1><p>{{t "Vos graphiques rangés par sujet. Chaque tableau se filtre par site, machine… et par période."}}</p></div>
-{{if .Admin}}<div class="actions">
+<div class="actions">{{if .Admin}}
 <details class="menu-action"><summary class="bouton secondaire">{{t "Importer"}}</summary><div class="menu-action-boite">
 <form method="post" action="/dashboards" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
 <label>{{t "Fichier JSON"}} <input type="file" name="fichier" accept=".json,application/json" required></label>
 <small class="aide">{{t "Export Grafana ou Mirador ; toujours ajouté comme nouveau tableau."}}</small>
-<div><button>{{t "Importer"}}</button></div></form></div></details>
-<details class="menu-action"><summary class="bouton">+ {{t "Nouveau tableau"}}</summary><div class="menu-action-boite">
+<div><button>{{t "Importer"}}</button></div></form></div></details>{{end}}
+<a class="bouton secondaire" href="/wall" title="{{t "Vue pour un écran au mur : grands caractères, sans menu, rechargée toutes les 30 s"}}">{{t "Écran mural"}}</a>
+{{if .Admin}}<details class="menu-action"><summary class="bouton">+ {{t "Nouveau tableau"}}</summary><div class="menu-action-boite">
 <form method="post" action="/dashboards" class="pile">{{template "csrf" .CSRF}}
 <label>{{t "Titre"}} <input name="titre" required maxlength="80" placeholder="{{t "Ex. Serveurs web"}}"></label>
-<div><button name="action" value="creer">{{t "Créer"}}</button></div></form></div></details>
-</div>{{end}}</div>
+<div><button name="action" value="creer">{{t "Créer"}}</button></div></form></div></details>{{end}}
+</div></div>
 
 {{if $d.EnCours}}<p class="aide" data-recharger="5" role="status">{{t "Chiffres en cours de calcul : la page se met à jour toute seule."}}</p>{{end}}
 {{/* Nombre = cartes montrées, « Flux bloqués » comprise (SPEC § 250.1 : avant « 0 » au-dessus de cette carte). */}}<h2 class="section-tableaux">{{ic "tableaux"}}{{t "Vos tableaux"}} <small>{{if $d.Flux}}{{add (len $d.Lignes) 1}}{{else}}{{len $d.Lignes}}{{end}}</small></h2>

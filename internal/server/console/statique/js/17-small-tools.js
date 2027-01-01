@@ -258,6 +258,10 @@ document.addEventListener("click", function (ev) {
 // Réglages › Fonctions (SPEC § 283) : les anciens liens et favoris vers les
 // blocs partis de Réglages › Interface (l'ancre n'arrive pas au serveur).
 (function () {
+  // Services déplacés dans Intégrations (SPEC § 584).
+  if (window.location.pathname === "/settings/features" && /^#(mail|tunnels|crowdsec)$/.test(window.location.hash)) {
+    window.location.replace("/integrations");
+  }
   if (window.location.pathname === "/settings/interface" && /^#(modules|geoip|cve|explorer)$/.test(window.location.hash)) {
     window.location.replace("/settings/features" + window.location.hash);
   }

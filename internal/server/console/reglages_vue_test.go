@@ -268,18 +268,17 @@ func TestReglagesUtilisateursSecurite(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ := b.get(c, "/settings")
-	for _, attendu := range []string{"pas de secours", "adresse d'ingestion vide", `class="mini-jauge"`, "dernier export : jamais",
-		"2 comptes", "2 points à regarder", `href="#i-envoi"`,
+	for _, attendu := range []string{"pas de secours", "adresse d&#39;ingestion vide", "dernier export : jamais",
+		"2 comptes", "2 points à regarder", `<a href="/settings/notifications"`, `<a href="/mute"`, `<a href="/settings/agents"`,
 		// États des cartes Serveur, Page de statut, IPAM et SSO (SPEC § 192).
 		"version " + version.Version, "désactivée", "désactivé<"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("accueil des réglages : %q absent", attendu)
 		}
 	}
-	// Une seule jauge (conservation) : pas de barre vide sur les cartes
-	// sans état (revue du 11/12).
-	if n := strings.Count(corps, `class="mini-jauge"`); n != 1 {
-		t.Errorf("%d jauges sur l'accueil des réglages, 1 attendue", n)
+	// Une carte par groupe (SPEC § 584).
+	if n := strings.Count(corps, `class="carte carte-reglages"`); n != 6 {
+		t.Errorf("%d cartes sur l'accueil des réglages, 6 attendues", n)
 	}
 	_, corps, _ = b.get(c, "/users")
 	for _, attendu := range []string{`<strong>admin</strong> <span class="pastille">Vous</span>`, "2FA à créer", "1 sans 2FA", `href="#nouveau"`,

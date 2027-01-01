@@ -3396,3 +3396,16 @@ relues après la fermeture de la base), `TestValeursSeulement` (interdit d'y rev
 - **Règle** : une erreur montrée dans une page s'écrit `{{t .Erreur}}`. Un test relit toutes les pages et refuse l'oubli.
 
 **Menaces** : rien de nouveau, le texte reste échappé par la page. **Coût** : une recherche dans la table des traductions, seulement en anglais et quand il y a une erreur. **Tests** : `TestNouvellesSignatures` (180 essais de suite sans échec), `TestErreursPasseesParLaTraduction`, `TestErreursTraduites`.
+
+## 584. Menu, Réglages et Intégrations plus simples (demande du 31/12) **[À valider]**
+
+Points 2 à 5 de la simplification, comme sur les maquettes.
+
+- **Un seul endroit par service** : Messagerie, Tunnels et CrowdSec quittent Réglages › Fonctions. Intégrations a « Ouvrir » et « Régler », sans interrupteur dans la liste. L'interrupteur est dans « Régler », avec une phrase qui dit ce qu'il coupe. Un service éteint garde sa carte, marquée « éteinte », avec « Allumer ».
+- **Réglages** : 6 cartes au lieu de 17, une ligne par page. Une ligne montre le plus important de son état, le reste au survol. « Ailleurs dans Mirador » disparaît : ces pages sont dans la carte de leur sujet. IPAM et Trafic web passent dans le groupe Fonctions.
+- **Cybersécurité** : une entrée du menu, trois onglets (Points de sécurité, Flux bloqués, CrowdSec). Un compte « Lecture seule » n'y voit que Flux bloqués, comme avant.
+- **Menu** : 28 entrées avant, 24 maintenant. Le groupe Analyse disparaît : Tableaux passe en haut, Explorer est un onglet de Logs, l'écran mural est un bouton de Tableaux.
+- **Explorer depuis une courbe** : le menu « ⋯ » d'une courbe de tableau ouvre sa requête dans Explorer, filtres remplacés. Plusieurs requêtes : on choisit laquelle.
+- **Rien ne casse** : mêmes adresses, donc les favoris marchent. Un menu personnalisé garde son ordre ; les entrées retirées sont ignorées. « Aller à… » trouve toujours les pages déplacées.
+
+**Menaces** : aucun droit ne change. Points de sécurité, CrowdSec et Explorer restent réservés aux administrateurs, vérifié par le serveur et pas seulement par le menu. La requête reprise d'une courbe passe les mêmes contrôles qu'une requête tapée à la main. Éteindre un service passe par les mêmes droits et le même journal d'audit. **Coût** : rien de plus en mémoire ni sur le disque. **Tests** : `TestOngletsSecurite`, `TestBoutonEcranMural`, `TestExplorerDepuisUneCourbe`, `TestFonctionsAutresPages`, `TestReglagesUtilisateursSecurite`.

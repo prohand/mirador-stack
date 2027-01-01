@@ -657,9 +657,9 @@ func (c *Console) postCrowdsec(q *req) {
 		}
 		c.retour(q, reglages, err, accorderTexteL(q.l, q.Tf("CrowdSec enregistré : %d alerte(s) depuis hier", n)))
 	case "desactiver":
-		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, false), "CrowdSec désactivé dans Mirador")
+		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, false), texteService(false))
 	case "activer":
-		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, true), "CrowdSec activé : résultat dans quelques secondes")
+		c.retour(q, cheminCrowdsec, c.basculerCrowdsec(q, true), texteService(true))
 	case "retirer":
 		c.retour(q, reglages, c.retirerCrowdsec(q, f), "ce CrowdSec n'est plus suivi : mot de passe et alertes supprimés de Mirador")
 	case "recherche", "recherche-supprimer":
@@ -826,7 +826,7 @@ func (c *Console) debannirCrowdsec(q *req) (n int, err error) {
 	return n, errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_debannir", ciblesAudit(faites), "", apres, q.ip.String(), q.t))
 }
 
-// changerCrowdsec : interrupteur de Réglages › Fonctions.
+// changerCrowdsec : interrupteur de CrowdSec.
 func (c *Console) changerCrowdsec(q *req, oui bool) []reglageChange {
 	s := c.opt.Crowdsec
 	if oui != s.Eteint() {
@@ -850,7 +850,7 @@ func (c *Console) changerCrowdsec(q *req, oui bool) []reglageChange {
 		}}}
 }
 
-// basculerCrowdsec : le même interrupteur, depuis la page CrowdSec.
+// basculerCrowdsec : interrupteur de l'onglet Réglages.
 func (c *Console) basculerCrowdsec(q *req, oui bool) error {
 	return c.appliquer(context.WithoutCancel(q.r.Context()), c.changerCrowdsec(q, oui)...)
 }
@@ -861,16 +861,16 @@ func (c *Console) cartesCrowdsec(q *req) []carteIntegration {
 	if s == nil {
 		return nil
 	}
-	k := carteIntegration{Cle: "crowdsec", Nom: "CrowdSec", Icone: "mur", Teinte: "gris", Lien: cheminCrowdsec, Couverte: true, Etat: pasSuivi(s.Configure() && s.Eteint()),
-		Detail: q.T("alertes et bannissements, bannir et débannir"), Pied: q.T("pas réglé")}
+	k := carteIntegration{Cle: "crowdsec", Nom: "CrowdSec", Icone: "mur", Teinte: "gris", Lien: cheminCrowdsec, Couverte: true,
+		Detail: q.T("alertes et bannissements, bannir et débannir")}
 	if !s.Regle() {
-		return []carteIntegration{k}
+		return []carteIntegration{carteEteinte(q, k, s.Configure() && s.Eteint(), cheminCrowdsec+"?vue=reglages")}
 	}
 	e := s.Etat()
 	if n := len(s.Etats()); n > 1 {
 		k.Nom = q.Tf("CrowdSec (%d)", n)
 	}
-	k.Teinte, k.Etat, k.Pied = "bleu", "ok", ""
+	k.Teinte, k.Etat, k.Regler = "bleu", "ok", cheminCrowdsec+"?vue=reglages"
 	if e.Erreur != "" {
 		k.Etat, k.Cause = "erreur", q.T(e.Erreur)
 	} else {

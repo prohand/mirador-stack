@@ -673,13 +673,20 @@
 - Interface en anglais : les messages d'erreur qui restaient en français sont traduits, et un test empêche l'oubli.
 - **Mesures** : RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
 
+## Menu, Réglages et Intégrations plus simples (SPEC § 584) **[À valider]**
+
+- Menu : 24 entrées au lieu de 28. Cybersécurité réunit Flux bloqués et CrowdSec ; Logs réunit Explorer ; l'écran mural est un bouton de Tableaux.
+- Réglages : 6 cartes au lieu de 17, tout reste à un clic. Messagerie, Tunnels et CrowdSec se règlent dans Intégrations seulement.
+- Une courbe d'un tableau s'ouvre dans Explorer avec sa requête.
+- **Mesures** : RAM, CPU et disque inchangés. Vérifié sur 8 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px : aucun débordement, contrastes bons. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566) et 0.59.0 (31/12, SPEC § 567 à 581). Le détail des versions est dans les Releases GitHub.
-- **À publier** : SPEC § 582 et 583.
-- **À valider** : SPEC § 491 à 561, 564 à 576, 578 à 583.
+- **À publier** : SPEC § 582 à 584.
+- **À valider** : SPEC § 491 à 561, 564 à 576, 578 à 584.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

@@ -77,7 +77,7 @@ func (c *Console) ligneMessagerie(t time.Time) ligneSante {
 		return l
 	}
 	if c.opt.Messagerie.Eteint() {
-		l.Sous = "éteint dans Réglages › Fonctions"
+		l.Sous = "éteint dans Intégrations"
 		return l
 	}
 	var vus []lectureServeur
@@ -194,7 +194,7 @@ func (c *Console) lignePangolin(t time.Time) ligneSante {
 		return l
 	}
 	if c.opt.Pangolin.Eteint() {
-		l.Sous = "éteint dans Réglages › Fonctions"
+		l.Sous = "éteint dans Intégrations"
 		return l
 	}
 	var vus []lectureServeur
@@ -219,7 +219,7 @@ func (c *Console) ligneCrowdsec(t time.Time) ligneSante {
 		return l
 	}
 	if s.Eteint() {
-		l.Sous = "éteint dans Réglages › Fonctions"
+		l.Sous = "éteint dans Intégrations"
 		return l
 	}
 	e := s.Etat()

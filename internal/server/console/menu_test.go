@@ -19,7 +19,7 @@ func TestConstruireMenu(t *testing.T) {
 	for _, e := range p.MenuElements {
 		classe[e.Cle] = e.Classe
 	}
-	if !strings.Contains(classe["logs"], "o-1 ") || !strings.Contains(classe["cyber"], "o-2 ") || !strings.Contains(classe["alertes"], "o-3 ") || !strings.Contains(classe["accueil"], "o-4 ") {
+	if !strings.Contains(classe["logs"], "o-1 ") || !strings.Contains(classe["cyber"], "o-2 ") || !strings.Contains(classe["tableaux"], "o-3 ") || !strings.Contains(classe["alertes"], "o-4 ") || !strings.Contains(classe["accueil"], "o-5 ") {
 		t.Fatalf("ordre ordinateur : %v", classe)
 	}
 	if !strings.Contains(classe["accueil"], "t-1") { // téléphone : ordre par défaut
@@ -31,7 +31,7 @@ func TestConstruireMenu(t *testing.T) {
 	// Groupes (SPEC § 424) : titre à g×18, ses pages ensuite, en retrait ;
 	// les accès directs n'ont ni titre ni retrait.
 	for cle, veut := range map[string]string{"g-1": "o-18 t-18 g-1", "machines": "o-19 t-19 g-1 sous-entree", "schema": " g-2 sous-entree",
-		"tableaux": "o-55 t-55 g-3 sous-entree", "g-4": "o-72 t-72 g-4", "regles": "o-73 t-73 g-4 sous-entree"} {
+		"g-4": "o-72 t-72 g-4", "regles": "o-73 t-73 g-4 sous-entree"} {
 		if !strings.Contains(classe[cle], veut) {
 			t.Errorf("%s : %q, voulu %q", cle, classe[cle], veut)
 		}
@@ -40,12 +40,12 @@ func TestConstruireMenu(t *testing.T) {
 		t.Errorf("accès direct : %q", classe["logs"])
 	}
 	// Départ : Infrastructure ouverte, les autres repliés, sauf celui de la page.
-	if p.MenuPlies != " plie-g-2 plie-g-3 plie-g-4" {
+	if p.MenuPlies != " plie-g-2 plie-g-4" {
 		t.Errorf("repliés au départ : %q", p.MenuPlies)
 	}
 	s := &Page{Admin: true, Menu: "regles"}
 	construireMenu(s, auth.Utilisateur{Menu: `{"tel":{"caches":["tableaux","mur"]}}`})
-	if s.MenuPlies != " plie-g-2 plie-g-3" {
+	if s.MenuPlies != " plie-g-2" {
 		t.Errorf("page Règles : %q", s.MenuPlies)
 	}
 	for _, e := range s.MenuElements {
@@ -79,7 +79,7 @@ func TestConstruireMenu(t *testing.T) {
 	q := &Page{}
 	construireMenu(q, auth.Utilisateur{})
 	for _, e := range q.MenuElements {
-		if e.Cle == "integrations" || e.Cle == "cyber" {
+		if e.Cle == "integrations" || e.Lien.Href == "/cybersecurity" {
 			t.Fatal("entrée admin dans le menu d'un compte lecture")
 		}
 	}
@@ -217,14 +217,14 @@ func TestLibellesCourtsBarreDuBas(t *testing.T) {
 	}
 }
 
-// Écran mural (retour du 17/12) : une entrée du menu, car son ancien lien
-// était dans le bloc « Machines » de la vue d'ensemble, masqué par défaut.
-func TestMenuEcranMural(t *testing.T) {
+// Écran mural : un bouton de Tableaux, pour tous les comptes (SPEC § 584).
+func TestBoutonEcranMural(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(c, "/")
-	if !strings.Contains(corps, `href="/wall" title="Écran mural"`) || !strings.Contains(corps, `data-cle="mur"`) {
-		t.Error("entrée « Écran mural » absente du menu")
+	for _, x := range []*http.Client{c, b.connecterLecture(t)} {
+		if _, corps, _ := b.get(x, "/dashboards"); !strings.Contains(corps, `<a class="bouton secondaire" href="/wall"`) || strings.Contains(corps, `data-cle="mur"`) {
+			t.Error("bouton « Écran mural » absent de Tableaux, ou encore dans le menu")
+		}
 	}
 	if code, _, _ := b.get(c, "/wall"); code != http.StatusOK {
 		t.Errorf("/wall : %d", code)
@@ -241,7 +241,7 @@ func TestMenuSousEntreeNouvelle(t *testing.T) {
 	if r["bases"] != r["services"]+1 {
 		t.Errorf("Bases de données loin d'Applications : %v", r)
 	}
-	if len(r) != len(entreesMenu) || r["tableaux"] < r["sauvegardes"] {
+	if len(r) != len(entreesMenu) || r["regles"] < r["sauvegardes"] {
 		t.Errorf("groupe jamais vu : à la fin : %v", r)
 	}
 	r = prefMode{Ordre: []string{"domaines", "alertes", "sondes"}}.rangs()
@@ -253,5 +253,29 @@ func TestMenuSousEntreeNouvelle(t *testing.T) {
 		if r[e.Cle] != i {
 			t.Errorf("ordre par défaut changé : %s", e.Cle)
 		}
+	}
+}
+
+// L'onglet CrowdSec de Cybersécurité (là si CrowdSec est suivi), ailleurs et
+// sur sa page.
+const ongletCrowdsec, menuCrowdsec = `<a href="/crowdsec">`, `<a href="/crowdsec" class="actif"`
+
+// Cybersécurité, une entrée et trois onglets ; un compte « Lecture seule » ne
+// voit que Flux bloqués (SPEC § 584).
+func TestOngletsSecurite(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	for _, p := range []string{"/cybersecurity", "/blocked-flows"} {
+		_, corps, _ := b.get(c, p)
+		pageContient(t, corps, []string{"<h1>Cybersécurité</h1>", `<a href="/cybersecurity" title="Cybersécurité"`, `<a href="` + p + `" class="actif" aria-current="true">`}, []string{`data-cle="flux"`, `href="/crowdsec"`})
+	}
+	lecture := b.connecterLecture(t)
+	code, corps, _ := b.get(lecture, "/blocked-flows")
+	if code != http.StatusOK {
+		t.Fatalf("lecture : %d", code)
+	}
+	pageContient(t, corps, []string{"<h1>Flux bloqués</h1>", `<a href="/blocked-flows" title="Flux bloqués"`, `data-cle="cyber" aria-current="page"`}, []string{`href="/cybersecurity"`, "onglets-pages"})
+	if code, _, _ := b.get(lecture, "/cybersecurity"); code != http.StatusForbidden {
+		t.Errorf("Points de sécurité ouverts en lecture : %d", code)
 	}
 }

@@ -393,7 +393,7 @@
   "secours": "backup",
   "envoi actif": "delivery on",
   "mode ombre : rien n'est envoyé": "shadow mode: nothing is sent",
-  "%s sur %s · %d %%": "%s of %s · %d %%",
+  "%s pris sur %s": "%s used of %s",
   "%s (sans plafond)": "%s (no cap)",
   "planification arrêtée": "schedule stopped",
   "aucune sauvegarde réussie": "no successful backup",
