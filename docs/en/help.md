@@ -672,8 +672,19 @@ The “Log alerts” page is where you pause, edit or delete them. You can have 
 
 An incident's page lets you say where you stand: “I'm on it”, “Close” or “Reopen”, with a note if you need one.
 
-Closing an incident doesn't stop the alert. If the problem goes on, the alert stays on the Alerts page. And if a new
-alert lands in a closed incident, the incident reopens.
+Closing an incident closes its alerts about a past event: account, rights, sensitive file, system task. A problem that is
+still there keeps its alert on the Alerts page. And if a new alert arrives in a closed incident, it reopens.
+
+### Alert about a past event
+
+An account created or a sensitive file changed is not an outage. The alert stays for a day so you can see it, then closes
+by itself: the page tells you when.
+
+If it was you, click “It's me”. The alert closes at once and your name is kept. In the list, this button is in the “⋯”
+menu. If the same thing happens again, a new alert is sent.
+
+This button exists for a changed account, administrator rights given, a sensitive file changed, a system task changed and
+a new file with root rights.
 
 After a day, the timeline turns into a list: the first events, then the last ones. The rest is further down, under
 “Everything that happened”.
