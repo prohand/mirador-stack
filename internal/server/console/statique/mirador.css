@@ -4414,7 +4414,8 @@ nav.edition .groupe-bascule :is(.fleche, .compteur) { display: none; }
 /* Un seul style par niveau (SPEC § 227.10) : la barre d'onglets d'une
    page a la forme « pastilles » (.onglets) ; un choix à l'intérieur de la
    page (vue, période, page d'un groupe de réglages) a la forme « segment ».
-   Les onglets soulignés (groupes de Réglages, vues des Logs) disparaissent. */
+   Depuis le § 593, une deuxième rangée d'onglets (.pages-reglages) est
+   soulignée, pour ne pas la confondre avec la première. */
 .groupes-reglages { gap: 2px; margin: 0 0 10px; font-size: inherit; }
 .groupes-reglages a { padding: 6px 14px; border-bottom: 0; color: var(--doux); }
 .groupes-reglages a.actif { color: var(--texte); border-bottom: 0; }
@@ -5579,6 +5580,7 @@ details.int-regles[open] > summary { display: block; margin-bottom: 2px; }
      (avant : sur téléphone seulement, des cases de 130 px sur ordinateur) ; le
      détail passe en info-bulle (title) ;
    - lignes compactes sur téléphone pour les Conteneurs et le Journal d'audit. */
+@media (max-width: 640px) { /* pastilles au téléphone seulement (SPEC § 593) ; ailleurs : le bandeau commun */
 .kpis.en-puces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
 .kpis.en-puces > .kpi { display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; min-height: 0;
   border-radius: 999px; border: 1px solid var(--bord-doux); box-shadow: none; background: var(--carte); text-decoration: none; }
@@ -5601,6 +5603,7 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 .resume-alertes.en-puces .tuile.info::before { background: var(--info); }
 .resume-alertes.en-puces .tuile.bon::before { background: var(--ok); }
 .resume-alertes.en-puces .tuile[aria-current="true"] { border-color: var(--accent); }
+}
 @media (max-width: 640px) {
   /* Conteneurs : nom et état sur la 1re ligne, puis santé, processeur,
      mémoire, redémarrages et Logs sur une ligne ; ni courbe, ni jauge, ni
@@ -5750,10 +5753,12 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 /* --- Finitions de toutes les apparences (SPEC § 291) ------------------------------ */
 /* Compteurs en pastilles : mêmes pastilles partout (Sobre : pas de bande grise
    ni de second point ; Éditorial : pas de double trait en arc). */
+@media (max-width: 640px) {
 :root[data-apparence="sobre"] .kpis.en-puces { gap: 6px; background: none; border: 0; border-radius: 0; overflow: visible; }
 :root[data-apparence="sobre"] .kpis.en-puces > .kpi .kpi-tete::before { display: none; }
 :root:is([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) .kpis.en-puces { gap: 6px; }
 :root:is([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) .kpis.en-puces > .kpi { padding: 5px 11px; border: 1px solid var(--bord); border-radius: 999px; box-shadow: none; }
+}
 /* Filtres en onglets soulignés : sur la même ligne que la recherche. */
 @media (min-width: 641px) {
   :root:is([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) :is(.filtres-sondes, .vue-sondes) .onglets { width: auto; border-bottom: 0; }
@@ -6621,11 +6626,11 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 :root[data-apparence="terminal"] { --bandeau-rayon: 0; }
 :root[data-apparence="prune"] { --bandeau-rayon: 22px; }
 @media (min-width: 641px) {
-  :root:root main :is(.resume-alertes:not(.en-puces), .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.en-puces):not(.edition-accueil .kpis)) {
+  :root:root main :is(.resume-alertes, .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.edition-accueil .kpis)) {
     display: flex; flex-wrap: wrap; gap: 0; overflow: clip; background: var(--carte); border: 1px solid var(--bord-carte); border-radius: var(--bandeau-rayon); box-shadow: var(--relief-1); }
-  :root:root main :is(.resume-alertes:not(.en-puces), .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.en-puces):not(.edition-accueil .kpis)) > :is(.tuile, .case-etat, .notif-tuile, .flux-case, .t, .kpi) {
+  :root:root main :is(.resume-alertes, .cases-etat, .bases-tuiles, .flux-cases, .maj-kpi, .kpis:not(.edition-accueil .kpis)) > :is(.tuile, .case-etat, .notif-tuile, .flux-case, .t, .kpi) {
     flex: 1 1 var(--case, 160px); margin: 0 -1px -1px 0; padding: 16px 20px; min-width: 0; background: none; border: 0 solid var(--bord); border-width: 0 1px 1px 0; border-radius: 0; box-shadow: none; transform: none; }
-  :root:root main :is(.resume-alertes:not(.en-puces), .cases-etat, .kpis:not(.en-puces):not(.edition-accueil .kpis)) > a:is(.tuile, .case-etat, .kpi):hover { background: var(--survol); }
+  :root:root main :is(.resume-alertes, .cases-etat, .kpis:not(.edition-accueil .kpis)) > a:is(.tuile, .case-etat, .kpi):hover { background: var(--survol); }
   main :is(.resume-alertes, .cases-etat, .kpis) > a:focus-visible { outline-offset: -3px; }
   /* Cinq ou six cases : une seule ligne sur ordinateur, trois par ligne sur tablette (sinon les mots sont coupés). */
   main :is(.flux-cases:not(.bl-cases), .blocs-accueil .kpis, .cases-cyber) { --case: 120px; }
@@ -6633,18 +6638,18 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
   .page-flux .flux-case .flux-spark { top: auto; bottom: 18px; } /* à côté du chiffre : le nom est maintenant au-dessus */
   /* Le nom d'abord, puis le chiffre. */
   main .flux-cases > .flux-case > span { display: block; order: -1; margin-bottom: 4px; } main .flux-cases > .flux-case > span::first-letter { text-transform: uppercase; }
-  :root:root main :is(.resume-alertes:not(.en-puces) > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis:not(.en-puces) > .kpi > .kpi-valeur) {
+  :root:root main :is(.resume-alertes > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis > .kpi > .kpi-valeur) {
     font-size: 26px; line-height: 1.2; letter-spacing: -.025em; }
-  :root:root:not([data-apparence="editorial"]) main :is(.resume-alertes:not(.en-puces) > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis:not(.en-puces) > .kpi > .kpi-valeur) { font-weight: 600; }
+  :root:root:not([data-apparence="editorial"]) main :is(.resume-alertes > .tuile > b, .cases-etat > .case-etat > b, .bases-tuiles > .notif-tuile > b, .flux-cases > .flux-case > b, .maj-kpi > .t > b, .kpis > .kpi > .kpi-valeur) { font-weight: 600; }
   :root:root main :is(.resume-alertes > .tuile > b.tuile-quand, .resume-vue > .tuile > b, .kpis > .kpi > .kpi-valeur.moyen) { font-size: 20px; line-height: 1.55; }
   main :is(.resume-alertes, .cases-etat, .bases-tuiles, .maj-kpi) > * > small:first-child, main .flux-cases > .flux-case > span { font-size: 13px; color: var(--doux); }
   /* Voyants : allumé (avec halo) s'il y a quelque chose à voir, éteint (anneau) sinon. */
-  main :is(.resume-alertes:not(.en-puces) > .tuile:is(.critique, .avert, .info, .bon, .zero) > small:first-child, .cases-etat > .case-etat:is(.erreur, .attention) > small:first-child, .flux-cases > .flux-case.attention > span, .maj-kpi > .t:is(.erreur, .attention) > small:first-child)::before {
+  main :is(.resume-alertes > .tuile:is(.critique, .avert, .info, .bon, .zero) > small:first-child, .cases-etat > .case-etat:is(.erreur, .attention) > small:first-child, .flux-cases > .flux-case.attention > span, .maj-kpi > .t:is(.erreur, .attention) > small:first-child)::before {
     content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 9px 0 3px; border-radius: 50%; vertical-align: 0; background: var(--voyant); box-shadow: 0 0 0 3px color-mix(in srgb, var(--voyant) 20%, transparent); }
   main :is(.tuile.critique, .case-etat.erreur, .maj-kpi > .t.erreur) { --voyant: var(--erreur); }
   main :is(.tuile.avert, .case-etat.attention, .flux-case.attention, .maj-kpi > .t.attention) { --voyant: var(--attention-trait); }
   main .tuile.info { --voyant: var(--info); } main .tuile.bon { --voyant: var(--ok); }
-  main .resume-alertes:not(.en-puces) > .tuile.zero > small:first-child::before { background: none !important; box-shadow: inset 0 0 0 1.5px var(--bord-saisie) !important; }
+  main .resume-alertes > .tuile.zero > small:first-child::before { background: none !important; box-shadow: inset 0 0 0 1.5px var(--bord-saisie) !important; }
   main :is(.tuile, .case-etat, .flux-case, .t) > :is(small, span)::before { forced-color-adjust: none; print-color-adjust: exact; }
   :root[data-apparence="editorial"] main :is(.tuile, .notif-tuile, .flux-case, .maj-kpi > .t) > b { font-family: var(--app-serif); font-weight: 400; }
   /* Option « signes » (Mon compte) : ✕ et ▲ à la place des voyants. */
@@ -7325,8 +7330,8 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 /* Réglages qui se suivent : une ligne à déplier. */
 .ev-groupe > summary { cursor: pointer; list-style: none; }
 .ev-groupe > summary::-webkit-details-marker { display: none; }
-.ev-groupe > summary b::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--doux); }
-.ev-groupe[open] > summary b::before { content: "▾"; }
+.ev-groupe > summary b::before { content: url("/static/chevron.svg"); display: inline-block; margin-right: 2px; }
+.ev-groupe[open] > summary b::before { content: url("/static/chevron-bas.svg"); }
 .ev-groupe > summary:hover { background: var(--survol); }
 .ev-groupe > div.ev-ligne { padding-left: 12px; box-shadow: inset 2px 0 0 var(--bord); }
 .ev-machine { margin: 18px 0 6px; font-size: 14px; }
@@ -7335,16 +7340,16 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 .base-calme { border-top: 1px solid var(--bord-doux); scroll-margin-top: 70px; }
 .base-calme > summary { display: grid; grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 4px 14px; align-items: baseline; padding: 11px 0; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
 .base-calme > summary::-webkit-details-marker { display: none; }
-.base-calme > summary::before { content: "▸"; color: var(--doux); }
-.base-calme[open] > summary::before { content: "▾"; }
+.base-calme > summary::before { content: url("/static/chevron.svg"); }
+.base-calme[open] > summary::before { content: url("/static/chevron-bas.svg"); }
 .base-calme > summary:hover { background: var(--survol); }
 .base-calme .faits { font-variant-numeric: tabular-nums; }
 .base-calme > .app { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 14px 30px; max-width: 760px; }
 /* Mises à jour des agents : machines à jour repliées. */
 .maj-ajour > summary { display: flex; align-items: center; gap: 8px; padding: 10px 0; cursor: pointer; list-style: none; }
 .maj-ajour > summary::-webkit-details-marker { display: none; }
-.maj-ajour > summary::before { content: "▸"; color: var(--doux); }
-.maj-ajour[open] > summary::before { content: "▾"; }
+.maj-ajour > summary::before { content: url("/static/chevron.svg"); }
+.maj-ajour[open] > summary::before { content: url("/static/chevron-bas.svg"); }
 .table-maj + .maj-ajour, .defile + .maj-ajour { margin-top: 6px; }
 @media (max-width: 640px) {
   .actions-tete-alerte { position: relative; }   /* le menu prend la largeur de la barre, quel que soit son bouton */
@@ -7366,8 +7371,8 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 .groupe-agent > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 0; }
 .groupe-agent > summary h3 { margin: 0; font-size: 15px; }
 :is(.groupe-agent, .ct-replie) > summary::-webkit-details-marker { display: none; }
-.groupe-agent > summary::before { content: "▸"; color: var(--doux); width: 12px; flex: none; }
-.groupe-agent[open] > summary::before { content: "▾"; }
+.groupe-agent > summary::before { content: url("/static/chevron.svg"); flex: none; }
+.groupe-agent[open] > summary::before { content: url("/static/chevron-bas.svg"); }
 .champs-agent { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px 22px; padding: 4px 0 18px 22px; }
 .champ-agent { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .champ-agent > label { font-weight: 600; font-size: 13.5px; }
@@ -7447,3 +7452,84 @@ form[data-garde][aria-busy] { cursor: progress; }
 @media (forced-colors: active) { .barre-attente::before { background: Highlight; forced-color-adjust: none; } }
 @media (max-width: 640px) { .avis-bas { bottom: calc(76px + env(safe-area-inset-bottom)); width: calc(100vw - 24px); max-width: none; } .avis-bas > span { flex: 1; } .barre-attente { top: env(safe-area-inset-top); } }
 @media print { .avis-bas, .barre-attente { display: none; } }
+
+/* Huit retouches de présentation (SPEC § 593). */
+
+/* 1. Conteneurs au téléphone : le nom à gauche, l'état à droite, sur chaque carte. */
+@media (max-width: 640px) {
+  html main table.en-cartes.tab-ct[data-cartes] > tbody > tr > td:first-child { order: 0; flex: 1 1 55%; }
+  html main table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-etat { order: 1; margin-left: auto; align-self: flex-start; }
+  /* Conteneur arrêté : peu de chiffres, « Logs » remonterait à côté de l'état. */
+  html main table.en-cartes.tab-ct[data-cartes] > tbody > tr:has(> .ct-cpu.arrete) > td.ct-logs { flex-basis: 100%; justify-content: flex-end; }
+}
+
+/* 2. Cybersécurité : noms, chiffres et notes alignés d'une case à l'autre. */
+@media (min-width: 641px) {
+  :root:root:root main .resume-alertes.cases-cyber { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root:root:root main .cases-cyber > .tuile { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 2px; align-content: start; }
+}
+@media (min-width: 1200px) { :root:root:root main .resume-alertes.cases-cyber { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* 3. Sondes : recherche et choix de la vue sur une ligne, lignes plus basses. */
+@media (min-width: 641px) {
+  .filtres-sondes .libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .filtres-sondes { float: left; margin: 0 16px 8px 0; }
+  .vue-sondes { margin: 0 0 8px; min-height: 40px; }
+  .vue-sondes > small:first-child { display: none; }
+  #sondes-liste > :is(.groupe-sondes, .defile, .vide) { clear: both; }
+  .tab-so > tbody > tr:is(.ok, .pause) > td { padding-top: 6px; padding-bottom: 6px; }
+}
+
+/* 4. Tableaux proposés : plus discrets que les vôtres. */
+.menu-action-boite.liste-actions > small { display: block; padding: 2px 12px; }
+.ct-apercu { align-self: center; font-size: 13px; padding: 4px 2px; }
+
+/* 5. Machines : cartes de même largeur ; les petits sites se suivent sur une ligne. */
+@media (min-width: 641px) {
+  [data-affichage-machines="tuiles"]:has(> .bloc-tuiles) { --colonnes: 2; display: grid; grid-template-columns: repeat(var(--colonnes), minmax(0, 1fr)); grid-auto-flow: row dense; column-gap: 12px; align-items: start; }
+  [data-affichage-machines="tuiles"] > :not(.bloc-tuiles) { grid-column: 1 / -1; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles > * { grid-column: 1 / -1; min-width: 0; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles > .grille-tuiles { grid-template-columns: subgrid; gap: 12px; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles > .titre-tuiles { margin-top: 14px; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles > .titre-tuiles + .petites-tuiles { margin-top: 0; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles.large-1 { grid-column: span 1; }
+}
+@media (min-width: 900px) {
+  [data-affichage-machines="tuiles"]:has(> .bloc-tuiles) { --colonnes: 3; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles.large-2 { grid-column: span 2; }
+}
+@media (min-width: 1200px) {
+  [data-affichage-machines="tuiles"]:has(> .bloc-tuiles) { --colonnes: 4; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles.large-3 { grid-column: span 3; }
+}
+@media (min-width: 1700px) {
+  [data-affichage-machines="tuiles"]:has(> .bloc-tuiles) { --colonnes: 6; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles.large-4 { grid-column: span 4; }
+  [data-affichage-machines="tuiles"] > .bloc-tuiles.large-5 { grid-column: span 5; }
+}
+
+/* 6. Deuxième rangée d'onglets : du texte souligné, pour ne pas la confondre
+   avec la première. Trois apparences soulignent déjà la première : elles
+   gardent des cases pour la deuxième. */
+:root:not([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) main .pages-reglages { background: none; border: 0; border-bottom: 1px solid var(--bord); border-radius: 0; padding: 0; gap: 2px 22px; width: 100%; max-width: 100%; }
+:root:not([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) main .pages-reglages a { padding: 8px 1px; border-radius: 0; background: none; box-shadow: none; color: var(--doux); }
+:root:not([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) main .pages-reglages a:hover { color: var(--texte); }
+:root:not([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) main .pages-reglages a.actif { color: var(--texte); background: none; box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* 7. Chiffres en haut des pages : le même bandeau partout, un voyant devant le nom. */
+@media (min-width: 641px) {
+  main .kpis:not(.bp-kpis) > .kpi > .kpi-tete { gap: 0; margin: 0 0 4px; font-size: 13px; }
+  main .kpis:not(.bp-kpis) > .kpi > .kpi-tete > .puce { display: none; }
+  main .kpis:not(.bp-kpis) > .kpi > .kpi-valeur { margin: 0; }
+  :root:root main .kpis:not(.bp-kpis) > .kpi:is(.kpi-erreur, .kpi-attention, .kpi-ok) > .kpi-tete::before { content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin: 0 9px 0 3px; border-radius: 50%; background: var(--voyant); box-shadow: 0 0 0 3px color-mix(in srgb, var(--voyant) 20%, transparent); forced-color-adjust: none; print-color-adjust: exact; }
+  main .kpi.kpi-erreur { --voyant: var(--erreur); } main .kpi.kpi-attention { --voyant: var(--attention-trait); } main .kpi.kpi-ok { --voyant: var(--ok); }
+  html[data-formes]:root:root main .kpis:not(.bp-kpis) > .kpi:is(.kpi-erreur, .kpi-attention) > .kpi-tete::before { width: auto; height: auto; margin: 0 6px 0 0; background: none; box-shadow: none; }
+  html[data-formes]:root:root main .kpis:not(.bp-kpis) > .kpi.kpi-erreur > .kpi-tete::before { content: "✕"; color: var(--erreur); }
+  html[data-formes]:root:root main .kpis:not(.bp-kpis) > .kpi.kpi-attention > .kpi-tete::before { content: "▲"; color: var(--attention); }
+}
+
+/* 8. Blocs à déplier : le même chevron partout, à la place du triangle du
+   navigateur. Un vieux Safari garde son triangle. */
+:where(details) > :where(summary) { list-style: inside url("/static/chevron.svg"); }
+:where(details[open]) > :where(summary) { list-style-image: url("/static/chevron-bas.svg"); }

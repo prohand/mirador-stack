@@ -10,9 +10,9 @@ import "slices"
 
 // SansMesures : ni CPU, ni mémoire, ni disque (équipement relevé par
 // ping ou SNMP sans ressources, agent pas encore remonté…). Un collecteur
-// garde sa grande tuile : elle dit ce qu'il relève.
+// garde sa grande tuile s'il relève des équipements : elle les montre.
 func (t tuileMachine) SansMesures() bool {
-	return !t.Collecteur() && (t.M == nil || t.M.PctCPU < 0)
+	return t.NbEquipements == 0 && (t.M == nil || t.M.PctCPU < 0)
 }
 
 // separerPetites : tuiles avec mesures d'un côté, sans mesures de l'autre
@@ -27,6 +27,17 @@ func separerPetites(ts []tuileMachine) (grandes, petites []tuileMachine) {
 		}
 	}
 	return grandes, petites
+}
+
+// Colonnes : place prise par un bloc sur la page (SPEC § 593), en nombre de
+// tuiles. Un petit site laisse la suite de la ligne au site suivant. 0 :
+// toute la ligne (vue en liste, bloc replié, ou six tuiles et plus).
+func (g groupeMachines) Colonnes() int {
+	n := max(len(g.Tuiles), len(g.Petites))
+	if g.Replie || n >= 6 {
+		return 0
+	}
+	return n
 }
 
 // pastillesMax : pastilles montrées sur une tuile ; au-delà, « +N » qui

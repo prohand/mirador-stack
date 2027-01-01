@@ -56,5 +56,5 @@
 <div class="ct-tete"><span class="puce {{if $l.T.Teinte}}{{$l.T.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{if $l.T.Icone}}{{$l.T.Icone}}{{else}}tableaux{{end}}"></use></svg></span><b>{{$l.T.Titre}}</b></div>
 {{if $l.T.Description}}<p>{{$l.T.Description}}</p>{{end}}
 {{if $l.R.AvecDonnees}}<span class="donnees-ok">● {{if $l.R.Couvre}}{{tf "%s avec des données" $l.R.Couvre}}{{else}}{{t "données reçues"}}{{end}}</span>{{else}}<span class="doux">{{t "aucune donnée reçue pour l'instant"}}</span>{{end}}
-<div class="ct-boutons"><a class="bouton secondaire petit" href="/dashboards/{{$l.T.Nom}}">{{t "Aperçu"}}</a>{{if .Admin}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$l.T.Nom}}"><button name="action" value="installer" class="petit">{{t "Installer"}}</button></form>{{end}}</div>
+<div class="ct-boutons"><a class="ct-apercu" href="/dashboards/{{$l.T.Nom}}">{{t "Aperçu"}}</a>{{if .Admin}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$l.T.Nom}}"><button name="action" value="installer" class="secondaire petit">{{t "Installer"}}</button></form>{{end}}</div>
 </div>{{end}}

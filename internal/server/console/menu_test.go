@@ -172,7 +172,7 @@ func TestPostAccueil(t *testing.T) {
 	for _, chemin := range []string{"/", "/fragments/home"} {
 		_, corps, _ := b.get(c, chemin)
 		for _, attendu := range []string{`class="kpi o-0 t-4" data-bloc="stockage"`, `class="kpi o-1 t-0" data-bloc="machines"`,
-			`class="kpi o-2 t-1 cache-o" data-bloc="alertes"`, `class="carte o-0 t-9 cache-t" data-parc data-bloc="parc"`, `class="kpis o-1 t-1" data-bloc="tuiles"`,
+			`class="kpi o-2 t-1 cache-o kpi-ok" data-bloc="alertes"`, `class="carte o-0 t-9 cache-t" data-parc data-bloc="parc"`, `class="kpis o-1 t-1" data-bloc="tuiles"`,
 			`data-bloc="chaleur"`} {
 			if !strings.Contains(corps, attendu) {
 				t.Errorf("%s : %q absent", chemin, attendu)

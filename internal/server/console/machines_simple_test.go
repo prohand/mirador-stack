@@ -34,7 +34,8 @@ func TestPastillesTuile(t *testing.T) {
 
 func TestSeparerPetites(t *testing.T) {
 	ts := []tuileMachine{
-		{vueMachine: vueMachine{InfoMachine: flotte.InfoMachine{Nom: "coll", Type: "collecteur"}}},
+		{vueMachine: vueMachine{InfoMachine: flotte.InfoMachine{Nom: "coll", Type: "collecteur"}}, NbEquipements: 2},
+		{vueMachine: vueMachine{InfoMachine: flotte.InfoMachine{Nom: "coll2", Type: "collecteur"}}},
 		{vueMachine: vueMachine{InfoMachine: flotte.InfoMachine{Nom: "dhcp1"}, ReleveePar: "coll"}},
 		{vueMachine: vueMachine{InfoMachine: flotte.InfoMachine{Nom: "fw"}, ReleveePar: "coll"}, M: &ligneParc{PctCPU: 12}},
 		{vueMachine: vueMachine{InfoMachine: flotte.InfoMachine{Nom: "portable"}}, M: &ligneParc{PctCPU: -1}},
@@ -47,7 +48,7 @@ func TestSeparerPetites(t *testing.T) {
 		}
 		return strings.Join(n, ",")
 	}
-	if noms(g) != "coll,fw" || noms(p) != "dhcp1,portable" {
+	if noms(g) != "coll,fw" || noms(p) != "coll2,dhcp1,portable" {
 		t.Errorf("grandes %q, petites %q", noms(g), noms(p))
 	}
 }

@@ -56,7 +56,7 @@
 </form>
 <div class="machines-groupes" id="machines-groupes" data-zone-recherche="liste" data-vivant="machines alertes" data-affichage-machines="tuiles">
 
-{{range .D.Groupes}}<section class="vue-tuiles bloc-tuiles{{if .Replie}} bloc-replie{{end}}">
+{{range .D.Groupes}}<section class="vue-tuiles bloc-tuiles large-{{.Colonnes}}{{if .Replie}} bloc-replie{{end}}">
 <div class="titre-tuiles">{{if ne $f.Vue "liste"}}<h2>{{if .Titre}}{{.Titre}}{{else if eq $f.Vue "groupe"}}{{t "sans groupe"}}{{else}}{{t "sans site"}}{{end}}</h2>{{end}}<small class="doux">{{.Total}} {{accord .Total "machine(s)"}}</small>{{template "etat-bloc-machines" .}}{{if .Replie}} <a href="{{.LienTout}}">{{tf "Voir les %d" .Total}}</a>{{end}}</div>
 {{if not .Replie}}{{if .Tuiles}}<div class="grille-tuiles">{{range .Tuiles}}{{template "tuile-machine" .}}{{end}}</div>{{end}}
 {{if .Petites}}<div class="grille-tuiles petites-tuiles" aria-label="{{t "Machines sans mesures"}}">{{range .Petites}}{{template "tuile-machine" .}}{{end}}</div>{{end}}
