@@ -5464,6 +5464,7 @@ details.autres-regles table thead { display: none; }
 .liste-actions .silence-menu .titre-menu { font-size: 13.5px; margin-right: auto; white-space: nowrap; }
 .actions-alerte .menu-action-boite { min-width: 240px; }
 .liste-actions .silence-menu .durees { display: inline-flex; gap: 4px; }
+@media (max-width: 640px) { :root .actions-alerte .silence-menu .durees button { min-height: 36px; white-space: nowrap !important; } } /* au doigt */
 .liste-actions .silence-menu button { padding: 3px 8px; font-size: 12.5px; min-height: 0; border: 1px solid var(--bord-champ); border-radius: 6px; background: var(--survol); color: var(--texte); }
 .liste-actions a.sep { border-top: 1px solid var(--bord-doux); border-radius: 0 0 8px 8px; margin-top: 4px; padding-top: 9px; }
 .liste-actions form[data-verifier-vite] button.lien { white-space: nowrap; }

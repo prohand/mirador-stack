@@ -117,6 +117,41 @@ func (c *Console) tlsCyber(ctx context.Context, t time.Time) groupeCyber {
 	return g
 }
 
+// p256Cyber : sites dont une autorité de certification a une clé P-256, que
+// Chrome et Edge refusent à partir du 15 mars 2027 (SPEC § 607). D'abord ceux
+// dont le certificat sert encore ce jour-là, puis ceux à renouveler avant.
+func (c *Console) p256Cyber(ctx context.Context, t time.Time) []groupeCyber {
+	refuses := groupeCyber{Gravite: "attention", Titre: "Sites que Chrome refusera dès le 15 mars 2027",
+		Aide:     "L'autorité qui a signé leur certificat a une clé P-256. Chrome et Edge afficheront une erreur, même si le certificat est encore valable. La clé du site n'est pas en cause.",
+		Corriger: "Refaire le certificat chez une autorité en P-384 ou RSA (Let's Encrypt, par exemple). Certificat donné par un CDN comme Cloudflare : c'est lui qui le change."}
+	avant := groupeCyber{Gravite: "info", Titre: "Autorité P-256 : certificats à renouveler avant le 15 mars 2027",
+		Aide: "Ce certificat finit avant que Chrome ne refuse ces autorités : rien à faire, sauf si le suivant vient encore d'une autorité P-256. Mirador le dira."}
+	derniere := func(serie string) string {
+		return `max by (instance, sonde, cible) (last_over_time(` + serie + `[` + fenetreSondes + `]))`
+	}
+	es, err := c.instant(ctx, derniere("mirador_sonde_certificat_fin_timestamp_seconds")+` and `+derniere("mirador_sonde_autorite_p256"), t)
+	c.lectureRatee(ctx, "cybersécurité : autorités P-256", err)
+	vus := map[string]bool{}
+	for _, e := range es {
+		nom, cible := e.Etiquettes.Get("sonde"), e.Etiquettes.Get("cible")
+		if vus[nom+"|"+cible] { // même sonde faite d'ailleurs depuis peu
+			continue
+		}
+		vus[nom+"|"+cible] = true
+		if u, err := url.Parse(cible); err == nil && u.Host != "" {
+			cible = u.Host // sans le chemin, qui peut porter un jeton
+		}
+		l := ligneCyber{Cle: coupeCle("p256|" + nom), Objet: nom, Texte: cible, Lien: "/probes/" + url.PathEscape(nom), Voir: "Voir la sonde"}
+		if refuseParChrome(e.Valeur) {
+			refuses.Lignes = append(refuses.Lignes, l)
+		} else {
+			l.Cle = coupeCle("p256-avant|" + nom) // accepté ici ne cache pas un vrai refus plus tard
+			avant.Lignes = append(avant.Lignes, l)
+		}
+	}
+	return []groupeCyber{refuses, avant}
+}
+
 // --- Ports vus d'Internet ----------------------------------------------------
 
 type portInternet struct {

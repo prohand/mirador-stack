@@ -94,7 +94,8 @@ publique. Gardez une copie du premier et de la phrase ailleurs que sur ce poste.
 
 **Avec GitHub**, ajoutez deux secrets à l'environnement `signature`, à côté des deux premiers :
 
-- `MIRADOR_CLE_DOUBLE`, avec tout le contenu de `cle-mirador-double.json`.
+- `MIRADOR_CLE_DOUBLE`, avec tout le contenu de `cle-mirador-double.json` (il commence par une accolade), pas celui du
+  fichier `.publique.txt`. Sinon, la publication s'arrête et le dit.
 - `MIRADOR_PHRASE_DOUBLE`, avec sa phrase de passe.
 
 Dès la version suivante, la CI signe des deux façons et joint `mirador-nouvelle-cle.json` à la Release. Sans ces

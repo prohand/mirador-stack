@@ -831,16 +831,21 @@ func TestDemoInterface(t *testing.T) {
 		for _, x := range []struct {
 			nom   string
 			duree float64
-		}{{"Home Assistant", 0.035 + float64(k%7)/1000}, {"DNS interne", 0.002 + float64(k%3)/1000}} {
+		}{{"Home Assistant", 0.035 + float64(k%7)/1000}, {"DNS interne", 0.002 + float64(k%3)/1000}, {"Nextcloud", 0}} {
 			vals := map[string]float64{"mirador_sonde_succes": 1, "mirador_sonde_duree_secondes": x.duree, "mirador_sonde_lente": 0, "mirador_sonde_code_http": 200}
 			if x.nom == "Home Assistant" {
 				vals["mirador_sonde_tls_ancien"], vals["mirador_sonde_hsts"] = 1, 0
 				vals["mirador_sonde_post_quantique"] = 1
 				vals["mirador_sonde_certificat_fin_timestamp_seconds"] = float64(now.Add(62*24*time.Hour + time.Hour).Unix())
 			}
+			instance := "collecteur-lan"
+			if x.nom == "Nextcloud" { // le vrai essai échoue (nom inventé) ; certificat refusé par Chrome (SPEC § 607)
+				instance = "mirador-server"
+				vals = map[string]float64{"mirador_sonde_autorite_p256": 1, "mirador_sonde_certificat_fin_timestamp_seconds": float64(essais.RefusP256.Add(20 * 24 * time.Hour).Unix())}
+			}
 			for nom, v := range vals {
 				sondesDemo = append(sondesDemo, stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "cible", Valeur: reglees[x.nom].Cible},
-					{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.nom}, {Nom: "type", Valeur: reglees[x.nom].Type}},
+					{Nom: "instance", Valeur: instance}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.nom}, {Nom: "type", Valeur: reglees[x.nom].Type}},
 					Points: []stockage.Point{{T: ts, V: v}}})
 			}
 		}

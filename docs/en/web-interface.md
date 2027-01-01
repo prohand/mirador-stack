@@ -234,9 +234,10 @@ Sorting and columns are remembered in the browser.
 
 #### Alerts
 
-The page shows current alerts, with those open for 7 days or more kept apart. From an alert, you can acknowledge it to
-say you're on it, set a silence in one click, or open a prefilled form for another duration or a recurring maintenance
-window. “Set up” changes its threshold, for the machine, its group or the whole fleet.
+The page shows current alerts, with those open for 7 days or more kept apart. From the “⋯” menu of an alert, you can
+acknowledge it to say you're on it, set a silence in one click, or open a prefilled form for another duration or a
+recurring maintenance window. On its page, “Set up” changes its threshold, for the machine, its group or the whole
+fleet.
 
 The **Silences and maintenance** tab groups silences, maintenance windows, inhibitions and dependencies. You pick the
 target from lists (alert, machines, label), for a duration or until a date, and a preview shows the alerts affected.

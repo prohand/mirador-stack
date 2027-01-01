@@ -33,7 +33,15 @@ umask 077
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
 printf '%s' "$MIRADOR_CLE_DOUBLE" > "$d/cle.json"
-python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["publique"])' "$d/cle.json" > "$d/cle.publique.txt"
+# Mauvais fichier collé dans le secret (arrivé à la 0.62.0) : le dire, sans rien
+# montrer de son contenu.
+if ! python3 -c 'import json,sys
+c = json.load(open(sys.argv[1]))
+assert c["format"] == "mirador-cle-privee-v2"
+print(c["publique"])' "$d/cle.json" > "$d/cle.publique.txt" 2>/dev/null; then
+  echo "::error::Le secret MIRADOR_CLE_DOUBLE ne contient pas la nouvelle clé. Y coller tout le fichier cle-mirador-double.json (il commence par une accolade), pas cle-mirador-double.publique.txt ni la clé actuelle, puis relancer les tâches en échec"
+  exit 1
+fi
 publique=$(cat "$d/cle.publique.txt")
 
 n=0

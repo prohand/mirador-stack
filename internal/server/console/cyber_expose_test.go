@@ -17,6 +17,7 @@ import (
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/portsinternet"
+	essais "mirador-stack/internal/sondes"
 )
 
 // sudo sans mot de passe, fin de support, redémarrage, HTTPS trop ancien
@@ -57,6 +58,19 @@ func TestCyberExpose(t *testing.T) {
 	serie(1, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Bon site", "cible", "https://bon.example.org/")
 	serie(0, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Par IP", "cible", "https://192.0.2.10:8006/")
 	serie(0, 5, 0, "__name__", "mirador_sonde_hsts", "instance", "mirador-server", "sonde", "Vieux site", "cible", "https://vieux.example.org/?cle=SECRET")
+	// Autorités P-256 (SPEC § 607) : certificat encore valable le 15/03/2027, puis fini avant.
+	fins := "mirador_sonde_certificat_fin_timestamp_seconds"
+	refus := float64(essais.RefusP256.Unix())
+	for _, x := range []struct {
+		nom, cible string
+		fin        float64
+		p256       bool
+	}{{"Vieux site", "https://vieux.example.org/?cle=SECRET", refus + 1, true}, {"Par IP", "https://192.0.2.10:8006/", refus, true}, {"Bon site", "https://bon.example.org/", refus + 1, false}} {
+		serie(x.fin, 5, 0, "__name__", fins, "instance", "mirador-server", "sonde", x.nom, "cible", x.cible)
+		if x.p256 {
+			serie(1, 5, 0, "__name__", "mirador_sonde_autorite_p256", "instance", "mirador-server", "sonde", x.nom, "cible", x.cible)
+		}
+	}
 	// Comptes oubliés : 0 jamais, -1 système sans lastlog (SPEC § 371).
 	for _, x := range []struct {
 		m, compte string
@@ -91,8 +105,10 @@ sudo sans mot de passe: web2 debian
 Systèmes qui ne reçoivent plus de corrections: web1  Debian 9 · 2022-07-01
 Machines à redémarrer: web2
 Sites qui acceptent un HTTPS trop ancien:  Vieux site vieux.example.org
+Sites que Chrome refusera dès le 15 mars 2027:  Vieux site vieux.example.org
 Aucune sauvegarde connue:   machines sans sauvegarde visible
 sudo sans mot de passe, pour quelques commandes seulement: web1 copie
+Autorité P-256 : certificats à renouveler avant le 15 mars 2027:  Par IP 192.0.2.10:8006
 Comptes administrateurs pas utilisés depuis trois mois: web1 ancien
 Comptes administrateurs pas utilisés depuis trois mois: web1 jamais
 Comptes administrateurs pas utilisés depuis trois mois: web2 sanstrace

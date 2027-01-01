@@ -91,7 +91,8 @@ Keep a copy of the first one and of the passphrase somewhere other than that wor
 
 **With GitHub**, add two secrets to the `signature` environment, next to the first two:
 
-- `MIRADOR_CLE_DOUBLE`, with the whole content of `cle-mirador-double.json`.
+- `MIRADOR_CLE_DOUBLE`, with the whole content of `cle-mirador-double.json` (it starts with a brace), not the content of
+  the `.publique.txt` file. Otherwise, publishing stops and says so.
 - `MIRADOR_PHRASE_DOUBLE`, with its passphrase.
 
 From the next version on, the CI signs both ways and adds `mirador-nouvelle-cle.json` to the Release. Without these
