@@ -692,8 +692,19 @@ plus.
 La page d'un incident permet de dire où vous en êtes : « Je m'en occupe », « Clore » ou « Rouvrir », avec une note si
 besoin.
 
-Clore un incident n'arrête pas l'alerte. Si le problème dure, elle reste dans la page Alertes. Et si une nouvelle
-alerte arrive dans un incident clos, il se rouvre.
+Clore un incident ferme ses alertes d'un événement passé : compte, droits, fichier sensible, tâche système. Une panne
+encore là garde son alerte dans la page Alertes. Et si une nouvelle alerte arrive dans un incident clos, il se rouvre.
+
+### Alerte d'un événement passé
+
+Un compte créé ou un fichier sensible modifié n'est pas une panne. L'alerte reste un jour pour que vous la voyiez, puis
+se ferme seule : la page dit à quelle heure.
+
+Si c'était vous, cliquez sur « C'est moi ». L'alerte se ferme tout de suite et votre nom est gardé. Dans la liste, ce
+bouton est dans le menu « ⋯ ». Si la même chose se reproduit, une nouvelle alerte part.
+
+Ce bouton existe pour un compte modifié, des droits d'administration donnés, un fichier sensible modifié, une tâche
+système modifiée et un nouveau fichier avec les droits root.
 
 Au-delà d'un jour, la frise devient une liste : ses premiers événements, puis ses derniers. Le reste est plus bas, dans
 « Tout ce qui s'est passé ».

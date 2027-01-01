@@ -1973,7 +1973,7 @@ Deux petits défauts vus en refaisant les captures du site pour la 0.60.0.
 
 **Choix** : corriger le bouton plutôt que l'aide, car « Settings » est déjà le nom de la page Réglages. **Menaces** : aucune nouvelle entrée, mêmes droits. **Coût** : deux règles de style, rien de plus en mémoire ni sur le disque. **Tests** : `TestReglerMemeNomQueLAide`, `TestSixiemeCaseSurLaLigne`.
 
-## 599. Lent ou en panne : l'application ou le proxy (demande du 01/01) **[À valider]**
+## 599. Lent ou en panne : l'application ou le proxy (demande du 01/01) **[Validé le 01/01]**
 
 Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seulement, aucun code repris. Les § 599 à 603 forment un seul lot.
 
@@ -1994,14 +1994,14 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 
 **Choix** : des compteurs par site plutôt qu'un histogramme de l'application (5 séries au lieu de 14). **Limites** : Traefik compte la réponse jusqu'au dernier octet, donc un visiteur lent monte la part de l'application ; nginx sans `$request_time` ne donne pas la part. **Menaces** : deux nombres de plus par requête, vérifiés par le serveur (valeur connue, durée finie et positive) ; aucune adresse ni aucun chemin de plus. **Coût** : 5 séries par site dont le journal le dit, 50 sites au plus par machine ; aucune lecture de fichier en plus. **Tests** : `TestOrigineReponse`, `TestOrigineSansDureeTotale`, `TestChampsAmontSansEffet`, `TestCompteursOrigine`, `TestOrigineSelonServeur`, `TestOrigineServeurRevenuEnArriere`, `TestLigneOrigine`, `TestTraficWebOrigine`.
 
-## 600. Chiffres du trafic web cliquables (demande du 01/01) **[À valider]**
+## 600. Chiffres du trafic web cliquables (demande du 01/01) **[Validé le 01/01]**
 
 - **Requêtes** ouvre Requêtes HTTP, **Erreurs 5xx** les erreurs gardées 24 h (ou le direct filtré si l'option n'est pas cochée), **p95** les requêtes de plus de 800 ms. Les filtres machine et site suivent.
 - « Chemins, adresses et requêtes » coupé : pas de lien, il n'y a rien à montrer. « Volume » reste sans lien.
 
 **Menaces** : aucune nouvelle entrée. **Coût** : aucun. **Tests** : `TestTraficWebOrigine`.
 
-## 601. Résumé des requêtes affichées (demande du 01/01) **[À valider]**
+## 601. Résumé des requêtes affichées (demande du 01/01) **[Validé le 01/01]**
 
 - Au-dessus du tableau, en direct comme dans la vue 24 h : nombre, part d'erreurs, médiane, p95, part de l'application.
 - **Nuage de points** : l'heure et la durée de chaque requête (échelle logarithmique), les erreurs par-dessus et plus grosses. Le point le plus proche de la souris est décrit en dessous ; un clic montre sa ligne, ou dit qu'elle est déjà sortie du tableau. « Pause » arrête les deux au même endroit.
@@ -2012,7 +2012,7 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 
 **Choix** : quatre tracés SVG, un par famille de codes, plutôt que 1 000 éléments. **Menaces** : tout est posé en texte, jamais en HTML. **Coût** : rien sur le serveur ni sur l'agent. **Limite** : le résumé parle des lignes affichées, pas de tout le trafic ; le titre le dit. **Tests** : `TestRequetesSauf`, `TestScriptMiradorParties`, essai dans les navigateurs (CI).
 
-## 602. « Tout sauf » et recherches enregistrées (demande du 01/01) **[À valider]**
+## 602. « Tout sauf » et recherches enregistrées (demande du 01/01) **[Validé le 01/01]**
 
 - **Tout sauf** : ⇄ sur une puce inverse le filtre. Site, codes, méthode, chemin, client, pays et logiciel ; 10 valeurs par champ.
 - **Raccourcis** : « Sans les robots » et « Sans mon adresse » (masquée comme les autres si le réglage le demande, absente si les adresses ne sont pas gardées).
@@ -2021,14 +2021,14 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 
 **Choix** : des paramètres à part (`sauf_client=…`) ; un agent plus ancien prendrait `client=!…` pour une vraie valeur. **Limite** : une valeur avec une virgule ne peut pas être écartée. **Menaces** : valeurs bornées et revérifiées à chaque lecture ; chaque compte ne voit et ne supprime que ses recherches. **Coût** : table `recherches_web`, une lecture à l'ouverture de la page. **Tests** : `TestFiltreSauf`, `TestRequetesSauf`.
 
-## 603. Trafic web sur 30 jours (demande du 01/01) **[À valider]**
+## 603. Trafic web sur 30 jours (demande du 01/01) **[Validé le 01/01]**
 
 - Courbes, chiffres, sites et classements des 30 derniers jours, un point par heure.
 - Pas de comparaison avec les 30 jours d'avant : ils ne sont plus gardés.
 
 **Choix** : un point par heure plutôt que toutes les 3 heures : 8 % plus long à ouvrir, mais la courbe va jusqu'à la dernière heure. **Menaces** : aucune nouvelle entrée. **Coût** (10 machines, 50 sites, 1 160 séries, 31 millions de points) : 2,2 s à la première ouverture, 5 ms ensuite. **Tests** : `TestTraficWebOrigine`, mesure `TestCoutTraficWeb`.
 
-## 604. Requêtes HTTP figée dans le moteur de Safari (trouvé par l'essai sur GitHub, 01/01) **[À valider]**
+## 604. Requêtes HTTP figée dans le moteur de Safari (trouvé par l'essai sur GitHub, 01/01) **[Validé le 01/01]**
 
 - **Défaut** : dans le WebKit 27.2 de l'essai, la page Requêtes HTTP se figeait. Chaque lien ajouté coûtait 1,3 ms, et le direct en ajoute des centaines par seconde.
 - **Cause** : la règle de préchargement des pages (SPEC § 200) listait une vingtaine de motifs d'adresse. Ce moteur les relit tous pour chaque lien ajouté.
@@ -2036,7 +2036,7 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 
 **Choix** : garder la règle plutôt que de la retirer pour Safari (pas de tri par navigateur). **Limite** : mesuré dans le WebKit de Playwright, pas dans un vrai Safari. **Menaces** : mêmes adresses exclues (déconnexion, exports, flux, téléchargements), comparées sur 3 492 liens de 20 pages. **Coût** (400 liens ajoutés, WebKit sur GitHub) : 517 ms avant ; 26 ms avec un sélecteur court ; 14 ms sans aucune règle. Rien de plus sur le serveur ni sur l'agent. **Tests** : `TestPrechargement` refuse le retour d'un motif d'adresse ; essai des navigateurs.
 
-## 605. Relecture du trafic web avant la fusion (demande du 01/01) **[À valider]**
+## 605. Relecture du trafic web avant la fusion (demande du 01/01) **[Validé le 01/01]**
 
 - **Part de l'application** : avec un journal qui ne donne jamais son temps (Traefik en texte, Nginx Proxy Manager), un refus rendu par le proxy seul faisait écrire « 0 % du temps, pas à cause de l'application ». Sans ce temps, la part n'est plus dite, ni dans la page ni par l'agent.
 - **Longue liste « tout sauf »** : au-delà de 600 octets, l'agent ignorait tout le filtre et envoyait des requêtes au hasard. La limite passe à 2 000 octets ; au-delà, les listes les plus longues restent au serveur, qui fait ce tri ; le compte peut alors être une estimation (« ≈ »).
@@ -2044,3 +2044,15 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 - **nginx, format personnalisé sans guillemets** : avec deux serveurs essayés (« 502, 200 »), un code ou une taille était pris pour un temps, et une grande valeur faisait refuser tout le relevé. La liste est lue en entier ; un temps impossible est ignoré.
 
 **Choix** : 2 000 octets et pas plus, car un proxy comme nginx refuse une réponse dont les en-têtes dépassent 4 Ko. **Limite** : un agent pas encore à jour ignore un filtre de plus de 600 octets ; le serveur trie, le compte devient une estimation. **Menaces** : aucune nouvelle entrée, mêmes bornes vérifiées des deux côtés. **Coût** : un octet par site dans l'agent. **Tests** : `TestPartInconnue`, `TestFiltrePourAgents`, `TestOrigineReponse`, `TestLecteurRQ` ; résumé essayé dans le navigateur.
+
+## 606. Alertes d'un événement passé : « C'est moi », clore, fin prévue (demande du 01/01) **[À valider]**
+
+Constat : un incident clos gardait à l'écran « Compte créé, supprimé ou modifié » pendant 24 h, avec « prochain contrôle dans 13 s ». Rien n'était pourtant en panne.
+
+- **« C'est moi »** : un clic ferme l'alerte et garde le nom. Cinq règles : compte modifié, droits d'administration, fichier sensible, tâche système, nouveau fichier root. Bouton sur la page de l'alerte, et dans le menu « ⋯ » de la liste.
+- **« Clore »** un incident ferme aussi ces alertes-là. Une vraie panne garde la sienne, et le message le dit.
+- **« Se ferme seule demain vers 20:29 »** remplace « prochain contrôle » pour ces alertes.
+- **Si cela se reproduit, une nouvelle alerte part** : c'est le changement vu qui est reconnu, pas le compte ni le fichier. Un changement arrivé après l'affichage de la page n'est pas reconnu non plus.
+- Trouvé au passage : les logs d'un incident défilent aussi au clavier.
+
+**Choix** : la marque est posée sur la ligne du changement plutôt que dans une table à part : elle suit la machine renommée ou supprimée, et part avec elle au bout de 90 jours. L'alerte se ferme à l'instant ; sa série reste lisible 5 min, le moteur l'ignore donc 6 min. **Limites** : si le même changement revient dans ces 6 minutes, l'alerte part à la fin du délai. Un redémarrage de Mirador juste après le clic peut rouvrir l'alerte quelques minutes. Les connexions SSH gardent leur « C'est moi » à elles, qui retient l'adresse : « Clore » ne les ferme pas. **Menaces** : une session volée pourrait cacher une trace. Pas de code demandé pour autant : elle peut déjà poser un silence d'un jour, l'alerte a été envoyée, le nom et l'heure restent dans l'historique et le journal d'audit, et le clic ne vaut que pour ce changement. Administrateurs seulement. **Coût** : une colonne ; 2,3 ms de lecture à l'affichage (450 000 changements, 50 machines), seulement s'il y a une telle alerte ; 10 à 20 ms par clic ; rien sur les agents. **Tests** : `TestReconnaitre`, `TestFermerALaMain`, `TestChangementReconnuPlusEcrit`, `TestCestMoiEvenement`, `TestCloreFermeEvenements`, `TestTexteSeFerme`.

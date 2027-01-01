@@ -250,6 +250,9 @@ type Moteur struct {
 	// machines : noms du parc, relus toutes les 10 s et à chaque
 	// changement (MachinesChangees). nil : inconnus, rien n'est trié.
 	machines map[string]bool
+	// reconnues : alertes fermées à la main (reconnues.go), et jusqu'à quand
+	// leur série, encore lisible, ne doit pas les rouvrir.
+	reconnues map[string]time.Time
 	// partis : noms sortis du parc depuis le démarrage (machine supprimée
 	// ou renommée), pour que l'interface les cache tout de suite (§ 160).
 	partis map[string]bool
@@ -293,7 +296,7 @@ func Nouveau(ctx context.Context, opt Options) (*Moteur, error) {
 		Logger:        opt.Journal.With("composant", "promql"),
 		MaxSamples:    opt.MaxPoints,
 		Timeout:       opt.Delai,
-		LookbackDelta: 5 * time.Minute,
+		LookbackDelta: Rattrapage,
 		Parser:        analyseur, // fonctions permises + lag
 	})
 	if err := m.Recharger(ctx); err != nil {
@@ -891,6 +894,9 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 			// Sonde supprimée (dernière valeur lisible 5 min) ou machine
 			// supprimée / renommée (AgentMuet lit 24 h) : ignorée.
 			continue
+		}
+		if m.dejaReconnue(r.def.Nom, serieDe(etq, &r.def), ts) {
+			continue // « C'est moi » : sa série s'efface (SPEC § 606)
 		}
 		h := r.cle(empreinte(etq))
 		if vues[h] {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/url"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/servicesmetier"
 	"mirador-stack/internal/server/stockage/journaux"
@@ -605,6 +607,10 @@ type donneesIncident struct {
 	Logs                 []ligneLogIncident
 	Notes                []noteIncident
 	DebutFrise, FinFrise string
+	// AFermer : alertes d'un événement passé que « Clore » fermera, Vu :
+	// dernier changement affiché (SPEC § 606).
+	AFermer int
+	Vu      int64
 	// Jours : la fenêtre passe minuit, chaque heure est écrite avec son jour.
 	Jours bool
 	// Milieu : événements trop nombreux pour la frise (seulement dans la liste).
@@ -659,6 +665,17 @@ func (c *Console) pageIncident(q *req) {
 	}
 	inc.traduire(q.l)
 	d := donneesIncident{I: inc}
+	if c.opt.Alertes != nil && inc.EnCours() {
+		var as []alertes.Alerte
+		for _, a := range c.opt.Alertes.EnCours() {
+			if inc.contient(a.ID) {
+				as = append(as, a)
+			}
+		}
+		for _, e := range c.evenementsPasses(ctx, q.l, as, q.t) {
+			d.AFermer, d.Vu = d.AFermer+1, e.Vu
+		}
+	}
 	fin := inc.Fin
 	if fin.IsZero() {
 		fin = q.t
@@ -830,5 +847,34 @@ func (c *Console) postNoteIncident(q *req) {
 		}
 		return tx.Commit()
 	}()
+	if err == nil && suivi[0] == suiviClos {
+		ok, err = c.clore(q, inc)
+	}
 	c.retour(q, lien, err, ok)
+}
+
+// clore : un incident clos ferme ses alertes d'un événement passé (SPEC § 606).
+// Une panne encore là garde la sienne : le message le dit.
+func (c *Console) clore(q *req, inc *incident) (string, error) {
+	var ids []int64
+	for _, a := range inc.Alertes {
+		if a.Fin.IsZero() {
+			ids = append(ids, a.ID)
+		}
+	}
+	n, err := c.fermerEvenements(q, ids, "Incident clos")
+	switch reste := len(ids) - n; {
+	case err != nil:
+		return "", err
+	case reste > 0:
+		return fmt.Sprintf("incident clos ; %d alerte(s) encore en cours, à voir dans la page Alertes", reste), nil
+	case n > 0:
+		return fmt.Sprintf("incident clos ; %d alerte(s) fermée(s)", n), nil
+	}
+	return "incident clos", nil
+}
+
+// contient : cette alerte fait partie de l'incident.
+func (i *incident) contient(id int64) bool {
+	return slices.ContainsFunc(i.Alertes, func(a alerteIncident) bool { return a.ID == id })
 }

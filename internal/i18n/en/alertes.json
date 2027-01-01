@@ -1439,5 +1439,19 @@
   "événement(s)": "event(s)",
   "… %d de plus entre les deux, à lire plus bas": "… %d more in between, listed below",
   "← Plus récentes": "← Newer",
-  "⏳ Alertes ouvertes depuis 7 jours ou plus :": "⏳ Alerts open for 7 days or more:"
+  "⏳ Alertes ouvertes depuis 7 jours ou plus :": "⏳ Alerts open for 7 days or more:",
+  "C'est moi": "It's me",
+  "C'est moi, fermer l'alerte": "It's me, close the alert",
+  "Événement passé, rien n'est en panne. C'est vous ?": "Past event, nothing is down. Was it you?",
+  "Ferme l'alerte et garde votre nom. Si cela se reproduit, une nouvelle alerte partira.": "Closes the alert and keeps your name. If it happens again, a new alert will be sent.",
+  "Événement passé : l'alerte reste un jour pour être vue, puis se ferme.": "Past event: the alert stays for a day so it is seen, then closes.",
+  "Fin prévue": "Expected end",
+  "Se ferme seule aujourd'hui vers %s": "Closes by itself today around %s",
+  "Se ferme seule demain vers %s": "Closes by itself tomorrow around %s",
+  "alerte fermée : si cela se reproduit, une nouvelle alerte partira": "alert closed: if it happens again, a new alert will be sent",
+  "alerte déjà fermée, ou qui ne parle pas d'un événement passé": "alert already closed, or not about a past event",
+  "« Clore » ferme aussi %d alerte(s) d'un événement passé.": "\"Close\" also closes %d alert(s) about a past event.",
+  "incident clos ; %d alerte(s) encore en cours, à voir dans la page Alertes": "incident closed; %d alert(s) still active, see the Alerts page",
+  "incident clos ; %d alerte(s) fermée(s)": "incident closed; %d alert(s) closed",
+  "incident clos": "incident closed"
 }

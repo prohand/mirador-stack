@@ -212,12 +212,12 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 	}
 
-	// Comptes, droits et fichiers sensibles changés depuis moins de 24 h, et
-	// commandes sudo refusées dans l'heure (SPEC § 345 et 346).
+	// Comptes, droits et fichiers sensibles changés depuis moins de 24 h et pas
+	// reconnus (« C'est moi », SPEC § 606), et commandes sudo refusées dans l'heure (SPEC § 345 et 346).
 	// Une place par type et par machine : cent fichiers changés sur un site ne
 	// doivent pas cacher un nouveau fichier SUID, ni ce qui arrive ailleurs.
 	for _, typ := range changements.Cyber {
-		if l, err := changements.ListerType(ctx, s.db, typ, t.Add(-24*time.Hour), 10*maxSeriesCyber); err == nil {
+		if l, err := changements.AAlerter(ctx, s.db, typ, t, 10*maxSeriesCyber); err == nil {
 			total, par := 0, map[string]int{}
 			for _, c := range l {
 				if par[c.Machine]++; par[c.Machine] <= maxSeriesMachine && total < maxSeriesCyber {

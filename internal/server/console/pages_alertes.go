@@ -264,6 +264,8 @@ type donneesAlerte struct {
 	// Prochain : prochain contrôle de la règle, ici en clair (sur la page
 	// Alertes il n'apparaît qu'au survol, et pas sur téléphone).
 	Prochain *prochainControle
+	// Evenement : alerte d'un événement passé (SPEC § 606), sinon nil.
+	Evenement *evenementPasse
 	// NotesMachine : notes libres de la machine de l'alerte (SPEC § 248.1),
 	// montrées repliées sous « Que faire ? ».
 	NotesMachine string
@@ -422,6 +424,7 @@ func (c *Console) pageAlerte(q *req) {
 	})
 	if d.EnCours {
 		d.Prochain = c.prochainDe(a.Regle, q.t)
+		d.Evenement = c.evenementsPasses(q.r.Context(), q.l, []alertes.Alerte{a}, q.t)[a.ID]
 	}
 	d.Type = typeAttaque(cyber.TypeDeRegle(a.Regle, a.Etiquettes.Get)) // SPEC § 514
 	if a.Regle == "VMSansSauvegarde" && a.Etiquettes.Get("instance") != "" && a.Etiquettes.Get("id") != "" {
@@ -483,6 +486,16 @@ func (c *Console) postAlerte(q *req) {
 				}
 			}
 		}
+	case "reconnu":
+		// « C'est moi » sur un compte, des droits, un fichier ou une tâche
+		// (SPEC § 606). Pas de code : comme un silence court, cela ne cache
+		// que cette alerte-là, le nom reste écrit, et le même changement fait
+		// plus tard alerte de nouveau.
+		var n int
+		if n, err = c.fermerEvenements(q, []int64{id}, "C'est moi"); err == nil && n == 0 {
+			err = errors.New("alerte déjà fermée, ou qui ne parle pas d'un événement passé")
+		}
+		ok = "alerte fermée : si cela se reproduit, une nouvelle alerte partira"
 	case "acquitter":
 		// Durée de la prise en charge (SPEC § 30) : 4 h par défaut, 24 h, ou
 		// jusqu'à la fin de l'alerte ; ensuite, rappel si elle dure.

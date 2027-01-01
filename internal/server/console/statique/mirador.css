@@ -214,6 +214,7 @@ td.nombre, th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
 form.pile { display: flex; flex-direction: column; gap: .75rem; max-width: 580px; }
 form.pile.large { max-width: 920px; }
 form.ligne, .ligne { display: flex; gap: .6rem; flex-wrap: wrap; align-items: end; }
+form.cest-moi { align-items: center; margin-bottom: .8rem; }
 form.enligne { display: inline; }
 label { display: flex; flex-direction: column; gap: .3rem; font-size: 13px; font-weight: 500; color: var(--doux); }
 label.case { flex-direction: row; align-items: center; gap: .5rem; color: var(--texte); font-weight: 400; }

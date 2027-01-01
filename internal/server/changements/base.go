@@ -376,11 +376,16 @@ type Choix struct {
 	DebutDetail string // vide : tous
 	Depuis      time.Time
 	Max         int
+	// sansReconnus : sans ceux que « C'est moi » a fermés (SPEC § 606).
+	sansReconnus bool
 }
 
-const ouChoix = ` FROM changements WHERE type = ?1 AND le >= ?2 AND (?3 = '' OR machine = ?3) AND substr(detail, 1, length(?4)) = ?4`
+const ouChoix = ` FROM changements WHERE type = ?1 AND le >= ?2 AND (?3 = '' OR machine = ?3) AND substr(detail, 1, length(?4)) = ?4
+	AND (?5 = 0 OR reconnu = '')`
 
-func (f Choix) valeurs() []any { return []any{f.Type, f.Depuis.Unix(), f.Machine, f.DebutDetail} }
+func (f Choix) valeurs() []any {
+	return []any{f.Type, f.Depuis.Unix(), f.Machine, f.DebutDetail, f.sansReconnus}
+}
 
 // ListerChoix : les plus récents d'abord (Max lignes), et combien il y en a
 // en tout. Le compte n'est demandé que si la liste est pleine.
@@ -396,7 +401,7 @@ func ListerChoix(ctx context.Context, db *sql.DB, f Choix) ([]Changement, int, e
 
 func lister(ctx context.Context, db *sql.DB, f Choix) ([]Changement, error) {
 	rows, err := db.QueryContext(ctx, `SELECT id, machine, le, type, detail`+ouChoix+`
-		ORDER BY le DESC, id DESC LIMIT ?5`, append(f.valeurs(), f.Max)...)
+		ORDER BY le DESC, id DESC LIMIT ?6`, append(f.valeurs(), f.Max)...)
 	if err != nil {
 		return nil, err
 	}

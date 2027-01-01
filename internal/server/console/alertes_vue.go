@@ -40,6 +40,8 @@ type vueAlerte struct {
 	Verif *vueVerif
 	// Prochain : prochain contrôle de la règle (compte à rebours).
 	Prochain *prochainControle
+	// Evenement : alerte d'un événement passé (SPEC § 606), sinon nil.
+	Evenement *evenementPasse
 }
 
 // groupeAlertes : alertes d'une machine (ou d'une règle).
@@ -182,10 +184,13 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 		}
 	}
 	etiquettes := map[int64]labels.Labels{}
+	var passes map[int64]*evenementPasse
 	if c.opt.Alertes != nil {
-		for _, a := range c.opt.Alertes.EnCours() {
+		enCours := c.opt.Alertes.EnCours()
+		for _, a := range enCours {
 			etiquettes[a.ID] = a.Etiquettes
 		}
+		passes = c.evenementsPasses(ctx, l, enCours, t)
 	}
 	index := map[string]int{}
 	n := 0
@@ -215,7 +220,7 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 		if !slices.Contains(g.Gravites, r.Gravite) {
 			g.Gravites = append(g.Gravites, r.Gravite)
 		}
-		v := vueAlerte{resumeAlerte: r, Prochain: c.prochainDe(r.Regle, t)}
+		v := vueAlerte{resumeAlerte: r, Prochain: c.prochainDe(r.Regle, t), Evenement: passes[r.ID]}
 		if m, ok := parNom[r.Machine]; ok && r.Machine != "" {
 			v.Verif = c.verifMachineL(m, t, l)
 		}
