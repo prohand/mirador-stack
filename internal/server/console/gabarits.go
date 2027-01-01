@@ -1237,6 +1237,9 @@ func (c *Console) rendre(q *req, nom, titre, menu string, d any) {
 // le navigateur (Chrome, Edge) va chercher une page quand la souris
 // reste 200 ms sur son lien ; le clic l'affiche aussitôt. Les autres
 // navigateurs ignorent l'en-tête.
+// Un seul sélecteur CSS, jamais « href_matches » : WebKit relit chaque
+// motif d'adresse pour chaque lien ajouté (1,3 ms par lien), et la page
+// Requêtes HTTP s'y figeait (SPEC § 604).
 const fichierPrecharge = "precharge.json"
 
 // estPrecharge : requête de préchargement (pas encore une visite).

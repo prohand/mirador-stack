@@ -50,7 +50,7 @@ const enCours = new Map(), sessions = new Set();
 let numeroRequete = 0;
 // HTTP/2, comme le proxy conseillé (docs/proxy-inverse.md) : en HTTP/1.1, un
 // navigateur n'ouvre que 6 connexions par site, et chaque page en direct en
-// garde deux. Trois fenêtres suffisaient à bloquer la suivante (SPEC § 601).
+// garde deux : trois fenêtres en direct bloquent la suivante (SPEC § 601).
 function ouvrirHTTPS() {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "essai-"));
   const cle = path.join(dossier, "cle.pem"), cert = path.join(dossier, "cert.pem");

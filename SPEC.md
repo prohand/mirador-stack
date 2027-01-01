@@ -2008,7 +2008,7 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 - **Affiner** : les cinq sites, chemins et codes les plus présents, pour filtrer ou écarter (≠).
 - Calcul dans le navigateur, sur les 1 000 lignes gardées au plus, toutes les 5 s au plus. Rien ne bouge sous la souris ni sous le clavier. Replié au téléphone ; ailleurs, le choix est gardé dans le navigateur.
 - Corrigé au passage : le tableau de cette page était coupé à gauche, et son message « en attente » ne se voyait presque pas. Les codes et les noms de sites sont plus faciles à toucher (24 px).
-- Trafic web et Requêtes HTTP sont ajoutés à l'essai des navigateurs sur GitHub. Son relais passe en HTTP/2, comme le proxy conseillé : en HTTP/1.1, trois pages en direct prenaient les 6 connexions du navigateur et bloquaient la suivante. L'aide du proxy le dit, et l'essai explique maintenant pourquoi une page ne s'ouvre pas.
+- Trafic web et Requêtes HTTP sont ajoutés à l'essai des navigateurs sur GitHub. Son relais passe en HTTP/2, comme le proxy conseillé : en HTTP/1.1, trois pages en direct prennent les 6 connexions du navigateur et bloquent la suivante. (Ce n'était pas la cause du blocage vu sur GitHub : SPEC § 604.) L'aide du proxy le dit, et l'essai explique maintenant pourquoi une page ne s'ouvre pas.
 
 **Choix** : quatre tracés SVG, un par famille de codes, plutôt que 1 000 éléments. **Menaces** : tout est posé en texte, jamais en HTML. **Coût** : rien sur le serveur ni sur l'agent. **Limite** : le résumé parle des lignes affichées, pas de tout le trafic ; le titre le dit. **Tests** : `TestRequetesSauf`, `TestScriptMiradorParties`, essai dans les navigateurs (CI).
 
@@ -2027,3 +2027,11 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 - Pas de comparaison avec les 30 jours d'avant : ils ne sont plus gardés.
 
 **Choix** : un point par heure plutôt que toutes les 3 heures : 8 % plus long à ouvrir, mais la courbe va jusqu'à la dernière heure. **Menaces** : aucune nouvelle entrée. **Coût** (10 machines, 50 sites, 1 160 séries, 31 millions de points) : 2,2 s à la première ouverture, 5 ms ensuite. **Tests** : `TestTraficWebOrigine`, mesure `TestCoutTraficWeb`.
+
+## 604. Requêtes HTTP figée dans le moteur de Safari (trouvé par l'essai sur GitHub, 01/01) **[À valider]**
+
+- **Défaut** : dans le WebKit 27.2 de l'essai, la page Requêtes HTTP se figeait. Chaque lien ajouté coûtait 1,3 ms, et le direct en ajoute des centaines par seconde.
+- **Cause** : la règle de préchargement des pages (SPEC § 200) listait une vingtaine de motifs d'adresse. Ce moteur les relit tous pour chaque lien ajouté.
+- **Correction** : la même règle écrite avec un seul sélecteur CSS. Chrome et Edge préchargent toujours au survol, avec les mêmes exclusions ; les ancres d'une même page ne sont plus visées.
+
+**Choix** : garder la règle plutôt que de la retirer pour Safari (pas de tri par navigateur). **Limite** : mesuré dans le WebKit de Playwright, pas dans un vrai Safari. **Menaces** : mêmes adresses exclues (déconnexion, exports, flux, téléchargements), comparées sur 3 492 liens de 20 pages. **Coût** (400 liens ajoutés, WebKit sur GitHub) : 517 ms avant ; 26 ms avec un sélecteur court ; 14 ms sans aucune règle. Rien de plus sur le serveur ni sur l'agent. **Tests** : `TestPrechargement` refuse le retour d'un motif d'adresse ; essai des navigateurs.

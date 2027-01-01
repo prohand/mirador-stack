@@ -2,19 +2,7 @@
   "prefetch": [
     {
       "source": "document",
-      "where": {
-        "and": [
-          { "href_matches": "/*" },
-          { "not": { "href_matches": [
-            "/login*", "/logout*", "/first-admin*", "/setup*", "/account/oidc*",
-            "/data/*", "/fragments/*", "/static/*", "/mirador-health*",
-            "/*/live*", "/logs/stream*", "/logs/export*", "/audit.csv*", "/mail.csv*",
-            "/*/export*", "/settings/export*", "/settings/backups/download/*",
-            "/machines/msi*", "/explorer/data*", "/wall*"
-          ] } },
-          { "not": { "selector_matches": "[data-sans-prechargement], [download], [target], [rel~=nofollow]" } }
-        ]
-      },
+      "where": { "selector_matches": ":is(a[href^='/'], a[href^='?']):not([href^='//'], [href^='/login'], [href^='/logout'], [href^='/first-admin'], [href^='/setup'], [href^='/account/oidc'], [href^='/data/'], [href^='/fragments/'], [href^='/static/'], [href^='/mirador-health'], [href^='/logs/stream'], [href^='/audit.csv'], [href^='/mail.csv'], [href^='/settings/backups/download/'], [href^='/machines/msi'], [href^='/explorer/data'], [href^='/wall'], [href*='/live'], [href*='/export'], [data-sans-prechargement], [download], [target], [rel~=nofollow])" },
       "eagerness": "moderate"
     }
   ]
