@@ -2008,7 +2008,7 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 - **Affiner** : les cinq sites, chemins et codes les plus présents, pour filtrer ou écarter (≠).
 - Calcul dans le navigateur, sur les 1 000 lignes gardées au plus, toutes les 5 s au plus. Rien ne bouge sous la souris ni sous le clavier. Replié au téléphone ; ailleurs, le choix est gardé dans le navigateur.
 - Corrigé au passage : le tableau de cette page était coupé à gauche, et son message « en attente » ne se voyait presque pas. Les codes et les noms de sites sont plus faciles à toucher (24 px).
-- Trafic web et Requêtes HTTP sont ajoutés à l'essai des navigateurs sur GitHub.
+- Trafic web et Requêtes HTTP sont ajoutés à l'essai des navigateurs sur GitHub. Son relais passe en HTTP/2, comme le proxy conseillé : en HTTP/1.1, trois pages en direct prenaient les 6 connexions du navigateur et bloquaient la suivante. L'aide du proxy le dit, et l'essai explique maintenant pourquoi une page ne s'ouvre pas.
 
 **Choix** : quatre tracés SVG, un par famille de codes, plutôt que 1 000 éléments. **Menaces** : tout est posé en texte, jamais en HTML. **Coût** : rien sur le serveur ni sur l'agent. **Limite** : le résumé parle des lignes affichées, pas de tout le trafic ; le titre le dit. **Tests** : `TestRequetesSauf`, `TestScriptMiradorParties`, essai dans les navigateurs (CI).
 
