@@ -514,6 +514,9 @@ func fonctionsFR() template.FuncMap {
 		},
 		// nombre : entier avec espace fine entre les milliers (38 214).
 		"nombre": nombreLisible,
+		// Nombre à virgule montré sans elle, milliers séparés : « 6 604 » (SPEC § 596).
+		"arrondi":  func(x float64) string { return nombreLisible(int(math.Round(x))) },
+		"tailleDF": tailleDF,
 		// sorte : « sonde http » → « Sonde HTTP », « conteneur » → « Conteneur »
 		// (affichage seulement ; la valeur sert aux filtres).
 		"sorte": sorteLisible,
@@ -1455,6 +1458,20 @@ func arrondi3(v float64) float64 {
 	f, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 3, 64), 64)
 	return f
 }
+
+// tailleDF : taille écrite par « df -h » (« 65G / 105G », « 62% »), remise
+// comme les autres : « 65 Go / 105 Go », « 62 % » (SPEC § 596).
+func tailleDF(s string) string {
+	s = rePointDF.ReplaceAllString(s, "$1,$2")
+	s = reTailleDF.ReplaceAllString(s, "$1 ${2}o")
+	return rePourcentDF.ReplaceAllString(s, "$1 %")
+}
+
+var (
+	rePointDF    = regexp.MustCompile(`(\d)\.(\d)`)
+	reTailleDF   = regexp.MustCompile(`(\d)([KMGTP])\b`)
+	rePourcentDF = regexp.MustCompile(`(\d)%`)
+)
 
 func nombreLisible(n int) string {
 	s := strconv.Itoa(n)

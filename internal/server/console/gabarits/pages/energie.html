@@ -3,20 +3,20 @@
 {{if $d.Desactive}}<section class="carte"><p class="message">{{t "Cette page est désactivée. Un administrateur peut l'activer dans"}} <a href="/settings/features#energie">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}{{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
 <div class="vivant" id="energie-total" data-vivant="machines">{{if $d.NbComptes}}<section class="carte energie-total"><dl class="energie-chiffres">
-<div><dt>{{t "En ce moment"}}</dt><dd>{{if lt $d.Muets $d.NbComptes}}{{printf "%.0f" $d.Total}} W{{if $d.Muets}}<small>{{t "sans les appareils muets"}}</small>{{end}}{{else}}—{{end}}</dd></div>
-<div><dt>{{t "Moyenne, 24 h"}}</dt><dd>{{if lt $d.SansJour $d.NbComptes}}{{printf "%.0f" $d.TotalJour}} W{{else}}—{{end}}</dd></div>
-<div><dt>{{t "Par mois"}}</dt><dd>{{tf "%s kWh" (printf "%.0f" $d.ParMois)}}{{if $prix}}<small>{{decimale $d.CoutMois}} {{$devise}}</small>{{end}}</dd></div>
-<div><dt>{{t "Par an"}}</dt><dd>{{tf "%s kWh" (printf "%.0f" $d.ParAn)}}{{if $prix}}<small>{{printf "%.0f" $d.CoutAn}} {{$devise}}</small>{{end}}</dd></div></dl>
+<div><dt>{{t "En ce moment"}}</dt><dd>{{if lt $d.Muets $d.NbComptes}}{{arrondi $d.Total}} W{{if $d.Muets}}<small>{{t "sans les appareils muets"}}</small>{{end}}{{else}}—{{end}}</dd></div>
+<div><dt>{{t "Moyenne, 24 h"}}</dt><dd>{{if lt $d.SansJour $d.NbComptes}}{{arrondi $d.TotalJour}} W{{else}}—{{end}}</dd></div>
+<div><dt>{{t "Par mois"}}</dt><dd>{{tf "%s kWh" (arrondi $d.ParMois)}}{{if $prix}}<small>{{decimale $d.CoutMois}} {{$devise}}</small>{{end}}</dd></div>
+<div><dt>{{t "Par an"}}</dt><dd>{{tf "%s kWh" (arrondi $d.ParAn)}}{{if $prix}}<small>{{arrondi $d.CoutAn}} {{$devise}}</small>{{end}}</dd></div></dl>
 {{if $d.Courbe}}<div class="courbe-grande">{{$d.Courbe}}</div><p class="energie-axe"><small>{{if $d.Depuis.IsZero}}{{t "il y a 30 jours"}}{{else}}{{t "depuis le"}} {{date $d.Depuis}}{{end}}</small><small>{{tf "entre %s et %s W" (printf "%.0f" $d.Mini) (printf "%.0f" $d.Maxi)}}</small><small>{{t "maintenant"}}</small></p>{{end}}
 {{if and (not $prix) $.Admin}}<p class="aide">{{t "Pour voir le coût : donner le prix du kWh plus bas."}}</p>{{end}}</section>{{end}}</div>
 {{if $d.Sources}}<div class="vivant" id="energie-appareils" data-vivant="machines"><section class="carte"><h2>{{ic "eclair"}}{{t "Appareils"}}</h2>
 <div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre><thead><tr><th>{{t "Appareil"}}</th><th data-etat>{{t "Total"}}</th><th class="nombre">{{t "En ce moment"}}</th><th class="nombre">{{t "Charge"}}</th><th class="nombre">{{t "Moyenne, 24 h"}}</th><th class="nombre">{{t "Par mois"}}</th>{{if $prix}}<th class="nombre">{{t "Coût par mois"}}</th>{{end}}</tr></thead><tbody>
 {{range $d.Sources}}<tr><td><b><a href="{{lienMachine .Machine}}">{{.Machine}}</a></b> <small class="doux">{{if .Onduleur}}{{t "onduleur"}}{{with .Nom}} {{.}}{{end}}{{else}}{{t "carte de gestion"}}{{end}}</small></td>
 <td>{{if .SansNominal}}<span class="pastille attention">{{t "puissance à donner"}}</span>{{else if .Compte}}<span class="pastille ok">{{t "compté"}}{{if ge $d.NbComptes 2}} · {{printf "%.0f" .Part}} %{{end}}</span>{{else}}<span class="pastille">{{t "pas compté"}}</span>{{end}}</td>
-<td class="nombre">{{if ge .Watts 0.0}}{{printf "%.0f" .Watts}} W{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre">{{if ge .Watts 0.0}}{{arrondi .Watts}} W{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="nombre">{{if ge .Charge 0.0}}{{printf "%.0f" .Charge}} %{{else}}<span class="doux">—</span>{{end}}</td>
-<td class="nombre">{{if ge .Jour 0.0}}{{printf "%.0f" .Jour}} W{{else}}<span class="doux">—</span>{{end}}</td>
-<td class="nombre">{{if ge .Mois 0.0}}{{tf "%s kWh" (printf "%.0f" .ParMois)}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre">{{if ge .Jour 0.0}}{{arrondi .Jour}} W{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre">{{if ge .Mois 0.0}}{{tf "%s kWh" (arrondi .ParMois)}}{{else}}<span class="doux">—</span>{{end}}</td>
 {{if $prix}}<td class="nombre">{{if ge .Mois 0.0}}{{decimale .CoutMois}} {{$devise}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}</tr>
 {{end}}</tbody></table></div>
 <ul class="aide">{{if $d.NonComptes}}<li>{{t "Un serveur branché derrière un onduleur est déjà dans le chiffre de l'onduleur : sa carte de gestion n'est pas ajoutée au total. À changer plus bas s'il est branché ailleurs."}}</li>{{end}}

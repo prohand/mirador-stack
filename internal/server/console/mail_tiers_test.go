@@ -75,6 +75,12 @@ func TestMailTiers(t *testing.T) {
 		"Adresses qui envoient vos mails", "203.0.113.8", "Réglage automatique des logiciels", "autoconfig.example.org", ">Copier<",
 		time.Unix(T+5*86400, 0).In(fuseau.Load()).Format("02/01/2006")}, []string{"relais.example.com"})
 
+	// Le nombre à corriger se voit depuis tous les onglets (SPEC § 596) : trois
+	// en rouge (adresse, certificat expiré, envoi), un en orange.
+	for _, u := range []string{"/mail", "/mail?vue=etat"} {
+		pageContient(t, page(u), []string{`<span class="pastille erreur" title="3 à corriger · 1 à revoir">4</span>`}, nil)
+	}
+
 	// Règle de tri : le bandeau ne dit pas « livré dans la boîte ».
 	m := regexp.MustCompile(`/mail/message/\d+`).FindString(page("/mail"))
 	pageContient(t, page(m), []string{"Accepté, puis transféré à voleur@example.net", "Règles de tri", "Accepté pour alice@example.org", "Règle de tri : transféré à"}, []string{"Livré dans la boîte", "Livré à alice@example.org"})

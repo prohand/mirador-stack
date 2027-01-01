@@ -72,7 +72,7 @@ func TestResumeVueMachine(t *testing.T) {
 	}
 	attendu := "Alertes en cours|2|avertissements · 1 prise en charge|avert|alertes\n" +
 		"Paquets|3 à mettre à jour|dont 1 de sécurité · redémarrage nécessaire|avert|paquets\n" +
-		"Tâches planifiées|3 tâches|2 à regarder|critique|taches\n" +
+		"Tâches planifiées|3|2 à regarder|critique|taches\n" +
 		"À valider|3 éléments|3 modèles détectés|avert|modeles\n"
 	if b.String() != attendu {
 		t.Errorf("tuiles :\n%s\nattendu :\n%s", b.String(), attendu)

@@ -1,5 +1,7 @@
 {
   "%d %s": "%d %s",
+  "%d à corriger": "%d to fix",
+  "%d à revoir": "%d to review",
   "%d alerte(s)": "%d alert(s)",
   "%d alerte(s) critique(s) en cours": "%d critical alert(s) active",
   "%d alerte(s) en cours": "%d active alert(s)",
@@ -11,6 +13,7 @@
   "%d avertissement(s) en cours": "%d warning(s) active",
   "%d base(s)": "%d database(s)",
   "%d caractères": "%d characters",
+  "%d conteneur(s) arrêté(s)": "%d stopped container(s)",
   "%d critique(s)": "%d critical",
   "%d de plus, pas montrés.": "%d more, not shown.",
   "%d disques bientôt pleins": "%d disks almost full",

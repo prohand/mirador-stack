@@ -20,7 +20,7 @@ document.addEventListener("click", function (ev) {
 // Fondu sur le bord qui cache encore des onglets (retour du 20/11).
 (function () {
   // Rangées qui défilent au doigt sur téléphone (pastilles : SPEC § 342).
-  var DEFILE = ".onglets, .segment, .liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .cases-taches, .maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau";
+  var DEFILE = ".onglets, .segment, .liens-fiche, .rangee-defile, .kpis, .cases-etat, .resume-sauvegardes, .resume-systeme, .cases-taches, .maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau";
   function bords(nav) {
     var reste = nav.scrollWidth - nav.clientWidth;
     nav.classList.toggle("plus-g", reste > 2 && nav.scrollLeft > 2);
