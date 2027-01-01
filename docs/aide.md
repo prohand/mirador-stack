@@ -87,7 +87,9 @@ services attendus et vos modèles personnels. Ceux du fichier remplacent ceux du
 que le serveur ne connaît pas est signalée et laissée de côté.
 
 **Mots de passe et clés.** « Exporter sans les secrets » les remplace par `***`. Une adresse à tester qui contient un
-jeton est coupée avant le jeton dans les modèles : sur un autre serveur, saisissez-la à la main.
+jeton est toujours coupée avant le jeton. À l'import sur le même serveur, elle reprend son jeton. Sur un autre serveur,
+elle est signalée : saisissez-la dans l'interface. Un fichier exporté avec la version 0.59.0 ou avant peut encore contenir
+ce jeton dans la partie « config_agents ».
 
 **Ce qui n'est pas dedans** : comptes, sondes, tableaux, applications, IPAM, schéma réseau et intégrations. Pour changer
 de serveur, utilisez une [sauvegarde](sauvegarde-restauration.md), qui contient tout cela.
@@ -620,6 +622,10 @@ minute. Les seuils de tout le parc se retrouvent dans la page Modèles.
 
 Cela marche aussi pour OPNsense, le NAS Synology et les équipements UniFi : processeur, mémoire, disque, températures,
 pertes de paquets…
+
+Une alerte fournie par Mirador sans modèle (file d'attente des mails, sauvegarde trop ancienne, domaine qui expire…) a la
+même case. Son seuil vaut alors pour tout le parc. Si vous avez réécrit l'expression de la règle, « Régler » ouvre la
+règle.
 
 **Taille de la table d'états d'OPNsense.** L'alerte « table d'états presque pleine » compare avec 605 600 états. Votre
 pare-feu a peut-être une autre taille. Lancez cette commande sur OPNsense et lisez la ligne « states » :
@@ -1880,7 +1886,7 @@ C'est l'assistant root de l'agent qui lit `/etc/proxmox-backup/datastore.cfg` et
 un nœud Proxmox VE du parc la connaît.
 
 L'alerte *SauvegardePBSAncienne* part quand un groupe n'a pas de sauvegarde complète depuis 36 heures. Si vous sauvegardez
-une fois par semaine, allongez ce seuil dans Règles. Au-delà de 8 jours, le groupe est considéré comme abandonné (VM
+une fois par semaine, mettez 180 heures avec « Régler », sur la page de l'alerte. Au-delà de 8 jours, le groupe est considéré comme abandonné (VM
 supprimée, par exemple) et l'alerte s'arrête.
 
 Les tâches de PBS (nettoyage, vérification, élagage, synchronisation) sont sur la page Tâches planifiées. « syncjob A → B »

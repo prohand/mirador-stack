@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,12 +33,6 @@ type modeleAttribueExport struct {
 	Seuils map[string]float64  `json:"seuils,omitempty"`
 	Listes map[string][]string `json:"listes,omitempty"`
 }
-
-// reAdresseMasquee : adresse dont la partie secrète (« ?token=… ») a été
-// retirée par CibleSansSecret.
-var reAdresseMasquee = regexp.MustCompile(`(?i)https?://[^\s"]*…`)
-
-var errAdresseMasquee = errors.New("adresse avec un secret, retiré de l'export : à saisir à la main dans Modèles")
 
 // modelesActuels : ce que l'export contient. masquer faux : adresses entières,
 // pour les comparaisons de l'import seulement.
@@ -133,7 +126,7 @@ func (c *Console) importerModeles(ctx context.Context, q *req, x *modelesExport,
 			dejaLa(nom)
 			continue
 		}
-		if reAdresseMasquee.Match(brut) {
+		if adresseMasquee.Match(brut) {
 			err = errAdresseMasquee
 		} else {
 			err = modeles.EnregistrerPerso(ctx, c.db, m, q.qui(), q.t)
@@ -189,7 +182,7 @@ func (c *Console) importerModeles(ctx context.Context, q *req, x *modelesExport,
 		changes, echecs := 0, 0
 		for _, a := range parCible[cible] {
 			actuel := la[cible+" "+a.Modele]
-			err := rendreAdresses(&a, actuel)
+			err := rendreListes(&a, actuel)
 			if cleImport(a) != cleImport(actuel) {
 				e := errors.New("état invalide")
 				if a.Etat != "" { // vide : Definir retirerait le modèle
@@ -224,25 +217,19 @@ func (c *Console) importerModeles(ctx context.Context, q *req, x *modelesExport,
 	}
 }
 
-// rendreAdresses : une adresse masquée dans le fichier est remplacée par celle
-// d'ici si c'est la même ; sinon la ligne est laissée de côté et signalée.
-func rendreAdresses(a *modeleAttribueExport, actuel modeleAttribueExport) (err error) {
+// rendreListes : les adresses masquées des listes reprennent celles d'ici ;
+// une adresse sans correspondance est laissée de côté et signalée.
+func rendreListes(a *modeleAttribueExport, actuel modeleAttribueExport) (err error) {
 	a.Listes = maps.Clone(a.Listes)
 	for nom, l := range a.Listes {
-		var gardees []string
-		for _, ligne := range l {
-			if reAdresseMasquee.MatchString(ligne) && !slices.Contains(actuel.Listes[nom], ligne) {
-				i := slices.IndexFunc(actuel.Listes[nom], func(x string) bool { return essais.TexteSansSecret(x) == ligne })
-				if i < 0 {
-					err = errAdresseMasquee
-					continue
-				}
-				ligne = actuel.Listes[nom][i]
+		rendues, manque := rendreAdresses(l, actuel.Listes[nom])
+		gardees := []string{} // liste vide : pareil dans le fichier et en base
+		for i, ligne := range rendues {
+			if manque[i] {
+				err = errAdresseMasquee
+				continue
 			}
 			gardees = append(gardees, ligne)
-		}
-		if gardees == nil {
-			gardees = []string{} // liste vide : pareil dans le fichier et en base
 		}
 		a.Listes[nom] = gardees
 	}

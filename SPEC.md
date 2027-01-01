@@ -1848,3 +1848,27 @@ L'export disait « toute la configuration », mais les modèles appliqués et le
 **Limites** : une version plus ancienne refuse un fichier qui contient cette partie, comme pour les domaines. Les autres réglages cités plus haut restent hors de l'export.
 
 **Menaces** : mêmes droits qu'avant (administrateur, code 2FA ou mode administration). Chaque modèle et chaque seuil passe par les mêmes contrôles et le même journal d'audit que la page Modèles : un fichier retouché ne peut ni lancer une commande, ni sortir des bornes. Une adresse à tester avec un jeton (`?token=…`) est coupée dans les deux exports, avec ou sans secrets, car elle n'est pas chiffrée en base ; à l'import, celle d'ici est gardée si c'est la même, sinon la ligne est laissée et signalée. **Coût** : trois petites lectures de la base au moment de l'export, rien le reste du temps. **Tests** : `TestExportModeles`.
+
+## 590. Jeton d'une adresse testée, retiré de l'export des agents (demande du 01/01) **[À valider]**
+
+**Défaut** : une adresse web testée par un agent (`https://…?token=…`) était écrite en entier dans l'export, partie « config_agents », même « sans les secrets ». Vu par un essai. Il datait d'avant le § 589 ; le journal d'audit, lui, la masquait déjà.
+
+- **Export** : toute adresse est coupée avant « ? » dans la configuration des agents, avec ou sans secrets, comme au § 589. Elle n'est pas chiffrée en base : un fichier « secrets chiffrés » la montrerait en clair.
+- **Import** : l'adresse coupée reprend celle d'ici si c'est la même. Plusieurs adresses pareilles avec des jetons différents : reprises dans l'ordre s'il y en a autant, sinon refusé. Sans correspondance, la configuration de cette machine ou de ce groupe n'est pas changée, et le rapport le dit.
+- **Modèles (§ 589)** : même calcul. Deux adresses pareilles y recevaient le premier jeton ; corrigé avant publication.
+
+**Limites** : les fichiers déjà exportés gardent leur jeton, l'aide le dit. Une adresse avec des paramètres sans secret (`?module=x`) est coupée aussi : on ne sait pas les distinguer. **Menaces** : lecture d'un fichier d'export par quelqu'un d'autre ; envoi d'un jeton vers une autre adresse par un fichier retouché, impossible (le reste de l'adresse doit être le même). **Coût** : aucun hors de l'export et de l'import. **Tests** : `TestExportAdressesAgents`, `TestRendreAdresses`.
+
+## 591. « Régler » sur les alertes fournies par Mirador (demande du 01/01) **[À valider]**
+
+Le § 585 ne donnait la case « seuil » qu'aux alertes des modèles. Pour les autres, « Régler » ouvrait la règle et son PromQL.
+
+- **36 règles** ont maintenant la même case : sauvegarde trop ancienne, file des mails, domaine qui expire, horloge décalée, bases, trafic web, disque du serveur… Le seuil vaut pour tout le parc ; « Revenir à la valeur d'origine » rend exactement la règle fournie.
+- **Unités lisibles** : heures, jours, minutes, pour cent, Go, Mbit/s, au lieu de `36 * 3600` ou `2e9`.
+- **Textes** : douze alertes citaient leur seuil (« moins de 10 % libre ») et auraient menti une fois réglées. Elles donnent la valeur mesurée, ou ne citent plus de nombre. Corrigé au démarrage, sauf si vous aviez réécrit le texte.
+
+**Choix** : le nombre est changé dans la règle elle-même, rien de plus en base, et la page Règles montre la même chose. L'expression doit être celle d'origine, au nombre près : réécrite, le bouton ouvre la règle comme avant. Écarté : un seuil par machine (il faudrait réécrire les 36 expressions ; « Ne plus alerter pour » reste là).
+
+**Limites** : `SudoRefuse` et `TraficWebSilence` ont plusieurs nombres et gardent le lien vers la règle. Un seuil changé fait de la règle un choix de l'utilisateur : une correction future de son expression ne s'y appliquera pas, comme pour une règle modifiée à la main.
+
+**Menaces** : administrateur seulement, code 2FA ou mode administration, journal d'audit ; seul un nombre entre deux bornes entre dans l'expression, jamais du texte. **Coût** : aucune série ni requête de plus. **Tests** : `TestSeuilsFournis` (les 36 seuils, et toute nouvelle règle avec un nombre doit y être ou dire pourquoi), `TestTextesSansSeuil`, `TestReglerAlerteFournie`.

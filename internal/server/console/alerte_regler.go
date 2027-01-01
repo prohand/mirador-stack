@@ -27,6 +27,10 @@ type reglageAlerte struct {
 	Origine string // d'où vient la valeur d'aujourd'hui (modeles.SeuilDe)
 	Etendue modeles.Etendue
 	Lien    string // la règle, ou le modèle qui la gère
+	// Fournie : règle de Mirador sans modèle (SPEC § 591). Son seuil est dans
+	// la règle : il vaut pour tout le parc, sans choix « pour qui ».
+	Fournie bool
+	Dessous bool // Fournie : l'alerte part en dessous du seuil
 }
 
 // PourQui : choix coché au départ, là où la valeur est réglée aujourd'hui.
@@ -47,6 +51,13 @@ func (c *Console) reglageDeAlerte(ctx context.Context, a *alertes.Alerte, r aler
 	g := &reglageAlerte{Lien: "/rules/edit/" + url.PathEscape(r.Nom)}
 	mod, lien := modeleDeRegle(r)
 	if mod == nil {
+		if s, ok := alertes.SeuilDeRegle(r); ok {
+			g.Fournie, g.Dessous, g.Machine, g.Valeur = true, s.Dessous, a.Etiquettes.Get("instance"), s.Valeur
+			g.Param = &modeles.Parametre{Titre: s.Titre, Unite: s.Unite, Defaut: s.Defaut, Min: s.Min, Max: s.Max}
+			if s.Valeur != s.Defaut {
+				g.Origine = "parc"
+			}
+		}
 		return g
 	}
 	g.Lien = lien
@@ -94,6 +105,9 @@ func (c *Console) reglerAlerte(q *req, id int64) (string, error) {
 	if g.Param == nil {
 		return "", errors.New("cette alerte n'a pas de seuil à régler ici")
 	}
+	if g.Fournie {
+		return c.reglerFournie(q, r, g)
+	}
 	// Portées à changer : celle choisie, puis les plus précises de cette
 	// machine, retirées, sinon son réglage à elle cacherait le nouveau.
 	portees := []string{modeles.PorteeMachine(g.ID)}
@@ -132,6 +146,29 @@ func (c *Console) reglerAlerte(q *req, id int64) (string, error) {
 		return "", err
 	}
 	return q.Tf("seuil de %s : %s, %s (pris en compte sous une minute)", g.Machine, valeurUnite(q.l, x, g.Param.Unite), q.T(phraseOrigine[origine])), nil
+}
+
+// reglerFournie : le seuil d'une règle de Mirador, changé dans la règle.
+func (c *Console) reglerFournie(q *req, r alertes.Regle, g *reglageAlerte) (string, error) {
+	v := g.Param.Defaut
+	if q.r.PostFormValue("origine") == "" {
+		var err error
+		if v, err = (&modeles.Modele{Parametres: []modeles.Parametre{*g.Param}}).LireValeur("", q.r.PostFormValue("seuil")); err != nil {
+			return "", err
+		}
+	}
+	r, err := alertes.AvecSeuil(r, v)
+	if err != nil {
+		return "", err
+	}
+	if _, err := alertes.Enregistrer(q.r.Context(), c.db, []alertes.Regle{r}, q.qui(), q.t); err != nil {
+		return "", err
+	}
+	origine := "parc"
+	if v == g.Param.Defaut {
+		origine = ""
+	}
+	return q.Tf("seuil : %s, %s (pris en compte sous une minute)", valeurUnite(q.l, v, g.Param.Unite), q.T(phraseOrigine[origine])), nil
 }
 
 // valeurUnite : « 15 % », « 20 jours », « 1,5 ».

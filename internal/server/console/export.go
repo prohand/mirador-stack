@@ -170,6 +170,7 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 				if !avecSecrets {
 					secrets.Masquer(doc) // mots de passe SNMP / UniFi chiffrés → « *** »
 				}
+				masquerAdressesConfig(doc) // « ?token=… » : jamais chiffré, donc retiré des deux exports (SPEC § 590)
 				cf.ConfigAgents[p] = doc
 			}
 		}
@@ -498,7 +499,12 @@ func (c *Console) postImporterConfiguration(q *req) {
 				if c.db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, "config_agent:"+portee).Scan(&brut) == nil {
 					_ = json.Unmarshal([]byte(brut), &actuel)
 				}
-				garde, err := secrets.Garder(doc, actuel)
+				// Adresses d'abord : un secret n'est gardé que pour la même adresse.
+				err := reprendreAdresses(doc, actuel)
+				var garde any
+				if err == nil {
+					garde, err = secrets.Garder(doc, actuel)
+				}
 				if err == nil {
 					err = flotte.ChiffrerSecretsConfig(c.opt.Cle, garde)
 				}

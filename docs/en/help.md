@@ -83,8 +83,10 @@ doesn't duplicate anything.
 expected services and your custom templates. Those in the file replace the server's; the others stay. A machine the server
 doesn't know is reported and left aside.
 
-**Passwords and keys.** “Export without secrets” replaces them with `***`. In templates, an address to test that
-contains a token is cut before the token: on another server, enter it by hand.
+**Passwords and keys.** “Export without secrets” replaces them with `***`. An address to test that contains a
+token is always cut before the token. When you import on the same server, it gets its token back. On another server, it
+is reported: enter it in the interface. A file exported with version 0.59.0 or earlier may still contain this token in
+the “config_agents” part.
 
 **What isn't in it**: accounts, probes, dashboards, applications, IPAM, network diagram and integrations. To move to
 another server, use a [backup](backup-restore.md), which includes all of it.
@@ -604,6 +606,9 @@ keep it. “Back to the original value” cancels your setting. The change appli
 fleet are on the Templates page.
 
 This also works for OPNsense, the Synology NAS and UniFi devices: processor, memory, disk, temperatures, packet loss…
+
+An alert supplied by Mirador without a template (mail queue, backup too old, domain about to expire…) has the same box.
+Its threshold then applies to the whole fleet. If you rewrote the rule's expression, “Set up” opens the rule.
 
 **Size of the OPNsense state table.** The “state table almost full” alert compares with 605,600 states. Your firewall may
 have another size. Run this command on OPNsense and read the “states” line:
@@ -1827,7 +1832,7 @@ named after the comment you gave it in PBS. Without a comment, it takes the name
 fleet knows it.
 
 The *SauvegardePBSAncienne* alert is sent when a group has had no complete backup for 36 hours. If you back up once a week,
-raise this threshold in Rules. After 8 days the group is considered abandoned (a deleted VM, for example) and the alert
+set 180 hours with “Set up”, on the alert's page. After 8 days the group is considered abandoned (a deleted VM, for example) and the alert
 stops.
 
 PBS tasks (garbage collection, verify, prune, sync) are on the Scheduled tasks page. “syncjob A → B” is a copy between two

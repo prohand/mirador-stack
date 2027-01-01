@@ -85,7 +85,7 @@
   "Admin": "Admin",
   "admin": "admin",
   "admin(s)": "admin(s)",
-  "adresse avec un secret, retiré de l'export : à saisir à la main dans Modèles": "address with a secret, removed from the export: enter it by hand in Templates",
+  "adresse avec un secret, retiré de l'export : à saisir dans l'interface": "address with a secret, removed from the export: enter it in the interface",
   "adresse connue modifiée : %s": "known address updated: %s",
   "Adresse d'ingestion (agents)": "Ingestion address (agents)",
   "adresse d'ingestion : https://hôte ou https://hôte:port attendu (sans chemin)": "ingestion address: https://host or https://host:port expected (no path)",

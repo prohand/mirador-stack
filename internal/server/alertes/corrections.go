@@ -417,6 +417,10 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 		}
 	}
 	majuscules := textesAvantMajuscule()
+	fournies := map[string]Regle{}
+	for _, r := range ReglesMirador() {
+		fournies[r.Nom] = r
+	}
 	for _, r := range regles {
 		corrigee := majusculeRegle(&r, majuscules) // d'abord : les notes sont comparées plus bas
 		if nouvelle, note, ok := corrigerExpr(r.Expr); ok {
@@ -462,6 +466,7 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 				r.Description, corrigee = c.descr, true
 			}
 		}
+		corrigee = corrigerTexteSeuil(&r, fournies) || corrigee // en dernier : l'expression est à jour
 		if corrigee {
 			aCorriger = append(aCorriger, r)
 		}

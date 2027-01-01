@@ -120,7 +120,7 @@ func ReglesMirador() []Regle {
 				"existe, chaque écriture de la VM va dans un fichier à part qui grossit sans fin et la ralentit ; " +
 				"il peut remplir la banque de données. Que faire : le supprimer (ou le fusionner) une fois le " +
 				"changement validé ; un point de contrôle de « récupération » laissé par un logiciel de sauvegarde " +
-				"se supprime aussi. Seuil : 7 jours.",
+				"se supprime aussi.",
 			Note: "SPEC § 214.8"}),
 		// Proxmox par l'agent (SPEC § 23.7) : invités lus dans les cgroups,
 		// noms par l'assistant root. Sans nœud Proxmox, ces règles ne voient rien.
@@ -325,9 +325,9 @@ func ReglesMirador() []Regle {
 				`and (time() - mirador_pbs_groupe_derniere_timestamp_seconds) < 8 * 86400`,
 			Pour:    Duree(30 * time.Minute),
 			Gravite: Avertissement,
-			Resume:  "Pas de sauvegarde de {{ $labels.groupe }} depuis plus de 36 h sur {{ $labels.instance }} (datastore {{ $labels.datastore }})",
+			Resume:  "Pas de sauvegarde de {{ $labels.groupe }} depuis {{ $value | humanizeDuration }} sur {{ $labels.instance }} (datastore {{ $labels.datastore }})",
 			Description: "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. " +
-				"Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver)."}),
+				"Sauvegarde hebdomadaire : allonger le seuil avec « Régler », ou désactiver la règle."}),
 		// Veeam Backup & Replication et Commvault (SPEC § 257), lus par un
 		// collecteur : serveur illisible, dépôt presque plein ou hors ligne.
 		// Les travaux eux-mêmes sont des tâches (règles des tâches suivies).
@@ -343,7 +343,7 @@ func ReglesMirador() []Regle {
 				`and ignoring (type) mirador_depot_octets{type="total"} > 0`,
 			Pour:        Duree(30 * time.Minute),
 			Gravite:     Avertissement,
-			Resume:      "Dépôt {{ $labels.depot }} de {{ $labels.instance }} presque plein (moins de 10 % libres)",
+			Resume:      "Dépôt {{ $labels.depot }} de {{ $labels.instance }} presque plein ({{ $value | humanizePercentage }} libres)",
 			Description: "Place libre du dépôt (Veeam) ou du pool de stockage (Commvault), lue par l'API du serveur de sauvegarde. Plein, les prochaines sauvegardes échouent.",
 			Note:        "SPEC § 257"}),
 		m(Regle{Nom: "DepotSauvegardeHorsLigne", Groupe: "taches", Intervalle: Duree(5 * time.Minute),
@@ -406,7 +406,7 @@ func ReglesMirador() []Regle {
 			Pour:    Duree(10 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "Dernière sauvegarde réussie il y a {{ $value | humanizeDuration }}",
-			Description: "Aucune sauvegarde réussie depuis plus de 26 h (planifiée chaque nuit). Voir la commande " +
+			Description: "Une sauvegarde est planifiée chaque nuit, et aucune n'a réussi depuis. Voir la commande " +
 				"« sauvegardes » du serveur."}),
 		m(Regle{Nom: "SauvegardeEnEchec", Groupe: "mirador",
 			Expr:    `mirador_sauvegarde_derniere_en_echec == 1`,
@@ -753,7 +753,7 @@ func ReglesMirador() []Regle {
 			Expr: `max by (serveur, boite) (mirador_mail_boite_ratio) >= 0.95`, Pour: Duree(10 * time.Minute),
 			Gravite:     Avertissement,
 			Resume:      "Boîte mail presque pleine : {{ $labels.boite }}",
-			Description: "Plus de 95 % de sa limite : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite sur le serveur de messagerie.",
+			Description: "Sa limite est presque atteinte : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite sur le serveur de messagerie.",
 			Note:        "SPEC § 375"}),
 		// Bases de données (SPEC § 406) : PostgreSQL et MySQL / MariaDB lus par
 		// leur exporteur. Sans base suivie, ces règles ne voient rien.
@@ -804,7 +804,7 @@ func ReglesMirador() []Regle {
 			Pour:    Duree(30 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "La base {{ $labels.datname }} de {{ $labels.instance }} a pris {{ $value | humanize1024 }}o en un jour",
-			Description: "Plus de la moitié de sa taille d'hier, et plus de 2 Go. Causes courantes : import, journal d'une application jamais vidé, " +
+			Description: "Plus de la moitié de sa taille d'hier. Causes courantes : import, journal d'une application jamais vidé, " +
 				"nettoyage (VACUUM) bloqué par une transaction oubliée. Que faire : chercher la table qui grossit avant que le disque soit plein. " +
 				"Import voulu : rien à faire, l'alerte se ferme le lendemain.",
 			Note: "SPEC § 423"}),
@@ -857,7 +857,7 @@ func ReglesMirador() []Regle {
 			Pour:    Duree(30 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "La base {{ $labels.chemin }} de {{ $labels.instance }} a pris {{ $value | humanize1024 }}o en un jour",
-			Description: "Base SQLite ou DuckDB : plus de la moitié de sa taille d'hier, et plus de 2 Go. Causes courantes : import, historique jamais nettoyé. " +
+			Description: "Base SQLite ou DuckDB : plus de la moitié de sa taille d'hier. Causes courantes : import, historique jamais nettoyé. " +
 				"Que faire : régler la durée de conservation dans l'application avant que le disque soit plein. Import voulu : rien à faire, l'alerte se ferme le lendemain.",
 			Note: "SPEC § 427"}),
 		m(Regle{Nom: "JournalBaseGonfle", Groupe: "bases",
@@ -964,7 +964,7 @@ func ReglesMirador() []Regle {
 			Expr:        `mirador_disque_libre_octets / mirador_disque_total_octets < 0.10`,
 			Pour:        Duree(10 * time.Minute),
 			Gravite:     Critique,
-			Resume:      "Disque des données de mirador-server : moins de 10 % libre",
+			Resume:      "Disque des données de mirador-server : {{ $value | humanizePercentage }} libre",
 			Description: "Réduire la rétention ou le plafond de stockage, ou agrandir le disque du VPS."}),
 		m(Regle{Nom: "EvaluationAlertesLente", Groupe: "mirador",
 			Expr:    `mirador_alertes_duree_cycle_secondes > 10`,
@@ -989,7 +989,7 @@ func ReglesMirador() []Regle {
 			Pour:    Duree(15 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "Disque {{ $labels.device }} lent sur {{ $labels.instance }} : {{ $value | humanizeDuration }} par opération",
-			Description: "Temps moyen d'une lecture ou écriture (/proc/diskstats) au-dessus de 200 ms pendant 15 min. " +
+			Description: "Temps moyen d'une lecture ou écriture (/proc/diskstats) trop long pendant 15 min. " +
 				"Souvent un disque qui fatigue (voir SMART), un NAS ou un stockage réseau saturé, ou une sauvegarde " +
 				"lourde. Que faire : regarder la page de la machine (onglet Disques) et smartctl -a."}),
 		// Steal (SPEC § 540) : 5 min au-dessus de 10 %, fin sous 5 %.
@@ -1031,7 +1031,7 @@ func ReglesMirador() []Regle {
 				Pour:    Duree(30 * time.Minute),
 				Gravite: Avertissement,
 				Resume:  "Le conteneur {{ $labels.name }} de {{ $labels.instance }} échange {{ $value | humanize }}bit/s depuis 30 min",
-				Description: "Reçu + envoyé par le conteneur, au-dessus de 50 Mbit/s pendant 30 min. Normal pour une " +
+				Description: "Reçu + envoyé par le conteneur. Normal pour une " +
 					"sauvegarde ou un téléchargement ; sinon, voir la page Bande passante et les logs du conteneur.",
 				Note: "Demande du 30/11 : désactivée par défaut ; seuil réglable dans Règles"})
 			r.Active = false
@@ -1048,7 +1048,7 @@ func ReglesMirador() []Regle {
 			Pour:    Duree(5 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) répond {{ $value | humanize }} % d'erreurs 5xx",
-			Description: "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir les requêtes " +
+			Description: "Trop de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir les requêtes " +
 				"en erreur (bouton en haut de l'alerte, page Trafic web › Requêtes HTTP) et les logs de l'application derrière le proxy."}),
 		m(Regle{Nom: "TraficWebLent", Groupe: "web",
 			Expr: `histogram_quantile(0.95, sum by (instance, site, serveur, le) (rate(mirador_web_duree_secondes_bucket[10m]))) > 0.8` +
@@ -1056,7 +1056,7 @@ func ReglesMirador() []Regle {
 			Pour:    Duree(10 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) est lent : p95 à {{ $value | humanizeDuration }}",
-			Description: "95 % des requêtes répondent en moins de cette durée ; seuil : 800 ms pendant 10 min (au moins " +
+			Description: "95 % des requêtes répondent en moins de cette durée, depuis 10 min (au moins " +
 				"10 requêtes par minute). Seulement si le journal d'accès donne la durée."}),
 		// Silence : comparé à la veille ; seulement si l'agent envoie encore
 		// l'état de ses sources (agent arrêté : autre alerte ; machine exclue
