@@ -51,6 +51,7 @@ let numeroRequete = 0;
 // HTTP/2, comme le proxy conseillé (docs/proxy-inverse.md) : en HTTP/1.1, un
 // navigateur n'ouvre que 6 connexions par site, et chaque page en direct en
 // garde deux. Trois fenêtres suffisaient à bloquer la suivante (SPEC § 601).
+let regle = null, tour = 0; // LAB : règle de préchargement servie
 function ouvrirHTTPS() {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "essai-"));
   const cle = path.join(dossier, "cle.pem"), cert = path.join(dossier, "cert.pem");
@@ -68,6 +69,8 @@ function ouvrirHTTPS() {
     const suite = http.request({ host: hote, port, method: q.method, path: q.url, headers: entetes }, (s) => {
       dit.statut = s.statusCode;
       for (const k of ["connection", "keep-alive", "transfer-encoding"]) { delete s.headers[k]; } // interdits en HTTP/2
+      if (s.headers["speculation-rules"]) { if (regle === "sans") { delete s.headers["speculation-rules"]; } else if (regle) { s.headers["speculation-rules"] = '"/static/precharge.json?t=' + tour + '"'; } }
+      if (q.url.startsWith("/static/precharge.json")) { console.log("       (règle demandée)"); if (regle && regle !== "sans") { s.resume(); delete s.headers["content-length"]; delete s.headers["content-encoding"]; s.headers["cache-control"] = "no-store"; r.writeHead(200, s.headers); r.end(JSON.stringify(regle)); return; } }
       r.writeHead(s.statusCode, s.headers);
       s.pipe(r);
     });
@@ -387,36 +390,28 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   };
   const borne = (x, n) => Promise.race([x, dors(n).then(() => "TROP LONG")]);
   dire(sh("fc-list | wc -l; fc-match sans-serif; fc-match emoji; fc-match ':lang=zh'; ls /etc/fonts/conf.d | wc -l"));
-  // 1. Ingrédients, sur une page sans direct.
-  {
-    const [cx, p] = await ouvre("/rules");
-    await p.evaluate(() => { window.lab = (html, n, style) => { const t = document.createElement("table"); t.className = "rq-tab"; const b = document.createElement("tbody"); t.appendChild(b); document.body.appendChild(t);
-      if (style) { t.setAttribute("style", style); } const a = performance.now(); for (let i = 0; i < n; i++) { const r = document.createElement("tr"); r.innerHTML = "<td>" + html.replace(/#N/g, i) + "</td>"; b.appendChild(r); } t.offsetHeight; const d = performance.now() - a; t.remove(); return Math.round(d); }; });
-    const ico = '<a class="fiche-icone" href="/x"><svg class="icone"><use href="#i-cible"></use></svg></a>';
-    for (const [n, h, st] of [["lettres", "198.51.100.#N"], ["lettres, police système", "198.51.100.#N", "font-family:sans-serif"], ["lettres, sans chiffres alignés", "198.51.100.#N", "font-variant-numeric:normal"],
-      ["drapeau", "🇫🇷"], ["émoji simple", "😀"], ["icône svg", ico], ["tiret long", "—"], ["points …", "/v1/…#N"], ["lien pointillé", '<a class="rq-f" href="/x">abc#N</a>'], ["pastille", '<a class="rq-c rq-2" href="/x">200</a>'], ["gras", "<b>abc#N</b>"]]) {
-      dire(n.padEnd(32), "100 lignes :", await borne(p.evaluate(([h, st]) => lab(h, 100, st), [h, st]), 30000), "ms, puis", await borne(p.evaluate(([h, st]) => lab(h, 100, st), [h, st]), 30000), "ms");
-    }
-    await borne(cx.close(), 5000);
-  }
-  // 2. La vraie page : quelle instruction attend, et avec quoi en moins.
-  const espion = (p) => p.addInitScript(() => {
-    const suivre = (o, k) => { const d = Object.getOwnPropertyDescriptor(o, k); if (!d) { return; } const g = d.get ? "get" : "value", f = d[g];
-      d[g] = function (...x) { const a = performance.now(), r = f.apply(this, x), t = performance.now() - a; if (t > 40) { console.log("LAB lent : " + k + " " + Math.round(t) + " ms sur " + (this.className || this.nodeName) + " " + String(new Error().stack).split("\n").slice(1, 4).join(" < ").slice(0, 200)); } return r; }; Object.defineProperty(o, k, d); };
-    for (const k of ["insertBefore", "appendChild", "removeChild", "contains", "textContent"]) { suivre(Node.prototype, k); }
-    for (const k of ["clientWidth", "scrollWidth", "getBoundingClientRect", "remove", "append", "setAttribute", "className", "querySelector"]) { suivre(Element.prototype, k); }
-    for (const k of ["offsetHeight", "offsetWidth", "innerText", "hidden", "title", "focus"]) { suivre(HTMLElement.prototype, k); }
-    suivre(Document.prototype, "activeElement"); suivre(Document.prototype, "createElement"); suivre(Document.prototype, "importNode");
-    const A = EventSource.prototype.addEventListener; let n = 0;
-    EventSource.prototype.addEventListener = function (k, f, o) { return A.call(this, k, function (e) { const a = performance.now(); f.call(this, e); const d = performance.now() - a; if (n++ < 8) { console.log("LAB " + k + " en " + Math.round(d) + " ms"); } }, o); };
-  });
-  for (const [nom, c] of [["page normale", ""], ["sans icônes", ".rq-tab svg{display:none!important}"], ["sans drapeaux", ".rq-pays{display:none!important}"], ["sans client", ".rq-cl{display:none!important}"],
-    ["police système", "*{font-family:sans-serif!important}"], ["sans chiffres alignés", "*{font-variant-numeric:normal!important}"], ["sans en-tête collé", ".rq-tab th{position:static!important}"], ["sans pointillés", ".rq-tab a{border:0!important}"]]) {
+
+  const entiere = JSON.parse(fs.readFileSync("internal/server/console/statique/precharge.json", "utf8"));
+  const avec = (where) => ({ prefetch: [{ source: "document", where, eagerness: "moderate" }] });
+  const href = entiere.prefetch[0].where.and.slice(0, 2), choix = entiere.prefetch[0].where.and[2];
+  for (const [nom, r] of [["règle actuelle", null], ["aucune règle", "sans"], ["adresses seules, sans sélecteur", avec({ and: href })], ["sélecteur seul", avec({ and: [{ href_matches: "/*" }, choix] })],
+    ["tout, le plus simple", avec({ href_matches: "/*" })], ["liens du menu seulement", avec({ selector_matches: "nav a" })], ["règle actuelle, encore", entiere]]) {
+    regle = r; tour++;
     dire("==", nom);
-    const [cx, p] = await ouvre("/web-traffic/requests", async (p) => { await espion(p); if (c) { await css(c)(p); } });
-    await dors(4000);
-    dire("  lignes :", await borne(p.evaluate(() => document.querySelectorAll(".rq-tab tbody tr").length), 8000));
+    const [cx, p] = await ouvre("/rules");
+    await dors(1000);
+    const t = await borne(p.evaluate(() => { const mesure = (n, attr) => { const t = document.createElement("table"), b = document.createElement("tbody"); t.appendChild(b); document.body.appendChild(t); const a = performance.now();
+      for (let i = 0; i < n; i++) { const r = document.createElement("tr"); r.innerHTML = '<td><a href="/x?n=' + i + '"' + attr + ">abc</a></td>"; b.appendChild(r); } t.offsetHeight; const d = performance.now() - a; t.remove(); return Math.round(d); };
+      return [100, 200, 400].map((n) => n + " liens " + mesure(n, "") + " ms").concat("100 liens exclus " + mesure(100, " data-sans-prechargement") + " ms").join(", "); }), 40000);
+    dire("   ", t);
     await borne(cx.close(), 5000);
+    const [cy, q] = await ouvre("/web-traffic/requests", (p) => p.addInitScript(() => {
+      const A = EventSource.prototype.addEventListener; let n = 0;
+      EventSource.prototype.addEventListener = function (k, f, o) { return A.call(this, k, function (e) { const a = performance.now(); f.call(this, e); const d = performance.now() - a; if (k !== "ouvert" && n++ < 4) { console.log("LAB " + k + " en " + Math.round(d) + " ms"); } }, o); };
+    }));
+    await dors(4000);
+    dire("    lignes :", await borne(q.evaluate(() => document.querySelectorAll(".rq-tab tbody tr").length), 8000));
+    await borne(cy.close(), 5000);
   }
   process.exit(1);
 // Liens et accessibilité (SPEC § 561) : une fois, avant les autres pages.
