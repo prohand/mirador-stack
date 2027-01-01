@@ -90,9 +90,9 @@ func TestPartiesDesRegles(t *testing.T) {
 	b := banc564(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, "/rules")
-	mes := entre(t, corps, ">Mes règles ", ">Fournies par Mirador<")
-	fournies := entre(t, corps, ">Fournies par Mirador<", ">Posées par les modèles ")
-	poses := entre(t, corps, ">Posées par les modèles ", `id="regles-sans-objet"`)
+	mes := entre(t, corps, ">Mes règles ", ">Générales ")
+	fournies := entre(t, corps, ">Générales ", ">Par type de machine ")
+	poses := entre(t, corps, ">Par type de machine ", `id="regles-sans-objet"`)
 	rien := entre(t, corps, `id="regles-sans-objet"`, "</section>")
 	for _, x := range []struct{ ou, texte, nom string }{
 		{"mes", mes, "/rules/edit/MaRegle"}, {"mes", mes, "/rules/edit/RegleImportee"}, {"mes", mes, "<strong>Sources muettes</strong>"},

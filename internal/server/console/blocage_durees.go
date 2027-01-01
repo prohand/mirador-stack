@@ -52,10 +52,13 @@ func (r *ReglageBlocage) bloquer(l *[]AjoutBlocage, ip, qui, choix string, t tim
 			passees[k] = p
 		}
 	}
-	deja := passees[ip].N
+	deja, depuis := passees[ip].N, t.Unix()
 	for _, a := range *l {
 		if a.IP == ip && a.Jusqu > t.Unix() {
 			deja = deja - 1
+			if a.Depuis > 0 { // prolongé : toujours le même blocage
+				depuis = a.Depuis
+			}
 		}
 	}
 	fin, err := finBlocage(choix, deja, t)
@@ -74,7 +77,7 @@ func (r *ReglageBlocage) bloquer(l *[]AjoutBlocage, ip, qui, choix string, t tim
 	}
 	passees[ip] = PasseeBlocage{N: max(deja, 0) + 1, Fin: fin}
 	r.Passees = passees
-	*l = ajouterBlocage(*l, AjoutBlocage{IP: ip, Jusqu: fin, Par: qui}, t, place)
+	*l = ajouterBlocage(*l, AjoutBlocage{IP: ip, Jusqu: fin, Par: qui, Depuis: depuis}, t, place)
 	return nil
 }
 

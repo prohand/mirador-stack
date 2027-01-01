@@ -293,7 +293,7 @@
 - **Mesures** : 2,3 ms de lecture à l'affichage d'une telle alerte (base de 450 000 changements), 10 à 20 ms par clic. Mémoire : rien de gardé au-delà de 6 min. Disque : une colonne presque toujours vide.
 - **À mettre à jour** : le serveur seulement.
 
-## Autorités P-256, publication, nouvelle clé et menu « ⋯ » (SPEC § 607 et 608) **[À valider]**
+## Autorités P-256, publication, nouvelle clé et menu « ⋯ » (SPEC § 607 et 608) **[Validé le 01/01]**
 
 - Les sondes HTTPS signalent les sites que Chrome refusera le 15 mars 2027, à cause de leur autorité de certification.
 - Publication : message clair si le mauvais fichier est dans le secret de la nouvelle clé.
@@ -302,14 +302,22 @@
 - **Mesures** : 25 ns par essai d'une sonde HTTPS, aucune mémoire allouée ; une série de plus par site concerné, aucune pour les autres. Disque : rien pour un parc sans site concerné.
 - **À mettre à jour** : le serveur, puis les collecteurs (pour les sondes faites depuis eux).
 
+## Alerte d'une adresse bloquée, titres de la page Règles (SPEC § 609) **[À valider]**
+
+- Bloquer une adresse ferme ses alertes « Attaques web » et « Connexions Windows ratées ».
+- Si elle arrive encore 20 min après, une alerte à part le dit : « Adresse bloquée qui passe encore ».
+- Page Règles : « Générales » et « Par type de machine » remplacent les deux anciens titres.
+- **Mesures** : 1,5 ms par minute avec 500 adresses bloquées et 100 attaquants, rien sans attaque ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Mémoire : une date par adresse publiée (2 000 au plus). Disque : quelques octets par blocage.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 01/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605) et 0.62.0 (01/01, SPEC § 606). Le détail des versions est dans les Releases GitHub.
-- **Nouvelle clé de signature** : 0.62.0 est la première version signée des deux façons. Serveur et `mirador-maj-serveur` prêts ; les agents, déjà à jour quand la clé a été annoncée, la prendront à la prochaine version.
-- **À publier** : SPEC § 607 et 608.
-- **À valider** : SPEC § 582 à 598, § 607 et 608. § 491 à 581 sont validés le 31/12, § 599 à 606 le 01/01.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606) et 0.63.0 (01/01, SPEC § 607 et 608). Le détail des versions est dans les Releases GitHub.
+- **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
+- **À publier** : SPEC § 609.
+- **À valider** : SPEC § 582 à 598, § 609. § 491 à 581 sont validés le 31/12, § 599 à 608 le 01/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

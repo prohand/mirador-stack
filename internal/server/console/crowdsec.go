@@ -773,6 +773,11 @@ func (c *Console) bannirCrowdsec(q *req, f champs) (n int, err error) {
 	ctx, fin := context.WithTimeout(q.r.Context(), 45*time.Second)
 	defer fin()
 	m.Raison = raison
+	defer func() {
+		if n > 0 {
+			c.fermerBloquees(context.WithoutCancel(ctx), q.t)
+		}
+	}()
 	for _, p := range cibles {
 		m.Cible = p
 		valeur := strings.TrimSuffix(strings.TrimSuffix(p.String(), "/32"), "/128")

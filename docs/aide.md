@@ -607,8 +607,8 @@ Configuration › Règles range vos règles d'alerte en plusieurs parties.
 |---|---|
 | À regarder | Les groupes avec une alerte en cours, une erreur, ou une règle qui ne reçoit plus ses mesures |
 | Mes règles | Celles que vous avez créées ou importées |
-| Fournies par Mirador | Celles que Mirador pose tout seul |
-| Posées par les modèles | Celles des modèles de surveillance (Linux, Docker, NAS…) |
+| Générales | Celles de Mirador pour tout le parc, par exemple « Attaques web ». Elles se règlent dans la règle |
+| Par type de machine | Celles des modèles de surveillance (Linux, Windows, Docker, NAS…), pour les machines qui portent le modèle. Elles se règlent dans le modèle |
 | Rien à surveiller chez vous pour l'instant | Les groupes sans aucune mesure, par exemple les onduleurs si vous n'en avez pas |
 
 **Colonne « 7 jours ».** Elle compte les alertes des 7 derniers jours, celles encore en cours comprises. Cliquez sur le
@@ -958,6 +958,14 @@ journal de sécurité.
 Pour les **attaques web**, il faut activer « Trafic web » (Réglages › Fonctions) et avoir un agent à jour. Seul le chemin
 demandé est envoyé à Mirador, jamais les paramètres. La page de l'alerte montre les pages demandées et la réponse du
 site. « À regarder » veut dire qu'une page a répondu.
+
+**Adresse bloquée.** Dès qu'une adresse est bloquée, par la liste de blocage ou par CrowdSec, ses alertes « Attaques web »
+et « Connexions Windows ratées » se ferment. Mirador ne compte plus ce qu'elle a fait avant.
+
+Si elle arrive encore 20 min après, une autre alerte part : « Adresse bloquée qui passe encore ». Regardez alors :
+
+- si la machine lit la liste de blocage (Flux bloqués › Liste de blocage), ou si CrowdSec y a un « bouncer » ;
+- si le site est derrière Cloudflare ou un tunnel. Le pare-feu ne voit pas la vraie adresse : bloquez-la là-bas.
 
 Les **adresses malveillantes connues** s'activent dans Réglages › Fonctions. Le serveur télécharge alors des listes
 publiques une fois par jour. Il n'envoie aucune adresse. Autorisez-le à joindre :

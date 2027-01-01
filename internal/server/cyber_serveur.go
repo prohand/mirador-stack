@@ -200,6 +200,11 @@ func (s *Serveur) ajoutsCyber(ctx context.Context, t time.Time, ajout func(nom s
 	lister(cyber.JournalVide, func(x cyber.Evenement) {
 		ajout(cyber.MetriqueWinVide, 1, "instance", x.Machine, "utilisateur", x.Compte)
 	})
+	bloquee := func(string) (b console.BlocageAdresse, oui bool) { return }
+	if s.console != nil {
+		bloquee = s.console.Blocages(ctx, t)
+	}
+	passent := map[[2]string]int{}
 	for typ, nom := range map[string]string{cyber.WebAttaque: cyber.MetriqueWebRafale, cyber.WinRate: cyber.MetriqueWinRate} {
 		l, err := cyber.Somme(ctx, s.db, typ, t.Add(-time.Hour), 20, 100)
 		if err != nil {
@@ -209,8 +214,21 @@ func (s *Serveur) ajoutsCyber(ctx context.Context, t time.Time, ajout func(nom s
 			if x.Adresse == "" {
 				x.Adresse = "-"
 			}
+			// Adresse bloquée (SPEC § 609) : ce qu'elle a fait avant ne compte
+			// plus, l'alerte se ferme. Ce qui passe encore a sa propre règle.
+			if b, oui := bloquee(x.Adresse); oui {
+				n, err := cyber.ApresBlocage(ctx, s.db, typ, x.Machine, x.Adresse, b.Depuis, t, b.Crowdsec)
+				if err != nil {
+					s.journal.Warn("événements de sécurité illisibles", "erreur", err)
+				}
+				x.N = 0
+				passent[[2]string{x.Machine, x.Adresse}] += n
+			}
 			ajout(nom, float64(x.N), "instance", x.Machine, "adresse", x.Adresse)
 		}
+	}
+	for k, n := range passent {
+		ajout(cyber.MetriquePasse, float64(n), "instance", k[0], "adresse", k[1])
 	}
 	if s.flux != nil && s.flux.SSH != nil { // SPEC § 516
 		for nom, lire := range map[string]func(context.Context, time.Time) (map[string]int, error){
