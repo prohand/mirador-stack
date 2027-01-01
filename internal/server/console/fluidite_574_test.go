@@ -42,9 +42,9 @@ func TestZonesDeRecherche(t *testing.T) {
 	b.ipamDonnees(t)
 	b.cocherIpam(t)
 	cl, _ := b.premierAdmin("admin", "un mot de passe long 1")
-	for _, u := range []string{"/rules", "/machines", "/probes", "/audit", "/ipam", "/items"} {
+	for _, u := range []string{"/rules", "/machines", "/probes", "/audit", "/ipam", "/items", "/inventory", "/system-updates", "/system-updates?vue=paquets"} {
 		_, tout, _ := b.get(cl, u)
-		_, rien, _ := b.get(cl, u+"?q=zzzintrouvable")
+		_, rien, _ := b.get(cl, u+map[bool]string{true: "&", false: "?"}[strings.Contains(u, "?")]+"q=zzzintrouvable")
 		a, z := strings.Count(tout, "data-zone-recherche="), strings.Count(rien, "data-zone-recherche=")
 		if a == 0 || a != z {
 			t.Errorf("%s : %d zones, %d sans résultat", u, a, z)

@@ -239,13 +239,19 @@
 - Vérifié sur 11 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px : aucun débordement, aucun défaut de contraste. Impression et contraste élevé regardés.
 - **Mesures** : RAM, CPU et disque inchangés ; feuille de style : +1,4 Ko une fois compressée, deux images de 200 octets. **À mettre à jour** : le serveur seulement.
 
+## Six retouches de présentation, suite (SPEC § 594) **[À valider]**
+
+- Bases de données et Bande passante ont les mêmes chiffres que les autres pages ; « Relire maintenant » identique partout ; recherche pendant la saisie sur Inventaire et Mises à jour système ; filtre choisi entouré ; « + Ajouter un serveur » en haut de Tunnels ; textes d'aide raccourcis.
+- Vérifié sur 8 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px : aucun débordement, aucun défaut de contraste.
+- **Mesures** : RAM, CPU et disque inchangés ; feuille de style : même taille. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 01/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566) et 0.59.0 (31/12, SPEC § 567 à 581). Le détail des versions est dans les Releases GitHub.
-- **À publier** : SPEC § 582 à 593 (le collecteur aussi, pour le § 592).
-- **À valider** : SPEC § 582 à 593. Le reste, § 491 à 581, est validé le 31/12.
+- **À publier** : SPEC § 582 à 594 (le collecteur aussi, pour le § 592).
+- **À valider** : SPEC § 582 à 594. Le reste, § 491 à 581, est validé le 31/12.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

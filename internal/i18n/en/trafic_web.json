@@ -126,7 +126,7 @@
   "hier à la même heure": "yesterday at the same time",
   "historique des adresses mis au réglage : %d lignes changées": "address history brought in line with the setting: %d rows changed",
   "injoignable (adresse, port, ou page non activée)": "unreachable (address, port, or page not enabled)",
-  "IP ou début : 203.0.113.": "IP or start: 203.0.113.",
+  "IP : 203.0.113.": "IP: 203.0.113.",
   "Je confirme : masquer ou supprimer les adresses déjà gardées": "I confirm: mask or erase the addresses already kept",
   "Je confirme : supprimer les données du trafic web": "I confirm: erase web traffic data",
   "journal du système (%s)": "system journal (%s)",

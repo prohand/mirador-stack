@@ -1907,3 +1907,16 @@ Suite des § 304 et 590. Une adresse à tester peut porter un jeton (`https://h�
 **Limites** : un site peut monter à côté d'un plus petit s'il tient dans la place libre : l'ordre à l'écran n'est alors plus tout à fait alphabétique. Un ancien Safari peut garder son triangle.
 
 **Menaces** : aucune nouvelle entrée ; « Vérifier maintenant » envoie le même formulaire, avec les mêmes droits. **Coût** : deux images de 200 octets, gardées par le navigateur ; aucune requête ni calcul de plus sur le serveur. **Tests** : `TestSondesSobres`, `TestColonnesDesSites`, `TestPresentation593`.
+
+## 594. Six retouches de présentation, suite (demande du 01/01) **[À valider]**
+
+Les pages qui faisaient encore autrement que les autres.
+
+- **Chiffres en haut de page** : Bases de données a un voyant et passe en pastilles au téléphone ; Bande passante aussi. Exception voulue : « En direct » garde deux grandes cases, car ses nombres changent chaque seconde.
+- **Textes coupés** : le texte d'aide des champs de recherche est plus court sur Inventaire, Mises à jour système, Messagerie, Éléments et Requêtes HTTP.
+- **« Relire maintenant »** : même bouton sur Domaines, Messagerie, Tunnels et CrowdSec ; « Relire » au téléphone.
+- **Recherche pendant la saisie** sur Inventaire et Mises à jour système (§ 574). « Filtrer » ne reste que sans JavaScript. L'export et les nombres suivent ; le choix « Mise à l'heure » est gardé quand on cherche.
+- **Filtre choisi** : entouré, plus jamais en bleu plein (Mises à jour système, Agents, Messagerie).
+- **Tunnels** : bouton « + Ajouter un serveur » en haut de la page, qui ouvre le bloc du bas.
+
+**Menaces** : aucune nouvelle entrée ; la recherche lit les mêmes pages, avec les mêmes droits. **Coût** : une lecture de la page 0,35 s après la dernière lettre, au lieu d'une page entière rechargée. **Tests** : `TestPresentation594`, `TestZonesDeRecherche` (trois adresses de plus).

@@ -83,7 +83,7 @@
   "Adresse à bloquer": "Address to block",
   "adresse à vous : rien n'est bloqué (%s)": "address of yours: nothing is blocked (%s)",
   "Adresse, numéro…": "Address, number…",
-  "Adresse, sujet, IP, numéro…": "Address, subject, IP, number…",
+  "adresse, sujet, IP…": "address, subject, IP…",
   "Adresse, sujet, numéro…": "Address, subject, number…",
   "adresses bloquées": "blocked addresses",
   "Adresses les plus insistantes": "Most insistent addresses",

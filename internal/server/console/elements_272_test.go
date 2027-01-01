@@ -57,7 +57,7 @@ func TestGabaritElementsSimple(t *testing.T) {
 	p := w.Body.String()
 	for _, attendu := range []string{
 		`<h1 title="Tout ce que Mirador surveille`,
-		`aria-label="Chercher" placeholder="Chercher : nom, état, machine liée…"`,
+		`aria-label="Chercher" placeholder="nom, état, machine…"`,
 		`<details class="carte groupe-elements g-pb" open><summary><b>À regarder</b> <span class="nb">1</span>`,
 		`<details class="carte groupe-elements g-repos"><summary><b>Au repos</b> <span class="nb">1</span><small class="detail-groupe">Pas encore d'essai 1</small>`,
 		`<details class="carte groupe-elements g-ok"><summary>`,
