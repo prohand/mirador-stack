@@ -45,6 +45,9 @@ function defaut(nav, ou, quoi) {
 // coupure : le relais répond 502 à tout, comme un proxy quand Mirador redémarre.
 // coupureVoulue : pendant cet essai, un 502 n'est pas un défaut.
 let coupure = false, coupureVoulue = false;
+// enCours : requêtes sans réponse complète, pour comprendre une page bloquée.
+const enCours = new Map();
+let numeroRequete = 0;
 function ouvrirHTTPS() {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "essai-"));
   const cle = path.join(dossier, "cle.pem"), cert = path.join(dossier, "cert.pem");
@@ -54,12 +57,15 @@ function ouvrirHTTPS() {
   fs.rmSync(dossier, { recursive: true });
   const serveur = https.createServer(options, (q, r) => {
     if (coupure) { q.resume(); r.writeHead(502, { "Content-Type": "text/plain" }); r.end("Bad Gateway"); return; }
+    const no = ++numeroRequete, dit = { url: q.url, qui: (q.headers["user-agent"] || "").split(" ").pop(), le: Date.now(), statut: 0 };
+    enCours.set(no, dit);
     const suite = http.request({ host: hote, port, method: q.method, path: q.url, headers: q.headers }, (s) => {
+      dit.statut = s.statusCode;
       r.writeHead(s.statusCode, s.headers);
       s.pipe(r);
     });
     suite.on("error", () => r.destroy());
-    r.on("close", () => suite.destroy()); // flux /changes : fermé avec la page
+    r.on("close", () => { enCours.delete(no); suite.destroy(); }); // flux /changes : fermé avec la page
     q.pipe(suite);
   });
   return new Promise((ok) => serveur.listen(0, "127.0.0.1", () => ok(serveur)));
@@ -124,17 +130,33 @@ async function numero(p, base, liste, motif) {
   return p.evaluate((m) => [...document.querySelectorAll("a[href]")].map((a) => a.pathname).find((x) => new RegExp(m).test(x)), motif);
 }
 
+// pageBloquee : où en est une page qui ne finit pas de s'ouvrir, et ce que le
+// serveur n'a pas fini d'envoyer (statut 0 : pas encore de réponse).
+async function pageBloquee(p) {
+  const etat = await Promise.race([p.evaluate(() => document.readyState + " " + location.pathname).catch((e) => "illisible : " + e.message.split("\n")[0]),
+    new Promise((ok) => setTimeout(ok, 3000, "pas de réponse de la page"))]);
+  return `page : ${etat} ; en cours : ${[...enCours.values()].map((x) => `${x.url} (${x.qui}, statut ${x.statut}, ${Math.round((Date.now() - x.le) / 1000)} s)`).join(", ") || "rien"}`;
+}
+
 // passerLesPages : chaque page à une largeur donnée.
 async function passerLesPages(nav, navigateur, etat, base, largeur, pages) {
   const contexte = await navigateur.newContext({ storageState: etat, ignoreHTTPSErrors: true, locale: "fr-FR", viewport: { width: largeur, height: 850 },
     // Firefox ne sait pas faire « comme un téléphone » : seulement la largeur.
     ...(largeur < 700 && nav !== "firefox" ? { isMobile: true, hasTouch: true } : {}) });
-  const p = await contexte.newPage();
-  let ou = "";
+  let p = await contexte.newPage(), ou = "";
   surveiller(nav, p, () => ou);
   for (const page of pages) {
     ou = `${page} ${largeur} px`;
-    const r = await p.goto(base + page, { waitUntil: "load" });
+    let r;
+    try {
+      r = await p.goto(base + page, { waitUntil: "load" });
+    } catch (e) {
+      defaut(nav, ou, `page bloquée : ${e.message.split("\n")[0]} ; ${await pageBloquee(p)}`);
+      await p.close(); // page neuve pour la suite : les autres pages sont essayées aussi
+      p = await contexte.newPage();
+      surveiller(nav, p, () => ou);
+      continue;
+    }
     if (r.status() !== 200) { defaut(nav, ou, "statut " + r.status()); continue; }
     if (new URL(p.url()).pathname !== page) { defaut(nav, ou, "renvoyée vers " + p.url()); continue; }
     await p.waitForTimeout(250); // scripts : tableaux en cartes, courbes
