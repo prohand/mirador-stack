@@ -46,13 +46,13 @@ func TestAttaquesAdresseBloquee(t *testing.T) {
 	noter(cyber.WebAttaque, "45.1.1.3", "sql · x.example/ · 404", 70, 15*time.Minute) // pas bloquée
 	vues := map[string]float64{}
 	s.ajoutsCyber(ctx, m, func(nom string, v float64, etq ...string) {
-		if nom == cyber.MetriqueWebRafale || nom == cyber.MetriqueWinRate || nom == cyber.MetriquePasse {
+		if nom == cyber.MetriqueWebRafale || nom == cyber.MetriqueWinRate || nom == cyber.MetriqueInefficace {
 			vues[nom+" "+etq[3]] = v
 		}
 	})
 	veut := map[string]float64{
-		cyber.MetriqueWebRafale + " 45.1.1.1": 0, cyber.MetriquePasse + " 45.1.1.1": 0,
-		cyber.MetriqueWebRafale + " 45.1.1.2": 0, cyber.MetriqueWinRate + " 45.1.1.2": 0, cyber.MetriquePasse + " 45.1.1.2": 85,
+		cyber.MetriqueWebRafale + " 45.1.1.1": 0, cyber.MetriqueInefficace + " 45.1.1.1": 0,
+		cyber.MetriqueWebRafale + " 45.1.1.2": 0, cyber.MetriqueWinRate + " 45.1.1.2": 0, cyber.MetriqueInefficace + " 45.1.1.2": 85,
 		cyber.MetriqueWebRafale + " 45.1.1.3": 70,
 	}
 	if fmt.Sprint(vues) != fmt.Sprint(veut) {

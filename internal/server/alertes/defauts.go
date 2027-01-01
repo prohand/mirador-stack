@@ -931,8 +931,8 @@ func ReglesMirador() []Regle {
 			Description: "Lu dans le journal de sécurité de Windows (événement 4625). Mot de passe essayé en boucle, ou service avec un ancien " +
 				"mot de passe. « - » : essai fait sur la machine elle-même.",
 			Note: "SPEC § 359"}),
-		m(Regle{Nom: "AdresseBloqueePasse", Groupe: "securite", Absence: AbsenceFermer,
-			Expr:    `max by (instance, adresse) (mirador_cyber_bloquee_passe) >= 20`,
+		m(Regle{Nom: "BlocageInefficace", Groupe: "securite", Absence: AbsenceFermer,
+			Expr:    `max by (instance, adresse) (mirador_cyber_blocage_inefficace) >= 20`,
 			Gravite: Avertissement,
 			Resume:  "{{ $labels.adresse }} est bloquée mais arrive toujours sur {{ $labels.instance }} : {{ $value | humanize }} essais en une heure",
 			Description: "Compté à partir de 20 min après le blocage. Vérifier que cette machine lit la liste (Flux bloqués, Liste de blocage), ou que " +

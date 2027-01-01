@@ -14,17 +14,17 @@ import (
 
 // Séries des nouvelles règles, écrites par le serveur (interne.go).
 const (
-	MetriqueSuite     = "mirador_cyber_suite"
-	MetriqueHoraire   = "mirador_cyber_horaire"
-	MetriqueSortie    = "mirador_cyber_sortie"
-	MetriqueWebServi  = "mirador_cyber_web_servi"
-	MetriqueWebRafale = "mirador_cyber_web_attaques"
-	MetriqueWinRate   = "mirador_cyber_win_rates"
-	MetriquePasse     = "mirador_cyber_bloquee_passe"
-	MetriqueWinVide   = "mirador_cyber_win_journal_vide"
-	MetriqueLogs      = "mirador_cyber_logs"
-	MetriqueSSH       = "mirador_cyber_ssh_attaque"
-	MetriqueSSHLente  = "mirador_cyber_ssh_lente"
+	MetriqueSuite      = "mirador_cyber_suite"
+	MetriqueHoraire    = "mirador_cyber_horaire"
+	MetriqueSortie     = "mirador_cyber_sortie"
+	MetriqueWebServi   = "mirador_cyber_web_servi"
+	MetriqueWebRafale  = "mirador_cyber_web_attaques"
+	MetriqueWinRate    = "mirador_cyber_win_rates"
+	MetriqueInefficace = "mirador_cyber_blocage_inefficace"
+	MetriqueWinVide    = "mirador_cyber_win_journal_vide"
+	MetriqueLogs       = "mirador_cyber_logs"
+	MetriqueSSH        = "mirador_cyber_ssh_attaque"
+	MetriqueSSHLente   = "mirador_cyber_ssh_lente"
 )
 
 // --- Heures inhabituelles (SPEC § 358) ---------------------------------------------

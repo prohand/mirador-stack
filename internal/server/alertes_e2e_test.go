@@ -96,7 +96,7 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 308 : + CopieDistanteIllisible (§ 532).
 	// 309 : + ProcesseurPrisParHebergeur (§ 540).
 	// 310 : + AgentPlanteEnBoucle (§ 559).
-	// 311 : + AdresseBloqueePasse (§ 609).
+	// 311 : + BlocageInefficace (§ 609).
 	if code != 0 || !strings.Contains(sortie, "311 règle(s), 308 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}

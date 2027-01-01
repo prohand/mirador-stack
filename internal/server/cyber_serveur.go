@@ -228,7 +228,7 @@ func (s *Serveur) ajoutsCyber(ctx context.Context, t time.Time, ajout func(nom s
 		}
 	}
 	for k, n := range passent {
-		ajout(cyber.MetriquePasse, float64(n), "instance", k[0], "adresse", k[1])
+		ajout(cyber.MetriqueInefficace, float64(n), "instance", k[0], "adresse", k[1])
 	}
 	if s.flux != nil && s.flux.SSH != nil { // SPEC § 516
 		for nom, lire := range map[string]func(context.Context, time.Time) (map[string]int, error){

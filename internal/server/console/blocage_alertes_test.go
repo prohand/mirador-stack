@@ -83,7 +83,7 @@ func TestBloquerFermeAlerte(t *testing.T) {
 	}
 	var regles []alertes.Regle
 	for _, x := range alertes.ReglesMirador() {
-		if x.Nom == "AttaquesWeb" || x.Nom == "WindowsConnexionsRatees" || x.Nom == "AdresseBloqueePasse" {
+		if x.Nom == "AttaquesWeb" || x.Nom == "WindowsConnexionsRatees" || x.Nom == "BlocageInefficace" {
 			regles = append(regles, x)
 		}
 	}
@@ -104,7 +104,7 @@ func TestBloquerFermeAlerte(t *testing.T) {
 		return id
 	}
 	fermees := []int64{poser("AttaquesWeb", "45.1.1.1"), poser("WindowsConnexionsRatees", "45.1.1.1")}
-	restent := []int64{poser("AttaquesWeb", "45.1.1.2"), poser("AdresseBloqueePasse", "45.1.1.1")}
+	restent := []int64{poser("AttaquesWeb", "45.1.1.2"), poser("BlocageInefficace", "45.1.1.1")}
 	vides, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
 	if err != nil {
 		t.Fatal(err)

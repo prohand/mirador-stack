@@ -55,7 +55,7 @@ var seuilsFournis = map[string]seuilFourni{
 	"RedisPresquePlein":              {"> {0.9} and", "Mémoire utilisée", "%", 100, 1, 99},
 	"AttaquesWeb":                    {">= {50}", "Requêtes en une heure", "", 1, 1, 1e6},
 	"WindowsConnexionsRatees":        {">= {20}", "Essais ratés", "", 1, 1, 1e6},
-	"AdresseBloqueePasse":            {">= {20}", "Essais en une heure", "", 1, 1, 1e6},
+	"BlocageInefficace":              {">= {20}", "Essais en une heure", "", 1, 1, 1e6},
 	"ServeurDisquePresquePlein":      {"< {0.10}", "Place libre", "%", 100, 1, 90},
 	"EvaluationAlertesLente":         {"> {10}", "Durée", "s", 1, 1, 60},
 	"DisqueLent":                     {"> {0.2} and", "Durée", "ms", 1000, 1, 60000},
