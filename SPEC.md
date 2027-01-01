@@ -1945,3 +1945,21 @@ Les pages qui faisaient encore autrement que les autres.
 - **Apparence Sobre** : la rangée de chiffres ne fait plus déborder le Schéma réseau au téléphone (défaut plus ancien, trouvé pendant les contrôles).
 
 **Menaces** : aucune nouvelle entrée, mêmes droits. **Coût** : une lecture de plus du dernier relevé DNS, déjà en base, à l'ouverture de Messagerie (page entière en 2,5 ms sur la démonstration). **Tests** : `TestSchemaConflitIPv6`, `TestPastilleEtatMail`, `TestTailleDF`, `TestPucesSobreDefilent`, `TestMailTiers`.
+
+## 597. Six points, et bibliothèques à jour (demande du 01/01) **[À valider]**
+
+- **Codes de secours** (Sécurité de l'interface, Bilan) : quand le seul administrateur n'a plus aucun code de secours, la ligne passe en « ! » orange avec le lien pour en créer. Avant, elle restait cochée en vert. Le nombre de « points à regarder » des Réglages en tient compte.
+- **Chemin en haut** : un webhook entrant, une machine et une personne de Cybersécurité ont le même chemin que les autres fiches, et leur nom en titre. Les onglets ne sont plus montrés sur ces deux fiches de Cybersécurité : le chemin ramène à la liste. Une personne retirée de la liste donne une page « Personne introuvable ».
+- **Disponibilité** : la colonne s'appelle « Un carré par jour » (30 jours glissants touchent 31 dates : « 31 derniers jours » semblait faux).
+- **Rapports du mois au téléphone** : deux chiffres par ligne.
+- **Échéances au téléphone** : les filtres sur une rangée qui défile.
+- **Coupures** : une colonne sans aucune mesure n'est pas montrée, ni son explication.
+
+**Bibliothèques** :
+- Toutes les bibliothèques choisies par Mirador sont à leur dernière version (il ne manquait qu'`aws-sdk-go-v2`), et 32 de celles qu'elles amènent ont été montées (AWS, Azure, Google, OpenTelemetry…).
+- **Laissées exprès** : `modernc.org/libc` et `memory` (SQLite n'est essayé qu'avec la version qu'il demande), et `k8s.io/*` (version demandée par Prometheus).
+- Déjà à jour : Go, actions GitHub, images Docker, Playwright, axe-core, uPlot.
+- **CI** : gosec 2.31.0 et govulncheck 1.11.0. Le nouveau gosec montre 7 points, relus un par un : aucun défaut (morceaux de requête fixes, fichier à lire par le groupe de l'agent, écoute déjà limitée à une carte, boucle sûre). Notés dans le code.
+- `THIRD-PARTY.md` : 42 numéros de version étaient déjà anciens, tous remis à jour. Licences comparées avant et après : inchangées.
+
+**Menaces** : aucune nouvelle entrée, mêmes droits ; govulncheck ne trouve aucune faille connue. **Coût** : une petite lecture de plus à l'ouverture des Réglages et de la Sécurité ; serveur vide pendant 50 s, avant et après : même calcul (0,4 s), mêmes écritures (3,1 Mo), mémoire 90 et 86 Mo ; programme du serveur 0,2 Mo plus petit, agent et collecteur de même taille. **Tests** : `TestSeulAdminSansCodesDeSecours`, `TestFilWebhooksEtCyber`, `TestCoupuresColonnesVides`, `TestTelephone597`.

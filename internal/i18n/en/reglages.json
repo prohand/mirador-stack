@@ -953,6 +953,7 @@
   "un collecteur": "a collector",
   "Un redémarrage du serveur ferme toutes les sessions, sauf celles des appareils de confiance.": "A server restart closes all sessions, except those of trusted devices.",
   "Un seul administrateur : garder ses codes de secours à l'abri (« Mon compte »)": "Only one administrator: keep their recovery codes safe (\"My account\")",
+  "Un seul administrateur, et aucun code de secours : sans son téléphone, il ne peut plus entrer. En créer dans « Mon compte »": "Only one administrator, and no recovery code: without their phone, they can no longer sign in. Create some in \"My account\"",
   "Une connexion SSH depuis ces adresses ne déclenche pas l'alerte « adresse nouvelle ». Pour toutes les machines ou une seule. Elles ne sont jamais mises dans la liste de blocage.": "An SSH login from these addresses does not trigger the “new address” alert. For all machines or just one. They are never put on the block list.",
   "Une page à partager : l'état des applications choisies et leur disponibilité sur 90 jours. Jamais de machine, d'adresse IP, de message d'alerte ni de log. L'adresse secrète suffit pour la lire.": "A page to share: the state of the chosen applications and their uptime over 90 days. Never a machine, an IP address, an alert message or a log. The secret address is enough to read it.",
   "une par ligne": "one per line",

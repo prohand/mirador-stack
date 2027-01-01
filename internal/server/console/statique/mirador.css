@@ -6255,6 +6255,8 @@ details.cyber-bloc:not(.cyber-infos) { border-top: 1px solid var(--bord); paddin
 @media (max-width: 640px) { .bases-afaire li { grid-template-columns: 1fr; } }
 .rapport-choix { margin: 0 0 14px; }
 .rapport-chiffres { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 24px; margin: 14px 0 22px; }
+/* Téléphone : deux chiffres par ligne (SPEC § 597). */
+@media (max-width: 640px) { .rapport-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; } .rapport-chiffres dd { overflow-wrap: anywhere; } }
 .rapport-origines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 32px; align-items: start; max-width: 900px; }
 .rapport-chiffres dt { color: var(--doux); font-size: 13px; }
 .rapport-chiffres dd { margin: 2px 0 0; }
@@ -6367,9 +6369,9 @@ form:has(> .alog-champs) { max-width: none; }
   .maj-kpi, .page-flux .flux-cases, .puces-systemes, .sommaire-tableau { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0 0 12px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
   :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau)::-webkit-scrollbar { display: none; }
   :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau) > * { flex: none; }
-  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages).plus-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
-  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages).plus-g { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
-  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages).plus-g.plus-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages, .echeances-genres).plus-d { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages, .echeances-genres).plus-g { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+  :is(.maj-kpi, .flux-cases, .puces-systemes, .sommaire-tableau, .pages-reglages, .echeances-genres).plus-g.plus-d { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
   :root .maj-kpi > .t, :root .page-flux .flux-cases > .flux-case { display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; border: 1px solid var(--bord); border-radius: 999px; box-shadow: none; }
   .maj-kpi > .t::before { content: ""; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--bord); }
   .maj-kpi > .t.attention::before { background: var(--attention-trait); }
@@ -6580,10 +6582,11 @@ p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12
 .connexion .table-chaleur thead th:last-child { width: 58px; padding-right: 16px; }
 .connexion .table-chaleur td.ch-max { padding-right: 16px; }
 .cibles-internet { margin: 0; padding-left: 18px; }
-.echeances-genres { flex-wrap: wrap; } .echeances-genres, .onglets + .segment.periode { margin-top: 0; }
+@media (min-width: 641px) { .echeances-genres { flex-wrap: wrap; } }   /* téléphone : une rangée qui défile (SPEC § 597) */
+.echeances-genres, .onglets + .segment.periode { margin-top: 0; }
 @media (min-width: 641px) { .table-echeances { table-layout: fixed; } .table-echeances th:nth-child(1) { width: 14%; } .table-echeances th:nth-child(2) { width: 22%; } .table-echeances th:nth-child(3) { width: 15%; } .table-echeances th:nth-child(5) { width: 150px; } }
 /* Rapport du mois du parc (SPEC § 495) */
-.rapport-parc { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+@media (min-width: 641px) { .rapport-parc { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); } }
 .rapport-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 32px; }
 .rapport-deux h4 { margin: 0 0 6px; } #rapport-parc ul { margin: 6px 0 16px; padding-left: 20px; }
 @media print { .table-chaleur td.ch-max { white-space: nowrap !important; } }

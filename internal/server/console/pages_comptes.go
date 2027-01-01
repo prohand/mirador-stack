@@ -543,7 +543,7 @@ func (c *Console) pageSecurite(q *req) {
 		}
 	}
 	if us, err := auth.ListerUtilisateurs(q.r.Context(), c.db); err == nil {
-		d.Bilan = bilanSecurite(s, us)
+		d.Bilan = bilanSecurite(s, us, c.codesSeulAdmin(q.r.Context(), us))
 	}
 	d.SSHConnues, _ = flotte.ListerSSHConnues(q.r.Context(), c.db)
 	if id, _ := strconv.ParseInt(q.r.URL.Query().Get("modifier_ssh"), 10, 64); id > 0 {
