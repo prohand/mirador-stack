@@ -1963,3 +1963,12 @@ Les pages qui faisaient encore autrement que les autres.
 - `THIRD-PARTY.md` : 42 numéros de version étaient déjà anciens, tous remis à jour. Licences comparées avant et après : inchangées.
 
 **Menaces** : aucune nouvelle entrée, mêmes droits ; govulncheck ne trouve aucune faille connue. **Coût** : une petite lecture de plus à l'ouverture des Réglages et de la Sécurité ; serveur vide pendant 50 s, avant et après : même calcul (0,4 s), mêmes écritures (3,1 Mo), mémoire 90 et 86 Mo ; programme du serveur 0,2 Mo plus petit, agent et collecteur de même taille. **Tests** : `TestSeulAdminSansCodesDeSecours`, `TestFilWebhooksEtCyber`, `TestCoupuresColonnesVides`, `TestTelephone597`.
+
+## 598. Bouton « Régler » en anglais et chiffres des Sondes (demande du 01/01) **[À valider]**
+
+Deux petits défauts vus en refaisant les captures du site pour la 0.60.0.
+
+- **Alerte, en anglais** : le bouton « Régler » s'appelait « Settings », alors que l'aide, et le même bouton ailleurs dans Mirador, disent « Set up ». Il s'appelle « Set up » partout, aussi sur les canaux de Notifications.
+- **Sondes** : quand des sondes ne donnent plus de nouvelles, la case « En problème » s'ajoute en haut. Sur un écran de 1240 px, la dernière case passait seule à la ligne. Six cases tiennent maintenant sur une ligne sur ordinateur, et en deux rangées de trois sur tablette. Le téléphone ne change pas.
+
+**Choix** : corriger le bouton plutôt que l'aide, car « Settings » est déjà le nom de la page Réglages. **Menaces** : aucune nouvelle entrée, mêmes droits. **Coût** : deux règles de style, rien de plus en mémoire ni sur le disque. **Tests** : `TestReglerMemeNomQueLAide`, `TestSixiemeCaseSurLaLigne`.
