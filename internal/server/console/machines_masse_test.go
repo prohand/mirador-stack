@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/modeles"
 )
 
 // Grand parc (SPEC § 141) : approuver toutes les machines en attente,
@@ -238,9 +239,13 @@ func TestValeurHistorique(t *testing.T) {
 	for expr, attendu := range map[string]string{
 		`100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > on (instance) group_left () max by (instance) (mirador_modele_parametre{modele="linux", parametre="cpu_pct"})`: "%",
 		`max by (instance) (node_load5) / on (instance) count by (instance) (node_cpu_seconds_total{mode="idle"}) > 2`:                                                                                    "",
-		`(unpoller_device_temperature_celsius > 75) and on (instance) mirador_machine_modele{modele="unifi"}`:                                                                                             "°C",
-		`(ping_percent_packet_loss > 10) and on (instance) mirador_machine_modele{modele="opnsense"}`:                                                                                                     "%",
-		`a > on (instance) mirador_modele_parametre{modele="inconnu", parametre="x"}`:                                                                                                                     "",
+		// Une taille (« / $table_etats ») n'est pas le seuil (SPEC § 587).
+		exprModele("opnsense", "RouteurTableEtatsPleine"):                                                     "%",
+		exprModele("opnsense", "RouteurLatenceElevee"):                                                        "ms",
+		exprModele("unifi", "ReseauTemperatureElevee"):                                                        "°C",
+		`(unpoller_device_temperature_celsius > 75) and on (instance) mirador_machine_modele{modele="unifi"}`: "°C",
+		`(ping_percent_packet_loss > 10) and on (instance) mirador_machine_modele{modele="opnsense"}`:         "%",
+		`a > on (instance) mirador_modele_parametre{modele="inconnu", parametre="x"}`:                         "",
 	} {
 		if g := uniteHistorique(expr); g != attendu {
 			t.Errorf("uniteHistorique(%.60q…) = %q, attendu %q", expr, g, attendu)
@@ -257,4 +262,15 @@ func TestValeurHistorique(t *testing.T) {
 			t.Errorf("valeurAvecUnite(%v, %q) = %q, attendu %q", c.v, c.unite, g, c.attendu)
 		}
 	}
+}
+
+// exprModele : expression d'une règle de modèle, telle qu'enregistrée.
+func exprModele(modele, regle string) string {
+	m := modeles.Trouver(modele)
+	for _, r := range m.Regles {
+		if r.Nom == regle {
+			return m.ExprRegle(r)
+		}
+	}
+	return ""
 }

@@ -652,6 +652,7 @@
   "réseau d'un utilisateur": "a user's network",
   "réseau d'un utilisateur : %s se connecte de là": "a user's network: %s signs in from there",
   "réseau trop large : /16 au plus (/32 en IPv6)": "network too wide: /16 at most (/32 in IPv6)",
+  "Sa limite est presque atteinte : bientôt, ses mails seront refusés. Faire de la place ou augmenter la limite sur le serveur de messagerie.": "Its limit is almost reached: soon, its emails will be rejected. Make room or raise the limit on the mail server.",
   "sans avis": "neutral",
   "Sans cet en-tête, un navigateur peut encore être dévié vers une copie en HTTP. À ajouter sur le serveur web, une fois sûr que tout le site marche en HTTPS : « Strict-Transport-Security: max-age=31536000 ».": "Without this header, a browser can still be diverted to an HTTP copy. Add it on the web server, once sure the whole site works over HTTPS: “Strict-Transport-Security: max-age=31536000”.",
   "sans limite": "no limit",

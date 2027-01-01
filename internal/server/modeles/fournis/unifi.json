@@ -6,6 +6,32 @@
  "description": "Contrôleur UniFi lu par le collecteur : équipements déconnectés ou redémarrés, processeur, mémoire, température, erreurs de ports, mises à jour.",
  "detection": "count by (instance) (unpoller_device_info)",
  "auto": true,
+ "parametres": [
+  {
+   "nom": "cpu_pct",
+   "titre": "CPU : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "memoire_pct",
+   "titre": "Mémoire utilisée : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "temp_max",
+   "titre": "Température d'un équipement : alerte au-dessus de",
+   "unite": "°C",
+   "defaut": 75,
+   "min": 30,
+   "max": 120
+  }
+ ],
  "regles": [
   {
    "nom": "ReseauEquipementDeconnecte",
@@ -34,8 +60,8 @@
    "remplace": "UnifiCpuEleve",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "unpoller_device_cpu_utilization_ratio > 0.90",
-   "resume": "CPU de {{ $labels.name }} à {{ $value | humanizePercentage }}",
+   "expr": "unpoller_device_cpu_utilization_ratio * 100 > $cpu_pct",
+   "resume": "CPU de {{ $labels.name }} à {{ $value | humanize }} %",
    "etiquettes": {
     "via": "collecteur"
    }
@@ -45,8 +71,8 @@
    "remplace": "UnifiMemoireSaturee",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "unpoller_device_memory_utilization_ratio > 0.90",
-   "resume": "Mémoire de {{ $labels.name }} à {{ $value | humanizePercentage }}",
+   "expr": "unpoller_device_memory_utilization_ratio * 100 > $memoire_pct",
+   "resume": "Mémoire de {{ $labels.name }} à {{ $value | humanize }} %",
    "etiquettes": {
     "via": "collecteur"
    }
@@ -56,7 +82,7 @@
    "remplace": "UnifiTemperatureElevee",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "unpoller_device_temperature_celsius > 75",
+   "expr": "unpoller_device_temperature_celsius > $temp_max",
    "resume": "{{ $labels.name }} ({{ $labels.temp_area }}) à {{ $value }} degrés",
    "etiquettes": {
     "via": "collecteur"

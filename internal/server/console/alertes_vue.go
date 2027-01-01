@@ -423,6 +423,13 @@ var (
 )
 
 func uniteHistorique(expr string) string {
+	// Le seuil est à droite de la comparaison ; à gauche, un paramètre peut
+	// être une taille (« / $table_etats »), dont l'unité n'est pas celle-ci.
+	if _, droite, ok := decomposerRegle(expr); ok {
+		if s := droite.String(); reParamModele.MatchString(s) {
+			expr = s
+		}
+	}
 	if m := reParamModele.FindStringSubmatch(expr); m != nil {
 		if mod := modeles.Trouver(m[1]); mod != nil {
 			for _, p := range mod.Parametres {

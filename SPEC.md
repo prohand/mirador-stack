@@ -1808,3 +1808,67 @@ Points 6 et 7 de la simplification. Rien ne change à l'écran.
 - **Archives** : § 451 à 550 dans `SPEC-451-550.md` et `PROGRES-451-550.md`, mot pour mot. Contrôle ligne à ligne : aucune perdue. `SPEC.md` passe de 340 à 180 Ko, `PROGRES.md` de 60 à 21 Ko.
 
 **Menaces** : aucune, textes seulement. **Coût** : 105 petits fichiers de moins à lire au démarrage du serveur, mémoire inchangée. **Tests** : `TestFichiersParSujet`, `TestClesTraduites`.
+
+## 587. Seuils réglables pour OPNsense, le NAS et UniFi (demande du 01/01) **[À valider]**
+
+Ces trois modèles avaient leurs seuils écrits dans les règles : « Régler » (§ 585) ouvrait un modèle sans rien à changer.
+
+- **16 règles** ont maintenant un seuil réglable, pour la machine, son groupe ou tout le parc. OPNsense : processeur, mémoire, swap, disque (deux niveaux), table d'états (deux niveaux), pertes de paquets, latence. NAS : volume (deux niveaux), température, disque chaud. UniFi : processeur, mémoire, température.
+- **Taille de la table d'états d'OPNsense** : 605 600 était écrit en dur, comme prévu « modifiable » au § 4 et jamais fait. Elle se règle dans le modèle ; `pfctl -sm` la donne.
+- **Valeurs d'origine inchangées** : les alertes se déclenchent pour les mêmes mesures qu'avant.
+- **Alertes en cours pendant la mise à jour** : elles restent ouvertes. Sans rien faire, elles se seraient fermées puis rouvertes, le temps que le serveur écrive les nouveaux seuils. Cela corrige aussi le même cas après un arrêt de plus de 5 minutes, pour tous les modèles.
+
+**Choix** : une règle de modèle peut maintenant diviser par un paramètre, en plus de s'y comparer. Ce paramètre est une taille, pas un seuil : « Régler » ne le propose pas. Il sert aussi aux modèles personnels. Écarté : demander la taille à OPNsense (Telegraf ne l'envoie pas) ; régler aussi les compteurs d'erreurs et les états anormaux (peu de raisons de les changer).
+
+**Limites** : sur la page d'une alerte « table d'états », la courbe commence à la mise à jour de Mirador (la taille n'était pas enregistrée avant). Une alerte encore « en attente » au moment de la mise à jour recommence son délai. Un retour à la normale pendant les 3 minutes qui suivent un démarrage est annoncé à la fin de ces 3 minutes.
+
+**Menaces** : mêmes droits que les autres seuils (administrateur, code 2FA ou mode administration, audit). Valeurs bornées par le modèle ; la taille vaut au moins 1 000, donc jamais de division par zéro. Un seuil trop large rend l'alerte muette, comme pour les autres modèles. **Coût** : 10 séries de plus par OPNsense, 4 par NAS, 3 par machine UniFi, un point par minute, toujours la même valeur, donc presque rien sur le disque. Aucun calcul de plus à part la comparaison. **Tests** : `TestSeuilsDesEquipements` (anciennes et nouvelles règles comparées sur les mêmes mesures), `TestParametreDiviseur`, `TestSeuilDeModelePasEncoreEcrit`.
+
+## 588. Documentation à jour de la simplification (demande du 01/01) **[À valider]**
+
+Oublié au § 584 : seule l'aide française avait suivi.
+
+- **« Interface web », en français et en anglais** : cinq pages toujours visibles et trois groupes ; Flux bloqués et CrowdSec sous Cybersécurité, Explorer sous Logs, l'écran mural sous Tableaux ; Messagerie, Tunnels et CrowdSec se règlent dans Intégrations ; Réglages en six cartes.
+- **Aide en anglais** : même menu, « Turn off » et « Turn on » dans Intégrations, et le bouton « Régler » d'une alerte (« Set up »), qui manquait.
+- **Guide d'administration** : Flux bloqués est dans Cybersécurité.
+
+**Menaces** : aucune, textes seulement. **Coût** : aucun. **Contrôle** : textes comparés aux écrans de la démonstration ; 115 liens internes des documents vérifiés.
+
+## 589. Modèles et seuils dans l'export de la configuration (demande du 01/01) **[À valider]**
+
+L'export disait « toute la configuration », mais les modèles appliqués et leurs seuils n'y étaient pas.
+
+- **Dans le fichier** : modèles appliqués à chaque machine et à chaque groupe, seuils (machine, groupe, parc), modèles retirés exprès d'une machine, listes à tester, services attendus changés, modèles personnels, application automatique.
+- **À l'import** : case « Modèles et seuils ». Ceux du fichier remplacent ceux d'ici, les autres restent. Une ligne de résultat par machine ou par groupe. Deux imports du même fichier : « déjà là », rien n'est réécrit. Un groupe inconnu est créé ; une machine inconnue est signalée.
+- **La page ne promet plus « toute »** la configuration : elle dit ce qui n'est pas dans le fichier (comptes, sondes, tableaux, applications, IPAM, schéma, intégrations) et renvoie vers la sauvegarde, qui contient tout cela.
+- **Aide** : une section sur l'export et l'import, en français et en anglais.
+
+**Choix** : machines désignées par leur nom, comme le reste du fichier. Import après les règles et les machines, pour que les groupes et les règles des modèles personnels soient déjà là. Écarté : vider les modèles absents du fichier (un fichier partiel couperait la surveillance).
+
+**Limites** : une version plus ancienne refuse un fichier qui contient cette partie, comme pour les domaines. Les autres réglages cités plus haut restent hors de l'export.
+
+**Menaces** : mêmes droits qu'avant (administrateur, code 2FA ou mode administration). Chaque modèle et chaque seuil passe par les mêmes contrôles et le même journal d'audit que la page Modèles : un fichier retouché ne peut ni lancer une commande, ni sortir des bornes. Une adresse à tester avec un jeton (`?token=…`) est coupée dans les deux exports, avec ou sans secrets, car elle n'est pas chiffrée en base ; à l'import, celle d'ici est gardée si c'est la même, sinon la ligne est laissée et signalée. **Coût** : trois petites lectures de la base au moment de l'export, rien le reste du temps. **Tests** : `TestExportModeles`.
+
+## 590. Jeton d'une adresse testée, retiré de l'export des agents (demande du 01/01) **[À valider]**
+
+**Défaut** : une adresse web testée par un agent (`https://…?token=…`) était écrite en entier dans l'export, partie « config_agents », même « sans les secrets ». Vu par un essai. Il datait d'avant le § 589 ; le journal d'audit, lui, la masquait déjà.
+
+- **Export** : toute adresse est coupée avant « ? » dans la configuration des agents, avec ou sans secrets, comme au § 589. Elle n'est pas chiffrée en base : un fichier « secrets chiffrés » la montrerait en clair.
+- **Import** : l'adresse coupée reprend celle d'ici si c'est la même. Plusieurs adresses pareilles avec des jetons différents : reprises dans l'ordre s'il y en a autant, sinon refusé. Sans correspondance, la configuration de cette machine ou de ce groupe n'est pas changée, et le rapport le dit.
+- **Modèles (§ 589)** : même calcul. Deux adresses pareilles y recevaient le premier jeton ; corrigé avant publication.
+
+**Limites** : les fichiers déjà exportés gardent leur jeton, l'aide le dit. Une adresse avec des paramètres sans secret (`?module=x`) est coupée aussi : on ne sait pas les distinguer. **Menaces** : lecture d'un fichier d'export par quelqu'un d'autre ; envoi d'un jeton vers une autre adresse par un fichier retouché, impossible (le reste de l'adresse doit être le même). **Coût** : aucun hors de l'export et de l'import. **Tests** : `TestExportAdressesAgents`, `TestRendreAdresses`.
+
+## 591. « Régler » sur les alertes fournies par Mirador (demande du 01/01) **[À valider]**
+
+Le § 585 ne donnait la case « seuil » qu'aux alertes des modèles. Pour les autres, « Régler » ouvrait la règle et son PromQL.
+
+- **36 règles** ont maintenant la même case : sauvegarde trop ancienne, file des mails, domaine qui expire, horloge décalée, bases, trafic web, disque du serveur… Le seuil vaut pour tout le parc ; « Revenir à la valeur d'origine » rend exactement la règle fournie.
+- **Unités lisibles** : heures, jours, minutes, pour cent, Go, Mbit/s, au lieu de `36 * 3600` ou `2e9`.
+- **Textes** : douze alertes citaient leur seuil (« moins de 10 % libre ») et auraient menti une fois réglées. Elles donnent la valeur mesurée, ou ne citent plus de nombre. Corrigé au démarrage, sauf si vous aviez réécrit le texte.
+
+**Choix** : le nombre est changé dans la règle elle-même, rien de plus en base, et la page Règles montre la même chose. L'expression doit être celle d'origine, au nombre près : réécrite, le bouton ouvre la règle comme avant. Écarté : un seuil par machine (il faudrait réécrire les 36 expressions ; « Ne plus alerter pour » reste là).
+
+**Limites** : `SudoRefuse` et `TraficWebSilence` ont plusieurs nombres et gardent le lien vers la règle. Un seuil changé fait de la règle un choix de l'utilisateur : une correction future de son expression ne s'y appliquera pas, comme pour une règle modifiée à la main.
+
+**Menaces** : administrateur seulement, code 2FA ou mode administration, journal d'audit ; seul un nombre entre deux bornes entre dans l'expression, jamais du texte. **Coût** : aucune série ni requête de plus. **Tests** : `TestSeuilsFournis` (les 36 seuils, et toute nouvelle règle avec un nombre doit y être ou dire pourquoi), `TestTextesSansSeuil`, `TestReglerAlerteFournie`.

@@ -319,7 +319,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 				for _, e := range effs {
 					ajout("mirador_machine_modele", 1, "instance", m.Nom, "modele", e.Modele.Nom)
 					for p, v := range e.Parametres {
-						ajout("mirador_modele_parametre", v, "instance", m.Nom, "modele", e.Modele.Nom, "parametre", p)
+						ajout(alertes.SerieSeuilModele, v, "instance", m.Nom, "modele", e.Modele.Nom, "parametre", p)
 					}
 					for _, r := range e.Modele.Regles {
 						if r.Remplace != "" {

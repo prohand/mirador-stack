@@ -72,6 +72,28 @@ adresses passent. Sinon, écrivez des adresses ou des préfixes séparés par de
 Après un changement, un bandeau en haut de la page vous demande de le **confirmer dans les 2 minutes**. Sans
 confirmation, l'ancienne liste revient : une erreur de saisie ne peut donc pas vous enfermer dehors.
 
+<a id="export-configuration"></a>
+### Exporter et importer la configuration
+
+Réglages › Export / import donne un fichier YAML avec vos réglages : règles, notifications, conservation, sécurité,
+sauvegarde, configuration des agents, machines, modèles et seuils, silences, domaines et interface. Il sert à garder une
+trace, à comparer, ou à reprendre une partie sur un autre serveur.
+
+À l'import, vous cochez les parties à appliquer. Mirador donne ensuite le résultat ligne par ligne. Importer deux fois le
+même fichier ne double rien.
+
+**Modèles et seuils.** Cette partie contient les modèles appliqués à chaque machine et à chaque groupe, les seuils, les
+services attendus et vos modèles personnels. Ceux du fichier remplacent ceux du serveur ; les autres restent. Une machine
+que le serveur ne connaît pas est signalée et laissée de côté.
+
+**Mots de passe et clés.** « Exporter sans les secrets » les remplace par `***`. Une adresse à tester qui contient un
+jeton est toujours coupée avant le jeton. À l'import sur le même serveur, elle reprend son jeton. Sur un autre serveur,
+elle est signalée : saisissez-la dans l'interface. Un fichier exporté avec la version 0.59.0 ou avant peut encore contenir
+ce jeton dans la partie « config_agents ».
+
+**Ce qui n'est pas dedans** : comptes, sondes, tableaux, applications, IPAM, schéma réseau et intégrations. Pour changer
+de serveur, utilisez une [sauvegarde](sauvegarde-restauration.md), qui contient tout cela.
+
 <a id="conservation-plafonds"></a>
 ### Conservation des données
 
@@ -597,6 +619,22 @@ aussi là qu'on la désactive. Une règle posée par un modèle se règle dans c
 puis choisissez pour qui : la machine, son groupe ou tout le parc. Les machines et les groupes qui ont déjà leur propre
 valeur la gardent. « Revenir à la valeur d'origine » annule votre réglage. Le changement est pris en compte sous une
 minute. Les seuils de tout le parc se retrouvent dans la page Modèles.
+
+Cela marche aussi pour OPNsense, le NAS Synology et les équipements UniFi : processeur, mémoire, disque, températures,
+pertes de paquets…
+
+Une alerte fournie par Mirador sans modèle (file d'attente des mails, sauvegarde trop ancienne, domaine qui expire…) a la
+même case. Son seuil vaut alors pour tout le parc. Si vous avez réécrit l'expression de la règle, « Régler » ouvre la
+règle.
+
+**Taille de la table d'états d'OPNsense.** L'alerte « table d'états presque pleine » compare avec 605 600 états. Votre
+pare-feu a peut-être une autre taille. Lancez cette commande sur OPNsense et lisez la ligne « states » :
+
+```bash
+pfctl -sm
+```
+
+Si le nombre est différent, écrivez-le dans la page Modèles › OPNsense, à « Taille de la table d'états ».
 
 **« Remplacée par le modèle ZFS (2 machines) ».** Le modèle a sa propre règle pour le même problème. Sur ces machines, seule
 celle du modèle sonne ; ailleurs, la règle fournie sert encore. Vous n'êtes donc pas alerté deux fois.
@@ -1848,7 +1886,7 @@ C'est l'assistant root de l'agent qui lit `/etc/proxmox-backup/datastore.cfg` et
 un nœud Proxmox VE du parc la connaît.
 
 L'alerte *SauvegardePBSAncienne* part quand un groupe n'a pas de sauvegarde complète depuis 36 heures. Si vous sauvegardez
-une fois par semaine, allongez ce seuil dans Règles. Au-delà de 8 jours, le groupe est considéré comme abandonné (VM
+une fois par semaine, mettez 180 heures avec « Régler », sur la page de l'alerte. Au-delà de 8 jours, le groupe est considéré comme abandonné (VM
 supprimée, par exemple) et l'alerte s'arrête.
 
 Les tâches de PBS (nettoyage, vérification, élagage, synchronisation) sont sur la page Tâches planifiées. « syncjob A → B »

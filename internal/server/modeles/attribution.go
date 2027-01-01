@@ -415,3 +415,43 @@ func DefinirServices(ctx context.Context, db *sql.DB, modele string, services []
 	}
 	return tx.Commit()
 }
+
+// --- Export et import de la configuration (SPEC § 589) --------------------------------
+
+// ListerTout : toutes les attributions (parc, groupes, machines), par portée.
+func ListerTout(ctx context.Context, db *sql.DB) ([]Attribution, error) {
+	l, err := lister(ctx, db, `1 = 1`)
+	sort.SliceStable(l, func(i, j int) bool { return l[i].Portee < l[j].Portee })
+	return l, err
+}
+
+// ServicesChanges : modèles dont la liste de services attendus a été changée
+// dans l'interface (les autres gardent celle du modèle).
+func ServicesChanges(ctx context.Context, db *sql.DB) (map[string][]string, error) {
+	noms := map[string]*Modele{}
+	rows, err := db.QueryContext(ctx, `SELECT cle FROM reglages WHERE substr(cle, 1, ?) = ?`, len(cleServices("")), cleServices(""))
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var cle string
+		if err := rows.Scan(&cle); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		if m := Trouver(strings.TrimPrefix(cle, cleServices(""))); m != nil {
+			noms[m.Nom] = m
+		}
+	}
+	_ = rows.Close() // avant Services : la base n'a qu'une connexion
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for nom, m := range noms {
+		if out[nom], err = Services(ctx, db, m); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}

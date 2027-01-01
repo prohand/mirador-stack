@@ -1,14 +1,15 @@
 {{define "contenu"}}
 <h1>{{t "Export / import"}}</h1>
 {{template "onglets-reglages" (onglet $ "export")}}
-<section class="carte"><h2>{{ic "telechargement"}}{{t "Exporter toute la configuration (YAML)"}}</h2>
+<section class="carte"><h2>{{ic "telechargement"}}{{t "Exporter la configuration (YAML)"}}</h2>
+<p class="aide">{{t "Pas dans ce fichier : comptes, sondes, tableaux, applications, IPAM, schéma réseau et intégrations. Pour changer de serveur, utilisez une sauvegarde, qui les contient."}}</p>
 {{if .Admin}}<p><a class="bouton secondaire" href="/settings/export.yaml">{{t "Exporter sans les secrets"}}</a></p>{{else}}<p class="doux">{{t "Réservé aux administrateurs."}}</p>{{end}}
 {{if .Admin}}<form method="post" action="/settings/export.yaml" class="ligne">{{template "csrf" .CSRF}}{{template "code2fa"}}<button class="secondaire">{{t "Exporter avec les secrets chiffrés"}}</button></form>
 <small class="aide">{{t "Secrets lisibles seulement avec la même clé des secrets. Code 2FA demandé (ou mode administration)."}}</small>{{end}}</section>
 {{if .Admin}}<section class="carte"><h2>{{ic "envoi"}}{{t "Importer"}}</h2>
 <form method="post" action="/settings/import" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
 <label>{{t "Fichier exporté"}} <input type="file" name="fichier" accept=".yaml,.yml" required></label>
-<fieldset><legend>{{t "Parties à appliquer"}}</legend><div class="ligne">{{range $x := (liste "regles" "notifications" "conservation" "securite" "sauvegarde" "agents" "machines" "sourdine" "domaines" "interface")}}<label class="case cocher"><input type="checkbox" name="parties" value="{{$x}}"> {{t (partieExport $x)}}</label>{{end}}</div></fieldset>
-<small>{{t "« *** » = secret actuel gardé. Règles de silence, dépendances, maintenances et domaines sont ajoutés, pas remplacés."}}</small>
+<fieldset><legend>{{t "Parties à appliquer"}}</legend><div class="ligne">{{range $x := (liste "regles" "notifications" "conservation" "securite" "sauvegarde" "agents" "machines" "modeles" "sourdine" "domaines" "interface")}}<label class="case cocher"><input type="checkbox" name="parties" value="{{$x}}"> {{t (partieExport $x)}}</label>{{end}}</div></fieldset>
+<small>{{t "« *** » = secret actuel gardé. Règles de silence, dépendances, maintenances et domaines sont ajoutés, pas remplacés. Modèles et seuils : ceux du fichier remplacent ceux d'ici, les autres restent."}}</small>
 <label class="code toujours">{{t "Code 2FA"}} <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123456"></label><small class="aide">{{t "Code obligatoire si la partie « Sécurité » est cochée ; sinon le mode administration suffit."}}</small><button data-confirmer="{{t "Appliquer ces parties de la configuration ?"}}">{{t "Importer"}}</button></form></section>{{end}}
 {{end}}

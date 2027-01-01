@@ -22,15 +22,16 @@ const EtatSeuils = "seuils"
 // PorteeParc : toutes les machines qui ont le modèle.
 const PorteeParc = "parc"
 
-// ParametresRegle : seuils utilisés par une règle du modèle.
+// ParametresRegle : seuils auxquels une règle du modèle se compare. Une taille
+// (« / $table_etats ») n'en est pas un : elle se règle sur la page du modèle.
 func (m *Modele) ParametresRegle(regle string) (out []Parametre) {
 	for _, r := range m.Regles {
 		if r.Nom != regle {
 			continue
 		}
 		for _, p := range m.Parametres {
-			for _, ref := range reRefParametre.FindAllStringSubmatch(r.Expr, -1) {
-				if ref[1] == p.Nom {
+			for _, ref := range reRefParametre.FindAllStringSubmatchIndex(r.Expr, -1) {
+				if r.Expr[ref[2]:ref[3]] == p.Nom && !strings.HasSuffix(strings.TrimRight(r.Expr[:ref[0]], " "), "/") {
 					out = append(out, p)
 					break
 				}

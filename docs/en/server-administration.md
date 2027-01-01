@@ -223,7 +223,7 @@ accepted, up to 4 MiB after decompression. Invalid lines are ignored and counted
 <a id="blocked-flows-live-map-specmd--135"></a>
 ## Blocked flows: live map
 
-The Network › Blocked flows page shows, live, what your firewalls block from the Internet. It has a world map and the “My
+The Cybersecurity › Blocked flows page shows, live, what your firewalls block from the Internet. It has a world map and the “My
 network” diagram (countries, firewalls, ports), over a period of 1 h to 30 days.
 
 Two sources feed it, with nothing more to install:
