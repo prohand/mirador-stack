@@ -4,10 +4,12 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -440,14 +442,17 @@ type vueCatalogue struct {
 	Cases    []vueCaseGroupe   // une case par groupe (tableau)
 	NbMach   int
 	NbDetec  int
+	Parc     []vueGroupeModele // seuils de tout le parc (SPEC § 585)
 }
 
 // Utilise : le modèle est porté, détecté ou coché pour un groupe ; les autres
 // passent après (SPEC § 565).
-func (v vueCatalogue) Utilise() bool { return v.NbMach > 0 || v.NbDetec > 0 || len(v.Groupes) > 0 }
+func (v vueCatalogue) Utilise() bool {
+	return v.NbMach > 0 || v.NbDetec > 0 || slices.ContainsFunc(v.Cases, func(c vueCaseGroupe) bool { return c.Coche })
+}
 
 type vueGroupeModele struct {
-	Groupe string
+	Groupe string // vide : tout le parc
 	Params []vueParam
 	Listes []vueListe
 }
@@ -483,12 +488,13 @@ func (c *Console) pageModeles(q *req) {
 		parGroupe[g] = map[string]modeles.Attribution{}
 		if as, err := modeles.Lister(ctx, c.db, modeles.PorteeGroupe(g)); err == nil {
 			for _, a := range as {
-				if a.Etat == modeles.EtatActif {
+				if a.Etat != modeles.EtatIgnore {
 					parGroupe[g][a.Modele] = a
 				}
 			}
 		}
 	}
+	parc, _ := modeles.Lister(ctx, c.db, modeles.PorteeParc)
 	effsParMachine := map[int64]map[string]bool{}
 	for _, m := range ms {
 		if m.Statut != "approuvee" {
@@ -508,19 +514,36 @@ func (c *Console) pageModeles(q *req) {
 		vc := vueCatalogue{M: modeleAffiche(q.l, mod)} // textes dans la langue de l'interface
 		vc.Services, _ = modeles.Services(ctx, c.db, mod)
 		vc.Suggeres = suggererServices(mod.Nom, vc.Services, ms, effsParMachine, servicesVus)
-		for _, g := range l.Groupes {
-			a, porte := parGroupe[g][mod.Nom]
-			vc.Cases = append(vc.Cases, vueCaseGroupe{Groupe: g, Coche: porte})
-			if porte {
-				vg := vueGroupeModele{Groupe: g, Listes: vuesListes(vc.M, a.Listes, nil)}
-				for _, p := range vc.M.Parametres {
-					v, sur := p.Defaut, false
-					if x, ok := a.Parametres[p.Nom]; ok {
-						v, sur = x, true
-					}
-					vg.Params = append(vg.Params, vueParam{Parametre: p, Valeur: v, Surcharge: sur})
+		// Seuils : tout le parc d'abord, puis chaque groupe réglé (SPEC § 585).
+		var duParc map[string]float64
+		if a := attributionDe(parc, mod.Nom); a != nil {
+			duParc = a.Parametres
+		}
+		vue := func(g string, a modeles.Attribution, dessus map[string]float64) vueGroupeModele {
+			vg := vueGroupeModele{Groupe: g}
+			if a.Etat == modeles.EtatActif {
+				vg.Listes = vuesListes(vc.M, a.Listes, nil)
+			}
+			for _, p := range vc.M.Parametres {
+				v, sur := p.Defaut, false
+				if x, ok := dessus[p.Nom]; ok {
+					v = x
 				}
-				vc.Groupes = append(vc.Groupes, vg)
+				if x, ok := a.Parametres[p.Nom]; ok {
+					v, sur = x, true
+				}
+				vg.Params = append(vg.Params, vueParam{Parametre: p, Valeur: v, Surcharge: sur})
+			}
+			return vg
+		}
+		if len(vc.M.Parametres) > 0 {
+			vc.Parc = []vueGroupeModele{vue("", modeles.Attribution{Parametres: duParc}, nil)}
+		}
+		for _, g := range l.Groupes {
+			a, regle := parGroupe[g][mod.Nom]
+			vc.Cases = append(vc.Cases, vueCaseGroupe{Groupe: g, Coche: a.Etat == modeles.EtatActif})
+			if regle {
+				vc.Groupes = append(vc.Groupes, vue(g, a, duParc))
 			}
 		}
 		for _, m := range ms {
@@ -617,26 +640,52 @@ func (c *Console) postModeles(q *req) {
 		case "parametres":
 			mod := modeles.Trouver(f("modele"))
 			groupe := strings.TrimSpace(f("groupe"))
-			if mod == nil || !c.groupeConnu(ctx, groupe) {
+			// Groupe vide : seuils de tout le parc (SPEC § 585).
+			portee, etat, pour := modeles.PorteeParc, modeles.EtatSeuils, "tout le parc"
+			if groupe != "" {
+				portee, etat, pour = modeles.PorteeGroupe(groupe), modeles.EtatActif, "le groupe "+groupe
+			}
+			if mod == nil || (groupe != "" && !c.groupeConnu(ctx, groupe)) {
 				err = errors.New("modèle ou groupe inconnu")
 				break
+			}
+			if a := attributionDans(ctx, c.db, portee, mod.Nom); a != nil {
+				etat = a.Etat // des seuils seuls n'appliquent pas le modèle au groupe
 			}
 			vers += "#" + url.PathEscape(mod.Nom)
 			var params map[string]float64
 			var listes map[string][]string
-			if params, err = lireParametres(mod, f); err == nil {
+			if params, err = lireParametres(mod, f); err == nil && etat == modeles.EtatActif {
 				listes, err = lireListesModele(mod, f, nil)
 			}
 			if err == nil {
-				err = modeles.Definir(ctx, c.db, modeles.PorteeGroupe(groupe), mod.Nom, modeles.EtatActif, params, listes, q.qui(), q.t)
+				err = modeles.Definir(ctx, c.db, portee, mod.Nom, etat, params, listes, q.qui(), q.t)
 			}
-			ok = fmt.Sprintf("réglages de « %s » enregistrés pour le groupe %s", modeleAffiche(q.l, mod).Titre, groupe)
+			ok = fmt.Sprintf("réglages de « %s » enregistrés pour %s", modeleAffiche(q.l, mod).Titre, pour)
 		default:
 			err = errors.New("action inconnue")
 		}
 	}
 	c.oublierAValider()
 	c.retour(q, vers, err, ok)
+}
+
+// attributionDe : la ligne d'un modèle dans une liste ; nil : aucune.
+func attributionDe(as []modeles.Attribution, modele string) *modeles.Attribution {
+	for i := range as {
+		if as[i].Modele == modele {
+			return &as[i]
+		}
+	}
+	return nil
+}
+
+func attributionDans(ctx context.Context, db *sql.DB, portee, modele string) *modeles.Attribution {
+	as, err := modeles.Lister(ctx, db, portee)
+	if err != nil {
+		return nil
+	}
+	return attributionDe(as, modele)
 }
 
 func (c *Console) groupeConnu(ctx context.Context, g string) bool {
@@ -686,11 +735,15 @@ func (c *Console) enregistrerGroupes(q *req) (int, error) {
 			if veut == actifs[mod.Nom] {
 				continue
 			}
-			etat := ""
+			// Seuils déjà réglés pour ce groupe : gardés quand on l'ajoute.
+			etat, params := "", map[string]float64(nil)
 			if veut {
 				etat = modeles.EtatActif
+				if a := attributionDe(as, mod.Nom); a != nil {
+					params = a.Parametres
+				}
 			}
-			if err := modeles.Definir(ctx, c.db, modeles.PorteeGroupe(g), mod.Nom, etat, nil, nil, q.qui(), q.t); err != nil {
+			if err := modeles.Definir(ctx, c.db, modeles.PorteeGroupe(g), mod.Nom, etat, params, nil, q.qui(), q.t); err != nil {
 				errs = append(errs, err)
 				continue
 			}

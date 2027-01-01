@@ -139,6 +139,9 @@ func objetAuditL(l i18n.Langue, action, objet string) string {
 		if portee == "" {
 			return i18n.T(l, m.Titre)
 		}
+		if portee == modeles.PorteeParc {
+			portee = i18n.T(l, "tout le parc")
+		}
 		return i18n.T(l, m.Titre) + " (" + portee + ")"
 	case action == "objectif_disponibilite" || action == "etiquettes":
 		// Élément : « m: » machine, « c: » conteneur, « s: » sonde, « v: » VM.

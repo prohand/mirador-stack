@@ -58,11 +58,12 @@
 <label>{{t "Services (séparés par des virgules)"}} <input name="services" value="{{range $i, $x := .Services}}{{if $i}}, {{end}}{{$x}}{{end}}" size="60" maxlength="4000" placeholder="{{t "nginx.service, php8.2-fpm.service"}}" {{if not $.Admin}}disabled{{end}}></label>
 {{if $.Admin}}{{template "code2fa"}}<button>{{t "Enregistrer"}}</button>{{end}}</form>
 {{if $mod.Listes}}<p class="aide"><small class="aide">{{t "À tester :"}} {{range $i, $l := $mod.Listes}}{{if $i}} ; {{end}}{{$l.Titre}}{{end}}. {{t "Listes remplies par groupe ou par machine."}}</small></p>{{end}}
-{{if and .Groupes (or $mod.Parametres $mod.Listes)}}<h3>{{t "Réglages par groupe"}}</h3>{{range .Groupes}}{{$g := .Groupe}}<form method="post" action="/templates" data-garde class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{$mod.Nom}}"><input type="hidden" name="groupe" value="{{$g}}"><input type="hidden" name="action" value="parametres">
-<p><strong>{{$g}}</strong></p>
-{{range .Listes}}{{template "liste-modele" dict "L" . "Admin" $.Admin "Machine" false}}{{end}}
-<div class="ligne">{{range .Params}}<label>{{.Titre}}{{if .Unite}} ({{.Unite}}){{end}} <input name="p.{{.Nom}}" {{if .Surcharge}}value="{{seuil .Valeur}}"{{end}} placeholder="{{seuil .Valeur}}" size="6" inputmode="decimal" {{if not $.Admin}}disabled{{end}}></label>{{end}}</div>
-{{if $.Admin}}<div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
-</form>{{end}}{{end}}
+{{if or .Parc .Groupes}}<h3>{{t "Seuils du parc et des groupes"}}</h3>{{template "seuils-modele" dict "L" .Parc "M" $mod "Admin" $.Admin "CSRF" $.CSRF}}{{if or $mod.Parametres $mod.Listes}}{{template "seuils-modele" dict "L" .Groupes "M" $mod "Admin" $.Admin "CSRF" $.CSRF}}{{end}}{{end}}
 </details>{{end}}{{end}}</div>{{end}}
 {{end}}
+{{/* Seuils (et listes) d'un modèle : un formulaire pour le parc, puis un par groupe (SPEC § 585). */}}{{define "seuils-modele"}}{{$x := .}}{{$m := .M}}{{range .L}}<form method="post" action="/templates" data-garde class="pile">{{template "csrf" $x.CSRF}}<input type="hidden" name="modele" value="{{$m.Nom}}"><input type="hidden" name="groupe" value="{{.Groupe}}"><input type="hidden" name="action" value="parametres">
+<p><strong>{{if .Groupe}}{{.Groupe}}{{else}}{{t "Tout le parc"}}{{end}}</strong>{{if not .Groupe}} <small class="doux">{{t "les groupes et machines qui ont leur propre valeur la gardent"}}</small>{{end}}</p>
+{{range .Listes}}{{template "liste-modele" dict "L" . "Admin" $x.Admin "Machine" false}}{{end}}
+<div class="ligne">{{range .Params}}<label>{{.Titre}}{{if .Unite}} ({{.Unite}}){{end}} <input name="p.{{.Nom}}" {{if .Surcharge}}value="{{seuil .Valeur}}"{{end}} placeholder="{{seuil .Valeur}}" size="6" inputmode="decimal" {{if not $x.Admin}}disabled{{end}}></label>{{end}}</div>
+{{if $x.Admin}}<div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
+</form>{{end}}{{end}}

@@ -25,7 +25,7 @@ const (
 	EtatIgnore = "ignore" // proposition refusée, ou modèle du groupe retiré pour cette machine
 )
 
-var rePortee = regexp.MustCompile(`^(machine:[0-9]{1,18}|groupe:[A-Za-z0-9][A-Za-z0-9._-]{0,62})$`)
+var rePortee = regexp.MustCompile(`^(parc|machine:[0-9]{1,18}|groupe:[A-Za-z0-9][A-Za-z0-9._-]{0,62})$`)
 
 // Attribution : une ligne de la table.
 type Attribution struct {
@@ -41,7 +41,13 @@ func PorteeGroupe(nom string) string { return "groupe:" + nom }
 
 // Lister : attributions d'une portée.
 func Lister(ctx context.Context, db *sql.DB, portee string) ([]Attribution, error) {
-	rows, err := db.QueryContext(ctx, `SELECT portee, modele, etat, parametres, listes, modifie_par FROM modeles_attribues WHERE portee = ? ORDER BY modele`, portee)
+	return lister(ctx, db, `portee = ?`, portee)
+}
+
+// lister : attributions qui remplissent la condition (texte du programme,
+// jamais une saisie).
+func lister(ctx context.Context, db *sql.DB, condition string, valeurs ...any) ([]Attribution, error) {
+	rows, err := db.QueryContext(ctx, `SELECT portee, modele, etat, parametres, listes, modifie_par FROM modeles_attribues WHERE `+condition+` ORDER BY modele`, valeurs...) // #nosec G202 -- condition écrite ici
 	if err != nil {
 		return nil, err
 	}
@@ -76,8 +82,14 @@ func Definir(ctx context.Context, db *sql.DB, portee, modele, etat string, param
 	if m == nil {
 		return fmt.Errorf("modèle %q inconnu", modele)
 	}
-	if etat != "" && etat != EtatActif && etat != EtatIgnore {
+	if etat != "" && etat != EtatActif && etat != EtatIgnore && etat != EtatSeuils {
 		return errors.New("état invalide")
+	}
+	if portee == PorteeParc && etat != "" && etat != EtatSeuils {
+		return errors.New("un modèle s'applique à un groupe ou à une machine, pas à tout le parc")
+	}
+	if vide := len(parametres) == 0 && len(listes) == 0; etat == EtatSeuils && !vide && strings.HasPrefix(portee, "machine:") {
+		return errors.New("état invalide") // une version plus ancienne y lirait « modèle retiré »
 	}
 	for nom, v := range parametres {
 		if _, err := m.LireValeur(nom, strconv.FormatFloat(v, 'g', -1, 64)); err != nil {
@@ -113,8 +125,11 @@ func Definir(ctx context.Context, db *sql.DB, portee, modele, etat string, param
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
 	action := "modele_" + etat
-	if etat == "" {
-		action = "modele_retire"
+	vide := etat == EtatSeuils && len(parametres) == 0 && len(listes) == 0 // plus rien de réglé
+	if etat == "" || vide {
+		if etat == "" {
+			action = "modele_retire"
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM modeles_attribues WHERE portee = ? AND modele = ?`, portee, modele); err != nil {
 			return err
 		}
@@ -136,12 +151,13 @@ func Definir(ctx context.Context, db *sql.DB, portee, modele, etat string, param
 }
 
 // Effectif : un modèle appliqué à une machine, avec ses seuils effectifs
-// (machine > groupe > défaut) et d'où il vient.
+// (machine > groupe > parc > défaut) et d'où il vient.
 type Effectif struct {
 	Modele     *Modele
 	Parametres map[string]float64  // tous les paramètres du modèle
 	DuGroupe   bool                // attribué au groupe (pas à la machine elle-même)
 	Surcharges map[string]bool     // paramètres réglés pour cette machine
+	Origines   map[string]string   // « machine », « groupe » ou « parc » ; absent : défaut du modèle
 	Services   []string            // services systemd attendus (liste du modèle)
 	Listes     map[string][]string // listes effectives (machine > groupe)
 	ListesMach map[string]bool     // listes réglées pour cette machine
@@ -151,31 +167,30 @@ type Effectif struct {
 // Effectifs : modèles d'une machine = ceux de son groupe + les siens, moins
 // ceux qu'elle ignore ; triés par nom (ordre de la configuration).
 func Effectifs(ctx context.Context, db *sql.DB, machine int64, groupe string) ([]Effectif, error) {
-	var deGroupe []Attribution
-	var err error
-	if groupe != "" {
-		if deGroupe, err = Lister(ctx, db, PorteeGroupe(groupe)); err != nil {
-			return nil, err
-		}
-	}
-	propres, err := Lister(ctx, db, PorteeMachine(machine))
+	pm, pg := PorteeMachine(machine), PorteeGroupe(groupe)
+	lignes, err := lister(ctx, db, `portee IN (?, ?, ?)`, pm, pg, PorteeParc)
 	if err != nil {
 		return nil, err
 	}
 	type cumul struct {
-		groupe, machine *Attribution
+		parc, groupe, machine *Attribution
 	}
 	tous := map[string]*cumul{}
-	for i := range deGroupe {
-		tous[deGroupe[i].Modele] = &cumul{groupe: &deGroupe[i]}
-	}
-	for i := range propres {
-		c := tous[propres[i].Modele]
+	for i := range lignes {
+		a := &lignes[i]
+		c := tous[a.Modele]
 		if c == nil {
 			c = &cumul{}
-			tous[propres[i].Modele] = c
+			tous[a.Modele] = c
 		}
-		c.machine = &propres[i]
+		switch a.Portee {
+		case pm:
+			c.machine = a
+		case pg:
+			c.groupe = a
+		default:
+			c.parc = a
+		}
 	}
 	var out []Effectif
 	for nom, c := range tous {
@@ -194,21 +209,24 @@ func Effectifs(ctx context.Context, db *sql.DB, machine int64, groupe string) ([
 		if err != nil {
 			return nil, err
 		}
-		e := Effectif{Modele: m, Parametres: map[string]float64{}, Surcharges: map[string]bool{},
+		e := Effectif{Modele: m, Parametres: map[string]float64{}, Surcharges: map[string]bool{}, Origines: map[string]string{},
 			Listes: map[string][]string{}, ListesMach: map[string]bool{},
 			DuGroupe: c.machine == nil, Services: svc, Auto: c.machine != nil && c.machine.ModifiePar == QuiAuto}
 		for _, p := range m.Parametres {
 			e.Parametres[p.Nom] = p.Defaut
-			if c.groupe != nil && c.groupe.Etat == EtatActif {
-				if v, ok := c.groupe.Parametres[p.Nom]; ok {
-					e.Parametres[p.Nom] = v
+			for _, x := range []struct {
+				nom string
+				a   *Attribution
+			}{{"parc", c.parc}, {"groupe", c.groupe}, {"machine", c.machine}} {
+				if x.a == nil || x.a.Etat == EtatIgnore {
+					continue
+				}
+				if v, ok := x.a.Parametres[p.Nom]; ok {
+					e.Parametres[p.Nom], e.Origines[p.Nom] = v, x.nom
 				}
 			}
-			if c.machine != nil {
-				if v, ok := c.machine.Parametres[p.Nom]; ok {
-					e.Parametres[p.Nom] = v
-					e.Surcharges[p.Nom] = true
-				}
+			if e.Origines[p.Nom] == "machine" {
+				e.Surcharges[p.Nom] = true
 			}
 		}
 		for _, l := range m.Listes {

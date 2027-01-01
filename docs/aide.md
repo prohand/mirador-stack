@@ -593,6 +593,11 @@ est peut-être mal écrit, ou la règle vient d'une ancienne supervision. Corrig
 **Page d'une règle.** Le haut de la page dit si elle sonne en ce moment, d'où elle vient et ses dernières alertes. C'est
 aussi là qu'on la désactive. Une règle posée par un modèle se règle dans ce modèle.
 
+**Changer un seuil depuis l'alerte.** Sur la page d'une alerte en cours, cliquez sur « Régler ». Entrez le nouveau seuil,
+puis choisissez pour qui : la machine, son groupe ou tout le parc. Les machines et les groupes qui ont déjà leur propre
+valeur la gardent. « Revenir à la valeur d'origine » annule votre réglage. Le changement est pris en compte sous une
+minute. Les seuils de tout le parc se retrouvent dans la page Modèles.
+
 **« Remplacée par le modèle ZFS (2 machines) ».** Le modèle a sa propre règle pour le même problème. Sur ces machines, seule
 celle du modèle sonne ; ailleurs, la règle fournie sert encore. Vous n'êtes donc pas alerté deux fois.
 

@@ -7311,10 +7311,17 @@ details.volet-alertes > summary .sous { display: inline; margin: 0; font-size: 1
 .actions-tete-alerte .menu-silence .menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 10; margin: 0; width: 320px; padding: 14px; gap: 10px;
   background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; box-shadow: var(--relief-3); }
 .actions-tete-alerte .menu-silence .menu > :is(label, .durees, small) { flex: 1 0 100%; }
-.actions-tete-alerte .menu-silence .menu input { width: 100%; box-sizing: border-box; }
+.actions-tete-alerte .menu-silence .menu input:not([type="radio"]) { width: 100%; box-sizing: border-box; }
 .actions-tete-alerte .menu-silence .durees { display: flex; flex-wrap: wrap; gap: 6px; }
 .actions-tete-alerte .menu-silence .menu button { padding: 5px 10px; font-size: 13px; }
 .actions-tete-alerte .menu-silence .menu a { padding: 3px 0; font-size: 13px; }
+/* « Régler » : seuil et pour qui (SPEC § 585). */
+.actions-tete-alerte .menu-regler .menu { width: 360px; }
+.menu-regler .menu > :is(fieldset, .regler-pied) { flex: 1 0 100%; }
+.menu-regler fieldset { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.menu-regler legend { padding: 0; margin-bottom: 2px; font-size: 13px; font-weight: 600; }
+.menu-regler fieldset label.case { align-items: baseline; min-height: 28px; font-size: 14px; }
+.menu-regler .regler-pied { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 /* Réglages qui se suivent : une ligne à déplier. */
 .ev-groupe > summary { cursor: pointer; list-style: none; }
 .ev-groupe > summary::-webkit-details-marker { display: none; }
