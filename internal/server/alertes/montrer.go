@@ -3,6 +3,7 @@
 package alertes
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/prometheus/prometheus/model/labels"
@@ -25,12 +26,25 @@ func EtiquettesMontrees(etq labels.Labels) labels.Labels {
 	}
 	b := labels.NewBuilder(etq)
 	b.Set("cible", propre)
-	// Tests web d'un agent : « nom » est tiré de l'adresse (modeles.nomCheck).
-	if etq.Get("nom") != "" {
+	// Tests web d'un agent : « nom » est souvent tiré de l'adresse
+	// (modeles.nomCheck). Un nom choisi par l'utilisateur est gardé.
+	if nomDeCible(etq.Get("nom"), cible) {
 		_, nom, _ := strings.Cut(propre, "://")
 		b.Set("nom", nom)
 	}
 	return b.Labels()
+}
+
+// reSeparateurs : ce que modeles.nomCheck remplace ou garde selon la version.
+var reSeparateurs = regexp.MustCompile(`[^a-zA-Z0-9]+`)
+
+// nomDeCible : le nom commence comme l'adresse, il en est donc tiré. Douze
+// signes suffisent : la fin est coupée ou numérotée quand deux noms sont pareils.
+func nomDeCible(nom, cible string) bool {
+	_, reste, _ := strings.Cut(cible, "://")
+	a, b := reSeparateurs.ReplaceAllString(nom, "_"), reSeparateurs.ReplaceAllString(reste, "_")
+	n := min(len(a), len(b), 12)
+	return n > 0 && a[:n] == b[:n]
 }
 
 // SansSecret retire l'adresse entière des textes de l'alerte (résumé,

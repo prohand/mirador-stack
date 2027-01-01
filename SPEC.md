@@ -1872,3 +1872,21 @@ Le § 585 ne donnait la case « seuil » qu'aux alertes des modèles. Pour les a
 **Limites** : `SudoRefuse` et `TraficWebSilence` ont plusieurs nombres et gardent le lien vers la règle. Un seuil changé fait de la règle un choix de l'utilisateur : une correction future de son expression ne s'y appliquera pas, comme pour une règle modifiée à la main.
 
 **Menaces** : administrateur seulement, code 2FA ou mode administration, journal d'audit ; seul un nombre entre deux bornes entre dans l'expression, jamais du texte. **Coût** : aucune série ni requête de plus. **Tests** : `TestSeuilsFournis` (les 36 seuils, et toute nouvelle règle avec un nombre doit y être ou dire pourquoi), `TestTextesSansSeuil`, `TestReglerAlerteFournie`.
+
+## 592. Jeton d'une adresse testée : cinq endroits de plus (demande du 01/01) **[À valider]**
+
+Suite des § 304 et 590. Une adresse à tester peut porter un jeton (`https://hôte/état?token=…`). Il restait visible à cinq endroits, même pour un compte « Lecture seule ».
+
+- **Fichier d'un modèle personnel** : adresse coupée avant le jeton. À l'import sur le même serveur, elle reprend celle d'ici ; ailleurs, le fichier est refusé avec la raison.
+- **Pages des modèles** : un compte en lecture voit l'adresse coupée. L'administrateur la voit entière, car il la modifie.
+- **Tableaux créés à la main** : courbes, barres, chiffres et tableaux montrent l'adresse coupée. Deux adresses pareilles au jeton près gardent chacune leur ligne.
+- **Journal du collecteur** : un exporteur en panne y écrivait son adresse entière. `token=` était déjà masqué dans les logs, mais pas `key=` ni un nom inconnu.
+- **Journal d'audit** : les modèles personnels y étaient écrits entiers. Corrigé, et les anciennes lignes sont nettoyées une fois au démarrage.
+
+**Nom d'un test** : une alerte remplaçait toujours le nom par l'adresse coupée. Seul un nom tiré de l'adresse l'est encore ; « Mon site » reste « Mon site ».
+
+**Choix** : couper à l'affichage, pas dans les mesures : l'adresse entière dit de quel test il s'agit (§ 304). Les séries et l'historique ne changent pas.
+
+**Limites** : un jeton dans le chemin (`/hook/abc123`) n'est pas reconnu. Une requête écrite par un administrateur, et la liste des étiquettes qui l'aide, gardent l'adresse entière. Les lignes déjà écrites dans les logs par le collecteur restent jusqu'à la fin de leur durée de garde : si une adresse d'exporteur porte une clé, la changer.
+
+**Menaces** : un compte en lecture, ou une personne qui reçoit un fichier de modèle, n'apprend plus le jeton. **Coût** : une recherche de texte par étiquette affichée, aucune copie s'il n'y a rien à couper ; un nettoyage de l'audit, une seule fois. **Tests** : `TestCourbesSansJeton`, `TestModeleExporteSansJeton`, `TestPagesModelesSansJeton`, `TestNettoyerAuditModeles`, `TestErreurSansCle`.
