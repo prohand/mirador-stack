@@ -10,8 +10,14 @@ retention, signing key, status page.
 
 ### Left menu
 
-Four pages are always visible: Overview, Alerts, Logs and Cybersecurity. The others sit in four groups you can unfold:
-Infrastructure, Network, Analysis and Configuration.
+Five pages are always visible: Overview, Alerts, Logs, Cybersecurity and Dashboards. The others sit in three groups you
+can unfold: Infrastructure, Network and Configuration.
+
+Some pages are tabs of another one:
+
+- **Cybersecurity** brings together security points, blocked flows and CrowdSec.
+- **Logs** also has “Explore metrics”, if you turned Explorer on in Settings › Features.
+- **Dashboards** has a “Wall display” button. On a dashboard chart, the “⋯” menu offers “Open in Explorer”.
 
 Click a group's name to open or close it; your browser remembers the choice. The group of the page you're looking at
 opens by itself. When a group is closed, its badge adds up the counters of its pages. Hover over it for the details.
@@ -62,6 +68,26 @@ addresses or prefixes separated by commas, for example `192.168.1.0/24, 2001:db8
 
 After a change, a banner at the top of the page asks you to **confirm it within 2 minutes**. If you don't, the old
 list comes back, so a typo can't lock you out.
+
+<a id="export-configuration"></a>
+### Export and import the configuration
+
+Settings › Export / import gives a YAML file with your settings: rules, notifications, retention, security, backup, agent
+configuration, machines, templates and thresholds, silences, domains and interface. Use it to keep a record, to compare,
+or to bring a part over to another server.
+
+When importing, you tick the parts to apply. Mirador then gives the result line by line. Importing the same file twice
+doesn't duplicate anything.
+
+**Templates and thresholds.** This part holds the templates applied to each machine and group, the thresholds, the
+expected services and your custom templates. Those in the file replace the server's; the others stay. A machine the server
+doesn't know is reported and left aside.
+
+**Passwords and keys.** “Export without secrets” replaces them with `***`. In templates, an address to test that
+contains a token is cut before the token: on another server, enter it by hand.
+
+**What isn't in it**: accounts, probes, dashboards, applications, IPAM, network diagram and integrations. To move to
+another server, use a [backup](backup-restore.md), which includes all of it.
 
 <a id="conservation-plafonds"></a>
 ### Data retention
@@ -572,6 +598,22 @@ be misspelled, or the rule comes from an older monitoring tool. Fix it or delete
 **Page of a rule.** The top of the page tells whether it is firing now, where it comes from and its latest alerts. You can
 also disable it there. A rule set by a template is changed in that template.
 
+**Change a threshold from the alert.** On the page of an ongoing alert, click “Set up”. Enter the new threshold, then
+choose who it is for: the machine, its group or the whole fleet. Machines and groups that already have their own value
+keep it. “Back to the original value” cancels your setting. The change applies within a minute. Thresholds for the whole
+fleet are on the Templates page.
+
+This also works for OPNsense, the Synology NAS and UniFi devices: processor, memory, disk, temperatures, packet loss…
+
+**Size of the OPNsense state table.** The “state table almost full” alert compares with 605,600 states. Your firewall may
+have another size. Run this command on OPNsense and read the “states” line:
+
+```bash
+pfctl -sm
+```
+
+If the number is different, enter it on the Templates page › OPNsense, under “State table size”.
+
 **"Replaced by the template ZFS (2 machines)".** The template has its own rule for the same problem. On those machines only the
 template's rule fires; elsewhere, the supplied rule still applies. You are therefore not alerted twice.
 
@@ -1066,7 +1108,7 @@ Mirador sends no message for this report.
 ### CrowdSec
 
 If you use CrowdSec, Mirador shows its alerts and bans, and lets you ban or unban an address. The page replaces CrowdSec
-Web UI: overview, bans, alert details, allowlists and CSV exports. Once connected, it's in the menu › Network ›
+Web UI: overview, bans, alert details, allowlists and CSV exports. Once connected, it's in Cybersecurity ›
 CrowdSec, for administrators.
 
 The data is read again every 15 s while the page is open, and every minute the rest of the time. You'll also find
@@ -1085,7 +1127,7 @@ Keep `-f /dev/null`: without it, the command overwrites the credentials of the l
 container, put `docker exec crowdsec` in front of the same command. A bouncer key isn't enough, because it can't read
 alerts.
 
-Then open Settings › Features, or Integrations, and enter the address of CrowdSec's local API (usually port 8080):
+Then open Integrations › CrowdSec and enter the address of CrowdSec's local API (usually port 8080):
 
 - **Same machine, with Docker**: put both containers on the same Docker network, enter `http://crowdsec:8080` and tick
   “Private network”.
@@ -1185,9 +1227,9 @@ The community lists aren't shown. They do block, but they hold tens of thousands
 Mirador keeps the alerts for 90 days, and their details for 30 days, in `crowdsec.db`. This file isn't in the backups:
 after a restore, Mirador reads again what CrowdSec still has.
 
-To stop following CrowdSec, click “Disable CrowdSec” in the page's Settings tab, or go through Settings › Features.
-Mirador then reads nothing, sends no alerts, and the page leaves the menu. The connection and the history are kept, and
-CrowdSec itself keeps running. To turn it back on, go to Settings › Features.
+To stop following CrowdSec, click “Turn off” in the page's Settings tab (Integrations › CrowdSec › “Set up”). Mirador
+then reads nothing, sends no alerts, and the tab disappears. The connection and the history are kept, and CrowdSec itself
+keeps running. To turn it back on, click “Turn on” in Integrations.
 
 #### Remove CrowdSec Web UI
 
@@ -2242,8 +2284,8 @@ page shows one line per site: open or down, Newt version, traffic. You can follo
 
 #### Add a server
 
-The page only appears in the menu once a server is set up. For the first one, go through **Settings › Features** or
-**Integrations**.
+The page only appears in the menu once a server is set up. For the first one, go through
+**Integrations › Pangolin**.
 
 1. If you host Pangolin yourself, turn on its integration API in `config.yml`:
    `flags: enable_integration_api: true`.
@@ -2264,8 +2306,9 @@ go out without passing through Pangolin. Its page, though, can no longer be reac
 
 #### Turn the feature off
 
-Untick it in **Settings › Features**, as for mail. Nothing is read any more, no alert goes out and the page leaves
-the menu. Your settings are kept.
+Click “Turn off” at the bottom of the page. Nothing is read any more, no alert goes out and the page leaves the menu. Your
+settings are kept. To turn it back on, click “Turn on” in **Integrations**. Mail is turned off the same way, in Mail ›
+Settings.
 
 ## Devices without an agent, and power
 

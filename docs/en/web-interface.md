@@ -211,7 +211,7 @@ trusted devices.
 <a id="6-pages"></a>
 ## The pages of the menu
 
-The pages are listed here in menu order: four that are always visible, then four groups you can unfold. Some only
+The pages are listed here in menu order: five that are always visible, then three groups you can unfold. Some only
 appear once you've turned on the feature or set up the server they need, and others are for administrators only; it's
 stated when that's the case. Everyone can [rearrange their own menu](help.md#left-menu).
 
@@ -236,7 +236,7 @@ Sorting and columns are remembered in the browser.
 
 The page shows current alerts, with those open for 7 days or more kept apart. From an alert, you can acknowledge it to
 say you're on it, set a silence in one click, or open a prefilled form for another duration or a recurring maintenance
-window.
+window. “Set up” changes its threshold, for the machine, its group or the whole fleet.
 
 The **Silences and maintenance** tab groups silences, maintenance windows, inhibitions and dependencies. You pick the
 target from lists (alert, machines, label), for a duration or until a date, and a preview shows the alerts affected.
@@ -259,13 +259,40 @@ and program.
   details. Addresses, numbers, keys, HTTP codes and errors are coloured; untick “Colors” for plain text.
 - **Docker**: the level of a line is guessed from the message (`level=error`, `[warn]`, `ERROR`…). The “stderr” mark
   doesn't appear on an info, notice or debug line.
+- **“Explore metrics”**: for administrators, when the feature is on, this tab plots any PromQL query without creating a
+  dashboard. On a dashboard chart, the “⋯” menu opens it with the query already filled in.
 
 #### Cybersecurity
 
-This page, for administrators only, opens on “To handle”: what needs action, sorted by severity, topic or machine,
-with the age of each item and what has been settled. The other tabs give each machine's security check-up with its
+This entry has three tabs: Security points, Blocked flows and CrowdSec. A read-only account only sees Blocked flows.
+
+**Security points** opens on “To handle”: what needs action, sorted by severity, topic or machine, with the age of each
+item and what has been settled. The other parts give each machine's security check-up with its
 score out of 100, SSH keys and logins, who has access to what and departures, attacks, what can be seen from the
 Internet, the timeline, and a monthly report to print. [Help](help.md#cybersecurity)
+
+##### Blocked flows
+
+These are the packets stopped by your firewalls: live, on a world map, and on “My network”, which shows where they
+come from, what blocks them and what they're aimed at. The [block list](server-administration.md) is managed in the
+same place.
+
+##### CrowdSec
+
+Once your CrowdSec is set up, administrators see its attacks, alerts, bans, metrics and allowlists, with a search. You
+can also ban and unban an address from this page. [Help](help.md#crowdsec)
+
+#### Dashboards
+
+Graphs are arranged by topic, and each dashboard can be filtered by site, machine and period. Mirador ships dashboards
+for Linux servers, Proxmox, OPNsense, Synology, UniFi, certificates, databases, containers and UPSes. You can
+[edit them and create your own](#edit-dashboards).
+
+##### Wall display
+
+The “Wall display” button of the Dashboards page, or the address `/wall`, opens a page made for a screen on the wall:
+the overview's banner, the machines that need attention first, gauges, and alert text in the tiles. Everything fits on
+the screen, even with hundreds of machines. A button switches to full screen, and `/wall?site=…` shows a single site.
 
 ### Infrastructure
 
@@ -405,17 +432,6 @@ traffic. [Help](help.md#tunnels)
 The page shows which machines are using the most network right now, with one value per second when live, or over a
 past period. Star a machine to follow it even when it isn't among the top ones.
 
-#### Blocked flows
-
-These are the packets stopped by your firewalls: live, on a world map, and on “My network”, which shows where they
-come from, what blocks them and what they're aimed at. The [block list](server-administration.md) is managed in the
-same place.
-
-#### CrowdSec
-
-Once your CrowdSec is set up, administrators see its attacks, alerts, bans, metrics and allowlists, with a search. You
-can also ban and unban an address from this page. [Help](help.md#crowdsec)
-
 #### Web traffic
 
 This page requires turning the feature on in Settings › Features. The agent then reads the access logs of your web
@@ -431,24 +447,6 @@ in Settings › IPAM. The page points out unknown devices, conflicts and subnets
 
 Mirador draws your network from what it already knows: subnets, machines, hypervisors, containers and switch ports.
 Click an item for its details. [Help](help.md#schema-reseau)
-
-### Analysis
-
-#### Dashboards
-
-Graphs are arranged by topic, and each dashboard can be filtered by site, machine and period. Mirador ships dashboards
-for Linux servers, Proxmox, OPNsense, Synology, UniFi, certificates, databases, containers and UPSes. You can
-[edit them and create your own](#edit-dashboards).
-
-#### Explorer
-
-For administrators, when the feature is on: plot any PromQL query without creating a dashboard.
-
-#### Wall display
-
-`/wall` is made for a screen on the wall: the overview's banner, the machines that need attention first, gauges, and
-alert text in the tiles. Everything fits on the screen, even with hundreds of machines. A button switches to full
-screen, and `/wall?site=…` shows a single site.
 
 ### Configuration
 
@@ -469,19 +467,21 @@ Search and filters find the ones that are alerting, disabled, failing or have ex
 Administrators find here everything Mirador reads and every channel it uses to notify you. An integration that is
 failing turns red. It's also a good starting point for adding a device or a service.
 
+Mail, tunnels and CrowdSec are turned on, set up and turned off here: “Open” leads to the page, “Set up” to its settings
+and its switch. A service that is off keeps its settings and offers “Turn on”.
+
 #### Settings
 
-- **Features**: everything that can be turned on or off, including the optional pages, the status page, single
-  sign-on, mail, tunnels and CrowdSec. For each feature, the page states what leaves the server.
-- **Alerts and sending**: notifications, status page, and Olvid if it's turned on.
-- **Data**: retention, Mirador's own backup, configuration export and import.
+The page fits in six cards, with one line per page and the gist of its state.
+
+- **Features**: what can be turned on or off (optional pages, IPAM, web traffic). For each feature, the page states what
+  leaves the server.
+- **Alerts and sending**: notifications, status page, home automation, silences and maintenance, and Olvid if it's on.
+- **Data**: retention, Mirador's own backup, [configuration export and import](help.md#export-configuration).
 - **Server**: server update, certificates, and the interface itself (time zone, language, addresses, appearance).
 - **Access**: users, security (sessions, lockout, address list), single sign-on, audit log. For a read-only account,
   the audit log replaces with “•••” the mailboxes, IP addresses and accounts that come from administrator-only pages.
-- **Inventory**: sites, types and configuration groups, IPAM, web traffic.
-
-At the bottom, “Elsewhere in mirador” leads to the settings kept with what they relate to: agent configuration and
-updates in Machines, silences in Alerts, items and labels.
+- **Inventory**: sites, types and groups, items and labels, agent configuration and updates.
 
 #### Mirador health
 

@@ -72,6 +72,26 @@ adresses passent. Sinon, écrivez des adresses ou des préfixes séparés par de
 Après un changement, un bandeau en haut de la page vous demande de le **confirmer dans les 2 minutes**. Sans
 confirmation, l'ancienne liste revient : une erreur de saisie ne peut donc pas vous enfermer dehors.
 
+<a id="export-configuration"></a>
+### Exporter et importer la configuration
+
+Réglages › Export / import donne un fichier YAML avec vos réglages : règles, notifications, conservation, sécurité,
+sauvegarde, configuration des agents, machines, modèles et seuils, silences, domaines et interface. Il sert à garder une
+trace, à comparer, ou à reprendre une partie sur un autre serveur.
+
+À l'import, vous cochez les parties à appliquer. Mirador donne ensuite le résultat ligne par ligne. Importer deux fois le
+même fichier ne double rien.
+
+**Modèles et seuils.** Cette partie contient les modèles appliqués à chaque machine et à chaque groupe, les seuils, les
+services attendus et vos modèles personnels. Ceux du fichier remplacent ceux du serveur ; les autres restent. Une machine
+que le serveur ne connaît pas est signalée et laissée de côté.
+
+**Mots de passe et clés.** « Exporter sans les secrets » les remplace par `***`. Une adresse à tester qui contient un
+jeton est coupée avant le jeton dans les modèles : sur un autre serveur, saisissez-la à la main.
+
+**Ce qui n'est pas dedans** : comptes, sondes, tableaux, applications, IPAM, schéma réseau et intégrations. Pour changer
+de serveur, utilisez une [sauvegarde](sauvegarde-restauration.md), qui contient tout cela.
+
 <a id="conservation-plafonds"></a>
 ### Conservation des données
 

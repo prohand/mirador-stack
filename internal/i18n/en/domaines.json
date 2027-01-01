@@ -194,7 +194,6 @@
   "Vos domaines les demandent : Google, Microsoft et les autres en envoient un par jour, compter un à deux jours.": "Your domains ask for them: Google, Microsoft and others send one a day, allow one to two days.",
   "Vos notes": "Your notes",
   "Vérifier que tous vos serveurs d'envoi sont dans la ligne avant de l'écrire.": "Check that all your sending servers are in the record before writing it.",
-  "« *** » = secret actuel gardé. Règles de silence, dépendances, maintenances et domaines sont ajoutés, pas remplacés.": "\"***\" = current secret kept. Silence rules, dependencies, maintenance windows and domains are added, not replaced.",
   "« C'est voulu » : le point n'est plus montré, ici et dans": "\"This is intended\": the item is no longer shown, here and in",
   "« mx » : les serveurs qui reçoivent vos mails les envoient aussi. Si un autre service écrit en votre nom (lettre d'information, facturation), l'ajouter avant « ~all ».": "\"mx\": the servers that receive your email also send it. If another service writes in your name (newsletter, billing), add it before \"~all\".",
   "« p=none » : les mails arrivent comme avant, seuls les rapports sont demandés.": "\"p=none\": emails arrive as before, only the reports are requested.",

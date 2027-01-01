@@ -45,7 +45,7 @@ func nomRegleDe(titre string) string {
 // partieExport : nom lisible d'une partie de la configuration (Réglages ›
 // Export) ; la valeur envoyée reste le nom technique.
 func partieExport(p string) string {
-	if l, ok := map[string]string{"regles": "Règles", "securite": "Sécurité", "sauvegarde": "Sauvegarde", "sourdine": "Silences et dépendances"}[p]; ok {
+	if l, ok := map[string]string{"regles": "Règles", "securite": "Sécurité", "sauvegarde": "Sauvegarde", "sourdine": "Silences et dépendances", "modeles": "Modèles et seuils"}[p]; ok {
 		return l
 	}
 	return majusculeDebut(p)

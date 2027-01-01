@@ -1823,3 +1823,28 @@ Ces trois modèles avaient leurs seuils écrits dans les règles : « Régler »
 **Limites** : sur la page d'une alerte « table d'états », la courbe commence à la mise à jour de Mirador (la taille n'était pas enregistrée avant). Une alerte encore « en attente » au moment de la mise à jour recommence son délai. Un retour à la normale pendant les 3 minutes qui suivent un démarrage est annoncé à la fin de ces 3 minutes.
 
 **Menaces** : mêmes droits que les autres seuils (administrateur, code 2FA ou mode administration, audit). Valeurs bornées par le modèle ; la taille vaut au moins 1 000, donc jamais de division par zéro. Un seuil trop large rend l'alerte muette, comme pour les autres modèles. **Coût** : 10 séries de plus par OPNsense, 4 par NAS, 3 par machine UniFi, un point par minute, toujours la même valeur, donc presque rien sur le disque. Aucun calcul de plus à part la comparaison. **Tests** : `TestSeuilsDesEquipements` (anciennes et nouvelles règles comparées sur les mêmes mesures), `TestParametreDiviseur`, `TestSeuilDeModelePasEncoreEcrit`.
+
+## 588. Documentation à jour de la simplification (demande du 01/01) **[À valider]**
+
+Oublié au § 584 : seule l'aide française avait suivi.
+
+- **« Interface web », en français et en anglais** : cinq pages toujours visibles et trois groupes ; Flux bloqués et CrowdSec sous Cybersécurité, Explorer sous Logs, l'écran mural sous Tableaux ; Messagerie, Tunnels et CrowdSec se règlent dans Intégrations ; Réglages en six cartes.
+- **Aide en anglais** : même menu, « Turn off » et « Turn on » dans Intégrations, et le bouton « Régler » d'une alerte (« Set up »), qui manquait.
+- **Guide d'administration** : Flux bloqués est dans Cybersécurité.
+
+**Menaces** : aucune, textes seulement. **Coût** : aucun. **Contrôle** : textes comparés aux écrans de la démonstration ; 115 liens internes des documents vérifiés.
+
+## 589. Modèles et seuils dans l'export de la configuration (demande du 01/01) **[À valider]**
+
+L'export disait « toute la configuration », mais les modèles appliqués et leurs seuils n'y étaient pas.
+
+- **Dans le fichier** : modèles appliqués à chaque machine et à chaque groupe, seuils (machine, groupe, parc), modèles retirés exprès d'une machine, listes à tester, services attendus changés, modèles personnels, application automatique.
+- **À l'import** : case « Modèles et seuils ». Ceux du fichier remplacent ceux d'ici, les autres restent. Une ligne de résultat par machine ou par groupe. Deux imports du même fichier : « déjà là », rien n'est réécrit. Un groupe inconnu est créé ; une machine inconnue est signalée.
+- **La page ne promet plus « toute »** la configuration : elle dit ce qui n'est pas dans le fichier (comptes, sondes, tableaux, applications, IPAM, schéma, intégrations) et renvoie vers la sauvegarde, qui contient tout cela.
+- **Aide** : une section sur l'export et l'import, en français et en anglais.
+
+**Choix** : machines désignées par leur nom, comme le reste du fichier. Import après les règles et les machines, pour que les groupes et les règles des modèles personnels soient déjà là. Écarté : vider les modèles absents du fichier (un fichier partiel couperait la surveillance).
+
+**Limites** : une version plus ancienne refuse un fichier qui contient cette partie, comme pour les domaines. Les autres réglages cités plus haut restent hors de l'export.
+
+**Menaces** : mêmes droits qu'avant (administrateur, code 2FA ou mode administration). Chaque modèle et chaque seuil passe par les mêmes contrôles et le même journal d'audit que la page Modèles : un fichier retouché ne peut ni lancer une commande, ni sortir des bornes. Une adresse à tester avec un jeton (`?token=…`) est coupée dans les deux exports, avec ou sans secrets, car elle n'est pas chiffrée en base ; à l'import, celle d'ici est gardée si c'est la même, sinon la ligne est laissée et signalée. **Coût** : trois petites lectures de la base au moment de l'export, rien le reste du temps. **Tests** : `TestExportModeles`.

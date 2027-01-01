@@ -699,7 +699,6 @@
   "Exporter avec les secrets chiffrés": "Export with encrypted secrets",
   "Exporter en YAML": "Export as YAML",
   "Exporter sans les secrets": "Export without secrets",
-  "Exporter toute la configuration (YAML)": "Export the whole configuration (YAML)",
   "exporteurs": "exporters",
   "Expression (PromQL)": "Expression (PromQL)",
   "failles (CVE)": "vulnerabilities (CVE)",

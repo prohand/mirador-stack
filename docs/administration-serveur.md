@@ -231,7 +231,7 @@ compressés (gzip) sont acceptés, jusqu'à 4 Mio après décompression. Les lig
 <a id="flux-bloqués--carte-en-direct-specmd--135"></a>
 ## Flux bloqués : carte en direct
 
-La page Réseau › Flux bloqués montre en direct ce que vos pare-feu bloquent en provenance d'Internet. Vous y trouvez une
+La page Cybersécurité › Flux bloqués montre en direct ce que vos pare-feu bloquent en provenance d'Internet. Vous y trouvez une
 carte du monde et le schéma « Mon réseau » (pays, pare-feu, ports), sur une période de 1 h à 30 jours.
 
 Deux sources l'alimentent, sans rien installer de plus :

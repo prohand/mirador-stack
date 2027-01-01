@@ -118,11 +118,12 @@ type Configuration struct {
 	Machines     []machineExport           `json:"machines"`
 	Sourdine     sourdineExport            `json:"sourdine"`
 	Domaines     domainesExport            `json:"domaines"` // absent des exports d'avant le 28/12
+	Modeles      *modelesExport            `json:"modeles"`  // absent des exports d'avant la 0.60 (SPEC § 589)
 }
 
 func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Time) (Configuration, error) {
 	cf := Configuration{Version: VersionExport, ExporteLe: t.UTC(), Serveur: c.opt.Version, ConfigAgents: map[string]map[string]any{}}
-	var e [11]error
+	var e [12]error
 	cf.Regles, e[0] = alertes.ListerRegles(ctx, c.db)
 	cf.Notifications, e[1] = notif.LireReglages(ctx, c.db)
 	cf.Securite, e[3] = LireSecurite(ctx, c.db)
@@ -178,6 +179,7 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 	e[9] = err
 	cf.Sourdine, e[2] = c.sourdineActuelle(ctx, t)
 	cf.Domaines, e[10] = c.domainesActuels(ctx)
+	cf.Modeles, e[11] = c.modelesActuels(ctx, true)
 	return cf, errors.Join(e[:]...)
 }
 
@@ -525,6 +527,13 @@ func (c *Console) postImporterConfiguration(q *req) {
 					err = flotte.DefinirEcheances(ctx, c.db, m.Nom, e, qui, q.t)
 				}
 				note(q.Tf("machine %s", m.Nom), err)
+			}
+		}
+		if parties["modeles"] { // après les machines (groupes) et les règles (celles des modèles personnels)
+			if cf.Modeles == nil {
+				note(tr("modèles"), errors.New("absents de ce fichier (export d'une version plus ancienne)"))
+			} else {
+				c.importerModeles(ctx, q, cf.Modeles, note, func(nom string) { rap = append(rap, q.Tf("%s : déjà là", nom)) })
 			}
 		}
 		if parties["sourdine"] {
