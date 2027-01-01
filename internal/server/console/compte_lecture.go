@@ -32,7 +32,7 @@ var ecrituresLecture = []string{"/account/2fa", "/account/2fa-cancel", "/account
 	"/account/home", "/account/language", "/account/menu", "/account/oidc", "/account/passkey/delete", "/account/passkey/prepare",
 	"/account/passkey/save", "/account/password", "/account/push/subscribe", "/account/push/test", "/account/push/unsubscribe",
 	"/account/recovery-codes", "/account/shapes", "/account/theme", "/account/views", "/admin-mode/exit", "/confirm", "/logout",
-	"/logs/searches", "/settings/agents/masking"}
+	"/logs/searches", "/web-traffic/requests/searches", "/settings/agents/masking"}
 
 // ouverteLecture : ce lien mène-t-il à une page qu'un compte lecture peut
 // ouvrir ? Le refus lui-même est fait par le serveur (protegerP) : ceci ne

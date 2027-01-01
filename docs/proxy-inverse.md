@@ -119,6 +119,9 @@ server {
 Dans ces exemples, nginx est installé sur l'hôte. Il joint Mirador par son adresse fixe, `172.30.0.20`, et
 `MIRADOR_PROXY` est la passerelle du réseau Docker.
 
+Gardez `http2 on` pour l'interface. Sans HTTP/2, un navigateur n'ouvre que 6 connexions par site, et chaque page en
+direct en garde deux : avec trois fenêtres en direct, la suivante ne s'ouvre plus.
+
 <a id="pangolin-tunnel-sans-port-ouvert-chez-vous"></a>
 ## Pangolin
 

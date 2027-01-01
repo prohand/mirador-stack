@@ -267,6 +267,8 @@ type Recuperateur struct {
 	// DirectFiltre : la page Requêtes regarde, avec ce filtre (SPEC
 	// § 219.16) ; nil sinon.
 	DirectFiltre *protocole.FiltreDirect
+	// WebOrigine : il comprend « qui a répondu » (SPEC § 599).
+	WebOrigine bool
 	// Essais de sondes (SPEC § 108) : AvecSonde envoie Sonde (dernière
 	// demande faite) ; réponse : Sonder (la plus récente) et SonderNoms.
 	AvecSonde  bool
@@ -324,6 +326,7 @@ func (r *Recuperateur) Recuperer(ctx context.Context) (*ConfigDistante, error) {
 	r.DirectReseau, r.DirectWeb = protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
 	r.DirectConteneurs = protocole.LireModeConteneurs(resp.Header.Get(protocole.EnteteDirectMode))
 	r.DirectFiltre = filtreRequetes(resp.Header)
+	r.WebOrigine = resp.Header.Get(protocole.EnteteWebOrigine) == "1"
 	r.Sonder, r.SonderNoms = protocole.LireSonder(resp.Header.Get(protocole.EnteteSonder))
 	r.Verifier, _ = strconv.ParseInt(resp.Header.Get(protocole.EnteteVerifier), 10, 64)
 	switch resp.StatusCode {

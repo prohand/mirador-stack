@@ -4093,6 +4093,8 @@ rect.sr-nb { fill: var(--doux); stroke: none; } rect.sr-nb.err { fill: var(--err
 .tw-tab small { display: block; color: var(--doux); font-size: 12px; }
 .tw-tab code { font-size: 13px; word-break: break-all; }
 .tw-tab form { margin: 0; }
+/* 24 px de haut pour le doigt (SPEC § 536). */
+.tw-tab td > a, .tw-tab td > .valeur-carte > a, .tw-regarder li > span > a { display: inline-block; line-height: 24px; }
 .tw-ok { color: var(--ok); } .tw-att { color: var(--attention); font-weight: 600; } .tw-rouge { color: var(--erreur); font-weight: 600; font-size: 12px; }
 /* Lot 4 : aide « à compléter », format personnalisé, pages de métriques. */
 pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto; max-width: 100%; }
@@ -4131,16 +4133,17 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .rq-barre input[type=text] { width: 170px; }
 .rq-barre input.rq-court { width: 90px; }
 .rq-boutons { display: flex; gap: 8px; align-items: center; }
+.rq-vues { margin-right: 16px; }
 .rq-puces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; font-size: 13px; color: var(--doux); }
-.rq-puce { background: var(--survol); border: 1px solid var(--bord); border-radius: 999px; padding: 2px 10px; color: var(--texte); max-width: 100%; overflow-wrap: anywhere; }
+.rq-puce { background: var(--survol); border: 1px solid var(--bord); border-radius: 999px; padding: 0 10px; line-height: 24px; color: var(--texte); max-width: 100%; overflow-wrap: anywhere; }
 .rq-puce b { font-weight: 600; }
-.rq-puce a { margin-left: 6px; text-decoration: none; color: var(--doux); }
+.rq-puce a { display: inline-block; min-width: 18px; line-height: 24px; text-align: center; margin-left: 4px; text-decoration: none; color: var(--doux); }
 .rq-puce a:hover { color: var(--erreur); }
 .rq-carte { padding: 0; overflow: hidden; }
-.rq-defile { max-height: 70vh; overflow: auto; }
+.rq-carte .rq-defile { max-height: 70vh; overflow: auto; margin: 0; }
 .rq-tab { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .rq-tab th { text-align: left; color: var(--doux); font-weight: 500; padding: 8px; border-bottom: 1px solid var(--bord); position: sticky; top: 0; background: var(--carte); z-index: 1; }
-.rq-tab td { padding: 4px 8px; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+.rq-tab td { padding: 2px 8px; height: 28px; border-bottom: 1px solid var(--bord); white-space: nowrap; }
 .rq-tab .n { text-align: right; }
 .rq-tab td.rq-ch { font-size: .88rem; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 /* Mêmes couleurs que les logs (palette « vive », SPEC § 234.4) : méthode,
@@ -4155,7 +4158,7 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .rq-tab a.rq-f:hover { color: var(--accent, var(--info)); border-bottom-style: solid; }
 .rq-tab tr.rq-err td { background: var(--erreur-fond); }
 .rq-tab.rq-une-machine .rq-col-m { display: none; }
-.rq-c { display: inline-block; min-width: 34px; text-align: center; border-radius: 6px; padding: 0 4px; font-weight: 600; font-size: 12px; text-decoration: none; }
+.rq-c { display: inline-block; min-width: 34px; line-height: 24px; text-align: center; border-radius: 6px; padding: 0 4px; font-weight: 600; font-size: 12px; text-decoration: none; }
 .rq-c.rq-2 { background: var(--ok-fond); color: var(--ok); } .rq-c.rq-3 { background: var(--info-fond); color: var(--info); }
 .rq-c.rq-4 { background: var(--attention-fond); color: var(--attention); } .rq-c.rq-5 { background: var(--erreur-fond); color: var(--erreur); }
 .rq-c.rq-1 { background: var(--survol); color: var(--doux); }
@@ -4166,6 +4169,28 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .rq-plier > summary::-webkit-details-marker { display: none; }
 .rq-tab td .rq-pays { text-decoration: none; margin-right: 4px; }
 .rq-taux { margin: 0 0 10px; }
+/* « Tout sauf », qui a répondu, et résumé des requêtes affichées (SPEC § 599, 601 et 602). */
+.rq-puce.rq-sans { border-style: dashed; } .rq-puce.rq-sans b { text-decoration: line-through; }
+.rq-puces .logs-menu { margin-left: auto; } #rq-suppr { display: none; }
+.rq-tab:not(.rq-avec-origine) .rq-col-q { display: none; }
+/* Une colonne de plus : un peu plus serré sous 1 600 px, pour que le logiciel reste visible. */
+@media (min-width: 701px) and (max-width: 1599px) { .rq-tab.rq-avec-origine :is(th, td) { padding-left: 6px; padding-right: 6px; } .rq-tab.rq-avec-origine :is(th, td):first-child { padding-left: 14px; } .rq-tab.rq-avec-origine td.rq-ch { max-width: 190px; } }
+.rq-tab td.rq-muette a.rq-f { color: var(--erreur); font-weight: 600; }
+.rq-tab tr.rq-vise td { background: var(--accent-fond, var(--survol)); box-shadow: inset 0 2px var(--accent), inset 0 -2px var(--accent); }
+.rq-resume { padding: 14px 18px; margin-bottom: 12px; } .rq-resume > summary { cursor: pointer; } .rq-resume > summary h2 { display: inline-flex; margin: 0; }
+.rq-chiffres { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 12px 0; } .rq-chiffres > div { max-width: 210px; }
+.rq-chiffres b { display: block; font-size: 20px; color: var(--titres); font-variant-numeric: tabular-nums; } .rq-chiffres span { font-size: 13px; color: var(--doux); }
+.rq-nuage { touch-action: pan-y; } .rq-nuage svg { display: block; width: 100%; height: auto; cursor: crosshair; }
+.rq-nuage text { font-size: 11px; fill: var(--doux); } .rq-nuage .grille { stroke: var(--bord-doux, var(--bord)); }
+.rq-nuage .pt { fill: none; stroke: var(--pale); stroke-width: 6; stroke-linecap: round; }
+.rq-nuage .pt-2 { stroke: var(--ok); } .rq-nuage .pt-3 { stroke: var(--info); } .rq-nuage .pt-4 { stroke: var(--attention); stroke-width: 7; } .rq-nuage .pt-5 { stroke: var(--erreur); stroke-width: 8; }
+.rq-nuage .vise { fill: none; stroke: var(--texte); stroke-width: 2; }
+.rq-point { min-height: 1.5em; overflow-wrap: anywhere; }
+.rq-affiner { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 30px; } .rq-affiner h3 { margin: 0 0 4px; font-size: 13px; color: var(--doux); }
+.rq-affiner ul { list-style: none; margin: 0; padding: 0; font-size: 13px; } .rq-affiner li { display: flex; gap: 8px; align-items: center; min-height: 26px; }
+.rq-affiner li > :first-child { line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rq-affiner small { margin-left: auto; white-space: nowrap; color: var(--doux); font-variant-numeric: tabular-nums; }
+.rq-affiner .rq-f { color: var(--texte); text-decoration: none; } .rq-affiner .rq-f:hover { text-decoration: underline; }
+.rq-sauf { flex: none; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 6px; text-decoration: none; color: var(--doux); } a.rq-sauf:hover { background: var(--survol); color: var(--erreur); }
 .rq-bloquer { padding: 10px 18px; margin-bottom: 10px; }
 .rq-bloquer > summary { cursor: pointer; }
 .rq-bloquer .rq-cmd { margin-top: 10px; }

@@ -39,6 +39,7 @@ func (f *Flotte) recevoirErreursWeb(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusBadRequest, "erreurs invalides")
 		return
 	}
+	w.Header().Set(protocole.EnteteWebOrigine, "1") // SPEC § 599
 	ctx := r.Context()
 	reg, err := traficweb.Lire(ctx, f.opt.DB)
 	if err != nil {

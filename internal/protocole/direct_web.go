@@ -93,6 +93,43 @@ type DirectLigne struct {
 	Octets   int64   `json:"octets"`
 	Client   string  `json:"client,omitempty"`
 	Logiciel string  `json:"logiciel,omitempty"`
+	// Qui a répondu, et temps pris par l'application en secondes (SPEC
+	// § 599) ; 0 : inconnu. Envoyés seulement à un serveur qui le demande
+	// (EnteteWebOrigine) : un ancien refuserait tout le relevé.
+	Origine  int     `json:"origine,omitempty"`
+	DureeApp float64 `json:"duree_app,omitempty"`
+}
+
+// Qui a répondu à une requête.
+const (
+	OrigineInconnue = iota
+	OrigineApp      // l'application derrière le proxy
+	OrigineProxy    // le proxy seul : pas de site à ce nom, accès refusé, redirection…
+	OrigineMuette   // l'application n'a pas répondu, ou trop tard : le proxy l'a dit à sa place
+	NbOrigines
+)
+
+// NomsOrigines : valeurs du filtre « qui » et de l'étiquette « origine ».
+var NomsOrigines = [NbOrigines]string{"", "application", "proxy", "muette"}
+
+const (
+	// EnteteWebOrigine : « 1 » : le serveur comprend Origine et DureeApp.
+	EnteteWebOrigine = "X-Mirador-Web-Origine"
+	// DureeAppMin : temps nul dans le journal (nginx compte en
+	// millisecondes) ; 0 veut dire « inconnu ».
+	DureeAppMin = 1e-6
+)
+
+// SansOrigine : pour un serveur d'avant le § 599.
+func SansOrigine(l []DirectLigne) {
+	for i := range l {
+		l[i].Origine, l[i].DureeApp = 0, 0
+	}
+}
+
+// origineValide : bornes de ces deux champs.
+func (l *DirectLigne) origineValide() bool {
+	return l.Origine >= 0 && l.Origine < NbOrigines && l.DureeApp >= 0 && l.DureeApp <= 1e6
 }
 
 // Valider : bornes d'un relevé web reçu ; les textes sont nettoyés (une
@@ -154,7 +191,7 @@ func (w *DirectWeb) Valider() error {
 	}
 	for i := range w.Lignes {
 		l := &w.Lignes[i]
-		if l.Code < 0 || l.Code > 999 || math.IsNaN(l.Duree) || l.Duree < -1 || l.Duree > 1e6 || l.Octets < -1 || l.Octets > 1e15 {
+		if l.Code < 0 || l.Code > 999 || math.IsNaN(l.Duree) || l.Duree < -1 || l.Duree > 1e6 || l.Octets < -1 || l.Octets > 1e15 || !l.origineValide() {
 			return errors.New("ligne hors bornes")
 		}
 		l.Site, l.Methode, l.Client, l.Logiciel = texteDirect(l.Site), texteDirect(l.Methode), texteDirect(l.Client), texteDirect(l.Logiciel)

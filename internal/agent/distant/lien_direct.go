@@ -99,6 +99,9 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 					l.FiltreWeb(f)
 				}
 				d.Web = l.Web(true)
+				if d.Web != nil && !l.webOrigine.Load() {
+					protocole.SansOrigine(d.Web.Lignes)
+				}
 				taille = protocole.TailleMaxDirectWeb
 				if f != nil || (d.Web != nil && d.Web.Requetes) {
 					taille = protocole.TailleMaxDirectRequetes
@@ -135,6 +138,9 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 			l.Journal.Info("direct : serveur sans réponse, connexion renouvelée")
 		}
 		if err != nil || resp.StatusCode/100 != 2 {
+			if err == nil {
+				l.webOrigine.Store(false) // serveur remis à une ancienne version : il refuse ces champs
+			}
 			if echecs++; echecs >= 3 {
 				// Retour du 25/11 : l'arrêt passait inaperçu (page bloquée
 				// sur « connexion à l'agent… »).
@@ -158,6 +164,7 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		l.directWeb.Store(modeWeb)
 		l.directConteneurs.Store(protocole.LireModeConteneurs(resp.Header.Get(protocole.EnteteDirectMode)))
 		l.directFiltre.Store(filtreRequetes(resp.Header))
+		l.webOrigine.Store(resp.Header.Get(protocole.EnteteWebOrigine) == "1")
 		if err != nil || reste <= 0 {
 			l.Journal.Debug("direct : fin")
 			return

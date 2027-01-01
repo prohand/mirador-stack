@@ -32,8 +32,10 @@ func decalageTW(p periodeTW) (time.Duration, string) {
 		return 24 * time.Hour, "hier à la même heure"
 	case p.Duree == 24*time.Hour:
 		return p.Duree, "les 24 h d'avant"
+	case p.Duree <= 7*unJour:
+		return p.Duree, "les 7 jours d'avant"
 	}
-	return p.Duree, "les 7 jours d'avant"
+	return 0, "" // 30 jours : ceux d'avant ne sont plus gardés (SPEC § 603)
 }
 
 // avantTW : requêtes de la période de comparaison (une lecture). Au-delà
@@ -41,6 +43,9 @@ func decalageTW(p periodeTW) (time.Duration, string) {
 // lisait pas encore ce journal.
 func (c *Console) avantTW(ctx context.Context, m *mesuresLuesTW, p periodeTW, sel string, debut, fin time.Time) []alertes.Echantillon {
 	d, _ := decalageTW(p)
+	if d == 0 {
+		return nil
+	}
 	debut, fin = debut.Add(-d), fin.Add(-d)
 	if p.Duree < 24*time.Hour {
 		es, err := c.lecteur.Instant(ctx, fmt.Sprintf(exprTWSites, sel, p.Total), fin)
@@ -109,7 +114,9 @@ type regarderTW struct {
 func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteTW, avant []alertes.Echantillon, lieux map[string]string) {
 	faux := func(s *siteTW) bool { return s.Site != "" && s.Site == lieux[s.Machine] }
 	_, quand := decalageTW(p)
-	quand = q.T(quand)
+	if quand != "" {
+		quand = q.T(quand)
+	}
 	d.Quand = quand
 	hier := map[string]siteTW{}
 	for _, s := range rangerSitesTW(avant, nil, nil) {
@@ -168,8 +175,12 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 					lien, voir = requetes(l, "vue", "24h"), q.T("voir ces erreurs")
 				}
 			}
+			texte := q.Tf("%s %% des réponses sont des 5xx", q.V(pourcentTW(e/l.total)))
+			if cause := l.causeErreurs(q, e); cause != "" {
+				texte += strings.Replace(q.T(" : "), " ", "\u00a0", 1) + cause // jamais « : » en début de ligne
+			}
 			erreurs = append(erreurs, func() {
-				ajouter("erreurs", "erreur", "Erreurs du serveur", l, q.Tf("%s %% des réponses sont des 5xx", q.V(pourcentTW(e/l.total))), lien, voir)
+				ajouter("erreurs", "erreur", "Erreurs du serveur", l, texte, lien, voir)
 			})
 		}
 		switch {
@@ -189,8 +200,12 @@ func (d *donneesTW) comparerTW(q *req, p periodeTW, v url.Values, lignes []siteT
 				lien, voir = requetes(l, "lent", strconv.Itoa(int(lentTW*1000))), q.T("les voir en direct")
 			}
 			a, b := plusTW(l.p95, l.p95Plus)
+			texte := q.Tf("une sur vingt dépasse %s %s", q.V(a), b)
+			if cause := l.causeLenteur(q); cause != "" {
+				texte += ", " + cause
+			}
 			lents = append(lents, func() {
-				ajouter("lent", "attention", "Réponses lentes", l, q.Tf("une sur vingt dépasse %s %s", q.V(a), b), lien, voir)
+				ajouter("lent", "attention", "Réponses lentes", l, texte, lien, voir)
 			})
 		}
 	}

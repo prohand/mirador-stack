@@ -70,6 +70,17 @@ func historiqueWebDemo(ctx context.Context, t *testing.T, s *Serveur, now time.T
 		for le, b := range map[string]float64{"0.05": 0.05, "0.1": 0.1, "0.25": 0.25, "0.5": 0.5, "1": 1, "2.5": 2.5, "5": 5, "10": 10, "30": 30, "+Inf": 99} {
 			compteur("mirador_web_duree_secondes_bucket", x.machine, debit(1-math.Exp(-3*b/x.lent)), append(e, "le", le)...)
 		}
+		if x.serveur != "caddy" { // qui a répondu (SPEC § 599)
+			part := map[string]float64{"api.example.com": 0.94, "cloud.example.net": 0.22}[x.site]
+			if part == 0 {
+				part = 0.6
+			}
+			compteur("mirador_web_app_secondes_total", x.machine, debit(part*x.lent), append(e, "part", "application")...)
+			compteur("mirador_web_app_secondes_total", x.machine, debit(x.lent), append(e, "part", "total")...)
+			for o, p := range map[string]float64{"application": 0.2, "proxy": 0.02, "muette": 0.78} {
+				compteur("mirador_web_5xx_total", x.machine, debit(x.erreurs*p), append(e, "origine", o)...)
+			}
+		}
 		compteur("mirador_web_octets_total", x.machine, debit(42000), append(e, "sens", "envoye")...)
 		compteur("mirador_web_octets_total", x.machine, debit(900), append(e, "sens", "recu")...)
 	}
@@ -120,8 +131,12 @@ func classementsWebDemo(ctx context.Context, t *testing.T, s *Serveur, now time.
 	}
 	var lignes []protocole.DirectLigne
 	for k := range 40 {
-		lignes = append(lignes, protocole.DirectLigne{T: now.Add(-time.Duration(k*k) * time.Minute / 2).UnixMilli(), Site: "shop.example.com", Methode: "POST", Chemin: []string{"/cart", "/account/login", "/search"}[k%3],
-			Code: []int{504, 504, 500}[k%3], Duree: 30.1, Octets: 560, Client: "198.51.100.4", Logiciel: "Chrome"})
+		l := protocole.DirectLigne{T: now.Add(-time.Duration(k*k) * time.Minute / 2).UnixMilli(), Site: "shop.example.com", Methode: "POST", Chemin: []string{"/cart", "/account/login", "/search"}[k%3],
+			Code: []int{504, 504, 500}[k%3], Duree: 30.1, Octets: 560, Client: "198.51.100.4", Logiciel: "Chrome", Origine: protocole.OrigineMuette, DureeApp: 30}
+		if l.Code == 500 {
+			l.Duree, l.DureeApp, l.Origine = 0.2+float64(k)/20, 0.19+float64(k)/20, protocole.OrigineApp
+		}
+		lignes = append(lignes, l)
 	}
 	if err := traficweb.EnregistrerErreurs(ctx, s.db, web1, lignes, 0, now); err != nil {
 		t.Fatal(err)

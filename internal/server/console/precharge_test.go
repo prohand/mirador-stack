@@ -29,10 +29,14 @@ func TestPrechargement(t *testing.T) {
 	if err := json.Unmarshal(corps, &doc); err != nil {
 		t.Fatal(err)
 	}
-	for _, exclu := range []string{"/logout", "/logs/export", "/data/", "/*/live", "/settings/backups/download/", "[download]", `"moderate"`} {
+	for _, exclu := range []string{"/logout", "/export", "/data/", "/live", "/settings/backups/download/", "[download]", `"moderate"`} {
 		if !strings.Contains(string(corps), exclu) {
 			t.Errorf("règles : %q absent", exclu)
 		}
+	}
+	// Motif d'adresse : WebKit le relit pour chaque lien ajouté (SPEC § 604).
+	if strings.Contains(string(corps), "href_matches") {
+		t.Error("règles : « href_matches » fige WebKit sur une page en direct, utiliser le sélecteur")
 	}
 	// Flash : un préchargement ne le prend pas ; la visite l'affiche.
 	b.c.sessions.Modifier(b.sessionDuClient(c).Empreinte, func(s *auth.Session) { s.Flash = "Réglage enregistré" }) // majuscule mise par flash (SPEC § 570)

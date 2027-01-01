@@ -102,7 +102,7 @@ func TestRoutesCompteLecture(t *testing.T) {
 	b.premierAdmin("admin", mdpAdmin)
 	lea := b.connecterLecture(t)
 	jeton := b.csrf(lea, "/account")
-	permises := map[string]bool{"/admin-mode/exit": true, "/logs/searches": true, "/settings/agents/masking": true, "/confirm": true, "/logout": true}
+	permises := map[string]bool{"/admin-mode/exit": true, "/logs/searches": true, "/web-traffic/requests/searches": true, "/settings/agents/masking": true, "/confirm": true, "/logout": true}
 	for _, r := range routesDuCode(t) {
 		if !r.admin {
 			if r.methode == http.MethodPost && !permises[r.chemin] && !strings.HasPrefix(r.chemin, "/account/") &&

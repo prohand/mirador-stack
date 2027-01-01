@@ -98,7 +98,7 @@
   ce qui se touche au téléphone : 24 px de haut au moins (SPEC § 536).
   Le test `TestTextesDesPages` le vérifie (SPEC § 535). « token refusé », réponse du serveur aux agents, ne change pas.
 - Serveur de démonstration pour regarder l'interface (données inventées) :
-  `DEMO_INTERFACE=127.0.0.1:18080 DEMO_DUREE=1h DEMO_SECRET=/tmp/secret go test ./internal/server/ -run 'TestDemoInterface$' -count=1 -timeout 2h`.
+  `DEMO_INTERFACE=127.0.0.1:18080 DEMO_DUREE=1h DEMO_TRAFIC_WEB=1 DEMO_SECRET=/tmp/secret go test ./internal/server/ -run 'TestDemoInterface$' -count=1 -timeout 2h`.
   Le relancer après un changement de page ou de script.
 - Firefox et Safari : essayés par la CI (tâche « navigateurs », `.github/navigateurs/essai.js`, SPEC § 528).
   Une nouvelle page principale s'ajoute à sa liste `PAGES`. Le même essai suit les liens et passe axe-core (`controles.js`, SPEC § 561).

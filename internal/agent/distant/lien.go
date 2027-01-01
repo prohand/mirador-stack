@@ -135,6 +135,9 @@ type Lien struct {
 	// directFiltre : filtre demandé par le serveur (nil : pas de page
 	// Requêtes) ; mis à jour par chaque réponse du serveur.
 	directFiltre atomic.Pointer[protocole.FiltreDirect]
+	// webOrigine : le serveur comprend « qui a répondu » (SPEC § 599) ; mis
+	// à jour par ses réponses. Faux : ces champs ne partent pas.
+	webOrigine atomic.Bool
 	// Conteneurs : processeur et mémoire des conteneurs pendant la seconde
 	// écoulée (SPEC § 526) ; actif faux : fin. nil : pas de Docker.
 	Conteneurs func(actif bool) []protocole.ConteneurDirect
@@ -564,6 +567,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 				l.directWeb.Store(r.DirectWeb)
 				l.directConteneurs.Store(r.DirectConteneurs)
 				l.directFiltre.Store(r.DirectFiltre)
+				l.webOrigine.Store(r.WebOrigine)
 				l.enDirect.Store(true)
 				go l.boucleDirect(ctx)
 			}

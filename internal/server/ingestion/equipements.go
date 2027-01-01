@@ -138,8 +138,8 @@ func etiquettePropre(s *stockage.Serie, etiquette string) bool {
 	}
 	switch nom := s.Valeur("__name__"); etiquette {
 	case "site":
-		return nom == "mirador_web_requetes_total" || nom == "mirador_web_octets_total" ||
-			strings.HasPrefix(nom, "mirador_web_duree_secondes_")
+		return nom == "mirador_web_requetes_total" || nom == "mirador_web_octets_total" || nom == "mirador_web_5xx_total" ||
+			nom == "mirador_web_app_secondes_total" || strings.HasPrefix(nom, "mirador_web_duree_secondes_")
 	case "groupe":
 		return strings.HasPrefix(nom, "mirador_pbs_groupe_") ||
 			nom == "mirador_processus_cpu_pourcent" || nom == "mirador_processus_memoire_octets"

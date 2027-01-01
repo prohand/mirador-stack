@@ -53,6 +53,16 @@ func requeteWebDemo(r *rand.Rand, x siteWebDemo, t int64) protocole.DirectLigne 
 	case n < 130:
 		l.Code, l.Octets = []int{304, 304, 301}[r.IntN(3)], 0
 	}
+	// Qui a répondu (SPEC § 599) ; Caddy ne le dit pas.
+	switch {
+	case x.serveur == "caddy":
+	case l.Code == 502 || l.Code == 504:
+		l.Origine, l.DureeApp = protocole.OrigineMuette, l.Duree
+	case l.Code == 301 || l.Code == 403:
+		l.Origine = protocole.OrigineProxy
+	default:
+		l.Origine, l.DureeApp = protocole.OrigineApp, l.Duree*(0.8+0.19*r.Float64())
+	}
 	return l
 }
 

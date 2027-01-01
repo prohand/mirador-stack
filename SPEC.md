@@ -1972,3 +1972,75 @@ Deux petits défauts vus en refaisant les captures du site pour la 0.60.0.
 - **Sondes** : quand des sondes ne donnent plus de nouvelles, la case « En problème » s'ajoute en haut. Sur un écran de 1240 px, la dernière case passait seule à la ligne. Six cases tiennent maintenant sur une ligne sur ordinateur, et en deux rangées de trois sur tablette. Le téléphone ne change pas.
 
 **Choix** : corriger le bouton plutôt que l'aide, car « Settings » est déjà le nom de la page Réglages. **Menaces** : aucune nouvelle entrée, mêmes droits. **Coût** : deux règles de style, rien de plus en mémoire ni sur le disque. **Tests** : `TestReglerMemeNomQueLAide`, `TestSixiemeCaseSurLaLigne`.
+
+## 599. Lent ou en panne : l'application ou le proxy (demande du 01/01) **[À valider]**
+
+Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seulement, aucun code repris. Les § 599 à 603 forment un seul lot.
+
+- **Agent** : chaque ligne du journal dit, si possible, qui a répondu (application, proxy seul, pas de réponse) et le temps pris par l'application.
+
+| Serveur | D'où vient l'information |
+|---|---|
+| Traefik (JSON) | `OriginStatus`, `OriginDuration`, `Overhead` : déjà dans son journal |
+| nginx | `$upstream_response_time` et `$upstream_header_time`, ajoutés au réglage conseillé |
+| HAProxy | minuteur `Tr` et état de fin |
+| Nginx Proxy Manager | code rendu derrière, sans le temps |
+| Apache, Caddy | rien : la page ne montre rien de plus |
+
+- **Pages** : part de l'application sous le p95, 5xx sans réponse de l'application, cause écrite dans « À regarder », colonne « Réponse de » dans Requêtes HTTP.
+- **Cause écrite seulement si elle est sûre** : plus de la moitié des 5xx de même origine ; 70 % du temps ou plus (« à cause de »), 30 % ou moins (« pas à cause de »), la part seule entre les deux.
+- **Traefik et les 502** : son journal dit « 502 rendu par le service » même quand l'application est injoignable. Seule la taille de sa réponse le distingue (« Bad Gateway », 11 octets). Sans cette taille : « inconnu ».
+- **Ancien serveur, nouvel agent** : il refuserait ces champs. L'agent ne les envoie qu'après avoir lu l'en-tête `X-Mirador-Web-Origine`, et les retire au premier refus.
+
+**Choix** : des compteurs par site plutôt qu'un histogramme de l'application (5 séries au lieu de 14). **Limites** : Traefik compte la réponse jusqu'au dernier octet, donc un visiteur lent monte la part de l'application ; nginx sans `$request_time` ne donne pas la part. **Menaces** : deux nombres de plus par requête, vérifiés par le serveur (valeur connue, durée finie et positive) ; aucune adresse ni aucun chemin de plus. **Coût** : 5 séries par site dont le journal le dit, 50 sites au plus par machine ; aucune lecture de fichier en plus. **Tests** : `TestOrigineReponse`, `TestOrigineSansDureeTotale`, `TestChampsAmontSansEffet`, `TestCompteursOrigine`, `TestOrigineSelonServeur`, `TestOrigineServeurRevenuEnArriere`, `TestLigneOrigine`, `TestTraficWebOrigine`.
+
+## 600. Chiffres du trafic web cliquables (demande du 01/01) **[À valider]**
+
+- **Requêtes** ouvre Requêtes HTTP, **Erreurs 5xx** les erreurs gardées 24 h (ou le direct filtré si l'option n'est pas cochée), **p95** les requêtes de plus de 800 ms. Les filtres machine et site suivent.
+- « Chemins, adresses et requêtes » coupé : pas de lien, il n'y a rien à montrer. « Volume » reste sans lien.
+
+**Menaces** : aucune nouvelle entrée. **Coût** : aucun. **Tests** : `TestTraficWebOrigine`.
+
+## 601. Résumé des requêtes affichées (demande du 01/01) **[À valider]**
+
+- Au-dessus du tableau, en direct comme dans la vue 24 h : nombre, part d'erreurs, médiane, p95, part de l'application.
+- **Nuage de points** : l'heure et la durée de chaque requête (échelle logarithmique), les erreurs par-dessus et plus grosses. Le point le plus proche de la souris est décrit en dessous ; un clic montre sa ligne, ou dit qu'elle est déjà sortie du tableau. « Pause » arrête les deux au même endroit.
+- **Affiner** : les cinq sites, chemins et codes les plus présents, pour filtrer ou écarter (≠).
+- Calcul dans le navigateur, sur les 1 000 lignes gardées au plus, toutes les 5 s au plus. Rien ne bouge sous la souris ni sous le clavier. Replié au téléphone ; ailleurs, le choix est gardé dans le navigateur.
+- Corrigé au passage : le tableau de cette page était coupé à gauche, et son message « en attente » ne se voyait presque pas. Les codes et les noms de sites sont plus faciles à toucher (24 px).
+- Trafic web et Requêtes HTTP sont ajoutés à l'essai des navigateurs sur GitHub. Son relais passe en HTTP/2, comme le proxy conseillé : en HTTP/1.1, trois pages en direct prennent les 6 connexions du navigateur et bloquent la suivante. (Ce n'était pas la cause du blocage vu sur GitHub : SPEC § 604.) L'aide du proxy le dit, et l'essai explique maintenant pourquoi une page ne s'ouvre pas.
+
+**Choix** : quatre tracés SVG, un par famille de codes, plutôt que 1 000 éléments. **Menaces** : tout est posé en texte, jamais en HTML. **Coût** : rien sur le serveur ni sur l'agent. **Limite** : le résumé parle des lignes affichées, pas de tout le trafic ; le titre le dit. **Tests** : `TestRequetesSauf`, `TestScriptMiradorParties`, essai dans les navigateurs (CI).
+
+## 602. « Tout sauf » et recherches enregistrées (demande du 01/01) **[À valider]**
+
+- **Tout sauf** : ⇄ sur une puce inverse le filtre. Site, codes, méthode, chemin, client, pays et logiciel ; 10 valeurs par champ.
+- **Raccourcis** : « Sans les robots » et « Sans mon adresse » (masquée comme les autres si le réglage le demande, absente si les adresses ne sont pas gardées).
+- **Recherches** : 30 par compte, comme pour les logs et CrowdSec. Même nom : la nouvelle remplace l'ancienne.
+- Le filtre part aux agents. Un agent plus ancien l'ignore : le serveur refait alors le tri, et le nombre de requêtes devient une estimation.
+
+**Choix** : des paramètres à part (`sauf_client=…`) ; un agent plus ancien prendrait `client=!…` pour une vraie valeur. **Limite** : une valeur avec une virgule ne peut pas être écartée. **Menaces** : valeurs bornées et revérifiées à chaque lecture ; chaque compte ne voit et ne supprime que ses recherches. **Coût** : table `recherches_web`, une lecture à l'ouverture de la page. **Tests** : `TestFiltreSauf`, `TestRequetesSauf`.
+
+## 603. Trafic web sur 30 jours (demande du 01/01) **[À valider]**
+
+- Courbes, chiffres, sites et classements des 30 derniers jours, un point par heure.
+- Pas de comparaison avec les 30 jours d'avant : ils ne sont plus gardés.
+
+**Choix** : un point par heure plutôt que toutes les 3 heures : 8 % plus long à ouvrir, mais la courbe va jusqu'à la dernière heure. **Menaces** : aucune nouvelle entrée. **Coût** (10 machines, 50 sites, 1 160 séries, 31 millions de points) : 2,2 s à la première ouverture, 5 ms ensuite. **Tests** : `TestTraficWebOrigine`, mesure `TestCoutTraficWeb`.
+
+## 604. Requêtes HTTP figée dans le moteur de Safari (trouvé par l'essai sur GitHub, 01/01) **[À valider]**
+
+- **Défaut** : dans le WebKit 27.2 de l'essai, la page Requêtes HTTP se figeait. Chaque lien ajouté coûtait 1,3 ms, et le direct en ajoute des centaines par seconde.
+- **Cause** : la règle de préchargement des pages (SPEC § 200) listait une vingtaine de motifs d'adresse. Ce moteur les relit tous pour chaque lien ajouté.
+- **Correction** : la même règle écrite avec un seul sélecteur CSS. Chrome et Edge préchargent toujours au survol, avec les mêmes exclusions ; les ancres d'une même page ne sont plus visées.
+
+**Choix** : garder la règle plutôt que de la retirer pour Safari (pas de tri par navigateur). **Limite** : mesuré dans le WebKit de Playwright, pas dans un vrai Safari. **Menaces** : mêmes adresses exclues (déconnexion, exports, flux, téléchargements), comparées sur 3 492 liens de 20 pages. **Coût** (400 liens ajoutés, WebKit sur GitHub) : 517 ms avant ; 26 ms avec un sélecteur court ; 14 ms sans aucune règle. Rien de plus sur le serveur ni sur l'agent. **Tests** : `TestPrechargement` refuse le retour d'un motif d'adresse ; essai des navigateurs.
+
+## 605. Relecture du trafic web avant la fusion (demande du 01/01) **[À valider]**
+
+- **Part de l'application** : avec un journal qui ne donne jamais son temps (Traefik en texte, Nginx Proxy Manager), un refus rendu par le proxy seul faisait écrire « 0 % du temps, pas à cause de l'application ». Sans ce temps, la part n'est plus dite, ni dans la page ni par l'agent.
+- **Longue liste « tout sauf »** : au-delà de 600 octets, l'agent ignorait tout le filtre et envoyait des requêtes au hasard. La limite passe à 2 000 octets ; au-delà, les listes les plus longues restent au serveur, qui fait ce tri ; le compte peut alors être une estimation (« ≈ »).
+- **Résumé des requêtes** : sur un site calme, il restait caché ou en retard sur le tableau. Il se met à jour 5 s après au plus tard, et dès que la souris ou le clavier quitte le bloc.
+- **nginx, format personnalisé sans guillemets** : avec deux serveurs essayés (« 502, 200 »), un code ou une taille était pris pour un temps, et une grande valeur faisait refuser tout le relevé. La liste est lue en entier ; un temps impossible est ignoré.
+
+**Choix** : 2 000 octets et pas plus, car un proxy comme nginx refuse une réponse dont les en-têtes dépassent 4 Ko. **Limite** : un agent pas encore à jour ignore un filtre de plus de 600 octets ; le serveur trie, le compte devient une estimation. **Menaces** : aucune nouvelle entrée, mêmes bornes vérifiées des deux côtés. **Coût** : un octet par site dans l'agent. **Tests** : `TestPartInconnue`, `TestFiltrePourAgents`, `TestOrigineReponse`, `TestLecteurRQ` ; résumé essayé dans le navigateur.

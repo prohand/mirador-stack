@@ -19,9 +19,13 @@ import (
 	"mirador-stack/internal/server/alertes"
 )
 
+// joursMesure : 7 pour comparer aux mesures d'avant le § 603 (les 30 jours de
+// points gardés en mémoire par l'essai pèsent aussi sur les petites périodes).
+const joursMesure = 30
+
 // Coût de la page Trafic web (SPEC § 219.11) : 10 machines × 5 sites,
-// 7 jours de relevés toutes les 30 s (760 séries, 15 millions de
-// points). Première ouverture de chaque période (sans cache), puis une
+// joursMesure jours de relevés toutes les 30 s (1 160 séries, 31 millions
+// de points sur 30 jours). Première ouverture de chaque période (sans cache), puis une
 // seconde (cache des totaux, 20 s).
 func TestCoutTraficWeb(t *testing.T) {
 	if os.Getenv("MIRADOR_MESURE") == "" {
@@ -51,6 +55,12 @@ func TestCoutTraficWeb(t *testing.T) {
 			for i, le := range seaux {
 				series = append(series, serie{labels.FromStrings("__name__", "mirador_web_duree_secondes_bucket", "instance", m, "site", site, "serveur", "nginx", "le", le), 100 * math.Min(1, float64(i+1)/7)})
 			}
+			for part, n := range map[string]float64{"application": 8, "total": 10} { // SPEC § 599
+				series = append(series, serie{labels.FromStrings("__name__", "mirador_web_app_secondes_total", "instance", m, "site", site, "serveur", "nginx", "part", part), n})
+			}
+			for o, n := range map[string]float64{"application": 0.2, "proxy": 0.1, "muette": 0.7} {
+				series = append(series, serie{labels.FromStrings("__name__", "mirador_web_5xx_total", "instance", m, "site", site, "serveur", "nginx", "origine", o), n})
+			}
 			for _, sens := range []string{"envoye", "recu"} {
 				series = append(series, serie{labels.FromStrings("__name__", "mirador_web_octets_total", "instance", m, "site", site, "serveur", "nginx", "sens", sens), 50000})
 			}
@@ -63,8 +73,15 @@ func TestCoutTraficWeb(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	fin := b.h.maintenant()
-	k := 0
-	for ts := fin.Add(-7 * 24 * time.Hour); !ts.After(fin); ts = ts.Add(30 * time.Second) {
+	// 30 jours (SPEC § 603) : un point toutes les 5 min avant les 7 derniers,
+	// comme la base agrégée ; puis un toutes les 30 s, comme la base brute.
+	k, lots := 0, 0
+	for ts := fin.Add(-time.Duration(joursMesure) * 24 * time.Hour); !ts.After(fin); ts = ts.Add(30 * time.Second) {
+		k++
+		if k%10 != 0 && ts.Before(fin.Add(-7*24*time.Hour)) {
+			continue
+		}
+		lots++
 		app := db.Appender(context.Background())
 		for _, s := range series {
 			v := s.n * float64(k)
@@ -76,11 +93,10 @@ func TestCoutTraficWeb(t *testing.T) {
 		if err := app.Commit(); err != nil {
 			t.Fatal(err)
 		}
-		k++
 	}
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
-	t.Logf("%d séries, %d points", len(series), len(series)*k)
-	for _, p := range []string{"15min", "1h", "24h", "7j"} {
+	t.Logf("%d séries, %d points", len(series), len(series)*lots)
+	for _, p := range []string{"15min", "1h", "24h", "7j", "30j"} {
 		var ms runtime.MemStats
 		runtime.GC()
 		runtime.ReadMemStats(&ms)

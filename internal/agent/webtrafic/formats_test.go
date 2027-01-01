@@ -5,6 +5,8 @@ package webtrafic
 import (
 	"math"
 	"testing"
+
+	"mirador-stack/internal/protocole"
 )
 
 // Lignes d'exemple (valeurs fictives : adresses de documentation, noms
@@ -43,10 +45,10 @@ func TestFormats(t *testing.T) {
 			FormatJSON, Requete{Hote: "photos.exemple.fr", Methode: "GET", Chemin: "/api/v1/photos", Code: 200, Envoye: 48213, Recu: -1, Duree: 0.077, IP: "203.0.113.9", Logiciel: "Mozilla/5.0"}},
 		{"Nginx Proxy Manager", "npm",
 			`[13/Dec/2026:12:41:07 +0100] - 200 200 - GET https domotique.exemple.fr "/api/states?token=x" [Client 203.0.113.70] [Length 1532] [Gzip 3.12] [Sent-to 192.168.35.30] "Mozilla/5.0" "-"`,
-			FormatNPM, Requete{Hote: "domotique.exemple.fr", Methode: "GET", Chemin: "/api/states", Code: 200, Envoye: 1532, Recu: -1, Duree: -1, IP: "203.0.113.70", Logiciel: "Mozilla/5.0"}},
+			FormatNPM, Requete{Hote: "domotique.exemple.fr", Methode: "GET", Chemin: "/api/states", Code: 200, Envoye: 1532, Recu: -1, Duree: -1, IP: "203.0.113.70", Logiciel: "Mozilla/5.0", Origine: protocole.OrigineApp}},
 		{"HAProxy httplog (rsyslog)", "haproxy",
 			`Dec 13 12:41:07 lb1 haproxy[1234]: 203.0.113.24:51234 [13/Dec/2026:12:41:07.123] https~ web/web1 0/0/1/40/41 200 2048 - - ---- 3/3/1/1/0 0/0 {cloud.exemple.fr|Mozilla} "GET /index.html HTTP/1.1"`,
-			FormatHAProxyHTTP, Requete{Hote: "cloud.exemple.fr", Routeur: "https~", Methode: "GET", Chemin: "/index.html", Code: 200, Envoye: 2048, Recu: -1, Duree: 0.041, IP: "203.0.113.24"}},
+			FormatHAProxyHTTP, Requete{Hote: "cloud.exemple.fr", Routeur: "https~", Methode: "GET", Chemin: "/index.html", Code: 200, Envoye: 2048, Recu: -1, Duree: 0.041, IP: "203.0.113.24", Origine: protocole.OrigineApp, DureeApp: 0.04}},
 		{"HAProxy tcplog (journal)", "haproxy",
 			`198.51.100.7:40000 [13/Dec/2026:12:41:07.123] tcp-443 tls/srv1 0/1/5230 9120 -- 2/2/1/1/0 0/0`,
 			FormatHAProxyTCP, Requete{Routeur: "tcp-443", Envoye: 9120, Recu: -1, Duree: 5.23, IP: "198.51.100.7", TCP: true}},

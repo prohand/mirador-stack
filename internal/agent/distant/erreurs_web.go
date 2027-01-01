@@ -39,6 +39,9 @@ func (l *Lien) envoyerErreursWeb(ctx context.Context) {
 	if e.Lignes == nil {
 		e.Lignes = []protocole.DirectLigne{}
 	}
+	if !l.webOrigine.Load() {
+		protocole.SansOrigine(e.Lignes)
+	}
 	corps, err := json.Marshal(e)
 	if err != nil || len(corps) > protocole.TailleErreursWeb {
 		return
@@ -58,10 +61,12 @@ func (l *Lien) envoyerErreursWeb(ctx context.Context) {
 		// Toujours redit au lecteur : il a pu être refait (nouvelle
 		// configuration) et ne plus rien garder.
 		oui := resp.Header.Get(protocole.EnteteWebErreurs) == "1"
+		l.webOrigine.Store(resp.Header.Get(protocole.EnteteWebOrigine) == "1")
 		l.erreursWeb.Store(oui)
 		l.GarderErreursWeb(oui)
 		l.questionErreurs.Store(maintenant.Add(questionErreursWeb).Unix())
 	default:
+		l.webOrigine.Store(false) // serveur remis à une ancienne version : il refuse ces champs
 		l.Journal.Debug("trafic web : erreurs 5xx refusées", "statut", resp.StatusCode)
 		l.questionErreurs.Store(maintenant.Add(questionErreursWeb).Unix())
 	}
