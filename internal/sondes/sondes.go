@@ -232,6 +232,9 @@ type Resultat struct {
 	// PostQuantique : échange de clés résistant à un ordinateur quantique (SPEC
 	// § 575) ; nil : pas un site HTTPS, ou sans réponse.
 	PostQuantique *bool
+	// AutoriteP256 : une autorité publique du certificat a une clé P-256, que
+	// Chrome refusera (SPEC § 607).
+	AutoriteP256 bool
 }
 
 // Options : limites de l'exécutant (le serveur refuse les adresses locales).
@@ -422,6 +425,7 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 	if etatTLS != nil {
 		pq := protocole.PostQuantique(etatTLS.CurveID)
 		r.PostQuantique = &pq
+		r.AutoriteP256 = autoriteP256(etatTLS)
 	}
 	if premier == nil {
 		premier, premierCode = rep.Header, rep.StatusCode
@@ -675,7 +679,9 @@ func Etiquettes(s Sonde) [][2]string {
 //     (HTTPS) ; mirador_sonde_certificat_alerte_jours : si l'alerte
 //     certificat est demandée (SPEC § 81, § 89) ;
 //   - mirador_sonde_post_quantique : 1 si l'échange de clés du site résiste à
-//     un ordinateur quantique (HTTPS, SPEC § 575).
+//     un ordinateur quantique (HTTPS, SPEC § 575) ;
+//   - mirador_sonde_autorite_p256 : 1 si une autorité du certificat a une clé
+//     P-256 (SPEC § 607) ; absente sinon, pour ne rien coûter aux autres sites.
 func Valeurs(s Sonde, r Resultat) map[string]float64 {
 	_, lente := s.Durees()
 	v := map[string]float64{
@@ -709,6 +715,9 @@ func Valeurs(s Sonde, r Resultat) map[string]float64 {
 	}
 	if r.PostQuantique != nil {
 		v["mirador_sonde_post_quantique"] = bool01(*r.PostQuantique)
+	}
+	if r.AutoriteP256 {
+		v["mirador_sonde_autorite_p256"] = 1
 	}
 	return v
 }

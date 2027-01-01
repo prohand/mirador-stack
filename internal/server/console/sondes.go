@@ -219,6 +219,8 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		"certif": derniere("mirador_sonde_certificat_fin_timestamp_seconds"),
 		// Échange de clés post-quantique (sondes HTTPS, SPEC § 575).
 		"pq": derniere("mirador_sonde_post_quantique"),
+		// Autorité du certificat en P-256 (SPEC § 607).
+		"p256": derniere("mirador_sonde_autorite_p256"),
 	} {
 		ech, err := c.instant(ctx, expr, t)
 		if err != nil {
@@ -952,6 +954,14 @@ func textePostQuantique(l i18n.Langue, oui bool) string {
 	return i18n.T(l, "post-quantique : non")
 }
 
+// texteRefusChrome : autorité du certificat en P-256 (SPEC § 607).
+const texteRefusChrome = "refusé par Chrome dès le 15 mars 2027"
+
+// refuseParChrome : ce certificat d'une autorité P-256, valable jusqu'à fin
+// (secondes Unix), sert encore le jour où Chrome les refuse. Un certificat fini
+// avant sera renouvelé d'ici là, peut-être par une autre autorité.
+func refuseParChrome(fin float64) bool { return fin > float64(essais.RefusP256.Unix()) }
+
 // pucesSondeL : adresse courte et pastilles de la colonne « Cible » : ce qui
 // diffère des réglages par défaut, et les infos utiles lues pendant l'essai
 // (jours restants du certificat). Textes dans la langue l.
@@ -999,6 +1009,9 @@ func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alert
 		}
 		if e, ok := lues["pq"][k]; ok && !math.IsNaN(e.Valeur) {
 			p = append(p, puceTache{textePostQuantique(l, e.Valeur == 1), ""})
+		}
+		if e, ok := lues["p256"][k]; ok && e.Valeur == 1 && refuseParChrome(lues["certif"][k].Valeur) {
+			p = append(p, puceTache{i18n.T(l, texteRefusChrome), "at"})
 		}
 	case essais.DNS:
 		q := i18n.Tf(l, "demande %s", s.Question)

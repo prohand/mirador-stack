@@ -148,7 +148,12 @@ seules, sans relancer le script :
 1. Prenez le fichier `mirador-nouvelle-cle.json` dans la version sur GitHub. Il y est dès que cette version est signée des
    deux façons, et ce n'est pas un secret. Si vous signez vous-même vos versions, la page
    [Version officielle ou votre propre version](distribution.md#nouvelle-cle) dit comment le créer.
-2. Collez son contenu ici. Le serveur vérifie qu'il est signé par la clé actuelle, et ne peut pas en fabriquer un.
+2. Collez son contenu ici, **avant de mettre les agents à jour**. Le serveur vérifie qu'il est signé par la clé actuelle,
+   et ne peut pas en fabriquer un.
+3. Mettez les agents à jour. Chaque machine prend la nouvelle clé en même temps que la version.
+
+Agents déjà à jour quand vous collez le document : ils restent « En attente » et prennent la clé **à la version
+suivante**. Il n'y a rien à refaire, et rien ne presse : l'ancienne clé marche encore.
 
 Rien ne change avant la première version signée des deux façons. Chaque machine prend alors la nouvelle clé avec cette
 version. Ensuite, elle exige les deux nouvelles signatures et refuse une version signée avec l'ancienne clé seulement.
@@ -165,7 +170,7 @@ La page montre combien de machines ont la nouvelle clé. Les autres sont rangée
 | Sans contact depuis plus de 24 h | Remettez la machine en marche : la clé arrive ensuite avec une mise à jour. |
 | Mises à jour automatiques coupées | Relancez le script d'installation sur la machine. |
 | Agent trop ancien | Rien, s'il se met à jour seul : il prend la clé à la version suivante. Sinon, relancez le script. |
-| En attente | Rien : la clé arrive avec la prochaine version signée par elle. |
+| En attente | Rien : la clé arrive avec la prochaine version signée par elle, même si l'agent est déjà à jour. |
 | Mise à jour du serveur | Relancez `installer-maj-serveur.sh` sur le serveur, une fois une version signée par la nouvelle clé publiée. |
 
 Les agents Windows et FreeBSD ne sont pas concernés : leurs versions ne sont pas signées.
@@ -1057,6 +1062,7 @@ c'est que le DNS du serveur est public ou partagé : il lui en faut un local.
 Pour vos sites, Mirador signale aussi :
 
 - **HTTPS trop ancien** : les sites suivis par vos sondes qui acceptent encore TLS 1.0 ou 1.1, testés une fois par jour.
+- **Refusé par Chrome dès le 15 mars 2027** : sites dont l'[autorité a une clé P-256](#autorite-p256).
 - **HSTS absent** : ajoutez `Strict-Transport-Security: max-age=31536000` une fois tout le site en HTTPS.
 
 Les protections contre les faux mails (SPF, DKIM, DMARC) sont sur la page [Domaines](#domaines).
@@ -2115,6 +2121,21 @@ sa liste d'échanges de clés a été réduite à la main. « Inconnue » : l'ag
 
 À corriger avant fin 2027 : le [NIST](https://csrc.nist.gov/projects/crypto-transitions) demande de quitter d'ici là les
 courbes elliptiques de moins de 384 bits, celles de la plupart des échanges classiques.
+
+<a id="autorite-p256"></a>
+#### Sites que Chrome refusera le 15 mars 2027
+
+Ce jour-là, Chrome et Edge cessent d'accepter les autorités de certification qui ont une clé **P-256**
+([annonce de Google](https://blog.google/security/keeping-https-connections-safe-in-chrome/)). Le visiteur voit alors une
+erreur, même si le certificat du site est encore valable. Mirador le lit à chaque essai d'une sonde HTTPS :
+
+- **le certificat sert encore ce jour-là** : « refusé par Chrome dès le 15 mars 2027 », page Sondes, fiche de la sonde et
+  page Cybersécurité ;
+- **il finit avant** : simple information, page Cybersécurité. Regardez d'où vient le suivant.
+
+Pour corriger, refaites le certificat chez une autorité en P-384 ou RSA, comme Let's Encrypt. La ligne part dans l'heure.
+La clé du site lui-même n'est pas visée, ni les autorités privées (`step-ca`, autorité d'entreprise). Une sonde réglée
+sur « certificat non vérifié » ne dit rien.
 
 #### Suivre beaucoup de sondes
 

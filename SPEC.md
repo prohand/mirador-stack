@@ -2045,7 +2045,7 @@ Idée tirée de l'étude de `traefik-log-dashboard` (AGPL-3.0) : inspiration seu
 
 **Choix** : 2 000 octets et pas plus, car un proxy comme nginx refuse une réponse dont les en-têtes dépassent 4 Ko. **Limite** : un agent pas encore à jour ignore un filtre de plus de 600 octets ; le serveur trie, le compte devient une estimation. **Menaces** : aucune nouvelle entrée, mêmes bornes vérifiées des deux côtés. **Coût** : un octet par site dans l'agent. **Tests** : `TestPartInconnue`, `TestFiltrePourAgents`, `TestOrigineReponse`, `TestLecteurRQ` ; résumé essayé dans le navigateur.
 
-## 606. Alertes d'un événement passé : « C'est moi », clore, fin prévue (demande du 01/01) **[À valider]**
+## 606. Alertes d'un événement passé : « C'est moi », clore, fin prévue (demande du 01/01) **[Validé le 01/01]**
 
 Constat : un incident clos gardait à l'écran « Compte créé, supprimé ou modifié » pendant 24 h, avec « prochain contrôle dans 13 s ». Rien n'était pourtant en panne.
 
@@ -2056,3 +2056,22 @@ Constat : un incident clos gardait à l'écran « Compte créé, supprimé ou mo
 - Trouvé au passage : les logs d'un incident défilent aussi au clavier.
 
 **Choix** : la marque est posée sur la ligne du changement plutôt que dans une table à part : elle suit la machine renommée ou supprimée, et part avec elle au bout de 90 jours. L'alerte se ferme à l'instant ; sa série reste lisible 5 min, le moteur l'ignore donc 6 min. **Limites** : si le même changement revient dans ces 6 minutes, l'alerte part à la fin du délai. Un redémarrage de Mirador juste après le clic peut rouvrir l'alerte quelques minutes. Les connexions SSH gardent leur « C'est moi » à elles, qui retient l'adresse : « Clore » ne les ferme pas. **Menaces** : une session volée pourrait cacher une trace. Pas de code demandé pour autant : elle peut déjà poser un silence d'un jour, l'alerte a été envoyée, le nom et l'heure restent dans l'historique et le journal d'audit, et le clic ne vaut que pour ce changement. Administrateurs seulement. **Coût** : une colonne ; 2,3 ms de lecture à l'affichage (450 000 changements, 50 machines), seulement s'il y a une telle alerte ; 10 à 20 ms par clic ; rien sur les agents. **Tests** : `TestReconnaitre`, `TestFermerALaMain`, `TestChangementReconnuPlusEcrit`, `TestCestMoiEvenement`, `TestCloreFermeEvenements`, `TestTexteSeFerme`.
+
+## 607. Sites que Chrome refusera le 15 mars 2027, publication et nouvelle clé (accord du 01/01) **[À valider]**
+
+Constat : Google l'annonce, Chrome n'accepte plus à partir du 15 mars 2027 les autorités de certification qui ont une clé P-256 ; Edge ferait de même. Un site peut donc tomber en erreur avec un certificat encore valable.
+
+- **Sondes HTTPS** : « refusé par Chrome dès le 15 mars 2027 », page Sondes, fiche de la sonde et Cybersécurité, si le certificat sert encore ce jour-là. S'il finit avant : simple information dans Cybersécurité.
+- **Ce qui compte** : la clé des autorités (racine et intermédiaires), jamais celle du site. Autorité privée : rien, Chrome ne la refuse pas. Plusieurs chemins possibles (certificat croisé) : signalé seulement si tous passent par une clé P-256.
+- **Publication** : mauvais fichier dans le secret `MIRADOR_CLE_DOUBLE` (arrivé à la 0.62.0) : un message dit quoi coller, au lieu d'une erreur Python.
+- **Nouvelle clé** : la page et l'aide disent de la coller **avant** de mettre les agents à jour. Sinon, ils la prennent à la version suivante.
+
+**Choix** : autorité publique reconnue à la preuve d'inscription dans les registres publics (SCT), que Chrome exige d'elles et qu'une autorité privée n'a pas ; pas de liste d'autorités à tenir à jour. Pas d'alerte envoyée : rien n'est en panne avant le 15 mars, la page Cybersécurité suffit. La série n'existe que pour les sites concernés : la limite de 12 séries par sonde, et la réserve de rattrapage qui en dépend, ne bougent pas. **Limites** : chemins calculés avec les autorités connues du système de Mirador (ou du collecteur), pas avec la liste de Chrome ; sonde « certificat non vérifié » : rien. Après un changement de certificat, la ligne part en 65 min au plus. Le collecteur doit être à jour pour ses propres sondes. **Menaces** : rien de nouveau n'est demandé au site, tout vient du certificat déjà reçu ; l'adresse est montrée sans son chemin. Le message de publication ne montre jamais ce qui a été collé. **Coût** : 25 ns par essai, aucune mémoire ; une série par site concerné ; deux lectures de plus par page. **Tests** : `TestAutoriteP256` (vrais certificats, dont un croisé), `TestPastilleRefusChrome`, `TestCyberExpose`, `TestParcoursCleDouble`.
+
+## 608. « Acquitter » dans le menu « ⋯ » (demande du 01/01) **[À valider]**
+
+- **Liste des alertes** : « Acquitter » (4 h, 24 h, jusqu'à la fin) passe en tête du menu « ⋯ », au-dessus de « Silence ». Il ne reste qu'un bouton par ligne, au lieu de deux.
+- **Page d'une alerte** : rien ne change, la place ne manque pas. « Acquitter les N » d'un groupe reste visible.
+- Au téléphone, les boutons de durée du menu font 36 px de haut au lieu de 27.
+
+**Menaces et coût** : aucun changement, même formulaire et mêmes droits. **Tests** : `TestPageAlertesSimple`.

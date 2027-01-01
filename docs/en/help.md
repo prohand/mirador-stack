@@ -143,7 +143,12 @@ themselves, without running the script again:
 1. Get the `mirador-nouvelle-cle.json` file from the version on GitHub. It is there as soon as that version is signed both
    ways, and it is not a secret. If you sign your own versions,
    [Official build or your own build](distribution.md#nouvelle-cle) explains how to create it.
-2. Paste its content here. The server checks that it is signed by the current key, and can't make one itself.
+2. Paste its content here, **before you update the agents**. The server checks that it is signed by the current key, and
+   can't make one itself.
+3. Update the agents. Each machine takes the new key together with the version.
+
+If the agents were already up to date when you pasted the document, they stay “Pending” and take the key **with the next
+version**. There is nothing to do again and no hurry: the old key still works.
 
 Nothing changes before the first version signed both ways. Each machine then takes the new key with that version. From
 then on, it requires both new signatures and refuses a version signed with the old key only.
@@ -160,7 +165,7 @@ The page shows how many machines have the new key. The others are grouped by rea
 | No contact for more than 24 h | Turn the machine back on: the key then comes with an update. |
 | Automatic updates turned off | Run the installation script on the machine again. |
 | Agent too old | Nothing, if it updates by itself: it takes the key with the next version. Otherwise, run the script again. |
-| Pending | Nothing: the key comes with the next version signed by it. |
+| Pending | Nothing: the key comes with the next version signed by it, even if the agent is already up to date. |
 | Server update | Run `installer-maj-serveur.sh` on the server again, once a version signed by the new key is published. |
 
 Windows and FreeBSD agents aren't affected: their versions aren't signed.
@@ -1028,6 +1033,7 @@ public or shared: it needs a local one.
 For your websites, Mirador also reports:
 
 - **Outdated HTTPS**: the sites followed by your probes that still accept TLS 1.0 or 1.1, tested once a day.
+- **Refused by Chrome from March 15, 2027**: sites whose [authority has a P-256 key](#autorite-p256).
 - **Missing HSTS**: add `Strict-Transport-Security: max-age=31536000` once the whole site uses HTTPS.
 
 Protection against forged emails (SPF, DKIM, DMARC) is on the [Domains](#domains) page.
@@ -2058,6 +2064,21 @@ list of key exchanges was shortened by hand. “Unknown”: the agent needs an u
 
 Fix it before the end of 2027: [NIST](https://csrc.nist.gov/projects/crypto-transitions) asks everyone to leave elliptic
 curves smaller than 384 bits by then, the ones most classical exchanges use.
+
+<a id="autorite-p256"></a>
+#### Sites that Chrome will refuse on March 15, 2027
+
+On that day, Chrome and Edge stop accepting certification authorities that have a **P-256** key
+([Google's announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/)). Visitors then see an
+error, even if the site's certificate is still valid. Mirador reads this at each test of an HTTPS probe:
+
+- **the certificate is still in use on that day**: “refused by Chrome from March 15, 2027”, on the Probes page, the page of
+  the probe and the Cybersecurity page;
+- **it ends before**: for information only, on the Cybersecurity page. Check where the next one comes from.
+
+To fix it, get a new certificate from an authority that uses P-384 or RSA, such as Let's Encrypt. The line goes away within
+the hour. The site's own key isn't affected, nor are private authorities (`step-ca`, company authority). A probe set to
+“certificate not verified” says nothing.
 
 #### Follow a lot of probes
 

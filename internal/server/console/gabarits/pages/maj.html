@@ -82,6 +82,7 @@
 {{if .Admin}}<form method="post" action="/updates#cle" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nouvelle_cle_retirer">
 {{template "code2fa"}}<div class="ligne"><button class="secondaire" data-confirmer="{{t "Retirer la nouvelle clé ? Les machines qui l'ont déjà la gardent."}}">{{t "Retirer"}}</button></div></form>{{end}}
 {{else}}<p><small>{{t "Aucune. Le document est joint à la version sur GitHub, ou créé par"}} <code>mirador-release annoncer-cle</code>. {{template "plus" "aide.md#nouvelle-cle"}}</small></p>
+<p><small>{{t "À coller avant de mettre les agents à jour : sinon, ils ne la prennent qu'à la version suivante."}}</small></p>
 {{if .Admin}}<form method="post" action="/updates#cle" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="nouvelle_cle">
 <label><span>{{t "Contenu de"}} <code>mirador-nouvelle-cle.json</code></span> <textarea name="document" rows="3" maxlength="4096" spellcheck="false" required></textarea></label>
 {{template "code2fa"}}<div class="ligne"><button>{{t "Enregistrer"}}</button></div></form>{{end}}{{end}}

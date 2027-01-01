@@ -51,6 +51,8 @@ type donneesFiche struct {
 	// PostQuantique : « post-quantique : oui », « non » ; vide : pas lu ou pas
 	// un site HTTPS (SPEC § 575).
 	PostQuantique string
+	// RefusChrome : le certificat du site ne passera plus dans Chrome (§ 607).
+	RefusChrome string
 	// « Vérifier maintenant » (SPEC § 108) : possible, sinon pourquoi ;
 	// EnEssai : page ouverte juste après une demande (mise à jour seule).
 	Verifiable    bool
@@ -207,9 +209,17 @@ func (c *Console) ficheElement(q *req, cle string) {
 				mesures = fmt.Sprintf("last_over_time(%s[%ds])", mesures, int((intervalle + 2*time.Minute).Seconds()))
 			}
 			if d.Sonde.Type == essais.HTTP && strings.HasPrefix(d.Sonde.Cible, "https://") {
-				if v, ok := instant(`max(last_over_time(mirador_sonde_post_quantique{sonde="` + echapperPromQL(e.Nom) + `",instance="` +
-					echapperPromQL(instanceDe(*d.Sonde)) + `",cible="` + echapperPromQL(d.Sonde.Cible) + `"}[` + fenetreSondes + `]))`); ok {
+				derniere := func(serie string) (float64, bool) {
+					return instant(`max(last_over_time(` + serie + `{sonde="` + echapperPromQL(e.Nom) + `",instance="` +
+						echapperPromQL(instanceDe(*d.Sonde)) + `",cible="` + echapperPromQL(d.Sonde.Cible) + `"}[` + fenetreSondes + `]))`)
+				}
+				if v, ok := derniere("mirador_sonde_post_quantique"); ok {
 					d.PostQuantique = textePostQuantique(q.l, v == 1)
+				}
+				if v, _ := derniere("mirador_sonde_autorite_p256"); v == 1 {
+					if fin, _ := derniere("mirador_sonde_certificat_fin_timestamp_seconds"); refuseParChrome(fin) {
+						d.RefusChrome = q.T(texteRefusChrome)
+					}
 				}
 			}
 		}

@@ -242,10 +242,10 @@ Le tri et les colonnes sont retenus dans le navigateur.
 
 #### Alertes
 
-La page montre les alertes en cours, avec à part celles qui sont ouvertes depuis 7 jours ou plus. Depuis une alerte,
-vous pouvez l'acquitter pour dire que vous vous en occupez, poser un silence en un clic, ou ouvrir le formulaire déjà
-rempli pour une autre durée ou une maintenance récurrente. « Régler » change son seuil, pour la machine, son groupe ou
-tout le parc.
+La page montre les alertes en cours, avec à part celles qui sont ouvertes depuis 7 jours ou plus. Le menu « ⋯ » d'une
+alerte permet de l'acquitter pour dire que vous vous en occupez, de poser un silence en un clic, ou d'ouvrir le
+formulaire déjà rempli pour une autre durée ou une maintenance récurrente. Sur sa page, « Régler » change son seuil, pour la machine,
+son groupe ou tout le parc.
 
 L'onglet **Silences et maintenances** regroupe les silences, les maintenances, les inhibitions et les dépendances.
 Vous choisissez la cible dans des listes (alerte, machines, étiquette), pour une durée ou jusqu'à une date, et un

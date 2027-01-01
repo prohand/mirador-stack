@@ -177,7 +177,7 @@ func TestGabaritAlertesEnCours(t *testing.T) {
 			t.Errorf("bloc en cours : %q absent", attendu)
 		}
 	}
-	if strings.Contains(corps, `action="/alerts/8" class="enligne"`) {
+	if strings.Count(corps, `value="acquitter"`) != 1 {
 		t.Error("« Acquitter » proposé sur une alerte déjà acquittée")
 	}
 }

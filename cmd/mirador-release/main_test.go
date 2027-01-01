@@ -167,6 +167,15 @@ func TestParcoursCleDouble(t *testing.T) {
 	if s, err := script("MIRADOR_PHRASE_DOUBLE=" + mot); err == nil {
 		t.Errorf("un secret oublié : %s", s)
 	}
+	// Mauvais fichier collé dans le secret (SPEC § 607) : dit clairement, sans
+	// montrer ce qui a été collé.
+	brutActuelle, _ := os.ReadFile(cle)
+	for nom, colle := range map[string]string{"clé publique": publique + "\n", "clé actuelle": string(brutActuelle), "autre JSON": "[1]", "vide": "  "} {
+		s, err := script("MIRADOR_CLE_DOUBLE="+colle, "MIRADOR_PHRASE_DOUBLE="+mot, "MIRADOR_PHRASE="+mot)
+		if err == nil || !strings.Contains(s, "::error::Le secret MIRADOR_CLE_DOUBLE ne contient pas la nouvelle clé") || strings.Contains(s, "Traceback") || strings.Contains(s, publique) {
+			t.Errorf("%s dans le secret : %v %s", nom, err, s)
+		}
+	}
 	if _, err := os.Stat(signe + signature.Suffixe); err == nil {
 		t.Error("signé sans les secrets")
 	}

@@ -48,7 +48,7 @@ func construireSuiviCle(ms []flotte.InfoMachine, empreinte string, t time.Time) 
 		{Classe: "attention", Titre: "Sans contact depuis plus de 24 h", Aide: "La clé arrivera avec une mise à jour, une fois la machine de retour."},
 		{Classe: "attention", Titre: "Mises à jour automatiques coupées", Aide: "Relancez le script d'installation sur la machine."},
 		{Classe: "info", Titre: "Agent trop ancien", Aide: "Il se met d'abord à jour, puis prend la clé à la version suivante. Sans mise à jour automatique : relancez le script d'installation."},
-		{Classe: "info", Titre: "En attente", Aide: "Rien à faire : la clé arrive avec la prochaine version signée par elle."},
+		{Classe: "info", Titre: "En attente", Aide: "Rien à faire : la clé arrive avec la prochaine version, même si l'agent est déjà à jour."},
 	}
 	for _, m := range ms {
 		// Demandes en attente et équipements relevés par un collecteur : pas
