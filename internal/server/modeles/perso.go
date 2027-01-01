@@ -65,7 +65,7 @@ func EstRemplacee(nom string) bool {
 // et le vérifie.
 func DecoderModele(brut []byte) (*Modele, error) {
 	if len(brut) > TailleMaxPerso {
-		return nil, fmt.Errorf("modèle trop grand (%d Kio au plus)", TailleMaxPerso>>10)
+		return nil, fmt.Errorf("modèle trop grand (%d Ko au plus)", TailleMaxPerso>>10)
 	}
 	var m Modele
 	dec := json.NewDecoder(bytes.NewReader(brut))
@@ -150,7 +150,7 @@ func EnregistrerPerso(ctx context.Context, db *sql.DB, m *Modele, qui string, ma
 		return err
 	}
 	if len(brut) > TailleMaxPerso {
-		return fmt.Errorf("modèle trop grand (%d Kio au plus)", TailleMaxPerso>>10)
+		return fmt.Errorf("modèle trop grand (%d Ko au plus)", TailleMaxPerso>>10)
 	}
 	origine := "modele:" + m.Nom
 	existantes, err := alertes.ListerRegles(ctx, db)

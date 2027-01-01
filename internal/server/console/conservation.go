@@ -97,7 +97,7 @@ func (c Conservation) Valider() error {
 	}
 	for nom, m := range map[string]int64{"plafond brut": c.MaxBrut, "plafond agrégé": c.MaxAgrege, "plafond logs": c.MaxLogs} {
 		if m != 0 && (m < 64<<20 || m > 4<<40) {
-			errs = append(errs, fmt.Errorf("%s : 0 (sans plafond) ou entre 64 Mio et 4 Tio", nom))
+			errs = append(errs, fmt.Errorf("%s : 0 (sans plafond) ou entre 64 Mo et 4 To", nom))
 		}
 	}
 	return errors.Join(errs...)

@@ -88,7 +88,9 @@ func TestFormater(t *testing.T) {
 	}{
 		{42.345, "percent", "42,3 %", nil},
 		{0.5, "percentunit", "50,0 %", nil},
-		{3 * 1024 * 1024, "bytes", "3,0 Mio", nil},
+		{3 * 1024 * 1024, "bytes", "3,0 Mo", nil},
+		{3 * 1024 * 1024, "decbytes", "3,0 Mo", nil}, // même échelle partout (SPEC § 595)
+		{1536, "Bps", "1,5 Ko/s", nil},
 		{2_500_000, "bps", "2,5 Mbit/s", nil},
 		{3700, "s", "1 h 01", nil},
 		{12, "short", "12", nil},

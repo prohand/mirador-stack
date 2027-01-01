@@ -239,7 +239,7 @@ func TestPanneauDetail(t *testing.T) {
 		t.Error("cœurs mal triés (10 avant 2)")
 	}
 	_, f = fragment("/machines/web1/detail/memoire")
-	for _, attendu := range []string{"Mémoire vive (8,0 Gio)", "Utilisée par les programmes", "6,0 Gio", "75,0 % utilisée"} {
+	for _, attendu := range []string{"Mémoire vive (8,0 Go)", "Utilisée par les programmes", "6,0 Go", "75,0 % utilisée"} {
 		if !strings.Contains(f, attendu) {
 			t.Errorf("fragment Mémoire : %q absent", attendu)
 		}

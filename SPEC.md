@@ -1920,3 +1920,16 @@ Les pages qui faisaient encore autrement que les autres.
 - **Tunnels** : bouton « + Ajouter un serveur » en haut de la page, qui ouvre le bloc du bas.
 
 **Menaces** : aucune nouvelle entrée ; la recherche lit les mêmes pages, avec les mêmes droits. **Coût** : une lecture de la page 0,35 s après la dernière lettre, au lieu d'une page entière rechargée. **Tests** : `TestPresentation594`, `TestZonesDeRecherche` (trois adresses de plus).
+
+## 595. Sept points : unités, chiffres et filtres (demande du 01/01) **[À valider]**
+
+- **Unités** : Ko, Mo, Go partout, avec 1 Ko = 1024 octets. Une case disait « 2,1 Go » et la courbe à côté « 2,1 Gio ». L'axe des courbes a des valeurs rondes (« 1 Go », « 512 Mo ») au lieu de « 953,7 Mio ».
+  - Conséquence : les pages qui comptaient en 1000 (Bande passante, tableaux en `decbytes` ou `Bps`) montrent des nombres plus petits de 2 à 9 % (450,0 Mo devient 429,2 Mo). La mesure ne change pas. Les débits en bits (Mbit/s) restent en 1000.
+- **Place prévue** (Conservation des données) : « environ » au lieu de « au plus » ; ce qui n'est pas encore mesuré est dit.
+- **Règles** : le groupe dit « 2 alertes en cours » ; le filtre « En alerte » compte les règles.
+- **Incident** : texte entier dans la frise en liste (300 caractères au plus, 60 avant). La frise sur un axe garde 60.
+- **Disques, Taille des VM, Place à récupérer** : bandeau de chiffres commun, pastilles au téléphone.
+- **Filtres** : la liste change dès qu'on choisit (Événements, Envois, Chronologie, CrowdSec, alertes passées). « Filtrer » ne reste que sans JavaScript. CrowdSec garde « Chercher » à côté du champ de texte.
+- **Fiche d'un domaine** : chemin « Domaines › » en haut, comme les autres fiches.
+
+**Menaces** : aucune nouvelle entrée, mêmes lectures et mêmes droits. **Coût** : aucun sur le serveur ; `graphes.js` prend 0,4 Ko de plus compressé. **Tests** : `TestPresentation595`, `TestPlacePrevueNonMesuree`, `TestFormater`.

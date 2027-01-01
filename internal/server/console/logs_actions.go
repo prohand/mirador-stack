@@ -381,7 +381,7 @@ func (c *Console) logsExport(q *req) {
 
 // Dernière ligne d'un export incomplet : pourquoi des lignes manquent.
 const (
-	texteExportCoupe  = "Export coupé à 16 Mio : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche."
+	texteExportCoupe  = "Export coupé à 16 Mo : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche."
 	texteExportArrete = "Export arrêté par le temps : des lignes manquent. Réduire la période ou préciser la recherche."
 	texteExportLimite = "Export limité à 10 000 lignes : des lignes plus anciennes manquent. Réduire la période ou préciser la recherche."
 )

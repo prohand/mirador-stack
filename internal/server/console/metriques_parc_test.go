@@ -67,7 +67,7 @@ func TestGourmandsChaleurMur(t *testing.T) {
 
 	_, corps, _ := b.get(c, "/machines/web1")
 	g := section(corps, `id="gourmands"`)
-	for _, attendu := range []string{"Les plus gourmands", "<td>postgres</td><td class=\"nombre\">50,0 %</td>", "<td>postgres</td><td class=\"nombre\">1,9 Gio · 25 %</td>"} {
+	for _, attendu := range []string{"Les plus gourmands", "<td>postgres</td><td class=\"nombre\">50,0 %</td>", "<td>postgres</td><td class=\"nombre\">1,9 Go · 25 %</td>"} {
 		if !strings.Contains(g, attendu) {
 			t.Errorf("plus gourmands : %q absent de %s", attendu, g)
 		}

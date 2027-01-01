@@ -147,7 +147,7 @@ func texteEtatRepliTW(q *req, etat string) string {
 	case webtrafic.RepliIllisible:
 		return q.T("page sans les métriques attendues")
 	case webtrafic.RepliTropGrand:
-		return q.T("page trop grande (plus de 4 Mio)")
+		return q.T("page trop grande (plus de 4 Mo)")
 	case "":
 		return q.T("pas encore reçue de l'agent")
 	}

@@ -108,7 +108,7 @@ func (s *Securite) Valider() error {
 		errs = append(errs, errors.New("mode administration : 0 (désactivé) ou entre 1 min et 1 h"))
 	}
 	if len(s.IPs) > 4096 {
-		errs = append(errs, errors.New("liste d'adresses : 4 Kio au plus"))
+		errs = append(errs, errors.New("liste d'adresses : 4 Ko au plus"))
 	} else if _, err := ingestion.LireIPs(s.IPs); err != nil {
 		errs = append(errs, fmt.Errorf("liste d'adresses illisible : %v", err))
 	}

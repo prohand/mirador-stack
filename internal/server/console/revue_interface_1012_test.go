@@ -47,7 +47,7 @@ func TestDetailCollecteur(t *testing.T) {
 		}
 	}
 	_, corps, _ := b.get(cl, "/machines/collecteur-lan/detail/memoire")
-	if !strings.Contains(corps, "4 Go") && !strings.Contains(corps, "3,7 Gio") && !strings.Contains(corps, "Mémoire vive") {
+	if !strings.Contains(corps, "4 Go") && !strings.Contains(corps, "3,7 Go") && !strings.Contains(corps, "Mémoire vive") {
 		t.Error("détail mémoire du collecteur vide")
 	}
 }

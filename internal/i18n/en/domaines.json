@@ -175,7 +175,6 @@
   "Sous-domaines qui mènent à un nom disparu": "Subdomains pointing to a name that is gone",
   "sur %d domaine(s)": "on %d domain(s)",
   "suspendu": "suspended",
-  "Tous les domaines": "All domains",
   "Tout ce que Mirador sait de ce domaine. Relu une fois par jour.": "Everything Mirador knows about this domain. Read again once a day.",
   "Toutes les adresses d'un site ont changé, vers une qui n'est à aucune de vos machines. Souvent un nouvel hébergeur ou un CDN. Si ce n'est pas vous, les visiteurs sont peut-être envoyés vers une copie du site : vérifier le DNS et son mot de passe. Avant et maintenant : page Domaines.": "All the addresses of a website have changed, to one that belongs to none of your machines. Often a new hosting provider or a CDN. If it was not you, visitors may be sent to a copy of the website: check the DNS and its password. Before and now: Domains page.",
   "Toutes les autorités du monde peuvent créer un certificat pour ce domaine. Une ligne CAA dans le DNS n'en permet que quelques-unes. Facultatif. Mettre la vôtre, sinon le prochain renouvellement sera refusé.": "Every authority in the world may create a certificate for this domain. A CAA line in the DNS allows only a few. Optional. Include yours, or the next renewal will be refused.",

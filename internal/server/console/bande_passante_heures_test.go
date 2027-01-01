@@ -234,7 +234,7 @@ func TestPrecalculBPPage(t *testing.T) {
 	}
 	// Un onglet par source (SPEC § 260) ; 24 h : volume (10 Mbit/s pendant 24 h = 108 Go).
 	for vue, att := range map[string][]string{
-		"":       {`<a href="/machines/nas">nas</a>`, "108,0 Go", `periode=24h#r-reseau">Courbe ›</a>`},
+		"":       {`<a href="/machines/nas">nas</a>`, "100,6 Go", `periode=24h#r-reseau">Courbe ›</a>`},
 		"vm":     {`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202"},
 		"lan":    {"iphone-lea", "Wi-Fi · ap-salon"},
 		"docker": {`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site"},

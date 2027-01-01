@@ -86,6 +86,8 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 		}
 	case "applications":
 		fil = []lienFil{l("Machines", "/machines"), l("Applications", "/applications")}
+	case "domains": // fiche d'un domaine (SPEC § 595)
+		fil = []lienFil{l("Domaines", "/domains")}
 	case "probes":
 		fil = []lienFil{l("Sondes", "/probes")}
 	case "tasks":

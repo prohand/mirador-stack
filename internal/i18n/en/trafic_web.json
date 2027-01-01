@@ -184,7 +184,7 @@
   "p95": "p95",
   "page sans les métriques attendues": "page without the expected metrics",
   "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; éteint, les agents ne lisent aucun journal d'accès": "Web traffic page: requests, errors and response times of nginx, Traefik, Caddy, Apache, HAProxy and Nginx Proxy Manager; when off, agents read no access log",
-  "page trop grande (plus de 4 Mio)": "page too large (over 4 MiB)",
+  "page trop grande (plus de 4 Mo)": "page too large (over 4 MB)",
   "Pages de métriques": "Metrics pages",
   "Pas assez de points pour une courbe.": "Not enough points for a chart.",
   "Pas de direct (agent à mettre à jour) :": "No live view (agent to update):",

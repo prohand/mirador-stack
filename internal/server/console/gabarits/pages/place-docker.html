@@ -5,11 +5,11 @@
 {{with $d.Refusees}}<section class="carte" id="relais"><h2>{{ic "cle"}}{{t "Accès à ouvrir"}}</h2><p>{{joindre .}}{{t " : "}}{{t "le relais Docker de l'agent est trop ancien, il refuse cette lecture."}}</p>
 {{if $.Admin}}{{template "relancer-script" $d.Ingestion}}{{end}}
 <p class="doux">{{t "Toujours en lecture seule. L'agent ne peut rien supprimer."}}</p></section>{{end}}
-{{if $d.Machines}}<section class="carte"><dl class="energie-chiffres">
-<div><dt>{{t "À récupérer"}}</dt><dd>{{tailleOctets $d.Octets}}<small>{{t "environ, sans les volumes"}}</small></dd></div>
-<div><dt>{{t "Images sans conteneur"}}</dt><dd>{{$d.Images}}</dd></div>
-<div><dt>{{t "Volumes sans conteneur"}}</dt><dd>{{$d.Volumes}}</dd></div></dl>
-<p class="doux">{{t "Relevé une fois par heure. Mirador ne supprime rien : il donne les commandes."}}</p></section>
+{{if $d.Machines}}<p class="sous">{{t "Relevé une fois par heure. Mirador ne supprime rien : il donne les commandes."}}</p>
+{{/* Bandeau commun, pastilles au téléphone (SPEC § 595). */}}<div class="kpis kpis-place">
+<div class="kpi"><div class="kpi-tete">{{t "À récupérer"}}</div><div class="kpi-valeur">{{tailleOctets $d.Octets}}</div><div class="kpi-bas">{{t "environ, sans les volumes"}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Images sans conteneur"}}</div><div class="kpi-valeur">{{$d.Images}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Volumes sans conteneur"}}</div><div class="kpi-valeur">{{$d.Volumes}}</div></div></div>
 {{range $i, $m := $d.Machines}}<section class="carte place-docker"><h2>{{ic "machines"}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a> <small class="doux">{{tailleOctets .Octets}}</small></h2>
 <p class="doux">{{tf "%d image(s), %s en tout." .Images (tailleOctets .ImagesOctets)}}{{if .Cache}} {{t "Cache de construction"}}{{t " : "}}{{tailleOctets .Cache}}.{{end}}</p>
 {{if .Libres}}<h3>{{t "Images sans conteneur"}} <small class="doux">{{.ImagesInutiles}}</small></h3>

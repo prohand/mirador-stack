@@ -74,7 +74,7 @@ func TestLogsLourds(t *testing.T) {
 	}
 	for _, format := range []string{"csv", "txt"} {
 		code, corps, _ := b.get(c, "/logs/export?periode=1h&format="+format)
-		if code != http.StatusOK || !strings.Contains(corps[max(0, len(corps)-300):], "Export coupé à 16 Mio") || len(corps) > 17<<20 || len(corps) < 15<<20 {
+		if code != http.StatusOK || !strings.Contains(corps[max(0, len(corps)-300):], "Export coupé à 16 Mo") || len(corps) > 17<<20 || len(corps) < 15<<20 {
 			t.Errorf("%s lourd : %d, %d octets", format, code, len(corps))
 		}
 	}

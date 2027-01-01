@@ -219,7 +219,7 @@ func panneauExempleL(l i18n.Langue) Panneau {
 func (c *Console) importerTableau(q *req) {
 	err := func() error {
 		if err := q.r.ParseMultipartForm(1 << 20); err != nil {
-			return errors.New("fichier illisible (1 Mio au plus)")
+			return errors.New("fichier illisible (1 Mo au plus)")
 		}
 		defer q.r.MultipartForm.RemoveAll() //nolint:errcheck // rien sur disque sous 1 Mio
 		fh, en, err := q.r.FormFile("fichier")

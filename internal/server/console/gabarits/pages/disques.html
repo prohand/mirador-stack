@@ -2,13 +2,13 @@
 <div class="titre-page titre-court"><h1>{{t "Disques"}}</h1></div>
 {{template "onglets-machines" (dict "Actif" "disques" "N" $.NbMajSecurite "Admin" $.Admin)}}
 {{if $d.Incomplet}}<p class="message attention">{{t "Une lecture a échoué : cette page est peut-être incomplète. Recharger dans un instant."}}</p>{{end}}
-<div class="vivant" id="disques-etat" data-vivant="machines">{{if $d.Disques}}<section class="carte"><dl class="energie-chiffres">
-<div><dt>{{t "Disques"}}</dt><dd>{{len $d.Disques}}{{if not (or $d.Panne $d.Remplacer $d.Regarder)}}<small>{{t "tout va bien"}}</small>{{end}}</dd></div>
-{{if $d.Panne}}<div><dt>{{t "En panne"}}</dt><dd class="texte-erreur">{{$d.Panne}}</dd></div>{{end}}
-<div><dt>{{t "À remplacer"}}</dt><dd{{if $d.Remplacer}} class="texte-attention"{{end}}>{{$d.Remplacer}}</dd></div>
-<div><dt>{{t "À surveiller"}}</dt><dd>{{$d.Regarder}}</dd></div>
-{{with $d.Chaud}}<div><dt>{{t "Le plus chaud"}}</dt><dd>{{printf "%.0f" .Temp}} °C<small>{{nomMachine .Machine}} · {{.Nom}}</small></dd></div>{{end}}
-{{with $d.Vieux}}<div><dt>{{t "Le plus ancien"}}</dt><dd>{{template "age-disque" .}}<small>{{nomMachine .Machine}} · {{.Nom}}</small></dd></div>{{end}}</dl></section>
+<div class="vivant" id="disques-etat" data-vivant="machines">{{if $d.Disques}}{{/* Bandeau commun, pastilles au téléphone (SPEC § 595). */}}<div class="kpis kpis-disques">
+<div class="kpi{{if not (or $d.Panne $d.Remplacer $d.Regarder)}} kpi-ok{{end}}"><div class="kpi-tete">{{t "Disques"}}</div><div class="kpi-valeur">{{len $d.Disques}}</div>{{if not (or $d.Panne $d.Remplacer $d.Regarder)}}<div class="kpi-bas">{{t "tout va bien"}}</div>{{end}}</div>
+{{if $d.Panne}}<div class="kpi kpi-erreur"><div class="kpi-tete">{{t "En panne"}}</div><div class="kpi-valeur">{{$d.Panne}}</div></div>{{end}}
+<div class="kpi{{if $d.Remplacer}} kpi-attention{{end}}"><div class="kpi-tete">{{t "À remplacer"}}</div><div class="kpi-valeur">{{$d.Remplacer}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "À surveiller"}}</div><div class="kpi-valeur">{{$d.Regarder}}</div></div>
+{{with $d.Chaud}}<div class="kpi"><div class="kpi-tete">{{t "Le plus chaud"}}</div><div class="kpi-valeur">{{printf "%.0f" .Temp}} °C</div><div class="kpi-bas">{{nomMachine .Machine}} · {{.Nom}}</div></div>{{end}}
+{{with $d.Vieux}}<div class="kpi"><div class="kpi-tete">{{t "Le plus ancien"}}</div><div class="kpi-valeur">{{template "age-disque" .}}</div><div class="kpi-bas">{{nomMachine .Machine}} · {{.Nom}}</div></div>{{end}}</div>
 {{if or $d.Panne $d.Remplacer}}<section class="carte" id="a-faire"><h2>{{ic "attention"}}{{t "À faire"}}</h2><ul class="disques-faire">
 {{range $i, $x := $d.Disques}}{{if .Ennui}}<li><span class="pastille {{.Etat}}">{{t .LibelleEtat}}</span> <b><a href="{{lienMachine .Machine}}">{{.Machine}}</a> · {{.Nom}}</b> <span class="doux">{{joindre .Textes}}</span>
 {{with .Peripherique}}<div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#disque-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="disque-{{$i}}">sudo smartctl -t long {{.}}
