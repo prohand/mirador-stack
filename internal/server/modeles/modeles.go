@@ -111,7 +111,7 @@ var (
 )
 
 // Valider vérifie un modèle : noms, configuration (code de l'agent),
-// paramètres bornés, règles (PromQL restreint, $p après une comparaison).
+// paramètres bornés, règles (PromQL restreint, $p après une comparaison ou « / »).
 func (m *Modele) Valider() error {
 	if m.Version != 1 {
 		return fmt.Errorf("version %d inconnue", m.Version)
@@ -186,7 +186,8 @@ func (m *Modele) Valider() error {
 }
 
 // verifierRefs : chaque $p est un paramètre du modèle, placé juste après un
-// opérateur de comparaison (il y devient une série à comparer).
+// opérateur de comparaison (il y devient une série à comparer) ou après « / »
+// (une taille : la table d'états d'un pare-feu).
 func verifierRefs(expr string, params map[string]bool) error {
 	for _, loc := range reRefParametre.FindAllStringSubmatchIndex(expr, -1) {
 		nom := expr[loc[2]:loc[3]]
@@ -194,7 +195,7 @@ func verifierRefs(expr string, params map[string]bool) error {
 			return fmt.Errorf("paramètre $%s inconnu", nom)
 		}
 		avant := strings.TrimRight(expr[:loc[0]], " ")
-		ok := false
+		ok := strings.HasSuffix(avant, "/") // une taille : « utilisé / $taille > $seuil » (SPEC § 587)
 		for _, op := range []string{"<=", ">=", "==", "!=", "<", ">"} {
 			if strings.HasSuffix(avant, op) {
 				ok = true
@@ -202,7 +203,7 @@ func verifierRefs(expr string, params map[string]bool) error {
 			}
 		}
 		if !ok {
-			return fmt.Errorf("$%s doit suivre une comparaison (<, >, <=, >=, ==, !=)", nom)
+			return fmt.Errorf("$%s doit suivre une comparaison (<, >, <=, >=, ==, !=) ou une division (/)", nom)
 		}
 	}
 	return nil
@@ -222,7 +223,7 @@ func (m *Modele) ExprRegle(r RegleModele) string {
 		return "(" + r.Expr + `) and on (instance) mirador_machine_modele{modele="` + m.Nom + `"}`
 	}
 	return reRefParametre.ReplaceAllStringFunc(r.Expr, func(ref string) string {
-		return `on (instance) group_left () max by (instance) (mirador_modele_parametre{modele="` + m.Nom + `", parametre="` + ref[1:] + `"})`
+		return `on (instance) group_left () max by (instance) (` + alertes.SerieSeuilModele + `{modele="` + m.Nom + `", parametre="` + ref[1:] + `"})`
 	})
 }
 

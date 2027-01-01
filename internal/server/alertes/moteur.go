@@ -102,6 +102,10 @@ type Recepteur interface {
 	Recevoir(evs []Evenement)
 }
 
+// SerieSeuilModele : seuils des modèles de surveillance, écrits par le serveur
+// pour chaque machine (SPEC § 24.2).
+const SerieSeuilModele = "mirador_modele_parametre"
+
 // Options du moteur.
 type Options struct {
 	DB         *sql.DB
@@ -973,7 +977,10 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		// Série écrite par le serveur lui-même, juste après son démarrage :
 		// elle n'est pas encore revenue. Sans cela, l'alerte se fermait puis
 		// repartait (deux messages) à chaque arrêt de plus de 5 minutes.
-		if a.Etat == Active && !retiree && r.def.Absence == AbsenceFermer && a.relue && enGrace {
+		// Pareil pour une règle de modèle, comparée à un seuil que le serveur
+		// écrit chaque minute : après un arrêt, ou quand une nouvelle version
+		// de Mirador apporte ce seuil (SPEC § 587).
+		if a.Etat == Active && !retiree && (r.def.Absence == AbsenceFermer || strings.Contains(r.def.Expr, SerieSeuilModele)) && a.relue && enGrace {
 			continue
 		}
 		if a.Etat == EnAttente && !retiree && m.attendre(&r.def, a, ts) {

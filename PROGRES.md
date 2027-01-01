@@ -205,6 +205,14 @@
 - Traductions anglaises : 125 → 20 fichiers, mêmes textes. SPEC § 491 à 581 validés, § 451 à 550 aux archives.
 - **Mesures** : RAM, CPU et disque inchangés. **À mettre à jour** : rien d'urgent, aucun changement visible.
 
+## Seuils réglables pour OPNsense, le NAS et UniFi (SPEC § 587) **[À valider]**
+
+- 16 règles de plus se règlent depuis l'alerte ou la page Modèles, pour une machine, un groupe ou tout le parc. Valeurs d'origine inchangées.
+- La taille de la table d'états d'OPNsense se règle aussi (605 600 au départ).
+- Une alerte en cours ne se ferme plus pour se rouvrir après un arrêt du serveur de plus de 5 minutes.
+- **Mesures** : 10 séries de plus par OPNsense, 4 par NAS, 3 par équipement UniFi suivi, un point par minute. Rien de mesurable sur la mémoire ni le processeur.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 31/12. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.

@@ -1808,3 +1808,18 @@ Points 6 et 7 de la simplification. Rien ne change à l'écran.
 - **Archives** : § 451 à 550 dans `SPEC-451-550.md` et `PROGRES-451-550.md`, mot pour mot. Contrôle ligne à ligne : aucune perdue. `SPEC.md` passe de 340 à 180 Ko, `PROGRES.md` de 60 à 21 Ko.
 
 **Menaces** : aucune, textes seulement. **Coût** : 105 petits fichiers de moins à lire au démarrage du serveur, mémoire inchangée. **Tests** : `TestFichiersParSujet`, `TestClesTraduites`.
+
+## 587. Seuils réglables pour OPNsense, le NAS et UniFi (demande du 01/01) **[À valider]**
+
+Ces trois modèles avaient leurs seuils écrits dans les règles : « Régler » (§ 585) ouvrait un modèle sans rien à changer.
+
+- **16 règles** ont maintenant un seuil réglable, pour la machine, son groupe ou tout le parc. OPNsense : processeur, mémoire, swap, disque (deux niveaux), table d'états (deux niveaux), pertes de paquets, latence. NAS : volume (deux niveaux), température, disque chaud. UniFi : processeur, mémoire, température.
+- **Taille de la table d'états d'OPNsense** : 605 600 était écrit en dur, comme prévu « modifiable » au § 4 et jamais fait. Elle se règle dans le modèle ; `pfctl -sm` la donne.
+- **Valeurs d'origine inchangées** : les alertes se déclenchent pour les mêmes mesures qu'avant.
+- **Alertes en cours pendant la mise à jour** : elles restent ouvertes. Sans rien faire, elles se seraient fermées puis rouvertes, le temps que le serveur écrive les nouveaux seuils. Cela corrige aussi le même cas après un arrêt de plus de 5 minutes, pour tous les modèles.
+
+**Choix** : une règle de modèle peut maintenant diviser par un paramètre, en plus de s'y comparer. Ce paramètre est une taille, pas un seuil : « Régler » ne le propose pas. Il sert aussi aux modèles personnels. Écarté : demander la taille à OPNsense (Telegraf ne l'envoie pas) ; régler aussi les compteurs d'erreurs et les états anormaux (peu de raisons de les changer).
+
+**Limites** : sur la page d'une alerte « table d'états », la courbe commence à la mise à jour de Mirador (la taille n'était pas enregistrée avant). Une alerte encore « en attente » au moment de la mise à jour recommence son délai. Un retour à la normale pendant les 3 minutes qui suivent un démarrage est annoncé à la fin de ces 3 minutes.
+
+**Menaces** : mêmes droits que les autres seuils (administrateur, code 2FA ou mode administration, audit). Valeurs bornées par le modèle ; la taille vaut au moins 1 000, donc jamais de division par zéro. Un seuil trop large rend l'alerte muette, comme pour les autres modèles. **Coût** : 10 séries de plus par OPNsense, 4 par NAS, 3 par machine UniFi, un point par minute, toujours la même valeur, donc presque rien sur le disque. Aucun calcul de plus à part la comparaison. **Tests** : `TestSeuilsDesEquipements` (anciennes et nouvelles règles comparées sur les mêmes mesures), `TestParametreDiviseur`, `TestSeuilDeModelePasEncoreEcrit`.

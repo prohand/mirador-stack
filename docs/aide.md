@@ -598,6 +598,18 @@ puis choisissez pour qui : la machine, son groupe ou tout le parc. Les machines 
 valeur la gardent. « Revenir à la valeur d'origine » annule votre réglage. Le changement est pris en compte sous une
 minute. Les seuils de tout le parc se retrouvent dans la page Modèles.
 
+Cela marche aussi pour OPNsense, le NAS Synology et les équipements UniFi : processeur, mémoire, disque, températures,
+pertes de paquets…
+
+**Taille de la table d'états d'OPNsense.** L'alerte « table d'états presque pleine » compare avec 605 600 états. Votre
+pare-feu a peut-être une autre taille. Lancez cette commande sur OPNsense et lisez la ligne « states » :
+
+```bash
+pfctl -sm
+```
+
+Si le nombre est différent, écrivez-le dans la page Modèles › OPNsense, à « Taille de la table d'états ».
+
 **« Remplacée par le modèle ZFS (2 machines) ».** Le modèle a sa propre règle pour le même problème. Sur ces machines, seule
 celle du modèle sonne ; ailleurs, la règle fournie sert encore. Vous n'êtes donc pas alerté deux fois.
 

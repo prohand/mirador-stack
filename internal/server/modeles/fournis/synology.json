@@ -6,6 +6,40 @@
  "description": "NAS Synology lu en SNMP v3 (collecteur) : système, alimentation, ventilateurs, volumes RAID, disques, place, températures, onduleur, mises à jour de DSM.",
  "detection": "count by (instance) (systemStatus{job=\"snmp\"})",
  "auto": true,
+ "parametres": [
+  {
+   "nom": "volume_pct",
+   "titre": "Volume rempli : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "volume_critique_pct",
+   "titre": "Volume rempli : alerte critique au-dessus de",
+   "unite": "%",
+   "defaut": 97,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "temp_max",
+   "titre": "Température du NAS : alerte au-dessus de",
+   "unite": "°C",
+   "defaut": 60,
+   "min": 30,
+   "max": 120
+  },
+  {
+   "nom": "disque_temp_max",
+   "titre": "Température d'un disque : alerte au-dessus de",
+   "unite": "°C",
+   "defaut": 55,
+   "min": 30,
+   "max": 90
+  }
+ ],
  "regles": [
   {
    "nom": "NasInjoignable",
@@ -89,23 +123,23 @@
    "remplace": "SynologyVolumePresquePlein",
    "pour": "30m",
    "gravite": "warning",
-   "expr": "1 - raidFreeSize{job=\"snmp\"} / (raidTotalSize{job=\"snmp\"} > 0) > 0.90",
-   "resume": "{{ $labels.raidName }} rempli à {{ $value | humanizePercentage }} sur {{ $labels.instance }}"
+   "expr": "100 * (1 - raidFreeSize{job=\"snmp\"} / (raidTotalSize{job=\"snmp\"} > 0)) > $volume_pct",
+   "resume": "{{ $labels.raidName }} rempli à {{ $value | humanize }} % sur {{ $labels.instance }}"
   },
   {
    "nom": "NasVolumePlein",
    "remplace": "SynologyVolumePlein",
    "pour": "10m",
    "gravite": "critical",
-   "expr": "1 - raidFreeSize{job=\"snmp\"} / (raidTotalSize{job=\"snmp\"} > 0) > 0.97",
-   "resume": "{{ $labels.raidName }} plein à {{ $value | humanizePercentage }} sur {{ $labels.instance }}"
+   "expr": "100 * (1 - raidFreeSize{job=\"snmp\"} / (raidTotalSize{job=\"snmp\"} > 0)) > $volume_critique_pct",
+   "resume": "{{ $labels.raidName }} plein à {{ $value | humanize }} % sur {{ $labels.instance }}"
   },
   {
    "nom": "NasTemperatureElevee",
    "remplace": "SynologyTemperatureElevee",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "temperature{job=\"snmp\"} > 60",
+   "expr": "temperature{job=\"snmp\"} > $temp_max",
    "resume": "NAS {{ $labels.instance }} à {{ $value }} degrés"
   },
   {
@@ -113,7 +147,7 @@
    "remplace": "SynologyDisqueChaud",
    "pour": "20m",
    "gravite": "warning",
-   "expr": "diskTemperature{job=\"snmp\"} > 55",
+   "expr": "diskTemperature{job=\"snmp\"} > $disque_temp_max",
    "resume": "{{ $labels.diskID }} à {{ $value }} degrés sur {{ $labels.instance }}"
   },
   {

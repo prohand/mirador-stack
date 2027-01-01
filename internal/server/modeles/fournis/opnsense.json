@@ -6,13 +6,95 @@
  "description": "Pare-feu OPNsense (sortie InfluxDB de Telegraf) : processeur, mémoire, swap, disque, redémarrage, table d'états, pertes et latence, erreurs des interfaces.",
  "detection": "count by (instance) (pf_entries)",
  "auto": true,
+ "parametres": [
+  {
+   "nom": "cpu_pct",
+   "titre": "CPU : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "memoire_pct",
+   "titre": "Mémoire utilisée : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "swap_pct",
+   "titre": "Swap utilisé : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 50,
+   "min": 1,
+   "max": 100
+  },
+  {
+   "nom": "disque_pct",
+   "titre": "Disque rempli : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 85,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "disque_critique_pct",
+   "titre": "Disque rempli : alerte critique au-dessus de",
+   "unite": "%",
+   "defaut": 95,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "table_etats",
+   "titre": "Taille de la table d'états",
+   "unite": "états",
+   "defaut": 605600,
+   "min": 1000,
+   "max": 100000000
+  },
+  {
+   "nom": "table_pct",
+   "titre": "Table d'états remplie : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 80,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "table_critique_pct",
+   "titre": "Table d'états remplie : alerte critique au-dessus de",
+   "unite": "%",
+   "defaut": 95,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "pertes_pct",
+   "titre": "Paquets perdus : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 10,
+   "min": 1,
+   "max": 100
+  },
+  {
+   "nom": "latence_ms",
+   "titre": "Latence : alerte au-dessus de",
+   "unite": "ms",
+   "defaut": 100,
+   "min": 1,
+   "max": 10000
+  }
+ ],
  "regles": [
   {
    "nom": "RouteurCpuEleve",
    "remplace": "OpnsenseCpuEleve",
    "pour": "5m",
    "gravite": "warning",
-   "expr": "100 - cpu_usage_idle{cpu=\"cpu-total\"} > 90",
+   "expr": "100 - cpu_usage_idle{cpu=\"cpu-total\"} > $cpu_pct",
    "resume": "CPU d'OPNsense ({{ $labels.host }}) à {{ $value | humanize }} %"
   },
   {
@@ -20,7 +102,7 @@
    "remplace": "OpnsenseMemoireFaible",
    "pour": "10m",
    "gravite": "warning",
-   "expr": "mem_used_percent > 90",
+   "expr": "mem_used_percent > $memoire_pct",
    "resume": "Mémoire d'OPNsense ({{ $labels.host }}) utilisée à {{ $value | humanize }} %"
   },
   {
@@ -28,7 +110,7 @@
    "remplace": "OpnsenseSwapUtilise",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "swap_used_percent > 50",
+   "expr": "swap_used_percent > $swap_pct",
    "resume": "OPNsense ({{ $labels.host }}) utilise {{ $value | humanize }} % de son swap"
   },
   {
@@ -36,7 +118,7 @@
    "remplace": "OpnsenseDisquePresquePlein",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "disk_used_percent > 85",
+   "expr": "disk_used_percent > $disque_pct",
    "resume": "Disque {{ $labels.path }} d'OPNsense rempli à {{ $value | humanize }} %"
   },
   {
@@ -44,7 +126,7 @@
    "remplace": "OpnsenseDisquePlein",
    "pour": "5m",
    "gravite": "critical",
-   "expr": "disk_used_percent > 95",
+   "expr": "disk_used_percent > $disque_critique_pct",
    "resume": "Disque {{ $labels.path }} d'OPNsense plein à {{ $value | humanize }} %",
    "description": "Logs, rapports et mises à jour vont échouer. Nettoyer /var/log ou les rapports Insight."
   },
@@ -60,17 +142,17 @@
    "remplace": "OpnsenseTableEtatsPresquePleine",
    "pour": "10m",
    "gravite": "warning",
-   "expr": "pf_entries / 605600 > 0.80",
-   "resume": "Table d'états d'OPNsense pleine à {{ $value | humanizePercentage }}",
-   "description": "Au-delà de la limite, les nouvelles connexions sont refusées. Pic de trafic, scan, attaque ou limite trop basse."
+   "expr": "100 * pf_entries / $table_etats > $table_pct",
+   "resume": "Table d'états d'OPNsense pleine à {{ $value | humanize }} %",
+   "description": "Au-delà de la limite, les nouvelles connexions sont refusées. Pic de trafic, scan, attaque ou limite trop basse. Sa taille se lit avec « pfctl -sm » sur le pare-feu, et se change dans le modèle OPNsense."
   },
   {
    "nom": "RouteurTableEtatsPleine",
    "remplace": "OpnsenseTableEtatsPleine",
    "pour": "2m",
    "gravite": "critical",
-   "expr": "pf_entries / 605600 > 0.95",
-   "resume": "Table d'états d'OPNsense pleine à {{ $value | humanizePercentage }}",
+   "expr": "100 * pf_entries / $table_etats > $table_critique_pct",
+   "resume": "Table d'états d'OPNsense pleine à {{ $value | humanize }} %",
    "description": "Les nouvelles connexions vont être refusées. Vérifier les plus gros émetteurs dans Firewall > Diagnostics > States."
   },
   {
@@ -87,7 +169,7 @@
    "remplace": "OpnsensePertesPaquets",
    "pour": "10m",
    "gravite": "warning",
-   "expr": "ping_percent_packet_loss > 10",
+   "expr": "ping_percent_packet_loss > $pertes_pct",
    "resume": "{{ $value | humanize }} % de pertes vers {{ $labels.url }} depuis OPNsense"
   },
   {
@@ -95,7 +177,7 @@
    "remplace": "OpnsenseLatenceElevee",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "ping_average_response_ms > 100",
+   "expr": "ping_average_response_ms > $latence_ms",
    "resume": "Latence de {{ $value | humanize }} ms vers {{ $labels.url }} depuis OPNsense"
   },
   {
