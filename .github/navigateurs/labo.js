@@ -1,0 +1,433 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Essai de l'interface dans Firefox et dans WebKit, le moteur de Safari
+// (SPEC § 528). Lancé par la tâche « navigateurs » de la CI contre le serveur de
+// démonstration (données inventées, internal/server/demo_test.go).
+//
+//   node essai.js ADRESSE FICHIER_DU_SECRET_2FA NAVIGATEUR...
+//   node essai.js 127.0.0.1:18080 /tmp/secret firefox webkit
+//
+// CAPTURES=dossier : garde aussi une image de chaque page.
+//
+// Liste tous les défauts trouvés, puis sort en erreur (code 1) s'il y en a.
+"use strict";
+const { execFileSync } = require("node:child_process");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const http = require("node:http");
+const http2 = require("node:http2");
+const os = require("node:os");
+const path = require("node:path");
+const playwright = require("playwright");
+const controles = require("./controles.js");
+
+const [adresse, fichierSecret, ...navigateurs] = process.argv.slice(2);
+const captures = process.env.CAPTURES || "";
+const [hote, port] = adresse.split(":");
+
+// Pages principales. S'y ajoutent la fiche d'une alerte et celle d'un incident,
+// dont le numéro est lu dans la liste.
+const PAGES = ["/", "/alerts", "/incidents", "/machines", "/machines/pve1", "/containers", "/probes", "/applications", "/logs", "/events",
+  "/cybersecurity", "/crowdsec", "/blocked-flows", "/network-map", "/tunnels", "/tasks", "/backups", "/updates", "/bandwidth", "/web-traffic", "/web-traffic/requests", "/dashboards",
+  "/rules", "/wall", "/settings", "/settings/backups", "/settings/notifications", "/account"];
+// Téléphone (comme un iPhone pour WebKit), tablette, ordinateur.
+const LARGEURS = [390, 768, 1400];
+
+const defauts = [];
+const hauteurs = {}; // hauteur de chaque page, par navigateur
+function defaut(nav, ou, quoi) {
+  defauts.push(`${nav} ${ou} : ${quoi}`);
+  console.log(`DÉFAUT ${nav} ${ou} : ${quoi}`);
+}
+
+// En https comme chez soi : sans lui, Safari ne garde pas le cookie de session
+// (« Secure »). Certificat jetable, écrit dans un dossier effacé tout de suite.
+// coupure : le relais répond 502 à tout, comme un proxy quand Mirador redémarre.
+// coupureVoulue : pendant cet essai, un 502 n'est pas un défaut.
+let coupure = false, coupureVoulue = false;
+// enCours : requêtes sans réponse complète, pour comprendre une page bloquée.
+const enCours = new Map(), sessions = new Set();
+let numeroRequete = 0;
+// HTTP/2, comme le proxy conseillé (docs/proxy-inverse.md) : en HTTP/1.1, un
+// navigateur n'ouvre que 6 connexions par site, et chaque page en direct en
+// garde deux. Trois fenêtres suffisaient à bloquer la suivante (SPEC § 601).
+function ouvrirHTTPS() {
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "essai-"));
+  const cle = path.join(dossier, "cle.pem"), cert = path.join(dossier, "cert.pem");
+  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", cle, "-out", cert], { stdio: "ignore" });
+  const options = { key: fs.readFileSync(cle), cert: fs.readFileSync(cert) };
+  fs.rmSync(dossier, { recursive: true });
+  const serveur = http2.createSecureServer({ ...options, allowHTTP1: true }, (q, r) => {
+    if (coupure) { q.resume(); r.writeHead(502, { "Content-Type": "text/plain" }); r.end("Bad Gateway"); return; }
+    const no = ++numeroRequete, dit = { url: q.url, qui: (q.headers["user-agent"] || "").split(" ").pop(), le: Date.now(), statut: 0 };
+    enCours.set(no, dit);
+    // « :path », « :authority »… : propres à HTTP/2, inconnus de Mirador.
+    const entetes = Object.fromEntries(Object.entries(q.headers).filter(([k]) => k[0] !== ":"));
+    entetes.host = q.headers[":authority"] || q.headers.host;
+    const suite = http.request({ host: hote, port, method: q.method, path: q.url, headers: entetes }, (s) => {
+      dit.statut = s.statusCode;
+      for (const k of ["connection", "keep-alive", "transfer-encoding"]) { delete s.headers[k]; } // interdits en HTTP/2
+      r.writeHead(s.statusCode, s.headers);
+      s.pipe(r);
+    });
+    suite.on("error", () => (r.stream || r).destroy());
+    r.on("close", () => { enCours.delete(no); suite.destroy(); }); // flux /changes : fermé avec la page
+    q.pipe(suite);
+  });
+  serveur.on("session", (x) => { sessions.add(x); x.on("close", () => sessions.delete(x)); });
+  return new Promise((ok) => serveur.listen(0, "127.0.0.1", () => ok(serveur)));
+}
+
+// Code 2FA de l'heure donnée (RFC 6238).
+function code2FA(secret, pas) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...secret].map((c) => alphabet.indexOf(c).toString(2).padStart(5, "0")).join("");
+  const cle = Buffer.from(bits.match(/.{8}/g).map((x) => parseInt(x, 2)));
+  const m = Buffer.alloc(8);
+  m.writeBigUInt64BE(BigInt(pas));
+  const h = crypto.createHmac("sha1", cle).update(m).digest(), o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, "0");
+}
+
+// La démonstration écrit le secret 2FA en dernier : elle est alors prête.
+async function attendreDemo() {
+  for (const fin = Date.now() + 8 * 60000; Date.now() < fin;) {
+    if (fs.existsSync(fichierSecret) && fs.statSync(fichierSecret).size > 0) {
+      const ok = await fetch(`http://${adresse}/login`, { redirect: "manual" }).then((r) => r.status === 200, () => false);
+      if (ok) { return fs.readFileSync(fichierSecret, "utf8").trim(); }
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("la démonstration ne répond pas");
+}
+
+let dernierPas = 0;
+// connecter : par le vrai formulaire. Un code 2FA ne sert qu'une fois : chaque
+// navigateur prend le suivant (le serveur accepte 30 s d'avance).
+async function connecter(contexte, base, secret) {
+  const p = await contexte.newPage();
+  await p.goto(base + "/login");
+  await p.fill("[name=nom]", "admin");
+  await p.fill("[name=mot_de_passe]", "une longue phrase de passe");
+  await p.click("form button:not([type=button])");
+  await p.waitForSelector("[name=code]");
+  for (;;) {
+    const pas = Math.floor(Date.now() / 30000);
+    const choisi = Math.max(pas, dernierPas + 1);
+    if (choisi <= pas + 1) { dernierPas = choisi; await p.fill("[name=code]", code2FA(secret, choisi)); break; }
+    await p.waitForTimeout(1000);
+  }
+  await p.keyboard.press("Enter");
+  await p.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await p.close();
+}
+
+// Écrit par Firefox quand il saute l'animation d'un changement de page parce que
+// sa fenêtre est cachée (ici, plusieurs s'ouvrent ensemble). Sans effet.
+const SANS_EFFET = /Skipped ViewTransition due to document being hidden/;
+// surveiller : erreurs de script, règles de sécurité (CSP) refusées, fichiers absents.
+function surveiller(nav, p, ou) {
+  p.on("pageerror", (e) => defaut(nav, ou(), "script : " + e.message));
+  p.on("console", (m) => { if (coupureVoulue && /status of 502/.test(m.text())) { return; } if (m.type() === "error" && !SANS_EFFET.test(m.text())) { defaut(nav, ou(), "console : " + m.text().slice(0, 300)); } });
+  p.on("response", (r) => { if (r.status() >= 400 && !(coupureVoulue && r.status() === 502)) { defaut(nav, ou(), `${r.status()} ${new URL(r.url()).pathname}`); } });
+}
+
+async function numero(p, base, liste, motif) {
+  await p.goto(base + liste);
+  return p.evaluate((m) => [...document.querySelectorAll("a[href]")].map((a) => a.pathname).find((x) => new RegExp(m).test(x)), motif);
+}
+
+// pageBloquee : où en est une page qui ne finit pas de s'ouvrir, et ce que le
+// serveur n'a pas fini d'envoyer (statut 0 : pas encore de réponse).
+async function pageBloquee(p) {
+  const etat = await Promise.race([p.evaluate(() => document.readyState + " " + location.pathname).catch((e) => "illisible : " + e.message.split("\n")[0]),
+    new Promise((ok) => setTimeout(ok, 3000, "pas de réponse de la page"))]);
+  return `page : ${etat} ; en cours : ${[...enCours.values()].map((x) => `${x.url} (${x.qui}, statut ${x.statut}, ${Math.round((Date.now() - x.le) / 1000)} s)`).join(", ") || "rien"}`;
+}
+
+// passerLesPages : chaque page à une largeur donnée.
+async function passerLesPages(nav, navigateur, etat, base, largeur, pages) {
+  const contexte = await navigateur.newContext({ storageState: etat, ignoreHTTPSErrors: true, locale: "fr-FR", viewport: { width: largeur, height: 850 },
+    // Firefox ne sait pas faire « comme un téléphone » : seulement la largeur.
+    ...(largeur < 700 && nav !== "firefox" ? { isMobile: true, hasTouch: true } : {}) });
+  let p = await contexte.newPage(), ou = "";
+  surveiller(nav, p, () => ou);
+  for (const page of pages) {
+    ou = `${page} ${largeur} px`;
+    let r;
+    try {
+      r = await p.goto(base + page, { waitUntil: "load" });
+    } catch (e) {
+      defaut(nav, ou, `page bloquée : ${e.message.split("\n")[0]} ; ${await pageBloquee(p)}`);
+      await p.close(); // page neuve pour la suite : les autres pages sont essayées aussi
+      p = await contexte.newPage();
+      surveiller(nav, p, () => ou);
+      continue;
+    }
+    if (r.status() !== 200) { defaut(nav, ou, "statut " + r.status()); continue; }
+    if (new URL(p.url()).pathname !== page) { defaut(nav, ou, "renvoyée vers " + p.url()); continue; }
+    await p.waitForTimeout(250); // scripts : tableaux en cartes, courbes
+    const vu = await p.evaluate(() => {
+      const de = document.documentElement, large = de.clientWidth;
+      // Le premier élément qui sort de l'écran, s'il n'est pas dans un bloc qui défile.
+      const defile = (e) => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) { if (getComputedStyle(x).overflowX !== "visible") { return true; } } return false; };
+      const fautif = de.scrollWidth <= large ? null : [...document.querySelectorAll("body *")].find((e) => e.getBoundingClientRect().right > large + 1 && !defile(e));
+      return { haut: de.scrollHeight, depasse: de.scrollWidth - large, fautif: fautif ? fautif.tagName + "." + fautif.className : "",
+        titre: !!document.querySelector("h1"), style: getComputedStyle(document.body).fontFamily,
+        vides: [...document.querySelectorAll(".graphe .uplot canvas")].filter((c) => !c.width || !c.height).length };
+    });
+    // Au doigt (WebKit seulement), les boutons sont plus hauts : pas comparable.
+    if (largeur >= 700) { (hauteurs[ou] ||= {})[nav] = vu.haut; }
+    if (vu.depasse > 0) { defaut(nav, ou, `déborde de ${vu.depasse} px (${vu.fautif})`); }
+    if (!vu.titre && page !== "/wall") { // écran mural : ni menu ni titre
+      defaut(nav, ou, "pas de titre");
+    }
+    if (vu.vides) { defaut(nav, ou, `${vu.vides} courbes vides`); }
+    if (captures) { await p.screenshot({ path: path.join(captures, `${nav}-${largeur}${page.replace(/\W+/g, "_")}.jpg`), type: "jpeg", quality: 60, fullPage: page !== "/wall" }); }
+  }
+  await contexte.close();
+}
+
+// etatPage : de quoi comprendre un geste raté.
+async function etatPage(p, reponse) {
+  const vu = await p.evaluate(() => ({ chargement: document.readyState, visible: document.visibilityState, titre: document.querySelector("h1")?.innerText,
+    fenetre: document.querySelector("dialog[open]")?.id, menus: [...document.querySelectorAll("details.menu-silence")].map((e) => e.outerHTML.slice(0, 200)),
+    alerte: document.querySelector("#alerte-suivi")?.innerText.slice(0, 300), haut: document.documentElement.outerHTML.length }));
+  return `réponse du serveur : ${reponse() || "aucune"} ; ${JSON.stringify(vu)}`;
+}
+
+// gestes : ce qu'une simple ouverture ne montre pas.
+async function gestes(nav, navigateur, etat, base, alerte) {
+  const contexte = await navigateur.newContext({ storageState: etat, ignoreHTTPSErrors: true, locale: "fr-FR", viewport: { width: 1400, height: 850 } });
+  const p = await contexte.newPage();
+  p.setDefaultTimeout(15000);
+  let ou = "gestes";
+  surveiller(nav, p, () => ou);
+  let derniere = ""; // dernière page rendue par le serveur
+  p.on("response", (x) => { if (x.request().isNavigationRequest()) { derniere = `${x.status()} ${new URL(x.url()).pathname}`; } });
+  const r = () => derniere;
+  const essai = async (nom, f) => {
+    ou = nom;
+    try { await f(); console.log(`${nav} ${nom} : bon`); } catch (e) {
+      // Message entier : Playwright y dit ce qui gênait (bouton absent, caché, couvert…).
+      // Puis ce que la page contenait : sans ça, un raté qu'on ne revoit pas
+      // chez soi (Firefox, le 30/12) ne s'explique jamais.
+      const vu = await etatPage(p, r).catch((x) => "illisible : " + x.message);
+      defaut(nav, nom, `${e.message.slice(0, 3000)}\n  page : ${p.url()}\n  ${vu}`);
+    }
+  };
+  await essai("mise à jour toute seule", async () => {
+    const flux = p.waitForResponse((r) => new URL(r.url()).pathname === "/changes");
+    await p.goto(base + alerte);
+    if ((await flux).status() !== 200) { throw new Error("flux refusé"); }
+    await p.waitForTimeout(500);
+    await p.evaluate(() => { document.querySelector("#alerte-suivi").firstElementChild.temoin = true; });
+    // Un autre onglet acquitte l'alerte : cette page doit suivre. Un changement
+    // qui se voit dans le bloc, sinon il n'y a rien à remplacer.
+    const q = await contexte.newPage();
+    const suivi = (acquittee) => p.waitForFunction((a) => {
+      const b = document.querySelector("#alerte-suivi");
+      return !b.firstElementChild.temoin && !!b.querySelector('input[value="reprendre"]') === a;
+    }, acquittee, { timeout: 12000 });
+    await q.goto(base + alerte);
+    await q.click(".actions-tete-alerte details.menu-silence summary");
+    await q.click('.actions-tete-alerte button[name=duree_ack][value="4h"]');
+    await suivi(true);
+    await q.goto(base + alerte);
+    await q.click('#alerte-suivi form:has(input[value="reprendre"]) button');
+    await suivi(false);
+    await q.close();
+  });
+  await essai("thèmes de jour et de nuit", async () => {
+    const fond = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await p.goto(base + "/account");
+    await p.click(".menu-compte > summary");
+    await p.click('button[name=theme][value=clair]');
+    await p.waitForTimeout(400);
+    const jour = await fond();
+    await p.click('button[name=theme][value=sombre]');
+    await p.waitForTimeout(400);
+    if (jour === await fond()) { throw new Error("même fond : " + jour); }
+    await p.click('button[name=theme][value=auto]');
+    await p.waitForTimeout(400);
+  });
+  await essai("courbes", async () => {
+    // Une règle « oui ou non » n'a pas de courbe : la première alerte qui en a une.
+    await p.goto(base + "/alerts");
+    const alertes = await p.evaluate(() => [...new Set([...document.querySelectorAll("a[href]")].map((a) => a.pathname))].filter((x) => /^\/alerts\/\d+$/.test(x)));
+    for (const a of alertes) {
+      await p.goto(base + a);
+      if (await p.locator('#graphique [data-courbe="apercu"]').count()) { break; }
+    }
+    await p.locator("#graphique").scrollIntoViewIfNeeded(); // dessinée quand elle approche de l'écran
+    await p.waitForFunction(() => [...document.querySelectorAll("#graphique canvas")].some((c) => c.width > 100 && c.height > 50));
+  });
+  await essai("recherche rapide (Ctrl+K)", async () => {
+    await p.goto(base + "/alerts");
+    await p.keyboard.press("Control+k");
+    await p.waitForSelector("dialog[open]");
+    await p.keyboard.type("pve1");
+    await p.waitForFunction(() => /pve1/.test(document.querySelector("dialog[open]").innerText));
+    // Chrome vide d'abord le champ ; les autres ferment tout de suite.
+    await p.keyboard.press("Escape");
+    if (await p.locator("dialog[open]").count()) { await p.keyboard.press("Escape"); }
+    await p.waitForFunction(() => !document.querySelector("dialog[open]"));
+  });
+  await essai("menu d'une alerte", async () => {
+    await p.goto(base + alerte);
+    await p.click(".actions-tete-alerte details.menu-silence summary");
+    await p.waitForSelector(".actions-tete-alerte details.menu-silence[open] form button");
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => !document.querySelector("details.menu-silence[open]"));
+  });
+  // Une fiche ouverte dans deux onglets (SPEC § 572) : le second envoi est
+  // arrêté, la saisie reste, « Prendre ces valeurs » met celle du serveur.
+  await essai("fiche modifiée dans deux onglets", async () => {
+    const forme = 'main form:has(input[name=action][value="notes"])', texte = forme + " textarea", envoyer = forme + " button:not([type=button])";
+    const ouvrir = async (x) => {
+      await x.goto(base + "/machines/pve1");
+      await x.evaluate((s) => { for (let d = document.querySelector(s).closest("details"); d; d = d.parentElement.closest("details")) { d.open = true; } }, texte);
+    };
+    const q = await contexte.newPage();
+    await ouvrir(p);
+    await ouvrir(q);
+    await p.fill(texte, `Premier onglet ${nav}`);
+    await p.click(envoyer);
+    await p.waitForSelector("main > .message:not(.erreur)");
+    await q.fill(texte, "Second onglet");
+    await q.click(envoyer);
+    await q.waitForSelector(forme + " .garde-saisie");
+    if (await q.inputValue(texte) !== "Second onglet") { throw new Error("saisie perdue"); }
+    await q.click(forme + " .garde-saisie button"); // Prendre ces valeurs
+    if (await q.inputValue(texte) !== `Premier onglet ${nav}`) { throw new Error("valeur du serveur pas prise"); }
+    await q.close();
+  });
+  // Mirador coupé au moment d'enregistrer (SPEC § 573) : la page et la saisie
+  // restent, « Réessayer » envoie quand il répond de nouveau.
+  await essai("serveur coupé à l'enregistrement", async () => {
+    const forme = 'main form:has(input[name=action][value="notes"])', texte = forme + " textarea", boite = "dialog.serveur-absent[open]", saisie = `Après la coupure ${nav}`;
+    await p.goto(base + "/machines/pve1");
+    await p.evaluate((s) => { for (let d = document.querySelector(s).closest("details"); d; d = d.parentElement.closest("details")) { d.open = true; } }, texte);
+    await p.fill(texte, saisie);
+    try {
+      coupure = coupureVoulue = true;
+      await p.click(forme + " button:not([type=button])");
+      await p.waitForSelector(boite);
+      if (await p.inputValue(texte) !== saisie) { throw new Error("saisie perdue"); }
+      await p.click(boite + " button:not(.secondaire)");
+      await p.waitForFunction((s) => /Toujours pas/.test(document.querySelector(s).innerText), boite);
+    } finally { coupure = false; }
+    await p.click(boite + " button:not(.secondaire)");
+    await p.waitForSelector("main > .message:not(.erreur)");
+    if (await p.inputValue(texte) !== saisie) { throw new Error("saisie pas enregistrée"); }
+    coupureVoulue = false;
+  });
+  // Recherche sans recharger (SPEC § 574) : même page, champ gardé.
+  await essai("recherche sans recharger la page", async () => {
+    await p.goto(base + "/rules");
+    await p.evaluate(() => { window.memePage = true; });
+    await p.click("input[data-envoi-frappe]");
+    await p.keyboard.type("zfs", { delay: 60 });
+    await p.waitForFunction(() => location.search === "?q=zfs");
+    const r = await p.evaluate(() => [window.memePage, document.activeElement.value, document.querySelectorAll("[data-zone-recherche=liste] .liste-regles tbody tr").length]);
+    if (r[0] !== true || r[1] !== "zfs" || !r[2]) { throw new Error("page rechargée, champ perdu ou liste vide : " + r); }
+  });
+  // Action en bas de page (SPEC § 574) : on y reste, le résultat est à l'écran.
+  await essai("même endroit après une action", async () => {
+    const action = async (valeur) => {
+      await p.goto(base + "/rules");
+      const avant = await p.evaluate((v) => {
+        const b = [...document.querySelectorAll(`form[action="/rules/action"] button[value="${v}"]`)].pop();
+        for (let d = b.closest("details"); d; d = d.parentElement.closest("details")) { d.open = true; }
+        window.scrollTo(0, b.closest("tr").getBoundingClientRect().top + window.scrollY - 300);
+        b.id = "essai-place";
+        return window.scrollY;
+      }, valeur);
+      if (avant < 300) { throw new Error("page trop courte pour cet essai : " + avant); }
+      await Promise.all([p.waitForEvent("load"), p.click("#essai-place")]);
+      await p.waitForSelector(".avis-bas");
+      const apres = await p.evaluate(() => window.scrollY);
+      if (Math.abs(apres - avant) > 200) { throw new Error(`place perdue : ${avant} puis ${apres}`); }
+    };
+    await action("desactiver");
+    await action("activer");
+  });
+  await contexte.close();
+}
+
+(async () => {
+  if (captures) { fs.mkdirSync(captures, { recursive: true }); }
+  const secret = await attendreDemo(), serveur = await ouvrirHTTPS();
+  const base = "https://127.0.0.1:" + serveur.address().port;
+  const ouverts = [];
+  for (const nav of navigateurs) { // l'un après l'autre : un code 2FA chacun
+    const navigateur = await playwright[nav].launch();
+    const contexte = await navigateur.newContext({ ignoreHTTPSErrors: true, locale: "fr-FR" });
+    await connecter(contexte, base, secret);
+    const p = await contexte.newPage();
+    const alerte = await numero(p, base, "/alerts", "^/alerts/\\d+$"), incident = await numero(p, base, "/incidents", "^/incidents/\\d+$");
+    if (!alerte || !incident) { throw new Error(`${nav} : ni alerte ni incident dans la démonstration`); }
+    ouverts.push({ nav, navigateur, alerte, incident, etat: await contexte.storageState() });
+    console.log(`${nav} ${navigateur.version()} : connecté`);
+  }
+  const { spawnSync } = require("node:child_process");
+  const sh = (c) => { const r = spawnSync("bash", ["-c", c], { encoding: "utf8", timeout: 40000 }); return (r.stdout + r.stderr).trim(); };
+  const dors = (ms) => new Promise((r) => setTimeout(r, ms));
+  const o = ouverts[0], T0 = Date.now(), dire = (...x) => console.log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...x);
+  const css = (c) => (p) => p.addInitScript((c) => { addEventListener("DOMContentLoaded", () => { const f = new CSSStyleSheet(); f.replaceSync(c); document.adoptedStyleSheets = [f]; }); }, c);
+  const variantes = [["normale", null], ["normale, ordinateur", null, 1400], ["sans flux", (p) => p.route("**/live*", (r) => r.abort())], ["sans animation", css("*{animation:none!important}")],
+    ["sans résumé", css("[data-rq-resume]{display:none!important}")], ["sans tableau", css(".rq-carte{display:none!important}")], ["normale, encore", null]];
+  dire(sh("nproc; free -m | head -2; uptime"));
+  let traces = 0;
+  for (const [nom, prep, L] of variantes) {
+    const cx = await o.navigateur.newContext({ storageState: o.etat, ignoreHTTPSErrors: true, bypassCSP: true, locale: "fr-FR", viewport: { width: L || 390, height: 850 }, ...(L ? {} : { isMobile: true, hasTouch: true }) });
+    const p = await cx.newPage();
+    p.on("console", (m) => { if (/^LAB/.test(m.text())) { dire("  ", nom, m.text()); } });
+    p.on("pageerror", (e) => dire("  ERREUR", e.message));
+    await p.addInitScript(() => {
+      const t0 = performance.now(), A = EventSource.prototype.addEventListener;
+      let n = 0;
+      EventSource.prototype.addEventListener = function (k, f, o) { return A.call(this, k, function (e) { const a = performance.now(); if (n++ < 6) { console.log("LAB début " + k + " " + Math.round(a - t0) + " " + e.data.length); } f.call(this, e); const d = performance.now() - a; if (n < 7 || d > 200) { console.log("LAB fin " + k + " en " + Math.round(d) + " ms"); } }, o); };
+    });
+    if (prep) { await prep(p); }
+    try { await p.goto(base + "/web-traffic/requests", { waitUntil: "load", timeout: 20000 }); dire(nom, ": chargée"); } catch (e) { dire(nom, ": goto", e.message.split("\n")[0]); }
+    let fige = 0, pire = 0;
+    for (let i = 0; i < 16 && !fige; i++) {
+      const a = Date.now(), r = await Promise.race([p.evaluate(() => [document.documentElement.scrollWidth, document.querySelectorAll(".rq-tab tbody tr").length].join("/")), dors(5000).then(() => "FIGÉE")]);
+      pire = Math.max(pire, Date.now() - a);
+      if (r === "FIGÉE") { fige = i + 1; } else if (i % 5 === 0) { dire("  ", nom, i, r, Date.now() - a, "ms"); }
+      await dors(500);
+    }
+    dire(nom, fige ? ": FIGÉE au tour " + fige : ": bon", "pire", pire, "ms");
+    if (fige && traces++ < 2) {
+      dire(sh("ps -eo pid,comm,pcpu,cputimes,rss,stat --sort=-pcpu | head -8"));
+      dire(sh("for p in $(pgrep -f WebProcess); do echo \"== $p $(ps -o pcpu=,cputimes= -p $p)\"; for i in 1 2 3; do sudo timeout 12 gdb -p $p -batch -ex 'bt 25' 2>/dev/null | grep '^#' | cut -c1-170; echo --; sleep .5; done; done").slice(0, 14000));
+    }
+    await Promise.race([cx.close(), dors(5000)]);
+  }
+  process.exit(1);
+// Liens et accessibilité (SPEC § 561) : une fois, avant les autres pages.
+  const o1 = ouverts[0], toutes = [...PAGES, o1.alerte, o1.incident];
+  const cx = await o1.navigateur.newContext({ storageState: o1.etat, ignoreHTTPSErrors: true, bypassCSP: true, locale: "fr-FR", viewport: { width: 1400, height: 900 } });
+  await controles.liens(cx, base, toutes, (u, quoi) => defaut("lien", u, quoi));
+  await controles.accessibilite(cx, base, toutes, (u, quoi) => defaut(o1.nav, u, quoi));
+  await cx.close();
+  // Gestes : un navigateur après l'autre, ils changent la même alerte et le même compte.
+  for (const o of ouverts) { await gestes(o.nav, o.navigateur, o.etat, base, o.alerte); }
+  await Promise.all(ouverts.map(async (o) => {
+    const pages = [...PAGES, o.alerte, o.incident];
+    await Promise.all(LARGEURS.map((l) => passerLesPages(o.nav, o.navigateur, o.etat, base, l, pages)));
+    await o.navigateur.close();
+  }));
+  // Même page : à peu près la même hauteur, à la police des logs près (celle du
+  // système). Un écart se regarde à l'œil, il ne fait pas échouer l'essai.
+  for (const [ou, h] of Object.entries(hauteurs)) {
+    const l = Object.values(h), haut = Math.max(...l);
+    if (haut > Math.min(...l) * 1.1) { console.log(`à regarder, ${ou} : ${Object.entries(h).map(([n, v]) => `${n} ${v} px`).join(", ")} de haut`); }
+  }
+  for (const x of sessions) { x.destroy(); }
+  serveur.close();
+  console.log(defauts.length ? `${defauts.length} défaut(s)` : `${navigateurs.join(" et ")} : ${PAGES.length + 2} pages en ${LARGEURS.join(", ")} px, rien à signaler`);
+  process.exitCode = defauts.length ? 1 : 0;
+})().catch((e) => { console.error(e); process.exit(1); });
