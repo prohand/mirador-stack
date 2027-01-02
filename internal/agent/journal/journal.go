@@ -330,7 +330,24 @@ func analyser(ligne []byte, e *Entree) bool {
 		Comm      json.RawMessage `json:"_COMM"` // tableau d'octets si le nom n'est pas en UTF-8
 	}
 	if err := json.Unmarshal(ligne, &brut); err != nil {
-		return false
+		// Champ d'une autre forme qu'un texte : relu avec tolérance. Les
+		// champs déjà lus sont gardés (json continue après cette erreur).
+		var forme *json.UnmarshalTypeError
+		if !errors.As(err, &forme) {
+			return false
+		}
+		var t struct {
+			Priorite  json.RawMessage `json:"PRIORITY"`
+			Unite     json.RawMessage `json:"_SYSTEMD_UNIT"`
+			Ident     json.RawMessage `json:"SYSLOG_IDENTIFIER"`
+			Transport json.RawMessage `json:"_TRANSPORT"`
+			UID       json.RawMessage `json:"_UID"`
+		}
+		if json.Unmarshal(ligne, &t) != nil {
+			return false
+		}
+		brut.Priorite, brut.Unite, brut.Ident = premier(t.Priorite), premier(t.Unite), premier(t.Ident)
+		brut.Transport, brut.UID = premier(t.Transport), premier(t.UID)
 	}
 	us, err := strconv.ParseInt(brut.Temps, 10, 64)
 	if err != nil || brut.Curseur == "" {
@@ -355,24 +372,49 @@ func analyser(ligne []byte, e *Entree) bool {
 }
 
 // message : journalctl écrit MESSAGE en texte, ou en tableau d'octets quand
-// il contient des caractères non imprimables (codes couleur, binaire).
-func message(brut json.RawMessage) string {
+// il contient des caractères non imprimables (codes couleur, binaire). Un
+// champ donné plusieurs fois (journald le permet) arrive en tableau : toutes
+// ses valeurs sont gardées, une par ligne.
+func message(brut json.RawMessage) string { return strings.Join(valeurs(brut), "\n") }
+
+// premier : première valeur d'un champ court (priorité, programme…).
+func premier(brut json.RawMessage) string {
+	if v := valeurs(brut); len(v) > 0 {
+		return v[0]
+	}
+	return ""
+}
+
+// valeurs : les valeurs d'un champ de journalctl : un texte, des octets, ou
+// un tableau de ces deux formes.
+func valeurs(brut json.RawMessage) []string {
 	if len(brut) == 0 || string(brut) == "null" {
-		return ""
+		return nil
 	}
 	var s string
 	if json.Unmarshal(brut, &s) == nil {
-		return s
+		return []string{s}
 	}
-	var octets []byte
 	var nombres []int
 	if json.Unmarshal(brut, &nombres) == nil {
-		octets = make([]byte, 0, len(nombres))
+		octets := make([]byte, 0, len(nombres))
 		for _, n := range nombres {
 			octets = append(octets, byte(n)) // #nosec G115 -- octets 0-255 envoyés par journalctl
 		}
+		return []string{string(octets)}
 	}
-	return string(octets)
+	var liste []json.RawMessage
+	if json.Unmarshal(brut, &liste) != nil {
+		return nil
+	}
+	var out []string
+	for _, v := range liste {
+		if len(v) > 0 && v[0] == '[' && bytes.ContainsAny(v[1:], "[\"") {
+			continue // pas une forme de journalctl : pas de tableau dans un tableau
+		}
+		out = append(out, valeurs(v)...)
+	}
+	return out
 }
 
 // periodeCurseur : la position est écrite sur disque au plus toutes les 5 min.
