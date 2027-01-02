@@ -20,20 +20,20 @@ func TestTableauxEnAnglais(t *testing.T) {
 	}
 	pages := map[string]struct{ oui, non []string }{
 		"/dashboards": {
-			oui: []string{"<h1>Dashboards</h1>", "New dashboard", "Import", "Suggested by Mirador", "Linux servers"},
+			oui: []string{"</span>Dashboards</h1>", "New dashboard", "Import", "Suggested by Mirador", "Linux servers"},
 			non: []string{"Tableaux</h1>", "Nouveau tableau", "Proposés par Mirador", "Serveurs Linux"},
 		},
 		"/templates": {
-			oui: []string{"<h1>Monitoring templates</h1>", "Physical machine", "Custom templates", "New template"},
+			oui: []string{"</span>Monitoring templates</h1>", "Physical machine", "Custom templates", "New template"},
 			non: []string{"Modèles de surveillance", "Machine physique", "Modèles personnels", "Nouveau modèle"},
 		},
 		"/probes?ajout=1": {
-			oui: []string{"<h1>Add a probe</h1>", "From a machine", "Web page", "TCP port"},
+			oui: []string{"</span>Add a probe</h1>", "From a machine", "Web page", "TCP port"},
 			non: []string{"Ajouter une sonde", "Depuis une machine", "Page web", "Port TCP"},
 		},
 		"/items": {
-			oui: []string{`">Items</h1>`, "Collectors", "Filter", "name, state, machine…"},
-			non: []string{`">Éléments</h1>`, "Collecteurs", "Filtrer"},
+			oui: []string{`</span>Items</h1>`, "Collectors", "Filter", "name, state, machine…"},
+			non: []string{`</span>Éléments</h1>`, "Collecteurs", "Filtrer"},
 		},
 	}
 	for chemin, p := range pages {

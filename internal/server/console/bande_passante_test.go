@@ -81,7 +81,7 @@ func TestPageBandePassante(t *testing.T) {
 		t.Fatalf("page : %d", code)
 	}
 	corps = sansNoms(corps)
-	for _, attendu := range []string{"<h1>Bande passante</h1>",
+	for _, attendu := range []string{"</span>Bande passante</h1>",
 		// « Quoi » : un onglet par source, avec son nombre (SPEC § 260).
 		`class="actif" aria-current="page">Machines <b>12</b></a>`, `href="/bandwidth?periode=1h&amp;vue=vm" class="">VM Proxmox <b>2</b></a>`,
 		`>Appareils UniFi <b>1</b></a>`, `>Conteneurs <b>1</b></a>`, `>Adresses IP`,
@@ -194,7 +194,7 @@ func TestPageBandePassante(t *testing.T) {
 	_, c2fa, _ := b.get(lea, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, c2fa), " ", "")
 	b.post(lea, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
-	if code, corps, _ := b.get(lea, "/bandwidth"); code != http.StatusOK || !strings.Contains(corps, "<h1>Bande passante</h1>") {
+	if code, corps, _ := b.get(lea, "/bandwidth"); code != http.StatusOK || !strings.Contains(corps, "</span>Bande passante</h1>") {
 		t.Errorf("lecture seule : %d", code)
 	}
 	// Sans compte du tout (avant la 2FA) : pas de page.

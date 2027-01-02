@@ -42,12 +42,12 @@ func TestAnglaisMachines(t *testing.T) {
 		}
 	}
 	verifier("/machines",
-		[]string{`<html lang="en"`, "<h1>Machines</h1>", "+ Add a machine", "Online", "Needs attention", "By site", "Tiles", "Search"},
+		[]string{`<html lang="en"`, "</span>Machines</h1>", "+ Add a machine", "Online", "Needs attention", "By site", "Tiles", "Search"},
 		[]string{"Ajouter une machine", "En ligne", "À regarder", "Par site", "Tuiles", ">Chercher<"})
 	verifier("/machines/add",
-		[]string{"<h1>Add a machine</h1>", "Linux, Windows or FreeBSD machine", "LAN collector", "Agentless device", "Create the install command"},
-		[]string{"<h1>Ajouter une machine</h1>", "Machine Linux", "Collecteur du LAN", "Créer la commande"})
+		[]string{"</span>Add a machine</h1>", "Linux, Windows or FreeBSD machine", "LAN collector", "Agentless device", "Create the install command"},
+		[]string{"</span>Ajouter une machine</h1>", "Machine Linux", "Collecteur du LAN", "Créer la commande"})
 	verifier("/containers",
-		[]string{`">Containers</h1>`, "1 container to check", "unhealthy, health check failing", "Running", "Unhealthy", "<th>Health</th>"},
-		[]string{"<h1>Conteneurs</h1>", "à regarder", "non sain, test", ">Non sain<", "En marche", "<th>Santé</th>"})
+		[]string{`</span>Containers</h1>`, "1 container to check", "unhealthy, health check failing", "Running", "Unhealthy", "<th>Health</th>"},
+		[]string{"</span>Conteneurs</h1>", "à regarder", "non sain, test", ">Non sain<", "En marche", "<th>Santé</th>"})
 }

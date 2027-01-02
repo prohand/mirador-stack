@@ -84,7 +84,8 @@ a { color: var(--accent-texte); }
 h1 { font-family: var(--titres); font-size: 1.4rem; font-weight: 650; letter-spacing: -.015em; margin: 0 0 1rem; }
 h2 { font-size: .95rem; font-weight: 600; margin: 0 0 .8rem; }
 h3 { font-size: .95rem; font-weight: 600; margin: .8rem 0 .5rem; }
-code, pre, .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .88em; }
+:root { --fixe: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; } /* adresses, lignes de logs */
+code, pre, .mono { font-family: var(--fixe); font-size: .88em; }
 pre { background: var(--entete-table); border: 1px solid var(--bord); padding: .7rem; overflow-x: auto; border-radius: 10px; }
 .icone { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -258,7 +259,7 @@ input[type="checkbox"]:indeterminate::before { clip-path: inset(40% 8%); }
 /* Petit nombre (ex. « Machines » de l'ajout) : classe et pas style="…",
    refusé par la CSP (SPEC § 182, revue de l'interface du 10/12). */
 input.champ-court { width: 6em; }
-textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+textarea { font-family: var(--fixe); font-size: 13px; }
 button { white-space: nowrap; min-height: 36px; padding: 0 14px; border: 1px solid var(--accent); background: var(--accent); color: var(--sur-accent); border-radius: 8px; font-weight: 600; cursor: pointer; }
 button:hover { filter: brightness(1.08); }
 button.secondaire { background: var(--carte); color: var(--texte); border-color: var(--bord-champ); font-weight: 500; }
@@ -437,7 +438,7 @@ table.formulaire { width: auto; } table.formulaire td { vertical-align: middle; 
 .ed-panneau.l8 { grid-column: span 8; } .ed-panneau.l9 { grid-column: span 9; } .ed-panneau.l12 { grid-column: 1 / -1; }
 .glisse { opacity: .45; outline: 2px dashed var(--accent, #2F5BEA); }
 @media (max-width: 900px) { .ed-panneau { grid-column: 1 / -1 !important; } }
-table.requetes textarea { width: 100%; min-width: 280px; font-family: ui-monospace, monospace; font-size: 13px; }
+table.requetes textarea { width: 100%; min-width: 280px; font-family: var(--fixe); font-size: 13px; }
 .apercu { margin-bottom: 18px; }
 .liste-simple li { margin: 6px 0; }
 .suivi-cle ul { list-style: none; padding: 0; }
@@ -665,7 +666,7 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
   background: var(--survol); color: var(--doux); }
 /* Catégories du journal d'audit : toutes en gris (SPEC § 250.3). Rouge, orange et vert
    sont réservés aux états ; seule la pastille « Sensible » reste rouge. */
-.diff-audit { margin-top: 3px; font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--doux); }
+.diff-audit { margin-top: 3px; font-family: var(--fixe); font-size: 12.5px; color: var(--doux); }
 .diff-audit del { background: var(--erreur-fond); color: var(--erreur); padding: 0 3px; border-radius: 3px; }
 .diff-audit ins { background: var(--ok-fond); color: var(--ok); text-decoration: none; padding: 0 3px; border-radius: 3px; }
 .qui-audit { font-size: 12.5px; color: var(--pale); white-space: nowrap; }
@@ -1105,7 +1106,7 @@ html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { disp
 .logs-onglets a small { color: var(--pale); font-weight: 400; }
 .logs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .logs-table td { padding: 5px 8px; border-bottom: 1px solid var(--bord-doux); vertical-align: top; white-space: nowrap; }
-.logs-table td.logs-msg { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; width: 100%; }
+.logs-table td.logs-msg { white-space: pre-wrap; word-break: break-word; font-family: var(--fixe); font-size: 12.5px; width: 100%; }
 .logs-table td.mono { color: var(--doux); }
 .logs-table tr.logs-jour td { background: var(--entete-table); color: var(--doux); font-size: 12px; font-weight: 600; padding: 6px 8px; }
 .logs-table tr.logs-ligne-log { cursor: pointer; }
@@ -1200,7 +1201,7 @@ html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { disp
 .logs-groupes { width: 100%; border-collapse: collapse; font-size: 13px; }
 .logs-groupes td { vertical-align: top; }
 .logs-groupes td:nth-child(5), .logs-groupes td:nth-child(6), .logs-groupes td:nth-child(7) { white-space: nowrap; }
-.logs-groupes td.logs-motif { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; word-break: break-word; }
+.logs-groupes td.logs-motif { font-family: var(--fixe); font-size: 12.5px; word-break: break-word; }
 .logs-groupes .var { background: var(--accent-fond); color: var(--accent-texte); border-radius: 4px; padding: 0 4px; font-size: 12px; }
 .logs-jauge { height: 6px; background: var(--survol); border-radius: 3px; width: 110px; overflow: hidden; margin-top: 7px; }
 .logs-jauge i { display: block; height: 100%; background: var(--accent); }
@@ -1894,7 +1895,7 @@ tr.en-modification > td { background: var(--info-fond); }
 
 /* Modèles des messages (SPEC § 82). */
 .grille-modeles { align-items: start; }
-.grille-modeles textarea.code { font-family: var(--mono, ui-monospace, monospace); font-size: 13px; width: 100%; }
+.grille-modeles textarea.code { font-family: var(--fixe); font-size: 13px; width: 100%; }
 .apercu-message { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--survol); border-radius: 10px; padding: 14px; font-size: 14px; line-height: 1.45; }
 .apercu-message.sombre { background: #17212b; color: #f5f5f5; }
 .apercu-message pre { white-space: pre-wrap; margin: 4px 0; }
@@ -2414,7 +2415,7 @@ form.en-ligne { display: inline; }
 .maj-machine .ic { width: 30px; height: 30px; border-radius: 8px; background: var(--survol); display: grid; place-items: center; flex: none; }
 .maj-machine b { display: block; font-weight: 600; color: var(--accent-texte); }
 .maj-machine small { color: var(--pale); }
-.ver { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; padding: 2px 8px; border-radius: 99px; background: var(--survol); white-space: nowrap; }
+.ver { font-family: var(--fixe); font-size: 12.5px; padding: 2px 8px; border-radius: 99px; background: var(--survol); white-space: nowrap; }
 .ver.ok { background: var(--ok-fond); color: var(--ok); }
 .ver.vieux { background: var(--attention-fond); color: var(--attention); }
 .ver.err { background: var(--erreur-fond); color: var(--erreur); }
@@ -2800,7 +2801,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .puces-ct { display: flex; gap: 6px; flex-wrap: wrap; margin: -6px 0 14px; }
 .puces-ct .pastille { font-weight: 400; overflow-wrap: anywhere; }
 .pourquoi-ct { align-items: flex-start; }
-.logs-ct { background: var(--carte); border-radius: 8px; padding: 8px 10px; margin-top: 6px; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
+.logs-ct { background: var(--carte); border-radius: 8px; padding: 8px 10px; margin-top: 6px; font-family: var(--fixe); font-size: 12px; }
 .logs-ct > div { display: flex; gap: 10px; padding: 1px 0; }
 .logs-ct .t { color: var(--pale); flex: none; }
 .logs-ct b { flex: none; min-width: 52px; font-weight: 600; }
@@ -2984,7 +2985,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .flux-case em { font-style: normal; font-weight: 600; margin-left: 4px; } .page-flux .flux-case em.moins { color: var(--ok); } .page-flux .flux-case em.plus { color: var(--erreur); }
 .page-flux .flux-spark { position: absolute; right: 12px; top: 16px; width: 70px; height: 22px; }
 .page-flux .flux-spark polyline { fill: none; stroke: #E5602B; stroke-width: 2; stroke-linejoin: round; }
-.page-flux .flux-onglets { margin: 4px 0 14px; } .page-flux .flux-onglets:has(+ .page-blocage) { margin-top: 14px; } .page-flux .flux-onglets .segment a { font-size: 14px; padding: 7px 14px; display: inline-flex; align-items: center; gap: 7px; } .page-flux .flux-onglets .icone { width: 16px; height: 16px; flex: none; }
+.flux-onglets a { display: inline-flex; align-items: center; gap: 7px; } .flux-onglets .icone { width: 16px; height: 16px; flex: none; }
 .page-flux .carte { margin: 0; }
 .page-flux .flux-tete-carte { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .page-flux .flux-tete-carte h2, .page-flux .flux-tete-carte h3 { margin: 0; } .page-flux .flux-tete-carte h3 { font-size: 14px; }
@@ -3121,7 +3122,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bl-corps { padding: 2px 18px 18px; } .bl-corps textarea { font-size: .88rem; }
 .bl-pied { margin: 0 4px; }
 /* Trois onglets sur un téléphone de 390 px. */
-@media (max-width: 640px) { .page-flux .flux-onglets .segment a { padding-left: 8px; padding-right: 8px; } }
 /* Boutons d'une adresse (SPEC § 619) : ceux de chaque formulaire se rangent avec les autres ; deux par ligne au téléphone, le dernier prend la place qui reste. */
 .bl-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; } .bl-gestes:not(:has(*)) { display: none; }
 .bl-gestes form { display: contents; } .bl-gestes .case { flex: 1 0 100%; margin: 0; }
@@ -3218,10 +3218,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .flux-pause { margin-left: auto; font-size: 12px; color: var(--fc-pale); background: none; border: 0; padding: 0; cursor: pointer; }
 .page-flux .flux-fil ul { list-style: none; margin: 0; padding: 0; max-height: none; }
 .page-flux .flux-fil li.evt { display: grid; grid-template-columns: 62px 20px auto auto 14px auto auto 1fr; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 8px; border-radius: 8px; border: 0; margin: 0; color: var(--fc-texte); }
-.page-flux .flux-fil li.evt .h { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--fc-pale); }
+.page-flux .flux-fil li.evt .h { font-family: var(--fixe); font-size: 11.5px; color: var(--fc-pale); }
 .page-flux .flux-fil li.evt code { font-size: 12px; background: none; color: var(--fc-texte); } .page-flux .flux-fil li.evt small { color: var(--fc-pale); }
 .page-flux .flux-fil li.evt .fl { color: var(--fc-pale); } .page-flux .flux-fil li.evt b { white-space: nowrap; }
-.page-flux .flux-fil li.evt .port { font-family: ui-monospace, monospace; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--fc-port); color: var(--fc-port-texte); white-space: nowrap; }
+.page-flux .flux-fil li.evt .port { font-family: var(--fixe); font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--fc-port); color: var(--fc-port-texte); white-space: nowrap; }
 .page-flux .flux-fil li.evt.neuf { background: var(--fc-neuf); }
 .page-flux .flux-mappe .vide { color: var(--fc-pale); }
 @media (max-width: 900px) {
@@ -3290,7 +3290,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .chemin { display: grid; grid-template-columns: 130px 14px 80px 14px 84px 64px 1fr 64px; gap: 6px; align-items: center; font-size: 13px; padding: 5px 0; color: var(--fc-texte); text-decoration: none; }
 .page-flux a.chemin:hover { background: var(--fc-port); }
 .page-flux .chemin .f, .page-flux .chemin small { color: var(--fc-pale); }
-.page-flux .chemin .port { font-family: ui-monospace, monospace; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--fc-port); color: var(--fc-port-texte); white-space: nowrap; justify-self: start; }
+.page-flux .chemin .port { font-family: var(--fixe); font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--fc-port); color: var(--fc-port-texte); white-space: nowrap; justify-self: start; }
 .page-flux .chemin .jauge { display: block; height: 6px; border-radius: 3px; background: var(--fc-port); overflow: hidden; } .page-flux .chemin .jauge i { display: block; height: 100%; border-radius: 3px; background: var(--fc-barre); }
 .page-flux .chemin .n { text-align: right; color: var(--fc-chiffre); font-variant-numeric: tabular-nums; }
 .page-flux .flux-multi { margin: 14px 22px 14px 0; border-radius: 12px; padding: 12px 14px; font-size: 13px; align-self: start; background: color-mix(in srgb, var(--fc-halo) 12%, transparent); border: 1px solid color-mix(in srgb, var(--fc-halo) 35%, transparent); color: var(--fc-texte); }
@@ -3938,7 +3938,7 @@ details.groupe-regles:not([open]) > summary strong { font-weight: 600; }
 /* Nombre d'alertes en cours (SPEC § 255.6). */
 rect.sr-nb { fill: var(--doux); stroke: none; } rect.sr-nb.err { fill: var(--erreur); } rect.sr-nb.att { fill: var(--attention); } text.sr-nb { fill: var(--champ); font-size: 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sr-noeud.releve-muet rect.fond { stroke-dasharray: 6 4; } .sr-noeud.releve-muet .nom, .sr-noeud.releve-muet .sous { fill: var(--pale); } .sr-noeud.releve-muet .tete { fill: none; }
-.sr-noeud .ip { fill: var(--accent-texte); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 10px; }
+.sr-noeud .ip { fill: var(--accent-texte); font-family: var(--fixe); font-size: 10px; }
 .sr-noeud.petit .ip { font-size: 9.5px; }
 .sr-noeud .lab { fill: var(--pale); font-size: 8.5px; font-weight: 600; letter-spacing: .03em; }
 .sr-noeud .pct { fill: var(--doux); font-size: 9px; font-variant-numeric: tabular-nums; }
@@ -3960,7 +3960,7 @@ rect.sr-nb { fill: var(--doux); stroke: none; } rect.sr-nb.err { fill: var(--err
 .sr-panneau .fond { fill: var(--carte); stroke: var(--bord-champ); }
 .sr-panneau text { fill: var(--texte); font-size: 11px; }
 .sr-panneau text.t { fill: var(--pale); font-size: 10px; font-weight: 700; letter-spacing: .05em; }
-.sr-panneau text.ip { fill: var(--pale); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 10px; }
+.sr-panneau text.ip { fill: var(--pale); font-family: var(--fixe); font-size: 10px; }
 .sr-panneau .sr-nommer text { fill: var(--accent-texte); text-decoration: underline; }
 .sr-panneau .cle.trunk { fill: var(--doux); }
 .sr-panneau .cle.vl0 { fill: var(--vl0); } .sr-panneau .cle.vl1 { fill: var(--vl1); } .sr-panneau .cle.vl2 { fill: var(--vl2); } .sr-panneau .cle.vl3 { fill: var(--vl3); } .sr-panneau .cle.vl4 { fill: var(--vl4); } .sr-panneau .cle.vl5 { fill: var(--vl5); }
@@ -3982,7 +3982,7 @@ rect.sr-nb { fill: var(--doux); stroke: none; } rect.sr-nb.err { fill: var(--err
 .sr-puce.lent rect { stroke: var(--attention-trait); stroke-width: 2; }
 .sr-puce.lent text.fin { fill: var(--attention); font-weight: 600; }
 .sr-puce.wifi text { fill: var(--accent-texte); }
-.sr-puce text.ip { fill: var(--accent-texte); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 10px; }
+.sr-puce text.ip { fill: var(--accent-texte); font-family: var(--fixe); font-size: 10px; }
 .sr-puce.panne text.ip, .sr-puce.conflit text.ip { fill: var(--erreur); }
 .sr-puce.inconnu text.ip, .sr-puce.attention text.ip { fill: var(--attention); }
 .sr-puce.muette rect { stroke-dasharray: 5 3; }
@@ -6118,17 +6118,48 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
     --menu: #030814; --menu-bord: #152031; --menu-champ: #151924; --menu-texte: #FAFBFC; --menu-doux: #DADEE5; --menu-pale: #9EA2AA; --menu-actif: #1B487C; --menu-seg: #1B487C;
     --serie-1: #338CED; --serie-2: #E76624; --serie-3: #00A888; --serie-4: #9D7AF7; --serie-5: #F43F5E; --serie-6: #94A3B8; --serie-7: #A3C93A; --serie-8: #F08BE0;
 }
+@font-face { font-family: "Atkinson Mono"; font-weight: 200 800; font-display: swap; src: url("/static/polices/atkinson-mono.woff2") format("woff2"); }
+:root[data-apparence="leazone"] { --fixe: "Atkinson Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; --courbe-bulle: 1; --cerne: color-mix(in srgb, currentColor 25%, transparent); }
 :root[data-apparence="leazone"] body { font-family: "Atkinson Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 :root[data-apparence="leazone"] h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 :root[data-apparence="leazone"] .barre .logo rect { fill: #3B82F6; }
-:root[data-apparence="leazone"] .avatar { background: var(--menu-actif); color: #FFFFFF; border-radius: 8px; }
-:root[data-apparence="leazone"] :is(.barre nav a, .groupe-bascule) { border-radius: 6px; }
+:root[data-apparence="leazone"] .avatar { background: var(--menu-actif); color: #FFFFFF; border-radius: 6px; }
 :root[data-apparence="leazone"] .barre nav a.actif { background: var(--menu-actif); color: #FFFFFF; }
-:root[data-apparence="leazone"] :is(button, a.bouton, summary.bouton):not(.puce) { border-radius: 8px; }
-:root[data-apparence="leazone"] :is(input:not(:where([type="checkbox"], [type="radio"])), select, textarea) { border-radius: 8px; }
-:root[data-apparence="leazone"] .pastille { border-radius: 6px; font-weight: 600; }
+/* Menu (SPEC § 622) : lignes serrées, une icône partout, titres de groupe petits et gris. */
+@media (min-width: 641px) {
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .barre { width: 255px; padding-inline: 8px; }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .barre nav a, :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .barre nav a.sous-entree { margin-left: 0; padding: 5px 8px; min-height: 30px; gap: 8px; font-weight: 400; }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .barre nav a:is(.actif, .sous-entree.actif) { font-weight: 500; }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .barre nav a.sous-entree .icone { display: block; }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .barre nav a.sous-entree::before { display: none; }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .barre nav a .icone { width: 16px; height: 16px; }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .groupe { margin-top: 10px; }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .groupe-bascule { padding: 5px 8px; min-height: 30px; font-size: 12px; font-weight: 500; color: var(--menu-pale); }
+  :root[data-apparence="leazone"] .appli:not(.replie, .menu-haut) .groupe-bascule > .icone:first-child { display: none; }
+}
+@media (min-width: 641px) and (hover: hover) { :root[data-apparence="leazone"] .groupe-bascule:hover { color: #FFFFFF; } }
+:root[data-apparence="leazone"] :is(.barre nav a, .groupe-bascule) { border-radius: 6px; }
+:root[data-apparence="leazone"] .barre-haut { background: var(--fond); }
+/* Boutons et champs : 6 px, texte moins gras, ombre à peine visible. */
+:root[data-apparence="leazone"] :is(button, a.bouton, summary.bouton):not(.puce, .lien) { border-radius: 6px; font-weight: 500; }
+:root[data-apparence="leazone"] :is(button.secondaire, a.bouton.secondaire, summary.bouton.secondaire) { box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+:root[data-apparence="leazone"] :is(input:not(:where([type="checkbox"], [type="radio"])), select, textarea) { border-radius: 6px; }
+:root[data-apparence="leazone"] .bascule-aides button, :root[data-apparence="leazone"] .themes button { box-shadow: none; }
+/* Onglets et choix : bande grise, l'onglet en cours en blanc. */
+:root[data-apparence="leazone"] .segment:not(.pages-reglages) { border-radius: 8px; }
+:root[data-apparence="leazone"] .segment:not(.pages-reglages) :is(a, button) { border-radius: 6px; font-weight: 500; }
+/* Étiquettes d'état : rondes, texte moins gras. */
+:root[data-apparence="leazone"] .pastille { border-radius: 999px; font-weight: 500; }
 :root[data-apparence="leazone"] :is(.carte, .kpi, .tuile, a.case-etat, .tuile-machine) { box-shadow: none; }
 :root[data-apparence="leazone"] .puce.bleu { background: var(--accent-fond); color: var(--accent-texte); }
+/* Carrés d'icône : cerné d'un trait de la même couleur. Devant le titre d'un bloc : l'icône seule. */
+:root[data-apparence="leazone"] :is(.puce:has(> .icone), .ic-page) { box-shadow: inset 0 0 0 1px var(--cerne); }
+:root[data-apparence="leazone"] .ic-bloc { width: 18px; height: 18px; margin: -2px 8px 0 0; background: none; border-radius: 0; }
+:root[data-apparence="leazone"] .ic-bloc .icone { width: 18px; height: 18px; }
+:root[data-apparence="leazone"] .kpi-tete > .ic-bloc { margin-right: 0; }
+/* Tableaux : ligne de titres grise, texte normal. */
+:root[data-apparence="leazone"] thead th { background: var(--entete-table); color: var(--texte); font-size: 13px; }
+:root[data-apparence="leazone"] :is(.table-chaleur, .calendrier) thead th { background: none; font-size: 10px; }
 @media (max-width: 640px) {
   :root[data-apparence="leazone"] h1 { font-size: 22px; }
   :root[data-apparence="leazone"] .nav-bas { background: var(--menu); border-color: var(--menu-bord); }
@@ -6619,7 +6650,7 @@ form:has(> .alog-champs) { max-width: none; }
 .mail-regles li, .mail-controles li { padding: 10px 0; border-top: 1px solid var(--bord-doux); overflow-wrap: anywhere; } :is(.mail-regles, .mail-controles) li:first-child { border-top: 0; }
 .mail-regle-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .mail-regle-tete code { font-weight: 600; } .mail-regle-tete b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mail-regles p, .mail-controles p { margin: 3px 0 0; font-size: 13.5px; color: var(--doux); } .mail-controles small { display: block; margin-top: 3px; color: var(--doux); }
-p.mail-trouve { font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
+p.mail-trouve { font-family: var(--fixe); font-size: 12.5px; }
 .mail-sans-effet { margin-top: 12px; } .mail-lieu { color: var(--doux); }
 .mail-detail .carte h3 { margin-top: 0; }
 .mail-dest li + li { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bord-doux); }
@@ -7653,3 +7684,67 @@ details.carte:not([open]) > summary.entete-carte { margin-bottom: 0; }
   main .bp-kpis:not(.edition-accueil .kpis):not(.bpd-kpis) > .kpi.bp-envoye::before { background: var(--attention-trait); }
 }
 @media (forced-colors: active) { .filtres-maj a.actif { outline: 2px solid Highlight; outline-offset: -2px; } }
+
+/* --- SPEC § 622 --- onglets à la même hauteur partout : un titre seul prend la marge d'une rangée « .titre-page ». */
+main > h1:has(+ .onglets-reglages) { margin-bottom: 20px; }
+@media (max-width: 640px) { main > h1:has(+ .onglets-reglages) { margin-bottom: 12px; } }
+/* Flux bloqués au téléphone : les pastilles touchaient « En savoir plus ». */
+@media (max-width: 640px) { .page-flux .flux-cases { margin-top: 10px; } }
+/* Icône devant le titre de la page (SPEC § 622, icones_pages.go). Le sous-titre
+   s'aligne sur le titre quand il y a la place ; au téléphone, l'icône est dans la ligne. */
+.ic-page { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0 12px 0 0; border-radius: 12px; vertical-align: middle; background: var(--accent-fond); color: var(--accent-texte); }
+.ic-page .icone { width: 22px; height: 22px; }
+@media (min-width: 641px) {
+  .titre-page > div:has(> h1 > .ic-page):has(> h1 + p) { position: relative; padding-left: 52px; }
+  .titre-page > div:has(> h1 + p) > h1 > .ic-page { position: absolute; left: 0; top: 2px; margin: 0; }
+}
+/* Téléphone : carré posé à gauche, un titre long se suit sous lui-même ; texte un peu plus petit pour tenir sur une ligne. */
+@media (max-width: 640px) {
+  h1:has(> .ic-page) { position: relative; padding-left: 40px; min-height: 30px; align-content: center; }
+  h1 > .ic-page { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: 0; border-radius: 9px; }
+  .ic-page .icone { width: 17px; height: 17px; }
+  :root:not([data-apparence="terminal"], [data-apparence="sobre"], [data-apparence="editorial"]) .contenu h1:has(> .ic-page) { font-size: 21px; }
+  :root[data-apparence="editorial"] .contenu h1:has(> .ic-page) { font-size: 25px; }
+}
+@media (forced-colors: active) { .ic-page { border: 1px solid; } }
+/* Terminal : l'icône, puis « $ », puis le titre. */
+@media (min-width: 641px) {
+  :root[data-apparence="terminal"] h1:has(> .ic-page) { position: relative; padding-left: 52px; min-height: 40px; align-content: center; }
+  :root[data-apparence="terminal"] h1 > .ic-page { position: absolute; left: 0; top: 50%; margin: 0; transform: translateY(-50%); }
+  :root[data-apparence="terminal"] .titre-page > div:has(> h1 + p) > h1 { position: static; padding-left: 0; min-height: 0; }
+  :root[data-apparence="terminal"] .titre-page > div:has(> h1 + p) > h1 > .ic-page { top: 2px; transform: none; }
+}
+
+/* Courbes du thème « Leazone » (SPEC § 622) : légende au-dessus, bulle au survol, valeurs en tableau. */
+.avec-bulle .uplot { display: flex; flex-direction: column; font-family: inherit; }
+.avec-bulle .uplot .u-legend { order: -1; display: block; margin: 0 0 8px; font-size: 12px; color: var(--doux); }
+.avec-bulle .uplot .u-legend tr.u-series { gap: 6px; margin: 0 16px 4px 0; padding: 0; border-radius: 4px; background: none; }
+.avec-bulle .uplot .u-legend tr.u-series:first-child { display: none; }
+.avec-bulle .uplot .u-legend th { font-weight: 400; }
+.avec-bulle .uplot .u-legend .u-marker { width: 10px; height: 10px; border: 0 !important; border-radius: 3px; }
+.avec-bulle:not(.seule) .uplot .u-legend .u-series:not(.legende-plus) > td, .avec-bulle .uplot .u-legend th::after { display: none; }
+.avec-bulle .uplot .u-legend .u-value { min-width: 0; font-weight: 600; color: var(--texte); }
+.avec-bulle .uplot .u-cursor-x { border-right: 1px solid color-mix(in srgb, var(--pale) 60%, transparent); }
+.avec-bulle .uplot .u-cursor-y { display: none; }
+.avec-bulle .u-over:focus-visible { outline: 2px solid var(--accent-texte); outline-offset: 2px; border-radius: 4px; }
+.bulle-courbe { position: absolute; top: 0; z-index: 100; min-width: 160px; max-width: min(300px, 90%); padding: 8px 12px; border: 1px solid var(--bord); border-radius: 6px; background: var(--carte); color: var(--texte); box-shadow: 0 4px 10px rgba(15, 23, 42, .12); font-size: 12px; line-height: 1.35; font-variant-numeric: tabular-nums; pointer-events: none; }
+.bulle-courbe[hidden] { display: none; }
+.bulle-courbe p { margin: 0 0 4px; color: var(--doux); font-weight: 500; }
+.bulle-courbe ul { list-style: none; margin: 0; padding: 0; }
+.bulle-courbe li { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; }
+.bulle-courbe li i { flex: none; width: 12px; height: 2px; border-radius: 2px; }
+.bulle-courbe li b { flex: none; font-weight: 600; }
+.bulle-courbe li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--doux); }
+.bulle-courbe .bulle-total { margin: 5px 0 0; padding-top: 5px; border-top: 1px solid var(--bord); }
+.bulle-courbe .bulle-total b { color: var(--texte); font-weight: 600; }
+.valeurs-courbe { margin: 4px 0 0; font-size: 12px; }
+.valeurs-courbe > summary { width: fit-content; min-height: 24px; padding: 4px 0; color: var(--doux); cursor: pointer; }
+.valeurs-courbe > summary:hover { color: var(--texte); }
+.valeurs-boite { max-height: 224px; margin-top: 4px; overflow: auto; border: 1px solid var(--bord); border-radius: 6px; }
+.valeurs-boite table { width: 100%; margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.valeurs-boite :is(th, td) { padding: 4px 12px; text-align: right; white-space: nowrap; }
+.valeurs-boite :is(th, td):first-child { text-align: left; }
+.valeurs-boite thead th { position: sticky; top: 0; z-index: 1; }
+.graphe.vide + .valeurs-courbe, .graphe.vide + .survol-annotation + .valeurs-courbe { display: none; }
+@media print { .valeurs-courbe { display: none; } }
+@media (forced-colors: active) { .bulle-courbe li i { forced-color-adjust: none; } }

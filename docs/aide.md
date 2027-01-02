@@ -1864,6 +1864,9 @@ Si une base manque :
   commande à relancer.
 - **Elle est dans un conteneur LXC ou Incus** : installez un agent dedans, car celui de l'hôte ne regarde pas à l'intérieur.
 
+Les petites bases posées par le système (micrologiciels, paquets…) sont rangées à part, dans « Bases du système » sous le
+tableau : une ligne par fichier, avec le nombre de machines.
+
 Les bases chiffrées ne sont pas trouvées, et celles des navigateurs sont écartées exprès. Seules les 30 plus grosses bases
 de chaque machine sont gardées.
 

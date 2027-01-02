@@ -90,6 +90,9 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 	case "containers":
 		// Conteneurs, Applications, Tâches : rangées sous Machines dans le
 		// menu (SPEC § 226.8), le fil suit le même ordre (226.9).
+		if len(s) == 2 && s[1] == "space" { // onglet de Conteneurs (SPEC § 622)
+			return nil
+		}
 		fil = []lienFil{l("Machines", "/machines"), l("Conteneurs", "/containers")}
 		if len(s) >= 3 {
 			fil = append(fil, machine(s[1])) // la machine du conteneur

@@ -958,6 +958,7 @@ func (g *gabarits) executer(w http.ResponseWriter, code int, nom string, donnees
 		page = sansFiches(page)
 	}
 	page = garderNoms(page, p.fiches)
+	page = poserIconePage(page, iconePage(nom, p))
 	if p.Limite {
 		page = fermerLiens(page, ouverteLimite)
 	}

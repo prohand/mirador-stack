@@ -123,7 +123,7 @@ func TestRetouches251(t *testing.T) {
 	if _, corps, _ := b.get(c, "/tasks"); !strings.Contains(corps, `class="tuile bon zero"`) || !strings.Contains(corps, `class="tuile info zero"`) {
 		t.Error("Tâches planifiées : cases à 0 sans couleur attendues")
 	}
-	if _, corps, _ := b.get(c, "/logs"); !strings.Contains(corps, `<div class="logs-tete"><h1>Logs</h1><div class="actions">`) {
+	if _, corps, _ := b.get(c, "/logs"); !strings.Contains(corps, `</span>Logs</h1><div class="actions">`) {
 		t.Error("Logs : boutons d'en-tête dans <div class=\"actions\"> attendus")
 	}
 	css, err := os.ReadFile("statique/mirador.css")

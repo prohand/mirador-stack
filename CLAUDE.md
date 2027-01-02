@@ -58,6 +58,8 @@
   chacune de jour et de nuit : tout changement est vérifié dans les neuf.
   Couleurs par variables CSS, jamais en dur dans une page.
 - Titre d'un bloc : toujours une icône devant, `<h2>{{ic "disque"}}{{t "…"}}</h2>` (SPEC § 507).
+- Titre de la page : icône posée par le serveur (`icones_pages.go`), ne rien écrire dans le `<h1>` ; la changer dans `iconesPages`. Onglets juste sous le titre,
+  toujours à la même place d'une vue à l'autre : une phrase d'explication va dessous. Style des courbes de « Leazone » : `--courbe-bulle` (SPEC § 622).
 - Adresse IP publique affichée : `{{avecFiches …}}` (lien vers sa fiche), ou `{{ficheDe …}}` à côté si le clic
   sert déjà. Direct : lien donné par le serveur, `ecrireAdresse` ou `iconeFiche` dans le script (SPEC § 562).
 - Nom de machine ou de domaine affiché : `{{nomMachine …}}`, `{{motsMachines …}}` (liste), `{{nomDomaine …}}`, ou `{{ficheMachine …}}` à côté

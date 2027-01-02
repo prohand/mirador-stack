@@ -21,7 +21,7 @@ func TestAjoutSondeALaMain(t *testing.T) {
 
 	// Sans machine avec agent : « Page web » choisie d'office.
 	_, corps, _ := b.get(cl, "/probes?ajout=1")
-	for _, attendu := range []string{`<h1>Ajouter une sonde</h1>`, `class="etapes-ajout"`, "2. Réglages de la page web",
+	for _, attendu := range []string{`</span>Ajouter une sonde</h1>`, `class="etapes-ajout"`, "2. Réglages de la page web",
 		`<a class="carte lien-carte choisi" aria-current="page" href="/probes?quoi=http#ajouter">`,
 		`<input type="hidden" name="type" value="http">`, `data-champs-sonde`, `name="code_http"`, `data-types="http"`,
 		"Plus de vérifications", "Options : faite depuis", `<input type="hidden" name="depuis" value="serveur">`, "Ajouter la sonde"} {

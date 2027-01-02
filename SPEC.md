@@ -1750,7 +1750,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 
 **Menaces** : l'annonce est une simple déclaration de la machine ; elle ne donne aucun droit et ne change pas ce que le serveur envoie. Une machine piratée peut mentir sur elle-même seulement : la page dirait « passée » à tort, sans effet sur les autres. Avant l'arrêt d'Ed25519 (étape 5), chaque machine continue de vérifier elle-même. Seul un format connu est gardé (`aucune`, `manuelle`, empreintes de 16 caractères) ; l'empreinte d'une clé publique n'est pas un secret. Aucun port ni droit de plus. **Coût** : 40 octets d'en-tête par minute et par agent, moins de 1 ms de lecture au démarrage de l'agent ; 16 octets par machine en base, écrits avec le battement ; la page lit un petit fichier de plus. **Tests** : `TestBattementCleDouble`, `TestAdopterNouvelleCle` (annonce après l'adoption), `TestCleDoubleAuBattement`, `TestSuiviCle`, `TestPageSuiviCle`.
 
-## 582. Verrou de connexion et raison en anglais (demande du 31/12) **[À valider]**
+## 582. Verrou de connexion et raison en anglais (demande du 31/12) **[Validé le 02/01]**
 
 - **Verrou de connexion** : le 5e échec bloque l'adresse et remet le compteur à zéro. Une requête déjà en route, passée devant le contrôle du blocage juste avant, trouvait un compteur vide et obtenait un essai de plus. Même défaut pour le code 2FA, la passkey et le verrou du compte. Le blocage est maintenant regardé aussi au moment où l'essai est accordé, sous le même verrou de programme que le compteur.
 - **Mises à jour des agents, en anglais** : la raison d'un échec restait en français, pour la machine d'essai et dans la liste. Elle passe par la traduction, comme déjà dans Machines et la fiche. Même chose pour un relevé des paquets en échec, dans Mises à jour système et la fiche de la machine.
@@ -1760,7 +1760,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 
 **Menaces** : avant, au plus 5 essais de plus par blocage, seulement avec des requêtes simultanées, et chaque blocage suivant durait deux fois plus longtemps. Une adresse déjà connue d'un compte garde son passage quand c'est le compte qui est bloqué : un inconnu ne peut toujours pas fermer la porte à l'administrateur. La réponse ne dit toujours pas si un nom existe. **Coût** : deux lectures en mémoire par essai de connexion, rien d'autre. **Tests** : `TestVerrouPoseEntreLesDeuxControles` (échoue à coup sûr sans la correction), `TestRafaleMotsDePasse`, `TestRafaleCodes`, `TestEchecMajTraduit`, `TestEchecPaquetsTraduit`.
 
-## 583. Test qui échouait au hasard et erreurs traduites (demande du 31/12) **[À valider]**
+## 583. Test qui échouait au hasard et erreurs traduites (demande du 31/12) **[Validé le 02/01]**
 
 - **`TestNouvellesSignatures`** : le test posait deux documents « nouvelle clé » dans l'ordre d'une table Go, qui change à chaque lancement. Si le mauvais passait en dernier, le serveur ne le joignait pas, à raison, et le test échouait : 27 fois sur 180. L'ordre est fixe. Rien ne change dans Mirador.
 - **Interface en anglais** : neuf messages d'erreur restaient en français. Fonctions (base des pays, listes d'adresses malveillantes, failles), Flux bloqués (hébergeurs, sondes HetrixTools), Notifications (canal en panne), paquets d'une machine, chemin réseau d'une sonde, cartes d'Intégrations. Ils passent par la traduction, et les textes qui manquaient sont ajoutés.
@@ -1768,7 +1768,7 @@ version précédente. Le serveur voit l'échec dans le battement suivant.
 
 **Menaces** : rien de nouveau, le texte reste échappé par la page. **Coût** : une recherche dans la table des traductions, seulement en anglais et quand il y a une erreur. **Tests** : `TestNouvellesSignatures` (180 essais de suite sans échec), `TestErreursPasseesParLaTraduction`, `TestErreursTraduites`.
 
-## 584. Menu, Réglages et Intégrations plus simples (demande du 31/12) **[À valider]**
+## 584. Menu, Réglages et Intégrations plus simples (demande du 31/12) **[Validé le 02/01]**
 
 Points 2 à 5 de la simplification, comme sur les maquettes.
 
@@ -1781,7 +1781,7 @@ Points 2 à 5 de la simplification, comme sur les maquettes.
 
 **Menaces** : aucun droit ne change. Points de sécurité, CrowdSec et Explorer restent réservés aux administrateurs, vérifié par le serveur et pas seulement par le menu. La requête reprise d'une courbe passe les mêmes contrôles qu'une requête tapée à la main. Éteindre un service passe par les mêmes droits et le même journal d'audit. **Coût** : rien de plus en mémoire ni sur le disque. **Tests** : `TestOngletsSecurite`, `TestBoutonEcranMural`, `TestExplorerDepuisUneCourbe`, `TestFonctionsAutresPages`, `TestReglagesUtilisateursSecurite`.
 
-## 585. Régler le seuil depuis l'alerte (demande du 31/12) **[À valider]**
+## 585. Régler le seuil depuis l'alerte (demande du 31/12) **[Validé le 02/01]**
 
 Point 1 de la simplification, comme sur la maquette. Avant, changer un seuil demandait de trouver la règle, puis son modèle, puis la bonne case.
 
@@ -1798,7 +1798,7 @@ Point 1 de la simplification, comme sur la maquette. Avant, changer un seuil dem
 
 **Menaces** : réservé aux administrateurs, avec le code 2FA ou le mode administration, comme les pages de réglage. La règle, le seuil et la machine viennent de l'alerte gardée par le serveur, pas du formulaire. Valeur hors des limites du modèle : refusée. Tout est dans l'audit. Un seuil trop large pour tout le parc rendrait Mirador muet : le nombre de machines est écrit avant d'enregistrer. **Coût** : une lecture de la base au lieu de deux par machine et par minute ; trois petites lectures à l'ouverture d'une alerte en cours. **Tests** : `TestReglerSeuil`, `TestReglerDepuisAlerte`.
 
-## 586. Traductions par sujet et documents rangés (demande du 31/12) **[À valider]**
+## 586. Traductions par sujet et documents rangés (demande du 31/12) **[Validé le 02/01]**
 
 Points 6 et 7 de la simplification. Rien ne change à l'écran.
 
@@ -1809,7 +1809,7 @@ Points 6 et 7 de la simplification. Rien ne change à l'écran.
 
 **Menaces** : aucune, textes seulement. **Coût** : 105 petits fichiers de moins à lire au démarrage du serveur, mémoire inchangée. **Tests** : `TestFichiersParSujet`, `TestClesTraduites`.
 
-## 587. Seuils réglables pour OPNsense, le NAS et UniFi (demande du 01/01) **[À valider]**
+## 587. Seuils réglables pour OPNsense, le NAS et UniFi (demande du 01/01) **[Validé le 02/01]**
 
 Ces trois modèles avaient leurs seuils écrits dans les règles : « Régler » (§ 585) ouvrait un modèle sans rien à changer.
 
@@ -1824,7 +1824,7 @@ Ces trois modèles avaient leurs seuils écrits dans les règles : « Régler »
 
 **Menaces** : mêmes droits que les autres seuils (administrateur, code 2FA ou mode administration, audit). Valeurs bornées par le modèle ; la taille vaut au moins 1 000, donc jamais de division par zéro. Un seuil trop large rend l'alerte muette, comme pour les autres modèles. **Coût** : 10 séries de plus par OPNsense, 4 par NAS, 3 par machine UniFi, un point par minute, toujours la même valeur, donc presque rien sur le disque. Aucun calcul de plus à part la comparaison. **Tests** : `TestSeuilsDesEquipements` (anciennes et nouvelles règles comparées sur les mêmes mesures), `TestParametreDiviseur`, `TestSeuilDeModelePasEncoreEcrit`.
 
-## 588. Documentation à jour de la simplification (demande du 01/01) **[À valider]**
+## 588. Documentation à jour de la simplification (demande du 01/01) **[Validé le 02/01]**
 
 Oublié au § 584 : seule l'aide française avait suivi.
 
@@ -1834,7 +1834,7 @@ Oublié au § 584 : seule l'aide française avait suivi.
 
 **Menaces** : aucune, textes seulement. **Coût** : aucun. **Contrôle** : textes comparés aux écrans de la démonstration ; 115 liens internes des documents vérifiés.
 
-## 589. Modèles et seuils dans l'export de la configuration (demande du 01/01) **[À valider]**
+## 589. Modèles et seuils dans l'export de la configuration (demande du 01/01) **[Validé le 02/01]**
 
 L'export disait « toute la configuration », mais les modèles appliqués et leurs seuils n'y étaient pas.
 
@@ -1849,7 +1849,7 @@ L'export disait « toute la configuration », mais les modèles appliqués et le
 
 **Menaces** : mêmes droits qu'avant (administrateur, code 2FA ou mode administration). Chaque modèle et chaque seuil passe par les mêmes contrôles et le même journal d'audit que la page Modèles : un fichier retouché ne peut ni lancer une commande, ni sortir des bornes. Une adresse à tester avec un jeton (`?token=…`) est coupée dans les deux exports, avec ou sans secrets, car elle n'est pas chiffrée en base ; à l'import, celle d'ici est gardée si c'est la même, sinon la ligne est laissée et signalée. **Coût** : trois petites lectures de la base au moment de l'export, rien le reste du temps. **Tests** : `TestExportModeles`.
 
-## 590. Jeton d'une adresse testée, retiré de l'export des agents (demande du 01/01) **[À valider]**
+## 590. Jeton d'une adresse testée, retiré de l'export des agents (demande du 01/01) **[Validé le 02/01]**
 
 **Défaut** : une adresse web testée par un agent (`https://…?token=…`) était écrite en entier dans l'export, partie « config_agents », même « sans les secrets ». Vu par un essai. Il datait d'avant le § 589 ; le journal d'audit, lui, la masquait déjà.
 
@@ -1859,7 +1859,7 @@ L'export disait « toute la configuration », mais les modèles appliqués et le
 
 **Limites** : les fichiers déjà exportés gardent leur jeton, l'aide le dit. Une adresse avec des paramètres sans secret (`?module=x`) est coupée aussi : on ne sait pas les distinguer. **Menaces** : lecture d'un fichier d'export par quelqu'un d'autre ; envoi d'un jeton vers une autre adresse par un fichier retouché, impossible (le reste de l'adresse doit être le même). **Coût** : aucun hors de l'export et de l'import. **Tests** : `TestExportAdressesAgents`, `TestRendreAdresses`.
 
-## 591. « Régler » sur les alertes fournies par Mirador (demande du 01/01) **[À valider]**
+## 591. « Régler » sur les alertes fournies par Mirador (demande du 01/01) **[Validé le 02/01]**
 
 Le § 585 ne donnait la case « seuil » qu'aux alertes des modèles. Pour les autres, « Régler » ouvrait la règle et son PromQL.
 
@@ -1873,7 +1873,7 @@ Le § 585 ne donnait la case « seuil » qu'aux alertes des modèles. Pour les a
 
 **Menaces** : administrateur seulement, code 2FA ou mode administration, journal d'audit ; seul un nombre entre deux bornes entre dans l'expression, jamais du texte. **Coût** : aucune série ni requête de plus. **Tests** : `TestSeuilsFournis` (les 36 seuils, et toute nouvelle règle avec un nombre doit y être ou dire pourquoi), `TestTextesSansSeuil`, `TestReglerAlerteFournie`.
 
-## 592. Jeton d'une adresse testée : cinq endroits de plus (demande du 01/01) **[À valider]**
+## 592. Jeton d'une adresse testée : cinq endroits de plus (demande du 01/01) **[Validé le 02/01]**
 
 Suite des § 304 et 590. Une adresse à tester peut porter un jeton (`https://hôte/état?token=…`). Il restait visible à cinq endroits, même pour un compte « Lecture seule ».
 
@@ -1891,7 +1891,7 @@ Suite des § 304 et 590. Une adresse à tester peut porter un jeton (`https://h�
 
 **Menaces** : un compte en lecture, ou une personne qui reçoit un fichier de modèle, n'apprend plus le jeton. **Coût** : une recherche de texte par étiquette affichée, aucune copie s'il n'y a rien à couper ; un nettoyage de l'audit, une seule fois. **Tests** : `TestCourbesSansJeton`, `TestModeleExporteSansJeton`, `TestPagesModelesSansJeton`, `TestNettoyerAuditModeles`, `TestErreurSansCle`.
 
-## 593. Huit retouches de présentation (demande du 01/01) **[À valider]**
+## 593. Huit retouches de présentation (demande du 01/01) **[Validé le 02/01]**
 
 - **Conteneurs au téléphone** : le nom à gauche, l'état à droite, sur chaque carte. Avant, la pastille d'état décalait le nom.
 - **Cybersécurité** : les six chiffres sont sur la même ligne. « 18 graves » est écrit en toutes lettres sur l'onglet et « dont 18 graves » sous les 60 points : le 18 du menu se comprend.
@@ -1908,7 +1908,7 @@ Suite des § 304 et 590. Une adresse à tester peut porter un jeton (`https://h�
 
 **Menaces** : aucune nouvelle entrée ; « Vérifier maintenant » envoie le même formulaire, avec les mêmes droits. **Coût** : deux images de 200 octets, gardées par le navigateur ; aucune requête ni calcul de plus sur le serveur. **Tests** : `TestSondesSobres`, `TestColonnesDesSites`, `TestPresentation593`.
 
-## 594. Six retouches de présentation, suite (demande du 01/01) **[À valider]**
+## 594. Six retouches de présentation, suite (demande du 01/01) **[Validé le 02/01]**
 
 Les pages qui faisaient encore autrement que les autres.
 
@@ -1921,7 +1921,7 @@ Les pages qui faisaient encore autrement que les autres.
 
 **Menaces** : aucune nouvelle entrée ; la recherche lit les mêmes pages, avec les mêmes droits. **Coût** : une lecture de la page 0,35 s après la dernière lettre, au lieu d'une page entière rechargée. **Tests** : `TestPresentation594`, `TestZonesDeRecherche` (trois adresses de plus).
 
-## 595. Sept points : unités, chiffres et filtres (demande du 01/01) **[À valider]**
+## 595. Sept points : unités, chiffres et filtres (demande du 01/01) **[Validé le 02/01]**
 
 - **Unités** : Ko, Mo, Go partout, avec 1 Ko = 1024 octets. Une case disait « 2,1 Go » et la courbe à côté « 2,1 Gio ». L'axe des courbes a des valeurs rondes (« 1 Go », « 512 Mo ») au lieu de « 953,7 Mio ».
   - Conséquence : les pages qui comptaient en 1000 (Bande passante, tableaux en `decbytes` ou `Bps`) montrent des nombres plus petits de 2 à 9 % (450,0 Mo devient 429,2 Mo). La mesure ne change pas. Les débits en bits (Mbit/s) restent en 1000.
@@ -1934,7 +1934,7 @@ Les pages qui faisaient encore autrement que les autres.
 
 **Menaces** : aucune nouvelle entrée, mêmes lectures et mêmes droits. **Coût** : aucun sur le serveur ; `graphes.js` prend 0,4 Ko de plus compressé. **Tests** : `TestPresentation595`, `TestPlacePrevueNonMesuree`, `TestFormater`.
 
-## 596. Problèmes cachés et retouches (demande du 01/01) **[À valider]**
+## 596. Problèmes cachés et retouches (demande du 01/01) **[Validé le 02/01]**
 
 - **Schéma réseau** : les sous-réseaux IPv6 ne sont pas dessinés, mais leurs conflits et leurs appareils inconnus sont comptés (« dont 1 en IPv6 »). Avant, le schéma disait 0 conflit et l'IPAM 1.
 - **Messagerie, onglet État** : la pastille compte les conteneurs arrêtés, les noms inverses et les certificats à corriger (rouge) ou à revoir (orange), en plus de la mise à jour (bleu si elle est seule). Le détail est dans la bulle. Un nom pas encore vérifié, ou qui donne une adresse privée, ne compte pas.
@@ -1946,7 +1946,7 @@ Les pages qui faisaient encore autrement que les autres.
 
 **Menaces** : aucune nouvelle entrée, mêmes droits. **Coût** : une lecture de plus du dernier relevé DNS, déjà en base, à l'ouverture de Messagerie (page entière en 2,5 ms sur la démonstration). **Tests** : `TestSchemaConflitIPv6`, `TestPastilleEtatMail`, `TestTailleDF`, `TestPucesSobreDefilent`, `TestMailTiers`.
 
-## 597. Six points, et bibliothèques à jour (demande du 01/01) **[À valider]**
+## 597. Six points, et bibliothèques à jour (demande du 01/01) **[Validé le 02/01]**
 
 - **Codes de secours** (Sécurité de l'interface, Bilan) : quand le seul administrateur n'a plus aucun code de secours, la ligne passe en « ! » orange avec le lien pour en créer. Avant, elle restait cochée en vert. Le nombre de « points à regarder » des Réglages en tient compte.
 - **Chemin en haut** : un webhook entrant, une machine et une personne de Cybersécurité ont le même chemin que les autres fiches, et leur nom en titre. Les onglets ne sont plus montrés sur ces deux fiches de Cybersécurité : le chemin ramène à la liste. Une personne retirée de la liste donne une page « Personne introuvable ».
@@ -1964,7 +1964,7 @@ Les pages qui faisaient encore autrement que les autres.
 
 **Menaces** : aucune nouvelle entrée, mêmes droits ; govulncheck ne trouve aucune faille connue. **Coût** : une petite lecture de plus à l'ouverture des Réglages et de la Sécurité ; serveur vide pendant 50 s, avant et après : même calcul (0,4 s), mêmes écritures (3,1 Mo), mémoire 90 et 86 Mo ; programme du serveur 0,2 Mo plus petit, agent et collecteur de même taille. **Tests** : `TestSeulAdminSansCodesDeSecours`, `TestFilWebhooksEtCyber`, `TestCoupuresColonnesVides`, `TestTelephone597`.
 
-## 598. Bouton « Régler » en anglais et chiffres des Sondes (demande du 01/01) **[À valider]**
+## 598. Bouton « Régler » en anglais et chiffres des Sondes (demande du 01/01) **[Validé le 02/01]**
 
 Deux petits défauts vus en refaisant les captures du site pour la 0.60.0.
 
@@ -2086,7 +2086,7 @@ Constat : « Attaques web » compte les requêtes de l'heure écoulée. L'alerte
 
 **Choix** : la série d'une adresse bloquée est écrite à 0 plutôt que retirée, sinon sa dernière valeur resterait lisible 5 min. Bannie par CrowdSec : les réponses 403 ne comptent pas, ce sont celles que le proxy arrête et écrit quand même dans son journal. Un captcha n'est pas un blocage. **Limites** : une adresse bloquée avant cette version n'a pas de date de début, son alerte garde l'ancien comportement ; de même pour une adresse publiée sans confirmation juste avant un redémarrage. Adresse masquée par le réglage du trafic web : rien à reconnaître. Débloquée dans l'heure, son alerte peut revenir. **Menaces** : une adresse bloquée par erreur ne cache rien, ce qui passe encore a sa propre alerte, plus grave que la première (avertissement au lieu d'information). Aucune nouvelle entrée, mêmes droits. **Coût** : une lecture du réglage par minute, seulement s'il y a des attaques ; 1,5 ms pour 500 adresses bloquées et 100 attaquants ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Une date par blocage dans le réglage. Rien sur les agents. **Tests** : `TestBlocagesPourAlertes`, `TestSuivreAuto`, `TestBloquerFermeAlerte`, `TestApresBlocage`, `TestAttaquesAdresseBloquee`, `TestPartiesDesRegles`.
 
-## 610. Erreur 503 derrière Pangolin, et liaison avec Olvid (demande du 02/01) **[À valider]**
+## 610. Erreur 503 derrière Pangolin, et liaison avec Olvid (demande du 02/01) **[Validé le 02/01]**
 
 Constat : après la mise à jour 0.64.0, la console est restée en erreur 503 alors que Mirador allait bien. Pangolin l'avait retirée pendant les 25 secondes de redémarrage, puis ne l'avait pas remise.
 
@@ -2095,7 +2095,7 @@ Constat : après la mise à jour 0.64.0, la console est restée en erreur 503 al
 
 **Choix** : contrôle TCP plutôt que `/sante`, qui répond 503 quand le disque est plein : la console serait coupée au moment où elle sert le plus. Olvid : garder la vérification plutôt que la retirer, car son délai de 10 s règle aussi l'attente de TCP. **Limites** : l'oubli vient de Pangolin ou de Newt, pas de Mirador ; une panne de plus de 2 à 3 minutes peut encore le provoquer. Sa cause exacte n'est pas prouvée. **Menaces** : aucune nouvelle entrée, rien de changé aux accès. **Coût** : deux petits paquets de moins par minute vers Olvid ; RAM et disque inchangés. **Mesuré** : vrai contrôle de Newt 1.23.0, coupure de 25 s : cible retirée en 3 s avec un seuil de 1, jamais avec 15 s et un seuil de 10 (retirée à 148 s si la panne dure). Olvid, serveur gRPC d'essai : coupé au bout de 2 min avant, tenu après ; daemon disparu repéré en 10,6 s dans les deux cas. **Tests** : `TestVerificationOlvid`.
 
-## 611. Thèmes plus faciles à trouver (demande du 02/01) **[À valider]**
+## 611. Thèmes plus faciles à trouver (demande du 02/01) **[Validé le 02/01]**
 
 Constat : les huit thèmes sont dans Mon compte, mais rien n'y menait. Le menu sous le nom ne montrait que Jour, Nuit et Auto, et « Aller à… » n'avait pas d'entrée.
 
@@ -2105,7 +2105,7 @@ Constat : les huit thèmes sont dans Mon compte, mais rien n'y menait. Le menu s
 
 **Choix** : un lien vers le bloc existant plutôt que les huit thèmes dans le menu, qui serait trop long au téléphone. **Menaces** : aucune, liens vers une page déjà ouverte à chaque compte. **Coût** : un lien par page, la recherche reste dans le navigateur. **Tests** : `TestThemesFacilesATrouver`, et essai au navigateur.
 
-## 612. Revue de bugs du 02/01 : historique effacé et désinstallation (demande du 02/01) **[À valider]**
+## 612. Revue de bugs du 02/01 : historique effacé et désinstallation (demande du 02/01) **[Validé le 02/01]**
 
 Revue de tout Mirador : 75 bugs, dont 3 graves. Les 3 graves sont ici, les autres au § 614.
 
@@ -2115,7 +2115,7 @@ Revue de tout Mirador : 75 bugs, dont 3 graves. Les 3 graves sont ici, les autre
 
 **Choix** : réglage illisible au démarrage, les durées les plus longues et sans plafond : perdre de la place se répare, perdre l'historique non. Un champ inconnu dans ce réglage (retour à une version plus ancienne) est ignoré. **Limites** : ce qui a déjà été effacé ne revient pas. **Menaces** : aucune nouvelle entrée. **Coût** : une lecture en base au démarrage. **Tests** : `TestRedemarrageGardeHistorique`, `TestConservationIllisibleNEffaceRien`, `TestDesinstallerSansTraficWeb`, qui échouent sans la correction.
 
-## 613. Thème « Leazone » (demande du 02/01) **[À valider]**
+## 613. Thème « Leazone » (demande du 02/01) **[Validé le 02/01]**
 
 Neuvième thème, aux couleurs du projet Leazone, du même auteur. Maquette montrée et acceptée le 02/01.
 
@@ -2126,7 +2126,7 @@ Neuvième thème, aux couleurs du projet Leazone, du même auteur. Maquette mont
 
 **Limites** : le logo reste celui de Mirador. L'orange et le vert de Leazone sont un peu clairs sur fond blanc (2,9 et 2,5 pour 1) : le nom et la valeur restent écrits dans la légende. Sa cinquième couleur est proche du rouge des erreurs. **Menaces** : rien de nouveau (fichier statique, choix pris dans une liste fermée). **Coût** : 33 Ko de police, chargés seulement avec ce thème (Inter n'est alors plus demandée d'avance) ; environ 5,5 Ko de feuille de style avant compression. **Tests** : `TestApparences`, `TestContrastesApparences`, `TestThemes289`, `TestCourbesLeazone` ; essai dans un navigateur aux quatre largeurs, de jour et de nuit.
 
-## 614. Revue de bugs du 02/01 : les 72 autres (demande du 02/01) **[À valider]**
+## 614. Revue de bugs du 02/01 : les 72 autres (demande du 02/01) **[Validé le 02/01]**
 
 Suite du § 612. Chaque correction a son essai, qui échoue sans elle.
 
@@ -2164,7 +2164,7 @@ Suite du § 612. Chaque correction a son essai, qui échoue sans elle.
 
 **Choix** : en cas de doute, Mirador garde les données et le dit, plutôt que de repartir des valeurs par défaut. Un champ inconnu dans un réglage (retour à une version plus ancienne) est ignoré. **Limites** : le rapport du mois est figé 1 à 2 heures plus tard (les jours sont comptés en UTC) ; les chiffres déjà enregistrés ne sont pas refaits ; pas essayé sur de vrais HAProxy, Proxmox, libvirt, Redfish, S3 ni Olvid (simulés), Windows par les essais sur GitHub. **Menaces** : deux fuites de moins (secrets dans les logs, compte limité qui perdait ou voyait mal d'anciennes alertes) ; aucune nouvelle entrée, aucun port. **Coût** : aucune migration ; l'agent ne fait rien de plus à chaque tour ; le serveur garde quelques octets par alerte en cours pour repérer les boucles.
 
-## 615. Seconde relecture : pages, CrowdSec, réseau, CI (demande du 02/01) **[À valider]**
+## 615. Seconde relecture : pages, CrowdSec, réseau, CI (demande du 02/01) **[Validé le 02/01]**
 
 Relecture des zones pas vues au § 614 : 36 défauts, tous corrigés. Les corrections ont elles-mêmes été relues à part, ce qui en a donné 8 de plus.
 
@@ -2195,7 +2195,7 @@ Relecture des zones pas vues au § 614 : 36 défauts, tous corrigés. Les correc
 
 **Choix** : le bouton « Enregistrer » caché en tête du formulaire, plutôt que de déplacer les autres boutons : rien ne change à l'écran. **Limites** : une version créée en brouillon puis publiée à la main ne prend pas `latest` ; une configuration d'agents abîmée en base ne se répare pas depuis l'interface (jamais vu). **Menaces** : deux pièges de moins (réglages remis par défaut par erreur, mot de passe cru changé) ; la CI lit l'état des passages précédents (`actions: read`), rien de plus. **Coût** : une lecture de plus par passage de CI sur `main` ; rien pour l'agent ni pour le serveur. **Tests** : `TestEntreeEnregistre`, `TestMotDePasseAvecEntree`, `TestFiltresGardes`, `TestCrowdsecRelecture`, `TestSchemaPubliqueDansSousReseau`, `TestSchemaPhysiqueSiteEtExports`, `TestSchemaIpamIllisible`, `TestAuditFiltreCommeEtiquette` et les autres de `relecture2_test.go` et `relecture3_test.go`, vus en échec sans les corrections ; touche Entrée essayée dans un navigateur.
 
-## 616. Le script `mirador-blocage` se met à jour seul (demande du 02/01) **[À valider]**
+## 616. Le script `mirador-blocage` se met à jour seul (demande du 02/01) **[Validé le 02/01]**
 
 Jusqu'ici, chaque nouvelle version du script était à relancer à la main sur chaque VPS. À partir de la version 6, elle arrive avec l'agent.
 
@@ -2227,7 +2227,7 @@ Jusqu'ici, chaque nouvelle version du script était à relancer à la main sur c
 
 **Tests** : `TestScriptBlocageSeMetAJour` (le vrai script : version plus récente, égale, plus ancienne, abîmée, en échec, modifiable par d'autres, lien, disque plein), `TestPoserScriptBlocage`. Essai complet dans un conteneur : vrai assistant root, vrais chemins et vrai nftables, de la version 5 à la 6.
 
-## 617. Supprimer un groupe supprime aussi ce qui ne sert qu'à lui (demande du 02/01) **[À valider]**
+## 617. Supprimer un groupe supprime aussi ce qui ne sert qu'à lui (demande du 02/01) **[Validé le 02/01]**
 
 Avant, les maintenances, dépendances, réglages d'agent et modèles d'un groupe supprimé restaient. Un groupe recréé au même nom les retrouvait sans le vouloir. « Fais au mieux » : même choix que pour une machine supprimée.
 
@@ -2240,7 +2240,7 @@ Avant, les maintenances, dépendances, réglages d'agent et modèles d'un groupe
 
 **Aussi dans cette PR** : dans l'inventaire du tableau « Proxmox VE », une VM suivie par un agent mène à sa fiche ; sur la page d'une alerte, l'adresse du titre « Requêtes de … » aussi (oublis des § 562 et 563). L'essai des navigateurs ne lisait que trois tableaux de bord, pris au hasard de l'ordre d'arrivée ; il les lit tous maintenant.
 
-## 618. Pages rapides sur un gros parc (demande du 02/01) **[À valider]**
+## 618. Pages rapides sur un gros parc (demande du 02/01) **[Validé le 02/01]**
 
 « Inventaire, taille des VM est longue à s'ouvrir », puis « Optimise tout pour un gros parc ». Mesuré d'abord, sur un parc inventé : 300 machines, 400 VM, 300 disques, 900 conteneurs, 150 sondes, 30 jours de mesures.
 
@@ -2276,7 +2276,7 @@ Les deux dernières gagnent surtout ensuite : avant, l'attente revenait toutes l
 
 **Tests** : `TestBlocsRegroupes`, `TestBlocMax`, `TestLecturePasAPas`, `TestDisqueEnVeilleMemeNom`, `TestTailleVMRefaiteDerriere`. Mesure à refaire à la main : `MESURE_GROS=300 go test ./internal/server/ -run 'TestMesureGrosParc$' -v`.
 
-## 619. Fiche d'une adresse IP au téléphone (retour du 02/01) **[À valider]**
+## 619. Fiche d'une adresse IP au téléphone (retour du 02/01) **[Validé le 02/01]**
 
 - **Boutons rangés** : deux par ligne, de même largeur ; « Bloquer » en couleur, sur toute la largeur. Avant, chacun était sur sa ligne, sans espace.
 - **Durée** : « Auto : 7, 30 puis 90 jours », qui tient dans le champ. Le détail reste dans la bulle.
@@ -2288,7 +2288,7 @@ Les deux dernières gagnent surtout ensuite : avant, l'attente revenait toutes l
 
 **Aussi dans cette PR** : sur la page d'une alerte, le nom du collecteur ou du domaine mène à sa fiche (`TestAlerteLienCollecteur`).
 
-## 620. Page d'une alerte : boutons rangés, requêtes en une phrase (02/01) **[À valider]**
+## 620. Page d'une alerte : boutons rangés, requêtes en une phrase (02/01) **[Validé le 02/01]**
 
 Demande du 02/01, avec une capture d'une alerte « Attaques web » : « optimise ici ».
 
@@ -2299,7 +2299,7 @@ Demande du 02/01, avec une capture d'une alerte « Attaques web » : « optimise
 - **Coût, menaces** : aucun calcul ni donnée en plus. « Bloquer l'adresse » reste réservé à l'administrateur et ouvre la fiche, où le blocage se confirme.
 - **Essais** : `TestRequetesAlerte` (raison juste, lien une seule fois).
 
-## 621. Listes plus hautes au téléphone, courbes qui disent de qui elles parlent (02/01) **[À valider]**
+## 621. Listes plus hautes au téléphone, courbes qui disent de qui elles parlent (02/01) **[Validé le 02/01]**
 
 Demande du 02/01 : « Tu en vois d'autres ? », quatre points proposés et acceptés.
 
@@ -2310,3 +2310,37 @@ Demande du 02/01 : « Tu en vois d'autres ? », quatre points proposés et accep
 - **Un tableau déjà modifié à la main** garde ses anciennes légendes.
 - **Coût, menaces** : aucune requête ni donnée en plus.
 - **Essai** : `TestLegendesDisentDeQui` refuse une courbe qui ne dit pas de qui elle parle.
+
+## 622. Thème « Leazone » au plus près, icône devant chaque titre, onglets qui ne bougent plus (02/01) **[À valider]**
+
+Cinq retours du 02/01, avec des captures.
+
+**Bases de données : fichiers du système à part**
+- Les petites bases posées par le système (`quirks.db` de fwupd, PackageKit, etc.) se répétaient pour chaque machine. Elles passent dans un volet replié « Bases du système », une ligne par fichier avec le nombre de machines.
+- Reconnues par leur dossier (`/var/lib/fwupd`, `/var/lib/PackageKit`, `/var/cache`…), jamais par leur nom seul : une base à vous garde sa ligne.
+
+**Onglets à la même place**
+- Flux bloqués : les onglets passaient sous les filtres selon la vue. Ils sont maintenant tout en haut, dans les quatre vues.
+- Même défaut corrigé dans Fonctions, Utilisateurs, Inventaire, Mises à jour système, Conteneurs et Place à récupérer : ce qui passait au-dessus des onglets va dessous, ou disparaît (chemin en double). CrowdSec au téléphone : l'en-tête tient sur une ligne.
+- Cherché en suivant 129 liens d'onglets. Reste : la vue « Débits » du schéma réseau (20 px), et au téléphone quatre pages dont le titre ou les boutons prennent deux lignes.
+
+**Icône devant le titre de chaque page**, dans les neuf thèmes
+- Posée par le serveur à l'envoi (`icones_pages.go`) : rien à écrire dans les pages. Par défaut, l'icône de l'entrée du menu ; `iconesPages` en donne une plus juste aux pages de Réglages et aux onglets. Une nouvelle page a donc la sienne d'office.
+- Décorative : les lecteurs d'écran ne la lisent pas.
+
+**Thème « Leazone »** : « reprendre un maximum de choses du style de Leazone ». Les huit autres ne changent pas.
+- Menu plus serré, une icône à chaque ligne, titres de groupe petits et gris ; boutons et champs à angles de 6 px ; étiquettes rondes ; ligne de titres des tableaux grisée ; icône simple devant le titre d'un bloc ; carré cerné devant celui de la page ; police à chasse fixe Atkinson Hyperlegible Mono (OFL, texte joint).
+- **Graphiques** : légende au-dessus (noms seuls), lignes horizontales à valeurs rondes, points seulement là où le curseur passe, bulle au survol avec toutes les valeurs (et le total si les aires sont empilées), flèches gauche et droite au clavier, tableau « Voir les valeurs » sous la courbe.
+- Gardé de Mirador : zoom, seuil, bandes d'alertes, comparaison d'une semaine, exports.
+
+**Choix** : réécrit d'après le rendu de Leazone (même auteur), sans reprendre ses composants React : aucune bibliothèque en plus. Le style des graphiques dépend d'une seule variable, `--courbe-bulle`.
+
+**Pas repris** : la recherche et le choix du thème en barre du haut, la page de connexion (le thème est propre au compte) et le logo.
+
+**Limites** : au-delà de 10 courbes, la bulle montre les 10 plus hautes et le nombre des autres ; le tableau les a toutes. Le bord des champs reste plus foncé que dans Leazone, pour rester lisible (3 pour 1).
+
+**Menaces** : rien de nouveau. Noms et valeurs des courbes sont écrits comme du texte, jamais comme du HTML ; l'icône vient d'une liste fermée. Aucune donnée ni requête en plus.
+
+**Coût** : 0,04 ms par page pour l'icône. Une fois compressés : script des courbes +2,7 Ko, feuille de style +1,7 Ko. Police : 17 Ko, demandée seulement avec ce thème. Le tableau des valeurs n'est construit qu'à l'ouverture. Rien pour l'agent, aucune migration.
+
+**Tests** : `TestPageBasesFichier`, `TestOngletsFluxEnHaut`, `TestIconesPagesConnues`, `TestIconeDevantLeTitre`, `TestGraduationsLeazone`, `TestCourbesLeazone`. 62 pages contrôlées par script (débordement, icône, titre) à 390, 768, 1024 et 1400 px avec « Leazone », et au téléphone avec sept autres thèmes ; six pages regardées dans les neuf thèmes, de jour et de nuit ; impression, contraste élevé, clavier, axe-core avec ce thème.

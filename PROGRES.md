@@ -175,37 +175,37 @@
 - **Mesures** : 40 octets par minute et par agent, 16 octets par machine en base, rien d'autre en marche normale. **À mettre à jour** : le serveur, puis les agents et les collecteurs.
 - **Suite, à demander** : étape 5 (arrêt d'Ed25519, automne 2027, une fois toutes les machines passées).
 
-## Verrou de connexion et raison en anglais (SPEC § 582) **[À valider]**
+## Verrou de connexion et raison en anglais (SPEC § 582) **[Validé le 02/01]**
 
 - Des requêtes de connexion envoyées en même temps ne passent plus juste au moment où le blocage se pose (mot de passe, code 2FA, passkey).
 - Mises à jour des agents et mises à jour système, en anglais : la raison d'un échec est traduite.
 - **Mesures** : deux lectures en mémoire par essai de connexion ; RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
 
-## Test qui échouait au hasard et erreurs traduites (SPEC § 583) **[À valider]**
+## Test qui échouait au hasard et erreurs traduites (SPEC § 583) **[Validé le 02/01]**
 
 - `TestNouvellesSignatures` ne dépend plus de l'ordre d'une table Go : il échouait 15 fois sur 100, sans défaut dans Mirador.
 - Interface en anglais : les messages d'erreur qui restaient en français sont traduits, et un test empêche l'oubli.
 - **Mesures** : RAM, CPU et disque inchangés. **À mettre à jour** : le serveur seulement.
 
-## Menu, Réglages et Intégrations plus simples (SPEC § 584) **[À valider]**
+## Menu, Réglages et Intégrations plus simples (SPEC § 584) **[Validé le 02/01]**
 
 - Menu : 24 entrées au lieu de 28. Cybersécurité réunit Flux bloqués et CrowdSec ; Logs réunit Explorer ; l'écran mural est un bouton de Tableaux.
 - Réglages : 6 cartes au lieu de 17, tout reste à un clic. Messagerie, Tunnels et CrowdSec se règlent dans Intégrations seulement.
 - Une courbe d'un tableau s'ouvre dans Explorer avec sa requête.
 - **Mesures** : RAM, CPU et disque inchangés. Vérifié sur 8 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px : aucun débordement, contrastes bons. **À mettre à jour** : le serveur seulement.
 
-## Régler le seuil depuis l'alerte (SPEC § 585) **[À valider]**
+## Régler le seuil depuis l'alerte (SPEC § 585) **[Validé le 02/01]**
 
 - Bouton « Régler » sur la page d'une alerte : le seuil, pour la machine, son groupe ou tout le parc.
 - Seuils de tout le parc : nouveaux, visibles et modifiables aussi dans la page Modèles.
 - **Mesures** : une lecture de la base au lieu de deux par machine et par minute ; RAM et disque inchangés. Vérifié dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px. **À mettre à jour** : le serveur seulement.
 
-## Traductions par sujet et documents rangés (SPEC § 586) **[À valider]**
+## Traductions par sujet et documents rangés (SPEC § 586) **[Validé le 02/01]**
 
 - Traductions anglaises : 125 → 20 fichiers, mêmes textes. SPEC § 491 à 581 validés, § 451 à 550 aux archives.
 - **Mesures** : RAM, CPU et disque inchangés. **À mettre à jour** : rien d'urgent, aucun changement visible.
 
-## Seuils réglables pour OPNsense, le NAS et UniFi (SPEC § 587) **[À valider]**
+## Seuils réglables pour OPNsense, le NAS et UniFi (SPEC § 587) **[Validé le 02/01]**
 
 - 16 règles de plus se règlent depuis l'alerte ou la page Modèles, pour une machine, un groupe ou tout le parc. Valeurs d'origine inchangées.
 - La taille de la table d'états d'OPNsense se règle aussi (605 600 au départ).
@@ -213,60 +213,60 @@
 - **Mesures** : 10 séries de plus par OPNsense, 4 par NAS, 3 par équipement UniFi suivi, un point par minute. Rien de mesurable sur la mémoire ni le processeur.
 - **À mettre à jour** : le serveur seulement.
 
-## Documentation et export des modèles (SPEC § 588 et 589) **[À valider]**
+## Documentation et export des modèles (SPEC § 588 et 589) **[Validé le 02/01]**
 
 - « Interface web » et l'aide en anglais décrivent le nouveau menu et Intégrations.
 - L'export de la configuration contient les modèles appliqués, leurs seuils, les services attendus et les modèles personnels ; l'import les remet, sans rien doubler.
 - La page dit ce qui n'est pas dans le fichier et renvoie vers la sauvegarde.
 - **Mesures** : rien en dehors du moment de l'export. **À mettre à jour** : le serveur seulement.
 
-## Jeton dans l'export, et « Régler » partout (SPEC § 590 et 591) **[À valider]**
+## Jeton dans l'export, et « Régler » partout (SPEC § 590 et 591) **[Validé le 02/01]**
 
 - **Défaut corrigé** : le jeton d'une adresse testée par un agent sortait dans l'export, même « sans les secrets ».
 - 36 alertes fournies par Mirador ont la case « seuil » sur leur page, pour tout le parc. Leurs textes ne citent plus un seuil qui peut changer.
 - **Mesures** : aucune série ni requête de plus. **À mettre à jour** : le serveur seulement.
 
-## Jeton d'une adresse testée, cinq endroits de plus (SPEC § 592) **[À valider]**
+## Jeton d'une adresse testée, cinq endroits de plus (SPEC § 592) **[Validé le 02/01]**
 
 - **Défaut corrigé** : le jeton restait visible dans le fichier d'un modèle personnel, les pages des modèles, les tableaux créés à la main, le journal du collecteur et le journal d'audit.
 - Les anciennes lignes du journal d'audit sont nettoyées au premier démarrage.
 - Une alerte garde le nom que vous avez donné au test.
 - **Mesures** : RAM, CPU et disque inchangés (une recherche de texte par étiquette affichée). **À mettre à jour** : le serveur, puis le collecteur.
 
-## Huit retouches de présentation (SPEC § 593) **[À valider]**
+## Huit retouches de présentation (SPEC § 593) **[Validé le 02/01]**
 
 - Conteneurs au téléphone alignés ; chiffres de Cybersécurité sur une ligne, « graves » écrit ; sondes qui vont bien sur une ligne ; « Installer » en blanc ; petits sites côte à côte ; deuxième rangée d'onglets soulignée ; même bandeau de chiffres partout ; même chevron partout.
 - Vérifié sur 11 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px : aucun débordement, aucun défaut de contraste. Impression et contraste élevé regardés.
 - **Mesures** : RAM, CPU et disque inchangés ; feuille de style : +1,4 Ko une fois compressée, deux images de 200 octets. **À mettre à jour** : le serveur seulement.
 
-## Six retouches de présentation, suite (SPEC § 594) **[À valider]**
+## Six retouches de présentation, suite (SPEC § 594) **[Validé le 02/01]**
 
 - Bases de données et Bande passante ont les mêmes chiffres que les autres pages ; « Relire maintenant » identique partout ; recherche pendant la saisie sur Inventaire et Mises à jour système ; filtre choisi entouré ; « + Ajouter un serveur » en haut de Tunnels ; textes d'aide raccourcis.
 - Vérifié sur 8 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px : aucun débordement, aucun défaut de contraste.
 - **Mesures** : RAM, CPU et disque inchangés ; feuille de style : même taille. **À mettre à jour** : le serveur seulement.
 
-## Sept points : unités, chiffres et filtres (SPEC § 595) **[À valider]**
+## Sept points : unités, chiffres et filtres (SPEC § 595) **[Validé le 02/01]**
 
 - Ko, Mo, Go partout (1024) et axes ronds ; place prévue plus juste ; « alertes en cours » dans les Règles ; frise d'incident entière ; bandeau commun sur Disques, Taille des VM et Place à récupérer ; filtres qui agissent au choix ; chemin sur la fiche d'un domaine.
 - **À savoir** : la page Bande passante comptait en 1000, ses volumes s'affichent 2 à 9 % plus petits. La mesure est la même.
 - Vérifié sur 9 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px, à l'impression et en contraste élevé : aucun défaut.
 - **Mesures** : RAM, CPU et disque inchangés ; `graphes.js` : + 0,4 Ko compressé. **À mettre à jour** : le serveur seulement.
 
-## Problèmes cachés et retouches (SPEC § 596) **[À valider]**
+## Problèmes cachés et retouches (SPEC § 596) **[Validé le 02/01]**
 
 - Conflits IPv6 comptés dans le Schéma réseau ; pastille de l'onglet État de Messagerie ; « en échec » sur le bloc Sondes ; quarantaine qui suit le choix ; onglet Système sur une rangée au téléphone ; petits textes.
 - Trouvé en plus : débordement du Schéma réseau au téléphone dans l'apparence Sobre, corrigé.
 - Vérifié sur 6 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px, puis 23 pages au téléphone dans les huit apparences ; impression et contraste élevé.
 - **Mesures** : Messagerie s'ouvre en 2,5 ms ; RAM et disque inchangés. **À mettre à jour** : le serveur seulement.
 
-## Six points, et bibliothèques à jour (SPEC § 597) **[À valider]**
+## Six points, et bibliothèques à jour (SPEC § 597) **[Validé le 02/01]**
 
 - Seul administrateur sans code de secours : signalé en orange ; même chemin en haut pour les webhooks, et pour une machine ou une personne de Cybersécurité ; « Un carré par jour » ; rapports et Échéances plus courts au téléphone ; colonnes vides des Coupures cachées.
 - Bibliothèques Go et outils de contrôle de la CI à leur dernière version ; aucune faille connue ; licences inchangées.
 - Vérifié sur 7 pages, dans les huit apparences de jour et de nuit, à 390, 768, 1024 et 1400 px.
 - **Mesures** (serveur vide, 50 s, avant et après) : calcul 0,4 s et écritures 3,1 Mo dans les deux cas, mémoire 90 puis 86 Mo ; programme du serveur 0,2 Mo plus petit. **À mettre à jour** : le serveur seulement.
 
-## Bouton « Régler » en anglais et chiffres des Sondes (SPEC § 598) **[À valider]**
+## Bouton « Régler » en anglais et chiffres des Sondes (SPEC § 598) **[Validé le 02/01]**
 
 - En anglais, le bouton « Régler » d'une alerte s'appelle « Set up », comme dans l'aide ; les six chiffres de la page Sondes tiennent sur une ligne.
 - Vérifié sur la page Sondes, en français et en anglais, dans les huit apparences de jour et de nuit, à 390, 768, 1024, 1200, 1240 et 1400 px.
@@ -310,90 +310,98 @@
 - **Mesures** : 1,5 ms par minute avec 500 adresses bloquées et 100 attaquants, rien sans attaque ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Mémoire : une date par adresse publiée (2 000 au plus). Disque : quelques octets par blocage.
 - **À mettre à jour** : le serveur seulement.
 
-## Erreur 503 derrière Pangolin, liaison avec Olvid (SPEC § 610) **[À valider]**
+## Erreur 503 derrière Pangolin, liaison avec Olvid (SPEC § 610) **[Validé le 02/01]**
 
 - Guide Pangolin : contrôle de santé à régler pour qu'une mise à jour ne coupe plus la console, et quoi faire si le 503 reste.
 - Olvid : vérifications de connexion espacées, le message « too_many_pings » ne revient plus.
 - **Mesures** : deux petits paquets de moins par minute vers Olvid, RAM et disque inchangés. Daemon disparu : repéré en 10,6 s, comme avant.
 - **À mettre à jour** : le serveur seulement.
 
-## Thèmes plus faciles à trouver (SPEC § 611) **[À valider]**
+## Thèmes plus faciles à trouver (SPEC § 611) **[Validé le 02/01]**
 
 - Menu sous votre nom : lien « Apparence », qui mène aux huit thèmes.
 - « Aller à… » trouve « Apparence (thème) », avec ou sans accent ; Réglages › Interface y renvoie.
 - **Mesures** : rien de plus au serveur (un lien et une ligne de texte) ; RAM, CPU et disque inchangés.
 - **À mettre à jour** : le serveur seulement.
 
-## Revue de bugs du 02/01 : les 3 graves (SPEC § 612) **[À valider]**
+## Revue de bugs du 02/01 : les 3 graves (SPEC § 612) **[Validé le 02/01]**
 
 - Un redémarrage n'efface plus les mesures gardées plus de 7 et 30 jours, ni les logs quand le réglage ne peut pas être lu.
 - `--desinstaller` (agent Linux) va au bout.
 - **Mesures** : une lecture en base au démarrage ; RAM, CPU et disque inchangés.
 - **À mettre à jour** : le serveur. Le script d'installation de l'agent suit la version publiée.
 
-## Thème « Leazone » (SPEC § 613) **[À valider]**
+## Thème « Leazone » (SPEC § 613) **[Validé le 02/01]**
 
 - Neuvième thème : menu bleu nuit, fond gris-bleu pâle, police Atkinson. Dans Mon compte › Apparence.
 - Graphiques aux couleurs de Leazone, avec son dégradé sous une courbe seule.
 - **Mesures** : 33 Ko de police, seulement avec ce thème ; RAM du serveur : deux fois cette taille au plus. CPU et disque inchangés.
 - **À mettre à jour** : le serveur seulement.
 
-## Revue de bugs du 02/01 : les 72 autres (SPEC § 614) **[À valider]**
+## Revue de bugs du 02/01 : les 72 autres (SPEC § 614) **[Validé le 02/01]**
 
 - Agent, scripts, alertes, réglages, sauvegardes, logs et pages corrigés ; chaque correction a son essai.
 - **Mesures** : versions d'avant et d'après côte à côte. Agent, 200 s : 18,6 Mo contre 19,1 Mo, CPU 0,03 %, écritures égales. Serveur vide, 50 s : 18 Mo de mémoire utile dans les deux cas (88 à 93 Mo au total, 1 à 5 Mo d'écart selon le ramasse-miettes), CPU et écritures égaux. Binaires : agent + 16 Ko, serveur + 0,2 Mo. Objectifs tenus.
 - **À mettre à jour** : le serveur, puis les agents et les collecteurs. `mirador-blocage` : réinstaller son script pour garder la liste quand un proxy répond vide.
 
-## Seconde relecture (SPEC § 615) **[À valider]**
+## Seconde relecture (SPEC § 615) **[Validé le 02/01]**
 
 - 36 défauts de plus dans les pages, CrowdSec, le schéma réseau, le journal, la CI et le diagnostic, puis 8 trouvés en relisant les corrections : tous corrigés.
 - **Mesures** : rien de plus pour l'agent ni pour le serveur (mesurés avec le § 614).
 - **À mettre à jour** : le serveur ; les agents pour le diagnostic.
 
-## Le script `mirador-blocage` se met à jour seul (SPEC § 616) **[À valider]**
+## Le script `mirador-blocage` se met à jour seul (SPEC § 616) **[Validé le 02/01]**
 
 - À partir de la version 6, le script arrive avec l'agent signé ; l'assistant root le pose, le script l'essaie puis se remplace. S'il échoue, l'ancien reste.
 - La version du script est écrite dans « Qui lit la liste ». Aide en anglais complétée (thèmes, « État inconnu », sonde renommée).
 - **Mesures** : agent, 10 Ko de plus sur 16 Mo ; assistant root, 10 Ko lus toutes les 15 min, 10 Ko écrits par nouvelle version ; script, 50 ms par lecture au lieu de 40 (hors réseau). Serveur : rien de plus.
 - **À mettre à jour** : le serveur, les agents, puis le script une dernière fois à la main sur chaque VPS (« Comment l'utiliser »).
 
-## Supprimer un groupe avec ce qui ne sert qu'à lui (SPEC § 617) **[À valider]**
+## Supprimer un groupe avec ce qui ne sert qu'à lui (SPEC § 617) **[Validé le 02/01]**
 
 - Maintenances, dépendances, réglages d'agent et modèles du groupe partent avec lui ; la confirmation en donne la liste, le journal garde leur contenu.
 - Comptes limités, règles, tableaux et destinataires : gardés et signalés. Refusé si une machine est, ou va entrer, dans le groupe.
 - **Mesures** : rien de plus en continu (quelques lectures à la suppression). **À mettre à jour** : le serveur.
 
-## Pages rapides sur un gros parc (SPEC § 618) **[À valider]**
+## Pages rapides sur un gros parc (SPEC § 618) **[Validé le 02/01]**
 
 - Les fichiers de mesures sont regroupés (ils restaient par morceaux de 2 h), et les pages lourdes lisent moins.
 - **Mesures** (300 machines, 400 VM, 30 jours) : Taille des VM 25 s → 1,7 s ; Disques 2,6 s → 0,13 s ; Rapport du mois 3,2 s → 0,1 s ; Vue d'ensemble inchangée (0,8 s). Mémoire prise pour ouvrir toutes les pages : 20 Go → 2,1 Go. Disque : 1,3 Go → 0,8 Go. Une fois, au premier démarrage : 40 s de travail en fond, 171 Mo de mémoire au plus fort.
 - **À mettre à jour** : le serveur seulement.
 
-## Fiche d'une adresse IP au téléphone (SPEC § 619) **[À valider]**
+## Fiche d'une adresse IP au téléphone (SPEC § 619) **[Validé le 02/01]**
 
 - Boutons rangés, durée lisible, date de fin toujours visible, champs CrowdSec sur toute la largeur.
 - **Mesures** : rien de plus. **À mettre à jour** : le serveur seulement.
 
-## Page d'une alerte : boutons rangés (SPEC § 620) **[À valider]**
+## Page d'une alerte : boutons rangés (SPEC § 620) **[Validé le 02/01]**
 
 - Deux rangées de boutons au lieu de quatre, chaque lien une seule fois, une phrase juste quand les pages ne sont pas gardées.
 - Quatre informations cachées avec les textes d'aide restent visibles (IPAM, CrowdSec, domaines, flux bloqués).
 - Serveur seulement, aucun calcul en plus.
 
-## Listes plus hautes au téléphone, légendes (SPEC § 621) **[À valider]**
+## Listes plus hautes au téléphone, légendes (SPEC § 621) **[Validé le 02/01]**
 
 - Requêtes HTTP (filtres repliés), CrowdSec (exports dans « ⋯ »), flux bloqués (une rangée de moins).
 - Légendes des tableaux : le nom du conteneur ou de la machine partout.
 - Serveur seulement, aucun calcul en plus.
 
+## Thème Leazone au plus près, icônes de titre, onglets fixes (SPEC § 622) **[À valider]**
+
+- Thème « Leazone » : menu, boutons, tableaux, étiquettes et graphiques dessinés comme dans Leazone (bulle au survol, valeurs en tableau).
+- Une icône devant le titre de chaque page, dans les neuf thèmes.
+- Onglets à la même place d'une vue à l'autre ; bases du système rangées à part.
+- **Mesures** : 0,04 ms par page pour l'icône ; +4,4 Ko de script et de style compressés, gardés par le navigateur ; police de 17 Ko avec ce thème seulement. Mémoire gardée et disque : rien.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608) et 0.64.0 (01/01, SPEC § 609). Le détail des versions est dans les Releases GitHub.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608), 0.64.0 (01/01, SPEC § 609), 0.65.0 (02/01, SPEC § 610 à 615) et 0.66.0 (02/01, SPEC § 616 à 621). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 616 à 621. 0.65.0 publiée le 02/01 (SPEC § 610 à 615).
-- **À valider** : SPEC § 582 à 598, § 610 à 621. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
+- **À publier** : SPEC § 622.
+- **À valider** : SPEC § 622. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01, § 582 à 598 et § 610 à 621 le 02/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

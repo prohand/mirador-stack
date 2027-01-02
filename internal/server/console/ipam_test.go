@@ -128,7 +128,7 @@ func TestIpamInterface(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("activé : %d", code)
 	}
-	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/ipam"`, "192.168.10.0/24", "eth0 de pve1",
+	for _, attendu := range []string{"</span>IPAM</h1>", `href="/ipam"`, "192.168.10.0/24", "eth0 de pve1",
 		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=toutes&amp;type=publiques"`,
 		`href="/ipam/subnet?p=publiques"` /* nombre hors sous-réseau = même liste (SPEC § 230.3) */} {
 		if !strings.Contains(corps, attendu) {

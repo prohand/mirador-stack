@@ -1,10 +1,10 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Onglet « Inventaire » de Machines (demande du 20/12, SPEC § 248.3) :
      matériel et système de chaque machine à agent, lus par l'agent. */}}
-<div class="titre-page titre-court"><div><h1>{{t "Inventaire"}}</h1>
-<p data-zone-recherche="nombres">{{$d.NbAvecInfos}} {{accord $d.NbAvecInfos "machine(s) avec inventaire"}} · {{$d.Modeles}} {{accord $d.Modeles "modèle(s) différent(s)"}}</p></div>
+<div class="titre-page titre-court"><h1>{{t "Inventaire"}}</h1>
 <div class="actions" data-zone-recherche="export"><a class="bouton secondaire" href="/inventory?format=csv{{with $d.Recherche}}&amp;q={{.}}{{end}}{{with $d.Heure}}&amp;heure={{.}}{{end}}">{{t "Exporter (CSV)"}}</a></div></div>
 {{template "onglets-machines" (dict "Actif" "inventaire" "N" $.NbMajSecurite "Admin" $.Admin)}}
+<p class="sous" data-zone-recherche="nombres">{{$d.NbAvecInfos}} {{accord $d.NbAvecInfos "machine(s) avec inventaire"}} · {{$d.Modeles}} {{accord $d.Modeles "modèle(s) différent(s)"}}</p>
 <p class="sous">{{t "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu."}} {{t "Windows : lu dans le registre, de la même façon."}}</p>
 <div data-zone-recherche="systemes">{{with $d.Systemes}}<p class="puces-systemes">{{range .}}<span class="pastille">{{.Texte}} · {{.N}}</span> {{end}}</p>{{end}}</div>
 {{with $d.APrevoir}}<section class="carte" id="echeances"><h2>{{ic "calendrier"}}{{t "Garantie et fin de support"}} ({{len .}})</h2>

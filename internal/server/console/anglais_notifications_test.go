@@ -23,7 +23,7 @@ func TestAnglaisNotifications(t *testing.T) {
 	b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}})
 
 	_, page, _ := b.get(cl, "/settings/notifications")
-	for _, attendu := range []string{"<h1>Notifications</h1>", "Primary channel", "Backup channel", "When to notify",
+	for _, attendu := range []string{"</span>Notifications</h1>", "Primary channel", "Backup channel", "When to notify",
 		"Weekly summary", "To get started", "Add a channel", "Restore default values", `every <select name="resume_jour"`, `<option value="1" selected>Monday</option>`} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("Notifications : %q absent", attendu)
@@ -38,7 +38,7 @@ func TestAnglaisNotifications(t *testing.T) {
 	// Modèles des messages : interface en anglais ; aperçu et point de
 	// départ dans la langue des messages (français par défaut, puis anglais).
 	_, page, _ = b.get(cl, "/settings/notifications/templates")
-	for _, attendu := range []string{"<h1>Message templates</h1>", "Template \"Alert\"", "Preview (sample alerts)", "depuis"} {
+	for _, attendu := range []string{"</span>Message templates</h1>", "Template \"Alert\"", "Preview (sample alerts)", "depuis"} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("Modèles : %q absent", attendu)
 		}

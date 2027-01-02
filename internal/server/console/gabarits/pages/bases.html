@@ -40,10 +40,18 @@
 <div class="mail-commande"><button type="button" class="secondaire petit" data-copier="#cache-{{$i}}">{{t "Copier"}}</button><pre class="journal-tache" id="cache-{{$i}}">{{$b.Script}}</pre></div>
 <p class="aide"><small>{{t "Le mot de passe de Redis est lu sur la machine et donné à l'exporteur, à côté : Mirador ne le voit pas."}}</small></p>{{else}}<p>{{t $b.Empechement}}</p>{{end}}
 <p><a href="{{$b.Lien}}">{{t "Voir le conteneur"}}</a></p></details>{{end}}</div></details>{{end}}
-{{if or $d.Fichiers $d.Petits $d.NonCherchees}}<section class="carte" id="fichiers"><h2>{{ic "fichier"}}{{t "Bases en fichier : SQLite et DuckDB"}}</h2>
+{{if or $d.Fichiers $d.Petits $d.Systeme $d.NonCherchees}}<section class="carte" id="fichiers"><h2>{{ic "fichier"}}{{t "Bases en fichier : SQLite et DuckDB"}}</h2>
 <p class="aide"><small>{{t "Trouvées par l'agent parmi les fichiers ouverts, toutes les 15 minutes. Il lit la taille et les 16 premiers octets, jamais les données."}}</small></p>
 {{with $d.Fichiers}}{{template "bases-fichier" .}}{{end}}
 {{with $d.Petits}}<details class="base-tailles"{{if not $d.Fichiers}} open{{end}}><summary>{{tf "Petites bases, moins de 1 Mo (%d)" (len .)}}</summary>{{template "bases-fichier" .}}</details>{{end}}
+{{with $d.Systeme}}<details class="base-tailles" id="bases-systeme"><summary>{{tf "Bases du système (%d)" (len .)}}</summary>
+<p class="aide"><small>{{t "Caches et outils du système : firmware, paquets… Rien à sauvegarder à part. Elles ne sont pas comptées en haut de la page."}}</small></p>
+<div class="defile"><table class="table-bases-fichier" data-cartes><thead><tr><th>{{t "Base"}}</th><th>{{t "Machines"}}</th><th>{{t "Utilisée par"}}</th><th class="nombre">{{t "Taille en tout"}}</th></tr></thead><tbody>
+{{range .}}<tr><td><strong>{{.Nom}}</strong> <small class="doux">{{.Moteur}}</small><br><small class="doux chemin-base">{{.Dossier}}</small></td>
+<td data-tri="{{len .Machines}}">{{if gt (len .Machines) 3}}<details><summary>{{tf "%d machines" (len .Machines)}}</summary>{{motsMachines .Machines}}</details>{{else}}{{motsMachines .Machines}}{{end}}</td>
+<td>{{with .Programme}}{{.}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre" data-tri="{{.Octets}}">{{taille .Octets}}</td></tr>
+{{end}}</tbody></table></div></details>{{end}}
 {{with $d.NonCherchees}}<details class="base-tailles" id="non-cherchees"><summary>{{tf "Pas cherchées, ou pas partout : %d machine(s)" (len .)}}</summary>
 <p>{{t "Une base de ces machines peut manquer ici. C'est l'assistant root qui regarde les fichiers ouverts."}}</p>
 <ul>{{range .}}<li><span><a href="{{lienMachine .Machine}}">{{.Machine}}</a></span><small>{{t .Raison}}{{with .Refus}} ({{tf "%d programme(s) pas regardé(s)" .}}){{end}}</small></li>{{end}}</ul>
