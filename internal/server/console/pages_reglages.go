@@ -1139,7 +1139,10 @@ func (c *Console) postAgents(q *req) {
 					if ch.Nom == "masquage_perso" {
 						sep = "\n"
 					}
-					var l []string
+					l := []string{}
+					if v == q.T("rien") {
+						v = "" // liste vide réglée ici : rien n'est hérité
+					}
 					for _, e := range strings.Split(v, sep) {
 						if e = strings.TrimSpace(e); e != "" {
 							l = append(l, e)
