@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"io"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,6 +24,11 @@ import (
 // « WARNINGS: n », ou le message d'erreur. Seule la fin du fichier est lue
 // (256 Kio) : la dernière exécution de chaque tâche y est. Aucun programme
 // lancé, aucune écriture.
+//
+// Proxmox met de côté un journal devenu gros (« index.1 », « archive.1 ») et
+// en commence un vide : la fin de l'ancien est lue aussi, tant que le nouveau
+// fait moins de 256 Kio. Sinon la dernière sauvegarde disparaissait jusqu'à la
+// suivante.
 
 // TacheProxmox : dernière exécution d'une tâche.
 type TacheProxmox struct {
@@ -46,6 +52,10 @@ var (
 const (
 	finLueTaches = 256 << 10 // octets lus à la fin du fichier
 	maxTaches    = 60        // tâches gardées par fichier
+	// agePrecedent : plus vieux, dans le journal mis de côté : pas repris (un
+	// travail supprimé depuis longtemps ne revient pas). Un peu plus d'un
+	// mois, pour une sauvegarde mensuelle.
+	agePrecedent = 40 * 24 * time.Hour
 )
 
 // typesSuivis : types de tâches retenus, par source.
@@ -58,14 +68,48 @@ var typesSuivis = map[string]map[string]bool{
 // lireTachesProxmox : tâches des deux fichiers (absents hors Proxmox : rien).
 func lireTachesProxmox() []TacheProxmox {
 	var out []TacheProxmox
+	maintenant := time.Now()
 	for _, f := range []struct{ chemin, source string }{{indexPVE, "pve"}, {archivePBS, "pbs"}} {
-		if b, err := lireFin(f.chemin, finLueTaches); err == nil {
-			out = append(out, analyserTaches(b, f.source)...)
-		}
+		out = append(out, analyserTaches(lireJournalTaches(f.chemin, maintenant), f.source)...)
 	}
-	completerSauvegardes(out, time.Now())
+	completerSauvegardes(out, maintenant)
 	completerPBS(out) // SPEC § 95
 	return out
+}
+
+// lireJournalTaches : fin du journal, précédée de la fin de celui mis de côté
+// s'il reste de la place (256 Kio en tout). Le journal en cours est lu en
+// premier : s'il est mis de côté entre les deux lectures, rien ne manque, et
+// une ligne lue deux fois ne compte qu'une fois (analyserTaches).
+func lireJournalTaches(chemin string, maintenant time.Time) []byte {
+	b, _ := lireFin(chemin, finLueTaches)
+	reste := int64(finLueTaches - len(b))
+	if reste <= 0 {
+		return b
+	}
+	info, err := os.Lstat(chemin + ".1")
+	if err != nil || maintenant.Sub(info.ModTime()) > agePrecedent {
+		return b
+	}
+	avant, err := lireFin(chemin+".1", reste)
+	if err != nil {
+		return b
+	}
+	var out []byte
+	for l := range bytes.Lines(avant) {
+		if t, ok := finTache(l); ok && maintenant.Sub(t) <= agePrecedent {
+			out = append(append(out, bytes.TrimRight(l, "\r\n")...), '\n')
+		}
+	}
+	return append(out, b...)
+}
+
+// finTache : heure de fin d'une ligne « UPID:…: <fin> <statut> ».
+func finTache(l []byte) (time.Time, bool) {
+	_, suite, ok := bytes.Cut(l, []byte(": "))
+	fin, _, _ := bytes.Cut(suite, []byte(" "))
+	s, err := strconv.ParseInt(string(fin), 16, 64)
+	return time.Unix(s, 0), ok && err == nil && bytes.HasPrefix(l, []byte("UPID:"))
 }
 
 // lireFin : les n derniers octets d'un fichier (sans suivre de lien). Le
