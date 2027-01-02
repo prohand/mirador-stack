@@ -7,6 +7,8 @@
 //   node essai.js ADRESSE FICHIER_DU_SECRET_2FA NAVIGATEUR...
 //   node essai.js 127.0.0.1:18080 /tmp/secret firefox webkit
 //
+// DEMO_OIDC=http://localhost:18444,https://127.0.0.1:18443 : essaie aussi la
+// connexion unique avec un fournisseur d'un autre site (SPEC § 625).
 // CAPTURES=dossier : garde aussi une image de chaque page.
 //
 // Liste tous les défauts trouvés, puis sort en erreur (code 1) s'il y en a.
@@ -24,6 +26,10 @@ const controles = require("./controles.js");
 
 const [adresse, fichierSecret, ...navigateurs] = process.argv.slice(2);
 const captures = process.env.CAPTURES || "";
+// DEMO_OIDC=FOURNISSEUR,INTERFACE, donné aussi à la démonstration : essai de la
+// connexion unique. Le fournisseur (http://localhost:…) est un autre site que
+// l'interface (https://127.0.0.1:…). Absent : cet essai est sauté.
+const [fournisseur, interfaceSSO] = (process.env.DEMO_OIDC || "").split(",");
 const [hote, port] = adresse.split(":");
 
 // Pages principales. S'y ajoutent la fiche d'une alerte et celle d'un incident,
@@ -77,7 +83,7 @@ function ouvrirHTTPS() {
     q.pipe(suite);
   });
   serveur.on("session", (x) => { sessions.add(x); x.on("close", () => sessions.delete(x)); });
-  return new Promise((ok) => serveur.listen(0, "127.0.0.1", () => ok(serveur)));
+  return new Promise((ok) => serveur.listen(interfaceSSO ? Number(new URL(interfaceSSO).port) : 0, "127.0.0.1", () => ok(serveur)));
 }
 
 // Code 2FA de l'heure donnée (RFC 6238).
@@ -103,7 +109,47 @@ async function attendreDemo() {
   throw new Error("la démonstration ne répond pas");
 }
 
+// fauxFournisseur : connexion unique (OpenID Connect) réduite au nécessaire.
+// qui : la personne qui se connecte ; page : il montre sa page avec un bouton
+// (sinon il renvoie aussitôt, comme quand on y est déjà connecté).
+const sso = { qui: {}, page: true, nonce: "" };
+function fauxFournisseur() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const b64 = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
+  const json = (r, x) => { r.writeHead(200, { "Content-Type": "application/json" }); r.end(JSON.stringify(x)); };
+  const serveur = http.createServer((q, r) => {
+    const u = new URL(q.url, fournisseur);
+    if (u.pathname === "/.well-known/openid-configuration") {
+      json(r, { issuer: fournisseur, authorization_endpoint: fournisseur + "/auth", token_endpoint: fournisseur + "/token", jwks_uri: fournisseur + "/jwks" });
+    } else if (u.pathname === "/jwks") {
+      json(r, { keys: [{ ...publicKey.export({ format: "jwk" }), kid: "essai", alg: "RS256", use: "sig" }] });
+    } else if (u.pathname === "/token") {
+      q.resume();
+      const t = Math.floor(Date.now() / 1000);
+      const corps = b64({ alg: "RS256", kid: "essai" }) + "." + b64({ iss: fournisseur, aud: "mirador", iat: t, exp: t + 300, nonce: sso.nonce, ...sso.qui });
+      json(r, { access_token: "essai", token_type: "Bearer", id_token: corps + "." + crypto.sign("sha256", Buffer.from(corps), privateKey).toString("base64url") });
+    } else if (u.pathname === "/auth" || u.pathname === "/ok") {
+      if (u.searchParams.has("nonce")) { sso.nonce = u.searchParams.get("nonce"); }
+      const etat = encodeURIComponent(u.searchParams.get("state"));
+      if (u.pathname === "/auth" && sso.page) {
+        r.writeHead(200, { "Content-Type": "text/html" });
+        r.end(`<!doctype html><title>Fournisseur</title><a id="ok" href="/ok?state=${etat}">Continuer</a>`);
+      } else { r.writeHead(302, { Location: `${interfaceSSO}/login/oidc/callback?code=essai&state=${etat}` }); r.end(); }
+    } else { r.writeHead(404); r.end(); }
+  });
+  return new Promise((ok) => serveur.listen(Number(new URL(fournisseur).port), "localhost", () => ok(serveur)));
+}
+
 let dernierPas = 0;
+// codeSuivant : tape le prochain code 2FA jamais servi.
+async function codeSuivant(p, champ, secret) {
+  for (;;) {
+    const pas = Math.floor(Date.now() / 30000);
+    const choisi = Math.max(pas, dernierPas + 1);
+    if (choisi <= pas + 1) { dernierPas = choisi; await p.fill(champ, code2FA(secret, choisi)); return; }
+    await p.waitForTimeout(1000);
+  }
+}
 // connecter : par le vrai formulaire. Un code 2FA ne sert qu'une fois : chaque
 // navigateur prend le suivant (le serveur accepte 30 s d'avance).
 async function connecter(contexte, base, secret) {
@@ -113,12 +159,7 @@ async function connecter(contexte, base, secret) {
   await p.fill("[name=mot_de_passe]", "une longue phrase de passe");
   await p.click("form button:not([type=button])");
   await p.waitForSelector("[name=code]");
-  for (;;) {
-    const pas = Math.floor(Date.now() / 30000);
-    const choisi = Math.max(pas, dernierPas + 1);
-    if (choisi <= pas + 1) { dernierPas = choisi; await p.fill("[name=code]", code2FA(secret, choisi)); break; }
-    await p.waitForTimeout(1000);
-  }
+  await codeSuivant(p, "[name=code]", secret);
   await p.keyboard.press("Enter");
   await p.waitForURL((u) => !u.pathname.startsWith("/login"));
   await p.close();
@@ -570,6 +611,45 @@ async function gestes(nav, navigateur, etat, base, alerte) {
   await contexte.close();
 }
 
+// connexionUnique : le fournisseur est un autre site ; au retour, le navigateur
+// n'envoie pas le cookie de Mirador (SameSite=Strict), et la page de connexion
+// revenait (SPEC § 625).
+async function connexionUnique(nav, navigateur, etat, base, secret) {
+  const lecture = { sub: "essai-lecture", preferred_username: "sso-lecture" };
+  for (const [cas, page, qui, arrivee] of [
+    ["lecture", true, lecture, "/"],
+    ["lecture, renvoi aussitôt", false, lecture, "/"],
+    ["administrateur", true, { sub: "essai-admin", preferred_username: "sso-admin", groups: ["admins"] }, "/login/2fa-setup"],
+    ["lier son compte", true, { sub: "essai-lier", preferred_username: "admin" }, "/account"]]) {
+    const ou = `connexion unique, ${cas}`, lier = arrivee === "/account";
+    const contexte = await navigateur.newContext({ storageState: lier ? etat : undefined, ignoreHTTPSErrors: true, locale: "fr-FR" });
+    const p = await contexte.newPage();
+    p.setDefaultTimeout(15000);
+    Object.assign(sso, { qui, page });
+    try {
+      await p.goto(base + (lier ? "/account" : "/login"));
+      if (lier) {
+        // Les deux gestes de la page, refaits ici : le premier navigateur a déjà
+        // lié ce compte, le bouton n'y est plus pour le second.
+        await p.evaluate(() => {
+          const f = document.createElement("form");
+          f.method = "post"; f.action = "/account/oidc"; f.id = "essai-lier";
+          f.append(document.querySelector("main input[name=csrf]").cloneNode(), Object.assign(document.createElement("input"), { name: "code" }), document.createElement("button"));
+          document.querySelector("main").prepend(f);
+        });
+        await codeSuivant(p, "#essai-lier [name=code]", secret);
+        await Promise.all([p.waitForEvent("load"), p.click("#essai-lier button")]);
+        await p.evaluate(() => { location.href = "/account/oidc"; });
+      } else { await p.click('a[href^="/login/oidc"]'); }
+      if (page) { await p.click("#ok"); }
+      await p.waitForURL((u) => u.origin === base && u.pathname === arrivee);
+      if (lier) { await p.waitForSelector("main > .message >> text=Compte lié"); }
+      console.log(`${nav} ${ou} : bon`);
+    } catch (e) { defaut(nav, ou, `${e.message.slice(0, 500)}\n  page : ${p.url().split("?")[0]}`); }
+    await contexte.close();
+  }
+}
+
 // notificationTouchee : sw.js avec de fausses fenêtres (un navigateur piloté ne
 // peut pas toucher une notification). Rend ce qu'il a fait.
 async function notificationTouchee(code, lien, adresses) {
@@ -587,7 +667,7 @@ async function notificationTouchee(code, lien, adresses) {
   if (captures) { fs.mkdirSync(captures, { recursive: true }); }
   const secret = await attendreDemo(), serveur = await ouvrirHTTPS();
   const base = "https://127.0.0.1:" + serveur.address().port;
-  const ouverts = [];
+  const ouverts = [], idp = fournisseur ? await fauxFournisseur() : null;
   // Notification touchée : la fenêtre déjà sur cette page, sinon une nouvelle ;
   // jamais l'écran mural ni une page ouverte ailleurs (SPEC § 625).
   const sw = await (await fetch(`http://${adresse}/sw.js`)).text();
@@ -613,6 +693,11 @@ async function notificationTouchee(code, lien, adresses) {
   await cx.close();
   // Gestes : un navigateur après l'autre, ils changent la même alerte et le même compte.
   for (const o of ouverts) { await gestes(o.nav, o.navigateur, o.etat, base, o.alerte); }
+  if (idp) {
+    for (const o of ouverts) { await connexionUnique(o.nav, o.navigateur, o.etat, base, secret); }
+    idp.closeAllConnections();
+    idp.close();
+  }
   await Promise.all(ouverts.map(async (o) => {
     const pages = [...PAGES, o.alerte, o.incident];
     await Promise.all(LARGEURS.map((l) => passerLesPages(o.nav, o.navigateur, o.etat, base, l, pages)));
