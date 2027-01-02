@@ -37,8 +37,8 @@ Les fiches suivent aussi. Pendant une panne, vous pouvez garder ouverte la fiche
 état, sa courbe et sa prise en charge restent à jour. Il en va de même pour l'état, les alertes et les valeurs d'une
 machine, d'une sonde, d'un conteneur ou d'une application.
 
-Tant que vous êtes en train de saisir, de sélectionner du texte ou qu'une case est cochée, rien ne bouge : la mise à
-jour attend.
+Tant que vous êtes en train de saisir, de sélectionner du texte, de donner un code 2FA ou qu'une case est cochée, rien
+ne bouge : la mise à jour attend.
 
 Sur la page Conteneurs, le processeur et la mémoire changent chaque seconde. Le bouton « En direct » met l'affichage
 en pause. S'il n'apparaît pas, l'agent de la machine est plus ancien que la version 0.52.0.
@@ -730,6 +730,9 @@ Un administrateur ouvre d'abord le canal dans Réglages › Notifications › Ap
 
 Chaque personne abonne ensuite ses appareils dans « Mon compte », bloc « Notifications sur cet appareil ». Il faut un
 code 2FA ou le mode administration, et un compte peut avoir dix appareils au plus.
+
+Toucher une notification montre la fenêtre déjà ouverte sur cette alerte, sinon en ouvre une. Vos autres fenêtres et
+l'écran mural ne changent pas.
 
 **iPhone et iPad.** Installez d'abord Mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis activez
 les notifications depuis l'application. Il faut iOS 16.4 ou plus récent.

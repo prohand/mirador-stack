@@ -36,7 +36,7 @@ Detail pages keep up too. During an outage, you can leave the page of the alert 
 and acknowledgement stay current. The same goes for the status, alerts and values of a machine, a probe, a container
 or an application.
 
-While you're typing, selecting text or have a box ticked, nothing moves: the update waits.
+While you're typing, selecting text, entering a 2FA code or have a box ticked, nothing moves: the update waits.
 
 On the Containers page, CPU and memory change every second. The “Live” button pauses the display. If you don't see it,
 the machine's agent is older than version 0.52.0.
@@ -710,6 +710,9 @@ First, an administrator opens the channel in Settings › Notifications › Appl
 
 Then each person subscribes their own devices in “My account”, under “Notifications on this device”. It takes a 2FA
 code or admin mode, and an account can have ten devices at most.
+
+Tapping a notification shows the window already open on that alert, or opens a new one. Your other windows and the wall
+display don't change.
 
 **iPhone and iPad.** First add Mirador to the home screen (Share › Add to Home Screen), then turn notifications on
 from the app. You need iOS 16.4 or newer.

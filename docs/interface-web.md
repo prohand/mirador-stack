@@ -305,7 +305,7 @@ conteneurs et les onduleurs. Vous pouvez [les modifier et créer les vôtres](#m
 Le bouton « Écran mural » de la page Tableaux, ou l'adresse `/wall`, ouvre une page faite pour un écran au mur : le
 bandeau de la vue d'ensemble, les machines à regarder en tête, des jauges, et le texte des alertes dans les tuiles.
 Tout tient à l'écran, même avec des centaines de machines. Un bouton passe en plein écran, et `/wall?site=…` se limite
-à un site.
+à un site. Après une mise à jour du serveur, l'écran se recharge tout seul.
 
 ### Infrastructure
 
@@ -501,7 +501,7 @@ La page tient en six cartes, avec une ligne par page et l'essentiel de son état
   apparence).
 - **Accès** : utilisateurs, sécurité (sessions, verrouillage, liste d'adresses), connexion unique, journal d'audit.
   Pour un compte « lecture », l'audit remplace par « ••• » les boîtes, adresses IP et comptes venus des pages
-  réservées aux administrateurs.
+  réservées aux administrateurs. De vos expressions de masquage des logs, il ne voit que le nombre.
 - **Inventaire** : sites, types et groupes, éléments et étiquettes, configuration et mises à jour des agents.
 
 #### Santé de Mirador
