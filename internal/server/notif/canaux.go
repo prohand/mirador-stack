@@ -1011,6 +1011,25 @@ func (e *email) session(ctx context.Context) (*smtp.Client, error) {
 	return c, nil
 }
 
+// sujetMail : sujet d'un mail sans modèle.
+func sujetMail(m *Message, l i18n.Langue) string {
+	sujet := "[Mirador] "
+	if t := m.titreSite(l); t != "" {
+		sujet += t
+	} else if len(m.Actives) > 0 {
+		sujet += m.Actives[0].Gravite + " " + libelleL(l, m.Actives[0].Regle) + " " + m.Actives[0].Machine()
+	} else if len(m.Resolues) > 0 {
+		sujet += i18n.Tf(l, "résolu %s", libelleL(l, m.Resolues[0].Regle)) + " " + m.Resolues[0].Machine()
+	} else { // message de Mirador lui-même : sa première ligne
+		t, _, _ := strings.Cut(strings.TrimSpace(m.Systeme), "\n")
+		if r := []rune(t); len(r) > 120 {
+			t = string(r[:119]) + "…"
+		}
+		sujet += strings.TrimSpace(t)
+	}
+	return sujet
+}
+
 func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	o.HTML, o.Max = false, 64<<10
 	c, err := e.session(ctx)
@@ -1037,14 +1056,7 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if len(a) == 0 {
 		return err
 	}
-	sujet := "[Mirador] "
-	if t := m.titreSite(o.Langue); t != "" {
-		sujet += t
-	} else if len(m.Actives) > 0 {
-		sujet += m.Actives[0].Gravite + " " + libelleL(o.Langue, m.Actives[0].Regle) + " " + m.Actives[0].Machine()
-	} else if len(m.Resolues) > 0 {
-		sujet += i18n.Tf(o.Langue, "résolu %s", libelleL(o.Langue, m.Resolues[0].Regle)) + " " + m.Resolues[0].Machine()
-	}
+	sujet := sujetMail(m, o.Langue)
 	id := make([]byte, 12)
 	_, _ = rand.Read(id)
 	hote, _, _ := net.SplitHostPort(e.cfg.Serveur)

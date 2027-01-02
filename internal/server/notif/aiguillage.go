@@ -643,6 +643,9 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 		trier(toujours)
 		trier(resolues)
 		m.Actives, m.Nouvelles, m.Resolues = append(nouvelles, toujours...), len(nouvelles), resolues
+		for _, a := range toujours { // ce message les rappelle déjà
+			delete(g.aRappeler, a.ID)
+		}
 	case len(toujours) > 0 && g.aEscalader(toujours, route, t):
 		// Escalade : pas prises en charge à temps → aussi au canal de secours.
 		for _, a := range toujours {
