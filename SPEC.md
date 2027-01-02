@@ -2459,6 +2459,7 @@ Demande du 02/01 : « Dans la partie sauvegarde tu peux rajouter le pruning, les
 - **Travail disparu** : trop vieux alors qu'un autre du même genre tourne sur le même datastore, il n'est plus montré. Une vérification lancée à la main puis refaite non plus.
 - **Trop ancien** : vérification et élagage après 35 jours, nettoyage après 8 jours. L'élagage compte aussi dans la pastille de l'onglet et le rapport de la semaine.
 - **Onglet Sauvegardes** : une ligne de rappel avec l'état des trois, et un lien.
+- **Nettoyage** : nommé « Nettoyage (garbage collector) », « Nettoyage (GC) » en titre de colonne. Demande du 02/01 « Ajoute le garbage collector aussi » : il était là, mais pas reconnu sous « Nettoyage ».
 - **Chiffres de PBS** : « 345,6 Go (7,39 %) » au lieu de « 345.6 GiB (7.39%) », aussi dans Tâches planifiées.
 - **Impression** : en « Ardoise » de nuit, les titres de colonnes sortaient en gris pâle sur toutes les pages ; corrigé.
 

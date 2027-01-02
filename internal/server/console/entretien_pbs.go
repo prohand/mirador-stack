@@ -27,7 +27,7 @@ var seuilsEntretien = map[string]time.Duration{
 var ordreEntretien = []string{taches.EntretienVerif, taches.EntretienElagage, taches.EntretienGC}
 
 var nomsEntretien = map[string]string{
-	taches.EntretienVerif: "Vérification", taches.EntretienElagage: "Élagage (prune)", taches.EntretienGC: "Nettoyage",
+	taches.EntretienVerif: "Vérification", taches.EntretienElagage: "Élagage (prune)", taches.EntretienGC: "Nettoyage (garbage collector)",
 }
 
 // ligneEntretien : un travail d'entretien d'un datastore.

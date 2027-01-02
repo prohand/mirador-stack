@@ -209,7 +209,6 @@
   "Ne plus signaler cette machine": "Stop reporting this machine",
   "ne rien changer": "change nothing",
   "ne se remplit pas": "not filling up",
-  "Nettoyage": "Clean-up",
   "nettoyage ancien": "old cleanup",
   "nettoyage en échec": "cleanup failed",
   "Ni sauvegarde sur la machine, ni fichier de sauvegarde contrôlé, ni VM du même nom dans une sauvegarde Proxmox. « Ne pas surveiller » pour celles qui n'en ont pas besoin (simple information : pas d'alerte).": "No backup on the machine, no checked backup file, no VM with the same name in a Proxmox backup. \"Do not monitor\" for those that do not need one (information only: no alert).",
@@ -405,5 +404,7 @@
   "Dernière suppression des vieilles copies (prune)": "Last removal of old copies (prune)",
   "Aucun élagage vu dans PBS. Proxmox VE peut aussi supprimer les vieilles copies, avec la rétention du travail de sauvegarde.": "No pruning seen in PBS. Proxmox VE can also remove old copies, with the retention of the backup job.",
   "élagage en échec": "pruning failed",
-  "élagage ancien": "old pruning"
+  "élagage ancien": "old pruning",
+  "Nettoyage (garbage collector)": "Garbage collection",
+  "Nettoyage (GC)": "Garbage collection"
 }

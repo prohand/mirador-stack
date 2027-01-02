@@ -1881,7 +1881,7 @@ The *SauvegardePBSAncienne* alert is sent when a group has had no complete backu
 set 180 hours with “Set up”, on the alert's page. After 8 days the group is considered abandoned (a deleted VM, for example) and the alert
 stops.
 
-Verification, pruning and clean-up are in **Backups › Storage**, **Datastore upkeep** block: last run, copies verified,
+Verification, pruning and garbage collection are in **Backups › Storage**, **Datastore upkeep** block: last run, copies verified,
 removed and kept, space freed. If a verification fails, the VMs whose copy is damaged are named. “Track” sends an alert if a
 job fails or stops running. Prunes started by Proxmox VE, VM by VM, take one line per datastore.
 

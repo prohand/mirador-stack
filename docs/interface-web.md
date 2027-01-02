@@ -405,7 +405,7 @@ La liste se filtre par site ou sur « En problème ». Les onglets donnent ensui
 - **Copies par VM** : la dernière copie de chaque VM ou machine, où elle est, et combien il y en a.
 - **Hors du site** : ce qui n'a pas de copie ailleurs. [Aide](aide.md#hors-site)
 - **Stockage** : la place des datastores Proxmox Backup Server, leur dernière vérification, leur dernier élagage et leur
-  dernier nettoyage ; dessous, **Entretien des datastores** donne le résultat de chaque travail.
+  dernier nettoyage (garbage collector) ; dessous, **Entretien des datastores** donne le résultat de chaque travail.
   Un cache S3 est reconnu.
 - **Essais** : les restaurations que vous avez testées, avec un rappel pour recommencer.
 

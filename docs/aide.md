@@ -1937,7 +1937,7 @@ L'alerte *SauvegardePBSAncienne* part quand un groupe n'a pas de sauvegarde comp
 une fois par semaine, mettez 180 heures avec « Régler », sur la page de l'alerte. Au-delà de 8 jours, le groupe est considéré comme abandonné (VM
 supprimée, par exemple) et l'alerte s'arrête.
 
-La vérification, l'élagage et le nettoyage sont dans **Sauvegardes › Stockage**, bloc **Entretien des datastores** : dernier
+La vérification, l'élagage (prune) et le nettoyage (garbage collector) sont dans **Sauvegardes › Stockage**, bloc **Entretien des datastores** : dernier
 passage, copies vérifiées, supprimées et gardées, place libérée. Si une vérification échoue, les VM dont la copie est abîmée
 sont nommées. « Suivre » envoie une alerte si un travail échoue ou ne tourne plus. Les élagages lancés par Proxmox VE, VM par
 VM, tiennent en une ligne par datastore.

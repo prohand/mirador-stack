@@ -252,7 +252,7 @@ func TestDemoInterface(t *testing.T) {
 				il   time.Duration
 				code int
 				res  [][2]string
-			}{{"garbage_collection store1", 4 * time.Hour, 0, [][2]string{{"Place libérée", "12.3 GiB"}, {"Place sur le disque", "345.6 GiB (7.39%)"}, {"Facteur de déduplication", "13.53"}}},
+			}{{"garbage_collection store1", 4 * time.Hour, 0, [][2]string{{"Place libérée", "12.3 GiB"}, {"En attente de suppression", "1.2 GiB"}, {"Place sur le disque", "345.6 GiB (7.39%)"}, {"Facteur de déduplication", "13.53"}}},
 				{`syncjob \x2d:store1:s3\x2doffsite::s\x2d1a2b3c4d\x2d5e6f`, 2 * time.Hour, 0, nil},
 				{"prunejob store1:s-9f8e", 5 * time.Hour, 0, [][2]string{{"Sauvegardes supprimées", "12"}, {"Sauvegardes gardées", "310"}}},
 				{"verificationjob store1:v-1a2b", 3 * time.Hour, 1, [][2]string{{"Archives vérifiées", "48"}, {"Erreurs de vérification", "2"}}}} {
