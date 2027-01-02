@@ -446,7 +446,7 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await p.waitForFunction(() => window.fauxFlux.length > 0);
     const vu = await p.evaluate(async () => {
       const dernier = () => window.fauxFlux[window.fauxFlux.length - 1], t = Date.now();
-      const l = (n) => ({ t: t + n * 1000, m: "web1", s: "site.example.org", me: "GET", ch: "/p" + n, c: 200, d: 0.1, o: 10, cl: "192.0.2.4", l: "Chrome" });
+      const l = (n) => ({ t: t + n * 1000, m: "web1", s: "site.example.org", me: "GET", ch: "/p" + n, c: 200, d: 0.1, o: 10, cl: "192.0.2.4", l: "Chrome,=1+1" });
       dernier().emettre("debut", { machines: ["web1"], max: 900, lignes: [l(1), l(2)] });
       document.querySelector("[data-rq-pause]").click();
       dernier().emettre("point", { n: 2, vues: 2, lignes: [l(3), l(4)] });
@@ -465,6 +465,7 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     const [fichier] = await Promise.all([p.waitForEvent("download"), p.click("[data-rq-csv]")]);
     const csv = fs.readFileSync(await fichier.path(), "utf8").split("\r\n");
     if (!/^.?Heure;Machine;Site;Méthode;/.test(csv[0]) || !/;web1;site\.example\.org;GET;\/p1;200;100;/.test(";" + csv[1].replace(/^[^;]*;/, ""))) { throw new Error("export : " + csv.slice(0, 2).join(" / ")); }
+    if (!csv[1].includes("Chrome,'=1+1")) { throw new Error("formule laissée dans l'export : " + csv[1]); }
   });
   // Mise à jour en fond (SPEC § 625) : jamais pendant une saisie, une lecture
   // ou une recherche. enFond : ce que la page relue en fond reçoit à la place.

@@ -172,8 +172,8 @@ func TestNettoyerRequeteEtCSV(t *testing.T) {
 	if _, err := nettoyerRequete("host=%22%3E"); err == nil {
 		t.Error("valeur piégée acceptée")
 	}
-	for entree, attendu := range map[string]string{"=1+2": "'=1+2", "@SOMME": "'@SOMME", "-x": "'-x", "normal": "normal", "": ""} {
-		if g := celluleCSV(entree); g != attendu {
+	for entree, attendu := range map[string]string{"=1+2": "'=1+2", "@SOMME": "'@SOMME", "-x": "'-x", "a,=1": "a,'=1", "a;@b": "a;'@b", "normal": "normal", "": ""} {
+		if g := csvSur(entree); g != attendu {
 			t.Errorf("%q → %q", entree, g)
 		}
 	}

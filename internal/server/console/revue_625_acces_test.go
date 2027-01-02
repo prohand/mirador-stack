@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"html"
 	"io"
@@ -13,8 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/crowdsec/fausselapi"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/secrets"
 )
@@ -274,5 +277,48 @@ func TestExpressionsDeMasquageReservees(t *testing.T) {
 	}
 	if _, trouve, _ = b.get(adm, "/audit.csv?q="+secret); !strings.Contains(trouve, secret) {
 		t.Error("l'administrateur ne la trouve plus")
+	}
+}
+
+// Exports CrowdSec lus case par case : aucune formule pour un tableur, quel
+// que soit le signe où il coupe les colonnes, et jamais le mot de passe.
+func TestExportCrowdsecCaseParCase(t *testing.T) {
+	b := nouveauBanc(t)
+	b.h.avancer(time.Since(b.h.maintenant())) // le faux CrowdSec vit à l'heure réelle
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	s, faux, adresse := b.crowdsecEssai(t)
+	m, piege := b.h.maintenant(), func(s string) string { return "=1+1;@" + s + ",=2+2" }
+	faux.Ajouter(fausselapi.Alerte{T: m.Add(-time.Hour), Scenario: piege("s"), Machine: piege("m"), Valeur: piege("v"), Portee: piege("p"), Pays: "=A", AS: piege("a"), N: 6,
+		Evenements: []map[string]string{{"target_fqdn": piege("c"), "http_path": piege("h")}},
+		Decisions:  []fausselapi.Decision{{Origine: piege("o"), Genre: piege("g"), Scenario: piege("s"), Fin: m.Add(3 * time.Hour)}}})
+	b.post(cl, cheminCrowdsec, url.Values{"csrf": {b.csrf(cl, cheminCrowdsec)}, "action": {"enregistrer"}, "adresse": {adresse + "/v1/"}, "nom": {"=essai"}, "compte": {fausselapi.Compte}, "mdp": {fausselapi.MotDePasse}})
+	if err := s.Tour(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	for _, vue := range []string{"alertes", "bannissements"} {
+		for _, f := range []string{"csv", "json"} {
+			if _, corps, _ := b.get(cl, "/crowdsec."+f+"?vue="+vue); strings.Contains(corps, fausselapi.MotDePasse) {
+				t.Errorf("%s en %s : mot de passe dans l'export", vue, f)
+			}
+		}
+		_, corps, _ := b.get(cl, "/crowdsec.csv?vue="+vue)
+		r := csv.NewReader(strings.NewReader(strings.TrimPrefix(corps, "\ufeff")))
+		r.Comma = ';'
+		l, err := r.ReadAll()
+		if err != nil || len(l) != 2 {
+			t.Fatalf("%s : %v, %q", vue, err, l)
+		}
+		pieges := 0
+		for i, x := range l[1] {
+			if strings.Contains(x, "1+1") {
+				pieges++
+			}
+			if regexp.MustCompile(`(^|[;,\t\r\n][\s"]*)[=+\-@\t\r]`).MatchString(x) {
+				t.Errorf("%s, colonne %q : %q serait une formule", vue, l[0][i], x)
+			}
+		}
+		if pieges < 4 {
+			t.Errorf("%s : %d cases piégées seulement : %q", vue, pieges, l[1])
+		}
 	}
 }
