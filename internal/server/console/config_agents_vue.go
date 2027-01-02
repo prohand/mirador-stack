@@ -212,10 +212,18 @@ func (c *Console) champsDe(q *req, portee string, machines []flotte.InfoMachine)
 		}
 	}
 	ici, dessus := c.lirePortee(ctx, portee), c.niveauxAuDessus(ctx, q.l, portee, m)
+	// Expressions de masquage : leur nombre seulement pour un compte « lecture »
+	// (SPEC § 625), ici comme dans le journal d'audit.
+	lisible := func(ch champAgent, v any) string {
+		if l, ok := v.([]any); ok && len(l) > 0 && ch.Nom == "masquage_perso" && !q.admin() {
+			return nombreExpressions(len(l))
+		}
+		return texteChamp(ch, v)
+	}
 	par := map[string]champAgent{}
 	for _, ch := range champsAgent {
 		if v, ok := ici[ch.Nom]; ok {
-			ch.Valeur = texteChamp(ch, v)
+			ch.Valeur = lisible(ch, v)
 			// Liste vide réglée ici (elle remplace celle du groupe) : « rien »,
 			// pour ne pas la confondre avec une valeur héritée.
 			if l, ok := v.([]any); ok && len(l) == 0 {
@@ -229,7 +237,7 @@ func (c *Console) champsDe(q *req, portee string, machines []flotte.InfoMachine)
 		}
 		for _, n := range dessus {
 			if v, ok := n.Vals[ch.Nom]; ok {
-				ch.Herite, ch.Source, connu = texteChamp(ch, v), n.Titre, true
+				ch.Herite, ch.Source, connu = lisible(ch, v), n.Titre, true
 				break
 			}
 		}

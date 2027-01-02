@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -221,5 +223,56 @@ func TestSessionsFermeesAvecLaConnexionUnique(t *testing.T) {
 	_, corps, _ = b.get(sso, "/settings/sso")
 	if !strings.Contains(corps, "ferme les sessions ouvertes par elle") {
 		t.Error("la page ne dit pas que les sessions sont fermées")
+	}
+}
+
+// Expressions de masquage personnelles (SPEC § 625) : un compte « lecture » en
+// voit le nombre, jamais le texte, même dans une ligne d'audit déjà écrite.
+func TestExpressionsDeMasquageReservees(t *testing.T) {
+	b := nouveauBanc(t)
+	adm, _ := b.premierAdmin("admin", mdpAdmin)
+	lea := b.connecterLecture(t)
+	ctx, secret, autre := context.Background(), "MonMotDePasseUsine42", "AutreNomPrive77"
+	for _, doc := range []string{
+		`{"masquage_perso":["` + secret + `"],"intervalle":"30s"}`,
+		`{"masquage_perso":["` + autre + `"],"intervalle":"30s"}`, // même nombre, autre texte
+		`{"masquage_perso":["` + secret + `","` + autre + `"],"intervalle":"30s"}`,
+	} {
+		if err := flotte.DefinirConfig(ctx, b.db, "defaut", []byte(doc), "web:admin", b.h.maintenant()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = b.db.Exec(`INSERT INTO audit(le, qui, action, objet, avant, apres, adresse) VALUES (?, 'web:admin', 'config_agent', 'defaut', '{"masquage_perso":["`+secret+`', '', '')`, b.h.maintenant().Unix())
+	b.machinesApprouvees(t, "web1")
+	var id int64
+	_ = b.db.QueryRow(`SELECT id FROM machines WHERE nom = 'web1'`).Scan(&id)
+	pages := []string{"/settings/agents", "/settings/agents?portee=machine:" + strconv.FormatInt(id, 10), "/audit", "/audit?p=tout&q=" + secret, "/audit.csv", "/events", "/machines/web1"}
+	for _, p := range pages {
+		code, corps, _ := b.get(lea, p)
+		if code != http.StatusOK || strings.Contains(strings.ReplaceAll(corps, "q="+secret, ""), secret) && p != pages[3] || strings.Contains(corps, autre) {
+			t.Errorf("%s : %d, expression lisible par un compte « lecture »", p, code)
+		}
+	}
+	for _, p := range pages[:2] {
+		if _, corps, _ := b.get(lea, p); !strings.Contains(corps, "2 expressions") {
+			t.Errorf("%s : nombre d'expressions absent", p)
+		}
+		if _, corps, _ := b.get(adm, p); !strings.Contains(corps, autre) {
+			t.Errorf("%s : l'administrateur ne voit plus ses expressions", p)
+		}
+	}
+	_, corps, _ := b.get(lea, "/audit.csv")
+	for _, x := range []string{"1 expression", "1 expression •••", "2 expressions", "intervalle"} {
+		if !strings.Contains(corps, x) {
+			t.Errorf("audit.csv : %q absent", x)
+		}
+	}
+	// Chercher le texte ne dit pas non plus s'il existe.
+	_, trouve, _ := b.get(lea, "/audit.csv?q="+secret)
+	if strings.Contains(trouve, "config_agent") {
+		t.Error("la recherche d'un compte « lecture » trouve l'expression")
+	}
+	if _, trouve, _ = b.get(adm, "/audit.csv?q="+secret); !strings.Contains(trouve, secret) {
+		t.Error("l'administrateur ne la trouve plus")
 	}
 }
