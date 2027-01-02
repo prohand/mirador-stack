@@ -48,9 +48,14 @@ requete "UPDATE Property SET Value = 'WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTE
 # après InstallValidate, hors de la transaction (erreur 2762, vue en CI).
 # Numéros fixés ici : Retirer avant RemoveFiles (3500), Configurer après
 # PublishProduct (6400) et avant InstallFinalize (6600).
+# Ancienne version retirée DANS la transaction (wixl la met avant) : si la
+# nouvelle échoue, Windows remet l'ancienne (SPEC § 625). Retablir se place
+# avant Retirer : il est rejoué après le retour du programme.
+requete "UPDATE InstallExecuteSequence SET Sequence = 1501 WHERE Action = 'RemoveExistingProducts'"
+requete "UPDATE InstallExecuteSequence SET Sequence = 3440 WHERE Action = 'Retablir'"
 requete "UPDATE InstallExecuteSequence SET Sequence = 3450 WHERE Action = 'Retirer'"
 requete "UPDATE InstallExecuteSequence SET Sequence = 6500 WHERE Action = 'Configurer'"
-# Contrôle : les deux actions entre InstallInitialize et InstallFinalize.
+# Contrôle : les actions entre InstallInitialize et InstallFinalize.
 if command -v msiinfo >/dev/null; then
   # tr : fins de ligne Windows (msiinfo sous MSYS2).
   sequence=$(msiinfo export "$sortie" InstallExecuteSequence | tr -d '\r')
@@ -58,7 +63,8 @@ if command -v msiinfo >/dev/null; then
     { n = $NF + 0 }
     $1 == "InstallInitialize" { debut = n } $1 == "InstallFinalize" { fin = n }
     $1 == "RemoveFiles" { rf = n } $1 == "Configurer" { c = n } $1 == "Retirer" { r = n }
-    END { exit !(debut > 0 && debut < r && r < rf && c > debut && c < fin) }' <<<"$sequence"; then
+    $1 == "RemoveExistingProducts" { rep = n } $1 == "ProcessComponents" { pc = n } $1 == "Retablir" { rt = n }
+    END { exit !(debut > 0 && debut < rep && rep < pc && pc < rt && rt < r && r < rf && c > debut && c < fin) }' <<<"$sequence"; then
     echo "séquence MSI incorrecte :" >&2
     echo "$sequence" >&2
     exit 1

@@ -535,6 +535,13 @@ jobs:
           if (Select-String -Path $conf -SimpleMatch '127.0.0.2' -Quiet) { throw 'réparation : MIRADOR_SERVEUR changé' }
           if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SERVEUR=https://127.0.0.1:9' -Quiet)) { throw 'réparation : adresse perdue' }
           if (-not (Get-Service mirador-agent -ErrorAction SilentlyContinue)) { throw 'réparation : service perdu' }
+          # 2 ter. Mise à jour ratée (adresse refusée) : l'ancienne version
+          # revient, service compris (SPEC § 625).
+          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"", 'SERVEUR=pas-une-adresse', '/qn', '/l*v', "`"$journal`"") -Wait -PassThru
+          if ($p.ExitCode -eq 0) { throw 'mise à jour avec une mauvaise adresse : acceptée' }
+          Verifier 'retour après une mise à jour ratée'
+          if (@(Produits).Count -ne 1) { throw 'mise à jour ratée : produit mirador-agent perdu' }
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SERVEUR=https://127.0.0.1:9' -Quiet)) { throw 'mise à jour ratée : configuration changée' }
           # 3. Retrait : service et programme retirés, configuration gardée.
           Msi @('/x', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
           if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
