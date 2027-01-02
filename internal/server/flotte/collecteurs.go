@@ -438,7 +438,7 @@ func dechiffrerSecretsCollecteur(doc []byte, cle []byte) ([]byte, error) {
 			return nil, err
 		}
 		for _, e := range bs {
-			if err := dechiffrer(e, []string{"mot_de_passe"}); err != nil {
+			if err := dechiffrer(e, []string{"mot_de_passe", "cle_2fa"}); err != nil {
 				return nil, err
 			}
 		}

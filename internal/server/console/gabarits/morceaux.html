@@ -631,19 +631,23 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <small class="aide">{{t "Adresse du LAN seulement. Créer sur l'hôte un compte local « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le certificat n'est pas vérifié : le retenir ensuite en un clic."}} {{template "plus" "aide.md#vsphere"}}</small>
 </form>{{end}}
 {{/* Formulaire d'un serveur de sauvegarde (SPEC § 257) : ajout (S nil) ou modification (S : la ligne ; équipement et logiciel fixés). */}}
-{{define "form-sauvapi"}}{{$s := .S}}<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sauvapi">
+{{define "form-sauvapi"}}{{$s := .S}}{{$syn := .Synology}}{{with $s}}{{$syn = egal .Logiciel "synology"}}{{end}}<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sauvapi">
 <div class="ligne">
 {{if $s}}<input type="hidden" name="machine" value="{{$s.Machine}}"><input type="hidden" name="logiciel" value="{{$s.Logiciel}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
-<label>{{t "Logiciel"}} <select name="logiciel"><option value="veeam">{{"Veeam Backup & Replication"}}</option><option value="commvault">{{"Commvault"}}</option></select></label>{{end}}
+<label>{{t "Logiciel"}} <select name="logiciel"><option value="veeam">{{"Veeam Backup & Replication"}}</option><option value="commvault">{{"Commvault"}}</option>{{if .Synology}}<option value="synology">{{"Synology (Hyper Backup, Active Backup)"}}</option>{{end}}</select></label>{{end}}
 <label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"192.168.1.40:9419"}}" spellcheck="false" value="{{if $s}}{{$s.Adresse}}{{end}}"></label>
 <label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="5m" value="{{if $s}}{{$s.IntervalleSaisie}}{{end}}"></label>
 </div><div class="ligne">
-<label>{{t "Utilisateur (lecture seule)"}} <input name="utilisateur" required size="20" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{"DOMAINE\\mirador"}}" value="{{if $s}}{{$s.Utilisateur}}{{end}}"></label>
+<label>{{if and $s $syn}}{{t "Utilisateur"}}{{else}}{{t "Utilisateur (lecture seule)"}}{{end}} <input name="utilisateur" required size="20" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{"DOMAINE\\mirador"}}" value="{{if $s}}{{$s.Utilisateur}}{{end}}"></label>
 <label>{{t "Mot de passe"}} <input name="mot_de_passe" type="password" size="20" maxlength="128" autocomplete="new-password" spellcheck="false" {{if $s}}placeholder="{{t "vide = garder"}}"{{else}}required{{end}}></label>
 <label>{{t "Empreinte SHA-256 du certificat (facultatif)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $s}}{{$s.Empreinte}}{{end}}"></label>
 </div>
+{{if $syn}}<div class="ligne">
+<label>{{t "Clé 2FA du compte (Synology, facultatif)"}} <input name="cle_2fa" type="password" size="34" maxlength="128" autocomplete="new-password" spellcheck="false" placeholder="{{if and $s $s.ACle2FA}}{{t "vide = garder"}}{{end}}"></label>
+{{if and $s $s.ACle2FA}}<label class="case"><input type="checkbox" name="sans_cle_2fa" value="1"> {{t "sans clé 2FA"}}</label>{{end}}
+</div>{{end}}
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
-<small class="aide">{{t "Adresse du LAN seulement. Veeam : port 9419, compte « Backup Viewer ». Commvault : serveur web (Command Center), compte « View ». Mot de passe chiffré, jamais réaffiché."}} {{t "Sans empreinte, le premier certificat vu est gardé : le retenir ensuite en un clic."}} {{template "plus" "aide.md#sauvegardes-api"}}</small>
+<small class="aide">{{t "Adresse du LAN seulement. Mot de passe chiffré, jamais réaffiché."}}{{if or (not $s) (egal $s.Logiciel "veeam")}} {{t "Veeam : port 9419, compte « Backup Viewer »."}}{{end}}{{if or (not $s) (egal $s.Logiciel "commvault")}} {{t "Commvault : serveur web (Command Center), compte « View »."}}{{end}}{{if $syn}} {{t "Synology : port 5001, compte réservé à Mirador dans le groupe « administrators », accès refusé à tous les dossiers et applications."}}{{end}} {{t "Sans empreinte, le premier certificat vu est gardé : le retenir ensuite en un clic."}} {{template "plus" "aide.md#sauvegardes-api"}}</small>
 </form>{{end}}
 {{define "form-exporteur"}}{{$e := .E}}<form method="post" data-garde class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">
@@ -822,10 +826,10 @@ d'un domaine, ses points seulement. */}}
 {{if not $d.CertActifs}}<p>{{t "Un certificat créé sans vous permet de se faire passer pour votre site. Mirador peut lire les journaux publics et prévenir. Éteint : vos noms de domaine seraient envoyés à api.certspotter.com."}}{{if $.Admin}} <a href="/settings/features#certificats">{{t "Activer"}} ›</a>{{end}}</p>
 {{else}}{{if $d.Certs}}<div class="defile"><table data-cartes="serrees" class="tableau-simple" data-sans-filtre data-sans-tri><thead><tr><th>{{t "Vu"}}</th>{{if not $.Seul}}<th>{{t "Domaine"}}</th>{{end}}<th>{{t "Autorité"}}</th><th>{{t "Noms"}}</th><th data-etat>{{t "Pourquoi"}}</th></tr></thead><tbody>
 {{range $d.Certs}}<tr><td>{{quandS .Vu}}</td>{{if not $.Seul}}<td><b>{{nomDomaine .Domaine}}</b></td>{{end}}<td>{{.Autorite}}</td><td class="cyber-chemin"><small>{{joindre .Noms}}</small></td><td><span class="pastille {{if .Grave}}attention{{else}}info{{end}}">{{t .Raison}}</span></td></tr>
-{{end}}</tbody></table></div>{{else if and $d.CertLe (not $d.CertErreur)}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><span><b>{{t "Rien à vérifier"}}</b> · {{t "aucun certificat pour un nom nouveau, ni d'une autorité nouvelle."}} {{t "Lu"}} {{quandS $d.CertLe}}.</span></p>{{end}}
+{{end}}</tbody></table></div>{{else if and $d.CertLe (not $d.CertPanne)}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><span><b>{{t "Rien à vérifier"}}</b> · {{t "aucun certificat pour un nom nouveau, ni d'une autorité nouvelle."}} {{t "Lu"}} {{quandS $d.CertLe}}.</span></p>{{end}}
 {{if not $d.Mails.Domaines}}<p class="vide">{{t "Aucun domaine surveillé : les choisir ci-dessous."}}</p>{{end}}
 {{if $d.CertAttente}}<p class="doux"><small>{{$d.CertAttente}} {{accord $d.CertAttente "domaine(s) en attente de première lecture"}}</small></p>{{end}}
-{{with $d.CertErreur}}<p class="texte-attention">{{t .}}</p>{{end}}
+{{with $d.CertErreur}}<p class="{{if $d.CertPanne}}texte-attention{{else}}doux{{end}}"><small>{{t .}}. {{t "Mirador réessaie tout seul, rien à faire."}}</small></p>{{end}}
 <p class="aide"><small>{{t "La première lecture apprend ce qui existe ; ensuite, seul le nouveau est montré, pendant 30 jours. Un certificat de votre autorité habituelle, pour un nom connu, n'est pas signalé."}}{{if and $d.CertLe $d.Certs}} {{t "Lu"}} {{quandS $d.CertLe}}.{{end}}</small></p>{{end}}</section>{{end}}</div>{{end}}
 {{define "dom-note"}}<dl class="mail-fiche {{.Classe}}">{{with .Prix}}<dt>{{t "Prix par an"}}</dt><dd>{{.}} {{$.Devise}}</dd>{{end}}{{with .N.Renouvellement}}<dt>{{t "Renouvellement"}}</dt><dd>{{if eq . "auto"}}{{t "automatique"}}{{else}}{{t "à la main"}}{{end}}</dd>{{end}}{{with .N.ExpireLe}}<dt>{{t "Expire le"}}</dt><dd>{{.}}</dd>{{end}}{{with .N.Responsable}}<dt>{{t "Qui s'en occupe"}}</dt><dd>{{.}}</dd>{{end}}{{with .N.Note}}<dt>{{t "Note"}}</dt><dd class="dom-texte">{{.}}</dd>{{end}}</dl>{{end}}
 {{/* CrowdSec (SPEC § 504) : bannir et débannir, page CrowdSec et page d'une adresse. */}}

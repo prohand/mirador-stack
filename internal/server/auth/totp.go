@@ -5,17 +5,15 @@ package auth
 import (
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1" // #nosec G505 -- TOTP (RFC 6238) : SHA-1 est l'algorithme que toutes les applications comprennent ; HMAC-SHA1 reste sûr
-	"encoding/base32"
 	"encoding/base64"
-	"encoding/binary"
-	"fmt"
 	"html/template"
 	"net/url"
 	"strings"
 	"time"
 
 	"rsc.io/qr"
+
+	"mirador-stack/internal/totp"
 )
 
 // Double authentification par TOTP (RFC 6238) : codes à 6 chiffres, pas de
@@ -26,11 +24,11 @@ import (
 // lourde et du JavaScript ; TOTP suffit pour le brief (« TOTP ou WebAuthn »).
 
 const (
-	pasTOTP     = 30
-	chiffreTOTP = 6
+	pasTOTP     = totp.Pas
+	chiffreTOTP = totp.Chiffres
 )
 
-var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)
+var b32 = totp.Base32
 
 // NouveauSecretTOTP : 20 octets aléatoires (160 bits, RFC 4226), en base32.
 func NouveauSecretTOTP() (string, error) {
@@ -41,21 +39,8 @@ func NouveauSecretTOTP() (string, error) {
 	return b32.EncodeToString(b), nil
 }
 
-// codeTOTP calcule le code d'un pas donné.
-func codeTOTP(secret string, pas int64) (string, error) {
-	cle, err := b32.DecodeString(strings.ToUpper(strings.TrimSpace(secret)))
-	if err != nil {
-		return "", err
-	}
-	var msg [8]byte
-	binary.BigEndian.PutUint64(msg[:], uint64(pas)) // #nosec G115 -- pas toujours positif (heure Unix / 30)
-	h := hmac.New(sha1.New, cle)
-	h.Write(msg[:])
-	s := h.Sum(nil)
-	o := s[len(s)-1] & 0x0f
-	v := binary.BigEndian.Uint32(s[o:o+4]) & 0x7fffffff
-	return fmt.Sprintf("%06d", v%1_000_000), nil
-}
+// codeTOTP calcule le code d'un pas donné (calcul partagé : internal/totp).
+func codeTOTP(secret string, pas int64) (string, error) { return totp.Code(secret, pas) }
 
 // VerifierTOTP accepte le code du pas courant et des pas voisins (±30 s de
 // décalage d'horloge). Renvoie le pas reconnu : il doit être plus grand que

@@ -348,6 +348,40 @@ func retirerCleCollecteur(doc []byte, etag, cle string) ([]byte, string, error) 
 	return sansCleCollecteur(doc, cle)
 }
 
+// sansSynology : retire les NAS Synology (SPEC § 628) de
+// collecteur.sauvegardes_api, pour un collecteur qui ne les connaît pas ; les
+// autres serveurs de sauvegarde sont gardés. ETag recalculé.
+func sansSynology(doc []byte, etag string) ([]byte, string, error) {
+	var m, c map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return nil, "", err
+	}
+	var liste []map[string]any
+	if json.Unmarshal(m["collecteur"], &c) != nil || json.Unmarshal(c[config.CapaciteSauvegardesAPI], &liste) != nil {
+		return doc, etag, nil // pas de collecteur, ou aucun serveur de sauvegarde
+	}
+	garde := slices.DeleteFunc(slices.Clone(liste), func(e map[string]any) bool { return e["logiciel"] == config.LogicielSynology })
+	switch len(garde) {
+	case len(liste):
+		return doc, etag, nil
+	case 0:
+		return retirerCleCollecteur(doc, etag, config.CapaciteSauvegardesAPI)
+	}
+	var err error
+	if c[config.CapaciteSauvegardesAPI], err = json.Marshal(garde); err != nil {
+		return nil, "", err
+	}
+	if m["collecteur"], err = json.Marshal(c); err != nil {
+		return nil, "", err
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return nil, "", err
+	}
+	h := sha256.Sum256(out)
+	return out, `"` + hex.EncodeToString(h[:16]) + `"`, nil
+}
+
 // sansSecoursLeazone : retire collecteur.leazone.secours (serveurs de
 // secours du cluster Leazone, SPEC § 164) pour un collecteur qui ne les
 // connaît pas ; le reste de « leazone » est gardé. ETag recalculé.

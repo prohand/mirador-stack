@@ -10,7 +10,7 @@ import (
 )
 
 // cartesSauvegardesAPI : serveurs de sauvegarde lus par leur API depuis le
-// collecteur (Veeam Backup & Replication, Commvault ; SPEC § 257). Une
+// collecteur (Veeam Backup & Replication, Commvault ; SPEC § 257 ; Synology, § 628). Une
 // carte par logiciel : travaux vus (carte des tâches, comme PBS) et état
 // de la lecture (carte « Serveurs de sauvegarde » du collecteur). Couverte
 // par ses règles (SauvegardeAPIIllisible, tâches suivies).
@@ -19,10 +19,14 @@ func (c *Console) cartesSauvegardesAPI(q *req, cols []flotte.InfoMachine, vues [
 	logiciels := []struct{ cle, logiciel, aide string }{
 		{"veeam-br", config.LogicielVeeam, "travaux et dépôts lus par le collecteur dans l'API REST du serveur Veeam (lecture seule)"},
 		{"commvault", config.LogicielCommvault, "travaux et pools de stockage lus par le collecteur dans l'API REST de Commvault (lecture seule)"},
+		{"synology", config.LogicielSynology, "travaux Hyper Backup et Active Backup for Business du NAS, lus par le collecteur dans DSM"},
 	}
 	var out []carteIntegration
 	for _, x := range logiciels {
 		k := carte(x.cle, config.NomLogiciel(x.logiciel), "sauvegarde", x.aide)
+		if x.logiciel == config.LogicielSynology {
+			k.Nom = "Synology (Hyper Backup, Active Backup)"
+		}
 		lien, nb, etat, cause := "", 0, "", ""
 		for i, v := range vues {
 			for _, s := range v.SauvAPI.Liste {

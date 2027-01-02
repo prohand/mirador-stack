@@ -83,12 +83,26 @@ func TestTransparence(t *testing.T) {
 	if len(x.Nouveaux) != 2 || x.Nouveaux[0].Grave() || x.Nouveaux[0].Noms[0] != "blog.example.org" || !x.Nouveaux[1].Grave() || x.Nouveaux[1].Autorite != "Autorité X" {
 		t.Fatalf("%+v", x.Nouveaux)
 	}
-	// Panne : dite, l'ancien résultat reste ; reposée six heures après.
+	// Panne du service (SPEC § 629) : dite, l'ancien résultat et sa date
+	// restent ; refait après 30 min, puis 1 h, 2 h… et ce n'est une panne à
+	// montrer qu'au bout de deux jours.
 	statut = 503
 	j = j.Add(25 * time.Hour)
-	n := demandes
-	if x = tour(j); x.Erreur == "" || len(x.Nouveaux) != 2 || demandes != n+1 {
+	n, lu := demandes, x.Lu
+	if x = tour(j); x.Erreur != "Cert Spotter est en panne (réponse 503)" || len(x.Nouveaux) != 2 || demandes != n+1 || x.Lu != lu || x.EnPanne(j) {
 		t.Fatalf("panne : %d, %+v", demandes-n, x)
+	}
+	if x = tour(j.Add(20 * time.Minute)); demandes != n+1 {
+		t.Fatalf("refait trop tôt : %d", demandes-n)
+	}
+	if x = tour(j.Add(31 * time.Minute)); demandes != n+2 || x.Echecs != 2 {
+		t.Fatalf("pas refait après 30 min : %d, %+v", demandes-n, x)
+	}
+	if x = tour(j.Add(62 * time.Minute)); demandes != n+2 {
+		t.Fatalf("deuxième attente trop courte : %d", demandes-n)
+	}
+	if !x.EnPanne(j.Add(48*time.Hour)) || (Domaine{Erreur: "x", Echecs: 3}).EnPanne(j) || !(Domaine{Erreur: "x", Echecs: 4}).EnPanne(j) || (Domaine{}).EnPanne(j) {
+		t.Fatal("panne qui dure")
 	}
 	// Limite du service : plus rien pendant une heure.
 	statut = 429
@@ -97,7 +111,7 @@ func TestTransparence(t *testing.T) {
 		t.Fatalf("limite : %d, %+v", demandes-n, x)
 	}
 	statut = 200
-	if x = tour(j.Add(9 * time.Hour)); x.Erreur != "" {
+	if x = tour(j.Add(9 * time.Hour)); x.Erreur != "" || x.Echecs != 0 || x.Le == 0 {
 		t.Fatalf("reprise : %+v", x)
 	}
 	// Un mois après, l'alerte est oubliée.

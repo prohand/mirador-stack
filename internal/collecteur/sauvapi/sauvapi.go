@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package sauvapi : serveurs de sauvegarde Veeam Backup & Replication et
-// Commvault lus par le collecteur avec leur API REST (SPEC § 257), en
-// lecture seule (compte sans droit d'action). Jamais d'action : ni
+// Commvault (SPEC § 257), Hyper Backup et Active Backup for Business d'un NAS
+// Synology (SPEC § 628), lus par le collecteur avec leur API, en lecture seule. Jamais d'action : ni
 // lancement, ni arrêt, ni réglage.
 //
 // Les travaux deviennent des tâches au format commun des agents (mêmes
@@ -11,7 +11,7 @@
 // retard) s'appliquent sans rien de plus.
 //
 // Séries (instance = équipement rattaché, job = « sauvegardes_api »,
-// logiciel = veeam ou commvault) :
+// logiciel = veeam, commvault ou synology) :
 //
 //	up                                            1 lu, 0 en échec
 //	mirador_releve_erreur{motif}                  en échec (heure)
@@ -22,12 +22,13 @@
 //	mirador_depot_octets{depot,type}              type = total ou libre
 //	mirador_depot_en_ligne{depot}                 1 en ligne, 0 hors ligne
 //
-// Tâches (source = logiciel, tache = nom du travail) :
+// Tâches (source = logiciel, ou « hyperbackup » et « activebackup » pour
+// Synology ; tache = nom du travail) :
 //
 //	mirador_tache_debut_timestamp_seconds, mirador_tache_fin_timestamp_seconds,
 //	mirador_tache_code (0 réussie, 1 en échec, 2 avec des erreurs),
 //	mirador_tache_prochaine_timestamp_seconds, mirador_tache_message{message},
-//	mirador_tache_info{stockage,planning,commentaire}
+//	mirador_tache_info{stockage,planning,commentaire}, mirador_tache_resume{rang,nom,valeur}
 package sauvapi
 
 import (
@@ -60,7 +61,14 @@ type Travail struct {
 	Message           string
 	EnCours           bool
 	Objets            int
+	// Source : vide, le logiciel ; Synology a deux outils sur un même NAS.
+	Source string
+	// Resume : chiffres montrés avec la tâche (noms traduits par le serveur).
+	Resume []Info
 }
+
+// Info : un chiffre du résumé d'une tâche.
+type Info struct{ Nom, Valeur string }
 
 // Depot : un dépôt (Veeam) ou un pool de stockage (Commvault).
 type Depot struct {
@@ -77,15 +85,20 @@ type Releve struct {
 	Empreinte string
 }
 
-// lecteur : un logiciel (Veeam ou Commvault).
+// lecteur : un logiciel (Veeam, Commvault ou Synology). Un relevé rendu avec
+// une erreur est incomplet : ce qui a été lu est envoyé, la lecture reste « en
+// échec » et sa cause est montrée.
 type lecteur interface {
 	releve(ctx context.Context) (*Releve, error)
 	fermer()
 }
 
 func nouveauLecteur(c *client) lecteur {
-	if c.cfg.Logiciel == config.LogicielCommvault {
+	switch c.cfg.Logiciel {
+	case config.LogicielCommvault:
 		return &commvault{c: c}
+	case config.LogicielSynology:
+		return nouveauSynology(c)
 	}
 	return &veeam{c: c}
 }
@@ -116,7 +129,11 @@ func (r *Releve) Ajouter(b *metrics.Batch, logiciel string) {
 	}
 	b.Add("mirador_sauvapi_travaux", float64(len(r.Travaux)))
 	for _, t := range r.Travaux {
-		l := []metrics.Label{metrics.L("source", logiciel), metrics.L("tache", t.Nom)}
+		source := t.Source
+		if source == "" {
+			source = logiciel
+		}
+		l := []metrics.Label{metrics.L("source", source), metrics.L("tache", t.Nom)}
 		if !t.Debut.IsZero() {
 			b.Add("mirador_tache_debut_timestamp_seconds", float64(t.Debut.Unix()), l...)
 		}
@@ -136,6 +153,10 @@ func (r *Releve) Ajouter(b *metrics.Batch, logiciel string) {
 		}
 		b.Add("mirador_tache_info", 1, append(append([]metrics.Label{}, l...), metrics.L("stockage", t.Depot),
 			metrics.L("planning", ""), metrics.L("commentaire", strings.TrimPrefix(comment, " · ")))...)
+		for i, x := range t.Resume {
+			b.Add("mirador_tache_resume", 1, append(append([]metrics.Label{}, l...), metrics.L("rang", strconv.Itoa(i+1)),
+				metrics.L("nom", x.Nom), metrics.L("valeur", x.Valeur))...)
+		}
 	}
 	for _, d := range r.Depots {
 		b.Add("mirador_depot_octets", d.Capacite, metrics.L("depot", d.Nom), metrics.L("type", "total"))
@@ -202,6 +223,9 @@ func tour(ctx context.Context, cfg config.SauvegardeAPI, c *client, l lecteur, e
 		if e := c.epingle.Vue(); e != "" { // certificat vu même en échec (épinglage)
 			b.Add("mirador_sauvapi_certificat_info", 1, metrics.L("empreinte", e))
 		}
+		if r != nil { // lecture incomplète (un des deux outils d'un NAS)
+			r.Ajouter(b, cfg.Logiciel)
+		}
 	} else {
 		b.Add("up", 1)
 		r.Empreinte = c.epingle.Vue()
@@ -244,6 +268,14 @@ func Motif(err error) string {
 		return "identifiants"
 	case errors.Is(err, errDroits):
 		return "droits"
+	case errors.Is(err, errCode2FA):
+		return "code2fa"
+	case errors.Is(err, errBloque):
+		return "bloque"
+	case errors.Is(err, errMdpExpire):
+		return "mdp_expire"
+	case errors.Is(err, errSansOutil):
+		return "sans_outil"
 	case errors.Is(err, errEmpreinte):
 		return "empreinte"
 	case errors.Is(err, errReponse):

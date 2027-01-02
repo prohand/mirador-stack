@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
@@ -117,5 +118,100 @@ func TestTextesMotifsSauvAPI(t *testing.T) {
 		if i18n.T(i18n.EN, s) == s {
 			t.Errorf("%s : pas traduit en anglais", m)
 		}
+	}
+}
+
+// NAS Synology (SPEC § 628) : collecteur trop ancien refusé, port 5001
+// ajouté, clé 2FA chiffrée, gardée ou retirée comme le mot de passe, causes
+// propres à DSM, tâches des deux outils dans la page Sauvegardes.
+func TestSynologyInterface(t *testing.T) {
+	const mdp, cle = "motdepasse-nas-de-test", "gezd gnbv gy3t qojq gezd gnbv gy3t qojq" // #nosec G101 -- clé d'exemple de la RFC 6238
+	b := nouveauBanc(t)
+	fin := float64(b.h.maintenant().Add(-2 * time.Hour).Unix())
+	s := func(v float64, nom string, etq ...string) serieTest {
+		return serieTest{append([]string{"__name__", nom, "instance", "nas", "job", "sauvegardes_api", "logiciel", "synology"}, etq...), constante(v)}
+	}
+	hb, ab := []string{"source", "hyperbackup", "tache", "Photos"}, []string{"source", "activebackup", "tache", "Serveurs"}
+	b.metriquesSimulees(t, []serieTest{s(0, "up"), s(fin, "mirador_releve_erreur", "motif", "droits"), s(2, "mirador_sauvapi_travaux"),
+		s(fin, "mirador_tache_fin_timestamp_seconds", hb...), s(fin-60, "mirador_tache_debut_timestamp_seconds", hb...), s(0, "mirador_tache_code", hb...),
+		s(1, "mirador_tache_resume", append([]string{"rang", "1", "nom", "Versions gardées", "valeur", "12"}, hb...)...),
+		s(fin, "mirador_tache_fin_timestamp_seconds", ab...), s(fin-60, "mirador_tache_debut_timestamp_seconds", ab...), s(2, "mirador_tache_code", ab...),
+		s(1, "mirador_tache_message", append([]string{"message", "Faite en partie : des données manquent"}, ab...)...)})
+	c, secret := b.premierAdmin("admin", mdpAdmin)
+	ctx := context.Background()
+	csrf := b.csrf(c, "/machines")
+	b.executer(t, `INSERT INTO machines(nom, statut, type, cree_le, capacites) VALUES ('collecteur-lan', 'approuvee', 'collecteur', 1, 'collecteur,sondes,sauvegardes_api'),
+		('nas', 'approuvee', 'equipement', 1, '')`)
+	idC, _ := flotte.IDMachine(ctx, b.c.db, "collecteur-lan")
+	idE, _ := flotte.IDMachine(ctx, b.c.db, "nas")
+	_ = flotte.RattacherEquipement(ctx, b.c.db, idC, idE, "admin", time.Now())
+	b.h.avancer(31 * time.Second)
+	f := url.Values{"csrf": {csrf}, "action": {"sauvapi"}, "machine": {"nas"}, "logiciel": {"synology"},
+		"adresse": {"192.168.1.7"}, "utilisateur": {"mirador"}, "mot_de_passe": {mdp}, "cle_2fa": {cle}, "code": {b.code(secret)}}
+	doc := func() string { x, _, _ := flotte.ConfigMachine(ctx, b.c.db, idC); return string(x) }
+	lu := func() config.SauvegardeAPI {
+		t.Helper()
+		cfg, _ := flotte.ConfigEffective(ctx, b.c.db, idC)
+		if len(cfg.Collecteur.SauvegardesAPI) != 1 {
+			t.Fatalf("serveurs : %+v", cfg.Collecteur.SauvegardesAPI)
+		}
+		return cfg.Collecteur.SauvegardesAPI[0]
+	}
+	// Collecteur qui connaît Veeam mais pas Synology : refusé, pas proposé.
+	b.post(c, "/machines/collecteur-lan", f)
+	_, corps, _ := b.get(c, "/machines/collecteur-lan")
+	if strings.Contains(doc(), "synology") || strings.Contains(corps, `value="synology"`) || strings.Contains(corps, `name="cle_2fa"`) {
+		t.Fatal("Synology proposé à un ancien collecteur")
+	}
+	b.executer(t, `UPDATE machines SET capacites = 'collecteur,sondes,sauvegardes_api,sauv-synology' WHERE nom = 'collecteur-lan'`)
+	f.Del("code")
+	// Clé illisible : refusée.
+	f.Set("cle_2fa", "pas une cle 2FA !")
+	b.post(c, "/machines/collecteur-lan", f)
+	if strings.Contains(doc(), "synology") {
+		t.Fatal("clé 2FA illisible acceptée")
+	}
+	f.Set("cle_2fa", cle)
+	b.post(c, "/machines/collecteur-lan", f)
+	d := doc()
+	if x := lu(); x.Adresse != "https://192.168.1.7:5001" || !strings.HasPrefix(x.Cle2FA, "chiffre:v1:") || !strings.HasPrefix(x.MotDePasse, "chiffre:v1:") ||
+		strings.Contains(d, mdp) || strings.Contains(strings.ToUpper(d), "GEZD") {
+		t.Fatalf("en base : %s", d)
+	}
+	_, corps, _ = b.get(c, "/machines/collecteur-lan")
+	pageContient(t, corps, []string{"https://192.168.1.7:5001", "Synology", "groupe « administrators »", "sans clé 2FA"}, []string{"chiffre:v1:", mdp, "Backup Viewer » ; Commvault"})
+	// Champs vides : mot de passe et clé gardés.
+	avant := lu().Cle2FA
+	f.Set("mot_de_passe", "")
+	f.Set("cle_2fa", "")
+	f.Set("intervalle", "10m")
+	b.post(c, "/machines/collecteur-lan", f)
+	if x := lu(); x.Cle2FA != avant || x.Intervalle != config.Duree(10*time.Minute) {
+		t.Fatalf("clé perdue : %+v", x)
+	}
+	// Autre adresse : jamais avec l'ancienne clé.
+	f.Set("adresse", "192.168.1.99")
+	f.Set("mot_de_passe", mdp)
+	b.post(c, "/machines/collecteur-lan", f)
+	if x := lu(); x.Adresse != "https://192.168.1.7:5001" {
+		t.Fatalf("ancienne clé envoyée à une autre adresse : %+v", x)
+	}
+	f.Set("sans_cle_2fa", "1")
+	b.post(c, "/machines/collecteur-lan", f)
+	if x := lu(); x.Adresse != "https://192.168.1.99:5001" || x.Cle2FA != "" {
+		t.Fatalf("clé pas retirée : %+v", x)
+	}
+	// Journal d'audit et export : aucun secret, même chiffré.
+	var audit string
+	_ = b.c.db.QueryRow(`SELECT group_concat(coalesce(avant, '') || coalesce(apres, '')) FROM audit`).Scan(&audit)
+	if strings.Contains(audit, "chiffre:v1:") || strings.Contains(audit, mdp) || strings.Contains(audit, "GEZD") {
+		t.Error("secret dans l'audit")
+	}
+	_, corps, _ = b.get(c, "/backups")
+	pageContient(t, corps, []string{"Photos", "Hyper Backup", "Serveurs", "Active Backup"}, nil)
+	_, corps, _ = b.get(c, "/integrations")
+	pageContient(t, corps, []string{"Synology (Hyper Backup, Active Backup)"}, nil)
+	if x := messageTacheL(i18n.EN, "activebackup", "Faite en partie : des données manquent"); x != "Partly done: some data is missing" {
+		t.Error(x)
 	}
 }

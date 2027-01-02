@@ -347,7 +347,8 @@ type nouveauPing struct{ Nom, URL string }
 
 var textesSources = map[string]string{"systemd": "Timer systemd", "docker": "Conteneur Docker", "pve": "Sauvegarde Proxmox VE",
 	"pbs": "Proxmox Backup Server", taches.SourcePing: "Signal (curl)", taches.SourceWindows: "Journal Windows",
-	taches.SourceVeeam: "Veeam Backup & Replication", taches.SourceCommvault: "Commvault"}
+	taches.SourceVeeam: "Veeam Backup & Replication", taches.SourceCommvault: "Commvault",
+	taches.SourceHyperBackup: "Hyper Backup", taches.SourceActiveBackup: "Active Backup for Business"}
 
 // descriptionTacheL : ce que fait une tâche, en clair, d'après sa source et son
 // nom (tâches Proxmox : « type [identifiant] », lues dans le journal des
@@ -390,8 +391,20 @@ func descriptionTacheL(l i18n.Langue, source, nom string) string {
 		return i18n.T(l, "Sauvegarde lue dans le journal d'événements Windows (début, fin, résultat)")
 	case taches.SourceVeeam, taches.SourceCommvault: // SPEC § 257
 		return i18n.T(l, "Travail de sauvegarde lu par le collecteur dans l'API du serveur de sauvegarde (dernier résultat, heures, message)")
+	case taches.SourceHyperBackup, taches.SourceActiveBackup: // SPEC § 628
+		return i18n.T(l, "Sauvegarde d'un NAS Synology, lue par le collecteur dans DSM (dernier résultat, heures)")
 	}
 	return ""
+}
+
+// messageTacheL : message d'une tâche dans la langue de la page. Ceux d'un
+// NAS Synology sont écrits par le collecteur (SPEC § 628) ; les autres sont
+// donnés par l'outil, tels quels.
+func messageTacheL(l i18n.Langue, source, message string) string {
+	if source == taches.SourceHyperBackup || source == taches.SourceActiveBackup {
+		return i18n.T(l, message)
+	}
+	return message
 }
 
 // timerSysteme : timers livrés avec le système (rangés à part, rarement utiles).
@@ -523,7 +536,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 	for _, t := range ts {
 		h := hist[t.Cle]
 		l := ligneTache{T: t, Etat: etatTache(q.l, taches.AvecAnomalies(taches.Calculer(t, t.Releve, q.t), taches.Anomalies(t.Releve, h, q.t))),
-			Source: q.T(textesSources[t.Source]), Fin: t.Releve.Fin, Message: t.Releve.Message,
+			Source: q.T(textesSources[t.Source]), Fin: t.Releve.Fin, Message: messageTacheL(q.l, t.Source, t.Releve.Message),
 			Description: descriptionTacheL(q.l, t.Source, t.Nom), Puces: pucesTacheL(q.l, t.Releve), Frise: friseTacheL(q.l, h)}
 		if d := taches.DureeHabituelle(h, time.Time{}); d > 0 {
 			l.Habituelle = q.V(dureeLisible(d))

@@ -60,6 +60,7 @@ type donneesDomaines struct {
 	CertPossede bool // la boucle existe
 	Certs       []certificatPage
 	CertErreur  string
+	CertPanne   bool  // l'échec dure (voir Domaine.EnPanne)
 	CertLe      int64 // dernière lecture finie
 	CertAttente int   // domaines pas encore lus
 	CAA         []ligneCAA
@@ -154,7 +155,7 @@ func (c *Console) lireDomaines(q *req, seul string) donneesDomaines {
 	}
 	slices.SortFunc(d.Lignes, func(a, b ligneDomainePage) int { return cmp.Compare(a.Nom, b.Nom) })
 	if d.CertActifs {
-		c.certificatsPublics(ctx, q.l, &d, seul)
+		c.certificatsPublics(ctx, q.l, q.t, &d, seul)
 	}
 	d.CAA = c.autoritesPermises(ctx, d.Mails.Domaines, d.CertActifs)
 	var conseils, faire []aFaireDomaine
@@ -238,7 +239,7 @@ func (c *Console) certificatsSondes(ctx context.Context, lg i18n.Langue, par map
 // certificatsPublics : ce que les journaux publics ont montré de nouveau.
 // seul : ce domaine-là (fiche) ; son état et ses 50 certificats, pas ceux des
 // autres (SPEC § 471).
-func (c *Console) certificatsPublics(ctx context.Context, lg i18n.Langue, d *donneesDomaines, seul string) {
+func (c *Console) certificatsPublics(ctx context.Context, lg i18n.Langue, t time.Time, d *donneesDomaines, seul string) {
 	m, err := transparence.Lire(ctx, c.db)
 	c.lectureRatee(ctx, "certificats publics", err)
 	vus := map[string]bool{}
@@ -256,11 +257,15 @@ func (c *Console) certificatsPublics(ctx context.Context, lg i18n.Langue, d *don
 		if seul != "" && domaines.Principal(nom) != seul {
 			continue
 		}
-		if x.Erreur != "" && d.CertErreur == "" {
-			d.CertErreur = i18n.Message(lg, x.Erreur)
+		if x.Erreur != "" {
+			panne := x.EnPanne(t)
+			if d.CertErreur == "" || panne && !d.CertPanne {
+				d.CertErreur = i18n.Message(lg, x.Erreur)
+			}
+			d.CertPanne = d.CertPanne || panne
 		}
-		if x.Le > 0 && (d.CertLe == 0 || x.Le < d.CertLe) {
-			d.CertLe = x.Le
+		if lu := max(x.Le, x.Lu); lu > 0 && (d.CertLe == 0 || lu < d.CertLe) {
+			d.CertLe = lu
 		}
 		for _, y := range x.Nouveaux {
 			d.Certs = append(d.Certs, certificatPage{nom, y})

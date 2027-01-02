@@ -39,3 +39,32 @@ func TestCertificatsParDomaine(t *testing.T) {
 	pageContient(t, page("/domains/exemple.fr"), []string{"Autorité F", "répond 500"}, []string{"Rien à vérifier", "Autorité N"})
 	pageContient(t, page(cheminDomaines), []string{"Autorité N", "1 domaine " + attente}, []string{"Rien à vérifier"})
 }
+
+// Service des certificats en panne (SPEC § 629) : un raté ne cache pas le
+// dernier résultat et le dit sans alarmer ; au bout de deux jours, si.
+func TestCertSpotterEnPanne(t *testing.T) {
+	b := nouveauBanc(t)
+	h := b.h.maintenant().Unix()
+	b.c.opt.DNSPublic = &dnspublic.Suivi{DB: b.c.db, Journal: b.c.journal}
+	b.c.opt.Certificats = &transparence.Suivi{DB: b.c.db, Journal: b.c.journal}
+	b.executer(t, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('dns_public.domaines', '["example.org"]', 0, 't'),
+		('dns_public.resultats', ?, 0, 't')`, fmt.Sprintf(`{"edition":5,"le":%d,"domaines":{"example.org":{}}}`, h))
+	b.reglerInterface(t, `{"certificats":true}`)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	for _, x := range []struct {
+		lu       int64
+		oui, non []string
+	}{
+		{h - 30*3600, []string{"Rien à vérifier", "Cert Spotter est en panne (réponse 503).", "Mirador réessaie tout seul"}, []string{"texte-attention\"><small>Cert"}},
+		{h - 50*3600, []string{"texte-attention\"><small>Cert Spotter est en panne (réponse 503)."}, []string{"Rien à vérifier"}},
+	} {
+		b.executer(t, `INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('transparence.resultats', ?, 0, 't')`,
+			fmt.Sprintf(`{"example.org":{"le":0,"lu":%d,"essai":%d,"appris":1,"echecs":1,"erreur":"Cert Spotter est en panne (réponse 503)"}}`, x.lu, h))
+		_, corps, _ := b.get(c, "/domains/example.org")
+		i := strings.Index(corps, `id="dom-certificats"`)
+		if i < 0 {
+			t.Fatal("bloc absent", len(corps))
+		}
+		pageContient(t, corps[i:min(len(corps), i+2500)], x.oui, x.non)
+	}
+}

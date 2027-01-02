@@ -337,6 +337,13 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 					return nil, "", err
 				}
 			}
+			// Collecteur d'avant Synology (SPEC § 628) : il refuserait ce
+			// logiciel et la clé « cle_2fa » ; il garde Veeam et Commvault.
+			if !ACapacite(capacitesDe(r), config.CapaciteSynology) {
+				if doc, etag, err = sansSynology(doc, etag); err != nil {
+					return nil, "", err
+				}
+			}
 			// SNMP v1/v2c, niveaux v3 et topologie (SPEC § 214.6) : selon la
 			// capacité du collecteur et l'état du module « Schéma réseau ».
 			topo := f.opt.Topologie != nil && f.opt.Topologie()

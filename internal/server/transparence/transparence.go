@@ -34,7 +34,8 @@ const (
 	URLService      = "https://api.certspotter.com/v1/issuances"
 	parHeure        = 8
 	rythme          = 24 * time.Hour
-	apresErreur     = 6 * time.Hour
+	apresErreur     = 30 * time.Minute // puis le double à chaque échec de suite
+	apresErreurMax  = 6 * time.Hour
 	tailleMax       = 8 << 20
 	maxDomaines     = 100
 	maxNoms         = 300 // noms retenus par domaine
@@ -71,7 +72,9 @@ type Domaine struct {
 	Dernier   string       `json:"dernier"`          // numéro du dernier certificat lu
 	Appris    int64        `json:"appris"`           // première lecture finie : la suite est comparée
 	Pages     int          `json:"pages,omitempty"`  // lues pour apprendre
+	Lu        int64        `json:"lu,omitempty"`     // dernière lecture complète (Le revient à zéro pendant la suivante)
 	Erreur    string       `json:"erreur,omitempty"` // dernier essai
+	Echecs    int          `json:"echecs,omitempty"` // essais ratés de suite
 	Autorites []string     `json:"autorites,omitempty"`
 	Noms      []string     `json:"noms,omitempty"`
 	Nouveaux  []Certificat `json:"nouveaux,omitempty"`
@@ -151,6 +154,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 	if force { // tous à relire, sauf ceux lus il y a peu
 		for d, x := range tout {
 			if t.Sub(time.Unix(x.Essai, 0)) > 10*time.Minute {
+				x.Lu = max(x.Lu, x.Le)
 				x.Le, x.Essai = 0, 0
 				tout[d] = x
 				retires = true
@@ -173,10 +177,13 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 		return ctx.Err()
 	}
 	if err != nil {
+		x.Lu = max(x.Lu, x.Le) // écrit par une version d'avant : gardé
+		x.Echecs++
 		if x.Erreur = err.Error(); x.Erreur == messageLimite { // valable pour tous
 			s.demandes = slices.Repeat([]time.Time{t}, parHeure)
 		}
 	} else {
+		x.Echecs = 0
 		x.ajouter(d, l, t)
 	}
 	if !active() {
@@ -195,7 +202,8 @@ func aLire(domaines []string, tout map[string]Domaine, t time.Time) string {
 		if x.Erreur == messageLimite {
 			attente = time.Hour
 		} else if x.Erreur != "" {
-			attente = apresErreur
+			// Une panne du service dure rarement : vite refait, puis de moins en moins.
+			attente = min(apresErreur<<min(max(x.Echecs-1, 0), 4), apresErreurMax)
 		}
 		// Le == 0 : lecture pas finie (domaine nouveau, ou pages à suivre).
 		// Essai daté du futur (l'heure du serveur a été fausse) : à refaire.
@@ -238,10 +246,11 @@ func (x *Domaine) ajouter(domaine string, l []emission, t time.Time) {
 		if x.Appris == 0 {
 			x.Appris = t.Unix()
 		}
-		x.Le, x.Pages = t.Unix(), 0
+		x.Le, x.Lu, x.Pages = t.Unix(), t.Unix(), 0
 		return
 	}
 	// D'autres pages peut-être : la suite au passage d'après.
+	x.Lu = max(x.Lu, x.Le)
 	x.Le = 0
 	if x.Appris == 0 {
 		x.Pages++
@@ -310,6 +319,9 @@ func (s *Suivi) demander(ctx context.Context, domaine, apres string) ([]emission
 	if rep.StatusCode == http.StatusTooManyRequests {
 		return nil, errors.New(messageLimite)
 	}
+	if rep.StatusCode >= 500 { // de leur côté, rien à faire ici (SPEC § 629)
+		return nil, errors.New("Cert Spotter est en panne (réponse " + strconv.Itoa(rep.StatusCode) + ")")
+	}
 	if rep.StatusCode != http.StatusOK {
 		return nil, errors.New("réponse " + strconv.Itoa(rep.StatusCode) + " de Cert Spotter")
 	}
@@ -330,6 +342,17 @@ func (s *Suivi) demander(ctx context.Context, domaine, apres string) ([]emission
 		}
 	}
 	return l, nil
+}
+
+// EnPanne : l'échec dure (deux jours sans lecture complète, ou quatre essais
+// ratés pour un domaine jamais lu). Avant, rien à faire : le service est
+// relu tout seul et ce qui est montré reste juste.
+func (x Domaine) EnPanne(t time.Time) bool {
+	lu := max(x.Le, x.Lu)
+	if x.Erreur == "" || lu == 0 {
+		return x.Erreur != "" && x.Echecs > 3
+	}
+	return t.Sub(time.Unix(lu, 0)) >= 2*rythme
 }
 
 // Lire : ce qu'on sait de chaque domaine.

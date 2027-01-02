@@ -1495,7 +1495,7 @@ var actionsMachine2FA = map[string]bool{"token": true, "revoquer": true, "suppri
 	"bmc": true, "bmc_retirer": true, "bmc_epingler": true,
 	// Hôtes VMware d'un collecteur (SPEC § 214.8).
 	"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true,
-	// Serveurs Veeam et Commvault d'un collecteur (SPEC § 257).
+	// Serveurs Veeam, Commvault et NAS Synology d'un collecteur (SPEC § 257, 628).
 	"sauvapi": true, "sauvapi_retirer": true, "sauvapi_epingler": true}
 
 // postMachine : toutes les actions sur une machine.

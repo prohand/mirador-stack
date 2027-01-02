@@ -640,7 +640,8 @@ func TestDemoInterface(t *testing.T) {
 		"sondes":[{"machine":"nas","adresse":"nas.lan:5001"},{"machine":"fw","adresse":"fw.lan:10443"}],
 		"unifi":{"machine":"unifi","adresse":"https://unifi.lan:11443","utilisateur":"lecture","mot_de_passe":"chiffre:v1:demo","empreinte":"79f8a78b0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b1deb"},
 		"leazone":{"machine":"dhcp1","adresse":"https://192.168.1.53","jeton":"chiffre:v1:demo","intervalle":"5m"},
-		"sauvegardes_api":[{"machine":"vbr","logiciel":"veeam","adresse":"https://192.168.1.40:9419","utilisateur":"LAB\\mirador","mot_de_passe":"chiffre:v1:demo"}]}}', ?, 'demo' FROM machines WHERE nom = 'collecteur-lan'`, now.Unix())
+		"sauvegardes_api":[{"machine":"vbr","logiciel":"veeam","adresse":"https://192.168.1.40:9419","utilisateur":"LAB\\mirador","mot_de_passe":"chiffre:v1:demo"},
+			{"machine":"nas","logiciel":"synology","adresse":"https://192.168.1.7:5001","utilisateur":"mirador","mot_de_passe":"chiffre:v1:demo","cle_2fa":"chiffre:v1:demo"}]}}', ?, 'demo' FROM machines WHERE nom = 'collecteur-lan'`, now.Unix())
 	var collecte []stockage.Serie
 	serie := func(val func(k int) float64, etq ...string) {
 		sr := stockage.Serie{}
@@ -681,6 +682,41 @@ func TestDemoInterface(t *testing.T) {
 			veeam(un, "__name__", "mirador_tache_message", "source", "veeam", "tache", x.nom, "message", x.msg)
 		}
 	}
+	// NAS Synology (SPEC § 628) : Hyper Backup (une en échec) et Active Backup.
+	syno := func(val func(int) float64, etq ...string) {
+		serie(val, append([]string{"instance", "nas", "job", "sauvegardes_api", "logiciel", "synology"}, etq...)...)
+	}
+	syno(un, "__name__", "up")
+	syno(un, "__name__", "mirador_sauvapi_info", "version", "DS920+ · DSM 7.2.2-72806 Update 3")
+	syno(func(int) float64 { return 4 }, "__name__", "mirador_sauvapi_travaux")
+	for _, x := range []struct {
+		source, nom, msg string
+		il, duree        time.Duration
+		code             int
+		resume           [][2]string
+	}{{"hyperbackup", "Photos vers le nuage", "", 8 * time.Hour, 42 * time.Minute, 0, [][2]string{{"Versions gardées", "14"}}},
+		{"hyperbackup", "Documents vers le NAS distant", "Sauvegarde annulée", 7 * time.Hour, 3 * time.Minute, 1, [][2]string{{"Versions gardées", "30"}}},
+		{"activebackup", "Postes du bureau", "", 5 * time.Hour, 18 * time.Minute, 0, [][2]string{{"Machines réussies", "5"}, {"Envoyé", "8.7 GiB"}}},
+		{"activebackup", "Serveurs Hyper-V", "Faite en partie : des données manquent", 4 * time.Hour, 65 * time.Minute, 2, [][2]string{{"Machines réussies", "2"}, {"Erreurs", "1"}, {"Envoyé", "41.2 GiB"}}}} {
+		e := func(val float64, nom string, plus ...string) {
+			syno(func(int) float64 { return val }, append([]string{"__name__", nom, "source", x.source, "tache", x.nom}, plus...)...)
+		}
+		fin := float64(now.Add(-x.il).Unix())
+		e(fin, "mirador_tache_fin_timestamp_seconds")
+		e(fin-x.duree.Seconds(), "mirador_tache_debut_timestamp_seconds")
+		e(float64(x.code), "mirador_tache_code")
+		e(fin+86400, "mirador_tache_prochaine_timestamp_seconds")
+		e(1, "mirador_tache_info", "stockage", "", "planning", "", "commentaire", "")
+		for i, r := range x.resume {
+			e(1, "mirador_tache_resume", "rang", strconv.Itoa(i+1), "nom", r[0], "valeur", r[1])
+		}
+		if x.msg != "" {
+			e(1, "mirador_tache_message", "message", x.msg)
+		}
+	}
+	_, _ = s.db.Exec(`INSERT INTO taches(cle, nom, source, machine, periode, marge, gravite, cree_le) VALUES
+		('nas|hyperbackup|Photos vers le nuage', 'Photos vers le nuage', 'hyperbackup', 'nas', 86400, 7200, 'warning', ?1),
+		('nas|activebackup|Serveurs Hyper-V', 'Serveurs Hyper-V', 'activebackup', 'nas', 86400, 7200, 'warning', ?1)`, now.Add(-72*time.Hour).Unix())
 	// Webhooks entrants (SPEC § 256) : Uptime Kuma avec une sonde en panne,
 	// HetrixTools sans rien reçu.
 	if id, _, err := entrants.Creer(ctx, s.db, entrants.Webhook{Nom: "Uptime Kuma", Format: entrants.FormatUptimeKuma, Gravite: "critical",
@@ -1253,7 +1289,7 @@ func TestDemoInterface(t *testing.T) {
 		t.Log(err)
 	}
 	aProlonger = append(aProlonger, ecoutes...)
-	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,sonder,direct,netflow,leazone,ipam_ping,ipam_voisins,sauvegardes_api' WHERE nom = 'collecteur-lan'`)
+	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,sonder,direct,netflow,leazone,ipam_ping,ipam_voisins,sauvegardes_api,sauv-synology' WHERE nom = 'collecteur-lan'`)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"actif":true,"agents":true,"unifi":true,"leazone":true,"voisins":true,"ping":true,"ping_reseaux":["192.168.1.0/24"],"ping_heures":1,"alerte_inconnu":true,"libre_jours":30,"plein_pct":90,"historique_jours":365}', ?, 'demo')`,
 		ipam.Cle, now.Unix())
 	if err := (&ipam.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), slog.New(slog.DiscardHandler))}).Tour(ctx, now); err != nil {

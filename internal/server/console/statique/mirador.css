@@ -6977,7 +6977,12 @@ main .carte > table:not([data-cartes]) > * > tr > :is(th, td):first-child { padd
   .table-elements .lien-elt { display: block; }
   .table-elements .lien-elt i.sep { display: none; }
 }
-@media screen and (min-width: 1000px) and (max-width: 1199px) { html main .defile > table.table-sauvegardes td:nth-child(5) { min-width: 104px; } }
+@media screen and (min-width: 1000px) and (max-width: 1199px) {
+  html main .defile > table.table-sauvegardes td:nth-child(5) { min-width: 104px; }
+  /* Lettres larges de « Terminal » : colonnes plus proches, sinon le bouton est coupé. */
+  :root[data-apparence="terminal"] main .defile > table.table-sauvegardes > :is(thead, tbody) > tr > :is(th, td):not(:first-child, [colspan]) { padding-inline: 5px; }
+  :root[data-apparence="terminal"] main .defile > table.table-sauvegardes > tbody > tr > td:nth-child(5) { min-width: 98px; }
+}
 @media screen and (min-width: 641px) and (max-width: 899px) { .onglets-mail a { padding-inline: 4px; } }
 
 /* Grand écran : plusieurs tableaux du même genre l'un sous l'autre, colonnes alignées. */
