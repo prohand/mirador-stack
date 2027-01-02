@@ -366,7 +366,7 @@ func (s *Suivi) alerter(ctx context.Context, inconnus []inconnu) {
 	}
 	texte := titre + "\n" + strings.Join(lignes, "\n") + "\n" + i18n.T(l, "Ni machine du parc, ni nom connu, présent depuis 10 min. Une note sur l'adresse le rend connu.")
 	if !s.Signaler(ctx, "ipam-inconnu", texte) && s.Journal != nil {
-		s.Journal.Warn("adresses IP : alerte « appareil inconnu » non envoyée", "adresses", len(inconnus))
+		s.Journal.Warn("adresses IP : alerte « appareil inconnu » pas encore envoyée (gardée en file d'attente)", "adresses", len(inconnus))
 	}
 }
 

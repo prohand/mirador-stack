@@ -1230,7 +1230,7 @@ func (c *Console) postVueSauvegardes(q *req) {
 		case c.informer == nil:
 			err = errors.New("service de notification absent")
 		case !c.informer(ctx, groupeRapportSauv, c.texteRapportSauv(ctx, q.t)):
-			err = errors.New("rapport non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+			err = errors.New("rapport pas encore envoyé : aucun canal n'a répondu. Il partira seul dès qu'un canal marchera (voir l'historique des envois)")
 		default:
 			msg = "rapport envoyé (en mode ombre : noté dans l'historique des envois seulement)"
 		}

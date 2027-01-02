@@ -785,7 +785,7 @@
   "résumé de la semaine désactivé": "weekly summary disabled",
   "Résumé de la semaine réglé": "Weekly summary set",
   "résumé envoyé (en mode ombre : noté dans l'historique des envois seulement)": "summary sent (in shadow mode: only recorded in the delivery history)",
-  "résumé non envoyé : aucun canal n'a répondu (voir l'historique des envois)": "summary not sent: no channel replied (see the delivery history)",
+  "résumé pas encore envoyé : aucun canal n'a répondu. Il partira seul dès qu'un canal marchera (voir l'historique des envois)": "summary not sent yet: no channel replied. It will go out by itself as soon as a channel works (see the delivery history)",
   "Rétablir l'affichage par défaut ?": "Restore the default display?",
   "Rétablir toutes les valeurs par défaut ?": "Restore all default values?",
   "rôle %q : admin ou lecture": "role %q: admin or lecture",

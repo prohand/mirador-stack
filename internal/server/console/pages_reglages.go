@@ -348,7 +348,7 @@ func (c *Console) postNotifications(q *req) {
 				return "", errors.New("service de notification absent")
 			}
 			if !c.informer(ctx, "resume-semaine", c.texteResume(ctx, q.t)) {
-				return "", errors.New("résumé non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+				return "", errors.New("résumé pas encore envoyé : aucun canal n'a répondu. Il partira seul dès qu'un canal marchera (voir l'historique des envois)")
 			}
 			return "résumé envoyé (en mode ombre : noté dans l'historique des envois seulement)", nil
 		case "mois-essai":
@@ -360,7 +360,7 @@ func (c *Console) postNotifications(q *req) {
 				return "", err
 			}
 			if !c.informer(ctx, "rapport-securite", texte) {
-				return "", errors.New("rapport non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+				return "", errors.New("rapport pas encore envoyé : aucun canal n'a répondu. Il partira seul dès qu'un canal marchera (voir l'historique des envois)")
 			}
 			return "rapport envoyé (en mode ombre : noté dans l'historique des envois seulement)", nil
 		}

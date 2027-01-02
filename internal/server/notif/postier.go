@@ -672,7 +672,8 @@ func (p *Postier) Prevenir(ctx context.Context, groupe, texte string) {
 // Informer : message d'information de mirador lui-même (résumé de la
 // semaine, demande du 27/11), sans alerte ni son. Même chemin que Prevenir,
 // avec la gravité « info » (canaux de l'info). En mode ombre : noté
-// seulement dans l'historique des envois. Renvoie false si rien n'est parti.
+// seulement dans l'historique des envois. Renvoie false si rien n'est encore
+// parti : le message attend alors dans la file, ne pas le renvoyer.
 func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 	p.recharger(ctx)
 	t := p.opt.Maintenant()
@@ -691,7 +692,7 @@ func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 // Signaler : avertissement de mirador lui-même, sans règle d'alerte
 // (appareil inconnu sur le réseau, IPAM, SPEC § 163). Même chemin
 // qu'Informer, avec la gravité « avertissement » (canaux de
-// l'avertissement). Renvoie false si rien n'est parti.
+// l'avertissement). Renvoie false si rien n'est encore parti (voir Informer).
 func (p *Postier) Signaler(ctx context.Context, groupe, texte string) bool {
 	return p.avertir(ctx, groupe, "ipam", texte)
 }
