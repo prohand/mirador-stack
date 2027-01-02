@@ -3015,6 +3015,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 @media (max-width: 900px) {
   .page-flux .flux-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); } .page-flux .flux-cases .flux-case:first-child { grid-column: 1 / -1; }
   .page-flux .flux-tete nav { margin-left: 0; width: 100%; overflow-x: auto; }
+  .page-flux .flux-direct + nav { width: auto; margin-left: auto; } /* « En direct » et le sens sur la même ligne (SPEC § 621) */
   .page-flux .flux-tete-carte .aide { margin-left: 0; } .page-flux .flux-case b { font-size: 20px; }
   .page-flux .flux-glisser { display: block; }
 }
@@ -7146,6 +7147,22 @@ form:has(select[name="duree"] option[value="libre"]:checked) .cs-libre { display
 .cs-bilan b { display: block; font-size: 26px; font-weight: 650; letter-spacing: -.01em; color: var(--titres); font-variant-numeric: tabular-nums; } .cs-bilan span { font-size: 13px; color: var(--doux); }
 .cs-agent h3 { margin: 18px 0 8px; } .cs-agent details { margin-top: 12px; }
 .cs-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 32px; } .cs-tables > div { min-width: 0; } .cs-tables td { overflow-wrap: anywhere; } .cs-tables :is(th, td):first-child { padding-left: 0; } .cs-tables :is(th, td):last-child { padding-right: 0; }
+.cs-export-tel { display: none; }
+/* Au téléphone : recherche et bouton, puis période, recherches gardées et
+   « ⋯ », puis l'aide ; la liste commence plus haut (SPEC § 621). */
+@media (max-width: 640px) {
+  .cs-recherche { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; margin-bottom: 12px; }
+  .cs-recherche #cs-bannies { flex: 1 1 200px; width: 0; min-width: 0; }
+  #bannir:not([open]) { padding-top: 10px; padding-bottom: 10px; }
+  .cs-recherche :is(.cs-filtres, .cs-outils, .cs-outils > .ligne) { display: contents; }
+  .cs-recherche input[type="search"] { flex: 1 1 calc(100% - 120px); min-width: 0; }
+  .cs-recherche .message { flex-basis: 100%; margin: 0; }
+  .cs-recherche .cs-syntaxe { order: 2; flex-basis: 100%; }
+  .cs-recherche .cs-export { display: none; }
+  .cs-recherche .cs-export-tel { display: inline-block; margin-left: auto; }
+  .cs-recherche .cs-export-tel > summary { min-height: 36px; display: flex; align-items: center; padding: 0 8px; }
+  .cs-recherche .cs-export-tel .menu-action-boite { left: auto; right: 0; min-width: 180px; }
+}
 .cs-outils > .ligne { align-items: center; margin: 0; } .cs-outils .cs-export .bouton { padding: 5px 12px; font-size: 13px; }
 .cs-eteint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .cs-reglage > summary { cursor: pointer; } .cs-reglage > summary h2 { display: inline; margin: 0; } .cs-reglage[open] > summary { margin-bottom: 14px; }

@@ -2298,3 +2298,15 @@ Demande du 02/01, avec une capture d'une alerte « Attaques web » : « optimise
 - **Cherché ailleurs** (5 161 pages au téléphone) : quatre informations étaient cachées avec les textes d'aide, comme la fin du blocage du § 619. Elles restent visibles : dernier relevé de l'IPAM, date des listes CrowdSec, auteur d'une note de domaine, période et nombre des classements de flux. « Nouvelle adresse de lecture » ne touche plus « Enregistrer ».
 - **Coût, menaces** : aucun calcul ni donnée en plus. « Bloquer l'adresse » reste réservé à l'administrateur et ouvre la fiche, où le blocage se confirme.
 - **Essais** : `TestRequetesAlerte` (raison juste, lien une seule fois).
+
+## 621. Listes plus hautes au téléphone, courbes qui disent de qui elles parlent (02/01) **[À valider]**
+
+Demande du 02/01 : « Tu en vois d'autres ? », quatre points proposés et acceptés.
+
+- **Courbes sans nom** : avec plusieurs conteneurs, la légende de la mémoire répétait « limite ». Maintenant « appli » et « appli (limite) ». Même défaut trouvé ailleurs et corrigé : redémarrages des conteneurs, températures et disques de « Serveurs Linux », secteurs réalloués de « Proxmox » (le nom de la machine est devant).
+- **Requêtes HTTP au téléphone** : la vue « Erreurs 5xx (24 h) » laissait les filtres ouverts. Ils sont repliés, comme dans la vue en direct.
+- **CrowdSec au téléphone** : recherche et bouton sur une ligne, exports dans « ⋯ », « Bannir une adresse » moins haut.
+- **Flux bloqués** : « En direct » et « Entrants / Sortants » sur la même ligne au téléphone ; la phrase sur la liste de blocage passe dans « En savoir plus ».
+- **Un tableau déjà modifié à la main** garde ses anciennes légendes.
+- **Coût, menaces** : aucune requête ni donnée en plus.
+- **Essai** : `TestLegendesDisentDeQui` refuse une courbe qui ne dit pas de qui elle parle.
