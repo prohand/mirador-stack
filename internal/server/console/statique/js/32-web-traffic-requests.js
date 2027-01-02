@@ -384,9 +384,9 @@
 
   // --- Export CSV : les lignes gardées (pause comprise). ---
   function champCSV(v) {
-    v = v === undefined || v === null ? "" : String(v);
-    // Pas de formule dans un tableur (=, +, -, @ en tête) : texte.
-    if (/^[=+\-@\t\r]/.test(v)) { v = "'" + v; }
+    // Pas de formule dans un tableur (=, +, -, @ en tête, ou après un signe où
+    // il couperait la colonne) : même règle que texte.Cellule du serveur.
+    v = (v === undefined || v === null ? "" : String(v)).replace(/(^|[;,\t\r\n][\s"]*)([=+\-@\t\r])/g, "$1'$2");
     return /[",;\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
   function exporter() {

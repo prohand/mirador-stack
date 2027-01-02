@@ -217,6 +217,8 @@ type donneesConteneurs struct {
 	// Vue : projet (défaut) ou liste ; une seule est construite (grand
 	// parc, SPEC § 141 : avant, chaque conteneur était rendu deux fois).
 	Vue string
+	// Coupee : liste trop longue pour être envoyée entière (SPEC § 625).
+	Coupee listeCoupee
 }
 
 // lireConteneurs : un échantillon par (machine, conteneur), clé « machine\x00nom ».
@@ -410,7 +412,7 @@ func (c *Console) etincellesConteneurs(ctx context.Context, t time.Time) map[str
 	if c.lecteur != nil {
 		fin := t.Truncate(10 * time.Minute)
 		debut := fin.Add(-24 * time.Hour)
-		courbes, _, err := c.lecteur.Plage(ctx, `100 * rate(node_docker_container_cpu_seconds_total[30m])`, debut, fin, 30*time.Minute)
+		courbes, _, err := c.lecteur.PlageParc(ctx, `100 * rate(node_docker_container_cpu_seconds_total[30m])`, debut, fin, 30*time.Minute)
 		if lecturePassagere(ctx, err) {
 			return out // lecture non faite : pas gardée pour les autres (SPEC § 317)
 		}
@@ -614,6 +616,46 @@ func regrouperConteneurs(ls []ligneConteneur, admin bool) []groupeConteneurs {
 	return out
 }
 
+// couperLongueListe : parc de plus de listeEntiereMax conteneurs (SPEC § 625) :
+// les lignes à problème et les premières du filtre choisi ; par projet, des
+// groupes entiers. Les comptes de la page sont déjà faits.
+func (d *donneesConteneurs) couperLongueListe(q *req) {
+	if len(d.Lignes) <= listeEntiereMax || toutAfficher(q) {
+		return
+	}
+	var lignes []ligneConteneur
+	total := 0
+	for _, l := range d.Lignes {
+		if l.CacheFiltre(d.Filtre) {
+			continue // le script demande la liste entière si on change de filtre
+		}
+		total++
+		if total <= listeMontrees || l.Probleme {
+			lignes = append(lignes, l)
+		}
+	}
+	montrees := len(lignes)
+	if d.Vue == "projet" {
+		var groupes []groupeConteneurs
+		montrees = 0
+		for _, g := range d.Groupes {
+			n := 0
+			for _, l := range g.Lignes {
+				if !l.CacheFiltre(d.Filtre) {
+					n++
+				}
+			}
+			if n > 0 && (montrees < listeMontrees || g.AProbleme()) {
+				groupes = append(groupes, g)
+				montrees += n
+			}
+		}
+		d.Groupes = groupes
+	}
+	d.Lignes = lignes
+	d.Coupee = listeCoupee{Montrees: montrees, Total: total, Lien: lienTout(q)}
+}
+
 // CacheFiltre : groupe dont toutes les lignes sont cachées par le filtre de départ.
 func (g groupeConteneurs) CacheFiltre(f string) bool {
 	for _, l := range g.Lignes {
@@ -765,5 +807,6 @@ func (c *Console) pageConteneurs(q *req) {
 		}
 	}
 	d.SansDonnees = len(toutes) == 0 && len(d.Muettes) == 0
+	d.couperLongueListe(q)
 	c.rendre(q, "conteneurs", "Conteneurs", "conteneurs", d)
 }

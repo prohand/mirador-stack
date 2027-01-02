@@ -20,6 +20,7 @@ import (
 	"mirador-stack/internal/server/crowdsec"
 	"mirador-stack/internal/server/cyber"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/portsinternet"
 )
@@ -261,7 +262,7 @@ func (s *Serveur) ajoutsCyber(ctx context.Context, t time.Time, ajout func(nom s
 // portsEnEcoute : ports TCP ouverts sur toutes les adresses d'une machine du
 // parc, essayés en plus de la liste (SPEC § 367).
 func (s *Serveur) portsEnEcoute(ctx context.Context) (out []int) {
-	es, err := alertes.NouveauLecteur(s.met.Requetes(), s.journal).Instant(ctx, `count by (port) (last_over_time(mirador_port_ecoute{adresse="*"}[15m]))`, time.Now())
+	es, err := alertes.NouveauLecteur(s.met.Requetes(), s.journal).InstantParc(ctx, `count by (port) (last_over_time(mirador_port_ecoute{adresse="*"}[15m]))`, heuresure.Maintenant())
 	if err != nil {
 		s.journal.Warn("ports vus d'Internet : ports en écoute", "erreur", err)
 	}
@@ -318,7 +319,7 @@ func (s *Serveur) ajoutsTraces(ctx context.Context, lire func(expr string) ([]al
 	vus, par := map[[3]string]bool{}, map[string]int{}
 	for _, x := range l {
 		k := [3]string{x.Machine, x.Genre, x.Detail()}
-		if vus[k] || accepte(x.Cle()) || par[x.Machine] >= maxSeriesMachine {
+		if vus[k] || accepte(x) || par[x.Machine] >= maxSeriesMachine {
 			continue // même programme sous deux comptes : une seule série
 		}
 		vus[k] = true

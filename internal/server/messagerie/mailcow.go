@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Lecture d'un serveur mailcow par son API.
@@ -47,7 +49,7 @@ func (s *Suivi) lireMailcow(ctx context.Context, t time.Time, r Reglage) error {
 // date : 0 pour une ligne à ignorer. Une ligne venue du futur l'est aussi :
 // tout ce qui suit semblerait déjà lu.
 func remonter[T any](ctx context.Context, c *Client, chemin string, tailles []string, depuis int64, date func(T) int64) (l []T, err error) {
-	futur := time.Now().Unix() + avanceMax
+	futur := heuresure.Maintenant().Unix() + avanceMax
 	for _, n := range tailles {
 		var brutes []json.RawMessage
 		if err := c.lire(ctx, chemin+"/"+n, &brutes); err != nil {

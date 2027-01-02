@@ -107,7 +107,7 @@ func versionImage(image string) string {
 
 // lireBasesDocker : bases trouvées par les agents, suivies ou non.
 func (c *Console) lireBasesDocker(ctx context.Context, l i18n.Langue, t time.Time) []baseDocker {
-	ech, err := c.instant(ctx, exprBasesDocker, t)
+	ech, err := c.instantParc(ctx, exprBasesDocker, t)
 	if err != nil {
 		if !errors.Is(err, errSansMetriques) {
 			c.lectureRatee(ctx, "bases sous Docker", err)
@@ -265,7 +265,7 @@ func (c *Console) completerBases(ctx context.Context, bases []baseSuivie, sans m
 		serie = `pg_database_size_bytes{datname!~"template[01]"}`
 		par3  = `max by (instance, job, datname) `
 	)
-	tailles, err := c.instant(ctx, par3+`(last_over_time(`+serie+fenetreBases+`))`, t)
+	tailles, err := c.instantParc(ctx, par3+`(last_over_time(`+serie+fenetreBases+`))`, t)
 	if err != nil {
 		if !errors.Is(err, errSansMetriques) {
 			c.lectureRatee(ctx, "taille des bases", err)
@@ -364,7 +364,7 @@ func (c *Console) finsBases(ctx context.Context, t time.Time) []finBase {
 	if !c.basesVues.Load() {
 		return nil
 	}
-	ech, err := c.instant(ctx, `last_over_time({__name__=~"pg_static|mysql_version_info|redis_instance_info|mongodb_version_info|node_docker_container_database_info"}`+fenetreBases+`)`, t)
+	ech, err := c.instantParc(ctx, `last_over_time({__name__=~"pg_static|mysql_version_info|redis_instance_info|mongodb_version_info|node_docker_container_database_info"}`+fenetreBases+`)`, t)
 	if err != nil {
 		return nil
 	}

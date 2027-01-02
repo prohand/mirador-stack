@@ -25,6 +25,7 @@ import (
 	"mirador-stack/internal/marche"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/direct"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/modeles"
 	"net/http"
 	"net/netip"
@@ -212,6 +213,7 @@ type Console struct {
 	lecteursBlocage lecteursBlocage // qui lit la liste (SPEC § 323)
 	suiviHetrix     suiviHetrix     // sondes HetrixTools (SPEC § 329)
 	blocage         cacheBlocage
+	adressesMirador adressesMirador // jamais bloquées (SPEC § 625)
 	// statuts : limite des lectures de la page de statut publique (SPEC § 84).
 	statuts limitePing
 
@@ -272,6 +274,10 @@ type Console struct {
 	muEtincellesCt     sync.Mutex
 	etincellesCtCache  map[string]string
 	etincellesCtExpire time.Time
+	quisAudit          valeursVues // choix « Par qui » du journal d'audit (SPEC § 625)
+	canauxEnvois       valeursVues // choix « Canal » des envois
+	classementsTW      cacheClassementsTW
+	courbesTardives    courbesTardives
 	cache              cacheRequetes
 	annot              cacheAnnotations // alertes et événements des courbes d'une machine (SPEC § 31)
 	derriere           derriere         // calculs refaits sans faire attendre (SPEC § 618)
@@ -301,7 +307,7 @@ const dureeCacheCompte = 10 * time.Second
 // création du premier admin est écrit dans le journal du serveur.
 func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	c := &Console{opt: opt, db: opt.DB, journal: opt.Journal, sessions: auth.NouveauMagasin(), verrous: auth.NouveauxVerrous(),
 		comptes: map[int64]compteCache{}, cache: cacheRequetes{tout: map[string]entreeRequete{}},

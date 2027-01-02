@@ -362,7 +362,7 @@ func ligneDeTache(q *req, l ligneTache, site string, mots []string) ligneSauv {
 // « Sauvegarde » (lus par l'agent toutes les 15 min). État : les alertes
 // en cours sur ce fichier (SauvegardeAncienne, SauvegardeTropPetite…).
 func (c *Console) fichiersSauv(ctx context.Context, q *req, sites map[string]string) []ligneSauv {
-	ech, err := c.instant(ctx, `{__name__=~"mirador_check_(ok|fichier_age_secondes|fichier_taille_octets|dossier_taille_octets|dossier_fichiers)", modele="sauvegarde"}`, q.t)
+	ech, err := c.instantParc(ctx, `{__name__=~"mirador_check_(ok|fichier_age_secondes|fichier_taille_octets|dossier_taille_octets|dossier_fichiers)", modele="sauvegarde"}`, q.t)
 	if err != nil || len(ech) == 0 {
 		return nil
 	}
@@ -465,7 +465,7 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 	// Dépôts des serveurs lus par leur API : même forme, étiquette
 	// « datastore » prise dans « depot ».
 	const depots = `label_replace(mirador_depot_octets, "datastore", "$1", "depot", "(.+)")`
-	ech, err := c.instant(ctx, `mirador_pbs_datastore_octets or `+depots, q.t)
+	ech, err := c.instantParc(ctx, `mirador_pbs_datastore_octets or `+depots, q.t)
 	if err != nil || len(ech) == 0 {
 		return nil
 	}
@@ -488,7 +488,7 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 		}
 	}
 	pente := map[cle]float64{} // octets libres par seconde (négatif : se remplit)
-	if ech, err := c.instant(ctx, `deriv(mirador_pbs_datastore_octets{type="libre"}[1d]) or label_replace(deriv(mirador_depot_octets{type="libre"}[1d]), "datastore", "$1", "depot", "(.+)")`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `deriv(mirador_pbs_datastore_octets{type="libre"}[1d]) or label_replace(deriv(mirador_depot_octets{type="libre"}[1d]), "datastore", "$1", "depot", "(.+)")`, q.t); err == nil {
 		for _, e := range ech {
 			pente[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}] = e.Valeur
 		}
@@ -496,13 +496,13 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 	// Datastores sur S3 (PBS 4) : la place lue est celle du cache local, que
 	// PBS vide lui-même ; « plein dans N jours » n'y a pas de sens.
 	s3 := map[cle]bool{}
-	if ech, err := c.instant(ctx, `mirador_pbs_datastore_s3`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `mirador_pbs_datastore_s3`, q.t); err == nil {
 		for _, e := range ech {
 			s3[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}] = true
 		}
 	}
 	retards := map[cle]int{}
-	if ech, err := c.instant(ctx, `mirador_pbs_groupe_derniere_timestamp_seconds`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `mirador_pbs_groupe_derniere_timestamp_seconds`, q.t); err == nil {
 		for _, e := range ech {
 			if age := q.t.Sub(time.Unix(int64(e.Valeur), 0)); age > pbsRetard && age <= pbsAbandonne {
 				retards[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}]++
@@ -622,7 +622,7 @@ func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []strin
 // agents). Vide si aucun Proxmox n'est suivi : rien n'est alors masqué.
 func (c *Console) invitesConnus(ctx context.Context, t time.Time) map[string]bool {
 	ids := map[string]bool{}
-	if ech, err := c.instant(ctx, `max by (id) (mirador_pve_invite_info)`, t); err == nil {
+	if ech, err := c.instantParc(ctx, `max by (id) (mirador_pve_invite_info)`, t); err == nil {
 		for _, e := range ech {
 			ids[e.Etiquettes.Get("id")] = true
 		}

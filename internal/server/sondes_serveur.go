@@ -12,6 +12,7 @@ import (
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/stockage"
 	essais "mirador-stack/internal/sondes"
 )
@@ -45,7 +46,7 @@ func (x *sondeur) boucle(ctx context.Context) {
 	x.taches = map[string]context.CancelFunc{}
 	x.signaux = map[string]chan struct{}{}
 	x.traces = map[string]chan struct{}{}
-	x.suites = essais.OuvrirSuites(x.s.chemin("sondes-suites.json"), time.Now())
+	x.suites = essais.OuvrirSuites(x.s.chemin("sondes-suites.json"), heuresure.Maintenant())
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for {
@@ -152,7 +153,7 @@ func (x *sondeur) rendre(ctx context.Context, s essais.Sonde, r essais.Resultat)
 	}
 	x.resultats[s.Nom] = r
 	x.mu.Unlock()
-	ms := time.Now().UnixMilli()
+	ms := heuresure.Maintenant().UnixMilli()
 	var series []stockage.Serie
 	ajout := func(nom string, v float64, extra ...string) {
 		var se stockage.Serie
@@ -183,7 +184,7 @@ func (x *sondeur) rendre(ctx context.Context, s essais.Sonde, r essais.Resultat)
 // rendreTrace : séries d'une trace (SPEC § 248.8), comme celles du
 // collecteur : job="sondes", sonde, trace (heure), saut, adresse.
 func (x *sondeur) rendreTrace(ctx context.Context, s essais.Sonde, t essais.Trace) {
-	ms := time.Now().UnixMilli()
+	ms := heuresure.Maintenant().UnixMilli()
 	var series []stockage.Serie
 	for _, v := range essais.ValeursTrace(t) {
 		var se stockage.Serie

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Base à part (crowdsec.db), hors des sauvegardes de mirador : tout vient de
@@ -232,7 +234,9 @@ func detailTexte(d Detail) string {
 // garder écrit un lot. Une alerte déjà connue n'est pas réécrite ; une
 // décision ne l'est que si sa fin a changé (la durée est arrondie à la
 // seconde, d'où les 90 s). Même numéro, autre alerte : la base de CrowdSec est
-// repartie de zéro, la nouvelle remplace l'ancienne.
+// repartie de zéro, la nouvelle remplace l'ancienne. Son début ne suffit pas à le
+// dire : ramené à maintenant quand l'horloge de CrowdSec avance, il change à chaque
+// lecture ; sa fin, gardée telle quelle, ne change pas (SPEC § 625).
 func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 	if len(l) == 0 {
 		return nil
@@ -246,7 +250,7 @@ func (s *Suivi) garder(ctx context.Context, l []Alerte, t time.Time) error {
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET t = excluded.t, fin = excluded.fin, scenario = excluded.scenario, message = excluded.message,
 		machine = excluded.machine, portee = excluded.portee, valeur = excluded.valeur, pays = excluded.pays, reseau = excluded.reseau, n = excluded.n,
 		simulee = excluded.simulee, bannie = excluded.bannie, detail = excluded.detail, cible = excluded.cible
-		WHERE t != excluded.t OR scenario != excluded.scenario OR valeur != excluded.valeur OR bannie < excluded.bannie`)
+		WHERE (t != excluded.t AND fin != excluded.fin) OR scenario != excluded.scenario OR valeur != excluded.valeur OR bannie < excluded.bannie`)
 	if err != nil {
 		return err
 	}
@@ -346,6 +350,7 @@ func (s *Suivi) lireDecisions(ctx context.Context, ou string, args ...any) (l []
 
 // purger : 90 jours, événements 30 jours, et un plafond.
 func (s *Suivi) purger(ctx context.Context, t time.Time) (err error) {
+	t = heuresure.PourPurger(t)
 	for _, x := range []struct {
 		sql string
 		arg any

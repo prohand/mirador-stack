@@ -32,7 +32,7 @@ func TestTousFiltreMachines(t *testing.T) {
 	ctx := context.Background()
 	m := b.h.maintenant()
 	vals := map[string]string{"node": ""}
-	b.c.completerTous(ctx, tb, vals, m)
+	b.c.completerTous(ctx, tb, vals, m, nil)
 	expr := substituer(`node_load1{instance=~"$node"}`, vals, time.Minute, time.Hour)
 	if expr != `node_load1{instance=~"pve1"}` {
 		t.Fatalf("expression : %s", expr)
@@ -66,7 +66,7 @@ func TestTousFiltreMachines(t *testing.T) {
 	// Filtre qui ne porte pas sur instance (site, interface…) : inchangé.
 	if tl, _ := b.c.tableauOuCatalogue("serveurs-linux"); tl != nil {
 		v := map[string]string{"site": "", "env": "", "instance": ""}
-		b.c.completerTous(ctx, tl, v, m)
+		b.c.completerTous(ctx, tl, v, m, nil)
 		if _, ok := v[cleTous("site")]; ok {
 			t.Error("filtre « site » ne doit pas être complété")
 		}

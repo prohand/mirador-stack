@@ -5,6 +5,7 @@ package console
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -63,13 +64,19 @@ func ligneEnErreur(s string) bool {
 // « ping:<id> »), avec sa dernière exécution.
 func (c *Console) tacheParCle(q *req, cle string) (taches.Tache, bool) {
 	ctx := q.r.Context()
-	det, _ := c.relevesTaches(q) // illisibles : déjà dit sur la page
+	// Une seule tâche, donc une seule machine à lire (vide : signal curl).
+	machine, _, _ := strings.Cut(cle, "|")
+	if strings.HasPrefix(cle, "ping:") {
+		machine = ""
+	}
+	det, _ := c.relevesTaches(q, machine) // illisibles : déjà dit sur la page
 	ts, _ := taches.Lister(ctx, c.db)
+	ts = slices.DeleteFunc(ts, func(t taches.Tache) bool {
+		return t.Cle != cle && (t.Source != taches.SourcePing || cle != "ping:"+strconv.FormatInt(t.ID, 10))
+	})
 	ts, _ = taches.AvecDernieres(ctx, c.db, taches.AvecReleves(ts, det))
-	for _, t := range ts {
-		if t.Cle == cle || (t.Source == taches.SourcePing && cle == "ping:"+strconv.FormatInt(t.ID, 10)) {
-			return t, true
-		}
+	if len(ts) > 0 {
+		return ts[0], true
 	}
 	if d := det[cle]; d != nil {
 		return taches.Tache{Cle: cle, Nom: d.Nom, Source: d.Source, Machine: d.Machine, Releve: d.Releve}, true

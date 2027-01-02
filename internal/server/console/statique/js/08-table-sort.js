@@ -331,3 +331,93 @@
   document.addEventListener("mirador:fragment", tout);
 })();
 
+
+// Liste trop longue (SPEC § 625, liste_longue.go) : le serveur n'en a envoyé que
+// le début et les lignes à problème, sous un « Tout afficher ». Trier, filtrer,
+// chercher ou imprimer porte sur TOUTE la liste : elle est demandée en fond, puis
+// posée dans la page, et le tri et le filtre y sont remis. Repères :
+// data-liste-longue (le bloc), data-liste-coupee (la ligne « Tout afficher »).
+(function () {
+  if (!window.fetch || !window.DOMParser || !window.history || !history.replaceState) { return; }
+  var enCours = false;
+  function coupee() { return document.querySelector("[data-liste-longue] [data-liste-coupee]"); }
+  function adresse() {
+    var u = new URL(window.location.href);
+    u.searchParams.set("tout", "1");
+    return u.pathname + u.search;
+  }
+  // actif : un tri ou un texte cherché porte sur une liste. Les tableaux par
+  // projet de Conteneurs sont envoyés entiers : les trier ne demande rien.
+  function actif() {
+    if (new URLSearchParams(window.location.search).get("tout") === "1") { return true; }
+    var tries = document.querySelectorAll("[data-liste-longue] th[aria-sort]");
+    for (var i = 0; i < tries.length; i++) { if (!tries[i].closest("[data-groupe-ct]")) { return true; } }
+    var champs = document.querySelectorAll("[data-liste-longue] .filtre-tableau, [data-chercher-ct]");
+    return Array.prototype.some.call(champs, function (c) { return c.value.trim() !== ""; });
+  }
+  // dire : la ligne « Tout afficher » dit que la liste arrive, ou qu'il en manque.
+  function dire(charge) {
+    document.querySelectorAll("[data-liste-coupee]").forEach(function (p) {
+      var a = p.querySelector("a");
+      if (!p._texte) { p._texte = a.textContent; }
+      p.hidden = false;
+      p.classList.toggle("message", !charge);
+      p.classList.toggle("attention", !charge);
+      a.textContent = charge ? T("Chargement…") : p._texte;
+    });
+  }
+  function poser(html) {
+    // Lu par DOMParser : aucun script n'y est exécuté.
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    var zones = document.querySelectorAll("[data-liste-longue]"), neuves = doc.querySelectorAll("[data-liste-longue]"), remettre = [];
+    if (!coupee() || zones.length !== neuves.length) { return; }
+    zones.forEach(function (z, i) {
+      var ouverts = etatDetails(z), textes = {}, garde = null, a = document.activeElement;
+      z.querySelectorAll(".filtre-tableau").forEach(function (c) { textes[c.getAttribute("data-nom-filtre")] = c.value; });
+      if (a && z.contains(a) && a.matches(".filtre-tableau")) { garde = { nom: a.getAttribute("data-nom-filtre"), ici: a.selectionStart }; }
+      z.innerHTML = neuves[i].innerHTML;
+      remettreDetails(z, ouverts);
+      remettre.push(function () {
+        z.querySelectorAll(".filtre-tableau").forEach(function (c) {
+          var nom = c.getAttribute("data-nom-filtre");
+          if (textes[nom]) { c.value = textes[nom]; c.dispatchEvent(new Event("input", { bubbles: true })); }
+          if (garde && garde.nom === nom) { c.focus({ preventScroll: true }); c.setSelectionRange(garde.ici, garde.ici); }
+        });
+      });
+    });
+    // L'adresse suit : rechargement et mise à jour en fond gardent la liste entière.
+    history.replaceState(history.state, "", adresse() + window.location.hash);
+    document.dispatchEvent(new Event("mirador:fragment"));
+    remettre.forEach(function (f) { f(); });
+  }
+  function demander() {
+    if (enCours || !coupee()) { return; }
+    enCours = true;
+    dire(true);
+    fetch(adresse(), { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store", signal: delaiFetch(60) })
+      .then(function (r) { return r.ok && !r.redirected ? r.text() : null; })
+      .then(function (html) { if (html) { poser(html); } })
+      .catch(function () {})
+      .finally(function () {
+        enCours = false;
+        if (coupee()) { dire(false); } // échec : la ligne reste, en orange
+      });
+  }
+  function verifier() { if (coupee() && actif()) { demander(); } }
+  ["click", "input", "change"].forEach(function (n) {
+    document.addEventListener(n, function (e) {
+      if (n === "click" && e.target.closest && e.target.closest("[data-filtres-ct] button[data-filtre]")) { demander(); return; }
+      verifier();
+    });
+  });
+  document.addEventListener("mirador:fragment", verifier);
+  verifier(); // tri retenu d'une visite à l'autre
+  // Impression : attendue ici, sinon la page partirait à l'imprimante sans le reste.
+  window.addEventListener("beforeprint", function () {
+    if (!coupee()) { return; }
+    var x = new XMLHttpRequest();
+    x.open("GET", adresse(), false);
+    x.setRequestHeader("X-Requested-With", "mirador");
+    try { x.send(); if (x.status === 200) { poser(x.responseText); } } catch (e) { /* serveur absent : le début seulement */ }
+  });
+})();

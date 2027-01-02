@@ -136,13 +136,19 @@ func (c *Console) figerRapport(ctx context.Context, t time.Time) error {
 			return err
 		}
 		if !ecritAvant.IsZero() || depuis > 0 && depuis < debut.Unix() { // sinon : mirador ne suivait rien
-			if err := c.remplirRapport(ctx, &avant, t); err != nil {
+			// Une lecture ratée (mesures, personnes) : pas figé, il le serait
+			// avec des zéros, pour toujours. Nouvel essai au passage suivant
+			// (SPEC § 625).
+			ctxMois, lectures := suivreLectures(ctx)
+			if err := c.remplirRapport(ctxMois, &avant, t); err != nil {
 				return err
 			}
-			c.attaquesRapport(ctx, &avant, t)
-			avant.Fini = true
-			if err := c.ecrireRapport(ctx, avant, t); err != nil {
-				return err
+			c.attaquesRapport(ctxMois, &avant, t)
+			if !lectures.ratee.Load() {
+				avant.Fini = true
+				if err := c.ecrireRapport(ctx, avant, t); err != nil {
+					return err
+				}
 			}
 		}
 		_, err := c.db.ExecContext(ctx, `DELETE FROM cyber_rapports WHERE mois < ?`, debut.AddDate(0, -gardeRapports, 0).Format("2006-01"))

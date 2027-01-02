@@ -150,6 +150,27 @@ var saisieEnCours = (function () {
   }
   return function (zone) { return Array.prototype.some.call(zone.querySelectorAll("input, textarea, select"), modifie); };
 })();
+// pageRetenue : une boîte est ouverte (code 2FA, « Mirador ne répond pas »,
+// « Aller à ») ou un formulaire attend de partir (aria-busy). Aucun bloc de la
+// page n'est remplacé pendant ce temps : le formulaire qui attend y est
+// peut-être, et il serait perdu (SPEC § 625).
+var pageRetenue = function () { return !!document.querySelector("dialog[open], form[aria-busy]"); };
+// envoyerForm : formulaire envoyé par un script, après une attente, avec son
+// bouton b. Plus dans la page (bloc remplacé entre-temps) : le navigateur ne
+// l'enverrait pas, sans rien dire ; la page le dit.
+var envoyerForm = function (f, b) {
+  if (f.isConnected) {
+    if (f.requestSubmit) { f.requestSubmit(b); } else { f.submit(); }
+    return;
+  }
+  var zone = document.querySelector("main") || document.body, p = zone.querySelector("[data-envoi-perdu]") || document.createElement("p");
+  p.className = "message erreur";
+  p.setAttribute("role", "alert");
+  p.setAttribute("data-envoi-perdu", "");
+  p.textContent = T("Rien n'a été envoyé : la page a changé entre-temps. Recommencer l'action.");
+  zone.insertBefore(p, zone.firstChild);
+  p.scrollIntoView({ block: "center" });
+};
 // Un clic ailleurs ou Échap ferme ces menus (SPEC § 274 : « ⋯ » et ★
 // restaient ouverts et bloquaient le rechargement de la page). Un menu
 // ouvert par le serveur (« Modifier « … » » des logs, data-reste) reste.

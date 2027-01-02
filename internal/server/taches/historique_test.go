@@ -4,6 +4,7 @@ package taches
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -242,5 +243,45 @@ func TestAvecDernieresSansReleve(t *testing.T) {
 				t.Errorf("tâche jamais vue : %+v", e)
 			}
 		}
+	}
+}
+
+// Gros parc (SPEC § 625) : une clé demandée deux fois ne compte ses exécutions
+// qu'une fois, même loin l'une de l'autre dans la liste ; n au plus, les plus
+// récentes d'abord.
+func TestHistoriquesSansDoublon(t *testing.T) {
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if _, err := base.Migrer(ctx, db, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	var cles []string
+	for i := range 250 {
+		cle := fmt.Sprintf("srv-%03d|systemd|menage", i)
+		cles = append(cles, cle)
+		for j := range 5 {
+			if _, err := db.ExecContext(ctx, `INSERT INTO taches_executions(cle, fin) VALUES (?, ?)`, cle, 1000+j); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	h, err := Historiques(ctx, db, append(slices.Clone(cles), cles...), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h) != len(cles) {
+		t.Fatalf("%d tâches lues, %d attendues", len(h), len(cles))
+	}
+	for cle, l := range h {
+		if len(l) != 5 || l[0].Fin.Unix() != 1004 || l[4].Fin.Unix() != 1000 {
+			t.Fatalf("%s : %d exécutions, 5 attendues, de la plus récente à la plus ancienne", cle, len(l))
+		}
+	}
+	if h, _ = Historiques(ctx, db, cles[:1], 2); len(h[cles[0]]) != 2 {
+		t.Errorf("limite de 2 non tenue : %d", len(h[cles[0]]))
 	}
 }

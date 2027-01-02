@@ -64,7 +64,7 @@ func (c *Console) decouvertes(ctx context.Context, t time.Time) *vueDecouverte {
 	if c.lecteur == nil {
 		return v
 	}
-	ech, err := c.instant(ctx, `max by (instance, adresse, port) (last_over_time(mirador_decouverte_port[2d]))`, t)
+	ech, err := c.instantParc(ctx, `max by (instance, adresse, port) (last_over_time(mirador_decouverte_port[2d]))`, t)
 	if err != nil || len(ech) == 0 {
 		return v
 	}

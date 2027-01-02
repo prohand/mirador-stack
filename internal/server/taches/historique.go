@@ -7,12 +7,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"mirador-stack/internal/durees"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Historique des exécutions (SPEC § 95, demande du 20/11) : le serveur note
@@ -102,7 +104,7 @@ func machineDe(cle string) string {
 // collecteur), dont la place est limitée (SPEC § 307). suivie : tâches à ne
 // jamais effacer. emetteur vide : pas de limite (tâche créée à la main).
 func (n *Noteur) NoterDe(ctx context.Context, db *sql.DB, cle string, r Releve, emetteur string, suivie func(string) bool) error {
-	if r.Fin.IsZero() || cle == "" || r.Fin.After(time.Now().Add(toleranceFin)) {
+	if r.Fin.IsZero() || cle == "" || r.Fin.After(heuresure.Maintenant().Add(toleranceFin)) {
 		return nil
 	}
 	fin := r.Fin.Unix()
@@ -115,7 +117,7 @@ func (n *Noteur) NoterDe(ctx context.Context, db *sql.DB, cle string, r Releve, 
 	menage := time.Since(n.menageLe) > 24*time.Hour
 	n.mu.Unlock()
 	if menage {
-		if err := n.Oublier(ctx, db, time.Now()); err != nil {
+		if err := n.Oublier(ctx, db, heuresure.Maintenant()); err != nil {
 			return err
 		}
 	}
@@ -172,47 +174,54 @@ func Historiques(ctx context.Context, db *sql.DB, cles []string, n int) (map[str
 	if len(cles) == 0 {
 		return out, nil
 	}
-	// Par paquets de 200 clés (limite des paramètres SQLite loin).
-	for i := 0; i < len(cles); i += 200 {
-		lot := cles[i:min(i+200, len(cles))]
-		args := make([]any, len(lot))
-		for k, c := range lot {
-			args[k] = c
-		}
-		// Seuls des « ? » sont ajoutés à la requête ; les clés sont des paramètres.
-		requete := `SELECT cle, fin, debut, code, octets, vms FROM taches_executions
-			WHERE cle IN (?` + strings.Repeat(",?", len(lot)-1) + `) ORDER BY cle, fin DESC` // #nosec G202 -- marqueurs « ? » seulement
-		rows, err := db.QueryContext(ctx, requete, args...)
-		if err != nil {
-			return nil, err
-		}
-		for rows.Next() {
-			var cle, vms string
-			var fin, debut int64
-			var e Execution
-			if err := rows.Scan(&cle, &fin, &debut, &e.Code, &e.Octets, &vms); err != nil {
-				_ = rows.Close()
-				return nil, err
-			}
-			if len(out[cle]) >= n {
-				continue
-			}
-			e.Fin = time.Unix(fin, 0)
-			if debut > 0 {
-				e.Debut = time.Unix(debut, 0)
-			}
-			if vms != "" {
-				_ = json.Unmarshal([]byte(vms), &e.VMs)
-			}
-			out[cle] = append(out[cle], e)
-		}
-		err = rows.Err()
-		_ = rows.Close()
-		if err != nil {
-			return nil, err
-		}
+	// Une petite lecture par clé, arrêtée à n lignes (SPEC § 625). Avant, tout
+	// l'historique de toutes les tâches était relu, et une clé demandée deux
+	// fois (tâche suivie et aussi détectée) pouvait compter double.
+	st, err := db.PrepareContext(ctx, `SELECT fin, debut, code, octets, vms FROM taches_executions
+		WHERE cle = ? ORDER BY fin DESC LIMIT ?`)
+	if err != nil {
+		return nil, err
 	}
+	defer st.Close()
+	for _, cle := range cles {
+		if _, lue := out[cle]; lue {
+			continue
+		}
+		l, err := executionsDe(ctx, st, cle, n)
+		if err != nil {
+			return nil, err
+		}
+		out[cle] = l // vide gardée : pas relue si la clé revient
+	}
+	maps.DeleteFunc(out, func(_ string, l []Execution) bool { return len(l) == 0 })
 	return out, nil
+}
+
+// executionsDe : les n dernières exécutions d'une tâche.
+func executionsDe(ctx context.Context, st *sql.Stmt, cle string, n int) ([]Execution, error) {
+	rows, err := st.QueryContext(ctx, cle, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Execution
+	for rows.Next() {
+		var vms string
+		var fin, debut int64
+		var e Execution
+		if err := rows.Scan(&fin, &debut, &e.Code, &e.Octets, &vms); err != nil {
+			return nil, err
+		}
+		e.Fin = time.Unix(fin, 0)
+		if debut > 0 {
+			e.Debut = time.Unix(debut, 0)
+		}
+		if vms != "" {
+			_ = json.Unmarshal([]byte(vms), &e.VMs)
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }
 
 // Anomalie : quelque chose d'inhabituel dans la dernière exécution.

@@ -3,6 +3,7 @@
 package notif
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/sha256"
@@ -353,6 +354,30 @@ func chargeDe(m *Message, o Mise, pastille int) ChargePush {
 	return c
 }
 
+// octets : la notification prête à chiffrer, sous la limite des services de
+// push. Un texte plein de « < » ou de guillemets prend jusqu'à six fois plus
+// de place en JSON : il est raccourci. Avant, il n'arrivait jamais, et
+// l'appareil finissait par être effacé pour rien (SPEC § 625).
+func (c ChargePush) octets() ([]byte, error) {
+	for {
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(false) // lu par JSON.parse, jamais mis dans une page
+		if err := enc.Encode(c); err != nil {
+			return nil, err
+		}
+		clair := bytes.TrimSpace(b.Bytes())
+		r := []rune(c.Corps)
+		if len(clair) <= webpush.TailleMaxMessage || len(r) < 2 {
+			return clair, nil
+		}
+		c.Corps = string(r[:len(r)*3/4]) + "…"
+		if len(r) < 8 { // déjà tout petit : le texte n'est pas en cause
+			c.Corps = ""
+		}
+	}
+}
+
 // corpsPushMax : signes du texte d'une notification (600 signes font au
 // plus 2 400 octets : sous webpush.TailleMaxMessage avec le titre).
 const corpsPushMax = 600
@@ -403,7 +428,7 @@ func (p *push) envoyerA(ctx context.Context, appareils []AppareilPush, c ChargeP
 	if err != nil {
 		return 0, err
 	}
-	clair, err := json.Marshal(c)
+	clair, err := c.octets()
 	if err != nil {
 		return 0, err
 	}

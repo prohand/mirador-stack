@@ -330,7 +330,7 @@ const ancienPrevision = 3 * time.Hour
 
 func (c *Console) calculerPrevisionsDisques(ctx context.Context, cle, filtre string, t time.Time) map[string]float64 {
 	out := map[string]float64{}
-	parMachine, err := c.instant(ctx, fmt.Sprintf(exprDisquesParMachine, filtre), t)
+	parMachine, err := c.instantParc(ctx, fmt.Sprintf(exprDisquesParMachine, filtre), t)
 	for _, f := range paquetsDisques(parMachine, err) {
 		err = errors.Join(err, c.previsionsPaquet(ctx, filtre+f, t, out))
 	}
@@ -358,7 +358,7 @@ func (c *Console) sansCachesS3(ctx context.Context, t time.Time, out map[string]
 	if len(out) == 0 {
 		return nil
 	}
-	s3, err := c.instant(ctx, `mirador_pbs_datastore_s3 == 1`, t)
+	s3, err := c.instantParc(ctx, `mirador_pbs_datastore_s3 == 1`, t)
 	if err != nil || len(s3) == 0 {
 		return err
 	}
@@ -369,7 +369,7 @@ func (c *Console) sansCachesS3(ctx context.Context, t time.Time, out map[string]
 	filtre := `instance=~` + strconv.Quote(strings.Join(slices.Sorted(maps.Keys(noms)), "|"))
 	lire := func(expr, etiquette string) map[string]float64 {
 		m := map[string]float64{}
-		ech, e := c.instant(ctx, expr, t)
+		ech, e := c.instantParc(ctx, expr, t)
 		err = errors.Join(err, e)
 		for _, x := range ech {
 			m[x.Etiquettes.Get("instance")+"|"+x.Etiquettes.Get(etiquette)] = x.Valeur
@@ -496,11 +496,11 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	expr := func(modele string) string {
 		return strings.ReplaceAll(fmt.Sprintf(modele, filtre), "node_filesystem_avail_bytes", src.metrique)
 	}
-	pentes, err := c.instant(ctx, expr(exprPenteDisque), t)
+	pentes, err := c.instantParc(ctx, expr(exprPenteDisque), t)
 	if err != nil {
 		return err
 	}
-	jour, err := c.instant(ctx, expr(exprPenteDisqueJour), t)
+	jour, err := c.instantParc(ctx, expr(exprPenteDisqueJour), t)
 	if err != nil {
 		return err
 	}
@@ -508,7 +508,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	for _, e := range jour {
 		penteJour[cle(e)] = e.Valeur
 	}
-	anciens, err := c.instant(ctx, expr(exprHistoriqueDisque), t)
+	anciens, err := c.instantParc(ctx, expr(exprHistoriqueDisque), t)
 	if err != nil {
 		return err
 	}
@@ -516,7 +516,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	for _, e := range anciens {
 		suiviDepuis3j[cle(e)] = true
 	}
-	libres, err := c.instant(ctx, expr(exprLibreDisque), t)
+	libres, err := c.instantParc(ctx, expr(exprLibreDisque), t)
 	if err != nil {
 		return err
 	}

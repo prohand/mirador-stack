@@ -140,7 +140,7 @@ func pointsEnergie(serie string) string { return `last_over_time(` + serie + `[2
 
 func (c *Console) lireEnergie(ctx context.Context, r reglageEnergie, t time.Time) []sourceEnergie {
 	lire := func(expr string) []alertes.Echantillon {
-		ech, err := c.instant(ctx, expr, t)
+		ech, err := c.instantParc(ctx, expr, t)
 		if err != nil && !errors.Is(err, errSansMetriques) {
 			c.lectureRatee(ctx, "consommation électrique", err)
 		}
@@ -317,7 +317,7 @@ func (c *Console) courbeEnergie(ctx context.Context, q *req, v *vueEnergie) {
 		}
 	}
 	for serie := range series {
-		cs, _, err := c.lecteur.Plage(ctx, `avg_over_time(`+pointsEnergie(serie)+`[4h:10m])`, debut, q.t, pas)
+		cs, _, err := c.lecteur.PlageParc(ctx, `avg_over_time(`+pointsEnergie(serie)+`[4h:10m])`, debut, q.t, pas)
 		if err != nil {
 			c.lectureRatee(ctx, "consommation électrique", err)
 			return

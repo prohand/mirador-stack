@@ -57,10 +57,13 @@ type donneesDispo struct {
 	// SansArret : lignes sans aucun arrêt, repliées quand la page est longue
 	// (SPEC § 566).
 	SansArret   []ligneDispo
-	NbJours     int
-	ReglesPanne string
-	FiltreSur   filtreSur
-	Element     string // clé (m:, s:) : un seul élément (fiches, § 68)
+	NbSansArret int // toutes, même celles d'une liste coupée
+	// Coupee… : listes trop longues pour être envoyées entières (SPEC § 625).
+	CoupeeLignes, CoupeeSansArret listeCoupee
+	NbJours                       int
+	ReglesPanne                   string
+	FiltreSur                     filtreSur
+	Element                       string // clé (m:, s:) : un seul élément (fiches, § 68)
 	// ObjectifDefaut : objectif par défaut écrit dans la langue (« 99,5 »).
 	ObjectifDefaut string
 }
@@ -361,6 +364,10 @@ func (c *Console) pageDisponibilite(q *req) {
 			d.Lignes, d.SansArret = d.Lignes[:i], d.Lignes[i:]
 		}
 	}
+	d.NbSansArret = len(d.SansArret)
+	sousObjectif := func(l ligneDispo) bool { return l.Sous }
+	d.Lignes, d.CoupeeLignes = couperListe(q, d.Lignes, sousObjectif)
+	d.SansArret, d.CoupeeSansArret = couperListe(q, d.SansArret, sousObjectif)
 	c.rendre(q, "disponibilite", "Disponibilité", "alertes", d)
 }
 

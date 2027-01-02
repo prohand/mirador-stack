@@ -53,6 +53,13 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 	L := metrics.L
 	s := L("site_name", propre(site))
 	nomsAP := map[string]string{}
+	// Deux appareils du même nom sur un site donnaient les mêmes séries : le
+	// second n'était pas suivi. La fin de leur adresse MAC les distingue
+	// (SPEC § 625).
+	fois := map[string]int{}
+	for _, a := range d.Appareils[:min(len(d.Appareils), maxAppareils)] {
+		fois[propre(a.Nom)]++
+	}
 	for i, a := range d.Appareils {
 		if i >= maxAppareils || b.Len() >= plafond {
 			break
@@ -60,6 +67,9 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 		nom := propre(a.Nom)
 		if nom == "" {
 			nom = propre(a.Mac)
+		} else if fois[nom] > 1 && a.Mac != "" {
+			mac := propre(a.Mac)
+			nom = metrics.Propre(nom, 54) + " (" + mac[max(0, len(mac)-5):] + ")"
 		}
 		nomsAP[a.Mac] = nom
 		n, t := L("name", nom), L("type", propre(a.Type))
@@ -236,7 +246,9 @@ func Tourner(ctx context.Context, cfg config.UniFi, envoyer func(*metrics.Batch)
 		}
 		up := 1.0
 		if err != nil {
-			up = 0
+			if _, partiel := errors.AsType[*sitesEnErreur](err); !partiel {
+				up = 0
+			}
 			if err.Error() != dernier && journal != nil {
 				journal.Warn("UniFi : relevé en échec", "controleur", cfg.Adresse, "erreur", err)
 			}
@@ -280,6 +292,9 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 		}
 		debut := b.Len()
 		err := c.lireSites(ctxR, b)
+		if _, partiel := errors.AsType[*sitesEnErreur](err); partiel {
+			return err // les autres sites sont dans le lot
+		}
 		if err != nil {
 			// Rien de ce relevé ne reste dans le lot : un essai refait
 			// après une reconnexion n'ajoute rien en double, et un relevé
@@ -297,6 +312,9 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 // lireSites : sites lus et ajoutés au lot un par un (SPEC § 181, revue
 // du 10/12 : avant, tous les sites étaient gardés en mémoire avant d'être
 // écrits) ; 50 sites au plus, maxPointsReleve points au plus.
+//
+// Un site en erreur (retiré depuis, droits manquants) est sauté et nommé
+// dans l'erreur : avant, il faisait perdre tous les autres (SPEC § 625).
 func (c *Client) lireSites(ctx context.Context, b *metrics.Batch) error {
 	sites := c.cfg.Sites
 	if len(sites) == 0 {
@@ -312,18 +330,42 @@ func (c *Client) lireSites(ctx context.Context, b *metrics.Batch) error {
 		sites = sites[:maxSites]
 	}
 	plafond := b.Len() + maxPointsReleve
+	rates, lus := &sitesEnErreur{}, 0
 	for _, s := range sites {
 		d, err := c.LireSite(ctx, s)
 		if err != nil {
-			return err
+			rates.noms = append(rates.noms, s)
+			if rates.err == nil || errors.Is(err, errSession) {
+				rates.err = err
+			}
+			continue
 		}
+		lus++
 		d.Connus = c.connusDe(ctx, s, time.Now())
 		if !ajouter(b, s, d, plafond) {
-			return nil // lot plein : sites suivants ignorés
+			break // lot plein : sites suivants ignorés
 		}
 	}
-	return nil
+	switch {
+	case len(rates.noms) == 0:
+		return nil
+	case lus == 0: // session refusée partout : elle a expiré (voir Releve)
+		return rates.err
+	}
+	return rates
 }
+
+// sitesEnErreur : sites qui n'ont pas pu être lus, les autres l'ont été.
+type sitesEnErreur struct {
+	noms []string
+	err  error // la première
+}
+
+func (e *sitesEnErreur) Error() string {
+	return "site(s) pas lu(s) : " + strings.Join(e.noms, ", ") + " (" + e.err.Error() + "), les autres le sont"
+}
+
+func (e *sitesEnErreur) Unwrap() error { return e.err }
 
 type erreurTexte string
 

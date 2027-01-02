@@ -1123,6 +1123,7 @@
   "Un service installé demain ne sera pas ouvert à tout le réseau sans que vous le vouliez.": "A service installed tomorrow will not be open to the whole network without you wanting it.",
   "Un service piraté reste enfermé dans ce qu'il a le droit de faire.": "A hacked service stays locked in what it is allowed to do.",
   "Un seul compte root": "Only one root account",
+  "l'adresse de Mirador est dans cette plage : bloquée, vos machines ne le joindraient plus": "Mirador's own address is in this range: if blocked, your machines could no longer reach it",
   "une adresse protégée est dans cette plage : jamais bloquée": "a protected address is in this range: never blocked",
   "Une boîte oubliée est une porte de plus, et ses mails ne sont lus par personne. Si elle ne sert plus : la désactiver dans mailcow. Boîte partagée ou de secours : « C'est voulu ».": "A forgotten mailbox is one more door, and nobody reads its mail. If it is no longer used: disable it in mailcow. Shared or emergency mailbox: \"This is intended\".",
   "Une faille connue est utilisée par les robots en quelques jours.": "Bots use a known vulnerability within days.",
@@ -1224,5 +1225,6 @@
   "L'autorité qui a signé leur certificat a une clé P-256. Chrome et Edge afficheront une erreur, même si le certificat est encore valable. La clé du site n'est pas en cause.": "The authority that signed their certificate has a P-256 key. Chrome and Edge will show an error, even if the certificate is still valid. The site's own key is not the problem.",
   "Refaire le certificat chez une autorité en P-384 ou RSA (Let's Encrypt, par exemple). Certificat donné par un CDN comme Cloudflare : c'est lui qui le change.": "Get a new certificate from an authority that uses P-384 or RSA (Let's Encrypt, for example). Certificate provided by a CDN such as Cloudflare: the CDN changes it.",
   "Autorité P-256 : certificats à renouveler avant le 15 mars 2027": "P-256 authority: certificates to renew before March 15, 2027",
-  "Ce certificat finit avant que Chrome ne refuse ces autorités : rien à faire, sauf si le suivant vient encore d'une autorité P-256. Mirador le dira.": "This certificate ends before Chrome refuses these authorities: nothing to do, unless the next one also comes from a P-256 authority. Mirador will tell you."
+  "Ce certificat finit avant que Chrome ne refuse ces autorités : rien à faire, sauf si le suivant vient encore d'une autorité P-256. Mirador le dira.": "This certificate ends before Chrome refuses these authorities: nothing to do, unless the next one also comes from a P-256 authority. Mirador will tell you.",
+  "une partie n'a pas pu être lue": "part of it could not be read"
 }

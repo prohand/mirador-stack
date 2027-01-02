@@ -72,7 +72,7 @@ func (c *Console) verifierCiblesConteneurs(ctx context.Context, d notif.DepConte
 		if len(noms) == 0 {
 			break
 		}
-		ech, err := c.instant(ctx, expr, t)
+		ech, err := c.instantParc(ctx, expr, t)
 		if err != nil {
 			return fmt.Errorf("liste des conteneurs illisible : %w", err)
 		}

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -316,6 +317,11 @@ type donneesTaches struct {
 	// « en problème seulement ».
 	Groupes  []groupeTaches
 	Probleme bool
+	// Coupee… : listes trop longues pour être envoyées entières (SPEC § 625).
+	CoupeeSuivies, CoupeeDetectees, CoupeeSysteme listeCoupee
+	// Montrees… : lignes envoyées ; Detectees et DuSysteme restent entières
+	// pour les comptes.
+	MontreesDetectees, MontreesSysteme []tacheDetectee
 	// Q : recherche par nom de tâche ou de machine (grand parc, SPEC § 141).
 	Q string
 	// NbSauvegardes, NbSauvProbleme : sauvegardes suivies, montrées dans
@@ -460,11 +466,15 @@ func etatTache(l i18n.Langue, e taches.Etat) taches.Etat {
 const texteRelevesIllisibles = "Relevés des tâches illisibles en ce moment : dernières exécutions enregistrées seulement ; tâches détectées et couverture des sauvegardes incomplètes."
 
 // relevesTaches : dernières exécutions envoyées par les agents (tout le
-// parc). Lecture en échec (faux) : dit sur la page, jamais pris pour « aucune
+// parc, ou une seule machine). Lecture en échec (faux) : dit sur la page, jamais pris pour « aucune
 // tâche » ; les tâches suivies montrent leur dernière exécution enregistrée.
-func (c *Console) relevesTaches(q *req) (map[string]*taches.Detectee, bool) {
+func (c *Console) relevesTaches(q *req, machine string) (map[string]*taches.Detectee, bool) {
 	ctx := q.r.Context()
-	det, err := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return c.instantParc(ctx, expr, q.t) })
+	lire := taches.Lire(func(expr string) ([]alertes.Echantillon, error) { return c.instantParc(ctx, expr, q.t) })
+	if machine != "" {
+		lire = lire.DeMachine(machine)
+	}
+	det, err := taches.Detectees(lire)
 	if err == nil {
 		return det, true
 	}
@@ -484,29 +494,33 @@ func (c *Console) relevesTaches(q *req) (map[string]*taches.Detectee, bool) {
 func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 	ctx := q.r.Context()
 	d := donneesTaches{Base: "https://" + q.r.Host}
-	det, lus := c.relevesTaches(q)
+	det, lus := c.relevesTaches(q, machine)
 	d.relevesIllisibles = !lus
 	ts, err := taches.Lister(ctx, c.db)
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
+	// Fiche d'une machine : ses tâches seulement (SPEC § 625), sinon tout
+	// l'historique du parc était relu pour quelques lignes.
+	if machine != "" {
+		ts = slices.DeleteFunc(ts, func(t taches.Tache) bool { return t.Machine != machine })
+	}
 	ts, _ = taches.AvecDernieres(ctx, c.db, taches.AvecReleves(ts, det))
 	// Historique (SPEC § 95) : 30 dernières exécutions de chaque tâche.
 	cles := make([]string, 0, len(ts)+len(det))
-	for _, t := range ts {
-		cles = append(cles, t.Cle)
-	}
-	for k := range det {
-		cles = append(cles, k)
-	}
-	hist, _ := taches.Historiques(ctx, c.db, cles, 30)
-	d.hist, d.det = hist, det
 	suivies := map[string]bool{}
 	for _, t := range ts {
 		suivies[t.Cle] = true
-		if machine != "" && t.Machine != machine {
-			continue
+		cles = append(cles, t.Cle)
+	}
+	for k := range det {
+		if !suivies[k] {
+			cles = append(cles, k)
 		}
+	}
+	hist, _ := taches.Historiques(ctx, c.db, cles, 30)
+	d.hist, d.det = hist, det
+	for _, t := range ts {
 		h := hist[t.Cle]
 		l := ligneTache{T: t, Etat: etatTache(q.l, taches.AvecAnomalies(taches.Calculer(t, t.Releve, q.t), taches.Anomalies(t.Releve, h, q.t))),
 			Source: q.T(textesSources[t.Source]), Fin: t.Releve.Fin, Message: t.Releve.Message,
@@ -534,7 +548,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 		d.Suivies = append(d.Suivies, l)
 	}
 	for k, x := range det {
-		if suivies[k] || x.Source == taches.SourcePing || machine != "" && x.Machine != machine {
+		if suivies[k] || x.Source == taches.SourcePing {
 			continue
 		}
 		td := tacheDetectee{Detectee: *x, SourceTexte: q.T(textesSources[x.Source]), Fin: x.Releve.Fin, Code: x.Releve.Code,
@@ -570,7 +584,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 			exclus[x.Machine+"/"+x.ID] = true
 		}
 	}
-	if ech, err := c.instant(ctx, `mirador_pve_invite_sans_sauvegarde == 1`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `mirador_pve_invite_sans_sauvegarde == 1`, q.t); err == nil {
 		for _, e := range ech {
 			v := vmSansSauvegarde{Machine: e.Etiquettes.Get("instance"), ID: e.Etiquettes.Get("id"), Type: e.Etiquettes.Get("type"), Nom: e.Etiquettes.Get("nom")}
 			if exclus[v.Machine+"/"+v.ID] {
@@ -713,7 +727,16 @@ func (c *Console) rendreTaches(q *req, d donneesTaches) {
 		d.Detectees = filtrerEchecs(d.Detectees)
 		d.DuSysteme = filtrerEchecs(d.DuSysteme)
 	}
+	d.Groupes, d.CoupeeSuivies = couperGroupesTaches(q, d.Groupes)
+	d.couperDetectees(q)
 	c.rendre(q, "taches", "Tâches planifiées", "taches", d)
+}
+
+// couperDetectees : tâches détectées envoyées par la page (SPEC § 625).
+func (d *donneesTaches) couperDetectees(q *req) {
+	enEchec := func(x tacheDetectee) bool { return x.Code != 0 }
+	d.MontreesDetectees, d.CoupeeDetectees = couperListe(q, d.Detectees, enEchec)
+	d.MontreesSysteme, d.CoupeeSysteme = couperListe(q, d.DuSysteme, enEchec)
 }
 
 // chercherDetectees : tâches détectées dont le nom ou la machine contient qmin.

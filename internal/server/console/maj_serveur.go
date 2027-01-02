@@ -29,27 +29,34 @@ import (
 // noté dans l'audit.
 
 // cacheDerniere : dernière version publiée, relue au plus une fois par heure
-// (une requête HEAD vers GitHub, seulement quand la page est ouverte).
+// (une requête HEAD vers GitHub, seulement quand la page est ouverte). Un échec
+// n'est gardé qu'une minute.
 type cacheDerniere struct {
 	mu        sync.Mutex
 	version   string
 	err       string
 	lueLe     time.Time
+	garde     time.Duration
 	pourDepot string
 }
 
 func (c *Console) derniereVersionServeur(ctx context.Context, depot string, t time.Time, forcer bool) (string, string) {
 	c.derniere.mu.Lock()
 	defer c.derniere.mu.Unlock()
-	if !forcer && c.derniere.pourDepot == depot && t.Sub(c.derniere.lueLe) < time.Hour {
+	if !forcer && c.derniere.pourDepot == depot && t.Sub(c.derniere.lueLe) < c.derniere.garde {
 		return c.derniere.version, c.derniere.err
 	}
 	src := c.sourceGitHub
-	ctx, fin := context.WithTimeout(ctx, 10*time.Second)
+	// Lecture finie même si la page est quittée : son résultat sert à la
+	// suivante. Avant, l'annulation était gardée une heure comme une réponse
+	// (SPEC § 625).
+	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer fin()
 	v, err := flotte.DerniereVersionGitHub(ctx, src, depot)
 	c.derniere.version, c.derniere.err, c.derniere.lueLe, c.derniere.pourDepot = v, "", t, depot
+	c.derniere.garde = time.Hour
 	if err != nil {
+		c.derniere.garde = time.Minute
 		c.derniere.err = err.Error()
 	}
 	return c.derniere.version, c.derniere.err

@@ -29,6 +29,7 @@
   "adresse ajoutée illisible": "unreadable added address",
   "adresse ajoutée à la liste de blocage pour 7 jours (lue par OPNsense et les VPS à leur prochain passage)": "address added to the blocklist for 7 days (read by OPNsense and the VPSs on their next pass)",
   "adresse locale : jamais bloquée": "local address: never blocked",
+  "c'est l'adresse de Mirador : bloquée, vos machines ne le joindraient plus": "this is Mirador's own address: if blocked, your machines could no longer reach it",
   "adresse protégée (machine, adresse autorisée, SSH connue ou « jamais bloquées ») : jamais bloquée": "protected address (machine, allowed address, known SSH or “never blocked”): never blocked",
   "adresse refusée : %v": "address rejected: %v",
   "adresse retirée de la liste de blocage": "address removed from the blocklist",

@@ -789,7 +789,7 @@ func (c *Console) lireEchantillons(ctx context.Context, t time.Time, expr string
 	if c.lecteur == nil {
 		return
 	}
-	ech, err := c.instant(ctx, expr, t)
+	ech, err := c.instantParc(ctx, expr, t)
 	if err != nil {
 		return
 	}

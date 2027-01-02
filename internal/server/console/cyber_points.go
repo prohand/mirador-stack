@@ -242,7 +242,7 @@ func (c *Console) machinesMuettes(ctx context.Context, t time.Time) (map[string]
 func (c *Console) genresEteints(ctx context.Context) map[string]bool {
 	internet, err := portsinternet.Lire(ctx, c.db)
 	return map[string]bool{"faille": !c.CVEActive(), "certif": !c.CertificatsActifs(), "img": !c.ImagesActives(),
-		"sauv": !c.sauvegardesActif(), "sauv-vm": !c.sauvegardesActif(), "sauv-une": !c.sauvegardesActif(), "sauv-rien": !c.sauvegardesActif(), "net": err == nil && len(internet) == 0}
+		"sauv": !c.sauvegardesActif(), "sauv-vm": !c.sauvegardesActif(), "sauv-une": !c.sauvegardesActif(), "sauv-rien": !c.sauvegardesActif(), "net": err == nil && len(internet) == 0, "support": !c.echeancesActif()}
 }
 
 // datesPoints : « depuis 12 j » sur chaque ligne montrée.

@@ -149,6 +149,26 @@ var errRefus = errors.New("CrowdSec refuse cette demande") //nolint:staticcheck 
 
 var errIllisible = errors.New("réponse illisible : est-ce bien l'adresse de l'API locale de CrowdSec ?")
 
+var errCoupee = errors.New("réponse de CrowdSec coupée avant la fin : trop lente, ou connexion perdue")
+
+// lectureRatee : pourquoi la réponse n'a pas pu être lue. Un texte qui n'est
+// pas du JSON : mauvaise adresse. Tout le reste (délai, connexion fermée) :
+// l'adresse est bonne, inutile d'envoyer l'utilisateur la vérifier (SPEC § 625).
+func lectureRatee(err error) error {
+	faute, syntaxe := errors.AsType[*json.SyntaxError](err)
+	if syntaxe && faute.Error() == "unexpected end of JSON input" { // texte juste, mais pas fini
+		return errCoupee
+	}
+	_, genre := errors.AsType[*json.UnmarshalTypeError](err)
+	switch {
+	case errors.Is(err, errIllisible), errors.Is(err, errCoupee):
+		return err
+	case err == nil, syntaxe, genre:
+		return errIllisible
+	}
+	return errCoupee
+}
+
 func errReponse(rep *http.Response) error {
 	switch {
 	case rep.StatusCode >= 300 && rep.StatusCode < 400:
@@ -214,7 +234,7 @@ func (c *client) lireJSON(ctx context.Context, methode, chemin string, corps, v 
 	brut, err := io.ReadAll(io.LimitReader(rep.Body, petite+1))
 	switch {
 	case err != nil:
-		return errors.New("CrowdSec : lecture coupée") //nolint:staticcheck // nom propre
+		return errCoupee
 	case len(brut) > petite:
 		return errTropGros
 	case v == nil:
@@ -277,14 +297,14 @@ type alerteLAPI struct {
 // alerte de 100 000 décisions : elle n'est jamais entière en mémoire.
 func (a *alerteLAPI) lire(d *json.Decoder) error {
 	if x, err := d.Token(); err != nil || x != json.Delim('{') {
-		return errIllisible
+		return lectureRatee(err)
 	}
 	champs := map[string]any{"id": &a.ID, "machine_id": &a.Machine, "scenario": &a.Scenario, "message": &a.Message, "start_at": &a.Debut, "stop_at": &a.Fin,
 		"created_at": &a.Cree, "events_count": &a.N, "simulated": &a.Simulee, "source": &a.Source, "meta": &a.Metas}
 	for d.More() {
 		cle, err := d.Token()
 		if err != nil {
-			return errIllisible
+			return lectureRatee(err)
 		}
 		nom, _ := cle.(string)
 		switch nom {
@@ -310,11 +330,11 @@ func (a *alerteLAPI) lire(d *json.Decoder) error {
 			err = d.Decode(v)
 		}
 		if err != nil {
-			return errIllisible
+			return lectureRatee(err)
 		}
 	}
 	if _, err := d.Token(); err != nil {
-		return errIllisible
+		return lectureRatee(err)
 	}
 	return nil
 }
@@ -326,17 +346,17 @@ func chacun[T any](d *json.Decoder, f func(T)) error {
 		return nil
 	}
 	if err != nil || x != json.Delim('[') {
-		return errIllisible
+		return lectureRatee(err)
 	}
 	for d.More() {
 		var v T
 		if err := d.Decode(&v); err != nil {
-			return errIllisible
+			return lectureRatee(err)
 		}
 		f(v)
 	}
 	if _, err := d.Token(); err != nil { // réponse coupée : pas complète
-		return errIllisible
+		return lectureRatee(err)
 	}
 	return nil
 }
@@ -366,7 +386,7 @@ func parcourir(r io.Reader, f func(*alerteLAPI) error) error {
 		return nil // « null » : rien
 	}
 	if err != nil || x != json.Delim('[') {
-		return errIllisible
+		return lectureRatee(err)
 	}
 	for d.More() {
 		var a alerteLAPI
@@ -378,7 +398,7 @@ func parcourir(r io.Reader, f func(*alerteLAPI) error) error {
 		}
 	}
 	if _, err := d.Token(); err != nil { // réponse coupée : pas complète
-		return errIllisible
+		return lectureRatee(err)
 	}
 	return nil
 }

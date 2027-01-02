@@ -138,7 +138,7 @@
       }
       saisi.value = code;
       // Même bouton (son nom et sa valeur partent avec le formulaire).
-      if (form.requestSubmit) { form.requestSubmit(b); } else { form.submit(); }
+      envoyerForm(form, b);
     });
   });
 })();

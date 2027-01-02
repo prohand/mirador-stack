@@ -28,7 +28,8 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite" // pilote SQLite pur Go
+	"modernc.org/sqlite" // pilote SQLite pur Go
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 //go:embed migrations/*.sql
@@ -36,7 +37,36 @@ var fichiersMigrations embed.FS
 
 // Ouvrir ouvre (ou crée) la base avec les réglages de sécurité et de
 // performance : WAL, clés étrangères, attente en cas de verrou.
+//
+// Disque plein : SQLite ne peut plus créer son petit fichier partagé
+// (« -shm ») et refuse même de lire. La base est alors ouverte en mode
+// exclusif, qui s'en passe (voir Exclusive) : le serveur démarre et les
+// alertes partent, seules les écritures sont refusées (SPEC § 625).
 func Ouvrir(chemin string) (*sql.DB, error) {
+	db, err := ouvrir(chemin, "_pragma=journal_mode(WAL)")
+	var e *sqlite.Error
+	if errors.As(err, &e) && (e.Code()&0xff == sqlite3.SQLITE_IOERR || e.Code()&0xff == sqlite3.SQLITE_FULL) {
+		if autre, err2 := ouvrir(chemin, journalExclusif); err2 == nil {
+			return autre, nil
+		}
+	}
+	return db, err
+}
+
+// Exclusive : base ouverte faute de place en mode exclusif : les commandes
+// « mirador-server … » ne peuvent pas la lire en même temps.
+func Exclusive(ctx context.Context, db *sql.DB) bool {
+	var mode string
+	return db.QueryRowContext(ctx, `PRAGMA locking_mode`).Scan(&mode) == nil && strings.EqualFold(mode, "exclusive")
+}
+
+// journalExclusif : voir ouvrir.
+const journalExclusif = "_pragma=locking_mode(EXCLUSIVE)&_journal_mode=WAL"
+
+// ouvrir : journal est le mode du journal. Le pilote range les _pragma par
+// ordre alphabétique ; « _journal_mode » vient après eux tous, donc après
+// locking_mode, comme il le faut en mode exclusif.
+func ouvrir(chemin, journal string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(chemin), 0o750); err != nil {
 		return nil, err
 	}
@@ -44,7 +74,7 @@ func Ouvrir(chemin string) (*sql.DB, error) {
 	// lecture seule et sans /tmp : SQLite ne doit jamais y écrire (VACUUM
 	// INTO des sauvegardes, tris). La base est petite : coût négligeable.
 	// Une exception : Compacter.
-	dsn := "file:" + chemin + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)" +
+	dsn := "file:" + chemin + "?" + journal + "&_pragma=foreign_keys(1)" +
 		"&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=temp_store(2)&_pragma=journal_size_limit(" + strconv.Itoa(limiteWAL) + ")&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -145,9 +175,13 @@ func migrerJusqua(ctx context.Context, db *sql.DB, dossierSauvegardes string, ci
 	}
 	copie := ""
 	if actuelle > 0 {
-		if copie, err = Copier(ctx, db, dossierSauvegardes,
-			fmt.Sprintf("avant-migration-v%d-%s.db", actuelle, time.Now().UTC().Format("20060102-150405"))); err != nil {
-			return "", fmt.Errorf("copie avant migration impossible, migration annulée : %w", err)
+		retirerCopiesCoupees(dossierSauvegardes)
+		t := time.Now().UTC()
+		if copie = copieRecente(dossierSauvegardes, actuelle, t); copie == "" {
+			if copie, err = Copier(ctx, db, dossierSauvegardes,
+				fmt.Sprintf("avant-migration-v%d-%s.db", actuelle, t.Format("20060102-150405"))); err != nil {
+				return "", fmt.Errorf("copie avant migration impossible, migration annulée : %w", err)
+			}
 		}
 	}
 	for _, m := range migs[actuelle:] {
@@ -168,6 +202,39 @@ const CopiesMigrationGardees = 3
 // reCopieMigration : nom des copies d'avant migration (seuls fichiers que
 // PurgerCopiesMigration peut supprimer).
 var reCopieMigration = regexp.MustCompile(`^avant-migration-v\d+-(\d{8}-\d{6})\.db$`)
+
+// copieRecente : copie entière de la même version, faite depuis moins de dix
+// minutes par un démarrage coupé ensuite. Elle sert encore : un serveur tué
+// pendant sa migration en refaisait une à chaque relance, et ne démarrait pas
+// si c'était dans la même seconde (SPEC § 625).
+func copieRecente(dossier string, version int, t time.Time) string {
+	l, _ := filepath.Glob(filepath.Join(dossier, fmt.Sprintf("avant-migration-v%d-*.db", version)))
+	for _, c := range l {
+		m := reCopieMigration.FindStringSubmatch(filepath.Base(c))
+		if m == nil {
+			continue
+		}
+		if d, err := time.Parse("20060102-150405", m[1]); err == nil && !d.After(t) && t.Sub(d) < 10*time.Minute {
+			return c
+		}
+	}
+	return ""
+}
+
+// retirerCopiesCoupees : copies arrêtées en route (arrêt brutal). Une copie à
+// côté de son journal n'a pas été finie ; avant le § 625, elle portait le nom
+// d'une bonne.
+func retirerCopiesCoupees(dossier string) {
+	for _, fin := range []string{".db-journal", ".db" + suffixeCopie, ".db" + suffixeCopie + "-journal"} {
+		l, _ := filepath.Glob(filepath.Join(dossier, "avant-migration-v*"+fin))
+		for _, f := range l {
+			if fin == ".db-journal" {
+				_ = os.Remove(strings.TrimSuffix(f, "-journal"))
+			}
+			_ = os.Remove(f)
+		}
+	}
+}
 
 // PurgerCopiesMigration ne garde que les « garder » copies d'avant
 // migration les plus récentes (date dans le nom) du dossier. Aucun autre
@@ -219,6 +286,32 @@ func appliquer(ctx context.Context, db *sql.DB, m migration) error {
 	return tx.Commit()
 }
 
+// DisquePlein : la base refuse d'écrire faute de place.
+func DisquePlein(err error) bool {
+	var e *sqlite.Error
+	return errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_FULL
+}
+
+// margeCopie : place laissée libre après une copie de la base.
+const margeCopie = 16 << 20
+
+// assezDePlace : la copie (données seules, sans les pages vides) doit tenir
+// sur le disque. Place ou taille illisible : on essaie quand même.
+func assezDePlace(ctx context.Context, db *sql.DB, dossier string) error {
+	var pages, vides, taille uint64
+	if db.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages) != nil ||
+		db.QueryRowContext(ctx, `PRAGMA freelist_count`).Scan(&vides) != nil ||
+		db.QueryRowContext(ctx, `PRAGMA page_size`).Scan(&taille) != nil || vides > pages {
+		return nil
+	}
+	libre, err := placeLibre(dossier)
+	besoin := (pages-vides)*taille + margeCopie
+	if err != nil || libre >= besoin {
+		return nil
+	}
+	return fmt.Errorf("pas assez de place pour copier la base : %d Mo libres, %d Mo nécessaires (dossier %s)", libre>>20, besoin>>20+1, dossier)
+}
+
 // Copier fait une copie cohérente de la base pendant qu'elle tourne
 // (VACUUM INTO : compacte et ne bloque pas les lecteurs). Sert aux migrations
 // et aux sauvegardes.
@@ -229,16 +322,53 @@ func Copier(ctx context.Context, db *sql.DB, dossier, nom string) (string, error
 	if err := os.MkdirAll(dossier, 0o700); err != nil {
 		return "", err
 	}
+	if err := assezDePlace(ctx, db, dossier); err != nil {
+		return "", err
+	}
 	chemin := filepath.Join(dossier, nom)
 	if _, err := os.Stat(chemin); err == nil {
 		return "", fmt.Errorf("%s existe déjà", chemin)
 	}
+	// Écrite à côté, puis renommée : un arrêt brutal ne laisse jamais une moitié
+	// de copie sous le nom d'une bonne (SPEC § 625).
+	tmp := chemin + suffixeCopie
+	retirer := func() {
+		for _, x := range []string{"", "-journal", "-wal", "-shm"} {
+			_ = os.Remove(tmp + x)
+		}
+	}
+	retirer() // reste d'une copie coupée
 	// VACUUM INTO n'accepte pas de paramètre lié : apostrophes doublées
 	// (un dossier de données « l'équipe » cassait les sauvegardes).
-	if _, err := db.ExecContext(ctx, `VACUUM INTO '`+strings.ReplaceAll(chemin, "'", "''")+`'`); err != nil { // #nosec G202 -- chemin contrôlé, apostrophes échappées
+	_, err := db.ExecContext(ctx, `VACUUM INTO '`+strings.ReplaceAll(tmp, "'", "''")+`'`) // #nosec G202 -- chemin contrôlé, apostrophes échappées
+	if err == nil {
+		err = os.Chmod(tmp, 0o600)
+	}
+	if err == nil {
+		err = synchroniser(tmp)
+	}
+	if err == nil {
+		err = os.Rename(tmp, chemin)
+	}
+	if err != nil {
+		// Copie ratée (place manquante) : retirée. Avant, elle restait et
+		// finissait de remplir le disque, un fichier de plus par relance.
+		retirer()
 		return "", err
 	}
-	return chemin, os.Chmod(chemin, 0o600)
+	return chemin, nil
+}
+
+// suffixeCopie : copie en cours d'écriture.
+const suffixeCopie = ".tmp"
+
+// synchroniser : contenu sur le disque avant le renommage.
+func synchroniser(chemin string) error {
+	f, err := os.OpenFile(chemin, os.O_RDWR, 0) // #nosec G304 -- fichier que ce paquet vient d'écrire
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
 }
 
 // Controler vérifie une copie de base sans la modifier (relecture d'une

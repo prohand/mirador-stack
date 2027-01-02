@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+
+	"mirador-stack/internal/agent/busdbus"
 )
 
 // sourceDBus parle à systemd par le bus système, en lecture seule.
@@ -38,7 +40,7 @@ func (s *sourceDBus) connexion() (*dbus.Conn, error) {
 	if s.conn != nil && s.conn.Connected() {
 		return s.conn, nil
 	}
-	c, err := dbus.ConnectSystemBus()
+	c, err := busdbus.Connecter()
 	if err != nil {
 		return nil, err
 	}

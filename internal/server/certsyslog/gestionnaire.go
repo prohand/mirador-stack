@@ -12,6 +12,8 @@ import (
 	"log/slog"
 	"reflect"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Gestionnaire : passe toutes les minutes sur les collecteurs et obtient
@@ -44,7 +46,7 @@ func (g *Gestionnaire) Tourner(ctx context.Context) {
 
 // Passer : un passage sur tous les collecteurs qui ont envoyé une demande.
 func (g *Gestionnaire) Passer(ctx context.Context) {
-	maintenant := time.Now()
+	maintenant := heuresure.Maintenant()
 	if g.Maintenant != nil {
 		maintenant = g.Maintenant()
 	}

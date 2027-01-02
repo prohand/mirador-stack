@@ -126,7 +126,7 @@ func (c *Console) sitesDomaine(ctx context.Context, d *donneesDomaine, q *req) {
 	c.lectureRatee(ctx, "sondes", err)
 	bonnes := map[string]float64{}
 	if len(sondes) > 0 {
-		es, err := c.instant(ctx, `min by (sonde) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`]))`, q.t)
+		es, err := c.instantParc(ctx, `min by (sonde) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`]))`, q.t)
 		c.lectureRatee(ctx, "domaines : sondes", err)
 		for _, e := range es {
 			bonnes[e.Etiquettes.Get("sonde")] = e.Valeur

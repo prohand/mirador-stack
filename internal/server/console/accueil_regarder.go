@@ -517,7 +517,7 @@ func (c *Console) casesSondes(ctx context.Context, t time.Time) casesSondes {
 	var s casesSondes
 	// Valeur des 5 dernières minutes d'abord (cible actuelle) ; sinon la
 	// dernière des 65 min (sonde réglée à plus de 5 min, SPEC § 244).
-	ech, err := c.instant(ctx, `max by (instance, sonde, type, cible) (mirador_sonde_succes) or max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`]))`, t)
+	ech, err := c.instantParc(ctx, `max by (instance, sonde, type, cible) (mirador_sonde_succes) or max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`]))`, t)
 	if err != nil {
 		return s
 	}
@@ -555,7 +555,7 @@ func (c *Console) caseCertificat(ctx context.Context, t time.Time) caseCertifica
 		{`min by (instance, sonde, type, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[1h]))`, "sonde"},
 		{`min by (instance, path) (last_over_time(ssl_cert_not_after_timestamp_seconds[1h]))`, "path"},
 	} {
-		ech, err := c.instant(ctx, x.expr, t)
+		ech, err := c.instantParc(ctx, x.expr, t)
 		if err != nil {
 			continue
 		}

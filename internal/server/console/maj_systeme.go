@@ -262,7 +262,7 @@ func (c *Console) donneesMajSysteme(q *req) donneesMajSys {
 	}
 	valeurs := func(expr string) map[string]float64 {
 		out := map[string]float64{}
-		if ech, err := c.instant(ctx, expr, q.t); err == nil {
+		if ech, err := c.instantParc(ctx, expr, q.t); err == nil {
 			for _, e := range ech {
 				out[e.Etiquettes.Get("instance")] = e.Valeur
 			}
@@ -272,7 +272,7 @@ func (c *Console) donneesMajSysteme(q *req) donneesMajSys {
 	nb, secu, nouv := valeurs(exprPaquets), valeurs(exprPaquetsSecurite), valeurs(exprMajNouveaux)
 	redem, calcule := valeurs(exprRedemarrage), valeurs(exprMajCalcule)
 	echecs := map[string]string{}
-	if ech, err := c.instant(ctx, exprMajEchec, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, exprMajEchec, q.t); err == nil {
 		for _, e := range ech {
 			echecs[e.Etiquettes.Get("instance")] = e.Etiquettes.Get("raison")
 		}
@@ -611,7 +611,7 @@ func b2i(b bool) int {
 // sécurité, périmètre du compte). Même requête que la page Machines
 // (gardée dans le cache de requêtes).
 func (c *Console) nbMachinesSecurite(ctx context.Context, t time.Time) int {
-	ech, err := c.instant(ctx, exprPaquetsSecurite, t)
+	ech, err := c.instantParc(ctx, exprPaquetsSecurite, t)
 	if err != nil {
 		return 0
 	}

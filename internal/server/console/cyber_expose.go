@@ -105,7 +105,7 @@ func (c *Console) redemarrageCyber(ctx context.Context, t time.Time) groupeCyber
 func (c *Console) tlsCyber(ctx context.Context, t time.Time) groupeCyber {
 	g := groupeCyber{Gravite: "attention", Titre: "Sites qui acceptent un HTTPS trop ancien",
 		Aide: "TLS 1.0 et 1.1 sont abandonnés depuis 2021. nginx : « ssl_protocols TLSv1.2 TLSv1.3; ». Apache : « SSLProtocol -all +TLSv1.2 +TLSv1.3 ». HAProxy : « ssl-min-ver TLSv1.2 ». Refait une fois par jour : la ligne part au prochain test."}
-	es, err := c.instant(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_tls_ancien[`+fenetreSondes+`])) == 1`, t)
+	es, err := c.instantParc(ctx, `max by (sonde, cible) (last_over_time(mirador_sonde_tls_ancien[`+fenetreSondes+`])) == 1`, t)
 	c.lectureRatee(ctx, "cybersécurité : TLS", err)
 	for _, e := range es {
 		nom, cible := e.Etiquettes.Get("sonde"), e.Etiquettes.Get("cible")
@@ -129,7 +129,7 @@ func (c *Console) p256Cyber(ctx context.Context, t time.Time) []groupeCyber {
 	derniere := func(serie string) string {
 		return `max by (instance, sonde, cible) (last_over_time(` + serie + `[` + fenetreSondes + `]))`
 	}
-	es, err := c.instant(ctx, derniere("mirador_sonde_certificat_fin_timestamp_seconds")+` and `+derniere("mirador_sonde_autorite_p256"), t)
+	es, err := c.instantParc(ctx, derniere("mirador_sonde_certificat_fin_timestamp_seconds")+` and `+derniere("mirador_sonde_autorite_p256"), t)
 	c.lectureRatee(ctx, "cybersécurité : autorités P-256", err)
 	vus := map[string]bool{}
 	for _, e := range es {
@@ -300,19 +300,33 @@ func (c *Console) adressesDuServeur(q *req) (out []netip.Addr) {
 		hotes = append(hotes, u.Host)
 	}
 	for _, h := range hotes {
-		if x, _, err := net.SplitHostPort(h); err == nil {
-			h = x
-		}
-		if a, err := netip.ParseAddr(strings.Trim(h, "[]")); err == nil {
-			out = append(out, a.Unmap())
-			continue
-		}
-		l, _ := resoudreHote(q.r.Context(), h) // nom inconnu : pas de contrôle
-		for _, a := range l {
-			out = append(out, a.Unmap())
-		}
+		l, _ := adressesDeHote(q.r.Context(), sansPort(h)) // nom inconnu : pas de contrôle
+		out = append(out, l...)
 	}
 	return out
+}
+
+// sansPort : « [2001:db8::1]:443 » → « 2001:db8::1 ».
+func sansPort(hote string) string {
+	if x, _, err := net.SplitHostPort(hote); err == nil {
+		hote = x
+	}
+	return strings.Trim(hote, "[]")
+}
+
+// adressesDeHote : celles d'un nom (2 s au plus), ou l'adresse elle-même. Triées :
+// le DNS les rend dans un ordre qui change.
+func adressesDeHote(ctx context.Context, hote string) ([]netip.Addr, error) {
+	if a, err := netip.ParseAddr(hote); err == nil {
+		return []netip.Addr{a.Unmap()}, nil
+	}
+	l, err := resoudreHote(ctx, hote)
+	out := make([]netip.Addr, len(l))
+	for i, a := range l {
+		out[i] = a.Unmap().WithZone("")
+	}
+	slices.SortFunc(out, netip.Addr.Compare)
+	return slices.Compact(out), err
 }
 
 // postInternet : adresses à tester, ou « Tester maintenant ».

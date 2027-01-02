@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/logalertes"
 )
 
@@ -52,7 +52,7 @@ func requeteAlerte(brut string) (string, filtresLogs, error) {
 	for _, k := range []string{"periode", "replier", "limite", "vue", "tri"} {
 		v.Del(k)
 	}
-	f, err := lireFiltresLogs(v, time.Now())
+	f, err := lireFiltresLogs(v, heuresure.Maintenant())
 	if err == nil && len(f.Champs) == 0 && f.Mots == "" && f.Contient == "" {
 		err = errors.New("recherche vide : choisir d'abord une machine, un niveau ou un mot dans la page Logs")
 	}

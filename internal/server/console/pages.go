@@ -2364,7 +2364,7 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 		if !complet && expr != exprCPU {
 			return out
 		}
-		if ech, err := c.instant(ctx, expr, q.t); err == nil {
+		if ech, err := c.instantParc(ctx, expr, q.t); err == nil {
 			for _, e := range ech {
 				out[e.Etiquettes.Get("instance")] = e.Valeur
 			}
@@ -2464,7 +2464,7 @@ func (c *Console) etincellesParc(ctx context.Context, t time.Time) map[string]st
 	out := map[string]string{}
 	if c.lecteur != nil {
 		fin := t.Truncate(10 * time.Minute)
-		courbes, _, err := c.lecteur.Plage(ctx, exprCPU6h, fin.Add(-6*time.Hour), fin, 10*time.Minute)
+		courbes, _, err := c.lecteur.PlageParc(ctx, exprCPU6h, fin.Add(-6*time.Hour), fin, 10*time.Minute)
 		if lecturePassagere(ctx, err) {
 			return out // lecture non faite : pas gardée pour les autres (SPEC § 317)
 		}
@@ -2538,7 +2538,7 @@ func (c *Console) donneesAller(q *req) {
 		}
 	}
 	if c.lecteur != nil {
-		if ech, err := c.instant(ctx, `max by (instance, name) (node_docker_container_running)`, q.t); err == nil {
+		if ech, err := c.instantParc(ctx, `max by (instance, name) (node_docker_container_running)`, q.t); err == nil {
 			for _, e := range ech {
 				m, n := e.Etiquettes.Get("instance"), e.Etiquettes.Get("name")
 				if m != "" && n != "" {

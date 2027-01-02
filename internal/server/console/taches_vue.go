@@ -58,6 +58,7 @@ type groupeTaches struct {
 	Machine    string // "" : signal curl sans machine
 	Lignes     []ligneTache
 	NbProbleme int
+	Nb         int // tâches du groupe, même celles d'une liste coupée
 }
 
 // grouperTaches : par machine (machines en problème d'abord, puis par nom) ;
@@ -76,6 +77,7 @@ func grouperTaches(ls []ligneTache, seulementProblemes bool) []groupeTaches {
 			out = append(out, groupeTaches{Machine: l.T.Machine})
 		}
 		out[i].Lignes = append(out[i].Lignes, l)
+		out[i].Nb++
 		if l.Etat.Probleme {
 			out[i].NbProbleme++
 		}
@@ -94,4 +96,28 @@ func grouperTaches(ls []ligneTache, seulementProblemes bool) []groupeTaches {
 		return a.Machine < b.Machine
 	})
 	return out
+}
+
+// couperGroupesTaches : groupes d'une liste trop longue (SPEC § 625), avec les
+// tâches en problème et les premières. Un groupe sans ligne montrée disparaît.
+func couperGroupesTaches(q *req, gs []groupeTaches) ([]groupeTaches, listeCoupee) {
+	var toutes []ligneTache
+	for _, g := range gs {
+		toutes = append(toutes, g.Lignes...)
+	}
+	lignes, coupee := couperListe(q, toutes, func(l ligneTache) bool { return l.Etat.Probleme })
+	if coupee.Total == 0 {
+		return gs, coupee
+	}
+	var out []groupeTaches
+	for _, g := range gs {
+		n := 0
+		for n < len(lignes) && lignes[n].T.Machine == g.Machine {
+			n++
+		}
+		if g.Lignes, lignes = lignes[:n], lignes[n:]; n > 0 {
+			out = append(out, g)
+		}
+	}
+	return out, coupee
 }

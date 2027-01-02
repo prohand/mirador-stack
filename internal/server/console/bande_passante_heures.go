@@ -154,7 +154,7 @@ func (v *volumesBP) ajouter(s serieBP, recu, envoye float64) {
 func lireVolumesBP(ctx context.Context, l *alertes.Lecteur, fen, fenNoms string, t time.Time, f func(s serieBP, recu, envoye float64)) []string {
 	var erreurs []string
 	lire := func(expr string) []alertes.Echantillon {
-		ech, err := l.Instant(ctx, expr, t)
+		ech, err := l.InstantParc(ctx, expr, t)
 		if err != nil {
 			if !requeteAnnulee(ctx, err) {
 				erreurs = append(erreurs, err.Error())

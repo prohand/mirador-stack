@@ -111,7 +111,7 @@ func instancesRe(noms []string) string {
 // demandées (instance, chemin d'une sonde…).
 func (c *Console) parEtiquette(ctx context.Context, expr string, t time.Time, cles ...string) map[string]float64 {
 	out := map[string]float64{}
-	ech, err := c.instant(ctx, expr, t)
+	ech, err := c.instantParc(ctx, expr, t)
 	if err != nil {
 		return out
 	}

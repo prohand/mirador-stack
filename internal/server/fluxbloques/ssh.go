@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/stockage"
 )
 
@@ -168,7 +169,7 @@ func NouveauxEchecsSSH(ctx context.Context, db *sql.DB, journal *slog.Logger) (*
 	if err == nil {
 		err = creerHeuresSSH(ctx, db, time.Now())
 	}
-	return &EchecsSSH{DB: db, Journal: journal, Maintenant: time.Now, attente: map[paire]int{}}, err
+	return &EchecsSSH{DB: db, Journal: journal, Maintenant: heuresure.Maintenant, attente: map[paire]int{}}, err
 }
 
 // Lignes : appelée avec les lignes de logs écrites.
@@ -268,8 +269,9 @@ func (e *EchecsSSH) ecrireLot(ctx context.Context, lot map[paire]int, heures map
 // Nettoyer : 7 jours, et les plus gros de chaque jour seulement.
 func (e *EchecsSSH) Nettoyer(ctx context.Context) {
 	t := e.Maintenant()
-	_, err := e.DB.ExecContext(ctx, `DELETE FROM ssh_echecs WHERE jour < ?`, t.Add(-dureeIP-24*time.Hour).Unix())
-	_, e3 := e.DB.ExecContext(ctx, `DELETE FROM ssh_heures WHERE heure < ? AND machine != ''`, t.Unix()-garderSSHHeures)
+	vieux := heuresure.PourPurger(t)
+	_, err := e.DB.ExecContext(ctx, `DELETE FROM ssh_echecs WHERE jour < ?`, vieux.Add(-dureeIP-24*time.Hour).Unix())
+	_, e3 := e.DB.ExecContext(ctx, `DELETE FROM ssh_heures WHERE heure < ? AND machine != ''`, vieux.Unix()-garderSSHHeures)
 	err = errors.Join(err, e3)
 	for i := range int64(2) { // aujourd'hui et hier : les autres jours ne bougent plus
 		jour := (t.Unix()/secondesDuJour - i) * secondesDuJour

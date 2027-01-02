@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"net/url"
 	"slices"
@@ -250,7 +251,7 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 	argsAlerte := []any{f.Debut.UnixMilli(), f.Fin.UnixMilli(), f.Debut.UnixMilli(), f.Fin.UnixMilli()}
 	argsChgt := []any{f.Debut.Unix(), f.Fin.Unix()}
 	if f.Machine != "" {
-		sqlAlerte = ` AND COALESCE(NULLIF(json_extract(etiquettes, '$.instance'), ''), json_extract(etiquettes, '$.host')) = ?`
+		sqlAlerte = ` AND ` + alertes.ExprMachine + ` = ?` // même écriture que l'index (SPEC § 625)
 		argsAlerte = append(argsAlerte, f.Machine)
 		sqlChgt = ` AND machine = ?`
 		argsChgt = append(argsChgt, f.Machine)

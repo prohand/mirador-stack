@@ -376,7 +376,7 @@ func (c *Console) ligneResumeTaches(ctx context.Context, debut, fin time.Time, l
 func (c *Console) ligneResumeMisesAJour(ctx context.Context, t time.Time, l i18n.Langue) string {
 	compter := func(expr string) int {
 		n := 0
-		if es, err := c.instant(ctx, expr, t); err == nil {
+		if es, err := c.instantParc(ctx, expr, t); err == nil {
 			for _, e := range es {
 				if e.Valeur > 0 {
 					n++

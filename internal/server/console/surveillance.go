@@ -682,7 +682,7 @@ func (c *Console) nouveautes(ctx context.Context, ms []flotte.InfoMachine, t tim
 	// Services : une série par service (étiquette « nom »), pour retirer tout
 	// de suite ceux déjà choisis dans la configuration (l'agent ne l'applique
 	// qu'à sa prochaine relecture). Autres genres : un compte par genre.
-	ech, err := c.instant(ctx, `count by (instance, genre) (mirador_agent_detecte{genre!="service"}) or max by (instance, genre, nom) (mirador_agent_detecte{genre="service"})`, t)
+	ech, err := c.instantParc(ctx, `count by (instance, genre) (mirador_agent_detecte{genre!="service"}) or max by (instance, genre, nom) (mirador_agent_detecte{genre="service"})`, t)
 	if err != nil || len(ech) == 0 {
 		return nil
 	}

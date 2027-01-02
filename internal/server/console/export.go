@@ -356,7 +356,7 @@ func (c *Console) exportConfiguration(q *req) {
 	}
 	// Pas de ligne d'audit, pas d'export (SPEC § 181, revue du 10/12 :
 	// l'erreur était ignorée, l'export avec secrets partait sans trace).
-	if err := Auditer(q.r.Context(), c.db, q.qui(), "export_configuration", "", "", map[bool]string{true: "secrets chiffrés", false: "sans secret"}[avec], q.ip.String(), q.t); err != nil {
+	if err := Auditer(q.r.Context(), c.db, q.qui(), actionExport, "", "", map[bool]string{true: "secrets chiffrés", false: "sans secret"}[avec], q.ip.String(), q.t); err != nil {
 		http.Error(q.w, q.T("journal d'audit indisponible : export refusé"), http.StatusInternalServerError)
 		return
 	}

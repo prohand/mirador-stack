@@ -17,6 +17,13 @@ import (
 // (alertes.Lecteur.InstantParc ou cache de la console).
 type Lire func(expr string) ([]alertes.Echantillon, error)
 
+// DeMachine : la même lecture, pour une seule machine (SPEC § 625). La fiche
+// d'une machine ne lit plus les tâches de tout le parc.
+func (l Lire) DeMachine(machine string) Lire {
+	filtre := "{instance=" + strconv.Quote(machine) + "}"
+	return func(expr string) ([]alertes.Echantillon, error) { return l(expr + filtre) }
+}
+
 // Detectee : tâche vue dans les métriques des agents (suivie ou non).
 type Detectee struct {
 	Machine, Source, Nom string

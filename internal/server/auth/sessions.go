@@ -56,7 +56,11 @@ type Session struct {
 	Etape         string
 	// ParOIDC : ouverte par la connexion unique, sans la 2FA de mirador
 	// (compte lecture lié, SPEC § 177).
-	ParOIDC         bool
+	ParOIDC bool
+	// ViaOIDC : commencée par la connexion unique, 2FA donnée ensuite ou non.
+	// Fermée quand la connexion unique est coupée ou change de fournisseur
+	// (SPEC § 625).
+	ViaOIDC         bool
 	CSRF            string
 	SecretPropose   string    // 2FA en cours de création (jamais en base avant confirmation)
 	SecretProposeLe time.Time // remplacement de la 2FA : heure de la demande
@@ -321,6 +325,24 @@ func (m *Magasin) Renouveler(empreinte string, t time.Time, f func(*Session)) st
 	}
 	m.tout[s.Empreinte] = s
 	return id
+}
+
+// FermerSi ferme les sessions choisies par f, sauf celle dont l'empreinte est
+// garder. Rend le nombre de sessions complètes fermées.
+func (m *Magasin) FermerSi(garder string, f func(*Session) bool) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for k, s := range m.tout {
+		if k == garder || !f(s) {
+			continue
+		}
+		delete(m.tout, k)
+		if s.Etape == EtapeComplet {
+			n++
+		}
+	}
+	return n
 }
 
 func (m *Magasin) Supprimer(empreinte string) {

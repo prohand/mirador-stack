@@ -129,12 +129,12 @@ func (c *Console) echeances(ctx context.Context, l i18n.Langue, nom string, t ti
 	}
 	const metriquesProxmox = `mirador_pve_vms_disque_lus_octets_total|mirador_pve_invite_info|mirador_pbs_datastore_octets`
 	proxmox := map[string]bool{}
-	px, _ := c.instant(ctx, `group by (instance) (last_over_time({`+filtre+`__name__=~"`+metriquesProxmox+`"}[2h]))`, t)
+	px, _ := c.instantParc(ctx, `group by (instance) (last_over_time({`+filtre+`__name__=~"`+metriquesProxmox+`"}[2h]))`, t)
 	for _, e := range append(slices.Clone(px), c.dernieresDe(ctx, anciennes, metriquesProxmox, t)...) {
 		proxmox[e.Etiquettes.Get("instance")] = true
 	}
 	const metriquesSysteme = `node_os_info|node_uname_info`
-	recents, _ := c.instant(ctx, `last_over_time({`+filtre+`__name__=~"`+metriquesSysteme+`"}[2h])`, t)
+	recents, _ := c.instantParc(ctx, `last_over_time({`+filtre+`__name__=~"`+metriquesSysteme+`"}[2h])`, t)
 	systemes := append(slices.Clone(c.uneParMachine(ctx, recents, "2h:1m", t)),
 		c.uneParMachine(ctx, c.dernieresDe(ctx, anciennes, metriquesSysteme, t), "7d:5m", t)...)
 	for _, e := range systemes {

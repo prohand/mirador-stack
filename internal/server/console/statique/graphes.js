@@ -799,11 +799,11 @@ var mettre = function (t) {
     if (!d) { return; }
     // Un nom de série vient des étiquettes envoyées par les machines : s'il
     // commence par = + - @ (ou tabulation, retour chariot), un tableur le
-    // lirait comme une formule. Une apostrophe devant le garde en texte
-    // (même règle que les exports du serveur).
+    // lirait comme une formule, même au milieu s'il coupe les colonnes à un
+    // autre signe. Une apostrophe devant le garde en texte (même règle que
+    // les exports du serveur, texte.Cellule).
     var cellule = function (t) {
-      t = String(t);
-      if (/^[=+\-@\t\r]/.test(t)) { t = "'" + t; }
+      t = String(t).replace(/(^|[;,\t\r\n][\s"]*)([=+\-@\t\r])/g, "$1'$2");
       return (EN ? /[",\n]/ : /[";\n]/).test(t) ?"\"" + t.replace(/"/g, "\"\"") + "\"" : t;
     };
     var lignes = [[T("Heure") + (FUSEAU ? " (" + FUSEAU + ")" : "")].concat(d.series.map(function (s) { return cellule(s.nom); })).concat(d.precedent ? [T("Il y a 7 jours")] : []).join(sep)];

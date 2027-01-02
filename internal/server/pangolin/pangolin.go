@@ -27,6 +27,7 @@ import (
 
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/gardien"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -40,6 +41,7 @@ const (
 	delai     = 20 * time.Second
 	parPage   = 100
 	maxSites  = 500
+	maxPages  = 50 // un serveur peut en rendre moins de parPage à la fois
 	tailleMax = 4 << 20
 	maxTexte  = 80
 )
@@ -401,7 +403,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 		case <-t.C:
 		case <-s.appel:
 		}
-		if err := s.Tour(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant()); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("pangolin", "erreur", err)
 		}
 	}
@@ -414,9 +416,11 @@ func (s *Suivi) Essayer(ctx context.Context, r Reglage, cle string) (int, error)
 	return len(l), err
 }
 
-// lire : toutes les pages de la liste des sites.
+// lire : toutes les pages de la liste des sites. Un serveur qui rend toujours la
+// même page (numéro de page ignoré) annonce sans fin d'autres sites : on s'arrête à
+// la première qui n'apprend rien, et de toute façon après maxPages (SPEC § 625).
 func lire(ctx context.Context, h *http.Client, r Reglage, cle string) (l []Site, err error) {
-	for page := 1; len(l) < maxSites; page++ {
+	for page := 1; len(l) < maxSites && page <= maxPages; page++ {
 		brut, err := demander(ctx, h, fmt.Sprintf("%s/v1/org/%s/sites?pageSize=%d&page=%d", r.Adresse, url.PathEscape(r.Org), parPage, page), cle)
 		if err != nil {
 			return nil, err
@@ -425,12 +429,13 @@ func lire(ctx context.Context, h *http.Client, r Reglage, cle string) (l []Site,
 		if err != nil {
 			return nil, err
 		}
+		avant := len(l)
 		for _, x := range lus { // une page peut glisser pendant la lecture
 			if !slices.ContainsFunc(l, func(y Site) bool { return x.ID == y.ID }) {
 				l = append(l, x)
 			}
 		}
-		if len(lus) == 0 || page*parPage >= total {
+		if len(l) == avant || page*parPage >= total {
 			break
 		}
 	}

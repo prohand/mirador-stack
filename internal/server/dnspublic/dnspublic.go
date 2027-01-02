@@ -32,6 +32,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"mirador-stack/internal/gardien"
+	"mirador-stack/internal/server/heuresure"
 )
 
 const (
@@ -145,7 +146,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 		case <-s.canal():
 			force = true
 		}
-		if err := s.Tour(ctx, time.Now(), force); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant(), force); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("listes noires et domaines", "erreur", err)
 		}
 	}

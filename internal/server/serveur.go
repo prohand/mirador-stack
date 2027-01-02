@@ -45,6 +45,7 @@ import (
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/habitudes"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/imagesdocker"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/ipam"
@@ -128,10 +129,18 @@ type Serveur struct {
 	gardien *gardien.Gardien // tâches relancées après une erreur (SPEC § 552)
 	marche  *marche.Suivi    // arrêts de Mirador (SPEC § 553)
 	arret   *marche.Arret    // celui qui vient de finir
+	// Messages déjà envoyés sur l'heure du serveur (prevenirHeure, une seule boucle).
+	heureDite, futurDit bool
 }
 
 // Chemins dans le dossier des données.
 func (s *Serveur) chemin(nom string) string { return filepath.Join(s.cfg.Donnees, nom) }
+
+// aDesRegles : des règles d'alerte sont déjà en base.
+func (s *Serveur) aDesRegles(ctx context.Context) bool {
+	var n int
+	return s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM regles)`).Scan(&n) == nil && n == 1
+}
 
 // Demarrer ouvre la base, applique les migrations, ouvre le stockage et les
 // écoutes.
@@ -141,6 +150,10 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		return nil, fmt.Errorf("clé des secrets : %w", err)
 	}
 	s := &Serveur{cfg: cfg, cle: cle, journal: journal, debut: time.Now()}
+
+	// Heure du serveur : comparée à la dernière connue avant que quoi que ce
+	// soit ne soit rangé ou effacé (SPEC § 625).
+	heuresure.Nouveau(marche.DerniereHeure(cfg.Donnees), journal.With("composant", "heure")).Installer()
 
 	// Ce qui est déjà ouvert, à refermer si la suite du démarrage échoue
 	// (dans l'ordre inverse de l'ouverture, comme Arreter).
@@ -159,6 +172,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		return nil, fmt.Errorf("base : %w", err)
 	}
 	ouverts = append(ouverts, s.db.Close)
+	if base.Exclusive(ctx, s.db) {
+		s.journal.Error("disque plein : base ouverte sans pouvoir écrire. Les alertes partent, mais rien n'est enregistré. Libérez de la place, puis redémarrez le serveur")
+	}
 	copie, err := base.Migrer(ctx, s.db, s.chemin("sauvegardes"))
 	if err != nil {
 		return echec(err)
@@ -169,7 +185,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	v, _ := base.Version(ctx, s.db)
 	// Adresses gardées entières par une version d'avant (SPEC § 304) : avant
 	// le moteur d'alertes, qui relit les textes des alertes en cours.
-	if n, err := nettoyerAdresses(ctx, s.db, time.Now()); err != nil {
+	if n, err := nettoyerAdresses(ctx, s.db, heuresure.Maintenant()); err != nil {
 		journal.Warn("nettoyage des adresses gardées : refait au prochain démarrage", "erreur", err)
 	} else if n > 0 {
 		journal.Info("adresses gardées avec identifiants ou requête : nettoyées (SPEC § 304)", "lignes", n)
@@ -196,37 +212,41 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	// à chaud quand elles changent en base).
 	// Règles renommées (SPEC § 65) : avant de poser les défauts, sinon la
 	// règle serait posée une seconde fois sous son nouveau nom.
-	if n, err := alertes.RenommerRegles(ctx, s.db, time.Now()); err != nil {
+	if n, err := alertes.RenommerRegles(ctx, s.db, heuresure.Maintenant()); err != nil {
 		journal.Warn("renommage des règles", "erreur", err)
 	} else if n > 0 {
 		journal.Info("règles d'alerte renommées (SPEC § 65)", "nombre", n)
 	}
 	// Règle VMSansSauvegarde : invités exclus écartés (retour du 25/11).
-	if ok, err := alertes.MettreAJourVMSansSauvegarde(ctx, s.db, time.Now()); err != nil {
+	if ok, err := alertes.MettreAJourVMSansSauvegarde(ctx, s.db, heuresure.Maintenant()); err != nil {
 		s.journal.Warn("règle VMSansSauvegarde non mise à jour", "erreur", err)
 	} else if ok {
 		s.journal.Info("règle VMSansSauvegarde : invités exclus écartés")
 	}
-	if n, err := alertes.PoserDefauts(ctx, s.db, time.Now()); err != nil {
+	// Disque plein : le serveur démarre quand même avec les règles déjà en
+	// base, sinon plus aucune alerte ne part (SPEC § 625).
+	if n, err := alertes.PoserDefauts(ctx, s.db, heuresure.Maintenant()); base.DisquePlein(err) && s.aDesRegles(ctx) {
+		s.journal.Error("disque plein : règles par défaut non mises à jour", "erreur", err)
+	} else if err != nil {
 		return echec(fmt.Errorf("règles par défaut : %w", err))
 	} else if n > 0 {
 		journal.Info("règles d'alerte Mirador ajoutées", "nombre", n)
 	}
 	// Règles au défaut connu (SPEC § 45) : expression corrigée.
-	if n, err := alertes.CorrigerRegles(ctx, s.db, time.Now()); err != nil {
+	if n, err := alertes.CorrigerRegles(ctx, s.db, heuresure.Maintenant()); err != nil {
 		journal.Warn("correction des règles", "erreur", err)
 	} else if n > 0 {
 		journal.Info("règles d'alerte corrigées (SPEC § 45)", "nombre", n)
 	}
 	// Intervalles de collecte au-delà de 1 min (SPEC § 245) : ramenés à 1 min.
-	if p, err := flotte.CorrigerIntervalles(ctx, s.db, time.Now()); err != nil {
+	if p, err := flotte.CorrigerIntervalles(ctx, s.db, heuresure.Maintenant()); err != nil {
 		journal.Warn("correction des intervalles de collecte", "erreur", err)
 	} else if len(p) > 0 {
 		journal.Info("intervalle de collecte ramené à 1 min (au-delà, courbes et alertes faussées)", "portees", strings.Join(p, ", "))
 	}
 	// Équipements renommés avant la revue du 25/12 : leurs relevés portaient
 	// encore l'ancien nom et n'étaient plus faits.
-	if l, err := flotte.ReparerReleves(ctx, s.db, time.Now()); err != nil {
+	if l, err := flotte.ReparerReleves(ctx, s.db, heuresure.Maintenant()); err != nil {
 		journal.Warn("relevés des équipements renommés", "erreur", err)
 	} else if len(l) > 0 {
 		journal.Info("relevés repris au nouveau nom des équipements renommés", "equipements", strings.Join(l, ", "))
@@ -238,7 +258,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	}
 	// Règles des modèles de surveillance (SPEC § 24, § 27) : gérées par les
 	// modèles, remises à jour à chaque démarrage (choix « active » gardé).
-	if n, err := modeles.Synchroniser(ctx, s.db, "mirador", time.Now()); err != nil {
+	if n, err := modeles.Synchroniser(ctx, s.db, "mirador", heuresure.Maintenant()); base.DisquePlein(err) && s.aDesRegles(ctx) {
+		s.journal.Error("disque plein : règles des modèles non mises à jour", "erreur", err)
+	} else if err != nil {
 		return echec(fmt.Errorf("règles des modèles : %w", err))
 	} else if n > 0 {
 		journal.Info("règles des modèles de surveillance mises à jour", "nombre", n)
@@ -249,7 +271,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		MesureServeur: ingestion.NomReserve}); err != nil {
 		return echec(fmt.Errorf("moteur d'alertes : %w", err))
 	}
-	if _, err := notif.PoserDefauts(ctx, s.db, time.Now()); err != nil {
+	if _, err := notif.PoserDefauts(ctx, s.db, heuresure.Maintenant()); base.DisquePlein(err) {
+		s.journal.Error("disque plein : inhibitions par défaut non posées", "erreur", err)
+	} else if err != nil {
 		return echec(fmt.Errorf("inhibitions par défaut : %w", err))
 	}
 	// Un canal au réglage invalide ne bloque plus le démarrage (SPEC § 181
@@ -273,11 +297,11 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Changement: s.dernierChangement, Conteneurs: s.chercheurConteneurs(),
 		// Raison précise d'une sonde en échec (SPEC § 224.9).
 		Raison: func(ctx context.Context, a *alertes.Alerte) string {
-			return lecteurRaison.RaisonAlerte(ctx, a, time.Now())
+			return lecteurRaison.RaisonAlerte(ctx, a, heuresure.Maintenant())
 		},
 		// Courant vraiment revenu, ou onduleur muet (SPEC § 436).
 		Onduleur: func(ctx context.Context, machine string, avant time.Time) notif.EtatOnduleur {
-			return etatOnduleur(ctx, lecteurRaison, machine, avant, time.Now())
+			return etatOnduleur(ctx, lecteurRaison, machine, avant, heuresure.Maintenant())
 		}}); err != nil {
 		return echec(fmt.Errorf("notifications : %w", err))
 	}
@@ -287,7 +311,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	s.alertes.DefinirRecepteur(s.annonceur(s.aiguille))
 
 	// Registre des motifs de logs (SPEC § 52) : toutes les lignes reçues.
-	if s.motifs, err = motifs.OuvrirRegistre(ctx, s.db, journal.With("composant", "motifs"), time.Now()); err != nil {
+	if s.motifs, err = motifs.OuvrirRegistre(ctx, s.db, journal.With("composant", "motifs"), heuresure.Maintenant()); err != nil {
 		return echec(fmt.Errorf("registre des motifs : %w", err))
 	}
 	// Flux bloqués par les pare-feu (SPEC § 135) : base à part (flux.db),
@@ -375,8 +399,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				s.motifs.Ajouter(l.Msg, l.T/1000)
 			}
 			s.flux.SSH.Lignes(ls)
-			s.cyber.Lignes(ls, time.Now())
-			s.logAlertes.Lignes(ls, time.Now())
+			s.cyber.Lignes(ls, heuresure.Maintenant())
+			s.logAlertes.Lignes(ls, heuresure.Maintenant())
 		},
 		// « Vérifier maintenant » (SPEC § 184) : le relevé demandé est
 		// arrivé, les alertes sont réévaluées tout de suite.
@@ -458,10 +482,10 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Apres: flotte.SignalerConfig}
 	// Arrêts (SPEC § 553) : noté juste avant les tâches de fond. Un démarrage
 	// qui échoue ensuite (port pris…) est un arrêt propre, pas un plantage.
-	if s.marche, s.arret, err = marche.Ouvrir(cfg.Donnees, version.Version, time.Now()); err != nil {
+	if s.marche, s.arret, err = marche.Ouvrir(cfg.Donnees, version.Version, heuresure.Maintenant()); err != nil {
 		journal.Warn("suivi des arrêts : fichier non écrit", "erreur", err)
 	}
-	ouverts = append(ouverts, func() error { return s.marche.Arreter(time.Now()) })
+	ouverts = append(ouverts, func() error { return s.marche.Arreter(heuresure.Maintenant()) })
 	interne := &interne{s: s}
 	interne.executions.Apres = func(machine string) { s.annonces.Dire(annonces.Taches, machine) }
 	fond, arret := context.WithCancel(context.Background())
@@ -484,6 +508,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			{"sondes du serveur", false, (&sondeur{s: s}).boucle}, {"motifs des logs", false, s.motifs.Boucle},
 			{"changements", false, detChangements.Boucle}, {"rangement des bases", false, s.boucleCompaction},
 			{"HetrixTools", false, s.console.BoucleHetrix}, // sondes HetrixTools jamais bloquées (SPEC § 329)
+			{"adresses de Mirador", false, s.console.BoucleAdressesMirador},
 			{"hébergeurs des adresses", false, func(ctx context.Context) { s.reseaux.Boucle(ctx, s.console.ReseauxActifs) }},
 			{"pays des adresses", false, func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }},
 			{"certificats des collecteurs", false, gestCerts.Tourner}, {"flux bloqués", false, s.flux.Boucle}, {"taille du parc", false, s.boucleParc},
@@ -566,7 +591,7 @@ func noterPresence(dossier string, journal *slog.Logger) {
 	if info, err := os.Stat(dossier); err != nil || !info.IsDir() {
 		return
 	}
-	p := majserveur.Presence{Version: version.Version, DemarreLe: time.Now().Unix()}
+	p := majserveur.Presence{Version: version.Version, DemarreLe: heuresure.Maintenant().Unix()}
 	if err := majserveur.EcrireJSON(dossier, majserveur.NomPresence, p, 0o644); err != nil { // #nosec G306 -- lu par le service du VPS (root)
 		journal.Warn("présence pour la mise à jour du serveur non écrite", "erreur", err)
 	}
@@ -586,7 +611,7 @@ func (s *Serveur) Arreter() {
 	s.arreterFond()
 	// Événements de sécurité de la dernière minute : plus rien n'en ajoute.
 	fin, annuler := context.WithTimeout(context.Background(), 5*time.Second)
-	s.evenements.Ecrire(fin, time.Now())
+	s.evenements.Ecrire(fin, heuresure.Maintenant())
 	annuler()
 	if err := s.jx.Fermer(); err != nil {
 		s.journal.Error("fermeture du stockage des logs", "erreur", err)
@@ -608,7 +633,7 @@ func (s *Serveur) Arreter() {
 	if err := s.crowdsec.DB.Close(); err != nil {
 		s.journal.Error("fermeture de la base de CrowdSec", "erreur", err)
 	}
-	if err := s.marche.Arreter(time.Now()); err != nil {
+	if err := s.marche.Arreter(heuresure.Maintenant()); err != nil {
 		s.journal.Warn("suivi des arrêts", "erreur", err)
 	}
 }
@@ -679,7 +704,7 @@ func (s *Serveur) sante(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Revue du 29/11 (S3) : le stockage n'écrit plus (disque plein…).
-	if raison := s.panneStockage(time.Now()); raison != "" {
+	if raison := s.panneStockage(heuresure.Maintenant()); raison != "" {
 		repondreJSON(w, http.StatusServiceUnavailable, map[string]string{"etat": raison})
 		return
 	}

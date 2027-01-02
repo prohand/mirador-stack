@@ -268,6 +268,8 @@
   "connexion unique : déclarer la nouvelle adresse de retour chez le fournisseur, %s": "single sign-on: declare the new return address at the provider, %s",
   "connexion unique : l'adresse de l'interface (Réglages › Interface) doit être de la forme https://nom, sans chemin": "single sign-on: the interface address (Settings › Interface) must look like https://name, with no path",
   "connexion unique enregistrée": "single sign-on saved",
+  "connexion unique enregistrée ; %d session(s) fermée(s)": "single sign-on saved; %d session(s) closed",
+  "Couper la connexion unique, changer de fournisseur, de client ou de groupe requis ferme les sessions ouvertes par elle. Demander la 2FA à tous ferme celles ouvertes sans code. La vôtre reste ouverte.": "Turning single sign-on off, or changing the provider, client or required group, closes the sessions it opened. Requiring 2FA for everyone closes those opened without a code. Yours stays open.",
   "connexion unique expirée ou commencée dans un autre navigateur : recommencer": "single sign-on expired or started in another browser: start again",
   "connexion unique indisponible : détail dans le journal du serveur": "single sign-on unavailable: details in the server log",
   "connexion unique mal réglée (secret)": "single sign-on misconfigured (secret)",

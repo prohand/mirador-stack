@@ -330,7 +330,9 @@ func (c *client) Lire(ctx context.Context) (*Releve, error) {
 	if errors.Is(err, errSession) || errors.Is(err, errVue) {
 		if errors.Is(err, errSession) {
 			// Session déjà fermée par l'hôte : rien à fermer.
-			c.cookie, c.connecte = "", false
+			// Hôte peut-être redémarré après une mise à jour : sa version est
+			// relue (avant, l'ancienne restait affichée, SPEC § 625).
+			c.cookie, c.connecte, c.svc = "", false, nil
 		}
 		c.vue = ""
 		if err = c.ouvrir(ctx); err == nil {

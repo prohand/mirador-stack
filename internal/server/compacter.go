@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/base"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/sauvegarde"
 )
 
@@ -38,7 +39,7 @@ func (s *Serveur) boucleCompaction(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			s.compacterBases(ctx, time.Now(), faites)
+			s.compacterBases(ctx, heuresure.Maintenant(), faites)
 		}
 	}
 }

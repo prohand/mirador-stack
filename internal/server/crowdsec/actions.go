@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"slices"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Bannir, débannir, effacer : les seules écritures dans CrowdSec, toujours
@@ -137,7 +139,7 @@ func (s *Suivi) Debannir(ctx context.Context, valeur string) (total int, err err
 	if err != nil {
 		return 0, err
 	}
-	enCours, err := s.lireDecisions(ctx, `d.valeur = ?1 AND d.fin > ?2`, valeur, time.Now().Unix())
+	enCours, err := s.lireDecisions(ctx, `d.valeur = ?1 AND d.fin > ?2`, valeur, heuresure.Maintenant().Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -147,7 +149,7 @@ func (s *Suivi) Debannir(ctx context.Context, valeur string) (total int, err err
 		})
 	}
 	var errs []error
-	t := time.Now()
+	t := heuresure.Maintenant()
 	for _, x := range l {
 		n, err := s.leverDans(ctx, x, valeur, enCours)
 		total += n

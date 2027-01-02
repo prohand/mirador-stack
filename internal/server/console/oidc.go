@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -339,8 +340,35 @@ func (c *Console) lierOIDC(q *req) {
 	}
 }
 
+// retourDeLInterieur : le retour vient d'un autre site (le fournisseur) : le
+// navigateur n'envoie pas le cookie de session, réservé à Mirador
+// (SameSite=Strict), ni ici ni après une redirection. La page relais
+// (SPEC § 34.5) rouvre la même adresse depuis Mirador, et tout se fait à ce
+// second passage (SPEC § 625). Avant : retour à la page de connexion, et
+// « Lier mon compte » n'aboutissait jamais. Rien n'est lu ni consommé ici : le
+// cookie de la demande, « state » et le code sont vérifiés une fois, ensuite.
+// « relais » évite une boucle si le navigateur se dit toujours ailleurs.
+func (c *Console) retourDeLInterieur(w http.ResponseWriter, r *http.Request) bool {
+	recu := r.URL.Query()
+	if !lienExterne(r) || recu.Has("relais") {
+		return false
+	}
+	v := url.Values{"relais": {"1"}}
+	for _, k := range []string{"state", "code", "error"} { // seulement ce qui sert
+		if recu.Has(k) {
+			v.Set(k, recu.Get(k))
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store") // le code ne reste pas dans le navigateur
+	c.gab(langueRequete(r)).relais(w, cheminRetour+"?"+v.Encode())
+	return true
+}
+
 // GET /login/oidc/callback : retour du fournisseur.
 func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
+	if c.retourDeLInterieur(w, r) {
+		return
+	}
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
 	// Refus journalisés, sans compter dans le verrouillage par adresse : rien
@@ -441,7 +469,7 @@ func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
 			etape = auth.EtapeCreer
 		}
 	}
-	s := &auth.Session{UtilisateurID: u.ID, Nom: u.Nom, Generation: u.Generation, Etape: etape, Adresse: ip, Suite: a.suite}
+	s := &auth.Session{UtilisateurID: u.ID, Nom: u.Nom, Generation: u.Generation, Etape: etape, Adresse: ip, Suite: a.suite, ViaOIDC: true}
 	if etape != auth.EtapeComplet {
 		s.Etape = etape
 		id := c.sessions.Creer(s, t)
@@ -680,17 +708,37 @@ func (c *Console) postOIDC(q *req) {
 	if err == nil && f("secret") != "" {
 		n.Secret, err = secrets.Chiffrer(c.opt.Cle, usageSecretOIDC, f("secret"))
 	}
+	ok := "connexion unique enregistrée"
 	if err == nil {
 		var x reglageChange
-		if x, err = c.changerOIDC(ctx, q, avant, n); err == nil {
+		fermees := 0
+		if x, err = c.changerOIDC(ctx, q, avant, n, &fermees); err == nil {
 			err = c.appliquer(ctx, x)
 		}
+		if fermees > 0 {
+			ok = fmt.Sprintf("connexion unique enregistrée ; %d session(s) fermée(s)", fermees)
+		}
 	}
-	c.retour(q, "/settings/sso", err, "connexion unique enregistrée")
+	c.retour(q, "/settings/sso", err, ok)
 }
 
-// ecrireOIDC : réglages déjà vérifiés, code 2FA aussi.
-func (c *Console) changerOIDC(ctx context.Context, q *req, avant, n ReglagesOIDC) (reglageChange, error) {
+// fermerSessionsOIDC : sessions ouvertes par la connexion unique que le
+// nouveau réglage ne permettrait plus (SPEC § 625) ; avant, elles duraient
+// jusqu'à leur fin normale. garder : celle de l'administrateur qui règle.
+//   - coupée, autre fournisseur, autre client ou autre groupe requis : toutes ;
+//   - 2FA demandée à tous : celles ouvertes sans code.
+func (c *Console) fermerSessionsOIDC(avant, n ReglagesOIDC, garder string) int {
+	toutes := avant.Actif && !n.Actif || n.Emetteur != avant.Emetteur || n.ClientID != avant.ClientID ||
+		n.GroupeRequis != avant.GroupeRequis && n.GroupeRequis != ""
+	sansCode := n.DeuxFacteursTous && !avant.DeuxFacteursTous
+	return c.sessions.FermerSi(garder, func(s *auth.Session) bool {
+		return toutes && s.ViaOIDC || sansCode && s.ParOIDC
+	})
+}
+
+// changerOIDC : réglages déjà vérifiés, code 2FA aussi. fermees (facultatif) :
+// nombre de sessions fermées, connu une fois le changement appliqué.
+func (c *Console) changerOIDC(ctx context.Context, q *req, avant, n ReglagesOIDC, fermees *int) (reglageChange, error) {
 	if n.Actif && n.Secret == "" {
 		return reglageChange{}, errors.New("secret du client à saisir")
 	}
@@ -712,6 +760,10 @@ func (c *Console) changerOIDC(ctx context.Context, q *req, avant, n ReglagesOIDC
 			c.oidc.mu.Lock()
 			c.oidc.f, c.oidc.rate = nil, nil // redécouverte au prochain usage
 			c.oidc.mu.Unlock()
+			f := c.fermerSessionsOIDC(avant, n, q.s.Empreinte)
+			if fermees != nil {
+				*fermees = f
+			}
 			return nil
 		}}, nil
 }

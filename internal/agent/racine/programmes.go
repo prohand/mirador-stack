@@ -20,7 +20,7 @@ type programmes interface {
 	iptablesInput() ([]byte, error)
 	// ip6tablesInput : « ip6tables -S » (même chose pour IPv6, SPEC § 229).
 	ip6tablesInput() ([]byte, error)
-	// nftRuleset : « nft list ruleset ».
+	// nftRuleset : « nft -t list ruleset », sans les éléments des listes.
 	nftRuleset() ([]byte, error)
 	// smartScan : « smartctl --scan-open --json ».
 	smartScan() ([]byte, error)
@@ -53,7 +53,19 @@ func (p programmesSysteme) ip6tablesInput() ([]byte, error) {
 }
 
 func (p programmesSysteme) nftRuleset() ([]byte, error) {
-	return p.lancer(cheminNft, "list", "ruleset")
+	return lireNft(func(args ...string) ([]byte, error) { return p.lancer(cheminNft, args...) })
+}
+
+// lireNft : règles sans le contenu des listes (« -t »). Avec les dizaines de
+// milliers d'adresses de CrowdSec, la sortie entière dépassait tailleMaxSortie
+// (SPEC § 625). Un nft trop vieux (avant 0.9) ne connaît pas « -t » : sortie
+// entière, comme avant.
+func lireNft(lancer func(...string) ([]byte, error)) ([]byte, error) {
+	b, err := lancer("-t", "list", "ruleset")
+	if err == nil || errors.Is(err, errAbsent) || errors.Is(err, errSortieTropLongue) || errors.Is(err, context.DeadlineExceeded) {
+		return b, err
+	}
+	return lancer("list", "ruleset")
 }
 
 func (p programmesSysteme) smartScan() ([]byte, error) {
@@ -92,7 +104,12 @@ func (p programmesSysteme) lancer(chemin string, args ...string) ([]byte, error)
 	cmd.Stdout = sortie
 	err := cmd.Run()
 	if sortie.trop {
-		return nil, fmt.Errorf("%s : sortie trop longue", chemin)
+		return nil, fmt.Errorf("%s : %w", chemin, errSortieTropLongue)
+	}
+	if ctx.Err() != nil {
+		// Arrêté en route : ce qui est déjà écrit n'est qu'un début, et un
+		// pare-feu lu à moitié passerait pour ouvert.
+		return nil, fmt.Errorf("%s : pas fini en %s (%w)", chemin, p.delai, ctx.Err())
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) && sortie.Len() > 0 {

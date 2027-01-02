@@ -93,7 +93,7 @@ func (c *Console) toutesEcheances(ctx context.Context, l i18n.Langue, personnes 
 	// par plusieurs sondes.
 	reglees := c.sondesFaites(ctx)
 	vus := map[string]int{}
-	es, err := c.instant(ctx, `min by (instance, sonde, type, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[`+fenetreSondes+`]))`, t)
+	es, err := c.instantParc(ctx, `min by (instance, sonde, type, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[`+fenetreSondes+`]))`, t)
 	c.lectureRatee(ctx, "échéances : certificats des sites", err)
 	for _, e := range es {
 		u, err := url.Parse(e.Etiquettes.Get("cible"))

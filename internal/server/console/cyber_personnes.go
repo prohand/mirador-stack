@@ -504,12 +504,12 @@ func (c *Console) vuePersonnes(ctx context.Context, id string, t time.Time) (v v
 		})
 		return l[:min(len(l), maxComptesNus)]
 	}
-	v.Comptes, v.Cles = ranger(v.Comptes), ranger(v.Cles)
-	for _, x := range append(slices.Clone(v.Comptes), v.Cles...) {
+	for _, x := range append(slices.Clone(v.Comptes), v.Cles...) { // avant de couper les listes
 		if !x.Coche {
 			v.NbLibres++
 		}
 	}
+	v.Comptes, v.Cles = ranger(v.Comptes), ranger(v.Cles)
 	for _, b := range p.boites {
 		if coche := slices.Contains(une.Boites, b.Adresse); coche || b.Ouverte && !prises[b.Adresse] {
 			v.Boites = append(v.Boites, choixPersonne{Valeur: b.Adresse, Nom: b.Adresse, Coche: coche})

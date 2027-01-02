@@ -147,7 +147,7 @@ func (c *Console) infosDirectBP(ctx context.Context, t time.Time) entreeDirectBP
 	}
 	var erreurs []string
 	lire := func(expr string) []alertes.Echantillon {
-		ech, err := c.lecteur.Instant(ctx, expr, t)
+		ech, err := c.lecteur.InstantParc(ctx, expr, t)
 		if err != nil {
 			if !requeteAnnulee(ctx, err) {
 				erreurs = append(erreurs, err.Error())

@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"mirador-stack/internal/server/base"
@@ -287,6 +288,17 @@ func TestReponseCoupee(t *testing.T) {
 		if err := parcourir(strings.NewReader(brut), func(*alerteLAPI) error { return nil }); (err == nil) != ok {
 			t.Errorf("%q : %v", brut, err)
 		}
+	}
+	// Connexion perdue ou délai : l'adresse est bonne, ce n'est pas elle qu'il
+	// faut vérifier (SPEC § 625).
+	for brut, attendu := range map[string]error{`[{"id":1,"scenario":"ab`: errCoupee, `[{"id":1}`: errCoupee, `<html>`: errIllisible, `{"message":"x"}`: errIllisible} {
+		if err := parcourir(strings.NewReader(brut), func(*alerteLAPI) error { return nil }); !errors.Is(err, attendu) {
+			t.Errorf("%q : %v", brut, err)
+		}
+	}
+	lente := io.MultiReader(strings.NewReader(`[{"id":1},`), iotest.ErrReader(context.DeadlineExceeded))
+	if err := parcourir(lente, func(*alerteLAPI) error { return nil }); !errors.Is(err, errCoupee) {
+		t.Errorf("délai : %v", err)
 	}
 	// Liste importée : 50 000 décisions dans une alerte.
 	var b strings.Builder

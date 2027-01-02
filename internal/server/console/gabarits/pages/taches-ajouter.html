@@ -11,13 +11,13 @@
 </nav>
 
 {{if eq $q "detectee"}}
-<section class="carte" id="ajouter">
+<section class="carte" id="ajouter" data-liste-longue>
 <h2>{{ic "calendrier"}}{{t "2. Choisir la tâche à suivre"}}</h2>
 {{if $d.Detectees}}<p class="sous">{{t "Les échecs d'abord. « Suivre » : une alerte si elle ne tourne pas à temps ou échoue."}}</p>
-{{template "table-detectees" (dict "L" $d.Detectees "Admin" $.Admin "CSRF" $.CSRF)}}
+{{template "liste-coupee" $d.CoupeeDetectees}}{{template "table-detectees" (dict "L" $d.MontreesDetectees "Admin" $.Admin "CSRF" $.CSRF)}}
 {{else}}<p class="vide">{{t "Rien de nouveau détecté : toutes les tâches vues par les agents sont déjà suivies (agent 0.4 ou plus ; les sauvegardes Proxmox demandent l'assistant root à jour)."}} <a href="/tasks?quoi=curl#ajouter">{{t "Signal par curl"}}</a></p>{{end}}
 {{if $d.DuSysteme}}<details><summary>{{tf "Tâches du système (%d) : mises à jour apt, logrotate, fstrim…" (len $d.DuSysteme)}}</summary>
-{{template "table-detectees" (dict "L" $d.DuSysteme "Admin" $.Admin "CSRF" $.CSRF)}}</details>{{end}}
+{{template "liste-coupee" $d.CoupeeSysteme}}{{template "table-detectees" (dict "L" $d.MontreesSysteme "Admin" $.Admin "CSRF" $.CSRF)}}</details>{{end}}
 </section>
 
 {{else if $d.Nouveau}}

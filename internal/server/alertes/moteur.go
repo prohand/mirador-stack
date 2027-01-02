@@ -24,6 +24,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/gabarit"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/texte"
 )
 
@@ -280,7 +281,7 @@ func Nouveau(ctx context.Context, opt Options) (*Moteur, error) {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	if opt.Grace == 0 {
 		opt.Grace = 3 * time.Minute
@@ -565,9 +566,12 @@ func (m *Moteur) Boucle(ctx context.Context) {
 	verif := time.NewTicker(10 * time.Second)
 	defer verif.Stop()
 	for {
-		attente := time.Until(m.prochaineEcheance())
-		if attente < 0 {
-			attente = 0
+		attente := max(0, m.prochaineEcheance().Sub(m.opt.Maintenant()))
+		// Heure du serveur douteuse et personne pour trancher : le parc
+		// entier paraîtrait muet. On juge dès qu'on sait (SPEC § 625).
+		indecise := heuresure.Indecise()
+		if indecise {
+			attente = 5 * time.Second
 		}
 		minuterie := time.NewTimer(attente)
 		select {
@@ -585,11 +589,18 @@ func (m *Moteur) Boucle(ctx context.Context) {
 			if sondes || machines {
 				m.fermerRetirees(ctx)
 			}
+			if !indecise && m.heureReculee(m.opt.Maintenant()) {
+				m.EvaluerDues(ctx, m.opt.Maintenant())
+			}
 		case <-minuterie.C:
-			m.EvaluerDues(ctx, m.opt.Maintenant())
+			if !indecise {
+				m.EvaluerDues(ctx, m.opt.Maintenant())
+			}
 		case <-m.reveil:
 			minuterie.Stop()
-			m.evaluerAuReveil(ctx, m.opt.Maintenant())
+			if !indecise {
+				m.evaluerAuReveil(ctx, m.opt.Maintenant())
+			}
 		}
 	}
 }
@@ -678,6 +689,19 @@ func (m *Moteur) prochaineEcheance() time.Time {
 	return p
 }
 
+// heureReculee : toutes les échéances sont trop loin pour leur rythme,
+// l'horloge du serveur a été remise en arrière (voir EvaluerDues).
+func (m *Moteur) heureReculee(t time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, r := range m.regles {
+		if r.prochain.After(t.Add(2*r.intervalle + time.Second)) {
+			return true
+		}
+	}
+	return false
+}
+
 // EvaluerDues évalue les règles arrivées à échéance à l'instant t, écrit les
 // changements en une transaction et les transmet au récepteur.
 func (m *Moteur) EvaluerDues(ctx context.Context, t time.Time) {
@@ -691,7 +715,16 @@ func (m *Moteur) EvaluerDues(ctx context.Context, t time.Time) {
 	}
 	m.mu.Lock()
 	var dues []due
+	// Heure remise en arrière (horloge en avance au démarrage, puis corrigée) :
+	// les échéances étaient prévues dans l'heure d'avant, et plus aucune règle
+	// n'était évaluée pendant toute la durée de l'écart (SPEC § 625).
+	if m.debut.After(t) {
+		m.debut = t
+	}
 	for _, r := range m.regles {
+		if r.prochain.After(t.Add(2*r.intervalle + time.Second)) {
+			r.prochain = t
+		}
 		if !r.prochain.After(t) {
 			dues = append(dues, due{r, r.def.Nom, r.prochain, r.intervalle})
 		}

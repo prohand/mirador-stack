@@ -17,6 +17,7 @@ import (
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/charge"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
 	essais "mirador-stack/internal/sondes"
@@ -266,7 +267,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	} else if v, ok := c.une(ctx, `mirador_processus_rss_octets{job="mirador"}`, t); ok {
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(v)), "mémoire"})
 	}
-	e := c.etatStockage(t)
+	e := c.taillesStockage(t)
 	if total := e.Brut + e.Agrege + e.Logs + e.Base; total > 0 {
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(total), "données"})
 	}
@@ -327,9 +328,16 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(disque.Libre), "disque libre"})
 	}
 	if c.opt.Metriques != nil {
+		if jusqua, oui := c.opt.Metriques.Bloque(); oui {
+			l.Etat, l.Alerte = "erreur", "mesures refusées : d'autres sont datées du futur, jusqu'au "+jusqua.In(fuseau.Load()).Format("02/01/2006 15:04")
+		}
 		ecritureEnPanne(&l, &c.opt.Metriques.Sante, t)
 	}
 	srv(l)
+	if h := heuresure.EtatCourant(); h.Douteuse { // rien à dire le reste du temps (SPEC § 625)
+		srv(ligneSante{Etat: "erreur", Icone: "horloge", Nom: "Heure du serveur", Sous: "l'heure d'avant est gardée, rien n'est supprimé",
+			Alerte: "l'heure a avancé d'un coup de " + dureeLisible(h.Ecart) + " : à corriger sur le serveur (timedatectl)"})
+	}
 	l = ligneSante{Etat: "ok", Icone: "logs", Nom: "Logs", Sous: "syslog des équipements et journaux des agents", Lien: "/logs", LienTexte: "Logs"}
 	if v, ok := c.une(ctx, `60 * sum(rate(mirador_logs_recues_total{job="mirador"}[5m]))`, t); ok {
 		l.Chiffres = append(l.Chiffres, chiffreSante{nombreCourt(v) + " /min", "lignes"})

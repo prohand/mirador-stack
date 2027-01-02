@@ -23,6 +23,7 @@ import (
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
@@ -74,7 +75,7 @@ func (i *interne) boucle(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
-		i.tour(ctx, time.Now())
+		i.tour(ctx, heuresure.Maintenant())
 		select {
 		case <-ctx.Done():
 			return
@@ -587,7 +588,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		s.journal.Error("métriques internes", "erreur", err)
 	}
 
-	if t.Sub(i.purgeeLe) >= 24*time.Hour {
+	if t.Sub(i.purgeeLe) >= 24*time.Hour && heuresure.PurgePermise() {
 		cons, err := console.LireConservation(ctx, s.db)
 		if err != nil { // pas de purge avec les durées par défaut : relu à la minute suivante (SPEC § 612)
 			s.journal.Error("conservation illisible : purge du jour remise", "erreur", err)

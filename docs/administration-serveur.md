@@ -768,6 +768,19 @@ Les agents reçoivent eux aussi un 503. Ils gardent leurs données et les renvoi
 ces pannes : `mirador_ecritures_echec_total{base}`, `mirador_logs_lignes_perdues_total` et
 `mirador_logs_blocs_abimes_total`.
 
+**Disque plein au redémarrage** : Mirador démarre quand même avec les règles déjà enregistrées, et les alertes partent. Rien
+n'est enregistré tant que la place manque. Libérez de la place, puis redémarrez le conteneur.
+
+### Si l'heure du serveur est fausse
+
+Un bond de plus d'une heure en avant est tenu pour douteux. Mirador garde l'heure d'avant, ne supprime rien et vous envoie
+un message. Il prend la nouvelle heure quand au moins deux machines du parc la donnent, ou quand aucune ne donne l'ancienne
+pendant 30 min.
+
+- Regardez l'heure du serveur avec `timedatectl`, puis remettez la synchronisation en marche.
+- Si tout le parc suit le même serveur de temps faux, l'heure fausse peut être acceptée. Rien n'est supprimé pendant 24 h,
+  et un message vous prévient si des mesures sont datées du futur : restaurez alors la dernière sauvegarde d'avant.
+
 ## Canaux de notification
 
 Un canal est l'endroit où partent les messages : Telegram, ntfy, mail… Tout se règle dans Réglages › Notifications. En

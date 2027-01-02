@@ -43,6 +43,7 @@ import (
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/paquets"
 )
 
@@ -222,7 +223,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 		if s.Active == nil || !s.Active() {
 			continue
 		}
-		if err := s.Tour(ctx, time.Now()); err != nil {
+		if err := s.Tour(ctx, heuresure.Maintenant()); err != nil {
 			s.Journal.Warn("failles des mises à jour (OSV)", "erreur", err)
 		}
 	}
@@ -299,13 +300,13 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 			return err
 		}
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM cve_paquets WHERE vu_le < ?`, t.Add(-oubli).Unix()); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM cve_paquets WHERE vu_le < ?`, heuresure.PourPurger(t).Add(-oubli).Unix()); err != nil {
 		return err
 	}
 	// À relire : jamais vues, ou trop anciennes.
 	rows, err := s.DB.QueryContext(ctx, `SELECT ecosysteme, paquet, avant, apres FROM cve_paquets
-		WHERE verifie_le < ? OR (erreur != '' AND verifie_le < ?) ORDER BY verifie_le, paquet`,
-		t.Add(-relireApres).Unix(), t.Add(-relireErreur).Unix())
+		WHERE verifie_le < ?1 OR (erreur != '' AND verifie_le < ?2) OR verifie_le > ?3 ORDER BY verifie_le, paquet`,
+		t.Add(-relireApres).Unix(), t.Add(-relireErreur).Unix(), t.Add(time.Hour).Unix()) // daté du futur : à refaire
 	if err != nil {
 		return err
 	}
@@ -600,7 +601,7 @@ func (s *Suivi) lireGravites(ctx context.Context, t time.Time) error {
 		}
 	}
 	// Ménage : gravités plus lues depuis 6 mois.
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM cve_gravites WHERE lu_le < ?`, t.Add(-180*24*time.Hour).Unix()); err != nil && premiere == nil {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM cve_gravites WHERE lu_le < ?`, heuresure.PourPurger(t).Add(-180*24*time.Hour).Unix()); err != nil && premiere == nil {
 		premiere = err
 	}
 	return premiere

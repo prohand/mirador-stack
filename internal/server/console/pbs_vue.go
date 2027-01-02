@@ -122,7 +122,7 @@ func (c *Console) pbsDe(ctx context.Context, q *req, machine string) *vuePBS {
 	// Noms des invités Proxmox (vm/100 → « web ») quand le groupe n'a pas
 	// de commentaire ; seulement si l'identifiant est unique dans le parc.
 	noms := map[string]string{}
-	if ech, err := c.instant(ctx, `max by (id, type, nom) (mirador_pve_invite_info)`, q.t); err == nil {
+	if ech, err := c.instantParc(ctx, `max by (id, type, nom) (mirador_pve_invite_info)`, q.t); err == nil {
 		vus := map[string]int{}
 		for _, e := range ech {
 			typ := "vm"

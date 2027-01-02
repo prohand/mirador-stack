@@ -37,8 +37,8 @@ Les fiches suivent aussi. Pendant une panne, vous pouvez garder ouverte la fiche
 état, sa courbe et sa prise en charge restent à jour. Il en va de même pour l'état, les alertes et les valeurs d'une
 machine, d'une sonde, d'un conteneur ou d'une application.
 
-Tant que vous êtes en train de saisir, de sélectionner du texte ou qu'une case est cochée, rien ne bouge : la mise à
-jour attend.
+Tant que vous êtes en train de saisir, de sélectionner du texte, de donner un code 2FA ou qu'une case est cochée, rien
+ne bouge : la mise à jour attend.
 
 Sur la page Conteneurs, le processeur et la mémoire changent chaque seconde. Le bouton « En direct » met l'affichage
 en pause. S'il n'apparaît pas, l'agent de la machine est plus ancien que la version 0.52.0.
@@ -730,6 +730,9 @@ Un administrateur ouvre d'abord le canal dans Réglages › Notifications › Ap
 
 Chaque personne abonne ensuite ses appareils dans « Mon compte », bloc « Notifications sur cet appareil ». Il faut un
 code 2FA ou le mode administration, et un compte peut avoir dix appareils au plus.
+
+Toucher une notification montre la fenêtre déjà ouverte sur cette alerte, sinon en ouvre une. Vos autres fenêtres et
+l'écran mural ne changent pas.
 
 **iPhone et iPad.** Installez d'abord Mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis activez
 les notifications depuis l'application. Il faut iOS 16.4 ou plus récent.
@@ -2799,6 +2802,10 @@ l'adresse revient.
 L'adresse d'où une machine parle au serveur n'est jamais bloquée. Celle qu'une machine dit seulement avoir reste à
 confirmer, avec le nom de la machine.
 
+Mirador ne se bloque pas lui-même. Il cherche dans le DNS l'adresse de son interface et son adresse d'ingestion
+(**Réglages › Interface**), puis refuse ces adresses et les plages qui les contiennent. Si elles étaient déjà dans la
+liste, elles en sortent. Si le DNS ne répond pas, ajoutez-les à « Jamais bloquées ».
+
 Le réseau d'un utilisateur est protégé lui aussi. Mirador reconnaît un réseau d'où une boîte a été ouverte avec
 succès dans les 30 derniers jours, ou d'où quelqu'un se sert de Mirador (session ouverte, appareil resté connecté).
 Une telle adresse n'est jamais publiée toute seule. Si elle l'est déjà, un message le dit en haut de « Adresses
@@ -2823,6 +2830,11 @@ vide pour une liste vide : réinstallez-le si un proxy peut répondre ainsi.
 - La nouvelle version arrive avec l'agent, dont la signature a été vérifiée. Elle ne vient jamais du serveur.
 - Le script l'essaie avant de se remplacer. Si l'essai échoue, il garde sa version et continue à bloquer.
 - Comptez une heure au plus après la mise à jour de l'agent.
+
+**Ce que le script coupe.** Une adresse bloquée ne peut plus ouvrir de connexion vers le VPS, ni vers ses conteneurs.
+Les connexions qu'elle avait déjà sont coupées. À partir de la version 7, les réponses à ce que le VPS demande
+lui-même passent. Avant, une adresse de Mirador mise dans la liste par erreur empêchait le VPS de lire la liste
+corrigée.
 
 Un script plus ancien est à réinstaller une dernière fois : **Comment l'utiliser**, en bas de la page. Sans agent, ou
 si les mises à jour automatiques de l'agent ou de l'assistant root sont coupées sur ce VPS, il reste à réinstaller à la main.

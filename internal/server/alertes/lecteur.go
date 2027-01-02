@@ -245,6 +245,19 @@ func (l *Lecteur) Series(ctx context.Context, selecteur string, debut, fin time.
 // Plage : courbes de l'expression sur [debut, fin], un point par pas. Le
 // pas est agrandi si la période demande plus de 1 500 points par courbe.
 func (l *Lecteur) Plage(ctx context.Context, expr string, debut, fin time.Time, pas time.Duration) ([]Courbe, time.Duration, error) {
+	return l.plage(ctx, expr, debut, fin, pas, LecteurSeriesMax)
+}
+
+// PlageParc : comme Plage, sans la limite de 2 000 séries (SPEC § 625) : un
+// gros parc a plus de 2 000 conteneurs, et n'avait alors plus aucune courbe.
+// Mêmes conditions qu'InstantParc : une expression écrite dans le code,
+// jamais saisie ; restent les 500 000 points et les 10 s du moteur.
+func (l *Lecteur) PlageParc(ctx context.Context, expr string, debut, fin time.Time, pas time.Duration) ([]Courbe, time.Duration, error) {
+	return l.plage(ctx, expr, debut, fin, pas, 0)
+}
+
+// plage : seriesMax à 0 = pas de limite de séries.
+func (l *Lecteur) plage(ctx context.Context, expr string, debut, fin time.Time, pas time.Duration, seriesMax int) ([]Courbe, time.Duration, error) {
 	e, err := AnalyserExpr(expr)
 	if err != nil {
 		return nil, 0, err
@@ -281,8 +294,8 @@ func (l *Lecteur) Plage(ctx context.Context, expr string, debut, fin time.Time, 
 	if !ok {
 		return nil, 0, fmt.Errorf("résultat de type %s inattendu", res.Value.Type())
 	}
-	if len(m) > LecteurSeriesMax {
-		return nil, 0, fmt.Errorf("trop de séries (%d, %d au plus) : affiner", len(m), LecteurSeriesMax)
+	if seriesMax > 0 && len(m) > seriesMax {
+		return nil, 0, fmt.Errorf("trop de séries (%d, %d au plus) : affiner", len(m), seriesMax)
 	}
 	out := make([]Courbe, 0, len(m))
 	for _, s := range m {

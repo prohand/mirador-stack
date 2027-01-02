@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Détail d'une analyse antispam (SPEC § 412) : toutes les règles essayées,
@@ -161,7 +163,7 @@ func completer(ctx context.Context, db *sql.DB, l []analyse, sansSujet bool) err
 	if err := expliquer(ctx, tx, explications); err != nil {
 		return err
 	}
-	if err := ecrireCurseur(ctx, tx, "detail", curseur{T: time.Now().Unix()}); err != nil {
+	if err := ecrireCurseur(ctx, tx, "detail", curseur{T: heuresure.Maintenant().Unix()}); err != nil {
 		return err
 	}
 	return tx.Commit()

@@ -209,7 +209,8 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 	}
 	// Attributs utiles seulement : un disque en donne une vingtaine. Le premier,
 	// vide, garde les autres mesures, qui n'ont pas cette étiquette.
-	const series = `__name__=~"smartctl_device_smart_status|smartctl_device_temperature|smartctl_device_power_on_seconds|smartctl_device_available_spare|smartctl_device_attribute", ` +
+	const unParDisque = `smartctl_device_smart_status|smartctl_device_temperature|smartctl_device_power_on_seconds|smartctl_device_available_spare`
+	const series = `__name__=~"` + unParDisque + `|smartctl_device_attribute", ` +
 		`attribute_name=~"|` + smartRealloues + `|` + smartAttente + `|` + smartIllisibles + `|` + smartNonCorrige + `|` + smartCable + `"`
 	smart := func(d *disqueParc, e alertes.Echantillon) {
 		switch v := e.Valeur; e.Etiquettes.Get("__name__") {
@@ -238,7 +239,9 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 	// L'agent ne réveille pas un disque qui dort : plus aucune mesure. Ses
 	// dernières valeurs sont cherchées pour lui seul : relire une semaine pour
 	// tous les disques prenait des secondes sur un gros parc (SPEC § 618).
-	if filtre := c.disquesEndormis(ctx, series, par, t); filtre != "" {
+	// Liste sans les attributs : ils font les deux tiers des séries, et un
+	// disque qui en donne donne aussi son état, sa température ou son âge (§ 625).
+	if filtre := c.disquesEndormis(ctx, `__name__=~"`+unParDisque+`"`, par, t); filtre != "" {
 		lus := maps.Clone(par)
 		lire(`last_over_time({`+series+filtre+`}[`+gardeDisques+`])`, "device", true, false, func(d *disqueParc, e alertes.Echantillon) {
 			if lus[d.Machine+"\x00"+d.Nom] != nil {

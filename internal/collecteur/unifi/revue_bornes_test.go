@@ -196,7 +196,64 @@ func TestReleveEchecSansReste(t *testing.T) {
 	cfg := config.UniFi{Machine: "unifi", Adresse: srv.URL, Empreinte: empreinte(srv), CleAPI: "cle-api-de-test-0123456789"}
 	b := metrics.NewBatch(64, nil)
 	b.Reset(0)
+	// Un site lu sur deux : ses mesures restent, l'autre est nommé (SPEC § 625).
+	err := Releve(context.Background(), cfg, b)
+	if err == nil || !strings.Contains(err.Error(), "pas lu(s) : b") || b.Len() == 0 {
+		t.Fatalf("err=%v, %d points", err, b.Len())
+	}
+	for _, x := range b.Samples {
+		for _, l := range x.Labels {
+			if l.Value == "b" {
+				t.Fatalf("mesure du site en erreur : %v", x)
+			}
+		}
+	}
+	// Aucun site lu : rien dans le lot.
+	cfg.Sites = []string{"b"}
+	b.Reset(0)
 	if err := Releve(context.Background(), cfg, b); err == nil || b.Len() != 0 {
 		t.Fatalf("err=%v, %d points restés", err, b.Len())
+	}
+}
+
+// Session expirée : refusée partout, une seule nouvelle connexion, tout est
+// relu sans double. Un site refusé au compte ne coûte aucune connexion.
+func TestSessionExpireeOuSiteRefuse(t *testing.T) {
+	var connexions int
+	var valable, refuseB bool
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/":
+			w.WriteHeader(http.StatusOK)
+		case strings.HasSuffix(r.URL.Path, "/login"):
+			connexions++
+			valable = true
+		case !valable, refuseB && strings.HasPrefix(r.URL.Path, "/proxy/network/api/s/b/"):
+			w.WriteHeader(http.StatusUnauthorized)
+		default:
+			_, _ = w.Write([]byte(`{"data":[{"subsystem":"wlan"}]}`))
+		}
+	}))
+	defer srv.Close()
+	c := Nouveau(config.UniFi{Machine: "unifi", Adresse: srv.URL, Empreinte: empreinte(srv), Utilisateur: "lecture", MotDePasse: "essai", Sites: []string{"a", "b"}})
+	releve := func() (int, error) {
+		b := metrics.NewBatch(64, nil)
+		b.Reset(0)
+		err := c.Releve(t.Context(), b)
+		return b.Len(), err
+	}
+	n, err := releve()
+	if err != nil || n == 0 || connexions != 1 {
+		t.Fatalf("premier relevé : %d points, %d connexions, %v", n, connexions, err)
+	}
+	valable = false
+	if m, err := releve(); err != nil || m != n || connexions != 2 {
+		t.Fatalf("session expirée : %d points (attendu %d), %d connexions, %v", m, n, connexions, err)
+	}
+	refuseB = true
+	for range 3 {
+		if m, err := releve(); err == nil || m != n/2 || connexions != 2 {
+			t.Fatalf("site refusé : %d points (attendu %d), %d connexions, %v", m, n/2, connexions, err)
+		}
 	}
 }

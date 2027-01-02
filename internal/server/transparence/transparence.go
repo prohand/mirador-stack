@@ -24,6 +24,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/server/heuresure"
 )
 
 const (
@@ -112,7 +114,7 @@ func (s *Suivi) Boucle(ctx context.Context, active func() bool) {
 		if !active() {
 			continue
 		}
-		if err := s.Tour(ctx, time.Now(), active); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant(), active); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("certificats publics", "erreur", err)
 		}
 	}
@@ -196,7 +198,9 @@ func aLire(domaines []string, tout map[string]Domaine, t time.Time) string {
 			attente = apresErreur
 		}
 		// Le == 0 : lecture pas finie (domaine nouveau, ou pages à suivre).
-		if x.Erreur == "" && x.Le == 0 || t.Sub(time.Unix(x.Essai, 0)) >= attente {
+		// Essai daté du futur (l'heure du serveur a été fausse) : à refaire.
+		depuis := t.Sub(time.Unix(x.Essai, 0))
+		if x.Erreur == "" && x.Le == 0 || depuis >= attente || depuis < -time.Hour {
 			if choix == "" || x.Essai < plusVieux {
 				choix, plusVieux = d, x.Essai
 			}

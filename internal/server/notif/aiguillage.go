@@ -15,6 +15,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Aiguillage (SPEC.md § 17.6) : reçoit les débuts et fins d'alertes du
@@ -127,7 +128,7 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	g := &Aiguilleur{opt: opt, arrivee: make(chan struct{}, 1), groupes: map[string]*groupe{}, gens: map[string]int64{}, enSourd: map[labels.Labels]string{},
 		deplacees: map[labels.Labels]string{}, escaladees: map[int64]bool{}, courants: map[string]*coupureCourant{}}

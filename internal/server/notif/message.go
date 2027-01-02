@@ -275,19 +275,19 @@ func Texte(m *Message, o Mise) string {
 		if o.HTML {
 			return "<b>" + e(s) + "</b>"
 		}
-		return s
+		return e(s)
 	}
 	ital := func(s string) string {
 		if o.HTML {
 			return "<i>" + e(s) + "</i>"
 		}
-		return s
+		return e(s)
 	}
 	code := func(s string) string {
 		if o.HTML {
 			return "<code>" + e(s) + "</code>"
 		}
-		return s
+		return e(s)
 	}
 	l := o.Langue
 	dp := deuxPoints(l)

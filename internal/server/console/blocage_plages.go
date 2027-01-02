@@ -134,6 +134,9 @@ func verifierPlage(q *req, garde *gardeBlocage, texte string) (netip.Prefix, err
 	if q.ip.IsValid() && p.Contains(q.ip.Unmap()) {
 		return p, errors.New("votre adresse est dans cette plage : jamais bloquée")
 	}
+	if slices.ContainsFunc(garde.mirador, p.Contains) {
+		return p, errors.New("l'adresse de Mirador est dans cette plage : bloquée, vos machines ne le joindraient plus")
+	}
 	if garde.touche(p) {
 		return p, errors.New("une adresse protégée est dans cette plage : jamais bloquée")
 	}

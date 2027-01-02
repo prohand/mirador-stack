@@ -26,6 +26,7 @@ import (
 
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Instantane : copie cohérente des métriques dans un dossier (TSDB).
@@ -76,7 +77,7 @@ var reNom = regexp.MustCompile(`^mirador-(\d{8}-\d{6})(-\d{1,3})?\.sauvegarde$`)
 // la TSDB par instantané, les logs jusqu'à une taille figée.
 func Sauvegarder(ctx context.Context, src Sources, opt Options) (string, *Manifeste, error) {
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	date := opt.Maintenant().UTC()
 	archives := DossierArchives(src.Dossier)

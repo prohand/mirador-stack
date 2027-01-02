@@ -5,9 +5,9 @@ package server
 import (
 	"context"
 	"sync"
-	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/notif"
 )
 
@@ -24,13 +24,13 @@ func (s *Serveur) chercheurConteneurs() notif.ChercheurConteneurs {
 		une.Do(func() {
 			lecteur = alertes.NouveauLecteur(s.met.Requetes(), s.journal.With("composant", "conteneurs"))
 		})
-		t := time.Now()
-		tous, err := lecteur.Instant(ctx,
+		t := heuresure.Maintenant()
+		tous, err := lecteur.InstantParc(ctx,
 			`max by (instance, name, project) (last_over_time(node_docker_container_restart_count[10m]))`, t)
 		if err != nil {
 			return nil, err
 		}
-		compose, err := lecteur.Instant(ctx,
+		compose, err := lecteur.InstantParc(ctx,
 			`max by (instance, name, project, service, depends_on) (last_over_time(node_docker_container_compose_info[10m]))`, t)
 		if err != nil {
 			return nil, err

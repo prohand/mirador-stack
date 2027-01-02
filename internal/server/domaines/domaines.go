@@ -32,6 +32,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/server/heuresure"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -204,7 +205,7 @@ func (s *Suivi) maintenant() time.Time {
 	if s.Maintenant != nil {
 		return s.Maintenant()
 	}
-	return time.Now()
+	return heuresure.Maintenant()
 }
 
 // Tour : liste à jour, et relecture des domaines dont la date a plus d'un

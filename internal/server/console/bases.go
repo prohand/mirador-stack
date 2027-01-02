@@ -236,7 +236,7 @@ func cleBase(e alertes.Echantillon) string {
 
 func (c *Console) lireBases(ctx context.Context, l i18n.Langue, t time.Time) []baseSuivie {
 	lire := func(expr string, f func(b *baseSuivie, e alertes.Echantillon), par map[string]*baseSuivie) {
-		ech, err := c.instant(ctx, expr, t)
+		ech, err := c.instantParc(ctx, expr, t)
 		if err != nil && !errors.Is(err, errSansMetriques) {
 			c.lectureRatee(ctx, "bases de données", err)
 		}
@@ -247,7 +247,7 @@ func (c *Console) lireBases(ctx context.Context, l i18n.Langue, t time.Time) []b
 		}
 	}
 	par := map[string]*baseSuivie{}
-	ech, err := c.instant(ctx, exprBases, t)
+	ech, err := c.instantParc(ctx, exprBases, t)
 	if err != nil && !errors.Is(err, errSansMetriques) {
 		c.lectureRatee(ctx, "bases de données", err)
 	}

@@ -39,6 +39,7 @@ import (
 	"github.com/prometheus/prometheus/tsdb"
 	"github.com/prometheus/prometheus/tsdb/chunkenc"
 
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/stockage"
 )
 
@@ -78,6 +79,10 @@ type Options struct {
 	Journal    *slog.Logger
 	Maintenant func() time.Time
 
+	// PurgePermise : effacer ce qui est trop vieux est sans risque (défaut :
+	// heuresure.PurgePermise).
+	PurgePermise func() bool
+
 	rechargement time.Duration // tests : relecture des blocs plus fréquente (défaut 1 min)
 }
 
@@ -89,6 +94,9 @@ type Moteur struct {
 	mu       sync.Mutex
 	reglages Reglages
 	muAgreg  sync.Mutex // une seule agrégation à la fois
+
+	// garder : rien n'est effacé pour son âge, l'heure n'est pas sûre (SPEC § 625).
+	garder bool
 
 	arret chan struct{}
 	fin   sync.WaitGroup
@@ -116,7 +124,10 @@ func Ouvrir(opt Options) (*Moteur, error) {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
+	}
+	if opt.PurgePermise == nil {
+		opt.PurgePermise = heuresure.PurgePermise
 	}
 	m := &Moteur{opt: opt, reglages: opt.Reglages, arret: make(chan struct{})}
 	var err error
@@ -189,16 +200,57 @@ func (m *Moteur) Regler(r Reglages) error {
 	if r.RetentionBrut <= 0 || r.RetentionAgrege <= 0 || r.MaxOctetsBrut < 0 || r.MaxOctetsAgrege < 0 {
 		return errors.New("réglages de rétention invalides")
 	}
-	if err := appliquer(m.brut, r.RetentionBrut, r.MaxOctetsBrut, m.opt.Retard); err != nil {
-		return err
-	}
-	if err := appliquer(m.agrege, r.RetentionAgrege, r.MaxOctetsAgrege, 0); err != nil {
-		return err
-	}
 	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.appliquerVerrou(r); err != nil {
+		return err
+	}
 	m.reglages = r
-	m.mu.Unlock()
 	return nil
+}
+
+// sansFin : durée donnée à la bibliothèque quand rien ne doit être effacé
+// pour son âge.
+const sansFin = 50 * 365 * 24 * time.Hour
+
+func (m *Moteur) appliquerVerrou(r Reglages) error {
+	if m.garder {
+		r.RetentionBrut, r.RetentionAgrege = sansFin, sansFin
+	}
+	return errors.Join(appliquer(m.brut, r.RetentionBrut, r.MaxOctetsBrut, m.opt.Retard),
+		appliquer(m.agrege, r.RetentionAgrege, r.MaxOctetsAgrege, 0))
+}
+
+// suivrePurge : la bibliothèque efface d'après la mesure la plus récente. Une
+// seule mesure datée du mois prochain lui ferait effacer tout l'historique.
+func (m *Moteur) suivrePurge(permise bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.garder == !permise {
+		return nil
+	}
+	m.garder = !permise
+	return m.appliquerVerrou(m.reglages)
+}
+
+// Avance : de combien la mesure la plus récente dépasse l'heure actuelle
+// (0 : rien dans le futur). Au-delà de Retard, les mesures nouvelles sont
+// refusées : la base les trouve trop vieilles.
+func (m *Moteur) Avance() time.Duration {
+	dernier := int64(0)
+	if h := m.brut.Head(); h.NumSeries() > 0 {
+		dernier = h.MaxTime()
+	}
+	if bs := m.brut.Blocks(); len(bs) > 0 {
+		dernier = max(dernier, bs[len(bs)-1].MaxTime())
+	}
+	return max(0, time.UnixMilli(dernier).Sub(m.opt.Maintenant()))
+}
+
+// Bloque : mesures nouvelles refusées à cause de mesures datées du futur.
+func (m *Moteur) Bloque() (jusqua time.Time, oui bool) {
+	a := m.Avance()
+	return m.opt.Maintenant().Add(a - m.opt.Retard), a > m.opt.Retard
 }
 
 // appliquer passe par ApplyConfig, seule porte à chaud de la bibliothèque.
@@ -544,6 +596,9 @@ func (m *Moteur) boucleAgregation() {
 	defer t.Stop()
 	for {
 		debut := time.Now()
+		if err := m.suivrePurge(m.opt.PurgePermise()); err != nil {
+			m.opt.Journal.Error("conservation des métriques", "erreur", err)
+		}
 		if err := m.Agreger(context.Background()); err != nil {
 			m.opt.Journal.Error("agrégation", "erreur", err)
 		}
@@ -574,6 +629,17 @@ func (m *Moteur) Agreger(ctx context.Context) error {
 			return m.ecrireProgression(derniere)
 		}
 		debut = (min / pas) * pas
+	}
+	// Progression dans le futur (l'heure du serveur a été fausse) : plus aucune
+	// courbe longue n'avançait jusqu'à cette date. On repart du dernier agrégat
+	// vrai (SPEC § 625).
+	if debut > derniere+m.opt.Retard.Milliseconds() {
+		if debut = m.progressionDeLaBase(); debut > derniere {
+			debut = derniere
+		}
+		if err := m.ecrireProgression(debut); err != nil {
+			return err
+		}
 	}
 	// Pas plus loin en arrière que la rétention brute (données déjà parties).
 	if bas := (m.opt.Maintenant().Add(-m.Reglages().RetentionBrut).UnixMilli() / pas) * pas; debut < bas {

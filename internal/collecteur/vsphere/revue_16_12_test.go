@@ -57,7 +57,7 @@ func TestSessionsPasAccumulees(t *testing.T) {
 	h.ops, h.expirer = nil, true
 	h.mu.Unlock()
 	lire("session expirée", nil, false)
-	if got := h.operations(); got != "RetrievePropertiesEx,Login,CreateContainerView,RetrievePropertiesEx,ContinueRetrievePropertiesEx" {
+	if got := h.operations(); got != "RetrievePropertiesEx,RetrieveServiceContent,Login,CreateContainerView,RetrievePropertiesEx,ContinueRetrievePropertiesEx" {
 		t.Errorf("reprise : %s", got)
 	}
 	c.fermer()

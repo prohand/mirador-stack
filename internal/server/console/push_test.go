@@ -28,9 +28,11 @@ func TestServiceWorker(t *testing.T) {
 		h.Get("Service-Worker-Allowed") != "/" {
 		t.Fatalf("/sw.js : %d %v", code, h)
 	}
+	// Jamais « .navigate( » : il changerait la page d'une fenêtre ouverte, avec
+	// sa saisie, ou l'écran mural (SPEC § 625).
 	// Notifications seulement : il n'intercepte aucune requête et ne garde
 	// rien en cache (aucune page de l'interface ne reste sur l'appareil).
-	for _, interdit := range []string{`addEventListener("fetch"`, "caches.", "importScripts"} {
+	for _, interdit := range []string{`addEventListener("fetch"`, "caches.", "importScripts", ".navigate("} {
 		if strings.Contains(corps, interdit) {
 			t.Errorf("sw.js contient %q", interdit)
 		}

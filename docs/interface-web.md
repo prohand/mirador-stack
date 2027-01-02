@@ -305,7 +305,7 @@ conteneurs et les onduleurs. Vous pouvez [les modifier et créer les vôtres](#m
 Le bouton « Écran mural » de la page Tableaux, ou l'adresse `/wall`, ouvre une page faite pour un écran au mur : le
 bandeau de la vue d'ensemble, les machines à regarder en tête, des jauges, et le texte des alertes dans les tuiles.
 Tout tient à l'écran, même avec des centaines de machines. Un bouton passe en plein écran, et `/wall?site=…` se limite
-à un site.
+à un site. Après une mise à jour du serveur, l'écran se recharge tout seul.
 
 ### Infrastructure
 
@@ -355,6 +355,10 @@ agents » s'applique en cascade : les valeurs par défaut, puis celles du groupe
 Tous les conteneurs du parc sont là, ceux qui ont un problème en premier ; le menu en affiche le nombre. Processeur et
 mémoire se mettent à jour chaque seconde tant que la page est ouverte. Vous filtrez par machine et par état, et le
 bouton « Logs » ouvre ceux du conteneur. La colonne « Depuis » et la liste des paquets demandent un agent à jour.
+
+Dans un grand parc (plus de 300 conteneurs, tâches ou éléments de la page Disponibilité), la page s'ouvre avec les 200
+premières lignes et toutes celles à regarder ; « Tout afficher » donne la liste entière. Les comptes, la recherche, le
+tri, les filtres et l'impression portent toujours sur toute la liste.
 
 L'onglet **Place à récupérer** montre les images et les volumes Docker sans conteneur et le cache de construction,
 avec les commandes à copier. [Aide](aide.md#place-docker)
@@ -501,7 +505,7 @@ La page tient en six cartes, avec une ligne par page et l'essentiel de son état
   apparence).
 - **Accès** : utilisateurs, sécurité (sessions, verrouillage, liste d'adresses), connexion unique, journal d'audit.
   Pour un compte « lecture », l'audit remplace par « ••• » les boîtes, adresses IP et comptes venus des pages
-  réservées aux administrateurs.
+  réservées aux administrateurs. De vos expressions de masquage des logs, il ne voit que le nombre.
 - **Inventaire** : sites, types et groupes, éléments et étiquettes, configuration et mises à jour des agents.
 
 #### Santé de Mirador
@@ -796,3 +800,7 @@ Avec l'option « Groupe requis », seuls les membres de ce groupe du fournisseur
 
 La 2FA de Mirador est toujours demandée aux administrateurs, pour les actions sensibles. Aux comptes « lecture », elle
 n'est demandée que si vous cochez l'option. Sinon, activez la double authentification chez le fournisseur.
+
+Les sessions déjà ouvertes par la connexion unique sont fermées quand vous la coupez ou que vous changez de
+fournisseur, de client ou de groupe requis. Cocher l'option de la 2FA ferme celles ouvertes sans code. Votre propre
+session reste ouverte.

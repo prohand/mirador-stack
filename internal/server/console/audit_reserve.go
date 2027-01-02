@@ -4,7 +4,9 @@ package console
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -40,6 +42,7 @@ var auditReserve = []struct {
 	{"reglage_oidc", masquerAdresses},          // connexion unique
 	{"utilisateur_oidc_delie", masquerValeurs}, // identifiant du compte chez le fournisseur
 	{"blocage_", masquerJamaisBloquees},        // adresses jamais bloquées et leurs notes
+	{"config_agent", masquerExpressions},       // expressions de masquage personnelles
 	{"domotique", masquerAdresses},             // adresse qui a essayé un mauvais jeton
 	{"webhook_refuse", masquerAdresses},        // adresse de l'envoyeur refusé
 	{"webhook_entrant_", masquerAdresses},      // sources des webhooks entrants
@@ -135,6 +138,47 @@ func masquerCible(l *ligneAudit) {
 		l.Objet = masquer(l.Objet)
 	}
 	masquerValeurs(l)
+}
+
+// nombreExpressions : ce qu'un compte « lecture » voit à la place des
+// expressions de masquage personnelles (SPEC § 625) : elles contiennent
+// souvent le mot de passe ou le nom à cacher. Se lit pareil dans les deux
+// langues.
+func nombreExpressions(n int) string { return accorderTexte(fmt.Sprintf("%d expression(s)", n)) }
+
+// masquerExpressions : configuration des agents sans ses expressions de
+// masquage, y compris dans les lignes déjà écrites. Même nombre avant et
+// après mais un texte différent : « ••• » dit que ça a changé.
+func masquerExpressions(l *ligneAudit) {
+	sansExpressions := func(s *string, ancienne json.RawMessage) json.RawMessage {
+		if *s == "" {
+			return nil
+		}
+		var doc map[string]json.RawMessage
+		if json.Unmarshal([]byte(*s), &doc) != nil {
+			*s = masqueAudit // texte coupé ou d'une autre forme
+			return nil
+		}
+		v, ok := doc["masquage_perso"]
+		if !ok {
+			return nil
+		}
+		var exprs []string
+		texte := masqueAudit
+		if json.Unmarshal(v, &exprs) == nil {
+			texte = nombreExpressions(len(exprs))
+			var avant []string
+			if json.Unmarshal(ancienne, &avant) == nil && len(avant) == len(exprs) && !slices.Equal(avant, exprs) {
+				texte += " " + masqueAudit
+			}
+		}
+		b, _ := json.Marshal(texte)
+		doc["masquage_perso"] = b
+		b, _ = json.Marshal(doc)
+		*s = string(b)
+		return v
+	}
+	sansExpressions(&l.Apres, sansExpressions(&l.Avant, nil))
 }
 
 // masquerJamaisBloquees : la page des flux bloqués montre à tous les

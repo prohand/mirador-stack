@@ -181,7 +181,7 @@ func (c *client) appel(ctx context.Context, corps string, v any) error {
 	// Lecture au fil de l'eau (une seule passe, sans copie de la réponse) :
 	// premier élément de <Body>, faute ou réponse. Au-delà de
 	// tailleMaxReponse, le XML coupé est illisible : errReponse.
-	d := xml.NewDecoder(io.LimitReader(resp.Body, tailleMaxReponse))
+	d := xml.NewDecoder(&balisesCourtes{r: io.LimitReader(resp.Body, tailleMaxReponse)})
 	premier, err := premierDuCorps(d)
 	if err != nil {
 		return errReponse
@@ -215,6 +215,32 @@ func (c *client) appel(ctx context.Context, corps string, v any) error {
 		return errReponse
 	}
 	return nil
+}
+
+// balisesCourtes : lecture arrêtée à une balise de plus de maxEgal attributs.
+// Le décodeur les garde tous en mémoire : 16 Mio d'attributs en prenaient
+// plusieurs centaines (SPEC § 625). Un « < » n'existe pas dans un attribut (le
+// décodeur le refuse), il suffit donc de compter les « = » depuis le dernier.
+type balisesCourtes struct {
+	r io.Reader
+	n int
+}
+
+const maxEgal = 10_000 // VMware en met trois par balise
+
+func (x *balisesCourtes) Read(p []byte) (int, error) {
+	n, err := x.r.Read(p)
+	for _, c := range p[:n] {
+		switch c {
+		case '<':
+			x.n = 0
+		case '=':
+			if x.n++; x.n > maxEgal {
+				return 0, errReponse
+			}
+		}
+	}
+	return n, err
 }
 
 // premierDuCorps : premier élément dans <soapenv:Body>.
@@ -390,6 +416,8 @@ type resultat struct {
 	} `xml:"returnval"`
 }
 
+const maxPages = 200
+
 // lireObjets : propriétés de toutes les VM, hôtes et banques de la vue,
 // par pages de 500 objets (maxObjets en tout).
 func (c *client) lireObjets(ctx context.Context) ([]objet, error) {
@@ -410,9 +438,10 @@ func (c *client) lireObjets(ctx context.Context) ([]objet, error) {
 		return nil, err
 	}
 	var tous []objet
-	for r.R != nil {
+	for page := 1; r.R != nil; page++ {
 		tous = append(tous, r.R.Objets...)
-		if len(tous) > maxObjets {
+		// maxPages : des pages vides toujours « à suivre » ne finiraient jamais (SPEC § 625).
+		if len(tous) > maxObjets || page > maxPages {
 			return nil, errReponse
 		}
 		jeton := r.R.Jeton

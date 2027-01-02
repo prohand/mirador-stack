@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -29,6 +30,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 )
 
 const (
@@ -125,7 +127,7 @@ func (s *Suivi) Boucle(ctx context.Context, active func() bool) {
 		if !active() {
 			continue
 		}
-		if err := s.Tour(ctx, time.Now(), active); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant(), active); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("images Docker", "erreur", err)
 		}
 	}
@@ -188,12 +190,18 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 	if err != nil {
 		return err
 	}
-	archs := map[string][]string{}
+	machines := map[string][]string{} // image → machines qui s'en servent
 	for _, c := range cs {
-		if _, ok := Decouper(c.Image); ok && (len(archs) < maxImages || archs[c.Image] != nil) {
-			if archs[c.Image] == nil {
-				archs[c.Image] = []string{}
-			}
+		if _, ok := Decouper(c.Image); ok && !slices.Contains(machines[c.Image], c.Machine) {
+			machines[c.Image] = append(machines[c.Image], c.Machine)
+		}
+	}
+	archs := map[string][]string{}
+	for _, i := range partager(slices.Sorted(maps.Keys(machines)), machines, maxImages) {
+		archs[i] = []string{}
+	}
+	for _, c := range cs {
+		if archs[c.Image] != nil {
 			if c.Arch != "" && !slices.Contains(archs[c.Image], c.Arch) {
 				archs[c.Image] = append(archs[c.Image], c.Arch)
 			}
@@ -211,6 +219,21 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 			change = true
 		}
 	}
+	// Une machine qui change sans cesse d'images ne fait pas grossir la liste :
+	// les plus anciennes, sans conteneur, partent en premier.
+	if trop := len(tout) - 2*maxImages; trop > 0 {
+		var vieilles []string
+		for i := range tout {
+			if archs[i] == nil {
+				vieilles = append(vieilles, i)
+			}
+		}
+		slices.SortFunc(vieilles, func(a, b string) int { return cmp.Or(cmp.Compare(tout[a].Essai, tout[b].Essai), cmp.Compare(a, b)) })
+		for _, i := range vieilles[:min(trop, len(vieilles))] {
+			delete(tout, i)
+			change = true
+		}
+	}
 	var dues []string
 	for i, a := range archs {
 		if due(tout[i], a, t) {
@@ -218,7 +241,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 		}
 	}
 	slices.SortFunc(dues, func(a, b string) int { return cmp.Or(cmp.Compare(tout[a].Essai, tout[b].Essai), cmp.Compare(a, b)) })
-	for _, i := range dues[:min(len(dues), parTour)] {
+	for _, i := range partager(dues, machines, parTour) {
 		p := tout[i]
 		n, err := s.publiee(ctx, i, p, archs[i])
 		if ctx.Err() != nil {
@@ -240,6 +263,44 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time, active func() bool) error
 	return ecrire(ctx, s.DB, tout, t)
 }
 
+// partager : n images au plus, chaque machine à son tour, dans l'ordre donné. Une
+// machine qui en annonce des centaines ne prend pas la place des autres
+// (SPEC § 625, comme les mises à jour du package cve).
+func partager(images []string, machines map[string][]string, n int) []string {
+	if len(images) <= n {
+		return images
+	}
+	files, noms := map[string][]string{}, []string{}
+	for _, i := range images {
+		for _, m := range machines[i] {
+			if files[m] == nil {
+				noms = append(noms, m)
+			}
+			files[m] = append(files[m], i)
+		}
+	}
+	out, prises := make([]string, 0, n), map[string]bool{}
+	for avance := true; avance; {
+		avance = false
+		for _, m := range noms {
+			f := files[m]
+			for len(f) > 0 && prises[f[0]] {
+				f = f[1:]
+			}
+			if len(f) > 0 {
+				if len(out) == n {
+					return out
+				}
+				prises[f[0]], avance = true, true
+				out = append(out, f[0])
+				f = f[1:]
+			}
+			files[m] = f
+		}
+	}
+	return out
+}
+
 func due(p Publiee, archs []string, t time.Time) bool {
 	attente := rythme
 	switch p.Erreur {
@@ -253,7 +314,9 @@ func due(p Publiee, archs []string, t time.Time) bool {
 	default:
 		attente = apresErreur
 	}
-	return t.Sub(time.Unix(p.Essai, 0)) >= attente
+	// Essai daté du futur (l'heure du serveur a été fausse) : à refaire.
+	depuis := t.Sub(time.Unix(p.Essai, 0))
+	return depuis >= attente || depuis < -time.Hour
 }
 
 // --- Registre ----------------------------------------------------------------------

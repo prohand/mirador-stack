@@ -2366,3 +2366,59 @@ Trouvés en regardant les vues que les contrôles des § 622 et 623 n'avaient pa
 - **Silences et maintenances, en anglais** : pour ne pas réunir les coupures de courant, on écrit « none », comme le dit maintenant l'aide. Avant, seul le mot français « aucune » marchait, « none » était refusé. Une seule forme en base (« aucune »), montrée dans la langue de la page ; rien à refaire pour qui l'a déjà réglé.
 
 **Coût, menaces** : rien de nouveau, aucune donnée ni requête en plus. **Tests** : `TestOngletsSchemaSousLeTitre`, `TestBulleSansMesure`, `TestAucuneRegleCourantAnglais`.
+
+## 625. Revue complète : stabilité, performances, sécurité (02/01) **[À valider]**
+
+Demandes du 02/01 : une revue complète (40 défauts, dont 3 graves), puis « corrige tout et vérifie ce que tu n'as pas pu vérifier ». Aucune faille trouvée pour entrer sans compte, dépasser ses droits ou lancer une commande sur une machine.
+
+**Les 3 graves**
+- **Disque plein puis redémarrage** : le serveur ne démarrait plus. Il démarre avec les règles déjà en base et les alertes partent (SQLite en mode exclusif, sans fichier partagé).
+- **Mail piégé** : 29 Ko envoyés à la boîte des rapports DMARC prenaient jusqu'à 1 Go de mémoire. Chaque morceau de XML, les attributs, les en-têtes et les parties d'un mail sont bornés.
+- **Gros parc** : l'historique des tâches était relu en entier à chaque page. Une petite lecture par tâche ; la fiche d'une machine ne lit que les siennes.
+
+**Alertes**
+- File d'envoi à part : un canal muet ne retarde plus les autres, un message de sécurité n'est ni perdu ni répété.
+- **Heure du serveur** (`internal/server/heuresure`) : un bond de plus d'une heure en avant n'est accepté que si deux machines le confirment, ou si aucune ne dit le contraire pendant 30 min. Rien n'est effacé pendant 24 h ensuite. Un recul n'arrête plus les règles ni les sauvegardes.
+- Pare-feu : plus de fausse alerte « ACCEPT » avec une très longue liste nftables. Plus de 2 000 conteneurs : leurs alertes restent regroupées.
+
+**mirador-blocage, version 7**
+- Les réponses à ce que le VPS demande lui-même passent. L'adresse bloquée ne peut rien ouvrir, et ses connexions en cours sont coupées.
+- Les adresses publiques de Mirador ne peuvent plus être bloquées.
+
+**Connexion et droits**
+- Connexion unique avec un fournisseur d'un autre domaine : elle aboutit (retour par la page relais du § 34.5, tout revérifié au second passage). Changer ce réglage ferme les sessions concernées.
+- « Lecture seule » : les expressions de masquage ne sont plus lisibles, même dans l'audit déjà écrit.
+- Exports : une formule cachée au milieu d'une case est neutralisée partout.
+
+**Interface**
+- Une mise à jour en fond ne fait plus perdre un code 2FA, une recherche ni un texte sélectionné.
+- Alertes et Requêtes HTTP ouvertes longtemps : plus de mémoire perdue ni de dessin sans fin.
+- Écran mural et page de statut : rechargés seuls après une mise à jour. Notification touchée : aucune fenêtre ouverte n'est remplacée.
+
+**Agents et collecteur**
+- Assistant root : relevé écrit avant SMART et les datastores PBS, puis complété ; SMART a 90 s en tout.
+- Agent : bus système muet, saut d'heure, disque plein, baux Kea, arrêt sans serveur, ligne vide « \r\n » dans un journal web. Mise à jour ratée : l'ancien agent repart.
+- Collecteur : appareils UniFi du même nom, site UniFi en erreur, version ESXi, réponse VMware piégée. Pangolin et VMware : plus de lecture sans fin.
+
+**Trouvés en vérifiant le reste**
+- Serveur tué pendant la copie d'avant migration : 5 relances sur 30 refusaient de démarrer. La copie est écrite à côté puis renommée, et une copie de moins de 10 min sert encore.
+- Cybersécurité : un rapport mensuel n'est plus figé quand une lecture a échoué, la chronologie dit quand elle est coupée, trois chiffres étaient faux.
+
+**Gros parc**
+- Au-delà de 300 lignes (Tâches, Conteneurs, Disponibilité) : les 200 premières et toutes celles à problème, puis « Tout afficher ». Comptes, recherche et filtres portent sur toute la liste. En dessous, rien ne change.
+- Migration 0094 : index courts pour les alertes et les changements. Celui de l'audit ne range que deux actions : un index complet aurait pris 25 Mo et une écriture par ligne.
+- Classements du trafic web de 7 et 30 jours gardés 5 min (les agents les envoient une fois par heure) ; périmètre du compte dans la clé.
+
+**Menaces**
+- mirador-blocage suit les connexions : une adresse bloquée n'obtient que les réponses à une demande du VPS. Limite : un échange UDP que le VPS relance lui-même passe.
+- Heure : il faut que deux machines au moins donnent la nouvelle heure, et nettement plus que celles qui donnent l'ancienne. Un parc de deux machines, toutes deux piratées, pourrait donc faire accepter une heure fausse. Rien n'est effacé pendant 24 h et un message part.
+- Page relais de la connexion unique : elle ne reprend que trois paramètres connus et n'est pas gardée par le navigateur ; l'état est toujours lié au cookie du navigateur et ne sert qu'une fois.
+- Le cache des classements ne sert jamais le périmètre d'un autre compte, et il est vidé quand des adresses sont masquées.
+
+**Coût** : serveur : 1 Mo au plus pour les classements, 8 Mo d'index sur une base d'un million de lignes d'audit et 51 000 alertes (rien de visible sur un petit parc). Agent : rien. Mesures dans `PROGRES.md`.
+
+**Tests** : essais ajoutés pour chaque point, dont `TestHeureDuServeurFausse`, `TestCopieCoupeeAvantMigration`, `TestRapportPasFigeSurUneLectureRatee`, `TestMigrationIndexGrosParc`. Essais au hasard (fuzz) sur NetFlow, syslog, DHCP, réception des mesures et journaux. Services simulés muets, lents, coupés ou piégés (22 sortes). Connexion unique entre deux domaines dans les trois navigateurs.
+
+**Pas vérifiable ici** : un vrai Windows, un vrai FreeBSD, de vrais Pangolin, vCenter, PBS, CrowdSec et mailcow, une vraie notification sur un téléphone. Plusieurs jours de marche d'affilée.
+
+**Choix gardé** : retirer Pangolin ne demande pas de code 2FA, comme Messagerie et CrowdSec.

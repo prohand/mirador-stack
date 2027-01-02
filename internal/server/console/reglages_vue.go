@@ -274,8 +274,7 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 
 	// Export : dernier export (journal d'audit).
 	{
-		var le int64
-		_ = c.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(le), 0) FROM audit WHERE action = 'export_configuration'`).Scan(&le)
+		le := c.dernierAudit(ctx, actionExport)
 		if le == 0 {
 			d.Etats["export"] = sans(pastilleEtat{q.T("dernier export : jamais"), ""})
 		} else {

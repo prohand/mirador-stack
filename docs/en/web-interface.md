@@ -294,6 +294,7 @@ for Linux servers, Proxmox, OPNsense, Synology, UniFi, certificates, databases, 
 The “Wall display” button of the Dashboards page, or the address `/wall`, opens a page made for a screen on the wall:
 the overview's banner, the machines that need attention first, gauges, and alert text in the tiles. Everything fits on
 the screen, even with hundreds of machines. A button switches to full screen, and `/wall?site=…` shows a single site.
+After a server update, the screen reloads by itself.
 
 ### Infrastructure
 
@@ -482,6 +483,7 @@ The page fits in six cards, with one line per page and the gist of its state.
 - **Server**: server update, certificates, and the interface itself (time zone, language, addresses, appearance).
 - **Access**: users, security (sessions, lockout, address list), single sign-on, audit log. For a read-only account,
   the audit log replaces with “•••” the mailboxes, IP addresses and accounts that come from administrator-only pages.
+  It only sees how many log masking expressions you've written, not their text.
 - **Inventory**: sites, types and groups, items and labels, agent configuration and updates.
 
 #### Mirador health
@@ -762,3 +764,6 @@ With the “Required group” option, only the members of that group at the prov
 
 Mirador's 2FA is always asked of administrators, for sensitive actions. Read-only accounts are only asked for it if
 you tick the option. Otherwise, turn on two-factor authentication at the provider.
+
+Sessions already opened through single sign-on are closed when you turn it off or change the provider, the client or
+the required group. Ticking the 2FA option closes the ones opened without a code. Your own session stays open.

@@ -5,8 +5,8 @@
 <p class="sous">{{t "Part du temps où chaque élément a marché, comparée à son objectif. « Marge restante » : arrêt encore possible avant de passer dessous."}}</p>
 <details class="aide-suite"><summary>{{t "En savoir plus"}}</summary><p class="aide">{{tf "Alertes comptées, hors maintenances : %s." .D.ReglesPanne}}</p></details>
 {{/* Période : forme « segment », comme les autres choix de période (SPEC § 227.11). */}}<p class="segment periode periode-dispo"><a {{if eq .D.Periode "30"}}class="actif" aria-current="true"{{end}} href="/uptime?periode=30">{{t "30 jours"}}</a><a {{if eq .D.Periode "90"}}class="actif" aria-current="true"{{end}} href="/uptime?periode=90">{{t "90 jours"}}</a><a {{if eq .D.Periode "mois"}}class="actif" aria-current="true"{{end}} href="/uptime?periode=mois">{{t "Ce mois-ci"}}</a></p>
-<section class="carte">{{if or .D.Lignes .D.SansArret}}{{if .D.Lignes}}{{template "table-dispo" (dict "R" $ "Lignes" .D.Lignes)}}{{else}}<p class="message ok">{{t "Aucun arrêt sur la période."}}</p>{{end}}
-{{with .D.SansArret}}<details class="dispo-calmes" data-memoire-ouvert="dispo-sans-arret"><summary>{{len .}} {{accord (len .) "élément(s) sans arrêt"}}</summary>{{template "table-dispo" (dict "R" $ "Lignes" .)}}</details>{{end}}
+<section class="carte" data-liste-longue>{{if or .D.Lignes .D.SansArret}}{{if .D.Lignes}}{{template "liste-coupee" .D.CoupeeLignes}}{{template "table-dispo" (dict "R" $ "Lignes" .D.Lignes)}}{{else}}<p class="message ok">{{t "Aucun arrêt sur la période."}}</p>{{end}}
+{{with .D.SansArret}}<details class="dispo-calmes" data-memoire-ouvert="dispo-sans-arret"><summary>{{$.D.NbSansArret}} {{accord $.D.NbSansArret "élément(s) sans arrêt"}}</summary>{{template "liste-coupee" $.D.CoupeeSansArret}}{{template "table-dispo" (dict "R" $ "Lignes" .)}}</details>{{end}}
 <p class="sous legende-tableau">{{t "Vert : aucun arrêt ce jour-là · orange : moins d'une heure · rouge : une heure ou plus · gris : pas encore suivi. Survol d'un carré : le détail."}} {{t "Objectif par défaut :"}} {{.D.ObjectifDefaut}}&#160;%.</p>
 {{else}}<p class="vide">{{t "Aucune machine ni sonde à suivre."}}</p>{{end}}</section>
 {{end}}

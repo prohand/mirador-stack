@@ -6,17 +6,20 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/majserveur"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/entrants"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -40,6 +43,24 @@ import (
 	"mirador-stack/internal/server/stockage"
 	essais "mirador-stack/internal/sondes"
 )
+
+// oidcDemo : connexion unique avec un faux fournisseur, pour l'essai
+// « navigateurs » (.github/navigateurs/essai.js, SPEC § 625).
+// DEMO_OIDC=FOURNISSEUR,INTERFACE, par exemple
+// « http://localhost:18444,https://127.0.0.1:18443 ».
+func oidcDemo(t *testing.T, s *Serveur, now int64) {
+	emetteur, adresse, ok := strings.Cut(os.Getenv("DEMO_OIDC"), ",")
+	if !ok {
+		return
+	}
+	avant := adresses.RefusLocal // le faux fournisseur est sur la même machine
+	adresses.RefusLocal = func(net.IP) bool { return false }
+	t.Cleanup(func() { adresses.RefusLocal = avant })
+	ch, _ := secrets.Chiffrer(s.cle, "oidc.secret", "essai")
+	b, _ := json.Marshal(map[string]any{"actif": true, "emetteur": emetteur, "client_id": "mirador", "secret": ch,
+		"interface": adresse, "creer": true, "groupe_admin": "admins"})
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('oidc', ?, ?, 'demo')`, string(b), now)
+}
 
 // TestDemoInterface : serveur de démonstration pour regarder l'interface
 // (captures d'écran, essais à la main). DEMO_INTERFACE=ADRESSE (ex.
@@ -1340,6 +1361,7 @@ func TestDemoInterface(t *testing.T) {
 	_ = auth.CreerUtilisateur(ctx, s.db, "stage", auth.RoleLecture, "une longue phrase de passe", "demo", "", now.AddDate(0, 0, -20))
 	_ = auth.CreerUtilisateur(ctx, s.db, "ancien-associe", auth.RoleLecture, "une longue phrase de passe", "demo", "", now.AddDate(0, 0, -150))
 	_, _ = s.db.Exec(`UPDATE utilisateurs SET totp = 'demo' WHERE nom = 'ancien-associe'`)
+	oidcDemo(t, s, now.Unix())
 	secret, _ := auth.NouveauSecretTOTP()
 	ch, _ := secrets.Chiffrer(s.cle, "console.totp", secret)
 	_ = auth.DefinirTOTP(ctx, s.db, "admin", ch, 0, "demo", "", now)

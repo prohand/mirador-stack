@@ -695,7 +695,7 @@ func (c *Console) csvMail(q *req) {
 			}
 		}
 		_ = w.Write([]string{time.Unix(m.T, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05"), q.T(x.S.Nom), csvSur(m.Expediteur), csvSur(strings.Join(vers, " ")), csvSur(strings.Join(boites, " ")),
-			csvSur(m.Sujet), q.T(x.E.Nom), nombreTableur(q.l, m.Score, 1), strconv.FormatInt(m.Taille, 10), m.IP, csvSur(strings.Join(dossiers, " | ")), m.Qid, csvSur(m.MsgID)})
+			csvSur(m.Sujet), q.T(x.E.Nom), nombreTableur(q.l, m.Score, 1), strconv.FormatInt(m.Taille, 10), csvSur(m.IP), csvSur(strings.Join(dossiers, " | ")), csvSur(m.Qid), csvSur(m.MsgID)})
 	}
 	w.Flush()
 }

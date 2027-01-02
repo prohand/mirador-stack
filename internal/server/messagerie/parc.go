@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/gardien"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // CleReglage : table reglages, liste des serveurs.
@@ -271,13 +272,13 @@ func (p *Parc) Boucle(ctx context.Context) {
 		}
 		if tous && p.eteint.Load() { // la durée de conservation tient toujours
 			for _, s := range p.Tous() {
-				if err := s.purgerSeul(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				if err := s.purgerSeul(ctx, heuresure.Maintenant()); err != nil && ctx.Err() == nil {
 					s.Journal.Warn("messagerie : messages trop vieux", "erreur", err)
 				}
 			}
 		}
 		for _, s := range p.Liste() {
-			if !tous && !s.regarde(time.Now()) {
+			if !tous && !s.regarde(heuresure.Maintenant()) {
 				continue
 			}
 			if !s.enCours.CompareAndSwap(false, true) {
@@ -286,7 +287,7 @@ func (p *Parc) Boucle(ctx context.Context) {
 			p.encore.Go(func() {
 				defer s.enCours.Store(false)
 				defer gardien.Rattraper("messagerie")
-				if err := s.Tour(ctx, time.Now(), force); err != nil && ctx.Err() == nil && s.vie.Err() == nil {
+				if err := s.Tour(ctx, heuresure.Maintenant(), force); err != nil && ctx.Err() == nil && s.vie.Err() == nil {
 					s.Journal.Warn("messagerie", "erreur", err)
 				}
 			})

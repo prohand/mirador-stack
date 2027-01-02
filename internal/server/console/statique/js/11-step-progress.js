@@ -38,7 +38,7 @@
   }
   function essayer() {
     var a = document.activeElement;
-    if (document.hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || el.querySelector(MENUS_OUVERTS) || saisieEnCours(el)) { suivant(); return; }
+    if (document.hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || el.querySelector(MENUS_OUVERTS) || saisieEnCours(el) || pageRetenue()) { suivant(); return; }
     var ctl = window.AbortController ? new AbortController() : null;
     var minuterie = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
     fetch(window.location.href, { cache: "no-store", credentials: "same-origin", signal: ctl ? ctl.signal : undefined })
@@ -50,6 +50,7 @@
       })
       .then(function (html) {
         if (html === null || html === undefined) { return; }
+        if (pageRetenue()) { suivant(); return; } // code 2FA demandé pendant la lecture
         var doc = new DOMParser().parseFromString(html, "text/html");
         var neuf = doc.querySelector("[data-recharger]");
         if (!neuf) { // terminé : page complète (serveur joignable)

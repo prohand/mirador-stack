@@ -22,6 +22,10 @@
 //  - data-duree-max : secondes après lesquelles le rechargement s'arrête
 //    (une page oubliée ne garde pas la session ouverte) ; le texte
 //    data-txt-fin de [data-maj-age] le dit.
+// Page entière et mise à jour du serveur (SPEC § 625) : si l'adresse de la
+// feuille de style ou d'un script a changé, la page est rechargée pour de bon
+// (sinon elle garderait l'ancien style des semaines), une fois par quart
+// d'heure au plus : jamais de boucle, même si deux versions se répondent.
 // Après chaque remplacement, l'événement « mirador:recharge » est envoyé au
 // document (le schéma réseau y remet son zoom, SPEC § 214.9).
 // Sans JavaScript : <noscript><meta refresh></noscript> dans la page.
@@ -68,9 +72,25 @@
   var depuisOccupee = 0;
   function occupee() {
     var z = cible && document.querySelector(cible);
-    if (!z || !z.querySelector("details.menu-action[open], select:focus")) { depuisOccupee = 0; return false; }
+    if (!z || !z.querySelector("details.menu-action[open], dialog[open], select:focus")) { depuisOccupee = 0; return false; }
     depuisOccupee = depuisOccupee || Date.now();
     return Date.now() - depuisOccupee < 60000;
+  }
+  // fichiers : adresses du style et des scripts de l'en-tête d'une page.
+  function fichiers(d) {
+    return Array.prototype.map.call(d.head.querySelectorAll('link[rel="stylesheet"][href], script[src]'), function (e) {
+      return e.getAttribute("href") || e.getAttribute("src");
+    }).join(" ");
+  }
+  // pageNeuve : recharge la page pour de bon si ses fichiers ont changé.
+  function pageNeuve(doc) {
+    if (fichiers(doc) === fichiers(document)) { return false; }
+    try {
+      if (Date.now() - Number(sessionStorage.getItem("mirador-page-neuve") || 0) < 900000) { return false; }
+      sessionStorage.setItem("mirador-page-neuve", String(Date.now()));
+    } catch (e) { return false; } // rien ne retiendrait une boucle
+    location.reload();
+    return true;
   }
   function recharger() {
     if (enCours || fini || document.hidden) { return; }
@@ -101,6 +121,7 @@
         if (!doc.body || !doc.body.firstElementChild) { throw new Error("page vide"); }
         // Page changée par un clic, ou menu ouvert, pendant la lecture.
         if (cible && (location.href !== adresse || occupee())) { prochain = Date.now() + 2000; return; }
+        if (!cible && pageNeuve(doc)) { return; }
         if (cible) {
           var neuf = doc.querySelector(cible), ancien = document.querySelector(cible);
           if (!neuf || !ancien) { throw new Error("partie absente"); }

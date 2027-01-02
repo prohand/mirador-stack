@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/stockage/journaux"
 )
 
@@ -319,14 +320,6 @@ func (c *Console) logsFlux(q *req) {
 
 // --- Export ---------------------------------------------------------------------------
 
-// celluleCSV : pas de formule exécutée par le tableur (« = + - @ » en tête).
-func celluleCSV(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
-}
-
 // logsExport : la recherche en CSV (tableur français) ou en texte brut,
 // 10 000 lignes ou 16 Mio au plus. Le résultat reste en mémoire jusqu'à la
 // fin de l'envoi (jusqu'à 60 s pour un lecteur lent) : un export à la fois
@@ -376,8 +369,8 @@ func (c *Console) logsExport(q *req) {
 	cw := csvTableur(q, nom+".csv", "Heure", "Machine", "Source", "Niveau", "Unité / conteneur", "Message")
 	for _, l := range ls {
 		o := origineLog(l.Champs)
-		_ = cw.Write([]string{time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05"), celluleCSV(l.Champs["host"]), celluleCSV(l.Champs["job"]),
-			celluleCSV(l.Champs["level"]), celluleCSV(o), celluleCSV(l.Msg)})
+		_ = cw.Write([]string{time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05"), csvSur(l.Champs["host"]), csvSur(l.Champs["job"]),
+			csvSur(l.Champs["level"]), csvSur(o), csvSur(l.Msg)})
 	}
 	if s := noteExport(res); s != "" {
 		_ = cw.Write([]string{"", "", "", "", "", q.T(s)})
@@ -430,7 +423,7 @@ func nettoyerRequete(brut string) (string, error) {
 			w[k] = x
 		}
 	}
-	if _, err := lireFiltresLogs(w, time.Now()); err != nil {
+	if _, err := lireFiltresLogs(w, heuresure.Maintenant()); err != nil {
 		return "", err
 	}
 	s := w.Encode()

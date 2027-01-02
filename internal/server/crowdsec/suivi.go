@@ -24,6 +24,7 @@ import (
 	"unicode"
 
 	"mirador-stack/internal/gardien"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -219,7 +220,7 @@ func (s *Suivi) Ouvrir(ctx context.Context) error {
 	if _, err := s.DB.ExecContext(ctx, schema); err != nil {
 		return err
 	}
-	if err := s.relireActives(ctx, time.Now()); err != nil {
+	if err := s.relireActives(ctx, heuresure.Maintenant()); err != nil {
 		return err
 	}
 	return s.Synchroniser(ctx)
@@ -360,7 +361,7 @@ func (s *Suivi) Retirer(ctx context.Context, id int64) error {
 	if err := s.vider(ctx, id); err != nil {
 		return err
 	}
-	return s.relireActives(ctx, time.Now())
+	return s.relireActives(ctx, heuresure.Maintenant())
 }
 
 // client : le même tant que le réglage ne change pas (jeton gardé).
@@ -701,8 +702,8 @@ func (s *Suivi) Boucle(ctx context.Context) {
 		case <-attente.C:
 		case <-t.C:
 			if n = (n + 1) % int(rythme/rythmeVu); n != 0 {
-				if s.regarde(time.Now()) {
-					if err := s.rapide(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				if s.regarde(heuresure.Maintenant()) {
+					if err := s.rapide(ctx, heuresure.Maintenant()); err != nil && ctx.Err() == nil {
 						s.Journal.Warn("crowdsec", "erreur", err)
 					}
 				}
@@ -710,7 +711,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 			}
 		case <-s.appel:
 		}
-		if err := s.Tour(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.Tour(ctx, heuresure.Maintenant()); err != nil && ctx.Err() == nil {
 			s.Journal.Warn("crowdsec", "erreur", err)
 		}
 	}

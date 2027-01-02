@@ -243,6 +243,9 @@ if ([enum]::GetNames([Net.SecurityProtocolType]) -contains 'Tls13') {
 # --- Binaire --------------------------------------------------------------------------------
 $temp = Join-Path $env:TEMP ('mirador-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
+# L'agent tournait et ce script l'a arrêté : en cas d'erreur avant la fin, il
+# repart (bloc finally), la machine ne reste pas sans supervision (SPEC § 625).
+$relancer = $false
 try {
     $nouveau = Join-Path $temp 'mirador-agent.exe'
     $attendu = ''
@@ -303,6 +306,7 @@ try {
     $service = Get-Service -Name $NomService -ErrorAction SilentlyContinue
     $tournait = $service -and $service.Status -ne 'Stopped'
     if ($tournait) {
+        $relancer = $true
         Stop-Service -Name $NomService -Force
         (Get-Service -Name $NomService).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
     }
@@ -370,11 +374,6 @@ try {
         $reste = @($repris | Where-Object { $_.Split('=')[0] -cne $inconnue })
         if (-not $inconnue -or $reste.Count -eq $repris.Count) {
             Remove-Item -LiteralPath $essai -Force
-            if ($tournait -and $ConfigLue) {
-                # L'agent tournait : il repart avec sa configuration d'avant.
-                Start-Service -Name $NomService -ErrorAction SilentlyContinue
-                Write-Host (M 'Configuration d''avant gardée.' 'Previous configuration kept.')
-            }
             Arreter (M 'configuration refusée par l''agent (voir ci-dessus)' 'configuration refused by the agent (see above)')
         }
         $repris = $reste
@@ -386,6 +385,7 @@ try {
         Write-Host (M "Réglages posés à la main, repris : $(Noms-Reglages $repris)" "Settings made by hand, kept: $(Noms-Reglages $repris)")
     }
 
+    $relancer = $false
     Start-Service -Name $NomService
     (Get-Service -Name $NomService).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
     Write-Host ''
@@ -395,5 +395,9 @@ try {
     }
     Write-Host (M "Journal de l'agent : $(Join-Path $DossierEtat 'agent.log')" "Agent log: $(Join-Path $DossierEtat 'agent.log')")
 } finally {
+    if ($relancer -and (Test-Path -LiteralPath $Config)) {
+        Start-Service -Name $NomService -ErrorAction SilentlyContinue
+        Write-Host (M 'L''agent repart avec sa configuration d''avant.' 'The agent starts again with its previous configuration.')
+    }
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }

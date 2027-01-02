@@ -1199,9 +1199,11 @@ func PoserRegles(ctx context.Context, db *sql.DB, maintenant time.Time, fournies
 		}
 		poses[r.Nom] = true
 	}
-	n, err := Enregistrer(ctx, db, nouvelles, "mirador", maintenant)
-	if err != nil {
-		return 0, err
+	n := 0
+	if len(nouvelles) > 0 {
+		if n, err = Enregistrer(ctx, db, nouvelles, "mirador", maintenant); err != nil {
+			return 0, err
+		}
 	}
 	noms := make([]string, 0, len(poses))
 	for k := range poses {
@@ -1209,6 +1211,12 @@ func PoserRegles(ctx context.Context, db *sql.DB, maintenant time.Time, fournies
 	}
 	sort.Strings(noms)
 	brut, _ := json.Marshal(noms)
+	if string(brut) == v {
+		// Rien de nouveau, rien à écrire : avant, cette écriture faite à
+		// chaque démarrage empêchait le serveur de repartir disque plein
+		// (SPEC § 625).
+		return n, nil
+	}
 	_, err = db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`,
 		cleDefautsPoses, string(brut), maintenant.Unix())

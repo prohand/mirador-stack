@@ -165,7 +165,7 @@ func (c *Console) chaleurParc(ctx context.Context, ms []flotte.InfoMachine, t ti
 		for h := 0; h < 24; h += 3 {
 			v.Heures = append(v.Heures, debut.Add(time.Duration(h-1)*time.Hour).In(fuseau.Load()).Format("15")+" h")
 		}
-		courbes, _, err := c.lecteur.Plage(ctx, ex.expr, debut, fin, time.Hour)
+		courbes, _, err := c.lecteur.PlageParc(ctx, ex.expr, debut, fin, time.Hour)
 		if err != nil {
 			incomplet = incomplet || lecturePassagere(ctx, err)
 			continue

@@ -2,7 +2,7 @@
 <html lang="{{langue}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 {{/* Rechargée en fond par /status.js (SPEC § 182, revue de l'interface du 10/12) : la page reste si le serveur redémarre. Sans JavaScript : rechargement simple. */}}<noscript><meta http-equiv="refresh" content="60"></noscript>
-<title>{{.Titre}}</title><link rel="stylesheet" href="/status.css"><script src="/status.js" data-intervalle="60" defer></script></head>
+<title>{{.Titre}}</title><link rel="stylesheet" href="{{.Style}}"><script src="{{.Script}}" data-intervalle="60" defer></script></head>
 <body><main>
 <h1><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 20 L12.5 12.5 L17 18 L20.5 13.5 L25 20"/></svg>{{.Titre}}</h1>
 <p class="bandeau {{.ClasseBand}}">{{if eq .ClasseBand ""}}✓{{else if eq .ClasseBand "n"}}{{else}}⚠{{end}} {{.Bandeau}}</p>

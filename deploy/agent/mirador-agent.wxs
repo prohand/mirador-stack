@@ -58,7 +58,13 @@
          l'état restent dans %ProgramData%\mirador-agent). -->
     <CustomAction Id="Retirer" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"
                   ExeCommand="-service desinstaller"/>
+    <!-- Mise à jour ou retrait annulés en route : Windows remet le programme,
+         cette action remet le service et le démarre, configuration gardée
+         (SPEC § 625 ; avant, la machine pouvait rester sans agent). -->
+    <CustomAction Id="Retablir" FileKey="AgentExe" Execute="rollback" Impersonate="no" Return="ignore"
+                  ExeCommand="-msi"/>
     <InstallExecuteSequence>
+      <Custom Action="Retablir" Before="Retirer">REMOVE~="ALL"</Custom>
       <Custom Action="Retirer" Before="RemoveFiles">REMOVE~="ALL"</Custom>
       <!-- Première installation ou mise à jour (nouveau ProductCode) seulement,
            jamais en réparation : un utilisateur sans droits d'administrateur

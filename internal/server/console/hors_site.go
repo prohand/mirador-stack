@@ -194,7 +194,7 @@ func sitesOrigine(x copieVM, noeuds map[string][][2]string, siteDe map[string]st
 // noeudsInvites : « vm/100 » → nœuds Proxmox qui l'ont, et son nom.
 func (c *Console) noeudsInvites(ctx context.Context, t time.Time) map[string][][2]string {
 	out := map[string][][2]string{}
-	ech, err := c.instant(ctx, `max by (instance, id, type, nom) (mirador_pve_invite_info)`, t)
+	ech, err := c.instantParc(ctx, `max by (instance, id, type, nom) (mirador_pve_invite_info)`, t)
 	c.lectureRatee(ctx, "copie hors du site", err)
 	for _, e := range ech {
 		k := "vm/" + e.Etiquettes.Get("id")

@@ -282,6 +282,7 @@ func (c *Console) baseBlocage(q *req) (base string, parAgents bool) {
 	if a := strings.TrimRight(lireInterface(q.r.Context(), c.db).Ingestion, "/"); strings.HasPrefix(a, "https://") {
 		return a + "/api/agent", true
 	}
+	c.adressesMirador.noter(q.r.Host) // jamais bloquée (SPEC § 625)
 	return "https://" + q.r.Host, false
 }
 

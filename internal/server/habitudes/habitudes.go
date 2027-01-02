@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 )
 
 // Mesure : une grandeur suivie, une valeur par machine.
@@ -161,7 +162,7 @@ func (s *Suivi) Boucle(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
-		s.Tour(ctx, time.Now())
+		s.Tour(ctx, heuresure.Maintenant())
 		select {
 		case <-ctx.Done():
 			return

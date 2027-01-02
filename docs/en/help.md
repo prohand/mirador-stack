@@ -36,7 +36,7 @@ Detail pages keep up too. During an outage, you can leave the page of the alert 
 and acknowledgement stay current. The same goes for the status, alerts and values of a machine, a probe, a container
 or an application.
 
-While you're typing, selecting text or have a box ticked, nothing moves: the update waits.
+While you're typing, selecting text, entering a 2FA code or have a box ticked, nothing moves: the update waits.
 
 On the Containers page, CPU and memory change every second. The “Live” button pauses the display. If you don't see it,
 the machine's agent is older than version 0.52.0.
@@ -710,6 +710,9 @@ First, an administrator opens the channel in Settings › Notifications › Appl
 
 Then each person subscribes their own devices in “My account”, under “Notifications on this device”. It takes a 2FA
 code or admin mode, and an account can have ten devices at most.
+
+Tapping a notification shows the window already open on that alert, or opens a new one. Your other windows and the wall
+display don't change.
 
 **iPhone and iPad.** First add Mirador to the home screen (Share › Add to Home Screen), then turn notifications on
 from the app. You need iOS 16.4 or newer.
@@ -2723,6 +2726,10 @@ can be made up.
 The address a machine uses to talk to the server is never blocked. One that a machine only claims to have still
 needs confirming, and is shown with the machine's name.
 
+Mirador never blocks itself. It looks up in the DNS the address of its interface and its ingestion address
+(**Settings › Interface**), then refuses those addresses and the ranges that contain them. If they were already in the
+list, they leave it. If the DNS doesn't answer, add them to “Never blocked”.
+
 A user's network is protected too. Mirador recognises a network from which a mailbox was opened successfully in the
 last 30 days, or from which someone uses Mirador (open session, device kept signed in). Such an address is never
 published on its own. If it already is, a message above “Published addresses” says so, with a “Remove” button. To
@@ -2746,6 +2753,10 @@ it if a proxy can answer that way.
 - The new version comes with the agent, whose signature has been checked. It never comes from the server.
 - The script tries it before replacing itself. If the trial fails, it keeps its version and goes on blocking.
 - Allow up to an hour after the agent update.
+
+**What the script cuts.** A blocked address can no longer open a connection to the VPS or to its containers. The
+connections it already had are cut. From version 7, replies to what the VPS itself asks for get through. Before, one of
+Mirador's own addresses listed by mistake kept the VPS from reading the corrected list.
 
 An older script has to be reinstalled one last time: **How to use it**, at the bottom of the page. Without the agent, or if
 automatic updates of the agent or the root helper are off on that VPS, you still reinstall it by hand.

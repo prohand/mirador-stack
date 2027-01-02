@@ -17,6 +17,7 @@ import (
 	"mirador-stack/internal/server/dnspublic"
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/messagerie"
 	"mirador-stack/internal/server/transparence"
 )
@@ -80,7 +81,7 @@ func (s *Serveur) adressesEnvoi(ctx context.Context) []string {
 	if s.rapports == nil || s.console == nil || s.mail.Eteint() {
 		return nil
 	}
-	l, err := s.rapports.Expediteurs(ctx, time.Now().Add(-7*24*time.Hour), s.console.AdressesAVous(ctx))
+	l, err := s.rapports.Expediteurs(ctx, heuresure.Maintenant().Add(-7*24*time.Hour), s.console.AdressesAVous(ctx))
 	if err != nil {
 		s.journal.Warn("rapports DMARC", "erreur", err)
 	}

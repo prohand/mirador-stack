@@ -78,7 +78,9 @@ func (a *Analyseur) Analyser(ligne string) (Requete, bool) {
 	if len(ligne) == 0 || len(ligne) > LongueurMax {
 		return Requete{}, false
 	}
-	ligne = strings.TrimRight(ligne, "\r\n")
+	if ligne = strings.TrimRight(ligne, "\r\n"); ligne == "" { // « \r\n » seul
+		return Requete{}, false
+	}
 	if a.Modele != nil {
 		if r, ok := a.Modele.Lire(ligne); ok {
 			a.Format = FormatPerso

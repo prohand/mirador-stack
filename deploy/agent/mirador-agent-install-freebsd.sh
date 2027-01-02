@@ -113,7 +113,8 @@ unset MIRADOR_JETON 2>/dev/null || true
 # ---------------------------------------------------------------- désinstallation
 if [ "$MODE" = desinstaller ]; then
   info "Arrêt et suppression de mirador-agent" "Stopping and removing mirador-agent"
-  if [ -x "$RCD" ]; then service mirador_agent onestop >/dev/null 2>&1 || true; fi
+  if [ -x "$RCD" ] && service mirador_agent onestatus >/dev/null 2>&1; then RELANCER=oui; fi
+if [ -x "$RCD" ]; then service mirador_agent onestop >/dev/null 2>&1 || true; fi
   sysrc -x mirador_agent_enable >/dev/null 2>&1 || true
   rm -f "$RCD" "$BINAIRE_CIBLE"
   rm -f "$ETC/agent.conf" "$ETC/ca.pem"
@@ -180,7 +181,16 @@ case "$(uname -m)" in
   *) die "architecture $(uname -m) non prise en charge (amd64 ou arm64)" "architecture $(uname -m) not supported (amd64 or arm64)" ;;
 esac
 
-nettoyer() { if [ -n "$TELE" ]; then rm -rf -- "$TELE"; fi; }
+# RELANCER : l'agent tournait et ce script l'a arrêté. En cas d'erreur avant
+# la fin, il repart : la machine ne reste pas sans supervision (SPEC § 625).
+RELANCER=non
+nettoyer() {
+  if [ -n "$TELE" ]; then rm -rf -- "$TELE"; fi
+  if [ "$RELANCER" = oui ]; then
+    info "L'agent repart avec sa configuration d'avant" "The agent starts again with its previous configuration"
+    service mirador_agent onestart >/dev/null 2>&1 || true
+  fi
+}
 trap nettoyer EXIT
 umask 077
 TELE=$(mktemp -d /tmp/mirador-install.XXXXXXXX)
@@ -412,6 +422,7 @@ EOF
 chmod 0555 "$RCD.tmp"; chown root:wheel "$RCD.tmp"
 mv -f "$RCD.tmp" "$RCD"
 sysrc mirador_agent_enable=YES >/dev/null
+RELANCER=non
 service mirador_agent start
 
 info "Attente du démarrage" "Waiting for startup"

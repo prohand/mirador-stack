@@ -109,7 +109,7 @@ func grouperSysteme(l []baseFichier) (g []groupeSysteme) {
 // lireBasesFichier : les plus grosses d'abord, les petites à part, et celles
 // du système regroupées.
 func (c *Console) lireBasesFichier(ctx context.Context, t time.Time) (grandes, petites []baseFichier, systeme []groupeSysteme) {
-	ech, err := c.instant(ctx, exprFichiersBases, t)
+	ech, err := c.instantParc(ctx, exprFichiersBases, t)
 	if err != nil {
 		if !errors.Is(err, errSansMetriques) {
 			c.lectureRatee(ctx, "bases en fichier", err)
@@ -143,7 +143,7 @@ func (c *Console) lireBasesFichier(ctx context.Context, t time.Time) (grandes, p
 		return nil, nil, nil
 	}
 	lire := func(expr string, f func(b *baseFichier, v float64)) {
-		ech, err := c.instant(ctx, parFichier+`(`+expr+`)`, t)
+		ech, err := c.instantParc(ctx, parFichier+`(`+expr+`)`, t)
 		if err != nil {
 			c.lectureRatee(ctx, "bases en fichier", err)
 			return

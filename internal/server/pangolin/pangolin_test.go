@@ -279,3 +279,31 @@ func TestTunnelsApresRedemarrage(t *testing.T) {
 		t.Errorf("tunnels d'une autre organisation : %q", l)
 	}
 }
+
+// Un serveur qui ignore le numéro de page et annonce toujours d'autres sites : la
+// lecture s'arrête, et garde ce qu'elle a lu (SPEC § 625). Avant : sans fin.
+func TestPagesSansFin(t *testing.T) {
+	ctx, fin := context.WithTimeout(context.Background(), 20*time.Second)
+	defer fin()
+	n, meme := 0, true
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		id := n
+		if meme {
+			id = 1
+		}
+		_, _ = io.WriteString(w, page(1<<40, site(id, "Bureau", "newt", `"online":true,`, "null")))
+	}))
+	defer srv.Close()
+	h := srv.Client()
+	l, err := lire(ctx, h, Reglage{Adresse: srv.URL, Org: "maison"}, "k")
+	if err != nil || len(l) != 1 || n != 2 {
+		t.Errorf("même page : %d site(s), %d demandes, %v", len(l), n, err)
+	}
+	// Un site nouveau par page : le nombre de pages est borné.
+	n, meme = 0, false
+	l, err = lire(ctx, h, Reglage{Adresse: srv.URL, Org: "maison"}, "k")
+	if err != nil || len(l) != maxPages || n != maxPages {
+		t.Errorf("pages minuscules : %d site(s), %d demandes, %v", len(l), n, err)
+	}
+}

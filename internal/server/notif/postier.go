@@ -20,8 +20,10 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/gardien"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -94,6 +96,10 @@ type EtatCanal struct {
 // Postier : envois, surveillance, bascule.
 type Postier struct {
 	opt OptionsPostier
+	vie context.Context // fini à l'arrêt du serveur : arrête les envois à part
+
+	aPart   filesAPart    // envois qui ne doivent pas retarder les autres
+	attente time.Duration // attenteAPart (les essais la raccourcissent)
 
 	rech     sync.Mutex // un seul rechargement à la fois (pris avant mu)
 	mu       sync.Mutex
@@ -110,8 +116,9 @@ type Postier struct {
 	reussis map[string]int64
 	// File d'attente (voir file_attente.go) : lue par la boucle seule.
 	essaisFile   map[int64]*essaiFile
-	fileRates    int       // tours de suite sans rien envoyer
-	fileProchain time.Time // pas d'essai avant
+	testsFaits   map[int64]resultatTest // tests envoyés dont le résultat n'a pas pu être écrit
+	fileRates    int                    // tours de suite sans rien envoyer
+	fileProchain time.Time              // pas d'essai avant
 
 	// Accusés de réception depuis Telegram.
 	offset      int64     // prochaine mise à jour à lire
@@ -132,13 +139,13 @@ func NouveauPostier(ctx context.Context, opt OptionsPostier) (*Postier, error) {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	if opt.Maintenant == nil {
-		opt.Maintenant = time.Now
+		opt.Maintenant = heuresure.Maintenant
 	}
 	if opt.Fabrique == nil {
 		opt.Fabrique = fabriquer
 	}
 	// Réglages par défaut (mode ombre) tant que rien n'a pu être lu.
-	p := &Postier{opt: opt, etats: map[string]*etatCanal{}, gen: -1, reglages: ReglagesDefaut(),
+	p := &Postier{opt: opt, vie: ctx, attente: attenteAPart, etats: map[string]*etatCanal{}, gen: -1, reglages: ReglagesDefaut(),
 		reussis: map[string]int64{}, essaisFile: map[int64]*essaiFile{}}
 	// SPEC § 181 (revue du 10/12) : un réglage de canal invalide n'empêche
 	// plus le serveur de démarrer. Le canal est écarté et signalé ; une
@@ -402,28 +409,17 @@ func (p *Postier) essayer(ctx context.Context, m *Message, enFile, compter bool)
 	}
 	loc, _ := time.LoadLocation(r.Fuseau)
 	recus := map[string]bool{}
+	var secoursEnCours *essaiAPart
+	if tous && len(noms) > 1 {
+		envoye, essayes, recus, secoursEnCours = p.essayerTous(ctx, m, r, loc, noms, secours, compter)
+		noms = nil
+	}
 	for _, nom := range noms {
-		copie := *m
-		if !tous && nom != principal && !m.SecoursSeul {
-			// Le secours ne sert que si le principal est en panne ou vient
-			// d'échouer : le message le dit.
-			copie.Secours, copie.CanalEnPanne = nom, principal
-		}
-		t0 := time.Now()
-		present, err := p.envoyerPar(ctx, nom, &copie, r.mise(loc, nom))
+		present, err := p.essayerUn(ctx, nom, m, r, loc, !tous && nom != principal, principal, compter)
 		if !present {
 			continue // canal retiré (réglages rechargés) ou écarté (réglage invalide)
 		}
 		essayes = append(essayes, nom)
-		statut, msgErr, err := issue(err)
-		if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite,
-			Type: m.Type, Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Secours: !tous && nom != principal,
-			Erreur: msgErr, Texte: Texte(&copie, r.mise(loc, nom))}); errNote != nil {
-			p.opt.Journal.Error("historique des envois", "erreur", errNote)
-		}
-		if err == nil || compter {
-			p.noter(ctx, nom, err, false)
-		}
 		if err == nil {
 			envoye, recus[nom] = true, true
 			if !tous {
@@ -445,7 +441,9 @@ func (p *Postier) essayer(ctx context.Context, m *Message, enFile, compter bool)
 	// Escalade (SPEC § 30) : aussi sur le canal de secours, s'il est réglé
 	// et qu'il n'a pas déjà reçu ce message. Pas parti du tout : le message
 	// entier est gardé en file, son escalade avec.
-	if m.Escalade && !m.SecoursSeul && envoye && secours != "" && secours != principal && !recus[secours] {
+	if m.Escalade && !m.SecoursSeul && envoye && secoursEnCours != nil {
+		p.suivreSecours(secoursEnCours, m)
+	} else if m.Escalade && !m.SecoursSeul && envoye && secours != "" && secours != principal && !recus[secours] {
 		present, err := false, error(nil)
 		if !slices.Contains(essayes, secours) {
 			present, err = p.envoyerPar(ctx, secours, m, r.mise(loc, secours))
@@ -468,6 +466,129 @@ func (p *Postier) essayer(ctx context.Context, m *Message, enFile, compter bool)
 		}
 	}
 	return envoye, essayes
+}
+
+// essayerUn : un message par le canal nom, noté dans l'historique des envois.
+// bascule : le canal remplace le principal, le message le dit. present =
+// false : canal absent ou écarté, rien envoyé.
+func (p *Postier) essayerUn(ctx context.Context, nom string, m *Message, r Reglages, loc *time.Location, bascule bool, principal string, compter bool) (present bool, err error) {
+	copie := *m
+	if bascule && !m.SecoursSeul {
+		// Le secours ne sert que si le principal est en panne ou vient
+		// d'échouer : le message le dit.
+		copie.Secours, copie.CanalEnPanne = nom, principal
+	}
+	t0 := time.Now()
+	present, err = p.envoyerPar(ctx, nom, &copie, r.mise(loc, nom))
+	if !present {
+		return false, nil
+	}
+	statut, msgErr, err := issue(err)
+	ctxE, finir := ctxEcriture(ctx)
+	defer finir()
+	if errNote := NoterEnvoi(ctxE, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite,
+		Type: m.Type, Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Secours: bascule,
+		Erreur: msgErr, Texte: Texte(&copie, r.mise(loc, nom))}); errNote != nil {
+		p.opt.Journal.Error("historique des envois", "erreur", errNote)
+	}
+	if err == nil || compter {
+		p.noter(ctx, nom, err, false)
+	}
+	return true, err
+}
+
+// essaiAPart : envoi en cours par un canal du mode « tous ». present et err
+// ne se lisent qu'une fois fini fermé.
+type essaiAPart struct {
+	nom     string
+	lent    bool // un envoi d'avant était encore en cours sur ce canal
+	fini    chan struct{}
+	present bool
+	err     error
+}
+
+// essayerTous : mode « tous les canaux », chacun de son côté. On attend que
+// tous aient répondu, mais pas plus de attenteAPart une fois que l'un d'eux a
+// pris le message : un canal muet ne retarde plus les alertes suivantes.
+// enCours : le canal de secours, s'il n'a pas encore répondu (escalade).
+func (p *Postier) essayerTous(ctx context.Context, m *Message, r Reglages, loc *time.Location, noms []string, secours string, compter bool) (
+	envoye bool, essayes []string, recus map[string]bool, enCours *essaiAPart) {
+	recus = map[string]bool{}
+	reponses := make(chan *essaiAPart, len(noms))
+	attendus := map[string]*essaiAPart{}
+	rapides := 0 // canaux qui n'ont pas déjà un envoi en retard
+	for _, nom := range noms {
+		lent := p.aPart.occupee(nom)
+		e := &essaiAPart{nom: nom, fini: make(chan struct{})}
+		ok := p.aPart.ajouter(nom, func() {
+			defer func() { close(e.fini); reponses <- e }()
+			if p.vie.Err() != nil {
+				return
+			}
+			e.present, e.err = p.essayerUn(p.vie, nom, m, r, loc, false, "", compter)
+		})
+		if !ok { // canal muet depuis longtemps : sa file est pleine
+			p.noterRefusAPart(ctx, nom, nom, m)
+			essayes = append(essayes, nom)
+			continue
+		}
+		attendus[nom], e.lent = e, lent
+		if !lent {
+			rapides++
+		}
+	}
+	limite := time.NewTimer(p.attente)
+	defer limite.Stop()
+	tard := false
+	for len(attendus) > 0 && (!envoye || (!tard && rapides > 0)) {
+		select {
+		case e := <-reponses:
+			delete(attendus, e.nom)
+			if !e.lent {
+				rapides--
+			}
+			if e.present {
+				essayes = append(essayes, e.nom)
+			}
+			if e.present && e.err == nil {
+				envoye, recus[e.nom] = true, true
+			}
+		case <-limite.C:
+			tard = true
+		case <-ctx.Done():
+			sort.Strings(essayes)
+			return envoye, essayes, recus, attendus[secours]
+		}
+	}
+	for nom := range attendus { // pas encore répondu : l'envoi continue à part
+		essayes = append(essayes, nom)
+		recus[nom] = nom == NomApplication // pas de seconde copie aux téléphones
+	}
+	sort.Strings(essayes)
+	return envoye, essayes, recus, attendus[secours]
+}
+
+// suivreSecours : escalade dont l'envoi par le secours n'a pas encore
+// répondu ; s'il échoue, elle est gardée en file pour lui.
+func (p *Postier) suivreSecours(e *essaiAPart, m *Message) {
+	copie := *m
+	copie.SecoursSeul = true
+	go func() {
+		defer gardien.Rattraper("suivi d'une escalade")
+		<-e.fini
+		if p.vie.Err() == nil && (!e.present || e.err != nil) {
+			p.mettreEnFile(p.vie, &copie)
+		}
+	}()
+}
+
+// noterRefusAPart : file du canal pleine, l'envoi n'est pas tenté.
+func (p *Postier) noterRefusAPart(ctx context.Context, canal, nom string, m *Message) {
+	p.opt.Journal.Warn("envoi abandonné : trop de messages attendent ce canal", "canal", canal)
+	if err := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite,
+		Type: m.Type, Nb: m.Nb(), Statut: "echec", Erreur: "trop de messages attendent déjà ce canal"}); err != nil {
+		p.opt.Journal.Error("historique des envois", "erreur", err)
+	}
 }
 
 // envoiPartiel : message parti, mais pas pour tout le monde (e-mail : une
@@ -787,6 +908,8 @@ func (p *Postier) envoyerA(ctx context.Context, nom string, m *Message) bool {
 func (p *Postier) mettreEnFile(ctx context.Context, m *Message) {
 	c := *m
 	c.Actives, c.Resolues = valeursFinies(m.Actives), valeursFinies(m.Resolues)
+	ctx, finir := ctxEcriture(ctx)
+	defer finir()
 	b, err := json.Marshal(&c)
 	if err == nil {
 		err = func() error {
@@ -1098,6 +1221,10 @@ func (p *Postier) faireTests(ctx context.Context) {
 	}
 	_ = rows.Close()
 	for _, d := range ds {
+		if fait, deja := p.testsFaits[d.id]; deja { // déjà envoyé : seul le résultat reste à écrire
+			p.noterTest(ctx, d.id, fait)
+			continue
+		}
 		statut, msgErr := "ok", ""
 		// « canal#type » : essai d'un modèle des messages (SPEC § 82),
 		// avec les alertes d'exemple.
@@ -1128,9 +1255,29 @@ func (p *Postier) faireTests(ctx context.Context) {
 				p.noter(ctx, canal, nil, false) // un envoi passe : le canal peut être revenu
 			}
 		}
-		_, _ = p.opt.DB.ExecContext(ctx, `UPDATE tests_canaux SET fait_le = ?, statut = ?, erreur = ? WHERE id = ?`,
-			ms(p.opt.Maintenant()), statut, msgErr, d.id)
+		p.noterTest(ctx, d.id, resultatTest{ms(p.opt.Maintenant()), statut, msgErr})
 	}
+}
+
+// resultatTest : résultat d'un test de canal.
+type resultatTest struct {
+	le             int64
+	statut, erreur string
+}
+
+// noterTest écrit le résultat d'un test. Base qui refuse l'écriture (disque
+// plein) : le résultat est gardé en mémoire ; avant, le même message de test
+// repartait toutes les 5 s (SPEC § 625).
+func (p *Postier) noterTest(ctx context.Context, id int64, r resultatTest) {
+	if _, err := p.opt.DB.ExecContext(ctx, `UPDATE tests_canaux SET fait_le = ?, statut = ?, erreur = ? WHERE id = ?`,
+		r.le, r.statut, r.erreur, id); err != nil {
+		if p.testsFaits == nil {
+			p.testsFaits = map[int64]resultatTest{}
+		}
+		p.testsFaits[id] = r // borné : 5 demandes lues par tour, toujours les mêmes
+		return
+	}
+	delete(p.testsFaits, id)
 }
 
 // battre : heartbeat externe (HetrixTools), seulement si les règles ont été

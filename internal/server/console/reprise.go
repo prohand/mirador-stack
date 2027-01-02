@@ -33,6 +33,7 @@ const (
 	repriseMachinesMax  = 1000
 	repriseVieux        = 90 * 24 * time.Hour
 	actionReprise       = "reprise_telechargee"
+	actionExport        = "export_configuration"
 	etapeReste          = 6
 	repriseTexteType    = "text/plain; charset=utf-8"
 	repriseLargeurTitre = 60
@@ -263,7 +264,7 @@ func (c *Console) donneesReprise(ctx context.Context, q *req) vueReprise {
 	for _, x := range parc {
 		inv[x.Machine] = x
 	}
-	det, _ := c.relevesTaches(q) // illisibles : noté dans ctx, dit en tête du dossier
+	det, _ := c.relevesTaches(q, "") // illisibles : noté dans ctx, dit en tête du dossier
 	copies, err := c.copiesParNom(ctx, q, det, jour)
 	c.lectureRatee(ctx, "dossier de reprise", err)
 	noms, etapes := p.ordre(choix)
@@ -333,9 +334,19 @@ func (c *Console) pageReprise(q *req) {
 		_, _ = q.w.Write([]byte(texteReprise(q, v)))
 		return
 	}
-	_ = c.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(le), 0) FROM audit WHERE action = ?`, actionReprise).Scan(&v.Dernier)
+	v.Dernier = c.dernierAudit(ctx, actionReprise)
 	v.Vieux = v.Dernier > 0 && q.t.Sub(time.Unix(v.Dernier, 0)) > repriseVieux
 	c.rendre(q, "reprise", "Dossier de reprise", "machines", v)
+}
+
+// sqlDernierAudit : lu dans l'index « audit_dernier », qui ne range que les
+// actions demandées ici (migration 0094) : en ajouter une l'agrandit aussi.
+const sqlDernierAudit = `SELECT COALESCE(MAX(le), 0) FROM audit WHERE action = ?`
+
+// dernierAudit : dernière fois qu'une action a été faite ; 0 : jamais.
+func (c *Console) dernierAudit(ctx context.Context, action string) (le int64) {
+	_ = c.db.QueryRowContext(ctx, sqlDernierAudit, action).Scan(&le)
+	return le
 }
 
 // texteReprise : le même contenu, lisible sur n'importe quel appareil.

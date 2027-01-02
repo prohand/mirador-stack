@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"mirador-stack/internal/server/heuresure"
 	"mirador-stack/internal/server/secrets"
 )
 
@@ -232,9 +233,11 @@ func Historique(ctx context.Context, db *sql.DB, n int) ([]Execution, error) {
 }
 
 // DerniereReussie : la plus récente sauvegarde réussie (ok = false s'il n'y
-// en a aucune). Sert à l'alerte « sauvegarde trop ancienne » (étape 4).
+// en a aucune). Une date dans le futur (l'heure du serveur a été fausse) ne
+// compte pas : elle faisait taire l'alerte jusqu'à cette date. Sert à l'alerte « sauvegarde trop ancienne » (étape 4).
 func DerniereReussie(ctx context.Context, db *sql.DB) (Execution, bool, error) {
-	e, err := scanner(db.QueryRowContext(ctx, `SELECT `+colonnes+` FROM sauvegardes WHERE statut = 'ok' ORDER BY fin DESC LIMIT 1`))
+	e, err := scanner(db.QueryRowContext(ctx, `SELECT `+colonnes+` FROM sauvegardes WHERE statut = 'ok' AND fin <= ?
+		ORDER BY fin DESC LIMIT 1`, heuresure.Maintenant().Add(time.Minute).Unix()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return e, false, nil
 	}
@@ -265,7 +268,7 @@ var RythmePlanificateur = 15 * time.Second
 // sauvegarde restée « en cours » (arrêt brutal) est notée en échec.
 func (p *Planificateur) Boucle(ctx context.Context) {
 	if p.Maintenant == nil {
-		p.Maintenant = time.Now
+		p.Maintenant = heuresure.Maintenant
 	}
 	if _, err := p.Sources.DB.ExecContext(ctx, `UPDATE sauvegardes SET statut = 'echec', fin = ?, erreur = 'interrompue (arrêt du serveur)'
 		WHERE statut = 'en_cours'`, p.Maintenant().Unix()); err != nil {
@@ -308,10 +311,13 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	maintenant := p.Maintenant().UTC()
 	if r.Actif {
 		prevue := r.Prevue(maintenant)
+		if !prevue.IsZero() && maintenant.Before(prevue) {
+			prevue = p.veilleManquee(ctx, r, maintenant, prevue)
+		}
 		if !prevue.IsZero() && !maintenant.Before(prevue) {
 			var n int
-			if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le >= ?`,
-				prevue.Unix()).Scan(&n); err != nil {
+			if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le BETWEEN ? AND ?`,
+				prevue.Unix(), maintenant.Unix()).Scan(&n); err != nil {
 				return err
 			}
 			if n == 0 {
@@ -351,6 +357,24 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 		return err
 	}
 	return errors.Join(p.relireSiDue(ctx, true), p.relireDistantes(ctx, r))
+}
+
+// veilleManquee : la sauvegarde d'hier, si le serveur était arrêté ou occupé
+// de son heure jusqu'à minuit (heure réglée à 23:50, arrêt de 23:49 à 00:05) :
+// elle est faite au retour (SPEC § 625). Rien si aucune sauvegarde planifiée
+// n'existait avant elle, ou si les réglages ont changé depuis.
+func (p *Planificateur) veilleManquee(ctx context.Context, r Reglages, maintenant, prevue time.Time) time.Time {
+	j := prevue.In(r.Lieu())
+	hier := r.Prevue(time.Date(j.Year(), j.Month(), j.Day()-1, 12, 0, 0, 0, r.Lieu()))
+	var avant, depuis bool
+	if p.Sources.DB.QueryRowContext(ctx, `SELECT
+		EXISTS(SELECT 1 FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le < ?1),
+		EXISTS(SELECT 1 FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le BETWEEN ?1 AND ?3)
+			OR EXISTS(SELECT 1 FROM reglages WHERE cle = ?2 AND modifie_le >= ?1)`, hier.Unix(), cleReglages, maintenant.Unix()).Scan(&avant, &depuis) != nil ||
+		!avant || depuis || maintenant.Before(hier) {
+		return prevue
+	}
+	return hier
 }
 
 // executer : archive locale, copies vers les destinations distantes, rétention.
