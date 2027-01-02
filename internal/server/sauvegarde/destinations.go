@@ -137,6 +137,7 @@ func (d *destinationSFTP) Envoyer(ctx context.Context, chemin string, conserver 
 	nom := filepath.Base(chemin)
 	final := path.Join(d.r.Dossier, nom)
 	tmp := final + ".tmp"
+	retirerRestes(cl, d.r.Dossier, nom)
 	dst, err := cl.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
 	if err != nil {
 		return err
@@ -180,6 +181,35 @@ func (d *destinationSFTP) Envoyer(ctx context.Context, chemin string, conserver 
 		errs = append(errs, cl.Remove(path.Join(d.r.Dossier, n)))
 	}
 	return errors.Join(errs...)
+}
+
+// reReste : copie distante jamais finie (arrêt du serveur, réseau coupé) :
+// la connexion étant fermée, elle n'a pas pu être supprimée sur le moment.
+var reReste = regexp.MustCompile(`^mirador-(\d{8}-\d{6})(-\d{1,3})?\.sauvegarde\.tmp$`)
+
+// retirerRestes supprime ces copies avant un envoi : la rétention ne les voit
+// pas, et chaque archive a un autre nom : elles remplissaient peu à peu le
+// NAS. Seulement celles plus vieilles de 3 h que l'archive envoyée (une
+// sauvegarde dure 2 h au plus). Un échec ici n'empêche pas l'envoi.
+func retirerRestes(cl *sftp.Client, dossier, archive string) {
+	date := func(nom string, re *regexp.Regexp) (time.Time, bool) {
+		m := re.FindStringSubmatch(nom)
+		if m == nil {
+			return time.Time{}, false
+		}
+		t, err := time.Parse("20060102-150405", m[1])
+		return t, err == nil
+	}
+	actuelle, ok := date(archive, reNom)
+	entrees, err := cl.ReadDir(dossier)
+	if !ok || err != nil {
+		return
+	}
+	for _, e := range entrees {
+		if t, ok := date(e.Name(), reReste); ok && e.Mode().IsRegular() && actuelle.Sub(t) > 3*time.Hour {
+			_ = cl.Remove(path.Join(dossier, e.Name()))
+		}
+	}
 }
 
 // distantStat : ce qu'il faut du client SFTP pour contrôler une copie.
@@ -292,7 +322,7 @@ func (d *destinationS3) Envoyer(ctx context.Context, chemin string, _ int) error
 	req.Header.Set("x-amz-content-sha256", empreinte)
 	req.Header.Set("Content-Type", "application/octet-stream")
 	identite := aws.Credentials{AccessKeyID: d.r.CleAcces, SecretAccessKey: secret}
-	if err := v4.NewSigner().SignHTTP(ctx, identite, req, empreinte, "s3", d.r.Region, time.Now()); err != nil {
+	if err := signataireS3().SignHTTP(ctx, identite, req, empreinte, "s3", d.r.Region, time.Now()); err != nil {
 		return err
 	}
 	client := d.client
@@ -312,6 +342,29 @@ func (d *destinationS3) Envoyer(ctx context.Context, chemin string, _ int) error
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// signataireS3 : S3 signe le chemin tel qu'il est dans l'adresse, encodé une
+// seule fois (les autres services d'AWS l'encodent deux fois) : sans ce
+// réglage, un espace ou un accent dans le préfixe fait refuser la signature.
+func signataireS3() *v4.Signer {
+	return v4.NewSigner(func(o *v4.SignerOptions) { o.DisableURIPathEscaping = true })
+}
+
+// encoderCheminS3 : tout sauf les lettres sans accent, les chiffres, « - _ . ~ »
+// et « / », comme S3 le refait pour contrôler la signature (Go laisse « + » ou
+// « : » tels quels).
+func encoderCheminS3(chemin string) string {
+	var b strings.Builder
+	for _, c := range []byte(chemin) {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', strings.IndexByte("-_.~/", c) >= 0:
+			b.WriteByte(c)
+		default:
+			fmt.Fprintf(&b, "%%%02X", c)
+		}
+	}
+	return b.String()
 }
 
 // ligneCourte : première ligne d'une réponse d'erreur, nettoyée (sans
