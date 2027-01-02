@@ -605,6 +605,9 @@ func (s *Serveur) Arreter() {
 	if err := errors.Join(s.mail.Fermer(), s.rapports.DB.Close()); err != nil {
 		s.journal.Error("fermeture des bases de la messagerie", "erreur", err)
 	}
+	if err := s.crowdsec.DB.Close(); err != nil {
+		s.journal.Error("fermeture de la base de CrowdSec", "erreur", err)
+	}
 	if err := s.marche.Arreter(time.Now()); err != nil {
 		s.journal.Warn("suivi des arrêts", "erreur", err)
 	}
