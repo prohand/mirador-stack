@@ -552,7 +552,8 @@ The script checks the binary's fingerprint **and its signature** before installi
 OpenSSL 3 is required (Debian 12, Ubuntu 22.04 or newer). After that, it:
 
 - Creates `maj/` (written by the server, owner 65532) and `maj-etat/` (owned by root).
-- Writes `/etc/mirador-maj-serveur.conf` and adds `MIRADOR_VERSION` and `MIRADOR_IMAGE` to the `.env`.
+- Writes `/etc/mirador-maj-serveur.conf` and adds `MIRADOR_VERSION` and `MIRADOR_IMAGE` to the `.env`. Run again from
+  another folder, it keeps this file and only changes the compose folder in it.
 - Writes the systemd units itself, without downloading anything for them, and enables `mirador-maj-serveur.path`.
 - Checks everything.
 

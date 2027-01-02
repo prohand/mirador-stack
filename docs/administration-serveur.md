@@ -567,7 +567,8 @@ Le script vérifie l'empreinte du binaire **et sa signature** avant de l'install
 nécessaire (Debian 12, Ubuntu 22.04 ou plus récents). Ensuite, il :
 
 - Crée `maj/` (écrit par le serveur, propriétaire 65532) et `maj-etat/` (à root).
-- Écrit `/etc/mirador-maj-serveur.conf` et ajoute `MIRADOR_VERSION` et `MIRADOR_IMAGE` au `.env`.
+- Écrit `/etc/mirador-maj-serveur.conf` et ajoute `MIRADOR_VERSION` et `MIRADOR_IMAGE` au `.env`. Relancé depuis un
+  autre dossier, il garde ce fichier et y change seulement le dossier du compose.
 - Écrit lui-même les unités systemd, sans rien télécharger pour elles, et active `mirador-maj-serveur.path`.
 - Contrôle le tout.
 

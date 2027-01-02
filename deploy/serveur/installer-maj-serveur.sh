@@ -27,8 +27,9 @@
 #   2. l'installe dans /usr/local/sbin ;
 #   3. crée les dossiers d'échange : DOSSIER/maj (propriétaire 65532, le
 #      serveur y écrit) et DOSSIER/maj-etat (root, lu par le serveur) ;
-#   4. écrit /etc/mirador-maj-serveur.conf s'il n'existe pas (sinon, y ajoute
-#      seulement la nouvelle clé) ;
+#   4. écrit /etc/mirador-maj-serveur.conf s'il n'existe pas (sinon, y change
+#      seulement le dossier du compose, s'il n'est plus le même, et y ajoute
+#      la nouvelle clé) ;
 #   5. ajoute MIRADOR_VERSION et MIRADOR_IMAGE au .env s'ils manquent ;
 #   6. installe et active les unités systemd (.path et .service), écrites
 #      par ce script lui-même (plus rien n'est téléchargé pour elles) ;
@@ -132,6 +133,37 @@ ajouter_cle() {
 }
 # --- fin verifier_signature
 
+# --- début reglages (aussi lancées par les tests Go : internal/majserveur)
+# dossier_simple DOSSIER : même chemin sans « / » à la fin (complétion du
+# shell), sans « // », « . » ni « .. » : le service n'accepte que cette forme.
+dossier_simple() { (CDPATH='' cd -- "$1" && pwd -L) | sed 's,^//*,/,'; }
+
+# garder_dossier CONFIGURATION DOSSIER : DOSSIER_COMPOSE suit le dossier inscrit
+# dans les unités systemd ; le reste du fichier ne change pas.
+garder_dossier() {
+  g_avant=$(sed -n 's/^[[:space:]]*DOSSIER_COMPOSE[[:space:]]*=[[:space:]]*//p' "$1" | tail -n 1 | sed "s/[[:space:]]*\$//; s/^[\"']*//; s/[\"']*\$//")
+  [ "$g_avant" != "$2" ] || return 0
+  g_tmp=$(mktemp "$1.XXXXXX")
+  grep -v '^[[:space:]]*DOSSIER_COMPOSE[[:space:]]*=' "$1" > "$g_tmp" || true
+  finir_ligne "$g_tmp"
+  echo "DOSSIER_COMPOSE=$2" >> "$g_tmp"
+  chmod 0644 "$g_tmp"
+  mv -f "$g_tmp" "$1"
+  echo "Dossier du compose changé dans $1 : $2 (avant : ${g_avant:-aucun})"
+}
+
+# finir_ligne FICHIER : ajoute le retour à la ligne final s'il manque ; sinon la
+# ligne ajoutée ensuite se collerait à la dernière.
+finir_ligne() { [ -z "$(tail -c 1 "$1")" ] || echo >> "$1"; }
+
+# ajouter_env FICHIER NOM VALEUR : seulement si NOM n'y est pas.
+ajouter_env() {
+  grep -q "^$2=" "$1" && return 0
+  finir_ligne "$1"
+  echo "$2=$3" >> "$1"
+}
+# --- fin reglages
+
 CONF=/etc/mirador-maj-serveur.conf
 VERSION="" CLE="" CLE_DOUBLE="" DOSSIER="$(pwd)" DEPOT="prohand/mirador-stack" SANS_SIGNATURE=non
 while [ $# -gt 0 ]; do
@@ -167,6 +199,7 @@ dossier_visible() {
 # --- fin dossier_visible
 dossier_visible "$DOSSIER" || exit 1
 [ -f "$DOSSIER/docker-compose.yml" ] || [ -f "$DOSSIER/compose.yml" ] || { echo "pas de docker-compose.yml dans $DOSSIER" >&2; exit 1; }
+DOSSIER=$(dossier_simple "$DOSSIER")
 
 case "$(uname -m)" in
   x86_64) ARCH=amd64 ;;
@@ -231,6 +264,7 @@ CONF
   echo "Réglages écrits : /etc/mirador-maj-serveur.conf"
 else
   echo "Réglages gardés : /etc/mirador-maj-serveur.conf"
+  garder_dossier "$CONF" "$DOSSIER"
 fi
 if [ -n "$CLE_DOUBLE" ]; then
   ajouter_cle "$CONF" "$CLE_DOUBLE"
@@ -240,8 +274,8 @@ fi
 # 5. .env du compose : version en service et image.
 ENV="$DOSSIER/.env"
 [ -f "$ENV" ] || install -o root -g root -m 0600 /dev/null "$ENV"
-grep -q '^MIRADOR_VERSION=' "$ENV" || echo "MIRADOR_VERSION=$VERSION" >> "$ENV"
-grep -q '^MIRADOR_IMAGE=' "$ENV" || echo "MIRADOR_IMAGE=ghcr.io/${DEPOT%%/*}/mirador-server:$VERSION" >> "$ENV"
+ajouter_env "$ENV" MIRADOR_VERSION "$VERSION"
+ajouter_env "$ENV" MIRADOR_IMAGE "ghcr.io/${DEPOT%%/*}/mirador-server:$VERSION"
 chmod 0600 "$ENV"
 
 # 6. Unités systemd, écrites ici (revue du 28/11 : avant, téléchargées depuis
