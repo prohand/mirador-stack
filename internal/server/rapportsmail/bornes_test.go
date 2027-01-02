@@ -86,7 +86,10 @@ func TestBornes(t *testing.T) {
 		runtime.ReadMemStats(&apres)
 		mo := (apres.TotalAlloc - avant.TotalAlloc) >> 20
 		t.Logf("%s : %d octets reçus, %d Mo, %v, %v", nom, len(b), mo, time.Since(debut).Round(time.Millisecond), err)
-		if err == nil || mo > 100 || time.Since(debut) > 5*time.Second {
+		// Mémoire demandée en tout, pas le pic : 60 Mo au plus dans le vrai
+		// programme, 103 sous le détecteur d'accès concurrents de la CI (-race),
+		// 500 à 1 000 avant la correction.
+		if err == nil || mo > 150 || time.Since(debut) > 5*time.Second {
 			t.Errorf("%s : %d rapports, %d Mo", nom, len(l), mo)
 		}
 	}
