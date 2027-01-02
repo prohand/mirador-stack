@@ -95,6 +95,10 @@ type Options struct {
 type Magasin struct {
 	opt Options
 
+	// ecriture : une écriture à la fois, copie des compteurs comprise (SPEC § 625).
+	// Sinon une page qui attendait la base remettait son total, plus ancien, sur
+	// celui de la boucle : l'heure finie gardait un total trop petit.
+	ecriture sync.Mutex
 	mu       sync.Mutex
 	minutes  [60]*seau
 	heure    *seau
@@ -479,6 +483,8 @@ func (m *Magasin) Ecrire(ctx context.Context, force bool) {
 	if m.opt.DB == nil {
 		return
 	}
+	m.ecriture.Lock()
+	defer m.ecriture.Unlock()
 	maintenant := m.opt.Maintenant()
 	finies, enCours := m.prendre(maintenant, force)
 	if enCours != nil {
