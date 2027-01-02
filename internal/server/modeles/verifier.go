@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/distant"
@@ -28,6 +29,11 @@ func VerifierDocument(doc []byte) error {
 	a, err := distant.Appliquer(base, d)
 	if err != nil {
 		return err
+	}
+	// L'agent relève un rythme lent plus rapide que l'autre (fichier local
+	// inconnu ici) : à la saisie, c'est une erreur, à dire.
+	if d.IntervalleLent != nil && time.Duration(*d.IntervalleLent) < a.Intervalle {
+		return fmt.Errorf("intervalle des données lentes %s : au moins %s (l'intervalle de collecte)", time.Duration(*d.IntervalleLent), a.Intervalle)
 	}
 	// Revue du 19/12, SPEC § 245 : au-delà de 1 min, les courbes et les
 	// alertes se trompent (l'agent l'accepte encore pour les anciens

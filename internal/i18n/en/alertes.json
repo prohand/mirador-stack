@@ -599,6 +599,7 @@
   "interface qui a aussi une IPv4 privée, ou réseau de type LAN dans l'IPAM": "interface that also has a private IPv4, or LAN-type network in IPAM",
   "intervalle %s hors bornes (%s à %s)": "interval %s out of bounds (%s to %s)",
   "intervalle de collecte %s : 1 min au plus (au-delà, courbes et alertes faussées)": "collection interval %s: 1 min at most (beyond that, graphs and alerts are wrong)",
+  "intervalle des données lentes %s : au moins %s (l'intervalle de collecte)": "slow data interval %s: at least %s (the collection interval)",
   "Intégration %s en erreur ou sans nouvelles depuis 15 min": "Integration %s in error or silent for 15 min",
   "Intégration en erreur": "Integration in error",
   "IP publique (LAN)": "Public IP (LAN)",
