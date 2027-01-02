@@ -105,6 +105,9 @@ type stockageSauv struct {
 	// Dernière vérification et dernier nettoyage (garbage collection) du
 	// datastore, lus dans les tâches PBS (retour du 17/12) ; nil : aucun.
 	Verif, GC *entretienSauv
+	// Dernier élagage (prune, SPEC § 627) ; nil : aucun vu sur ce datastore.
+	// Jamais « absent » : Proxmox VE peut supprimer lui-même les vieilles copies.
+	Elagage *entretienSauv
 }
 
 // entretienSauv : dernière tâche d'entretien d'un datastore.
@@ -189,6 +192,9 @@ type vueSauvegardes struct {
 	MachinesSans    []machineSansSauv
 	MachinesExclues []machineSansSauv
 	Stockages       []stockageSauv
+	// Entretien des datastores PBS (SPEC § 627).
+	Entretiens      []ligneEntretien
+	BilanEntretiens []bilanEntretien
 	// Dernière copie par VM ou machine (SPEC § 236.10), après recherche.
 	Copies        []copieVM
 	NbCopiesVM    int  // avant recherche et limite
@@ -553,7 +559,11 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 		u := t - libre[k]
 		s := stockageSauv{Machine: k.m, Nom: k.ds, Outil: premierTexte(outil[k], "Proxmox Backup Server"), Total: q.V(tailleGrande(t)), Utilise: q.V(tailleGrande(u)),
 			Pct: int(math.Round(100 * u / t)), GroupesEnRetard: retards[k], S3: s3[k],
-			Verif: completer(k, taches.EntretienVerif, verifAncienne), GC: completer(k, taches.EntretienGC, gcAncien)}
+			Verif: completer(k, taches.EntretienVerif, verifAncienne), GC: completer(k, taches.EntretienGC, gcAncien),
+			Elagage: completer(k, taches.EntretienElagage, elagageAncien)}
+		if s.Elagage != nil && s.Elagage.Absent {
+			s.Elagage = nil
+		}
 		switch {
 		case s.S3:
 			s.Classe = "" // cache : jamais en rouge
@@ -731,6 +741,8 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 	}
 	d.NbSans = len(d.SansSauvegarde) + len(d.MachinesSans)
 	d.Stockages = c.stockagesSauv(ctx, q, dt.det)
+	d.Entretiens = entretiensPBS(q, dt, invites)
+	d.BilanEntretiens = bilansEntretien(d.Entretiens)
 	d.Rapport, d.Jours = c.lireRapportSauv(ctx), joursResume
 	copies := c.copiesSauv(ctx, q, dt.det)
 	d.HorsSite = c.horsSite(ctx, copies, toutes, dt.hist, d.Stockages, cv, parc.site, q.t)

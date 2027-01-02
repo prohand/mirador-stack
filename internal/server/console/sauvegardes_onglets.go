@@ -46,9 +46,9 @@ func tuilesSauvL(d *vueSauvegardes, l i18n.Langue) {
 	var grave, att int
 	for _, s := range d.Stockages {
 		switch {
-		case s.PleinBientot, s.Verif != nil && !s.Verif.Absent && !s.Verif.OK, s.GC != nil && !s.GC.Absent && !s.GC.OK:
+		case s.PleinBientot, s.Verif != nil && !s.Verif.Absent && !s.Verif.OK, s.GC != nil && !s.GC.Absent && !s.GC.OK, s.Elagage != nil && !s.Elagage.OK:
 			grave++
-		case s.GroupesEnRetard > 0, s.Verif != nil && (s.Verif.Absent || s.Verif.Ancien), s.GC != nil && (s.GC.Absent || s.GC.Ancien):
+		case s.GroupesEnRetard > 0, s.Verif != nil && (s.Verif.Absent || s.Verif.Ancien), s.GC != nil && (s.GC.Absent || s.GC.Ancien), s.Elagage != nil && s.Elagage.Ancien:
 			att++
 		}
 	}

@@ -289,7 +289,7 @@ func pucesTacheL(l i18n.Langue, r taches.Releve) []puceTache {
 			cl = "er"
 		}
 		// Noms écrits par l'agent (« Place libérée »…) : traduits s'ils sont au catalogue.
-		out = append(out, puceTache{i18n.T(l, x.Nom) + deuxPointsOutils(l) + x.Valeur, cl})
+		out = append(out, puceTache{i18n.T(l, x.Nom) + deuxPointsOutils(l) + valeurPBS(l, x.Valeur), cl})
 	}
 	if r.Stockage != "" {
 		out = append(out, puceTache{i18n.T(l, "vers") + " " + r.Stockage, ""})

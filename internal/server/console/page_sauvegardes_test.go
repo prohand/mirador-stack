@@ -128,8 +128,10 @@ func TestPageSauvegardes(t *testing.T) {
 		!strings.Contains(stock[i:min(len(stock), i+1500)], `>aucune vue</span>`) {
 		t.Error("stockage S3 : nettoyage non retrouvé ou vérification absente non signalée")
 	}
+	// Partie « Sauvegardes » : « Stockage » les montre exprès (SPEC § 627).
+	avantStock, _, _ := strings.Cut(page, `data-panneau-onglet="stockage"`)
 	for _, absent := range []string{"garbage_collection", "verificationjob"} {
-		if strings.Contains(page, absent) {
+		if strings.Contains(avantStock, absent) {
 			t.Errorf("entretien PBS proposé comme sauvegarde : %q", absent)
 		}
 	}
