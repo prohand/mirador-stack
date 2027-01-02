@@ -13,7 +13,8 @@ import (
 //   - à la première ouverture, lecture à partir de la fin (pas de relecture
 //     du passé, pas de pic de charge au démarrage) ;
 //   - rotation (le chemin désigne un autre fichier) : fin de l'ancien
-//     fichier lue, puis le nouveau depuis le début ;
+//     fichier lue (en plusieurs passages s'il en reste beaucoup), puis le
+//     nouveau depuis le début ;
 //   - troncature (taille plus petite que la position) : reprise au début.
 //
 // Seulement des fichiers ordinaires ; un lien symbolique n'est pas suivi.
@@ -49,7 +50,9 @@ func (s *suiviFichier) lire(ligne func(string)) error {
 	}
 	// Rotation : le chemin désigne un autre fichier. On finit l'ancien.
 	if st, err := os.Lstat(s.chemin); err == nil && !os.SameFile(st, s.info) && st.Mode().IsRegular() {
-		_ = s.lireBloc(ligne)
+		if fini, err := s.lireBloc(ligne); err == nil && !fini {
+			return nil // la suite de l'ancien au passage suivant
+		}
 		s.fermer()
 		if err := s.ouvrir(); err != nil {
 			return err
@@ -63,7 +66,8 @@ func (s *suiviFichier) lire(ligne func(string)) error {
 			return err
 		}
 	}
-	return s.lireBloc(ligne)
+	_, err := s.lireBloc(ligne)
+	return err
 }
 
 // ouvrir : fichier ordinaire seulement ; à la fin la première fois, au
@@ -100,8 +104,9 @@ func (s *suiviFichier) ouvrir() error {
 	return nil
 }
 
-// lireBloc : lit jusqu'à la fin (au plus maxParPassage) et découpe les lignes.
-func (s *suiviFichier) lireBloc(ligne func(string)) error {
+// lireBloc : lit jusqu'à la fin (au plus maxParPassage) et découpe les
+// lignes. Vrai : plus rien à lire pour l'instant.
+func (s *suiviFichier) lireBloc(ligne func(string)) (bool, error) {
 	if s.tampon == nil {
 		s.tampon = make([]byte, tailleBloc)
 	}
@@ -114,14 +119,14 @@ func (s *suiviFichier) lireBloc(ligne func(string)) error {
 			s.decouper(s.tampon[:n], ligne)
 		}
 		if err == io.EOF || n == 0 {
-			return nil
+			return true, nil
 		}
 		if err != nil {
 			s.fermer()
-			return err
+			return false, err
 		}
 	}
-	return nil
+	return false, nil
 }
 
 // decouper : lignes complètes ; une ligne plus longue que LongueurMax est
