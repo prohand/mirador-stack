@@ -659,8 +659,16 @@ func (s *Suivi) Active(ip string, t time.Time) *Decision {
 		return nil
 	}
 	a = a.Unmap().WithZone("")
-	if i, ok := x.parIP[a.String()]; ok {
+	if i, ok := x.parIP[a.String()]; ok && x.liste[i].Fin > t.Unix() {
 		voir(i)
+	} else if ok {
+		// L'index garde une décision par adresse. Elle vient de finir : une
+		// autre (captcha) court peut-être encore. Rare, une minute au plus.
+		for j := range x.liste {
+			if x.liste[j].Valeur == a.String() {
+				voir(j)
+			}
+		}
 	}
 	for _, p := range x.plages {
 		if p.p.Contains(a) {

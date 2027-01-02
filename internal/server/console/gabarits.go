@@ -558,6 +558,7 @@ func fonctionsFR() template.FuncMap {
 			return t
 		},
 		// majuscule : accepte aussi un texte traduit ({{majuscule (t "…")}}).
+		"valeurCourte": valeurCourte,
 		"majuscule": func(v any) any {
 			switch s := v.(type) {
 			case template.HTML:

@@ -145,8 +145,9 @@ jobs:
           # en échec donnait une CI verte, et la version pouvait être publiée
           # (release.yml ne regarde que le dernier commit).
           if [ "$BRANCHE" = refs/heads/main ] && [ "$EVENEMENT" = push ] && [ "$code$windows$interface" != truetruetrue ]; then
-            reussies=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$base&status=success" --jq .total_count || echo 0)
-            if [ "$reussies" = 0 ]; then
+            reussies=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$base&status=success" --jq .total_count) || reussies=0
+            # Ni un nombre, ni plus de zéro (GitHub en panne) : pas réussie.
+            if ! [[ "$reussies" =~ ^[1-9][0-9]*$ ]]; then
               echo "CI du commit précédent pas réussie : tout est relancé"
               code=true
               windows=true

@@ -3,7 +3,9 @@
 package console
 
 import (
+	"encoding/json"
 	"html"
+	"html/template"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -12,9 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/crowdsec/fausselapi"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/ipam"
 )
 
 // Seconde relecture du 02/01, pages et formulaires (SPEC § 615).
@@ -71,6 +75,7 @@ func TestFiltresGardes(t *testing.T) {
 	}
 	nav := regexp.MustCompile(`(?s)<nav class="filtres-maj".*?</nav>`).FindString(page("/updates?site=Paris"))
 	pageContient(t, nav, []string{`"/updates?site=Paris#machines"`, `etat=retard&site=Paris#machines`, "<b>2</b>"}, []string{"<b>3</b>"})
+	pageContient(t, page("/updates?site=Inconnu"), []string{`"/updates#machines"`, "<b>3</b>"}, nil)
 	pageContient(t, page("/items?q=web"), []string{`href="/items?q=web"`, `href="/items?sorte=machine&q=web"`}, nil)
 	pageContient(t, page("/machines?q=web&site=Paris&vue=liste"), []string{`<a href="/machines?vue=liste&site=Paris">Effacer</a>`}, nil)
 	pageContient(t, page("/tasks?filtre=probleme&q=zzz"), []string{"Aucune tâche ne correspond à la recherche."}, []string{`class="vide ok"`})
@@ -151,4 +156,36 @@ func TestUniFiIntervalleGarde(t *testing.T) {
 		"utilisateur": {"lecture"}, "secret": {"mot-de-passe-unifi"}, "empreinte": {strings.Repeat("ab", 32)}, "intervalle": {"2m"}, "code": {b.code(secret)}})
 	_, corps, _ := b.get(c, "/machines/collecteur-lan")
 	pageContient(t, corps, []string{`name="intervalle" size="5" placeholder="60s" value="2m0s"`}, nil)
+}
+
+// IPAM illisible : le schéma réseau le dit ; « désactivé » serait faux, et
+// n'est pas gardé en mémoire.
+func TestSchemaIpamIllisible(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	b.executer(t, `INSERT INTO reglages(cle, valeur, modifie_le) VALUES (?1, '{"actif":', 1) ON CONFLICT(cle) DO UPDATE SET valeur = '{"actif":'`, ipam.Cle)
+	b.c.ipamCourant.Store(0)
+	_, corps, _ := b.get(c, "/network-map?vue=logique")
+	pageContient(t, html.UnescapeString(corps), []string{"n'ont pas pu être lues"}, []string{"désactivé pour l'instant"})
+	r := ipam.Defaut()
+	r.Actif = true
+	brut, _ := json.Marshal(r)
+	b.executer(t, `UPDATE reglages SET valeur = ? WHERE cle = ?`, string(brut), ipam.Cle)
+	_, corps, _ = b.get(c, "/network-map?vue=logique")
+	pageContient(t, html.UnescapeString(corps), nil, []string{"n'ont pas pu être lues", "désactivé pour l'instant"})
+}
+
+// Valeurs abrégées : virgule en français, point en anglais ; la fiche d'une
+// alerte et celle d'une règle passent par ces fonctions.
+func TestValeurCourteAnglais(t *testing.T) {
+	for l, attendu := range map[i18n.Langue]string{i18n.FR: "12,3 k 12,3 k", i18n.EN: "12.3 k 12.3 k"} {
+		var b strings.Builder
+		if err := template.Must(template.New("").Funcs(fonctions(l)).Parse(`{{valeurCourte 12345.0}} {{valeur "12,3 k"}}`)).Execute(&b, nil); err != nil || b.String() != attendu {
+			t.Errorf("%s : %q %v", l, b.String(), err)
+		}
+	}
+	p := gabaritsPages(t)
+	if !strings.Contains(p["gabarits/pages/alerte.html"], "{{valeur .Valeur}}") || !strings.Contains(p["gabarits/pages/regle.html"], "{{valeurCourte .ValeurMax}}") {
+		t.Error("valeur écrite sans passer par la langue")
+	}
 }

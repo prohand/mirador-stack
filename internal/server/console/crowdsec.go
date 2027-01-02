@@ -141,7 +141,7 @@ type alerteCS struct {
 	crowdsec.Alerte
 	PageIP  bool
 	Actif   bool   // encore bannie
-	Par     string // ce qui est banni : elle-même, ou une plage autour
+	BanSous string // ce qui est banni : elle-même, ou une plage autour
 	Mesure  string // si ce n'est pas un bannissement : « captcha »
 	Serveur string // s'il y en a plusieurs
 }
@@ -478,7 +478,7 @@ func (c *Console) enCoursCS(ip string, t time.Time) (oui bool, mesure, par strin
 
 func (c *Console) vueAlerteCS(a crowdsec.Alerte, t time.Time) alerteCS {
 	x := alerteCS{Alerte: a, PageIP: adressePubliqueCS(a.Valeur), Serveur: c.nomServeurCS(a.Serveur())}
-	x.Actif, x.Mesure, x.Par = c.enCoursCS(a.Valeur, t)
+	x.Actif, x.Mesure, x.BanSous = c.enCoursCS(a.Valeur, t)
 	return x
 }
 

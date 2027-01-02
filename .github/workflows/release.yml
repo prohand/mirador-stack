@@ -53,7 +53,7 @@ on:
         required: true
         type: string
       brouillon:
-        description: "Release en brouillon (à publier ensuite à la main)"
+        description: "Release en brouillon (à publier ensuite à la main ; l'image ne prend pas « latest »)"
         type: boolean
         default: false
 

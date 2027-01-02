@@ -310,7 +310,7 @@ func TestTampon(t *testing.T) {
 	vieux := time.Date(2026, 3, 4, 5, 6, 0, 0, time.Local)
 	_ = os.Chtimes(filepath.Join(d, "2.lot"), vieux, vieux)
 	e := etape(t, Lancer(context.Background(), o), "Tampon")
-	if e.Etat != Attention || !strings.Contains(e.Detail, "3 lot(s)") || !strings.Contains(e.Detail, "6 Kio") || !strings.Contains(e.Detail, "04/03 05:06") {
+	if e.Etat != Attention || !strings.Contains(e.Detail, "3 lot(s)") || !strings.Contains(e.Detail, "6 Ko") || !strings.Contains(e.Detail, "04/03 05:06") {
 		t.Errorf("tampon : %v %q", e.Etat, e.Detail)
 	}
 }

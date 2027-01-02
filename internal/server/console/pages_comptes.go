@@ -342,6 +342,9 @@ func (c *Console) pageUtilisateurs(q *req) {
 	c.rendre(q, "utilisateurs", "Utilisateurs", "reglages", d)
 }
 
+// gesteMDP : changer le mot de passe d'un compte.
+const gesteMDP = "mot_de_passe"
+
 // postUtilisateur : toutes les actions sur les comptes. Sensibles (brief :
 // « changement de sécurité ») : code 2FA de l'admin demandé à chaque fois.
 func (c *Console) postUtilisateur(q *req) {
@@ -359,9 +362,10 @@ func (c *Console) postUtilisateur(q *req) {
 	memeRole := action == "role" && cible.Nom != "" && q.r.PostFormValue("role") == cible.Role
 	err := c.verifierCodeFrais(q)
 	if action == "role" && q.r.PostFormValue("mot_de_passe") != "" && err == nil {
-		if action = "mot_de_passe"; !memeRole {
+		if !memeRole {
 			err = errors.New("rôle et mot de passe : changer l'un, puis l'autre")
 		}
+		action = gesteMDP
 	}
 	if err == nil {
 		switch action {
@@ -439,7 +443,7 @@ func (c *Console) postUtilisateur(q *req) {
 			if lien {
 				ok = "mot de passe provisoire posé ; 2FA, codes de secours, passkeys et lien de connexion unique supprimés : la personne recrée sa 2FA à sa prochaine connexion"
 			}
-		case "mot_de_passe":
+		case gesteMDP:
 			err = auth.DefinirMotDePasse(ctx, c.db, nom, q.r.PostFormValue("mot_de_passe"), q.qui(), ip, q.t)
 			ok = "mot de passe changé, sessions de ce compte fermées"
 			// Revue du 28/11 : case « effacer aussi les passkeys et codes de

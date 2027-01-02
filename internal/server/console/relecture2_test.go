@@ -176,6 +176,17 @@ func TestCrowdsecRelecture(t *testing.T) {
 	if x := s.Active("203.0.113.66", t0); x == nil || x.Genre != "ban" {
 		t.Errorf("captcha préféré : %+v", x)
 	}
+	// Le bannissement fini, le captcha est trouvé sans attendre la prochaine
+	// lecture.
+	if x := s.Active("203.0.113.66", t0); x != nil {
+		if y := s.Active("203.0.113.66", time.Unix(x.Fin+1, 0)); y == nil || y.Genre != "captcha" {
+			t.Errorf("captcha après le bannissement : %+v", y)
+		}
+	}
+	// Débannie : son alerte dit « a été bannie », pas « pas bannie ».
+	envoyer(url.Values{"action": {"debannir"}, "cible": {"203.0.113.66"}})
+	envoyer(url.Values{"action": {"debannir"}, "cible": {"192.0.2.0/24"}})
+	pageContient(t, page(cheminCrowdsec+"?vue=alertes&ip=203.0.113.66"), []string{">a été bannie<"}, []string{">pas bannie<"})
 }
 
 // Une durée énorme débordait et redevenait courte.

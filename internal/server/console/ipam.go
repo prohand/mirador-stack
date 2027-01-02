@@ -51,9 +51,12 @@ func (c *Console) ipamActif(ctx context.Context) bool {
 	case 2:
 		return true
 	}
-	actif := ipam.Actif(ctx, c.db)
-	c.retenirIpam(actif)
-	return actif
+	reg, err := ipam.Lire(ctx, c.db)
+	if err != nil {
+		return false // pas gardé : relu à la prochaine page
+	}
+	c.retenirIpam(reg.Actif)
+	return reg.Actif
 }
 
 func (c *Console) retenirIpam(actif bool) {

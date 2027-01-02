@@ -2064,6 +2064,9 @@ func (c *Console) pageMisesAJour(q *req) {
 	}
 	d.Site = strings.TrimSpace(q.r.URL.Query().Get("site"))
 	d.Listes = c.lireListes(ctx)
+	if !slices.Contains(d.Listes.Sites, d.Site) {
+		d.Site = "" // site inconnu : tout le parc, comme le choix « Tous » montré
+	}
 	if dep, err := flotte.LireDeploiement(ctx, c.db); err == nil && dep != nil {
 		d.Deploiement, d.Vagues = dep, flotte.EtatsVagues(dep, d.Machines, q.t)
 		// La dernière vague est tout le parc : elle a les machines de toutes.

@@ -38,7 +38,7 @@
 {{/* Seulement ce qui dit quelque chose (SPEC § 567) : ni deux fois la même heure, ni « Fin : — », ni « Prise en charge : Non ». */}}<tr><th>{{t "Condition vraie depuis"}}</th><td>{{date $a.Debut}}</td></tr>
 {{if ne (date $a.Debut) (date $a.ActiveLe)}}<tr><th>{{t "Passée en alerte"}}</th><td>{{date $a.ActiveLe}}</td></tr>{{end}}
 {{if not $a.Fin.IsZero}}<tr><th>{{t "Fin"}}</th><td>{{date $a.Fin}}</td></tr>{{end}}
-{{with .D.Valeurs}}<tr><th>{{t "Valeur"}}</th><td>{{range $i, $v := .}}{{if $i}} · {{end}}{{with .Quand}}<small class="doux">{{t .}}</small> {{end}}{{.Valeur}}{{with $.D.Unite}} {{t .}}{{end}}{{end}}</td></tr>{{end}}
+{{with .D.Valeurs}}<tr><th>{{t "Valeur"}}</th><td>{{range $i, $v := .}}{{if $i}} · {{end}}{{with .Quand}}<small class="doux">{{t .}}</small> {{end}}{{valeur .Valeur}}{{with $.D.Unite}} {{t .}}{{end}}{{end}}</td></tr>{{end}}
 {{if and .D.Evenement .D.Evenement.SeFerme}}<tr><th>{{t "Fin prévue"}}</th><td>{{.D.Evenement.SeFerme}}</td></tr>{{else}}{{with .D.Prochain}}<tr><th>{{t "Prochain contrôle"}}</th><td><span class="prochain-controle-page" data-court data-prochain="{{.Dans}}" data-tous="{{.Tous}}">{{tf "dans %s" .Texte}}</span> <small class="doux">{{tf "(règle évaluée toutes les %s)" (duree .Intervalle)}}</small></td></tr>{{end}}{{end}}
 {{with $a.Resume}}<tr><th>{{t "Résumé"}}</th><td>{{avecFiches (t .)}}</td></tr>{{end}}{{with .D.Raison}}<tr><th>{{t "Raison"}}</th><td><strong>{{message .}}</strong></td></tr>{{end}}{{with .D.CauseRegroupee}}<tr><th>{{t "Conteneurs impactés"}}</th><td>{{.}}</td></tr>{{end}}
 {{with $a.Description}}<tr><th>{{t "Description"}}</th><td>{{avecFiches (t .)}}</td></tr>{{end}}

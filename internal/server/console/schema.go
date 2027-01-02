@@ -312,7 +312,9 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 		return donneesSchema{}, e, false
 	}
 	var donnees *ipam.Donnees
-	ipamRate := false // lecture en panne : à ne pas confondre avec « désactivé »
+	// Lecture en panne : à ne pas confondre avec « désactivé ». Réglage pas
+	// encore en mémoire après ipamActif : il n'a pas pu être lu.
+	ipamRate := !ipamOK && c.ipamCourant.Load() == 0
 	if ipamOK {
 		reg, err := ipam.Lire(ctx, c.db)
 		if err == nil && reg.Actif {
@@ -337,6 +339,9 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 	// quoi dessiner pour ce site ; sans vue demandée, le premier d'entre
 	// eux. Rien nulle part : tous les onglets, chacun dit quoi faire.
 	dispo := c.vuesDisponibles(q, e.site, ms, donnees)
+	if ipamRate && len(dispo) > 0 {
+		dispo["logique"] = true // l'onglet reste, et dit la panne
+	}
 	if e.vue == "" {
 		e.vue = "hebergement"
 		if ipamOK {

@@ -113,6 +113,7 @@
         // Les scripts de la page remettent leur état (zoom du schéma réseau).
         document.dispatchEvent(new CustomEvent("mirador:recharge"));
         dernier = Date.now();
+        depuisOccupee = 0; // le prochain menu ouvert a de nouveau sa minute
         prochain = dernier + s * 1000;
         echec = false;
       })
