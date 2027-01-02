@@ -846,7 +846,7 @@ func (c *Console) pageSauvegardes(q *req) {
 }
 
 func (c *Console) sauvegardeIntrouvable(q *req) {
-	c.introuvable(q, "Sauvegarde introuvable", "reglages", "Cette sauvegarde n'est plus sur le serveur, ou l'adresse est fausse.", lienAide{"/settings/backup", "Sauvegarde de Mirador"})
+	c.introuvable(q, "Sauvegarde introuvable", "reglages", "Cette sauvegarde n'est plus sur le serveur, ou l'adresse est fausse.", lienAide{"/settings/backups", "Sauvegarde de Mirador"})
 }
 
 // telechargerSauvegarde : archive locale envoyée au navigateur (copie hors
