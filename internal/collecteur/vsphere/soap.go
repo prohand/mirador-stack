@@ -181,7 +181,7 @@ func (c *client) appel(ctx context.Context, corps string, v any) error {
 	// Lecture au fil de l'eau (une seule passe, sans copie de la réponse) :
 	// premier élément de <Body>, faute ou réponse. Au-delà de
 	// tailleMaxReponse, le XML coupé est illisible : errReponse.
-	d := xml.NewDecoder(io.LimitReader(resp.Body, tailleMaxReponse))
+	d := xml.NewDecoder(&balisesCourtes{r: io.LimitReader(resp.Body, tailleMaxReponse)})
 	premier, err := premierDuCorps(d)
 	if err != nil {
 		return errReponse
@@ -215,6 +215,32 @@ func (c *client) appel(ctx context.Context, corps string, v any) error {
 		return errReponse
 	}
 	return nil
+}
+
+// balisesCourtes : lecture arrêtée à une balise de plus de maxEgal attributs.
+// Le décodeur les garde tous en mémoire : 16 Mio d'attributs en prenaient
+// plusieurs centaines (SPEC § 625). Un « < » n'existe pas dans un attribut (le
+// décodeur le refuse), il suffit donc de compter les « = » depuis le dernier.
+type balisesCourtes struct {
+	r io.Reader
+	n int
+}
+
+const maxEgal = 10_000 // VMware en met trois par balise
+
+func (x *balisesCourtes) Read(p []byte) (int, error) {
+	n, err := x.r.Read(p)
+	for _, c := range p[:n] {
+		switch c {
+		case '<':
+			x.n = 0
+		case '=':
+			if x.n++; x.n > maxEgal {
+				return 0, errReponse
+			}
+		}
+	}
+	return n, err
 }
 
 // premierDuCorps : premier élément dans <soapenv:Body>.
