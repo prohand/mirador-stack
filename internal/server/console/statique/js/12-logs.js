@@ -191,7 +191,9 @@
   }
   function recevoir(lignes) {
     lignes.forEach(function (l) { dernier = Math.max(dernier, l.t); });
-    enAttente = enAttente.concat(lignes).slice(-2000); // borne mémoire
+    // Chaque lot arrive de la ligne la plus récente à la plus ancienne : le
+    // dernier lot passe devant. Borne mémoire : les 2 000 plus récentes.
+    enAttente = lignes.concat(enAttente).slice(0, 2000);
     vider();
   }
   function vider(force) {
