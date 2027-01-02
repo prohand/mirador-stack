@@ -133,6 +133,12 @@ type Serveur struct {
 // Chemins dans le dossier des données.
 func (s *Serveur) chemin(nom string) string { return filepath.Join(s.cfg.Donnees, nom) }
 
+// aDesRegles : des règles d'alerte sont déjà en base.
+func (s *Serveur) aDesRegles(ctx context.Context) bool {
+	var n int
+	return s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM regles)`).Scan(&n) == nil && n == 1
+}
+
 // Demarrer ouvre la base, applique les migrations, ouvre le stockage et les
 // écoutes.
 func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*Serveur, error) {
@@ -159,6 +165,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		return nil, fmt.Errorf("base : %w", err)
 	}
 	ouverts = append(ouverts, s.db.Close)
+	if base.Exclusive(ctx, s.db) {
+		s.journal.Error("disque plein : base ouverte sans pouvoir écrire. Les alertes partent, mais rien n'est enregistré. Libérez de la place, puis redémarrez le serveur")
+	}
 	copie, err := base.Migrer(ctx, s.db, s.chemin("sauvegardes"))
 	if err != nil {
 		return echec(err)
@@ -207,7 +216,11 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	} else if ok {
 		s.journal.Info("règle VMSansSauvegarde : invités exclus écartés")
 	}
-	if n, err := alertes.PoserDefauts(ctx, s.db, time.Now()); err != nil {
+	// Disque plein : le serveur démarre quand même avec les règles déjà en
+	// base, sinon plus aucune alerte ne part (SPEC § 625).
+	if n, err := alertes.PoserDefauts(ctx, s.db, time.Now()); base.DisquePlein(err) && s.aDesRegles(ctx) {
+		s.journal.Error("disque plein : règles par défaut non mises à jour", "erreur", err)
+	} else if err != nil {
 		return echec(fmt.Errorf("règles par défaut : %w", err))
 	} else if n > 0 {
 		journal.Info("règles d'alerte Mirador ajoutées", "nombre", n)
@@ -238,7 +251,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	}
 	// Règles des modèles de surveillance (SPEC § 24, § 27) : gérées par les
 	// modèles, remises à jour à chaque démarrage (choix « active » gardé).
-	if n, err := modeles.Synchroniser(ctx, s.db, "mirador", time.Now()); err != nil {
+	if n, err := modeles.Synchroniser(ctx, s.db, "mirador", time.Now()); base.DisquePlein(err) && s.aDesRegles(ctx) {
+		s.journal.Error("disque plein : règles des modèles non mises à jour", "erreur", err)
+	} else if err != nil {
 		return echec(fmt.Errorf("règles des modèles : %w", err))
 	} else if n > 0 {
 		journal.Info("règles des modèles de surveillance mises à jour", "nombre", n)
@@ -249,7 +264,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		MesureServeur: ingestion.NomReserve}); err != nil {
 		return echec(fmt.Errorf("moteur d'alertes : %w", err))
 	}
-	if _, err := notif.PoserDefauts(ctx, s.db, time.Now()); err != nil {
+	if _, err := notif.PoserDefauts(ctx, s.db, time.Now()); base.DisquePlein(err) {
+		s.journal.Error("disque plein : inhibitions par défaut non posées", "erreur", err)
+	} else if err != nil {
 		return echec(fmt.Errorf("inhibitions par défaut : %w", err))
 	}
 	// Un canal au réglage invalide ne bloque plus le démarrage (SPEC § 181
