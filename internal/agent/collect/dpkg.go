@@ -25,7 +25,8 @@ const (
 	cheminDpkgLog     = "/var/log/dpkg.log"
 	dureeInstallees   = 48 * time.Hour
 	maxInstallees     = 200
-	maxLectureDpkgLog = 4 << 20 // premier passage : 4 Mio de fin de fichier au plus
+	memeInstallation  = 10 * time.Minute // deux architectures d'un même paquet
+	maxLectureDpkgLog = 4 << 20          // premier passage : 4 Mio de fin de fichier au plus
 )
 
 type paquetInstalle struct {
@@ -76,13 +77,31 @@ func (j *journalDpkg) lire(maintenant time.Time) bool {
 	}
 	for sc.Scan() {
 		if p, ok := lireLigneDpkg(sc.Text()); ok && maintenant.Sub(p.le) < dureeInstallees {
-			j.liste = append(j.liste, p)
+			j.ajouter(p)
 			nouveau = nouveau || !premier
 		}
 	}
 	j.taille, j.modifie = fi.Size(), fi.ModTime()
 	j.menage(maintenant)
 	return nouveau
+}
+
+// ajouter : une seule entrée par paquet et versions (l'étiquette ne dit pas
+// l'architecture : « libc6:amd64 » et « libc6:i386 » donneraient deux fois la
+// même série). Mêmes versions à quelques secondes : la première heure reste ;
+// réinstallation plus tard : la nouvelle heure remplace l'ancienne.
+func (j *journalDpkg) ajouter(p paquetInstalle) {
+	for i, q := range j.liste {
+		if q.nom != p.nom || q.avant != p.avant || q.apres != p.apres {
+			continue
+		}
+		if p.le.Sub(q.le) < memeInstallation {
+			return
+		}
+		j.liste = append(j.liste[:i], j.liste[i+1:]...)
+		break
+	}
+	j.liste = append(j.liste, p)
 }
 
 // menage : installations de moins de 48 h, 200 au plus (les plus récentes).
