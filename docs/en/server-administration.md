@@ -747,6 +747,18 @@ waiting for it (HetrixTools or another) then warns you.
 The agents get a 503 too. They keep their data and send it again after the repair. Three series track these failures:
 `mirador_ecritures_echec_total{base}`, `mirador_logs_lignes_perdues_total` and `mirador_logs_blocs_abimes_total`.
 
+**Disk full at restart**: Mirador still starts with the rules it already has, and alerts are sent. Nothing is saved while
+space is missing. Free some space, then restart the container.
+
+### If the server's clock is wrong
+
+A forward jump of more than one hour is treated as doubtful. Mirador keeps the previous time, deletes nothing and sends you a
+message. It takes the new time when at least two machines report it, or when none reports the old one for 30 min.
+
+- Check the server's time with `timedatectl`, then turn synchronization back on.
+- If all your machines follow the same wrong time server, the wrong time may be accepted. Nothing is deleted for 24 h, and a
+  message warns you if metrics are dated in the future: restore the last backup made before that.
+
 ## Notification channels
 
 A channel is where the messages go: Telegram, ntfy, email… You can set everything in Settings › Notifications. On the command
