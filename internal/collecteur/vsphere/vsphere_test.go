@@ -255,7 +255,7 @@ func TestLectureComplete(t *testing.T) {
 	if _, err := c.Lire(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.operations(); got != "RetrievePropertiesEx,Login,CreateContainerView,RetrievePropertiesEx,ContinueRetrievePropertiesEx" {
+	if got := h.operations(); got != "RetrievePropertiesEx,RetrieveServiceContent,Login,CreateContainerView,RetrievePropertiesEx,ContinueRetrievePropertiesEx" {
 		t.Errorf("reprise : %s", got)
 	}
 	c.fermer()

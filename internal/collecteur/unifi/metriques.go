@@ -53,6 +53,13 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 	L := metrics.L
 	s := L("site_name", propre(site))
 	nomsAP := map[string]string{}
+	// Deux appareils du même nom sur un site donnaient les mêmes séries : le
+	// second n'était pas suivi. La fin de leur adresse MAC les distingue
+	// (SPEC § 625).
+	fois := map[string]int{}
+	for _, a := range d.Appareils[:min(len(d.Appareils), maxAppareils)] {
+		fois[propre(a.Nom)]++
+	}
 	for i, a := range d.Appareils {
 		if i >= maxAppareils || b.Len() >= plafond {
 			break
@@ -60,6 +67,9 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 		nom := propre(a.Nom)
 		if nom == "" {
 			nom = propre(a.Mac)
+		} else if fois[nom] > 1 && a.Mac != "" {
+			mac := propre(a.Mac)
+			nom = metrics.Propre(nom, 54) + " (" + mac[max(0, len(mac)-5):] + ")"
 		}
 		nomsAP[a.Mac] = nom
 		n, t := L("name", nom), L("type", propre(a.Type))
