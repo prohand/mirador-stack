@@ -70,7 +70,7 @@ qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien 
 {{$r := .D.R}}{{$c := $r.Canaux}}
 <h1>{{t "Notifications"}}</h1>
 {{template "onglets-reglages" (onglet $ "notifications")}}
-<form method="post" data-garde class="pile large" data-barre-enregistrer id="form-notif">{{template "csrf" .CSRF}}
+<form method="post" data-garde class="pile large" data-barre-enregistrer id="form-notif">{{template "csrf" .CSRF}}{{if .Admin}}{{template "entree-enregistre"}}{{end}}
 <section class="carte notif-etat" id="mode"><div class="entete-carte"><h2>{{ic "activite"}}{{t "État"}}</h2>{{if egal $r.Mode "actif"}}<span class="pastille ok">{{t "Envoi actif : les messages partent"}}</span>{{else}}<span class="pastille attention">{{t "Mode ombre : tout est calculé, rien n'est envoyé"}}</span>{{end}}
 {{if .Admin}}{{if egal $r.Mode "actif"}}<button name="action" value="mode:ombre" class="secondaire petit notif-mode" formnovalidate data-confirmer="{{t "Passer en mode ombre ? Plus aucun message ne partira."}}">{{t "Passer en ombre"}}</button>{{else}}<button name="action" value="mode:actif" class="petit notif-mode" formnovalidate>{{t "Activer l'envoi"}}</button>{{end}}{{end}}</div>
 <div class="notif-tuiles">

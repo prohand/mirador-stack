@@ -6,7 +6,7 @@
 {{with .D.Apercu}}<section class="apercu"><h2>{{ic "ecran"}}{{tf "Aperçu (toutes les machines, période %s) — pas encore enregistré" $t.Periode}}</h2>
 <div class="panneaux douze">{{template "panneau" .}}</div></section>{{end}}
 <section class="carte"><h2>{{ic "reglages"}}{{t "Panneau"}}</h2>
-<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="empreinte" value="{{.D.Empreinte}}"><input type="hidden" name="position" value="{{.D.Position}}">
+<form method="post" class="pile large">{{template "csrf" .CSRF}}{{template "entree-enregistre" "apercu"}}<input type="hidden" name="empreinte" value="{{.D.Empreinte}}"><input type="hidden" name="position" value="{{.D.Position}}">
 <div class="ligne">
 <label>{{t "Type"}} <select name="type">{{range $x := (liste "courbe" "chiffre" "barres" "tableau")}}<option value="{{$x}}" {{if egal $x $p.Type}}selected{{end}}>{{if egal $x "courbe"}}{{t "Courbe"}}{{else if egal $x "chiffre"}}{{t "Chiffre"}}{{else if egal $x "barres"}}{{t "Barres"}}{{else}}{{t "Tableau"}}{{end}}</option>{{end}}</select></label>
 <label>{{t "Titre"}} <input name="titre" value="{{$p.Titre}}" required maxlength="80" size="30"></label>

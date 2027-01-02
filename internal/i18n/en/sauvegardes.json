@@ -49,6 +49,7 @@
   "aucune machine pour l'instant": "no machine yet",
   "aucune sauvegarde connue": "no known backup",
   "Aucune sauvegarde en problème.": "No backup with a problem.",
+  "Aucune tâche ne correspond à la recherche.": "No job matches the search.",
   "Aucune sauvegarde ne correspond à la recherche.": "No backup matches the search.",
   "aucune sauvegarde suivie": "no backup tracked",
   "Aucune sauvegarde suivie pour l'instant. Suivre une sauvegarde détectée ci-dessous, ou en ajouter une (bouton en haut).": "No backup followed yet. Follow a detected backup below, or add one (button at the top).",

@@ -16,8 +16,8 @@
 #     SIGNÉS (amd64, arm64), serveur (sans Docker), mirador-release
 #     (Windows, Linux), SHA256SUMS ; Release GitHub avec notes générées
 #     depuis les pull requests ;
-#   - image : ghcr.io/prohand/mirador-server:X.Y.Z (et :latest pour une
-#     version finale) ;
+#   - image : ghcr.io/prohand/mirador-server:X.Y.Z (et :latest pour la
+#     version finale la plus récente, hors brouillon) ;
 # puis signature de l'image : son empreinte (sha256:…) est signée et jointe
 # à la Release (mirador-server-image-X.Y.Z.manifeste.json). C'est ce que
 # vérifie mirador-maj-serveur sur le VPS avant toute mise à jour depuis
@@ -80,6 +80,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       precedent: ${{ steps.version.outputs.precedent }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      latest: ${{ steps.version.outputs.latest }}
     steps:
       # fetch-depth 0 : tout l'historique, toutes les branches (origin/main)
       # et tous les tags.
@@ -106,6 +107,7 @@ jobs:
         id: version
         env:
           SAISIE: ${{ inputs.version }}
+          BROUILLON: ${{ inputs.brouillon }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
@@ -138,11 +140,20 @@ jobs:
           fi
           prerelease=false
           case "$v" in *-*) prerelease=true ;; esac
+          # Image « :latest » : la plus récente des versions finales. Ni un
+          # brouillon, ni un tag posé après coup sur une ancienne version
+          # (0.63.1 après 0.64.0) ne la prend.
+          latest=false
+          if [ "$prerelease" = false ] && [ "${BROUILLON:-false}" != true ]; then
+            finale=$( { git tag -l 'v*'; echo "$tag"; } | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+            [ "$finale" != "$tag" ] || latest=true
+          fi
           {
             echo "version=$v"
             echo "tag=$tag"
             echo "precedent=$precedent"
             echo "prerelease=$prerelease"
+            echo "latest=$latest"
           } >> "$GITHUB_OUTPUT"
           echo "### Version $tag (précédente : ${precedent:-aucune})" >> "$GITHUB_STEP_SUMMARY"
 
@@ -388,16 +399,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Étiquettes (X.Y.Z, et latest pour une version finale)
+      - name: Étiquettes (X.Y.Z, et latest pour la version finale la plus récente)
         id: etiquettes
         env:
           VERSION: ${{ needs.preparation.outputs.version }}
-          PRERELEASE: ${{ needs.preparation.outputs.prerelease }}
+          LATEST: ${{ needs.preparation.outputs.latest }}
         run: |
           set -eu
           base="ghcr.io/${GITHUB_REPOSITORY_OWNER}/mirador-server"
           tags="$base:$VERSION"
-          [ "$PRERELEASE" = true ] || tags="$tags,$base:latest"
+          [ "$LATEST" != true ] || tags="$tags,$base:latest"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
       - name: Construction et publication
         id: publication

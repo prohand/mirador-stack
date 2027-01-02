@@ -1024,8 +1024,10 @@ type donneesAgents struct {
 	Machines     []flotte.InfoMachine
 	Modeles      []string
 	Ligne, Masq  string
-	Groupes      []groupeAgents // groupes de configuration et leurs machines
-	Choix        []choixPortee  // liste « Portée » : par défaut, groupes, machines
+	Perso        string          // essai du masquage : expressions tapées
+	Decoches     map[string]bool // et modèles décochés
+	Groupes      []groupeAgents  // groupes de configuration et leurs machines
+	Choix        []choixPortee   // liste « Portée » : par défaut, groupes, machines
 }
 
 type porteeAgent struct{ Valeur, Titre string }
@@ -1195,6 +1197,11 @@ func (c *Console) postTestMasquage(q *req) {
 	d.Ligne = q.r.PostFormValue("ligne")
 	if len(d.Ligne) > 4096 {
 		d.Ligne = d.Ligne[:4096]
+	}
+	// Le formulaire revient tel qu'envoyé, à côté de son résultat.
+	d.Perso, d.Decoches = q.r.PostFormValue("perso"), map[string]bool{}
+	for _, m := range d.Modeles {
+		d.Decoches[m] = !slices.Contains(q.r.PostForm["modeles"], m)
 	}
 	m, err := logs.NewMasqueur(q.r.PostForm["modeles"], decouperListe(q.r.PostFormValue("perso"), "\n"))
 	if err != nil {

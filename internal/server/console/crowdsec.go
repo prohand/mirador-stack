@@ -444,6 +444,8 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 	}
 	d.CSV, d.JSON = avecValeurs("/crowdsec.csv", v), avecValeurs("/crowdsec.json", v)
 	debut, fin := d.decouper(v, len(l))
+	v.Del("bannir")
+	d.Ici = lienCS(v) // retour après « Débannir » : mêmes filtres, même page
 	for _, x := range l[debut:fin] {
 		d.Bans = append(d.Bans, c.vueBan(x))
 	}

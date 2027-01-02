@@ -7,7 +7,7 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 {{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 {{template "onglets-trafic-web" $d.Onglet}}
-{{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
+{{with $d.Erreur}}<p class="message erreur">{{majuscule (t .)}}.</p>{{end}}
 {{if $d.SansDetail}}<section class="carte"><p class="message">{{t "Chemins, adresses et requêtes coupés (réglage « Chemins, adresses et requêtes ») : les agents n'envoient pas les requêtes une à une."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p></section>
 {{else}}{{with $d.Direct}}
 <div class="rq" data-rq="{{.Flux}}" data-max="{{.DureeMax}}" data-rq-filtre="{{if $d.Filtree}}1{{end}}">

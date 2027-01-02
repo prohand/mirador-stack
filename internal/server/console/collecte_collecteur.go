@@ -45,6 +45,7 @@ type vueCollecte struct {
 	Pour, Ajout     string // Ajout : carte dont le formulaire d'ajout s'ouvre (snmp, unifi)
 	Modif           *config.CibleSNMP
 	ModifIntervalle string // « 30s » : intervalle du relevé modifié
+	UniFiIntervalle string // pareil, pour le contrôleur UniFi
 	// EmpreinteCourte : empreinte épinglée du contrôleur UniFi, abrégée.
 	EmpreinteCourte string
 	// Machines qui peuvent recevoir un relevé UniFi : toutes s'il n'y en a
@@ -295,6 +296,9 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 		}
 	}
 
+	if n.UniFi != nil && n.UniFi.Intervalle > 0 {
+		v.UniFiIntervalle = time.Duration(n.UniFi.Intervalle).String()
+	}
 	if n.UniFi != nil && len(n.UniFi.Empreinte) > 12 {
 		e := n.UniFi.Empreinte
 		v.EmpreinteCourte = e[:8] + "…" + e[len(e)-4:]

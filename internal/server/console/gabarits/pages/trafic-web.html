@@ -6,7 +6,7 @@
 {{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 <p class="sous bp-phrase">{{t "Ce que reçoivent vos serveurs web et proxys, d'après leurs journaux d'accès : requêtes par minute, codes de réponse, temps de réponse et volumes."}}</p>
-{{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
+{{with $d.Erreur}}<p class="message erreur">{{majuscule (t .)}}.</p>{{end}}
 {{with $d.Resume}}{{if or .ACorriger .Anciens}}<p class="message attention tw-bandeau">⚠ {{if .ACorriger}}<strong>{{tf "%d source(s) à corriger" .ACorriger}}</strong> ({{range $i, $n := .MachinesACorriger}}{{if $i}}, {{end}}{{$n}}{{end}}){{end}}{{if and .ACorriger .Anciens}} · {{end}}{{if .Anciens}}{{t "agents à mettre à jour (ils ne lisent aucun journal d'accès)"}}{{t " : "}}{{range $i, $n := .Anciens}}{{if $i}}, {{end}}{{$n}}{{end}}{{end}}. <a href="{{$d.Onglet.LienSources}}">{{t "Voir les sources"}} ›</a></p>{{end}}{{end}}
 <form method="get" action="/web-traffic" class="carte tw-filtres">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}
 <label><span>{{t "Machine"}}</span><select name="machine" data-envoyer><option value="">{{t "Toutes"}}</option>{{range $d.Machines}}<option value="{{.}}"{{if eq . $d.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label>
@@ -68,7 +68,7 @@
 {{template "carte-zoom" (dict "R" .Ronds "Maison" .Maison "Titre" (t "Vos serveurs"))}}</div>
 <p class="tw-legende-monde"><span class="g1"></span>{{t "peu"}}<span class="g5"></span>{{t "beaucoup"}}<span class="sep"></span><span class="mai"></span>{{t "vos serveurs"}}<span class="sep"></span>{{t "clic sur un pays : ses requêtes en direct"}}<span class="sep"></span>{{t "adresses privées non comptées ; nombres minimums, comme les classements"}}</p></section>{{end}}
 <section class="carte" id="classements" data-garder-place><h2>{{ic "graphique"}}{{t "Classements"}} <span class="sous">· {{.Titre}}</span></h2>
-{{with .Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{else}}{{if .Vide}}<p class="vide">{{t "Aucun classement reçu pour ces heures : les agents envoient ceux d'une heure une fois finie."}}</p>
+{{with .Erreur}}<p class="message erreur">{{majuscule (t .)}}.</p>{{else}}{{if .Vide}}<p class="vide">{{t "Aucun classement reçu pour ces heures : les agents envoient ceux d'une heure une fois finie."}}</p>
 {{else}}<div class="tw-grille twd-grille">{{range .Listes}}<div><h3>{{.Titre}}</h3><ol class="twd-rang">{{range .Entrees}}<li><span class="twd-nom{{if .Scan}} tw-att{{end}}" title="{{.Nom}}">{{with .Drapeau}}{{.}} {{end}}{{if .Client}}{{avecFiches .Nom}}{{else}}{{.Nom}}{{end}}{{if .Scan}} ⚠{{end}}</span>{{if .Lien}}<a class="twd-n" href="{{.Lien}}" title="{{t "ses requêtes en direct"}}">{{.N}}</a>{{else}}<span class="twd-n">{{.N}}</span>{{end}}</li>{{else}}<li class="doux">—</li>{{end}}</ol>{{with .Remarque}}<p class="sous">{{.}}</p>{{end}}</div>{{end}}</div>
 <p class="sous">{{t "Chaque agent envoie, par heure, les 20 premiers de chaque liste. Sur plusieurs heures, les nombres sont donc des minimums."}}</p>{{end}}{{end}}</section>{{end}}{{end}}
 {{end}}{{/* Desactive */}}

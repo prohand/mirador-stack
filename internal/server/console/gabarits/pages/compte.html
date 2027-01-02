@@ -1,6 +1,6 @@
 {{define "contenu"}}
 <h1>{{t "Mon compte"}}</h1>
-<p>{{t "Compte"}} <strong>{{.D.U.Nom}}</strong>{{t ", rôle"}} <strong>{{.D.U.Role}}</strong>{{tf ". Dernière connexion : %s." (dateS .D.U.ConnecteLe)}}</p>
+<p>{{t "Compte"}} <strong>{{.D.U.Nom}}</strong>{{t ", rôle"}} <strong>{{if egal .D.U.Role "admin"}}{{t "Admin"}}{{else}}{{t "Lecture"}}{{end}}</strong>{{tf ". Dernière connexion : %s." (dateS .D.U.ConnecteLe)}}</p>
 
 <section class="carte" id="langue">
 <h2>{{ic "globe"}}{{t "Langue"}}</h2>

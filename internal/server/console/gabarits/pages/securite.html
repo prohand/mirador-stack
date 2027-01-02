@@ -5,7 +5,7 @@
 <ul class="bilan">{{range .D.Bilan}}<li class="{{if .OK}}ok{{else}}attention{{end}}"><span class="signe" aria-hidden="true">{{if .OK}}✓{{else}}!{{end}}</span><span>{{t .Texte}}{{if .Lien}} — <a href="{{.Lien}}">{{if egal .Lien "#acces"}}{{t "voir"}}{{else}}{{t "ouvrir"}}{{end}}</a>{{end}}</span></li>{{end}}</ul>
 </section>
 
-<form method="post" action="/security" data-garde data-barre-enregistrer>
+<form method="post" action="/security" data-garde data-barre-enregistrer>{{template "entree-enregistre"}}
 {{template "csrf" .CSRF}}
 <div class="grille reglages-securite">
 <section class="carte"><div class="titre-icone"><span class="puce bleu"><svg class="icone"><use href="#i-horloge"></use></svg></span><h2>{{t "Sessions"}}</h2></div>

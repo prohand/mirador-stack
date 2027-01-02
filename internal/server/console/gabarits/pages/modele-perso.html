@@ -68,7 +68,7 @@
 
 {{define "regle-perso"}}{{$r := .R}}<fieldset class="pile regle-perso{{if not $r}} vide{{end}}">{{if not $r}}<legend>{{t "Nouvelle règle"}}</legend>{{end}}<div class="ligne">
 <label>{{t "Nom"}} <input name="r_nom" value="{{if $r}}{{$r.Nom}}{{end}}" size="24" {{if .RO}}disabled{{end}}></label>
-<label>{{t "Gravité"}} <select name="r_gravite" {{if .RO}}disabled{{end}}>{{range .D.Gravites}}<option{{if and $r (eq $r.Gravite .)}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>{{t "Gravité"}} <select name="r_gravite" {{if .RO}}disabled{{end}}>{{range .D.Gravites}}<option value="{{.}}"{{if and $r (eq $r.Gravite .)}} selected{{end}}>{{template "gravite-texte" .}}</option>{{end}}</select></label>
 <label>{{t "Pendant"}} <input name="r_pour" value="{{if $r}}{{$r.Pour}}{{end}}" size="5" placeholder="5m" {{if .RO}}disabled{{end}}></label>
 <label>{{t "Rythme"}} <input name="r_intervalle" value="{{if $r}}{{$r.Intervalle}}{{end}}" size="5" placeholder="1m" title="{{t "Rythme d'évaluation de la règle (10s à 1h). Vide : 1 min."}}" {{if .RO}}disabled{{end}}></label>
 <label>{{t "Marge de retour"}} <input name="r_marge" value="{{if $r}}{{if $r.MargeRetour}}{{seuil $r.MargeRetour}}{{end}}{{end}}" size="5" inputmode="decimal" title="{{t "Dans l'unité du seuil : l'alerte ne se ferme qu'une fois la valeur revenue de cette marge de l'autre côté du seuil. Vide : sans marge."}}" {{if .RO}}disabled{{end}}></label>

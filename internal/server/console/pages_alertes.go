@@ -5,7 +5,6 @@ package console
 import (
 	"context"
 	"errors"
-	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -75,6 +74,7 @@ type donneesAlertes struct {
 	Requete        template.URL // voir donneesLogs.Requete
 	RequeteFiltres template.URL
 	FiltreSur      filtreSur
+	SurJours       int // « 7 jours » d'une règle, gardé par les filtres
 	// HistoriqueOuvert : liste des alertes passées ouverte d'office (filtre
 	// ou page suivante demandés) ; sinon repliée, SPEC § 192 (sur
 	// téléphone, elle faisait de la page une trentaine d'écrans).
@@ -110,7 +110,7 @@ func (c *Console) pageAlertes(q *req) {
 	}
 	// Gravité : filtre aussi les alertes en cours (tuiles Critiques,
 	// Avertissements, Infos, SPEC § 182).
-	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, c.vueRetenue(q, auth.VueAlertes, v.Get("vue")), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
+	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, c.vueRetenue(q, auth.VueAlertes, v.Get("vue")), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f, SurJours: jours}
 	lu := f
 	if f.Machine != "" && (f.Machines == nil || len(f.Machines) > 0) {
 		lu.Machine, lu.Machines = "", c.nomsDe(f.Machine) // avec ses anciens noms (§ 285)
@@ -277,7 +277,7 @@ func (d donneesAlerte) Valeurs() []valeurAlerte {
 	if d.OuiNon {
 		return nil
 	}
-	n := func(v float64) string { return fmt.Sprintf("%.4g", v) }
+	n := valeurCourte // « 12,3 k », jamais « 1.234e+04 »
 	debut, haut, fin := n(d.A.ValeurDebut), n(d.A.ValeurMax), n(d.A.Valeur)
 	if debut == haut && haut == fin {
 		return []valeurAlerte{{"", fin}}

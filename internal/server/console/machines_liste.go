@@ -65,6 +65,8 @@ func (f filtresPage) Lien(cle, valeur string) string {
 		f.Vue = valeur
 	case "filtre":
 		f.Filtre = valeur
+	case "q":
+		f.Q = valeur
 	case "site":
 		f.Site = valeur
 	case "groupe":

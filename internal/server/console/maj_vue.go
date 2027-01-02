@@ -53,12 +53,16 @@ type vueMajParc struct {
 	DerniereImportee bool
 	Total, AJour     int
 	Retard, Echec    int
-	PctAJour         int
-	PctRetard        int
-	PctEchec         int
-	Filtre           string
-	Lignes           []ligneMaj
-	NomsEchecs       []string // machines en échec (« Réessayer les N échecs », SPEC § 141)
+	// Pareil pour le site choisi seulement (nombres des filtres) ; les
+	// quatre du dessus restent ceux du parc.
+	IciTotal, IciAJour  int
+	IciRetard, IciEchec int
+	PctAJour            int
+	PctRetard           int
+	PctEchec            int
+	Filtre              string
+	Lignes              []ligneMaj
+	NomsEchecs          []string // machines en échec (« Réessayer les N échecs », SPEC § 141)
 	// Déploiement : version proposée, étape en cours (0 : rien à faire,
 	// 1 importer, 2 essayer, 3 déployer, 4 fait), machine d'essai.
 	Deployer   string
@@ -140,14 +144,22 @@ func construireVueMaj(d *donneesMaj, filtre string) {
 		}
 		l.Etat = etatMaj(m, l.Cible)
 		l.Essai = l.CiblePropre && v.Deployer != "" && m.VersionCible == v.Deployer && v.Deployer != d.Cible
+		ici := 0 // du site choisi : les nombres des filtres suivent la liste
+		if d.Site == "" || strings.EqualFold(m.Site, d.Site) {
+			ici = 1
+		}
 		v.Total++
+		v.IciTotal += ici
 		switch l.Etat {
 		case majAJour:
 			v.AJour++
+			v.IciAJour += ici
 		case majEchec:
 			v.Echec++
+			v.IciEchec += ici
 		default:
 			v.Retard++
+			v.IciRetard += ici
 		}
 		if l.Essai && v.Essai == nil {
 			e := l
@@ -159,7 +171,7 @@ func construireVueMaj(d *donneesMaj, filtre string) {
 		if l.Etat == majEchec {
 			v.NomsEchecs = append(v.NomsEchecs, m.Nom)
 		}
-		if (filtre == "" || filtre == l.Etat || (filtre == majRetard && l.Etat == majEnCours)) && (d.Site == "" || strings.EqualFold(m.Site, d.Site)) {
+		if (filtre == "" || filtre == l.Etat || (filtre == majRetard && l.Etat == majEnCours)) && ici == 1 {
 			v.Lignes = append(v.Lignes, l)
 		}
 	}

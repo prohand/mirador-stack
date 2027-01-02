@@ -470,7 +470,7 @@ func (d *diag) serveur(ctx context.Context) {
 	fin := time.Now()
 	if err != nil {
 		if d.proxyURL != nil {
-			d.ajouter(erreurParProxy(err, d.u.Hostname()))
+			d.ajouter(erreurParProxy(err, d.u.Hostname(), port(d.u)))
 		} else {
 			d.ajouter(Etape{Nom: "Serveur", Etat: Echec, Detail: "pas de réponse : " + nettoyer(err.Error()),
 				Conseil: "vérifier le reverse proxy devant mirador-server"})
@@ -548,10 +548,10 @@ func etapeReponse(code int, texte, temps string) Etape {
 }
 
 // erreurParProxy : la requête n'aboutit pas à travers le proxy.
-func erreurParProxy(err error, hote string) Etape {
+func erreurParProxy(err error, hote, port string) Etape {
 	m := err.Error()
 	e := Etape{Nom: "Proxy", Etat: Echec, Detail: "le proxy n'ouvre pas la connexion vers " + hote + " : " + nettoyer(m),
-		Conseil: "autoriser " + hote + ":443 sur le proxy (CONNECT), ou vérifier son identifiant"}
+		Conseil: "autoriser " + hote + ":" + port + " sur le proxy (CONNECT), ou vérifier son identifiant"}
 	if strings.Contains(m, "certificate") || strings.Contains(m, "x509") {
 		return etapeErreurTLS(err, hote)
 	}
@@ -704,9 +704,9 @@ func duree(d time.Duration) string {
 func octets(n int64) string {
 	switch {
 	case n >= 1<<20:
-		return fmt.Sprintf("%.1f Mio", float64(n)/(1<<20))
+		return fmt.Sprintf("%.1f Mo", float64(n)/(1<<20))
 	case n >= 1<<10:
-		return fmt.Sprintf("%d Kio", n>>10)
+		return fmt.Sprintf("%d Ko", n>>10)
 	}
 	return fmt.Sprintf("%d octets", n)
 }
