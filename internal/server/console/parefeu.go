@@ -73,7 +73,10 @@ func (c *Console) postPareFeu(q *req, nom string) (string, error) {
 	if r.Lecture != fluxbloques.LectureNon && !r.Entrants && !r.Sortants {
 		return "", errors.New("cocher les entrants, les sortants, ou choisir « Ne pas lire »")
 	}
-	tous := lireReglagesPareFeu(ctx, c.db)
+	tous := map[string]fluxbloques.Reglage{}
+	if err := lireReglageSur(ctx, c.db, cleParefeu, &tous); err != nil {
+		return "", err
+	}
 	avant, _ := json.Marshal(tous[nom])
 	if n, d := r.Normaliser(), fluxbloques.ReglageDefaut(); n.Lecture == d.Lecture && len(n.Prefixes) == 0 &&
 		n.Entrants == d.Entrants && n.Sortants == d.Sortants && n.GarderLignes == d.GarderLignes {

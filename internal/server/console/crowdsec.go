@@ -87,8 +87,8 @@ func dureeEcrite(s string) (time.Duration, error) {
 		if !ok {
 			x, ok = unites[strings.TrimSuffix(u, "s")]
 		}
-		if d := time.Duration(n) * x; ok && n > 0 && d >= time.Minute && d <= crowdsec.DureeMax {
-			return d, nil
+		if ok && n > 0 && time.Duration(n) <= crowdsec.DureeMax/x { // avant de multiplier : 585 ans débordait
+			return time.Duration(n) * x, nil
 		}
 	}
 	return 0, errors.New("durée : un nombre et une unité, d'une minute à un an (12h, 3j, 2 semaines)")
@@ -141,6 +141,7 @@ type alerteCS struct {
 	crowdsec.Alerte
 	PageIP  bool
 	Actif   bool   // encore bannie
+	BanSous string // ce qui est banni : elle-même, ou une plage autour
 	Mesure  string // si ce n'est pas un bannissement : « captcha »
 	Serveur string // s'il y en a plusieurs
 }
@@ -443,6 +444,8 @@ func (c *Console) bansCrowdsec(q *req, d *donneesCrowdsec) {
 	}
 	d.CSV, d.JSON = avecValeurs("/crowdsec.csv", v), avecValeurs("/crowdsec.json", v)
 	debut, fin := d.decouper(v, len(l))
+	v.Del("bannir")
+	d.Ici = lienCS(v) // retour après « Débannir » : mêmes filtres, même page
 	for _, x := range l[debut:fin] {
 		d.Bans = append(d.Bans, c.vueBan(x))
 	}
@@ -460,18 +463,22 @@ func (c *Console) filtreCrowdsec(q *req, d *donneesCrowdsec) {
 	c.chercherCrowdsec(q, d, crowdsec.DansAlertes)
 }
 
-// enCoursCS : bannie en ce moment ; mesure : dite si c'est autre chose.
-func (c *Console) enCoursCS(ip string, t time.Time) (oui bool, mesure string) {
+// enCoursCS : bannie en ce moment ; mesure : dite si c'est autre chose ; par :
+// l'adresse ou la plage bannie, à débannir.
+func (c *Console) enCoursCS(ip string, t time.Time) (oui bool, mesure, par string) {
 	d := c.opt.Crowdsec.Active(ip, t)
-	if d != nil && d.Genre != "ban" {
+	if d == nil {
+		return false, "", ""
+	}
+	if d.Genre != "ban" {
 		mesure = d.Genre
 	}
-	return d != nil, mesure
+	return true, mesure, d.Valeur
 }
 
 func (c *Console) vueAlerteCS(a crowdsec.Alerte, t time.Time) alerteCS {
 	x := alerteCS{Alerte: a, PageIP: adressePubliqueCS(a.Valeur), Serveur: c.nomServeurCS(a.Serveur())}
-	x.Actif, x.Mesure = c.enCoursCS(a.Valeur, t)
+	x.Actif, x.Mesure, x.BanSous = c.enCoursCS(a.Valeur, t)
 	return x
 }
 
@@ -585,15 +592,25 @@ func (c *Console) csvCrowdsec(q *req) {
 		}
 		return ouiNon(q, b)
 	}
+	sur := func(s string) string { // « =1+1 » : protégé pour un tableur seulement
+		if enJSON {
+			return s
+		}
+		return csvSur(s)
+	}
 	nom, noms := "alertes", c.nomsCrowdsec()
 	quand := func(s int64) string { return time.Unix(s, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05") }
 	if q.r.URL.Query().Get("vue") == "bannissements" {
 		nom = "bannissements"
 		l, _ := c.bansChoisis(q, &d)
+		if d.ErrTexte != "" {
+			http.Error(q.w, q.T(d.ErrTexte), http.StatusBadRequest)
+			return
+		}
 		titres = []string{"Début", "Fin", "Genre", "Portée", "Adresse", "Pays", "Hébergeur", "Origine", "Scénario", "Machine", "CrowdSec"}
 		lignes = append(lignes, []string{"debut", "fin", "genre", "portee", "adresse", "pays", "hebergeur", "origine", "scenario", "machine", "crowdsec"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.Debut), quand(x.Fin), csvSur(x.Genre), csvSur(x.Portee), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Origine), csvSur(x.Scenario), csvSur(x.Machine), csvSur(noms[x.Serveur()])})
+			lignes = append(lignes, []string{quand(x.Debut), quand(x.Fin), sur(x.Genre), sur(x.Portee), sur(x.Valeur), x.Pays, sur(x.Reseau), sur(x.Origine), sur(x.Scenario), sur(x.Machine), sur(noms[x.Serveur()])})
 		}
 	} else {
 		c.filtreCrowdsec(q, &d)
@@ -609,7 +626,7 @@ func (c *Console) csvCrowdsec(q *req) {
 		titres = []string{"Date", "Scénario", "Adresse", "Pays", "Hébergeur", "Machine", "Cible", "Événements", "Bannie", "Simulée", "Message", "CrowdSec"}
 		lignes = append(lignes, []string{"date", "scenario", "adresse", "pays", "hebergeur", "machine", "cible", "evenements", "bannie", "simulee", "message", "crowdsec"})
 		for _, x := range l {
-			lignes = append(lignes, []string{quand(x.T), csvSur(x.Scenario), csvSur(x.Valeur), x.Pays, csvSur(x.Reseau), csvSur(x.Machine), csvSur(x.Cible), strconv.Itoa(x.N), vrai(x.Bannie), vrai(x.Simulee), csvSur(x.Message), csvSur(noms[x.Serveur()])})
+			lignes = append(lignes, []string{quand(x.T), sur(x.Scenario), sur(x.Valeur), x.Pays, sur(x.Reseau), sur(x.Machine), sur(x.Cible), strconv.Itoa(x.N), vrai(x.Bannie), vrai(x.Simulee), sur(x.Message), sur(noms[x.Serveur()])})
 		}
 	}
 	q.w.Header().Set("Cache-Control", "no-store")
@@ -827,6 +844,9 @@ func (c *Console) debannirCrowdsec(q *req) (n int, err error) {
 	if err != nil { // une partie a pu être faite
 		apres = err.Error()
 		faites = cibles
+	}
+	if err == nil && n == 0 {
+		return 0, errors.New("rien à débannir : aucun bannissement en cours pour exactement cette adresse ou cette plage")
 	}
 	return n, errors.Join(err, Auditer(context.WithoutCancel(ctx), c.db, q.qui(), "crowdsec_debannir", ciblesAudit(faites), "", apres, q.ip.String(), q.t))
 }

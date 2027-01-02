@@ -142,7 +142,10 @@ func (c *Console) postEssai(ctx context.Context, q *req, f url.Values) (string, 
 			return "", err
 		}
 	}
-	cv := c.lireCouverture(ctx)
+	cv, err := c.lireCouvertureSur(ctx)
+	if err != nil {
+		return "", err
+	}
 	if action == "essai_prevoir" {
 		machine, quoi := strings.TrimSpace(f.Get("machine")), nomEssai(f.Get("quoi"))
 		jours, _ := strconv.Atoi(f.Get("jours"))

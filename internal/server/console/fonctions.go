@@ -240,9 +240,12 @@ func (c *Console) postFonctions(q *req) {
 		err := c.enregistrerFonctions(q, f)
 		c.retour(q, cheminFonctions, err, "fonctions enregistrées")
 	case "geoip_pays":
-		avant := r
+		avant, _, err := lireInterfaceSur(q.r.Context(), c.db)
+		r = avant
 		r.PaysCarte = strings.ToUpper(strings.TrimSpace(f.texte("pays_carte")))
-		err := r.valider()
+		if err == nil {
+			err = r.valider()
+		}
 		if err == nil {
 			err = c.enregistrerInterface(q.r.Context(), avant, r, q.qui(), q.ip.String(), q.t)
 		}
@@ -279,7 +282,10 @@ func (c *Console) enregistrerFonctions(q *req, f champs) error {
 	if err != nil {
 		return err
 	}
-	avant := lireInterface(ctx, c.db)
+	avant, _, err := lireInterfaceSur(ctx, c.db)
+	if err != nil {
+		return err
+	}
 	r := avant
 	r.GeoIP, r.CVE, r.Explorer, r.Malveillants = f.coche("geoip"), f.coche("cve"), f.coche("explorer"), f.coche("malveillants")
 	r.Certificats, r.ImagesDocker = f.coche("certificats"), f.coche("images_docker")
@@ -319,7 +325,14 @@ func (c *Console) basculerPages(q *req, f champs) (l []reglageChange, err error)
 	if domotique && haApres.Actif && ha.Empreinte == "" {
 		return nil, errDomotiqueJeton
 	}
-	st, avant := lireStatut(ctx, c.db), c.lireOIDC(ctx)
+	st, err := lireStatutSur(ctx, c.db)
+	if err != nil {
+		return nil, err
+	}
+	avant, err := c.lireOIDCSur(ctx)
+	if err != nil {
+		return nil, err
+	}
 	apres := avant
 	apres.Actif, st.Actif = f.coche("sso"), f.coche("statut")
 	if statut && st.Actif && !st.remplie() {

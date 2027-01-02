@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -42,6 +43,9 @@ type perimetreReq struct {
 	// coupures : nom → date de suppression d'une ancienne machine (ms) ; ce
 	// qui a été gardé sous ce nom avant n'est pas montré (SPEC § 316).
 	coupures map[string]int64
+	// anciens : anciens noms de ces machines. Une alerte passée garde le nom
+	// du moment ; elle reste visible après un renommage (revue du 02/01).
+	anciens map[string]bool
 }
 
 // perimetreDe : périmètre de la requête, nil = tout le parc.
@@ -71,6 +75,25 @@ func nouveauPerimetre(p auth.Perimetre, ms []flotte.InfoMachine, coupures map[st
 	return pr
 }
 
+// avecAnciens ajoute les anciens noms des machines du périmètre. Un nom porté
+// aujourd'hui par une machine du parc n'est jamais repris ici : il désigne
+// cette machine-là, pas celle qui s'appelait ainsi avant.
+func (p *perimetreReq) avecAnciens(anciens map[string]string, ms []flotte.InfoMachine) *perimetreReq {
+	p.anciens = map[string]bool{}
+	for vieux, actuel := range anciens {
+		if p.machines[actuel] && !slices.ContainsFunc(ms, func(m flotte.InfoMachine) bool { return m.Nom == vieux }) {
+			p.anciens[vieux] = true
+		}
+	}
+	return p
+}
+
+// nomsHistorique : noms sous lesquels chercher les alertes passées (jamais nil).
+func (p *perimetreReq) nomsHistorique() []string {
+	out := make([]string, 0, len(p.noms)+len(p.anciens)) // vide : aucune alerte ; nil les montrerait toutes
+	return append(slices.AppendSeq(out, maps.Keys(p.anciens)), p.noms...)
+}
+
 // voit : la machine (nom actuel) est-elle dans le périmètre ? Toujours vrai
 // sans périmètre.
 func (p *perimetreReq) voit(machine string) bool {
@@ -87,13 +110,17 @@ func (c *Console) perimetreDuCompte(ctx context.Context, p auth.Perimetre) (*per
 	if err != nil {
 		return nil, err
 	}
-	return nouveauPerimetre(p, ms, coupures), nil
+	return nouveauPerimetre(p, ms, coupures).avecAnciens(c.anciensNoms(), ms), nil
 }
 
-// voitAlerte : alerte d'une machine du périmètre, et pas celle d'une
-// ancienne machine supprimée qui portait ce nom.
+// voitAlerte : alerte d'une machine du périmètre (nom actuel ou ancien), et
+// pas celle d'une ancienne machine supprimée qui portait ce nom.
 func (p *perimetreReq) voitAlerte(a *alertes.Alerte) bool {
-	return p == nil || p.machines[a.Machine()] && a.Debut.UnixMilli() >= p.coupures[a.Machine()]
+	if p == nil {
+		return true
+	}
+	m := a.Machine()
+	return (p.machines[m] || p.anciens[m]) && a.Debut.UnixMilli() >= p.coupures[m]
 }
 
 // coupuresVues : dates de suppression des noms du périmètre (nil : aucune).

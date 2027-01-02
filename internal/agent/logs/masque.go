@@ -35,6 +35,9 @@ type modele struct {
 	// que c'est un mot de passe (« mysql -pxxx », « user:xxx@hote »).
 	genre string
 	sur   bool
+	// seulSi : masquer seulement si la valeur trouvée convient. Pour les
+	// formes où la suite est souvent un mot ordinaire (« --token manquant »).
+	seulSi func(valeur string) bool
 }
 
 // Morceaux communs aux modèles « champ = valeur » (revue du 28/11).
@@ -61,6 +64,24 @@ func regleCle(noms string, indices ...string) modele {
 		remplacement: rempCle,
 		indices:      indices,
 	}
+}
+
+// optionCle : règle « --nom valeur » d'une ligne de commande (« --nom=valeur »
+// est vu par regleCle). Seulement si la valeur a l'air d'un jeton : « --token
+// is required » reste lisible.
+func optionCle(noms string, indices ...string) modele {
+	return modele{
+		re:           regexp.MustCompile(`(?i)((?:^|[\s"'(])--?(?:` + noms + `)\s+)(?:(")(?:[^"\\\n]|\\.?)+|(')(?:[^'\\\n]|\\.?)+|[^\s"'-][^\s"']*)`),
+		remplacement: "${1}${2}${3}" + masqueTexte,
+		indices:      indices,
+		seulSi:       ressembleJeton,
+	}
+}
+
+// ressembleJeton : valeur aléatoire (des lettres et des chiffres), ou long
+// mot d'un seul tenant. Ni un mot, ni une adresse, ni une date, ni un chemin.
+func ressembleJeton(v string) bool {
+	return ressembleSecret(v, false) || len(v) >= 24 && ressembleSecret(v, true) && !strings.ContainsAny(v, " -_/.:")
 }
 
 // Modèles prêts à l'emploi (SPEC.md, « Données sensibles dans les logs »).
@@ -111,16 +132,28 @@ var modeles = map[string][]modele{
 		// chaque « session opened/closed »).
 		regleCle(`token|secret|secret[_-]?key|private[_-]?key|access[_-]?key|session[_-]?id`, "token", "secret", "privatekey", "private_key", "private-key", "accesskey", "access_key", "access-key",
 			"sessionid", "session_id", "session-id"),
+		optionCle(`(?:[a-z0-9]+[_-])*(?:token|secret)|(?:[a-z0-9]+[_-])*(?:secret|access)[_-]key`,
+			"-token", "_token", "-secret", "_secret", "-access-key", "-access_key"),
 	},
 	// api_key=xxx, apikey: xxx, x-api-key: xxx
 	"cles_api": {
 		regleCle(`api[_-]?key|x-api-key|client[_-]?secret`, "apikey", "api_key", "api-key", "clientsecret", "client_secret", "client-secret"),
+		optionCle(`(?:[a-z0-9]+[_-])*api[_-]?key`, "-apikey", "-api-key", "-api_key", "_api_key"),
 	},
 	"autorisation": {
+		// Autre schéma que ceux de la règle suivante : « Authorization: Foo
+		// xxx ». Le second mot est masqué s'il a l'air d'un jeton :
+		// « Authorization: required for bob » n'en a pas.
+		{
+			re:           regexp.MustCompile(`(?i)(authorization` + guillemetCle + `\s*[:=]\s*(?:\\?["'])?[a-z][a-z0-9._-]*[ \t]+)[^\s"',;\\]+`),
+			remplacement: "${1}" + masqueTexte,
+			indices:      []string{"authorization"},
+			seulSi:       ressembleJeton,
+		},
 		// Authorization: Bearer xxx / Basic xxx (en-têtes HTTP), aussi en
 		// JSON échappé (\"authorization\":\"Bearer xxx\").
 		{
-			re:           regexp.MustCompile(`(?i)((?:authorization|proxy-authorization)` + guillemetCle + `\s*[:=]\s*(?:\\?["'])?(?:bearer|basic|token|digest)?\s*)[^\s"',;\\]+`),
+			re:           regexp.MustCompile(`(?i)((?:authorization|proxy-authorization)` + guillemetCle + `\s*[:=]\s*(?:\\?["'])?(?:bearer|basic|token|digest|api-?key|ssws|geniekey|splunk|dpop)?\s*)[^\s"',;\\]+`),
 			remplacement: "${1}" + masqueTexte,
 			indices:      []string{"authorization"},
 		},
@@ -316,6 +349,16 @@ func (r *modele) remplacer(ligne string) (masquee string, change, secret bool) {
 	out := make([]byte, 0, len(ligne)+8)
 	fin := 0
 	for _, t := range trouves {
+		// La valeur commence après le dernier groupe trouvé : le nom du
+		// champ, puis le guillemet éventuel.
+		debut := t[0]
+		for g := 3; g < len(t); g += 2 {
+			debut = max(debut, t[g])
+		}
+		if r.seulSi != nil && !r.seulSi(ligne[debut:t[1]]) {
+			continue // recopié tel quel avec la suite
+		}
+		change = true
 		out = append(out, ligne[fin:t[0]]...)
 		switch {
 		case r.verifier == nil:
@@ -327,14 +370,11 @@ func (r *modele) remplacer(ligne string) (masquee string, change, secret bool) {
 		}
 		fin = t[1]
 		if r.genre != "" && !secret {
-			// La valeur commence après le dernier groupe trouvé : le nom du
-			// champ, puis le guillemet éventuel.
-			debut := t[0]
-			for g := 3; g < len(t); g += 2 {
-				debut = max(debut, t[g])
-			}
 			secret = ressembleSecret(strings.TrimSuffix(ligne[debut:t[1]], "@"), r.sur)
 		}
+	}
+	if !change {
+		return ligne, false, false
 	}
 	out = append(out, ligne[fin:]...)
 	return string(out), true, secret

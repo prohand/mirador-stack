@@ -14,7 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -436,7 +435,7 @@ var modelesRegles = []modeleRegle{
 		expr: func(f, _ string, s float64) string {
 			return fmt.Sprintf(`(ssl_cert_not_after_timestamp_seconds{%s} - time()) / 86400 < %g`, strings.TrimPrefix(f, ","), s)
 		},
-		resume: "Certificat {{ $labels.cn }} expire dans {{ $value | humanize }} jours ({{ $labels.instance }})"},
+		resume: "Certificat {{ $labels.cn }} {{ if gt $value 0.0 }}expire dans {{ $value | jours }}{{ else }}a expiré{{ end }} ({{ $labels.instance }})"},
 	{Cle: "muette", Titre: "Machine muette", Aide: "plus aucune donnée depuis le seuil", Seuil: 5, Unite: "minutes",
 		Pour: "0s", Gravite: alertes.Critique,
 		expr: func(f, _ string, s float64) string {
@@ -631,7 +630,7 @@ func (c *Console) postNouvelleRegle(q *req) {
 		}
 		seuil := m.Seuil
 		if m.Unite != "" {
-			if seuil, err = strconv.ParseFloat(strings.Replace(f("seuil"), ",", ".", 1), 64); err != nil {
+			if seuil, err = lireNombre(f("seuil")); err != nil {
 				return errors.New("seuil : nombre attendu")
 			}
 		}
@@ -736,8 +735,8 @@ func regleDuFormulaire(q *req) (alertes.Regle, error) {
 		return r, errors.New("durées illisibles (ex. 30s, 5m, 1h)")
 	}
 	// Marge de retour (SPEC § 224.11) : vide = sans marge ; virgule acceptée.
-	if m := strings.Replace(f("marge_retour"), ",", ".", 1); m != "" {
-		v, err := strconv.ParseFloat(m, 64)
+	if m := f("marge_retour"); m != "" {
+		v, err := lireNombre(m)
 		if err != nil {
 			return r, errors.New("marge de retour illisible (ex. 5 ou 2.5)")
 		}

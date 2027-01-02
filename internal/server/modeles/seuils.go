@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -51,10 +52,16 @@ func trouverAttribution(as []Attribution, modele string) *Attribution {
 	return nil
 }
 
+// verrouSeuils : un seuil à la fois. Deux seuils du même modèle réglés au même
+// moment : le deuxième effaçait le premier (revue du 02/01).
+var verrouSeuils sync.Mutex
+
 // ReglerSeuil change un seul seuil d'une portée ; les autres seuils et les
 // listes de cette portée sont gardés. valeur nil : seuil retiré (retour à la
 // portée au-dessus). Rien à changer : rien n'est écrit.
 func ReglerSeuil(ctx context.Context, db *sql.DB, portee, modele, param string, valeur *float64, qui string, maintenant time.Time) error {
+	verrouSeuils.Lock()
+	defer verrouSeuils.Unlock()
 	as, err := Lister(ctx, db, portee)
 	if err != nil {
 		return err

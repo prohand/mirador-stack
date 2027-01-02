@@ -423,7 +423,11 @@ func (c *Console) alertesEnCours(machine string) []resumeAlerte {
 		}
 		if p, ok := prises[a.ID]; ok {
 			r.Acquittee, r.AcquitteePar = true, p.Par
-			r.AcquitteeLe = time.UnixMilli(p.Le).In(loc).Format("15:04")
+			le := time.UnixMilli(p.Le).In(loc)
+			r.AcquitteeLe = le.Format("15:04")
+			if le.Format(time.DateOnly) != c.maintenant().In(loc).Format(time.DateOnly) {
+				r.AcquitteeLe = le.Format("15:04 (02/01)") // un autre jour
+			}
 			if p.Jusqua > 0 {
 				r.AcquitteeJusqua = time.UnixMilli(p.Jusqua).In(loc).Format("02/01 15:04")
 			}
@@ -917,7 +921,10 @@ func (c *Console) definirEtiquettes(q *req, nom string, f func(string) string) e
 		return errors.New("machine inconnue")
 	}
 	site, env, groupe := strings.TrimSpace(f("site")), strings.TrimSpace(f("env")), strings.TrimSpace(f("groupe"))
-	l := c.lireListes(ctx)
+	l, err := c.lireListesSur(ctx)
+	if err != nil {
+		return err
+	}
 	if err := l.verifierChoix(site, env, groupe, m.Site, m.Env, m.Groupe); err != nil {
 		return err
 	}
@@ -1885,6 +1892,7 @@ type donneesMaj struct {
 	// Site : filtre du tableau des machines.
 	Deploiement *flotte.Deploiement
 	Vagues      []flotte.EtatVague
+	Ecartees    *flotte.EtatVague // machines hors du compte, tout le parc (nil : aucune)
 	Listes      ListesMachines
 	Site        string
 }
@@ -2056,8 +2064,15 @@ func (c *Console) pageMisesAJour(q *req) {
 	}
 	d.Site = strings.TrimSpace(q.r.URL.Query().Get("site"))
 	d.Listes = c.lireListes(ctx)
+	if !slices.Contains(d.Listes.Sites, d.Site) {
+		d.Site = "" // site inconnu : tout le parc, comme le choix « Tous » montré
+	}
 	if dep, err := flotte.LireDeploiement(ctx, c.db); err == nil && dep != nil {
 		d.Deploiement, d.Vagues = dep, flotte.EtatsVagues(dep, d.Machines, q.t)
+		// La dernière vague est tout le parc : elle a les machines de toutes.
+		if n := len(d.Vagues); n > 0 && len(d.Vagues[n-1].Fixees)+len(d.Vagues[n-1].SansProgramme) > 0 {
+			d.Ecartees = &d.Vagues[n-1]
+		}
 	}
 	construireVueMaj(&d, filtre)
 	c.rendre(q, "maj", "Mises à jour des agents", "machines", d)
@@ -2490,7 +2505,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Alertes", "Page", "/alerts"},
 		{"Silences et maintenances", "Page", "/mute"}, {"Envois", "Page", "/deliveries"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/blocked-flows"},
 		{"Bande passante", "Page", "/bandwidth"},
-		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
+		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"}, {"Apparence (thème)", "Page", "/account#apparence"},
 		{"Sondes", "Page", "/probes"}, {"Domaines", "Page", "/domains"}, {"Bases de données", "Page", cheminBases}, {"Consommation électrique", "Page", cheminEnergie}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
 		{"Coupures", "Page", "/outages"}, {"Santé de Mirador", "Page", "/mirador-health"},

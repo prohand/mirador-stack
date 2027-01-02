@@ -5,6 +5,7 @@ package console
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -496,11 +497,15 @@ func (c *Console) postImporterConfiguration(q *req) {
 				// « *** » = secret actuel gardé (export sans les secrets).
 				var actuel any
 				var brut string
-				if c.db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, "config_agent:"+portee).Scan(&brut) == nil {
+				err := c.db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, "config_agent:"+portee).Scan(&brut)
+				if err == nil {
 					_ = json.Unmarshal([]byte(brut), &actuel)
+				} else if !errors.Is(err, sql.ErrNoRows) {
+					note(q.Tf("configuration %s", p), errReglage(err))
+					continue
 				}
 				// Adresses d'abord : un secret n'est gardé que pour la même adresse.
-				err := reprendreAdresses(doc, actuel)
+				err = reprendreAdresses(doc, actuel)
 				var garde any
 				if err == nil {
 					garde, err = secrets.Garder(doc, actuel)
@@ -552,9 +557,14 @@ func (c *Console) postImporterConfiguration(q *req) {
 			// Même chemin que le formulaire : ligne d'audit, et le mode
 			// debug n'est jamais importé (il garde sa fin actuelle, bornée
 			// à 240 min par le formulaire).
-			actuel := lireInterface(ctx, c.db)
+			actuel, abime, err := lireInterfaceSur(ctx, c.db)
+			if abime { // le fichier remplace tout : rien à garder
+				err = nil
+			}
 			cf.Interface.DebugJusqua = actuel.DebugJusqua
-			err := cf.Interface.valider()
+			if err == nil {
+				err = cf.Interface.valider()
+			}
 			if err == nil {
 				err = c.enregistrerInterface(ctx, actuel, cf.Interface, qui, q.ip.String(), q.t)
 			}

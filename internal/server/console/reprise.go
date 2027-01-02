@@ -223,9 +223,6 @@ func (c *Console) copiesParNom(ctx context.Context, q *req, det map[string]*tach
 		}
 	}
 	slices.Sort(cles)
-	for _, l := range out { // la plus récente d'abord
-		slices.SortStableFunc(l, func(a, b copieReprise) int { return b.t.Compare(a.t) })
-	}
 	hist, err := taches.Historiques(ctx, c.db, cles, 60)
 	for _, cle := range cles {
 		var le time.Time
@@ -236,6 +233,10 @@ func (c *Console) copiesParNom(ctx context.Context, q *req, det map[string]*tach
 		}
 		k := strings.ToLower(det[cle].Machine)
 		out[k] = append(out[k], copieReprise{Ou: det[cle].Affiche(), Le: jour(le), t: le})
+	}
+	// La plus récente d'abord, une fois toutes les copies réunies.
+	for _, l := range out {
+		slices.SortStableFunc(l, func(a, b copieReprise) int { return b.t.Compare(a.t) })
 	}
 	return out, err
 }

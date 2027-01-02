@@ -65,7 +65,8 @@
 #   --docker-proxy URL   utiliser un proxy de socket existant (http://127.0.0.1:PORT)
 #                        au lieu d'en créer un
 #   --docker-reseau PLAGE  plage PRIVÉE du réseau du relais Docker (/24 à /29 ;
-#                        défaut 172.31.254.0/29 : passerelle .1, relais .2)
+#                        défaut : celle du réseau déjà en place, sinon
+#                        172.31.254.0/29 : passerelle .1, relais .2)
 #   --pare-feu MODE      auto | oui | non   (défaut auto : oui si --env vps ou INPUT restrictif)
 #   --smart MODE         auto | oui | non   (défaut auto : oui sur machine physique)
 #   --trafic-web         Trafic web (SPEC § 219.9) : droit de LECTURE ciblé (ACL)
@@ -151,7 +152,7 @@ PROXY_MEMOIRE=64m
 # fixe : c'est cette sortie-là que le pare-feu doit laisser passer.
 PROXY_RESEAU=mirador-docker
 PROXY_PONT=br-mirador
-PROXY_PLAGE=172.31.254.0/29
+PROXY_PLAGE=""                 # plage_en_place, ou --docker-reseau
 
 BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""; SECURITE=""; CA=""
 PROXY_SORTANT="" # --proxy (SPEC § 174) ; PROXY_* : relais de socket Docker
@@ -303,6 +304,14 @@ plage_relais() {
   PROXY_PASSERELLE="$a.$b.$c.$(( d + 1 ))"
   PROXY_IP="$a.$b.$c.$(( d + 2 ))"
 }
+# plage_en_place : celle du réseau du relais s'il existe déjà (script relancé
+# sans --docker-reseau), sinon 172.31.254.0/29.
+plage_en_place() {
+  local p
+  p=$(docker network inspect "$PROXY_RESEAU" -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' 2>/dev/null) || p=""
+  if (plage_relais "$p") >/dev/null 2>&1; then echo "$p"; else echo 172.31.254.0/29; fi
+}
+[ -n "$PROXY_PLAGE" ] || PROXY_PLAGE=$(plage_en_place)
 plage_relais "$PROXY_PLAGE"
 
 [ "$(id -u)" -eq 0 ] || die "à lancer en root (sudo)" "must be run as root (sudo)"
@@ -373,7 +382,9 @@ acl_trafic_web() {
 retirer_acl_trafic_web() {
   local d p
   command -v setfacl >/dev/null 2>&1 || return 0
-  { printf '%s\n' "${DOSSIERS_WEB_HABITUELS[@]}"; [ -r "$LISTE_TRAFIC_WEB" ] && cat -- "$LISTE_TRAFIC_WEB"; } | sort -u |
+  # « if » et pas « && » : sans liste, le « && » rendait 1 et, avec pipefail,
+  # la désinstallation s'arrêtait là, sans rien dire (SPEC § 612).
+  { printf '%s\n' "${DOSSIERS_WEB_HABITUELS[@]}"; if [ -r "$LISTE_TRAFIC_WEB" ]; then cat -- "$LISTE_TRAFIC_WEB"; fi; } | sort -u |
   while IFS= read -r d; do
     [ -n "$d" ] && [ -d "$d" ] && [ ! -L "$d" ] || continue
     setfacl -R -P -x "u:$UTILISATEUR" -- "$d" 2>/dev/null || true
@@ -561,7 +572,9 @@ if command -v iptables >/dev/null 2>&1; then
   esac
 fi
 if [ "$INPUT_RESTRICTIF" = non ] && command -v nft >/dev/null 2>&1; then
-  nft list ruleset 2>/dev/null | grep -qiE 'hook input .*policy drop' && INPUT_RESTRICTIF=oui
+  # Pas « grep -q » : il s'arrête à la première ligne trouvée, nft échoue alors
+  # (SIGPIPE) sur un gros jeu de règles et « pipefail » répond non.
+  nft list ruleset 2>/dev/null | grep -iE 'hook input .*policy drop' >/dev/null && INPUT_RESTRICTIF=oui
 fi
 
 PHYSIQUE=non

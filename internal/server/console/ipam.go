@@ -51,9 +51,12 @@ func (c *Console) ipamActif(ctx context.Context) bool {
 	case 2:
 		return true
 	}
-	actif := ipam.Actif(ctx, c.db)
-	c.retenirIpam(actif)
-	return actif
+	reg, err := ipam.Lire(ctx, c.db)
+	if err != nil {
+		return false // pas gardé : relu à la prochaine page
+	}
+	c.retenirIpam(reg.Actif)
+	return reg.Actif
 }
 
 func (c *Console) retenirIpam(actif bool) {
@@ -1174,7 +1177,11 @@ func (c *Console) pageIpamReglages(q *req) {
 func (c *Console) postIpamReglages(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
-	avant, _ := ipam.Lire(ctx, c.db) // avant la transaction (une seule connexion)
+	avant, err := ipam.Lire(ctx, c.db) // avant la transaction (une seule connexion)
+	if err != nil && f.texte("action") != "defaut" {
+		c.retour(q, "/settings/ipam", errReglage(err), "")
+		return
+	}
 	r := ipam.Defaut()
 	if f.texte("action") != "defaut" {
 		var errs []error

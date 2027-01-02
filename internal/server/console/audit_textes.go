@@ -153,7 +153,7 @@ func lireTexteAudit(l i18n.Langue, action, s string) ([]champLu, bool) {
 		}
 	case "objectif_disponibilite":
 		if f, err := strconv.ParseFloat(s, 64); err == nil {
-			return []champLu{{t("Objectif"), i18n.Valeur(l, pct(f)) + "\u00a0%"}}, true
+			return []champLu{{t("Objectif"), i18n.Valeur(l, pctObjectif(f)) + "\u00a0%"}}, true
 		}
 	}
 	if ms := reEgales.FindAllStringSubmatchIndex(s, -1); len(ms) > 0 && ms[0][0] == 0 {

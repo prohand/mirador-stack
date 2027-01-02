@@ -94,7 +94,7 @@ func fonctions(l i18n.Langue) template.FuncMap {
 	// l'anglaise.
 	for _, nom := range []string{"dateS", "dateMs", "date", "heure", "heureLog", "depuisS", "depuisMs", "duree",
 		"taille", "tailleOctets", "pct", "decimale", "decimaleSigne", "score", "nombre", "arrondi", "tailleDF", "enGo", "moisAnnee", "dureeFr", "secondes",
-		"minutes", "heures", "mio", "entier", "valeur"} {
+		"minutes", "heures", "mio", "entier", "valeur", "valeurCourte"} {
 		ancienne, ok := f[nom]
 		if !ok {
 			continue

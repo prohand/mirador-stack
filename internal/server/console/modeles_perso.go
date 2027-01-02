@@ -228,7 +228,7 @@ func lireFormulaireModele(v url.Values) (*modeles.Modele, error) {
 		return ""
 	}
 	nombre := func(texte, quoi string) float64 {
-		x, err := strconv.ParseFloat(strings.ReplaceAll(texte, ",", "."), 64)
+		x, err := lireNombre(texte)
 		if err != nil {
 			errs = append(errs, errors.New(quoi+" : nombre attendu"))
 		}

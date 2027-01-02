@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"math"
 	"mirador-stack/internal/server/ingestion"
 	"net/http"
 	"net/url"
@@ -331,7 +332,11 @@ func (c *Console) postNotifications(q *req) {
 		switch action {
 		case "resume":
 			j, _ := strconv.Atoi(f.texte("jour"))
-			r := ReglageResume{Actif: f.coche("actif"), Jour: j, Heure: f.texte("heure"), SansMois: c.lireResume(ctx).SansMois}
+			avant := resumeDefaut()
+			if lu, err := lireJSONReglage(ctx, c.db, cleResume, &avant); err != nil && !lu {
+				return "", errReglage(err)
+			}
+			r := ReglageResume{Actif: f.coche("actif"), Jour: j, Heure: f.texte("heure"), SansMois: avant.SansMois}
 			if err := c.ecrireResume(ctx, r, q.qui(), q.ip.String(), q.t); err != nil {
 				return "", err
 			}
@@ -344,7 +349,7 @@ func (c *Console) postNotifications(q *req) {
 				return "", errors.New("service de notification absent")
 			}
 			if !c.informer(ctx, "resume-semaine", c.texteResume(ctx, q.t)) {
-				return "", errors.New("résumé non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+				return "", errors.New("résumé pas encore envoyé : aucun canal n'a répondu. Il partira seul dès qu'un canal marchera (voir l'historique des envois)")
 			}
 			return "résumé envoyé (en mode ombre : noté dans l'historique des envois seulement)", nil
 		case "mois-essai":
@@ -356,7 +361,7 @@ func (c *Console) postNotifications(q *req) {
 				return "", err
 			}
 			if !c.informer(ctx, "rapport-securite", texte) {
-				return "", errors.New("rapport non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+				return "", errors.New("rapport pas encore envoyé : aucun canal n'a répondu. Il partira seul dès qu'un canal marchera (voir l'historique des envois)")
 			}
 			return "rapport envoyé (en mode ombre : noté dans l'historique des envois seulement)", nil
 		}
@@ -398,12 +403,14 @@ func (c *Console) postNotifications(q *req) {
 			r.PoserCourantes(courant)
 			ok = "règles « machine en panne » enregistrées"
 		case "defaut":
+			// Seulement ce qui règle « quand prévenir ». Le reste est gardé
+			// (revue du 02/01) : avant, le mode repassait en ombre (plus aucun
+			// envoi), et l'adresse, le fuseau, la langue (Réglages › Interface),
+			// les règles de panne et les modèles de messages étaient perdus.
 			d := notif.ReglagesDefaut()
-			d.Canaux = r.Canaux               // les canaux décrits et leurs secrets restent
-			d.Destinataires = r.Destinataires // SPEC § 205 : gardés aussi
-			d.Canaux.Principal, d.Canaux.Secours, d.Canaux.Tous = notif.CanauxDefaut().Principal, "", []string{}
-			r = d
-			ok = "valeurs par défaut rétablies (canaux décrits gardés)"
+			r.GrouperPar, r.Routes, r.HeuresCalmes = d.GrouperPar, d.Routes, d.HeuresCalmes
+			r.SansExtraitsLogs, r.Condense = d.SansExtraitsLogs, d.Condense
+			ok = "valeurs par défaut rétablies (canaux, mode et modèles de messages gardés)"
 		case "destinataire-ajouter":
 			d := notif.Destinataire{Cible: f.texte("cible"), Canal: f.texte("canal"), Adresse: f.texte("adresse"), Note: f.texte("note")}
 			if err := d.Valider(); err != nil {
@@ -575,6 +582,9 @@ func (c *Console) donneesConservation(q *req) donneesConservation {
 	d := donneesConservation{Defaut: ConservationDefaut(), Etat: c.etatStockage(q.t)}
 	var err error
 	if d.C, err = LireConservation(ctx, c.db); err != nil {
+		if _, err2 := conservationAvant(ctx, c.db, Conservation{}); err2 != nil {
+			err = err2 // dit comment en sortir
+		}
 		c.flash(q, "", err.Error())
 	}
 	d.Attente, _ = LireAttente(ctx, c.db)
@@ -666,38 +676,47 @@ func (c *Console) postConservation(q *req) {
 	n := Conservation{Brut: f.duree("brut", &errs), Agrege: f.duree("agrege", &errs), Logs: f.duree("logs", &errs),
 		MaxBrut: plafond("max_brut"), MaxAgrege: plafond("max_agrege"), MaxLogs: plafond("max_logs")}
 	// Audit et historique : champ absent (ancien formulaire, script) = inchangé.
-	actuel, _ := LireConservation(ctx, c.db)
-	n.Audit, n.Historique = actuel.Audit, actuel.Historique
+	defaut := f.texte("action") == "defaut"
+	if defaut {
+		n = ConservationDefaut()
+	}
+	actuel, err := conservationAvant(ctx, c.db, n)
+	if err != nil { // rien n'est enregistré à partir de valeurs par défaut (SPEC § 612)
+		c.retour(q, "/settings/retention", err, "")
+		return
+	}
+	if !defaut {
+		n.Audit, n.Historique = actuel.Audit, actuel.Historique
+	}
 	if f.texte("audit") != "" {
 		n.Audit = f.duree("audit", &errs)
 	}
 	if f.texte("historique") != "" {
 		n.Historique = f.duree("historique", &errs)
 	}
-	if f.texte("action") == "defaut" {
+	if defaut {
 		n, errs = ConservationDefaut(), nil
 	}
 	// Messagerie (SPEC § 420) : dans le même formulaire. « Valeurs par défaut »
 	// n'y touche pas.
 	var mails map[string]int
 	var moinsDeMails bool
-	if f.texte("action") != "defaut" {
+	if !defaut {
 		var err error
 		if mails, moinsDeMails, err = c.changementsMail(ctx, f); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	err := errors.Join(append(errs, n.Valider())...)
+	err = errors.Join(append(errs, n.Valider())...)
 	seulementMails := false // le reste n'a pas bougé : une réduction en attente le reste
 	if err == nil {
-		avant, _ := LireConservation(ctx, c.db)
-		seulementMails = len(mails) > 0 && n == avant
-		if reduit := avant.reduit(n); reduit || moinsDeMails {
+		seulementMails = len(mails) > 0 && n == actuel
+		if reduit := actuel.reduit(n); reduit || moinsDeMails {
 			// Garde-fou du brief : confirmation + 2FA avant toute réduction.
 			if !f.coche("confirmer") {
 				quoi := q.T("messages")
 				if reduit {
-					quoi = texteChangements(q.l, avant, n)
+					quoi = texteChangements(q.l, actuel, n)
 				}
 				err = fmt.Errorf("cette modification supprimera des données (%s) : cocher la confirmation", quoi)
 			} else {
@@ -827,7 +846,7 @@ func (c *Console) pageSauvegardes(q *req) {
 }
 
 func (c *Console) sauvegardeIntrouvable(q *req) {
-	c.introuvable(q, "Sauvegarde introuvable", "reglages", "Cette sauvegarde n'est plus sur le serveur, ou l'adresse est fausse.", lienAide{"/settings/backup", "Sauvegarde de Mirador"})
+	c.introuvable(q, "Sauvegarde introuvable", "reglages", "Cette sauvegarde n'est plus sur le serveur, ou l'adresse est fausse.", lienAide{"/settings/backups", "Sauvegarde de Mirador"})
 }
 
 // telechargerSauvegarde : archive locale envoyée au navigateur (copie hors
@@ -1005,8 +1024,10 @@ type donneesAgents struct {
 	Machines     []flotte.InfoMachine
 	Modeles      []string
 	Ligne, Masq  string
-	Groupes      []groupeAgents // groupes de configuration et leurs machines
-	Choix        []choixPortee  // liste « Portée » : par défaut, groupes, machines
+	Perso        string          // essai du masquage : expressions tapées
+	Decoches     map[string]bool // et modèles décochés
+	Groupes      []groupeAgents  // groupes de configuration et leurs machines
+	Choix        []choixPortee   // liste « Portée » : par défaut, groupes, machines
 }
 
 type porteeAgent struct{ Valeur, Titre string }
@@ -1085,7 +1106,11 @@ func (c *Console) postAgents(q *req) {
 		for _, ch := range champsAgent {
 			gere[ch.Nom] = true
 		}
-		for k, v := range c.lirePortee(q.r.Context(), portee) {
+		enPlace := map[string]any{}
+		if err := lireReglageSur(q.r.Context(), c.db, "config_agent:"+portee, &enPlace); err != nil {
+			return err
+		}
+		for k, v := range enPlace {
 			if !gere[k] {
 				doc[k] = v
 			}
@@ -1105,13 +1130,13 @@ func (c *Console) postAgents(q *req) {
 					doc[ch.Nom] = n
 				case "mio":
 					// L'agent compte en octets : « 16 » était refusé (SPEC § 568).
-					x, err := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
+					x, err := lireNombre(v)
 					if err != nil || x < 1 || x > 64 {
 						return fmt.Errorf("%s : de 1 à 64", ch.Titre)
 					}
 					doc[ch.Nom] = int(x * (1 << 20))
 				case "reel":
-					x, err := strconv.ParseFloat(strings.Replace(v, ",", ".", 1), 64)
+					x, err := lireNombre(v)
 					if err != nil {
 						return fmt.Errorf("%s : nombre", ch.Titre)
 					}
@@ -1121,15 +1146,12 @@ func (c *Console) postAgents(q *req) {
 				case "liste":
 					sep := ","
 					if ch.Nom == "masquage_perso" {
-						sep = "\n"
+						sep = "\n" // comme l'essai (postTestMasquage)
 					}
-					var l []string
-					for _, e := range strings.Split(v, sep) {
-						if e = strings.TrimSpace(e); e != "" {
-							l = append(l, e)
-						}
+					if v == q.T("rien") {
+						v = "" // liste vide réglée ici : rien n'est hérité
 					}
-					doc[ch.Nom] = l
+					doc[ch.Nom] = append([]string{}, decouperListe(v, sep)...) // jamais null
 				default:
 					doc[ch.Nom] = v
 				}
@@ -1144,6 +1166,28 @@ func (c *Console) postAgents(q *req) {
 	c.retour(q, vers, err, "configuration enregistrée : les agents la prennent à leur prochaine demande (5 min au plus)")
 }
 
+// lireNombre : nombre saisi, virgule permise. « NaN » et « Inf », que Go sait
+// lire, passent à travers les contrôles de bornes et cassent le JSON : refusés.
+func lireNombre(s string) (float64, error) {
+	v, err := strconv.ParseFloat(strings.Replace(strings.TrimSpace(s), ",", ".", 1), 64)
+	if err == nil && (math.IsNaN(v) || math.IsInf(v, 0)) {
+		err = errors.New("nombre attendu")
+	}
+	return v, err
+}
+
+// decouperListe : valeurs séparées par sep, sans les vides. Les règles de
+// masquage vont par ligne : un espace ou une virgule en font partie.
+func decouperListe(v, sep string) []string {
+	var l []string
+	for _, e := range strings.Split(v, sep) {
+		if e = strings.TrimSpace(e); e != "" {
+			l = append(l, e)
+		}
+	}
+	return l
+}
+
 // postTestMasquage : « je colle une ligne, je vois le résultat » (brief), avec
 // le code de masquage de l'agent lui-même.
 // Un essai à la fois par compte (SPEC § 305).
@@ -1154,7 +1198,12 @@ func (c *Console) postTestMasquage(q *req) {
 	if len(d.Ligne) > 4096 {
 		d.Ligne = d.Ligne[:4096]
 	}
-	m, err := logs.NewMasqueur(q.r.PostForm["modeles"], f.liste("perso"))
+	// Le formulaire revient tel qu'envoyé, à côté de son résultat.
+	d.Perso, d.Decoches = q.r.PostFormValue("perso"), map[string]bool{}
+	for _, m := range d.Modeles {
+		d.Decoches[m] = !slices.Contains(q.r.PostForm["modeles"], m)
+	}
+	m, err := logs.NewMasqueur(q.r.PostForm["modeles"], decouperListe(q.r.PostFormValue("perso"), "\n"))
 	if err != nil {
 		c.flash(q, "", err.Error())
 	} else {
@@ -1265,9 +1314,19 @@ func densiteDe(v string) string {
 }
 
 func lireInterface(ctx context.Context, db *sql.DB) ReglagesInterface {
-	r := interfaceDefaut()
-	if _, err := lireJSONReglage(ctx, db, "interface", &r); err != nil {
+	r, _, err := lireInterfaceSur(ctx, db)
+	if err != nil {
 		return interfaceDefaut()
+	}
+	return r
+}
+
+// lireInterfaceSur : à utiliser avant d'écrire, voir reglage_sur.go. abime : lu,
+// mais pas utilisable (« Valeurs par défaut » peut alors le remplacer).
+func lireInterfaceSur(ctx context.Context, db *sql.DB) (r ReglagesInterface, abime bool, err error) {
+	r = interfaceDefaut()
+	if abime, err = lireJSONReglage(ctx, db, "interface", &r); err != nil {
+		return interfaceDefaut(), abime, errReglage(err)
 	}
 	// Adresse d'ingestion enregistrée avant le contrôle strict (revue du
 	// 09/12, M1) et refusée maintenant : on l'oublie (à ressaisir) sans
@@ -1275,15 +1334,18 @@ func lireInterface(ctx context.Context, db *sql.DB) ReglagesInterface {
 	if _, err := normaliserIngestion(r.Ingestion); err != nil {
 		r.Ingestion = ""
 	}
-	if r.valider() != nil {
-		return interfaceDefaut()
+	if err := r.valider(); err != nil {
+		return interfaceDefaut(), true, errReglage(err)
 	}
-	return r
+	return r, false, nil
 }
 
 // appliquerInterface : fuseau d'affichage, thème, niveau du journal.
 func (c *Console) appliquerInterface(ctx context.Context, t time.Time) {
-	r := lireInterface(ctx, c.db)
+	r, _, err := lireInterfaceSur(ctx, c.db)
+	if p := c.interfaceCourante.Load(); err != nil && p != nil {
+		r = *p // lecture ratée : ceux d'avant restent, relus au prochain passage
+	}
 	if l, err := time.LoadLocation(r.Fuseau); err == nil {
 		fuseau.Store(l)
 	}
@@ -1337,7 +1399,12 @@ func (c *Console) pageInterface(q *req) {
 
 func (c *Console) postInterface(q *req) {
 	f := champs{q}
-	r := lireInterface(q.r.Context(), c.db)
+	r, abime, err := lireInterfaceSur(q.r.Context(), c.db)
+	if err != nil && (!abime || f.texte("action") != "defaut") {
+		c.retour(q, "/settings/interface", err, "")
+		return
+	}
+	avant := r
 	suite := "" // ajouté au message « enregistré »
 	switch f.texte("action") {
 	case "debug":
@@ -1423,11 +1490,8 @@ func (c *Console) postInterface(q *req) {
 			r.LangueMessages = f.texte("langue_messages")
 		}
 	}
-	err := r.valider()
-	if err == nil {
-		// Lire l'ancienne valeur AVANT d'ouvrir la transaction : la base n'a
-		// qu'une connexion, une lecture pendant la transaction se bloquerait.
-		err = c.enregistrerInterface(q.r.Context(), lireInterface(q.r.Context(), c.db), r, q.qui(), q.ip.String(), q.t)
+	if err = r.valider(); err == nil {
+		err = c.enregistrerInterface(q.r.Context(), avant, r, q.qui(), q.ip.String(), q.t)
 	}
 	if err == nil {
 		err = c.alignerFuseauMessages(q.r.Context(), r.Fuseau, r.LangueMessages, q.qui(), q.t)

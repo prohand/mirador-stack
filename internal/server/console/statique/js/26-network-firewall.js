@@ -111,11 +111,13 @@
 // cache. Avant, « tout cocher » prenait aussi les machines invisibles et
 // l'action de masse partait sur elles (revue du 17/12).
 (function () {
-  var barre = document.querySelector('[data-barre-masse]');
-  if (!barre) return;
-  var nombre = barre.querySelector('[data-masse-nombre]');
+  if (!document.querySelector('[data-barre-masse]')) return;
   function cachee(c) { var tr = c.closest('tr'); return !!(tr && tr.hidden); }
+  // Barre cherchée à chaque fois : le bloc des machines se recharge tout seul.
   function compter() {
+    var barre = document.querySelector('[data-barre-masse]');
+    if (!barre) return;
+    var nombre = barre.querySelector('[data-masse-nombre]');
     var n = document.querySelectorAll('input[data-masse]:checked').length;
     nombre.textContent = n ? mettre(n > 1 ? T("%d machines cochées") : T("%d machine cochée"), n) : T("Cocher des machines (présentation « Tableau »)");
     barre.classList.toggle('active', n > 0);
@@ -141,6 +143,7 @@
     });
     if (change) compter();
   });
+  document.addEventListener('mirador:fragment', compter);
   compter();
 })();
 

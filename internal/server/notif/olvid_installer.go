@@ -20,6 +20,7 @@ import (
 	cmdv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/command/v1"
 	dtv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/datatypes/v1"
 	svcv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/services/v1"
+	"mirador-stack/internal/server/secrets"
 )
 
 // Assistant d'installation Olvid (décidé le 10/11, SPEC § 18.13) : le
@@ -132,6 +133,22 @@ func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse,
 	if err = erreurNil("liste des identités (clé admin ?)", err); err != nil {
 		return res, err
 	}
+	// La discussion choisie n'existe que pour l'identité d'avant : elle est à
+	// choisir de nouveau si l'identité change (revue du 02/01).
+	r, err := LireReglages(ctx, db)
+	if err != nil {
+		return res, err
+	}
+	var o Olvid // confirmation 0 = 30 s par défaut
+	if r.Canaux.Olvid != nil {
+		o = *r.Canaux.Olvid
+	}
+	if res.Identite == 0 || o.Adresse != adresse || autreIdentite(ctx, conn, cleSecrets, o.Cle, res.Identite) {
+		if o.Discussion != 0 && (r.Canaux.Principal == NomOlvid || r.Canaux.Secours == NomOlvid) {
+			return res, errors.New("Olvid est le canal principal ou de secours, et la discussion sera à choisir de nouveau : prendre d'abord un autre canal (Réglages › Notifications)")
+		}
+		o.Discussion = 0
+	}
 	if res.Identite == 0 {
 		c, annuler = appel()
 		r, err := svcv1.NewIdentityAdminServiceClient(conn).IdentityNew(c, &adminv1.IdentityNewRequest{
@@ -160,20 +177,24 @@ func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse,
 		return res, errors.New("olvid : le daemon n'a pas rendu de clé client")
 	}
 
-	// 3. Canal Olvid activé. La discussion se choisit ensuite dans la page
-	// Olvid ; elle est gardée si l'identité n'a pas changé.
-	r, err := LireReglages(ctx, db)
-	if err != nil {
-		return res, err
-	}
-	var o Olvid // confirmation 0 = 30 s par défaut
-	if r.Canaux.Olvid != nil {
-		o = *r.Canaux.Olvid
-	}
-	if res.Creee || o.Adresse != adresse {
-		o.Discussion = 0
-	}
+	// 3. Canal Olvid activé. La discussion se choisit ensuite dans la page Olvid.
 	o.Actif, o.Adresse, o.Cle = true, adresse, cle
 	r.Canaux.Olvid = &o
 	return res, EcrireReglages(ctx, db, r, cleSecrets, qui, t)
+}
+
+// autreIdentite : la clé client d'avant est celle d'une autre identité que id.
+// Faux si le daemon ne le dit pas (clé retirée) : la discussion est alors gardée.
+func autreIdentite(ctx context.Context, conn *grpc.ClientConn, cleSecrets []byte, cleAvant string, id uint64) bool {
+	if cleAvant == "" {
+		return false
+	}
+	cle, err := secrets.Dechiffrer(cleSecrets, usageOlvid, cleAvant)
+	if err != nil {
+		return false
+	}
+	c, annuler := context.WithTimeout(ctx, delaiAppel)
+	defer annuler()
+	r, err := svcv1.NewIdentityCommandServiceClient(conn).IdentityGet((&olvid{cle: cle}).ctx(c), &cmdv1.IdentityGetRequest{})
+	return err == nil && r.GetIdentity().GetId() != 0 && r.GetIdentity().GetId() != id
 }

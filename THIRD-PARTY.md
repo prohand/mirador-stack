@@ -14,6 +14,7 @@ de cette liste.
 | `github.com/kr/pretty` | v0.3.1 | MIT | mirador-collector (via go-ipmi) | |
 | `github.com/kr/text` | v0.2.0 | MIT | mirador-collector (via go-ipmi) | |
 | `github.com/rogpeppe/go-internal` | v1.14.1 | BSD-3-Clause | mirador-collector (via go-ipmi, paquet `fmtsort` seul) | |
+| `github.com/go-ole/go-ole` | v1.3.0 | MIT | mirador-agent (Windows seulement) | lecture de WMI (COM) sans lancer PowerShell |
 | `golang.org/x/sys` | v0.51.0 | BSD-3-Clause | agent, serveur, mirador-release | appels système (Linux, Windows) |
 | `golang.org/x/term` | v0.49.0 | BSD-3-Clause | mirador-release | saisie de la phrase de passe sans l'afficher (Windows et Linux) |
 | `rsc.io/qr` | v0.2.0 | BSD-3-Clause | mirador-server | QR code de la 2FA (et de l'invitation Olvid) dessiné par le serveur, sans service externe ; ~1 500 lignes, aucune dépendance |

@@ -9,6 +9,7 @@ import (
 	"math"
 	"mirador-stack/internal/agent/config"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"sort"
@@ -254,11 +255,14 @@ const (
 
 // lireCouverture : active par défaut (simple information, sans alerte).
 func (c *Console) lireCouverture(ctx context.Context) reglageCouverture {
+	r, _ := c.lireCouvertureSur(ctx)
+	return r
+}
+
+// lireCouvertureSur : à utiliser avant d'écrire (voir reglage_sur.go).
+func (c *Console) lireCouvertureSur(ctx context.Context) (reglageCouverture, error) {
 	r := reglageCouverture{Actif: true}
-	var brut string
-	if c.db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleCouverture).Scan(&brut) == nil {
-		_ = json.Unmarshal([]byte(brut), &r)
-	}
+	err := lireReglageSur(ctx, c.db, cleCouverture, &r)
 	if r.Exclus == nil {
 		r.Exclus = map[string]string{}
 	}
@@ -274,7 +278,7 @@ func (c *Console) lireCouverture(ctx context.Context) reglageCouverture {
 	if r.Lieux == nil {
 		r.Lieux = map[string]string{}
 	}
-	return r
+	return r, err
 }
 
 func (c *Console) ecrireCouverture(ctx context.Context, r reglageCouverture, qui string, t time.Time) error {
@@ -581,6 +585,8 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 //     la machine (le serveur Proxmox lui-même, le NAS…) ;
 //   - une VM du même nom dans une sauvegarde Proxmox VE (le nom de la VM est
 //     souvent celui de la machine : « web1 » ou « web1.exemple.lan »).
+//
+// Noms complets, et noms sans domaine sous « court:web1 » (voir estCouverte).
 func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []string) map[string]bool {
 	out := map[string]bool{}
 	ajouterNom := func(n string) {
@@ -589,8 +595,8 @@ func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []strin
 			return
 		}
 		out[n] = true
-		if court, _, ok := strings.Cut(n, "."); ok {
-			out[court] = true
+		if court := sansDomaine(n); court != n {
+			out["court:"+court] = true
 		}
 	}
 	for _, l := range lignes {
@@ -670,14 +676,28 @@ func manuellesVue(cv reglageCouverture, sites map[string]string, t time.Time) []
 	return out
 }
 
-// estCouverte : la machine (ou son nom court) est-elle dans cv ?
+// estCouverte : même nom, ou l'un des deux écrit sans son domaine (« web1 » et
+// « web1.exemple.lan »). Deux domaines différents (« srv.paris » et
+// « srv.lyon ») ou deux adresses IP sont deux machines : avant (revue du
+// 02/01), la sauvegarde de l'une cachait l'absence de sauvegarde de l'autre.
 func estCouverte(cv map[string]bool, nom string) bool {
 	n := strings.ToLower(nom)
 	if cv[n] {
 		return true
 	}
-	court, _, _ := strings.Cut(n, ".")
-	return cv[court]
+	if court := sansDomaine(n); court != n {
+		return cv[court]
+	}
+	return cv["court:"+n]
+}
+
+// sansDomaine : « web1.exemple.lan » → « web1 » ; une adresse IP reste entière.
+func sansDomaine(nom string) string {
+	if _, err := netip.ParseAddr(nom); err == nil {
+		return nom
+	}
+	court, _, _ := strings.Cut(nom, ".")
+	return court
 }
 
 // donneesVueSauvegardes : tout le contenu de la page.
@@ -1086,7 +1106,10 @@ func (c *Console) postVueSauvegardes(q *req) {
 			_ = Auditer(ctx, c.db, q.qui(), "sauvegardes_mots", "", "", "", q.ip.String(), q.t)
 		}
 	case "couverture":
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		cv.Actif = f.Get("actif") == "1"
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = "réglage enregistré"
@@ -1100,7 +1123,10 @@ func (c *Console) postVueSauvegardes(q *req) {
 			err = errors.New("machine inconnue")
 			break
 		}
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		cv.Exclus[m] = couperUTF8(strings.TrimSpace(f.Get("motif")), 200)
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = m + " : plus signalée sans sauvegarde"
@@ -1118,14 +1144,20 @@ func (c *Console) postVueSauvegardes(q *req) {
 			break
 		}
 		x.Cle = taches.CleAgent(x.Machine, couperUTF8(f.Get("source"), 40), x.Nom)
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		cv.Ignorees[x.Cle] = x
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = x.Nom + " : ignorée"
 			_ = Auditer(ctx, c.db, q.qui(), "sauvegarde_ignoree", x.Machine+" "+x.Nom, "", "", q.ip.String(), q.t)
 		}
 	case "reprendre_proposee":
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		delete(cv.Ignorees, f.Get("cle"))
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = "sauvegarde de nouveau proposée"
@@ -1147,7 +1179,10 @@ func (c *Console) postVueSauvegardes(q *req) {
 			err = errors.New("rappel : entre 1 et 3650 jours")
 			break
 		}
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		ancienne := cv.Manuelles[m]
 		cv.Manuelles[m] = sauvManuelle{Quoi: couperUTF8(strings.TrimSpace(f.Get("quoi")), 200), Jours: jours, Derniere: ancienne.Derniere}
 		if f.Get("faite") == "1" {
@@ -1158,7 +1193,10 @@ func (c *Console) postVueSauvegardes(q *req) {
 			_ = Auditer(ctx, c.db, q.qui(), "sauvegarde_manuelle", m, "", "", q.ip.String(), q.t)
 		}
 	case "manuelle_faite":
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		m := f.Get("machine")
 		x, ok := cv.Manuelles[m]
 		if !ok {
@@ -1171,13 +1209,19 @@ func (c *Console) postVueSauvegardes(q *req) {
 			msg = m + " : sauvegarde notée aujourd'hui"
 		}
 	case "manuelle_retirer":
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		delete(cv.Manuelles, f.Get("machine"))
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = f.Get("machine") + " : plus de sauvegarde manuelle"
 		}
 	case "reintegrer_machine":
-		cv := c.lireCouverture(ctx)
+		var cv reglageCouverture
+		if cv, err = c.lireCouvertureSur(ctx); err != nil {
+			break
+		}
 		delete(cv.Exclus, f.Get("machine"))
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = f.Get("machine") + " : de nouveau surveillée"
@@ -1203,7 +1247,7 @@ func (c *Console) postVueSauvegardes(q *req) {
 		case c.informer == nil:
 			err = errors.New("service de notification absent")
 		case !c.informer(ctx, groupeRapportSauv, c.texteRapportSauv(ctx, q.t)):
-			err = errors.New("rapport non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+			err = errors.New("rapport pas encore envoyé : aucun canal n'a répondu. Il partira seul dès qu'un canal marchera (voir l'historique des envois)")
 		default:
 			msg = "rapport envoyé (en mode ombre : noté dans l'historique des envois seulement)"
 		}

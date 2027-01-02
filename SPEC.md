@@ -2076,7 +2076,7 @@ Constat : Google l'annonce, Chrome n'accepte plus à partir du 15 mars 2027 les 
 
 **Menaces et coût** : aucun changement, même formulaire et mêmes droits. **Tests** : `TestPageAlertesSimple`.
 
-## 609. Alerte d'une adresse bloquée, et titres de la page Règles (demande du 01/01) **[À valider]**
+## 609. Alerte d'une adresse bloquée, et titres de la page Règles (demande du 01/01) **[Validé le 01/01]**
 
 Constat : « Attaques web » compte les requêtes de l'heure écoulée. L'alerte restait donc affichée une heure après le blocage de l'adresse.
 
@@ -2085,3 +2085,112 @@ Constat : « Attaques web » compte les requêtes de l'heure écoulée. L'alerte
 - **Page Règles** : « Fournies par Mirador » devient « Générales » (pour tout le parc), « Posées par les modèles » devient « Par type de machine » (elles se règlent dans le modèle). Les deux venaient de Mirador, les anciens titres ne disaient pas la différence.
 
 **Choix** : la série d'une adresse bloquée est écrite à 0 plutôt que retirée, sinon sa dernière valeur resterait lisible 5 min. Bannie par CrowdSec : les réponses 403 ne comptent pas, ce sont celles que le proxy arrête et écrit quand même dans son journal. Un captcha n'est pas un blocage. **Limites** : une adresse bloquée avant cette version n'a pas de date de début, son alerte garde l'ancien comportement ; de même pour une adresse publiée sans confirmation juste avant un redémarrage. Adresse masquée par le réglage du trafic web : rien à reconnaître. Débloquée dans l'heure, son alerte peut revenir. **Menaces** : une adresse bloquée par erreur ne cache rien, ce qui passe encore a sa propre alerte, plus grave que la première (avertissement au lieu d'information). Aucune nouvelle entrée, mêmes droits. **Coût** : une lecture du réglage par minute, seulement s'il y a des attaques ; 1,5 ms pour 500 adresses bloquées et 100 attaquants ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Une date par blocage dans le réglage. Rien sur les agents. **Tests** : `TestBlocagesPourAlertes`, `TestSuivreAuto`, `TestBloquerFermeAlerte`, `TestApresBlocage`, `TestAttaquesAdresseBloquee`, `TestPartiesDesRegles`.
+
+## 610. Erreur 503 derrière Pangolin, et liaison avec Olvid (demande du 02/01) **[À valider]**
+
+Constat : après la mise à jour 0.64.0, la console est restée en erreur 503 alors que Mirador allait bien. Pangolin l'avait retirée pendant les 25 secondes de redémarrage, puis ne l'avait pas remise.
+
+- **Guide Pangolin** : réglages du contrôle de santé pour qu'une mise à jour ne retire plus la cible, et comment reconnaître puis réparer ce 503.
+- **Liaison avec Olvid** : Mirador vérifiait la connexion toutes les 30 s, même sans rien envoyer. gRPC en accepte une toutes les 5 minutes, et seulement pendant un appel : le daemon coupait la connexion (« too_many_pings »), qui se rétablissait seule. Mirador attend maintenant 6 minutes, et seulement pendant un appel.
+
+**Choix** : contrôle TCP plutôt que `/sante`, qui répond 503 quand le disque est plein : la console serait coupée au moment où elle sert le plus. Olvid : garder la vérification plutôt que la retirer, car son délai de 10 s règle aussi l'attente de TCP. **Limites** : l'oubli vient de Pangolin ou de Newt, pas de Mirador ; une panne de plus de 2 à 3 minutes peut encore le provoquer. Sa cause exacte n'est pas prouvée. **Menaces** : aucune nouvelle entrée, rien de changé aux accès. **Coût** : deux petits paquets de moins par minute vers Olvid ; RAM et disque inchangés. **Mesuré** : vrai contrôle de Newt 1.23.0, coupure de 25 s : cible retirée en 3 s avec un seuil de 1, jamais avec 15 s et un seuil de 10 (retirée à 148 s si la panne dure). Olvid, serveur gRPC d'essai : coupé au bout de 2 min avant, tenu après ; daemon disparu repéré en 10,6 s dans les deux cas. **Tests** : `TestVerificationOlvid`.
+
+## 611. Thèmes plus faciles à trouver (demande du 02/01) **[À valider]**
+
+Constat : les huit thèmes sont dans Mon compte, mais rien n'y menait. Le menu sous le nom ne montrait que Jour, Nuit et Auto, et « Aller à… » n'avait pas d'entrée.
+
+- **Menu sous le nom** : lien « Apparence », juste sous « Mon compte ».
+- **« Aller à… »** : entrée « Apparence (thème) ». La recherche ne tient plus compte des accents : « theme » trouve « thème », « securite » trouve « Sécurité ».
+- **Réglages › Interface** : lien « Choisir mon thème » à côté de l'apparence par défaut.
+
+**Choix** : un lien vers le bloc existant plutôt que les huit thèmes dans le menu, qui serait trop long au téléphone. **Menaces** : aucune, liens vers une page déjà ouverte à chaque compte. **Coût** : un lien par page, la recherche reste dans le navigateur. **Tests** : `TestThemesFacilesATrouver`, et essai au navigateur.
+
+## 612. Revue de bugs du 02/01 : historique effacé et désinstallation (demande du 02/01) **[À valider]**
+
+Revue de tout Mirador : 75 bugs, dont 3 graves. Les 3 graves sont ici, les autres au § 614.
+
+- **Mesures effacées au redémarrage** : le serveur ouvrait ses bases avec 7 et 30 jours, donc effaçait le reste, avant de lire le réglage de conservation. Le réglage est maintenant lu avant l'ouverture.
+- **Logs effacés si le réglage est illisible** (arrêt au mauvais moment) : les durées par défaut ne s'appliquent plus dans ce cas. Rien ne change, et le réglage est relu au tour suivant. La purge du jour et le formulaire font de même.
+- **Désinstallation de l'agent sous Linux** : elle s'arrêtait sans message si `acl` était présent et que `--trafic-web` n'avait jamais servi.
+
+**Choix** : réglage illisible au démarrage, les durées les plus longues et sans plafond : perdre de la place se répare, perdre l'historique non. Un champ inconnu dans ce réglage (retour à une version plus ancienne) est ignoré. **Limites** : ce qui a déjà été effacé ne revient pas. **Menaces** : aucune nouvelle entrée. **Coût** : une lecture en base au démarrage. **Tests** : `TestRedemarrageGardeHistorique`, `TestConservationIllisibleNEffaceRien`, `TestDesinstallerSansTraficWeb`, qui échouent sans la correction.
+
+## 613. Thème « Leazone » (demande du 02/01) **[À valider]**
+
+Neuvième thème, aux couleurs du projet Leazone, du même auteur. Maquette montrée et acceptée le 02/01.
+
+- **Repris de Leazone** : menu bleu nuit de jour comme de nuit, fond gris-bleu très pâle, cadres blancs à bord fin, même bleu, mêmes couleurs d'état, même police. Les couleurs ont été converties une par une. Les huit autres thèmes ne changent pas.
+- **Police** : Atkinson Hyperlegible Next (licence OFL, texte joint), servie par Mirador. Les adresses et les lignes de logs gardent la police à chasse fixe du système.
+- **Graphiques** (demande du 02/01, acceptée) : les six couleurs de courbes de Leazone, dans son ordre, de jour et de nuit. Mirador en utilise huit : un olive et un magenta sont ajoutés, choisis par calcul pour se distinguer de leurs voisines, daltoniens compris. Une courbe seule a le dégradé de Leazone (28 % en haut, 2 % en bas). À plusieurs courbes, rien ne change : pas de fond, ou la teinte unie des aires empilées.
+- **Où** : Mon compte › Apparence, pour son compte seulement. Jour, Nuit et Auto marchent comme pour les autres.
+
+**Limites** : le logo reste celui de Mirador. L'orange et le vert de Leazone sont un peu clairs sur fond blanc (2,9 et 2,5 pour 1) : le nom et la valeur restent écrits dans la légende. Sa cinquième couleur est proche du rouge des erreurs. **Menaces** : rien de nouveau (fichier statique, choix pris dans une liste fermée). **Coût** : 33 Ko de police, chargés seulement avec ce thème (Inter n'est alors plus demandée d'avance) ; environ 5,5 Ko de feuille de style avant compression. **Tests** : `TestApparences`, `TestContrastesApparences`, `TestThemes289`, `TestCourbesLeazone` ; essai dans un navigateur aux quatre largeurs, de jour et de nuit.
+
+## 614. Revue de bugs du 02/01 : les 72 autres (demande du 02/01) **[À valider]**
+
+Suite du § 612. Chaque correction a son essai, qui échoue sans elle.
+
+**Agent, collecteur et scripts**
+- Secrets masqués dans les logs : `Authorization: ApiKey …`, `--token`, `--secret` et `--api-key` suivis d'une espace.
+- mirador-blocage garde sa liste si un proxy renvoie une réponse vide, et le dit.
+- Mise à jour de l'agent : plus de redémarrage en boucle avec un disque plein, l'essai reprend après un arrêt de la machine, une ancienne version absente ne bloque plus la suite.
+- Visiteurs en IPv6 lus dans les journaux HAProxy. Journal tourné avec du retard : lu jusqu'au bout.
+- Journal système, services Windows, paquets, VM libvirt, réglage SSH, tâches Proxmox, cartes de gestion : lectures corrigées.
+- Installation : pare-feu nftables strict reconnu, `.env` sans fin de ligne, dossier avec « / » final. Sous Windows, une configuration refusée ne remplace plus l'ancienne.
+- Publication : 0.6.0 acceptée après 0.6.0-rc1.
+
+**Alertes et notifications**
+- Un canal qui refuse tous les messages est dit en panne. Il n'est « revenu » que si un message passe vraiment.
+- Message trop long : coupé entre deux alertes, jamais juste après le titre.
+- Deux alertes qui se taisaient l'une l'autre partent. Une dépendance en boucle entre machines est refusée.
+- Certificats et domaines : « expire dans 8 h », puis « a expiré ». Les textes déjà en base sont remplacés, sauf ceux réécrits par l'utilisateur.
+- Certificat du syslog demandé tout de suite après un changement de nom.
+
+**Serveur et pages**
+- Vagues de mise à jour : une machine fixée à une autre version, ou sans programme publié, ne bloque plus la vague et elle est nommée. Une machine arrivée en cours est servie.
+- Réglages : rien n'est réécrit après une lecture ratée, et deux changements faits au même moment sont gardés.
+- Un bannissement fait dans Mirador n'est plus compté comme une attaque.
+- Un certificat expiré est dit à l'accueil, même si une autre ligne passe avant.
+- Copie distante S3 : préfixe avec espace ou accent accepté. Restauration possible depuis un partage réseau.
+- Conservation abîmée : « Valeurs par défaut » la remplace, avec confirmation, code et 5 minutes d'attente.
+- Page de statut : plus jamais verte sans information (« État inconnu »). Un incident fini a sa date de fin.
+- Notifications, « Valeurs par défaut » : le mode, l'adresse, la langue et les modèles de messages sont gardés.
+- Machine renommée : ses alertes et recherches de logs, silences et maintenances suivent. Un compte limité garde ses anciennes alertes, et seulement les siennes.
+- Sauvegardes : deux machines au même nom court (`srv.paris` et `srv.lyon`) ne sont plus confondues.
+- Logs en direct et requêtes HTTP en direct : ni ligne perdue, ni doublon, dans le bon ordre.
+- Logs : « Voir autour » trouve la ligne sur une machine bavarde ; une alerte sans aucun mot est refusée.
+- Une page rechargée en fond ne perd plus une saisie ; deux pages ouvertes en même temps ne mélangent plus leurs listes.
+- Nombres : « NaN » et infini refusés (un seul effaçait tous les objectifs de disponibilité).
+
+**Choix** : en cas de doute, Mirador garde les données et le dit, plutôt que de repartir des valeurs par défaut. Un champ inconnu dans un réglage (retour à une version plus ancienne) est ignoré. **Limites** : le rapport du mois est figé 1 à 2 heures plus tard (les jours sont comptés en UTC) ; les chiffres déjà enregistrés ne sont pas refaits ; pas essayé sur de vrais HAProxy, Proxmox, libvirt, Redfish, S3 ni Olvid (simulés), Windows par les essais sur GitHub. **Menaces** : deux fuites de moins (secrets dans les logs, compte limité qui perdait ou voyait mal d'anciennes alertes) ; aucune nouvelle entrée, aucun port. **Coût** : aucune migration ; l'agent ne fait rien de plus à chaque tour ; le serveur garde quelques octets par alerte en cours pour repérer les boucles.
+
+## 615. Seconde relecture : pages, CrowdSec, réseau, CI (demande du 02/01) **[À valider]**
+
+Relecture des zones pas vues au § 614 : 36 défauts, tous corrigés. Les corrections ont elles-mêmes été relues à part, ce qui en a donné 8 de plus.
+
+**Pages**
+- Touche Entrée dans Notifications, Sauvegarde de Mirador, Sécurité, Olvid et un panneau de tableau : elle active « Enregistrer » (ou « Aperçu »), plus « Mode ombre » ni « Valeurs par défaut ».
+- Utilisateurs : un nouveau mot de passe tapé puis Entrée est bien changé. Avant, la page disait « rôle changé » et l'oubliait. Rôle et mot de passe en même temps : refusé, avec la raison.
+- UniFi : l'intervalle réglé est montré, donc gardé quand on change autre chose.
+- Une recherche sans résultat ne dit plus « tout va bien » (Tâches, Sauvegardes).
+- Filtres gardés d'un clic à l'autre : Mises à jour des agents, Éléments, Machines, Alertes, Logs en groupes.
+- Essai du masquage : les cases et les expressions restent après « Tester ».
+- Mots restés en code ou en anglais traduits : gravités, rôles, état d'une machine.
+
+**CrowdSec**
+- Une adresse bannie deux fois compte une fois. Bannie par une plage : c'est la plage qu'on retire.
+- Un captcha ne cache plus un bannissement ; une durée énorme est refusée.
+- « Débannir » ramène à la liste avec ses filtres.
+
+**Schéma réseau et audit**
+- Une adresse publique dans un de vos sous-réseaux reste sur ce réseau ; plus de lien en double ; filtre de site respecté, exports compris.
+- IPAM illisible : la page le dit, au lieu de « désactivé ».
+- Le filtre d'une catégorie du journal montre exactement les lignes qui portent son étiquette.
+
+**CI, publication et diagnostic**
+- Sur `main`, des tâches ne sont sautées que si la CI du commit précédent a réussi. Sinon un push de documentation pouvait rendre publiable un code en échec.
+- Image `latest` : seulement la version finale la plus récente, jamais un brouillon.
+- Licences : contrôle fait aussi pour Windows et FreeBSD (`go-ole`, MIT, ajoutée à `THIRD-PARTY.md`).
+- Diagnostic de l'agent : Ko et Mo ; le conseil pour le proxy donne le vrai port.
+
+**Choix** : le bouton « Enregistrer » caché en tête du formulaire, plutôt que de déplacer les autres boutons : rien ne change à l'écran. **Limites** : une version créée en brouillon puis publiée à la main ne prend pas `latest` ; une configuration d'agents abîmée en base ne se répare pas depuis l'interface (jamais vu). **Menaces** : deux pièges de moins (réglages remis par défaut par erreur, mot de passe cru changé) ; la CI lit l'état des passages précédents (`actions: read`), rien de plus. **Coût** : une lecture de plus par passage de CI sur `main` ; rien pour l'agent ni pour le serveur. **Tests** : `TestEntreeEnregistre`, `TestMotDePasseAvecEntree`, `TestFiltresGardes`, `TestCrowdsecRelecture`, `TestSchemaPubliqueDansSousReseau`, `TestSchemaPhysiqueSiteEtExports`, `TestSchemaIpamIllisible`, `TestAuditFiltreCommeEtiquette` et les autres de `relecture2_test.go` et `relecture3_test.go`, vus en échec sans les corrections ; touche Entrée essayée dans un navigateur.

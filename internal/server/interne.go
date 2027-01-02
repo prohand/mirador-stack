@@ -588,11 +588,12 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	}
 
 	if t.Sub(i.purgeeLe) >= 24*time.Hour {
-		i.purgeeLe = t
 		cons, err := console.LireConservation(ctx, s.db)
-		if err != nil {
-			s.journal.Error("conservation illisible : défauts pour la purge", "erreur", err)
+		if err != nil { // pas de purge avec les durées par défaut : relu à la minute suivante (SPEC § 612)
+			s.journal.Error("conservation illisible : purge du jour remise", "erreur", err)
+			return
 		}
+		i.purgeeLe = t
 		hist := time.Duration(cons.Historique)
 		if _, err := notif.PurgerEnvois(ctx, s.db, t.Add(-hist)); err != nil {
 			s.journal.Error("purge de l'historique des envois", "erreur", err)

@@ -6072,6 +6072,61 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   :root[data-apparence="encre"] .nav-bas a.actif, :root[data-apparence="encre"] .nav-bas button.actif { background: var(--accent); color: var(--sur-accent); }
 }
 
+/* --- Leazone (SPEC § 613) : couleurs et police du projet Leazone (demande de son
+   auteur) : menu bleu nuit de jour comme de nuit, fond gris-bleu très pâle, cadres fins.
+   Police Atkinson Hyperlegible (le 0 et le O, le 1, le l et le I ne se confondent pas),
+   chargée seulement avec ce thème. Courbes : les six couleurs de Leazone dans son ordre,
+   plus deux choisies pour s'en distinguer (daltoniens compris), et un dégradé sous une courbe seule. Les deux blocs de nuit restent identiques (testé). --- */
+@font-face { font-family: "Atkinson Next"; font-weight: 200 800; font-display: swap; src: url("/static/polices/atkinson-next.woff2") format("woff2"); }
+:root[data-apparence="leazone"] {
+  --fond: #F3F6F9; --carte: #FFFFFF; --survol: #EBEFF3; --entete-table: #F2F4F7; --texte: #111924; --doux: #464E59; --pale: #59616D;
+  --bord: #DADEE4; --bord-doux: #E9EBEF; --bord-carte: #DADEE4; --champ: #FFFFFF; --bord-champ: #CCD1D9; --bord-saisie: #78818E;
+  --accent: #1665C8; --accent-texte: #1665C8; --accent-fond: #E8F0FA; --sur-accent: #FFFFFF; --sur-erreur: #FFFFFF;
+  --ok: #00713E; --ok-fond: #E6F1EC; --attention: #934F00; --attention-fond: #FBF1DF; --attention-trait: #D99A1C; --erreur: #C91018; --erreur-fond: #FAE7E8; --info: #1665C8; --info-fond: #E8F0FA;
+  --ombre-texte: #934F00; --ombre-fond: #FBF1DF; --ombre-bord: #F0DDB8;
+  --menu: #17263B; --menu-bord: #334053; --menu-champ: #273549; --menu-texte: #FAFBFC; --menu-doux: #D8DFE8; --menu-pale: #A2ABB8; --menu-actif: #274064; --menu-seg: #274064;
+  --rayon: 12px; --relief-1: none; --relief-2: 0 1px 3px rgba(15, 23, 42, .08); --relief-menu: none; --relief-barre: none;
+  --titres: "Atkinson Next", system-ui, sans-serif;
+  --serie-1: #257DE0; --serie-2: #F47230; --serie-3: #00B894; --serie-4: #8B5CF6; --serie-5: #E11D48; --serie-6: #64748B; --serie-7: #3F6212; --serie-8: #C026A3;
+  --courbe-degrade: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="leazone"]:not([data-theme="clair"]) {
+    --fond: #060C18; --carte: #0C1626; --survol: #192334; --entete-table: #151F30; --texte: #FAFAFA; --doux: #BCC5D1; --pale: #9CA9BA;
+    --bord: #1F2F44; --bord-doux: #172538; --bord-carte: #1F2F44; --champ: #0C1626; --bord-champ: #273950; --bord-saisie: #6B7C92;
+    --accent: #48B1F8; --accent-texte: #48B1F8; --accent-fond: #142C43; --sur-accent: #080F1C; --sur-erreur: #080F1C;
+    --ok: #43D58F; --ok-fond: #143135; --attention: #F2AF48; --attention-fond: #312E2B; --attention-trait: #F2AF48; --erreur: #FF6467; --erreur-fond: #2E212F; --info: #48B1F8; --info-fond: #142C43;
+    --ombre-texte: #F2AF48; --ombre-fond: #312E2B; --ombre-bord: #514430;
+    --menu: #030814; --menu-bord: #152031; --menu-champ: #151924; --menu-texte: #FAFBFC; --menu-doux: #DADEE5; --menu-pale: #9EA2AA; --menu-actif: #1B487C; --menu-seg: #1B487C;
+    --serie-1: #338CED; --serie-2: #E76624; --serie-3: #00A888; --serie-4: #9D7AF7; --serie-5: #F43F5E; --serie-6: #94A3B8; --serie-7: #A3C93A; --serie-8: #F08BE0;
+  }
+}
+:root[data-apparence="leazone"][data-theme="sombre"] {
+    --fond: #060C18; --carte: #0C1626; --survol: #192334; --entete-table: #151F30; --texte: #FAFAFA; --doux: #BCC5D1; --pale: #9CA9BA;
+    --bord: #1F2F44; --bord-doux: #172538; --bord-carte: #1F2F44; --champ: #0C1626; --bord-champ: #273950; --bord-saisie: #6B7C92;
+    --accent: #48B1F8; --accent-texte: #48B1F8; --accent-fond: #142C43; --sur-accent: #080F1C; --sur-erreur: #080F1C;
+    --ok: #43D58F; --ok-fond: #143135; --attention: #F2AF48; --attention-fond: #312E2B; --attention-trait: #F2AF48; --erreur: #FF6467; --erreur-fond: #2E212F; --info: #48B1F8; --info-fond: #142C43;
+    --ombre-texte: #F2AF48; --ombre-fond: #312E2B; --ombre-bord: #514430;
+    --menu: #030814; --menu-bord: #152031; --menu-champ: #151924; --menu-texte: #FAFBFC; --menu-doux: #DADEE5; --menu-pale: #9EA2AA; --menu-actif: #1B487C; --menu-seg: #1B487C;
+    --serie-1: #338CED; --serie-2: #E76624; --serie-3: #00A888; --serie-4: #9D7AF7; --serie-5: #F43F5E; --serie-6: #94A3B8; --serie-7: #A3C93A; --serie-8: #F08BE0;
+}
+:root[data-apparence="leazone"] body { font-family: "Atkinson Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root[data-apparence="leazone"] h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+:root[data-apparence="leazone"] .barre .logo rect { fill: #3B82F6; }
+:root[data-apparence="leazone"] .avatar { background: var(--menu-actif); color: #FFFFFF; border-radius: 8px; }
+:root[data-apparence="leazone"] :is(.barre nav a, .groupe-bascule) { border-radius: 6px; }
+:root[data-apparence="leazone"] .barre nav a.actif { background: var(--menu-actif); color: #FFFFFF; }
+:root[data-apparence="leazone"] :is(button, a.bouton, summary.bouton):not(.puce) { border-radius: 8px; }
+:root[data-apparence="leazone"] :is(input:not(:where([type="checkbox"], [type="radio"])), select, textarea) { border-radius: 8px; }
+:root[data-apparence="leazone"] .pastille { border-radius: 6px; font-weight: 600; }
+:root[data-apparence="leazone"] :is(.carte, .kpi, .tuile, a.case-etat, .tuile-machine) { box-shadow: none; }
+:root[data-apparence="leazone"] .puce.bleu { background: var(--accent-fond); color: var(--accent-texte); }
+@media (max-width: 640px) {
+  :root[data-apparence="leazone"] h1 { font-size: 22px; }
+  :root[data-apparence="leazone"] .nav-bas { background: var(--menu); border-color: var(--menu-bord); }
+  :root[data-apparence="leazone"] :is(.appli:not(.ouvert) .nav-bas a.actif, .nav-bas button.actif) { background: var(--menu-actif); color: #FFFFFF; }
+}
+
 /* --- Tablette, téléphone couché, contraste élevé (SPEC § 294) ------------------------ */
 /* Bouton de titre : pleine largeur sur téléphone seulement. */
 @media (min-width: 641px) and (max-width: 899px) {
@@ -6139,7 +6194,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .legende-ruche span { color: CanvasText; }
   :is(.onglets, .segment, .logs-onglets, .barre nav, .themes, .bascule-aides) :is(.actif, [aria-current="page"], [aria-pressed="true"], [aria-checked="true"]):is(a, button),
   :is(.onglets, .segment, .logs-onglets, .barre nav) :is(.actif, [aria-current="page"], [aria-pressed="true"]) :is(small, .compteur, .sous) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  :root[data-apparence="encre"] :is(.barre nav, .nav-bas) :is(a, button).actif { background: Highlight; color: HighlightText; }
+  :root:is([data-apparence="encre"], [data-apparence="leazone"]) .appli :is(.barre nav, .nav-bas) :is(a, button).actif { background: Highlight; color: HighlightText; }
 }
 
 /* ---- SPEC § 342 : haut des pages plus court sur téléphone ---- */

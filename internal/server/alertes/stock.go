@@ -297,6 +297,8 @@ type Filtre struct {
 	// Depuis : en alerte à un moment depuis cette date, même commencée avant
 	// (chiffre « 7 jours » de la page Règles, SPEC § 564) ; zéro : toutes.
 	Depuis time.Time
+	// Jusqua : passées en alerte avant cette date ; zéro : toutes.
+	Jusqua time.Time
 }
 
 // exprMachine : la machine d'une alerte en SQL, même règle que Alerte.Machine().
@@ -356,6 +358,10 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 	if !f.Depuis.IsZero() {
 		q += ` AND active_le > 0 AND (etat != 'resolue' OR fin > ?)`
 		args = append(args, f.Depuis.UnixMilli())
+	}
+	if !f.Jusqua.IsZero() {
+		q += ` AND active_le > 0 AND active_le < ?`
+		args = append(args, f.Jusqua.UnixMilli())
 	}
 	if f.Gravite != "" {
 		q += ` AND gravite = ?`

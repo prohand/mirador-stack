@@ -193,6 +193,53 @@ func etatService(etat uint32) string {
 	return "unknown"
 }
 
+// serviceWindows : un service lu dans la liste de Windows.
+type serviceWindows struct {
+	brut  string // nom exact (clé du registre)
+	genre uint32 // type du service (SERVICE_STATUS_PROCESS.ServiceType)
+	etat  uint32
+}
+
+// serviceParUtilisateur : bits de Windows qui disent « service par
+// utilisateur » (modèle 0x40, instance d'une session 0x80).
+const serviceParUtilisateur = 0xC0
+
+// nomsServices : nom envoyé pour chaque service, vide s'il est ignoré. Les
+// instances d'un service par utilisateur sont réunies sous leur modèle.
+// D'autres services finissent pareil sans rien avoir à voir entre eux
+// (« MSSQL$SQL_2019 », « MSSQL$SQL_2022 ») : si leur nom raccourci est déjà
+// pris, ils gardent leur nom entier. Seuls, ils gardent le nom court d'avant
+// (réglages et courbes déjà en place).
+func nomsServices(l []serviceWindows) []string {
+	noms := make([]string, len(l))
+	porteurs := make(map[string]int, len(l)) // services sans lien entre eux, par nom court
+	for i, s := range l {
+		nom, ok := nomServiceValide(s.brut)
+		if !ok {
+			continue
+		}
+		noms[i] = nom
+		if s.genre&serviceParUtilisateur == 0 || nom == s.brut {
+			porteurs[nom]++
+		}
+	}
+	vus := make(map[string]bool, len(l))
+	for i, s := range l {
+		if noms[i] == "" {
+			continue
+		}
+		if s.genre&serviceParUtilisateur == 0 && noms[i] != s.brut && porteurs[noms[i]] > 1 {
+			noms[i] = s.brut
+		}
+		if vus[noms[i]] {
+			noms[i] = ""
+			continue
+		}
+		vus[noms[i]] = true
+	}
+	return noms
+}
+
 // nomServiceValide : nom court d'un service (clé du registre) accepté comme
 // étiquette ; les noms par utilisateur (« CDPUserSvc_1a2b3c ») sont ramenés
 // à leur modèle, sinon chaque session créerait de nouvelles séries.

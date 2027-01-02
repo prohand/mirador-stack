@@ -99,7 +99,7 @@ func (c *Console) frise(ctx context.Context, lg i18n.Langue, periode string, t t
 	parRegle := map[string]*regleBruyante{}
 	machinesRegle := map[string]map[string]bool{}
 	for _, a := range as {
-		m := a.Machine()
+		m := nomActuel(c.anciensNoms(), a.Machine()) // machine renommée : une seule ligne
 		if m == "" {
 			m = sansMachineFrise
 		}
@@ -208,7 +208,9 @@ var etiquettesVariables = map[string]bool{"alertname": true, "severity": true, "
 // friseAlerte : frise des 24 h avant fin pour une règle oui/non (SPEC §
 // 224.10) : quand la même alerte (même règle, même machine, même sonde…)
 // était ouverte. Remplace la courbe 0/1, qui ne disait rien de plus.
-// Coût : une requête SQL de 200 lignes au plus, à l'affichage seulement.
+// Coût : une requête SQL de 200 lignes au plus, à l'affichage seulement. Les
+// 24 h sont dans la requête : sinon une alerte ancienne d'une règle bruyante
+// avait une frise vide (revue du 02/01).
 func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Alerte, fin time.Time) donneesFrise {
 	const duree, pas = 24 * time.Hour, 3 * time.Hour
 	d := donneesFrise{Periode: "24h"}
@@ -218,7 +220,7 @@ func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Al
 		d.Graduations = append(d.Graduations, g.In(loc).Format("15:04"))
 		d.Grille = append(d.Grille, float64(g.Sub(debut))*1000/float64(duree))
 	}
-	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machines: c.nomsDe(nomActuel(c.anciensNoms(), a.Machine())), Coupures: perimetreDe(ctx).coupuresVues(), Activees: true, Limite: 200})
+	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machines: c.nomsDe(nomActuel(c.anciensNoms(), a.Machine())), Coupures: perimetreDe(ctx).coupuresVues(), Activees: true, Depuis: debut, Jusqua: fin, Limite: 200})
 	if err != nil {
 		return d
 	}

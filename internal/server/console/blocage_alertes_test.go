@@ -61,7 +61,7 @@ func TestBlocagesPourAlertes(t *testing.T) {
 func TestSuivreAuto(t *testing.T) {
 	var k cacheBlocage
 	t0 := time.Unix(1_800_000_000, 0)
-	r := ReglageBlocage{Ajouts: []AjoutBlocage{{IP: "198.51.100.1"}}}
+	r := ReglageBlocage{Ajouts: []AjoutBlocage{{IP: "198.51.100.1", Jusqu: t0.Add(unJour).Unix()}}}
 	k.suivreAuto(r, listeCalculee{Publiees: []string{"198.51.100.1", "198.51.100.2"}}, t0)
 	k.suivreAuto(r, listeCalculee{Publiees: []string{"198.51.100.2", "198.51.100.3"}}, t0.Add(time.Hour))
 	k.suivreAuto(r, listeCalculee{Publiees: []string{"198.51.100.2", "198.51.100.3"}}, t0.Add(2*time.Hour))

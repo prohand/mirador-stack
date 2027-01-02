@@ -54,8 +54,8 @@
 ## Interface web (`internal/server/console`)
 - Une seule feuille de style (`statique/mirador.css`) ; scripts dans `statique/js/`,
   assemblés au démarrage du serveur. Pas de style ni de script dans le HTML (CSP stricte).
-- Huit apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune, Encre),
-  chacune de jour et de nuit : tout changement est vérifié dans les huit.
+- Neuf apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune, Encre, Leazone),
+  chacune de jour et de nuit : tout changement est vérifié dans les neuf.
   Couleurs par variables CSS, jamais en dur dans une page.
 - Titre d'un bloc : toujours une icône devant, `<h2>{{ic "disque"}}{{t "…"}}</h2>` (SPEC § 507).
 - Adresse IP publique affichée : `{{avecFiches …}}` (lien vers sa fiche), ou `{{ficheDe …}}` à côté si le clic
@@ -68,6 +68,7 @@
 - Erreur montrée dans une page : `{{t .Erreur}}`, jamais `{{.Erreur}}` ; `TestErreursPasseesParLaTraduction` le vérifie (SPEC § 583).
 - Formulaire qui remplace une fiche existante : `data-garde` sur `<form>` (modification à deux). Création ou action : le compter dans `sansGarde`,
   `TestFormulairesGardes` le vérifie (SPEC § 572).
+- Touche Entrée : le premier bouton d'envoi d'un formulaire à champs est celui qui enregistre ; sinon `{{template "entree-enregistre"}}` juste après `csrf` (`TestEntreeEnregistre`, SPEC § 615).
 - Page réunie sous une entrée du menu (Cybersécurité, Logs) : `menuParents` et `onglets-securite` / `onglets-logs`. Service qu'on allume et règle
   (Messagerie, Tunnels, CrowdSec) : interrupteur dans sa page de réglage (`interrupteur-service`), jamais dans Fonctions ni dans la liste (SPEC § 584).
 - Chiffres en haut de page : bandeau commun (`kpis` ou `resume-alertes`), voyant par `kpi-ok` / `kpi-attention` / `kpi-erreur`, pastilles au téléphone. Deuxième rangée

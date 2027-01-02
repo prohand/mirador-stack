@@ -216,6 +216,11 @@ func (c *Console) champsDe(q *req, portee string, machines []flotte.InfoMachine)
 	for _, ch := range champsAgent {
 		if v, ok := ici[ch.Nom]; ok {
 			ch.Valeur = texteChamp(ch, v)
+			// Liste vide réglée ici (elle remplace celle du groupe) : « rien »,
+			// pour ne pas la confondre avec une valeur héritée.
+			if l, ok := v.([]any); ok && len(l) == 0 {
+				ch.Valeur = q.T("rien")
+			}
 		}
 		v, connu := defautAgent(ch.Nom, m)
 		ch.Herite, ch.Source = texteChamp(ch, v), q.T("défaut de l'agent")

@@ -90,6 +90,9 @@ func (c *Console) instantParc(ctx context.Context, expr string, t time.Time) ([]
 	return c.lireInstant(ctx, expr, t, true)
 }
 
+// lireInstant rend toujours une copie de ce qui est gardé en mémoire : les
+// pages trient leur liste sur place (revue du 02/01 : deux pages ouvertes en
+// même temps mélangeaient la liste partagée, une ligne en double, une perdue).
 func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, parc bool) (ech []alertes.Echantillon, err error) {
 	defer func() { noterLecture(ctx, err) }()
 	if c.lecteur == nil {
@@ -115,7 +118,7 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	// La même expression saisie (limitée) et lue pour le parc (sans limite)
 	// ne partagent ni leur résultat ni leur erreur.
 	if ok && e.parc == parc && maintenant.Before(e.expire) {
-		return e.ech, e.err
+		return slices.Clone(e.ech), e.err
 	}
 	lire := c.lecteur.Instant
 	if parc {
@@ -129,7 +132,7 @@ func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, par
 	if err != nil && (requeteAnnulee(ctx, err) || errors.Is(err, alertes.ErrOccupe)) {
 		return ech, err
 	}
-	c.cache.garder(cle, entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc})
+	c.cache.garder(cle, entreeRequete{ech: slices.Clone(ech), err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc})
 	return ech, err
 }
 
@@ -998,7 +1001,7 @@ func (c *Console) calculerCourbe(ctx context.Context, q *req, p *Panneau, vals m
 		// Tableau : changements des machines de la courbe (SPEC § 188). Séries
 		// sans étiquette « instance » (somme par mode…) : la machine choisie
 		// dans le filtre, s'il n'y en a qu'une.
-		if len(donnees.instances) == 0 && !strings.ContainsAny(vals["instance"], "|*.()[]\\") {
+		if len(donnees.instances) == 0 && uneSeuleMachine(vals["instance"]) {
 			donnees.instances = []string{vals["instance"]}
 		}
 		fin := time.Unix(donnees.X[n-1], 0).Add(pasPour(d))
@@ -1016,10 +1019,16 @@ func (c *Console) calculerCourbe(ctx context.Context, q *req, p *Panneau, vals m
 	return donnees
 }
 
+// uneSeuleMachine : la valeur du filtre est un nom de machine, pas une
+// expression (« a|b », « .* »). Un point seul est permis : « srv.lan ».
+func uneSeuleMachine(valeur string) bool {
+	return valeur != "" && !strings.ContainsAny(valeur, `|*+?^$()[]{}\`)
+}
+
 // seuilModele : seuil du modèle pour une seule machine qui le porte (nil
 // sinon : plusieurs machines, ou modèle pas porté).
 func (c *Console) seuilModele(ctx context.Context, s *SeuilModele, instance string) *float64 {
-	if s == nil || instance == "" || strings.ContainsAny(instance, "|*.()[]") {
+	if s == nil || !uneSeuleMachine(instance) {
 		return nil
 	}
 	var id int64

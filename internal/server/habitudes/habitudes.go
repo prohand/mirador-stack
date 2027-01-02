@@ -131,7 +131,8 @@ type Suivi struct {
 	calculeLe time.Time // dernier calcul (réussi ou non)
 	reussi    bool
 	etats     []Etat
-	verifieLe time.Time
+	essaiLe   time.Time // dernière comparaison, réussie ou non
+	verifieLe time.Time // dernière réussie
 }
 
 type cle struct{ instance, mesure string }
@@ -180,7 +181,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) {
 		attente = rythmeReessai
 	}
 	calcul := s.calculeLe.IsZero() || t.Sub(s.calculeLe) >= attente
-	verif := s.verifieLe.IsZero() || t.Sub(s.verifieLe) >= rythmeVerif
+	verif := s.essaiLe.IsZero() || t.Sub(s.essaiLe) >= rythmeVerif
 	s.mu.RUnlock()
 	if !calcul && !verif {
 		return
@@ -203,9 +204,9 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) {
 		s.journal().Warn("habitudes : comparaison impossible", "err", err)
 	}
 	s.mu.Lock()
-	s.verifieLe = t
-	if err == nil {
-		s.etats = etats
+	s.essaiLe = t
+	if err == nil { // sinon les états d'avant s'effacent au bout de ageMaxEtat
+		s.verifieLe, s.etats = t, etats
 	}
 	s.mu.Unlock()
 }

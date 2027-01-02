@@ -301,7 +301,8 @@ try {
 
     # --- Mise en place ------------------------------------------------------------------
     $service = Get-Service -Name $NomService -ErrorAction SilentlyContinue
-    if ($service -and $service.Status -ne 'Stopped') {
+    $tournait = $service -and $service.Status -ne 'Stopped'
+    if ($tournait) {
         Stop-Service -Name $NomService -Force
         (Get-Service -Name $NomService).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
     }
@@ -345,17 +346,21 @@ try {
     }
 
     # Un réglage repris que cette version ne connaît pas est retiré (et cité) :
-    # une clé inconnue empêche le démarrage.
+    # une clé inconnue empêche le démarrage. La nouvelle configuration ne
+    # remplace l'ancienne qu'une fois acceptée (essai dans agent.conf.tmp, même
+    # dossier, donc mêmes droits).
+    $essai = "$Config.tmp"
     while ($true) {
         $texte = $lignes
         if ($repris.Count -gt 0) {
             $texte = $lignes + @('', '# Réglages posés à la main, repris de la configuration précédente.') + $repris
         }
-        Ecrire-SansBOM $Config (($texte -join "`n") + "`n")
+        $contenu = ($texte -join "`n") + "`n"
+        Ecrire-SansBOM $essai $contenu
         # PowerShell 5.1 : la sortie d'erreur d'un programme, une fois lue,
         # arrêterait le script (« Stop »).
         $ErrorActionPreference = 'Continue'
-        $sortie = (& $Exe -verifier -config $Config 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        $sortie = (& $Exe -verifier -config $essai 2>&1 | ForEach-Object { "$_" }) -join "`n"
         $code = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         Write-Host $sortie
@@ -364,11 +369,19 @@ try {
         if ($sortie -cmatch 'inconnue "(MIRADOR_[A-Z0-9_]+)"') { $inconnue = $Matches[1] }
         $reste = @($repris | Where-Object { $_.Split('=')[0] -cne $inconnue })
         if (-not $inconnue -or $reste.Count -eq $repris.Count) {
+            Remove-Item -LiteralPath $essai -Force
+            if ($tournait -and $ConfigLue) {
+                # L'agent tournait : il repart avec sa configuration d'avant.
+                Start-Service -Name $NomService -ErrorAction SilentlyContinue
+                Write-Host (M 'Configuration d''avant gardée.' 'Previous configuration kept.')
+            }
             Arreter (M 'configuration refusée par l''agent (voir ci-dessus)' 'configuration refused by the agent (see above)')
         }
         $repris = $reste
         Write-Host (M "ATTENTION : $inconnue, inconnu de cette version, n'est pas repris." "WARNING: $inconnue is unknown to this version and is not kept.")
     }
+    Ecrire-SansBOM $Config $contenu # pas un renommage : le fichier garde ses droits
+    Remove-Item -LiteralPath $essai -Force
     if ($repris.Count -gt 0) {
         Write-Host (M "Réglages posés à la main, repris : $(Noms-Reglages $repris)" "Settings made by hand, kept: $(Noms-Reglages $repris)")
     }

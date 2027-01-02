@@ -342,6 +342,9 @@ func (c *Console) pageUtilisateurs(q *req) {
 	c.rendre(q, "utilisateurs", "Utilisateurs", "reglages", d)
 }
 
+// gesteMDP : changer le mot de passe d'un compte.
+const gesteMDP = "mot_de_passe"
+
 // postUtilisateur : toutes les actions sur les comptes. Sensibles (brief :
 // « changement de sécurité ») : code 2FA de l'admin demandé à chaque fois.
 func (c *Console) postUtilisateur(q *req) {
@@ -353,7 +356,17 @@ func (c *Console) postUtilisateur(q *req) {
 	// Lu AVANT l'action : après une suppression, le compte n'existe plus
 	// et ses sessions doivent quand même être fermées (revue du 11/11).
 	cible, _ := auth.LireUtilisateur(ctx, c.db, nom)
+	// La touche Entrée active le premier bouton du formulaire, « Changer le
+	// rôle » : un nouveau mot de passe tapé plus bas était oublié, et la page
+	// disait « rôle du compte changé » (seconde relecture du 02/01).
+	memeRole := action == "role" && cible.Nom != "" && q.r.PostFormValue("role") == cible.Role
 	err := c.verifierCodeFrais(q)
+	if action == "role" && q.r.PostFormValue("mot_de_passe") != "" && err == nil {
+		if !memeRole {
+			err = errors.New("rôle et mot de passe : changer l'un, puis l'autre")
+		}
+		action = gesteMDP
+	}
 	if err == nil {
 		switch action {
 		case "creer":
@@ -361,6 +374,10 @@ func (c *Console) postUtilisateur(q *req) {
 			ok = "compte créé : la personne crée sa 2FA à sa première connexion"
 		case "role":
 			role := q.r.PostFormValue("role")
+			if memeRole {
+				err = errors.New("même rôle qu'avant : rien n'a été changé")
+				break
+			}
 			if nom == q.u.Nom && role != q.u.Role {
 				// Changer son propre rôle peut enfermer dehors : à confirmer.
 				// Les autres sessions du compte sont fermées (revue du 10/12,
@@ -426,7 +443,7 @@ func (c *Console) postUtilisateur(q *req) {
 			if lien {
 				ok = "mot de passe provisoire posé ; 2FA, codes de secours, passkeys et lien de connexion unique supprimés : la personne recrée sa 2FA à sa prochaine connexion"
 			}
-		case "mot_de_passe":
+		case gesteMDP:
 			err = auth.DefinirMotDePasse(ctx, c.db, nom, q.r.PostFormValue("mot_de_passe"), q.qui(), ip, q.t)
 			ok = "mot de passe changé, sessions de ce compte fermées"
 			// Revue du 28/11 : case « effacer aussi les passkeys et codes de

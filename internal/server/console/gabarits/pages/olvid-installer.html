@@ -15,7 +15,7 @@ grep OLVID_ADMIN_CLIENT_KEY_CLI .env</pre>
 <p class="aide"><small class="aide">{{t "La dernière ligne affiche la clé admin, à coller à l'étape 2. Le daemon (Java) met environ une minute à démarrer :"}} <code>docker logs mirador-olvid | grep 50051</code> {{t "affiche « listening on port 50051 » quand il est prêt."}}</small></p>
 </section>
 <section class="carte"><h2>{{ic "lien"}}{{t "2. Connecter Mirador au daemon"}}</h2>
-<form method="post" class="pile">{{template "csrf" .CSRF}}
+<form method="post" class="pile">{{template "csrf" .CSRF}}{{template "entree-enregistre"}}
 <div class="ligne"><label>{{t "Adresse du daemon"}} <input name="adresse" value="{{.D.Adresse}}" required maxlength="100" size="30"></label>
 <button name="action" value="ping" class="secondaire" formnovalidate>{{t "Vérifier que le daemon répond"}}</button></div>
 <label>{{t "Clé admin du daemon"}} <input type="password" name="cle_admin" autocomplete="off" maxlength="200" required></label>

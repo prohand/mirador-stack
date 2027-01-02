@@ -257,7 +257,8 @@ func (c *Console) lireDisques(ctx context.Context, t time.Time) []disqueParc {
 	// Hausse : valeur d'il y a 28 jours (moins que les 30 gardés par défaut,
 	// sinon la valeur de départ serait déjà effacée). Disque plus récent, ou remplacé
 	// depuis (valeur plus basse) : pas de hausse.
-	const avant = `[` + fenetreDisques + `] offset 28d)`
+	// Un jour entier : un disque en veille à cette heure-là n'a rien donné.
+	const avant = `[24h] offset 28d)`
 	lire(`last_over_time(smartctl_device_attribute{attribute_name=~"`+smartRealloues+`|`+smartCable+`"}`+avant, "device", false, false, func(d *disqueParc, e alertes.Echantillon) {
 		if e.Etiquettes.Get("attribute_name") == smartCable {
 			d.cable = max(d.crc-e.Valeur, 0)

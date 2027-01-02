@@ -526,7 +526,7 @@ func uniteDuree(unite string) time.Duration {
 func lireDureeUnite(r *http.Request, champ, unite string) (alertes.Duree, error) {
 	v := strings.TrimSpace(r.PostFormValue(champ))
 	if n, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", "."), 64); err == nil && uniteDuree(unite) > 0 {
-		if n < 0 || n > 1e6 {
+		if !(n >= 0 && n <= 1e6) { // « NaN » compris
 			return 0, fmt.Errorf("%s : nombre hors limites", champ)
 		}
 		return alertes.Duree(time.Duration(n * float64(uniteDuree(unite)))), nil

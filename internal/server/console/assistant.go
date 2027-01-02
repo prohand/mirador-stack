@@ -128,6 +128,9 @@ func (c *Console) modulesCaches() map[string]bool {
 // appliquerModules : relecture (démarrage, boucle de la console,
 // enregistrement).
 func (c *Console) appliquerModules(ctx context.Context) {
+	if lu, err := lireJSONReglage(ctx, c.db, cleModules, &ReglagesModules{}); err != nil && !lu && c.modulesCourant.Load() != nil {
+		return // base occupée : ceux d'avant restent, relus au prochain passage
+	}
 	m := lireModules(ctx, c.db).carte()
 	c.modulesCourant.Store(&m)
 }
@@ -297,7 +300,10 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 		poserCookieLangue(q.w, l)
 	}
 	// 2. Interface : fuseau, langue des messages, adresse d'ingestion.
-	avant := lireInterface(ctx, c.db)
+	avant, _, err := lireInterfaceSur(ctx, c.db)
+	if err != nil {
+		return err
+	}
 	r := avant
 	r.Fuseau = f.texte("fuseau")
 	r.LangueMessages = f.texte("langue_messages")

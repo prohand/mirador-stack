@@ -4,6 +4,7 @@ package console
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -320,6 +321,9 @@ func (c *Console) graphePhysique(q *req, p *physique, ws []wanDebits, etats etat
 			}
 			nb := len(g.Liens)
 			parcourir(r, parent)
+			if r.genre != genreRouteur && racine != "" && nb < len(g.Liens) && g.Liens[nb].Source == racine {
+				g.Liens = slices.Delete(g.Liens, nb, nb+1) // un site contient, il n'est pas câblé
+			}
 			// Lien WAN (Internet → routeur) : genre wan, débits du WAN.
 			if r.genre == genreRouteur && nb < len(g.Liens) && g.Liens[nb].Cible == "p:"+r.cle {
 				l := &g.Liens[nb]

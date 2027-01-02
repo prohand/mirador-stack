@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -149,6 +150,9 @@ func pct(v float64) string {
 	return virgule(s)
 }
 
+// pctObjectif : un objectif comme il a été réglé (99,999 ne devient pas 100).
+func pctObjectif(v float64) string { return virgule(strconv.FormatFloat(v, 'f', -1, 64)) }
+
 func (c *Console) lireObjectifs(ctx context.Context) map[string]float64 {
 	out := map[string]float64{}
 	var v string
@@ -227,7 +231,7 @@ func (c *Console) maintenancesMachines(ctx context.Context, debut, fin time.Time
 
 func (c *Console) pageDisponibilite(q *req) {
 	ctx := q.r.Context()
-	d := donneesDispo{Periode: q.r.URL.Query().Get("periode"), ObjectifDefaut: q.V(pct(ObjectifDefaut))}
+	d := donneesDispo{Periode: q.r.URL.Query().Get("periode"), ObjectifDefaut: q.V(pctObjectif(ObjectifDefaut))}
 	loc := fuseau.Load()
 	fin := q.t
 	var debut time.Time
@@ -305,7 +309,7 @@ func (c *Console) pageDisponibilite(q *req) {
 		}
 		atteint := 100 * (1 - float64(arret)/float64(total))
 		permis := int64((1 - obj/100) * float64(total))
-		l := ligneDispo{Cle: e.cle, Nom: e.nom, Sorte: e.sorte, Lien: e.lien, Objectif: q.V(pct(obj)), Atteint: q.V(pct(atteint)),
+		l := ligneDispo{Cle: e.cle, Nom: e.nom, Sorte: e.sorte, Lien: e.lien, Objectif: q.V(pctObjectif(obj)), Atteint: q.V(pct(atteint)),
 			Sous: atteint < obj, Arret: dureeArretL(q.l, arret), Permis: dureeArretL(q.l, permis), atteint: atteint}
 		switch {
 		case permis <= 0 && arret > 0:
@@ -366,31 +370,30 @@ func (c *Console) postDisponibilite(q *req) {
 		c.retour(q, "/uptime", err, "")
 		return
 	}
-	objectifs := c.lireObjectifs(ctx)
 	cle, v := strings.TrimSpace(q.r.PostFormValue("cle")), strings.TrimSpace(strings.ReplaceAll(q.r.PostFormValue("objectif"), ",", "."))
 	f, err := strconv.ParseFloat(v, 64)
 	if cle == "" || len(cle) > 200 || (!strings.HasPrefix(cle, "m:") && !strings.HasPrefix(cle, "s:")) {
 		c.retour(q, "/uptime", errors.New("élément inconnu"), "")
 		return
 	}
-	if err != nil || f < 50 || f > 100 {
+	if err != nil || !(f >= 50 && f <= 100) { // « NaN » compris : il effaçait tous les objectifs
 		c.retour(q, "/uptime", errors.New("objectif : un pourcentage entre 50 et 100 (ex. 99,5)"), "")
 		return
 	}
-	objectifs[cle] = f
-	brut, _ := json.Marshal(objectifs)
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err == nil {
-		defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-		_, err = tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
+	err = c.dansTx(ctx, func(tx *sql.Tx) error {
+		objectifs := map[string]float64{}
+		if err := lireReglageSur(ctx, tx, cleObjectifs, &objectifs); err != nil {
+			return err
+		}
+		objectifs[cle] = f
+		brut, _ := json.Marshal(objectifs)
+		_, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
 			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
 			cleObjectifs, string(brut), q.t.Unix(), q.qui())
 		if err == nil {
 			err = Auditer(ctx, tx, q.qui(), "objectif_disponibilite", cle, "", v, q.ip.String(), q.t)
 		}
-		if err == nil {
-			err = tx.Commit()
-		}
-	}
+		return err
+	})
 	c.retour(q, "/uptime", err, "objectif enregistré")
 }

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -46,6 +47,9 @@ func renommerParNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) err
 			return err
 		}
 	}
+	if err := recherchesDuNom(ctx, tx, ancien, nouveau); err != nil {
+		return err
+	}
 	// Relevés des collecteurs et déploiement en cours (revue du 25/12).
 	if err := relevesDuNom(ctx, tx, ancien, nouveau); err != nil {
 		return err
@@ -58,6 +62,61 @@ func renommerParNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) err
 	return reecrireReglage(ctx, tx, "services_metier", func(l *[]map[string]json.RawMessage) bool {
 		return renommerComposants(*l, ancien, nouveau)
 	})
+}
+
+// recherchesDuNom : alertes sur les logs et recherches de logs enregistrées.
+// Leur adresse cite la machine (« host=web1 », « sans=host:web1 »). Oublié
+// jusqu'à la revue du 02/01 : après un renommage, l'alerte ne trouvait plus
+// rien, sans le dire.
+func recherchesDuNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
+	for _, x := range []struct{ lire, ecrire string }{
+		{`SELECT id, requete FROM alertes_logs`, `UPDATE alertes_logs SET requete = ? WHERE id = ?`},
+		{`SELECT id, requete FROM recherches_logs`, `UPDATE recherches_logs SET requete = ? WHERE id = ?`},
+	} {
+		changees, err := requetesDuNom(ctx, tx, x.lire, ancien, nouveau)
+		if err != nil {
+			return err
+		}
+		for id, r := range changees {
+			if _, err := tx.ExecContext(ctx, x.ecrire, r, id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// requetesDuNom : numéro → adresse réécrite, seulement celles qui changent.
+func requetesDuNom(ctx context.Context, tx *sql.Tx, lire, ancien, nouveau string) (map[int64]string, error) {
+	rows, err := tx.QueryContext(ctx, lire)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var requete string
+		if err := rows.Scan(&id, &requete); err != nil {
+			return nil, err
+		}
+		v, err := url.ParseQuery(requete)
+		if err != nil {
+			continue // illisible : laissée telle quelle
+		}
+		change := false
+		for cle, prefixe := range map[string]string{"host": "", "sans": "host:"} {
+			for i, val := range v[cle] {
+				if val == prefixe+ancien {
+					v[cle][i], change = prefixe+nouveau, true
+				}
+			}
+		}
+		if change {
+			out[id] = v.Encode()
+		}
+	}
+	return out, rows.Err()
 }
 
 // renommerComposants : « machine NOM » et « conteneur NOM/ct ».
@@ -140,6 +199,14 @@ func reglagesDuNom(ctx context.Context, tx *sql.Tx, ancien, nouveau string) erro
 			}
 		}
 		return change
+	})
+}
+
+// DeplacerObjectif : l'objectif de disponibilité d'un élément renommé
+// (« s:SONDE ») suit son nom.
+func DeplacerObjectif(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
+	return reecrireReglage(ctx, tx, "objectifs_disponibilite", func(m *map[string]json.RawMessage) bool {
+		return deplacerCles(*m, ancien, "", nouveau)
 	})
 }
 

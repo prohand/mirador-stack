@@ -99,19 +99,30 @@ func nomCapteur(s string) string {
 }
 
 // nomsUniques : deux capteurs du même nom (« Fan », « Fan ») deviennent
-// « Fan » et « Fan (2) » : une série chacun.
+// « Fan » et « Fan (2) » : une série chacun. Un capteur déjà nommé
+// « Fan (2) » par la carte garde son nom.
 func nomsUniques(ms []Mesure) {
+	pris := map[string]bool{} // noms donnés par la carte, puis ceux ajoutés ici
+	for i := range ms {
+		if ms[i].Nom == "" {
+			ms[i].Nom = "capteur"
+		}
+		pris[ms[i].Nom] = true
+	}
 	vus := map[string]int{}
 	for i := range ms {
 		n := ms[i].Nom
-		if n == "" {
-			n = "capteur"
-		}
 		vus[n]++
-		if vus[n] > 1 {
-			n += " (" + strconv.Itoa(vus[n]) + ")"
+		if vus[n] == 1 {
+			continue
 		}
-		ms[i].Nom = n
+		nom := n + " (" + strconv.Itoa(vus[n]) + ")"
+		for pris[nom] {
+			vus[n]++
+			nom = n + " (" + strconv.Itoa(vus[n]) + ")"
+		}
+		pris[nom] = true
+		ms[i].Nom = nom
 	}
 }
 

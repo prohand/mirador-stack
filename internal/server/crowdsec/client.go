@@ -443,7 +443,7 @@ func (c *client) bannir(ctx context.Context, m Mesure, t time.Time) error {
 	} else {
 		source["ip"] = valeur
 	}
-	scenario := "mirador : " + m.Raison
+	scenario := prefixeMirador + m.Raison
 	le := t.UTC().Format(time.RFC3339)
 	var ids []string
 	if err := c.lireJSON(ctx, http.MethodPost, "/v1/alerts", []o{{

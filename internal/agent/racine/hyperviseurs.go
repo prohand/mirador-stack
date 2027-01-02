@@ -143,6 +143,8 @@ type domaineXML struct {
 			} `xml:"os"`
 		} `xml:"libosinfo"`
 	} `xml:"metadata"`
+	// VM en marche (/run) : libvirt range la VM dans <domstatus>.
+	Dedans *domaineXML `xml:"domain"`
 }
 
 // lireLibvirt : VM définies (/etc/libvirt/qemu/*.xml) et VM en marche
@@ -177,7 +179,13 @@ func lireLibvirt() ([]InviteHV, error) {
 			return
 		}
 		var d domaineXML
-		if xml.Unmarshal(brut, &d) != nil || !reNomHV.MatchString(d.Nom) || vus[d.Nom] {
+		if xml.Unmarshal(brut, &d) != nil {
+			return
+		}
+		if d.Dedans != nil {
+			d = *d.Dedans
+		}
+		if !reNomHV.MatchString(d.Nom) || vus[d.Nom] {
 			return
 		}
 		vus[d.Nom] = true

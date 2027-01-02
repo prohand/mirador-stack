@@ -30,7 +30,9 @@ const (
 // rien de sûr à proposer.
 func (d Domaine) Proposer(nom, quoi string, cle Cle) (l Ligne, ok bool) {
 	l = Ligne{Nom: nom, Type: "TXT"}
-	sansMail := !d.Recoit && (d.SPF.Detail == "" || d.SPF.Detail == "v=spf1 -all") && d.DKIM.Etat != OK && cle.Publique == ""
+	// MTA-STS sans réponse : les serveurs de mails n'ont encore jamais pu être
+	// lus, on ne sait pas si le domaine en reçoit.
+	sansMail := !d.Recoit && d.MTASTS.Texte != pasDeReponse && (d.SPF.Detail == "" || d.SPF.Detail == "v=spf1 -all") && d.DKIM.Etat != OK && cle.Publique == ""
 	switch quoi {
 	case "SPF":
 		return d.proposerSPF(l, sansMail)

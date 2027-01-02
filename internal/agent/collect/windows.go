@@ -307,6 +307,7 @@ type configService struct {
 // « par utilisateur » (CDPUserSvc_1a2b3) sont regroupés sous leur modèle.
 type ServicesWindows struct {
 	configs map[string]configService
+	liste   []serviceWindows
 	tampon  []byte
 }
 
@@ -326,7 +327,6 @@ func (s *ServicesWindows) Collecter(b *metrics.Batch) error {
 	}
 	defer windows.CloseServiceHandle(scm)
 	maintenant := time.Now()
-	vus := map[string]bool{}
 	// Un morceau de 256 Kio à la fois (le plus que Windows accepte) : un seul
 	// d'habitude, plusieurs sur un serveur Bureau à distance.
 	lire := func(reprise *uint32) (nombre uint32, err error) {
@@ -335,47 +335,51 @@ func (s *ServicesWindows) Collecter(b *metrics.Batch) error {
 			&s.tampon[0], uint32(len(s.tampon)), &reste, &nombre, reprise, nil)
 		return nombre, err
 	}
+	// Liste entière d'abord : deux services peuvent avoir le même nom court
+	// (voir nomsServices).
+	s.liste = s.liste[:0]
 	err = lirePages(lire, windows.ERROR_MORE_DATA, func(nombre uint32) {
-		s.ajouter(b, scm, nombre, vus, maintenant)
+		for _, e := range unsafe.Slice((*windows.ENUM_SERVICE_STATUS_PROCESS)(unsafe.Pointer(&s.tampon[0])), nombre) {
+			s.liste = append(s.liste, serviceWindows{brut: windows.UTF16PtrToString(e.ServiceName),
+				genre: e.ServiceStatusProcess.ServiceType, etat: e.ServiceStatusProcess.CurrentState})
+		}
 	})
 	if err != nil {
 		return err
 	}
+	vus := make(map[string]bool, len(s.liste))
+	for i, nom := range nomsServices(s.liste) {
+		if nom == "" {
+			continue
+		}
+		if len(vus) >= maxServices {
+			break
+		}
+		x := s.liste[i]
+		vus[x.brut] = true
+		c, ok := s.configs[x.brut]
+		if !ok || maintenant.Sub(c.lu) > time.Hour {
+			c = configService{mode: lireModeService(scm, x.brut), lu: maintenant}
+			s.configs[x.brut] = c
+		}
+		b.Add("windows_service_running", bool01(x.etat == windows.SERVICE_RUNNING),
+			metrics.L("name", nom), metrics.L("start_mode", c.mode))
+	}
 	// Services supprimés : on oublie leur configuration.
 	for brut := range s.configs {
-		if nom, ok := nomServiceValide(brut); !ok || !vus[nom] {
+		if !vus[brut] {
 			delete(s.configs, brut)
 		}
 	}
 	return nil
 }
 
-// ajouter : états des services rangés dans le tampon.
-func (s *ServicesWindows) ajouter(b *metrics.Batch, scm windows.Handle, nombre uint32, vus map[string]bool, maintenant time.Time) {
-	entrees := unsafe.Slice((*windows.ENUM_SERVICE_STATUS_PROCESS)(unsafe.Pointer(&s.tampon[0])), nombre)
-	for i := range entrees {
-		if len(vus) >= maxServices {
-			return
-		}
-		e := &entrees[i]
-		brut := windows.UTF16PtrToString(e.ServiceName)
-		nom, ok := nomServiceValide(brut)
-		if !ok || vus[nom] {
-			continue
-		}
-		vus[nom] = true
-		c, ok := s.configs[brut]
-		if !ok || maintenant.Sub(c.lu) > time.Hour {
-			c = configService{mode: lireModeService(scm, e.ServiceName), lu: maintenant}
-			s.configs[brut] = c
-		}
-		b.Add("windows_service_running", bool01(e.ServiceStatusProcess.CurrentState == windows.SERVICE_RUNNING),
-			metrics.L("name", nom), metrics.L("start_mode", c.mode))
-	}
-}
-
 // lireModeService : « auto », « auto_delayed », « trigger », « manual »…
-func lireModeService(scm windows.Handle, nom *uint16) string {
+func lireModeService(scm windows.Handle, service string) string {
+	nom, err := windows.UTF16PtrFromString(service)
+	if err != nil {
+		return "unknown"
+	}
 	h, err := windows.OpenService(scm, nom, windows.SERVICE_QUERY_CONFIG)
 	if err != nil {
 		return "unknown"

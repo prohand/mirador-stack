@@ -196,7 +196,8 @@ Réglages › Page de statut, où vous choisissez son titre et cochez les applic
 
 Pour chaque application, on y voit :
 
-- Son état du moment : « Fonctionne », « Perturbé » ou « En panne ».
+- Son état du moment : « Fonctionne », « Perturbé » ou « En panne » ; « État inconnu » si Mirador n'a aucune mesure
+  depuis 15 minutes et aucune alerte en cours pour elle.
 - Sa disponibilité sur 90 jours, avec une barre par jour.
 - Les incidents des 14 derniers jours.
 
@@ -2084,8 +2085,8 @@ ne lisez que « SSH ».
 #### Modifier, renommer, mettre en pause
 
 Le lien « Modifier » se trouve sur la page Sondes, dans le bloc « Sondes » de la machine et sur la fiche de la
-sonde. Si vous renommez une sonde, le nouveau nom suit dans les applications et les étiquettes, mais l'historique
-des mesures repart de zéro sous ce nom.
+sonde. Si vous renommez une sonde, le nouveau nom suit dans les applications, les étiquettes, les silences, les
+maintenances et son objectif de disponibilité, mais l'historique des mesures repart de zéro sous ce nom.
 
 Avant des travaux, cliquez sur « ⏸ Pause » dans la fiche de la sonde ou sur la page Sondes. La sonde est gardée,
 sans essai ni alerte, jusqu'à ce que vous cliquiez sur « ▶ Reprendre ».
@@ -2810,7 +2811,9 @@ Un script installé sur chaque VPS relit la liste toutes les 15 min, sur l'adres
 Interface**, adresse d'ingestion). Vous n'avez rien à ouvrir sur l'interface.
 
 Si Mirador ne répond pas, le script fait cinq essais en deux minutes environ, puis le service `mirador-blocage` se
-met en échec. L'ancienne liste reste en place.
+met en échec. L'ancienne liste reste en place. C'est pareil si un proxy répond à la place de Mirador : page de
+connexion, redirection ou réponse vide. Un script venu de Mirador 0.64.0 ou plus ancien prend encore une réponse
+vide pour une liste vide : réinstallez-le si un proxy peut répondre ainsi.
 
 « Qui lit la liste » donne la dernière lecture et le nombre de paquets bloqués par chaque VPS. Une alerte part quand
 un lecteur habituel ne lit plus. La mention « ancien script » vous dit de le mettre à jour sur ce VPS.

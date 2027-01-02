@@ -218,7 +218,10 @@ func (c *Console) postLieu(q *req, f url.Values) (string, error) {
 	if cle == "" || len(cle) > 600 || !slices.Contains([]string{"", lieuAilleurs, lieuSurPlace}, choix) {
 		return "", errors.New("endroit inconnu")
 	}
-	cv := c.lireCouverture(q.r.Context())
+	cv, err := c.lireCouvertureSur(q.r.Context())
+	if err != nil {
+		return "", err
+	}
 	if delete(cv.Lieux, cle); choix != "" {
 		cv.Lieux[cle] = choix
 	}

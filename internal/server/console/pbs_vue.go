@@ -85,7 +85,8 @@ func (c *Console) pbsDe(ctx context.Context, q *req, machine string) *vuePBS {
 		lireDS(k.ds)
 		if groupes[k] == nil {
 			if len(groupes) >= maxGroupesVue {
-				return &groupePBSVue{} // ignoré
+				lireDS(k.ds).Tronque = true // dit sur la page
+				return &groupePBSVue{}
 			}
 			groupes[k] = &groupePBSVue{NS: k.ns, Groupe: k.g}
 		}

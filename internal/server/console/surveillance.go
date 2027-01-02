@@ -964,6 +964,15 @@ func (c *Console) postSurveillance(q *req, m flotte.InfoMachine) error {
 	if err != nil {
 		return err
 	}
+	// Liste vidée sur la machine alors que le groupe, un modèle ou « Par
+	// défaut » en donne une : retirer la clé ferait revenir la liste héritée.
+	// Une liste vide est donc écrite (les agents la comprennent tous).
+	herite := c.listesHeritees(ctx, m)
+	for cle, v := range elements {
+		if v == nil && herite[cle] {
+			elements[cle] = []string{}
+		}
+	}
 	if _, fichiers := elements["fichiers_surveilles"]; elements != nil && (!m.Elements() || fichiers && !m.Fichiers()) {
 		return fmt.Errorf("le choix élément par élément demande un agent plus récent sur %s : le mettre à jour d'abord", m.Nom)
 	}
@@ -989,6 +998,9 @@ func (c *Console) postSurveillance(q *req, m flotte.InfoMachine) error {
 			return
 		}
 		doc["systemd_ignorer"] = trie(ignorer)
+		if len(ignorer) == 0 && herite["systemd_ignorer"] {
+			doc["systemd_ignorer"] = []string{}
+		}
 		if validation {
 			doc["systemd_validation"] = true
 			// Liste vide gardée : « aucun service validé » n'est pas « tous ».
@@ -1025,6 +1037,22 @@ func (c *Console) postSurveillance(q *req, m flotte.InfoMachine) error {
 		}
 		ecrireServices(doc)
 	}, q.qui(), q.t)
+}
+
+// listesHeritees : clés dont la machine reçoit une liste non vide d'au-dessus
+// (groupe, modèles, « Par défaut ») quand elle n'a pas la sienne.
+func (c *Console) listesHeritees(ctx context.Context, m flotte.InfoMachine) map[string]bool {
+	out := map[string]bool{}
+	vu := map[string]bool{}
+	for _, n := range c.niveauxAuDessus(ctx, i18n.FR, fmt.Sprintf("machine:%d", m.ID), &m) {
+		for cle, v := range n.Vals { // du plus proche au plus loin : le premier compte
+			if l, ok := v.([]any); ok && !vu[cle] {
+				out[cle] = len(l) > 0
+			}
+			vu[cle] = true
+		}
+	}
+	return out
 }
 
 // choixElements lit les choix élément par élément du formulaire :

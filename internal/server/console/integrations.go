@@ -125,15 +125,22 @@ type donneesIntegrations struct {
 // integrationsMasquees : cartes cachées par ce compte (SPEC § 259.4 ;
 // avant : une liste commune à tous les comptes).
 func (c *Console) integrationsMasquees(ctx context.Context, compte int64) map[string]bool {
+	m, _ := c.integrationsMasqueesSur(ctx, compte)
+	return m
+}
+
+// integrationsMasqueesSur : à utiliser avant d'écrire (voir reglage_sur.go).
+func (c *Console) integrationsMasqueesSur(ctx context.Context, compte int64) (map[string]bool, error) {
 	var l []string
-	if brut, err := auth.IntegrationsCachees(ctx, c.db, compte); err == nil && brut != "" {
-		_ = json.Unmarshal([]byte(brut), &l)
+	brut, err := auth.IntegrationsCachees(ctx, c.db, compte)
+	if err == nil && brut != "" {
+		_ = json.Unmarshal([]byte(brut), &l) // illisible : rien de caché, sans gravité
 	}
 	m := map[string]bool{}
 	for _, k := range l {
 		m[k] = true
 	}
-	return m
+	return m, errReglage(err)
 }
 
 func (c *Console) pageIntegrations(q *req) {
@@ -210,7 +217,11 @@ func (c *Console) postIntegrations(q *req) {
 		c.retour(q, "/integrations", c.allumerService(q, cle), texteService(true))
 		return
 	}
-	masq := c.integrationsMasquees(ctx, q.s.UtilisateurID)
+	masq, err := c.integrationsMasqueesSur(ctx, q.s.UtilisateurID)
+	if err != nil {
+		c.retour(q, "/integrations", err, "")
+		return
+	}
 	switch f.Get("action") {
 	case "masquer":
 		if cle == "" || len(cle) > 60 {
@@ -232,7 +243,7 @@ func (c *Console) postIntegrations(q *req) {
 	if len(l) == 0 {
 		brut = nil
 	}
-	err := auth.DefinirIntegrationsCachees(ctx, c.db, q.s.UtilisateurID, string(brut))
+	err = auth.DefinirIntegrationsCachees(ctx, c.db, q.s.UtilisateurID, string(brut))
 	c.retour(q, "/integrations", err, "carte cachée ou remontrée pour votre compte (rien n'est arrêté)")
 }
 
@@ -773,7 +784,9 @@ var outilsSauvegarde = []struct{ cle, outil, icone, aide string }{
 
 func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vueCollecte) []carteIntegration {
 	t := q.t
-	v := c.donneesVueSauvegardes(q)
+	// Sans les paramètres de la page : « ?q= » d'Intégrations filtrait aussi
+	// les sauvegardes, et une carte en service disparaissait.
+	v := c.donneesVueSauvegardes(q.sansParametres())
 	type compte struct {
 		n, echec, retard int
 		aSuivre          int // détectées, pas encore suivies

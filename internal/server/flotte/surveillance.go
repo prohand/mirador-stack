@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"mirador-stack/internal/agent/config"
@@ -283,13 +284,20 @@ func ModifierConfig(ctx context.Context, db *sql.DB, portee string, changer func
 	return ModifierConfigSi(ctx, db, portee, func(m map[string]any) error { changer(m); return nil }, qui, maintenant)
 }
 
+var verrouConfig sync.Mutex
+
 // ModifierConfigSi : comme ModifierConfig, mais rien n'est enregistré si
 // « changer » renvoie une erreur (relecture du 21/11 : une saisie refusée
 // pouvait écrire un document à moitié changé, avec sa ligne d'audit).
+// Un seul changement à la fois : sinon deux pages qui règlent deux parties de
+// la même configuration s'effaçaient l'une l'autre (revue du 02/01). « changer »
+// ne doit donc pas appeler ModifierConfig.
 func ModifierConfigSi(ctx context.Context, db *sql.DB, portee string, changer func(m map[string]any) error, qui string, maintenant time.Time) error {
 	if err := ValiderPortee(portee); err != nil {
 		return err
 	}
+	verrouConfig.Lock()
+	defer verrouConfig.Unlock()
 	var valeur string
 	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, prefixeConfig+portee).Scan(&valeur)
 	if err != nil && err != sql.ErrNoRows {

@@ -84,6 +84,9 @@ jobs:
     name: Changements
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # CI du commit précédent de main
     outputs:
       code: ${{ steps.d.outputs.code }}
       windows: ${{ steps.d.outputs.windows }}
@@ -99,6 +102,7 @@ jobs:
           AVANT: ${{ github.event.before }}
           EVENEMENT: ${{ github.event_name }}
           BRANCHE: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           code=true
           windows=true
@@ -134,6 +138,20 @@ jobs:
             # Firefox et Safari : seulement si l'interface change (SPEC § 528).
             if [ -n "$fichiers" ] && ! printf '%s\n' "$fichiers" | grep -Eq '^(internal/server/console/|internal/server/annonces/|internal/server/demo[a-z_]*_test\.go$|internal/i18n/|\.github/navigateurs/|\.github/workflows/ci\.yml$)'; then
               interface=false
+            fi
+          fi
+          # Sur main, une tâche n'est sautée que si la CI du commit précédent a
+          # réussi. Sinon un push de documentation juste après un push de code
+          # en échec donnait une CI verte, et la version pouvait être publiée
+          # (release.yml ne regarde que le dernier commit).
+          if [ "$BRANCHE" = refs/heads/main ] && [ "$EVENEMENT" = push ] && [ "$code$windows$interface" != truetruetrue ]; then
+            reussies=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$base&status=success" --jq .total_count) || reussies=0
+            # Ni un nombre, ni plus de zéro (GitHub en panne) : pas réussie.
+            if ! [[ "$reussies" =~ ^[1-9][0-9]*$ ]]; then
+              echo "CI du commit précédent pas réussie : tout est relancé"
+              code=true
+              windows=true
+              interface=true
             fi
           fi
           [ "$code" = true ] || windows=false
@@ -418,6 +436,14 @@ jobs:
           ./deploy/agent/mirador-agent-install.ps1 -Serveur https://127.0.0.1:9 -Jeton mirador_enrol_ci_0123456789abcdef -Binaire ./mirador-agent.exe
           if ($LASTEXITCODE -ne 0) { throw 'second passage en échec' }
           $c = Get-Content $conf
+          # Réglage refusé par l'agent (port impossible) : configuration d'avant
+          # gardée et service relancé (revue du 02/01).
+          pwsh -NoProfile -File deploy/agent/mirador-agent-install.ps1 -Serveur https://127.0.0.1:9 -Binaire ./mirador-agent.exe -Jeton mirador_enrol_ci_0123456789abcdef -Proxy http://127.0.0.4:99999
+          if ($LASTEXITCODE -ne 1) { throw "proxy impossible : code $LASTEXITCODE, attendu 1" }
+          if (Compare-Object $c (Get-Content $conf)) { throw 'configuration refusée : celle d''avant est perdue' }
+          if (Test-Path "$conf.tmp") { throw 'agent.conf.tmp oublié' }
+          Start-Sleep -Seconds 3
+          if ((Get-Service mirador-agent).Status -ne 'Running') { throw 'service arrêté après une configuration refusée' }
           if ($c -notcontains 'MIRADOR_CHECKS=non' -or $c -notcontains 'MIRADOR_JOURNAL=non' -or $c -notcontains 'MIRADOR_NOM=ci-windows' -or ($c -match 'CLE_FUTURE')) { throw "réglages perdus : $c" }
           ./deploy/agent/mirador-agent-install.ps1 -Desinstaller -Purger
           if ($LASTEXITCODE -ne 0) { throw 'désinstallation en échec' }

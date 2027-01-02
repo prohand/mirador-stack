@@ -111,11 +111,13 @@
   var unites = { o: 1, ko: 1024, mo: 1048576, go: 1073741824, to: 1099511627776, kio: 1024, mio: 1048576, gio: 1073741824, tio: 1099511627776,
     ms: 0.001, s: 1, min: 60, h: 3600, j: 86400,
     // Interface en anglais (SPEC § 159) : « 20.5 GB », « 2 d ».
-    b: 1, kb: 1024, mb: 1048576, gb: 1073741824, tb: 1099511627776, kib: 1024, mib: 1048576, gib: 1073741824, tib: 1099511627776, d: 86400 };
+    b: 1, kb: 1024, mb: 1048576, gb: 1073741824, tb: 1099511627776, kib: 1024, mib: 1048576, gib: 1073741824, tib: 1099511627776, d: 86400,
+    // Débits : « 900 kbit/s » passe avant « 12 Mbit/s ».
+    bit: 1, kbit: 1e3, mbit: 1e6, gbit: 1e9, tbit: 1e12 };
   // En anglais : virgule des milliers (« 38,214 »), point décimal.
   var EN = document.documentElement.lang === "en";
-  var reNombre = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s*(%|[kKmMgGtT]?i?B|ms|s|min|h|d)?(?:\s|$|\/)/
-    : /^(-?\d[\d ]*(?:[.,]\d+)?)\s*(%|[kKmMgGtT]?i?o|ms|s|min|h|j)?(?:\s|$|\/)/;
+  var reNombre = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s*(%|[kKmMgGtT]?bit|[kKmMgGtT]?i?B|ms|s|min|h|d)?(?:\s|$|\/)/
+    : /^(-?\d[\d ]*(?:[.,]\d+)?)\s*(%|[kKmMgGtT]?bit|[kKmMgGtT]?i?o|ms|s|min|h|j)?(?:\s|$|\/)/;
   // Nombres raccourcis (« 12 k », « 1,2 M ») : lus avant les durées, où « m »
   // veut dire minutes. Majuscules exprès (SPEC § 450).
   var reCourt = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s?([kMGT])(?=\s|$|\/)/ : /^(-?\d[\d ]*(?:[.,]\d+)?)\s?([kMGT])(?=\s|$|\/)/;

@@ -53,7 +53,7 @@
    "pour": "1h",
    "gravite": "warning",
    "expr": "(mirador_check_certificat_fin_timestamp_seconds{modele=\"serveur-web\"} - time()) / 86400 < $jours_cert",
-   "resume": "Le certificat de {{ $labels.cible }} expire dans {{ $value | humanize }} jours"
+   "resume": "Le certificat de {{ $labels.cible }} {{ if gt $value 0.0 }}expire dans {{ $value | jours }}{{ else }}a expiré{{ end }}"
   }
  ]
 }

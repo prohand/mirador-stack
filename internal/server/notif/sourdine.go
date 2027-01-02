@@ -353,35 +353,35 @@ func (s *Sourdine) Raison(a *alertes.Alerte, actives []alertes.Alerte, t time.Ti
 // recalculait leurs empreintes ; 1 000 alertes = 2 millions d'empreintes
 // toutes les 5 s, sous verrou, pendant une tempête).
 type Actives struct {
-	panne  map[string]bool                // machines avec une alerte de panne
-	source []map[string][]*alertes.Alerte // par inhibition : valeurs « égales » → sources
+	panne  map[string]*tueuses     // par machine en panne : ses alertes de panne
+	source []map[string]*tueuses   // par inhibition : valeurs « égales » → sources
+	cercle map[labels.Labels]int32 // alertes qui en font taire d'autres (cercles.go)
 }
 
 // Preparer range les alertes actives (une fois par tour).
 func (s *Sourdine) Preparer(actives []alertes.Alerte) *Actives {
-	x := &Actives{panne: map[string]bool{}}
+	x := &Actives{panne: map[string]*tueuses{}}
 	if s == nil {
 		return x
 	}
 	for j := range actives {
 		if p := &actives[j]; s.reglesPanne[p.Regle] {
-			x.panne[p.Machine()] = true
+			ajouterTueuse(x.panne, p.Machine(), p)
 		}
 	}
-	x.source = make([]map[string][]*alertes.Alerte, len(s.inhibitions))
+	x.source = make([]map[string]*tueuses, len(s.inhibitions))
 	for i := range s.inhibitions {
 		in := &s.inhibitions[i]
-		m := map[string][]*alertes.Alerte{}
+		m := map[string]*tueuses{}
 		for j := range actives {
 			src := &actives[j]
-			if !correspond(in.fsource, src.Etiquettes) {
-				continue
+			if correspond(in.fsource, src.Etiquettes) {
+				ajouterTueuse(m, cleEgales(in.Egales, src, s.siteMachine), src)
 			}
-			k := cleEgales(in.Egales, src, s.siteMachine)
-			m[k] = append(m[k], src)
 		}
 		x.source[i] = m
 	}
+	s.chercherCercles(x)
 	return x
 }
 
@@ -415,7 +415,7 @@ func (s *Sourdine) RaisonAvec(a *alertes.Alerte, actives *Actives, t time.Time) 
 		return ""
 	}
 	if actives == nil {
-		actives = s.Preparer(nil)
+		actives = &Actives{source: make([]map[string]*tueuses, len(s.inhibitions))}
 	}
 	for i := range s.maintenances {
 		m := &s.maintenances[i]
@@ -437,10 +437,8 @@ func (s *Sourdine) RaisonAvec(a *alertes.Alerte, actives *Actives, t time.Time) 
 		if !correspond(in.fcible, a.Etiquettes) {
 			continue
 		}
-		for _, src := range actives.source[i][cleEgales(in.Egales, a, s.siteMachine)] {
-			if !labels.Equal(src.Etiquettes, a.Etiquettes) {
-				return fmt.Sprintf("inhibée par %s (%s)", src.Regle, src.Machine())
-			}
+		if src := actives.source[i][cleEgales(in.Egales, a, s.siteMachine)].pour(a, actives.cercle); src != nil {
+			return fmt.Sprintf("inhibée par %s (%s)", src.Regle, src.Machine())
 		}
 	}
 	return ""
@@ -457,7 +455,7 @@ func (s *Sourdine) parentEnPanne(a *alertes.Alerte, actives *Actives) string {
 		if a.Machine() == d.Parent || !d.enfant.touche(a, s.groupes, s.siteMachine) {
 			continue
 		}
-		if actives.panne[d.Parent] {
+		if actives.panne[d.Parent].pour(a, actives.cercle) != nil {
 			return d.Parent
 		}
 	}

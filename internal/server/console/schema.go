@@ -312,12 +312,16 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 		return donneesSchema{}, e, false
 	}
 	var donnees *ipam.Donnees
+	// Lecture en panne : à ne pas confondre avec « désactivé ». Réglage pas
+	// encore en mémoire après ipamActif : il n'a pas pu être lu.
+	ipamRate := !ipamOK && c.ipamCourant.Load() == 0
 	if ipamOK {
-		if reg, err := ipam.Lire(ctx, c.db); err == nil && reg.Actif {
+		reg, err := ipam.Lire(ctx, c.db)
+		if err == nil && reg.Actif {
 			donnees, err = ipam.Charger(ctx, c.db, reg, q.t)
-			if err != nil {
-				c.journal.Error("schéma réseau : adresses IP", "erreur", err)
-			}
+		}
+		if ipamRate = err != nil; ipamRate {
+			c.journal.Error("schéma réseau : adresses IP", "erreur", err)
 		}
 	}
 	d := donneesSchema{Vue: e.vue, Sites: sitesSchema(ms, donnees)}
@@ -335,6 +339,9 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 	// quoi dessiner pour ce site ; sans vue demandée, le premier d'entre
 	// eux. Rien nulle part : tous les onglets, chacun dit quoi faire.
 	dispo := c.vuesDisponibles(q, e.site, ms, donnees)
+	if ipamRate && len(dispo) > 0 {
+		dispo["logique"] = true // l'onglet reste, et dit la panne
+	}
 	if e.vue == "" {
 		e.vue = "hebergement"
 		if ipamOK {
@@ -378,7 +385,9 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 	}
 	switch e.vue {
 	case "logique":
-		if donnees == nil {
+		if ipamRate {
+			d.Message = q.T("Les adresses de l'IPAM n'ont pas pu être lues : recharger la page.")
+		} else if donnees == nil {
 			d.Message = q.T("La vue logique a besoin de l'IPAM, désactivé pour l'instant.")
 			if q.admin() {
 				d.MessageLien, d.MessageTexteLien = cheminFonctions+"#ipam", q.T("Activer l'IPAM")
@@ -505,24 +514,20 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 			}
 			continue
 		}
-		if !ipam.Privee(a.IP) {
-			st := premierNonVide(a.Site, siteMachine[a.Machine])
-			if e.site == "" || st == e.site {
-				if _, dedans := donnees.ReseauDe(a.IP); !dedans {
-					vues[a.IP] = true
-					pub := publiques[st]
-					if pub == nil {
-						pub = &cadreLogique{cle: "p:" + st, publique: true, site: st}
-						publiques[st] = pub
-						sitesPub = append(sitesPub, st)
-					}
-					pub.adresses = append(pub.adresses, a)
-				}
-			}
-			continue
-		}
 		r, ok := donnees.ReseauDe(a.IP)
 		if !ok {
+			// Hors de tout sous-réseau : seules les publiques ont un cadre.
+			st := premierNonVide(a.Site, siteMachine[a.Machine])
+			if !ipam.Privee(a.IP) && (e.site == "" || st == e.site) {
+				vues[a.IP] = true
+				pub := publiques[st]
+				if pub == nil {
+					pub = &cadreLogique{cle: "p:" + st, publique: true, site: st}
+					publiques[st] = pub
+					sitesPub = append(sitesPub, st)
+				}
+				pub.adresses = append(pub.adresses, a)
+			}
 			continue
 		}
 		i, ok := index[r.Prefixe]

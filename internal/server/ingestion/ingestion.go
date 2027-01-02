@@ -901,6 +901,14 @@ func (g *Ingestion) nouveauRangement(ctx context.Context, m Machine, dec Decisio
 
 // lot trie et écrit une partie des séries de la requête.
 func (rg *rangement) lot(series []stockage.Serie) error {
+	// Équipements de ce lot : « vus » seulement si l'écriture réussit (revue
+	// du 02/01 : avec un disque plein, ils restaient vus sans une donnée).
+	vus := map[string]int64{}
+	noterVus := func() {
+		for eq, t := range vus {
+			rg.vusEq[eq] = max(rg.vusEq[eq], t)
+		}
+	}
 	for i := range series {
 		s := &series[i]
 		// Nom écrit par le serveur seul (revue du 28/11, H1) : refusé.
@@ -948,7 +956,7 @@ func (rg *rangement) lot(series []stockage.Serie) error {
 		for _, p := range s.Points {
 			rg.dernier = max(rg.dernier, p.T)
 			if eq != "" {
-				rg.vusEq[eq] = max(rg.vusEq[eq], p.T)
+				vus[eq] = max(vus[eq], p.T)
 			}
 		}
 	}
@@ -956,6 +964,7 @@ func (rg *rangement) lot(series []stockage.Serie) error {
 	rg.refusees += refusees
 	rg.serres += serres
 	if len(series) == 0 {
+		noterVus()
 		return nil
 	}
 	points := 0 // seulement ceux qui sont écrits
@@ -966,6 +975,7 @@ func (rg *rangement) lot(series []stockage.Serie) error {
 		rg.g.opt.Journal.Error("écriture des métriques", "machine", rg.m.Nom, "erreur", err)
 		return errStockage
 	}
+	noterVus()
 	rg.series += len(series)
 	rg.points += points
 	if rg.g.opt.ApresSonde != nil && rg.m.Type == "collecteur" {

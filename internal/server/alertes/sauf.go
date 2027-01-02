@@ -41,7 +41,7 @@ const (
 )
 
 // LireSauf : règle → machines exclues (vide si aucune).
-func LireSauf(ctx context.Context, db *sql.DB) (map[string][]string, error) {
+func LireSauf(ctx context.Context, db ligneLisible) (map[string][]string, error) {
 	var v string
 	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleSauf).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -92,7 +92,14 @@ func ReglerSauf(ctx context.Context, db *sql.DB, regle string, machines []string
 	if err != nil {
 		return err
 	}
-	m, err := LireSauf(ctx, db)
+	// Lecture dans la transaction : deux pages qui règlent deux règles en
+	// même temps ne s'effacent pas l'une l'autre (revue du 02/01).
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	m, err := LireSauf(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -110,11 +117,6 @@ func ReglerSauf(ctx context.Context, db *sql.DB, regle string, machines []string
 		return nil // rien ne change : pas de ligne d'audit
 	}
 	b, _ := json.Marshal(m)
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
 	if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
 		cleSauf, string(b), t.Unix(), qui); err != nil {

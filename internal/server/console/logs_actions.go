@@ -76,10 +76,13 @@ type reponseDirect struct {
 const margeRetard = 30 * time.Second
 
 // cleLigneVue : empreinte d'une ligne déjà envoyée (heure, machine, message).
+// Rang : 0, 1, 2… pour des lignes identiques à la même milliseconde ; sans
+// lui, seule la première était montrée.
 type cleLigneVue struct {
 	T    int64
 	Host string
 	Msg  uint64
+	Rang int
 }
 
 // suiviDirect : état d'un flux en direct. debut : dernière ligne déjà
@@ -114,11 +117,14 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 	}
 	loc := fuseau.Load()
 	var connues map[string]bool // lue à la première ligne nouvelle
-	jusquAuxVues := false       // la plus ancienne ligne relue était déjà affichée
+	rangs := map[cleLigneVue]int{}
+	jusquAuxVues := false // la plus ancienne ligne relue était déjà affichée
 	for _, l := range res.Lignes {
 		host := l.Champs["host"]
 		if vus != nil {
 			k := empreinteLigne(l.T, host, l.Msg)
+			rangs[k]++
+			k.Rang = rangs[k] - 1
 			if jusquAuxVues = vus[k]; jusquAuxVues {
 				continue
 			}
@@ -406,9 +412,11 @@ const (
 	nomRechercheMax = 60
 )
 
-// paramsRecherche : paramètres gardés dans une recherche enregistrée.
+// paramsRecherche : paramètres gardés dans une recherche enregistrée. « mots »
+// et « contient » : anciennes adresses, encore lues par la page (revue du
+// 02/01 : sans elles, l'alerte portait sur toutes les lignes).
 var paramsRecherche = map[string]bool{"host": true, "job": true, "level": true, "unit": true, "container": true, "site": true,
-	"env": true, "groupe": true, "sans": true, "exclure": true, "q": true, "periode": true, "replier": true, "limite": true, "vue": true, "tri": true}
+	"env": true, "groupe": true, "sans": true, "exclure": true, "q": true, "mots": true, "contient": true, "periode": true, "replier": true, "limite": true, "vue": true, "tri": true}
 
 // nettoyerRequete : seulement les paramètres connus, revérifiés.
 func nettoyerRequete(brut string) (string, error) {

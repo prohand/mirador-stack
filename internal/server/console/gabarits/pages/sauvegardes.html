@@ -16,7 +16,7 @@
 <small class="doux">{{t "même contenu que la sauvegarde planifiée ; faite par le serveur dans la minute"}}</small></form>{{end}}
 </section>
 
-<form method="post" data-garde class="pile large form-large" data-barre-enregistrer>{{template "csrf" .CSRF}}
+<form method="post" data-garde class="pile large form-large" data-barre-enregistrer>{{template "csrf" .CSRF}}{{if .Admin}}{{template "entree-enregistre"}}{{end}}
 <section class="carte"><h2>{{ic "disque"}}{{t "Destinations"}}</h2><div class="cons-grille">
 <div class="cons-carte"><div class="cons-tete"><h3>{{t "Dossier local"}}</h3><span class="pastille ok">{{t "toujours"}}</span></div>
 <small class="doux">{{len $d.Archives}} {{accord (len $d.Archives) "archive(s)"}}{{if $d.TailleArchives}} · {{taille $d.TailleArchives}}{{end}} · {{t "dans le dossier des données du serveur"}}</small>

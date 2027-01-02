@@ -77,6 +77,7 @@ type MisesAJour struct {
 	erreur   error
 	calcule  time.Time // dernier calcul réussi
 	listes   time.Time // date des listes d'apt vue au passage précédent
+	aRefaire bool      // changement vu (apt update, installation), calcul à refaire
 
 	dpkg journalDpkg // paquets installés (SPEC § 47)
 	// statutDpkg : base des paquets installés de dpkg, lue après chaque
@@ -141,15 +142,21 @@ func (m *MisesAJour) Collecter(b *metrics.Batch) error {
 	// Paquets installés : liste lue au fil de dpkg.log. Après une
 	// installation, la liste « à mettre à jour » est recalculée (2 min
 	// plus tard, le temps qu'apt finisse) au lieu d'attendre 6 h.
-	if m.dpkg.lire(m.maintenant()) && !m.enCours {
-		m.derniere = m.maintenant().Add(-m.periode + 2*time.Minute)
+	if m.dpkg.lire(m.maintenant()) {
+		m.aRefaire = true
 	}
 	// Nouvelles listes d'apt (apt update) : nouveau calcul 2 min plus tard.
 	if d := m.dateListes(); !d.IsZero() {
-		if !m.listes.IsZero() && d.After(m.listes) && !m.enCours {
-			m.derniere = m.maintenant().Add(-m.periode + 2*time.Minute)
+		if !m.listes.IsZero() && d.After(m.listes) {
+			m.aRefaire = true
 		}
 		m.listes = d
+	}
+	// Vu pendant un calcul : gardé pour le passage suivant (il était oublié,
+	// et la liste restait ancienne jusqu'à 6 h).
+	if m.aRefaire && !m.enCours {
+		m.aRefaire = false
+		m.derniere = m.maintenant().Add(-m.periode + 2*time.Minute)
 	}
 	for _, p := range m.dpkg.liste {
 		b.Add("apt_package_installed", float64(p.le.Unix()), metrics.L("package", p.nom),

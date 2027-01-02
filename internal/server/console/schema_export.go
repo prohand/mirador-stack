@@ -255,6 +255,14 @@ func (c *Console) ecrireSVG(w *bytes.Buffer, q *req, d *donneesSchema) error {
 	for i := range ds.Puces {
 		ds.Puces[i].Lien = ""
 	}
+	if ds.Panneau != nil {
+		p := *ds.Panneau
+		p.Lignes = slices.Clone(p.Lignes)
+		for i := range p.Lignes {
+			p.Lignes[i].Lien = ""
+		}
+		ds.Panneau = &p
+	}
 	t, err := c.gab(q.l).page("schema")
 	if err != nil {
 		return err

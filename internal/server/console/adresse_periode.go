@@ -140,7 +140,7 @@ func (d *donneesFlux) ficheAdresse(q *req) string {
 	switch {
 	case !q.admin() || d.Sortant:
 		return ""
-	case d.Periode == "7j":
+	case d.Periode == "7j", d.Periode == "30j": // une adresse n'est gardée que 7 jours
 		return "7"
 	}
 	return "1"

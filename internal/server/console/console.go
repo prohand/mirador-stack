@@ -502,9 +502,12 @@ func (c *Console) lireNomsAnciens(ctx context.Context) {
 
 // suivreNoms : machine renommée ou supprimée ; ce que la mémoire range par
 // nom est relu tout de suite (réglage de lecture du pare-feu, compteur de
-// la page Cybersécurité).
+// la page Cybersécurité, alertes sur les logs).
 func (c *Console) suivreNoms(ctx context.Context) {
 	c.lireNomsAnciens(ctx)
+	if err := c.ChargerAlertesLogs(ctx, 0); err != nil {
+		c.journal.Warn("alertes sur les logs", "erreur", err)
+	}
 	c.chargerPareFeu(ctx)
 	c.oublierCompteurCyber()
 }
@@ -623,6 +626,15 @@ type req struct {
 func (q *req) qui() string { return "web:" + q.u.Nom }
 
 func (q *req) admin() bool { return q.u.Role == auth.RoleAdmin }
+
+// sansParametres : la même demande sans « ?… », pour calculer le contenu
+// d'une autre page : ses filtres ne sont pas ceux de la page ouverte.
+func (q *req) sansParametres() *req {
+	autre := *q
+	autre.r = q.r.WithContext(q.r.Context())
+	autre.r.URL = &url.URL{Path: q.r.URL.Path}
+	return &autre
+}
 
 type gestionnaire func(*req)
 
@@ -1105,7 +1117,7 @@ func (c *Console) postOuvrirModeAdmin(q *req) {
 	}
 	jusqua := q.t.Add(c.dureeModeAdmin())
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.AdminJusqua = jusqua })
-	c.retour(q, vers, nil, fmt.Sprintf("mode administration ouvert jusqu'à %s", jusqua.In(fuseau.Load()).Format("15:04")))
+	c.retour(q, vers, nil, fmt.Sprintf("mode administration ouvert jusqu'à %s", heureCourte(jusqua.Unix(), q.t)))
 }
 
 // postQuitterModeAdmin : ferme le mode administration avant la fin des

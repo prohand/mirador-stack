@@ -224,6 +224,10 @@ func (s *Suivi) hotes(ctx context.Context, noms []nomHote, avant Domaine, panne 
 		if !existe && !n.sur && !connu {
 			continue
 		}
+		// Nom connu, mais jamais vu avec une adresse (service pas encore
+		// ouvert) : sa première adresse est apprise en silence aussi. Sauf si
+		// son alias menait à un nom perdu, que quelqu'un a pu reprendre.
+		connu = connu && (len(vieux.Reseaux) > 0 || len(vieux.Adresses) > 0 || vieux.Perdu)
 		neuf := false
 		for r := range h.Reseaux {
 			_, vu := vieux.Reseaux[r]

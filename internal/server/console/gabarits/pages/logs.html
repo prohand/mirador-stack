@@ -14,6 +14,7 @@
 <p class="pile"><a href="/logs/export?format=csv&amp;{{$d.Requete}}">{{t "CSV (tableur)"}}</a><a href="/logs/export?format=txt&amp;{{$d.Requete}}">{{t "Texte brut"}}</a><small class="aide">{{t "10 000 lignes ou 16 Mo au plus."}}</small></p></details>{{end}}
 </div></div>
 {{template "onglets-logs" .}}
+{{range $d.Raccourcis}}{{if .Perso}}<form id="suppr-{{.ID}}" method="post" action="/logs/searches" hidden>{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="id" value="{{.ID}}"></form>{{end}}{{end}}
 {{with $d.Autour}}
 <section class="carte"><div class="logs-ctx-tete"><h2>{{ic "logs"}}{{tf "Autour de %s sur %s" .Heure .Host}}</h2>
 <a class="bouton secondaire" href="{{.LienPlusAvant}}">{{t "20 de plus avant"}}</a><a class="bouton secondaire" href="{{.LienPlusApres}}">{{t "20 de plus après"}}</a><a class="bouton secondaire" href="{{.LienRetour}}">✕ {{t "Revenir à la recherche"}}</a></div>
@@ -35,10 +36,9 @@
 <details class="logs-plus"{{if $d.PlusOuvert}} open{{end}}><summary title="{{t "(niveau précis, source, unité, conteneur, site, type, groupe)"}}">{{t "Plus de filtres"}}</summary>
 <div class="logs-ligne"><label>{{t "Niveau"}} <select name="level">{{$n := $d.Niveau.Valeur}}<option value="">{{t "(tous)"}}</option><option value="err+"{{if egal $n "err+"}} selected{{end}}>{{t "err et plus grave"}}</option><option value="warning+"{{if egal $n "warning+"}} selected{{end}}>{{t "warning et plus grave"}}</option>{{range $d.Niveau.Choix}}<option{{if egal . $n}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 {{range $d.Autres}}{{$v := .Valeur}}{{if gt (len .Choix) 30}}<label>{{.Titre}} <input name="{{.Nom}}" list="logs-{{.Nom}}" value="{{$v}}" placeholder="{{t "(tous)"}}" autocomplete="off" maxlength="200"><datalist id="logs-{{.Nom}}">{{range .Choix}}<option value="{{.}}">{{end}}</datalist></label>{{else}}<label>{{.Titre}} <select name="{{.Nom}}"><option value="">{{t "(tous)"}}</option>{{range .Choix}}<option{{if egal . $v}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}{{end}}</div></details></div>
-{{/* Réglages d'affichage gardés en vue « Messages regroupés » (leur menu n'est que dans la vue « Lignes »). */}}{{if egal $d.Vue "groupes"}}{{if ne $d.Limite 300}}<input type="hidden" name="limite" value="{{$d.Limite}}">{{end}}{{if not $d.Replier}}<input type="hidden" name="replier" value="non">{{end}}{{end}}
+{{/* Réglages d'affichage gardés en vue « Messages regroupés » (leur menu n'est que dans la vue « Lignes »). */}}{{if egal $d.Vue "groupes"}}<input type="hidden" name="vue" value="groupes">{{with $d.Tri}}<input type="hidden" name="tri" value="{{.}}">{{end}}{{if ne $d.Limite 300}}<input type="hidden" name="limite" value="{{$d.Limite}}">{{end}}{{if not $d.Replier}}<input type="hidden" name="replier" value="non">{{end}}{{end}}
 {{if $d.Pastilles}}<div class="logs-pastilles"><span>{{t "Filtres :"}}</span>{{range $d.Pastilles}}<a class="logs-pastille{{if .Exclu}} exclu{{end}}" href="{{.Lien}}" title="{{t "Retirer ce filtre"}}"><b>{{.Titre}}</b> {{.Valeur}} <span aria-hidden="true">✕</span></a>{{end}}<a href="{{$d.LienEffacer}}">{{t "Tout effacer"}}</a></div>{{end}}
 </form>
-{{range $d.Raccourcis}}{{if .Perso}}<form id="suppr-{{.ID}}" method="post" action="/logs/searches" hidden>{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="id" value="{{.ID}}"></form>{{end}}{{end}}
 </section>
 
 {{if $d.Cherche}}

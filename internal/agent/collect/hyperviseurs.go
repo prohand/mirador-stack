@@ -57,6 +57,51 @@ type Hyperviseurs struct {
 	// Entrées des cgroups déjà classées, et invités du passage.
 	connus map[cleCgroup]*enCgroup
 	liste  []enCgroup
+	// partages : nom porté par des invités de deux plateformes → celle qui
+	// garde le nom seul comme identifiant. Gardé jusqu'à l'arrêt de l'agent :
+	// l'identifiant ne change pas quand l'un des deux s'arrête.
+	partages map[string]string
+}
+
+// inviteVu : un invité du passage, avant l'envoi.
+type inviteVu struct {
+	id       string
+	inv      *racine.InviteHV
+	x        *enCgroup // nil : arrêté
+	deRacine bool
+}
+
+// rangPlateforme : qui garde le nom seul quand deux invités le portent.
+var rangPlateforme = map[string]int{"libvirt": 1, "lxd": 2, "incus": 3, "lxc": 4, "nspawn": 5}
+
+// separerNoms : une VM libvirt et un conteneur peuvent porter le même nom sur
+// un même hôte. Leurs séries n'ont que « id » pour les distinguer : le second
+// devient « lxc:web ». Sans doublon, rien ne change (« web »).
+func (h *Hyperviseurs) separerNoms(l []inviteVu) {
+	vues := make(map[string]string, len(l)) // nom → plateforme qui le garde
+	for _, v := range l {
+		p, q := v.inv.Plateforme, vues[v.id]
+		if q == p {
+			continue
+		}
+		if q != "" {
+			if len(h.partages) >= maxCache {
+				clear(h.partages)
+			}
+			if rangPlateforme[q] < rangPlateforme[p] {
+				p = q
+			}
+			if _, connu := h.partages[v.id]; !connu {
+				h.partages[v.id] = p
+			}
+		}
+		vues[v.id] = p
+	}
+	for i := range l {
+		if garde, ok := h.partages[l[i].id]; ok && l[i].inv.Plateforme != garde {
+			l[i].id = l[i].inv.Plateforme + ":" + l[i].id
+		}
+	}
 }
 
 type echantillonCPU struct {
@@ -67,7 +112,7 @@ type echantillonCPU struct {
 // NewHyperviseurs crée le collecteur (sys : racine de /sys, remplacée dans les tests).
 func NewHyperviseurs(sys string) *Hyperviseurs {
 	return &Hyperviseurs{cgroup: filepath.Join(sys, "fs", "cgroup"), maintenant: time.Now,
-		ncpu: float64(runtime.NumCPU()), prec: map[string]echantillonCPU{}, connus: map[cleCgroup]*enCgroup{}}
+		ncpu: float64(runtime.NumCPU()), prec: map[string]echantillonCPU{}, connus: map[cleCgroup]*enCgroup{}, partages: map[string]string{}}
 }
 
 // HyperviseursPresents : libvirt, Incus, LXD ou nspawn installé, ou un
@@ -297,6 +342,7 @@ func (h *Hyperviseurs) Collecter(b *metrics.Batch) error {
 	maintenant := h.maintenant()
 	vus := make(map[string]bool, len(cg))
 	h.vu = len(cg) > 0 || len(liste) > 0
+	invites := make([]inviteVu, 0, len(liste)+len(cg))
 	for i := range liste {
 		inv := &liste[i]
 		x := rapprocher(inv, cg)
@@ -304,14 +350,18 @@ func (h *Hyperviseurs) Collecter(b *metrics.Batch) error {
 		if inv.Projet != "" {
 			id = inv.Projet + "/" + inv.Nom
 		}
-		h.envoyer(b, maintenant, inv.Plateforme, id, inv, x, true, vus)
+		invites = append(invites, inviteVu{id, inv, x, true})
 	}
 	// Invités en marche que l'assistant ne connaît pas (pas d'assistant,
 	// VM créée depuis son dernier passage, LXC seul).
 	for _, x := range cg {
 		if !x.pris {
-			h.envoyer(b, maintenant, x.plateforme, x.nom, &racine.InviteHV{Plateforme: x.plateforme, Nom: x.nom, Type: x.typ}, x, false, vus)
+			invites = append(invites, inviteVu{x.nom, &racine.InviteHV{Plateforme: x.plateforme, Nom: x.nom, Type: x.typ}, x, false})
 		}
+	}
+	h.separerNoms(invites)
+	for _, v := range invites {
+		h.envoyer(b, maintenant, v.inv.Plateforme, v.id, v.inv, v.x, v.deRacine, vus)
 	}
 	// Échantillons des invités disparus : oubliés.
 	for k := range h.prec {

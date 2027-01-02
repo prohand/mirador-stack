@@ -19,7 +19,7 @@ func TestApparences(t *testing.T) {
 	if strings.Contains(page, "data-apparence") || !strings.Contains(page, `id="apparence"`) {
 		t.Fatal("par défaut : apparence classique (pas de data-apparence), et le choix dans Mon compte")
 	}
-	for _, a := range []string{"ardoise", "sobre", "boreal", "terminal", "prune", "encre", "editorial"} {
+	for _, a := range []string{"ardoise", "sobre", "boreal", "terminal", "prune", "encre", "leazone", "editorial"} {
 		if !strings.Contains(page, `name="apparence" value="`+a+`"`) {
 			t.Errorf("choix %q absent de Mon compte", a)
 		}
@@ -47,6 +47,7 @@ func TestApparences(t *testing.T) {
 		`:root[data-apparence="editorial"] h1 { font-family: var(--app-serif)`,
 		`:root[data-apparence="boreal"] .jauge.ok i`, `:root[data-apparence="terminal"] h1::before`,
 		`:root[data-apparence="prune"] .nav-bas`, `:root[data-apparence="encre"] .nav-bas a.actif`,
+		`:root[data-apparence="leazone"] body { font-family: "Atkinson Next"`,
 		`fieldset.choix-apparence`,
 	} {
 		if !strings.Contains(string(css), r) {

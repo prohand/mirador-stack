@@ -325,6 +325,7 @@ func garderPlusRecentes(l *[]stockage.Ligne, n int) {
 type filtre struct {
 	r        Requete
 	mots     []string
+	seuls    []string // mots trop courts ou trop longs pour l'index, quand il n'y a qu'eux
 	contient string
 	adresse  bool     // contient est une adresse IPv4 entière (SPEC § 544)
 	entiers  []string // mots de contient entourés d'autre chose : sûrement entiers dans la ligne
@@ -336,6 +337,11 @@ type filtre struct {
 func nouveauFiltre(r Requete) *filtre {
 	f := &filtre{r: r, contient: strings.ToLower(r.Contient)}
 	mots(r.Mots, func(w string) { f.mots = append(f.mots, w) })
+	if len(f.mots) == 0 {
+		// Chercher « 5 » rendait toutes les lignes : mot laissé de côté, donc
+		// plus aucun filtre (revue du 02/01). Il est cherché ligne par ligne.
+		f.seuls = strings.FieldsFunc(strings.ToLower(r.Mots), horsMot)
+	}
 	if a, err := netip.ParseAddr(f.contient); err == nil && a.Is4() {
 		f.adresse = true
 	}
@@ -435,16 +441,18 @@ func (f *filtre) gardeBas(l *stockage.Ligne, minuscules *string) bool {
 			return false
 		}
 	}
-	if len(f.mots) == 0 && f.contient == "" && len(f.sansMots) == 0 && len(f.sans) == 0 {
+	if len(f.mots) == 0 && len(f.seuls) == 0 && f.contient == "" && len(f.sansMots) == 0 && len(f.sans) == 0 {
 		return true
 	}
 	if *minuscules == "" {
 		*minuscules = strings.ToLower(l.Msg)
 	}
 	bas := *minuscules
-	for _, w := range f.mots {
-		if !contientMot(bas, w) {
-			return false
+	for _, l := range [][]string{f.mots, f.seuls} {
+		for _, w := range l {
+			if !contientMot(bas, w) {
+				return false
+			}
 		}
 	}
 	if f.adresse {

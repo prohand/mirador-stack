@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
@@ -290,7 +289,7 @@ func (d *destinationS3) Ouvrir(ctx context.Context, archive string) (io.ReadClos
 	}
 	req.Header.Set("x-amz-content-sha256", empreinteVide)
 	identite := aws.Credentials{AccessKeyID: d.r.CleAcces, SecretAccessKey: secret}
-	if err := v4.NewSigner().SignHTTP(ctx, identite, req, empreinteVide, "s3", d.r.Region, time.Now()); err != nil {
+	if err := signataireS3().SignHTTP(ctx, identite, req, empreinteVide, "s3", d.r.Region, time.Now()); err != nil {
 		return nil, 0, errors.Join(errDistante, err)
 	}
 	client := d.client
@@ -326,5 +325,6 @@ func (d *destinationS3) adresse(archive string) string {
 	} else {
 		u.Path = "/" + d.r.Seau + "/" + cle
 	}
+	u.RawPath = encoderCheminS3(u.Path)
 	return u.String()
 }

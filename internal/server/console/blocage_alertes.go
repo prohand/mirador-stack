@@ -24,8 +24,9 @@ type BlocageAdresse struct {
 }
 
 // suivreAuto (sous verrou) : depuis quand chaque adresse publiée sans
-// confirmation est dans la liste. Rien de gardé sur le disque : après un
-// redémarrage, celles déjà là ont un début inconnu.
+// confirmation est dans la liste. Une confirmation finie ne compte plus.
+// Rien de gardé sur le disque : après un redémarrage, celles déjà là ont un
+// début inconnu.
 func (k *cacheBlocage) suivreAuto(r ReglageBlocage, l listeCalculee, t time.Time) {
 	debut := t.Unix()
 	if k.auto == nil {
@@ -33,7 +34,9 @@ func (k *cacheBlocage) suivreAuto(r ReglageBlocage, l listeCalculee, t time.Time
 	}
 	ajouts := make(map[string]bool, len(r.Ajouts))
 	for _, a := range r.Ajouts {
-		ajouts[a.IP] = true
+		if a.Jusqu > t.Unix() {
+			ajouts[a.IP] = true
+		}
 	}
 	auto := map[string]int64{}
 	for _, ip := range l.Publiees {

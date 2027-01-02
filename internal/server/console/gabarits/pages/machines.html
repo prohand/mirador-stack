@@ -35,7 +35,7 @@
 </details>{{end}}</div>
 
 {{/* Une seule barre (SPEC § 265) : recherche, état, « Site, groupe ▾ » et « Affichage ▾ » repliés (avant : quatre groupes de réglages sur deux lignes). */}}<form method="get" action="/machines" class="filtres-machines">
-<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}" data-envoi-frappe><noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript><span data-zone-recherche="tout">{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span></span>
+<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}" data-envoi-frappe><noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript><span data-zone-recherche="tout">{{if $f.Q}} <a href="{{$f.Lien "q" ""}}">{{t "Effacer"}}</a>{{end}}</span></span>
 {{if ne $f.Vue "site"}}<input type="hidden" name="vue" value="{{$f.Vue}}">{{end}}{{if $f.Filtre}}<input type="hidden" name="filtre" value="{{$f.Filtre}}">{{end}}
 <span class="segment filtre-etat" data-zone-recherche="etat" aria-label="{{t "Filtre"}}">
 <a href="{{$f.Lien "filtre" ""}}"{{if eq $f.Filtre ""}} class="actif" aria-current="page"{{end}}>{{tf "Toutes (%d)" .D.Compteurs.Toutes}}</a>

@@ -1039,7 +1039,6 @@
   "État des groupes de stockage (RAID). « Dégradé » : un disque manque ou est en panne, la redondance est perdue. « Opération en cours » : reconstruction, extension, vérification...": "Status of storage pools (RAID). \"Degraded\": a disk is missing or failed, redundancy is lost. \"Operation in progress\": rebuild, expansion, check...",
   "État du parc": "Fleet status",
   "État général signale par DSM (pire valeur de tous les NAS affichés).": "Overall status reported by DSM (worst value of all NAS shown).",
-  "État inconnu": "Unknown state",
   "État SMART des disques": "Disk SMART status",
   "États pf": "pf states",
   "Étiquette": "Label",

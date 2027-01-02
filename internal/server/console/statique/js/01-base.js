@@ -164,7 +164,8 @@ var fermerMenus = function (sauf) {
 };
 document.addEventListener("click", function (e) {
   if (e.target.closest && e.target.closest("dialog")) { return; } // confirmation, code 2FA
-  fermerMenus(e.target);
+  // Lien du menu sous le nom : fermé aussi, la page visée peut être celle-ci (SPEC § 611).
+  fermerMenus(e.target.closest && e.target.closest(".menu-compte a") ? null : e.target);
 });
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape" || !echapLibre(e)) { return; }

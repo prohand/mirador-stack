@@ -18,10 +18,20 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
 const cleVagues = "maj.vagues"
+
+// cleVaguesPosees : versions propres laissées sur des machines par les vagues
+// d'un déploiement arrêté (numéro de machine → version). Sans cette liste, le
+// déploiement suivant les prendrait pour un choix de l'administrateur.
+const cleVaguesPosees = "maj.vagues_posees"
+
+// verrouVagues : un clic (pause, arrêt) et le passage de chaque minute lisent
+// puis réécrivent le même réglage ; l'un effaçait le changement de l'autre.
+var verrouVagues sync.Mutex
 
 // SanteVague : durée sans échec, vague entière à jour, avant la suivante.
 const SanteVague = 30 * time.Minute
@@ -36,6 +46,9 @@ const raisonMuette = "aucune machine de la vague à jour et en ligne : version p
 // dans un autre groupe…). Avant (revue du 25/12), une vague vide comptait
 // comme saine et la suivante partait sans que rien ait été éprouvé.
 const raisonVide = "aucune machine dans la vague : version pas éprouvée (« Reprendre » continue quand même)"
+
+// raisonHorsCompte : pause quand la vague n'a que des machines laissées de côté.
+const raisonHorsCompte = "aucune machine à mettre à jour dans la vague (version fixée à la main, ou pas de programme pour elles) : version pas éprouvée (« Reprendre » continue quand même)"
 
 // Vague : une étape du déploiement.
 type Vague struct {
@@ -69,6 +82,37 @@ type Deploiement struct {
 	Fini    bool    `json:"fini"`
 	Par     string  `json:"par"`
 	Debut   int64   `json:"debut"`
+	// Posees : versions propres venues d'un déploiement d'avant (voir
+	// cleVaguesPosees) ; elles ne comptent pas comme fixées à la main.
+	Posees map[int64]string `json:"posees,omitempty"`
+
+	// binaires : « produit/architecture » publiés pour cette version, relus à
+	// chaque lecture (un programme publié plus tard compte aussitôt). nil :
+	// inconnus, aucune machine n'est écartée.
+	binaires map[string]bool
+}
+
+// fixee : l'administrateur a donné une autre version à cette machine. Les
+// vagues n'y touchent pas.
+func (d *Deploiement) fixee(m InfoMachine) bool {
+	return m.VersionCible != "" && m.VersionCible != d.Version && m.VersionCible != d.Posees[m.ID]
+}
+
+// sansProgramme : rien à proposer à cette machine dans cette version :
+// Windows et FreeBSD (pas de mise à jour automatique), architecture ou
+// collecteur sans programme publié. Architecture pas encore annoncée : comptée.
+func (d *Deploiement) sansProgramme(m InfoMachine) bool {
+	if m.Systeme() != "linux" {
+		return true
+	}
+	return d.binaires != nil && m.Architecture != "" && !d.binaires[cleBinaire(ProduitDe(m.Type), m.Architecture)]
+}
+
+func cleBinaire(produit, arch string) string { return produit + "/" + arch }
+
+// aServir : la vague doit-elle donner la version à cette machine ?
+func (d *Deploiement) aServir(v Vague, m InfoMachine) bool {
+	return concernee(m) && membre(v, m) && m.Version != d.Version && !d.sansProgramme(m)
 }
 
 // EtatVague : avancement d'une vague (affichage).
@@ -78,6 +122,9 @@ type EtatVague struct {
 	Repondent                     int  // à jour ET en ligne (la version marche)
 	EnCours                       bool // vague lancée et pas encore saine
 	Pct                           int
+	// Hors du compte, laissées telles quelles (noms) : version fixée à la main,
+	// ou pas de programme pour elles. Déjà dans la version : comptées.
+	Fixees, SansProgramme []string
 }
 
 // LireDeploiement : déploiement enregistré (nil : aucun).
@@ -94,7 +141,76 @@ func LireDeploiement(ctx context.Context, db *sql.DB) (*Deploiement, error) {
 	if err := json.Unmarshal([]byte(v), &d); err != nil {
 		return nil, err
 	}
+	if d.binaires, err = binairesPublies(ctx, db, d.Version); err != nil {
+		return nil, err
+	}
 	return &d, nil
+}
+
+// binairesPublies : « produit/architecture » publiés pour une version.
+func binairesPublies(ctx context.Context, db *sql.DB, version string) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT produit, architecture FROM versions_binaires WHERE version = ?`, version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var produit, arch string
+		if err := rows.Scan(&produit, &arch); err != nil {
+			return nil, err
+		}
+		out[cleBinaire(produit, arch)] = true
+	}
+	return out, rows.Err()
+}
+
+// versionsPosees : versions propres laissées par les déploiements d'avant, et
+// par l'actuel s'il y en a un. Seulement celles que les machines ont encore.
+func versionsPosees(ctx context.Context, db *sql.DB) (map[int64]string, error) {
+	var v string
+	err := db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleVaguesPosees).Scan(&v)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	avant := map[int64]string{}
+	_ = json.Unmarshal([]byte(v), &avant) // abîmé : repart de rien
+	d, err := LireDeploiement(ctx, db)
+	if err != nil {
+		d = nil // illisible : il doit rester possible de l'arrêter ou d'en lancer un autre
+	}
+	ms, err := ListerMachines(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]string{}
+	for _, m := range ms {
+		if m.VersionCible == "" {
+			continue
+		}
+		posee := avant[m.ID] == m.VersionCible
+		if d != nil {
+			posee = posee || d.Posees[m.ID] == m.VersionCible
+			for _, v := range d.Vagues {
+				posee = posee || v.Lancee > 0 && m.VersionCible == d.Version && membre(v, m)
+			}
+		}
+		if posee {
+			out[m.ID] = m.VersionCible
+		}
+	}
+	return out, nil
+}
+
+func ecrireVersionsPosees(ctx context.Context, db *sql.DB, posees map[int64]string, qui string, t time.Time) error {
+	b, err := json.Marshal(posees)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
+		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
+		cleVaguesPosees, string(b), t.Unix(), qui)
+	return err
 }
 
 func ecrireDeploiement(ctx context.Context, db *sql.DB, d *Deploiement, qui, action string, t time.Time) error {
@@ -130,14 +246,16 @@ func ecrireDeploiement(ctx context.Context, db *sql.DB, d *Deploiement, qui, act
 // tout de suite). vagues : dans l'ordre ; « tout le parc » est ajouté à la
 // fin s'il manque.
 func LancerDeploiement(ctx context.Context, db *sql.DB, version string, vagues []Vague, qui string, t time.Time) error {
+	verrouVagues.Lock()
+	defer verrouVagues.Unlock()
 	if !formatVersionPubliee.MatchString(version) {
 		return fmt.Errorf("version %q invalide", version)
 	}
-	var n int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM versions_binaires WHERE version = ?`, version).Scan(&n); err != nil {
+	binaires, err := binairesPublies(ctx, db, version)
+	if err != nil {
 		return err
 	}
-	if n == 0 {
+	if len(binaires) == 0 {
 		return fmt.Errorf("version %s non publiée", version)
 	}
 	var garde []Vague
@@ -155,7 +273,11 @@ func LancerDeploiement(ctx context.Context, db *sql.DB, version string, vagues [
 		}
 	}
 	garde = append(garde, Vague{Genre: "tout"})
-	d := &Deploiement{Version: version, Vagues: garde, Par: qui, Debut: t.Unix()}
+	posees, err := versionsPosees(ctx, db)
+	if err != nil {
+		return err
+	}
+	d := &Deploiement{Version: version, Vagues: garde, Par: qui, Debut: t.Unix(), Posees: posees, binaires: binaires}
 	if err := lancerVague(ctx, db, d, 0, qui, t); err != nil {
 		return err
 	}
@@ -185,10 +307,16 @@ func lancerVague(ctx context.Context, db *sql.DB, d *Deploiement, i int, qui str
 		if err := DefinirCible(ctx, db, 0, d.Version, qui, t); err != nil {
 			return err
 		}
-		// Versions propres posées par les vagues : retirées (les machines
-		// suivent de nouveau la version du parc).
+		// Versions propres posées par les vagues, celles-ci ou celles d'un
+		// déploiement arrêté : retirées (les machines suivent de nouveau la
+		// version du parc).
 		if _, err := db.ExecContext(ctx, `UPDATE machines SET version_cible = '' WHERE version_cible = ?`, d.Version); err != nil {
 			return err
+		}
+		for id, version := range d.Posees {
+			if _, err := db.ExecContext(ctx, `UPDATE machines SET version_cible = '' WHERE id = ? AND version_cible = ?`, id, version); err != nil {
+				return err
+			}
 		}
 	} else {
 		ms, err := ListerMachines(ctx, db)
@@ -196,7 +324,9 @@ func lancerVague(ctx context.Context, db *sql.DB, d *Deploiement, i int, qui str
 			return err
 		}
 		for _, m := range ms {
-			if concernee(m) && membre(*v, m) && m.Version != d.Version {
+			// La machine d'essai est choisie par son nom : ce choix remplace
+			// une version fixée avant.
+			if d.aServir(*v, m) && (v.Genre == "machine" || !d.fixee(m)) {
 				if err := DefinirCible(ctx, db, m.ID, d.Version, qui, t); err != nil {
 					return err
 				}
@@ -204,6 +334,27 @@ func lancerVague(ctx context.Context, db *sql.DB, d *Deploiement, i int, qui str
 		}
 	}
 	v.Lancee, v.Saine = t.Unix(), 0
+	return nil
+}
+
+// servirArrivees : machines arrivées dans une vague déjà lancée (ajoutées,
+// changées de groupe ou de site, programme publié depuis). Elles étaient
+// comptées sans jamais recevoir la version, et le déploiement attendait sans fin.
+func servirArrivees(ctx context.Context, db *sql.DB, d *Deploiement, cour int, ms []InfoMachine, t time.Time) error {
+	if d.Vagues[cour].Genre == "tout" {
+		return nil // elles suivent la version du parc
+	}
+	for _, m := range ms {
+		for _, v := range d.Vagues[:cour+1] {
+			if v.Lancee == 0 || m.VersionCible == d.Version || d.fixee(m) || !d.aServir(v, m) {
+				continue
+			}
+			if err := DefinirCible(ctx, db, m.ID, d.Version, "mirador", t); err != nil {
+				return err
+			}
+			break
+		}
+	}
 	return nil
 }
 
@@ -232,6 +383,16 @@ func EtatsVagues(d *Deploiement, ms []InfoMachine, t time.Time) []EtatVague {
 			if !concernee(m) || !membre(v, m) {
 				continue
 			}
+			if m.Version != d.Version {
+				if d.sansProgramme(m) {
+					e.SansProgramme = append(e.SansProgramme, m.Nom)
+					continue
+				}
+				if d.fixee(m) {
+					e.Fixees = append(e.Fixees, m.Nom)
+					continue
+				}
+			}
 			e.Total++
 			switch {
 			case m.Version == d.Version:
@@ -258,6 +419,8 @@ func EtatsVagues(d *Deploiement, ms []InfoMachine, t time.Time) []EtatVague {
 // note la santé de la vague en cours, lance la suivante après SanteVague.
 // Renvoie un message à journaliser ("" : rien de nouveau).
 func AvancerDeploiement(ctx context.Context, db *sql.DB, t time.Time) (string, error) {
+	verrouVagues.Lock()
+	defer verrouVagues.Unlock()
 	d, err := LireDeploiement(ctx, db)
 	if err != nil || d == nil || d.Pause || d.Fini {
 		return "", err
@@ -283,10 +446,13 @@ func AvancerDeploiement(ctx context.Context, db *sql.DB, t time.Time) (string, e
 		return "déploiement " + d.Version + " en pause : " + d.Raison, ecrireDeploiement(ctx, db, d, "mirador", "vagues_pause", t)
 	case e.Total == 0 && d.Vagues[cour].Genre != "tout" && !d.Vagues[cour].Passee:
 		d.Pause, d.Raison = true, raisonVide
+		if len(e.Fixees)+len(e.SansProgramme) > 0 {
+			d.Raison = raisonHorsCompte
+		}
 		d.Vagues[cour].Saine = 0
 		return "déploiement " + d.Version + " en pause : " + d.Raison, ecrireDeploiement(ctx, db, d, "mirador", "vagues_pause", t)
 	case e.AJour+e.Muettes < e.Total:
-		return "", nil // pas encore tout à jour
+		return "", servirArrivees(ctx, db, d, cour, ms, t) // pas encore tout à jour
 	case d.Vagues[cour].Saine == 0:
 		d.Vagues[cour].Saine = t.Unix()
 		return "", ecrireDeploiement(ctx, db, d, "mirador", "", t)
@@ -311,6 +477,8 @@ func AvancerDeploiement(ctx context.Context, db *sql.DB, t time.Time) (string, e
 
 // PauseDeploiement : pause (vrai) ou reprise (faux) par l'administrateur.
 func PauseDeploiement(ctx context.Context, db *sql.DB, pause bool, qui string, t time.Time) error {
+	verrouVagues.Lock()
+	defer verrouVagues.Unlock()
 	d, err := LireDeploiement(ctx, db)
 	if err != nil {
 		return err
@@ -318,7 +486,7 @@ func PauseDeploiement(ctx context.Context, db *sql.DB, pause bool, qui string, t
 	if d == nil || d.Fini {
 		return errors.New("aucun déploiement en cours")
 	}
-	if !pause && (d.Raison == raisonMuette || d.Raison == raisonVide) { // l'administrateur passe outre
+	if !pause && (d.Raison == raisonMuette || d.Raison == raisonVide || d.Raison == raisonHorsCompte) { // l'administrateur passe outre
 		for i := len(d.Vagues) - 1; i >= 0; i-- {
 			if d.Vagues[i].Lancee > 0 {
 				d.Vagues[i].Passee = true
@@ -337,6 +505,15 @@ func PauseDeploiement(ctx context.Context, db *sql.DB, pause bool, qui string, t
 // ArreterDeploiement : oublie le déploiement (les versions déjà assignées
 // restent : la page des mises à jour permet de les changer).
 func ArreterDeploiement(ctx context.Context, db *sql.DB, qui string, t time.Time) error {
+	verrouVagues.Lock()
+	defer verrouVagues.Unlock()
+	posees, err := versionsPosees(ctx, db)
+	if err == nil {
+		err = ecrireVersionsPosees(ctx, db, posees, qui, t)
+	}
+	if err != nil {
+		return err
+	}
 	return ecrireDeploiement(ctx, db, nil, qui, "vagues_arret", t)
 }
 

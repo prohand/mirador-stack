@@ -108,10 +108,11 @@ func (c *Console) historiqueApplications(ctx context.Context, debut, t time.Time
 		if json.Unmarshal([]byte(etq), &e) != nil {
 			continue
 		}
-		if fin == 0 {
+		enCours := fin == 0
+		if enCours {
 			fin = t.UnixMilli()
 		}
-		par[e["service"]] = append(par[e["service"]], intervalleEtat{deb / 1000, fin / 1000, regle == "ApplicationEnPanne"})
+		par[e["service"]] = append(par[e["service"]], intervalleEtat{d: deb / 1000, f: fin / 1000, panne: regle == "ApplicationEnPanne", enCours: enCours})
 	}
 	c.lectureIncomplete(rows.Err(), "historiqueApplications")
 	return par
@@ -475,7 +476,10 @@ func lireElementsFormulaire(q *req) ([]servicesmetier.Composant, error) {
 // statutApplication : ajoute, retire ou renomme l'application dans la page
 // de statut publique (si la case est présente dans le formulaire).
 func (c *Console) statutApplication(ctx context.Context, q *req, ancien, nom string, montrer, supprimer bool) error {
-	r := lireStatut(ctx, c.db)
+	r, err := lireStatutSur(ctx, c.db)
+	if err != nil {
+		return err
+	}
 	avant := strings.Join(r.Applications, ",")
 	var garde []string
 	for _, a := range r.Applications {

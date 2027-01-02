@@ -32,8 +32,12 @@ document.addEventListener("click", function (ev) {
       nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2);
     }
     bords(nav);
-    nav.addEventListener("scroll", function () { bords(nav); }, { passive: true });
   });
+  // Un seul écouteur (« scroll » ne remonte pas : capture) : il suit aussi les
+  // rangées des blocs rechargés.
+  document.addEventListener("scroll", function (e) {
+    if (e.target.matches && e.target.matches(DEFILE)) { bords(e.target); }
+  }, { passive: true, capture: true });
   function tous() { document.querySelectorAll(DEFILE).forEach(bords); }
   window.addEventListener("resize", tous);
   document.addEventListener("mirador:fragment", tous); // bloc rechargé : le fondu revient (SPEC § 527)

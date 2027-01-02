@@ -16,6 +16,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/modeles"
 	essais "mirador-stack/internal/sondes"
@@ -483,7 +484,7 @@ func Renommer(ctx context.Context, db *sql.DB, nom, nouveau, qui string, mainten
 		if _, err := tx.ExecContext(ctx, `UPDATE machines SET nom = ? WHERE id = ?`, nouveau, id); err != nil {
 			return err
 		}
-		return renommerReferences(ctx, tx, nom, nouveau)
+		return renommerReferences(ctx, tx, nom, nouveau, maintenant)
 	})
 	if err == nil {
 		SignalerConfig() // collecteur : équipements et relevés au nouveau nom tout de suite
@@ -497,7 +498,7 @@ func Renommer(ctx context.Context, db *sql.DB, nom, nouveau, qui string, mainten
 // approuvé » ; une maintenance « machine:ancien » ne faisait plus taire
 // les alertes). Dépendances aussi (revue du 27/11) : après le renommage
 // du routeur, ses machines dépendantes n'étaient plus tues à sa panne.
-func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
+func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string, maintenant time.Time) error {
 	for _, r := range referencesMachine {
 		if _, err := tx.ExecContext(ctx, r.renommer, r.prefixe+nouveau, r.prefixe+ancien); err != nil {
 			return err
@@ -507,6 +508,10 @@ func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string)
 		return err
 	}
 	if err := reglagesDuNom(ctx, tx, ancien, nouveau); err != nil {
+		return err
+	}
+	// Silences et autres sélecteurs qui nomment la machine (revue du 02/01/2027).
+	if err := alertes.SuivreSelecteurs(ctx, tx, alertes.EtiquettesMachine, ancien, nouveau, maintenant); err != nil {
 		return err
 	}
 	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {

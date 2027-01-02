@@ -155,6 +155,14 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	if d.IntervalleLent != nil {
 		a.IntervalleLent = time.Duration(*d.IntervalleLent)
 	}
+	// Un seul des deux vient du serveur, l'autre du fichier local : le
+	// rythme lent suit, s'il devient plus rapide que l'autre. Sinon toute la
+	// configuration distante était refusée, alors que le serveur, qui ne
+	// connaît pas le fichier local, l'avait acceptée. Les deux reçus
+	// ensemble doivent être justes.
+	if (d.Intervalle == nil) != (d.IntervalleLent == nil) {
+		a.IntervalleLent = max(a.IntervalleLent, a.Intervalle)
+	}
 	if d.ProxmoxDisques != nil {
 		a.ProxmoxDisques = time.Duration(*d.ProxmoxDisques)
 	}

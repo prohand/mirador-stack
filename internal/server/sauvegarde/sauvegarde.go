@@ -236,6 +236,9 @@ func Restaurer(r io.Reader, cle []byte, dossier string, maxTotal int64) (*Manife
 	if err := os.MkdirAll(dossier, 0o750); err != nil {
 		return nil, err
 	}
+	if err := retirerRestaurationsCoupees(dossier); err != nil {
+		return nil, err
+	}
 	entrees, err := os.ReadDir(dossier)
 	if err != nil {
 		return nil, err
@@ -245,11 +248,19 @@ func Restaurer(r io.Reader, cle []byte, dossier string, maxTotal int64) (*Manife
 			return nil, fmt.Errorf("le dossier %s n'est pas vide : restauration refusée (elle ne remplace jamais des données existantes)", dossier)
 		}
 	}
-	travail, err := os.MkdirTemp(dossier, ".restauration-")
+	travail, err := os.MkdirTemp(dossier, prefixeRestauration)
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(travail)
+	// Verrou refusé par le disque (certains partages réseau) : la
+	// restauration continue quand même, sans lui.
+	if verrou, libre, err := verrouiller(travail); err == nil {
+		defer verrou.Close()
+		if !libre {
+			return nil, errors.New("une autre restauration est en cours dans ce dossier")
+		}
+	}
 	man, err := lireArchive(r, cle, travail, maxTotal)
 	if err != nil {
 		return nil, err
@@ -280,6 +291,55 @@ func Restaurer(r io.Reader, cle []byte, dossier string, maxTotal int64) (*Manife
 		}
 	}
 	return man, nil
+}
+
+// prefixeRestauration : dossier de travail d'une restauration, caché.
+const prefixeRestauration = ".restauration-"
+
+// retirerRestaurationsCoupees : une restauration arrêtée en route (Ctrl-C,
+// machine éteinte) laisse son dossier de travail ; l'essai suivant était
+// refusé (« pas vide ») sans rien de visible avec « ls ». Celui d'une
+// restauration encore en cours est verrouillé : il reste.
+func retirerRestaurationsCoupees(dossier string) error {
+	restes, err := filepath.Glob(filepath.Join(dossier, prefixeRestauration+"*"))
+	if err != nil {
+		return err
+	}
+	for _, d := range restes {
+		if i, err := os.Lstat(d); err != nil || !i.IsDir() {
+			continue
+		}
+		verrou, libre, err := verrouiller(d)
+		if err != nil {
+			continue // pas de verrou sur ce disque : dans le doute, on n'y touche pas
+		}
+		if libre {
+			err = os.RemoveAll(d)
+		}
+		_ = verrou.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// verrouiller : verrou du système sur un dossier, rendu tout seul à la fin du
+// programme (même tué). libre : false si un autre programme le tient.
+func verrouiller(dossier string) (f *os.File, libre bool, err error) {
+	f, err = os.Open(dossier) // #nosec G304 -- dossier de travail
+	if err != nil {
+		return nil, false, err
+	}
+	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) // #nosec G115 -- descripteur de fichier
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return f, false, nil
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, false, fmt.Errorf("verrou de %s : %w", dossier, err)
+	}
+	return f, true, nil
 }
 
 // NomValide : nom d'archive fait par mirador (« mirador-AAAAMMJJ-HHMMSS[-n].sauvegarde »),

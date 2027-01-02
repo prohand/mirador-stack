@@ -260,13 +260,12 @@ func ReglesMirador() []Regle {
 		// Certificat du site d'une sonde HTTPS (SPEC § 81) : seulement si la
 		// case est cochée sur la sonde (le nombre de jours vient d'elle).
 		m(Regle{Nom: "SondeCertificatBientotExpire", Groupe: "sondes", Intervalle: Duree(15 * time.Minute),
-			Expr:    ExprSondeCertificat,
-			Pour:    Duree(time.Hour),
-			Gravite: Avertissement,
-			Resume:  "Le certificat de {{ $labels.cible }} expire dans {{ $value | humanize }} jours",
-			Description: "Certificat du site lu par la sonde {{ $labels.sonde }} : le renouveler (Let's Encrypt, " +
-				"hébergeur…). Une valeur négative : déjà expiré.",
-			Note: "SPEC § 81"}),
+			Expr:        ExprSondeCertificat,
+			Pour:        Duree(time.Hour),
+			Gravite:     Avertissement,
+			Resume:      resumeSondeCertificat,
+			Description: descrSondeCertificat,
+			Note:        "SPEC § 81"}),
 		// Applications (SPEC § 50, appelées « services » jusqu'au 19/11,
 		// § 65) : état calculé chaque minute par le serveur. La série et son
 		// étiquette gardent le nom « service » (interne).
@@ -484,7 +483,7 @@ func ReglesMirador() []Regle {
 		m(Regle{Nom: "DomaineExpireTresBientot", Groupe: "securite", Intervalle: Duree(time.Hour),
 			Expr:        `(max by (domaine) (last_over_time(mirador_domaine_expiration_timestamp_seconds[2h])) - time()) / 86400 < 7`,
 			Gravite:     Critique,
-			Resume:      "Le nom de domaine {{ $labels.domaine }} expire dans {{ $value | humanize }} jours",
+			Resume:      resumeDomaineExpire,
 			Description: "Tous les sous-domaines (sites, messagerie) s'arrêteront à l'expiration. Renouveler tout de suite.",
 			Note:        "Demande du 27/11"}),
 		// Contrats, licences, abonnements écrits à la main (SPEC § 500) : la

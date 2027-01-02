@@ -1,5 +1,6 @@
 {
   "%.0f cœurs": "%.0f cores",
+  "alerte(s) sur les logs": "log alert(s)",
   "%.0f disque(s) manquant(s)": "%.0f missing disk(s)",
   "%.0f lignes/h": "%.0f lines/h",
   "%.0f o/s": "%.0f B/s",

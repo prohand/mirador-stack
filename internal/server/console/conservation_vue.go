@@ -254,7 +254,7 @@ func (f champs) gio(k string, errs *[]error) int64 {
 		return 0
 	}
 	v, err := strconv.ParseFloat(s, 64)
-	if err != nil || v < 0 || v > 4096 || math.IsNaN(v) {
+	if err != nil || !(v >= 0 && v <= 4096) { // « NaN » compris
 		*errs = append(*errs, fmt.Errorf("%s : nombre de Go (0 = sans plafond)", k))
 		return 0
 	}

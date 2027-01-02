@@ -353,6 +353,116 @@ async function gestes(nav, navigateur, etat, base, alerte) {
     await action("desactiver");
     await action("activer");
   });
+  // Blocs rechargés et flux en direct (revue du 02/01/2027). rechargerBloc : ce
+  // que fait la mise à jour en fond (js/03) quand le bloc a changé.
+  const rechargerBloc = (id) => p.evaluate(async (x) => {
+    const page = new DOMParser().parseFromString(await (await fetch(location.href)).text(), "text/html");
+    const b = document.getElementById(x), ouverts = {};
+    b.querySelectorAll("details[data-cle]").forEach((d) => { ouverts[d.getAttribute("data-cle")] = d.open; });
+    b.innerHTML = page.getElementById(x).innerHTML;
+    b.querySelectorAll("details[data-cle]").forEach((d) => { d.open = ouverts[d.getAttribute("data-cle")]; });
+    document.dispatchEvent(new Event("mirador:fragment"));
+  }, id);
+  await essai("machines cochées après un rechargement", async () => {
+    await p.goto(base + "/machines?vue=liste");
+    await rechargerBloc("machines-groupes");
+    const etatBarre = await p.evaluate(() => {
+      const c = document.querySelector("input[data-masse]");
+      c.checked = true;
+      c.dispatchEvent(new Event("change", { bubbles: true }));
+      const b = document.querySelector("[data-barre-masse]");
+      return { cachee: b.classList.contains("cachee"), texte: b.querySelector("[data-masse-nombre]").textContent };
+    });
+    if (etatBarre.cachee || !etatBarre.texte.startsWith("1 ")) { throw new Error("barre restée cachée : " + JSON.stringify(etatBarre)); }
+  });
+  await essai("projets repliés après une recherche", async () => {
+    await p.goto(base + "/containers?vue=projet");
+    const ouverts = () => p.evaluate(() => [...document.querySelectorAll("details[data-groupe-ct]")].map((d) => d.open).join());
+    const avant = await ouverts();
+    if (!/false/.test(avant)) { throw new Error("aucun projet replié dans la démonstration : " + avant); }
+    await p.fill("[data-chercher-ct]", "a");
+    await rechargerBloc("ct-liste");
+    await p.fill("[data-chercher-ct]", "");
+    const apres = await ouverts();
+    if (apres !== avant) { throw new Error(`avant ${avant}, après ${apres}`); }
+  });
+  await essai("filtre d'un tableau gardé pendant une recherche", async () => {
+    await p.goto(base + "/machines?vue=liste");
+    await p.evaluate(() => localStorage.setItem("mirador.machines.affichage", "tableau")); // au lieu des tuiles
+    await p.reload();
+    await p.fill("input.filtre-tableau", "pve1");
+    await p.waitForFunction(() => /[?&]ft-/.test(location.search));
+    await p.fill("input[data-envoi-frappe]", "pve");
+    await p.waitForFunction(() => /[?&]q=pve/.test(location.search));
+    await p.evaluate(() => localStorage.removeItem("mirador.machines.affichage"));
+    if (!/[?&]ft-/.test(p.url())) { throw new Error("filtre parti de l'adresse : " + p.url()); }
+  });
+  await essai("débits triés dans l'ordre", async () => {
+    await p.goto(base + "/account");
+    const ordre = await p.evaluate(() => {
+      const t = document.createElement("table");
+      t.innerHTML = "<thead><tr><th>Débit</th></tr></thead><tbody>" + ["12 Mbit/s", "900 kbit/s", "1,2 Gbit/s", "3 Mbit/s"].map((x) => `<tr><td>${x}</td></tr>`).join("") + "</tbody>";
+      document.querySelector("main").appendChild(t);
+      document.dispatchEvent(new Event("mirador:fragment"));
+      t.querySelector("th button").click();
+      return [...t.tBodies[0].rows].map((r) => r.textContent).join();
+    });
+    if (ordre !== "900 kbit/s,3 Mbit/s,12 Mbit/s,1,2 Gbit/s") { throw new Error(ordre); }
+  });
+  // Flux remplacé par un faux : l'essai choisit ce qui arrive, et quand.
+  await p.addInitScript(() => {
+    window.fauxFlux = [];
+    window.EventSource = class {
+      constructor(u) { this.readyState = 1; this.suite = {}; if (!String(u).startsWith("/changes")) { window.fauxFlux.push(this); } }
+      addEventListener(n, f) { (this.suite[n] = this.suite[n] || []).push(f); }
+      close() { this.readyState = 2; }
+      emettre(n, d) { (this.suite[n] || []).forEach((f) => f({ data: JSON.stringify(d) })); }
+    };
+  });
+  await essai("logs en direct gardés pendant une lecture", async () => {
+    await p.goto(base + "/logs");
+    await p.click("[data-logs-direct]");
+    const vu = await p.evaluate(() => {
+      const flux = window.fauxFlux[window.fauxFlux.length - 1], t = Date.now();
+      const ouvrir = document.querySelector("[data-logs-ouvrir]");
+      (ouvrir.querySelector(".logs-bascule") || ouvrir).click(); // ligne ouverte : les suivantes attendent
+      let n = 0;
+      for (let lot = 0; lot < 25; lot++) {
+        const lignes = [];
+        for (let i = 0; i < 100; i++) { n++; lignes.unshift({ t: t + n, heure: "N" + n, host: "h", msg: "m" + n }); }
+        flux.emettre("lignes", { lignes }); // le serveur donne la plus récente d'abord
+      }
+      document.querySelector("[data-logs-nouvelles]").click();
+      const l = [...document.querySelectorAll("tr.logs-ligne-log")].map((x) => x.cells[0].textContent.trim()).filter((x) => x[0] === "N").map((x) => +x.slice(1));
+      return { haut: l[0], nombre: l.length, ordre: l.every((x, i) => !i || x === l[i - 1] - 1) };
+    });
+    if (vu.haut !== 2500 || !vu.ordre) { throw new Error("lignes mal rangées : " + JSON.stringify(vu)); }
+  });
+  await essai("requêtes en direct sans doublon", async () => {
+    await p.goto(base + "/web-traffic/requests");
+    await p.waitForFunction(() => window.fauxFlux.length > 0);
+    const vu = await p.evaluate(async () => {
+      const dernier = () => window.fauxFlux[window.fauxFlux.length - 1], t = Date.now();
+      const l = (n) => ({ t: t + n * 1000, m: "web1", s: "site.example.org", me: "GET", ch: "/p" + n, c: 200, d: 0.1, o: 10, cl: "192.0.2.4", l: "Chrome" });
+      dernier().emettre("debut", { machines: ["web1"], max: 900, lignes: [l(1), l(2)] });
+      document.querySelector("[data-rq-pause]").click();
+      dernier().emettre("point", { n: 2, vues: 2, lignes: [l(3), l(4)] });
+      // Coupure pendant la pause, puis changement de filtre : les dernières
+      // secondes sont renvoyées à chaque fois.
+      dernier().emettre("debut", { machines: ["web1"], max: 900, lignes: [l(1), l(2), l(3), l(4)] });
+      const nb = window.fauxFlux.length;
+      [...document.querySelectorAll("a.rq-f")].find((x) => x.textContent === "GET").click();
+      for (let i = 0; i < 100 && window.fauxFlux.length === nb; i++) { await new Promise((ok) => setTimeout(ok, 100)); }
+      dernier().emettre("debut", { machines: ["web1"], max: 900, lignes: [l(1), l(2), l(3), l(4)] });
+      document.querySelector("[data-rq-reprendre]").click();
+      return [...document.querySelectorAll("[data-rq-lignes] tr")].map((x) => x.querySelector(".rq-ch").textContent).join();
+    });
+    if (vu !== "/p4,/p3,/p2,/p1") { throw new Error(vu); }
+    // Export : « ; » et titres lisibles, comme les exports du serveur.
+    const [fichier] = await Promise.all([p.waitForEvent("download"), p.click("[data-rq-csv]")]);
+    const csv = fs.readFileSync(await fichier.path(), "utf8").split("\r\n");
+    if (!/^.?Heure;Machine;Site;Méthode;/.test(csv[0]) || !/;web1;site\.example\.org;GET;\/p1;200;100;/.test(";" + csv[1].replace(/^[^;]*;/, ""))) { throw new Error("export : " + csv.slice(0, 2).join(" / ")); }
+  });
   await contexte.close();
 }
 

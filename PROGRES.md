@@ -302,7 +302,7 @@
 - **Mesures** : 25 ns par essai d'une sonde HTTPS, aucune mémoire allouée ; une série de plus par site concerné, aucune pour les autres. Disque : rien pour un parc sans site concerné.
 - **À mettre à jour** : le serveur, puis les collecteurs (pour les sondes faites depuis eux).
 
-## Alerte d'une adresse bloquée, titres de la page Règles (SPEC § 609) **[À valider]**
+## Alerte d'une adresse bloquée, titres de la page Règles (SPEC § 609) **[Validé le 01/01]**
 
 - Bloquer une adresse ferme ses alertes « Attaques web » et « Connexions Windows ratées ».
 - Si elle arrive encore 20 min après, une alerte à part le dit : « Adresse bloquée qui passe encore ».
@@ -310,14 +310,54 @@
 - **Mesures** : 1,5 ms par minute avec 500 adresses bloquées et 100 attaquants, rien sans attaque ; 0,2 ms par attaquant avec 20 000 bannissements CrowdSec. Mémoire : une date par adresse publiée (2 000 au plus). Disque : quelques octets par blocage.
 - **À mettre à jour** : le serveur seulement.
 
+## Erreur 503 derrière Pangolin, liaison avec Olvid (SPEC § 610) **[À valider]**
+
+- Guide Pangolin : contrôle de santé à régler pour qu'une mise à jour ne coupe plus la console, et quoi faire si le 503 reste.
+- Olvid : vérifications de connexion espacées, le message « too_many_pings » ne revient plus.
+- **Mesures** : deux petits paquets de moins par minute vers Olvid, RAM et disque inchangés. Daemon disparu : repéré en 10,6 s, comme avant.
+- **À mettre à jour** : le serveur seulement.
+
+## Thèmes plus faciles à trouver (SPEC § 611) **[À valider]**
+
+- Menu sous votre nom : lien « Apparence », qui mène aux huit thèmes.
+- « Aller à… » trouve « Apparence (thème) », avec ou sans accent ; Réglages › Interface y renvoie.
+- **Mesures** : rien de plus au serveur (un lien et une ligne de texte) ; RAM, CPU et disque inchangés.
+- **À mettre à jour** : le serveur seulement.
+
+## Revue de bugs du 02/01 : les 3 graves (SPEC § 612) **[À valider]**
+
+- Un redémarrage n'efface plus les mesures gardées plus de 7 et 30 jours, ni les logs quand le réglage ne peut pas être lu.
+- `--desinstaller` (agent Linux) va au bout.
+- **Mesures** : une lecture en base au démarrage ; RAM, CPU et disque inchangés.
+- **À mettre à jour** : le serveur. Le script d'installation de l'agent suit la version publiée.
+
+## Thème « Leazone » (SPEC § 613) **[À valider]**
+
+- Neuvième thème : menu bleu nuit, fond gris-bleu pâle, police Atkinson. Dans Mon compte › Apparence.
+- Graphiques aux couleurs de Leazone, avec son dégradé sous une courbe seule.
+- **Mesures** : 33 Ko de police, seulement avec ce thème ; RAM du serveur : deux fois cette taille au plus. CPU et disque inchangés.
+- **À mettre à jour** : le serveur seulement.
+
+## Revue de bugs du 02/01 : les 72 autres (SPEC § 614) **[À valider]**
+
+- Agent, scripts, alertes, réglages, sauvegardes, logs et pages corrigés ; chaque correction a son essai.
+- **Mesures** : versions d'avant et d'après côte à côte. Agent, 200 s : 18,6 Mo contre 19,1 Mo, CPU 0,03 %, écritures égales. Serveur vide, 50 s : 18 Mo de mémoire utile dans les deux cas (88 à 93 Mo au total, 1 à 5 Mo d'écart selon le ramasse-miettes), CPU et écritures égaux. Binaires : agent + 16 Ko, serveur + 0,2 Mo. Objectifs tenus.
+- **À mettre à jour** : le serveur, puis les agents et les collecteurs. `mirador-blocage` : réinstaller son script pour garder la liste quand un proxy répond vide.
+
+## Seconde relecture (SPEC § 615) **[À valider]**
+
+- 36 défauts de plus dans les pages, CrowdSec, le schéma réseau, le journal, la CI et le diagnostic, puis 8 trouvés en relisant les corrections : tous corrigés.
+- **Mesures** : rien de plus pour l'agent ni pour le serveur (mesurés avec le § 614).
+- **À mettre à jour** : le serveur ; les agents pour le diagnostic.
+
 ## Prochaine étape
 
-Mise à jour le 01/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
+Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
-- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606) et 0.63.0 (01/01, SPEC § 607 et 608). Le détail des versions est dans les Releases GitHub.
+- **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608) et 0.64.0 (01/01, SPEC § 609). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 609.
-- **À valider** : SPEC § 582 à 598, § 609. § 491 à 581 sont validés le 31/12, § 599 à 608 le 01/01.
+- **À publier** : SPEC § 610 à 615.
+- **À valider** : SPEC § 582 à 598, § 610 à 615. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

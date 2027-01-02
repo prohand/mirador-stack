@@ -192,12 +192,13 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"SondeEnEchec":     {ExprSondeEnEchec, resumeSondeEnEchec0712, resumeSondeEnEchec, descrSondeEnEchec0712, descrSondeEnEchec},
 	"OomKiller":        {exprOomKiller, resumeOomKiller0160, resumeOomKiller, descrOomKiller, descrOomKiller},
 	"AgentMuet":        {ExprAgentMuet, resumeAgentMuet, resumeAgentMuet, descrAgentMuet45, descrAgentMuet},
-	"CertificatSyslogBientotExpire": {exprCertificatSyslog, resumeCertificatSyslog, resumeCertificatSyslog,
+	"CertificatSyslogBientotExpire": {exprCertificatSyslog, resumeCertificatSyslog0201, resumeCertificatSyslog,
 		descrCertificatSyslog0351, descrCertificatSyslog},
-	"MailDNSChange":              {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
-	"DomaineExpireBientot":       {exprDomaineExpire, resumeDomaineExpire, resumeDomaineExpire, descrDomaineExpire470, descrDomaineExpire}, // SPEC § 472
-	"ServeurDisqueSeRemplitVite": {exprServeurDisque, resumeServeurDisque, resumeServeurDisque, descrServeurDisque506, descrServeurDisque},
-	"HeureNonSynchronisee":       {exprHeure, resumeHeure, resumeHeure, descrHeure410, descrHeure},
+	"MailDNSChange":                {exprMailDNSChange, resumeMailDNSChange, resumeMailDNSChange, descrMailDNSChange378, descrMailDNSChange},
+	"DomaineExpireBientot":         {exprDomaineExpire, resumeDomaineExpire, resumeDomaineExpire, descrDomaineExpire470, descrDomaineExpire}, // SPEC § 472
+	"SondeCertificatBientotExpire": {ExprSondeCertificat, resumeSondeCertificat0201, resumeSondeCertificat, descrSondeCertificat, descrSondeCertificat},
+	"ServeurDisqueSeRemplitVite":   {exprServeurDisque, resumeServeurDisque, resumeServeurDisque, descrServeurDisque506, descrServeurDisque},
+	"HeureNonSynchronisee":         {exprHeure, resumeHeure, resumeHeure, descrHeure410, descrHeure},
 	// Pages déplacées dans le menu (SPEC § 452).
 	"TacheEnEchec":          {exprTacheEchec, resumeTacheEchec, resumeTacheEchec, descrTacheEchec452, descrTacheEchec},
 	"TacheEnEchecCritique":  {exprTacheEchecCritique, resumeTacheEchec, resumeTacheEchec, descrTacheEchec452, descrTacheEchec},
@@ -205,6 +206,19 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"TacheEnRetardCritique": {exprTacheRetardCritique, resumeTacheRetard, resumeTacheRetard, descrTacheRetard452, descrTacheRetard},
 	"ReglesEnErreur":        {exprReglesEnErreur, resumeReglesEnErreur, resumeReglesEnErreur, descrReglesEnErreur452, descrReglesEnErreur},
 }
+
+// expireDans : fin du résumé d'un certificat ou d'un domaine (revue du 02/01).
+// Avant : « expire dans {{ $value | humanize }} jours », qui donnait « 333.3m
+// jours » à 8 h de la fin, et un nombre négatif après.
+const expireDans = "{{ if gt $value 0.0 }}expire dans {{ $value | jours }}{{ else }}a expiré{{ end }}"
+
+// Certificat du site d'une sonde (SPEC § 81) ; « 0201 » : texte d'avant.
+const (
+	resumeSondeCertificat0201 = "Le certificat de {{ $labels.cible }} expire dans {{ $value | humanize }} jours"
+	resumeSondeCertificat     = "Le certificat de {{ $labels.cible }} " + expireDans
+	descrSondeCertificat      = "Certificat du site lu par la sonde {{ $labels.sonde }} : le renouveler (Let's Encrypt, " +
+		"hébergeur…). Une valeur négative : déjà expiré."
+)
 
 // Disque du serveur (SPEC § 506). Une droite tracée sur 6 h suit un saut
 // unique : 1 Go écrit d'un coup (image Docker, copie de sauvegarde) annonçait un
@@ -273,8 +287,9 @@ const (
 const (
 	exprCertificatSyslog = `(mirador_collecteur_certificat_fin_timestamp_seconds - time()) / 86400 ` +
 		`< on (instance) group_left () max by (instance) (mirador_collecteur_certificat_alerte_secondes) / 86400`
-	resumeCertificatSyslog    = "Le certificat du syslog de {{ $labels.instance }} expire dans {{ $value | humanize }} jours"
-	descrCertificatSyslog0351 = "Le renouvellement automatique (30 jours avant) n'a pas réussi : voir la page du collecteur " +
+	resumeCertificatSyslog0201 = "Le certificat du syslog de {{ $labels.instance }} expire dans {{ $value | humanize }} jours"
+	resumeCertificatSyslog     = "Le certificat du syslog de {{ $labels.instance }} " + expireDans
+	descrCertificatSyslog0351  = "Le renouvellement automatique (30 jours avant) n'a pas réussi : voir la page du collecteur " +
 		"(Certificat du syslog), puis « Renouveler maintenant »."
 	descrCertificatSyslog = "Le renouvellement automatique (30 jours avant, ou au dernier tiers de la durée d'un certificat court) " +
 		"n'a pas réussi : voir la page du collecteur (Certificat du syslog), puis « Renouveler maintenant »."
@@ -334,9 +349,10 @@ const (
 )
 
 const (
-	exprDomaineExpire     = `(max by (domaine) (last_over_time(mirador_domaine_expiration_timestamp_seconds[2h])) - time()) / 86400 < 30`
-	resumeDomaineExpire   = "Le nom de domaine {{ $labels.domaine }} expire dans {{ $value | humanize }} jours"
-	descrDomaineExpire470 = "Date lue chez le registre (RDAP) une fois par jour. Renouveler le domaine chez le bureau " +
+	exprDomaineExpire       = `(max by (domaine) (last_over_time(mirador_domaine_expiration_timestamp_seconds[2h])) - time()) / 86400 < 30`
+	resumeDomaineExpire0201 = "Le nom de domaine {{ $labels.domaine }} expire dans {{ $value | humanize }} jours"
+	resumeDomaineExpire     = "Le nom de domaine {{ $labels.domaine }} " + expireDans
+	descrDomaineExpire470   = "Date lue chez le registre (RDAP) une fois par jour. Renouveler le domaine chez le bureau " +
 		"d'enregistrement, ou vérifier le renouvellement automatique."
 	descrDomaineExpire = "Date lue une fois par jour chez le registre (RDAP), ou écrite dans les notes du domaine. Renouveler le domaine " +
 		"chez le bureau d'enregistrement, ou vérifier le renouvellement automatique."

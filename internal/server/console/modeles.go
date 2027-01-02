@@ -301,8 +301,11 @@ func (c *Console) enregistrerModelesMachine(q *req, m flotte.InfoMachine) (int, 
 		return 0, err
 	}
 	propose := map[string]bool{}
+	// Seulement ceux que la page montrait : un modèle détecté après son
+	// ouverture serait « ignoré » sans avoir été vu (revue du 02/01).
+	// « vus » absent : page ouverte avant la mise à jour du serveur.
 	for _, p := range proposes {
-		propose[p.Nom] = true
+		propose[p.Nom] = !q.r.PostForm.Has("vus") || slices.Contains(q.r.PostForm["vu"], p.Nom)
 	}
 	deGroupe := map[string]bool{}
 	if m.Groupe != "" {

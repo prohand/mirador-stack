@@ -76,7 +76,7 @@ func TestBlocageIllisibleNonEcrase(t *testing.T) {
 	b := nouveauBanc(t)
 	ctx := context.Background()
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
-	const abime = `{"actif":true,"exclus":"45.0.0.9","champ_futur":1}`
+	const abime = `{"actif":true,"exclus":"45.0.0.9`
 	if _, err := b.c.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, 1, 'test')`, cleBlocage, abime); err != nil {
 		t.Fatal(err)
 	}
@@ -98,6 +98,12 @@ func TestBlocageIllisibleNonEcrase(t *testing.T) {
 	}
 	if code, _, _ := b.get(b.client(), "/blocklist/x.txt"); code != 503 {
 		t.Errorf("lecture de la liste : code %d, attendu 503", code)
+	}
+	// Champ d'une version plus récente (retour en arrière) : le réglage se lit,
+	// et un changement garde le reste.
+	b.executer(t, `UPDATE reglages SET valeur = '{"actif":true,"exclus":"45.0.0.9","champ_futur":1}' WHERE cle = '`+cleBlocage+`'`)
+	if r, err := b.c.lireBlocageSur(ctx); err != nil || !r.Actif || r.Exclus != "45.0.0.9" {
+		t.Errorf("champ d'une version plus récente : %+v %v", r, err)
 	}
 }
 

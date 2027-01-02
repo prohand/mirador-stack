@@ -175,13 +175,18 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		journal.Info("adresses gardées avec identifiants ou requête : nettoyées (SPEC § 304)", "lignes", n)
 	}
 
-	// Stockage (rétentions par défaut ; réglables dans l'interface, étape 5).
-	if s.met, err = metriques.Ouvrir(metriques.Options{Dossier: s.chemin("metriques"),
+	// Stockage : durées réglées dans l'interface, lues AVANT l'ouverture, qui
+	// efface ce qui dépasse (SPEC § 612).
+	rm, rl, err := console.ReglagesStockage(ctx, s.db)
+	if err != nil {
+		journal.Error("réglage de conservation illisible : rien n'est effacé en attendant", "erreur", err)
+	}
+	if s.met, err = metriques.Ouvrir(metriques.Options{Dossier: s.chemin("metriques"), Reglages: rm,
 		Journal: journal.With("composant", "metriques")}); err != nil {
 		return echec(fmt.Errorf("stockage des métriques : %w", err))
 	}
 	ouverts = append(ouverts, s.met.Fermer)
-	if s.jx, err = journaux.Ouvrir(journaux.Options{Dossier: s.chemin("logs"),
+	if s.jx, err = journaux.Ouvrir(journaux.Options{Dossier: s.chemin("logs"), Reglages: rl,
 		Journal: journal.With("composant", "logs")}); err != nil {
 		return echec(fmt.Errorf("stockage des logs : %w", err))
 	}
@@ -599,6 +604,9 @@ func (s *Serveur) Arreter() {
 	}
 	if err := errors.Join(s.mail.Fermer(), s.rapports.DB.Close()); err != nil {
 		s.journal.Error("fermeture des bases de la messagerie", "erreur", err)
+	}
+	if err := s.crowdsec.DB.Close(); err != nil {
+		s.journal.Error("fermeture de la base de CrowdSec", "erreur", err)
 	}
 	if err := s.marche.Arreter(time.Now()); err != nil {
 		s.journal.Warn("suivi des arrêts", "erreur", err)

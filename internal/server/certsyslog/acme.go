@@ -35,6 +35,11 @@ type Emetteur interface {
 	Obtenir(ctx context.Context, nom string, csrDER []byte) (chainePEM string, err error)
 }
 
+// delaiNettoyage : retrait du TXT du défi. CSC attend la fin de sa publication
+// (jusqu'à 15 min) ; sans limite, un fournisseur qui ne finit jamais bloquait
+// tous les renouvellements. Variable pour les tests.
+var delaiNettoyage = 20 * time.Minute
+
 // ACME : démarche ACME avec le défi DNS-01 chez le fournisseur DNS choisi.
 type ACME struct {
 	DB     *sql.DB
@@ -117,7 +122,11 @@ func (a *ACME) Obtenir(ctx context.Context, nom string, csrDER []byte) (string, 
 		if err := dns.Poser(ctx, sousNom, valeur); err != nil {
 			return "", err
 		}
-		defer func() { _ = dns.Retirer(context.WithoutCancel(ctx), sousNom, valeur) }() // nettoyage
+		defer func() { // nettoyage, même après l'annulation de ctx, mais jamais sans fin
+			ctxN, fin := context.WithTimeout(context.WithoutCancel(ctx), delaiNettoyage)
+			defer fin()
+			_ = dns.Retirer(ctxN, sousNom, valeur)
+		}()
 		max, fixe := attentes(r, dns)
 		verif, pas := a.VerifDNS, a.Pas
 		if a.Attente > 0 {

@@ -378,6 +378,13 @@ func (s *Suivi) serveur(ctx context.Context, domaine string) (string, error) {
 			adresse = URLAnnuaire
 		}
 		if err := s.lireJSON(ctx, adresse, &a); err != nil {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if u := s.serveurs[ext]; u != "" {
+				// Annuaire d'avant, encore bon le plus souvent ; nouvel essai dans une heure.
+				s.annuaireLe = s.maintenant().Add(time.Hour - gardeAnnuaire)
+				return u, nil
+			}
 			return "", fmt.Errorf("annuaire RDAP : %w", err)
 		}
 		m := map[string]string{}

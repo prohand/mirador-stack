@@ -558,6 +558,7 @@ func fonctionsFR() template.FuncMap {
 			return t
 		},
 		// majuscule : accepte aussi un texte traduit ({{majuscule (t "…")}}).
+		"valeurCourte": valeurCourte,
 		"majuscule": func(v any) any {
 			switch s := v.(type) {
 			case template.HTML:
@@ -1184,7 +1185,7 @@ type Page struct {
 	ThemeChoix        string // choix affiché dans le sélecteur : clair, sombre, auto
 	SansAides         bool   // aides masquées (bouton du menu, SPEC § 26)
 	Formes            bool   // signes en plus des couleurs (Mon compte, SPEC § 248.6)
-	Apparence         string // data-apparence : ardoise, sobre, editorial, boreal, terminal, prune ; vide = classique (SPEC § 253, 290)
+	Apparence         string // data-apparence : ardoise, sobre, editorial, boreal, terminal, prune, encre, leazone ; vide = classique (SPEC § 253, 290)
 	Chemin            string // page affichée (retour après le choix du thème sans JavaScript)
 	Disposition       string // gauche ou haut (réglage « Interface »)
 	Replie            bool   // menu replié par défaut

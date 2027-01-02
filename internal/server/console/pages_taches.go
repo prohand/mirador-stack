@@ -764,7 +764,7 @@ func lireReglagesTache(f url.Values) (taches.Tache, error) {
 		t.Periode = time.Duration(n) * time.Second
 	}
 	h, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(f.Get("marge")), ",", "."), 64)
-	if err != nil || h < 0 || h > 168 {
+	if err != nil || !(h >= 0 && h <= 168) { // « NaN » compris
 		return t, errors.New("marge : nombre d'heures (0 à 168)")
 	}
 	t.Marge = time.Duration(h * float64(time.Hour))

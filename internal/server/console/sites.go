@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -36,6 +37,12 @@ var reValeurListe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 // lireListes : réglage enregistré ; sinon valeurs déjà utilisées par les
 // machines (+ types par défaut), pour ne rien perdre au premier passage.
 func (c *Console) lireListes(ctx context.Context) ListesMachines {
+	l, _ := c.lireListesSur(ctx)
+	return l
+}
+
+// lireListesSur : à utiliser avant d'écrire (voir reglage_sur.go).
+func (c *Console) lireListesSur(ctx context.Context) (ListesMachines, error) {
 	var l ListesMachines
 	enregistre, err := lireJSONReglage(ctx, c.db, cleListesMachines, &l)
 	if perimetreDe(ctx) != nil {
@@ -52,7 +59,8 @@ func (c *Console) lireListes(ctx context.Context) ListesMachines {
 	}
 	// Valeurs déjà portées par des machines : toujours proposées (premier
 	// passage, ou groupes créés avant que la liste existe).
-	if ms, err := c.machines(ctx); err == nil {
+	ms, errM := c.machines(ctx)
+	if errM == nil {
 		for _, m := range ms {
 			if !enregistre && m.Site != "" && !slices.Contains(l.Sites, m.Site) {
 				l.Sites = append(l.Sites, m.Site)
@@ -68,7 +76,7 @@ func (c *Console) lireListes(ctx context.Context) ListesMachines {
 	sort.Strings(l.Sites)
 	sort.Strings(l.Types)
 	sort.Strings(l.Groupes)
-	return l
+	return l, errReglage(errors.Join(err, errM))
 }
 
 // ecrireListes : enregistrement + audit (lecture de l'ancienne valeur avant

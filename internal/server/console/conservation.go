@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -75,6 +74,8 @@ const (
 	cleConservationAtt = "conservation.en_attente"
 	// DelaiReduction : une réduction attend ce délai (annulable) avant d'être appliquée.
 	DelaiReduction = 5 * time.Minute
+	// Durées les plus longues que l'on peut régler.
+	brutMax, agregeMax, logsMax = 90 * 24 * time.Hour, 730 * 24 * time.Hour, 365 * 24 * time.Hour
 )
 
 // Valider : bornes (garde-fous du brief).
@@ -86,9 +87,9 @@ func (c Conservation) Valider() error {
 			errs = append(errs, fmt.Errorf("%s : entre %s et %s", nom, dureeLisible(min), dureeLisible(max)))
 		}
 	}
-	borne("métriques brutes", c.Brut, metriques.RetentionBrutMin, 90*j)
-	borne("métriques agrégées", c.Agrege, 7*j, 730*j)
-	borne("logs", c.Logs, j, 365*j)
+	borne("métriques brutes", c.Brut, metriques.RetentionBrutMin, brutMax)
+	borne("métriques agrégées", c.Agrege, 7*j, agregeMax)
+	borne("logs", c.Logs, j, logsMax)
 	// Audit : 90 j au moins (on ne peut pas effacer vite ses propres traces).
 	borne("journal d'audit", c.Audit, 90*j, 3650*j)
 	borne("historique des alertes et des envois", c.Historique, 30*j, 730*j)
@@ -119,12 +120,13 @@ func lireJSONReglage(ctx context.Context, db *sql.DB, cle string, v any) (bool, 
 	if err != nil {
 		return false, err
 	}
-	dec := json.NewDecoder(strings.NewReader(s))
-	dec.DisallowUnknownFields()
-	return true, dec.Decode(v)
+	// Champ inconnu (retour à une version plus ancienne) : ignoré. Refusé, il
+	// rendait tout le réglage illisible, donc remis aux valeurs par défaut.
+	return true, json.Unmarshal([]byte(s), v)
 }
 
-// LireConservation : réglage en base, ou défauts.
+// LireConservation : réglage en base, ou défauts. Avec une erreur, les
+// défauts rendus servent à l'affichage seulement : jamais à effacer (§ 612).
 func LireConservation(ctx context.Context, db *sql.DB) (Conservation, error) {
 	c := ConservationDefaut()
 	c.Audit, c.Historique = 0, 0
@@ -134,6 +136,45 @@ func LireConservation(ctx context.Context, db *sql.DB) (Conservation, error) {
 		return ConservationDefaut(), err
 	}
 	return c, c.Valider()
+}
+
+// conservationAvant : réglage actuel, avant d'enregistrer n. Document abîmé :
+// seules les valeurs par défaut peuvent le remplacer, comparées aux durées les
+// plus longues. C'est donc une réduction : confirmation, code, puis attente.
+func conservationAvant(ctx context.Context, db *sql.DB, n Conservation) (Conservation, error) {
+	c, err := LireConservation(ctx, db)
+	if err == nil {
+		return c, nil
+	}
+	var x any
+	if lu, _ := lireJSONReglage(ctx, db, cleConservation, &x); !lu {
+		return c, err // base qui ne répond pas : rien à remplacer
+	}
+	if n != ConservationDefaut() {
+		return c, errors.New("réglage de conservation abîmé : « Valeurs par défaut » le remplace")
+	}
+	j := alertes.Duree(24 * time.Hour)
+	return Conservation{Brut: alertes.Duree(brutMax), Agrege: alertes.Duree(agregeMax), Logs: alertes.Duree(logsMax), Audit: 3650 * j, Historique: 730 * j}, nil
+}
+
+// ReglagesStockage : durées et plafonds des deux stockages, lus avant leur
+// ouverture (SPEC § 612). Ils effacent ce qui dépasse dès qu'ils s'ouvrent :
+// ouverts avec les durées par défaut, ils perdaient à chaque redémarrage
+// l'historique gardé plus longtemps. Réglage illisible : les durées les plus
+// longues et aucun plafond, donc rien n'est effacé, et l'erreur est rendue.
+func ReglagesStockage(ctx context.Context, db *sql.DB) (metriques.Reglages, journaux.Reglages, error) {
+	c, err := LireConservation(ctx, db)
+	if err != nil {
+		return metriques.Reglages{RetentionBrut: brutMax, RetentionAgrege: agregeMax}, journaux.Reglages{Retention: logsMax}, err
+	}
+	m, l := c.stockage()
+	return m, l, nil
+}
+
+// stockage : ce réglage, dans la forme attendue par chaque moteur.
+func (c Conservation) stockage() (metriques.Reglages, journaux.Reglages) {
+	return metriques.Reglages{RetentionBrut: time.Duration(c.Brut), RetentionAgrege: time.Duration(c.Agrege),
+		MaxOctetsBrut: c.MaxBrut, MaxOctetsAgrege: c.MaxAgrege}, journaux.Reglages{Retention: time.Duration(c.Logs), MaxOctets: c.MaxLogs}
 }
 
 // ReductionEnAttente : réglage qui sera appliqué à Le, sauf annulation.
@@ -161,7 +202,7 @@ func EcrireConservation(ctx context.Context, db *sql.DB, n Conservation, qui, ad
 	if err := n.Valider(); err != nil {
 		return false, err
 	}
-	avant, err := LireConservation(ctx, db)
+	avant, err := conservationAvant(ctx, db, n)
 	if err != nil {
 		return false, err
 	}
@@ -259,20 +300,26 @@ func (c *Console) appliquerConservation(ctx context.Context, t time.Time) {
 	}
 	cons, err := LireConservation(ctx, c.db)
 	if err != nil {
-		c.journal.Error("console : réglage de conservation illisible, défauts appliqués", "erreur", err)
+		// Jamais les défauts ici : plus courts que le réglage, ils effaçaient
+		// pour de bon l'historique (arrêt du serveur ou page quittée pendant
+		// la lecture, SPEC § 612). Relu au tour suivant.
+		if !requeteAnnulee(ctx, err) {
+			c.journal.Error("console : réglage de conservation illisible, rien ne change", "erreur", err)
+		}
+		return
 	}
 	if cons == c.conservationAppliquee {
 		return
 	}
+	rm, rl := cons.stockage()
 	if c.opt.Metriques != nil {
-		if err := c.opt.Metriques.Regler(metriques.Reglages{RetentionBrut: time.Duration(cons.Brut), RetentionAgrege: time.Duration(cons.Agrege),
-			MaxOctetsBrut: cons.MaxBrut, MaxOctetsAgrege: cons.MaxAgrege}); err != nil {
+		if err := c.opt.Metriques.Regler(rm); err != nil {
 			c.journal.Error("console : conservation des métriques", "erreur", err)
 			return
 		}
 	}
 	if c.opt.Logs != nil {
-		if err := c.opt.Logs.Regler(journaux.Reglages{Retention: time.Duration(cons.Logs), MaxOctets: cons.MaxLogs}); err != nil {
+		if err := c.opt.Logs.Regler(rl); err != nil {
 			c.journal.Error("console : conservation des logs", "erreur", err)
 			return
 		}

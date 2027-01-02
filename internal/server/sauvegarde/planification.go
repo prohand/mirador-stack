@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/ssh"
 
@@ -102,8 +103,10 @@ func (r Reglages) Prochaine(t time.Time) time.Time {
 		return p
 	}
 	if !p.After(t) {
+		// Midi le lendemain, puis l'heure réglée : celle d'aujourd'hui a pu être
+		// décalée par le passage à l'heure d'été.
 		j := p.In(r.Lieu())
-		p = time.Date(j.Year(), j.Month(), j.Day()+1, j.Hour(), j.Minute(), 0, 0, r.Lieu())
+		p = r.Prevue(time.Date(j.Year(), j.Month(), j.Day()+1, 12, 0, 0, 0, r.Lieu()))
 	}
 	return p
 }
@@ -423,6 +426,9 @@ type Destination interface {
 func tronquer(s string, n int) string {
 	if len(s) <= n {
 		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) { // pas au milieu d'un « é »
+		n--
 	}
 	return s[:n]
 }

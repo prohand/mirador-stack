@@ -62,7 +62,7 @@ func (c *Console) postAlertesGroupe(q *req) {
 		}
 		// Accord (« 1 alerte prise ») et traduction faits par le message de
 		// retour (c.flash).
-		ok = fmt.Sprintf("%d alerte(s) prise(s) en charge jusqu'à %s : ensuite, rappel si elles durent", n, jusqua.Format("15:04"))
+		ok = fmt.Sprintf("%d alerte(s) prise(s) en charge jusqu'à %s : ensuite, rappel si elles durent", n, heureCourte(jusqua.Unix(), q.t))
 	case "silence":
 		for _, id := range ids {
 			a, err := alertes.LireAlerte(ctx, c.db, id)

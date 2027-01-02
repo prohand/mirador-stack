@@ -79,19 +79,28 @@ type lecteursBlocage struct {
 	tout    map[string]*lecteurBlocage // par nom, sinon par adresse
 }
 
-// charger : liste gardée dans la base, une fois. mu tenu.
+// charger : liste gardée dans la base, une fois. mu tenu. Lecture ratée : les
+// machines vues depuis le démarrage restent en mémoire, rien n'est écrit, et la
+// base est relue au prochain appel (sinon la liste vide la remplacerait).
 func (c *Console) chargerLecteurs(ctx context.Context, t time.Time) map[string]*lecteurBlocage {
 	l := &c.lecteursBlocage
+	if l.demarre.IsZero() {
+		l.demarre, l.tout = t, map[string]*lecteurBlocage{}
+	}
 	if !l.lus {
+		// Page quittée pendant la lecture : elle sert aux suivantes.
+		lecture, fin := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer fin()
 		m := map[string]*lecteurBlocage{}
-		if _, err := lireJSONReglage(ctx, c.db, cleLecteursBlocage, &m); err != nil {
+		ok, err := lireJSONReglage(lecture, c.db, cleLecteursBlocage, &m)
+		if err != nil {
 			c.journal.Warn("liste de blocage : lecteurs", "erreur", err)
-			m = nil
 		}
-		l.lus, l.demarre, l.tout = true, t, map[string]*lecteurBlocage{}
-		for k, x := range m {
-			if x != nil {
-				l.tout[k] = x
+		if l.lus = ok || err == nil; l.lus && err == nil {
+			for k, x := range m {
+				if x != nil {
+					l.tout[k] = x.avec(l.tout[k])
+				}
 			}
 		}
 	}
@@ -106,8 +115,27 @@ func (c *Console) chargerLecteurs(ctx context.Context, t time.Time) map[string]*
 	return l.tout
 }
 
+// avec : le même lecteur, et ce qu'il a fait pendant que la base ne se lisait
+// pas (recent, peut être nil).
+func (l *lecteurBlocage) avec(recent *lecteurBlocage) *lecteurBlocage {
+	if recent == nil {
+		return l
+	}
+	l.IP, l.Le, l.Version, l.N = recent.IP, recent.Le, recent.Version, l.N+recent.N
+	for j, n := range recent.Paquets {
+		if l.Paquets == nil {
+			l.Paquets = map[string]int64{}
+		}
+		l.Paquets[j] += n
+	}
+	return l
+}
+
 // ecrireLecteurs : mu tenu.
 func (c *Console) ecrireLecteurs(ctx context.Context, t time.Time) {
+	if !c.lecteursBlocage.lus {
+		return // la base n'a pas pu être lue : ne pas écraser ce qu'elle garde
+	}
 	brut, _ := json.Marshal(c.lecteursBlocage.tout)
 	ctx, fin := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer fin()

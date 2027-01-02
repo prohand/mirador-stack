@@ -457,7 +457,7 @@ func (c *Console) fondDuDirect(ctx context.Context, t time.Time) *fondCarte {
 	if f.fond != nil && (ctx.Err() != nil || lectures.ratee.Load()) {
 		return f.fond // le dernier complet
 	}
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && !lectures.ratee.Load() { // incomplet : pas gardé
 		f.fond, f.expire = fond, t.Add(dureeFondDirect)
 	}
 	return fond

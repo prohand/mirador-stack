@@ -947,6 +947,8 @@ func (p *physique) filtrerSite(site string) {
 		marquer(r)
 	}
 	p.appareils = dedans
+	// Câbles aussi : la légende des VLAN vient d'eux.
+	p.liens = slices.DeleteFunc(p.liens, func(l *lienPhys) bool { return !slices.Contains(dedans, l.a) || !slices.Contains(dedans, l.b) })
 	p.geresSNMP, p.geresUniFi, p.nonGeres, p.lents = 0, 0, 0, 0
 	for _, a := range dedans {
 		switch {

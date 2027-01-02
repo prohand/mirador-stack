@@ -3,7 +3,6 @@
 package crowdsec
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -294,8 +293,14 @@ func DuPareFeu(scenario string) bool {
 	return strings.Contains(scenario, "scan-multi_ports") || strings.Contains(scenario, "iptables")
 }
 
-// ALaMain : bannissement décidé par quelqu'un, pas une attaque vue.
-func ALaMain(scenario string) bool { return strings.HasPrefix(scenario, "manual '") }
+// prefixeMirador : début du scénario d'un bannissement fait depuis l'interface.
+const prefixeMirador = "mirador : "
+
+// ALaMain : bannissement décidé par quelqu'un (commande cscli, ou Mirador),
+// pas une attaque vue.
+func ALaMain(scenario string) bool {
+	return strings.HasPrefix(scenario, "manual '") || strings.HasPrefix(scenario, prefixeMirador)
+}
 
 // leverAbsentes : bannissements que CrowdSec n'a plus. sauf : alertes dont
 // toutes les décisions n'ont pas été gardées.
@@ -568,12 +573,20 @@ type plageActive struct {
 	i int
 }
 
+// plusForte : un bannissement passe avant un captcha, puis la fin la plus lointaine.
+func plusForte(a, b Decision) bool {
+	if (a.Genre == "ban") != (b.Genre == "ban") {
+		return a.Genre == "ban"
+	}
+	return a.Fin > b.Fin
+}
+
 func indexer(l []Decision) *indexActif {
 	x := &indexActif{liste: l, parIP: make(map[string]int, len(l)), comptes: map[string]int{}}
 	for i, d := range l {
 		x.comptes[d.Origine]++
 		if _, err := netip.ParseAddr(d.Valeur); err == nil {
-			if j, deja := x.parIP[d.Valeur]; !deja || l[j].Fin < d.Fin {
+			if j, deja := x.parIP[d.Valeur]; !deja || plusForte(d, l[j]) {
 				x.parIP[d.Valeur] = i
 			}
 		} else if p, err := netip.ParsePrefix(d.Valeur); err == nil {
@@ -617,23 +630,45 @@ func (s *Suivi) Actives(t time.Time) (l []Decision) {
 	return l
 }
 
-// Active : le bannissement en cours qui couvre cette adresse, seule ou par une
-// plage. nil : aucun.
+// Active : le bannissement en cours qui couvre cette adresse ou cette plage,
+// seule ou par une plus grande. Un captcha ne compte que s'il n'y a pas de
+// bannissement. nil : aucun.
 func (s *Suivi) Active(ip string, t time.Time) *Decision {
 	x := s.index()
-	a, err := netip.ParseAddr(ip)
-	if x == nil || err != nil || s.eteint.Load() {
+	if x == nil || s.eteint.Load() {
 		return nil
 	}
-	a = a.Unmap().WithZone("")
 	var r *Decision
 	voir := func(i int) {
-		if d := x.liste[i]; d.Fin > t.Unix() && (r == nil || cmp.Compare(d.Fin, r.Fin) > 0) {
+		d := x.liste[i]
+		if d.Fin > t.Unix() && (r == nil || plusForte(d, *r)) {
 			r = &d
 		}
 	}
-	if i, ok := x.parIP[a.String()]; ok {
+	if pr, err := netip.ParsePrefix(ip); err == nil {
+		pr = pr.Masked()
+		for _, p := range x.plages {
+			if p.p.Bits() <= pr.Bits() && p.p.Contains(pr.Addr()) {
+				voir(p.i)
+			}
+		}
+		return r
+	}
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return nil
+	}
+	a = a.Unmap().WithZone("")
+	if i, ok := x.parIP[a.String()]; ok && x.liste[i].Fin > t.Unix() {
 		voir(i)
+	} else if ok {
+		// L'index garde une décision par adresse. Elle vient de finir : une
+		// autre (captcha) court peut-être encore. Rare, une minute au plus.
+		for j := range x.liste {
+			if x.liste[j].Valeur == a.String() {
+				voir(j)
+			}
+		}
 	}
 	for _, p := range x.plages {
 		if p.p.Contains(a) {

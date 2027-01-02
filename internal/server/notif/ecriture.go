@@ -197,6 +197,9 @@ func AjouterDependance(ctx context.Context, db *sql.DB, enfant, parent, qui, com
 	}
 	var id int64
 	err := ecrire(ctx, db, "sourdine", func(tx *sql.Tx) error {
+		if err := refuserBoucle(ctx, tx, 0, enfant, parent); err != nil {
+			return err
+		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO dependances(enfant, parent, commentaire, cree_le) VALUES (?, ?, ?, ?)`,
 			enfant, parent, commentaire, ms(t))
 		if err != nil {
@@ -220,6 +223,47 @@ func verifierDependance(enfant, parent, commentaire string) error {
 		return errors.New("parent : nom de machine, différent de l'enfant")
 	}
 	return verifierTexte(commentaire)
+}
+
+// refuserBoucle : « A dépend de B » quand B dépend déjà de A, directement ou
+// par d'autres machines. Seules comptent les dépendances de machine à machine :
+// un groupe où chacun dépend de deux de ses membres est permis, et leurs
+// pannes sont annoncées (cercles.go). Une boucle déjà en base, à laquelle
+// celle-ci n'ajoute rien, ne gêne pas. id : dépendance modifiée (0 : nouvelle).
+func refuserBoucle(ctx context.Context, tx *sql.Tx, id int64, enfant, parent string) error {
+	machine, ok := strings.CutPrefix(enfant, "machine:")
+	if !ok {
+		return nil
+	}
+	parents := map[string][]string{}
+	rows, err := tx.QueryContext(ctx, `SELECT substr(enfant, 9), parent FROM dependances WHERE enfant LIKE 'machine:%' AND id != ?`, id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var e, p string
+		if err := rows.Scan(&e, &p); err != nil {
+			return err
+		}
+		parents[e] = append(parents[e], p)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	vus := map[string]bool{parent: true}
+	for aVoir := []string{parent}; len(aVoir) > 0; aVoir = aVoir[1:] {
+		for _, p := range parents[aVoir[0]] {
+			if p == machine {
+				return fmt.Errorf("dépendance en boucle : %s dépend déjà de %s", parent, machine)
+			}
+			if !vus[p] {
+				vus[p] = true
+				aVoir = append(aVoir, p)
+			}
+		}
+	}
+	return nil
 }
 
 // SupprimerElement retire une maintenance, une inhibition ou une dépendance.

@@ -5,7 +5,6 @@ package console
 import (
 	"context"
 	"errors"
-	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -75,6 +74,7 @@ type donneesAlertes struct {
 	Requete        template.URL // voir donneesLogs.Requete
 	RequeteFiltres template.URL
 	FiltreSur      filtreSur
+	SurJours       int // « 7 jours » d'une règle, gardé par les filtres
 	// HistoriqueOuvert : liste des alertes passées ouverte d'office (filtre
 	// ou page suivante demandés) ; sinon repliée, SPEC § 192 (sur
 	// téléphone, elle faisait de la page une trentaine d'écrans).
@@ -90,7 +90,7 @@ type filtreSur struct{ Texte, ToutVoir string }
 
 func (c *Console) pageAlertes(q *req) {
 	v := q.r.URL.Query()
-	f := alertes.Filtre{Regle: v.Get("regle"), Machine: v.Get("machine"), Gravite: v.Get("gravite"), Limite: 100,
+	f := alertes.Filtre{Regle: v.Get("regle"), Machine: nomActuel(c.anciensNoms(), v.Get("machine")), Gravite: v.Get("gravite"), Limite: 100,
 		Sonde: v.Get("sonde"), Application: v.Get("application"), Conteneur: v.Get("conteneur")}
 	// Chiffre « 7 jours » de la page Règles (SPEC § 564) : la liste ouverte
 	// montre les mêmes alertes.
@@ -103,17 +103,14 @@ func (c *Console) pageAlertes(q *req) {
 		f.Apres, _ = strconv.ParseInt(v.Get("apres"), 10, 64)
 	}
 	if p := perimetreDe(q.r.Context()); p != nil { // compte limité (SPEC § 176)
-		f.Machines, f.Coupures = p.noms, p.coupuresVues()
-		if f.Machines == nil {
-			f.Machines = []string{}
-		}
+		f.Machines, f.Coupures = p.nomsHistorique(), p.coupuresVues()
 		if f.Machine != "" && !p.voit(f.Machine) {
 			f.Machines = []string{}
 		}
 	}
 	// Gravité : filtre aussi les alertes en cours (tuiles Critiques,
 	// Avertissements, Infos, SPEC § 182).
-	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, c.vueRetenue(q, auth.VueAlertes, v.Get("vue")), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
+	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, c.vueRetenue(q, auth.VueAlertes, v.Get("vue")), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f, SurJours: jours}
 	lu := f
 	if f.Machine != "" && (f.Machines == nil || len(f.Machines) > 0) {
 		lu.Machine, lu.Machines = "", c.nomsDe(f.Machine) // avec ses anciens noms (§ 285)
@@ -280,7 +277,7 @@ func (d donneesAlerte) Valeurs() []valeurAlerte {
 	if d.OuiNon {
 		return nil
 	}
-	n := func(v float64) string { return fmt.Sprintf("%.4g", v) }
+	n := valeurCourte // « 12,3 k », jamais « 1.234e+04 »
 	debut, haut, fin := n(d.A.ValeurDebut), n(d.A.ValeurMax), n(d.A.Valeur)
 	if debut == haut && haut == fin {
 		return []valeurAlerte{{"", fin}}
@@ -509,7 +506,7 @@ func (c *Console) postAlerte(q *req) {
 			jusqua = q.t.Add(notif.DureeAcquittement)
 		}
 		if !jusqua.IsZero() {
-			ok = "alerte prise en charge jusqu'à " + jusqua.In(fuseau.Load()).Format("15:04") + " : ensuite, rappel si elle dure"
+			ok = "alerte prise en charge jusqu'à " + heureCourte(jusqua.Unix(), q.t) + " : ensuite, rappel si elle dure"
 		}
 		// Heure dans le fuseau de l'interface : c'est elle que la ligne
 		// d'audit écrit (relecture du 21/11 : l'audit l'écrivait en UTC).

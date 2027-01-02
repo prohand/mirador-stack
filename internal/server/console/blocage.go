@@ -18,6 +18,7 @@ import (
 	"net/netip"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -569,7 +570,12 @@ func (c *Console) ServirBlocage(w http.ResponseWriter, r *http.Request) {
 	}
 	c.noterLecteur(r, t)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte(lignesBlocage(liste, r.URL.Query().Get("plages") == "1")))
+	lignes := lignesBlocage(liste, r.URL.Query().Get("plages") == "1")
+	// Nombre de lignes : le script n'accepte une liste vide que si cet en-tête
+	// dit 0 (un proxy peut rendre une réponse vide à la place de mirador). Rien
+	// dans le contenu : OPNsense et les anciens scripts le lisent ligne à ligne.
+	w.Header().Set("X-Mirador-Blocage", strconv.Itoa(strings.Count(lignes, "\n")))
+	_, _ = w.Write([]byte(lignes))
 }
 
 // donneesJetonBlocage : page montrée une seule fois après la création du jeton.

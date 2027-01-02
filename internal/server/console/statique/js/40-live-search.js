@@ -22,6 +22,15 @@
     new FormData(f).forEach(function (v, k) { if (typeof v === "string" && v.trim() !== "") { p.append(k, v); } });
     return u.pathname + (p.toString() ? "?" + p : "");
   }
+  // garderFiltres : l'adresse à afficher, avec les filtres instantanés déjà
+  // tapés (« ft-… », voir 33-filters-in-url.js), inconnus du formulaire.
+  function garderFiltres(url) {
+    var u = new URL(url, location.href);
+    new URLSearchParams(location.search).forEach(function (v, k) {
+      if (/^(ft-|fparc$|falertes$)/.test(k) && !u.searchParams.has(k)) { u.searchParams.set(k, v); }
+    });
+    return u.pathname + u.search;
+  }
   // dire : pour les lecteurs d'écran, qui ne voient pas la liste changer.
   function dire() {
     if (!dit) {
@@ -36,7 +45,7 @@
   function chercher(c) {
     clearTimeout(minuterie);
     var f = c.form, url = adresse(f), n = ++numero;
-    if (url === (faite || location.pathname + location.search)) { return; }
+    if (url === faite || garderFiltres(url) === location.pathname + location.search) { return; }
     fetch(url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store", signal: delaiFetch(20) })
       .then(function (r) {
         // Session finie, erreur : la page entière le dira.
@@ -54,7 +63,7 @@
         // L'adresse suit : lien copié, retour arrière et mise à jour en fond
         // gardent la recherche.
         faite = url;
-        history.replaceState(history.state, "", url);
+        history.replaceState(history.state, "", garderFiltres(url));
         document.dispatchEvent(new Event("mirador:fragment"));
         dire();
       })

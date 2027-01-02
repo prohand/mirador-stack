@@ -71,14 +71,30 @@ func LireCSR(csrPEM string) (*x509.CertificateRequest, error) {
 }
 
 // NoterCSR : demande reçue avec le battement d'un collecteur (enregistrée si
-// elle a changé).
+// elle a changé). Pour un autre nom, l'échec d'avant ne compte plus : l'essai
+// est fait tout de suite. Même nom (le collecteur refait sa demande à chaque
+// démarrage) : l'attente après un échec reste, sinon un collecteur qui
+// redémarre en boucle épuiserait les essais permis par Let's Encrypt.
 func NoterCSR(ctx context.Context, db *sql.DB, machine int64, csrPEM string, maintenant time.Time) error {
-	if _, err := LireCSR(csrPEM); err != nil {
+	neuve, err := LireCSR(csrPEM)
+	if err != nil {
 		return err
 	}
-	_, err := db.ExecContext(ctx, `INSERT INTO certificats_syslog(machine_id, csr, csr_recue_le) VALUES (?, ?, ?)
-		ON CONFLICT(machine_id) DO UPDATE SET csr = excluded.csr, csr_recue_le = excluded.csr_recue_le WHERE certificats_syslog.csr != excluded.csr`,
-		machine, csrPEM, maintenant.Unix())
+	var avant string
+	if err := db.QueryRowContext(ctx, `SELECT csr FROM certificats_syslog WHERE machine_id = ?`, machine).Scan(&avant); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if avant == csrPEM {
+		return nil
+	}
+	autreNom := false
+	if a, err := LireCSR(avant); err == nil {
+		autreNom = a.DNSNames[0] != neuve.DNSNames[0]
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO certificats_syslog(machine_id, csr, csr_recue_le) VALUES (?, ?, ?)
+		ON CONFLICT(machine_id) DO UPDATE SET csr = excluded.csr, csr_recue_le = excluded.csr_recue_le,
+			essai_le = CASE WHEN ? THEN 0 ELSE essai_le END, erreur = CASE WHEN ? THEN '' ELSE erreur END
+		WHERE certificats_syslog.csr != excluded.csr`, machine, csrPEM, maintenant.Unix(), autreNom, autreNom)
 	return err
 }
 

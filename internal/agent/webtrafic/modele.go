@@ -45,11 +45,12 @@ const (
 	champLogiciel
 	champEnteteAmont // nginx $upstream_header_time (SPEC § 599)
 	champCodeAmont   // nginx $upstream_status
+	champIPProxy     // adresse du proxy devant le serveur : prise si celle du visiteur manque
 )
 
 // variablesNginx : variables de log_format utiles.
 var variablesNginx = map[string]int{
-	"remote_addr": champIP, "binary_remote_addr": champIgnore, "http_x_forwarded_for": champIgnore, "realip_remote_addr": champIP,
+	"remote_addr": champIP, "binary_remote_addr": champIgnore, "http_x_forwarded_for": champIgnore, "realip_remote_addr": champIPProxy,
 	"host": champHote, "http_host": champHote, "server_name": champHote,
 	"request": champRequete, "request_method": champMethode, "request_uri": champChemin, "uri": champChemin, "document_uri": champChemin,
 	"status": champCode, "body_bytes_sent": champEnvoye, "bytes_sent": champEnvoye, "request_length": champRecu,
@@ -238,6 +239,9 @@ func directiveApache(s string) (int, int, error) {
 	case '%':
 		return champIgnore, n, nil
 	case 'h', 'a':
+		if s[i] == 'a' && arg == "c" { // %{c}a : qui s'est connecté (mod_remoteip)
+			return champIPProxy, n, nil
+		}
 		return champIP, n, nil
 	case 'v', 'V':
 		return champHote, n, nil
@@ -310,6 +314,7 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 	pos := 0
 	dureeAmont := -1.0 // $upstream_response_time, pris si rien d'autre
 	var derriere amont
+	proxy := ""
 	for i, x := range m.morceaux {
 		if x.champ < 0 {
 			if !strings.HasPrefix(ligne[pos:], x.texte) {
@@ -333,7 +338,11 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 		pos = fin
 		switch x.champ {
 		case champIP:
-			r.IP = v
+			if !estAdresse(r.IP) { // la première adresse ; « %h » peut être un nom
+				r.IP = v
+			}
+		case champIPProxy:
+			proxy = v
 		case champHote:
 			if r.Hote == "" {
 				r.Hote = normaliserHote(v)
@@ -388,6 +397,9 @@ func (m *Modele) Lire(ligne string) (Requete, bool) {
 		case champCodeAmont:
 			derriere.code, derriere.vu = v, true
 		}
+	}
+	if r.IP == "" || r.IP == "-" {
+		r.IP = proxy
 	}
 	origineNginx(&r, derriere)
 	if r.Duree < 0 {

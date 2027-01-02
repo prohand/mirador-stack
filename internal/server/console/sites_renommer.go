@@ -133,7 +133,10 @@ func (c *Console) renommerValeur(ctx context.Context, liste listeMachines, ancie
 	if nouveau == ancien {
 		return 0, errors.New("le nouveau nom est le même que l'ancien")
 	}
-	l := c.lireListes(ctx)
+	l, err := c.lireListesSur(ctx)
+	if err != nil {
+		return 0, err
+	}
 	vals := l.valeurs(liste.Cle)
 	i := slices.Index(*vals, ancien)
 	if i < 0 {

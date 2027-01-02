@@ -127,9 +127,12 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t
 	fin()
 	// « MX . » (RFC 7505) : ce domaine ne reçoit rien.
 	r.Recoit = err == nil && len(mx) > 0 && mx[0].Host != "." && mx[0].Host != ""
+	mxMuet := err != nil && !absent(err)
+	if mxMuet { // pas de réponse : comme la dernière fois
+		r.Recoit = avant.Recoit
+	}
 	r.SPF = s.spf(ctx, d)
 	ns, nsMuet := s.serveursDe(ctx, d)
-	mxMuet := err != nil && !absent(err)
 	var serveurs []string
 	for _, x := range mx {
 		if h := strings.ToLower(strings.TrimSuffix(x.Host, ".")); h != "" && !slices.Contains(serveurs, h) {
@@ -148,10 +151,10 @@ func (s *Suivi) domaine(ctx context.Context, d string, cle Cle, avant Domaine, t
 	if r.DKIM = s.dkim(ctx, d, cle, avant.DKIM, r.Recoit); mxMuet && r.DKIM.Etat == Inconnu {
 		r.DKIM = Point{Texte: pasDeReponse}
 	}
-	if r.Recoit {
-		r.MTASTS, r.TLSRPT, r.DANE = s.mtaSTS(ctx, d, serveurs), s.tlsRPT(ctx, d), s.dane(ctx, serveurs)
-	} else if mxMuet {
+	if mxMuet {
 		r.MTASTS, r.TLSRPT, r.DANE = Point{Texte: pasDeReponse}, Point{Texte: pasDeReponse}, Point{Texte: pasDeReponse}
+	} else if r.Recoit {
+		r.MTASTS, r.TLSRPT, r.DANE = s.mtaSTS(ctx, d, serveurs), s.tlsRPT(ctx, d), s.dane(ctx, serveurs)
 	}
 	r.DNSSEC, r.CAA = s.dnssec(ctx, d), s.caa(ctx, d)
 	return r.comparer(avant, []releve{{"NS", ns, nsMuet}, {"MX", strings.Join(serveurs, ", "), mxMuet}}, t)

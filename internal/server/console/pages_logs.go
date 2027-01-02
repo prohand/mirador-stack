@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"time"
 
 	"mirador-stack/internal/motif"
@@ -151,6 +152,17 @@ func (c *Console) preparerRecherche(ctx context.Context, r journaux.Requete) (_ 
 				r.Variantes["host"] = append(r.Variantes["host"], vieux)
 			}
 		}
+	}
+	// Machine exclue : ses lignes d'avant le renommage aussi (revue du 02/01).
+	if exclus := r.Exclus["host"]; len(exclus) > 0 && len(anciens) > 0 {
+		exclus = slices.Clone(exclus)
+		for vieux, actuel := range anciens {
+			if slices.Contains(r.Exclus["host"], actuel) {
+				exclus = append(exclus, vieux)
+			}
+		}
+		r.Exclus = maps.Clone(r.Exclus) // celle de l'appelant ne change pas
+		r.Exclus["host"] = exclus
 	}
 	return r, anciens, liberer, false, nil
 }

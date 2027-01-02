@@ -614,6 +614,17 @@ func parametresLogs(v url.Values) url.Values {
 	return w
 }
 
+// periodeEnClair : « 02/01 15:04 → 15:30 » ; le jour de fin est écrit s'il
+// est différent.
+func periodeEnClair(debut, fin time.Time, loc *time.Location) string {
+	debut, fin = debut.In(loc), fin.In(loc)
+	format := "15:04"
+	if debut.Format(time.DateOnly) != fin.Format(time.DateOnly) {
+		format = "02/01 15:04"
+	}
+	return debut.Format("02/01 15:04") + " → " + fin.Format(format)
+}
+
 func (c *Console) pageLogs(q *req) {
 	ctx := q.r.Context()
 	v := parametresLogs(q.r.URL.Query())
@@ -629,8 +640,7 @@ func (c *Console) pageLogs(q *req) {
 	d.Recherche, d.Periode, d.Perso = f.Recherche, f.Periode, f.Perso
 	d.Exclure, d.Sans = v.Get("exclure"), v["sans"]
 	if f.Perso {
-		loc := fuseau.Load()
-		d.PeriodePerso = time.UnixMilli(f.Debut).In(loc).Format("02/01 15:04") + " → " + time.UnixMilli(f.Fin).In(loc).Format("15:04")
+		d.PeriodePerso = periodeEnClair(time.UnixMilli(f.Debut), time.UnixMilli(f.Fin), fuseau.Load())
 	}
 	// Filtres et valeurs proposées.
 	var machines []string
@@ -905,19 +915,30 @@ func (c *Console) autour(q *req, v url.Values, a string) (*vueAutour, error) {
 		return nil, err
 	}
 	ls := res.Lignes
-	var apres []stockage.Ligne
-	for w := time.Minute; ; w *= 4 {
-		w = min(w, autourFenetre)
-		r, err := c.chercherLogs(q.r.Context(), journaux.Requete{Debut: t, Fin: t + w.Milliseconds(), Champs: champs, Limite: lignesAnalyse})
-		if err != nil {
+	lire := func(w time.Duration) (journaux.Resultat, error) {
+		return c.chercherLogs(q.r.Context(), journaux.Requete{Debut: t, Fin: t + w.Milliseconds(), Champs: champs, Limite: lignesAnalyse})
+	}
+	w := time.Minute
+	r, err := lire(w)
+	// Machine très bavarde : la première minute déborde déjà, et seules ses
+	// dernières lignes sont rendues, sans la ligne demandée. La fenêtre est
+	// réduite jusqu'à tenir en entier (revue du 02/01).
+	reduite := false
+	for err == nil && r.Tronque && !r.Arrete && w > time.Millisecond {
+		w, reduite = w/4, true
+		r, err = lire(w)
+	}
+	if err != nil {
+		return nil, err
+	}
+	apres := r.Lignes
+	for !reduite && !r.Tronque && len(apres) <= nApres && w < autourFenetre {
+		w = min(w*4, autourFenetre)
+		if r, err = lire(w); err != nil {
 			return nil, err
 		}
-		if r.Tronque && apres != nil {
-			break
-		}
-		apres = r.Lignes
-		if r.Tronque || len(apres) > nApres || w >= autourFenetre {
-			break
+		if !r.Tronque {
+			apres = r.Lignes
 		}
 	}
 	ls = append(ls, apres...)

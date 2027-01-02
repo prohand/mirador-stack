@@ -71,9 +71,15 @@ type etatCanal struct {
 	t              *tenu // nil : canal écarté (réglage invalide)
 	enPanne        bool
 	echecs, succes int // consécutifs
-	verifieLe      time.Time
-	depuis         time.Time // dernier changement d'état
-	erreur         string
+	// refus : envois refusés de suite. Une vérification réussie ne les efface
+	// pas : un bot exclu du groupe répond encore aux vérifications.
+	refus     int
+	essai     bool          // message de retour en cours d'envoi
+	essaiLe   time.Time     // pas d'autre essai de retour avant
+	attente   time.Duration // entre deux essais de retour
+	verifieLe time.Time
+	depuis    time.Time // dernier changement d'état
+	erreur    string
 }
 
 // EtatCanal : état affiché (commande notif-etat, métriques internes).
@@ -207,7 +213,7 @@ func (p *Postier) recharger(ctx context.Context) {
 	// Canaux écartés : signalés hors verrou (l'envoi peut être long).
 	for _, x := range ecartes {
 		p.opt.Journal.Warn("canal de notification écarté : réglage invalide", "canal", x.nom, "role", x.role, "erreur", x.erreur)
-		p.prevenir(ctx, x.nom, x.role, "panne", x.erreur, x.le)
+		p.prevenirPanne(ctx, x.nom, x.role, x.erreur, x.le)
 	}
 }
 
@@ -276,6 +282,8 @@ func (p *Postier) rechargerVerrouille(ctx context.Context) []canalEcarte {
 			e = &etatCanal{depuis: t}
 		}
 		e.t = &tenu{canal: c}
+		// Réglages changés : les refus d'avant ne disent plus rien.
+		e.refus, e.attente, e.essaiLe = 0, 0, time.Time{}
 		etats[nom] = e
 	}
 	// Canaux écartés (réglage invalide) : gardés dans l'état, en panne, avec
@@ -509,6 +517,11 @@ func (p *Postier) copierVersApplication(ctx context.Context, m *Message, r Regla
 // noter : résultat d'une vérification ou d'un envoi, avec anti-rebond.
 // Change l'état après Echecs échecs ou Retours réussites de suite, et
 // prévient (une fois) de la panne ou du retour.
+//
+// Une vérification réussie ne prouve pas qu'un envoi passe (bot Telegram exclu
+// du groupe, droit d'écriture retiré). Donc (revue du 02/01) : Echecs envois
+// refusés de suite sont une panne, même entre des vérifications réussies ; et
+// le retour n'est annoncé que si le canal prend lui-même ce message.
 func (p *Postier) noter(ctx context.Context, nom string, err error, verification bool) {
 	p.mu.Lock()
 	e := p.etats[nom]
@@ -521,66 +534,117 @@ func (p *Postier) noter(ctx context.Context, nom string, err error, verification
 		e.verifieLe = t
 	}
 	c := p.reglages.Canaux
-	var transition string
+	role := roleCanal(c, nom)
 	if err != nil {
 		e.echecs, e.succes, e.erreur = e.echecs+1, 0, err.Error()
-		if !e.enPanne && e.echecs >= c.Echecs {
-			e.enPanne, e.depuis, transition = true, t, "panne"
+		if !verification {
+			e.refus++
 		}
-	} else {
-		e.succes, e.echecs = e.succes+1, 0
-		if e.enPanne && e.succes >= c.Retours {
-			e.enPanne, e.depuis, e.erreur, transition = false, t, "", "retour"
+		panne := !e.enPanne && max(e.echecs, e.refus) >= c.Echecs
+		if panne {
+			e.enPanne, e.depuis, e.essaiLe, e.attente = true, t, time.Time{}, 0
 		}
-	}
-	role := roleCanal(c, nom)
-	erreur := e.erreur
-	p.mu.Unlock()
-	if transition == "" {
+		erreur := e.erreur
+		p.mu.Unlock()
+		if panne {
+			p.opt.Journal.Warn("canal de notification en panne", "canal", nom, "role", role, "erreur", erreur)
+			p.prevenirPanne(ctx, nom, role, erreur, t)
+		}
 		return
 	}
-	if transition == "panne" {
-		p.opt.Journal.Warn("canal de notification en panne", "canal", nom, "role", role, "erreur", erreur)
-	} else {
+	e.succes, e.echecs = e.succes+1, 0
+	if !verification {
+		e.refus = 0
+	}
+	if !e.enPanne || e.succes < c.Retours || e.essai || (verification && t.Before(e.essaiLe)) {
+		p.mu.Unlock()
+		return
+	}
+	e.essai = true
+	p.mu.Unlock()
+	if p.revenir(ctx, nom, role, e, t) {
 		p.opt.Journal.Info("canal de notification revenu", "canal", nom, "role", role)
 	}
-	p.prevenir(ctx, nom, role, transition, erreur, t)
 }
 
-// prevenir : message « canal en panne » / « retour à la normale » envoyé par
-// les AUTRES canaux (panne) ou par le canal revenu et les autres (retour).
-func (p *Postier) prevenir(ctx context.Context, nom, role, transition, erreur string, t time.Time) {
+// Attente entre deux essais de retour d'un canal qui répond aux vérifications
+// mais refuse les messages : 5 min, 10 min, 20 min, puis 30 min.
+const (
+	attenteRetourMin = 5 * time.Minute
+	attenteRetourMax = 30 * time.Minute
+)
+
+// revenir envoie « revenu à la normale » par le canal lui-même : c'est la
+// preuve que les messages passent. Refusé, il reste en panne et les autres
+// canaux ne reçoivent rien ; accepté, ils sont prévenus aussi.
+func (p *Postier) revenir(ctx context.Context, nom, role string, e *etatCanal, t time.Time) bool {
 	p.mu.Lock()
-	mode := p.reglages.Mode
-	l := i18n.Lire(p.reglages.Langue)
-	var autres []string
+	ombre := p.reglages.Mode == Ombre
+	m := messageRetour(i18n.Lire(p.reglages.Langue), nom, role, t)
+	p.mu.Unlock()
+	pris := ombre || p.envoyerA(ctx, nom, m) // mode ombre : rien ne part, la vérification suffit
+	p.mu.Lock()
+	e.essai = false
+	// Canal retiré ou écarté pendant l'envoi : plus rien à annoncer.
+	pris = pris && p.etats[nom] == e && e.t != nil
+	if !pris {
+		e.attente = min(max(2*e.attente, attenteRetourMin), attenteRetourMax)
+		e.essaiLe = t.Add(e.attente)
+		p.mu.Unlock()
+		return false
+	}
+	e.enPanne, e.depuis, e.erreur, e.refus = false, t, "", 0
+	p.mu.Unlock()
+	p.annoncer(ctx, nom, m, true)
+	return true
+}
+
+func messageRetour(l i18n.Langue, nom, role string, t time.Time) *Message {
+	return &Message{Le: t, Groupe: "canal=" + nom, Gravite: alertes.Critique, Type: "retour_canal",
+		Systeme: i18n.Tf(l, "✅ Canal %s (%s) revenu à la normale.", nom, i18n.T(l, role))}
+}
+
+// autresCanaux : canaux qui marchent, sauf nom.
+func (p *Postier) autresCanaux(nom string) (autres []string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	for n, e := range p.etats {
 		if n != nom && !e.enPanne {
 			autres = append(autres, n)
 		}
 	}
-	p.mu.Unlock()
 	sort.Strings(autres)
+	return autres
+}
+
+// prevenirPanne : message « canal en panne », envoyé par les AUTRES canaux.
+func (p *Postier) prevenirPanne(ctx context.Context, nom, role, erreur string, t time.Time) {
+	p.mu.Lock()
+	l := i18n.Lire(p.reglages.Langue)
+	p.mu.Unlock()
 	// Rôle (« principal », « secours ») et erreur traduits s'ils sont au
 	// catalogue ; le nom du canal reste tel quel.
-	texte := i18n.Tf(l, "⚠️ Canal %s (%s) en panne : %s\nLes alertes partent par : %s.", nom, i18n.T(l, role),
-		i18n.Message(l, erreur), listeOuAucunL(l, autres))
-	typ, cibles := "panne_canal", autres
-	if transition == "retour" {
-		texte = i18n.Tf(l, "✅ Canal %s (%s) revenu à la normale.", nom, i18n.T(l, role))
-		typ, cibles = "retour_canal", append([]string{nom}, autres...)
-	}
-	m := &Message{Le: t, Groupe: "canal=" + nom, Gravite: alertes.Critique, Type: typ, Systeme: texte, Son: transition == "panne"}
-	if mode == Ombre {
-		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: typ,
-			Statut: Ombre, Texte: texte})
+	p.annoncer(ctx, nom, &Message{Le: t, Groupe: "canal=" + nom, Gravite: alertes.Critique, Type: "panne_canal", Son: true,
+		Systeme: i18n.Tf(l, "⚠️ Canal %s (%s) en panne : %s\nLes alertes partent par : %s.", nom, i18n.T(l, role),
+			i18n.Message(l, erreur), listeOuAucunL(l, p.autresCanaux(nom)))}, false)
+}
+
+// annoncer : panne ou retour de nom, dit aux autres canaux. dit : le canal
+// lui-même a déjà reçu le message ; sinon, il attend en file s'il n'est parti
+// par aucun.
+func (p *Postier) annoncer(ctx context.Context, nom string, m *Message, dit bool) {
+	p.mu.Lock()
+	ombre := p.reglages.Mode == Ombre
+	p.mu.Unlock()
+	if ombre {
+		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: m.Le, Canal: "ombre", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
+			Statut: Ombre, Texte: m.Systeme})
 		return
 	}
-	envoye := false
-	for _, n := range cibles {
-		envoye = p.envoyerA(ctx, n, m) || envoye
+	for _, n := range p.autresCanaux(nom) {
+		dit = p.envoyerA(ctx, n, m) || dit
 	}
-	if !envoye {
+	if !dit {
 		p.mettreEnFile(ctx, m)
 	}
 }
@@ -608,7 +672,8 @@ func (p *Postier) Prevenir(ctx context.Context, groupe, texte string) {
 // Informer : message d'information de mirador lui-même (résumé de la
 // semaine, demande du 27/11), sans alerte ni son. Même chemin que Prevenir,
 // avec la gravité « info » (canaux de l'info). En mode ombre : noté
-// seulement dans l'historique des envois. Renvoie false si rien n'est parti.
+// seulement dans l'historique des envois. Renvoie false si rien n'est encore
+// parti : le message attend alors dans la file, ne pas le renvoyer.
 func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 	p.recharger(ctx)
 	t := p.opt.Maintenant()
@@ -627,7 +692,7 @@ func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 // Signaler : avertissement de mirador lui-même, sans règle d'alerte
 // (appareil inconnu sur le réseau, IPAM, SPEC § 163). Même chemin
 // qu'Informer, avec la gravité « avertissement » (canaux de
-// l'avertissement). Renvoie false si rien n'est parti.
+// l'avertissement). Renvoie false si rien n'est encore parti (voir Informer).
 func (p *Postier) Signaler(ctx context.Context, groupe, texte string) bool {
 	return p.avertir(ctx, groupe, "ipam", texte)
 }
@@ -875,7 +940,9 @@ func (p *Postier) Tour(ctx context.Context) {
 	unMarche := false
 	for nom, e := range p.etats {
 		sert := len(c.Tous) > 0 || nom == c.Principal || nom == c.Secours
-		unMarche = unMarche || (sert && !e.enPanne)
+		// En panne mais répond aux vérifications : un message de la file dira
+		// si les envois passent de nouveau.
+		unMarche = unMarche || (sert && (!e.enPanne || (e.t != nil && e.succes >= c.Retours)))
 	}
 	p.mu.Unlock()
 	sort.Strings(dus)
@@ -1057,6 +1124,8 @@ func (p *Postier) faireTests(ctx context.Context) {
 			}
 			if !p.envoyerA(ctx, canal, m) {
 				statut, msgErr = "echec", "envoi refusé (voir la commande envois)"
+			} else {
+				p.noter(ctx, canal, nil, false) // un envoi passe : le canal peut être revenu
 			}
 		}
 		_, _ = p.opt.DB.ExecContext(ctx, `UPDATE tests_canaux SET fait_le = ?, statut = ?, erreur = ? WHERE id = ?`,

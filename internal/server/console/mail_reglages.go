@@ -101,7 +101,7 @@ func (c *Console) postMail(q *req) {
 		}
 		c.retour(q, ici, err, q.Tf("serveur %s enregistré : première lecture dans la minute", strings.TrimSpace(nomGenre(f.texte("genre"))+" "+version)))
 	case "retirer":
-		err := c.changerServeurs(q, "mail_retire", f.texte("serveur"), func(l []messagerie.Reglage, i int) ([]messagerie.Reglage, error) {
+		err := c.changerServeurConnu(q, "mail_retire", f.texte("serveur"), func(l []messagerie.Reglage, i int) ([]messagerie.Reglage, error) {
 			return slices.Delete(l, i, i+1), nil
 		})
 		if err == nil {
@@ -117,7 +117,7 @@ func (c *Console) postMail(q *req) {
 		oui := f.texte("action") == "allumer"
 		c.retour(q, cheminMailReglages, c.appliquer(context.WithoutCancel(q.r.Context()), c.changerMail(q, oui)...), texteService(oui))
 	case "sans_actions":
-		err := c.changerServeurs(q, "mail_actions_eteintes", f.texte("serveur"), func(l []messagerie.Reglage, i int) ([]messagerie.Reglage, error) {
+		err := c.changerServeurConnu(q, "mail_actions_eteintes", f.texte("serveur"), func(l []messagerie.Reglage, i int) ([]messagerie.Reglage, error) {
 			l[i].CleAction = ""
 			return l, nil
 		})
@@ -186,6 +186,15 @@ func (c *Console) changerServeurs(q *req, action, id string, f func([]messagerie
 		return err
 	}
 	return c.ecrireReglageAudite(ctx, messagerie.CleReglage, string(b), action, objet, q)
+}
+
+// changerServeurConnu : comme changerServeurs, pour ce qui demande un serveur
+// déjà enregistré (un formulaire sans numéro de serveur est refusé).
+func (c *Console) changerServeurConnu(q *req, action, id string, f func([]messagerie.Reglage, int) ([]messagerie.Reglage, error)) error {
+	if id == "" {
+		return errors.New("serveur introuvable : recharger la page")
+	}
+	return c.changerServeurs(q, action, id, f)
 }
 
 // cleSaisie : lettres, chiffres et tirets.

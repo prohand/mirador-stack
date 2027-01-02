@@ -111,6 +111,13 @@ func (c *Console) lireOIDC(ctx context.Context) ReglagesOIDC {
 	return r
 }
 
+// lireOIDCSur : à utiliser avant d'écrire (voir reglage_sur.go) : sinon le
+// secret du client serait perdu.
+func (c *Console) lireOIDCSur(ctx context.Context) (r ReglagesOIDC, err error) {
+	err = lireReglageSur(ctx, c.db, cleReglageOIDC, &r)
+	return r, err
+}
+
 // etatOIDC : fournisseur découvert (gardé une heure, ou jusqu'au prochain
 // changement de réglage) et connexions en cours.
 type etatOIDC struct {
@@ -609,7 +616,10 @@ func (c *Console) verifierLien(q *req, avant, lien string) error {
 // chez le fournisseur (vide : rien à faire).
 func (c *Console) suivreLien(q *req, avant, lien string) (string, error) {
 	ctx := q.r.Context()
-	r := c.lireOIDC(ctx)
+	r, err := c.lireOIDCSur(ctx)
+	if err != nil {
+		return "", err
+	}
 	if r.Emetteur == "" || !r.suitLien(avant) || sansBarre(r.Interface) == sansBarre(lien) {
 		return "", nil
 	}
@@ -644,7 +654,11 @@ func (c *Console) pageOIDC(q *req) {
 func (c *Console) postOIDC(q *req) {
 	ctx := q.r.Context()
 	f := q.r.PostFormValue
-	avant := c.lireOIDC(ctx)
+	avant, err := c.lireOIDCSur(ctx)
+	if err != nil {
+		c.retour(q, "/settings/sso", err, "")
+		return
+	}
 	n := ReglagesOIDC{Actif: f("actif") == "1", Emetteur: strings.TrimRight(strings.TrimSpace(f("emetteur")), "/"),
 		ClientID: strings.TrimSpace(f("client_id")), Bouton: strings.TrimSpace(f("bouton")),
 		Interface: sansBarre(avant.Interface), Revendication: strings.TrimSpace(f("revendication")),
@@ -656,7 +670,7 @@ func (c *Console) postOIDC(q *req) {
 	if n.Interface == "" || f("reprendre_adresse") == "1" {
 		n.Interface = c.lienInterface(ctx)
 	}
-	err := c.verifierCodeFrais(q)
+	err = c.verifierCodeFrais(q)
 	if err == nil {
 		err = n.valider()
 	}

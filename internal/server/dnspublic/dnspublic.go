@@ -278,7 +278,19 @@ func (s *Suivi) Domaines(ctx context.Context) ([]string, map[string]Cle, error) 
 		}
 	}
 	slices.Sort(l)
-	return l[:min(len(l), 2*MaxDomaines)], cles, nil
+	if len(l) > 2*MaxDomaines {
+		// Les domaines coupés n'ont pas de clé non plus : sinon Tour croyait à
+		// un changement à chaque passage, et relisait tout le DNS.
+		l = l[:2*MaxDomaines]
+		gardes := make(map[string]Cle, len(l))
+		for _, d := range l {
+			if k, ok := cles[d]; ok {
+				gardes[d] = k
+			}
+		}
+		cles = gardes
+	}
+	return l, cles, nil
 }
 
 // absent : le nom n'existe pas (à ne pas confondre avec un DNS en panne).
