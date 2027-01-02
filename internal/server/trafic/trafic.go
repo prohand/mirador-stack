@@ -231,7 +231,7 @@ func (m *Magasin) Lire(ctx context.Context, fin time.Time, duree time.Duration, 
 	// Une seule lecture, groupée par genre et clé ; « local » vient de la
 	// ligne la plus grosse (colonne nue avec max()).
 	// #nosec G202 -- table et colonne choisies ci-dessus, jamais saisies
-	rows, err := m.DB.QueryContext(ctx, `SELECT t.genre, t.cle, t.local, max(t.recu + t.envoye), sum(t.recu), sum(t.envoye), count(DISTINCT t.machine_id)
+	rows, err := m.DB.QueryContext(ctx, `SELECT t.genre, t.cle, t.local, max(t.recu + t.envoye), sum(t.recu), sum(t.envoye)
 		FROM `+table+` t JOIN machines m ON m.id = t.machine_id
 		WHERE t.`+colonne+` >= ? AND t.`+colonne+` <= ? AND (? = '' OR m.site = ?)
 		GROUP BY t.genre, t.cle`, debut.Unix(), fin.Unix(), site, site)
@@ -239,16 +239,14 @@ func (m *Magasin) Lire(ctx context.Context, fin time.Time, duree time.Duration, 
 		return b, err
 	}
 	defer rows.Close()
-	exportateurs := 0
 	for rows.Next() {
-		var g, n int
+		var g int
 		var pic, r, e int64
 		var l Ligne
-		if err := rows.Scan(&g, &l.Cle, &l.Local, &pic, &r, &e, &n); err != nil {
+		if err := rows.Scan(&g, &l.Cle, &l.Local, &pic, &r, &e); err != nil {
 			return b, err
 		}
 		l.Recu, l.Envoye = uint64(max(r, 0)), uint64(max(e, 0)) // #nosec G115 -- positifs
-		exportateurs = max(exportateurs, n)
 		switch g {
 		case GenreLAN:
 			l.Local = ""
@@ -263,7 +261,14 @@ func (m *Magasin) Lire(ctx context.Context, fin time.Time, duree time.Duration, 
 	if err := rows.Err(); err != nil {
 		return b, err
 	}
-	b.Exportateurs = exportateurs
+	// Compte à part : deux pare-feu peuvent n'avoir aucune adresse ni aucun
+	// service en commun (revue du 2/1). Une recherche dans l'index par machine.
+	// #nosec G202 -- table et colonne choisies ci-dessus, jamais saisies
+	if err := m.DB.QueryRowContext(ctx, `SELECT count(*) FROM machines m WHERE (? = '' OR m.site = ?) AND EXISTS (
+		SELECT 1 FROM `+table+` t WHERE t.machine_id = m.id AND t.`+colonne+` >= ? AND t.`+colonne+` <= ?)`,
+		site, site, debut.Unix(), fin.Unix()).Scan(&b.Exportateurs); err != nil {
+		return b, err
+	}
 	b.LAN, b.Internet, b.Services = plusGros(b.LAN, nMax), plusGros(b.Internet, nMax), plusGros(b.Services, nMax)
 	return b, nil
 }
