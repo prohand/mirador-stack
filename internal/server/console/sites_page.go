@@ -168,6 +168,18 @@ func (c *Console) usages(ctx context.Context, l i18n.Langue, liste listeMachines
 			c.lectureIncomplete(rows.Err(), "usages")
 			_ = rows.Close()
 		}
+		if rows, err := c.db.QueryContext(ctx, `SELECT enfant, COUNT(*) FROM dependances WHERE enfant LIKE ? GROUP BY enfant`, prefixe+"%"); err == nil {
+			for rows.Next() {
+				var enfant string
+				var n int
+				if rows.Scan(&enfant, &n) == nil {
+					v := strings.TrimPrefix(enfant, prefixe)
+					r[v] = append(r[v], aussi{nombre(n, "%d dépendance(s)"), "/mute"})
+				}
+			}
+			c.lectureIncomplete(rows.Err(), "usages")
+			_ = rows.Close()
+		}
 	}
 	switch liste.Cle {
 	case "sites":
@@ -190,7 +202,7 @@ func (c *Console) usages(ctx context.Context, l i18n.Langue, liste listeMachines
 			c.lectureIncomplete(rows.Err(), "usages")
 			_ = rows.Close()
 		}
-		if rows, err := c.db.QueryContext(ctx, `SELECT portee, COUNT(*) FROM modeles_attribues WHERE portee LIKE 'groupe:%' AND etat = 'actif' GROUP BY portee`); err == nil {
+		if rows, err := c.db.QueryContext(ctx, `SELECT portee, COUNT(*) FROM modeles_attribues WHERE portee LIKE 'groupe:%' GROUP BY portee`); err == nil {
 			for rows.Next() {
 				var portee string
 				var n int
@@ -250,10 +262,26 @@ func (c *Console) postSites(q *req) {
 				}
 			}
 			*cible = slices.Delete(*cible, i, i+1)
-			// Ce qui vise encore ce nom est gardé (choix de l'utilisateur), mais
-			// dit : un groupe recréé au même nom le retrouverait.
-			if im := c.impact(ctx, liste, v); im.Maintenances+im.Dependances+im.Modeles > 0 || im.Config {
-				message = fmt.Sprintf("liste enregistrée ; des réglages visent encore « %s » (maintenances, dépendances, réglages d'agent ou modèles) : les retirer s'ils ne servent plus", v)
+			if liste.Cle == "groupes" {
+				im := c.impact(ctx, liste, v)
+				reste := im.Comptes+im.Exclusions+im.Destinataires+len(im.Regles)+len(im.Tableaux) > 0
+				n, err := c.supprimerGroupe(ctx, l, v, q)
+				switch {
+				case err != nil:
+					return err
+				case n > 0 && reste:
+					message = fmt.Sprintf("groupe « %s » supprimé, avec ce qui ne servait qu'à lui (%d élément(s)) ; son nom reste dans des comptes, des règles, des tableaux ou des destinataires : à retirer s'il ne sert plus", v, n)
+				case n > 0:
+					message = fmt.Sprintf("groupe « %s » supprimé, avec ce qui ne servait qu'à lui (%d élément(s))", v, n)
+				case reste:
+					message = fmt.Sprintf("groupe « %s » supprimé ; son nom reste dans des comptes, des règles, des tableaux ou des destinataires : à retirer s'il ne sert plus", v)
+				}
+				return nil
+			}
+			// Site : ce qui le vise est gardé (des équipements sans agent peuvent
+			// encore en dépendre), mais dit.
+			if im := c.impact(ctx, liste, v); im.Maintenances+im.Dependances > 0 {
+				message = fmt.Sprintf("liste enregistrée ; des maintenances ou des dépendances visent encore « %s » : les supprimer si elles ne servent plus", v)
 			}
 		case "renommer":
 			nouveau := strings.TrimSpace(f.texte("nouveau"))

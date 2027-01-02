@@ -2226,3 +2226,14 @@ Jusqu'ici, chaque nouvelle version du script était à relancer à la main sur c
 **Coût** : 10 Ko de plus dans l'agent et sur le disque des VPS concernés ; l'assistant lit ces 10 Ko toutes les 15 min et n'écrit que si le contenu change ; aucune connexion de plus ; aucune migration.
 
 **Tests** : `TestScriptBlocageSeMetAJour` (le vrai script : version plus récente, égale, plus ancienne, abîmée, en échec, modifiable par d'autres, lien, disque plein), `TestPoserScriptBlocage`. Essai complet dans un conteneur : vrai assistant root, vrais chemins et vrai nftables, de la version 5 à la 6.
+
+## 617. Supprimer un groupe supprime aussi ce qui ne sert qu'à lui (demande du 02/01) **[À valider]**
+
+Avant, les maintenances, dépendances, réglages d'agent et modèles d'un groupe supprimé restaient. Un groupe recréé au même nom les retrouvait sans le vouloir. « Fais au mieux » : même choix que pour une machine supprimée.
+
+- **Supprimés avec le groupe** : ses maintenances, ses dépendances, ses réglages d'agent et ses modèles. La question de confirmation en donne la liste, et le message dit combien sont partis.
+- **Gardés, et signalés** : comptes limités, exclusions de règles, règles, tableaux et destinataires qui portent son nom.
+- **Refusé** si une machine est encore dans le groupe, ou si une machine en cours d'ajout doit y entrer.
+- « Aussi utilisé par » montre aussi les dépendances, pour les sites et les groupes.
+
+**Choix** : un compte limité à ce groupe garde sa limite, car un périmètre vidé lui montrerait tout le parc. Pour un site, rien n'est supprimé avec lui : des équipements sans agent peuvent encore en dépendre. **Limites** : pas de retour en arrière d'un clic ; le journal d'audit garde le contenu de chaque élément supprimé, pour le refaire à la main. **Menaces** : réservé aux administrateurs ; tout se fait en une fois ou pas du tout, après un contrôle dans la même opération ; mots de passe masqués dans le journal. **Coût** : quelques lectures à la suppression seulement ; aucune migration, rien pour l'agent. **Tests** : `TestGroupeSupprimeAvecSesReglages`.
