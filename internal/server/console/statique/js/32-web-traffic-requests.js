@@ -389,10 +389,12 @@
   }
   function exporter() {
     var l = gardees.concat(attente);
-    var lignes = [["heure", "machine", "site", "methode", "chemin", "code", "duree_ms", "octets", "client", "pays", "logiciel", "reponse_de", "duree_application_ms"].join(",")];
+    // « ; » et titres lisibles, comme les exports du serveur (SPEC § 573).
+    var lignes = [[T("Heure"), T("Machine"), T("Site"), T("Méthode"), T("Chemin"), T("Code"), T("Durée (ms)"), T("Octets"), T("Client"), T("Pays"),
+      T("Logiciel"), T("Réponse de"), T("Durée de l'application (ms)")].map(champCSV).join(";")];
     l.forEach(function (x) {
       lignes.push([new Date(x.t).toISOString(), x.m, x.s, x.me, x.ch, x.c || "tcp", x.d >= 0 ? Math.round(x.d * 1000) : "",
-        x.o >= 0 ? x.o : "", x.cl, x.p, x.l, ["", "application", "proxy", "aucune"][x.q || 0], x.a ? Math.round(x.a * 1000) : ""].map(champCSV).join(","));
+        x.o >= 0 ? x.o : "", x.cl, x.p, x.l, ["", T("application"), "proxy", T("aucune")][x.q || 0], x.a ? Math.round(x.a * 1000) : ""].map(champCSV).join(";"));
     });
     var c = chiffres(new Date()), nom = "requetes-" + c.slice(0, 3).join("") + "-" + c.slice(3).join("") + ".csv";
     var blob = new Blob(["﻿" + lignes.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
@@ -429,11 +431,13 @@
       // seules les plus récentes que la dernière sont ajoutées. Après un
       // changement de filtre : les 10 dernières secondes sont fusionnées
       // (sans doublon) avec ce qui reste à l'écran.
-      var der = gardees.length ? gardees[gardees.length - 1].t : 0, ls;
+      // Pendant une pause, les lignes reçues attendent : elles comptent aussi.
+      var tout = gardees.concat(attente);
+      var der = tout.length ? tout[tout.length - 1].t : 0, ls;
       if (refaire) {
         refaire = false;
         var vu = {};
-        gardees.forEach(function (x) { vu[cle(x)] = 1; });
+        tout.forEach(function (x) { vu[cle(x)] = 1; });
         ls = (d.lignes || []).filter(function (x) { return !vu[cle(x)]; });
         if (ls.length && !enPause) {
           garder(ls);
@@ -447,6 +451,7 @@
       }
       if (!gardees.length && !ls.length) { videEcran(T("en attente des premières requêtes…")); }
       recevoir(ls);
+      attente.sort(function (a, b) { return a.t - b.t; });
       texteEtat();
       bPause.hidden = enPause; bReprendre.hidden = !enPause;
     });
