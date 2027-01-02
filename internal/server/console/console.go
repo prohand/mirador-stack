@@ -276,6 +276,7 @@ type Console struct {
 	etincellesCtExpire time.Time
 	quisAudit          valeursVues // choix « Par qui » du journal d'audit (SPEC § 625)
 	canauxEnvois       valeursVues // choix « Canal » des envois
+	classementsTW      cacheClassementsTW
 	cache              cacheRequetes
 	annot              cacheAnnotations // alertes et événements des courbes d'une machine (SPEC § 31)
 	derriere           derriere         // calculs refaits sans faire attendre (SPEC § 618)

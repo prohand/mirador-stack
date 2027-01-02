@@ -1250,6 +1250,7 @@ func (c *Console) postEffacerTW(q *req) {
 		// Classements horaires d'abord (SPEC § 219, lot 3) : dans la base
 		// de l'interface, toujours là.
 		err = traficweb.EffacerHeures(q.r.Context(), c.db)
+		c.classementsTW.oublier()
 		if err == nil && c.opt.Metriques == nil {
 			err = errors.New(q.T("métriques indisponibles"))
 		}

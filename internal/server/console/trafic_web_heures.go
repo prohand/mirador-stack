@@ -3,10 +3,15 @@
 package console
 
 import (
+	"context"
+	"database/sql"
 	"errors"
+	"fmt"
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"mirador-stack/internal/server/traficweb"
@@ -61,6 +66,55 @@ func heuresTW(p periodeTW, t time.Time) (debut, fin time.Time) {
 	return fin.Add(-p.Duree), fin
 }
 
+// cacheClassementsTW : classements de 7 et 30 jours, gardés 5 minutes
+// (SPEC § 625). Leur calcul relit jusqu'à un million de lignes, et les agents
+// n'envoient leurs classements qu'une fois par heure.
+type cacheClassementsTW struct {
+	mu   sync.Mutex
+	tout map[string]entreeClassementsTW
+}
+
+type entreeClassementsTW struct {
+	c      traficweb.ClassementsPeriode
+	expire time.Time
+}
+
+const (
+	dureeClassementsTW = 5 * time.Minute
+	// 30 Ko au plus chacun (40 lignes et 300 pays) : 1 Mo en tout.
+	classementsTWMax = 32
+)
+
+// lire : comme traficweb.LireJours. Période, machine, site, serveur et
+// périmètre du compte font partie de la clé : rien n'est servi à une autre
+// page. Le verrou est tenu pendant le calcul : dix onglets n'en font qu'un.
+func (k *cacheClassementsTW) lire(ctx context.Context, db *sql.DB, debut, fin time.Time, f traficweb.FiltreHeures, n int) (traficweb.ClassementsPeriode, error) {
+	cle := fmt.Sprintf("%s|%d|%d|%d|%d|%q|%q", perimetreDe(ctx).cle(), debut.Unix(), fin.Unix(), n, f.Machine, f.Site, f.Serveur)
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	t := time.Now()
+	if e, ok := k.tout[cle]; ok && t.Before(e.expire) {
+		return e.c, nil
+	}
+	c, err := traficweb.LireJours(ctx, db, debut, fin, f, n)
+	if err != nil {
+		return c, err
+	}
+	maps.DeleteFunc(k.tout, func(_ string, e entreeClassementsTW) bool { return !t.Before(e.expire) })
+	if k.tout == nil || len(k.tout) >= classementsTWMax {
+		k.tout = map[string]entreeClassementsTW{}
+	}
+	k.tout[cle] = entreeClassementsTW{c: c, expire: t.Add(dureeClassementsTW)}
+	return c, nil
+}
+
+// oublier : données effacées ou adresses masquées, tout est à relire.
+func (k *cacheClassementsTW) oublier() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.tout = nil
+}
+
 // classementsHeuresTW : lit et met en forme les classements de la période
 // et des filtres (machine, serveur, site).
 func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classementsTW {
@@ -96,7 +150,7 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 		// 7 et 30 j : cumuls par jour (7 lignes par entrée au lieu de 168).
 		t := q.t.In(loc)
 		debut = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1-int(p.Duree/unJour))
-		lire = traficweb.LireJours
+		lire = c.classementsTW.lire
 		k.Titre = q.Tf("%d derniers jours, aujourd'hui compris", int(p.Duree/unJour))
 	default:
 		k.Titre = q.Tf("sur %s", q.V(p.Nom))
@@ -171,7 +225,9 @@ func (c *Console) postMasquerTW(q *req) {
 		if err = c.verifierCode(q); err != nil {
 			break
 		}
-		if n, err = traficweb.MasquerClients(ctx, c.db, reg.Adresses); err == nil {
+		n, err = traficweb.MasquerClients(ctx, c.db, reg.Adresses)
+		c.classementsTW.oublier() // même en erreur : une partie peut être faite
+		if err == nil {
 			err = Auditer(ctx, c.db, q.qui(), "masquer_historique_trafic_web", "trafic_web_heure",
 				"", reg.Adresses+" ("+strconv.FormatInt(n, 10)+")", q.ip.String(), q.t)
 		}

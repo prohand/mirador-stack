@@ -16,7 +16,9 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/taches"
+	"mirador-stack/internal/server/traficweb"
 )
 
 // Gros parc (SPEC § 625) : la fiche d'une machine ne lit que les tâches de
@@ -174,5 +176,47 @@ func TestEvenementsMachineParIndex(t *testing.T) {
 	if err := b.db.QueryRow(`EXPLAIN QUERY PLAN SELECT id FROM alertes WHERE active_le > 0 AND (active_le BETWEEN 1 AND 2 OR fin BETWEEN 1 AND 2) AND `+
 		alertes.ExprMachine+` = ?`, "web1").Scan(&x, &x, &x, &plan); err != nil || !strings.Contains(plan, "alertes_machine") {
 		t.Errorf("%s (%v)", plan, err)
+	}
+}
+
+// Classements de 7 et 30 jours : gardés quelques minutes, sans mélanger les
+// filtres ni les comptes, oubliés dès que l'historique est effacé ou masqué.
+func TestClassementsTWGardes(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "vps", "web1")
+	jour := b.h.maintenant().Truncate(24 * time.Hour)
+	for m, nom := range map[int]string{1: "/a", 2: "/b"} {
+		b.executer(t, `INSERT INTO trafic_web_heure_site(machine_id, heure, site, serveur, requetes) VALUES (?, ?, 'exemple.fr', 'nginx', 5)`, m, jour.Unix())
+		b.executer(t, `INSERT INTO trafic_web_jour(machine_id, jour, site, serveur, liste, nom, n) VALUES (?, ?, 'exemple.fr', 'nginx', 0, ?, 5)`, m, jour.Unix(), nom)
+	}
+	k := &b.c.classementsTW
+	nb := func(ctx context.Context, f traficweb.FiltreHeures) int {
+		t.Helper()
+		c, err := k.lire(ctx, b.db, jour, jour.Add(time.Hour), f, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(c.Listes[traficweb.ListeChemins])
+	}
+	tout, une := traficweb.FiltreHeures{}, traficweb.FiltreHeures{Machine: 1}
+	if nb(t.Context(), tout) != 2 || nb(t.Context(), une) != 1 || nb(t.Context(), traficweb.FiltreHeures{Site: "1"}) != 0 {
+		t.Error("filtres mélangés")
+	}
+	b.executer(t, `DELETE FROM trafic_web_jour`)
+	if nb(t.Context(), tout) != 2 || nb(t.Context(), une) != 1 {
+		t.Error("relu à chaque ouverture")
+	}
+	if nb(avecPerimetre(t.Context(), nouveauPerimetre(auth.Perimetre{Sorte: "site", Valeurs: []string{"site-1"}}, nil, nil)), tout) != 0 {
+		t.Error("résultat d'un compte servi à un autre")
+	}
+	k.oublier()
+	if nb(t.Context(), tout) != 0 {
+		t.Error("données effacées encore montrées")
+	}
+	for n := range 3 * classementsTWMax { // adresses tapées au hasard : mémoire bornée
+		nb(t.Context(), traficweb.FiltreHeures{Site: strconv.Itoa(n)})
+	}
+	if len(k.tout) > classementsTWMax {
+		t.Errorf("%d résultats gardés", len(k.tout))
 	}
 }
