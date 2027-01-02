@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	scriptblocage "mirador-stack/deploy/blocage"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/stockage"
@@ -212,7 +213,7 @@ func TestListeBlocageSansZone(t *testing.T) {
 		t.Errorf("liste : %q, attendu %q", liste, attendu)
 	}
 	// Chaque ligne passe le contrôle du script fourni.
-	motif := regexp.MustCompile(`grep -Evq '([^']+)'`).FindSubmatch(statiques["/static/mirador-blocage.sh"].brut)
+	motif := regexp.MustCompile(`grep -Evq '([^']+)'`).FindSubmatch(scriptblocage.Script)
 	if motif == nil {
 		t.Fatal("contrôle des lignes introuvable dans mirador-blocage.sh")
 	}
@@ -227,7 +228,7 @@ func TestListeBlocageSansZone(t *testing.T) {
 // Script des VPS (SPEC § 321) : la table filtre ce qui arrive au serveur et
 // ce qui le traverse (ports publiés par Docker), avec les mêmes adresses.
 func TestScriptBlocageChaines(t *testing.T) {
-	s := string(statiques["/static/mirador-blocage.sh"].brut)
+	s := string(scriptblocage.Script)
 	for _, crochet := range []string{"input", "forward"} {
 		_, suite, ok := strings.Cut(s, "hook "+crochet+" priority -10; policy accept;")
 		if !ok {

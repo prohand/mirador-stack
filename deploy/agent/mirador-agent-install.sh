@@ -429,7 +429,8 @@ if [ "$MODE" = desinstaller ]; then
   rmdir "$ETC" 2>/dev/null || true
   # Copie root de l'assistant, sa version précédente et un reste de mise à
   # jour (internal/agent/racine/maj.go).
-  rm -f "$ROOT_DIR/mirador-agent" "$ROOT_DIR/mirador-agent.precedent" "$ROOT_DIR/mirador-agent.nouveau" "$ROOT_DIR/cles-publiques-v2.txt"
+  rm -f "$ROOT_DIR/mirador-agent" "$ROOT_DIR/mirador-agent.precedent" "$ROOT_DIR/mirador-agent.nouveau" "$ROOT_DIR/cles-publiques-v2.txt" \
+    "$ROOT_DIR/mirador-blocage.sh" "$ROOT_DIR/mirador-blocage.sh.nouveau"
   rmdir "$ROOT_DIR" 2>/dev/null || true
   # bin appartient à l'agent : supprimé d'un bloc. « rm -rf » sur le dossier
   # lui-même ne suit aucun lien (un lien bin -> /etc/systemd/system est retiré,

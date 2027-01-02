@@ -144,6 +144,14 @@ func Executer(cfg config.Agent, maintenant time.Time) error {
 		} else if msg != "" {
 			fmt.Fprintln(os.Stderr, msg)
 		}
+		// Nouvelle version du script mirador-blocage, s'il est installé ici (SPEC § 616).
+		msg, err = PoserScriptBlocage(cfg, cible)
+		if err != nil {
+			r.Erreurs = append(r.Erreurs, "script mirador-blocage : "+err.Error())
+			fmt.Fprintln(os.Stderr, "script mirador-blocage :", err)
+		} else if msg != "" {
+			fmt.Fprintln(os.Stderr, msg)
+		}
 	}
 	if err := Ecrire(cfg.FichierRoot, r); err != nil {
 		return err

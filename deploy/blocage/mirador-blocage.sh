@@ -24,6 +24,10 @@
 #     X-Mirador-Blocage: 0) : un proxy peut rendre une réponse vide à sa place ;
 #   - mirador ne répond pas, ou une page du proxy arrive à la place de la liste
 #     (mise à jour, petite coupure) : cinq essais avant de se dire en échec ;
+#   - il se met à jour seul si mirador-agent est installé ici (SPEC § 616) : il
+#     prend la version plus récente posée par l'assistant root de l'agent, dont
+#     la signature a été vérifiée. Rien ne vient du serveur. Pour l'interdire :
+#     MIRADOR_MAJ_RACINE=non dans /etc/mirador-agent/agent.conf ;
 #   - à chaque lecture, il envoie à mirador le nom de ce serveur, la version du
 #     script et le nombre de paquets bloqués depuis la lecture précédente,
 #     rien d'autre.
@@ -33,9 +37,11 @@ TABLE=mirador_blocage
 FICHIER_URL=/etc/mirador-blocage.url
 BINAIRE=/usr/local/sbin/mirador-blocage
 UNITE=/etc/systemd/system/mirador-blocage
+# Nouvelle version, posée par l'assistant root de mirador-agent.
+NOUVEAU=/usr/local/lib/mirador-agent/mirador-blocage.sh
 MAX=5000
 ATTENTES="10 20 40 60" # secondes entre deux essais de lecture
-VERSION=5 # dite à mirador, qui signale les scripts trop vieux
+VERSION=6 # dite à mirador, qui signale les scripts trop vieux
 
 erreur() { echo "mirador-blocage : $*" >&2; exit 1; }
 
@@ -45,7 +51,7 @@ command -v curl >/dev/null 2>&1 || erreur "curl absent"
 
 retirer() {
 	systemctl disable --now mirador-blocage.timer 2>/dev/null || true
-	rm -f "$UNITE.timer" "$UNITE.service" "$BINAIRE" "$FICHIER_URL"
+	rm -f "$UNITE.timer" "$UNITE.service" "$BINAIRE" "$BINAIRE.nouveau" "$FICHIER_URL"
 	systemctl daemon-reload 2>/dev/null || true
 	nft delete table inet "$TABLE" 2>/dev/null || true
 	echo "mirador-blocage retiré (table $TABLE supprimée)"
@@ -144,6 +150,43 @@ appliquer() {
 	echo "mirador-blocage : $n adresse(s) ou plage(s) bloquée(s)"
 }
 
+# se_mettre_a_jour : prend la version posée par l'assistant root de
+# mirador-agent, si elle est plus récente. Elle est d'abord essayée : c'est elle
+# qui lit la liste cette fois. Si elle échoue, rien n'est remplacé, et la
+# version en place fait le travail comme d'habitude.
+se_mettre_a_jour() {
+	# Le dossier et le fichier : à root, et personne d'autre ne peut y écrire.
+	for f in "$(dirname "$NOUVEAU")" "$NOUVEAU"; do
+		[ -e "$f" ] || return 0
+		if [ "$(find "$f" -prune ! -type l -user 0 ! -perm -020 ! -perm -002)" != "$f" ]; then
+			echo "mirador-blocage : $f modifiable par un autre que root, nouvelle version ignorée" >&2
+			return 0
+		fi
+	done
+	[ -f "$NOUVEAU" ] || return 0
+	v=$(sed -n 's/^VERSION=\([1-9][0-9]\{0,2\}\) .*/\1/p' "$NOUVEAU" | head -n 1)
+	[ -n "$v" ] && [ "$v" -gt "$VERSION" ] || return 0
+	# Copie à part : ce qui est essayé est exactement ce qui est installé.
+	copie=$(mktemp) || return 0
+	if ! cp "$NOUVEAU" "$copie"; then
+		rm -f "$copie"
+		return 0 # dit par cp ; la version en place continue
+	fi
+	if ! sh "$copie" --appliquer; then
+		rm -f "$copie"
+		echo "mirador-blocage : version $v essayée sans succès, la version $VERSION reste" >&2
+		return 0
+	fi
+	if install -m 0755 "$copie" "$BINAIRE.nouveau" && mv -f "$BINAIRE.nouveau" "$BINAIRE"; then
+		echo "mirador-blocage : script mis à jour, version $VERSION → $v"
+	else
+		rm -f "$BINAIRE.nouveau"
+		echo "mirador-blocage : version $v pas installée (disque plein ?), nouvel essai à la prochaine lecture" >&2
+	fi
+	rm -f "$copie"
+	exit 0 # la liste vient d'être appliquée par la nouvelle version
+}
+
 # verifier_url : adresse de lecture, sans caractère qui changerait la
 # configuration donnée à curl.
 verifier_url() {
@@ -204,7 +247,10 @@ EOF
 
 case "${1:-}" in
 --retirer) retirer ;;
---appliquer) appliquer ;;
+--appliquer)
+	se_mettre_a_jour
+	appliquer
+	;;
 "") demander_url ;;
 https://*) installer "$1" ;;
 *) erreur "usage : $0 (l'adresse est demandée) | --appliquer | --retirer" ;;

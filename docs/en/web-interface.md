@@ -506,10 +506,12 @@ Recipients per site or group, known SSH addresses and saved log searches (✎) c
 
 These choices are kept in your account and follow you from one device to another.
 
-- **“Day”, “Night” or “Auto”**, at the bottom of the menu. “Auto” follows the computer or the phone. The theme in
+- **“Day”, “Night” or “Auto”**: click your name, at the bottom of the menu. “Auto” follows the computer or the phone. The theme in
   Settings › Interface is used for accounts that haven't chosen anything.
 - **“With help” or “Without help”**, just above. “Without help” hides the texts under the fields, but warnings stay.
   The details are in the [interface help](help.md), where the “Learn more” links lead.
+- **Themes**: click your name at the bottom of the menu, then “Appearance”. Nine themes to choose from, for your account
+  only. Day, Night and Auto are in the same menu. “Go to…” (Ctrl+K) also finds the word “theme”.
 - **“Colours and shapes”**, in “My account”, adds a sign to the state colours (✓ good, ▲ warning, ✕ error, ● info). It
   helps if you find red and green hard to tell apart.
 

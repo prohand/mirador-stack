@@ -2815,8 +2815,17 @@ met en échec. L'ancienne liste reste en place. C'est pareil si un proxy répond
 connexion, redirection ou réponse vide. Un script venu de Mirador 0.64.0 ou plus ancien prend encore une réponse
 vide pour une liste vide : réinstallez-le si un proxy peut répondre ainsi.
 
-« Qui lit la liste » donne la dernière lecture et le nombre de paquets bloqués par chaque VPS. Une alerte part quand
-un lecteur habituel ne lit plus. La mention « ancien script » vous dit de le mettre à jour sur ce VPS.
+**Mise à jour du script.** À partir de la version 6, il se met à jour seul sur les VPS où l'agent est installé :
+
+- La nouvelle version arrive avec l'agent, dont la signature a été vérifiée. Elle ne vient jamais du serveur.
+- Le script l'essaie avant de se remplacer. Si l'essai échoue, il garde sa version et continue à bloquer.
+- Comptez une heure au plus après la mise à jour de l'agent.
+
+Un script plus ancien est à réinstaller une dernière fois : **Comment l'utiliser**, en bas de la page. Sans agent, ou
+si les mises à jour automatiques de l'agent ou de l'assistant root sont coupées sur ce VPS, il reste à réinstaller à la main.
+
+« Qui lit la liste » donne la dernière lecture et le nombre de paquets bloqués par chaque VPS. Le
+numéro de version du script y est aussi. Une alerte part quand un lecteur habituel ne lit plus. La mention « ancien script » vous dit de le mettre à jour sur ce VPS.
 
 #### Lire les chiffres de la liste
 

@@ -445,6 +445,9 @@ lui-même la signature avec la clé de `/etc/mirador-agent/cles-publiques.txt`.
 Pour l'interdire sur une machine, mettez `MIRADOR_MAJ_RACINE=non` dans `/etc/mirador-agent/agent.conf`, ou installez avec
 `--sans-maj-racine`. Il ne change alors que si vous relancez le script d'installation.
 
+Si le script `mirador-blocage` est installé sur la machine, l'assistant root pose aussi sa nouvelle version dans
+`/usr/local/lib/mirador-agent`. Le script la prend à sa lecture suivante. `MIRADOR_MAJ_RACINE=non` l'interdit aussi.
+
 ### Changer de clé
 
 1. Réglez les **deux** clés dans l'interface, l'actuelle et la nouvelle.

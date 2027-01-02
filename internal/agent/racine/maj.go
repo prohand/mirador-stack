@@ -226,19 +226,8 @@ func lireSansLien(chemin string, max int64) ([]byte, error) {
 func remplacer(binaire []byte) error {
 	cible := dossierAssistant + "mirador-agent"
 	tmp := cible + ".nouveau"
-	_ = os.Remove(tmp)
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755) // #nosec G302 G304 -- binaire root, chemin fixe
-	if err != nil {
+	if err := ecrireEntier(tmp, binaire, 0o755); err != nil {
 		return err
-	}
-	if _, err := f.Write(binaire); err != nil {
-		return errors.Join(err, f.Close(), os.Remove(tmp))
-	}
-	if err := f.Sync(); err != nil {
-		return errors.Join(err, f.Close(), os.Remove(tmp))
-	}
-	if err := f.Close(); err != nil {
-		return errors.Join(err, os.Remove(tmp))
 	}
 	// Ancienne version gardée sous un second nom (lien physique : aucune
 	// copie ; pour un retour à la main, « mv mirador-agent.precedent
@@ -247,4 +236,24 @@ func remplacer(binaire []byte) error {
 	_ = os.Remove(precedent)
 	_ = os.Link(cible, precedent)
 	return os.Rename(tmp, cible)
+}
+
+// ecrireEntier écrit un fichier neuf, jusqu'au disque ; rien ne reste si
+// l'écriture échoue. À renommer ensuite à sa place.
+func ecrireEntier(chemin string, contenu []byte, droits os.FileMode) error {
+	_ = os.Remove(chemin)
+	f, err := os.OpenFile(chemin, os.O_WRONLY|os.O_CREATE|os.O_EXCL, droits) // #nosec G302 G304 -- dossier de root, chemin fixe
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(contenu); err != nil {
+		return errors.Join(err, f.Close(), os.Remove(chemin))
+	}
+	if err := f.Sync(); err != nil {
+		return errors.Join(err, f.Close(), os.Remove(chemin))
+	}
+	if err := f.Close(); err != nil {
+		return errors.Join(err, os.Remove(chemin))
+	}
+	return nil
 }

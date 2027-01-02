@@ -18,6 +18,9 @@
 !deploy/agent/mirador-agent.wxs
 # Agent FreeBSD : script sh embarqué (SPEC § 175).
 !deploy/agent/mirador-agent-install-freebsd.sh
+# Script mirador-blocage (embarqué dans le serveur et dans l'agent, SPEC § 616).
+!deploy/blocage/script.go
+!deploy/blocage/mirador-blocage.sh
 # Script d'installation du collecteur (embarqué aussi, § 23.13).
 !deploy/collecteur/script.go
 !deploy/collecteur/mirador-collector-install.sh

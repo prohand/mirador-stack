@@ -96,3 +96,18 @@ func TestNomsDansLesPages(t *testing.T) {
 	_, corps, _ := b.get(c, "/events")
 	pageContient(t, corps, []string{`<span class="doux">` + string(nomMachine("web1")) + `</span>`, `<span class="doux">partie</span>`}, []string{classeNom + `" href="/machines/partie"`})
 }
+
+// Inventaire du tableau Proxmox : une VM suivie par un agent mène à sa fiche,
+// les autres invités restent en texte.
+func TestInvitesProxmoxEnLien(t *testing.T) {
+	t.Parallel()
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "web1", "pve1")
+	invite := func(id, nom string) serieTest {
+		return serieTest{[]string{"__name__", "mirador_pve_invite_info", "instance", "pve1", "id", id, "type", "qemu", "nom", nom}, constante(1)}
+	}
+	b.metriquesSimulees(t, []serieTest{invite("101", "web1"), invite("102", "box-tv")})
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(c, "/dashboards/proxmox")
+	pageContient(t, corps, []string{"<td class=\"\">" + string(nomMachine("web1")) + "</td>", "<td class=\"\">box-tv</td>"}, nil)
+}

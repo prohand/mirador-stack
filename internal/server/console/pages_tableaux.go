@@ -164,6 +164,9 @@ type vueValeur struct {
 	// mesure : valeur mise en forme (pas une étiquette) ; écrite à
 	// l'anglaise quand l'interface est en anglais.
 	mesure bool
+	// Machine : nom qui peut être celui d'une machine suivie (VM ou conteneur
+	// d'un hyperviseur) : lien vers sa fiche si elle existe (SPEC § 563).
+	Machine bool
 	// zeroCalcule : 0 donné par « or vector(0) » quand rien n'est reçu ; ce
 	// n'est pas une donnée (SPEC § 572).
 	zeroCalcule bool
@@ -644,7 +647,7 @@ func (c *Console) remplirTableau(ctx context.Context, vp *vuePanneau, vals map[s
 				rang = append(rang, vv)
 				continue
 			}
-			vv := vueValeur{Texte: li.etq[co.Champ]}
+			vv := vueValeur{Texte: li.etq[co.Champ], Machine: co.Champ == "nom"}
 			if co.Champ == "instance" && vv.Texte != "" {
 				vv.Lien = "/machines/" + url.PathEscape(vv.Texte)
 			}

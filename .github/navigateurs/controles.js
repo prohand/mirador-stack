@@ -115,8 +115,9 @@ async function liens(contexte, base, departs, defaut) {
         if (r.status() >= 400) { defaut(u, `${r.status()}, lien de ${page.depuis}`); continue; }
         if (!(r.headers()["content-type"] || "").includes("text/html")) { continue; }
         const html = await r.text();
-        // Trois pages de chaque sorte suffisent pour les adresses et les noms.
-        const [chemin, args] = u.split("?"), sorte = chemin.split("/").map((m, i) => (i > 1 ? "*" : m)).join("/") + ((/(?:vue|onglet)=\w+/.exec(args || "") || [""])[0]);
+        // Trois pages de chaque sorte suffisent pour les adresses et les noms ;
+        // chaque tableau de bord a son propre contenu : tous sont lus.
+        const [chemin, args] = u.split("?"), sorte = (chemin.startsWith("/dashboards/") ? chemin : chemin.split("/").map((m, i) => (i > 1 ? "*" : m)).join("/")) + ((/(?:vue|onglet)=\w+/.exec(args || "") || [""])[0]);
         if ((genresLus[sorte] = (genresLus[sorte] || 0) + 1) <= 3) {
           relues++;
           for (const [cle, quoi] of await lecteur.evaluate(sansFiche, html)) {

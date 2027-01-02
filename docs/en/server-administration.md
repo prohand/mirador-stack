@@ -434,6 +434,9 @@ updates itself from the signed and confirmed version of the agent. It checks the
 To forbid this on a machine, put `MIRADOR_MAJ_RACINE=non` in `/etc/mirador-agent/agent.conf`, or install with
 `--sans-maj-racine`. The helper then only changes when you run the install script again.
 
+If the `mirador-blocage` script is installed on the machine, the root helper also puts its new version in
+`/usr/local/lib/mirador-agent`. The script takes it at its next read. `MIRADOR_MAJ_RACINE=non` forbids this too.
+
 ### Changing the key
 
 1. Set **both** keys in the interface, the current one and the new one.

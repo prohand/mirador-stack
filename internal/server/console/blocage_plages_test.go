@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	scriptblocage "mirador-stack/deploy/blocage"
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/fluxbloques"
 )
@@ -86,7 +87,7 @@ func TestPlagesBlocage(t *testing.T) {
 
 	// Script à jour : réseaux tels quels, sans leurs adresses une à une.
 	chemin := "/blocklist/" + jeton + ".txt"
-	motif := regexp.MustCompile(`grep -Evq '([^']+)'`).FindSubmatch(statiques["/static/mirador-blocage.sh"].brut)
+	motif := regexp.MustCompile(`grep -Evq '([^']+)'`).FindSubmatch(scriptblocage.Script)
 	accepte := regexp.MustCompile(string(motif[1]))
 	code, liste, _ := b.get(b.client(), chemin+"?plages=1")
 	lignes := strings.Fields(liste)
