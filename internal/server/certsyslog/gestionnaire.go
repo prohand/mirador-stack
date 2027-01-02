@@ -77,11 +77,17 @@ func (g *Gestionnaire) Passer(ctx context.Context) {
 		if !force && !aRenouveler(l.csr, l.cert, l.nom, nom, l.fin, maintenant) {
 			continue
 		}
-		if !force && l.essai > l.obtenu && maintenant.Sub(time.Unix(l.essai, 0)) < AttenteApresEchec {
+		if !force && demandePour(l.csr, nom) && l.essai > l.obtenu && maintenant.Sub(time.Unix(l.essai, 0)) < AttenteApresEchec {
 			continue // échec récent : nouvel essai plus tard
 		}
 		g.obtenir(ctx, l.id, nom, l.csr, maintenant)
 	}
+}
+
+// demandePour : la demande du collecteur est bien pour ce nom.
+func demandePour(csrPEM, nom string) bool {
+	req, err := LireCSR(csrPEM)
+	return err != nil || req.DNSNames[0] == nom // illisible : l'attente après un échec vaut aussi
 }
 
 // aRenouveler : pas de certificat, autre nom, autre clé, ou échéance
@@ -142,7 +148,15 @@ func (g *Gestionnaire) obtenir(ctx context.Context, machine int64, nom, csrPEM s
 		return
 	}
 	if req.DNSNames[0] != nom {
-		enregistrerEchec(fmt.Errorf("la demande du collecteur est pour %s, pas pour %s (il en refait une à son redémarrage)", req.DNSNames[0], nom))
+		// Rien n'a été demandé : ce n'est pas un essai, la bonne demande ne doit
+		// pas attendre. Écrit et journalisé une fois, pas à chaque minute.
+		msg := fmt.Sprintf("la demande du collecteur est pour %s, pas pour %s (il en refait une à son redémarrage)", req.DNSNames[0], nom)
+		r, err := g.DB.ExecContext(ctx, `UPDATE certificats_syslog SET erreur = ?, essai_le = 0, etape = '', etape_info = '' WHERE machine_id = ? AND erreur != ?`, msg, machine, msg)
+		if err == nil && g.Journal != nil {
+			if n, _ := r.RowsAffected(); n > 0 {
+				g.Journal.Warn("certificat du syslog non obtenu", "collecteur", machine, "erreur", msg)
+			}
+		}
 		return
 	}
 	ctxA, fin := context.WithTimeout(ctx, 30*time.Minute) // CSC : publication jusqu'à 15 min
