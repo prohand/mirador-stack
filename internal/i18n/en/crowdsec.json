@@ -97,7 +97,7 @@
   "CrowdSec %s ne répond plus à Mirador": "CrowdSec %s no longer answers Mirador",
   "CrowdSec %s répond, mais ne détecte plus rien depuis un jour": "CrowdSec %s answers, but has detected nothing for a day",
   "CrowdSec (%d)": "CrowdSec (%d)",
-  "CrowdSec : lecture coupée": "CrowdSec: read interrupted",
+  "réponse de CrowdSec coupée avant la fin : trop lente, ou connexion perdue": "CrowdSec response cut off before the end: too slow, or connection lost",
   "CrowdSec : nombre d'alertes.": "CrowdSec: number of alerts.",
   "CrowdSec : réponse %d": "CrowdSec: response %d",
   "CrowdSec : réponse trop grosse": "CrowdSec: response too large",

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/http"
 	"net/mail"
@@ -1057,8 +1058,6 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 		return err
 	}
 	sujet := sujetMail(m, o.Langue)
-	id := make([]byte, 12)
-	_, _ = rand.Read(id)
 	hote, _, _ := net.SplitHostPort(e.cfg.Serveur)
 	w, err := c.Data()
 	if err != nil {
@@ -1068,11 +1067,7 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if t := TitreModele(m, o); t != "" { // modèle de l'administrateur (SPEC § 82)
 		sujet = t
 	}
-	corps := Texte(m, o)
-	fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nMIME-Version: 1.0\r\n"+
-		"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n%s\r\n",
-		de.String(), strings.Join(a, ", "), mime.QEncoding.Encode("utf-8", sujet), m.Le.Format(time.RFC1123Z),
-		hex.EncodeToString(id), hote, strings.ReplaceAll(corps, "\n", "\r\n"))
+	ecrireMail(w, de.String(), a, hote, sujet, Texte(m, o), m.Le) // erreur : rendue par w.Close
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("smtp : message refusé : %w", err)
 	}
@@ -1083,6 +1078,20 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 		return &envoiPartiel{"mail parti, sauf pour : " + strings.Join(refusees, ", ")}
 	}
 	return nil
+}
+
+// ecrireMail : en-têtes et corps.
+func ecrireMail(w io.Writer, de string, a []string, hote, sujet, corps string, le time.Time) {
+	id := make([]byte, 12)
+	_, _ = rand.Read(id)
+	fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nMIME-Version: 1.0\r\n"+
+		"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n",
+		de, strings.Join(a, ", "), mime.QEncoding.Encode("utf-8", sujet), le.Format(time.RFC1123Z), hex.EncodeToString(id), hote)
+	// Lignes de 76 caractères au plus : au-delà de 998, des serveurs de mail
+	// refusent le message ou le coupent au milieu d'un mot (SPEC § 625).
+	q := quotedprintable.NewWriter(w)
+	_, _ = io.WriteString(q, strings.ReplaceAll(corps, "\n", "\r\n")+"\r\n")
+	_ = q.Close()
 }
 
 // Verifier : connexion, chiffrement, authentification, sans message.
