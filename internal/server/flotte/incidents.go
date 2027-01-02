@@ -42,6 +42,9 @@ func (f *Flotte) recevoirMarche(w http.ResponseWriter, r *http.Request) {
 	if d, ok := f.opt.Ingestion.Decalage(m.ID); ok && (d > toleranceHeureAgent || d < -toleranceHeureAgent) {
 		decalage = int64(d / time.Second)
 	}
+	// Un arrêt invalide n'emporte pas les autres, comme pour les coupures.
+	var invalide error
+	bons := make([]protocole.Incident, 0, len(c.Incidents))
 	for i := range c.Incidents {
 		e := &c.Incidents[i]
 		e.Le -= decalage
@@ -49,11 +52,12 @@ func (f *Flotte) recevoirMarche(w http.ResponseWriter, r *http.Request) {
 			e.Repris -= decalage
 		}
 		if err := e.Valider(t); err != nil {
-			erreur(w, http.StatusBadRequest, "message invalide : "+err.Error())
-			return
+			invalide = err
+			continue
 		}
+		bons = append(bons, *e)
 	}
-	nouveaux, err := NoterIncidents(r.Context(), f.opt.DB, m.ID, c.Incidents, t)
+	nouveaux, err := NoterIncidents(r.Context(), f.opt.DB, m.ID, bons, t)
 	if err != nil {
 		f.opt.Journal.Error("erreurs de l'agent non notées", "machine", m.Nom, "erreur", err)
 		erreur(w, http.StatusServiceUnavailable, "base indisponible")
@@ -62,6 +66,10 @@ func (f *Flotte) recevoirMarche(w http.ResponseWriter, r *http.Request) {
 	for _, e := range nouveaux {
 		f.opt.Journal.Warn("erreur signalée par l'agent", "machine", m.Nom, "cause", e.Cause, "tache", e.Tache, "detail", e.Detail,
 			"le", time.Unix(e.Le, 0).Format(time.DateTime))
+	}
+	if invalide != nil {
+		erreur(w, http.StatusBadRequest, "message invalide : "+invalide.Error())
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

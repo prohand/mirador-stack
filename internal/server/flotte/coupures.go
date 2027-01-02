@@ -52,16 +52,22 @@ func (f *Flotte) recevoirCoupures(w http.ResponseWriter, r *http.Request) {
 	if d, ok := f.opt.Ingestion.Decalage(m.ID); ok && (d > toleranceHeureAgent || d < -toleranceHeureAgent) {
 		decalage = d
 	}
+	// Une coupure invalide (trop longue, trop vieille…) n'emporte pas les
+	// autres : elles sont notées, puis la réponse reste 400. L'agent oublie
+	// alors tout l'envoi (revue du 02/01).
+	var invalide error
+	bonnes := make([]protocole.Coupure, 0, len(c.Coupures))
 	for i := range c.Coupures {
 		e := &c.Coupures[i]
 		e.Debut -= int64(decalage / time.Second)
 		e.Fin -= int64(decalage / time.Second)
 		if err := e.Valider(maintenant); err != nil {
-			erreur(w, http.StatusBadRequest, "coupure invalide : "+err.Error())
-			return
+			invalide = err
+			continue
 		}
+		bonnes = append(bonnes, *e)
 	}
-	nouvelles, err := noterCoupures(r.Context(), f.opt.DB, m.ID, c.Coupures, maintenant)
+	nouvelles, err := noterCoupures(r.Context(), f.opt.DB, m.ID, bonnes, maintenant)
 	if err != nil {
 		f.opt.Journal.Error("coupures non notées", "machine", m.Nom, "erreur", err)
 		erreur(w, http.StatusServiceUnavailable, "base indisponible")
@@ -74,7 +80,10 @@ func (f *Flotte) recevoirCoupures(w http.ResponseWriter, r *http.Request) {
 			"debut", time.Unix(e.Debut, 0).Format(time.DateTime), "duree", (time.Duration(e.Fin-e.Debut) * time.Second).String(),
 			"causes", strings.Join(e.Causes, ","))
 	}
-
+	if invalide != nil {
+		erreur(w, http.StatusBadRequest, "coupure invalide : "+invalide.Error())
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
