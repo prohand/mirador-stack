@@ -51,7 +51,10 @@ func (l *filesAPart) ajouter(cle string, f func()) bool {
 	}
 	l.files[cle] = append(file, f)
 	if !enMarche {
-		go l.vider(cle)
+		go func() {
+			defer gardien.Rattraper("envois de messages à part")
+			l.vider(cle)
+		}()
 	}
 	return true
 }
