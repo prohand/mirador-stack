@@ -15,7 +15,7 @@
 </details>{{end}}
 {{/* Chiffre d'un onglet (SPEC § 261) : la bulle dit ce qu'il compte. */}}
 {{/* Une ligne du tableau des modèles (SPEC § 261) : C (la case), Admin, Groupe, Nom (la machine). */}}
-{{define "case-modele"}}<tr><td><label class="case cocher"><input type="checkbox" name="m" value="{{.C.M.Nom}}" {{if or .C.Coche .C.Detecte}}checked{{end}} {{if not .Admin}}disabled{{end}}> <strong>{{t .C.M.Titre}}</strong></label></td>
+{{define "case-modele"}}<tr><td><label class="case cocher"><input type="checkbox" name="m" value="{{.C.M.Nom}}" {{if or .C.Coche .C.Detecte}}checked{{end}} {{if not .Admin}}disabled{{end}}> <strong>{{t .C.M.Titre}}</strong></label>{{if and .C.Detecte .Admin}}<input type="hidden" name="vu" value="{{.C.M.Nom}}">{{end}}</td>
 <td>{{if .C.DuGroupe}}<span class="pastille">{{tf "Du groupe %s" .Groupe}}</span>{{end}}{{if .C.Detecte}}<span class="pastille attention" title="{{t "Détecté sur la machine : coché d'office, appliqué à l'enregistrement ; décoché, il ne sera plus proposé"}}">{{t "★ Détecté · à enregistrer"}}</span>{{end}}{{if .C.Auto}}<span class="pastille" title="{{t "Appliqué automatiquement (détection)"}}">{{t "Auto"}}</span>{{end}}{{if .C.Ignore}}<span class="pastille sous" title="{{t "Laissé de côté pour cette machine"}}">{{t "Ignoré"}}</span>{{end}}</td>
 <td><small class="sous">{{t .C.M.Description}}</small></td>
 <td>{{if .C.Seuils}}<a href="/machines/{{.Nom}}/templates/{{.C.M.Nom}}">{{t "Réglages…"}}</a>{{end}}{{if .C.AVide}} <span class="pastille attention" title="{{t "Aucune adresse, aucun fichier… : rien n'est testé"}}">{{t "À remplir"}}</span>{{end}}</td></tr>{{end}}
@@ -552,7 +552,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 </details>{{end}}
 {{if .D.Agent}}{{$md := .D.Modeles}}{{$nom := $m.Nom}}<details class="carte section-surveillance" id="modeles" data-memoire-ouvert="modeles"{{if $md.Proposes}} data-ouvrir{{end}}><summary><h2>{{ic "regles"}}{{t "Modèles de surveillance"}}</h2> <span class="pastille ok">{{$md.NbAppliques}} {{accord $md.NbAppliques "appliqué(s)"}}</span>{{if $md.Proposes}} <span class="pastille attention">{{$md.Proposes}} {{accord $md.Proposes "modèle(s) détecté(s)"}}</span>{{end}}</summary>
 <p class="sous">{{t "Cocher ce que cette machine est : chaque modèle applique ce qu'il faut surveiller, avec ses alertes et ses seuils."}} <a href="/templates">{{t "Catalogue et groupes"}}</a></p>
-<form method="post" action="/machines/{{$nom}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="modeles">
+<form method="post" action="/machines/{{$nom}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="modeles"><input type="hidden" name="vus" value="1">
 <table class="cases-modeles"><tbody>
 {{range $md.Cases}}{{if .Utilise}}{{template "case-modele" (dict "C" . "Admin" $.Admin "Groupe" $md.Groupe "Nom" $nom)}}{{end}}{{end}}
 </tbody></table>
