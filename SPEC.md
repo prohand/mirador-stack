@@ -2286,4 +2286,15 @@ Les deux dernières gagnent surtout ensuite : avant, l'attente revenait toutes l
 
 **Menaces** : aucune nouvelle, mêmes formulaires et mêmes droits. **Coût** : quelques lignes de style. **Tests** : `TestTexteChronoSansExemple` ; adresse bloquée, à confirmer, libre et bannie regardées à 390, 768 et 1400 px.
 
-**Aussi dans cette PR** : sur la page d'une alerte, le nom du collecteur mène à sa fiche (`TestAlerteLienCollecteur`).
+**Aussi dans cette PR** : sur la page d'une alerte, le nom du collecteur ou du domaine mène à sa fiche (`TestAlerteLienCollecteur`).
+
+## 620. Page d'une alerte : boutons rangés, requêtes en une phrase (02/01) **[À valider]**
+
+Demande du 02/01, avec une capture d'une alerte « Attaques web » : « optimise ici ».
+
+- **Avant** : quatre rangées de boutons, les logs et l'adresse en double dans le bloc « Requêtes », trois phrases pour dire que les pages ne sont pas gardées, dont une fausse (« supprimées après 7 jours » alors qu'il y en avait trop d'un coup).
+- **Maintenant** : une rangée d'actions (Acquitter, Silence, Régler, Vérifier), puis une rangée de liens (logs, requêtes de l'adresse, « Bloquer l'adresse », chronologie, graphique), chacun une seule fois.
+- **Bloc « Requêtes »** : sans page gardée, une seule phrase avec le nombre et la vraie raison.
+- **Cherché ailleurs** (5 161 pages au téléphone) : quatre informations étaient cachées avec les textes d'aide, comme la fin du blocage du § 619. Elles restent visibles : dernier relevé de l'IPAM, date des listes CrowdSec, auteur d'une note de domaine, période et nombre des classements de flux. « Nouvelle adresse de lecture » ne touche plus « Enregistrer ».
+- **Coût, menaces** : aucun calcul ni donnée en plus. « Bloquer l'adresse » reste réservé à l'administrateur et ouvre la fiche, où le blocage se confirme.
+- **Essais** : `TestRequetesAlerte` (raison juste, lien une seule fois).

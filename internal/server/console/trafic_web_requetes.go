@@ -559,7 +559,7 @@ func liensAlerteWeb(q *req, regle string, e labels.Labels) [][2]string {
 		if a == "" || a == "-" {
 			return [][2]string{{q.T("Voir les requêtes en erreur (4xx)"), lien("/web-traffic/requests", "codes", "4xx")}}
 		}
-		return [][2]string{{q.T("Voir les requêtes de cette adresse"), lien("/web-traffic/requests", "client", a)}}
+		return [][2]string{{q.T("Requêtes de l'adresse"), lien("/web-traffic/requests", "client", a)}}
 	case "JournalAccesIllisible":
 		return [][2]string{{q.T("Voir les sources"), "/web-traffic/sources?machine=" + url.QueryEscape(v.Get("machine"))}}
 	}

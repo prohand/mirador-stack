@@ -3325,7 +3325,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 }
 .page-flux .flux-classement-bloc { padding: 0; overflow: hidden; margin: 16px 0; }
 .page-flux .cc-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 16px 20px 6px; }
-.page-flux .cc-h h2 { margin: 0; font-size: 16px; } .page-flux .cc-h .aide { color: var(--pale); font-size: 12.5px; }
+.page-flux .cc-h h2 { margin: 0; font-size: 16px; } .page-flux .cc-h :is(.aide, .cc-note) { color: var(--pale); font-size: 12.5px; }
 .page-flux .cc-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .page-flux .cc-col { padding: 8px 14px 10px; border-left: 1px solid var(--bord-doux); display: flex; flex-direction: column; min-width: 0; }
 .page-flux .cc-col:nth-child(odd) { border-left: 0; } .page-flux .cc-col:nth-child(n+3) { border-top: 1px solid var(--bord-doux); }
@@ -4323,6 +4323,8 @@ nav.edition .groupe-bascule :is(.fleche, .compteur) { display: none; }
 
 /* Boutons de liens d'une alerte : jamais collés au téléphone (SPEC § 425). */
 .liens-web { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#requetes > p:last-child { margin-bottom: 0; }
+.bl-jeton { margin-top: 12px; } /* ne touche plus « Enregistrer » au téléphone */
 
 /* ---- SPEC § 226.11 : graphiques ---- */
 /* Piste des frises et jauges : un gris visible (avant : --survol, presque

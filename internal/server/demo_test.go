@@ -461,6 +461,12 @@ func TestDemoInterface(t *testing.T) {
 		now.Add(-38*time.Minute).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
+	// Trop de pages d'un coup : l'agent n'a gardé que le nombre (SPEC § 620).
+	if _, err := s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max)
+		VALUES ('AttaquesWeb', '{"alertname":"AttaquesWeb","instance":"vps-web","adresse":"198.51.100.78","severity":"info"}', 'info', 'active', ?1, ?1, '103 requêtes d''attaque en une heure sur vps-web depuis 198.51.100.78', 103)`,
+		now.Add(-36*time.Minute).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
 	// Panne vue tout de suite par l'agent (SPEC § 98) : nginx de vps-web.
 	var idVps int64
 	_ = s.db.QueryRow(`SELECT id FROM machines WHERE nom = 'vps-web'`).Scan(&idVps)
@@ -1141,6 +1147,7 @@ func TestDemoInterface(t *testing.T) {
 		{Type: cyber.Sudo, Machine: "vps-web", Compte: "admin", Detail: "/usr/sbin/useradd", Dernier: now.Add(-170 * time.Minute)},
 		{Type: cyber.Sudo, Machine: "pve1", Compte: "alice", Detail: "/usr/bin/apt", N: 3, Dernier: now.Add(-30 * time.Hour)},
 		{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: "198.51.100.77", Detail: "fichier · www.exemple.org/.env · 404", N: 12, Dernier: now.Add(-50 * time.Minute)},
+		{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: "198.51.100.78", Detail: "fichier · www.exemple.org · 0", N: 103, Dernier: now.Add(-38 * time.Minute)},
 		{Type: cyber.WebAttaque, Machine: "vps-web", Adresse: "198.51.100.77", Detail: "sql · www.exemple.org/produits · 403", N: 230, Dernier: now.Add(-40 * time.Minute)},
 		{Type: cyber.WebServi, Machine: "vps-web", Adresse: "198.51.100.77", Detail: "www.exemple.org/.git/config", Dernier: now.Add(-40 * time.Minute)},
 		{Type: cyber.Sortie, Machine: "fw", Adresse: "203.0.113.66", Detail: "192.168.1.60 → tcp/443 · Feodo Tracker", N: 8, Dernier: now.Add(-7 * time.Hour)},

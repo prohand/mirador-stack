@@ -340,14 +340,15 @@ func fonctionsFR() template.FuncMap {
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
 		"lienMachine": lienMachine,
 		// Noms en lien vers leur fiche, si elle existe (SPEC § 563).
-		"nomMachine":    nomMachine,
-		"motsMachines":  motsMachines,
-		"lienConteneur": lienConteneur,
-		"nomDomaine":    nomDomaine,
-		"lienBilan":     lienBilan,           // SPEC § 513
-		"noteRegle":     alertes.NoteLisible, // sans renvoi interne (SPEC § 535)
-		"nbControles":   func() int { return len(catalogueBilan) },
-		"premiers":      func(l []string, n int) []string { return l[:min(len(l), n)] },
+		"nomMachine":      nomMachine,
+		"motsMachines":    motsMachines,
+		"lienConteneur":   lienConteneur,
+		"nomDomaine":      nomDomaine,
+		"valeurEtiquette": valeurEtiquette,
+		"lienBilan":       lienBilan,           // SPEC § 513
+		"noteRegle":       alertes.NoteLisible, // sans renvoi interne (SPEC § 535)
+		"nbControles":     func() int { return len(catalogueBilan) },
+		"premiers":        func(l []string, n int) []string { return l[:min(len(l), n)] },
 		"heure": func(t time.Time) string {
 			loc := fuseau.Load()
 			l, n := t.In(loc), time.Now().In(loc)

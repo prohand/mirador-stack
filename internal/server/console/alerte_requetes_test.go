@@ -49,11 +49,20 @@ func TestRequetesAlerte(t *testing.T) {
 	e.Ecrire(t.Context(), m)
 	pageContient(t, alerte("198.51.100.20"), []string{"rien n'a répondu"}, []string{"à regarder</span>"})
 	pageContient(t, alerte("203.0.113.50"), []string{"Aucune page gardée"}, nil)
+	// Trop de pages d'un coup : le nombre et la vraie raison, pas « supprimées
+	// après 7 jours » ; chaque lien une seule fois (SPEC § 620).
+	noter("web1", "198.51.100.30", "fichier · site.example · 0", 103, 5*time.Minute)
+	e.Ecrire(t.Context(), m)
+	x := alerte("198.51.100.30")
+	pageContient(t, x, []string{"Requêtes comptées : 103.", "Chronologie"}, []string{"Aucune page gardée", "Ce qui suit « ? »"})
+	if n := strings.Count(x, "Bloquer l'adresse"); n != 1 {
+		t.Errorf("lien pour bloquer l'adresse : %d fois, 1 attendue", n)
+	}
 	pageContient(t, alerte("-"), []string{`id="requetes"`, "Aucune page gardée"}, []string{"/address?ip=-"})
 }
 
-// Le collecteur d'un équipement a sa fiche : son nom y mène aussi, dans les
-// deux listes d'étiquettes (trouvé par l'essai des navigateurs, 02/01).
+// Collecteur ou domaine nommé par une alerte : son nom mène à sa fiche, dans
+// les deux listes d'étiquettes (trouvé par l'essai des navigateurs, 02/01).
 func TestAlerteLienCollecteur(t *testing.T) {
 	b := nouveauBanc(t)
 	b.machinesApprouvees(t, "switch1", "col-lan")
@@ -67,5 +76,8 @@ func TestAlerteLienCollecteur(t *testing.T) {
 	_, x, _ := b.get(c, fmt.Sprintf("/alerts/%d", id))
 	if n := strings.Count(x[strings.Index(x, "Étiquettes</h2>"):], `href="/machines/col-lan"`); n < 2 {
 		t.Errorf("%d lien(s) vers le collecteur, 2 attendus", n)
+	}
+	if x := string(valeurEtiquette(etiquette{Nom: "domaine", Valeur: "example.org"})); !strings.Contains(x, `href="/domains/example.org"`) {
+		t.Errorf("domaine sans lien : %s", x)
 	}
 }

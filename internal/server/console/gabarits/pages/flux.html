@@ -73,7 +73,7 @@
 </div>{{end}}
 </section>
 {{end}}
-<section class="carte flux-classement-bloc" id="classements" data-garder-place><header class="cc-h"><h2>{{ic "graphique"}}{{t "Classements"}}</h2><span class="aide">{{t "sur"}} {{$d.NomPeriode}} · {{nombre $d.B.Total}} {{t "blocages"}} · {{t "clic sur une ligne : filtrer la page"}}</span></header>
+<section class="carte flux-classement-bloc" id="classements" data-garder-place><header class="cc-h"><h2>{{ic "graphique"}}{{t "Classements"}}</h2><span class="cc-note">{{t "sur"}} {{$d.NomPeriode}} · {{nombre $d.B.Total}} {{t "blocages"}}<span class="aide"> · {{t "clic sur une ligne : filtrer la page"}}</span></span></header>
 <div class="cc-grille">{{range $d.Classement}}<div class="cc-col {{.Classe}}"><div class="cc-tete"><span class="cl-ic">{{.Icone}}</span><h3>{{.Titre}}</h3><span class="cl-chip">{{.Nb}}</span></div>
 {{range .Lignes}}{{template "flux-rang" .}}{{else}}<p class="vide">{{t "Aucun."}}</p>{{end}}
 {{if .Autres}}<details class="cc-plus"><summary><span>+ {{nombre .Autres}} {{t "autres"}} {{.NomAutres}}</span><span>{{nombre .Reste}}</span></summary>{{range .Plus}}{{template "flux-rang" .}}{{end}}{{if gt .Autres (len .Plus)}}<p class="aide"><small>{{tf "… et %d au total ; les filtres de la page affinent la liste." .Autres}}</small></p>{{end}}</details>{{end}}
