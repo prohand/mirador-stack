@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -460,11 +461,15 @@ func etatTache(l i18n.Langue, e taches.Etat) taches.Etat {
 const texteRelevesIllisibles = "Relevés des tâches illisibles en ce moment : dernières exécutions enregistrées seulement ; tâches détectées et couverture des sauvegardes incomplètes."
 
 // relevesTaches : dernières exécutions envoyées par les agents (tout le
-// parc). Lecture en échec (faux) : dit sur la page, jamais pris pour « aucune
+// parc, ou une seule machine). Lecture en échec (faux) : dit sur la page, jamais pris pour « aucune
 // tâche » ; les tâches suivies montrent leur dernière exécution enregistrée.
-func (c *Console) relevesTaches(q *req) (map[string]*taches.Detectee, bool) {
+func (c *Console) relevesTaches(q *req, machine string) (map[string]*taches.Detectee, bool) {
 	ctx := q.r.Context()
-	det, err := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return c.instantParc(ctx, expr, q.t) })
+	lire := taches.Lire(func(expr string) ([]alertes.Echantillon, error) { return c.instantParc(ctx, expr, q.t) })
+	if machine != "" {
+		lire = lire.DeMachine(machine)
+	}
+	det, err := taches.Detectees(lire)
 	if err == nil {
 		return det, true
 	}
@@ -484,29 +489,33 @@ func (c *Console) relevesTaches(q *req) (map[string]*taches.Detectee, bool) {
 func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 	ctx := q.r.Context()
 	d := donneesTaches{Base: "https://" + q.r.Host}
-	det, lus := c.relevesTaches(q)
+	det, lus := c.relevesTaches(q, machine)
 	d.relevesIllisibles = !lus
 	ts, err := taches.Lister(ctx, c.db)
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
+	// Fiche d'une machine : ses tâches seulement (SPEC § 625), sinon tout
+	// l'historique du parc était relu pour quelques lignes.
+	if machine != "" {
+		ts = slices.DeleteFunc(ts, func(t taches.Tache) bool { return t.Machine != machine })
+	}
 	ts, _ = taches.AvecDernieres(ctx, c.db, taches.AvecReleves(ts, det))
 	// Historique (SPEC § 95) : 30 dernières exécutions de chaque tâche.
 	cles := make([]string, 0, len(ts)+len(det))
-	for _, t := range ts {
-		cles = append(cles, t.Cle)
-	}
-	for k := range det {
-		cles = append(cles, k)
-	}
-	hist, _ := taches.Historiques(ctx, c.db, cles, 30)
-	d.hist, d.det = hist, det
 	suivies := map[string]bool{}
 	for _, t := range ts {
 		suivies[t.Cle] = true
-		if machine != "" && t.Machine != machine {
-			continue
+		cles = append(cles, t.Cle)
+	}
+	for k := range det {
+		if !suivies[k] {
+			cles = append(cles, k)
 		}
+	}
+	hist, _ := taches.Historiques(ctx, c.db, cles, 30)
+	d.hist, d.det = hist, det
+	for _, t := range ts {
 		h := hist[t.Cle]
 		l := ligneTache{T: t, Etat: etatTache(q.l, taches.AvecAnomalies(taches.Calculer(t, t.Releve, q.t), taches.Anomalies(t.Releve, h, q.t))),
 			Source: q.T(textesSources[t.Source]), Fin: t.Releve.Fin, Message: t.Releve.Message,
@@ -534,7 +543,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 		d.Suivies = append(d.Suivies, l)
 	}
 	for k, x := range det {
-		if suivies[k] || x.Source == taches.SourcePing || machine != "" && x.Machine != machine {
+		if suivies[k] || x.Source == taches.SourcePing {
 			continue
 		}
 		td := tacheDetectee{Detectee: *x, SourceTexte: q.T(textesSources[x.Source]), Fin: x.Releve.Fin, Code: x.Releve.Code,

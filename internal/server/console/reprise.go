@@ -263,7 +263,7 @@ func (c *Console) donneesReprise(ctx context.Context, q *req) vueReprise {
 	for _, x := range parc {
 		inv[x.Machine] = x
 	}
-	det, _ := c.relevesTaches(q) // illisibles : noté dans ctx, dit en tête du dossier
+	det, _ := c.relevesTaches(q, "") // illisibles : noté dans ctx, dit en tête du dossier
 	copies, err := c.copiesParNom(ctx, q, det, jour)
 	c.lectureRatee(ctx, "dossier de reprise", err)
 	noms, etapes := p.ordre(choix)

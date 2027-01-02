@@ -127,7 +127,7 @@ func (c *Console) pageImpact(q *req) {
 	c.lectureRatee(ctx, "si cette machine s'arrête", err)
 	v.Apps = appsTouchees(svcs, tombees, surTombee)
 
-	det, _ := c.relevesTaches(q)
+	det, _ := c.relevesTaches(q, "")
 	v.Copies, v.NbCopies = copiesChez(c.copiesSauv(ctx, q, det), tombees)
 	mots := taches.LireMots(ctx, c.db)
 	for _, d := range det {
