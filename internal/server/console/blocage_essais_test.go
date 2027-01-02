@@ -91,7 +91,7 @@ cp `+d+`/liste "$2"
 			if strings.Contains(string(sortie)+lire("options"), "JETONSECRET") {
 				t.Error("adresse de lecture visible dans la sortie ou la ligne de commande")
 			}
-			if r := lire("recu"); !strings.Contains(r, `url = "`+jeton+"?plages=1&v=6&nom=") || !strings.Contains(r, "&bloques=0\"\n") {
+			if r := lire("recu"); !strings.Contains(r, `url = "`+jeton+"?plages=1&v=7&nom=") || !strings.Contains(r, "&bloques=0\"\n") {
 				t.Errorf("demande : %s", r)
 			}
 		})

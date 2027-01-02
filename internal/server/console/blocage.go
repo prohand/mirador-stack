@@ -408,11 +408,13 @@ type gardeBlocage struct {
 	annoncees map[netip.Addr]string
 	// touche : au moins une adresse protégée dans ce réseau.
 	touche func(netip.Prefix) bool
+	// mirador : adresses de ce serveur, protégées elles aussi (SPEC § 625).
+	mirador []netip.Addr
 }
 
 // jamaisBloquees : LAN, adresses des machines (celles d'où elles parlent au
 // serveur, et leur /64 en IPv6), adresses autorisées de l'interface, adresses SSH connues, liste de
-// l'utilisateur. Une lecture ratée est une erreur : sans ces adresses, une
+// l'utilisateur, et Mirador lui-même. Une lecture ratée est une erreur : sans ces adresses, une
 // machine du parc pourrait se retrouver bloquée.
 func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.Time) (*gardeBlocage, error) {
 	annoncees := map[netip.Addr]string{}
@@ -426,6 +428,10 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 	}
 	prefixes = append(prefixes, exclus...)
 	prefixes = append(prefixes, c.securite.Load().prefixes()...)
+	mirador := c.adressesMirador.toutes()
+	for _, a := range mirador {
+		prefixes = append(prefixes, netip.PrefixFrom(a, a.BitLen()))
+	}
 	if r.Hetrix {
 		l, err := c.hetrix(ctx)
 		if err != nil {
@@ -477,7 +483,7 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 		}
 		return slices.ContainsFunc(prefixes, r.Overlaps)
 	}
-	return &gardeBlocage{jamais: jamais, touche: touche, annoncees: annoncees}, nil
+	return &gardeBlocage{jamais: jamais, touche: touche, annoncees: annoncees, mirador: mirador}, nil
 }
 
 // adressesVues : adresses d'où les machines approuvées parlent au serveur.
@@ -740,6 +746,9 @@ func verifierAjout(q *req, garde *gardeBlocage, texte string) (netip.Addr, error
 	}
 	if q.ip.IsValid() && q.ip.Unmap() == a {
 		return netip.Addr{}, errors.New("c'est votre adresse : jamais bloquée")
+	}
+	if slices.Contains(garde.mirador, a) {
+		return netip.Addr{}, errors.New("c'est l'adresse de Mirador : bloquée, vos machines ne le joindraient plus")
 	}
 	if garde.jamais(a) {
 		return netip.Addr{}, errors.New("adresse protégée (machine, adresse autorisée, SSH connue ou « jamais bloquées ») : jamais bloquée")

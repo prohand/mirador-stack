@@ -212,6 +212,7 @@ type Console struct {
 	lecteursBlocage lecteursBlocage // qui lit la liste (SPEC § 323)
 	suiviHetrix     suiviHetrix     // sondes HetrixTools (SPEC § 329)
 	blocage         cacheBlocage
+	adressesMirador adressesMirador // jamais bloquées (SPEC § 625)
 	// statuts : limite des lectures de la page de statut publique (SPEC § 84).
 	statuts limitePing
 

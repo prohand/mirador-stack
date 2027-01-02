@@ -1123,6 +1123,7 @@
   "Un service installé demain ne sera pas ouvert à tout le réseau sans que vous le vouliez.": "A service installed tomorrow will not be open to the whole network without you wanting it.",
   "Un service piraté reste enfermé dans ce qu'il a le droit de faire.": "A hacked service stays locked in what it is allowed to do.",
   "Un seul compte root": "Only one root account",
+  "l'adresse de Mirador est dans cette plage : bloquée, vos machines ne le joindraient plus": "Mirador's own address is in this range: if blocked, your machines could no longer reach it",
   "une adresse protégée est dans cette plage : jamais bloquée": "a protected address is in this range: never blocked",
   "Une boîte oubliée est une porte de plus, et ses mails ne sont lus par personne. Si elle ne sert plus : la désactiver dans mailcow. Boîte partagée ou de secours : « C'est voulu ».": "A forgotten mailbox is one more door, and nobody reads its mail. If it is no longer used: disable it in mailcow. Shared or emergency mailbox: \"This is intended\".",
   "Une faille connue est utilisée par les robots en quelques jours.": "Bots use a known vulnerability within days.",

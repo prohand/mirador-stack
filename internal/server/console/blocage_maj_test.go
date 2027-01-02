@@ -38,20 +38,20 @@ func TestScriptBlocageSeMetAJour(t *testing.T) {
 		dites    string
 		sortie   string
 	}{
-		{nom: "plus récente", version: "7", remplace: true, dites: "7", sortie: "script mis à jour, version 6 → 7"},
-		{nom: "à deux chiffres", version: "12", remplace: true, dites: "12", sortie: "version 6 → 12"},
-		{nom: "la même", version: "6", dites: "6"},
-		{nom: "plus ancienne", version: "5", dites: "6"},
-		{nom: "sans version", version: "x", dites: "6"},
-		{nom: "abîmée", version: "7", change: func(s string) string { return s[:len(s)-60] }, dites: "6", sortie: "essayée sans succès, la version 6 reste"},
-		{nom: "qui échoue", version: "7", change: func(s string) string { return strings.Replace(s, "set -eu\n", "set -eu\nexit 3\n", 1) }, dites: "6",
-			sortie: "essayée sans succès, la version 6 reste"},
-		{nom: "modifiable par tous", version: "7", droits: 0o666, dites: "6", sortie: "modifiable par un autre que root"},
-		{nom: "dossier modifiable par le groupe", version: "7", dossier: 0o775, dites: "6", sortie: "modifiable par un autre que root"},
-		{nom: "un lien", version: "7", lien: true, dites: "6", sortie: "modifiable par un autre que root"},
-		{nom: "copie impossible", version: "7", rate: "cp", dites: "6", sortie: "disque plein"},
+		{nom: "plus récente", version: "8", remplace: true, dites: "8", sortie: "script mis à jour, version 7 → 8"},
+		{nom: "à deux chiffres", version: "12", remplace: true, dites: "12", sortie: "version 7 → 12"},
+		{nom: "la même", version: "7", dites: "7"},
+		{nom: "plus ancienne", version: "6", dites: "7"},
+		{nom: "sans version", version: "x", dites: "7"},
+		{nom: "abîmée", version: "8", change: func(s string) string { return s[:len(s)-60] }, dites: "7", sortie: "essayée sans succès, la version 7 reste"},
+		{nom: "qui échoue", version: "8", change: func(s string) string { return strings.Replace(s, "set -eu\n", "set -eu\nexit 3\n", 1) }, dites: "7",
+			sortie: "essayée sans succès, la version 7 reste"},
+		{nom: "modifiable par tous", version: "8", droits: 0o666, dites: "7", sortie: "modifiable par un autre que root"},
+		{nom: "dossier modifiable par le groupe", version: "8", dossier: 0o775, dites: "7", sortie: "modifiable par un autre que root"},
+		{nom: "un lien", version: "8", lien: true, dites: "7", sortie: "modifiable par un autre que root"},
+		{nom: "copie impossible", version: "8", rate: "cp", dites: "7", sortie: "disque plein"},
 		// Essayée avec succès, mais pas installée : la liste est à jour quand même.
-		{nom: "pas installée", version: "7", rate: "install", dites: "7", sortie: "version 7 pas installée"},
+		{nom: "pas installée", version: "8", rate: "install", dites: "8", sortie: "version 8 pas installée"},
 	} {
 		t.Run(x.nom, func(t *testing.T) {
 			b := nouveauBancScript(t)
@@ -65,9 +65,9 @@ func TestScriptBlocageSeMetAJour(t *testing.T) {
 			}
 			b.ecrire("mirador-blocage", s)
 			b.ecrire("url", srv.URL+"/blocklist/JETON.txt\n")
-			nouveau := strings.Replace(s, "\nVERSION=6 ", "\nVERSION="+x.version+" ", 1)
-			if x.version != "6" && nouveau == s {
-				t.Fatal("VERSION=6 absent du script")
+			nouveau := strings.Replace(s, "\nVERSION=7 ", "\nVERSION="+x.version+" ", 1)
+			if x.version != "7" && nouveau == s {
+				t.Fatal("VERSION=7 absent du script")
 			}
 			if x.change != nil {
 				nouveau = x.change(nouveau)

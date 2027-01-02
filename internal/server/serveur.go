@@ -501,6 +501,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			{"sondes du serveur", false, (&sondeur{s: s}).boucle}, {"motifs des logs", false, s.motifs.Boucle},
 			{"changements", false, detChangements.Boucle}, {"rangement des bases", false, s.boucleCompaction},
 			{"HetrixTools", false, s.console.BoucleHetrix}, // sondes HetrixTools jamais bloquées (SPEC § 329)
+			{"adresses de Mirador", false, s.console.BoucleAdressesMirador},
 			{"hébergeurs des adresses", false, func(ctx context.Context) { s.reseaux.Boucle(ctx, s.console.ReseauxActifs) }},
 			{"pays des adresses", false, func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }},
 			{"certificats des collecteurs", false, gestCerts.Tourner}, {"flux bloqués", false, s.flux.Boucle}, {"taille du parc", false, s.boucleParc},

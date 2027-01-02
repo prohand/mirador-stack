@@ -17,6 +17,9 @@
 #   - chaque lecture remplace la table nftables « inet mirador_blocage » et
 #     elle seule : vos propres règles ne sont jamais modifiées ;
 #   - les services du serveur et les ports publiés par Docker sont protégés ;
+#   - une adresse bloquée ne peut plus ouvrir de connexion vers ce serveur, et
+#     celles qu'elle avait ouvertes sont coupées. Les réponses à ce que ce
+#     serveur demande lui-même passent (mirador, mises à jour…) ;
 #   - la liste ne contient que des adresses et des petits réseaux : toute autre ligne est refusée
 #     et l'ancienne liste reste en place ; liste illisible ou injoignable :
 #     rien ne change ;
@@ -41,7 +44,7 @@ UNITE=/etc/systemd/system/mirador-blocage
 NOUVEAU=/usr/local/lib/mirador-agent/mirador-blocage.sh
 MAX=5000
 ATTENTES="10 20 40 60" # secondes entre deux essais de lecture
-VERSION=6 # dite à mirador, qui signale les scripts trop vieux
+VERSION=7 # dite à mirador, qui signale les scripts trop vieux
 
 erreur() { echo "mirador-blocage : $*" >&2; exit 1; }
 
@@ -126,6 +129,14 @@ appliquer() {
 	e4="" e6=""
 	[ -n "$v4" ] && e4=" elements = { $v4 };"
 	[ -n "$v6" ] && e6=" elements = { $v6 };"
+	# Réponses (SPEC § 625) : ce que ce serveur, ou un de ses conteneurs, est allé
+	# chercher à une adresse bloquée peut revenir. Avant, une adresse de mirador
+	# dans la liste empêchait même de lire la suivante.
+	# « reprise » : le noyau ne suit les connexions que depuis la première règle
+	# qui le demande (celles-ci, parfois). Une connexion plus vieille, ouverte par
+	# une adresse bloquée, lui semblerait ouverte par ce serveur dès qu'il y envoie
+	# quelque chose : elle est coupée au lieu d'être suivie.
+	reprise='tcp flags & (fin | syn | rst | ack) != syn ct state new drop'
 	{
 		echo "table inet $TABLE"
 		echo "delete table inet $TABLE"
@@ -134,6 +145,7 @@ appliquer() {
 		echo "  set v6 { type ipv6_addr; flags interval; auto-merge;$e6 }"
 		echo "  chain entree {"
 		echo "    type filter hook input priority -10; policy accept;"
+		echo "    ct direction reply accept"
 		echo "    ip saddr @v4 counter drop"
 		echo "    ip6 saddr @v6 counter drop"
 		echo "  }"
@@ -141,8 +153,16 @@ appliquer() {
 		# il ne passe pas par « input ».
 		echo "  chain transit {"
 		echo "    type filter hook forward priority -10; policy accept;"
+		echo "    ip daddr @v4 $reprise"
+		echo "    ip6 daddr @v6 $reprise"
+		echo "    ct direction reply accept"
 		echo "    ip saddr @v4 counter drop"
 		echo "    ip6 saddr @v6 counter drop"
+		echo "  }"
+		echo "  chain sortie {"
+		echo "    type filter hook output priority -10; policy accept;"
+		echo "    ip daddr @v4 $reprise"
+		echo "    ip6 daddr @v6 $reprise"
 		echo "  }"
 		echo "}"
 	} >"$tmp.nft"

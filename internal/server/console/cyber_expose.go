@@ -300,19 +300,33 @@ func (c *Console) adressesDuServeur(q *req) (out []netip.Addr) {
 		hotes = append(hotes, u.Host)
 	}
 	for _, h := range hotes {
-		if x, _, err := net.SplitHostPort(h); err == nil {
-			h = x
-		}
-		if a, err := netip.ParseAddr(strings.Trim(h, "[]")); err == nil {
-			out = append(out, a.Unmap())
-			continue
-		}
-		l, _ := resoudreHote(q.r.Context(), h) // nom inconnu : pas de contrôle
-		for _, a := range l {
-			out = append(out, a.Unmap())
-		}
+		l, _ := adressesDeHote(q.r.Context(), sansPort(h)) // nom inconnu : pas de contrôle
+		out = append(out, l...)
 	}
 	return out
+}
+
+// sansPort : « [2001:db8::1]:443 » → « 2001:db8::1 ».
+func sansPort(hote string) string {
+	if x, _, err := net.SplitHostPort(hote); err == nil {
+		hote = x
+	}
+	return strings.Trim(hote, "[]")
+}
+
+// adressesDeHote : celles d'un nom (2 s au plus), ou l'adresse elle-même. Triées :
+// le DNS les rend dans un ordre qui change.
+func adressesDeHote(ctx context.Context, hote string) ([]netip.Addr, error) {
+	if a, err := netip.ParseAddr(hote); err == nil {
+		return []netip.Addr{a.Unmap()}, nil
+	}
+	l, err := resoudreHote(ctx, hote)
+	out := make([]netip.Addr, len(l))
+	for i, a := range l {
+		out[i] = a.Unmap().WithZone("")
+	}
+	slices.SortFunc(out, netip.Addr.Compare)
+	return slices.Compact(out), err
 }
 
 // postInternet : adresses à tester, ou « Tester maintenant ».
