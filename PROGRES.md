@@ -363,14 +363,25 @@
 - Comptes limités, règles, tableaux et destinataires : gardés et signalés. Refusé si une machine est, ou va entrer, dans le groupe.
 - **Mesures** : rien de plus en continu (quelques lectures à la suppression). **À mettre à jour** : le serveur.
 
+## Pages rapides sur un gros parc (SPEC § 618) **[À valider]**
+
+- Les fichiers de mesures sont regroupés (ils restaient par morceaux de 2 h), et les pages lourdes lisent moins.
+- **Mesures** (300 machines, 400 VM, 30 jours) : Taille des VM 25 s → 1,7 s ; Disques 2,6 s → 0,13 s ; Rapport du mois 3,2 s → 0,1 s ; Vue d'ensemble inchangée (0,8 s). Mémoire prise pour ouvrir toutes les pages : 20 Go → 2,1 Go. Disque : 1,3 Go → 0,8 Go. Une fois, au premier démarrage : 40 s de travail en fond, 171 Mo de mémoire au plus fort.
+- **À mettre à jour** : le serveur seulement.
+
+## Fiche d'une adresse IP au téléphone (SPEC § 619) **[À valider]**
+
+- Boutons rangés, durée lisible, date de fin toujours visible, champs CrowdSec sur toute la largeur.
+- **Mesures** : rien de plus. **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608) et 0.64.0 (01/01, SPEC § 609). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 616 et 617. 0.65.0 publiée le 02/01 (SPEC § 610 à 615).
-- **À valider** : SPEC § 582 à 598, § 610 à 617. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
+- **À publier** : SPEC § 616 à 619. 0.65.0 publiée le 02/01 (SPEC § 610 à 615).
+- **À valider** : SPEC § 582 à 598, § 610 à 619. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

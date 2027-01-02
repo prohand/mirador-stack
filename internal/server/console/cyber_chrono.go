@@ -106,6 +106,12 @@ func texteChrono(l i18n.Langue, x cyber.Evenement) string {
 		return compte + " · " + strings.Join(r, ", ")
 	case cyber.WebAttaque:
 		genre, reste, _ := strings.Cut(x.Detail, " · ")
+		switch {
+		case genre == "" && reste == "":
+			return i18n.T(l, "autres attaques")
+		case reste == "": // l'agent n'a pas gardé d'exemple
+			return i18n.T(l, titresAttaque[genre])
+		}
 		return i18n.T(l, titresAttaque[genre]) + " · " + reste
 	case cyber.WebServi, cyber.Sortie:
 		return x.Detail

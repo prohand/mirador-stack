@@ -4,6 +4,7 @@ package console
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,4 +50,22 @@ func TestRequetesAlerte(t *testing.T) {
 	pageContient(t, alerte("198.51.100.20"), []string{"rien n'a répondu"}, []string{"à regarder</span>"})
 	pageContient(t, alerte("203.0.113.50"), []string{"Aucune page gardée"}, nil)
 	pageContient(t, alerte("-"), []string{`id="requetes"`, "Aucune page gardée"}, []string{"/address?ip=-"})
+}
+
+// Le collecteur d'un équipement a sa fiche : son nom y mène aussi, dans les
+// deux listes d'étiquettes (trouvé par l'essai des navigateurs, 02/01).
+func TestAlerteLienCollecteur(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "switch1", "col-lan")
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	m := b.h.maintenant().UnixMilli()
+	r, err := b.c.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le) VALUES ('X', '{"alertname":"X","instance":"switch1","collecteur":"col-lan"}', 'info', 'active', ?, ?)`, m, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := r.LastInsertId()
+	_, x, _ := b.get(c, fmt.Sprintf("/alerts/%d", id))
+	if n := strings.Count(x[strings.Index(x, "Étiquettes</h2>"):], `href="/machines/col-lan"`); n < 2 {
+		t.Errorf("%d lien(s) vers le collecteur, 2 attendus", n)
+	}
 }
