@@ -13,12 +13,16 @@
   var champ = barre.querySelector("[data-chercher-ct]");
   var filtre = barre.getAttribute("data-filtre-depart") || "";
   // Projets repliés (SPEC § 568) : ouverts tant qu'on cherche ou filtre, puis
-  // remis comme avant.
+  // remis comme avant. État d'avant gardé ici, par projet : la liste peut être
+  // rechargée pendant une recherche.
+  var avant = {};
   function ouvrirReplies(actif) {
     document.querySelectorAll("details[data-groupe-ct]").forEach(function (g) {
-      if (actif && !g.hasAttribute("data-avant")) { g.setAttribute("data-avant", g.open ? "1" : "0"); g.open = true; }
-      else if (!actif && g.hasAttribute("data-avant")) { g.open = g.getAttribute("data-avant") === "1"; g.removeAttribute("data-avant"); }
+      var cle = g.getAttribute("data-cle") || "";
+      if (actif && !(cle in avant)) { avant[cle] = g.open; g.open = true; }
+      else if (!actif && cle in avant) { g.open = avant[cle]; }
     });
+    if (!actif) { avant = {}; }
   }
   function appliquer() {
     var mots = (champ.value || "").toLowerCase().trim();
