@@ -1347,6 +1347,7 @@
   "Règles d'alerte": "Alert rules",
   "Réglage": "Setting",
   "réglage du collecteur %s (tous ses pare-feu) ; plusieurs Go par jour : à réserver au dépannage": "setting of collector %s (all its firewalls); several GB per day: keep it for troubleshooting",
+  "réglage illisible, rien n'est changé : %w": "setting unreadable, nothing changed: %w",
   "Réglages": "Settings",
   "réglages de sécurité enregistrés": "security settings saved",
   "réglages gardés": "settings kept",

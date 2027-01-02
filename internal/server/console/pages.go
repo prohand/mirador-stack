@@ -917,7 +917,10 @@ func (c *Console) definirEtiquettes(q *req, nom string, f func(string) string) e
 		return errors.New("machine inconnue")
 	}
 	site, env, groupe := strings.TrimSpace(f("site")), strings.TrimSpace(f("env")), strings.TrimSpace(f("groupe"))
-	l := c.lireListes(ctx)
+	l, err := c.lireListesSur(ctx)
+	if err != nil {
+		return err
+	}
 	if err := l.verifierChoix(site, env, groupe, m.Site, m.Env, m.Groupe); err != nil {
 		return err
 	}

@@ -239,7 +239,10 @@ func rendreListes(a *modeleAttribueExport, actuel modeleAttribueExport) (err err
 // ajouterGroupe : un groupe du fichier, inconnu ici, entre dans la liste des
 // groupes ; sans cela, ses modèles ne se verraient nulle part.
 func (c *Console) ajouterGroupe(ctx context.Context, q *req, groupe string) error {
-	l := c.lireListes(ctx)
+	l, err := c.lireListesSur(ctx)
+	if err != nil {
+		return err
+	}
 	if slices.Contains(l.Groupes, groupe) {
 		return nil
 	}

@@ -58,6 +58,13 @@ func lireStatut(ctx context.Context, db *sql.DB) ReglagesStatut {
 	return r
 }
 
+// lireStatutSur : à utiliser avant d'écrire (voir reglage_sur.go) : sinon
+// l'adresse partagée de la page serait perdue.
+func lireStatutSur(ctx context.Context, db *sql.DB) (ReglagesStatut, error) {
+	r := ReglagesStatut{Titre: titreStatutDefaut}
+	return r, lireReglageSur(ctx, db, cleStatut, &r)
+}
+
 func nouveauJetonStatut() string {
 	b := make([]byte, 18)
 	_, _ = rand.Read(b)
@@ -362,7 +369,11 @@ func (c *Console) donneesStatutReglage(q *req) donneesStatutReglage {
 func (c *Console) postStatut(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
-	r := lireStatut(ctx, c.db)
+	r, err := lireStatutSur(ctx, c.db)
+	if err != nil {
+		c.retour(q, "/settings/status-page", err, "")
+		return
+	}
 	switch f.texte("action") {
 	case "jeton":
 		r.Jeton = nouveauJetonStatut()

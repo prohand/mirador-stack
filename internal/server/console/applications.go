@@ -475,7 +475,10 @@ func lireElementsFormulaire(q *req) ([]servicesmetier.Composant, error) {
 // statutApplication : ajoute, retire ou renomme l'application dans la page
 // de statut publique (si la case est présente dans le formulaire).
 func (c *Console) statutApplication(ctx context.Context, q *req, ancien, nom string, montrer, supprimer bool) error {
-	r := lireStatut(ctx, c.db)
+	r, err := lireStatutSur(ctx, c.db)
+	if err != nil {
+		return err
+	}
 	avant := strings.Join(r.Applications, ",")
 	var garde []string
 	for _, a := range r.Applications {

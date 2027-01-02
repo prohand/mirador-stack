@@ -331,7 +331,11 @@ func (c *Console) postNotifications(q *req) {
 		switch action {
 		case "resume":
 			j, _ := strconv.Atoi(f.texte("jour"))
-			r := ReglageResume{Actif: f.coche("actif"), Jour: j, Heure: f.texte("heure"), SansMois: c.lireResume(ctx).SansMois}
+			avant := resumeDefaut()
+			if lu, err := lireJSONReglage(ctx, c.db, cleResume, &avant); err != nil && !lu {
+				return "", errReglage(err)
+			}
+			r := ReglageResume{Actif: f.coche("actif"), Jour: j, Heure: f.texte("heure"), SansMois: avant.SansMois}
 			if err := c.ecrireResume(ctx, r, q.qui(), q.ip.String(), q.t); err != nil {
 				return "", err
 			}
@@ -1268,9 +1272,19 @@ func densiteDe(v string) string {
 }
 
 func lireInterface(ctx context.Context, db *sql.DB) ReglagesInterface {
-	r := interfaceDefaut()
-	if _, err := lireJSONReglage(ctx, db, "interface", &r); err != nil {
+	r, _, err := lireInterfaceSur(ctx, db)
+	if err != nil {
 		return interfaceDefaut()
+	}
+	return r
+}
+
+// lireInterfaceSur : à utiliser avant d'écrire, voir reglage_sur.go. abime : lu,
+// mais pas utilisable (« Valeurs par défaut » peut alors le remplacer).
+func lireInterfaceSur(ctx context.Context, db *sql.DB) (r ReglagesInterface, abime bool, err error) {
+	r = interfaceDefaut()
+	if abime, err = lireJSONReglage(ctx, db, "interface", &r); err != nil {
+		return interfaceDefaut(), abime, errReglage(err)
 	}
 	// Adresse d'ingestion enregistrée avant le contrôle strict (revue du
 	// 09/12, M1) et refusée maintenant : on l'oublie (à ressaisir) sans
@@ -1278,15 +1292,18 @@ func lireInterface(ctx context.Context, db *sql.DB) ReglagesInterface {
 	if _, err := normaliserIngestion(r.Ingestion); err != nil {
 		r.Ingestion = ""
 	}
-	if r.valider() != nil {
-		return interfaceDefaut()
+	if err := r.valider(); err != nil {
+		return interfaceDefaut(), true, errReglage(err)
 	}
-	return r
+	return r, false, nil
 }
 
 // appliquerInterface : fuseau d'affichage, thème, niveau du journal.
 func (c *Console) appliquerInterface(ctx context.Context, t time.Time) {
-	r := lireInterface(ctx, c.db)
+	r, _, err := lireInterfaceSur(ctx, c.db)
+	if p := c.interfaceCourante.Load(); err != nil && p != nil {
+		r = *p // lecture ratée : ceux d'avant restent, relus au prochain passage
+	}
 	if l, err := time.LoadLocation(r.Fuseau); err == nil {
 		fuseau.Store(l)
 	}
@@ -1340,7 +1357,12 @@ func (c *Console) pageInterface(q *req) {
 
 func (c *Console) postInterface(q *req) {
 	f := champs{q}
-	r := lireInterface(q.r.Context(), c.db)
+	r, abime, err := lireInterfaceSur(q.r.Context(), c.db)
+	if err != nil && (!abime || f.texte("action") != "defaut") {
+		c.retour(q, "/settings/interface", err, "")
+		return
+	}
+	avant := r
 	suite := "" // ajouté au message « enregistré »
 	switch f.texte("action") {
 	case "debug":
@@ -1426,11 +1448,8 @@ func (c *Console) postInterface(q *req) {
 			r.LangueMessages = f.texte("langue_messages")
 		}
 	}
-	err := r.valider()
-	if err == nil {
-		// Lire l'ancienne valeur AVANT d'ouvrir la transaction : la base n'a
-		// qu'une connexion, une lecture pendant la transaction se bloquerait.
-		err = c.enregistrerInterface(q.r.Context(), lireInterface(q.r.Context(), c.db), r, q.qui(), q.ip.String(), q.t)
+	if err = r.valider(); err == nil {
+		err = c.enregistrerInterface(q.r.Context(), avant, r, q.qui(), q.ip.String(), q.t)
 	}
 	if err == nil {
 		err = c.alignerFuseauMessages(q.r.Context(), r.Fuseau, r.LangueMessages, q.qui(), q.t)

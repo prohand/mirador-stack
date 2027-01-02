@@ -80,24 +80,28 @@ func texteEtiquettesElement(m map[string]string) string {
 
 // enregistrerEtiquettes : étiquettes d'un élément (remplacées), audit.
 func (c *Console) enregistrerEtiquettes(ctx context.Context, q *req, cle string, etq map[string]string, t time.Time) error {
-	if cle == "" || len(cle) > 200 || !strings.Contains("mcsv", cle[:1]) || cle[1] != ':' {
+	if len(cle) < 3 || len(cle) > 200 || !strings.Contains("mcsv", cle[:1]) || cle[1] != ':' {
 		return errors.New("élément inconnu")
 	}
-	tout := c.lireEtiquettes(ctx)
-	avant := texteEtiquettesElement(tout[cle])
-	if len(etq) == 0 {
-		delete(tout, cle)
-	} else {
-		tout[cle] = etq
-	}
-	if len(tout) > maxElementsEtiquetes {
-		return errors.New("trop d'éléments étiquetés")
-	}
-	brut, err := json.Marshal(tout)
-	if err != nil {
-		return err
-	}
 	return c.dansTx(ctx, func(tx *sql.Tx) error {
+		// Relues ici : toutes les étiquettes sont dans le même document.
+		tout := map[string]map[string]string{}
+		if err := lireReglageSur(ctx, tx, cleEtiquettes, &tout); err != nil {
+			return err
+		}
+		avant := texteEtiquettesElement(tout[cle])
+		if len(etq) == 0 {
+			delete(tout, cle)
+		} else {
+			tout[cle] = etq
+		}
+		if len(tout) > maxElementsEtiquetes {
+			return errors.New("trop d'éléments étiquetés")
+		}
+		brut, err := json.Marshal(tout)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
 			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
 			cleEtiquettes, string(brut), t.Unix(), q.qui()); err != nil {

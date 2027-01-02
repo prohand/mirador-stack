@@ -215,12 +215,16 @@ func (c *Console) postSites(q *req) {
 		return
 	}
 	retour := "/settings/sites?liste=" + liste.Cle
-	l := c.lireListes(ctx)
+	l, err := c.lireListesSur(ctx)
+	if err != nil {
+		c.retour(q, retour, err, "")
+		return
+	}
 	cible := l.valeurs(liste.Cle)
 	nom := liste.Un
 	v := strings.TrimSpace(f.texte("valeur"))
 	message := "liste enregistrée"
-	err := func() error {
+	err = func() error {
 		switch f.texte("action") {
 		case "ajouter":
 			if !reValeurListe.MatchString(v) {
