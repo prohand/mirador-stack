@@ -159,6 +159,11 @@ func ModifierDependance(ctx context.Context, db *sql.DB, id int64, enfant, paren
 		if err != nil {
 			return err
 		}
+		if enfant != avE || parent != avP { // un simple commentaire reste modifiable
+			if err := refuserBoucle(ctx, tx, id, enfant, parent); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE dependances SET enfant = ?, parent = ?, commentaire = ? WHERE id = ?`,
 			enfant, parent, commentaire, id); err != nil {
 			return err
