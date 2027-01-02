@@ -377,7 +377,8 @@ knows these sources:
 - A signal sent to an address, in Healthchecks.io or Uptime Kuma format: `/start`, `/fail`, `/<code>`, with the size
   (`octets=`) and the number of files (`fichiers=`);
 - A backup file or folder whose date and size Mirador checks;
-- Windows Server Backup and Veeam Agent, read by the Windows agent.
+- Windows Server Backup and Veeam Agent, read by the Windows agent;
+- Veeam, Commvault and a Synology NAS (Hyper Backup, Active Backup), read by the collector.
 
 The “Add a backup” button guides you tool by tool. If a task is recognised wrongly, its “Backup” setting (automatic,
 yes or no) corrects it.

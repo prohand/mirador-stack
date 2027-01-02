@@ -110,7 +110,7 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 			vsphere.Tourner(ctx, v, repeter(ctx, rythme(v.Intervalle, config.IntervalleVSphereDefaut), repetitionTous, envoyer), journal)
 		})
 	}
-	// Serveurs Veeam et Commvault (API REST, SPEC § 257) : même veto ;
+	// Serveurs Veeam, Commvault et NAS Synology (SPEC § 257, 628) : même veto ;
 	// départs étalés.
 	for i, sv := range cfg.Collecteur.SauvegardesAPI {
 		if !cfg.SondesActives {

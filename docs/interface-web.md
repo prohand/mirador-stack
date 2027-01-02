@@ -392,7 +392,8 @@ restaure aucune. Il connaît ces sources :
 - Un signal envoyé à une adresse, au format Healthchecks.io ou Uptime Kuma : `/start`, `/fail`, `/<code>`, avec la
   taille (`octets=`) et le nombre de fichiers (`fichiers=`) ;
 - Un fichier ou un dossier de sauvegarde, dont Mirador contrôle la date et la taille ;
-- Windows Server Backup et Veeam Agent, lus par l'agent Windows.
+- Windows Server Backup et Veeam Agent, lus par l'agent Windows ;
+- Veeam, Commvault et un NAS Synology (Hyper Backup, Active Backup), lus par le collecteur.
 
 Le bouton « Ajouter une sauvegarde » guide outil par outil. Si une tâche est mal reconnue, son réglage « Sauvegarde »
 (automatique, oui ou non) permet de le corriger.

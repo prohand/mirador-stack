@@ -56,3 +56,41 @@ func TestSauvegardesAPICollecteur(t *testing.T) {
 		t.Fatalf("serveur d'un équipement détaché envoyé : %s", corps)
 	}
 }
+
+// NAS Synology (SPEC § 628) : retiré pour un collecteur qui connaît Veeam
+// mais pas lui ; clé 2FA déchiffrée pour le collecteur seul.
+func TestSynologyCollecteur(t *testing.T) {
+	b := nouveauBanc(t)
+	b.f.opt.Cle = []byte("0123456789abcdef0123456789abcdef")
+	tokC, _ := TokenManuel(ctx, b.db, "collecteur-lan", "admin", t0)
+	_, _ = b.db.Exec(`UPDATE machines SET type = 'collecteur' WHERE nom = 'collecteur-lan'`)
+	b.f.opt.Ingestion.Auth().Oublier()
+	idC, _ := IDMachine(ctx, b.db, "collecteur-lan")
+	_ = CreerEquipement(ctx, b.db, "vbr", idC, "admin", t0)
+	_ = CreerEquipement(ctx, b.db, "nas", idC, "admin", t0)
+	mdp, _ := ChiffrerSecretSNMP(b.f.opt.Cle, "motdepassedetest")
+	cle, _ := ChiffrerSecretSNMP(b.f.opt.Cle, "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+	nas := `{"machine":"nas","logiciel":"synology","adresse":"https://192.168.1.7:5001","utilisateur":"mirador","mot_de_passe":"` + mdp + `","cle_2fa":"` + cle + `"}`
+	vbr := `{"machine":"vbr","logiciel":"veeam","adresse":"https://192.168.1.40:9419","utilisateur":"lecture","mot_de_passe":"` + mdp + `"}`
+	lire := func(liste string, capacites ...string) string {
+		t.Helper()
+		if err := DefinirConfig(ctx, b.db, "machine:"+itoa(idC), []byte(`{"collecteur":{"sauvegardes_api":[`+liste+`]}}`), "admin", t0); err != nil {
+			t.Fatal(err)
+		}
+		w := b.requete(http.MethodGet, protocole.CheminConfig, tokC, nil, "", protocole.EnteteCapacites,
+			strings.Join(append([]string{protocole.CapaciteCollecteur, config.CapaciteSauvegardesAPI}, capacites...), ","))
+		if w.Code != http.StatusOK {
+			t.Fatalf("configuration : %d %s", w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	if corps := lire(nas+","+vbr, config.CapaciteSynology); !strings.Contains(corps, `"cle_2fa":"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"`) || !strings.Contains(corps, `"vbr"`) {
+		t.Fatalf("nouveau collecteur : %s", corps)
+	}
+	if corps := lire(nas + "," + vbr); strings.Contains(corps, "synology") || strings.Contains(corps, "cle_2fa") || !strings.Contains(corps, `"vbr"`) {
+		t.Fatalf("ancien collecteur : %s", corps)
+	}
+	if corps := lire(nas); strings.Contains(corps, `"sauvegardes_api"`) {
+		t.Fatalf("liste vide envoyée : %s", corps)
+	}
+}

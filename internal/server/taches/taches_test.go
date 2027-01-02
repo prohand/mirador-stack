@@ -224,3 +224,14 @@ func TestSauvegardeProxmox(t *testing.T) {
 		t.Error("nom affiché sur deux lignes accepté")
 	}
 }
+
+// Sauvegarde d'un NAS faite en partie (SPEC § 628) : dite telle quelle ; le
+// code 2 d'un autre outil reste un code.
+func TestCalculerPartielSynology(t *testing.T) {
+	r := Releve{Fin: time.Now().Add(-time.Hour), Code: 2}
+	for source, attendu := range map[string]string{SourceActiveBackup: "Échec partiel", SourceHyperBackup: "Échec partiel", SourceCommvault: "Échec · code 2"} {
+		if e := Calculer(Tache{Source: source, Periode: 24 * time.Hour, CreeLe: time.Now()}, r, time.Now()); e.Texte != attendu || !e.Probleme {
+			t.Errorf("%s : %+v", source, e)
+		}
+	}
+}

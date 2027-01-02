@@ -164,7 +164,7 @@ func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonct
 		Aide:   "dit quels conteneurs tournent avec une image dont une version plus récente est publiée sous le même nom ; rien n'est installé ; éteint, tout ce qui a été lu est supprimé",
 		Dehors: "demande une fois par jour à chaque registre (Docker Hub, ghcr.io…) la version des images que vous utilisez, sans compte ; les registres privés ne sont pas lus"}
 	if ri.Certificats {
-		lt.Etat = c.etatCertificats(ctx)
+		lt.Etat = c.etatCertificats(ctx, q.t)
 	}
 	if ri.ImagesDocker {
 		li2.Ouvrir, li2.Etat = "/containers", c.etatImages(ctx)
@@ -423,13 +423,13 @@ func (c *Console) suivreFonctions(ctx context.Context, avant, r ReglagesInterfac
 }
 
 // etatCertificats et etatImages : pastille de la page Fonctions.
-func (c *Console) etatCertificats(ctx context.Context) pastilleEtat {
+func (c *Console) etatCertificats(ctx context.Context, t time.Time) pastilleEtat {
 	m, _ := transparence.Lire(ctx, c.db)
 	if len(m) == 0 {
 		return pastilleEtat{"pas encore vérifié", "attention"}
 	}
 	for _, x := range m {
-		if x.Erreur != "" {
+		if x.EnPanne(t) {
 			return pastilleEtat{"erreur", "attention"}
 		}
 	}

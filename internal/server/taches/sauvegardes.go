@@ -17,7 +17,8 @@ import (
 // les tâches qui en sont. Sans réglage :
 //   - Proxmox VE (vzdump) et Proxmox Backup Server : toujours ;
 //   - journal Windows : Windows Server Backup, Veeam Agent ;
-//   - Veeam Backup & Replication et Commvault (API, SPEC § 257) : toujours ;
+//   - Veeam Backup & Replication et Commvault (API, SPEC § 257), Hyper Backup
+//     et Active Backup d'un NAS Synology (SPEC § 628) : toujours ;
 //   - timers systemd, conteneurs Docker, signaux curl : d'après leur nom,
 //     qui contient un mot de la liste (restic, borg, pg_dump, backup…).
 // L'utilisateur peut forcer « oui » ou « non » sur chaque tâche, et
@@ -34,6 +35,13 @@ const SourceWindows = "windows"
 const (
 	SourceVeeam     = "veeam"
 	SourceCommvault = "commvault"
+)
+
+// NAS Synology lu par le collecteur (SPEC § 628) : une source par outil. Le
+// même NAS peut avoir les deux.
+const (
+	SourceHyperBackup  = "hyperbackup"
+	SourceActiveBackup = "activebackup"
 )
 
 // motOutil : un mot cherché dans le nom et l'outil affiché.
@@ -170,6 +178,10 @@ func Reconnue(source, nom string, mots []string) (outil string, ok bool) {
 		return "Veeam Backup & Replication", true
 	case SourceCommvault:
 		return "Commvault", true
+	case SourceHyperBackup:
+		return "Hyper Backup", true
+	case SourceActiveBackup:
+		return "Active Backup", true // nom court : la colonne « Outil » est étroite
 	case SourceWindows:
 		if o, ok := OutilDe(nom, mots); ok && o != "" {
 			return o, true

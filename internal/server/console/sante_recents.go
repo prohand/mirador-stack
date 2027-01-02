@@ -347,7 +347,7 @@ func (c *Console) ligneCertificatsPublics(ctx context.Context, t time.Time) lign
 	l.Etat, l.Sous, l.Lien, l.LienTexte = "ok", "journaux publics, par Cert Spotter", cheminDomaines+"#certificats", "Domaines"
 	var p passages
 	for _, d := range m {
-		p.ajouter(d.Le, d.Erreur, t)
+		p.ajouter(max(d.Le, d.Lu), d.Erreur, t)
 	}
 	p.noter(&l, t, "domaines")
 	return l

@@ -803,6 +803,8 @@ func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vu
 			return "veeam-br"
 		case "commvault":
 			return "commvault"
+		case "hyper backup", "active backup": // SPEC § 628
+			return "synology"
 		}
 		for _, x := range outilsSauvegarde {
 			if strings.Contains(o, strings.ToLower(x.outil)) || (x.cle == "veeam" && strings.Contains(o, "veeam")) {

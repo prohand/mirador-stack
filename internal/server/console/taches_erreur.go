@@ -93,7 +93,7 @@ func (c *Console) pageErreurTache(q *req) {
 	}
 	r := t.Releve
 	d := donneesErreurTache{Titre: t.Affiche(), Nom: t.Nom, SourceTexte: q.T(textesSources[t.Source]), Machine: t.Machine,
-		Etat: etatTache(q.l, taches.Calculer(t, r, q.t)), Fin: r.Fin, Message: r.Message, Erreurs: r.Erreurs}
+		Etat: etatTache(q.l, taches.Calculer(t, r, q.t)), Fin: r.Fin, Message: messageTacheL(q.l, t.Source, r.Message), Erreurs: r.Erreurs}
 	if !r.Debut.IsZero() && !r.Fin.IsZero() && !r.Fin.Before(r.Debut) {
 		d.Duree = q.V(dureeLisible(r.Fin.Sub(r.Debut)))
 		if r.Fin.Sub(r.Debut) < time.Minute {

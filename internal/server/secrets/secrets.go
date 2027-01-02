@@ -128,7 +128,7 @@ func MasquerJSON(doc string) string {
 
 // champsSecrets : champs d'une configuration d'agent ou de collecteur qui
 // portent un secret, chiffré ou non.
-var champsSecrets = map[string]bool{"mot_de_passe": true, "cle_chiffrement": true, "communaute": true, "cle_api": true, "jeton": true}
+var champsSecrets = map[string]bool{"mot_de_passe": true, "cle_chiffrement": true, "communaute": true, "cle_api": true, "jeton": true, "cle_2fa": true}
 
 // Champs applique f à chaque secret écrit en clair (champs connus, ni vide,
 // ni « *** », ni déjà chiffré) d'un document JSON décodé, sur place.

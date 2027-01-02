@@ -2447,7 +2447,7 @@ Demandes du 02/01, capture à l'appui : « Que pourrait-on améliorer ici ? » p
 
 **Tests** : `TestTailleEnvoyee`, `TestCouvertePar`, `TestInviteSupprime`, `TestPageSauvegardes626`, `TestFriseRaisonOrange`, `TestTriAvecLigneDeDetail`. Sauvegardes vers un PBS : lignes relevées par l'utilisateur sur un vrai nœud le 02/01, lues correctement et ajoutées à `TestTailleEnvoyee`. Vers un dossier : journaux d'exemple seulement.
 
-## 627. Sauvegardes : vérification et élagage des datastores PBS (02/01) **[À valider]**
+## 627. Sauvegardes : vérification et élagage des datastores PBS (02/01) **[Validé le 02/01]**
 
 Demande du 02/01 : « Dans la partie sauvegarde tu peux rajouter le pruning, les verifs ? ». L'agent lisait déjà ces tâches ; Sauvegardes ne montrait que la date de la dernière vérification et du dernier nettoyage.
 
@@ -2470,3 +2470,46 @@ Demande du 02/01 : « Dans la partie sauvegarde tu peux rajouter le pruning, les
 **Écarté** : l'état de vérification de chaque copie, VM par VM. Il faudrait ouvrir un fichier par copie sur le serveur PBS à chaque passage.
 
 **Tests** : `TestEntretiensPBS`, `TestPageEntretien`, `TestReglageEntretien`, `TestValeurPBS`.
+
+## 628. Sauvegardes d'un NAS Synology : Hyper Backup et Active Backup (02/01) **[À valider]**
+
+Demandes du 02/01 : « Tu peux rajouter Hyper Backup et Active Backup de Synology ? », puis « Regarde ici https://github.com/prohand/gladys-synology ». La connexion à DSM et la liste des API viennent de ce dépôt (même auteur), réécrites en Go.
+
+- **Où** : page du collecteur, bloc « Serveurs de sauvegarde », à côté de Veeam et Commvault (§ 257). Port 5001 ajouté s'il manque.
+- **Lu** : pour chaque tâche, dernier résultat, début, fin, prochaine heure. Hyper Backup : versions gardées. Active Backup : machines réussies, erreurs, avertissements, taille envoyée.
+- **Résultats** : réussie ; « Échec partiel » (code 2) ; échec ou sauvegarde annulée (code 1).
+- **Affichage** : pages Sauvegardes et Intégrations, et alertes des tâches suivies, comme les autres outils.
+- **Un outil sur deux ne répond pas** : l'autre est quand même lu, et la cause est affichée.
+- **Ancien collecteur** : le NAS n'est ni proposé ni envoyé (capacité `sauv-synology`).
+- **Colonnes de Sauvegardes** : le champ « Filtrer ce tableau » faisait double emploi avec la recherche à partir de six lignes ; retiré.
+
+**Coût** : collecteur seulement, toutes les 5 minutes. Par relevé : une demande pour Active Backup, et pour Hyper Backup une, plus une par tâche ; API relues toutes les heures, versions comptées après une nouvelle sauvegarde ou 6 h (mesures dans `PROGRES.md`).
+
+**Menaces**
+- **Compte administrateur** : DSM ne montre ces outils qu'au groupe « administrators ». Un vol de ce mot de passe serait grave. L'aide demande un compte réservé à Mirador, sans accès aux dossiers ni aux applications.
+- **Secrets** : mot de passe et clé 2FA chiffrés sur le serveur, jamais réaffichés ni notés dans l'audit. Le collecteur les reçoit en clair, comme ceux de Veeam. Changer d'adresse, d'utilisateur ou d'empreinte oblige à les ressaisir.
+- **Clé 2FA au même endroit que le mot de passe** : elle ne protège donc pas d'un vol sur le serveur ou le collecteur, seulement d'un mot de passe trouvé ailleurs.
+- **Lecture seule** : le collecteur n'appelle que des lectures, sur le LAN, en `https`, certificat épinglé. Les secrets partent dans le corps de la demande, pas dans l'adresse, pour ne pas finir dans un journal.
+- **Blocage par le NAS** : pause de 30 minutes dès le deuxième refus de suite.
+- **Réponses du NAS** : tailles et nombres bornés, essais au hasard (fuzz).
+
+**Écarté** : « Active Backup for Microsoft 365 » et « Google Workspace », la place des destinations d'Hyper Backup, la lecture en SSH.
+
+**Pas vérifiable ici** : aucun vrai NAS. Synology ne documente pas ces API ; les réponses d'exemple suivent gladys-synology et des projets publics. Le format des dates d'Hyper Backup est à confirmer.
+
+**Tests** : `TestSynology`, `TestSynologyConnexionRefusee`, `TestSynology2FA`, `TestSynologyUnSeulOutil`, `TestSynologySeries`, `TestDateEtFuseauDSM`, `FuzzSynology`, `TestSynologyInterface`, `TestSynologyCollecteur`, `TestCalculerPartielSynology`.
+
+## 629. Certificats à vérifier : panne de Cert Spotter (02/01) **[À valider]**
+
+Capture du 02/01 : la carte montrait « réponse 503 de Cert Spotter » en orange. Le service extérieur était en panne, rien à faire pour l'utilisateur.
+
+- **Message** : « Cert Spotter est en panne (réponse 503). Mirador réessaie tout seul, rien à faire. », en gris.
+- **Orange** seulement si la panne dure : deux jours sans lecture complète, ou quatre essais ratés pour un domaine jamais lu. Même règle pour la pastille de la page Fonctions.
+- **Derniers résultats** et leur date : gardés pendant la panne.
+- **Nouvel essai** : après 30 minutes, puis le double à chaque fois, 6 heures au plus (avant : 6 heures tout de suite).
+
+**Coût** : deux demandes de plus par domaine le premier jour d'une panne, aucune ensuite.
+
+**Menaces** : un certificat créé pendant la panne est signalé à la première lecture réussie ; le retard est affiché.
+
+**Tests** : `TestTransparence`, `TestCertSpotterEnPanne`.

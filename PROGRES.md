@@ -435,12 +435,20 @@
 - **Vérifié** : neuf apparences de jour et de nuit, à 390, 768, 1024 et 1400 px, historique ouvert compris ; impression.
 - **À mettre à jour** : le serveur ; les agents des nœuds Proxmox VE pour voir « envoyé / total » (sans cela, la taille reste comme avant).
 
-## Sauvegardes : vérification et élagage des datastores PBS (SPEC § 627) **[À valider]**
+## Sauvegardes : vérification et élagage des datastores PBS (SPEC § 627) **[Validé le 02/01]**
 
 - Colonne « Élagage (prune) », bloc « Entretien des datastores » avec le résultat de chaque travail, VM dont la copie est abîmée, « Suivre ».
 - **Mesures** : 5,6 ms et 0,7 Mo demandés pour 8 000 VM élaguées une par une sur 4 PBS. Aucune lecture de plus sur l'agent, le serveur ou le disque.
 - **Vérifié** : neuf apparences de jour et de nuit, à 390, 768, 1024 et 1400 px ; impression.
 - **À mettre à jour** : le serveur seulement.
+
+## Sauvegardes d'un NAS Synology, panne de Cert Spotter (SPEC § 628 et 629) **[À valider]**
+
+- Hyper Backup et Active Backup for Business lus par le collecteur ; message clair quand Cert Spotter est en panne.
+- **Mesures** (collecteur, par relevé) : Synology 1,0 ms et 188 Ko demandés ; Veeam 0,56 ms et 124 Ko ; Commvault 0,34 ms et 105 Ko. Un relevé toutes les 5 minutes : rien de visible. Aucune écriture sur le disque du collecteur.
+- **Vérifié** : neuf apparences de jour et de nuit, à 390, 768, 1024 et 1400 px ; impression ; 375 000 réponses au hasard sans défaut.
+- **Pas essayé** sur un vrai NAS.
+- **À mettre à jour** : le serveur, puis le collecteur.
 
 ## Prochaine étape
 
@@ -448,8 +456,8 @@ Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, ch
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608), 0.64.0 (01/01, SPEC § 609), 0.65.0 (02/01, SPEC § 610 à 615), 0.66.0 (02/01, SPEC § 616 à 621), 0.67.0 (02/01, SPEC § 622), 0.67.1 (02/01, SPEC § 623 et 624) et 0.68.0 (02/01, SPEC § 625 et 626). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 627.
-- **À valider** : SPEC § 622 à 627. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01, § 582 à 598 et § 610 à 621 le 02/01.
+- **À publier** : SPEC § 627 à 629.
+- **À valider** : SPEC § 622 à 626, § 628 et 629. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01, § 582 à 598, § 610 à 621 et § 627 le 02/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

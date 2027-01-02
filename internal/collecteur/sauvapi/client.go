@@ -18,7 +18,7 @@ import (
 	"mirador-stack/internal/collecteur/jsonborne"
 )
 
-// Client HTTP commun à Veeam et Commvault : JSON seulement, écrit avec la
+// Client HTTP commun à Veeam, Commvault et Synology : JSON seulement, écrit avec la
 // bibliothèque standard (aucune dépendance ajoutée). Mêmes règles que les
 // hôtes VMware : adresse du LAN seulement (contrôlée à chaque connexion),
 // TLS 1.2 au moins, certificat épinglé ou premier vu gardé, pas de proxy
@@ -38,6 +38,10 @@ var (
 	errReponse      = errors.New("réponse illisible ou trop grande")
 	errSecret       = errors.New("mot de passe non déchiffré par le serveur Mirador")
 	errAPI          = errors.New("API introuvable à cette adresse (port ou version)")
+	errCode2FA      = errors.New("code de double authentification demandé ou refusé")
+	errBloque       = errors.New("adresse du collecteur bloquée par le serveur de sauvegarde")
+	errMdpExpire    = errors.New("mot de passe expiré ou à changer")
+	errSansOutil    = errors.New("ni Hyper Backup ni Active Backup for Business sur ce NAS")
 )
 
 // client : connexion à un serveur, gardée entre deux lectures (un seul

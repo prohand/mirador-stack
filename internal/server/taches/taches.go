@@ -197,6 +197,10 @@ func Calculer(t Tache, r Releve, maintenant time.Time) Etat {
 	case r.Code != 0:
 		e.Classe, e.Probleme = "erreur", true
 		e.Texte = "Échec · code " + strconv.Itoa(r.Code)
+		// NAS Synology : une partie des données ou des machines manque (§ 628).
+		if r.Code == 2 && (t.Source == SourceHyperBackup || t.Source == SourceActiveBackup) {
+			e.Texte = "Échec partiel"
+		}
 		// Sauvegarde Proxmox : quelques VM seulement en échec (SPEC § 89).
 		echecs := 0
 		for _, v := range r.VMs {

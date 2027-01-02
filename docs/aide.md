@@ -1544,6 +1544,9 @@ nom.
 par `api.certspotter.com`, qui reçoit le nom de vos domaines. Il vous prévient si une autorité jamais vue crée un
 certificat pour l'un d'eux. Il ne signale pas un certificat de votre autorité habituelle pour un nom déjà connu.
 
+« Cert Spotter est en panne » veut dire que ce service ne répond pas ; vos certificats n'y sont pour rien. Mirador garde les
+derniers résultats et réessaie tout seul, d'abord au bout de 30 minutes. Le message passe en orange après deux jours.
+
 L'enregistrement DNS **CAA** dit quelles autorités ont le droit de créer un certificat. Sans lui, toutes le peuvent.
 Mirador propose la ligne à ajouter d'après votre certificat actuel. Si vous utilisez plusieurs autorités, sous-domaines
 compris, mettez-les toutes : une autorité oubliée ne pourra plus renouveler.
@@ -1945,17 +1948,19 @@ VM, tiennent en une ligne par datastore.
 Toutes les tâches de PBS, synchronisation comprise, restent aussi sur la page Tâches planifiées. « syncjob A → B »
 est une copie entre deux datastores du même PBS, et « serveur/A ↔ B » une copie avec un autre PBS.
 
-<a id="sauvegardes-api"></a><a id="collecteur--serveurs-de-sauvegarde-veeam-commvault"></a>
-### Veeam et Commvault
+<a id="sauvegardes-api"></a><a id="collecteur--serveurs-de-sauvegarde-veeam-commvault"></a><a id="veeam-et-commvault"></a>
+### Veeam, Commvault et NAS Synology
 
-Un collecteur peut lire votre serveur Veeam ou Commvault par son API REST. Il ne fait que lire : il ne lance rien, n'arrête
+Un collecteur peut lire votre serveur Veeam ou Commvault, ou votre NAS Synology (Hyper Backup et Active Backup for Business). Il ne fait que lire : il ne lance rien, n'arrête
 rien et ne change aucun réglage.
 
 - **Les travaux** arrivent dans **Sauvegardes**, comme ceux de Proxmox Backup Server. Chacun montre son dernier résultat, ses
   heures de début et de fin, sa prochaine heure prévue, son message d'échec et son dépôt. Suivez-les pour être prévenu
   d'un échec ou d'un retard.
+- **Un NAS Synology** donne en plus le nombre de versions gardées (Hyper Backup), les machines réussies, les erreurs et la
+  taille envoyée (Active Backup).
 - **Les dépôts** (Veeam) ou pools de stockage (Commvault) sont dans le bloc « Stockage des sauvegardes », avec leur taille, leur
-  place libre et leur état, en ligne ou non.
+  place libre et leur état, en ligne ou non. La place d'un NAS Synology se lit en SNMP.
 
 #### Ajouter un serveur
 
@@ -1965,11 +1970,11 @@ rien et ne change aucun réglage.
 4. Donnez l'adresse et le compte.
 5. Une fois le serveur lu, cliquez sur « Retenir ce certificat ». Sans empreinte, c'est le premier certificat vu qui est gardé.
 
-| | Veeam Backup & Replication | Commvault |
-|---|---|---|
-| Version | 12 ou plus | |
-| Adresse | Celle du serveur de sauvegarde, port **9419** (ajouté s'il manque) | Celle du serveur web (Command Center), en `https` |
-| Rôle du compte | **« Veeam Backup Viewer »** (Menu › Utilisateurs et rôles) | **« View »** sur les clients à suivre |
+| | Veeam Backup & Replication | Commvault | NAS Synology |
+|---|---|---|---|
+| Version | 12 ou plus | | DSM 7 |
+| Adresse | Celle du serveur de sauvegarde, port **9419** (ajouté s'il manque) | Celle du serveur web (Command Center), en `https` | Celle du NAS, port **5001** (ajouté s'il manque) |
+| Rôle du compte | **« Veeam Backup Viewer »** (Menu › Utilisateurs et rôles) | **« View »** sur les clients à suivre | Groupe **« administrators »** (voir plus bas) |
 
 Avec Commvault, Mirador essaie `/commandcenter/api`, puis `/webconsole/api`.
 
@@ -1980,11 +1985,29 @@ mot de passe est demandé, il ne reste pas dans l'historique.
 curl -sk -H 'x-api-version: 1.1-rev0' --data-urlencode grant_type=password --data-urlencode username=LECTURE --data-urlencode "password=$(read -rsp 'Mot de passe : ' p; echo "$p")" https://192.168.1.40:9419/api/oauth2/token | head -c 200
 ```
 
+#### Préparer un NAS Synology
+
+Synology n'a pas de rôle « lecture seule » pour ces deux outils : DSM ne les montre qu'au groupe « administrators ». Créez
+donc un compte qui ne sert qu'à Mirador, et fermez-lui tout le reste :
+
+1. Dans DSM, ouvrez **Panneau de configuration › Utilisateur et groupe**, puis créez un compte avec un mot de passe long.
+2. Mettez-le dans le groupe **administrators**.
+3. Donnez-lui « Aucun accès » à tous les dossiers partagés, et « Refuser » à toutes les applications, sauf DSM.
+4. Si la double authentification est obligatoire pour les administrateurs, activez-la sur ce compte et copiez sa clé
+   secrète dans « Clé 2FA du compte ». Mirador calcule alors le code lui-même.
+5. Dans **Sécurité › Protection**, autorisez l'adresse du collecteur si le blocage automatique est actif.
+
+Si une sauvegarde n'apparaît pas, autorisez aussi Hyper Backup ou Active Backup for Business à ce compte. Après deux
+connexions refusées de suite, Mirador attend 30 minutes pour ne pas faire bloquer son adresse par le NAS.
+
+Hyper Backup et Active Backup n'ont pas d'API documentée par Synology : une mise à jour du NAS peut demander une mise à jour
+de Mirador. Si un seul des deux outils ne répond plus, l'autre reste lu.
+
 #### Résultats et alertes
 
-Les deux logiciels ne traitent pas une réussite partielle de la même façon. Un « Warning » de Veeam compte comme réussi, et
+Les logiciels ne traitent pas une réussite partielle de la même façon. Un « Warning » de Veeam compte comme réussi, et
 son message est gardé. Un « Completed w/ one or more errors » de Commvault compte comme un échec (code 2), parce que des
-fichiers manquent.
+fichiers manquent. Une sauvegarde faite en partie par un NAS Synology s'affiche « Échec partiel ».
 
 En plus des alertes sur les tâches que vous suivez (en échec ou en retard), trois alertes surveillent le serveur :
 
@@ -1996,7 +2019,7 @@ En plus des alertes sur les tâches que vous suivez (en échec ou en retard), tr
 
 #### À savoir
 
-- Le mot de passe est chiffré sur le serveur et jamais réaffiché.
+- Le mot de passe et la clé 2FA sont chiffrés sur le serveur et jamais réaffichés.
 - Le serveur est lu toutes les 5 minutes, réglable de 2 à 60 minutes, avec 10 serveurs au plus.
 - Un collecteur avec `MIRADOR_SONDES=non` ne lit aucun serveur.
 

@@ -1499,6 +1499,9 @@ that name.
 `api.certspotter.com`, which receives your domain names. It warns you if an authority it has never seen issues a
 certificate for one of them. It doesn't report a certificate from your usual authority for a name it already knows.
 
+“Cert Spotter is down” means that this service isn't answering; your certificates have nothing to do with it. Mirador keeps
+the last results and tries again on its own, first after 30 minutes. The message turns orange after two days.
+
 The **CAA** DNS record says which authorities may issue a certificate. Without it, any of them can. Mirador suggests the
 line to add from your current certificate. If you use several authorities, subdomains included, list them all: a forgotten
 authority will no longer be able to renew.
@@ -1888,16 +1891,18 @@ job fails or stops running. Prunes started by Proxmox VE, VM by VM, take one lin
 All PBS tasks, sync included, also stay on the Scheduled tasks page. “syncjob A → B” is a copy between two
 datastores of the same PBS, and “server/A ↔ B” is a copy with another PBS.
 
-<a id="sauvegardes-api"></a><a id="collector-backup-servers-veeam-commvault"></a>
-### Veeam and Commvault
+<a id="sauvegardes-api"></a><a id="collector-backup-servers-veeam-commvault"></a><a id="veeam-and-commvault"></a>
+### Veeam, Commvault and Synology NAS
 
-A collector can read your Veeam or Commvault server through its REST API. It only reads: it never starts or stops a job, and
+A collector can read your Veeam or Commvault server, or your Synology NAS (Hyper Backup and Active Backup for Business). It only reads: it never starts or stops a job, and
 never changes a setting.
 
 - **Jobs** show up on **Backups**, like those of Proxmox Backup Server. Each one shows its last result, start and end times,
   next run, failure message and repository. Follow them to be warned of a failure or a delay.
+- **A Synology NAS** also gives the number of versions kept (Hyper Backup), the machines backed up, the errors and the
+  amount sent (Active Backup).
 - **Repositories** (Veeam) or storage pools (Commvault) are in the “Backup storage” block, with their size, their free space
-  and whether they are online.
+  and whether they are online. The space of a Synology NAS is read over SNMP.
 
 #### Add a server
 
@@ -1907,11 +1912,11 @@ never changes a setting.
 4. Enter the address and the account.
 5. Once the server has been read, click “Trust this certificate”. Without a fingerprint, the first certificate seen is kept.
 
-| | Veeam Backup & Replication | Commvault |
-|---|---|---|
-| Version | 12 or later | |
-| Address | The backup server's, port **9419** (added if missing) | The web server's (Command Center), over `https` |
-| Account role | **“Veeam Backup Viewer”** (Menu › Users and Roles) | **“View”** on the clients to follow |
+| | Veeam Backup & Replication | Commvault | Synology NAS |
+|---|---|---|---|
+| Version | 12 or later | | DSM 7 |
+| Address | The backup server's, port **9419** (added if missing) | The web server's (Command Center), over `https` | The NAS's, port **5001** (added if missing) |
+| Account role | **“Veeam Backup Viewer”** (Menu › Users and Roles) | **“View”** on the clients to follow | **“administrators”** group (see below) |
 
 With Commvault, Mirador tries `/commandcenter/api`, then `/webconsole/api`.
 
@@ -1922,10 +1927,29 @@ password, which doesn't stay in the history.
 curl -sk -H 'x-api-version: 1.1-rev0' --data-urlencode grant_type=password --data-urlencode username=READER --data-urlencode "password=$(read -rsp 'Password: ' p; echo "$p")" https://192.168.1.40:9419/api/oauth2/token | head -c 200
 ```
 
+#### Prepare a Synology NAS
+
+Synology has no read-only role for these two tools: DSM only shows them to the “administrators” group. So create an account
+used only by Mirador, and close everything else to it:
+
+1. In DSM, open **Control Panel › User & Group**, then create an account with a long password.
+2. Put it in the **administrators** group.
+3. Give it “No access” to every shared folder, and “Deny” to every application except DSM.
+4. If two-factor authentication is required for administrators, turn it on for this account and copy its secret key into
+   “2FA key of the account”. Mirador then works out the code itself.
+5. In **Security › Protection**, allow the collector's address if auto block is on.
+
+If a backup doesn't show up, also allow Hyper Backup or Active Backup for Business for this account. After two refused
+logins in a row, Mirador waits 30 minutes so that the NAS doesn't block its address.
+
+Synology doesn't document an API for Hyper Backup and Active Backup: an update of the NAS may require an update of Mirador.
+If only one of the two tools stops answering, the other is still read.
+
 #### Results and alerts
 
-The two products don't treat a partial success the same way. A Veeam “Warning” counts as a success, and its message is kept.
-A Commvault “Completed w/ one or more errors” counts as a failure (code 2), because files are missing.
+The products don't treat a partial success the same way. A Veeam “Warning” counts as a success, and its message is kept.
+A Commvault “Completed w/ one or more errors” counts as a failure (code 2), because files are missing. A backup partly
+done by a Synology NAS shows “Partial failure”.
 
 On top of the alerts for the tasks you follow (failed or late), three alerts watch the server:
 
@@ -1937,7 +1961,7 @@ On top of the alerts for the tasks you follow (failed or late), three alerts wat
 
 #### Good to know
 
-- The password is encrypted on the server and never shown again.
+- The password and the 2FA key are encrypted on the server and never shown again.
 - The server is read every 5 minutes. You can set this from 2 to 60 minutes, with 10 servers at most.
 - A collector with `MIRADOR_SONDES=non` reads no server.
 
