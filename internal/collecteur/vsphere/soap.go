@@ -390,6 +390,8 @@ type resultat struct {
 	} `xml:"returnval"`
 }
 
+const maxPages = 200
+
 // lireObjets : propriétés de toutes les VM, hôtes et banques de la vue,
 // par pages de 500 objets (maxObjets en tout).
 func (c *client) lireObjets(ctx context.Context) ([]objet, error) {
@@ -410,9 +412,10 @@ func (c *client) lireObjets(ctx context.Context) ([]objet, error) {
 		return nil, err
 	}
 	var tous []objet
-	for r.R != nil {
+	for page := 1; r.R != nil; page++ {
 		tous = append(tous, r.R.Objets...)
-		if len(tous) > maxObjets {
+		// maxPages : des pages vides toujours « à suivre » ne finiraient jamais (SPEC § 625).
+		if len(tous) > maxObjets || page > maxPages {
 			return nil, errReponse
 		}
 		jeton := r.R.Jeton

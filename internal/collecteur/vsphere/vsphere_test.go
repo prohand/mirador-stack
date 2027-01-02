@@ -3,9 +3,11 @@
 package vsphere
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -93,6 +95,7 @@ type hoteTest struct {
 	corps   []string
 	// pannes : réponse imposée une fois à une opération (code, corps).
 	pannes map[string][2]string
+	suite  string // pages suivantes (vide : page2XML)
 }
 
 func nouvelHote(t *testing.T, mdp string) *hoteTest {
@@ -149,7 +152,7 @@ func nouvelHote(t *testing.T, mdp string) *hoteTest {
 		case "RetrievePropertiesEx":
 			repondre(200, page1XML)
 		case "ContinueRetrievePropertiesEx":
-			repondre(200, page2XML)
+			repondre(200, cmp.Or(h.suite, page2XML))
 		case "Logout":
 			repondre(200, `<LogoutResponse xmlns="urn:vim25"></LogoutResponse>`)
 		default:
@@ -350,5 +353,20 @@ func TestTour(t *testing.T) {
 	}
 	if up != 1 {
 		t.Errorf("up = %v", up)
+	}
+}
+
+// Un hôte qui répond « à suivre » sans fin avec des pages vides : la lecture
+// s'arrête d'elle-même (SPEC § 625), sans attendre le délai de 90 s.
+func TestPagesVidesSansFin(t *testing.T) {
+	h := nouvelHote(t, "secret")
+	h.suite = `<ContinueRetrievePropertiesExResponse xmlns="urn:vim25"><returnval><token>1</token></returnval></ContinueRetrievePropertiesExResponse>`
+	ctx, fin := context.WithTimeout(context.Background(), 20*time.Second)
+	defer fin()
+	if _, err := nouveauClient(h.cfg).Lire(ctx); !errors.Is(err, errReponse) {
+		t.Errorf("erreur : %v", err)
+	}
+	if n := strings.Count(h.operations(), "ContinueRetrievePropertiesEx"); n != maxPages {
+		t.Errorf("%d pages demandées", n)
 	}
 }
