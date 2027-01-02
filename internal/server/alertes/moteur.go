@@ -585,6 +585,9 @@ func (m *Moteur) Boucle(ctx context.Context) {
 			if sondes || machines {
 				m.fermerRetirees(ctx)
 			}
+			if m.heureReculee(m.opt.Maintenant()) {
+				m.EvaluerDues(ctx, m.opt.Maintenant())
+			}
 		case <-minuterie.C:
 			m.EvaluerDues(ctx, m.opt.Maintenant())
 		case <-m.reveil:
@@ -678,6 +681,19 @@ func (m *Moteur) prochaineEcheance() time.Time {
 	return p
 }
 
+// heureReculee : toutes les échéances sont trop loin pour leur rythme,
+// l'horloge du serveur a été remise en arrière (voir EvaluerDues).
+func (m *Moteur) heureReculee(t time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, r := range m.regles {
+		if r.prochain.After(t.Add(2*r.intervalle + time.Second)) {
+			return true
+		}
+	}
+	return false
+}
+
 // EvaluerDues évalue les règles arrivées à échéance à l'instant t, écrit les
 // changements en une transaction et les transmet au récepteur.
 func (m *Moteur) EvaluerDues(ctx context.Context, t time.Time) {
@@ -691,7 +707,16 @@ func (m *Moteur) EvaluerDues(ctx context.Context, t time.Time) {
 	}
 	m.mu.Lock()
 	var dues []due
+	// Heure remise en arrière (horloge en avance au démarrage, puis corrigée) :
+	// les échéances étaient prévues dans l'heure d'avant, et plus aucune règle
+	// n'était évaluée pendant toute la durée de l'écart (SPEC § 625).
+	if m.debut.After(t) {
+		m.debut = t
+	}
 	for _, r := range m.regles {
+		if r.prochain.After(t.Add(2*r.intervalle + time.Second)) {
+			r.prochain = t
+		}
 		if !r.prochain.After(t) {
 			dues = append(dues, due{r, r.def.Nom, r.prochain, r.intervalle})
 		}

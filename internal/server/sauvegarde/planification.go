@@ -308,6 +308,9 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	maintenant := p.Maintenant().UTC()
 	if r.Actif {
 		prevue := r.Prevue(maintenant)
+		if !prevue.IsZero() && maintenant.Before(prevue) {
+			prevue = p.veilleManquee(ctx, r, maintenant, prevue)
+		}
 		if !prevue.IsZero() && !maintenant.Before(prevue) {
 			var n int
 			if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le >= ?`,
@@ -351,6 +354,24 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 		return err
 	}
 	return errors.Join(p.relireSiDue(ctx, true), p.relireDistantes(ctx, r))
+}
+
+// veilleManquee : la sauvegarde d'hier, si le serveur était arrêté ou occupé
+// de son heure jusqu'à minuit (heure réglée à 23:50, arrêt de 23:49 à 00:05) :
+// elle est faite au retour (SPEC § 625). Rien si aucune sauvegarde planifiée
+// n'existait avant elle, ou si les réglages ont changé depuis.
+func (p *Planificateur) veilleManquee(ctx context.Context, r Reglages, maintenant, prevue time.Time) time.Time {
+	j := prevue.In(r.Lieu())
+	hier := r.Prevue(time.Date(j.Year(), j.Month(), j.Day()-1, 12, 0, 0, 0, r.Lieu()))
+	var avant, depuis bool
+	if p.Sources.DB.QueryRowContext(ctx, `SELECT
+		EXISTS(SELECT 1 FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le < ?1),
+		EXISTS(SELECT 1 FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le >= ?1)
+			OR EXISTS(SELECT 1 FROM reglages WHERE cle = ?2 AND modifie_le >= ?1)`, hier.Unix(), cleReglages).Scan(&avant, &depuis) != nil ||
+		!avant || depuis || maintenant.Before(hier) {
+		return prevue
+	}
+	return hier
 }
 
 // executer : archive locale, copies vers les destinations distantes, rétention.
