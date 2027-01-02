@@ -369,8 +369,9 @@ func (a *Auth) Oublier() {
 
 // EcrireVus enregistre en base l'heure et l'adresse de dernière réception de
 // chaque machine, en une seule transaction (une écriture par minute au lieu d'une
-// par requête).
-func (a *Auth) EcrireVus(ctx context.Context) error {
+// par requête). En cas d'échec, rien n'est perdu : tout est remis pour la
+// minute suivante (revue du 02/01).
+func (a *Auth) EcrireVus(ctx context.Context) (err error) {
 	a.mu.Lock()
 	vus, vusNoms := a.vus, a.vusNoms
 	a.vus = make(map[int64]vu, len(vus))
@@ -379,6 +380,11 @@ func (a *Auth) EcrireVus(ctx context.Context) error {
 	if len(vus) == 0 && len(vusNoms) == 0 {
 		return nil
 	}
+	defer func() {
+		if err != nil {
+			a.remettreVus(vus, vusNoms)
+		}
+	}()
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -406,6 +412,35 @@ func (a *Auth) EcrireVus(ctx context.Context) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// remettreVus : ce qui n'a pas pu être écrit, sauf ce qui est plus récent.
+func (a *Auth) remettreVus(vus map[int64]vu, noms map[string]int64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for id, v := range vus {
+		neuf, la := a.vus[id]
+		if !la {
+			a.vus[id] = v
+			continue
+		}
+		// Empreinte et adresse appelée : « vide » = non connues à cette requête.
+		if neuf.empreinte == "" {
+			neuf.empreinte = v.empreinte
+		}
+		if neuf.hote == "" {
+			neuf.hote = v.hote
+		}
+		a.vus[id] = neuf
+	}
+	if a.vusNoms == nil {
+		a.vusNoms = map[string]int64{}
+	}
+	for nom, t := range noms {
+		if t > a.vusNoms[nom] {
+			a.vusNoms[nom] = t
+		}
+	}
 }
 
 // NoterVuEquipement : données reçues (par un collecteur) pour cet équipement.
