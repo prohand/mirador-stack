@@ -60,4 +60,15 @@ func TestConservationIllisibleNEffaceRien(t *testing.T) {
 	if err := b.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = 'conservation'`).Scan(&v); err != nil || !strings.HasPrefix(v, `{"brut":`) || len(v) > 10 {
 		t.Errorf("réglage réécrit : %q %v", v, err)
 	}
+	// Sortie : « Valeurs par défaut », traitée comme une réduction.
+	if _, err := EcrireConservation(ctx, b.c.db, ConservationDefaut(), "admin", "", m); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := LireAttente(ctx, b.c.db); err != nil || a == nil || a.Valeur != ConservationDefaut() {
+		t.Fatalf("valeurs par défaut pas mises en attente : %+v %v", a, err)
+	}
+	b.c.appliquerConservation(ctx, m.Add(DelaiReduction))
+	if n, err := LireConservation(ctx, b.c.db); err != nil || n != ConservationDefaut() {
+		t.Errorf("après l'attente : %+v %v", n, err)
+	}
 }

@@ -138,6 +138,25 @@ func LireConservation(ctx context.Context, db *sql.DB) (Conservation, error) {
 	return c, c.Valider()
 }
 
+// conservationAvant : réglage actuel, avant d'enregistrer n. Document abîmé :
+// seules les valeurs par défaut peuvent le remplacer, comparées aux durées les
+// plus longues. C'est donc une réduction : confirmation, code, puis attente.
+func conservationAvant(ctx context.Context, db *sql.DB, n Conservation) (Conservation, error) {
+	c, err := LireConservation(ctx, db)
+	if err == nil {
+		return c, nil
+	}
+	var x any
+	if lu, _ := lireJSONReglage(ctx, db, cleConservation, &x); !lu {
+		return c, err // base qui ne répond pas : rien à remplacer
+	}
+	if n != ConservationDefaut() {
+		return c, fmt.Errorf("réglage de conservation abîmé : « Valeurs par défaut » le remplace (%w)", err)
+	}
+	j := alertes.Duree(24 * time.Hour)
+	return Conservation{Brut: alertes.Duree(brutMax), Agrege: alertes.Duree(agregeMax), Logs: alertes.Duree(logsMax), Audit: 3650 * j, Historique: 730 * j}, nil
+}
+
 // ReglagesStockage : durées et plafonds des deux stockages, lus avant leur
 // ouverture (SPEC § 612). Ils effacent ce qui dépasse dès qu'ils s'ouvrent :
 // ouverts avec les durées par défaut, ils perdaient à chaque redémarrage
@@ -183,7 +202,7 @@ func EcrireConservation(ctx context.Context, db *sql.DB, n Conservation, qui, ad
 	if err := n.Valider(); err != nil {
 		return false, err
 	}
-	avant, err := LireConservation(ctx, db)
+	avant, err := conservationAvant(ctx, db, n)
 	if err != nil {
 		return false, err
 	}

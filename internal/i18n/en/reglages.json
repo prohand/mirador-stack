@@ -782,6 +782,7 @@
   "Réservé aux administrateurs.": "Administrators only.",
   "Résultat :": "Result:",
   "résumé de la semaine : chaque %s à %s": "weekly summary: every %s at %s",
+  "réglage de conservation abîmé : « Valeurs par défaut » le remplace (%s)": "damaged retention setting: “Default values” replaces it (%s)",
   "résumé de la semaine désactivé": "weekly summary disabled",
   "Résumé de la semaine réglé": "Weekly summary set",
   "résumé envoyé (en mode ombre : noté dans l'historique des envois seulement)": "summary sent (in shadow mode: only recorded in the delivery history)",

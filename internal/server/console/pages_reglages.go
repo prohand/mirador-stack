@@ -579,6 +579,9 @@ func (c *Console) donneesConservation(q *req) donneesConservation {
 	d := donneesConservation{Defaut: ConservationDefaut(), Etat: c.etatStockage(q.t)}
 	var err error
 	if d.C, err = LireConservation(ctx, c.db); err != nil {
+		if _, err2 := conservationAvant(ctx, c.db, Conservation{}); err2 != nil {
+			err = err2 // dit comment en sortir
+		}
 		c.flash(q, "", err.Error())
 	}
 	d.Attente, _ = LireAttente(ctx, c.db)
@@ -670,26 +673,32 @@ func (c *Console) postConservation(q *req) {
 	n := Conservation{Brut: f.duree("brut", &errs), Agrege: f.duree("agrege", &errs), Logs: f.duree("logs", &errs),
 		MaxBrut: plafond("max_brut"), MaxAgrege: plafond("max_agrege"), MaxLogs: plafond("max_logs")}
 	// Audit et historique : champ absent (ancien formulaire, script) = inchangé.
-	actuel, err := LireConservation(ctx, c.db)
+	defaut := f.texte("action") == "defaut"
+	if defaut {
+		n = ConservationDefaut()
+	}
+	actuel, err := conservationAvant(ctx, c.db, n)
 	if err != nil { // rien n'est enregistré à partir de valeurs par défaut (SPEC § 612)
 		c.retour(q, "/settings/retention", err, "")
 		return
 	}
-	n.Audit, n.Historique = actuel.Audit, actuel.Historique
+	if !defaut {
+		n.Audit, n.Historique = actuel.Audit, actuel.Historique
+	}
 	if f.texte("audit") != "" {
 		n.Audit = f.duree("audit", &errs)
 	}
 	if f.texte("historique") != "" {
 		n.Historique = f.duree("historique", &errs)
 	}
-	if f.texte("action") == "defaut" {
+	if defaut {
 		n, errs = ConservationDefaut(), nil
 	}
 	// Messagerie (SPEC § 420) : dans le même formulaire. « Valeurs par défaut »
 	// n'y touche pas.
 	var mails map[string]int
 	var moinsDeMails bool
-	if f.texte("action") != "defaut" {
+	if !defaut {
 		var err error
 		if mails, moinsDeMails, err = c.changementsMail(ctx, f); err != nil {
 			errs = append(errs, err)
