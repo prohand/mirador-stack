@@ -205,8 +205,36 @@ func EcrireSecurite(ctx context.Context, db *sql.DB, s Securite, qui, adresse st
 			return 0, err
 		}
 		id, _ = res.LastInsertId()
+	} else if err := garderReglages(ctx, tx, s); err != nil {
+		return 0, err
 	}
 	return id, tx.Commit()
+}
+
+// garderReglages : un autre réglage enregistré pendant que la liste d'adresses
+// attend sa confirmation. Sans confirmation, seule la liste revient en arrière :
+// avant, ce réglage était perdu avec elle (revue du 02/01).
+func garderReglages(ctx context.Context, tx *sql.Tx, s Securite) error {
+	var id int64
+	var brut string
+	err := tx.QueryRowContext(ctx, `SELECT id, avant FROM a_confirmer WHERE quoi = 'securite'`).Scan(&id, &brut)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var avant Securite
+	if json.Unmarshal([]byte(brut), &avant) != nil {
+		return nil // illisible : ne rien changer à ce qui sera remis
+	}
+	s.IPs = avant.IPs
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE a_confirmer SET avant = ? WHERE id = ?`, string(b), id)
+	return err
 }
 
 func normaliserIPs(s string) string {
