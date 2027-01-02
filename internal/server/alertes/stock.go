@@ -301,11 +301,25 @@ type Filtre struct {
 	Jusqua time.Time
 }
 
-// exprMachine : la machine d'une alerte en SQL, même règle que Alerte.Machine().
-const exprMachine = `COALESCE(NULLIF(json_extract(etiquettes, '$.instance'), ''), NULLIF(json_extract(etiquettes, '$.host'), ''), json_extract(etiquettes, '$.src_ip'))`
+// ExprMachine : la machine d'une alerte en SQL, même règle que Alerte.Machine().
+// Index alertes_machine (migration 0094) : ne pas changer l'une sans l'autre.
+const ExprMachine = `COALESCE(NULLIF(json_extract(etiquettes, '$.instance'), ''), NULLIF(json_extract(etiquettes, '$.host'), ''), json_extract(etiquettes, '$.src_ip'))`
 
 // HistoriqueFiltre : alertes (toutes, en cours comprises), plus récentes d'abord.
 func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, error) {
+	if f.Machines != nil && len(f.Machines) == 0 {
+		return nil, nil
+	}
+	q, args := requeteFiltre(f)
+	as, err := lireAlertes(ctx, db, q, args...)
+	if f.Apres > 0 && f.Avant <= 0 { // remises du plus récent au plus ancien
+		slices.Reverse(as)
+	}
+	return as, err
+}
+
+// requeteFiltre : la requête de HistoriqueFiltre et ses valeurs.
+func requeteFiltre(f Filtre) (string, []any) {
 	if f.Limite <= 0 || f.Limite > 200 {
 		f.Limite = 200
 	}
@@ -330,21 +344,18 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 		// src_ip (relecture du 21/11 : une alerte qui ne portait que « host »
 		// apparaissait sur la fiche mais pas dans la liste filtrée).
 		// NULLIF : une étiquette vide compte comme absente (comme Machine()).
-		q += ` AND ` + exprMachine + ` = ?`
+		q += ` AND ` + ExprMachine + ` = ?`
 		args = append(args, f.Machine)
 	}
 	if f.Machines != nil {
-		if len(f.Machines) == 0 {
-			return nil, nil
-		}
-		q += ` AND ` + exprMachine + ` IN (?` + strings.Repeat(`, ?`, len(f.Machines)-1) + `)`
+		q += ` AND ` + ExprMachine + ` IN (?` + strings.Repeat(`, ?`, len(f.Machines)-1) + `)`
 		for _, m := range f.Machines {
 			args = append(args, m)
 		}
 	}
 	for _, m := range f.Machines { // seulement les noms cherchés : liste courte
 		if le := f.Coupures[m]; le > 0 {
-			q += ` AND NOT (` + exprMachine + ` = ? AND debut < ?)`
+			q += ` AND NOT (` + ExprMachine + ` = ? AND debut < ?)`
 			args = append(args, m, le)
 		}
 	}
@@ -374,14 +385,9 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 		}
 	}
 	if apres {
-		// Les plus proches de Apres, puis remises du plus récent au plus ancien.
-		as, err := lireAlertes(ctx, db, q+` ORDER BY id ASC LIMIT ?`, append(args, f.Limite)...)
-		slices.Reverse(as)
-		return as, err
+		return q + ` ORDER BY id ASC LIMIT ?`, append(args, f.Limite) // les plus proches de Apres
 	}
-	q += ` ORDER BY id DESC LIMIT ?`
-	args = append(args, f.Limite)
-	return lireAlertes(ctx, db, q, args...)
+	return q + ` ORDER BY id DESC LIMIT ?`, append(args, f.Limite)
 }
 
 // HistoriquePeriode : alertes passées en alerte qui chevauchent la période
@@ -469,7 +475,7 @@ func LireAlerte(ctx context.Context, db *sql.DB, id int64) (Alerte, error) {
 // alertes_active_le : coût borné par les alertes de la période.
 func CompterRecentes(ctx context.Context, db *sql.DB, regle, machine string, depuis time.Time, sauf int64) (int, error) {
 	var n int
-	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alertes WHERE active_le > ? AND regle = ? AND id != ? AND `+exprMachine+` = ?`,
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alertes WHERE active_le > ? AND regle = ? AND id != ? AND `+ExprMachine+` = ?`,
 		depuis.UnixMilli(), regle, sauf, machine).Scan(&n)
 	return n, err
 }

@@ -342,7 +342,27 @@ type EtatStockage struct {
 	HistoriqueLignes                                 int64 // alertes résolues + envois
 }
 
+// etatStockage : tailles et nombre de lignes (page Conservation). Compter les
+// lignes relit toute la table d'audit.
 func (c *Console) etatStockage(t time.Time) EtatStockage {
+	e := c.taillesStockage(t)
+	ctx := context.Background()
+	var plusAncien int64
+	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(LENGTH(qui) + LENGTH(action) + LENGTH(objet) + LENGTH(avant) + LENGTH(apres) + LENGTH(adresse) + 40), 0),
+		COALESCE(MIN(le), 0) FROM audit`).Scan(&e.AuditLignes, &e.AuditOctets, &plusAncien)
+	if plusAncien > 0 {
+		e.PlusAncienAudit = time.Unix(plusAncien, 0)
+	}
+	var a, n int64
+	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alertes WHERE etat = 'resolue'`).Scan(&a)
+	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM envois`).Scan(&n)
+	e.HistoriqueLignes = a + n
+	return e
+}
+
+// taillesStockage : tailles seules, sans rien lire dans la base ; c'est assez
+// pour la page État de mirador, relue chaque minute derrière (SPEC § 625).
+func (c *Console) taillesStockage(t time.Time) EtatStockage {
 	var e EtatStockage
 	parJour := func(taille int64, depuis time.Time) float64 {
 		if depuis.IsZero() {
@@ -379,17 +399,6 @@ func (c *Console) etatStockage(t time.Time) EtatStockage {
 	}
 	e.DisqueLibre, e.DisqueTotal = espaceDisque(c.opt.Donnees)
 	e.Base = tailleBase(c.opt.Donnees)
-	ctx := context.Background()
-	var plusAncien int64
-	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(LENGTH(qui) + LENGTH(action) + LENGTH(objet) + LENGTH(avant) + LENGTH(apres) + LENGTH(adresse) + 40), 0),
-		COALESCE(MIN(le), 0) FROM audit`).Scan(&e.AuditLignes, &e.AuditOctets, &plusAncien)
-	if plusAncien > 0 {
-		e.PlusAncienAudit = time.Unix(plusAncien, 0)
-	}
-	var a, n int64
-	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alertes WHERE etat = 'resolue'`).Scan(&a)
-	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM envois`).Scan(&n)
-	e.HistoriqueLignes = a + n
 	return e
 }
 

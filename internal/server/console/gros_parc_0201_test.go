@@ -3,8 +3,11 @@
 package console
 
 import (
+	"context"
 	"net/http/httptest"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,5 +90,89 @@ func TestPlusDe2000Conteneurs(t *testing.T) {
 	q := &req{r: httptest.NewRequest("GET", "/network-map", nil), t: m, l: i18n.FR}
 	if n := len(b.c.lireParcLie(t.Context(), q).conteneurs["web1"]); n != nb {
 		t.Errorf("dépendances : %d conteneurs, %d attendus", n, nb)
+	}
+}
+
+// Dernier export et dernier dossier de reprise : lus dans leur petit index,
+// pas dans tout le journal d'audit.
+func TestDernierAuditParIndex(t *testing.T) {
+	b := nouveauBanc(t)
+	b.executer(t, `INSERT INTO audit(le, qui, action) VALUES (10, 'a', ?), (20, 'a', ?), (30, 'a', 'connexion'), (15, 'a', ?)`, actionExport, actionExport, actionReprise)
+	for action, attendu := range map[string]int64{actionExport: 20, actionReprise: 15, "jamais": 0} {
+		if le := b.c.dernierAudit(t.Context(), action); le != attendu {
+			t.Errorf("%s : %d, %d attendu", action, le, attendu)
+		}
+		if action == "jamais" {
+			continue
+		}
+		var x int
+		var plan string
+		if err := b.db.QueryRow("EXPLAIN QUERY PLAN "+sqlDernierAudit, action).Scan(&x, &x, &x, &plan); err != nil || !strings.Contains(plan, "audit_dernier") {
+			t.Errorf("%s : %s (%v)", action, plan, err)
+		}
+	}
+}
+
+// Auteurs du journal d'audit : gardés, avec les nouveaux dès la page suivante
+// et sans relire ce qui l'a déjà été ; refaits au bout d'un jour.
+func TestValeursVues(t *testing.T) {
+	b := nouveauBanc(t)
+	const requete = `SELECT qui, MAX(id) FROM audit WHERE id > ? GROUP BY qui`
+	b.executer(t, `DELETE FROM audit`)
+	b.executer(t, `INSERT INTO audit(id, le, qui, action) VALUES (1, 1, 'zoe', 'x'), (2, 1, 'alice', 'x')`)
+	var v valeursVues
+	m := b.h.maintenant()
+	verifier := func(quoi string, t0 time.Time, attendu ...string) {
+		t.Helper()
+		if l := v.lire(t.Context(), b.db, requete, 3, t0); !slices.Equal(l, attendu) {
+			t.Errorf("%s : %v, %v attendu", quoi, l, attendu)
+		}
+	}
+	verifier("première lecture", m, "alice", "zoe")
+	// Ligne déjà lue changée à la main : pas relue ; nouvelle ligne : lue.
+	b.executer(t, `UPDATE audit SET qui = 'bob' WHERE id = 1`)
+	b.executer(t, `INSERT INTO audit(id, le, qui, action) VALUES (3, 1, 'carl', 'x')`)
+	verifier("lignes ajoutées", m, "alice", "carl", "zoe")
+	passe, annuler := context.WithCancel(t.Context())
+	annuler()
+	if l := v.lire(passe, b.db, requete, 3, m.Add(25*time.Hour)); len(l) != 3 {
+		t.Errorf("lecture ratée : %v", l)
+	}
+	verifier("un jour plus tard", m.Add(25*time.Hour), "alice", "bob", "carl")
+}
+
+// Page État de mirador : les tailles ne demandent rien à la base (sa seule
+// connexion est prise ici), elle comptait tout le journal d'audit.
+func TestTaillesSansLireLaBase(t *testing.T) {
+	b := nouveauBanc(t)
+	b.executer(t, `INSERT INTO audit(le, qui, action) VALUES (10, 'a', 'x')`)
+	cx, err := b.db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fini := make(chan EtatStockage, 1)
+	go func() { fini <- b.c.taillesStockage(b.h.maintenant()) }()
+	select {
+	case e := <-fini:
+		if e.AuditLignes != 0 {
+			t.Errorf("audit compté : %d", e.AuditLignes)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("la base est lue")
+	}
+	_ = cx.Close()
+	if e := b.c.etatStockage(b.h.maintenant()); e.AuditLignes == 0 || e.AuditOctets == 0 || e.PlusAncienAudit.IsZero() {
+		t.Errorf("page Conservation : %+v", e)
+	}
+}
+
+// Journal d'une machine : même expression que l'index « alertes_machine ».
+func TestEvenementsMachineParIndex(t *testing.T) {
+	b := nouveauBanc(t)
+	var x int
+	var plan string
+	if err := b.db.QueryRow(`EXPLAIN QUERY PLAN SELECT id FROM alertes WHERE active_le > 0 AND (active_le BETWEEN 1 AND 2 OR fin BETWEEN 1 AND 2) AND `+
+		alertes.ExprMachine+` = ?`, "web1").Scan(&x, &x, &x, &plan); err != nil || !strings.Contains(plan, "alertes_machine") {
+		t.Errorf("%s (%v)", plan, err)
 	}
 }

@@ -267,7 +267,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	} else if v, ok := c.une(ctx, `mirador_processus_rss_octets{job="mirador"}`, t); ok {
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(v)), "mémoire"})
 	}
-	e := c.etatStockage(t)
+	e := c.taillesStockage(t)
 	if total := e.Brut + e.Agrege + e.Logs + e.Base; total > 0 {
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(total), "données"})
 	}

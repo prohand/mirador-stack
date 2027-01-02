@@ -684,16 +684,7 @@ func (c *Console) pageAudit(q *req) {
 		cAuto, aAuto := fa.condition(q.t, true)
 		_ = c.db.QueryRowContext(q.r.Context(), `SELECT COUNT(*) FROM audit WHERE `+cAuto+` AND `+condAuto, aAuto...).Scan(&d.Masquees) // #nosec G202 -- conditions écrites dans le code ; valeurs en paramètres
 	}
-	if rows, err := c.db.QueryContext(q.r.Context(), `SELECT DISTINCT qui FROM audit ORDER BY qui LIMIT 100`); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var s string
-			if rows.Scan(&s) == nil {
-				d.Quis = append(d.Quis, s)
-			}
-		}
-		c.lectureIncomplete(rows.Err(), "pageAudit")
-	}
+	d.Quis = c.quisAudit.lire(q.r.Context(), c.db, `SELECT qui, MAX(id) FROM audit WHERE id > ? GROUP BY qui`, 100, q.t)
 	c.rendre(q, "audit", "Journal d'audit", "reglages", d)
 }
 

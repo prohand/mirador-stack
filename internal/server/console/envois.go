@@ -102,23 +102,6 @@ func lireEnvois(ctx context.Context, db *sql.DB, f filtreEnvois) ([]ligneEnvoi, 
 	return out, rows.Err()
 }
 
-// canauxEnvois : canaux présents dans l'historique (choix du filtre).
-func canauxEnvois(ctx context.Context, db *sql.DB) []string {
-	rows, err := db.QueryContext(ctx, `SELECT DISTINCT canal FROM envois ORDER BY canal LIMIT 50`)
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var c string
-		if rows.Scan(&c) == nil {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
 type donneesEnvois struct {
 	Envois              []ligneEnvoi
 	Filtre              filtreEnvois
@@ -142,7 +125,8 @@ func (c *Console) pageEnvois(q *req) {
 	if f.Avant <= 0 {
 		f.Apres, _ = strconv.ParseInt(v.Get("apres"), 10, 64)
 	}
-	d := donneesEnvois{Filtre: f, Canaux: canauxEnvois(q.r.Context(), c.db), Statuts: statutsEnvoi, ParPage: envoisParPage}
+	canaux := c.canauxEnvois.lire(q.r.Context(), c.db, `SELECT canal, MAX(id) FROM envois WHERE id > ? GROUP BY canal`, 50, q.t)
+	d := donneesEnvois{Filtre: f, Canaux: canaux, Statuts: statutsEnvoi, ParPage: envoisParPage}
 	es, err := lireEnvois(q.r.Context(), c.db, f)
 	if err != nil {
 		c.flash(q, "", err.Error())

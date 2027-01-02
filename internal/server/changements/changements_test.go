@@ -255,3 +255,23 @@ func TestPlafondsChangements(t *testing.T) {
 		t.Errorf("dernier tour effacé : %d", dernier)
 	}
 }
+
+// Changements d'un type : lus dans leur index, déjà dans l'ordre (SPEC § 625).
+func TestListerTypeParIndex(t *testing.T) {
+	d := t.TempDir()
+	db, err := base.Ouvrir(filepath.Join(d, "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := base.Migrer(t.Context(), db, filepath.Join(d, "copies")); err != nil {
+		t.Fatal(err)
+	}
+	var x int
+	var plan string
+	f := Choix{Type: Conteneur, Max: 10}
+	if err := db.QueryRow(`EXPLAIN QUERY PLAN SELECT id`+ouChoix+` ORDER BY le DESC, id DESC LIMIT ?6`, append(f.valeurs(), f.Max)...).Scan(&x, &x, &x, &plan); err != nil ||
+		!strings.Contains(plan, "changements_type_le") {
+		t.Errorf("%s (%v)", plan, err)
+	}
+}
