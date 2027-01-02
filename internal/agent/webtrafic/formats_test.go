@@ -113,3 +113,19 @@ func TestNormaliserHote(t *testing.T) {
 		}
 	}
 }
+
+// Ligne vide, avec la fin de ligne de Windows : illisible, pas une panne
+// (SPEC § 625). Un proxy qui écrivait « \r\n » arrêtait la lecture des journaux.
+func TestAnalyserLigneVide(t *testing.T) {
+	m, err := CompilerModele("$remote_addr $status")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []string{"", "\n", "\r\n", "\r", "\r\r\n\n", " ", " \r\n"} {
+		for _, a := range []*Analyseur{{}, {Format: FormatJSON}, {Format: FormatHAProxyHTTP}, {Format: FormatCombined}, {Modele: m}} {
+			if r, ok := a.Analyser(l); ok {
+				t.Errorf("%q lue comme une requête : %+v", l, r)
+			}
+		}
+	}
+}
