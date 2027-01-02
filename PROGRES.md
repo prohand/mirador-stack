@@ -331,14 +331,20 @@
 - **Mesures** : une lecture en base au démarrage ; RAM, CPU et disque inchangés.
 - **À mettre à jour** : le serveur. Le script d'installation de l'agent suit la version publiée.
 
+## Thème « Leazone » (SPEC § 613) **[À valider]**
+
+- Neuvième thème : menu bleu nuit, fond gris-bleu pâle, police Atkinson. Dans Mon compte › Apparence.
+- **Mesures** : 33 Ko de police, seulement avec ce thème ; RAM du serveur : deux fois cette taille au plus. CPU et disque inchangés.
+- **À mettre à jour** : le serveur seulement.
+
 ## Prochaine étape
 
 Mise à jour le 02/01. Les 7 étapes du plan sont validées (26/11) ; depuis, chaque demande est une section de `SPEC.md`.
 
 - **Publiée** : 0.48.0 (28/12, SPEC § 504 à 508) ; ensuite 0.49.0 (SPEC § 509 à 514), 0.50.0 (SPEC § 515 à 518), 0.51.0 (SPEC § 519 à 521), 0.52.0 (29/12, SPEC § 522 à 533), 0.53.0 (29/12, SPEC § 534 à 537), 0.54.0 (29/12, SPEC § 538 à 541), 0.55.0 (29/12, SPEC § 542 à 545), 0.55.1 (29/12, SPEC § 546 à 549), 0.55.2 (30/12, SPEC § 550 et 551), 0.56.0 (30/12, SPEC § 552 à 561), 0.57.0 (30/12, SPEC § 562 et 563), 0.58.0 (30/12, SPEC § 564 à 566), 0.59.0 (31/12, SPEC § 567 à 581), 0.60.0 (01/01, SPEC § 582 à 597), 0.60.1 (01/01, SPEC § 598), 0.61.0 (01/01, SPEC § 599 à 605), 0.62.0 (01/01, SPEC § 606), 0.63.0 (01/01, SPEC § 607 et 608) et 0.64.0 (01/01, SPEC § 609). Le détail des versions est dans les Releases GitHub.
 - **Nouvelle clé de signature** : les 25 machines du parc ont la nouvelle clé (01/01). La première clé reste en service jusqu'à l'étape 5 du § 577 (automne 2027), pas encore demandée.
-- **À publier** : SPEC § 610 à 612.
-- **À valider** : SPEC § 582 à 598, § 610 à 612. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
+- **À publier** : SPEC § 610 à 613.
+- **À valider** : SPEC § 582 à 598, § 610 à 613. § 491 à 581 sont validés le 31/12, § 599 à 609 le 01/01.
 - **En service, pas encore essayées par l'utilisateur** : § 39 site injoignable, § 49 disponibilité, § 52 motifs de logs,
   § 54 incidents, § 81 maintenance récurrente et webhook, § 82 modèles des messages, § 84 page de statut publique,
   § 122 applications d'après Docker Compose, § 555 domotique.

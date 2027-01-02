@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0C0D10" media="(prefers-color-scheme: dark)">{{end}}
 {{template "tete-app"}}
 <title>{{.Titre}} — Mirador</title>
-<link rel="preload" href="{{statique "polices/inter-400.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{if eq .Apparence "leazone"}}{{statique "polices/atkinson-next.woff2"}}{{else}}{{statique "polices/inter-400.woff2"}}{{end}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{statique "mirador.css"}}">
 <link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
 {{if eq langue "en"}}<script src="{{statique "i18n-en.js"}}" defer></script>{{end}}

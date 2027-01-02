@@ -330,10 +330,10 @@ func DefinirTheme(ctx context.Context, db *sql.DB, id int64, theme string) error
 }
 
 // ApparencesUtilisateur : apparences de l'interface qu'un compte peut
-// choisir (SPEC § 253, 290) ; « » = classique.
+// choisir (SPEC § 253, 290, 613) ; « » = classique.
 var ApparencesUtilisateur = map[string]bool{
 	"": true, "ardoise": true, "sobre": true, "editorial": true,
-	"boreal": true, "terminal": true, "prune": true, "encre": true,
+	"boreal": true, "terminal": true, "prune": true, "encre": true, "leazone": true,
 }
 
 // DefinirApparence : apparence de l'interface choisie par un compte (simple

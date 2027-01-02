@@ -2114,3 +2114,13 @@ Revue de tout Mirador : 75 bugs, dont 3 graves. Les 3 graves sont ici, les autre
 - **Désinstallation de l'agent sous Linux** : elle s'arrêtait sans message si `acl` était présent et que `--trafic-web` n'avait jamais servi.
 
 **Choix** : réglage illisible au démarrage, les durées les plus longues et sans plafond : perdre de la place se répare, perdre l'historique non. Un champ inconnu dans ce réglage (retour à une version plus ancienne) est ignoré. **Limites** : ce qui a déjà été effacé ne revient pas. **Menaces** : aucune nouvelle entrée. **Coût** : une lecture en base au démarrage. **Tests** : `TestRedemarrageGardeHistorique`, `TestConservationIllisibleNEffaceRien`, `TestDesinstallerSansTraficWeb`, qui échouent sans la correction.
+
+## 613. Thème « Leazone » (demande du 02/01) **[À valider]**
+
+Neuvième thème, aux couleurs du projet Leazone, du même auteur. Maquette montrée et acceptée le 02/01.
+
+- **Repris de Leazone** : menu bleu nuit de jour comme de nuit, fond gris-bleu très pâle, cadres blancs à bord fin, même bleu, mêmes couleurs d'état, même police. Les couleurs ont été converties une par une. Les huit autres thèmes ne changent pas.
+- **Police** : Atkinson Hyperlegible Next (licence OFL, texte joint), servie par Mirador. Les adresses et les lignes de logs gardent la police à chasse fixe du système.
+- **Où** : Mon compte › Apparence, pour son compte seulement. Jour, Nuit et Auto marchent comme pour les autres.
+
+**Limites** : le logo reste celui de Mirador. **Menaces** : rien de nouveau (fichier statique, choix pris dans une liste fermée). **Coût** : 33 Ko de police, chargés seulement avec ce thème (Inter n'est alors plus demandée d'avance) ; environ 5,5 Ko de feuille de style avant compression. **Tests** : `TestApparences`, `TestContrastesApparences`, `TestThemes289` ; essai dans un navigateur aux quatre largeurs, de jour et de nuit.

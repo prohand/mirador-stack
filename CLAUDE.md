@@ -54,8 +54,8 @@
 ## Interface web (`internal/server/console`)
 - Une seule feuille de style (`statique/mirador.css`) ; scripts dans `statique/js/`,
   assemblés au démarrage du serveur. Pas de style ni de script dans le HTML (CSP stricte).
-- Huit apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune, Encre),
-  chacune de jour et de nuit : tout changement est vérifié dans les huit.
+- Neuf apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune, Encre, Leazone),
+  chacune de jour et de nuit : tout changement est vérifié dans les neuf.
   Couleurs par variables CSS, jamais en dur dans une page.
 - Titre d'un bloc : toujours une icône devant, `<h2>{{ic "disque"}}{{t "…"}}</h2>` (SPEC § 507).
 - Adresse IP publique affichée : `{{avecFiches …}}` (lien vers sa fiche), ou `{{ficheDe …}}` à côté si le clic

@@ -12,7 +12,7 @@
 {{if $d.SSO}}<p class="aide"><small class="aide">{{t "La connexion unique est activée : changer l'adresse de l'interface demande le code 2FA, et la nouvelle adresse de retour est à déclarer chez le fournisseur."}}</small></p>{{end}}
 {{if .Admin}}<div class="ligne">{{if $d.SSO}}{{template "code2fa-visible"}}{{else}}{{template "code2fa"}}{{end}}<button>{{t "Enregistrer"}}</button></div>{{end}}</form></section>
 
-<section class="carte"><h2>{{ic "soleil"}}{{t "Apparence par défaut"}}</h2><p class="sous">{{t "Chaque compte peut ensuite choisir la sienne, et un des huit thèmes, dans Mon compte."}} <a href="/account#apparence">{{t "Choisir mon thème"}}</a></p>
+<section class="carte"><h2>{{ic "soleil"}}{{t "Apparence par défaut"}}</h2><p class="sous">{{t "Chaque compte peut ensuite choisir la sienne, et un des neuf thèmes, dans Mon compte."}} <a href="/account#apparence">{{t "Choisir mon thème"}}</a></p>
 <form method="post" data-garde class="pile large form-large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="apparence">
 <div class="cons-champs haut"><label>{{t "Thème"}} <select name="theme">{{$t := $d.Theme}}<option value="auto" {{if egal "auto" $t}}selected{{end}}>{{t "Automatique (comme l'appareil)"}}</option><option value="clair" {{if egal "clair" $t}}selected{{end}}>{{t "Clair"}}</option><option value="sombre" {{if egal "sombre" $t}}selected{{end}}>{{t "Sombre"}}</option></select></label>
 <label>{{t "Position du menu"}} <select name="menu">{{$m := $d.Menu}}<option value="gauche" {{if egal "gauche" $m}}selected{{end}}>{{t "À gauche (repliable)"}}</option><option value="haut" {{if egal "haut" $m}}selected{{end}}>{{t "En haut"}}</option></select><small class="aide">{{t "sur téléphone : toujours en haut, replié"}}</small></label>

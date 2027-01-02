@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Les huit thèmes se trouvent depuis le menu, « Aller à… » et Réglages ›
+// Les thèmes se trouvent depuis le menu, « Aller à… » et Réglages ›
 // Interface (SPEC § 611).
 func TestThemesFacilesATrouver(t *testing.T) {
 	b := nouveauBanc(t)
